@@ -72,7 +72,7 @@ public class WarBuildTests(ITestOutputHelper said)
     public void ResearchGoesOnWhileSquadsAreMadeAndOpensThings()
     {
         using var s = BattleSim.NewWar(5, Small, With(("war.makes.bigger_trucks.seconds", 20), ("war.makes.officers.seconds", 10), ("war.makes.squad.seconds", 15))); var ship = s.War.Ours;
-        Assert.Equal(5, s.Makes.Count(m => m.Made == Made.Research && m.Side == Side.Humans)); Assert.StartsWith("First: ", s.Makes.First(m => m.Name == "officer").Why);
+        Assert.Equal(5, s.Makes.Count(m => m.Made == Made.Research && m.Side == Side.Humans)); Assert.StartsWith("Needs research: ", s.Makes.First(m => m.Name == "officer").Why);
         s.Give(new Order(OrderKind.Make, ship, What: WarTests.Make(s, "squad"))); s.Give(new Order(OrderKind.Make, ship, What: WarTests.Make(s, "squad"))); s.Give(new Order(OrderKind.Make, ship, What: WarTests.Make(s, "bigger_trucks")));
         for (var i = 0; i < 100; i++) s.Step(); var q = new QueueNow[8]; var k = s.CopyQueue(ship, q); Assert.Equal(3, k); Assert.True(q[0].Part > 0 && q[2].Part > 0 && q[1].Part == 0, $"both lines at once: {q[0].Part:0.00} {q[1].Part:0.00} {q[2].Part:0.00}");
         var before = Squads(s).Count(x => x.Able > 0 && x.Trade == Trade.Soldiers); for (var i = 0; i < 700; i++) s.Step();
@@ -111,17 +111,6 @@ public class WarBuildTests(ITestOutputHelper said)
         said.WriteLine($"bank line of 24 m heaped by the squad's engineer alone in {s.Tick / 20f:0} s of war");
     }
 
-    /// <summary>The sceptic, 5 December 2026: "Fill a squad" said nobody was short while the dead still lay on the field, and always filled the thinnest. Now the new man takes a dead man's place at once, in the squad chosen.</summary>
-    [Fact]
-    public void FillingTakesTheDeadMansPlaceAtOnceInTheChosenSquad()
-    {
-        using var s = BattleSim.NewWar(11, Small with { Squads = 3 }); var b = Bodies(s); var soldiers = Squads(s).Where(x => x.Able > 0 && x.Trade == Trade.Soldiers).ToArray(); var thin = soldiers[0]; var chosen = soldiers[1];
-        for (var m = 6; m < 10; m++) { b[thin.First + m].Act = Act.Dead; b[thin.First + m].Gone = false; } b[chosen.First + 9].Act = Act.Dead; b[chosen.First + 9].Gone = false; // all still lying on the field
-        for (var i = 0; i < 10; i++) s.Step(); var refill = WarTests.Make(s, "refill"); Assert.Equal("", s.Makes[refill].Why); var able = chosen.Able; var thinAble = thin.Able;
-        s.Give(new Order(OrderKind.Make, s.War.Ours, chosen.I + 1, What: refill)); for (var i = 0; i < 200; i++) s.Step(); Assert.Equal(able + 1, chosen.Able); Assert.Equal(thinAble, thin.Able);
-        s.Give(new Order(OrderKind.Make, s.War.Ours, What: refill)); for (var i = 0; i < 200; i++) s.Step(); Assert.Equal(thinAble + 1, thin.Able); // none chosen: the thinnest
-    }
-
     /// <summary>The sceptic: a war's trench line was only lowered ground. Now its floor protects (DugIn), and orders put men on it. The owner, Build 3 (item 16): squads stood in lines beside
     /// trenches. A right-click on or near one (5 m aside), one with the trench along the way they march, and a line dragged along one each put nearly the whole squad IN it.</summary>
     [Fact]
@@ -146,14 +135,6 @@ public class WarBuildTests(ITestOutputHelper said)
     {
         using var s = BattleSim.NewWar(5, new WarSetup(Half: 4000, Apart: 6000, Squads: 1, Bugs: 200)); var w = s.War; s.Building(w.Theirs, out var hive);
         Assert.True(w.GuessR > 0 && !w.HiveFound); Assert.True(Vector2.Distance(new(w.GuessX, w.GuessZ), new(hive.X, hive.Z)) < w.GuessR, "the Hive is outside the circle"); Assert.True(Vector2.Distance(new(w.GuessX, w.GuessZ), new(hive.X, hive.Z)) > 1, "the circle sits on the Hive itself");
-    }
-
-    [Fact]
-    public void AThinSquadIsFilledAndTheNewManWalksToIt()
-    {
-        using var s = BattleSim.NewWar(11, Small with { Squads = 2 }); var b = Bodies(s); var q = Squads(s).Where(x => x.Able > 0 && x.Trade == Trade.Soldiers).Last(); for (var m = 7; m < 10; m++) { b[q.First + m].Act = Act.Dead; b[q.First + m].Gone = true; }
-        for (var i = 0; i < 10; i++) s.Step(); var able = q.Able; var refill = WarTests.Make(s, "refill"); Assert.Equal("", s.Makes[refill].Why); s.Give(new Order(OrderKind.Make, s.War.Ours, What: refill)); for (var i = 0; i < 200; i++) s.Step(); Assert.Equal(able + 1, q.Able);
-        var man = Enumerable.Range(q.First, q.Count).First(i => b[i].Able && b[i].Slot == 7); for (var i = 0; i < 2400; i++) s.Step(); Assert.True(Vector2.Distance(new(b[man].X, b[man].Z), new(q.PostX[7], q.PostZ[7])) < 12, $"he stands {Vector2.Distance(new(b[man].X, b[man].Z), new(q.PostX[7], q.PostZ[7])):0} m from his place");
     }
 
     [Fact]

@@ -122,7 +122,7 @@ public sealed class HudStrip
         var net = s.In - s.Out; c.Rate = s.In == 0 && s.Out == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{(net >= 0 ? "+" : "")}{net:0.#}");
         c.RateInk = net >= 0 ? Green : ready < -net * 5 ? Amber : Ui.Dim; // amber: it falls, and less than five minutes are left
         var other = Math.Max(0, s.Has - ready);
-        c.Tip = string.Create(CultureInfo.InvariantCulture, $"{c.Name}: {ready:N0} ready to spend in the ship and depots, room for {s.Most:N0}.{(other > 0 ? $" Another {other:N0} is held at mines, farms and works, or promised to trucks." : "")} Over the last two minutes: {s.In:0.#} a minute came in, {s.Out:0.#} went out. Click: the Supply panel.");
+        c.Tip = string.Create(CultureInfo.InvariantCulture, $"{c.Name}: {ready:N0} ready to spend in the ship and supply depots, room for {s.Most:N0}.{(other > 0 ? $" Another {other:N0} is held at mines, farms and works, or promised to trucks." : "")} Over the last two minutes: {s.In:0.#} a minute came in, {s.Out:0.#} went out. Click: the Supply panel.");
     }
 
     private static string Short(int n) => n >= 10000 ? string.Create(CultureInfo.InvariantCulture, $"{n / 1000}k") : n >= 1000 ? string.Create(CultureInfo.InvariantCulture, $"{n / 1000f:0.#}k") : n.ToString(CultureInfo.InvariantCulture);

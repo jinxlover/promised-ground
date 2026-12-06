@@ -390,7 +390,7 @@ internal sealed class Commander
     private static readonly string[] WhyFormats =
     [
         "", "Digging in at {0}", "Manning {0}", "Holding {0}", "Holding {0}. Waiting for: a quiet while", "Holding {0}. Waiting for: ammunition at the front (half full)",
-        "Holding {0}. Waiting for: a depot within reach of the next line", "Holding {0}. Waiting for: more rounds in the depot near the next line", "Digging {0}", "Under attack: holding {0}",
+        "Holding {0}. Waiting for: a supply depot within reach of the next line", "Holding {0}. Waiting for: more rounds in the supply depot near the next line", "Digging {0}", "Under attack: holding {0}",
         "{0} broke: holding the line behind it", "Stopped near the goal: holding {0}", "Stopped, too few squads: holding {0}", "Stopped, too many buildings: holding {0}", "Waiting for: ground that takes a line",
     ];
     private static readonly string[] Whys = MakeWhys();

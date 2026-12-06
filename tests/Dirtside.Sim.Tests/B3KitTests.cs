@@ -39,17 +39,6 @@ public class B3KitTests
         s.Give(new Order(OrderKind.Make, number, q.I + 1, What: gun)); Assert.Empty(queue); // and never the same kit twice
     }
 
-    /// <summary>A new man in a dead Flamer's place is a Flamer, with the kit and a full flamer, but green: veterancy goes with the dead.</summary>
-    [Fact]
-    public void ARefillIntoADeadFlamersPlaceIsAGreenFlamer()
-    {
-        using var s = War(1); var q = Soldiers(s)[0]; var b = Bodies(s); var burner = Kit(s, "kit_burner"); Call(s, "Fit", q, burner);
-        var f = Enumerable.Range(q.First, q.Count).Single(i => b[i].Role == Role.Flamer); b[f].Xp = 500; b[f].Level = 3; Assert.True((b[f].Kit & 1 << burner) != 0);
-        Call(s, "Kill", f, Vector3.Zero, 0f, 0f); Assert.Equal(1, (int)Call(s, "Refill", q.I, 1, q.X, q.Z)!);
-        Assert.True(b[f].Alive && b[f].Role == Role.Flamer, $"the new man is a {b[f].Role}"); Assert.True((b[f].Kit & 1 << burner) != 0, "the new man has no burner kit");
-        Assert.Equal(0f, b[f].Xp); Assert.Equal(0, b[f].Level); Assert.Equal(((BattleData)Field(s, "_d")).Flamer.Magazine, b[f].Rounds);
-    }
-
     /// <summary>Experience comes from contact only: a squad with bugs in front of it for 60 s is blooded (level 1); a squad far away, given orders and with the ship making things, stays at 0.</summary>
     [Fact]
     public void ExperienceComesFromContactOnly()

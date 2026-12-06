@@ -43,7 +43,7 @@ public enum OrderKind : byte
     Remove,
     /// <summary>Group = building. What = 1: before all others, for Engineers, for trucks. Only one thing of a side is first. 0: no longer.</summary>
     First,
-    /// <summary>Group = headquarters: make What (<see cref="MakeInfo.Number"/>), after what waits already. For Fill a squad, X = the chosen squad's group number + 1 (0: the thinnest squad).
+    /// <summary>Group = headquarters: make What (<see cref="MakeInfo.Number"/>), after what waits already.
     /// At a fitting hall: What = the kit (<see cref="KitInfo.Number"/>), X = the squad's group number + 1.</summary>
     Make,
     /// <summary>Group = headquarters: the What-th thing waiting is struck out, and paid back.</summary>

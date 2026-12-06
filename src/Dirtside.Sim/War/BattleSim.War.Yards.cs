@@ -8,7 +8,7 @@ namespace Dirtside.Sim.Battle;
 // A yard is a square of grid (works.json yards.cells cells of 1.5 m: 768 m) with the old colony's factory in it, used as it was wherever it could be: Factory.Map and Factory.Works.
 // Belts are Works belts: runs of up to 32 tiles, each lane keeping the gaps between its items, not their places (Factorio's own method), so items moving together cost nothing each.
 // Arms are Works arms: asleep on a timing wheel until something may be there. Belts and arms live only in the yard, not as war buildings (they would blow the 1,200 limit).
-// Every war building in a yard (electric mine and furnace, yard box, hand furnace, boiler, depot, works, the ship) is also a store of the yard over its own Has[] (and Going, Coming):
+// Every war building in a yard (electric mine and furnace, hand furnace, boiler, supply depot, works, the ship) is also a store of the yard over its own Has[] (and Going, Coming):
 // one number, two readers, so arms and trucks both use it. The machines themselves stay war buildings (health, Engineers, words, ruins, saves as before).
 // Belts and arms ask the war's power net (BattleSim.War.Power.cs) every half second, by run and by arm; Works' own posts are not used. Engineers build each ghost.
 // The first grid piece founds a yard centred on it; yards never overlap; belts never cross a yard's edge (trucks join yards).
@@ -25,7 +25,7 @@ public sealed partial class BattleSim
     private YardBook Y => _w!.Yards;
     private int YardCells => Math.Clamp(_d.Works.Yards.Cells, 16, 4096);
     private int YardsMost => Math.Clamp(_d.Works.Yards.Most, 0, YardBook.Most);
-    private static bool OnGrid(Purpose p) => p is Purpose.Belt or Purpose.Arm or Purpose.YardBox or Purpose.ElectricMine or Purpose.ElectricFurnace;
+    private static bool OnGrid(Purpose p) => p is Purpose.Belt or Purpose.Arm or Purpose.ElectricMine or Purpose.ElectricFurnace;
     /// <summary>Lives only in a yard: belts and arms.</summary>
     private static bool GridOnly(Purpose p) => p is Purpose.Belt or Purpose.Arm;
     /// <summary>The order's direction (0 +Z, 1 +X, 2 -Z, 3 -X) as the factory's (0 east, 1 south, 2 west, 3 north), and back: the same sum both ways.</summary>
@@ -65,13 +65,13 @@ public sealed partial class BattleSim
         var y = Y; var k = -1; for (var i = 0; i < y.Count; i++) if (!y.Yards[i].Used) { k = i; break; } if (k < 0) { if (y.Count >= YardBook.Most) return -1; k = y.Count++; }
         var cells = YardCells; y.World ??= new World(1, _g.Half); y.Cat ??= Catalog.ForWar(Enum.GetNames<Good>(), _d.Works.Arm.Swing);
         y.Yards[k] = new Yard { Number = k + 1, X = centre.X, Z = centre.Y, Half = cells * YardCell / 2, Side = Side.Humans, Used = true }; y.Grids[k] = new YardGrid(y.World, y.Cat, cells);
-        foreach (var s in _w!.Buildings) TakeIn(s); Tell(NewsKind.Good, "A yard is marked out: belts and arms go on its grid", centre.X, centre.Y); return k;
+        foreach (var s in _w!.Buildings) TakeIn(s); Tell(NewsKind.Good, "A yard is marked out: belts and inserters go on its grid", centre.X, centre.Y); return k;
     }
 
     /// <summary>Where a building goes in a yard: the yard (-1: founded at Centre), its middle and yaw on the grid, and its cells.</summary>
     private readonly record struct YardSpot(int Yard, float X, float Z, float Yaw, int CX, int CZ, int W, int H, Vector2 Centre);
 
-    /// <summary>A grid kind's order (yard box, electric mine, electric furnace): snapped to the cells of a yard and turned N, E, S or W by the order's Dir. Other buildings keep their free
+    /// <summary>A grid kind's order (electric mine, electric furnace): snapped to the cells of a yard and turned N, E, S or W by the order's Dir. Other buildings keep their free
     /// place and angle (a trench, a bunker, a mine), and are taken into a yard as they stand (<see cref="TakeIn"/>).
     /// Null: not a grid kind. "": on the grid (<paramref name="at"/>). Else why it can't: a grid kind needs a yard, which may be founded here.</summary>
     private string? Snap(in Told o, BattleData.BuildingData d, out YardSpot at)
@@ -126,11 +126,11 @@ public sealed partial class BattleSim
         foreach (var s in all) if (s.Side == Side.Humans && !s.Ruin && ((uint)s.Slot >= (uint)y.ThingOf.Length || y.ThingOf[s.Slot] < 0)) TakeIn(s);
     }
 
-    /// <summary>What an arm may put into a building's store (room by goods: the headquarters, depots and yard boxes take anything they keep; a maker what it uses) and take out
+    /// <summary>What an arm may put into a building's store (room by goods: the headquarters and supply depots take anything they keep; a maker what it uses) and take out
     /// (stores give anything; a mine what it digs; a farm food; a maker what it makes).</summary>
     private void Shelves(Structure s, Store st)
     {
-        if (st.Room is not { } room || st.Gives is not { } gives) return; var p = KindOf(s).Does; var store = p is Purpose.Headquarters or Purpose.Depot or Purpose.YardBox; var maker = Maker(s); var made = MadeBy(s);
+        if (st.Room is not { } room || st.Gives is not { } gives) return; var p = KindOf(s).Does; var store = p is Purpose.Headquarters or Purpose.Depot; var maker = Maker(s); var made = MadeBy(s);
         for (var g = 1; g < WarState.Goods && g < room.Length; g++)
         {
             room[g] = store || maker && InEach(s, (Good)g) > 0 ? Math.Max(0, MostOf(s, (Good)g)) : 0;
@@ -238,7 +238,7 @@ public sealed partial class BattleSim
         Span<int> cx = stackalloc int[PieceMost], cz = stackalloc int[PieceMost]; var n = GridCells(o, d, cx, cz, out var yard, out var centre, out var dir, out var why);
         BuildGuess No(string w, bool pay) => new(false, w, -1, d.Seconds, pay); if (n == 0) return No(why, CanPay(d.Whose, d.Cost));
         var free = GridFree(o, d, cx, cz, n, yard, centre, dir, out var fresh); var price = Times(d.Cost, Math.Max(1, fresh)); var pay = CanPay(d.Whose, price); if (free != "") return No(free, pay);
-        var (belts, arms) = GridLimits; if (d.Does == Purpose.Belt && Y.BeltTiles + fresh > belts) return No($"Most belt tiles: {belts}", pay); if (d.Does == Purpose.Arm && Y.Arms + fresh > arms) return No($"Most arms: {arms}", pay);
+        var (belts, arms) = GridLimits; if (d.Does == Purpose.Belt && Y.BeltTiles + fresh > belts) return No($"Most belt tiles: {belts}", pay); if (d.Does == Purpose.Arm && Y.Arms + fresh > arms) return No($"Most inserters: {arms}", pay);
         return new BuildGuess(true, "", -1, d.Seconds * fresh, pay);
     }
 

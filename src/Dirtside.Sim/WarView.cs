@@ -60,8 +60,6 @@ public enum Purpose : byte
     ElectricMine,
     /// <summary>A furnace that smelts by power.</summary>
     ElectricFurnace,
-    /// <summary>A box of a yard that belts and arms fill and empty.</summary>
-    YardBox,
     /// <summary>The bugs' way up from a tunnel (bug name: [NAME SLOT]).</summary>
     BugHole,
     /// <summary>A belt (yards track): straight pieces of tiles on a yard's grid, built from X, Z to ToX, ToZ. Lives in the yard (<see cref="LaneStrip"/>), not as a building.</summary>
@@ -91,7 +89,7 @@ public readonly record struct BuildingInfo(int Number, string Name, string Shown
 /// <summary>One thing a works can make. Number: what <see cref="OrderKind.Switch"/> calls it.</summary>
 public readonly record struct RecipeInfo(int Number, string Shown, string Building, Good Makes, int Many, float Seconds, Cost From, string Locked);
 
-public enum Made : byte { Squad, Refill, Engineers, Worker, Truck, Research, Nest, Officer,
+public enum Made : byte { Squad, Engineers, Worker, Truck, Research, Nest, Officer,
     /// <summary>A Plough, the Engineers' digging machine.</summary>
     Plough,
     /// <summary>Kit for one squad, made at a fitting hall (<see cref="KitInfo"/>).</summary>

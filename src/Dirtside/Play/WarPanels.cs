@@ -48,6 +48,7 @@ public sealed class WarPanels : IPlayPart
 
     public void Draw(PlayContext c, IUi ui)
     {
+        if (c.Direct != DirectView.None) return; // Build 5 (owner): first person hides the commander's side panels; T back to commanding brings them back
         if (_war is not { } w || c.MapOpen) return; var at = new Vector2(ui.Size.X - Wide - 8, UiStyle.PanelsY);
         Corner(c, ui);
         if (_tree.Open) { if (_treeAsked != _asked) { _treeAsked = _asked; _tree.Set(_makes, (s, size) => ui is Ui u ? u.Measure(s, size) : s.Length * size * 0.5f); } _tree.Draw(c, ui, w); return; } // the tree covers the rest
@@ -129,7 +130,7 @@ public sealed class WarPanels : IPlayPart
             ui.Text($"Squad {g.Number + 1}{(g.Squads > 1 ? $" ({g.Squads} squads joined)" : "")}: {(has == "" ? "no kit yet" : has)}", Ui.Bone, 14);
             for (var i = 0; i < _kitN; i++)
             {
-                var kit = _kits[i]; var off = kit.Locked != "" ? "First research: " + (kit.Locked.StartsWith("Research: ") ? kit.Locked[10..] : kit.Locked) : (g.Kits & 1u << kit.Number) != 0 ? "Has it" : null;
+                var kit = _kits[i]; var off = kit.Locked != "" ? "Needs research: " + (kit.Locked.StartsWith("Research: ") ? kit.Locked[10..] : kit.Locked) : (g.Kits & 1u << kit.Number) != 0 ? "Has it" : null;
                 if (i % 2 == 1) ui.SameLine(); ui.Call($"kit.{kit.Name}.{g.Number}"); if (ui.Button(kit.Shown, 180, off)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, g.Number + 1, What: kit.Number)); c.Deeds.Did("kit " + kit.Name); }
             }
         }
@@ -152,7 +153,7 @@ public sealed class WarPanels : IPlayPart
         var n = 0; foreach (var m in _makes)
         {
             if (m.Side != Side.Humans || m.Made == Made.Research) continue; if (n++ % 2 == 1) ui.SameLine(); ui.Call("make." + m.Name);
-            if (ui.Button(Shown(c, m), 180, m.Why != "" ? m.Why : null)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, FillFor(c, m), What: m.Number)); c.Deeds.Did("make " + m.Name); }
+            if (ui.Button(m.Shown, 180, m.Why != "" ? m.Why : null)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, What: m.Number)); c.Deeds.Did("make " + m.Name); }
         }
         foreach (var m in _makes) if (m.Side == Side.Humans && m.Made != Made.Research) ui.Text($"{m.Shown}: {Price(m.Cost)}, {m.Seconds:0} s. {m.Means}", Ui.Dim, 13);
         ui.Text("Waiting now (click one to take it back and get its price back):", Ui.Dim, 13);
@@ -160,13 +161,6 @@ public sealed class WarPanels : IPlayPart
         ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground..." : "Meeting point", 180)) _rally = !_rally; ui.SameLine(); ui.Text(b.RallyX != 0 || b.RallyZ != 0 ? "New people go there." : "New people wait at the ship.", Ui.Dim, 13);
     }
 
-    /// <summary>Fill a squad goes to the chosen squad (its group number + 1), else to the thinnest (0).</summary>
-    internal static float FillFor(PlayContext c, in MakeInfo m)
-    {
-        if (m.Made != Made.Refill || c.Sight is not { } s) return 0; foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans && g.Kind == GroupKind.Squad && c.Chosen.Contains(g.Number)) return g.Number + 1; return 0;
-    }
-    /// <summary>"Fill squad 5" while squad 5 is chosen.</summary>
-    internal static string Shown(PlayContext c, in MakeInfo m) { var f = FillFor(c, m); return f >= 1 ? $"Fill squad {f:0}" : m.Shown; }
 
     /// <summary>What waits in one of the two lines. A click takes one back and pays it back.</summary>
     private void Queue(PlayContext c, IUi ui, in BuildingNow b, bool research)
@@ -187,7 +181,7 @@ public sealed class WarPanels : IPlayPart
         var n = 0; foreach (var r in _recipes)
         {
             if (r.Building != k.Name) continue; if (n++ % 2 == 1) ui.SameLine(); ui.Call("recipe." + WarBar.Key(r.Shown));
-            if (ui.Button(r.Number == b.Recipe ? r.Shown + "  (now)" : r.Shown, 180, r.Locked != "" ? r.Locked : null)) { c.Battle.Give(new Order(OrderKind.Switch, b.Number, What: r.Number)); c.Deeds.Did("recipe " + WarBar.Key(r.Shown)); }
+            if (ui.Button(r.Number == b.Recipe ? r.Shown + "  (now)" : r.Shown, 180, r.Locked != "" ? "Needs research: " + r.Locked : null)) { c.Battle.Give(new Order(OrderKind.Switch, b.Number, What: r.Number)); c.Deeds.Did("recipe " + WarBar.Key(r.Shown)); }
         }
         foreach (var r in _recipes) if (r.Building == k.Name) ui.Text($"{r.Shown}: {r.Many} from {Price(r.From)}, {r.Seconds:0} s", Ui.Dim, 13);
         if (b.Recipe >= 0) { ui.Call("recipe.none"); if (ui.Button("Stand still", 120)) c.Battle.Give(new Order(OrderKind.Switch, b.Number, What: -1)); }
@@ -205,7 +199,7 @@ public sealed class WarPanels : IPlayPart
         var n = _war!.CopyStore(b.Number, _store); var want = -1f; ui.Space(4);
         for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Most <= 0 && g.Has == 0) continue; ui.Text($"{_war.NameOf(g.Good)}: {g.Has} of {g.Most}{(g.Coming > 0 ? $", {g.Coming} coming" : "")}{(g.Want > 0 ? $", kept at {g.Want}" : "")}", g.Has == 0 && g.Want > 0 ? Amber : Ui.Bone, 14); if (g.Good == Good.Rounds && g.Most > 0) want = MathF.Round(g.Want * 100f / g.Most); } // Most: the room for this one kind
         var minutes = Minutes(b.Number); ui.Text(minutes < 0 ? "Nobody has drawn from it yet." : $"About {minutes:0} minutes of fighting left here, as they shoot now.", minutes is >= 0 and < 5 ? Red : Green, 14);
-        if (want >= 0) { var v = want; ui.Call("depot.want"); if (ui.Slider("depot want", "Keep it filled to (%)", ref v, 0, 100, "0")) c.Battle.Give(new Order(OrderKind.Want, b.Number, What: (int)MathF.Round(v))); }
+        if (want >= 0) { var v = want; ui.Call("depot.want"); if (ui.Slider("depot.want.slider", "Keep it filled to (%)", ref v, 0, 100, "0")) c.Battle.Give(new Order(OrderKind.Want, b.Number, What: (int)MathF.Round(v))); }
         for (var i = 0; i < _linesN; i++) if (_lines[i].To == b.Number) Line(ui, _lines[i]);
     }
 
@@ -237,7 +231,7 @@ public sealed class WarPanels : IPlayPart
             ui.Text(first == "" ? "Nothing is First. Choose a building and press First." : $"First: {first}.", Ui.Bone, 14);
             ui.Text(depots == 0 ? "Minutes of fighting at the front: nobody has drawn yet." : $"Minutes of fighting at the front: about {front / depots:0}.", depots > 0 && front / depots < 5 ? Red : Green, 15);
             var n = _war.CopyStocks(Side.Humans, _stock); for (var i = 0; i < n; i++) { ref var s = ref _stock[i]; if (s.Has == 0 && s.In == 0 && s.Out == 0) continue; ui.Text($"{_war.NameOf(s.Good)}: {s.Ready} ready of {s.Most} room ({s.Has} in all)    +{s.In:0.#} / -{s.Out:0.#} a minute", s.Out > s.In && s.Ready < (s.Out - s.In) * 5 ? Amber : Ui.Bone, 14); }
-            if (_linesN == 0) ui.Text("No lines yet. Build a depot: trucks fill it by themselves.", Ui.Dim, 13); for (var i = 0; i < _linesN; i++) Line(ui, _lines[i]);
+            if (_linesN == 0) ui.Text("No lines yet. Build a supply depot: trucks fill it by themselves.", Ui.Dim, 13); for (var i = 0; i < _linesN; i++) Line(ui, _lines[i]);
         }
         ui.EndPanel();
     }

@@ -12,7 +12,7 @@ For builders. Change one of these files only by adding, and say so in your repor
 ## Between the parts of the rules (`src/Dirtside.Sim/War`)
 - **`BattleSim.War.cs` is the joint: nobody's.** Fixed order in a tick (`StepWar`). A small edit there is allowed, with a line in your report.
 - **Everybody is one tick's work of many threads:** `Hand`, `Toils`, `Building`, `Builds`, `ThinkSquad` write only their own body or group and leave an `Fx` for the rest. `StepX` and everything from `Carry` is one thread.
-- **Who calls whom.** Goods change hands only in `Supply` (`Stored`, `CanPay`, `Pay`, `PayBack`, `Draw`). Buildings stand and fall only through the joint (`Place`, `Finish`, `Wreck`). New bodies only through `RaiseSquad`, `RaiseInto` (new men into the dead places of a squad that stands), `RaiseHouse`, `RaiseHand`, `Commission`. The Hive commands nests only through `GiveHouse`.
+- **Who calls whom.** Goods change hands only in `Supply` (`Stored`, `CanPay`, `Pay`, `PayBack`, `Draw`). Buildings stand and fall only through the joint (`Place`, `Finish`, `Wreck`). New bodies only through `RaiseSquad`, `RaiseHouse`, `RaiseHand`, `Commission`. The Hive commands nests only through `GiveHouse`.
 - **Room for buildings.** Ask `Room()` before taking a price; `Place` may return null only when there is none. When the war's 1,200 places are full, the oldest outline given up, then the oldest ruin, gives its place (never a headquarters). Numbers are never given twice; hold buildings by `Number` (`Find`), never by slot.
 - **A new place of the Hive:** `DigBurrow(x, z, yaw)` raises the burrow and returns its number; `RaiseHouse(size, seam, x, z, burrow)` makes nests that come up and go home there. Nothing else adds burrows.
 - **Far to go:** `Task.Way = 1 + Ways.Ask(x, z, _tick, fromX, fromZ)` from one thread, **again at least every 5 s** while on the way (same goal: same map, cheap). Send many to one place, not each to his own. When more than 192 goals are wanted at once, the map asked for longest ago is given to the newcomer; its old number is then refused (`Next` says no, `Holds` is false) and its holders go straight until they ask again.
@@ -29,7 +29,6 @@ For builders. Change one of these files only by adding, and say so in your repor
 | `RearOf(q)`: where broken men run (away from known bugs); `Lives(q)`: experience from living through fights | hands (`Steady.cs`) | `Men.cs`, `Squads.cs` (already wired) |
 | `BackTo(q)`: where a squad falls back to (depot, bank, trench line, bunker or the ship, away from known bugs). Build's `Rear(q)` was removed at the join of 5 December | hands (`Steady.cs`) | `Orders.cs` (`Behind`) |
 | `Commission(x, z)` | hands | build (`StepMaking`) |
-| `RaiseInto` | joint | build ("Fill a squad") |
 | `DigBurrow`, `RaiseHouse(..., burrow)` | joint | hive |
 | `State.cs`: `Household` fields | hive, marked | |
 | `State.cs`: the squad's order queue | hands, marked | |

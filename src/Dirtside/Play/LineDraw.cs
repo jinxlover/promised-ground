@@ -94,7 +94,7 @@ public static class LineDraw
         var n = Math.Abs(p.BX - p.AX) + Math.Abs(p.BZ - p.AZ) + 1; int sx = Math.Sign(p.BX - p.AX), sz = Math.Sign(p.BZ - p.AZ); n = Math.Min(n, into.Length); for (var i = 0; i < n; i++) into[i] = (p.AX + sx * i, p.AZ + sz * i); return n;
     }
 
-    /// <summary>Where a grid building (yard box, electric mine, electric furnace, arm) put down at p stands: its middle on the cells, as the rules snap it (its cells across and along
+    /// <summary>Where a grid building (electric mine, electric furnace, arm) put down at p stands: its middle on the cells, as the rules snap it (its cells across and along
     /// by its turn, the first cell rounded), and its half sizes along x and z.</summary>
     public static (Vector2 Middle, float Ex, float Ez) Snapped(Vector2 p, Vector2 corner, float halfWide, float halfDeep, int dir)
     {

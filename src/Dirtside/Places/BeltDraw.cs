@@ -14,7 +14,7 @@ namespace Dirtside.Places;
 /// <summary>
 /// Build 4 draw hook (C0 contract), owned by the yards-look track (item 8; plan Q 3.4, 3.7). The yards' belts: painted ground tiles with direction chevrons and a surface that moves at
 /// the belt's speed, Factorio's style in our own drawing (shaders/belt.*); the items riding them as one instanced draw of boxes without shadows; far away one plate a stretch, each lane
-/// in the colour of what rides it; arms swinging; and on the yard's machines (electric mine, electric furnace, hand furnace, yard box, whose boxes WarYard draws) a front arrow and what
+/// in the colour of what rides it; arms swinging; and on the yard's machines (electric mine, electric furnace, hand furnace, whose boxes WarYard draws) a front arrow and what
 /// tells them apart. What is where comes from <see cref="BeltLook"/>, which asks IWar.CopyYards, CopyYardThings, CopyLanes, CopyRiders and CopyRidersIn.
 /// Made by <see cref="WarYard"/> in a war and called once a frame from its <see cref="WarYard.Frame"/>. It decides nothing and allocates nothing per frame or per body.
 /// </summary>
@@ -65,24 +65,23 @@ public sealed class BeltDraw : IDisposable
         _marks.Lots.Clear(); for (var i = 0; i < _used; i++) _marks.Lots.Add(_spare[i]); _marks.Changed();
     }
 
-    private bool Ours(in BuildingNow x) => x.Side == Side.Humans && (uint)x.Kind < (uint)_does.Length && _does[x.Kind] is Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.HandFurnace or Purpose.YardBox;
+    private bool Ours(in BuildingNow x) => x.Side == Side.Humans && (uint)x.Kind < (uint)_does.Length && _does[x.Kind] is Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.HandFurnace;
 
     /// <summary>
-    /// On the electric mine, electric furnace, hand furnace and yard box: a pale arrow on the roof towards its front (where it gives out), and: the mine's drill head and the chute at its front;
-    /// the electric furnace's yellow band and coil; the hand furnace's brick crown, chimney and fire mouth (glowing while it works); the yard box's open top and rims.
+    /// On the electric mine, electric furnace and hand furnace: a pale arrow on the roof towards its front (where it gives out), and: the mine's drill head and the chute at its front;
+    /// the electric furnace's yellow band and coil; the hand furnace's brick crown, chimney and fire mouth (glowing while it works).
     /// </summary>
     private void Mark(LiveContext c, in BuildingNow b)
     {
         float h = _kindHeight[b.Kind], d = _kindDeep[b.Kind], w = _kindWide[b.Kind], yaw = b.Yaw; var busy = b.Busy > 0.05f;
         if (_used == _spare.Count) _spare.Add(new BoxLot()); var l = _spare[_used++]; l.Boxes.Clear(); l.X = b.X; l.Z = b.Z; l.Y = c.Sim.Ground(b.X, b.Z); l.Radius = MathF.Max(w, d) + 3; l.Height = h + 3; l.Big = 0;
         _lot = l; _yaw = yaw; // At() puts onto this lot (a method, not a local function: no closure made per building)
-        var top = _does[b.Kind] == Purpose.YardBox ? h + 0.12f : h + 0.02f; for (var k = -1; k <= 1; k += 2) At(k * 0.32f, top, d * 0.45f, 0.1f, 0.06f, 0.5f, Bone, 0, -k * MathF.PI / 4); At(0, top, d * 0.05f, 0.09f, 0.06f, d * 0.4f, Bone); // the front arrow
+        var top = h + 0.02f; for (var k = -1; k <= 1; k += 2) At(k * 0.32f, top, d * 0.45f, 0.1f, 0.06f, 0.5f, Bone, 0, -k * MathF.PI / 4); At(0, top, d * 0.05f, 0.09f, 0.06f, d * 0.4f, Bone); // the front arrow
         switch (_does[b.Kind])
         {
             case Purpose.ElectricMine: At(0, h, -d * 0.2f, w * 0.35f, 1.4f, w * 0.35f, Steel); At(0, h + 1.4f, -d * 0.2f, w * 0.18f, 0.5f, w * 0.18f, Soot); At(0, 0, d + 0.45f, 0.5f, 0.6f, 0.45f, Steel * 0.8f); At(0, 0.62f, d + 0.6f, 0.4f, 0.06f, 0.3f, busy ? Glow : Soot, busy ? 0.3f : 0); break; // drill head; the chute where ore goes out
             case Purpose.ElectricFurnace: At(0, h * 0.62f, 0, w + 0.03f, h * 0.1f, d + 0.03f, Yellow); At(-w * 0.5f, h, -d * 0.5f, 0.5f, 0.9f, 0.5f, Steel); At(0, h * 0.25f, d + 0.02f, w * 0.3f, h * 0.2f, 0.05f, busy ? Glow : Soot, busy ? 0.4f : 0); break; // band, coil, window
             case Purpose.HandFurnace: At(0, h, 0, w * 0.8f, 0.5f, d * 0.8f, Brick); At(-w * 0.45f, h, -d * 0.45f, 0.35f, 2.8f, 0.35f, Soot); At(0, 0.3f, d + 0.02f, w * 0.35f, 0.7f, 0.06f, busy ? Glow : Soot, busy ? 0.5f : 0); break; // crown, chimney, fire mouth
-            case Purpose.YardBox: At(0, h, d - 0.06f, w, 0.12f, 0.06f, Wood * 1.3f); At(0, h, -d + 0.06f, w, 0.12f, 0.06f, Wood * 1.3f); At(w - 0.06f, h, 0, 0.06f, 0.12f, d, Wood * 1.3f); At(-w + 0.06f, h, 0, 0.06f, 0.12f, d, Wood * 1.3f); At(0, h - 0.02f, 0, w - 0.12f, 0.03f, d - 0.12f, Soot); break; // rims round an open, dark top
         }
     }
 

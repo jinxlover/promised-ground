@@ -3,8 +3,8 @@ using System.Numerics;
 namespace Dirtside.Sim.Battle;
 
 // Squad kit and veterancy (plan K, the owner's item 23). TRACK "kit-vet" OWNS THIS FILE.
-// Kit lives on the man: his Role (his weapon) and Body.Kit, a bit for each kit kind he carries. The squad's kit is what its men carry, the dead included, so a refill takes
-// the dead man's place, role and kit, and bands (which never move men between squads) keep it all. Kit is fitted only at a fitting hall, one at a time, while the squad
+// Kit lives on the man: his Role (his weapon) and Body.Kit, a bit for each kit kind he carries. The squad's kit is what its men carry, the dead included
+// (Build 5: squads are never refilled; a man keeps his kit through medics, Detach and joining), and bands (which never move men between squads) keep it all. Kit is fitted only at a fitting hall, one at a time, while the squad
 // stands within the hall's reach; it is paid once, when the fitting starts. Each squad has war.json kit.slots slots; each kit once. Engineers take no kit.
 // Veterancy is never bought: Body.Xp comes only from battle (BattleSim.War.Steady.cs Lives, and kills and wounds in BattleSim.Fight.cs). Nothing here raises it.
 public sealed partial class BattleSim
@@ -168,21 +168,5 @@ public sealed partial class BattleSim
     {
         b.Role = role; var w = WeaponOf(b); b.Rounds = w.Magazine; b.Mags = w.Magazines; b.Reload = 0; b.Burst = 0; b.Target = -1; if (role == Role.Launcher) b.Mounds = _d.Launcher.Magazines;
         var kind = role == Role.Gunner ? GunnerKind : Rifleman; if (b.Kind != kind) { var share = b.Hp / MathF.Max(1, b.Full); b.Kind = (byte)kind; b.Full = _d.Kinds[kind].Health; b.Hp = share * b.Full; }
-    }
-
-    /// <summary>Fill a squad: new men take the first empty places, each with the dead man's job and kit, but green (no Xp: veterancy is never bought). How many came. One thread.</summary>
-    private int Refill(int squad, int many, float x, float z)
-    {
-        if ((uint)squad >= (uint)Infantry) return 0; var q = _squads[squad]; Span<int> at = stackalloc int[16]; Span<ushort> kit = stackalloc ushort[16]; Span<Role> was = stackalloc Role[16]; var n = 0;
-        // A place this squad never filled (past Filled: an older squad's dead, or never used) gives no kit of its own: the new man takes only the squad-wide kits (plate, baskets, smoke tins).
-        var filled = q.First + Filled(q); ushort wide = 0; for (int m = KitsOf(q); m != 0; m &= m - 1) { var k = BitOperations.TrailingZeroCount(m); if (k < _d.Kits.Length && _d.Kits[k].Swap is null && _d.Kits[k].Charges <= 0) wide |= (ushort)(1 << k); }
-        for (var i = q.First; i < q.First + q.Count && n < Math.Min(many, 16); i++) if (_b[i].Act == Act.Dead) { at[n] = i; kit[n] = i < filled ? _b[i].Kit : wide; was[n] = i < filled ? _b[i].Role : Role.Rifleman; n++; }
-        var came = RaiseInto(squad, many, x, z);
-        for (var j = 0; j < n; j++)
-        {
-            ref var b = ref _b[at[j]]; if (b.Act == Act.Dead || kit[j] == 0) continue; b.Kit = kit[j];
-            for (int m = kit[j]; m != 0; m &= m - 1) { var k = BitOperations.TrailingZeroCount(m); if (k >= _d.Kits.Length) continue; var d = _d.Kits[k]; if (d.Swap is not null && KitRole(k) == was[j] && b.Role != was[j]) Become(ref b, was[j]); Carry(ref b, d); }
-        }
-        return came;
     }
 }

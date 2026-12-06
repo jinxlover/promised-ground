@@ -51,7 +51,7 @@ public sealed class NewWar(PlayApp app)
 
     /// <summary>A slider of the page: what it says, the numbers it moves, and how. Times: each number is its own value times the slider; else the slider is the number itself.</summary>
     private sealed record Setting(string Id, string Says, string Tip, string[] Keys, bool Times, float Least, float Most, bool Inverse = false) { public float Value = float.NaN; }
-    private static readonly string[] People = ["squad", "refill", "engineers", "worker", "officer"];
+    private static readonly string[] People = ["squad", "engineers", "worker", "officer"];
     private readonly Setting[] _sides =
     [
         new("hive stock", "Hive's stock (%), a scenario setting", "Not the difficulty: the bugs were here first. Iron, copper, coal and sap at the Great Comb when the war begins.", ["hive.hive.iron", "hive.hive.copper", "hive.hive.coal", "hive.hive.food"], true, 0, 1000),
@@ -59,7 +59,7 @@ public sealed class NewWar(PlayApp app)
         new("ship armour", "Ship's armour", "0 to 10. Rifles hardly scratch 7.", ["war.buildings.ship.armour"], false, 0, 10),
         new("hive health", "Hive's health (%)", "Their headquarters. If it falls, the war is won.", ["war.buildings.hive.health"], true, 5, 500),
         new("hive armour", "Hive's armour", "0 to 10.", ["war.buildings.hive.armour"], false, 0, 10),
-        new("people price", "Price of people (%)", "Squads, new soldiers, Engineers, workers and officers.", [.. People.SelectMany(p => new[] { $"war.makes.{p}.food", $"war.makes.{p}.iron" })], true, 10, 500),
+        new("people price", "Price of people (%)", "Squads, Engineers, workers and officers.", [.. People.SelectMany(p => new[] { $"war.makes.{p}.food", $"war.makes.{p}.iron" })], true, 10, 500),
         new("link", "Hive's link (m)", "How far the Hive's link reaches. Inside it no bug goes wild.", ["hive.hive.link"], false, 200, 3000),
         new("spread", "Hive spreads (%)", "How fast the Hive spreads: new digs and towers come oftener.", ["hive.hive.spread"], true, 10, 500, Inverse: true),
         new("change", "Hive changes (%)", "How fast they change: new nests lean towards the shell that does best against what kills them. 0: they never change.", ["hive.hive.change"], true, 0, 500),

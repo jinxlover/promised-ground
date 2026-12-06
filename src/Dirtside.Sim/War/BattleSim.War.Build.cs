@@ -38,7 +38,7 @@ public sealed partial class BattleSim
             {
                 if (ours is not null && KindOf(ours).Does == Purpose.Fitting) { OrderKit(ours, o); return; } // kit for a squad (BattleSim.War.Kit.cs)
                 if (ours is null || KindOf(ours).Does != Purpose.Headquarters || (uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].At != KindOf(ours).Name || ours.Queue.Count >= 40 || !Unlocked(_d.Makes[o.What].Needs)) return;
-                if (_d.Makes[o.What].Made == Made.Research && (w.Known.Contains(_d.Makes[o.What].Name) || ours.Queue.Contains(o.What))) return; ours.Queue.Add(o.What); ours.For.Add(_d.Makes[o.What].Made == Made.Refill && o.X >= 1 ? (int)o.X - 1 : -1); break;
+                if (_d.Makes[o.What].Made == Made.Research && (w.Known.Contains(_d.Makes[o.What].Name) || ours.Queue.Contains(o.What))) return; ours.Queue.Add(o.What); ours.For.Add(-1); break;
             }
             case OrderKind.Research: ResearchOrder(o); break; // Build 4: the research queue (War/BattleSim.War.Research.cs)
             case OrderKind.Unmake:
@@ -70,14 +70,14 @@ public sealed partial class BattleSim
     {
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What]; var line = Lined(d);
         var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why) => new(false, why, -1, d.Seconds, pay);
-        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("First: " + LockOf(d.Needs)); if (d.Does == Purpose.PowerPole) return CanPole(o, d); if (GridOnly(d.Does)) return CanGrid(o, d); if (!Room()) return No("No more buildings fit");
+        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("Needs research: " + LockOf(d.Needs)); if (d.Does == Purpose.PowerPole) return CanPole(o, d); if (GridOnly(d.Does)) return CanGrid(o, d); if (!Room()) return No("No more buildings fit");
         if (line)
         {
             var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var len = Vector2.Distance(a, b); if (len > _d.Builders.Longest) return No($"Too long: at most {_d.Builders.Longest:0} m"); var yaw = LineYaw(o); var n = Math.Max(1, (int)MathF.Ceiling(len / 8));
             for (var k = 0; k < n; k++) { var p = Vector2.Lerp(a, b, (k + 0.5f) / n); if (!_g.Fits(new Block(d.Name, p.X, p.Y, yaw, 1.2f, MathF.Min(4, len / n / 2 + 0.5f), 1), _d.Builders.Steep * 2, out var why)) return No(why); }
             return new BuildGuess(true, "", -1, d.Seconds * LineLength(o), pay);
         }
-        // Build 4 yards: a yard box, electric mine or furnace goes on a yard's grid (snapped, facing N, E, S or W) and only its own footprint must be free: the grid keeps things apart, cell to cell.
+        // Build 4 yards: an electric mine or furnace goes on a yard's grid (snapped, facing N, E, S or W) and only its own footprint must be free: the grid keeps things apart, cell to cell.
         var yard = Snap(o, d, out var at); if (yard is { Length: > 0 }) return No(yard); var grid = yard == ""; float px = grid ? at.X : o.X, pz = grid ? at.Z : o.Z, pyaw = grid ? at.Yaw : Faces(o);
         var box = grid ? new Block(d.Name, px, pz, pyaw, MathF.Max(0.25f, d.HalfWide - 1.5f), MathF.Max(0.25f, d.HalfDeep - 1.5f), d.Height) : Box(d, o.X, o.Z, Faces(o));
         if (!_g.Fits(box, d.Does == Purpose.Pump ? _d.Builders.Steep * 2 : _d.Builders.Steep, out var why2, wet: d.Does == Purpose.Pump)) return No(why2); if (d.Does == Purpose.Pump && !Shore(d, px, pz)) return No("An offshore pump must stand at the water's edge"); // Build 4: on the shore of a lake or river
@@ -452,31 +452,14 @@ public sealed partial class BattleSim
 
     private string WhyNot(int make)
     {
-        var m = _d.Makes[make]; var w = _w!; if (m.Made == Made.Research && w.Known.Contains(m.Name)) return "Known"; if (!Unlocked(m.Needs)) return "First: " + LockOf(m.Needs);
+        var m = _d.Makes[make]; var w = _w!; if (m.Made == Made.Research && w.Known.Contains(m.Name)) return "Known"; if (!Unlocked(m.Needs)) return "Needs research: " + LockOf(m.Needs);
         if (m.Made == Made.Truck && TrucksFull(out var full)) return full; /* works: the 80 trucks */ if (m.Made is Made.Squad or Made.Engineers) { var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return _mostSquads ??= $"Most squads: {Infantry} of {Infantry}"; }
-        if (m.Made == Made.Worker && HandsAlive() >= WorkerSlots) return MostWorkers; if (m.Made == Made.Refill && Thinnest() < 0) return "No squad is short of men";
+        if (m.Made == Made.Worker && HandsAlive() >= WorkerSlots) return MostWorkers;
         if (m.Made == Made.Officer && !OfficerWanted()) return "Every squad has an officer already"; if (m.Made == Made.Plough && PloughWhyNot() is { Length: > 0 } plough) return plough; // BattleSim.War.Plough.cs // hands: refused before the price is taken
         var side = m.At == "hive" ? Side.Bugs : Side.Humans; for (var g = 1; g < WarState.Goods; g++) if (m.Cost[(Good)g] > Stored(side, (Good)g)) return NotEnough[g]; return "";
     }
 
     private int HandsAlive() { var n = 0; for (var g = Infantry + _tubes.Length; g < _squads.Length; g++) { var q = _squads[g]; if (q.Trade != Trade.Workers) continue; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Act != Act.Dead || !_b[i].Gone) n++; } return n; }
-
-    /// <summary>True: this soldiers' squad still stands and has a dead man's place to fill (lying on the field or gone).</summary>
-    private bool Short(int k)
-    {
-        if ((uint)k >= (uint)Infantry) return false; var q = _squads[k]; if (q.Trade != Trade.Soldiers || q.Able == 0 || q.Used == 0) return false; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Act == Act.Dead) return true; return false;
-    }
-
-    /// <summary>The soldiers' squad with the largest share of empty places, or -1. A dead man still on the field counts as an empty place: the new man takes it at once.</summary>
-    private int Thinnest()
-    {
-        var best = -1; var least = 1f; for (var k = 0; k < Infantry; k++)
-        {
-            var q = _squads[k]; if (q.Trade != Trade.Soldiers || q.Able == 0 || q.Used == 0) continue; var open = false; for (var i = q.First; i < q.First + q.Count && !open; i++) open = _b[i].Act == Act.Dead; if (!open) continue;
-            var share = q.Able / (float)q.Count; if (share < least) { least = share; best = k; }
-        }
-        return best;
-    }
 
     /// <summary>The first thing waiting in one line: research, or everything else. -1: none.</summary>
     private int Head(Structure s, bool research) { for (var k = 0; k < s.Queue.Count; k++) if ((_d.Makes[s.Queue[k]].Made == Made.Research) == research) return k; return -1; }
@@ -487,14 +470,13 @@ public sealed partial class BattleSim
     {
         var at = Head(s, research); if (at < 0) return; var make = s.Queue[at]; var m = _d.Makes[make]; ref var paid = ref research ? ref s.RPaid : ref s.Paid; ref var part = ref research ? ref s.RPart : ref s.Part;
         if (!paid) { if (_tick % 10 != 0 || WhyNot(make) != "" || !Pay(s.Side, m.Cost)) return; paid = true; part = 0; }
-        part += Dt / MathF.Max(0.1f, m.Seconds); if (part < 1) return; s.Queue.RemoveAt(at); var forSquad = at < s.For.Count ? s.For[at] : -1; if (at < s.For.Count) s.For.RemoveAt(at); paid = false; part = 0; float x = s.X - 30, z = s.Z; switch (m.Made)
+        part += Dt / MathF.Max(0.1f, m.Seconds); if (part < 1) return; s.Queue.RemoveAt(at); if (at < s.For.Count) s.For.RemoveAt(at); paid = false; part = 0; float x = s.X - 30, z = s.Z; switch (m.Made)
         {
             case Made.Squad or Made.Engineers:
             {
                 var k = RaiseSquad(m.Made == Made.Engineers ? Trade.Engineers : Trade.Soldiers, m.Made == Made.Engineers ? 4 : _d.Squads.Size, x, z); if (k >= 0) { var q = _squads[k]; q.Site = -1; q.JoinWay = 0; q.Heaped = 0; q.Hand = m.Made == Made.Engineers ? 1 : 0; Muster(q, s); }
                 Tell(NewsKind.Good, m.Shown + " ready", x, z); break;
             }
-            case Made.Refill: { var k = Short(forSquad) ? forSquad : Thinnest(); if (k < 0 || Refill(k, 1, x, z) == 0) { PayBack(s.Side, m.Cost); break; } var q = _squads[k]; var (mx, mz) = PostMiddle(q); q.JoinWay = 1 + _w!.Ways.Ask(mx, mz, _tick, x, z); break; }
             case Made.Worker: for (var n = 0; n < 4; n++) RaiseHand(Trade.Workers, x + n, z - 8); break;
             case Made.Officer: Commission(x, z); break;
             case Made.Truck: RaiseHand(Trade.Trucks, x, z + 10); break;
@@ -552,7 +534,7 @@ public sealed partial class BattleSim
     private BattleEnd EndOfWar => _w!.Hive.Ruin ? BattleEnd.Won : _w.Ship.Ruin ? BattleEnd.Lost : BattleEnd.None;
 
     /// <summary>Why a gun has no shells, in plain words: no store in its reach, or none with shells in it.</summary>
-    private string NoShells(float x, float z) => DepotFor(x, z) < 0 ? _noDepot ??= $"No shells: no depot within {_d.Supply.Fetch:0} m" : "No shells: the depot has none";
+    private string NoShells(float x, float z) => DepotFor(x, z) < 0 ? _noDepot ??= $"No shells: no supply depot within {_d.Supply.Fetch:0} m" : "No shells: the supply depot has none";
     [Save.Made("words made from a number")] private string? _noDepot;
 
     /// <summary>Numbers changed while the war goes on: buildings keep their share of health. Goods in stores stay as they are.</summary>

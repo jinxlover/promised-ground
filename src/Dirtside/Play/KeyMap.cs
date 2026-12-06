@@ -15,6 +15,9 @@ public sealed class KeyMap
         ("join", "Join selected squads into one", "J", "J"), ("part", "Split a joined squad", "K", "K"),
         // Build 4 (the owner, 5 December 2026): T cycles direct control (first person, over the shoulder, back to commanding); I opens the research tree; F10 hides the interface.
         ("direct", "Direct control: first person, again over the shoulder, again back", "T", "T"), ("research", "Research tree", "I", "I"), ("hide", "Hide the interface", "F10", "F10"),
+        // Build 5 (C0, item 11): the take-up tool is Deconstruct, on its own key. The rest of Build 5's keys are mouse and modifier gestures (CONTROLS.md 1d): Ctrl+number on men, Ctrl+click,
+        // double left-click follows, double right-click forces, R / Shift+R turn a ghost, Shift+C while sprinting slides, the Sower's Space and held left.
+        ("deconstruct", "Deconstruct: drag a square", "U", "U"),
     ];
     /// <summary>Keys the game uses outside this list, which no deed may take: the camera, menu, pause, speed, saves, panels. Camera letters only in the layout that uses them.</summary>
     public static IEnumerable<string> Reserved(bool wasd) => wasd

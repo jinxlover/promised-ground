@@ -15,11 +15,9 @@ public sealed partial class BattleSim
         {
             Purpose.Headquarters => d.Holds, Purpose.Depot => Ammo(g) ? d.Holds / 2 : Math.Max(0, OreRoom(s) + s.Has[(int)g] + s.Coming[(int)g]), Purpose.Mine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
             Purpose.Works => s.Recipe >= 0 && (_d.Recipes[s.Recipe].Makes == g || _d.Recipes[s.Recipe].Cost[g] > 0) ? d.Holds : 0, Purpose.HandFurnace => g is Good.IronOre or Good.Coal or Good.Iron ? d.Holds : 0, Purpose.Boiler => g == Good.Coal ? d.Holds : 0,
-            Purpose.ElectricMine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.ElectricFurnace => g is Good.IronOre or Good.Iron ? d.Holds : 0, Purpose.YardBox => g == Good.None ? 0 : Math.Max(0, d.Holds - Held(s) + s.Has[(int)g] + s.Coming[(int)g]), _ => 0,
+            Purpose.ElectricMine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.ElectricFurnace => g is Good.IronOre or Good.Iron ? d.Holds : 0, _ => 0,
         };
     }
-    /// <summary>Everything a store holds and has coming (a yard box's room is shared by all goods).</summary>
-    private static int Held(Structure s) { var n = 0; for (var g = 1; g < WarState.Goods; g++) n += s.Has[g] + s.Coming[g]; return n; }
     private static bool Ammo(Good g) => g is Good.Rounds or Good.Shells;
     /// <summary>Ore and food: what mines and farms dig, depots take in the room ammunition leaves, and goes home (Build 4: iron ore too, at the end of the goods).</summary>
     private static readonly Good[] Bulk = [Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.IronOre];
@@ -31,10 +29,10 @@ public sealed partial class BattleSim
     private bool Maker(Structure s) { var p = KindOf(s).Does; return p is Purpose.HandFurnace or Purpose.Boiler or Purpose.ElectricFurnace || p == Purpose.Works && s.Recipe >= 0; }
     /// <summary>What a maker makes (None: nothing it gives out, as a boiler).</summary>
     private Good MadeBy(Structure s) { var p = KindOf(s).Does; return p is Purpose.HandFurnace or Purpose.ElectricFurnace ? Good.Iron : p == Purpose.Works && s.Recipe >= 0 && _d.Recipes[s.Recipe].Raises is null ? _d.Recipes[s.Recipe].Makes : Good.None; }
-    /// <summary>Trucks fetch from these (Build 4 yards: electric mines and furnaces and yard boxes too).</summary>
-    private static bool Source(Purpose p) => p is Purpose.Mine or Purpose.Farm or Purpose.Depot or Purpose.Headquarters or Purpose.HandFurnace or Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.YardBox;
-    /// <summary>Ore and food go home from these (Build 4 yards: electric mines and yard boxes too, which trucks empty).</summary>
-    private static bool Homeward(Purpose p) => p is Purpose.Mine or Purpose.Farm or Purpose.Depot or Purpose.ElectricMine or Purpose.YardBox;
+    /// <summary>Trucks fetch from these (Build 4 yards: electric mines and furnaces too; Build 5: the yard box is gone, belts end at a supply depot).</summary>
+    private static bool Source(Purpose p) => p is Purpose.Mine or Purpose.Farm or Purpose.Depot or Purpose.Headquarters or Purpose.HandFurnace or Purpose.ElectricMine or Purpose.ElectricFurnace;
+    /// <summary>Ore and food go home from these (Build 4 yards: electric mines too, which trucks empty).</summary>
+    private static bool Homeward(Purpose p) => p is Purpose.Mine or Purpose.Farm or Purpose.Depot or Purpose.ElectricMine;
     /// <summary>A furnace gives out only the iron it made.</summary>
     private static bool GivesIronOnly(Purpose p) => p is Purpose.HandFurnace or Purpose.ElectricFurnace;
     /// <summary>How many of a good a maker uses each time (0: it doesn't).</summary>
@@ -57,7 +55,8 @@ public sealed partial class BattleSim
     private static int AmmoIn(Structure s) => s.Has[(int)Good.Rounds] + s.Coming[(int)Good.Rounds] + s.Has[(int)Good.Shells] + s.Coming[(int)Good.Shells];
     private static int OreIn(Structure s) { var n = 0; foreach (var g in Bulk) n += s.Has[(int)g] + s.Coming[(int)g]; return n; }
     /// <summary>Room for more ore and food in a depot: what ammunition doesn't have or keep. Below 0: ore lies where shells should, and is carried on first.</summary>
-    private int OreRoom(Structure s) { var keep = WantOf(s, Good.Rounds) + WantOf(s, Good.Shells) + _haul.ExtraOf(s.Slot); return KindOf(s).Holds - Math.Max(AmmoIn(s), keep) - OreIn(s); }
+    /// <summary>Room left for factory goods. Build 5 (item 23): a supply depot with goodsRoom keeps that much apart from its ammunition (belts end at it); else the room ammunition leaves.</summary>
+    private int OreRoom(Structure s) { var d = KindOf(s); if (d.GoodsRoom > 0) return d.GoodsRoom - OreIn(s); var keep = WantOf(s, Good.Rounds) + WantOf(s, Good.Shells) + _haul.ExtraOf(s.Slot); return d.Holds - Math.Max(AmmoIn(s), keep) - OreIn(s); }
 
     private bool CanPay(Side side, in Cost c) { for (var g = 1; g < WarState.Goods; g++) if (c[(Good)g] > 0 && Stored(side, (Good)g) < c[(Good)g]) return false; return true; }
 
@@ -109,8 +108,7 @@ public sealed partial class BattleSim
                 case Purpose.HandFurnace: Smelt(s, d, share); break;
                 case Purpose.ElectricMine: DigByPower(s, d); break;
                 case Purpose.ElectricFurnace: SmeltByPower(s, d); break;
-                case Purpose.YardBox: s.Busy = 0; s.Why = Held(s) >= d.Holds ? "Full: waiting for a truck or an arm" : ""; break;
-                case Purpose.Depot: s.Why = OreRoom(s) < 0 ? "Ore fills this depot" : ""; break;
+                case Purpose.Depot: s.Why = OreRoom(s) < 0 ? "Ore fills this supply depot" : ""; break;
                 case Purpose.Gun when s.Tube >= 0:
                 {
                     var t = _tubes[s.Tube]; var one = t.Mortar ? _d.Supply.BombsPerShell : 1; if (t.Rounds + one > (t.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds) || Draw(s.X, s.Z, _d.Supply.Fetch, Good.Shells) is not { } from) { s.Why = t.Rounds == 0 ? NoShells(s.X, s.Z) : ""; break; } s.Why = ""; /* build: says why in plain words */ from.Has[(int)Good.Shells]--; w.Out[1, (int)Good.Shells]++; t.Rounds += one; break;
@@ -151,7 +149,7 @@ public sealed partial class BattleSim
         var w = _w!; var f = _d.Works.ElectricFurnace; int ore = Math.Max(1, f.Ore), makes = Math.Max(1, f.Makes); var power = PowerShare(s);
         if (s.Work <= 0)
         {
-            if (s.Has[(int)Good.Iron] + makes > d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck or an arm"; return; }
+            if (s.Has[(int)Good.Iron] + makes > d.Holds) { s.Busy = 0; s.Why = "The store is full: waiting for a truck or an inserter"; return; }
             if (s.Has[(int)Good.IronOre] - s.Going[(int)Good.IronOre] < ore) { s.Busy = 0; s.Why = WaitingFor[(int)Good.IronOre]; return; }
             if (power <= 0.001f) { s.Busy = 0; if (!PowerWords(s.Why)) s.Why = ""; return; }
             s.Has[(int)Good.IronOre] -= ore; w.Out[1, (int)Good.IronOre] += ore; s.Work = 0.001f;
@@ -225,7 +223,7 @@ public sealed partial class BattleSim
     {
         cut = false; if (_w is not { } w || (uint)group >= (uint)Infantry || _squads[group].Ammo >= _d.Squads.LowAmmo || Standing(_squads[group]) == 0) return ""; var q = _squads[group]; if (CanFetch(q)) return "Somebody is fetching ammunition.";
         Structure? near = null; var bd = float.MaxValue; foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters)) continue; var d = Vector2.Distance(new(s.X, s.Z), new(q.X, q.Z)); if (d < bd) { bd = d; near = s; } }
-        if (near is null || bd > _d.Supply.Fetch) { cut = true; return $"No depot within {_d.Supply.Fetch:F0} m. Build one near the squad."; }
+        if (near is null || bd > _d.Supply.Fetch) { cut = true; return $"No supply depot within {_d.Supply.Fetch:F0} m. Build one near the squad."; }
         return WhyEmpty(near, out cut);
     }
 
@@ -236,9 +234,9 @@ public sealed partial class BattleSim
         {
             ref var l = ref h.Lines[k]; if (l.To != s.Number) continue; var from = Find(l.From); var name = from is null ? "the store before it" : from == _w!.Ship ? "the ship" : "the " + KindOf(from).Shown.ToLowerInvariant() + " before it";
             if (l.State == LineState.Cut) { cut = true; return $"A truck was lost on the way from {name}. Trucks try again in {Math.Max(1, (CutUntil(l.From, l.To) - _tick) / 20)} s."; }
-            if (l.State == LineState.Moving) return "A truck is on its way."; if (l.Why == Haulage.NoTruck) return "Every truck is busy. Make more trucks, or put this depot first."; if (l.Why == Haulage.Empty) { cut = true; return $"There is no ammunition at {name} either."; }
+            if (l.State == LineState.Moving) return "A truck is on its way."; if (l.Why == Haulage.NoTruck) return "Every truck is busy. Make more trucks, or put this supply depot first."; if (l.Why == Haulage.Empty) { cut = true; return $"There is no ammunition at {name} either."; }
         }
-        if (KindOf(s).Does == Purpose.Depot && OreRoom(s) < 0) return "Ore fills this depot. It is carried away first.";
+        if (KindOf(s).Does == Purpose.Depot && OreRoom(s) < 0) return "Ore fills this supply depot. It is carried away first.";
         cut = true; return "No ammunition is left, and none is on its way.";
     }
 

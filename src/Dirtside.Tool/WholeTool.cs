@@ -196,12 +196,12 @@ internal static class WholeTool
                 return;
             }
             var line = _hive - _out * 620;
-            // Newcomers ride to the staging depot first; only squads from there (or nearer) go in, together. Squads under half strength come back to it and are filled.
+            // Newcomers ride to the staging depot first; only squads from there (or nearer) go in, together. Squads under half strength come back to it (Build 5: squads are never refilled; they grow only by medics, hospitals and joining).
             var rally = staging - _out * 80;
             if (t % 1200 == 0) foreach (var q in frontSquads)
             {
                 var d = Vector2.Distance(new(q.X, q.Z), _hive); var spot = rally + _side * ((q.Number % 9) - 4) * 25; var to = line + _side * ((q.Number % 13) - 6) * 22;
-                if (q.Kind == GroupKind.Squad && q.Able * 2 < q.Full) { if (Vector2.Distance(new(q.ToX, q.ToZ), spot) > 60) _s.Give(new Order(OrderKind.Move, q.Number, spot.X, spot.Y)); if (Vector2.Distance(new(q.X, q.Z), spot) < 300) Make(Made.Refill); }
+                if (q.Kind == GroupKind.Squad && q.Able * 2 < q.Full) { if (Vector2.Distance(new(q.ToX, q.ToZ), spot) > 60) _s.Give(new Order(OrderKind.Move, q.Number, spot.X, spot.Y)); }
                 else if (d > 2400) { if (Vector2.Distance(new(q.ToX, q.ToZ), spot) > 60) _s.Give(new Order(OrderKind.Move, q.Number, spot.X, spot.Y)); }
                 else if (Vector2.Distance(new(q.ToX, q.ToZ), to) > 40) _s.Give(new Order(war.Awake ? OrderKind.Attack : OrderKind.Move, q.Number, to.X, to.Y));
             }

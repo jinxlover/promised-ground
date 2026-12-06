@@ -80,7 +80,7 @@ public sealed partial class PlaySmoke
         Picture("panel_ship.png", 10);
         ClickName("panel.supply"); ClickName("panel.alerts"); ClickName("panel.alerts"); Picture("panel_side.png", 10); ClickName("panel.supply"); /* shut again: they would lie over the buildings clicked below */
         ClickBuilding(() => Mine("ammo_works")); Do(5, () => { foreach (var r in W.Recipes) if (r.Building == "ammo_works") _names.Add("recipe." + WarBar.Key(r.Shown)); _names.Add("depot.first"); _names.Add("recipe.none"); }); PressAll(); Picture("panel_works.png", 10);
-        Do(2, () => C.Speed = 16); Until(3000, () => Mine("depot") is { Built: >= 1 }, "the depot was never finished"); Do(2, () => C.Speed = 1); ClickBuilding(() => Mine("depot")); Do(5, () => { _names.Add("depot.first"); _names.Add("depot.want"); }); PressAll(); Picture("panel_depot.png", 10);
+        Do(2, () => C.Speed = 16); Until(3000, () => Mine("depot") is { Built: >= 1 }, "the supply depot was never finished"); Do(2, () => C.Speed = 1); ClickBuilding(() => Mine("depot")); Do(5, () => { _names.Add("depot.first"); _names.Add("depot.want"); }); PressAll(); Picture("panel_depot.png", 10);
         Do(5, () => { foreach (var k in W.BuildingKinds) if (k.Side == Side.Humans && k.CanBuild) _names.Add("build." + k.Name); }); ClickName("build"); PressAll(escape: true); Picture("panel_bar.png", 10); Press("Escape");
         Do(5, () => { foreach (var n in (string[])["time.1/4", "time.1/2", "time.1x", "time.2x", "time.4x", "time.16x", "time.1x"]) _names.Add(n); }); PressAll();
         Press("F12"); Click("The Hive thinks"); Picture("dev_thoughts.png", 10); Press("F12");

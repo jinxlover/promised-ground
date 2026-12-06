@@ -93,7 +93,7 @@ public sealed partial class BattleSim
 
     private float Worth(in HiveKnows k, int strength, out string what)
     {
-        var d = _d.Buildings[k.Kind]; what = d.Shown.ToLowerInvariant(); var w = WorthOf(k, strength); if (d.Does == Purpose.Depot && w >= 6) what = "lone depot"; return w;
+        var d = _d.Buildings[k.Kind]; what = d.Shown.ToLowerInvariant(); var w = WorthOf(k, strength); if (d.Does == Purpose.Depot && w >= 6) what = "lone supply depot"; return w;
     }
 
     /// <summary>What a thing of ours is worth to it (no words: nothing allocated).</summary>

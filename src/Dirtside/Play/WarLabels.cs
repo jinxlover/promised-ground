@@ -146,7 +146,7 @@ public sealed class WarLabels : IPlayPart
         if (_yardSaid != key || war.Tick - _yardSaidAt >= 20)
         {
             _yardSaid = key; _yardSaidAt = war.Tick; _yardKey = "yard " + key; _yardLines.Clear(); var i = Thing(yard, cx, cz); if (i < 0) return; var t = _things[i]; _yardSpot = new Vector2(t.X, t.Z);
-            var belt = (uint)t.Kind < (uint)s.Kinds.Count && s.Kinds[t.Kind].Does == Purpose.Belt; var name = (uint)t.Kind < (uint)s.Kinds.Count ? s.Kinds[t.Kind].Shown : belt ? "Belt" : "Arm";
+            var belt = (uint)t.Kind < (uint)s.Kinds.Count && s.Kinds[t.Kind].Does == Purpose.Belt; var name = (uint)t.Kind < (uint)s.Kinds.Count ? s.Kinds[t.Kind].Shown : belt ? "Belt" : "Inserter";
             _yardLines.Add(new LabelLine($"{name}, {(belt ? "running" : "facing")} {Ways[t.Dir & 3]}", Bone, 15));
             if (t.Built < 1) { _yardLines.Add(new LabelLine(t.Built <= 0 ? "Waiting for Engineers" : $"Being built, {t.Built * 100:0}%", Amber, 13)); }
             else if (belt)
@@ -170,11 +170,11 @@ public sealed class WarLabels : IPlayPart
         return a == Good.None ? "" : b == Good.None ? war.NameOf(a).ToLowerInvariant() : $"{war.NameOf(a).ToLowerInvariant()} and {war.NameOf(b).ToLowerInvariant()}";
     }
 
-    /// <summary>What stands on a cell, for an arm's words: "a belt of iron ore", "an arm", "the electric furnace", "nothing".</summary>
+    /// <summary>What stands on a cell, for an arm's words: "a belt of iron ore", "an inserter", "the electric furnace", "nothing".</summary>
     private string What(IWar war, WarSight s, int yard, int cx, int cz)
     {
         var i = Thing(yard, cx, cz); var y = Array.FindIndex(_yards, 0, _yardsN, q => q.Number == yard); if (y < 0) return "nothing"; var mid = LineDraw.CellMid(cx, cz, new Vector2(_yards[y].X - _yards[y].Half, _yards[y].Z - _yards[y].Half));
-        if (i >= 0) { var t = _things[i]; if ((uint)t.Kind < (uint)s.Kinds.Count && s.Kinds[t.Kind].Does == Purpose.Belt) { var g = Goods(war, yard, t.X, t.Z, LineDraw.Cell / 2, out _); return g == "" ? "a belt" : "a belt of " + g; } return "an arm"; }
+        if (i >= 0) { var t = _things[i]; if ((uint)t.Kind < (uint)s.Kinds.Count && s.Kinds[t.Kind].Does == Purpose.Belt) { var g = Goods(war, yard, t.X, t.Z, LineDraw.Cell / 2, out _); return g == "" ? "a belt" : "a belt of " + g; } return "an inserter"; }
         foreach (ref readonly var b in s.Buildings) if (b.Kind < s.Kinds.Count && b.Side == Side.Humans && !b.Ruin && Footprint.Holds(b, s.Kinds[b.Kind], mid, 0.1f)) return "the " + s.Kinds[b.Kind].Shown.ToLowerInvariant();
         return "nothing";
     }
