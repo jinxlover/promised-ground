@@ -140,7 +140,7 @@ public sealed partial class Commands
     {
         Layout(); var st = Look.Strip; var m = input.Mouse; var left = MathF.Min(_stripAt.X - ArrowWide - 8, TabAt.X); var right = MathF.Max(_stripAt.X + _cell.X * _cols + ArrowWide + 8, TabAt.X + TabSize.X);
         var near = !input.OverPanel && m.X >= left && m.X <= right && (m.Y >= _ui.Y - st.RevealPoints || _shown > 0.5f && m.Y >= StripY - 30);
-        if (near || HoldStrip) { _stripOpen = true; _stripLeft = 0; } // the tutorial holds it up while a step points at it (note 6) else if (_stripOpen && (_stripLeft += input.Dt) >= st.HideAfter) _stripOpen = false;
+        if (near || HoldStrip) { _stripOpen = true; _stripLeft = 0; } /* the tutorial holds it up while a step points at it (note 6) */ else if (_stripOpen && (_stripLeft += input.Dt) >= st.HideAfter) _stripOpen = false;
         var step = input.Dt / MathF.Max(0.01f, st.SlideSeconds); _shown = Math.Clamp(_shown + (_stripOpen ? step : -step), 0, 1);
     }
 
