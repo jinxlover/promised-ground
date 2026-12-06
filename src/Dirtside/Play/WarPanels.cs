@@ -12,11 +12,13 @@ public sealed class WarPanels : IPlayPart
     private const float Wide = 400; private static readonly Vector4 Green = new(0.42f, 0.66f, 0.26f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1), Red = new(0.95f, 0.12f, 0.06f, 1);
     private readonly IWar? _war; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly StoreNow[] _store = new StoreNow[16]; private readonly StockNow[] _stock = new StockNow[16]; private readonly LineNow[] _lines = new LineNow[256]; private readonly BuildingNow[] _all = new BuildingNow[1300]; private readonly News[] _news = new News[64]; private readonly KitInfo[] _kits = new KitInfo[16]; private int _kitN;
     private IReadOnlyList<MakeInfo> _makes = []; private IReadOnlyList<RecipeInfo> _recipes = []; private IReadOnlyList<BuildingInfo> _kinds = []; private long _asked = -100; private int _linesN, _allN, _newsN;
-    private bool _rally, _supply, _research, _alerts = true; private float _now;
+    private bool _rally, _supply, _alerts = true; private float _now; private long _treeAsked = -1;
+    /// <summary>Build 4: the research tree (Play/ResearchTree.cs), opened with I and the Research buttons. It replaced the Research list.</summary>
+    private readonly ResearchTree _tree = new();
 
     public string Name => "Panels";
     public int Order => 55;
-    public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("Click a building", "its panel: what it makes, what it holds, what is wrong"), ("Home", "the last alert")];
+    public IReadOnlyList<(string Key, string What)> Keys => _war is null ? [] : [("Click a building", "its panel: what it makes, what it holds, what is wrong"), ("Home", "the last alert"), ("I", "the research tree")];
     /// <summary>The meeting point is being chosen: the next click on the ground sets it.</summary>
     public bool Rallying => _rally;
 
@@ -27,6 +29,8 @@ public sealed class WarPanels : IPlayPart
     public void Update(PlayContext c, PlayInput input)
     {
         _now += input.Dt; if (_war is null) return; if (_war.Tick - _asked >= 20 || _kinds.Count == 0) Ask();
+        if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["research"])) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
+        if (_tree.Open && input.Take("Escape")) _tree.Open = false;
         if (!_rally) return; if (c.ChosenBuilding < 0 || input.Take("Escape") || input.RightPressed && !input.OverPanel) { _rally = false; input.RightPressed = false; return; }
         if (input.LeftPressed && !input.OverPanel && c.Ground(input.Mouse) is { } at) { input.LeftPressed = input.LeftDown = input.LeftReleased = false; c.Battle.Give(new Order(OrderKind.Rally, c.ChosenBuilding, at.X, at.Y)); c.Deeds.Did("rally"); _rally = false; }
     }
@@ -46,8 +50,8 @@ public sealed class WarPanels : IPlayPart
     {
         if (_war is not { } w || c.MapOpen) return; var at = new Vector2(ui.Size.X - Wide - 8, UiStyle.PanelsY);
         Corner(c, ui);
+        if (_tree.Open) { if (_treeAsked != _asked) { _treeAsked = _asked; _tree.Set(_makes, (s, size) => ui is Ui u ? u.Measure(s, size) : s.Length * size * 0.5f); } _tree.Draw(c, ui, w); return; } // the tree covers the rest
         if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && b.Side == Side.Humans && KindOf(b) is { } k) { Building(c, ui, at, b, k); at.X -= Wide + 8; }
-        if (_research) { Research(c, ui, at); at.X -= Wide + 8; }
         if (_supply) Supply(c, ui, at);
         if (_alerts) Alerts(c, ui);
     }
@@ -60,7 +64,7 @@ public sealed class WarPanels : IPlayPart
     {
         if (ui.Panel("war buttons", "", new Vector2(ui.Size.X - 156, ui.Size.Y - 280), new Vector2(148, 0), false))
         {
-            ui.Call("panel.research"); if (ui.Button(_research ? "Research  (open)" : "Research", 124)) { _research = !_research; c.Deeds.Did("open research"); }
+            ui.Call("panel.research"); if (ui.Button(_tree.Open ? "Research  (open)" : "Research", 124)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
             ui.Call("panel.supply"); if (ui.Button(_supply ? "Supply  (open)" : "Supply", 124)) { _supply = !_supply; c.Deeds.Did("open supply"); }
             ui.Call("panel.alerts"); if (ui.Button(_alerts ? "Alerts  (open)" : "Alerts", 124)) _alerts = !_alerts;
         }
@@ -152,7 +156,7 @@ public sealed class WarPanels : IPlayPart
         }
         foreach (var m in _makes) if (m.Side == Side.Humans && m.Made != Made.Research) ui.Text($"{m.Shown}: {Price(m.Cost)}, {m.Seconds:0} s. {m.Means}", Ui.Dim, 13);
         ui.Text("Waiting now (click one to take it back and get its price back):", Ui.Dim, 13);
-        Queue(c, ui, b, false); ui.Space(4); ui.Text("Research (one at a time)", Ui.Bone, 15); Queue(c, ui, b, true); ui.Call("ship.research"); if (ui.Button(_research ? "Research panel (open)" : "Research panel", 180)) { _research = !_research; c.Deeds.Did("open research"); } /* the list itself is in the Research panel, so this one stays short */
+        Queue(c, ui, b, false); ui.Space(4); ui.Text("Research (one at a time; the first in the queue goes on)", Ui.Bone, 15); Queue(c, ui, b, true); ui.Call("ship.research"); if (ui.Button(_tree.Open ? "Research tree (open)" : "Research tree  (I)", 180)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); } /* the tree itself is in the research tree, so this one stays short */
         ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground..." : "Meeting point", 180)) _rally = !_rally; ui.SameLine(); ui.Text(b.RallyX != 0 || b.RallyZ != 0 ? "New people go there." : "New people wait at the ship.", Ui.Dim, 13);
     }
 
@@ -171,19 +175,9 @@ public sealed class WarPanels : IPlayPart
         {
             var q = _queue[i]; if (q.Make < 0 || q.Make >= _makes.Count || (_makes[q.Make].Made == Made.Research) != research) continue; var m = _makes[q.Make];
             var words = $"{m.Shown}{(q.Part > 0 ? $"  {q.Part * 100:0}%" : q.Paid ? "  paid" : "")}{(q.Why != "" ? "  (" + q.Why + ")" : "")}"; ui.Call($"queue.{(research ? "research" : "make")}.{shown}");
-            if (ui.Button(words + "   x", Wide - 28)) { c.Battle.Give(new Order(OrderKind.Unmake, b.Number, What: i)); c.Deeds.Did("unmake"); } shown++;
+            if (ui.Button(words + "   x", Wide - 28)) { c.Battle.Give(research ? new Order(OrderKind.Research, -1, -1, What: q.Make) : new Order(OrderKind.Unmake, b.Number, What: i)); c.Deeds.Did(research ? "research remove" : "unmake"); } shown++;
         }
         if (shown == 0) ui.Text(research ? "Nothing is being researched." : "Nothing waits.", Ui.Dim, 13);
-    }
-
-    private void ResearchButtons(PlayContext c, IUi ui, int ship)
-    {
-        var n = 0; foreach (var m in _makes)
-        {
-            if (m.Side != Side.Humans || m.Made != Made.Research) continue; n++; ui.Call("research." + m.Name); // one a row, so that the whole name can be read
-            var off = m.Done ? "Done" : m.Why != "" ? m.Why : null; if (ui.Button(m.Done ? m.Shown + ": done" : m.Shown, Wide - 28, off)) { c.Battle.Give(new Order(OrderKind.Make, ship, What: m.Number)); c.Deeds.Did("research " + m.Name); }
-        }
-        if (n == 0) ui.Text("Nothing to research.", Ui.Dim, 13);
     }
 
     /// <summary>A works: what it makes, chosen from its own recipes. The gun works has the guns and the armed truck.</summary>
@@ -231,17 +225,6 @@ public sealed class WarPanels : IPlayPart
     }
 
     // ---- The side's panels
-
-    private void Research(PlayContext c, IUi ui, Vector2 at)
-    {
-        if (ui.Panel("research", "Research", at, new Vector2(Wide, Tall(ui, at)), false))
-        {
-            ui.Text("The ship researches one thing at a time. Most open something new.", Ui.Dim, 14); var ship = _war!.War.Ours; ResearchButtons(c, ui, ship);
-            foreach (var m in _makes) if (m.Side == Side.Humans && m.Made == Made.Research) ui.Text($"{m.Shown}: {m.Means} {Price(m.Cost)}, {m.Seconds / 60:0.#} min.", m.Done ? Ui.Dim : Ui.Bone, 13);
-            if (_war.Building(ship, out var b)) Queue(c, ui, b, true);
-        }
-        ui.EndPanel();
-    }
 
     private void Supply(PlayContext c, IUi ui, Vector2 at)
     {
