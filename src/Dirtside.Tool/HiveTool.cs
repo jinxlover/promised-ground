@@ -63,7 +63,8 @@ internal static class HiveTool
             Console.Write(s.HivePlaces()); if (Keep is not null) { var held = Stopwatch.StartNew(); var save = Dirtside.Sim.Save.WarSave.Take(s, new Dirtside.Sim.Save.SaveInfo("hive", "", default, 0, "", "")); var still = held.Elapsed.TotalMilliseconds; save.Write(Keep); Console.WriteLine($"      saved as {Keep}: {new FileInfo(Keep).Length / 1048576.0:F1} MB, the war stood still {still:F0} ms"); }
             if (w.Elapsed.TotalMinutes > 14.5) { Console.WriteLine($"stopped at hour {hour}: 14.5 minutes of PC time"); break; }
         }
-        var hv = s.Hive(); if (s.War.Awake) { Console.WriteLine("FAIL: the Hive woke in a quiet war"); fail++; } if (hv.Places < 2) { Console.WriteLine("FAIL: it raised no new place"); fail++; } if (hv.Burrows < 8 + hv.Places - 1) { Console.WriteLine("FAIL: a place without its own burrow"); fail++; }
+        var hv = s.Hive(); var patience = (BattleData.Load().Hive.Opening ?? new BattleData.OpeningData()).Patience; Console.WriteLine($"colonies at the landing {hv.Landed}, ever {hv.Colonies}, lost {hv.ColoniesLost}"); // v0.1.1 (A6): War.Awake now reads "the Hive has turned to war"; in a quiet war only the 2-hour clock may turn it
+        if (s.War.Awake && (hv.Turned != 3 || s.Tick / 20.0 < patience * 60)) { Console.WriteLine("FAIL: the Hive turned to war in a quiet war before its time"); fail++; } if (hv.Places < 2 + hv.Landed) { Console.WriteLine("FAIL: it raised no new place"); fail++; } if (hv.Burrows < 8 + hv.Places - 1) { Console.WriteLine("FAIL: a place without its own burrow"); fail++; }
         Console.WriteLine(fail == 0 ? "the Hive grew" : $"{fail} checks failed"); return fail == 0 ? 0 : 1;
     }
 

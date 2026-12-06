@@ -51,8 +51,8 @@ internal sealed class HiveMind
     /// <summary>v0.1.1 (A6, opening W1). ColoniesMade: colonies that ever stood (those of the landing and those founded later); ColoniesLost: of them, lost. The Hive turns to war when
     /// hive.json opening.colonyShare of them are lost. Watchers: watching groups raised so far (the first ones are free, those that replace the dead are paid). NextWatch: when the watchers
     /// next look for a new spot. Why: what turned it (0 not yet, 1 the fortress, 2 the colonies, 3 the time).</summary>
-    public int ColoniesMade, ColoniesLost, Watchers, NextWatch, Why;
-    /// <summary>v0.1.1 (A6.6): by nest, where a watching group looks at (what of ours it watches).</summary>
+    public int ColoniesMade, ColoniesLost, Watchers, NextWatch, Why, ColoniesLanded;
+    /// <summary>v0.1.1 (A6.6): by nest, where a watching group looks at (what of ours it watches). ColoniesLanded: colonies that stood at the landing.</summary>
     public float[] WatchX = [], WatchZ = [];
     /// <summary>What its bodies have seen of us: for every 256 m square the last tick somebody of ours was seen there (0: never), how many, and whether trucks.</summary>
     public int[] SeenAt = []; public ushort[] SeenMen = []; public bool[] SeenWheels = []; public float[] SeenX = [], SeenZ = [];
