@@ -32,7 +32,7 @@ public sealed partial class BattleSim
         if (b.Kit != 0 && _w is not null && KitDeeds(i, ref b, q, think, fx)) return; // kit: a smoke tin as they fall back, a charge on a burrow (BattleSim.War.Kit.cs)
         b.Cool -= Dt; if (b.Act == Act.Throw && b.ActTime < 0.8f) { Move(i, ref b, 0, 0, false); return; }
         if (b.Threat >= 0 && Distance(ref b, b.Threat) < 2.4f) { if (b.Carries >= 0) fx.Add(FxKind.Put, i); Close(i, ref b, fx); return; }
-        if (b.Port >= 0 && b.Within < 0 && q.Enter >= 0 && _w is not null) { Approach(i, ref b); return; } // told into a bunker: to its door (BattleSim.War.Garrison.cs)
+        if (b.Port >= 0 && b.Within < 0 && q.Enter >= 0 && _w is not null) { if (i == q.Fetcher && b.Load == 0 && CanFetch(q)) FetchWar(i, ref b, q, fx); else Approach(i, ref b, b.Load != 0); return; } // told into a bunker: to its door; its runner out for a crate first, his place kept (BattleSim.War.Garrison.cs)
         if (q.Truck >= 0 && Boards(i, ref b, q)) return; if (t.Duty == Duty.Help && Helps(i, ref b, ref t, fx)) return; if (t.Duty == Duty.Fetch) { if (_w is null) Fetch(i, ref b, q, fx); else FetchWar(i, ref b, q, fx); return; } if (t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) return;
         if (b.Role == Role.Crew) { Served(i, ref b, q); return; }
         if (think) Look(i, ref b, q, fx);
