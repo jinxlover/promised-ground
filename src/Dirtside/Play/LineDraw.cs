@@ -101,4 +101,59 @@ public static class LineDraw
         float ex = (dir & 1) == 0 ? halfWide : halfDeep, ez = (dir & 1) == 0 ? halfDeep : halfWide; int w = Math.Max(1, (int)MathF.Round(2 * ex / Cell)), h = Math.Max(1, (int)MathF.Round(2 * ez / Cell));
         int cx = (int)MathF.Round((p.X - corner.X) / Cell - w / 2f), cz = (int)MathF.Round((p.Y - corner.Y) / Cell - h / 2f); return (corner + new Vector2((cx + w / 2f) * Cell, (cz + h / 2f) * Cell), w * Cell / 2, h * Cell / 2);
     }
+
+    // ---- Build 5 (item 9, b5-ghosts): snapping a free building, rows, and the ghosts of lines.
+
+    /// <summary>A free building's place on the world grid of so many metres (0 or less: as it is).</summary>
+    public static Vector2 OnGrid(Vector2 p, float grid) => grid <= 0 ? p : new Vector2(MathF.Round(p.X / grid) * grid, MathF.Round(p.Y / grid) * grid);
+
+    /// <summary>Copies of a building laid along a drag from a to b (Factorio's row): each its footprint along the drag apart, plus gap. Into the span; how many (at least one).</summary>
+    public static int Row(Vector2 a, Vector2 b, float yaw, float halfWide, float halfDeep, float gap, Span<Vector2> into)
+    {
+        if (into.Length == 0) return 0; into[0] = a; var d = b - a; var len = d.Length(); if (!(len > 0.01f) || !float.IsFinite(len)) return 1; var u = d / len;
+        var f = new Vector2(MathF.Sin(yaw), MathF.Cos(yaw)); var r = new Vector2(f.Y, -f.X); var step = 2 * (MathF.Abs(Vector2.Dot(u, r)) * MathF.Max(0.1f, halfWide) + MathF.Abs(Vector2.Dot(u, f)) * MathF.Max(0.1f, halfDeep)) + MathF.Max(0, gap);
+        var n = Math.Min(into.Length, (int)MathF.Floor(len / step) + 1); for (var i = 1; i < n; i++) into[i] = a + u * (step * i); return n;
+    }
+
+    /// <summary>The numbers a line's ghost needs: the spoil heap (war.json plough.spoil: across, out from the lip, high) and the fence's post spacing (fence.poleEvery).</summary>
+    public readonly record struct LineLook(float SpoilAcross = 2.4f, float SpoilOut = 1.2f, float SpoilHigh = 0.45f, float FenceEvery = 40);
+
+    /// <summary>
+    /// The ghost of a line from a to b (map metres) as boxes into the lot (the lot stands at a): a trench as its open cut with the spoil heaped at the BACK, the side toward
+    /// <paramref name="home"/> (our base: the owner, the spoil counts as a bank); a bank as a low heap; a pipe on trestles; the sonic fence as its posts with the band between;
+    /// a pole as its mast. Anything else: a plain block along the line. Nothing is made but what the lot's list needs the first time.
+    /// </summary>
+    public static void Ghost(Purpose does, float height, float halfWide, Vector2 a, Vector2 b, Vector2 home, Func<double, double, float> ground, in LineLook look, Places.BoxLot into)
+    {
+        var y0 = ground(a.X, a.Y); into.Boxes.Clear(); into.X = a.X; into.Z = a.Y; into.Y = y0; var d = b - a; var len = d.Length(); if (!float.IsFinite(len)) len = 0;
+        var u = len > 0.01f ? d / len : new Vector2(0, 1); var yaw = MathF.Atan2(u.X, u.Y); var side = new Vector2(u.Y, -u.X); into.Height = MathF.Max(1, height); into.Radius = len / 2 + 6;
+        var dark = new Vector3(0.10f, 0.08f, 0.06f); var earth = new Vector3(0.30f, 0.23f, 0.15f); var iron = new Vector3(0.24f, 0.24f, 0.25f); var concrete = new Vector3(0.42f, 0.40f, 0.36f);
+        if (does == Purpose.PowerPole)
+        {
+            float w = MathF.Max(0.12f, halfWide), h = MathF.Max(2, height); Put(into, Vector2.Zero, 0, w, h, w, iron, 0); Put(into, Vector2.Zero, h - 0.4f, MathF.Max(0.6f, h * 0.09f), 0.12f, 0.08f, iron, yaw); into.Big = into.Boxes.Count; return;
+        }
+        if (does == Purpose.Fence)
+        {
+            var posts = Math.Max(2, (int)MathF.Ceiling(len / MathF.Max(1, look.FenceEvery) - 0.001f) + 1); var h = MathF.Max(1, height); var w = MathF.Max(0.3f, halfWide);
+            for (var i = 0; i < posts; i++) { var at = d * (i / (float)(posts - 1)); var g = ground(a.X + at.X, a.Y + at.Y) - y0; Put(into, at, g, w, h, w, concrete, yaw); if (i + 1 < posts) { var mid = d * ((i + 0.5f) / (posts - 1)); Put(into, mid, ground(a.X + mid.X, a.Y + mid.Y) - y0 + h * 0.5f, 0.05f, 0.16f, len / (posts - 1) / 2, new Vector3(0.8f, 0.45f, 0.1f), yaw); } }
+            into.Big = into.Boxes.Count; return;
+        }
+        var pieces = Math.Clamp((int)MathF.Ceiling(len / 4), 1, 400); var half = MathF.Max(0.25f, len / pieces / 2); var back = Vector2.Dot(side, home - (a + b) / 2) >= 0 ? side : -side;
+        for (var i = 0; i < pieces; i++)
+        {
+            var at = d * ((i + 0.5f) / pieces); var g = ground(a.X + at.X, a.Y + at.Y) - y0;
+            switch (does)
+            {
+                case Purpose.Trench:
+                    Put(into, at, g - Earth.TrenchDepth, Earth.TopHalf, Earth.TrenchDepth + 0.06f, half, dark, yaw); // the cut, its depth seen faintly through the ground
+                    var heap = at + back * (Earth.TopHalf + look.SpoilOut + look.SpoilAcross / 2); Put(into, heap, ground(a.X + heap.X, a.Y + heap.Y) - y0, look.SpoilAcross / 2, MathF.Max(0.1f, look.SpoilHigh), half, earth, yaw); break;
+                case Purpose.Bank: Put(into, at, g, 1, MathF.Max(0.5f, height), half, earth, yaw); break;
+                case Purpose.Pipe:
+                    var r = MathF.Max(0.15f, halfWide); Put(into, at, g + 0.8f, r, r * 2, half, iron, yaw); Put(into, at, g, 0.08f, 0.8f, 0.08f, iron * 0.8f, yaw); break;
+                default: Put(into, at, g, MathF.Max(0.3f, halfWide), MathF.Max(0.3f, height), half, concrete, yaw); break;
+            }
+        }
+        into.Big = into.Boxes.Count;
+    }
+    private static void Put(Places.BoxLot l, Vector2 at, float y, float hx, float h, float hz, Vector3 colour, float yaw) => l.Boxes.Add(new Places.Box { At = new Vector4(at.X, y, at.Y, yaw), Half = new Vector4(hx, h, hz, 0), Colour = new Vector4(colour, 1) });
 }

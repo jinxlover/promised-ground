@@ -97,6 +97,7 @@ public sealed partial class BattleSim : IWar
             {
                 Id = s.Number, Kind = (ushort)(FirstBuildingKind + s.Kind), Side = s.Side, X = s.X, Z = s.Z, Yaw = s.Yaw, Built = MathF.Min(1, MathF.Floor(built * 20) / 20), Health = MathF.Ceiling(health * 20) / 20, Busy = seen ? 0 : s.Busy,
                 Full = d.Holds > 0 ? Math.Clamp(full / (float)d.Holds, 0, 1) : 0, Holds = good == 0 ? default : new Cargo((ushort)good, (ushort)Math.Min(60000, most)), Version = s.Version * 1024 + (int)(built * 20) * 32 + (int)MathF.Ceiling(health * 20), Inside = seen ? (byte)0 : (byte)Math.Clamp(s.Held, 0, 255),
+                Waiting = !seen && s.Waiting, Short = seen ? Good.None : s.Short, // Build 5 (item 9, b5-ghosts): an ordered ghost waiting for goods, and what it is short of
             };
         }
         w.ShownN = n;
