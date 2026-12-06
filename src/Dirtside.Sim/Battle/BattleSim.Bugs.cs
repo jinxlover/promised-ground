@@ -37,11 +37,22 @@ public sealed partial class BattleSim
         b.Riding = false; b.Carrier = -1; b.Work = b.Climb = 0; b.LastX = b.X; b.LastZ = b.Z;
     }
 
-    /// <summary>Out of the burrow again, if there is still something to do.</summary>
+    /// <summary>Out of the burrow again, if there is still something to do. In a war (Build 4) it never waits again: a nest pours out steadily, through the bug hole of the tunnel
+    /// it rides while that is open, else at home; and it steps out to the nearest free ground if the mouth is inside something solid. Any thread: reads only what isn't its own.</summary>
     private void ComesOut(ref Body b)
     {
-        var h = _houses[b.Group]; if (h.Plan == Plan.Leave && !b.Dice.Chance(h.Fetch / 8f)) { b.Under = 200 + b.Dice.Below(100); return; }
-        b.Gone = false; b.X = h.HomeX + b.Dice.Range(-1, 1); b.Z = h.HomeZ + b.Dice.Range(-1, 1); b.VX = b.VZ = 0; b.Yaw = b.AimYaw = _burrows[h.Burrow].Yaw; b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; b.Climb = 0.7f; Do(ref b, Act.Emerge);
+        var h = _houses[b.Group]; if (_w is null && h.Plan == Plan.Leave && !b.Dice.Chance(h.Fetch / 8f)) { b.Under = 200 + b.Dice.Below(100); return; }
+        float x = h.HomeX, z = h.HomeZ, yaw = (uint)h.Burrow < (uint)_burrows.Length ? _burrows[h.Burrow].Yaw : b.Yaw, spread = 1; if (_w is not null && TunnelMouth(h.I, out var hx, out var hz, out var hy)) { x = hx; z = hz; yaw = hy; spread = MathF.Max(1, Td.Hole * 0.7f); }
+        x += b.Dice.Range(-spread, spread); z += b.Dice.Range(-spread, spread); if (_w is not null) (x, z) = FreeSpot(x, z);
+        b.Gone = false; b.X = x; b.Z = z; b.VX = b.VZ = 0; b.Yaw = b.AimYaw = yaw; b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; b.Climb = 0.7f; Do(ref b, Act.Emerge);
+    }
+
+    /// <summary>The nearest ground that isn't inside a building, in rings of two metres round the place (it stays put if there is none within 24 m). Reads only.</summary>
+    private (float, float) FreeSpot(float x, float z)
+    {
+        var edge = _g.Half - 3; x = Math.Clamp(x, -edge, edge); z = Math.Clamp(z, -edge, edge); if (!_g.Stuck(x, z)) return (x, z);
+        for (var r = 2f; r <= 24; r += 2) for (var n = 0; n < 12; n++) { var a = n * MathF.Tau / 12 + r; float px = Math.Clamp(x + r * MathF.Sin(a), -edge, edge), pz = Math.Clamp(z + r * MathF.Cos(a), -edge, edge); if (!_g.Stuck(px, pz)) return (px, pz); }
+        return (x, z);
     }
 
     /// <summary>Feels and looks about: who is close enough to fight, and, for some, where people are.</summary>

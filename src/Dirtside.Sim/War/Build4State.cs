@@ -44,10 +44,17 @@ internal sealed class FenceBook
 
 internal struct FenceBand { public int Building; public float AX, AZ, BX, BZ; public bool Working; }
 
-/// <summary>A tunnel the Hive digs (owned by the tunnels track; hive.json "tunnel"). State: 0 none, 1 digging, 2 waiting, 3 open (pouring), 4 spent, 5 fallen.</summary>
+/// <summary>A tunnel the Hive digs (owned by the tunnels track; hive.json "tunnel"; War/BattleSim.War.HiveDig.cs). State: 0 none, 1 digging, 2 waiting (the ground heaves), 3 open (pouring),
+/// 4 spent (its bugs fight on top), 5 fallen in, 6 going (its nests walk to where they go down).
+/// Nest, Second: the nests that ride it (-1 none). From: the bug building it starts at (-1: the open ground). Hole: the bug hole's building number (-1 none yet).
+/// Since: when it came to this state. Due: the tick its decided step lands (it passes the Hive's seat). Ways, Way: turning points and the next one (HiveMind.TunnelWayX/Z).
+/// X, Z: the head. StartX/Z: where it went down. AimX/Z: what it came for; HoleX/Z: where it comes up. Dug: metres dug. Paid: food paid.
+/// MarkX/Z, MarkR, MarkAt: the rough mark our side feels, how far off it may be, when it was put. AtOpen, Lost: bugs inside when it opened, and those of them the Hive has counted lost.
+/// Under: it comes up beneath our men (lesson "beneath"). Felt: our side feels it now. Told: the player was told of it. Post: a listening post hears it. Sent: its nests were told to attack. Blocked: it ran into a fence it didn't know.</summary>
 internal struct Tunnel
 {
-    public byte State; public int Nest, Second, From, Hole, Since, Ways, Way; public float X, Z, AimX, AimZ, Dug, MarkX, MarkZ; public bool Under, Felt, Told;
+    public byte State; public int Nest, Second, From, Hole, Since, Due, Ways, Way, MarkAt, AtOpen, Lost, Paid; public float X, Z, StartX, StartZ, AimX, AimZ, HoleX, HoleZ, Dug, MarkX, MarkZ, MarkR;
+    public bool Under, Felt, Told, Post, Sent, Blocked;
 }
 
 /// <summary>A group of what the Hive knows of us (owned by the probes track; R section 6): what it saw there and when, its probes and what they found.</summary>

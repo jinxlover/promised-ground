@@ -62,6 +62,8 @@ internal sealed class HiveMind
     public ulong Known = 1; public int MeleeLost, MeleeWon, HumansHome;
     /// <summary>Build 4: its bugs killed between a tunnel's hole and its aim (the tunnels track counts them): the need of the lesson "beneath".</summary>
     public int BreachLost;
+    /// <summary>Build 4 (tunnels): for every 256 m square, the longest range its bugs were hurt from there (0: none yet). Where a tunnel comes up keeps out of it (BattleSim.War.HiveDig.cs).</summary>
+    public float[] ReachAt = [];
     /// <summary>By lesson: the tick its need was first met (it is learnt hive "settle" seconds later), -1 not met. Used: a bit for each lesson the player has been told of.</summary>
     public readonly int[] LearnAt = [-1, -1, -1, -1, -1, -1, -1, -1]; public ulong Used = 1;
     /// <summary>Where bugs fought lately (a bug hurt, or at somebody's throat), merged within 25 m, and when: carriers keep away from these (hive "carry"). A ring; Fights: the next to reuse.</summary>

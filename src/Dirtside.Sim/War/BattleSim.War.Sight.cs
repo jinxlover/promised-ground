@@ -62,4 +62,35 @@ public sealed partial class BattleSim
     public bool SeenAt(float x, float z) => _w is null || ShowAll || _w.Sight.SeenAt(x, z);
     public bool WatchedAt(float x, float z) => _w is null || ShowAll || _w.Sight.Watched(x, z);
     public int CopyKnownBugs(Span<KnownBugs> into) { if (_w is null) return 0; var n = 0; foreach (ref readonly var b in _w.Sight.Bugs.AsSpan()) if (b.Able > 0 && n < into.Length) into[n++] = b; return n; }
+
+    // ---- Build 4 (tunnels): what our side feels of the bugs' tunnels. Not where the head is: a rough mark near it, put again every so often. Fair both ways.
+
+    /// <summary>Once a second for a tunnel being dug or heaving: felt within tunnel.tremor of any squad or building of ours (a mark up to tunnel.tremorBlur off, put again every 5 s), or heard
+    /// by a listening post within tunnel.postHears (up to tunnel.postBlur off, every 2 s). The first time a tunnel is felt the player is told. One thread.</summary>
+    private void FeelTunnel(ref Tunnel t)
+    {
+        var w = _w!; var td = Td; var near = td.Tremor * td.Tremor; var hears = td.PostHears * td.PostHears; bool felt = false, post = false;
+        for (var k = 0; k < _squads.Length && !felt; k++) { var q = _squads[k]; if (q.Used > 0 && q.Able > 0 && (q.X - t.X) * (q.X - t.X) + (q.Z - t.Z) * (q.Z - t.Z) < near) felt = true; }
+        foreach (var b in w.Buildings)
+        {
+            if (b.Side != Side.Humans || !b.Stands) continue; var d = (b.X - t.X) * (b.X - t.X) + (b.Z - t.Z) * (b.Z - t.Z); if (KindOf(b).Does == Purpose.Post && d < hears) { felt = post = true; break; } if (d < near) felt = true;
+        }
+        if (!felt) { t.Felt = false; return; }
+        var every = (post ? 2 : 5) * ISimView.TicksPerSecond; if (!t.Felt || t.Post != post || _tick - t.MarkAt >= every)
+        {
+            var blur = post ? td.PostBlur : td.TremorBlur; float a = _dice.Range(0, MathF.Tau), r = blur * MathF.Sqrt(_dice.Unit()); t.MarkX = t.X + r * MathF.Sin(a); t.MarkZ = t.Z + r * MathF.Cos(a); t.MarkR = MathF.Max(2, blur); t.MarkAt = _tick;
+        }
+        t.Felt = true; t.Post = post; if (!t.Told) { t.Told = true; Tell(NewsKind.Alarm, post ? "A listening post hears digging under the ground here" : "The ground is shaking here", t.MarkX, t.MarkZ); }
+    }
+
+    /// <summary>The tremor marks our side feels now (the developer panel's "show all" also shows every head where it truly is).</summary>
+    public int CopyTremors(Span<TremorView> into)
+    {
+        if (_w is null) return 0; var n = 0; foreach (ref readonly var t in _hive.Tunnels.AsSpan())
+        {
+            if (n == into.Length) break; if (t.State is not (TunnelDigging or TunnelWaiting)) continue;
+            if (ShowAll) into[n++] = new TremorView(t.X, t.Z, 2, 1); else if (t.Felt) into[n++] = new TremorView(t.MarkX, t.MarkZ, t.MarkR, t.Post ? 1 : 0.6f);
+        }
+        return n;
+    }
 }
