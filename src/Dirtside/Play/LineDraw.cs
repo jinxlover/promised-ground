@@ -115,8 +115,9 @@ public static class LineDraw
         var n = Math.Min(into.Length, (int)MathF.Floor(len / step) + 1); for (var i = 1; i < n; i++) into[i] = a + u * (step * i); return n;
     }
 
-    /// <summary>The numbers a line's ghost needs: the spoil heap (war.json plough.spoil: across, out from the lip, high) and the fence's post spacing (fence.poleEvery).</summary>
-    public readonly record struct LineLook(float SpoilAcross = 2.4f, float SpoilOut = 1.2f, float SpoilHigh = 0.45f, float FenceEvery = 40) { public LineLook() : this(2.4f, 1.2f, 0.45f, 40) { } }
+    /// <summary>The numbers a line's ghost needs: the spoil heap as the Plough dumps it (war.json plough.spoil, AD 5: metres out from the line to the heap's middle, its radius, its height)
+    /// and the fence's post spacing (fence.poleEvery).</summary>
+    public readonly record struct LineLook(float SpoilOut = 2.4f, float SpoilRadius = 1.2f, float SpoilHigh = 0.45f, float FenceEvery = 40) { public LineLook() : this(2.4f, 1.2f, 0.45f, 40) { } }
 
     /// <summary>
     /// The ghost of a line from a to b (map metres) as boxes into the lot (the lot stands at a): a trench as its open cut with the spoil heaped at the BACK, the side toward
@@ -146,7 +147,7 @@ public static class LineDraw
             {
                 case Purpose.Trench:
                     Put(into, at, g - Earth.TrenchDepth, Earth.TopHalf, Earth.TrenchDepth + 0.06f, half, dark, yaw); // the cut, its depth seen faintly through the ground
-                    var heap = at + back * (Earth.TopHalf + look.SpoilOut + look.SpoilAcross / 2); Put(into, heap, ground(a.X + heap.X, a.Y + heap.Y) - y0, look.SpoilAcross / 2, MathF.Max(0.1f, look.SpoilHigh), half, earth, yaw); break;
+                    var heap = at + back * MathF.Max(Earth.TopHalf + MathF.Max(0.1f, look.SpoilRadius), look.SpoilOut); Put(into, heap, ground(a.X + heap.X, a.Y + heap.Y) - y0, MathF.Max(0.1f, look.SpoilRadius), MathF.Max(0.1f, look.SpoilHigh), half, earth, yaw); break;
                 case Purpose.Bank: Put(into, at, g, 1, MathF.Max(0.5f, height), half, earth, yaw); break;
                 case Purpose.Pipe:
                     var r = MathF.Max(0.15f, halfWide); Put(into, at, g + 0.8f, r, r * 2, half, iron, yaw); Put(into, at, g, 0.08f, 0.8f, 0.08f, iron * 0.8f, yaw); break;

@@ -134,12 +134,13 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         {
             ref readonly var h = ref GhostHand.Items[i]; if ((uint)h.Kind >= (uint)_buildings.Length) continue; var k = _buildings[h.Kind]; var tint = h.State switch { GhostHand.Look.Refused => refused, GhostHand.Look.Waiting => waiting, _ => good };
             if (k.Does.IsLine()) { LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2(h.X, h.Z), new Vector2(h.ToX, h.ToZ), GhostHand.Base, _ground, _lineLook, _hand); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); continue; }
-            var sim = _simOf[h.Kind]; if (WarYard.DrawsBoxes(k)) { _shaper.Shape(c.Sim, Whole(sim, h.X, h.Z, h.Yaw), k, _hand, Radius(c, sim)); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); }
+            var sim = _simOf[h.Kind]; if (WarYard.DrawsBoxes(k)) { _shaper.Shape(c.Sim, Whole(-1, sim, h.X, h.Z, h.Yaw), k, _hand, Radius(c, sim)); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); }
             Model(c, sim, h.X, h.Z, h.Yaw, tint, 0, 0);
         }
     }
 
-    private static PlaceView Whole(int simKind, double x, double z, float yaw) => new() { Id = -1, Kind = (ushort)Math.Max(0, simKind), Side = Side.Humans, X = x, Z = z, Yaw = yaw, Built = 1, Health = 1 };
+    /// <summary>A building as it will stand, whole. id: the ordered place's own number, so WarYard rolls the same details it will build (-1: in hand).</summary>
+    private static PlaceView Whole(int id, int simKind, double x, double z, float yaw) => new() { Id = id, Kind = (ushort)Math.Max(0, simKind), Side = Side.Humans, X = x, Z = z, Yaw = yaw, Built = 1, Health = 1 };
     private static float Radius(LiveContext c, int simKind) => (uint)simKind < (uint)c.Sim.Kinds.Count ? c.Sim.Kinds[simKind].Radius : 1.5f;
 
     /// <summary>A place model's ghost, when the kind has a model (its own, or the stand-in names.json gives it).</summary>
@@ -159,7 +160,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
             if (k.Does == Purpose.Headquarters) { GhostHand.Base = new Vector2((float)v.X, (float)v.Z); continue; }
             if (v.Built >= 1 && !v.Waiting || v.Health <= 0.001f && v.Built >= 1 || k.Does.IsLine() && k.Does != Purpose.PowerPole) continue; var seed = _held[i].Seed;
             if (k.Does == Purpose.PowerPole) { var pole = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2((float)v.X, (float)v.Z), new Vector2((float)v.X, (float)v.Z), GhostHand.Base, _ground, _lineLook, pole); _queued.Add((pole, v.Id, v.Built, seed, v.Waiting)); continue; }
-            if (WarYard.DrawsBoxes(k)) { var lot = Spare(); _shaper.Shape(c.Sim, Whole(v.Kind, v.X, v.Z, v.Yaw), k, lot, Radius(c, v.Kind)); _queued.Add((lot, v.Id, v.Built, seed, v.Waiting)); }
+            if (WarYard.DrawsBoxes(k)) { var lot = Spare(); _shaper.Shape(c.Sim, Whole(v.Id, v.Kind, v.X, v.Z, v.Yaw), k, lot, Radius(c, v.Kind)); _queued.Add((lot, v.Id, v.Built, seed, v.Waiting)); }
             if (v.Kind < _ofSim.Count && _ofSim[v.Kind] is { Model: not null }) _queuedModels.Add((v.Id, v.Kind, (float)v.X, (float)v.Z, v.Yaw, v.Built, seed, v.Waiting));
         }
         // Lines ordered and not finished: each stretch not yet dug or built, as its ghost (Build 5 item 6: stretches go in any order).

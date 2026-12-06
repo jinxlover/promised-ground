@@ -54,3 +54,11 @@ Item 9 (the picture of Factorio-style placing), the influence edge, the waiting 
 ## Questions for the owner
 - Ordered ghosts are pale blue-white and waiting ones amber. Fine, or another colour?
 - The drag now lays rows instead of turning the building (R turns it). OK?
+
+## Review (wave 3 review pass)
+Read the whole track against X 9.1-9.7, check5-X, Z5 item 19 section 7 and C6. The core is there: the hand and ordered ghosts through GhostPass in the Overlay list, R / Shift+R, the 1 m grid, drag rows (only green ones ordered), the trench spoil toward the base, waiting ghosts with the flashing icon and the hover, "Waiting for builders", the influence edge only when pointing outside, the reach ring as information, and WarBar.cs:165's refusal gone. Fixed:
+- **Ordered ghosts used the wrong details.** WarYard rolls each building's details from its own number; the ghosts of ordered buildings were shaped with -1, so the ghost did not show exactly what would stand there. They now use the place's own number (the hand still uses -1: it has none yet).
+- **The trench's spoil heap was the wrong size and too far out.** `plough.spoil` is [metres out from the line, radius, height] (AD 5), but the ghost read it as [width, gap past the lip, height], so the heap stood TopHalf + 2.4 m out and 2.4 m wide. It now stands 2.4 m out with a 1.2 m radius, as the Plough dumps it.
+- **The influence edge was worked out round the map's corner** while it faded out with the pointer over a panel (no ground point, so (0, 0)). Now it stays where it was.
+- B5GhostTests (8) pass after the fixes.
+Left to others, as planned: place-rules (W3) fills `Waiting`, `Short`, `Outside`, `Blocker`, `EdgeDepth` and the hammer; the panel track places the Build menu above the command panel.

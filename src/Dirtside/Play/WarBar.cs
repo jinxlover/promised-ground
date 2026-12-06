@@ -371,7 +371,7 @@ public sealed class WarBar : IPlayPart
     private void Edge(PlayContext c, IUi ui, float dt)
     {
         var outside = c.Planning >= 0 && _at is not null && _guess.Outside; _depthOf ??= _war!.EdgeDepth; var look = InterfaceData.Now.Influence;
-        _edge.Frame(dt, outside, _at ?? default, _depthOf, _war!.InfluenceVersion, look); _edge.Draw(ui, look);
+        _edge.Frame(dt, outside, _at ?? new Vector2(float.NaN), _depthOf, _war!.InfluenceVersion, look); _edge.Draw(ui, look);
     }
 
     /// <summary>Ours ordered and not yet built: a flashing icon over each that waits for goods; under the mouse, what it waits for (goods, or builders).</summary>
