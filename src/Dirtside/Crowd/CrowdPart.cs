@@ -102,6 +102,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     // ---- Build 4 (item 6, gore-look): bodies thrown by blasts, and the dead lifted by carriers ----
     /// <summary>By kind: its baked thrown falls in <see cref="ThrownClips.Ways"/> order (back, forward, left, right, spin, skid), -1 each when it has none (bugs).</summary>
     private readonly int[][] _thrownClip;
+    /// <summary>Build 5 (gaps; item 5, his legs moving with every move): by kind, its slide clip (feet first), or -1. Played by the driven man while the rules say he slides.</summary>
+    private readonly int[] _slideClip;
     /// <summary>By kind: which of its parts are shell plates (bits), kept on a torn body at Less gore.</summary>
     private readonly int[] _plates;
     /// <summary>STAND-IN look numbers (item 6): how fast a thrown man tumbles (rad/s, least and most), and a bug of half a metre's radius (smaller ones faster);
@@ -168,6 +170,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         _digClip = new int[_kinds.Length]; _thrownClip = new int[_kinds.Length][]; _plates = new int[_kinds.Length];
         for (var k = 0; k < _kinds.Length; k++) for (var p = 0; p < Math.Min(16, _kinds[k].PartNames.Length); p++) if (_kinds[k].PartNames[p].StartsWith("plate", StringComparison.Ordinal)) _plates[k] |= 1 << p;
         for (var k = 0; k < _kinds.Length; k++) _thrownClip[k] = [.. ThrownClips.Names.Select(n => k < _heap && _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue(n, out var c) ? c : -1)];
+        _slideClip = new int[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) _slideClip[k] = k < _heap && _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue("slide", out var sc) ? sc : -1; // Build 5 (gaps)
         for (var k = 0; k < _kinds.Length; k++) { var names = k < _heap && _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _jHead[k] = Array.IndexOf(names, "Head"); _jArm[k] = Array.IndexOf(names, "LeftArm"); _jBack[k] = Array.IndexOf(names, "Spine2"); _jGun[k] = Array.IndexOf(names, "Rifle"); _digClip[k] = k < _heap && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
         _fpOf = [.. fpOf, .. Enumerable.Repeat(-1, _kinds.Length - fpOf.Length)]; _legsOf = [.. legsOf, .. Enumerable.Repeat(-1, _kinds.Length - legsOf.Length)];
         _kitJoint = new int[_kinds.Length][]; _headBits = new int[_kinds.Length]; _armBits = new int[_kinds.Length];
@@ -403,6 +406,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (pose >= 0) play = kind.Poses![pose];
         else if (dead && s.ThrownClip != 255) play = new CrowdKind.Play(s.ThrownClip, 0, true); // Build 4: thrown by a blast, he plays the baked fall that matches the way he flew
         else if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : (int)(Hash(b.Id, 4) * plays.Length) % plays.Length];
+        if (!dead && pose < 0 && HeldView.Hands.On && b.Id == HeldView.Hands.Body && HeldView.Hands.Slide > 0 && _slideClip[s.Kind] >= 0) play = new CrowdKind.Play((byte)_slideClip[s.Kind], 0, true); // Build 5 (gaps): he slides, feet first
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
         if (play.Speed > 0 && Math.Abs(s.Pace) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
         ref readonly var clip = ref kind.Clips[play.Clip]; var length = Math.Max(clip.Length, 1e-3f); s.T0 = s.T1; s.Old0 = s.Old1; s.Mix0 = s.Mix1;

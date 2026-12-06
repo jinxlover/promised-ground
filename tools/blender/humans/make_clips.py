@@ -7,7 +7,7 @@ out, speed printed). New here, built from the library's poses: stand_aim (standi
 of kneel_aim), stand_fire and burst (recoil on top of it), reload, flinch, die_back and die_side (keyed falls, kept on the ground).
 Build 4 (items 11, 12): the worker's own clips: arms that hang and swing free, nothing in his hands but the tool when he digs. Build 5 (item 12): dig is a stroke of the short
 folding entrenching tool everybody digs with (1.6 s, on bent knees: set, chop and drive, lever, flick the earth to his left; the Rifle joint carries the tool prop).
-Build 5 (item 7): ride, seated on a truck's bench (every soldier and the worker). Then writes assets/models/<kind>.body.json and worker.body.json.
+Build 5 (item 7): ride, seated on a truck's bench (every soldier and the worker). Build 5 (gaps): slide, feet first, for the driven man. Then writes assets/models/<kind>.body.json and worker.body.json.
 """
 import json, math, os, struct
 import numpy as np
@@ -224,6 +224,24 @@ def ride(base, off, lap=-26, seconds=3.0):
     c["q"][-1], c["root"][-1] = c["q"][0], c["root"][0]; return c
 
 
+def slide(aim, off, seconds=1.0, drop=0.18):
+    """Build 5 (gaps; item 5, the owner: AAA feel, his legs moving with every move): the slide (crouch while sprinting). Feet first, as in a baseball slide: the left leg thrown out
+    straight ahead, toes up; the right folded under it, knee out to his right; the back leaning back with the chest brought forward again so the rifle stays near level. He drops
+    into it over `drop` seconds from the standing aim, then holds it (not looped: the rules end the slide). Grounded on the hips and the folded leg."""
+    fps = aim["fps"]; n = int(round(seconds * fps)) + 1; into = max(2, int(round(drop * fps)))
+    end = dict(aim); end["q"] = aim["q"][:1].copy(); end["root"] = aim["root"][:1].copy()
+    aim_bone(end, 0, "LeftUpLeg", "LeftLeg", (1, -0.30, -0.10), off); aim_bone(end, 0, "LeftLeg", "LeftFoot", (1, -0.22, -0.04), off); aim_bone(end, 0, "LeftFoot", "LeftToeBase", (0.35, 1, 0), off)
+    aim_bone(end, 0, "RightUpLeg", "RightLeg", (0.65, -0.30, 0.60), off); aim_bone(end, 0, "RightLeg", "RightFoot", (-0.85, -0.20, 0.20), off); aim_bone(end, 0, "RightFoot", "RightToeBase", (-1, -0.15, 0), off)
+    Z = [0, 0, 1]; local_turn(end, 0, "Spine", turn(Z, 24), off); local_turn(end, 0, "Spine1", turn(Z, 10), off); local_turn(end, 0, "Spine2", turn(Z, -18), off); local_turn(end, 0, "Head", turn(Z, -10), off)
+    size = {"Hips": .15, "LeftFoot": .067, "RightFoot": .067, "LeftToeBase": .035, "RightToeBase": .035, "LeftLeg": .09, "RightLeg": .09}
+    _, P = world(end, 0, off); end["root"][0, 1] -= min(P[j][1] - r for j, r in size.items())
+    c = dict(aim); c["q"] = np.zeros((n,) + aim["q"].shape[1:]); c["root"] = np.zeros((n, 3)); c["loops"] = 0
+    for t in range(n):
+        u = min(1.0, t / into); u = u * u * (3 - 2 * u); c["q"][t] = slerp(aim["q"][0], end["q"][0], u); c["root"][t] = aim["root"][0] * (1 - u) + end["root"][0] * u
+        _, P = world(c, t, off); c["root"][t, 1] -= min(0.0, min(P[j][1] - r for j, r in size.items()))  # never through the ground on the way down
+    return c
+
+
 def main():
     lib = {n: read(n) for n in ("idle_ready", "kneel_aim", "kneel_fire", "run", "crouch_walk", "prone_crawl", "prone_aim", "throw_grenade", "to_prone", "from_prone")}
     off = rest_offsets(lib["run"]["names"], lib["run"]["parents"]); made, speed = {}, {}
@@ -253,6 +271,7 @@ def main():
              {"name": "head", "joints": ["Head"]}]
     made["dig"] = stroke(aim, off, DIG)
     made["ride"] = ride(made["idle"], off)  # Build 5 (item 7): seated on the truck's bench
+    made["slide"] = slide(aim, off)  # Build 5 (gaps): the slide, for the driven man (the picture plays it while the rules say he slides; loaded as an extra clip)
     for kind in KINDS:
         names = [n for n in made if not (n == "burst" and kind == "soldier_rifle") and not (n == "fire" and kind == "soldier_gunner")]
         for n in names: write(os.path.join(ANIM, f"{kind}_{n}.wlanim"), made[n])

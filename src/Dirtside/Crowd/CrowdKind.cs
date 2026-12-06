@@ -413,7 +413,7 @@ public sealed class IdleTable
     public static readonly string[] WhereNames = ["open", "trench", "bank", "bunker", "truck", "building"];
     public static readonly string[] PoseNames = ["idle", "aim", "cover", "prone", "kneel_aim", "crouch", "reload"];
     /// <summary>Clips a soldier loads for no act, for his poses.</summary>
-    public static readonly string[] ExtraClips = ["kneel_aim", "prone_aim"];
+    public static readonly string[] ExtraClips = ["kneel_aim", "prone_aim", "slide"]; // Build 5 (gaps): "slide", feet first, for the driven man (CrowdPart plays it while the rules say he slides)
     private static readonly int Purposes = Enum.GetValues<Purpose>().Length;
     private const int Poses = 7;
 
