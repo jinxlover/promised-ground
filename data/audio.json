@@ -118,7 +118,7 @@
     "engineIdleDb": -5,
     "distantFade": 4
   },
-  "waiting": ["built_theirs", "bugGrow", "sowerRipple", "sowerHowl", "sowerFar", "ploughWork", "ploughBite", "ploughDump", "heaveRumble"],
+  "waiting": [],
   "sounds": {
     "rifle": {
       "takes": "shot_rifle_near",
