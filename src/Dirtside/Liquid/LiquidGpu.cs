@@ -196,7 +196,7 @@ public sealed unsafe class LiquidGpu : IDisposable
         void Run(int mode, int count) { commands.PushConstants(_flowLayout, VkShaderStageFlags.ComputeBit, ByteSize.Zero, new FlowPush { Mode = mode, Count = count }); commands.Dispatch(count * 16, 1, 1); Barrier(commands); }
         Run(0, _runN + _freshN);
         if (_runN > 0) { for (var s = 0; s < Math.Max(1, StepsAFrame); s++) { Run(1, _runN); Run(2, _runN); } Run(3, _runN); }
-        for (var i = 0; i < _runN; i++) _run.Data[i].W = 0;
+        // No clearing of the run list's 'new' marks here: it is mapped memory the card reads when the frame runs, after this returns. Frame() writes it whole each frame.
         _freshN = 0;
     }
 

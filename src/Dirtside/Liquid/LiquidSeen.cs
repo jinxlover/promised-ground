@@ -29,8 +29,9 @@ public sealed class LiquidSeen
     public void Update(Sim.Liquid liquid, Func<float, float, bool>? watched, float holds)
     {
         _wet.Clear(); _soil.Clear();
-        foreach (var t in liquid.Wet) { _wet[Key(t.X, t.Z)] = t; Find(t.X, t.Z, watched); }
-        foreach (var s in liquid.Soils) { _soil[Key(s.X, s.Z)] = s; Find(s.X, s.Z, watched); }
+        var wet = liquid.Wet; var soils = liquid.Soils; // by index: a foreach over the list's interface would make an enumerator each step
+        for (var k = 0; k < wet.Count; k++) { var t = wet[k]; _wet[Key(t.X, t.Z)] = t; Find(t.X, t.Z, watched); }
+        for (var k = 0; k < soils.Count; k++) { var s = soils[k]; _soil[Key(s.X, s.Z)] = s; Find(s.X, s.Z, watched); }
         for (var n = _all.Count - 1; n >= 0; n--)
         {
             var snap = _all[n]; var looked = Look(snap.X, snap.Z, watched); if (looked == 0) continue;

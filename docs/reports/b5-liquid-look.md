@@ -42,3 +42,11 @@ Branch `track/b5-liquid-look`, worktree `E:/Dirtside-data/wt/b5-liquid-look`, cu
 
 ## Questions for the owner
 1. With gore set to Off, the liquid (pools, flooded trenches) still shows, because it is part of the rules (a flooded trench gives no cover). Should Off hide it too?
+
+## Review (adversarial pass, wave 3)
+Read the whole track against U 3D, steps 7-10, check-U, Z5-critic section 2 (U) and C3, and the owner's words. Fixed:
+1. **New flowing blocks never started from the rules' copy.** `RecordFlow` set every run entry's "new" mark back to 0 right after recording, but that list is mapped memory the card reads only when the frame runs, so the card always saw 0. A block coming into the window kept whatever the slot last held (liquid from another place, 256 m away) until the nudge wore it off. The clearing is removed; `Frame` writes the list whole each frame.
+2. **Only one river plume per rules step.** Every inflow of one step has the same time, and the "already taken" test used `<=` after moving the mark on the first, so a fight along a bank showed one plume. Now all inflows newer than the last step are taken.
+3. **An allocation each rules step:** `LiquidSeen.Update` went over the rules' tiles with `foreach` on `IReadOnlyList` (a boxed enumerator, twice a step). Now by index.
+Left as is (noted): the depth step reads neighbours' juice share and age while they are being written (a small race between workgroups); it can only nudge colour mixing at block edges, never depth or a crash. Gore level Off still shows pools (question 1 stands).
+Build clean (0 errors); B5LiquidLookTests run once after the fixes: 3 passed.

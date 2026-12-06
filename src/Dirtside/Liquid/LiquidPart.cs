@@ -51,10 +51,10 @@ public sealed class LiquidPart : ILivePart, IOpaquePass
     /// <summary>New plumes where blood or juice ran into water that our side watches; each leans out into the water from the bank.</summary>
     private void Plumes(Sim.Liquid liquid)
     {
-        var n = liquid.CopyPlumes(_newPlumes);
+        var n = liquid.CopyPlumes(_newPlumes); var since = _lastPlume; // every inflow of one step shares its time: take all of them, not only the first
         for (var k = 0; k < n; k++)
         {
-            var p = _newPlumes[k]; if (p.Seconds <= _lastPlume) continue; _lastPlume = p.Seconds;
+            var p = _newPlumes[k]; if (p.Seconds <= since) continue; _lastPlume = Math.Max(_lastPlume, p.Seconds);
             if (_war is not null && !_war.WatchedAt(p.X, p.Z)) continue;
             _earth!.Land.Sample(p.X + 3, p.Z, out var e); _earth.Land.Sample(p.X - 3, p.Z, out var w); _earth.Land.Sample(p.X, p.Z + 3, out var nn); _earth.Land.Sample(p.X, p.Z - 3, out var s);
             var into = new Vector2(e.Water - w.Water, nn.Water - s.Water); into = into.LengthSquared() > 1e-8f ? Vector2.Normalize(into) : new Vector2(MathF.Cos(p.X), MathF.Sin(p.Z));
