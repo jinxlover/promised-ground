@@ -104,13 +104,13 @@ public sealed partial class BattleSim
     private bool MayCarry(int body)
     {
         ref var v = ref _b[body]; var c = Carrying; if (v.Gone || v.Carrier >= 0 || v.Within >= 0) return false;
-        if (v.Side == Side.Humans && (!v.Marked || !(v.Act == Act.Dead || v.Asleep && v.Down))) return false;
+        if (v.Side == Side.Humans && (!v.Marked || !(v.Act == Act.Dead || (v.Asleep || v.Heavy && v.Stable) && v.Down))) return false; /* Build 5 (men): a bandaged heavy wound too: our medics race their carriers */
         return !FightNear(v.X, v.Z, c.QuietReach, _tick - (int)(c.Calm * ISimView.TicksPerSecond));
     }
 
     /// <summary>A body carriers may want: either side's dead, or one of ours asleep from gas; never one still flying or sliding from a blast (Build 4: carriers carry what lies where
     /// it is drawn, BattleSim.Thrown.cs).</summary>
-    private static bool Fetchable(in Body b) => !b.Gone && OnTheGround(b) && (b.Act == Act.Dead || b.Side == Side.Humans && b.Asleep && b.Down);
+    private static bool Fetchable(in Body b) => !b.Gone && OnTheGround(b) && (b.Act == Act.Dead || b.Side == Side.Humans && (b.Asleep || b.Heavy && b.Stable) && b.Down);
 
     /// <summary>Once a second: where bugs fight, and the bodies near those fights are marked to be carried off once it is over. A man of ours who wakes is not marked any more.</summary>
     private void MarkBodies()

@@ -317,7 +317,16 @@ public sealed unsafe partial class CrowdPart : ILivePart
         // Item 9 (looks only): an idle soldier is never a statue. He takes a pose from the mix for where he stands and looks off his post, changing every
         // few seconds, never with a squad mate on the same tick; the officer sweeps with binoculars. Gun crews, workers and drivers keep their own clips.
         var pose = -1; s.Level = b.Level; s.Role = b.Role; s.Glasses = false; s.Team = b.Role == RoleEngineer && b.Slot != 5; // a squad's own engineer stands in place 5; a team of Engineers is places 0..3
-        if (human && b.Act == Act.Idle && !b.Asleep && kind.Poses is not null && b.Role is not (RoleCrew or RoleHand or RoleDriver))
+        // Build 5 (item 2): out of cover (Where 0) a man shows the ONE pose the rules gave him (BodyView.Pose) until his next order: standing, kneeling or prone, idle or aiming.
+        // The picture decides no pose for him: no idle pose mix and no random duck. In cover (a trench, a bank, a bunker) and at buildings the mix stays as it was.
+        var kept = human && b.Where == 0 && b.Within < 0 && !b.Asleep && kind.Poses is not null && b.Role is not (RoleCrew or RoleHand or RoleDriver) && b.Act is Act.Idle or Act.Aim or Act.Fire or Act.Reload or Act.TakeCover;
+        if (kept)
+        {
+            var pick = b.Act == Act.Idle ? IdleLooks.Pick(_idles, _idles.Row(0, null, null), b.Id, b.Slot, _c.Sim.Tick, s.Scout) : default; s.Drift = b.Act == Act.Idle ? fresh ? pick.Yaw : s.Drift + (pick.Yaw - s.Drift) * 0.06f : s.Drift * 0.8f; // only where he looks; the officer's binoculars when he stands
+            pose = b.Pose switch { BodyPose.Prone => (int)IdlePose.Prone, BodyPose.Crouch => b.Act == Act.Idle ? (int)IdlePose.Crouch : (int)IdlePose.KneelAim, _ => b.Act == Act.Idle ? (int)(pick.Glasses ? IdlePose.Aim : IdlePose.Idle) : b.Act == Act.TakeCover ? (int)IdlePose.Aim : -1 };
+            s.Glasses = b.Pose == BodyPose.Stand && b.Act == Act.Idle && pick.Glasses;
+        }
+        else if (human && b.Act == Act.Idle && !b.Asleep && kind.Poses is not null && b.Role is not (RoleCrew or RoleHand or RoleDriver))
         {
             var row = b.Where == 5 && b.By >= 0 && _rowOf is { } rows && b.By < rows.Length ? rows[b.By] : _idles.Row(b.Where, null, null);
             var pick = IdleLooks.Pick(_idles, row, b.Id, b.Slot, _c.Sim.Tick, s.Scout); pose = (int)pick.Pose; s.Glasses = pick.Glasses; s.Drift = fresh ? pick.Yaw : s.Drift + (pick.Yaw - s.Drift) * 0.06f;
@@ -348,7 +357,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var pace = gone * (dx * MathF.Sin(s.Yaw1) + dz * MathF.Cos(s.Yaw1) < -0.3f * gone ? -1 : 1) / Dt; s.Pace = fresh ? pace : s.Pace + (pace - s.Pace) * 0.4f;
         // One who stands at the parapet without a target ducks now and then, or fills his magazine: no two men do it together.
         var act = b.Act; if (s.TubeUp && act == Act.Fire) act = Act.Aim; // fired from the shoulder: he holds the aim, no rifle's kick
-        if (human && !s.TubeUp && act == Act.Aim && b.ActTime > 0.9f) { var turn = Hash(b.Id * 31 + (int)((_c.Sim.Tick + b.Id * 17) / 47), 13); if (turn < 0.26f) act = Act.TakeCover; else if (turn < 0.36f) act = Act.Reload; }
+        if (human && !kept && !s.TubeUp && act == Act.Aim && b.ActTime > 0.9f) { var turn = Hash(b.Id * 31 + (int)((_c.Sim.Tick + b.Id * 17) / 47), 13); if (turn < 0.26f) act = Act.TakeCover; else if (turn < 0.36f) act = Act.Reload; }
         var plays = kind.Acts[(int)act]; CrowdKind.Play play;
         if (pose >= 0) play = kind.Poses![pose];
         else if (dead && s.ThrownClip != 255) play = new CrowdKind.Play(s.ThrownClip, 0, true); // Build 4: thrown by a blast, he plays the baked fall that matches the way he flew

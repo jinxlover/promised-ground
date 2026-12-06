@@ -3,8 +3,8 @@ using System.Numerics;
 namespace Dirtside.Sim.Battle;
 
 // Squad kit and veterancy (plan K, the owner's item 23). TRACK "kit-vet" OWNS THIS FILE.
-// Kit lives on the man: his Role (his weapon) and Body.Kit, a bit for each kit kind he carries. The squad's kit is what its men carry, the dead included
-// (Build 5: squads are never refilled; a man keeps his kit through medics, Detach and joining), and bands (which never move men between squads) keep it all. Kit is fitted only at a fitting hall, one at a time, while the squad
+// Kit lives on the man: his Role (his weapon) and Body.Kit, a bit for each kit kind he carries. The squad's kit is what its living men carry (standing, down or in a ward):
+// Build 5 (item 25): squads are never refilled, so a dead man's kit is gone with him and the hall may fit it again; a man keeps his kit through medics, Detach and joining, and bands (which never move men between squads) keep it all. Kit is fitted only at a fitting hall, one at a time, while the squad
 // stands within the hall's reach; it is paid once, when the fitting starts. Each squad has war.json kit.slots slots; each kit once. Engineers take no kit.
 // Veterancy is never bought: Body.Xp comes only from battle (BattleSim.War.Steady.cs Lives, and kills and wounds in BattleSim.Fight.cs). Nothing here raises it.
 public sealed partial class BattleSim
@@ -33,7 +33,7 @@ public sealed partial class BattleSim
     /// <summary>The job a kit gives its riflemen (war.json kits swap), or Rifleman when it gives none.</summary>
     private Role KitRole(int kit) => (uint)kit < (uint)_d.Kits.Length && _d.Kits[kit].Swap is { } swap && Enum.TryParse<Role>(swap, true, out var r) ? r : Role.Rifleman;
     /// <summary>Every kit kind the squad's men carry, the dead among them (their places keep it for the next man).</summary>
-    private ushort KitsOf(Squad q) { ushort m = 0; for (var i = q.First; i < q.First + Filled(q); i++) m |= _b[i].Kit; return m; }
+    private ushort KitsOf(Squad q) { ushort m = 0; for (var i = q.First; i < q.First + Filled(q); i++) if (_b[i].Alive && !_b[i].Gone) m |= _b[i].Kit; return m; }
     /// <summary>Its places that have had a man since it was raised (a squad of a war is raised into a free one, and Engineers use only four), so an older squad's dead leave no kit in it.</summary>
     private static int Filled(Squad q) => q.Spare ? Math.Clamp(q.Used, 0, q.Count) : q.Count;
     /// <summary>Kit kinds waiting at any fitting hall for this squad.</summary>
@@ -141,7 +141,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Puts a kit on a squad's men. A swap: Many riflemen (the last places first) take its job and weapon. The rest: every place carries it (shell plate, baskets,
-    /// smoke tins), so a new man in a dead man's place has it too; charges go to the engineer; the stretcher pair also speeds the squad's medics. One thread.</summary>
+    /// smoke tins); charges go to the engineer; the stretcher pair also speeds the squad's medics. One thread.</summary>
     private void Fit(Squad q, int kit)
     {
         var d = _d.Kits[kit]; var bit = (ushort)(1 << kit);
@@ -153,7 +153,7 @@ public sealed partial class BattleSim
         }
         for (var i = q.First; i < q.First + Filled(q); i++)
         {
-            ref var b = ref _b[i]; if (d.Charges > 0 && b.Role != Role.Engineer) continue; b.Kit |= bit; if (b.Act != Act.Dead) Carry(ref b, d);
+            ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone || d.Charges > 0 && b.Role != Role.Engineer) continue; b.Kit |= bit; Carry(ref b, d); // the living only: a dead man's place is never filled again
         }
     }
 

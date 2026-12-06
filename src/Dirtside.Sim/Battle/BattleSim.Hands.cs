@@ -23,7 +23,7 @@ public sealed partial class BattleSim
     private bool GiveHands(Squad q, in Told o, float x, float z)
     {
         if (o.Kind == OrderKind.Post) { Posted(q, o); return true; }
-        if (o.What == 2 && o.Kind is OrderKind.Move or OrderKind.Attack && _w is not null && Enter(q, o)) { q.Holds = false; return true; } // into a bunker or a truck (BattleSim.War.Garrison.cs); else an ordinary move. A new order: Hold (H) is over
+        if (o.What == 2 && o.Kind is OrderKind.Move or OrderKind.Attack && _w is not null && Enter(q, o)) { q.Holds = false; q.Forced = o.Force; NotFellBack(q); return true; } // into a bunker or a truck (BattleSim.War.Garrison.cs); else an ordinary move. A new order: Hold (H) is over
         if (!Walks(o.Kind)) return false;
         if (o.Then && Busy(q))
         {
@@ -48,7 +48,7 @@ public sealed partial class BattleSim
     /// <summary>Carries out an order now.</summary>
     private void Obey(Squad q, in Told o, float x, float z)
     {
-        if (o.Kind != OrderKind.Face) q.Holds = o.Kind == OrderKind.Hold; // told Hold (H): they never go looking for cover by themselves (BattleSim.War.Cover.cs)
+        if (o.Kind != OrderKind.Face) { NotFellBack(q); q.Holds = o.Kind == OrderKind.Hold; q.Forced = o.Force && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol; } // told Hold (H): they never go looking for cover by themselves (BattleSim.War.Cover.cs). Forced (double right-click, Build 5): nothing stops them until they arrive
         switch (o.Kind)
         {
             case OrderKind.Move: Send(q, Order.Reinforce, x, z, o); q.Suspended = false; Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, x, z, -1); break;
@@ -66,7 +66,7 @@ public sealed partial class BattleSim
     /// <summary>Drop everything and halt where they stand. Automatic fire is back unless fire is held.</summary>
     private void Halt(Squad q)
     {
-        q.QueueN = 0; q.Patrols = false; q.Follows = -1; q.Suspended = false; q.Player = true; q.Way = 0; Give(q, Order.Hold, -1); q.Anchor = -1; q.GoX = q.X; q.GoZ = q.Z;
+        q.QueueN = 0; q.Patrols = false; q.Follows = -1; q.Suspended = false; q.Forced = false; q.Player = true; q.Way = 0; Give(q, Order.Hold, -1); q.Anchor = -1; q.GoX = q.X; q.GoZ = q.Z;
         for (var i = 0; i < q.Count; i++) { ref var b = ref _b[q.First + i]; q.PostX[i] = b.X; q.PostZ[i] = b.Z; q.PostNode[i] = b.InTrench ? b.Node : -1; }
     }
 
@@ -80,6 +80,7 @@ public sealed partial class BattleSim
     /// <summary>Each tick, one thread, before the commander: an order that is over gives way to the next, a patrol turns, followers go on, a suspended hold fire comes back.</summary>
     private void Queues()
     {
+        SelfCareTick(); // Build 5: dangers, lanes of fire and hopeless spots (BattleSim.SelfCare.cs)
         if (_tick % 20 == 0) TidyBands(); // bands: the fallen leave, a new head is found (BattleSim.Bands.cs)
         if (_w is not null) IdleCovers(); // where men stand, and idle squads look for cover (BattleSim.War.Cover.cs)
         for (var k = 0; k < Infantry; k++)
@@ -146,22 +147,27 @@ public sealed partial class BattleSim
         switch (f.Shape)
         {
             case Formation.Column: { var head = f.Line ? f.B : f.At; var on = f.Line ? f.Along : f.Face; look = on; var side = new Vector2(-on.Y, on.X); p = head - on * (k / 2 * c.Space) + side * (((k & 1) - 0.5f) * c.Space); break; }
-            case Formation.Ring: { var r = MathF.Max(st.Ring, men * c.Space / (2 * MathF.PI)); if (f.Line) r = MathF.Max(r, f.Len); var mid0 = f.Line ? f.A : f.At; var t = k * 2 * MathF.PI / men; look = new Vector2(MathF.Sin(t), MathF.Cos(t)); p = mid0 + look * r; break; }
+            case Formation.Ring: { var r = f.Line ? RingRadius(f.Len, men) : MathF.Max(st.Ring, men * c.Space / (2 * MathF.PI)); var mid0 = f.Line ? f.A : f.At; /* a drag: the start is the middle and the drag sets the radius (item 28) */ var t = k * 2 * MathF.PI / men; look = new Vector2(MathF.Sin(t), MathF.Cos(t)); p = mid0 + look * r; break; }
             default:
             {
-                float least = f.Shape == Formation.Loose ? st.Loose : st.Tight, most = MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
+                // A drag is the shape (item 29): men spread evenly over the whole dragged line, in rows only when they would stand closer than steady.tight. A click: the formation's own widths.
+                float least = f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
                 var rows = (men + row - 1) / row; var gap = row > 1 ? MathF.Min(f.Len / (row - 1), most) : 0; var r = k / row; var inRow = r == rows - 1 ? men - r * row : row; p = f.Mid + f.Along * ((k % row - (inRow - 1) / 2f) * gap) - f.Face * (r * MathF.Max(2.5f, gap * 0.8f)); break;
             }
         }
         return Vector2.Clamp(p, new Vector2(-edge), new Vector2(edge));
     }
 
-    /// <summary>Writes the squad's able men into the shape, from place n on (n counts on, so a band's members fill one shape), each in the best cover near his place.</summary>
+    /// <summary>A ring dragged to this length for so many men: commands.ringLeast (at least 1.2 m a man round it) to commands.ringMost (item 28).</summary>
+    private float RingRadius(float len, int men) { var c = _d.Commands; var least = MathF.Max(c.RingLeast, men * 1.2f / (2 * MathF.PI)); return Math.Clamp(len, least, MathF.Max(least, c.RingMost)); }
+
+    /// <summary>Writes the squad's able men into the shape, from place n on (n counts on, so a band's members fill one shape), each in the best cover near his place: in a war, the nearest
+    /// real cover within commands.formSnap (a dug trench, a bank or spoil bank, a wall) for every formation but Column (item 27), else the best within commands.cover.</summary>
     private void LayInto(Squad q, in Frame f, ref int n)
     {
         for (var i = 0; i < q.Count; i++)
         {
-            if (!_b[q.First + i].Able) continue; var p = PlaceOf(f, n++, out var look); var best = Best(q, p, look, i, f.Line || f.Shape != Formation.Line); var node = _g.NodeOn(best.X, best.Y); q.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node];
+            if (!_b[q.First + i].Able) continue; var p = PlaceOf(f, n++, out var look); var own = f.Line || f.Shape != Formation.Line; var best = _w is not null && f.Shape != Formation.Column && Snap(q, p, look, i, own) is { } snap ? snap : Best(q, p, look, i, own); var node = _g.NodeOn(best.X, best.Y); q.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node];
             q.PostX[i] = best.X; q.PostZ[i] = best.Y; q.PostYaw[i] = MathF.Atan2(look.X, look.Y);
         }
     }
@@ -191,6 +197,27 @@ public sealed partial class BattleSim
         return best;
     }
 
+    /// <summary>The nearest place of real cover (the one cover score at least commands.lowCover) within commands.formSnap of p, facing that way: rings out from his place, the first ring
+    /// with one wins, the best on it; never a flooded trench, never a place a mate or another squad was given. Null: none.</summary>
+    private Vector2? Snap(Squad q, Vector2 p, Vector2 face, int i, bool own)
+    {
+        var c = _d.Commands; if (c.FormSnap <= 0) return null; var edge = _g.Half - 5; var low = c.LowCover * 1.1f; // as CoverAt reads the score
+        for (var ring = 0; ring * 1.6f <= c.FormSnap; ring++)
+        {
+            var r = ring * 1.6f; var many = ring == 0 ? 1 : Math.Clamp((int)(r * MathF.Tau / 1.6f), 6, 40); var best = p; var bs = float.MinValue;
+            for (var k = 0; k < many; k++)
+            {
+                var a = k * MathF.Tau / many + ring * 0.29f; var t = p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(t.X) > edge || MathF.Abs(t.Y) > edge || _g.Stuck(t.X, t.Y)) continue;
+                var score = Score(t.X, t.Y, face); if (score < low || IsFlooded(t.X, t.Y)) continue; var held = false;
+                for (var o = 0; o < i && !held; o++) if ((!own || _b[q.First + o].Able) && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < 1.44f) held = true;
+                for (var o = 0; o < _takenN && !held; o++) if (Vector2.DistanceSquared(_taken[o], t) < 1.44f) held = true;
+                if (!held && score > bs) { bs = score; best = t; }
+            }
+            if (bs > float.MinValue) return best;
+        }
+        return null;
+    }
+
     /// <summary>How hidden a man is there, looking that way: 0 in the open .. 1.</summary>
     private float CoverAt(float x, float z, float yaw)
     {
@@ -201,11 +228,12 @@ public sealed partial class BattleSim
 
     public int CopyPosts(in Told go, Span<PostGuess> into) => CopyPosts(new ReadOnlySpan<Told>(in go), into);
 
-    /// <summary>Side by side, never two in one hole: squads given one line share it, each its stretch by the men it has, in the order of the orders. Asking changes nothing: every squad's posts are put back.</summary>
+    /// <summary>Side by side, never two in one hole: squads given one drag share ONE shape over all their men (item 29: the line or ring that was dragged, its full length), each taking the
+    /// next run of places, in the order of the orders. Asking changes nothing: every squad's posts are put back.</summary>
     public int CopyPosts(ReadOnlySpan<Told> go, Span<PostGuess> into)
     {
-        var all = 0; Told first = default; var shared = 0; foreach (var o in go) if (Asked(o) is { } q && o.What == 1) { if (shared == 0) first = o; if (o.X == first.X && o.Z == first.Z && o.ToX == first.ToX && o.ToZ == first.ToZ) { shared++; all += BandAble(q); } }
-        var n = 0; var done = 0; _takenN = 0;
+        Told first = default; var shared = 0; foreach (var o in go) if (Asked(o) is not null && o.What == 1 && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol) { if (shared == 0) first = o; if (SameDrag(o, first)) shared++; }
+        var n = 0; var laid = false; _takenN = 0;
         try
         {
             foreach (var o0 in go)
@@ -216,8 +244,7 @@ public sealed partial class BattleSim
                     if (band < 0) { if (EnterPosts(o0, into[n..], out var entered)) { n += entered; continue; } }
                     else { var any = false; for (var k = 0; k < Infantry; k++) if (_squads[k].Band == band && EnterPosts(o0 with { Group = k }, into[n..], out var e)) { n += e; any = true; } if (any) continue; }
                 }
-                var o = o0; var line = o.What == 1 && shared > 1 && o.X == first.X && o.Z == first.Z && o.ToX == first.ToX && o.ToZ == first.ToZ;
-                if (line && o.Shape != Formation.Ring) { var from = done / (float)Math.Max(1, all); done += BandAble(q); var to = done / (float)Math.Max(1, all); var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var p = Vector2.Lerp(a, b, from); var r = Vector2.Lerp(a, b, to); o = o with { X = p.X, Z = p.Y, ToX = r.X, ToZ = r.Y }; }
+                var o = o0; if (shared > 1 && o.What == 1 && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol && SameDrag(o, first)) { if (!laid) { laid = true; LayShared(go, first, into, ref n); } continue; } // many groups, one drag: one shape
                 var edge = _g.Half - 6;
                 if (band < 0) { GuessOne(q, o, into, ref n); continue; }
                 if (o.Kind is not (OrderKind.Move or OrderKind.Attack or OrderKind.Patrol)) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == band) GuessOne(_squads[k], o with { Group = k }, into, ref n); continue; } // Hold, Back, Stop, Face, Follow: each member as it would alone
@@ -232,6 +259,39 @@ public sealed partial class BattleSim
         }
         finally { _takenN = 0; }
         return n;
+    }
+
+    private static bool SameDrag(in Told a, in Told b) => a.X == b.X && a.Z == b.Z && a.ToX == b.ToX && a.ToZ == b.ToZ && a.What == b.What;
+
+    /// <summary>The squads (bands: every member) of the orders that share one drag, each once, in the order of the orders. Scratch made once.</summary>
+    [Save.Made("scratch of CopyPosts")] private int[] _dragSquads = [];
+    private int DragSquads(ReadOnlySpan<Told> go, in Told first)
+    {
+        if (_dragSquads.Length < Infantry) _dragSquads = new int[Infantry]; var m = 0;
+        foreach (var o in go)
+        {
+            if (Asked(o) is not { } q || o.What != 1 || o.Kind is not (OrderKind.Move or OrderKind.Attack or OrderKind.Patrol) || !SameDrag(o, first)) continue;
+            for (var k = q.Band < 0 ? q.I : 0; k < (q.Band < 0 ? q.I + 1 : Infantry); k++) { if (q.Band >= 0 && _squads[k].Band != q.Band || Standing(_squads[k]) == 0) continue; var seen = false; for (var j = 0; j < m; j++) seen |= _dragSquads[j] == k; if (!seen && m < _dragSquads.Length) _dragSquads[m++] = k; }
+        }
+        return m;
+    }
+
+    /// <summary>One shape over every man of the squads that share a drag, as <see cref="LayBand"/> lays a band: each squad takes the next run of places; told, then put back.
+    /// Drawn along a dug trench (not Ring or Column): they fill it, one squad after the other.</summary>
+    private void LayShared(ReadOnlySpan<Told> go, in Told first, Span<PostGuess> into, ref int n)
+    {
+        var m = DragSquads(go, first); if (m == 0) return; var size = 0; var men = 0; float mx = 0, mz = 0;
+        for (var j = 0; j < m; j++) { var q = _squads[_dragSquads[j]]; size += q.Count; men += Standing(q); mx += q.X; mz += q.Z; }
+        Keeping(size); var at = 0; for (var j = 0; j < m; j++) { var q = _squads[_dragSquads[j]]; Keep(q, at, q.I); at += q.Count; }
+        var edge = _g.Half - 6; var o = first with { Group = _dragSquads[0] }; var f = FrameOf(_squads[_dragSquads[0]], mx / m, mz / m, Math.Clamp(first.X, -edge, edge), Math.Clamp(first.Z, -edge, edge), o, men);
+        var along = f.Shape is not (Formation.Ring or Formation.Column) && _w is not null && AlongTrench(f.A, f.B); var place = 0;
+        for (var j = 0; j < m; j++)
+        {
+            var q = _squads[_dragSquads[j]]; Array.Fill(q.PostYaw, float.NaN); q.Anchor = -1;
+            if (!(along && TrenchPosts(q, f.Mid.X, f.Mid.Y, f.Face))) { LayInto(q, f, ref place); LayRest(q, f.Mid.X, f.Mid.Y); q.Face = f.Shape == Formation.Ring ? float.NaN : MathF.Atan2(f.Face.X, f.Face.Y); }
+            Tell(q, o with { Group = q.I }, into, ref n); // each place is taken for the squads after
+        }
+        at = 0; for (var j = 0; j < m; j++) { var q = _squads[_dragSquads[j]]; PutBack(q, at, q.I); at += q.Count; }
     }
 
     /// <summary>One squad's answer: its posts worked out as the order would, told, and put back.</summary>
