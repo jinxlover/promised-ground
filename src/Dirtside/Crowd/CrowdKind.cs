@@ -35,7 +35,7 @@ public sealed record CrowdSource(Model Model, AnimClip[] Clips, Dictionary<strin
 }
 
 /// <summary>One kind ready to draw: packed levels of detail, every clip baked to rows of joint matrices, acts by number.</summary>
-public sealed class CrowdKind
+public sealed partial class CrowdKind
 {
     /// <summary>A clip inside <see cref="Rows"/>: its first frame, how many, and how fast.</summary>
     public readonly record struct Baked(int First, int Frames, float Fps, bool Loops) { public float Length => (Frames - 1) / Fps; }
@@ -90,7 +90,7 @@ public sealed class CrowdKind
 
     public static CrowdKind Load(KindInfo info, Action<string> say)
     {
-        var kind = LoadOne(info, say); if (kind.Source.Model.Path.EndsWith("_hull.glb", StringComparison.OrdinalIgnoreCase)) Ride(kind, info, say); return kind;
+        var kind = LoadOne(info, say); if (info.Name != "plough" && kind.Source.Model.Path.EndsWith("_hull.glb", StringComparison.OrdinalIgnoreCase)) Ride(kind, info, say); return kind; // the Plough rides its own chain (CrowdPlough.cs)
     }
 
     /// <summary>The turret and gun of a hull drawn from "&lt;name&gt;_hull.glb", from "&lt;name&gt;.vehicle.json". A missing or broken piece leaves the hull alone, said.</summary>
@@ -128,7 +128,7 @@ public sealed class CrowdKind
             catch (AssetException e) { say($"BROKEN FILE for {info.Name} (drawn as {like}), drawn as a stand-in: {e.Message}"); }
         }
         if (info.Name == "truck" && !File.Exists(Path.ChangeExtension(glb, ".body.json"))) return Bake(info, Truck(info.Height, info.Radius), say);
-        if (info.Name == "plough" && !File.Exists(glb)) return Bake(info, Plough(), say);
+        if (info.Name == "plough") return PloughKind(info, say); // Build 5 (item 35): the hull and its arm, or the stand-in boxes (CrowdPlough.cs)
         // Build 4 stand-ins until their tracks wire models: the howitzer tank (steer-rules) and the battle tank, the Ox (ox track, from the tankmodel track's Blender model).
         if (info.Name == "howitzer_tank" && !File.Exists(glb)) return Bake(info, Tank(info.Name, 7.2f, 3.4f, 2.4f, 1.3f, 6.5f, true), say);
         if (info.Name == "battle_tank" && !File.Exists(glb)) return Bake(info, Tank(info.Name, 7.6f, 3.6f, 2.2f, 1.1f, 4.8f, false), say);
@@ -251,27 +251,6 @@ public sealed class CrowdKind
         {
             Path = "generated:" + name, Materials = [.. paints.Select(p => new ModelMaterial(p.Material, p.Tint, 0.7f, p.Material == "metal" ? 0.5f : 0, false, 0.5f, false))],
             Lods = [new ModelLod("LOD0", [.. parts.Select((b, i) => (b, i)).Where(p => p.b.Count > 0).Select(p => Boxes(p.b) with { Material = p.i })])], BoundsMin = min, BoundsMax = max, Radius = MathF.Max(max.Length(), min.Length()),
-        };
-        return new CrowdSource(model, [], [], [], [], [], Vector3.Zero, false);
-    }
-
-    /// <summary>STAND-IN for the Plough (plan J section 5; metres, +X the front): a white blade in front, a big toothed digging wheel behind, a low black cab with our one orange roof plate.
-    /// 9 m long, 3.4 wide and high. Each colour is its own tinted material, so the parts read apart (one painted look would make it all one colour).</summary>
-    private static CrowdSource Plough()
-    {
-        (string Material, Vector4 Tint)[] paints = [("metal", new(0.06f, 0.06f, 0.065f, 1)), ("metal", new(0.13f, 0.13f, 0.13f, 1)), ("paint", new(0.86f, 0.85f, 0.80f, 1)), ("paint", new(0.92f, 0.42f, 0.08f, 1)), ("metal", new(0.30f, 0.30f, 0.32f, 1)), ("planks", new(0.70f, 0.70f, 0.66f, 1))];
-        var black = new List<(Vector3, Vector3)> { (new(-0.2f, 1.4f, 0), new(2.8f, 0.5f, 1.3f)), (new(0.9f, 2.6f, 0), new(1.0f, 0.7f, 1.1f)), (new(2.8f, 0.9f, 1.2f), new(0.6f, 0.1f, 0.1f)), (new(2.8f, 0.9f, -1.2f), new(0.6f, 0.1f, 0.1f)), (new(-3.0f, 1.6f, 0), new(0.8f, 0.2f, 0.2f)) };
-        var soot = new List<(Vector3, Vector3)> { (new(-0.2f, 0.5f, 1.35f), new(3.2f, 0.5f, 0.35f)), (new(-0.2f, 0.5f, -1.35f), new(3.2f, 0.5f, 0.35f)) };
-        var white = new List<(Vector3, Vector3)> { (new(3.5f, 0.75f, 0), new(0.15f, 0.65f, 1.7f)), (new(1.92f, 2.6f, 0), new(0.025f, 0.25f, 0.4f)) };
-        var orange = new List<(Vector3, Vector3)> { (new(0.9f, 3.34f, 0), new(1.1f, 0.04f, 1.2f)) };
-        var iron = new List<(Vector3, Vector3)> { (new(-3.9f, 1.2f, 0), new(1.2f, 1.2f, 0.6f)) };
-        for (var k = 0; k < 8; k++) { var a = k * MathF.Tau / 8; orange.Add((new(-3.9f + 1.25f * MathF.Cos(a), 1.2f + 1.25f * MathF.Sin(a), 0), new(0.15f, 0.15f, 0.62f))); }
-        var timber = new List<(Vector3, Vector3)> { (new(-0.6f, 2.1f, 1.1f), new(1.5f, 0.25f, 0.2f)), (new(-0.6f, 2.1f, -1.1f), new(1.5f, 0.25f, 0.2f)) };
-        List<(Vector3, Vector3)>[] parts = [black, soot, white, orange, iron, timber];
-        var model = new Model
-        {
-            Path = "generated:plough", Materials = [.. paints.Select(p => new ModelMaterial(p.Material, p.Tint, 0.7f, p.Material == "metal" ? 0.5f : 0, false, 0.5f, false))],
-            Lods = [new ModelLod("LOD0", [.. parts.Select((b, i) => Boxes(b) with { Material = i })])], BoundsMin = new Vector3(-5.1f, 0, -1.7f), BoundsMax = new Vector3(3.7f, 3.4f, 1.7f), Radius = 4.8f,
         };
         return new CrowdSource(model, [], [], [], [], [], Vector3.Zero, false);
     }
