@@ -29,6 +29,8 @@ public sealed partial class BattleSim
     [Save.Made("the player's hands: held state")] private SteerMode _steerMode;
     [Save.Made("the player's hands: held state")] private SteerKeys _steerHeld, _steerPressed;
     [Save.Made("the player's hands: held state")] private bool _steerTube, _steerVault;
+    /// <summary>The player sent the driven man's squad somewhere (the middle button, steer-look): it stays there instead of following him, until he comes back within steer.squadFollow of it.</summary>
+    [Save.Made("the player's hands: held state")] private bool _steerStay;
     [Save.Made("the player's hands: held state")] private float _steerReloadOf = 1;
     [Save.Made("the player's hands: held state")] private string _steerWhy = "", _steerWord = "";
     [Save.Made("filled and emptied within one step")] private readonly FxList _steerFx = new();
@@ -74,7 +76,7 @@ public sealed partial class BattleSim
     private void Take(int id)
     {
         var why = CanSteer(SlotOf(id), out var mode, out var at, out var group); if (why.Length > 0) { LetGo(why); return; }
-        _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false;
+        _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerStay = false; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false;
         _steer = new Sim.Steer(_steerId, Vector2.Zero, _b[at].Yaw, 0, SteerKeys.None, _b[at].X, _b[at].Z, 1);
         if (mode == SteerMode.Man) { ref var b = ref _b[at]; b.Broken = false; b.Target = -1; b.Burst = 0; }
         if (_w is not null && (uint)group < (uint)Infantry) { TakeBack(group); if (mode == SteerMode.GunTank && _squads[group].Truck >= 0) _w.Rides[_squads[group].Truck - FirstTruck].Mission = false; }
@@ -139,7 +141,8 @@ public sealed partial class BattleSim
     {
         ref var b = ref _b[i]; var q = _squads[b.Group]; float x = 0, z = 0; var n = 0;
         for (var m = 0; m < q.Count; m++) { var j = q.First + m; if (j == i || !_b[j].Able) continue; x += q.PostX[m]; z += q.PostZ[m]; n++; }
-        if (n == 0) return; x /= n; z /= n; var from = _d.Steer.SquadFollow; if ((x - b.X) * (x - b.X) + (z - b.Z) * (z - b.Z) < from * from) return;
+        if (n == 0) return; x /= n; z /= n; var from = _d.Steer.SquadFollow; var near = (x - b.X) * (x - b.X) + (z - b.Z) * (z - b.Z) < from * from;
+        if (_steerStay) { if (near) _steerStay = false; return; } if (near) return; // sent away by the player: they stay until he rejoins them
         var o = new Told(OrderKind.Move, q.I, b.X, b.Z); if (q.Band >= 0) GiveToBand(_squads[q.Band], o); else GiveSquad(q, o);
     }
 
@@ -213,7 +216,7 @@ public sealed partial class BattleSim
         var prone = (keys & SteerKeys.Prone) != 0; var crouch = !prone && (keys & SteerKeys.Crouch) != 0; var sprint = (keys & SteerKeys.Sprint) != 0 && !prone && !crouch && b.Reload <= 0;
         var speed = (sprint ? k.Run : k.Walk * (prone ? st.ProneSpeed : crouch ? st.CrouchSpeed : 1)) * b.Pace * (b.Hp < 60 ? 0.75f : 1);
         var move = _steer.Move; if (move.LengthSquared() > 1) move = Vector2.Normalize(move); float s = MathF.Sin(_steer.Yaw), c = MathF.Cos(_steer.Yaw);
-        float wx = (s * move.Y + c * move.X) * speed, wz = (c * move.Y - s * move.X) * speed; Move(i, ref b, wx, wz, false);
+        float wx = (s * move.Y - c * move.X) * speed, wz = (c * move.Y + s * move.X) * speed; Move(i, ref b, wx, wz, false); // his right is (-cos, sin): a yaw that grows turns him left (steer-look)
         b.Up = b.InTrench && !crouch && !prone;
         if (b.Reload > 0) { b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); }
         var moving = move.LengthSquared() > 0.01f;
@@ -230,7 +233,7 @@ public sealed partial class BattleSim
         float fs = MathF.Sin(b.Yaw), fc = MathF.Cos(b.Yaw), v = b.VX * fs + b.VZ * fc, throttle = _steer.Move.Y, turn = _steer.Move.X;
         var want = throttle > 0.05f ? most * throttle : throttle < -0.05f ? v > 0.5f ? 0 : -most * 0.35f * -throttle : 0;
         var yawRate = wheels ? rate * turn * Math.Clamp(MathF.Abs(v) / 2, 0, 1) * (1 - (1 - (_d.Steer.Truck?.Steer ?? 0.6f)) * Math.Clamp(MathF.Abs(v) / MathF.Max(0.1f, most), 0, 1)) * (v < -0.1f ? -1 : 1) : rate * turn;
-        b.Yaw += yawRate * Dt; fs = MathF.Sin(b.Yaw); fc = MathF.Cos(b.Yaw); Move(i, ref b, fs * want, fc * want, false);
+        b.Yaw -= yawRate * Dt; fs = MathF.Sin(b.Yaw); fc = MathF.Cos(b.Yaw); Move(i, ref b, fs * want, fc * want, false); // D turns right: a yaw that grows turns left (steer-look)
         Do(ref b, MathF.Abs(want) > 0.1f || b.VX * b.VX + b.VZ * b.VZ > 0.09f ? Act.Run : Act.Idle);
     }
 

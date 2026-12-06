@@ -1,0 +1,111 @@
+using System.Globalization;
+using System.Numerics;
+using Dirtside.Sim;
+
+namespace Dirtside.Play;
+
+/// <summary>
+/// Build 4, item 1: the plain stand-in HUD while driving a body by hand (L-direct-control.md 3.5). Infantry: a crosshair whose gap is the true spread, rounds / magazines, a reload bar,
+/// the stance word, a health bar, the squad's men as numbered boxes (the driven one lit), a one-line key hint and a hit mark; in first person a stand-in rifle of two boxes at the lower
+/// right (centred while aiming down the sights). Vehicles: speed, a hull-and-turret arrow, a reload bar, ammunition; the scope is a black frame with a centre mark. Words are made
+/// only when a shown number changes.
+/// </summary>
+public sealed class DirectHud
+{
+    private static readonly Vector4 Bone = Ui.Bone, Dim = new(0.78f, 0.735f, 0.64f, 0.45f), Back = new(0.05f, 0.05f, 0.05f, 0.55f), Orange = Ui.Glow, Red = new(0.95f, 0.18f, 0.12f, 1),
+        Black = new(0, 0, 0, 1), Gun = new(0.16f, 0.15f, 0.14f, 0.95f), Stock = new(0.34f, 0.25f, 0.18f, 0.95f), Hit = new(1, 1, 1, 0.95f);
+    private const string ManHint = "WASD move  Shift sprint  C crouch  Z prone  R reload  G grenade  Space vault  1-9 men  Middle: squad there  T view  Esc leave";
+    private const string CarHint = "WASD drive  mouse aims  left fire  right scope  R reload  T view  Esc leave";
+    private const string TankHint = "WASD drive  the gun follows the cursor  left fire  right-drag the view  T chase view  Esc leave";
+    private static readonly string[] Numbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+    private int _r = -1, _m = -1, _speed = -1, _shells = -1; private string _rounds = "", _speedWords = "", _shellWords = "";
+
+    /// <summary>Pixels (points) a radian at the middle of the picture, for a lens of this field of view.</summary>
+    public static float PerRadian(float height, float fovDeg) => height / 2 / MathF.Tan(Math.Clamp(fovDeg, 1, 170) * MathF.PI / 360);
+
+    /// <summary>The crosshair's gap in points for a spread in radians, never shut and never off the screen.</summary>
+    public static float Gap(float spread, float height, float fovDeg) => Math.Clamp((float.IsFinite(spread) ? spread : 0) * PerRadian(height, fovDeg), 3, height / 3);
+
+    /// <summary>A man driven by hand. <paramref name="men"/>: his squad's men in slot order (health 0..1; NaN: none in that box), <paramref name="lit"/> the driven one's box.</summary>
+    public void Man(IUi ui, in SteerNow now, float fovDeg, bool first, bool sights, float health, ReadOnlySpan<float> men, int lit, float hit)
+    {
+        var size = ui.Size; var mid = size / 2;
+        if (first) Rifle(ui, size, sights);
+        Cross(ui, mid, Gap(now.Spread, size.Y, fovDeg), hit);
+        // Bottom left: rounds / magazines, the reload bar, the stance, health.
+        var at = new Vector2(24, size.Y - 112); ui.Box(at, new Vector2(250, 92), Back, 4);
+        if (now.Rounds != _r || now.Magazines != _m) { (_r, _m) = (now.Rounds, now.Magazines); _rounds = string.Create(CultureInfo.InvariantCulture, $"{_r} / {_m}"); }
+        ui.TextAt(at + new Vector2(12, 8), _rounds, now.Rounds == 0 ? Red : Bone, 22); ui.TextAt(at + new Vector2(120, 12), now.Word, Bone, 15);
+        if (now.Reload > 0) { ui.Box(at + new Vector2(12, 42), new Vector2(226, 8), Dim); ui.Box(at + new Vector2(12, 42), new Vector2(226 * Math.Clamp(now.Reload, 0, 1), 8), Orange); ui.TextAt(at + new Vector2(12, 52), "Reloading", Bone, 13); }
+        ui.Box(at + new Vector2(12, 72), new Vector2(226, 8), Dim); ui.Box(at + new Vector2(12, 72), new Vector2(226 * Math.Clamp(health, 0, 1), 8), health < 0.35f ? Red : Bone);
+        // His squad: numbered boxes, 1 to 9, the driven one lit.
+        var x = 290f; for (var k = 0; k < men.Length && k < 9; k++)
+        {
+            if (float.IsNaN(men[k])) continue; var box = new Vector2(x + k * 34, size.Y - 62);
+            ui.Box(box, new Vector2(30, 42), k == lit ? Orange with { W = 0.85f } : Back, 3); ui.Box(box + new Vector2(3, 34), new Vector2(24 * Math.Clamp(men[k], 0, 1), 5), men[k] < 0.35f ? Red : Bone); ui.TextAt(box + new Vector2(15, 6), Numbers[k], Bone, 16, middle: true);
+        }
+        Hint(ui, size, ManHint);
+    }
+
+    /// <summary>A vehicle driven by hand (the gun truck, the Ox): speed, hull and turret, ammunition, reload; the scope when <paramref name="scope"/>.</summary>
+    public void Vehicle(IUi ui, in SteerNow now, float fovDeg, bool scope, float hit, float cameraYaw, bool tank)
+    {
+        var size = ui.Size; var mid = size / 2;
+        if (scope) Scope(ui, size); Cross(ui, mid, scope ? 4 : Gap(now.Spread, size.Y, fovDeg), hit);
+        var at = new Vector2(24, size.Y - 132); ui.Box(at, new Vector2(250, 112), Back, 4);
+        var kmh = (int)MathF.Round(now.Speed * 3.6f); if (kmh != _speed) { _speed = kmh; _speedWords = string.Create(CultureInfo.InvariantCulture, $"{kmh} km/h"); }
+        ui.TextAt(at + new Vector2(12, 8), _speedWords, Bone, 20);
+        if (now.Rounds != _r || now.Magazines != _m) { (_r, _m) = (now.Rounds, now.Magazines); _rounds = string.Create(CultureInfo.InvariantCulture, $"{_r} / {_m}"); }
+        ui.TextAt(at + new Vector2(12, 40), tank ? Shells(now.Shells) : _rounds, now.Rounds == 0 && !tank ? Red : Bone, 18); ui.TextAt(at + new Vector2(130, 40), now.Word, Bone, 14);
+        if (now.Reload > 0) { ui.Box(at + new Vector2(12, 74), new Vector2(150, 8), Dim); ui.Box(at + new Vector2(12, 74), new Vector2(150 * Math.Clamp(now.Reload, 0, 1), 8), Orange); }
+        Arrow(ui, at + new Vector2(205, 62), now.HullYaw - cameraYaw, now.TurretYaw - cameraYaw);
+        Hint(ui, size, CarHint);
+    }
+
+    /// <summary>The howitzer tank's aim view: its marks are on the ground (<see cref="DirectAim"/>); here the hint and its word at the top.</summary>
+    public void GunTank(IUi ui, in SteerNow now)
+    {
+        var size = ui.Size; var at = new Vector2(24, size.Y - 92); ui.Box(at, new Vector2(250, 72), Back, 4);
+        ui.TextAt(at + new Vector2(12, 8), now.Word.Length == 0 ? "Ready" : now.Word, DirectAim.Ready(now) ? Bone : Red, 20); ui.TextAt(at + new Vector2(12, 40), Shells(now.Shells), Bone, 16);
+        Hint(ui, size, TankHint);
+    }
+
+    /// <summary>A short line in the middle of the screen (why the hand stopped, who was taken), fading.</summary>
+    public static void Said(IUi ui, string words, float share) { if (words.Length > 0 && share > 0) ui.TextAt(new Vector2(ui.Size.X / 2, ui.Size.Y * 0.3f), words, Bone with { W = Math.Clamp(share, 0, 1) }, 18, middle: true); }
+
+    private string Shells(int n) { if (n != _shells) { _shells = n; _shellWords = string.Create(CultureInfo.InvariantCulture, $"{n} shells"); } return _shellWords; }
+
+    private static void Hint(IUi ui, Vector2 size, string words) => ui.TextAt(new Vector2(size.X / 2, size.Y - 26), words, Dim, 13, middle: true);
+
+    private static void Cross(IUi ui, Vector2 mid, float gap, float hit)
+    {
+        const float L = 9; ui.Line2(mid + new Vector2(gap, 0), mid + new Vector2(gap + L, 0), Bone, 2); ui.Line2(mid - new Vector2(gap, 0), mid - new Vector2(gap + L, 0), Bone, 2);
+        ui.Line2(mid + new Vector2(0, gap), mid + new Vector2(0, gap + L), Bone, 2); ui.Line2(mid - new Vector2(0, gap), mid - new Vector2(0, gap + L), Bone, 2); ui.Box(mid - Vector2.One, new Vector2(2, 2), Bone);
+        if (hit <= 0) return; var a = Hit with { W = Math.Clamp(hit * 4, 0, 1) }; const float H = 6, F = 13; // a hit: four short strokes on the slant
+        ui.Line2(mid + new Vector2(H, H), mid + new Vector2(F, F), a, 2); ui.Line2(mid + new Vector2(-H, H), mid + new Vector2(-F, F), a, 2); ui.Line2(mid + new Vector2(H, -H), mid + new Vector2(F, -F), a, 2); ui.Line2(mid + new Vector2(-H, -H), mid + new Vector2(-F, -F), a, 2);
+    }
+
+    /// <summary>STAND-IN: the rifle in his hands, two boxes (barrel and stock). Lower right from the hip, in the middle along the sights.</summary>
+    private static void Rifle(IUi ui, Vector2 size, bool sights)
+    {
+        var s = size.Y / 1080; if (sights) { var b = new Vector2(size.X / 2 - 14 * s, size.Y - 330 * s); ui.Box(b, new Vector2(28 * s, 330 * s), Gun, 3); ui.Box(b + new Vector2(-26 * s, 210 * s), new Vector2(80 * s, 120 * s), Stock, 6); return; }
+        var at = new Vector2(size.X * 0.66f, size.Y - 250 * s); ui.Box(at, new Vector2(260 * s, 36 * s), Gun, 3); ui.Box(at + new Vector2(150 * s, 26 * s), new Vector2(190 * s, 90 * s), Stock, 8);
+    }
+
+    /// <summary>The scope: black all round a square window, with a centre mark.</summary>
+    private static void Scope(IUi ui, Vector2 size)
+    {
+        var side = size.Y * 0.8f; var a = (size - new Vector2(side)) / 2;
+        ui.Box(Vector2.Zero, new Vector2(size.X, a.Y), Black); ui.Box(new Vector2(0, a.Y + side), new Vector2(size.X, size.Y - a.Y - side), Black);
+        ui.Box(new Vector2(0, a.Y), new Vector2(a.X, side), Black); ui.Box(new Vector2(a.X + side, a.Y), new Vector2(size.X - a.X - side, side), Black);
+        var mid = size / 2; ui.Line2(mid - new Vector2(side / 2, 0), mid - new Vector2(16, 0), Black, 2); ui.Line2(mid + new Vector2(16, 0), mid + new Vector2(side / 2, 0), Black, 2); ui.Line2(mid + new Vector2(0, 16), mid + new Vector2(0, side / 2), Black, 2);
+    }
+
+    /// <summary>The hull (long box line) and the turret (short line) as seen from the camera: up is where the camera looks.</summary>
+    private static void Arrow(IUi ui, Vector2 at, float hull, float turret)
+    {
+        static Vector2 Dir(float a) => new(-MathF.Sin(a), -MathF.Cos(a)); // a yaw left of the camera's points left on the panel (yaw grows to the left)
+        var h = Dir(hull); var side = new Vector2(-h.Y, h.X); ui.Line2(at - h * 18 - side * 9, at + h * 18 - side * 9, Bone, 2); ui.Line2(at - h * 18 + side * 9, at + h * 18 + side * 9, Bone, 2);
+        ui.Line2(at + h * 18 - side * 9, at + h * 18 + side * 9, Bone, 2); ui.Line2(at - h * 18 - side * 9, at - h * 18 + side * 9, Bone, 2); ui.Line2(at, at + Dir(turret) * 24, Orange, 3);
+    }
+}

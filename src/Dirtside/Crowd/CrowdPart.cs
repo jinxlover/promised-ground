@@ -414,11 +414,14 @@ public sealed unsafe class CrowdPart : ILivePart
         _fillMs += _watch.Elapsed.TotalMilliseconds; _watch.Restart(); _pass.Finish(_used + _loadCount); _listMs += _watch.Elapsed.TotalMilliseconds; _frames++;
     }
 
+    /// <summary>Build 4, direct control (Play/DirectPart.cs): the body the player looks out of in first person is not drawn, or -1.</summary>
+    public static int HiddenBody { get; set; } = -1;
+
     private void Place(int chunk) { var end = Math.Min(_used, (chunk + 1) * Chunk); for (var i = chunk * Chunk; i < end; i++) PlaceOne(i, false); }
 
     private void PlaceOne(int i, bool riders)
     {
-        ref var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Torn && _gore && Gore.GorePart.Level > 0 && s.Act == Act.Dead) { _pass.Skip(i); return; }
+        ref var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Id == HiddenBody || s.Torn && _gore && Gore.GorePart.Level > 0 && s.Act == Act.Dead) { _pass.Skip(i); return; }
         if (s.Carrier >= 0 && !riders) return; // after those they ride
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);

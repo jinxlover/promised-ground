@@ -36,6 +36,9 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         _go = null; _width = camera.ViewWidthMetres = Math.Clamp(width, Least, Most); camera.YawDeg = yaw; camera.PitchDeg = PitchFor(_width) + _tilt; (X, Z) = (place.X, place.Y); Keep(); Origin(0); Put(ground(X, Z));
     }
 
+    /// <summary>Build 4, the howitzer tank's aim view: the right button held drags the ground along, as Alt and the middle button do (direct control sets it each frame).</summary>
+    public bool Grabbing { get; set; }
+
     /// <summary>True while direct control holds the camera at a body's eye (<see cref="Hold"/>); the commander's hand is off it until <see cref="LetGo"/>.</summary>
     public bool Held => camera.HasEye;
 
@@ -63,8 +66,9 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         if (camera.Focus != _set) { X = OriginX + camera.Focus.X; Z = OriginZ + camera.Focus.Z; } // somebody else looked elsewhere: a followed body, a chosen squad
         var dt = Math.Clamp(input.Dt, 0, 0.1f); float Axis(string key, string letter) => input.Held.Contains(key) || Letters && input.Held.Contains(letter) ? 1 : 0;
         var pan = input.Ctrl || input.Alt ? Vector2.Zero : new Vector2(Axis("Right", "D") - Axis("Left", "A"), Axis("Up", "W") - Axis("Down", "S")); var turn = input.Ctrl ? 0 : (input.Held.Contains("E") ? 1 : 0) - (input.Held.Contains("Q") ? 1 : 0);
-        if (inside && !input.MiddleDown) { var m = input.Mouse; var edge = new Vector2(m.X <= 2 ? -1 : m.X >= window.X - 3 ? 1 : 0, m.Y <= 2 ? 1 : m.Y >= window.Y - 3 ? -1 : 0); if (edge == Vector2.Zero) _deaf = false; if (!_deaf) pan += edge; }
-        if (pan != Vector2.Zero || turn != 0 || input.Wheel != 0 || input.MiddleDown) _go = null;
+        var drag = input.MiddleDown && input.Alt || Grabbing && input.RightDown;
+        if (inside && !input.MiddleDown && !drag) { var m = input.Mouse; var edge = new Vector2(m.X <= 2 ? -1 : m.X >= window.X - 3 ? 1 : 0, m.Y <= 2 ? 1 : m.Y >= window.Y - 3 ? -1 : 0); if (edge == Vector2.Zero) _deaf = false; if (!_deaf) pan += edge; }
+        if (pan != Vector2.Zero || turn != 0 || input.Wheel != 0 || input.MiddleDown || drag) _go = null;
         if (_go is { } to)
         {
             // Far and wide at once: the width goes by its logarithm, the place as fast as the width lets it be seen.
@@ -74,7 +78,7 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         camera.YawDeg = (camera.YawDeg + turn * 75 * dt + 360) % 360;
         if (pan != Vector2.Zero) { if (pan.Length() > 1) pan = Vector2.Normalize(pan); Shift(pan * camera.ViewWidthMetres * (input.Shift ? 1.3f : 0.65f) * dt); _hold = null; }
         // The middle button turns and tilts; with Alt the ground comes along.
-        if (input.MiddleDown && input.Alt) { _hold = null; _grabbed ??= Under(input.Mouse); if (_grabbed is { } g && Under(input.Mouse) is { } now) Move(g - now); }
+        if (drag) { _hold = null; _grabbed ??= Under(input.Mouse); if (_grabbed is { } g && Under(input.Mouse) is { } now) Move(g - now); }
         else { _grabbed = null; if (input.MiddleDown && input.MouseMoved != Vector2.Zero) { _hold = null; camera.YawDeg = (camera.YawDeg - input.MouseMoved.X * 0.25f + 360) % 360; _tilt = Math.Clamp(_tilt + input.MouseMoved.Y * 0.15f, -34, 34); } }
         if (input.Wheel != 0)
         {
