@@ -38,5 +38,13 @@ Track b4-tunnels (wave 1), item 9: tunnels, bug holes, breaches, detection. Bran
 ## Questions for the owner
 - How often tunnels come: a third of the nests of each attack (at most two per tunnel). Setting `tunnel.share`.
 - Tunnels dig at 1.5 m/s from where the attack gathers (800 m out), so a tunnel raid comes up some minutes after the attack sets off: a second wave from below. Setting `tunnel.speed`.
-- The known reach counts every hit, artillery too, so once guns have hurt bugs near a place, holes there come up further out. Read as "outside our firing range"; say if only small arms should count.
+- The known reach counts hits from our men and vehicles, not from the guns' crews (shells from kilometres back). Read as "outside our firing range"; say if mortar and howitzer hits should count too.
 - The bug hole's bug name is still `[NAME SLOT]`.
+
+## Review (wave 1)
+Read the whole diff. Fixed:
+- **Guns made tunnels useless.** Every shell hit recorded the gun's range (kilometres) as "our reach" near the front, so no ground was ever out of reach and each tunnel came up where it went down. Now gun crews' hits are not recorded (Hive.cs `Stung`). New check `ShellsFromTheGunsDoNotPushTheKnownReachOut`, seen failing once with the fix taken out.
+- **False alarm at the map's middle.** When a tunnel was given up during its digging or heaving second, the cleared slot was still "felt" at (0, 0) and could raise "The ground is shaking here" there. Now only live tunnels are felt.
+- **Ground rose without end.** While a hole waited longer than `tunnel.warn` (slow difficulty delay, a full hand, or the "command the bugs" cheat) the mound kept rising each second. It now rises only for `tunnel.warn` seconds.
+- **Ten-minute give-up teleport.** A nest that never reached its start went down there anyway, far from where it stood. It now goes down where it stands.
+Left as is: the hole's attack order lands with the opening decision (one seat landing), not a second wait. Checks run once: the four tunnel checks and SaveTests.EverythingIsSavedOrMarked, all pass. The game was not run.

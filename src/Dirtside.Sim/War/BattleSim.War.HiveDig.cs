@@ -96,8 +96,8 @@ public sealed partial class BattleSim
             ref var t = ref m.Tunnels[k]; switch (t.State)
             {
                 case TunnelGoing: TunnelGoes(ref t, k); break;
-                case TunnelDigging: DigOn(ref t, k); FeelTunnel(ref t); break;
-                case TunnelWaiting: Heaves(ref t); FeelTunnel(ref t); break;
+                case TunnelDigging: DigOn(ref t, k); if (t.State is TunnelDigging or TunnelWaiting) FeelTunnel(ref t); break; // not once it is given up (t is cleared)
+                case TunnelWaiting: Heaves(ref t); if (t.State == TunnelWaiting) FeelTunnel(ref t); break;
                 case TunnelOpen: Pours(ref t); break;
                 case TunnelSpent: RaidOn(ref t); break;
                 case TunnelFallen: FellIn(ref t); break;
@@ -119,7 +119,8 @@ public sealed partial class BattleSim
     private void TunnelGoes(ref Tunnel t, int k)
     {
         if (!RidesTunnel(t.Nest)) { if (t.Second >= 0 && RidesTunnel(t.Second)) { t.Nest = t.Second; t.Second = -1; } else { EndTunnel(ref t, "the nest that was to tunnel is gone"); return; } } if (t.Second >= 0 && !RidesTunnel(t.Second)) t.Second = -1;
-        var h = _houses[t.Nest]; var there = (h.X - t.StartX) * (h.X - t.StartX) + (h.Z - t.StartZ) * (h.Z - t.StartZ) < 45 * 45 || (_tick - t.Since) * Dt > 600; if (!there || On(CheatKind.CommandBugs)) return;
+        var h = _houses[t.Nest]; var close = (h.X - t.StartX) * (h.X - t.StartX) + (h.Z - t.StartZ) * (h.Z - t.StartZ) < 45 * 45; var there = close || (_tick - t.Since) * Dt > 600; if (!there || On(CheatKind.CommandBugs)) return;
+        if (!close && t.Due == 0 && h.Able > 0) { t.StartX = h.X; t.StartZ = h.Z; } // it never got there: it goes down where it stands
         if (t.Due == 0) { t.Due = _tick + DelayTicks; return; } if (_tick < t.Due || !SeatLand()) return; TunnelDown(ref t, k);
     }
 
@@ -212,7 +213,7 @@ public sealed partial class BattleSim
     {
         if (HoleOf(t) is { Ruin: true }) { FallsIn(ref t); return; } if (!RidesTunnel(t.Nest) && !RidesTunnel(t.Second)) { EndTunnel(ref t, "the nests in the tunnel are gone"); return; }
         var td = Td; var r = MathF.Max(0.5f, td.Hole); var left = Math.Max(0, (t.Due - _tick) / ISimView.TicksPerSecond); var rise = r * 0.25f / MathF.Max(1, td.Warn); // the ground rises a quarter of the hole's size over the warning
-        _g.Mound(t.HoleX, t.HoleZ, r * 1.4f, rise); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, t.HoleX, t.HoleZ, 0, new System.Numerics.Vector3(0, rise, 0), r * 1.4f));
+        if ((_tick - t.Since) * Dt <= MathF.Max(1, td.Warn)) { _g.Mound(t.HoleX, t.HoleZ, r * 1.4f, rise); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, t.HoleX, t.HoleZ, 0, new System.Numerics.Vector3(0, rise, 0), r * 1.4f)); } // it rises only for tunnel.warn seconds, however long the opening waits
         _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, (ushort)left, t.HoleX, t.HoleZ, 0, default, r));
         if (_tick < t.Due || On(CheatKind.CommandBugs) || !SeatLand()) return; OpenHole(ref t);
     }

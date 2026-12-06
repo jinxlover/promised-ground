@@ -63,4 +63,16 @@ public class B4TunnelTests : IDisposable
         using var l = WarSave.Load(file); Assert.Equal(then, First(l)); var bodies = (Body[])Field(l, "_b"); for (var i = h.First; i < h.First + h.Count; i++) if (bodies[i].Act != Act.Dead) Assert.True(bodies[i].Gone && bodies[i].Under < 0, $"body {i} is not held below");
         StepUntil(l, () => First(l).State is 2 or 3, 20 * 400);
     }
+
+    /// <summary>Hits from the guns' crews (shells from kilometres back) don't push the reach it believes we have out; a rifleman's hit from as far does (review, b4-tunnels).</summary>
+    [Fact]
+    public void ShellsFromTheGunsDoNotPushTheKnownReachOut()
+    {
+        var s = BattleSim.NewWar(5, Small, With()); using var _s = s; s.Step();
+        var hive = (HiveMind)Field(s, "_hive"); var h = ((Household[])Field(s, "_houses")).First(x => x.Used > 0 && x.Able > 0 && hive.PlaceOf[x.I] >= 0);
+        var bodies = (Body[])Field(s, "_b"); var by = Array.FindIndex(bodies, b => b.Side == Side.Humans && b.Able); var keep = bodies[by];
+        bodies[by].X = h.X + 2500; bodies[by].Z = h.Z; bodies[by].Role = Role.Crew; Call(s, "Stung", [h, by]);
+        Assert.True(hive.ReachAt.Length == 0 || hive.ReachAt.Max() == 0, $"a gun crew's hit made the known reach {(hive.ReachAt.Length == 0 ? 0 : hive.ReachAt.Max()):F0} m");
+        bodies[by].Role = Role.Rifleman; Call(s, "Stung", [h, by]); Assert.True(hive.ReachAt.Max() > 2000, "a rifleman's hit from 2500 m was not recorded"); bodies[by] = keep;
+    }
 }
