@@ -22,7 +22,7 @@ public sealed partial class BattleSim
         if (want > 0.01f)
         {
             // Uphill is slow; a bank or a hole's rim is climbed, not flown over.
-            var rise = _g.Walk(b.X + ux * 1.2f, b.Z + uz * 1.2f) - _g.Walk(b.X, b.Z); var hill = b.InTrench ? 1 : 1 / (1 + 1.4f * Math.Clamp(rise, -0.2f, 1.6f)); var go = want * hill * slow; if (_w is not null && _g.Water(b.X, b.Z) is > 0 and var deep) go *= 1 - _d.March.Wading * deep; side = Math.Clamp(side, -1, 1) * want * 0.75f; wx = ux * go - uz * side; wz = uz * go + ux * side;
+            var rise = _g.Walk(b.X + ux * 1.2f, b.Z + uz * 1.2f) - _g.Walk(b.X, b.Z); var hill = b.InTrench ? 1 : 1 / (1 + 1.4f * Math.Clamp(rise, -0.2f, 1.6f)); var go = want * hill * slow; if (_w is not null && _g.Water(b.X, b.Z) is > 0 and var deep) go *= 1 - _d.March.Wading * deep; if (_field.Land is { } soaked && soaked.Liquid.Wade(b.X, b.Z, out var blood, out var juice)) go *= 1 - Wading(b, juice) * MathF.Min(1, blood / 1.2f); /* Build 5: blood and bug juice slow the feet (juice more: thick and sticky) */ side = Math.Clamp(side, -1, 1) * want * 0.75f; wx = ux * go - uz * side; wz = uz * go + ux * side;
         }
         var push = MathF.Sqrt(px * px + pz * pz); if (want < 0.05f && push < 0.35f) { px = pz = 0; } else { var most = k.Radius > 1 ? 3.6f : 2.4f; if (push > most) { px *= most / push; pz *= most / push; } }
         var a = MathF.Min(1, k.Accel * Dt / MathF.Max(0.5f, want) + 0.08f); b.VX += (wx - b.VX) * a; b.VZ += (wz - b.VZ) * a; if (want < 0.05f && MathF.Abs(b.VX) + MathF.Abs(b.VZ) < 0.05f) b.VX = b.VZ = 0;
@@ -31,6 +31,12 @@ public sealed partial class BattleSim
         b.X = Math.Clamp(nx, -edge, edge); b.Z = Math.Clamp(nz, -edge, edge); if (face && b.VX * b.VX + b.VZ * b.VZ > 0.09f) { b.Yaw = Turn(b.Yaw, MathF.Atan2(b.VX, b.VZ), k.Turn * Dt); if (b.Side == Side.Bugs) b.AimYaw = b.Yaw; }
         // Nobody stays stuck: too little way for two seconds, and he tries another way round for a moment.
         if (want > 0.6f) { b.SinceMoved += Dt; b.Held += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; } else if (b.SinceMoved > 2) { b.Stuck = 1.1f; b.Side2 = b.Dice.Chance(0.5f) ? 1.25f : -1.25f; b.SinceMoved = 0.6f; } } else { b.SinceMoved = b.Held = 0; b.LastX = b.X; b.LastZ = b.Z; }
+    }
+
+    /// <summary>Build 5: the share of speed liquid up to the hips takes. Men by the cell's mix of blood (liquid.wadeBlood) and bug juice (wadeJuice); vehicles times liquid.vehicleWade; bugs one number.</summary>
+    private float Wading(in Body b, float juice)
+    {
+        var l = _d.Liquid; if (b.Side == Side.Bugs) return l.BugsWade; var w = l.WadeBlood + (l.WadeJuice - l.WadeBlood) * Math.Clamp(juice, 0, 1); return b.Role == Role.Driver ? w * l.VehicleWade : w;
     }
 
     private static void Beside(ref Body b, BattleData.KindData k, float x, float z, float vx, float vz, float r, float mass, bool down, bool inTrench, bool first, float ux, float uz, float want, ref float px, ref float pz, ref float side, ref float slow)

@@ -101,6 +101,8 @@ public sealed class Earth : ILoaded
     public void BeforeSave() { while (_deferN > 0) { var d = _deferred[_deferAt]; _deferAt = (_deferAt + 1) % Waiting; _deferN--; SlumpNow(d.X, d.Y, d.Z, true); Settled(d); } }
 
     public ILand Land { get; }
+    /// <summary>Blood and bug juice on this ground (Build 5): the rules' copy, saved with it. Every change of the ground through the battle's Footing tells it.</summary>
+    public Liquid Liquid => _liquid; private readonly Liquid _liquid;
     /// <summary>Every change so far; see <see cref="EarthChanges"/>. Footprints are gathered by 16 m square until somebody asks, so don't ask while the game steps.</summary>
     public EarthChanges Changes
     {
@@ -116,7 +118,7 @@ public sealed class Earth : ILoaded
     /// <param name="overview">A planet's coarse ground: the floor under craters comes from its lowest dry ground near by. Left out: ground.maxDepth below the untouched land.</param>
     public Earth(ILand land, Overview? overview = null)
     {
-        _over = overview; Land = land; _blocks = (int)Math.Ceiling(land.HalfSize * 2 / (PageMetres * 64)) + 2; _base = new float[]?[]?[_blocks * _blocks]; _baseUsed = new int[_blocks * _blocks];
+        _over = overview; Land = land; _liquid = new Liquid(this); _blocks = (int)Math.Ceiling(land.HalfSize * 2 / (PageMetres * 64)) + 2; _base = new float[]?[]?[_blocks * _blocks]; _baseUsed = new int[_blocks * _blocks];
     }
 
     // ------------------------------------------------------------------------------------------------ asking

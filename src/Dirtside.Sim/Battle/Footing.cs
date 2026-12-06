@@ -128,7 +128,8 @@ internal sealed partial class Footing : Save.ILoaded
     public float PathLength(int a, int b) => _far[b * Nodes + a] == Nowhere ? 1e6f : _far[b * Nodes + a] * NodeStep;
 
     /// <summary>Digs a shell hole: a bowl 0.3 r deep with a raised rim. Holes deepen each other, to a limit.</summary>
-    public void Crater(float x, float z, float r, float age = 0) { if (_f.Land is { } e) { e.Crater(x, z, r, age); Resample(x, z, r * 3.2f + Earth.SlumpMargin + 0.5f); Lowered(x, z); } else Stamp(x, z, r * 1.7f, r, 0); }
+    /// <remarks>Build 5: blood or juice lying in the new hole is thrown to its rim and runs back in (Liquid.Crater).</remarks>
+    public void Crater(float x, float z, float r, float age = 0) { if (_f.Land is { } e) { e.Crater(x, z, r, age); Resample(x, z, r * 3.2f + Earth.SlumpMargin + 0.5f); Lowered(x, z); e.Liquid.Crater(x, z, r, r * 3.2f + Earth.SlumpMargin + 0.5f); } else Stamp(x, z, r * 1.7f, r, 0); }
 
     /// <summary>The shared Earth, or null in the old battle.</summary>
     public Earth? Earth => _f.Land;
@@ -136,7 +137,7 @@ internal sealed partial class Footing : Save.ILoaded
     /// <summary>Once a tick (and before a crater): slumps that had to wait are done, and the heights round each are taken again. One thread.</summary>
     public void Settle()
     {
-        if (_f.Land is not { } e) return; e.Settle(); while (e.TakeSettled(out var x, out var z, out var reach)) { Resample(x, z, reach + 0.5f); Lowered(x, z); }
+        if (_f.Land is not { } e) return; e.Settle(); while (e.TakeSettled(out var x, out var z, out var reach)) { Resample(x, z, reach + 0.5f); Lowered(x, z); e.Liquid.Reground(x, z, reach + 0.5f); }
     }
 
     /// <summary>Where the ground was dug or slid since the long ways last asked (<see cref="TakeLowered"/>), so they can cost lowered ground again.</summary>
@@ -145,14 +146,19 @@ internal sealed partial class Footing : Save.ILoaded
     /// <summary>The places noted since the last call, at most into.Length; the rest are dropped. Returns how many. One thread.</summary>
     public int TakeLowered(Span<Vector2> into) { var n = Math.Min(_loweredN, into.Length); _lowered.AsSpan(0, n).CopyTo(into); _loweredN = 0; return n; }
 
-    /// <summary>In a war: true where a trench line has been dug (on its floor). The war's trenches have no net of points like the old battle's; who stands here is still protected (BattleSim.Fight.cs). Read from one thread only.</summary>
-    public bool DugIn(float x, float z) => _war && _f.Land is { } e && e.Look(x, z, out _, out var t) && t < Earth.FloorHalf + 0.25f;
+    /// <summary>In a war: true where a trench line (or a foxhole) has been dug, on its floor, whether flooded or not. The builders' IsDug may ask this one.</summary>
+    public bool Dug(float x, float z) => _war && _f.Land is { } e && e.Look(x, z, out _, out var t) && t < Earth.FloorHalf + 0.25f;
+
+    /// <summary>In a war: true where a trench line has been dug (on its floor) and it isn't <see cref="Flooded"/>. The war's trenches have no net of points like the old battle's; who stands here is still protected (BattleSim.Fight.cs).
+    /// Build 5: a flooded trench is no cover, so hits, flame and blasts, posts, cover scores and the bugs' choices all treat it as open ground.</summary>
+    public bool DugIn(float x, float z) => Dug(x, z) && !_f.Land!.Liquid.Flooded(x, z);
 
     /// <summary>A piece of trench dug along a straight line, in a war (the old battle's trenches are dug when the field is made). Only on the shared Earth; elsewhere nothing.</summary>
-    public void Trench(float x0, float z0, float x1, float z1) { if (_f.Land is not { } e) return; e.Dig(x0, z0, x1, z1); Resample((x0 + x1) / 2, (z0 + z1) / 2, MathF.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 2 + 4); }
+    public void Trench(float x0, float z0, float x1, float z1) { if (_f.Land is not { } e) return; e.Dig(x0, z0, x1, z1); var reach = MathF.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 2 + 4; Resample((x0 + x1) / 2, (z0 + z1) / 2, reach); e.Liquid.Reground((x0 + x1) / 2, (z0 + z1) / 2, reach); }
 
     /// <summary>A pushed-up bank of earth.</summary>
-    public void Mound(float x, float z, float r, float height) { if (_f.Land is { } e) { e.Mound(x, z, r, height); Resample(x, z, r * 1.5f); } else Stamp(x, z, r, r, height); }
+    /// <remarks>Build 5: a bank stands in liquid by its height, so a spoil bank dams it.</remarks>
+    public void Mound(float x, float z, float r, float height) { if (_f.Land is { } e) { e.Mound(x, z, r, height); Resample(x, z, r * 1.5f); e.Liquid.Reground(x, z, r * 1.5f + 0.5f); } else Stamp(x, z, r, r, height); }
 
     private static float Dig(float d, float s, float r)
     {
@@ -225,7 +231,7 @@ internal sealed partial class Footing : Save.ILoaded
     /// <summary>The next lookout to work out again, since craters change what is seen.</summary>
     public int NextLook() { if (Lookout.Length == 0) return -1; _refresh = (_refresh + 1) % Lookout.Length; return _refresh; }
 
-    /// <summary>Build 5 (C0, C3; OWNER: the liquid-sim track, wave 2): a dug place whose floor stands under war.json liquid.flooded metres of blood or bug juice. Flooded: not cover, posts
-    /// skip it, nobody digs in there. Until the liquid lands: never.</summary>
-    public bool Flooded(float x, float z) => false;
+    /// <summary>Build 5 (C3): a dug place (trench or foxhole floor) standing under war.json liquid.flooded metres of blood or bug juice (Earth/Liquid.cs). Flooded: not cover (<see cref="DugIn"/> is false
+    /// there), posts skip it, nobody digs in there. Men leave it by self-care (men W2), so under Hold they stay. The ground's own dug test; the war only.</summary>
+    public bool Flooded(float x, float z) => _war && _f.Land is { } e && e.Liquid.Flooded(x, z);
 }

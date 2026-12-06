@@ -37,7 +37,11 @@ public sealed partial class BattleData
     public sealed record FireHouseholdData(float Tapers = 0.3f, float Censers = 0.08f, float Shovellers = 0.1f, float Beadles = 0.03f, float Porters = 0.05f, float Biers = 0);
     public sealed record BayonetData(float Damage, float Pause, float Reach);
     public sealed record KindData(string Name, string Side, float Radius, float Height, float Mass, float Health, float Front, float BySide, float Rear, float Top, float Walk, float Run, float Accel, float Turn,
-        float Strike, float Pause, float Reach, float Sight, bool Leap, int Shield, int Riders, float Litres = 0, string Juice = "none"); // Build 5 (U 6): litres of blood or bug juice in the body, and which ("blood", "bug", "none")
+        float Strike, float Pause, float Reach, float Sight, bool Leap, int Shield, int Riders, float Litres = 0, string Juice = "none")
+    {
+        /// <summary>What it bleeds as a liquid kind (Earth/Liquid.cs): 0 blood, 1 bug juice, -1 nothing (vehicles).</summary>
+        public int Fluid() => Juice switch { "blood" => 0, "bug" => 1, _ => -1 };
+    } // Build 5 (U 6): litres of blood or bug juice in the body, and which ("blood", "bug", "none")
     /// <param name="Flame">A Flame bug of this shell: times its reach and damage.</param>
     public sealed record Shell(string Name, float Armour, float Health, float Speed, float Signal, float Fire, float Burst, float Flame = 1);
     public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, int Burrows, float SeamShare, string[] Seams);
