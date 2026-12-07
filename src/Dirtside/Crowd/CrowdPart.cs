@@ -27,9 +27,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
         /// <summary>Seconds into the clip and into the one being left, and how much is left of that one, at the tick's two ends.</summary>
         public float T0, T1, Old0, Old1, Mix0, Mix1;
-        /// <summary>How far it has climbed on others, and how far the crush has moved it aside from where the rules have it.</summary>
         /// <summary>v0.1.1b (note 9): how far a man in a trench or foxhole is raised onto its step (eased), and how far he should be.</summary>
         public float Step, StepWant;
+        /// <summary>How far it has climbed on others, and how far the crush has moved it aside from where the rules have it.</summary>
         public float Climb; public Vector2 Aside; public bool Laid; public float Pace, Speed, ActTime, Health, Own, Size, Mud, DeadFor, Drop; public ushort DropFor; public float Ground; public Vector2 Slope; public double AskedX, AskedZ;
         /// <summary>A living body that lost legs: how far it sinks and which way it leans (body frame, radians), at the tick's two ends.</summary>
         public Vector3 Sag0, Sag1;
@@ -486,13 +486,21 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// and shoulders show over it. Looked for every fourth tick, eased in and out. Picture only. How far up he is drawn.</summary>
     private float FireStep(ref Slot s, in BodyView b, float y, bool dead, bool fresh)
     {
-        if (dead || b.Where != 1 || _fireStep <= 0) s.StepWant = 0;
+        if (dead || b.Where != 1 || _fireStep <= 0 || b.Asleep || b.Carrier >= 0 || b.Act is Act.Crawl or Act.Wounded) s.StepWant = 0; // lying down: on the floor
         else if (fresh || ((_c.Sim.Tick + b.Id) & 3) == 0)
         {
-            const float r = 1.4f; var rim = y; for (var k = 0; k < 8; k++) { var a = k * MathF.PI / 4; rim = MathF.Max(rim, _c.Sim.Ground(b.X + MathF.Cos(a) * r, b.Z + MathF.Sin(a) * r)); }
-            s.StepWant = Math.Clamp(rim - _fireStep - y, 0, 2.5f);
+            s.StepWant = StepUp(_c.Sim, b.X, b.Z, y, _fireStep);
         }
         s.Step = fresh ? s.StepWant : s.Step + (s.StepWant - s.Step) * 0.25f; if (s.Step < 0.005f) s.Step = 0; return s.Step;
+    }
+
+    /// <summary>v0.1.1b (note 9): how far a man whose feet are at floor, at x, z in a trench, stands up onto its step: his feet step below the highest ground within 1.4 m round
+    /// him (the rim, or the heap on it). Shared with the direct-control eye (Play/DirectPart.cs), so the man the player drives sees from where he is drawn.</summary>
+    public static float StepUp(ISim sim, double x, double z, float floor, float step)
+    {
+        if (step <= 0) return 0; const float r = 1.4f; var rim = floor;
+        for (var k = 0; k < 8; k++) { var a = k * MathF.PI / 4; rim = MathF.Max(rim, sim.Ground(x + MathF.Cos(a) * r, z + MathF.Sin(a) * r)); }
+        return Math.Clamp(rim - step - floor, 0, 2.5f);
     }
 
     /// <summary>x how far down, y and z the lean forward and to the right: one leg gone it limps over that corner, with three gone it drags its belly.</summary>

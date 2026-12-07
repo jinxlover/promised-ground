@@ -40,3 +40,15 @@ Also passing: V011TrenchTests (4), B5BuildersTests, the text and settings contra
 ## Please try this in the game
 - The tutorial: the Engineers in their foxholes by the ship show head and shoulders.
 - Send a rifle squad next to the Engineers' foxholes: within about a minute the men are in pits dug on from the foxholes' end, none stand round the rim.
+
+## Review (6 Dec 2026)
+Both notes are fixed as described (note 9's click and panel half belongs to the tutorial track). Found and fixed:
+- **Direct control in a trench:** the man was drawn on the step, but the eye stayed on the trench floor, so the camera sat inside his own raised chest. The eye now rises with him, eased
+  (`Stepped` in src/Dirtside/Play/DirectPart.cs). The rim sum is one shared helper, `CrowdPart.StepUp`. This also fits the rules: a man in a trench already shoots from rim height.
+- **Lying men floated:** a man asleep from gas, crawling, wounded or carried in a trench was raised onto the step too. They stay on the floor now.
+- A misplaced doc comment on the crowd slot (Step had taken Climb's summary) moved back.
+- Tried and dropped: limiting the lengthening to men in the open. The spoil heap counts as low cover, so the men round the rim are "in cover", and the fix broke (check 2 failed).
+- Check added: tests/Dirtside.Tests/V011bStepTests.cs (the step sum; failed when broken on purpose). Passing: V011bFoxholeTests, V011TrenchTests, DirectTests, HeldViewTests.
+- No View.cs change. Build: no new warnings.
+- For the owner, too: if the men round the rim turn out to be grey workers, not Engineers or riflemen, tell us: this fix moves only squads and Engineer teams.
+- Also try: take a man in a trench under direct control (first person): the view should sit at the rim, his body below it.
