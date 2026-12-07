@@ -71,7 +71,12 @@ public sealed class WarYard : ILivePart
     /// <summary>Build 5 (item 9, b5-ghosts): whether this kind is drawn as boxes here (lines are drawn by the land and their own parts, bug holes by HoleDraw). The ghosts ask the same.
     /// Build 5 (buildings-wire W4, item 8): not a kind with a model of its own (assets/places/&lt;kind&gt;.place): PlacesPart draws it, its ruin and its ghost.</summary>
     public static bool DrawsBoxes(in BuildingInfo k) => Boxed(k) && !Modelled(k.Name);
-    private static bool Boxed(in BuildingInfo k) => !k.Does.IsLine() && k.Does != Purpose.BugHole;
+    /// <summary>v0.1.2 (warart): barbed wire and tank traps are drawn piece by piece from their own models (barbed_wire_*.place, tank_traps_*.place; the defences track), never as boxes.</summary>
+    private static bool Boxed(in BuildingInfo k) => !k.Does.IsLine() && k.Does is not (Purpose.BugHole or Purpose.Wire or Purpose.Traps);
+    /// <summary>v0.1.2 (warart): the piece models a line kind is drawn with instead of a model of its own (null: it has none, or is not drawn in pieces). Every state of the wire
+    /// (whole, sagging, cut, pressed flat) and its end picket; a tank trap standing and thrown aside. NoStandInPlacesTests checks each loads.</summary>
+    public static string[]? PiecesOf(Purpose does) => does switch { Purpose.Wire => WirePieces, Purpose.Traps => TrapPieces, _ => null };
+    public static readonly string[] WirePieces = ["barbed_wire_whole", "barbed_wire_sagging", "barbed_wire_cut", "barbed_wire_flat", "barbed_wire_picket"], TrapPieces = ["tank_traps_standing", "tank_traps_thrown"];
     /// <summary>Build 5 (buildings-wire W4): the kind has its own model file (a names.json stand-in does not count). Asked once a kind; the answer is kept.</summary>
     public static bool Modelled(string kind) { lock (Own) { if (!Own.TryGetValue(kind, out var m)) Own[kind] = m = PlaceModel.Exists(kind); return m; } }
     private static readonly Dictionary<string, bool> Own = [];

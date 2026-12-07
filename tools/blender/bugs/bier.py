@@ -1,5 +1,5 @@
 """Bier (Tunnel bug): drives tunnels for a whole household. Giant burying beetle, tortoise and mole cricket: a hill of slabs on four pillar legs, bony
-chimneys, hooked claws; v0.1.2 (GAME_BIBLE 8.16): a broad wedge blade grown from the head shield, its edge iron-fed and scraped bright, two cheek
+chimneys, hooked claws; v0.1.2 (GAME_BIBLE 8.17): a broad wedge blade grown from the head shield, its edge iron-fed and scraped bright, two cheek
 plates behind it that turn the earth aside, back plates ridged and shut (it carries no riders now)."""
 from anatomy import *
 import finish, heavy

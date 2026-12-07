@@ -3,7 +3,7 @@
 Worktree `E:/Dirtside-data/wt/v012-bugart`, branch `track/v012-bugart`, cut from `v012` after C0 (2c562a6). Done.
 
 ## What was done
-1. **GAME_BIBLE 8.16:** register rows for the Builder bug, Tunnel bug, Flame bug and Hive guard, written before modelling. The old rows (Taper, Bier, Builder bug stand-in) point to it.
+1. **GAME_BIBLE 8.17:** register rows for the Builder bug, Tunnel bug, Flame bug and Hive guard, written before modelling. The old rows (Taper, Bier, Builder bug stand-in) point to it.
 2. **Builder bug (`bug_mason`), its own design.** Two broad cupped trowel arms crusted with grey paste, a see-through throat sac full of grey-brown paste, and a low splayed stance. Real-insect roots: potter wasp and termite worker.
    - Model, gore and ten clips: idle, walk, run, work, strike, strike_b, flinch, emerge, die, die_b.
    - Its work clip: scoop at the jaw, press on the wall, smooth sideways, each trowel in turn.
@@ -91,6 +91,6 @@ None. This track made no human moves.
 2. Should the Flame bug's size in the rules (1.6 m) grow to match its model (1.9 m)?
 
 ## Review (wave 1)
-- Checked: every bug kind has model, gore, body file, clips, glow and the three sockets; the new clips are their own (no copied files); `release_needs.d/bugart.txt` names only files that exist; the Look 255 and `BuilderLook` stand-in are fully gone; GAME_BIBLE 8.16 rows are in.
+- Checked: every bug kind has model, gore, body file, clips, glow and the three sockets; the new clips are their own (no copied files); `release_needs.d/bugart.txt` names only files that exist; the Look 255 and `BuilderLook` stand-in are fully gone; GAME_BIBLE 8.17 rows are in.
 - Fixed: when the Builder bug left the Basket bug's body, men stopped putting it first when choosing whom to shoot (`BattleSim.Men.cs` scored only `PorterKind`). It is now `PorterKind or MasonKind`, as before. Sim builds; no check covers target choice, and none was run.
 - Left as noted: no glow is seen until night W1 makes `IWar.Night` work; the Biter wire cut plays on `Work`, and the Tunnel bug's `Burrow` and `Charge` clips need the rules (defences W3, bugs W1, kills W3) to set those acts.

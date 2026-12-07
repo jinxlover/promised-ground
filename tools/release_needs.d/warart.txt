@@ -1,0 +1,22 @@
+# v0.1.2 (warart): the places PlacesPart opens by kind (<kind>.place, <kind>_ruin.place) and the pieces the crates and defences tracks draw by name.
+assets/places/advanced_furnace.place
+assets/places/advanced_furnace_ruin.place
+assets/places/crate.place
+assets/places/crate_ruin.place
+assets/places/crate_box.place
+assets/places/crate_cartridges.place
+assets/places/crate_shells.place
+assets/places/crate_rockets.place
+assets/places/spotlight.place
+assets/places/spotlight_ruin.place
+assets/places/spotlight_yoke.place
+assets/places/spotlight_lamp.place
+assets/places/spotlight_shutters.place
+assets/places/barbed_wire_whole.place
+assets/places/barbed_wire_sagging.place
+assets/places/barbed_wire_cut.place
+assets/places/barbed_wire_flat.place
+assets/places/barbed_wire_picket.place
+assets/places/tank_traps_standing.place
+assets/places/tank_traps_thrown.place
+# The trap pieces are built from assets/models/tank_trap.glb, already listed; the cards go onto the icon sheet (assets/ui/icons), already listed.

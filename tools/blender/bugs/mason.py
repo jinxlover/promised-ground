@@ -1,5 +1,5 @@
 """Builder bug (Mason): raises the bug works from paste. Potter wasp and termite worker: two broad cupped trowels held forward, crusted with dried grey
-paste; a swollen throat sac you can see into, full of grey-brown paste, under a short kneading jaw; a low body on four splayed legs (GAME_BIBLE 8.16)."""
+paste; a swollen throat sac you can see into, full of grey-brown paste, under a short kneading jaw; a low body on four splayed legs (GAME_BIBLE 8.17)."""
 from anatomy import *
 import finish, worker
 from worker import face, clips as worker_clips

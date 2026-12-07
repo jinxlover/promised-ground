@@ -1,5 +1,5 @@
 """Hive guard: holds the Hive's heart. Door-head ant and termite soldier: a thick round plug of a head shield facing forward like a door, two short heavy
-hooked forelimbs under it, a high armoured back on short stout legs. Bigger and darker than a Blade bug (GAME_BIBLE 8.16)."""
+hooked forelimbs under it, a high armoured back on short stout legs. Bigger and darker than a Blade bug (GAME_BIBLE 8.17)."""
 from anatomy import *
 import finish, heavy
 

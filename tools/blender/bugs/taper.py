@@ -1,6 +1,6 @@
 """Taper (Flame bug): pours burning resin over a parapet. Honeypot ant and spitting spider: a heavy belly swollen with resin, carried high behind
 short sturdy legs, amber-red skin showing where the plates are pushed apart; a short thick throat pipe under the head, its lip charred black; the
-front plates soot-dark (GAME_BIBLE 8.16)."""
+front plates soot-dark (GAME_BIBLE 8.17)."""
 import json, os
 from anatomy import *
 import finish, heavy
