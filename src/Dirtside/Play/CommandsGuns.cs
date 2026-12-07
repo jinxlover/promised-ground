@@ -23,7 +23,18 @@ public sealed partial class Commands
     }
 
     /// <summary>Tow: the next click on a packed gun hooks it to the vehicle in hand (a transport: it is sent there, and the rules hook the gun on when it arrives).</summary>
-    private void TowArm(PlayContext c) { _hand = Hand.Move; _armedKind = OrderKind.Tow; _then = false; _saidUntil = 0; c.Deeds.Did("order tow"); }
+    private void TowArm(PlayContext c)
+    {
+        var any = _truckN > 0; for (var i = 0; i < _n && !any; i++) any = _g[i].Kind == GroupKind.Vehicle && _chosen.Contains(_g[i].Number); if (!any) return; // review: only with a vehicle in hand
+        _hand = Hand.Move; _armedKind = OrderKind.Tow; _then = false; _saidUntil = 0; c.Deeds.Did("order tow");
+    }
+
+    /// <summary>Review: cargo trucks in hand with Tow armed: each is told to tow the packed gun nearest the click (the rules give each truck a different gun, or none).</summary>
+    private void TrucksTow(PlayContext c, Vector2 to)
+    {
+        for (var k = 0; k < _truckN; k++) { var o = new Order(OrderKind.Tow, -1, to.X, to.Y, Man: _trucks[k]); c.Battle.Give(o); LastOrder = o; }
+        _sent = to; _sentAt = _now; _sentWar = false; _hand = Hand.Free;
+    }
 
     /// <summary>The place number of the gun in the pit the player chose (c.ChosenBuilding), of this kind; -1: none (then every gun of the battery).</summary>
     private static int ChosenGun(PlayContext c, GroupKind kind)

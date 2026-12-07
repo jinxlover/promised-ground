@@ -1592,7 +1592,8 @@
       "hitchGap": {"name": "Tow hitch behind a vehicle (m)", "means": "", "range": [0, 6]},
       "hitchReach": {"name": "A vehicle hooks a gun on within (m)", "means": "", "range": [0.5, 20]},
       "trail": {"name": "A towed gun trails its hitch by (m)", "means": "", "range": [0.5, 8]},
-      "pick": {"name": "A tow order finds a gun within (m)", "means": "", "range": [1, 30]} } },
+      "pick": {"name": "A tow order finds a gun within (m)", "means": "", "range": [1, 30]},
+      "towWait": {"name": "A tow gives up after standing still (s)", "means": "", "range": [1, 60]} } },
     {"tab": "Artillery", "group": "Drift", "at": "weapons", "track": "artillery", "numbers": {
       "howitzer.perKm": {"name": "Howitzer drift for each km (m)", "means": "Misses grow with range.", "range": [0, 30]},
       "mortar.perKm": {"name": "Mortar drift for each km (m)", "means": "Misses grow with range.", "range": [0, 50]},

@@ -86,7 +86,7 @@ public sealed partial class BattleSim
         var gun = -1; if (what >= 0) gun = what < _gunMoves.Length && _gunMoves[what].Stage is 2 or 3 ? what : -1;
         else { var best = (plain ? MathF.Max(1, g.Pick * 0.5f) : MathF.Max(1, g.Pick)); best *= best; for (var k = 0; k < _gunMoves.Length; k++) { if (_gunMoves[k].Stage is not (2 or 3)) continue; var d = Vector2.DistanceSquared(new Vector2(_tubes[k].X, _tubes[k].Z), new Vector2(o.X, o.Z)); if (d < best) { best = d; gun = k; } } }
         if (gun < 0) return !plain; for (var k = 0; k < _gunMoves.Length; k++) if (_gunMoves[k].Stage is 4 or 6 && _gunMoves[k].By == v) _gunMoves[k].Stage = 2; // one gun on a hitch: the old one is let go
-        ref var m = ref _gunMoves[gun]; m.Stage = 6; m.By = v; m.ById = _b[v].Id; var t = _tubes[gun];
+        ref var m = ref _gunMoves[gun]; m.Stage = 6; m.By = v; m.ById = _b[v].Id; m.Until = _tick * Dt; /* review: Until is when the vehicle last moved */ var t = _tubes[gun];
         // It drives on past the gun and stops with its hitch beside it.
         var at = new Vector2(t.X, t.Z); var from = new Vector2(_b[v].X, _b[v].Z); var way = at - from; var far = way.Length(); way = far > 0.5f ? way / far : new Vector2(MathF.Sin(_b[v].Yaw), MathF.Cos(_b[v].Yaw));
         var stop = at + way * (_d.Kinds[_b[v].Kind].Radius + MathF.Max(0, g.HitchGap)); m.GoX = stop.X; m.GoZ = stop.Y; Drive(v, stop); return true;
@@ -162,13 +162,20 @@ public sealed partial class BattleSim
                 {
                     var to = new Vector2(m.GoX, m.GoZ); var at = new Vector2(t.X, t.Z); var way = to - at; var left = way.Length(); if (left < 0.3f) { m.Stage = 2; break; }
                     var dir = way / left; m.Yaw = MathF.Atan2(-dir.X, -dir.Y); // the barrel trails; the crew pull the trail towards where it goes
+                    if (crew < Math.Max(1, g.DragLeast)) { m.Stage = 2; Say(_batteries[t.Mortar ? 1 : 0], TooFewToDrag); break; } // review: too few left to pull it: say so, not "Dragging" for ever
                     if (Draggers(k, dir) < Math.Max(1, g.DragLeast)) break; MoveGun(k, ref m, at + dir * MathF.Min(left, MathF.Max(0, g.DragPace) * Dt)); break;
                 }
                 case 4 or 6:
                 {
                     var v = m.By; if ((uint)v >= (uint)_b.Length || _b[v].Id != m.ById || !_b[v].Able) { m.Stage = 2; m.By = -1; break; } // the vehicle is lost: the gun stays where it is
                     ref var b = ref _b[v]; var fwd = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var hitch = new Vector2(b.X, b.Z) - fwd * (_d.Kinds[b.Kind].Radius + MathF.Max(0, g.HitchGap)); var at = new Vector2(t.X, t.Z);
-                    if (m.Stage == 6) { if (Vector2.Distance(hitch, at) <= MathF.Max(0.5f, g.HitchReach)) { m.Stage = 4; m.Yaw = MathF.Atan2(at.X - hitch.X, at.Y - hitch.Y); } break; }
+                    if (m.Stage == 6)
+                    {
+                        if (Vector2.Distance(hitch, at) <= MathF.Max(0.5f, g.HitchReach)) { m.Stage = 4; m.Yaw = MathF.Atan2(at.X - hitch.X, at.Y - hitch.Y); break; }
+                        // review: a vehicle that stopped elsewhere (sent away, or stuck) lets the gun go, so it is not hooked on later by a vehicle that only drives past it
+                        if (b.VX * b.VX + b.VZ * b.VZ > 0.04f) m.Until = now; else if (now - m.Until > MathF.Max(1, g.TowWait)) { m.Stage = 2; m.By = -1; Say(_batteries[t.Mortar ? 1 : 0], NoTow); }
+                        break;
+                    }
                     // On the hitch: the gun's eye stays a trail's length behind the hitch, its barrel pointing away from the vehicle.
                     var back = at - hitch; var l = back.Length(); var trail = MathF.Max(0.5f, g.Trail); var dir = l > 0.01f ? back / l : -fwd; m.Yaw = MathF.Atan2(dir.X, dir.Y); if (l > trail) MoveGun(k, ref m, hitch + dir * trail); else Turned(k, ref m);
                     break;
@@ -252,7 +259,7 @@ public sealed partial class BattleSim
         if (dragged > 0) return MovingDragged; if (towed > 0) return MovingTowed; if (waiting > 0) return WaitingTow; if (packing > 0) return PackingUp; if (setting > 0) return SettingUp; if (packed > 0) return PackedUpWords;
         return short_ > 0 && !y.Firing && rounds > 0 ? ShortOfCrew : null;
     }
-    private const string MovingDragged = "Dragging the guns", MovingTowed = "Towed", WaitingTow = "Waiting for the tow", PackingUp = "Packing up", SettingUp = "Setting up", PackedUpWords = "Packed up", ShortOfCrew = "Short of crew";
+    private const string MovingDragged = "Dragging the guns", MovingTowed = "Towed", WaitingTow = "Waiting for the tow", PackingUp = "Packing up", SettingUp = "Setting up", PackedUpWords = "Packed up", ShortOfCrew = "Short of crew", TooFewToDrag = "Too few to drag", NoTow = "No tow";
 
     /// <summary>For the window: guns of the battery out of their pits (to drag where the player clicks).</summary>
     private int PackedOf(Battery y) { var n = 0; for (var k = y.First; k < y.First + y.Count; k++) if (GunStage(k) is 2 or 3 or 4 or 6) n++; return n; }

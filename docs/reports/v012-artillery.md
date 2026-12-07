@@ -66,3 +66,11 @@ All 5 pass. I also ran C0's `Every_number_has_its_settings_line` once for my new
 1. **A drag with gun pits:** you said "only the mark becomes a circle". I took that for a click. A long drag keeps a long patch with rounded ends, because a circle round a long line would cover far more ground than the shells. Should a drag's mark be a circle too?
 2. **Which vehicles can tow a gun:** I picked the CX-12, the Construction Vehicle and the Ox (`guns.towBy`; the howitzer tank and the Sower are guns themselves). Is that right?
 3. **Gun crews and a fast tow:** the crew run after a towed gun. Should they ride on the towing vehicle instead?
+
+## Review
+Checked against the owner's q29-q31, q4 and q44: drift with range (pits, howitzer tank, the computer's guns), oblong patch kept with only the mark a circle, bounded Scatter, marks for the howitzer tank and the Sower on the map and in the aim view, crew-share turning, pack up / drag / tow / set up. All there. Fixed:
+1. **Tow with cargo trucks:** Tow then a click sent the trucks a plain Move, side by side, so the gun was hooked only if the click landed within half the pick distance. It now sends each truck a Tow order (`TrucksTow`, CommandsGuns.cs; one line in CommandsOrders.cs `ArmedPress`).
+2. **Tow key with no vehicle in hand** armed a hand that did nothing. Now it needs a vehicle or truck in hand.
+3. **A tow that never came:** a gun waiting for a vehicle that was sent elsewhere stayed "Waiting for the tow" forever, and was hooked on later by that vehicle just driving past. Now, once the vehicle has stood still away from the gun for `guns.towWait` s (6, with a settings line), the gun is let go and the label says "No tow".
+4. **Drag with too few crew:** a gun with fewer able crew than `dragLeast` never moved but said "Dragging the guns". It now stops and says "Too few to drag".
+Build clean (no new warnings). `V012AimCircleTests` (5) and the settings-line check pass.

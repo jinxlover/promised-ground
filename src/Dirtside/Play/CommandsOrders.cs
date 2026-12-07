@@ -86,7 +86,7 @@ public sealed partial class Commands
     private void ArmedPress(PlayContext c, PlayInput input)
     {
         if (input.RightPressed) { _hand = Hand.Free; Take(input); return; } if (!input.LeftPressed || input.OverPanel) return;
-        if (_truckN > 0) { if (_at is { } to) TrucksTo(c, to); _hand = Hand.Free; Take(input); return; } // v0.1.1 (owed-window): M then a click: the cargo trucks drive there
+        if (_truckN > 0) { if (_at is { } to) { if (_armedKind == OrderKind.Tow) TrucksTow(c, to); else TrucksTo(c, to); } _hand = Hand.Free; Take(input); return; } // v0.1.2 (artillery W2 review): Tow armed: a tow order, not a move // v0.1.1 (owed-window): M then a click: the cargo trucks drive there
         // A armed, a click on our own squad or building: that is selected and the aim dropped.
         if (_armedKind == OrderKind.Attack && Under(c, input.Mouse, out _) is >= 0 and var own && !_chosen.Contains(own)) { _hand = Hand.Free; _chosen.Clear(); _chosen.Add(own); Take(input); return; }
         _press = input.Mouse; _holdAt = _at; _held = 0; _swallow = false; _hand = Hand.Armed; input.LeftPressed = false; if (input.LeftReleased) ArmedHeld(c, input);
