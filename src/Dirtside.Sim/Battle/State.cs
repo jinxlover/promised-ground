@@ -90,7 +90,10 @@ internal enum FxKind : byte { Shot, Round, Strike, Throw, Burst, Spray, Pick, Pu
     /// <summary>A gout of fire from A towards X, Z.</summary>
     Flame,
     /// <summary>Build 4: a rocket left A's tube towards X, Z (Battle/RocketPath; the blast-rules track).</summary>
-    Rocket }
+    Rocket,
+    /// <summary>v0.1.2 (lasers W2): a laser bolt leaves A's muzzle at X, Z (Y its height above the ground there) along DX, DY, DZ; B the last body it strikes; P metres to where it ends,
+    /// Q metres to the ground; W the weapon (BattleSim.WeaponWhat); V its speed (m/s, 0: it lands at once). Its Round deeds follow it (BattleSim.Bolts.cs).</summary>
+    Bolt }
 internal struct Fx { public FxKind Kind; public int A, B; public float X, Y, Z, DX, DY, DZ, P, Q, At; public ushort W, V; }
 
 /// <summary>What one piece of work wants done once everybody has moved. Carried out in order, so threads make no difference.</summary>

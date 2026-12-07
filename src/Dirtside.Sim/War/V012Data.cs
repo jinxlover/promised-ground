@@ -12,8 +12,9 @@ public sealed partial class BattleData
     public required PopulationData Population; public required LabourCarryData Carry; public required GunsData Guns; public required NightData Night; public required LightData Light;
     public required WireData Wire; public required TrapsData Traps; public required DefencesData Defences; public required ClearData Clear; public required TransportData Transport;
     // ---- weapons.json (top level; lasers W2)
-    /// <summary>lasers W2: the most bolts in flight at once (a ring sized once); a bolt goes through a body only while its pen is at least BoltPierceAt.</summary>
-    public int BoltsMost = 8192; public float BoltPierceAt = 2.6f;
+    /// <summary>lasers W2: the most bolts in flight at once (a ring sized once); a bolt goes through a body only while its pen is at least BoltPierceAt; BoltFriendClear: a mate within
+    /// so many metres along a man's line of fire stands beside him, not in front (every other man of ours on the line holds his fire).</summary>
+    public int BoltsMost = 8192; public float BoltPierceAt = 2.6f; public float BoltFriendClear = 0.9f;
     // ---- files of their own
     public required KillsData Kills; public required DriveData Drive; public required StacksData Stacks; public required ItemsData Items; public required ArmourData Armour;
 

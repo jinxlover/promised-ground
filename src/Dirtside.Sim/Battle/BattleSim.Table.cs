@@ -87,8 +87,10 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The first body a round meets on its way, as it was at the start of the tick. The shooter doesn't count, nor do friends shoulder to shoulder with him (within
-    /// <paramref name="friendFree"/> metres along the way; a rocket already in flight passes 0, so a friend who steps into its path is struck).</summary>
-    private int Meets(int shooter, float x, float y, float z, Vector3 dir, float most, ref float at, int passed, float friendFree = 3.2f)
+    /// <paramref name="friendFree"/> metres along the way; a rocket already in flight passes 0, so a friend who steps into its path is struck).
+    /// v0.1.2 (lasers W2): only bodies further than <paramref name="after"/> metres along (a bolt going on through what it pierced); with a <paramref name="speed"/> (a bolt's, m/s) each
+    /// body is met where it will be when the bolt gets there (from its pace), so a bolt aimed ahead of a mover meets it.</summary>
+    private int Meets(int shooter, float x, float y, float z, Vector3 dir, float most, ref float at, int passed, float friendFree = 3.2f, float after = 0, float speed = 0)
     {
         var best = -1; var bt = most; var half = _g.Half; var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z); if (flat < 1e-4f) return -1; var lastX = -9; var lastZ = -9; var mySide = _s[shooter].Side; var mine = _s[shooter].InTrench;
         for (var t = 0f; t < bt + HashCell; t += HashCell)
@@ -105,9 +107,34 @@ public sealed partial class BattleSim
 
         void Test(int i)
         {
-            if (i == shooter || i == passed) return; ref var s = ref _s[i]; float dx = s.X - x, dz = s.Z - z, along = (dx * dir.X + dz * dir.Z) / flat; if (along < 0.3f) return; var t = along / flat; if (t >= bt) return; var r = _d.Kinds[s.Kind].Radius * 0.8f;
+            if (i == shooter || i == passed) return; ref var s = ref _s[i]; float dx = s.X - x, dz = s.Z - z, along = (dx * dir.X + dz * dir.Z) / flat;
+            if (speed > 0 && along > 0) { var when = along / flat / speed; dx += s.VX * when; dz += s.VZ * when; along = (dx * dir.X + dz * dir.Z) / flat; } // v0.1.2: where it will be when the bolt arrives
+            if (along < 0.3f) return; var t = along / flat; if (t >= bt || t <= after) return; var r = _d.Kinds[s.Kind].Radius * 0.8f;
             var off = MathF.Abs(dx * dir.Z - dz * dir.X) / flat; if (off > r || s.Side == mySide && along < friendFree) return; if (s.InTrench && !mine && s.Head < _g.Walk(s.X, s.Z) && along > 7) return;
             var y0 = y + dir.Y * t; if (y0 < s.Foot || y0 > s.Head) return; bt = t; best = i;
+        }
+    }
+
+    /// <summary>v0.1.2 (lasers W2; the owner: "Soldiers never shoot through each other"): whether any man of ours stands on the line from x, y, z along dir within
+    /// <paramref name="reach"/> metres (to the target), not only the first body. Those shoulder to shoulder with the shooter (weapons.json boltFriendClear metres along) don't count; a man
+    /// down in a trench the line passes over doesn't either. As the table was at the start of the tick. From the men's threads: reads only.</summary>
+    private bool FriendOnLine(int shooter, float x, float y, float z, Vector3 dir, float reach)
+    {
+        var half = _g.Half; var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z); if (flat < 1e-4f) return false; var lastX = -9; var lastZ = -9; var mine = _s[shooter].InTrench; var clear = _d.BoltFriendClear; var found = false;
+        for (var t = 0f; t < reach + HashCell && !found; t += HashCell)
+        {
+            int cx = HashAxis(x + dir.X * t, half), cz = HashAxis(z + dir.Z * t, half); if (cx == lastX && cz == lastZ) continue; lastX = cx; lastZ = cz;
+            int x0 = cx - 1, x1 = cx + 1;
+            for (var gz = cz - 1; gz <= cz + 1 && !found; gz++)
+                for (var at0 = x0; at0 <= x1;) { var from = Along(gz, ref at0, x1, out var to); for (var e = from; e < to && !found; e++) if (_hashAt[e].Side == Side.Humans) found = Test(_hashAt[e].I); }
+        }
+        return found;
+
+        bool Test(int i)
+        {
+            if (i == shooter) return false; ref var s = ref _s[i]; float dx = s.X - x, dz = s.Z - z, along = (dx * dir.X + dz * dir.Z) / flat; if (along < clear) return false; var t = along / flat; if (t >= reach) return false;
+            var off = MathF.Abs(dx * dir.Z - dz * dir.X) / flat; if (off > _d.Kinds[s.Kind].Radius + 0.1f) return false; if (s.InTrench && !mine && s.Head < _g.Walk(s.X, s.Z) && along > 7) return false;
+            var y0 = y + dir.Y * t; return y0 >= s.Foot - 0.1f && y0 <= s.Head + 0.1f;
         }
     }
 }

@@ -162,7 +162,10 @@ public enum HappeningKind : byte
     /// way the arm reaches; Size the dust's radius); 2: the dump at To, Lift up (Other 0: earth falls on the heap there, 1: dust only; Size the heap's radius).</summary>
     Plough,
     // ---- v0.1.2 (C0). Each sent by the track named; until then never.
-    /// <summary>lasers W2: a laser bolt from From to To (What = the weapon; its colour by weapon is planet.json look.bolts).</summary>
+    /// <summary>lasers W2: a laser bolt. What (low byte) = the weapon: 0 laser rifle, 1 laser machine gun, 12 marksman's laser, 13 laser short gun, 14 laser pistol (its colour by weapon is
+    /// planet.json look.bolts; the rules never use it). In flight (What below 0x100): Body = the shooter, Other = the last body it strikes (-1 none), X, Z, Lift = where it leaves
+    /// (Lift above the ground there, as a Shot's), From = the way it flies times the metres to the ground, Size = the metres to where it ends; it flies weapons.json bolt.speed from At.
+    /// Landed (What has 0x100, BattleSim.BoltLanded): it struck Body at X, Z (Lift above its feet) from the shooter Other (-1: gone), From = the way it flew: the burn.</summary>
     Bolt,
     /// <summary>rooms W4: a wall breached at To by explosives (Size: the hole's radius); a building or Warren secured at To (Other: the squad).</summary>
     Breach, Secured,

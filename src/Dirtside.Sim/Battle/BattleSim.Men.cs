@@ -119,30 +119,75 @@ public sealed partial class BattleSim
         if (b.Burst <= 0) { float dx = s.X - ox, dz = s.Z - oz; b.Cool = w.Burst == 1 ? (1 / w.Shots + w.Pause) * b.Dice.Range(0.7f, 1.5f) / b.Skill * (dx * dx + dz * dz < 900 ? 0.7f : 1.2f) : w.Pause * b.Dice.Range(0.6f, 1.6f); }
     }
 
-    /// <summary>One round: aimed ahead of a mover, thrown off by fear, distance and skill, stopped by earth, and through a soft body into the next. False: a friend is in the way.</summary>
+    /// <summary>One bolt (or the short gun's fan of them): aimed ahead of a mover by the bolt's flight, thrown off by fear, distance and skill, stopped by earth, and through a soft body
+    /// into the next. False: one of ours is on the line (v0.1.2, the owner: soldiers never shoot through each other), so he holds his fire.</summary>
     private bool Shot(int i, ref Body b, int target, BattleData.Weapon w, float at, FxList fx) => Shot(i, ref b, target, w, at, fx, b.X, b.Z, float.NaN);
-    /// <summary>One round from X, Z (a bunker's port: Y the height of the slit, and the flash at the wall; NaN: from where he stands).</summary>
+    /// <summary>One bolt from X, Z (a bunker's port: Y the height of the slit, and the flash at the wall; NaN: from where he stands).</summary>
     private bool Shot(int i, ref Body b, int target, BattleData.Weapon w, float at, FxList fx, float ox, float oz, float oy)
     {
         var port = !float.IsNaN(oy);
-        ref var s = ref _s[target]; var p = _d.People; var trench = b.InTrench && s.InTrench; var y = port ? oy : trench ? _g.Walk(b.X, b.Z) - 0.4f : b.InTrench ? _g.Walk(b.X, b.Z) + 0.36f : b.Riding ? _g.Walk(b.X, b.Z) + _d.Steady.Eye - 0.05f : _g.Walk(b.X, b.Z) + (b.Threat >= 0 ? 1.35f : 1.0f); float dx = s.X - ox, dz = s.Z - oz, d = MathF.Max(0.5f, MathF.Sqrt(dx * dx + dz * dz)); var lead = d / 800; dx += s.VX * lead; dz += s.VZ * lead;
-        var ty = s.Foot + (s.Head - s.Foot) * b.AimAt; var spread = w.Spread * 0.001f / b.Skill * (1 + 1.3f * b.Press) * (b.Nerve < p.Shaken ? 1.8f : 1) * (d > w.Good ? d / w.Good : 1) * (b.Role == Role.Gunner && !b.InTrench && b.Threat >= 0 ? 2.5f : 1); if (_w is not null) spread *= Aims(_squads[b.Group]); spread *= PoseAim(i); /* Build 5: the pose (BattleSim.Pose.cs) */ var yaw = MathF.Atan2(dx, dz) + Bell(ref b.Dice) * spread; var pitch = MathF.Atan2(ty - y, d) + Bell(ref b.Dice) * spread * 0.8f;
-        var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var most = trench || s.InTrench ? d + 1 : _g.Strike(ox, y, oz, dir, w.Most * 1.4f); var far = most; var hit = trench || s.InTrench && d < 3 ? (b.Dice.Chance(0.75f) ? target : -1) : Meets(i, ox, y, oz, dir, most, ref far, -1); if (hit == target && trench) far = d;
+        ref var s = ref _s[target]; var p = _d.People; var trench = b.InTrench && s.InTrench; var y = port ? oy : trench ? _g.Walk(b.X, b.Z) - 0.4f : b.InTrench ? _g.Walk(b.X, b.Z) + 0.36f : b.Riding ? _g.Walk(b.X, b.Z) + _d.Steady.Eye - 0.05f : _g.Walk(b.X, b.Z) + (b.Threat >= 0 ? 1.35f : 1.0f); float dx = s.X - ox, dz = s.Z - oz, d = MathF.Max(0.5f, MathF.Sqrt(dx * dx + dz * dz));
+        var speed = BoltSpeed(w); var lead = d / speed; dx += s.VX * lead; dz += s.VZ * lead; // v0.1.2: led by the bolt's own flight (a bullet's was d / 800)
+        var ty = s.Foot + (s.Head - s.Foot) * b.AimAt; var spread = w.Spread * 0.001f / b.Skill * (1 + 1.3f * b.Press) * (b.Nerve < p.Shaken ? 1.8f : 1) * (d > w.Good ? d / w.Good : 1) * (b.Role == Role.Gunner && !b.InTrench && b.Threat >= 0 ? 2.5f : 1); if (_w is not null) spread *= Aims(_squads[b.Group]); spread *= PoseAim(i); /* Build 5: the pose (BattleSim.Pose.cs) */
+        var yaw0 = MathF.Atan2(dx, dz); var pitch0 = MathF.Atan2(ty - y, d);
+        if (FriendInWay(i, ox, y, oz, yaw0, pitch0, d, w)) { if (_tick - b.LastDeed > 60) { b.LastDeed = _tick; fx.Decide(i, false, Choice.CheckFire, Why.FriendsTooNear, ox, oz, target); } return false; } // v0.1.2: any of ours on the line, not only the first body
+        var yaw = yaw0 + Bell(ref b.Dice) * spread; var pitch = pitch0 + Bell(ref b.Dice) * spread * 0.8f;
+        var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var most = trench || s.InTrench ? d + 1 : _g.Strike(ox, y, oz, dir, w.Most * 1.4f); var far = most; var hit = trench || s.InTrench && d < 3 ? (b.Dice.Chance(0.75f) ? target : -1) : Meets(i, ox, y, oz, dir, most, ref far, -1, speed: speed); if (hit == target && trench) far = d;
         hit = InsideShot(i, target, hit); // v0.1.2 (C0 hook): men in rooms (rooms W4: the room list's friend check and pierce inside)
         if (hit < 0 && _w is not null) WallHit(i, ox + dir.X * most, oz + dir.Z * most, w.Damage, w.Pen, at, fx); if (hit >= 0 && _s[hit].Side == Side.Humans) { if (b.Dice.Chance(0.998f)) { if (_tick - b.LastDeed > 60) { b.LastDeed = _tick; fx.Decide(i, false, Choice.CheckFire, Why.FriendsTooNear, _s[hit].X, _s[hit].Z, hit); } return false; } }
         Rounds(i, ref b, w, at, fx, ox, oz, y, dir, most, far, hit, trench, port); return true;
     }
 
-    /// <summary>The round leaves along dir from X, y, Z and strikes hit (or nothing) at far: the Shot and Round deeds, through a soft body into the next. Shared by the AI's aimed
-    /// shot and the hand's (ShotAlong, BattleSim.Steer.cs).</summary>
+    /// <summary>v0.1.2 (lasers W2): a bolt's speed (m/s); a weapon without a bolt flies as a bullet did (800).</summary>
+    private static float BoltSpeed(BattleData.Weapon w) => w.Bolt is { Speed: > 0 } bolt ? bolt.Speed : 800;
+
+    /// <summary>v0.1.2 (lasers W2; the owner: "Soldiers never shoot through each other"): whether any man of ours stands on his line to the target (each line of the short gun's fan).</summary>
+    private bool FriendInWay(int i, float x, float y, float z, float yaw, float pitch, float reach, BattleData.Weapon w)
+    {
+        var n = w.Bolt is { Bolts: > 1 } bolt ? bolt.Bolts : 1; var step = n > 1 ? w.FanDeg * MathF.PI / 180 / (n - 1) : 0;
+        for (var k = 0; k < n; k++) { var a = yaw + (k - (n - 1) * 0.5f) * step; if (FriendOnLine(i, x, y, z, new Vector3(MathF.Sin(a) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(a) * MathF.Cos(pitch)), reach)) return true; }
+        return false;
+    }
+
+    /// <summary>The pull leaves along dir from X, y, Z and strikes hit (or nothing) at far: the Shot deed (one charge of his cartridge), then each bolt of the pull (one, or the short gun's
+    /// fan across weapons.json fanDeg, sharing the damage) with its Bolt deed and the Round deeds of what it strikes: through a soft body into the next while it has pierce, push
+    /// (weapons.json boltPierceAt) and reach left, never through the Shield bug's iron or the Tunnel bug, and never on into a man of ours (the owner). Shared by the AI's aimed shot and the
+    /// hand's (ShotAlong, BattleSim.Steer.cs: there his first body may be one of ours, the player aims; a pierce still never goes on into a man).</summary>
     private void Rounds(int i, ref Body b, BattleData.Weapon w, float at, FxList fx, float ox, float oz, float y, Vector3 dir, float most, float far, int hit, bool trench, bool port)
     {
-        b.Rounds--; ref var f = ref fx.Add(FxKind.Shot, i, hit); if (port) { f.X = ox - dir.X * PortOut; f.Z = oz - dir.Z * PortOut; f.Y = y - _g.Walk(ox, oz); } else { f.X = b.X + dir.X * 0.7f; f.Z = b.Z + dir.Z * 0.7f; f.Y = y - _g.Walk(b.X, b.Z) + (b.InTrench ? _field.TrenchDepth : 0); } f.DX = dir.X; f.DY = dir.Y; f.DZ = dir.Z; f.P = w.Calibre; f.W = (ushort)(b.Role == Role.Gunner ? 1 : 0); f.V = (ushort)_squads[b.Group].Lookout; f.At = at;
-        for (var k = 0; k < 2 && hit >= 0; k++)
+        var what = WeaponWhat(b.Role); b.Rounds--; ref var f = ref fx.Add(FxKind.Shot, i, hit); if (port) { f.X = ox - dir.X * PortOut; f.Z = oz - dir.Z * PortOut; f.Y = y - _g.Walk(ox, oz); } else { f.X = b.X + dir.X * 0.7f; f.Z = b.Z + dir.Z * 0.7f; f.Y = y - _g.Walk(b.X, b.Z) + (b.InTrench ? _field.TrenchDepth : 0); } f.DX = dir.X; f.DY = dir.Y; f.DZ = dir.Z; f.P = w.Calibre; f.W = what; f.V = (ushort)_squads[b.Group].Lookout; f.At = at;
+        float mx = f.X, mz = f.Z, lift = f.Y; var n = w.Bolt is { Bolts: > 1 } many ? many.Bolts : 1; var step = n > 1 ? w.FanDeg * MathF.PI / 180 / (n - 1) : 0; var yaw = MathF.Atan2(dir.X, dir.Z); var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z); var speed = BoltSpeed(w);
+        for (var k = 0; k < n; k++)
         {
-            var pen = w.Pen * (1 - 0.3f * far / w.Most) * (k == 0 ? 1 : 0.6f); ref var r = ref fx.Add(FxKind.Round, i, hit); r.X = ox + dir.X * far; r.Z = oz + dir.Z * far; r.Y = Math.Clamp(y + dir.Y * far - _s[hit].Foot, 0.1f, 6); r.DX = dir.X; r.DY = dir.Y; r.DZ = dir.Z; r.P = pen; r.Q = w.Damage * (k == 0 ? 1 : 0.6f); r.At = at;
-            if (k > 0 || trench || _s[hit].Kind is Shoveller or BierKind || pen < 2.6f) break; hit = Meets(i, ox, y, oz, dir, most, ref far, hit);
+            var off = (k - (n - 1) * 0.5f) * step; var d = dir; var m = most; var fr = far; var h = hit;
+            if (MathF.Abs(off) > 1e-5f)
+            {
+                d = new Vector3(MathF.Sin(yaw + off) * flat, dir.Y, MathF.Cos(yaw + off) * flat); m = trench ? most : _g.Strike(ox, y, oz, d, w.Most * 1.4f); fr = m; h = trench ? -1 : Meets(i, ox, y, oz, d, m, ref fr, -1, speed: speed); h = InsideShot(i, -1, h);
+                if (h < 0 && _w is not null) WallHit(i, ox + d.X * m, oz + d.Z * m, w.Damage / n, w.Pen, at, fx);
+            }
+            Bolt(i, w, at, fx, ox, oz, y, d, m, fr, h, trench, mx, mz, lift, what, n, speed);
         }
+    }
+
+    /// <summary>One bolt of a pull: its Bolt deed, then a Round deed for each body it strikes (see <see cref="Rounds"/>).</summary>
+    private void Bolt(int i, BattleData.Weapon w, float at, FxList fx, float ox, float oz, float y, Vector3 dir, float most, float far, int hit, bool trench, float mx, float mz, float lift, ushort what, int n, float speed)
+    {
+        var bolt = w.Bolt; var pierce = bolt?.Pierce ?? 1; var keep = bolt?.PierceKeep ?? 0.6f; var reach = bolt?.PierceReach ?? 1e9f; var at0 = bolt is null ? 2.6f : _d.BoltPierceAt;
+        var bi = fx.N; ref var bf = ref fx.Add(FxKind.Bolt, i, -1); bf.X = mx; bf.Z = mz; bf.Y = lift; bf.DX = dir.X; bf.DY = dir.Y; bf.DZ = dir.Z; bf.P = hit >= 0 ? far : most; bf.Q = most; bf.W = what; bf.V = bolt is null ? (ushort)0 : (ushort)Math.Clamp(MathF.Round(speed), 1, ushort.MaxValue); bf.At = at;
+        var first = far; var last = -1; var end = most; var share = 1f / n;
+        for (var k = 0; hit >= 0; k++)
+        {
+            var kept = MathF.Pow(keep, k); var pen = w.Pen * (1 - 0.3f * far / w.Most) * kept;
+            ref var r = ref fx.Add(FxKind.Round, i, hit); r.X = ox + dir.X * far; r.Z = oz + dir.Z * far; r.Y = Math.Clamp(y + dir.Y * far - _s[hit].Foot, 0.1f, 6); r.DX = dir.X; r.DY = dir.Y; r.DZ = dir.Z; r.P = pen; r.Q = w.Damage * share * kept; r.At = at; r.W = what; r.V = (ushort)k;
+            last = hit; end = far; var ri = fx.N - 1;
+            var stops = k >= pierce || trench || _s[hit].Kind is Shoveller or BierKind || pen < at0; // iron and the Tunnel bug stop it; so does running out of pierce or push
+            if (stops) { fx.A[ri].V |= 0x100; break; }
+            var nf = most; var next = Meets(i, ox, y, oz, dir, most, ref nf, hit, after: far + 0.05f, speed: speed);
+            if (next < 0) { end = most; break; } // through and on to the ground (the flight drawn goes on, so nothing more if this one is gone)
+            if (_s[next].Side == Side.Humans || nf - first > reach) { fx.A[ri].V |= 0x100; break; } // never on into a man of ours (the owner); too far behind: it spends itself in this one
+            hit = next; far = nf;
+        }
+        if (bi < fx.N && fx.A[bi].Kind == FxKind.Bolt) { fx.A[bi].P = end; fx.A[bi].B = last; }
     }
 
     /// <summary>The launcher's choice: the nearest Shield, Truck (60 m nearer), Glue or Flame bug the squad sees, 14 m to his reach, in sight. He leads it by the rocket's real flight time

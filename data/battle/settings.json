@@ -1710,8 +1710,9 @@
       "pierceReach": {"name": "Short gun: goes through within (m)", "means": "", "range": [0, 30]},
       "bolts": {"name": "Short gun: bolts a pull", "means": "", "step": 1, "range": [0, 25]} } },
     {"tab": "Weapons", "group": "Bolts", "at": "weapons", "track": "lasers", "numbers": {
-      "boltsMost": {"name": "Most bolts in flight", "means": "", "step": 1, "more": true, "range": [0, 40960]},
-      "boltPierceAt": {"name": "A bolt goes through bodies from armour", "means": "", "range": [0, 8]} } },
+      "boltsMost": {"name": "Most bolts in flight", "means": "Bolts flying at once. When more fly, the oldest lands at once.", "step": 1, "more": true, "range": [0, 40960]},
+      "boltPierceAt": {"name": "A bolt goes through bodies from armour", "means": "A bolt goes on through a soft body only while it still has this much push.", "range": [0, 8]},
+      "boltFriendClear": {"name": "Mates beside the shooter (m)", "means": "A mate this close along a man's line stands beside him; any other man of ours on the line stops him firing.", "range": [0, 3]} } },
     {"tab": "Planet", "group": "Bolts", "at": "planet.look.bolts", "track": "lasers", "numbers": {
       "core": {"name": "Bolt core brightness", "means": "", "range": [0, 20]},
       "sheath": {"name": "Bolt sheath brightness", "means": "", "range": [0, 8]},
