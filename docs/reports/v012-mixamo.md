@@ -45,3 +45,31 @@ Plan: `E:/Dirtside-data/v012-prep/B11-mixamo.md` and its critic. Owner's words: 
 4. Gore parts name real joints; each arm part takes its new joints. Broken: LeftArmTwist removed from arm_l.
 5. The ragdoll carries each new joint on its limb; a thrown fall bakes on the new skeleton.
 `SkinnedLoadTests` now wants 39. The tests of the human assets (21 classes, 205 tests) pass.
+
+## Step 2: the clips (done)
+- **Converter** `tools/blender/mixamo_clips.py` (numpy; Blender only reads the FBX: `tools/mixamo/extract_fbx.py`). Settings and
+  the Mixamo file of every move: `tools/mixamo/clips.json`; rifle grips: `tools/mixamo/grip.json` (`calibrate`, from step 1's aim).
+  Per clip: Mixamo's turns on our joints at our size, feet locked while planted (legs by IK), in-place walks get their forward
+  speed back from the planted foot, the rifle turns with Mixamo's holding hand and our hands go on its grips, deaths capped at 1 m,
+  loops cut to one closed cycle, ForeArmTwist takes half the wrist's roll. Checks per clip (foot slide, under ground, grip,
+  loop seam, knee/elbow backwards, travel cap, decoded file within 1 mm): all pass; results `E:/Dirtside-data/work/mixamo/report.json`.
+  Each check was seen failing (slide, seam, under, grip during the work; knee reversed: 64 frames; decode 2 mm off: caught).
+- **The rifle hangs from the left hand** (step 1's skeleton), so our left hand never leaves it: in reloads Mixamo's left-hand
+  magazine change becomes the rifle tilting in both hands. Where the hands are busy (treating, lifting, carrying, lying hurt,
+  climbing out) the rifle is put away (hidden), as it already was for digging.
+- **Kept, not Mixamo:** the dig (Mixamo has only a standing long-shovel dig; the owner chose the short folding tool, and the dirt
+  puffs are timed to ours), the thrown falls (physics, rebaked from the new idle), the WinterLine look-test clips with no kind
+  prefix (`idle_ready`, `kneel_fire` ...: only look tests read them).
+- **Picture code** (`CrowdKind.cs`, `CrowdPart.cs`; `View.cs` untouched, no rules changed): Walk is now the upright walk; a man
+  whose pose is Crouch plays the crouched walk, and stopped, the crouch idle (no longer the walk held still); kneeling or prone he
+  fires and reloads in his stance; a change of stance plays the move between once (stand to kneel, kneel to stand, down to prone,
+  up from prone). The stance rule itself (stand up and run unless set crouched/prone and given a one-click move; speed by stance)
+  is the rules' job and belongs to the entrench track (EXEC012 wave 2), not this one. There is no sprint act in the rules, so no sprint clip.
+- **Checks** (`tests/Dirtside.Tests/B11ClipTests.cs`, each broken once): every act the rules give a man has its own clip (broken:
+  Lift taken out of the gunner); Walk/Run/Crawl/Carry and the crouched walk travel forward at the speed body.json says (broken: an
+  in-place walk); every soldier has crouched walk, low-stance fire and reload and the four moves between (broken: a file deleted);
+  deaths carry him at most 1 m (broken: travel doubled); every loop closes (broken: a head turned on the last frame); every move in
+  clips.json was written for every man (broken: kneel_fire deleted). `B4WorkerLookTests` now expects the rifle put away for Work.
+  The 201 tests of human models and clips pass. Release list `tools/release_needs.txt` names every man's clip.
+- Not done here: the owner's look at the skeleton sheet (never sent); Adobe's terms quoted from the owner's Chrome before shipping.
+- Strips of every clip on our soldier: `E:/Dirtside-data/work/mixamo/strips` (s1-s6 soldier, w1-w2 worker), made by `tools/mixamo/clip_strips.py`.
