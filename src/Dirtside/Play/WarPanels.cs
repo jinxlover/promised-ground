@@ -208,36 +208,34 @@ public sealed class WarPanels : IPlayPart
         if (!b.Ruin && b.Built >= 1)
         {
             var n = _war!.CopyStore(b.Number, _store);
-            for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var ammo = g.Good is Good.Rounds or Good.Shells or Good.Rockets; if (!ammo && g.Has == 0 || g.Most <= 0 && g.Has == 0) continue; var ink = ammo && g.Has == 0 ? Red : Ui.Bone; if (ui is Ui u) u.Holding(g.Good, g.Has, Math.Max(g.Most, g.Has), ink); else ui.Text($"{Word(g.Good)} {g.Has} / {Math.Max(g.Most, g.Has)}", ink, 14); } // v0.1.1 (cards): [icon] 120 / 200
+            for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var ammo = g.Good is Good.Rounds or Good.Shells or Good.Rockets; if (!ammo && g.Has == 0 || g.Most <= 0 && g.Has == 0) continue; var ink = ammo && g.Has == 0 ? Red : Ui.Bone; if (ui is Ui u) u.Holding(g.Good, g.Has, Math.Max(g.Most, g.Has), ink, name: _war.NameOf(g.Good)); else ui.Text($"{_war.NameOf(g.Good)} {g.Has} / {Math.Max(g.Most, g.Has)}", ink, 14); } // v0.1.1b (note 21): [icon] Ammunition 120 / 200
         }
         if (k.Does != Purpose.Crate) return; ui.Space(4); ui.Call("building.remove");
         if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: b.Doomed)); c.Deeds.Did(b.Doomed ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; }
     }
-    /// <summary>A good's word in the panels: "Rounds" for the boxes of rounds.</summary>
-    private string Word(Good g) => g == Good.Rounds ? "Rounds" : _war!.NameOf(g);
 
+    /// <summary>v0.1.1b (tutorial-run note 30): one line of supply that needs the player: held up (no truck or worker free) or cut. "Mine to the ship: Every truck is busy".</summary>
     private void Line(IUi ui, in LineNow l)
     {
-        var ship = _war!.Building(l.From, out var f) && KindOf(f) is { Does: Purpose.Headquarters }; var from = KindOf(f) is { } k && l.From == f.Number ? k.Shown : "a store"; var to = _war.Building(l.To, out var t) && KindOf(t) is { } k2 ? k2.Shown : "a store";
-        var empty = l.State == LineState.Quiet || l.Why == "Nothing there to bring"; var state = l.State switch { LineState.Moving => "on its way", LineState.Waiting when !empty => "held up", LineState.Cut => "CUT", _ => "nothing to bring" };
-        var why = empty ? ship && !l.Men ? " (kept for building)" : "" : l.Why != "" ? ". " + l.Why : "";
-        var who = l.Men ? $"{l.Trucks} carrying" : $"{l.Trucks} truck{(l.Trucks == 1 ? "" : "s")}"; // v0.1.1 (A2): ammunition goes on foot
-        ui.Text($"{from} to {to.ToLowerInvariant()}: {state}, {who}{why}", l.State == LineState.Cut ? Red : l.State == LineState.Waiting && !empty ? Amber : Ui.Bone, 14);
+        var from = _war!.Building(l.From, out var f) && KindOf(f) is { } k ? k.Shown : "?"; var to = _war.Building(l.To, out var t) && KindOf(t) is { } k2 ? k2.Shown : "?";
+        ui.Text($"{from} to {to.ToLowerInvariant()}: {(l.Why == "" ? "" : char.ToLowerInvariant(l.Why[0]) + l.Why[1..])}", l.State == LineState.Cut ? Red : Amber, 14);
     }
+    private static bool Stuck(in LineNow l) => l.State == LineState.Cut || l.State == LineState.Waiting && l.Why is not ("" or "Nothing there to bring");
 
     // ---- The side's panels
 
+    /// <summary>The Supply panel, short (v0.1.1b, note 30): trucks and workers, one more truck, what is First, goods running low, and only the lines that are held up or cut.</summary>
     private void Supply(PlayContext c, IUi ui, Vector2 at)
     {
         if (ui.Panel("supply", "Supply", at, new Vector2(Wide, Tall(ui, at)), false))
         {
-            var w = _war!.War; ui.Text($"Trucks {w.Trucks}, {w.TrucksIdle} idle.    Workers {w.Workers}, {w.WorkersFree} free.", Ui.Bone, 14);
+            var w = _war!.War; ui.Text($"Trucks {w.Trucks} ({w.TrucksIdle} idle)    Workers {w.Workers} ({w.WorkersFree} free)", Ui.Bone, 14);
             ui.Call("make.truck"); var truck = -1; for (var i = 0; i < _makes.Count; i++) if (_makes[i].Made == Made.Truck) truck = i;
             if (truck >= 0 && ui.Button("One more truck", 180, _makes[truck].Why != "" ? _makes[truck].Why : null)) { c.Battle.Give(new Order(OrderKind.Make, w.Ours, What: truck)); c.Deeds.Did("make truck"); }
-            var first = ""; for (var i = 0; i < _allN; i++) { ref var b = ref _all[i]; if (b.Side != Side.Humans || b.Ruin) continue; if (b.First && KindOf(b) is { } k) first = k.Shown; }
-            ui.Text(first == "" ? "Nothing is First" : $"First: {first}.", Ui.Bone, 14);
-            var n = _war.CopyStocks(Side.Humans, _stock); for (var i = 0; i < n; i++) { ref var s = ref _stock[i]; if (s.Has == 0 && s.In == 0 && s.Out == 0) continue; ui.Text($"{_war.NameOf(s.Good)}: {s.Ready} ready of {s.Most} room ({s.Has} in all)    +{s.In:0.#} / -{s.Out:0.#} a minute", s.Out > s.In && s.Ready < (s.Out - s.In) * 5 ? Amber : Ui.Bone, 14); }
-            if (_linesN == 0) ui.Text("No lines yet.", Ui.Dim, 13); for (var i = 0; i < _linesN; i++) Line(ui, _lines[i]);
+            for (var i = 0; i < _allN; i++) { ref var b = ref _all[i]; if (b.Side == Side.Humans && !b.Ruin && b.First && KindOf(b) is { } k) { ui.Text($"First: {k.Shown}", Ui.Bone, 14); break; } }
+            var low = ""; var n = _war.CopyStocks(Side.Humans, _stock); for (var i = 0; i < n; i++) { ref var s = ref _stock[i]; if (s.Out > s.In && s.Ready < (s.Out - s.In) * 5) low += (low == "" ? "" : ", ") + _war.NameOf(s.Good).ToLowerInvariant(); }
+            if (low != "") ui.Text("Running low: " + low, Amber, 14);
+            for (var i = 0; i < _linesN; i++) if (Stuck(_lines[i])) Line(ui, _lines[i]);
         }
         ui.EndPanel();
     }

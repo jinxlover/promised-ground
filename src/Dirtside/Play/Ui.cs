@@ -351,10 +351,11 @@ public sealed class Ui(UiPass pass) : IUi
     }
 
     /// <summary>v0.1.1 (cards, A2 and A4: the depot and crate panels): a good held as [icon] 120 / 200 on a line of the open panel. No icon: the good's word stands in. Nothing new is made each frame.</summary>
-    public void Holding(Good good, int has, int most, Vector4 ink, float size = 14)
+    public void Holding(Good good, int has, int most, Vector4 ink, float size = 14, string? name = null)
     {
         size *= Ink / 15; var icon = CostCard.IconOf(good); var at = Place(_wide, Row); var x = at.X; var y = at.Y + (Row - size * 1.2f) / 2; var pic = MathF.Round(Row * 0.8f);
-        if (HasIcon(icon)) { Icon(icon, new Vector2(x, at.Y + (Row - pic) / 2), pic); x += pic + 6; } else { var word = Fallback.GoodWord(good); Letters(new Vector2(x, y), word, Dim, size); x += Measure(word, size) + 6; }
+        if (HasIcon(icon)) { Icon(icon, new Vector2(x, at.Y + (Row - pic) / 2), pic); x += pic + 6; } else if (name is null) { var word = Fallback.GoodWord(good); Letters(new Vector2(x, y), word, Dim, size); x += Measure(word, size) + 6; }
+        if (name is not null) { Letters(new Vector2(x, y), name, Bone, size); x += Measure(name, size) + 10; } // v0.1.1b (tutorial-run note 21): the supply depot names each line
         var a = CostCard.Num(has); Letters(new Vector2(x, y), a, ink, size); x += Measure(a, size); Letters(new Vector2(x, y), " / ", Dim, size); x += Measure(" / ", size); Letters(new Vector2(x, y), CostCard.Num(most), ink, size);
     }
 

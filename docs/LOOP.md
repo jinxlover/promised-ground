@@ -37,7 +37,7 @@ Made from a name or number: 32 km as standard, headquarters 15 to 22 km apart �
 - **Roads** are what wheels have worn. On them trucks are up to 80% faster. The shortest way over a ford becomes the road, and the place to guard.
 - **Trucks are real:** kill one, and its load and driver are gone, and the line shows red where it happened. No trucks go into a cut line for two minutes, then they try again. A squad beside the road keeps it open.
 - **Squads ride** in an empty truck when told to move far. Squads and guns draw from a depot within 250 m by themselves. Whoever is short has one sign and one plain sentence why.
-- *(Gone in v0.1.1: the "minutes of fighting" number.)* The Supply panel lists who carries what, and where a line is cut.
+- *(Gone in v0.1.1: the "minutes of fighting" number.)* The Supply panel shows what is running low and which routes are held up or cut.
 
 ## Building, people, research
 Engineers build everything; you draw outlines and choose what is first ✔. They ride, build and mend by themselves and can be sent by hand. **Defences too:** a trench line drawn like a line of banks, and a bunker, both plain stand-ins with the same outline rules ✔ (*"build defences and works"*). Every squad has one engineer of its own who heaps banks where it stands and builds nothing else ✔.

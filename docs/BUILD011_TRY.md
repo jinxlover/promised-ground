@@ -34,7 +34,7 @@ One short line per thing to try, by the number of your v0.1.1 list (memory note 
 
 ## 2. Supply depot and ammo crates
 10. Click a supply depot: name, health, what it holds ("Rounds 120 / 200"), nothing else.
-11. Build an ammo works away from any belt: workers carry boxes to the emptiest supply depot. The Supply panel lists "... carrying".
+11. Build an ammo works away from any belt: workers carry boxes to the emptiest supply depot. The Supply panel lists that route only if it is held up ("Waiting for workers").
 12. Put a rifle squad on hold and press its Build: an ammo crate. The squad's engineer puts it up. Its runner fills it from a supply depot and comes back. Click the crate: "Rounds 1 / 24" and so on.
 13. Let bugs reach the squad: the runner stays while they're up close.
 14. Build a howitzer pit near a supply depot with shells: one of the crew stacks shells by the gun, up to 10, and the gun fires from them.
