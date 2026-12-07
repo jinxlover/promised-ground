@@ -25,7 +25,7 @@ One short line per thing to try, by the number of your v0.1.1 list (memory note 
 - The garden's beds are pale packed paste under the amber pods, so they don't read as wild ground. Or turf beds?
 - Ours on the Turning place (the Hive's field of the dead) are wrapped in paste, narrower than theirs, with no colours of ours. Enough, or too subtle?
 - The bugs' Flame bug now also burns our buildings ("every enemy damages buildings, flamers included", read both ways). Fine?
-- A bug hole filled by Engineers is simply gone: only turned earth left. Fine? (It may still be drawn as blown in for now.)
+- A bug hole filled by Engineers shows the shovelled-shut hole (tamped earth, spade marks), which fades like a ruin; then only turned earth is left. Fine?
 - Dragging Deconstruct over empty ground now also marks any bug holes in the square. Fine?
 - Closing a hole: Engineers fill it through Deconstruct; explosives (shells, grenades, rockets, bombs) close it by damage. It never closes by itself.
 - Char: a fallen bug building leaves char only when our flame killed it.
@@ -69,7 +69,7 @@ One short line per thing to try, by the number of your v0.1.1 list (memory note 
 21. Step 2 names Home: move away and press it, the view comes home. Step 3 also passes with Q or E.
 22. Step 5: the squad cards stay up at the bottom while the step waits.
 23. Step 7 shows the kit, each building lit in turn. Then Engineers, Build, a hospital near the ship. Click 16x: the next step ends by itself and time drops to 1x.
-24. Step 16 with no idle workers: the arrow is on Workers. Make Workers, then a Rifle squad: only then it moves on.
+24. Step 16: the kit's own workers land with it, so there are idle workers and Rifle squad can be made at once. (With none idle, the arrow is on Workers.)
 25. The ammo crate step: the view goes close to the squad; the ring is the squad's size.
 26. Open a panel over a lit button: the arrow goes and the box names the place.
 27. Try building outside the border: the step says "When you attempt to build outside of the build zone, you will be alerted".
@@ -107,8 +107,8 @@ One short line per thing to try, by the number of your v0.1.1 list (memory note 
 **Questions**
 - "Heavy vehicles" read as the Construction Vehicle (30 steel), the Ox (20) and the howitzer tank (25). The truck, the Sower and bunkers cost none.
 - The ship normally keeps 100 of each good back from works. Steel goes to a gun works without that reserve, so tanks don't need 120 steel at the ship first. Keep it so?
-- A new outline says "Waiting for Engineers" even when a Construction Vehicle will build it. Change it to "Waiting for builders"?
-- The tank researches don't need Steel, but both tanks cost steel, so a gun works can sit at "Waiting for steel" until Steel is researched. Make the tank research need Steel too?
+- An outline a Construction Vehicle will build (given to it, or with no Engineers left) says "Waiting for Construction Vehicle". Fine?
+- Both tank researches now need Steel (they cost steel), so no gun works waits for steel you can't make.
 
 ## 5 (note 28) and 20 (A3.1). Selecting
 41. Click one rifleman, right-click somewhere: only he goes; the squad's card still counts him.

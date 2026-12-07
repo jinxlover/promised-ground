@@ -46,7 +46,7 @@ public class B4ResearchTests
         using var s = War(); var ship = Ship(s); var queue = (List<int>)Field(ship, "Queue"); var number = (int)Field(ship, "Number"); var howitzer = Make(s, "howitzer_tank");
         s.Give(new Order(OrderKind.Make, number, What: howitzer)); Assert.Empty(Queue(s)); // the old way in is refused
         Research(s, "howitzer_tank", 0); Assert.Equal("artillery", Queue(s)[0]); // the new way puts its prerequisite first
-        Research(s, "artillery", -1); Assert.Empty(Queue(s));
+        Research(s, "artillery", -1); Research(s, "steam_power", -1); Assert.Empty(Queue(s)); // v0.1.1 (owed-rules): it brought the steel line too
         queue.Add(howitzer); ((List<int>)Field(ship, "For")).Add(-1); for (var t = 0; t < 20 * 30; t++) s.Step();
         Assert.Equal(0f, (float)Field(ship, "RPart")); Assert.False((bool)Field(ship, "RPaid")); Assert.DoesNotContain("howitzer_tank", (HashSet<string>)Field(Field(s, "_w"), "Known"));
     }

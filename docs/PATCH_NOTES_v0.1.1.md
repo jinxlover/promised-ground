@@ -26,7 +26,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 ## How a war begins
 **The starter kit**
 - Every war, the tutorial too, lands with six buildings already standing near the ship: a farm, a mine on coal, a mine on iron, a hand furnace, a supply depot and an ammunition works.
-- They stand on their own fields, placed by the planet's number like the ship, and the landing's workers crew them. They start working at once.
+- They stand on their own fields, placed by the planet's number like the ship. 20 more workers land to crew them, so the usual workers stay idle: you can make Engineers and a Rifle squad at once. They start working at once.
 - The New war page no longer has "A small base is unpacked already": the kit is always there.
 
 **Bug colonies**
@@ -73,7 +73,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 **Bug holes**
 - A bug hole stays open after its raid, and the Hive can use it again.
 - Explosives close it: shells, grenades, rockets and bombs blow it in. Rifle fire and flame don't.
-- Engineers close it too: drag Deconstruct over it (or click it), and the nearest free Engineer team walks there and fills it with shovels. The hole is gone and the ground is levelled.
+- Engineers close it too: drag Deconstruct over it (or click it), and the nearest free Engineer team walks there and fills it with shovels. The ground is levelled and the hole shows shovelled shut, then fades.
 
 **Every weapon hurts buildings**
 - Every weapon now does damage to buildings, ours and theirs, by how good it is at it. Some are much better than others (each weapon's number is in F1).
@@ -120,11 +120,13 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 **The Construction Vehicle** *(was the Plough)*
 - The Plough is now called the Construction Vehicle everywhere: "CV" on its map sign and card.
 - It builds every kind of building Engineers build, faster than one Engineer team. It still digs trench lines and earth banks, and still backs off when bugs come near.
+- An outline it will build says "Waiting for Construction Vehicle".
 - It costs 60 iron, 20 copper, 6 food and **30 steel**, and needs its research, which now comes after Steel.
 - Its build menu is the same list as the Engineers'. Its command panel has Move, Stop, Hold, Build and Deconstruct.
 
 **Steel on the heavy vehicles**
 - The battle tank (Ox) costs 20 steel and the howitzer tank 25. Their gun works waits with "Waiting for steel" until steel reaches the ship.
+- Both tank researches now need Steel first.
 - The truck, the Sower and bunkers cost no steel.
 
 ## Commanding
@@ -155,7 +157,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 
 **The squad strip**
 - The squad cards on the raised strip at the bottom can be seen again (they were drawn off the screen).
-- Engineer teams are called "Engineer team 1", "Engineer team 2" and so on, "E 1" on their card. A team keeps its number.
+- Engineer teams are called "Engineer team 1", "Engineer team 2" and so on, "E 1" on their card. A team keeps its number, after loading a save too.
 - Squad and gun labels no longer say "ammunition 100%" or "steady".
 - A double tap of a group's number brings the view to it.
 
@@ -256,13 +258,9 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 ## Known gaps
 Still owed in v0.1.1:
 - The planet has no night yet, so the faint vent glow on bug buildings shows only when the sun is set low (F1, "Sun height (degrees)", 12 or less, for a new war).
-- A bug hole that Engineers filled may still be drawn as blown in.
 - The howitzer tank's picture is the plain boxes it is drawn with: it has no model yet.
 - Cargo trucks can't be selected, so they have no panel. Take one with T by pointing at it.
-- A new outline says "Waiting for Engineers" even when a Construction Vehicle will build it.
-- The tank research doesn't need Steel, but tanks cost steel, so a gun works can wait for steel until you research it.
 - Shift+order to one man alone replaces his order instead of queueing it.
-- Engineer team numbers are counted again from 1 after loading a save.
 - Right after a vehicle is made, for half a second, T on its squad takes a crewman on foot.
 - The AI commander places no ammo crates.
 - Bugs don't dig trenches yet.
