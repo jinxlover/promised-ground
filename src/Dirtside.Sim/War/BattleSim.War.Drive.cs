@@ -282,7 +282,7 @@ public sealed partial class BattleSim
         if (d.Cant) { DriveStep(i, ref b, k, 0, 0, false); b.Job = BodyJob.Stuck; return true; }
         if (left < near) { d.PaceCap = 0; d.BackLeft = 0; if (MathF.Abs(d.V) > 0.3f) { DriveStep(i, ref b, k, 0, 0, false); return false; } return Facing(i, ref b, k, ref d); }
         // Its way: planned on one thread (StepDrive); planned again now and then, and when the end of a short way is near.
-        if (d.Plan == 2 && ((_tick - d.PlannedAt) * Dt > p.Again || d.Partial && d.WayAt >= d.WayN - 1)) d.Plan = 1;
+        if (d.Plan == 2 && (_tick - d.PlannedAt > 20 || d.WayN == 0) && ((_tick - d.PlannedAt) * Dt > p.Again || d.Partial && d.WayAt >= d.WayN - 1 && Near2(b, _driveWay[t * DriveWayMost * 3 + (d.WayN - 1) * 3], _driveWay[t * DriveWayMost * 3 + (d.WayN - 1) * 3 + 1]) < 100)) d.Plan = 1;
         if (d.Plan == 3) { if (_tick - d.PlannedAt > 30) { d.Tries++; if (d.Tries > k.Tries) { GiveUp(ref d); DriveStep(i, ref b, k, 0, 0, false); return true; } d.Plan = 1; } }
         float cx, cz; bool jump;
         if (d.WayN == 0) { if (left > 14 || !_g.Open(b.X, b.Z, x, z)) { DriveStep(i, ref b, k, 0, d.Steer, false); return false; } cx = x; cz = z; jump = false; } // no way yet: it waits for one
@@ -291,16 +291,17 @@ public sealed partial class BattleSim
         var back = d.Gear < 0; if (d.BackLeft > 0) { d.BackLeft -= MathF.Abs(d.V) * Dt; if (d.BackLeft <= 0 && !d.Ordered) d.Gear = 1; }
         var travel = back ? b.Yaw + MathF.PI : b.Yaw; var alpha = Angle(travel, MathF.Atan2(cx - b.X, cz - b.Z));
         float want, steer; var top = back ? k.ReverseMost : DriveTop(i, b); if (d.PaceCap > 0) top = MathF.Min(top, d.PaceCap);
-        if (d.Turn != 0) { (want, steer) = Turning(i, ref b, k, ref d, alpha); }
-        else if (k.Wheels && MathF.Abs(alpha) > 1.75f && left > 3)
+        var toCarrot = MathF.Sqrt(Near2(b, cx, cz));
+        if (d.Turn != 0) { (want, steer) = Turning(i, ref b, k, ref d, alpha, toCarrot); }
+        else if (k.Wheels && left > 3 && (MathF.Abs(alpha) > 1.75f || MathF.Abs(alpha) > 0.3f && ArcRadius(toCarrot, alpha) < TurnRadius(k) * 0.95f)) // behind it, or inside its circle: it can't get there forwards
         {
-            if (back && !d.Ordered && d.BackLeft <= 0) { d.Gear = 1; want = 0; steer = 0; } // what lies behind is now in front: it drives
-            else { d.Turn = 1; d.TurnLeft = k.BackUp; d.TurnSide = MathF.Sign(alpha) * (back ? -1 : 1); d.Turns++; d.Says = DriveSaysTurning; (want, steer) = Turning(i, ref b, k, ref d, alpha); }
+            if (back) { d.Gear = 1; d.BackLeft = 0; want = 0; steer = 0; } // what it backs towards lies in front of its nose now: it drives forwards
+            else { d.Turn = 1; d.TurnLeft = k.BackUp; d.TurnSide = MathF.Sign(alpha); d.Turns++; d.Says = DriveSaysTurning; (want, steer) = Turning(i, ref b, k, ref d, alpha, toCarrot); }
         }
         else if (!k.Wheels && MathF.Abs(alpha) > 0.9f && MathF.Abs(d.V) < 1.2f) { want = 0; steer = MathF.Sign(alpha) * k.PivotRate; } // tracks: pivot round first
         else
         {
-            var look = MathF.Max(2, k.LookAhead + k.LookPerSpeed * MathF.Abs(d.V)); var kappa = 2 * MathF.Sin(alpha) / look;
+            var kappa = 2 * MathF.Sin(alpha) / MathF.Max(2, toCarrot); // pure pursuit: the arc through the point it steers at
             steer = k.Wheels ? Math.Clamp(MathF.Atan(k.Wheelbase * kappa) * (back ? -1 : 1), -k.SteerMost, k.SteerMost) : kappa * MathF.Max(1, MathF.Abs(d.V));
             want = MathF.Min(top, Bends(t, ref d, b, k, top, left, near)) * MathF.Max(0.3f, MathF.Cos(alpha)); if (jump && Near2(b, cx, cz) < 36) want = MathF.Min(want, k.TrenchCrawl);
             // Men in the way: it stops and waits, plans round them, then creeps on (board q52: computer drivers never run our men down).
@@ -359,36 +360,44 @@ public sealed partial class BattleSim
         {
             float ax = w[o + n * 3], az = w[o + n * 3 + 1], bx = w[o + (n + 1) * 3], bz = w[o + (n + 1) * 3 + 1]; run += MathF.Sqrt((ax - px) * (ax - px) + (az - pz) * (az - pz));
             float ix = ax - px, iz = az - pz, ux = bx - ax, uz = bz - az; var li = MathF.Sqrt(ix * ix + iz * iz); var lu = MathF.Sqrt(ux * ux + uz * uz); px = ax; pz = az; if (li < 0.5f || lu < 0.5f) continue;
+            if (w[o + (n + 1) * 3 + 2] > 0) { v = MathF.Min(v, MathF.Sqrt(k.TrenchCrawl * k.TrenchCrawl + 2 * brake * run)); continue; } // a trench crossed there: at a crawl
             var bend = MathF.Acos(Math.Clamp((ix * ux + iz * uz) / (li * lu), -1, 1)); if (bend < 0.3f) continue;
             var corner = MathF.Max(1.2f, top * (1 - bend / MathF.PI)); if (bend > 0.8f) corner = MathF.Min(corner, MathF.Sqrt(lat * rmin)); v = MathF.Min(v, MathF.Sqrt(corner * corner + 2 * brake * run));
         }
         return v;
     }
 
-    /// <summary>A three-point turn (wheels): backing on full lock (stage 1), then forward on the other lock (stage 2), until the way lies ahead. Each one counts towards its tries.</summary>
-    private (float Want, float Steer) Turning(int i, ref Body b, BattleData.DriveKind k, ref DriveState d, float alpha)
+    /// <summary>A three-point turn (wheels): backing on full lock (stage 1) until the point it steers at can be reached on an arc, then forward on the other lock (stage 2) until it lies
+    /// ahead. Each counts towards its tries.</summary>
+    private (float Want, float Steer) Turning(int i, ref Body b, BattleData.DriveKind k, ref DriveState d, float alpha, float dist)
     {
-        var side = d.TurnSide == 0 ? 1 : d.TurnSide; var lockAngle = k.Wheels ? k.SteerMost : k.PivotRate;
+        var lockAngle = k.Wheels ? k.SteerMost : k.PivotRate; var rmin = TurnRadius(k); var arc = ArcRadius(dist, alpha);
         d.TurnLeft -= MathF.Abs(d.V) * Dt; var blocked = b.Held > 0.6f;
         if (d.Turn == 1)
         {
-            if (d.TurnLeft <= 0 || blocked || MathF.Abs(alpha) < 0.9f) { d.Turn = 2; d.TurnLeft = k.BackUp * 1.5f; b.Held = 0; }
-            else return (-MathF.Min(k.ReverseMost, 2), k.Wheels ? -side * lockAngle : side * lockAngle);
+            if (d.TurnLeft <= 0 || blocked || arc >= rmin * 1.2f && MathF.Abs(alpha) < 1.4f) { d.Turn = 2; d.TurnLeft = MathF.Tau * rmin; b.Held = 0; }
+            else { var side = d.TurnSide == 0 ? 1 : d.TurnSide; return (-MathF.Min(k.ReverseMost, 2), k.Wheels ? -side * lockAngle : side * lockAngle); }
         }
-        if (d.TurnLeft <= 0 || blocked || MathF.Abs(alpha) < 0.45f)
+        if (d.TurnLeft <= 0 || blocked || MathF.Abs(alpha) < 0.45f || arc >= rmin * 1.3f && MathF.Abs(alpha) < 1.4f)
         {
             d.Turn = 0; b.Held = 0; if (d.Says == DriveSaysTurning) d.Says = 0; if (d.Turns > k.Tries * 3) { GiveUp(ref d); return (0, 0); }
             return (0, 0);
         }
-        return (MathF.Min(DriveTop(i, b), 2.5f), side * lockAngle);
+        return (MathF.Min(DriveTop(i, b), 2.5f), MathF.Sign(alpha) * lockAngle);
     }
+
+    /// <summary>Its tightest circle (m, to its middle): wheelbase / tan(steerMost); tracks none.</summary>
+    private static float TurnRadius(BattleData.DriveKind k) => k.Wheels ? k.Wheelbase / MathF.Max(0.05f, MathF.Tan(k.SteerMost)) : 0;
+    /// <summary>The radius of the arc from here, along its nose, through a point <paramref name="dist"/> away and <paramref name="alpha"/> off its nose.</summary>
+    private static float ArcRadius(float dist, float alpha) { var s = MathF.Abs(MathF.Sin(alpha)); return s < 1e-3f ? float.MaxValue : dist / (2 * s); }
 
     /// <summary>Headway along its way; none for stuckAfter seconds: a try (it backs up a little on the other lock and its way is planned again); past its tries it gives up.</summary>
     private void Headway(int i, ref Body b, BattleData.DriveKind k, ref DriveState d, float want)
     {
         if (d.WayN == 0) return; var o = (i - FirstTruck) * DriveWayMost * 3; var to = MathF.Sqrt(Near2(b, _driveWay[o + d.WayAt * 3], _driveWay[o + d.WayAt * 3 + 1]));
-        if (d.WayAt > d.WayBest || to < d.ToWay - 0.5f) { d.WayBest = d.WayAt; d.ToWay = to; d.NoHead = 0; return; }
-        if (MathF.Abs(want) < 0.4f || d.Turn != 0 || d.Says == DriveSaysWaiting) return; d.NoHead += Dt; if (d.NoHead < k.StuckAfter) return;
+        if (d.WayAt != d.WayBest) { d.WayBest = d.WayAt; d.ToWay = to; } // a new point to make for (a replan doesn't count as headway)
+        else if (to < d.ToWay - 0.5f) { d.ToWay = to; d.NoHead = 0; return; }
+        if (d.Turn != 0 || d.Says == DriveSaysWaiting || MathF.Abs(want) < 0.4f && MathF.Abs(d.V) > 0.05f) return; d.NoHead += Dt; if (d.NoHead < k.StuckAfter) return;
         d.NoHead = 0; d.Tries++; d.ToWay = float.MaxValue; if (d.Tries > k.Tries) { GiveUp(ref d); return; }
         d.Turn = 1; d.TurnLeft = k.BackUp; d.TurnSide = (d.Tries & 1) == 0 ? 1 : -1; d.Plan = 1; // back off on a lock and plan again
     }
@@ -407,6 +416,13 @@ public sealed partial class BattleSim
         var side = MathF.Sign(err); d.TurnLeft -= MathF.Abs(d.V) * Dt; var blocked = b.Held > 0.6f;
         if (d.TurnLeft <= 0 || blocked) { d.Turn = (byte)(d.Turn == 2 ? 1 : 2); d.TurnLeft = 3; d.Turns++; b.Held = 0; }
         DriveStep(i, ref b, k, d.Turn == 2 ? 1.5f : -1.5f, d.Turn == 2 ? side * k.SteerMost : -side * k.SteerMost, false); return false;
+    }
+
+    /// <summary>One thread: a vehicle that stands turns to face x, z (its work, its target, its tailgate to the men who board), unless it nearly does already (within <paramref name="slack"/> rad).</summary>
+    private void FaceTo(int truck, float x, float z, float slack = 0.35f)
+    {
+        if (!IsVehicle(truck)) return; ref var b = ref _b[truck]; ref var d = ref _drive[truck - FirstTruck]; float dx = x - b.X, dz = z - b.Z; if (dx * dx + dz * dz < 1 || d.HasFace) return;
+        var yaw = MathF.Atan2(dx, dz); if (MathF.Abs(Angle(b.Yaw, yaw)) < slack) return; d.HasFace = true; d.FaceYaw = yaw;
     }
 
     /// <summary>Not going anywhere: it brakes (and turns to a facing told).</summary>

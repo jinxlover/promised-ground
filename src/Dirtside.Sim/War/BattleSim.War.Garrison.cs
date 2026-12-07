@@ -396,7 +396,8 @@ public sealed partial class BattleSim
         if (r.Lift != Lift.None) return false;
         if (q.Enter >= 0 && BunkerOf(q) is { } was) Leave(q, was); if (q.Truck >= 0) OffTruck(q);
         ref readonly var c = ref _b[truck]; Send(q, order, c.X, c.Z); q.QueueN = 0; q.Patrols = false; q.Follows = -1; q.Suspended = false; Unpost(q); Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, c.X, c.Z, -1);
-        r = new Ride { Lift = Lift.Boarding, Squad = q.I, Since = _tick, Holds = q.I }; q.Truck = truck; _rideGoX[t] = q.GoX; _rideGoZ[t] = q.GoZ; _task[truck] = new Task { Duty = Duty.Go, X = c.X, Z = c.Z, Node = -1, Other = -1 }; return true;
+        r = new Ride { Lift = Lift.Boarding, Squad = q.I, Since = _tick, Holds = q.I }; q.Truck = truck; _rideGoX[t] = q.GoX; _rideGoZ[t] = q.GoZ; _task[truck] = new Task { Duty = Duty.Go, X = c.X, Z = c.Z, Node = -1, Other = -1 };
+        _truckHeld[t] = 0; FaceTo(truck, 2 * c.X - q.X, 2 * c.Z - q.Z, 1.2f); return true; // v0.1.2 (drive W3, B12 2.4): it turns its tailgate towards the squad that boards
     }
 
     /// <summary>A truck boarded by order, twice a second (from <see cref="StepRides"/>): it waits while they climb in, then drives them where they are told next and lets them off there; Stop or Hold lets them off where it stands.</summary>

@@ -56,12 +56,19 @@ public sealed partial class BattleSim
         void Put(int cell, bool jump) { if (w >= most) { partial = true; return; } _driveWay[o + w * 3] = _pX0 + (cell % side + 0.5f) * c; _driveWay[o + w * 3 + 1] = _pZ0 + (cell / side + 0.5f) * c; _driveWay[o + w * 3 + 2] = jump ? 1 : 0; w++; }
         for (var j = 1; j < n && w < most; j++)
         {
-            if (_pJump[_pPath[j]] != 0) { if (j - 1 != a) Put(_pPath[j - 1], false); Put(_pPath[j], true); a = j; continue; }
+            if (_pJump[_pPath[j]] != 0)
+            {
+                // A trench crossed: first a point a vehicle's length before it on the line of the crossing (so it comes at the trench square on), then the edge, then over.
+                int from = _pPath[j - 1], to = _pPath[j]; float ux = to % side - from % side, uz = to / side - from / side, ul = MathF.Sqrt(ux * ux + uz * uz); ux /= ul; uz /= ul; var back = (k.Long * 0.6f + 2) / c;
+                var lead = CellOf(_pX0 + (from % side + 0.5f - ux * back) * c, _pZ0 + (from / side + 0.5f - uz * back) * c); if (lead >= 0 && lead != _pPath[a] && Open(lead) is not (0 or WayTrench) && Straight(_pPath[a], lead) && Straight(lead, from)) Put(lead, false);
+                if (j - 1 != a) Put(from, false); Put(to, true); a = j; continue;
+            }
             if (Straight(_pPath[a], _pPath[j])) continue; if (j - 1 == a) { Put(_pPath[j], false); a = j; } else { Put(_pPath[j - 1], false); a = j - 1; }
         }
         if (w < most && a != n - 1) Put(_pPath[n - 1], false);
         if (!partial && w > 0 && _driveWay[o + (w - 1) * 3 + 2] == 0) { _driveWay[o + (w - 1) * 3] = d.GoalX; _driveWay[o + (w - 1) * 3 + 1] = d.GoalZ; } // the very spot it was sent to
-        d.WayN = w; d.WayAt = 0; d.Plan = 2; d.Partial = partial; d.WayBest = -1; d.ToWay = float.MaxValue;
+        if (partial && w > 0 && (_driveWay[o + (w - 1) * 3] - b.X) * (_driveWay[o + (w - 1) * 3] - b.X) + (_driveWay[o + (w - 1) * 3 + 1] - b.Z) * (_driveWay[o + (w - 1) * 3 + 1] - b.Z) < 16) { d.Plan = 3; d.WayN = 0; return; } // no nearer than where it stands: a failed try
+        d.WayN = w; d.WayAt = 0; d.Plan = 2; d.Partial = partial;
     }
 
     private int CellOf(float x, float z) { int ix = (int)MathF.Floor((x - _pX0) / _pCell), iz = (int)MathF.Floor((z - _pZ0) / _pCell); return (uint)ix < (uint)_pSide && (uint)iz < (uint)_pSide ? iz * _pSide + ix : -1; }

@@ -137,7 +137,7 @@ public sealed partial class BattleSim : ITruckHands
                 var pick = -1; var pd = float.MaxValue; for (var k = 0; k < Infantry; k++) { var s = _squads[k]; if (band < 0 || s.Band != band || s == m) continue; for (var i = s.First; i < s.First + s.Count; i++) { ref readonly var b = ref _b[i]; if (b.Role != Role.Rifleman || !Goes(b) || CantDetach(i) is not null || ids[..count].Contains(b.Id)) continue; var d = (b.X - door.X) * (b.X - door.X) + (b.Z - door.Y) * (b.Z - door.Y); if (d < pd) { pd = d; pick = b.Id; } } }
                 if (pick < 0) break; ids[count++] = pick;
             }
-            if (count > 0 && Detach(ids[..count], 0).Length >= 0 && _madeN > 0) { m.Band = m.I; for (var k = 0; k < _madeN; k++) { var h = _made[k]; for (var j = 0; j < Infantry; j++) if (j == h || _squads[h].Band >= 0 && _squads[j].Band == _squads[h].Band) _squads[j].Band = m.I; } }
+            if (count > 0 && Detach(ids[..count], 0) is not null && _madeN > 0) { m.Band = m.I; for (var k = 0; k < _madeN; k++) { var h = _made[k]; for (var j = 0; j < Infantry; j++) if (j == h || _squads[h].Band >= 0 && _squads[j].Band == _squads[h].Band) _squads[j].Band = m.I; } }
             BoardAll(m, truck, order); return true;
         }
         // No full squad: the men nearest it, up to its seats.
