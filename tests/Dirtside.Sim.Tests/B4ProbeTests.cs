@@ -43,6 +43,8 @@ public class B4ProbeTests
         var sure = sure0; for (var n = 0; n < 2; n++)
         {
             var p = probe with { Contact = (int)s.Tick, SeenMost = 10 }; var args = new object?[] { p, p.Start, "test" }; typeof(BattleSim).GetMethod("EndProbe", Any)!.Invoke(s, args);
+            // v0.1.2 (bugs W1): what it found reaches the Hive with its news (here: it has just come home).
+            m.NestDelivered[p.Nest] = (int)s.Tick; typeof(BattleSim).GetMethod("Heard", Any)!.Invoke(s, [args[0], p.Start]);
             var now = (float)Call(s, "Confidence", sector)!; Assert.True(now > sure + 0.05f, $"probe {n + 1} left it {now * 100:F0}% sure (was {sure * 100:F0}%)"); sure = now;
         }
         Call(s, "NewAttack"); Assert.True(m.Now is not null, $"two fresh probes, {sure * 100:F0}% sure, {strength} against {need:F0}: still no attack");
@@ -69,7 +71,7 @@ public class B4ProbeTests
         var s = BattleSim.NewWar(5, new WarSetup(Half: 1500, Apart: 2400, Squads: 0, Bugs: 600), With(("hive.hive.probe.defendBase", 30), ("hive.hive.probe.defendPerMan", 0), ("hive.hive.probe.defendMargin", 1))); using var _s = s;
         for (var t = 0; t < 60; t++) s.Step(); var m = (HiveMind)Field(s, "_hive"); var p = m.Places[0];
         int Defending() { var n = 0; for (var i = 0; i < m.Doing.Length; i++) if (m.Doing[i] == HiveMind.Defending) n++; return n; }
-        Call(s, "Spotted", p.X + 50, p.Z, 10, false, 0); Call(s, "Defend"); var first = Defending(); Assert.True(first > 0, "nobody went out to defend");
-        for (var k = 0; k < 3; k++) Call(s, "Defend"); Assert.Equal(first, Defending());
+        Call(s, "Spotted", p.X + 50, p.Z, 10, false, 0); Call(s, "Defend", false); var first = Defending(); Assert.True(first > 0, "nobody went out to defend");
+        for (var k = 0; k < 3; k++) Call(s, "Defend", false); Assert.Equal(first, Defending());
     }
 }

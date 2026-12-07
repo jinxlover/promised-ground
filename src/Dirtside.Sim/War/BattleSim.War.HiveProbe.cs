@@ -201,11 +201,11 @@ public sealed partial class BattleSim
         var m = _hive; var n = p.Nest; if ((uint)n >= (uint)m.NestDelivered.Length) { p = default; return; }
         var heard = m.NestDelivered[n] >= p.Ended || m.HandedAt[n] >= p.Ended && (uint)m.HandedTo[n] < (uint)m.HeardFrom.Length && (m.HandedTo[n] == 0 || m.HeardFrom[m.HandedTo[n]] >= m.HandedAt[n]);
         if (!heard) { if (alive == 0 && !m.Holding[n] || (_tick - p.Ended) * Dt > 3600) { Think($"Probe {p.Number}'s news never reached the Hive", p.AimX, p.AimZ); p = default; } return; }
-        Learnt(ref p, p.Left, p.Why ?? "");
+        ProbeLearnt(ref p, p.Left, p.Why ?? "");
     }
 
     /// <summary>What a probe found goes into its sector (it has reached the Hive).</summary>
-    private void Learnt(ref HiveProbe p, int left, string why)
+    private void ProbeLearnt(ref HiveProbe p, int left, string why)
     {
         var m = _hive; var pd = Pd;
         var lost = Math.Max(0, p.Start - left); var met = p.Contact >= 0;
