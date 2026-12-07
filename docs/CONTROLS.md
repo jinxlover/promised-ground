@@ -195,7 +195,7 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 | **Shift+order** to one man | Queued after what he is doing, as for a squad (up to 8; numbered on the ground). Without Shift his queue goes; an order to his whole squad takes him back |
 | **Click a cargo truck** | Only it. Shift adds or takes out, Ctrl every cargo truck on screen, a box over trucks alone takes them, twice follows it. Taking anything else lets them go |
 
-A man alone takes Move, Attack, Patrol (back and forth), Follow (keeps within 6 m), Hold, Stop, Fall back, Face and Hold fire. Build, Join, Commander and a bunker's seats go to his whole squad. One man selected: "One man.  Ctrl+1 to 9: a new squad".
+A man alone takes Move, Attack, Patrol (back and forth), Follow (keeps within 6 m), Hold, Stop, Fall back, Face and Hold fire. Build, Join, Commander and a bunker's seats go to his whole squad. One man selected: "One man.  Right click: go there" (v0.1.1b: hint lines name no keys; Ctrl+1 to 9 is on the Keys page).
 
 **Command panels, one per kind** (each button: icon beside the word, key in the corner; full table `CONTRACTS.md`, v0.1.1)
 | Kind | Buttons |

@@ -36,3 +36,15 @@ Done. Solution builds, 0 errors, 49 warnings (all old, the same count as v0.1.1)
 ## For the lead
 - `Tutorial.cs`: squads held on Hold fire in the tutorial (note 6, above).
 - How the ghost, the view box, the role pictures and the brighter top bar look is the owner's call in play.
+
+## Review (v0.1.1b lead's reviewer)
+Every owned note read against the diff: 2, 3, 4, 5, 6 (label), 7, 10, 11, 17, 20, 23, 25, 28, 37 are really fixed. Icon names all exist in `assets/ui/icons/atlas.json` (tracked). The job pictures follow `Role` in `Battle/State.cs` in order. Esc order checked against the parts' order: map 20, build bar 50 (menu, building in hand, Deconstruct tool), panels 55 (research tree, Supply, meeting point), commands 60 (what is in hand and the building's panel), then the menu.
+Fixed here:
+- **Smoke scripts would stop at the menu (note 20 side effect).** With anything in hand, Esc now clears it before the menu, so the long war's end, the panels script's "New war" and "Quit", the dev script and the "Esc opens the menu" check pressed Esc once and then looked for a menu button that wasn't there. New `PlaySmoke.ToMenu()` presses Esc until the menu is open (at most three). Used in `PlaySmoke.cs`, `PlaySmoke.Commands.cs`, `PlaySmoke.Panels.cs`. These only run with the game, so the owner's run is the check.
+- The formation widths array was a fixed 5; it is now sized by the formation row (a sixth formation would have crashed the panel). Broken once (4): `V011bWindowTests` failed 3 of 5; put back, 5 of 5 pass.
+- `docs/CONTROLS.md` line 198 quoted the old one-man hint; now the new one.
+Checks after: `V011bWindowTests`, `CommandTests` and `B5PanelTests` pass (17). Build 0 errors.
+Left for the lead:
+- **Note 6, first half:** `Tutorial.cs` still sets `_holding = true` (start and `Restart`), and the v011b-tutorial track hasn't touched it. Their call, or the lead's, at the merge.
+- **Merge:** `CommandsDraw.cs` strip line (the `Card(...)` call) is changed by both this track (picture) and v011b-tutorial (the Engineers' card named for the tutorial). Keep both: the tutorial's loop with `KindPicture(c, ...)` passed to `Card`.
+- Note 12 is still not explained by the code (ghost code, shaders for our buildings and hospital.place all as in v0.1); the owner confirms the more solid ghost in play.

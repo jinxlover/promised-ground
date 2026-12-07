@@ -13,7 +13,7 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     public int2? Size { get; private set; }
     private PlayApp _app = null!; private GlfwWindow _window = null!; private readonly Queue<(int Wait, Action Do)> _steps = new(); private int _wait, _frames, _skipped, _checks; private readonly List<string> _wrong = []; private string? _capture;
 
-    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Script is { } file) Read(file); else if (Only == "panels") Panels(); else if (Only == "dev") { Developer(); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (Only == "crash") { Do(400, () => { }); Do(1, () => throw new InvalidOperationException("Broken on purpose, to see what the player is told.")); } else if (Only == "lost") { Do(200, () => { }); Do(1, () => throw new InvalidOperationException("The GPU did not finish the submitted work: ErrorDeviceLost (pretended)")); } else if (Only == "start") { Do(150, () => { }); Begun(); Click("Quit"); Do(5, () => { }); } else if (Only == "low") { Press("Escape"); Do(120, () => _app.Menu.Close()); Picture("only.png", 200); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (!Long) Write(); }
+    public void Attach(PlayApp app, GlfwWindow window) { _app = app; _window = window; app.Hands.Inside = true; app.Ui.Seen = []; if (Script is { } file) Read(file); else if (Only == "panels") Panels(); else if (Only == "dev") { Developer(); ToMenu(); Click("Quit"); Do(5, () => { }); } else if (Only == "crash") { Do(400, () => { }); Do(1, () => throw new InvalidOperationException("Broken on purpose, to see what the player is told.")); } else if (Only == "lost") { Do(200, () => { }); Do(1, () => throw new InvalidOperationException("The GPU did not finish the submitted work: ErrorDeviceLost (pretended)")); } else if (Only == "start") { Do(150, () => { }); Begun(); Click("Quit"); Do(5, () => { }); } else if (Only == "low") { Press("Escape"); Do(120, () => _app.Menu.Close()); Picture("only.png", 200); Press("Escape"); Click("Quit"); Do(5, () => { }); } else if (!Long) Write(); }
     /// <summary>What was true when the first battle stood there: the logo had its time, the credits are there, the mark of an unfinished start is gone.</summary>
     private void Begun() { Do(1, () => { Check(!_app.LogoUp, "the logo is still up"); Check(!File.Exists(Path.Combine(folder, "starting.txt")), "the start left its mark behind"); Console.WriteLine($"Logo {(_app.LogoShown > 0 ? $"shown for {_app.LogoShown:F1} s" : "NOT there")}; graphics {_app.Settings.Quality} at {_app.Settings.RenderScale}; {_app.Menu.Trouble ?? "nothing to tell"}"); }); Click("Credits"); Do(3, () => Check(_app.Ui.Find(PlayMenu.Brutal) is not null, "the copyright notice of BRUTAL isn't on the credits")); Picture("credits.png", 10); Click("Credits"); }
     /// <summary>"dev": only the developer panel's part. "crash": an error nobody catches.</summary>
@@ -26,6 +26,8 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     private void Picture(string name, int settle = 30) { Do(settle, () => { }); Do(2, () => { _capture = name; _app.Window.RequestCapture(); }); }
     private void Hold(string key, int frames) { Do(frames, () => _app.Hands.Key(key, true)); Do(2, () => _app.Hands.Key(key, false)); }
     private void Press(string key) => Hold(key, 2);
+    /// <summary>v0.1.1b (tutorial-run note 20): Esc first lets go of what is in hand and closes panels, so the menu may take up to three presses. Presses Esc until it is open.</summary>
+    private void ToMenu() { for (var i = 0; i < 3; i++) { Do(2, () => { if (!_app.Menu.Open) _app.Hands.Key("Escape", true); }); Do(2, () => _app.Hands.Key("Escape", false)); } }
     private void Mouse(Func<Vector2> points, int wait = 2) => Do(wait, () => _app.Hands.Move(points() * _app.Ui.Scale));
     private void Button(int b, int wait = 2) { Do(wait, () => _app.Hands.Button(b, true)); Do(3, () => _app.Hands.Button(b, false)); }
     /// <summary>Clicks the button with these words, wherever the interface drew it.</summary>
@@ -97,7 +99,7 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
         Balance();
 
         // Esc waits. Other graphics in the middle of a battle.
-        Press("Escape"); Do(20, () => { Check(_app.Menu.Open, "Esc didn't open the menu"); t = C.Time; }); Do(1, () => Check(C.Time == t, "the battle went on under the menu")); Click("Graphics"); Click("Low"); Click("Use these"); Do(30, () => { });
+        ToMenu(); Do(20, () => { Check(_app.Menu.Open, "Esc didn't open the menu"); t = C.Time; }); Do(1, () => Check(C.Time == t, "the battle went on under the menu")); Click("Graphics"); Click("Low"); Click("Use these"); Do(30, () => { });
         Do(1, () => Check(_app.Settings.Quality == "low" && _app.Battles == 3 && C.Live.Quality.Name == "low", "the graphics weren't changed")); Press("Escape"); Press("Escape"); Do(30, () => Check(!_app.Menu.Open, "Esc didn't close the menu"));
 
         // Another shape of window, then none at all, then back.
@@ -106,7 +108,7 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
         // A small battle to its end, and again.
         Do(2, () => C.Begin(new PlaySetup(3, 60, 120))); Do(5, () => { Check(_app.Battles == 4, "a part couldn't begin a battle"); C.Speed = 4; }); Until(4000, () => _app.Ui.Find("Keep watching") is not null, "the end wasn't told"); Picture("end.png", 5); Click("Again"); Do(5, () => { }); Do(1, () => Check(_app.Battles == 5 && C.Setup.Bugs == 60, "Again didn't begin the same battle"));
         Do(10, () => _window.Maximize()); Do(1, () => Check(_app.Window.Width == _window.FramebufferSize.X && !_window.Visible, "the largest window went wrong"));
-        Developer(); Press("Escape"); Click("Quit"); Do(5, () => { });
+        Developer(); ToMenu(); Click("Quit"); Do(5, () => { });
     }
 
     /// <summary>Before each frame of a battle. False when the script is over.</summary>

@@ -134,7 +134,7 @@ public sealed partial class Commands
         var rows = (buttons + Across - 1) / Across; var name = 16 * UiStyle.TextBody / 15 * 1.35f + UiStyle.Gap; var line = UiStyle.Row + UiStyle.Gap;
         return 2 * UiStyle.Pad + name + rows * line + (formations ? 2 + line : 0) - UiStyle.Gap + 2;
     }
-    private readonly float[] _formWide = new float[5]; private bool _formMeasured;
+    private readonly float[] _formWide = new float[Rows.Length]; private bool _formMeasured;
     /// <summary>v0.1.1b (note 5): the formation buttons' widths: each its icon and its word, the room left shared out. Measured once.</summary>
     private float[] FormationWidths(IUi ui)
     {

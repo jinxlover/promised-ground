@@ -74,7 +74,7 @@ public sealed partial class PlaySmoke
     private void PlayOn()
     {
         if (!_clock.IsRunning) { _clock.Start(); Do(60, () => _app.Continue()); Do(1, () => { _lastTime = C.Time; _lastClock = _clock.Elapsed.TotalSeconds; }); return; }
-        if (_clock.Elapsed.TotalMinutes >= minutes) { Do(1, () => { Check(_rounds > minutes * 3, $"only {_rounds} rounds were played"); Grown(); }); Press("Escape"); Click("Quit"); Do(5, () => { }); return; }
+        if (_clock.Elapsed.TotalMinutes >= minutes) { Do(1, () => { Check(_rounds > minutes * 3, $"only {_rounds} rounds were played"); Grown(); }); ToMenu(); Click("Quit"); Do(5, () => { }); return; }
         _rounds++; void Did(string what) => _did[what] = _did.GetValueOrDefault(what) + 1; Vector2 target = default;
         if (C.Live.Sim is BattleSim { End: not BattleEnd.None } || _rounds % 14 == 0) { if (C.Live.Sim is BattleSim { End: not BattleEnd.None }) _ends++; if (C.Live.Sim is BattleSim { End: not BattleEnd.None } && _whim.Next(2) == 0) Click("Again"); else Do(2, () => C.Begin(C.Setup with { Seed = (ulong)_rounds + 20 })); Do(60, () => { }); Did("ending"); return; }
         Press("Home"); Do(75, () => { });
