@@ -34,6 +34,14 @@
    "others": [
     "die_b"
    ]
+  },
+  "Burrow": {
+   "clip": "burrow",
+   "hold": true
+  },
+  "Charge": {
+   "clip": "charge",
+   "speed": 3.2
   }
  },
  "parts": [
@@ -149,10 +157,6 @@
  "sockets": {
   "load": "plate_3",
   "mouth": "head",
-  "rider_1": "plate_2",
-  "rider_2": "plate_3",
-  "rider_3": "plate_4",
-  "rider_4": "plate_5",
   "smoke_1": "plate_2",
   "smoke_2": "plate_3",
   "grip_l": "arm_l_c",
@@ -275,8 +279,8 @@
   -0.62
  ],
  "jaw": [
-  1.3901,
-  -2.2279,
+  1.4229,
+  -1.7285,
   0.0
  ]
 }
