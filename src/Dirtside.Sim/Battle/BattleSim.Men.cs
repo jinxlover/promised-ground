@@ -132,10 +132,25 @@ public sealed partial class BattleSim
         var yaw0 = MathF.Atan2(dx, dz); var pitch0 = MathF.Atan2(ty - y, d);
         if (FriendInWay(i, ox, y, oz, yaw0, pitch0, d, w)) { if (_tick - b.LastDeed > 60) { b.LastDeed = _tick; fx.Decide(i, false, Choice.CheckFire, Why.FriendsTooNear, ox, oz, target); } return false; } // v0.1.2: any of ours on the line, not only the first body
         var yaw = yaw0 + Bell(ref b.Dice) * spread; var pitch = pitch0 + Bell(ref b.Dice) * spread * 0.8f;
-        var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var most = trench || s.InTrench ? d + 1 : _g.Strike(ox, y, oz, dir, w.Most * 1.4f); var far = most; var hit = trench || s.InTrench && d < 3 ? (b.Dice.Chance(0.75f) ? target : -1) : Meets(i, ox, y, oz, dir, most, ref far, -1, speed: speed); if (hit == target && trench) far = d;
+        var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var most = trench || s.InTrench ? d + 1 : _g.Strike(ox, y, oz, dir, w.Most * 1.4f); var far = most; var hit = trench || s.InTrench && d < 3 ? (b.Dice.Chance(0.75f) ? target : -1) : Meets(i, ox, y, oz, dir, most, ref far, -1, speed: speed); if (hit == target && trench) far = d; var hit2 = -1;
         hit = InsideShot(i, target, hit); // v0.1.2 (C0 hook): men in rooms (rooms W4: the room list's friend check and pierce inside)
-        if (hit < 0 && _w is not null) WallHit(i, ox + dir.X * most, oz + dir.Z * most, w.Damage, w.Pen, at, fx); if (hit >= 0 && _s[hit].Side == Side.Humans) { if (b.Dice.Chance(0.998f)) { if (_tick - b.LastDeed > 60) { b.LastDeed = _tick; fx.Decide(i, false, Choice.CheckFire, Why.FriendsTooNear, _s[hit].X, _s[hit].Z, hit); } return false; } }
+        if (hit < 0 && _w is not null) WallHit(i, ox + dir.X * most, oz + dir.Z * most, w.Damage, w.Pen, at, fx); if (hit >= 0 && _s[hit].Side == Side.Humans || FanMeetsOurs(i, ox, y, oz, dir, w, trench, speed, out hit2)) { var who = hit >= 0 && _s[hit].Side == Side.Humans ? hit : hit2; if (_tick - b.LastDeed > 60) { b.LastDeed = _tick; fx.Decide(i, false, Choice.CheckFire, Why.FriendsTooNear, _s[who].X, _s[who].Z, who); } return false; } // v0.1.2 review: never through each other (was a 1 in 500 chance), the short gun's whole fan too
         Rounds(i, ref b, w, at, fx, ox, oz, y, dir, most, far, hit, trench, port); return true;
+    }
+
+    /// <summary>v0.1.2 review (the owner: soldiers never shoot through each other): whether a bolt of the short gun's fan, off the middle line, would strike one of ours first
+    /// (<paramref name="who"/>), as <see cref="Rounds"/> will fly them. False for a single bolt (the middle line is checked by the caller).</summary>
+    private bool FanMeetsOurs(int i, float ox, float y, float oz, Vector3 dir, BattleData.Weapon w, bool trench, float speed, out int who)
+    {
+        who = -1; var n = w.Bolt is { Bolts: > 1 } many ? many.Bolts : 1; if (n <= 1 || trench) return false;
+        var step = w.FanDeg * MathF.PI / 180 / (n - 1); var yaw = MathF.Atan2(dir.X, dir.Z); var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
+        for (var k = 0; k < n; k++)
+        {
+            var off = (k - (n - 1) * 0.5f) * step; if (MathF.Abs(off) <= 1e-5f) continue;
+            var d = new Vector3(MathF.Sin(yaw + off) * flat, dir.Y, MathF.Cos(yaw + off) * flat); var m = _g.Strike(ox, y, oz, d, w.Most * 1.4f); var fr = m;
+            var h = Meets(i, ox, y, oz, d, m, ref fr, -1, speed: speed); if (h >= 0 && _s[h].Side == Side.Humans) { who = h; return true; }
+        }
+        return false;
     }
 
     /// <summary>v0.1.2 (lasers W2): a bolt's speed (m/s); a weapon without a bolt flies as a bullet did (800).</summary>

@@ -45,7 +45,7 @@ public sealed partial class BattleSim
         float dx = f.X - _flyX, dz = f.Z - _flyZ; var metres = MathF.Sqrt(dx * dx + dz * dz) / _flyFlat; var when = f.At + metres / _flySpeed / Dt; var ticks = (int)MathF.Floor(when);
         var last = (f.V & 0x100) != 0; var rest = last ? MathF.Max(0, _flyGround - metres) : 0; var round = f; round.At = when - ticks; round.W = _flyWhat;
         if (ticks <= 0) { if (!Round(round, _flyWhat) && rest > 0.5f) GoesOn(round, rest, _flyWhat); return; }
-        if (_bolts.Length != Math.Max(16, _d.BoltsMost)) Array.Resize(ref _bolts, Math.Max(16, _d.BoltsMost)); // sized once (and again only if the number is changed in F1)
+        if (_bolts.Length != Math.Max(16, _d.BoltsMost)) Size(Math.Max(16, _d.BoltsMost)); // sized once (and again only if the number is changed in F1)
         if (_boltN >= _bolts.Length) { var soon = 0; for (var k = 1; k < _boltN; k++) if (_bolts[k].Due < _bolts[soon].Due) soon = k; var early = _bolts[soon]; _bolts[soon] = _bolts[--_boltN]; _boltsEarly++; Lands(early); }
         _bolts[_boltN++] = new BoltFlight { Round = round, Due = _tick + ticks, ShooterId = _b[f.A].Id, TargetId = f.B >= 0 ? _b[f.B].Id : -1, Rest = rest };
     }
@@ -56,6 +56,14 @@ public sealed partial class BattleSim
         if (_boltsLanded == _tick) return; _boltsLanded = _tick; var kept = 0;
         for (var k = 0; k < _boltN; k++) { if (_bolts[k].Due > _tick) { _bolts[kept++] = _bolts[k]; continue; } Lands(_bolts[k]); }
         _boltN = kept;
+    }
+
+    /// <summary>The list made <paramref name="most"/> long (once, or after F1 or a loaded war changed the number). Made shorter, the soonest beyond it land at once first,
+    /// counted as early (review: a shorter list once cut off bolts past its end and read beyond it).</summary>
+    private void Size(int most)
+    {
+        while (_boltN > most) { var soon = 0; for (var k = 1; k < _boltN; k++) if (_bolts[k].Due < _bolts[soon].Due) soon = k; var early = _bolts[soon]; _bolts[soon] = _bolts[--_boltN]; _boltsEarly++; Lands(early); }
+        Array.Resize(ref _bolts, most);
     }
 
     private void Lands(in BoltFlight fl)

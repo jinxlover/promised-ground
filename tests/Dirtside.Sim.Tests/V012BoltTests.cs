@@ -116,6 +116,20 @@ public class V012BoltTests(ITestOutputHelper log)
         Assert.Equal(0, used);
     }
 
+    /// <summary>Review: the list made shorter in F1 while bolts fly (it once cut them off and read past its end): the ones beyond land at once, counted, no crash.</summary>
+    [Fact]
+    public void AShorterListWhileBoltsFlyLandsTheRestEarly()
+    {
+        using var s = Frozen(); var b = F<Body[]>(s, "_b"); var a = Man(b); var t = Bug(b, k => k == 0); Put(b, t, b[a].X, b[a].Z + 60); var was = s.Data.BoltsMost;
+        try
+        {
+            for (var k = 0; k < 100; k++) Call(s, "Carry", OneBolt(a, t, b[a].X, b[a].Z, 60, 2)); Assert.Equal(100, s.BoltsInFlight);
+            s.Data.BoltsMost = 20; Call(s, "Carry", OneBolt(a, t, b[a].X, b[a].Z, 60, 2));
+            Assert.Equal(20, s.BoltsInFlight); Assert.Equal(81, s.BoltsEarly);
+        }
+        finally { s.Data.BoltsMost = was; }
+    }
+
     [Fact]
     public void FourHundredShootersForTwoThousandTicks()
     {

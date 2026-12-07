@@ -287,7 +287,7 @@ public sealed partial class Commands
         var key = (_cardIds[_cardOver], (int)(m.Health * 100), m.Rounds, m.Mags, (int)m.Level); if (key == _cardWordsOf) return _cardWords; _cardWordsOf = key;
         var kit = ""; for (var bit = 0; bit < _kitN; bit++) if ((m.Kit & 1u << bit) != 0) kit += (kit == "" ? ", kit: " : ", ") + _kits[bit].Shown.ToLowerInvariant();
         var rank = m.Level switch { 0 => "green", 1 => "seasoned", 2 => "veteran", _ => "hardened" }; var squad = Find(m.Group) is >= 0 and var i ? NameOf(_g[i]) : "no squad";
-        return _cardWords = $"{(m.Officer ? "Officer" : m.Role < Jobs.Length ? Jobs[m.Role] : "Soldier")}, {rank}{kit}. Health {(int)(m.Health * 100)}%, shots {m.Rounds}, {m.Mags} magazines, {m.Grenades} grenades. {squad}{(m.Broken ? ". RUNNING" : "")}";
+        return _cardWords = $"{(m.Officer ? "Officer" : m.Role < Jobs.Length ? Jobs[m.Role] : "Soldier")}, {rank}{kit}. Health {(int)(m.Health * 100)}%, shots {m.Rounds}, {m.Mags} {(m.Role == 17 ? "refills" : "cartridges")}, {m.Grenades} grenades. {squad}{(m.Broken ? ". RUNNING" : "")}";
     }
 
     /// <summary>The mouse on the cards (last frame's places): a click takes only him, Shift+click takes him out. True when it was used up there.</summary>

@@ -48,13 +48,13 @@ Plan B16 in full, with the owner's decisions: colours by weapon (rifles and pist
 
 ## Clips for the humans track
 - **Laser reload** (pull the cartridge, throw it down, push a new one): today's Reload act. Mixamo candidates: 176 standing, 181 crouched, 175 prone, 177 walking, 155 running.
+- **First person (W5):** start each bolt the steered man fires at the held `weapon_laser_rifle_fp` muzzle, not the rules' muzzle.
 - **Weapons to bind to the Rifle bone (W5):** `weapon_laser_rifle` (riflemen, Engineers, medics), `weapon_laser_gun` (gunners), `weapon_laser_marksman`, `weapon_laser_shortgun` (short gun kit), `weapon_laser_pistol` (sergeant), `weapon_laser_rifle_fp` (first person). Looks: gun, wood, steel, cloth, and glow (the cartridge window and the sleeve's holes: light them in the bolt colour at each shot, dim the window as his charges run down).
 
 ## Not done (and why)
 - The sleeve's holes and the cartridge window glowing **on the soldier** wait for the humans track (W5) to bind the new weapons; until then soldiers carry today's rifles. The hot sleeve already glows and steams in the effects.
 - In first person a bolt leaves from the rules' muzzle (0.7 m ahead at aim height), not from the held rifle's drawn muzzle.
-- The cartridges icon (`make_icons.py good_cartridges`, a shared script) still draws bullets in a box. For the join: redraw it as the fat square pack with the pressed cross and a glowing window, and remake the icon sheet once.
-- Settings lines for the old weapon numbers outside my block still say "magazine"/"Marksman's rifle"; left for the W6 text sweep.
+- The cartridges icon is redrawn (review), but the icon sheet can't be remade on this branch: `make_icons.py` stops on order icons other tracks still owe. For the join: run `python tools/icons/make_icons.py` once those exist.
 
 ## Please try (the owner)
 1. A night firefight of about 300 men and 6 gunners against a wave (`python tools/run.py --gpu --max 20 -- <the game>`): frame time, and whether the bolts read in smoke and in the dark.
@@ -66,3 +66,14 @@ Plan B16 in full, with the owner's decisions: colours by weapon (rifles and pist
 ## Questions for the owner
 1. The short gun's fan shares its damage over its 5 bolts (one pull, same total). Say if each bolt should hit for the full amount.
 2. Under direct control the player may still hit a mate he aims straight at (the owner: "our vehicles can hurt our men only when driven by hand", read the same way for guns). Say if hand-fired bolts should also stop at a mate.
+
+## Review (wave 2)
+Fixed in `track/v012-lasers`:
+- **Never through each other, made absolute.** A man whose bolt would strike one of ours first still fired 1 time in 500 (old rule kept). Now he always holds fire.
+- **The short gun's fan** could strike a mate with its side bolts (only the middle line was checked after the aim's stray). Every bolt of the fan is checked now (`FanMeetsOurs`).
+- **The Ox's deck gunner** could be held forever by his own vehicle on his line (he sits behind its middle). The vehicle he rides no longer counts. Our big vehicles (Ox, trucks) are now found on a line even when their middle is squares away.
+- **Crash:** making "Most bolts in flight" smaller in F1 (or loading a war with a bigger list) while bolts flew cut them off and then read past the list's end. The bolts past it now land at once, counted. New check `AShorterListWhileBoltsFlyLandsTheRestEarly` (seen failing once).
+- **Words:** the soldier card said "magazines": now "cartridges" (the flamer "refills"). Settings: "Marksman's rifle" -> "Marksman's laser"; magazine lines -> "charges a cartridge" / "cartridges carried"; "bullets and blades" -> "bolts and blades".
+- **Cartridges icon** redrawn: three fat square packs with the pressed cross and a blue window in an open box (sheet remade at the join, above).
+- For the humans track (W5), added to their list: in first person the bolt should leave from the held laser rifle's drawn muzzle (today from the rules' muzzle 0.7 m ahead).
+Checks run once at the end: `V012BoltTests` 7 of 7 pass.

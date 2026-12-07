@@ -270,7 +270,7 @@ def steelmaking(p):
 
 # ---- Goods (v0.1.1, A4): bold and simple, they must read at 16 to 18 points.
 
-STEEL_BLUE = (118, 140, 162); BRASS = (206, 164, 74); ORE = (104, 88, 76); TIN = (172, 168, 150); SHELL = (88, 104, 60)
+LASER_BLUE = (90, 170, 255); STEEL_BLUE = (118, 140, 162); BRASS = (206, 164, 74); ORE = (104, 88, 76); TIN = (172, 168, 150); SHELL = (88, 104, 60)
 
 
 def _ingot(p, x0, y0, x1, y1, c, bright=False):
@@ -315,10 +315,13 @@ def good_iron_ore(p):
 
 
 def good_cartridges(p):
-    """An open ammunition box with cartridges standing in it."""
-    for i in range(5):
-        x = 26 + i * 16; p.box(x, 22, x + 12, 70, BRASS, r=3); p.poly([(x, 24), (x + 6, 10), (x + 12, 24)], COPPER)
-    p.box(14, 58, 114, 112, OLIVE, r=4); p.box(14, 58, 114, 68, OLIVE_D, r=2); p.box(52, 80, 76, 92, YELLOW, r=2)
+    """v0.1.2 (lasers): laser cartridges in an open box: three fat square packs of pressed iron standing in it (GAME_BIBLE 8.20), each with the pressed cross
+    and the narrow window glowing the rifle's blue."""
+    for x in (20, 50, 80):
+        p.box(x, 16, x + 28, 74, IRON, r=3)
+        p.line([(x + 6, 22), (x + 22, 38)], shade(IRON, 0.7), 2, ink=False); p.line([(x + 22, 22), (x + 6, 38)], shade(IRON, 0.7), 2, ink=False)
+        p.box(x + 9, 42, x + 19, 56, LASER_BLUE, r=2); p.line([(x + 12, 45), (x + 12, 53)], WHITE, 2, ink=False)
+    p.box(12, 60, 116, 114, OLIVE, r=4); p.box(12, 60, 116, 70, OLIVE_D, r=2); p.box(50, 82, 78, 94, YELLOW, r=2)
 
 
 def good_shells(p):

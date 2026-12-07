@@ -120,7 +120,7 @@ public sealed partial class BattleSim
     /// down in a trench the line passes over doesn't either. As the table was at the start of the tick. From the men's threads: reads only.</summary>
     private bool FriendOnLine(int shooter, float x, float y, float z, Vector3 dir, float reach)
     {
-        var half = _g.Half; var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z); if (flat < 1e-4f) return false; var lastX = -9; var lastZ = -9; var mine = _s[shooter].InTrench; var clear = _d.BoltFriendClear; var found = false;
+        var half = _g.Half; var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z); if (flat < 1e-4f) return false; var lastX = -9; var lastZ = -9; var mine = _s[shooter].InTrench; var clear = _d.BoltFriendClear; var found = false; var ride = _b[shooter].Riding ? _b[shooter].Carrier : -1;
         for (var t = 0f; t < reach + HashCell && !found; t += HashCell)
         {
             int cx = HashAxis(x + dir.X * t, half), cz = HashAxis(z + dir.Z * t, half); if (cx == lastX && cz == lastZ) continue; lastX = cx; lastZ = cz;
@@ -128,11 +128,12 @@ public sealed partial class BattleSim
             for (var gz = cz - 1; gz <= cz + 1 && !found; gz++)
                 for (var at0 = x0; at0 <= x1;) { var from = Along(gz, ref at0, x1, out var to); for (var e = from; e < to && !found; e++) if (_hashAt[e].Side == Side.Humans) found = Test(_hashAt[e].I); }
         }
+        for (var k = 0; k < _bigN && !found; k++) if (_s[_big[k]].Side == Side.Humans) found = Test(_big[k]); // our vehicles, whose middle may be squares off the line (review)
         return found;
 
         bool Test(int i)
         {
-            if (i == shooter) return false; ref var s = ref _s[i]; float dx = s.X - x, dz = s.Z - z, along = (dx * dir.X + dz * dir.Z) / flat; if (along < clear) return false; var t = along / flat; if (t >= reach) return false;
+            if (i == shooter || i == ride) return false; /* review: never the vehicle he rides (the Ox's deck gunner sits behind its middle) */ ref var s = ref _s[i]; float dx = s.X - x, dz = s.Z - z, along = (dx * dir.X + dz * dir.Z) / flat; if (along < clear) return false; var t = along / flat; if (t >= reach) return false;
             var off = MathF.Abs(dx * dir.Z - dz * dir.X) / flat; if (off > _d.Kinds[s.Kind].Radius + 0.1f) return false; if (s.InTrench && !mine && s.Head < _g.Walk(s.X, s.Z) && along > 7) return false;
             var y0 = y + dir.Y * t; return y0 >= s.Foot - 0.1f && y0 <= s.Head + 0.1f;
         }
