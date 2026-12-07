@@ -73,6 +73,15 @@ def load_mix(seq):
     return ix, Rr, tr, Ra, ta, str(d["source"])
 
 
+def mirrored(ix, Rr, tr, Ra, ta):
+    """The move mirrored left for right: the game's side axis (z) flipped, each world turn R -> F R F (still a turn), and Left/Right joints swapped."""
+    F = np.diag([1.0, 1.0, -1.0])
+    def m(R, t): return np.einsum("ab,...bc,cd->...ad", F, R, F), t * np.array([1.0, 1.0, -1.0])
+    Rr, tr = m(Rr, tr); Ra, ta = m(Ra, ta)
+    swap = {n: "Right" + n[4:] if n.startswith("Left") else "Left" + n[5:] if n.startswith("Right") else n for n in ix}
+    return {swap[n]: k for n, k in ix.items()}, Rr, tr, Ra, ta
+
+
 def slerp_m(A, B, t):
     if t <= 0: return A
     if t >= 1: return B
@@ -170,6 +179,7 @@ def skin_min(g, Rw, P, subset):
 def retarget(name, c, who):
     grip = json.load(open(GRIP)); G = {k: np.array(v) for k, v in grip.items() if k != "_"}
     ix, Rr, tr, Ra, ta, src = load_mix(c["seq"])
+    if c.get("mirror"): ix, Rr, tr, Ra, ta = mirrored(ix, Rr, tr, Ra, ta)   # v0.1.2 (Wave 3 join): one Mixamo file for both sides
     a, b = c.get("frames", [0, len(Ra) - 1]); Ra, ta = Ra[a:b + 1], ta[a:b + 1]; N = len(Ra)
     mode, loops, travel = c["mode"], c["loop"], c.get("travel", "none" if c["loop"] else "keep")
     # 1. rest alignment
@@ -420,7 +430,8 @@ ACTS = {  # clip -> act in body.json (others are extras the picture loads by nam
     "idle": "Idle", "walk": "Walk", "run": "Run", "prone_crawl": "Crawl", "cover": "TakeCover", "aim": "Aim", "fire": "Fire", "reload": "Reload",
     "throw": "Throw", "emerge": "Emerge", "flinch": "Flinch", "prone": "Wounded", "die": "Dead", "dig": "Dig", "ride": "Ride", "strike": "Strike",
     "work": "Work", "lift": "Lift", "carry": "Carry", "feed": "Feed", "set_down": "SetDown", "team_carry": "TeamCarry",
-    "crate_lift": "CrateLift", "crate_carry": "CrateCarry", "crate_lower": "CrateLower", "drag": "Drag"}   # v0.1.2 (Wave 2 join): crates' and artillery's named moves
+    "crate_lift": "CrateLift", "crate_carry": "CrateCarry", "crate_lower": "CrateLower", "drag": "Drag",   # v0.1.2 (Wave 2 join): crates' and artillery's named moves
+    "board_climb": "Board"}   # v0.1.2 (Wave 3 join): drive's climb in over the tailgate
 
 
 def body_acts(who, kind, speeds):
@@ -435,7 +446,7 @@ def body_acts(who, kind, speeds):
     if "carry_box" in cfg: acts["Carry"] = {"clip": "carry_box", "speed": speeds["carry_box"], "others": ["carry"]}   # v0.1.2 (economy): Carry a box at the chest, Carry2 a sack on the shoulder (CrowdPart picks)
     if kind == "soldier_gunner": acts["Fire"] = {"clip": "burst"}
     if "flinch_b" in cfg: acts["Flinch2"] = {"clip": "flinch_b"}
-    order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "CrateLift", "CrateCarry", "CrateLower", "Drag", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
+    order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "CrateLift", "CrateCarry", "CrateLower", "Drag", "Board", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
     return {k: acts[k] for k in order if k in acts}
 
 

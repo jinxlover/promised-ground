@@ -1,5 +1,5 @@
 {
- "_": "B11 step 2: every human clip the game plays, from which Mixamo file (E:/Mixamo/incoming/NNNN__Name.fbx, number = seq in E:/Mixamo/log_partial.json) and how it is fitted. Read by tools/blender/mixamo_clips.py. mode: R = the rifle turns with Mixamo's right hand (its grip calibrated once), L = with the left (throws), stowed = rifle put away (hidden by the picture), free = the worker's empty hands, hips / chest = the rifle held still against that joint (ride, slide). travel: walk = in-place loop, forward speed put back from the planted foot; keep = the clip's own travel, capped at 1 m; none = no net travel (the sway stays); still = drawn on the spot. frames: Mixamo frames used [first, last]; cut: a loop of that many frames is searched for inside them. lift: the clip ends standing on the ground (emerge climbs up out of a trench). Kept = not Mixamo, why given.",
+ "_": "B11 step 2: every human clip the game plays, from which Mixamo file (E:/Mixamo/incoming/NNNN__Name.fbx, number = seq in E:/Mixamo/log_partial.json) and how it is fitted. Read by tools/blender/mixamo_clips.py. mode: R = the rifle turns with Mixamo's right hand (its grip calibrated once), L = with the left (throws), stowed = rifle put away (hidden by the picture), free = the worker's empty hands, hips / chest = the rifle held still against that joint (ride, slide). travel: walk = in-place loop, forward speed put back from the planted foot; keep = the clip's own travel, capped at 1 m; none = no net travel (the sway stays); still = drawn on the spot. frames: Mixamo frames used [first, last]; cut: a loop of that many frames is searched for inside them. lift: the clip ends standing on the ground (emerge climbs up out of a trench). Kept = not Mixamo, why given. mirror: the move is mirrored left for right before fitting (one Mixamo file serves both sides).",
  "soldier": {
   "idle": {
    "seq": 12,
@@ -319,6 +319,63 @@
   },
   "dig": {
    "kept": "Mixamo has only a standing long-shovel dig (0725); the owner settled the short folding tool, kneeling (Build 5 item 12), and the dirt puffs are timed to our stroke (work.json)"
+  },
+  "board_climb": {
+   "seq": 678,
+   "name": "Starting To Climb Onto A Box Or Short Fence (climbs in over a transport's tailgate; v0.1.2 drive)",
+   "mode": "stowed",
+   "loop": false
+  },
+  "board_wait": {
+   "seq": 20,
+   "name": "Rifle Idle Looking Around (waits his turn to board; v0.1.2 drive)",
+   "mode": "R",
+   "loop": true
+  },
+  "knocked_back": {
+   "seq": 911,
+   "name": "Knocked Out (a heavy blow throws him on his back; v0.1.2 kills)",
+   "mode": "chest",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "knocked_forward": {
+   "seq": 473,
+   "name": "Fall Flat (a heavy blow throws him forward onto his face; v0.1.2 kills)",
+   "mode": "chest",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "knocked_left": {
+   "seq": 903,
+   "name": "Falling Down, mirrored (thrown back and to his left; v0.1.2 kills)",
+   "mode": "R",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body",
+   "mirror": true
+  },
+  "knocked_right": {
+   "seq": 903,
+   "name": "Falling Down (a heavy blow throws him back and to his right; v0.1.2 kills)",
+   "mode": "R",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "killed_burning": {
+   "seq": 368,
+   "name": "Being Electrocuted (a man caught by fire flails and collapses; v0.1.2 kills)",
+   "mode": "chest",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body",
+   "frames": [
+    60,
+    215
+   ]
   }
  },
  "worker": {
@@ -475,6 +532,51 @@
   },
   "dig": {
    "kept": "as the soldiers' (folding tool)"
+  },
+  "knocked_back": {
+   "seq": 911,
+   "name": "Knocked Out (a heavy blow throws him on his back; v0.1.2 kills)",
+   "mode": "free",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "knocked_forward": {
+   "seq": 473,
+   "name": "Fall Flat (a heavy blow throws him forward onto his face; v0.1.2 kills)",
+   "mode": "free",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "knocked_left": {
+   "seq": 903,
+   "name": "Falling Down, mirrored (thrown back and to his left; v0.1.2 kills)",
+   "mode": "free",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body",
+   "mirror": true
+  },
+  "knocked_right": {
+   "seq": 903,
+   "name": "Falling Down (a heavy blow throws him back and to his right; v0.1.2 kills)",
+   "mode": "free",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "killed_burning": {
+   "seq": 368,
+   "name": "Being Electrocuted (a man caught by fire flails and collapses; v0.1.2 kills)",
+   "mode": "free",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body",
+   "frames": [
+    60,
+    215
+   ]
   }
  }
 }

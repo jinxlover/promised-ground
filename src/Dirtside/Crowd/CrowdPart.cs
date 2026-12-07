@@ -470,6 +470,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             if (pose < 0 && act == Act.Walk && b.Pose == BodyPose.Crouch && kind.CrouchWalk is { } crouched) play = crouched;
             if (pose < 0 && act == Act.Carry && !fresh && MathF.Abs(s.Pace) < 0.05f && (OnShoulder(b.Load.Item) ? kind.CarryIdleSack : kind.CarryIdle) is { } holding) play = holding; // v0.1.2 (economy clips): stopped with his load, he stands holding it (a walk held still froze mid-step)
             if (pose < 0 && act == Act.CrateCarry && !fresh && MathF.Abs(s.Pace) < 0.05f && kind.CrateCarryIdle is { } holdingCrate) play = holdingCrate; // v0.1.2 (Wave 2 join): a crate team stopped stands holding it
+            if (act == Act.Idle && b.Job == (byte)BodyJob.Boarding && b.Pose == BodyPose.Stand && kind.BoardWait is { } waiting) { play = waiting; pose = -1; s.Glasses = false; } // v0.1.2 (Wave 3 join): waiting his turn at the tailgate
             if (kept && act is Act.Fire or Act.Reload && b.Pose is BodyPose.Crouch or BodyPose.Prone && (b.Pose == BodyPose.Crouch ? act == Act.Fire ? kind.KneelFire : kind.KneelReload : act == Act.Fire ? kind.ProneFire : kind.ProneReload) is { } low) { play = low; pose = -1; }
             if (kept && !fresh && b.Pose != (BodyPose)s.PoseWas && IdleTable.Between((BodyPose)s.PoseWas, b.Pose) is var way and >= 0 && kind.Between[way] >= 0)
             {   // review: stand to prone goes down through the kneel, prone to stand up through it (two moves, not a jump)
@@ -504,7 +505,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>Build 4 (critic 3.5): what a body has put away now: what its kind always has (the worker's rifle place), and the rifle while he digs (the shovel is in his hands).
     /// Never a wound: it is kept apart from Lost, which is what Sag, Shreds and Fallen read.</summary>
-    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act is Act.Dig or Act.Work or Act.Lift or Act.Carry or Act.Wounded or Act.Emerge or Act.CrateLift or Act.CrateCarry or Act.CrateLower or Act.SetDown or Act.Drag && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); // v0.1.2 (B11): his hands are busy in those Mixamo moves (treating, lifting, carrying, lying hurt, climbing out)
+    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act is Act.Dig or Act.Work or Act.Lift or Act.Carry or Act.Wounded or Act.Emerge or Act.CrateLift or Act.CrateCarry or Act.CrateLower or Act.SetDown or Act.Drag or Act.Board && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); // v0.1.2 (B11): his hands are busy in those Mixamo moves (treating, lifting, carrying, lying hurt, climbing out)
 
     /// <summary>A digger whose stroke passed the drive or the throw this tick, near enough to the camera: a stroke for the dirt puffs, where his blade is then (work.json).</summary>
     private void Stroke(ref Slot s, float length)
