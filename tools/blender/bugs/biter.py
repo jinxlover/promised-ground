@@ -22,6 +22,7 @@ def chisels(B):
 def clips(an, only):
     clips_(an, (only or {"idle", "walk", "run", "strike", "strike_b", "flinch", "emerge", "die", "die_b"}) - {"cut", "work"} or {"none"})
     if not only or "cut" in only: cut(an)
+    import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py)
 
 def cut(an):
     """v0.1.2 bugart (B10 6): it works its chisels through a wire coil at its feet. Braced low and nose down, the scythes pin the coil, the chisels open

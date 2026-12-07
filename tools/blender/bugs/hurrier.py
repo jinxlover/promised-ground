@@ -114,6 +114,7 @@ def clips(an, only, run=5.0, low=1.0):
             for i, n in enumerate(LEGS): s = 1 if "_l" in n else -1; kick = k2 * S(t * 15 + i * 1.7) * .10; o = A((.42 if i < 2 else -.42) * (1 - .35 * c), s * (.66 * (1 - .60 * c) + .05 * (i % 2)), -.66 - .14 * c + (.00, .10, .07, -.05)[i] * c + kick); kk = ss(0, .22, t); P.foot[n] = P.foot[n] * (1 - kk) + (P.pos + rvm(P.rot) @ o) * kk; P.pitch[n] = 1.0 * c
             return P
         an.clip("die_b", 58, f, False, ground=(.40, .60))
+    if an.B.name == "bug_hurrier": import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py); the small workers have their own
 def rvm(v):
     from anim import rv
     return rv(v)

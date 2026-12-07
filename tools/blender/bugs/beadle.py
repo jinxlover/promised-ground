@@ -47,4 +47,6 @@ def build():
 
 ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.8), "Run": dict(clip="run", speed=4.4), "Strike": dict(clip="strike", others=["strike_b"]), "Flinch": dict(clip="flinch"), "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
 HOW = dict(ts=1.12, walk=(1.8, .80, .62, .13), run=(4.4, .533, .40, .17), bob=.026, kind="claw", roll=1.30)
-def clips(an, only): heavy.clips(an, only, HOW)
+def clips(an, only):
+    heavy.clips(an, only, HOW)
+    import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py)
