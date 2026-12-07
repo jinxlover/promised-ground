@@ -71,3 +71,11 @@ None: this track adds no human moves.
 2. For fast time, a building of ours "sees" a bug within a man's sight of it (150 m by day, 60 m at night). Right?
 3. Signs of bugs last seen (not seen now) still show as old marks until we look there and find nobody. Keep them, or show only bugs seen now?
 4. Our own vehicles crush our wire and crawl through our traps (B10). Keep?
+
+## Review (wave 3 review)
+- **Fixed, a real break:** in `Battle/BattleSim.Houses.cs` Muster, the new carriers'-middle line ended in a `//` comment that swallowed the rest of the line: a nest's `Front` was never reset or worked out, so every nest's "nearest of them to the goal" stayed at its old value (it drives moving up, striking when shelled, breaching and pulling back). The comment is now closed with `*/`; the line runs again.
+- **Fixed, player text:** fast time's reason now says "Bugs in sight" (it was "The enemy is near our people", from the old distance rule).
+- Checked and right: night cut in See, Tell, Watched and the fog; pools as eyes; ranged bugs (Glue, Flame) see further at night; no light-seen or glow bonus; spotlights without power, Point and Sweep, shutters, resin and wiping; wire and traps by piece through the hash; Biter (kind 15, Work plays its cut clip); every defence breaks; Shield bugs fill or flatten stretches; no ramps; Psybug wire choices; fast time on real sight; signs only from bugs seen now; real models for all pieces.
+- Not changed, left for the owner (already under Questions): old "last seen" marks still show until we look there (question 3).
+- Icons `order.point`, `order.sweep` and the three building cards go on the sheet when `make_icons.py` is run at the join.
+- Checks run once after the fix: V012DefenceTests 7 of 7 pass.

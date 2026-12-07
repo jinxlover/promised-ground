@@ -98,7 +98,7 @@ public sealed partial class BattleSim
 
     public bool Quiet(out string why)
     {
-        why = ""; if (_w is not { } w) { why = "Only in a war"; return false; } if (End != BattleEnd.None) why = "The war is over"; else if (w.LostAt == _tick) why = ""; else if (w.Clash) why = "The enemy is near our people"; else if (_flyN > 0 || _rocketN > 0 || _aloftN > 0 || _tick - w.FoughtAt < 100) why = "There is fighting"; /* shells, rockets or thrown bodies in the air (Build 4) */ return why == "" && w.LostAt != _tick; // v0.1.2 (C0): something of ours lost stops it with no reason
+        why = ""; if (_w is not { } w) { why = "Only in a war"; return false; } if (End != BattleEnd.None) why = "The war is over"; else if (w.LostAt == _tick) why = ""; else if (w.Clash) why = "Bugs in sight"; /* v0.1.2 (defences W3): Clash is a bug really seen now */ else if (_flyN > 0 || _rocketN > 0 || _aloftN > 0 || _tick - w.FoughtAt < 100) why = "There is fighting"; /* shells, rockets or thrown bodies in the air (Build 4) */ return why == "" && w.LostAt != _tick; // v0.1.2 (C0): something of ours lost stops it with no reason
     }
 
     public int Run(int ticks, out string why)
