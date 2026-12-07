@@ -41,7 +41,7 @@ public class V011SteelTests
         Assert.True(steel > 0, "no truck job takes the furnace's steel");
     }
 
-    /// <summary>Check 3 (A5.3): no steel, no Construction Vehicle ("Not enough steel", nothing taken); with 30 it is made and the steel is gone. Break: Steel left out of Cost's indexer.</summary>
+    /// <summary>Check 3 (A5.3): no steel, no Construction Vehicle ("Not enough steel", nothing taken); with 15 it is made and the steel is gone. Break: Steel left out of Cost's indexer.</summary>
     [Fact]
     public void TheConstructionVehicleCostsSteel()
     {
@@ -50,9 +50,9 @@ public class V011SteelTests
         var into = new QueueNow[8]; for (var i = 0; i < 2 * ISimView.TicksPerSecond; i++) s.Step();
         Assert.True(s.CopyQueue(ship.Number, into) == 1 && !into[0].Paid && into[0].Why == "Not enough steel", $"no steel: queue says \"{into[0].Why}\", paid {into[0].Paid}");
         Assert.Equal(iron, w.Ship.Has[(int)Good.Iron]);
-        w.Ship.Has[(int)Good.Steel] = 30; var made = false; var g = new GroupInfo[512];
+        w.Ship.Has[(int)Good.Steel] = 15; var made = false; var g = new GroupInfo[512];
         for (var i = 0; i < 20 * ISimView.TicksPerSecond && !made; i++) { s.Step(); var c = s.CopyGroups(g); for (var k = 0; k < c; k++) made |= g[k].Kind == GroupKind.Plough && g[k].Able > 0; }
-        Assert.True(made, "with 30 steel no Construction Vehicle was made"); Assert.Equal(0, w.Ship.Has[(int)Good.Steel]);
+        Assert.True(made, "with 15 steel no Construction Vehicle was made"); Assert.Equal(0, w.Ship.Has[(int)Good.Steel]);
     }
 
     /// <summary>Check 4 (A5.3): a gun works on the Ox waits for steel ("Waiting for steel") and makes nothing; trucks bring the ship's steel and it starts. Break: the recipe's steel not paid.</summary>
