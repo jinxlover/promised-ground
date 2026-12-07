@@ -115,7 +115,9 @@ public sealed partial class BattleSim
     private void Watchers()
     {
         var w = _w!; var m = _hive; var op = Op; if (op.Watchers <= 0 || op.WatchSize <= 0) return; if (m.WatchX.Length != _houses.Length) { Array.Resize(ref m.WatchX, _houses.Length); Array.Resize(ref m.WatchZ, _houses.Length); }
-        if (!Front(out var fx, out var fz, out var from)) return; var sender = m.Places[from];
+        // v0.1.2: what the colonies know is looked through square by square, so the front is worked out again every five seconds, or when a watcher has none.
+        if (_frontAt < 0 || _tick - _frontAt >= 5 * ISimView.TicksPerSecond || (uint)_frontFrom >= (uint)m.Places.Count) { _frontAt = _tick; if (!Front(out _frontX, out _frontZ, out _frontFrom)) _frontFrom = -1; }
+        if (_frontFrom < 0 || m.Places[_frontFrom].State != HivePlace.Standing) return; float fx = _frontX, fz = _frontZ; var from = _frontFrom; var sender = m.Places[from];
         var out_ = 0; foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && m.Doing[h.I] == HiveMind.Watching) out_++;
         var again = _tick >= m.NextWatch; if (again) m.NextWatch = _tick + (int)(MathF.Max(10, op.WatchEvery) * ISimView.TicksPerSecond);
         if (out_ < op.Watchers)
@@ -139,6 +141,8 @@ public sealed partial class BattleSim
             var (sx, sz) = WatchSpot(fx, fz, sender.X, sender.Z, g, Math.Max(op.Watchers, n), from == 0 ? TheHive : from); m.WatchX[h.I] = fx; m.WatchZ[h.I] = fz; if ((h.GoX - sx) * (h.GoX - sx) + (h.GoZ - sz) * (h.GoZ - sz) > 30 * 30) DecideHere(h, new Told(OrderKind.Move, 0, sx, sz)); // the colony's own word
         }
     }
+
+    [Save.Made("worked out again every five seconds")] private int _frontAt = -1, _frontFrom = -1; [Save.Made("worked out again every five seconds")] private float _frontX, _frontZ;
 
     /// <summary>What of ours the watchers watch: of what each colony knows by its own bugs (v0.1.2: never where the ship came down), the nearest to that colony; and that colony
     /// (the Hive's own place, by its copy, only when no colony knows of anything). False: nothing is known, so nothing is watched.</summary>
