@@ -121,4 +121,16 @@ public class V011OwedRulesTests : IDisposable
         typeof(BattleSim).GetMethod("Wreck", Any, [typeof(Structure), typeof(bool)])!.Invoke(s, [h, true]); s.Step(); Assert.True(h.Ruin);
         Assert.DoesNotContain(s.Places.ToArray(), p => p.Id == h.Number);
     }
+    /// <summary>Integration (v0.1.1 owed run): a cargo truck told to wait is still waiting after the war is saved and loaded (the save copies every field, the truck's hold too).
+    /// Broken once: the hold cleared after loading.</summary>
+    [Fact]
+    public void AHeldCargoTruckStillWaitsAfterALoad()
+    {
+        using var s = BattleSim.NewWar(9, new WarSetup(Half: 800, Apart: 1000, Squads: 2, Bugs: 0, Stock: 10) { Colonies = 0 }, With()); for (var t = 0; t < 20 * 3; t++) s.Step();
+        var truckKind = s.Kinds.Select((k, i) => (k, i)).First(x => x.k.Name == "truck").i;
+        var truck = s.Bodies.ToArray().First(b => b.Kind == truckKind && b.Side == Side.Humans && b.Role == 15 && b.Look != 1 && b.Act != Act.Dead && s.GroupOf(b.Id) < 0).Id;
+        s.Give(new Order(OrderKind.Stop, -1, Man: truck)); s.Step(); Assert.True(s.TruckWaits(truck), "Stop didn't hold the truck");
+        Directory.CreateDirectory(_folder); var file = Path.Combine(_folder, "held.war"); WarSave.Take(s, new SaveInfo("test", "own", new DateTime(2026, 12, 6), 1, "", "test")).Write(file);
+        using var l = WarSave.Load(file); Assert.True(l.TruckWaits(truck), "the held truck went back to work after a load"); for (var t = 0; t < 20; t++) l.Step(); Assert.True(l.TruckWaits(truck));
+    }
 }

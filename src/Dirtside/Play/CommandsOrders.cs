@@ -192,8 +192,8 @@ public sealed partial class Commands
             var o = _plan[p]; var men = 0; while (at < _ghostN && !Partial(o.Group) && c.Battle.GroupOf(_ghosts[at].Body) == o.Group) { var g = _ghosts[at++]; Give(c, new Order(OrderKind.Post, o.Group, g.X, g.Z, g.X + MathF.Sin(g.Yaw) * 10, g.Z + MathF.Cos(g.Yaw) * 10, What: men++, Then: o.Then)); }
             Give(c, o); if (_points) Give(c, new Order(OrderKind.Face, o.Group, o.X + MathF.Sin(_pointYaw) * 30, o.Z + MathF.Cos(_pointYaw) * 30, Then: true));
         }
-        if (_planN > 0 && _plan[0].Force && !_forceSaid) { _forceSaid = true; Say("Double right-click: they go whatever the danger"); quiet = true; } // the first forced order: once
-        if (_planN > 0 && !quiet) { var k = _plan[0].Kind; c.Deeds.Did(k == OrderKind.Attack ? "order attack" : k == OrderKind.Patrol ? "order patrol" : "order move"); if (_plan[0].Then) Say("Queued"); }
+        var said = false; if (_planN > 0 && _plan[0].Force && !_forceSaid) { _forceSaid = true; Say("Double right-click: they go whatever the danger"); said = true; } // the first forced order: once
+        if (_planN > 0 && !quiet) { var k = _plan[0].Kind; c.Deeds.Did(k == OrderKind.Attack ? "order attack" : k == OrderKind.Patrol ? "order patrol" : "order move"); if (_plan[0].Then && !said) Say("Queued"); } // v0.1.1: a forced order is still the player's order (the deed), only its words are the hint's
         if (_planN > 0) { var mid = _plan[0].What == 1 ? new Vector2(_plan[0].X + _plan[0].ToX, _plan[0].Z + _plan[0].ToZ) / 2 : new Vector2(_plan[0].X, _plan[0].Z); _sent = mid; _sentAt = _now; _sentWar = _plan[0].Kind == OrderKind.Attack; }
         _planN = _ghostN = 0; _points = false;
     }

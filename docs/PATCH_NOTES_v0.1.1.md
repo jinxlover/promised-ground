@@ -91,7 +91,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 - A new building: the Ammo crate, a small olive box. 2 iron, 5 seconds. It may stand anywhere, outside your border too.
 - It holds every kind of ammunition: rounds, shells and rockets.
 - Engineers, the Construction Vehicle, workers and rifle squads build them. A rifle squad builds one through its own engineer, from its Build button.
-- Each squad's runner fills it: when the crate nearest his squad (within 60 m) is under half full, he walks to the nearest supply depot or the ship, takes what it lacks, and brings it back. He doesn't go while his squad is fighting at arm's length.
+- Each squad's runner fills it: when the crate nearest his squad (within 60 m) is under half full, he walks to the nearest supply depot or the ship, takes what it lacks, and brings it back. He doesn't go while his squad is fighting up close.
 - Squads take ammunition from their crate first. The Sower can reload rockets from a crate too.
 - Its label shows how full it is, and "Empty" in red. Its panel shows what it holds and has Deconstruct. On the map it is a "C".
 - A crate marked for Deconstruct gets nothing more. If a crate falls, what was in it is lost.
@@ -233,6 +233,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 - The Rifle squad step needs a squad made at the ship. With too few idle workers it points at Workers first.
 - The arrow points only at things on the screen and not under a panel. Otherwise the box says where.
 - The attack step has no hold: "press A, then click the ground".
+- A double right-click order counts for the tutorial like any other order.
 - A step says "When you attempt to build outside of the build zone, you will be alerted".
 - Steps say "Click Next". Steps that explained how the game thinks are gone (guns, rockets, soldiers looking after themselves, green men).
 
@@ -260,7 +261,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 - The tutorial's guns, rockets, soldiers-think and green-men steps.
 
 ## Known gaps
-Still owed in v0.1.1:
+Not yet in this build:
 - The planet has no night yet, so the faint vent glow on bug buildings shows only when the sun is set low (F1, "Sun height (degrees)", 12 or less, for a new war).
 - The howitzer tank's picture is the plain boxes it is drawn with: it has no model yet.
 - Right after a vehicle is made, for half a second, T on its squad takes a crewman on foot.

@@ -15,9 +15,9 @@ Branch `v011`, worktree `E:/Dirtside-data/wt/v011`. Done. Nothing published, zip
 - **Not crashes, left for the lead:** five old `WarBuildTests` fail (they also failed before the waves, after the contracts step): `GunWorksHowitzerPitAndThePitGivesItsGunBack`, `ShellsAndRiflesBringDownBuildings...` ("rifles left the Hive at 614": pace), `ASquadsEngineerHeapsBanksWhereItStands...` (7 of 8 banks in 90 s), `TwoTeamsBuildNear...` ("nowhere for a mine": mines now need their ore), `WithNoEngineersNothingRises` (the starter kit takes every landing worker, so new Engineers wait: "Needs 4 idle workers (0 idle)"). They check pace and economy from before v0.1.1. Worth a look: the bank count; and the start leaves 0 idle workers, so the first Engineers or Rifle squad needs Workers made first (the tutorial already points at Workers).
 
 ## 3. The owner's items (1-21, 15 excepted) and answers
-| Item | State | Why / what is still owed |
+| Item | State | Why / what was done |
 |---|---|---|
-| 1 Bug building art | **Partly** | Art made (6 rounds), owner's yes given 6 Dec; merge is the lead's. Rules and drawing done (grows only while built, no trails, no carrying, dig cut, holes stay open, every enemy hurts buildings). **Owed:** a hole Engineers filled draws as blown in (the art's shovelled-shut model isn't picked: the view has no "how it closed" field); the vent glow is coded but the planet has no night, so it can't be seen in today's light |
+| 1 Bug building art | Done | Art made (6 rounds), owner's yes 6 Dec, merged (ddb5d13). Rules and drawing done (grows only while built, no trails, no carrying, dig cut, holes stay open, every enemy hurts buildings). Owed run: the view says how a hole closed (`PlaceView.Closed`, `BuildingNow.Closed`); a filled hole draws shovelled shut (`bug_hole_filled`), reads "Bug hole, filled" and fades as a ruin. The vent glow is coded; with no night it shows only with a low sun (F1 "Sun height", 12 or less) |
 | 2 Supply depot, crates, runners | Done | Depot panel: name, health, contents, most. Crates hold every kind; runners; gun stacks of 10; works to depot by belt or hand; no ammunition on trucks |
 | 3 Sower dies with its crew | Done | Checked (and the Construction Vehicle, Ox, howitzer tank) |
 | 4 No "brings them back"; double tap | Done | Double tap moves the view (checked by the select track) |
@@ -30,23 +30,33 @@ Branch `v011`, worktree `E:/Dirtside-data/wt/v011`. Done. Nothing published, zip
 | 11 Strip cards invisible | Done | Cause: drawn a window lower; fixed and checked |
 | 12 Drag to aim; mine off ore | Done | |
 | 13 Less wordy | Done | ~270 strings cut; the F1 numbers panel swept only where long (question in BUILD011_TRY) |
-| 14 Starter kit; tutorial step 15 | Done | Checked here and by the tutorial track |
+| 14 Starter kit; tutorial step 15 | Done | Checked here and by the tutorial track. Owed run: the kit's 20 workers land with it (`war.json starterKit.workers`), so 20 stay idle for Engineers and a Rifle squad |
 | 16 AI-isms | Done | |
 | 17 Foxholes | Done | |
 | 18 Men beside a trench | Done | Men with no place and no cover stand on open ground just behind the lip (question) |
 | 19 Engineers' build menu | Done | |
-| 20 A3.1 selection | Done | Owed (small): Shift+order to one man replaces instead of queueing |
+| 20 A3.1 selection | Done | Owed run: Shift+order to one man queues (up to 8, timed in war seconds; window side, `CommandsQueue.cs`) |
 | 20 A3.2 Home to HQ | Done | Checked |
-| 20 A3.3 a panel per unit kind | **Partly** | Every selectable kind has its panel. **Owed:** cargo trucks can't be selected, so they have none |
+| 20 A3.3 a panel per unit kind | Done | Every selectable kind has its panel. Owed run: cargo trucks select (click, Shift, Ctrl, box) with Move, Stop, Back to work (End); a held truck takes no loads and stays held after a load |
 | 20 A3.4 tutorial box | Done | |
 | 20 A3.5 no rows | Done | Checked |
 | 20 A4.1-A4.7 icons and cards | Done | Howitzer tank's card picture is its boxes (no model) |
-| 20 A5.1-A5.3 steel, research, heavy vehicles | Done | Owed (small): tank researches don't need Steel, so a gun works can wait for steel; "Waiting for Engineers" shows when a Construction Vehicle will build |
+| 20 A5.1-A5.3 steel, research, heavy vehicles | Done | Owed run: both tank researches need Steel; an outline a Construction Vehicle will build says "Waiting for Construction Vehicle" |
 | 20 A5.4 no save work | Done | New state saves and loads (checked) |
 | 20 A6.1-A6.7 | Done | |
-| 21 v0.1.1 run | This pass | Engineer team numbers restart after a load (owed, small) |
+| 21 v0.1.1 run | Done | Owed run: team numbers are held by the rules (`Squad.Team`, `WarState.TeamsMade`), saved, and a split-off team gets the next number |
 
 Not done: none.
+
+## After the owed run (6 Dec 2026)
+- Merged `track/v011-owed-rules` (7c6c407) and `track/v011-owed-window` (dffb641) with `--no-ff`. Conflicts: `Commands.cs` (kept the truck and queue ticks, dropped the window's own team count: the rules hold it now), the patch notes' gaps and `V011_TRY` (each side's closed gaps gone).
+- Release build: 0 errors, 49 warnings, all old ones.
+- Crash checks, once each (`--max 3`), all pass: Sim `V011CrashTests` 1, window `V011CrashTests` 1, `WarBuildTests` 10 (the five old failures fixed by the rules track), `PlaceTests` 8, `V011BugWireTests` 4, `SettingsTests` 2, `V011OwedRulesTests` 8, `V011OwedTests` 1, `V011OwedWindowTests` 2.
+- Two window checks that failed on ddb5d13 now pass: `B5ContractsTests.Players_read_inserter_and_supply_depot` ("at arm's length" in HOW TO PLAY.md, now "up close", same in the patch notes and BUILD011_TRY) and `CommandTests.What_the_pointer_says_is_what_the_right_click_orders` (the first double right-click order said its hint and skipped the deed, so the tutorial didn't count it; `CommandsOrders.cs SendPlan` now records the deed and only swaps the words).
+- New check `V011OwedRulesTests.AHeldCargoTruckStillWaitsAfterALoad`: the window track's report said held trucks weren't saved; they are (the save copies every field). Seen failing once with the hold left out of the save.
+- `View.cs`: the rules track added `PlaceView.Closed` and `enum HoleClosed` (in its report and CONTRACTS). Nothing else in this run.
+- Left as designed: a badly hurt held truck still drives to a repair depot; one man's Shift queue lives in the window, like the selection, so it isn't saved.
+- Not done: none.
 
 ## 4. Docs
 - New `docs/V011_TRY.md`: the owner's short play sheet (20 lines to try, stand-ins, what's owed). `docs/BUILD011_TRY.md` stays as the long list with every question.

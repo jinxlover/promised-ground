@@ -11,7 +11,7 @@
 6. **Bug buildings** grow only while pale Builder bugs work at them. Bug holes stay open until blown in, or filled by Engineers (Deconstruct over the hole).
 7. **Selecting:** click one man and order: only he goes. Click the squad's card at the bottom and order: the whole squad goes.
 8. **Home** takes the view to the ship.
-9. **Panels:** each kind you select (rifles, Engineers, workers, Sower, tanks, guns, Construction Vehicle) shows only its own buttons, each with an icon beside the word.
+9. **Panels:** each kind you select (rifles, Engineers, workers, Sower, tanks, guns, Construction Vehicle, cargo trucks) shows only its own buttons, each with an icon beside the word.
 10. **Building:** B opens one list, no tabs. Hold right and drag to turn a building. Shift+click to place another. No rows of copies; only lines (belts, trenches, banks, fences, pipes, poles) are dragged.
 11. **Prices:** icons and numbers on picture tiles and cards; red when you can't afford that part.
 12. **Supply:** click a supply depot: only what it holds. Build an ammo crate near a squad: its runner fills it. A gun crew stacks up to 10 shells by its gun. Trucks never carry ammunition.
@@ -23,9 +23,14 @@
 18. **Tutorial:** box top middle; it shows the starter kit, then teaches building with a hospital, and can be finished.
 19. **Keys page:** "Camera control:" with two key pictures, "Reset to default keys", only keys you can change, "Panning speed (%)".
 20. **Words:** say where any line still explains too much.
+21. **Start:** 20 workers stand idle by the ship, so Engineers and a Rifle squad can be made at once.
+22. **Cargo trucks:** click one (Ctrl+click: all on screen). Move, Stop, and Back to work (End). A stopped truck takes no loads.
+23. **Shift+order to one man** queues his orders, as it does for a squad.
+24. **Tanks** need Steel research first. An outline only a Construction Vehicle can reach says "Waiting for Construction Vehicle".
+25. **A filled bug hole** stays as a scar and fades. Engineer team numbers carry on after a load.
 
 ## Plain stand-ins (gameplay before looks)
 The advanced furnace (grey box, yellow band, two stacks) and the ammo crate (a crate) have no models yet. The howitzer tank's card picture is its boxes.
 
-## Still owed (not dropped)
+## Seen only with a low sun
 The planet has no night, so the bug vents' glow shows only with the sun set low (F1, "Sun height (degrees)", 12 or less, for a new war).
