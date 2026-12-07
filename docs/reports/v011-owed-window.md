@@ -34,3 +34,10 @@ Branch `track/v011-owed-window`, worktree `E:/Dirtside-data/wt/v011-owed-window`
 ## For the lead
 - `View.cs` untouched. Rules files touched: `War/BattleSim.War.TruckOrders.cs` (new), one line in `Battle/BattleSim.Orders.cs` `Give`, two conditions in `War/BattleSim.War.Haul.cs` (`Hand`, `PlanTrucks`). Haul.cs is the supply track's file: merge by hand if it moved.
 - Question for the owner (in `BUILD011_TRY.md`): Move / Stop / Back to work for trucks, no Unload. Fine?
+
+## Review (6 Dec 2026)
+- **Fixed: Shift-queue for one man ran on window time.** While paused (or at slow speed) a man who stood still for 2.5 s of real time got the next order, so Shift-orders given during a pause all went one after another and he took only the last. `CommandsQueue.cs` now times "still" and "since" in the war's own seconds (`ISimView.Tick`).
+- **Fixed: the idle-squad / idle-Engineers keys (comma, full stop) kept cargo trucks in hand.** The squad was taken but the panel stayed the truck's and orders went to the trucks. `CommandsOrders.cs` `Idle` now lets go of everything in hand first (`ClearAll`, which also lets go of workers and loose men).
+- Checks: `V011OwedWindowTests` gained one line each (6 s paused, the queue still waits; the idle key with a truck in hand gives the Squad panel and no trucks). Both failed on the code before the fix, both pass after. `View.cs` still untouched.
+- Looked at and fine: truck orders in `Give` (only Move/Stop/Hold/Auto with Group -1 are taken), a load returned to its store before `Drop` (not counted lost), free-truck list, no per-tick allocation in the rules, panel text short.
+- Left as is (not defects): held trucks still drive to a repair depot when badly hurt; trucks held when the war is saved are back at work after loading (not saved, as the man's queue).

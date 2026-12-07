@@ -61,7 +61,7 @@ public sealed partial class Commands
     private void Idle(PlayContext c, bool engineers)
     {
         var found = -1; for (var t = 0; t < _n && found < 0; t++) { var i = (_idleTurn + 1 + t) % Math.Max(1, _n); ref var g = ref _g[i]; if (g.Side == Side.Humans && g.Able > 0 && (engineers ? g.Kind == GroupKind.Engineers : g.Kind is GroupKind.Squad or GroupKind.Vehicle) && g.Doing is "Holding" or "Ready" && g.Queued == 0) found = i; }
-        if (found < 0) { Say(engineers ? "No idle Engineers" : "No idle squad"); return; } _idleTurn = found; _chosen.Clear(); _chosen.Add(_g[found].Number); _seek = true; c.ChosenBuilding = -1; GoSee(c); c.Deeds.Did(engineers ? "idle engineers" : "idle squad");
+        if (found < 0) { Say(engineers ? "No idle Engineers" : "No idle squad"); return; } _idleTurn = found; ClearAll(); /* review (owed-window): cargo trucks, workers or loose men in hand let go too */ _chosen.Add(_g[found].Number); _seek = true; c.ChosenBuilding = -1; GoSee(c); c.Deeds.Did(engineers ? "idle engineers" : "idle squad");
     }
 
     /// <summary>Tab: of a mixed selection, only the next kind; again: the kind after that.</summary>

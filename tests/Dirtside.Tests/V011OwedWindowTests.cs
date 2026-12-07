@@ -71,6 +71,10 @@ public class V011OwedWindowTests
         // Anything else taken: the trucks let go.
         var man = d.Sim.Bodies.ToArray().First(b => b.Act != Act.Dead && b.Side == Side.Humans && d.Sim.Kinds[b.Kind].Name.StartsWith("soldier", StringComparison.Ordinal) && d.Sim.GroupOf(b.Id) >= 0).Id;
         d.Click(man); Assert.Empty(d.Hands.Trucks.ToArray()); Assert.NotEqual(Commands.PanelKind.Truck, d.Hands.Panel);
+
+        // review: the idle-squad key with a truck in hand takes the squad and lets the truck go.
+        d.Click(truck); Assert.Equal([truck], d.Hands.Trucks.ToArray()); d.Frame(keys: d.C.Map["idle.squad"]); d.Frame();
+        Assert.Empty(d.Hands.Trucks.ToArray()); Assert.Equal(Commands.PanelKind.Squad, d.Hands.Panel);
     }
 
     [Fact]
@@ -82,6 +86,7 @@ public class V011OwedWindowTests
         d.Click(man); Assert.Single(d.Hands.Men.ToArray());
         d.Frame(keys: d.C.Map["move"]); d.Frame(d.Screen(a), down: true); d.Frame(d.Screen(a)); Assert.Equal(man, d.Hands.LastOrder.Man); Assert.Equal(0, d.Hands.QueuedFor(man));
         d.Frame(shift: true, keys: d.C.Map["move"]); d.Frame(d.Screen(b), down: true, shift: true); d.Frame(d.Screen(b), shift: true); Assert.Equal(1, d.Hands.QueuedFor(man)); // Shift: it waits
+        for (var t = 0; t < 120; t++) d.Frame(); Assert.Equal(1, d.Hands.QueuedFor(man)); // review: the war paused (no steps) for 6 s of window time: the queued order still waits
         var went = false; for (var t = 0; t < 900 && !went; t++) { d.Sim.Step(); d.Frame(); went = d.Hands.QueuedFor(man) == 0; }
         Assert.True(went, "the queued order never went to him"); var there = false;
         for (var t = 0; t < 900 && !there; t++) { d.Sim.Step(); d.Frame(); var p = d.Body(man); there = Vector2.Distance(new Vector2((float)p.X, (float)p.Z), b) < 4; }
