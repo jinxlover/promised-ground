@@ -26,7 +26,8 @@ public static class CutAway
     public static int Steps { get; set; }
 
     /// <summary>The table of enterable buildings drawn now (swapped whole, never changed in place but for its heights), read by the crowd's threads.</summary>
-    internal static volatile CutTable Table = CutTable.Empty;
+    public static CutTable Table { get => _table; set => _table = value ?? CutTable.Empty; }
+    private static volatile CutTable _table = CutTable.Empty;
 
     // ---- Plain rules.
 

@@ -60,12 +60,14 @@ public sealed partial class PlacesPart
         _cut = table; _piecesOf = pieces; CutAway.Table = table; _cutCopied = long.MinValue;
     }
 
-    /// <summary>The rooms file a place's model was built with, or null (not enterable, or a line piece).</summary>
+    /// <summary>The rooms file a place's model was built with, or null (not enterable, or a line piece). Looked up once per kind and its second model.</summary>
     private RoomFile? RoomsOf(LiveContext c, in PlaceView v)
     {
         var names = _test?.Kinds; if (names is null && (v.Kind >= c.Sim.Kinds.Count || !c.Sim.Kinds[v.Kind].IsPlace)) return null; if (names is not null && v.Kind >= names.Length) return null;
-        return RoomFile.Of(RoomFile.FileOf(names?[v.Kind] ?? c.Sim.Kinds[v.Kind].Name, v.Id));
+        var slot = v.Kind * 2 + (v.Id & 1); if (_roomsKinds != (names?.Length ?? c.Sim.Kinds.Count) || _roomsTest != (names is not null)) { _roomsKinds = names?.Length ?? c.Sim.Kinds.Count; _roomsTest = names is not null; _roomsOf = new (bool, RoomFile?)[_roomsKinds * 2]; }
+        ref var r = ref _roomsOf[slot]; if (!r.Looked) r = (true, RoomFile.Of(RoomFile.FileOf(names?[v.Kind] ?? c.Sim.Kinds[v.Kind].Name, v.Id))); return r.Rooms;
     }
+    private (bool Looked, RoomFile? Rooms)[] _roomsOf = []; private int _roomsKinds = -1; private bool _roomsTest;
 
     /// <summary>Loads (once per rooms file) the pieces its rooms hold; a missing model is simply not drawn.</summary>
     private RoomPieces PiecesOf(RoomFile rooms)
@@ -85,8 +87,8 @@ public sealed partial class PlacesPart
         {
             ref var e = ref _cut.Items[i]; var floors = e.Floors.Length; var size = e.Size > 1e-4f ? e.Size : 1;
             var middle = new Vector3((float)(e.X - c.OriginX), e.Foot + e.Top * size * 0.5f, (float)(e.Z - c.OriginZ)); var metres = Vector3.Distance(eye, middle);
-            // In sight: ours always; theirs only where somebody of ours watches now, and not as last seen (fog).
-            var watched = e.Side == Side.Humans || e.Watched && (_war?.WatchedAt((float)e.X, (float)e.Z) ?? true);
+            // In sight: ours always; theirs only where somebody of ours watches now, and not as last seen (fog). Asked only when close.
+            var watched = metres < look.From && (e.Side == Side.Humans || e.Watched && (_war?.WatchedAt((float)e.X, (float)e.Z) ?? true));
             var chosen = e.Id == CutAway.Chosen; var picked = chosen || e.Id == CutAway.Hover; var ours = e.OursLevel >= 0 || e.Ours;
             var want = e.Top;
             if (CutAway.Shows(metres, look.From, watched, ours, picked, e.Open))
