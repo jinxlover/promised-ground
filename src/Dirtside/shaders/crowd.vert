@@ -21,6 +21,8 @@ layout(location = 7) flat out uvec2 lookAge; // look, eighths of a second dead
 layout(location = 9) flat out int scheme;    // of the army's paint
 layout(location = 8) flat out vec3 shift;    // moves the patterns, so no two bodies carry the same ones
 layout(location = 10) out vec4 glowDots;     // v0.1.2 bugart: the night glow dots (inGlow)
+layout(location = 11) out float burnt;       // v0.1.2 (lasers W2): 1 on a part a laser bolt burnt (CrowdPart.Burn: bits 16-27 of the parts word)
+layout(location = 12) flat out uint burnLook; // v0.1.2: the burns' weapon (bits 0-2), how cooled 0..63 (3-8), charred (9)
 
 void main()
 {
@@ -41,7 +43,9 @@ void main()
     colour = inColour;
     pattern = vec4(inPosition, dot(worldPosition - b.place.xyz, vec3(0.0, 1.0, 0.0)));
     mood = vec4(b.oldPlace.w, b.pose.w, b.oldPose.w, float(b.bits.z & 255u) / 255.0);
-    lookAge = uvec2(b.bits.y & 0xffffu, b.bits.w);
+    lookAge = uvec2(b.bits.y & 0xffffu, b.bits.w & 255u);
+    burnt = inPart < 12u && (b.bits.x >> (16u + inPart) & 1u) != 0u ? 1.0 : 0.0;
+    burnLook = b.bits.w >> 8;
     scheme = int(b.bits.y >> 16);
     shift = vec3(37.0, 11.0, 53.0) * b.oldPlace.w;
     glowDots = inGlow;

@@ -17,6 +17,12 @@ length inside BELT_RECT, so the game scrolls it as feeding (ox.vehicle.json "bel
 panel lines, bolt rows, toothed links, sprocket and idler teeth, wheel rims and hubs, tools and stowage, hatches with
 hinges, periscopes, chips and dust low down, and the pale line on the plates' cut edges (kind c faces).
 
+v0.1.2 (lasers W2, plan B16; GAME_BIBLE 8.20): the deck gun is a laser machine gun. Its slotted jacket and flash hider are
+a cooling sleeve full of round holes with an emitter head and lens; the ammunition box is a cartridge drum (a fat round
+pack on its side, a pressed cross on each face, a window round its rim); the belt is a power lead from the drum into the
+gun. The lead keeps the belt's node, UV strip and period (ox.vehicle.json "belt"), so the game still slides it as the
+gunner fires: the strip is painted as a dark cable with bright bands, so the slide reads as charge running into the gun.
+
 Shape, in Blender metres (X the front, Y the tank's left, Z up; the game gets X front, Y up, Z its right):
 - Hull 7.2 long, 3.6 wide without skirts. Engine under a long low nose: 2.1 m, 18 degrees, tip 0.87 m up. Turret
   centre 0.3 m behind the hull's. Behind the turret a 1.5 m rider deck with a rail; under it a two-leaf back door
@@ -91,7 +97,7 @@ ZONES = {
     "pale": (None, False, "D6CEBC", (214, 206, 188), 0.45, 0.25),
     "dark": (None, False, "0A0A0B", (12, 12, 13), 0.35, 0.0),
     "cut": (None, False, "3A3835", (58, 56, 53), 0.60, 0.30),      # kind c only: a plate's cut edge, pale line in CUT_RECT
-    "brass": (None, False, "B08A3E", (176, 138, 62), 0.35, 0.80),  # kind b only: the belt, painted in BELT_RECT
+    "brass": (None, False, "201F1E", (32, 31, 30), 0.55, 0.20),    # kind b only: the deck gun's power lead (v0.1.2), painted in BELT_RECT
 }
 ZONE_ORDER = list(ZONES)[:9]   # the swatch column (kinds s and d)
 
@@ -101,8 +107,10 @@ MG_PINTLE = Vector((-3.55, 0.0, 2.22))    # where it turns (top of the post)
 MG_Z = 2.30                               # the gun's bore height
 MG_MUZZLE = Vector((-4.38, 0.0, MG_Z))
 MG_FEED = Vector((-3.465, 0.07, 2.31))    # the belt enters here (the feed tray, the gun's left)
-MG_BOX = (Vector((-3.465, 0.20, 1.86)), (0.30, 0.13, 0.22))  # the ammo box: centre, size (under the rail)
-BELT_X = (-3.50, -3.43)                   # the belt's width (rounds lie along the bore), clear of the rail
+MG_BOX = (Vector((-3.465, 0.20, 1.86)), (0.30, 0.13, 0.22))  # the cartridge drum's place: centre, size (under the rail; v0.1.2)
+BELT_X = (-3.482, -3.448)                 # the power lead's width (v0.1.2: a cable, not a belt of rounds), clear of the rail
+MG_SLEEVE = (-3.70, -4.20, 0.042)         # v0.1.2: the cooling sleeve from, to (x) and its radius
+MG_DRUM_R = 0.115                         # v0.1.2: the cartridge drum's radius (its axis across the gun, Y)
 
 
 def lin(hexstr):
@@ -381,7 +389,7 @@ def rail_gun(p):
     for s in (-1, 1):
         p.box((px, s * 0.064, MG_Z - 0.02), (0.11, 0.014, 0.10), "iron", "s")
     p.cyl((px, 0, MG_Z - 0.01), "y", 0.016, 0.15, "iron", "d", seg=8)
-    # The gun: receiver, feed cover and tray, grips at the back, a slotted jacket, the barrel, a flash hider.
+    # The gun: receiver, feed cover and tray, grips at the back; v0.1.2: the cooling sleeve with its round holes, the emitter head and its lens.
     p.box((-3.54, 0, MG_Z), (0.48, 0.10, 0.13), "iron", "s", bevel=0.008)
     p.box((-3.47, 0, MG_Z + 0.073), (0.22, 0.104, 0.016), "iron", "s")
     p.hinge((-3.36, 0, MG_Z + 0.08), "y", 0.10, r=0.012)
@@ -391,33 +399,51 @@ def rail_gun(p):
     for s in (-1, 1):
         p.box((-3.235, s * 0.045, MG_Z - 0.01), (0.032, 0.026, 0.12), "rubber", "s")
     p.box((-3.258, 0, MG_Z + 0.01), (0.012, 0.06, 0.02), "iron", "d")
-    p.cyl((-3.95, 0, MG_Z), "x", 0.032, 0.34, "iron", "s", seg=10)
-    for k in range(4):
-        p.box((-3.84 - k * 0.075, 0, MG_Z + 0.029), (0.04, 0.02, 0.008), "dark", "d")
-    p.cyl((-4.22, 0, MG_Z), "x", 0.016, 0.20, "iron", "s", seg=8)
-    p.cyl((-4.35, 0, MG_Z), "x", 0.024, 0.06, "iron", "s", seg=8)
-    p.cyl((MG_MUZZLE.x - 0.001, 0, MG_Z), "x", 0.012, 0.004, "dark", "d", seg=8)
+    x0, x1, sr = MG_SLEEVE
+    p.cyl(((x0 + x1) / 2, 0, MG_Z), "x", sr, x0 - x1, "iron", "s", seg=12)
+    for x in (x0 - 0.01, x1 + 0.01):
+        p.cyl((x, 0, MG_Z), "x", sr + 0.006, 0.016, "iron", "s", seg=12)
+    for k in range(5):           # the holes: rows over the top and both sides, each a dark disc on the sleeve
+        a = math.radians(90 + (k - 2) * 37)
+        out = Vector((0, math.cos(a), math.sin(a)))
+        for j in range(8):
+            x = x0 - 0.04 - j * (x0 - x1 - 0.08) / 7.5 - (0.03 if k % 2 else 0)
+            p.cyl(Vector((x, 0, MG_Z)) + out * (sr + 0.001), out, 0.011, 0.003, "dark", "d", seg=8)
+    p.cyl((x1 - 0.035, 0, MG_Z), "x", 0.034, 0.07, "iron", "s", seg=12)            # the emitter's focusing ring
+    for k in range(3):
+        p.cyl((x1 - 0.015 - k * 0.02, 0, MG_Z), "x", 0.040, 0.006, "iron", "d", seg=12)
+    p.cyl(((x1 - 0.07 + MG_MUZZLE.x) / 2, 0, MG_Z), "x", 0.028, x1 - 0.07 - MG_MUZZLE.x, "iron", "s", seg=12)   # the throat to the mouth
+    p.cyl((MG_MUZZLE.x - 0.001, 0, MG_Z), "x", 0.022, 0.004, "pale", "d", seg=12)   # the lens
     p.box((-4.08, 0, MG_Z + 0.045), (0.015, 0.008, 0.03), "iron", "d")
     p.box((-3.34, 0, MG_Z + 0.095), (0.02, 0.03, 0.03), "iron", "d")
-    # The ammo box, in a tray on an arm off the post, under the feed.
+    # v0.1.2: the cartridge drum, its axis across the gun, in a cradle on an arm off the post, under the feed: a fat round
+    # pack with a pressed cross on each face, a window round its rim, a clamp band and the socket the lead leaves from.
     c, size = MG_BOX
-    bottom, top = c.z - size[2] / 2, c.z + size[2] / 2
+    r = MG_DRUM_R
+    bottom, top = c.z - r, c.z + r
     p.box((px, 0.085, bottom + 0.02), (0.04, 0.11, 0.04), "iron", "s")
-    p.box((c.x, c.y, bottom - 0.012), (size[0] + 0.03, size[1] + 0.03, 0.024), "iron", "s")
+    p.box((c.x, c.y, bottom - 0.012), (0.20, size[1] + 0.03, 0.024), "iron", "s")
     for s in (-1, 1):
-        p.box((c.x + s * (size[0] / 2 + 0.012), c.y, bottom + 0.05), (0.012, size[1] + 0.03, 0.10), "iron", "s")
-    p.box(c, size, "coat", bevel=0.008)
-    p.box((c.x, c.y, top + 0.01), (size[0] + 0.012, size[1] + 0.012, 0.02), "coat", bevel=0.004)
-    p.box((c.x - size[0] / 2 - 0.01, c.y, top - 0.03), (0.016, 0.05, 0.04), "iron", "d")
-    p.box((c.x, c.y + size[1] / 2 + 0.005, c.z + 0.03), (0.14, 0.01, 0.016), "iron", "d")
-    p.box((c.x, c.y, top + 0.021), (0.085, 0.03, 0.004), "dark", "d")
-    p.line((c.x - size[0] / 2 + 0.02, c.y + size[1] / 2 + 0.001, c.z - 0.06), (c.x + size[0] / 2 - 0.02, c.y + size[1] / 2 + 0.001, c.z - 0.06), (0, 1, 0), 0.01)
-    # The belt: up out of the lid's slot, over, and down into the feed tray.
-    a = Vector((0, c.y, top - 0.02))
-    b = Vector((0, c.y + 0.005, top + 0.17))
+        p.box((c.x + s * 0.095, c.y, bottom + 0.04), (0.012, size[1] + 0.03, 0.08), "iron", "s")
+    p.cyl(c, "y", r, size[1], "coat", "z", seg=20)
+    p.cyl(c, "y", r + 0.006, 0.02, "iron", "s", seg=20)                              # the clamp band round its middle
+    for s in (-1, 1):
+        face = c + Vector((0, s * (size[1] / 2 + 0.002), 0))
+        p.cyl(face, "y", r * 0.82, 0.004, "coat", "s", seg=20)
+        for t in (45, -45):                                                           # the pressed cross
+            m = Matrix.Rotation(math.radians(t), 3, "Y")
+            p.box(face, (r * 1.5, 0.006, 0.014), "iron", "d", m)
+        p.cyl(face + Vector((0, s * 0.004, 0)), "y", 0.018, 0.006, "iron", "d", seg=10)   # the hub stud
+    for k in range(10):                                                               # the window round its rim
+        a = 2 * math.pi * (k + 0.5) / 10
+        p.box(c + Vector((math.cos(a) * (r + 0.002), 0, math.sin(a) * (r + 0.002))), (0.03, 0.03, 0.006), "pale", "d", Matrix.Rotation(-a + math.pi / 2, 3, "Y"))
+    p.cyl((c.x, c.y, top + 0.01), "z", 0.024, 0.03, "iron", "s", seg=10)               # the socket the lead leaves from
+    # The power lead (the belt's node and strip): up out of the socket, over, and down into the gun's feed.
+    a = Vector((0, c.y, top + 0.02))
+    b = Vector((0, c.y + 0.005, top + 0.19))
     d = Vector((0, MG_FEED.y + 0.10, MG_FEED.z + 0.035))
     e = Vector((0, MG_FEED.y + 0.01, MG_FEED.z))
-    return p.belt([bezier(a, b, d, e, t) for t in np.linspace(0, 1, 25)], BELT_X)
+    return p.belt([bezier(a, b, d, e, t) for t in np.linspace(0, 1, 25)], BELT_X, thick=0.028)
 
 
 def build_hull():
@@ -971,27 +997,23 @@ def paint_maps(obj, model, seed, lift):
         pale = np.clip(pale * 3, 0, 1)
         rgb = np.array((58, 56, 53), np.float32)[None, :] * (1 - pale[:, None]) + np.array((218, 208, 186), np.float32)[None, :] * pale[:, None]
         put_rgb(yy, xx, rgb * (0.92 + 0.16 * grain[yy, xx][:, None]), 0.6 - 0.15 * pale, 0.3 - 0.25 * pale)
-    # The belt strip: rounds in links, one period per round along v, cases toward u0, bullets toward u1.
+    # v0.1.2 (lasers W2): the power lead's strip: a dark rubber cable, rounded across, one bright band of charge a period
+    # (the bolt's red, pale and smooth), so the game's slide on each shot runs the charge into the gun.
     if "b" in kinds:
         seen, period = belt_period(obj.get("belt_len", 0.4))
         yy, xx, u, v = rect_pixels(BELT_RECT)
         phase = ((v - BELT_RECT[1]) / period) % 1.0
         across = np.clip((u - BELT_RECT[0]) / (BELT_RECT[2] - BELT_RECT[0]), 0, 1)
-        rgb = np.tile(np.array((34, 33, 32), np.float32), (len(yy), 1))
-        rough = np.full(len(yy), 0.6)
-        metal = np.full(len(yy), 0.4)
-        link = (phase < 0.2) | (phase > 0.97)
-        rgb[link] = (70, 70, 72)
-        metal[link] = 0.7
-        body = (phase > 0.25) & (phase < 0.93)
-        shade = 0.55 + 0.45 * np.sin(np.pi * np.clip((phase - 0.25) / 0.68, 0, 1))
-        case = body & (across < 0.68)
-        rgb[case] = np.array((182, 142, 64), np.float32)[None, :] * shade[case][:, None]
-        metal[case], rough[case] = 0.85, 0.35
-        taper = np.abs(phase - 0.59) < 0.34 * (1 - np.clip((across - 0.68) / 0.32, 0, 1)) + 0.02
-        tip = body & (across >= 0.68) & taper
-        rgb[tip] = np.array((136, 84, 50), np.float32)[None, :] * shade[tip][:, None]
-        metal[tip], rough[tip] = 0.8, 0.4
+        round_ = 0.55 + 0.45 * np.sin(np.pi * across)
+        rgb = np.array((30, 29, 28), np.float32)[None, :] * round_[:, None]
+        rough = np.full(len(yy), 0.75)
+        metal = np.full(len(yy), 0.05)
+        band = np.clip(1 - np.abs(phase - 0.5) / 0.12, 0, 1) ** 1.5
+        hot = np.array((232, 70, 46), np.float32)[None, :]
+        rgb = rgb * (1 - band[:, None]) + hot * band[:, None] * (0.7 + 0.3 * round_[:, None])
+        rough = rough * (1 - band) + 0.3 * band
+        ridge = (phase < 0.06) | (phase > 0.94)
+        rgb[ridge] = rgb[ridge] * 0.6
         put_rgb(yy, xx, rgb, rough, metal)
     for tri in mesh.loop_triangles:
         name = mesh.materials[tri.material_index].name
@@ -1161,9 +1183,9 @@ def write_sidecars(loop, belt_len):
         "gun_pitch": {"down": DIP, "up": LIFT}, "neck_rise": 0.6,
         "muzzle": [MUZZLE_X, 0.0, 0.0], "coax": game((1.2, -0.38, 0.16)),
         "rear_gun": {"piece": "Hull", "at": game(MG_MUZZLE), "pivot": game(MG_PINTLE), "dir": [-1.0, 0.0, 0.0], "gunner_seat": 4,
-                     "_": "A machine gun on a pintle at the back rail's middle, looking back. at: its muzzle; pivot: where it turns on the post. Fixed to the hull mesh (the model does not turn it). The back row's middle rider (deck.seats[4]) works it."},
+                     "_": "v0.1.2: a laser machine gun (cooling sleeve, emitter, a cartridge drum and its power lead) on a pintle at the back rail's middle, looking back. at: its muzzle; pivot: where it turns on the post. Fixed to the hull mesh (the model does not turn it). The back row's middle rider (deck.seats[4]) works it."},
         "belt": {"piece": "ox_hull", "node": "belt", "uv_rect": [u0, round(1 - v1, 4), u1, round(1 - v0, 4)], "period_v": round(period, 6), "rounds_seen": seen,
-                 "_": "The rail gun's ammo belt: its own mesh node 'belt' under LOD0 in ox_hull.glb (hull frame; its triangles are also in LOD0's merged mesh). In the game's UVs (v down) every belt vertex lies in uv_rect: u across the rounds, v along the belt: the box end at low v (uv_rect's v0 + period_v), the gun end at uv_rect's v1. The texture in uv_rect repeats every period_v and holds one round more than the belt shows. To feed, sample at v - period_v * fract(rounds fed so far) (any vertex whose UV is inside uv_rect): the rounds then move from the box into the gun, one period per round fired. LOD1 has no belt."},
+                 "_": "The rail gun's power lead (v0.1.2; it was the ammo belt): its own mesh node 'belt' under LOD0 in ox_hull.glb (hull frame; its triangles are also in LOD0's merged mesh). In the game's UVs (v down) every belt vertex lies in uv_rect: u across the rounds, v along the belt: the box end at low v (uv_rect's v0 + period_v), the gun end at uv_rect's v1. The texture in uv_rect repeats every period_v and holds one round more than the belt shows. To feed, sample at v - period_v * fract(rounds fed so far) (any vertex whose UV is inside uv_rect): the rounds then move from the box into the gun, one period per round fired. LOD1 has no belt."},
         "exhaust": [game((2.85, 1.73, 1.25)), game((2.85, -1.73, 1.25))], "exhaust_dir": [0.3, 0.2, 0.0],
         "contacts": [game((x, s * TRACK_Y, 0.0)) for s in (1, -1) for x in xs],
         "wheels": {}, "tracks": [],

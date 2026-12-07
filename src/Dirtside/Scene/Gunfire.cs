@@ -35,26 +35,30 @@ public sealed record Loading(string Name, int Every, int[] FromBottom)
 /// <param name="TracerBurnOut">Metres at which the trace burns out.</param>
 /// <param name="FlashLength">Muzzle flash length (m); <paramref name="Brake"/> adds the side jets of a muzzle brake.</param>
 /// <param name="Light">Flash light (linear intensity, radius m).</param>
+/// <param name="Laser">v0.1.2 (lasers W2): a laser: its bolts fly straight (no drop, no ricochet), every one is seen, a bar <paramref name="BoltLength"/> m long in its
+/// colour by weapon (planet.json look.bolts.byWeapon), no smoke and no orange flash.</param>
 public sealed record Weapon(string Id, string Kind, float CalibreMm, float MuzzleSpeed, int Magazine, float TracerIgnition,
-    float TracerBurnOut, Vector3 TracerColour, float FlashLength, bool Brake, float Light, float LightRadius, float HitSize);
+    float TracerBurnOut, Vector3 TracerColour, float FlashLength, bool Brake, float Light, float LightRadius, float HitSize, bool Laser = false, float BoltLength = 0);
 
 /// <summary>The small arms and guns of the scripted scene (no real names; public figures only).</summary>
 public static class Weapons
 {
-    static readonly Vector3 Red = new(1f, 0.16f, 0.06f), Green = new(0.35f, 1f, 0.3f);
+    static readonly Vector3 Red = new(1f, 0.16f, 0.06f);
+    /// <summary>v0.1.2 (lasers W2): a weapon's bolt colour, from planet.json look.bolts.byWeapon (0 rifle, 1 machine gun).</summary>
+    static Vector3 Bolt(int weapon) => Effects.FxBolts.ColourOf(weapon, Sim.Battle.BattleData.GameLook.Bolts ?? new Sim.Battle.BattleData.BoltsLook());
 
-    /// <summary>Attackers' rifle (5.56 mm class): red tracer that burns to about 800 m.</summary>
-    public static readonly Weapon RifleA = new("rifle_a", "rifle", 5.56f, 910f, 30, 4f, 800f, Red, 0.35f, false, 6f, 4f, 0.25f);
-    /// <summary>Defenders' rifle (7.62 x 39 class): green tracer (their side's colour).</summary>
-    public static readonly Weapon RifleB = new("rifle_b", "rifle", 7.62f, 715f, 30, 4f, 800f, Green, 0.4f, false, 6f, 4f, 0.28f);
-    /// <summary>The carrier's roof heavy machine gun (12.7 mm class), belt 4:1.</summary>
-    public static readonly Weapon Hmg127 = new("hmg_127", "hmg", 12.7f, 890f, 100, 8f, 1600f, Red, 0.8f, false, 12f, 6f, 0.45f);
+    /// <summary>v0.1.2: both sides' rifles are laser rifles (blue bolts, 220 m/s, 2.5 m long).</summary>
+    public static readonly Weapon RifleA = new("rifle_a", "rifle", 5.56f, 220f, 30, 0.35f, 400f, Bolt(0), 0.35f, false, 6f, 4f, 0.25f, Laser: true, BoltLength: 2.5f);
+    /// <summary>v0.1.2: the defenders' laser rifle (the same blue: colour is by weapon, not by side).</summary>
+    public static readonly Weapon RifleB = new("rifle_b", "rifle", 7.62f, 220f, 30, 0.35f, 400f, Bolt(0), 0.4f, false, 6f, 4f, 0.28f, Laser: true, BoltLength: 2.5f);
+    /// <summary>The carrier's roof machine gun, v0.1.2 a laser machine gun (red bolts, 200 m/s, 4 m long).</summary>
+    public static readonly Weapon Hmg127 = new("hmg_127", "hmg", 12.7f, 200f, 100, 0.35f, 500f, Bolt(1), 0.8f, false, 12f, 6f, 0.45f, Laser: true, BoltLength: 4f);
     /// <summary>A 30 mm autocannon firing HE-T (no vehicle in the look test carries one since the tank pass; kept for
     /// infantry fighting vehicles).</summary>
     public static readonly Weapon Autocannon30 = new("autocannon_30", "autocannon", 30f, 960f, 340, 10f, 4000f, Red, 1.2f, true, 26f, 9f, 0.9f);
     /// <summary>The tank's coaxial machine gun (7.62 x 54R class, beside the main gun): 250-round belts, 4:1 tracer,
     /// about 850 m/s; the trace burns to about 1000 m (estimate). See tank-realism-report.md.</summary>
-    public static readonly Weapon Coax762 = new("coax_762", "mg", 7.62f, 850f, 250, 5f, 1000f, Red, 0.5f, false, 9f, 5f, 0.32f);
+    public static readonly Weapon Coax762 = new("coax_762", "mg", 7.62f, 200f, 250, 0.35f, 500f, Bolt(1), 0.5f, false, 9f, 5f, 0.32f, Laser: true, BoltLength: 4f); // v0.1.2: a laser machine gun
 
     public static readonly IReadOnlyList<Weapon> All = [RifleA, RifleB, Hmg127, Autocannon30, Coax762];
 
@@ -62,7 +66,7 @@ public static class Weapons
         ?? throw new ArgumentException($"No weapon '{id}' (known: {string.Join(", ", All.Select(w => w.Id))}).", nameof(id));
 
     /// <summary>The loading a weapon's shooter uses.</summary>
-    public static Loading LoadingOf(Weapon w, bool leader) => w.Kind switch
+    public static Loading LoadingOf(Weapon w, bool leader) => w.Laser ? Loading.EveryRound : w.Kind switch // v0.1.2: every bolt is seen
     {
         "hmg" or "mg" => Loading.FourToOne,
         "autocannon" => Loading.EveryRound,
@@ -86,7 +90,7 @@ public sealed record ShotFlight(TimelineEvent Event, Weapon Weapon, Vector3 Muzz
             if (age >= l.StartAge)
                 leg = l;
         var a = age - leg.StartAge;
-        return leg.Start + leg.Velocity * a + new Vector3(0f, -0.5f * Emitters.Gravity * a * a, 0f);
+        return leg.Start + leg.Velocity * a + new Vector3(0f, Weapon.Laser ? 0f : -0.5f * Emitters.Gravity * a * a, 0f); // v0.1.2: a bolt flies straight
     }
 
     /// <summary>Where the round strikes (or where it is no longer followed).</summary>
@@ -214,10 +218,10 @@ public static class Gunfire
         var dir = Vector3.Normalize(e.Direction);
         var v0 = dir * weapon.MuzzleSpeed;
         var legs = new List<FlightLeg> { new(0f, muzzle, v0) };
-        var step = 1.5f / weapon.MuzzleSpeed;
+        var step = 1.5f / weapon.MuzzleSpeed; var drop = weapon.Laser ? 0f : 1f; // v0.1.2: a bolt flies straight
         float Above(float a)
         {
-            var p = muzzle + v0 * a + new Vector3(0f, -0.5f * Emitters.Gravity * a * a, 0f);
+            var p = muzzle + v0 * a + new Vector3(0f, -0.5f * Emitters.Gravity * a * a * drop, 0f);
             return p.Y - ground(p.X, p.Z);
         }
         var hit = -1f;
@@ -235,12 +239,12 @@ public static class Gunfire
             break;
         }
         if (hit < 0f)
-            return new ShotFlight(e, weapon, muzzle, dir, legs.ToArray(), MaxFlight, -1f);
+            return new ShotFlight(e, weapon, muzzle, dir, legs.ToArray(), weapon.Laser ? weapon.TracerBurnOut / weapon.MuzzleSpeed : MaxFlight, -1f);
 
         var at = muzzle + v0 * hit + new Vector3(0f, -0.5f * Emitters.Gravity * hit * hit, 0f);
         var vel = v0 + new Vector3(0f, -Emitters.Gravity * hit, 0f);
         var grazing = MathF.Asin(Math.Clamp(-vel.Y / vel.Length(), -1f, 1f)) * 180f / MathF.PI;
-        if (grazing < 12f && Hash(e.Seed, 9) < 0.5f)
+        if (grazing < 12f && Hash(e.Seed, 9) < 0.5f && !weapon.Laser) // v0.1.2: a bolt never ricochets
         {
             var azimuth = MathF.Atan2(vel.Z, vel.X) + (Hash(e.Seed, 10) - 0.5f) * 0.5f;
             var up = (3f + 11f * Hash(e.Seed, 11)) * MathF.PI / 180f;

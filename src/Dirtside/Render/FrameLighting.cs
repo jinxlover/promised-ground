@@ -166,6 +166,8 @@ public sealed unsafe class FrameLighting : IDisposable
     private readonly DescriptorSets _sets = null!;
 
     public VkDescriptorSetLayout Layout => _sets.Layout;
+    /// <summary>v0.1.2 (lasers W2): the bolts' own light list and its grid (bindings 5 and 6; Render/BoltLights.cs).</summary>
+    public BoltLights Bolts { get; } = null!;
     public VkDescriptorSet Set => _sets[0];
 
     public FrameLighting(GpuContext gpu)
@@ -198,8 +200,13 @@ public sealed unsafe class FrameLighting : IDisposable
             new Binding(VkDescriptorType.CombinedImageSampler),
             new Binding(VkDescriptorType.CombinedImageSampler),
             new Binding(VkDescriptorType.CombinedImageSampler),
+            new Binding(VkDescriptorType.StorageBuffer), // v0.1.2 (lasers W2): bolt lights
+            new Binding(VkDescriptorType.StorageBuffer), // and their grid
         ]);
         _sets.WriteUniform(0, 0, _buffer, new ByteSize64((ulong)(long)size));
+        Bolts = new BoltLights(gpu);
+        _sets.WriteBuffer(0, 5, VkDescriptorType.StorageBuffer, Bolts.LightsBuffer, new ByteSize64((ulong)BoltLights.LightsBytes));
+        _sets.WriteBuffer(0, 6, VkDescriptorType.StorageBuffer, Bolts.CellsBuffer, new ByteSize64((ulong)BoltLights.CellsBytes));
 
         // Light atlas: cleared to "fully lit, open sky, no glow" and left in General, so passes may sample it even
         // in frames without volumes.
@@ -246,6 +253,7 @@ public sealed unsafe class FrameLighting : IDisposable
     {
         // Safe after a failed constructor.
         _sets?.Dispose();
+        Bolts?.Dispose();
         VolumeLight?.Dispose();
         if (!_volumeSampler.IsNull()) _gpu.Device.DestroySampler(_volumeSampler, null);
         if (!_compareSampler.IsNull()) _gpu.Device.DestroySampler(_compareSampler, null);

@@ -268,13 +268,13 @@ public sealed partial class BattleSim
         _ => ShotAlong(i, yaw, pitch), // rifleman, sergeant, gunner, Engineer, marksman, short gun, medic, a launcher with his rifle
     };
 
-    /// <summary>A rifle or machine gun round along yaw and pitch: the AI's own round (<see cref="Rounds"/>) with the hand's spread. Through a friend too: the player aims.</summary>
+    /// <summary>A laser bolt (or the short gun's fan) along yaw and pitch: the AI's own (<see cref="Rounds"/>) with the hand's spread. It may strike a friend first: the player aims.</summary>
     private bool ShotAlong(int i, float yaw, float pitch)
     {
         ref var b = ref _b[i]; var w = WeaponOf(b); if (b.Rounds <= 0) return false; var fx = _steerFx; var keys = i == _steerI ? _steerHeld : SteerKeys.None; var ground = _g.Walk(b.X, b.Z);
         var y = b.InTrench ? ground + 0.36f : b.Riding ? ground + _d.Steady.Eye - 0.05f : ground + ((keys & SteerKeys.Prone) != 0 ? 0.25f : (keys & SteerKeys.Crouch) != 0 ? 0.85f : 1.35f);
         var spread = HandSpread(i, w); yaw += Bell(ref b.Dice) * spread; pitch += Bell(ref b.Dice) * spread * 0.8f;
-        var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var most = _g.Strike(b.X, y, b.Z, dir, w.Most * 1.4f); var far = most; var hit = Meets(i, b.X, y, b.Z, dir, most, ref far, -1);
+        var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var most = _g.Strike(b.X, y, b.Z, dir, w.Most * 1.4f); var far = most; var hit = Meets(i, b.X, y, b.Z, dir, most, ref far, -1, speed: BoltSpeed(w)); // v0.1.2: a bolt meets a mover where it will be
         if (hit < 0 && _w is not null) WallHit(i, b.X + dir.X * most, b.Z + dir.Z * most, w.Damage, w.Pen, 0.5f, fx);
         Rounds(i, ref b, w, 0.5f, fx, b.X, b.Z, y, dir, most, far, hit, false, false); b.Act = Act.Fire; b.ActTime = 0; return true;
     }

@@ -12,8 +12,9 @@ public sealed partial class BattleData
     public required PopulationData Population; public required LabourCarryData Carry; public required GunsData Guns; public required NightData Night; public required LightData Light;
     public required WireData Wire; public required TrapsData Traps; public required DefencesData Defences; public required ClearData Clear; public required TransportData Transport;
     // ---- weapons.json (top level; lasers W2)
-    /// <summary>lasers W2: the most bolts in flight at once (a ring sized once); a bolt goes through a body only while its pen is at least BoltPierceAt.</summary>
-    public int BoltsMost = 8192; public float BoltPierceAt = 2.6f;
+    /// <summary>lasers W2: the most bolts in flight at once (a ring sized once); a bolt goes through a body only while its pen is at least BoltPierceAt; BoltFriendClear: a mate within
+    /// so many metres along a man's line of fire stands beside him, not in front (every other man of ours on the line holds his fire).</summary>
+    public int BoltsMost = 8192; public float BoltPierceAt = 2.6f; public float BoltFriendClear = 0.9f;
     // ---- files of their own
     public required KillsData Kills; public required DriveData Drive; public required StacksData Stacks; public required ItemsData Items; public required ArmourData Armour;
 
@@ -80,9 +81,15 @@ public sealed partial class BattleData
 
     /// <summary>lasers W2 (B16 3.7): how bolts look (picture only). Colours by weapon (ByWeapon: rifle and pistol blue, gun red, marksman and short gun green, linear rgb, no slider);
     /// Core, Sheath, Halo: brightness of the core, its sheath and the halo; Most, DrawnMost, LightsMost: bolts kept, drawn and lit at once; Air, NightAir: glow in the air by day and night;
-    /// BurnCool: seconds a burn takes to cool; Scorch, Smoulder: how dark a burn and how long it smoulders; Empties: spent cartridges kept, EmptiesFade: seconds they lie.</summary>
+    /// BurnCool: seconds a burn takes to cool; Scorch, Smoulder: how dark a burn and how long it smoulders; Empties: spent cartridges kept, EmptiesFade: seconds they lie.
+    /// Light: how bright a bolt's light; Reach: how far each weapon's bolt lights (m); Cell: metres a square of the light grid; PerCell: most bolt lights a square; InAir: the nearest
+    /// bolts that glow in clear air; InVolume: bolt lights a step through smoke takes; Smoke: how much of a bolt behind thick smoke still shows; Flash: seconds a strike's flash lasts;
+    /// Muzzle: seconds the emitter's bloom lasts; SleeveHeat: seconds of a long burst before the sleeve glows; ScorchSize: a missed bolt's black mark on the ground (m).</summary>
     public sealed record BoltsLook(BoltColours? ByWeapon = null, float Core = 4, float Sheath = 1.5f, float Halo = 0.6f, int Most = 8192, int DrawnMost = 4096, int LightsMost = 24, float Air = 0.4f,
-        float NightAir = 1, float BurnCool = 3, float Scorch = 0.6f, float Smoulder = 4, int Empties = 512, float EmptiesFade = 60);
+        float NightAir = 1, float BurnCool = 3, float Scorch = 0.6f, float Smoulder = 4, int Empties = 512, float EmptiesFade = 60, float Light = 40, BoltReach? Reach = null, float Cell = 8,
+        int PerCell = 24, int InAir = 16, int InVolume = 8, float Smoke = 0.25f, float Flash = 0.08f, float Muzzle = 0.05f, float SleeveHeat = 6, float ScorchSize = 0.25f);
+    /// <summary>lasers W2: how far each weapon's bolt lights (m).</summary>
+    public sealed record BoltReach(float Rifle = 6, float Gun = 8, float Marksman = 5, float Shortgun = 4, float Pistol = 6);
     public sealed record BoltColours(float[]? Rifle = null, float[]? Pistol = null, float[]? Gun = null, float[]? Marksman = null, float[]? Shortgun = null);
 
     /// <summary>lasers W2 (B16 2.2): a laser weapon's bolt. Colour: a name in planet.json look.bolts; Speed (m/s), Length and Width (m) of the bolt drawn; Pierce: bodies it may go through after

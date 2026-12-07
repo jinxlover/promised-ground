@@ -27,5 +27,5 @@
   "salvo": { "_": "The Sower's rocket (Build 5, Z5 9): explosive kg, damage, armour it goes through, the fire it leaves (m, s, heat); its motor (m/s off the rack, m before it lights, m/s top, s burning, most s aloft) and back-blast (degrees, m, damage, fear)",
       "kg": 3, "damage": 600, "pen": 4, "fireR": 3, "vsBuildings": 2, "fireSeconds": 8, "fireHot": 40,
       "rocket": { "boost": 25, "coast": 2, "sustain": 115, "burn": 1.6, "maxSeconds": 16, "backCone": 50, "backHurt": 12, "backDamage": 60, "backFear": 15 } },
-  "boltsMost": 8192, "boltPierceAt": 1.5
+  "boltsMost": 8192, "boltPierceAt": 1.5, "boltFriendClear": 0.9
 }

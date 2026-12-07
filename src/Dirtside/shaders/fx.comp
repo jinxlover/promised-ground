@@ -128,7 +128,7 @@ Lit small(Event e, uint j)
     float seed = e.more.y, size = e.dir.w;
     vec3 at = e.at.xyz, d = e.dir.xyz;
     vec4 r = rnd(seed, j, 3u), r2 = rnd(seed, j, 4u);
-    int what = int(e.more.x + 0.5); // 0 shot, 1 shot with tracer, 2 earth struck, 3 metal struck, 4 shell struck, 5 back-blast wedge, 6 drifting motes
+    int what = int(e.more.x + 0.5); // 0 shot, 1 shot with tracer, 2 earth struck, 3 metal struck, 4 shell struck, 5 back-blast wedge, 6 drifting motes, 7 a laser's marks (v0.1.2)
     if (what <= 1)
     {
         float life = 0.035 + 0.012 * size;
@@ -209,6 +209,63 @@ Lit small(Event e, uint j)
         float a = (float(j) / 7.0 - 0.5) * radians(e.more.w); // more.w = launcher.rocket.backCone, degrees
         vec3 w = normalize(vec3(d.x, 0.0, d.z) + vec3(1e-4, 0.0, 0.0)), across = vec3(w.z, 0.0, -w.x), ray = w * cos(a) + across * sin(a);
         return glow(at + ray * size, at + ray * 0.6, 0.07, vec3(1.0, 0.08, 0.03), 7.0 * (1.0 - t / e.more.z), 1.0);
+    }
+    if (what == 7)
+    {
+        // v0.1.2 (lasers W2, B16 3.1, 3.3): a laser's marks, in the bolt's colour (tint). more.w: 0 the emitter's bloom as a bolt leaves (no smoke, no orange flash; a hot
+        // sleeve glows dull orange instead), 1 a strike on flesh (a spit of sparks back the way it came, a wisp from the hole), 2 on iron or a wall (a splash
+        // of sparks and a glowing pit that fades), 3 on the ground (a hiss of sparks, a puff, a glowing dot that cools), 4 a body killed by a bolt smoulders (a thin smoke rising
+        // for the whole life), 5 a hot sleeve steams. d = the way the bolt flew (or the muzzle's way; its length less one is how hot the sleeve is), size = how big.
+        int mode = int(e.more.w + 0.5);
+        vec3 c = e.tint.rgb;
+        float sleeve = clamp(length(d) - 1.0, 0.0, 1.0);
+        d = normalize(d + vec3(1e-5));
+        if (mode == 0)
+        {
+            float life = 0.05;
+            if (j > 1u || t >= life)
+                return none();
+            vec3 hot = mix(c, vec3(1.0, 0.36, 0.08), sleeve * 0.7);
+            return glow(at + d * (0.06 + 0.22 * size * (j == 0u ? 1.0 : 0.5)), at - d * 0.03, (j == 0u ? 0.05 : 0.11) * (0.6 + size), hot, (j == 0u ? 26.0 : 8.0) * (1.0 - t / life), 1.0);
+        }
+        vec3 back = normalize(reflect(normalize(d + vec3(1e-4)), vec3(0.0, 1.0, 0.0)) * vec3(0.5, 1.0, 0.5) + vec3(0.0, 0.5, 0.0));
+        if (mode == 4 || mode == 5)
+        {
+            // Smoulder: one thin grey thread at a time, eight over the life; steam: four quick white puffs.
+            float n = mode == 4 ? 8.0 : 4.0, each = e.more.z / n, u = t - each * float(j);
+            if (float(j) >= n || u < 0.0 || u > each * 2.5)
+                return none();
+            float s = u / (each * 2.5);
+            vec3 p = at + vec3((r.y - 0.5) * 0.3, 0.0, (r.z - 0.5) * 0.3) * size + vec3(0.0, (mode == 4 ? 0.6 : 1.4) * u, 0.0) + pc.b.xyz * 0.35 * u;
+            return puff(p, size * (mode == 4 ? 0.18 : 0.08) * (0.6 + 1.6 * s), mode == 4 ? vec3(0.16, 0.155, 0.15) : vec3(0.75, 0.75, 0.76), (mode == 4 ? 0.22 : 0.3) * smoothstep(0.0, 0.1, s) * (1.0 - s), r.w, s);
+        }
+        uint sparks = mode == 2 ? 7u : mode == 1 ? 5u : 4u;
+        if (j < sparks)
+        {
+            float life = (mode == 2 ? 0.2 : 0.12) + 0.2 * r.x * r.x;
+            if (t >= life)
+                return none();
+            vec3 v = normalize(back + (r.yzw - 0.5) * (mode == 1 ? 1.0 : 1.5)) * (mode == 2 ? 10.0 + 14.0 * r2.x : 5.0 + 8.0 * r2.x);
+            float heat = 1.0 - t / life;
+            return glow(at + fly(v, 2.2, vec3(0.0), t), at + fly(v, 2.2, vec3(0.0), max(t - 0.02, 0.0)), 0.016 + 0.01 * size, mix(c, vec3(1.0), 0.35 * heat), (mode == 2 ? 30.0 : 18.0) * heat, 1.0);
+        }
+        if (j == 7u && mode != 1 || j == 6u && mode == 1)
+        {
+            // The glowing pit or dot where it struck: the bolt's colour, then orange, then nothing.
+            float life = mode == 1 ? 0.6 : 1.1;
+            if (t >= life)
+                return none();
+            float cool = t / life;
+            return glow(at + d * 0.01, at - d * 0.01, 0.03 + 0.03 * size, mix(c, vec3(1.0, 0.3, 0.05), smoothstep(0.0, 0.4, cool)), 10.0 * (1.0 - cool) * (1.0 - cool), 1.0);
+        }
+        if (j == 5u && mode != 2 || j == 7u && mode == 1)
+        {
+            float s = t / 0.9;
+            if (s >= 1.0)
+                return none();
+            return puff(at + back * 0.3 * (1.0 - exp(-3.0 * t)) + vec3(0.0, 0.4 * t, 0.0) + pc.b.xyz * 0.4 * t, size * (0.06 + 0.22 * (1.0 - exp(-3.0 * t))), vec3(0.3, 0.29, 0.28), 0.25 * pow(1.0 - s, 1.5), r.w, s);
+        }
+        return none();
     }
     vec3 back = normalize(reflect(normalize(d + vec3(1e-4)), vec3(0.0, 1.0, 0.0)) * vec3(0.5, 1.0, 0.5) + vec3(0.0, 0.5, 0.0));
     if (what == 2)

@@ -135,6 +135,7 @@ public sealed class TrailPass : IParticleSource, IFrameLights
     private static void EmitShot(ShotFlight shot, float age, List<ParticlePass.DebrisGpu> into)
     {
         var w = shot.Weapon;
+        if (w.Laser) { EmitBolt(shot, age, into); return; } // v0.1.2 (lasers W2)
         var k = shot.Event.Seed;
         var flashLife = FlashLife(w);
         if (age < flashLife)
@@ -223,6 +224,33 @@ public sealed class TrailPass : IParticleSource, IFrameLights
         }
     }
 
+    /// <summary>v0.1.2 (lasers W2, B16 3.6): a laser's shot, as the game draws it: the emitter's short coloured bloom (no smoke, no orange flash), the bolt, a bar of its
+    /// weapon's colour its length long with a white-hot head, flying straight; where it strikes the ground, a spit of sparks in its colour and a wisp.</summary>
+    private static void EmitBolt(ShotFlight shot, float age, List<ParticlePass.DebrisGpu> into)
+    {
+        var w = shot.Weapon; var k = shot.Event.Seed; var c = w.TracerColour;
+        if (age < 0.05f) into.Add(Streak(shot.Muzzle + shot.Direction * (0.08f + 0.2f * (1 - age / 0.05f)), shot.Muzzle - shot.Direction * 0.02f, 0.06f, 0.03f, c, 40f * (1 - age / 0.05f)));
+        var (lit, gone) = shot.TraceAges; var length = MathF.Max(0.5f, w.BoltLength);
+        if (age >= lit && age <= gone + length / w.MuzzleSpeed)
+        {
+            var head = shot.PositionAt(MathF.Min(age, gone)); var tail = shot.PositionAt(Math.Clamp(age - length / w.MuzzleSpeed, lit, gone));
+            var width = w.Kind is "hmg" or "mg" ? 0.07f : 0.05f;
+            if (Vector3.DistanceSquared(head, tail) > 1e-4f) { into.Add(Streak(head, tail, width * 2.2f, width * 1.4f, c, 18f)); into.Add(Streak(head, tail, width * 0.7f, width * 0.4f, Vector3.Lerp(c, Vector3.One, 0.75f), 60f)); }
+        }
+        if (shot.Strikes && age >= shot.StrikeAge)
+        {
+            var t = age - shot.StrikeAge; var at = shot.StrikePoint;
+            for (var i = 0; i < 4 && t < 0.3f; i++)
+            {
+                var dir = Vector3.Normalize(new Vector3(Hash(k, 100 + i) - 0.5f, 0.5f + Hash(k, 110 + i), Hash(k, 120 + i) - 0.5f) - shot.Direction * 0.4f);
+                var v = 5f + 6f * Hash(k, 130 + i); var head = at + dir * v * t + new Vector3(0f, -0.5f * Dirtside.Sim.Planet.Gravity * t * t, 0f); var tail = at + dir * v * MathF.Max(t - 0.03f, 0f);
+                into.Add(Streak(head, tail, 0.025f, 0.01f, Vector3.Lerp(c, Vector3.One, 0.3f), 22f * (1f - t / 0.3f)));
+            }
+            if (t < 1.0f) into.Add(Streak(at + new Vector3(0, 0.01f, 0), at - new Vector3(0, 0.01f, 0), 0.05f, 0.05f, Vector3.Lerp(c, new Vector3(1f, 0.3f, 0.05f), MathF.Min(1, t * 2.5f)), 12f * (1 - t) * (1 - t)));
+            if (t < 0.9f) into.Add(Puff(at + new Vector3(0f, 0.15f + 0.4f * t, 0f) + GunSmokeWind * t, 0.12f + 0.25f * t, new Vector3(0.3f, 0.29f, 0.28f), 0.3f * (1 - t / 0.9f), Hash(k, 140)));
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------ shapes
 
     /// <summary>A soft lit puff (the snow-puff shape: lumpy ball, sun and sky lit, shadowed by smoke).</summary>
@@ -272,7 +300,7 @@ public sealed class TrailPass : IParticleSource, IFrameLights
             if (age >= life)
                 continue;
             var power = s.Weapon.Light * (1f - age / life);
-            lights.Add((power, s.Muzzle + s.Direction * 0.3f, s.Weapon.LightRadius, flash * power));
+            lights.Add((power, s.Muzzle + s.Direction * 0.3f, s.Weapon.LightRadius, (s.Weapon.Laser ? s.Weapon.TracerColour : flash) * power)); // v0.1.2: a laser lights in its colour
         }
         foreach (var trail in Trails)
         {

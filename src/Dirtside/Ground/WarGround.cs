@@ -24,6 +24,14 @@ public sealed class WarGround : ILivePart
     private static readonly string[] Names = ["dead_tree_a", "dead_tree_b", "dead_tree_d", "dead_tree_c", "debris_log", "debris_planks", "debris_crate", "debris_scrap", "sandbag_a", "sandbag_b", "wire_coil", "tank_trap", "debris_clods", "duckboard"];
     private const int Bush = 0, Stump = 3, Log = 4, Planks = 5, Crate = 6, Scrap = 7, Bag = 8, Wire = 10, Trap = 11, Clods = 12, Board = 13;
 
+    /// <summary>v0.1.2 (lasers W2, B16 3.5): the spent cartridges thrown into the dirt at each reload, never charged again: a fixed ring of look.bolts.empties, each lying
+    /// look.bolts.emptiesFade seconds, so they heap up in trenches and firing spots. Picture only. Where a bolt flies on into the ground it leaves a small black scorch
+    /// (look.bolts.scorchSize) when it gets there; many near each other turn the living ground to ash (the burnt map that is there).</summary>
+    private struct Empty { public double X, Z, At; public float Yaw, Lie, Y; }
+    private Empty[] _empties = []; private int _emptyNext, _emptyCount; private Model? _emptyModel; private readonly List<Matrix4x4> _emptyAt = new(2048); private bool _emptiesMoved; private double _emptiesDrawn;
+    private readonly (double X, double Z, float R, double Due)[] _scorch = new (double, double, float, double)[1024]; private int _scorchN;
+    private const byte RoleLauncher = 5, RoleCrew = 6, RoleHand = 14, RoleDriver = 15, RoleFlamer = 17;
+
     public string Name => "ground";
     public int Order => 10;
     public string? Summary => _earth is null ? null : $"{_things.Count} things lie about, {_trod.Count} trodden squares";
@@ -32,7 +40,8 @@ public sealed class WarGround : ILivePart
     {
         _c = c; _d = new Dice(c.Sim.Seed ^ 0x6A0D); _earth = (c.Sim as IEarthed)?.Earth; if (_earth is null || c.Sim is not Sim.Battle.BattleSim) { _earth = null; return; }
         var folder = System.IO.Path.Combine(AssetFolder.Find(), "models"); var spires = GroundDressing.TreeNames(folder) == GroundDressing.Spires; /* Build 5 (item 32): broken spire stumps for the dead trees once the spires are there */
-        _models = [.. Names.Select((n, i) => GlbLoader.Load(System.IO.Path.Combine(folder, (spires && i <= Stump ? "spire_stump" : n) + ".glb")))]; _at = [.. Names.Select(_ => new List<Matrix4x4>())]; if (c.Sim is IWar { AtWar: true }) return; Old(); Strew(); // in a war nobody was here before
+        _models = [.. Names.Select((n, i) => GlbLoader.Load(System.IO.Path.Combine(folder, (spires && i <= Stump ? "spire_stump" : n) + ".glb")))]; _at = [.. Names.Select(_ => new List<Matrix4x4>())];
+        _emptyModel = GlbLoader.Load(System.IO.Path.Combine(folder, "spent_cartridge.glb")); _empties = new Empty[Math.Clamp(Sim.Battle.BattleData.GameLook.Bolts?.Empties ?? 512, 0, 8192)]; // v0.1.2 (lasers W2) if (c.Sim is IWar { AtWar: true }) return; Old(); Strew(); // in a war nobody was here before
     }
 
     private float Bell() => _d.Unit() + _d.Unit() + _d.Unit() - 1.5f;
@@ -110,7 +119,10 @@ public sealed class WarGround : ILivePart
             // Build 5 (item 32): char stays under a lasting fire, and under what fell (a building's ruin fades, a wreck is cleared, the burnt ground stays). Nothing grows back.
             else if (h.Kind == HappeningKind.Fire) _earth.Scorch(h.X, h.Z, (h.Size > 0 ? h.Size : 2.6f) * 0.6f);
             else if (h.Kind == HappeningKind.Wrecked && !BugWork(c, h.What)) _earth.Scorch(h.X, h.Z, MathF.Max(1.5f, h.Size) * 0.8f); // v0.1.1 (A1 W7, track bugrules): a fallen bug work is charred by the rules only when flame killed it
+            else if (h.Kind == HappeningKind.Bolt && h.Other < 0 && (h.What & Sim.Battle.BattleSim.BoltLanded) == 0) Scorches(c, h); // v0.1.2 (lasers W2): a bolt into the ground
         }
+        Empties(c); // v0.1.2 (lasers W2)
+        for (var i = 0; i < _scorchN;) { if (_scorch[i].Due > c.TickTime) { i++; continue; } _earth.Scorch(_scorch[i].X, _scorch[i].Z, _scorch[i].R); _scorch[i] = _scorch[--_scorchN]; }
         // Feet: every body leaves a little wherever it goes; where many go the grass gives way in stages.
         var b = c.Sim.Bodies;
         for (var i = (int)(c.Sim.Tick % 12); i < b.Length; i += 12)
@@ -120,6 +132,29 @@ public sealed class WarGround : ILivePart
         for (var n = 0; n < 10 && _wear.TryDequeue(out var w); n++) _earth.Wear(w.X, w.Z, w.R, w.Amount);
         // Build 5 (item 32): a vehicle's wreck burns the ground under it once; clearing it later leaves the char.
         if (c.Sim.Tick % 20 == 0 && c.Sim is IWar { AtWar: true } war) { var n = war.CopyWrecks(_wrecks); for (var i = 0; i < n; i++) if (_wrecks[i].Number > _burntWreck) { _earth.Scorch(_wrecks[i].X, _wrecks[i].Z, 3.2f); _lastBurnt = Math.Max(_lastBurnt, _wrecks[i].Number); } _burntWreck = _lastBurnt; }
+    }
+
+    /// <summary>v0.1.2 (lasers W2): a bolt that flies on to the ground (not into a wall: its end is near the ground there) scorches it when it gets there.</summary>
+    private void Scorches(LiveContext c, in Happening h)
+    {
+        if (_scorchN >= _scorch.Length || h.From.LengthSquared() < 1e-4f) return; var look = Sim.Battle.BattleData.GameLook.Bolts; var r = look?.ScorchSize ?? 0.25f; if (r <= 0) return;
+        var way = Vector3.Normalize(h.From); var end = MathF.Max(0.5f, h.Size); if (end < h.From.Length() - 0.75f) return; double x = h.X + way.X * end, z = h.Z + way.Z * end;
+        var speed = c.Sim is Sim.Battle.IChanging { Data: var d } ? (Effects.FxBolts.WeaponOf(h.What) switch { Effects.FxBolts.Gun => d.Gun.Bolt, Effects.FxBolts.Marksman => d.Marksman.Bolt, Effects.FxBolts.Shortgun => d.Shortgun.Bolt, _ => d.Rifle.Bolt })?.Speed ?? 220 : 220;
+        _scorch[_scorchN++] = (x, z, r, c.TickTime + h.At / ISimView.TicksPerSecond + end / MathF.Max(1, speed));
+    }
+
+    /// <summary>v0.1.2 (lasers W2): each laser man who starts to reload throws his spent cartridge down beside him; the old ones go after look.bolts.emptiesFade seconds.</summary>
+    private void Empties(LiveContext c)
+    {
+        if (_empties.Length == 0 || _emptyModel is null) return; var now = c.TickTime;
+        foreach (ref readonly var b in c.Sim.Bodies)
+        {
+            if (b.Side != Side.Humans || b.Act != Act.Reload || b.ActTime > 1f / ISimView.TicksPerSecond || b.Within >= 0 || b.Carrier >= 0 || b.Role is RoleLauncher or RoleCrew or RoleHand or RoleDriver or RoleFlamer) continue;
+            float s = MathF.Sin(b.Yaw), co = MathF.Cos(b.Yaw); var side = 0.35f + 0.3f * _d.Unit(); var ahead = _d.Range(-0.2f, 0.4f);
+            _empties[_emptyNext] = new Empty { X = b.X + co * side + s * ahead, Z = b.Z - s * side + co * ahead, At = now, Yaw = _d.Range(0, MathF.Tau), Lie = _d.Range(-0.4f, 0.4f), Y = b.Lift };
+            _emptyNext = (_emptyNext + 1) % _empties.Length; _emptyCount = Math.Min(_empties.Length, _emptyCount + 1); _emptiesMoved = true;
+        }
+        if (_emptyCount > 0 && now - _emptiesDrawn > 5) _emptiesMoved = true; // the old ones go
     }
 
     /// <summary>v0.1.1 (track bugrules): the side of each building kind, read once.</summary>
@@ -151,6 +186,7 @@ public sealed class WarGround : ILivePart
 
     public void Frame(LiveContext c)
     {
+        DrawEmpties(c);
         if (_earth is null || !_moved && _ox == c.OriginX && _oz == c.OriginZ || _since < 30 && _ox == c.OriginX && _oz == c.OriginZ) return; _moved = false; _since = 0; (_ox, _oz) = (c.OriginX, c.OriginZ); foreach (var l in _at) l.Clear();
         foreach (var t in _things)
         {
@@ -170,6 +206,19 @@ public sealed class WarGround : ILivePart
             }
         }
         for (var i = 0; i < _models.Length; i++) c.Meshes.Draw(_models[i], CollectionsMarshal.AsSpan(_at[i]), fadeNearCamera: i < Stump);
+    }
+
+    /// <summary>v0.1.2 (lasers W2): the spent cartridges as they lie (at most twice a second, when one was thrown, the old ones went or the picture moved).</summary>
+    private void DrawEmpties(LiveContext c)
+    {
+        if (_emptyModel is null || !_emptiesMoved && _ox == c.OriginX && _oz == c.OriginZ || c.TickTime - _emptiesDrawn < 0.5 && _ox == c.OriginX && _oz == c.OriginZ) return;
+        _emptiesMoved = false; _emptiesDrawn = c.TickTime; _emptyAt.Clear(); var fade = Sim.Battle.BattleData.GameLook.Bolts?.EmptiesFade ?? 60;
+        for (var i = 0; i < _emptyCount; i++)
+        {
+            ref var e = ref _empties[i]; if (c.TickTime - e.At > fade) continue; var y = c.Sim.Ground(e.X, e.Z) + MathF.Max(0, e.Y) + 0.018f; // the cartridge lies on its broad side (spent_cartridge.glb stands upright)
+            _emptyAt.Add(Matrix4x4.CreateRotationX(MathF.PI / 2 + e.Lie * 0.15f) * Matrix4x4.CreateRotationY(e.Yaw) * Matrix4x4.CreateTranslation((float)(e.X - c.OriginX), y, (float)(e.Z - c.OriginZ)));
+        }
+        c.Meshes.Draw(_emptyModel, CollectionsMarshal.AsSpan(_emptyAt));
     }
 
     public void Dispose() { }

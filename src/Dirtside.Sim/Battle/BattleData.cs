@@ -97,7 +97,7 @@ public sealed partial class BattleData
             Population = Or<PopulationData>(r, "war.json", "population"), Carry = Or<LabourCarryData>(r, "war.json", "carry"), Guns = Or<GunsData>(r, "war.json", "guns"), Night = Or<NightData>(r, "war.json", "night"),
             Light = Or<LightData>(r, "war.json", "light"), Wire = Or<WireData>(r, "war.json", "wire"), Traps = Or<TrapsData>(r, "war.json", "traps"), Defences = Or<DefencesData>(r, "war.json", "defences"),
             Clear = Or<ClearData>(r, "war.json", "clear"), Transport = Or<TransportData>(r, "war.json", "transport"),
-            BoltsMost = Or<int>(w, "weapons.json", "boltsMost"), BoltPierceAt = Or<float>(w, "weapons.json", "boltPierceAt"),
+            BoltsMost = Or<int>(w, "weapons.json", "boltsMost"), BoltPierceAt = Or<float>(w, "weapons.json", "boltPierceAt"), BoltFriendClear = Or<float>(w, "weapons.json", "boltFriendClear"),
             Kills = Get<KillsData>(read("kills.json"), "kills"), Drive = Get<DriveData>(read("drive.json"), "drive"), Stacks = Get<StacksData>(read("stacks.json"), "stacks"), Items = Get<ItemsData>(read("items.json"), "items"),
             Armour = Get<ArmourData>(read("armour.json"), "armour"),
         };

@@ -52,7 +52,7 @@
    0.0
   ],
   "gunner_seat": 4,
-  "_": "A machine gun on a pintle at the back rail's middle, looking back. at: its muzzle; pivot: where it turns on the post. Fixed to the hull mesh (the model does not turn it). The back row's middle rider (deck.seats[4]) works it."
+  "_": "v0.1.2: a laser machine gun (cooling sleeve, emitter, a cartridge drum and its power lead) on a pintle at the back rail's middle, looking back. at: its muzzle; pivot: where it turns on the post. Fixed to the hull mesh (the model does not turn it). The back row's middle rider (deck.seats[4]) works it."
  },
  "belt": {
   "piece": "ox_hull",
@@ -63,9 +63,9 @@
    0.898,
    0.98
   ],
-  "period_v": 0.048,
-  "rounds_seen": 19,
-  "_": "The rail gun's ammo belt: its own mesh node 'belt' under LOD0 in ox_hull.glb (hull frame; its triangles are also in LOD0's merged mesh). In the game's UVs (v down) every belt vertex lies in uv_rect: u across the rounds, v along the belt: the box end at low v (uv_rect's v0 + period_v), the gun end at uv_rect's v1. The texture in uv_rect repeats every period_v and holds one round more than the belt shows. To feed, sample at v - period_v * fract(rounds fed so far) (any vertex whose UV is inside uv_rect): the rounds then move from the box into the gun, one period per round fired. LOD1 has no belt."
+  "period_v": 0.053333,
+  "rounds_seen": 17,
+  "_": "The rail gun's power lead (v0.1.2; it was the ammo belt): its own mesh node 'belt' under LOD0 in ox_hull.glb (hull frame; its triangles are also in LOD0's merged mesh). In the game's UVs (v down) every belt vertex lies in uv_rect: u across the rounds, v along the belt: the box end at low v (uv_rect's v0 + period_v), the gun end at uv_rect's v1. The texture in uv_rect repeats every period_v and holds one round more than the belt shows. To feed, sample at v - period_v * fract(rounds fed so far) (any vertex whose UV is inside uv_rect): the rounds then move from the box into the gun, one period per round fired. LOD1 has no belt."
  },
  "exhaust": [
   [

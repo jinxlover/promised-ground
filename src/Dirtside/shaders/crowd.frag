@@ -22,6 +22,8 @@ layout(location = 7) flat in uvec2 lookAge;
 layout(location = 8) flat in vec3 shift;
 layout(location = 9) flat in int scheme;
 layout(location = 10) in vec4 glowDots; // v0.1.2 bugart: weight, spacing, share, seed
+layout(location = 11) in float burnt;   // v0.1.2 (lasers W2): on a part a bolt burnt
+layout(location = 12) flat in uint burnLook; // weapon (bits 0-2), how cooled 0..63 (3-8), charred (9)
 
 layout(location = 0) out vec4 outColour;
 
@@ -200,6 +202,21 @@ void main()
         metallic = mix(metallic, mix(mix(frame.lookJuice.w, frame.lookJuiceDry.w, old), 0.0, humanBlood), blood);
         wet = max(wet, blood); juiceWound = blood * (1.0 - humanBlood);
     }
+    // v0.1.2 (lasers W2, B16 3.4): where a bolt struck, the part is charred black (look.bolts.scorch; all black on a body a bolt killed) with ember cracks that glow in the
+    // bolt's colour, then orange, then go out over look.bolts.burnCool.
+    vec3 ember = vec3(0.0);
+    if (burnt > 0.02)
+    {
+        float cool = float((burnLook >> 3) & 63u) / 63.0, charred = (burnLook & 512u) != 0u ? 1.0 : 0.0;
+        float cracks = smoothstep(0.62, 0.74, noise3(at * 9.0 + 13.0)) * (0.5 + 0.5 * noise3(at * 23.0 + 3.0));
+        float scorched = clamp(burnt * mix(boltAir.y, 1.0, charred) * (0.55 + 0.45 * noise3(at * 4.0 + 7.0)), 0.0, 1.0);
+        albedo = mix(albedo, vec3(0.022, 0.019, 0.017), scorched);
+        roughness = mix(roughness, 0.95, scorched);
+        metallic *= 1.0 - scorched;
+        wet *= 1.0 - scorched;
+        vec3 bolt = boltColour[min(burnLook & 7u, 4u)].rgb;
+        ember = mix(bolt * 5.0, vec3(1.0, 0.28, 0.05) * 2.5, smoothstep(0.08, 0.45, cool)) * (1.0 - smoothstep(0.55, 1.0, cool)) * cracks * burnt;
+    }
     // Within seconds the dead are dull, dark and dusty: what still shines and shows colour is alive. (The wet open places keep theirs longest.)
     float top = smoothstep(0.15, 0.85, n0.y);
     float bleach = (flags & 24) == 8 ? 1.0 : 0.0, man = (flags & 8) != 0 ? 1.0 : 0.0, dead = lookAge.y > 0u ? 1.0 : 0.0; // mixed, not branched: from branches the compiler made a choice between vectors that spirv-val refuses
@@ -233,5 +250,6 @@ void main()
     if (mood.w > 0.0)
         lit += pc.glow.rgb * mood.w * (1.0 - shell) * mix(1.0, 0.15, colour.b) * (0.6 + 0.8 * broad);
     lit += bugDots(size);
+    lit += ember; // light of its own: the burns' ember cracks
     outColour = vec4(lit, 1.0);
 }

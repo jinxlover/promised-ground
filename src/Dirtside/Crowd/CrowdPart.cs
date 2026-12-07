@@ -22,6 +22,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public int Id; public long Seen; public ushort Kind; public Act Act; public bool Fresh, Hold, Drawn, Torn, High, Shown; public byte Clip, OldClip, Look, Seat; public ushort Lost; public Cargo Load;
         /// <summary>Build 4 (critic 3.5): Lost is wounds and gore (what Sag, Shreds and Fallen read); Stowed is put away (the rifle while digging or carrying a tube). The picture hides both; a stowed rifle is never a wound.</summary>
         public ushort Stowed;
+        /// <summary>v0.1.2 (lasers W2, B16 3.4): the parts (0..11) laser bolts have burnt, when the last burn was made and by which weapon (FxBolts: its colour), and whether a bolt killed
+        /// it (the burns go black and it smoulders). Picture only.</summary>
+        public ushort Burnt; public double BurnAt; public byte BurnWeapon; public bool Charred;
         /// <summary>v0.1.2 (B11): his pose last tick, and the move between stances he is playing (its clip, seconds left).</summary>
         public byte PoseWas, BetweenClip, BetweenNext; public float BetweenLeft; // BetweenNext: the clip after it plus one (0: none), for stand to prone and back
         /// <summary>Slot of what this one rides, or -1.</summary>
@@ -274,7 +277,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         foreach (ref readonly var h in c.Sim.Happenings)
         {
             if (h.Kind == HappeningKind.Shot && h.What == 2) { if (Find(h.Body) is >= 0 and var r) _slots[r].RocketAt = c.TickTime; continue; } // Build 4: a rocket left his tube
-            if (h.Kind == HappeningKind.Death && Find(h.Body) is >= 0 and var d) _slots[d].TornBy = h.Size; // Build 4: how torn, so how many limbs a dead bug sheds
+            if (h.Kind == HappeningKind.Death && Find(h.Body) is >= 0 and var d) { _slots[d].TornBy = h.Size; if (h.What == Sim.Battle.BattleSim.ByBolt) _slots[d].Charred = true; } // Build 4: how torn, so how many limbs a dead bug sheds; v0.1.2: a bolt's dead are charred
+            if (h.Kind == HappeningKind.Bolt && (h.What & Sim.Battle.BattleSim.BoltLanded) != 0 && Find(h.Body) is >= 0 and var bt) Burn(ref _slots[bt], h, c.TickTime); // v0.1.2 (lasers W2): a burn where it struck
             if (h.Kind == HappeningKind.Ground) { if (_stirredCount < _stirred.Length) _stirred[_stirredCount++] = (h.X, h.Z, h.Size * 2 + 1); }
             else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s && Bug(s)) _slots[s].Torn = true; // a man torn by a blast loses limbs (the rules' PartsLost), he is never taken away
             else if (h.Kind == HappeningKind.Thrown && Find(h.Body) is >= 0 and var t) Landed(ref _slots[t], h);
@@ -764,8 +768,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var body = new CrowdPass.Body
         {
             Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = (uint)(s.Lost | s.Stowed) | (legs ? (uint)(_headBits[s.Kind] | (_heldView.HeldKind(s.Kind, out _) >= 0 ? _armBits[s.Kind] : 0)) : 0), Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), Glow = (uint)(work * 255) | Sunk(in s, kind),
-            Age = (uint)Math.Min(255, s.DeadFor * 8),
+            Age = (uint)Math.Min(255, s.DeadFor * 8) | BurnLook(in s), // v0.1.2 (lasers W2): the burns' weapon, how cooled, charred (crowd.vert)
         };
+        if (s.Burnt != 0) body.Lost |= (uint)(s.Burnt & 0xFFF) << 16; // v0.1.2: the burnt parts, beside the lost ones
         if (_pieceOf[s.Kind] >= 0) Pieces(ref s, ref body); // Build 4: the Ox's turret, gun and belt (CrowdPieces.cs)
         if ((s.Kind == _sower || s.Kind == _sowerDamaged && _sowerDamaged >= 0) && s.Act != Act.Dead) SowerParts(in s, in body); // Build 5: the Sower's rods and legs
         s.Shown = _pass.Place(i, legs && _legsOf[s.Kind] >= 0 ? _legsOf[s.Kind] : s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && !(kind.Human && CarryGood(in s, kind, in body)) && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body); // v0.1.2 (economy W1): goods by their own models
@@ -952,6 +957,28 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private int Find(int id) { for (var h = Home(id); ; h = h + 1 & _tableMask) { var s = _table[h]; if (s < 0) return -1; if (_slots[s].Id == id) return s; } }
 
     private void Enter(int slot) { var h = Home(_slots[slot].Id); while (_table[h] >= 0) h = h + 1 & _tableMask; _table[h] = slot; }
+
+    /// <summary>v0.1.2 (lasers W2, B16 3.4): a bolt struck this body: the part it struck is burnt (a man's hit names no part: his chest), and the burn starts to cool now.</summary>
+    private void Burn(ref Slot s, in Happening h, double now)
+    {
+        var part = h.Size < 12 ? (int)h.Size : BurnPart(s.Kind); if (part < 0 || part >= 12) return;
+        s.Burnt |= (ushort)(1 << part); s.BurnAt = now; s.BurnWeapon = (byte)Effects.FxBolts.WeaponOf(h.What);
+    }
+    private int[] _burnPart = [];
+    /// <summary>The part a burn on a man goes on when the rules don't say: his chest or body, by the model's part names.</summary>
+    private int BurnPart(int kind)
+    {
+        if (_burnPart.Length != _kinds.Length) { _burnPart = new int[_kinds.Length]; Array.Fill(_burnPart, int.MinValue); }
+        if (_burnPart[kind] == int.MinValue) { var names = _kinds[kind].PartNames; var at = -1; foreach (var want in (string[])["chest", "torso", "body", "spine", "trunk"]) { at = Array.FindIndex(names, n => n.Contains(want, StringComparison.OrdinalIgnoreCase)); if (at >= 0) break; } _burnPart[kind] = at >= 0 ? at : names.Length > 0 ? 0 : -1; }
+        return _burnPart[kind];
+    }
+    /// <summary>v0.1.2 (lasers W2): the burn bits of the instance's Age (above its eighths dead): bits 8-10 the weapon, 11-16 how cooled (0 fresh .. 63 cold, over look.bolts.burnCool),
+    /// 17 charred (a bolt killed it).</summary>
+    private uint BurnLook(in Slot s)
+    {
+        if (s.Burnt == 0) return 0; var cool = Sim.Battle.BattleData.GameLook.Bolts?.BurnCool ?? 3; var c = (uint)Math.Clamp((int)((_tickTime - s.BurnAt) / MathF.Max(0.1f, cool) * 63), 0, 63);
+        return (uint)(s.BurnWeapon & 7) << 8 | c << 11 | (s.Charred ? 1u << 17 : 0);
+    }
 
     private int Add(int id)
     {

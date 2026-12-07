@@ -159,6 +159,8 @@ public sealed class FrameRenderer : IDisposable
     public List<IOpaquePass> Opaque { get; } = [];
     /// <summary>Moving things (also in <see cref="Casters"/> for shadows): their prepass writes depth and velocity.</summary>
     public List<IMovingPass> Moving { get; } = [];
+    /// <summary>v0.1.2 (lasers W2): the post pass, for what is drawn after TAA (<see cref="PostPass.Bolts"/>).</summary>
+    public PostPass Post => _post;
     /// <summary>Explosions and smoke, drawn after the opaque scene and before <see cref="Particles"/>.</summary>
     public IVolumeEffect? Volumes { get; set; }
     /// <summary>Debris, sparks and snow, after the volumes and before TAA (see <see cref="IParticleEffect"/>).</summary>
