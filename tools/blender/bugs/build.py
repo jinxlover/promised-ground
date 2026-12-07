@@ -66,5 +66,6 @@ def main():
     for n, im in (("Diffuse", Dif), ("nor_gl", Nor), ("arm", Arm)): Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8)).save(os.path.join(d, n + ".png"))
     lods = [assemble(comps, rig, atlas, size, k) for k in range(3)]; write_glb(os.path.join(ROOT, "assets", "models", B.name + ".glb"), lods, "own.body", rig)
     if hasattr(B, "finish"): B.finish(atlas, size, ROOT)
+    import extras; extras.run(B.name)                                         # v0.1.2 bugart: the night glow dots and the kill sockets
     print("triangles", [len(l["tri"]) for l in lods], f"size {np.ptp(lods[0]['P'], axis=0).round(2)}  {time.time() - t0:.0f} s")
 main()

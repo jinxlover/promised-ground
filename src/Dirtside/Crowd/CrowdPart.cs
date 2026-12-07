@@ -684,6 +684,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         _blend = c.Blend; _still = c.Time == c.PreviousTime; _originStep = new Vector3((float)(_oldOriginX - c.OriginX), 0, (float)(_oldOriginZ - c.OriginZ)); _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ;
         if (c.Time != _lastTime || !_still || _originStep != default) _pass.ShadowVersion++; _lastTime = c.Time;
+        _pass.BugGlow = BugGlow.Of(c); // v0.1.2 bugart: the bugs' night glow dots
     }
 
     /// <summary>Called by the pass once it knows the camera and the sun's cascades.</summary>

@@ -15,6 +15,20 @@ def lerp(a, b, t): return a + (b - a) * t[..., None]
 def st(P, x, y, z, s): return np.stack([P[..., 0] * x, P[..., 1] * y, P[..., 2] * z], -1).astype(F) / F(s)
 def flow(at, along, round_, seed, s): return np.stack([at["fv"] * along / s, at["fu"] * round_ / s, np.full_like(at["fv"], seed * 7.7)], -1).astype(F)
 
+PASTE, SACK = C(.30, .29, .27), C(.22, .185, .14)
+EMBER, EMBER2 = C(.21, .070, .028), C(.12, .032, .014)              # v0.1.2 bugart: the Flame bug's resin belly                 # v0.1.2 bugart: the Builder bug's paste, dried grey, and its throat's fill
+def paste(m, q, at, n):
+    """Crusts of dried paste (attribute "paste": how much), thickest towards the far end and on the face it works with. Adds m["paste"], returns height."""
+    k = at["paste"] * np.clip(ss(.10, .55, fbm(q * 13, 3, 91) + .40 * at.get("a", at.get("t", .5)) + .25 * at.get("under", 0) + .15 * n), 0, 1); m["paste"] = k
+    return k * (.0030 + .0035 * ss(.2, .8, fbm(q * 42, 3, 92)))
+def pasted(c, r, m, n2):
+    k = m["paste"]; one = np.ones_like(k); g = PASTE * (1 + .30 * n2 - .25 * ss(.3, .9, k))[..., None]; return lerp(c, g * one[..., None], k * .95), mix(r, .88, k)
+
+def sooted(c, r, how, q, at):
+    """Black soot, thickest at the front and underneath (attribute "soot": how much)."""
+    k = np.clip(how * ss(-.4, .5, fbm(q * 6, 3, 98) + .5 * (1 - np.asarray(at.get("a", at.get("t", .5)))) + .3 * np.asarray(at.get("under", 0))), 0, 1)
+    return lerp(c, SOOT * .5 * np.ones_like(k)[..., None], k * .85), mix(r, .9, k)
+
 def relief(kind, P, at, S):
     P = P.astype(F); q = P / F(S); m = {}
     if kind == "plate":
@@ -33,6 +47,7 @@ def relief(kind, P, at, S):
         go = ridged(np.stack([at['fu'] * 3.1 / S + n * .5, at['fv'] * 1.3 / S + n2 * .1, np.full_like(d, 4.)], -1), 1, 71); gouge = ss(.972, .998, go) * ss(.10, .30, noise(q * 3.5, 72)); m['gouge'] = gouge
         h = -.0055 * gouge + .0030 * n + .0007 * n2 + .0007 * grow + .0011 * ribs + .0030 * ss(.0, .35, edge) - .0055 * chip + .0065 * m['dent'] - .0022 * pit - .0012 * m["scr"] - .0038 * crack + m["mud"] * (.0016 + .0022 * crust)
         rough_in = at["under"] * (.0035 * ridged(flow(at, 5, 26, 5, S), 2, 41)); h = h * (1 - .5 * at["under"]) + rough_in
+        if "paste" in at: h = h + paste(m, q, at, n)
         return h * S, m
     if kind in ("horn", "head"):
         n = fbm(q * 14, 4, 1); n2 = fbm(q * 60, 3, 2)
@@ -42,7 +57,7 @@ def relief(kind, P, at, S):
         mud = ss(.05, .45, fbm(q * 9, 4, 31) + (ss(.30, .0, P[..., 2] / S) * .75 if at.get("ground", True) else 0)); m["mud"] = mud; crust = fbm(q * 70, 3, 33); m["crust"] = crust
         wart = ss(.45, .12, cells(q * 46, 17)[0]) * ss(.0, .3, noise(q * 8, 18)); m["wart"] = wart
         k = 1.0 if kind == "horn" else 1.2
-        sut = at.get('suture', 0); return (-.0045 * sut + .0018 * n + .0005 * n2 + .0012 * fib - .0016 * pit - .0009 * scr + .0013 * wart + mud * (.0008 + .0013 * crust)) * S * k, m
+        sut = at.get('suture', 0); pz = paste(m, q, at, n) if "paste" in at else 0; return (pz - .0045 * sut + .0018 * n + .0005 * n2 + .0012 * fib - .0016 * pit - .0009 * scr + .0013 * wart + mud * (.0008 + .0013 * crust)) * S * k, m
     if kind == "bone":
         n = fbm(q * 20, 4, 1); fib = fbm(flow(at, 6, 75, 3, S) + n[..., None] * .4, 3, 6); m["fib"] = fib
         p1, _ = cells(q * 70, 7); pit = ss(.30, .1, p1) * ss(.0, .3, noise(q * 13, 8)); m["pit"] = pit
@@ -61,6 +76,7 @@ def relief(kind, P, at, S):
         if "slit" in at:
             sl = at["slit"]; m["slit"] = sl; m["lip"] = at["lip"]; h = h * (1 - .75 * np.clip(sl + at["lip"], 0, 1)) + .011 * at["lip"] - .020 * sl
         if "sclerite" in at: k = at["sclerite"]; k = ss(.35, .6, k + w2 * .35); m["scl"] = k; h = mix(h, .009 + .0012 * fbm(q * 40, 3, 4), k)
+        if "sac" in at: m["sac"] = np.full_like(w, at["sac"]); h = h * (1 - .8 * at["sac"]) + at["sac"] * .0015 * w2        # stretched thin and smooth
         return h * S, m
     if kind == "gore":
         w = fbm(q * 9, 4, 1); s = ridged(q * 22 + w[..., None] * 1.5, 3, 4); b = ss(.6, .12, cells(q * 19 + w[..., None] * .6, 9)[0]); m.update(strand=s, blob=b, w=w)
@@ -87,6 +103,8 @@ def colour(kind, P, at, m, S, cv, ao):
         c = lerp(c, dirt, mud * .86); u = at["under"]
         inner = lerp(DEEP * 1.6 * one[..., None], C(.20, .075, .060) * one[..., None], ss(-.3, .5, fbm(flow(at, 4, 25, 5, S), 3, 41))); c = lerp(c, inner, ss(.3, .9, u) * ss(.02, .10, at["rim"] / S + n2 * .02))
         r = .44 + .10 * n2 + .13 * streak - .06 * wear; r = mix(r, .62, e); r = mix(r, .50, m["scr"]); r = mix(r, .93, mud); r = mix(r, .38, ss(.3, .9, u))
+        if "paste" in m: c, r = pasted(c, r, m, n2)
+        if "soot" in at: c, r = sooted(c, r, at["soot"], q, at)
         return c, r, np.clip((1 - e * .80) * (1 - mud * .35) * (1 - ss(.3, .9, u) * ss(.02, .10, at["rim"] / S)), 0, 1)
     if kind in ("horn", "head"):
         n = fbm(q * 8, 4, 51); n2 = fbm(q * 40, 3, 52); red = at.get("red", .25)
@@ -96,6 +114,8 @@ def colour(kind, P, at, m, S, cv, ao):
         c = lerp(c, lerp(BONE2 * one[..., None], BONE * one[..., None], ss(-.3, .3, n2)), tip); c = lerp(c, BONE2 * 1.15 * one[..., None], np.clip(ss(.25, .9, wear) * .75 + m["scr"] * .6 + m["wart"] * .18, 0, 1))
         c = lerp(c, SOOT * .5 * one[..., None], np.clip(m["pit"] * .7 + pit_ * .6 + at.get('suture', 0) * .8, 0, 1)); mud = np.clip(m["mud"] * ss(-.5, .2, m["crust"] + m["mud"] * .4) * .8 + occ * .45, 0, 1)
         c = lerp(c, lerp(EARTH * one[..., None], DUST * one[..., None], ss(-.2, .5, m["crust"]) * .6), mud * .85); r = mix(.46 + .1 * n2 + .12 * m["fib"], .93, mud); r = mix(r, .55, tip)
+        if "paste" in m: c, r = pasted(c, r, m, n2)
+        if "soot" in at: c, r = sooted(c, r, at["soot"], q, at)
         return c, r, np.clip((1 - tip * .7) * (1 - mud * .3) * (1 - np.clip(red * .5, 0, 1)), 0, 1)
     if kind == "bone":
         n = fbm(q * 11, 4, 51); t = np.clip(at.get("pale", at["t"]) + n * .20 + m["fib"] * .06, 0, 1); c = lerp(HORN2 * .8 * one[..., None], HORN * one[..., None], ss(.0, .45, t)); c = lerp(c, BONE2 * one[..., None], ss(.42, .8, t)); c = lerp(c, BONE * one[..., None], ss(.75, 1.05, t))
@@ -113,8 +133,54 @@ def colour(kind, P, at, m, S, cv, ao):
         if "scl" in m:
             h = lerp(HORN2 * 1.1 * one[..., None], HORN * 1.15 * one[..., None], ss(-.3, .4, n)) * (1 + .4 * fbm(q * 45, 3, 4))[..., None]; h = lerp(h, EARTH * one[..., None], ss(-.1, .4, n) * .6); c = lerp(c, h, m["scl"]); r = mix(r, .62, m["scl"]); mask = m["scl"] * .7
         d = ss(.15, .5, fbm(q * 10, 4, 60)) * (.22 if kind == "flesh" else 0); c = lerp(c, EARTH * .8 * one[..., None], d); r = mix(r, .75, d)
+        if "ember" in at:                                      # the Flame bug's belly: stretched thin over resin and heat, amber-red where it is thinnest
+            k = at["ember"] * ss(-.2, .6, fbm(q * 5, 3, 96) + .4 * (m.get("band", ss(-.3, .5, n)) if "band" in m else 0)); hot = lerp(EMBER * one[..., None], EMBER2 * one[..., None], ss(-.3, .6, fbm(q * 14, 3, 97)))
+            c = lerp(c, hot, k * .75); r = mix(r, .22, k)
+        if "sac" in m:                                         # the Builder's throat: a thin wet skin, and the grey-brown paste inside showing through it
+            k = m["sac"]; inside = lerp(SACK * one[..., None], PASTE * .55 * one[..., None], ss(-.3, .5, fbm(q * 7, 3, 93))) * (1 + .25 * fbm(q * 24, 3, 94))[..., None]
+            veins = ss(.93, .99, ridged(q * 9, 2, 95)); inside = lerp(inside, VIOLET * .8 * one[..., None], veins * .6); c = lerp(c, inside, k * .9); r = mix(r, .16, k); mask = mix(mask, .35, k)
         return c, r, mask
     if kind == "joint":
         c = lerp(DEEP * one[..., None], WINE * .55 * one[..., None], ss(.2, 1, m["ring"] * .6 + m["strand"] * .4)); c = lerp(c, PINK * .6 * one[..., None], ss(.8, 1, m["strand"]) * .25 + wear * .15); c = lerp(c, DEEP * one[..., None], np.clip(pit_ + occ * .8, 0, 1)); return c, .33 + .2 * (1 - m["ring"]), np.zeros_like(one)
     if kind == "eye":
         d = at.get("pole", at["t"]); c = lerp(C(.006, .004, .005) * one[..., None], C(.05, .012, .010) * one[..., None], ss(.35, .9, np.abs(noise(q * 60, 3)))); return c, .07 * one, np.zeros_like(one)
+
+# ---------------------------------------------------------------- night glow (v0.1.2 bugart)
+# Faint pale dots, like glow-in-the-dark stars on a ceiling (B4 section 3). Never in the paint masks (B4 critic 4): a weight per vertex, written
+# into the body file as the glTF attribute _GLOW (extras.py), four bytes: x how much this place glows, y the dots' spacing (0..1 = 0..0.4 m in the
+# body's own size), z the share of places that carry a dot, w the kind's seed. crowd.frag draws the dots; the colour and the night are the game's.
+# Each kind its own pattern: which parts glow, how close the dots, how many, and a stripe or ring of its own.
+#   parts: main joint name prefix -> weight (first match wins, "" = anything); shell: weight kept on hard shell (1) or soft parts (soft);
+#   top: only surfaces facing up glow (dots on the back, as one sees them from above); band: a stripe of its own (along/across/ring), or None.
+GLOW = {
+    "bug_hurrier":   dict(spacing=.045, share=.30, seed=.11, soft=.45, top=.25, parts=[("plate", 1.0), ("arm_", .75), ("head", .55), ("leg", .30), ("", .40)], band=("along", .10)),
+    "bug_shoveller": dict(spacing=.060, share=.34, seed=.23, soft=.30, top=-.2, parts=[("arm_", 1.0), ("plate", .55), ("head", .45), ("leg", .25), ("", .30)], band=("rim", .0)),
+    "bug_bier":      dict(spacing=.050, share=.24, seed=.37, soft=.35, top=.15, parts=[("plate", 1.0), ("head", .70), ("arm_", .50), ("leg", .35), ("", .35)], band=("across", .0)),
+    "bug_beadle":    dict(spacing=.040, share=.46, seed=.41, soft=.40, top=-.2, parts=[("head", 1.0), ("feel", .9), ("plate", .45), ("leg", .25), ("", .30)], band=None),
+    "bug_censer":    dict(spacing=.050, share=.30, seed=.53, soft=1.0, top=-.2, parts=[("abd", 1.0), ("plate", .50), ("head", .40), ("leg", .25), ("", .30)], band=None),
+    "bug_porter":    dict(spacing=.042, share=.30, seed=.61, soft=.40, top=-.2, parts=[("basket", 1.0), ("plate", .45), ("head", .40), ("leg", .25), ("", .30)], band=None),
+    "bug_biter":     dict(spacing=.040, share=.34, seed=.67, soft=.40, top=.10, parts=[("jaw", 1.0), ("head", .70), ("plate", .55), ("leg", .25), ("", .30)], band=("along", .08)),
+    "bug_mason":     dict(spacing=.044, share=.32, seed=.73, soft=1.0, top=-.2, parts=[("arm_", .85), ("head", .70), ("plate", .40), ("leg", .25), ("", .45)], band=None),
+    "bug_taper":     dict(spacing=.048, share=.30, seed=.79, soft=.90, top=-.2, parts=[("abd", 1.0), ("plate", .50), ("head", .45), ("leg", .25), ("", .35)], band=("across", .0)),
+    "bug_guard":     dict(spacing=.050, share=.22, seed=.89, soft=.30, top=-.2, parts=[("head", 1.0), ("arm_", .40), ("plate", .35), ("leg", .20), ("", .25)], band=("ring", .0)),
+}
+GLOW_SPACING_MOST = .4                       # metres the y byte stands for at 1 (crowd.frag)
+
+def glow(kind, P, N, joint, shell, S):
+    """Per vertex: (weight, spacing byte, share, seed), each 0..1. P, N: blender axes (+X forward, +Z up), body size S against the Hurrier;
+    joint: main joint name per vertex; shell: 0 soft .. 1 hard shell (the texture's mask)."""
+    g = GLOW[kind]; n = len(P); w = np.zeros(n, F)
+    for i, j in enumerate(joint):
+        for pre, v in g["parts"]:
+            if j.startswith(pre): w[i] = v; break
+    w = w * (g["soft"] + (1 - g["soft"]) * np.clip(shell, 0, 1)) * ss(g["top"] - .25, g["top"] + .15, N[:, 2])
+    lo, hi = P.min(0), P.max(0); q = (P - lo) / np.maximum(hi - lo, 1e-6); band = g["band"]
+    if band:                                                   # its own stripe: one more sign of which kind it is, seen close up at night
+        how, at = band
+        if how == "along": w = w * (.35 + .65 * np.exp(-((P[:, 1] / (S * .16)) ** 2)))                                   # down the spine
+        elif how == "across": w = w * (.40 + .60 * (np.sin(q[:, 0] * np.pi * 9) * .5 + .5) ** 2)                           # in bands round the body
+        elif how == "rim": w = w * (.45 + .55 * ss(.55, .85, np.abs(q[:, 1] - .5) * 2))                                     # to the outer edges
+        elif how == "ring": c = P[:, 1:] - P[:, 1:].mean(0); r = np.linalg.norm(c, axis=1); w = w * (.30 + .70 * np.exp(-((r / max(r.max(), 1e-6) - .62) / .14) ** 2))   # a ring round the front
+    w = w * (.85 + .3 * noise(P / S * 2.0, int(g["seed"] * 100)))   # never even
+    sp = np.full(n, min(g["spacing"] * S / GLOW_SPACING_MOST, 1), F)
+    return np.stack([np.clip(w, 0, 1), sp, np.full(n, g["share"], F), np.full(n, g["seed"], F)], 1).astype(F)

@@ -5,7 +5,8 @@ using Dirtside.Assets;
 namespace Dirtside.Crowd;
 
 /// <summary>
-/// STAND-IN. An insect made in code for any bug kind that has no files yet: raw body, five overlapping back plates, four walking legs,
+/// STAND-IN. An insect made in code for a bug kind whose files are missing or broken (said as BROKEN FILE at load). v0.1.2 bugart: every bug kind in
+/// bodies.json has its own files now (the Flame bug too), and BugArtTests fails if one is drawn from here. Kept so a broken file never stops the game. Raw body, five overlapping back plates, four walking legs,
 /// two working limbs, low head with six eyes, all joints and parts named as docs/BODIES.md asks, and a gait whose feet stay planted.
 /// Vertex colour here: r shell, g pale worn rim, b cavity, a 1 (crowd.frag paints it; there are no textures).
 /// </summary>

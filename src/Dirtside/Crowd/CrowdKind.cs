@@ -67,8 +67,6 @@ public sealed partial class CrowdKind
     /// <summary>How wide it looks standing (m, the side of a square as big as what one sees of it): what its level of detail is picked by.</summary>
     public required float Across { get; init; }
     public required CrowdLook[] Looks { get; init; }
-    /// <summary>STAND-IN (v0.1.1, A6.7): the Builder bug is the Basket bug's body in a pale clay shell of its own, so it reads apart from the rest. Not orange (orange is ours).</summary>
-    public static readonly CrowdLook BuilderLook = new(CrowdLook.Earthy(new Vector3(0.52f, 0.46f, 0.30f)), 0.75f, 0, CrowdLook.EarthyWear(new Vector3(0.78f, 0.72f, 0.55f)));
     /// <summary>Joint and bind point of the "load" socket (-1: none, carried things go on top).</summary>
     public int LoadJoint { get; private set; } = -1;
     /// <summary>A truck made of boxes, or a model with a load box in its sidecar (Build 5: the truck's bed between the benches): its load lies on the bed behind the cab.</summary>
@@ -383,11 +381,9 @@ public sealed partial class CrowdKind
         var min = new Vector3(float.MaxValue); var max = new Vector3(float.MinValue); var coarse = lods[^1].Points;
         for (var f = 0; f < frames; f += Math.Max(1, frames / 200)) foreach (ref readonly var p in coarse.AsSpan()) { var q = Posed(rows, n, f, (int)(p.Joints & 255), p.Position); min = Vector3.Min(min, q); max = Vector3.Max(max, q); }
         var rest = lods[0].Points.Aggregate((new Vector3(9e9f), new Vector3(-9e9f)), (a, p) => (Vector3.Min(a.Item1, p.Position), Vector3.Max(a.Item2, p.Position))); var box = rest.Item2 - rest.Item1;
-        var builder = info.Side == Side.Bugs && !info.IsPlace; // v0.1.1 (A6.7): one more look on every bug kind, the last: the Builder bug's (the rules give it Look 255, drawn as the last)
-        var looks = new CrowdLook[Math.Max(1, info.Looks.Count) + (builder ? 1 : 0)]; var usual = source.Looks.GetValueOrDefault("plain") ?? source.Looks.Values.FirstOrDefault() ?? CrowdInsect.Looks["plain"];
+        var looks = new CrowdLook[Math.Max(1, info.Looks.Count)]; var usual = source.Looks.GetValueOrDefault("plain") ?? source.Looks.Values.FirstOrDefault() ?? CrowdInsect.Looks["plain"];
         for (var i = 0; i < looks.Length; i++)
         {
-            if (builder && i == looks.Length - 1) { looks[i] = BuilderLook; continue; }
             looks[i] = i < info.Looks.Count && source.Looks.TryGetValue(info.Looks[i], out var look) ? look : usual; if (source.Looks.Count > 0 && i < info.Looks.Count && !source.Looks.ContainsKey(info.Looks[i])) say($"{info.Name}: no look '{info.Looks[i]}' in its files, drawn plain");
         }
         var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Poses = poses, CrouchWalk = Own_("crouch_walk", true), KneelFire = Own_("kneel_fire"), KneelReload = Own_("kneel_reload"), ProneFire = Own_("prone_fire"), ProneReload = Own_("prone_reload"), Between = between, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
