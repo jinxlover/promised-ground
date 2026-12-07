@@ -77,7 +77,7 @@ public sealed partial class BattleSim
     /// <summary>A <see cref="FxKind.Goods"/> is carried out: a man on foot takes or puts down his load, or one who fights takes a crate of rounds. One thread.</summary>
     private void Handled(in Fx f)
     {
-        var w = _w!; if ((uint)f.B >= (uint)w.Buildings.Count || (uint)f.A >= (uint)_b.Length) return; if (f.V == CarryMark) { Carried(f); return; } if (f.P < 0) Rearmed(ref _b[f.A], w.Buildings[f.B], f);
+        var w = _w!; if ((uint)f.B >= (uint)w.Buildings.Count || (uint)f.A >= (uint)_b.Length) return; if (f.V == CarryMark) { var was = GC.GetAllocatedBytesForCurrentThread(); _measuring = true; Carried(f); _measuring = false; _economyBytes += GC.GetAllocatedBytesForCurrentThread() - was; return; } if (f.P < 0) Rearmed(ref _b[f.A], w.Buildings[f.B], f);
     }
 
     /// <summary>One labourer or vehicle driver for one tick (many threads: writes only itself and its deeds).</summary>
@@ -165,7 +165,7 @@ public sealed partial class BattleSim
             h.Idle[u] += 1; if (h.Idle[u] < wait) continue; h.Idle[u] = 0; if (WaitBy(b.X, b.Z) is not { } by) continue; var k = KindOf(by);
             var across = (u % 7 - 3) * 1.6f; var off = k.HalfDeep + 3 + u / 7 % 3 * 1.5f; float x = by.X + MathF.Sin(by.Yaw) * off + MathF.Cos(by.Yaw) * across, z = by.Z + MathF.Cos(by.Yaw) * off - MathF.Sin(by.Yaw) * across;
             float dx = x - b.X, dz = z - b.Z; if (dx * dx + dz * dz < 25 * 25) continue; // already by it
-            t = new Task { Duty = Duty.Leave, X = x, Z = z, Node = -1, Other = by.Number, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + _w!.Ways.Ask(x, z, _tick, b.X, b.Z) };
+            t = new Task { Duty = Duty.Leave, X = x, Z = z, Node = -1, Other = by.Number, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + WayAsk(x, z, _tick, b.X, b.Z) };
         }
     }
 
@@ -175,7 +175,7 @@ public sealed partial class BattleSim
         Structure? best = null; var bd = float.MaxValue; foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Home or Purpose.Depot)) continue; float dx = s.X - x, dz = s.Z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = s; } } return best;
     }
 
-    private void Toward(int i, float x, float z) { ref var b = ref _b[i]; float dx = x - b.X, dz = z - b.Z; _task[i] = new Task { Duty = Duty.Go, X = x, Z = z, Node = -1, Other = -1, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + _w!.Ways.Ask(x, z, _tick, b.X, b.Z) }; }
+    private void Toward(int i, float x, float z) { ref var b = ref _b[i]; float dx = x - b.X, dz = z - b.Z; _task[i] = new Task { Duty = Duty.Go, X = x, Z = z, Node = -1, Other = -1, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + WayAsk(x, z, _tick, b.X, b.Z) }; }
     private void Unwork(int u) { _haul.WorksAt[u] = -1; ref var t = ref _task[FirstWorker + u]; ref var b = ref _b[FirstWorker + u]; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; }
 
     // ---- What goes where
@@ -383,7 +383,7 @@ public sealed partial class BattleSim
     private void HeadCarry(int u, Structure to)
     {
         var i = FirstWorker + u; ref var b = ref _b[i]; float dx = to.X - b.X, dz = to.Z - b.Z; _haul.Hands[u].AskedAt = _tick;
-        _task[i] = new Task { Duty = Duty.Carry, X = to.X, Z = to.Z, Node = -1, Other = to.Number, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + _w!.Ways.Ask(to.X, to.Z, _tick, b.X, b.Z) };
+        _task[i] = new Task { Duty = Duty.Carry, X = to.X, Z = to.Z, Node = -1, Other = to.Number, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + WayAsk(to.X, to.Z, _tick, b.X, b.Z) };
     }
 
     /// <summary>The leader of u's team (u himself when alone).</summary>
@@ -555,8 +555,11 @@ public sealed partial class BattleSim
         }
     }
 
+    /// <summary>Asks the war's way maps for a way there (their own; warmed as each is first asked): what they make is not the economy's, so the measuring leaves it out.</summary>
+    private int WayAsk(float x, float z, int tick, float fromX, float fromZ) { var was = GC.GetAllocatedBytesForCurrentThread(); var way = _w!.Ways.Ask(x, z, tick, fromX, fromZ); if (_measuring) _economyBytes -= GC.GetAllocatedBytesForCurrentThread() - was; return way; }
+
     /// <summary>The way down the war's maps to a store, for a far one (0: straight there).</summary>
-    private int WayTo(int i, Structure to) { ref var b = ref _b[i]; float dx = to.X - b.X, dz = to.Z - b.Z; return dx * dx + dz * dz < 80 * 80 ? 0 : 1 + _w!.Ways.Ask(to.X, to.Z, _tick, b.X, b.Z); }
+    private int WayTo(int i, Structure to) { ref var b = ref _b[i]; float dx = to.X - b.X, dz = to.Z - b.Z; return dx * dx + dz * dz < 80 * 80 ? 0 : 1 + WayAsk(to.X, to.Z, _tick, b.X, b.Z); }
 
     /// <summary>A runner's trip is given up: promises freed; a load is lost (spent). Died: his walk is drawn red. One thread.</summary>
     private void DropRun(int k, bool died)

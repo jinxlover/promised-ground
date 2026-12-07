@@ -113,7 +113,10 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Once a second: digging and making, each into its own store. Every tick: the carriers (.Haul.cs).</summary>
-    private void StepSupply()
+    private void StepSupply() { var was = GC.GetAllocatedBytesForCurrentThread(); _measuring = true; Supplies(); _measuring = false; _economyBytes += GC.GetAllocatedBytesForCurrentThread() - was; }
+    /// <summary>Measuring only (v0.1.2 economy check 6): bytes the economy's own step and deeds made on the stepping thread since the war began; nothing reads it but the checks.</summary>
+    [Save.Made("measuring only")] internal long _economyBytes; [Save.Made("measuring only")] private bool _measuring;
+    private void Supplies()
     {
         var w = _w!; StepCarries(); if (_tick % 20 == 7) { Workers(); PlanCarries(); } if (_tick % 20 != 0) return; var su = _d.Supply; var h = _haul; Held(); foreach (var s in w.Buildings)
         {
