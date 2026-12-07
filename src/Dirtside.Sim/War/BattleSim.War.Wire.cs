@@ -132,7 +132,7 @@ public sealed partial class BattleSim
     /// deeds (his piece of the bodies' deeds).</summary>
     private float DefenceSlow(int i)
     {
-        if (_def is not { Ready: true } bk || _w is null || (uint)i >= (uint)_onWire.Length) return 1; ref var b = ref _b[i]; if (b.InTrench || b.Riding || b.Gone || b.Act == Act.Dead) return 1;
+        if (_def is not { Ready: true, N: > 0 } bk || _w is null || (uint)i >= (uint)_onWire.Length) return 1; ref var b = ref _b[i]; if (b.InTrench || b.Riding || b.Gone || b.Act == Act.Dead) return 1;
         var big = Big(b); var slow = 1f; var wire = PieceAt(bk, b.X, b.Z, DefenceBook.Wire); var trap = big ? PieceAt(bk, b.X, b.Z, DefenceBook.Trap) : -1; var fx = _bodyFx[i / Piece];
         if (wire >= 0)
         {
@@ -200,11 +200,12 @@ public sealed partial class BattleSim
     /// <summary>A burst near pieces: each within its near reach takes the blast, less at the edge, times wire.vsBlast or traps.vsBlast (a shell shakes wire loose and hardly moves a trap).</summary>
     private void BlastPieces(float x, float z, float damage, float near)
     {
-        if (_def is not { Ready: true } bk || damage <= 0) return; Span<short> found = stackalloc short[32]; var c = DefenceBook.Cell;
-        for (var gz = z - near; gz <= z + near + c; gz += c) for (var gx = x - near; gx <= x + near + c; gx += c)
+        if (_def is not { Ready: true, N: > 0 } bk || damage <= 0) return; Span<short> found = stackalloc short[32]; Span<int> keys = stackalloc int[16]; Span<short> done = stackalloc short[64]; int nk = 0, nd = 0; var c = DefenceBook.Cell;
+        for (var gz = z - near; gz <= z + near + c; gz += c) for (var gx = x - near; gx <= x + near + c; gx += c) { var key = bk.Key(MathF.Min(gx, x + near), MathF.Min(gz, z + near)); if (key < 0 || nk == keys.Length || keys[..nk].Contains(key)) continue; keys[nk++] = key; } // each square once
+        for (var q = 0; q < nk; q++)
         {
-            var n = bk.PiecesAt(bk.Key(MathF.Min(gx, x + near), MathF.Min(gz, z + near)), found);
-            for (var j = 0; j < n; j++) { var p = found[j]; if (!Standing(bk, p)) continue; float px = bk.X[p] + bk.OffX[p], pz = bk.Z[p] + bk.OffZ[p], e = MathF.Sqrt((px - x) * (px - x) + (pz - z) * (pz - z)); if (e < near) HurtPiece(bk, p, damage * (1 - 0.65f * e / near), ByBlast, -1); }
+            var n = bk.PiecesAt(keys[q], found);
+            for (var j = 0; j < n; j++) { var p = found[j]; if (!Standing(bk, p) || done[..nd].Contains(p)) continue; if (nd < done.Length) done[nd++] = p; float px = bk.X[p] + bk.OffX[p], pz = bk.Z[p] + bk.OffZ[p], e = MathF.Sqrt((px - x) * (px - x) + (pz - z) * (pz - z)); if (e < near) HurtPiece(bk, p, damage * (1 - 0.65f * e / near), ByBlast, -1); } // each piece once
         }
     }
 
@@ -322,7 +323,7 @@ public sealed partial class BattleSim
     /// delay (hive.delay: the Psybug decides with the nest, no messenger). A nest with no Psybug (and outside every circle), or wild, only goes round, and mills at the wire.</summary>
     private void WireChoices(DefenceBook bk)
     {
-        if (!bk.Ready) return; var look = MathF.Max(0, Wd.Look);
+        if (!bk.Ready || bk.N == 0) return; var look = MathF.Max(0, Wd.Look);
         foreach (var h in _houses)
         {
             var n = h.I; if (h.Used == 0 || h.Able == 0 || !h.Awake) { _wireMet[n] = 0; _wireChoice[n] = WireRound; continue; }
@@ -365,7 +366,7 @@ public sealed partial class BattleSim
     /// A Biter walks in (it cuts); big bodies walk over. Any thread: reads only. True: (ox, oz) is its way now.</summary>
     private bool WireTurn(ref Body b, Household h, float wx, float wz, out float ox, out float oz)
     {
-        ox = oz = 0; if (_def is not { Ready: true } bk || Big(b) || b.Role == Role.Biter || b.Side != Side.Bugs) return false; var choice = WireChoiceOf(h); if (choice == WireThrough) return false;
+        ox = oz = 0; if (_def is not { Ready: true, N: > 0 } bk || Big(b) || b.Role == Role.Biter || b.Side != Side.Bugs) return false; var choice = WireChoiceOf(h); if (choice == WireThrough) return false;
         var l = MathF.Sqrt(wx * wx + wz * wz); if (l < 0.01f) return false; float ux = wx / l, uz = wz / l; var p = PieceAt(bk, b.X, b.Z, DefenceBook.Wire);
         if (p < 0) for (var t = 2f; t <= 6 && p < 0; t += 2) p = PieceAt(bk, b.X + ux * t, b.Z + uz * t, DefenceBook.Wire); if (p < 0) return false;
         var gap = GapFrom(bk, p, out var way); float ax = bk.DX[p], az = bk.DZ[p]; var across = (b.X - bk.X[p]) * az - (b.Z - bk.Z[p]) * ax; var side = across >= 0 ? 1 : -1; // its own side of the wire
