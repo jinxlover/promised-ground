@@ -1,0 +1,12 @@
+{
+ "_": "Written by tools/blender/war/build_goods.py. Faces +X, origin at the middle of the load. What a labourer carries (CrowdPart: loads by good).",
+ "height": 0.4,
+ "radius": 0.8,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ]
+}

@@ -154,6 +154,16 @@ public sealed unsafe partial class CrowdPart : ILivePart
         (string Name, Vector3 Half, CrowdLook Look)[] sower = [("prop_rod", new(1.0f, 0.065f, 0.065f), Paint(new(0.09f, 0.095f, 0.08f), 0.6f, 0.3f)), ("prop_leg", new(0.11f, 0.55f, 0.11f), Paint(new(0.2f, 0.2f, 0.21f), 0.5f, 0.6f))];
         first = kinds.Count; foreach (var (name, half, look) in sower) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
         (_rod, _leg) = (first, first + 1);
+        // v0.1.2 (economy W1, B1 2.8): what a labourer carries, one model a good (tools/blender/war/build_goods.py: goods_<good>.glb), drawn on him by the good he holds.
+        // In a war the rules' items are the goods (Cargo.Item is the Good); a good with no model keeps the coloured heap.
+        _goodsProp = new int[c.Sim.Items.Count]; Array.Fill(_goodsProp, -1);
+        if (c.Sim is Sim.IWar { AtWar: true } && c.Sim.Items.Count > (int)Good.Steel)
+            for (var g = 1; g < _goodsProp.Length && g <= (int)Good.Steel; g++)
+            {
+                var file = "goods_" + GoodFile((Good)g); if (!File.Exists(Path.Combine(AssetFolder.Find(), "models", file + ".glb"))) continue;
+                try { var good = CrowdKind.Load(new KindInfo(file, Side.Nobody, false, 0.5f, 0.5f, ["plain"], []), Say); _goodsProp[g] = kinds.Count; kinds.Add(good); }
+                catch (Exception e) when (e is AssetException or IOException or InvalidOperationException) { Say($"BROKEN FILE {file}: the coloured heap stands in ({e.Message})"); }
+            }
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
         var pieceOf = AddPieces(kinds); /* Build 4: the Ox's turret and gun (CrowdPieces.cs) */ Variants(kinds, ref pieceOf); _pieceOf = pieceOf; // Build 5: damaged models, wrecks, the Sower's rockets and legs (CrowdVehicles.cs)
         // Build 5 (fp W1): a man's first-person models, when their (owner-approved) files are there: his arms and rifle as the eye sees them, his body below the eye. They play his clips
@@ -203,6 +213,33 @@ public sealed unsafe partial class CrowdPart : ILivePart
             var d = _pass.Drawn; return FormattableString.Invariant($"{_used - _freeCount} bodies; tick {_tickMs / Math.Max(1, _ticks):F2} ms, frame: bodies {_fillMs / Math.Max(1, _frames):F2} ms, lists {_listMs / Math.Max(1, _frames):F2} ms; ")
                 + $"camera {d[0].Bodies} bodies {d[0].Triangles / 1000}k triangles, shadows {string.Join(" / ", d.Skip(1).Select(x => $"{x.Bodies} {x.Triangles / 1000}k"))}";
         }
+    }
+
+    /// <summary>v0.1.2 (economy W1), by good (the war's Cargo.Item): its carried model's kind, or -1.</summary>
+    private int[] _goodsProp = [];
+    private static string GoodFile(Good g) => g switch { Good.IronOre => "iron_ore", Good.Howitzer => "howitzer", Good.Mortar => "mortar", _ => g.ToString().ToLowerInvariant() };
+    /// <summary>Carried on the shoulder (sacks and the mortar), not at the chest.</summary>
+    private static bool OnShoulder(int good) => (Good)good is Good.IronOre or Good.Coal or Good.Food or Good.Mortar;
+
+    /// <summary>v0.1.2 (economy W1, B1 2.8): a labourer's load as its own model: a sack on his right shoulder, bars, boxes, shells and rockets at his chest, a howitzer on its poles
+    /// in the middle of its team (the leader draws it; his mates hold the poles: Rules TeamSpot). False: no model for it (the coloured heap is drawn).</summary>
+    private bool CarryGood(in Slot s, CrowdKind kind, in CrowdPass.Body on)
+    {
+        var g = s.Load.Item; if (g >= _goodsProp.Length || _goodsProp[g] < 0 || _jBack[s.Kind] < 0) return false; var prop = _goodsProp[g];
+        if ((Good)g == Good.Howitzer) { Loose(prop, new Vector3(-1.2f, 1.45f, 0.65f), in on, in s); return true; } // the middle of the four (place 0 front left: across 0..1.3, along 0..-2.4)
+        Prop(prop, kind, _jBack[s.Kind], OnShoulder(g) ? new Vector3(0.0f, 1.58f, 0.2f) : new Vector3(0.36f, 1.08f, 0.0f), Quaternion.Identity, in on, in s); return true;
+    }
+
+    /// <summary>A model placed off a body's middle (in its own frame: +X front, Y up, +Z right), turning with it, not with a joint.</summary>
+    private void Loose(int prop, Vector3 offset, in CrowdPass.Body on, in Slot s)
+    {
+        var l = Interlocked.Increment(ref _loadCount) - 1; if (l >= _loads.Length) return; var size = s.Size;
+        _loads[l] = new CrowdPass.Body
+        {
+            Place = new Vector4(new Vector3(on.Place.X, on.Place.Y, on.Place.Z) + Vector3.Transform(offset * size, on.Turn), size), Turn = on.Turn,
+            OldPlace = new Vector4(new Vector3(on.OldPlace.X, on.OldPlace.Y, on.OldPlace.Z) + Vector3.Transform(offset * size, on.OldTurn), s.Own), OldTurn = on.OldTurn, Look = (uint)_kinds[prop].FirstLook,
+        };
+        _loadKind[l] = prop;
     }
 
     /// <summary>Loads are coloured by what they are; unknown ones get a colour of their own from their name.</summary>
@@ -409,7 +446,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var plays = kind.Acts[(int)act]; CrowdKind.Play play;
         if (pose >= 0) play = kind.Poses![pose];
         else if (dead && s.ThrownClip != 255) play = new CrowdKind.Play(s.ThrownClip, 0, true); // Build 4: thrown by a blast, he plays the baked fall that matches the way he flew
-        else if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : (int)(Hash(b.Id, 4) * plays.Length) % plays.Length];
+        else if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : act == Act.Carry && human ? (OnShoulder(b.Load.Item) ? 1 : 0) : (int)(Hash(b.Id, 4) * plays.Length) % plays.Length]; // v0.1.2 (economy W1): "Carry" a box at the chest, "Carry2" a sack on the shoulder
         if (!dead && pose < 0 && HeldView.Hands.On && b.Id == HeldView.Hands.Body && HeldView.Hands.Slide > 0 && _slideClip[s.Kind] >= 0) play = new CrowdKind.Play((byte)_slideClip[s.Kind], 0, true); // Build 5 (gaps): he slides, feet first
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
         if (play.Speed > 0 && Math.Abs(s.Pace) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
@@ -709,7 +746,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         };
         if (_pieceOf[s.Kind] >= 0) Pieces(ref s, ref body); // Build 4: the Ox's turret, gun and belt (CrowdPieces.cs)
         if ((s.Kind == _sower || s.Kind == _sowerDamaged && _sowerDamaged >= 0) && s.Act != Act.Dead) SowerParts(in s, in body); // Build 5: the Sower's rods and legs
-        s.Shown = _pass.Place(i, legs && _legsOf[s.Kind] >= 0 ? _legsOf[s.Kind] : s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body);
+        s.Shown = _pass.Place(i, legs && _legsOf[s.Kind] >= 0 ? _legsOf[s.Kind] : s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && !(kind.Human && CarryGood(in s, kind, in body)) && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body); // v0.1.2 (economy W1): goods by their own models
         if (s.Shown && kind.Human && s.Act != Act.Dead)
         {
             // The shovel is the whole read of a digger, so it is drawn much further than the other props (work.json shovel.far).

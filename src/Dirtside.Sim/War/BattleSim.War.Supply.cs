@@ -118,7 +118,7 @@ public sealed partial class BattleSim
     [Save.Made("measuring only")] internal long _economyBytes; [Save.Made("measuring only")] private bool _measuring;
     private void Supplies()
     {
-        var w = _w!; StepCarries(); if (_tick % 20 == 7) { Workers(); PlanCarries(); } if (_tick % 20 != 0) return; var su = _d.Supply; var h = _haul; Held(); foreach (var s in w.Buildings)
+        var w = _w!; StepCarries(); if (_tick % 20 == 7) { Workers(); PlanCarries(); } if (_tick % 20 != 0) return; var su = _d.Supply; var h = _haul; Held(); var cap = PopCap(); var lit = cap > 0 ? Math.Clamp(PopUsed() / (float)cap, 0, 1) : 0; foreach (var s in w.Buildings)
         {
             if (!s.Stands) continue; var d = KindOf(s); if (s.Side == Side.Bugs || !Crewed(d.Does)) s.Crew = d.Crew; var share = d.Crew > 0 && s.Side == Side.Humans ? s.Crew / (float)d.Crew : 1; var ours = s.Side == Side.Humans && Crewed(d.Does);
             if (ours && (uint)s.Slot < (uint)h.StallNow.Length) h.StallNow[s.Slot] = false; switch (d.Does)
@@ -151,6 +151,7 @@ public sealed partial class BattleSim
                 case Purpose.HandFurnace: Smelt(s, d, share, _d.Works.HandFurnace, Good.IronOre, Good.Coal, Good.Iron); break;
                 case Purpose.AdvancedFurnace: if (_d.Works.AdvancedFurnace is { } af) Smelt(s, d, share, af, Good.Iron, Good.Coal, Good.Steel); else { s.Busy = 0; s.Why = ""; } break; // v0.1.2 (C0): coal-fired, crewed by labourers
                 case Purpose.Depot: s.Why = OreRoom(s) < 0 ? "Full" : ""; break;
+                case Purpose.Home: s.Busy = lit; break; // v0.1.2 (economy W1): its windows glow with how full the side's beds are (an emissive value, PlacesPart)
                 case Purpose.Gun when s.Tube >= 0: // v0.1.1 (A2, the owner): the gun is loaded from the stack of shells beside it, which a man of its crew carries there (PlanRuns)
                 {
                     var t = _tubes[s.Tube]; var one = t.Mortar ? _d.Supply.BombsPerShell : 1; if (t.Rounds + one > (t.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds)) { s.Why = ""; break; }
