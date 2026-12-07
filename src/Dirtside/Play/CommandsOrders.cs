@@ -118,7 +118,7 @@ public sealed partial class Commands
     {
         if (!Loose(c)) return; _shape = shape == _shape ? null : shape; c.Deeds.Did("formation " + (_shape is { } f ? f.ToString().ToLowerInvariant() : "auto")); Say(_shape is { } s ? $"Formation: {s.ToString().ToLowerInvariant()}" : "Formation: Auto");
         if (_hand is Hand.Right or Hand.Armed) return; _planN = 0;
-        foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers && _g[i].Doing is "Holding" or "Firing" && _planN < _plan.Length) _plan[_planN++] = new Order(OrderKind.Move, k, _g[i].X, _g[i].Z, Shape: ShapeNow);
+        foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers && _g[i].Doing is "Holding" or "Firing" or "Digging in" && _planN < _plan.Length) _plan[_planN++] = new Order(OrderKind.Move, k, _g[i].X, _g[i].Z, Shape: ShapeNow);
         if (_planN > 0) { Ghosts(c); SendPlan(c, quiet: true); }
     }
 

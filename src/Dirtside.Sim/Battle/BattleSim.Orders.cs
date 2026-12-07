@@ -148,6 +148,7 @@ public sealed partial class BattleSim
     {
         if (men == 0) return "Lost"; if (q.Able == 0) return "Running"; if (q.Fit * 2 < q.Able) return "Pinned down"; if (q.Trade == Trade.Armed && q.Truck >= 0 && _w is not null) return Driving(q); if (q.Trade == Trade.Plough && q.Truck >= 0 && _w is not null) return Ploughing(q); if (q.Trade == Trade.GunTank && _w is not null) return GunTankDoing(q); if (q.Trade == Trade.Tank && _w is not null) return OxDoing(q); if (q.Enter >= 0 && _w is not null) return "In the bunker"; if (q.Truck >= 0) return LiftOf(q) switch { Lift.Driving => "Riding", Lift.Boarding => "Getting in", _ => "Waiting for a truck" }; var shooting = _tick - q.Opened < 60;
         if (q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack) return "Running (forced)"; // Build 5 (men): a double right-click
+        if (_w is not null && q.Order == Order.Hold && HasFox(q.I)) return shooting ? "Firing" : "Digging in"; // v0.1.2 (entrench W2)
         return q.Order switch { Order.Reinforce => "Moving", Order.Counter => shooting ? "Attacking, firing" : "Attacking", Order.FallBack => "Falling back", Order.Outpost => shooting ? "On watch, firing" : "On watch", Order.Reserve => "In reserve", _ => shooting ? "Firing" : "Holding" };
     }
 

@@ -402,6 +402,7 @@ public sealed partial class BattleSim
     /// stretch, beside the others there; once it is, he digs on from his place until his piece is done. False: nothing to dig for him (he holds his post).</summary>
     private bool FoxDig(ref Body b, ref Task t, Squad q)
     {
+        if (b.Job == BodyJob.Entrenching) b.Job = BodyJob.None; // the hover's word (rts-ui draws it): set again below while he digs
         var g = q.I; if ((uint)g >= (uint)_digState.Length || _digState[g] != 1 || q.Truck >= 0 || q.Near > 0 || q.Order != Order.Hold) return false;
         var m = g * _foxSize + b.Slot; if ((uint)m >= (uint)_foxPiece.Length) return false; var j = _foxPiece[m]; if (j < 0 || Hole(g, j) is not { } h || h.Built >= 1) return false;
         var at = _foxAt[m]; Vector2 spot;
@@ -413,7 +414,7 @@ public sealed partial class BattleSim
             var side = MathF.Max(0.5f, _d.Builders.DigSide); spot = LinePoint(h, ManMetre(h, k, rank, Math.Max(1, count), false), (rank & 1) == 0 ? side : -side);
         }
         if (Vector2.DistanceSquared(spot, new Vector2(b.X, b.Z)) > 90 * 90) return false;
-        t.Duty = Duty.Build; t.Other = h.Slot; t.X = spot.X; t.Z = spot.Y; t.Node = -1; t.Way = 0; return true;
+        t.Duty = Duty.Build; t.Other = h.Slot; t.X = spot.X; t.Z = spot.Y; t.Node = -1; t.Way = 0; b.Job = BodyJob.Entrenching; b.JobOf = 0; return true;
     }
 
     /// <summary>Once a second, one thread, from the war's step: squads that left drop what is unfinished; done trenches become plain trench; a squad that re-formed on the spot digs

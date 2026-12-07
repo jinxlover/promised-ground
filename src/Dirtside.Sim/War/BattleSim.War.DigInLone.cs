@@ -21,8 +21,9 @@ public sealed partial class BattleSim
     /// <summary>A man told alone to dig in: his work at his foxhole once it is laid (his group's thinking; any thread, writes only his task). False: nothing to dig.</summary>
     private bool LoneDig(int i, ref Task t)
     {
-        ref var a = ref _alone[i]; if (!a.Dig || a.Fox <= 0 || a.Go != 3 || HeldBuilding(a.Fox - 1, a.FoxSlot) is not { } s || s.Built >= 1) return false;
-        t.Duty = Duty.Build; t.Other = s.Slot; t.X = a.X; t.Z = a.Z; t.Node = -1; t.Way = 0; t.Why = Why.Ordered; return true;
+        ref var a = ref _alone[i]; ref var b = ref _b[i]; if (b.Job == BodyJob.Entrenching) b.Job = BodyJob.None;
+        if (!a.Dig || a.Fox <= 0 || a.Go != 3 || HeldBuilding(a.Fox - 1, a.FoxSlot) is not { } s || s.Built >= 1) return false;
+        t.Duty = Duty.Build; t.Other = s.Slot; t.X = a.X; t.Z = a.Z; t.Node = -1; t.Way = 0; t.Why = Why.Ordered; b.Job = BodyJob.Entrenching; b.JobOf = 0; return true;
     }
 
     /// <summary>Once a second, one thread (from StepDigIn): foxholes are laid for men told to dig who stand where they were told; finished ones become plain trench; one whose man no
