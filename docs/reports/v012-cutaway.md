@@ -43,3 +43,9 @@ Branch `track/v012-cutaway`, worktree `E:/Dirtside-data/wt/v012-cutaway`, cut fr
 1. Alt with the mouse over a building opens it too (the plan's wording); your words were "our men inside or the building picked". Keep Alt, or only a click?
 2. The flag hangs from every flag point the Warren's model has (its top and windows). One flag, or all?
 3. The heart shows hurt, torn and dead by the Hive's own health. Should it have its own?
+
+## Review (wave 3)
+- **Fixed, a real bug:** the rules' buildings were never copied. The quarter-second throttle did `Tick - _cutCopied < 5` with `_cutCopied = long.MinValue` meaning "copy now"; that subtraction wraps, so it always skipped. Result: no Warren was ever "watched" (so none could be cut), and the flag and the broken eggs would never show once rooms W4 fills them. Now `CutAway.CopyDue` (copy at once after the table is made, then every 5 ticks, and again if the clock goes back). Check added in `ABuildingInFogNeverCuts`; seen failing with the old sum, passing with the fix.
+- **Fixed, speed:** the eggs, young and the Hive's heart were drawn (with shadows) in every Warren on the map all the time, behind closed walls. Now only within `cutaway.from` of the camera, where a cut can show them. The flag hangs outside and is always drawn.
+- Checked and fine: the instance struct and its shader twin (location 11), shaders' cut test only in fragment stages, shadows push `misc.w` 0 (whole), prepass and colour use the same dither, PageUp/PageDown not taken by anything else, `CutAwayKeys` picked up by the play-part scan, id spaces (PlaceView.Id = BuildingNow.Number = BodyView.Within), second Warren model and its rooms file chosen the same way, all piece models exist, no player text added.
+- Left as is: a building that falls is marked open until the places change; ruins are not rebuilt today, so it can't show.

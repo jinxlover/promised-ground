@@ -30,7 +30,7 @@ public sealed partial class PlacesPart
             if (b.Side != Side.Humans || b.Where != 6 || b.Within < 0 || b.Act == Act.Dead) continue; var i = _cut.Find(b.Within); if (i < 0) continue;
             ref var e = ref _cut.Items[i]; e.OursLevel = Math.Max(e.OursLevel, CutAway.LevelOf(e.Floors, b.Lift / e.Size));
         }
-        if (_war is null || c.Sim.Tick - _cutCopied < 5 && c.Sim.Tick >= _cutCopied) return;
+        if (_war is null || !CutAway.CopyDue(c.Sim.Tick, _cutCopied)) return; // review: was `Tick - _cutCopied < 5`, which wrapped on long.MinValue (copy now): the rules' flag, eggs and fog were never copied
         _cutCopied = c.Sim.Tick; _cutNow ??= new BuildingNow[IWar.MostBuildings + 64]; var n = _war.CopyBuildings(_cutNow);
         for (var j = 0; j < n; j++)
         {
@@ -88,7 +88,7 @@ public sealed partial class PlacesPart
             ref var e = ref _cut.Items[i]; var floors = e.Floors.Length; var size = e.Size > 1e-4f ? e.Size : 1;
             var middle = new Vector3((float)(e.X - c.OriginX), e.Foot + e.Top * size * 0.5f, (float)(e.Z - c.OriginZ)); var metres = Vector3.Distance(eye, middle);
             // In sight: ours always; theirs only where somebody of ours watches now, and not as last seen (fog). Asked only when close.
-            var watched = metres < look.From && (e.Side == Side.Humans || e.Watched && (_war?.WatchedAt((float)e.X, (float)e.Z) ?? true));
+            e.Near = metres < look.From; var watched = e.Near && (e.Side == Side.Humans || e.Watched && (_war?.WatchedAt((float)e.X, (float)e.Z) ?? true));
             var chosen = e.Id == CutAway.Chosen; var picked = chosen || e.Id == CutAway.Hover; var ours = e.OursLevel >= 0 || e.Ours;
             var want = e.Top;
             if (CutAway.Shows(metres, look.From, watched, ours, picked, e.Open))
@@ -116,7 +116,7 @@ public sealed partial class PlacesPart
         if (index < 0 || index >= _piecesOf.Length || _piecesOf[index] is not { } set || v.Built < 1) return; ref readonly var e = ref _cut.Items[index]; var rooms = e.Rooms!;
         var size = e.Size > 1e-4f ? e.Size : 1; var band = InterfaceData.Now.Cutaway.Band / size; var (s, co) = MathF.SinCos(v.Yaw);
         Vector3 World(float[] p) { var x = p[0] * size; var z = p[2] * size; return at + new Vector3(x * co + z * s, p[1] * size, -x * s + z * co); }
-        for (var j = 0; j < rooms.Eggs.Length; j++)
+        for (var j = 0; j < rooms.Eggs.Length && e.Near; j++) // review: what stands inside (eggs, young, the heart) only near the camera, where a cut can show it; the flag hangs outside, always
         {
             var egg = rooms.Eggs[j]; var gone = egg.Bit is >= 0 and < 32 && (e.EggsGone >> egg.Bit & 1) != 0; var k = gone ? set.Broken[j] : set.Whole[j]; if (k?.Model is not { } m) continue;
             Piece(k, m, World(egg.At), v.Yaw + egg.Yaw, size, seed + j * 0.137f, CutAway.Instance(e.Cut, e.Top, band, egg.At[1])); hash = hash * 31 + j * 2 + (gone ? 1 : 0);
@@ -127,12 +127,12 @@ public sealed partial class PlacesPart
                 var f = rooms.Flags[j]; var yaw = v.Yaw + (f.Out is { Length: >= 2 } o ? MathF.Atan2(o[0], o[1]) : 0);
                 Piece(set.Flag, fm, World(f.At), yaw, size, seed + 0.5f + j * 0.21f, CutAway.Instance(e.Cut, e.Top, band, f.At[1])); hash = hash * 31 + 101 + j;
             }
-        if (rooms.Heart is { } heart && set.Heart.Length > 0)
+        if (e.Near && rooms.Heart is { } heart && set.Heart.Length > 0)
         {
             var h = Math.Clamp(v.Health, 0, 1); var n = set.Heart.Length; var which = Math.Min(n - 1, h > 0.66f ? 0 : h > 0.33f ? 1 : h > 0.05f ? 2 : 3);
             if (set.Heart[which]?.Model is { } hm) { Piece(set.Heart[which]!, hm, World(heart.At), v.Yaw, size, seed + 0.9f, CutAway.Instance(e.Cut, e.Top, band, heart.At[1])); hash = hash * 31 + 211 + which; }
         }
-        hash = hash * 31 + v.Id;
+        hash = hash * 31 + v.Id * 2 + (e.Near ? 1 : 0);
     }
 
     /// <summary>One piece standing in a room: grown pieces (eggs, young, the heart) drawn whole by growth order, ours (the flag) plain.</summary>

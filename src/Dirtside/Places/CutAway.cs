@@ -73,6 +73,10 @@ public static class CutAway
     public static Vector4 Instance(float height, float top, float band, float from = 0) =>
         height < top - 0.002f && float.IsFinite(height) && float.IsFinite(from) ? new Vector4(height - from, MathF.Max(0.01f, float.IsFinite(band) ? band : 0), 1, 0) : default;
 
+    /// <summary>Whether the rules' buildings (flag, eggs, fog, garrison) are copied again this tick: every quarter second (5 ticks), at once after <paramref name="last"/>
+    /// long.MinValue (never copied, or the table made anew), and when the clock went back (a load).</summary>
+    public static bool CopyDue(long tick, long last) => last == long.MinValue || tick < last || tick - last >= 5;
+
     /// <summary>For the crowd: a body in a room (BodyView.Where 6) of building <paramref name="within"/>. False when the building is not drawn (or has no rooms).
     /// <paramref name="floorY"/>: the building's foot in the picture (heights there: the foot plus the body's Lift); <paramref name="above"/>: he stands above its cut and is not drawn.
     /// Safe from the crowd's threads; allocates nothing.</summary>
@@ -95,10 +99,10 @@ public static class CutAway
 }
 
 /// <summary>v0.1.2 (cutaway W3): one enterable building as drawn. Foot: its foot in the picture (y); Top: its model's height; Cut: the cut now (Top: whole), model metres.
-/// OursLevel: the highest floor with our men on it (-1 none); Ours: our men are in it (BuildingNow.Inside, ours); Flag, EggsGone, Secured: from the rules (rooms W4).</summary>
+/// OursLevel: the highest floor with our men on it (-1 none); Ours: our men are in it (BuildingNow.Inside, ours); Flag, EggsGone: from the rules (rooms W4); Near: within cutaway.from of the camera.</summary>
 public struct CutEntry
 {
-    public int Id, OursLevel; public Side Side; public double X, Z; public float Foot, Top, Size, Radius, Cut; public float[] Floors; public bool Open, Ours, Watched, Flag; public uint EggsGone; public RoomFile? Rooms;
+    public int Id, OursLevel; public Side Side; public double X, Z; public float Foot, Top, Size, Radius, Cut; public float[] Floors; public bool Open, Ours, Watched, Flag, Near; public uint EggsGone; public RoomFile? Rooms;
 }
 
 /// <summary>v0.1.2 (cutaway W3): the enterable buildings drawn now, found by their number (open addressing, a power of two at least twice their count). Made anew only when

@@ -39,6 +39,8 @@ public class CutAwayTests
                 foreach (var metres in new[] { 0f, 10f, 139f, 500f, float.NaN })
                     Assert.False(CutAway.Shows(metres, 140, watched: false, ours, picked, open: false));
         Assert.True(CutAway.Shows(60, 140, true, true, false, false)); Assert.True(CutAway.Shows(60, 140, true, false, true, false));
+        // review: the fog, flag and eggs are copied from the rules at once after the table is made, then every 5 ticks (it wrapped on long.MinValue and never copied)
+        Assert.True(CutAway.CopyDue(0, long.MinValue)); Assert.True(CutAway.CopyDue(123_456, long.MinValue)); Assert.False(CutAway.CopyDue(102, 100)); Assert.True(CutAway.CopyDue(105, 100)); Assert.True(CutAway.CopyDue(50, 100));
         Assert.False(CutAway.Shows(60, 140, true, false, false, false)); Assert.False(CutAway.Shows(200, 140, true, true, true, false)); Assert.False(CutAway.Shows(60, 140, true, true, true, open: true));
     }
 
