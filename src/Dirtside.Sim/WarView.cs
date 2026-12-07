@@ -333,8 +333,12 @@ public interface IWar : ICommanded
 
 // ---- v0.1.2 views (C0). Each is answered by the track that owns it; until then the Copy calls return nothing.
 
-/// <summary>crates W2: a crate carried by a team: where it is (X, Y up, Z), its facing, how far it is lifted (0 on the ground .. 1 carried), and the four men's body Ids (-1 none).</summary>
-public readonly record struct LiftNow(float X, float Y, float Z, float Yaw, float Up, int Man0 = -1, int Man1 = -1, int Man2 = -1, int Man3 = -1);
+/// <summary>crates W2: a crate carried by a team: where it is (X, Y up, Z), its facing, how far it is lifted (0 on the ground .. 1 carried), and the four men's body Ids (-1 none).
+/// Crate: the crate's building Number; Cartridges, Shells, Rockets: how full each of its bays is, 0..1 of the most a crate holds of that kind.</summary>
+public readonly record struct LiftNow(float X, float Y, float Z, float Yaw, float Up, int Man0 = -1, int Man1 = -1, int Man2 = -1, int Man3 = -1)
+{
+    public int Crate { get; init; } = -1; public float Cartridges { get; init; } public float Shells { get; init; } public float Rockets { get; init; }
+}
 /// <summary>defences W3: a spotlight: its number, where it stands, how high its lamp is, the middle and radius of its pool on the ground, whether it shines, whether resin blinded it, and its shutters (0..1 shut).</summary>
 public readonly record struct LightView(int Number, float X, float Z, float Height, float PoolX, float PoolZ, float Radius, bool On, bool Blinded, float Shutters);
 /// <summary>defences W3, rooms W4: one piece of a building (a length of wire, a trap, a floor, a door): the building's Number, what kind of piece, where, its facing, and its state (0 whole .. 255 gone).</summary>

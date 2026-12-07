@@ -229,10 +229,10 @@ public sealed partial class BattleSim
         return best;
     }
 
-    /// <summary>The nearest standing ammo crate of ours within supply.crateReach of x, z that is not marked for Deconstruct, or null.</summary>
+    /// <summary>The nearest standing ammo crate of ours within supply.crateReach of x, z that is not marked for Deconstruct and not being carried (crates W2), or null.</summary>
     private Structure? CrateNear(float x, float z)
     {
-        Structure? best = null; var bd = _d.Supply.CrateReach * _d.Supply.CrateReach; foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does != Purpose.Crate) continue; float dx = s.X - x, dz = s.Z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = s; } } return best;
+        Structure? best = null; var bd = _d.Supply.CrateReach * _d.Supply.CrateReach; foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does != Purpose.Crate || Lifted(s)) continue; float dx = s.X - x, dz = s.Z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = s; } } return best;
     }
 
     // ---- Piles (B1 2.5): goods set down on the ground. A drop within carry.pileJoin of a pile of that good joins it; past carry.pilesMost a drop joins the nearest pile of the good,
@@ -537,7 +537,7 @@ public sealed partial class BattleSim
                 if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters)) continue; var any = false; foreach (var g in AmmoGoods) if (Math.Min(RunnerOf(g), Math.Min(MostOf(crate, g) - crate.Has[(int)g] - crate.Coming[(int)g], s.Has[(int)g] - s.Going[(int)g])) > 0) any = true;
                 if (!any) continue; var d = Apart(s, crate); if (d < bd) { bd = d; from = s; }
             }
-            if (from is null) continue; var man = -1; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role is Role.Gunner or Role.Leader || _task[i].Duty == Duty.Help || b.Carries >= 0 || b.Load != 0) continue; if (man < 0 || b.Role == Role.Assistant || _b[man].Role == Role.Engineer && b.Role != Role.Engineer) man = i; }
+            if (from is null) continue; var man = -1; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role is Role.Gunner or Role.Leader || _task[i].Duty == Duty.Help || b.Carries >= 0 || b.Load != 0 || IsCarrier(i)) continue; if (man < 0 || b.Role == Role.Assistant || _b[man].Role == Role.Engineer && b.Role != Role.Engineer) man = i; }
             if (man < 0) continue; ref var r = ref h.Runs[k]; r = new Run { Stage = 1, Man = man, From = from.Number, FromSlot = from.Slot, To = crate.Number, ToSlot = crate.Slot };
             foreach (var g in AmmoGoods) { var n = Math.Max(0, Math.Min(RunnerOf(g), Math.Min(MostOf(crate, g) - crate.Has[(int)g] - crate.Coming[(int)g], from.Has[(int)g] - from.Going[(int)g]))); Set(ref r, g, n); from.Going[(int)g] += n; crate.Coming[(int)g] += n; }
             q.Fetcher = man; _task[man].Duty = Duty.Fetch; r.Way = WayTo(man, from); _task[man].Way = r.Way;
@@ -561,11 +561,12 @@ public sealed partial class BattleSim
     /// <summary>The way down the war's maps to a store, for a far one (0: straight there).</summary>
     private int WayTo(int i, Structure to) { ref var b = ref _b[i]; float dx = to.X - b.X, dz = to.Z - b.Z; return dx * dx + dz * dz < 80 * 80 ? 0 : 1 + WayAsk(to.X, to.Z, _tick, b.X, b.Z); }
 
-    /// <summary>A runner's trip is given up: promises freed; a load is lost (spent). Died: his walk is drawn red. One thread.</summary>
+    /// <summary>A runner's trip is given up: promises freed; a load in his arms is set down where he stands as a pile (v0.1.2, the owner: "a runner's crate destroyed while carried:
+    /// the crate is dropped"; labourers carry it on). Died: his walk is drawn red. One thread.</summary>
     private void DropRun(int k, bool died)
     {
         var h = _haul; ref var r = ref h.Runs[k]; if (r.Stage == 0) return; var w = _w!; var from = Store(r.From, r.FromSlot); var to = Store(r.To, r.ToSlot); ref var b = ref _b[r.Man];
-        foreach (var g in AmmoGoods) { var n = Of(r, g); if (n <= 0) continue; if (r.Stage == 1 && from is not null) from.Going[(int)g] = Math.Max(0, from.Going[(int)g] - n); if (to is not null) to.Coming[(int)g] = Math.Max(0, to.Coming[(int)g] - n); if (r.Stage == 2) w.Out[1, (int)g] += n; }
+        foreach (var g in AmmoGoods) { var n = Of(r, g); if (n <= 0) continue; if (r.Stage == 1 && from is not null) from.Going[(int)g] = Math.Max(0, from.Going[(int)g] - n); if (to is not null) to.Coming[(int)g] = Math.Max(0, to.Coming[(int)g] - n); if (r.Stage == 2) SetDown(b.X, b.Z, g, n); }
         if (r.Stage == 2) { b.Load = 0; b.Many = 0; } if (died) LostOn(r.From, r.To, b.X, b.Z); var q = _squads[k]; if (q.Fetcher == r.Man) q.Fetcher = -1; if (k >= Infantry) _task[r.Man].Way = 0; r = default;
     }
 
@@ -585,7 +586,7 @@ public sealed partial class BattleSim
         }
         else if (what == PutIt && r.Stage == 2 && s.Number == r.To)
         {
-            foreach (var g in AmmoGoods) { var n = Of(r, g); if (n <= 0) continue; s.Has[(int)g] += n; s.Coming[(int)g] = Math.Max(0, s.Coming[(int)g] - n); }
+            foreach (var g in AmmoGoods) { var n = Of(r, g); if (n <= 0) continue; s.Coming[(int)g] = Math.Max(0, s.Coming[(int)g] - n); if (KindOf(s).Does == Purpose.Crate && (s.Takes & Bit(g)) == 0) SetDown(b.X, b.Z, g, n); else s.Has[(int)g] += n; } // v0.1.2 (crates W2): a kind switched off on the way never goes in: it is set down by the crate
             b.Load = 0; b.Many = 0; var q = _squads[k]; if (q.Fetcher == r.Man) q.Fetcher = -1; if (k >= Infantry) _task[r.Man].Way = 0; r = default;
         }
     }
