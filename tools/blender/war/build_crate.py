@@ -66,8 +66,9 @@ def crate_box(k):
         for sz in (-1, 1):
             cx, cz = sx * (HW + .006), sz * (HD + .006)
             k.box((cx - sx * .04, H / 2 + .04, cz), (.09, H - .06, .014), "iron", 0, sides="xXyYzZ"); k.box((cx, H / 2 + .04, cz - sz * .04), (.014, H - .06, .09), "iron", 0, sides="xXyYzZ")
-        for y in (.24, .66): k.box((sx * .58, y, 0), (.07, .05, 2 * HD + .02), "iron", 0, sides="xXyYzZ")
-        k.rivets([V((sx * .58, y, sz * (HD + .012))) for sz in (-1, 1) for y in (.24, .66)], (0, 0, 1), .014)
+        for y in (.24, .66):   # bands on the outside of the front and back only (a bar through the crate crossed the bays)
+            for sz in (-1, 1): k.box((sx * .58, y, sz * (HD + .006)), (.07, .05, .014), "iron", 0, sides="xXyYzZ")
+        for sz in (-1, 1): k.rivets([V((sx * .58, y, sz * (HD + .014))) for y in (.24, .66)], (0, 0, sz), .014)
         for sz in (-1, 1): rope(k, sx * HW, sz * .3, sx)
     k.box((-.35, .45, HD + .006), (.22, .14, .012), "orange", 0, sides="Z"); k.box((.18, .45, HD + .006), (.5, .1, .012), "bone", 0, sides="Z")
 

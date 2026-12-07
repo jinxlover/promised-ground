@@ -333,6 +333,7 @@ def traps_rows(k):
     """For the card: two staggered rows, one thrown aside."""
     for x, z in ((-3.0, -1.25), (0.0, -1.25), (3.0, -1.25), (-1.5, 1.25), (1.5, 1.25)):
         with k.under(at(x, 0, z) @ rot("Y", x * 25)): tank_traps_standing(k)
+    with k.under(at(3.7, 0, 1.4) @ rot("Y", -30)): tank_traps_thrown(k)
 
 
 # ------------------------------------------------------------------------------------------------ writing, cards

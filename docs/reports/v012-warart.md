@@ -40,3 +40,10 @@ None: this track adds no human moves.
 ## Questions for the owner
 1. With power gone, the spotlight keeps a small switch box with the orange panel at its foot, as its register row says. Keep it, or drop it?
 2. The Construction Vehicle's textures are plain grey under the army's paint, so its new card looks much like the old one. Is that fine, or should it be weathered?
+
+## Review (wave 1)
+- Found and fixed: the crate's two iron bands each end ran as one bar right through the crate, across the cartridge and rocket bays (seen in the card; it would show in an emptied bay). They are now on the outside of the front and back only, rivets facing out. `crate.place` and `crate_box.place` rebuilt, crate card re-rendered.
+- Found and fixed: the tank traps card said "one thrown aside" but showed none; it now has the thrown-aside trap with its bent rail beside the rows. Card re-rendered.
+- Checked and fine: coal-fired furnace (no mast, glowing slot, chute, ruin); crate outside size kept (1.6 x 1.0 x 0.8), four rope handles, three STACK bays and their pieces; spotlight tower, yoke, lamp, shutters, ruin; wire in four states and corkscrew pickets; traps on a foot and thrown; trench, bank, CV and transport cards; no-stand-in check and PlaceTests exceptions gone; release_needs.d/warart.txt.
+- Known and left: wire and traps are drawn by nobody until defences W3 (WarYard no longer boxes them), and the spotlight lamp only once defences W3 draws the pieces. That is the plan's split, not a gap here.
+- Check run once after the fix (`run.py --max 3`): `NoStandInPlacesTests.TheNewPlacesLoadWithTheirRuinsAndPieces` passes.
