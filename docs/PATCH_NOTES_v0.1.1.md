@@ -27,6 +27,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 **The starter kit**
 - Every war, the tutorial too, lands with six buildings already standing near the ship: a farm, a mine on coal, a mine on iron, a hand furnace, a supply depot and an ammunition works.
 - They stand on their own fields, placed by the planet's number like the ship. 20 more workers land to crew them, so the usual workers stay idle: you can make Engineers and a Rifle squad at once. They start working at once.
+- The supply depot stands beside the ammunition works. The works lands with 40 iron and 40 coal and the hand furnace with 10 coal, so ammunition reaches the supply depot in the first minutes.
 - The New war page no longer has "A small base is unpacked already": the kit is always there.
 
 **Bug colonies**
@@ -98,9 +99,11 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 
 **From the works to the supply depot**
 - Trucks no longer carry ammunition. They still carry ore, food, iron, coal, steel, works goods and finished guns.
+- Trucks feed the works first: a furnace's iron goes to the works that wants it before anything goes to the ship. Ore, coal and food go to the works or the ship, never into a supply depot.
 - Where belts and an inserter take from the ammunition works, belts carry it. Where none do, idle workers carry it by hand to the emptiest supply depot. Rockets reach the repair depots the same way.
 - Workers fill crews first. With every worker busy, the works says "Waiting for workers" until you make more. With an inserter taking from it: "Waiting for a belt".
-- The Supply panel lists these walks ("Ammo works to supply depot: on its way, 2 carrying"). On the map, a walk where a carrier was killed shows red for a while.
+- The Supply panel is short: trucks and workers, One more truck, what is First, goods running low, and only the routes that are held up or cut ("Mine to the ship: every truck is busy"). On the map, a walk where a carrier was killed shows red for a while.
+- The supply depot's panel names each line ("Ammunition 0 / 200", "Shells 0 / 200"). Its label lists only what it holds, or "Empty".
 
 **Guns stack their own shells**
 - A man of a gun pit's crew walks to the nearest supply depot, ammo crate or the ship, brings 4 shells and stacks them by the gun, up to 10. The gun fires from that stack.
@@ -136,7 +139,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 - Several single men ordered together each take their own spot side by side.
 - A man on his own can move, attack, patrol (back and forth), follow, hold, stop, fall back, face and hold fire. Building, joining, the commander and going into a bunker still go to his whole squad.
 - Only Ctrl+number makes a new squad.
-- One man selected: "One man.  Ctrl+1 to 9: a new squad".
+- One man selected: the hint line says what the mouse does ("Right click: go there").
 - T takes the man you clicked last.
 - **Shift+order to one man queues it** after what he is doing, as with squads (up to 8). An order without Shift, or one to his whole squad, clears his queue.
 - **Cargo trucks can be selected.** Click one; Shift+click adds, Ctrl+click takes every cargo truck on screen, a box over trucks takes them.
@@ -259,6 +262,42 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 - The Sower turning back into a cargo truck, and "Sower lost: its crew is gone".
 - "ammunition 100%" and "steady" on squad labels.
 - The tutorial's guns, rockets, soldiers-think and green-men steps.
+
+## Fixes after the tutorial run
+**Crash**
+- A battle could crash while loading. Fixed: the fire and blast cloud files are back, and a build missing any file the game opens is no longer handed out.
+
+**Supply**
+- The ammunition works gets its iron. Trucks feed the works before sending goods to the ship, and no longer fill the supply depot with coal.
+- The supply depot's panel names each line. Its label shows only what it holds.
+- The Supply panel is short. It shows only what needs you.
+
+**Tutorial**
+- The step box's buttons fit, stay put and always work, even when a hint line appears.
+- Steps show what they talk about: the whole base, the Engineers' card, the build zone's edge, the supply depot, the squad you're ordering.
+- The view no longer jumps away while you act. It follows the squad you order while it moves.
+- No step passes unseen. A finished step says "Done." and stays a moment.
+- Squads no longer start on Hold fire.
+- Shift queuing has its own step. Ordering one man and making a new squad with Ctrl+1 are two steps.
+
+**Panels and cards**
+- Panels fit inside the window. Button words and tile names are no longer cut off.
+- Squad cards show a picture of what they are. Hold fire shows as its icon.
+- Each man in a squad's panel shows a picture of his job.
+- A squad's card shows the number key it is on. Ctrl+1 says "Squad 14 made, on key 1".
+- The squad label is shorter and sits above the men's heads.
+- The hint line no longer lists keys.
+- The build menu keeps the same order every time. The cost card opens above the menu.
+- The ship's panel shows the Officer and Construction Vehicle pictures and fewer lines.
+- The top bar's icons are brighter. Hover one to see its name.
+- The small map shows where the view is, and the ship.
+- Esc closes the open panel or clears the selection before it opens the menu. Selecting units closes a building's panel.
+- The building in hand is more solid.
+
+**Foxholes**
+- Men in a trench or foxhole show head and shoulders above the rim.
+- Men no longer stand round a full foxhole. They take a free place or dig it longer.
+- A short foxhole holds two men.
 
 ## Known gaps
 Not yet in this build:

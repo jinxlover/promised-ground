@@ -40,10 +40,12 @@ public sealed partial class BattleSim
             {
                 var across = new Vector2(dir.Y, -dir.X); var want = face == Vector2.Zero ? TrenchFace(q, x, z) : face; n = Vector2.Dot(across, want) >= 0 ? across : -across; first = a + dir * along; firstDir = dir;
             }
-            float lo = 0.5f, hi = s.Long - 0.5f; if (hi < lo) lo = hi = s.Long / 2; var t0 = Math.Clamp(along, lo, hi); // Build 5: along the whole line, its undug or flooded places skipped
-            for (var k = 0; put < men; k++)
+            // Build 5: along the whole line, its undug or flooded places skipped. v0.1.1b (note 33): the places are the line's own, as many as fit a trenchSpace apart and centred
+            // on it, taken nearest first from where X, Z meets it. Before, they were counted out from that point and those past an end were lost: a 3 m foxhole gave one place, not two.
+            var many = TrenchPlaces(s.Long, sp, out var p0); var j0 = Math.Clamp((int)MathF.Round((along - p0) / sp), 0, many - 1);
+            for (var k = 0; put < men && k < 2 * many; k++)
             {
-                var off = (k + 1) / 2 * sp; if (off > hi - lo + sp) break; var t = (k & 1) == 1 ? t0 + off : t0 - off; if (t < lo - 0.01f || t > hi + 0.01f) continue;
+                var j = j0 + ((k & 1) == 1 ? (k + 1) / 2 : -(k / 2)); if ((uint)j >= (uint)many) continue; var t = p0 + j * sp;
                 var p = a + dir * t; if (!LaidAt(s, t) || IsFlooded(p.X, p.Y) || Held(q, p, i)) continue; while (!_b[q.First + i].Able) i++; q.PostX[i] = p.X; q.PostZ[i] = p.Y; q.PostNode[i] = -1; put++; i++;
             }
         }
@@ -53,6 +55,13 @@ public sealed partial class BattleSim
             while (!_b[q.First + i].Able) i++; var rest = men - put; var p = first - n * (Footing.LipOut + 1.5f) + firstDir * ((k - (rest + k - 1) / 2f) * c.Space); p = RestSpot(q, p, n, i); q.PostX[i] = p.X; q.PostZ[i] = p.Y; q.PostNode[i] = -1; i++;
         }
         q.Anchor = -1; q.Face = MathF.Atan2(n.X, n.Y); Array.Fill(q.PostYaw, q.Face); LayRest(q, x, z); return true;
+    }
+
+    /// <summary>The places for men along a line long metres (v0.1.1b, note 33): as many as fit sp apart between 0.5 m from each end, centred on it (at least one). How many; first: the metre of the first.</summary>
+    private static int TrenchPlaces(float len, float sp, out float first)
+    {
+        float lo = 0.5f, hi = len - 0.5f; if (hi < lo || sp <= 0) { first = len / 2; return 1; }
+        var n = (int)MathF.Floor((hi - lo) / sp + 1e-3f) + 1; first = lo + (hi - lo - (n - 1) * sp) / 2; return n;
     }
 
     /// <summary>The next line for a squad whose lines so far are full (v0.1.1, item 18): first one joined to them (its dug part within commands.trenchNear of an end of one of them), else the nearest

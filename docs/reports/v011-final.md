@@ -58,6 +58,15 @@ Not done: none.
 - Left as designed: a badly hurt held truck still drives to a repair depot; one man's Shift queue lives in the window, like the selection, so it isn't saved.
 - Not done: none.
 
+## After the tutorial run (v011b, 6 Dec 2026)
+- The owner said to fix every note in `E:/Dirtside-data/v011-play/tutorial-run/NOTES.md`. Four tracks, joined into `v011b` with `--no-ff` in this order: supply (46f4b5a), tutorial (da6ef02), window (fbf210d), foxholes (8be6a6e). One conflict: the strip's card line in `CommandsDraw.cs`; kept the tutorial's Engineers name and the window's pictures.
+- Done at the join: note 6 (the tutorial no longer holds squads on Hold fire), note 38 (a Ctrl+number squad says and shows its key), and `tools/publish_play.py` now refuses a copy missing any file in `tools/release_needs.txt` (blaze, the bursts, every building model, the bug layers, the icon sheet now listed). Seen refusing a temp copy without `blaze.wlvol`.
+- Release build: 0 errors, 49 warnings, all old ones.
+- Crash checks, once each (`--max 3`), all pass: Sim 17 (`V011CrashTests`, `V011bSupplyTests`, `V011bFoxholeTests`, `WarBuildTests`, `SettingsTests`), window 22 (`V011CrashTests`, every tutorial check, `V011bWindowTests`, `V011bSupplyPanelTests`, `V011bStepTests`, `V011bJoinTests`, `SettingsTests`), plus 22 selection and panel checks. The two new join checks failed once with their part broken.
+- `View.cs`: untouched in v011b.
+- Needs the owner's eye: note 12 (the building in hand is more solid; the cause of the flat look wasn't found in code), camera moves and box placement in the tutorial. Try-sheet lines 26-32.
+- Not done: none. Every note has its Fixed line in NOTES.md.
+
 ## 4. Docs
 - New `docs/V011_TRY.md`: the owner's short play sheet (20 lines to try, stand-ins, what's owed). `docs/BUILD011_TRY.md` stays as the long list with every question.
 - `docs/PATCH_NOTES_v0.1.1.md` (full, by the docs track): one known-gap line added (the two stand-ins). Checked against the code's words in wave 4.

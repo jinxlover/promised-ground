@@ -330,10 +330,14 @@ public sealed class Ui(UiPass pass) : IUi
     /// crew: workers it takes from the idle ones (0: none). reason: why it can't be had now, in red (null or "": nothing).</summary>
     public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason) => Card(picture, title, means, cost, seconds, have, crew, reason, null);
     /// <summary>v0.1.1 (cards): the same beside the open panel at this height (a tile drawn earlier: what is in hand while placing). null: the last line's.</summary>
-    public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, float? top)
+    public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, float? top) => Card(picture, title, means, cost, seconds, have, crew, reason, top, false);
+    /// <summary>v0.1.1b (tutorial-run note 11): above: the card stands on top of the open panel, against its right edge (the build menu at the bottom right), so it never covers
+    /// the middle of the screen; where there is no room above, beside the panel as usual.</summary>
+    public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, float? top, bool above)
     {
         var size = CostCard.CardSize(picture, title, means, cost, seconds, crew, reason, MeasureFn, HasFn); Vector2 at;
-        if (_p is { } p) { var x = p.At.X + p.W + 8; if (x + size.X > Size.X) x = p.At.X - size.X - 8; at = new Vector2(x, top ?? _rowTop); }
+        if (_p is { } q && above) at = q.At.Y - size.Y - 8 >= UiStyle.TopBar + 4 ? new Vector2(q.At.X + q.W - size.X, q.At.Y - size.Y - 8) : new Vector2(q.At.X - size.X - 8, q.At.Y + q.H - size.Y); // no room above: beside it, low
+        else if (_p is { } p) { var x = p.At.X + p.W + 8; if (x + size.X > Size.X) x = p.At.X - size.X - 8; at = new Vector2(x, top ?? _rowTop); }
         else at = _mouse + new Vector2(22, 22);
         at = new Vector2(Math.Clamp(at.X, 0, MathF.Max(0, Size.X - size.X)), Math.Clamp(at.Y, 0, MathF.Max(0, Size.Y - size.Y)));
         var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { CostCard.CardFace(this, at, picture, title, means, cost, seconds, have, crew, reason, MeasureFn, HasFn); } finally { _topNow = was; _clip = clip; }
@@ -351,10 +355,11 @@ public sealed class Ui(UiPass pass) : IUi
     }
 
     /// <summary>v0.1.1 (cards, A2 and A4: the depot and crate panels): a good held as [icon] 120 / 200 on a line of the open panel. No icon: the good's word stands in. Nothing new is made each frame.</summary>
-    public void Holding(Good good, int has, int most, Vector4 ink, float size = 14)
+    public void Holding(Good good, int has, int most, Vector4 ink, float size = 14, string? name = null)
     {
         size *= Ink / 15; var icon = CostCard.IconOf(good); var at = Place(_wide, Row); var x = at.X; var y = at.Y + (Row - size * 1.2f) / 2; var pic = MathF.Round(Row * 0.8f);
-        if (HasIcon(icon)) { Icon(icon, new Vector2(x, at.Y + (Row - pic) / 2), pic); x += pic + 6; } else { var word = Fallback.GoodWord(good); Letters(new Vector2(x, y), word, Dim, size); x += Measure(word, size) + 6; }
+        if (HasIcon(icon)) { Icon(icon, new Vector2(x, at.Y + (Row - pic) / 2), pic); x += pic + 6; } else if (name is null) { var word = Fallback.GoodWord(good); Letters(new Vector2(x, y), word, Dim, size); x += Measure(word, size) + 6; }
+        if (name is not null) { Letters(new Vector2(x, y), name, Bone, size); x += Measure(name, size) + 10; } // v0.1.1b (tutorial-run note 21): the supply depot names each line
         var a = CostCard.Num(has); Letters(new Vector2(x, y), a, ink, size); x += Measure(a, size); Letters(new Vector2(x, y), " / ", Dim, size); x += Measure(" / ", size); Letters(new Vector2(x, y), CostCard.Num(most), ink, size);
     }
 

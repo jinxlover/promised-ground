@@ -48,7 +48,7 @@ public sealed partial class PlaySmoke
         Hold("Right", 50); Step("look", 300);
         Mouse(() => _app.Ui.Size * 0.5f); Do(2, () => _app.Hands.Button(2, true)); Mouse(() => _app.Ui.Size * new Vector2(0.62f, 0.5f), 6); Do(2, () => _app.Hands.Button(2, false)); Step("turn", 300);
         Mouse(() => _app.Ui.Size * 0.5f); Do(40, () => _app.Hands.Wheel(-6)); Step("zoom", 300);
-        Do(2, () => HoldsFire(true, "a squad doesn't hold fire in the tutorial"));
+        Do(2, () => HoldsFire(false, "a squad holds fire at the tutorial's start (v011b note 6: they shoot from the start)"));
         Picture("tutorial_select.png", 30); ClickGroup(GroupKind.Squad); Step("select", 300);
         // A wrong click first: harmless, and the step says it again.
         Mouse(() => new Vector2(_app.Ui.Size.X * 0.5f, 30)); Button(0); Do(10, () => Check(Tut.Now == "move", "a wrong click changed the step"));
@@ -73,10 +73,13 @@ public sealed partial class PlaySmoke
         // The orders are practised: each step waits for its key or button; Next is not offered.
         Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the attack step offers Next")); ClickGroup(GroupKind.Squad); Picture("tutorial_orders.png", 5); ClickName("order.attack"); var aim = Vector2.Zero; Do(2, () => { if (Nearest(GroupKind.Squad) is { } a) { aim = new(a.X + 30, a.Z - 30); See(aim, 160); } }); Do(20, () => { }); Mouse(() => Seen(aim), 4); Button(0); Step("attack", 120); /* v0.1.1: no hold */
         ClickName("order.stop"); Step("stop", 60); ClickName("order.hold"); Step("hold", 60); ClickName("order.back"); Step("back", 60); Do(400, () => { }); /* they fall back; a player waits until they stand before he picks them again */
+        // v011b note 32: Shift's queue is a step of its own.
+        Do(2, () => _app.Hands.Key("Shift", true)); foreach (var far in (float[])[20, 35]) { Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + far, g.Z)) : new Vector2(5), 3); Button(1); } Do(2, () => _app.Hands.Key("Shift", false)); Step("queue", 120);
         Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the ghosts step offers Next")); ClickGroup(GroupKind.Squad);
         Do(2, () => { }); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 15, g.Z - 10)) : new Vector2(5), 3); Do(2, () => _app.Hands.Button(1, true)); for (var k = 1; k <= 6; k++) { var t = k / 6f; Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 15, g.Z - 10 + 20 * t)) : new Vector2(5), 3); } Picture("tutorial_ghosts.png", 2); Do(3, () => _app.Hands.Button(1, false)); Step("ghosts", 120);
-        Do(2, () => HoldsFire(true, "a squad stopped holding fire before the step that says so")); ClickName("formation.line"); Step("formations", 60); ClickGroup(GroupKind.Squad); Do(2, () => _app.Hands.Key("Ctrl", true)); Press("1"); Do(2, () => _app.Hands.Key("Ctrl", false)); Step("men", 120);
-        Picture("tutorial_holdfire.png", 10); Do(30, () => HoldsFire(false, "a squad still holds fire after the tutorial let go")); ClickName("order.holdfire"); ClickName("order.holdfire"); Step("hold fire", 60);
+        Do(2, () => HoldsFire(false, "a squad holds fire before the hold fire step (v011b note 6)")); ClickName("formation.line"); Step("formations", 60); ClickGroup(GroupKind.Squad); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X - 15, g.Z + 10)) : new Vector2(5), 3); Button(1); Step("men", 120); // v011b note 38: one man ordered alone
+        Do(2, () => _app.Hands.Key("Ctrl", true)); Press("1"); Do(2, () => _app.Hands.Key("Ctrl", false)); Step("split", 120);
+        Picture("tutorial_holdfire.png", 10); Do(30, () => HoldsFire(false, "a squad holds fire before the hold fire step")); ClickName("order.holdfire"); ClickName("order.holdfire"); Step("hold fire", 60);
         Do(2, () => Check(_app.Ui.Where("map.hive", out _), "the goal step has no circle for the Hive on the map")); Picture("tutorial_goal.png", 10); ClickName("tutorial.next"); Do(10, () => { Check(!Tut.On && C.Deeds.Times("tutorial done") == 1, "the tutorial didn't end"); Console.WriteLine($"  the tutorial ended at {C.Time:0} s of the war"); });
 
         // ---- Every panel's buttons, once.
@@ -114,12 +117,12 @@ public sealed partial class PlaySmoke
         Until(2400, () => C.Speed == 1 && _app.Stopped != "", "fast time didn't stop when the fight began"); Do(2, () => Console.WriteLine($"  fast time stopped: {_app.Stopped}")); Picture("fast_stopped.png", 5);
 
         // ---- A New war page setting reaches the war, and a save keeps it.
-        Press("Escape"); Click("New war"); Do(30, () => { }); Mouse(() => Where("New war") + new Vector2(100, 300)); Do(30, () => _app.Hands.Wheel(-20)); Do(10, () => { });
+        ToMenu(); Click("New war"); Do(30, () => { }); Mouse(() => Where("New war") + new Vector2(100, 300)); Do(30, () => _app.Hands.Wheel(-20)); Do(10, () => { });
         Mouse(() => Where("Hive's link (m)") + new Vector2(360, 0)); Button(0); Do(2, () => _app.Hands.Type("1500")); Press("Enter"); Picture("newwar_sides.png", 10); Click("Begin");
         Until(3000, () => _app.Battles == 3 && _app.Context?.War is not null && !_app.Menu.Open, "the new war never began"); Do(30, () => Check(MathF.Abs(W.War.Link - 1500) < 1, $"the link is {W.War.Link} m, not 1500"));
         Do(2, () => _app.Hands.Key("Ctrl", true)); Press("S"); Do(2, () => _app.Hands.Key("Ctrl", false)); Do(240, () => { }); Press("F9");
         Until(3000, () => _app.Battles == 4 && _app.Context?.War is not null, "the save didn't load"); Do(30, () => Check(MathF.Abs(W.War.Link - 1500) < 1, $"after loading, the link is {W.War.Link} m, not 1500"));
-        Press("Escape"); Click("Quit"); Do(5, () => { });
+        ToMenu(); Click("Quit"); Do(5, () => { });
     }
 
     /// <summary>Whether our squads hold their fire, as GroupInfo.HoldsFire says. The stand-in rules don't fill it yet (HANDS does): then it is only said.</summary>

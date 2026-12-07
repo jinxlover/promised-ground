@@ -6,7 +6,7 @@ namespace Dirtside.Play;
 
 /// <summary>
 /// The build bar (B, docs/CONTROLS.md 2): every kind of building our side may put down, each on a letter that avoids W A S D, Q, E and Y. v0.1.1 (item 19): one list, no tabs,
-/// only kinds whose research is done, the most used first; no Make list (the ship and the works make things in their own panels).
+/// only kinds whose research is done, always in war.json's order (v0.1.1b, tutorial-run note 23: the same button stays in the same place); no Make list (the ship and the works make things in their own panels).
 /// A letter or click picks a building up; nothing is paid until the click on the ground. The ghost follows the mouse, red with the rules' reason (<see cref="IWar.CanBuild"/>) where it can't stand.
 /// R turns it a quarter, Shift+R back. Build 5 (item 9, b5-ghosts): what is in hand is shown as itself, a ghost of the building as it will stand (<see cref="Places.GhostPass"/>):
 /// green where it may go, red with the reason where not, amber where it would wait for goods (it may be put down before it can be paid: it waits, like Factorio's blueprints);
@@ -37,8 +37,8 @@ public sealed class WarBar : IPlayPart
     private Vector2? _before; private bool _fromJoint, _straight; private SnapTo _endSnap; private readonly (Vector2 A, Vector2 B)[] _ends = new (Vector2, Vector2)[1300]; private int _endsN; private long _endsAt = -100; private int _endsKind = -1;
     private readonly PatchNow[] _patches = new PatchNow[512]; private int _patchesN; private long _patchesAt = -100;
     // Build 4 power: the kinds in the menu, the take-down tool, Alt held; the net as last asked (each half second), and the engines' words.
-    // v0.1.1 (item 19, the owner): one list, no tabs: only kinds whose research is done, the most used first (how many of each we have, ordered, standing or laid on a yard).
-    private readonly List<BuildingInfo> _shown = []; private readonly int[] _used = new int[256]; private readonly Comparison<BuildingInfo> _byUse; private bool _takeDown, _alt; private readonly PowerPoleView[] _poles = new PowerPoleView[2000]; private int _polesN;
+    // v0.1.1 (item 19, the owner): one list, no tabs: only kinds whose research is done. v0.1.1b (note 23): always in war.json's order, never by use, so a button never moves.
+    private readonly List<BuildingInfo> _shown = []; private bool _takeDown, _alt; private readonly PowerPoleView[] _poles = new PowerPoleView[2000]; private int _polesN;
     private readonly PowerView[] _grids = new PowerView[512]; private int _gridsN; private long _netAt = -100; private readonly Dictionary<int, (int Supply, int Demand, int Share, string Words, string Key)> _engineWords = []; private IReadOnlyList<BuildingInfo> _every = [];
     private static readonly Vector4[] GridInk = [new(0.35f, 0.75f, 0.95f, 1), new(0.95f, 0.80f, 0.25f, 1), new(0.55f, 0.90f, 0.45f, 1), new(0.90f, 0.50f, 0.85f, 1), new(0.95f, 0.55f, 0.35f, 1), new(0.60f, 0.65f, 0.98f, 1)];
     private static readonly Vector4 NoGrid = new(0.55f, 0.53f, 0.48f, 1);
@@ -69,7 +69,7 @@ public sealed class WarBar : IPlayPart
     /// <summary>What the rules said about the place under the mouse, for the tests.</summary>
     public BuildGuess Guess => _guess;
 
-    public WarBar(PlayContext c) { _war = c.War; _byUse = (a, b) => (uint)a.Number < (uint)_used.Length && (uint)b.Number < (uint)_used.Length && _used[a.Number] != _used[b.Number] ? _used[b.Number].CompareTo(_used[a.Number]) : a.Number.CompareTo(b.Number); }
+    public WarBar(PlayContext c) => _war = c.War;
 
     /// <summary>The kinds of building, asked again (every two seconds, every half second while the menu is open, and when it opens). The menu's list is made again with them,
     /// except that an open menu keeps its order unless research added a kind (nothing jumps under the mouse).</summary>
@@ -82,14 +82,10 @@ public sealed class WarBar : IPlayPart
     private int Available() { var n = 0; foreach (var k in _kinds) if (k.Locked == "" && k.By(_for)) n++; return n; }
 
     /// <summary>v0.1.1 (item 19, the owner): the menu's one list: every kind this builder may build whose research is done (locked ones are hidden; ones not yet paid for show,
-    /// their orders wait for goods), the most used first, then in war.json's order.</summary>
-    private void Shown()
-    {
-        _shown.Clear(); foreach (var k in _kinds) if (k.Locked == "" && k.By(_for)) _shown.Add(k); if (_war is null || _shown.Count < 2) return;
-        Array.Clear(_used); var n = _war.CopyBuildings(_all); for (var i = 0; i < n; i++) { ref var b = ref _all[i]; if (b.Side == Side.Humans && !b.Ruin && (uint)b.Kind < (uint)_used.Length) _used[b.Kind]++; }
-        AskYards(); for (var i = 0; i < _gridThingsN; i++) if ((uint)_gridThings[i].Kind < (uint)_used.Length) _used[_gridThings[i].Kind]++;
-        _shown.Sort(_byUse);
-    }
+    /// their orders wait for goods). v0.1.1b (tutorial-run note 23): in war.json's order, every time it opens: a button and its letter never move.</summary>
+    private void Shown() { _shown.Clear(); foreach (var k in _kinds) if (k.Locked == "" && k.By(_for)) _shown.Add(k); }
+    /// <summary>For the tests: the names in the menu, in order.</summary>
+    public string[] ShownNames => [.. _shown.Select(k => k.Name)];
     /// <summary>The menu opens: what is available is asked again at once (a kind researched a moment ago is there).</summary>
     private void OpenMenu(PlayContext c) { _open = true; Look(); Shown(); c.Deeds.Did("open build"); }
     /// <summary>Build 5 (item 4): whose menu it is, from the command panel (PlayContext.Builder): "engineers" (also with nothing in hand), "plough" (the Construction Vehicle: the same list),
@@ -280,9 +276,9 @@ public sealed class WarBar : IPlayPart
                 if (ui is not Ui t) { if (ui.Tile(picture, k.Shown, tile)) Pick(c, k); continue; }
                 if (t.Tile(picture, k.Shown, tile, null, k.Cost, _have.Have)) Pick(c, k);
                 var spot = t.LastTile; if (i < Letters.Length) ui.TextAt(spot.At + new Vector2(5, 3), Letters[i], Ui.Glow, 12); if (k.Number == c.Planning) inHand = spot.At.Y;
-                if (t.LastHover) { hovered = true; t.Card(picture, k.Shown, k.Means, k.Cost, k.Seconds, _have.Have, 0, null); }
+                if (t.LastHover) { hovered = true; t.Card(picture, k.Shown, k.Means, k.Cost, k.Seconds, _have.Have, 0, null, null, true); } // v0.1.1b (note 11): on top of the menu, not over the middle
             }
-            if (!hovered && inHand is { } top && ui is Ui u2 && Planned(c) is { } p) u2.Card(CostCard.BuildingPicture(p.Name), p.Shown, p.Means, p.Cost, p.Seconds, _have.Have, 0, null, top);
+            if (!hovered && inHand is { } top && ui is Ui u2 && Planned(c) is { } p) u2.Card(CostCard.BuildingPicture(p.Name), p.Shown, p.Means, p.Cost, p.Seconds, _have.Have, 0, null, top, true);
             ui.Space(2);
             if (_for == "engineers" && c.Planning >= 0 && Planned(c) is { } dug && dug.Does.IsDug()) { ui.Call("build.diggers"); if (ui.Button(_byHands ? "Dug by: workers" : "Dug by: Engineers", 176)) { _byHands = !_byHands; Say(_byHands ? "Workers dig it" : "Engineers dig it"); } }
         }

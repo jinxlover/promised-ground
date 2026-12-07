@@ -63,7 +63,7 @@ public class V011TutorialTests
         while (t.On && walked++ < 60)
         {
             Frame(); var at = t.At; var id = t.Now; if (!t.On) break; // the step begins (Enter) before the player acts
-            if (IsNext(at)) t.Skip(false); // Next
+            if (IsNext(at) || t.OffersNext) t.Skip(false); // Next (v011b: also a step already done when it began)
             else switch (id)
             {
                 case "look": c.Camera.Focus += new Vector3(40, 0, 0); break;
@@ -77,7 +77,9 @@ public class V011TutorialTests
                 case "wait": c.Chosen = []; for (var k = 0; k < 600 && Ours(war, "hospital") is not { Built: >= 1 }; k++) Ticks(40); break;
                 case "recipe":
                     {
-                        var works = Ours(war, "ammo_works")!.Value; c.ChosenBuilding = works.Number; war.Give(new Order(OrderKind.Switch, works.Number, What: war.Recipes.First(r => r.Shown == "Rounds").Number)); Ticks(5); break;
+                        var works = Ours(war, "ammo_works")!.Value; c.ChosenBuilding = works.Number; war.Give(new Order(OrderKind.Switch, works.Number, What: war.Recipes.First(r => r.Shown == "Rounds").Number)); Ticks(5);
+                        for (var f = 0; f < 80; f++) Frame(); Assert.True(t.Now == "recipe", "the recipe step passed without the player's click on Rounds"); // v011b note 15: the kit's works may make Rounds already
+                        c.Deeds.Did("recipe rounds"); break;
                     }
                 case "ship": c.ChosenBuilding = war.War.Ours; break;
                 case "squad":
@@ -98,9 +100,16 @@ public class V011TutorialTests
                 case "stop": c.Deeds.Did("order stop"); break;
                 case "hold": c.Deeds.Did("order hold"); break;
                 case "back": c.Deeds.Did("order back"); break;
+                case "queue": c.Deeds.Did("order queued"); break;
                 case "ghosts": c.Deeds.Did("ghosts"); break;
                 case "formations": c.Deeds.Did("formation line"); break;
-                case "men": c.Deeds.Did("group save"); break;
+                case "men":
+                    {
+                        // v011b note 38: Ctrl+number is not this step; one man ordered alone is.
+                        c.Deeds.Did("group save"); c.Deeds.Did("make squad"); for (var f = 0; f < 80; f++) Frame(); Assert.True(t.Now == "men", "Ctrl+number passed the one-man step");
+                        c.ChosenMan = 0; c.Deeds.Did("order move"); break;
+                    }
+                case "split": c.ChosenMan = -1; c.Deeds.Did("make squad"); break;
                 case "hold fire": c.Deeds.Did("order holdfire"); c.Deeds.Did("order holdfire"); break;
                 default: Assert.Fail($"the check doesn't know step \"{id}\""); break;
             }

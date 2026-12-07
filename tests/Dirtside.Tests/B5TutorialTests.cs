@@ -87,7 +87,7 @@ public class B5TutorialTests
         tut.Skip(true); Assert.False(tut.On);
 
         foreach (var n in pointed) Assert.True(window.Contains(n), $"the tutorial points at \"{n}\", which nothing on the window is called");
-        var known = new HashSet<string> { "ship", "squad", "engineers", "iron", "coal" }; foreach (var k in war.BuildingKinds) if (k.Side == Side.Humans) known.Add(k.Name);
+        var known = new HashSet<string> { "ship", "squad", "engineers", "iron", "coal", "base" }; foreach (var k in war.BuildingKinds) if (k.Side == Side.Humans) known.Add(k.Name);
         foreach (var l in land) Assert.True(known.Contains(l), $"the tutorial points at \"land:{l}\", which it can't find on the land");
     }
 }

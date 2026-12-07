@@ -246,26 +246,33 @@ public sealed partial class BattleSim
 
     /// <summary>v0.1.1 (item 14): the starter kit (war.json starterKit), built and finished within starterKit.within metres of the ship, each where a player's own building of that kind
     /// may stand (CanBuild: inside the ship's border, nothing in the way, a mine on its ore), at spots from the map's own dice like the ship's. Mines first (on the nearest field of their
-    /// ore), then the hand furnace (crewed before the works), then the rest as listed. They work at once with the workers who land.</summary>
+    /// ore), then the hand furnace (crewed before the works), then the rest as listed, the supply depot last, beside the works (v0.1.1b). They work at once with the workers who land.</summary>
     private void StarterKit()
     {
         var kinds = _d.StarterKit.Kinds ?? []; var dice = new Dice(Dice.Mix(Seed ^ 0x5717E2C1UL)); var within = MathF.Max(60, _d.StarterKit.Within);
-        for (var pass = 0; pass < 3; pass++) foreach (var e in kinds)
+        Structure? works = null; // v0.1.1b (note 27): the supply depot stands beside the works, so the men carrying its ammunition have a short walk
+        for (var pass = 0; pass < 4; pass++) foreach (var e in kinds)
         {
-            var c = e.IndexOf(':'); var name = c < 0 ? e : e[..c]; var ore = c < 0 ? null : e[(c + 1)..]; if ((name == "mine" ? 0 : name == "hand_furnace" ? 1 : 2) != pass) continue; KitOne(name, ore, ref dice, within);
+            var c = e.IndexOf(':'); var name = c < 0 ? e : e[..c]; var ore = c < 0 ? null : e[(c + 1)..]; var kind = BuildingKind(name); var does = kind < 0 ? Purpose.Bank : _d.Buildings[kind].Does;
+            if ((name == "mine" ? 0 : name == "hand_furnace" ? 1 : does == Purpose.Depot ? 3 : 2) != pass) continue; var s = KitOne(name, ore, ref dice, within, pass == 3 ? works : null); if (does == Purpose.Works && works is null) works = s;
         }
     }
 
-    private void KitOne(string name, string? ore, ref Dice dice, float within)
+    private Structure? KitOne(string name, string? ore, ref Dice dice, float within, Structure? near = null)
     {
-        var w = _w!; var kind = BuildingKind(name); if (kind < 0) return; float sx = w.Planet.ShipX, sz = w.Planet.ShipZ; Patch? field = null;
-        if (ore is not null) { if (!Enum.TryParse<Good>(ore, true, out var good)) return; var bd = float.MaxValue; foreach (var o in w.Planet.Patches) { if (o.Good != good || o.Left <= 0) continue; var d = Vector2.Distance(new(o.X, o.Z), new(sx, sz)); if (d < bd && d <= within + o.Radius) { bd = d; field = o; } } if (field is null) return; }
-        for (var t = 0; t < 80; t++)
+        var w = _w!; var kind = BuildingKind(name); if (kind < 0) return null; float sx = w.Planet.ShipX, sz = w.Planet.ShipZ; Patch? field = null;
+        if (ore is not null) { if (!Enum.TryParse<Good>(ore, true, out var good)) return null; var bd = float.MaxValue; foreach (var o in w.Planet.Patches) { if (o.Good != good || o.Left <= 0) continue; var d = Vector2.Distance(new(o.X, o.Z), new(sx, sz)); if (d < bd && d <= within + o.Radius) { bd = d; field = o; } } if (field is null) return null; }
+        for (var t = 0; t < 160; t++)
         {
-            float x, z; if (field is not null) { var a = dice.Range(0, MathF.Tau); var r = dice.Range(0, MathF.Max(1, field.Radius * 0.7f)); x = field.X + r * MathF.Sin(a); z = field.Z + r * MathF.Cos(a); } else { var a = dice.Range(0, MathF.Tau); var r = dice.Range(35, within); x = sx + r * MathF.Sin(a); z = sz + r * MathF.Cos(a); }
+            float x, z; if (field is not null) { var a = dice.Range(0, MathF.Tau); var r = dice.Range(0, MathF.Max(1, field.Radius * 0.7f)); x = field.X + r * MathF.Sin(a); z = field.Z + r * MathF.Cos(a); }
+            else if (near is not null && t < 80) { var a = dice.Range(0, MathF.Tau); var r = dice.Range(22, 50); x = near.X + r * MathF.Sin(a); z = near.Z + r * MathF.Cos(a); } // beside the works first; else anywhere in the ring, as before
+            else { var a = dice.Range(0, MathF.Tau); var r = dice.Range(35, within); x = sx + r * MathF.Sin(a); z = sz + r * MathF.Cos(a); }
             var l = MathF.Max(1, MathF.Sqrt((sx - x) * (sx - x) + (sz - z) * (sz - z))); var o2 = new Dirtside.Sim.Order(OrderKind.Build, -1, x, z, x + (sx - x) / l * 10, z + (sz - z) / l * 10, What: kind); // its front towards the ship
-            if (!CanBuild(o2).Can || PeopleUnder(kind, x, z)) continue; Place(kind, x, z, Faces(o2), 1); return;
+            if (!CanBuild(o2).Can || PeopleUnder(kind, x, z)) continue; var s = Place(kind, x, z, Faces(o2), 1); if (s is null) return null; var k = _d.StarterKit; var does = KindOf(s).Does; var most = KindOf(s).Holds;
+            if (does == Purpose.Works) { s.Has[(int)Good.Iron] = Math.Clamp(k.WorksIron, 0, most); s.Has[(int)Good.Coal] = Math.Clamp(k.WorksCoal, 0, most); } else if (does == Purpose.HandFurnace) s.Has[(int)Good.Coal] = Math.Clamp(k.FurnaceCoal, 0, most); // v0.1.1b (note 27): the kit lands stocked, so ammunition comes in the first minutes
+            return s;
         }
+        return null;
     }
 
     /// <summary>True: somebody who landed stands where a kit building of this kind would (its footprint and 3 m round it). Once, at the landing.</summary>

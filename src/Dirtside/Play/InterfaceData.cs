@@ -45,7 +45,7 @@ public sealed class HoverData { public float Delay { get; init; } = 0.4f; public
 /// <summary>The strip of cards. RevealPoints: the mouse this near the edge shows it. Seconds for HideAfter, SlideSeconds, ArrowRepeat; points for the cells.</summary>
 public sealed class StripData
 {
-    public float RevealPoints { get; init; } = 24; public float HideAfter { get; init; } = 0.6f; public float SlideSeconds { get; init; } = 0.12f; public float CellWide { get; init; } = 56; public float CellHigh { get; init; } = 34;
+    public float RevealPoints { get; init; } = 24; public float HideAfter { get; init; } = 0.6f; public float SlideSeconds { get; init; } = 0.12f; public float CellWide { get; init; } = 72; public float CellHigh { get; init; } = 34;
     public float ArrowRepeat { get; init; } = 0.12f;
 }
 
@@ -84,7 +84,7 @@ public sealed class GhostLook
     public float[] Good { get; init; } = [0.35f, 0.8f, 0.45f, 0.45f]; public float[] Refused { get; init; } = [0.9f, 0.25f, 0.2f, 0.45f]; public float[] Waiting { get; init; } = [0.95f, 0.7f, 0.2f, 0.45f];
     public float[] Queued { get; init; } = [0.7f, 0.82f, 0.95f, 0.4f];
     public float Flash { get; init; } = 1;
-    public float Opacity { get; init; } = 0.35f; public float Rim { get; init; } = 0.8f; public float XRay { get; init; } = 0.15f; public float Mix { get; init; } = 0.6f; public float Band { get; init; } = 0.08f; public float Bias { get; init; } = 0.003f;
+    public float Opacity { get; init; } = 0.6f; public float Rim { get; init; } = 0.8f; public float XRay { get; init; } = 0.15f; public float Mix { get; init; } = 0.45f; public float Band { get; init; } = 0.08f; public float Bias { get; init; } = 0.003f;
     /// <summary>A colour as Vector4 (missing parts: the defaults' look).</summary>
     public static System.Numerics.Vector4 Of(float[] c) => new(c.Length > 0 ? c[0] : 1, c.Length > 1 ? c[1] : 1, c.Length > 2 ? c[2] : 1, c.Length > 3 ? c[3] : 0.45f);
 }
@@ -105,7 +105,7 @@ public sealed class BunkerLook { public float RoofFrom { get; init; } = 90; }
 public sealed class CameraLook { public float PanWidthsPerSecond { get; init; } = 0.65f; public float PanFastWidthsPerSecond { get; init; } = 1.3f; public float PanSpeedStart { get; init; } = 60; }
 
 /// <summary>v0.1.1 (A3): LeastSeconds a step stays at least; SquadWidth: the view's width (m) when a step points at a squad; the box top middle under the resource bar: Top (points), Width.</summary>
-public sealed class TutorialLook { public float LeastSeconds { get; init; } = 3; public float SquadWidth { get; init; } = 80; public float Top { get; init; } = 34; public float Width { get; init; } = 400; }
+public sealed class TutorialLook { public float LeastSeconds { get; init; } = 3; public float SquadWidth { get; init; } = 80; public float Top { get; init; } = 34; public float Width { get; init; } = 400; public float Lower { get; init; } = 0.12f; public float Room { get; init; } = 1.6f; }
 
 /// <summary>v0.1.1 (A3 note 18): least sizes (points) of marks on the small map: the ship, our buildings, found ore; the ship's rim (linear rgba).</summary>
 public sealed class SmallMapLook { public float Ship { get; init; } = 9; public float Building { get; init; } = 3; public float Ore { get; init; } = 3; public float[] ShipRim { get; init; } = [1, 1, 1, 0.9f]; }
@@ -119,5 +119,7 @@ public sealed class CardsLook
 {
     public float Tile { get; init; } = 72; public float TilePicture { get; init; } = 56; public float CardPicture { get; init; } = 192; public float CardWide { get; init; } = 260;
     public float RowIcon { get; init; } = 16; public float TopIcon { get; init; } = 17; public float[] Short { get; init; } = [0.95f, 0.18f, 0.12f, 1];
+    /// <summary>v0.1.1b (tutorial-run note 28): how much brighter the top bar's icons are drawn than the sheet's (1: as drawn), and the light plate behind each (its alpha), so dark goods stand apart.</summary>
+    public float TopBright { get; init; } = 1.6f; public float TopPlate { get; init; } = 0.16f;
 }
 
