@@ -45,7 +45,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The fighters of its free nests: what it could send.</summary>
-    private int FreeStrength() { var m = _hive; var n = 0; foreach (var h in _houses) if (Free(h) && m.PlaceOf[h.I] < _placeMost.Length) n += h.Fighters; return n; }
+    private int FreeStrength() { var m = _hive; var n = 0; foreach (var h in _houses) if (Free(h) && m.PlaceOf[h.I] < PlacesMost) n += h.Fighters; return n; }
 
     /// <summary>The costly plan of a new attack: no oftener than every two seconds, and then only when something new was seen, or ten seconds have passed (its strength grows meanwhile). The same at every level.</summary>
     private bool PlanNow()
@@ -103,7 +103,8 @@ public sealed partial class BattleSim
 
     private void NewAttack()
     {
-        var m = _hive; var hd = _d.Hive; Array.Clear(_placeUse); Array.Clear(_placeMost);
+        var m = _hive; var hd = _d.Hive; if (_placeUse.Length != PlacesMost) { _placeUse = new int[PlacesMost]; _placeMost = new int[PlacesMost]; } // a loaded war: the scratch is made anew at hive.json places
+        Array.Clear(_placeUse); Array.Clear(_placeMost);
         for (var k = 0; k < m.Places.Count && k < _placeMost.Length; k++) _placeMost[k] = (int)MathF.Floor(m.Places[k].Nests * (1 - hd.Keep));
         var strength = FreeStrength();
         // What it knows of, and what it believes each needs (Build 4: hive.json probe; what its probes measured), and how sure it is (BattleSim.War.HiveProbe.cs).
@@ -150,11 +151,14 @@ public sealed partial class BattleSim
 
     /// <summary>v0.1.2 (bugs W1, B3 3): the party's Psybugs with it (not those out running). The plan is carried in their heads: with none left, the party keeps its last order.</summary>
     private int PartyBeadles(HiveAttack a) { var n = 0; foreach (var i in a.Nests) n += _houses[i].Able > 0 ? HomeBeadles(_houses[i]) : 0; return n; }
+    /// <summary>Whether the plan still reaches the party: a Psybug of it lives, or a nest of it stands in a circle (the Hive's or a colony's), where it is heard without one.
+    /// Without this a party with no Psybugs inside a circle never goes wild, and its attack never ends (no new attack could be planned).</summary>
+    private bool PartyLinked(HiveAttack a) { if (PartyBeadles(a) > 0) return true; foreach (var i in a.Nests) { var h = _houses[i]; if (h.Able > 0 && CircleAt(h.X, h.Z) >= 0) return true; } return false; }
 
     private void RunAttack(HiveAttack a)
     {
         var hd = _d.Hive; var left = FightersOf(a); if (left == 0) { EndAttack(a, false, "every nest of it is dead"); return; }
-        if (PartyBeadles(a) == 0) { if (_tick % (60 * ISimView.TicksPerSecond) < Math.Max(1, (int)(hd.Think * ISimView.TicksPerSecond))) Think($"Attack {_hive.Attacks}: its Psybugs are dead; the party keeps its last order", a.X, a.Z); return; }
+        if (!PartyLinked(a)) { if (_tick % (60 * ISimView.TicksPerSecond) < Math.Max(1, (int)(hd.Think * ISimView.TicksPerSecond))) Think($"Attack {_hive.Attacks}: its Psybugs are dead; the party keeps its last order", a.X, a.Z); return; }
         if (a.Phase == HiveAttack.Gathering)
         {
             var there = 0; for (var n = 0; n < a.Nests.Count; n++) { var h = _houses[a.Nests[n]]; float gx = n % 2 == 0 ? a.GX : a.GX2, gz = n % 2 == 0 ? a.GZ : a.GZ2; if ((h.X - gx) * (h.X - gx) + (h.Z - gz) * (h.Z - gz) < 220 * 220) there += h.Fighters; }
@@ -170,7 +174,7 @@ public sealed partial class BattleSim
         var done = a.Target < 0 ? MenNear(HiveMind.Party, a.X, a.Z, 200, 4 * ISimView.TicksPerSecond, out _, out _) == 0 : !Standing(a.Target); if (!done) return; // v0.1.2: by what the party sees
         // Done here: on to the next thing of ours it knows nearby, if it can.
         var best = -1; var bd = 1500f * 1500; for (var j = 0; j < _hive.Mind.Buildings.Count; j++) { var k = _hive.Mind.Buildings[j]; if (k.Gone || k.Number == a.Target || Worth(k, 0, out _) <= 0) continue; var d = (k.X - a.X) * (k.X - a.X) + (k.Z - a.Z) * (k.Z - a.Z); if (d < bd && Believed(k.X, k.Z, out _, out _, out _) < left) { bd = d; best = j; } } // what it believes is there (hive.json probe)
-        if (best < 0) { EndAttack(a, false, $"the {a.What} is done for and nothing else is near"); return; }
+        if (best < 0) { EndAttack(a, false, $"the {a.What} is done for and nothing else is near", true); return; } // the party sees it done: its own word
         var next = _hive.Mind.Buildings[best]; Worth(next, 0, out var what); if (a.Wave > 0) a.Wave = 3; a.X = next.X; a.Z = next.Z; a.Target = next.Number; a.What = what; foreach (var i in a.Nests) Send(_houses[i], a.X, a.Z, true); Think($"Attack {_hive.Attacks}: on to the {what}", a.X, a.Z);
     }
 

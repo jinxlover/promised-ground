@@ -40,3 +40,14 @@ Old checks changed to the new rules and run once: B4TunnelTests (nest-rides-tunn
 1. A colony's watchers and scouts carry what they see home on foot (or by Psybug); the colony doesn't know it the moment they see it. Reading taken: "between circles nothing passes but a Psybug".
 2. Probes now teach the Hive only when their news gets back. Reading taken.
 3. Food a Tunnel bug's dig costs: 30 per 100 m (B3); C0 had 20 a burrow. Say if you want it different.
+
+## Review (wave 1)
+Fixed:
+1. An attack whose Psybugs were all dead but whose nests stood inside a circle never ended (RunAttack waited for ever, LinkHive never cut them), so no new attack could be planned. The plan now reaches a party that has a Psybug or a nest in a circle (`PartyLinked`).
+2. The owner's "keeps its last order": LinkHive no longer sends a cut-off attack nest to the nearest circle; it keeps its order, wavers, goes wild. Other cut-off nests still walk to the nearest circle (today's rule).
+3. "Done, nothing else near" ends an attack by the party's own word (it saw it), like "costs too much" and "too long".
+4. After loading a war the attack scratch was 64 places again: nests of places past 64 never joined an attack. Now sized from `hive.places` when used.
+5. Colony scouts that came home stayed as little nests for good and new ones were raised each time (nest slots run out over a long war). A colony now sends its old scouts out again first.
+6. Settings text: `messenger.keep` said "kept running" (it is the Psybugs a nest keeps at home); `opening.scouts` said "sent early" (it is how many are out at once). hive.json comment to match.
+Checked, no change: tunnel cut/pour/route logic, mailbox and clocks sized from places, posts' reach, label text, save of new state (`_errand`, Seat, mail are saved fields).
+V012BugTests run once after the fixes: 6 of 6 pass.

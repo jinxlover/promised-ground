@@ -63,7 +63,7 @@ public sealed partial class BattleSim
         var w = _w!; Towers(); var fallen = w.Hive.Ruin; foreach (var h in _houses)
         {
             if (h.Used == 0 || h.Able == 0 || _hive.PlaceOf[h.I] < 0) continue; var i = h.I; if (Linked(h)) { if (_hive.Wild[i]) { _hive.Wild[i] = false; Think("A wild nest is linked again and calms", h.X, h.Z); GoHome(h, true); } _hive.Cut[i] = -1; continue; }
-            if (_hive.Wild[i]) continue; if (_hive.Cut[i] < 0) { _hive.Cut[i] = _tick; if (!fallen) { var (x, z) = NearestCircle(h.X, h.Z); DecideHere(h, new Told(OrderKind.Move, 0, x, z)); } }
+            if (_hive.Wild[i]) continue; if (_hive.Cut[i] < 0) { _hive.Cut[i] = _tick; if (!fallen && !(_hive.Now?.Nests.Contains(i) ?? false)) { var (x, z) = NearestCircle(h.X, h.Z); DecideHere(h, new Told(OrderKind.Move, 0, x, z)); } } // v0.1.2 (the owner): a party whose Psybugs are dead keeps its last order, then goes wild
             if (fallen || (_tick - _hive.Cut[i]) * Dt >= _d.Hive.Waver) { _hive.Wild[i] = true; h.Awake = true; LeaveAttack(h.I); _hive.Doing[i] = HiveMind.Home; if (!fallen) Think("A nest lost every link and has gone wild", h.X, h.Z); }
         }
         if (fallen && !_hive.FallSaid) { _hive.FallSaid = true; Think("The Hive has fallen. Every link is gone: what is left runs wild", w.Hive.X, w.Hive.Z); }

@@ -1745,11 +1745,11 @@
       "pairs": {"name": "Most bug hole pairs", "means": "", "step": 1, "range": [0, 24]},
       "digFood": {"name": "Food for each 100 m a Tunnel bug digs", "means": "", "range": [0, 500]} } },
     {"tab": "The Hive", "group": "Messengers", "at": "hive.hive.messenger", "track": "bugs", "numbers": {
-      "keep": {"name": "Psybug messengers kept running", "means": "", "step": 1, "range": [0, 5]},
+      "keep": {"name": "Psybugs a nest keeps at home", "means": "", "step": 1, "range": [0, 5]},
       "every": {"name": "Seconds between messengers", "means": "", "range": [0, 600]},
       "most": {"name": "Most messengers at once", "means": "", "step": 1, "range": [0, 60]} } },
     {"tab": "The Hive", "group": "Scouts", "at": "hive.hive.opening", "track": "bugs", "numbers": {
-      "scouts": {"name": "Scout groups sent early", "means": "", "step": 1, "range": [0, 10]},
+      "scouts": {"name": "Scout groups out from a colony at once", "means": "", "step": 1, "range": [0, 10]},
       "scoutSize": {"name": "Bugs in a scout group", "means": "", "step": 1, "range": [0, 30]},
       "scoutOut": {"name": "Scouts go out to (m)", "means": "", "range": [0, 15000]},
       "scoutEvery": {"name": "Seconds between scout groups", "means": "", "range": [0, 1200]} } },

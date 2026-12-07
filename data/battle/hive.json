@@ -29,6 +29,6 @@
     "digCut": { "_": "v0.1.1 (A1.7): a dig is cut into the ground as it is raised: shelves on a spiral (turns, steps a turn) from the rim (edge: share of its half width) down to depth m at the middle; under: m the shelves lie below its model", "depth": 2, "edge": 0.84, "turns": 2.2, "steps": 3, "under": 0.15 },
     "burrowHeap": { "_": "The heap round a burrow's mouth (was in code, BattleSim.Muster.cs HeapBurrow): ground worn wear m round a point wearAhead m ahead, by worn; mounds ahead/aside of the burrow (m), radius and height; craters at the mouth and behind it", "wearAhead": 3, "wear": 13, "worn": 0, "mouth": 3.2, "behind": 1.2, "behindCrater": 2.2,
       "mounds": [ { "name": "heap_back", "ahead": -0.5, "aside": 0, "r": 6.2, "height": 2.3 }, { "name": "heap_left", "ahead": 1.8, "aside": -4.2, "r": 3.4, "height": 1.5 }, { "name": "heap_right", "ahead": 1.8, "aside": 4.2, "r": 3.4, "height": 1.6 }, { "name": "heap_spoil", "ahead": -4, "aside": 2.5, "r": 3.6, "height": 0.9 }, { "name": "heap_spoil2", "ahead": -3.2, "aside": -3.2, "r": 3.2, "height": 0.8 } ] }, "places": 128,
-    "messenger": { "_": "v0.1.2 (C0; bugs W1, B3): Psybug messengers: kept running, seconds between them, at most", "keep": 1, "every": 120, "most": 12 }
+    "messenger": { "_": "v0.1.2 (C0; bugs W1, B3): Psybug messengers: keep Psybugs a nest keeps at home, every seconds between messengers from one place, most out at once", "keep": 1, "every": 120, "most": 12 }
   }
 }
