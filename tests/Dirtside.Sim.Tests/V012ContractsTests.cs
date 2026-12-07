@@ -30,6 +30,8 @@ public class V012ContractsTests
     public void Every_number_has_its_settings_line()
     {
         var n = BattleNumbers.Own(3000, 300); Assert.True(n.Faults.Count == 0, string.Join("\n", n.Faults)); Assert.NotNull(BattleData.Load().Look.Day);
+        var twice = n.All.GroupBy(x => x.Tab + ": " + x.Name).Where(g => g.Count() > 1).Select(g => $"{g.Key} ({string.Join(", ", g.Select(x => x.Key))})").ToList();
+        Assert.True(twice.Count == 0, "one name twice on a tab:\n" + string.Join("\n", twice));
     }
 
     /// <summary>Check 3 (the rules' side; the window's is Dirtside.Tests.V012ContractsTests): no shown name, means or settings line says "Rounds"; no "First" button word. Break: "Rounds" back on the recipe.</summary>
