@@ -1,0 +1,12 @@
+{
+ "_": "Written by tools/blender/kills/build_marks.py. Faces +X, origin on the ground between his feet. The Glue bug's resin round a man's boots (kills.json mark resin).",
+ "height": 0.4,
+ "radius": 0.4,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ]
+}

@@ -172,6 +172,20 @@ public sealed partial class CrowdKind
                     var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{name}.wlanim"); if (!File.Exists(path) && !IdleTable.OwnOnly.Contains(name)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); if (!File.Exists(path)) continue;
                     try { var loaded = AnimClip.Load(path); skin.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded); } catch (AssetException) { }
                 }
+            // v0.1.2 (kills W3, B7 2.6): the kill clips. A fighting bug's own, one for each of its moves (assets/anim/<kind>_kill_<move>.wlanim): a missing one is a load error naming the file.
+            // A man's (killed_<move>, knocked_<way>, torn_lower) are shared by every human kind, like the thrown falls; the humans track makes them on the new skeleton (until then a man
+            // plays his own Wounded and death clips, held where the bug holds him).
+            if (info.Side == Side.Bugs) foreach (var move in KillClips.Of(info.Name))
+                {
+                    var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{move}.wlanim"); if (!File.Exists(path)) throw new AssetException(path, "the kill clip is missing (data/battle/kills.json)");
+                    var loaded = AnimClip.Load(path); (model.Skeleton ?? throw new AssetException(glb, "it has clips but no skin")).Require(loaded, path); extra[move] = clips.Count; clips.Add(loaded);
+                }
+            if (info.Side == Side.Humans && model.Skeleton is { } man)
+                foreach (var name in KillClips.Men)
+                {
+                    var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{name}.wlanim"); if (!File.Exists(path)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); if (!File.Exists(path)) continue;
+                    try { var loaded = AnimClip.Load(path); man.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded); } catch (AssetException) { }
+                }
             var parts = new List<(string, string[])>();
             if (root.TryGetProperty("parts"u8, out var list)) foreach (var p in list.EnumerateArray()) parts.Add((p.GetProperty("name"u8).GetString()!, [.. p.GetProperty("joints"u8).EnumerateArray().Select(j => j.GetString()!)]));
             var sockets = new Dictionary<string, string>(); if (root.TryGetProperty("sockets"u8, out var so)) foreach (var s in so.EnumerateObject()) sockets[s.Name] = s.Value.GetString()!;
@@ -657,4 +671,20 @@ public sealed record KitPiece(string Name, string Joint, Vector3 Size, Vector3 A
         new("sandbags", "Spine2", new(0.12f, 0.12f, 0.32f), new(-0.22f, 0.93f, -0.04f), new(0, 0, 0), new(0.62f, 0.55f, 0.40f), 0.95f, 0),
         new("sandbags", "Spine2", new(0.12f, 0.12f, 0.32f), new(-0.22f, 1.05f, -0.04f), new(0, 0, 0), new(0.58f, 0.51f, 0.37f), 0.95f, 0),
     ];
+}
+
+/// <summary>v0.1.2 (kills W3, B7 2.6): the kill clips' names, from data/battle/kills.json (the rules' own copy, read once). A bug plays "kill_&lt;move&gt;" (its own file); a man plays
+/// "killed_&lt;move&gt;" while a bug holds him and after, "knocked_&lt;way&gt;" when a heavy blow throws him alive, and "torn_lower" is the lower half of a man torn in two.</summary>
+public static class KillClips
+{
+    /// <summary>The moves in kills.json order (the rules' Move - 1).</summary>
+    public static readonly Dirtside.Sim.Battle.BattleData.KillMove[] Moves = Dirtside.Sim.Battle.BattleData.Load().Kills.Moves ?? [];
+    /// <summary>The ways a knocked man flies, as the rules number them (Move - KnockBase): back, forward, left, right.</summary>
+    public static readonly string[] Knocked = ["knocked_back", "knocked_forward", "knocked_left", "knocked_right"];
+    /// <summary>Every man's clip by name: one for each move, the four knocks, and the lower half.</summary>
+    public static readonly string[] Men = [.. Moves.Select(m => "killed_" + m.Name), .. Knocked, "torn_lower"];
+    /// <summary>A bug kind's own kill clips ("kill_&lt;move&gt;"), in kills.json order.</summary>
+    public static string[] Of(string kind) => [.. Moves.Where(m => m.Bug == kind).Select(m => "kill_" + m.Name)];
+    /// <summary>The first knock's Move (the rules' KnockBase).</summary>
+    public static int KnockBase => Moves.Length + 1;
 }

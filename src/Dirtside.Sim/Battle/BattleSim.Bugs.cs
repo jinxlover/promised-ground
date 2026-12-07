@@ -9,7 +9,9 @@ public sealed partial class BattleSim
     {
         var h = _houses[b.Group]; var k = _d.Kinds[b.Kind]; ref var t = ref _task[i]; b.Hurt = MathF.Max(0, b.Hurt - Dt * 0.4f); b.Cool -= Dt; b.Wait -= Dt;
         if (b.Bleed > 0) { b.Hp -= b.Bleed * Dt; b.Bleed = MathF.Max(0, b.Bleed - b.Full * 0.0006f); if (b.Hp <= 0) { fx.Add(FxKind.Die, i).At = 0.5f; return; } }
+        if (b.Move != 0) { HeldBug(i, ref b); return; } // v0.1.2 (kills W3): a bug in a kill move holds its place until the move lets it go (BattleSim.Kills.cs)
         if (_w is not null && OnErrand(i, ref b, k, b.Pace * (b.Hp < b.Full * 0.35f ? 0.8f : 1))) return; /* v0.1.2 (bugs W1): a messenger, a Tunnel bug sent to dig, a body going through a tunnel (BattleSim.War.HiveMail.cs) */ if (_w is not null && Still(i, ref b, h)) return; b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.25f + 0.15f * b.Dice.Unit(); Sense(i, ref b, h, ref t); }
+        if (b.Kind == BierKind && Charges(i, ref b, k, think, fx)) return; // v0.1.2 (kills W3): the Tunnel bug's charge (BattleSim.Kills.cs)
         var legs = BitOperations.PopCount((uint)(b.PartsLost & 15)); var pace = b.Pace * (1 - 0.22f * legs) * (b.Hp < b.Full * 0.35f ? 0.8f : 1); if (pace < 0.15f) pace = 0.15f; if (_tick < h.Shock) pace *= 0.35f;
         if (b.Act == Act.Work && b.Work > 0) { b.Work -= Dt; Move(i, ref b, 0, 0, false); if (b.Work <= 0) { float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw), r = _d.Bugs.MoundRadius; ref var f = ref fx.Add(FxKind.Bank, i); f.X = b.X + s * (k.Radius + r * 0.6f); f.Z = b.Z + c * (k.Radius + r * 0.6f); f.P = r; f.Q = _d.Bugs.Mound * b.Dice.Range(0.85f, 1.2f); } return; }
         if (b.Threat >= 0 && (!_s[b.Threat].Alive || b.Role == Role.Porter || b.Role == Role.Mason && t.Duty == Duty.Build)) b.Threat = -1; if (b.Threat >= 0 && Fights(i, ref b, k, pace, fx)) return; if (_w is not null && Toils(i, ref b, h, ref t, k, pace, fx)) return; if (_w is not null && Builds(i, ref b, ref t, k, pace)) return; /* v0.1.1: a builder at its work (BattleSim.War.HiveOpen.cs) */ if (_w is not null && Gnaws(i, ref b, h, ref t, k, fx)) return;
@@ -69,6 +71,11 @@ public sealed partial class BattleSim
     private bool Fights(int i, ref Body b, BattleData.KindData k, float pace, FxList fx)
     {
         ref var s = ref _s[b.Threat]; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz)); var arm = k.Radius + 0.4f + k.Reach; var to = MathF.Atan2(dx, dz); var level = b.InTrench == s.InTrench || d < arm * 0.9f || !s.InTrench; if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return true; }
+        if (d < arm + _d.Kills.RingGap + 1 && level && Crowded(i, b, b.Threat, arm)) // v0.1.2 (kills W3, board q26): no piling onto a man: another holds him, or enough are at him already
+        {
+            var other = Closest(b.X, b.Z, 6, Side.Humans, true, not: b.Threat); if (other >= 0 && !Crowded(i, b, other, arm)) { b.Threat = other; return true; }
+            if (d < arm + _d.Kills.RingGap) { Move(i, ref b, -dx / d * 0.6f, -dz / d * 0.6f, false); b.Yaw = b.AimYaw = Turn(b.Yaw, to, k.Turn * Dt); } else Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return true;
+        }
         if (d < arm && level)
         {
             Move(i, ref b, 0, 0, false); b.Yaw = b.AimYaw = Turn(b.Yaw, to, k.Turn * 1.4f * Dt); if (b.Cool > 0 || MathF.Abs(Angle(b.Yaw, to)) > 0.6f) { if (b.Act != Act.Strike || b.ActTime > 0.8f) Do(ref b, Act.Idle); return true; }

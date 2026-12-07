@@ -46,6 +46,8 @@ public sealed class PieceShapes
             ("carcass", (b, d) => b.Carcass(d, 11), true), ("shard_0", (b, d) => b.Shard(d, 0.21f, 12), false), ("shard_1", (b, d) => b.Shard(d, 0.14f, 13), false),
             // Build 4 (item 6): a man's limbs, STAND-INS in metres for a 1.85 m man: sleeve and glove, trouser and boot, helmeted head. Coloured by his coat.
             ("man_arm", (b, d) => b.ManArm(d, 14), false), ("man_leg", (b, d) => b.ManLeg(d, 15), false), ("man_head", (b, d) => b.ManHead(d, 16), false),
+            // v0.1.2 (kills W3): a man torn in two at the waist by a Tunnel bug: his lower half, in the same make as the limbs above until the humans track's gore models replace them all.
+            ("man_lower", (b, d) => b.ManLower(d, 17), false),
         })
         {
             var shape = new PieceShape { Name = name, Meat = meat }; var levels = new List<PieceMesh>();
@@ -247,6 +249,19 @@ public sealed class PieceShapes
             Tube([new(-0.03f, 0, 0), new(0, 0, 0), new(0.20f, 0, 0), new(0.42f, -0.01f, 0), new(0.45f, -0.01f, 0), new(0.66f, -0.02f, 0), new(0.80f, -0.025f, 0)],
                 [0.065f, 0.078f, 0.074f, 0.060f, 0.058f, 0.050f, 0.046f], [0.068f, 0.080f, 0.076f, 0.062f, 0.060f, 0.052f, 0.048f], [Raw, Raw, Cloth, Cloth, Cloth, Cloth, Dark], sides, 0.05f, seed);
             Tube([new(0.78f, -0.025f, -0.02f), new(0.86f, -0.03f, 0.03f), new(0.89f, -0.035f, 0.12f), new(0.90f, -0.035f, 0.17f)], [0.050f, 0.055f, 0.048f, 0.030f], [0.050f, 0.050f, 0.040f, 0.025f], [Dark, Dark, Dark, Dark], sides, 0.03f, seed + 1);
+        }
+
+        /// <summary>v0.1.2 (kills W3): the lower half of a man torn in two: the hips (the torn waist raw on top, the belt below it) and both legs, a little apart, boots forward.</summary>
+        public void ManLower(int d, int seed)
+        {
+            var sides = new[] { 8, 5, 3 }[d];
+            Blob(new[] { 12, 8, 5 }[d], new[] { 8, 5, 3 }[d], new Vector3(0, 0, 0), new Vector3(0.12f, 0.17f, 0.11f), n => 0.02f * Lumps(n, 3, seed), n => n.X < -0.4f ? Raw : n.X < -0.1f ? Dark : Cloth);
+            foreach (var y in (ReadOnlySpan<float>)[-0.09f, 0.09f])
+            {
+                Tube([new(0.05f, y, 0), new(0.25f, y * 1.1f, 0), new(0.47f, y * 1.2f, 0), new(0.50f, y * 1.2f, 0), new(0.71f, y * 1.25f, 0), new(0.85f, y * 1.3f, 0)],
+                    [0.075f, 0.072f, 0.060f, 0.058f, 0.050f, 0.046f], [0.078f, 0.074f, 0.062f, 0.060f, 0.052f, 0.048f], [Cloth, Cloth, Cloth, Cloth, Cloth, Dark], sides, 0.05f, seed);
+                Tube([new(0.83f, y * 1.3f, -0.02f), new(0.91f, y * 1.3f, 0.03f), new(0.94f, y * 1.3f, 0.12f), new(0.95f, y * 1.3f, 0.17f)], [0.050f, 0.055f, 0.048f, 0.030f], [0.050f, 0.050f, 0.040f, 0.025f], [Dark, Dark, Dark, Dark], sides, 0.03f, seed + 1);
+            }
         }
 
         /// <summary>A head torn off at the neck, under its helmet.</summary>

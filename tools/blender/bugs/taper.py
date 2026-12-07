@@ -67,3 +67,4 @@ def clips(an, only):
             P.add("abd_a", (0, .10 * back - .05 * pump, .02 * sh)); P.add("abd_b", (0, .16 * back - .08 * pump, .02 * sh)); P.add("neck", (0, .16 * back + .10 * go, 0)); P.add("head", (0, .14 * back + .14 * go + .04 * pump, .02 * sh))
             plates(P, lambda i: -max(back, 0) * .6 + .5 * pump + .2 * sh, .10); jaws(P, .5 * go + .1 * pump); feelers(P, t, T, .6); mouth(P, t, T); P.both("feel_l_a", (0, -.6 * go, 0)); return P
         an.clip("spray", 55, f, False)
+    import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py)

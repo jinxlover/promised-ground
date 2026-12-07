@@ -85,6 +85,7 @@ def clips(an, only):
     heavy.clips(an, (only or {"idle", "walk", "run", "strike", "strike_b", "flinch", "emerge", "work", "die", "die_b"}) - {"burrow", "charge"} or {"none"}, heavy.BIER)
     if not only or "burrow" in only: burrow(an)
     if not only or "charge" in only: charge(an)
+    import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py)
 
 def burrow(an):
     """v0.1.2: it dives in head first. The wedge drops and bites, the forelegs rake, the hind legs shove; the front goes under, the back tips up and

@@ -51,6 +51,7 @@ def clips(an, only):
     """The workers' moves on its splayed legs, and its own work: scoop, press, smooth."""
     worker_clips(an, (only or {"idle", "walk", "run", "strike", "strike_b", "flinch", "emerge", "die", "die_b"}) - {"work"} or {"none"})
     if not only or "work" in only: work(an)
+    import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py)
 
 def work(an):
     """About two seconds a loop, each trowel in turn: dips into the paste at the jaw, carries it out, presses it flat on the wall in front and smooths

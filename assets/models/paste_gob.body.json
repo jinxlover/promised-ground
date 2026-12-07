@@ -1,0 +1,12 @@
+{
+ "_": "Written by tools/blender/kills/build_marks.py. Faces +X, origin at the middle of his chest. The Builder bug's paste over a man's head and chest (kills.json mark paste).",
+ "height": 0.7,
+ "radius": 0.35,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ]
+}

@@ -25,6 +25,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// <summary>v0.1.2 (lasers W2, B16 3.4): the parts (0..11) laser bolts have burnt, when the last burn was made and by which weapon (FxBolts: its colour), and whether a bolt killed
         /// it (the burns go black and it smoulders). Picture only.</summary>
         public ushort Burnt; public double BurnAt; public byte BurnWeapon; public bool Charred;
+        /// <summary>v0.1.2 (kills W3): the slot of the bug that holds him (-1 none); the kill move or knock he (or it) is in as last seen, and seconds since it began (picture-kept).</summary>
+        public int Holder; public byte MoveWas; public float MoveT;
         /// <summary>v0.1.2 (B11): his pose last tick, and the move between stances he is playing (its clip, seconds left).</summary>
         public byte PoseWas, BetweenClip, BetweenNext; public float BetweenLeft; // BetweenNext: the clip after it plus one (0: none), for stand to prone and back
         /// <summary>Slot of what this one rides, or -1.</summary>
@@ -169,6 +171,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
                 try { var good = CrowdKind.Load(new KindInfo(file, Side.Nobody, false, 0.5f, 0.5f, ["plain"], []), Say); _goodsProp[g] = kinds.Count; kinds.Add(good); }
                 catch (Exception e) when (e is AssetException or IOException or InvalidOperationException) { Say($"BROKEN FILE {file}: the coloured heap stands in ({e.Message})"); }
             }
+        _resin = MarkKind(kinds, "resin_boots", Say); _paste = MarkKind(kinds, "paste_gob", Say); // v0.1.2 (kills W3): the Glue bug's resin, the Builder bug's paste (CrowdKills.cs)
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
         var pieceOf = AddPieces(kinds); /* Build 4: the Ox's turret and gun (CrowdPieces.cs) */ Variants(kinds, ref pieceOf); _pieceOf = pieceOf; // Build 5: damaged models, wrecks, the Sower's rockets and legs (CrowdVehicles.cs)
         // Build 5 (fp W1): a man's first-person models, when their (owner-approved) files are there: his arms and rifle as the eye sees them, his body below the eye. They play his clips
@@ -189,6 +192,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         _digClip = new int[_kinds.Length]; _thrownClip = new int[_kinds.Length][]; _plates = new int[_kinds.Length];
         for (var k = 0; k < _kinds.Length; k++) for (var p = 0; p < Math.Min(16, _kinds[k].PartNames.Length); p++) if (_kinds[k].PartNames[p].StartsWith("plate", StringComparison.Ordinal)) _plates[k] |= 1 << p;
         for (var k = 0; k < _kinds.Length; k++) _thrownClip[k] = [.. ThrownClips.Names.Select(n => k < _heap && _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue(n, out var c) ? c : -1)];
+        KillTables(); // v0.1.2 (kills W3): each kind's kill, knocked and torn clips (CrowdKills.cs)
         _slideClip = new int[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) _slideClip[k] = k < _heap && _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue("slide", out var sc) ? sc : -1; // Build 5 (gaps)
         for (var k = 0; k < _kinds.Length; k++) { var names = k < _heap && _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _jHead[k] = Array.IndexOf(names, "Head"); _jArm[k] = Array.IndexOf(names, "LeftArm"); _jBack[k] = Array.IndexOf(names, "Spine2"); _jGun[k] = Array.IndexOf(names, "Rifle"); _digClip[k] = k < _heap && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
         _fpOf = [.. fpOf, .. Enumerable.Repeat(-1, _kinds.Length - fpOf.Length)]; _legsOf = [.. legsOf, .. Enumerable.Repeat(-1, _kinds.Length - legsOf.Length)];
@@ -323,14 +327,15 @@ public sealed unsafe partial class CrowdPart : ILivePart
         _riderCount = 0; if (_seats.Length < _slots.Length) Array.Resize(ref _seats, _slots.Length);
         for (var i = 0; i < bodies.Length; i++)
         {
-            ref var slot = ref _slots[_slotOfBody[i]]; if (bodies[i].Carrier < 0) { slot.Carrier = -1; continue; }
+            ref var slot = ref _slots[_slotOfBody[i]]; slot.Holder = -1; if (bodies[i].Carrier < 0 && bodies[i].Killer >= 0 && Find(bodies[i].Killer) is >= 0 and var by && by != _slotOfBody[i]) { slot.Carrier = -1; slot.Holder = by; if (_riderCount == _riders.Length) { Array.Resize(ref _riders, _riderCount * 2); Array.Resize(ref _riderPlace, _riders.Length); } _riderPlace[_riderCount] = 0; _riders[_riderCount++] = _slotOfBody[i]; continue; } // v0.1.2 (kills W3): held by a bug, placed after it
+            if (bodies[i].Carrier < 0) { slot.Carrier = -1; continue; }
             var on = Find(bodies[i].Carrier); if (on == _slotOfBody[i]) on = -1;
             if (on != slot.Carrier) { if (on >= 0 && slot.Carrier < 0 && bodies[i].Act == Act.Dead && _liftedCount < _lifted.Length) _lifted[_liftedCount++] = new Lifted(bodies[i].Id, slot.X1, slot.Z1); slot.Carrier = on; slot.Seat = 255; } // Build 4: the remains go with it; the gore takes up its pieces
             if (on < 0) continue;
             if (_riderCount == _riders.Length) { Array.Resize(ref _riders, _riderCount * 2); Array.Resize(ref _riderPlace, _riders.Length); } _riderPlace[_riderCount] = bodies[i].Slot; _riders[_riderCount++] = _slotOfBody[i]; _seats[on] = 0;
         }
-        for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64) _seats[s.Carrier] |= 1ul << s.Seat; }
-        for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64) continue; var free = BenchSeat(s.Carrier, _riderPlace[r]) is >= 0 and var bench ? bench : BitOperations.TrailingZeroCount(~_seats[s.Carrier]); /* Build 5: his own seat on the benches */ s.Seat = (byte)Math.Min(free, 63); _seats[s.Carrier] |= 1ul << s.Seat; }
+        for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Carrier >= 0 && s.Seat < 64) _seats[s.Carrier] |= 1ul << s.Seat; }
+        for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64 || s.Carrier < 0) continue; var free = BenchSeat(s.Carrier, _riderPlace[r]) is >= 0 and var bench ? bench : BitOperations.TrailingZeroCount(~_seats[s.Carrier]); /* Build 5: his own seat on the benches */ s.Seat = (byte)Math.Min(free, 63); _seats[s.Carrier] |= 1ul << s.Seat; }
     }
 
     /// <summary>Big bodies don't stand inside each other: those the rules let overlap are moved apart, in the picture only, by a share of it each tick and
@@ -436,6 +441,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (dead) Flies(ref s, in b, info, human, k); else { s.Aloft = s.Thrown = false; s.Spin0 = s.Spin1 = s.Moved = 0; s.ThrownClip = 255; s.Extra = 0; s.Landings = 0; s.TornBy = 0; }
         s.LastLift = b.Lift;
         s.Lost = (ushort)((dead && _goreLevel == 0 ? 0 : b.PartsLost) | (dead && !human ? Broken(_goreLevel, s.Torn, Shreds(b.Id, kind.PartNames.Length), Shed(b.Id, info, s.TornBy), s.Extra, _plates[k]) : 0)); // the men's torn pieces are the gore part's
+        if (human) s.Lost = Halves(k, s.Lost); // v0.1.2 (kills W3): torn in two, his legs go with the lower half (CrowdKills.cs)
         s.Stowed = StowedFor(kind, b.Act);
         // Build 4 (item 5): a launcher who just fired (or whom the player drives with the tube raised) holds the tube on his shoulder and his rifle is stowed; else it is slung.
         s.TubeUp = human && !dead && b.Role == RoleLauncher && b.Act != Act.Dig && (_tickTime - s.RocketAt < TubeHold || b.Id == _tubeId);
@@ -473,17 +479,19 @@ public sealed unsafe partial class CrowdPart : ILivePart
             if (s.BetweenLeft > 0 && s.BetweenClip < kind.Clips.Length) { play = new CrowdKind.Play(s.BetweenClip, 0, true); pose = -1; between = true; s.BetweenLeft -= Dt; } else s.BetweenLeft = 0;
         }
         s.PoseWas = (byte)b.Pose;
+        var killing = KillPlay(ref s, in b, k, dead, ref play); if (killing) { pose = -1; between = false; } // v0.1.2 (kills W3): a kill move's or a knock's clip (CrowdKills.cs)
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
         if (play.Speed > 0 && Math.Abs(s.Pace) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = human && b.Pose == BodyPose.Crouch && kind.Poses is { } still ? still[(int)IdlePose.Crouch] : kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
         ref readonly var clip = ref kind.Clips[play.Clip]; var length = Math.Max(clip.Length, 1e-3f); s.T0 = s.T1; s.Old0 = s.Old1; s.Mix0 = s.Mix1;
-        var again = !between && pose < 0 && play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * Dt;
+        var again = !killing && !between && pose < 0 && play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * Dt;
         if (fresh || play.Clip != s.Clip || again)
         {
             var wasWalk = s.Speed > 0; var wasLength = fresh ? 1 : Math.Max(kind.Clips[s.Clip].Length, 1e-3f); s.OldClip = s.Clip; s.Old0 = s.T0; s.Mix0 = fresh ? 0 : 1;
-            s.T0 = between ? 0 : pose >= 0 ? pose == (int)IdlePose.Crouch ? (0.2f + 0.3f * Hash(b.Id, 17)) * length : clip.Loops ? Hash(b.Id, 5) * length : 0 : play.Speed > 0 ? wasWalk && !fresh ? (s.T0 / wasLength - MathF.Floor(s.T0 / wasLength)) * length : Hash(b.Id, 5) * length : clip.Loops ? Hash(b.Id, 5) * length : Math.Max(0, b.ActTime - Dt); s.Clip = play.Clip; s.Hold = play.Hold;
+            s.T0 = killing ? s.MoveT : between ? 0 : pose >= 0 ? pose == (int)IdlePose.Crouch ? (0.2f + 0.3f * Hash(b.Id, 17)) * length : clip.Loops ? Hash(b.Id, 5) * length : 0 : play.Speed > 0 ? wasWalk && !fresh ? (s.T0 / wasLength - MathF.Floor(s.T0 / wasLength)) * length : Hash(b.Id, 5) * length : clip.Loops ? Hash(b.Id, 5) * length : Math.Max(0, b.ActTime - Dt); s.Clip = play.Clip; s.Hold = play.Hold;
         }
         s.Speed = play.Speed; s.Old1 = s.Old0 + Dt * 0.6f; s.Mix1 = Math.Max(0, s.Mix0 - Dt / Math.Min(0.45f, 0.10f + 0.06f * info.Height));
-        if (play.Speed > 0) { var rate = (Math.Abs(s.Pace) + spin) / (play.Speed * s.Size); s.T1 = s.T0 + Math.Min(rate, 2.4f) * Dt * MathF.Sign(pace == 0 ? 1 : pace); if (Math.Abs(s.T0) > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
+        if (killing) { s.T1 = MathF.Min(s.MoveT, length); s.T0 = MathF.Min(s.T0, s.T1); }
+        else if (play.Speed > 0) { var rate = (Math.Abs(s.Pace) + spin) / (play.Speed * s.Size); s.T1 = s.T0 + Math.Min(rate, 2.4f) * Dt * MathF.Sign(pace == 0 ? 1 : pace); if (Math.Abs(s.T0) > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
         else if (pose >= 0) { s.T1 = pose == (int)IdlePose.Crouch && s.Hold ? s.T0 : s.T0 + Dt; /* review (B11): the crouch idle breathes; only a held crouch (the old walk held still) is frozen */ if (s.Hold) { s.T0 = MathF.Min(s.T0, length); s.T1 = MathF.Min(s.T1, length); } else if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
         else if (between) s.T1 = MathF.Min(s.T0 + Dt, length);
         else if (clip.Loops) { s.T1 = s.T0 + Dt; if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
@@ -590,7 +598,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private static float Rest(CrowdKind kind, int clip, ushort lost)
     {
         if (clip < 0) return 0; var frame = kind.Clips[clip].First + kind.Clips[clip].Frames - 1; var low = float.MaxValue;
-        foreach (ref readonly var p in kind.Lods[^1].Points.AsSpan()) if (p.Part > 15 || (lost >> (int)p.Part & 1) == 0) low = MathF.Min(low, kind.At(frame, (int)(p.Joints & 255), p.Position).Y);
+        foreach (ref readonly var p in kind.Lods[^1].Points.AsSpan()) if (!LostPoint(p.Part, lost)) low = MathF.Min(low, kind.At(frame, (int)(p.Joints & 255), p.Position).Y);
         return low == float.MaxValue ? 0 : Math.Clamp(low + 0.03f, -0.15f, 6);
     }
 
@@ -754,9 +762,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         ref var s = ref _slots[i]; var legs = HeldView.Hands.On && s.Id == HeldView.Hands.Body && s.Act != Act.Dead;
         if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Id == HiddenBody && !legs || HidesTorn(s.Torn, s.Act == Act.Dead, s.Carrier >= 0, _goreLevel)) { _pass.Skip(i); return; }
-        if (s.Carrier >= 0 && !riders) return; // after those they ride
+        if ((s.Carrier >= 0 || s.Holder >= 0) && !riders) return; // after those they ride (v0.1.2: or the bug that holds him)
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
+        if (s.Holder >= 0) (at, turn) = HeldBy(ref s, at, turn); // v0.1.2 (kills W3, CrowdKills.cs)
         if (legs && s.Carrier < 0) (at, turn) = Legs(ref s, kind, pose, at);
         if (s.Act == Act.Dead && kind.Acts[(int)Act.Dead].Length == 0 && !_isWreck[s.Kind]) // Build 5: a wreck stays upright
         {
@@ -775,6 +784,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (_pieceOf[s.Kind] >= 0) Pieces(ref s, ref body); // Build 4: the Ox's turret, gun and belt (CrowdPieces.cs)
         if ((s.Kind == _sower || s.Kind == _sowerDamaged && _sowerDamaged >= 0) && s.Act != Act.Dead) SowerParts(in s, in body); // Build 5: the Sower's rods and legs
         s.Shown = _pass.Place(i, legs && _legsOf[s.Kind] >= 0 ? _legsOf[s.Kind] : s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && !(kind.Human && CarryGood(in s, kind, in body)) && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body); // v0.1.2 (economy W1): goods by their own models
+        if (s.Shown && kind.Human && s.MoveWas != 0) Marks(in s, kind, in body); // v0.1.2 (kills W3): resin round his boots, paste over his chest (CrowdKills.cs)
         if (s.Shown && kind.Human && s.Act != Act.Dead)
         {
             // The shovel is the whole read of a digger, so it is drawn much further than the other props (work.json shovel.far).
