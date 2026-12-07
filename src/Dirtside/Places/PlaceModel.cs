@@ -62,7 +62,7 @@ public sealed record PlaceModel(string Name, Vector3 Min, Vector3 Max, IReadOnly
             return new PlaceModel(r.GetProperty("name").GetString()!, Three(r.GetProperty("min")), Three(r.GetProperty("max")), levels,
                 r.GetProperty("parts").EnumerateArray().Select(p => new PlacePart((PartMotion)p.GetProperty("type").GetInt32(), Three(p.GetProperty("pivot")), Three(p.GetProperty("axis")), p.GetProperty("rate").GetSingle(), p.GetProperty("amp").GetSingle())).ToArray(),
                 r.GetProperty("smokes").EnumerateArray().Select(s => new PlaceSmoke(Three(s), s[3].GetSingle(), s[4].GetSingle())).ToArray(),
-                r.GetProperty("lights").EnumerateArray().Select(s => new PlaceLight(Three(s), s[3].GetSingle(), s[4].GetSingle(), s[5].GetSingle())).ToArray())
+                r.GetProperty("lights"u8).EnumerateArray().Select(s => new PlaceLight(Three(s), s[3].GetSingle(), s[4].GetSingle(), s[5].GetSingle())).ToArray())
             { Grown = r.TryGetProperty("grown"u8, out var g) && g.ValueKind == JsonValueKind.True, Idle = r.TryGetProperty("idle"u8, out var idle) && idle.ValueKind == JsonValueKind.Number ? Math.Clamp(idle.GetSingle(), 0, 1) : 0 };
         }
         catch (Exception e) when (e is not AssetException) { throw new AssetException(path, $"the file is damaged ({e.Message})", e); }
