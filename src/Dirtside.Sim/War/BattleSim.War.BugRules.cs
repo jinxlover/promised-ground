@@ -101,11 +101,12 @@ public sealed partial class BattleSim
         if (!HoleToFill(s)) return; s.Undo += p / 4 * Dt; if (s.Undo >= MathF.Max(0.1f, Hd.FillSeconds)) ShutHole(s);
     }
 
-    /// <summary>The hole is filled: its crater and lip are levelled, a tunnel still heaving or pouring through it falls in (no new crater), and the hole is gone.</summary>
+    /// <summary>The hole is filled: its crater and lip are levelled, a tunnel still heaving or pouring through it falls in (no new crater), and the hole is closed: a shovelled-shut scar that fades.</summary>
     private void ShutHole(Structure s)
     {
         s.Shut = true; s.Doomed = false; var m = _hive.Tunnels; for (var k = 0; k < m.Length; k++) if (m[k].Hole == s.Number && m[k].State is TunnelWaiting or TunnelOpen) FallsIn(ref m[k], crater: false);
         var r = HoleRadius * 2.2f; _g.Fill(s.X, s.Z, r); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, s.X, s.Z, 0, default, r)); Wreck(s, quiet: true);
+        s.RuinAt = _tick; // owed-rules: the shovelled-shut scar stays and fades like any ruin (war.json ruins.fade), drawn as the art's filled hole (PlaceView.Closed)
     }
 
     /// <summary>Once a second (with HandsUndo): each marked hole nobody is filling gets the nearest team of Engineers that is free to take it (not held by the player, not the AI

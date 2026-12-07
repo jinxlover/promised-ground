@@ -62,7 +62,7 @@ public sealed partial class Commands
 
     private string Label(int i)
     {
-        ref var g = ref _g[i]; ref var l = ref _labels[i]; if (l.Text is not null && l.Was.Number == g.Number && l.Was.Kind == g.Kind && l.Was.Able == g.Able && l.Was.Full == g.Full && l.Was.Doing == g.Doing && l.Was.Player == g.Player && (int)(l.Was.Skill * 3) == (int)(g.Skill * 3) && l.Was.Officer == g.Officer && l.Was.HoldsFire == g.HoldsFire && l.Was.Suspended == g.Suspended && l.Was.Queued == g.Queued && l.Was.Aide == g.Aide && l.Was.Squads == g.Squads && l.Was.Level == g.Level) return l.Text;
+        ref var g = ref _g[i]; ref var l = ref _labels[i]; if (l.Text is not null && l.Was.Number == g.Number && l.Was.Kind == g.Kind && l.Was.Able == g.Able && l.Was.Full == g.Full && l.Was.Doing == g.Doing && l.Was.Player == g.Player && (int)(l.Was.Skill * 3) == (int)(g.Skill * 3) && l.Was.Officer == g.Officer && l.Was.HoldsFire == g.HoldsFire && l.Was.Suspended == g.Suspended && l.Was.Queued == g.Queued && l.Was.Aide == g.Aide && l.Was.Squads == g.Squads && l.Was.Level == g.Level && l.Was.Team == g.Team) return l.Text;
         l.Was = g; l.Text = g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Able} of {g.Full}. {g.Doing}{(g.Player ? "" : " (computer)")}" : $"{NameOf(g)}: {g.Able} of {g.Full}{Grade(g)}{(g.HoldsFire ? g.Suspended ? ", hold fire paused" : ", hold fire" : "")}. {g.Doing}{(g.Queued > 0 ? $", then {g.Queued} more" : "")}{(g.Squads > 1 ? $" ({g.Squads} squads joined)" : "")}{(g.Aide == 2 ? " (commander: Advance)" : g.Aide == 1 ? " (commander: Defend)" : g.Player ? "" : " (computer)")}"; return l.Text;
     }
     /// <summary>Experience and officer, as the rules tell them (Steady.cs). Only for soldiers in a war (the old battle has none of it); guns and bugs say nothing.</summary>
@@ -71,13 +71,10 @@ public sealed partial class Commands
     /// <summary>With many in hand the labels would lie over each other: only the number and what they do. The strip has the rest.</summary>
     private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Able != g.Able) l = (g.Doing, g.Able, Guns(g) || g.Kind is GroupKind.Household or GroupKind.Engineers ? $"{NameOf(g)}: {g.Doing}" : $"{g.Number + 1}: {g.Doing}, {g.Able} left"); return l.Text; }
     private readonly (string Doing, int Able, string Text)[] _shorts = new (string, int, string)[512];
-    private string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", GroupKind.Vehicle => $"Vehicle {g.Number + 1}", GroupKind.Plough => Pick(PloughNames, g.Number), GroupKind.Engineers => TeamOf(g.Number) is > 0 and var t ? Pick(TeamNames, t - 1) : "Engineer team", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
+    private string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", GroupKind.Vehicle => $"Vehicle {g.Number + 1}", GroupKind.Plough => Pick(PloughNames, g.Number), GroupKind.Engineers => g.Team is > 0 and var t ? Pick(TeamNames, t - 1) : "Engineer team", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
 
-    // ---- Note 10 (v0.1.1): "Engineer team N". N is given once, the first time a team is seen, from a count of the teams made in this war, and kept: if team 2 falls, team 3 stays
-    // team 3. A group number that is no longer Engineers, or has nobody standing, gives its number up; a new team there gets the next one. Worked out again after a load.
-    private readonly int[] _teamOf = new int[512]; private int _teamsMade;
-    private int TeamOf(int group) => (uint)group < (uint)_teamOf.Length ? _teamOf[group] : 0;
-    private void Teams() { for (var i = 0; i < _n; i++) { ref var g = ref _g[i]; if ((uint)g.Number >= (uint)_teamOf.Length || g.Side != Side.Humans) continue; if (g.Kind != GroupKind.Engineers || g.Able == 0) _teamOf[g.Number] = 0; else if (_teamOf[g.Number] == 0) _teamOf[g.Number] = ++_teamsMade; } }
+    // ---- Note 10 (v0.1.1): "Engineer team N". N is the rules' own (GroupInfo.Team, given once when the team is raised, saved with the war): if team 2 falls, team 3 stays team 3,
+    // and after a load every team keeps its number (owed-rules). 0: not a team.
     private static readonly string[] TeamNames = Enumerable.Range(1, 512).Select(n => $"Engineer team {n}").ToArray(), TeamShort = Enumerable.Range(1, 512).Select(n => $"E{n}").ToArray();
     private static readonly string[] SquadNames = Enumerable.Range(1, 256).Select(n => $"Squad {n}").ToArray(), Numbers = Enumerable.Range(0, 1000).Select(n => n.ToString()).ToArray();
     private static string Num(int n) => (uint)n < 1000 ? Numbers[n] : n.ToString();
@@ -191,7 +188,7 @@ public sealed partial class Commands
     private void Card(IUi ui, in GroupInfo g, Vector2 at, Vector2 size)
     {
         var mine = _chosen.Contains(g.Number); if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), Partial(g.Number) ? Quiet : White, 4); /* men of it in hand: a faint frame */ ui.Box(at, size, mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
-        ui.Box(at, new Vector2(size.X, 3), State(g)); var name = Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? Pick(GtNames, g.Number) : g.Kind == GroupKind.Plough ? Pick(PlNames, g.Number) : g.Kind == GroupKind.Engineers && TeamOf(g.Number) > 0 ? Pick(TeamShort, TeamOf(g.Number) - 1) : Num(g.Number + 1);
+        ui.Box(at, new Vector2(size.X, 3), State(g)); var name = Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? Pick(GtNames, g.Number) : g.Kind == GroupKind.Plough ? Pick(PlNames, g.Number) : g.Kind == GroupKind.Engineers && g.Team > 0 ? Pick(TeamShort, g.Team - 1) : Num(g.Number + 1);
         ui.TextAt(at + new Vector2(4, 5), name, g.Player ? Orange : White, 13); if (!Guns(g) || size.X > 60) ui.TextAt(at + new Vector2(size.X - (g.Able > 9 ? 25 : 17), 5), Num(g.Able), White, 13);
         for (var k = 0; k < Math.Clamp(g.Level, 0, 3); k++) ui.Box(at + new Vector2(size.X - 6, 14 - k * 4), new Vector2(4, 2.5f), Amber, 0); // veterancy: earned in battle, never bought
         if (g.Squads > 1) ui.TextAt(at + new Vector2(4, 16), Pick(Times, g.Squads), White with { W = 0.75f }, 11); if (g.Aide > 0) ui.TextAt(at + new Vector2(size.X / 2, 16), "C", Teal, 11, true); /* the AI commander has them */ if (g.HoldsFire) ui.Box(at + new Vector2(size.X - 14, 19), new Vector2(4, 4), g.Suspended ? Grey : Red, 1);

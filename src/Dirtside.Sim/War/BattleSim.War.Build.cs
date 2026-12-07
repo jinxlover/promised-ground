@@ -24,7 +24,7 @@ public sealed partial class BattleSim
                 s.Waiting = !Free(price); s.Short = Good.None; // Build 5 (item 9): nothing is paid yet; the price is taken when builders start, in the order placed (PayWaiting)
                 if (yard == "") { if (at.Yard < 0) FoundYard(at.Centre); if (d.Does == Purpose.ElectricMine) s.Patch = PatchAt(s.X, s.Z, d.Reach); TakeIn(s); }
                 s.Long = len; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives; if (line) Pieces(s); // Build 5: the player's own (a far one is still built), and its stretches
-                if (TeamOf(o.Group) is { } q) { q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); } // assigned: the team's anchor moves there (items 3, 34)
+                if (TeamOf(o.Group) is { } q) { q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); if (q.Trade == Trade.Plough) s.Why = WaitingForPlough; } // owed-rules: given to a Construction Vehicle, it waits for that // assigned: the team's anchor moves there (items 3, 34)
                 else if ((line && Dug(d) || SquadBuilds(d)) && SquadDigs(o.Group, s)) { } // Build 5 (item 4): a rifle squad's Trench button: its own engineer digs it (BattleSim.Squads.cs); v0.1.1 (A2): an ammo crate too
                 else if ((line && Dug(d) || SquadBuilds(d)) && IsHands(o.Group) && _handLines.Count < WarState.Most) { _handLines.Add(s.Number); s.Why = "Waiting for workers"; } // Build 4: workers dig trench and bank lines they are given (never bunkers); v0.1.1 (A2): and put up ammo crates
                 else if (s.Asked) SendFar(s); // Build 5 (items 3, 34): placed beyond every team's reach, the nearest idle team walks there (BattleSim.War.Jobs.cs)
@@ -210,7 +210,11 @@ public sealed partial class BattleSim
     /// <summary>Item 12 (the owner): how many teams' worth some teams of Engineers on one building build. One team 100%, each more adds builders.teamAdds (50%), up to builders.teamsMost (4: 250%).
     /// Part teams (men lost) count by their share. A Plough's work comes on top of this (StepBuilding).</summary>
     /// <summary>Why an outline stands still: no Engineers at all; or (Build 5) one the player placed that no team has within its reach and nobody is on.</summary>
-    private string WhyWaits(Structure s, bool any) => s.Waiting && s.Short != Good.None ? (s.ShortAll != 0 ? WaitingWords(s.ShortAll) : WaitingWords(1 << (int)s.Short)) /* Build 5 (item 9): the hover says what is short */ : !any && !PloughsLeft() ? "No Engineers left" : s.Asked && s.Teams == 0 && !TeamReaches(s) ? NoneInReach : "Waiting for Engineers";
+    private string WhyWaits(Structure s, bool any) => s.Waiting && s.Short != Good.None ? (s.ShortAll != 0 ? WaitingWords(s.ShortAll) : WaitingWords(1 << (int)s.Short)) /* Build 5 (item 9): the hover says what is short */ : !any && !PloughsLeft() ? "No Engineers left" : !any || PloughComing(s) ? WaitingForPlough /* owed-rules: a Construction Vehicle will build it */ : s.Asked && s.Teams == 0 && !TeamReaches(s) ? NoneInReach : "Waiting for Engineers";
+    /// <summary>owed-rules: the words of an outline that a Construction Vehicle will build (it was given the job, or no Engineers are left but a vehicle is).</summary>
+    internal const string WaitingForPlough = "Waiting for Construction Vehicle";
+    /// <summary>owed-rules: a Construction Vehicle with its machine has s as its job (on its way or about to start). One thread, no allocation.</summary>
+    private bool PloughComing(Structure s) { for (var k = 0; k < Infantry; k++) if (_squads[k] is { Trade: Trade.Plough, Able: > 0 } q && q.Truck >= 0 && q.Site == s.Number) return true; return false; }
 
     internal float Gain(float teams) { var bd = _d.Builders; return teams <= 1 ? MathF.Max(0, teams) : 1 + (MathF.Min(teams, MathF.Max(1, bd.TeamsMost)) - 1) * bd.TeamAdds; }
 

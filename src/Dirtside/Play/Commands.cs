@@ -45,7 +45,7 @@ public sealed partial class Commands : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _bugs = c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); Teams(); c.ChosenMan = ChosenMan(); /* the man T takes: the one clicked (v0.1.1), kept up to date each frame */ Builder(c); _fc = c; Return(c);
+        _now += input.Dt; _bugs = c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); c.ChosenMan = ChosenMan(); /* the man T takes: the one clicked (v0.1.1), kept up to date each frame */ Builder(c); _fc = c; Return(c);
         if (c.Direct != DirectView.None) { StopFollow(); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; _over = -1; _want = Want.None; return; } // driving a body by hand: the commander's hands stand down (DirectPart.cs)
         if (_hand != Hand.Right) _force = false; // only the right button's order, released this frame, is forced
         _mouse = input.Mouse; _shift = input.Shift; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c); StripTick(input);

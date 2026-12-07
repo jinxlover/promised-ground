@@ -24,14 +24,18 @@ public class B4ResearchTests
     public void TheQueueKeepsTheRightHead()
     {
         using var s = War();
-        Research(s, "tanks", 0); Assert.Equal(["artillery", "howitzer_tank", "tanks"], Queue(s));
-        Research(s, "steam_power", 0); Assert.Equal(["artillery", "howitzer_tank", "tanks", "steam_power"], Queue(s));
-        Research(s, "tanks", 0); Assert.Equal(4, Queue(s).Length); // never twice
+        // v0.1.1 (owed-rules): the tank researches need Steel (the owner's A5: steel on heavy vehicles, tanks and howitzer tanks), so tanks brings the whole steel line in front of it
+        Research(s, "tanks", 0); Assert.Equal(["artillery", "steam_power", "electric_mining", "power_lines", "electric_smelting", "steelmaking", "howitzer_tank", "tanks"], Queue(s));
+        Research(s, "artillery", -1); Assert.Equal(["steam_power", "electric_mining", "power_lines", "electric_smelting", "steelmaking"], Queue(s)); // the tanks waited on it
+        Research(s, "steam_power", -1); Assert.Empty(Queue(s));
+        // the queue's moves, on a short line (rocketry waits on artillery)
+        Research(s, "rocketry", 0); Assert.Equal(["artillery", "rocketry"], Queue(s));
+        Research(s, "steam_power", 0); Assert.Equal(["artillery", "rocketry", "steam_power"], Queue(s));
+        Research(s, "rocketry", 0); Assert.Equal(3, Queue(s).Length); // never twice
         var before = Iron(s); for (var t = 0; t < 40 && !(bool)Field(Ship(s), "RPaid"); t++) s.Step(); Assert.True((bool)Field(Ship(s), "RPaid")); Assert.True(Iron(s) < before);
-        Research(s, "steam_power", 1); Assert.Equal(["steam_power", "artillery", "howitzer_tank", "tanks"], Queue(s)); Assert.Equal(before, Iron(s)); Assert.False((bool)Field(Ship(s), "RPaid"));
-        Research(s, "tanks", 1); Assert.Equal(["artillery", "howitzer_tank", "tanks", "steam_power"], Queue(s));
-        Research(s, "howitzer_tank", -1); Assert.Equal(["artillery", "steam_power"], Queue(s)); // tanks waited on it
-        Research(s, "artillery", -1); Assert.Equal(["steam_power"], Queue(s));
+        Research(s, "steam_power", 1); Assert.Equal(["steam_power", "artillery", "rocketry"], Queue(s)); Assert.Equal(before, Iron(s)); Assert.False((bool)Field(Ship(s), "RPaid"));
+        Research(s, "rocketry", 1); Assert.Equal(["artillery", "rocketry", "steam_power"], Queue(s));
+        Research(s, "artillery", -1); Assert.Equal(["steam_power"], Queue(s)); // rocketry waited on it
         for (var t = 0; t < 20 * 200 && Queue(s).Length > 0; t++) s.Step(); Assert.Empty(Queue(s)); Assert.Contains("steam_power", (HashSet<string>)Field(Field(s, "_w"), "Known"));
     }
 

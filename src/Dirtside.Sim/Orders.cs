@@ -103,9 +103,10 @@ public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers,
 /// <summary>A group at a glance, for the player's eye and hand. Ammo, Nerve: 0..1. Skill: 0 green .. 1 veterans. Officer: one is with them or near. Opens: metres from which they shoot by themselves.
 /// Suspended: hold fire is on but off while an attack order lasts. Queued: orders waiting after this one (<see cref="ICommanded.CopyQueue"/>).
 /// Squads: how many squads fight as this group (a band; 1 alone). Level: veterancy of its able men, 0..3, rounded. ToNext: 0..1 of the way to the next level. Kits: a bit for each kit kind
-/// (<see cref="KitInfo.Number"/>) its men carry. Aide: 0 the player's own; 1 Defend, 2 Advance under the AI commander. Asleep: men lying gassed.</summary>
+/// (<see cref="KitInfo.Number"/>) its men carry. Aide: 0 the player's own; 1 Defend, 2 Advance under the AI commander. Asleep: men lying gassed.
+/// Team (v0.1.1, owed-rules): an Engineers team's number in this war, 1 for the first raised; kept by the rules and saved. 0: not a team.</summary>
 public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing, float Skill = 0, bool Officer = false, bool HoldsFire = false, float Opens = 0, bool Suspended = false, int Queued = 0,
-    int Squads = 1, int Level = 0, float ToNext = 0, uint Kits = 0, byte Aide = 0, int Asleep = 0);
+    int Squads = 1, int Level = 0, float ToNext = 0, uint Kits = 0, byte Aide = 0, int Asleep = 0, int Team = 0);
 
 /// <summary>How well a place hides a man: in the open, behind low cover, behind high cover.</summary>
 public enum CoverLevel : byte { Open, Low, High }

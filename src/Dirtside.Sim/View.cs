@@ -96,7 +96,12 @@ public struct PlaceView
     public float RuinAge;
     /// <summary>Build 5 (C0; ghosts W3 fills it): an ordered ghost not yet paid, waiting for goods (Factorio's blueprint), and the first good it is short of (<see cref="Good.None"/>: not short).</summary>
     public bool Waiting; public Good Short;
+    /// <summary>v0.1.1 (owed-rules): how a bug hole was closed, for its picture (the shovelled-shut model or the blown-in ruin). <see cref="HoleClosed.Open"/> while it stands, and for anything not a hole.</summary>
+    public HoleClosed Closed;
 }
+
+/// <summary>v0.1.1 (owed-rules): how a bug hole was closed. BlownIn: explosives brought it down; Filled: our Engineers shovelled it shut.</summary>
+public enum HoleClosed : byte { Open, BlownIn, Filled }
 
 public enum HappeningKind : byte
 {

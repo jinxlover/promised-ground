@@ -100,6 +100,7 @@ public sealed partial class BattleSim : IWar
                 Full = room > 0 ? Math.Clamp(full / (float)room, 0, 1) : 0, Holds = good == 0 ? default : new Cargo((ushort)good, (ushort)Math.Min(60000, most)), Version = s.Version * 1024 + (int)(built * 20) * 32 + (int)MathF.Ceiling(health * 20), Inside = seen ? (byte)0 : (byte)Math.Clamp(s.Held, 0, 255),
                 RuinAge = RuinSeen(s) ? RuinAge(s) : 0, // Build 5 (buildings-wire W4): the ruin sinks and fades over war.json ruins.fade
                 Waiting = !seen && s.Waiting, Short = seen ? Good.None : s.Short, // Build 5 (item 9, b5-ghosts): an ordered ghost waiting for goods, and what it is short of
+                Closed = d.Does == Purpose.BugHole && RuinSeen(s) ? s.Shut ? HoleClosed.Filled : HoleClosed.BlownIn : HoleClosed.Open, // owed-rules: shovelled shut or blown in, for its picture
             };
         }
         w.ShownN = n;

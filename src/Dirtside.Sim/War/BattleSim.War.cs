@@ -65,6 +65,8 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
     /// <summary>Build 5 (C0, C11; War/BattleSim.War.Wrecks.cs): wrecks of trucks, Sowers and Ploughs (and later belts and inserters) that stay until cleared. Fixed: nothing is made while the war
     /// runs. WreckCount: how many are used; NextWreck: the next number given (never twice).</summary>
     public readonly Wreck[] Wrecks = new Wreck[MostWrecks]; public int WreckCount, NextWreck = 1; public const int MostWrecks = 256;
+    /// <summary>v0.1.1 (owed-rules): Engineers teams raised in this war so far; the next is "Engineer team TeamsMade + 1". Saved, so numbers go on after a load.</summary>
+    public int TeamsMade;
 }
 
 /// <summary>Build 5 (C11): one wreck that waits to be cleared. Used: the place is taken. IronBack: what clearing it gives back.</summary>
@@ -121,7 +123,7 @@ public sealed partial class BattleSim
     /// <summary>New soldiers or Engineers stand at a place, armed and ready. The squad's number, or -1: no room. This is how the ship delivers.</summary>
     private int RaiseSquad(Trade trade, int many, float x, float z)
     {
-        var k = FreeSquad(); if (k < 0) return -1; var q = _squads[k]; LeaveBand(q); many = Math.Min(many, q.Count); q.Trade = trade; q.Site = -1; q.Way = q.Kills = 0; q.HoldFire = false; q.Shape = Formation.Line; q.Fetcher = -1; q.Player = true; q.SeenN = q.Able = q.Fit = 0; MenIn(q, MixedMen, 0, many, x, z);
+        var k = FreeSquad(); if (k < 0) return -1; var q = _squads[k]; LeaveBand(q); many = Math.Min(many, q.Count); q.Trade = trade; q.Team = trade == Trade.Engineers && _w is not null ? ++_w.TeamsMade : 0; /* owed-rules: a team's number, kept after a load */ q.Site = -1; q.Way = q.Kills = 0; q.HoldFire = false; q.Shape = Formation.Line; q.Fetcher = -1; q.Player = true; q.SeenN = q.Able = q.Fit = 0; MenIn(q, MixedMen, 0, many, x, z);
         for (var m = 0; m < many; m++) if (trade == Trade.Engineers || m == 5) _b[q.First + m].Role = Role.Engineer; q.Order = Order.Hold; return k;
     }
 
@@ -229,7 +231,7 @@ public sealed partial class BattleSim
         for (var g = 0; g < s.Howitzers + s.Mortars; g++) { var mortar = g >= s.Howitzers; var b = Put(mortar ? "mortar_pit" : "howitzer_pit", sx - (mortar ? 85 : 60), sz + (g - (s.Howitzers + s.Mortars - 1) / 2f) * 14 + 30); if (b.Tube >= 0) { var t = _tubes[b.Tube]; t.Rounds = (mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds) / 2; } }
         var squads = Math.Clamp(w.Setup.Squads, 0, SquadSlots - s.Engineers); for (var q = 0; q < squads; q++) RaiseSquad(Trade.Soldiers, _d.Squads.Size, sx - 130 - q / 12 * 14, sz + (q % 12 - (Math.Min(12, squads) - 1) / 2f) * 26); for (var q = 0; q < s.Engineers; q++) RaiseSquad(Trade.Engineers, 4, sx - 45, sz - 20 + q * 14);
         for (var n = 0; n < _d.Steady.Landed && squads > 0; n++) Commission(sx, sz); // hands: officers land with the ship
-        for (var n = 0; n < s.Trucks; n++) RaiseHand(Trade.Trucks, sx - 30, sz + 34 + n * 6); for (var n = 0; n < s.Workers * 4; n++) RaiseHand(Trade.Workers, sx - 26 - n % 4 * 2, sz - 34 - n / 4 * 2);
+        for (var n = 0; n < s.Trucks; n++) RaiseHand(Trade.Trucks, sx - 30, sz + 34 + n * 6); var landing = s.Workers * 4 + (w.Setup.Works ? Math.Max(0, _d.StarterKit.Workers) : 0); /* owed-rules: the kit's own hands land too, so start.workers stay idle for the first Engineers and Rifle squad */ for (var n = 0; n < landing; n++) RaiseHand(Trade.Workers, sx - 26 - n % 4 * 2, sz - 34 - n / 4 * 2);
         if (w.Setup.Works) StarterKit(); // v0.1.1 (item 14): every war begins with the starter kit built (below); after the guns and the people, so it stands on neither
         // The Hive: burrows round its foot, nests lying round them, the nearest to us first.
         var hive = w.Hive = Put("hive", p.HiveX, p.HiveZ, MathF.PI / 2); Stock(hive, Good.Iron, hv.Iron); Stock(hive, Good.Copper, hv.Copper); Stock(hive, Good.Coal, hv.Coal); Stock(hive, Good.Food, hv.Food); var dug = new Burrow[Math.Clamp(hv.Burrows, 1, 24)];
