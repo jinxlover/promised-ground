@@ -11,13 +11,11 @@ Models: the current game .glb files in assets/models, their near level (LOD0) on
 Axes as the game's (X front, Y up, Z right) turned to Blender's by the importer; pieces are placed from the .vehicle.json files.
 
 STAND-INS (no model in the game yet; plain, readable, named here so the rule "everything has a picture" still holds):
-  building.trench_line       a short trench piece from the trench kit (revet_a, duckboard, sandbag_a.glb) cut in an earth bank
-  building.bank              a low earth bank: an earth-coloured shaped box
-  building.belt              a belt: steel side rails and a dark belt with yellow bars, in its game colours (Places/BeltDraw.cs)
-  building.arm               an inserter: a steel foot and a yellow arm, in its game colours
-  building.crate             an ammo crate: debris_crate.glb
-  building.advanced_furnace  a grey box, a yellow band, two short dark stacks
   recipe.gun_tank            the howitzer tank as the game draws it today (CrowdKind.Tank: black hull and turret, long white barrel, orange bands)
+
+v0.1.2 (warart): the trench line, the bank, the Construction Vehicle and the transport are rendered by tools/blender/cards/v012_warart.py from the game's
+own trench, bank and models; the crate's and the advanced furnace's cards come from their models (tools/blender/war/build_crate.py, build_war.py card).
+The belt and inserter cards went with belts.
 """
 import json
 import math
@@ -161,19 +159,7 @@ def _pick(at):
 
 def make_engineers():
     """Engineers: two workers with their tools, a shovel and a pick beside them."""
-    make_worker(); _shovel((0.45, 0, -0.75)); _pick((0.35, 0, 0.9))
-
-
-def make_transport():
-    load("truck")
-
-
-def make_plough():
-    """The Construction Vehicle: the plough model in its driving pose (plough.vehicle.json "stowed")."""
-    v = vehicle("plough"); s = v["stowed"]; ch = {c["piece"]: c for c in v["chain"]}
-    hull = load("plough_hull"); cab = load("plough_cab", ch["plough_cab"]["at"], hull, yaw=s["slew"])
-    boom = load("plough_boom", ch["plough_boom"]["at"], cab, pitch=s["boom"]); stick = load("plough_stick", ch["plough_stick"]["at"], boom, pitch=s["stick"])
-    load("plough_bucket", ch["plough_bucket"]["at"], stick, pitch=s["bucket"]); load("plough_blade", ch["plough_blade"]["at"], hull, pitch=s["blade"])
+    make_labourers(); _shovel((0.45, 0, -0.75)); _pick((0.35, 0, 0.9))
 
 
 def recipe_gun_truck():
@@ -199,44 +185,10 @@ def recipe_gun_tank():
 
 
 EARTH = (0.24, 0.17, 0.10)
-
-
-def building_trench_line():
-    """STAND-IN: a short trench piece from the trench kit: an earth bank either side, revetted walls, a duckboard floor, sandbags on the lips."""
-    earth = paint("earth", EARTH, 0.95)
-    for z in (-1.55, 1.55): box((0, 0.35, z), (2.6, 0.35, 0.9), earth)
-    box((0, -0.05, 0), (2.6, 0.05, 0.7), paint("floor", (0.16, 0.11, 0.07), 0.95))
-    for x in (-1.5, 0.0, 1.5):
-        load("revet_a", (x, 0, -0.66), yaw=90); load("revet_a", (x, 0, 0.66), yaw=-90); load("duckboard", (x, 0.0, 0), yaw=90)
-    for x in (-2.1, -1.4, -0.7, 0.0, 0.7, 1.4, 2.1): load("sandbag_a", (x, 0.7, -0.95), yaw=5 * x); load("sandbag_a", (x + 0.35, 0.7, 0.95), yaw=-5 * x)
-
-
-def building_bank():
-    """STAND-IN: a low earth bank, a shaped box in earth colour."""
-    bpy.ops.mesh.primitive_cube_add(size=2); o = bpy.context.active_object; o.scale = (3.0, 0.9, 0.6); o.location = game(0, 0.6, 0)
-    for v in o.data.vertices:
-        if v.co.z > 0: v.co.y *= 0.45   # narrow at the top
-    o.data.update()
-    o.data.materials.append(paint("earth", EARTH, 0.95))
-
-
 STEEL, YELLOW, SOOT = (0.33, 0.34, 0.36), (0.85, 0.62, 0.05), (0.06, 0.055, 0.05)
 
 
-def building_crate():
-    """STAND-IN until it has its own: the ammo crate as debris_crate.glb."""
-    load("debris_crate")
-
-
-def building_advanced_furnace():
-    """STAND-IN: a grey box with a yellow band and two short dark stacks."""
-    grey, y, d = paint("grey", (0.17, 0.18, 0.19), 0.6, 0.3), paint("yellow", YELLOW, 0.6), paint("stack", SOOT, 0.8)
-    box((0, 1.5, 0), (2.2, 1.5, 2.2), grey); box((0, 2.2, 0), (2.22, 0.18, 2.22), y)
-    for z in (-0.9, 0.9): rod((-0.6, 3.0, z), (-0.6, 4.3, z), 0.35, d)
-
-
-PICTURES = {f.__name__.replace("_", ".", 1): f for f in [make_squad, make_engineers, make_labourers, make_transport, make_officer, make_plough, recipe_gun_truck, recipe_gun_tank, recipe_ox,
-                                                       building_trench_line, building_bank, building_crate, building_advanced_furnace]}
+PICTURES = {f.__name__.replace("_", ".", 1): f for f in [make_squad, make_engineers, make_labourers, make_officer, recipe_gun_truck, recipe_gun_tank, recipe_ox]}
 
 
 def v012_cards():
