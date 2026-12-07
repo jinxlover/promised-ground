@@ -287,7 +287,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     private void Part(in Victim v, int part, Vector3 speed, float wet)
     {
-        Place(v, part, out var at, out var side); var name = v.Parts is { } list && (uint)part < (uint)list.Count ? list[part] : "shard"; if (v.Human && name is "rifle" or "shard") return; // the rules never tear a rifle off
+        Place(v, part, out var at, out var side); var name = v.Human && part == Sim.Battle.BattleSim.ManHalves ? "halves" : v.Parts is { } list && (uint)part < (uint)list.Count ? list[part] : "shard"; if (v.Human && name is "rifle" or "shard") return; // the rules never tear a rifle off; v0.1.2 (kills W3): "halves", a man torn in two at the waist: his lower half
         var real = v.Human ? null : _pieces.For(v.Info.Name, v.Info.Parts);
         int shape; var size = v.Size; Quaternion turn;
         // A man's limb starts where the crowd last drew that joint, when it can say.
@@ -306,7 +306,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         if (v.Worth > 0.2f) String(at, speed * 0.12f, speed * 0.88f / heavy, 0.020f * MathF.Sqrt(v.Size), v.Time, _roll.Range(0.35f, 0.7f), v.Human, 0.15f);
     }
 
-    private int Stand(string name, bool human = false) => human ? _pieces.Shapes.Find(name == "head" ? "man_head" : name.StartsWith("leg", StringComparison.Ordinal) ? "man_leg" : "man_arm") : _pieces.Shapes.Find(name == "head" ? "head" : name.StartsWith("arm", StringComparison.Ordinal) ? "arm" : name.StartsWith("leg", StringComparison.Ordinal) ? name[^1] == '1' ? "leg_a" : "leg_b"
+    private int Stand(string name, bool human = false) => human ? _pieces.Shapes.Find(name == "head" ? "man_head" : name == "halves" ? "man_lower" : name.StartsWith("leg", StringComparison.Ordinal) ? "man_leg" : "man_arm") : _pieces.Shapes.Find(name == "head" ? "head" : name.StartsWith("arm", StringComparison.Ordinal) ? "arm" : name.StartsWith("leg", StringComparison.Ordinal) ? name[^1] == '1' ? "leg_a" : "leg_b"
         : name.StartsWith("plate", StringComparison.Ordinal) ? name[^1] < '3' ? "plate_0" : name[^1] < '5' ? "plate_1" : "plate_2" : "shard_0");
 
     private void Throw(in Victim v, string name, Vector3 at, Vector3 speed, float size, float wet, float bleed, int n = 0)
