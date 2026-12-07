@@ -653,6 +653,12 @@ PLACE_CLASS.update({"advanced_furnace": "medium", "crate": "medium", "spotlight"
                     **{k: "medium" for k in ("crate_box", "crate_cartridges", "crate_shells", "crate_rockets", "barbed_wire_whole", "barbed_wire_sagging", "barbed_wire_cut", "barbed_wire_flat")}})
 PLACE_PIECES |= {"crate_box", "crate_cartridges", "crate_shells", "crate_rockets", "spotlight_yoke", "spotlight_lamp", "spotlight_shutters",
                  "barbed_wire_whole", "barbed_wire_sagging", "barbed_wire_cut", "barbed_wire_flat", "barbed_wire_picket", "tank_traps_standing", "tank_traps_thrown"}
+# v0.1.2 (warrenart): the Warrens (two of each size; <kind>_2 is the second, its ruin <kind>_2_ruin), the Hive's heart in its four states,
+# the egg combs and young whole and broken, and our flag
+PLACE_CLASS.update({**{f"warren_{s}{v}": "large" for s in ("low", "mid", "tall") for v in ("", "_2")},
+                    **{k: "small" for k in ("warren_eggs", "warren_eggs_broken", "warren_young", "warren_young_broken", "our_flag")},
+                    **{k: "medium" for k in ("hive_heart", "hive_heart_hurt", "hive_heart_torn", "hive_heart_dead")}})
+PLACE_PIECES |= {"warren_eggs", "warren_eggs_broken", "warren_young", "warren_young_broken", "our_flag", "hive_heart", "hive_heart_hurt", "hive_heart_torn", "hive_heart_dead"}
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 
@@ -691,6 +697,7 @@ def check_places(folder=None, only=None):
     if not os.path.isdir(folder):
         return problems
     sizes = {b["name"]: (b["halfWide"], b["halfDeep"], b["height"]) for b in json.load(open(WAR_JSON, encoding="utf-8"))["buildings"]}
+    sizes.update({k + "_2": v for k, v in list(sizes.items()) if k.startswith("warren_")})   # warrenart: the second Warren of each size
     names = sorted(f[:-6] for f in os.listdir(folder) if f.endswith(".place") and place_budget(f[:-6]))
     if only is not None:
         names = [n for n in names if n in only] + [f"{n}: missing" for n in only if n not in names and place_budget(n)]
@@ -767,6 +774,7 @@ def selftest_places():
 # v0.1.1 (track bugart, plan A1 4.2): the bug works. Grown, packed and resin-set: their own layers, their growth order in each
 # vertex's Spare byte (growth << 3 | optional group), one mark that is not wild ground, only thin tips past the height.
 BUG_KINDS = ("hive", "hive_pit", "hive_garden", "bug_burrow", "psy_tower", "bug_hole")
+BUG_MORE = ("warren_",)              # v0.1.2 (warrenart): the Warrens, their ruins, the eggs and young are bug works too (not required kinds)
 BUG_LAYERS = {"turf", "paste", "shell", "copperrib", "resin", "sap", "blackglass"}
 SHARED_LAYERS = {"earth", "lumps"}   # dug earth and broken ore belong to both sides
 WILD_LAYERS = {"turf", "earth"}      # what reads as more land from far off
@@ -814,9 +822,10 @@ def check_bug_places(folder=None, layers_json=None):
         return problems
     names = [l["name"] for l in json.load(open(layers_json or LAYERS_JSON))["layers"]]
     sizes = {b["name"]: (b["halfWide"], b["halfDeep"], b["height"]) for b in json.load(open(WAR_JSON, encoding="utf-8"))["buildings"]}
+    sizes.update({k + "_2": v for k, v in list(sizes.items()) if k.startswith("warren_")})   # warrenart: the second Warren of each size
     hive = json.load(open(HIVE_JSON, encoding="utf-8"))["hive"]
     for f in sorted(x for x in os.listdir(folder) if x.endswith(".place")):
-        name = f[:-6]; base = name[:-5] if name.endswith("_ruin") else name; bugs = base.startswith(BUG_KINDS)
+        name = f[:-6]; base = name[:-5] if name.endswith("_ruin") else name; bugs = base.startswith(BUG_KINDS + BUG_MORE)
         try:
             used = all_layers(os.path.join(folder, f))
         except Exception as e:

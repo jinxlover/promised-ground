@@ -423,7 +423,8 @@ def hive_parts(k, fallen=False):
 
 @build("hive")
 def hive(k):
-    hive_parts(k)
+    """v0.1.2 (warrenart): the Hive is built to scale and enterable by hive_inside.py (write_all hands it over, with its rooms file)."""
+    import hive_inside; hive_inside.hive_inside(k)
 
 
 @ruin("hive")
@@ -447,7 +448,9 @@ def check(folder):
 
 def write_all(names, folder):
     for n in names:
-        f, fr = KINDS[n]; gr.write(n, f, ground_info(n), folder=folder)
+        f, fr = KINDS[n]
+        if n == "hive": import hive_inside; hive_inside.write_hive(folder)   # v0.1.2 (warrenart): the model and its rooms file together
+        else: gr.write(n, f, ground_info(n), folder=folder)
         if fr: gr.write(n + "_ruin", fr, ground_info(n + "_ruin"), folder=folder)
         if n == "bug_hole": gr.write("bug_hole_filled", EXTRA["bug_hole_filled"], ground_info("bug_hole_filled"), folder=folder)
 
