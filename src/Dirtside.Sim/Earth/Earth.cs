@@ -391,10 +391,10 @@ public sealed class Earth : ILoaded
         Each(x, z, radius + 0.5f, radius + 0.5f, false, true, new Spiralled(radius, depth, MathF.Max(0.1f, turns), Math.Max(1, steps), under, MathF.Sin(yaw), MathF.Cos(yaw)));
 
     /// <summary>One wheel or track along a straight piece, <paramref name="half"/> metres to each side. Passing again presses deeper, up to a point.</summary>
-    public void Rut(double x0, double z0, double x1, double z1, float half)
+    public void Rut(double x0, double z0, double x1, double z1, float half, bool fades = false) // v0.1.2 (drive W3, board q56): a vehicle's ruts fade like foot paths
     {
         half = Math.Max(half, 0.12f); var h = new Vector2((float)(x1 - x0) / 2, (float)(z1 - z0) / 2); var len2 = Math.Max(1e-6f, h.LengthSquared()); var reach = half + 0.5f;
-        Each((x0 + x1) / 2, (z0 + z1) / 2, Math.Abs(h.X) + reach, Math.Abs(h.Y) + reach, false, true, new Rutted(h, len2, half, reach, this, -_rules.MaxDepth));
+        Each((x0 + x1) / 2, (z0 + z1) / 2, Math.Abs(h.X) + reach, Math.Abs(h.Y) + reach, false, true, new Rutted(h, len2, half, reach, this, -_rules.MaxDepth), fades);
     }
 
     /// <summary>Ground worn by long use (a yard, the edge of a trench, a much-shelled field): bare earth with ragged islands of grass left in it. No height.</summary>
