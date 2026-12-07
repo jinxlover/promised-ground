@@ -47,13 +47,13 @@ This is general information about their taste, **not a rule or a limit.** Nothin
 
 | | Human ground | Bug ground |
 |---|---|---|
-| **Colour** | Fungus dies to grey ash. Pale dug tephra, cinders, wet black tracks | Living fungus: mauve-grey mats, fleshy undersides, pale lilac caps, in many shades (no green on this planet) |
+| **Colour** | Fungus dies to grey ash. Pale dug tephra, cinders, wet black tracks | Living fungus: mauve-grey mats, fleshy undersides, pale lilac caps, in many shades (no green on this planet; our green bolts are the only green, and they move) |
 | **Line** | Straight. Cut across the land: fence, rail, ditch, belt, road | Curved. Follows slope and water: terraces, trails, channels |
 | **Edge** | Hard. A fence, and then nothing | Soft. You can't say where it starts |
 | **Trees** | Broken spire stumps | Tall organic spires in groves, left, tended, or planted |
 | **Water** | Black glass in a pipe or a ditch | Black glass in steps, mirroring the ember sky |
 | **Holes** | Stay holes | Become pools, pits, gardens, doors |
-| **Leftovers** | Heaps: slag, brass, crates, burned shell | None. A wreck is half taken apart and has a trail to it |
+| **Leftovers** | Heaps: slag, spent laser cartridges, crates, burned shell | None. A wreck is half taken apart and has a trail to it |
 | **The dead** | White posts in rows on grey earth. Theirs in a black patch | A planted spiral. Ours beside theirs |
 | **Small life** | Embers over what burnt | Pale spores drifting, flies in the light, moving fungus |
 
@@ -171,8 +171,8 @@ Strong by default, with a slider and an off switch. Human deaths are brief and s
 **Everything falls at 8.83 m/s2** ✔, pieces, clods and shells alike: about 5% slower than on Earth. Don't exaggerate it.
 
 ## 6. Effects to beat
-Tall black fireballs with fire glowing inside; dirt fountains with separate clods and streaks; sunlit cotton smoke that casts shadow on the ground; tracer and rocket trails that hang and shear in the wind;
-muzzle light on nearby faces; heat shimmer; embers; burning that spreads. **Plus what it doesn't have:** thousands of bodies, and blood.
+Tall black fireballs with fire glowing inside; dirt fountains with separate clods and streaks; sunlit cotton smoke that casts shadow on the ground; laser bolts (blue rifles, red machine guns, green marksman's and short gun) that light the ground, the men and the smoke they pass, and rocket trails that hang and shear in the wind;
+the emitter's coloured light on nearby faces; heat shimmer; embers; burning that spreads. **Plus what it doesn't have:** thousands of bodies, and blood.
 
 ## 7. How a picture is judged
 Side by side with the reference stills, at the same size, by someone who did not make it. Each gets 1 to 10:
