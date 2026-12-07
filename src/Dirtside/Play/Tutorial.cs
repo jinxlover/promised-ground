@@ -21,8 +21,6 @@ public sealed class Tutorial : IPlayPart
     private static readonly Vector4 Paper = new(0.93f, 0.90f, 0.80f, 1), Ink = new(0.02f, 0.02f, 0.025f, 1), Light = new(1f, 0.55f, 0.05f, 1), Shade = new(0, 0, 0, 0.55f);
     /// <summary>Where it stands: -1 off or ended. Saved with the war.</summary>
     [Kept] private int _step = -1;
-    /// <summary>Our squads hold their fire until the step that explains it. Saved with the war.</summary>
-    [Kept] private bool _holding;
     /// <summary>The squad the player picked in the "select" step (or chose last): "the lit squad" of later steps (v011b note 22). Saved with the war.</summary>
     [Kept] private int _squad = -1;
     private readonly List<Step> _steps; private readonly PlayContext _c; private float _now, _againAt = -9, _enteredAt, _doneAt = -1, _keptAt = -9, _drawnAt; private int _entered = -2, _wrong; private long _clicks;
@@ -48,7 +46,7 @@ public sealed class Tutorial : IPlayPart
 
     public Tutorial(PlayContext c)
     {
-        _c = c; _steps = Steps(c.Map); _move = _steps.FindIndex(x => x.Id == "move"); if (c.War is not null && c.Setup.Tutorial) { _step = 0; _holding = true; }
+        _c = c; _steps = Steps(c.Map); _move = _steps.FindIndex(x => x.Id == "move"); if (c.War is not null && c.Setup.Tutorial) { _step = 0; }
     }
 
     // ---- What it teaches, in this order (docs/DEMO.md)
@@ -112,7 +110,7 @@ public sealed class Tutorial : IPlayPart
             // v011b note 38: Ctrl+number puts the new squad on that number key (CONTROLS.md 1d); the squad's own name is its own number, so the step promises only the key.
             new("split", "Hold Ctrl and press 1: the soldiers you selected become a new squad. Press 1 to select it again.", "Click one soldier, then hold Ctrl and press 1.", _ => "land:squad", c => Since(c, "make squad") > 0, Show: squad, Keep: true),
             // A6 section 5: a colony fights when shot; the Hive comes later.
-            new("hold fire", $"Your squads now shoot at bugs in range. A bug colony fights back when shot; the Hive comes later. Press {K("holdfire")} twice: hold fire on, then off.", $"With a squad selected, press {K("holdfire")} two times.", c => Has(c, GroupKind.Squad) ? "order.holdfire" : "land:squad", c => Since(c, "order holdfire") >= 2, Show: squad, Also: "squad"),
+            new("hold fire", $"Your squads shoot at bugs in range. A bug colony fights back when shot; the Hive comes later. Press {K("holdfire")} twice: hold fire on, then off.", $"With a squad selected, press {K("holdfire")} two times.", c => Has(c, GroupKind.Squad) ? "order.holdfire" : "land:squad", c => Since(c, "order holdfire") >= 2, Show: squad, Also: "squad"),
             new("goal", $"Goal: destroy the Hive and keep your ship. The Hive is in the red circle on the small map ({K("map")}: whole map).", "Click Done.", _ => "map.hive", _ => false, Next: true),
         ];
     }
@@ -216,7 +214,6 @@ public sealed class Tutorial : IPlayPart
         _focus = c.Camera.Focus; _yaw = c.Camera.YawDeg; _width = c.Camera.ViewWidthMetres; _sentFrom.Clear(); _was.Clear(); foreach (var d in Watched) _was[d] = c.Deeds.Times(d);
         if (c.Sight is { } s) foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans) _sentFrom[g.Number] = new Vector2(g.ToX, g.ToZ);
         var step = _steps[_step]; c.Deeds.Did("tutorial " + step.Id); GameLog.Say(Area.Game, $"Tutorial: step {_step + 1} of {_steps.Count}, {step.Id}");
-        if (step.Id == "hold fire" && _holding) { _holding = false; Hold(c, false); }
         // v011b note 24: the view goes to what the step is about before it asks for anything.
         if (c.Live is not null)
         {
@@ -248,22 +245,14 @@ public sealed class Tutorial : IPlayPart
     /// <summary>The next step. v0.1.1 (A3 note 22): whenever a step ends, time goes back to 1x (PlayApp also makes a pause come back to 1x); v011b note 15: the next step says so.</summary>
     private void Advance() { _slowed = _c.Speed > 1; _step++; _c.SlowDown = true; if (_step >= _steps.Count) { _step = -1; Commands.HoldStrip = false; _c.Deeds.Did("tutorial done"); } }
     /// <summary>Skip this step, or all of them.</summary>
-    public void Skip(bool all) { if (all) { _step = -1; Commands.HoldStrip = false; if (_holding) { _holding = false; Hold(_c, false); } _c.Deeds.Did("tutorial skipped"); } else Advance(); }
+    public void Skip(bool all) { if (all) { _step = -1; Commands.HoldStrip = false; _c.Deeds.Did("tutorial skipped"); } else Advance(); }
     /// <summary>From the beginning, in the war that runs.</summary>
-    public void Restart() { _step = 0; _entered = -2; _holding = true; _told.Clear(); }
+    public void Restart() { _step = 0; _entered = -2; }
     /// <summary>The first human squad in hand, or -1.</summary>
     private static int ChosenSquad(PlayContext c) { if (c.Sight is not { } s) return -1; foreach (ref readonly var g in s.Groups) if (g.Kind == GroupKind.Squad && g.Side == Side.Humans && g.Able > 0 && c.Chosen.Contains(g.Number)) return g.Number; return -1; }
 
-    /// <summary>Our squads hold fire, or shoot at will again: the same order the player has on a key.</summary>
-    /// <summary>Each squad is told once (a new squad when it comes); also when the rules don't say whether a squad holds fire.</summary>
-    private void Hold(PlayContext c, bool hold)
-    {
-        if (c.Sight is not { } s) return; if (!hold) _told.Clear(); foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans && g.Kind == GroupKind.Squad && g.Able > 0 && (hold ? _told.Add(g.Number) || !g.HoldsFire && _askedAgain : true)) c.Battle.Give(new Order(OrderKind.HoldFire, g.Number, What: hold ? 1 : 0));
-        _askedAgain = false;
-    }
-    private readonly HashSet<int> _told = []; private bool _askedAgain = true;
-
-    public void OnTick(PlayContext c) { if (_holding && c.Battle.Tick % 20 == 0) Hold(c, true); }
+    // v011b note 6: squads are no longer held on Hold fire until the "hold fire" step; they shoot from the start, as in a normal war.
+    public void OnTick(PlayContext c) { }
 
     // ---- Drawing: the box of words, what is lit and the arrow, the rest dimmed
 

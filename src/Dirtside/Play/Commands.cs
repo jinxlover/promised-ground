@@ -435,7 +435,7 @@ public sealed partial class Commands : IPlayPart
         if (made == 0) { Say(why == "" ? "Nobody could be split off" : why); return false; }
         for (var k = 0; k < _partialN; k++) if (picked[k] < all[k]) _chosen.Remove(_partial[k]); _menN = _partialN = 0; _workers = false;
         for (var k = 0; k < made; k++) _chosen.Add(_made[k]); _n = c.Battle.CopyGroups(_g); _splitAt = _now; _seek = true; _lastSplit = sent;
-        Say(why != "" ? why : $"{Names(made)} made: {sent} {(sent == 1 ? "man" : "men")}"); return true;
+        Say(why != "" ? why : $"{Names(made)} made, on key {number % 10}: {sent} {(sent == 1 ? "man" : "men")}"); return true; // v011b note 38: the key it is on, as its name is its own number
     }
     private int _lastSplit;
     private string Names(int made) { var s = ""; for (var k = 0; k < made; k++) if (Find(_made[k]) is >= 0 and var i) s += (s == "" ? "" : k == made - 1 ? " and " : ", ") + NameOf(_g[i]); return s == "" ? "a new squad" : s; }

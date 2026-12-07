@@ -204,13 +204,18 @@ public sealed partial class Commands
         var mine = _chosen.Contains(g.Number); if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), Partial(g.Number) ? Quiet : White, 4); /* men of it in hand: a faint frame */ ui.Box(at, size, mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
         ui.Box(at, new Vector2(size.X, 3), State(g)); var name = Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? Pick(GtNames, g.Number) : g.Kind == GroupKind.Plough ? Pick(PlNames, g.Number) : g.Kind == GroupKind.Engineers && g.Team > 0 ? Pick(TeamShort, g.Team - 1) : Num(g.Number + 1);
         var real = ui as Ui; var x = 4f; if (real is not null && picture != "" && real.HasIcon(picture)) { real.Icon(picture, at + new Vector2(2, 3), 16); x = 20; }
-        ui.TextAt(at + new Vector2(x, 4), name, g.Player ? Orange : White, 13); var count = Num(g.Able); ui.TextAt(at + new Vector2(size.X - 4 - (real?.Measure(count, 13) ?? count.Length * 7.5f), 4), count, White, 13);
+        ui.TextAt(at + new Vector2(x, 4), name, g.Player ? Orange : White, 13); var count = Num(g.Able); var countAt = size.X - 4 - (real?.Measure(count, 13) ?? count.Length * 7.5f); ui.TextAt(at + new Vector2(countAt, 4), count, White, 13);
+        // v011b note 38: the number key it is on (Ctrl+1 makes "Squad 14", on key 1), in amber between its name and its count, where it fits.
+        if (KeyOf(g.Number) is >= 0 and var key) { var keyAt = countAt - 4 - (real?.Measure(KeyNames[key], 11) ?? 7); if (keyAt > x + (real?.Measure(name, 13) ?? name.Length * 7.5f) + 2) ui.TextAt(at + new Vector2(keyAt, 6), KeyNames[key], Amber, 11); }
         for (var k = 0; k < Math.Clamp(g.Level, 0, 3); k++) ui.Box(at + new Vector2(size.X - 9 - k * 6, 21), new Vector2(4, 2.5f), Amber, 0); // veterancy: earned in battle, never bought
         if (g.Squads > 1) ui.TextAt(at + new Vector2(4, 15), Pick(Times, g.Squads), White with { W = 0.75f }, 11); if (g.Aide > 0) ui.TextAt(at + new Vector2(size.X / 2 + 4, 16), "C", Teal, 11, true); /* the AI commander has them */
         if (g.HoldsFire) { var held = new Vector2(at.X + 22, at.Y + 15); if (real is not null && real.HasIcon("order.holdfire")) real.Icon("order.holdfire", held, 10, g.Suspended ? new Vector4(0.6f, 0.6f, 0.6f, 0.6f) : null); else ui.Box(held + new Vector2(3, 3), new Vector2(4, 4), g.Suspended ? Grey : Red, 1); }
         Bar(26, g.Ammo, g.Ammo < 0.25f ? Red : White with { W = 0.55f }); Bar(30, g.Nerve, g.Nerve < 0.5f ? Red : Amber with { W = 0.6f });
         void Bar(float y, float part, Vector4 colour) { ui.Box(at + new Vector2(4, y), new Vector2(size.X - 8, 3), new Vector4(0.1f, 0.1f, 0.1f, 0.8f)); ui.Box(at + new Vector2(4, y), new Vector2((size.X - 8) * Math.Clamp(part, 0.02f, 1), 3), colour); }
     }
+    /// <summary>v011b note 38: the first number key (1 to 9, then 0) the group is saved on; -1 when none. No allocation: it walks the saved arrays.</summary>
+    private int KeyOf(int group) { for (var n = 1; n <= 10; n++) { var k = n % 10; if (_saved[k] is { } kept && Array.IndexOf(kept, group) >= 0) return k; } return -1; }
+    private static readonly string[] KeyNames = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
     /// <summary>v0.1.1b (note 3): a group's picture on the icon sheet: the rifleman for a rifle squad (the owner: one rifleman), the Engineers, the Construction Vehicle, each vehicle its own, a gun.</summary>
     private string KindPicture(PlayContext c, in GroupInfo g) => g.Kind switch
     {

@@ -48,7 +48,7 @@ public sealed partial class PlaySmoke
         Hold("Right", 50); Step("look", 300);
         Mouse(() => _app.Ui.Size * 0.5f); Do(2, () => _app.Hands.Button(2, true)); Mouse(() => _app.Ui.Size * new Vector2(0.62f, 0.5f), 6); Do(2, () => _app.Hands.Button(2, false)); Step("turn", 300);
         Mouse(() => _app.Ui.Size * 0.5f); Do(40, () => _app.Hands.Wheel(-6)); Step("zoom", 300);
-        Do(2, () => HoldsFire(true, "a squad doesn't hold fire in the tutorial"));
+        Do(2, () => HoldsFire(false, "a squad holds fire at the tutorial's start (v011b note 6: they shoot from the start)"));
         Picture("tutorial_select.png", 30); ClickGroup(GroupKind.Squad); Step("select", 300);
         // A wrong click first: harmless, and the step says it again.
         Mouse(() => new Vector2(_app.Ui.Size.X * 0.5f, 30)); Button(0); Do(10, () => Check(Tut.Now == "move", "a wrong click changed the step"));
@@ -77,9 +77,9 @@ public sealed partial class PlaySmoke
         Do(2, () => _app.Hands.Key("Shift", true)); foreach (var far in (float[])[20, 35]) { Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + far, g.Z)) : new Vector2(5), 3); Button(1); } Do(2, () => _app.Hands.Key("Shift", false)); Step("queue", 120);
         Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the ghosts step offers Next")); ClickGroup(GroupKind.Squad);
         Do(2, () => { }); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 15, g.Z - 10)) : new Vector2(5), 3); Do(2, () => _app.Hands.Button(1, true)); for (var k = 1; k <= 6; k++) { var t = k / 6f; Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 15, g.Z - 10 + 20 * t)) : new Vector2(5), 3); } Picture("tutorial_ghosts.png", 2); Do(3, () => _app.Hands.Button(1, false)); Step("ghosts", 120);
-        Do(2, () => HoldsFire(true, "a squad stopped holding fire before the step that says so")); ClickName("formation.line"); Step("formations", 60); ClickGroup(GroupKind.Squad); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X - 15, g.Z + 10)) : new Vector2(5), 3); Button(1); Step("men", 120); // v011b note 38: one man ordered alone
+        Do(2, () => HoldsFire(false, "a squad holds fire before the hold fire step (v011b note 6)")); ClickName("formation.line"); Step("formations", 60); ClickGroup(GroupKind.Squad); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X - 15, g.Z + 10)) : new Vector2(5), 3); Button(1); Step("men", 120); // v011b note 38: one man ordered alone
         Do(2, () => _app.Hands.Key("Ctrl", true)); Press("1"); Do(2, () => _app.Hands.Key("Ctrl", false)); Step("split", 120);
-        Picture("tutorial_holdfire.png", 10); Do(30, () => HoldsFire(false, "a squad still holds fire after the tutorial let go")); ClickName("order.holdfire"); ClickName("order.holdfire"); Step("hold fire", 60);
+        Picture("tutorial_holdfire.png", 10); Do(30, () => HoldsFire(false, "a squad holds fire before the hold fire step")); ClickName("order.holdfire"); ClickName("order.holdfire"); Step("hold fire", 60);
         Do(2, () => Check(_app.Ui.Where("map.hive", out _), "the goal step has no circle for the Hive on the map")); Picture("tutorial_goal.png", 10); ClickName("tutorial.next"); Do(10, () => { Check(!Tut.On && C.Deeds.Times("tutorial done") == 1, "the tutorial didn't end"); Console.WriteLine($"  the tutorial ended at {C.Time:0} s of the war"); });
 
         // ---- Every panel's buttons, once.
