@@ -1,0 +1,25 @@
+# v0.1.2 Wave 2 join: the crates and artillery tracks' named soldier moves (Mixamo, tools/mixamo/clips.json).
+assets/anim/soldier_flame_crate_carry.wlanim
+assets/anim/soldier_flame_crate_carry_idle.wlanim
+assets/anim/soldier_flame_crate_lift.wlanim
+assets/anim/soldier_flame_crate_lower.wlanim
+assets/anim/soldier_flame_drag.wlanim
+assets/anim/soldier_flame_set_down.wlanim
+assets/anim/soldier_gunner_crate_carry.wlanim
+assets/anim/soldier_gunner_crate_carry_idle.wlanim
+assets/anim/soldier_gunner_crate_lift.wlanim
+assets/anim/soldier_gunner_crate_lower.wlanim
+assets/anim/soldier_gunner_drag.wlanim
+assets/anim/soldier_gunner_set_down.wlanim
+assets/anim/soldier_rifle_crate_carry.wlanim
+assets/anim/soldier_rifle_crate_carry_idle.wlanim
+assets/anim/soldier_rifle_crate_lift.wlanim
+assets/anim/soldier_rifle_crate_lower.wlanim
+assets/anim/soldier_rifle_drag.wlanim
+assets/anim/soldier_rifle_set_down.wlanim
+assets/anim/soldier_sergeant_crate_carry.wlanim
+assets/anim/soldier_sergeant_crate_carry_idle.wlanim
+assets/anim/soldier_sergeant_crate_lift.wlanim
+assets/anim/soldier_sergeant_crate_lower.wlanim
+assets/anim/soldier_sergeant_drag.wlanim
+assets/anim/soldier_sergeant_set_down.wlanim

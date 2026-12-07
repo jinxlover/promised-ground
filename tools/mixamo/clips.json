@@ -267,6 +267,56 @@
    "mode": "stowed",
    "loop": true
   },
+  "crate_lift": {
+   "seq": 638,
+   "name": "Lifting Object (a crate team lifts by the rope handles; v0.1.2 crates)",
+   "mode": "stowed",
+   "loop": false,
+   "frames": [
+    0,
+    200
+   ]
+  },
+  "crate_carry": {
+   "seq": 550,
+   "name": "Walking (While Carrying Someone: one of four at a crate's handles)",
+   "mode": "stowed",
+   "loop": true,
+   "travel": "walk"
+  },
+  "crate_carry_idle": {
+   "seq": 635,
+   "name": "Box Idle (stands holding the crate)",
+   "mode": "stowed",
+   "loop": true
+  },
+  "crate_lower": {
+   "seq": 724,
+   "name": "Dropping (first half: stoops and lowers the crate)",
+   "mode": "stowed",
+   "loop": false,
+   "frames": [
+    0,
+    67
+   ]
+  },
+  "set_down": {
+   "seq": 724,
+   "name": "Dropping (first half: a runner or gun crew sets a load down)",
+   "mode": "stowed",
+   "loop": false,
+   "frames": [
+    0,
+    67
+   ]
+  },
+  "drag": {
+   "seq": 932,
+   "name": "Pull Heavy Object (a gun crew drags its gun by the trail, leaning back on it, on the spot; v0.1.2 artillery)",
+   "mode": "stowed",
+   "loop": true,
+   "travel": "none"
+  },
   "dig": {
    "kept": "Mixamo has only a standing long-shovel dig (0725); the owner settled the short folding tool, kneeling (Build 5 item 12), and the dirt puffs are timed to our stroke (work.json)"
   }

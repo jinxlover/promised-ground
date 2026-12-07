@@ -19,7 +19,7 @@ public class B11ClipTests(ITestOutputHelper output)
 {
     private static readonly string[] Soldiers = ["soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant"];
     // The acts the rules give each (BattleSim.Men.cs, War.Haul.cs, War.Medics.cs, Household*.cs; B11 critic 2c).
-    private static readonly Act[] SoldierActs = [Act.Idle, Act.Walk, Act.Run, Act.Crawl, Act.TakeCover, Act.Aim, Act.Fire, Act.Reload, Act.Throw, Act.Strike, Act.Work, Act.Lift, Act.Carry, Act.Emerge, Act.Flinch, Act.Wounded, Act.Dead, Act.Ride, Act.Dig];
+    private static readonly Act[] SoldierActs = [Act.Idle, Act.Walk, Act.Run, Act.Crawl, Act.TakeCover, Act.Aim, Act.Fire, Act.Reload, Act.Throw, Act.Strike, Act.Work, Act.Lift, Act.Carry, Act.Emerge, Act.Flinch, Act.Wounded, Act.Dead, Act.Ride, Act.Dig, Act.SetDown, Act.CrateLift, Act.CrateCarry, Act.CrateLower, Act.Drag]; // v0.1.2 Wave 2 join: crates (War.Crates.cs) and artillery (War.Tow.cs)
     private static readonly Act[] WorkerActs = [Act.Idle, Act.Walk, Act.Run, Act.Crawl, Act.TakeCover, Act.Strike, Act.Work, Act.Lift, Act.Carry, Act.Feed, Act.Emerge, Act.Flinch, Act.Wounded, Act.Dead, Act.Ride, Act.Dig];
 
     private static CrowdKind Load(string name) => CrowdKind.Load(new KindInfo(name, Side.Humans, false, 0.4f, 1.85f, ["standard"], []), _ => { });
@@ -63,7 +63,7 @@ public class B11ClipTests(ITestOutputHelper output)
         {
             var kind = Load(name);
             Assert.NotNull(kind.CrouchWalk); Assert.NotEqual(kind.Acts[(int)Act.Walk][0].Clip, kind.CrouchWalk!.Value.Clip);   // upright and crouched are two walks
-            Assert.NotNull(kind.KneelFire); Assert.NotNull(kind.KneelReload); Assert.NotNull(kind.ProneFire); Assert.NotNull(kind.ProneReload);
+            Assert.NotNull(kind.KneelFire); Assert.NotNull(kind.KneelReload); Assert.NotNull(kind.ProneFire); Assert.NotNull(kind.ProneReload); Assert.NotNull(kind.CrateCarryIdle);
             Assert.All(kind.Between, c => Assert.True(c >= 0, $"{name}: a move between stances did not load"));
             Assert.Equal(kind.Source.Extra["crouch_idle"], kind.Poses![(int)IdlePose.Crouch].Clip);   // not the walk held still any more
             Assert.False(kind.Poses![(int)IdlePose.Crouch].Hold, $"{name}: the crouch idle is held (the picture freezes a held crouch pose on one frame)");

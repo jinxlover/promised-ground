@@ -41,9 +41,25 @@
   "Lift": {
    "clip": "lift"
   },
+  "SetDown": {
+   "clip": "set_down"
+  },
   "Carry": {
    "clip": "carry",
    "speed": 0.839
+  },
+  "CrateLift": {
+   "clip": "crate_lift"
+  },
+  "CrateCarry": {
+   "clip": "crate_carry",
+   "speed": 0.839
+  },
+  "CrateLower": {
+   "clip": "crate_lower"
+  },
+  "Drag": {
+   "clip": "drag"
   },
   "Emerge": {
    "clip": "emerge"

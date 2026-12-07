@@ -2,7 +2,8 @@
 
     python tools/blender/mixamo_clips.py extract           Blender -b reads the FBX files named in clips.json (once)
     python tools/blender/mixamo_clips.py calibrate         the rifle's grip, from step 1's aim clip in git -> tools/mixamo/grip.json
-    python tools/blender/mixamo_clips.py [clip ...]        convert (all, or the named clips), write assets/anim and the body.json acts
+    python tools/blender/mixamo_clips.py [clip ...]        convert (all, or the named clips), write assets/anim and (all only) the body.json acts
+    python tools/blender/mixamo_clips.py acts              write the body.json acts only, from clips.json and the speeds in report.json
 
 Why not inside Blender: Blender is only needed to read the FBX (tools/mixamo/extract_fbx.py writes each move's joint matrices to
 E:/Dirtside-data/work/mixamo/fbx/NNNN.npz); the fitting is matrix work done faster and repeatably in numpy. Settings per clip:
@@ -418,7 +419,8 @@ def decoded_matches(path, root, q):
 ACTS = {  # clip -> act in body.json (others are extras the picture loads by name)
     "idle": "Idle", "walk": "Walk", "run": "Run", "prone_crawl": "Crawl", "cover": "TakeCover", "aim": "Aim", "fire": "Fire", "reload": "Reload",
     "throw": "Throw", "emerge": "Emerge", "flinch": "Flinch", "prone": "Wounded", "die": "Dead", "dig": "Dig", "ride": "Ride", "strike": "Strike",
-    "work": "Work", "lift": "Lift", "carry": "Carry", "feed": "Feed", "set_down": "SetDown", "team_carry": "TeamCarry"}
+    "work": "Work", "lift": "Lift", "carry": "Carry", "feed": "Feed", "set_down": "SetDown", "team_carry": "TeamCarry",
+    "crate_lift": "CrateLift", "crate_carry": "CrateCarry", "crate_lower": "CrateLower", "drag": "Drag"}   # v0.1.2 (Wave 2 join): crates' and artillery's named moves
 
 
 def body_acts(who, kind, speeds):
@@ -427,14 +429,24 @@ def body_acts(who, kind, speeds):
         if clip not in cfg: continue
         if kind == "soldier_gunner" and clip == "fire": continue
         e = {"clip": clip}
-        if act in ("Walk", "Run", "Crawl", "Carry", "TeamCarry"): e["speed"] = speeds[clip]
+        if act in ("Walk", "Run", "Crawl", "Carry", "TeamCarry", "CrateCarry"): e["speed"] = speeds[clip]
         if act == "Dead": e["hold"] = True; e["others"] = [n for n in ("die_face", "die_side", "die_knees") if n in cfg]
         acts[act] = e
     if "carry_box" in cfg: acts["Carry"] = {"clip": "carry_box", "speed": speeds["carry_box"], "others": ["carry"]}   # v0.1.2 (economy): Carry a box at the chest, Carry2 a sack on the shoulder (CrowdPart picks)
     if kind == "soldier_gunner": acts["Fire"] = {"clip": "burst"}
     if "flinch_b" in cfg: acts["Flinch2"] = {"clip": "flinch_b"}
-    order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
+    order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "CrateLift", "CrateCarry", "CrateLower", "Drag", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
     return {k: acts[k] for k in order if k in acts}
+
+
+def write_acts(speeds):
+    """Each human body.json's acts from clips.json and the clips' speeds; the rest of each file is kept as it is."""
+    for who, kinds in (("soldier", SOLDIERS), ("worker", ("worker",))):
+        for kind in kinds:
+            p = os.path.join(MODELS, f"{kind}.body.json"); body = json.load(open(p)); body["acts"] = body_acts(who, kind, speeds.get(who, {}))
+            json.dump(body, open(p, "w"), indent=1); open(p, "a").write("\n")
+            for view in ((".fp", ".legs") if kind == "soldier_rifle" else ()):   # first person: his arms and legs play his clips, so the same acts
+                pv = os.path.join(MODELS, f"{kind}{view}.body.json"); bv = json.load(open(pv)); bv["acts"] = body["acts"]; json.dump(bv, open(pv, "w"), indent=1); open(pv, "a").write("\n")
 
 
 def main():
@@ -443,6 +455,7 @@ def main():
         seqs = sorted({e["seq"] for w in ("soldier", "worker") for e in CFG[w].values() if isinstance(e, dict) and "seq" in e} | {40})
         subprocess.run([r"E:/Blender/4.2/blender.exe", "-b", "--factory-startup", "--disable-autoexec", "--python", os.path.join(ROOT, "tools", "mixamo", "extract_fbx.py"), "--", NPZ, *map(str, seqs)], check=True); return
     if a[:1] == ["calibrate"]: calibrate(); return
+    if a[:1] == ["acts"]: write_acts(json.load(open(os.path.join(WORK, "report.json"))).get("_speeds", {})); return   # body.json acts only, after converting named clips
     want = set(a); rp = os.path.join(WORK, "report.json"); report = json.load(open(rp)) if os.path.exists(rp) else {}
     speeds = {w: dict(report.get("_speeds", {}).get(w, {})) for w in ("soldier", "worker")}
     bad = []
@@ -464,13 +477,7 @@ def main():
             if rep.get("fail"): bad.append(f"{who}:{name}")
     report["_speeds"] = speeds; json.dump(report, open(rp, "w"), indent=1)
     # body.json acts, written in one place (B11 critic): the rest of each file is kept as it is
-    if not want:
-        for who, kinds in (("soldier", SOLDIERS), ("worker", ("worker",))):
-            for kind in kinds:
-                p = os.path.join(MODELS, f"{kind}.body.json"); body = json.load(open(p)); body["acts"] = body_acts(who, kind, speeds[who])
-                json.dump(body, open(p, "w"), indent=1); open(p, "a").write("\n")
-                for view in ((".fp", ".legs") if kind == "soldier_rifle" else ()):   # first person: his arms and legs play his clips, so the same acts
-                    pv = os.path.join(MODELS, f"{kind}{view}.body.json"); bv = json.load(open(pv)); bv["acts"] = body["acts"]; json.dump(bv, open(pv, "w"), indent=1); open(pv, "a").write("\n")
+    if not want: write_acts(speeds)
     if bad: print("FAILED CHECKS:", " ".join(bad)); sys.exit(1)
 
 
