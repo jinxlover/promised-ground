@@ -52,4 +52,22 @@ public class V012BoltWindowTests
         for (var w = 0; w < FxBolts.Weapons; w++) Assert.True(FxBolts.ReachOf(w, look) > 0);
         Assert.Equal(FxBolts.Gun, FxBolts.WeaponOf(1)); Assert.Equal(FxBolts.Pistol, FxBolts.WeaponOf(14)); Assert.Equal(FxBolts.Shortgun, FxBolts.WeaponOf(13 | BattleSim.BoltLanded));
     }
+
+    /// <summary>The five laser weapons and the first-person rifle load, carry today's points within 2 cm (the clips were made for them) and their muzzle socket; the spent
+    /// cartridge the ground throws down loads with library materials only (the mesh pass would refuse it otherwise). Break: move a muzzle in build_lasers.py's MUZZLE.</summary>
+    [Fact]
+    public void TheLaserModelsLoadWithTheirPoints()
+    {
+        var models = Path.Combine(Repo(), "assets", "models");
+        foreach (var (name, muzzle) in (ReadOnlySpan<(string, float)>)[("rifle", 0.66f), ("gun", 0.81f), ("marksman", 0.66f), ("shortgun", 0.66f), ("pistol", 0.41f), ("rifle_fp", 0.66f)])
+        {
+            var spec = Dirtside.Scene.WeaponSpec.Load(Path.Combine(models, $"weapon_laser_{name}.weapon.json")); var model = Dirtside.Assets.GlbLoader.Load(Path.Combine(models, spec.Model));
+            Assert.True(model.Lods[0].Parts.Sum(p => p.Indices.Length) > 300, name); Assert.Equal(new System.Numerics.Vector3(0, muzzle, 0.018f), spec.Muzzle); Assert.InRange(model.BoundsMax.Y, muzzle - 0.02f, muzzle + 0.02f);
+            Assert.True(System.Numerics.Vector3.Distance(spec.Points["grip_right"], new(0, 0, -0.05f)) <= 0.02f, name);
+            Assert.True(System.Numerics.Vector3.Distance(spec.Points["grip_left"], new(0, 0.22f, -0.012f)) <= 0.021f, name);
+            Assert.True(System.Numerics.Vector3.Distance(spec.Points["stock_end"], name == "pistol" ? new(0, -0.30f, 0) : new(0, -0.37f, 0.02f)) <= 0.02f, name);
+        }
+        var empty = Dirtside.Assets.GlbLoader.Load(Path.Combine(models, "spent_cartridge.glb"));
+        Assert.All(empty.Materials, m => Assert.Contains(Dirtside.Render.MeshPass.LibraryName(m.Name), Dirtside.Render.MeshPass.MaterialLibrary));
+    }
 }
