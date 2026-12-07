@@ -111,7 +111,7 @@ public class WarBuildTests(ITestOutputHelper said)
         // Build 5 (item 33) and v0.1.1 (item 17), the owner: a squad that stops digs its own foxholes first (its engineer with it, about a minute), then heaps its kit's banks
         for (var i = 0; i < 20 * 180 && q.Heaped < 8; i++) s.Step(); Assert.Equal(8, q.Heaped); Assert.Equal(0, B(s, depot).Built); // his kit: eight banks; a depot is not his to build
         var g = (Footing)Field(s, "_g"); var at = (Vector2)Call(s, "HeapSpot", q, 3)!; Assert.True(g.Drawn(at.X, at.Y) - g.Drawn(at.X + 30, at.Y + 30) > -5, "sanity");
-        var line = Order(s, "bank", new(q.X + 10, q.Z - 12), -1, new Vector2(0, 24)); for (var i = 0; i < 20 * 600 && B(s, line).Built < 1; i++) s.Step(); Assert.True(B(s, line).Built >= 1, $"the bank line beside the squad: {B(s, line).Built:P0}, {B(s, line).Why}");
+        var line = Order(s, "bank", new(q.X + 10, q.Z - 12), q.I, new Vector2(0, 24)); /* v0.1.2 (board q39): a squad's engineer digs only the line its Trench button gave him */ for (var i = 0; i < 20 * 600 && B(s, line).Built < 1; i++) s.Step(); Assert.True(B(s, line).Built >= 1, $"the bank line beside the squad: {B(s, line).Built:P0}, {B(s, line).Why}");
         said.WriteLine($"bank line of 24 m heaped by the squad's engineer alone in {s.Tick / 20f:0} s of war");
     }
 

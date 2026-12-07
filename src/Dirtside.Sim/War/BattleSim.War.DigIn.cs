@@ -311,7 +311,8 @@ public sealed partial class BattleSim
         return n;
     }
 
-    private bool JoinFits(Vector2 a, Vector2 b) => CanBuild(new Told(OrderKind.Build, -1, a.X, a.Y, b.X, b.Y, What: TrenchKind())).Can;
+    /// <summary>The ground takes a piece from a to b, but for its last 0.6 m (that runs into the trench it joins, dug already).</summary>
+    private bool JoinFits(Vector2 a, Vector2 b) { var l = Vector2.Distance(a, b); if (l < 1.2f) return true; var e = a + (b - a) * ((l - 0.6f) / l); return CanBuild(new Told(OrderKind.Build, -1, a.X, a.Y, e.X, e.Y, What: TrenchKind())).Can; }
 
     /// <summary>The nearest point within reach of p on another of our trench lines that a trench may join: dug (some of it laid), or another squad's trench being dug; never squad g's
     /// own, a lone man's foxhole, or an outline nobody has begun. Reads only.</summary>
