@@ -98,7 +98,8 @@ public class V012CrateTests : IDisposable
     }
 
     /// <summary>Check 5: Unload where a crate can't stand (inside another building) puts it on the nearest allowed spot, never inside; with no allowed spot within reach
-    /// (supply.crateSetFrom 0) what it held goes into piles there, nothing lost. Broken once: the contents dropped instead of piled.</summary>
+    /// (supply.crateSetFrom 0) what it held goes into piles there, nothing lost. Unload's aim (CrateStands) is red inside the home, not on a supply depot. Broken once: the contents
+    /// dropped instead of piled; review: CrateStands answering true always.</summary>
     [Fact]
     public void A_set_down_where_it_cannot_stand_goes_beside_or_into_piles()
     {
@@ -106,6 +107,7 @@ public class V012CrateTests : IDisposable
         {
             var (s, depot, q) = Ready(1, ("war.supply.crateSetFrom", from)); using var _ = s; var w = War(s); var home = Place(s, "home", depot.X - 55, depot.Z - 25);
             s.Give(new Order(OrderKind.Fetch, q, 7, What: depot.Number)); var k = LiftOf(s, q); Assert.True(Until(s, () => Carrying(s, q), 20 * 90), "never lifted"); var crate = Crate(s, Lifts(s)[k].Crate)!;
+            Assert.False(s.CrateStands(q, home.X, home.Z), "Unload's aim isn't red inside the home"); Assert.True(s.CrateStands(q, depot.X, depot.Z), "Unload's aim is red on a supply depot"); // review: the aim's question
             var held = crate.Has[(int)Good.Cartridges]; s.Give(new Order(OrderKind.Unload, q, home.X, home.Z)); Assert.True(Until(s, () => LiftOf(s, q) < 0, 20 * 120), $"never set down (from {from}: stage {Lifts(s)[k].Stage} at {Lifts(s)[k].X:0.0},{Lifts(s)[k].Z:0.0} to {Lifts(s)[k].ToX:0.0},{Lifts(s)[k].ToZ:0.0}, still {Lifts(s)[k].Still:0.0}; home {home.X:0.0},{home.Z:0.0})");
             if (from > 0) { Assert.True(crate.Stands, "the crate was lost"); var hk = s.Data.Buildings[home.Kind]; var far = MathF.Sqrt((crate.X - home.X) * (crate.X - home.X) + (crate.Z - home.Z) * (crate.Z - home.Z)); Assert.True(far > MathF.Max(hk.HalfWide, hk.HalfDeep), $"the crate stands inside the home ({far:0.0} m from its middle)"); }
             else { Assert.False(crate.Stands && Math.Abs(crate.X - home.X) < 1 && Math.Abs(crate.Z - home.Z) < 1, "the crate stands inside the home"); var piled = w.Buildings.Where(x => !x.Ruin && s.Data.Buildings[x.Kind].Does == Purpose.Pile).Sum(x => x.Has[(int)Good.Cartridges]); Assert.Equal(held, piled + (crate.Stands ? crate.Has[(int)Good.Cartridges] : 0)); }

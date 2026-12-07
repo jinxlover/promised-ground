@@ -314,6 +314,8 @@ public interface IWar : ICommanded
     (bool Can, string Why) CanEntrench(in Order entrench) => (false, "");
     /// <summary>crates W2: crates being carried now (to draw them in the men's hands).</summary>
     int CopyLifts(Span<LiftNow> into) => 0;
+    /// <summary>crates W2: the crate a squad (or band) carries could be set down at x, z (Unload's aim is red where not). True when it carries none.</summary>
+    bool CrateStands(int squad, float x, float z) => true;
     /// <summary>defences W3: our spotlights and their pools of light.</summary>
     int CopyLights(Span<LightView> into) => 0;
     /// <summary>defences, rooms: pieces that belong to a building (wire, traps, a Warren's floors and doors) with their own state.</summary>

@@ -75,3 +75,12 @@ Until then the crate acts fall back to lift, team carry and set-down.
 1. **Fetching a dropped crate.** You said crates come from supply depots only. A crate set down in the field (a carrier fell) can also be fetched with Get crate, so it isn't stranded. Is that right?
 2. **Who carries.** Never the leader, machine gunner, engineer or medic. Should the medic carry too?
 3. **"A new squad only if theirs is gone."** The carriers stay in their squad all the while; if everyone else in it dies, they are the squad. Is that what you meant?
+
+## Review (wave 2 review, 7 December)
+Read the whole track against B2, its critic, the owner's decisions and the brief. Found and fixed:
+1. **Unload's aim never turned red** where a crate can't stand (B2 2.2; listed above as not done). Built: `IWar.CrateStands(squad, x, z)` (WarView.cs, default true) answered in Crates.cs (`DepotUnder` shared with Unload); the aim ring is red there (CommandsDraw.cs, CommandsCrates.cs `CrateStandsAt`). Check 5 asks it too (broken once: answering true always).
+2. **A runner already on his way kept going to a crate a team had picked up**, and put his load into the carried crate (a gun crew's runner could also draw from one). Haul.cs: a picked-up crate ends the trip; a loaded runner sets his load down as a pile.
+3. **The Sower took rockets from a carried crate** (RepairDepot.cs `RocketsNear` had no `Lifted`). Fixed (one line, outside my own files).
+4. **The Unload key did nothing with a transport selected** (the key went to the crate path, which gave up on a transport). One key, two meanings: with a transport in hand it now does the transport's Unload, as its button.
+- Ran once: V012CrateTests and V011CrateTests, 15 pass. Debug build: no new warnings.
+- Left as is: the squad panel's three switches show the window's own choice for the next Get crate, not the carried crate's (the crate's own panel shows that). Switching one while carrying sets the carried crate to the panel's choice.

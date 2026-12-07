@@ -27,8 +27,15 @@ public sealed partial class Commands
     /// <summary>The keys of Get crate and Unload: as their buttons.</summary>
     private void CrateDeed(PlayContext c, string deed)
     {
+        if (deed == "unload" && _kind == PanelKind.Truck) { GiveChosen(c, OrderKind.Unload, 0, "order unload"); return; } // one key, two meanings: a transport's everyone out, as its button
         if (_kind != PanelKind.Squad) return; var why = CrateOff(c, deed == "getcrate" ? "order.getcrate" : "order.unload"); if (why is not null) { Say(why); return; }
         Arm(c, deed == "getcrate" ? OrderKind.Fetch : OrderKind.Unload, "order " + deed);
+    }
+
+    /// <summary>Unload's aim: every carrying squad in hand could set its crate down at this spot (else the ring is red; the rules then use the nearest spot it can stand).</summary>
+    private bool CrateStandsAt(PlayContext c, Vector2 at)
+    {
+        if (c.War is not { } w) return true; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Carrying && !w.CrateStands(_g[i].Number, at.X, at.Y)) return false; return true;
     }
 
     /// <summary>The click after Get crate (on a supply depot or a crate) or Unload (where it goes).</summary>

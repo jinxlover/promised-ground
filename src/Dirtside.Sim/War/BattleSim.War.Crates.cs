@@ -142,13 +142,32 @@ public sealed partial class BattleSim
     {
         if ((uint)o.Group >= (uint)Infantry || _squads[o.Group].Trade != Trade.Soldiers) return false; var k = LiftOfSquad(o.Group); if (k < 0 || !float.IsFinite(o.X + o.Z)) return true; // refused: not carrying
         ref var l = ref _lifts[k]; if (l.Stage == LiftToStore || l.Stage == LiftLowering) return true; var edge = _g.Half - 8; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); l.Into = -1;
-        foreach (var s in _w!.Buildings)
+        if (DepotUnder(x, z) is { } s)
         {
             // on a supply depot of ours: into it, the rest set down beside it (B2 2.1, so a crate can be taken back)
-            if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does != Purpose.Depot) continue; var d = KindOf(s); var (sn, cs) = MathF.SinCos(s.Yaw); float dx = x - s.X, dz = z - s.Z;
-            if (MathF.Abs(dx * cs - dz * sn) > d.HalfWide + 1.5f || MathF.Abs(dx * sn + dz * cs) > d.HalfDeep + 1.5f) continue; l.Into = s.Number; float ax = l.X - s.X, az = l.Z - s.Z, al = MathF.Max(0.1f, MathF.Sqrt(ax * ax + az * az)); var off = MathF.Max(d.HalfWide, d.HalfDeep) + 2.6f; x = s.X + ax / al * off; z = s.Z + az / al * off; break;
+            var d = KindOf(s); l.Into = s.Number; float ax = l.X - s.X, az = l.Z - s.Z, al = MathF.Max(0.1f, MathF.Sqrt(ax * ax + az * az)); var off = MathF.Max(d.HalfWide, d.HalfDeep) + 2.6f; x = s.X + ax / al * off; z = s.Z + az / al * off;
         }
         l.ToX = x; l.ToZ = z; if (SpotFor(x, z, l.Yaw, out var sx, out var sz, k)) { l.ToX = sx; l.ToZ = sz; } l.Unload = true; if (l.Stage == LiftCarrying) l.Stage = LiftToSpot; l.Still = 0; l.AskedAt = _tick - 1000; return true;
+    }
+
+    /// <summary>A standing supply depot of ours whose ground (and 1.5 m round it) holds x, z, or null. Any thread: reads only.</summary>
+    private Structure? DepotUnder(float x, float z)
+    {
+        foreach (var s in _w!.Buildings)
+        {
+            if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does != Purpose.Depot) continue; var d = KindOf(s); var (sn, cs) = MathF.SinCos(s.Yaw); float dx = x - s.X, dz = z - s.Z;
+            if (MathF.Abs(dx * cs - dz * sn) <= d.HalfWide + 1.5f && MathF.Abs(dx * sn + dz * cs) <= d.HalfDeep + 1.5f) return s;
+        }
+        return null;
+    }
+
+    /// <summary>For the window (Unload's aim turns red where not, B2 2.2): the crate the squad's team (or a band's) carries could be set down at x, z as it is, or goes into the supply
+    /// depot there. True when no crate is carried. Any thread: reads only.</summary>
+    public bool CrateStands(int squad, float x, float z)
+    {
+        if (_w is null || (uint)squad >= (uint)Infantry || CrateKind < 0 || !float.IsFinite(x + z)) return true; var k = LiftOfSquad(squad);
+        if (k < 0 && _squads[squad].Band == squad) for (var m = 0; m < Infantry && k < 0; m++) if (_squads[m].Band == squad) k = LiftOfSquad(m);
+        if (k < 0) return true; return DepotUnder(x, z) is not null || CrateFits(x, z, _lifts[k].Yaw);
     }
 
     // ---- Where a crate may stand: on open ground its box fits (Footing.Fits: not in water, not too steep, nothing standing there, not off the map), not in a trench or foxhole, not on
