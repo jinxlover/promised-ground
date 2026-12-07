@@ -39,13 +39,13 @@ public sealed partial class Commands
     {
         PanelKind.Squad => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CTrench, CBuildIt, CJoin, CSplit, CAide, CEntrench, CStand, CCrouch, CProne, CGetCrate, CTakeAmmo, CTakeShells, CTakeRockets, CUnload],
         PanelKind.Engineers => [CMove, CAttack, CStop, CHoldIt, CBuildIt, CUndo, CEntrench],
-        PanelKind.Plough => [CMove, CStop, CHoldIt, CBuildIt, CUndo, CReverse],
+        PanelKind.Plough => [CMove, CStop, CHoldIt, CBuildIt, CUndo, CReverse, CTow],
         PanelKind.Workers => [CBuildIt, CUndo], // workers aren't a group that walks where it is sent: they go where the work is (the table's Move and Stop corrected to what the rules take)
         PanelKind.Sower => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CFire],
-        PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse],
+        PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CTow],
         PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CShells],
         PanelKind.Guns => [CShells, CStop, CHoldFire, CPackUp, CSetUp],
-        PanelKind.Truck => [CMove, CStop, CUnload, CReverse],
+        PanelKind.Truck => [CMove, CStop, CUnload, CReverse, CTow], // v0.1.2 (artillery W2): Tow on the vehicles with a hitch (war.json guns.towBy)
         PanelKind.Spotlight => [CPoint, CSweep],
         _ => [],
     };
@@ -188,8 +188,8 @@ public sealed partial class Commands
             case "crate.takes.ammo": _takes ^= 1; GiveChosen(c, OrderKind.Takes, _takes, "crate takes"); break; case "crate.takes.shells": _takes ^= 2; GiveChosen(c, OrderKind.Takes, _takes, "crate takes"); break;
             case "crate.takes.rockets": _takes ^= 4; GiveChosen(c, OrderKind.Takes, _takes, "crate takes"); break;
             case "order.face": _faceMode = true; _saidUntil = 0; c.Deeds.Did("order face"); break;
-            case "order.packup": GiveChosen(c, OrderKind.PackUp, 0, "order packup"); break; case "order.setup": GiveChosen(c, OrderKind.SetUp, 0, "order setup"); break;
-            case "order.tow": Arm(c, OrderKind.Tow, "order tow"); break; case "order.sweep": GiveChosen(c, OrderKind.Sweep, 0, "order sweep"); break;
+            case "order.packup": PackUpChosen(c); break; case "order.setup": SetUpChosen(c); break; // v0.1.2 (artillery W2, CommandsGuns.cs)
+            case "order.tow": TowArm(c); break; case "order.sweep": GiveChosen(c, OrderKind.Sweep, 0, "order sweep"); break;
         }
     }
     /// <summary>v0.1.2 (C0): the crate kinds a squad's Get crate takes (a bit each: 1 laser cartridges, 2 shells, 4 rockets); crates W2 shows them lit.</summary>

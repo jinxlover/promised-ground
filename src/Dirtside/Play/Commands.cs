@@ -99,6 +99,7 @@ public sealed partial class Commands : IPlayPart
         if (input.Ctrl && input.Take("A")) { _hand = Hand.Free; ClearAll(); for (var i = 0; i < _n; i++) if (_g[i] is { Side: Side.Humans, Kind: GroupKind.Squad or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars, Able: > 0 }) _chosen.Add(_g[i].Number); _seek = true; c.Deeds.Did("select army"); }
         if (input.Ctrl && input.Take("U") && Loose(c)) AideKey(c); // in a war: the AI commander's strip (CommandsAide.cs); in a battle: back to the computer
         if (input.Ctrl || input.Alt || c.BarOpen) return; // Ctrl or Alt held: plain letters do nothing; the build bar's letters are its own
+        if (input.Take(m["packup"])) PackUpChosen(c); if (input.Take(m["tow"])) TowArm(c); // v0.1.2 (artillery W2, CommandsGuns.cs)
         if (input.Take(m["idle.squad"])) Idle(c, false); if (input.Take(m["idle.engineers"])) Idle(c, true); if (input.Take(m["next"])) NextKind(c);
         if (input.Take(m["join"]) && Loose(c)) JoinChosen(c); if (input.Take(m["part"]) && Loose(c)) PartChosen(c); // J and K: squads of one kind fight as one, and apart again (CommandsIntent.cs)
         foreach (var (deed, shape) in Shapes) if (input.Take(m[deed])) Form(c, shape);
@@ -213,7 +214,7 @@ public sealed partial class Commands : IPlayPart
     /// <summary>The groups in hand that walk, at most so many, into <see cref="_walkers"/> (places in <see cref="_g"/>). Read over the groups: no garbage.</summary>
     private int Walkers(int most)
     {
-        _walkers.Clear(); if (_chosen.Count == 0) return 0; for (var i = 0; i < _n && _walkers.Count < most; i++) if (!Guns(_g[i]) && _chosen.Contains(_g[i].Number)) _walkers.Add(i); return _walkers.Count;
+        _walkers.Clear(); if (_chosen.Count == 0) return 0; for (var i = 0; i < _n && _walkers.Count < most; i++) if ((!Guns(_g[i]) || _g[i].Packed > 0) && _chosen.Contains(_g[i].Number)) _walkers.Add(i); return _walkers.Count; // v0.1.2 (artillery W2): a battery with packed guns: its crews drag them
     }
 
     /// <summary>One order for each of <see cref="_walkers"/>: side by side across the way they go, in rows when they are many. Changes nothing else and makes no garbage.</summary>

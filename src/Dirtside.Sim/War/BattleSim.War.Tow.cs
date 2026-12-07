@@ -4,7 +4,7 @@ using Told = Dirtside.Sim.Order;
 namespace Dirtside.Sim.Battle;
 
 // v0.1.2 (artillery W2; B13 gap 14, the owner's board q44: "Crew drag it slowly, or a vehicle tows it"). A gun pit moves:
-// - Pack up (OrderKind.PackUp; Group: the battery, What: one gun's place or -1 for every gun of it): its crew work guns.packSeconds, then the pit is gone and the gun stands on its
+// - Pack up (OrderKind.PackUp; Group: the battery, What: one gun's place + 1, or 0 for every gun of it; Set up the same): its crew work guns.packSeconds, then the pit is gone and the gun stands on its
 //   wheels, a towable gun. Its crew stays with it (they are still its crew and still count against the population). The stack of shells beside the pit is set down as a pile.
 // - Drag: a Move to the battery: its packed guns are dragged by their crew, by the trail, at guns.dragPace (a crawl), side by side where the player clicked. At least guns.dragLeast
 //   of its crew must be at the trail for it to move.
@@ -44,7 +44,7 @@ public sealed partial class BattleSim
                 if (BatteryOf(o.Group) is not { } y) return true;
                 for (var k = y.First; k < y.First + y.Count; k++)
                 {
-                    if (o.What >= 0 && k != o.What) continue; var t = _tubes[k]; ref var m = ref _gunMoves[k]; if (t.Missing || m.Stage != 0 || Crewed(t, out _) == 0) continue;
+                    if (o.What > 0 && k != o.What - 1) continue; var t = _tubes[k]; ref var m = ref _gunMoves[k]; if (t.Missing || m.Stage != 0 || Crewed(t, out _) == 0) continue;
                     m = new GunMove { Stage = 1, Until = now + MathF.Max(0, g.PackSeconds), Yaw = t.Yaw, By = -1, Pit = PitOf(k) }; t.Busy = false;
                 }
                 return true;
@@ -54,7 +54,7 @@ public sealed partial class BattleSim
                 if (BatteryOf(o.Group) is not { } y) return true;
                 for (var k = y.First; k < y.First + y.Count; k++)
                 {
-                    if (o.What >= 0 && k != o.What) continue; ref var m = ref _gunMoves[k]; if (m.Stage is 0 or 1 or 5) continue; var t = _tubes[k];
+                    if (o.What > 0 && k != o.What - 1) continue; ref var m = ref _gunMoves[k]; if (m.Stage is 0 or 1 or 5) continue; var t = _tubes[k];
                     var why = SetUpWhy(k, m.Pit, t.X, t.Z, t.Yaw); if (why.Length > 0) { Say(y, why); continue; }
                     m.Stage = 5; m.By = -1; m.Until = now + MathF.Max(0, g.SetSeconds);
                 }
@@ -72,7 +72,7 @@ public sealed partial class BattleSim
                 }
                 return true;
             }
-            case OrderKind.Tow: return TowOrder(o, o.What);
+            case OrderKind.Tow: return TowOrder(o, o.What > 0 ? o.What - 1 : -1); // What: the gun's place + 1, or 0: the packed gun nearest X, Z
             case OrderKind.Move: return o.Group < Infantry && TowOrder(o, -2); // a vehicle sent right onto a packed gun hooks it on
         }
         return false;
