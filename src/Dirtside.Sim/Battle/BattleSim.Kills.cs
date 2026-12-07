@@ -136,8 +136,9 @@ public sealed partial class BattleSim
         return best;
     }
 
-    /// <summary>A bug begins a move: it stands, strikes and is busy for the move's busy seconds.</summary>
-    private static void Busy(ref Body a, int pick, BattleData.KillMove mv) { a.Move = (byte)(pick + 1); a.VX = a.VZ = 0; a.Act = Act.Strike; a.ActTime = 0; a.Cool = MathF.Max(a.Cool, MathF.Max(mv.Busy, mv.Length)); }
+    /// <summary>A bug begins a move: it stands, strikes and is busy for the move's busy seconds. Its MoveAt is the move's start: HeldBug lets a bug go only 30 s after it (review: without
+    /// it, any bug past the war's first 30 s was let go on its next tick, walked off with the man and its kill clip stopped).</summary>
+    private void Busy(ref Body a, int pick, BattleData.KillMove mv) { a.Move = (byte)(pick + 1); a.MoveAt = _tick; a.VX = a.VZ = 0; a.Act = Act.Strike; a.ActTime = 0; a.Cool = MathF.Max(a.Cool, MathF.Max(mv.Busy, mv.Length)); }
 
     /// <summary>Where a held man is: the bug's place, plus the move's hold ahead and to its right. He faces the bug.</summary>
     private void Hold(ref Body v, in Body a, BattleData.KillMove mv)

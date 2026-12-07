@@ -88,6 +88,19 @@ public class V012KillTests : IDisposable
         Assert.True(bugDead); Assert.Equal(Act.Dead, b[men[2]].Act); Assert.Equal(0, b[men[2]].Killer);
     }
 
+    /// <summary>Check 2b (review): late in a war (past 30 s), a bug that begins a move still holds it on its own ticks (bugs not frozen): its Move stays and it stays where it is.
+    /// Break: Busy without the move's start (MoveAt), as first written.</summary>
+    [Fact]
+    public void A_bug_late_in_a_war_holds_its_move()
+    {
+        using var s = Battle(); for (var t = 0; t < 10; t++) s.Step(); s.Do(new Cheat(CheatKind.FreezeOurs, 1)); s.Step(); var b = (Body[])Field(s, "_b");
+        typeof(BattleSim).GetField("_tick", Any)!.SetValue(s, 5000); var struck = Call<StruckFn>(s, "Struck");
+        var bug = Kind(b, BattleSim.Hurrier, 1)[0]; var man = Men(b, 1)[0]; var x = b[bug].X; var z = b[bug].Z; Pair(b, bug, man, x, z); b[bug].Cool = 0; struck(Blow(bug, man));
+        Assert.Equal(bug + 1, b[man].Killer); var mv = b[bug].Move; Assert.NotEqual(0, mv);
+        for (var t = 0; t < 4; t++) s.Step();
+        Assert.Equal(mv, b[bug].Move); Assert.True(MathF.Abs(b[bug].X - x) + MathF.Abs(b[bug].Z - z) < 0.3f, "the bug walked off in its move");
+    }
+
     /// <summary>Check 3: nobody is taken from a vehicle, a bunker or the air: each dies a plain death. With room for one move, the second kill is plain and counted. Break: Takeable true.</summary>
     [Fact]
     public void Nobody_is_taken_from_vehicles_bunkers_or_the_air_and_a_full_table_gives_a_plain_death()

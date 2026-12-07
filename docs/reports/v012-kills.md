@@ -85,3 +85,8 @@ Worktree `E:/Dirtside-data/wt/v012-kills`, branch `track/v012-kills`, cut from `
 2. Three bugs at one man at most; the rest wait 1.2 m out (F1: "Bugs at one man at once").
 3. When a heavy blow doesn't knock a man (the dice), the old short stun still happens. Is that right?
 4. Torn in two is one of the Tunnel bug's two moves for a man standing (the other is the Furrow), at equal weight.
+
+## Review (wave 3 review, 7 Dec)
+- **Fixed: a bug let go of its move after the war's first 30 s.** `Busy` never set the bug's `MoveAt`, and `HeldBug` frees a bug 30 s after it. In any war past 30 s, every bug (and a tug's partner) dropped its move on its next tick: it walked off dragging the held man, its kill clip stopped, and it could grab a second man while the first was still held. The checks froze the bugs, so it never showed. `Busy` now stamps the move's start.
+- New check `A_bug_late_in_a_war_holds_its_move` (bugs not frozen, tick 5000): seen failing without the fix, passing with it. All 7 kill checks pass.
+- Read and found sound: kills.json (every fighting bug including the Biter and Hive guard has a standing move and a jaw move for a trench; the Tunnel bug tears in two; five heavy bugs knock), the save window and release, no knocks in trenches or dug in, spacing round a man, the charge over trenches, the picture wiring and the men's clip names.
