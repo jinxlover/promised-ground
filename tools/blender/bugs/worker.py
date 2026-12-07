@@ -38,7 +38,7 @@ ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.6), "Carry"
         "Work": dict(clip="work"), "Lift": dict(clip="lift"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
 def done(B, height, sockets):
     finish.gore(B); porter = B.name == "bug_porter"; acts = {k: v for k, v in ACTS.items() if k != "Lift" or porter}; acts["Dead"] = dict(clip="die", hold=True) if porter else acts["Dead"]      # it cannot lie on its back: the basket
-    B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, acts, height, .55, sockets); return B
+    B.acts = acts; B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, B.acts, height, .55, sockets); return B     # a trade may change B.acts after (the Biter's Work is its wire cut)
 
 def clips(an, only):
     """The Hurrier's clips on shorter legs, and the trade's own work."""
