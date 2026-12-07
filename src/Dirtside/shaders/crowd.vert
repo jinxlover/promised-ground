@@ -8,6 +8,7 @@ layout(location = 4) in vec4 inNormal;
 layout(location = 5) in vec4 inTangent;
 layout(location = 6) in vec2 inUv;
 layout(location = 7) in vec4 inColour;
+layout(location = 8) in vec4 inGlow; // v0.1.2 bugart: night glow dots: weight, spacing, share, seed (tools/blender/bugs/paint.py glow)
 
 layout(location = 0) out vec3 worldPosition;
 layout(location = 1) out vec3 worldNormal;
@@ -19,6 +20,7 @@ layout(location = 6) flat out vec4 mood;     // variation, mud, blood, glow
 layout(location = 7) flat out uvec2 lookAge; // look, eighths of a second dead
 layout(location = 9) flat out int scheme;    // of the army's paint
 layout(location = 8) flat out vec3 shift;    // moves the patterns, so no two bodies carry the same ones
+layout(location = 10) out vec4 glowDots;     // v0.1.2 bugart: the night glow dots (inGlow)
 
 void main()
 {
@@ -42,4 +44,5 @@ void main()
     lookAge = uvec2(b.bits.y & 0xffffu, b.bits.w);
     scheme = int(b.bits.y >> 16);
     shift = vec3(37.0, 11.0, 53.0) * b.oldPlace.w;
+    glowDots = inGlow;
 }

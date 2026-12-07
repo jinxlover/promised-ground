@@ -33,7 +33,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     [StructLayout(LayoutKind.Sequential)]
     private struct Push { public Matrix4x4 ViewProj; public Vector4 Material, Tint; public int FirstRow, Joints, Between, Mask; public Vector4 Glow; }
     [StructLayout(LayoutKind.Sequential)]
-    private struct FrameData { public Matrix4x4 ViewProjNoJitter, PrevViewProj; public Vector4 Screen; }
+    private struct FrameData { public Matrix4x4 ViewProjNoJitter, PrevViewProj; public Vector4 Screen, BugGlow; }
 
     private sealed record Run(int First, int Count, int Set, bool DoubleSided, Vector4 Material, Vector4 Tint);
     private sealed record Level(int Vertex, int First, int SingleSided, int Count, int Triangles, Run[] Runs);
@@ -69,6 +69,9 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     public const int HeldBit = 32;
 
     public long ShadowVersion { get; set; }
+    /// <summary>v0.1.2 bugart: the bugs' night glow dots this frame (crowd.frag): rgb the glow (planet.json look bugGlow x day.bugGlow x the night), w the seconds a dead
+    /// bug's dots take to fade (day.bugFade). Zero: no dots. Set each frame by the crowd (Crowd/BugGlow.cs).</summary>
+    public Vector4 BugGlow { get; set; }
     public bool HasContent { get; private set; }
     /// <summary>Called first thing in <see cref="Prepare"/>: the crowd places its bodies here, knowing where the camera is.</summary>
     public Action<FrameInfo>? Fill { get; set; }
@@ -138,10 +141,11 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
 
     private static VertexInput Input(bool depthOnly)
     {
-        var input = new VertexInput(depthOnly ? 1 : 2, depthOnly ? 4 : 8).AddBinding(0, ByteSize.Of<CrowdPoint>(), VkVertexInputRate.Vertex);
+        var input = new VertexInput(depthOnly ? 1 : 2, depthOnly ? 4 : 9).AddBinding(0, ByteSize.Of<CrowdPoint>(), VkVertexInputRate.Vertex);
         if (!depthOnly) input = input.AddBinding(1, ByteSize.Of<CrowdSkin>(), VkVertexInputRate.Vertex);
         input = input.AddAttribute(0, 0, VkFormat.R32G32B32SFloat, (ByteSize)0).AddAttribute(1, 0, VkFormat.R8G8B8A8UInt, (ByteSize)12).AddAttribute(2, 0, VkFormat.R8G8B8A8UNorm, (ByteSize)16).AddAttribute(3, 0, VkFormat.R32UInt, (ByteSize)20);
-        return depthOnly ? input : input.AddAttribute(4, 1, VkFormat.R8G8B8A8SNorm, (ByteSize)0).AddAttribute(5, 1, VkFormat.R8G8B8A8SNorm, (ByteSize)4).AddAttribute(6, 1, VkFormat.R32G32SFloat, (ByteSize)8).AddAttribute(7, 1, VkFormat.R8G8B8A8UNorm, (ByteSize)16);
+        return depthOnly ? input : input.AddAttribute(4, 1, VkFormat.R8G8B8A8SNorm, (ByteSize)0).AddAttribute(5, 1, VkFormat.R8G8B8A8SNorm, (ByteSize)4).AddAttribute(6, 1, VkFormat.R32G32SFloat, (ByteSize)8).AddAttribute(7, 1, VkFormat.R8G8B8A8UNorm, (ByteSize)16)
+            .AddAttribute(8, 1, VkFormat.R8G8B8A8UNorm, (ByteSize)20); // v0.1.2 bugart: the night glow dots (CrowdSkin.Glow)
     }
 
     private Run Material(CrowdKind kind, CrowdRun run, int indexBase)
@@ -209,7 +213,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
         }
         _cascades = frame.Cascades; _viewProj = frame.ViewProj; _eye = frame.CameraPosition; _pixelsPerRadian = frame.PixelsPerRadian; _heldKind = -1;
         Fill?.Invoke(frame);
-        *(FrameData*)_uniform.Data = new FrameData { ViewProjNoJitter = frame.ViewProjNoJitter, PrevViewProj = frame.PrevViewProj, Screen = new Vector4(frame.ScreenWidth, frame.ScreenHeight, 1f / frame.ScreenWidth, 1f / frame.ScreenHeight) }; _uniform.Flush(sizeof(FrameData));
+        *(FrameData*)_uniform.Data = new FrameData { ViewProjNoJitter = frame.ViewProjNoJitter, PrevViewProj = frame.PrevViewProj, Screen = new Vector4(frame.ScreenWidth, frame.ScreenHeight, 1f / frame.ScreenWidth, 1f / frame.ScreenHeight), BugGlow = BugGlow }; _uniform.Flush(sizeof(FrameData));
     }
 
     /// <summary>Sorts who is seen into one run per kind and level for each view. Bodies 0 .. count-1 have been placed or skipped.</summary>

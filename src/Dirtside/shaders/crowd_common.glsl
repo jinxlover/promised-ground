@@ -25,6 +25,7 @@ layout(std140, set = CROWD_SET, binding = 4) uniform CrowdFrame
     mat4 viewProjNoJitter;
     mat4 prevViewProj;
     vec4 screen;
+    vec4 bugGlow; // v0.1.2 bugart: rgb the bugs' night glow (planet.json look bugGlow x day.bugGlow x the night), w seconds a dead bug's dots take to fade
 } crowdFrame;
 
 // Four rows for each of 32 painted kinds (Build 5; PaintSchemes.MostKinds): bare, rim, number (metres towards his left, up, wide, high on the resting body), -.

@@ -118,3 +118,43 @@ def colour(kind, P, at, m, S, cv, ao):
         c = lerp(DEEP * one[..., None], WINE * .55 * one[..., None], ss(.2, 1, m["ring"] * .6 + m["strand"] * .4)); c = lerp(c, PINK * .6 * one[..., None], ss(.8, 1, m["strand"]) * .25 + wear * .15); c = lerp(c, DEEP * one[..., None], np.clip(pit_ + occ * .8, 0, 1)); return c, .33 + .2 * (1 - m["ring"]), np.zeros_like(one)
     if kind == "eye":
         d = at.get("pole", at["t"]); c = lerp(C(.006, .004, .005) * one[..., None], C(.05, .012, .010) * one[..., None], ss(.35, .9, np.abs(noise(q * 60, 3)))); return c, .07 * one, np.zeros_like(one)
+
+# ---------------------------------------------------------------- night glow (v0.1.2 bugart)
+# Faint pale dots, like glow-in-the-dark stars on a ceiling (B4 section 3). Never in the paint masks (B4 critic 4): a weight per vertex, written
+# into the body file as the glTF attribute _GLOW (extras.py), four bytes: x how much this place glows, y the dots' spacing (0..1 = 0..0.4 m in the
+# body's own size), z the share of places that carry a dot, w the kind's seed. crowd.frag draws the dots; the colour and the night are the game's.
+# Each kind its own pattern: which parts glow, how close the dots, how many, and a stripe or ring of its own.
+#   parts: main joint name prefix -> weight (first match wins, "" = anything); shell: weight kept on hard shell (1) or soft parts (soft);
+#   top: only surfaces facing up glow (dots on the back, as one sees them from above); band: a stripe of its own (along/across/ring), or None.
+GLOW = {
+    "bug_hurrier":   dict(spacing=.045, share=.30, seed=.11, soft=.45, top=.25, parts=[("plate", 1.0), ("arm_", .75), ("head", .55), ("leg", .30), ("", .40)], band=("along", .10)),
+    "bug_shoveller": dict(spacing=.060, share=.34, seed=.23, soft=.30, top=-.2, parts=[("arm_", 1.0), ("plate", .55), ("head", .45), ("leg", .25), ("", .30)], band=("rim", .0)),
+    "bug_bier":      dict(spacing=.050, share=.24, seed=.37, soft=.35, top=.15, parts=[("plate", 1.0), ("head", .70), ("arm_", .50), ("leg", .35), ("", .35)], band=("across", .0)),
+    "bug_beadle":    dict(spacing=.040, share=.46, seed=.41, soft=.40, top=-.2, parts=[("head", 1.0), ("feel", .9), ("plate", .45), ("leg", .25), ("", .30)], band=None),
+    "bug_censer":    dict(spacing=.050, share=.30, seed=.53, soft=1.0, top=-.2, parts=[("abd", 1.0), ("plate", .50), ("head", .40), ("leg", .25), ("", .30)], band=None),
+    "bug_porter":    dict(spacing=.042, share=.30, seed=.61, soft=.40, top=-.2, parts=[("basket", 1.0), ("plate", .45), ("head", .40), ("leg", .25), ("", .30)], band=None),
+    "bug_biter":     dict(spacing=.040, share=.34, seed=.67, soft=.40, top=.10, parts=[("jaw", 1.0), ("head", .70), ("plate", .55), ("leg", .25), ("", .30)], band=("along", .08)),
+    "bug_mason":     dict(spacing=.044, share=.32, seed=.73, soft=1.0, top=-.2, parts=[("arm_", .85), ("head", .70), ("plate", .40), ("leg", .25), ("", .45)], band=None),
+    "bug_taper":     dict(spacing=.048, share=.30, seed=.79, soft=.90, top=-.2, parts=[("abd", 1.0), ("plate", .50), ("head", .45), ("leg", .25), ("", .35)], band=("across", .0)),
+    "bug_guard":     dict(spacing=.050, share=.22, seed=.89, soft=.30, top=-.2, parts=[("head", 1.0), ("arm_", .40), ("plate", .35), ("leg", .20), ("", .25)], band=("ring", .0)),
+}
+GLOW_SPACING_MOST = .4                       # metres the y byte stands for at 1 (crowd.frag)
+
+def glow(kind, P, N, joint, shell, S):
+    """Per vertex: (weight, spacing byte, share, seed), each 0..1. P, N: blender axes (+X forward, +Z up), body size S against the Hurrier;
+    joint: main joint name per vertex; shell: 0 soft .. 1 hard shell (the texture's mask)."""
+    g = GLOW[kind]; n = len(P); w = np.zeros(n, F)
+    for i, j in enumerate(joint):
+        for pre, v in g["parts"]:
+            if j.startswith(pre): w[i] = v; break
+    w = w * (g["soft"] + (1 - g["soft"]) * np.clip(shell, 0, 1)) * ss(g["top"] - .25, g["top"] + .15, N[:, 2])
+    lo, hi = P.min(0), P.max(0); q = (P - lo) / np.maximum(hi - lo, 1e-6); band = g["band"]
+    if band:                                                   # its own stripe: one more sign of which kind it is, seen close up at night
+        how, at = band
+        if how == "along": w = w * (.35 + .65 * np.exp(-((P[:, 1] / (S * .16)) ** 2)))                                   # down the spine
+        elif how == "across": w = w * (.40 + .60 * (np.sin(q[:, 0] * np.pi * 9) * .5 + .5) ** 2)                           # in bands round the body
+        elif how == "rim": w = w * (.45 + .55 * ss(.55, .85, np.abs(q[:, 1] - .5) * 2))                                     # to the outer edges
+        elif how == "ring": c = P[:, 1:] - P[:, 1:].mean(0); r = np.linalg.norm(c, axis=1); w = w * (.30 + .70 * np.exp(-((r / max(r.max(), 1e-6) - .62) / .14) ** 2))   # a ring round the front
+    w = w * (.85 + .3 * noise(P / S * 2.0, int(g["seed"] * 100)))   # never even
+    sp = np.full(n, min(g["spacing"] * S / GLOW_SPACING_MOST, 1), F)
+    return np.stack([np.clip(w, 0, 1), sp, np.full(n, g["share"], F), np.full(n, g["seed"], F)], 1).astype(F)

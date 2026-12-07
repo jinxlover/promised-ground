@@ -148,7 +148,10 @@
  ],
  "sockets": {
   "load": "plate_3",
-  "mouth": "head"
+  "mouth": "head",
+  "grip_l": "arm_l_c",
+  "grip_r": "arm_r_c",
+  "jaw": "head"
  },
  "looks": {
   "plain": {
@@ -254,5 +257,20 @@
   0,
   0,
   0
+ ],
+ "grip_l": [
+  0.34,
+  -1.12,
+  0.12
+ ],
+ "grip_r": [
+  0.34,
+  -1.12,
+  -0.12
+ ],
+ "jaw": [
+  0.4248,
+  -0.6103,
+  0.0
  ]
 }
