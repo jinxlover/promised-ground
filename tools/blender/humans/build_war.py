@@ -408,7 +408,7 @@ def windows_of(M, room, sides_arches, floor_y, sill_of, keep=lambda nm, x, f: Tr
     """Each window of the given walls as a window of the room: a man stands 0.6 m in from the wall's inside, the sill above his floor."""
     for nm, f, L, arches in sides_arches:
         for cx, w, sill, spring, apex in arches:
-            if not keep(nm, cx, f): continue
+            if not keep(nm, cx, f) or sill_of(sill) < .1: continue   # an opening down to the floor is a doorway, not a window
             p = f @ V((cx, (sill + spring) / 2, -depth / 2)); o = f.to_3x3() @ V((0, 0, 1)); st = f @ V((cx, floor_y, -depth - .6))
             M.window(room, p, (o.x, o.z), sill_of(sill), 50, stand=(st.x, floor_y, st.z))
 

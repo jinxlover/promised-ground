@@ -43,3 +43,9 @@ None made by this track (models only). For rooms W4, Mixamo candidates in `E:/Mi
 1. Opening the windows of our buildings takes away their amber glass by day; at night the lamps inside light them. Keep the open windows, or keep glass on the buildings nobody is in?
 2. The Hive's ruin (after the war is won) is still the old split mound. Should it show the new inside broken open?
 3. The Hive has no air holes: men inside fight at its gates and from the gallery over the heart. Should it have holes to fire out of, like a Warren?
+
+## Review (wave 2 review, 7 December)
+- **Fixed: the Hive had no nurseries and no eggs.** Its ring of rooms set the gate rooms to guard rooms after picking kinds, and three of the four gate rooms were the nurseries, so the rooms file had no nursery and no eggs (the report said it had). Kinds reordered so the gate rooms are the guards': now 3 nurseries with 12 egg and young points, 6 guard rooms (4 at the gates), 3 stores, 2 larders. `hive.place` and `hive.rooms.json` built again by `hive_inside.py`.
+- **Fixed: a doorway listed as a window.** The loading doors of the ammunition works and the gun works were also written as windows with a sill of 0 (men sent to the windows could stand in the door). `windows_of` skips an opening that comes down to the floor. Both rooms files built again (the models came out the same).
+- Checked and left: Warrens' floors, holes, eggs and young on the ground floor, flags on every Warren, room counts under 32, the second Warren drawn and its ruin, budgets and sizes in `check_assets.py`, release list. The fitting hall has no gallery: one 3.5 m storey with racks, nothing to walk round.
+- Run once after the fixes: `RoomFileTests` (2 passed). Both build scripts' own place and rooms checks passed.

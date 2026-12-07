@@ -221,7 +221,7 @@ def hive_inside(k):
     for i in range(8): b = A0 + TAU * (i + .5) / 8; M.slot(heart, (math.cos(b) * (CH - 1.2), FLOOR, math.sin(b) * (CH - 1.2)), b + math.pi, "corner")
     for q, a in enumerate(heart_throats): M.door(hall[q], heart, (math.cos(a) * CH, FLOOR, math.sin(a) * CH), 3.2, 3.4, True)
     M.set_heart(heart, (0, FLOOR, 0), 3.4, 4.6, ["hive_heart", "hive_heart_hurt", "hive_heart_torn", "hive_heart_dead"])
-    kinds = ["guard", "nursery", "larder", "guard", "nursery", "store", "guard", "larder", "store", "guard", "nursery", "store"]
+    kinds = ["nursery", "guard", "larder", "store", "guard", "nursery", "larder", "guard", "store", "nursery", "guard", "store"]   # the gate rooms (1, 4, 7, 10) are the guards'
     for i, a in enumerate(outer):
         b = a + TAU / 12; am = (a + b) / 2; q = int(((am - A0) % TAU) // (TAU / 4)); kind = kinds[i]; rr = r_at(FLOOR + 2.4) - .4
         gate = any(abs(((am - g + math.pi) % TAU) - math.pi) < .05 for g in gates()); kind = "guard" if gate else kind
