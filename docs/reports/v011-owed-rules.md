@@ -32,7 +32,14 @@ Worktree `E:/Dirtside-data/wt/v011-owed-rules`, from `v011` at ddb5d13. Done. No
 - Also passed: the five WarBuildTests, `V011BugRulesTests`, `V011CrashTests` (rules), `V011SteelTests`, `B5BuildersTests.AMakeNeedsIdleWorkers...`, `V011SelectTests`, `SettingsTests`.
 
 ## Found, not fixed (not mine)
-- A building taken down or never finished in the first `ruins.fade` seconds of a war (120 s) gets a negative `RuinAt`, which `RuinAge` reads as "never fades", so its ruin stays. Small; `BattleSim.War.cs` `Wreck` (`quiet` path).
+- A building taken down or never finished in the first `ruins.fade` seconds of a war (120 s) gets a negative `RuinAt`, which `RuinAge` reads as "never fades", so its ruin stays. Small; `BattleSim.War.cs` `Wreck` (`quiet` path). **Fixed in review (below).**
 
 ## Questions for the owner
 - In `BUILD011_TRY.md`: the filled hole's look, and "Waiting for Construction Vehicle". Both have a working default.
+
+## Review (6 Dec 2026)
+Checked all six items against the code. Steel, the kit workers, the waiting words, saving of team numbers and the five WarBuildTests hold. Fixed:
+- **Split-off Engineers had a stale or no number.** Detach (`NewSquad`, `Battle/BattleSim.Detach.cs`) copied the trade but not a team number, so men split off a team showed the number of whoever last used that squad slot, or plain "Engineer team". The old window counted them as a new team. Now they get the next number from `TeamsMade`.
+- **Early quiet ruins never faded** (the builder's find). `Wreck` now gives a quiet or unfinished ruin `RuinAt = LongFaded` (far below any tick), and `RuinAge` reads only -1 as "not fallen". `BattleSim.War.cs`.
+- **A filled hole's label said "in ruins".** `BuildingNow.Closed` added last in `WarView.cs` (line in CONTRACTS); the label now says "Bug hole, filled". `View.cs` not changed by the review.
+- Checks: `V011OwedRulesTests` now 7 (new: split-off team number; early quiet ruin gone; the label's `Closed`). Each of the three failed once with its fix taken out, and passes now; `B5DetachTests` and `V011OwedTests` pass. Release build 0 errors, no warnings in the touched files.

@@ -94,7 +94,31 @@ public class V011OwedRulesTests : IDisposable
         for (var n = 0; n < 20 && !a.Ruin; n++) Call(s, "Blast", a.X + 1, a.Z, 0.1f, 0, by, -1, 0f, 0f); Assert.True(a.Ruin && !a.Shut && b.Ruin && b.Shut);
         for (var t = 0; t < 20 * 5; t++) s.Step();
         Assert.Equal(HoleClosed.Filled, Assert.NotNull(Shown(b)).Closed); Assert.Equal(HoleClosed.BlownIn, Assert.NotNull(Shown(a)).Closed);
+        Assert.Equal(HoleClosed.Filled, B(s, b.Number).Closed); Assert.Equal(HoleClosed.BlownIn, B(s, a.Number).Closed); // review: the label says "filled", not "in ruins"
         foreach (var p in s.Places) if (p.Id != a.Number && p.Id != b.Number) Assert.Equal(HoleClosed.Open, p.Closed);
         for (var t = 0; t < 20 * 8; t++) s.Step(); Assert.Null(Shown(b)); // the scar fades like any ruin, and is gone
+    }
+    /// <summary>Review: men split off an Engineers team are a new team with the next number, not a number left in the squad slot by whoever had it before.
+    /// Broken once: NewSquad not giving a number.</summary>
+    [Fact]
+    public void MenSplitOffATeamAreANewTeamWithTheNextNumber()
+    {
+        using var s = BattleSim.NewWar(7, new WarSetup(Half: 1500, Apart: 2400, Squads: 0, Bugs: 0), With(("war.start.engineers", 2), ("war.start.mortars", 0), ("war.start.howitzers", 0), ("war.steady.landed", 0), ("war.builders.kit", 0)));
+        for (var t = 0; t < 20; t++) s.Step(); var teams = Groups(s, GroupKind.Engineers); Assert.Equal([1, 2], teams.Select(g => g.Team).ToArray());
+        var men = new List<int>(); foreach (ref readonly var b in s.Bodies) if (b.Side == Side.Humans && b.Act != Act.Dead && s.GroupOf(b.Id) == teams[0].Number) men.Add(b.Id); Assert.True(men.Count >= 2, $"team 1 has {men.Count} men");
+        foreach (var id in men.Take(2)) s.Give(new Order(OrderKind.Detach, id, What: 1)); s.Give(new Order(OrderKind.Detach, -1, What: 1)); var made = new int[8]; var n = s.CopyMade(made); Assert.Equal("", s.DetachWhy); Assert.Equal(1, n); s.Step();
+        Assert.Equal(3, Assert.Single(Groups(s, GroupKind.Engineers), g => g.Number == made[0]).Team);
+    }
+
+    /// <summary>Review (found by the builder): a building taken down quietly in the war's first ruins.fade seconds is gone at once, as it is later; its RuinAt was below 0 and it never faded.
+    /// Broken once: the old RuinAt (a tick before the fade).</summary>
+    [Fact]
+    public void ABuildingTakenDownQuietlyEarlyIsGoneAtOnce()
+    {
+        using var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 0, Bugs: 0, Works: false), With(("war.ruins.fade", 120))); s.Step(); var w = Field<WarState>(s, "_w");
+        var h = (Structure)Call(s, "Place", (int)Call(s, "BuildingKind", "hospital")!, w.Planet.ShipX + 80, w.Planet.ShipZ + 80, 0f, 1f)!; h.Known = true; s.Step();
+        Assert.Contains(s.Places.ToArray(), p => p.Id == h.Number);
+        typeof(BattleSim).GetMethod("Wreck", Any, [typeof(Structure), typeof(bool)])!.Invoke(s, [h, true]); s.Step(); Assert.True(h.Ruin);
+        Assert.DoesNotContain(s.Places.ToArray(), p => p.Id == h.Number);
     }
 }

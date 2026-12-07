@@ -127,6 +127,7 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | `CommandsDraw.cs` | `Commands.HoldStrip` (static): the tutorial keeps the squad strip up | select W2, tutorial W3 |
 | `Ui.cs` | `Tile(..., cost, have)`, `Card(..., crew, reason)`, `Price(..., seconds, crew)`, `Holding`, `IconButton`, `LastHover`, `LastTile`, `HasIcon` (reached with `ui as Ui`) | icons W1, cards W3 |
 | `View.cs` | `PlaceView.Closed` and `enum HoleClosed { Open, BlownIn, Filled }`: how a bug hole closed (the window draws `bug_hole_filled` or `bug_hole_ruin`) | owed-rules |
+| `WarView.cs` | `BuildingNow.Closed` (last, default `Open`): as `PlaceView.Closed`, so the label of a filled hole says "filled" | owed-rules review |
 | `Orders.cs` | `GroupInfo.Team` (last, default 0): an Engineers team's number, given when raised, saved (`WarState.TeamsMade`) | owed-rules |
 
 **Data keys added by the waves.** `war.json` `digIn.joinNear` 6 (trenches). `hive.json` `digCut` (`depth`, `edge`, `turns`, `steps`, `under`), `burrowHeap.worn` 0 (bugrules). `interface.json` `bugWorks` (`mist`, `mistNear`, `ventGlow`, `night`; look only, no F1 line) (bugwire). First numbers changed by opening: `colonies.fieldLeast` 180000, `bugsPerOre` 0.002, `apart` 4000. `war.json` `starterKit.workers` 20 (owed-rules: the kit's own crews land too). Research `howitzer_tank` and `tanks` need `steelmaking` (owed-rules).
