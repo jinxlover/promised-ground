@@ -105,7 +105,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     {
         var places = c.Sim.Places;
         if (places.Length == 0 && (_test is not null || _count == 0 && c.Sim is StandIn)) { _test ??= TestBastion.Build(); places = _test.Value.Places; }
-        else if (_test is not null) { _test = null; _ofSim.Clear(); _sizes.Clear(); _ruinOf.Clear(); _roofOf.Clear(); _filledOf.Clear(); _twoOf.Clear(); _twoRuinOf.Clear(); _count = 0; }
+        else if (_test is not null) { _test = null; _ofSim.Clear(); _sizes.Clear(); _ruinOf.Clear(); _roofOf.Clear(); _filledOf.Clear(); _twoOf.Clear(); _twoRuinOf.Clear(); _count = 0; _cutStale = true; }
         while (_ofSim.Count < (_test?.Kinds.Length ?? c.Sim.Kinds.Count)) { var i = _ofSim.Count; var kind = _test is { } t ? Find(t.Kinds[i]) : c.Sim.Kinds[i].IsPlace ? Find(c.Sim.Kinds[i].Name) : null; _ofSim.Add(kind); var name = _test is { } t2 ? t2.Kinds[i] : c.Sim.Kinds[i].Name; var file = kind is null ? null : _fileOf.GetValueOrDefault(name);
             _sizes.Add(_test is null && kind?.Model is { } m && Stand(name) is { Across: > 0 } st && file == st.Model ? st.Across / MathF.Max(m.Max.X - m.Min.X, m.Max.Z - m.Min.Z) : 1); // a stand-in is scaled; a kind's own model is made to size
             var ruin = kind is null ? null : PlaceFiles.RuinOf(name, file, PlaceModel.Exists); _ruinOf.Add(ruin is null ? null : Load(ruin)); var roof = kind is null ? null : PlaceFiles.RoofOf(name, file, PlaceModel.Exists); _roofOf.Add(roof is null ? null : Load(roof));
@@ -136,6 +136,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
             h.OldBusy = h.Busy; h.OldFull = h.Full; h.OldPhase = h.Phase; h.Busy += (v.Busy - h.Busy) * 0.12f; h.Full += (v.Full - h.Full) * 0.4f; h.Phase += v.Built >= 1 && v.Health > 0.3f ? MathF.Max(h.Busy, k.Idle) / ISimView.TicksPerSecond : 0;
         }
         CrateFills(c); // v0.1.2 (crates W2): each crate's bays (Crowd/CrateDraw.cs)
+        CutTick(c); // v0.1.2 (cutaway W3): the enterable buildings, our men's floors in them, flags and eggs (PlacesPart.Cut.cs)
     }
 
     public void Frame(LiveContext c)
@@ -145,6 +146,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         foreach (var k in _kinds) k.Count = 0;
         _lights.Clear(); _asks.Clear(); _smoke.Clear(); _glowItems.Clear(); var look = GrownLook.Now; var night = GrownLook.Night(c.Renderer.Day?.SunHeight ?? GrownLook.HeightOf(c.Renderer.Sun.Direction), look); /* v0.1.2 (night W1, B4 critic 1): the SUN's height, never the moon's */ var items = _test?.Items ?? c.Sim.Items; if (_extrasChanged) { _extras.Clear(); }
         var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom; var roofs = 0;
+        CutFrame(c, eye); var piecesHash = 0; // v0.1.2 (cutaway W3): each enterable building's cut, eased (PlacesPart.Cut.cs)
         // v0.1.2 (night W1, B4 2): at night our lamps light what is round them, brighter as the night falls (look.day.ourLamps); never dimmed by an alarm (the owner: no alarms).
         var dayLook = (c.Sim as Dirtside.Sim.Battle.IChanging)?.Data.Look.Day; var dark = c.Renderer.Day?.Night ?? 0; var lampsLit = dark * MathF.Max(0, dayLook?.OurLamps ?? 0); _slots = Math.Clamp(dayLook?.LampSlots ?? 2, 0, FrameLighting.MaxPointLights);
         if (dark > 0.01f && dayLook is { Headlamps: > 0 }) Headlamps(c, dark * dayLook.Headlamps);
@@ -153,12 +155,13 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         {
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = Pick(v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null, v.Kind, v.Id); if (k?.Model is not { } m) continue;
             if (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } info && info.Does.IsLine()) continue; // Build 5: lines are drawn piece by piece (LinePieces), never one model in the middle
-            if (v.Health <= 0.001f && v.Built >= 1) { Ruin(c, k, m, h, v); continue; } // Build 5 (buildings-wire W4): its own ruin, fading
-            if (m.Grown) { GrownWork(c, k, m, ref h, v, eye, night, look); continue; }
+            if (v.Health <= 0.001f && v.Built >= 1) { CutFallen(v.Id); Ruin(c, k, m, h, v); continue; } // Build 5 (buildings-wire W4): its own ruin, fading
+            var cut = CutOf(v.Id, out var cutAt); if (cutAt >= 0) _cut.Items[cutAt].Foot = h.Y; // v0.1.2 (cutaway W3): cut away when close, in sight, with our men inside or picked
+            if (m.Grown) { GrownWork(c, k, m, ref h, v, eye, night, look, cut); RoomPiecesDraw(cutAt, v, new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ)), h.Seed, ref piecesHash); continue; }
             if (StandingCrate(c, ref h, v)) continue; // v0.1.2 (crates W2): an ammo crate, bay by bay (Crowd/CrateDraw.cs) // v0.1.1 (bugwire W1, W4): a bug work grows, mists and glows; no scaffold, rubble, lamps or smoke
             var busy = float.Lerp(h.OldBusy, h.Busy, c.Blend); var phase = float.Lerp(h.OldPhase, h.Phase, c.Blend); var works = v.Built >= 1 && v.Health > 0.25f ? 1f : 0f; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
             if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
-            _kindItem = new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Blend)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0) }; Add(k, _kindItem);
+            _kindItem = new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Blend)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0), Cut = cut }; Add(k, _kindItem); RoomPiecesDraw(cutAt, v, at, h.Seed, ref piecesHash);
             h.DrawnPhase = phase; var (s, co) = MathF.SinCos(v.Yaw); Vector3 World(Vector3 p) { p *= size; return at + new Vector3(p.X * co + p.Z * s, p.Y, -p.X * s + p.Z * co); }
             if (works > 0) for (var j = 0; j < m.Smokes.Count; j++) { var q = m.Smokes[j]; if (busy > 0.02f) Ask(World(q.At), q.Radius, q.Strength * busy, h.Seed + j * 0.31f, 0.9f, v.Id); }
             if (v.Built >= 1 && v.Health is > 0.02f and < 0.5f && m.Max.Y > 3 && v.Side != Side.Bugs) Ask(World((m.Min + m.Max) * 0.5f + Vector3.UnitY * m.Max.Y * 0.05f), 0.9f, 0.9f - v.Health, h.Seed + 0.77f, 1f, v.Id);
@@ -166,9 +169,10 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
                 else if (q.Always >= 0.05f && lampsLit > 0.01f && v.Side != Side.Bugs) _lights.Add((World(q.At), q.Strength * MathF.Max(q.Always, busy) * lampsLit, q.Radius, LightLamp)); // v0.1.2 (night W1): our lamps at night
             if (_extrasChanged) Extras(m, v, at);
             // Build 5 (buildings-wire W4): a roof made as its own piece (the bunker's) is on from afar and off near the camera, where the men show at their ports (interface.json bunker.roofFrom).
-            if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } bi ? bi.Height : m.Max.Y)) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0) }); roofs = roofs * 31 + v.Id + 1; }
+            if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } bi ? bi.Height : m.Max.Y)) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0), Cut = default }); roofs = roofs * 31 + v.Id + 1; }
         }
         CarriedCrates(c); // v0.1.2 (crates W2): the crates in their carriers' hands (Crowd/CrateDraw.cs)
+        PiecesSettle(piecesHash); // v0.1.2 (cutaway W3): eggs, flags and hearts redraw their kept shadows only when they change
         if (roofs != _roofs) { _roofs = roofs; foreach (var r in _roofOf) if (r is not null) r.StillChanged = true; }
         // v0.1.1 (bugwire W4): the vents' glow pieces; the kept shadows are redrawn only when they change (they come and go with the night and the works).
         var glowHash = _glowItems.Count; foreach (var g in _glowItems) { Add(_glow, g); glowHash = glowHash * 31 + (int)(g.Place.X * 8) * 7 + (int)(g.Place.Z * 8) + (int)(g.Light.X * 64) * 3; }
@@ -267,13 +271,13 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     private void Ask(Vector3 at, float radius, float strength, float seed, float soot, int place) { _asks.Add(new SmokeAsk(at, radius, strength, soot, place)); _smoke.Add(at, radius, strength, seed, soot); }
 
     /// <summary>v0.1.1 (bugwire W1, W4): a grown bug work, standing or growing: drawn by growth order, its vents breathing pale mist and, at night, a faint glow.</summary>
-    private void GrownWork(LiveContext c, KindDraw k, PlaceModel m, ref Held h, in PlaceView v, Vector3 eye, float night, GrownLook.Look look)
+    private void GrownWork(LiveContext c, KindDraw k, PlaceModel m, ref Held h, in PlaceView v, Vector3 eye, float night, GrownLook.Look look, Vector4 cut)
     {
         var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
         // review: its parts move at its idle rate, as ours do (the phase the tick keeps; it was left at 0, so a grown work's moving parts stood still)
         var phase = float.Lerp(h.OldPhase, h.Phase, c.Blend); if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
-        Add(k, GrownLook.Standing(at, v.Yaw, GrownLook.Drawn(h.Grow), v.Health, h.Seed, size, k.Idle, phase, h.DrawnPhase)); h.DrawnPhase = phase;
-        if (v.Built < 1 || v.Health <= 0.02f) return; var from = _asks.Count; GrownLook.Vents(m, at, v.Yaw, size, k.Idle, eye, night, look, h.Seed, v.Id, _asks, _glowItems);
+        var item = GrownLook.Standing(at, v.Yaw, GrownLook.Drawn(h.Grow), v.Health, h.Seed, size, k.Idle, phase, h.DrawnPhase); item.Cut = cut; Add(k, item); h.DrawnPhase = phase;
+        if (v.Built < 1 || v.Health <= 0.02f || cut.Z > 0.5f) return; /* v0.1.2 (cutaway W3): cut away, its crown and vents are gone */ var from = _asks.Count; GrownLook.Vents(m, at, v.Yaw, size, k.Idle, eye, night, look, h.Seed, v.Id, _asks, _glowItems);
         for (var i = from; i < _asks.Count; i++) _smoke.Add(_asks[i].At, _asks[i].Radius, _asks[i].Strength, h.Seed + (i - from) * 0.31f, _asks[i].Soot);
     }
 
@@ -342,7 +346,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     /// <summary>The bodies that drive: the transport (and the Sower on its chassis), the Construction Vehicle, the howitzer tank and the Ox.</summary>
     public static bool IsVehicle(string kind) => kind is "truck" or "plough" or "howitzer_tank" or "battle_tank";
 
-    public void Dispose() { if (Current == this) Current = null; _ghosts?.Dispose(); _beams?.Dispose(); _smoke.Dispose(); _pass.Dispose(); }
+    public void Dispose() { if (Current == this) Current = null; CutAway.Table = CutTable.Empty; _ghosts?.Dispose(); _beams?.Dispose(); _smoke.Dispose(); _pass.Dispose(); }
 }
 
 /// <summary>Build 5 (buildings-wire W4): which file draws a kind, its ruin and roof, and how a ruin looks as it fades. Plain rules, no graphics card: the checks (PlaceTests) call them.</summary>

@@ -9,7 +9,7 @@ using Dirtside.Scene;
 
 namespace Dirtside.Places;
 
-/// <summary>One place as the graphics card gets it (80 bytes; place_common.glsl names the fields).</summary>
+/// <summary>One place as the graphics card gets it (96 bytes; place_common.glsl names the fields, one vec4 each from location 6: keep the two the same, CutAwayTests checks).</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct PlaceInstance
 {
@@ -23,6 +23,9 @@ public struct PlaceInstance
     public Vector4 Tint;
     /// <summary>Lamps, fires, 0..1; z size (1 as built).</summary>
     public Vector4 Light;
+    /// <summary>v0.1.2 (cutaway W3, <see cref="CutAway"/>): x the cut's height in its own metres, y the dithered band, z 1 cut away; all 0 (the default): whole.
+    /// Only the camera's passes cut; the shadows keep the whole building.</summary>
+    public Vector4 Cut;
 }
 
 /// <summary>
@@ -61,6 +64,8 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
     public long ShadowVersion { get; private set; }
     /// <summary>Near level while the bounding sphere's radius is at least this many pixels; a quarter of it: the middle level.</summary>
     public float NearPixels { get; set; } = 130f;
+    /// <summary>v0.1.2 (cutaway W3): the vec4s of <see cref="PlaceInstance"/>, each one instance attribute from location 6 (place_common.glsl).</summary>
+    public static readonly int InstanceVectors = sizeof(PlaceInstance) / 16;
     public long LastTriangles { get; private set; }
     public int LastDrawn { get; private set; }
 
@@ -71,10 +76,10 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
         _set.WriteSampled(0, 0, textures.Colour, textures.Sampler, Assets.Texture.Layout); _set.WriteSampled(0, 1, textures.Detail, textures.Sampler, Assets.Texture.Layout);
         var push = new VkPushConstantRange { StageFlags = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() };
         _colourLayout = gpu.Device.CreatePipelineLayout([frame.Layout, _set.Layout], [push], null); _depthLayout = gpu.Device.CreatePipelineLayout([_set.Layout], [push], null);
-        var input = new VertexInput(2, 11).AddBinding(0, ByteSize.Of<PlaceVertex>(), VkVertexInputRate.Vertex).AddBinding(1, ByteSize.Of<PlaceInstance>(), VkVertexInputRate.Instance)
+        var input = new VertexInput(2, 6 + InstanceVectors).AddBinding(0, ByteSize.Of<PlaceVertex>(), VkVertexInputRate.Vertex).AddBinding(1, ByteSize.Of<PlaceInstance>(), VkVertexInputRate.Instance)
             .AddAttribute(0, 0, VkFormat.R32G32B32SFloat, (ByteSize)0).AddAttribute(1, 0, VkFormat.R16G16SFloat, (ByteSize)12).AddAttribute(2, 0, VkFormat.R8G8B8A8SNorm, (ByteSize)16)
             .AddAttribute(3, 0, VkFormat.R8G8B8A8SNorm, (ByteSize)20).AddAttribute(4, 0, VkFormat.R8G8B8A8UNorm, (ByteSize)24).AddAttribute(5, 0, VkFormat.R8G8B8A8UInt, (ByteSize)28);
-        for (var i = 0; i < 5; i++) input = input.AddAttribute(6 + i, 1, VkFormat.R32G32B32A32SFloat, (ByteSize)(i * 16));
+        for (var i = 0; i < InstanceVectors; i++) input = input.AddAttribute(6 + i, 1, VkFormat.R32G32B32A32SFloat, (ByteSize)(i * 16));
         // Both sides are drawn: unfinished and broken places show their insides, and closed ones hide them for almost nothing after the prepass.
         _colour = Pipelines.CreateGraphics(gpu, _colourLayout, "place.vert", "place.frag", input, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.None, GraphicsOptions.TestOnly);
         _shadow = Pipelines.CreateGraphics(gpu, _depthLayout, "place_depth.vert", "place_depth.frag", input, VkFormat.Undefined, VkFormat.D32SFloat, VkCullModeFlags.None, ShadowPass.CasterOptions);
@@ -134,7 +139,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
     {
         _instances.Flush((long)_cursor * sizeof(PlaceInstance)); if (LastDrawn == 0) return;
         commands.BindPipeline(VkPipelineBindPoint.Graphics, _colour); commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _colourLayout, 0, [_frame.Set, _set[0]], []);
-        commands.PushConstants(_colourLayout, Stages, ByteSize.Zero, new Push { ViewProj = frame.ViewProj, Misc = new Vector4(frame.Time, 0, 0, 0) });
+        commands.PushConstants(_colourLayout, Stages, ByteSize.Zero, new Push { ViewProj = frame.ViewProj, Misc = new Vector4(frame.Time, 0, 0, 1) }); // w 1: the camera's pass, cut away (cutaway W3)
         foreach (var k in _kinds) for (var l = 0; l < 3; l++) LastTriangles += Run(commands, k, l, k.First[l], k.Number[l], 0, k.Levels[l].Count);
     }
 
@@ -146,7 +151,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
     {
         if (LastDrawn == 0) return;
         commands.BindPipeline(VkPipelineBindPoint.Graphics, pipeline); commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _depthLayout, 0, [_set[0]], []);
-        commands.PushConstants(_depthLayout, Stages, ByteSize.Zero, new Push { ViewProj = frame.ViewProj, Misc = new Vector4(frame.Time, moving ? frame.ScreenWidth : 0, frame.ScreenHeight, 0) });
+        commands.PushConstants(_depthLayout, Stages, ByteSize.Zero, new Push { ViewProj = frame.ViewProj, Misc = new Vector4(frame.Time, moving ? frame.ScreenWidth : 0, frame.ScreenHeight, 1) }); // w 1: cut away (cutaway W3)
         foreach (var k in _kinds) for (var l = 0; l < 3; l++) { var level = k.Levels[l]; if (moving) Run(commands, k, l, k.First[l], k.Number[l], level.Still, level.Count - level.Still); else Run(commands, k, l, k.First[l], k.Number[l], 0, level.Still); }
     }
 

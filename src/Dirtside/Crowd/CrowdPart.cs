@@ -27,6 +27,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public ushort Burnt; public double BurnAt; public byte BurnWeapon; public bool Charred;
         /// <summary>v0.1.2 (kills W3): the slot of the bug that holds him (-1 none); the kill move or knock he (or it) is in as last seen, and seconds since it began (picture-kept).</summary>
         public int Holder; public byte MoveWas; public float MoveT;
+        /// <summary>v0.1.2 (cutaway W3): in a room of a building (BodyView.Where 6): which (its Number) and his Lift. Drawn on its floor; not drawn above its cut (Places/CutAway.cs).</summary>
+        public bool InRoom; public int RoomOf; public float RoomLift;
         /// <summary>v0.1.2 (B11): his pose last tick, and the move between stances he is playing (its clip, seconds left).</summary>
         public byte PoseWas, BetweenClip, BetweenNext; public float BetweenLeft; // BetweenNext: the clip after it plus one (0: none), for stand to prone and back
         /// <summary>Slot of what this one rides, or -1.</summary>
@@ -439,7 +441,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var turned = MathF.IEEERemainder(s.Yaw1 - s.Yaw0, MathF.Tau); s.Yaw0 = s.Yaw1 - turned; dx = (float)(s.X1 - s.X0); dz = (float)(s.Z1 - s.Z0);
         if (dead) s.DeadFor += Dt;
         if (dead) Flies(ref s, in b, info, human, k); else { s.Aloft = s.Thrown = false; s.Spin0 = s.Spin1 = s.Moved = 0; s.ThrownClip = 255; s.Extra = 0; s.Landings = 0; s.TornBy = 0; }
-        s.LastLift = b.Lift;
+        s.LastLift = b.Lift; s.InRoom = b.Where == 6 && b.Within >= 0; s.RoomOf = b.Within; s.RoomLift = b.Lift; // v0.1.2 (cutaway W3)
         s.Lost = (ushort)((dead && _goreLevel == 0 ? 0 : b.PartsLost) | (dead && !human ? Broken(_goreLevel, s.Torn, Shreds(b.Id, kind.PartNames.Length), Shed(b.Id, info, s.TornBy), s.Extra, _plates[k]) : 0)); // the men's torn pieces are the gore part's
         if (human) s.Lost = Halves(k, s.Lost); // v0.1.2 (kills W3): torn in two, his legs go with the lower half (CrowdKills.cs)
         s.Stowed = StowedFor(kind, b.Act);
@@ -548,6 +550,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             y += s.Climb;
         }
         if (human) y += FireStep(ref s, in b, y, dead, fresh);
+        if (b.Where == 6 && Dirtside.Places.CutAway.Room(b.Within, b.Lift, out var floorY, out _)) { y = floorY; up = Vector3.UnitY; } // v0.1.2 (cutaway W3): in a room, on its floor (the building's foot + Lift)
         s.Up1 = up; s.Y1 = y + b.Lift - (human ? 0.02f : 0.015f);
         if (b.Act == Act.Emerge && _kinds[s.Kind].Source.Acts.ContainsKey("Emerge") is false) s.Y1 -= info.Height * 1.1f * Math.Max(0, 1 - b.ActTime / 1.2f); // no clip for it: it simply rises out of the ground
     }
@@ -761,7 +764,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private void PlaceOne(int i, bool riders)
     {
         ref var s = ref _slots[i]; var legs = HeldView.Hands.On && s.Id == HeldView.Hands.Body && s.Act != Act.Dead;
-        if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Id == HiddenBody && !legs || HidesTorn(s.Torn, s.Act == Act.Dead, s.Carrier >= 0, _goreLevel)) { _pass.Skip(i); return; }
+        if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Id == HiddenBody && !legs || HidesTorn(s.Torn, s.Act == Act.Dead, s.Carrier >= 0, _goreLevel)
+            || s.InRoom && Dirtside.Places.CutAway.Room(s.RoomOf, s.RoomLift, out _, out var aboveCut) && aboveCut) { _pass.Skip(i); return; } // v0.1.2 (cutaway W3): above a building's cut, not drawn
         if ((s.Carrier >= 0 || s.Holder >= 0) && !riders) return; // after those they ride (v0.1.2: or the bug that holds him)
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);

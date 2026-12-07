@@ -23,6 +23,8 @@ public sealed class InterfaceData
     public Dictionary<string, string> Jobs { get; init; } = [];
     // v0.1.2 (app): the frame's time for the rules, the colour sets, the field book's words (AppLook.cs).
     public AppLook App { get; init; } = new(); public Dictionary<string, PaletteLook> Palettes { get; init; } = [];
+    // v0.1.2 (cutaway W3): seeing inside buildings (Places/CutAway.cs).
+    public CutawayLook Cutaway { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -101,6 +103,10 @@ public sealed class ResearchLook { public float SearchWide { get; init; } = 240;
 
 /// <summary>Build 5 (AE): squad signs on the map. Moving faster than JoinBelow (m/s) a sign is never joined with others.</summary>
 public sealed class SignsData { public float JoinBelow { get; init; } = 2; }
+
+/// <summary>v0.1.2 (cutaway W3, Places/CutAway.cs): a building is cut away when the camera is nearer than From metres (and it is in sight, with our men inside or picked).
+/// Ease: seconds the cut takes to move; Above: metres over a floor the cut sits; Band: metres of the dithered edge.</summary>
+public sealed class CutawayLook { public float From { get; init; } = 140; public float Ease { get; init; } = 0.3f; public float Above { get; init; } = 2.2f; public float Band { get; init; } = 0.15f; }
 
 /// <summary>Camera metres: nearer than RoofFrom a bunker is drawn cut away, further its roof shows.</summary>
 public sealed class BunkerLook { public float RoofFrom { get; init; } = 90; }

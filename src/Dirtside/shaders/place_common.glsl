@@ -28,6 +28,7 @@ layout(location = 7) in vec4 iState;   // built, health, busy, full
 layout(location = 8) in vec4 iMove;    // phase, previous phase, seed, first part
 layout(location = 9) in vec4 iTint;    // what it holds: rgb, w height of the place (m)
 layout(location = 10) in vec4 iLight;  // x its lamps (0..1), y its fires (0..1), z size (1 as built), w 0 ours, 1 grown (a bug work), 2 a vent's glow (GrownLook)
+layout(location = 11) in vec4 iCut;    // v0.1.2 (cutaway W3): x the cut's height (its own metres), y the dithered band, z 1 cut away (0: whole), w -
 
 mat3 yawMatrix(float a) { float s = sin(a), c = cos(a); return mat3(vec3(c, 0, -s), vec3(0, 1, 0), vec3(s, 0, c)); }
 
@@ -85,6 +86,16 @@ float placeNoise(vec3 p)
     return mix(mix(mix(placeHash(i), placeHash(i + vec3(1, 0, 0)), f.x), mix(placeHash(i + vec3(0, 1, 0)), placeHash(i + vec3(1, 1, 0)), f.x), f.y),
                mix(mix(placeHash(i + vec3(0, 0, 1)), placeHash(i + vec3(1, 0, 1)), f.x), mix(placeHash(i + vec3(0, 1, 1)), placeHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
+
+// v0.1.2 (cutaway W3, Places/CutAway.cs): a building cut away by a height. Above cut.x it is gone, in a thin band (cut.y) dithered on a 4x4 grid so the edge is
+// no ruled line. Only the camera's passes cut (push misc.w 1: prepass, velocity, colour); the shadow cascades (misc.w 0) keep the whole building, so the rooms stay
+// in the shade of their own upper floors. The same test in every camera pass, so the prepass and the colour agree.
+float placeDither(vec2 frag)
+{
+    const float bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+    ivec2 p = ivec2(frag) & 3; return (bayer[p.y * 4 + p.x] + 0.5) / 16.0;
+}
+bool placeCutAway(vec3 local, vec4 cut) { return pc.misc.w > 0.5 && cut.z > 0.5 && local.y > cut.x + (placeDither(gl_FragCoord.xy) - 0.5) * cut.y; }
 
 // v0.1.1 (bugwire W2): a grown bug work. Each face carries a code (PlaceVertex.Spare = growth << 3 | optional, tools/blender/bugworks/grown.py, the first
 // vertex's: Vulkan's provoking vertex). It shows by growth order up to `built` (the frame first, the life last); hurt takes growth away in reverse (the life
