@@ -33,7 +33,7 @@ public sealed class SettingsPart : IPlayPart
         // The size of this battle is what was asked for, wherever that was. The other numbers it began with are in its folder.
         var begun = State.Version; if (State[Bugs] != c.Setup.Bugs) { State.Set(Bugs, Bugs.Own); if (n.Handles.FirstOrDefault(h => h.Id == "bugs") is { } h) State.Set(h, c.Setup.Bugs / Bugs.Own); if (State[Bugs] != c.Setup.Bugs) State.Set(Bugs, c.Setup.Bugs); } if (State[Men] != c.Setup.Men) State.Set(Men, c.Setup.Men); _kept = State.Version; if (begun != _kept) Remember();
         if (c.Setup.Data is { } folder) try { foreach (var (k, v) in n.Read(folder)) _begun[k] = v; } catch (Exception e) when (e is IOException or JsonException) { } _begun[Bugs.Key] = State[Bugs]; _begun[Men.Key] = State[Men];
-        _rows = [.. n.All.Select(x => new Row(x, (x.Percent ? x.Name + " (%)" : x.Name) + x.Acts switch { Acts.New => " *", Acts.Next => " +", _ => "" }, (x.Name + "\n" + x.Means + x.Acts switch { Acts.New => "\n* New war only", Acts.Next => "\n+ On next load", _ => "\nAt once" }).Replace("\n\n", "\n"), FormatOf(x.Step * x.Shown)))]; Act();
+        _rows = [.. n.All.Select(x => new Row(x, (x.Percent ? x.Name + " (%)" : x.Name) + x.Acts switch { Acts.New => " *", Acts.Next => " +", _ => "" }, (x.Name + "\n" + x.Means + x.Acts switch { Acts.New => "\n* New game only", Acts.Next => "\n+ On next load", _ => "\nAt once" }).Replace("\n\n", "\n"), FormatOf(x.Step * x.Shown)))]; Act();
     }
 
     private BattleNumber Bugs => State.Numbers.Find("battle.bugs")!;

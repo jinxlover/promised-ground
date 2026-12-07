@@ -16,7 +16,7 @@ public sealed class InterfaceData
     public ProfileData Profile { get; init; } = new(); public GhostLook Ghost { get; init; } = new(); public InfluenceLook Influence { get; init; } = new();
     public ResearchLook Research { get; init; } = new(); public SignsData Signs { get; init; } = new();
     // v0.1.1 (C0): panning (keys W1), the tutorial box (tutorial W3), the small map (A3 note 18), tiles and cost cards (icons W1, cards W3).
-    public CameraLook Camera { get; init; } = new(); public TutorialLook Tutorial { get; init; } = new(); public SmallMapLook SmallMap { get; init; } = new(); public CardsLook Cards { get; init; } = new();
+    public CameraLook Camera { get; init; } = new(); public SmallMapLook SmallMap { get; init; } = new(); public CardsLook Cards { get; init; } = new();
     // v0.1.1 (owed-window): cargo trucks in hand.
     public TrucksLook Trucks { get; init; } = new();
 
@@ -103,9 +103,6 @@ public sealed class BunkerLook { public float RoofFrom { get; init; } = 90; }
 
 /// <summary>v0.1.1 (A3 note 20): panning with keys and the screen edge, in widths of the view a second (with Shift: Fast); PanSpeedStart: the menu's panning speed (%) at first.</summary>
 public sealed class CameraLook { public float PanWidthsPerSecond { get; init; } = 0.65f; public float PanFastWidthsPerSecond { get; init; } = 1.3f; public float PanSpeedStart { get; init; } = 60; }
-
-/// <summary>v0.1.1 (A3): LeastSeconds a step stays at least; SquadWidth: the view's width (m) when a step points at a squad; the box top middle under the resource bar: Top (points), Width.</summary>
-public sealed class TutorialLook { public float LeastSeconds { get; init; } = 3; public float SquadWidth { get; init; } = 80; public float Top { get; init; } = 34; public float Width { get; init; } = 400; public float Lower { get; init; } = 0.12f; public float Room { get; init; } = 1.6f; }
 
 /// <summary>v0.1.1 (A3 note 18): least sizes (points) of marks on the small map: the ship, our buildings, found ore; the ship's rim (linear rgba).</summary>
 public sealed class SmallMapLook { public float Ship { get; init; } = 9; public float Building { get; init; } = 3; public float Ore { get; init; } = 3; public float[] ShipRim { get; init; } = [1, 1, 1, 0.9f]; }

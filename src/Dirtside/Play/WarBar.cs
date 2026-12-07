@@ -265,7 +265,7 @@ public sealed class WarBar : IPlayPart
     private string Help(PlayContext c) => Planned(c) is not { } k ? _for == "workers" ? "Pick a line" : "Pick a building"
         : k.Does.IsLine() ? "Click where it begins, then each piece. Shift: straight. Ctrl: no snap. Right click: end"
         : "Click: place. Shift+click: place more. Right drag: turn. Right click: put back";
-    /// <summary>A name made of words, for the tutorial: "Gun truck" is "gun_truck".</summary>
+    /// <summary>A name made of words, for the smoke scripts: "Gun truck" is "gun_truck".</summary>
     public static string Key(string shown) => shown.ToLowerInvariant().Replace(' ', '_');
 
     /// <summary>Banks and trench lines still to be dug: a line on the ground, the dug part solid. The picture leaves lines out.</summary>

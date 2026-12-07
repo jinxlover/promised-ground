@@ -4,16 +4,14 @@ using Dirtside.Sim.Battle;
 
 namespace Dirtside.Play;
 
-// --play-smoke FOLDER --only panels: the tutorial from its first step to its last on the standard planet, by the player's hands; then every panel's buttons once,
-// fast time at 64x until a fight stops it, and a setting of the New war page that reaches the war and survives a save.
+// --play-smoke FOLDER --only panels: a new game from the first start; then every panel's buttons once, fast time at 64x until a fight stops it, and a setting of the
+// New Game page that reaches the war and survives a save. (v0.1.2: the tutorial is gone.)
 public sealed partial class PlaySmoke
 {
-    private Tutorial Tut => _app.Parts.OfType<Tutorial>().First();
     private IWar W => C.War!;
 
     /// <summary>Clicks the thing with this name (ui.Call), wherever it was drawn.</summary>
     private void ClickName(string name, int wait = 3) { Mouse(() => { var ok = _app.Ui.Where(name, out var p); Check(ok, $"\"{name}\" is not on the window"); return ok ? p.At + p.Size / 2 : new Vector2(5); }, wait); Button(0); }
-    private void Step(string id, int most = 1200) => Until(most, () => Tut.Now != id, $"the tutorial stayed at \"{id}\"");
     private int KindNo(string name) { foreach (var k in W.BuildingKinds) if (k.Name == name) return k.Number; return -1; }
     private BuildingNow Ship() { W.Building(W.War.Ours, out var s); return s; }
     private BuildingNow? Mine(string kind) { var all = new BuildingNow[1300]; var n = W.CopyBuildings(all); var k = KindNo(kind); for (var i = 0; i < n; i++) if (all[i].Side == Side.Humans && all[i].Kind == k && !all[i].Ruin) return all[i]; return null; }
@@ -40,47 +38,10 @@ public sealed partial class PlaySmoke
 
     private void Panels()
     {
-        // ---- The tutorial, offered on the first start.
+        // ---- The first start: the keys are asked, then a new game (v0.1.2: no tutorial).
         Do(60, () => { }); Do(1, () => Check(_app.Ui.Find(KeysPage.Arrows) is not null, "the keys weren't asked on the first start")); Picture("first_keys.png", 5); Click(KeysPage.Arrows); Do(20, () => Check(_app.Settings.KeysAsked && !_app.Settings.Wasd, "the answer wasn't kept"));
-        Do(1, () => Check(_app.Ui.Find("Play the tutorial") is not null, "the tutorial wasn't offered on the first start")); Picture("first_start.png", 5); Click("Play the tutorial");
-        Until(3000, () => _app.Battles == 2 && _app.Context?.War is not null && !_app.Menu.Open, "the tutorial's war never began"); Do(30, () => { Check(Tut.On && Tut.Now == "welcome", $"the tutorial isn't at its start: {Tut.Now}"); Console.WriteLine($"  tutorial letters: {_app.Ui.FriendlyName}"); });
-        Picture("tutorial_welcome.png", 20); ClickName("tutorial.next"); Step("welcome", 60);
-        Hold("Right", 50); Step("look", 300);
-        Mouse(() => _app.Ui.Size * 0.5f); Do(2, () => _app.Hands.Button(2, true)); Mouse(() => _app.Ui.Size * new Vector2(0.62f, 0.5f), 6); Do(2, () => _app.Hands.Button(2, false)); Step("turn", 300);
-        Mouse(() => _app.Ui.Size * 0.5f); Do(40, () => _app.Hands.Wheel(-6)); Step("zoom", 300);
-        Do(2, () => HoldsFire(false, "a squad holds fire at the tutorial's start (v011b note 6: they shoot from the start)"));
-        Picture("tutorial_select.png", 30); ClickGroup(GroupKind.Squad); Step("select", 300);
-        // A wrong click first: harmless, and the step says it again.
-        Mouse(() => new Vector2(_app.Ui.Size.X * 0.5f, 30)); Button(0); Do(10, () => Check(Tut.Now == "move", "a wrong click changed the step"));
-        ClickGroup(GroupKind.Squad); Do(2, () => { }); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 25, g.Z + 10)) : new Vector2(5), 4); Button(1); Step("move", 300);
-        ClickName("tutorial.next"); Step("kit", 60); // v0.1.1 (item 14): the starter kit stands; it is shown, then the build bar is taught with a hospital
-        ClickGroup(GroupKind.Engineers); Step("engineers", 300);
-        ClickName("order.build"); Step("bar", 120); ClickName("build.hospital"); Picture("tutorial_hospital.png", 5); PutDown(() => { var s = Ship(); return Spot("hospital", new Vector2(s.X - 70, s.Z - 50)); }); Step("hospital", 300);
-        ClickName("tutorial.next"); Step("influence", 60);
-        ClickName("time.16x"); Picture("tutorial_wait.png", 20); Step("wait", 14000); Do(2, () => Check(C.Speed <= 1, $"time stayed at {C.Speed}x when the step ended"));
-        ClickBuilding(() => Mine("ammo_works")); Picture("tutorial_works.png", 10); ClickName("recipe.rounds"); Step("recipe", 300); ClickName("tutorial.next"); Step("deconstruct", 60);
-        Do(2, () => C.Chosen = C.Chosen); ClickBuilding(() => { var s = Ship(); return s with { X = s.X + 6, Z = s.Z + 10 }; }); Step("ship", 300); Picture("tutorial_ship.png", 10);
-        // Note 25: while Rifle squad is grey for want of idle workers, the step points at Workers.
-        Do(2, () => Check(W.Makes.First(m => m.Name == "squad").Why == "" || _app.Ui.Where("make.worker", out _), "Rifle squad is grey and Workers isn't on the window"));
-        for (var k = 0; k < 3; k++) ClickName("make.worker"); Do(2, () => C.Speed = 16); Until(6000, () => W.Makes.First(m => m.Name == "squad").Why == "", "Rifle squad stayed grey"); Do(2, () => C.Speed = 1);
-        ClickName("make.squad"); Step("squad", 300);
-        // A2 2.7 (v0.1.1): the kit's supply depot, an ammo crate near the lit squad, the chain, the depot read.
-        ClickName("tutorial.next"); Step("depot", 60);
-        ClickGroup(GroupKind.Engineers); Press("B"); ClickName("build.crate"); PutDown(() => Nearest(GroupKind.Squad) is { } g ? Spot("crate", new Vector2(g.X + 8, g.Z)) : Vector2.Zero); Step("crate", 300);
-        ClickName("tutorial.next"); Step("chain", 60);
-        ClickBuilding(() => Mine("depot")); Picture("tutorial_read.png", 5); Step("read", 300); Do(2, () => C.ChosenBuilding = -1);
-        foreach (var id in (string[])["strip", "box"]) { ClickName("tutorial.next"); Step(id, 60); }
-        // The orders are practised: each step waits for its key or button; Next is not offered.
-        Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the attack step offers Next")); ClickGroup(GroupKind.Squad); Picture("tutorial_orders.png", 5); ClickName("order.attack"); var aim = Vector2.Zero; Do(2, () => { if (Nearest(GroupKind.Squad) is { } a) { aim = new(a.X + 30, a.Z - 30); See(aim, 160); } }); Do(20, () => { }); Mouse(() => Seen(aim), 4); Button(0); Step("attack", 120); /* v0.1.1: no hold */
-        ClickName("order.stop"); Step("stop", 60); ClickName("order.hold"); Step("hold", 60); ClickName("order.back"); Step("back", 60); Do(400, () => { }); /* they fall back; a player waits until they stand before he picks them again */
-        // v011b note 32: Shift's queue is a step of its own.
-        Do(2, () => _app.Hands.Key("Shift", true)); foreach (var far in (float[])[20, 35]) { Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + far, g.Z)) : new Vector2(5), 3); Button(1); } Do(2, () => _app.Hands.Key("Shift", false)); Step("queue", 120);
-        Do(2, () => Check(_app.Ui.Where("tutorial.next", out _) is false, "the ghosts step offers Next")); ClickGroup(GroupKind.Squad);
-        Do(2, () => { }); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 15, g.Z - 10)) : new Vector2(5), 3); Do(2, () => _app.Hands.Button(1, true)); for (var k = 1; k <= 6; k++) { var t = k / 6f; Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X + 15, g.Z - 10 + 20 * t)) : new Vector2(5), 3); } Picture("tutorial_ghosts.png", 2); Do(3, () => _app.Hands.Button(1, false)); Step("ghosts", 120);
-        Do(2, () => HoldsFire(false, "a squad holds fire before the hold fire step (v011b note 6)")); ClickName("formation.line"); Step("formations", 60); ClickGroup(GroupKind.Squad); Mouse(() => Nearest(GroupKind.Squad) is { } g ? Seen(new Vector2(g.X - 15, g.Z + 10)) : new Vector2(5), 3); Button(1); Step("men", 120); // v011b note 38: one man ordered alone
-        Do(2, () => _app.Hands.Key("Ctrl", true)); Press("1"); Do(2, () => _app.Hands.Key("Ctrl", false)); Step("split", 120);
-        Picture("tutorial_holdfire.png", 10); Do(30, () => HoldsFire(false, "a squad holds fire before the hold fire step")); ClickName("order.holdfire"); ClickName("order.holdfire"); Step("hold fire", 60);
-        Do(2, () => Check(_app.Ui.Where("map.hive", out _), "the goal step has no circle for the Hive on the map")); Picture("tutorial_goal.png", 10); ClickName("tutorial.next"); Do(10, () => { Check(!Tut.On && C.Deeds.Times("tutorial done") == 1, "the tutorial didn't end"); Console.WriteLine($"  the tutorial ended at {C.Time:0} s of the war"); });
+        Click("New Game"); Do(30, () => { }); Click("Begin");
+        Until(3000, () => _app.Battles == 2 && _app.Context?.War is not null && !_app.Menu.Open, "the new game never began"); Do(30, () => { });
 
         // ---- Every panel's buttons, once.
         Do(2, () => C.ChosenBuilding = -1); ClickBuilding(() => { var s = Ship(); return s with { X = s.X + 6, Z = s.Z + 10 }; });
@@ -116,8 +77,8 @@ public sealed partial class PlaySmoke
         Do(2, () => { if (C.Battle is ICheatable k && Nearest(GroupKind.Squad) is { } g) { var bug = -1; for (var i = 0; i < k.Puttable.Count; i++) if (k.Puttable[i].Side == Side.Bugs) { bug = i; break; } Console.WriteLine("  " + k.Do(new Cheat(CheatKind.Put, bug, 20, g.X + 25, g.Z))); C.Battle.Give(new Order(OrderKind.Attack, g.Number, g.X + 25, g.Z)); } });
         Until(2400, () => C.Speed == 1 && _app.Stopped != "", "fast time didn't stop when the fight began"); Do(2, () => Console.WriteLine($"  fast time stopped: {_app.Stopped}")); Picture("fast_stopped.png", 5);
 
-        // ---- A New war page setting reaches the war, and a save keeps it.
-        ToMenu(); Click("New war"); Do(30, () => { }); Mouse(() => Where("New war") + new Vector2(100, 300)); Do(30, () => _app.Hands.Wheel(-20)); Do(10, () => { });
+        // ---- A New Game page setting reaches the war, and a save keeps it.
+        ToMenu(); Click("New Game"); Do(30, () => { }); Mouse(() => Where("New Game") + new Vector2(100, 300)); Do(30, () => _app.Hands.Wheel(-20)); Do(10, () => { });
         Mouse(() => Where("Hive's link (m)") + new Vector2(360, 0)); Button(0); Do(2, () => _app.Hands.Type("1500")); Press("Enter"); Picture("newwar_sides.png", 10); Click("Begin");
         Until(3000, () => _app.Battles == 3 && _app.Context?.War is not null && !_app.Menu.Open, "the new war never began"); Do(30, () => Check(MathF.Abs(W.War.Link - 1500) < 1, $"the link is {W.War.Link} m, not 1500"));
         Do(2, () => _app.Hands.Key("Ctrl", true)); Press("S"); Do(2, () => _app.Hands.Key("Ctrl", false)); Do(240, () => { }); Press("F9");

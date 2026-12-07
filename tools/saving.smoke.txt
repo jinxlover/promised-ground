@@ -1,7 +1,9 @@
 # Saving and loading in the hidden window. Look at the pictures and at balance/saves and balance/logs in FOLDER:
 # python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke FOLDER --war --bugs 1500 --script tools/saving.smoke.txt
 wait 30
-click Play this battle
+click New Game
+wait 30
+click Begin
 wait 60
 left
 down Ctrl

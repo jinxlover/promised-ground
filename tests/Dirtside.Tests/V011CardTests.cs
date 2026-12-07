@@ -11,22 +11,6 @@ public class V011CardTests
 {
     private static string Root() { var d = new DirectoryInfo(AppContext.BaseDirectory); while (d is not null && !File.Exists(Path.Combine(d.FullName, "Dirtside.sln"))) d = d.Parent; return d!.FullName; }
 
-    /// <summary>Every build., make., recipe. and order. name the tutorial points at is still called by the build bar, the ship's panel, the ammunition works' panel and a rifle squad's panel.</summary>
-    [Fact]
-    public void The_tutorials_targets_are_still_called()
-    {
-        var wanted = Regex.Matches(File.ReadAllText(Path.Combine(Root(), "src", "Dirtside", "Play", "Tutorial.cs")), "\"((?:build|make|recipe|order|kit)\\.[a-z_]+)\"").Select(m => m.Groups[1].Value).ToHashSet();
-        Assert.Contains("make.squad", wanted); Assert.Contains("build.mine", wanted);
-        using var d = new B5PanelTests.Desk(); var p = d.Paper; var called = new HashSet<string>(); var w = d.C.War!;
-        d.Frame(keys: "B"); d.Frame(); Assert.True(d.Bar.Open); called.UnionWith(p.Called); d.Frame(keys: "Escape"); // the build bar's one list
-        d.Click(d.Man(d.Rifles.Number).Id); called.UnionWith(p.Called); d.Click(d.Man(d.Engineers.Number).Id); called.UnionWith(p.Called); // a rifle squad's command panel, an Engineer team's
-        var panels = new WarPanels(d.C); void Draw(int building) { d.C.ChosenBuilding = building; panels.Update(d.C, d.I); p.Called.Clear(); panels.Draw(d.C, p); called.UnionWith(p.Called); }
-        Draw(w.War.Ours); Assert.Contains("make.squad", p.Called); // the ship's make tiles
-        var all = new BuildingNow[1300]; var n = w.CopyBuildings(all); var kinds = w.BuildingKinds; var works = Array.FindIndex(all, 0, n, b => b.Side == Side.Humans && b.Built >= 1 && kinds[b.Kind].Name == "ammo_works");
-        Assert.True(works >= 0, "the starter kit's ammunition works"); Draw(all[works].Number); Assert.Contains("recipe.rounds", p.Called);
-        var lost = wanted.Where(x => !called.Contains(x)).ToList(); Assert.True(lost.Count == 0, "the tutorial points at names nothing calls now: " + string.Join(", ", lost));
-    }
-
     /// <summary>A stand-in window that checks every number it is given is a number.</summary>
     private sealed class Paper : IUi
     {

@@ -10,7 +10,7 @@ using Dirtside.Sim.Battle;
 namespace Dirtside.Tests;
 
 /// <summary>Build 5, track select (items 4 and 31): the command panel at the bottom right, the Build menu above it by builder, and the camera that follows a double click.
-/// Crash and break checks only: each kind draws without throwing, the grid's buttons give what their keys give, every name the tutorial points at is still drawn.
+/// Crash and break checks only: each kind draws without throwing, the grid's buttons give what their keys give.
 /// Each was seen failing once with its part broken on purpose (docs/reports/b5-select.md).</summary>
 public class B5PanelTests
 {
@@ -115,18 +115,6 @@ public class B5PanelTests
             d.Frame(press: name); d.Frame(); Assert.Equal("Move", d.Hands.HandNow); d.Frame(keys: "Escape");
         }
         d.Frame(press: "order.attack"); d.Frame(); Assert.Equal("Free", d.Hands.HandNow); // Build 5 (item 35): the Plough can't fight, so its panel has no Attack move
-    }
-
-    /// <summary>Every name the tutorial points at in the hands and the build bar (orders, formations, the build bar, what the ship makes) is still drawn.</summary>
-    [Fact]
-    public void Every_name_the_tutorial_points_at_still_exists()
-    {
-        var text = File.ReadAllText(Path.Combine(B5ContractsTests.Repo(), "src", "Dirtside", "Play", "Tutorial.cs"));
-        var names = Regex.Matches(text, "\"((?:order|formation|build|make)(?:\\.[a-z_]+)?)\"").Select(m => m.Groups[1].Value).Where(n => n is not ("order" or "build") && !n.StartsWith("make.", StringComparison.Ordinal)).ToHashSet(); // v0.1.1 (A3 note 13): "make.*" is the ship's own panel (WarPanels.cs; B5TutorialTests reads it), no longer the build menu; "build" alone is the B key's deed (K("build")), no button now // "recipe.*" is the works' own panel (WarPanels.cs), not drawn here Assert.Contains("order.attack", names); Assert.Contains("build.mine", names);
-        using var d = new Desk(); var seen = new HashSet<string>(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "B"); d.Frame(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "Escape");
-        d.Click(d.Man(d.Rifles.Number, b => b.Role == 0).Id); seen.UnionWith(d.Paper.Called);
-        d.Click(d.Man(d.Engineers.Number).Id); seen.UnionWith(d.Paper.Called); d.Frame(press: "order.build"); d.Frame(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "Escape"); // Build 5 (tutorial): it points at the Engineers' panel and their menu
-        foreach (var n in names) Assert.True(seen.Contains(n), $"the tutorial points at \"{n}\", which nothing draws now");
     }
 
     /// <summary>Item 31: the view follows what a double click chose, keeps it through zooming, and stops on a pan key, a jump, when it is gone, or on Esc.</summary>
