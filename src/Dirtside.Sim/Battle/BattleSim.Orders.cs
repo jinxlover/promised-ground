@@ -11,6 +11,7 @@ public sealed partial class BattleSim
 
     public void Give(in Told order)
     {
+        if (_w is not null && order.Kind == OrderKind.Move && float.IsFinite(order.X + order.Z) && GunMoveOrder(order)) return; // v0.1.2 (artillery W2): a battery's packed guns dragged, or a vehicle sent onto a packed gun tows it (War/BattleSim.War.Tow.cs)
         if (order.Man >= 0 && order.Group == -1 && TruckOrder(order)) return; // v0.1.1 (owed-window): one cargo truck on the player's word (War/BattleSim.War.TruckOrders.cs)
         if (order.Kind == OrderKind.Detach) { DetachOrder(order); return; } // Build 5: loose men split off (BattleSim.Detach.cs), in battles and wars alike
         if (order.Kind is OrderKind.Join or OrderKind.Part) { if (order.Group >= 0 && float.IsFinite(order.X + order.Z)) { if (_w is not null) TakeBack(order); GiveBand(order); } return; } // bands: before the war-only orders (BattleSim.Bands.cs)
@@ -119,7 +120,7 @@ public sealed partial class BattleSim
         {
             var y = _batteries[k]; float x = 0, z = 0, nerve = 0; int men = 0, full = 0, rounds = 0; var guns = 0; for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; if (t.Missing) continue; guns++; x += t.X; z += t.Z; rounds += t.Rounds; full += t.Count; for (var m = t.First; m < t.First + t.Count; m++) if (_b[m].Able) { men++; nerve += _b[m].Nerve; } }
             if (guns == 0 && _w is not null) continue; x /= guns; z /= guns; var most = guns * (y.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds);
-            into[n++] = new GroupInfo(Infantry + k, Side.Humans, y.Mortar ? GroupKind.Mortars : GroupKind.Howitzers, x, z, y.Firing ? y.Plan.Mid.X : x, y.Firing ? y.Plan.Mid.Y : z, men, full, Math.Clamp(rounds / (float)Math.Max(1, most), 0, 1), men == 0 ? 0 : Math.Clamp(nerve / men / _d.People.Nerve, 0, 1), y.Player, Doing(y, men, rounds));
+            into[n++] = new GroupInfo(Infantry + k, Side.Humans, y.Mortar ? GroupKind.Mortars : GroupKind.Howitzers, x, z, y.Firing ? y.Plan.Mid.X : x, y.Firing ? y.Plan.Mid.Y : z, men, full, Math.Clamp(rounds / (float)Math.Max(1, most), 0, 1), men == 0 ? 0 : Math.Clamp(nerve / men / _d.People.Nerve, 0, 1), y.Player, Doing(y, men, rounds)) { Packed = _w is null ? 0 : PackedOf(y) }; // v0.1.2 (artillery W2)
         }
         var told = On(CheatKind.CommandBugs); foreach (var h in _houses) { if (n == into.Length) break; if (h.Spare && h.Used == 0) continue; into[n++] = new GroupInfo(Infantry + _batteries.Length + h.I, Side.Bugs, GroupKind.Household, h.X, h.Z, told ? h.GoX : h.X, told ? h.GoZ : h.Z, h.Able, h.Spare ? h.Used : h.Count, 1, 1, h.Player, told ? Doing(h) : "?"); }
         return n;
@@ -154,7 +155,7 @@ public sealed partial class BattleSim
 
     private string Doing(Battery y, int men, int rounds)
     {
-        if (men < 2) return "Lost"; if (!y.Firing) { if (y.Player) return rounds == 0 ? _w is null ? "No shells" : NoShells(_tubes[y.First].X, _tubes[y.First].Z) : "Ready"; for (var i = y.First; i < y.First + y.Count; i++) if (_tubes[i].Busy) return "Firing"; return rounds == 0 ? "No shells" : "Looking for a target"; }
+        if (men < 2) return "Lost"; if (_w is not null && GunMoveDoing(y, rounds) is { } moving) return moving; /* v0.1.2 (artillery W2): packing up, dragged, towed, setting up, short of crew (War/BattleSim.War.Tow.cs) */ if (!y.Firing) { if (y.Player) return rounds == 0 ? _w is null ? "No shells" : NoShells(_tubes[y.First].X, _tubes[y.First].Z) : "Ready"; for (var i = y.First; i < y.First + y.Count; i++) if (_tubes[i].Busy) return "Firing"; return rounds == 0 ? "No shells" : "Looking for a target"; }
         return y.Salvo == 0 && !y.Shot ? "Laying" : y.Smoke ? "Firing smoke" : y.Salvo <= 1 && y.Land - _tick * Dt > 0 && (y.Salvo == 0 || y.Down > _tick * Dt) ? "Salvo in the air" : "Firing";
     }
 

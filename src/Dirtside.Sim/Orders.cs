@@ -96,7 +96,9 @@ public enum OrderKind : byte
     Unmark,
     /// <summary>drive W3: Group = a vehicle (its group): back up to X, Z.</summary>
     Reverse,
-    /// <summary>artillery W2: Group = a gun pit's crew: pack the gun up to be dragged or towed; set it up again where it stands; Tow: Group = a vehicle, What = the gun (its Number).</summary>
+    /// <summary>artillery W2 (War/BattleSim.War.Tow.cs): PackUp, SetUp: Group = the battery (howitzers or mortars), What = one gun's place + 1, or 0: every gun of it; pack the gun up to be
+    /// dragged or towed, or set it up again where it stands. Tow: Group = a vehicle's squad (or -1 and Man = a transport's body Id), What = the gun's place + 1, or 0: the packed gun nearest X, Z.
+    /// A Move to the battery drags its packed guns there.</summary>
     PackUp, SetUp, Tow,
     /// <summary>defences W3: Group = a spotlight (its Number): point it at X, Z; sweep between X, Z and ToX, ToZ.</summary>
     Point, Sweep,
@@ -135,7 +137,8 @@ public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers,
 /// through moves (entrench W2; HoldsFire says whether they hold their fire this moment).</summary>
 public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing, float Skill = 0, bool Officer = false, bool HoldsFire = false, float Opens = 0, bool Suspended = false, int Queued = 0,
     int Squads = 1, int Level = 0, float ToNext = 0, uint Kits = 0, byte Aide = 0, int Asleep = 0, int Team = 0,
-    bool Carrying = false, byte Stance = 0, bool HoldFire = false); // v0.1.2 (C0)
+    bool Carrying = false, byte Stance = 0, bool HoldFire = false, // v0.1.2 (C0)
+    int Packed = 0); // v0.1.2 (artillery W2): guns of a battery out of their pits (packed up, dragged, towed): a Move to the battery drags them
 
 /// <summary>How well a place hides a man: in the open, behind low cover, behind high cover.</summary>
 public enum CoverLevel : byte { Open, Low, High }

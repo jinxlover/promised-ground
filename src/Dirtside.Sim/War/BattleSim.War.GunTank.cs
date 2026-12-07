@@ -74,7 +74,7 @@ public sealed partial class BattleSim
             var q = _squads[k]; for (var n = 0; n < q.ToldN; n++)
             {
                 var s = q.Told[n]; if (s.Bodies <= best || s.Bodies < h.SnapCrowd) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < g.Least || d > g.Reach) continue;
-                if (CountNear(s.X, s.Z, h.Danger + h.First, Side.Humans) > 0) continue; best = s.Bodies; bx = s.X; bz = s.Z;
+                if (CountNear(s.X, s.Z, h.Danger + ShellSure * GunTankLoose(r, s.X, s.Z, d), Side.Humans) > 0) continue; /* v0.1.2 (B8): none of ours within the mark's edge and the burst's reach */ best = s.Bodies; bx = s.X; bz = s.Z;
             }
         }
         if (best == 0) return; r.Mission = true; r.AimX = bx; r.AimZ = bz; r.Left = 1;
@@ -88,7 +88,7 @@ public sealed partial class BattleSim
             ref var r = ref w.Rides[t]; if (!r.GunTank || r.Lift == Lift.None) continue; var i = first + t; ref var b = ref _b[i]; if (!b.Able) continue;
             if (b.VX * b.VX + b.VZ * b.VZ > 0.04f) r.StillSince = _tick; r.Cool = MathF.Max(0, r.Cool - Dt);
             var steered = Steered(i); if (!steered && !r.Mission) continue; float ax = r.AimX, az = r.AimZ; if (!float.IsFinite(ax + az)) continue;
-            float dx = ax - b.X, dz = az - b.Z; if (dx * dx + dz * dz > 1) r.TurnTo = MathF.Atan2(dx, dz); var most = g.Traverse * Dt; b.AimYaw += Math.Clamp(Angle(b.AimYaw, r.TurnTo), -most, most);
+            float dx = ax - b.X, dz = az - b.Z; if (dx * dx + dz * dz > 1) r.TurnTo = MathF.Atan2(dx, dz); var most = TankTraverse(r, g.Traverse, g.Crew) * Dt; /* v0.1.2 (B1 2.9, q4): slower short of crew */ b.AimYaw += Math.Clamp(Angle(b.AimYaw, r.TurnTo), -most, most);
             b.AimPitch = Math.Clamp(0.25f + 0.55f * MathF.Sqrt(dx * dx + dz * dz) / MathF.Max(1, g.Reach), 0, 0.8f); // shown only: the barrel rises with the range
             if (steered) continue; var why = GunTankWhy(i, ax, az);
             if (why.Length == 0) { if (FireGunTank(i, ref r, ax, az) && --r.Left <= 0) r.Mission = false; }
@@ -106,15 +106,20 @@ public sealed partial class BattleSim
         if (MathF.Abs(Angle(b.AimYaw, MathF.Atan2(dx, dz))) > 0.01745f) return TankTurning; if (r.Cool > 0) return TankLoading; return "";
     }
 
-    /// <summary>How loose its next shell at X, Z will be: the pits' blind (nobody sees the spot), first (somebody sees it), settled (a watcher saw one of its shells land there).</summary>
-    private float GunTankLoose(in Ride r, float x, float z) { var h = _d.Howitzer; if (!Watched(x, z)) return h.Blind; var same = float.IsFinite(r.LastX) && (x - r.LastX) * (x - r.LastX) + (z - r.LastZ) * (z - r.LastZ) < 30 * 30; return same && r.Ranged > 0 ? h.Settled : h.First; }
+    /// <summary>How loose its next shell at X, Z will be: the pits' blind (nobody sees the spot), first (somebody sees it), settled (a watcher saw one of its shells land there).
+    /// v0.1.2 (B8, the owner q29): plus the drift of the range it flies, metres (howitzer perKm a km).</summary>
+    private float GunTankLoose(in Ride r, float x, float z, float metres) { var h = _d.Howitzer; if (!Watched(x, z)) return Drift(h.Blind, h.PerKm, metres); var same = float.IsFinite(r.LastX) && (x - r.LastX) * (x - r.LastX) + (z - r.LastZ) * (z - r.LastZ) < 30 * 30; return Drift(same && r.Ranged > 0 ? h.Settled : h.First, h.PerKm, metres); }
+    /// <summary>v0.1.2 (B8): the howitzer tank's mark at X, Z: a circle fire.sure times its loose there; its edge holds every shell.</summary>
+    private LandMark GunTankMark(int t, float x, float z) { ref readonly var r = ref _w!.Rides[t]; ref var b = ref _b[FirstTruck + t]; var d = MathF.Sqrt((x - b.X) * (x - b.X) + (z - b.Z) * (z - b.Z)); return new LandMark(new Vector2(x, z), new Vector2(0, 1), 0, 0, ShellSure * GunTankLoose(r, x, z, d), MarkShape.Disc); }
+    /// <summary>v0.1.2 (B1 2.9, the owner q4: every crewed gun): a vehicle's turret turns at its rate by the share of its crew able (crew in data), never below guns.turnLeast of it.</summary>
+    private float TankTraverse(in Ride r, float rate, int crew) => CrewTurn(rate, (uint)r.Squad < (uint)Infantry ? _squads[r.Squad].Able : crew, crew);
 
     /// <summary>One howitzer shell from hull i at X, Z (<see cref="GunTankWhy"/> said yes): the pits' shell and flight (howitzer arc), with the pits' spread. One thread.</summary>
     private bool FireGunTank(int i, ref Ride r, float x, float z)
     {
-        ref var b = ref _b[i]; var h = _d.Howitzer; float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var loose = GunTankLoose(r, x, z); var seen = Watched(x, z);
+        ref var b = ref _b[i]; var h = _d.Howitzer; float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var loose = GunTankLoose(r, x, z, d); var seen = Watched(x, z);
         var same = float.IsFinite(r.LastX) && (x - r.LastX) * (x - r.LastX) + (z - r.LastZ) * (z - r.LastZ) < 30 * 30; r.Ranged = seen ? same ? r.Ranged + 1 : 1 : same ? r.Ranged : 0; r.LastX = x; r.LastZ = z;
-        var edge = _g.Half - 2; var lx = Math.Clamp(x + Bell(ref _dice) * loose, -edge, edge); var lz = Math.Clamp(z + Bell(ref _dice) * loose, -edge, edge);
+        var edge = _g.Half - 2; var off = Scatter(ref _dice, loose, ShellSure * loose); /* v0.1.2 (B8, q31): never outside the mark's edge */ var lx = Math.Clamp(x + off.X, -edge, edge); var lz = Math.Clamp(z + off.Y, -edge, edge);
         r.Shells--; r.Cool = _d.GunTank.Reload; var dir = Vector3.Normalize(new Vector3(dx, 0.8f * d, dz));
         _h.Add(new Happening(HappeningKind.Shot, _dice.Unit(), b.Id, -1, 3, b.X + dir.X * 3, b.Z + dir.Z * 3, 2.6f, dir, h.Calibre)); Tally.Shots++;
         Launch(Howitzer, lx, lz, MathF.Max(0.5f, h.Arc * MathF.Sqrt(d)), i); Log(b.Id, false, Side.Humans, Choice.FireForEffect, Steered(i) ? Why.Ordered : r.Left > 1 ? Why.Ordered : Why.Nearest, x, z, 1); return true;
@@ -126,7 +131,7 @@ public sealed partial class BattleSim
         ref var b = ref _b[i]; var g = _d.GunTank; ref readonly var r = ref _w!.Rides[i - FirstTruck]; float x = r.AimX, z = r.AimZ, dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz);
         if (d > g.Reach && d > 0.1f) { x = b.X + dx / d * g.Reach; z = b.Z + dz / d * g.Reach; d = g.Reach; }
         var settled = b.VX * b.VX + b.VZ * b.VZ <= 0.04f && (_tick - r.StillSince) * Dt >= g.Settle; var on = MathF.Abs(Angle(b.AimYaw, MathF.Atan2(dx, dz))) <= 0.01745f;
-        return new SteerNow(b.Id, true, "", Reload: r.Cool > 0 ? Math.Clamp(1 - r.Cool / MathF.Max(0.1f, g.Reload), 0, 1) : 0, Spread: GunTankLoose(r, x, z), HullYaw: b.Yaw, TurretYaw: b.AimYaw, TurretPitch: b.AimPitch,
+        return new SteerNow(b.Id, true, "", Reload: r.Cool > 0 ? Math.Clamp(1 - r.Cool / MathF.Max(0.1f, g.Reload), 0, 1) : 0, Spread: ShellSure * GunTankLoose(r, x, z, d), /* v0.1.2 (B8): the ring the aim view draws is the mark's edge, as on the map */ HullYaw: b.Yaw, TurretYaw: b.AimYaw, TurretPitch: b.AimPitch,
             Speed: MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ), Shells: r.Shells, Settled: settled, Least: g.Least, Reach: g.Reach, LandX: x, LandZ: z, Flight: _d.Howitzer.Arc * MathF.Sqrt(d), OnBearing: on,
             Word: why.Length == 0 ? TankReady : why);
     }
@@ -165,15 +170,15 @@ public sealed partial class BattleSim
     {
         if (fire.Kind == OrderKind.Smoke) return new FireGuess(false, TankNoSmoke, 0, 0, 0, 0, 0, 0, false, 0, 0); // GunTankOrder takes smoke and does nothing: say so before it is given
         var truck = FirstTruck + t; ref readonly var r = ref _w!.Rides[t]; ref var b = ref _b[truck]; var (x, z) = FireSpot(fire); var why = GunTankWhy(truck, x, z); var can = why.Length == 0 || ReferenceEquals(why, TankTurning) || ReferenceEquals(why, TankLoading) || ReferenceEquals(why, TankSettling) || ReferenceEquals(why, TankMoving);
-        float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var loose = GunTankLoose(r, x, z); var wait = MathF.Max(r.Cool, MathF.Max(0, _d.GunTank.Settle - (_tick - r.StillSince) * Dt)) + MathF.Abs(Angle(b.AimYaw, MathF.Atan2(dx, dz))) / MathF.Max(0.01f, _d.GunTank.Traverse);
-        var p = new FirePlan { Mid = new Vector2(x, z), Along = new Vector2(1, 0), Why = "" }; var shells = Math.Min(r.Shells, Salvos(fire.What));
-        return new FireGuess(can, can ? "" : why, wait + _d.Howitzer.Arc * MathF.Sqrt(d), loose, shells, r.Shells, Inside(p, loose * 0.5f, Side.Bugs), Inside(p, _d.Howitzer.Danger + loose, Side.Humans), Watched(x, z), 0, 0);
+        float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var loose = GunTankLoose(r, x, z, d); var wait = MathF.Max(r.Cool, MathF.Max(0, _d.GunTank.Settle - (_tick - r.StillSince) * Dt)) + MathF.Abs(Angle(b.AimYaw, MathF.Atan2(dx, dz))) / MathF.Max(0.01f, TankTraverse(r, _d.GunTank.Traverse, _d.GunTank.Crew));
+        var mark = GunTankMark(t, x, z); var shells = Math.Min(r.Shells, Salvos(fire.What));
+        return new FireGuess(can, can ? "" : why, wait + _d.Howitzer.Arc * MathF.Sqrt(d), loose, shells, r.Shells, Inside(mark, 0, Side.Bugs), Inside(mark, _d.Howitzer.Danger, Side.Humans), Watched(x, z), 0, 0, mark, _d.Howitzer.Danger);
     }
 
     /// <summary>What a howitzer tank's fire order has come to (the block is its one spot).</summary>
     private FireNow GunTankFiring(int t)
     {
         ref readonly var r = ref _w!.Rides[t]; if (!r.Mission) return default; ref var b = ref _b[FirstTruck + t]; float dx = r.AimX - b.X, dz = r.AimZ - b.Z; var flight = _d.Howitzer.Arc * MathF.Sqrt(MathF.Sqrt(dx * dx + dz * dz));
-        return new FireNow(true, false, Watched(r.AimX, r.AimZ), r.AimX, r.AimZ, r.AimX, r.AimZ, 0, r.Cool + flight, MathF.Max(0.1f, _d.GunTank.Reload + flight), r.Left == int.MaxValue ? -1 : r.Left);
+        return new FireNow(true, false, Watched(r.AimX, r.AimZ), r.AimX, r.AimZ, r.AimX, r.AimZ, 0, r.Cool + flight, MathF.Max(0.1f, _d.GunTank.Reload + flight), r.Left == int.MaxValue ? -1 : r.Left, GunTankMark(t, r.AimX, r.AimZ));
     }
 }

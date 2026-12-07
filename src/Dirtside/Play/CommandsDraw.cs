@@ -14,7 +14,7 @@ public sealed partial class Commands
         if (c.Direct != DirectView.None) return; // driving a body by hand: the commander's marks, strip and buttons are away (DirectHud.cs draws instead)
         _ui = ui.Size; var shape = _ui.X / MathF.Max(1, _ui.Y); var picture = c.Live.Aspect; _eye = c.Camera.ViewProj(picture); _share = shape > picture ? new Vector2(1, picture / shape) : new Vector2(shape / picture, 1); _n = c.Battle.CopyGroups(_g); if (c.MapOpen) { DrawStrip(c, ui); return; } Chosen_(c, ui); Fires(c, ui);
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1.5f + 5 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 1.2f - 1.4f * (_now - _sentAt) }, 4);
-        if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : _armedKind == OrderKind.Unload && !CrateStandsAt(c, m) ? Red : White, 2); // v0.1.2 (crates W2): Unload's aim red where the crate can't stand
+        if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand is Hand.Move or Hand.Armed && _armedKind == OrderKind.FireMission) MissionMarks(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : _armedKind == OrderKind.Unload && !CrateStandsAt(c, m) ? Red : White, 2); // v0.1.2 (crates W2): Unload's aim red where the crate can't stand
         DrawOrders(c, ui); DrawManQueues(ui); DrawTrucks(c, ui); Badge(c, ui); GunPosts(c, ui);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
         DrawStrip(c, ui); DrawPanel(c, ui); DrawAide(c, ui); DrawFollow(ui);
@@ -87,22 +87,42 @@ public sealed partial class Commands
     private static readonly string[] SquadNames = Enumerable.Range(1, 256).Select(n => $"Squad {n}").ToArray(), Numbers = Enumerable.Range(0, 1000).Select(n => n.ToString()).ToArray();
     private static string Num(int n) => (uint)n < 1000 ? Numbers[n] : n.ToString();
 
-    /// <summary>What is on its way: the block, and a ring that fills until it lands.</summary>
+    /// <summary>What is on its way: the mark, and a ring that fills until it lands. v0.1.2 (B8): the howitzer tank's and the Sower's too (the map showed them nothing).</summary>
     private void Fires(PlayContext c, IUi ui)
     {
         for (var i = 0; i < _n; i++)
         {
-            if (!Mine(_g[i]) || !Guns(_g[i])) continue; var f = c.Battle.Firing(_g[i].Number); if (!f.Busy) continue; var colour = f.Smoke ? White : Orange; Block(ui, f, colour with { W = 0.9f }, 2.5f, !f.Seen); var mid = new Vector2(f.X + f.ToX, f.Z + f.ToZ) / 2; var part = Math.Clamp(1 - f.Lands / f.Of, 0, 1);
+            if (!Mine(_g[i]) || !Guns(_g[i]) && !(_g[i].Kind == GroupKind.Vehicle && VehicleOf(c, _g[i].Number) is 1 or 2)) continue; var f = c.Battle.Firing(_g[i].Number); if (!f.Busy) continue; var colour = f.Smoke ? White : Orange; Mark(ui, f.Mark, colour with { W = 0.9f }, 2.5f, !f.Seen); var mid = MidOf(f); var part = Math.Clamp(1 - f.Lands / f.Of, 0, 1);
             var r = MathF.Max(3.5f, c.Camera.ViewWidthMetres / 40); ui.Ring(mid, r, colour with { W = 0.35f }, 3); ui.Ring(mid, r, colour, 5, part); ui.Word(mid, 1, Num((int)MathF.Ceiling(f.Lands)), colour, 26);
         }
-        foreach (var o in _next) { c.Battle.CopyStakes(o, _stakes, out var f); Block(ui, f, Orange with { W = 0.6f }, 2, true); ui.Word(new Vector2(f.X + f.ToX, f.Z + f.ToZ) / 2, 1, "next", Orange, 16); }
+        foreach (var o in _next) { c.Battle.CopyStakes(o, _stakes, out var f); Mark(ui, f.Mark, Orange with { W = 0.6f }, 2, true); ui.Word(MidOf(f), 1, "next", Orange, 16); }
     }
+    private static Vector2 MidOf(in FireNow f) => f.Mark.Wide + f.Mark.Deep + f.Mark.Grow > 0 ? f.Mark.Mid : new Vector2(f.X + f.ToX, f.Z + f.ToZ) / 2;
 
-    private static void Block(IUi ui, in FireNow f, Vector4 colour, float width, bool dashed)
+    // ---- v0.1.2 (artillery W2; B8 with the owner's q29-q31): the mark is where every shell lands. A click's is a circle round the patch; a drawn line keeps its long patch, rounded;
+    // the howitzer tank's is a circle; the Sower's is its oval, or the strip its salvo walks. The tag says how far from the middle they fall. Halos: the rules' own Holds.
+
+    private static readonly string[] FallsWithin = Enumerable.Range(0, 1000).Select(n => $"falls within {n} m").ToArray();
+    /// <summary>The tag's words for a mark: "falls within N m", N whole metres from its middle to its edge across (made once: no garbage each frame).</summary>
+    private static string Within(in LandMark m) { var n = (int)MathF.Ceiling(m.Shape switch { MarkShape.Oval => MathF.Max(m.Wide, m.Deep) / 2, _ => m.Wide / 2 } + m.Grow); return FallsWithin[Math.Clamp(n, 0, FallsWithin.Length - 1)]; }
+
+    /// <summary>A landing patch's edge on the ground: a circle, a rounded oblong, an oval or a rounded strip; dashed when nobody sees the place. No garbage.</summary>
+    private static void Mark(IUi ui, in LandMark m, Vector4 colour, float width, bool dashed)
     {
-        Vector2 a = new(f.X, f.Z), b = new(f.ToX, f.ToZ), along = b - a; var l = along.Length(); if (l < 0.1f) return; along /= l; var deep = new Vector2(-along.Y, along.X) * MathF.Max(1.5f, f.Deep / 2);
-        Side(a - deep, b - deep); Side(b - deep, b + deep); Side(b + deep, a + deep); Side(a + deep, a - deep);
-        void Side(Vector2 p, Vector2 q) { if (!dashed) { ui.Line(p, q, colour, width); return; } var n = Math.Max(1, (int)(Vector2.Distance(p, q) / 4)); for (var k = 0; k < n; k++) ui.Line(Vector2.Lerp(p, q, k / (float)n), Vector2.Lerp(p, q, (k + 0.55f) / n), colour, width); }
+        if (!(m.Wide + m.Deep + m.Grow > 0) || !float.IsFinite(m.Mid.X + m.Mid.Y + m.Wide + m.Deep + m.Grow)) return; var a = m.Along.LengthSquared() > 1e-8f ? Vector2.Normalize(m.Along) : new Vector2(0, 1); var u = new Vector2(-a.Y, a.X);
+        Span<Vector2> p = stackalloc Vector2[72]; var n = 0; float hw = MathF.Max(0, m.Wide / 2), hd = MathF.Max(0, m.Deep / 2), g = MathF.Max(0, m.Grow);
+        switch (m.Shape)
+        {
+            case MarkShape.Disc: { var r = MathF.Max(0.8f, hw + g); for (var k = 0; k < 64; k++) { var t = k * MathF.Tau / 64; p[n++] = m.Mid + u * (MathF.Cos(t) * r) + a * (MathF.Sin(t) * r); } break; }
+            case MarkShape.Oval: for (var k = 0; k < 64; k++) { var t = k * MathF.Tau / 64; p[n++] = m.Mid + u * (MathF.Cos(t) * MathF.Max(1, hw)) + a * (MathF.Sin(t) * MathF.Max(1, hd)); } break;
+            default: // a rounded oblong: Block, or Walk (a strip as wide as Wide round a line Deep long)
+            {
+                if (m.Shape == MarkShape.Walk) { g += hw; hw = 0; } g = MathF.Max(g, 0.8f);
+                for (var c = 0; c < 4; c++) { float sx = c is 0 or 3 ? 1 : -1, sy = c < 2 ? 1 : -1; var at = m.Mid + u * (sx * hw) + a * (sy * hd); for (var k = 0; k <= 16; k++) { var t = (c * 90 + k * 90 / 16f) * MathF.PI / 180; p[n++] = at + u * (MathF.Cos(t) * g) + a * (MathF.Sin(t) * g); } }
+                break;
+            }
+        }
+        for (var k = 0; k < n; k++) { if (dashed && (k & 1) == 1) continue; ui.Line(p[k], p[(k + 1) % n], colour, width); }
     }
 
     private void Aiming(PlayContext c, IUi ui)
@@ -110,14 +130,31 @@ public sealed partial class Commands
         var up = MathF.Max(1, c.Camera.ViewWidthMetres / 75); // the lines of the tag stay apart from far away
         foreach (var o in _fires)
         {
-            var g = c.Battle.Guess(o); var n = c.Battle.CopyStakes(o, _stakes, out var f); var bad = !g.Can; var colour = bad ? Grey : _smoke ? White : Orange; Block(ui, f, colour, 2.5f, !g.Seen); var mid = new Vector2(f.X + f.ToX, f.Z + f.ToZ) / 2;
-            for (var k = 0; k < n; k++) { ui.Ring(_stakes[k], MathF.Max(0.8f, g.Spread * 0.25f), colour with { W = 0.35f }, 1.2f); ui.Line(_stakes[k] - new Vector2(0.7f, 0), _stakes[k] + new Vector2(0.7f, 0), colour, 2); ui.Line(_stakes[k] - new Vector2(0, 0.7f), _stakes[k] + new Vector2(0, 0.7f), colour, 2); }
+            var g = c.Battle.Guess(o); var n = c.Battle.CopyStakes(o, _stakes, out var f); var bad = !g.Can; var colour = bad ? Grey : _smoke ? White : Orange; Mark(ui, g.Mark, colour, 2.5f, !g.Seen); var mid = MidOf(f);
+            for (var k = 0; k < n; k++) { ui.Line(_stakes[k] - new Vector2(0.7f, 0), _stakes[k] + new Vector2(0.7f, 0), colour, 2); ui.Line(_stakes[k] - new Vector2(0, 0.7f), _stakes[k] + new Vector2(0, 0.7f), colour, 2); } // where each gun aims; the mark says where they fall
             if (bad) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; }
-            ui.Word(mid, 5 * up, _smoke ? $"{g.Seconds:0} s | {g.Shells} smoke shells of {g.Left}" : $"{(Later(c, o) ? "next" : $"{g.Seconds:0} s")} | {g.Shells} shells of {g.Left} | {g.Enemies} enemies seen there", White, 16); if (!g.Seen && !_smoke) ui.Word(mid, 2.5f, "Nobody can see it: the shells will fall wide", White, 15);
-            if (g.Ours <= 0 || _smoke) continue; ui.Word(mid, 8 * up, $"OURS INSIDE: {g.Ours}", Red, 17); var reach = g.Spread + (_g[Find(o.Group)].Kind == GroupKind.Mortars ? 8 : 14); var along = Vector2.Normalize(new Vector2(f.ToX - f.X, f.ToZ - f.Z) + new Vector2(0, 1e-4f));
-            foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var v = new Vector2((float)b.X, (float)b.Z) - mid; if (MathF.Abs(Vector2.Dot(v, along)) < g.Wide / 2 + reach && MathF.Abs(v.X * along.Y - v.Y * along.X) < g.Deep / 2 + reach) Halo(c, ui, b, 0.7f, Red, 2); }
+            ui.Word(mid, 5 * up, _smoke ? $"{g.Seconds:0} s | {g.Shells} smoke shells of {g.Left} | {Within(g.Mark)}" : $"{(Later(c, o) ? "next" : $"{g.Seconds:0} s")} | {g.Shells} shells of {g.Left} | {g.Enemies} enemies seen there | {Within(g.Mark)}", White, 16); if (!g.Seen && !_smoke) ui.Word(mid, 2.5f, "Nobody can see it: the shells will fall wide", White, 15);
+            if (g.Ours <= 0 || _smoke) continue; ui.Word(mid, 8 * up, $"OURS INSIDE: {g.Ours}", Red, 17); Ours(c, ui, g);
             if (_hand == Hand.Sure) { ui.Ring(mid, 6, Red with { W = 0.25f }, 3); ui.Ring(mid, 6, Red, 4, Math.Clamp(_held / HoldSeconds, 0, 1)); }
         }
+    }
+
+    /// <summary>A red halo at the feet of each of ours the mark (grown by the burst's reach) holds: the rules' own count, so the two never disagree.</summary>
+    private void Ours(PlayContext c, IUi ui, in FireGuess g) { foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || b.Act == Act.Dead) continue; if (g.Mark.Holds(new Vector2((float)b.X, (float)b.Z), g.Danger)) Halo(c, ui, b, 0.7f, Red, 2); } }
+
+    /// <summary>The Fire mission hand (howitzer tanks and Sowers in hand): each one's mark at the cursor, or along the line being drawn, with its tag; red halos on ours inside.</summary>
+    private void MissionMarks(PlayContext c, IUi ui)
+    {
+        if (_at is not { } to) return; var from = _hand == Hand.Armed && _holdAt is { } h && Vector2.Distance(_press, _mouse) >= DragPixels ? h : to; var up = MathF.Max(1, c.Camera.ViewWidthMetres / 75); var any = false;
+        for (var i = 0; i < _n; i++)
+        {
+            if (!_chosen.Contains(_g[i].Number) || _g[i].Kind != GroupKind.Vehicle) continue; var kind = VehicleOf(c, _g[i].Number); if (kind is not (1 or 2)) continue; any = true;
+            var o = kind == 2 ? new Order(OrderKind.Fire, _g[i].Number, from.X, from.Y, to.X, to.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, from.X, from.Y, to.X, to.Y);
+            var g = c.Battle.Guess(o); var colour = g.Can ? Orange : Grey; Mark(ui, g.Mark, colour, 2.5f, !g.Seen); var mid = g.Mark.Wide + g.Mark.Deep + g.Mark.Grow > 0 ? g.Mark.Mid : (from + to) / 2;
+            if (!g.Can) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; } ui.Word(mid, 5 * up, Within(g.Mark), White, 16);
+            if (g.Ours > 0) { ui.Word(mid, 8 * up, "OURS INSIDE", Red, 17); Ours(c, ui, g); }
+        }
+        if (!any) ui.Ring(to, 2, White, 2);
     }
 
     // ---- the strip ---- (points, like the mouse). Build 3, item 10: the living only, one row of small cards, hidden until the mouse nears the bottom (a faint tab says how many),

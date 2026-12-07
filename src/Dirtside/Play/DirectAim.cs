@@ -42,7 +42,7 @@ public static class DirectAim
         var along = new Vector2(MathF.Sin(now.TurretYaw), MathF.Cos(now.TurretYaw)); ui.Line(tank, tank + along * MathF.Max(20, MathF.Min(far, now.Reach > 0 ? now.Reach : far)), Barrel, 1.5f);
         if (land != default && float.IsFinite(land.X + land.Y))
         {
-            ui.Ring(land, MathF.Max(1.5f, now.Spread), Land, 2.5f); ui.Ring(land, 0.8f, Land, 2);
+            ui.Ring(land, MathF.Max(1.5f, now.Spread), Land, 2.5f); ui.Ring(land, 0.8f, Land, 2); // v0.1.2 (B8): Spread is the mark's edge (fire.sure of the drift at that range): every shell lands inside, the same circle the map shows
             if (ui is Ui u && u.Project is { } project) // the display arc, projected point by point
             {
                 Vector2 was = default; var had = false;
@@ -56,7 +56,7 @@ public static class DirectAim
         // By the cursor: distance, seconds of flight, shells; red when it can't.
         var d = cursor is { } c ? Vector2.Distance(tank, c) : far; var bad = !Ready(now) || cursor is { } cc && (Vector2.Distance(tank, cc) < now.Least || Vector2.Distance(tank, cc) > now.Reach);
         var colour = bad ? Red : Fine; ui.TextAt(mouse + new Vector2(18, 10), words.Line(d, now.Flight, now.Shells), colour, 15);
-        ui.TextAt(mouse + new Vector2(18, 28), now.Word.Length == 0 ? "Ready" : now.Word, colour, 15);
+        ui.TextAt(mouse + new Vector2(18, 28), now.Word.Length == 0 ? "Ready" : now.Word, colour, 15); ui.TextAt(mouse + new Vector2(18, 46), words.Within(now.Spread), colour, 15);
     }
 
     /// <summary>Build 5 (item 20): the Sower's aim view. The rings for least and reach, the rack's line, the landing OVAL at the laid point (long along the flight: SpreadLong by
@@ -87,7 +87,7 @@ public static class DirectAim
         }
         var d = cursor is { } c ? Vector2.Distance(truck, c) : far; var bad = now.Word is not ("" or "Ready") || now.Rockets <= 0 || cursor is { } cc && (Vector2.Distance(truck, cc) < now.Least || Vector2.Distance(truck, cc) > now.Reach);
         var ink = bad ? Red : Fine; ui.TextAt(mouse + new Vector2(18, 10), words.Rockets(d, now.Flight, now.Rockets), ink, 15);
-        ui.TextAt(mouse + new Vector2(18, 28), now.Word.Length == 0 ? "Ready" : now.Word, ink, 15); if (oursNear) ui.TextAt(mouse + new Vector2(18, 46), "Our own people are near where it falls", Red, 14);
+        ui.TextAt(mouse + new Vector2(18, 28), now.Word.Length == 0 ? "Ready" : now.Word, ink, 15); ui.TextAt(mouse + new Vector2(18, oursNear ? 64 : 46), words.Within(MathF.Max(now.SpreadLong, now.SpreadWide)), ink, 15); if (oursNear) ui.TextAt(mouse + new Vector2(18, 46), "Our own people are near where it falls", Red, 14);
     }
 
     /// <summary>An oval on the ground round <paramref name="mid"/>, its long half-axis <paramref name="along"/> metres along <paramref name="way"/> (a unit direction), the other across it.</summary>
@@ -106,7 +106,9 @@ public static class DirectAim
     /// <summary>The words by the cursor, made only when a shown number changes, so a steady aim costs nothing each frame.</summary>
     public sealed class Words
     {
-        private int _m = -1, _s = -1, _n = -1, _rm = -1, _rs = -1, _rn = -1; private string _line = "", _rockets = "";
+        private int _m = -1, _s = -1, _n = -1, _rm = -1, _rs = -1, _rn = -1, _wm = -1; private string _line = "", _rockets = "", _within = "";
+        /// <summary>v0.1.2 (B8): "falls within N m": whole metres from the aim to the mark's edge.</summary>
+        public string Within(float metres) { var m = float.IsFinite(metres) ? (int)MathF.Ceiling(MathF.Max(0, metres)) : 0; if (m == _wm) return _within; _wm = m; return _within = string.Create(CultureInfo.InvariantCulture, $"falls within {m} m"); }
         /// <summary>Build 5: the Sower's line: metres, seconds of flight, rockets left.</summary>
         public string Rockets(float metres, float seconds, int rockets)
         {

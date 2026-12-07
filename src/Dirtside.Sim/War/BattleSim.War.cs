@@ -220,6 +220,7 @@ public sealed partial class BattleSim
     /// <summary>A pit gets its gun and its crew: the first place of that kind nobody has.</summary>
     private void SetGun(Structure s)
     {
+        if (SetUpGun(s)) return; // v0.1.2 (artillery W2): a packed gun set up again keeps its own crew and shells (BattleSim.War.Tow.cs)
         var mortar = KindOf(s).Mortar > 0; var k = Array.FindIndex(_tubes, t => t.Mortar == mortar && t.Missing && Empty(t.First, t.Count)); if (k < 0) { s.Why = "No room for more guns"; return; } var t = _tubes[k]; t.Missing = false; t.X = s.X; t.Z = s.Z; t.Yaw = s.Yaw; t.Rounds = t.Left = t.Ranged = 0; t.Busy = false; t.Error = -1; s.Tube = k; var q = _squads[Infantry + k]; q.Used = q.Count; q.X = s.X; q.Z = s.Z;
         for (var m = 0; m < q.Count; m++) { var a = m * 1.7f; q.PostX[m] = s.X + 1.2f + (mortar ? 0.8f : 1.8f) * MathF.Cos(a); q.PostZ[m] = s.Z + (mortar ? 1.1f : 2.4f) * MathF.Sin(a); q.PostNode[m] = -1; _b[q.First + m] = Person(NewId(q.First + m), q.I, m, Role.Crew, 1); Stand(ref _b[q.First + m], q.PostX[m], q.PostZ[m], -1); SetPost(q.First + m); }
         if (k < _places.Length) { ref var p = ref _places[k]; p.X = t.X; p.Z = t.Z; p.Yaw = t.Yaw; p.Full = 0; p.Version++; }

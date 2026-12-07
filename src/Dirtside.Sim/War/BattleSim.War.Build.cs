@@ -53,6 +53,7 @@ public sealed partial class BattleSim
             case OrderKind.Deconstruct: DeconstructOrder(o); break; // Build 5: smart Deconstruct (BattleSim.War.Deconstruct.cs)
             case OrderKind.Repair: RepairOrder(o); break; // Build 5: Engineers repair a vehicle (BattleSim.War.Jobs.cs)
             case OrderKind.FireMission: { if ((uint)o.Group < (uint)Infantry && _squads[o.Group] is { Trade: Trade.Armed } q) SowerOrder(q, o); break; } // Build 5: the Sower's fire mission (BattleSim.War.Armed.cs)
+            case OrderKind.PackUp or OrderKind.SetUp or OrderKind.Tow: GunMoveOrder(o); break; // v0.1.2 (artillery W2): gun pits move (BattleSim.War.Tow.cs)
             case OrderKind.Mend: MendOrder(o); break; // Build 5: assigned (the hammer, CommandsIntent.cs): the anchor moves there (place-rules' MendOrder covers the sower branch's inline Mend)
         }
     }

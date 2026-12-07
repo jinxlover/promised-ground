@@ -27,8 +27,12 @@ public sealed partial class BattleData
     public sealed record LabourCarryData(int Ore = 10, int IronOre = 10, int Coal = 10, int Food = 10, int Iron = 10, int Copper = 10, int Steel = 5, int Cartridges = 1, int Shells = 4, int Rockets = 2,
         int HowitzerTeam = 4, int MortarTeam = 1, float LiftSeconds = 1.0f, float SetSeconds = 1.0f, float FeedSeconds = 1.4f, float PileJoin = 6, int PilesMost = 60);
 
-    /// <summary>artillery W2 (B13 q51): a gun turns at Turn (rad/s) with a full crew, never slower than TurnLeast of that with fewer.</summary>
-    public sealed record GunsData(float Turn = 0.8f, float TurnLeast = 0.25f);
+    /// <summary>artillery W2 (B1 2.9, board q4): a gun turns at Turn (rad/s) with a full crew, never slower than TurnLeast of that with fewer (vehicle turrets: their own rate by the same
+    /// share). Gun pits move (B13 gap 14, board q44; War/BattleSim.War.Tow.cs): PackSeconds to pack one up, SetSeconds to set it up again; its crew drag it at DragPace (m/s), at least
+    /// DragLeast of them at the trail, packed guns dragged together DragApart m apart; a vehicle of a kind in TowBy tows it, its hitch HitchGap m behind its body, hooked on within HitchReach m,
+    /// the gun Trail m behind the hitch; Pick: how near (m) a click must be to a packed gun to tow it; TowWait: seconds a vehicle sent to tow may stand still elsewhere before the gun is let go.</summary>
+    public sealed record GunsData(float Turn = 0.8f, float TurnLeast = 0.25f, float PackSeconds = 40, float SetSeconds = 60, float DragPace = 0.35f, int DragLeast = 2, float DragApart = 12,
+        float HitchGap = 1.2f, float HitchReach = 5, float Trail = 2.6f, float Pick = 8, string[]? TowBy = null, float TowWait = 6);
 
     /// <summary>defences W3 (B10 7, EXEC012 0): at full night our men see Sight of their day sight and the land is lit Land of day; MostLit: lit circles counted; FireLights: fires light this times
     /// their size; Flash: a shot lights for this many seconds; Bold: bugs press this much harder in the dark; RangedSight: the Glue and Flame bugs see this times as far at night.</summary>
