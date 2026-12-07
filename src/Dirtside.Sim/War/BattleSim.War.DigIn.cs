@@ -76,7 +76,7 @@ public sealed partial class BattleSim
         if (_w is null || TrenchKind() < 0) return; FoxArrays(); var g = q.I; Forget(g); var men = Living(q); if (men == 0) return;
         if (men >= 2 && q.Trade == Trade.Soldiers && EngineerOf(q) < 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Truck >= 0 || q.Enter >= 0) return; // board q22
         var room = _d.DigIn.Most - CountFox(); if (room <= 0) return;
-        var walking = q.Order is Order.Reinforce or Order.Counter or Order.FallBack; if (walking) { Halt(q); q.Player = true; } // walking: they stop and dig where they are
+        var walking = q.Order != Order.Hold; if (walking) { Halt(q); q.Player = true; } // walking (or on the commander's watch): they stop and dig where they are
         FrameHere(q, walking);
         Span<Vector2> a = stackalloc Vector2[FoxMost], b = stackalloc Vector2[FoxMost]; var n = Math.Min(PlanTrench(q, men, a, b, out _), room); if (n == 0) return;
         var kind = TrenchKind(); var (mx, mz) = PostMiddle(q); var mid = new Vector2(mx, mz); var put = 0;

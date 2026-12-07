@@ -107,4 +107,15 @@ public class V012TrenchTests
         Of(a).Built = 1; for (var i = 0; i < 40 && e.Site != b2; i++) s.Step(); Assert.Equal(b2, e.Site);
         Of(b2).Built = 1; for (var i = 0; i < 40 && e.Site != c; i++) s.Step(); Assert.Equal(c, e.Site); Assert.Equal(0, e.QueueN);
     }
+
+    /// <summary>The data: war.json digIn and tactics.json poses.pace load, and each number has its settings line (no fault names them); the old automatic keys are gone.</summary>
+    [Fact]
+    public void TheDataAndItsSettingsLines()
+    {
+        var d = BattleData.Load(); Assert.Equal(38, d.DigIn.ManMetre); Assert.Equal(2, d.DigIn.Foxhole); Assert.NotNull(d.Poses.Pace); Assert.True(d.Poses.Pace!.Crouch is > 0 and < 1 && d.Poses.Pace.Prone is > 0 and < 1);
+        var n = BattleNumbers.Own(3000, 300); var mine = n.Faults.Where(f => f.Contains("digIn") || f.Contains("poses")).ToList(); Assert.True(mine.Count == 0, string.Join("; ", mine));
+        foreach (var key in new[] { "war.digIn.manMetre", "war.digIn.ringSide", "war.digIn.joinTurn", "war.digIn.joinNear", "war.digIn.most", "war.digIn.foxhole", "tactics.poses.pace.crouch", "tactics.poses.pace.prone" })
+            Assert.True(n.All.Any(x => x.Key == key), $"no settings line for {key}");
+        Assert.DoesNotContain(n.All, x => x.Key is "war.digIn.perFoxhole" or "war.digIn.joinAfter" or "war.digIn.after" or "war.digIn.deepen");
+    }
 }
