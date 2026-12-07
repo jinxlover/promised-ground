@@ -22,6 +22,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public int Id; public long Seen; public ushort Kind; public Act Act; public bool Fresh, Hold, Drawn, Torn, High, Shown; public byte Clip, OldClip, Look, Seat; public ushort Lost; public Cargo Load;
         /// <summary>Build 4 (critic 3.5): Lost is wounds and gore (what Sag, Shreds and Fallen read); Stowed is put away (the rifle while digging or carrying a tube). The picture hides both; a stowed rifle is never a wound.</summary>
         public ushort Stowed;
+        /// <summary>v0.1.2 (B11): his pose last tick, and the move between stances he is playing (its clip, seconds left).</summary>
+        public byte PoseWas, BetweenClip; public float BetweenLeft;
         /// <summary>Slot of what this one rides, or -1.</summary>
         public int Carrier;
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
@@ -411,18 +413,31 @@ public sealed unsafe partial class CrowdPart : ILivePart
         else if (dead && s.ThrownClip != 255) play = new CrowdKind.Play(s.ThrownClip, 0, true); // Build 4: thrown by a blast, he plays the baked fall that matches the way he flew
         else if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : (int)(Hash(b.Id, 4) * plays.Length) % plays.Length];
         if (!dead && pose < 0 && HeldView.Hands.On && b.Id == HeldView.Hands.Body && HeldView.Hands.Slide > 0 && _slideClip[s.Kind] >= 0) play = new CrowdKind.Play((byte)_slideClip[s.Kind], 0, true); // Build 5 (gaps): he slides, feet first
+        // v0.1.2 (B11, looks only): a crouched man walks crouched (Walk is the upright walk); kneeling or prone he fires and reloads in his stance;
+        // when the rules change his stance he plays the move between once (stand to kneel, kneel to stand, down to prone, up from prone).
+        var between = false;
+        if (human && !dead)
+        {
+            if (pose < 0 && act == Act.Walk && b.Pose == BodyPose.Crouch && kind.CrouchWalk is { } crouched) play = crouched;
+            if (kept && act is Act.Fire or Act.Reload && b.Pose is BodyPose.Crouch or BodyPose.Prone && (b.Pose == BodyPose.Crouch ? act == Act.Fire ? kind.KneelFire : kind.KneelReload : act == Act.Fire ? kind.ProneFire : kind.ProneReload) is { } low) { play = low; pose = -1; }
+            if (kept && !fresh && b.Pose != (BodyPose)s.PoseWas && IdleTable.Between((BodyPose)s.PoseWas, b.Pose) is var way and >= 0 && kind.Between[way] >= 0) { s.BetweenClip = (byte)kind.Between[way]; s.BetweenLeft = kind.Clips[kind.Between[way]].Length; }
+            if (!kept) s.BetweenLeft = 0;
+            if (s.BetweenLeft > 0) { play = new CrowdKind.Play(s.BetweenClip, 0, true); pose = -1; between = true; s.BetweenLeft -= Dt; }
+        }
+        s.PoseWas = (byte)b.Pose;
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
-        if (play.Speed > 0 && Math.Abs(s.Pace) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
+        if (play.Speed > 0 && Math.Abs(s.Pace) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = human && b.Pose == BodyPose.Crouch && kind.Poses is { } still ? still[(int)IdlePose.Crouch] : kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
         ref readonly var clip = ref kind.Clips[play.Clip]; var length = Math.Max(clip.Length, 1e-3f); s.T0 = s.T1; s.Old0 = s.Old1; s.Mix0 = s.Mix1;
-        var again = pose < 0 && play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * Dt;
+        var again = !between && pose < 0 && play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * Dt;
         if (fresh || play.Clip != s.Clip || again)
         {
             var wasWalk = s.Speed > 0; var wasLength = fresh ? 1 : Math.Max(kind.Clips[s.Clip].Length, 1e-3f); s.OldClip = s.Clip; s.Old0 = s.T0; s.Mix0 = fresh ? 0 : 1;
-            s.T0 = pose >= 0 ? pose == (int)IdlePose.Crouch ? (0.2f + 0.3f * Hash(b.Id, 17)) * length : clip.Loops ? Hash(b.Id, 5) * length : 0 : play.Speed > 0 ? wasWalk && !fresh ? (s.T0 / wasLength - MathF.Floor(s.T0 / wasLength)) * length : Hash(b.Id, 5) * length : clip.Loops ? Hash(b.Id, 5) * length : Math.Max(0, b.ActTime - Dt); s.Clip = play.Clip; s.Hold = play.Hold;
+            s.T0 = between ? 0 : pose >= 0 ? pose == (int)IdlePose.Crouch ? (0.2f + 0.3f * Hash(b.Id, 17)) * length : clip.Loops ? Hash(b.Id, 5) * length : 0 : play.Speed > 0 ? wasWalk && !fresh ? (s.T0 / wasLength - MathF.Floor(s.T0 / wasLength)) * length : Hash(b.Id, 5) * length : clip.Loops ? Hash(b.Id, 5) * length : Math.Max(0, b.ActTime - Dt); s.Clip = play.Clip; s.Hold = play.Hold;
         }
         s.Speed = play.Speed; s.Old1 = s.Old0 + Dt * 0.6f; s.Mix1 = Math.Max(0, s.Mix0 - Dt / Math.Min(0.45f, 0.10f + 0.06f * info.Height));
         if (play.Speed > 0) { var rate = (Math.Abs(s.Pace) + spin) / (play.Speed * s.Size); s.T1 = s.T0 + Math.Min(rate, 2.4f) * Dt * MathF.Sign(pace == 0 ? 1 : pace); if (Math.Abs(s.T0) > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
         else if (pose >= 0) { s.T1 = pose == (int)IdlePose.Crouch ? s.T0 : s.T0 + Dt; if (s.Hold) { s.T0 = MathF.Min(s.T0, length); s.T1 = MathF.Min(s.T1, length); } else if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
+        else if (between) s.T1 = MathF.Min(s.T0 + Dt, length);
         else if (clip.Loops) { s.T1 = s.T0 + Dt; if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
         else s.T1 = plays.Length == 0 ? 0 : Math.Max(b.ActTime, s.T0);
         if (b.Act == Act.Dig && _digClip[k] == play.Clip && s.Shown && s.T1 > s.T0) Stroke(ref s, length);
@@ -431,7 +446,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>Build 4 (critic 3.5): what a body has put away now: what its kind always has (the worker's rifle place), and the rifle while he digs (the shovel is in his hands).
     /// Never a wound: it is kept apart from Lost, which is what Sag, Shreds and Fallen read.</summary>
-    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act == Act.Dig && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0));
+    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act is Act.Dig or Act.Work or Act.Lift or Act.Carry or Act.Wounded or Act.Emerge && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); // v0.1.2 (B11): his hands are busy in those Mixamo moves (treating, lifting, carrying, lying hurt, climbing out)
 
     /// <summary>A digger whose stroke passed the drive or the throw this tick, near enough to the camera: a stroke for the dirt puffs, where his blade is then (work.json).</summary>
     private void Stroke(ref Slot s, float length)

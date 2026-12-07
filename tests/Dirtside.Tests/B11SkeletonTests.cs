@@ -84,7 +84,7 @@ public class B11SkeletonTests(ITestOutputHelper output)
             foreach (var extra in IdleTable.ExtraClips.Concat(ThrownClips.Names))
             {
                 // a file that is there must load (the loader skips a broken one without a word); a soldier must have every one (the worker never slides)
-                var there = File.Exists(Path.Combine(anim, $"{name}_{extra}.wlanim")) || File.Exists(Path.Combine(anim, $"{extra}.wlanim"));
+                var there = File.Exists(Path.Combine(anim, $"{name}_{extra}.wlanim")) || !IdleTable.OwnOnly.Contains(extra) && File.Exists(Path.Combine(anim, $"{extra}.wlanim"));   // step 2: some extras come only from his own files
                 if (there || name.StartsWith("soldier_", StringComparison.Ordinal))
                     Assert.True(src.Extra.ContainsKey(extra), $"{name}: the extra clip '{extra}' did not load (the loader skips it without a word)");
             }

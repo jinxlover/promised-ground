@@ -6,19 +6,35 @@
    "clip": "idle"
   },
   "Walk": {
-   "clip": "run",
-   "speed": 2.607
+   "clip": "walk",
+   "speed": 1.403
   },
   "Run": {
    "clip": "run",
-   "speed": 2.607
+   "speed": 3.53
   },
   "Crawl": {
    "clip": "prone_crawl",
-   "speed": 0.296
+   "speed": 0.236
   },
   "TakeCover": {
    "clip": "cover"
+  },
+  "Strike": {
+   "clip": "strike"
+  },
+  "Work": {
+   "clip": "work"
+  },
+  "Lift": {
+   "clip": "lift"
+  },
+  "Carry": {
+   "clip": "carry",
+   "speed": 0.839
+  },
+  "Feed": {
+   "clip": "feed"
   },
   "Emerge": {
    "clip": "emerge"
@@ -35,9 +51,6 @@
    "others": [
     "die_face"
    ]
-  },
-  "Work": {
-   "clip": "work"
   },
   "Dig": {
    "clip": "dig"

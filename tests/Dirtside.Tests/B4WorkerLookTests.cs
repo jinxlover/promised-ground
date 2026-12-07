@@ -33,7 +33,7 @@ public class B4WorkerLookTests
     [Fact]
     public void A_stowed_rifle_is_never_a_wound()
     {
-        var kind = Load("soldier_rifle"); Assert.Equal(1 << kind.RifleBit, CrowdPart.StowedFor(kind, Act.Dig)); Assert.Equal(0, CrowdPart.StowedFor(kind, Act.Idle)); Assert.Equal(0, CrowdPart.StowedFor(kind, Act.Work));
+        var kind = Load("soldier_rifle"); Assert.Equal(1 << kind.RifleBit, CrowdPart.StowedFor(kind, Act.Dig)); Assert.Equal(0, CrowdPart.StowedFor(kind, Act.Idle)); Assert.Equal(0, CrowdPart.StowedFor(kind, Act.Aim)); Assert.Equal(1 << kind.RifleBit, CrowdPart.StowedFor(kind, Act.Work)); // v0.1.2 (B11): Work is a Mixamo move with both hands busy
         var sag = typeof(CrowdPart).GetMethod("Sag", BindingFlags.NonPublic | BindingFlags.Static)!; Assert.Equal(System.Numerics.Vector3.Zero, (System.Numerics.Vector3)sag.Invoke(null, [kind, (ushort)(1 << kind.RifleBit)])!);
     }
 
