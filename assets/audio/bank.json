@@ -2854,5 +2854,933 @@
     "Recorded": true,
     "Loop": true,
     "Seconds": 16.0
+  },
+  {
+    "Group": "laser_rifle_pick",
+    "File": "laser_rifle_pick__0.wav",
+    "Source": "laser rifle, blue: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.857
+  },
+  {
+    "Group": "laser_rifle_pick",
+    "File": "laser_rifle_pick__1.wav",
+    "Source": "laser rifle, blue: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.8295
+  },
+  {
+    "Group": "laser_rifle_pick",
+    "File": "laser_rifle_pick__2.wav",
+    "Source": "laser rifle, blue: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.868
+  },
+  {
+    "Group": "laser_rifle_pick",
+    "File": "laser_rifle_pick__3.wav",
+    "Source": "laser rifle, blue: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.8626
+  },
+  {
+    "Group": "laser_rifle_pick",
+    "File": "laser_rifle_pick__4.wav",
+    "Source": "laser rifle, blue: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.8305
+  },
+  {
+    "Group": "laser_rifle_pick",
+    "File": "laser_rifle_pick__5.wav",
+    "Source": "laser rifle, blue: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.8791
+  },
+  {
+    "Group": "laser_rifle_far_pick",
+    "File": "laser_rifle_far_pick__0.wav",
+    "Source": "laser rifle, blue, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.3879
+  },
+  {
+    "Group": "laser_rifle_far_pick",
+    "File": "laser_rifle_far_pick__1.wav",
+    "Source": "laser rifle, blue, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.3932
+  },
+  {
+    "Group": "laser_rifle_far_pick",
+    "File": "laser_rifle_far_pick__2.wav",
+    "Source": "laser rifle, blue, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.3919
+  },
+  {
+    "Group": "laser_gun_pick",
+    "File": "laser_gun_pick__0.wav",
+    "Source": "laser machine gun, red: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7664
+  },
+  {
+    "Group": "laser_gun_pick",
+    "File": "laser_gun_pick__1.wav",
+    "Source": "laser machine gun, red: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7592
+  },
+  {
+    "Group": "laser_gun_pick",
+    "File": "laser_gun_pick__2.wav",
+    "Source": "laser machine gun, red: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7678
+  },
+  {
+    "Group": "laser_gun_pick",
+    "File": "laser_gun_pick__3.wav",
+    "Source": "laser machine gun, red: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7666
+  },
+  {
+    "Group": "laser_gun_pick",
+    "File": "laser_gun_pick__4.wav",
+    "Source": "laser machine gun, red: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.761
+  },
+  {
+    "Group": "laser_gun_pick",
+    "File": "laser_gun_pick__5.wav",
+    "Source": "laser machine gun, red: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7713
+  },
+  {
+    "Group": "laser_gun_far_pick",
+    "File": "laser_gun_far_pick__0.wav",
+    "Source": "laser machine gun, red, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4448
+  },
+  {
+    "Group": "laser_gun_far_pick",
+    "File": "laser_gun_far_pick__1.wav",
+    "Source": "laser machine gun, red, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.436
+  },
+  {
+    "Group": "laser_gun_far_pick",
+    "File": "laser_gun_far_pick__2.wav",
+    "Source": "laser machine gun, red, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4305
+  },
+  {
+    "Group": "laser_marksman_pick",
+    "File": "laser_marksman_pick__0.wav",
+    "Source": "marksman's laser, green: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4311
+  },
+  {
+    "Group": "laser_marksman_pick",
+    "File": "laser_marksman_pick__1.wav",
+    "Source": "marksman's laser, green: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.6321
+  },
+  {
+    "Group": "laser_marksman_pick",
+    "File": "laser_marksman_pick__2.wav",
+    "Source": "marksman's laser, green: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4566
+  },
+  {
+    "Group": "laser_marksman_pick",
+    "File": "laser_marksman_pick__3.wav",
+    "Source": "marksman's laser, green: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.535
+  },
+  {
+    "Group": "laser_marksman_pick",
+    "File": "laser_marksman_pick__4.wav",
+    "Source": "marksman's laser, green: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.5574
+  },
+  {
+    "Group": "laser_marksman_far_pick",
+    "File": "laser_marksman_far_pick__0.wav",
+    "Source": "marksman's laser, green, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4464
+  },
+  {
+    "Group": "laser_marksman_far_pick",
+    "File": "laser_marksman_far_pick__1.wav",
+    "Source": "marksman's laser, green, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.5085
+  },
+  {
+    "Group": "laser_marksman_far_pick",
+    "File": "laser_marksman_far_pick__2.wav",
+    "Source": "marksman's laser, green, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.5055
+  },
+  {
+    "Group": "laser_short_pick",
+    "File": "laser_short_pick__0.wav",
+    "Source": "laser short gun, green: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.8799
+  },
+  {
+    "Group": "laser_short_pick",
+    "File": "laser_short_pick__1.wav",
+    "Source": "laser short gun, green: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.8556
+  },
+  {
+    "Group": "laser_short_pick",
+    "File": "laser_short_pick__2.wav",
+    "Source": "laser short gun, green: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.8842
+  },
+  {
+    "Group": "laser_short_pick",
+    "File": "laser_short_pick__3.wav",
+    "Source": "laser short gun, green: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.9104
+  },
+  {
+    "Group": "laser_short_pick",
+    "File": "laser_short_pick__4.wav",
+    "Source": "laser short gun, green: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.923
+  },
+  {
+    "Group": "laser_short_far_pick",
+    "File": "laser_short_far_pick__0.wav",
+    "Source": "laser short gun, green, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4019
+  },
+  {
+    "Group": "laser_short_far_pick",
+    "File": "laser_short_far_pick__1.wav",
+    "Source": "laser short gun, green, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.449
+  },
+  {
+    "Group": "laser_short_far_pick",
+    "File": "laser_short_far_pick__2.wav",
+    "Source": "laser short gun, green, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: Arisaka/E_18P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Tikka/W_24P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4034
+  },
+  {
+    "Group": "laser_pistol_pick",
+    "File": "laser_pistol_pick__0.wav",
+    "Source": "laser pistol, blue: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: 1911/A_34P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Walther PPQ/X_31P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.718
+  },
+  {
+    "Group": "laser_pistol_pick",
+    "File": "laser_pistol_pick__1.wav",
+    "Source": "laser pistol, blue: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: 1911/A_34P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Walther PPQ/X_31P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6954
+  },
+  {
+    "Group": "laser_pistol_pick",
+    "File": "laser_pistol_pick__2.wav",
+    "Source": "laser pistol, blue: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: 1911/A_34P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Walther PPQ/X_31P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7561
+  },
+  {
+    "Group": "laser_pistol_pick",
+    "File": "laser_pistol_pick__3.wav",
+    "Source": "laser pistol, blue: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: 1911/A_34P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Walther PPQ/X_31P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6956
+  },
+  {
+    "Group": "laser_pistol_pick",
+    "File": "laser_pistol_pick__4.wav",
+    "Source": "laser pistol, blue: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: 1911/A_34P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Walther PPQ/X_31P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6741
+  },
+  {
+    "Group": "laser_pistol_far_pick",
+    "File": "laser_pistol_far_pick__0.wav",
+    "Source": "laser pistol, blue, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: 1911/A_34P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Walther PPQ/X_31P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.3737
+  },
+  {
+    "Group": "laser_pistol_far_pick",
+    "File": "laser_pistol_far_pick__1.wav",
+    "Source": "laser pistol, blue, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: 1911/A_34P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Walther PPQ/X_31P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.364
+  },
+  {
+    "Group": "laser_pistol_far_pick",
+    "File": "laser_pistol_far_pick__2.wav",
+    "Source": "laser pistol, blue, far: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: 1911/A_34P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Walther PPQ/X_31P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.3762
+  },
+  {
+    "Group": "bolt_hit_flesh_pick",
+    "File": "bolt_hit_flesh_pick__0.wav",
+    "Source": "bolt hitting flesh: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 207142 \"MudSquelch.wav\" by ahill86 (CC0, https://freesound.org/people/ahill86/sounds/207142/); Freesound 234782 \"Steam/hiss\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/234782/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6083
+  },
+  {
+    "Group": "bolt_hit_flesh_pick",
+    "File": "bolt_hit_flesh_pick__1.wav",
+    "Source": "bolt hitting flesh: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 207142 \"MudSquelch.wav\" by ahill86 (CC0, https://freesound.org/people/ahill86/sounds/207142/); Freesound 234782 \"Steam/hiss\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/234782/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6211
+  },
+  {
+    "Group": "bolt_hit_flesh_pick",
+    "File": "bolt_hit_flesh_pick__2.wav",
+    "Source": "bolt hitting flesh: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 207142 \"MudSquelch.wav\" by ahill86 (CC0, https://freesound.org/people/ahill86/sounds/207142/); Freesound 234782 \"Steam/hiss\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/234782/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5946
+  },
+  {
+    "Group": "bolt_hit_flesh_pick",
+    "File": "bolt_hit_flesh_pick__3.wav",
+    "Source": "bolt hitting flesh: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 207142 \"MudSquelch.wav\" by ahill86 (CC0, https://freesound.org/people/ahill86/sounds/207142/); Freesound 234782 \"Steam/hiss\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/234782/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6218
+  },
+  {
+    "Group": "bolt_hit_flesh_pick",
+    "File": "bolt_hit_flesh_pick__4.wav",
+    "Source": "bolt hitting flesh: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 207142 \"MudSquelch.wav\" by ahill86 (CC0, https://freesound.org/people/ahill86/sounds/207142/); Freesound 234782 \"Steam/hiss\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/234782/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6136
+  },
+  {
+    "Group": "bolt_hit_flesh_pick",
+    "File": "bolt_hit_flesh_pick__5.wav",
+    "Source": "bolt hitting flesh: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 207142 \"MudSquelch.wav\" by ahill86 (CC0, https://freesound.org/people/ahill86/sounds/207142/); Freesound 234782 \"Steam/hiss\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/234782/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6094
+  },
+  {
+    "Group": "bolt_hit_iron_pick",
+    "File": "bolt_hit_iron_pick__0.wav",
+    "Source": "bolt hitting iron: synthesis and processing by tools/audio/forge_v012.py; layered with Kenney Sci-fi Sounds: impactMetal_001.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_002.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_003.ogg (CC0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5507
+  },
+  {
+    "Group": "bolt_hit_iron_pick",
+    "File": "bolt_hit_iron_pick__1.wav",
+    "Source": "bolt hitting iron: synthesis and processing by tools/audio/forge_v012.py; layered with Kenney Sci-fi Sounds: impactMetal_001.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_002.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_003.ogg (CC0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5349
+  },
+  {
+    "Group": "bolt_hit_iron_pick",
+    "File": "bolt_hit_iron_pick__2.wav",
+    "Source": "bolt hitting iron: synthesis and processing by tools/audio/forge_v012.py; layered with Kenney Sci-fi Sounds: impactMetal_001.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_002.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_003.ogg (CC0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5626
+  },
+  {
+    "Group": "bolt_hit_iron_pick",
+    "File": "bolt_hit_iron_pick__3.wav",
+    "Source": "bolt hitting iron: synthesis and processing by tools/audio/forge_v012.py; layered with Kenney Sci-fi Sounds: impactMetal_001.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_002.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_003.ogg (CC0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5649
+  },
+  {
+    "Group": "bolt_hit_iron_pick",
+    "File": "bolt_hit_iron_pick__4.wav",
+    "Source": "bolt hitting iron: synthesis and processing by tools/audio/forge_v012.py; layered with Kenney Sci-fi Sounds: impactMetal_001.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_002.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_003.ogg (CC0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5518
+  },
+  {
+    "Group": "bolt_hit_iron_pick",
+    "File": "bolt_hit_iron_pick__5.wav",
+    "Source": "bolt hitting iron: synthesis and processing by tools/audio/forge_v012.py; layered with Kenney Sci-fi Sounds: impactMetal_001.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_002.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_003.ogg (CC0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5788
+  },
+  {
+    "Group": "bolt_hit_ground_pick",
+    "File": "bolt_hit_ground_pick__0.wav",
+    "Source": "bolt hitting the ground: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 271130 \"Pouring Gravel.mp3\" by sassyde (CC0, https://freesound.org/people/sassyde/sounds/271130/); Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/); Freesound 707536 \"Shovel in dirt (calm).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707536/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6371
+  },
+  {
+    "Group": "bolt_hit_ground_pick",
+    "File": "bolt_hit_ground_pick__1.wav",
+    "Source": "bolt hitting the ground: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 271130 \"Pouring Gravel.mp3\" by sassyde (CC0, https://freesound.org/people/sassyde/sounds/271130/); Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/); Freesound 707536 \"Shovel in dirt (calm).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707536/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5942
+  },
+  {
+    "Group": "bolt_hit_ground_pick",
+    "File": "bolt_hit_ground_pick__2.wav",
+    "Source": "bolt hitting the ground: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 271130 \"Pouring Gravel.mp3\" by sassyde (CC0, https://freesound.org/people/sassyde/sounds/271130/); Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/); Freesound 707536 \"Shovel in dirt (calm).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707536/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6315
+  },
+  {
+    "Group": "bolt_hit_ground_pick",
+    "File": "bolt_hit_ground_pick__3.wav",
+    "Source": "bolt hitting the ground: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 271130 \"Pouring Gravel.mp3\" by sassyde (CC0, https://freesound.org/people/sassyde/sounds/271130/); Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/); Freesound 707536 \"Shovel in dirt (calm).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707536/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6154
+  },
+  {
+    "Group": "bolt_hit_ground_pick",
+    "File": "bolt_hit_ground_pick__4.wav",
+    "Source": "bolt hitting the ground: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 271130 \"Pouring Gravel.mp3\" by sassyde (CC0, https://freesound.org/people/sassyde/sounds/271130/); Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/); Freesound 707536 \"Shovel in dirt (calm).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707536/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5603
+  },
+  {
+    "Group": "bolt_hit_ground_pick",
+    "File": "bolt_hit_ground_pick__5.wav",
+    "Source": "bolt hitting the ground: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 271130 \"Pouring Gravel.mp3\" by sassyde (CC0, https://freesound.org/people/sassyde/sounds/271130/); Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/); Freesound 707536 \"Shovel in dirt (calm).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707536/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6371
+  },
+  {
+    "Group": "bolt_pass_pick",
+    "File": "bolt_pass_pick__0.wav",
+    "Source": "bolt passing close: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: AR-15/D_24P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.4561
+  },
+  {
+    "Group": "bolt_pass_pick",
+    "File": "bolt_pass_pick__1.wav",
+    "Source": "bolt passing close: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: AR-15/D_24P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.4654
+  },
+  {
+    "Group": "bolt_pass_pick",
+    "File": "bolt_pass_pick__2.wav",
+    "Source": "bolt passing close: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: AR-15/D_24P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.4543
+  },
+  {
+    "Group": "bolt_pass_pick",
+    "File": "bolt_pass_pick__3.wav",
+    "Source": "bolt passing close: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: AR-15/D_24P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.447
+  },
+  {
+    "Group": "bolt_pass_pick",
+    "File": "bolt_pass_pick__4.wav",
+    "Source": "bolt passing close: synthesis and processing by tools/audio/forge_v012.py; layered with Free Firearm Sound Library: AR-15/D_24P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Marlin 336/I_17P.wav (first milliseconds, high-passed); Free Firearm Sound Library: Mosin Nagant/M_26P.wav (first milliseconds, high-passed); Free Firearm Sound Library: SKS/U_19P.wav (first milliseconds, high-passed)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.4539
+  },
+  {
+    "Group": "cartridge_out_pick",
+    "File": "cartridge_out_pick__0.wav",
+    "Source": "spent cartridge thrown out: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 477846 \"short-gas-leak.wav\" by Astounded (CC0, https://freesound.org/people/Astounded/sounds/477846/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.493
+  },
+  {
+    "Group": "cartridge_out_pick",
+    "File": "cartridge_out_pick__1.wav",
+    "Source": "spent cartridge thrown out: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 477846 \"short-gas-leak.wav\" by Astounded (CC0, https://freesound.org/people/Astounded/sounds/477846/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.4061
+  },
+  {
+    "Group": "cartridge_out_pick",
+    "File": "cartridge_out_pick__2.wav",
+    "Source": "spent cartridge thrown out: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 477846 \"short-gas-leak.wav\" by Astounded (CC0, https://freesound.org/people/Astounded/sounds/477846/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.431
+  },
+  {
+    "Group": "cartridge_out_pick",
+    "File": "cartridge_out_pick__3.wav",
+    "Source": "spent cartridge thrown out: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 477846 \"short-gas-leak.wav\" by Astounded (CC0, https://freesound.org/people/Astounded/sounds/477846/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.4126
+  },
+  {
+    "Group": "cartridge_out_pick",
+    "File": "cartridge_out_pick__4.wav",
+    "Source": "spent cartridge thrown out: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 477846 \"short-gas-leak.wav\" by Astounded (CC0, https://freesound.org/people/Astounded/sounds/477846/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.4255
+  },
+  {
+    "Group": "cartridge_in_pick",
+    "File": "cartridge_in_pick__0.wav",
+    "Source": "fresh cartridge seated: synthesis and processing by tools/audio/forge_v012.py only",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.8973
+  },
+  {
+    "Group": "cartridge_in_pick",
+    "File": "cartridge_in_pick__1.wav",
+    "Source": "fresh cartridge seated: synthesis and processing by tools/audio/forge_v012.py only",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.8604
+  },
+  {
+    "Group": "cartridge_in_pick",
+    "File": "cartridge_in_pick__2.wav",
+    "Source": "fresh cartridge seated: synthesis and processing by tools/audio/forge_v012.py only",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.8971
+  },
+  {
+    "Group": "cartridge_in_pick",
+    "File": "cartridge_in_pick__3.wav",
+    "Source": "fresh cartridge seated: synthesis and processing by tools/audio/forge_v012.py only",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.9084
+  },
+  {
+    "Group": "cartridge_in_pick",
+    "File": "cartridge_in_pick__4.wav",
+    "Source": "fresh cartridge seated: synthesis and processing by tools/audio/forge_v012.py only",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 0.8799
+  },
+  {
+    "Group": "sleeve_cool_pick",
+    "File": "sleeve_cool_pick__0.wav",
+    "Source": "barrel sleeve cooling: synthesis and processing by tools/audio/forge_v012.py only",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.593
+  },
+  {
+    "Group": "sleeve_cool_pick",
+    "File": "sleeve_cool_pick__1.wav",
+    "Source": "barrel sleeve cooling: synthesis and processing by tools/audio/forge_v012.py only",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.4915
+  },
+  {
+    "Group": "sleeve_cool_pick",
+    "File": "sleeve_cool_pick__2.wav",
+    "Source": "barrel sleeve cooling: synthesis and processing by tools/audio/forge_v012.py only",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.3457
+  },
+  {
+    "Group": "sleeve_cool_pick",
+    "File": "sleeve_cool_pick__3.wav",
+    "Source": "barrel sleeve cooling: synthesis and processing by tools/audio/forge_v012.py only",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.2689
+  },
+  {
+    "Group": "kill_tear_pick",
+    "File": "kill_tear_pick__0.wav",
+    "Source": "kill move, tearing: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 188384 \"Slime attack or movement\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/188384/); Freesound 207142 \"MudSquelch.wav\" by ahill86 (CC0, https://freesound.org/people/ahill86/sounds/207142/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.9998
+  },
+  {
+    "Group": "kill_tear_pick",
+    "File": "kill_tear_pick__1.wav",
+    "Source": "kill move, tearing: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 188384 \"Slime attack or movement\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/188384/); Freesound 207142 \"MudSquelch.wav\" by ahill86 (CC0, https://freesound.org/people/ahill86/sounds/207142/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0397
+  },
+  {
+    "Group": "kill_tear_pick",
+    "File": "kill_tear_pick__2.wav",
+    "Source": "kill move, tearing: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 188384 \"Slime attack or movement\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/188384/); Freesound 207142 \"MudSquelch.wav\" by ahill86 (CC0, https://freesound.org/people/ahill86/sounds/207142/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.9801
+  },
+  {
+    "Group": "kill_tear_pick",
+    "File": "kill_tear_pick__3.wav",
+    "Source": "kill move, tearing: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 188384 \"Slime attack or movement\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/188384/); Freesound 207142 \"MudSquelch.wav\" by ahill86 (CC0, https://freesound.org/people/ahill86/sounds/207142/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0887
+  },
+  {
+    "Group": "kill_tear_pick",
+    "File": "kill_tear_pick__4.wav",
+    "Source": "kill move, tearing: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 188384 \"Slime attack or movement\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/188384/); Freesound 207142 \"MudSquelch.wav\" by ahill86 (CC0, https://freesound.org/people/ahill86/sounds/207142/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.9557
+  },
+  {
+    "Group": "kill_tear_pick",
+    "File": "kill_tear_pick__5.wav",
+    "Source": "kill move, tearing: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 188384 \"Slime attack or movement\" by wubitog (CC0, https://freesound.org/people/wubitog/sounds/188384/); Freesound 207142 \"MudSquelch.wav\" by ahill86 (CC0, https://freesound.org/people/ahill86/sounds/207142/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.1229
+  },
+  {
+    "Group": "kill_crunch_pick",
+    "File": "kill_crunch_pick__0.wav",
+    "Source": "kill move, crunching: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 192146 \"Bone Crunch Fast.wav\" by BrassKnucklesFilms (CC0, https://freesound.org/people/BrassKnucklesFilms/sounds/192146/); Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.705
+  },
+  {
+    "Group": "kill_crunch_pick",
+    "File": "kill_crunch_pick__1.wav",
+    "Source": "kill move, crunching: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 192146 \"Bone Crunch Fast.wav\" by BrassKnucklesFilms (CC0, https://freesound.org/people/BrassKnucklesFilms/sounds/192146/); Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6367
+  },
+  {
+    "Group": "kill_crunch_pick",
+    "File": "kill_crunch_pick__2.wav",
+    "Source": "kill move, crunching: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 192146 \"Bone Crunch Fast.wav\" by BrassKnucklesFilms (CC0, https://freesound.org/people/BrassKnucklesFilms/sounds/192146/); Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7361
+  },
+  {
+    "Group": "kill_crunch_pick",
+    "File": "kill_crunch_pick__3.wav",
+    "Source": "kill move, crunching: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 192146 \"Bone Crunch Fast.wav\" by BrassKnucklesFilms (CC0, https://freesound.org/people/BrassKnucklesFilms/sounds/192146/); Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7496
+  },
+  {
+    "Group": "kill_crunch_pick",
+    "File": "kill_crunch_pick__4.wav",
+    "Source": "kill move, crunching: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 192146 \"Bone Crunch Fast.wav\" by BrassKnucklesFilms (CC0, https://freesound.org/people/BrassKnucklesFilms/sounds/192146/); Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7715
+  },
+  {
+    "Group": "kill_crunch_pick",
+    "File": "kill_crunch_pick__5.wav",
+    "Source": "kill move, crunching: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 192146 \"Bone Crunch Fast.wav\" by BrassKnucklesFilms (CC0, https://freesound.org/people/BrassKnucklesFilms/sounds/192146/); Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/); Freesound 626405 \"Heavy, wet impact.wav\" by puppetmaster685719 (CC0, https://freesound.org/people/puppetmaster685719/sounds/626405/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7563
+  },
+  {
+    "Group": "vehicle_engine_pick",
+    "File": "vehicle_engine_pick__0.wav",
+    "Source": "engine under load (loop): synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 165199 \"Construction_Bulldozer_Diesel.wav\" by Rincewind87 (CC0, https://freesound.org/people/Rincewind87/sounds/165199/); Freesound 405086 \"truck large diesel or military tank APC armored personnel carrier accelerate big rev and pull away (Saravena, Colombia 2016).flac\" by kyles (CC0, https://freesound.org/people/kyles/sounds/405086/); Freesound 406885 \"truck diesel start idle nearby and pull away slow Gaza 2016.wav\" by kyles (CC0, https://freesound.org/people/kyles/sounds/406885/)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "vehicle_engine_pick",
+    "File": "vehicle_engine_pick__1.wav",
+    "Source": "engine under load (loop): synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 165199 \"Construction_Bulldozer_Diesel.wav\" by Rincewind87 (CC0, https://freesound.org/people/Rincewind87/sounds/165199/); Freesound 405086 \"truck large diesel or military tank APC armored personnel carrier accelerate big rev and pull away (Saravena, Colombia 2016).flac\" by kyles (CC0, https://freesound.org/people/kyles/sounds/405086/); Freesound 406885 \"truck diesel start idle nearby and pull away slow Gaza 2016.wav\" by kyles (CC0, https://freesound.org/people/kyles/sounds/406885/)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "vehicle_engine_pick",
+    "File": "vehicle_engine_pick__2.wav",
+    "Source": "engine under load (loop): synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 165199 \"Construction_Bulldozer_Diesel.wav\" by Rincewind87 (CC0, https://freesound.org/people/Rincewind87/sounds/165199/); Freesound 405086 \"truck large diesel or military tank APC armored personnel carrier accelerate big rev and pull away (Saravena, Colombia 2016).flac\" by kyles (CC0, https://freesound.org/people/kyles/sounds/405086/); Freesound 406885 \"truck diesel start idle nearby and pull away slow Gaza 2016.wav\" by kyles (CC0, https://freesound.org/people/kyles/sounds/406885/)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "vehicle_tracks_pick",
+    "File": "vehicle_tracks_pick__0.wav",
+    "Source": "tracks (loop): synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 329800 \"t26_moving_01.wav\" by greatmganga (CC0, https://freesound.org/people/greatmganga/sounds/329800/); Freesound 88422 \"construction equipment tracked.wav\" by cognito perceptu (CC0, https://freesound.org/people/cognito%20perceptu/sounds/88422/)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "vehicle_tracks_pick",
+    "File": "vehicle_tracks_pick__1.wav",
+    "Source": "tracks (loop): synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 329800 \"t26_moving_01.wav\" by greatmganga (CC0, https://freesound.org/people/greatmganga/sounds/329800/); Freesound 88422 \"construction equipment tracked.wav\" by cognito perceptu (CC0, https://freesound.org/people/cognito%20perceptu/sounds/88422/)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "vehicle_tracks_pick",
+    "File": "vehicle_tracks_pick__2.wav",
+    "Source": "tracks (loop): synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 329800 \"t26_moving_01.wav\" by greatmganga (CC0, https://freesound.org/people/greatmganga/sounds/329800/); Freesound 88422 \"construction equipment tracked.wav\" by cognito perceptu (CC0, https://freesound.org/people/cognito%20perceptu/sounds/88422/)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "vehicle_springs_pick",
+    "File": "vehicle_springs_pick__0.wav",
+    "Source": "springs knocking: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 171246 \"MetalClank2\" by Oddworld (CC0, https://freesound.org/people/Oddworld/sounds/171246/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.4896
+  },
+  {
+    "Group": "vehicle_springs_pick",
+    "File": "vehicle_springs_pick__1.wav",
+    "Source": "springs knocking: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 171246 \"MetalClank2\" by Oddworld (CC0, https://freesound.org/people/Oddworld/sounds/171246/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6371
+  },
+  {
+    "Group": "vehicle_springs_pick",
+    "File": "vehicle_springs_pick__2.wav",
+    "Source": "springs knocking: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 171246 \"MetalClank2\" by Oddworld (CC0, https://freesound.org/people/Oddworld/sounds/171246/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6076
+  },
+  {
+    "Group": "vehicle_springs_pick",
+    "File": "vehicle_springs_pick__3.wav",
+    "Source": "springs knocking: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 171246 \"MetalClank2\" by Oddworld (CC0, https://freesound.org/people/Oddworld/sounds/171246/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5018
+  },
+  {
+    "Group": "vehicle_springs_pick",
+    "File": "vehicle_springs_pick__4.wav",
+    "Source": "springs knocking: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 171246 \"MetalClank2\" by Oddworld (CC0, https://freesound.org/people/Oddworld/sounds/171246/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5875
+  },
+  {
+    "Group": "vehicle_springs_pick",
+    "File": "vehicle_springs_pick__5.wav",
+    "Source": "springs knocking: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 171246 \"MetalClank2\" by Oddworld (CC0, https://freesound.org/people/Oddworld/sounds/171246/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5473
+  },
+  {
+    "Group": "wire_cut_pick",
+    "File": "wire_cut_pick__0.wav",
+    "Source": "wire cut: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5975
+  },
+  {
+    "Group": "wire_cut_pick",
+    "File": "wire_cut_pick__1.wav",
+    "Source": "wire cut: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6144
+  },
+  {
+    "Group": "wire_cut_pick",
+    "File": "wire_cut_pick__2.wav",
+    "Source": "wire cut: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5868
+  },
+  {
+    "Group": "wire_cut_pick",
+    "File": "wire_cut_pick__3.wav",
+    "Source": "wire cut: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5906
+  },
+  {
+    "Group": "wire_cut_pick",
+    "File": "wire_cut_pick__4.wav",
+    "Source": "wire cut: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 272224 \"egg shell crunch crack\" by spanrucker (CC0, https://freesound.org/people/spanrucker/sounds/272224/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5767
+  },
+  {
+    "Group": "spotlight_on_pick",
+    "File": "spotlight_on_pick__0.wav",
+    "Source": "spotlight switching on: synthesis and processing by tools/audio/forge_v012.py; layered with Kenney Sci-fi Sounds: impactMetal_003.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_004.ogg (CC0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.5859
+  },
+  {
+    "Group": "spotlight_on_pick",
+    "File": "spotlight_on_pick__1.wav",
+    "Source": "spotlight switching on: synthesis and processing by tools/audio/forge_v012.py; layered with Kenney Sci-fi Sounds: impactMetal_003.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_004.ogg (CC0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.5721
+  },
+  {
+    "Group": "spotlight_on_pick",
+    "File": "spotlight_on_pick__2.wav",
+    "Source": "spotlight switching on: synthesis and processing by tools/audio/forge_v012.py; layered with Kenney Sci-fi Sounds: impactMetal_003.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_004.ogg (CC0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.592
+  },
+  {
+    "Group": "spotlight_on_pick",
+    "File": "spotlight_on_pick__3.wav",
+    "Source": "spotlight switching on: synthesis and processing by tools/audio/forge_v012.py; layered with Kenney Sci-fi Sounds: impactMetal_003.ogg (CC0); Kenney Sci-fi Sounds: impactMetal_004.ogg (CC0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.59
+  },
+  {
+    "Group": "tunnel_burrow_pick",
+    "File": "tunnel_burrow_pick__0.wav",
+    "Source": "Tunnel bug burrowing: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 271130 \"Pouring Gravel.mp3\" by sassyde (CC0, https://freesound.org/people/sassyde/sounds/271130/); Freesound 415867 \"Beetles Eating Tree.wav\" by riversurf (CC0, https://freesound.org/people/riversurf/sounds/415867/); Freesound 550342 \"Foley_Stones_Falls_Debris_Stereo_DR05.wav\" by Nox_Sound (CC0, https://freesound.org/people/Nox_Sound/sounds/550342/); Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/); Freesound 707536 \"Shovel in dirt (calm).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707536/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.6197
+  },
+  {
+    "Group": "tunnel_burrow_pick",
+    "File": "tunnel_burrow_pick__1.wav",
+    "Source": "Tunnel bug burrowing: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 271130 \"Pouring Gravel.mp3\" by sassyde (CC0, https://freesound.org/people/sassyde/sounds/271130/); Freesound 415867 \"Beetles Eating Tree.wav\" by riversurf (CC0, https://freesound.org/people/riversurf/sounds/415867/); Freesound 550342 \"Foley_Stones_Falls_Debris_Stereo_DR05.wav\" by Nox_Sound (CC0, https://freesound.org/people/Nox_Sound/sounds/550342/); Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/); Freesound 707536 \"Shovel in dirt (calm).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707536/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0878
+  },
+  {
+    "Group": "tunnel_burrow_pick",
+    "File": "tunnel_burrow_pick__2.wav",
+    "Source": "Tunnel bug burrowing: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 271130 \"Pouring Gravel.mp3\" by sassyde (CC0, https://freesound.org/people/sassyde/sounds/271130/); Freesound 415867 \"Beetles Eating Tree.wav\" by riversurf (CC0, https://freesound.org/people/riversurf/sounds/415867/); Freesound 550342 \"Foley_Stones_Falls_Debris_Stereo_DR05.wav\" by Nox_Sound (CC0, https://freesound.org/people/Nox_Sound/sounds/550342/); Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/); Freesound 707536 \"Shovel in dirt (calm).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707536/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.6147
+  },
+  {
+    "Group": "tunnel_burrow_pick",
+    "File": "tunnel_burrow_pick__3.wav",
+    "Source": "Tunnel bug burrowing: synthesis and processing by tools/audio/forge_v012.py; layered with Freesound 271130 \"Pouring Gravel.mp3\" by sassyde (CC0, https://freesound.org/people/sassyde/sounds/271130/); Freesound 415867 \"Beetles Eating Tree.wav\" by riversurf (CC0, https://freesound.org/people/riversurf/sounds/415867/); Freesound 550342 \"Foley_Stones_Falls_Debris_Stereo_DR05.wav\" by Nox_Sound (CC0, https://freesound.org/people/Nox_Sound/sounds/550342/); Freesound 707535 \"Shovel in dirt (angry).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707535/); Freesound 707536 \"Shovel in dirt (calm).wav\" by LiezelDippenaar (CC0, https://freesound.org/people/LiezelDippenaar/sounds/707536/)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0151
   }
 ]
