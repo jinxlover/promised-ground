@@ -13,10 +13,10 @@ namespace Dirtside.Render;
 public struct BoltLight { public Vector4 From, To, Colour; }
 
 /// <summary>The head of the bolt light buffer (std430, binding 5 of set 0, before the lights): <see cref="Grid"/> xy the picture place of the grid's corner cell, z metres a cell,
-/// w cells a side; <see cref="Info"/> x lights, y most a cell, z lights that glow in clear air, w lights a volume step takes; <see cref="Air"/> x glow in the air now (day to night),
-/// yzw unused.</summary>
+/// w cells a side; Count, PerCell, InAir, InVolume: lights, most a cell, lights that glow in clear air, lights a volume step takes; <see cref="Air"/> x glow in the air now (day to night),
+/// y how dark a burn on a body chars it (look.bolts.scorch), zw unused; <see cref="Rifle"/> to <see cref="Pistol"/>: each weapon's bolt colour (look.bolts.byWeapon; the burns glow in it).</summary>
 [StructLayout(LayoutKind.Sequential)]
-public struct BoltLightHead { public Vector4 Grid; public uint Count, PerCell, InAir, InVolume; public Vector4 Air; }
+public struct BoltLightHead { public Vector4 Grid; public uint Count, PerCell, InAir, InVolume; public Vector4 Air; public Vector4 Rifle, Gun, Marksman, Shortgun, Pistol; }
 
 /// <summary>
 /// v0.1.2 (lasers W2, B16 3.2): the bolts' own light list, beside the frame's few point lights (which stay for lamps, fires and blasts). Each frame the effects give it up to
@@ -40,7 +40,13 @@ public sealed unsafe class BoltLights : IDisposable
     private readonly nint _lightsMapped, _cellsMapped;
     private readonly BoltLight[] _list = new BoltLight[MaxLights];
     private readonly uint[] _count = new uint[Cells * Cells], _start = new uint[Cells * Cells], _index = new uint[MaxIndices];
-    private int _n; private bool _wasLit;
+    private int _n; private Vector4 _rifle, _gun, _marksman, _shortgun, _pistol; private float _scorch = 0.6f;
+
+    /// <summary>The weapons' colours (rifle, gun, marksman's, short gun, pistol) and how dark a burn chars a body, for the burns on bodies (crowd.frag).</summary>
+    public void Look(ReadOnlySpan<Vector3> colours, float scorch)
+    {
+        if (colours.Length >= 5) (_rifle, _gun, _marksman, _shortgun, _pistol) = (new(colours[0], 0), new(colours[1], 0), new(colours[2], 0), new(colours[3], 0), new(colours[4], 0)); _scorch = scorch;
+    }
 
     public static long LightsBytes => sizeof(BoltLightHead) + (long)MaxLights * sizeof(BoltLight);
     public static long CellsBytes => (Cells * Cells + MaxIndices) * 4L;
@@ -82,13 +88,11 @@ public sealed unsafe class BoltLights : IDisposable
     {
         cellMetres = MathF.Max(1, cellMetres); perCell = Math.Clamp(perCell, 1, 255); var half = Cells * cellMetres * 0.5f;
         float ox = MathF.Floor((centre.X - half) / cellMetres) * cellMetres, oz = MathF.Floor((centre.Z - half) / cellMetres) * cellMetres; LeftOut = 0;
-        var head = new BoltLightHead { Grid = new Vector4(ox, oz, cellMetres, Cells), Count = (uint)_n, PerCell = (uint)perCell, InAir = (uint)Math.Min(inAir, _n), InVolume = (uint)inVolume, Air = new Vector4(air, 0, 0, 0) };
+        var head = new BoltLightHead { Grid = new Vector4(ox, oz, cellMetres, Cells), Count = (uint)_n, PerCell = (uint)perCell, InAir = (uint)Math.Min(inAir, _n), InVolume = (uint)inVolume, Air = new Vector4(air, _scorch, 0, 0),
+            Rifle = _rifle, Gun = _gun, Marksman = _marksman, Shortgun = _shortgun, Pistol = _pistol };
         *(BoltLightHead*)_lightsMapped = head;
-        if (_n == 0)
-        {
-            if (_wasLit) { _wasLit = false; Flush(); } return; // the shaders read nothing past the count
-        }
-        _wasLit = true; new Span<BoltLight>(_list, 0, _n).CopyTo(new Span<BoltLight>((byte*)_lightsMapped + sizeof(BoltLightHead), MaxLights));
+        if (_n == 0) { Flush(); return; } // the shaders read nothing past the count (the head still carries the colours the burns use)
+        new Span<BoltLight>(_list, 0, _n).CopyTo(new Span<BoltLight>((byte*)_lightsMapped + sizeof(BoltLightHead), MaxLights));
         Array.Clear(_count);
         // Twice over the lights: first how many each square takes, then where its list starts, then the lists (nearest first, as given).
         for (var pass = 0; pass < 2; pass++)

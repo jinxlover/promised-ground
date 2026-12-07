@@ -151,7 +151,8 @@ layout(std430, set = 0, binding = 5) readonly buffer BoltLightBuffer
 {
     vec4 boltGrid;  // xy the corner square's picture place, z metres a square, w squares a side
     uvec4 boltInfo; // x lights, y most a square, z lights that glow in clear air, w lights a volume step takes
-    vec4 boltAir;   // x glow in clear air now
+    vec4 boltAir;   // x glow in clear air now, y how dark a burn chars a body
+    vec4 boltColour[5]; // each weapon's bolt colour: rifle, machine gun, marksman's, short gun, pistol (the burns on bodies glow in it)
     BoltLight boltLights[];
 };
 layout(std430, set = 0, binding = 6) readonly buffer BoltCellBuffer { uint boltCells[]; };
