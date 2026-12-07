@@ -94,15 +94,18 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     private readonly Dictionary<string, string?> _fileOf = []; private readonly Dictionary<string, KindDraw> _files = [];
     /// <summary>Build 5 (buildings-wire W4), by the rules' kind: its own hand-made ruin (&lt;kind&gt;_ruin.place) and its roof as a piece of its own (the bunker's), or null.</summary>
     private readonly List<KindDraw?> _ruinOf = [], _roofOf = [];
+    /// <summary>v0.1.1 (owed-rules), by the rules' kind: its shovelled-shut model (&lt;kind&gt;_filled.place: the bug hole our Engineers filled), or null.</summary>
+    private readonly List<KindDraw?> _filledOf = [];
 
     public void OnTick(LiveContext c)
     {
         var places = c.Sim.Places;
         if (places.Length == 0 && (_test is not null || _count == 0 && c.Sim is StandIn)) { _test ??= TestBastion.Build(); places = _test.Value.Places; }
-        else if (_test is not null) { _test = null; _ofSim.Clear(); _sizes.Clear(); _ruinOf.Clear(); _roofOf.Clear(); _count = 0; }
+        else if (_test is not null) { _test = null; _ofSim.Clear(); _sizes.Clear(); _ruinOf.Clear(); _roofOf.Clear(); _filledOf.Clear(); _count = 0; }
         while (_ofSim.Count < (_test?.Kinds.Length ?? c.Sim.Kinds.Count)) { var i = _ofSim.Count; var kind = _test is { } t ? Find(t.Kinds[i]) : c.Sim.Kinds[i].IsPlace ? Find(c.Sim.Kinds[i].Name) : null; _ofSim.Add(kind); var name = _test is { } t2 ? t2.Kinds[i] : c.Sim.Kinds[i].Name; var file = kind is null ? null : _fileOf.GetValueOrDefault(name);
             _sizes.Add(_test is null && kind?.Model is { } m && Stand(name) is { Across: > 0 } st && file == st.Model ? st.Across / MathF.Max(m.Max.X - m.Min.X, m.Max.Z - m.Min.Z) : 1); // a stand-in is scaled; a kind's own model is made to size
-            var ruin = kind is null ? null : PlaceFiles.RuinOf(name, file, PlaceModel.Exists); _ruinOf.Add(ruin is null ? null : Load(ruin)); var roof = kind is null ? null : PlaceFiles.RoofOf(name, file, PlaceModel.Exists); _roofOf.Add(roof is null ? null : Load(roof)); }
+            var ruin = kind is null ? null : PlaceFiles.RuinOf(name, file, PlaceModel.Exists); _ruinOf.Add(ruin is null ? null : Load(ruin)); var roof = kind is null ? null : PlaceFiles.RoofOf(name, file, PlaceModel.Exists); _roofOf.Add(roof is null ? null : Load(roof));
+            var filled = kind is null ? null : PlaceFiles.FilledOf(name, file, PlaceModel.Exists); _filledOf.Add(filled is null ? null : Load(filled)); } // owed-rules: the hole shovelled shut
         if (_view.Length < places.Length) { var n = (int)BitOperations.RoundUpToPowerOf2((uint)places.Length); Array.Resize(ref _view, n); Array.Resize(ref _held, n); }
 
         // Usually the same places in the same order: match by position, and only look them up when that fails.
@@ -233,11 +236,20 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     /// No light, no smoke, no goods: a ruin is dead. Not cover and no influence: that is the rules' (BattleSim.War.cs Wreck).</summary>
     private void Ruin(LiveContext c, KindDraw k, PlaceModel m, in Held h, in PlaceView v)
     {
+        if (v.Closed == HoleClosed.Filled && v.Kind < _filledOf.Count && _filledOf[v.Kind] is { Model: { } fm } shut) { Filled(c, shut, fm, h, v); return; } // owed-rules: our Engineers filled it
         var own = v.Kind < _ruinOf.Count ? _ruinOf[v.Kind] : null; var draw = own?.Model is not null ? own : k; var look = PlaceFiles.Ruin(v.RuinAge, own?.Model is not null, draw.Model!.Max.Y); if (look.Gone) return;
         var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y - look.Sink, (float)(v.Z - c.OriginZ));
         if (draw.Model.Grown || m.Grown) { Add(draw, GrownLook.Fallen(at, v.Yaw, v.RuinAge, own?.Model is not null, h.Seed, size)); return; } // v0.1.1 (bugwire W1): a bug work's ruin loses its growth in reverse, no rubble
         Add(draw, new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, look.Health, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0) });
         if (_extrasChanged) Extras(m, v, new Vector3(at.X, h.Y, at.Z));
+    }
+
+    /// <summary>v0.1.1 (owed-rules): a bug hole our Engineers shovelled shut: the art's filled hole (tamped earth, spade marks), whole, sinking away as the ruin fades
+    /// (war.json ruins.fade). Not the blown-in ruin, which is for explosives.</summary>
+    private void Filled(LiveContext c, KindDraw shut, PlaceModel fm, in Held h, in PlaceView v)
+    {
+        var look = PlaceFiles.Ruin(v.RuinAge, true, fm.Max.Y); if (look.Gone) return; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y - look.Sink, (float)(v.Z - c.OriginZ));
+        Add(shut, fm.Grown ? GrownLook.Standing(at, v.Yaw, 1, 1, h.Seed, size, 0) : new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, 1, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0) });
     }
 
     // ---- Build 5 (buildings-wire W4, item 8): the line pieces that have models of their own: poles (small, medium, big), pipe lengths along a pipe, a post at each fence post.
@@ -353,6 +365,8 @@ public static class PlaceFiles
     private static readonly string[] Prefixes = ["machine_", "bastion_", "store_", "trench_"];
     /// <summary>The kind's own hand-made ruin, when it is drawn with its own model and &lt;kind&gt;_ruin.place exists. A stand-in's kind has none (its ruin is the shader's).</summary>
     public static string? RuinOf(string kind, string? chosen, Func<string, bool> exists) => chosen == kind && exists(kind + "_ruin") ? kind + "_ruin" : null;
+    /// <summary>v0.1.1 (owed-rules): the kind's shovelled-shut model (bug_hole_filled.place), when it is drawn with its own model and &lt;kind&gt;_filled.place exists.</summary>
+    public static string? FilledOf(string kind, string? chosen, Func<string, bool> exists) => chosen == kind && exists(kind + "_filled") ? kind + "_filled" : null;
     /// <summary>A roof made as a piece of its own (bunker_roof.place), lifted off near the camera.</summary>
     public static string? RoofOf(string kind, string? chosen, Func<string, bool> exists) => chosen == kind && exists(kind + "_roof") ? kind + "_roof" : null;
 

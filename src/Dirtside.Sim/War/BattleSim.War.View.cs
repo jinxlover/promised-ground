@@ -43,10 +43,12 @@ public sealed partial class BattleSim : IWar
 
     private BuildingNow Now(Structure s)
     {
-        var d = KindOf(s); if (!AsSeen(s)) return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.First, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll, s.Long, s.RallyOn, s.Teams, s.GainNow, s.Held, d.Room, Waiting: s.Waiting, Doomed: s.Doomed, Dug: s.Dug, Flooded: FloodedWork(s), Short: s.Waiting ? s.Short : Good.None); // Build 5: Flooded is liquid-sim's
+        var d = KindOf(s); if (!AsSeen(s)) return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.First, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll, s.Long, s.RallyOn, s.Teams, s.GainNow, s.Held, d.Room, Waiting: s.Waiting, Doomed: s.Doomed, Dug: s.Dug, Flooded: FloodedWork(s), Short: s.Waiting ? s.Short : Good.None, Closed: HoleShut(s, d, s.Ruin)); // Build 5: Flooded is liquid-sim's
         // Build 5 (item 14, fog): a bug building as our side last saw it; what goes on inside it isn't seen at all. LastSeen: nobody watches it now.
-        var now = _w!.Sight.Watched(s.X, s.Z); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.SeenBuilt, s.SeenRuin ? 0 : s.SeenHp, d.Health, 0, 0, d.Crew, -1, s.First, s.SeenRuin, s.X, s.Z, "", s.Known, s.Long, -1, 0, 0, 0, d.Room, Flooded: now && FloodedWork(s), LastSeen: !now); // liquid in a work nobody watches now is not seen either
+        var now = _w!.Sight.Watched(s.X, s.Z); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.SeenBuilt, s.SeenRuin ? 0 : s.SeenHp, d.Health, 0, 0, d.Crew, -1, s.First, s.SeenRuin, s.X, s.Z, "", s.Known, s.Long, -1, 0, 0, 0, d.Room, Flooded: now && FloodedWork(s), LastSeen: !now, Closed: HoleShut(s, d, s.SeenRuin)); // liquid in a work nobody watches now is not seen either
     }
+    /// <summary>owed-rules review: how a bug hole closed (shovelled shut or blown in), for its picture and its label; Open for anything standing or not a hole.</summary>
+    private static HoleClosed HoleShut(Structure s, BattleData.BuildingData d, bool ruin) => d.Does == Purpose.BugHole && ruin ? s.Shut ? HoleClosed.Filled : HoleClosed.BlownIn : HoleClosed.Open;
     /// <summary>Every building of ours, and those of theirs our side has found (Build 5, item 14: one never seen isn't in the list at all).</summary>
     public int CopyBuildings(Span<BuildingNow> into) { if (_w is null) return 0; var n = 0; foreach (var s in _w.Buildings) { if (n == into.Length) break; if (s.Side == Side.Bugs && !s.Known && !ShowAll) continue; into[n++] = Now(s); } return n; }
     public bool Building(int number, out BuildingNow now) { if (_w is not null && Find(number) is { } s) { now = Now(s); return true; } now = default; return false; }
@@ -100,6 +102,7 @@ public sealed partial class BattleSim : IWar
                 Full = room > 0 ? Math.Clamp(full / (float)room, 0, 1) : 0, Holds = good == 0 ? default : new Cargo((ushort)good, (ushort)Math.Min(60000, most)), Version = s.Version * 1024 + (int)(built * 20) * 32 + (int)MathF.Ceiling(health * 20), Inside = seen ? (byte)0 : (byte)Math.Clamp(s.Held, 0, 255),
                 RuinAge = RuinSeen(s) ? RuinAge(s) : 0, // Build 5 (buildings-wire W4): the ruin sinks and fades over war.json ruins.fade
                 Waiting = !seen && s.Waiting, Short = seen ? Good.None : s.Short, // Build 5 (item 9, b5-ghosts): an ordered ghost waiting for goods, and what it is short of
+                Closed = HoleShut(s, d, RuinSeen(s)), // owed-rules: shovelled shut or blown in, for its picture
             };
         }
         w.ShownN = n;
