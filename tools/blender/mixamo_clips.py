@@ -418,7 +418,7 @@ def decoded_matches(path, root, q):
 ACTS = {  # clip -> act in body.json (others are extras the picture loads by name)
     "idle": "Idle", "walk": "Walk", "run": "Run", "prone_crawl": "Crawl", "cover": "TakeCover", "aim": "Aim", "fire": "Fire", "reload": "Reload",
     "throw": "Throw", "emerge": "Emerge", "flinch": "Flinch", "prone": "Wounded", "die": "Dead", "dig": "Dig", "ride": "Ride", "strike": "Strike",
-    "work": "Work", "lift": "Lift", "carry": "Carry", "feed": "Feed"}
+    "work": "Work", "lift": "Lift", "carry": "Carry", "feed": "Feed", "set_down": "SetDown", "team_carry": "TeamCarry"}
 
 
 def body_acts(who, kind, speeds):
@@ -427,12 +427,13 @@ def body_acts(who, kind, speeds):
         if clip not in cfg: continue
         if kind == "soldier_gunner" and clip == "fire": continue
         e = {"clip": clip}
-        if act in ("Walk", "Run", "Crawl", "Carry"): e["speed"] = speeds[clip]
+        if act in ("Walk", "Run", "Crawl", "Carry", "TeamCarry"): e["speed"] = speeds[clip]
         if act == "Dead": e["hold"] = True; e["others"] = [n for n in ("die_face", "die_side", "die_knees") if n in cfg]
         acts[act] = e
+    if "carry_box" in cfg: acts["Carry"] = {"clip": "carry_box", "speed": speeds["carry_box"], "others": ["carry"]}   # v0.1.2 (economy): Carry a box at the chest, Carry2 a sack on the shoulder (CrowdPart picks)
     if kind == "soldier_gunner": acts["Fire"] = {"clip": "burst"}
     if "flinch_b" in cfg: acts["Flinch2"] = {"clip": "flinch_b"}
-    order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Strike", "Work", "Lift", "Carry", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
+    order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
     return {k: acts[k] for k in order if k in acts}
 
 

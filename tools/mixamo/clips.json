@@ -255,6 +255,18 @@
    "ground": "body",
    "travel": "none"
   },
+  "carry_idle": {
+   "seq": 631,
+   "name": "Carrying Idle (stands with a man on the shoulder)",
+   "mode": "stowed",
+   "loop": true
+  },
+  "carry_idle_sack": {
+   "seq": 631,
+   "name": "Carrying Idle (stands with a man on the shoulder)",
+   "mode": "stowed",
+   "loop": true
+  },
   "dig": {
    "kept": "Mixamo has only a standing long-shovel dig (0725); the owner settled the short folding tool, kneeling (Build 5 item 12), and the dirt puffs are timed to our stroke (work.json)"
   }
@@ -363,10 +375,10 @@
    "travel": "walk"
   },
   "feed": {
-   "seq": 617,
-   "name": "Kneeling (On One Knee Idle, eating his ration)",
+   "seq": 430,
+   "name": "Throw Object (tipping a sack into a hopper; rations are gone)",
    "mode": "free",
-   "loop": true
+   "loop": false
   },
   "ride": {
    "seq": 792,
@@ -374,6 +386,42 @@
    "mode": "free",
    "loop": true,
    "ground": "seat"
+  },
+  "set_down": {
+   "seq": 724,
+   "name": "Dropping (first half: bends and sets the load down)",
+   "mode": "free",
+   "loop": false,
+   "frames": [
+    0,
+    67
+   ]
+  },
+  "carry_box": {
+   "seq": 605,
+   "name": "Jogging With Box (box at the chest)",
+   "mode": "free",
+   "loop": true,
+   "travel": "walk"
+  },
+  "team_carry": {
+   "seq": 550,
+   "name": "Walking (While Carrying Someone: one of four under a gun's poles)",
+   "mode": "free",
+   "loop": true,
+   "travel": "walk"
+  },
+  "carry_idle": {
+   "seq": 635,
+   "name": "Box Idle (stands holding a box)",
+   "mode": "free",
+   "loop": true
+  },
+  "carry_idle_sack": {
+   "seq": 631,
+   "name": "Carrying Idle (stands with a load on the shoulder)",
+   "mode": "free",
+   "loop": true
   },
   "dig": {
    "kept": "as the soldiers' (folding tool)"

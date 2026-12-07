@@ -29,8 +29,18 @@
   "Lift": {
    "clip": "lift"
   },
+  "SetDown": {
+   "clip": "set_down"
+  },
   "Carry": {
-   "clip": "carry",
+   "clip": "carry_box",
+   "speed": 2.288,
+   "others": [
+    "carry"
+   ]
+  },
+  "TeamCarry": {
+   "clip": "team_carry",
    "speed": 0.839
   },
   "Feed": {

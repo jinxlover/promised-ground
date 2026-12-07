@@ -1,0 +1,14 @@
+# v0.1.2 Wave 1 join: the economy track's named labourer moves (Mixamo, tools/mixamo/clips.json) and the carriers' standing holds.
+assets/anim/soldier_flame_carry_idle.wlanim
+assets/anim/soldier_flame_carry_idle_sack.wlanim
+assets/anim/soldier_gunner_carry_idle.wlanim
+assets/anim/soldier_gunner_carry_idle_sack.wlanim
+assets/anim/soldier_rifle_carry_idle.wlanim
+assets/anim/soldier_rifle_carry_idle_sack.wlanim
+assets/anim/soldier_sergeant_carry_idle.wlanim
+assets/anim/soldier_sergeant_carry_idle_sack.wlanim
+assets/anim/worker_carry_box.wlanim
+assets/anim/worker_carry_idle.wlanim
+assets/anim/worker_carry_idle_sack.wlanim
+assets/anim/worker_set_down.wlanim
+assets/anim/worker_team_carry.wlanim

@@ -456,6 +456,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (human && !dead)
         {
             if (pose < 0 && act == Act.Walk && b.Pose == BodyPose.Crouch && kind.CrouchWalk is { } crouched) play = crouched;
+            if (pose < 0 && act == Act.Carry && !fresh && MathF.Abs(s.Pace) < 0.05f && (OnShoulder(b.Load.Item) ? kind.CarryIdleSack : kind.CarryIdle) is { } holding) play = holding; // v0.1.2 (economy clips): stopped with his load, he stands holding it (a walk held still froze mid-step)
             if (kept && act is Act.Fire or Act.Reload && b.Pose is BodyPose.Crouch or BodyPose.Prone && (b.Pose == BodyPose.Crouch ? act == Act.Fire ? kind.KneelFire : kind.KneelReload : act == Act.Fire ? kind.ProneFire : kind.ProneReload) is { } low) { play = low; pose = -1; }
             if (kept && !fresh && b.Pose != (BodyPose)s.PoseWas && IdleTable.Between((BodyPose)s.PoseWas, b.Pose) is var way and >= 0 && kind.Between[way] >= 0)
             {   // review: stand to prone goes down through the kneel, prone to stand up through it (two moves, not a jump)
