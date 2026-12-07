@@ -346,14 +346,14 @@ public sealed partial class CrowdKind
 
         var acts = new Play[Enum.GetValues<Act>().Length][];
         Play[] Own(Act a) => [.. source.Acts.Where(p => p.Key.TrimEnd('1', '2', '3', '4', '5', '6', '7', '8', '9').Equals(a.ToString(), StringComparison.OrdinalIgnoreCase)).OrderBy(p => p.Key, StringComparer.Ordinal)
-            .Select(p => new Play((byte)p.Value.Clip, p.Value.Speed > 0 ? p.Value.Speed : a is Act.Walk or Act.Run or Act.Crawl or Act.Carry or Act.TeamCarry ? source.Clips[p.Value.Clip].GroundSpeed : 0, p.Value.Hold || a == Act.Dead))];
+            .Select(p => new Play((byte)p.Value.Clip, p.Value.Speed > 0 ? p.Value.Speed : a is Act.Walk or Act.Run or Act.Crawl or Act.Carry or Act.TeamCarry or Act.CrateCarry ? source.Clips[p.Value.Clip].GroundSpeed : 0, p.Value.Hold || a == Act.Dead))];
         foreach (var act in Enum.GetValues<Act>())
         {
             Act[] chain = act switch
             {
                 Act.Run => [Act.Run, Act.Walk, Act.Idle], Act.Walk => [Act.Walk, Act.Run, Act.Idle], Act.Crawl or Act.Carry => [act, Act.Walk, Act.Run, Act.Idle], Act.Fire or Act.Reload or Act.TakeCover => [act, Act.Aim, Act.Idle],
                 Act.Fly => [act, Act.Run, Act.Idle], Act.Dead => [act], Act.Work => [act, Act.Strike, Act.Idle], Act.Dig => [act, Act.Work, Act.Strike, Act.Idle],
-                Act.Lift or Act.SetDown or Act.Feed => [act, Act.Lift, Act.Work, Act.Idle], Act.TeamCarry => [act, Act.Carry, Act.Walk, Act.Run, Act.Idle], _ => [act, Act.Idle], // v0.1.2 (economy W1): a labourer's lift, set-down, feed and team carry until their own clips come (humans W5)
+                Act.Lift or Act.SetDown or Act.Feed => [act, Act.Lift, Act.Work, Act.Idle], Act.TeamCarry => [act, Act.Carry, Act.Walk, Act.Run, Act.Idle], Act.CrateLift => [act, Act.Lift, Act.Work, Act.Idle], Act.CrateLower => [act, Act.SetDown, Act.Lift, Act.Work, Act.Idle], Act.CrateCarry => [act, Act.TeamCarry, Act.Carry, Act.Walk, Act.Idle], /* v0.1.2 (crates W2): a crate team's lift, carry and lower until their own clips come (humans W5) */ _ => [act, Act.Idle], // v0.1.2 (economy W1): a labourer's lift, set-down, feed and team carry until their own clips come (humans W5)
             };
             acts[(int)act] = chain.Select(Own).FirstOrDefault(p => p.Length > 0) ?? (act == Act.Dead ? [] : [new Play((byte)(clips.Length - 1), 0, true)]);
         }

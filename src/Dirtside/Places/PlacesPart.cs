@@ -9,7 +9,7 @@ namespace Dirtside.Places;
 
 /// <summary>Draws the simulation's places (<see cref="PlaceView"/>): buildings, machines, belts, piles, trenches. A kind is found by its
 /// name: assets/places/&lt;name&gt;.place. A battle without places gets <see cref="TestBastion"/>.</summary>
-public sealed class PlacesPart : ILivePart, IFrameLights
+public sealed partial class PlacesPart : ILivePart, IFrameLights
 {
     /// <summary>Where smoke comes out just now, for whoever wants to draw better smoke than <see cref="PlaceSmokePass"/> (world metres, picture space).</summary>
     public readonly record struct SmokeAsk(Vector3 At, float Radius, float Strength, float Soot, int Place);
@@ -130,6 +130,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
             if (k.Model is { Grown: true } && GrownLook.Step(ref h.Grow, v.Built)) k.StillChanged = true; // v0.1.1 (bugwire W1): a grown work's growth, eased between the twentieths
             h.OldBusy = h.Busy; h.OldFull = h.Full; h.OldPhase = h.Phase; h.Busy += (v.Busy - h.Busy) * 0.12f; h.Full += (v.Full - h.Full) * 0.4f; h.Phase += v.Built >= 1 && v.Health > 0.3f ? MathF.Max(h.Busy, k.Idle) / ISimView.TicksPerSecond : 0;
         }
+        CrateFills(c); // v0.1.2 (crates W2): each crate's bays (Crowd/CrateDraw.cs)
     }
 
     public void Frame(LiveContext c)
@@ -147,7 +148,8 @@ public sealed class PlacesPart : ILivePart, IFrameLights
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null; if (k?.Model is not { } m) continue;
             if (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } info && info.Does.IsLine()) continue; // Build 5: lines are drawn piece by piece (LinePieces), never one model in the middle
             if (v.Health <= 0.001f && v.Built >= 1) { Ruin(c, k, m, h, v); continue; } // Build 5 (buildings-wire W4): its own ruin, fading
-            if (m.Grown) { GrownWork(c, k, m, ref h, v, eye, night, look); continue; } // v0.1.1 (bugwire W1, W4): a bug work grows, mists and glows; no scaffold, rubble, lamps or smoke
+            if (m.Grown) { GrownWork(c, k, m, ref h, v, eye, night, look); continue; }
+            if (StandingCrate(c, ref h, v)) continue; // v0.1.2 (crates W2): an ammo crate, bay by bay (Crowd/CrateDraw.cs) // v0.1.1 (bugwire W1, W4): a bug work grows, mists and glows; no scaffold, rubble, lamps or smoke
             var busy = float.Lerp(h.OldBusy, h.Busy, c.Blend); var phase = float.Lerp(h.OldPhase, h.Phase, c.Blend); var works = v.Built >= 1 && v.Health > 0.25f ? 1f : 0f; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
             if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
             _kindItem = new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Blend)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0) }; Add(k, _kindItem);
@@ -160,6 +162,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
             // Build 5 (buildings-wire W4): a roof made as its own piece (the bunker's) is on from afar and off near the camera, where the men show at their ports (interface.json bunker.roofFrom).
             if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } bi ? bi.Height : m.Max.Y)) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0) }); roofs = roofs * 31 + v.Id + 1; }
         }
+        CarriedCrates(c); // v0.1.2 (crates W2): the crates in their carriers' hands (Crowd/CrateDraw.cs)
         if (roofs != _roofs) { _roofs = roofs; foreach (var r in _roofOf) if (r is not null) r.StillChanged = true; }
         // v0.1.1 (bugwire W4): the vents' glow pieces; the kept shadows are redrawn only when they change (they come and go with the night and the works).
         var glowHash = _glowItems.Count; foreach (var g in _glowItems) { Add(_glow, g); glowHash = glowHash * 31 + (int)(g.Place.X * 8) * 7 + (int)(g.Place.Z * 8) + (int)(g.Light.X * 64) * 3; }
