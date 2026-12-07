@@ -35,10 +35,10 @@ public sealed partial class BattleSim
     private void RaisePlough(Structure from)
     {
         var w = _w!; var p = _d.Plough; var m = MakeOf(Made.Plough);
-        var crew = CrewOf(Made.Plough); // Build 5 (the owner): its crew are the idle workers taken when it was paid (crews.plough, Crews.cs); not made, they go back
-        if (PloughWhyNot() is { Length: > 0 } why) { if (m is not null) PayBack(from.Side, m.Cost); GiveBackWorkers(crew); from.Why = why; return; }
+        var crew = MenOf(Made.Plough); // v0.1.2 (economy W1): crews.plough men; their room under the population cap was held while it was made (Crews.cs)
+        if ((PloughWhyNot() is { Length: > 0 } why ? why : TakePeople(m?.Pop ?? crew, out var few) ? "" : few) is { Length: > 0 } no) { if (m is not null) PayBack(from.Side, m.Cost); from.Why = no; return; }
         float x = from.X - 30, z = from.Z + 24; var t = NextTruck(); var k = t < 0 ? -1 : RaiseSquad(Trade.Plough, Math.Clamp(crew, 1, _d.Squads.Size), x, z);
-        if (k < 0 || t < 0 || !RaiseHand(Trade.Trucks, x, z, "plough")) { if (m is not null) PayBack(from.Side, m.Cost); GiveBackWorkers(crew); return; } // PloughWhyNot saw room for both: not expected
+        if (k < 0 || t < 0 || !RaiseHand(Trade.Trucks, x, z, "plough")) { if (m is not null) PayBack(from.Side, m.Cost); return; } // PloughWhyNot saw room for both: not expected
         var truck = FirstTruck + t; ref var b = ref _b[truck]; b.Hp = b.Full = p.Health; b.Yaw = b.AimYaw = from.Yaw; b.AimPitch = float.NaN; var q = _squads[k]; q.Truck = truck; q.Hand = 0; q.Site = -1; // NaN: the arm stowed (0 would be a scoop's start)
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, Plough = true, CrateAt = 0, AimYaw = from.Yaw, AimPitch = float.NaN };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };

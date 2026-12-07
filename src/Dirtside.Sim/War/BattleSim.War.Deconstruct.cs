@@ -20,10 +20,10 @@ public sealed partial class BattleSim
     /// <summary>By good: the parts of a price owed back that are not yet a whole piece (a belt's 2 iron times deconstruct.share 0.25 is half an iron): paid out once whole.</summary>
     [Save.Grows] private readonly float[] _owed = new float[WarState.Goods];
 
-    /// <summary>A share of a price comes back to the ship; what is less than a whole piece waits in _owed for the next.</summary>
-    private void PayShare(in Cost price, float share)
+    /// <summary>A share of a price comes back as a pile where it stood (v0.1.2, B1 2.1: never into the ship); what is less than a whole piece waits in _owed for the next.</summary>
+    private void PayShare(in Cost price, float share, float x, float z)
     {
-        var w = _w!; for (var g = 1; g < WarState.Goods; g++) { _owed[g] += price[(Good)g] * share; var n = (int)_owed[g]; if (n <= 0) continue; _owed[g] -= n; w.Ship.Has[g] += n; w.Out[(int)Side.Humans, g] -= n; }
+        var w = _w!; for (var g = 1; g < WarState.Goods; g++) { _owed[g] += price[(Good)g] * share; var n = (int)_owed[g]; if (n <= 0) continue; _owed[g] -= n; SetDown(x, z, (Good)g, n); w.Out[(int)Side.Humans, g] -= n; }
     }
 
     private static readonly string[] FromWords = ["things", "wrecks", "", "bug holes"];

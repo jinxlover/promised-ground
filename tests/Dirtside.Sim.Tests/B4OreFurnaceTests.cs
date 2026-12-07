@@ -28,13 +28,13 @@ public class B4OreFurnaceTests
             if (!crew) for (var u = 0; u < Workers(s); u++) { ref var x = ref b[FirstWorker(s) + u]; x.Act = Act.Dead; x.Gone = true; }
             var w = (WarState)Field(s, "_w"); var before = w.In[1, (int)Good.Iron]; for (var i = 0; i < 20 * 120; i++) s.Step(); var made = w.In[1, (int)Good.Iron] - before; // only furnaces make iron now
             if (crew) Assert.True(made > 0 && made % s.Data.Works.HandFurnace.Makes == 0 && f.Crew > 0, $"a crewed hand furnace made no iron in two minutes (crew {f.Crew}, why \"{f.Why}\")");
-            else { Assert.Equal(0L, made); Assert.Equal("Waiting for labourers", f.Why); }
+            else { Assert.Equal(0L, made); Assert.StartsWith("No crew", f.Why); }
         }
     }
 
-    /// <summary>Trucks feed a hand furnace by themselves: the iron ore beside the ship at the start is carried to the start base's furnace (an explicit goods list: iron ore lies at the end of the goods).</summary>
+    /// <summary>Labourers feed a hand furnace by themselves (v0.1.2: on foot): the iron ore beside the ship at the start is carried to the start base's furnace (an explicit goods list: iron ore lies at the end of the goods).</summary>
     [Fact]
-    public void TrucksBringIronOreToTheFurnace()
+    public void LabourersBringIronOreToTheFurnace()
     {
         using var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 1, Bugs: 200)); var f = Furnace(s); var w = (WarState)Field(s, "_w");
         Assert.Equal(s.Data.Works.StartIronOre, w.Ship.Has[(int)Good.IronOre]); var came = 0;
@@ -42,21 +42,5 @@ public class B4OreFurnaceTests
         Assert.True(came > 0, $"no iron ore was brought to the hand furnace in two minutes (ship has {w.Ship.Has[(int)Good.IronOre]}, coming {f.Coming[(int)Good.IronOre]})");
     }
 
-    /// <summary>With nothing to build or crew, a worker idle works.idleLeave seconds walks to the ship and is gone (dead and gone, so the slot is given again); the news says so.
-    /// While an outline of a crewed building waits, nobody leaves.</summary>
-    [Fact]
-    public void AnIdleWorkerLeavesAndStaysWhileAnOutlineWaits()
-    {
-        foreach (var outline in (ReadOnlySpan<bool>)[false, true])
-        {
-            using var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 1, Bugs: 200, Works: false), With(("works.works.idleLeave", 3))); var w = (WarState)Field(s, "_w");
-            if (outline) Call(s, "Place", s.Data.Buildings.ToList().FindIndex(k => k.Name == "hand_furnace"), w.Ship.X - 150, w.Ship.Z + 150, 0f, 0f);
-            var b = (Body[])Field(s, "_b"); int first = FirstWorker(s), n = Workers(s); var were = Enumerable.Range(first, n).Where(i => b[i].Role == Role.Hand && b[i].Able).ToArray(); Assert.NotEmpty(were); bool Gone() { foreach (var i in were) if (b[i].Act == Act.Dead && b[i].Gone) return true; return false; }
-            for (var i = 0; i < 20 * (outline ? 30 : 90) && !Gone(); i++) s.Step(); // with an outline: before Engineers could build it
-            if (outline) { Assert.False(Gone(), "a worker went home while an outline that wants workers waited"); continue; }
-            Assert.True(Gone(), "no idle worker went back to the ship in 90 s");
-            // v0.1.2 (C0): news is gone; the worker gone home is asserted above
-            Assert.True((bool)Call(s, "RaiseHand", Trade.Workers, w.Ship.X - 30, w.Ship.Z - 30, "truck")!, "the place of a worker who went home was not given again");
-        }
-    }
+
 }

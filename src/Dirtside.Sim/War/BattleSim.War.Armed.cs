@@ -50,12 +50,12 @@ public sealed partial class BattleSim
     /// goes back into the works' own store, where it was taken from. One thread.</summary>
     private void RaiseArmed(Structure s)
     {
-        var w = _w!; var a = _d.RocketTruck; var r = _d.Recipes[s.Recipe]; var crew = CrewOf(Made.Sower);
+        var w = _w!; var a = _d.RocketTruck; var r = _d.Recipes[s.Recipe]; var crew = r.Pop;
         void Back(string why) { for (var g = 1; g < WarState.Goods; g++) { s.Has[g] += r.Cost[(Good)g]; w.Out[(int)s.Side, g] -= r.Cost[(Good)g]; } s.Why = why; }
         if (ArmedWhyNot() is { Length: > 0 } why) { Back(why); return; }
-        if (!TakeIdleWorkers(crew, out var few)) { Back(few); return; } // Build 5: its crew from idle workers (Crews.cs)
+        if (!TakePeople(crew, out var few)) { Back(few); return; } // v0.1.2 (economy W1): its crew needs room under the population cap (Crews.cs)
         var off = KindOf(s).HalfDeep + 9; float x = s.X + MathF.Sin(s.Yaw) * off, z = s.Z + MathF.Cos(s.Yaw) * off; var t = FreeTruck(); var k = RaiseSquad(Trade.Armed, Math.Clamp(a.Crew, 1, _d.Squads.Size), x, z);
-        if (k < 0 || t < 0 || !RaiseHand(Trade.Trucks, x, z)) { GiveBackWorkers(crew); Back("No room for another Sower"); return; } // ArmedWhyNot saw room for both: not expected
+        if (k < 0 || t < 0 || !RaiseHand(Trade.Trucks, x, z)) { Back("No room for another Sower"); return; } // ArmedWhyNot saw room for both: not expected
         var truck = FirstTruck + t; ref var b = ref _b[truck]; b.Hp = b.Full = a.Health; b.Yaw = b.AimYaw = s.Yaw; b.AimPitch = a.FireLeast; b.Shell = SowerShell; var q = _squads[k]; q.Truck = truck;
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, Armed = true, CrateAt = _tick, StillSince = _tick, RocketsLeft = Math.Max(0, a.Rockets), AimYaw = 0, AimPitch = a.FireLeast, LastX = float.NaN, LastZ = float.NaN };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };

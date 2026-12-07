@@ -17,13 +17,13 @@ public sealed partial class BattleSim
         list[at] = new Wreck { Used = true, Number = w.NextWreck++, X = x, Z = z, Yaw = yaw, Kind = kind, IronBack = Math.Max(0, ironBack) }; w.WreckCount++; return list[at].Number;
     }
 
-    /// <summary>The wreck of this number is cleared: its iron goes to the ship. The iron given back, or -1 when there is no such wreck.</summary>
+    /// <summary>The wreck of this number is cleared: its iron lies there as a pile for labourers to carry. The iron given back, or -1 when there is no such wreck.</summary>
     internal int ClearWreck(int number)
     {
         if (_w is not { } w) return -1; var list = w.Wrecks;
         for (var i = 0; i < list.Length; i++)
         {
-            if (!list[i].Used || list[i].Number != number) continue; var iron = list[i].IronBack; list[i] = default; w.WreckCount--; if (iron > 0 && !w.Ship.Ruin) w.Ship.Has[(int)Good.Iron] += iron; return iron;
+            if (!list[i].Used || list[i].Number != number) continue; var iron = list[i].IronBack; float x = list[i].X, z = list[i].Z; list[i] = default; w.WreckCount--; if (iron > 0) SetDown(x, z, Good.Iron, iron); /* v0.1.2 (B1 2.1): a pile where it lay, never the ship */ return iron;
         }
         return -1;
     }

@@ -79,9 +79,9 @@ public class B5CrashTests(ITestOutputHelper log) : IDisposable
         s.Give(new Order(OrderKind.Deconstruct, ghost.Number)); s.Step(); Assert.True(ghost.Ruin, "the waiting ghost was not given up"); ship.Has[iron] = kept;
         var old = Place(s, "depot", spot.X + 40, spot.Y); s.Give(new Order(OrderKind.Deconstruct, old.Number)); s.Step(); Assert.True(old.Doomed || old.Ruin, "the finished depot was not marked");
 
-        // The repair depot (Q4) holds rockets, a good; a cargo truck damaged beside it is mended; the Sower takes rockets only from a depot.
+        // The repair depot (Q4) holds rockets, a good; a transport damaged beside it is mended; the Sower takes rockets only from a depot.
         var repair = Place(s, "repair_depot", ship.X + 90, ship.Z - 90); repair.Has[(int)Good.Rockets] = 20;
-        var truck = Enumerable.Range(first, BattleSim.TruckSlots).First(i => b[i].Able && b[i].Role == Role.Driver); var haul = (Haulage)Field(s, "_haul"); haul.Trucks[truck - first] = default; b[truck].Load = 0; b[truck].X = repair.X + 14; b[truck].Z = repair.Z; b[truck].VX = b[truck].VZ = 0; b[truck].Hp = b[truck].Full * 0.3f; var hurt = b[truck].Hp; var mended = hurt; var depotBusy = false;
+        var truck = Enumerable.Range(first, BattleSim.TruckSlots).First(i => b[i].Able && b[i].Role == Role.Driver); b[truck].Load = 0; b[truck].X = repair.X + 14; b[truck].Z = repair.Z; b[truck].VX = b[truck].VZ = 0; b[truck].Hp = b[truck].Full * 0.3f; var hurt = b[truck].Hp; var mended = hurt; var depotBusy = false;
         Assert.Equal(0, s.TakeRockets(ship.X, ship.Z, 4)); Assert.Equal(4, s.TakeRockets(repair.X + 6, repair.Z, 4));
 
         // Liquid (item 1): a trench dug in the open, filled with blood until it floods.

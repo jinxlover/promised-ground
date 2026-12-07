@@ -16,8 +16,8 @@ public sealed partial class BattleSim : IWar
     private string LockOf(string[]? needs) { if (needs is null) return ""; foreach (var n in needs) if (!Unlocked(n)) return LockOf(n); return ""; }
 
     public IReadOnlyList<BuildingInfo> BuildingKinds => _w is null ? [] : _d.Buildings.Select((b, i) => new BuildingInfo(i, b.Name, b.Shown, b.Means, b.Whose, b.Does, b.Cost, b.Seconds, b.Crew, b.Does == Purpose.Crate ? _d.Supply.CrateReach : b.Reach /* v0.1.1 (A2): a squad's crate is within supply.crateReach */, b.HalfWide, b.HalfDeep, b.Height, b.CanBuild, LockOf(b.Needs), b.Room, b.BuiltBy)).ToArray();
-    public IReadOnlyList<RecipeInfo> Recipes => _w is null ? [] : _d.Recipes.Select((r, i) => new RecipeInfo(i, r.Shown, r.At, r.Makes, r.Many, r.Seconds, r.Cost, LockOf(r.Needs)) { Name = r.Name, Crew = r.Raises is null or "howitzer_tank" or "ox" ? 0 : CrewOf(Made.Sower) }).ToArray(); // v0.1.1 (cards): only the Sower takes a crew (BattleSim.War.Tanks.cs, Armed.cs)
-    public IReadOnlyList<MakeInfo> Makes => _w is null ? [] : _d.Makes.Select((m, i) => new MakeInfo(i, m.Name, m.Shown, m.Means, m.At == "hive" ? Side.Bugs : Side.Humans, m.Made, m.Cost, m.Seconds, _w.Known.Contains(m.Name), WhyNot(i)) { Needs = m.Needs ?? [], Icon = m.Icon ?? "", Crew = CrewOf(m.Made) }).ToArray();
+    public IReadOnlyList<RecipeInfo> Recipes => _w is null ? [] : _d.Recipes.Select((r, i) => new RecipeInfo(i, r.Shown, r.At, r.Makes, r.Many, r.Seconds, r.Cost, LockOf(r.Needs)) { Name = r.Name, Crew = Math.Max(0, r.Pop) }).ToArray(); // v0.1.2 (economy W1): the population a vehicle raised here takes
+    public IReadOnlyList<MakeInfo> Makes => _w is null ? [] : _d.Makes.Select((m, i) => new MakeInfo(i, m.Name, m.Shown, m.Means, m.At == "hive" ? Side.Bugs : Side.Humans, m.Made, m.Cost, m.Seconds, _w.Known.Contains(m.Name), WhyNot(i)) { Needs = m.Needs ?? [], Icon = m.Icon ?? "", Crew = Math.Max(0, m.Pop) }).ToArray(); // v0.1.2 (economy W1): Crew is the population it takes
 
     /// <summary>Where orbit saw the Hive at the landing: a circle of radius Guess that holds it, its middle off the Hive by up to half of that, the same in every run of this war.</summary>
     private (float X, float Z, float R) HiveGuess()
@@ -30,20 +30,21 @@ public sealed partial class BattleSim : IWar
     {
         get
         {
-            if (_w is not { } w) return default; int soldiers = 0, engineers = 0, workers = 0, free = 0, trucks = 0, idle = 0, bugs = 0, left = 0; for (var i = 0; i < _b.Length; i++)
+            if (_w is not { } w) return default; int soldiers = 0, engineers = 0, workers = 0, free = 0, carrying = 0, bugs = 0, left = 0; for (var i = 0; i < _b.Length; i++)
             {
                 ref var b = ref _b[i]; if (b.Act == Act.Dead) continue; if (b.Side == Side.Bugs) { bugs++; continue; }
-                switch (_squads[b.Group].Trade) { case Trade.Engineers: engineers++; break; case Trade.Trucks: trucks++; if (IdleHand(i)) idle++; break; case Trade.Workers: workers++; if (IdleHand(i)) free++; break; default: soldiers++; break; }
+                switch (_squads[b.Group].Trade) { case Trade.Engineers: engineers++; break; case Trade.Trucks: break; case Trade.Workers: workers++; if (HandCarries(i - FirstWorker)) carrying++; else if (FreeHand(i - FirstWorker)) free++; break; default: soldiers++; break; }
             }
             for (var k = 0; k < Infantry; k++) if (_squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count)) left++;
-            var (gx, gz, gr) = HiveGuess(); return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthSeen(w.Hive), /* Build 5 (fog): the Hive as last seen */ w.WokenAt >= 0, soldiers, engineers, workers, free, bugs, left, _d.Hive.Link, gx, gz, gr, w.Hive.Known, w.Aide.Mode, w.Aide.Stage, Commander.WhyText(w.Aide.Why), _heardN, soldiers + engineers + workers + trucks); // v0.1.1: Heard (opening W1); v0.1.2 (C0): Population as counted today, the cap and carrying are economy W1's
+            var (gx, gz, gr) = HiveGuess(); return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthSeen(w.Hive), /* Build 5 (fog): the Hive as last seen */ w.WokenAt >= 0, soldiers, engineers, workers, free, bugs, left, _d.Hive.Link, gx, gz, gr, w.Hive.Known, w.Aide.Mode, w.Aide.Stage, Commander.WhyText(w.Aide.Why), _heardN,
+                PopUsed(), PopCap(), carrying); // v0.1.1: Heard (opening W1); v0.1.2 (economy W1): population used and its cap, labourers carrying
         }
     }
     private float HealthOf(Structure s) => Math.Clamp(s.Hp / MathF.Max(1, KindOf(s).Health), 0, 1);
 
     private BuildingNow Now(Structure s)
     {
-        var d = KindOf(s); if (!AsSeen(s)) return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll, s.Long, s.RallyOn, s.Teams, s.GainNow, s.Held, d.Room, Waiting: s.Waiting, Doomed: s.Doomed, Dug: s.Dug, Flooded: FloodedWork(s), Short: s.Waiting ? s.Short : Good.None, Closed: HoleShut(s, d, s.Ruin)); // Build 5: Flooded is liquid-sim's
+        var d = KindOf(s); if (!AsSeen(s)) return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll, s.Long, s.RallyOn, s.Teams, s.GainNow, s.Held, d.Room, Waiting: s.Waiting, Doomed: s.Doomed, Dug: s.Dug, Flooded: FloodedWork(s), Short: s.Waiting ? s.Short : Good.None, Closed: HoleShut(s, d, s.Ruin), Beds: d.Does == Purpose.Home ? d.Beds : s == _w!.Ship ? _d.Population.ShipBeds : 0, Enough: s.Enough); // Build 5: Flooded is liquid-sim's; v0.1.2 (economy W1): Beds, Enough
         // Build 5 (item 14, fog): a bug building as our side last saw it; what goes on inside it isn't seen at all. LastSeen: nobody watches it now.
         var now = _w!.Sight.Watched(s.X, s.Z); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.SeenBuilt, s.SeenRuin ? 0 : s.SeenHp, d.Health, 0, 0, d.Crew, -1, s.SeenRuin, s.X, s.Z, "", s.Known, s.Long, -1, 0, 0, 0, d.Room, Flooded: now && FloodedWork(s), LastSeen: !now, Closed: HoleShut(s, d, s.SeenRuin)); // liquid in a work nobody watches now is not seen either
     }

@@ -43,7 +43,6 @@ public class V011CrateTests
         var works = Place(s, "ammo_works", w.Ship.X - 60, w.Ship.Z + 40); works.Recipe = recipe; works.Has[(int)Good.Cartridges] = 30; var depot = Place(s, "depot", w.Ship.X + 50, w.Ship.Z + 70);
         var carried = Until(s, () =>
         {
-            for (var t = 0; t < h.Trucks.Length; t++) Assert.False(h.Trucks[t].Stage != 0 && Ammo(h.Trucks[t].Good), "a truck carries ammunition");
             return depot.Has[(int)Good.Cartridges] + w.Ship.Has[(int)Good.Cartridges] > 150 || depot.Has[(int)Good.Cartridges] > 0;
         }, 20 * 120);
         Assert.True(carried, $"no rounds reached a supply depot ({works.Has[(int)Good.Cartridges]} left at the works, {depot.Coming[(int)Good.Cartridges]} coming, '{works.Why}')");
