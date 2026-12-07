@@ -1,0 +1,309 @@
+"""The laser small arms (v0.1.2, lasers W2; GAME_BIBLE 8.4 and 8.20: our own designs, never another game's files).
+
+Run headless, one job at a time, through the cutoff:
+    python tools/run.py --max 20 -- E:/Blender/4.2/blender.exe -b --factory-startup --python tools/blender/weapons/build_lasers.py [-- name ...]
+    names: rifle gun marksman shortgun pistol fp cartridge (default all)
+
+Writes assets/models/weapon_laser_<name>.glb with its sidecar weapon_laser_<name>.weapon.json (Scene/HeldWeapon.cs reads it:
+points, ragdoll box, the bolt's weapon and colour), flat own sets for each part's look (gun iron, stock wood, bright steel,
+the glow of the cartridge window and the sleeve's holes), and assets/models/spent_cartridge.glb (library materials: the
+ground draws it through the mesh pass). STANDALONE: none of them is put into a soldier model here; the humans track binds
+them to the Mixamo skeleton's Rifle bone (W5). The first-person rifle (weapon_laser_rifle_fp) is the rifle finer, for the
+held view.
+
+Frame: the soldier's Rifle joint (glTF local): metres, bore +Y, top +Z, right +X. Every weapon keeps today's points within
+2 cm, so the clips made for today's guns fit (checked here and in V012BoltWindowTests): right grip (0, 0, -0.05), left hand
+(0, 0.22, -0.012), stock end (0, -0.37, 0.02), the muzzle socket of its soldier model (rifle, marksman's and short gun
+0.66, machine gun 0.81, pistol 0.41; all at z 0.018). The pistol's left hand sits on its body at y 0.20.
+
+Shape language (GAME_BIBLE 8.4, 8.20): flat pressed-iron boxes with every bolt on show; the cooling sleeve full of round
+holes round the emitter (each hole a disc of the glow look inside it); the fat square cartridge with the pressed cross and
+a narrow window down its right side; wooden stocks; the machine gun the same box larger on two folding legs; the marksman's
+a longer, thicker sleeve and a tube sight in a cloth sleeve; the short gun a short box with a fat flared emitter mouth; the
+pistol the short square machine pistol with a short sleeve and a wire stock.
+"""
+import json
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import common  # noqa: E402
+import build_weapons_1944 as w44  # noqa: E402  (its Geo, masks, sizes and bounds; nothing of its weapons)
+
+V = Vector
+Geo = w44.Geo
+deg = math.radians
+BZ = 0.018                     # the bore's height in the Rifle frame
+TODAY = {"grip_right": (0.0, 0.0, -0.05), "grip_left": (0.0, 0.22, -0.012), "stock_end": (0.0, -0.37, 0.02)}
+MUZZLE = {"rifle": 0.66, "gun": 0.81, "marksman": 0.66, "shortgun": 0.66, "pistol": 0.41, "fp": 0.66}
+COLOUR = {"rifle": "rifle", "gun": "gun", "marksman": "marksman", "shortgun": "shortgun", "pistol": "pistol", "fp": "rifle"}
+LOOKS = {"gun": ((46, 47, 49), 0.55, 0.85), "wood": ((104, 70, 40), 0.7, 0.0), "steel": ((150, 152, 156), 0.35, 1.0),
+         "glow": ((215, 230, 255), 0.3, 0.0), "cloth": ((92, 86, 70), 0.9, 0.0)}
+
+
+# ------------------------------------------------------------------------------------------------ parts
+
+def sleeve(g, y0, y1, r, rows=4, holes=7, n=14):
+    """The cooling sleeve: a tube from y0 to y1 at the bore, a lip at each end, and rows of round holes along it, each a
+    disc of the glow look sunk a hair under the surface with an iron rim round it."""
+    g.lathe([(r - 0.004, 0), (r, 0.004), (r, (y1 - y0) - 0.004), (r - 0.004, y1 - y0)], (0, y0, BZ), (0, 1, 0), "gun", n=n)
+    g.ring_band((0, y0 + 0.006, BZ), (0, 1, 0), r - 0.001, r + 0.003, 0.012, "gun", n=n)
+    g.ring_band((0, y1 - 0.006, BZ), (0, 1, 0), r - 0.001, r + 0.003, 0.012, "gun", n=n)
+    hr = min(0.0065, r * 0.24); span = (y1 - y0) - 0.04
+    for k in range(rows):
+        a = deg(90 + (k - (rows - 1) / 2) * (150 / max(1, rows - 1)))  # over the top and both sides, not underneath
+        out = V((math.cos(a), 0, math.sin(a)))
+        for j in range(holes):
+            y = y0 + 0.02 + span * (j + 0.5 * (k % 2)) / (holes - 0.5)
+            if y > y1 - 0.02:
+                continue
+            c = V((0, y, BZ)) + out * (r + 0.0004)
+            g.lathe([(0, 0), (hr, 0), (hr, 0.0008), (0, 0.0008)], c - out * 0.0012, out, "glow", n=8)
+
+
+def emitter(g, y0, y1, r, flare=1.0):
+    """The emitter head in front of the sleeve: a ribbed focusing ring, a short throat and the lens (the glow look) at the
+    muzzle; flare widens the mouth (the short gun)."""
+    L = y1 - y0
+    g.lathe([(0, 0), (r * 0.9, 0), (r * 0.9, L * 0.18), (r * 1.05, L * 0.22), (r * 1.05, L * 0.38), (r * 0.85, L * 0.42),
+             (r * 0.85, L * 0.55), (r * 1.0 * flare, L * 0.92), (r * 1.0 * flare, L), (r * 0.7 * flare, L), (r * 0.6 * flare, L * 0.97)],
+            (0, y0, BZ), (0, 1, 0), "gun", n=14)
+    g.lathe([(0, 0), (r * 0.6 * flare, 0), (r * 0.6 * flare, 0.002), (0, 0.004)], (0, y0 + L * 0.97, BZ), (0, 1, 0), "glow", n=14)
+    for k in range(3):  # the ribs that hold the focusing ring
+        g.ring_band((0, y0 + L * (0.24 + 0.05 * k), BZ), (0, 1, 0), r * 1.0, r * 1.12, 0.004, "steel", n=14)
+
+
+def cartridge(g, y0, y1, depth, half, tilt=12.0, window=True, cross=True, look="gun"):
+    """The fat square cartridge under the box: tilted forward like the old magazine, a pressed cross on each flat side, a
+    narrow window down its right side (the glow look; it dims as the charges run down)."""
+    R = Matrix.Rotation(deg(tilt), 3, "X"); pivot = V((0, (y0 + y1) / 2, -0.03)); zb = -0.03 - depth
+    g.box((-half, y0, zb), (half, y1, -0.030), look, rot=R, pivot=pivot)
+    g.box((-half - 0.002, y0 - 0.002, zb - 0.006), (half + 0.002, y1 + 0.002, zb), "steel", rot=R, pivot=pivot)  # the base plate
+    if cross:
+        mid = (y0 + y1) / 2; h = (depth - 0.02) / 2
+        for x in (-half - 0.0015, half + 0.0015):
+            for t in (33, -33):
+                g.box((x - 0.0015, mid - 0.004, zb + 0.012), (x + 0.0015, mid + 0.004, -0.042), look, rot=R @ Matrix.Rotation(deg(t), 3, "X"), pivot=V((0, mid, zb + 0.012 + h)))
+    if window:
+        g.box((half + 0.0012, y1 - 0.016, zb + 0.016), (half + 0.0028, y1 - 0.008, -0.040), "glow", rot=R, pivot=pivot)
+
+
+def bolts_row(g, y0, y1, z, n, x=0.0285):
+    """Every bolt on show: a row of round heads down each side of the box."""
+    for i in range(n):
+        y = y0 + (y1 - y0) * i / max(1, n - 1)
+        for s in (-1, 1):
+            g.cyl((s * x, y, z), (s * (x + 0.0025), y, z), 0.0032, "steel", n=6)
+
+
+def rifle_box(g, front=0.205, back=-0.085, wide=0.027, top=0.050, bottom=-0.034):
+    """The receiver: a flat pressed box, its top cover, the rail, the cocking stud and the trigger guard."""
+    g.box((-wide, back, bottom), (wide, front, top), "gun")
+    g.box((-wide + 0.008, back + 0.015, top), (wide - 0.008, front - 0.055, top + 0.016), "gun")
+    g.box((-0.005, back + 0.02, top + 0.016), (0.005, front - 0.06, top + 0.022), "steel")
+    g.box((wide, 0.03, 0.004), (wide + 0.006, 0.12, 0.038), "gun"); g.box((wide + 0.006, 0.10, 0.016), (wide + 0.025, 0.114, 0.030), "steel")
+    g.pipe([(0, 0.060, bottom + 0.002), (0, 0.050, bottom - 0.028), (0, 0.002, bottom - 0.028), (0, -0.012, bottom + 0.004)], 0.004, "steel", n=6)
+    g.box((-0.0025, 0.03, bottom - 0.022), (0.0025, 0.038, bottom), "steel")
+    bolts_row(g, back + 0.02, front - 0.02, top - 0.012, 5, x=wide)
+    bolts_row(g, back + 0.02, front - 0.02, bottom + 0.012, 5, x=wide)
+
+
+def rifle_stock(g, butt=-0.375, drop=1.0):
+    """The wooden stock and pistol grip of today's rifle (suit.py rifle_wood), the butt plate in steel."""
+    g.loft_y([(butt, -0.090 * drop, 0.044, 0.021, 5), (butt + 0.025, -0.092 * drop, 0.045, 0.024, 5), (-0.18, -0.052, 0.036, 0.022, 5), (-0.085, -0.034, 0.040, 0.024, 5)], "wood", n=10)
+    g.loft_z([(-0.028, -0.012, 0.018, 0.028, 4), (-0.075, -0.034, 0.017, 0.024, 4), (-0.120, -0.052, 0.018, 0.026, 4)], "wood", n=10)
+    g.loft_y([(butt - 0.004, -0.092 * drop, 0.046, 0.022, 5), (butt + 0.004, -0.093 * drop, 0.047, 0.023, 5)], "steel", n=10)
+
+
+def foregrip(g, y0=0.185, y1=0.36):
+    """The wooden fore-end under the sleeve where the left hand lies (y 0.22)."""
+    g.loft_y([(y0, -0.040, 0.004, 0.029, 5), (y0 + 0.17, -0.036, 0.000, 0.027, 5), (y1 + 0.015, -0.030, -0.004, 0.020, 5)], "wood", n=10)
+
+
+def lead(g, a, b, c, r=0.0045):
+    """The power lead from the cartridge's top into the base of the sleeve."""
+    g.pipe([V(a), V(a).lerp(V(b), 0.5) + V((0.004, 0, -0.006)), V(b), V(c)], r, "steel", n=6)
+
+
+# ------------------------------------------------------------------------------------------------ the weapons
+
+def build_rifle(fine=False):
+    g = Geo(["gun", "wood", "steel", "glow"]); n = 22 if fine else 14
+    rifle_box(g); rifle_stock(g); foregrip(g)
+    sleeve(g, 0.205, 0.54, 0.027, rows=4 if not fine else 5, holes=7 if not fine else 9, n=n)
+    emitter(g, 0.54, 0.66, 0.022)
+    cartridge(g, 0.062, 0.156, 0.150, 0.021)
+    lead(g, (0.012, 0.150, -0.032), (0.016, 0.190, -0.018), (0.014, 0.215, 0.000))
+    g.box((-0.005, 0.50, 0.044), (0.005, 0.515, 0.076), "gun")       # front sight on the sleeve's lip
+    g.box((-0.013, -0.02, 0.064), (0.013, 0.0, 0.080), "gun")        # rear sight
+    if fine:  # the held view sees it close: the window frame, screws on the cover, a sling loop
+        g.box((0.0225, 0.07, -0.150), (0.0245, 0.15, -0.140), "steel", rot=Matrix.Rotation(deg(12), 3, "X"), pivot=V((0, 0.109, -0.105)))
+        for y in (-0.06, 0.02, 0.10):
+            g.cyl((0, y, 0.066), (0, y, 0.069), 0.003, "steel", n=6)
+        g.pipe([(0.02, -0.25, -0.07), (0.03, -0.25, -0.085), (0.02, -0.25, -0.10)], 0.002, "steel", n=5)
+    return g.finish("LOD0"), {}
+
+
+def build_gun():
+    g = Geo(["gun", "wood", "steel", "glow"])
+    rifle_box(g, front=0.245, back=-0.16, wide=0.040, top=0.064, bottom=-0.042)
+    g.box((-0.034, -0.08, 0.064), (0.034, 0.17, 0.086), "gun"); g.box((-0.052, 0.03, 0.006), (0.052, 0.13, 0.052), "gun")
+    g.loft_y([(-0.375, -0.080, 0.050, 0.022, 5), (-0.34, -0.082, 0.050, 0.026, 5), (-0.16, -0.036, 0.040, 0.026, 5)], "wood", n=10)
+    g.loft_z([(-0.034, -0.012, 0.019, 0.028, 4), (-0.120, -0.052, 0.019, 0.027, 4)], "wood", n=10)
+    g.loft_y([(0.19, -0.050, 0.000, 0.033, 5), (0.36, -0.046, -0.004, 0.031, 5)], "wood", n=10)   # fore-end, the left hand at 0.22
+    sleeve(g, 0.245, 0.68, 0.036, rows=5, holes=9)
+    emitter(g, 0.68, 0.81, 0.028)
+    cartridge(g, 0.040, 0.170, 0.150, 0.030)
+    g.pipe([(0.0, 0.155, 0.086), (0, 0.165, 0.128), (0, 0.245, 0.128), (0, 0.255, 0.086)], 0.009, "steel", n=6)  # carry handle
+    g.ring_band((0, 0.60, BZ), (0, 1, 0), 0.036, 0.043, 0.03, "steel", n=14)
+    for x in (-0.026, 0.026):  # the two folding legs, folded along the sleeve
+        g.pipe([(x * 0.7, 0.60, -0.020), (x, 0.42, -0.050), (x * 1.2, 0.27, -0.052)], 0.0075, "steel", n=6)
+        g.box((x * 1.2 - 0.008, 0.255, -0.062), (x * 1.2 + 0.008, 0.275, -0.046), "steel")
+    lead(g, (0.02, 0.165, -0.032), (0.03, 0.215, -0.02), (0.026, 0.255, 0.005), r=0.006)
+    g.box((-0.005, 0.625, 0.054), (0.005, 0.645, 0.130), "gun"); g.box((-0.014, -0.02, 0.086), (0.014, 0.0, 0.112), "gun")
+    return g.finish("LOD0"), {}
+
+
+def build_marksman():
+    g = Geo(["gun", "wood", "steel", "glow", "cloth"])
+    rifle_box(g); rifle_stock(g); foregrip(g)
+    sleeve(g, 0.205, 0.56, 0.031, rows=5, holes=9)
+    emitter(g, 0.56, 0.66, 0.024)
+    cartridge(g, 0.062, 0.156, 0.110, 0.021)
+    lead(g, (0.012, 0.150, -0.032), (0.018, 0.190, -0.016), (0.016, 0.215, 0.000))
+    # The tube sight in its cloth sleeve, on two rings over the box.
+    for y in (0.02, 0.15):
+        g.box((-0.006, y - 0.006, 0.066), (0.006, y + 0.006, 0.084), "steel"); g.ring_band((0, y, 0.098), (0, 1, 0), 0.016, 0.020, 0.012, "steel", n=12)
+    g.lathe([(0.014, 0), (0.019, 0.004), (0.019, 0.26), (0.014, 0.264)], (0, -0.07, 0.098), (0, 1, 0), "cloth", n=12)
+    g.lathe([(0, 0), (0.012, 0), (0.012, 0.004), (0, 0.004)], (0, 0.193, 0.098), (0, 1, 0), "glow", n=12)  # the lens's glint
+    return g.finish("LOD0"), {}
+
+
+def build_shortgun():
+    g = Geo(["gun", "wood", "steel", "glow"])
+    rifle_box(g, front=0.18, back=-0.10, wide=0.030)
+    rifle_stock(g, butt=-0.37)
+    g.loft_y([(0.19, -0.040, 0.004, 0.031, 5), (0.33, -0.036, 0.000, 0.029, 5)], "wood", n=10)
+    sleeve(g, 0.18, 0.40, 0.032, rows=4, holes=5)
+    emitter(g, 0.40, 0.66, 0.030, flare=1.9)   # the fat flared mouth that throws the fan
+    cartridge(g, 0.050, 0.150, 0.120, 0.025)
+    lead(g, (0.014, 0.144, -0.032), (0.02, 0.170, -0.018), (0.018, 0.19, 0.000))
+    for k in range(4):  # ribs along the flare, at the four corners
+        a = deg(45 + 90 * k); x, z = math.cos(a) * 0.036, BZ + math.sin(a) * 0.036
+        g.box((x - 0.003, 0.44, z - 0.003), (x + 0.003, 0.56, z + 0.003), "steel")
+    return g.finish("LOD0"), {}
+
+
+def build_pistol():
+    g = Geo(["gun", "wood", "steel", "glow"])
+    g.box((-0.026, -0.12, -0.032), (0.026, 0.205, 0.050), "gun"); g.box((-0.018, -0.09, 0.050), (0.018, 0.14, 0.062), "gun")
+    bolts_row(g, -0.10, 0.185, 0.038, 4, x=0.026); bolts_row(g, -0.10, 0.185, -0.020, 4, x=0.026)
+    g.loft_z([(-0.030, -0.012, 0.018, 0.028, 4), (-0.115, -0.048, 0.018, 0.026, 4)], "wood", n=10)
+    sleeve(g, 0.205, 0.36, 0.022, rows=3, holes=4)
+    emitter(g, 0.36, 0.41, 0.018)
+    cartridge(g, 0.075, 0.125, 0.110, 0.018, tilt=0.0)
+    g.box((-0.012, -0.30, -0.045), (0.012, -0.285, 0.045), "steel")   # the wire stock's butt
+    g.pipe([(0, -0.12, 0.02), (0, -0.29, 0.02)], 0.008, "steel", n=6); g.pipe([(0, -0.12, -0.015), (0, -0.29, -0.03)], 0.008, "steel", n=6)
+    g.box((-0.005, 0.33, 0.040), (0.005, 0.345, 0.070), "gun")
+    g.pipe([(0, 0.060, -0.030), (0, 0.050, -0.060), (0, 0.002, -0.060), (0, -0.012, -0.028)], 0.004, "steel", n=6)
+    return g.finish("LOD0"), {"grip_left": [0.0, 0.20, -0.012], "stock_end": [0.0, -0.30, 0.0]}
+
+
+def build_cartridge():
+    """The spent cartridge: the fat square pack, its cross pressed in, the window dead and grey. Library materials (the
+    ground draws it through the mesh pass): metal.casing and paint.window. Stands upright, centred on its middle."""
+    common.reset_scene(); bm = bmesh.new(); mats = ["metal.casing", "paint.window"]
+    w, d, h = 0.042, 0.050, 0.150
+    def box(lo, hi, m, rot=None, pivot=None):
+        lo, hi = V(lo), V(hi); c = [V((x, y, z)) for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
+        if rot is not None:
+            p = V(pivot) if pivot is not None else (lo + hi) / 2; c = [p + rot @ (q - p) for q in c]
+        v = [bm.verts.new(q) for q in c]
+        for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+            bm.faces.new([v[i] for i in f]).material_index = mats.index(m)
+    box((-w / 2, -d / 2, -h / 2), (w / 2, d / 2, h / 2), "metal.casing")
+    box((-w / 2 - 0.002, -d / 2 - 0.002, -h / 2 - 0.006), (w / 2 + 0.002, d / 2 + 0.002, -h / 2), "metal.casing")
+    for x in (-w / 2 - 0.0012, w / 2 + 0.0012):
+        for t in (33, -33):
+            box((x - 0.0012, -0.004, -h / 2 + 0.012), (x + 0.0012, 0.004, h / 2 - 0.012), "metal.casing", rot=Matrix.Rotation(deg(t), 3, "X"), pivot=V((x, 0, 0)))
+    box((-0.006, d / 2, -h / 2 + 0.016), (0.006, d / 2 + 0.0015, h / 2 - 0.010), "paint.window")
+    box((-0.010, -0.010, h / 2), (0.010, 0.010, h / 2 + 0.008), "metal.casing")   # the contact stud
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new("LOD0"); bm.to_mesh(mesh); bm.free()
+    mesh.materials.append(common.material("metal.casing", (0.20, 0.20, 0.21, 1), 0.5, 0.9)); mesh.materials.append(common.material("paint.window", (0.06, 0.065, 0.07, 1), 0.35, 0.0))
+    for p in mesh.polygons:
+        p.use_smooth = False
+    uv = mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[li].vertex_index].co; n = poly.normal
+            uv.data[li].uv = (co.y * 6, co.z * 6) if abs(n.x) > 0.5 else (co.x * 6, co.z * 6) if abs(n.y) > 0.5 else (co.x * 6, co.y * 6)
+    obj = bpy.data.objects.new("LOD0", mesh); bpy.context.scene.collection.objects.link(obj)
+    col = mesh.color_attributes.new("Col", "FLOAT_COLOR", "POINT"); mesh.color_attributes.active_color = col
+    for v in mesh.vertices:
+        col.data[v.index].color = (0.0, 0.35, 1.0, 1.0)
+    obj.matrix_world = w44.TO_BLENDER
+    path = os.path.join(common.MODELS, "spent_cartridge.glb"); common.export_glb([obj], path, max_tris=600)
+    print(f"[lasers] spent_cartridge: {common.triangle_count(obj)} tris"); return path
+
+
+BUILDS = {"rifle": build_rifle, "gun": build_gun, "marksman": build_marksman, "shortgun": build_shortgun, "pistol": build_pistol, "fp": lambda: build_rifle(fine=True)}
+
+
+def build(key):
+    model = "weapon_laser_" + ("rifle_fp" if key == "fp" else key)
+    common.reset_scene()
+    obj, own_points = BUILDS[key]()
+    w44.masks(obj, V((0, 0, 1)))
+    sizes = w44.choose_sizes(obj, model)
+    common.unwrap_own([obj], margin_px=8, size=max(sizes.values()))
+    for s, size in sizes.items():
+        alb, rough, metal = LOOKS[s]
+        common.write_flat_set(model, s, size, alb, rough, metal, overwrite=True)
+    dens = common.texel_density([obj], model)
+    lo, hi = w44.bounds(obj); tris = common.triangle_count(obj)
+    points = {"muzzle": [0.0, MUZZLE[key], BZ], "muzzle_dir": [0.0, 1.0, 0.0], **{k: list(v) for k, v in TODAY.items()}, **own_points,
+              "eject": [0.03, 0.11, -0.10], "eject_dir": [0.6, 0.0, -0.8], "window": [0.024, 0.13, -0.10]}
+    # Today's points, within 2 cm (the clips were made for them).
+    want = {**{k: list(v) for k, v in TODAY.items()}, **({"grip_left": [0.0, 0.22, -0.012], "stock_end": [0.0, -0.30, 0.0]} if key == "pistol" else {})}
+    for k, v in want.items():
+        if (V(points[k]) - V(v)).length > 0.02:
+            raise ValueError(f"{model}: {k} at {points[k]} is more than 2 cm from today's {v}")
+    if hi.y < MUZZLE[key] - 0.02 or hi.y > MUZZLE[key] + 0.02:
+        raise ValueError(f"{model}: the muzzle end is at y {hi.y:.3f}, the socket at {MUZZLE[key]}")
+    obj.matrix_world = w44.TO_BLENDER
+    path = os.path.join(common.MODELS, model + ".glb")
+    common.export_glb([obj], path, max_tris=6000)
+    centre, half = (lo + hi) / 2, (hi - lo) / 2
+    data = {
+        "id": "laser_" + key, "model": model + ".glb", "kind": "laser", "frame": w44.FRAMES["rifle"], "attach": "Rifle",
+        "hold_offset": {"translation": [0.0, 0.0, 0.0], "rotation_xyz_deg": [0.0, 0.0, 0.0]},
+        "points": {k: w44.r5(v) for k, v in points.items()},
+        "ragdoll_box": {"centre": w44.r5(centre), "half_extents": w44.r5(half), "note": "box in the model frame (before the hold offset)"},
+        "dimensions": {"length_m": round(float(max(hi - lo)), 4), "bounds_min": w44.r5(lo), "bounds_max": w44.r5(hi)},
+        "triangles": tris,
+        "own_sets": {s: {"size": sizes[s], "px_per_m": round(dens.get(s) or 0)} for s in sorted(sizes)},
+        "bolt": {"weapon": COLOUR[key], "note": "the bolt's colour is planet.json look.bolts.byWeapon of this weapon"},
+        "looks": {"gun": "pressed iron", "wood": "the stock", "steel": "bolts, plates, the lead", "glow": "the cartridge window and the sleeve's holes, lit in the bolt's colour", "cloth": "the sight's sleeve"},
+        "for": "the humans track (W5) binds it to the Mixamo skeleton's Rifle bone; standalone until then",
+    }
+    common.write_json(model + ".weapon.json", data)
+    print(f"[lasers] {model}: {tris} tris, sets {sizes}, length {data['dimensions']['length_m']} m, muzzle end {hi.y:.3f}")
+    return data
+
+
+def main():
+    args = common.script_args()
+    keys = [a for a in args if a in BUILDS or a == "cartridge"] or list(BUILDS) + ["cartridge"]
+    for k in keys:
+        build_cartridge() if k == "cartridge" else build(k)
+
+
+if __name__ == "__main__":
+    main()
