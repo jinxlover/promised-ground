@@ -22,7 +22,7 @@ public sealed class HudStrip
     public readonly record struct Count(string Label, string Short, int Number, bool Glow = false, string? Text = null, string Icon = "", string Tip = "", bool Warn = false);
 
     private sealed class Cell { public Good Good; public string Name = "", Amount = "", Rate = "", Tip = "", Call = "", Icon = ""; public Vector4 Square, RateInk; public float Fill; public int Ready = -1, Most = -1; public float In = float.NaN, Out = float.NaN; }
-    private static readonly Vector4 Green = new(0.42f, 0.66f, 0.26f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1);
+    private static Vector4 Green => Palette.Good; private static Vector4 Amber => Palette.Warn; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
     private const float Gap = 7, CountGap = 12, PauseWide = 52, SpeedWide = 34, MenuWide = 48; // Gap: what the interface leaves between things on one line
     private readonly Cell[] _cells = new Cell[10]; private int _cellsN; private readonly StockNow[] _stock = new StockNow[16]; private long _asked = -1000;
     private readonly string[] _numbers = new string[10000]; private string _clock = ""; private int _clockAt = -1; private string _fps = ""; private int _fpsAt = -1;

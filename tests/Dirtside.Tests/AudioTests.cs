@@ -431,7 +431,10 @@ public class AudioTests
         using var player = new MusicPlayer(AudioData.Current.Music, Path.GetTempPath());
         var mix = new float[Mixer.Block * 2];
         for (var b = 0; b < 50; b++)
+        {
             player.Render(mix, muted: false, duckDb: 0);
+            player.Settle(); // v0.1.2 (app): songs open on another thread
+        }
         Assert.True(mix.All(x => x == 0f));
         Assert.Equal(4, player.Problems.Count);
     }

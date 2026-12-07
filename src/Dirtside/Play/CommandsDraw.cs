@@ -6,7 +6,7 @@ namespace Dirtside.Play;
 // What the hands show: who is chosen, where they go, where the shells will fall, and the strip along the bottom.
 public sealed partial class Commands
 {
-    private static readonly Vector4 White = new(0.85f, 0.83f, 0.76f, 0.9f), Quiet = new(0.85f, 0.83f, 0.76f, 0.42f), Orange = new(1f, 0.36f, 0.05f, 0.95f), Red = new(0.95f, 0.06f, 0.03f, 0.95f), Grey = new(0.4f, 0.4f, 0.4f, 0.6f), Dark = new(0.012f, 0.012f, 0.014f, 0.72f), Green = new(0.16f, 0.5f, 0.16f, 0.9f), Amber = new(0.9f, 0.5f, 0.06f, 0.9f);
+    private static readonly Vector4 White = new(0.85f, 0.83f, 0.76f, 0.9f), Quiet = new(0.85f, 0.83f, 0.76f, 0.42f), Orange = new(1f, 0.36f, 0.05f, 0.95f), Grey = new(0.4f, 0.4f, 0.4f, 0.6f), Dark = new(0.012f, 0.012f, 0.014f, 0.72f); private static Vector4 Red => Palette.Bad with { W = 0.95f }; private static Vector4 Green => Palette.Good with { W = 0.9f }; private static Vector4 Amber => Palette.Warn with { W = 0.9f }; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
     private readonly Vector2[] _stakes = new Vector2[16]; private readonly (GroupInfo Was, string Text)[] _labels = new (GroupInfo, string)[512]; private Vector2 _ui = new(1920, 1080), _cell, _stripAt; private int _cells, _cols = 1, _rows = 1, _stripOver = -1; private readonly int[] _cellOf = new int[512];
 
     public void Draw(PlayContext c, IUi ui)

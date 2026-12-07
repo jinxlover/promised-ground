@@ -39,7 +39,8 @@ public static class UiStyle
     public static readonly float Tile = MathF.Max(24, InterfaceData.Now.Cards.Tile), TilePicture = MathF.Max(8, InterfaceData.Now.Cards.TilePicture), CardPicture = MathF.Max(16, InterfaceData.Now.Cards.CardPicture),
         CardWide = MathF.Max(120, InterfaceData.Now.Cards.CardWide), RowIcon = MathF.Max(6, InterfaceData.Now.Cards.RowIcon), TopIcon = MathF.Max(6, InterfaceData.Now.Cards.TopIcon),
         TopBright = Math.Clamp(InterfaceData.Now.Cards.TopBright, 0.5f, 3), TopPlate = Math.Clamp(InterfaceData.Now.Cards.TopPlate, 0, 1); // v0.1.1b (note 28)
-    public static readonly Vector4 Short = Colour(InterfaceData.Now.Cards.Short, new CardsLook().Short);
+    /// <summary>v0.1.2 (app): from the colour set the player chose (<see cref="Palette"/>).</summary>
+    public static Vector4 Short => Palette.Short;
 
     /// <summary>A colour from data: [r, g, b, a]; the default if it isn't four numbers.</summary>
     public static Vector4 Colour(float[]? v, float[] fallback) => v is { Length: 4 } ? new Vector4(v[0], v[1], v[2], v[3]) : new Vector4(fallback[0], fallback[1], fallback[2], fallback[3]);

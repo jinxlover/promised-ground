@@ -62,9 +62,12 @@ public sealed class Picture : IDisposable
     }
     private double _speedAt, _speedTick; private float _speed = 1; private static readonly long Started = System.Diagnostics.Stopwatch.GetTimestamp();
 
+    /// <summary>v0.1.2 (app; B13 gap 60): the player's brightness, times the grade's exposure (1: as the look and the hour say).</summary>
+    public static float Brightness { get; set; } = 1;
+
     public void Draw(int index, Action<Brutal.VulkanApi.CommandBuffer> after, PresentSync sync)
     {
-        var c = Live; var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = _renderer.Look.ShadowCool, Saturation = _renderer.Look.Saturation, Exposure = _renderer.Day?.Exposure ?? _renderer.Look.Exposure, Contrast = _renderer.Look.Contrast, HighlightWarm = _renderer.Look.HighlightWarm }; post = post with { DofPixels = post.DofPixels * 0.4f };
+        var c = Live; var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = _renderer.Look.ShadowCool, Saturation = _renderer.Look.Saturation, Exposure = (_renderer.Day?.Exposure ?? _renderer.Look.Exposure) * Brightness, Contrast = _renderer.Look.Contrast, HighlightWarm = _renderer.Look.HighlightWarm }; post = post with { DofPixels = post.DofPixels * 0.4f };
         _renderer.Render(c.Camera, (float)c.Time, index, post, after, sync);
     }
 

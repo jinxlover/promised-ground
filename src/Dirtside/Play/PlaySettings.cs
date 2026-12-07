@@ -22,6 +22,17 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
     /// <summary>Minutes between automatic saves; 0: only when the player leaves.</summary>
     public float Autosave { get; init; } = 5;
 
+    /// <summary>v0.1.2 (app; B13 gaps 59-62): interface size (0.75..1.5 of the window's own), brightness (0.5..1.5, times the picture's exposure), vsync, a frame limit
+    /// (frames a second; 0: none), the master, interface and ambience volumes (0..1, beside Effects and Music), quiet while the window is not in front, and the colours
+    /// ("usual" or "redGreen": the interface palette only, data/interface.json "palettes").</summary>
+    public float UiSize { get; init; } = 1; public float Brightness { get; init; } = 1; public bool Vsync { get; init; } = true; public int FrameLimit { get; init; }
+    public float MasterVolume { get; init; } = 1; public float InterfaceVolume { get; init; } = 1; public float AmbienceVolume { get; init; } = 1; public bool QuietBehind { get; init; }
+    public string Colours { get; init; } = "usual";
+    public const float UiLeast = 0.75f, UiMost = 1.5f, BrightLeast = 0.5f, BrightMost = 1.5f; public static readonly int[] Limits = [0, 30, 60, 90, 120, 144, 240];
+    /// <summary>v0.1.2 (app; 3-hour run issue 10): the player's graphics before a graphics-card failure lowered them (null: nothing lowered), put back once a start reaches its
+    /// first war tick; CardFails: card failures in a row since the last good start (a second one with the earlier graphics keeps Low).</summary>
+    public GraphicsWas? Earlier { get; init; } public int CardFails { get; init; }
+
     /// <summary>Nothing was remembered: this is the first start on this PC, and the graphics are chosen by the card (<see cref="Fit"/>).</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool First { get; init; }
 
@@ -34,10 +45,14 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
         try
         {
             var s = JsonSerializer.Deserialize<PlaySettings>(File.ReadAllText(path), Json) ?? new();
-            return s with { Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600), Autosave = float.IsFinite(s.Autosave) ? Math.Clamp(s.Autosave, 0, 60) : 5, Keys = Dropped(s.Keys), Planet = s.Planet ?? "1", Gore = Math.Clamp(s.Gore, 0, 2), MusicVolume = float.IsFinite(s.MusicVolume) ? Math.Clamp(s.MusicVolume, 0, 1) : 0.6f, PanSpeed = float.IsFinite(s.PanSpeed) ? Math.Clamp(s.PanSpeed, PanLeast, PanMost) : PanStart };
+            return s with { Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600), Autosave = float.IsFinite(s.Autosave) ? Math.Clamp(s.Autosave, 0, 60) : 5, Keys = Dropped(s.Keys), Planet = s.Planet ?? "1", Gore = Math.Clamp(s.Gore, 0, 2), MusicVolume = float.IsFinite(s.MusicVolume) ? Math.Clamp(s.MusicVolume, 0, 1) : 0.6f, PanSpeed = float.IsFinite(s.PanSpeed) ? Math.Clamp(s.PanSpeed, PanLeast, PanMost) : PanStart,
+                UiSize = Fin(s.UiSize, 1, UiLeast, UiMost), Brightness = Fin(s.Brightness, 1, BrightLeast, BrightMost), FrameLimit = Array.IndexOf(Limits, s.FrameLimit) >= 0 ? s.FrameLimit : 0, MasterVolume = Fin(s.MasterVolume, 1, 0, 1), InterfaceVolume = Fin(s.InterfaceVolume, 1, 0, 1),
+                AmbienceVolume = Fin(s.AmbienceVolume, 1, 0, 1), Colours = s.Colours is "usual" or "redGreen" ? s.Colours : "usual", Earlier = s.Earlier is { Quality: "low" or "normal" or "high" } e ? e with { Scale = Fin(e.Scale, 1, 0.5f, 1) } : null, CardFails = Math.Clamp(s.CardFails, 0, 9) }; // v0.1.2 (app)
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new() { First = true }; }
     }
+
+    private static float Fin(float v, float usual, float least, float most) => float.IsFinite(v) ? Math.Clamp(v, least, most) : usual;
 
     /// <summary>v0.1.1: the three Keys-page options and the "Last alarm" deed are gone; a key file that still has them loads without them.</summary>
     public static readonly string[] Gone = ["option.hold", "option.drag", "option.hints", "alarm", "work"]; // v0.1.2 (C0): "work" (Back to work) is gone with the trucks' hauling
@@ -49,3 +64,6 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.Error.WriteLine($"Could not save the settings: {e.Message}"); }
     }
 }
+
+/// <summary>v0.1.2 (app): the graphics a player had chosen: quality, sharpness (render scale), full screen.</summary>
+public sealed record GraphicsWas(string Quality, float Scale, bool Full);

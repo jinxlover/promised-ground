@@ -28,6 +28,8 @@ public sealed unsafe class Swapchain : IDisposable
     public int Height { get; private set; }
     public int ImageCount => _images.Length;
     public VkPresentModeKHR PresentMode { get; private set; }
+    /// <summary>v0.1.2 (app): wait for the screen (the usual). Off: the next build of the swapchain presents as soon as a frame is ready.</summary>
+    public bool Vsync { get; set; } = true;
     /// <summary>How many times the swapchain has been (re)built.</summary>
     public int Builds { get; private set; }
     public bool IsUsable => !_swapchain.IsNull() && Width > 0 && Height > 0;
@@ -73,8 +75,14 @@ public sealed unsafe class Swapchain : IDisposable
         if ((features & VkFormatFeatureFlags.BlitDstBit) == 0)
             throw new InvalidOperationException($"The window's image format {chosen.Format} cannot be drawn into by a scaled copy on this GPU.");
 
-        // Vsync (FIFO, always supported): no tearing, and the GPU is not run flat out above the monitor's rate.
+        // Vsync (FIFO, always supported): no tearing, and the GPU is not run flat out above the monitor's rate. v0.1.2 (app; B13 gap 60): the player may turn it off:
+        // then mailbox where the card has it (no tearing, no waiting), else immediate, else FIFO after all.
         PresentMode = VkPresentModeKHR.FifoKHR;
+        if (!Vsync)
+        {
+            var modes = new VkPresentModeKHR[physical.GetSurfacePresentModesKHR_Count(surface)]; physical.GetSurfacePresentModesKHR_Write(surface, modes);
+            if (Array.IndexOf(modes, VkPresentModeKHR.MailboxKHR) >= 0) PresentMode = VkPresentModeKHR.MailboxKHR; else if (Array.IndexOf(modes, VkPresentModeKHR.ImmediateKHR) >= 0) PresentMode = VkPresentModeKHR.ImmediateKHR;
+        }
 
         var imageCount = Math.Max(capabilities.MinImageCount, 3);
         if (capabilities.MaxImageCount > 0)

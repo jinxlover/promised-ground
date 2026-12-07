@@ -21,6 +21,8 @@ public sealed class InterfaceData
     public TrucksLook Trucks { get; init; } = new();
     // v0.1.2 (C0): the hover's job label (rts-ui W4 draws it), by BodyJob name: the shortest plain words; {good} and {building} come from BodyView.JobOf.
     public Dictionary<string, string> Jobs { get; init; } = [];
+    // v0.1.2 (app): the frame's time for the rules, the colour sets, the field book's words (AppLook.cs).
+    public AppLook App { get; init; } = new(); public Dictionary<string, PaletteLook> Palettes { get; init; } = [];
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
