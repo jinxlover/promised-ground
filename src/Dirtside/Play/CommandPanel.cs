@@ -44,7 +44,10 @@ public sealed partial class Commands
     private static readonly Cell[][] Rows_ = Enum.GetValues<PanelKind>().Select(RowOf).ToArray();
     /// <summary>For the tests: the buttons' names of a kind's panel, in order.</summary>
     public static string[] ButtonsOf(PanelKind kind) => RowOf(kind).Select(c => c.Name).ToArray();
-    private const float PanelWide = 4 * 92 + 22, CellWide = 88, CornerRight = 164;
+    // v0.1.1b (tutorial-run notes 5 and 10): three buttons to a row, wide enough for every word whole ("Attack move", "Deconstruct", "Back to work"); the panel's height is worked out
+    // from its rows, not taken from the last frame, and the whole block (the men's cards above it too) is kept inside the window at every size.
+    private const float PanelWide = 4 * 92 + 22, CornerRight = 164; private const int Across = 3;
+    private static readonly float CellWide = MathF.Floor((PanelWide - 2 * UiStyle.Pad - (Across - 1) * 7) / Across);
     private PanelKind _kind; private bool _engineerIn; private float _kindAt = -9; private readonly byte[] _vehicle = new byte[512]; private readonly int[] _rideGroup = new int[256], _rideBody = new int[256];
 
     /// <summary>What the panel stands for now (for the tests and the build bar).</summary>
@@ -100,22 +103,45 @@ public sealed partial class Commands
     private void DrawPanel(PlayContext c, IUi ui)
     {
         _panelShown = false; if (c.MapOpen || c.Direct != DirectView.None || _kind == PanelKind.None) return;
-        var cards = CardsLayout(c); var tall = ui is Ui u0 && u0.Where("panel orders", out var was) ? was.Size.Y : 190; var at = new Vector2(ui.Size.X - CornerRight - PanelWide, ui.Size.Y - 8 - tall);
+        var row = Rows_[(int)_kind]; var tall = PanelTall(row.Length, _kind == PanelKind.Squad); var top = UiStyle.TopBar + 8; // v0.1.1b (note 10): its own height, from its rows
+        var at = new Vector2(MathF.Max(0, ui.Size.X - CornerRight - PanelWide), MathF.Max(top, ui.Size.Y - 8 - tall)); var cards = CardsLayout(c, at.Y - 4 - top); // the men's cards get only the room above it
         _blockAt = new Vector2(at.X, at.Y - (cards.Y > 0 ? cards.Y + 4 : 0)); _blockSize = new Vector2(PanelWide, at.Y + tall - _blockAt.Y); _panelShown = true; ui.Call("orders.block", _blockAt, _blockSize); c.Labels.Keep(_blockAt, _blockSize);
         if (cards.Y > 0) DrawCards(c, ui, _blockAt);
-        if (ui.Panel("orders", "", at, new Vector2(PanelWide, 0), false))
+        if (ui.Panel("orders", "", at, new Vector2(PanelWide, MathF.Min(tall, ui.Size.Y - 8 - at.Y)), false))
         {
-            ui.Text(Header(c), Ui.Bone, 16);
-            var row = Rows_[(int)_kind]; for (var k = 0; k < row.Length; k++) Grid(c, ui, row[k], Off(c, row[k]), k % 4 != 0);
-            if (_kind == PanelKind.Squad) // the formation row: rifle squads (A3.3)
+            ui.Text(Header(c), Ui.Bone, 16); var holds = HoldsFireNow();
+            for (var k = 0; k < row.Length; k++) Grid(c, ui, row[k], Off(c, row[k]), k % Across != 0, row[k].Name == "order.holdfire" && holds);
+            if (_kind == PanelKind.Squad) // the formation row: rifle squads (A3.3); each button as wide as its word needs, the rest shared (note 5: "Column" whole)
             {
-                ui.Space(2); for (var i = 0; i < Rows.Length; i++)
+                ui.Space(2); var widths = FormationWidths(ui); for (var i = 0; i < Rows.Length; i++)
                 {
-                    if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; if (ui is Ui fu ? fu.IconButton(Rows[i].Icon, Rows[i].Says, 66, null, lit) : ui.Button(lit ? Lit[i] : Rows[i].Says, 66)) { if (!Loose(c)) continue; if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); }
+                    if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; if (ui is Ui fu ? fu.IconButton(Rows[i].Icon, Rows[i].Says, widths[i], null, lit) : ui.Button(lit ? Lit[i] : Rows[i].Says, widths[i])) { if (!Loose(c)) continue; if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); }
                 }
             }
         }
         ui.EndPanel(); if (ui is Ui u) Corners(c, ui, u);
+    }
+
+    /// <summary>v0.1.1b (note 10): the panel's height from its rows: the name's line, the grid (three to a row), the formation row. A little more than it takes, never less,
+    /// so nothing hangs below the window and nothing waits a frame to find its place.</summary>
+    private static float PanelTall(int buttons, bool formations)
+    {
+        var rows = (buttons + Across - 1) / Across; var name = 16 * UiStyle.TextBody / 15 * 1.35f + UiStyle.Gap; var line = UiStyle.Row + UiStyle.Gap;
+        return 2 * UiStyle.Pad + name + rows * line + (formations ? 2 + line : 0) - UiStyle.Gap + 2;
+    }
+    private readonly float[] _formWide = new float[5]; private bool _formMeasured;
+    /// <summary>v0.1.1b (note 5): the formation buttons' widths: each its icon and its word, the room left shared out. Measured once.</summary>
+    private float[] FormationWidths(IUi ui)
+    {
+        if (_formMeasured) return _formWide; var inner = PanelWide - 2 * UiStyle.Pad - (Rows.Length - 1) * 7; var need = 0f;
+        for (var i = 0; i < Rows.Length; i++) { _formWide[i] = (ui is Ui u ? u.Measure(Rows[i].Says, UiStyle.TextBody) : Rows[i].Says.Length * 8) + MathF.Round(UiStyle.Row * 0.72f) + 7 + 8; need += _formWide[i]; }
+        var share = (inner - need) / Rows.Length; for (var i = 0; i < Rows.Length; i++) _formWide[i] = MathF.Floor(share >= 0 ? _formWide[i] + share : _formWide[i] * inner / need);
+        _formMeasured = ui is Ui; return _formWide;
+    }
+    /// <summary>v0.1.1b (note 6): every walking group in hand holds its fire (the Hold fire button is lit).</summary>
+    private bool HoldsFireNow()
+    {
+        var any = false; for (var i = 0; i < _n; i++) { if (!_chosen.Contains(_g[i].Number) || Guns(_g[i])) continue; if (!_g[i].HoldsFire) return false; any = true; } return any;
     }
 
     /// <summary>Why a button of the panel can't be pressed now, or null.</summary>
@@ -130,9 +156,9 @@ public sealed partial class Commands
     };
 
     /// <summary>One square-ish grid button; its key is drawn in its corner afterwards. Four to a row.</summary>
-    private void Grid(PlayContext c, IUi ui, in Cell cell, string? off, bool same)
+    private void Grid(PlayContext c, IUi ui, in Cell cell, string? off, bool same, bool lit = false)
     {
-        if (same) ui.SameLine(); ui.Call(cell.Name); if (!(ui is Ui u ? u.IconButton(cell.Name, cell.Says, CellWide, off) : ui.Button(cell.Says, CellWide, off))) return; // v0.1.1 (cards, A4.2, the owner): the icon beside the word; the word stays
+        if (same) ui.SameLine(); ui.Call(cell.Name); if (!(ui is Ui u ? u.IconButton(cell.Name, cell.Says, CellWide, off, lit) : ui.Button(cell.Says, CellWide, off))) return; // v0.1.1b (note 6): Hold fire lit while it is on // v0.1.1 (cards, A4.2, the owner): the icon beside the word; the word stays
         switch (cell.Name)
         {
             case "order.move": Do(c, "move", false); break; case "order.attack": Do(c, "attack", false); break; case "order.stop": Do(c, "stop", false); break; case "order.hold": Do(c, "hold", false); break;
@@ -177,7 +203,7 @@ public sealed partial class Commands
     private readonly KitInfo[] _kits = new KitInfo[32]; private int _kitN; private float _kitsAt = -9; private readonly string[] _kitLetters = new string[32];
 
     /// <summary>Which men get a card now, and the size of the cards' box (0 high: none).</summary>
-    private Vector2 CardsLayout(PlayContext c)
+    private Vector2 CardsLayout(PlayContext c, float room = float.MaxValue)
     {
         _cardN = _cardAll = 0; var look = Look.Profile; var most = Math.Clamp(look.Most, 1, _cardIds.Length);
         if (_menN > 0) { for (var k = 0; k < _menN; k++) { if (_cardN < most) _cardIds[_cardN++] = _men[k]; _cardAll++; } }
@@ -187,7 +213,10 @@ public sealed partial class Commands
                 if (b.Side != Side.Humans || b.Act is Act.Dead || c.Battle.GroupOf(b.Id) is not (>= 0 and var g) || !_chosen.Contains(g) || Partial(g) || !ManKind(g)) continue; if (_cardN < most) _cardIds[_cardN++] = b.Id; _cardAll++;
             }
         if (_cardN == 0) return Vector2.Zero; _cardSize = new Vector2(look.Card.Length > 0 ? look.Card[0] : 38, look.Card.Length > 1 ? look.Card[1] : 50); var gap = look.Gap;
-        _cardPer = Math.Max(1, (int)((PanelWide - 8 + gap) / (_cardSize.X + gap))); var rows = (_cardN + (_cardAll > _cardN ? 1 : 0) + _cardPer - 1) / _cardPer; return new Vector2(PanelWide, rows * (_cardSize.Y + gap) + 8 - gap);
+        _cardPer = Math.Max(1, (int)((PanelWide - 8 + gap) / (_cardSize.X + gap))); var rows = (_cardN + (_cardAll > _cardN ? 1 : 0) + _cardPer - 1) / _cardPer;
+        var fit = (int)((room - 8 + gap) / (_cardSize.Y + gap)); if (fit < 1) { _cardN = 0; return Vector2.Zero; } // v0.1.1b (note 10): only as many rows as there is room for above the panel; the rest is "+n"
+        if (rows > fit) { rows = fit; _cardN = Math.Max(0, Math.Min(_cardN, fit * _cardPer - 1)); }
+        return new Vector2(PanelWide, rows * (_cardSize.Y + gap) + 8 - gap);
     }
     private Vector2 CardAt(int k) => _cardAt + new Vector2(4 + k % _cardPer * (_cardSize.X + Look.Profile.Gap), 4 + k / _cardPer * (_cardSize.Y + Look.Profile.Gap));
 
@@ -199,15 +228,28 @@ public sealed partial class Commands
         {
             if (!c.Battle.CopyMan(_cardIds[k], out var man)) continue; var p = CardAt(k); var s = _cardSize; var job = man.Officer ? new Vector4(0.62f, 0.52f, 0.22f, 1) : InkOf(man.Role);
             if (ManAt(_cardIds[k]) >= 0 || _menN == 0) ui.Box(p - new Vector2(1, 1), s + new Vector2(2, 2), man.Broken ? Grey : White with { W = 0.6f }, 3); ui.Box(p, s, job, 3);
-            var tag = man.Officer ? "OF" : man.Role < Tags.Length ? Tags[man.Role] : ""; ui.TextAt(p + new Vector2(s.X / 2, 3), tag, White, 13, true);
-            for (var r = 0; r < Math.Min((int)man.Level, Math.Max(0, Look.Profile.Bars)); r++) ui.Box(p + new Vector2(3, 20 + r * 4), new Vector2(8, 2.5f), Amber, 0); // rank
-            for (int bit = 0, n = 0; bit < _kitN && n < 3; bit++) if ((man.Kit & 1u << bit) != 0) ui.TextAt(p + new Vector2(s.X - 9 - n++ * 8, 19), _kitLetters[bit], Quiet, 10);
+            // v0.1.1b (tutorial-run note 4): his job as a picture from the sheet (a rifleman, a medic's stretcher, the machine gun...), not a two-letter code; his job's name is in the tip
+            var pic = MathF.Min(s.X - 10, s.Y * 0.46f); var role = man.Officer ? "card.make.officer" : RolePicture(man.Role);
+            if (ui is Ui ru && ru.HasIcon(role)) { ru.Icon(role, p + new Vector2((s.X - pic) / 2, 2), pic); if (!man.Officer && man.Role == RoleSergeant) Chevron(ui, p + new Vector2(s.X - 9, 4)); }
+            else ui.TextAt(p + new Vector2(s.X / 2, 3), man.Officer ? "OF" : man.Role < Tags.Length ? Tags[man.Role] : "", White, 13, true); // no sheet (the tests' paper): the letters
+            var low = 2 + pic + 2;
+            for (var r = 0; r < Math.Min((int)man.Level, Math.Max(0, Look.Profile.Bars)); r++) ui.Box(p + new Vector2(3, low + r * 3.5f), new Vector2(8, 2.5f), Amber, 0); // rank
+            for (int bit = 0, n = 0; bit < _kitN && n < 3; bit++) if ((man.Kit & 1u << bit) != 0) ui.TextAt(p + new Vector2(s.X - 9 - n++ * 8, low - 1), _kitLetters[bit], Quiet, 10);
             Bar(p + new Vector2(3, s.Y - 10), s.X - 6, man.Health, man.Health < 0.35f ? Red : Green); Bar(p + new Vector2(3, s.Y - 5), s.X - 6, man.Ammo, man.Ammo < 0.25f ? Red : White with { W = 0.55f });
             if (k == _cardOver) ui.Hint(p, s, CardWords(c, man));
         }
         if (_cardAll > _cardN) { var p = CardAt(_cardN); if (_moreN != _cardAll - _cardN) { _moreN = _cardAll - _cardN; _more = "+" + Num(_moreN); } ui.TextAt(p + new Vector2(_cardSize.X / 2, _cardSize.Y / 2 - 8), _more, White, 14, true); }
         void Bar(Vector2 p, float wide, float part, Vector4 ink) { ui.Box(p, new Vector2(wide, 3), new Vector4(0.1f, 0.1f, 0.1f, 0.85f)); ui.Box(p, new Vector2(wide * Math.Clamp(part, 0.02f, 1), 3), ink); }
     }
+
+    /// <summary>v0.1.1b (note 4): each job's picture on the icon sheet, by the rules' role: the rifleman's card for riflemen, the kits' pictures for the men who carry them,
+    /// a box of rounds for the gunner's mate who feeds the machine gun, the worker for crews and workers, the truck for drivers. The sergeant is a rifleman with a chevron.</summary>
+    private static readonly string[] RolePictures = ["card.make.squad", "card.make.squad", "kit.kit_stretcher", "kit.kit_gun", "good.rounds", "kit.kit_launcher", "mark.crew", "", "", "", "", "", "",
+        "card.make.engineers", "card.make.worker", "card.make.truck", "", "kit.kit_burner", "kit.kit_short_guns", "kit.kit_marksman"];
+    private const int RoleSergeant = 1; // Battle/State.cs Role.Sergeant
+    private static string RolePicture(byte role) => role < RolePictures.Length && RolePictures[role] != "" ? RolePictures[role] : "card.make.squad";
+    /// <summary>A sergeant's chevron: two short strokes, amber, in the card's corner.</summary>
+    private static void Chevron(IUi ui, Vector2 at) { ui.Line2(at, at + new Vector2(3, 3), Amber, 1.6f); ui.Line2(at + new Vector2(3, 3), at + new Vector2(6, 0), Amber, 1.6f); ui.Line2(at + new Vector2(0, 3), at + new Vector2(3, 6), Amber, 1.6f); ui.Line2(at + new Vector2(3, 6), at + new Vector2(6, 3), Amber, 1.6f); }
 
     private string _more = ""; private int _moreN = -1;
     private string _cardWords = ""; private (int Id, int Hp, int Rounds, int Mags, int Level) _cardWordsOf = (-1, 0, 0, 0, 0);

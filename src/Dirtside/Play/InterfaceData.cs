@@ -45,7 +45,7 @@ public sealed class HoverData { public float Delay { get; init; } = 0.4f; public
 /// <summary>The strip of cards. RevealPoints: the mouse this near the edge shows it. Seconds for HideAfter, SlideSeconds, ArrowRepeat; points for the cells.</summary>
 public sealed class StripData
 {
-    public float RevealPoints { get; init; } = 24; public float HideAfter { get; init; } = 0.6f; public float SlideSeconds { get; init; } = 0.12f; public float CellWide { get; init; } = 56; public float CellHigh { get; init; } = 34;
+    public float RevealPoints { get; init; } = 24; public float HideAfter { get; init; } = 0.6f; public float SlideSeconds { get; init; } = 0.12f; public float CellWide { get; init; } = 72; public float CellHigh { get; init; } = 34;
     public float ArrowRepeat { get; init; } = 0.12f;
 }
 
@@ -119,5 +119,7 @@ public sealed class CardsLook
 {
     public float Tile { get; init; } = 72; public float TilePicture { get; init; } = 56; public float CardPicture { get; init; } = 192; public float CardWide { get; init; } = 260;
     public float RowIcon { get; init; } = 16; public float TopIcon { get; init; } = 17; public float[] Short { get; init; } = [0.95f, 0.18f, 0.12f, 1];
+    /// <summary>v0.1.1b (tutorial-run note 28): how much brighter the top bar's icons are drawn than the sheet's (1: as drawn), and the light plate behind each (its alpha), so dark goods stand apart.</summary>
+    public float TopBright { get; init; } = 1.6f; public float TopPlate { get; init; } = 0.16f;
 }
 

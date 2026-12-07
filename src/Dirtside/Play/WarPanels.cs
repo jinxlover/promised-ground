@@ -30,6 +30,7 @@ public sealed class WarPanels : IPlayPart
         _now += input.Dt; if (_war is null) return; if (_war.Tick - _asked >= 20 || _kinds.Count == 0) Ask();
         if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["research"])) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
         if (_tree.Open && input.Take("Escape") && !_tree.ClearFind()) _tree.Open = false; // Build 5 (item 22): Esc clears the research search first
+        if (_supply && !_tree.Open && input.Take("Escape")) _supply = false; // v0.1.1b (tutorial-run note 20): Esc closes an open panel before it opens the menu
         if (!_rally) return; if (c.ChosenBuilding < 0 || input.Take("Escape") || input.RightPressed && !input.OverPanel) { _rally = false; input.RightPressed = false; return; }
         if (input.LeftPressed && !input.OverPanel && c.Ground(input.Mouse) is { } at) { input.LeftPressed = input.LeftDown = input.LeftReleased = false; c.Battle.Give(new Order(OrderKind.Rally, c.ChosenBuilding, at.X, at.Y)); c.Deeds.Did("rally"); _rally = false; }
     }
@@ -145,13 +146,11 @@ public sealed class WarPanels : IPlayPart
             }
         }
         if (here == 0) ui.Text("No squad near", Ui.Dim, 13);
-        ui.Text("Queue (click to cancel):", Ui.Dim, 13);
         var n = _war!.CopyQueue(b.Number, _queue); for (var i = 0; i < n; i++)
         {
             var q = _queue[i]; var name = q.Make >= 0 && q.Make < _kitN ? _kits[q.Make].Shown : "Kit"; ui.Call($"queue.kit.{i}");
             if (ui.Button($"{name}{(q.Part > 0 ? $"  {q.Part * 100:0}%" : q.Paid ? "  paid" : "")}{(q.Why != "" ? "  (" + q.Why + ")" : "")}   x", Wide - 28)) { c.Battle.Give(new Order(OrderKind.Unmake, b.Number, What: i)); c.Deeds.Did("unmake"); }
         }
-        if (n == 0) ui.Text("Nothing queued", Ui.Dim, 13);
     }
 
     /// <summary>The ship: two lines, one for research and one for people, trucks and officers. Several wait in each; the first goes on.</summary>
@@ -163,9 +162,8 @@ public sealed class WarPanels : IPlayPart
             if (m.Side != Side.Humans || m.Made == Made.Research) continue; ui.Call("make." + m.Name);
             if (Tile(ui, n++, tiles, CostCard.MakePicture(m.Name), m.Shown, m.Why != "" ? m.Why : null, m.Cost, m.Seconds, m.Means, m.Crew)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, What: m.Number)); c.Deeds.Did("make " + m.Name); }
         }
-        ui.Text("Queue (click to cancel):", Ui.Dim, 13);
-        Queue(c, ui, b, false); ui.Space(4); ui.Text("Research", Ui.Bone, 15); Queue(c, ui, b, true); ui.Call("ship.research"); if (ui.Button(_tree.Open ? "Research tree (open)" : "Research tree  (I)", 180)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); } /* the tree itself is in the research tree, so this one stays short */
-        ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground..." : "Meeting point", 180)) _rally = !_rally; ui.SameLine(); ui.Text(b.RallyX != 0 || b.RallyZ != 0 ? "New people go there." : "New people wait at the ship.", Ui.Dim, 13);
+        Queue(c, ui, b, false); /* v0.1.1b (tutorial-run note 17): the waiting ones only, as buttons with their x; no heading, no "Nothing queued" */ ui.Space(4); ui.Text("Research", Ui.Bone, 15); Queue(c, ui, b, true); ui.Call("ship.research"); if (ui.Button(_tree.Open ? "Research tree (open)" : "Research tree  (I)", 180)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); } /* the tree itself is in the research tree, so this one stays short */
+        ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground" : "Meeting point", 180)) _rally = !_rally; // v0.1.1b (note 17): the button alone
     }
 
 
@@ -178,7 +176,6 @@ public sealed class WarPanels : IPlayPart
             var words = $"{m.Shown}{(q.Part > 0 ? $"  {q.Part * 100:0}%" : q.Paid ? "  paid" : "")}{(q.Why != "" ? "  (" + q.Why + ")" : "")}"; ui.Call($"queue.{(research ? "research" : "make")}.{shown}");
             if (ui.Button(words + "   x", Wide - 28)) { c.Battle.Give(research ? new Order(OrderKind.Research, -1, -1, What: q.Make) : new Order(OrderKind.Unmake, b.Number, What: i)); c.Deeds.Did(research ? "research remove" : "unmake"); } shown++;
         }
-        if (shown == 0) ui.Text(research ? "Nothing being researched" : "Nothing queued", Ui.Dim, 13);
     }
 
     /// <summary>A works: what it makes, chosen from its own recipes. The gun works has the guns and the armed truck.</summary>

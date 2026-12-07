@@ -98,7 +98,7 @@ public sealed class WarMap : IPlayPart
             if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var kind = s.Kinds[b.Kind]; if (kind.Does.IsLine()) continue; var ours = b.Side == Side.Humans; if (!b.Known) continue; var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 4)) continue; var main = kind.Does == Purpose.Headquarters; var ship = main && ours; var r = ship ? Look.Ship * k : main ? 5 * k : (ours ? MathF.Max(2.3f, Look.Building) : 2.3f) * k; /* v0.1.1 (note 18): least sizes, interface.json smallMap */ if (big) r = MathF.Max(r, MathF.Min(40, kind.HalfWide / _scale));
             if (ship) { var rim = Look.ShipRim; var ri = rim.Length >= 4 ? new Vector4(rim[0], rim[1], rim[2], rim[3]) : Bone; ui.Box(q - new Vector2(r + 2.6f), new Vector2(2 * r + 5.2f), ri, 3); } // v0.1.1 (note 18): the ship stands out: larger, a white rim
             ui.Box(q - new Vector2(r + 1.2f), new Vector2(2 * r + 2.4f), b.Number == c.ChosenBuilding ? Bone : new Vector4(0, 0, 0, 0.9f), 1); ui.Box(q - new Vector2(r), new Vector2(2 * r), b.Built < 1 ? Amber : ours ? main ? new Vector4(0.95f, 0.24f, 0.02f, 1) : new Vector4(0.75f, 0.55f, 0.35f, 1) : new Vector4(WarLook.Theirs, 1), main ? 2 : 0);
-            if (big && (main || _scale < 6)) ui.TextAt(q + new Vector2(r + 4, -8), kind.Shown, ours ? Bone : new Vector4(0.55f, 0.75f, 0.25f, 1), main ? 15 : 12); else if (ship) ui.TextAt(q + new Vector2(r + 5, -7), "Ship", Bone, 12); /* v0.1.1 (note 18): the word beside the ship's mark on the small map too */ if (main && ours is false) continue;
+            if (big && (main || _scale < 6)) ui.TextAt(q + new Vector2(r + 4, -8), kind.Shown, ours ? Bone : new Vector4(0.55f, 0.75f, 0.25f, 1), main ? 15 : 12); /* v0.1.1b: the ship's word is written by ShipOnTop, inside the frame */ if (main && ours is false) continue;
         }
         // Where orbit saw the Hive at the landing, until one of ours has seen it itself. The tutorial's last step points here.
         var now = war.War; if (now.GuessR > 0 && !now.HiveFound) { var q = OnWindow(new(now.GuessX, now.GuessZ)); var r = MathF.Max(6, now.GuessR / _scale); var ink = Red with { W = 0.65f + 0.3f * MathF.Sin(_now * 3) }; Circle(ui, q, r, ink, big ? 2.6f : 1.8f); ui.Call("map.hive", q - new Vector2(r), new Vector2(2 * r)); if (big) ui.TextAt(q + new Vector2(-70, -r - 22), "The Hive is in here", ink with { W = 1 }, 15); }
@@ -124,9 +124,32 @@ public sealed class WarMap : IPlayPart
             if (n.X == 0 && n.Z == 0 || n.Kind is not (NewsKind.Alarm or NewsKind.Bad)) continue; var age = (war.Tick - n.Tick) / (float)ISimView.TicksPerSecond; if (age is < 0 or > 14) continue; var q = OnWindow(new(n.X, n.Z)); var r = 6 + 26 * (1 - age * 0.7f % 1); if (Inside(q, 4)) Circle(ui, q, r * k, (n.Kind == NewsKind.Alarm ? Red : Amber) with { W = Math.Clamp(14 - age, 0, 1) }, 2.4f);
         }
         if (_now - _sentAt < 1) { var q = OnWindow(_sent); Circle(ui, q, (3 + 10 * (_now - _sentAt)) * k, Bone with { W = 1 - (_now - _sentAt) }, 2); }
-        c.Corners(_corners, (float)s.Half * 4); { var (at, size) = (_at, _size); var h = (float)s.Half; var lo = Vector2.Max(at, OnWindow(new(-h))); var hi = Vector2.Min(at + size, OnWindow(new(h))); var ends = _ends; for (var i = 0; i < 4; i++) ends[i] = OnWindow(_corners[i]); (_at, _size) = (lo, hi - lo); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], Bone with { W = 0.9f }, big ? 1.8f : 1.3f); (_at, _size) = (at, size); } if (c.Camera.ViewWidthMetres / _scale < 9) { var q = OnWindow(c.At); if (Inside(q, 0)) Circle(ui, q, 6 * k, Bone, 1.4f); }
+        c.Corners(_corners, (float)s.Half * 4); { var (at, size) = (_at, _size); var h = (float)s.Half; var lo = Vector2.Max(at, OnWindow(new(-h))); var hi = Vector2.Min(at + size, OnWindow(new(h))); var ends = _ends; for (var i = 0; i < 4; i++) ends[i] = OnWindow(_corners[i]); (_at, _size) = (lo, hi - lo); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], new Vector4(0, 0, 0, 0.8f), big ? 4.2f : 3.6f); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], ViewInk, big ? 2.2f : 1.8f); (_at, _size) = (at, size); } // v0.1.1b (tutorial-run note 2): what the camera sees, bright white on a dark edge
+        if (c.Camera.ViewWidthMetres / _scale < 14) { var q = OnWindow(c.At); if (Inside(q, 0)) Brackets(ui, q, 8 * k); } // too small to read: four white corners round it
+        ShipOnTop(c, ui, s, big, k); // v0.1.1b (note 2): the ship's mark over everything else, its word inside the frame
     }
 
+    private static readonly Vector4 ViewInk = new(1, 1, 1, 0.95f);
+    /// <summary>v0.1.1b (note 2): four white corners, on a dark edge, round where the camera looks when its view is too small on the map to read as a shape.</summary>
+    private void Brackets(IUi ui, Vector2 q, float r)
+    {
+        var arm = r * 0.55f; for (var pass = 0; pass < 2; pass++)
+        {
+            var ink = pass == 0 ? new Vector4(0, 0, 0, 0.8f) : ViewInk; var w = pass == 0 ? 3.6f : 1.8f;
+            for (var i = 0; i < 4; i++) { var sx = (i & 1) == 0 ? -1 : 1; var sy = i < 2 ? -1 : 1; var corner = q + new Vector2(sx * r, sy * r); Stroke(ui, corner, corner - new Vector2(sx * arm, 0), ink, w); Stroke(ui, corner, corner - new Vector2(0, sy * arm), ink, w); }
+        }
+    }
+    /// <summary>v0.1.1b (note 2): our ship drawn again last, so squads, roads and rings never hide it, and "Ship" written on whichever side of it stays inside the frame.</summary>
+    private void ShipOnTop(PlayContext c, IUi ui, WarSight s, bool big, float k)
+    {
+        if (big) return; foreach (ref readonly var b in s.Buildings)
+        {
+            if (b.Side != Side.Humans || b.Ruin || b.Kind >= s.Kinds.Count || s.Kinds[b.Kind].Does != Purpose.Headquarters) continue; var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 2)) return; var r = Look.Ship * k;
+            var rim = Look.ShipRim; var ri = rim.Length >= 4 ? new Vector4(rim[0], rim[1], rim[2], rim[3]) : Bone; ui.Box(q - new Vector2(r + 2.6f), new Vector2(2 * r + 5.2f), ri, 3);
+            ui.Box(q - new Vector2(r + 1.2f), new Vector2(2 * r + 2.4f), b.Number == c.ChosenBuilding ? Bone : new Vector4(0, 0, 0, 0.9f), 1); ui.Box(q - new Vector2(r), new Vector2(2 * r), new Vector4(0.95f, 0.24f, 0.02f, 1), 2);
+            var word = new Vector2(q.X + r + 5, q.Y - 7); if (word.X + 30 > _at.X + _size.X) word.X = q.X - r - 5 - 28; if (word.Y < _at.Y + 2) word.Y = q.Y + r + 3; ui.TextAt(word, "Ship", Bone, 12); return;
+        }
+    }
     private static SmallMapLook Look => InterfaceData.Now.SmallMap;
     private static string Short(int n) => n >= 10000 ? $"{n / 1000}k" : n >= 1000 ? $"{n / 1000f:0.0}k" : n.ToString();
 

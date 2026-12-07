@@ -75,7 +75,7 @@ public sealed class HudStrip
                 var c = _cells[i]; var at = new Vector2(pad + i * (cellW + Gap), 0); if (i > 0) ui.SameLine(); ui.Call(c.Call); if (ui.Button("", cellW)) ask = Ask.Supply; ui.Hint(at, new Vector2(cellW, bar), c.Tip);
                 var x = at.X + 3; var icon = MathF.Min(UiStyle.TopIcon, bar - 2);
                 if (ui is Ui real && !real.HasIcon(c.Icon)) ui.Box(new Vector2(x + (icon - UiStyle.Square) / 2, (bar - UiStyle.Square) / 2), new Vector2(UiStyle.Square), c.Square, 1); // no sheet: the good's colour
-                else ui.Icon(c.Icon, new Vector2(x, (bar - icon) / 2), icon);
+                else { ui.Box(new Vector2(x - 1, (bar - icon) / 2 - 1), new Vector2(icon + 2), Ui.Bone with { W = UiStyle.TopPlate }, 3); ui.Icon(c.Icon, new Vector2(x, (bar - icon) / 2), icon, new Vector4(UiStyle.TopBright, UiStyle.TopBright, UiStyle.TopBright, 1)); } // v0.1.1b (note 28): brighter, on a faint light plate
                 x += icon + 4;
                 ui.TextAt(new Vector2(x + UiStyle.AmountSlot - M(c.Amount, strip), ink), c.Amount, Ui.Bone, strip); x += UiStyle.AmountSlot + 2; // right-aligned in its slot, so it doesn't jiggle
                 if (level < 3) { ui.TextAt(new Vector2(x, inkSmall), c.Room, Ui.Dim, small); x += roomSlot + 4; }
@@ -127,7 +127,7 @@ public sealed class HudStrip
         var net = s.In - s.Out; c.Rate = s.In == 0 && s.Out == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{(net >= 0 ? "+" : "")}{net:0.#}");
         c.RateInk = net >= 0 ? Green : ready < -net * 5 ? Amber : Ui.Dim; // amber: it falls, and less than five minutes are left
         var other = Math.Max(0, s.Has - ready);
-        c.Tip = string.Create(CultureInfo.InvariantCulture, $"{c.Name}: {ready:N0} / {s.Most:N0}{(other > 0 ? $"\n{other:N0} more at mines, farms and works" : "")}\n{s.In:0.#} in, {s.Out:0.#} out a minute");
+        c.Tip = string.Create(CultureInfo.InvariantCulture, $"{c.Name}\n{ready:N0} / {s.Most:N0}{(other > 0 ? $", {other:N0} more at mines, farms and works" : "")}\n{s.In:0.#} in, {s.Out:0.#} out a minute"); // v0.1.1b (note 28): the name alone on its first line
     }
 
     private static string Short(int n) => n >= 10000 ? string.Create(CultureInfo.InvariantCulture, $"{n / 1000}k") : n >= 1000 ? string.Create(CultureInfo.InvariantCulture, $"{n / 1000f:0.#}k") : n.ToString(CultureInfo.InvariantCulture);
