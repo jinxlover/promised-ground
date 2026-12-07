@@ -91,7 +91,7 @@ public sealed partial class BattleSim
         var mv = moves[pick]; if (mv.Needs != "partner") partner = -1;
         _killing[_killingN++] = new KillNow { Bug = bug, Man = man, Partner = partner, Move = pick, Start = _tick };
         if ((uint)bug < (uint)_killState.Length) _killState[bug].Last = (byte)(pick + 1);
-        Busy(ref a, pick, mv); if (partner >= 0) Busy(ref _b[partner], pick, mv);
+        Busy(ref a, pick, mv); if (partner >= 0) Busy(ref _b[partner], pick, mv); if (mv.Sweep > 0) Sweep(bug, man, Math.Min(mv.Sweep, Math.Max(0, kills.FurrowMost - 1)));
         v.Move = (byte)(pick + 1); v.Killer = bug + 1; v.MoveAt = _tick; v.KnockUntil = 0; v.VX = v.VZ = 0; if (mv.Lifts) v.InTrench = false; Hold(ref v, a, mv);
         if (mv.SaveWindow <= 0) { _killing[_killingN - 1].Beats |= 1; return 2; }
         // Held alive and badly wounded until the kill beat.
@@ -107,6 +107,19 @@ public sealed partial class BattleSim
         if (mv.Needs == "arms" && (a.PartsLost & 0x30) == 0x30) return 0;
         if (mv.Needs == "partner") { partner = Partner(bug, man); if (partner < 0) return 0; }
         return mv.Weight;
+    }
+
+    /// <summary>The Furrow (B7 2.1): up to <paramref name="most"/> other living men in the blade's front arc are knocked aside, unhurt beyond what the blow did (only the struck man dies).</summary>
+    private void Sweep(int bug, int man, int most)
+    {
+        ref readonly var a = ref _b[bug]; var reach = _d.Kinds[a.Kind].Radius + _d.Kinds[a.Kind].Reach + 2; var half = _g.Half; float fx = MathF.Sin(a.Yaw), fz = MathF.Cos(a.Yaw); var speed = (uint)a.Kind < (uint)_knockSpeed.Length ? _knockSpeed[a.Kind] : 0; var up = (uint)a.Kind < (uint)_knockUp.Length ? _knockUp[a.Kind] : 30;
+        int x0 = HashAxis(a.X - reach, half), x1 = HashAxis(a.X + reach, half), z0 = HashAxis(a.Z - reach, half), z1 = HashAxis(a.Z + reach, half);
+        for (var cz = z0; cz <= z1 && most > 0; cz++)
+            for (var cx = x0; cx <= x1 && most > 0;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to && most > 0; e++)
+            {
+                var j = _hashAt[e].I; if (j == man || _hashAt[e].Side != Side.Humans) continue; ref readonly var v = ref _b[j]; float dx = v.X - a.X, dz = v.Z - a.Z, d = MathF.Sqrt(dx * dx + dz * dz);
+                if (d > reach || d < 0.01f || (dx * fx + dz * fz) / d < 0.5f) continue; if (Knock(j, a, speed, up)) most--;
+            } }
     }
 
     /// <summary>A second free bug of the same kind within kills.tugReach of the man, or -1.</summary>

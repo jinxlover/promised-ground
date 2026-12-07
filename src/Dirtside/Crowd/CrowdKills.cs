@@ -41,7 +41,7 @@ public sealed partial class CrowdPart
         {
             var extra = k < _heap ? _kinds[k].Source.Extra : null; var human = _kinds[k].Human;
             _killClip[k] = [.. moves.Select(m => extra is not null && extra.TryGetValue((human ? "killed_" : "kill_") + m.Name, out var c) ? c : -1)];
-            _knockClip[k] = [.. KillClips.Knocked.Select(n => extra is not null && human && extra.TryGetValue(n, out var c) ? c : -1)];
+            _knockClip[k] = [.. KillClips.Knocked.Select((n, w) => extra is not null && human && extra.TryGetValue(n, out var c) ? c : human && w < _thrownClip[k].Length ? _thrownClip[k][w] : -1)]; // until the humans track's knocked clips: the baked thrown fall the same way
             var names = _kinds[k].PartNames; for (var p = 0; p < Math.Min(16, names.Length); p++) if (names[p] is "leg_l" or "leg_r") _legBits[k] |= 1 << p;
         }
     }
