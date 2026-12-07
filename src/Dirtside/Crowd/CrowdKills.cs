@@ -17,6 +17,23 @@ public sealed partial class CrowdPart
     /// <summary>By crowd kind: its clip for each move (kills.json order) and each knock way, -1 none; the bits of its two legs (a man torn in two).</summary>
     private int[][] _killClip = [], _knockClip = []; private int[] _legBits = [];
 
+    /// <summary>The crowd kinds of the two marks a move leaves on a man (tools/blender/kills/build_marks.py), -1 when the file is broken (said at load; the publish check wants it).</summary>
+    private readonly int _resin = -1, _paste = -1;
+
+    private static int MarkKind(List<CrowdKind> kinds, string file, Action<string> say)
+    {
+        try { var k = CrowdKind.Load(new KindInfo(file, Side.Nobody, false, 0.4f, 0.4f, ["plain"], []), say); kinds.Add(k); return kinds.Count - 1; }
+        catch (Exception e) when (e is Assets.AssetException or IOException or InvalidOperationException) { say($"BROKEN FILE {file}: {e.Message}"); return -1; }
+    }
+
+    /// <summary>What a move leaves on him, from its mark's beat (a fifth of a second in) and for as long as he lies there: resin round his boots on the ground, paste over his chest.</summary>
+    private void Marks(in Slot s, CrowdKind kind, in CrowdPass.Body on)
+    {
+        var moves = KillClips.Moves; if (s.MoveWas > moves.Length || s.MoveT < 0.2f && s.Act != Act.Dead) return; var mark = moves[s.MoveWas - 1].Mark;
+        if (mark == "resin" && _resin >= 0) Loose(_resin, new Vector3(0.05f, 0.01f, 0), in on, in s);
+        else if (mark == "paste" && _paste >= 0 && _jBack[s.Kind] >= 0) Prop(_paste, kind, _jBack[s.Kind], new Vector3(0.14f, 1.35f, 0), Quaternion.Identity, in on, in s);
+    }
+
     private void KillTables()
     {
         var moves = KillClips.Moves; _killClip = new int[_kinds.Length][]; _knockClip = new int[_kinds.Length][]; _legBits = new int[_kinds.Length];
