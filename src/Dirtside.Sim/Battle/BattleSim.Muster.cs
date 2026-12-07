@@ -148,8 +148,6 @@ public sealed partial class BattleSim
                 var left = m; Role role; if (left < biers) role = Role.Bier; else if ((left -= biers) < shields) role = Role.Shield; else if ((left -= shields) < beadles) role = Role.Beadle; else if ((left -= beadles) < censers) role = Role.Censer; else if ((left -= censers) < porters) role = Role.Porter; else role = Role.Swarm;
                 var shell = role == Role.Beadle ? 2 : role == Role.Porter ? 0 : _dice.Chance(role == Role.Swarm ? hd.SeamShare : 0.75f) ? seam : 0; var (ahead, aside) = Rank(role, left, size, shields, biers); bodies.Add(Insect(id++, house, m, role, shell, ahead, aside));
             }
-            // Biers take riders from the swarm: the last ones.
-            for (var r = 0; r < biers * _d.Kinds[BierKind].Riders && r < size / 2; r++) { var i = bodies.Count - 1 - r; var b = bodies[i]; b.Riding = true; b.Climb = 1; b.Carrier = house.First + r / _d.Kinds[BierKind].Riders; bodies[i] = b; }
         }
         for (var h = many; h < houses.Length; h++)
         {

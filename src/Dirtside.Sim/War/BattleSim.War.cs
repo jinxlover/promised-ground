@@ -138,7 +138,6 @@ public sealed partial class BattleSim
             var left = m; Role role; if (left < biers) role = Role.Bier; else if ((left -= biers) < shields) role = Role.Shield; else if ((left -= shields) < beadles) role = Role.Beadle; else if ((left -= beadles) < censers) role = Role.Censer; else if ((left -= censers) < tapers) role = Role.Taper; else if ((left -= tapers) < porters) role = Role.Porter; else if ((left -= porters) < masons) role = Role.Mason; else role = Role.Swarm;
             var shell = role == Role.Beadle ? 2 : role is Role.Porter or Role.Mason ? 0 : _dice.Chance(role == Role.Swarm ? hd.SeamShare : 0.75f) ? seam : 0; var (ahead, aside) = Rank(role, left, size, shields, biers); var i = h.First + m; _b[i] = Insect(NewId(i), h, m, role, shell, ahead, aside); Stand(ref _b[i], Math.Clamp(x + ahead, -edge, edge), Math.Clamp(z + aside, -edge, edge), -1); _task[i] = new Task { Duty = Duty.Rest, X = x + ahead, Z = z + aside, Node = -1, Other = -1 };
         }
-        for (var r = 0; r < biers * _d.Kinds[BierKind].Riders && r < size / 2; r++) { ref var b = ref _b[h.First + size - 1 - r]; b.Riding = true; b.Climb = 1; b.Carrier = h.First + r / _d.Kinds[BierKind].Riders; }
         h.Able = h.Fighters = h.AbleThen = size; Settled(h, x, z); return at;
     }
 
@@ -238,7 +237,7 @@ public sealed partial class BattleSim
         for (var n = 0; n < dug.Length; n++) { var a = (n + 0.5f) * MathF.Tau / dug.Length; float x = p.HiveX + 62 * MathF.Cos(a), z = p.HiveZ + 62 * MathF.Sin(a), yaw = MathF.Atan2(MathF.Cos(a), MathF.Sin(a)); dug[n] = new Burrow { X = x, Z = z, Yaw = yaw, MouthX = x + MathF.Sin(yaw) * 5.2f, MouthZ = z + MathF.Cos(yaw) * 5.2f }; Put("bug_burrow", x, z, yaw); } _burrows = dug; HeapBurrows();
         var pits = 0; foreach (var o in p.Patches) if (Vector2.Distance(new(o.X, o.Z), new(p.HiveX, p.HiveZ)) < 220 && pits++ < hv.Pits) Put("hive_pit", o.X, o.Z, MathF.PI / 2); for (var n = 0; n < hv.Gardens; n++) { var a = MathF.PI * 0.6f + n * 0.5f; Put("hive_garden", p.HiveX + 105 * MathF.Cos(a), p.HiveZ + 105 * MathF.Sin(a), 0); }
         var left = w.Setup.Bugs; var size = _d.Household.Size; for (int n = 0, ring = 0, at = 0; left > 0; n++) { var r = 110 + ring * 44; var fit = (int)(MathF.Tau * r / 62); var a = (at + 0.5f * (ring & 1)) * MathF.Tau / fit; var part = Math.Min(left, size); if (part < 20 && n > 0 || RaiseHouse(part, SeamOf(_dice.Below(64)), p.HiveX + r * MathF.Cos(a), p.HiveZ + r * MathF.Sin(a)) < 0) break; left -= part; if (++at >= fit) { at = 0; ring++; } }
-        BeginHive(); SettleColonies(); KnowLanding(); // v0.1.1 (A6): the colonies of the landing are places 1..n (BattleSim.War.HiveOpen.cs)
+        BeginHive(); SettleColonies(); // v0.1.1 (A6): the colonies of the landing are places 1..n (BattleSim.War.HiveOpen.cs); v0.1.2 (C0, B3): the Hive no longer knows our landing for free
         for (var n = 0; n < Infantry; n++) if (_squads[n].Used > 0) { See(n); _g.Look(n); } Warm();
     }
 
@@ -279,8 +278,6 @@ public sealed partial class BattleSim
         var d = _d.Buildings[kind]; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 3; for (var i = 0; i < FirstBug && i < _b.Length; i++) { ref var b = ref _b[i]; if (b.Gone || b.Side != Side.Humans || b.Act == Act.Dead) continue; if ((b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z) < r * r) return true; } return false;
     }
 
-    /// <summary>v0.1.1 (A6): the Hive saw the ship come down with what it unpacked: it knows those from the landing (the one thing it knows without its bodies seeing it).</summary>
-    private void KnowLanding() { foreach (var s in _w!.Buildings) if (s.Side == Side.Humans && !s.Ruin) Know(s); }
 
     private int SeamOf(int n) { var name = _d.Household.Seams[n % _d.Household.Seams.Length]; return Array.FindIndex(_d.Shells, s => s.Name == name); }
 

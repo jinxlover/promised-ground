@@ -9,7 +9,7 @@ public sealed partial class BattleSim
     {
         var h = _houses[b.Group]; var k = _d.Kinds[b.Kind]; ref var t = ref _task[i]; b.Hurt = MathF.Max(0, b.Hurt - Dt * 0.4f); b.Cool -= Dt; b.Wait -= Dt;
         if (b.Bleed > 0) { b.Hp -= b.Bleed * Dt; b.Bleed = MathF.Max(0, b.Bleed - b.Full * 0.0006f); if (b.Hp <= 0) { fx.Add(FxKind.Die, i).At = 0.5f; return; } }
-        if (b.Riding) { Rides(ref b, k); return; } if (_w is not null && Still(i, ref b, h)) return; b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.25f + 0.15f * b.Dice.Unit(); Sense(i, ref b, h, ref t); }
+        if (_w is not null && Still(i, ref b, h)) return; b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.25f + 0.15f * b.Dice.Unit(); Sense(i, ref b, h, ref t); }
         var legs = BitOperations.PopCount((uint)(b.PartsLost & 15)); var pace = b.Pace * (1 - 0.22f * legs) * (b.Hp < b.Full * 0.35f ? 0.8f : 1); if (pace < 0.15f) pace = 0.15f; if (_tick < h.Shock) pace *= 0.35f;
         if (b.Act == Act.Work && b.Work > 0) { b.Work -= Dt; Move(i, ref b, 0, 0, false); if (b.Work <= 0) { float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw), r = _d.Bugs.MoundRadius; ref var f = ref fx.Add(FxKind.Bank, i); f.X = b.X + s * (k.Radius + r * 0.6f); f.Z = b.Z + c * (k.Radius + r * 0.6f); f.P = r; f.Q = _d.Bugs.Mound * b.Dice.Range(0.85f, 1.2f); } return; }
         if (b.Threat >= 0 && (!_s[b.Threat].Alive || b.Role == Role.Porter || b.Role == Role.Mason && t.Duty == Duty.Build)) b.Threat = -1; if (b.Threat >= 0 && Fights(i, ref b, k, pace, fx)) return; if (_w is not null && Toils(i, ref b, h, ref t, k, pace, fx)) return; if (_w is not null && Builds(i, ref b, ref t, k, pace)) return; /* v0.1.1: a builder at its work (BattleSim.War.HiveOpen.cs) */ if (_w is not null && Gnaws(i, ref b, h, ref t, k, fx)) return;
@@ -20,21 +20,6 @@ public sealed partial class BattleSim
             case Duty.Attack: Goes(i, ref b, h, ref t, k, pace, think, fx); break;
             default: Gathers(i, ref b, h, ref t, k, pace, think); break;
         }
-    }
-
-    /// <summary>On a Bier's back; and, when it opens or falls, one after another down its side to the ground beside it.</summary>
-    private void Rides(ref Body b, BattleData.KindData k)
-    {
-        ref var c = ref _s[b.Carrier]; var seat = b.Slot % 6; var off = c.State == 3 || !c.Alive; if (off) b.Work += Dt; var t = (b.Work - 0.1f - seat * 0.24f) / 0.6f; float s = MathF.Sin(c.Yaw), o = MathF.Cos(c.Yaw);
-        if (t <= 0) { float f = (seat / 2 - 1) * 1.7f, r = (seat & 1) == 0 ? -0.9f : 0.9f; b.X = c.X + s * f + o * r; b.Z = c.Z + o * f - s * r; b.Yaw = b.AimYaw = c.Yaw; b.VX = c.VX; b.VZ = c.VZ; Do(ref b, Act.Ride); return; }
-        if (!b.Rushed)
-        {
-            b.Rushed = true; b.LastX = b.X; b.LastZ = b.Z; b.GoX = c.X; b.GoZ = c.Z; var reach = _d.Kinds[BierKind].Radius + k.Radius + 0.4f; var side = (seat & 1) == 0 ? -1 : 1; var edge = _g.Half - 3;
-            for (var n = 0; n < 8; n++) { var a = c.Yaw + side * (0.7f + seat / 2 * 0.75f) + n * 0.8f; float x = c.X + MathF.Sin(a) * reach, z = c.Z + MathF.Cos(a) * reach; if (MathF.Abs(x) > edge || MathF.Abs(z) > edge || _g.Stuck(x, z)) continue; b.GoX = x; b.GoZ = z; break; }
-            b.Yaw = MathF.Atan2(b.GoX - b.LastX, b.GoZ - b.LastZ); Do(ref b, Act.Run);
-        }
-        t = MathF.Min(1, t); b.X = b.LastX + (b.GoX - b.LastX) * t; b.Z = b.LastZ + (b.GoZ - b.LastZ) * t; b.Climb = 1 - t * t; b.VX = (b.GoX - b.LastX) / 0.6f; b.VZ = (b.GoZ - b.LastZ) / 0.6f; if (t < 1) return;
-        b.Riding = false; b.Carrier = -1; b.Work = b.Climb = 0; b.LastX = b.X; b.LastZ = b.Z;
     }
 
     /// <summary>Out of the burrow again, if there is still something to do. In a war (Build 4) it never waits again: a nest pours out steadily, through the bug hole of the tunnel
@@ -140,7 +125,6 @@ public sealed partial class BattleSim
             if (think && exposed && !b.Rushed && b.Wait < -1.5f && b.Dice.Chance(b.Hurt > 0 ? 0.5f : 0.22f)) Hole(i, ref b, h, dx / d, dz / d, fx);
         }
         else if (b.Role == Role.Shield && think && b.Hurt > 0.4f && b.Mounds < g.MoundsEach && b.Wait <= 0 && d is > 24 and < 85 && exposed && (b.PartsLost & 0x30) != 0x30) { b.Wait = g.MoundPause * b.Dice.Range(0.8f, 1.3f); b.Mounds++; b.Work = 1.5f; b.Act = Act.Work; b.ActTime = 0; b.Yaw = b.AimYaw = MathF.Atan2(dx, dz); fx.Decide(i, false, Choice.RaiseBank, Why.UnderFire, b.X, b.Z); return; }
-        else if (b.Role == Role.Bier && b.State != 3 && (d < 26 || b.Hp < b.Full * 0.35f || b.Threat >= 0)) { b.State = 3; fx.Decide(i, false, Choice.OpenDoors, d < 26 ? Why.NearEnough : Why.UnderFire, b.X, b.Z); }
         // A bank of its own making is held for a moment, so those behind can close up.
         if (b.Role == Role.Shield && b.Mounds > 0 && b.Wait > g.MoundPause * 0.72f && b.Hurt > 0) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; }
         if (think) Way(ref b, h, t.X, t.Z, d < 16); var run = k.Run * pace; if (b.Role is Role.Shield or Role.Bier && !exposed && d > 60) run = MathF.Max(k.Walk, run * 0.8f); if (_w is not null && d > 150 && !exposed) run = MathF.Min(k.Run * pace, h.March); { float ux = b.WX, uz = b.WZ; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * run, uz * run, true); Do(ref b, run > k.Walk * 1.2f ? Act.Run : Act.Walk); }

@@ -895,8 +895,7 @@
       "bug_*.reach":  { "name": "{one} reach (m)", "means": "Beyond its own body.", "range": [0.1, 5], "more": true },
       "bug_*.accel":  { "name": "How quickly {many} get going", "means": "More: they start and stop sharply.", "more": true },
       "bug_*.turn":   { "name": "How quickly {many} turn", "means": "Slow ones can be shot from the side.", "more": true },
-      "bug_*.shield": { "name": "How many shelter behind each {one}", "means": "Blade bugs that walk in its cover.", "range": [0, 30] },
-      "bug_*.riders": { "name": "Blade bugs inside each {one}", "means": "They jump out near the trench.", "range": [0, 20], "acts": "new" } } },
+      "bug_*.shield": { "name": "How many shelter behind each {one}", "means": "Blade bugs that walk in its cover.", "range": [0, 30] } } },
     { "tab": "Bugs", "group": "Glue", "at": "weapons.spray", "numbers": {
       "damage": { "name": "Glue damage", "means": "To men it lands on.", "range": [0, 200] },
       "splash": { "name": "Glue splash (m)", "means": "How wide it lands.", "range": [0.5, 12] },
