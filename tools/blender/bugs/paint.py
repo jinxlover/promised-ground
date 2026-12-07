@@ -15,13 +15,19 @@ def lerp(a, b, t): return a + (b - a) * t[..., None]
 def st(P, x, y, z, s): return np.stack([P[..., 0] * x, P[..., 1] * y, P[..., 2] * z], -1).astype(F) / F(s)
 def flow(at, along, round_, seed, s): return np.stack([at["fv"] * along / s, at["fu"] * round_ / s, np.full_like(at["fv"], seed * 7.7)], -1).astype(F)
 
-PASTE, SACK = C(.30, .29, .27), C(.22, .185, .14)                 # v0.1.2 bugart: the Builder bug's paste, dried grey, and its throat's fill
+PASTE, SACK = C(.30, .29, .27), C(.22, .185, .14)
+EMBER, EMBER2 = C(.21, .070, .028), C(.12, .032, .014)              # v0.1.2 bugart: the Flame bug's resin belly                 # v0.1.2 bugart: the Builder bug's paste, dried grey, and its throat's fill
 def paste(m, q, at, n):
     """Crusts of dried paste (attribute "paste": how much), thickest towards the far end and on the face it works with. Adds m["paste"], returns height."""
     k = at["paste"] * np.clip(ss(.10, .55, fbm(q * 13, 3, 91) + .40 * at.get("a", at.get("t", .5)) + .25 * at.get("under", 0) + .15 * n), 0, 1); m["paste"] = k
     return k * (.0030 + .0035 * ss(.2, .8, fbm(q * 42, 3, 92)))
 def pasted(c, r, m, n2):
     k = m["paste"]; one = np.ones_like(k); g = PASTE * (1 + .30 * n2 - .25 * ss(.3, .9, k))[..., None]; return lerp(c, g * one[..., None], k * .95), mix(r, .88, k)
+
+def sooted(c, r, how, q, at):
+    """Black soot, thickest at the front and underneath (attribute "soot": how much)."""
+    k = np.clip(how * ss(-.4, .5, fbm(q * 6, 3, 98) + .5 * (1 - np.asarray(at.get("a", at.get("t", .5)))) + .3 * np.asarray(at.get("under", 0))), 0, 1)
+    return lerp(c, SOOT * .5 * np.ones_like(k)[..., None], k * .85), mix(r, .9, k)
 
 def relief(kind, P, at, S):
     P = P.astype(F); q = P / F(S); m = {}
@@ -98,6 +104,7 @@ def colour(kind, P, at, m, S, cv, ao):
         inner = lerp(DEEP * 1.6 * one[..., None], C(.20, .075, .060) * one[..., None], ss(-.3, .5, fbm(flow(at, 4, 25, 5, S), 3, 41))); c = lerp(c, inner, ss(.3, .9, u) * ss(.02, .10, at["rim"] / S + n2 * .02))
         r = .44 + .10 * n2 + .13 * streak - .06 * wear; r = mix(r, .62, e); r = mix(r, .50, m["scr"]); r = mix(r, .93, mud); r = mix(r, .38, ss(.3, .9, u))
         if "paste" in m: c, r = pasted(c, r, m, n2)
+        if "soot" in at: c, r = sooted(c, r, at["soot"], q, at)
         return c, r, np.clip((1 - e * .80) * (1 - mud * .35) * (1 - ss(.3, .9, u) * ss(.02, .10, at["rim"] / S)), 0, 1)
     if kind in ("horn", "head"):
         n = fbm(q * 8, 4, 51); n2 = fbm(q * 40, 3, 52); red = at.get("red", .25)
@@ -108,6 +115,7 @@ def colour(kind, P, at, m, S, cv, ao):
         c = lerp(c, SOOT * .5 * one[..., None], np.clip(m["pit"] * .7 + pit_ * .6 + at.get('suture', 0) * .8, 0, 1)); mud = np.clip(m["mud"] * ss(-.5, .2, m["crust"] + m["mud"] * .4) * .8 + occ * .45, 0, 1)
         c = lerp(c, lerp(EARTH * one[..., None], DUST * one[..., None], ss(-.2, .5, m["crust"]) * .6), mud * .85); r = mix(.46 + .1 * n2 + .12 * m["fib"], .93, mud); r = mix(r, .55, tip)
         if "paste" in m: c, r = pasted(c, r, m, n2)
+        if "soot" in at: c, r = sooted(c, r, at["soot"], q, at)
         return c, r, np.clip((1 - tip * .7) * (1 - mud * .3) * (1 - np.clip(red * .5, 0, 1)), 0, 1)
     if kind == "bone":
         n = fbm(q * 11, 4, 51); t = np.clip(at.get("pale", at["t"]) + n * .20 + m["fib"] * .06, 0, 1); c = lerp(HORN2 * .8 * one[..., None], HORN * one[..., None], ss(.0, .45, t)); c = lerp(c, BONE2 * one[..., None], ss(.42, .8, t)); c = lerp(c, BONE * one[..., None], ss(.75, 1.05, t))
@@ -125,6 +133,9 @@ def colour(kind, P, at, m, S, cv, ao):
         if "scl" in m:
             h = lerp(HORN2 * 1.1 * one[..., None], HORN * 1.15 * one[..., None], ss(-.3, .4, n)) * (1 + .4 * fbm(q * 45, 3, 4))[..., None]; h = lerp(h, EARTH * one[..., None], ss(-.1, .4, n) * .6); c = lerp(c, h, m["scl"]); r = mix(r, .62, m["scl"]); mask = m["scl"] * .7
         d = ss(.15, .5, fbm(q * 10, 4, 60)) * (.22 if kind == "flesh" else 0); c = lerp(c, EARTH * .8 * one[..., None], d); r = mix(r, .75, d)
+        if "ember" in at:                                      # the Flame bug's belly: stretched thin over resin and heat, amber-red where it is thinnest
+            k = at["ember"] * ss(-.2, .6, fbm(q * 5, 3, 96) + .4 * (m.get("band", ss(-.3, .5, n)) if "band" in m else 0)); hot = lerp(EMBER * one[..., None], EMBER2 * one[..., None], ss(-.3, .6, fbm(q * 14, 3, 97)))
+            c = lerp(c, hot, k * .75); r = mix(r, .22, k)
         if "sac" in m:                                         # the Builder's throat: a thin wet skin, and the grey-brown paste inside showing through it
             k = m["sac"]; inside = lerp(SACK * one[..., None], PASTE * .55 * one[..., None], ss(-.3, .5, fbm(q * 7, 3, 93))) * (1 + .25 * fbm(q * 24, 3, 94))[..., None]
             veins = ss(.93, .99, ridged(q * 9, 2, 95)); inside = lerp(inside, VIOLET * .8 * one[..., None], veins * .6); c = lerp(c, inside, k * .9); r = mix(r, .16, k); mask = mix(mask, .35, k)
