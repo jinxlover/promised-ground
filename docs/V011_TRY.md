@@ -29,6 +29,15 @@
 24. **Tanks** need Steel research first. An outline only a Construction Vehicle can reach says "Waiting for Construction Vehicle".
 25. **A filled bug hole** stays as a scar and fades. Engineer team numbers carry on after a load.
 
+## After the tutorial run (v011b)
+26. **Tutorial again, start to end:** every box button whole and clickable, even with the yellow hint showing; each step shows what it names; no step passes unseen; squads not on Hold fire at the start.
+27. **Supply:** within a few minutes ammunition reaches the starter supply depot; no coal in it. The depot's panel names its lines; the Supply panel is a few lines.
+28. **Panels:** select Engineers, a rifle squad, one man, the ship: nothing runs off the window, no word cut off. Cards and men show pictures.
+29. **Ctrl+1 on one man:** "Squad N made, on key 1", and the new card shows 1.
+30. **Placing a hospital:** the building in hand looks like the building, not a flat green box. Say if it still looks flat.
+31. **Foxholes by the ship:** Engineers show head and shoulders; nobody stands round a rim after a minute.
+32. **Esc** with a panel open closes it before the menu.
+
 ## Plain stand-ins (gameplay before looks)
 The advanced furnace (grey box, yellow band, two stacks) and the ammo crate (a crate) have no models yet. The howitzer tank's card picture is its boxes.
 

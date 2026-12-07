@@ -139,7 +139,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 - Several single men ordered together each take their own spot side by side.
 - A man on his own can move, attack, patrol (back and forth), follow, hold, stop, fall back, face and hold fire. Building, joining, the commander and going into a bunker still go to his whole squad.
 - Only Ctrl+number makes a new squad.
-- One man selected: "One man.  Ctrl+1 to 9: a new squad".
+- One man selected: the hint line says what the mouse does ("Right click: go there").
 - T takes the man you clicked last.
 - **Shift+order to one man queues it** after what he is doing, as with squads (up to 8). An order without Shift, or one to his whole squad, clears his queue.
 - **Cargo trucks can be selected.** Click one; Shift+click adds, Ctrl+click takes every cargo truck on screen, a box over trucks takes them.
@@ -262,6 +262,42 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 - The Sower turning back into a cargo truck, and "Sower lost: its crew is gone".
 - "ammunition 100%" and "steady" on squad labels.
 - The tutorial's guns, rockets, soldiers-think and green-men steps.
+
+## Fixes after the tutorial run
+**Crash**
+- A battle could crash while loading. Fixed: the fire and blast cloud files are back, and a build missing any file the game opens is no longer handed out.
+
+**Supply**
+- The ammunition works gets its iron. Trucks feed the works before sending goods to the ship, and no longer fill the supply depot with coal.
+- The supply depot's panel names each line. Its label shows only what it holds.
+- The Supply panel is short. It shows only what needs you.
+
+**Tutorial**
+- The step box's buttons fit, stay put and always work, even when a hint line appears.
+- Steps show what they talk about: the whole base, the Engineers' card, the build zone's edge, the supply depot, the squad you're ordering.
+- The view no longer jumps away while you act. It follows the squad you order while it moves.
+- No step passes unseen. A finished step says "Done." and stays a moment.
+- Squads no longer start on Hold fire.
+- Shift queuing has its own step. Ordering one man and making a new squad with Ctrl+1 are two steps.
+
+**Panels and cards**
+- Panels fit inside the window. Button words and tile names are no longer cut off.
+- Squad cards show a picture of what they are. Hold fire shows as its icon.
+- Each man in a squad's panel shows a picture of his job.
+- A squad's card shows the number key it is on. Ctrl+1 says "Squad 14 made, on key 1".
+- The squad label is shorter and sits above the men's heads.
+- The hint line no longer lists keys.
+- The build menu keeps the same order every time. The cost card opens above the menu.
+- The ship's panel shows the Officer and Construction Vehicle pictures and fewer lines.
+- The top bar's icons are brighter. Hover one to see its name.
+- The small map shows where the view is, and the ship.
+- Esc closes the open panel or clears the selection before it opens the menu. Selecting units closes a building's panel.
+- The building in hand is more solid.
+
+**Foxholes**
+- Men in a trench or foxhole show head and shoulders above the rim.
+- Men no longer stand round a full foxhole. They take a free place or dig it longer.
+- A short foxhole holds two men.
 
 ## Known gaps
 Not yet in this build:
