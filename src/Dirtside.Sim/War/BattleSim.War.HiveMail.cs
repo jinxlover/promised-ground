@@ -44,7 +44,7 @@ public sealed partial class BattleSim
     /// <summary>The messengers out of a nest now.</summary>
     private int MessengersOf(int nest) { var n = 0; foreach (ref readonly var g in _hive.Messengers.AsSpan()) if (g.Kind != Messenger.None && g.Nest == nest) n++; return n; }
     /// <summary>The Psybugs a nest has with it (not those out running): what links it (BattleSim.War.Hive.cs Linked) and who may run.</summary>
-    private int HomeBeadles(Household h) => Math.Max(0, h.Beadles - MessengersOf(h.I));
+    private int HomeBeadles(Household h) { var n = 0; for (var i = h.First; i < h.First + h.Used; i++) { ref readonly var b = ref _b[i]; if (b.Role == Role.Beadle && b.Able && Errand(i) != ErrandRun) n++; } return n; }
     private int MessengersOut() { var n = 0; foreach (ref readonly var g in _hive.Messengers.AsSpan()) if (g.Kind != Messenger.None) n++; return n; }
 
     /// <summary>A Psybug of the nest that may run (the nest keeps messenger.keep; <paramref name="last"/>: its last one may go, a colony that falls). -1: none.</summary>
@@ -55,7 +55,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A messenger leaves: the body runs alone from now on (its nest's thinking leaves it be: BattleSim.War.HiveGrow.cs Employs).</summary>
-    private bool Launch(int body, int nest, byte kind, int from, int place, float x, float z, bool falling = false)
+    private bool Dispatch(int body, int nest, byte kind, int from, int place, float x, float z, bool falling = false)
     {
         var m = _hive; var slot = -1; for (var k = 0; k < HiveMind.MessengersMost; k++) if (m.Messengers[k].Kind == Messenger.None) { slot = k; break; } if (slot < 0) return false;
         ref var b = ref _b[body]; m.Messengers[slot] = new Messenger { Kind = kind, Body = body, Id = b.Id, Nest = nest, From = from, Place = place, Left = _tick, Since = _tick, ToX = x, ToZ = z, Falling = falling };
@@ -139,7 +139,7 @@ public sealed partial class BattleSim
             ref var l = ref m.Mail[j]; if (l.Nest < 0 || !l.Taken) continue; var h = _houses[l.Nest]; if (h.Used == 0 || h.Able == 0 && InTunnel(h.I) == 0 || Wild(h) || m.PlaceOf[h.I] < 0) { l = default; l.Nest = -1; continue; }
             var d = (h.X - x) * (h.X - x) + (h.Z - z) * (h.Z - z); var there = d < reach * reach || here > 0 && CircleAt(h.X, h.Z) == here;
             if (!there) { if (d < nd) { nd = d; next = j; } continue; }
-            if (l.Dig >= 0) { if ((uint)l.Dig < (uint)m.Tunnels.Length && m.Tunnels[l.Dig].State == TunnelGoing) m.Tunnels[l.Dig].Ordered = true; } else Give(h, l.Order);
+            if (l.Dig >= 0) { if ((uint)l.Dig < (uint)m.Tunnels.Length && m.Tunnels[l.Dig].State == TunnelGoing) m.Tunnels[l.Dig].Ordered = true; } else GiveNest(h, l.Order);
             l = default; l.Nest = -1;
         }
         if (next >= 0) { var h = _houses[m.Mail[next].Nest]; g.ToX = h.X; g.ToZ = h.Z; } return next;
@@ -157,22 +157,22 @@ public sealed partial class BattleSim
         {
             if (Letters(k, false) == 0 || OrdersOut(k)) continue; var sender = -1; var nest = -1; foreach (var h in _houses) { if (m.PlaceOf.Length <= h.I || m.PlaceOf[h.I] != 0 || CircleAt(h.X, h.Z) != 0) continue; var r = Runner(h); if (r >= 0) { sender = r; nest = h.I; break; } } if (sender < 0) break;
             var at = k * HiveMind.MailEach; float tx = w.Hive.X, tz = w.Hive.Z; for (var j = at; j < at + HiveMind.MailEach; j++) if (m.Mail[j].Nest >= 0 && !m.Mail[j].Taken) { m.Mail[j].Taken = true; var h = _houses[m.Mail[j].Nest]; tx = h.X; tz = h.Z; }
-            if (Launch(sender, nest, Messenger.Orders, 0, k, tx, tz)) Think($"A messenger runs with the Hive's orders for {(k == 0 ? "its nests in the field" : "a colony")}", _b[sender].X, _b[sender].Z);
+            if (Dispatch(sender, nest, Messenger.Orders, 0, k, tx, tz)) Think($"A messenger runs with the Hive's orders for {(k == 0 ? "its nests in the field" : "a colony")}", _b[sender].X, _b[sender].Z);
         }
         // News of a colony (and a colony that falls: its last Psybug runs).
         for (var k = 1; k < m.Places.Count && MessengersOut() < most; k++)
         {
             var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; var falling = !p.Falling && p.AwakeAt >= 0 && p.Bugs > 0 && p.Bugs < p.Room * 0.25f; if (!falling && (p.News <= 0 || p.NewsSent >= 0 && _tick - p.NewsSent < every)) continue;
             var sender = -1; var nest = -1; foreach (var h in _houses) { if (m.PlaceOf.Length <= h.I || m.PlaceOf[h.I] != k || CircleAt(h.X, h.Z) != k) continue; var r = Runner(h, falling); if (r >= 0) { sender = r; nest = h.I; break; } } if (sender < 0) continue;
-            if (!Launch(sender, nest, Messenger.News, k, k, w.Hive.X, w.Hive.Z, falling)) break; p.News = 0; p.NewsSent = _tick; if (falling) p.Falling = true; Think(falling ? "A colony falls: its last Psybug runs to the Hive" : "A colony saw them: a Psybug runs to the Hive", _b[sender].X, _b[sender].Z);
+            if (!Dispatch(sender, nest, Messenger.News, k, k, w.Hive.X, w.Hive.Z, falling)) break; p.News = 0; p.NewsSent = _tick; if (falling) p.Falling = true; Think(falling ? "A colony falls: its last Psybug runs to the Hive" : "A colony saw them: a Psybug runs to the Hive", _b[sender].X, _b[sender].Z);
         }
         // News of the attack under way, and of nests in the field.
         if (m.Now is { } a && m.PartyNews > 0 && (m.PartySent < 0 || _tick - m.PartySent >= every) && MessengersOut() < most)
-            foreach (var i in a.Nests) { var r = Runner(_houses[i]); if (r < 0) continue; if (Launch(r, i, Messenger.News, HiveMind.Party, -1, w.Hive.X, w.Hive.Z)) { m.PartyNews = 0; m.PartySent = _tick; Think("The attack sends a Psybug back with what it saw", _b[r].X, _b[r].Z); } break; }
+            foreach (var i in a.Nests) { var r = Runner(_houses[i]); if (r < 0) continue; if (Dispatch(r, i, Messenger.News, HiveMind.Party, -1, w.Hive.X, w.Hive.Z)) { m.PartyNews = 0; m.PartySent = _tick; Think("The attack sends a Psybug back with what it saw", _b[r].X, _b[r].Z); } break; }
         foreach (var h in _houses)
         {
             if (MessengersOut() >= most) break; var i = h.I; if (i >= m.NestNews.Length || m.NestNews[i] <= 0 || !m.Holding[i] || m.NestSent[i] >= 0 && _tick - m.NestSent[i] < every || CircleAt(h.X, h.Z) >= 0) continue; var r = Runner(h); if (r < 0) continue;
-            if (Launch(r, i, Messenger.News, Carried(i), -1, w.Hive.X, w.Hive.Z)) { m.NestNews[i] = 0; m.NestSent[i] = _tick; Think("A nest in the field sends a Psybug back with what it saw", _b[r].X, _b[r].Z); }
+            if (Dispatch(r, i, Messenger.News, Carried(i), -1, w.Hive.X, w.Hive.Z)) { m.NestNews[i] = 0; m.NestSent[i] = _tick; Think("A nest in the field sends a Psybug back with what it saw", _b[r].X, _b[r].Z); }
         }
     }
 

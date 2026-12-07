@@ -13,13 +13,13 @@ public sealed partial class BattleSim
 
     /// <summary>The Hive decides an order for one nest. It lands hive.delay seconds from now (at once on Expert), when the hand allows. v0.1.2 (bugs W1): out of the Hive's own circle it then waits
     /// in the mailbox of the nest's place until a Psybug brings it (BattleSim.War.HiveMail.cs).</summary>
-    private void Decide(Household h, in Told o) => Decide(h, o, false);
+    private void Decide(Household h, in Told o) => DecideAs(h, o, false);
 
     /// <summary>v0.1.2 (bugs W1): an order decided where the nest is: by itself (a sting, its link cut, going home), by its colony for its own nests, or by its party's Psybugs. It passes the seat
     /// like every order, but needs no messenger.</summary>
-    private void DecideHere(Household h, in Told o) => Decide(h, o, true);
+    private void DecideHere(Household h, in Told o) => DecideAs(h, o, true);
 
-    private void Decide(Household h, in Told o, bool here)
+    private void DecideAs(Household h, in Told o, bool here)
     {
         var seat = _hive.Seat; SeatFromData(seat); if (!seat.Decide(h.I, o, _tick, here)) return; if (seat.Delay <= 0) FlushHand();
     }
@@ -33,7 +33,7 @@ public sealed partial class BattleSim
         while (seat.Next(_tick, out var p))
         {
             if ((uint)p.Group >= (uint)_houses.Length) continue; var h = _houses[p.Group]; if (h.Used == 0 || h.Able == 0 || Wild(h) || _hive.PlaceOf.Length <= h.I || _hive.PlaceOf[h.I] < 0) continue;
-            if (!p.Here && _hive.Mail.Length > 0 && NeedsMail(h)) { Post(h, p.Order); continue; } Give(h, p.Order); // v0.1.2 (bugs W1): out of its circle the Hive's order waits for a Psybug
+            if (!p.Here && _hive.Mail.Length > 0 && NeedsMail(h)) { Post(h, p.Order); continue; } GiveNest(h, p.Order); // v0.1.2 (bugs W1): out of its circle the Hive's order waits for a Psybug
         }
     }
 

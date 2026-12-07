@@ -189,7 +189,7 @@ public sealed partial class BattleSim
     private void EndProbe(ref HiveProbe p, int left, string why)
     {
         var m = _hive; var h = _houses[p.Nest];
-        if (h.Able > 0 && !Wild(h) && m.Doing[p.Nest] == HiveMind.Attacking && !(m.Now?.Nests.Contains(p.Nest) ?? false)) { Decide(h, new Told(OrderKind.Back, 0, h.X, h.Z), true); SetDoing(p.Nest, HiveMind.Home); }
+        if (h.Able > 0 && !Wild(h) && m.Doing[p.Nest] == HiveMind.Attacking && !(m.Now?.Nests.Contains(p.Nest) ?? false)) { DecideHere(h, new Told(OrderKind.Back, 0, h.X, h.Z)); SetDoing(p.Nest, HiveMind.Home); }
         if (left == 0 || h.Used == 0 || Wild(h)) { Think($"Probe {p.Number} never comes back ({why}): the Hive learns nothing from it", p.AimX, p.AimZ); p = default; return; }
         p.State = HiveProbe.Back; p.Left = left; p.Ended = _tick; p.Why = why; if ((uint)p.Nest < (uint)m.Holding.Length) { m.Holding[p.Nest] = true; m.NestNews[p.Nest]++; } // what it learnt is news it carries
     }

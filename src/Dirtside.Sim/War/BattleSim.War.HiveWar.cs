@@ -75,7 +75,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>An attack order, decided again only when the aim has moved. It lands after hive.delay (<see cref="Decide"/>).</summary>
-    private void Send(Household h, float x, float z, bool here = false) { if (h.Plan == Plan.Attack && (h.GoX - x) * (h.GoX - x) + (h.GoZ - z) * (h.GoZ - z) < 40 * 40) return; Decide(h, new Told(OrderKind.Attack, 0, x, z), here); }
+    private void Send(Household h, float x, float z, bool here = false) { if (h.Plan == Plan.Attack && (h.GoX - x) * (h.GoX - x) + (h.GoZ - z) * (h.GoZ - z) < 40 * 40) return; DecideAs(h, new Told(OrderKind.Attack, 0, x, z), here); }
 
     // ---- Attacks.
 
@@ -180,7 +180,7 @@ public sealed partial class BattleSim
     /// <summary>Here: the party's own Psybugs decide it (it costs too much, it took too long); otherwise the Hive does, and its orders go by messenger.</summary>
     private void EndAttack(HiveAttack a, bool called, string why, bool here = false)
     {
-        var m = _hive; foreach (var i in a.Nests) { var h = _houses[i]; if (h.Able == 0 || m.Wild[i] || m.Doing[i] != HiveMind.Attacking) continue; if (called) { Decide(h, new Told(OrderKind.Back, 0, h.X, h.Z), here); SetDoing(i, HiveMind.Home); } else GoHome(h, here); }
+        var m = _hive; foreach (var i in a.Nests) { var h = _houses[i]; if (h.Able == 0 || m.Wild[i] || m.Doing[i] != HiveMind.Attacking) continue; if (called) { DecideAs(h, new Told(OrderKind.Back, 0, h.X, h.Z), here); SetDoing(i, HiveMind.Home); } else GoHome(h, here); }
         // v0.1.2 (bugs W1): what the party saw and nobody carried home yet stays with the first of its nests still alive.
         var keeper = -1; foreach (var i in a.Nests) if (_houses[i].Able > 0) { keeper = i; break; } if (keeper >= 0) { Restamp(HiveMind.Party, Carried(keeper)); if ((uint)keeper < (uint)m.Holding.Length) { m.Holding[keeper] = true; m.NestNews[keeper] += m.PartyNews; } } m.PartyNews = 0; m.PartySent = -1;
         a.Phase = HiveAttack.Ended; m.Now = null; m.Past.Add(a); if (m.Past.Count > 60) m.Past.RemoveAt(0); var rest = _d.Hive.Between * (1.5f - _d.Hive.Boldness) * (called ? 1.3f : 1); m.RestUntil = _tick + (int)(rest * ISimView.TicksPerSecond);

@@ -22,8 +22,8 @@ public class B5FogTests
     {
         var s = BattleSim.NewWar(5, Small, With(("hive.hive.tunnel.speed", speed), ("hive.hive.delay", 0), ("hive.hive.tunnel.underChance", 1))); s.Step();
         var hive = (HiveMind)Field(s, "_hive"); var h = ((Household[])Field(s, "_houses")).First(x => x.Used > 0 && x.Able > 0 && hive.PlaceOf[x.I] >= 0); var q = ((Squad[])Field(s, "_squads")).First(x => x.Used > 0 && x.Able > 0 && x.Trade == Trade.Soldiers);
-        Call(s, "Learnt", Lesson.Beneath, "Coming up beneath"); Call(s, "Spotted", q.X, q.Z, 10, false);
-        Assert.True((bool)Call(s, "DigTunnel", h, -1, h.X, h.Z, q.X, q.Z, -1)!, "no tunnel was begun"); return (s, h);
+        Call(s, "Learnt", Lesson.Beneath, "Coming up beneath"); Call(s, "Spotted", q.X, q.Z, 10, false, 0);
+        Assert.True((bool)Call(s, "TunnelFor", h.X, h.Z, q.X, q.Z)!, "no tunnel was begun"); return (s, h);
     }
 
     /// <summary>Item 36: every second while the head digs, a heave stands at the head in CopyHeaves where somebody of ours watches the ground, and none where nobody does.</summary>

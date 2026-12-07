@@ -99,8 +99,8 @@ public class B5CrashTests(ITestOutputHelper log) : IDisposable
 
         // A tunnel dug at squad 3 (item 36): it heaves where our men watch.
         var nest = ((Household[])Field(s, "_houses")).First(x => x.Used > 0 && x.Able > 0 && hive.PlaceOf[x.I] >= 0); var target = squads[3];
-        Call(s, "Learnt", Lesson.Beneath, "Coming up beneath"); Call(s, "Spotted", target.X, target.Z, 10, false);
-        Assert.True((bool)Call(s, "DigTunnel", nest, -1, nest.X, nest.Z, target.X, target.Z, -1)!, "no tunnel was begun");
+        Call(s, "Learnt", Lesson.Beneath, "Coming up beneath"); Call(s, "Spotted", target.X, target.Z, 10, false, 0);
+        Assert.True((bool)Call(s, "TunnelFor", nest.X, nest.Z, target.X, target.Z)!, "no tunnel was begun");
 
         // The Plough: once made, a 10 m trench line beside the ship for it.
         Structure? line = null; var plough = -1; var groups = new GroupInfo[512];

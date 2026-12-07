@@ -126,6 +126,8 @@ internal sealed class HiveMind
     public const int TunnelsMost = 24, TunnelWays = 6, InsideMost = 512;
     public readonly Tunnel[] Tunnels = new Tunnel[TunnelsMost]; public readonly float[] TunnelWayX = new float[TunnelsMost * TunnelWays], TunnelWayZ = new float[TunnelsMost * TunnelWays];
     public int Inside; public int[] InBody = [], InDue = []; public byte[] InOut = []; public readonly int[] InN = new int[TunnelsMost];
+    /// <summary>By pair and end (tunnel * 2 + end): the tick the last body is due out there, so they come up one after another (tunnel.pour a second).</summary>
+    public readonly int[] InLast = new int[TunnelsMost * 2];
     /// <summary>v0.1.2 (bugs W1): by nest, its way through tunnels to an order (NestRoute): legs (the hole it goes in by, tunnel * 2 + end, <see cref="RouteMost"/> a nest), how many, the one it
     /// is on, since when, the order at the end; how many of its bodies are inside a tunnel now; when they last came out of one.</summary>
     public const int RouteMost = 6;

@@ -20,7 +20,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Home to its own spot. Here (v0.1.2): the nest or its colony decides it, no messenger needed; otherwise the Hive's word, carried by a Psybug out of its circle.</summary>
-    private void GoHome(Household h, bool here = false) { if (h.Able == 0) return; var (x, z) = HomeSpot(h); Decide(h, new Told(OrderKind.Move, 0, x, z), here); SetDoing(h.I, HiveMind.Home); }
+    private void GoHome(Household h, bool here = false) { if (h.Able == 0) return; var (x, z) = HomeSpot(h); DecideAs(h, new Told(OrderKind.Move, 0, x, z), here); SetDoing(h.I, HiveMind.Home); }
     private void SetDoing(int i, byte doing) { _hive.Doing[i] = doing; _hive.Since[i] = _tick; }
 
     /// <summary>The first tick of a war: the Hive's own place with what stands round it, and every nest belongs to it.</summary>

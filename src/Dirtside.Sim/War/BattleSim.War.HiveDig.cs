@@ -331,7 +331,7 @@ public sealed partial class BattleSim
         for (var j = m.InN[k] - 1; j >= 0; j--)
         {
             var i = m.InBody[at + j]; if (closed == 2 || blown && _dice.Chance(Math.Clamp(Td.Crushed, 0, 1))) { ref var b = ref _b[i]; b.X = closed == 0 ? t.StartX : t.HoleX; b.Z = closed == 0 ? t.StartZ : t.HoleZ; Tally.ByBlast++; Kill(i, default, 0, 0); b.Gone = true; Undead(i); Inside(i, -1); _errand[i] = ErrandNone; Unring(k, j); crushed++; continue; }
-            if (m.InOut[at + j] == closed) { m.InOut[at + j] = (byte)(1 - closed); m.InDue[at + j] = Math.Min(m.InDue[at + j], _tick + half); } out_++;
+            if (m.InOut[at + j] == closed) { var e = 1 - closed; m.InOut[at + j] = (byte)e; var due = Math.Max(_tick + half, m.InLast[k * 2 + e] + 1); m.InLast[k * 2 + e] = due; m.InDue[at + j] = due; } out_++;
         }
         if (crushed > 0) m.BreachLost += crushed;
         var a = HoleAt(t.SlotA, t.HoleA); var z = HoleAt(t.SlotB, t.Hole); if (a is not null) { a.Pair = -1; a.Version++; } if (z is not null) { z.Pair = -1; z.Version++; }
@@ -377,7 +377,7 @@ public sealed partial class BattleSim
     /// <summary>Every other tick: the bodies of nests on a way through that stand at the hole of their leg go in; a nest that has all gone through (or waited three minutes) goes on.</summary>
     private void GoIn()
     {
-        var m = _hive; var td = Td; var mouth = MathF.Max(0.5f, td.Hole) + 1.5f; var through = (int)(MathF.Max(0, td.Through) * ISimView.TicksPerSecond);
+        var m = _hive; var td = Td; var mouth = MathF.Max(0.5f, td.Hole) + 1.5f; var through = (int)(MathF.Max(0, td.Through) * ISimView.TicksPerSecond); var gap = Math.Max(1, (int)MathF.Round(ISimView.TicksPerSecond / MathF.Max(0.05f, td.Pour)));
         for (var n = 0; n < m.RouteN.Length; n++)
         {
             if (m.RouteN[n] == 0) continue; var h = _houses[n]; if (h.Used == 0 || Wild(h)) { EndRoute(n, false); continue; } var leg = m.Route[n * HiveMind.RouteMost + m.RouteK[n]]; var k = leg / 2;
@@ -389,7 +389,8 @@ public sealed partial class BattleSim
                 left++; if (d > mouth * mouth || m.InN[k] >= m.Inside) continue;
                 // In: underground, due out of the other end tunnel.through seconds from now.
                 if (b.Carries >= 0) Put(i); b.Load = 0; b.Many = 0; b.InTrench = false; b.Threat = -1; b.VX = b.VZ = 0; b.Gone = true; b.Under = -1; b.Climb = 0; _errand[i] = ErrandInside;
-                m.InBody[at + m.InN[k]] = i; m.InDue[at + m.InN[k]] = _tick + through; m.InOut[at + m.InN[k]] = (byte)(1 - leg % 2); m.InN[k]++; Inside(i, 1); left--;
+                var outEnd = 1 - leg % 2; var due = Math.Max(_tick + through, m.InLast[k * 2 + outEnd] + gap); m.InLast[k * 2 + outEnd] = due; // one after another, tunnel.pour a second
+                m.InBody[at + m.InN[k]] = i; m.InDue[at + m.InN[k]] = due; m.InOut[at + m.InN[k]] = (byte)outEnd; m.InN[k]++; Inside(i, 1); left--;
             }
             if (left == 0 && InTunnel(n) == 0 || (_tick - m.RouteAt[n]) * Dt > 180) NextLeg(n);
         }
@@ -414,7 +415,7 @@ public sealed partial class BattleSim
     // ---- NestRoute: when an order lands, the way through the pairs if it saves enough of the walk.
 
     /// <summary>An order of the Hive lands for a nest (FlushHand, or a messenger hands it over): straight, or by a chain of pairs if that saves tunnel.saves of the walk.</summary>
-    private void Give(Household h, in Told o)
+    private void GiveNest(Household h, in Told o)
     {
         var m = _hive; EndRoute(h.I, false); if (o.Kind is not (OrderKind.Move or OrderKind.Attack or OrderKind.Back) || m.RouteN.Length <= h.I || PairsStanding() == 0) { GiveHouse(h, o); return; }
         var legs = NestRoute(h, o.X, o.Z, m.Route.AsSpan(h.I * HiveMind.RouteMost, HiveMind.RouteMost)); if (legs == 0) { GiveHouse(h, o); return; }
