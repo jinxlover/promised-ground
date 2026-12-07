@@ -488,7 +488,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; var slot = r.Stage == 1 ? r.FromSlot : r.ToSlot; if ((uint)slot >= (uint)w.Buildings.Count) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } var s = w.Buildings[slot]; var d = KindOf(s); var loaded = r.Stage == 2;
         if (!GoTo(i, ref b, s.X, s.Z, -1, speed * (loaded ? CarryPace : 1), MathF.Max(d.HalfWide, d.HalfDeep) + 2)) { Do(ref b, b.Climb > 0 ? Act.Emerge : loaded ? Act.Carry : Act.Run); return; }
-        Do(ref b, Act.Lift); ref var f = ref fx.Add(FxKind.Goods, i, slot); f.V = CarryMark; f.W = loaded ? PutIt : TakeIt;
+        Do(ref b, loaded ? Act.SetDown : Act.Lift); ref var f = ref fx.Add(FxKind.Goods, i, slot); f.V = CarryMark; f.W = loaded ? PutIt : TakeIt; // v0.1.2 (crates W2): he sets his load down by the crate or the gun
     }
 
     /// <summary>A man on foot takes or puts down his load (FxKind.Goods with CarryMark). One thread.</summary>
