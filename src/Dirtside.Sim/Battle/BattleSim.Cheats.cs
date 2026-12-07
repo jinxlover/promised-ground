@@ -41,7 +41,7 @@ public sealed partial class BattleSim : ICheatable
             case CheatKind.Bring: return BringTo(c.What, c.X, c.Z);
             case CheatKind.ClearDead: { var n = 0; foreach (ref var b in _b.AsSpan()) { if (b.Gone || b.Act != Act.Dead) continue; if (b.Carrier >= 0) { _b[b.Carrier].Carries = -1; _b[b.Carrier].Load = 0; b.Carrier = -1; } b.Gone = true; n++; } return $"{n} dead taken away"; }
             case CheatKind.Teach: return Teach(c.What);
-            case CheatKind.Win: _called = BattleEnd.Won; return "Won"; case CheatKind.Lose: _called = BattleEnd.Lost; return "Lost";
+            case CheatKind.Win: _called = BattleEnd.SaidWon; return "Won"; case CheatKind.Lose: _called = BattleEnd.SaidLost; return "Lost"; // v0.1.2 (app): a cheat end has its own value, never the real war-won one
         }
         return "Nothing like that";
     }

@@ -215,7 +215,7 @@ public sealed partial class BattleSim
                 var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Bugs || !b.Alive || b.Gone || b.Riding) continue; float dx = b.X - k.X, dz = b.Z - k.Z, reach = r + _d.Kinds[b.Kind].Radius * 0.5f; if (dx * dx + dz * dz > reach * reach) continue;
                 var hot = k.Hot * b.Dice.Range(0.7f, 1.3f); b.Hurt = 1; if (_w is not null && by >= 0) Stung(_houses[b.Group], by);
                 _h.Add(new Happening(HappeningKind.Hit, 0.5f, b.Id, by >= 0 ? _b[by].Id : -1, 255, b.X, b.Z, 0.5f, new Vector3(0, 1, 0), MathF.Min(1, hot / b.Full))); b.Hp -= Mighty(hot, b.Hp);
-                if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByBlast++; if (_w is not null && by >= 0) Earned(by, b.Kind); Kill(i, new Vector3(0, 1, 0), 0.3f, 0.5f); Ash(i); }
+                if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByBlast++; FireKill(false); /* v0.1.2 (app): records */ if (_w is not null && by >= 0) Earned(by, b.Kind); Kill(i, new Vector3(0, 1, 0), 0.3f, 0.5f); Ash(i); }
             } }
         if (_w is null) return; FlameWorks(k.X, k.Z, r, k.Hot * MathF.Max(0, _d.Flamer.VsBuildings), by, 0.5f); /* v0.1.1: the bug works in it burn, once a second (BattleSim.War.BugRules.cs) */ var m = HashSide - 1; int x0 = HashAxis(k.X - r, half), x2 = Math.Min(HashAxis(k.X + r, half), x0 + m), z0 = HashAxis(k.Z - r, half), z1 = Math.Min(HashAxis(k.Z + r, half), z0 + m);
         for (var cz = z0; cz <= z1; cz++)

@@ -9,7 +9,7 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class WarPanels : IPlayPart
 {
-    private const float Wide = 400; private static readonly Vector4 Green = new(0.42f, 0.66f, 0.26f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1), Red = new(0.95f, 0.12f, 0.06f, 1);
+    private const float Wide = 400; private static Vector4 Green => Palette.Good; private static Vector4 Amber => Palette.Warn; private static Vector4 Red => Palette.Bad; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
     private readonly IWar? _war; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly StoreNow[] _store = new StoreNow[16]; private readonly StockNow[] _stock = new StockNow[16]; private readonly LineNow[] _lines = new LineNow[256]; private readonly BuildingNow[] _all = new BuildingNow[IWar.MostBuildings + 64]; private readonly KitInfo[] _kits = new KitInfo[16]; private int _kitN;
     private IReadOnlyList<MakeInfo> _makes = []; private IReadOnlyList<RecipeInfo> _recipes = []; private IReadOnlyList<BuildingInfo> _kinds = []; private long _asked = -100; private int _linesN, _allN;
     private bool _rally, _supply, _point; private float _now; private long _treeAsked = -1; // v0.1.2 (defences W3): _point: a spotlight's Point waits for its spot
@@ -82,6 +82,7 @@ public sealed class WarPanels : IPlayPart
         {
             ui.Call("panel.research"); if (ui.Button(_tree.Open ? "Research  (open)" : "Research", 124)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
             ui.Call("panel.supply"); if (ui.Button(_supply ? "Supply  (open)" : "Supply", 124)) { _supply = !_supply; c.Deeds.Did("open supply"); }
+            ui.Call("panel.records"); if (ui.Button(Records.Open ? "Records  (open)" : "Records", 124)) Records.Open = !Records.Open; // v0.1.2 (app; B13 gap 54)
         }
         ui.EndPanel();
     }

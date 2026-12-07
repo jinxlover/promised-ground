@@ -137,6 +137,8 @@ public sealed class MusicPlayer : IDisposable
     /// <summary>Messages about songs that could not be played.</summary>
     public List<string> Problems { get; } = [];
     public string? Playing => _now.Song is { } s ? System.IO.Path.GetFileName(s.Path) : null;
+    /// <summary>v0.1.2 (app; issue 17): told each time a song starts (the game writes it in its log).</summary>
+    public Action<string>? Changed { get; set; }
 
     public MusicPlayer(MusicData music, string? folder = null)
     {
@@ -149,7 +151,13 @@ public sealed class MusicPlayer : IDisposable
     {
         var m = List.Music;
         var left = _now.Song is { } s ? (float)s.Left : 0f;
-        if (List.Step(Seconds, Fighting, Menu, left) is { } change)
+        // v0.1.2 (app; 3-hour run issue 17): the next song is opened on another thread, never here (this runs inside the sound lock the game waits on);
+        // the playing song goes on meanwhile, and the playlist waits for it.
+        if (_opening is { } open)
+        {
+            if (open.IsCompleted) { _opening = null; Opened(_openingChange, open.Result.Song, open.Result.Why); }
+        }
+        else if (List.Step(Seconds, Fighting, Menu, left) is { } change)
             Begin(change);
         var target = muted ? 0f : Db.ToGain((Menu ? m.MenuDb : m.MusicDb) + duckDb) * Math.Clamp(Volume, 0f, 1f) / UsualVolume;
         var from = _level;
@@ -183,11 +191,22 @@ public sealed class MusicPlayer : IDisposable
             d.Close();
     }
 
+    private Task<(OggSong? Song, string? Why)>? _opening; private Playlist.Change _openingChange;
+    /// <summary>Opens the change's song on the thread pool (reading its head from disk is slow); <see cref="Render"/> starts it once it is open.</summary>
     private void Begin(Playlist.Change c)
     {
         var song = (c.Mood == Playlist.Mood.Calm ? List.Music.Calm : List.Music.Battle)[c.Song];
-        var path = System.IO.Path.Combine(_folder, song.File);
-        var opened = OggSong.Open(path, out var why);
+        var path = System.IO.Path.Combine(_folder, song.File); _openingChange = c;
+        _opening = Task.Run(() => { var s = OggSong.Open(path, out var why); return (s, why); });
+    }
+
+    /// <summary>For tests and for leaving: waits for a song being opened, and starts it.</summary>
+    public void Settle() { if (_opening is { } open) { _opening = null; var (s, why) = open.GetAwaiter().GetResult(); Opened(_openingChange, s, why); } }
+
+    private void Opened(Playlist.Change c, OggSong? opened, string? why)
+    {
+        var song = (c.Mood == Playlist.Mood.Calm ? List.Music.Calm : List.Music.Battle)[c.Song];
+        if (opened is not null) Changed?.Invoke($"{c.Mood} music: {song.File}");
         if (opened is null)
         {
             Tell(why);
@@ -218,6 +237,7 @@ public sealed class MusicPlayer : IDisposable
 
     public void Dispose()
     {
+        try { _opening?.GetAwaiter().GetResult().Song?.Dispose(); } catch (Exception) { /* the song never opened: nothing to close */ } _opening = null;
         _now.Close();
         _old.Close();
     }

@@ -7,7 +7,7 @@ namespace Dirtside.Play;
 /// the trench fight behind the menu is a picture only (nobody plays it).</summary>
 public sealed class PlayMenu(PlayApp app)
 {
-    public enum Page { None, NewWar, Load, Save, Graphics, Sound, Keys, Credits }
+    public enum Page { None, NewWar, Load, Save, Graphics, Sound, Keys, Credits, Book }
     private static readonly string[] Qualities = ["low", "normal", "high"];
     private float _scale = app.Settings.RenderScale; private int _quality = Array.IndexOf(Qualities, app.Settings.Quality);
 
@@ -22,6 +22,9 @@ public sealed class PlayMenu(PlayApp app)
     public NewWar War { get; } = new(app);
 
     public void Close() { Open = Front = false; Shown = Page.None; Trouble = null; }
+    /// <summary>v0.1.2 (app): the Graphics page shows what is in use again (the player's graphics were put back).</summary>
+    public void Graphics() { _scale = app.Settings.RenderScale; _quality = Math.Max(0, Array.IndexOf(Qualities, app.Settings.Quality)); }
+    private readonly FieldBook _book = new();
     public void Show(Page page = Page.None) { Open = true; Shown = page; }
 
     public void Draw(Ui ui)
@@ -31,12 +34,12 @@ public sealed class PlayMenu(PlayApp app)
         if (ui.Panel("menu", "", new Vector2(left, top), new Vector2(236, 0), movable: false))
         {
             const float w = 212; if (!Front && ui.Button("Continue", w)) app.Continue(); if (ui.Button("New Game", w)) Turn(Page.NewWar); if (ui.Button("Load", w)) Turn(Page.Load); if (app.CanSave && ui.Button("Save", w)) Turn(Page.Save); ui.Space(6);
-            if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("Keys", w)) Turn(Page.Keys); if (ui.Button("Credits", w)) Turn(Page.Credits); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
+            if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("Keys", w)) Turn(Page.Keys); if (ui.Button(FieldBook.Title, w)) Turn(Page.Book); if (ui.Button("Credits", w)) Turn(Page.Credits); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
         }
         ui.EndPanel();
         if (Front && Shown == Page.None) KeysPage.Ask(ui, app, new Vector2(left + 252, top));
-        if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, top + (app.CanSave ? 334 : 302) - (Front ? 32 : 0)), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); }
-        if (Shown == Page.None) return; var at = new Vector2(left + 252, top); if (Shown == Page.NewWar) { War.Draw(ui, at); return; } if (Shown is Page.Load or Page.Save) { if (Shown == Page.Save && !app.CanSave) Shown = Page.None; else _saves.Draw(ui, at, Shown == Page.Save); return; } var wide = MathF.Min(Shown is Page.Keys or Page.Credits ? 720 : 520, ui.Size.X - at.X - 16);
+        if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, top + (app.CanSave ? 366 : 334) - (Front ? 32 : 0)), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); } // v0.1.2 (app): one more button above it
+        if (Shown == Page.None) return; var at = new Vector2(left + 252, top); if (Shown == Page.NewWar) { War.Draw(ui, at); return; } if (Shown is Page.Load or Page.Save) { if (Shown == Page.Save && !app.CanSave) Shown = Page.None; else _saves.Draw(ui, at, Shown == Page.Save); return; } if (Shown == Page.Book) { _book.Draw(ui, at, app); return; } var wide = MathF.Min(Shown is Page.Keys or Page.Credits ? 720 : 520, ui.Size.X - at.X - 16);
         if (ui.Panel("page " + Shown, "", at, new Vector2(wide, ui.Size.Y - at.Y - 16), false))
             switch (Shown)
             {
@@ -44,10 +47,15 @@ public sealed class PlayMenu(PlayApp app)
                     ui.Text("Graphics", null, 22); ui.Space(); ui.Text("Quality"); ui.Tabs("quality", ref _quality, "Low", "Normal", "High"); ui.Space(); var full = app.Settings.FullScreen; if (ui.Toggle("Full screen (F11)", ref full)) app.SetFullScreen(full); ui.Space();
                     ui.Text("Gore"); var gore = app.Settings.Gore; if (ui.Tabs("gore", ref gore, "Off", "Less", "Full")) app.SetGore(gore); ui.Space();
                     ui.Slider("scale", "Sharpness", ref _scale, 0.5f, 1, "0.00", "Lower is faster and softer"); ui.Space();
-                    if (_quality == Array.IndexOf(Qualities, app.Settings.Quality) && _scale == app.Settings.RenderScale && !app.PictureIsOld) { ui.Text("In use now.", Ui.Dim, 14); ui.Text(app.CardWords, Ui.Dim, 14); break; }
-                    if (ui.Button("Use these", 160)) app.SetGraphics(Qualities[_quality], _scale); ui.Text("Blood and pieces on the ground are lost", Ui.Dim, 14); break;
+                    if (_quality == Array.IndexOf(Qualities, app.Settings.Quality) && _scale == app.Settings.RenderScale && !app.PictureIsOld) { ui.Text("In use now.", Ui.Dim, 14); ui.Text(app.CardWords, Ui.Dim, 14); }
+                    else { if (ui.Button("Use these", 160)) app.SetGraphics(Qualities[_quality], _scale); ui.Text("Blood and pieces on the ground are lost", Ui.Dim, 14); }
+                    Screen(ui); break;
                 case Page.Sound:
-                    ui.Text("Sound", null, 22); ui.Space(); var v = app.Settings.Volume * 100; if (ui.Slider("volume", "Effects", ref v, 0, 100, "0")) app.SetVolume(v / 100); var mv = app.Settings.MusicVolume * 100; if (ui.Slider("music", "Music", ref mv, 0, 100, "0")) app.SetMusicVolume(mv / 100); break;
+                    ui.Text("Sound", null, 22); ui.Space(); var ma = app.Settings.MasterVolume * 100; if (ui.Slider("master", "Master", ref ma, 0, 100, "0")) app.SetLevels(ma / 100, app.Settings.InterfaceVolume, app.Settings.AmbienceVolume); ui.Space(4);
+                    var v = app.Settings.Volume * 100; if (ui.Slider("volume", "Effects", ref v, 0, 100, "0")) app.SetVolume(v / 100); var mv = app.Settings.MusicVolume * 100; if (ui.Slider("music", "Music", ref mv, 0, 100, "0")) app.SetMusicVolume(mv / 100);
+                    var iv = app.Settings.InterfaceVolume * 100; if (ui.Slider("interface", "Interface", ref iv, 0, 100, "0")) app.SetLevels(app.Settings.MasterVolume, iv / 100, app.Settings.AmbienceVolume);
+                    var av = app.Settings.AmbienceVolume * 100; if (ui.Slider("ambience", "Ambience", ref av, 0, 100, "0")) app.SetLevels(app.Settings.MasterVolume, app.Settings.InterfaceVolume, av / 100); ui.Space();
+                    var quiet = app.Settings.QuietBehind; if (ui.Toggle("Quiet when the window is not in front", ref quiet)) app.SetQuietBehind(quiet); break;
                 case Page.Credits:
                     ui.Text("Credits", null, 22); foreach (var l in Credits.Value) if (l == "") ui.Space(); else if (l.StartsWith("# ")) { ui.Space(); ui.Text(l[2..], Ui.Glow); } else ui.Text(l, null, 14); break;
                 case Page.Keys: KeysPage.Draw(ui, app); break;
@@ -60,5 +68,18 @@ public sealed class PlayMenu(PlayApp app)
     /// <summary>The licence wants these words on the credits (2.1).</summary>
     public const string Brutal = "BRUTAL game development framework is Copyright (c) 2024 Ahwoo Limited.";
 
-    private void Turn(Page page) => Shown = Shown == page ? Page.None : page;
+    private void Turn(Page page) { Shown = Shown == page ? Page.None : page; if (Shown == Page.Graphics) Graphics(); }
+
+    private static readonly float[] Sizes = [0.75f, 0.9f, 1, 1.1f, 1.25f, 1.5f]; private static readonly string[] SizeNames = ["75%", "90%", "100%", "110%", "125%", "150%"];
+    private static readonly string[] LimitNames = [.. PlaySettings.Limits.Select(l => l == 0 ? "None" : l.ToString(System.Globalization.CultureInfo.InvariantCulture))];
+    /// <summary>v0.1.2 (app; B13 gaps 59, 60, 62): the window's own settings, used at once: interface size, brightness, vsync, frame limit, colours.</summary>
+    private void Screen(Ui ui)
+    {
+        var s = app.Settings; ui.Space();
+        ui.Text("Interface size"); var near = 0; for (var i = 1; i < Sizes.Length; i++) if (MathF.Abs(Sizes[i] - s.UiSize) < MathF.Abs(Sizes[near] - s.UiSize)) near = i; if (ui.Tabs("ui size", ref near, SizeNames)) app.SetUiSize(Sizes[near]); ui.Space(); // steps, not a slider: the page grows under the mouse
+        var bright = s.Brightness * 100; if (ui.Slider("brightness", "Brightness (%)", ref bright, PlaySettings.BrightLeast * 100, PlaySettings.BrightMost * 100, "0")) app.SetBrightness(bright / 100); ui.Space();
+        var vsync = s.Vsync; if (ui.Toggle("Vsync", ref vsync)) app.SetVsync(vsync); ui.Space();
+        ui.Text("Frame limit"); var limit = Math.Max(0, Array.IndexOf(PlaySettings.Limits, s.FrameLimit)); if (ui.Tabs("frame limit", ref limit, LimitNames)) app.SetFrameLimit(PlaySettings.Limits[limit]); ui.Space();
+        ui.Text("Colours"); var colours = s.Colours == "redGreen" ? 1 : 0; if (ui.Tabs("colours", ref colours, "Usual", "Red-green safe")) app.SetColours(colours == 1 ? "redGreen" : "usual");
+    }
 }

@@ -91,7 +91,7 @@ public sealed partial class BattleSim
 
     private Body Person(int id, int group, int slot, Role role, float skill)
     {
-        var w = WeaponFor(role); var k = role == Role.Gunner ? GunnerKind : Rifleman;
+        PersonMade(); /* v0.1.2 (app): people sent, for the records */ var w = WeaponFor(role); var k = role == Role.Gunner ? GunnerKind : Rifleman;
         return new Body { Id = id, Group = group, Slot = slot, Kind = (byte)k, Role = role, Side = Side.Humans, Act = Act.Idle, Hp = _d.Kinds[k].Health, Full = _d.Kinds[k].Health, Pace = _dice.Range(0.9f, 1.08f), Skill = skill, Nerve = _d.People.Nerve + (skill - 1) * 30, Target = -1, Carrier = -1, Carries = -1, Node = -1, Within = -1, Port = -1, By = -1,
             Yaw = -MathF.PI / 2, AimYaw = -MathF.PI / 2, Dice = new Dice(Dice.Mix(Seed ^ (ulong)id * 7919)), Rounds = w.Magazine, Mags = w.Magazines, Mounds = role == Role.Launcher ? _d.Launcher.Magazines : 0, Threat = -1, Grenades = role == Role.Crew ? 0 : _d.Grenade.Each, ActTime = _dice.Range(0, 3), Think = _dice.Range(0, 0.2f) };
     }

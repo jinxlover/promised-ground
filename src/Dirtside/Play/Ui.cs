@@ -36,7 +36,10 @@ public sealed class Ui(UiPass pass) : IUi
     public float ViewWidth { get; set; } = 100;
 
     /// <summary>Scale 1 at the style's window size (1920x1080, interface.json): about 12% smaller than before (Build 3, item 20; this line alone can be undone).</summary>
-    public static float ScaleFor(float width, float height) => Math.Clamp(MathF.Min(width / UiStyle.ScaleWidth, height / UiStyle.ScaleHeight), 0.8f, 4);
+    public static float ScaleFor(float width, float height) => Math.Clamp(MathF.Min(width / UiStyle.ScaleWidth, height / UiStyle.ScaleHeight), 0.8f, 4) * SizeShare;
+    /// <summary>v0.1.2 (app; B13 gap 59): the player's interface size, 0.75..1.5 times the window's own scale (the Graphics page).</summary>
+    public static float SizeShare { get => _sizeShare; set => _sizeShare = float.IsFinite(value) ? Math.Clamp(value, PlaySettings.UiLeast, PlaySettings.UiMost) : 1; }
+    private static float _sizeShare = 1;
 
     /// <param name="typed">Letters typed since the last frame.</param>
     public void Begin(PlayInput input, Vector2 window, string typed)
@@ -115,6 +118,8 @@ public sealed class Ui(UiPass pass) : IUi
     }
     private float Rest => _same ? MathF.Max(40, _left + _wide - _right - 7) : _wide;
     public void SameLine() => _same = true;
+    /// <summary>v0.1.2 (app): the top of the row placed last in the open panel (the Records panel puts its graphs beside it).</summary>
+    public float RowTop => _rowTop;
     public void Space(float points = 8) { _next += points; _same = false; }
 
     private string Name(string text) { var key = _pid + "/" + text; var n = _names[key] = _names.GetValueOrDefault(key) + 1; return n == 1 ? key : key + "#" + n; }

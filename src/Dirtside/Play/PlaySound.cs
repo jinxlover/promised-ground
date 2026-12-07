@@ -25,7 +25,7 @@ public sealed class PlaySound : IDisposable
         var d = AudioData.Current;
         var wind = new List<Cue>(); for (var side = 0; side < 2; side++) wind.Add(new Cue(d.Sound("wind"), 0, Vector3.Zero, side, "wind") { Positional = false, Pan = side == 0 ? -0.7f : 0.7f, Persistent = true, FadeIn = 1.5f });
         var ears = Listener.From(camera, aspect);
-        _audio = LiveAudio.Start(bank, wind, ears, 0, silent, volume, muted: false, live: true, music: new MusicPlayer(d.Music));
+        _audio = LiveAudio.Start(bank, wind, ears, 0, silent, volume, muted: false, live: true, music: new MusicPlayer(d.Music) { Changed = song => GameLog.Say(Area.Sound, song) }); // v0.1.2 (app; issue 17): song changes in the log
         _hearing = new Hearing(new LiveOut(_audio), bank) { Ears = ears };
     }
 
