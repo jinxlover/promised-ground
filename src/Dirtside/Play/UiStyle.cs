@@ -37,7 +37,8 @@ public static class UiStyle
     /// <summary>v0.1.1 (A4, data/interface.json "cards"): a tile's size, its picture, the card's picture, the card's width, an icon in a price row, a good's icon on the top bar (points),
     /// and the colour of a number in a price you can't pay now.</summary>
     public static readonly float Tile = MathF.Max(24, InterfaceData.Now.Cards.Tile), TilePicture = MathF.Max(8, InterfaceData.Now.Cards.TilePicture), CardPicture = MathF.Max(16, InterfaceData.Now.Cards.CardPicture),
-        CardWide = MathF.Max(120, InterfaceData.Now.Cards.CardWide), RowIcon = MathF.Max(6, InterfaceData.Now.Cards.RowIcon), TopIcon = MathF.Max(6, InterfaceData.Now.Cards.TopIcon);
+        CardWide = MathF.Max(120, InterfaceData.Now.Cards.CardWide), RowIcon = MathF.Max(6, InterfaceData.Now.Cards.RowIcon), TopIcon = MathF.Max(6, InterfaceData.Now.Cards.TopIcon),
+        TopBright = Math.Clamp(InterfaceData.Now.Cards.TopBright, 0.5f, 3), TopPlate = Math.Clamp(InterfaceData.Now.Cards.TopPlate, 0, 1); // v0.1.1b (note 28)
     public static readonly Vector4 Short = Colour(InterfaceData.Now.Cards.Short, new CardsLook().Short);
 
     /// <summary>A colour from data: [r, g, b, a]; the default if it isn't four numbers.</summary>

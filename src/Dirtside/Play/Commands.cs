@@ -50,7 +50,7 @@ public sealed partial class Commands : IPlayPart
         if (_hand != Hand.Right) _force = false; // only the right button's order, released this frame, is forced
         _mouse = input.Mouse; _shift = input.Shift; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c); StripTick(input);
         if (_menN > 0 && c.Planning >= 0 && !Loose(c)) { for (var k = 0; k < _partialN; k++) _chosen.Remove(_partial[k]); _menN = _partialN = 0; } // a building picked up while loose men are in hand: they are an order's squad first (item 24); refused (in a bunker, say): they leave the hand, so the refusal isn't asked again every frame
-        var strip = _hand is Hand.Free or Hand.Move && (Strip(c, input) || Cards(c, input)); Press(c, input); _want = Want.None; if (strip) return;
+        var strip = _hand is Hand.Free or Hand.Move && (Strip(c, input) || Cards(c, input)); Press(c, input); _want = Want.None; if (strip) { OneHand(c); return; }
         if (_hand == Hand.Free && !input.OverPanel) Hover(c, input.Mouse, input.RightPressed); // what a right click here does now: the badge and RightDown read the same answer
         switch (_hand)
         {
@@ -63,8 +63,17 @@ public sealed partial class Commands : IPlayPart
             default:
                 if (!input.OverPanel) { _over = _wantUnder; if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && _truckN > 0) { if (_at is { } to) TrucksTo(c, to); input.RightPressed = false; } /* v0.1.1 (owed-window): cargo trucks in hand drive there */ else if (input.RightPressed && (_chosen.Count > 0 || _workers)) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed && _want == Want.Rally) { Rally(c); input.RightPressed = false; } else if (input.RightPressed) Say(c.ChosenBuilding >= 0 ? "No meeting point here" : "Nobody selected"); } break;
         }
-        Selected(c); c.ChosenMan = ChosenMan(); // after this frame's choosing
+        Selected(c); c.ChosenMan = ChosenMan(); OneHand(c); // after this frame's choosing
     }
+
+    /// <summary>v0.1.1b (tutorial-run note 25): men, a squad or trucks taken into the hand by any way (a card, a number key, the idle keys, Tab, a box) close the building's panel
+    /// and its label: one thing is in hand at a time.</summary>
+    private void OneHand(PlayContext c)
+    {
+        var sign = _chosen.Count * 7919 + _menN * 31 + _truckN * 131 + (_workers ? 1 : 0); for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) sign = sign * 31 + _g[i].Number; // over the groups: no garbage
+        if (sign != _handSign && (_chosen.Count > 0 || _menN > 0 || _truckN > 0 || _workers)) c.ChosenBuilding = -1; _handSign = sign;
+    }
+    private int _handSign;
 
     private static void Take(PlayInput i) => i.LeftPressed = i.LeftReleased = i.RightPressed = i.RightReleased = false;
 
@@ -79,6 +88,7 @@ public sealed partial class Commands : IPlayPart
         if (_hand == Hand.AideGoal && input.Pressed.Contains("Escape")) { input.Take("Escape"); AideAdvance(c, null); return; } // Esc: towards the default goal
         if (_hand != Hand.Free && input.Pressed.Contains("Escape")) { input.Take("Escape"); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; return; }
         if (Following && input.Take("Escape")) { StopFollow(); Say("Stopped following"); } // item 31: Esc ends following
+        if (input.Pressed.Contains("Escape") && (_chosen.Count > 0 || _menN > 0 || _truckN > 0 || _workers || c.ChosenBuilding >= 0)) { input.Take("Escape"); ClearAll(); c.ChosenBuilding = -1; _aideOpen = false; return; } // v0.1.1b (note 20): Esc first lets go of what is in hand and closes its panel; only then the menu
         for (var k = 1; k <= 9; k++)
         {
             var name = NumberNames[k]; if (!input.Pressed.Contains(name)) continue; input.Take(name);

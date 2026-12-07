@@ -90,7 +90,32 @@ public static class CostCard
     /// <summary>How tall a tile is: the square, a row for the price, a line for the reason.</summary>
     public static float TileTall(float width, bool price, bool reason) => TileTall(width, price, reason ? 1 : 0);
     /// <summary>v0.1.1 (cards): the same with the reason in this many lines.</summary>
-    public static float TileTall(float width, bool price, int reasonLines) => width + (price ? RowSize(width) + 4 : 0) + (reasonLines > 0 ? reasonLines * ReasonSize(width) * 1.2f + 2 : 0);
+    public static float TileTall(float width, bool price, int reasonLines) => NameTop(width) + NameLines * LabelSize(width) * 1.2f + 2 + (price ? RowSize(width) + 4 : 0) + (reasonLines > 0 ? reasonLines * ReasonSize(width) * 1.2f + 2 : 0);
+    /// <summary>v0.1.1b (tutorial-run notes 11 and 17): a tile's picture, and where its name starts under it. The name has two lines of its own, so no name is cut ("Ammunition works", "Construction Vehicle").</summary>
+    private static float TilePic(float width) => MathF.Min(width - 6, UiStyle.TilePicture * width / UiStyle.Tile);
+    private static float NameTop(float width) => 3 + TilePic(width) + 2;
+    /// <summary>Lines a tile's name may take.</summary>
+    public const int NameLines = 2;
+    private static readonly Dictionary<(string, float, float), (string[] Lines, float Size)> _names = [];
+    /// <summary>v0.1.1b (notes 11, 17): a name in at most two lines no wider than the room; a single word too wide for it makes the letters smaller (down to 8 points) rather than
+    /// cut it. Only a name longer than two lines even then ends in "…". Kept once made.</summary>
+    public static (string[] Lines, float Size) TileName(string label, float room, float size, Func<string, float, float>? measure = null)
+    {
+        measure ??= GuessFn; if (label == "") return ([], size); var key = (label, MathF.Round(room), size);
+        lock (_names)
+        {
+            if (_names.TryGetValue(key, out var kept)) return kept; if (_names.Count > 1000) _names.Clear();
+            var s = size; string[] lines = [];
+            for (var tries = 0; tries < 6; tries++)
+            {
+                lines = Wrap(label, room, s, measure); var widest = 0f; foreach (var l in lines) widest = MathF.Max(widest, measure(l, s));
+                if (lines.Length <= NameLines && widest <= room || s <= 8) break; s = MathF.Max(8, s * MathF.Min(0.92f, room / MathF.Max(1, widest)));
+            }
+            if (lines.Length > NameLines) lines = [lines[0], Fit(string.Join(' ', lines[1..]), room, s, measure)];
+            for (var i = 0; i < lines.Length; i++) if (measure(lines[i], s) > room) lines[i] = Fit(lines[i], room, s, measure);
+            return _names[key] = (lines, s);
+        }
+    }
     private static float ReasonSize(float width) => MathF.Max(8, LabelSize(width) * 0.9f);
     /// <summary>v0.1.1 (cards): a tile's reason in lines that fit its width, at most three (the last cut with "…"). Kept once made.</summary>
     public static string[] TileReason(string? off, float width, Func<string, float, float>? measure = null)
@@ -126,10 +151,11 @@ public static class CostCard
     {
         measure ??= GuessFn; width = MathF.Max(16, width); var why = TileReason(off, width, measure); var tall = TileTall(width, cost is not null, why.Length); var grey = off is not null;
         ui.Box(at, new Vector2(width, tall), grey ? new Vector4(1, 1, 1, 0.03f) : held && hover ? Ui.Orange with { W = 0.55f } : new Vector4(1, 1, 1, hover ? UiStyle.HoverTo : UiStyle.HoverFrom), UiStyle.Round);
-        var pic = MathF.Min(width - 6, UiStyle.TilePicture * width / UiStyle.Tile); var label_ = LabelSize(width); var p = new Vector2(at.X + (width - pic) / 2, at.Y + 3);
-        if (has?.Invoke(picture) == true) ui.Icon(picture, p, pic, grey ? new Vector4(0.45f, 0.45f, 0.45f, 0.75f) : null);
-        var name = Fit(label, width - 6, label_, measure); var ly = at.Y + width - label_ * 1.25f - 2; ui.TextAt(new Vector2(at.X + (width - measure(name, label_)) / 2, ly), name, grey ? Ui.Dim : Ui.Bone, label_);
-        var y = at.Y + width;
+        var pic = TilePic(width); var p = new Vector2(at.X + (width - pic) / 2, at.Y + 3);
+        if (has?.Invoke(picture) == true) ui.Icon(picture, p, pic, grey ? new Vector4(0.85f, 0.85f, 0.85f, 0.8f) : null); // v0.1.1b (note 17): not yet had is a little faded, never a dark empty slot
+        var (names, label_) = TileName(label, width - 6, LabelSize(width), measure); var ly = at.Y + NameTop(width); var lift = (NameLines - names.Length) * label_ * 0.6f; // one line: in the middle of the two
+        foreach (var name in names) { ui.TextAt(new Vector2(at.X + (width - measure(name, label_)) / 2, ly + lift), name, grey ? Ui.Dim : Ui.Bone, label_); ly += label_ * 1.2f; }
+        var y = at.Y + NameTop(width) + NameLines * LabelSize(width) * 1.2f + 2;
         if (cost is { } c) { var rs = RowSize(width); var w = RowWide(c, rs, 0, 0, measure, has); Row(ui, new Vector2(at.X + MathF.Max(3, (width - w) / 2), y), c, rs, have, 0, 0, measure, has); y += rs + 4; }
         var rsz = ReasonSize(width); foreach (var line in why) { ui.TextAt(new Vector2(at.X + MathF.Max(2, (width - measure(line, rsz)) / 2), y), line, UiStyle.Short, rsz); y += rsz * 1.2f; }
     }
