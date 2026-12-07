@@ -13,6 +13,8 @@ public sealed class WarMap : IPlayPart
     private const float Little = 264, Edge = 10, OverStrip = 92; private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.50f, 0.48f, 0.43f, 1), Red = new(0.95f, 0.05f, 0.03f, 1), Amber = new(0.95f, 0.50f, 0.05f, 1), Blue = new(0.10f, 0.34f, 0.62f, 1), Green = new(0.28f, 0.52f, 0.16f, 1);
     private readonly LineNow[] _lines = new LineNow[128]; private readonly Vector2[] _way = new Vector2[256]; private readonly PatchNow[] _patches = new PatchNow[Sim.PlanetMap.MostFields]; private int _linesN, _patchesN; private long _asked = -1000; private readonly List<(Vector2[] Way, LineNow Line)> _ways = []; private readonly Vector2[] _corners = new Vector2[4];
     private readonly TremorView[] _tremors = new TremorView[64]; private int _tremorsN; private static readonly Vector4 Shake = new(0.80f, 0.55f, 0.30f, 1);
+    /// <summary>v0.1.2 (bugs W1): the dot of a Psybug running alone, heard by a Listening Post (HeardDot kind 2).</summary>
+    private static readonly Vector4 Runner = new(0.92f, 0.86f, 0.20f, 1);
     /// <summary>v0.1.1 (A6.5): the red dots our Listening Posts hear (bugs, colonies), copied with the rest.</summary>
     private readonly HeardDot[] _heard = new HeardDot[512]; private int _heardN;
     private readonly Vector2[] _roads = new Vector2[16384]; private readonly LinkNow[] _links = new LinkNow[256]; private int _roadsN, _linksN; private static readonly Vector4 Road = new(0.42f, 0.33f, 0.20f, 0.9f), Link = new(0.62f, 0.02f, 0.42f, 0.85f);
@@ -105,7 +107,7 @@ public sealed class WarMap : IPlayPart
         // The Hive's link, where our side knows of a tower that carries it.
         for (var i = 0; i < _linksN; i++) { var q = OnWindow(new(_links[i].X, _links[i].Z)); var r = _links[i].Reach / _scale; if (r > 2) Circle(ui, q, r, Link, big ? 2 : 1.2f); }
         // v0.1.1 (A6.5): what our Listening Posts hear: a small dot a group of bugs, a larger one for a colony or the Hive.
-        for (var i = 0; i < _heardN; i++) { ref readonly var d = ref _heard[i]; var q = OnWindow(new(d.X, d.Z)); var r = (d.Kind == 1 ? 3.6f : 1.6f) * k; if (!Inside(q, r)) continue; ui.Box(q - new Vector2(r + 0.8f), new Vector2(2 * r + 1.6f), new Vector4(0, 0, 0, 0.8f), r + 0.8f); ui.Box(q - new Vector2(r), new Vector2(2 * r), Red with { W = 0.9f }, r); }
+        for (var i = 0; i < _heardN; i++) { ref readonly var d = ref _heard[i]; var q = OnWindow(new(d.X, d.Z)); var r = (d.Kind == 1 ? 3.6f : d.Kind == 2 ? 2.2f : 1.6f) * k; if (!Inside(q, r)) continue; ui.Box(q - new Vector2(r + 0.8f), new Vector2(2 * r + 1.6f), new Vector4(0, 0, 0, 0.8f), r + 0.8f); ui.Box(q - new Vector2(r), new Vector2(2 * r), (d.Kind == 2 ? Runner : Red) with { W = 0.9f }, r); } // v0.1.2 (bugs W1): a running Psybug, its own colour
         foreach (ref readonly var b in s.Bugs)
         {
             var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 4)) continue; var old = (war.Tick - b.Tick) / (float)ISimView.TicksPerSecond; var r = (b.Able > 60 ? 3.2f : 2.2f) * k; ui.Box(q - new Vector2(r), new Vector2(2 * r), b.Now ? Red : new Vector4(0.60f, 0.12f, 0.10f, Math.Clamp(1 - old / 1800, 0.3f, 0.75f)), r); if (big && !b.Now && _scale < 12) ui.TextAt(q + new Vector2(r + 3, -7), old < 90 ? $"{old:0} s ago" : $"{old / 60:0} min ago", Dim, 11);
@@ -180,7 +182,7 @@ public sealed class WarMap : IPlayPart
     {
         var reach = 9 * _scale; foreach (ref readonly var b in s.Buildings) if (Vector2.Distance(new(b.X, b.Z), m) < reach && b.Kind < s.Kinds.Count && !b.Ruin && b.Known && !s.Kinds[b.Kind].Does.IsLine()) return $"{s.Kinds[b.Kind].Shown}{(b.Built < 1 ? $", being built: {b.Built * 100:0}%" : b.Why != "" ? ". " + b.Why : "")}";
         for (var i = 0; i < _tremorsN; i++) if (Vector2.Distance(new(_tremors[i].X, _tremors[i].Z), m) < MathF.Max(reach, _tremors[i].Radius)) return _tremors[i].Strength >= 1 ? "Digging heard underground" : "Bugs digging below";
-        for (var i = 0; i < _heardN; i++) if (Vector2.Distance(new(_heard[i].X, _heard[i].Z), m) < reach) return _heard[i].Kind == 1 ? "Heard: a colony" : "Heard: bugs";
+        for (var i = 0; i < _heardN; i++) if (Vector2.Distance(new(_heard[i].X, _heard[i].Z), m) < reach) return _heard[i].Kind == 1 ? "Heard: a colony" : _heard[i].Kind == 2 ? "Heard: a Psybug" : "Heard: bugs";
         var now = war.War; if (now.GuessR > 0 && !now.HiveFound && Vector2.Distance(new(now.GuessX, now.GuessZ), m) < now.GuessR) return "The Hive is somewhere in this circle";
         for (var i = 0; i < _patchesN; i++) if (_patches[i].Found && Vector2.Distance(new(_patches[i].X, _patches[i].Z), m) < MathF.Max(reach, _patches[i].Radius)) return WarLabels.OreWords(war.NameOf(_patches[i].Good), _patches[i].Good, _patches[i].Left, _patches[i].Full);
         foreach (var (way, line) in _ways) if (line.Why != "") for (var i = 1; i < way.Length; i++) { var ab = way[i] - way[i - 1]; var t = Math.Clamp(Vector2.Dot(m - way[i - 1], ab) / MathF.Max(1, ab.LengthSquared()), 0, 1); if (Vector2.Distance(way[i - 1] + ab * t, m) < reach * 0.6f) return line.Why; } return "";
