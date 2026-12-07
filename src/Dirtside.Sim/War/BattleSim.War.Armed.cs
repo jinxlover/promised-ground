@@ -152,7 +152,7 @@ public sealed partial class BattleSim
             float wantYaw = 0, wantPitch = a.FireLeast; var rack = RackAt(b);
             if (float.IsFinite(x + z)) { float dx = x - rack.X, dz = z - rack.Z, d = MathF.Sqrt(dx * dx + dz * dz); wantYaw = Math.Clamp(Angle(b.Yaw, MathF.Atan2(dx, dz)), -a.TraverseMost, a.TraverseMost); wantPitch = RocketPath.Elevation(motor, d, _g.Walk(x, z) - rack.Y, a.FireLeast, 1.2f); }
             else if (r.Legs != 0) { wantYaw = r.AimYaw; wantPitch = r.AimPitch; }
-            r.AimYaw += Math.Clamp(wantYaw - r.AimYaw, -a.Traverse * Dt, a.Traverse * Dt); r.AimPitch += Math.Clamp(wantPitch - r.AimPitch, -a.ElevateRate * Dt, a.ElevateRate * Dt); b.AimYaw = b.Yaw + r.AimYaw; b.AimPitch = r.AimPitch;
+            var turn = TankTraverse(r, a.Traverse, _d.Crews.Sower) * Dt; /* v0.1.2 (B1 2.9, the owner q4: every crewed gun): the rack turns slower short of crew */ r.AimYaw += Math.Clamp(wantYaw - r.AimYaw, -turn, turn); r.AimPitch += Math.Clamp(wantPitch - r.AimPitch, -a.ElevateRate * Dt, a.ElevateRate * Dt); b.AimYaw = b.Yaw + r.AimYaw; b.AimPitch = r.AimPitch;
             // Left alone with a mission, stopped and facing it: the legs go down.
             if (!steered && r.Mission && r.Legs == 0 && !moving && _task[i].Duty == Duty.Hold && float.IsFinite(x + z) && MathF.Abs(Angle(b.Yaw, MathF.Atan2(x - b.X, z - b.Z))) <= a.TraverseMost) { r.Legs = 1; r.CrateAt = _tick; r.TurnTo = b.Yaw; }
             r.Rippling = trigger && r.Legs is 1 or 2 && r.RocketsLeft > 0 && (steered || !_squads[r.Squad].HoldFire); // about to fire or firing: our men keep out from behind it (BattleSim.SelfCare.cs)
@@ -289,15 +289,25 @@ public sealed partial class BattleSim
         var truck = FirstTruck + t; ref readonly var r = ref _w!.Rides[t]; ref var b = ref _b[truck]; var a = _d.RocketTruck; float x = fire.X, z = fire.Z; var why = SowerWhy(truck, x, z);
         var can = why.Length == 0 || ReferenceEquals(why, SowerTurn) || ReferenceEquals(why, SowerLaying) || ReferenceEquals(why, SowerLoading) || ReferenceEquals(why, SowerSettling) || ReferenceEquals(why, SowerMoving) || ReferenceEquals(why, SowerRaising) || ReferenceEquals(why, SowerHoldFire);
         float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var flight = SalvoMotor.TimeTo(d * 1.05f); var wait = r.Legs == 2 ? 0 : a.Settle;
-        var n = Math.Min(r.RocketsLeft, fire.What == (int)FireSize.Short ? Math.Max(1, a.Rockets / 2) : a.Rockets); var oval = a.SpreadLong * d;
-        return new FireGuess(can, can ? "" : why, wait + flight, oval, n, r.RocketsLeft, CountNear(x, z, oval, Side.Bugs), CountNear(x, z, oval + a.DangerClose, Side.Humans), Watched(x, z), a.SpreadLong * d * 2, a.SpreadWide * d * 2);
+        var n = Math.Min(r.RocketsLeft, fire.What == (int)FireSize.Short ? Math.Max(1, a.Rockets / 2) : a.Rockets); var oval = a.SpreadLong * d; var mark = SowerMark(t, fire.X, fire.Z, fire.ToX, fire.ToZ); // v0.1.2 (B8): its oval, or the strip it walks
+        return new FireGuess(can, can ? "" : why, wait + flight, oval, n, r.RocketsLeft, Inside(mark, 0, Side.Bugs), Inside(mark, a.DangerClose, Side.Humans), Watched(x, z), a.SpreadLong * d * 2, a.SpreadWide * d * 2, mark, a.DangerClose);
     }
 
     /// <summary>What a Sower's fire mission has come to: its line (or spot), rockets still to come, the next one in.</summary>
     private FireNow SowerFiring(int t)
     {
         ref readonly var r = ref _w!.Rides[t]; if (!r.Mission) return default; float lx = float.IsFinite(r.LastX) ? r.LastX : r.AimX, lz = float.IsFinite(r.LastZ) ? r.LastZ : r.AimZ;
-        return new FireNow(true, false, Watched(r.AimX, r.AimZ), lx, lz, r.AimX, r.AimZ, 0, r.Cool, MathF.Max(0.05f, _d.RocketTruck.Ripple), r.Left);
+        return new FireNow(true, false, Watched(r.AimX, r.AimZ), lx, lz, r.AimX, r.AimZ, 0, r.Cool, MathF.Max(0.05f, _d.RocketTruck.Ripple), r.Left, SowerMark(t, lx, lz, r.AimX, r.AimZ));
+    }
+
+    /// <summary>v0.1.2 (B8): the Sower's mark for a salvo from X, Z to ToX, ToZ (the same point: a spot). A spot: its oval (rocketTruck spreadLong by spreadWide of the range from the rack,
+    /// long along the flight), the hard edge every rocket lands in. A line: the strip the oval walks along, as wide as the oval is long at the farther end (it holds every rocket).</summary>
+    private LandMark SowerMark(int t, float x, float z, float toX, float toZ)
+    {
+        if (!float.IsFinite(x + z)) return default; ref var b = ref _b[FirstTruck + t]; var a = _d.RocketTruck; var rack = RackAt(b); var from = new Vector2(rack.X, rack.Z); Vector2 p = new(x, z), q = float.IsFinite(toX + toZ) ? new Vector2(toX, toZ) : p;
+        var line = q - p; var len = line.Length(); var mid = (p + q) / 2;
+        if (len <= 2) { var way = p - from; var d = way.Length(); way = d > 0.1f ? way / d : new Vector2(0, 1); return new LandMark(p, way, 2 * a.SpreadWide * d, 2 * a.SpreadLong * d, 0, MarkShape.Oval); }
+        var far = MathF.Max(Vector2.Distance(from, p), Vector2.Distance(from, q)); return new LandMark(mid, line / len, 2 * MathF.Max(a.SpreadLong, a.SpreadWide) * far, len, 0, MarkShape.Walk);
     }
 
     /// <summary>The crew of a vehicle that rides it (BattleSim.Men.cs): on a Sower they only ride (the rockets are the truck's); on the Ox its gunner works its rail gun (BattleSim.War.Tank.cs),

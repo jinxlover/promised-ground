@@ -152,10 +152,16 @@ public sealed partial class BattleSim
     {
         for (var k = 0; k < _tubes.Length; k++)
         {
-            var t = _tubes[k]; if (_batteries[t.Mortar ? 1 : 0].Player) continue; t.Cool -= Dt; if (t.Cool > 0 || t.Rounds <= 0) { if (t.Rounds <= 0) t.Busy = false; continue; } var crew = 0; var gunner = -1; for (var i = t.First; i < t.First + t.Count; i++) if (_b[i].Able) { crew++; if (gunner < 0) gunner = i; } if (crew < 2) { t.Busy = false; continue; }
+            var t = _tubes[k]; if (_batteries[t.Mortar ? 1 : 0].Player || GunPacked(k)) continue; /* v0.1.2 (artillery W2): a gun packed for the road doesn't fire */ var crew = 0; var gunner = -1; for (var i = t.First; i < t.First + t.Count; i++) if (_b[i].Able) { crew++; if (gunner < 0) gunner = i; }
+            // v0.1.2 (B1 2.9, the owner q4): the rules' own guns no longer snap round: laid on a target, they turn at the crew's rate and fire once on the bearing.
+            if (t.Busy && crew >= 2 && t.Left > 0) { var want = MathF.Atan2(t.AimX + t.OffX - t.X, t.AimZ + t.OffZ - t.Z); t.Yaw = Turn(t.Yaw, want, GunTurn(crew, t.Count) * Dt); _places[k].Yaw = t.Yaw; }
+            t.Cool -= Dt; if (t.Cool > 0 || t.Rounds <= 0) { if (t.Rounds <= 0) t.Busy = false; continue; } if (crew < 2) { t.Busy = false; continue; }
             var d = t.Mortar ? _d.Mortar : _d.Howitzer; if (!t.Busy || t.Left <= 0) { t.Busy = false; if ((_tick + k * 7) % 30 != 0) continue; if (!Aim(t, d, gunner)) continue; }
             if (!Safe(t.AimX, t.AimZ, d.Clear * (t.Left > 0 && t.Ranged >= 2 ? 0.85f : 1) + MathF.Abs(t.OffX) * 0.4f)) { Log(_b[gunner].Id, false, Side.Humans, Choice.CheckFire, Why.FriendsTooNear, t.AimX, t.AimZ, -1); t.Busy = false; t.Cool = 2; continue; }
-            var x = t.AimX + t.OffX + Bell(ref _dice) * d.Settled; var z = t.AimZ + t.OffZ + Bell(ref _dice) * d.Settled; t.Rounds--; t.Left--; t.Yaw = MathF.Atan2(x - t.X, z - t.Z); _places[k].Yaw = t.Yaw; _places[k].Busy = 1; _places[k].Full = t.Rounds / (float)d.Rounds; var up = t.Mortar ? 1.3f : 0.8f; var dir = Vector3.Normalize(new Vector3(x - t.X, up * MathF.Sqrt((x - t.X) * (x - t.X) + (z - t.Z) * (z - t.Z)), z - t.Z));
+            if (MathF.Abs(Angle(t.Yaw, MathF.Atan2(t.AimX + t.OffX - t.X, t.AimZ + t.OffZ - t.Z))) > OnBearing) { t.Cool = 0; continue; } // still turning onto it
+            // v0.1.2 (B8, the owner q29/q31): settled plus the drift of the range, never past fire.sure of it.
+            float ax = t.AimX + t.OffX, az = t.AimZ + t.OffZ, sigma = Drift(d.Settled, d.PerKm, MathF.Sqrt((ax - t.X) * (ax - t.X) + (az - t.Z) * (az - t.Z))); var off = Scatter(ref _dice, sigma, ShellSure * sigma);
+            var x = ax + off.X; var z = az + off.Y; t.Rounds--; t.Left--; _places[k].Busy = 1; _places[k].Full = t.Rounds / (float)d.Rounds; var up = t.Mortar ? 1.3f : 0.8f; var dir = Vector3.Normalize(new Vector3(x - t.X, up * MathF.Sqrt((x - t.X) * (x - t.X) + (z - t.Z) * (z - t.Z)), z - t.Z));
             _h.Add(new Happening(HappeningKind.Shot, 0.5f, _b[gunner].Id, -1, (ushort)(t.Mortar ? 4 : 3), t.X + dir.X, t.Z + dir.Z, 1.6f, dir, d.Calibre)); Launch(t.Mortar ? Mortar : Howitzer, x, z, d.Fly * _dice.Range(0.95f, 1.05f), gunner);
             if (t.Ranged < 2) { t.Ranged++; t.Cool = d.Reload * 1.2f; if ((_g.Seen(x, z) & Eyes()) != 0) { t.OffX *= 0.35f; t.OffZ *= 0.35f; if (t.Ranged == 2) { t.SpotX = t.AimX; t.SpotZ = t.AimZ; t.Error = d.Settled; Log(_b[gunner].Id, false, Side.Humans, Choice.FireForEffect, Why.OnTarget, t.AimX, t.AimZ, t.Left); } } } else t.Cool = d.Reload * _dice.Range(0.85f, 1.2f);
         }
@@ -177,7 +183,7 @@ public sealed partial class BattleSim
                 var shift = MathF.Sqrt((ax - t.SpotX) * (ax - t.SpotX) + (az - t.SpotZ) * (az - t.SpotZ)); score *= t.Error >= 0 && shift < 45 ? 1.3f : 1; foreach (var o in _tubes) if (o != t && o.Busy && (o.AimX - ax) * (o.AimX - ax) + (o.AimZ - az) * (o.AimZ - az) < 400) score *= 0.75f; if (score > best) { best = score; spot = r; }
             }
         }
-        if (best <= 0) return false; var (x, z) = Ahead(spot, d); var from = MathF.Sqrt((x - t.SpotX) * (x - t.SpotX) + (z - t.SpotZ) * (z - t.SpotZ)); var known = t.Error >= 0 && from < 70; var error = known ? d.Settled * 0.6f + from * 0.14f : d.Error; t.AimX = x; t.AimZ = z; t.OffX = Bell(ref _dice) * error; t.OffZ = Bell(ref _dice) * error; t.Ranged = known ? 2 : 0; t.Left = t.Mortar ? 6 : 4; t.Busy = true;
+        if (best <= 0) return false; var (x, z) = Ahead(spot, d); var from = MathF.Sqrt((x - t.SpotX) * (x - t.SpotX) + (z - t.SpotZ) * (z - t.SpotZ)); var known = t.Error >= 0 && from < 70; var error = known ? d.Settled * 0.6f + from * 0.14f : Drift(d.Error, d.PerKm, MathF.Sqrt((x - t.X) * (x - t.X) + (z - t.Z) * (z - t.Z))); /* v0.1.2 (B8, q29): the computer's guns drift with range too */ t.AimX = x; t.AimZ = z; t.OffX = Bell(ref _dice) * error; t.OffZ = Bell(ref _dice) * error; t.Ranged = known ? 2 : 0; t.Left = t.Mortar ? 6 : 4; t.Busy = true;
         Log(_b[gunner].Id, false, Side.Humans, known ? Choice.Shift : Choice.Range, known ? Why.OnTarget : Why.NewTarget, x, z, (int)best); return true;
     }
 

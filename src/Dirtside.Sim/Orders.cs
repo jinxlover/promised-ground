@@ -135,7 +135,8 @@ public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers,
 /// through moves (entrench W2; HoldsFire says whether they hold their fire this moment).</summary>
 public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing, float Skill = 0, bool Officer = false, bool HoldsFire = false, float Opens = 0, bool Suspended = false, int Queued = 0,
     int Squads = 1, int Level = 0, float ToNext = 0, uint Kits = 0, byte Aide = 0, int Asleep = 0, int Team = 0,
-    bool Carrying = false, byte Stance = 0, bool HoldFire = false); // v0.1.2 (C0)
+    bool Carrying = false, byte Stance = 0, bool HoldFire = false, // v0.1.2 (C0)
+    int Packed = 0); // v0.1.2 (artillery W2): guns of a battery out of their pits (packed up, dragged, towed): a Move to the battery drags them
 
 /// <summary>How well a place hides a man: in the open, behind low cover, behind high cover.</summary>
 public enum CoverLevel : byte { Open, Low, High }

@@ -218,6 +218,7 @@ public sealed partial class BattleSim
     private void Served(int i, ref Body b, Squad q, FxList fx)
     {
         if (_w is not null && (uint)q.I < (uint)_haul.Runs.Length && _haul.Runs[q.I] is { Stage: not 0 } run && run.Man == i) { RunWalk(i, ref b, run, _d.Kinds[b.Kind].Run * b.Pace, fx); return; } // v0.1.1 (A2): shells for the stack by the gun
+        if (_w is not null && GunCrewMoves(i, ref b, q)) return; // v0.1.2 (artillery W2): packing up, dragging, following a towed gun, setting up (War/BattleSim.War.Tow.cs)
         var t = _tubes[q.I - Infantry]; /* gun crews stand at Infantry + k; in a war the gangs of workers and trucks come after them */ if (!GoTo(i, ref b, q.PostX[b.Slot], q.PostZ[b.Slot], -1, _d.Kinds[b.Kind].Walk, 0.8f)) { Do(ref b, Act.Walk); return; } Do(ref b, t.Busy ? Act.Work : Act.Idle); b.Yaw = Turn(b.Yaw, MathF.Atan2(t.X - b.X, t.Z - b.Z), 3 * Dt);
     }
 }

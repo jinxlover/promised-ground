@@ -201,7 +201,7 @@ internal sealed class Battery
 }
 
 /// <summary>A block of shells on the ground: the middle, its width along Along and its depth across it, and how many guns share it.</summary>
-internal struct FirePlan { public Vector2 Mid, Along; public float Wide, Deep, Wait, Flight; public int Guns, Rows; public string Why; public readonly bool Can => Why.Length == 0; }
+internal struct FirePlan { public Vector2 Mid, Along; public float Wide, Deep, Wait, Flight; public int Guns, Rows; public string Why; public readonly bool Can => Why.Length == 0; /* v0.1.2 (artillery W2, B8): a click, not a drawn line: the mark is a circle */ public bool Click; }
 
 /// <summary>A cloud of smoke nobody sees through. Kind: 0 smoke, 1 gas.</summary>
 internal struct Cloud { public float X, Z, R, From, Until; public byte Kind; }

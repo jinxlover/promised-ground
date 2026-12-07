@@ -106,7 +106,7 @@ public sealed partial class BattleSim
             if (steered) { yaw = _steer.Yaw; pitch = _steer.Pitch; }
             else if (r.Target >= 0 && _s[r.Target].Alive) { ref var s = ref _s[r.Target]; (yaw, pitch) = OxLay(i, s.X, (s.Foot + s.Head) * 0.5f, s.Z); }
             else { r.Target = -1; yaw = b.AimYaw; pitch = 0; }
-            r.TurnTo = yaw; var most = o.Traverse * Dt; b.AimYaw = MathF.IEEERemainder(b.AimYaw + Math.Clamp(Angle(b.AimYaw, yaw), -most, most), MathF.Tau);
+            r.TurnTo = yaw; var most = TankTraverse(r, o.Traverse, o.Crew) * Dt; /* v0.1.2 (B1 2.9, the owner q4): slower short of crew */ b.AimYaw = MathF.IEEERemainder(b.AimYaw + Math.Clamp(Angle(b.AimYaw, yaw), -most, most), MathF.Tau);
             var lift = o.Elevate * Dt; b.AimPitch += Math.Clamp(Math.Clamp(pitch, down, up) - b.AimPitch, -lift, lift);
             if (steered || r.Target < 0 || r.Cool > 0 || r.Shells <= 0 || _squads[r.Squad].HoldFire) continue;
             if (MathF.Abs(Angle(b.AimYaw, yaw)) > 0.02f || MathF.Abs(Math.Clamp(pitch, down, up) - b.AimPitch) > 0.02f || pitch < down - 0.02f) continue; // not on target yet, or it can't dip that far
