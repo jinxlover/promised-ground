@@ -133,7 +133,7 @@ public sealed partial class BattleSim
                 var slot = u.Stage == 1 ? u.FromSlot : u.ToSlot; var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } var s = w.Buildings[slot]; var d = KindOf(s);
                 if (!GoTo(i, ref b, s.X, s.Z, -1, Wheels(b), MathF.Max(d.HalfWide, d.HalfDeep) + 5)) { Do(ref b, Act.Run); return; } Do(ref b, Act.Work); ref var f = ref fx.Add(FxKind.Goods, i, slot); f.W = (ushort)u.Good; f.P = u.Stage == 1 ? -u.Many : u.Many; return;
             }
-            if (u.Stage == 0 && _haul.MendAt[i - FirstTruck] >= 0) { if (GoTo(i, ref b, t.X, t.Z, -1, Wheels(b), 3)) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); } else Do(ref b, Act.Run); return; } // Build 5: to the repair depot, and parked there (StepRepairDepots)
+            if (u.Stage == 0 && (_haul.MendAt[i - FirstTruck] >= 0 || TruckHeld(i - FirstTruck) /* v0.1.1: the player's word (BattleSim.War.TruckOrders.cs) */)) { if (GoTo(i, ref b, t.X, t.Z, -1, Wheels(b), 3)) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); } else Do(ref b, Act.Run); return; } // Build 5: to the repair depot, and parked there (StepRepairDepots)
             Move(i, ref b, 0, 0, false); Do(ref b, u.Stage is 2 or 4 ? Act.Work : Act.Idle); return;
         }
         if (b.Role == Role.Hand && t.Duty == Duty.Carry && CarriesBy(i, ref b, fx)) return; // v0.1.1 (A2): ammunition by hand
@@ -274,7 +274,7 @@ public sealed partial class BattleSim
     /// <summary>Free trucks go to the jobs: the building put first, then ammunition, then the rest; the nearest truck to where it loads.</summary>
     private void Assign()
     {
-        var w = _w!; var h = _haul; var su = _d.Supply; h.FreeN = 0; for (var t = 0; t < TruckSlots; t++) { ref var b = ref _b[FirstTruck + t]; if (h.Trucks[t].Stage == 0 && h.MendAt[t] < 0 /* Build 5: going to be mended */ && b.Able && Hauler(b) && b.Load == 0 && !b.Broken && w.Rides[t].Lift == Lift.None && !Steered(FirstTruck + t) /* v0.1.1 (direct): not while driven by hand */) h.Free[h.FreeN++] = t; }
+        var w = _w!; var h = _haul; var su = _d.Supply; h.FreeN = 0; for (var t = 0; t < TruckSlots; t++) { ref var b = ref _b[FirstTruck + t]; if (h.Trucks[t].Stage == 0 && h.MendAt[t] < 0 /* Build 5: going to be mended */ && b.Able && Hauler(b) && b.Load == 0 && !b.Broken && w.Rides[t].Lift == Lift.None && !Steered(FirstTruck + t) /* v0.1.1 (direct): not while driven by hand */ && !TruckHeld(t) /* v0.1.1: nor while it waits on the player's word */) h.Free[h.FreeN++] = t; }
         var carries = Math.Max(1, (int)(su.TruckCarries * Raised("supply.truckCarries"))); // build: research "bigger trucks"
         for (var first = 0; first < 3; first++) for (var j = 0; j < h.JobsN; j++)
         {

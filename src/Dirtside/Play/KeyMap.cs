@@ -19,6 +19,8 @@ public sealed class KeyMap
         // Build 5 (C0, item 11): the take-up tool is Deconstruct, on its own key. The rest of Build 5's keys are mouse and modifier gestures (CONTROLS.md 1d): Ctrl+number on men, Ctrl+click,
         // double left-click follows, double right-click forces, R / Shift+R turn a ghost, Shift+C while sprinting slides, the Sower's Space and held left.
         ("deconstruct", "Deconstruct", "U", "U"),
+        // v0.1.1 (owed-window): cargo trucks given back to the rules' hauling after Move or Stop.
+        ("work", "Back to work", "End", "End"),
     ];
     /// <summary>v0.1.1 (item 10, C0): direct control's own keys (<see cref="DirectPart.Own"/>), each a deed the player may change, with the same keys as before in both layouts. They act
     /// only while driving, so they may share a key with a deed of <see cref="All"/>; no two of them share one. Esc always leaves and is no deed; 1-9 no longer switch men. The keys track

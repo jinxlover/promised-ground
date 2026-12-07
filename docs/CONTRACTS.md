@@ -88,7 +88,7 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | Engineers | Move, Attack move, Stop, Hold, Build, Deconstruct |
 | Construction Vehicle (`Plough`) | Move, Stop, Hold, Build, Deconstruct |
 | Workers | Build, Deconstruct (select W2: workers aren't sent anywhere, they go where the work is; the rules take no Move or Stop for them) |
-| Truck (a cargo truck) | none (select W2: cargo trucks are the rules' own; they can't be selected, and there is no Unload order) |
+| Cargo truck (`Truck`) | Move, Stop, Back to work (owed-window: selectable; Move drives it there and it waits, Stop waits where it stands, Back to work gives it back to the rules' hauling; H does as Stop; no Unload) |
 | Sower | Move, Stop, Hold, Fire (`order.firemission`), Hold fire |
 | Battle tank, the Ox (`Tank`) | Move, Attack move, Stop, Hold, Hold fire |
 | Howitzer tank (`GunTank`) | Move, Stop, Hold, Fire (`order.fire`: a spot, the rules' Fire), Hold fire |
@@ -109,7 +109,8 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | Split | `order.part` | `part` |
 | Commander | `order.commander` | none (Ctrl+U) |
 | Deconstruct | `order.deconstruct` | `deconstruct` |
-| Unload | none (select W2: no truck panel; the rules have no Unload order) | none |
+| Back to work (cargo trucks) | `order.work` (new) | `work` (End) |
+| Unload | none (the rules have no Unload order) | none |
 | Fire (the Sower) | `order.firemission` | `artillery` |
 | Fire (howitzer tank, guns) | `order.fire` (new) | `artillery` |
 | Line, Loose, Column, Ring | `formation.line`, `.loose`, `.column`, `.ring` | `line`, `loose`, `column`, `ring` |
@@ -125,6 +126,8 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | `View.cs` | `ISimView.CopyHeard` implemented in `War/BattleSim.War.Listen.cs` | opening W1 |
 | `Battle/Footing.cs` | `Footing.Lip(x, z)` (a trench's heaped edge; no man is posted there), `Spiral`, `Fill` | trenches W1, bugrules W2 |
 | `CommandsDraw.cs` | `Commands.HoldStrip` (static): the tutorial keeps the squad strip up | select W2, tutorial W3 |
+| `Orders.cs` (no change to the file) | A cargo truck's order: `Order(Move / Stop / Hold / Auto, Group: -1, Man: the truck's body)`; Auto is Back to work. `ITruckHands.TruckWaits(body)` beside the rules (`War/BattleSim.War.TruckOrders.cs`) | owed-window |
+| `KeyMap.cs` | deed `work` ("Back to work", End) | owed-window |
 | `Ui.cs` | `Tile(..., cost, have)`, `Card(..., crew, reason)`, `Price(..., seconds, crew)`, `Holding`, `IconButton`, `LastHover`, `LastTile`, `HasIcon` (reached with `ui as Ui`) | icons W1, cards W3 |
 
 **Data keys added by the waves.** `war.json` `digIn.joinNear` 6 (trenches). `hive.json` `digCut` (`depth`, `edge`, `turns`, `steps`, `under`), `burrowHeap.worn` 0 (bugrules). `interface.json` `bugWorks` (`mist`, `mistNear`, `ventGlow`, `night`; look only, no F1 line) (bugwire). First numbers changed by opening: `colonies.fieldLeast` 180000, `bugsPerOre` 0.002, `apart` 4000.

@@ -31,6 +31,7 @@ public sealed partial class Commands
     /// <summary>An order key or button.</summary>
     private void Do(PlayContext c, string deed, bool then)
     {
+        if (_truckN > 0) { TruckDeed(c, deed); return; } // v0.1.1 (owed-window): cargo trucks in hand (CommandsTrucks.cs)
         if (_chosen.Count == 0) { Say("Nobody selected"); return; } if (!Loose(c)) return; // loose men split off as a new squad first (item 24)
         switch (deed)
         {
@@ -85,6 +86,7 @@ public sealed partial class Commands
     private void ArmedPress(PlayContext c, PlayInput input)
     {
         if (input.RightPressed) { _hand = Hand.Free; Take(input); return; } if (!input.LeftPressed || input.OverPanel) return;
+        if (_truckN > 0) { if (_at is { } to) TrucksTo(c, to); _hand = Hand.Free; Take(input); return; } // v0.1.1 (owed-window): M then a click: the cargo trucks drive there
         // A armed, a click on our own squad or building: that is selected and the aim dropped.
         if (_armedKind == OrderKind.Attack && Under(c, input.Mouse, out _) is >= 0 and var own && !_chosen.Contains(own)) { _hand = Hand.Free; _chosen.Clear(); _chosen.Add(own); Take(input); return; }
         _press = input.Mouse; _holdAt = _at; _held = 0; _swallow = false; _hand = Hand.Armed; input.LeftPressed = false; if (input.LeftReleased) ArmedHeld(c, input);

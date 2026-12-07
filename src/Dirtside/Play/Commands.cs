@@ -45,7 +45,7 @@ public sealed partial class Commands : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _bugs = c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); Teams(); c.ChosenMan = ChosenMan(); /* the man T takes: the one clicked (v0.1.1), kept up to date each frame */ Builder(c); _fc = c; Return(c);
+        _now += input.Dt; _bugs = c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); TruckTick(c); ManQueueTick(c); Teams(); c.ChosenMan = ChosenMan(); /* the man T takes: the one clicked (v0.1.1), kept up to date each frame */ Builder(c); _fc = c; Return(c);
         if (c.Direct != DirectView.None) { StopFollow(); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; _over = -1; _want = Want.None; return; } // driving a body by hand: the commander's hands stand down (DirectPart.cs)
         if (_hand != Hand.Right) _force = false; // only the right button's order, released this frame, is forced
         _mouse = input.Mouse; _shift = input.Shift; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c); StripTick(input);
@@ -61,7 +61,7 @@ public sealed partial class Commands : IPlayPart
             case Hand.AideGoal: AideGoal(c, input); break;
             case Hand.Box: if (!input.LeftDown || input.LeftReleased) { Choose(c, input); _hand = Hand.Free; Take(input); } break;
             default:
-                if (!input.OverPanel) { _over = _wantUnder; if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && (_chosen.Count > 0 || _workers)) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed && _want == Want.Rally) { Rally(c); input.RightPressed = false; } else if (input.RightPressed) Say(c.ChosenBuilding >= 0 ? "No meeting point here" : "Nobody selected"); } break;
+                if (!input.OverPanel) { _over = _wantUnder; if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && _truckN > 0) { if (_at is { } to) TrucksTo(c, to); input.RightPressed = false; } /* v0.1.1 (owed-window): cargo trucks in hand drive there */ else if (input.RightPressed && (_chosen.Count > 0 || _workers)) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed && _want == Want.Rally) { Rally(c); input.RightPressed = false; } else if (input.RightPressed) Say(c.ChosenBuilding >= 0 ? "No meeting point here" : "Nobody selected"); } break;
         }
         Selected(c); c.ChosenMan = ChosenMan(); // after this frame's choosing
     }
@@ -92,6 +92,7 @@ public sealed partial class Commands : IPlayPart
         if (input.Take(m["idle.squad"])) Idle(c, false); if (input.Take(m["idle.engineers"])) Idle(c, true); if (input.Take(m["next"])) NextKind(c);
         if (input.Take(m["join"]) && Loose(c)) JoinChosen(c); if (input.Take(m["part"]) && Loose(c)) PartChosen(c); // J and K: squads of one kind fight as one, and apart again (CommandsIntent.cs)
         foreach (var (deed, shape) in Shapes) if (input.Take(m[deed])) Form(c, shape);
+        if (input.Take(m["work"]) && _truckN > 0) TrucksWork(c); // v0.1.1 (owed-window): cargo trucks back to work
         foreach (var deed in OrderDeeds) { var key = m[deed]; if (!input.Pressed.Contains(key)) continue; if (Tapped(m, deed)) { input.Take(key); _tapDeed = deed; _tapKey = key; _tapAt = _now; continue; } input.Take(key); Do(c, deed, input.Shift); }
     }
     /// <summary>Order keys; the taps of Classic come through <see cref="Taps"/>.</summary>
@@ -131,6 +132,7 @@ public sealed partial class Commands : IPlayPart
         if (Vector2.Distance(_press, input.Mouse) < ClickPixels)
         {
             if (input.OverPanel || Sign(c, input)) return; var who = Under(c, input.Mouse, out var body);
+            if (who < 0 && body >= 0 && IsCargo(c, body)) { ClickTruck(c, body, input); c.ChosenBuilding = -1; return; } // v0.1.1 (owed-window): a cargo truck, its own panel
             if (who < 0 && body >= 0 && IsWorker(c, body)) { PickWorkers(input.Shift); c.ChosenBuilding = -1; return; } // workers stay whole: their panel (item 4)
             if (who >= 0 && body >= 0 && c.Battle.GroupOf(body) == who && ManKind(who)) { ClickBody(c, body, who, input); c.ChosenBuilding = -1; return; } // a man: him only (item 24)
             if (input.Ctrl && who >= 0) { KindOnScreen(c, who, input.Shift); c.ChosenBuilding = -1; return; } // a gun, crew, truck or Plough: every one of that kind on screen
@@ -144,7 +146,7 @@ public sealed partial class Commands : IPlayPart
             if (b.Side != Side.Humans && !_bugs || b.Act is Act.Dead or Act.Wounded || !Within(q, new Vector2((float)b.X, (float)b.Z)) || c.Battle.GroupOf(b.Id) is not (>= 0 and var g)) continue;
             if (!ManKind(g)) { Whole(g); continue; } if (b.Broken) continue; if (_boxN < _box.Length) _box[_boxN++] = b.Id;
         }
-        TakeMen(c, _box.AsSpan(0, _boxN));
+        TakeMen(c, _box.AsSpan(0, _boxN)); if (_chosen.Count == 0 && !_workers) BoxTrucks(c, q); // v0.1.1 (owed-window): a box over cargo trucks only takes them
     }
     private readonly int[] _box = new int[1024]; private int _boxN;
 
@@ -306,7 +308,7 @@ public sealed partial class Commands : IPlayPart
     private const int RoleHand = 14; // Battle/State.cs Role.Hand: a worker
 
     /// <summary>The man T takes: the one clicked last if he is in hand, else the first single man in hand; -1: none.</summary>
-    private int ChosenMan() => _menN == 0 ? -1 : _clickedMan >= 0 && ManAt(_clickedMan) >= 0 ? _clickedMan : _men[0];
+    private int ChosenMan() => _menN == 0 ? _truckN > 0 ? _trucks[0] : -1 /* v0.1.1 (owed-window): T drives the cargo truck in hand */ : _clickedMan >= 0 && ManAt(_clickedMan) >= 0 ? _clickedMan : _men[0];
     /// <summary>How many single men of this group are in hand.</summary>
     private int MenOf(int g) { var n = 0; for (var k = 0; k < _menN; k++) if (_menGroup[k] == g) n++; return n; }
     private bool Partial(int g) { for (var k = 0; k < _partialN; k++) if (_partial[k] == g) return true; return false; }
@@ -315,20 +317,20 @@ public sealed partial class Commands : IPlayPart
     private bool ManKind(int g) => _inWar && Find(g) is >= 0 and var i && _g[i].Side == Side.Humans && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers;
     private static bool IsWorker(PlayContext c, int body) { foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return b.Side == Side.Humans && b.Role == RoleHand && b.Act != Act.Dead; return false; }
 
-    private void ClearAll() { _chosen.Clear(); _menN = _partialN = 0; _workers = false; }
-    private void PickWorkers(bool add) { if (!add) ClearAll(); _workers = !add || !_workers; if (_workers) { _chosen.Clear(); _menN = _partialN = 0; } }
+    private void ClearAll() { _chosen.Clear(); _menN = _partialN = 0; _workers = false; _truckN = 0; }
+    private void PickWorkers(bool add) { if (!add) ClearAll(); _truckN = 0; _workers = !add || !_workers; if (_workers) { _chosen.Clear(); _menN = _partialN = 0; } }
 
     /// <summary>A whole group into the hand: any men of it in hand are now the whole of it.</summary>
     private void Whole(int g)
     {
-        _workers = false; var n = 0; for (var k = 0; k < _menN; k++) if (_menGroup[k] != g) { _men[n] = _men[k]; _menGroup[n] = _menGroup[k]; n++; } _menN = n;
+        _workers = false; _truckN = 0; var n = 0; for (var k = 0; k < _menN; k++) if (_menGroup[k] != g) { _men[n] = _men[k]; _menGroup[n] = _menGroup[k]; n++; } _menN = n;
         n = 0; for (var k = 0; k < _partialN; k++) if (_partial[k] != g) _partial[n++] = _partial[k]; _partialN = n; _chosen.Add(g);
     }
 
     /// <summary>One man into the hand. False: the hand is full.</summary>
     private bool AddMan(int id, int g)
     {
-        _workers = false; var at = ManAt(id); if (at >= 0) return true; if (_menN == _men.Length) return false; at = ~at;
+        _workers = false; _truckN = 0; var at = ManAt(id); if (at >= 0) return true; if (_menN == _men.Length) return false; at = ~at;
         Array.Copy(_men, at, _men, at + 1, _menN - at); Array.Copy(_menGroup, at, _menGroup, at + 1, _menN - at); _men[at] = id; _menGroup[at] = g; _menN++;
         if (!Partial(g) && _partialN < _partial.Length) _partial[_partialN++] = g; _chosen.Add(g); return true;
     }
