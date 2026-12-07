@@ -422,7 +422,7 @@
       "patchFar": {"name": "Ore in a rich field", "means": "Before \"starting stock\" in the menu.", "range": [0, 500000], "acts": "new"}
     } },
     { "tab": "Planet", "group": "{Many}", "at": "planet.planet", "numbers": {
-      "ores.*.chance": {"name": "{Many}: chance of a field in each square of 4 km", "means": "Of this ore. The new war's page has one slider for all of them.", "range": [0, 1.5], "unit": "%", "acts": "new"},
+      "ores.*.chance": {"name": "{Many}: chance of a field in each square of 2 km", "means": "Of this ore. The new war's page has one slider for all of them.", "range": [0, 1.5], "unit": "%", "acts": "new"},
       "ores.*.amount": {"name": "{Many} in a wild field", "means": "Near a start, before luck and distance.", "range": [1000, 500000], "acts": "new"},
       "ores.*.pool": {"name": "{Many} beside each headquarters", "means": "At the start.", "range": [0, 1000000], "acts": "new"},
       "ores.*.first": {"name": "{Many} in the first hills", "means": "One more field, one or two kilometres from each start. 0: none.", "range": [0, 500000], "acts": "new"},
@@ -1352,7 +1352,10 @@
       "colonies.nestsMost": {"name": "Most nests in a colony", "means": "", "range": [1, 50], "acts": "new"},
       "colonies.fromShip": {"name": "Colonies stand at least (m) from our ship", "means": "", "range": [0, 20000], "acts": "new"},
       "colonies.fromHive": {"name": "Colonies stand at least (m) from the Hive", "means": "", "range": [0, 20000], "acts": "new"},
-      "colonies.apart": {"name": "Colonies stand at least (m) apart", "means": "", "range": [0, 20000], "acts": "new"} } },
+      "colonies.apart": {"name": "Colonies stand at least (m) apart", "means": "", "range": [0, 20000], "acts": "new"},
+      "colonies.most": {"name": "Most bug colonies", "means": "The top of the Bug colonies slider.", "range": [0, 100], "step": 1, "acts": "new"},
+      "colonies.apartLeast": {"name": "Extra colonies stand at least (m) apart", "means": "When more are asked for than fit.", "range": [0, 20000], "acts": "new"},
+      "colonies.fieldLeastFloor": {"name": "Extra colonies grow on a field with at least (ore)", "means": "When more are asked for than fit.", "range": [0, 500000], "acts": "new"} } },
     { "tab": "The Hive", "group": "Builder bugs", "at": "hive.hive", "numbers": {
       "masons.perNest": {"name": "Builder bugs a nest brings", "means": "", "range": [0, 20]},
       "masons.build": {"name": "One builder bug builds at", "means": "Share of a work's own pace.", "range": [0, 10], "unit": "%"},

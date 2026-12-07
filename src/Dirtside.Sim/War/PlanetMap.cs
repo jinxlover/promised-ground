@@ -62,8 +62,12 @@ public sealed class PlanetMap
     public Overview Overview { get; private set; } = null!;
     public IReadOnlyList<OreField> Fields { get; private init; } = [];
     /// <summary>v0.1.1 (A6.2): the fields (places in <see cref="Fields"/>) where a minor bug colony stands at the landing. Picked with the map's own dice, so the same planet has the same colonies:
-    /// rich fields (hive.json colonies.fieldLeast), no starting field, far enough from the ship, the Hive and each other. No count: as many as the planet's fields allow.</summary>
+    /// rich fields (hive.json colonies.fieldLeast), no starting field, far enough from the ship, the Hive and each other. v0.1.2 (maps W2, B3 4): as many as the new war asks for (WarSetup.Colonies),
+    /// else as many as the planet's rich fields allow, never more than hive.json colonies.most.</summary>
     public IReadOnlyList<int> Colonies { get; private init; } = [];
+    /// <summary>v0.1.2 (maps W2): how many colonies this planet has by its own rules (the New Game page's slider starts there), and how many the war asked for (-1: by the rules).
+    /// When Asked is more than <see cref="Colonies"/> holds, the rest didn't fit.</summary>
+    public int OwnColonies { get; private init; } public int Asked { get; private init; } = -1;
     /// <summary>How many layouts it took, and why the others were thrown away.</summary>
     public int Tries { get; private set; } public IReadOnlyDictionary<string, int> Refused { get; private set; } = new Dictionary<string, int>();
     /// <summary>Metres of open ground that the walk from the ship to the Hive is worth, round everything.</summary>
@@ -98,40 +102,55 @@ public sealed class PlanetMap
         for (var t = 0; t < 200 && !found; t++) { var a = dice.Range(-1.15f, 1.15f); var r = dice.Range(near, far); hive = ship - r * new Vector2(MathF.Cos(a), MathF.Sin(a)); found = MathF.Abs(hive.X) < half - 1.2f * edge && MathF.Abs(hive.Y) < half - 1.2f * edge; } if (!found) return null;
         // Rivers: the one family of lines, shifted until none runs through a start.
         PlanetLand? land = null; for (var t = 0; t < 12 && land is null; t++) { var l = new PlanetLand(seed + (ulong)k * 0x1F123BB5UL, half, ship, hive, size.RiverEvery, dice.Unit() * Math.Tau, dice.Unit() * size.RiverEvery, d.Land); if (l.River(ship.X, ship.Y) > 620 && l.River(hive.X, hive.Y) > 620) land = l; } if (land is null) return null;
-        land.Regions = Regions(ref dice, half); land.Wooded = dice.Range(-1, 1); land.Rugged = dice.Range(-1, 1); var watery = dice.Range(0.3f, 1.8f); Ranges(land, ref dice, size, d.Land); land.Passes.RemoveAll(p => !Through(land, p)); Lakes(land, ref dice, size, d.Land, watery); Fords(land, ref dice, d.Land); var fields = Ores(land, ref dice, size, war, d); if (fields is null) return null; foreach (var f in fields) land.AddOre(f.X, f.Z, f.Radius);
-        var colonies = PickColonies(fields, ship, hive, ref dice, war, c);
-        return new PlanetMap { Seed = seed, Half = half, Ship = ship, Hive = hive, Land = land, Fields = fields, Colonies = colonies, _d = d, _z = size, _w = war };
+        land.Regions = Regions(ref dice, half, size.Regions); land.Wooded = dice.Range(-1, 1); land.Rugged = dice.Range(-1, 1); var watery = dice.Range(0.3f, 1.8f); Ranges(land, ref dice, size, d.Land); land.Passes.RemoveAll(p => !Through(land, p)); Lakes(land, ref dice, size, d.Land, watery); Fords(land, ref dice, d.Land); var fields = Ores(land, ref dice, size, war, d); if (fields is null) return null; foreach (var f in fields) land.AddOre(f.X, f.Z, f.Radius);
+        var colonies = PickColonies(fields, ship, hive, ref dice, war, c, out var own);
+        return new PlanetMap { Seed = seed, Half = half, Ship = ship, Hive = hive, Land = land, Fields = fields, Colonies = colonies, OwnColonies = own, Asked = war.Colonies < 0 ? -1 : Math.Min(war.Colonies, MostColonies(c)), _d = d, _z = size, _w = war };
     }
 
     /// <summary>v0.1.1 (A6.2): where colonies crop up. Every rich field that meets the rules may hold one; the richest first (a little luck in the order), each far enough from those taken.
-    /// War.Colonies (tests only): -1 by these rules, 0 none, more: at most that many.</summary>
-    private static int[] PickColonies(List<OreField> fields, Vector2 ship, Vector2 hive, ref Dice dice, WarSetup war, BattleData.ColoniesData c)
+    /// v0.1.2 (maps W2, B3 4): War.Colonies -1: by these rules; 0: none; more: exactly that many where the fields allow. Fewer keeps the richest. More eases apart down to colonies.apartLeast,
+    /// then takes poorer fields down to colonies.fieldLeastFloor, then stops: the count is what fits. Never more than colonies.most. own: the count by the rules.</summary>
+    private static int[] PickColonies(List<OreField> fields, Vector2 ship, Vector2 hive, ref Dice dice, WarSetup war, BattleData.ColoniesData c, out int own)
     {
-        var order = new List<(int Field, float Score)>(); for (var f = 0; f < fields.Count; f++) { var o = fields[f]; var luck = dice.Range(0.8f, 1.2f); var at = new Vector2(o.X, o.Z); if (o.Start || o.Amount < c.FieldLeast || Vector2.Distance(at, ship) < c.FromShip || Vector2.Distance(at, hive) < c.FromHive) continue; order.Add((f, o.Amount * luck)); }
-        if (war.Colonies == 0) return []; order.Sort((a, b) => b.Score.CompareTo(a.Score)); var most = war.Colonies > 0 ? war.Colonies : MostColonies; var taken = new List<int>();
-        foreach (var (f, _) in order) { if (taken.Count >= most) break; var at = new Vector2(fields[f].X, fields[f].Z); var free = true; foreach (var t in taken) free &= Vector2.Distance(at, new(fields[t].X, fields[t].Z)) >= c.Apart; if (free) taken.Add(f); }
+        var floor = Math.Min(c.FieldLeast, c.FieldLeastFloor); var order = new List<(int Field, float Score)>();
+        for (var f = 0; f < fields.Count; f++) { var o = fields[f]; var luck = dice.Range(0.8f, 1.2f); var at = new Vector2(o.X, o.Z); if (o.Start || o.Amount < floor || Vector2.Distance(at, ship) < c.FromShip || Vector2.Distance(at, hive) < c.FromHive) continue; order.Add((f, o.Amount * luck)); }
+        order.Sort((a, b) => b.Score.CompareTo(a.Score)); var most = MostColonies(c); var taken = new List<int>();
+        void Take(float least, float apart, int upTo)
+        {
+            foreach (var (f, _) in order)
+            {
+                if (taken.Count >= upTo) return; if (fields[f].Amount < least || taken.Contains(f)) continue; var at = new Vector2(fields[f].X, fields[f].Z); var free = true; foreach (var t in taken) free &= Vector2.Distance(at, new(fields[t].X, fields[t].Z)) >= apart; if (free) taken.Add(f);
+            }
+        }
+        Take(c.FieldLeast, c.Apart, most); own = taken.Count; var asked = war.Colonies < 0 ? own : Math.Min(war.Colonies, most); if (asked <= taken.Count) return [.. taken.GetRange(0, asked)];
+        // More than the rich fields allow: first closer together, then on poorer fields, a little at a time.
+        const int steps = 4; for (var k = 1; k <= steps && taken.Count < asked; k++) Take(c.FieldLeast, c.Apart + (c.ApartLeast - c.Apart) * k / steps, asked);
+        for (var k = 1; k <= steps && taken.Count < asked; k++) Take(c.FieldLeast + (floor - c.FieldLeast) * (float)k / steps, Math.Min(c.Apart, c.ApartLeast), asked);
         return [.. taken];
     }
 
-    /// <summary>The Hive keeps at most 64 places in its mind (BattleSim.War.HiveWar.cs): the colonies leave room for the Hive itself and for places it founds later.</summary>
-    public const int MostColonies = 40;
+    /// <summary>v0.1.2 (maps W2 review): hive.json colonies.most, never more than the war's buildings hold (IWar.MostBuildings counts 4 places for each of 100 colonies).</summary>
+    public static int MostColonies(BattleData.ColoniesData c) => Math.Clamp(c.Most, 0, ColoniesHeld);
+    public const int ColoniesHeld = 100;
     /// <summary>v0.1.2 (C0; B9 critic): the most ore fields a planet has. The map maker stops there, and every view that copies fields (OreYard, WarBar, WarLabels, WarMap, the smoke) is sized from it.</summary>
     public const int MostFields = 2048;
 
-    private static Vector3[] Regions(ref Dice dice, float half)
+    private static Vector3[] Regions(ref Dice dice, float half, int n)
     {
-        // Each kind once, the larger planets some twice.
-        var n = half > 12000 ? 14 : 8; var kinds = Enumerable.Range(0, PlanetLand.Looks.Length).ToArray(); for (var i = kinds.Length - 1; i > 0; i--) { var j = dice.Below(i + 1); (kinds[i], kinds[j]) = (kinds[j], kinds[i]); } var r = new Vector3[n]; for (var i = 0; i < n; i++) r[i] = new Vector3(dice.Range(-half, half), dice.Range(-half, half), kinds[i % kinds.Length]); return r;
+        // Each kind once, the larger planets some many times (v0.1.2, maps W2: planet.json sizes.regions, Small's spacing on every size).
+        n = Math.Max(1, n); var kinds = Enumerable.Range(0, PlanetLand.Looks.Length).ToArray(); for (var i = kinds.Length - 1; i > 0; i--) { var j = dice.Below(i + 1); (kinds[i], kinds[j]) = (kinds[j], kinds[i]); } var r = new Vector3[n]; for (var i = 0; i < n; i++) r[i] = new Vector3(dice.Range(-half, half), dice.Range(-half, half), kinds[i % kinds.Length]); return r;
     }
 
     private static void Ranges(PlanetLand land, ref Dice dice, BattleData.PlanetSize size, BattleData.LandData d)
     {
         var half = size.Across / 2; var s = size.Scale; var clear = MathF.Max(1500, 2300 * s); var length = d.RangeLength * MathF.Sqrt(s); var many = (int)MathF.Round((1 + 0.45f * land.Rugged) * d.Ranges * (size.Across / 32000) * (size.Across / 32000) / (s * MathF.Sqrt(s))); var axis = Vector2.Normalize(land.Hive - land.Ship); const float step = 100;
+        // v0.1.2 (maps W2, B9 2): a longer way crosses as many ranges per km as Small's, and they lie as close to the line as on Small.
+        var stretch = MathF.Max(1, size.Stretch); var between = (int)MathF.Round(d.Between * stretch);
         bool Free(Vector2 p) { if (MathF.Abs(p.X) > half + 400 || MathF.Abs(p.Y) > half + 400 || Vector2.Distance(p, land.Ship) < clear || Vector2.Distance(p, land.Hive) < clear) return false; foreach (var r in land.Ridges) for (var i = 0; i < r.Points.Length; i += 3) if (Vector2.DistanceSquared(r.Points[i], p) < 1300 * 1300) return false; return true; }
         for (int n = 0, t = 0; n < many && t < many * 8; t++)
         {
             // The first few lie across the way between the two sides, the rest anywhere.
-            Vector2 p; float way; if (n < d.Between) { p = Vector2.Lerp(land.Ship, land.Hive, (n + dice.Range(0.6f, 1.4f)) / (d.Between + 1)) + new Vector2(-axis.Y, axis.X) * dice.Range(-0.22f, 0.22f) * size.Near; way = MathF.Atan2(axis.Y, axis.X) + MathF.PI / 2 + dice.Range(-0.5f, 0.5f); } else { p = new Vector2(dice.Range(-half, half), dice.Range(-half, half)); way = dice.Unit() * MathF.Tau; }
+            Vector2 p; float way; if (n < between) { p = Vector2.Lerp(land.Ship, land.Hive, (n + dice.Range(0.6f, 1.4f)) / (between + 1)) + new Vector2(-axis.Y, axis.X) * dice.Range(-0.22f, 0.22f) * size.Near / stretch; way = MathF.Atan2(axis.Y, axis.X) + MathF.PI / 2 + dice.Range(-0.5f, 0.5f); } else { p = new Vector2(dice.Range(-half, half), dice.Range(-half, half)); way = dice.Unit() * MathF.Tau; }
             if (!Free(p)) continue; var want = length * dice.Range(0.5f, 1.3f) / 2; var line = new List<Vector2> { p }; foreach (var sign in (ReadOnlySpan<int>)[1, -1])
             {
                 var at = p; var dir = way; var bend = 0f; for (var l = 0f; l < want; l += step) { bend = bend * 0.93f + dice.Range(-0.03f, 0.03f); dir += bend; at += sign * step * new Vector2(MathF.Cos(dir), MathF.Sin(dir)); if (!Free(at)) break; if (sign > 0) line.Add(at); else line.Insert(0, at); }
@@ -192,7 +211,9 @@ public sealed class PlanetMap
             // The first reason to go further.
             for (var o = 0; o < d.Ores.Length; o++) { var ore = d.Ores[o]; if (!ore.Used || ore.First <= 0) continue; var put = false; for (var t = 0; t < 80 && !put; t++) { var a = dice.Unit() * MathF.Tau; var r = dice.Range(f.FirstFrom, f.FirstTo) * s; put = Put(o, home + r * new Vector2(MathF.Cos(a), MathF.Sin(a)), ore.First * war.Rich * dice.Range(0.9f, 1.1f), false, 60, 0.3f); } if (!put) return null; }
         }
-        // The rest by chance, district by district, richer with the distance from both.
+        // The rest by chance, district by district, richer with the distance from both. v0.1.2 (maps W2, B9 2 with its critic): the home ground is as on Small; beyond it the land is
+        // stretched, so a field gets richer more slowly on the bigger planets and the middle of a long way is rich, not absurdly so.
+        var ring = d.Fair.Reach * s; var stretch = MathF.Max(1, size.Stretch); float Far(float near) => near <= ring ? near : ring + (near - ring) / stretch;
         var many = (int)MathF.Round(size.Across / size.District); for (var j = 0; j < many; j++) for (var i = 0; i < many; i++) for (var o = 0; o < d.Ores.Length; o++)
         {
             var ore = d.Ores[o]; if (!ore.Used) continue; var chance = ore.Chance * war.Common; for (; chance > 0; chance -= 1)
@@ -200,7 +221,7 @@ public sealed class PlanetMap
                 if (!dice.Chance(chance)) continue; var luck = dice.Range(f.Least, f.Most); for (var t = 0; t < 10; t++)
                 {
                     var p = new Vector2((i + dice.Range(0.05f, 0.95f)) * size.District - half, (j + dice.Range(0.05f, 0.95f)) * size.District - half); float us = Vector2.Distance(p, land.Ship), them = Vector2.Distance(p, land.Hive), near = MathF.Min(us, them); if ((ore.FromUs ? us : near) < ore.Clear * s || near < 2500 * s) break;
-                    if (Put(o, p, ore.Amount * war.Rich * luck * MathF.Pow(1 + near / (f.Richer * s), f.Power), false, 60, 0.3f)) break;
+                    if (Put(o, p, ore.Amount * war.Rich * luck * MathF.Pow(1 + Far(near) / (f.Richer * s), f.Power), false, 60, 0.3f)) break;
                 }
             }
         }

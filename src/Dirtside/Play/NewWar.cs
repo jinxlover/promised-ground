@@ -14,6 +14,9 @@ public sealed class NewWar(PlayApp app)
     private float _apart = (app.Settings.War?.Apart ?? 0) / 1000, _common = (app.Settings.War?.Common ?? 1) * 100, _rich = (app.Settings.War?.Rich ?? 1) * 100, _pool = (app.Settings.War?.Pool ?? 1) * 100, _stock = (app.Settings.War?.Stock ?? 1) * 100, _bugs = app.Settings.War?.Bugs ?? 4000, _squads = app.Settings.War?.Squads ?? 10, _bold = -1;
     /// <summary>The Hive's quickness (Build 3, item 4): the only difficulty is how long it takes to decide. -1: not read yet. Touched: the player chose one on this page.</summary>
     private int _quick = -1; private bool _quickTouched; private static readonly string[] Quick = ["Recruit", "Easy", "Normal", "Hard", "Expert"]; private static readonly float[] QuickDelay = [10, 5, 2.5f, 0.7f, 0];
+    /// <summary>v0.1.2 (maps W2, B3 4): bug colonies at the landing. Each time the page opens it starts at the planet's own count (the owner: the slider starts there) and the war takes the
+    /// planet's rules; once moved on this page, it keeps the player's number.</summary>
+    private float _colonies = -1; private bool _coloniesTouched;
     private Task<Made>? _making; private Made? _made; private string _wanted = ""; private double _since; private BattleData? _data; private int _dataOf = -1; private SettingsState? _own;
 
     private static readonly BattleData.PlanetData Own = BattleData.Load().Planet; private static BattleData.PlanetSize[] Sizes => Own.Sizes; private static readonly string[] Names = [.. Own.Sizes.Select(s => s.Shown)];
@@ -26,7 +29,7 @@ public sealed class NewWar(PlayApp app)
     /// <summary>Words are a planet too: any text is a number.</summary>
     public static ulong NumberOf(string text) { var s = text.Trim(); if (ulong.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var seed)) return seed; seed = 7; foreach (var c in s) seed = unchecked(seed * 31 + c); return seed; }
 
-    private WarSetup Setup() => new(Sizes[_size].Across / 2, _asItComes ? 0 : MathF.Round(_apart * 1000), (int)_squads, (int)_bugs, _stock / 100, Works: true) { /* v0.1.1 (item 14): every war begins with the starter kit */ Common = _common / 100, Rich = _rich / 100, Pool = _pool / 100 };
+    private WarSetup Setup() => new(Sizes[_size].Across / 2, _asItComes ? 0 : MathF.Round(_apart * 1000), (int)_squads, (int)_bugs, _stock / 100, Works: true) { /* v0.1.1 (item 14): every war begins with the starter kit */ Common = _common / 100, Rich = _rich / 100, Pool = _pool / 100, Colonies = _coloniesTouched ? (int)MathF.Round(MathF.Max(0, _colonies)) : -1 };
 
     public void Draw(Ui ui, Vector2 at)
     {
@@ -38,13 +41,21 @@ public sealed class NewWar(PlayApp app)
             ui.Text("Size"); ui.Tabs("size", ref _size, Names); var size = Sizes[_size]; ui.Text($"{size.Across / 1000:0} km across", Ui.Dim, 14); ui.Space(4); ui.Toggle($"Any distance between us and the Hive, {size.Near / 1000:0.#} to {size.Far / 1000:0.#} km", ref _asItComes);
             if (!_asItComes) { _apart = Math.Clamp(_apart, size.Near / 1000, size.Far / 1000); ui.Slider("apart", "Distance (km)", ref _apart, size.Near / 1000, size.Far / 1000, "0.0"); } ui.Space();
             ui.Text("In the ground", Ui.Dim, 14); ui.Slider("common", "How many fields (%)", ref _common, 40, 250, "0", "Ore fields across the planet"); ui.Slider("rich", "How rich they are (%)", ref _rich, 20, 500, "0", "Ore in each field"); ui.Slider("pool", "Ore beside each start (%)", ref _pool, 20, 500, "0", "The same for both sides."); ui.Space();
-            ui.Text("At the start", Ui.Dim, 14); ui.Slider("stock", "What you land with (%)", ref _stock, 0, 1000, "0"); ui.Slider("squads", "Rifle squads", ref _squads, 0, 50, "0"); ui.Slider("bugs", "Bugs of the Hive", ref _bugs, 0, 10000, "0"); ui.Slider("bold", "How bold the Hive is (%)", ref _bold, 0, 100, "0", "How often and how hard it attacks"); ui.Space();
+            ui.Text("At the start", Ui.Dim, 14); ui.Slider("stock", "What you land with (%)", ref _stock, 0, 1000, "0"); ui.Slider("squads", "Rifle squads", ref _squads, 0, 50, "0"); ui.Slider("bugs", "Bugs of the Hive", ref _bugs, 0, 10000, "0"); Colonies(ui); ui.Slider("bold", "How bold the Hive is (%)", ref _bold, 0, 100, "0", "How often and how hard it attacks"); ui.Space();
             ui.Text("Hive's quickness (the difficulty)"); ui.Call("newwar.quickness"); if (ui.Tabs("quick", ref _quick, Quick)) _quickTouched = true;
             ui.Text(FormattableString.Invariant($"{QuickDelay[_quick]:0.#} s to decide each order, at most {Orders(state)} orders in {Per(state)} s"), Ui.Dim, 14); ui.Space();
             Sides(ui, state); ui.Space();
             if (ui.Button("Begin", 160)) Begin(state, bold, delay);
         }
         ui.EndPanel(); Keep(state); var side = MathF.Max(200, MathF.Min(tall - 84, ui.Size.X - at.X - wide - 12 - 16 - 24)); Preview(ui, new Vector2(at.X + wide + 12, at.Y), side);
+    }
+
+    /// <summary>The colony slider, and how many fit when more are asked for than the planet's fields allow. Never where they are.</summary>
+    private void Colonies(Ui ui)
+    {
+        var most = PlanetMap.MostColonies(_data?.Hive.Colonies ?? new BattleData.ColoniesData()); if (!_coloniesTouched && Ready) _colonies = _made!.Map!.OwnColonies; var c = Math.Clamp(_colonies, 0, most);
+        if (ui.Slider("colonies", "Bug colonies", ref c, 0, most, "0")) { _colonies = c; _coloniesTouched = true; }
+        if (Ready && _made!.Map is { } m && m.Asked > m.Colonies.Count) ui.Text(FormattableString.Invariant($"Bug colonies: {m.Colonies.Count} of {m.Asked} fit"), Ui.Dim, 14);
     }
 
     // ---- Both sides (docs/DEMO.md 5): changed numbers, the same route as F1, so they are saved with the war and add nothing to the rules.
@@ -96,7 +107,7 @@ public sealed class NewWar(PlayApp app)
     /// <summary>A third of a second after the last change the planet is made anew; never two at once.</summary>
     private void Keep(SettingsState state)
     {
-        if (_data is null || _dataOf != state.Version) { _data = state.Numbers.Make(state.Changed); _dataOf = state.Version; } var war = Setup(); var seed = NumberOf(_name); var key = FormattableString.Invariant($"{seed} {war.Half} {war.Apart} {war.Common} {war.Rich} {war.Pool} {_dataOf}"); var now = Environment.TickCount64 / 1000.0; if (key != _wanted) { _wanted = key; _since = now; }
+        if (_data is null || _dataOf != state.Version) { _data = state.Numbers.Make(state.Changed); _dataOf = state.Version; } var war = Setup(); var seed = NumberOf(_name); var key = FormattableString.Invariant($"{seed} {war.Half} {war.Apart} {war.Common} {war.Rich} {war.Pool} {war.Colonies} {_dataOf}"); var now = Environment.TickCount64 / 1000.0; if (key != _wanted) { _wanted = key; _since = now; }
         if (_making is { IsCompleted: true } done) { _made = done.Result; _making = null; } if (_making is not null || _made?.Key == key || _made is not null && now - _since < 0.33) return; var data = _data; _making = Task.Run(() => Make(key, seed, war, data));
     }
 

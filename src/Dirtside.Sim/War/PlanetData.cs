@@ -18,8 +18,10 @@ public sealed partial class BattleData
     public sealed record OreLookData(float LumpsPer100m2 = 1.5f, float LumpSmall = 0.3f, float LumpBig = 0.8f, int Steps = 8, float Rim = 0.25f, int EmptyLumps = 6, string RingColour = "#d8cfa8", float RingWidth = 0.6f, RingPlacingData? RingPlacing = null); /* v0.1.2 (C0; ui-build W4): the ring while an Ore Mine is in hand */ // v0.1.1 (A3 note 19): the faint ring round a found field (the picture only)
 
     /// <param name="Near">The two headquarters stand at least this far apart; Far: at most.</param>
-    /// <param name="Scale">Times every distance of fields and fairness: a small planet is a small copy.</param>
-    /// <param name="District">The square in which each ore has its chance.</param>
+    /// <param name="Scale">Times every distance of fields and fairness round each headquarters. v0.1.2 (maps W2, B9 2): Small's on every size, so a bigger planet is more of Small, not Small blown up.</param>
+    /// <param name="District">The square in which each ore has its chance (Small's on every size: the same number of fields per km2).</param>
+    /// <param name="Stretch">How much the land between the two sides is stretched: how much more slowly fields get richer beyond the home ground, and how many more ranges lie across the way.</param>
+    /// <param name="Regions">Kinds of country on the planet (each kind once, then again).</param>
     public sealed record PlanetSize(string Name, string Shown, float Across, float Near, float Far, float Scale, float District, float RiverEvery, float Stretch = 1, int Regions = 8); // v0.1.2 (C0; maps W2, B9 2): Stretch: how much the land between the sides is stretched; Regions: kinds of country
 
     /// <summary>One thing in the ground. Coal, stone, crude and heavy ore are there already, unused: give them a <see cref="Good"/> and set "used".</summary>
