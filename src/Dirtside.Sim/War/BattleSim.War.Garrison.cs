@@ -87,7 +87,7 @@ public sealed partial class BattleSim
         if (q.Enter == s.Number) return; if (q.Enter >= 0 && BunkerOf(q) is { } was) Leave(q, was); q.Enter = -1; if (q.Truck >= 0) OffTruck(q);
         Span<int> port = stackalloc int[q.Count]; var fit = Lay(q, s, port); var d = KindOf(s); var face = new Vector2(MathF.Sin(s.Yaw), MathF.Cos(s.Yaw)); var around = new Vector2(s.X, s.Z) - face * (d.HalfDeep + 3);
         _faceAs = face; try { Send(q, order, around.X, around.Y); } finally { _faceAs = default; }
-        q.QueueN = 0; q.Patrols = false; q.Follows = -1; q.Suspended = order == Order.Counter && q.HoldFire; Unpost(q); Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, s.X, s.Z, -1); if (fit == 0) return;
+        q.QueueN = 0; q.Patrols = false; q.Follows = -1; q.Suspended = false; /* v0.1.2 (the owner): Hold fire lasts through moves, into a bunker too */ Unpost(q); Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, s.X, s.Z, -1); if (fit == 0) return;
         q.GoX = s.X; q.GoZ = s.Z; q.Enter = s.Number; if (q.I < _enterSlot.Length) _enterSlot[q.I] = s.Slot; var (dx, dz) = DoorOf(s);
         for (var m = 0; m < q.Count; m++)
         {

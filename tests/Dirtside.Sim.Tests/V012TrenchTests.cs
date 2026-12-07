@@ -106,6 +106,7 @@ public class V012TrenchTests
         Structure Of(int n) => w.Buildings.First(x => x.Number == n);
         Of(a).Built = 1; for (var i = 0; i < 40 && e.Site != b2; i++) s.Step(); Assert.Equal(b2, e.Site);
         Of(b2).Built = 1; for (var i = 0; i < 40 && e.Site != c; i++) s.Step(); Assert.Equal(c, e.Site); Assert.Equal(0, e.QueueN);
+        Line(-16, true); Line(-24, true); s.Step(); Assert.Equal(2, e.QueueN); var g = Line(-32, false); s.Step(); Assert.Equal(g, e.Site); Assert.Equal(0, e.QueueN); // review: a plain order replaces what waited
     }
 
     /// <summary>The data: war.json digIn and tactics.json poses.pace load, and each number has its settings line (no fault names them); the old automatic keys are gone.</summary>
