@@ -70,7 +70,12 @@
     "LeftHand",
     "LeftHandThumb1",
     "LeftHandIndex1",
-    "LeftHandIndex2"
+    "LeftHandIndex2",
+    "LeftArmTwist",
+    "LeftForeArmTwist",
+    "LeftHandThumb2",
+    "LeftHandMiddle1",
+    "LeftHandMiddle2"
    ]
   },
   {
@@ -81,7 +86,12 @@
     "RightHand",
     "RightHandThumb1",
     "RightHandIndex1",
-    "RightHandIndex2"
+    "RightHandIndex2",
+    "RightArmTwist",
+    "RightForeArmTwist",
+    "RightHandThumb2",
+    "RightHandMiddle1",
+    "RightHandMiddle2"
    ]
   },
   {

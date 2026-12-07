@@ -20,7 +20,7 @@ import export_body as E  # noqa: E402
 
 ARMS = ("rifle", "arm_l", "arm_r")
 # The first-person arms are the forearms, hands and rifle: the upper arms and their shoulder plates would sit in the eye's face (the sprint lifts them into view), so they are cut at the elbow.
-HANDS = ("LeftForeArm", "LeftHand", "LeftHandThumb1", "LeftHandIndex1", "LeftHandIndex2", "RightForeArm", "RightHand", "RightHandThumb1", "RightHandIndex1", "RightHandIndex2", "Rifle")
+HANDS = tuple(f"{s}{b}" for s in ("Left", "Right") for b in ("ForeArm", "ForeArmTwist", "Hand", "HandThumb1", "HandThumb2", "HandIndex1", "HandIndex2", "HandMiddle1", "HandMiddle2")) + ("Rifle",)  # B11: 39 joints
 # Iron sights for the eye (the crowd's rifle has a solid block at the back and a post no taller than it, so down the sights nothing lines up): a taller front post near the muzzle
 # and two ears at the back with a gap between them, plain boxes on the Rifle joint, in its own frame (Y along the barrel, +Z up, X across), metres: (middle, size).
 SIGHTS = [((0, 0.60, 0.072), (0.006, 0.012, 0.074)), ((-0.012, -0.03, 0.094), (0.008, 0.016, 0.03)), ((0.012, -0.03, 0.094), (0.008, 0.016, 0.03))]
