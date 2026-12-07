@@ -51,7 +51,9 @@ public sealed class HudStrip
         var sec = (int)Math.Max(0, time); if (sec != _clockAt) { _clockAt = sec; _clock = string.Create(CultureInfo.InvariantCulture, $"{sec / 60:00}:{sec % 60:00}"); }
         var showFps = fps >= 0; if (showFps && (int)fps != _fpsAt) { _fpsAt = (int)fps; _fps = Num(Math.Max(0, _fpsAt)) + " fps"; }
         var roomSlot = M("/9.9k", small); var rateSlot = M("+99.9", small); var numberSlot = M("9999", strip);
-        var clockW = M("00:00", strip) + CountGap; var fpsW = showFps ? M("999 fps", small) + CountGap : 0; var level = 0; float cellW = 0, countsW = 0; var cellsShown = _cellsN; var countsShown = counts.Length;
+        // v0.1.2 (night W1, board q18: the dial ON the top bar): a war leaves room for the sun and moon dial just before the clock (DayDial draws it there).
+        DayDial.Slot = default; var dialW = war is { AtWar: true } ? MathF.Max(8, bar - 2) + CountGap * 0.5f : 0;
+        var clockW = M("00:00", strip) + CountGap + dialW; var fpsW = showFps ? M("999 fps", small) + CountGap : 0; var level = 0; float cellW = 0, countsW = 0; var cellsShown = _cellsN; var countsShown = counts.Length;
         for (; level <= 3; level++)
         {
             cellW = CellWide(level, roomSlot, rateSlot); countsW = CountsWide(counts, counts.Length, level >= 2, numberSlot);
@@ -83,7 +85,8 @@ public sealed class HudStrip
                 if (c.Fill > 0) ui.Box(new Vector2(at.X, bar - UiStyle.Edge - UiStyle.FillLine), new Vector2(cellW * MathF.Min(1, c.Fill), UiStyle.FillLine), c.Fill >= UiStyle.FullAt ? Ui.Orange : Ui.Bone with { W = UiStyle.FillAlpha });
             }
             // The counts, right-aligned: the clock, the people, fps.
-            var cx = left - pad - clockW - countsW - fpsW + CountGap; ui.TextAt(new Vector2(cx, ink), _clock, Ui.Bone, strip); cx += clockW;
+            var cx = left - pad - clockW - countsW - fpsW + CountGap; if (dialW > 0) { var d = MathF.Max(8, bar - 2); DayDial.Slot = new Vector4(cx, (bar - d) / 2, d, d); }
+            ui.TextAt(new Vector2(cx + dialW, ink), _clock, Ui.Bone, strip); cx += clockW;
             for (var i = 0; i < countsShown; i++)
             {
                 var n = counts[i]; var word = level >= 2 ? n.Short : n.Label; ui.TextAt(new Vector2(cx, inkSmall), word, Ui.Dim, small); cx += M(word, small) + 3; ui.TextAt(new Vector2(cx, ink), Num(n.Number), n.Glow ? Ui.Glow : Ui.Bone, strip); cx += numberSlot + CountGap;

@@ -21,7 +21,7 @@ Done in code. Builds in Release with no new warnings. The five crash checks pass
   - Where they grow: only on living ground, thicker on wet ground and banks. They are placed from the land alone, never from where the bugs are.
   - Where they die: never on burnt, thrown, dug or trodden ground, in trenches, in water or on roads. What we kill stays dead.
   - Look: dull lilac-grey by day, soft blue-lilac at night, breathing. They cast no light.
-- **The dial.** `Play/DayDial.cs`: a small round sun-and-moon dial with no words; the hour is in its hover tip.
+- **The dial.** `Play/DayDial.cs`: a small round sun-and-moon dial with no words, in the top bar just before the clock (`HudStrip` leaves it room in a war); the hour is in its hover tip.
 - **Data.** In `planet.json` `look.day`: keys, moon, `plants`, `plantNear`, `plantWet` and `headlamps`. Each new number has a settings line in "Day and night". The `step` and `noonHeight` ranges are fixed.
 - **Register.** GAME_BIBLE 8.16 has rows for day and night, the glowing plants and the dial.
 - **Release needs.** `tools/release_needs.d/night.txt` lists the 8 plant models.
@@ -50,14 +50,20 @@ Done in code. Builds in Release with no new warnings. The five crash checks pass
 2. At night, look at the base: lamps and windows bright, and pools of light round them. Drive a vehicle and check its two headlamps.
 3. At night, look at living ground from high up: glowing plants. Shell, burn or walk a patch and see the glow gone for good.
 4. Bug vents glow at night.
-5. Hover the dial under the right end of the top bar: it shows the hour.
+5. Hover the dial in the top bar, just left of the clock: it shows the hour.
 6. F1, Planet, Day and night: change the length of a day; the hour jumps, as expected.
 7. Night bench: at the ship with fires burning, check the frame time with 32 lights.
 8. Save at night, load it: the same hour.
 
 ## Questions for the owner
-1. **Where the dial sits.** The top bar is full (goods on the left, people and clock on the right, speed buttons). The dial hangs just under the right end of the bar, under the speed buttons. Should it go inside the bar instead? That means moving the counts.
-2. **How dark the night is.** First numbers: moonlight 3% of the sun, exposure about 4 times the day's. Raise `moon.strength`, or the night key's exposure in `planet.json`, if it is too dark to play.
+1. **How dark the night is.** First numbers: moonlight 3% of the sun, exposure about 4 times the day's. Raise `moon.strength`, or the night key's exposure in `planet.json`, if it is too dark to play.
 
 ## Clips for the humans track
 None: this track adds no human moves.
+
+## Review (wave 1)
+- **Fixed: the dial was under the bar, not on it.** The owner said "on the top bar" (board q18). It now sits inside the bar, just before the clock; `HudStrip` reserves its room only in a war, so the bar still fits every window (`TheTopBarFitsEveryWindow` passes). `HudStrip.cs` is outside my list: one small change.
+- **Fixed: leaving a war kept the war's last light** (for example the moon) on the battle behind the menu. The look's own noon comes back.
+- **Fixed: a load or a jump in the clock counted as speed,** making the light's steps huge for half a second. Such jumps are now ignored.
+- Checked, no change needed: no alarms anywhere; plants only on living ground, never on burnt, thrown, dug or trodden ground, roads, water or trenches; four species with three levels each in real Blender models; vents read the sun's height; 32 lights match in C# and GLSL; headlamps on every vehicle kind (truck, plough, howitzer_tank, battle_tank).
+- Checks run once after the fixes: `DayClockTests` and `TheTopBarFitsEveryWindow`, all pass.
