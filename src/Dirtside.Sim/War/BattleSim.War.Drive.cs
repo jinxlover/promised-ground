@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Battle;
 // Every vehicle (the CX-12 Troop Transport, the Sower, the Construction Vehicle, the howitzer tank, the Ox) moves only through DriveStep: a kinematic model with its own speed along
 // its nose. Wheels (data drive.json: a wheelbase) steer their front wheels and turn through an arc (yaw rate = speed x tan(steer) / wheelbase), never on the spot; a bend taken
 // faster than the grip allows runs wide. Tracks (a gauge) turn by running one track faster than the other, and pivot on the spot. The ground decides how fast: slopes (too steep
-// up or across is refused: nothing ever tips over), rough ground, soft ground and bog (mud only slows, down to a crawl, never stuck for good), roads, trenches (crossed at a crawl
+// up or across is refused: nothing ever tips over; downhill it runs a little faster, braked at downMost), rough ground, soft ground and bog (mud only slows, down to a crawl, never stuck for good), roads, trenches (crossed at a crawl
 // where no wider along the way than the kind's trenchGap: trucks the narrow ones, tanks and the Construction Vehicle wider; they dip through harmlessly), wire and traps (the
 // defences' GroundSlow hook). Vehicles are boxes (long x wide): men and bugs are pushed out of the box (BattleSim.Move.cs), vehicles and walls stop them, big bugs are rammed,
 // small bugs run down; our own men are hurt only by a vehicle driven by hand faster than a walk (board q52). Computer drivers plan their way on a grid round them with room for
@@ -151,8 +151,10 @@ public sealed partial class BattleSim
         want = Math.Clamp(want, -MathF.Min(k.ReverseMost, MathF.Max(k.BogCrawl, top)), MathF.Max(0, top));
         // Uphill steeper than it climbs: refused (it stops and holds).
         var going = MathF.Abs(d.V) > 0.05f ? MathF.Sign(d.V) : MathF.Sign(want); var up = grade * going; if (up > k.ClimbMost && want * going > 0) want = 0;
-        // Speed: the engine pulls (less uphill), the brakes hold.
-        var accel = MathF.Max(0.2f, _d.Kinds[b.Kind].Accel - Gravity * MathF.Max(0, up) / MathF.Sqrt(1 + up * up));
+        // Downhill flat out, the weight pulls it on: up to downMost over its top speed, then the brakes hold (B12 2.3). A driver who wants less (a bend, a crawl, the end) brakes to it.
+        var downhill = up < 0 && going > 0 && want > 0 && want >= top * 0.98f && !over && d.Bog <= 0; if (downhill) want *= 1 + MathF.Min(MathF.Max(0, k.DownMost), -up);
+        // Speed: the engine pulls (less uphill; flat out downhill the weight adds), the brakes hold.
+        var accel = MathF.Max(0.2f, _d.Kinds[b.Kind].Accel - Gravity * (downhill ? up : MathF.Max(0, up)) / MathF.Sqrt(1 + up * up));
         var speeding = want * d.V >= 0 && MathF.Abs(want) > MathF.Abs(d.V); var rate = speeding ? accel : k.Brake;
         d.V += Math.Clamp(want - d.V, -rate * dt, rate * dt); if (MathF.Abs(want) < 0.01f && MathF.Abs(d.V) < 0.05f) d.V = 0;
         // Steering.
@@ -282,7 +284,7 @@ public sealed partial class BattleSim
         if (d.Cant) { DriveStep(i, ref b, k, 0, 0, false); b.Job = BodyJob.Stuck; return true; }
         if (left < near) { d.PaceCap = 0; d.BackLeft = 0; if (MathF.Abs(d.V) > 0.3f) { DriveStep(i, ref b, k, 0, 0, false); return false; } return Facing(i, ref b, k, ref d); }
         // Its way: planned on one thread (StepDrive); planned again now and then, and when the end of a short way is near.
-        if (d.Plan == 2 && (_tick - d.PlannedAt > 20 || d.WayN == 0) && ((_tick - d.PlannedAt) * Dt > p.Again || d.Partial && d.WayAt >= d.WayN - 1 && Near2(b, _driveWay[t * DriveWayMost * 3 + (d.WayN - 1) * 3], _driveWay[t * DriveWayMost * 3 + (d.WayN - 1) * 3 + 1]) < 100)) d.Plan = 1;
+        if (d.Plan == 2 && (_tick - d.PlannedAt > 20 || d.WayN == 0) && !Crossing(t, d, b, k) && ((_tick - d.PlannedAt) * Dt > p.Again || d.Partial && d.WayAt >= d.WayN - 1 && Near2(b, _driveWay[t * DriveWayMost * 3 + (d.WayN - 1) * 3], _driveWay[t * DriveWayMost * 3 + (d.WayN - 1) * 3 + 1]) < 100)) d.Plan = 1;
         if (d.Plan == 3) { if (_tick - d.PlannedAt > 30) { d.Tries++; if (d.Tries > k.Tries) { GiveUp(ref d); DriveStep(i, ref b, k, 0, 0, false); return true; } d.Plan = 1; } }
         float cx, cz; bool jump;
         if (d.WayN == 0) { if (left > 14 || !_g.Open(b.X, b.Z, x, z)) { DriveStep(i, ref b, k, 0, d.Steer, false); return false; } cx = x; cz = z; jump = false; } // no way yet: it waits for one
@@ -307,7 +309,7 @@ public sealed partial class BattleSim
             // Men in the way: it stops and waits, plans round them, then creeps on (board q52: computer drivers never run our men down).
             if (ManAhead(i, b, k, back ? -1 : 1, MathF.Abs(d.V) * MathF.Abs(d.V) / (2 * MathF.Max(0.5f, k.Brake)) + 3))
             {
-                d.Clear = 0; if (d.Waited == 0) d.Plan = d.Plan == 2 ? (byte)1 : d.Plan; d.Waited += Dt; d.Says = DriveSaysWaiting;
+                d.Clear = 0; if (d.Waited == 0 && !(jump && toCarrot < k.Long + 2) && !Astride(b, k)) d.Plan = d.Plan == 2 ? (byte)1 : d.Plan; /* not mid-crossing: it keeps its line over the trench */ d.Waited += Dt; d.Says = DriveSaysWaiting;
                 want = d.Waited > k.WaitMost ? MathF.Min(want, k.Creep) : 0;
             }
             else { d.Clear += Dt; if (d.Clear > 1) { d.Waited = 0; if (d.Says == DriveSaysWaiting) d.Says = 0; } }
@@ -318,6 +320,16 @@ public sealed partial class BattleSim
         Headway(i, ref b, k, ref d, want);
         b.Job = d.Says == DriveSaysWaiting ? BodyJob.Waiting : BodyJob.Driving; return false;
     }
+
+    /// <summary>Mid-crossing: over a trench, or the point it makes for is the far side of one and near: its way is not planned again until it is over (a plan made astride a trench
+    /// would send it along it).</summary>
+    private bool Crossing(int t, in DriveState d, in Body b, BattleData.DriveKind k)
+    {
+        if (Astride(b, k)) return true; if (d.WayN == 0 || d.WayAt >= d.WayN) return false; var o = t * DriveWayMost * 3 + d.WayAt * 3; return _driveWay[o + 2] > 0 && Near2(b, _driveWay[o], _driveWay[o + 1]) < (k.Long + 4) * (k.Long + 4);
+    }
+
+    /// <summary>Its middle or either end is over a trench (crossing one).</summary>
+    private bool Astride(in Body b, BattleData.DriveKind k) { float hx = MathF.Sin(b.Yaw) * k.Long * 0.5f, hz = MathF.Cos(b.Yaw) * k.Long * 0.5f; return _g.Dug(b.X, b.Z) || _g.Dug(b.X + hx, b.Z + hz) || _g.Dug(b.X - hx, b.Z - hz); }
 
     private static float Near2(in Body b, float x, float z) => (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z);
 

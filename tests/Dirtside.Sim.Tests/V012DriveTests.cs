@@ -138,8 +138,25 @@ public class V012DriveTests : IDisposable
         b[man].X = at3.X + 40; b[man].Z = at3.Y + 30.5f; var hp = b[man].Hp; s.Give(new Order(OrderKind.Hold, b[man].Group, Man: b[man].Id)); Steps(s, 2);
         Go(s, tank, at3.X + 40, at3.Y + 45);
         Trace.Clear(); for (var t = 0; t < 20 * 90 && Dist(b[tank], at3.X + 40, at3.Y + 45) > 4; t++) { s.Step(); Finite(b[tank]); var d = Drive(s, tank); if (t % 20 == 0) Trace.Add($"t{t / 20} {b[tank].X - at3.X:0.0},{b[tank].Z - at3.Y:0.0} yaw {b[tank].Yaw:0.00} v {d.V:0.0} turn {d.Turn}/{d.Turns} plan {d.Plan} way {d.WayAt}/{d.WayN} part {d.Partial} tries {d.Tries} says {d.Says} held {b[tank].Held:0.0}"); }
-        Assert.True(Dist(b[tank], at3.X + 40, at3.Y + 45) <= 4, $"the tank didn't cross the wide trench ({BattleSimSays(s, tank)}) " + string.Join(" | ", Trace)); Assert.True(b[man].Hp >= hp, "the man in the trench was hurt");
+        Assert.True(Dist(b[tank], at3.X + 40, at3.Y + 45) <= 4, $"the tank didn't cross the wide trench ({BattleSimSays(s, tank)}; the transport at {b[m].X - at3.X:0.0},{b[m].Z - at3.Y:0.0} yaw {b[m].Yaw:0.00}; the man at {b[man].X - at3.X:0.0},{b[man].Z - at3.Y:0.0} in trench {b[man].InTrench}) " + string.Join(" | ", Trace)); Assert.True(b[man].Hp >= hp, "the man in the trench was hurt");
         Assert.True(g.Dug(at3.X + 40, at3.Y + 30.5f), "the trench was filled");
+    }
+
+    /// <summary>Check 7 (review): downhill it runs a little over its top speed, never more than downMost over it, no NaN. Broken once: the downhill pull left out (it never passed its top).</summary>
+    [Fact]
+    public void Downhill_runs_a_little_faster_braked_at_downMost()
+    {
+        var (held, free) = (DownhillTop(0), DownhillTop(0.5f));
+        Assert.True(free > held * 1.02f, $"downhill it never ran faster than it is let ({free:0.00} against {held:0.00} m/s)"); Assert.True(free <= held * 1.5f + 0.3f, $"downhill it ran away ({free:0.00} m/s)");
+    }
+    /// <summary>The fastest a transport goes down a slope by hand in three seconds from its top speed, with downMost as given (rough, soft and bog left out).</summary>
+    private static float DownhillTop(float downMost)
+    {
+        using var s = Quiet(0, ("drive.drive.truck.downMost", downMost), ("drive.drive.truck.roughSlow", 0), ("drive.drive.truck.softSlow", 0), ("drive.drive.truck.bogAt", 2)); var b = Bodies(s); var hill = Slope(s, 0.06f);
+        float hx = MathF.Sin(hill.Z), hz = MathF.Cos(hill.Z); var i = Vehicle(s, hill.X + hx * 48, hill.Y + hz * 48, hill.Z + MathF.PI); Steps(s, 2); var id = b[i].Id;
+        Field<BattleSim.DriveState[]>(s, "_drive")[i - Prop<int>(s, "FirstTruck")].V = s.Data.Kinds[b[i].Kind].Run; var top = 0f;
+        for (var t = 0; t < 20 * 3; t++) { s.Steer(new Steer(id, new Vector2(0, 1), 0, 0, SteerKeys.None, 0, 0, 2)); s.Step(); Finite(b[i]); top = MathF.Max(top, Drive(s, i).V); }
+        s.Steer(new Steer(-1, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 0)); return top;
     }
 
     /// <summary>Check 4: our men are run down only by a vehicle driven by hand faster than a walk; a computer driver stops for a man lying in its way, waits, then creeps on without

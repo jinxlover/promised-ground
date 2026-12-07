@@ -4,7 +4,7 @@ Branch `track/v012-drive`, worktree `E:/Dirtside-data/wt/v012-drive`, cut from `
 Plans: B12 rules (2.1-2.7, 2.9-2.11) and its critic, B13 gaps 1, 2, 3 and 15, the notes on squad size and boarding, board q40, q41, q52-q57, and the EXEC012 drive brief.
 
 ## Status
-Done. 6 crash checks pass, each seen failing once.
+Done. 7 crash checks pass, each seen failing once (the 7th added at review).
 
 ## Done
 - **One drive model for every vehicle** (`War/BattleSim.War.Drive.cs`). Transport, Sower, Construction Vehicle, howitzer tank and Ox all move only through it, whether driven by hand (T) or by the computer.
@@ -96,7 +96,6 @@ Also run once because I changed settings: `V012ContractsTests.Every_number_has_i
 Until these come, `Act.Board` falls back to Idle (CrowdKind's default).
 
 ## Not done
-- Downhill speed-up (the plan's downMost) is not modelled. A vehicle holds its speed downhill and never runs away.
 - The picture (springs, wheels as pieces, track scroll, dust and mud) is vehicle-look W4's. Part damage and bench shooting are armour W4's.
 
 ## Please try (the owner)
@@ -113,3 +112,14 @@ Until these come, `Act.Board` falls back to Idle (CrowdKind's default).
 2. With a squad aboard, you can still move the transport yourself, and the squad stays aboard. Fine?
 3. "Too wide" for a truck means more than about 1.9 m along its way. So a truck crosses a single trench square on, and not a double trench or a slanting crossing. Fine?
 4. The Face button now waits for a click on where to look, for squads too, not a right-drag. Fine?
+
+## Review (wave 3, adversarial)
+Found and fixed:
+1. **Downhill was left out** (B12 2.3 "downhill adds, braked at downMost"; the report had it under Not done, against "never scale back"). Now flat out downhill the weight pulls a vehicle on, up to `downMost` (0.2) over its top speed, then the brakes hold. A driver who wants less (a bend, a crawl, the end of its way) still brakes to it. New key `downMost` per kind in drive.json, with settings lines.
+2. **Replanning in the middle of a trench crossing** sent a tank sideways along the trench and it gave up ("Can't get there") on a trench it can cross. Its way is no longer planned again while it is over a trench or making for the far side of one close by, and a man in the way mid-crossing doesn't replan it either. (Found because the trench check failed after change 1.)
+3. **Drag facing for vehicles** (B13 gap 3: "stopped vehicles obey Face and the right-drag facing"): a move dragged as a line now turns the vehicle to face the way the line faces once it gets there, as men do.
+4. **Boarding with no full squad:** when the nearest men split into riflemen and Engineers (two squads), only the first got in. Both now join one band and board.
+
+Checked and fine: Reverse is button and key only (Delete); backs up by itself under 40 m; Fall back reverses; Face for stopped vehicles; trucks crawl narrow trenches, tanks dip through and nobody in the trench is hurt; mud only slows; no tipping; ruts fade and never cross a trench; our men hurt only by hand; the Unload button; boarding queue and climb; the split; repair depot mends a parked transport (economy's code); no per-tick allocation; save and load.
+
+Checks run once at the end (`run.py --max 3`): the 7 drive checks, `V012ContractsTests.Every_number_has_its_settings_line`, `ChangeTests.EveryNumberIsDescribed`: all pass. Check 7 (downhill) seen failing with the downhill pull removed.

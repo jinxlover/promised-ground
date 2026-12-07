@@ -88,6 +88,8 @@ public sealed partial class BattleSim : ITruckHands
             {
                 d.HasGoal = false; d.Cant = d.CantSaid = false; d.Unload = false; if (!_reversing) d.Ordered = false; d.HasFace = false; if (d.Says == DriveSaysCant) d.Says = 0;
                 d.BackLeft = o.Kind == OrderKind.Back ? DK(_b[v].Kind).FallBack : 0; if (moves) d.PaceAt = _tick;
+                // A move dragged as a line (What 1): once there it turns to face the way the line faces, as men do (B13 gap 3; Hands.cs FrameOf: left of the line as one looks along it).
+                if (o.Kind is OrderKind.Move or OrderKind.Attack && o.What == 1 && float.IsFinite(o.ToX + o.ToZ)) { float ax = o.ToX - o.X, az = o.ToZ - o.Z; if (ax * ax + az * az > 0.25f) { d.HasFace = true; d.FaceYaw = MathF.Atan2(-az, ax); d.Turns = 0; } }
             }
         }
         else if (moves && (uint)o.Group < (uint)Infantry && _squads[o.Group].Trade is Trade.Soldiers or Trade.Engineers)
@@ -146,7 +148,9 @@ public sealed partial class BattleSim : ITruckHands
             var pick = -1; var pd = float.MaxValue; for (var k = 0; k < Infantry; k++) { var s = _squads[k]; if (s != q && (q.Band < 0 || s.Band != q.Band)) continue; for (var i = s.First; i < s.First + s.Count; i++) { ref readonly var b = ref _b[i]; if (!Goes(b) || CantDetach(i) is not null || ids[..count].Contains(b.Id)) continue; var d = (b.X - door.X) * (b.X - door.X) + (b.Z - door.Y) * (b.Z - door.Y); if (d < pd) { pd = d; pick = b.Id; } } }
             if (pick < 0) break; ids[count++] = pick;
         }
-        if (count == 0) return true; Detach(ids[..count], 0); if (_madeN == 0) return true; BoardAll(_squads[_made[0]], truck, order); return true;
+        if (count == 0) return true; Detach(ids[..count], 0); if (_madeN == 0) return true;
+        var head = _squads[_made[0]]; if (_madeN > 1) { if (head.Band < 0) head.Band = head.I; var hb = head.Band; for (var k = 1; k < _madeN; k++) { var s = _squads[_made[k]]; if (s.Band >= 0 && s.Band != hb) { var ob = s.Band; for (var j = 0; j < Infantry; j++) if (_squads[j].Band == ob) _squads[j].Band = hb; } else s.Band = hb; } } // riflemen and Engineers split into two squads: both get in
+        BoardAll(head, truck, order); return true;
     }
 
     /// <summary>A squad, and every squad of its band, get on one transport.</summary>
