@@ -156,12 +156,15 @@ public sealed class PlanetLand : ILand
     /// <summary>Which of <see cref="Looks"/>.</summary>
     public int Look(double x, double z)
     {
-        var r = _regions; if (r.Length == 0) return 0; var wx = x + 2600 * Noise(x / 3300 + 1.7, z / 3300, 41).X; var wz = z + 2600 * Noise(x / 3300, z / 3300 + 6.1, 42).X; var best = 0; var bd = double.MaxValue;
+        var r = _regions; if (r.Length == 0) return 0; var (wx, wz) = Warp(x, z); var best = 0; var bd = double.MaxValue;
         int ci = (int)Math.Floor((wx - _from) / _cell), cj = (int)Math.Floor((wz - _from) / _cell);
         if ((uint)ci < (uint)_cells && (uint)cj < (uint)_cells) { foreach (var i in _near[cj * _cells + ci]) { var dx = wx - r[i].X; var dz = wz - r[i].Y; var d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } } }
         else for (var i = 0; i < r.Length; i++) { var dx = wx - r[i].X; var dz = wz - r[i].Y; var d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
         return (int)r[best].Z;
     }
+
+    /// <summary>Region borders wander: the place whose nearest region is asked.</summary>
+    internal (double X, double Z) Warp(double x, double z) => (x + 2600 * Noise(x / 3300 + 1.7, z / 3300, 41).X, z + 2600 * Noise(x / 3300, z / 3300 + 6.1, 42).X);
 
     /// <summary>For each square: every region whose nearest point of the square is no further than the nearest of the regions' furthest points. Exactly the answer of asking them all,
     /// in the same order, so the same planet looks the same.</summary>

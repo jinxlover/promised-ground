@@ -25,6 +25,49 @@ public class PlanetTests
         }
     }
 
+    /// <summary>v0.1.2 (maps W2, B9 2): a bigger planet is more of Small, not Small blown up: the two sides 2 and 3 times as far apart, the fields as close together, kinds of country from data.</summary>
+    [Fact]
+    public void BiggerPlanetsAreMoreOfSmall()
+    {
+        var sizes = D.Planet.Sizes; var small = sizes.First(z => z.Name == "small"); PlanetMap Of(BattleData.PlanetSize z) => PlanetMap.Make(1, new WarSetup(z.Across / 2, 0), D); var s = Of(small); double Density(PlanetMap m) => m.Fields.Count / (4.0 * m.Half * m.Half);
+        foreach (var (name, times) in (ReadOnlySpan<(string, float)>)[("standard", 2), ("vast", 3)])
+        {
+            var z = sizes.First(x => x.Name == name); Assert.Equal(small.Near * times, z.Near, 1); Assert.Equal(small.Far * times, z.Far, 1); var m = Of(z); Assert.InRange(m.Apart, z.Near, z.Far);
+            var ratio = Density(m) / Density(s); Assert.True(ratio >= 0.5 && ratio <= 2, $"{name}: {m.Fields.Count} fields, {ratio:F2} times Small's per km2"); Assert.Equal(z.Regions, m.Land.Regions.Length);
+            // The kinds of country asked from the grid are the ones asking every region gives.
+            var dice = new Dice(9); var r = m.Land.Regions; for (var k = 0; k < 3000; k++) { var p = new Vector2(dice.Range(-m.Half, m.Half), dice.Range(-m.Half, m.Half)); Assert.Equal(Brute(m.Land, p.X, p.Y, r), m.Land.Look(p.X, p.Y)); }
+        }
+        static int Brute(PlanetLand land, double x, double z, Vector3[] r) { var (wx, wz) = land.Warp(x, z); var best = 0; var bd = double.MaxValue; for (var i = 0; i < r.Length; i++) { var dx = wx - r[i].X; var dz = wz - r[i].Y; var d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } } return (int)r[best].Z; }
+    }
+
+    /// <summary>v0.1.2 (maps W2, B3 4): the Bug colonies slider. 0 is none; untouched is the planet's own count; asking for the most gives what fits (on poorer fields down to the floor, closer
+    /// down to apartLeast) and never more. The planet itself stays the same: the seed makes the map.</summary>
+    [Fact]
+    public void TheColonySliderTakesWhatFits()
+    {
+        var c = D.Hive.Colonies!; PlanetMap Small(int colonies) => PlanetMap.Make(1, new WarSetup(8000, 0) { Colonies = colonies }, D); var own = Small(-1); var none = Small(0); var all = Small(c.Most); var one = Small(1);
+        Assert.Equal(own.OwnColonies, own.Colonies.Count); Assert.True(own.OwnColonies > 0); Assert.Empty(none.Colonies); Assert.Equal(own.Colonies[0], Assert.Single(one.Colonies)); Assert.Equal(c.Most, all.Asked);
+        Assert.True(all.Colonies.Count > own.Colonies.Count && all.Colonies.Count < c.Most, $"{all.Colonies.Count} of {c.Most} fit, {own.Colonies.Count} by the rules"); Assert.Equal(own.Fields, all.Fields);
+        foreach (var f in all.Colonies) { var o = all.Fields[f]; var at = new Vector2(o.X, o.Z); Assert.False(o.Start); Assert.True(o.Amount >= c.FieldLeastFloor); Assert.True(Vector2.Distance(at, all.Ship) >= c.FromShip && Vector2.Distance(at, all.Hive) >= c.FromHive); foreach (var g in all.Colonies) if (g != f) Assert.True(Vector2.Distance(at, new(all.Fields[g].X, all.Fields[g].Z)) >= c.ApartLeast - 0.01f); }
+    }
+
+    /// <summary>v0.1.2 (maps W2): however many fields the sliders and F1 ask for, a planet has no more than every view can hold.</summary>
+    [Fact]
+    public void FieldsNeverPassTheMost()
+    {
+        var many = BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["planet.planet.ores.ore_iron.chance"] = 1.5f, ["planet.planet.ores.ore_coal.chance"] = 1.5f, ["planet.planet.ores.ore_copper.chance"] = 1.5f });
+        many.Planet = many.Planet with { Sizes = [.. many.Planet.Sizes.Select(z => z with { District = z.District / 2 })] }; // more than the sliders reach, so the most is met
+        var m = PlanetMap.Make(2, new WarSetup(24000, 0) { Common = 2.5f }, many); Assert.InRange(m.Fields.Count, PlanetMap.MostFields / 2, PlanetMap.MostFields);
+    }
+
+    /// <summary>v0.1.2 (maps W2, B9 crash checks): a war on Vast with the most colonies the slider gives starts and runs without a crash, and leaves room for our buildings.</summary>
+    [Fact]
+    public void AVastWarWithTheMostColoniesRuns()
+    {
+        var c = D.Hive.Colonies!; using var s = BattleSim.NewWar(1, new WarSetup(24000, 0) { Colonies = c.Most }, D); for (var i = 0; i < 100; i++) s.Step();
+        var h = s.Hive(); Assert.InRange(h.Landed, 1, c.Most); var b = new BuildingNow[IWar.MostBuildings]; var n = s.CopyBuildings(b); Assert.True(IWar.MostBuildings - n >= 1000, $"{n} building places taken at the landing");
+    }
+
     [Fact]
     public void TheCheckSeesAnUnfairPlanet()
     {
@@ -35,7 +78,7 @@ public class PlanetTests
     [Fact]
     public void AdvancedOresJoinWithoutAnotherFormatAndLieFarOut()
     {
-        var p = D.Planet; var war = new WarSetup(16000, 0); var ores = p.Ores.Select(o => o with { Used = true }).ToArray(); var d = BattleData.Load(); d.Planet = p with { Ores = ores }; for (var seed = 1UL; seed <= 4; seed++) { var m = PlanetMap.Make(seed, war, d); Assert.Empty(PlanetChecks.Faults(m, war, d)); var heavy = Array.FindIndex(ores, o => o.Name == "ore_heavy"); Assert.InRange(m.Nearest(m.Ship, heavy), 14000, 21000 * 1.5f); Assert.DoesNotContain(m.Fields, f => f.Ore == heavy && Vector2.Distance(new(f.X, f.Z), m.Ship) < 14000); }
+        var p = D.Planet; var war = new WarSetup(16000, 0); var ores = p.Ores.Select(o => o with { Used = true }).ToArray(); var d = BattleData.Load(); d.Planet = p with { Ores = ores }; for (var seed = 1UL; seed <= 4; seed++) { var m = PlanetMap.Make(seed, war, d); Assert.Empty(PlanetChecks.Faults(m, war, d)); var heavy = Array.FindIndex(ores, o => o.Name == "ore_heavy"); var s = PlanetMap.SizeFor(p, 16000).Scale; /* v0.1.2 (maps W2): the home ground is Small's on every size */ Assert.InRange(m.Nearest(m.Ship, heavy), ores[heavy].Clear * s, ores[heavy].Within * s * 1.5f); Assert.DoesNotContain(m.Fields, f => f.Ore == heavy && Vector2.Distance(new(f.X, f.Z), m.Ship) < ores[heavy].Clear * s); }
     }
 
     [Fact]
