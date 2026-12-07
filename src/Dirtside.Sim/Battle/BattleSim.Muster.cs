@@ -99,9 +99,12 @@ public sealed partial class BattleSim
     /// <summary>A place in a group where nobody is yet.</summary>
     private static Body Nobody(int id, int group, int slot, Side side) => new() { Id = id, Group = group, Slot = slot, Side = side, Kind = (byte)(side == Side.Humans ? Rifleman : Hurrier), Act = Act.Dead, Gone = true, Full = 1, Node = -1, Target = -1, Threat = -1, Carrier = -1, Carries = -1, Within = -1, Port = -1, By = -1 };
 
+    /// <summary>v0.1.2 (B3 1): the Builder bug's kind, by its name in bodies.json (the Basket bug's body where a data set has none).</summary>
+    private int MasonKind() { for (var k = 0; k < _d.Kinds.Length; k++) if (_d.Kinds[k].Name == "bug_mason") return k; return PorterKind; }
+
     private Body Insect(int id, Household h, int slot, Role role, int shell, float ahead, float aside)
     {
-        var kind = role switch { Role.Bier => BierKind, Role.Shield => Shoveller, Role.Beadle => BeadleKind, Role.Censer => CenserKind, Role.Porter or Role.Mason => PorterKind, /* v0.1.1: the Builder bug's stand-in body */ Role.Taper => TaperKind, _ => Hurrier }; var k = _d.Kinds[kind]; var sh = _d.Shells[shell];
+        var kind = role switch { Role.Bier => BierKind, Role.Shield => Shoveller, Role.Beadle => BeadleKind, Role.Censer => CenserKind, Role.Porter => PorterKind, Role.Mason => MasonKind(), /* v0.1.2 (B3 1): the Builder bug's own body (bodies.json bug_mason; its model is the bugart track's) */ Role.Taper => TaperKind, _ => Hurrier }; var k = _d.Kinds[kind]; var sh = _d.Shells[shell];
         var b = new Body { Ahead = ahead, Aside = aside, Id = id, Group = h.I, Slot = slot, Kind = (byte)kind, Shell = (byte)shell, Role = role, Side = Side.Bugs, Act = Act.Idle, Full = k.Health * sh.Health, Pace = sh.Speed * _dice.Range(0.9f, 1.1f), Skill = 1, Target = -1, Threat = -1, Carrier = -1, Carries = -1, Node = -1, Within = -1, Port = -1, By = -1,
             X = h.HomeX + ahead, Z = h.HomeZ + aside, Yaw = MathF.PI / 2 + _dice.Range(-0.8f, 0.8f), Dice = new Dice(Dice.Mix(Seed ^ 0xB06UL ^ (ulong)(id + 1) * 104729)), ActTime = _dice.Range(0, 3), Think = _dice.Range(0, 0.3f) };
         b.Hp = b.Full; b.AimYaw = b.Yaw; return b;

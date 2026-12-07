@@ -205,6 +205,22 @@ public sealed partial class BattleSim
         float ux = dx / MathF.Max(0.1f, d), uz = dz / MathF.Max(0.1f, d); if (b.Held > 1 && b.Over <= 0) b.Over = 3; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * speed, uz * speed, true); Do(ref b, act);
     }
 
+    // ---- What our side may know of one bug (IWar.InspectBug; the rts-ui track draws it).
+
+    /// <summary>BugInfo.Doing: 0 resting, 1 attacking, 2 falling back, 3 carrying, 4 running alone (a Psybug messenger), 5 burrowing (a Tunnel bug sent to dig), 6 building,
+    /// 7 coming up out of the ground, 8 at work (digging, fetching).</summary>
+    public const byte BugRests = 0, BugAttacks = 1, BugFallsBack = 2, BugCarries = 3, BugRuns = 4, BugBurrows = 5, BugBuilds = 6, BugRises = 7, BugWorks = 8;
+
+    /// <summary>A bug (by its Id) as far as our side may know it: only while somebody of ours watches where it is (the window's "show all": always). Default: nothing to say.</summary>
+    public BugInfo InspectBug(int body)
+    {
+        if (_w is null) return default; var i = SlotOf(body); if (i < 0) return default; ref readonly var b = ref _b[i]; if (b.Side != Side.Bugs || b.Act == Act.Dead || b.Gone || !ShowAll && !_w.Sight.Watched(b.X, b.Z)) return default;
+        var t = _task[i].Duty; var h = (uint)b.Group < (uint)_houses.Length ? _houses[b.Group] : null; var e = Errand(i);
+        var doing = e == ErrandRun ? BugRuns : e == ErrandDig || b.Act == Act.Burrow ? BugBurrows : b.Act == Act.Emerge ? BugRises : t == Duty.Build ? BugBuilds : t == Duty.Carry || b.Carries >= 0 ? BugCarries : t == Duty.Fetch ? BugWorks
+            : t == Duty.Attack || h is { Plan: Plan.Attack } ? BugAttacks : t is Duty.Back or Duty.Leave || h is { Plan: Plan.Back } ? BugFallsBack : BugRests;
+        return new BugInfo(b.Kind, Math.Clamp(b.Hp / MathF.Max(0.01f, b.Full), 0, 1), doing);
+    }
+
     /// <summary>Messengers running now, for the Listening Posts and tests: their bodies (at most into's length).</summary>
     internal int RunningMessengers(Span<int> into) { var n = 0; foreach (ref readonly var g in _hive.Messengers.AsSpan()) if (g.Kind != Messenger.None && n < into.Length) into[n++] = g.Body; return n; }
 }
