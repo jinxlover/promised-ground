@@ -422,7 +422,7 @@
       "patchFar": {"name": "Ore in a rich field", "means": "Before \"starting stock\" in the menu.", "range": [0, 500000], "acts": "new"}
     } },
     { "tab": "Planet", "group": "{Many}", "at": "planet.planet", "numbers": {
-      "ores.*.chance": {"name": "{Many}: chance of a field in each square of 4 km", "means": "Of this ore. The new war's page has one slider for all of them.", "range": [0, 1.5], "unit": "%", "acts": "new"},
+      "ores.*.chance": {"name": "{Many}: chance of a field in each square of 2 km", "means": "Of this ore. The new war's page has one slider for all of them.", "range": [0, 1.5], "unit": "%", "acts": "new"},
       "ores.*.amount": {"name": "{Many} in a wild field", "means": "Near a start, before luck and distance.", "range": [1000, 500000], "acts": "new"},
       "ores.*.pool": {"name": "{Many} beside each headquarters", "means": "At the start.", "range": [0, 1000000], "acts": "new"},
       "ores.*.first": {"name": "{Many} in the first hills", "means": "One more field, one or two kilometres from each start. 0: none.", "range": [0, 500000], "acts": "new"},

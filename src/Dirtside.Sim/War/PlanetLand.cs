@@ -148,13 +148,32 @@ public sealed class PlanetLand : ILand
     // ---- Regions: ten kinds of landscape, each somewhere else on every planet. Looks only; no rule may ask for them.
 
     public static readonly string[] Looks = ["Meadow", "Grassland", "Dead forest", "Wetland", "Stone fields", "Dark hills", "Desert", "Jungle", "Pale ground", "Volcanic"];
-    internal Vector3[] Regions = [];
+    /// <summary>v0.1.2 (maps W2, B9 critic 7): the bigger planets have many regions (planet.json sizes.regions), so each square of a coarse grid keeps the few that can be nearest there.</summary>
+    internal Vector3[] Regions { get => _regions; set { _regions = value; Grid(); } }
+    private Vector3[] _regions = []; private int[][] _near = []; private int _cells; private double _from, _cell;
     /// <summary>What this planet has more or less of: about -1 to 1. Set before anybody asks.</summary>
     internal float Wooded, Rugged;
     /// <summary>Which of <see cref="Looks"/>.</summary>
     public int Look(double x, double z)
     {
-        if (Regions.Length == 0) return 0; var wx = x + 2600 * Noise(x / 3300 + 1.7, z / 3300, 41).X; var wz = z + 2600 * Noise(x / 3300, z / 3300 + 6.1, 42).X; var best = 0; var bd = double.MaxValue; for (var i = 0; i < Regions.Length; i++) { var dx = wx - Regions[i].X; var dz = wz - Regions[i].Y; var d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } } return (int)Regions[best].Z;
+        var r = _regions; if (r.Length == 0) return 0; var wx = x + 2600 * Noise(x / 3300 + 1.7, z / 3300, 41).X; var wz = z + 2600 * Noise(x / 3300, z / 3300 + 6.1, 42).X; var best = 0; var bd = double.MaxValue;
+        int ci = (int)Math.Floor((wx - _from) / _cell), cj = (int)Math.Floor((wz - _from) / _cell);
+        if ((uint)ci < (uint)_cells && (uint)cj < (uint)_cells) { foreach (var i in _near[cj * _cells + ci]) { var dx = wx - r[i].X; var dz = wz - r[i].Y; var d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } } }
+        else for (var i = 0; i < r.Length; i++) { var dx = wx - r[i].X; var dz = wz - r[i].Y; var d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
+        return (int)r[best].Z;
+    }
+
+    /// <summary>For each square: every region whose nearest point of the square is no further than the nearest of the regions' furthest points. Exactly the answer of asking them all,
+    /// in the same order, so the same planet looks the same.</summary>
+    private void Grid()
+    {
+        var r = _regions; if (r.Length == 0) { _near = []; _cells = 0; return; } _from = -HalfSize - 4000; _cells = Math.Clamp((int)Math.Ceiling(2 * (HalfSize + 4000) / 1500), 1, 96); _cell = 2 * (HalfSize + 4000) / _cells; _near = new int[_cells * _cells][]; var keep = new List<int>(r.Length);
+        for (var j = 0; j < _cells; j++) for (var i = 0; i < _cells; i++)
+        {
+            double x0 = _from + i * _cell, z0 = _from + j * _cell, x1 = x0 + _cell, z1 = z0 + _cell; var worst = double.MaxValue;
+            foreach (var g in r) { var fx = Math.Max(Math.Abs(g.X - x0), Math.Abs(g.X - x1)); var fz = Math.Max(Math.Abs(g.Y - z0), Math.Abs(g.Y - z1)); worst = Math.Min(worst, fx * fx + fz * fz); }
+            keep.Clear(); for (var k = 0; k < r.Length; k++) { var nx = Math.Max(0, Math.Max(x0 - r[k].X, r[k].X - x1)); var nz = Math.Max(0, Math.Max(z0 - r[k].Y, r[k].Y - z1)); if (nx * nx + nz * nz <= worst) keep.Add(k); } _near[j * _cells + i] = [.. keep];
+        }
     }
     private static (float Dry, float Damp) Tint(int look) => look switch { 2 => (0.2f, 0), 3 => (0, 0.4f), 4 => (0.4f, 0), 6 => (0.6f, 0), 7 => (0, 0.15f), 8 => (0.35f, 0), 9 => (0.5f, 0), _ => (0, 0) };
 
