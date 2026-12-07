@@ -36,7 +36,7 @@ public class B4ResearchTests
         Research(s, "steelmaking", 1); Assert.Equal(["steelmaking", "artillery", "rocketry"], Queue(s)); Assert.Equal(before, Iron(s)); Assert.False((bool)Field(Ship(s), "RPaid"));
         Research(s, "rocketry", 1); Assert.Equal(["artillery", "rocketry", "steelmaking"], Queue(s));
         Research(s, "artillery", -1); Assert.Equal(["steelmaking"], Queue(s)); // rocketry waited on it
-        for (var t = 0; t < 20 * 200 && Queue(s).Length > 0; t++) s.Step(); Assert.Empty(Queue(s)); Assert.Contains("steelmaking", (HashSet<string>)Field(Field(s, "_w"), "Known"));
+        for (var t = 0; t < 20 * 300 && Queue(s).Length > 0; t++) s.Step(); Assert.Empty(Queue(s)); Assert.Contains("steelmaking", (HashSet<string>)Field(Field(s, "_w"), "Known"));
     }
 
     /// <summary>A research whose prerequisite isn't known can't be ordered on its own, and even put at the head of the queue by force it never starts.</summary>

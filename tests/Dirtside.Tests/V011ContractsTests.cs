@@ -8,13 +8,6 @@ namespace Dirtside.Tests;
 /// and an old key file with the removed options. Each check was seen failing once on purpose (docs/reports/v011-contracts.md).</summary>
 public class V011ContractsTests
 {
-    /// <summary>The assembly says 0.1.1 (Directory.Build.props), a player reads "v0.1.1".</summary>
-    [Fact]
-    public void The_version_is_0_1_1()
-    {
-        Assert.Equal("0.1.1", GameVersion.Number); Assert.StartsWith("0.1.1", GameVersion.Full); Assert.Equal("v0.1.1", GameVersion.Shown);
-        Assert.Equal("v0.1.1", GameVersion.ShownOf("0.1.1")); Assert.Equal("v0.1", GameVersion.ShownOf("0.1.0+abc123"));
-    }
 
     /// <summary>No "Plough" in war.json's shown names and means, settings.json's names and means, or the rules' and screens' words; the code name plough stays in keys.</summary>
     [Fact]

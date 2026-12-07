@@ -1816,38 +1816,6 @@
     "Seconds": 0.24
   },
   {
-    "Group": "thump",
-    "File": "thump__0.wav",
-    "Source": "Kenney Sci-fi Sounds: impactMetal_001.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.93
-  },
-  {
-    "Group": "thump",
-    "File": "thump__1.wav",
-    "Source": "Kenney Sci-fi Sounds: impactMetal_001.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.93
-  },
-  {
-    "Group": "thump",
-    "File": "thump__2.wav",
-    "Source": "Kenney Sci-fi Sounds: impactMetal_001.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.93
-  },
-  {
-    "Group": "thump",
-    "File": "thump__3.wav",
-    "Source": "Kenney Sci-fi Sounds: impactMetal_001.ogg; Kenney Sci-fi Sounds: lowFrequency_explosion_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 0.93
-  },
-  {
     "Group": "ui_click",
     "File": "ui_click__0.wav",
     "Source": "Kenney Interface Sounds: click_001.ogg (cut, pitched and layered by tools/audio/make_takes.py)",
@@ -2672,30 +2640,6 @@
     "Seconds": 0.67
   },
   {
-    "Group": "alarm_pick",
-    "File": "alarm_pick__0.wav",
-    "Source": "Freesound 675690 \"S24-15 Hand Cranked siren.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/675690/), from 39.69 s (tools/audio/apply_votes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 6.95
-  },
-  {
-    "Group": "alarm_pick",
-    "File": "alarm_pick__1.wav",
-    "Source": "Freesound 675690 \"S24-15 Hand Cranked siren.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/675690/), from 39.69 s, tape speed -1.50 semitones (tools/audio/apply_votes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 7.58
-  },
-  {
-    "Group": "alarm_pick",
-    "File": "alarm_pick__2.wav",
-    "Source": "Freesound 675690 \"S24-15 Hand Cranked siren.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/675690/), from 39.69 s, tape speed +1.50 semitones (tools/audio/apply_votes.py)",
-    "Recorded": true,
-    "Loop": false,
-    "Seconds": 6.38
-  },
-  {
     "Group": "horn_pick",
     "File": "horn_pick__0.wav",
     "Source": "Freesound 463593 \"1920 Klaxon\" by groupe1bts (CC0, https://freesound.org/people/groupe1bts/sounds/463593/), from 13.86 s (tools/audio/apply_votes.py)",
@@ -2803,22 +2747,6 @@
     "Group": "furnace_pick",
     "File": "furnace_pick__0.wav",
     "Source": "Freesound 483323 \"R30-09-Fires Burns Wood and Metal Crackling.wav\" by craigsmith (CC0, https://freesound.org/people/craigsmith/sounds/483323/), loop from 50.50 s (tools/audio/apply_votes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "boiler_pick",
-    "File": "boiler_pick__0.wav",
-    "Source": "Freesound 182359 \"MrM_Gas_Steam_Escape.wav\" by mrmccormack (CC0, https://freesound.org/people/mrmccormack/sounds/182359/), loop from 7.00 s (tools/audio/apply_votes.py)",
-    "Recorded": true,
-    "Loop": true,
-    "Seconds": 6.0
-  },
-  {
-    "Group": "steam_engine_pick",
-    "File": "steam_engine_pick__0.wav",
-    "Source": "game take steam_engine__0.wav (Kenney Sci-fi Sounds: engineCircular_000.ogg; Kenney Sci-fi Sounds: thrusterFire_003.ogg (cut, pitched and layered by tools/audio/make_takes.py)) (tools/audio/apply_votes.py)",
     "Recorded": true,
     "Loop": true,
     "Seconds": 6.0
