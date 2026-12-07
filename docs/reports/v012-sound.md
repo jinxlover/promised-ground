@@ -1,6 +1,7 @@
 # v0.1.2 sound track (art/v012-sound)
 
-Status: done. Branch art/v012-sound (worktree E:/Dirtside-data/wt/v012-sound), cut from v012 after C0. Not merged.
+Status: done. Branch art/v012-sound (worktree E:/Dirtside-data/wt/v012-sound), cut from v012 after C0. Not merged yet; per the owner's
+newest note (6 Dec 22:35) it merges straight in at a join, with no board and no checks.
 
 ## What already existed (checked first)
 - **SoundCraft** (`C:\Program Files\ArtCraft\SoundCraft\soundcraft-cli.exe`): a headless editor with reverbs, saturator,
@@ -44,7 +45,7 @@ Status: done. Branch art/v012-sound (worktree E:/Dirtside-data/wt/v012-sound), c
 | spotlight_on | 4 | breaker clunk, arc strike, lamp hum settling |
 | tunnel_burrow | 4 | rumble, earth and gravel ground away, chewing, mandible clicks, stones falling |
 
-- `data/audio.json`: the 18 groups leave "waiting" (this branch is only merged with the owner's yes), the five lasers get
+- `data/audio.json`: the 18 groups leave "waiting" (the owner's 22:35 note: this branch merges straight in, no board), the five lasers get
   `far` takes, and `bolt_pass` and `sleeve_cool` get entries (B16 4.1 names them; C0 did not lay them out).
 - Reels (never played): `E:/Dirtside-data/audio/reels_v012/<group>.wav`, levels in `levels.tsv`, pictures `look_*.png`.
 
@@ -62,7 +63,14 @@ Status: done. Branch art/v012-sound (worktree E:/Dirtside-data/wt/v012-sound), c
 - **lasers W2** (owns PlaySound.cs): play `bolt_pass` when a bolt passes within a few metres of the listener's side, and
   `sleeve_cool` after a burst; play `cartridge_out` / `cartridge_in` on the reload. Far takes need nothing: the mixer
   crossfades by distance. If lasers also adds `bolt_pass` or `sleeve_cool` to audio.json, keep one entry.
-- **drive W3**: `vehicle_engine` and `vehicle_tracks` are 4 s seamless loops, pitch them by speed and load.
+- **drive W3**: `vehicle_engine` and `vehicle_tracks` are 4 s seamless loops, pitch them by speed and load; `vehicle_springs`
+  on a hard bump.
+- **kills W3**: `kill_tear` on a tear (in place of today's hit sound, which its brief kept only "until the board's yes"),
+  `kill_crunch` on a crushing or biting beat.
+- **defences** (wire): `wire_cut` when wire is cut. **night** (spotlights): `spotlight_on` when a light switches on.
+  **bugs** (Tunnel bug): `tunnel_burrow` when it digs in or comes up.
+- Nobody plays any of these groups yet (checked: no code names them on v012). Without these calls they are in the bank
+  and never heard; the join that merges this branch should check each one is played.
 
 ## Please try (the owner)
 1. Fire each laser weapon near and from far away: rifle, machine gun, marksman's laser, short gun, pistol.
@@ -73,3 +81,14 @@ Status: done. Branch art/v012-sound (worktree E:/Dirtside-data/wt/v012-sound), c
 ## Questions for the owner
 1. No board was made (your 22:35 note). Do you want one for these anyway before they go in?
 2. Any group you don't like: say which and what's wrong; the recipe is changed and re-rendered with one command.
+
+## Review (wave 1)
+- Checked: all 116 files are mono 48 kHz 16-bit PCM, peaks between -30 and -1 dBFS, every one is in bank.json; the two
+  loops meet cleanly at the seam; every group the brief named has takes, lasers have far takes.
+- The board: the brief asked for one, but the owner's newest words (22:35) say sounds don't go on a board and the
+  branch merges straight in. Kept as made (no board). Report wording fixed: it said the branch waits for his yes.
+- Fixed: `tools/audio/make_takes.py` still made `thump`, `boiler_hiss` and `steam_engine` (C0 left this for this track):
+  a rerun would have put the removed alarm-era and steam takes back in the bank. They are gone from the script.
+- Added to "For other tracks": who must play kill_tear/kill_crunch, wire_cut, spotlight_on, tunnel_burrow and
+  vehicle_springs; no code plays any of the new groups yet.
+- No code changed, so no checks run (and none for sounds, the owner's rule).
