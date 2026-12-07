@@ -107,6 +107,17 @@
     "bunkhouse": {"many": "bunkhouses", "one": "bunkhouse", "tab": "Prices"},
     "block": {"many": "blocks", "one": "block", "tab": "Prices"},
     "pile": {"many": "piles", "one": "pile", "tab": "Prices"},
+    "pile_cartridges": {"many": "piles of laser cartridges", "one": "pile of laser cartridges", "tab": "Prices"},
+    "pile_shells": {"many": "piles of shells", "one": "pile of shells", "tab": "Prices"},
+    "pile_iron": {"many": "piles of iron", "one": "pile of iron", "tab": "Prices"},
+    "pile_copper": {"many": "piles of copper", "one": "pile of copper", "tab": "Prices"},
+    "pile_coal": {"many": "piles of coal", "one": "pile of coal", "tab": "Prices"},
+    "pile_food": {"many": "piles of food", "one": "pile of food", "tab": "Prices"},
+    "pile_howitzer": {"many": "piles of howitzers", "one": "pile of howitzers", "tab": "Prices"},
+    "pile_mortar": {"many": "piles of mortars", "one": "pile of mortars", "tab": "Prices"},
+    "pile_iron_ore": {"many": "piles of iron ore", "one": "pile of iron ore", "tab": "Prices"},
+    "pile_rockets": {"many": "piles of rockets", "one": "pile of rockets", "tab": "Prices"},
+    "pile_steel": {"many": "piles of steel", "one": "pile of steel", "tab": "Prices"},
     "spotlight": {"many": "spotlights", "one": "spotlight", "tab": "Prices"},
     "barbed_wire": {"many": "barbed wire", "one": "barbed wire", "tab": "Prices"},
     "tank_traps": {"many": "tank traps", "one": "tank trap", "tab": "Prices"},
@@ -528,7 +539,7 @@
     } },
     { "tab": "War", "group": "The Sower", "at": "war.rocketTruck", "numbers": {
       "most": {"name": "Most Sowers at once", "means": "", "range": [0, 40], "step": 1},
-      "crew": {"name": "Crew of a Sower", "means": "Taken from idle labourers.", "range": [1, 10], "step": 1},
+      "crew": {"name": "Crew of a Sower", "means": "", "range": [1, 10], "step": 1},
       "health": {"name": "Health of a Sower", "means": "", "range": [100, 20000]},
       "rockets": {"name": "Rockets in a load", "means": "", "range": [1, 64], "step": 1},
       "ripple": {"name": "Seconds between rockets in a ripple", "means": "", "range": [0.05, 3]},
@@ -566,7 +577,7 @@
     { "tab": "War", "group": "Crews", "at": "war.crews", "numbers": {
       "engineers": {"name": "Men in an Engineer team", "means": "", "range": [1, 20], "step": 1},
       "plough": {"name": "Crew of a Construction Vehicle", "means": "", "range": [1, 10], "step": 1},
-      "sower": {"name": "Crew of a Sower", "means": "", "range": [1, 10], "step": 1}
+      "sower": {"name": "Sower crew if made at the ship", "means": "", "range": [1, 10], "step": 1}
     } },
     { "tab": "War", "group": "Labourers at work", "at": "war.crews", "track": "economy", "numbers": {
       "freeAfter": {"name": "A building that can't work lets its labourers go after (s)", "means": "", "range": [1, 600]} } },

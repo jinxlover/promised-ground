@@ -507,7 +507,7 @@ public sealed partial class BattleSim
             var to = Store(c.To, c.ToSlot); var n = s.Stands && to is not null ? Math.Clamp(Math.Min(c.Many, s.Has[g]), 0, ushort.MaxValue) : 0; s.Going[g] = Math.Max(0, s.Going[g] - c.Many);
             if (to is not null) to.Coming[g] = Math.Max(0, to.Coming[g] - (c.Many - n)); if (n == 0) { c.Many = 0; DropCarry(u); PileGone(s); return; }
             s.Has[g] -= n; s.Version++; c.Many = n; c.Stage = 2; c.Until = _tick + (int)MathF.Ceiling(MathF.Max(0, _d.Carry.LiftSeconds) * ISimView.TicksPerSecond); b.Load = (byte)g; b.Many = (ushort)n;
-            TeamStage(u, 2, c.Until); for (var m = 0; m < _haul.Hands.Length && c.Team > 1; m++) if (m != u && _haul.Hands[m].Lead == u + 1 && _haul.Hands[m].Stage != 0) _b[FirstWorker + m].Load = (byte)g; // the team carries it (only the leader holds the count)
+            TeamStage(u, 2, c.Until); // a team carries it on its poles: only the leader holds the load, so the gun is drawn once, in the middle of the team (review)
             PileGone(s);
         }
         else if (what == PutIt && c.Stage == 3 && s.Number == c.To)

@@ -244,7 +244,7 @@ public sealed class WarPanels : IPlayPart
             // v0.1.2 (3-hour run issue 9): buildings held up for hands, each kind of want kept apart: no crew, waiting for carriers, waiting for diggers.
             var shown = 0; for (var i = 0; i < _allN && shown < 10; i++)
             {
-                ref var b = ref _all[i]; if (b.Side != Side.Humans || b.Ruin || KindOf(b) is not { } k || !(b.Why.StartsWith("No crew", StringComparison.Ordinal) || b.Why is "Waiting for carriers" or "Waiting for diggers")) continue;
+                ref var b = ref _all[i]; if (b.Side != Side.Humans || b.Ruin || KindOf(b) is not { } k || !(b.Why.StartsWith("No crew", StringComparison.Ordinal) || b.Why is "Waiting for carriers" or "Waiting for diggers" or "Waiting for a supply depot")) continue;
                 ui.Text($"{k.Shown}: {b.Why}", Amber, 14); shown++;
             }
         }

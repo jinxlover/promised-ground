@@ -119,3 +119,17 @@ Release build: no new warnings (the old four stay).
 1. **Homes in the starter kit.** With 10 squads at the landing, the kit adds Bunkhouses until everybody fits, with 6 room to spare. Is that right, or should the landing start at its cap?
 2. **Refunds.** A cancelled make goes to the nearest supply depots; what doesn't fit is lost. A taken-down building's refund lies as piles where it stood. Is that right?
 3. **Lit windows.** Homes glow brighter the fuller the beds are, from half to full. Should empty homes be dark? That needs the light code.
+
+## Review
+Read the whole diff against v012 and the owner's newest words. Fixed in the review:
+- **The settings contract was broken by this track** (V012ContractsTests.Every_number_has_its_settings_line failed): the 11 `pile_<good>` kinds had no `who` line in settings.json, and two settings lines were both named "Crew of a Sower". Added the `who` lines; `crews.sower` is now "Sower crew if made at the ship"; the Sower's crew line no longer says "Taken from idle labourers" (and war.json's note no longer says idle workers).
+- **starterKit.room and starterKit.more were only in code.** Now in war.json (6, "bunkhouse"), as their settings line expects.
+- **A howitzer was drawn four times.** Every man of the team held the gun as his load, and the window draws the gun in the middle of the team for each holder. Now only the leader holds it; his mates walk under the poles with the team carry move.
+- **"Waiting for a supply depot" (B1 2.1).** A full mine, farm, furnace or works said "Waiting for carriers" even when no supply depot had room. It now says "Waiting for a supply depot" then, and the Supply panel lists it with the other wants.
+- Checks run once after the fixes: V012EconomyTests (7) and the settings contract, all pass.
+
+Left as they are (not this track's files, or noted above):
+- Kit.cs gives a cancelled kit's price back to the depots nearest the ship, not the fitting hall (Kit.cs is not this track's).
+- The tile's price row (Ui.cs, ui-build W4) still shows no population number; the card shows it.
+- Rifle squads still send their runner to fill a nearby ammo crate on their own (v0.1.1 A2). The owner's "squads fetch crates only when ordered" is the crates track's.
+- The Block costs 40 iron as well as B15's 30 steel (C0's numbers; balance is the owner's).

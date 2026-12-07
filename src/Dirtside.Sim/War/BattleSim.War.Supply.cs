@@ -128,7 +128,7 @@ public sealed partial class BattleSim
                     var patch = s.Patch >= 0 ? w.Planet.Patches[s.Patch] : null; if (d.Does == Purpose.Mine && patch is not { Left: > 0 }) { s.Busy = 0; s.Why = "The ore is gone"; Stall(s); break; } var g = (int)(patch is null ? Good.Food : DugAt(s)); /* Build 4: our mines on iron dig iron ore */
                     if (s.Side == Side.Bugs) { if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = "Waiting for carriers"; break; } s.Busy = 1; s.Why = ""; s.Work += d.Rate / 60; var b = Math.Min((int)s.Work, d.Holds - s.Has[g]); s.Work -= (int)s.Work; if (b <= 0) break; if (patch is not null) { b = Math.Min(b, patch.Left); patch.Left -= b; } s.Has[g] += b; w.In[(int)s.Side, g] += b; break; } // the Hive's: into its own store, and its carriers take it home (hive)
                     if (Enough(s, (Good)g)) break; // v0.1.2 (issue 6): it stands down while we hold enough
-                    if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = WaitingCarriers; Stall(s); break; } if (share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); break; }
+                    if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = FullWhy(s, (Good)g); Stall(s); break; } if (share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); break; }
                     var rich = patch is null ? 1 : Math.Clamp(patch.Left / MathF.Max(1, su.DigRich), 0.25f, MathF.Max(0.25f, su.DigMost)); s.Busy = share; s.Why = share < 1 ? NoCrew(s.Crew, d.Crew) : ""; s.Work += d.Rate / 60 * share * rich * (d.Does == Purpose.Mine ? Raised("mines.rate") : 1); /* build: research "deeper mines" */ var n = Math.Min((int)s.Work, d.Holds - s.Has[g]); if (n <= 0) break; s.Work -= n;
                     if (patch is not null) { n = Math.Min(n, patch.Left); patch.Left -= n; } s.Has[g] += n; w.In[1, g] += n; if (d.Does == Purpose.Mine) Burns(s, share); break;
                 }
@@ -141,7 +141,7 @@ public sealed partial class BattleSim
                     s.Enough = false;
                     if (s.Work <= 0)
                     {
-                        if (!raises && s.Has[(int)r.Makes] + r.Many > d.Holds) { s.Busy = 0; s.Why = WaitingCarriers; Stall(s); break; } var short_ = 0; var coming = false; for (var g = 1; g < WarState.Goods; g++) if (r.Cost[(Good)g] > s.Has[g] - s.Going[g]) { short_ |= 1 << g; coming |= s.Coming[g] > 0; }
+                        if (!raises && s.Has[(int)r.Makes] + r.Many > d.Holds) { s.Busy = 0; s.Why = FullWhy(s, r.Makes); Stall(s); break; } var short_ = 0; var coming = false; for (var g = 1; g < WarState.Goods; g++) if (r.Cost[(Good)g] > s.Has[g] - s.Going[g]) { short_ |= 1 << g; coming |= s.Coming[g] > 0; }
                         if (short_ != 0) { s.Busy = 0; s.Why = WaitingWords(short_); if (!coming) Stall(s); break; } if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); break; }
                         for (var g = 1; g < WarState.Goods; g++) { s.Has[g] -= r.Cost[(Good)g]; w.Out[(int)s.Side, g] += r.Cost[(Good)g]; } s.Work = 0.001f;
                     }
@@ -189,7 +189,9 @@ public sealed partial class BattleSim
     }
 
     /// <summary>v0.1.2 (issue 9): words that say what a building lacks, kept apart: its crew ("No crew (0 of 6)"), carriers to take what it made, diggers for a line.</summary>
-    private const string WaitingCarriers = "Waiting for carriers", WaitingDiggers = "Waiting for diggers";
+    private const string WaitingCarriers = "Waiting for carriers", WaitingDiggers = "Waiting for diggers", WaitingDepot = "Waiting for a supply depot";
+    /// <summary>Review (B1 2.1): a full mine, farm, furnace or works says what it waits for: carriers, or (no supply depot of ours has room for the good) a supply depot.</summary>
+    private string FullWhy(Structure s, Good g) => HomeFor(s, g) is null ? WaitingDepot : WaitingCarriers;
     private static readonly string[] s_noCrew = new string[17 * 17];
     private static string NoCrew(int have, int of) { have = Math.Clamp(have, 0, 16); of = Math.Clamp(of, 0, 16); return s_noCrew[have * 17 + of] ??= have == 0 ? $"No crew (0 of {of})" : $"Crew {have} of {of}"; }
 
@@ -201,7 +203,7 @@ public sealed partial class BattleSim
         var w = _w!; int ore = Math.Max(1, f.Ore), coal = Math.Max(0, f.Coal), makes = Math.Max(1, f.Makes), i = (int)input, c = (int)fuel, o = (int)output;
         if (s.Work <= 0)
         {
-            if (Enough(s, output)) return; if (s.Has[o] + makes > d.Holds) { s.Busy = 0; s.Why = WaitingCarriers; Stall(s); return; }
+            if (Enough(s, output)) return; if (s.Has[o] + makes > d.Holds) { s.Busy = 0; s.Why = FullWhy(s, output); Stall(s); return; }
             { var lack = (s.Has[i] - s.Going[i] < ore ? 1 << i : 0) | (coal > 0 && s.Has[c] - s.Going[c] < coal ? 1 << c : 0); if (lack != 0) { s.Busy = 0; s.Why = WaitingWords(lack); if ((lack & 1 << i) != 0 && s.Coming[i] <= 0 || (lack & 1 << c) != 0 && s.Coming[c] <= 0) Stall(s); return; } }
             if (share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); return; }
             s.Has[i] -= ore; w.Out[1, i] += ore; if (coal > 0) { s.Has[c] -= coal; w.Out[1, c] += coal; } s.Work = 0.001f;
