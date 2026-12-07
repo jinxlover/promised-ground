@@ -39,14 +39,15 @@ public sealed partial class BattleData
     /// <summary>Building ruins fade (owner): Fade, seconds until a ruin is gone.</summary>
     public sealed record RuinsData(float Fade = 120);
     /// <summary>Crews from idle workers (owner's Q3): Engineers, a Plough, the Sower. A rifle squad takes tactics squads.size.</summary>
-    public sealed record CrewsData(int Engineers = 4, int Plough = 2, int Sower = 3);
+    public sealed record CrewsData(int Engineers = 4, int Plough = 2, int Sower = 3, int Transport = 1, string[]? Priority = null); // v0.1.2 (C0): Transport: its driver (drive W3); Priority: building kinds crewed first, in order (economy W1)
     /// <summary>Ctrl+number on selected men (AA 4): the most men one Detach takes.</summary>
     public sealed record DetachData(int MostMen = 64);
     /// <summary>Dig in on arrival (item 33; builders W2): a foxhole is Foxhole metres of trench for PerFoxhole men; Most: most foxholes in the war at once; Deepen: seconds to full depth;
     /// JoinAfter: seconds a squad stays, once its foxholes are dug, before they are made one trench. After (builders W2): seconds a squad stands before it starts.
     /// JoinNear (v0.1.1, item 17): a row of foxholes whose end comes this near (m) another of our trench lines is joined to it by a short dug piece.
     /// Step (v0.1.1b, note 9; picture only): men in a trench or foxhole are drawn on a step this far (m) below its rim, so head and shoulders show.</summary>
-    public sealed record DigInData(float Foxhole = 3, int PerFoxhole = 2, int Most = 300, float Deepen = 60, float JoinAfter = 180, float After = 8, float JoinNear = 6, float Step = 1.25f);
+    public sealed record DigInData(float Foxhole = 3, int PerFoxhole = 2, int Most = 300, float Deepen = 60, float JoinAfter = 180, float After = 8, float JoinNear = 6, float Step = 1.25f,
+        float ManMetre = 38, float RingSide = 5, float JoinTurn = 30); // v0.1.2 (C0; entrench W2, B6 data keys): ManMetre: seconds a man digs a metre; RingSide: longest straight piece of a ring trench; JoinTurn: degrees an end bends to join
     /// <summary>Smart Deconstruct (item 11; place-rules W3): seconds of work for each thing taken down, and the share of its price that comes back.</summary>
     public sealed record DeconstructData(float PerThing = 4, float Share = 0.25f);
     /// <summary>Vehicle models by health (W; vehicles-wire W4): the damaged model below DamagedBelow of full health, the wreck at WreckAt and under.</summary>

@@ -398,6 +398,7 @@ public sealed partial class PlayApp : IKeysHost
     {
         DevPart? dev = null; foreach (var p in _parts) if (p is DevPart d) dev = d; var speeds = Speeds; // fps only while the developer panel is open
         var ask = _strip.Draw(ui, c.War, _time, c.Speed, speeds, _counts.AsSpan(0, Counts(c)), dev is { Open: true } ? Fps : -1, out var chosen);
+        DayDial.Draw(ui, c.War); // v0.1.2 (C0 hook): the sun and moon dial on the top bar (night W1)
         switch (ask)
         {
             case HudStrip.Ask.Pause: Pause(c); break; case HudStrip.Ask.Menu: _menu.Show(); break;

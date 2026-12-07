@@ -11,7 +11,7 @@ namespace Dirtside.Play;
 public sealed class WarMap : IPlayPart
 {
     private const float Little = 264, Edge = 10, OverStrip = 92; private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.50f, 0.48f, 0.43f, 1), Red = new(0.95f, 0.05f, 0.03f, 1), Amber = new(0.95f, 0.50f, 0.05f, 1), Blue = new(0.10f, 0.34f, 0.62f, 1), Green = new(0.28f, 0.52f, 0.16f, 1);
-    private readonly LineNow[] _lines = new LineNow[128]; private readonly Vector2[] _way = new Vector2[256]; private readonly PatchNow[] _patches = new PatchNow[512]; private int _linesN, _patchesN; private long _asked = -1000; private readonly List<(Vector2[] Way, LineNow Line)> _ways = []; private readonly Vector2[] _corners = new Vector2[4];
+    private readonly LineNow[] _lines = new LineNow[128]; private readonly Vector2[] _way = new Vector2[256]; private readonly PatchNow[] _patches = new PatchNow[Sim.PlanetMap.MostFields]; private int _linesN, _patchesN; private long _asked = -1000; private readonly List<(Vector2[] Way, LineNow Line)> _ways = []; private readonly Vector2[] _corners = new Vector2[4];
     private readonly TremorView[] _tremors = new TremorView[64]; private int _tremorsN; private static readonly Vector4 Shake = new(0.80f, 0.55f, 0.30f, 1);
     /// <summary>v0.1.1 (A6.5): the red dots our Listening Posts hear (bugs, colonies), copied with the rest.</summary>
     private readonly HeardDot[] _heard = new HeardDot[512]; private int _heardN;

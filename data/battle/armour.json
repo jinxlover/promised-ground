@@ -1,0 +1,6 @@
+{
+  "_": "Vehicle modules by kind (v0.1.2, C0; armour W4 fills it: part damage as detailed as the owner asked). Empty until then",
+  "armour": {
+    "kinds": []
+  }
+}

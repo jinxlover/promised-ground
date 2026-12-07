@@ -1,0 +1,1 @@
+v0.1.2 (C0): each track draws its own icons in tools/icons/v012/<track>.py: a module defining icons(k) (k: make_icons itself, its Pen and colours) that returns {sheet name: drawer}. make_icons.py loads every one; a name drawn twice stops it. Files starting with _ are skipped.

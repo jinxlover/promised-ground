@@ -19,8 +19,23 @@ public sealed class KeyMap
         // Build 5 (C0, item 11): the take-up tool is Deconstruct, on its own key. The rest of Build 5's keys are mouse and modifier gestures (CONTROLS.md 1d): Ctrl+number on men, Ctrl+click,
         // double left-click follows, double right-click forces, R / Shift+R turn a ghost, Shift+C while sprinting slides, the Sower's Space and held left.
         ("deconstruct", "Deconstruct", "U", "U"),
-        // v0.1.1 (owed-window): cargo trucks given back to the rules' hauling after Move or Stop.
+        // v0.1.2 (C0): every new deed, its key free in both layouts and of the build bar's letters' clashes as before (the bar's letters win while it is open). Each acts only when its
+        // track lands; until then the key does nothing. Entrench takes E only with a squad selected (entrench W2); with nothing selected E turns the view (camera.right, shared by design).
+        // "work" (Back to work) is gone with the cargo trucks' hauling. Point and Sweep (the spotlight) are panel buttons only.
+        ("entrench", "Entrench", "E", "E"), ("stance.stand", "Stand", "LeftBracket", "LeftBracket"), ("stance.crouch", "Crouch", "RightBracket", "RightBracket"), ("stance.prone", "Lie down", "Backslash", "Backslash"),
+        ("getcrate", "Get crate", "W", "Semicolon"), ("unload", "Unload", "D", "Apostrophe"), ("reverse", "Reverse", "Delete", "Delete"), ("pipette", "Same building", "Backspace", "Backspace"),
+        ("floorup", "Floor up", "PageUp", "PageUp"), ("floordown", "Floor down", "PageDown", "PageDown"), ("packup", "Pack up gun", "Insert", "Insert"), ("tow", "Tow", "End", "End"),
+        ("inventory", "Kit", "N", "N"), ("idle.labourers", "Next idle labourers", "Slash", "Slash"),
     ];
+    /// <summary>v0.1.2 (C0; rts-ui W4 reads them, PlayCamera): the camera's own deeds, moved out of hard-coding. They act only on the view, so camera.right may share E with entrench
+    /// (<see cref="SharedByDesign"/>: E entrenches with a squad selected and turns the view with nothing selected); no other two share a key, and none takes a key of <see cref="All"/> but that.</summary>
+    public static readonly (string Deed, string Says, string Classic, string Wasd)[] Camera =
+    [
+        ("camera.left", "Turn left", "Q", "Q"), ("camera.right", "Turn right", "E", "E"), ("camera.reset", "Reset view", "GraveAccent", "GraveAccent"), ("camera.look", "Look at selected", "F3", "F3"),
+        ("camera.follow", "Follow", "F4", "F4"), ("camera.spot1", "Camera spot 1", "F5", "F5"), ("camera.spot2", "Camera spot 2", "F6", "F6"), ("camera.spot3", "Camera spot 3", "F7", "F7"), ("camera.spot4", "Camera spot 4", "F8", "F8"),
+    ];
+    /// <summary>v0.1.2 (C0): pairs of deeds that share a key on purpose because they never act at the same moment.</summary>
+    public static readonly (string A, string B)[] SharedByDesign = [("entrench", "camera.right")];
     /// <summary>v0.1.1 (item 10, C0): direct control's own keys (<see cref="DirectPart.Own"/>), each a deed the player may change, with the same keys as before in both layouts. They act
     /// only while driving, so they may share a key with a deed of <see cref="All"/>; no two of them share one. Esc always leaves and is no deed; 1-9 no longer switch men. The keys track
     /// puts them on the Keys page, the direct track reads them (c.Map["direct.forward"]).</summary>
@@ -30,17 +45,18 @@ public sealed class KeyMap
         ("direct.crouch", "Crouch", "C", "C"), ("direct.prone", "Lie down", "Z", "Z"), ("direct.reload", "Reload", "R", "R"), ("direct.grenade", "Grenade", "G", "G"), ("direct.vault", "Vault", "Space", "Space"),
         ("direct.tube", "Launcher", "Q", "Q"),
     ];
-    /// <summary>Keys the game uses outside this list, which no deed may take: the camera, menu, pause, speed, saves, panels. Camera letters only in the layout that uses them.</summary>
+    /// <summary>Keys the game uses outside this list, which no deed may take: the camera, menu, pause, speed, saves, panels. Camera letters only in the layout that uses them.
+    /// v0.1.2 (C0): E and Q left this list: they are deeds now (entrench, camera.left, camera.right).</summary>
     public static IEnumerable<string> Reserved(bool wasd) => wasd
-        ? ["Escape", "Space", "F1", "F2", "F9", "F11", "F12", "Equal", "Minus", "E", "Q", "Shift", "Ctrl", "Alt", "Up", "Down", "Left", "Right", "W", "A", "S", "D"]
-        : ["Escape", "Space", "F1", "F2", "F9", "F11", "F12", "Equal", "Minus", "E", "Q", "Shift", "Ctrl", "Alt", "Up", "Down", "Left", "Right"];
+        ? ["Escape", "Space", "F1", "F2", "F9", "F11", "F12", "Equal", "Minus", "Shift", "Ctrl", "Alt", "Up", "Down", "Left", "Right", "W", "A", "S", "D"]
+        : ["Escape", "Space", "F1", "F2", "F9", "F11", "F12", "Equal", "Minus", "Shift", "Ctrl", "Alt", "Up", "Down", "Left", "Right"];
     /// <summary>Inside direct control its own keys win over every deed (CONTROLS.md): the defaults of <see cref="Direct"/> and Esc, which always leaves. Precedence: direct control first,
     /// then hide mode, the build bar, the hands, the menu. v0.1.1 (item 10): 1-9 no longer switch men.</summary>
     public static readonly string[] DirectKeys = [.. Direct.Select(d => d.Classic), "Escape"];
     /// <summary>v0.1.1 (keys W1): keys direct control keeps for itself, which none of its deeds may take: Esc leaves; pause, saving, full screen and the developer's keys still reach the game.</summary>
     public static readonly string[] DirectFixed = ["Escape", "P", "Pause", "F9", "F11", "F12"];
     /// <summary>The words for a deed in the menu, either list.</summary>
-    public static string Says(string deed) { foreach (var a in All) if (a.Deed == deed) return a.Says; foreach (var a in Direct) if (a.Deed == deed) return a.Says; return deed; }
+    public static string Says(string deed) { foreach (var a in All) if (a.Deed == deed) return a.Says; foreach (var a in Direct) if (a.Deed == deed) return a.Says; foreach (var a in Camera) if (a.Deed == deed) return a.Says; return deed; }
     public static bool IsDirect(string deed) => deed.StartsWith("direct.", StringComparison.Ordinal);
     private readonly Dictionary<string, string> _now = [];
     public bool Wasd { get; private set; }
@@ -53,6 +69,7 @@ public sealed class KeyMap
         Wasd = wasd; if (changed is not null && !ReferenceEquals(changed, Changed)) { Changed.Clear(); foreach (var (d, k) in changed) Changed[d] = k; }
         foreach (var a in All) _now[a.Deed] = Changed.TryGetValue(a.Deed, out var k) ? k : wasd ? a.Wasd : a.Classic;
         foreach (var a in Direct) _now[a.Deed] = Changed.TryGetValue(a.Deed, out var k) ? k : wasd ? a.Wasd : a.Classic;
+        foreach (var a in Camera) _now[a.Deed] = Changed.TryGetValue(a.Deed, out var k) ? k : wasd ? a.Wasd : a.Classic;
     }
     public string this[string deed] => _now[deed];
     /// <summary>Who has a key already, or null.</summary>

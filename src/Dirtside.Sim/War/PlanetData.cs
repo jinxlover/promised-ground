@@ -13,12 +13,14 @@ public sealed partial class BattleData
 
     /// <summary>How an ore field looks (picture only; Build 3). LumpsPer100m2: lumps on each 100 square metres; LumpSmall, LumpBig: their size (m); Steps: how many stages it empties in;
     /// Rim: share of the field's radius that thins out at its edge; EmptyLumps: lumps left on a field dug out.</summary>
-    public sealed record OreLookData(float LumpsPer100m2 = 1.5f, float LumpSmall = 0.3f, float LumpBig = 0.8f, int Steps = 8, float Rim = 0.25f, int EmptyLumps = 6, string RingColour = "#d8cfa8", float RingWidth = 0.6f); // v0.1.1 (A3 note 19): the faint ring round a found field (the picture only)
+    /// <summary>v0.1.2 (C0; ui-build W4, B5 critic 3): a found field's ring while an Ore Mine is in hand: brighter (colour) and wider (m).</summary>
+    public sealed record RingPlacingData(string Colour = "#fff2b8", float Width = 1.2f);
+    public sealed record OreLookData(float LumpsPer100m2 = 1.5f, float LumpSmall = 0.3f, float LumpBig = 0.8f, int Steps = 8, float Rim = 0.25f, int EmptyLumps = 6, string RingColour = "#d8cfa8", float RingWidth = 0.6f, RingPlacingData? RingPlacing = null); /* v0.1.2 (C0; ui-build W4): the ring while an Ore Mine is in hand */ // v0.1.1 (A3 note 19): the faint ring round a found field (the picture only)
 
     /// <param name="Near">The two headquarters stand at least this far apart; Far: at most.</param>
     /// <param name="Scale">Times every distance of fields and fairness: a small planet is a small copy.</param>
     /// <param name="District">The square in which each ore has its chance.</param>
-    public sealed record PlanetSize(string Name, string Shown, float Across, float Near, float Far, float Scale, float District, float RiverEvery);
+    public sealed record PlanetSize(string Name, string Shown, float Across, float Near, float Far, float Scale, float District, float RiverEvery, float Stretch = 1, int Regions = 8); // v0.1.2 (C0; maps W2, B9 2): Stretch: how much the land between the sides is stretched; Regions: kinds of country
 
     /// <summary>One thing in the ground. Coal, stone, crude and heavy ore are there already, unused: give them a <see cref="Good"/> and set "used".</summary>
     /// <param name="FromUs">Clear and Within are measured from our ship alone: the advanced things, so that nobody needs them early.</param>

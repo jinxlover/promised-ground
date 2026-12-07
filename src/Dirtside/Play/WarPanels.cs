@@ -10,7 +10,7 @@ namespace Dirtside.Play;
 public sealed class WarPanels : IPlayPart
 {
     private const float Wide = 400; private static readonly Vector4 Green = new(0.42f, 0.66f, 0.26f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1), Red = new(0.95f, 0.12f, 0.06f, 1);
-    private readonly IWar? _war; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly StoreNow[] _store = new StoreNow[16]; private readonly StockNow[] _stock = new StockNow[16]; private readonly LineNow[] _lines = new LineNow[256]; private readonly BuildingNow[] _all = new BuildingNow[1300]; private readonly KitInfo[] _kits = new KitInfo[16]; private int _kitN;
+    private readonly IWar? _war; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly StoreNow[] _store = new StoreNow[16]; private readonly StockNow[] _stock = new StockNow[16]; private readonly LineNow[] _lines = new LineNow[256]; private readonly BuildingNow[] _all = new BuildingNow[IWar.MostBuildings + 64]; private readonly KitInfo[] _kits = new KitInfo[16]; private int _kitN;
     private IReadOnlyList<MakeInfo> _makes = []; private IReadOnlyList<RecipeInfo> _recipes = []; private IReadOnlyList<BuildingInfo> _kinds = []; private long _asked = -100; private int _linesN, _allN;
     private bool _rally, _supply; private float _now; private long _treeAsked = -1;
     /// <summary>Build 4: the research tree (Play/ResearchTree.cs), opened with I and the Research buttons. It replaced the Research list.</summary>
@@ -91,7 +91,7 @@ public sealed class WarPanels : IPlayPart
         ui.Text($"Inside: {b.Inside} of {b.Room}", Ui.Bone, 14); ui.Call("bunker.leave");
         if (!ui.Button("Leave", 120)) return;
         float x = b.X - MathF.Sin(b.Yaw) * (k.HalfDeep + 5), z = b.Z - MathF.Cos(b.Yaw) * (k.HalfDeep + 5); var sent = new HashSet<int>();
-        foreach (ref readonly var m in c.Battle.Bodies) if (m.Side == Side.Humans && m.Within == b.Number && m.Where == 3 && c.Battle.GroupOf(m.Id) is >= 0 and var g && sent.Add(g)) c.Battle.Give(new Order(OrderKind.Move, g, x, z));
+        foreach (ref readonly var m in c.Battle.Bodies) if (m.Side == Side.Humans && m.Within == b.Number && WhereIs.InBuilding(m.Where) && c.Battle.GroupOf(m.Id) is >= 0 and var g && sent.Add(g)) c.Battle.Give(new Order(OrderKind.Move, g, x, z));
         c.Deeds.Did("bunker leave");
     }
 

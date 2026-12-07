@@ -159,7 +159,7 @@ public sealed partial class BattleSim
 
     private void Splash(in Flying f, float at)
     {
-        var s = _d.Spray; _h.Add(new Happening(HappeningKind.Spray, at, -1, _b[f.By].Id, Resin, f.X, f.Z, 0, default, s.Splash)); var half = _g.Half; var r = s.Splash * 2.4f;
+        var s = _d.Spray; _h.Add(new Happening(HappeningKind.Spray, at, -1, _b[f.By].Id, Resin, f.X, f.Z, 0, default, s.Splash)); ResinBurst(f.X, f.Z); /* v0.1.2 (C0 hook): spotlights blinded (defences W3) */ var half = _g.Half; var r = s.Splash * 2.4f;
         for (var cz = HashAxis(f.Z - r, half); cz <= HashAxis(f.Z + r, half); cz++)
         {
             for (var cx = HashAxis(f.X - r, half); cx <= HashAxis(f.X + r, half);) { var from = Along(cz, ref cx, HashAxis(f.X + r, half), out var to);

@@ -115,6 +115,8 @@ public sealed class PlanetMap
 
     /// <summary>The Hive keeps at most 64 places in its mind (BattleSim.War.HiveWar.cs): the colonies leave room for the Hive itself and for places it founds later.</summary>
     public const int MostColonies = 40;
+    /// <summary>v0.1.2 (C0; B9 critic): the most ore fields a planet has. The map maker stops there, and every view that copies fields (OreYard, WarBar, WarLabels, WarMap, the smoke) is sized from it.</summary>
+    public const int MostFields = 2048;
 
     private static Vector3[] Regions(ref Dice dice, float half)
     {
@@ -178,7 +180,7 @@ public sealed class PlanetMap
             foreach (var g in land.Ridges) for (var i = 0; i < g.Points.Length; i += 2) if (Vector2.DistanceSquared(g.Points[i], p) < 380 * 380) return false; // the passes stay open
             float lo = 1e9f, hi = -1e9f; for (var i = 0; i < 7; i++) { var a = i * 1.0472f; var q = i == 6 ? p : p + r * 0.8f * new Vector2(MathF.Cos(a), MathF.Sin(a)); var h = land.Height(q.X, q.Y); lo = MathF.Min(lo, h); hi = MathF.Max(hi, h); } return hi - lo < steep * 1.6f * r;
         }
-        bool Put(int ore, Vector2 p, float amount, bool start, float gap, float steep) { var r = Radius(amount); if (!Free(p, r, gap, steep)) return false; fields.Add(new OreField(ore, d.Ores[ore].Good, p.X, p.Y, r, (int)amount, start)); return true; }
+        bool Put(int ore, Vector2 p, float amount, bool start, float gap, float steep) { if (fields.Count >= MostFields) return false; var r = Radius(amount); if (!Free(p, r, gap, steep)) return false; fields.Add(new OreField(ore, d.Ores[ore].Good, p.X, p.Y, r, (int)amount, start)); return true; }
         // Beside each headquarters the same, so that the first mines and works stand as the rules expect: ore to both sides, what isn't needed at once further off.
         foreach (var (home, way) in (ReadOnlySpan<(Vector2, int)>)[(land.Ship, -1), (land.Hive, 1)])
         {

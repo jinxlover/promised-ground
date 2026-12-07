@@ -19,7 +19,7 @@ public sealed class WarLabels : IPlayPart
     private const float Near = 420, Far = 950, SignsFrom = 300; private const int PatchBase = 1 << 24;
     private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.55f, 0.53f, 0.48f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1), Green = new(0.42f, 0.66f, 0.26f, 1), Red = new(0.95f, 0.12f, 0.06f, 1);
     private static readonly IComparer<(float Far, int At, Vector2 Where)> Nearest = Comparer<(float Far, int At, Vector2 Where)>.Create(static (x, y) => x.Far.CompareTo(y.Far));
-    private readonly Dictionary<int, Words> _words = []; private readonly StoreNow[] _store = new StoreNow[16]; private readonly PatchNow[] _patches = new PatchNow[512]; private int _patchesN; private readonly List<(float Far, int At, Vector2 Where)> _seen = []; private readonly List<LabelLine> _lines = [];
+    private readonly Dictionary<int, Words> _words = []; private readonly StoreNow[] _store = new StoreNow[16]; private readonly PatchNow[] _patches = new PatchNow[Sim.PlanetMap.MostFields]; private int _patchesN; private readonly List<(float Far, int At, Vector2 Where)> _seen = []; private readonly List<LabelLine> _lines = [];
     private readonly HoverRest _hover = new(InterfaceData.Now.Hover); private readonly float _nearLabel = InterfaceData.Now.Hover.NearLabel; private readonly Dictionary<int, string> _patchKeys = [];
     private Vector2 _mouse; private Vector2? _ground; private bool _alt; private float _dt; private int _patchSaid = -1; private long _patchSaidAt = -1000; private string _patchWords = "";
 

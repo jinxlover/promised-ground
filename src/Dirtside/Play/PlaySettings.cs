@@ -40,7 +40,7 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
     }
 
     /// <summary>v0.1.1: the three Keys-page options and the "Last alarm" deed are gone; a key file that still has them loads without them.</summary>
-    public static readonly string[] Gone = ["option.hold", "option.drag", "option.hints", "alarm"];
+    public static readonly string[] Gone = ["option.hold", "option.drag", "option.hints", "alarm", "work"]; // v0.1.2 (C0): "work" (Back to work) is gone with the trucks' hauling
     private static Dictionary<string, string>? Dropped(Dictionary<string, string>? keys) { if (keys is null) return null; var kept = new Dictionary<string, string>(keys); foreach (var k in Gone) kept.Remove(k); return kept; }
 
     public void Save(string path)

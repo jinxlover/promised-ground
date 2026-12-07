@@ -21,7 +21,7 @@ public sealed partial class BattleSim
         };
     }
     /// <summary>v0.1.1 (A2): what an ammo crate holds of each kind (war.json supply.crateRounds, crateShells, crateRockets).</summary>
-    private int CrateRoom(Good g) { var su = _d.Supply; return Math.Max(0, g switch { Good.Cartridges => su.CrateRounds, Good.Shells => su.CrateShells, Good.Rockets => su.CrateRockets, _ => 0 }); }
+    private int CrateRoom(Good g) { var su = _d.Supply; return Math.Max(0, g switch { Good.Cartridges => su.CrateCartridges, Good.Shells => su.CrateShells, Good.Rockets => su.CrateRockets, _ => 0 }); }
     /// <summary>v0.1.1 (A2, the owner): the most shells stacked by one gun (supply.gunStack, 10). A number research may raise later ("supply.gunStack").</summary>
     private int GunStack() => Math.Max(0, (int)(_d.Supply.GunStack * Raised("supply.gunStack")));
     private static bool Ammo(Good g) => g is Good.Cartridges or Good.Shells or Good.Rockets;

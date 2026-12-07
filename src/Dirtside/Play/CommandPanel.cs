@@ -12,7 +12,8 @@ public sealed partial class Commands
 {
     /// <summary>What the panel stands for, by what is in hand (several kinds: the first of these).</summary>
     /// <summary>v0.1.1 (A3.3): every unit kind its own panel. Tank: the battle tank (the Ox); GunTank: the howitzer tank. Truck: the transport (owed-window; v0.1.2 the CX-12 Troop Transport).</summary>
-    public enum PanelKind { None, Engineers, Plough, Workers, Squad, Sower, Tank, GunTank, Guns, /* v0.1.1 (owed-window): cargo trucks */ Truck }
+    public enum PanelKind { None, Engineers, Plough, Workers, Squad, Sower, Tank, GunTank, Guns, /* v0.1.1 (owed-window): cargo trucks; v0.1.2 the CX-12 Troop Transport */ Truck,
+        /* v0.1.2 (C0; defences W3 selects it): a spotlight */ Spotlight }
 
     private static readonly (string Deed, string Says)[] Buttons = [("move", "Move"), ("attack", "Attack"), ("stop", "Stop"), ("hold", "Hold"), ("holdfire", "Hold fire"), ("patrol", "Patrol"), ("back", "Fall back")];
     private static readonly (string Name, string Says, Formation? Shape, string Deed, string Icon)[] Rows = [("auto", "Auto", null, "", "formation.auto"), ("line", "Line", Formation.Line, "line", "formation.line"), ("loose", "Loose", Formation.Loose, "loose", "formation.loose"), ("column", "Column", Formation.Column, "column", "formation.column"), ("ring", "Ring", Formation.Ring, "ring", "formation.ring")];
@@ -25,20 +26,27 @@ public sealed partial class Commands
         CBuildIt = new("order.build", "Build", "build"), CTrench = new("order.trench", "Trench", "build"), CFire = new("order.firemission", "Fire mission", "artillery"), CBack = new("order.back", "Fall back", "back"),
         CHoldFire = new("order.holdfire", "Hold fire", "holdfire"), CPatrol = new("order.patrol", "Patrol", "patrol"), CJoin = new("order.join", "Join", "join"), CSplit = new("order.part", "Split", "part"),
         CAide = new("order.commander", "Commander", ""), CUndo = new("order.deconstruct", "Deconstruct", "deconstruct"), CShells = new("order.fire", "Fire", "artillery");
+    // v0.1.2 (C0): each sends its contract order (Orders.cs); the rules refuse it silently until the track named lands. Key "-": none (a panel button only).
+    private static readonly Cell CEntrench = new("order.entrench", "Entrench", "entrench"), CStand = new("order.stand", "Stand", "stance.stand"), CCrouch = new("order.crouch", "Crouch", "stance.crouch"),
+        CProne = new("order.prone", "Lie down", "stance.prone"), CGetCrate = new("order.getcrate", "Get crate", "getcrate"), CUnload = new("order.unload", "Unload", "unload"),
+        CTakeAmmo = new("crate.takes.ammo", "Ammo", "-"), CTakeShells = new("crate.takes.shells", "Shells", "-"), CTakeRockets = new("crate.takes.rockets", "Rockets", "-"),
+        CReverse = new("order.reverse", "Reverse", "reverse"), CFace = new("order.face", "Face", "-"), CPackUp = new("order.packup", "Pack up", "packup"), CSetUp = new("order.setup", "Set up", "-"),
+        CTow = new("order.tow", "Tow", "tow"), CPoint = new("order.point", "Point", "-"), CSweep = new("order.sweep", "Sweep", "-");
 
-    /// <summary>A3.3 (the owner: every unit kind its own panel, listing what it can do): the buttons of each kind, in order, four to a row (docs/CONTRACTS.md, the command panel table).
-    /// The rifle squad also has the formation row.</summary>
+    /// <summary>A3.3 (the owner: every unit kind its own panel, listing what it can do): the buttons of each kind, in order, three to a row (docs/CONTRACTS.md, the command panel table).
+    /// The rifle squad also has the formation row. v0.1.2 (C0): the rows laid out once for every track (crates, entrench, drive, artillery, defences); each track wires its own.</summary>
     private static Cell[] RowOf(PanelKind kind) => kind switch
     {
-        PanelKind.Squad => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CTrench, CBuildIt, CJoin, CSplit, CAide],
-        PanelKind.Engineers => [CMove, CAttack, CStop, CHoldIt, CBuildIt, CUndo],
-        PanelKind.Plough => [CMove, CStop, CHoldIt, CBuildIt, CUndo],
+        PanelKind.Squad => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CTrench, CBuildIt, CJoin, CSplit, CAide, CEntrench, CStand, CCrouch, CProne, CGetCrate, CTakeAmmo, CTakeShells, CTakeRockets, CUnload],
+        PanelKind.Engineers => [CMove, CAttack, CStop, CHoldIt, CBuildIt, CUndo, CEntrench],
+        PanelKind.Plough => [CMove, CStop, CHoldIt, CBuildIt, CUndo, CReverse],
         PanelKind.Workers => [CBuildIt, CUndo], // workers aren't a group that walks where it is sent: they go where the work is (the table's Move and Stop corrected to what the rules take)
-        PanelKind.Sower => [CMove, CStop, CHoldIt, CFire, CHoldFire],
-        PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire],
-        PanelKind.GunTank => [CMove, CStop, CHoldIt, CShells, CHoldFire],
-        PanelKind.Guns => [CShells, CStop, CHoldFire],
-        PanelKind.Truck => [CMove, CStop],
+        PanelKind.Sower => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CFire],
+        PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse],
+        PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CShells],
+        PanelKind.Guns => [CShells, CStop, CHoldFire, CPackUp, CSetUp],
+        PanelKind.Truck => [CMove, CStop, CUnload, CReverse],
+        PanelKind.Spotlight => [CPoint, CSweep],
         _ => [],
     };
     private static readonly Cell[][] Rows_ = Enum.GetValues<PanelKind>().Select(RowOf).ToArray();
@@ -172,17 +180,34 @@ public sealed partial class Commands
             case "order.commander": if (Loose(c)) _aideOpen = !_aideOpen; break;
             case "order.build": if (Loose(c)) c.PanelAsks = "build"; break; case "order.trench": if (Loose(c)) c.PanelAsks = "trench"; break; case "order.deconstruct": c.PanelAsks = "deconstruct"; break;
             case "order.firemission": FireMission(c); break;
+            // v0.1.2 (C0): the contract orders; the track named makes the rules (until then they are refused silently) and may change how each button asks.
+            case "order.entrench": GiveChosen(c, OrderKind.Entrench, 0, "order entrench"); break;
+            case "order.stand": GiveChosen(c, OrderKind.Stance, 0, "order stand"); break; case "order.crouch": GiveChosen(c, OrderKind.Stance, 1, "order crouch"); break; case "order.prone": GiveChosen(c, OrderKind.Stance, 2, "order prone"); break;
+            case "order.getcrate": Arm(c, OrderKind.Fetch, "order getcrate"); break; case "order.reverse": Arm(c, OrderKind.Reverse, "order reverse"); break; case "order.point": Arm(c, OrderKind.Point, "order point"); break;
+            case "order.unload": if (_kind == PanelKind.Truck) GiveChosen(c, OrderKind.Unload, 0, "order unload"); else Arm(c, OrderKind.Unload, "order unload"); break; // one deed, two meanings: everyone out of a transport; a crate set down
+            case "crate.takes.ammo": _takes ^= 1; GiveChosen(c, OrderKind.Takes, _takes, "crate takes"); break; case "crate.takes.shells": _takes ^= 2; GiveChosen(c, OrderKind.Takes, _takes, "crate takes"); break;
+            case "crate.takes.rockets": _takes ^= 4; GiveChosen(c, OrderKind.Takes, _takes, "crate takes"); break;
+            case "order.face": _faceMode = true; _saidUntil = 0; c.Deeds.Did("order face"); break;
+            case "order.packup": GiveChosen(c, OrderKind.PackUp, 0, "order packup"); break; case "order.setup": GiveChosen(c, OrderKind.SetUp, 0, "order setup"); break;
+            case "order.tow": Arm(c, OrderKind.Tow, "order tow"); break; case "order.sweep": GiveChosen(c, OrderKind.Sweep, 0, "order sweep"); break;
         }
     }
+    /// <summary>v0.1.2 (C0): the crate kinds a squad's Get crate takes (a bit each: 1 laser cartridges, 2 shells, 4 rockets); crates W2 shows them lit.</summary>
+    private int _takes = 7;
+    /// <summary>v0.1.2 (C0): a contract order to every chosen group, at once (What as given).</summary>
+    private void GiveChosen(PlayContext c, OrderKind kind, int what, string deed) { for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) Give(c, new Order(kind, _g[i].Number, What: what)); c.Deeds.Did(deed); }
+    /// <summary>v0.1.2 (C0): a contract order that wants a place: the next click gives it (as Move does).</summary>
+    private void Arm(PlayContext c, OrderKind kind, string deed) { _hand = Hand.Move; _armedKind = kind; _then = false; _saidUntil = 0; c.Deeds.Did(deed); }
 
     /// <summary>Each grid button's key, small in its top right corner.</summary>
     private void Corners(PlayContext c, IUi ui, Ui u)
     {
-        if (_now - _keysAt > 1) { _keysAt = _now; for (var k = 0; k < Cells.Length; k++) _keys[k] = Cells[k].Key == "" ? "Ctrl+U" : KeyMap.Shown(c.Map[Cells[k].Key]); } // the keys can be changed in the menu
+        if (_now - _keysAt > 1) { _keysAt = _now; for (var k = 0; k < Cells.Length; k++) _keys[k] = Cells[k].Key == "" ? "Ctrl+U" : Cells[k].Key == "-" ? "" : KeyMap.Shown(c.Map[Cells[k].Key]); } // the keys can be changed in the menu; "-": a panel button only
         for (var k = 0; k < Cells.Length; k++) { if (!u.Where(Cells[k].Name, out var p)) continue; var key = _keys[k]; ui.TextAt(p.At + new Vector2(p.Size.X - key.Length * 6.2f - 3, -1), key, Ui.Dim, 11); }
     }
 
-    private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells]; private readonly string[] _keys = new string[16];
+    private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells,
+        CEntrench, CStand, CCrouch, CProne, CGetCrate, CUnload, CTakeAmmo, CTakeShells, CTakeRockets, CReverse, CFace, CPackUp, CSetUp, CTow, CPoint, CSweep]; private readonly string[] _keys = new string[32];
 
     /// <summary>Guns told Hold fire: they finish what they were told and start no shoot by themselves (the rules' Hold for guns, BattleSim.Fires.cs).</summary>
     private void GunsHold(PlayContext c) { var n = 0; for (var i = 0; i < _n; i++) if (Guns(_g[i]) && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Hold, _g[i].Number)); n++; } if (n > 0) { Say("Hold fire"); c.Deeds.Did("order holdfire"); } } private float _keysAt = -9;

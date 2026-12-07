@@ -27,7 +27,7 @@ public sealed partial class BattleSim
     /// <summary>Waiting to be carried in: asleep from gas, or bandaged with a heavy wound; outside, not riding, not already carried by a bug.</summary>
     private static bool WaitsForMedic(in Body b) => b.Side == Side.Humans && b.Alive && !b.Gone && b.Within < 0 && !b.Riding && (b.Asleep || b.Down && b.Stable && b.Heavy);
     /// <summary>Lying in a hospital's bed.</summary>
-    private bool InWard(in Body b) => b.Within >= 0 && b.Where == 3 && _w is not null && Find(b.Within) is { } s && KindOf(s).Does == Purpose.Hospital;
+    private bool InWard(in Body b) => b.Within >= 0 && InBuilding(b) && _w is not null && Find(b.Within) is { } s && KindOf(s).Does == Purpose.Hospital;
 
     /// <summary>A medic in a war, before his ordinary duty (from Man). Writes only himself. False: he does as ordinary.</summary>
     private bool MedicDuty(int i, ref Body b, Squad q)

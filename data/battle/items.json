@@ -1,0 +1,149 @@
+{
+  "_": "What men carry (v0.1.2, C0; sergeant W5, B18 3.2; no weapons as items, no rations, no weight). list: each item, the most in one slot and the weapon it fits; inventory: pack slots, the reach (m) for giving and taking, seconds to hand a thing over; ground: the most things lying at once; loadouts: what each job lands with, item:count",
+  "items": {
+    "list": [
+      {
+        "name": "cartridges_rifle",
+        "shown": "Laser cartridges",
+        "kind": "ammo",
+        "most": 8,
+        "fits": "rifle"
+      },
+      {
+        "name": "cartridges_gun",
+        "shown": "Laser cartridges",
+        "kind": "ammo",
+        "most": 4,
+        "fits": "gun"
+      },
+      {
+        "name": "cartridges_marksman",
+        "shown": "Laser cartridges",
+        "kind": "ammo",
+        "most": 8,
+        "fits": "marksman"
+      },
+      {
+        "name": "cartridges_short",
+        "shown": "Laser cartridges",
+        "kind": "ammo",
+        "most": 8,
+        "fits": "shortgun"
+      },
+      {
+        "name": "cartridges_pistol",
+        "shown": "Laser cartridges",
+        "kind": "ammo",
+        "most": 8,
+        "fits": "pistol"
+      },
+      {
+        "name": "fuel_tank",
+        "shown": "Fuel tank",
+        "kind": "ammo",
+        "most": 2,
+        "fits": "flamer"
+      },
+      {
+        "name": "rocket",
+        "shown": "Rocket",
+        "kind": "ammo",
+        "most": 2,
+        "fits": "launcher"
+      },
+      {
+        "name": "grenade",
+        "shown": "Grenade",
+        "kind": "throw",
+        "most": 4
+      },
+      {
+        "name": "smoke_tin",
+        "shown": "Smoke tin",
+        "kind": "throw",
+        "most": 4
+      },
+      {
+        "name": "charge",
+        "shown": "Charge",
+        "kind": "throw",
+        "most": 2
+      },
+      {
+        "name": "med_kit",
+        "shown": "Med kit",
+        "kind": "med",
+        "most": 6
+      },
+      {
+        "name": "shovel",
+        "shown": "Entrenching tool",
+        "kind": "tool",
+        "most": 1
+      },
+      {
+        "name": "tools",
+        "shown": "Engineer's tools",
+        "kind": "tool",
+        "most": 1
+      }
+    ],
+    "inventory": {
+      "slots": 8,
+      "reach": 2,
+      "handSeconds": 1.5
+    },
+    "ground": {
+      "most": 2048
+    },
+    "loadouts": [
+      {
+        "name": "rifleman",
+        "take": [
+          "cartridges_rifle:8",
+          "grenade:2",
+          "med_kit:1",
+          "shovel:1"
+        ]
+      },
+      {
+        "name": "gunner",
+        "take": [
+          "cartridges_gun:4",
+          "med_kit:1"
+        ]
+      },
+      {
+        "name": "sergeant",
+        "take": [
+          "cartridges_rifle:6",
+          "grenade:2",
+          "med_kit:1",
+          "smoke_tin:1"
+        ]
+      },
+      {
+        "name": "medic",
+        "take": [
+          "cartridges_rifle:4",
+          "med_kit:6"
+        ]
+      },
+      {
+        "name": "engineer",
+        "take": [
+          "cartridges_rifle:6",
+          "tools:1",
+          "shovel:1"
+        ]
+      },
+      {
+        "name": "launcher",
+        "take": [
+          "cartridges_rifle:4",
+          "rocket:2"
+        ]
+      }
+    ]
+  }
+}

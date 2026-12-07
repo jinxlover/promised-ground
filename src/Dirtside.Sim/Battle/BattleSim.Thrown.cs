@@ -37,7 +37,7 @@ public sealed partial class BattleSim
     {
         if (!_blasting) return; ref var b = ref _b[i]; var th = _d.Thrown;
         if (b.Side == Side.Humans && torn > 0.8f) Limbs(ref b, 1 + b.Dice.Below(3), push, at);
-        if (b.Riding || b.Within >= 0 || b.Where is 3 or 4 || b.Carrier >= 0 || b.Gone || _d.Kinds[b.Kind].Radius > th.Heaviest) return;
+        if (b.Riding || b.Within >= 0 || InBuilding(b) || b.Where == 4 || b.Carrier >= 0 || b.Gone || _d.Kinds[b.Kind].Radius > th.Heaviest) return;
         var strength = push.Length(); if (strength >= th.Least) Launch(i, push, strength);
     }
 

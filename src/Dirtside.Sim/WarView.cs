@@ -59,6 +59,18 @@ public enum Purpose : byte
     Crate,
     /// <summary>The advanced furnace (steel W2; v0.1.2 coal-fired, crewed by labourers): smelts iron and a little coal into steel (works.json advancedFurnace).</summary>
     AdvancedFurnace,
+
+    // ---- v0.1.2 (C0). Until the tracks named fill them in, each is a plain building.
+    /// <summary>economy W1: goods set down on the ground (a dropped load, a crate that couldn't stand); never built by hand. Labourers carry it away.</summary>
+    Pile,
+    /// <summary>economy W1: a home; its row says how many it beds (Home, Bunkhouse and Block are rows of it). Beds raise the population cap.</summary>
+    Home,
+    /// <summary>defences W3: a spotlight. It shines by itself from dusk to dawn.</summary>
+    Light,
+    /// <summary>defences W3: barbed wire along a drawn line; tank traps along a drawn line.</summary>
+    Wire, Traps,
+    /// <summary>rooms W4: the bugs' storeyed Warren (living and ruin kinds are rows of it).</summary>
+    Warren,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
@@ -121,9 +133,13 @@ public readonly record struct MakeInfo(int Number, string Name, string Shown, st
 /// RallyOn: the building (Number) those made here go to, or -1: the ground at RallyX, RallyZ. Teams: Engineer teams working on it. Gain: how fast it grows now, of its whole a second. Inside: men in it, of Room.
 /// Build 5 (C0): Flooded: a dug work whose floor is under war.json liquid.flooded of blood or juice (liquid-sim W2). LastSeen: a bug building as our side last saw it, not as it stands (fog W2).
 /// Dug: a bit for each piece of a line (builders.lineStep metres; foxholes one piece each), set when that piece is dug, in any order (builders W2; 0: read Built as before). Waiting: an ordered
-/// ghost not yet paid, waiting for goods (ghosts W3). Doomed: marked for Deconstruct, workers will take it down (place-rules W3).</summary>
+/// ghost not yet paid, waiting for goods (ghosts W3). Doomed: marked for Deconstruct, workers will take it down (place-rules W3).
+/// v0.1.2 (C0), each filled by the track named: Takes: the kinds of ammo a crate takes in, a bit each (crates W2). Pair: a bug hole's other end, by Number, -1 none (bugs W1). Beds: what a home
+/// adds to the population cap (economy W1). Enough: a works stood down, holding enough (economy W1). Secured: the squad that secured it, -1 none; RoomsCleared, RoomsAll, Floors: a Warren's or
+/// building's rooms cleared, its rooms and floors; EggsGone: a bit for each egg chamber destroyed; Flag: a flag hangs from it (rooms W4). Cut: drawn cut away now (cutaway W3).</summary>
 public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true, float Long = 0,
-    int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0, bool Flooded = false, bool LastSeen = false, ulong Dug = 0, bool Waiting = false, bool Doomed = false, Good Short = Good.None, HoleClosed Closed = HoleClosed.Open); // Build 5 (gaps): Short: what a Waiting ghost is short of now (None: the goods are there; it waits for builders). Closed (owed-rules review): how a bug hole closed, as PlaceView.Closed
+    int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0, bool Flooded = false, bool LastSeen = false, ulong Dug = 0, bool Waiting = false, bool Doomed = false, Good Short = Good.None, HoleClosed Closed = HoleClosed.Open,
+    byte Takes = 7, int Pair = -1, int Beds = 0, bool Enough = false, int Secured = -1, int RoomsCleared = 0, int RoomsAll = 0, int Floors = 0, bool Cut = false, uint EggsGone = 0, bool Flag = false); /* v0.1.2 (C0): see BuildingNow's summary */ // Build 5 (gaps): Short: what a Waiting ghost is short of now (None: the goods are there; it waits for builders). Closed (owed-rules review): how a bug hole closed, as PlaceView.Closed
 
 /// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.</summary>
 public readonly record struct StoreNow(Good Good, int Has, int Coming, int Most);
@@ -164,7 +180,8 @@ public readonly record struct WarNow(int Ours, float OursHealth, int Theirs, flo
     float GuessX = 0, float GuessZ = 0, float GuessR = 0, bool HiveFound = false, int AideMode = 0, int AideState = 0, string AideWhy = "", int Heard = 0, // v0.1.1: Heard: red dots the Listening Posts hear now (CopyHeard)
     int Population = 0, int PopulationCap = 0, int Carrying = 0); // v0.1.2 (C0): economy W1
 
-/// <summary>v0.1.1 (A6.5, opening W1): one red dot on the small map that a standing Listening Post of ours hears: bugs (Kind 0, one per group) or a colony (Kind 1, larger). Nothing without a post.</summary>
+/// <summary>v0.1.1 (A6.5, opening W1): one red dot on the small map that a standing Listening Post of ours hears: bugs (Kind 0, one per group) or a colony (Kind 1, larger). Nothing without a post.
+/// v0.1.2 (C0; bugs W1): Kind 2, a running Psybug messenger.</summary>
 public readonly record struct HeardDot(float X, float Z, byte Kind);
 
 /// <summary>Build 5 (C0; commander W4): what a line of the commander's defence in depth is for.</summary>
@@ -196,6 +213,10 @@ public readonly record struct KitInfo(int Number, string Name, string Shown, str
 /// <summary>A battle that is part of a war: headquarters, digging, making, carrying, building. Called between steps, from one thread. All Copy calls fill what fits and return how many.</summary>
 public interface IWar : ICommanded
 {
+    /// <summary>v0.1.2 (C0; B9 critic): the most buildings a war holds, both sides, ruins included: 1200 + 4 x hive.json colonies.most (100) + stacks.json most (768). Every array of
+    /// buildings, in the rules and the picture, is sized from it (with a little room over). A data file asking for more colonies or stacks than this allows is clamped by its track.</summary>
+    const int MostBuildings = 1200 + 4 * 100 + 768;
+
     /// <summary>False: a plain battle. Then everything here is empty.</summary>
     bool AtWar { get; }
     WarNow War { get; }
@@ -283,7 +304,47 @@ public interface IWar : ICommanded
     DeconstructGuess GuessDeconstruct(float x, float z, float toX, float toZ, Span<Vector2> at) => default;
     /// <summary>Item 11: everything of ours marked for Deconstruct (buildings, bug holes, wrecks): X, Z and a size in metres, for the red marks.</summary>
     int CopyDoomed(Span<Vector3> into) => 0;
+
+    // ---- v0.1.2 (C0). Defaults change nothing; the track named answers each (report lines in docs/reports/v012-contracts.md).
+    /// <summary>night W1: how dark it is this tick, 0 day .. 1 full night (<see cref="Battle.DayTime"/>). 0 outside a war or with no night.</summary>
+    float Night => 0;
+    /// <summary>night W1: the hour (0..24) and the sun's height (degrees, below 0 under the horizon) at a tick, for the dial on the top bar.</summary>
+    (float Hour, float SunHeight) DayAt(double tick) => (12, 90);
+    /// <summary>entrench W2: whether the group of an Entrench order could dig in where it stands now, and why not (the same kind of question as <see cref="CanBuild"/>).</summary>
+    (bool Can, string Why) CanEntrench(in Order entrench) => (false, "");
+    /// <summary>crates W2: crates being carried now (to draw them in the men's hands).</summary>
+    int CopyLifts(Span<LiftNow> into) => 0;
+    /// <summary>defences W3: our spotlights and their pools of light.</summary>
+    int CopyLights(Span<LightView> into) => 0;
+    /// <summary>defences, rooms: pieces that belong to a building (wire, traps, a Warren's floors and doors) with their own state.</summary>
+    int CopyPieces(Span<PieceView> into) => 0;
+    /// <summary>sergeant W5: things lying on the ground that men can pick up.</summary>
+    int CopyGround(Span<GroundView> into) => 0;
+    /// <summary>sergeant W5: one man's kit (body Id); and what a container holds (a crate, a depot, a dead man: its Number or body Id).</summary>
+    int CopyKit(int body, Span<KitSlot> into) => 0;
+    int CopyKitOf(int container, Span<KitSlot> into) => 0;
+    /// <summary>armour W4, drive W3: our vehicles' parts and crews.</summary>
+    int CopyVehicles(Span<VehicleNow> into) => 0;
+    /// <summary>bugs W1 (rts-ui draws it): a bug under the mouse, as far as our side may know it.</summary>
+    BugInfo InspectBug(int body) => default;
 }
+
+// ---- v0.1.2 views (C0). Each is answered by the track that owns it; until then the Copy calls return nothing.
+
+/// <summary>crates W2: a crate carried by a team: where it is (X, Y up, Z), its facing, how far it is lifted (0 on the ground .. 1 carried), and the four men's body Ids (-1 none).</summary>
+public readonly record struct LiftNow(float X, float Y, float Z, float Yaw, float Up, int Man0 = -1, int Man1 = -1, int Man2 = -1, int Man3 = -1);
+/// <summary>defences W3: a spotlight: its number, where it stands, how high its lamp is, the middle and radius of its pool on the ground, whether it shines, whether resin blinded it, and its shutters (0..1 shut).</summary>
+public readonly record struct LightView(int Number, float X, float Z, float Height, float PoolX, float PoolZ, float Radius, bool On, bool Blinded, float Shutters);
+/// <summary>defences W3, rooms W4: one piece of a building (a length of wire, a trap, a floor, a door): the building's Number, what kind of piece, where, its facing, and its state (0 whole .. 255 gone).</summary>
+public readonly record struct PieceView(int Building, byte Kind, float X, float Z, float Yaw, byte State);
+/// <summary>sergeant W5: one slot of a kit: what item (data/battle/items.json, by number; 0 empty) and how many.</summary>
+public readonly record struct KitSlot(ushort Item, ushort Count);
+/// <summary>sergeant W5: things lying on the ground: where, what item, how many.</summary>
+public readonly record struct GroundView(float X, float Z, ushort Item, ushort Count);
+/// <summary>armour W4, drive W3: one vehicle of ours: its body Id, a bit for each module that works (data/battle/armour.json), its crew able and full, and whether it is backing up.</summary>
+public readonly record struct VehicleNow(int Body, uint Modules, int CrewAble, int CrewFull, bool Reversing);
+/// <summary>bugs W1: what our side may know of one bug: its body kind, its health share (0..1), and what it is doing (a code the hover turns into words).</summary>
+public readonly record struct BugInfo(int Kind, float Health, byte Doing);
 
 /// <summary>Build 5 (item 11): what a Deconstruct drag would do. Count: how many things; What: what they are, as a player reads it ("belts", "things", a building's name);
 /// Unmark: the drag started on something already marked, so it takes the marks off instead.</summary>

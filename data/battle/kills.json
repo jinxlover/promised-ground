@@ -1,0 +1,221 @@
+{
+  "_": "Kill moves (v0.1.2, C0; kills W3, B7 2.4). most: at once; share: of kills done by a move; mostThrow: top speed of a throw (m/s); furrowMost: men one charge takes; tugReach: m. Each move: its bug, the victim's place, weight, busy seconds after it, length (written by the bake tool from the clips), saveWindow: seconds after the grab in which killing the bug saves the man. knock: seconds a man knocked down lies; by bug: chance, speed and angle",
+  "kills": {
+    "most": 256,
+    "share": 1.0,
+    "mostThrow": 14,
+    "furrowMost": 4,
+    "tugReach": 2.0,
+    "moves": [
+      {
+        "name": "blade_shears",
+        "bug": "bug_hurrier",
+        "victim": "stand",
+        "weight": 1,
+        "busy": 1.2,
+        "length": 1.2,
+        "saveWindow": 0.6
+      },
+      {
+        "name": "blade_lip",
+        "bug": "bug_hurrier",
+        "victim": "trench",
+        "weight": 1,
+        "busy": 1.5,
+        "length": 1.5,
+        "saveWindow": 0.75
+      },
+      {
+        "name": "blade_tug",
+        "bug": "bug_hurrier",
+        "victim": "any",
+        "weight": 1,
+        "busy": 1.6,
+        "length": 1.6,
+        "saveWindow": 0.8
+      },
+      {
+        "name": "blade_pin",
+        "bug": "bug_hurrier",
+        "victim": "lying",
+        "weight": 1,
+        "busy": 1.2,
+        "length": 1.2,
+        "saveWindow": 0.6
+      },
+      {
+        "name": "shield_throw",
+        "bug": "bug_shoveller",
+        "victim": "stand",
+        "weight": 1,
+        "busy": 1.6,
+        "length": 1.6,
+        "saveWindow": 0.8
+      },
+      {
+        "name": "shield_rim",
+        "bug": "bug_shoveller",
+        "victim": "lying",
+        "weight": 1,
+        "busy": 1.8,
+        "length": 1.8,
+        "saveWindow": 0.9
+      },
+      {
+        "name": "shield_dig",
+        "bug": "bug_shoveller",
+        "victim": "trench",
+        "weight": 1,
+        "busy": 1.6,
+        "length": 1.6,
+        "saveWindow": 0.8
+      },
+      {
+        "name": "tunnel_furrow",
+        "bug": "bug_bier",
+        "victim": "stand",
+        "weight": 1,
+        "busy": 2.0,
+        "length": 2.0,
+        "saveWindow": 1.0
+      },
+      {
+        "name": "tunnel_tear",
+        "bug": "bug_bier",
+        "victim": "stand",
+        "weight": 1,
+        "busy": 2.2,
+        "length": 2.2,
+        "saveWindow": 1.1
+      },
+      {
+        "name": "tunnel_stamp",
+        "bug": "bug_bier",
+        "victim": "lying",
+        "weight": 1,
+        "busy": 2.0,
+        "length": 2.0,
+        "saveWindow": 1.0
+      },
+      {
+        "name": "tunnel_shake",
+        "bug": "bug_bier",
+        "victim": "trench",
+        "weight": 1,
+        "busy": 2.6,
+        "length": 2.6,
+        "saveWindow": 1.3
+      },
+      {
+        "name": "psy_snatch",
+        "bug": "bug_beadle",
+        "victim": "stand",
+        "weight": 1,
+        "busy": 1.8,
+        "length": 1.8,
+        "saveWindow": 0.9
+      },
+      {
+        "name": "psy_spread",
+        "bug": "bug_beadle",
+        "victim": "stand",
+        "weight": 1,
+        "busy": 1.8,
+        "length": 1.8,
+        "saveWindow": 0.9
+      },
+      {
+        "name": "psy_hold",
+        "bug": "bug_beadle",
+        "victim": "lying",
+        "weight": 1,
+        "busy": 1.2,
+        "length": 1.2,
+        "saveWindow": 0.6
+      },
+      {
+        "name": "glue_pull",
+        "bug": "bug_censer",
+        "victim": "stand",
+        "weight": 1,
+        "busy": 1.6,
+        "length": 1.6,
+        "saveWindow": 0.8
+      },
+      {
+        "name": "glue_seal",
+        "bug": "bug_censer",
+        "victim": "any",
+        "weight": 1,
+        "busy": 0.8,
+        "length": 0.8,
+        "saveWindow": 0.4
+      },
+      {
+        "name": "glue_twist",
+        "bug": "bug_censer",
+        "victim": "lying",
+        "weight": 1,
+        "busy": 2.0,
+        "length": 2.0,
+        "saveWindow": 1.0
+      },
+      {
+        "name": "flame_embrace",
+        "bug": "bug_taper",
+        "victim": "stand",
+        "weight": 1,
+        "busy": 1.4,
+        "length": 1.4,
+        "saveWindow": 0.7
+      },
+      {
+        "name": "mason_swat",
+        "bug": "bug_mason",
+        "victim": "stand",
+        "weight": 1,
+        "busy": 1.2,
+        "length": 1.2,
+        "saveWindow": 0.6
+      },
+      {
+        "name": "mason_plaster",
+        "bug": "bug_mason",
+        "victim": "lying",
+        "weight": 1,
+        "busy": 1.6,
+        "length": 1.6,
+        "saveWindow": 0.8
+      }
+    ],
+    "knock": {
+      "lie": 1.6,
+      "by": [
+        {
+          "name": "bug_shoveller",
+          "share": 0.5,
+          "speed": 5,
+          "up": 35
+        },
+        {
+          "name": "bug_bier",
+          "share": 0.8,
+          "speed": 8,
+          "up": 45
+        },
+        {
+          "name": "bug_beadle",
+          "share": 0.3,
+          "speed": 4,
+          "up": 30
+        },
+        {
+          "name": "bug_mason",
+          "share": 0.6,
+          "speed": 5,
+          "up": 25
+        }
+      ]
+    }
+  }
+}

@@ -2,9 +2,9 @@
   "_": "How a planet is made from its number (docs/design/PLANET.md 1 and 4). First guesses; balance is the owner's. Distances in metres. Every number needs a line in settings.json, and is felt in a new war only",
   "planet": {
     "sizes": [
-      { "name": "small",    "shown": "Small",    "across": 16000, "near": 7500,  "far": 11000, "scale": 0.5, "district": 2000, "riverEvery": 6000 },
-      { "name": "standard", "shown": "Standard", "across": 32000, "near": 15000, "far": 22000, "scale": 1,   "district": 4000, "riverEvery": 9500 },
-      { "name": "vast",     "shown": "Vast",     "across": 48000, "near": 22000, "far": 33000, "scale": 1,   "district": 4000, "riverEvery": 11000 }
+      { "name": "small",    "shown": "Small",    "across": 16000, "near": 7500,  "far": 11000, "scale": 0.5, "district": 2000, "riverEvery": 6000, "stretch": 1, "regions": 8 },
+      { "name": "standard", "shown": "Standard", "across": 32000, "near": 15000, "far": 22000, "scale": 1,   "district": 4000, "riverEvery": 9500, "stretch": 2, "regions": 32 },
+      { "name": "vast",     "shown": "Vast",     "across": 48000, "near": 22000, "far": 33000, "scale": 1,   "district": 4000, "riverEvery": 11000, "stretch": 3, "regions": 72 }
     ],
     "_": "ores: good: what it is dug as (Good in WarView.cs), or none. used: false = known to the format, not in this demo. chance: in each district. amount: a field beside a start, before luck and distance. clear: no wild field nearer to a start. within: the nearest wild one is no further. fromUs: clear and within count from our ship only (the advanced things). pool, poolFrom, poolTo: the field beside each headquarters. first: one more field in the first hills",
     "ores": [
@@ -18,7 +18,7 @@
     "fields": { "least": 0.6, "most": 1.5, "richer": 6000, "power": 1.2, "poolLuck": 0.1, "firstFrom": 1200, "firstTo": 2000, "radius": 8, "radiusRoot": 9, "finds": 400 },
     "fair": { "reach": 9000, "least": 300000, "even": 1.5, "walk": 1.8, "patience": 300 },
     "land": { "riverHalf": 16, "fordEvery": 3000, "fordHalf": 45, "ranges": 13, "between": 3, "rangeLength": 8000, "rangeHeight": 310, "rangeHalf": 430, "passEvery": 1900, "lakes": 8, "lakeHalf": 330, "steep": 0.5, "steepCost": 7, "woodCost": 1.6, "fordCost": 2, "slopeCost": 2.5 },
-    "oreLook": { "_": "How ore fields look on the ground: the picture only", "lumpsPer100m2": 1.5, "lumpSmall": 0.3, "lumpBig": 0.8, "steps": 8, "rim": 0.25, "emptyLumps": 6, "ringColour": "#d8cfa8", "ringWidth": 0.6 }
+    "oreLook": { "_": "How ore fields look on the ground: the picture only", "lumpsPer100m2": 1.5, "lumpSmall": 0.3, "lumpBig": 0.8, "steps": 8, "rim": 0.25, "emptyLumps": 6, "ringColour": "#d8cfa8", "ringWidth": 0.6, "ringPlacing": { "colour": "#fff2b8", "width": 1.2 } }
   },
   "look": { "_": "The planet's look (item 32; look-sheet and look-wire change it): the picture only, the rules never read it. Every key must be here: a missing one stops the game loading, by name. The new palette (look sheet round 1, approved by the owner 6 Dec 2026). Colours are linear rgb [r, g, b] in the renderer's own scale, no sliders: the sun, the sky fill, the sky at the horizon and overhead, the ground's bounce, deep water, human blood (red) and bug juice (purple, metallic). Then the shaders' colours slot by slot (LOOK_* in shaders/lighting.glsl): skyGlow [glow round the sun, halo, halo sharpness], cloudsSeen [high cloud, low cloud, 0], haze tint (far things fade toward it), grade cool shadows, warm highlights and the dark toe, cloud undersides, light off a crater's far wall, grass (damp, mid, straw), far flat grass, pressed stems, earth, mud, chalk, earth under the sky, scorch, char, ash, dug ground, far land, shallow water, ground nobody has seen, grass blades (damp, green, straw, burnt, far), clods, stones and chalk lumps. Then Build 5's planet: fungus mat, flesh and caps, spores, spires and their ribs, basalt, the glow of cracks, trodden ground, dug tephra, wild ash and its pale drifts, and skySmoke [how many far smoke columns stand round the horizon (at most 8), how high they climb, how dark]. Last the minimap's: low, high and stony ground, wet, bare, roads, water.",
     "sunElevation": 24, "sunToward": [-0.55, -0.83], "sun": [15.5, 12.2, 9.0], "sky": [1.9, 1.25, 1.05], "horizon": [0.85, 0.38, 0.22], "zenith": [0.3, 0.1, 0.08],
@@ -43,5 +43,16 @@
       "juiceDeep": [0.10, 0.025, 0.16], "juiceDry": [0.035, 0.024, 0.050], "juiceThrough": [0.30, 0.06, 0.45],
       "soakBlood": [0.55, 0.20, 0.16], "soakJuice": [0.52, 0.40, 0.70],
       "bloodRough": 0.14, "bloodDryRough": 0.70, "juiceRough": 0.08, "juiceSetRough": 0.30, "juiceDryMetal": 0.55,
-      "shimmer": 0.9, "shimmerSet": 0.45, "filmScale": 3.0, "soakDarken": 0.55, "soakTint": 0.6, "plumeStrength": 0.85 } }
+      "shimmer": 0.9, "shimmerSet": 0.45, "filmScale": 3.0, "soakDarken": 0.55, "soakTint": 0.6, "plumeStrength": 0.85 }, "plantGlow": [0.55, 0.5, 0.95], "bugGlow": [0.75, 0.95, 0.5], "moon": [0.75, 0.8, 0.9], "stars": [0.8, 0.82, 0.9],
+    "day": { "_": "v0.1.2 (C0; night W1, B4 5): the day. length: seconds of war a whole day (0: no night); night: share of the day the sun is down; start: share of the day the war begins (0 midnight, 0.5 noon); noonHeight: degrees; step: the light moves in steps of so many degrees; ourLamps: our lamps' glow at night; lampSlots: point lights; plantGlow, bugGlow: glow at night; bugFade: seconds a dead bug's glow fades; moon: its light (share of the sun), height and size (degrees); keys: colours through the day (no slider). The rules read length, night, start and noonHeight", "length": 1440, "night": 0.3, "start": 0.28, "noonHeight": 30, "step": 0.25, "ourLamps": 2.5, "lampSlots": 20, "plantGlow": 0.5, "bugGlow": 0.35, "bugFade": 6,
+      "moon": { "strength": 0.025, "height": 28, "size": 1.6 },
+      "keys": [
+        {"name": "night", "at": 0.0, "sun": [0.05, 0.055, 0.07], "sky": [0.02, 0.02, 0.03], "horizon": [0.05, 0.02, 0.02], "zenith": [0.01, 0.005, 0.008], "hazeTint": [0.5, 0.45, 0.5], "skyGlow": [0.3, 0.32, 0.38], "exposure": 1.4},
+        {"name": "dawn", "at": 0.25, "sun": [15.5, 12.2, 9.0], "sky": [1.9, 1.25, 1.05], "horizon": [0.85, 0.38, 0.22], "zenith": [0.3, 0.1, 0.08], "hazeTint": [0.9, 1.0, 1.15], "skyGlow": [0.05, 0.12, 40], "exposure": 1.1},
+        {"name": "morning", "at": 0.32, "sun": [15.5, 12.2, 9.0], "sky": [1.9, 1.25, 1.05], "horizon": [0.85, 0.38, 0.22], "zenith": [0.3, 0.1, 0.08], "hazeTint": [0.9, 1.0, 1.15], "skyGlow": [0.05, 0.12, 40], "exposure": 1.0},
+        {"name": "noon", "at": 0.5, "sun": [15.5, 12.2, 9.0], "sky": [1.9, 1.25, 1.05], "horizon": [0.85, 0.38, 0.22], "zenith": [0.3, 0.1, 0.08], "hazeTint": [0.9, 1.0, 1.15], "skyGlow": [0.05, 0.12, 40], "exposure": 0.68},
+        {"name": "evening", "at": 0.68, "sun": [15.5, 12.2, 9.0], "sky": [1.9, 1.25, 1.05], "horizon": [0.85, 0.38, 0.22], "zenith": [0.3, 0.1, 0.08], "hazeTint": [0.9, 1.0, 1.15], "skyGlow": [0.05, 0.12, 40], "exposure": 1.0},
+        {"name": "dusk", "at": 0.75, "sun": [15.5, 12.2, 9.0], "sky": [1.9, 1.25, 1.05], "horizon": [0.85, 0.38, 0.22], "zenith": [0.3, 0.1, 0.08], "hazeTint": [0.9, 1.0, 1.15], "skyGlow": [0.05, 0.12, 40], "exposure": 1.1}
+      ] },
+    "bolts": { "_": "v0.1.2 (C0; lasers W2, B16 3.7): how bolts look, by weapon (linear rgb, no slider); brightness of core, sheath and halo; bolts kept, drawn and lit; glow in the air by day and night; seconds a burn cools; how dark a burn and how long it smoulders; spent cartridges kept and seconds they lie", "byWeapon": { "rifle": [0.25, 0.55, 1.0], "pistol": [0.25, 0.55, 1.0], "gun": [1.0, 0.12, 0.08], "marksman": [0.30, 1.0, 0.35], "shortgun": [0.30, 1.0, 0.35] }, "core": 4, "sheath": 1.5, "halo": 0.6, "most": 8192, "drawnMost": 4096, "lightsMost": 24, "air": 0.4, "nightAir": 1, "burnCool": 3, "scorch": 0.6, "smoulder": 4, "empties": 512, "emptiesFade": 60 } }
 }

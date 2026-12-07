@@ -27,7 +27,7 @@ public sealed partial class BattleSim
         var half = _g.Half; var m = HashSide - 1; var end = Math.Min(_b.Length, (piece + 1) * SnapPiece); for (var i = piece * SnapPiece; i < end; i++)
         {
             if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; ref var s = ref _s[i]; if (_w is not null && !b.Gone && DeepAsleep(i, b)) { _hashCell[i] = -1; continue; } /* hive: nests deep asleep far from us */ var same = _w is not null && s.Alive && s.X == b.X && s.Z == b.Z && s.InTrench == b.InTrench && s.Riding == b.Riding && (b.InTrench ? s.Act == b.Act : true); s.X = b.X; s.Z = b.Z; s.VX = b.VX; s.VZ = b.VZ; s.Yaw = b.Yaw; s.Hp = b.Hp; s.Group = b.Group; s.Node = b.Node; s.Kind = b.Kind; s.Side = b.Side; s.Alive = b.Act != Act.Dead && !b.Gone; s.Down = b.Down;
-            s.InTrench = b.InTrench; s.Gone = b.Gone; s.Riding = b.Riding; s.Act = b.Act; s.State = b.State; s.Inside = b.Within >= 0 && (b.Where == 3 || b.Where == 4 && b.Riding); _hashCell[i] = -1; if (!s.Alive) continue;
+            s.InTrench = b.InTrench; s.Gone = b.Gone; s.Riding = b.Riding; s.Act = b.Act; s.State = b.State; s.Inside = b.Within >= 0 && (InBuilding(b) || b.Where == 4 && b.Riding); _hashCell[i] = -1; if (!s.Alive) continue;
             if (!same || b.InTrench) s.Foot = _g.Walk(b.X, b.Z) - (b.InTrench ? b.Up ? 1.35f : _field.TrenchDepth : 0); s.Head = s.Foot + Tall(b); if (b.Riding || s.Inside) continue; /* inside a bunker, a hospital or a truck: not met in the open (blasts find them by their building: BattleSim.War.Garrison.cs) */ // one who hasn't moved stands on the same ground (hive: thousands wait)
             _hashCell[i] = (HashAxis(b.Z, half) & m) * HashRow + (HashAxis(b.X, half) & m);
         }

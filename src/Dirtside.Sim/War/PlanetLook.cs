@@ -38,7 +38,10 @@ public sealed partial class BattleData
         // ---- blood and bug juice (liquid-look W3): LiquidLook in War/Build5Data.cs; Dirtside.Liquid.LiquidColours checks every key by name
         LiquidLook? Liquid = null,
         // ---- how the ground varies over the planet (look-wire W4): GroundLook below; Dirtside.Ground.GroundNumbers checks every key by name
-        GroundLook? Ground = null)
+        GroundLook? Ground = null,
+        // ---- v0.1.2 (C0): the day and night (night W1, <see cref="DayLook"/>), the bolts' look (lasers W2), and the night colours (linear rgb; night W1 adds them to the shader slots,
+        // which are full at 50): plants' and bugs' glow, the moon and the stars
+        DayLook? Day = null, BoltsLook? Bolts = null, float[]? PlantGlow = null, float[]? BugGlow = null, float[]? Moon = null, float[]? Stars = null)
     {
         /// <summary>The shaders' colour slots, in order: slot i is the LOOK_* define with value i in shaders/lighting.glsl (a test holds them together). Up to <see cref="Slots"/>.</summary>
         public static readonly string[] ColourNames = ["skyGlow", "cloudsSeen", "hazeTint", "gradeCool", "gradeWarm", "gradeToe", "cloudShade", "wallLight", "grassDamp", "grassMid", "grassStraw", "farGrassDark",

@@ -1,0 +1,128 @@
+namespace Dirtside.Sim.Battle;
+
+/// <summary>
+/// v0.1.2's numbers (written once by the contracts step, C0; EXEC012 section 2 step 8). Every number has a line in data/battle/settings.json, in a group whose "track" names its owner;
+/// each track changes only its own blocks and its own settings group. First numbers from plans B1-B18 as EXEC012 section 0 reconciled them. Balance is the owner's.
+/// Read in BattleData.Load: blocks of war.json, weapons.json, tactics.json, hive.json and planet.json, and the new files kills.json, drive.json, stacks.json, items.json and armour.json.
+/// Until its track fills it in, nothing reads a block: it changes nothing.
+/// </summary>
+public sealed partial class BattleData
+{
+    // ---- war.json
+    public required PopulationData Population; public required LabourCarryData Carry; public required GunsData Guns; public required NightData Night; public required LightData Light;
+    public required WireData Wire; public required TrapsData Traps; public required DefencesData Defences; public required ClearData Clear; public required TransportData Transport;
+    // ---- weapons.json (top level; lasers W2)
+    /// <summary>lasers W2: the most bolts in flight at once (a ring sized once); a bolt goes through a body only while its pen is at least BoltPierceAt.</summary>
+    public int BoltsMost = 8192; public float BoltPierceAt = 2.6f;
+    // ---- files of their own
+    public required KillsData Kills; public required DriveData Drive; public required StacksData Stacks; public required ItemsData Items; public required ArmourData Armour;
+
+    /// <summary>economy W1 (B15, EXEC012 0): population is a cap. ShipBeds: what the ship beds; LabourersPerMake: labourers a make of Labourers brings; Most: the cap can never pass this.
+    /// Homes add their row's beds; every make and gun pit costs its row's pop.</summary>
+    public sealed record PopulationData(int ShipBeds = 30, int LabourersPerMake = 4, int Most = 1000);
+
+    /// <summary>economy W1 (B1): what one labourer carries of each good on foot, and the times of lifting, setting down and feeding a works; HowitzerTeam, MortarTeam: men who carry a gun;
+    /// PileJoin: metres within which goods set down join a pile; PilesMost: the most piles at once.</summary>
+    public sealed record LabourCarryData(int Ore = 10, int IronOre = 10, int Coal = 10, int Food = 10, int Iron = 10, int Copper = 10, int Steel = 5, int Cartridges = 1, int Shells = 4, int Rockets = 2,
+        int HowitzerTeam = 4, int MortarTeam = 1, float LiftSeconds = 1.0f, float SetSeconds = 1.0f, float FeedSeconds = 1.4f, float PileJoin = 6, int PilesMost = 60);
+
+    /// <summary>artillery W2 (B13 q51): a gun turns at Turn (rad/s) with a full crew, never slower than TurnLeast of that with fewer.</summary>
+    public sealed record GunsData(float Turn = 0.8f, float TurnLeast = 0.25f);
+
+    /// <summary>defences W3 (B10 7, EXEC012 0): at full night our men see Sight of their day sight and the land is lit Land of day; MostLit: lit circles counted; FireLights: fires light this times
+    /// their size; Flash: a shot lights for this many seconds; Bold: bugs press this much harder in the dark; RangedSight: the Glue and Flame bugs see this times as far at night.</summary>
+    public sealed record NightData(float Sight = 0.4f, float Land = 0.5f, int MostLit = 256, float FireLights = 1.5f, float Flash = 0.4f, float Bold = 0.8f, float RangedSight = 1.4f);
+
+    /// <summary>defences W3 (B10 7, no power): the spotlight's arc (degrees), the share of night from which it shines, its pool (m), reach (m), lamp height (m), sweep (degrees a second), hold
+    /// (seconds on a target), shutters (seconds open before they shut, seconds shut, the share of a blast they stop), resin (seconds blinded), clean (seconds to wipe it), worth (how much the
+    /// bugs want it out), rushers (bugs sent at it), slots (lit pools drawn).</summary>
+    public sealed record LightData(float Arc = 100, float On = 0.4f, float Pool = 22, float Reach = 300, float Height = 7, float Sweep = 6, float Hold = 8, float Shut = 12, float ShutFor = 2,
+        float ShutBlast = 0.3f, float Resin = 4, float Clean = 10, float Worth = 3, int Rushers = 6, int Slots = 6);
+
+    /// <summary>defences W3 (B10 7): barbed wire: a picket every Every m, a band Half m either side; small bugs pass at Slow of their pace, hurt Hurt a second; men at MenSlow; bodies heavier
+    /// than Crush flatten it; Biters cut a piece in Bite s; BodyPress: dead bodies that bridge it; VsBlast: share of blast damage; Cost: its weight in the fine way maps; Look: metres a nest looks
+    /// for a way round; DetourMost: the longest way round it takes; Press: how hard a pushed nest presses; PieceHp: health of a piece; Need: pieces cut to make a gap.</summary>
+    public sealed record WireData(float Every = 3, float Half = 1.2f, float Slow = 0.25f, float Hurt = 6, float MenSlow = 0.5f, float Crush = 80, float Bite = 3, float BodyPress = 60, float VsBlast = 0.2f,
+        int Cost = 150, float Look = 60, float DetourMost = 400, float Press = 1.5f, float PieceHp = 240, int Need = 2);
+
+    /// <summary>defences W3 (B10 7): tank traps: one every Every m in Rows staggered rows, a band Half m; bugs pass at Slow; Lever: seconds a big bug takes to lever one; Ram: what rams one aside;
+    /// VsBlast; Lane: the lane (m) a vehicle needs; PieceHp: health of a trap; Need: traps gone to open a lane.</summary>
+    public sealed record TrapsData(float Every = 3, int Rows = 2, float Half = 2.5f, float Slow = 0.3f, float Lever = 3, float Ram = 400, float VsBlast = 0.1f, float Lane = 6, float PieceHp = 2000, int Need = 3);
+
+    /// <summary>defences W3 (B10 7, no ramp keys): bugs this times a man's size are big (they break banks and trenches); Fill: seconds of a big bug's work to fill a metre of trench.</summary>
+    public sealed record DefencesData(float BigFrom = 1.4f, float Fill = 20);
+
+    /// <summary>rooms W4 (B17 7.2): clearing a building: men in an entry team, seconds between men at a door, seconds after a grenade, seconds a room is held before it counts as cleared,
+    /// the least seconds in a room, the share of men at windows, how well a man at a window hides.</summary>
+    public sealed record ClearData(int EntryTeam = 4, float EntryGap = 0.35f, float GrenadeWait = 1.2f, float ClearHold = 1.5f, float ClearLeast = 3, float WindowShare = 0.75f, float WindowHide = 0.65f);
+
+    /// <summary>bugs W1 (B3): Psybug messengers carry the Hive's news: Keep: messengers kept running; Every: seconds between them; Most: at once.</summary>
+    public sealed record MessengerData(int Keep = 1, float Every = 120, int Most = 12);
+
+    /// <summary>drive W3 (B12): the CX-12 Troop Transport's bench seats, the men nearest the flap who shoot, and how much worse they aim while it moves (times their spread).</summary>
+    public sealed record TransportData(int Seats = 11, int FlapShooters = 4, float MoveAim = 1.6f);
+
+    /// <summary>economy W1 (B1, 3-hour run issue 6): a works stands down while the side holds this much of what it makes (by good), and starts again below.</summary>
+    public sealed record EnoughData(int Cartridges = 400, int Shells = 400, int Iron = 400, int Copper = 300, int Coal = 300, int Food = 600, int Howitzer = 4, int Mortar = 4, int IronOre = 400,
+        int Rockets = 100, int Steel = 100);
+
+    /// <summary>night W1 (B4 5): the day. Length: seconds of war a whole day (0 or less: no night); Night: the share of the day the sun is down; Start: the share of the day the war begins at
+    /// (0 midnight, 0.5 noon); NoonHeight: the sun's height at noon (degrees); Step: the light moves in steps of this (degrees); OurLamps: our lamps' glow at night; LampSlots: point lights;
+    /// PlantGlow, BugGlow: how bright plants and bugs glow at night; BugFade: seconds a bug's glow takes to fade when it dies. Moon: its strength, height and size; Keys: colours through the day
+    /// (picture only; their colours have no slider). The rules read Length, Night, Start and NoonHeight (<see cref="DayTime"/>).</summary>
+    public sealed record DayLook(float Length = 1440, float Night = 0.3f, float Start = 0.28f, float NoonHeight = 30, float Step = 0.25f, float OurLamps = 2.5f, int LampSlots = 20, float PlantGlow = 0.5f,
+        float BugGlow = 0.35f, float BugFade = 6, MoonLook? Moon = null, DayKey[]? Keys = null);
+    /// <summary>night W1: the moon's light (a share of the sun's), its height (degrees) and its disc (degrees across).</summary>
+    public sealed record MoonLook(float Strength = 0.025f, float Height = 28, float Size = 1.6f);
+    /// <summary>night W1: one moment of the day (At: share of the day) and its colours (linear rgb) and exposure.</summary>
+    public sealed record DayKey(string Name, float At, float[]? Sun = null, float[]? Sky = null, float[]? Horizon = null, float[]? Zenith = null, float[]? HazeTint = null, float[]? SkyGlow = null, float Exposure = 1);
+
+    /// <summary>lasers W2 (B16 3.7): how bolts look (picture only). Colours by weapon (ByWeapon: rifle and pistol blue, gun red, marksman and short gun green, linear rgb, no slider);
+    /// Core, Sheath, Halo: brightness of the core, its sheath and the halo; Most, DrawnMost, LightsMost: bolts kept, drawn and lit at once; Air, NightAir: glow in the air by day and night;
+    /// BurnCool: seconds a burn takes to cool; Scorch, Smoulder: how dark a burn and how long it smoulders; Empties: spent cartridges kept, EmptiesFade: seconds they lie.</summary>
+    public sealed record BoltsLook(BoltColours? ByWeapon = null, float Core = 4, float Sheath = 1.5f, float Halo = 0.6f, int Most = 8192, int DrawnMost = 4096, int LightsMost = 24, float Air = 0.4f,
+        float NightAir = 1, float BurnCool = 3, float Scorch = 0.6f, float Smoulder = 4, int Empties = 512, float EmptiesFade = 60);
+    public sealed record BoltColours(float[]? Rifle = null, float[]? Pistol = null, float[]? Gun = null, float[]? Marksman = null, float[]? Shortgun = null);
+
+    /// <summary>lasers W2 (B16 2.2): a laser weapon's bolt. Colour: a name in planet.json look.bolts; Speed (m/s), Length and Width (m) of the bolt drawn; Pierce: bodies it may go through after
+    /// the first, each at PierceKeep of the damage, within PierceReach m; Bolts: bolts a pull (the short gun's fan).</summary>
+    public sealed record BoltData(string Colour = "blue", float Speed = 220, float Length = 2.5f, float Width = 0.05f, int Pierce = 1, float PierceKeep = 0.5f, float PierceReach = 6, int Bolts = 1);
+
+    /// <summary>kills W3 (B7 2.4): kill moves. Most: at once; Share: of kills done by a move; MostThrow: top speed of a throw (m/s); FurrowMost: men one charge takes; TugReach: a second bug for
+    /// a tug within (m); Moves: each move by name (its bug, victim, weight, busy seconds, length, and SaveWindow: seconds in which killing the bug saves the man); Knock: men knocked down.</summary>
+    public sealed record KillsData(int Most = 256, float Share = 1, float MostThrow = 14, int FurrowMost = 4, float TugReach = 2, KillMove[]? Moves = null, KnockData? Knock = null);
+    public sealed record KillMove(string Name, string Bug = "", string Victim = "stand", float Weight = 1, float Busy = 1.2f, float Length = 1.2f, float SaveWindow = 0.6f);
+    /// <summary>kills W3: Lie: seconds a knocked man lies; By: by bug kind, the chance a blow knocks a man down, and how fast and steeply he flies.</summary>
+    public sealed record KnockData(float Lie = 1.6f, KnockBy[]? By = null);
+    public sealed record KnockBy(string Name, float Share = 0.5f, float Speed = 5, float Up = 30);
+
+    /// <summary>drive W3 (B12 2.11): one block per vehicle body kind.</summary>
+    public sealed record DriveData(DriveKind? Truck = null, DriveKind? Plough = null, DriveKind? Howitzer_tank = null, DriveKind? Battle_tank = null);
+    /// <summary>drive W3 (B12 2.11, B13): how one kind of vehicle drives. All: size, brakes, slopes, ground, crushing and ramming, getting stuck, looking ahead, ruts, way points, waiting.
+    /// Wheels: wheelbase, steering, craters and bogging. Tracks: gauge, pivoting, trenches crossed, bogging, churn. A vehicle reads only its own (wheels or tracks).</summary>
+    public sealed record DriveKind(float Long = 6, float Wide = 2.5f, float Brake = 6, float ReverseMost = 3, float ClimbMost = 0.5f, float DownMost = 0.6f, float SideMost = 0.4f, float RoughSlow = 0.7f,
+        float SoftSlow = 0.6f, float Grip = 1, float GripSoft = 0.6f, float CrushSpeed = 2, float CrushMass = 3, float CrushHarm = 60, float RamSpeed = 4, float RamHarm = 0.2f, float StuckAfter = 4,
+        float BackUp = 6, float LookAhead = 8, float LookPerSpeed = 1, float RutEvery = 2, float RutWidth = 0.4f, float RutPress = 0.05f, float RutMostPerPass = 0.2f, int WayPoints = 64, float WaitMost = 6,
+        float ReverseNear = 25, float Wheelbase = 0, float SteerMost = 0, float SteerRate = 0, float SteerBack = 0, float CraterDeep = 0, float BogAt = 0, float BogCrawl = 0, float Gauge = 0,
+        float PivotRate = 0, float PivotSoft = 0, float TurnDrag = 0, float TrenchGap = 0, float TrenchCrawl = 0, float BogAtTracks = 0, float Churn = 0);
+
+    /// <summary>rooms W4 (B17 7.2): Warrens (the bugs' storeyed stacks). Arrays are [least, most]. HiveStacks, HiveRuins: round the Hive; WildRuinsPerKm2; FromShip, Apart (m); SlopeMost;
+    /// Most: in a war (counted in IWar.MostBuildings); ThroatRadius (m); ResidentShare: share of a nest that lives inside; PourEach: seconds between bugs pouring out; BreachHit: blast
+    /// damage that breaches a wall; CollapseAt: health share at which a floor falls; CollapseHurt: what a fall does; SealSeconds, HoleClimb, ResinSeal: holes sealed and climbed.</summary>
+    public sealed record StacksData(int[]? PerNest = null, int[]? ColonyRuins = null, int HiveStacks = 8, int HiveRuins = 6, float WildRuinsPerKm2 = 0.08f, float FromShip = 1500, float Apart = 24,
+        float SlopeMost = 0.25f, float[]? Ring = null, float[]? HiveRing = null, int Most = 768, float ThroatRadius = 1.1f, float ResidentShare = 0.4f, float PourEach = 0.15f, float BreachHit = 600,
+        float CollapseAt = 0.5f, float CollapseHurt = 40, float SealSeconds = 120, float HoleClimb = 3, float ResinSeal = 8);
+
+    /// <summary>sergeant W5 (B18 3.2, minus weapons as items, rations and weight): the things men carry. List: each item (code name, shown, kind, the most in one slot, the weapon it fits);
+    /// Inventory: pack slots, the reach (m) for giving and taking, seconds to hand a thing over; Ground: the most things lying at once; Loadouts: what each job lands with ("item:count").</summary>
+    public sealed record ItemsData(ItemData[]? List = null, InventoryData? Inventory = null, GroundItemsData? Ground = null, LoadoutData[]? Loadouts = null);
+    public sealed record ItemData(string Name, string Shown = "", string Kind = "ammo", int Most = 1, string? Fits = null);
+    public sealed record InventoryData(int Slots = 8, float Reach = 2, float HandSeconds = 1.5f);
+    public sealed record GroundItemsData(int Most = 2048);
+    public sealed record LoadoutData(string Name, string[]? Take = null);
+
+    /// <summary>armour W4 (B12): each vehicle kind's modules (engine, tracks or wheels, gun, crew places, fuel later), filled by the armour track. Empty until then.</summary>
+    public sealed record ArmourData(ArmourKind[]? Kinds = null);
+    public sealed record ArmourKind(string Name, ArmourModule[]? Modules = null);
+    public sealed record ArmourModule(string Name, float Health = 100, float Armour = 1);
+}

@@ -52,7 +52,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     // ---- Build 5 (item 9, b5-ghosts): ghosts
     private readonly IWar? _war; private readonly GhostPass? _ghosts; private readonly Func<double, double, float> _ground = (_, _) => 0; private readonly BuildingInfo[] _buildings = []; private readonly BuildingInfo?[] _infoOf = []; private readonly int[] _simOf = [];
     private readonly WarYard _shaper = WarYard.Shaper(); private readonly BoxLot _hand = new(); private readonly List<(BoxLot Lot, int Id, float Built, float Seed, bool Waiting)> _queued = []; private readonly List<BoxLot> _spare = []; private int _spareUsed;
-    private readonly List<(int Id, int Kind, float X, float Z, float Yaw, float Built, float Seed, bool Waiting)> _queuedModels = []; private readonly BuildingNow[] _all = new BuildingNow[1300]; private long _queuedAt = -100;
+    private readonly List<(int Id, int Kind, float X, float Z, float Yaw, float Built, float Seed, bool Waiting)> _queuedModels = []; private readonly BuildingNow[] _all = new BuildingNow[IWar.MostBuildings + 64]; private long _queuedAt = -100;
     private LineDraw.LineLook _lineLook = new();
     /// <summary>The ghosts' pass (null when not at war), for the checks.</summary>
     public GhostPass? Ghosts => _ghosts;

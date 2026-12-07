@@ -13,11 +13,11 @@ public sealed partial class BattleData
     public required Weapon Flamer, Shortgun, Marksman; public required GasData Gas; public required FlameData Flame; public required FireHouseholdData FireHousehold;
 
     /// <param name="Rocket">The launcher only (Build 4): the rocket in flight and the back-blast.</param>
-    public sealed record Weapon(float Calibre, float Damage, float Pen, float Good, float Most, float Spread, float Shots, int Burst, float Pause, int Magazine, int Magazines, float Reload, float Kg, RocketData? Rocket = null, float VsBuildings = 1); // v0.1.1 (A1.5): VsBuildings: times its damage against buildings
+    public sealed record Weapon(float Calibre, float Damage, float Pen, float Good, float Most, float Spread, float Shots, int Burst, float Pause, int Magazine, int Magazines, float Reload, float Kg, RocketData? Rocket = null, float VsBuildings = 1, BoltData? Bolt = null, float AimIn = 0, int Fan = 0, float FanDeg = 0, float Knock = 0); // v0.1.2 (C0): Bolt (lasers W2), AimIn (rooms W4: seconds to bring the weapon up), Fan, FanDeg, Knock (the short gun, rooms W4). v0.1.1 (A1.5): VsBuildings: times its damage against buildings
     public sealed record GrenadeData(float Calibre, float Kg, float Reach, float Fly, float Fuse, int Each, float Pen, float Damage, float VsBuildings = 1);
     public sealed record Tube(float Calibre, float Kg, float Fly, float Reload, int Rounds, float Error, float Settled, float Pen, float Damage, float Least, float Clear,
-        float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger, float Reach, float VsBuildings = 1);
-    public sealed record FireData(float Lay, float Answer, int Short, int Full, float Within, float Shape, float Click, float SnapFull, float SnapNone, float Resupply);
+        float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger, float Reach, float VsBuildings = 1, float PerKm = 0); // v0.1.2 (C0; artillery W2): PerKm: drift (m) for each km of range
+    public sealed record FireData(float Lay, float Answer, int Short, int Full, float Within, float Shape, float Click, float SnapFull, float SnapNone, float Resupply, float Sure = 2.5f); // v0.1.2 (C0; artillery W2): Sure: the mark's edge at so many sigma of drift holds every shell
     public sealed record SmokeData(float Seconds, float Thickens, float Again, float SeeThrough);
     /// <param name="TrenchSpace">Metres between men along a trench. TrenchShare: share of a squad that must fit in a trench before they take it.</param>
     /// <param name="HighCover">Cover from which a place counts as high cover; LowCover: as low cover (<see cref="CoverLevel"/>).</param>
@@ -49,7 +49,7 @@ public sealed partial class BattleData
         float ReadyPatience, float ProbeShare, float ProbeFrom, float Rush, float NerveLeast, float NerveMost, float Regroup, float SecondFrom, float Spent, int ShelledMove, float ExposedCost, float HeatCost, float FlankOffset, float BreachCall,
         float Mound, float MoundRadius, float MoundPause, int MoundsEach, float GunFade, float CostFade, float CarryQuiet, float Shock, float NoReturn);
     public sealed record SquadTactics(int Size, float FrontShare, int Outposts, float ReserveShare, int Howitzers, int Mortars, int Crew, float Spacing, float OutpostAhead, float OutpostLeave, int OutpostCrowd, float FireFrom, float HoldFire,
-        float ReportDelay, float Hear, int GrenadeCrowd, float GrenadeSafe, float Arc, float LowAmmo, int BoxRounds, int DumpLoads, int Breach, float Pressed, float FallShare, float Quiet, float Retake);
+        float ReportDelay, float Hear, int GrenadeCrowd, float GrenadeSafe, float Arc, float LowAmmo, int BoxRounds, int DumpLoads, int Breach, float Pressed, float FallShare, float Quiet, float Retake, int Most = 60); // v0.1.2 (C0; squads W4): Most: the most squads of ours
     public sealed record PeopleData(float Nerve, float Shaken, float Broken, float Mend, float NerveBack, float LeaderBack, float MateDown, float LeaderDown, float Near, float ShellNear, float PressFade, float Pinned, float Down, float DownBlast,
         float Bleed, float Treat, float TreatMedic, float Back, float BackHealth, float Drag, float RescueReach, float Climb, float Drop, float SkillLeast, float SkillMost);
 
@@ -93,6 +93,13 @@ public sealed partial class BattleData
             RepairDepot = Or<RepairDepotData>(r, "war.json", "repairDepot"), Wrecks = Or<WrecksData>(r, "war.json", "wrecks"), Ruins = Or<RuinsData>(r, "war.json", "ruins"), Crews = Or<CrewsData>(r, "war.json", "crews"),
             Detach = Or<DetachData>(r, "war.json", "detach"), DigIn = Or<DigInData>(r, "war.json", "digIn"), Deconstruct = Or<DeconstructData>(r, "war.json", "deconstruct"), VehicleLooks = Or<VehicleLooksData>(r, "war.json", "vehicleLooks"), StarterKit = Or<StarterKitData>(r, "war.json", "starterKit"), Benches = Or<BenchesData>(b, "bodies.json", "benches"),
             Poses = Or<PosesData>(t, "tactics.json", "poses"), SelfCare = Or<SelfCareData>(t, "tactics.json", "selfCare"), Salvo = Or<SalvoData>(w, "weapons.json", "salvo"), Look = Or<PlanetLook>(p, "planet.json", "look"),
+            // ---- v0.1.2 (War/V012Data.cs)
+            Population = Or<PopulationData>(r, "war.json", "population"), Carry = Or<LabourCarryData>(r, "war.json", "carry"), Guns = Or<GunsData>(r, "war.json", "guns"), Night = Or<NightData>(r, "war.json", "night"),
+            Light = Or<LightData>(r, "war.json", "light"), Wire = Or<WireData>(r, "war.json", "wire"), Traps = Or<TrapsData>(r, "war.json", "traps"), Defences = Or<DefencesData>(r, "war.json", "defences"),
+            Clear = Or<ClearData>(r, "war.json", "clear"), Transport = Or<TransportData>(r, "war.json", "transport"),
+            BoltsMost = Or<int>(w, "weapons.json", "boltsMost"), BoltPierceAt = Or<float>(w, "weapons.json", "boltPierceAt"),
+            Kills = Get<KillsData>(read("kills.json"), "kills"), Drive = Get<DriveData>(read("drive.json"), "drive"), Stacks = Get<StacksData>(read("stacks.json"), "stacks"), Items = Get<ItemsData>(read("items.json"), "items"),
+            Armour = Get<ArmourData>(read("armour.json"), "armour"),
         };
     }
 }

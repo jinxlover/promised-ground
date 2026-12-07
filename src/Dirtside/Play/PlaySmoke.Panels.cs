@@ -14,7 +14,7 @@ public sealed partial class PlaySmoke
     private void ClickName(string name, int wait = 3) { Mouse(() => { var ok = _app.Ui.Where(name, out var p); Check(ok, $"\"{name}\" is not on the window"); return ok ? p.At + p.Size / 2 : new Vector2(5); }, wait); Button(0); }
     private int KindNo(string name) { foreach (var k in W.BuildingKinds) if (k.Name == name) return k.Number; return -1; }
     private BuildingNow Ship() { W.Building(W.War.Ours, out var s); return s; }
-    private BuildingNow? Mine(string kind) { var all = new BuildingNow[1300]; var n = W.CopyBuildings(all); var k = KindNo(kind); for (var i = 0; i < n; i++) if (all[i].Side == Side.Humans && all[i].Kind == k && !all[i].Ruin) return all[i]; return null; }
+    private BuildingNow? Mine(string kind) { var all = new BuildingNow[IWar.MostBuildings + 64]; var n = W.CopyBuildings(all); var k = KindNo(kind); for (var i = 0; i < n; i++) if (all[i].Side == Side.Humans && all[i].Kind == k && !all[i].Ruin) return all[i]; return null; }
     /// <summary>A place where the rules say this building may stand, searched outwards from a point.</summary>
     private Vector2 Spot(string kind, Vector2 from)
     {
@@ -23,7 +23,7 @@ public sealed partial class PlaySmoke
         var why = W.CanBuild(new Order(OrderKind.Build, -1, from.X, from.Y, from.X, from.Y + 10, k)); Check(false, $"nowhere for a {kind}: {why.Why}"); return from;
     }
     /// <summary>The nearest found field of this ore to the ship.</summary>
-    private Vector2 Field(Good good) { var s = Ship(); var best = new Vector2(s.X, s.Z); var least = float.MaxValue; var p = new PatchNow[256]; var n = W.CopyPatches(p); for (var i = 0; i < n; i++) if (p[i].Good == good && p[i].Found && Vector2.Distance(new(p[i].X, p[i].Z), new(s.X, s.Z)) is var d && d < least) { least = d; best = new(p[i].X, p[i].Z); } return best; }
+    private Vector2 Field(Good good) { var s = Ship(); var best = new Vector2(s.X, s.Z); var least = float.MaxValue; var p = new PatchNow[Sim.PlanetMap.MostFields]; var n = W.CopyPatches(p); for (var i = 0; i < n; i++) if (p[i].Good == good && p[i].Found && Vector2.Distance(new(p[i].X, p[i].Z), new(s.X, s.Z)) is var d && d < least) { least = d; best = new(p[i].X, p[i].Z); } return best; }
     /// <summary>Looks there, then puts the building in hand down by a click.</summary>
     private void PutDown(Func<Vector2> at) { var p = Vector2.Zero; Do(2, () => { p = at(); See(p, 160); Console.WriteLine($"  putting it at {p.X:0} {p.Y:0}"); }); Do(40, () => { }); Mouse(() => Seen(p), 4); Button(0); Do(10, () => { }); }
     private GroupInfo? Nearest(GroupKind kind) { var s = Ship(); GroupInfo? best = null; var least = float.MaxValue; foreach (ref readonly var g in C.Sight!.Groups) if (g.Side == Side.Humans && g.Kind == kind && g.Able > 0 && Vector2.Distance(new(g.X, g.Z), new(s.X, s.Z)) is var d && d < least) { least = d; best = g; } return best; }

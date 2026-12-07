@@ -24,11 +24,11 @@ public sealed class WarBar : IPlayPart
     private const float TurnStep = MathF.PI / 2, DragPixels = 9; // Build 5 (owner): R turns a ghost 90 degrees, Shift+R back
     private static readonly Vector4 Can = new(0.30f, 0.85f, 0.30f, 1), Cannot = new(0.95f, 0.10f, 0.05f, 1), Dark = new(0.004f, 0.004f, 0.005f, 0.92f);
 
-    private readonly IWar? _war; private readonly List<BuildingInfo> _kinds = []; private readonly BuildingNow[] _all = new BuildingNow[1300];
+    private readonly IWar? _war; private readonly List<BuildingInfo> _kinds = []; private readonly BuildingNow[] _all = new BuildingNow[IWar.MostBuildings + 64];
     private bool _open; private float _yaw = -MathF.PI / 2, _now, _saidUntil; private Vector2? _at, _from; private BuildGuess _guess; private string _said = "", _guessKey = ""; private long _asked = -100; private int _chosenWas = -1, _countWas;
     // Drawing lines: the previous piece's way, whether the start is a joint (chained or snapped), how the end snapped, Shift held, our lines' ends of this kind.
-    private Vector2? _before; private bool _fromJoint, _straight; private SnapTo _endSnap; private readonly (Vector2 A, Vector2 B)[] _ends = new (Vector2, Vector2)[1300]; private int _endsN; private long _endsAt = -100; private int _endsKind = -1;
-    private readonly PatchNow[] _patches = new PatchNow[512]; private int _patchesN; private long _patchesAt = -100;
+    private Vector2? _before; private bool _fromJoint, _straight; private SnapTo _endSnap; private readonly (Vector2 A, Vector2 B)[] _ends = new (Vector2, Vector2)[IWar.MostBuildings + 64]; private int _endsN; private long _endsAt = -100; private int _endsKind = -1;
+    private readonly PatchNow[] _patches = new PatchNow[Sim.PlanetMap.MostFields]; private int _patchesN; private long _patchesAt = -100;
     // v0.1.1 (item 19, the owner): one list, no tabs: only kinds whose research is done. v0.1.1b (note 23): always in war.json's order, never by use, so a button never moves.
     private readonly List<BuildingInfo> _shown = []; private IReadOnlyList<BuildingInfo> _every = [];
     // The take-up tool: Build 5 (item 11) smart Deconstruct (DeconstructTool.cs).
@@ -40,7 +40,7 @@ public sealed class WarBar : IPlayPart
     private string _say1 = "", _say2 = "", _say3 = "", _sayAll = ""; private Cost? _sayCost; private float _saySeconds; // v0.1.1 (cards, A4): the first line's price drawn as icons; _sayAll: the same in words, for a window with no icons
     private readonly StockNow[] _stocks = new StockNow[32]; private int _stocksN; private long _stocksAt = -100;
     private readonly CostCard.Stock _have = new(); // v0.1.1 (cards): what is in store, for the red numbers on the tiles and the card
-    private readonly BuildingNow[] _mine = new BuildingNow[1300]; private int _mineN; private long _mineAt = -100; private static readonly Vector4 Waits = new(0.95f, 0.70f, 0.20f, 1); private Vector2 _mouse; private bool _overPanel;
+    private readonly BuildingNow[] _mine = new BuildingNow[IWar.MostBuildings + 64]; private int _mineN; private long _mineAt = -100; private static readonly Vector4 Waits = new(0.95f, 0.70f, 0.20f, 1); private Vector2 _mouse; private bool _overPanel;
     public string Name => "Building";
     /// <summary>Before the commands (60): while the bar is open its letters are its own.</summary>
     public int Order => 50;

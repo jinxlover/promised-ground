@@ -97,7 +97,7 @@ public sealed partial class BattleSim
         if (b.Role == Role.Driver) return Vehicle(i, out mode, out at, out group);
         if (b.Role == Role.Hand) return SteerWorker; if (b.Role == Role.Crew) return SteerCrew;
         if (b.Riding) { if (b.Carrier >= 0 && _b[b.Carrier].Role == Role.Driver && Vehicle(b.Carrier, out mode, out at, out group) is { Length: 0 } ok) return ok; mode = SteerMode.None; at = group = -1; return SteerOnTruck; }
-        if (b.Within >= 0 || b.Where is 3 or 4) return SteerInside; if (b.Group >= Infantry) return SteerCrew;
+        if (b.Within >= 0 || InBuilding(b) || b.Where == 4) return SteerInside; if (b.Group >= Infantry) return SteerCrew;
         mode = SteerMode.Man; at = i; group = b.Group; return "";
     }
 

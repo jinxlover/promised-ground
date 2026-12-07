@@ -9,7 +9,7 @@ namespace Dirtside.Sim.Battle;
 /// that way. Who wants to go somewhere asks with <see cref="Ask"/> (one thread) and follows <see cref="Next"/> (any thread); until there is a map, that says straight ahead.
 /// All work is cut small and done while nobody moves: so many squares a tick, always in the same order.
 /// </summary>
-internal sealed class WayMaps : ILoaded
+internal sealed partial class WayMaps : ILoaded
 {
     public const float Cell = 8; private const int Big = 64, Tile = 256, In = 32, Wide = 64, Flat = 10, Maps = 192, Ring = 4096, None = int.MaxValue / 2, Pops = 16000, Batch = 8, MostNeeds = 48, KeepMap = 1200, KeepPiece = 1200, Again2 = 2400;
     /// <summary>An 8 m square of water nobody gets through. 250: something stands there, which is only very dear.</summary>
@@ -88,6 +88,7 @@ internal sealed class WayMaps : ILoaded
             for (var z = 0; z < In; z++) for (var x = 0; x < In; x++)
             {
                 var i = z * (In + 1) + x; float a = h[i], b = h[i + 1], c = h[i + In + 1], d = h[i + In + 2], gx = (b + d - a - c) / 16, gz = (c + d - a - b) / 16; _land.Sample(x0 + x * Cell + 4, z0 + z * Cell + 4, out var kind); var w = Footing.Depth(kind); s[z * In + x] = w == 255 ? Deep : (byte)MathF.Min(200, Flat * Steep(MathF.Sqrt(gx * gx + gz * gz)) / (1 - 0.65f * w / 255));
+                if (w != 255) { var extra = ExtraCost(x0 + x * Cell + 4, z0 + z * Cell + 4); if (extra > 0) s[z * In + x] = (byte)Math.Min(200, s[z * In + x] + extra); } // v0.1.2 (C0 hook): wire (defences W3, WayMaps.Extra.cs)
             }
             _g.Shut(x0, z0, In, Cell, s); Volatile.Write(ref r, s); return s;
         }

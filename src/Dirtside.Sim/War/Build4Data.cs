@@ -63,7 +63,7 @@ public sealed partial class BattleData
     /// <summary>Smelting (data/battle/works.json "works"). The hand furnace and the advanced furnace (v0.1.2: coal-fired, crewed by labourers; belts, inserters, yards and power are gone);
     /// coal's energy (kJ); seconds an idle labourer waits before he walks home; iron ore beside the ship at the start; the share of an engineer's digging
     /// rate each rifleman beside him adds.</summary>
-    public sealed record WorksData(MachineData HandFurnace, float CoalKj = 4000, float IdleLeave = 180, int StartIronOre = 40, float MateShare = 0.25f, MachineData? AdvancedFurnace = null);
+    public sealed record WorksData(MachineData HandFurnace, float CoalKj = 4000, float IdleLeave = 180, int StartIronOre = 40, float MateShare = 0.25f, MachineData? AdvancedFurnace = null, EnoughData? Enough = null); // v0.1.2 (C0; economy W1): Enough
     /// <summary>A furnace: how many ore (and coal) go in and come out each time and in how many seconds.</summary>
     public sealed record MachineData(int Ore = 0, int Coal = 0, int Makes = 0, float Seconds = 0);
 
@@ -73,7 +73,8 @@ public sealed partial class BattleData
     /// the share of an attack's nests that go by tunnel; the hole's radius (m); seconds a tunnel raid fights before it goes home.</summary>
     public sealed record TunnelData(int Most = 24, float Speed = 1.5f, float Food = 30, float Outside = 30, float UnderChance = 0.35f, float Feel = 40, float OpenWithin = 8,
         float Warn = 4, float Pour = 6, int PerTunnel = 2, float Crushed = 0.5f, float Tremor = 80, float TremorBlur = 25, float PostHears = 600, float PostBlur = 5,
-        float Share = 0.34f, float Hole = 3.5f, float Lasts = 180, float Rise = 0.8f, float HeaveSize = 6, float WalkOut = 3); // Build 5 (item 36; fog W2): seconds a bug takes to rise out of the hole; metres of a moving heave; metres it walks out along the lip before it spreads
+        float Share = 0.34f, float Hole = 3.5f, float Lasts = 180, float Rise = 0.8f, float HeaveSize = 6, float WalkOut = 3,
+        float Reach = 900, float Through = 5, float Inside = 120, float Saves = 0.25f, int Pairs = 24, float DigFood = 20); // v0.1.2 (C0; bugs W1, the Tunnel bug burrows): Reach: farthest a burrow (m); Through: m/s underground; Inside: seconds it takes; Saves: share of a march it saves; Pairs: most hole pairs; DigFood: food a burrow // Build 5 (item 36; fog W2): seconds a bug takes to rise out of the hole; metres of a moving heave; metres it walks out along the lip before it spreads
     /// <summary>Probes and the offensive (hive.json "probe"; R section 6): probes at once, loss and seconds before one is called back, our men rising by so many, its loss per man expected,
     /// the margin it wants (RMin well probed .. RMax unprobed), the bonus for slow answers, seconds after a probe it strikes within, metres that join a sector; what it believes it needs:
     /// Base plus PerMan a man, PerGun a gun, PerLine a piece of trench, bank or fence. Build 4 probes track: seconds before a sector is probed again; metres from it a probe waits before it hits;

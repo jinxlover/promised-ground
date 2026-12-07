@@ -15,10 +15,10 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.pat
 NOW, OLD, NEW = (os.path.join(OUT, n) for n in ("Dirtside", "Dirtside (previous)", "Dirtside (being made)"))
 
 def missing(game):
-    """The lines of tools/release_needs.txt with no file in the game folder (a line with * needs at least one), as tools/publish_itch.py needs() reads them."""
+    """The lines of tools/release_needs.txt (and tools/release_needs.d/*.txt) with no file in the game folder (a line with * needs at least one), as tools/publish_itch.py needs() reads them."""
     gone = []
-    for l in open(os.path.join(HERE, "tools", "release_needs.txt"), encoding="utf-8"):
-        l = l.strip()
+    from release_needs import lines  # v0.1.2 (C0): release_needs.txt and every tools/release_needs.d/*.txt
+    for l in lines():
         if l.startswith(("assets/volumes/dynamic/", "shaders/compiled/")): continue  # made only by publish_itch.py's packing run; a play build makes them itself (Render/DynamicFx.cs cache, ShaderC at startup)
         if l and not l.startswith("#") and not glob.glob(os.path.join(game, l.replace("/", os.sep))): gone.append(l)
     if not os.path.isfile(os.path.join(game, "Dirtside.exe")): gone.append("Dirtside.exe")

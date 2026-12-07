@@ -16,7 +16,7 @@ public sealed class WarSight : IPlayPart
 {
     private const int Side = IWar.SeenSide;
     private readonly IWar _war = null!; private readonly PlayContext _c; private readonly KnownBugs[] _bugs = new KnownBugs[512]; private int _bugsN, _version = -1; private readonly Fight[] _fights = new Fight[24]; private int _fightsN; private bool _fresh = true, _freshUi = true;
-    private readonly GroupInfo[] _groups = new GroupInfo[512]; private readonly BuildingNow[] _buildings = new BuildingNow[1300]; private float _now; private readonly (Vector2 At, float Width)?[] _views = new (Vector2, float)?[4];
+    private readonly GroupInfo[] _groups = new GroupInfo[512]; private readonly BuildingNow[] _buildings = new BuildingNow[IWar.MostBuildings + 64]; private float _now; private readonly (Vector2 At, float Width)?[] _views = new (Vector2, float)?[4];
 
     public string Name => "Finding";
     public int Order => 5;

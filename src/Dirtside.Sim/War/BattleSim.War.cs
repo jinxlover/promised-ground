@@ -40,13 +40,24 @@ internal sealed class Structure
     public int SeenAt = -1; public float SeenX, SeenZ, SeenBuilt, SeenHp; public bool SeenRuin;
     /// <summary>v0.1.1 (track bugrules). Burnt: it fell to flame (only a burnt bug work leaves char). Shut: a bug hole Engineers filled (gone; its tunnel, if any, falls in without a crater).</summary>
     public bool Burnt, Shut;
+    // ---- v0.1.2 (C0). Each owned by the track named; until it fills them they stay as set here and change nothing. Saved with the war.
+    /// <summary>bugs W1: a bug hole's other end (the hole at the far end of a Tunnel bug's burrow, by Number; -1 none).</summary>
+    [Save.Starts(-1)] public int Pair = -1;
+    /// <summary>crates W2: which kinds of ammo a crate takes in, a bit each (1 laser cartridges, 2 shells, 4 rockets); 7 all.</summary>
+    [Save.Starts((byte)7)] public byte Takes = 7;
+    /// <summary>entrench W2: the man (body Id) whose foxhole this is, or -1.</summary>
+    [Save.Starts(-1)] public int FoxMan = -1;
+    /// <summary>rooms W4: the squad (group number) that secured this Warren or building, or -1; the flag is hung from then on.</summary>
+    [Save.Starts(-1)] public int SecuredBy = -1;
+    /// <summary>economy W1: a works stood down because it holds enough of what it makes (war.json works.enough).</summary>
+    public bool Enough;
     public bool Stands => Built >= 1 && !Ruin;
 }
 
 /// <summary>Everything a war has beyond a battle. Only the thread that steps touches it, except that bodies may read it while they move.</summary>
 internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand land)
 {
-    public const int Goods = 12, Most = 1200; /* Build 5: Good.Rockets; v0.1.1: Good.Steel */ public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map is { } m && m.Half == g.Half ? m.Overview : null); public readonly Squares Squares = new(g.Half); public Sight Sight = null!;
+    public const int Goods = 12, Most = IWar.MostBuildings; /* Build 5: Good.Rockets; v0.1.1: Good.Steel; v0.1.2 (C0): Most from IWar.MostBuildings */ public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map is { } m && m.Half == g.Half ? m.Overview : null); public readonly Squares Squares = new(g.Half); public Sight Sight = null!;
     public readonly List<Structure> Buildings = new(Most); public int NextNumber = 1000; public Structure Ship = null!, Hive = null!;
     public readonly HashSet<string> Known = [];
     public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[BattleSim.MostEyes]; public readonly BattleSim.Ride[] Rides = BattleSim.Ride.Many(BattleSim.TruckSlots);

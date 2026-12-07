@@ -13,7 +13,7 @@ namespace Dirtside.Places;
 public sealed class OreYard : ILivePart
 {
     private sealed class Site { public int Step = -1; public bool Found, Seen; public required BoxLot Lot; }
-    private readonly BoxPass? _pass; private readonly IWar? _war; private readonly PatchNow[] _patches = new PatchNow[512]; private readonly Dictionary<int, Site> _sites = []; private readonly BattleData.OreLookData _look; private int _lumps; private bool _ran;
+    private readonly BoxPass? _pass; private readonly IWar? _war; private readonly PatchNow[] _patches = new PatchNow[Sim.PlanetMap.MostFields]; private readonly Dictionary<int, Site> _sites = []; private readonly BattleData.OreLookData _look; private int _lumps; private bool _ran;
     private static readonly Vector3 Stone = new(0.16f, 0.15f, 0.14f);
     /// <summary>v0.1.1 (A3 note 19): by good, the colour of the top of each lump (planet.json "glint"; null: none), and the faint ring at a found field's edge (oreLook ringColour, ringWidth).</summary>
     private readonly Vector3?[] _glint = new Vector3?[16]; private readonly Vector3? _ring;
