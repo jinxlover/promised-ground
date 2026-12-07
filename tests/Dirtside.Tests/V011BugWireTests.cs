@@ -20,7 +20,7 @@ public class V011BugWireTests
     {
         var m = Hole(); Assert.True(m.Grown); Assert.Equal(0.2f, m.Idle); var look = GrownLook.Read(File.ReadAllText(Path.Combine(FindData(), "interface.json")));
         Assert.True(look.Mist > 0 && look.GlowStrength > 0 && look.LightAt > look.DarkAt, "data/interface.json bugWorks is read");
-        float day = GrownLook.Night(new Vector3(0, MathF.Sin(24 * MathF.PI / 180), MathF.Cos(24 * MathF.PI / 180)), look), night = GrownLook.Night(new Vector3(0, -0.2f, 1), look);
+        float day = GrownLook.Night(GrownLook.HeightOf(new Vector3(0, MathF.Sin(24 * MathF.PI / 180), MathF.Cos(24 * MathF.PI / 180))), look), night = GrownLook.Night(GrownLook.HeightOf(new Vector3(0, -0.2f, 1)), look); // v0.1.2 (night W1): from the sun's height
         Assert.Equal(0, day); Assert.Equal(1, night);
         var places = new PlaceView[1200]; var growth = new GrownLook.Growth[1200]; var drawn = new List<PlaceInstance>(1200); var mist = new List<PlacesPart.SmokeAsk>(4096); var glow = new List<PlaceInstance>(4096);
         var eye = Vector3.Zero;

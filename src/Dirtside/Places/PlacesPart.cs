@@ -22,7 +22,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     private readonly Dictionary<int, int> _at = []; private Held[] _held = new Held[64]; private PlaceView[] _view = new PlaceView[64]; private int _count, _round; private bool _ordered; private (string[] Kinds, string[] Items, PlaceView[] Places)? _test; private bool _extrasChanged = true;
     private readonly List<(KindDraw Kind, PlaceInstance Item)> _extras = []; private readonly KindDraw? _scaffold, _rubble;
     // v0.1.1 (bugwire W4): the glow pieces in the bug works' vents at night, kept from frame to frame.
-    private readonly KindDraw _glow; private readonly List<PlaceInstance> _glowItems = []; private int _glowHash; private readonly List<(Vector3 At, float Strength, float Radius)> _lights = []; private readonly List<SmokeAsk> _asks = [];
+    private readonly KindDraw _glow; private readonly List<PlaceInstance> _glowItems = []; private int _glowHash; private readonly List<(Vector3 At, float Strength, float Radius, byte Kind)> _lights = []; private readonly List<SmokeAsk> _asks = [];
 
     /// <summary>The live part of this run, so other parts can ask it (smoke, fires).</summary>
     public static PlacesPart? Current { get; private set; }
@@ -137,8 +137,11 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         // Smoke goes over everything solid, whoever was made last.
         var opaque = c.Renderer.Opaque; if (opaque[^1] != _smoke) { opaque.Remove(_smoke); opaque.Add(_smoke); }
         foreach (var k in _kinds) k.Count = 0;
-        _lights.Clear(); _asks.Clear(); _smoke.Clear(); _glowItems.Clear(); var look = GrownLook.Now; var night = GrownLook.Night(c.Renderer.Sun.Direction, look); var items = _test?.Items ?? c.Sim.Items; if (_extrasChanged) { _extras.Clear(); }
+        _lights.Clear(); _asks.Clear(); _smoke.Clear(); _glowItems.Clear(); var look = GrownLook.Now; var night = GrownLook.Night(c.Renderer.Day?.SunHeight ?? GrownLook.HeightOf(c.Renderer.Sun.Direction), look); /* v0.1.2 (night W1, B4 critic 1): the SUN's height, never the moon's */ var items = _test?.Items ?? c.Sim.Items; if (_extrasChanged) { _extras.Clear(); }
         var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom; var roofs = 0;
+        // v0.1.2 (night W1, B4 2): at night our lamps light what is round them, brighter as the night falls (look.day.ourLamps); never dimmed by an alarm (the owner: no alarms).
+        var dayLook = (c.Sim as Dirtside.Sim.Battle.IChanging)?.Data.Look.Day; var dark = c.Renderer.Day?.Night ?? 0; var lampsLit = dark * MathF.Max(0, dayLook?.OurLamps ?? 0); _slots = Math.Clamp(dayLook?.LampSlots ?? 2, 0, FrameLighting.MaxPointLights);
+        if (dark > 0.01f && dayLook is { Headlamps: > 0 }) Headlamps(c, dark * dayLook.Headlamps);
         for (var i = 0; i < _count; i++)
         {
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null; if (k?.Model is not { } m) continue;
@@ -151,7 +154,8 @@ public sealed class PlacesPart : ILivePart, IFrameLights
             h.DrawnPhase = phase; var (s, co) = MathF.SinCos(v.Yaw); Vector3 World(Vector3 p) { p *= size; return at + new Vector3(p.X * co + p.Z * s, p.Y, -p.X * s + p.Z * co); }
             if (works > 0) for (var j = 0; j < m.Smokes.Count; j++) { var q = m.Smokes[j]; if (busy > 0.02f) Ask(World(q.At), q.Radius, q.Strength * busy, h.Seed + j * 0.31f, 0.9f, v.Id); }
             if (v.Built >= 1 && v.Health is > 0.02f and < 0.5f && m.Max.Y > 3 && v.Side != Side.Bugs) Ask(World((m.Min + m.Max) * 0.5f + Vector3.UnitY * m.Max.Y * 0.05f), 0.9f, 0.9f - v.Health, h.Seed + 0.77f, 1f, v.Id);
-            if (works > 0) foreach (var q in m.Lights) if (q.Always < 0.05f && q.Strength > 1) _lights.Add((World(q.At), q.Strength * busy, q.Radius));
+            if (works > 0) foreach (var q in m.Lights) if (q.Always < 0.05f && q.Strength > 1) _lights.Add((World(q.At), q.Strength * busy, q.Radius, LightFire));
+                else if (q.Always >= 0.05f && lampsLit > 0.01f && v.Side != Side.Bugs) _lights.Add((World(q.At), q.Strength * MathF.Max(q.Always, busy) * lampsLit, q.Radius, LightLamp)); // v0.1.2 (night W1): our lamps at night
             if (_extrasChanged) Extras(m, v, at);
             // Build 5 (buildings-wire W4): a roof made as its own piece (the bunker's) is on from afar and off near the camera, where the men show at their ports (interface.json bunker.roofFrom).
             if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } bi ? bi.Height : m.Max.Y)) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0) }); roofs = roofs * 31 + v.Id + 1; }
@@ -294,18 +298,39 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         return new Vector3(0.9f, 0.8f, 0.7f);
     }
 
-    /// <summary>The two strongest fires near what the camera looks at light what is round them; all other light is in the models.</summary>
+    private const byte LightFire = 0, LightLamp = 1, LightHead = 2;
+    private int _slots = 2; private bool[] _vehicle = []; private int _vehicleKinds = -1;
+
+    /// <summary>The strongest lights near what the camera looks at light what is round them: two fires at most, and at night our lamps and the vehicles' headlamps, up to
+    /// look.day.lampSlots of the point lights in all (v0.1.2, night W1: the rest are the battle's). All other light is in the models.</summary>
     public void AddLights(float time, ref FrameConstants constants)
     {
-        var eye = new Vector3(constants.Camera.X, constants.Camera.Y, constants.Camera.Z);
-        for (var n = 0; n < 2 && _lights.Count > 0; n++)
+        var eye = new Vector3(constants.Camera.X, constants.Camera.Y, constants.Camera.Z); var fires = 0;
+        for (var n = 0; n < _slots && _lights.Count > 0; n++)
         {
-            var best = 0; for (var i = 1; i < _lights.Count; i++) if (Score(_lights[i]) > Score(_lights[best])) best = i;
-            var l = _lights[best]; _lights.RemoveAt(best); var slot = (int)constants.Jitter.W; if (slot >= FrameLighting.MaxPointLights - 4 || l.Strength < 0.1f) return;
-            var flicker = 0.88f + 0.12f * MathF.Sin(time * 11f + best) * MathF.Sin(time * 7.3f); constants.PointLights[slot * 2] = new Vector4(l.At, l.Radius * 2.4f); constants.PointLights[slot * 2 + 1] = new Vector4(new Vector3(1f, 0.36f, 0.08f) * 26f * l.Strength * flicker, 0); constants.Jitter.W = slot + 1;
+            var best = -1; for (var i = 0; i < _lights.Count; i++) if ((_lights[i].Kind != LightFire || fires < 2) && (best < 0 || Score(_lights[i]) > Score(_lights[best]))) best = i;
+            if (best < 0) return; var l = _lights[best]; _lights.RemoveAt(best); var slot = (int)constants.Jitter.W; if (slot >= FrameLighting.MaxPointLights || l.Strength < 0.1f) return;
+            var flicker = l.Kind == LightHead ? 1f : 0.88f + 0.12f * MathF.Sin(time * 11f + best) * MathF.Sin(time * 7.3f); if (l.Kind == LightFire) fires++;
+            var colour = l.Kind switch { LightFire => new Vector3(1f, 0.36f, 0.08f) * 26f, LightLamp => new Vector3(1f, 0.52f, 0.17f) * 14f, _ => new Vector3(1f, 0.9f, 0.74f) * 30f };
+            constants.PointLights[slot * 2] = new Vector4(l.At, l.Radius * (l.Kind == LightHead ? 1 : 2.4f)); constants.PointLights[slot * 2 + 1] = new Vector4(colour * l.Strength * flicker, 0); constants.Jitter.W = slot + 1;
         }
-        float Score((Vector3 At, float Strength, float Radius) l) => l.Strength / (1 + Vector3.DistanceSquared(l.At, eye));
+        float Score((Vector3 At, float Strength, float Radius, byte Kind) l) => l.Strength / (1 + Vector3.DistanceSquared(l.At, eye));
     }
+
+    /// <summary>v0.1.2 (night W1, B4 2): our vehicles' two headlamps at night, each a pool of light a few metres ahead of its lamp. Ours only, alive, not tunnelling.</summary>
+    private void Headlamps(LiveContext c, float lit)
+    {
+        var kinds = c.Sim.Kinds; if (_vehicleKinds != kinds.Count) { _vehicleKinds = kinds.Count; _vehicle = new bool[kinds.Count]; for (var i = 0; i < kinds.Count; i++) _vehicle[i] = !kinds[i].IsPlace && IsVehicle(kinds[i].Name); }
+        foreach (ref readonly var b in c.Sim.Bodies)
+        {
+            if (b.Kind >= _vehicle.Length || !_vehicle[b.Kind] || b.Side != Side.Humans || b.Act == Act.Dead || b.Health <= 0) continue;
+            var k = kinds[b.Kind]; var (s, co) = MathF.SinCos(b.Yaw); var ahead = new Vector3(s, 0, co); var side = new Vector3(co, 0, -s); var y = c.Sim.Ground(b.X, b.Z) + b.Lift + MathF.Min(1.2f, k.Height * 0.45f);
+            var front = new Vector3((float)(b.X - c.OriginX), y, (float)(b.Z - c.OriginZ)) + ahead * (k.Radius * 0.9f + 3f);
+            for (var l = -1; l <= 1; l += 2) _lights.Add((front + side * (l * MathF.Min(0.8f, k.Radius * 0.3f)), lit, 18f, LightHead));
+        }
+    }
+    /// <summary>The bodies that drive: the transport (and the Sower on its chassis), the Construction Vehicle, the howitzer tank and the Ox.</summary>
+    public static bool IsVehicle(string kind) => kind is "truck" or "plough" or "howitzer_tank" or "battle_tank";
 
     public void Dispose() { if (Current == this) Current = null; _ghosts?.Dispose(); _smoke.Dispose(); _pass.Dispose(); }
 }
@@ -409,11 +434,16 @@ public static class GrownLook
     /// <summary>The growth the instance is drawn with: whole at 1, else in steps of <see cref="Fine"/>.</summary>
     public static float Drawn(in Growth g) => g.Shown >= 1 ? 1 : MathF.Floor(g.Shown * Fine) / Fine;
 
-    /// <summary>How dark it is, 0 day .. 1 night, from the direction toward the sun.</summary>
-    public static float Night(Vector3 towardSun, Look look)
+    /// <summary>How dark it is for the vents, 0 day .. 1 night, from the SUN's height in degrees (v0.1.2, night W1, B4 critic 1: DayClock's sun height, never the light's direction,
+    /// which at night is the moon's).</summary>
+    public static float Night(float sunHeight, Look look)
     {
-        var l = towardSun.Length(); if (!(l > 1e-6f) || !float.IsFinite(l)) return 0; var up = MathF.Asin(Math.Clamp(towardSun.Y / l, -1, 1)) * (180 / MathF.PI);
-        var t = Math.Clamp((up - look.DarkAt) / MathF.Max(0.01f, look.LightAt - look.DarkAt), 0, 1); return 1 - t * t * (3 - 2 * t);
+        if (!float.IsFinite(sunHeight)) return 0; var t = Math.Clamp((sunHeight - look.DarkAt) / MathF.Max(0.01f, look.LightAt - look.DarkAt), 0, 1); return 1 - t * t * (3 - 2 * t);
+    }
+    /// <summary>The height (degrees) of a direction toward the sun: for a picture with no day (the battle behind the menu), whose light is always the sun.</summary>
+    public static float HeightOf(Vector3 towardSun)
+    {
+        var l = towardSun.Length(); if (!(l > 1e-6f) || !float.IsFinite(l)) return 90; return MathF.Asin(Math.Clamp(towardSun.Y / l, -1, 1)) * (180 / MathF.PI);
     }
 
     /// <summary>A standing (or growing) grown work. State.Z: its idle rate (theirs are never busy in the picture); Move.XY: its parts' phase now and as last drawn.</summary>

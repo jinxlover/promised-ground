@@ -1,0 +1,9 @@
+# v0.1.2 night W1: the glowing plants (Ground/GlowPlants.cs; tools/blender/plants/build_glowplants.py)
+assets/models/glowplant_lantern.glb
+assets/models/glowplant_lantern_far.glb
+assets/models/glowplant_bells.glb
+assets/models/glowplant_bells_far.glb
+assets/models/glowplant_fronds.glb
+assets/models/glowplant_fronds_far.glb
+assets/models/glowplant_rims.glb
+assets/models/glowplant_rims_far.glb
