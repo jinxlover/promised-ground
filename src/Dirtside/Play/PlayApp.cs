@@ -424,8 +424,15 @@ public sealed partial class PlayApp : IKeysHost
     {
         if (c.War is not { } war) { var t = _sim!.Tally; var n = 0; _counts[n++] = new("People", "Ppl", t.Men); if (t.Down > 0) _counts[n++] = new("Down", "Dn", t.Down); _counts[n++] = new("Bugs", "Bugs", t.Bugs, true); return n; }
         if (war.Tick - _countsAt >= 10 || war.Tick < _countsAt) { _countsAt = war.Tick; _warNow = war.War; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) _knownBugs += b.Able; }
-        var w = _warNow; _counts[0] = new("Soldiers", "Sol", w.Soldiers); _counts[1] = new("Engineers", "Eng", w.Engineers); _counts[2] = new("Labourers", "Lab", w.Labourers); _counts[3] = new("Bugs seen", "Bugs", _knownBugs, true); return 4;
+        var w = _warNow; if (w.Population != _popUsed || w.PopulationCap != _popCap || w.Labourers != _popLab || w.Soldiers + w.Engineers != _popSol)
+        {
+            _popUsed = w.Population; _popCap = w.PopulationCap; _popLab = w.Labourers; _popSol = w.Soldiers + w.Engineers; // v0.1.2 (economy W1): words made again only when a number changes
+            _popText = string.Create(CultureInfo.InvariantCulture, $"{w.Population} / {w.PopulationCap}"); _popTip = string.Create(CultureInfo.InvariantCulture, $"Population\nLabourers {w.Labourers}\nSoldiers {w.Soldiers + w.Engineers}\nRoom {Math.Max(0, w.PopulationCap - w.Population)}");
+        }
+        _counts[0] = new("Population", "Pop", w.Population, Text: _popText, Icon: "population", Tip: _popTip, Warn: w.Population >= w.PopulationCap); // v0.1.2 (economy W1): used / cap, the hover says who and how much room
+        _counts[1] = new("Soldiers", "Sol", w.Soldiers); _counts[2] = new("Engineers", "Eng", w.Engineers); _counts[3] = new("Labourers", "Lab", w.Labourers); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true); return 5;
     }
+    private int _popUsed = -1, _popCap = -1, _popLab = -1, _popSol = -1; private string _popText = "", _popTip = "";
 
     private void Ending(Ui ui)
     {

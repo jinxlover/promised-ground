@@ -7,9 +7,9 @@ namespace Dirtside.Play;
 
 /// <summary>
 /// The slim top bar (plan H, items 19 and 20): full width, see-through. At the left the resource strip, one cell per good: its icon (v0.1.1, the owner: icons only, the name in the tip),
-/// what can be spent now (<see cref="StockNow.Ready"/>), "/room", the rate, and a fill line that turns orange when the stores are nearly full; the mouse resting on a cell names the good, a click opens Supply.
+/// what can be spent now (<see cref="StockNow.Ready"/>; v0.1.2: no "/room"), the rate, and a fill line that turns orange when the stores are nearly full; the mouse resting on a cell names the good, a click opens Supply.
 /// At the right the clock and the people, then Pause, the speeds and Menu. Words are made again every 10 ticks or when a number changes, not every frame.
-/// When the window is narrow the rates go first, then the counts' words get shorter, then the room ("/200") goes; the icons and numbers stay.
+/// When the window is narrow the rates go first, then the counts' words get shorter; the icons and numbers stay. v0.1.2 (economy W1): the population "used / cap" among the counts.
 /// Without the icon sheet each good shows as a square of its colour.
 /// </summary>
 public sealed class HudStrip
@@ -17,9 +17,11 @@ public sealed class HudStrip
     /// <summary>What the player asked for with a click.</summary>
     public enum Ask { None, Pause, Speed, Menu, Supply }
     /// <summary>One count at the right: its word, its number, and whether it is the bugs' (orange).</summary>
-    public readonly record struct Count(string Label, string Short, int Number, bool Glow = false);
+    /// <summary>One count at the right. Text (v0.1.2, economy W1): drawn in place of the number ("41 / 66", the population and its cap); Icon: a picture before the word;
+    /// Tip: lines shown when the mouse rests on it.</summary>
+    public readonly record struct Count(string Label, string Short, int Number, bool Glow = false, string? Text = null, string Icon = "", string Tip = "", bool Warn = false);
 
-    private sealed class Cell { public Good Good; public string Name = "", Amount = "", Room = "", Rate = "", Tip = "", Call = "", Icon = ""; public Vector4 Square, RateInk; public float Fill; public int Ready = -1, Most = -1; public float In = float.NaN, Out = float.NaN; }
+    private sealed class Cell { public Good Good; public string Name = "", Amount = "", Rate = "", Tip = "", Call = "", Icon = ""; public Vector4 Square, RateInk; public float Fill; public int Ready = -1, Most = -1; public float In = float.NaN, Out = float.NaN; }
     private static readonly Vector4 Green = new(0.42f, 0.66f, 0.26f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1);
     private const float Gap = 7, CountGap = 12, PauseWide = 52, SpeedWide = 34, MenuWide = 48; // Gap: what the interface leaves between things on one line
     private readonly Cell[] _cells = new Cell[10]; private int _cellsN; private readonly StockNow[] _stock = new StockNow[16]; private long _asked = -1000;
@@ -78,7 +80,6 @@ public sealed class HudStrip
                 else { ui.Box(new Vector2(x - 1, (bar - icon) / 2 - 1), new Vector2(icon + 2), Ui.Bone with { W = UiStyle.TopPlate }, 3); ui.Icon(c.Icon, new Vector2(x, (bar - icon) / 2), icon, new Vector4(UiStyle.TopBright, UiStyle.TopBright, UiStyle.TopBright, 1)); } // v0.1.1b (note 28): brighter, on a faint light plate
                 x += icon + 4;
                 ui.TextAt(new Vector2(x + UiStyle.AmountSlot - M(c.Amount, strip), ink), c.Amount, Ui.Bone, strip); x += UiStyle.AmountSlot + 2; // right-aligned in its slot, so it doesn't jiggle
-                if (level < 3) { ui.TextAt(new Vector2(x, inkSmall), c.Room, Ui.Dim, small); x += roomSlot + 4; }
                 if (level < 1 && c.Rate != "") ui.TextAt(new Vector2(x, inkSmall), c.Rate, c.RateInk, small);
                 if (c.Fill > 0) ui.Box(new Vector2(at.X, bar - UiStyle.Edge - UiStyle.FillLine), new Vector2(cellW * MathF.Min(1, c.Fill), UiStyle.FillLine), c.Fill >= UiStyle.FullAt ? Ui.Orange : Ui.Bone with { W = UiStyle.FillAlpha });
             }
@@ -86,7 +87,10 @@ public sealed class HudStrip
             var cx = left - pad - clockW - countsW - fpsW + CountGap; ui.TextAt(new Vector2(cx, ink), _clock, Ui.Bone, strip); cx += clockW;
             for (var i = 0; i < countsShown; i++)
             {
-                var n = counts[i]; var word = level >= 2 ? n.Short : n.Label; ui.TextAt(new Vector2(cx, inkSmall), word, Ui.Dim, small); cx += M(word, small) + 3; ui.TextAt(new Vector2(cx, ink), Num(n.Number), n.Glow ? Ui.Glow : Ui.Bone, strip); cx += numberSlot + CountGap;
+                var n = counts[i]; var word = level >= 2 ? n.Short : n.Label; var from = cx;
+                if (n.Icon != "" && ui is Ui hasIcon && hasIcon.HasIcon(n.Icon)) { var icon = MathF.Min(UiStyle.TopIcon, bar - 2) * 0.8f; ui.Icon(n.Icon, new Vector2(cx, (bar - icon) / 2), icon, new Vector4(UiStyle.TopBright, UiStyle.TopBright, UiStyle.TopBright, 1)); cx += icon + 3; } // v0.1.2: the population's picture
+                ui.TextAt(new Vector2(cx, inkSmall), word, Ui.Dim, small); cx += M(word, small) + 3; var text = n.Text ?? Num(n.Number); ui.TextAt(new Vector2(cx, ink), text, n.Warn ? Ui.Orange : n.Glow ? Ui.Glow : Ui.Bone, strip); cx += (n.Text is null ? numberSlot : MathF.Max(numberSlot, M(text, strip))) + CountGap;
+                if (n.Tip != "") ui.Hint(new Vector2(from, 0), new Vector2(cx - from, bar), n.Tip);
             }
             if (showFps) ui.TextAt(new Vector2(cx, inkSmall), _fps, Ui.Dim, small);
         }
@@ -105,8 +109,12 @@ public sealed class HudStrip
     /// <summary>The name of a speed's button, as the tutorial and the smoke script know it: "1/4", "1/2", "1x", "16x".</summary>
     public string SpeedName(ReadOnlySpan<float> speeds, int i) { if (i < 2) return Speed4[i]; var s = speeds[i]; if (!_speedNames.TryGetValue(s, out var n)) _speedNames[s] = n = string.Create(CultureInfo.InvariantCulture, $"{s:0}x"); return n; }
 
-    private static float CellWide(int level, float roomSlot, float rateSlot) => 3 + MathF.Min(UiStyle.TopIcon, UiStyle.TopBar - 2) + 4 + UiStyle.AmountSlot + 2 + (level < 3 ? roomSlot + 4 : 0) + (level < 1 ? rateSlot + 4 : 0);
-    private float CountsWide(ReadOnlySpan<Count> counts, int n, bool shorter, float numberSlot) { var w = 0f; for (var i = 0; i < n; i++) w += M(shorter ? counts[i].Short : counts[i].Label, UiStyle.TextSmall) + 3 + numberSlot + CountGap; return w; }
+    /// <summary>v0.1.2 (3-hour run issue 19): no "/room" on the bar any more (it was the ship's room, and showed even on howitzers).</summary>
+    private static float CellWide(int level, float roomSlot, float rateSlot) => 3 + MathF.Min(UiStyle.TopIcon, UiStyle.TopBar - 2) + 4 + UiStyle.AmountSlot + 2 + (level < 1 ? rateSlot + 4 : 0);
+    private float CountsWide(ReadOnlySpan<Count> counts, int n, bool shorter, float numberSlot)
+    {
+        var w = 0f; for (var i = 0; i < n; i++) { var c = counts[i]; w += M(shorter ? c.Short : c.Label, UiStyle.TextSmall) + 3 + (c.Text is null ? numberSlot : MathF.Max(numberSlot, M(c.Text, UiStyle.TextStrip))) + CountGap + (c.Icon != "" ? MathF.Min(UiStyle.TopIcon, UiStyle.TopBar - 2) * 0.8f + 3 : 0); } return w;
+    }
 
     /// <summary>Every 10 ticks: the side's stocks, and new words only where a number changed.</summary>
     private void Refresh(IWar war)
@@ -123,12 +131,11 @@ public sealed class HudStrip
     {
         if (_cellsN == _cells.Length) return; var c = _cells[_cellsN++]; var ready = Math.Max(0, s.Ready); if (c.Good == s.Good && c.Ready == ready && c.Most == s.Most && c.In == s.In && c.Out == s.Out && c.Name != "") return;
         if (c.Good != s.Good || c.Name == "") { c.Good = s.Good; c.Name = war.NameOf(s.Good); var look = WarLook.Of(s.Good); c.Square = new Vector4(look, 1); c.Call = "strip." + c.Name.ToLowerInvariant(); c.Icon = CostCard.SmallIconOf(s.Good); }
-        c.Ready = ready; c.Most = s.Most; c.In = s.In; c.Out = s.Out; c.Amount = Num(ready); c.Room = "/" + Short(s.Most); c.Fill = s.Most > 0 ? ready / (float)s.Most : 0;
+        c.Ready = ready; c.Most = s.Most; c.In = s.In; c.Out = s.Out; c.Amount = Num(ready); c.Fill = s.Most > 0 ? ready / (float)s.Most : 0;
         var net = s.In - s.Out; c.Rate = s.In == 0 && s.Out == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{(net >= 0 ? "+" : "")}{net:0.#}");
         c.RateInk = net >= 0 ? Green : ready < -net * 5 ? Amber : Ui.Dim; // amber: it falls, and less than five minutes are left
         var other = Math.Max(0, s.Has - ready);
         c.Tip = string.Create(CultureInfo.InvariantCulture, $"{c.Name}\n{ready:N0} / {s.Most:N0}{(other > 0 ? $", {other:N0} more at mines, farms and works" : "")}\n{s.In:0.#} in, {s.Out:0.#} out a minute"); // v0.1.1b (note 28): the name alone on its first line
     }
 
-    private static string Short(int n) => n >= 10000 ? string.Create(CultureInfo.InvariantCulture, $"{n / 1000}k") : n >= 1000 ? string.Create(CultureInfo.InvariantCulture, $"{n / 1000f:0.#}k") : n.ToString(CultureInfo.InvariantCulture);
 }

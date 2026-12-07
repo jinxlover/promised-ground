@@ -55,6 +55,9 @@ public sealed class WarPanels : IPlayPart
         var clicked = u.Tile(picture, label, t.Wide, off, cost, _have.Have); var spot = u.LastTile; if (now) ui.Box(spot.At + new Vector2(0, spot.Size.Y - UiStyle.Underline), new Vector2(spot.Size.X, UiStyle.Underline), Ui.Orange);
         if (u.LastHover) u.Card(picture, label, means, cost, seconds, _have.Have, crew, off); return clicked;
     }
+    /// <summary>"Rifle squad (3)": a make's name with how many of it wait (v0.1.2, 3-hour run issue 15), kept once made.</summary>
+    private string Waiting(string shown, int n) { var key = (shown, n); if (!_waits.TryGetValue(key, out var s)) _waits[key] = s = $"{shown} ({n})"; return s; }
+    private readonly Dictionary<(string, int), string> _waits = [];
     /// <summary>"Makes 50", kept once made.</summary>
     private string Many(int n) { if (n <= 1) return ""; if (!_many.TryGetValue(n, out var s)) _many[n] = s = $"Makes {n}"; return s; }
 
@@ -103,7 +106,7 @@ public sealed class WarPanels : IPlayPart
         if (b.Ruin) ui.Text("In ruins. Engineers can mend it.", Amber, 14);
         else if (b.Built < 1) ui.Text($"Being built: {b.Built * 100:0}%{(b.Why != "" ? ". " + b.Why : "")}", Amber, 14);
         else if (b.Why != "") ui.Text(b.Why, Amber, 14);
-        if (b.HealthFull > 0) ui.Text($"Health {b.Health / b.HealthFull * 100:0}%{(b.CrewFull > 0 ? $"    Workers {b.Crew} of {b.CrewFull}" : "")}", Ui.Bone, 14);
+        if (b.HealthFull > 0) ui.Text($"Health {b.Health / b.HealthFull * 100:0}%{(b.CrewFull > 0 ? $"    Labourers {b.Crew} of {b.CrewFull}" : "")}", Ui.Bone, 14);
         if (!b.Ruin && b.Built >= 1)
             switch (k.Does)
             {
@@ -111,8 +114,9 @@ public sealed class WarPanels : IPlayPart
                 case Purpose.Works: Works(c, ui, b, k); break;
                 case Purpose.Bunker: Bunker(c, ui, b, k); break;
                 case Purpose.Fitting: Fitting(c, ui, b, k); break;
+                case Purpose.Home: Home(ui, b); break; // v0.1.2 (economy W1)
             }
-        if (k.Does != Purpose.Headquarters) Store(ui, b);
+        if (k.Does is not (Purpose.Headquarters or Purpose.Home)) Store(ui, b);
         ui.Space(4); if (k.Does != Purpose.Headquarters)
         {
             ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: b.Doomed)); c.Deeds.Did(b.Doomed ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"
@@ -151,14 +155,22 @@ public sealed class WarPanels : IPlayPart
         }
     }
 
-    /// <summary>The ship: two lines, one for research and one for people, trucks and officers. Several wait in each; the first goes on.</summary>
+    /// <summary>v0.1.2 (economy W1): a home: its beds, and the population over the whole side (the cap the homes give).</summary>
+    private void Home(IUi ui, in BuildingNow b)
+    {
+        var w = _war!.War; ui.Text($"Beds {b.Beds}", Ui.Bone, 14); ui.Text($"Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Dim, 14);
+    }
+
+    /// <summary>The ship: two lines, one for research and one for people, vehicles and officers. Several wait in each; the first goes on. v0.1.2: its bunks count toward the cap;
+    /// each make's tile says how many of it wait (3-hour run issue 15).</summary>
     private void Headquarters(PlayContext c, IUi ui, in BuildingNow b)
     {
-        ui.Space(4); ui.Text("Make", Ui.Bone, 15);
+        var w = _war!.War; ui.Text($"Bunks {b.Beds}    Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Bone, 14);
+        ui.Space(4); ui.Text("Make", Ui.Bone, 15); var queued = _war.CopyQueue(b.Number, _queue);
         var n = 0; var tiles = Tiles(ui); foreach (var m in _makes)
         {
-            if (m.Side != Side.Humans || m.Made == Made.Research) continue; ui.Call("make." + m.Name);
-            if (Tile(ui, n++, tiles, CostCard.MakePicture(m.Name), m.Shown, m.Why != "" ? m.Why : null, m.Cost, m.Seconds, m.Means, m.Crew)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, What: m.Number)); c.Deeds.Did("make " + m.Name); }
+            if (m.Side != Side.Humans || m.Made == Made.Research) continue; ui.Call("make." + m.Name); var waits = 0; for (var i = 0; i < queued; i++) if (_queue[i].Make == m.Number) waits++;
+            if (Tile(ui, n++, tiles, CostCard.MakePicture(m.Name), waits > 0 ? Waiting(m.Shown, waits) : m.Shown, m.Why != "" ? m.Why : null, m.Cost, m.Seconds, m.Means, m.Crew)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, What: m.Number)); c.Deeds.Did("make " + m.Name); }
         }
         Queue(c, ui, b, false); /* v0.1.1b (tutorial-run note 17): the waiting ones only, as buttons with their x; no heading, no "Nothing queued" */ ui.Space(4); ui.Text("Research", Ui.Bone, 15); Queue(c, ui, b, true); ui.Call("ship.research"); if (ui.Button(_tree.Open ? "Research tree (open)" : "Research tree  (I)", 180)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); } /* the tree itself is in the research tree, so this one stays short */
         ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground" : "Meeting point", 180)) _rally = !_rally; // v0.1.1b (note 17): the button alone
@@ -209,7 +221,7 @@ public sealed class WarPanels : IPlayPart
         if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: b.Doomed)); c.Deeds.Did(b.Doomed ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; }
     }
 
-    /// <summary>v0.1.1b (tutorial-run note 30): one line of supply that needs the player: held up (no truck or worker free) or cut. "Mine to the ship: Every truck is busy".</summary>
+    /// <summary>v0.1.1b (tutorial-run note 30): one line of supply that needs the player: held up (no labourer free) or cut. "Ore Mine to supply depot: waiting for carriers".</summary>
     private void Line(IUi ui, in LineNow l)
     {
         var from = _war!.Building(l.From, out var f) && KindOf(f) is { } k ? k.Shown : "?"; var to = _war.Building(l.To, out var t) && KindOf(t) is { } k2 ? k2.Shown : "?";
@@ -224,7 +236,8 @@ public sealed class WarPanels : IPlayPart
     {
         if (ui.Panel("supply", "Supply", at, new Vector2(Wide, Tall(ui, at)), false))
         {
-            var w = _war!.War; ui.Text($"Labourers {w.Labourers} ({w.LabourersIdle} idle)", Ui.Bone, 14);
+            var w = _war!.War; ui.Text($"Labourers {w.Labourers}: {Math.Max(0, w.Labourers - w.Carrying - w.LabourersIdle)} at work, {w.Carrying} carrying, {w.LabourersIdle} idle", Ui.Bone, 14); // v0.1.2 (3-hour run issue 1)
+            ui.Text($"Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Dim, 14);
             var low = ""; var n = _war.CopyStocks(Side.Humans, _stock); for (var i = 0; i < n; i++) { ref var s = ref _stock[i]; if (s.Out > s.In && s.Ready < (s.Out - s.In) * 5) low += (low == "" ? "" : ", ") + _war.NameOf(s.Good).ToLowerInvariant(); }
             if (low != "") ui.Text("Running low: " + low, Amber, 14);
             for (var i = 0; i < _linesN; i++) if (Stuck(_lines[i])) Line(ui, _lines[i]);
