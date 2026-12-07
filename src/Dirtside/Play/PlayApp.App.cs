@@ -40,11 +40,13 @@ public sealed partial class PlayApp
     private void Limit(Stopwatch watch)
     {
         if (Settings.FrameLimit <= 0) { _frameAt = watch.Elapsed.TotalSeconds; return; }
+        if (!_fineTimer) { _fineTimer = true; if (OperatingSystem.IsWindows()) try { _ = TimeBeginPeriod(1); } catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { } } // review: Windows sleeps in 15.6 ms steps unless asked for 1 ms
         var next = _frameAt + 1.0 / Settings.FrameLimit; var now = watch.Elapsed.TotalSeconds; if (next < now - 0.25) next = now; // far behind: no catching up
         while ((now = watch.Elapsed.TotalSeconds) < next) { if (next - now > 0.002) Thread.Sleep(1); else Thread.SpinWait(64); }
         _frameAt = next;
     }
-    private double _frameAt;
+    private double _frameAt; private bool _fineTimer;
+    [System.Runtime.InteropServices.DllImport("winmm.dll", EntryPoint = "timeBeginPeriod")] private static extern uint TimeBeginPeriod(uint ms);
 
     // ---- The rules' share of a frame (3-hour run issue 11)
 

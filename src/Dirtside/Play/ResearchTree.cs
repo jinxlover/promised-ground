@@ -15,8 +15,10 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class ResearchTree
 {
-    private static readonly Vector4 Known = new(0.42f, 0.66f, 0.26f, 1), KnownFill = new(0.09f, 0.14f, 0.07f, 0.96f), Can = new(0.95f, 0.62f, 0.12f, 1), CanFill = new(0.16f, 0.11f, 0.05f, 0.96f),
-        Locked = new(0.62f, 0.18f, 0.12f, 1), LockedFill = new(0.09f, 0.065f, 0.06f, 0.96f), Line = new(0.40f, 0.38f, 0.34f, 0.9f), Bar = new(0.95f, 0.52f, 0.07f, 1),
+    // v0.1.2 (app review; B13 gap 62): known, ready and locked follow the colour set the player chose (AppLook.cs); the usual set keeps the tree's own colours.
+    private static Vector4 Known => Palette.Good; private static Vector4 Can => Palette.Name == "usual" ? CanUsual : Palette.Warn; private static Vector4 Locked => Palette.Name == "usual" ? LockedUsual : Palette.Bad * new Vector4(0.7f, 0.7f, 0.7f, 1);
+    private static readonly Vector4 KnownFill = new(0.09f, 0.14f, 0.07f, 0.96f), CanUsual = new(0.95f, 0.62f, 0.12f, 1), CanFill = new(0.16f, 0.11f, 0.05f, 0.96f),
+        LockedUsual = new(0.62f, 0.18f, 0.12f, 1), LockedFill = new(0.09f, 0.065f, 0.06f, 0.96f), Line = new(0.40f, 0.38f, 0.34f, 0.9f), Bar = new(0.95f, 0.52f, 0.07f, 1),
         Time = new(0.62f, 0.59f, 0.52f, 1);
     private const float Details = 300, QueueTall = 70, Margin = 12, FitLeast = 0.45f, FitMost = 1f;
     private static readonly Vector4 Dimmed = new(0.02f, 0.02f, 0.02f, 0.72f);
@@ -215,7 +217,7 @@ public sealed class ResearchTree
         if (_chosen < 0 || _chosen >= _techs.Length)
         {
             ui.Text("Click a card for details", Ui.Dim, 14);
-            ui.Text("Green: known. Amber: ready. Red: needs research first.", Ui.Dim, 13);
+            ui.Text(Palette.Name == "usual" ? "Green: known. Amber: ready. Red: needs research first." : "Blue: known. Yellow: ready. Orange: needs research first.", Ui.Dim, 13); // v0.1.2 (app review): the words follow the colour set
             ui.Text("Drag: move. Wheel: zoom.", Ui.Dim, 13);
             ui.Text("Find: type a name. Enter: next. Esc: clear.", Ui.Dim, 13);
         }

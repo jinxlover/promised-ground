@@ -62,3 +62,10 @@ The solution builds with 0 errors and the same 55 warnings as before.
 2. Two starts in a row that end without any message (a driver can do that) are also taken as the card's fault. Fine, or only a real card error?
 3. A bug's card is blank until seen **in this war**. Should it remember across wars instead?
 4. The Biter's card says "Chewer bug" (our dull name for it in DOCTRINE 3c). Keep that, or "Biter"?
+
+## Review (wave 3)
+Checked every item of the brief against the diff: all eight are there in full, no stand-ins (the bug cards are rendered from the game's models), no goal card, player text short. Fixed:
+1. **The research tree kept red against green** in the Red-green safe colours (B13 62 names bars, rings and ghosts; the tree's known/locked frames were the one red-vs-green left), and its key said "Green ... Red". Known, ready and locked now come from the colour set (the usual set keeps the tree's own colours exactly), and the key's words follow it (`ResearchTree.cs`).
+2. **The frame limit stuttered**: Windows sleeps in 15.6 ms steps unless a program asks for 1 ms, so a 60 limit gave frames of 12 to 21 ms. The limit now asks for 1 ms timing the first time it is used (`PlayApp.App.cs`, `timeBeginPeriod`).
+3. The Hive guard's card said "Guards the Hive's heart"; the heart is rooms W4's and not in the game yet: "Guards the Hive." (`data/interface.json`).
+Built: 0 errors. `V012AppTests` (window) run once after: 4 passed.
