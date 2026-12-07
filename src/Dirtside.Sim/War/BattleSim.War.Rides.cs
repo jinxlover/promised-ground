@@ -47,11 +47,7 @@ public sealed partial class BattleSim
                 case Lift.Driving: if (left < m.GetOut || left < m.GetOut * 4 && b.Held > 3) { Out(t); break; } _task[first + t] = new Task { Duty = Duty.Go, X = q.GoX, Z = q.GoZ, Node = -1, Other = -1, Way = 1 + w.Ways.Ask(q.GoX, q.GoZ, _tick, b.X, b.Z) }; break;
             }
         }
-        for (var k = 0; k < Infantry; k++)
-        {
-            var q = _squads[k]; if (q.Able == 0 || q.Truck >= 0 || q.Order != Order.Reinforce || q.Near + q.Crowd > 0 || (q.GoX - q.X) * (q.GoX - q.X) + (q.GoZ - q.Z) * (q.GoZ - q.Z) < m.RideFrom * m.RideFrom || !CalmAt(q.X, q.Z, Side.Humans)) continue;
-            var best = -1; var bd = m.RideReach * m.RideReach; for (var t = 0; t < TruckSlots; t++) { if (!CanLift(first + t)) continue; ref var b = ref _b[first + t]; var d = (b.X - q.X) * (b.X - q.X) + (b.Z - q.Z) * (b.Z - q.Z); if (d < bd) { bd = d; best = t; } } if (best < 0) continue; w.Rides[best] = new Ride { Lift = Lift.Coming, Squad = k, Since = _tick }; q.Truck = first + best;
-        }
+        // v0.1.2 (economy W1, the owner: "player-controlled troop transports"): no transport fetches a squad by itself any more; a squad boards one by order (Garrison.cs).
     }
 
     /// <summary>Everybody gets down beside the truck, and it is free again.</summary>

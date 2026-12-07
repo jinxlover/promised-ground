@@ -33,19 +33,16 @@ public sealed partial class BattleData
     /// <param name="Needs">Research that must be known before it can be ordered: all of them (Build 4: a list, for the research tree's several prerequisites).</param>
     /// <param name="Icon">The research tree's picture for its card ("": none yet; the research track draws them).</param>
     /// <param name="Raises">Research only: the number it raises ("supply.truckCarries", "mines.rate"), by the share By (0.5: half as much again).</param>
-    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string[]? Needs = null, string? Raises = null, float By = 0, string? Icon = null, int Steel = 0, int Pop = 0) { public Cost Cost => new(Iron, Copper, Coal, Food, Steel: Steel); } // v0.1.2 (C0; economy W1): Pop: population it takes
+    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string[]? Needs = null, string? Raises = null, float By = 0, string? Icon = null, int Steel = 0, int Pop = 0, string[]? Makeup = null) { public Cost Cost => new(Iron, Copper, Coal, Food, Steel: Steel); } // v0.1.2 (C0; economy W1): Pop: population it takes; Makeup: a squad made from a list in data, one man each ("role" or "role:kit", economy W1: the Clearing squad)
 
     /// <param name="Fetch">How far a squad's runner goes for a crate.</param>
-    /// <param name="TruckCarries">Pieces of one kind of goods in one truck. The research "bigger trucks" raises this number.</param>
-    /// <param name="TruckLoading">Seconds to load or unload one piece.</param>
-    /// <param name="CutFor">Seconds a line counts as cut after a truck was lost on it; no truck drives it meanwhile.</param>
-    /// <param name="Least">The smallest load worth a drive.</param>
+    /// <param name="CutFor">Seconds a walk is drawn red after a man carrying on it was lost (v0.1.2, economy W1: trucks carry no goods; labourers carry on foot, war.json carry).</param>
     /// <param name="DigRich">Ore left in a field at which a mine digs at its rate; richer faster (up to DigMost times), poorer slower (down to a quarter).</param>
     /// <param name="ScorchEvery">Seconds of work after which a mine or works burns a little more of its ground.</param>
     /// <param name="ShipKeeps">Of each ore and food, what the headquarters keeps for building and people: works are brought only what lies above it.</param>
-    public sealed record SupplyData(float Fetch, int TruckCarries, float TruckLoading, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, int Least, float DigRich, float DigMost, float ScorchEvery, int ShipKeeps = 100,
+    public sealed record SupplyData(float Fetch, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, float DigRich, float DigMost, float ScorchEvery, int ShipKeeps = 100,
         int CrateCartridges = 240, int CrateShells = 400, int CrateRockets = 120, float CrateLow = 0.5f, float CrateReach = 60, int RunnerRounds = 1, int RunnerShells = 4, int RunnerRockets = 2,
-        int HandRounds = 1, int HandShells = 4, int HandRockets = 2, float CarryPace = 0.75f, int GunStack = 10, float GunStackFrom = 250, int CrateTeam = 4, float CratePace = 0.55f, float CrateLift = 1.6f, float[]? CrateCorners = null, float CrateSetFrom = 8, float CrateStuck = 10); // v0.1.1 (A2, supply W1); v0.1.2 (C0; crates W2): a crate holds 10x inside, the same outside; a team of CrateTeam carries it at CratePace of a walk, lifting in CrateLift s, hands at CrateCorners [along, across] m from its middle; it is set down within CrateSetFrom m, or where a team stood CrateStuck s: ammo crates, runners, hands, gun stacks
+        float CarryPace = 0.75f, int GunStack = 10, float GunStackFrom = 250, int CrateTeam = 4, float CratePace = 0.55f, float CrateLift = 1.6f, float[]? CrateCorners = null, float CrateSetFrom = 8, float CrateStuck = 10); // v0.1.1 (A2, supply W1); v0.1.2 (C0; crates W2): a crate holds 10x inside, the same outside; a team of CrateTeam carries it at CratePace of a walk, lifting in CrateLift s, hands at CrateCorners [along, across] m from its middle; it is set down within CrateSetFrom m, or where a team stood CrateStuck s: ammo crates, runners, hands, gun stacks
 
     /// <param name="Near">Metres from the wall at which Engineers work.</param>
     /// <param name="Mend">Health a second that one team mends, for MendIron iron every 10 seconds.</param>

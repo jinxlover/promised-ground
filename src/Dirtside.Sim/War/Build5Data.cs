@@ -39,7 +39,7 @@ public sealed partial class BattleData
     /// <summary>Building ruins fade (owner): Fade, seconds until a ruin is gone.</summary>
     public sealed record RuinsData(float Fade = 120);
     /// <summary>Crews from idle workers (owner's Q3): Engineers, a Plough, the Sower. A rifle squad takes tactics squads.size.</summary>
-    public sealed record CrewsData(int Engineers = 4, int Plough = 2, int Sower = 3, int Transport = 1, string[]? Priority = null); // v0.1.2 (C0): Transport: its driver (drive W3); Priority: building kinds crewed first, in order (economy W1)
+    public sealed record CrewsData(int Engineers = 4, int Plough = 2, int Sower = 3, int Transport = 1, string[]? Priority = null, float FreeAfter = 10); // v0.1.2 (C0): Transport: its driver (drive W3); Priority: building kinds crewed first, in order; FreeAfter: seconds a building stands stalled before its labourers are freed (economy W1)
     /// <summary>Ctrl+number on selected men (AA 4): the most men one Detach takes.</summary>
     public sealed record DetachData(int MostMen = 64);
     /// <summary>Dig in on arrival (item 33; builders W2): a foxhole is Foxhole metres of trench for PerFoxhole men; Most: most foxholes in the war at once; Deepen: seconds to full depth;

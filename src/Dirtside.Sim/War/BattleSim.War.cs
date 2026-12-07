@@ -171,7 +171,7 @@ public sealed partial class BattleSim
     private BattleData.BuildingData KindOf(Structure s) => _d.Buildings[s.Kind];
     private int BuildingKind(string name) => Array.FindIndex(_d.Buildings, b => b.Name == name);
     private static Block Box(BattleData.BuildingData d, float x, float z, float yaw) => new(d.Name, x, z, yaw, d.HalfWide, d.HalfDeep, d.Height);
-    private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun or Purpose.Trench); // Build 4: men step over pipes and past the fence's posts
+    private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun or Purpose.Trench or Purpose.Pile); // Build 4: men step over pipes and past the fence's posts; v0.1.2 (economy W1): and over piles
     private Structure? Find(int number) { foreach (var s in _w!.Buildings) if (s.Number == number) return s; return null; }
 
     /// <summary>A building is there from now on: an outline at built = 0, finished at 1. Null: no room (see <see cref="Room"/>), or the kind doesn't exist.
@@ -241,8 +241,8 @@ public sealed partial class BattleSim
         for (var g = 0; g < s.Howitzers + s.Mortars; g++) { var mortar = g >= s.Howitzers; var b = Put(mortar ? "mortar_pit" : "howitzer_pit", sx - (mortar ? 85 : 60), sz + (g - (s.Howitzers + s.Mortars - 1) / 2f) * 14 + 30); if (b.Tube >= 0) { var t = _tubes[b.Tube]; t.Rounds = (mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds) / 2; } }
         var squads = Math.Clamp(w.Setup.Squads, 0, SquadSlots - s.Engineers); for (var q = 0; q < squads; q++) RaiseSquad(Trade.Soldiers, _d.Squads.Size, sx - 130 - q / 12 * 14, sz + (q % 12 - (Math.Min(12, squads) - 1) / 2f) * 26); for (var q = 0; q < s.Engineers; q++) RaiseSquad(Trade.Engineers, 4, sx - 45, sz - 20 + q * 14);
         for (var n = 0; n < _d.Steady.Landed && squads > 0; n++) Commission(sx, sz); // hands: officers land with the ship
-        for (var n = 0; n < s.Transports; n++) RaiseHand(Trade.Trucks, sx - 30, sz + 34 + n * 6); var landing = s.Workers * 4 + (w.Setup.Works ? Math.Max(0, _d.StarterKit.Workers) : 0); /* owed-rules: the kit's own hands land too, so start.workers stay idle for the first Engineers and Rifle squad */ for (var n = 0; n < landing; n++) RaiseHand(Trade.Workers, sx - 26 - n % 4 * 2, sz - 34 - n / 4 * 2);
-        if (w.Setup.Works) StarterKit(); // v0.1.1 (item 14): every war begins with the starter kit built (below); after the guns and the people, so it stands on neither
+        for (var n = 0; n < s.Transports; n++) RaiseHand(Trade.Trucks, sx - 30, sz + 34 + n * 6); var landing = s.Workers * 4 + (w.Setup.Works ? Math.Max(0, _d.StarterKit.Workers) : 0); /* owed-rules: the kit's own hands land too; v0.1.2: start.workers groups of four labourers stay free to carry */ for (var n = 0; n < landing; n++) RaiseHand(Trade.Workers, sx - 26 - n % 4 * 2, sz - 34 - n / 4 * 2);
+        if (w.Setup.Works) StarterKit(); // v0.1.1 (item 14): every war begins with the starter kit built (below); after the guns and the people, so it stands on neither. v0.1.2: with homes enough for the landing
         // The Hive: burrows round its foot, nests lying round them, the nearest to us first.
         var hive = w.Hive = Put("hive", p.HiveX, p.HiveZ, MathF.PI / 2); Stock(hive, Good.Iron, hv.Iron); Stock(hive, Good.Copper, hv.Copper); Stock(hive, Good.Coal, hv.Coal); Stock(hive, Good.Food, hv.Food); var dug = new Burrow[Math.Clamp(hv.Burrows, 1, 24)];
         for (var n = 0; n < dug.Length; n++) { var a = (n + 0.5f) * MathF.Tau / dug.Length; float x = p.HiveX + 62 * MathF.Cos(a), z = p.HiveZ + 62 * MathF.Sin(a), yaw = MathF.Atan2(MathF.Cos(a), MathF.Sin(a)); dug[n] = new Burrow { X = x, Z = z, Yaw = yaw, MouthX = x + MathF.Sin(yaw) * 5.2f, MouthZ = z + MathF.Cos(yaw) * 5.2f }; Put("bug_burrow", x, z, yaw); } _burrows = dug; HeapBurrows();
@@ -254,16 +254,21 @@ public sealed partial class BattleSim
 
     /// <summary>v0.1.1 (item 14): the starter kit (war.json starterKit), built and finished within starterKit.within metres of the ship, each where a player's own building of that kind
     /// may stand (CanBuild: inside the ship's border, nothing in the way, a mine on its ore), at spots from the map's own dice like the ship's. Mines first (on the nearest field of their
-    /// ore), then the hand furnace (crewed before the works), then the rest as listed, the supply depot last, beside the works (v0.1.1b). They work at once with the workers who land.</summary>
+    /// ore), then the hand furnace (crewed before the works), then the rest as listed, the supply depots last: one beside the works (v0.1.1b), and "depot:mines" beside the first mine
+    /// (v0.1.2, B1 2.7: the dug ore has somewhere near to go). They work at once with the labourers who land. v0.1.2 (economy W1): then homes (starterKit.more) until the landing fits
+    /// under the population cap with starterKit.room to spare, as many as fit within the ring.</summary>
     private void StarterKit()
     {
         var kinds = _d.StarterKit.Kinds ?? []; var dice = new Dice(Dice.Mix(Seed ^ 0x5717E2C1UL)); var within = MathF.Max(60, _d.StarterKit.Within);
-        Structure? works = null; // v0.1.1b (note 27): the supply depot stands beside the works, so the men carrying its ammunition have a short walk
+        Structure? works = null, mine = null; // v0.1.1b (note 27): the supply depot stands beside the works, so the men carrying its ammunition have a short walk
         for (var pass = 0; pass < 4; pass++) foreach (var e in kinds)
         {
             var c = e.IndexOf(':'); var name = c < 0 ? e : e[..c]; var ore = c < 0 ? null : e[(c + 1)..]; var kind = BuildingKind(name); var does = kind < 0 ? Purpose.Bank : _d.Buildings[kind].Does;
-            if ((name == "mine" ? 0 : name == "hand_furnace" ? 1 : does == Purpose.Depot ? 3 : 2) != pass) continue; var s = KitOne(name, ore, ref dice, within, pass == 3 ? works : null); if (does == Purpose.Works && works is null) works = s;
+            if ((name == "mine" ? 0 : name == "hand_furnace" ? 1 : does == Purpose.Depot ? 3 : 2) != pass) continue;
+            if (does == Purpose.Depot && ore == "mines") { KitOne(name, null, ref dice, within, mine ?? works); continue; } // v0.1.2 (B1 2.7): the second depot, by the mines
+            var s = KitOne(name, ore, ref dice, within, pass == 3 ? works : null); if (does == Purpose.Works && works is null) works = s; if (name == "mine" && mine is null) mine = s;
         }
+        var more = _d.StarterKit.More; for (var n = 0; n < 40 && BuildingKind(more) >= 0 && PopUsed() + Math.Max(0, _d.StarterKit.Room) > PopCap() && PopCap() < _d.Population.Most; n++) if (KitOne(more, null, ref dice, within) is null) break;
     }
 
     private Structure? KitOne(string name, string? ore, ref Dice dice, float within, Structure? near = null)

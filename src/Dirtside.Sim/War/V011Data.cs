@@ -10,7 +10,7 @@ public sealed partial class BattleData
     /// <summary>Item 14 (opening W1, tutorial W3): what every war starts with, already built near the ship, placed by the seed like the ship. Kinds: building names; a mine on an ore as
     /// "mine:coal". Within: metres from the ship. Workers (owed-rules): people who land with the kit to work it, beside start.workers groups, so those stay idle for the first crews.
     /// WorksIron, WorksCoal, FurnaceCoal (v0.1.1b, tutorial-run note 27): what the kit's works and hand furnace land with, so ammunition is made in the first minutes.</summary>
-    public sealed record StarterKitData(string[]? Kinds = null, float Within = 220, int Workers = 20, int WorksIron = 40, int WorksCoal = 40, int FurnaceCoal = 10);
+    public sealed record StarterKitData(string[]? Kinds = null, float Within = 220, int Workers = 20, int WorksIron = 40, int WorksCoal = 40, int FurnaceCoal = 10, int Room = 6, string More = "bunkhouse"); // v0.1.2 (economy W1): Room: population room the landing keeps under the cap; More: the home added until it does
 
     /// <summary>A6 (opening W1): how a war opens. HiveNear: our people this near the Hive wake it (m); Near: this near a colony wakes that colony only (m); WakeLocal: seconds in which every
     /// nest of a woken colony is up (those nearest the trouble at once); ColonyShare: the Hive turns to war when this share of its colonies is lost; Patience: minutes after the landing when it turns to war anyway (A6.1: 2 hours);

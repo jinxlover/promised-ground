@@ -51,7 +51,7 @@ public sealed class NewWar(PlayApp app)
 
     /// <summary>A slider of the page: what it says, the numbers it moves, and how. Times: each number is its own value times the slider; else the slider is the number itself.</summary>
     private sealed record Setting(string Id, string Says, string Tip, string[] Keys, bool Times, float Least, float Most, bool Inverse = false) { public float Value = float.NaN; }
-    private static readonly string[] People = ["squad", "engineers", "worker", "officer"];
+    private static readonly string[] People = ["squad", "engineers", "labourers", "officer"]; // v0.1.2 (economy W1): the make is "labourers"
     private readonly Setting[] _sides =
     [
         new("hive stock", "Hive's stock (%)", "Iron, copper, coal and sap at the Hive at the start", ["hive.hive.iron", "hive.hive.copper", "hive.hive.coal", "hive.hive.food"], true, 0, 1000),

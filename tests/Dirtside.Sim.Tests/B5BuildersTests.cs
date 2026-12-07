@@ -84,23 +84,6 @@ public class B5BuildersTests
         Assert.NotNull(join); Assert.Equal(0, Holes()); Assert.True(join.Long >= most * s.Data.DigIn.Foxhole - 0.05f, $"the trench is {join.Long:0.0} m for {most} foxholes");
     }
 
-    /// <summary>Crews come from idle workers: a squad with too few is refused with the count; with enough the workers are taken when it is paid and given back when it is taken back.</summary>
-    [Fact]
-    public void AMakeNeedsIdleWorkersAndACancelGivesThemBack()
-    {
-        using (var s = BattleSim.NewWar(9, Small with { Squads = 0 }, With(("war.start.engineers", 0), ("war.start.workers", 2))))
-        {
-            for (var i = 0; i < 20; i++) s.Step(); var why = (string)Call(s, "WhyNot", WarTests.Make(s, "squad"))!; Assert.Equal("Needs 11 idle labourers (8 idle)", why);
-            s.Give(new Order(OrderKind.Make, s.War.Ours, What: WarTests.Make(s, "squad"))); for (var i = 0; i < 40; i++) s.Step(); s.Building(s.War.Ours, out _); Assert.False(Field<WarState>(s, "_w").Ship.Paid);
-        }
-        using (var s = BattleSim.NewWar(9, Small with { Squads = 0 }, With(("war.start.engineers", 0), ("war.start.workers", 3), ("war.makes.squad.seconds", 120))))
-        {
-            for (var i = 0; i < 20; i++) s.Step(); Assert.Equal(12, s.IdleWorkers());
-            s.Give(new Order(OrderKind.Make, s.War.Ours, What: WarTests.Make(s, "squad"))); for (var i = 0; i < 30; i++) s.Step(); Assert.True(War(s).Ship.Paid, "not paid"); Assert.Equal(1, s.IdleWorkers());
-            s.Give(new Order(OrderKind.Unmake, s.War.Ours, What: 0)); for (var i = 0; i < 30; i++) s.Step(); Assert.Equal(12, s.IdleWorkers());
-        }
-    }
-
     /// <summary>C3: IsDug follows the pieces dug, in any order (a line dug from its far stretch first); IsFlooded is false where nothing is dug or the trench is dry.</summary>
     [Fact]
     public void DugPiecesInAnyOrderAndTheFloodedQuery()

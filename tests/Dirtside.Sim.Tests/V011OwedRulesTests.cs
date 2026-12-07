@@ -17,14 +17,14 @@ public class V011OwedRulesTests : IDisposable
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "dirtside owed tests", Guid.NewGuid().ToString("N"));
     public void Dispose() { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); }
 
-    /// <summary>Item 1: the starter kit's own workers land with it, so a new war has idle workers for Engineers and a Rifle squad at once (no "Needs 4 idle workers (0 idle)").
+    /// <summary>Item 1 (v0.1.2: population is a cap): the starter kit lands with homes, so a new war has room for Engineers and a Rifle squad at once.
     /// Broken once: starterKit.workers 0.</summary>
     [Fact]
     public void TheStartLeavesIdleWorkersForEngineersAndARifleSquad()
     {
         using var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 0, Bugs: 0, Stock: 4), With()); for (var t = 0; t < 20 * 30; t++) s.Step();
         var kit = Field<WarState>(s, "_w").Buildings.Count(b => b.Side == Side.Humans && b.Stands && b.Number != s.War.Ours); Assert.True(kit >= 5, $"the starter kit stands: {kit}");
-        var need = (int)Call(s, "CrewOf", Made.Squad)! + (int)Call(s, "CrewOf", Made.Engineers)!; Assert.True(s.IdleWorkers() >= need, $"{s.IdleWorkers()} idle workers, {need} wanted");
+        var room = s.War.PopulationCap - s.War.Population; Assert.True(room >= 15, $"population {s.War.Population} of {s.War.PopulationCap}: no room for Engineers and a Rifle squad"); // v0.1.2: population is a cap
         foreach (var name in new[] { "engineers", "squad" }) Assert.Equal("", (string)Call(s, "WhyNot", WarTests.Make(s, name))!);
         s.Give(new Order(OrderKind.Make, s.War.Ours, What: WarTests.Make(s, "engineers"))); s.Give(new Order(OrderKind.Make, s.War.Ours, What: WarTests.Make(s, "squad")));
         var engineers = Groups(s, GroupKind.Engineers).Length; for (var t = 0; t < 20 * 90 && (Groups(s, GroupKind.Engineers).Length == engineers || Groups(s, GroupKind.Squad).Length == 0); t++) s.Step();

@@ -127,7 +127,7 @@ public class B4CrashTests(ITestOutputHelper log) : IDisposable
         log.WriteLine($"stepped in {seconds:F1} s; calm seen {quiet}; tunnel open {tunnelOpen}; a worker went home {sentHome}; iron made {w.In[1, (int)Good.Iron] - made}; commander's bunker placed {filled}; " +
             $"squad in the bunker emptied {emptied}, magazines back {runner}; hand furnace \"{hand.Why}\"; dug by {string.Join(",", dugBy)}; workers {string.Join(",", Enumerable.Range(0, b.Length).Where(i => b[i].Role == Role.Hand).Select(i => b[i].Act))}; line dug {line.Built:P0}");
     }
-    /// <summary>A second, tiny war (no start base, so the workers are free): workers dig a trench line given to them and, idle, walk home and are gone; a squad that holds digs its
+    /// <summary>A second, tiny war (no start base, so the workers are free): workers dig a trench line given to them and never vanish (v0.1.2); a squad that holds digs its
     /// banks, its riflemen beside their engineer.</summary>
     [Fact]
     public void WorkersDigThenGoHomeAndRiflemenDigBesideTheirEngineer()
@@ -138,11 +138,11 @@ public class B4CrashTests(ITestOutputHelper log) : IDisposable
         Assert.True(s.Building(s.War.Ours, out var ship)); var o = new Order(OrderKind.Build, s.WorkersGroup, ship.X - 60, ship.Z + 70, ship.X - 50, ship.Z + 70, Kind(s, "trench_line"));
         Assert.True(s.WorkersGroup >= 0 && s.CanBuild(o).Can, s.CanBuild(o).Why); s.Give(o);
         bool worker = false, rifleman = false, gone = false;
-        for (var t = 0; t < 20 * 240 && !(worker && rifleman && gone); t++) // Build 5: four workers to a line (builders.handsPerLine), so the line takes about 150 s
+        for (var t = 0; t < 20 * 240 && !(worker && rifleman); t++) // Build 5: four workers to a line (builders.handsPerLine), so the line takes about 150 s
         {
             s.Step(); if (t % 5 != 0) continue;
             for (var i = 0; i < b.Length; i++) { if (b[i].Act == Act.Dig) { worker |= b[i].Role == Role.Hand; rifleman |= b[i].Role == Role.Rifleman; } gone |= b[i].Role == Role.Hand && b[i].Act == Act.Dead && b[i].Gone; }
         }
-        Assert.True(worker, "no worker dug"); Assert.True(rifleman, "no rifleman dug beside his engineer"); Assert.True(gone, "no idle worker went home");
+        Assert.True(worker, "no worker dug"); Assert.True(rifleman, "no rifleman dug beside his engineer"); Assert.False(gone, "an idle labourer vanished (v0.1.2: they never do)");
     }
 }

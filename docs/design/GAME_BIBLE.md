@@ -821,6 +821,18 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **The char patch** *(art and rules)* | Flat black ground under a bug work our flame killed; any other fallen work leaves none | Burnt matter can't be taken back (DOCTRINE 3) | It stays; it marks what we did |
 | **A closed bug hole** *(art)* | Shovelled shut: tamped raw earth to the brim with spade marks and spoil round it, a scar our men made. Blown in: a wider sunken crater with the pale lining broken in it | The hole stays open until we close it (8.15 Closing a bug hole); the player must see which holes are shut | A closed hole is still a scar on their ground, and the ground round it stays dug |
 
+### 8.16 v0.1.2 economy: register lines, written before anything is drawn (economy W1, 7 December 2026)
+*Problem, shape, price, as in 8.13. Real models, straight in (the owner, board q16).*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Home** `home` (the old `house`, recoloured) | A small poured-grey house on a high foot, black plate roof, an iron stove pipe, four amber windows, one orange panel by the door | People must sleep near the work, and one stove warms six | 8 iron; beds for six |
+| **Bunkhouse** `bunkhouse` | A long low concrete hall, a row of narrow arched amber windows down each side, a rank of four stove pipes, riveted roof, a door at each end | Twenty-four people under one roof and one line of stoves; one shift goes in at one end as another comes out of the other | 30 iron, 4 copper; one hit puts out a whole row of windows |
+| **Block** `block` | Four storeys of stacked concrete bays on buttressed feet, rows of arched windows, iron straps between the storeys, a bell in an iron cage on the roof | Seventy-two people on the ground of one, steel in the frame so it can rise; the bell calls a shift without power | 40 iron, 30 steel after Steel; seen from far off |
+| **Population** (rules) | Lit windows: the fuller the side, the brighter the glass | Troops cost beds as well as food and iron, so every squad empties a street | Losing homes lowers how many you may field; nobody dies of it |
+| **Carried goods** `goods_*` | Sacks on the shoulder (ore, coal, food), strapped bars at the chest (iron, copper, steel), a cartridge box with an orange band, two shells in a wooden frame, two rockets lashed together, a howitzer lashed on two poles for four men, a mortar on one man's shoulder | Every good goes on foot (the owner): a player must see what each man carries, and where it goes | Slow: ten at a time; a man shot drops it |
+| **Piles** `pile_*` | The same loads lying on a trodden patch, a heap that grows as it fills; a gun on its carry frame | A carrier killed or called away sets his load down; it must be seen, and fetched | Nobody's: never a target, never in the way, gone when empty |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 

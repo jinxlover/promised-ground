@@ -107,6 +107,17 @@
     "bunkhouse": {"many": "bunkhouses", "one": "bunkhouse", "tab": "Prices"},
     "block": {"many": "blocks", "one": "block", "tab": "Prices"},
     "pile": {"many": "piles", "one": "pile", "tab": "Prices"},
+    "pile_cartridges": {"many": "piles of laser cartridges", "one": "pile of laser cartridges", "tab": "Prices"},
+    "pile_shells": {"many": "piles of shells", "one": "pile of shells", "tab": "Prices"},
+    "pile_iron": {"many": "piles of iron", "one": "pile of iron", "tab": "Prices"},
+    "pile_copper": {"many": "piles of copper", "one": "pile of copper", "tab": "Prices"},
+    "pile_coal": {"many": "piles of coal", "one": "pile of coal", "tab": "Prices"},
+    "pile_food": {"many": "piles of food", "one": "pile of food", "tab": "Prices"},
+    "pile_howitzer": {"many": "piles of howitzers", "one": "pile of howitzers", "tab": "Prices"},
+    "pile_mortar": {"many": "piles of mortars", "one": "pile of mortars", "tab": "Prices"},
+    "pile_iron_ore": {"many": "piles of iron ore", "one": "pile of iron ore", "tab": "Prices"},
+    "pile_rockets": {"many": "piles of rockets", "one": "pile of rockets", "tab": "Prices"},
+    "pile_steel": {"many": "piles of steel", "one": "pile of steel", "tab": "Prices"},
     "spotlight": {"many": "spotlights", "one": "spotlight", "tab": "Prices"},
     "barbed_wire": {"many": "barbed wire", "one": "barbed wire", "tab": "Prices"},
     "tank_traps": {"many": "tank traps", "one": "tank trap", "tab": "Prices"},
@@ -353,13 +364,10 @@
     } },
     { "tab": "War", "group": "Supply", "at": "war.supply", "numbers": {
       "fetch": {"name": "How far a runner goes for ammunition (m)", "means": "And how far a gun may be from its shells.", "range": [40, 1000]},
-      "truckCarries": {"name": "A truck carries", "means": "Pieces of one kind of goods. Research may raise it.", "range": [1, 2000]},
-      "truckLoading": {"name": "Seconds to load one piece", "means": "And to unload it.", "range": [0, 5]},
       "bombsPerShell": {"name": "Mortar bombs from one shell", "means": "Mortars need less.", "range": [1, 20]},
       "rocketsPerCrate": {"name": "Rockets in a crate", "means": "For the squad's launcher.", "range": [0, 20]},
       "roundsPerCrate": {"name": "Shots in a crate", "means": "What one runner brings back.", "range": [100, 10000]},
-      "cutFor": {"name": "Seconds a road counts as cut", "means": "After a truck was lost on it. No truck drives it meanwhile.", "range": [0, 900]},
-      "least": {"name": "Smallest load worth a drive", "means": "Pieces. Less waits until there is more.", "range": [1, 200]},
+      "cutFor": {"name": "Seconds a walk shows red", "means": "After a labourer carrying on it was lost.", "range": [0, 900]},
       "digRich": {"name": "Ore in a field for a mine's ordinary speed", "means": "Richer fields dig faster, poorer ones slower.", "range": [100, 500000]},
       "digMost": {"name": "A mine on a rich field digs at most (times)", "means": "Its ordinary speed. It never digs slower than a quarter.", "range": [1, 10]},
       "scorchEvery": {"name": "Mines and works burn their ground every (s)", "means": "Of work. A little more dead ground each time.", "range": [5, 3600]},
@@ -531,7 +539,7 @@
     } },
     { "tab": "War", "group": "The Sower", "at": "war.rocketTruck", "numbers": {
       "most": {"name": "Most Sowers at once", "means": "", "range": [0, 40], "step": 1},
-      "crew": {"name": "Crew of a Sower", "means": "Taken from idle labourers.", "range": [1, 10], "step": 1},
+      "crew": {"name": "Crew of a Sower", "means": "", "range": [1, 10], "step": 1},
       "health": {"name": "Health of a Sower", "means": "", "range": [100, 20000]},
       "rockets": {"name": "Rockets in a load", "means": "", "range": [1, 64], "step": 1},
       "ripple": {"name": "Seconds between rockets in a ripple", "means": "", "range": [0.05, 3]},
@@ -567,10 +575,12 @@
       "fade": {"name": "Seconds before a ruin fades away", "means": "", "range": [5, 3600]}
     } },
     { "tab": "War", "group": "Crews", "at": "war.crews", "numbers": {
-      "engineers": {"name": "Labourers who become Engineers", "means": "", "range": [1, 20], "step": 1},
-      "plough": {"name": "Labourers who crew a Construction Vehicle", "means": "", "range": [1, 10], "step": 1},
-      "sower": {"name": "Labourers who crew a Sower", "means": "", "range": [1, 10], "step": 1}
+      "engineers": {"name": "Men in an Engineer team", "means": "", "range": [1, 20], "step": 1},
+      "plough": {"name": "Crew of a Construction Vehicle", "means": "", "range": [1, 10], "step": 1},
+      "sower": {"name": "Sower crew if made at the ship", "means": "", "range": [1, 10], "step": 1}
     } },
+    { "tab": "War", "group": "Labourers at work", "at": "war.crews", "track": "economy", "numbers": {
+      "freeAfter": {"name": "A building that can't work lets its labourers go after (s)", "means": "", "range": [1, 600]} } },
     { "tab": "War", "group": "Making squads by hand", "at": "war.detach", "numbers": {
       "mostMen": {"name": "Most men split off at once", "means": "Ctrl and a number on men you picked.", "range": [1, 500], "step": 1}
     } },
@@ -1289,7 +1299,7 @@
       "handFurnace.makes": {"name": "Hand furnace: iron out each time", "means": "", "range": [1, 50]},
       "handFurnace.seconds": {"name": "Hand furnace: seconds each time", "means": "", "range": [0.5, 120]},
       "coalKj": {"name": "Energy in a piece of coal (kJ)", "means": "", "range": [100, 100000]},
-      "idleLeave": {"name": "Seconds an idle labourer waits before he walks home", "means": "", "range": [0, 3600]},
+      "idleLeave": {"name": "Seconds before an idle labourer goes to wait by a home or depot", "means": "", "range": [0, 3600]},
       "startIronOre": {"name": "Iron ore beside the ship at the start", "means": "", "range": [0, 2000]},
       "mateShare": {"name": "Each rifleman beside his engineer digs", "means": "Share of an engineer's rate.", "range": [0, 2], "unit": "%"} } },
     { "tab": "War", "group": "Ammo crates and carrying", "at": "war.supply", "numbers": {
@@ -1301,9 +1311,6 @@
       "runnerRounds": {"name": "A runner carries laser cartridges", "means": "Boxes a trip.", "range": [0, 50]},
       "runnerShells": {"name": "A runner carries shells", "means": "A trip.", "range": [0, 50]},
       "runnerRockets": {"name": "A runner carries rockets", "means": "A trip.", "range": [0, 50]},
-      "handRounds": {"name": "A labourer carries laser cartridges", "means": "Boxes a trip, by hand.", "range": [0, 50]},
-      "handShells": {"name": "A labourer carries shells", "means": "A trip, by hand.", "range": [0, 50]},
-      "handRockets": {"name": "A labourer carries rockets", "means": "A trip, by hand.", "range": [0, 50]},
       "carryPace": {"name": "Carrying, men walk at", "means": "Share of their walk.", "range": [0.1, 1], "unit": "%"},
       "gunStack": {"name": "Shells stacked by one gun", "means": "", "range": [0, 100], "step": 1},
       "gunStackFrom": {"name": "A gun crew fetches shells from within (m)", "means": "", "range": [10, 2000]} } },
@@ -1312,7 +1319,8 @@
       "workers": {"name": "Labourers landing for the starter kit", "means": "", "range": [0, 100], "step": 1, "acts": "new"},
       "worksIron": {"name": "Starter works lands with iron", "means": "", "range": [0, 200], "step": 1, "acts": "new"},
       "worksCoal": {"name": "Starter works lands with coal", "means": "", "range": [0, 200], "step": 1, "acts": "new"},
-      "furnaceCoal": {"name": "Starter hand furnace lands with coal", "means": "", "range": [0, 100], "step": 1, "acts": "new"} } },
+      "furnaceCoal": {"name": "Starter hand furnace lands with coal", "means": "", "range": [0, 100], "step": 1, "acts": "new"},
+      "room": {"name": "Population room the landing keeps", "means": "More homes stand at the start until there is.", "range": [0, 100], "step": 1, "acts": "new"} } },
     { "tab": "War", "group": "Advanced furnace", "at": "works.works", "numbers": {
       "advancedFurnace.ore": {"name": "Advanced furnace: iron in each time", "means": "", "range": [1, 50]},
       "advancedFurnace.coal": {"name": "Advanced furnace: coal each time", "means": "", "range": [0, 20]},
@@ -1403,8 +1411,8 @@
       "rockets": {"name": "Labourer's load of rockets", "means": "Pieces a trip.", "step": 1, "range": [0, 10]},
       "howitzerTeam": {"name": "Labourers who carry a howitzer", "means": "", "step": 1, "range": [0, 20]},
       "mortarTeam": {"name": "Labourers who carry a mortar", "means": "", "step": 1, "range": [0, 5]},
-      "liftSeconds": {"name": "Seconds to pick a load up", "means": "", "range": [0, 1], "unit": "%"},
-      "setSeconds": {"name": "Seconds to set a load down", "means": "", "range": [0, 1], "unit": "%"},
+      "liftSeconds": {"name": "Seconds to pick a load up", "means": "", "range": [0, 5]},
+      "setSeconds": {"name": "Seconds to set a load down", "means": "", "range": [0, 5]},
       "feedSeconds": {"name": "Seconds to feed a works", "means": "", "range": [0, 7]},
       "pileJoin": {"name": "Loads set down join a pile within (m)", "means": "", "range": [0, 30]},
       "pilesMost": {"name": "Most piles", "means": "", "step": 1, "more": true, "range": [0, 300]} } },
@@ -1427,7 +1435,7 @@
       "crateSetFrom": {"name": "A crate is set down within (m)", "means": "Of where it was asked.", "range": [0, 40]},
       "crateStuck": {"name": "Seconds stuck before a crate is set down", "means": "", "range": [0, 50]} } },
     {"tab": "War", "group": "Crews", "at": "war.crews", "track": "drive", "numbers": {
-      "transport": {"name": "Labourers who drive a transport", "means": "", "range": [1, 10], "step": 1} } },
+      "transport": {"name": "Drivers of a transport", "means": "", "range": [1, 10], "step": 1} } },
     {"tab": "War", "group": "Transport", "at": "war.transport", "track": "drive", "numbers": {
       "seats": {"name": "Seats in a transport", "means": "", "step": 1, "range": [0, 55]},
       "flapShooters": {"name": "Men who shoot from the transport", "means": "Those nearest the flap.", "step": 1, "range": [0, 20]},
