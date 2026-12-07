@@ -16,14 +16,14 @@ public class B4ProbeTests
     private static (BattleSim S, HiveMind M) Blank(int squads)
     {
         var s = BattleSim.NewWar(5, new WarSetup(Half: 1500, Apart: 2400, Squads: squads, Bugs: 600), With(("hive.hive.guard", 0), ("hive.hive.keep", 0), ("hive.hive.probe.byTunnel", 0))); for (var t = 0; t < 60; t++) s.Step(); // the Hive has counted its nests
-        var m = (HiveMind)Field(s, "_hive"); m.Buildings.Clear(); Array.Clear(m.SeenAt); Array.Clear(m.SeenMen); m.Now = null; return (s, m);
+        var m = (HiveMind)Field(s, "_hive"); m.Mind.Buildings.Clear(); Array.Clear(m.Mind.At); Array.Clear(m.Mind.Men); m.Now = null; return (s, m);
     }
 
     /// <summary>A lone depot of ours the Hive has just seen, where our ship stands.</summary>
     private static (float X, float Z) KnowADepot(BattleSim s, HiveMind m)
     {
         s.Building(s.War.Ours, out var ship); var depot = Array.FindIndex(s.Data.Buildings, b => b.Does == Purpose.Depot);
-        m.Buildings.Add(new HiveKnows { Number = 999_999, Kind = depot, X = ship.X, Z = ship.Z, Tick = (int)s.Tick }); return (ship.X, ship.Z);
+        m.Mind.Buildings.Add(new HiveKnows { Number = 999_999, Kind = depot, X = ship.X, Z = ship.Z, Tick = (int)s.Tick }); return (ship.X, ship.Z);
     }
 
     /// <summary>With its strength twice what it believes the depot needs, an unprobed Hive waits (it wants three times); each probe raises its confidence; after two it attacks.

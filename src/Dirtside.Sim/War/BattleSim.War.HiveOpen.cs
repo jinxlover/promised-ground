@@ -8,7 +8,8 @@ namespace Dirtside.Sim.Battle;
 // its nests get up and it defends itself; nothing else comes. The Hive turns to war (WokenAt, "The Hive is awake", then today's war: probes, offensives, tunnels, lessons) when we
 // go for the fortress (a sting at its own place, a Hive work hurt, our men within opening.hiveNear), when opening.colonyShare of all colonies that ever stood are lost, or after
 // opening.patience minutes from the landing. Watchers: a few small groups sent from the nearest colony stand on high ground about opening.watchAt metres from what it knows of ours.
-// Builder bugs (Role.Mason): a bug work raised during the war grows only while builders work at it. The Hive knows only what its bodies saw, and where the ship came down.
+// Builder bugs (Role.Mason): a bug work raised during the war grows only while builders work at it. The Hive knows only what its bodies saw (v0.1.2: not where the ship came down; a colony
+// knows what its own bugs saw, and sends scouts out until it finds us: BattleSim.War.HiveKnow.cs).
 // Once a second on one thread (Opening, MasonsHive); every tick: GrowBugWorks; each builder's own step: Builds (any thread, writes only itself).
 public sealed partial class BattleSim
 {
@@ -30,7 +31,7 @@ public sealed partial class BattleSim
         var w = _w!; var m = _hive; var p = w.Planet; var size = _d.Household.Size; int burrow = BuildingKind("bug_burrow"), pit = BuildingKind("hive_pit"), tower = BuildingKind("psy_tower"), garden = BuildingKind("hive_garden"); if (burrow < 0 || pit < 0) return;
         foreach (var f in p.Colonies)
         {
-            if ((uint)f >= (uint)p.Patches.Length || m.Places.Count >= 60) continue; var o = p.Patches[f]; var home = MathF.Atan2(p.HiveX - o.X, p.HiveZ - o.Z); // its burrow on the side of the field that faces the Hive
+            if ((uint)f >= (uint)p.Patches.Length || m.Places.Count >= PlacesOpen) continue; /* v0.1.2 (B9 critic 4): hive.json places, the founding's room kept */ var o = p.Patches[f]; var home = MathF.Atan2(p.HiveX - o.X, p.HiveZ - o.Z); // its burrow on the side of the field that faces the Hive
             if (!Spot(burrow, o.X, o.Z, home, o.Radius + 15, o.Radius + 90, out var bx, out var bz)) continue; var yaw = MathF.Atan2(bx - o.X, bz - o.Z);
             var den = Place(burrow, bx, bz, yaw, 1); if (den is null) continue; var b = new Burrow { X = bx, Z = bz, Yaw = yaw, MouthX = bx + MathF.Sin(yaw) * 5.2f, MouthZ = bz + MathF.Cos(yaw) * 5.2f }; Array.Resize(ref _burrows, _burrows.Length + 1); _burrows[^1] = b; HeapBurrow(b);
             var k = m.Places.Count; var nests = NestsFor(o.Full); var place = new HivePlace { Field = f, X = bx, Z = bz, Room = nests * size, State = HivePlace.Standing, Founded = _tick, LastRaise = _tick, Burrow = _burrows.Length - 1, Den = den }; m.Places.Add(place); m.ColoniesMade++; m.ColoniesLanded++;
@@ -51,18 +52,18 @@ public sealed partial class BattleSim
     /// us sorted into sectors (so its first probe after the turn goes where it is least sure). After the turn only the watchers come home.</summary>
     private void Opening()
     {
-        var w = _w!; var m = _hive; var op = Op; if (m.PlaceOf.Length == 0 || m.Places.Count == 0) return;
-        if (w.WokenAt >= 0) { foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && m.Doing[h.I] == HiveMind.Watching) GoHome(h); return; }
+        var w = _w!; var m = _hive; var op = Op; if (m.PlaceOf.Length == 0 || m.Places.Count == 0) return; if (!On(CheatKind.CommandBugs)) ColonyScouts();
+        if (w.WokenAt >= 0) { foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && m.Doing[h.I] == HiveMind.Watching) GoHome(h, true); return; }
         var hive = m.Places[0];
         // 1. We go for the fortress: our men seen within opening.hiveNear of it, and nearer to it than to where the ship came down (on the small proving ground the two stand close).
         if (MenNear(hive.X, hive.Z, op.HiveNear, Fresh, out var nx, out var nz) > 0 && Vector2.DistanceSquared(new(nx, nz), new(hive.X, hive.Z)) < Vector2.DistanceSquared(new(nx, nz), new(w.Planet.ShipX, w.Planet.ShipZ))) { Turn(1, nx, nz); return; }
-        // 2. Too many colonies lost. 3. The time is up.
-        if (m.ColoniesMade > 0 && m.ColoniesLost >= Math.Max(1, (int)MathF.Ceiling(op.ColonyShare * m.ColoniesMade))) { Turn(2, hive.X, hive.Z); return; }
+        // 2. Too many colonies lost, as the Hive has heard (v0.1.2: a Psybug brings the word). 3. The time is up.
+        if (m.ColoniesMade > 0 && m.ColoniesHeardLost >= Math.Max(1, (int)MathF.Ceiling(op.ColonyShare * m.ColoniesMade))) { Turn(2, hive.X, hive.Z); return; }
         if (op.Patience > 0 && _tick * Dt >= op.Patience * 60) { Turn(3, hive.X, hive.Z); return; }
         for (var k = 1; k < m.Places.Count; k++)
         {
             var p = m.Places[k]; if (p.State != HivePlace.Standing) continue;
-            if (p.AwakeAt < 0) { if (MenNear(p.X, p.Z, op.Near, Fresh, out var cx, out var cz) > 0 && Vector2.DistanceSquared(new(cx, cz), new(p.X, p.Z)) < Vector2.DistanceSquared(new(cx, cz), new(w.Planet.ShipX, w.Planet.ShipZ))) WakePlace(k, cx, cz); continue; }
+            if (p.AwakeAt < 0) { if (MenNear(k, p.X, p.Z, op.Near, Fresh, out var cx, out var cz) > 0 && Vector2.DistanceSquared(new(cx, cz), new(p.X, p.Z)) < Vector2.DistanceSquared(new(cx, cz), new(w.Planet.ShipX, w.Planet.ShipZ))) WakePlace(k, cx, cz); continue; }
             if ((_tick - p.AwakeAt) * Dt < op.WakeLocal) continue; foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && !h.Awake && m.PlaceOf[h.I] == k && m.Doing[h.I] != HiveMind.Watching) { h.Awake = true; h.AbleThen = h.Fighters; m.Deep[h.I] = false; }
         }
         if (!On(CheatKind.CommandBugs)) { Defend(awakeOnly: true); Watchers(); }
@@ -135,44 +136,62 @@ public sealed partial class BattleSim
         var n = 0; foreach (var h in _houses)
         {
             if (h.Used == 0 || h.Able == 0 || m.Doing[h.I] != HiveMind.Watching) continue; var g = n++; if (!again && !float.IsNaN(m.WatchX[h.I])) continue;
-            var (sx, sz) = WatchSpot(fx, fz, sender.X, sender.Z, g, Math.Max(op.Watchers, n)); m.WatchX[h.I] = fx; m.WatchZ[h.I] = fz; if ((h.GoX - sx) * (h.GoX - sx) + (h.GoZ - sz) * (h.GoZ - sz) > 30 * 30) Decide(h, new Told(OrderKind.Move, 0, sx, sz));
+            var (sx, sz) = WatchSpot(fx, fz, sender.X, sender.Z, g, Math.Max(op.Watchers, n), from == 0 ? TheHive : from); m.WatchX[h.I] = fx; m.WatchZ[h.I] = fz; if ((h.GoX - sx) * (h.GoX - sx) + (h.GoZ - sz) * (h.GoZ - sz) > 30 * 30) DecideHere(h, new Told(OrderKind.Move, 0, sx, sz)); // the colony's own word
         }
     }
 
-    /// <summary>What of ours the watchers watch: of all it knows (where the ship came down, buildings it has seen, men seen lately), the nearest to one of its colonies; and that colony
-    /// (the Hive's own place only when no colony stands). False: no place stands.</summary>
+    /// <summary>What of ours the watchers watch: of what each colony knows by its own bugs (v0.1.2: never where the ship came down), the nearest to that colony; and that colony
+    /// (the Hive's own place, by its copy, only when no colony knows of anything). False: nothing is known, so nothing is watched.</summary>
     private bool Front(out float fx, out float fz, out int from)
     {
-        var w = _w!; var m = _hive; fx = w.Planet.ShipX; fz = w.Planet.ShipZ; from = -1; var bd = float.MaxValue; float ox = fx, oz = fz; var of = -1;
-        void Try(float x, float z) { for (var k = 1; k < m.Places.Count; k++) { var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; var d = (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z); if (d < bd) { bd = d; of = k; ox = x; oz = z; } } }
-        Try(fx, fz); foreach (var k in m.Buildings) if (!k.Gone) Try(k.X, k.Z);
-        for (var s = 0; s < m.SeenAt.Length; s++) if (m.SeenAt[s] != 0 && _tick - m.SeenAt[s] <= Stale && m.SeenMen[s] > 0) Try(m.SeenX[s], m.SeenZ[s]);
-        if (of >= 0) { from = of; fx = ox; fz = oz; }
-        if (from < 0 && m.Places[0].State == HivePlace.Standing && !w.Hive.Ruin) from = 0; return from >= 0;
+        var w = _w!; var m = _hive; fx = fz = 0; from = -1; var bd = float.MaxValue;
+        for (var k = 1; k < m.Places.Count; k++) { var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; var d = NearestKnown(k, p.X, p.Z, out var kx, out var kz); if (d < bd) { bd = d; from = k; fx = kx; fz = kz; } }
+        if (from < 0 && m.Places[0].State == HivePlace.Standing && !w.Hive.Ruin) { var d = NearestKnown(TheHive, w.Hive.X, w.Hive.Z, out var kx, out var kz); if (d < float.MaxValue) { from = 0; fx = kx; fz = kz; } }
+        return from >= 0;
     }
 
     /// <summary>A watcher's spot: opening.watchAt metres from the nearest of ours it knows, towards the colony that sent it, fanned out by its number; of a few spots there, the highest.
-    /// Never nearer than watchAt to anything of ours it knows.</summary>
-    private (float, float) WatchSpot(float fx, float fz, float cx, float cz, int g, int all)
+    /// Never nearer than watchAt to anything of ours the colony knows.</summary>
+    private (float, float) WatchSpot(float fx, float fz, float cx, float cz, int g, int all, int who)
     {
         var op = Op; var r = op.WatchAt; var edge = _g.Half - 60; var a = MathF.Atan2(cx - fx, cz - fz) + (g - (all - 1) / 2f) * 0.5f; float bx = fx, bz = fz, bh = float.MinValue; var land = _field.Land!.Land;
         for (var n = 0; n < 7; n++)
         {
             var b = a + (n % 3 - 1) * 0.12f; var rr = r + (n / 3 - 1) * 25; float x = Math.Clamp(fx + rr * MathF.Sin(b), -edge, edge), z = Math.Clamp(fz + rr * MathF.Cos(b), -edge, edge);
-            for (var t = 0; t < 8; t++) { var near = NearestKnown(x, z, out var kx, out var kz); if (near >= r - 20) break; var d = MathF.Max(1, near); x = Math.Clamp(x + (x - kx) / d * (r - near + 5), -edge, edge); z = Math.Clamp(z + (z - kz) / d * (r - near + 5), -edge, edge); }
+            for (var t = 0; t < 8; t++) { var near = NearestKnown(who, x, z, out var kx, out var kz); if (near >= r - 20) break; var d = MathF.Max(1, near); x = Math.Clamp(x + (x - kx) / d * (r - near + 5), -edge, edge); z = Math.Clamp(z + (z - kz) / d * (r - near + 5), -edge, edge); }
             var h = land.Height(x, z); if (h > bh) { bh = h; bx = x; bz = z; }
         }
         return (bx, bz);
     }
 
-    /// <summary>Metres to the nearest of ours the Hive knows of (where the ship came down, buildings seen, men seen lately), and where that is.</summary>
-    private float NearestKnown(float x, float z, out float kx, out float kz)
+    // ---- v0.1.2 (bugs W1, B3 3): a colony's scouts. Nobody hands a colony where we are: while it knows of nothing it sends opening.scouts small groups of opening.scoutSize bugs, one every
+    // opening.scoutEvery seconds, each walking a slow ring outward to opening.scoutOut metres. A scout that sees anything of ours runs home with it; at home the colony knows, raises its
+    // watchers and sends a Psybug to the Hive. The first scouts are free, those that replace them are paid like watchers.
+
+    private const int ScoutLegs = 6;
+
+    private void ColonyScouts()
     {
-        var w = _w!; var m = _hive; kx = w.Planet.ShipX; kz = w.Planet.ShipZ; var bd = (kx - x) * (kx - x) + (kz - z) * (kz - z);
-        foreach (var k in m.Buildings) { if (k.Gone) continue; var d = (k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z); if (d < bd) { bd = d; kx = k.X; kz = k.Z; } }
-        for (var s = 0; s < m.SeenAt.Length; s++) { if (m.SeenAt[s] == 0 || _tick - m.SeenAt[s] > Stale || m.SeenMen[s] == 0) continue; var d = (m.SeenX[s] - x) * (m.SeenX[s] - x) + (m.SeenZ[s] - z) * (m.SeenZ[s] - z); if (d < bd) { bd = d; kx = m.SeenX[s]; kz = m.SeenZ[s]; } }
-        return MathF.Sqrt(bd);
+        var m = _hive; var op = Op; if (op.Scouts <= 0 || op.ScoutSize <= 0 || m.Leg.Length != _houses.Length) return; var every = (int)(MathF.Max(1, op.ScoutEvery) * ISimView.TicksPerSecond); var edge = _g.Half - 60;
+        foreach (var h in _houses)
+        {
+            if (h.Used == 0 || h.Able == 0 || m.Doing[h.I] != HiveMind.Looking || Wild(h)) continue; var k = m.PlaceOf[h.I]; if ((uint)k >= (uint)m.Places.Count) continue; var p = m.Places[k];
+            if (m.Holding[h.I] || m.Leg[h.I] >= ScoutLegs || (_tick - m.Since[h.I]) * Dt > 3 * 3600) { GoHome(h, true); Think(m.Holding[h.I] ? "A scout saw something of theirs: it runs home with it" : "A scout found nothing and comes home", h.X, h.Z); continue; }
+            if ((h.X - h.GoX) * (h.X - h.GoX) + (h.Z - h.GoZ) * (h.Z - h.GoZ) > 80 * 80 && (_tick - m.Since[h.I]) * Dt < 900 * (m.Leg[h.I] + 1)) continue;
+            m.Leg[h.I]++; var (x, z) = ScoutLeg(p, h.I, m.Leg[h.I]); DecideHere(h, new Told(OrderKind.Move, 0, Math.Clamp(x, -edge, edge), Math.Clamp(z, -edge, edge)));
+        }
+        for (var k = 1; k < m.Places.Count; k++)
+        {
+            var p = m.Places[k]; if (p.State != HivePlace.Standing || p.Den is not { Stands: true } || _tick - p.ScoutAt < every || KnowsAny(k, Stale)) continue; var out_ = 0; foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && m.PlaceOf[h.I] == k && m.Doing[h.I] == HiveMind.Looking) out_++; if (out_ >= op.Scouts) continue;
+            var free = p.Scouts < op.Scouts; var nest = NestMake(); if (nest is null) continue; var f = op.ScoutSize / (float)Math.Max(1, _d.Household.Size); var c = nest.Cost; var cost = new Cost((int)MathF.Ceiling(c.Iron * f), (int)MathF.Ceiling(c.Copper * f), (int)MathF.Ceiling(c.Coal * f), (int)MathF.Ceiling(c.Food * f));
+            if (!free && !CanPay(Side.Bugs, cost)) continue; var at = FreeHouse(); if (at < 0) return; var spot = SpotFor(k, at); if (!free) Pay(Side.Bugs, cost); var got = RaiseHouse(op.ScoutSize, SeamOf(_dice.Below(64)), spot.X, spot.Y, p.Burrow); if (got < 0) { if (!free) PayBack(Side.Bugs, cost); continue; }
+            var s = _houses[got]; m.Seat.Forget(got); m.PlaceOf[got] = k; m.Wild[got] = false; m.Cut[got] = -1; m.Holding[got] = false; m.NestNews[got] = 0; m.Leg[got] = 0; SetDoing(got, HiveMind.Looking); p.Scouts++; p.ScoutAt = _tick; if (!free) m.PaidNests++;
+            var (x, z) = ScoutLeg(p, got, 0); DecideHere(s, new Told(OrderKind.Move, 0, Math.Clamp(x, -edge, edge), Math.Clamp(z, -edge, edge))); Think("A colony knows nothing of them: scouts go out", p.X, p.Z);
+        }
     }
+
+    /// <summary>Where a scout walks on its leg: a ring round its colony, wider each leg, out to opening.scoutOut.</summary>
+    private (float, float) ScoutLeg(HivePlace p, int nest, int leg) { var r = Op.ScoutOut * (leg + 1) / ScoutLegs; var a = nest * 2.39996f + leg * 1.3f; return (p.X + r * MathF.Sin(a), p.Z + r * MathF.Cos(a)); }
 
     /// <summary>Which way a watcher looks: at what it watches. False: it isn't one.</summary>
     private bool WatchFacing(Household h, out Vector3 at)
