@@ -19,6 +19,8 @@ public sealed class InterfaceData
     public CameraLook Camera { get; init; } = new(); public SmallMapLook SmallMap { get; init; } = new(); public CardsLook Cards { get; init; } = new();
     // v0.1.1 (owed-window): cargo trucks in hand.
     public TrucksLook Trucks { get; init; } = new();
+    // v0.1.2 (C0): the hover's job label (rts-ui W4 draws it), by BodyJob name: the shortest plain words; {good} and {building} come from BodyView.JobOf.
+    public Dictionary<string, string> Jobs { get; init; } = [];
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
