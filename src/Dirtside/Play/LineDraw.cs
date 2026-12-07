@@ -91,6 +91,8 @@ public static class LineDraw
                     Put(into, at, g - Earth.TrenchDepth, Earth.TopHalf, Earth.TrenchDepth + 0.06f, half, dark, yaw); // the cut, its depth seen faintly through the ground
                     var heap = at + back * MathF.Max(Earth.TopHalf + MathF.Max(0.1f, look.SpoilRadius), look.SpoilOut); Put(into, heap, ground(a.X + heap.X, a.Y + heap.Y) - y0, MathF.Max(0.1f, look.SpoilRadius), MathF.Max(0.1f, look.SpoilHigh), half, earth, yaw); break;
                 case Purpose.Bank: Put(into, at, g, 1, MathF.Max(0.5f, height), half, earth, yaw); break;
+                case Purpose.Wire: Put(into, at - u * (half - 0.05f), g, 0.06f, 1.15f, 0.06f, iron, yaw); Put(into, at, g + 0.15f, MathF.Max(0.3f, halfWide * 0.5f), 0.75f, half, iron * 0.8f, yaw); break; // v0.1.2 (defences W3): a picket and its coils
+                case Purpose.Traps: for (var r = -1; r <= 1; r += 2) Put(into, at + side * (r * MathF.Max(0.5f, halfWide) * 0.4f) + u * (r * half * 0.5f), g, 0.45f, MathF.Max(0.5f, height), 0.45f, iron, yaw + MathF.PI / 4); break; // v0.1.2 (defences W3): two staggered rows of traps
                 default: Put(into, at, g, MathF.Max(0.3f, halfWide), MathF.Max(0.3f, height), half, concrete, yaw); break;
             }
         }

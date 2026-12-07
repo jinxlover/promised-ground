@@ -39,6 +39,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         using (var names = JsonDocument.Parse(File.ReadAllText(PlaceModel.PathOf("x").Replace("x.place", "names.json")))) foreach (var n in names.RootElement.GetProperty("stands").EnumerateObject()) _stands[n.Name] = (n.Value[0].GetString()!, n.Value[1].GetSingle());
         var r = c.Renderer; _pass = new PlacePass(c.Gpu, r.Lighting, new LayerTextures(c.Gpu)) { NearPixels = c.Quality.LodPixels * 0.85f }; _smoke = new PlaceSmokePass(c.Gpu, r.Lighting);
         r.Casters.Add(_pass); r.Casters.Add(_pass.Moving); r.Moving.Add(_pass.Moving); r.Opaque.Add(_pass); r.Opaque.Add(_smoke); r.Lights.Add(this); _scaffold = Find("bastion_scaffold"); _rubble = Find("bastion_rubble"); Current = this;
+        if (c.Sim is IWar { AtWar: true }) { _beams = new Effects.FxBeams(c.Gpu, r.Lighting); Effects.ParticleChain.Add(r, _beams); } // v0.1.2 (defences W3): the spotlights' beams
         var glow = GrownLook.GlowModel(); _glow = new KindDraw { Model = glow, Index = _pass.Add(glow) }; _kinds.Add(_glow);
         // Build 5 (item 9, b5-ghosts): the ghosts of what is in hand and what is ordered, drawn over the finished picture.
         if (c.Sim is IWar { AtWar: true } war)
@@ -147,6 +148,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         // v0.1.2 (night W1, B4 2): at night our lamps light what is round them, brighter as the night falls (look.day.ourLamps); never dimmed by an alarm (the owner: no alarms).
         var dayLook = (c.Sim as Dirtside.Sim.Battle.IChanging)?.Data.Look.Day; var dark = c.Renderer.Day?.Night ?? 0; var lampsLit = dark * MathF.Max(0, dayLook?.OurLamps ?? 0); _slots = Math.Clamp(dayLook?.LampSlots ?? 2, 0, FrameLighting.MaxPointLights);
         if (dark > 0.01f && dayLook is { Headlamps: > 0 }) Headlamps(c, dark * dayLook.Headlamps);
+        Defences(c, dark); // v0.1.2 (defences W3): wire, traps, the spotlights' heads, pools and beams (DefenceDraw.cs)
         for (var i = 0; i < _count; i++)
         {
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = Pick(v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null, v.Kind, v.Id); if (k?.Model is not { } m) continue;
@@ -305,20 +307,21 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         return new Vector3(0.9f, 0.8f, 0.7f);
     }
 
-    private const byte LightFire = 0, LightLamp = 1, LightHead = 2;
+    private const byte LightFire = 0, LightLamp = 1, LightHead = 2, LightSpot = 3; // v0.1.2 (defences W3): a spotlight's pool
     private int _slots = 2; private bool[] _vehicle = []; private int _vehicleKinds = -1;
 
     /// <summary>The strongest lights near what the camera looks at light what is round them: two fires at most, and at night our lamps and the vehicles' headlamps, up to
     /// look.day.lampSlots of the point lights in all (v0.1.2, night W1: the rest are the battle's). All other light is in the models.</summary>
     public void AddLights(float time, ref FrameConstants constants)
     {
-        var eye = new Vector3(constants.Camera.X, constants.Camera.Y, constants.Camera.Z); var fires = 0;
-        for (var n = 0; n < _slots && _lights.Count > 0; n++)
+        var eye = new Vector3(constants.Camera.X, constants.Camera.Y, constants.Camera.Z); var fires = 0; var spots = 0;
+        for (var n = 0; n < _slots + _spotSlots && _lights.Count > 0; n++)
         {
-            var best = -1; for (var i = 0; i < _lights.Count; i++) if ((_lights[i].Kind != LightFire || fires < 2) && (best < 0 || Score(_lights[i]) > Score(_lights[best]))) best = i;
+            var best = -1; for (var i = 0; i < _lights.Count; i++) if (_lights[i].Kind == LightSpot && spots < _spotSlots && (best < 0 || Score(_lights[i]) > Score(_lights[best]))) best = i; // v0.1.2 (defences W3): spotlights' pools first, light.slots of them
+            if (best >= 0) spots++; else if (n >= _slots + spots) return; else for (var i = 0; i < _lights.Count; i++) if (_lights[i].Kind != LightSpot && (_lights[i].Kind != LightFire || fires < 2) && (best < 0 || Score(_lights[i]) > Score(_lights[best]))) best = i;
             if (best < 0) return; var l = _lights[best]; _lights.RemoveAt(best); var slot = (int)constants.Jitter.W; if (slot >= FrameLighting.MaxPointLights || l.Strength < 0.1f) return;
             var flicker = l.Kind == LightHead ? 1f : 0.88f + 0.12f * MathF.Sin(time * 11f + best) * MathF.Sin(time * 7.3f); if (l.Kind == LightFire) fires++;
-            var colour = l.Kind switch { LightFire => new Vector3(1f, 0.36f, 0.08f) * 26f, LightLamp => new Vector3(1f, 0.52f, 0.17f) * 14f, _ => new Vector3(1f, 0.9f, 0.74f) * 30f };
+            var colour = l.Kind switch { LightFire => new Vector3(1f, 0.36f, 0.08f) * 26f, LightLamp => new Vector3(1f, 0.52f, 0.17f) * 14f, LightSpot => SpotColour * 40f, _ => new Vector3(1f, 0.9f, 0.74f) * 30f };
             constants.PointLights[slot * 2] = new Vector4(l.At, l.Radius * (l.Kind == LightHead ? 1 : 2.4f)); constants.PointLights[slot * 2 + 1] = new Vector4(colour * l.Strength * flicker, 0); constants.Jitter.W = slot + 1;
         }
         float Score((Vector3 At, float Strength, float Radius, byte Kind) l) => l.Strength / (1 + Vector3.DistanceSquared(l.At, eye));
@@ -339,7 +342,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     /// <summary>The bodies that drive: the transport (and the Sower on its chassis), the Construction Vehicle, the howitzer tank and the Ox.</summary>
     public static bool IsVehicle(string kind) => kind is "truck" or "plough" or "howitzer_tank" or "battle_tank";
 
-    public void Dispose() { if (Current == this) Current = null; _ghosts?.Dispose(); _smoke.Dispose(); _pass.Dispose(); }
+    public void Dispose() { if (Current == this) Current = null; _ghosts?.Dispose(); _beams?.Dispose(); _smoke.Dispose(); _pass.Dispose(); }
 }
 
 /// <summary>Build 5 (buildings-wire W4): which file draws a kind, its ruin and roof, and how a ruin looks as it fades. Plain rules, no graphics card: the checks (PlaceTests) call them.</summary>
