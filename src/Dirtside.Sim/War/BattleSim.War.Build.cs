@@ -33,7 +33,6 @@ public sealed partial class BattleSim
             {
                 if (ours is null || ours == w.Ship || ours.Ruin) return; TakeDown(ours, _d.Builders.TakenDown); break; // BattleSim.War.Jobs.cs
             }
-            case OrderKind.First: { if (ours is null || KindOf(ours).Does is Purpose.Depot or Purpose.Crate) return; /* v0.1.1 (A2): never on a supply depot or an ammo crate */ foreach (var x in w.Buildings) if (x.Side == Side.Humans) x.First = false; ours.First = o.What != 0; break; }
             case OrderKind.Make:
             {
                 if (ours is not null && KindOf(ours).Does == Purpose.Fitting) { OrderKit(ours, o); return; } // kit for a squad (BattleSim.War.Kit.cs)
@@ -92,7 +91,7 @@ public sealed partial class BattleSim
     {
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What]; var line = Lined(d);
         var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why, int by = -1) => new(false, why, -1, d.Seconds, pay, Blocker: by); // Build 5 (join W3): by = the building in the way, outlined by ghosts
-        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("Needs research: " + LockOf(d.Needs));
+        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("Needs " + LockOf(d.Needs));
         if (!line && NeedsInfluence(d) && !InInfluence(o.X, o.Z)) return new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true); // Build 5 (C6): after the lock and the poles, before grid and ground; lines skip it
         if (!Room()) return No("No more buildings fit");
         if (line)
@@ -292,14 +291,14 @@ public sealed partial class BattleSim
         var here = new Vector2(q.X, q.Z);
         foreach (var s in _w!.Buildings)
         {
-            if (!Wants(s) || s.Waiting && s.Short != Good.None && !s.First) continue; /* Build 5 (item 9): a ghost short of goods is not gone to (one put first is) */ var line = s.Long > 0 && s.Built < 1; var at = line ? LineWorkAt(s, q.X, q.Z) : WorkAt(s, q.X, q.Z); var d = Vector2.Distance(at, here);
+            if (!Wants(s) || s.Waiting && s.Short != Good.None) continue; /* Build 5 (item 9): a ghost short of goods is not gone to */ var line = s.Long > 0 && s.Built < 1; var at = line ? LineWorkAt(s, q.X, q.Z) : WorkAt(s, q.X, q.Z); var d = Vector2.Distance(at, here);
             if (!InReach(q, s)) { if (s.Asked && s.Built < 1 && _crowd![s.Slot] == 0 && (!line || HasFreeStretch(s)) && d < fdist && !TeamReaches(s)) { fdist = d; far = s; } continue; } // far: only the player's own, only one team, and only when no team has it in reach (that one takes it when free)
-            if (s.Built >= 1) d += 1e5f; if (s.First) d -= 1e6f;
+            if (s.Built >= 1) d += 1e5f;
             if (bd.FrontBonus > 0 && NearFront(at, bd.FrontBonus)) d -= bd.FrontBonus; if (_ploughed![s.Slot]) d += bd.PloughPenalty;
             if (d < ndist) { ndist = d; nearest = s; } if (line ? !HasFreeStretch(s) : _crowd![s.Slot] >= most) continue; if (d < bdist) { bdist = d; best = s; } if (_crowd![s.Slot] == 0 && d < edist) { edist = d; empty = s; }
         }
         var pick = nearest is not null && nearest != best && empty is not null ? empty : best;
-        return pick is { Built: < 1 } || pick is { First: true } ? pick : far ?? pick; // outlines in reach, then a far one the player placed, then mending in reach
+        return pick is { Built: < 1 } ? pick : far ?? pick; // outlines in reach, then a far one the player placed, then mending in reach
     }
 
     /// <summary>Where a team gathers to work: a line at the front of its nearest stretch still to dig, a building on the side towards them.</summary>
@@ -510,7 +509,7 @@ public sealed partial class BattleSim
 
     private string WhyNot(int make)
     {
-        var m = _d.Makes[make]; var w = _w!; if (m.Made == Made.Research && w.Known.Contains(m.Name)) return "Known"; if (!Unlocked(m.Needs)) return "Needs research: " + LockOf(m.Needs);
+        var m = _d.Makes[make]; var w = _w!; if (m.Made == Made.Research && w.Known.Contains(m.Name)) return "Known"; if (!Unlocked(m.Needs)) return "Needs " + LockOf(m.Needs);
         if (m.Made == Made.Truck && TrucksFull(out var full)) return full; /* works: the 80 trucks */ if (m.Made is Made.Squad or Made.Engineers) { var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return _mostSquads ??= $"Most squads: {Infantry} of {Infantry}"; }
         if (m.Made == Made.Worker && HandsAlive() >= WorkerSlots) return MostWorkers;
         if (CrewWhy(m.Made) is { Length: > 0 } crew) return crew; // Build 5: crews from idle workers (BattleSim.War.Crews.cs)

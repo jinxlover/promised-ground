@@ -160,7 +160,7 @@ public sealed partial class BattleSim
         }
         for (var pass = 0; pass < 2; pass++) for (var k = 0; k < n; k++)
         {
-            var s = w.Buildings[k]; var d = KindOf(s); if (s.Side != Side.Humans || !s.Stands || !Crewed(d.Does) || s.First != (pass == 0)) continue;
+            var s = w.Buildings[k]; var d = KindOf(s); if (s.Side != Side.Humans || !s.Stands || !Crewed(d.Does) || pass == 0) continue; /* v0.1.2 (C0): First is gone; crews.priority (economy W1) orders them */
             while (h.Crew[k] < d.Crew)
             {
                 var best = -1; var bd = float.MaxValue; for (var u = 0; u < h.WorksAt.Length; u++) { if (h.WorksAt[u] >= 0 || HandCarries(u)) continue; /* v0.1.1 (A2): never taken mid-trip */ ref var b = ref _b[FirstWorker + u]; if (!b.Able || b.Role != Role.Hand) continue; float dx = b.X - s.X, dz = b.Z - s.Z, dd = dx * dx + dz * dz; if (dd < bd) { bd = dd; best = u; } }
@@ -230,7 +230,7 @@ public sealed partial class BattleSim
                 if (InEach(s, (Good)g) <= 0) continue;
                 var need = WantOf(s, (Good)g) - (s.Has[g] - s.Going[g]) - s.Coming[g]; h.Need[k * WarState.Goods + g] = Math.Max(0, need); if (need < su.Least) continue;
                 Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x == s || x.Side != Side.Humans || !x.Stands || !Source(KindOf(x).Does) /* Build 4 yards: Supply.cs */ || Spare(x, (Good)g) <= 0 || CutUntil(x.Number, s.Number) > 0) continue; var a = Apart(x, s) + (Spare(x, (Good)g) < Math.Min(need, su.Least) ? 1e6f : 0); if (a < bd) { bd = a; from = x; } } /* a store with too little only when none has more */
-                if (from is null) { ref var l = ref Line(ship, s); l.Why = Haulage.Empty; continue; } Line(from, s); Job(from, s, (Good)g, need, s.First, true); // v0.1.1b: a works is fed before anything goes home
+                if (from is null) { ref var l = ref Line(ship, s); l.Why = Haulage.Empty; continue; } Line(from, s); Job(from, s, (Good)g, need, false, true); // v0.1.1b: a works is fed before anything goes home
             }
         }
         for (var k = 0; k < n; k++)
@@ -239,7 +239,7 @@ public sealed partial class BattleSim
             for (var g = 1; g < WarState.Goods; g++)
             {
                 if (InEach(s, (Good)g) > 0 || Ammo((Good)g)) continue; /* v0.1.1 (A2): ammunition goes on foot or by belt (PlanCarries) */ var made = s.Has[g] - s.Going[g] - Promised(s, (Good)g);
-                if (made > 0 && (made >= su.Least || g is (int)Good.Howitzer or (int)Good.Mortar || s.Has[g] + many > KindOf(s).Holds)) /* build: a gun goes as soon as it is made (one howitzer never made a load of 25) */ { Line(s, ship); Job(s, ship, (Good)g, made, ship.First); }
+                if (made > 0 && (made >= su.Least || g is (int)Good.Howitzer or (int)Good.Mortar || s.Has[g] + many > KindOf(s).Holds)) /* build: a gun goes as soon as it is made (one howitzer never made a load of 25) */ { Line(s, ship); Job(s, ship, (Good)g, made, false); }
             }
         }
 
@@ -258,7 +258,7 @@ public sealed partial class BattleSim
                     if (left < Math.Min(su.Least, free)) continue; var a = Apart(x, s); if (a < bd) { bd = a; to = x; room = left; }
                 }
                 if (to is null) continue; var wanted = false; for (var o = 0; o < n && !wanted; o++) wanted = h.Need[o * WarState.Goods + g] > 0 && Apart(w.Buildings[o], s) <= bd; if (wanted) continue;
-                Line(s, to); Job(s, to, (Good)g, Math.Min(free, room), to.First, over > 0);
+                Line(s, to); Job(s, to, (Good)g, Math.Min(free, room), false, over > 0);
             }
         }
         Assign();

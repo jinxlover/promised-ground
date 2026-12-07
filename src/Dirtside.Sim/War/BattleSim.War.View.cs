@@ -43,9 +43,9 @@ public sealed partial class BattleSim : IWar
 
     private BuildingNow Now(Structure s)
     {
-        var d = KindOf(s); if (!AsSeen(s)) return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.First, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll, s.Long, s.RallyOn, s.Teams, s.GainNow, s.Held, d.Room, Waiting: s.Waiting, Doomed: s.Doomed, Dug: s.Dug, Flooded: FloodedWork(s), Short: s.Waiting ? s.Short : Good.None, Closed: HoleShut(s, d, s.Ruin)); // Build 5: Flooded is liquid-sim's
+        var d = KindOf(s); if (!AsSeen(s)) return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll, s.Long, s.RallyOn, s.Teams, s.GainNow, s.Held, d.Room, Waiting: s.Waiting, Doomed: s.Doomed, Dug: s.Dug, Flooded: FloodedWork(s), Short: s.Waiting ? s.Short : Good.None, Closed: HoleShut(s, d, s.Ruin)); // Build 5: Flooded is liquid-sim's
         // Build 5 (item 14, fog): a bug building as our side last saw it; what goes on inside it isn't seen at all. LastSeen: nobody watches it now.
-        var now = _w!.Sight.Watched(s.X, s.Z); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.SeenBuilt, s.SeenRuin ? 0 : s.SeenHp, d.Health, 0, 0, d.Crew, -1, s.First, s.SeenRuin, s.X, s.Z, "", s.Known, s.Long, -1, 0, 0, 0, d.Room, Flooded: now && FloodedWork(s), LastSeen: !now, Closed: HoleShut(s, d, s.SeenRuin)); // liquid in a work nobody watches now is not seen either
+        var now = _w!.Sight.Watched(s.X, s.Z); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.SeenBuilt, s.SeenRuin ? 0 : s.SeenHp, d.Health, 0, 0, d.Crew, -1, s.SeenRuin, s.X, s.Z, "", s.Known, s.Long, -1, 0, 0, 0, d.Room, Flooded: now && FloodedWork(s), LastSeen: !now, Closed: HoleShut(s, d, s.SeenRuin)); // liquid in a work nobody watches now is not seen either
     }
     /// <summary>owed-rules review: how a bug hole closed (shovelled shut or blown in), for its picture and its label; Open for anything standing or not a hole.</summary>
     private static HoleClosed HoleShut(Structure s, BattleData.BuildingData d, bool ruin) => d.Does == Purpose.BugHole && ruin ? s.Shut ? HoleClosed.Filled : HoleClosed.BlownIn : HoleClosed.Open;

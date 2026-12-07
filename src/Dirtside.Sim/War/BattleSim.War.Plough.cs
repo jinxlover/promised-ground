@@ -124,7 +124,7 @@ public sealed partial class BattleSim
         Structure? best = null; var bd = float.MaxValue; var keep = _d.Plough.KeepAway;
         foreach (var s in _w!.Buildings)
         {
-            if (!Wants(s) || s.Long > 0 && s.Built < 1 && !HasFreeStretch(s) || q.Aide == 0 && !InReach(q, s)) continue; /* Build 5: a line with every stretch taken is full; only within builders.reach (items 3, 34; check-AD f) */ var at = DigHead(s, x, z); var d = Vector2.Distance(at, new(x, z)); if (s.Built >= 1) d += 300; if (s.First) d -= 1e6f; if (_ploughed is not null && _ploughed[s.Slot]) d += 300;
+            if (!Wants(s) || s.Long > 0 && s.Built < 1 && !HasFreeStretch(s) || q.Aide == 0 && !InReach(q, s)) continue; /* Build 5: a line with every stretch taken is full; only within builders.reach (items 3, 34; check-AD f) */ var at = DigHead(s, x, z); var d = Vector2.Distance(at, new(x, z)); if (s.Built >= 1) d += 300; if (_ploughed is not null && _ploughed[s.Slot]) d += 300;
             if (d >= bd || BugsWithin(at, keep)) continue; bd = d; best = s;
         }
         return best;

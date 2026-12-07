@@ -1037,9 +1037,9 @@
       "reserveShare": { "name": "Squads kept back", "means": "With five squads or more, at least one.", "unit": "%", "range": [0, 0.7], "acts": "new" } } }
 ,
     { "tab": "Soldiers", "group": "Direct control", "at": "steer.steer", "numbers": {
-      "held.viewFov": {"name": "First person: field of view of the hands and rifle (degrees)", "means": "", "range": [30, 100], "more": true},
-      "held.near": {"name": "First person: near plane of the hands and rifle (m)", "means": "", "range": [0.005, 0.2], "step": 0.005, "more": true},
-      "held.worldNear": {"name": "First person: near plane of the world (m)", "means": "", "range": [0.01, 1], "more": true},
+      "held.viewFov": {"name": "Own eyes: field of view of the hands and rifle (degrees)", "means": "", "range": [30, 100], "more": true},
+      "held.near": {"name": "Own eyes: near plane of the hands and rifle (m)", "means": "", "range": [0.005, 0.2], "step": 0.005, "more": true},
+      "held.worldNear": {"name": "Own eyes: near plane of the world (m)", "means": "", "range": [0.01, 1], "more": true},
       "held.adsTime": {"name": "Seconds to raise the sights", "means": "", "range": [0.02, 1]},
       "held.bobHeight": {"name": "Hands bob up and down (m)", "means": "", "range": [0, 0.1], "step": 0.001, "more": true},
       "held.bobSide": {"name": "Hands bob sideways (m)", "means": "", "range": [0, 0.1], "step": 0.001, "more": true},

@@ -235,7 +235,7 @@ public sealed class ResearchTree
             if (!IsKnown(t))
             {
                 ui.Call("research.add"); if (ui.Button(queued >= 0 ? "In the queue" : Ready(t) ? "Research" : "Research (and what it needs)", 300, queued >= 0 ? "Queued" : null)) Give(c, m.Number, 0, "research " + m.Name);
-                ui.Call("research.first"); if (ui.Button("Research this first", 300, queued == 0 ? "First already" : null)) Give(c, m.Number, 1, "research first " + m.Name);
+                ui.Call("research.next"); if (ui.Button("Research next", 300, queued == 0 ? "Next already" : null)) Give(c, m.Number, 1, "research next " + m.Name);
                 if (queued >= 0) { ui.Call("research.remove"); if (ui.Button("Remove from queue", 300)) Give(c, m.Number, -1, "research remove"); }
                 if (queued > 0 && head.Part > 0) ui.Text("Stops the current research; its price comes back", Ui.Dim, 12);
             }

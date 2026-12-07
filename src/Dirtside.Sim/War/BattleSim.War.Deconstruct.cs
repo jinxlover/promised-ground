@@ -115,7 +115,7 @@ public sealed partial class BattleSim
     {
         if (s.Ruin || s.Side != Side.Humans || s == _w!.Ship) return; LeaveAideLine(s);
         if (s.Built < 1) { TakeDown(s, 1); return; }
-        if (!s.Doomed) { s.Doomed = true; s.First = false; s.Undo = 0; s.Version++; }
+        if (!s.Doomed) { s.Doomed = true; s.Undo = 0; s.Version++; }
     }
 
     private static void Unmark(Structure s) { if (!s.Doomed) return; s.Doomed = false; s.Undo = 0; s.Version++; }

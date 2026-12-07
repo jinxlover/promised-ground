@@ -115,16 +115,14 @@ public sealed class WarPanels : IPlayPart
         if (k.Does != Purpose.Headquarters) Store(ui, b);
         ui.Space(4); if (k.Does != Purpose.Headquarters)
         {
-            { ui.Call("depot.first"); if (ui.Button(b.First ? "First: yes" : "First", 120)) { c.Battle.Give(new Order(OrderKind.First, b.Number, What: b.First ? 0 : 1)); c.Deeds.Did("first"); } ui.SameLine(); } // v0.1.1 (A2): never on a supply depot
             ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: b.Doomed)); c.Deeds.Did(b.Doomed ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"
             if (b.Doomed) ui.Text("Marked for Deconstruct", Ui.Dim, 13); else if (b.Built < 1) ui.Text("Not built yet: full refund", Ui.Dim, 13);
-            ui.Text("First: seen to before all others", Ui.Dim, 13);
             if (k.Does == Purpose.Gun) ui.Text("To move the gun: build a new pit, then Deconstruct this one", Ui.Dim, 13);
         }
         ui.EndPanel();
     }
 
-    /// <summary>A fitting hall (plan K): for every squad of soldiers within its reach, a button for each kit (grey: "First research: X", or it has it); a chosen squad further off can be
+    /// <summary>A fitting hall (plan K): for every squad of soldiers within its reach, a button for each kit (grey: "Needs X", or it has it); a chosen squad further off can be
     /// called in. Then the kits, their prices, and what waits. Veterancy is never here: it is earned in battle.</summary>
     private void Fitting(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
     {
@@ -141,7 +139,7 @@ public sealed class WarPanels : IPlayPart
             ui.Text($"Squad {g.Number + 1}{(g.Squads > 1 ? $" ({g.Squads} squads joined)" : "")}: {(has == "" ? "no kit yet" : has)}", Ui.Bone, 14); var tiles = Tiles(ui);
             for (var i = 0; i < _kitN; i++)
             {
-                var kit = _kits[i]; var off = kit.Locked != "" ? "Needs research: " + (kit.Locked.StartsWith("Research: ") ? kit.Locked[10..] : kit.Locked) : (g.Kits & 1u << kit.Number) != 0 ? "Has it" : null;
+                var kit = _kits[i]; var off = kit.Locked != "" ? "Needs " + (kit.Locked.StartsWith("Research: ") ? kit.Locked[10..] : kit.Locked) : (g.Kits & 1u << kit.Number) != 0 ? "Has it" : null;
                 ui.Call($"kit.{kit.Name}.{g.Number}"); if (Tile(ui, i, tiles, CostCard.KitPicture(kit.Name), kit.Shown, off, kit.Cost, kit.Seconds, kit.Means, 0)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, g.Number + 1, What: kit.Number)); c.Deeds.Did("kit " + kit.Name); }
             }
         }
@@ -185,7 +183,7 @@ public sealed class WarPanels : IPlayPart
         var n = 0; var tiles = Tiles(ui); foreach (var r in _recipes)
         {
             if (r.Building != k.Name) continue; ui.Call("recipe." + WarBar.Key(r.Shown)); // the one making now is underlined
-            if (Tile(ui, n++, tiles, CostCard.RecipePicture(r.Name, r.Makes), r.Shown, r.Locked != "" ? "Needs research: " + r.Locked : null, r.From, r.Seconds, Many(r.Many), r.Crew, r.Number == b.Recipe)) { c.Battle.Give(new Order(OrderKind.Switch, b.Number, What: r.Number)); c.Deeds.Did("recipe " + WarBar.Key(r.Shown)); }
+            if (Tile(ui, n++, tiles, CostCard.RecipePicture(r.Name, r.Makes), r.Shown, r.Locked != "" ? "Needs " + r.Locked : null, r.From, r.Seconds, Many(r.Many), r.Crew, r.Number == b.Recipe)) { c.Battle.Give(new Order(OrderKind.Switch, b.Number, What: r.Number)); c.Deeds.Did("recipe " + WarBar.Key(r.Shown)); }
         }
         if (b.Recipe >= 0) { ui.Call("recipe.none"); if (ui.Button("Stand still", 120)) c.Battle.Give(new Order(OrderKind.Switch, b.Number, What: -1)); }
     }
@@ -229,7 +227,6 @@ public sealed class WarPanels : IPlayPart
             var w = _war!.War; ui.Text($"Trucks {w.Trucks} ({w.TrucksIdle} idle)    Workers {w.Workers} ({w.WorkersFree} free)", Ui.Bone, 14);
             ui.Call("make.truck"); var truck = -1; for (var i = 0; i < _makes.Count; i++) if (_makes[i].Made == Made.Truck) truck = i;
             if (truck >= 0 && ui.Button("One more truck", 180, _makes[truck].Why != "" ? _makes[truck].Why : null)) { c.Battle.Give(new Order(OrderKind.Make, w.Ours, What: truck)); c.Deeds.Did("make truck"); }
-            for (var i = 0; i < _allN; i++) { ref var b = ref _all[i]; if (b.Side == Side.Humans && !b.Ruin && b.First && KindOf(b) is { } k) { ui.Text($"First: {k.Shown}", Ui.Bone, 14); break; } }
             var low = ""; var n = _war.CopyStocks(Side.Humans, _stock); for (var i = 0; i < n; i++) { ref var s = ref _stock[i]; if (s.Out > s.In && s.Ready < (s.Out - s.In) * 5) low += (low == "" ? "" : ", ") + _war.NameOf(s.Good).ToLowerInvariant(); }
             if (low != "") ui.Text("Running low: " + low, Amber, 14);
             for (var i = 0; i < _linesN; i++) if (Stuck(_lines[i])) Line(ui, _lines[i]);

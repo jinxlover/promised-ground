@@ -120,7 +120,7 @@ public readonly record struct MakeInfo(int Number, string Name, string Shown, st
 /// Build 5 (C0): Flooded: a dug work whose floor is under war.json liquid.flooded of blood or juice (liquid-sim W2). LastSeen: a bug building as our side last saw it, not as it stands (fog W2).
 /// Dug: a bit for each piece of a line (builders.lineStep metres; foxholes one piece each), set when that piece is dug, in any order (builders W2; 0: read Built as before). Waiting: an ordered
 /// ghost not yet paid, waiting for goods (ghosts W3). Doomed: marked for Deconstruct, workers will take it down (place-rules W3).</summary>
-public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool First, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true, float Long = 0,
+public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true, float Long = 0,
     int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0, bool Flooded = false, bool LastSeen = false, ulong Dug = 0, bool Waiting = false, bool Doomed = false, Good Short = Good.None, HoleClosed Closed = HoleClosed.Open); // Build 5 (gaps): Short: what a Waiting ghost is short of now (None: the goods are there; it waits for builders). Closed (owed-rules review): how a bug hole closed, as PlaceView.Closed
 
 /// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.</summary>

@@ -124,7 +124,7 @@ public static class CostCard
         var key = (off, MathF.Round(width), -size); lock (_wrap) { if (_wrap.TryGetValue(key, out var w)) return w; return _wrap[key] = [lines[0], lines[1], Fit(lines[2] + " " + lines[3], width - 4, size, measure)]; }
     }
     private static readonly Dictionary<string, string> _short = [];
-    /// <summary>v0.1.1 (cards): a reason short enough for a tile: "Needs 11 idle workers (6 idle)" is "Needs 11 idle workers", "Needs research: steel" is "Needs research". The card keeps the whole.</summary>
+    /// <summary>v0.1.1 (cards): a reason short enough for a tile: "Needs 11 idle workers (6 idle)" is "Needs 11 idle workers", "Needs steel" stays. The card keeps the whole.</summary>
     public static string Short(string why)
     {
         lock (_short)

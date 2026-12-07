@@ -71,7 +71,7 @@ public sealed class WarLabels : IPlayPart
 
     private void Say(IWar war, WarSight s, Words t, in BuildingNow b, in BuildingInfo k)
     {
-        t.Made = war.Tick; t.Was = b; var mine = b.Side == Side.Humans; t.Name = k.Shown + (b.First ? "  FIRST" : ""); t.Store = ""; t.Extra = mine ? Extra(b, k) : ""; t.Ink = Dim; t.Fill = -1;
+        t.Made = war.Tick; t.Was = b; var mine = b.Side == Side.Humans; t.Name = k.Shown; t.Store = ""; t.Extra = mine ? Extra(b, k) : ""; t.Ink = Dim; t.Fill = -1;
         if (b.Ruin) { t.Name = k.Shown + (b.Closed == HoleClosed.Filled ? ", filled" : ", in ruins"); /* owed-rules review: a hole our Engineers shovelled shut */ t.Doing = mine ? "Engineers can mend it" : ""; return; } if (b.Built < 1) { t.Doing = b.Built <= 0 ? b.Why != "" ? b.Why : "Waiting for Engineers" : $"Being built, {b.Built * 100:0}%{(b.Why != "" ? ". " + b.Why : "")}"; t.Ink = Amber; return; }
         if (!mine) { t.Doing = ""; return; } // what theirs are doing nobody can read from outside
         if (b.Why != "") { t.Doing = b.Why; t.Ink = Amber; }

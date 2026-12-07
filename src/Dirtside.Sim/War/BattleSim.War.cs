@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Battle;
 internal sealed class Structure
 {
     /// <summary>Slot: its place in <see cref="WarState.Buildings"/>. Number: what the player and the picture call it, never given twice. Kind: its place in <see cref="BattleData.Buildings"/>.</summary>
-    public int Slot, Number, Kind, Version; public Side Side; public float X, Z, Yaw, Built, Hp, Busy; public bool Ruin, First, Known;
+    public int Slot, Number, Kind, Version; public Side Side; public float X, Z, Yaw, Built, Hp, Busy; public bool Ruin, Known;
     /// <summary>By <see cref="Good"/>: what is there, what carriers bring, what carriers will fetch.</summary>
     public readonly int[] Has = new int[WarState.Goods], Coming = new int[WarState.Goods], Going = new int[WarState.Goods];
     /// <summary>Patch: the ore it digs, or -1. Recipe: what it makes, or -1. Work: 0..1 of the next piece. Crew: workers there now. Tube: its gun, or -1.</summary>
