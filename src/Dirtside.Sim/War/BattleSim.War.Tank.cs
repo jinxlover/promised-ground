@@ -57,13 +57,13 @@ public sealed partial class BattleSim
         if (going && left < 8) { q.Order = Order.Hold; q.Since = _tick; going = false; }
         // Shells (and the rail gunner's rounds): room for more and a store within supply.fetch: beside it, it takes them; holding with nothing to shoot, it drives there.
         var low = gunner >= 0 && WeaponOf(_b[gunner]) is var gun && (_b[gunner].Mags + _b[gunner].Rounds / (float)Math.Max(1, gun.Magazine)) / (gun.Magazines + 1) < _d.Squads.LowAmmo;
-        if ((r.Shells < o.Shells || low) && (_tick - r.CrateAt) * Dt >= o.CrateEvery && Draw(b.X, b.Z, _d.Supply.Fetch, r.Shells < o.Shells ? Good.Shells : Good.Rounds) is { } store)
+        if ((r.Shells < o.Shells || low) && (_tick - r.CrateAt) * Dt >= o.CrateEvery && Draw(b.X, b.Z, _d.Supply.Fetch, r.Shells < o.Shells ? Good.Shells : Good.Cartridges) is { } store)
         {
             float sx = store.X - b.X, sz = store.Z - b.Z; var by = MathF.Max(KindOf(store).HalfWide, KindOf(store).HalfDeep) + 14;
             if (sx * sx + sz * sz <= by * by)
             {
                 r.Shells += TakeShells(store, o.Shells - r.Shells); r.CrateAt = _tick;
-                if (low && store.Has[(int)Good.Rounds] - store.Going[(int)Good.Rounds] > 0) { store.Has[(int)Good.Rounds]--; w.Out[1, (int)Good.Rounds]++; ref var g = ref _b[gunner]; g.Load = (byte)Good.Rounds; g.Many = 1; DealOut(gunner); for (var i = q.First; i < q.First + q.Count; i++) _b[i].Grenades = 0; }
+                if (low && store.Has[(int)Good.Cartridges] - store.Going[(int)Good.Cartridges] > 0) { store.Has[(int)Good.Cartridges]--; w.Out[1, (int)Good.Cartridges]++; ref var g = ref _b[gunner]; g.Load = (byte)Good.Cartridges; g.Many = 1; DealOut(gunner); for (var i = q.First; i < q.First + q.Count; i++) _b[i].Grenades = 0; }
             }
             else if (!going && !Steered(truck) && !(r.Target >= 0 && _s[r.Target].Alive)) { _task[truck] = new Task { Duty = Duty.Go, X = store.X, Z = store.Z, Node = -1, Other = -1, Way = sx * sx + sz * sz < 60 * 60 ? 0 : 1 + w.Ways.Ask(store.X, store.Z, _tick, b.X, b.Z) }; return; }
         }

@@ -109,7 +109,6 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | Split | `order.part` | `part` |
 | Commander | `order.commander` | none (Ctrl+U) |
 | Deconstruct | `order.deconstruct` | `deconstruct` |
-| Back to work (cargo trucks) | `order.work` (new) | `work` (End) |
 | Unload | none (the rules have no Unload order) | none |
 | Fire (the Sower) | `order.firemission` | `artillery` |
 | Fire (howitzer tank, guns) | `order.fire` (new) | `artillery` |

@@ -18,7 +18,7 @@ public static class CostCard
     /// <summary>The marks a price uses besides goods.</summary>
     public const string Clock = "mark.clock", Crew = "mark.crew", FreeMark = "mark.free";
     /// <summary>v0.1.1 (cards): after the crew on a card: the men come from idle workers.</summary>
-    public const string FromIdle = "from idle workers";
+    public const string FromIdle = "from idle labourers";
     /// <summary>What a price of nothing says.</summary>
     public const string FreeWord = "Free";
 
@@ -143,7 +143,7 @@ public static class CostCard
     public static string BuildingPicture(string building) => Named("card.building.", building);
     /// <summary>"kit.kit_gun": a kit's drawn icon (a kit is gear, not a model).</summary>
     public static string KitPicture(string kit) => Named("kit.", kit);
-    /// <summary>A recipe's picture: the good it makes ("good.rounds"), or its vehicle's ("card.recipe.ox").</summary>
+    /// <summary>A recipe's picture: the good it makes ("good.cartridges"), or its vehicle's ("card.recipe.ox").</summary>
     public static string RecipePicture(string recipe, Good makes) => makes != Good.None ? IconOf(makes) : Named("card.recipe.", recipe);
 
     /// <summary>Draws a tile with its top left at <paramref name="at"/>. hover and held: the mouse on it, and pressing it. off: why it can't be had (null: it can; "" grey with no words).</summary>

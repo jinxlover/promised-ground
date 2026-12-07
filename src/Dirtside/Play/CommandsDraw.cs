@@ -220,7 +220,7 @@ public sealed partial class Commands
     private string KindPicture(PlayContext c, in GroupInfo g) => g.Kind switch
     {
         GroupKind.Squad => "card.make.squad", GroupKind.Engineers => "card.make.engineers", GroupKind.Plough => "card.make.plough", GroupKind.Howitzers => "good.howitzer", GroupKind.Mortars => "good.mortar",
-        GroupKind.Vehicle => VehicleOf(c, g.Number) switch { 1 => "card.recipe.gun_truck", 2 => "card.recipe.gun_tank", 3 => "card.recipe.ox", _ => "card.make.truck" }, _ => "",
+        GroupKind.Vehicle => VehicleOf(c, g.Number) switch { 1 => "card.recipe.gun_truck", 2 => "card.recipe.gun_tank", 3 => "card.recipe.ox", _ => "card.make.transport" }, _ => "",
     };
     private static readonly string[] GtNames = Enumerable.Range(1, 256).Select(n => $"GT{n}").ToArray(), PlNames = Enumerable.Range(1, 256).Select(n => $"CV{n}").ToArray(), Times = Enumerable.Range(0, 129).Select(n => $"x{n}").ToArray(), PloughNames = Enumerable.Range(1, 256).Select(n => $"Construction Vehicle {n}").ToArray();
     private static string Pick(string[] names, int n) => names[Math.Clamp(n, 0, names.Length - 1)];
@@ -245,7 +245,7 @@ public sealed partial class Commands
         if (_hand == Hand.Right && _rEnter) return "Let go: they go in.  Drag: the line they stand on.  Left click: cancel"; if (_hand == Hand.Right && _rWant != Want.None) return "Let go: they do it.  Left click: cancel";
         if (_hand == Hand.Right) return _faceMode ? "Drag the way they face, then let go" : "Drag: the line they stand on. Let go: they go. Left click: cancel";
         if (_hand == Hand.Armed) return "Drag a line, or let go";
-        if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_workers) return "Workers: Build, Deconstruct";
+        if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_workers) return "Labourers: Build, Deconstruct";
         if (_chosen.Count == 0) return _over >= 0 ? (ManKind(_over) ? "Click: this man.  His squad's card: the whole squad.  Double click: follow" : "Click: select.  Ctrl+click: all of that kind.  Double click: follow") : "Click or drag a box to select";
         // v0.1.1b (tutorial-run note 7, the owner: keys belong on the Keys page and the buttons, not in a hint line): only what the mouse does.
         if (_menN > 0) { if (_menHelpN != _menN) { _menHelpN = _menN; _menHelp = _menN == 1 ? "One man.  Right click: go there" : $"{_menN} men.  Right click: go there"; } return _menHelp; }

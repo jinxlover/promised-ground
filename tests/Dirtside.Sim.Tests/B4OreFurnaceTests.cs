@@ -28,7 +28,7 @@ public class B4OreFurnaceTests
             if (!crew) for (var u = 0; u < Workers(s); u++) { ref var x = ref b[FirstWorker(s) + u]; x.Act = Act.Dead; x.Gone = true; }
             var w = (WarState)Field(s, "_w"); var before = w.In[1, (int)Good.Iron]; for (var i = 0; i < 20 * 120; i++) s.Step(); var made = w.In[1, (int)Good.Iron] - before; // only furnaces make iron now
             if (crew) Assert.True(made > 0 && made % s.Data.Works.HandFurnace.Makes == 0 && f.Crew > 0, $"a crewed hand furnace made no iron in two minutes (crew {f.Crew}, why \"{f.Why}\")");
-            else { Assert.Equal(0L, made); Assert.Equal("Waiting for workers", f.Why); }
+            else { Assert.Equal(0L, made); Assert.Equal("Waiting for labourers", f.Why); }
         }
     }
 

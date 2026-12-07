@@ -51,7 +51,7 @@ public class V011CrashTests(ITestOutputHelper log)
 
         // Supply (A2): an empty ammo crate beside a rifle squad, a supply depot full of ammunition a little way off; a howitzer pit with a supply depot beside it.
         var q = squads.First(x => x is not null && x.Trade == Trade.Soldiers && x.Able > 2); var crate = Place(s, "crate", q.X + 8, q.Z + 6); var depot = Place(s, "depot", q.X + 70, q.Z - 50);
-        depot.Has[(int)Good.Rounds] = 200; depot.Has[(int)Good.Shells] = 60;
+        depot.Has[(int)Good.Cartridges] = 200; depot.Has[(int)Good.Shells] = 60;
         var pit = Place(s, "howitzer_pit", ship.X + 120, ship.Z - 120); var shells = Place(s, "depot", pit.X + 30, pit.Z + 10); shells.Has[(int)Good.Shells] = 60;
 
         // Steel (A5.1; v0.1.2 coal-fired, crewed by labourers): an advanced furnace with iron and coal.
@@ -79,13 +79,13 @@ public class V011CrashTests(ITestOutputHelper log)
             if (!cvMade) { var n = s.CopyGroups(groups); for (var k = 0; k < n; k++) cvMade |= groups[k].Kind == GroupKind.Plough && groups[k].Side == Side.Humans && groups[k].Able > 0; if (cvMade) site = Place(s, "hospital", ship.X - 60, ship.Z + 60, 0); }
             if (!heard && t % 20 == 0) { var n = s.CopyHeard(dots); for (var k = 0; k < n; k++) heard |= dots[k].Kind == 1; }
             steel |= w.In[(int)Side.Humans, (int)Good.Steel] > 0;
-            if (heard && steel && site is { Built: > 0 } && crate.Has[(int)Good.Rounds] > 0 && pit.Has[(int)Good.Shells] > 0 && w.WokenAt >= 0 && w.In[(int)Side.Humans, (int)Good.Iron] > ironAtStart) break;
+            if (heard && steel && site is { Built: > 0 } && crate.Has[(int)Good.Cartridges] > 0 && pit.Has[(int)Good.Shells] > 0 && w.WokenAt >= 0 && w.In[(int)Side.Humans, (int)Good.Iron] > ironAtStart) break;
         }
         log.WriteLine($"stepped to tick {s.Tick} in {watch.Elapsed.TotalSeconds:F1} s");
         Assert.True(w.In[(int)Side.Humans, (int)Good.Iron] > ironAtStart, "the starter kit's furnace made no iron");
         Assert.True(heard, "the Listening Post heard no colony"); Assert.True(steel, $"no steel was made: \"{furnace.Why}\"");
         Assert.True(cvMade, "no Construction Vehicle was made"); Assert.True(site is { Built: > 0 }, $"the Construction Vehicle built nothing: \"{site?.Why}\"");
-        Assert.True(crate.Has[(int)Good.Rounds] > 0, "no runner filled the ammo crate"); Assert.True(pit.Tube >= 0 && pit.Has[(int)Good.Shells] > 0, "no shells were stacked by the gun");
+        Assert.True(crate.Has[(int)Good.Cartridges] > 0, "no runner filled the ammo crate"); Assert.True(pit.Tube >= 0 && pit.Has[(int)Good.Shells] > 0, "no shells were stacked by the gun");
         Assert.True(pit.Has[(int)Good.Shells] <= s.Data.Supply.GunStack, $"{pit.Has[(int)Good.Shells]} shells by one gun");
         Assert.True(w.WokenAt >= 0 && m.Why == 3, $"the timer didn't turn the Hive (woken at {w.WokenAt}, why {m.Why})");
         Assert.False(b[sowerBody].Id == sowerId && b[sowerBody].Alive, "the Sower outlived its crew"); Assert.False(w.Rides[sower].Armed && w.Rides[sower].Lift != BattleSim.Lift.None, "the Sower still rides as one");

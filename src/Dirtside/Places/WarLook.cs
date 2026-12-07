@@ -11,7 +11,7 @@ public static class WarLook
     /// <summary>A good's colour. Ore (iron, copper, coal) is the one colour planet.json gives it, on the ground, the map, crates, trucks and labels alike.</summary>
     public static Vector3 Of(Good g) => (uint)g < (uint)OreColours.Length && OreColours[(int)g] is { } ore ? ore : g switch
     {
-        Good.Rounds => new(0.55f, 0.36f, 0.07f), Good.Shells => new(0.17f, 0.24f, 0.10f), Good.Iron => new(0.42f, 0.11f, 0.05f), Good.Copper => new(0.06f, 0.34f, 0.27f), Good.Coal => new(0.02f, 0.02f, 0.02f), Good.Food => new(0.60f, 0.44f, 0.10f), Good.Howitzer or Good.Mortar => new(0.13f, 0.15f, 0.17f), Good.Rockets => new(0.62f, 0.20f, 0.05f), Good.Steel => new(0.36f, 0.40f, 0.46f) /* v0.1.1: cold blue-grey */, _ => new(0.3f, 0.28f, 0.25f),
+        Good.Cartridges => new(0.55f, 0.36f, 0.07f), Good.Shells => new(0.17f, 0.24f, 0.10f), Good.Iron => new(0.42f, 0.11f, 0.05f), Good.Copper => new(0.06f, 0.34f, 0.27f), Good.Coal => new(0.02f, 0.02f, 0.02f), Good.Food => new(0.60f, 0.44f, 0.10f), Good.Howitzer or Good.Mortar => new(0.13f, 0.15f, 0.17f), Good.Rockets => new(0.62f, 0.20f, 0.05f), Good.Steel => new(0.36f, 0.40f, 0.46f) /* v0.1.1: cold blue-grey */, _ => new(0.3f, 0.28f, 0.25f),
     };
 
     /// <summary>Whether planet.json gave this good an ore colour.</summary>

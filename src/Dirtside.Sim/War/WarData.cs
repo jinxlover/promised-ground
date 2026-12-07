@@ -111,7 +111,7 @@ public sealed partial class BattleData
     // gates, reserve, outlines); threats from bugs only, sticky (sideMargin, reassignEvery), re-planned at most every replanEvery s, the alarm off only after calmFor s quiet;
     // on Advance a garrison (garrisonShare, at least garrisonMin) stays; its Sowers fire only at seen bugs sowerBeyond m past the base line.
 
-    public sealed record StartData(int Iron, int Copper, int Coal, int Food, int Rounds, int Shells, int Engineers, int Workers, int Trucks, int Mortars, int Howitzers, int PatchNear, int PatchFar);
+    public sealed record StartData(int Iron, int Copper, int Coal, int Food, int Cartridges, int Shells, int Engineers, int Workers, int Transports, int Mortars, int Howitzers, int PatchNear, int PatchFar);
 
     /// <param name="Far">Times the ordinary range at which green soldiers open fire; Near: the same for veterans.</param>
     /// <param name="Aim">How much better veterans hit: this share less spread.</param>

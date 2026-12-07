@@ -67,7 +67,7 @@ public sealed class StyleData
     public float ScaleWidth { get; init; } = 1920; public float ScaleHeight { get; init; } = 1080;
     public float TopBar { get; init; } = 24; public float NoticeY { get; init; } = 34; public float PanelsY { get; init; } = 32;
     public float Cell { get; init; } = 124; public float Square { get; init; } = 8; public float AmountSlot { get; init; } = 40; public float FillLine { get; init; } = 2; public float FillAlpha { get; init; } = 0.25f; public float FullAt { get; init; } = 0.9f;
-    public Good[] Goods { get; init; } = [Good.Rounds, Good.Shells, Good.Iron, Good.Copper, Good.Coal, Good.Food];
+    public Good[] Goods { get; init; } = [Good.Cartridges, Good.Shells, Good.Iron, Good.Copper, Good.Coal, Good.Food];
 }
 
 /// <summary>The amber "!" on a building with a problem: offset from its label and size in points, and alphas.</summary>

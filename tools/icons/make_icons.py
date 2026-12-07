@@ -314,7 +314,7 @@ def good_iron_ore(p):
     for x, y, r in ((42, 52, 9), (76, 44, 7), (86, 80, 10), (50, 90, 7), (66, 66, 6)): p.disc(x, y, r, (196, 202, 210), lit=False)
 
 
-def good_rounds(p):
+def good_cartridges(p):
     """An open ammunition box with cartridges standing in it."""
     for i in range(5):
         x = 26 + i * 16; p.box(x, 22, x + 12, 70, BRASS, r=3); p.poly([(x, 24), (x + 6, 10), (x + 12, 24)], COPPER)
@@ -345,7 +345,7 @@ def good_mortar(p):
     p.bar(76, 54, 96, 112, 5, OLIVE_D); p.bar(76, 54, 62, 112, 5, OLIVE_D); p.box(68, 50, 86, 60, OLIVE, r=2)
 
 
-GOODS = {f.__name__[5:]: f for f in [good_rounds, good_shells, good_iron, good_copper, good_coal, good_food, good_howitzer, good_mortar, good_iron_ore, good_rockets, good_steel]}
+GOODS = {f.__name__[5:]: f for f in [good_cartridges, good_shells, good_iron, good_copper, good_coal, good_food, good_howitzer, good_mortar, good_iron_ore, good_rockets, good_steel]}
 
 
 # ---- Marks: what goes in a price besides goods.

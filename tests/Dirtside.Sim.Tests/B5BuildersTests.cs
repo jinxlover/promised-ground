@@ -90,7 +90,7 @@ public class B5BuildersTests
     {
         using (var s = BattleSim.NewWar(9, Small with { Squads = 0 }, With(("war.start.engineers", 0), ("war.start.workers", 2))))
         {
-            for (var i = 0; i < 20; i++) s.Step(); var why = (string)Call(s, "WhyNot", WarTests.Make(s, "squad"))!; Assert.Equal("Needs 11 idle workers (8 idle)", why);
+            for (var i = 0; i < 20; i++) s.Step(); var why = (string)Call(s, "WhyNot", WarTests.Make(s, "squad"))!; Assert.Equal("Needs 11 idle labourers (8 idle)", why);
             s.Give(new Order(OrderKind.Make, s.War.Ours, What: WarTests.Make(s, "squad"))); for (var i = 0; i < 40; i++) s.Step(); s.Building(s.War.Ours, out _); Assert.False(Field<WarState>(s, "_w").Ship.Paid);
         }
         using (var s = BattleSim.NewWar(9, Small with { Squads = 0 }, With(("war.start.engineers", 0), ("war.start.workers", 3), ("war.makes.squad.seconds", 120))))

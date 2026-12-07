@@ -59,7 +59,7 @@ public sealed class NewWar(PlayApp app)
         new("ship armour", "Ship's armour", "0 to 10. Rifles hardly scratch 7.", ["war.buildings.ship.armour"], false, 0, 10),
         new("hive health", "Hive's health (%)", "Their headquarters. If it falls, the war is won.", ["war.buildings.hive.health"], true, 5, 500),
         new("hive armour", "Hive's armour", "0 to 10.", ["war.buildings.hive.armour"], false, 0, 10),
-        new("people price", "Price of people (%)", "Squads, Engineers, workers and officers.", [.. People.SelectMany(p => new[] { $"war.makes.{p}.food", $"war.makes.{p}.iron" })], true, 10, 500),
+        new("people price", "Price of people (%)", "Squads, Engineers, labourers and officers.", [.. People.SelectMany(p => new[] { $"war.makes.{p}.food", $"war.makes.{p}.iron" })], true, 10, 500),
         new("link", "Hive's link (m)", "How far the Hive's link reaches", ["hive.hive.link"], false, 200, 3000),
         new("spread", "Hive spreads (%)", "How fast the Hive spreads", ["hive.hive.spread"], true, 10, 500, Inverse: true),
         new("change", "Hive changes (%)", "How fast the bugs adapt. 0: never", ["hive.hive.change"], true, 0, 500),

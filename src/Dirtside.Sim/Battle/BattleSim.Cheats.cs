@@ -10,7 +10,7 @@ public sealed partial class BattleSim : ICheatable
     private uint _on; private const int MostTodo = 256; private readonly List<Cheat> _todo = new(MostTodo); private BattleEnd _called; private int _houseUsed, _squadLast = -1, _houseLast = -1;
     private static readonly (string Name, string Kind, Side Side)[] Puts =
     [
-        ("Blade bugs", "bug_hurrier", Side.Bugs), ("Shield bugs", "bug_shoveller", Side.Bugs), ("Truck bugs", "bug_bier", Side.Bugs), ("Psybugs", "bug_beadle", Side.Bugs), ("Glue bugs", "bug_censer", Side.Bugs), ("Basket bugs", "bug_porter", Side.Bugs), ("Bugs, mixed", "", Side.Bugs),
+        ("Blade bugs", "bug_hurrier", Side.Bugs), ("Shield bugs", "bug_shoveller", Side.Bugs), ("Tunnel bugs", "bug_bier", Side.Bugs), ("Psybugs", "bug_beadle", Side.Bugs), ("Glue bugs", "bug_censer", Side.Bugs), ("Basket bugs", "bug_porter", Side.Bugs), ("Bugs, mixed", "", Side.Bugs),
         ("Riflemen", "soldier_rifle", Side.Humans), ("Machine gunners", "soldier_gunner", Side.Humans), ("Rocket soldiers", "soldier_rifle", Side.Humans), ("Medics", "soldier_rifle", Side.Humans), ("Soldiers, mixed", "", Side.Humans),
         ("Flame bugs", "bug_taper", Side.Bugs), // last, so the numbers above (and saved recordings) keep their meaning
         ("Flame bugs, crude-fed", "bug_taper", Side.Bugs), // the hotter fire (shell "crude"), so the owner can compare the two from F12

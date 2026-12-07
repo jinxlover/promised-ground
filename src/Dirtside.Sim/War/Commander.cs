@@ -455,7 +455,7 @@ internal sealed partial class Commander
     private static readonly string[] WhyFormats =
     [
         "", "Digging in at {0}", "Manning {0}", "Holding {0}", "Holding {0}. Waiting for a quiet while", "Holding {0}. Waiting for ammunition at the front",
-        "Holding {0}. Waiting for a supply depot near the next line", "Holding {0}. Waiting for rounds near the next line", "Digging {0}", "Under attack: holding {0}",
+        "Holding {0}. Waiting for a supply depot near the next line", "Holding {0}. Waiting for ammo near the next line", "Digging {0}", "Under attack: holding {0}",
         "{0} broke: holding the line behind it", "Stopped near the goal: holding {0}", "Stopped, too few squads: holding {0}", "Stopped, too many buildings: holding {0}", "Waiting for ground that takes a line",
         "Base: digging the base line, the {0} side first (bugs seen there)", "Base: digging the base line, the {0} side first (the Hive lies that way)", "Base: digging the base line in depth",
         "Base: manning the base line", "Base: holding the base line", "Base: under attack on the {0} side", "Base: the {0} side broke: holding the support line", "Base: the reserve goes to the {0} side",

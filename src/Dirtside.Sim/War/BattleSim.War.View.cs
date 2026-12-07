@@ -5,7 +5,7 @@ namespace Dirtside.Sim.Battle;
 // What the player sees of the war (WarView.cs). Only reading; nothing here changes the war.
 public sealed partial class BattleSim : IWar
 {
-    private static readonly string[] GoodNames = ["", "Ammunition", "Shells", "Iron", "Copper", "Coal", "Food", "Howitzers", "Mortars", "Iron ore", "Rockets", "Steel"];
+    private static readonly string[] GoodNames = ["", "Laser cartridges", "Shells", "Iron", "Copper", "Coal", "Food", "Howitzers", "Mortars", "Iron ore", "Rockets", "Steel"];
 
     public bool AtWar => _w is not null;
     public string NameOf(Good good) => (uint)good < (uint)GoodNames.Length ? GoodNames[(int)good] : "";
@@ -36,7 +36,7 @@ public sealed partial class BattleSim : IWar
                 switch (_squads[b.Group].Trade) { case Trade.Engineers: engineers++; break; case Trade.Trucks: trucks++; if (IdleHand(i)) idle++; break; case Trade.Workers: workers++; if (IdleHand(i)) free++; break; default: soldiers++; break; }
             }
             for (var k = 0; k < Infantry; k++) if (_squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count)) left++;
-            var (gx, gz, gr) = HiveGuess(); return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthSeen(w.Hive), /* Build 5 (fog): the Hive as last seen */ w.WokenAt >= 0, soldiers, engineers, workers, free, trucks, idle, bugs, left, _d.Hive.Link, gx, gz, gr, w.Hive.Known, w.Aide.Mode, w.Aide.Stage, Commander.WhyText(w.Aide.Why), _heardN); // v0.1.1: Heard (opening W1)
+            var (gx, gz, gr) = HiveGuess(); return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthSeen(w.Hive), /* Build 5 (fog): the Hive as last seen */ w.WokenAt >= 0, soldiers, engineers, workers, free, bugs, left, _d.Hive.Link, gx, gz, gr, w.Hive.Known, w.Aide.Mode, w.Aide.Stage, Commander.WhyText(w.Aide.Why), _heardN, soldiers + engineers + workers + trucks); // v0.1.1: Heard (opening W1); v0.1.2 (C0): Population as counted today, the cap and carrying are economy W1's
         }
     }
     private float HealthOf(Structure s) => Math.Clamp(s.Hp / MathF.Max(1, KindOf(s).Health), 0, 1);

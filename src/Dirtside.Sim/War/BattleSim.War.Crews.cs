@@ -30,7 +30,7 @@ public sealed partial class BattleSim
 
     /// <summary>"" or why a make can't start for want of idle workers ("Needs 11 idle workers (6 idle)"). Words made only when the counts change.</summary>
     private string CrewWhy(Made made) { var need = CrewOf(made); if (need <= 0) return ""; var idle = IdleWorkers(); return idle >= need ? "" : CrewWords(need, idle); }
-    private string CrewWords(int need, int idle) { var key = need * 10000 + idle; if (_crewWhyOf != key || _crewWhy.Length == 0) { _crewWhyOf = key; _crewWhy = $"Needs {need} idle workers ({idle} idle)"; } return _crewWhy; }
+    private string CrewWords(int need, int idle) { var key = need * 10000 + idle; if (_crewWhyOf != key || _crewWhy.Length == 0) { _crewWhyOf = key; _crewWhy = $"Needs {need} idle labourers ({idle} idle)"; } return _crewWhy; }
 
     /// <summary>Takes n idle workers to become a crew: first those waiting in the ship, then the idle ones on the field nearest the ship, who are gone at once (no body).
     /// False, with why in a few words, when there are too few; then nobody is taken.</summary>

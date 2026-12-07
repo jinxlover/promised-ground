@@ -75,19 +75,8 @@ public sealed partial class Commands
         {
             case "move": _hand = Hand.Move; _armedKind = OrderKind.Move; _then = false; _saidUntil = 0; return;
             case "stop" or "hold": for (var k = 0; k < _truckN; k++) { c.Battle.Give(new Order(OrderKind.Stop, -1, Man: _trucks[k])); LastOrder = new Order(OrderKind.Stop, -1, Man: _trucks[k]); } _hand = Hand.Free; Say("Stopped"); c.Deeds.Did("order stop"); return;
-            case "work": TrucksWork(c); return;
         }
     }
-
-    /// <summary>Back to work: the trucks in hand haul for the rules again.</summary>
-    private void TrucksWork(PlayContext c)
-    {
-        for (var k = 0; k < _truckN; k++) { c.Battle.Give(new Order(OrderKind.Auto, -1, Man: _trucks[k])); LastOrder = new Order(OrderKind.Auto, -1, Man: _trucks[k]); }
-        _hand = Hand.Free; Say("Back to work"); c.Deeds.Did("order work");
-    }
-
-    /// <summary>Some truck in hand waits on the player's word (asked of the rules; without them: yes).</summary>
-    private bool TrucksWait(PlayContext c) { if (c.Battle is not ITruckHands h) return true; for (var k = 0; k < _truckN; k++) if (h.TruckWaits(_trucks[k])) return true; return false; }
 
     private string _truckHeader = ""; private int _truckHeaderKey = int.MinValue;
     /// <summary>The panel's header: "Cargo truck", "Cargo truck, waiting", "3 cargo trucks".</summary>

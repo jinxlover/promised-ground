@@ -9,7 +9,7 @@ namespace Dirtside.Sim;
 /// IronOre (Build 4): dug iron that a furnace smelts into Iron; at the end, so the older numbers stay. Rockets (Build 5, item 20): the Sower's own good, made at the ammunition works after
 /// Rocketry and carried like shells to supply depots and the repair depot; at the end too. Arrays with a place for each good are marked [Grows].
 /// Steel (v0.1.1, A5): iron smelted again with a little coal at the advanced furnace; the Construction Vehicle and the tanks cost it. At the end.</summary>
-public enum Good : byte { None, Rounds, Shells, Iron, Copper, Coal, Food, Howitzer, Mortar, IronOre, Rockets, Steel }
+public enum Good : byte { None, Cartridges, Shells, Iron, Copper, Coal, Food, Howitzer, Mortar, IronOre, Rockets, Steel }
 
 /// <summary>What a kind of building is for. The rules ask this, never the name.</summary>
 public enum Purpose : byte
@@ -92,7 +92,7 @@ public readonly record struct RecipeInfo(int Number, string Shown, string Buildi
     public string Name { get; init; } = ""; public int Crew { get; init; }
 }
 
-public enum Made : byte { Squad, Engineers, Worker, Truck, Research, Nest, Officer,
+public enum Made : byte { Squad, Engineers, Labourers, Transport, Research, Nest, Officer,
     /// <summary>A Plough, the Engineers' digging machine.</summary>
     Plough,
     /// <summary>Kit for one squad, made at a fitting hall (<see cref="KitInfo"/>).</summary>
@@ -102,7 +102,9 @@ public enum Made : byte { Squad, Engineers, Worker, Truck, Research, Nest, Offic
     /// <summary>Build 4: the battle tank (the Ox), made at the gun works.</summary>
     BattleTank,
     /// <summary>Build 5 (item 20): the Sower, the unguided rocket truck that replaces the gun truck (shown "Sower"; the sower track). It is made at the gun works behind Rocketry; its crew of 3 comes from idle workers.</summary>
-    Sower }
+    Sower,
+    /// <summary>v0.1.2 (C0; economy makes it, rooms uses it): the Clearing squad of eight (a sergeant, five short guns, two riflemen with grenade baskets).</summary>
+    ClearingSquad }
 
 /// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.
 /// Needs (Build 4): the names of what must be researched first, all of them (empty: nothing). Icon: the picture's name for the research tree's card ("" none yet).</summary>
@@ -155,9 +157,12 @@ public readonly record struct Thought(int Tick, string Words, float X, float Z);
 
 /// <summary>The whole war at a glance. Ours, Theirs: numbers of the two headquarters. Awake: the Hive has turned to war (v0.1.1: it was "the bugs fight"; colonies may fight before it). Left: how many more squads fit into this war.
 /// GuessX, GuessZ, GuessR: the circle in which orbit saw the Hive at the landing (R 0: none). HiveFound: one of ours has seen the Hive itself.
-/// AideMode, AideState, AideWhy: the AI commander: what it was told (0 nothing), what it is doing, and why, in a few words.</summary>
-public readonly record struct WarNow(int Ours, float OursHealth, int Theirs, float TheirsHealth, bool Awake, int Soldiers, int Engineers, int Workers, int WorkersFree, int Trucks, int TrucksIdle, int Bugs, int SquadsLeft, float Link,
-    float GuessX = 0, float GuessZ = 0, float GuessR = 0, bool HiveFound = false, int AideMode = 0, int AideState = 0, string AideWhy = "", int Heard = 0); // v0.1.1: Heard: red dots the Listening Posts hear now (CopyHeard)
+/// AideMode, AideState, AideWhy: the AI commander: what it was told (0 nothing), what it is doing, and why, in a few words.
+/// v0.1.2 (C0; economy W1 fills them): Labourers, LabourersIdle: our labourers and those with nothing to do (was Workers, WorkersFree; Trucks and TrucksIdle are gone).
+/// Population: everything of ours that lives and counts against the cap; PopulationCap: the cap from the ship's bunks and our homes (0: not counted yet). Carrying: labourers carrying goods now.</summary>
+public readonly record struct WarNow(int Ours, float OursHealth, int Theirs, float TheirsHealth, bool Awake, int Soldiers, int Engineers, int Labourers, int LabourersIdle, int Bugs, int SquadsLeft, float Link,
+    float GuessX = 0, float GuessZ = 0, float GuessR = 0, bool HiveFound = false, int AideMode = 0, int AideState = 0, string AideWhy = "", int Heard = 0, // v0.1.1: Heard: red dots the Listening Posts hear now (CopyHeard)
+    int Population = 0, int PopulationCap = 0, int Carrying = 0); // v0.1.2 (C0): economy W1
 
 /// <summary>v0.1.1 (A6.5, opening W1): one red dot on the small map that a standing Listening Post of ours hears: bugs (Kind 0, one per group) or a colony (Kind 1, larger). Nothing without a post.</summary>
 public readonly record struct HeardDot(float X, float Z, byte Kind);

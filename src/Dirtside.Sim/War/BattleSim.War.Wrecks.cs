@@ -44,7 +44,7 @@ public sealed partial class BattleSim
     {
         var iron = kind switch
         {
-            WreckKind.Truck => MakeOf(Made.Truck)?.Iron ?? 0, WreckKind.Plough => MakeOf(Made.Plough)?.Iron ?? 0,
+            WreckKind.Truck => MakeOf(Made.Transport)?.Iron ?? 0, WreckKind.Plough => MakeOf(Made.Plough)?.Iron ?? 0,
             WreckKind.Sower => RecipeIron("gun_truck"), _ => 0,
         };
         return (int)MathF.Round(iron * Math.Clamp(_d.Wrecks.IronBack, 0, 1));

@@ -102,7 +102,6 @@ public sealed partial class Commands : IPlayPart
         if (input.Take(m["idle.squad"])) Idle(c, false); if (input.Take(m["idle.engineers"])) Idle(c, true); if (input.Take(m["next"])) NextKind(c);
         if (input.Take(m["join"]) && Loose(c)) JoinChosen(c); if (input.Take(m["part"]) && Loose(c)) PartChosen(c); // J and K: squads of one kind fight as one, and apart again (CommandsIntent.cs)
         foreach (var (deed, shape) in Shapes) if (input.Take(m[deed])) Form(c, shape);
-        if (input.Take(m["work"]) && _truckN > 0) TrucksWork(c); // v0.1.1 (owed-window): cargo trucks back to work
         foreach (var deed in OrderDeeds) { var key = m[deed]; if (!input.Pressed.Contains(key)) continue; if (Tapped(m, deed)) { input.Take(key); _tapDeed = deed; _tapKey = key; _tapAt = _now; continue; } input.Take(key); Do(c, deed, input.Shift); }
     }
     /// <summary>Order keys; the taps of Classic come through <see cref="Taps"/>.</summary>

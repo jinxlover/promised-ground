@@ -186,7 +186,7 @@ public sealed partial class Commands
             case Want.Clear: Give(c, new Order(OrderKind.Deconstruct, -1, p.X, p.Y, p.X, p.Y)); n++; break;
         }
         if (n == 0) return; c.Deeds.Did(_rWant switch { Want.Repair => "order repair", Want.Wrench => "order repair depot", Want.Clear => "order clear", _ => "order mend" }); _sent = p; _sentAt = _now; _sentWar = false;
-        Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "Off to the repair depot", Want.Clear => "Workers clear the wreck", _ when _workers => "Workers dig it", _ => "They build it" });
+        Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "Off to the repair depot", Want.Clear => "Labourers clear the wreck", _ when _workers => "Labourers dig it", _ => "They build it" });
     }
 
     // ---- J and K: bands (item 6). Any number of squads of one kind; the rules keep the band (BattleSim.Bands.cs).

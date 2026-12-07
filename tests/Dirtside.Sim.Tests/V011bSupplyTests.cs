@@ -31,7 +31,7 @@ public class V011bSupplyTests(ITestOutputHelper log)
             for (var t = 0; t < 20 * 60 * 3 && ammoAt < 0; t++)
             {
                 s.Step(); if (t % 20 != 0) continue; foreach (var g in Bulk) oreSeen = Math.Max(oreSeen, depot.Has[(int)g] + depot.Coming[(int)g]);
-                if (depot.Has[(int)Good.Rounds] + depot.Has[(int)Good.Shells] > 0) ammoAt = t / 20; if (t % (20 * 60) == 0) Show(s, w, t / 20);
+                if (depot.Has[(int)Good.Cartridges] + depot.Has[(int)Good.Shells] > 0) ammoAt = t / 20; if (t % (20 * 60) == 0) Show(s, w, t / 20);
             }
             log.WriteLine($"ammunition reached the supply depot at {ammoAt} s; the works: '{works.Why}'");
             Assert.True(ammoAt >= 0, $"no ammunition reached the supply depot in 3 minutes; the works says '{works.Why}', iron {works.Has[(int)Good.Iron]}, coal {works.Has[(int)Good.Coal]}");

@@ -11,7 +11,7 @@ namespace Dirtside.Play;
 public sealed partial class Commands
 {
     /// <summary>What the panel stands for, by what is in hand (several kinds: the first of these).</summary>
-    /// <summary>v0.1.1 (A3.3): every unit kind its own panel. Tank: the battle tank (the Ox); GunTank: the howitzer tank. Truck: cargo trucks (owed-window): Move, Stop, Back to work.</summary>
+    /// <summary>v0.1.1 (A3.3): every unit kind its own panel. Tank: the battle tank (the Ox); GunTank: the howitzer tank. Truck: the transport (owed-window; v0.1.2 the CX-12 Troop Transport).</summary>
     public enum PanelKind { None, Engineers, Plough, Workers, Squad, Sower, Tank, GunTank, Guns, /* v0.1.1 (owed-window): cargo trucks */ Truck }
 
     private static readonly (string Deed, string Says)[] Buttons = [("move", "Move"), ("attack", "Attack"), ("stop", "Stop"), ("hold", "Hold"), ("holdfire", "Hold fire"), ("patrol", "Patrol"), ("back", "Fall back")];
@@ -24,7 +24,7 @@ public sealed partial class Commands
     private static readonly Cell CMove = new("order.move", "Move", "move"), CAttack = new("order.attack", "Attack move", "attack"), CStop = new("order.stop", "Stop", "stop"), CHoldIt = new("order.hold", "Hold", "hold"),
         CBuildIt = new("order.build", "Build", "build"), CTrench = new("order.trench", "Trench", "build"), CFire = new("order.firemission", "Fire mission", "artillery"), CBack = new("order.back", "Fall back", "back"),
         CHoldFire = new("order.holdfire", "Hold fire", "holdfire"), CPatrol = new("order.patrol", "Patrol", "patrol"), CJoin = new("order.join", "Join", "join"), CSplit = new("order.part", "Split", "part"),
-        CAide = new("order.commander", "Commander", ""), CUndo = new("order.deconstruct", "Deconstruct", "deconstruct"), CShells = new("order.fire", "Fire", "artillery"), CWork = new("order.work", "Back to work", "work");
+        CAide = new("order.commander", "Commander", ""), CUndo = new("order.deconstruct", "Deconstruct", "deconstruct"), CShells = new("order.fire", "Fire", "artillery");
 
     /// <summary>A3.3 (the owner: every unit kind its own panel, listing what it can do): the buttons of each kind, in order, four to a row (docs/CONTRACTS.md, the command panel table).
     /// The rifle squad also has the formation row.</summary>
@@ -38,7 +38,7 @@ public sealed partial class Commands
         PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire],
         PanelKind.GunTank => [CMove, CStop, CHoldIt, CShells, CHoldFire],
         PanelKind.Guns => [CShells, CStop, CHoldFire],
-        PanelKind.Truck => [CMove, CStop, CWork], // v0.1.1 (owed-window): a cargo truck drives where it is sent and waits there until Back to work
+        PanelKind.Truck => [CMove, CStop],
         _ => [],
     };
     private static readonly Cell[][] Rows_ = Enum.GetValues<PanelKind>().Select(RowOf).ToArray();
@@ -90,7 +90,7 @@ public sealed partial class Commands
     {
         if (_truckN > 0) return TruckHeader(c); // v0.1.1 (owed-window)
         var key = _workers ? -7 : _chosenWas * 31 + _menN; if (key == _headerKey) return _header; _headerKey = key;
-        if (_workers) return _header = "Workers"; var first = -1; var many = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (first < 0) first = i; many++; }
+        if (_workers) return _header = "Labourers"; var first = -1; var many = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (first < 0) first = i; many++; }
         if (first < 0) return _header = ""; var name = _g[first].Kind switch { GroupKind.Vehicle => VehicleName(c, _g[first]), _ => NameOf(_g[first]) }; // Engineers: "Engineer team N" (note 10)
         return _header = many > 1 ? $"{name} and {many - 1} more" : name;
     }
@@ -156,7 +156,6 @@ public sealed partial class Commands
         "order.build" or "order.deconstruct" => c.War is null ? "Only in a war" : null,
         "order.join" => JoinWhy(), "order.part" => PartWhy(), "order.commander" => !_atWar ? "Only in a war" : null,
         "order.fire" when _kind == PanelKind.Guns => AnyGuns() ? null : "No guns left",
-        "order.work" => TrucksWait(c) ? null : "Working",
         _ => null,
     };
 
@@ -173,7 +172,6 @@ public sealed partial class Commands
             case "order.commander": if (Loose(c)) _aideOpen = !_aideOpen; break;
             case "order.build": if (Loose(c)) c.PanelAsks = "build"; break; case "order.trench": if (Loose(c)) c.PanelAsks = "trench"; break; case "order.deconstruct": c.PanelAsks = "deconstruct"; break;
             case "order.firemission": FireMission(c); break;
-            case "order.work": TrucksWork(c); break;
         }
     }
 
@@ -184,7 +182,7 @@ public sealed partial class Commands
         for (var k = 0; k < Cells.Length; k++) { if (!u.Where(Cells[k].Name, out var p)) continue; var key = _keys[k]; ui.TextAt(p.At + new Vector2(p.Size.X - key.Length * 6.2f - 3, -1), key, Ui.Dim, 11); }
     }
 
-    private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells, CWork]; private readonly string[] _keys = new string[16];
+    private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells]; private readonly string[] _keys = new string[16];
 
     /// <summary>Guns told Hold fire: they finish what they were told and start no shoot by themselves (the rules' Hold for guns, BattleSim.Fires.cs).</summary>
     private void GunsHold(PlayContext c) { var n = 0; for (var i = 0; i < _n; i++) if (Guns(_g[i]) && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Hold, _g[i].Number)); n++; } if (n > 0) { Say("Hold fire"); c.Deeds.Did("order holdfire"); } } private float _keysAt = -9;
@@ -202,7 +200,7 @@ public sealed partial class Commands
     // ---- The profile cards (item 24): one small box a man, up to profile.most, then "+n".
 
     private readonly int[] _cardIds = new int[64]; private int _cardN, _cardAll, _cardPer; private Vector2 _cardAt, _cardSize; private int _cardOver = -1;
-    private static readonly string[] Tags = ["RF", "SG", "MD", "MG", "AS", "LN", "CR", "", "", "", "", "", "", "EN", "WK", "DR", "", "FL", "SH", "MK"], Jobs = ["Rifleman", "Sergeant", "Medic", "Machine gunner", "Gunner's mate", "Launcher", "Crew", "", "", "", "", "", "", "Engineer", "Worker", "Driver", "", "Flamer", "Short gun", "Marksman"];
+    private static readonly string[] Tags = ["RF", "SG", "MD", "MG", "AS", "LN", "CR", "", "", "", "", "", "", "EN", "WK", "DR", "", "FL", "SH", "MK"], Jobs = ["Rifleman", "Sergeant", "Medic", "Machine gunner", "Gunner's mate", "Launcher", "Crew", "", "", "", "", "", "", "Engineer", "Labourer", "Driver", "", "Flamer", "Short gun", "Marksman"];
     private static readonly Vector4[] JobInk = [new(0.30f, 0.34f, 0.26f, 1), new(0.42f, 0.36f, 0.20f, 1), new(0.55f, 0.55f, 0.58f, 1), new(0.48f, 0.22f, 0.16f, 1), new(0.40f, 0.26f, 0.20f, 1), new(0.46f, 0.30f, 0.12f, 1), new(0.3f, 0.3f, 0.3f, 1)];
     private static Vector4 InkOf(byte role) => role < 7 ? JobInk[role] : role == RoleEngineer ? new Vector4(0.22f, 0.32f, 0.42f, 1) : role >= 17 ? new Vector4(0.44f, 0.20f, 0.30f, 1) : JobInk[6];
     private readonly KitInfo[] _kits = new KitInfo[32]; private int _kitN; private float _kitsAt = -9; private readonly string[] _kitLetters = new string[32];
@@ -249,8 +247,8 @@ public sealed partial class Commands
 
     /// <summary>v0.1.1b (note 4): each job's picture on the icon sheet, by the rules' role: the rifleman's card for riflemen, the kits' pictures for the men who carry them,
     /// a box of rounds for the gunner's mate who feeds the machine gun, the worker for crews and workers, the truck for drivers. The sergeant is a rifleman with a chevron.</summary>
-    private static readonly string[] RolePictures = ["card.make.squad", "card.make.squad", "kit.kit_stretcher", "kit.kit_gun", "good.rounds", "kit.kit_launcher", "mark.crew", "", "", "", "", "", "",
-        "card.make.engineers", "card.make.worker", "card.make.truck", "", "kit.kit_burner", "kit.kit_short_guns", "kit.kit_marksman"];
+    private static readonly string[] RolePictures = ["card.make.squad", "card.make.squad", "kit.kit_stretcher", "kit.kit_gun", "good.cartridges", "kit.kit_launcher", "mark.crew", "", "", "", "", "", "",
+        "card.make.engineers", "card.make.labourers", "card.make.transport", "", "kit.kit_burner", "kit.kit_short_guns", "kit.kit_marksman"];
     private const int RoleSergeant = 1; // Battle/State.cs Role.Sergeant
     private static string RolePicture(byte role) => role < RolePictures.Length && RolePictures[role] != "" ? RolePictures[role] : "card.make.squad";
     /// <summary>A sergeant's chevron: two short strokes, amber, in the card's corner.</summary>
@@ -264,7 +262,7 @@ public sealed partial class Commands
         var key = (_cardIds[_cardOver], (int)(m.Health * 100), m.Rounds, m.Mags, (int)m.Level); if (key == _cardWordsOf) return _cardWords; _cardWordsOf = key;
         var kit = ""; for (var bit = 0; bit < _kitN; bit++) if ((m.Kit & 1u << bit) != 0) kit += (kit == "" ? ", kit: " : ", ") + _kits[bit].Shown.ToLowerInvariant();
         var rank = m.Level switch { 0 => "green", 1 => "seasoned", 2 => "veteran", _ => "hardened" }; var squad = Find(m.Group) is >= 0 and var i ? NameOf(_g[i]) : "no squad";
-        return _cardWords = $"{(m.Officer ? "Officer" : m.Role < Jobs.Length ? Jobs[m.Role] : "Soldier")}, {rank}{kit}. Health {(int)(m.Health * 100)}%, rounds {m.Rounds} / {m.Mags} magazines, {m.Grenades} grenades. {squad}{(m.Broken ? ". RUNNING" : "")}";
+        return _cardWords = $"{(m.Officer ? "Officer" : m.Role < Jobs.Length ? Jobs[m.Role] : "Soldier")}, {rank}{kit}. Health {(int)(m.Health * 100)}%, shots {m.Rounds}, {m.Mags} magazines, {m.Grenades} grenades. {squad}{(m.Broken ? ". RUNNING" : "")}";
     }
 
     /// <summary>The mouse on the cards (last frame's places): a click takes only him, Shift+click takes him out. True when it was used up there.</summary>

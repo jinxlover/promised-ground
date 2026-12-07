@@ -54,7 +54,7 @@ public class B4CrashTests(ITestOutputHelper log) : IDisposable
         // Squad 5: holds; its engineer and riflemen dig a trench line; a tunnel is dug at it.
         s.Give(new Order(OrderKind.Join, squads[1].I, What: squads[2].I));
         var trench = Place(s, "trench_line", squads[1].X + 10, squads[1].Z, 0, 0); trench.Long = 40; trench.Built = 1; typeof(BattleSim).GetMethod("Lay", Any, [typeof(Structure)])!.Invoke(s, [trench]);
-        var bunker = Place(s, "bunker", squads[3].X + 30, squads[3].Z); var depot = Place(s, "depot", squads[3].X + 30, squads[3].Z - 45); depot.Has[(int)Good.Rounds] = 50;
+        var bunker = Place(s, "bunker", squads[3].X + 30, squads[3].Z); var depot = Place(s, "depot", squads[3].X + 30, squads[3].Z - 45); depot.Has[(int)Good.Cartridges] = 50;
         s.Give(new Order(OrderKind.Move, squads[3].I, bunker.X, bunker.Z, What: 2));
         s.Give(new Order(OrderKind.Auto, squads[4].I, What: 1));
         var q5 = squads[5]; s.Give(new Order(OrderKind.Move, q5.I, ship.X + 40, ship.Z + 140));

@@ -185,7 +185,7 @@ public sealed class WarPanels : IPlayPart
             if (r.Building != k.Name) continue; ui.Call("recipe." + WarBar.Key(r.Shown)); // the one making now is underlined
             if (Tile(ui, n++, tiles, CostCard.RecipePicture(r.Name, r.Makes), r.Shown, r.Locked != "" ? "Needs " + r.Locked : null, r.From, r.Seconds, Many(r.Many), r.Crew, r.Number == b.Recipe)) { c.Battle.Give(new Order(OrderKind.Switch, b.Number, What: r.Number)); c.Deeds.Did("recipe " + WarBar.Key(r.Shown)); }
         }
-        if (b.Recipe >= 0) { ui.Call("recipe.none"); if (ui.Button("Stand still", 120)) c.Battle.Give(new Order(OrderKind.Switch, b.Number, What: -1)); }
+        if (b.Recipe >= 0) { ui.Call("recipe.none"); if (ui.Button("Stop production", 140)) c.Battle.Give(new Order(OrderKind.Switch, b.Number, What: -1)); }
     }
 
     private void Store(IUi ui, in BuildingNow b)
@@ -203,7 +203,7 @@ public sealed class WarPanels : IPlayPart
         if (!b.Ruin && b.Built >= 1)
         {
             var n = _war!.CopyStore(b.Number, _store);
-            for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var ammo = g.Good is Good.Rounds or Good.Shells or Good.Rockets; if (!ammo && g.Has == 0 || g.Most <= 0 && g.Has == 0) continue; var ink = ammo && g.Has == 0 ? Red : Ui.Bone; if (ui is Ui u) u.Holding(g.Good, g.Has, Math.Max(g.Most, g.Has), ink, name: _war.NameOf(g.Good)); else ui.Text($"{_war.NameOf(g.Good)} {g.Has} / {Math.Max(g.Most, g.Has)}", ink, 14); } // v0.1.1b (note 21): [icon] Ammunition 120 / 200
+            for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var ammo = g.Good is Good.Cartridges or Good.Shells or Good.Rockets; if (!ammo && g.Has == 0 || g.Most <= 0 && g.Has == 0) continue; var ink = ammo && g.Has == 0 ? Red : Ui.Bone; if (ui is Ui u) u.Holding(g.Good, g.Has, Math.Max(g.Most, g.Has), ink, name: _war.NameOf(g.Good)); else ui.Text($"{_war.NameOf(g.Good)} {g.Has} / {Math.Max(g.Most, g.Has)}", ink, 14); } // v0.1.1b (note 21): [icon] Ammunition 120 / 200
         }
         if (k.Does != Purpose.Crate) return; ui.Space(4); ui.Call("building.remove");
         if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: b.Doomed)); c.Deeds.Did(b.Doomed ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; }
@@ -219,14 +219,12 @@ public sealed class WarPanels : IPlayPart
 
     // ---- The side's panels
 
-    /// <summary>The Supply panel, short (v0.1.1b, note 30): trucks and workers, one more truck, what is First, goods running low, and only the lines that are held up or cut.</summary>
+    /// <summary>The Supply panel, short (v0.1.1b, note 30): labourers, goods running low, and only the lines that are held up or cut.</summary>
     private void Supply(PlayContext c, IUi ui, Vector2 at)
     {
         if (ui.Panel("supply", "Supply", at, new Vector2(Wide, Tall(ui, at)), false))
         {
-            var w = _war!.War; ui.Text($"Trucks {w.Trucks} ({w.TrucksIdle} idle)    Workers {w.Workers} ({w.WorkersFree} free)", Ui.Bone, 14);
-            ui.Call("make.truck"); var truck = -1; for (var i = 0; i < _makes.Count; i++) if (_makes[i].Made == Made.Truck) truck = i;
-            if (truck >= 0 && ui.Button("One more truck", 180, _makes[truck].Why != "" ? _makes[truck].Why : null)) { c.Battle.Give(new Order(OrderKind.Make, w.Ours, What: truck)); c.Deeds.Did("make truck"); }
+            var w = _war!.War; ui.Text($"Labourers {w.Labourers} ({w.LabourersIdle} idle)", Ui.Bone, 14);
             var low = ""; var n = _war.CopyStocks(Side.Humans, _stock); for (var i = 0; i < n; i++) { ref var s = ref _stock[i]; if (s.Out > s.In && s.Ready < (s.Out - s.In) * 5) low += (low == "" ? "" : ", ") + _war.NameOf(s.Good).ToLowerInvariant(); }
             if (low != "") ui.Text("Running low: " + low, Amber, 14);
             for (var i = 0; i < _linesN; i++) if (Stuck(_lines[i])) Line(ui, _lines[i]);

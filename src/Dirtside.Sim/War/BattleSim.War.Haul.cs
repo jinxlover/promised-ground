@@ -318,8 +318,8 @@ public sealed partial class BattleSim
     private bool HandCarries(int u) => (uint)u < (uint)_haul.Hands.Length && _haul.Hands[u].Stage != 0;
 
     /// <summary>How many of a good one worker carries by hand (supply.handRounds, handShells, handRockets) and a runner (supply.runner*). 0: none.</summary>
-    private int HandOf(Good g) { var su = _d.Supply; return Math.Max(0, g == Good.Rounds ? su.HandRounds : g == Good.Shells ? su.HandShells : g == Good.Rockets ? su.HandRockets : 0); }
-    private int RunnerOf(Good g) { var su = _d.Supply; return Math.Max(0, g == Good.Rounds ? su.RunnerRounds : g == Good.Shells ? su.RunnerShells : g == Good.Rockets ? su.RunnerRockets : 0); }
+    private int HandOf(Good g) { var su = _d.Supply; return Math.Max(0, g == Good.Cartridges ? su.HandRounds : g == Good.Shells ? su.HandShells : g == Good.Rockets ? su.HandRockets : 0); }
+    private int RunnerOf(Good g) { var su = _d.Supply; return Math.Max(0, g == Good.Cartridges ? su.RunnerRounds : g == Good.Shells ? su.RunnerShells : g == Good.Rockets ? su.RunnerRockets : 0); }
     private float CarryPace => Math.Clamp(_d.Supply.CarryPace, 0.1f, 1);
 
     /// <summary>Where ammunition from a works goes (the owner): the emptiest supply depot of ours by its share of room, the nearest when two are as empty; the ship counts as one
@@ -482,8 +482,8 @@ public sealed partial class BattleSim
 
     // ---- Runners: a rifle squad's runner fills the ammo crate near his squad; a man of a gun's crew stacks shells by his gun. Planned once a second with the carrying.
 
-    private static int Of(in Run r, Good g) => g == Good.Rounds ? r.Rounds : g == Good.Shells ? r.Shells : g == Good.Rockets ? r.Rockets : 0;
-    private static void Set(ref Run r, Good g, int n) { if (g == Good.Rounds) r.Rounds = n; else if (g == Good.Shells) r.Shells = n; else if (g == Good.Rockets) r.Rockets = n; }
+    private static int Of(in Run r, Good g) => g == Good.Cartridges ? r.Rounds : g == Good.Shells ? r.Shells : g == Good.Rockets ? r.Rockets : 0;
+    private static void Set(ref Run r, Good g, int n) { if (g == Good.Cartridges) r.Rounds = n; else if (g == Good.Shells) r.Shells = n; else if (g == Good.Rockets) r.Rockets = n; }
     /// <summary>The way a runner on a trip walks (his squad's thinking keeps it on him), or the way he had.</summary>
     private int RunWay(int group, int i, int way) => (uint)group < (uint)_haul.Runs.Length && _haul.Runs[group] is { Stage: not 0 } r && r.Man == i ? r.Way : way;
 
@@ -557,7 +557,7 @@ public sealed partial class BattleSim
     {
         if (_w is null) return 0; var h = _haul; var n = Math.Min(h.LinesN, into.Length); for (var k = 0; k < n; k++)
         {
-            ref readonly var l = ref h.Lines[k]; var why = l.State switch { LineState.Cut => l.Men ? "A man was lost here" : "A truck was lost here", LineState.Moving => "", _ => l.Why == Haulage.NoTruck ? l.Men ? "Waiting for workers" : "Every truck is busy" : l.Why == Haulage.Empty ? "Nothing there to bring" : "" };
+            ref readonly var l = ref h.Lines[k]; var why = l.State switch { LineState.Cut => l.Men ? "A man was lost here" : "A truck was lost here", LineState.Moving => "", _ => l.Why == Haulage.NoTruck ? l.Men ? "Waiting for labourers" : "Every truck is busy" : l.Why == Haulage.Empty ? "Nothing there to bring" : "" };
             into[k] = new LineNow(l.From, l.To, l.State, l.Trucks, l.X, l.Z, why, l.Men);
         }
         return n;

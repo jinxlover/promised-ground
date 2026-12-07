@@ -30,7 +30,7 @@ public class V011ContractsTests
         Assert.True(Kind(s, "crate") >= 0 && Kind(s, "advanced_furnace") >= 0, "war.json has the crate and the advanced furnace");
         Assert.Equal(30, s.Data.Makes.First(m => m.Name == "plough").Cost[Good.Steel]); Assert.NotNull(s.Data.Works.AdvancedFurnace); Assert.NotNull(s.Data.Hive.Opening);
         var w = (WarState)s.GetType().GetField("_w", Any)!.GetValue(s)!; float x = w.Ship.X + 900, z = w.Ship.Z + 900;
-        var before = s.RoundsNear(x, z, 30); var crate = (Structure)Call(s, "Place", Kind(s, "crate"), x, z, 0f, 1f)!; crate.Has[(int)Good.Rounds] = 7;
+        var before = s.RoundsNear(x, z, 30); var crate = (Structure)Call(s, "Place", Kind(s, "crate"), x, z, 0f, 1f)!; crate.Has[(int)Good.Cartridges] = 7;
         Assert.Equal(before + 7, s.RoundsNear(x, z, 30)); Assert.Equal(0, s.RoundsNear(x + 400, z, 30));
         for (var i = 0; i < 20; i++) s.Step(); // a crate standing in the war breaks nothing
     }

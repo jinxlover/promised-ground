@@ -144,7 +144,7 @@ def make_officer():
     load("soldier_sergeant")
 
 
-def make_worker():
+def make_labourers():
     """Workers: two workers."""
     load("worker", (0.0, 0, -0.55), yaw=-8); load("worker", (-0.7, 0, 0.6), yaw=10)
 
@@ -164,7 +164,7 @@ def make_engineers():
     make_worker(); _shovel((0.45, 0, -0.75)); _pick((0.35, 0, 0.9))
 
 
-def make_truck():
+def make_transport():
     load("truck")
 
 
@@ -220,21 +220,7 @@ def building_bank():
     o.data.materials.append(paint("earth", EARTH, 0.95))
 
 
-STEEL, YELLOW, SOOT = (0.33, 0.34, 0.36), (0.85, 0.62, 0.05), (0.06, 0.055, 0.05)   # Places/BeltDraw.cs
-
-
-def building_belt():
-    """STAND-IN: a short straight belt in its game colours: steel side rails, the dark belt, yellow bars across it."""
-    s, y, d = paint("steel", STEEL, 0.5, 0.6), paint("yellow", YELLOW, 0.6), paint("belt", SOOT, 0.9)
-    for z in (-0.48, 0.48): box((0, 0.2, z), (1.5, 0.2, 0.04), s)
-    box((0, 0.3, 0), (1.5, 0.03, 0.44), d)
-    for x in (-1.2, -0.6, 0.0, 0.6, 1.2): box((x, 0.34, 0), (0.06, 0.02, 0.42), y)
-
-
-def building_arm():
-    """STAND-IN: an inserter in its game colours: a steel foot, a yellow arm in two bars and a grab."""
-    s, y = paint("steel", STEEL, 0.5, 0.6), paint("yellow", YELLOW, 0.6)
-    box((0, 0.15, 0), (0.45, 0.15, 0.45), s); rod((0, 0.3, 0), (0.25, 1.1, 0), 0.08, y); rod((0.25, 1.1, 0), (0.85, 0.75, 0), 0.07, y); box((0.9, 0.62, 0), (0.08, 0.14, 0.14), s)
+STEEL, YELLOW, SOOT = (0.33, 0.34, 0.36), (0.85, 0.62, 0.05), (0.06, 0.055, 0.05)
 
 
 def building_crate():
@@ -249,8 +235,26 @@ def building_advanced_furnace():
     for z in (-0.9, 0.9): rod((-0.6, 3.0, z), (-0.6, 4.3, z), 0.35, d)
 
 
-PICTURES = {f.__name__.replace("_", ".", 1): f for f in [make_squad, make_engineers, make_worker, make_truck, make_officer, make_plough, recipe_gun_truck, recipe_gun_tank, recipe_ox,
-                                                       building_trench_line, building_bank, building_belt, building_arm, building_crate, building_advanced_furnace]}
+PICTURES = {f.__name__.replace("_", ".", 1): f for f in [make_squad, make_engineers, make_labourers, make_transport, make_officer, make_plough, recipe_gun_truck, recipe_gun_tank, recipe_ox,
+                                                       building_trench_line, building_bank, building_crate, building_advanced_furnace]}
+
+
+def v012_cards():
+    """v0.1.2 (C0): each track renders its own cards in tools/blender/cards/v012_<track>.py. A module there defines cards(k), k being this module (load, paint, box, rod,
+    holder, vehicle and the colours), and returns {card name: function}, e.g. {"building.home": building_home}. A name made twice stops the run."""
+    import importlib.util
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cards"); out = {}
+    if not os.path.isdir(folder): return out
+    for f in sorted(os.listdir(folder)):
+        if not (f.startswith("v012_") and f.endswith(".py")): continue
+        spec = importlib.util.spec_from_file_location(f[:-3], os.path.join(folder, f)); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        for n, fn in (mod.cards(sys.modules[__name__]) if hasattr(mod, "cards") else {}).items():
+            if n in PICTURES or n in out: sys.exit(f"render_cards: {n} is made twice")
+            out[n] = fn
+    return out
+
+
+PICTURES.update(v012_cards())
 
 
 def main():

@@ -423,7 +423,7 @@ public sealed partial class PlayApp : IKeysHost
     {
         if (c.War is not { } war) { var t = _sim!.Tally; var n = 0; _counts[n++] = new("People", "Ppl", t.Men); if (t.Down > 0) _counts[n++] = new("Down", "Dn", t.Down); _counts[n++] = new("Bugs", "Bugs", t.Bugs, true); return n; }
         if (war.Tick - _countsAt >= 10 || war.Tick < _countsAt) { _countsAt = war.Tick; _warNow = war.War; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) _knownBugs += b.Able; }
-        var w = _warNow; _counts[0] = new("Soldiers", "Sol", w.Soldiers); _counts[1] = new("Engineers", "Eng", w.Engineers); _counts[2] = new("Workers", "Wrk", w.Workers); _counts[3] = new("Trucks", "Trk", w.Trucks); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true); return 5;
+        var w = _warNow; _counts[0] = new("Soldiers", "Sol", w.Soldiers); _counts[1] = new("Engineers", "Eng", w.Engineers); _counts[2] = new("Labourers", "Lab", w.Labourers); _counts[3] = new("Bugs seen", "Bugs", _knownBugs, true); return 4;
     }
 
     private void Ending(Ui ui)
