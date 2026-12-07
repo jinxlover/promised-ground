@@ -49,12 +49,12 @@ public sealed partial class PlayApp
     // ---- The rules' share of a frame (3-hour run issue 11)
 
     /// <summary>Milliseconds one frame may spend on the rules (data/interface.json app.frameBudgetMs).</summary>
-    internal static double Budget => Math.Clamp(InterfaceData.Now.App.FrameBudgetMs, 4, 200);
+    public static double Budget => Math.Clamp(InterfaceData.Now.App.FrameBudgetMs, 4, 200);
     private double _msPerTick;
     /// <summary>How many fast-time ticks the next piece asks for: what fits in what is left of the budget at the last pieces' pace (8 to begin with).</summary>
     private int FastPiece(int most, double left = -1) => Math.Clamp(_msPerTick <= 0 ? 8 : (int)((left < 0 ? Budget : left) / _msPerTick), 1, Math.Max(1, most));
     /// <summary>The ticks one frame may run at most when each takes <paramref name="msPerTick"/> ms: the budget's worth, at least one. For the checks.</summary>
-    internal static int TicksInBudget(double msPerTick, int asked) => Math.Clamp(msPerTick <= 0 ? asked : (int)Math.Max(1, Budget / msPerTick), 1, Math.Max(1, asked));
+    public static int TicksInBudget(double msPerTick, int asked) => Math.Clamp(msPerTick <= 0 ? asked : (int)Math.Max(1, Budget / msPerTick), 1, Math.Max(1, asked));
 
     /// <summary>The speed the war really ran at over the last half second (1x = 20 ticks a second), and whether it is short of the speed chosen.</summary>
     public float RealSpeed { get; private set; } = 1;

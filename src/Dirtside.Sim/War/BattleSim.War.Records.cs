@@ -70,7 +70,7 @@ public sealed partial class BattleSim
     // ---- Counting (one thread, at the end of each tick; and the few lines that call in)
 
     /// <summary>A person was made (BattleSim.Muster.cs Person).</summary>
-    private void Raised() { if (_w is not null) _rec.Sent++; }
+    private void PersonMade() { if (_w is not null) _rec.Sent++; }
     /// <summary>A wounded man of ours is on his feet again (Men.cs, on any thread).</summary>
     private void SavedOne() { if (_w is not null) Interlocked.Increment(ref _rec.Saved); }
     /// <summary>Our own fire hit body slot i (a blast's splinters, BattleSim.Fight.cs).</summary>
@@ -96,12 +96,12 @@ public sealed partial class BattleSim
             }
         }
         r.Read = _h.Count;
-        if (_tick % ISimView.TicksPerSecond == 11) Spotted();
+        if (_tick % ISimView.TicksPerSecond == 11) KindsSpotted();
         if (_tick % WarRecords.Minute == 0) Minuted();
     }
 
     /// <summary>Bug kinds our side sees now (only what is really in sight: no cheat's "show all").</summary>
-    private void Spotted()
+    private void KindsSpotted()
     {
         var s = _w!.Sight; var all = (1UL << Math.Min(63, _d.Kinds.Length)) - 1;
         for (var i = 0; i < _b.Length && (_rec.KindsSeen & all) != all; i++) { ref readonly var b = ref _b[i]; if (b.Side != Side.Bugs || b.Gone || b.Act == Act.Dead || b.Kind >= 64 || (_rec.KindsSeen >> b.Kind & 1) != 0) continue; if (s.Watched(b.X, b.Z)) _rec.KindsSeen |= 1UL << b.Kind; }

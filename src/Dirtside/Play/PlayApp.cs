@@ -132,7 +132,7 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>v0.1.2 (app; 3-hour run issue 10): graphics go down only after the graphics card failed: a "card" mark, or two starts in a row that ended without a word
     /// (a driver can end a program so). The player's own graphics are kept in <see cref="PlaySettings.Earlier"/> and put back once a start reaches its first war tick
     /// (<see cref="GoodStart"/>); a second card failure in a row keeps Low.</summary>
-    internal static string? Before(ref PlaySettings s, string? why)
+    public static string? Before(ref PlaySettings s, string? why)
     {
         var silent = why is not null && why.StartsWith("start", StringComparison.Ordinal) ? (int.TryParse(why.AsSpan(Math.Min(why.Length, 5)).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 1) : 0;
         Mark(silent > 0 ? string.Create(CultureInfo.InvariantCulture, $"start {silent + 1}") : "start"); if (why != "card" && silent < 2) { if (why is not null) GameLog.Say(Area.Game, $"The last start ended early ({why}), not by the graphics card: graphics kept"); return null; }
