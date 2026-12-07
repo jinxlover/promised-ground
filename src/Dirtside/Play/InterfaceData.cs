@@ -84,7 +84,7 @@ public sealed class GhostLook
     public float[] Good { get; init; } = [0.35f, 0.8f, 0.45f, 0.45f]; public float[] Refused { get; init; } = [0.9f, 0.25f, 0.2f, 0.45f]; public float[] Waiting { get; init; } = [0.95f, 0.7f, 0.2f, 0.45f];
     public float[] Queued { get; init; } = [0.7f, 0.82f, 0.95f, 0.4f];
     public float Flash { get; init; } = 1;
-    public float Opacity { get; init; } = 0.35f; public float Rim { get; init; } = 0.8f; public float XRay { get; init; } = 0.15f; public float Mix { get; init; } = 0.6f; public float Band { get; init; } = 0.08f; public float Bias { get; init; } = 0.003f;
+    public float Opacity { get; init; } = 0.6f; public float Rim { get; init; } = 0.8f; public float XRay { get; init; } = 0.15f; public float Mix { get; init; } = 0.45f; public float Band { get; init; } = 0.08f; public float Bias { get; init; } = 0.003f;
     /// <summary>A colour as Vector4 (missing parts: the defaults' look).</summary>
     public static System.Numerics.Vector4 Of(float[] c) => new(c.Length > 0 ? c[0] : 1, c.Length > 1 ? c[1] : 1, c.Length > 2 ? c[2] : 1, c.Length > 3 ? c[3] : 0.45f);
 }

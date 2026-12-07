@@ -47,7 +47,7 @@ public sealed partial class Commands
     {
         _atWar = c.War is not null;
         var signs = c.Marks is not null && c.Camera.ViewWidthMetres > 480; // then the signs say who and how many
-        foreach (var k in _chosen) if ((uint)k < (uint)_headN.Length) { _headN[k] = 0; _headX[k] = 0; _headY[k] = float.MaxValue; }
+        for (var i = 0; i < _n; i++) if ((uint)_g[i].Number < (uint)_headN.Length) { var k = _g[i].Number; _headN[k] = 0; _headX[k] = 0; _headY[k] = float.MaxValue; } // over the groups, not the set: a SortedSet's walk makes garbage
         if (!signs && (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0)) foreach (ref readonly var b in c.Battle.Bodies)
         {
             // Item 24: a whole group's men, or only the men in hand; broken men have no circle (they can't be ordered until they steady).
@@ -59,7 +59,7 @@ public sealed partial class Commands
             ref var g = ref _g[i]; if (!_chosen.Contains(g.Number) || Partial(g.Number)) continue; Vector2 at = new(g.X, g.Z), to = new(g.ToX, g.ToZ); var guns = Guns(g);
             if (!guns && Vector2.Distance(at, to) > 5) { var forced = g.Doing == Forced; var war = forced || g.Doing.StartsWith("Attack", StringComparison.Ordinal); ui.Line(at, to, (war ? Orange : White) with { W = forced ? 0.95f : 0.7f }, forced ? 3 : 2); ui.Ring(to, MathF.Max(1.6f, c.Camera.ViewWidthMetres / 250), war ? Orange : White, 2.5f); } // forced (Build 5): a solid orange line to where they go
             if (signs) continue; var words = _chosen.Count <= 2 ? Label(i) : Short(i);
-            if ((uint)g.Number < (uint)_headN.Length && _headN[g.Number] > 0) c.Labels.Say(Labels.Group(g.Number), new Vector2(_headX[g.Number] / _headN[g.Number], _headY[g.Number] - 6), Labels.Chosen, [new LabelLine(words, White, 15)]);
+            if (ui is Ui && (uint)g.Number < (uint)_headN.Length && _headN[g.Number] > 0) c.Labels.Say(Labels.Group(g.Number), new Vector2(_headX[g.Number] / _headN[g.Number], _headY[g.Number] - 6), Labels.Chosen, [new LabelLine(words, White, 15)]);
             else c.Labels.Say(ui, Labels.Group(g.Number), at, guns ? 4 : 3, Labels.Chosen, words, White, 15);
         }
     }

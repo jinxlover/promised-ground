@@ -70,7 +70,7 @@ public sealed partial class Commands : IPlayPart
     /// and its label: one thing is in hand at a time.</summary>
     private void OneHand(PlayContext c)
     {
-        var sign = _chosen.Count * 7919 + _menN * 31 + _truckN * 131 + (_workers ? 1 : 0); foreach (var k in _chosen) sign = sign * 31 + k;
+        var sign = _chosen.Count * 7919 + _menN * 31 + _truckN * 131 + (_workers ? 1 : 0); for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) sign = sign * 31 + _g[i].Number; // over the groups: no garbage
         if (sign != _handSign && (_chosen.Count > 0 || _menN > 0 || _truckN > 0 || _workers)) c.ChosenBuilding = -1; _handSign = sign;
     }
     private int _handSign;

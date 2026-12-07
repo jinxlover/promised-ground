@@ -44,6 +44,11 @@ public sealed partial class Commands
     private static readonly Cell[][] Rows_ = Enum.GetValues<PanelKind>().Select(RowOf).ToArray();
     /// <summary>For the tests: the buttons' names of a kind's panel, in order.</summary>
     public static string[] ButtonsOf(PanelKind kind) => RowOf(kind).Select(c => c.Name).ToArray();
+    /// <summary>For the tests (v0.1.1b, note 5): the words on a kind's buttons, in order, and the formation row's.</summary>
+    public static string[] WordsOf(PanelKind kind) => [.. RowOf(kind).Select(c => c.Says)];
+    public static string[] FormationWords => [.. Rows.Select(r => r.Says)];
+    /// <summary>For the tests: the room for a grid button's words, in points (its width less the icon and the margins, as Ui.IconButton lays it out).</summary>
+    public static float ButtonRoom => CellWide - (MathF.Round(UiStyle.Row * 0.72f) + 7) - 3;
     // v0.1.1b (tutorial-run notes 5 and 10): three buttons to a row, wide enough for every word whole ("Attack move", "Deconstruct", "Back to work"); the panel's height is worked out
     // from its rows, not taken from the last frame, and the whole block (the men's cards above it too) is kept inside the window at every size.
     private const float PanelWide = 4 * 92 + 22, CornerRight = 164; private const int Across = 3;
