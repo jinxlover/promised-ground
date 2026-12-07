@@ -549,6 +549,7 @@
       "deepen": {"name": "Seconds to dig one deep", "means": "", "range": [5, 600]},
       "joinAfter": {"name": "Foxholes joined into a trench after (s)", "means": "", "range": [10, 3600]},
       "joinNear": {"name": "Foxholes join a trench within (m)", "means": "", "range": [0, 20]},
+      "step": {"name": "Men in a trench stand below its rim by (m)", "means": "0: on the floor.", "range": [0, 2]},
       "after": {"name": "Seconds standing before digging in", "means": "A squad that stops in the open with no cover near starts its foxholes after this.", "range": [0, 120]}
     } },
     { "tab": "War", "group": "Deconstruct", "at": "war.deconstruct", "numbers": {

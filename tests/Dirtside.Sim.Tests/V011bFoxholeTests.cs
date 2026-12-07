@@ -49,6 +49,13 @@ public class V011bFoxholeTests
         Assert.Equal(2, Places(3)); Assert.Equal(11, Places(17)); Assert.Equal(8, Places(12.5f)); Assert.Equal(1, Places(0.8f));
     }
 
+    /// <summary>Note 9: the step men in a trench are drawn on comes from war.json digIn.step and the settings page can change it.</summary>
+    [Fact]
+    public void TheTrenchStepIsInTheData()
+    {
+        Assert.Equal(1.25f, BattleData.Load().DigIn.Step); Assert.Equal(0.5f, With(("war.digIn.step", 0.5f)).DigIn.Step);
+    }
+
     /// <summary>Note 33: eleven sent beside a dug 3 m foxhole (room for two) all end on a dug floor: the rest dig it longer. Before, a trench within selfCare.reach stopped all digging
     /// and nine stood round the rim for good.</summary>
     [Fact]

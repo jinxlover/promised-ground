@@ -1,14 +1,42 @@
 # v0.1.1b track: foxholes (tutorial notes 33 and 9)
 
 ## Status
-Started. Worktree E:/Dirtside-data/wt/v011b-foxholes, branch track/v011b-foxholes.
+Done. Branch track/v011b-foxholes. Builds with no new warnings. No View.cs change.
 
-## Note 33: men standing round the rim of the Engineers' foxhole
-Causes found (in progress):
-- A squad that stops within selfCare.reach (8 m) of any trench never digs in ("a trench this near: step into it"), even when that trench is full.
-  The Engineers' 3 m foxholes by the ship are full with their own men, so the next team or squad sent near the ship gets one or no place,
-  the rest go to "the nearest free ground off the lip" and stay there for good.
-- TrenchPosts walked out from where the squad met the line in 1.6 m steps and dropped steps past the ends, so a 3 m foxhole often gave one place, not two.
+## Note 33: men standing round the rim of the Engineers' foxhole by the ship
+Why it happened (two causes):
+- A squad or team that stopped within selfCare.reach (8 m) of any trench never dug in ("a trench this near: step into it"), even when that
+  trench was full. The Engineers' 3 m foxholes by the ship are full with their own men, so the next team or squad sent near the ship got one
+  place or none; the rest went to "the nearest free ground off the lip" (the trenches track's rule) and stayed there for good.
+- The places in a trench were counted out from where the squad met it, 1.6 m apart, and the ones past an end were lost: a 3 m foxhole
+  often gave one place, not two; a 6 m one three, not four.
+
+Fix:
+- A trench's places are now its own: as many as fit 1.6 m apart, centred on it (3 m: 2, 12.5 m: 8, 17 m: 11), taken nearest first (`TrenchPlaces`).
+- A settled squad (holding where sent, digIn.after seconds, not forced, no bugs near) with men whose posts are off a dry trench floor but
+  within selfCare.reach of one of our dug lines: each takes a free place in a dug line near him if one is free; the rest dig new pits end to
+  end on from the line's nearer end (then the other end), along the line, two men to a pit, facing the squad's front. If both ends are blocked
+  or too far off, they dig a row of their own across the front, joined to the line. So the foxhole or trench grows by as much as they need
+  (`Lengthen`, `FreePlace`, `Beside` in BattleSim.War.DigIn.cs). Pits dug on from two ends are never merged into one wrong line.
+- Unchanged: a squad in the open with no trench near digs its own row as before; men told alone, forced moves and Engineers at work never dig.
 
 ## Note 9: Engineers can't be seen in their foxholes
-In progress.
+A trench floor is 1.7 m down, so a man standing in it showed only the top of his helmet. The picture now draws a living man the rules put in
+a trench or foxhole (Where 1) on a step: his feet war.json `digIn.step` (1.25 m) below the highest ground round him (rim or heap), so head
+and shoulders show over it from the tutorial camera. Eased in and out, looked for every fourth tick. Picture only (src/Dirtside/Crowd/CrowdPart.cs `FireStep`).
+Settings line: War > Digging in > "Men in a trench stand below its rim by (m)" (0: on the floor).
+
+## Files outside sim trench/foxhole/cover
+- src/Dirtside/Crowd/CrowdPart.cs: the step (one method, two slot fields, one number read per frame).
+- src/Dirtside.Sim/War/Build5Data.cs: `DigInData.Step`. data/battle/war.json digIn `step`; data/battle/settings.json its line.
+
+## Checks (tests/Dirtside.Sim.Tests/V011bFoxholeTests.cs, about 10 s)
+1. A 3 m foxhole has two places (17 m: 11, 12.5 m: 8). Broken on purpose (one place a line): failed.
+2. Eleven sent beside a dug 3 m foxhole: all 11 end on a dug floor. Broken on purpose (no lengthening): 2 in, failed.
+3. A second squad sent beside the first squad's dug-in foxholes: every man in a dug place. Broken on purpose: 7 of 11 in, 2 on the rim, failed.
+4. digIn.step is read from war.json and the settings can change it. Broken on purpose (key renamed): failed.
+Also passing: V011TrenchTests (4), B5BuildersTests, the text and settings contract tests.
+
+## Please try this in the game
+- The tutorial: the Engineers in their foxholes by the ship show head and shoulders.
+- Send a rifle squad next to the Engineers' foxholes: within about a minute the men are in pits dug on from the foxholes' end, none stand round the rim.
