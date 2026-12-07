@@ -79,14 +79,15 @@ public sealed partial class BattleSim
         var moves = Moves; var list = _movesOf[a.Kind]; var cls = _grabClass; var total = 0f; var partner = -1; var last = (uint)bug < (uint)_killState.Length ? _killState[bug].Last : (byte)0;
         for (var pass = 0; pass < 2; pass++)
         {
-            total = 0; foreach (var m in list) total += Fits(m, bug, man, cls, pass == 0 ? last : (byte)0, ref partner);
+            if (pass == 1) last = 0; // only one move fits: it may come twice in a row
+            total = 0; foreach (var m in list) total += Fits(m, bug, man, cls, last, ref partner);
             if (total > 0) break;
         }
         if (total <= 0) return 0;
         if (_killingN >= _killing.Length) { KillsLost++; return 0; }
         var roll = a.Dice.Unit() * total; var pick = list[^1]; var p2 = -1;
         foreach (var m in list) { var w = Fits(m, bug, man, cls, last, ref p2); if (w <= 0) continue; roll -= w; if (roll <= 0) { pick = m; break; } }
-        if (Fits(pick, bug, man, cls, 0, ref partner) <= 0) return 0;
+        if (Fits(pick, bug, man, cls, last, ref partner) <= 0) return 0;
         var mv = moves[pick]; if (mv.Needs != "partner") partner = -1;
         _killing[_killingN++] = new KillNow { Bug = bug, Man = man, Partner = partner, Move = pick, Start = _tick };
         if ((uint)bug < (uint)_killState.Length) _killState[bug].Last = (byte)(pick + 1);
