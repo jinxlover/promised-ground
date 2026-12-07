@@ -114,7 +114,7 @@ public sealed partial class BattleSim
         x /= Math.Max(1, squads); z /= Math.Max(1, squads); var going = men > 0 && h.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = x, tz = z; if (going) { tx = h.PostX[0]; tz = h.PostZ[0]; if (h.Player && h.Anchor < 0) { tx = h.GoX; tz = h.GoZ; } }
         var (l, toNext, kit, sleep) = MenOf(xp, level, able, kits, asleep);
         return new GroupInfo(h.I, Side.Humans, h.Trade == Trade.Engineers ? GroupKind.Engineers : GroupKind.Squad, x, z, tx, tz, men, full, men == 0 ? 0 : ammo / men, men == 0 ? 0 : nerve / men, h.Player && h.Aide == 0, Doing(h, men),
-            _w is null ? 0 : Seasoned(h), officer, h.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(h), h.Suspended && h.HoldFire, h.QueueN, squads, l, toNext, kit, h.Aide, sleep);
+            _w is null ? 0 : Seasoned(h), officer, h.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(h), h.Suspended && h.HoldFire, h.QueueN, squads, l, toNext, kit, h.Aide, sleep) { Carrying = BandCarriesCrate(h.I) }; // v0.1.2 (crates W2): Unload lit
     }
 
     /// <summary>One shape over every able man of the band (<see cref="Lay"/>'s places, counted across the members, lowest first), written into each member's posts.

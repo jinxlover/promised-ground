@@ -45,7 +45,7 @@ public sealed partial class BattleSim
     {
         if (_w is null) return null; Structure? best = null; var bd = float.MaxValue; foreach (var s in _w.Buildings)
         {
-            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.RepairDepot or Purpose.Crate) || s.Has[(int)Good.Rockets] - s.Going[(int)Good.Rockets] <= 0) continue; // v0.1.1 (A2, EXEC011 q14): an ammo crate holds rockets too
+            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.RepairDepot or Purpose.Crate) || s.Has[(int)Good.Rockets] - s.Going[(int)Good.Rockets] <= 0 || Lifted(s)) continue; // v0.1.1 (A2, EXEC011 q14): an ammo crate holds rockets too; v0.1.2 (crates W2): not one being carried
             var k = KindOf(s); float dx = s.X - x, dz = s.Z - z, d = MathF.Sqrt(dx * dx + dz * dz) - MathF.Max(k.HalfWide, k.HalfDeep); if (d <= reach && d < bd) { bd = d; best = s; }
         }
         return best;

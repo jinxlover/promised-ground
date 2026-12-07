@@ -29,7 +29,7 @@ public sealed partial class Commands
     // v0.1.2 (C0): each sends its contract order (Orders.cs); the rules refuse it silently until the track named lands. Key "-": none (a panel button only).
     private static readonly Cell CEntrench = new("order.entrench", "Entrench", "entrench"), CStand = new("order.stand", "Stand", "stance.stand"), CCrouch = new("order.crouch", "Crouch", "stance.crouch"),
         CProne = new("order.prone", "Lie down", "stance.prone"), CGetCrate = new("order.getcrate", "Get crate", "getcrate"), CUnload = new("order.unload", "Unload", "unload"),
-        CTakeAmmo = new("crate.takes.ammo", "Ammo", "-"), CTakeShells = new("crate.takes.shells", "Shells", "-"), CTakeRockets = new("crate.takes.rockets", "Rockets", "-"),
+        CTakeAmmo = new("crate.takes.ammo", "Cartridges", "-"), CTakeShells = new("crate.takes.shells", "Shells", "-"), CTakeRockets = new("crate.takes.rockets", "Rockets", "-"),
         CReverse = new("order.reverse", "Reverse", "reverse"), CFace = new("order.face", "Face", "-"), CPackUp = new("order.packup", "Pack up", "packup"), CSetUp = new("order.setup", "Set up", "-"),
         CTow = new("order.tow", "Tow", "tow"), CPoint = new("order.point", "Point", "-"), CSweep = new("order.sweep", "Sweep", "-");
 
@@ -123,7 +123,7 @@ public sealed partial class Commands
         if (ui.Panel("orders", "", at, new Vector2(PanelWide, MathF.Min(tall, ui.Size.Y - 8 - at.Y)), false))
         {
             ui.Text(Header(c), Ui.Bone, 16); var holds = HoldsFireNow();
-            for (var k = 0; k < row.Length; k++) Grid(c, ui, row[k], Off(c, row[k]), k % Across != 0, row[k].Name == "order.holdfire" && holds);
+            for (var k = 0; k < row.Length; k++) Grid(c, ui, row[k], Off(c, row[k]), k % Across != 0, row[k].Name == "order.holdfire" && holds || TakesLit(row[k].Name)); // v0.1.2 (crates W2): a crate switch lit while its kind is on
             if (_kind == PanelKind.Squad) // the formation row: rifle squads (A3.3); each button as wide as its word needs, the rest shared (note 5: "Column" whole)
             {
                 ui.Space(2); var widths = FormationWidths(ui); for (var i = 0; i < Rows.Length; i++)
@@ -164,6 +164,7 @@ public sealed partial class Commands
         "order.build" or "order.deconstruct" => c.War is null ? "Only in a war" : null,
         "order.join" => JoinWhy(), "order.part" => PartWhy(), "order.commander" => !_atWar ? "Only in a war" : null,
         "order.fire" when _kind == PanelKind.Guns => AnyGuns() ? null : "No guns left",
+        "order.getcrate" or "order.unload" when _kind == PanelKind.Squad => CrateOff(c, cell.Name), // v0.1.2 (crates W2, CommandsCrates.cs)
         _ => null,
     };
 
@@ -185,14 +186,13 @@ public sealed partial class Commands
             case "order.stand": GiveChosen(c, OrderKind.Stance, 0, "order stand"); break; case "order.crouch": GiveChosen(c, OrderKind.Stance, 1, "order crouch"); break; case "order.prone": GiveChosen(c, OrderKind.Stance, 2, "order prone"); break;
             case "order.getcrate": Arm(c, OrderKind.Fetch, "order getcrate"); break; case "order.reverse": Arm(c, OrderKind.Reverse, "order reverse"); break; case "order.point": Arm(c, OrderKind.Point, "order point"); break;
             case "order.unload": if (_kind == PanelKind.Truck) GiveChosen(c, OrderKind.Unload, 0, "order unload"); else Arm(c, OrderKind.Unload, "order unload"); break; // one deed, two meanings: everyone out of a transport; a crate set down
-            case "crate.takes.ammo": _takes ^= 1; GiveChosen(c, OrderKind.Takes, _takes, "crate takes"); break; case "crate.takes.shells": _takes ^= 2; GiveChosen(c, OrderKind.Takes, _takes, "crate takes"); break;
-            case "crate.takes.rockets": _takes ^= 4; GiveChosen(c, OrderKind.Takes, _takes, "crate takes"); break;
+            case "crate.takes.ammo": TakesClick(c, 1); break; case "crate.takes.shells": TakesClick(c, 2); break; case "crate.takes.rockets": TakesClick(c, 4); break; // v0.1.2 (crates W2): for the next Get crate and the crate carried now
             case "order.face": _faceMode = true; _saidUntil = 0; c.Deeds.Did("order face"); break;
             case "order.packup": GiveChosen(c, OrderKind.PackUp, 0, "order packup"); break; case "order.setup": GiveChosen(c, OrderKind.SetUp, 0, "order setup"); break;
             case "order.tow": Arm(c, OrderKind.Tow, "order tow"); break; case "order.sweep": GiveChosen(c, OrderKind.Sweep, 0, "order sweep"); break;
         }
     }
-    /// <summary>v0.1.2 (C0): the crate kinds a squad's Get crate takes (a bit each: 1 laser cartridges, 2 shells, 4 rockets); crates W2 shows them lit.</summary>
+    /// <summary>v0.1.2 (C0; crates W2): the crate kinds a squad's Get crate takes (a bit each: 1 laser cartridges, 2 shells, 4 rockets), lit on the panel.</summary>
     private int _takes = 7;
     /// <summary>v0.1.2 (C0): a contract order to every chosen group, at once (What as given).</summary>
     private void GiveChosen(PlayContext c, OrderKind kind, int what, string deed) { for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) Give(c, new Order(kind, _g[i].Number, What: what)); c.Deeds.Did(deed); }

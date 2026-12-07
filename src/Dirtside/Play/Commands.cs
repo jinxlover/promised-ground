@@ -105,7 +105,7 @@ public sealed partial class Commands : IPlayPart
         foreach (var deed in OrderDeeds) { var key = m[deed]; if (!input.Pressed.Contains(key)) continue; if (Tapped(m, deed)) { input.Take(key); _tapDeed = deed; _tapKey = key; _tapAt = _now; continue; } input.Take(key); Do(c, deed, input.Shift); }
     }
     /// <summary>Order keys; the taps of Classic come through <see cref="Taps"/>.</summary>
-    private static readonly string[] OrderDeeds = ["move", "attack", "stop", "hold", "holdfire", "patrol", "back"];
+    private static readonly string[] OrderDeeds = ["move", "attack", "stop", "hold", "holdfire", "patrol", "back", "getcrate", "unload"]; // v0.1.2 (crates W2): Get crate and Unload keys
     private static readonly (string Deed, Sim.Formation? Shape)[] Shapes = [("line", Sim.Formation.Line), ("loose", Sim.Formation.Loose), ("column", Sim.Formation.Column), ("ring", Sim.Formation.Ring)];
     private static readonly string[] NumberNames = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 

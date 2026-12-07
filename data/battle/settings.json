@@ -1427,11 +1427,12 @@
       "rockets": {"name": "Works stop making rockets at", "means": "What our side holds.", "step": 1, "range": [0, 500]},
       "steel": {"name": "Works stop making steel at", "means": "What our side holds.", "step": 1, "range": [0, 500]} } },
     {"tab": "War", "group": "Carrying crates", "at": "war.supply", "track": "crates", "numbers": {
-      "crateTeam": {"name": "Men who carry a crate", "means": "", "step": 1, "range": [0, 20]},
+      "crateTeam": {"name": "Men who carry a crate", "means": "", "step": 1, "range": [1, 4]},
       "cratePace": {"name": "Carrying a crate, men walk at", "means": "Share of their walk.", "unit": "%", "range": [0, 1]},
       "crateLift": {"name": "Seconds to lift or lower a crate", "means": "", "range": [0, 8]},
       "crateSetFrom": {"name": "A crate is set down within (m)", "means": "Of where it was asked.", "range": [0, 40]},
-      "crateStuck": {"name": "Seconds stuck before a crate is set down", "means": "", "range": [0, 50]} } },
+      "crateStuck": {"name": "Seconds stuck before a crate is set down", "means": "", "range": [0, 50]},
+      "crateHigh": {"name": "A carried crate is held off the ground (m)", "means": "", "range": [0, 1.5]} } },
     {"tab": "War", "group": "Crews", "at": "war.crews", "track": "drive", "numbers": {
       "transport": {"name": "Drivers of a transport", "means": "", "range": [1, 10], "step": 1} } },
     {"tab": "War", "group": "Transport", "at": "war.transport", "track": "drive", "numbers": {
