@@ -9,8 +9,8 @@ The first start asks which keys move the view, and offers a tutorial. Play the t
 
 THE GOAL
 Find the Hive and destroy it. Keep your ship standing.
-Engineers build, mines and farms feed the works, trucks carry it all, the ship makes new squads and does research.
-The bugs leave you alone until your side shoots at them.
+Engineers build, mines and farms feed the works, trucks and workers carry it, the ship makes new squads and does research.
+The bugs guard their colonies and watch you. The Hive comes when you go for it.
 
 IT NEEDS
 - Windows 10 or 11, 64 bit
@@ -20,7 +20,7 @@ IT NEEDS
 The game chooses Low or Normal graphics at the first start. You can change it in the menu under Graphics.
 
 KEYS
-Every key is in the menu under "Keys, how to play". The tutorial shows the ones you need.
+Every key you can change is in the menu under "Keys". The tutorial shows the ones you need.
   Space            pause
   Esc              menu
   Ctrl+S, F9       quick save, load the quick save

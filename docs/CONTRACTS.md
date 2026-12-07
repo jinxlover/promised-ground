@@ -37,7 +37,7 @@ For builders. Change one of these files only by adding, and say so in your repor
 | `Hauler(b)`: only bodies of the kind `truck` with `Role.Driver` carry goods. The armed vehicle needs a kind of its own, or trucks will load it | works (`Haul.cs`) | build, hands |
 | `supply.truckCarries`: what one truck carries. The research "bigger trucks" raises this number | works | build (research) |
 | `TrucksFull(out why)`: "Most trucks: 80 of 80" for the ship's panel; one line in `WhyNot` | works | build (`WhyNot`), panels |
-| `IWar.RoundsNear(x, z, reach)` (v0.1.1, replaced `FightLeft`): boxes of rounds in the ship, supply depots and ammo crates within reach. `LineNow` from `CopyLines`: one line for each pair of stores that trucks drive between, `Why` in plain words | works | panels |
+| `IWar.RoundsNear(x, z, reach)` (v0.1.1, replaced `FightLeft`): boxes of rounds in the ship, supply depots and ammo crates within reach. `LineNow` from `CopyLines`: one line for each pair of stores that trucks drive between, `Why` in plain words; `LineNow.Men` (v0.1.1) marks a walk of men on foot (then `Trucks` counts the men) | works | panels |
 
 ## The New war page
 Its settings beyond `WarSetup` (each side's stock, both headquarters' health and armour, the price of people, link range, boldness, how fast they change) are **changed numbers**: the same route as F1 (`BattleNumbers`, "Changed"), saved with the war. Panels adds no field to the rules for them.
@@ -52,9 +52,9 @@ Its settings beyond `WarSetup` (each side's stock, both headquarters' health and
 | `c.BarOpen` | The build bar's letters are on the keys: the commands take none |
 | `c.Planning`, `c.ChosenBuilding`, `c.Chosen`, `c.Send`, `c.Sight`, `c.Marks`, `c.At`, `c.Go` | As they say in the file |
 
-**Names for the tutorial.** Panels: `panel ID`. Buttons: `build` (opens the bar) · `build.KIND` (`build.mine`) · `make.NAME` (`make.squad`) · `recipe.NAME` · `order.DEED` (`order.attack`) · `formation.SHAPE` · `time.pause`, `time.N` · `map.small` · `squads.strip` · `research.NAME` · `depot.first`.
+**Names for the tutorial.** Panels: `panel ID`. Buttons: `build.KIND` (`build.mine`, `build.crate`; v0.1.1: no `build` box, B opens the list) · `make.NAME` (`make.squad`) · `recipe.NAME` · `order.DEED` (`order.attack`) · `formation.SHAPE` · `time.pause`, `time.N` · `map.small` · `squads.strip` · `research.NAME` · `depot.first`.
 **Deeds:** `select squad`, `select engineers`, `select guns`, `select building KIND` · `order DEED` (`order move`, `order attack`, `order holdfire`) · `ghosts` (a right-drag let go) · `formation SHAPE` · `place KIND` (a plan put down) · `camera move`, `camera turn`, `camera zoom` · `map open`, `map look` · `group save`, `group pick`.
-**Added by panels:** `make.NAME`, `research.NAME`, `recipe.KEY` (shown name, lower case, `_` for spaces), `recipe.none`, `rally`, `queue.make.N`, `queue.research.N`, `building.remove`, `panel.research`, `panel.supply`, `alert.N`, `time.16x`, `time.64x`, `tutorial.next`, `tutorial.skip`, `tutorial.end`, `menu.tutorial`. Deeds `open build`, `pick KIND`, `place KIND`, `make NAME`, `research NAME`, `recipe KEY`, `tutorial ID`, `tutorial done`. `IUi.Button(text, width, off)`: grey, says why.
+**Added by panels:** `make.NAME`, `research.NAME`, `recipe.KEY` (shown name, lower case, `_` for spaces), `recipe.none`, `rally`, `queue.make.N`, `queue.research.N`, `building.remove`, `panel.research`, `panel.supply`, `time.16x`, `time.64x`, `tutorial.next`, `tutorial.skip`, `tutorial.end`, `menu.tutorial`. (`alert.N` went with the alerts box in v0.1.1.) Deeds `open build`, `pick KIND`, `place KIND`, `make NAME`, `research NAME`, `recipe KEY`, `tutorial ID`, `tutorial done`. `IUi.Button(text, width, off)`: grey, says why.
 **What has come true** (a mine stands, a squad arrived) is asked of `IWar`, never kept as a deed.
 
 ## v0.1.1 (C0, 6 December 2026): what the waves build on
@@ -113,3 +113,22 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | Fire (the Sower) | `order.firemission` | `artillery` |
 | Fire (howitzer tank, guns) | `order.fire` (new) | `artillery` |
 | Line, Loose, Column, Ring | `formation.line`, `.loose`, `.column`, `.ring` | `line`, `loose`, `column`, `ring` |
+
+**Added by the waves (v0.1.1, from their reports).** Each was added at the end, with a default.
+| File | Member | Track |
+|---|---|---|
+| `WarView.cs` | `LineNow.Men` (a walk of men carrying, not trucks) | supply W1 |
+| `WarView.cs` | `WarSetup.Colonies` (init, -1 = from the map); `WarSetup.Works` now means the starter kit, and `Standard` lands with it | opening W1 |
+| `WarView.cs` | `MakeInfo.Crew`, `RecipeInfo.Name`, `RecipeInfo.Crew` (init members; the card shows the crew and finds a recipe's picture) | cards W3 |
+| `Orders.cs` | `Order.Man` filled: a man alone takes Move, Attack, Patrol, Follow, Hold, Stop, Fall back, Face, Hold fire; the rest go to his group. `ICommanded.ManHoldsFire(body)` (default false) | select W2 |
+| `PlayPart.cs` | `IUi.Keycaps(name, top, bottom, lit)` (word fallback: a button); `IPlayPart.Keys` removed (the reference lists are gone) | keys W1 |
+| `View.cs` | `ISimView.CopyHeard` implemented in `War/BattleSim.War.Listen.cs` | opening W1 |
+| `Battle/Footing.cs` | `Footing.Lip(x, z)` (a trench's heaped edge; no man is posted there), `Spiral`, `Fill` | trenches W1, bugrules W2 |
+| `CommandsDraw.cs` | `Commands.HoldStrip` (static): the tutorial keeps the squad strip up | select W2, tutorial W3 |
+| `Ui.cs` | `Tile(..., cost, have)`, `Card(..., crew, reason)`, `Price(..., seconds, crew)`, `Holding`, `IconButton`, `LastHover`, `LastTile`, `HasIcon` (reached with `ui as Ui`) | icons W1, cards W3 |
+
+**Data keys added by the waves.** `war.json` `digIn.joinNear` 6 (trenches). `hive.json` `digCut` (`depth`, `edge`, `turns`, `steps`, `under`), `burrowHeap.worn` 0 (bugrules). `interface.json` `bugWorks` (`mist`, `mistNear`, `ventGlow`, `night`; look only, no F1 line) (bugwire). First numbers changed by opening: `colonies.fieldLeast` 180000, `bugsPerOre` 0.002, `apart` 4000.
+
+**Names for the tutorial added in v0.1.1:** `build.crate`, `make.worker`, `squads.strip` (held up by `HoldStrip`), `formation.auto`, `map.hive`. Every name the tutorial points at is checked by `B5TutorialTests` and `V011CardTests`.
+
+**The icon rule:** everything the player can make, build, fit or hold, every good and every command panel button has an icon or picture on the sheet (`assets/ui/icons/atlas.png` + `.json`, made by `tools/icons/make_icons.py`, which stops and lists anything missing; `--check` checks only).

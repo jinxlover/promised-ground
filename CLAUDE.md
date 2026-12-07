@@ -53,6 +53,7 @@ Show it in ground, light, buildings and behaviour. Never say it in words. `docs/
 - `src/Dirtside`: draws what the simulation says. It never decides anything about the game.
 - They meet only in `src/Dirtside.Sim/View.cs`. Changing that file needs a line in your report.
 - Numbers about the game live in `data/`, not in code.
+- Everything the player can make, build, fit or hold has an icon or picture on the sheet (`tools/icons/make_icons.py`). Add it in the same change.
 - The simulation must not allocate each tick; the renderer must not allocate per body.
 - No settings that switch between old and new behaviour (the owner, 5 December 2026); numbers and the gore level are fine.
 
