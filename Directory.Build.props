@@ -4,4 +4,9 @@
   <PropertyGroup>
     <Version>0.1.1</Version>
   </PropertyGroup>
+  <!-- The public download (tools/publish_itch.py passes PublicName): no debug info and no build folder in any assembly, so nothing names this PC or its owner. -->
+  <PropertyGroup Condition="'$(PublicName)' != ''">
+    <DebugType>none</DebugType>
+    <PathMap>$(MSBuildThisFileDirectory)=/promised-ground/</PathMap>
+  </PropertyGroup>
 </Project>
