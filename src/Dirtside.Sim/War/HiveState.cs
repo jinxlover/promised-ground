@@ -64,7 +64,7 @@ internal sealed class HiveMind
     public readonly List<int> Dead = new(512), DeadBy = new(512);
     /// <summary>Parts of goods owed from the dead carried home, until they make a whole piece.</summary>
     public readonly float[] Owed = new float[WarState.Goods]; public bool FallSaid; public int ScoutN;
-    public readonly News[] Thoughts = new News[64]; public int ThoughtN;
+    public readonly Thought[] Thoughts = new Thought[64]; public int ThoughtN;
     /// <summary>What came back from the dead carried home, and what was paid for nests and places.</summary>
     public long Returned, PaidNests, PaidPlaces, Delivered;
     /// <summary>The lessons it has learnt, a bit for each <see cref="Lesson"/> (smoke is known from the start). MeleeLost, MeleeWon: bugs lost and men killed at close quarters. HumansHome: our men it has carried home.</summary>

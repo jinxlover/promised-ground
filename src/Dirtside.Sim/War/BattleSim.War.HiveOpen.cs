@@ -80,7 +80,7 @@ public sealed partial class BattleSim
     private void WakePlace(int k, float x, float z)
     {
         var m = _hive; if ((uint)k >= (uint)m.Places.Count) return; if (k == 0) { Turn(1, x, z); return; } var p = m.Places[k]; if (p.AwakeAt >= 0 || p.State != HivePlace.Standing || _w!.WokenAt >= 0) return;
-        p.AwakeAt = _tick; p.ThreatAt = _tick; p.ThreatX = x; p.ThreatZ = z; Tell(NewsKind.Alarm, "A bug colony is awake", p.X, p.Z); Think("A colony is woken: it fights alone", p.X, p.Z);
+        p.AwakeAt = _tick; p.ThreatAt = _tick; p.ThreatX = x; p.ThreatZ = z; Lost(); Think("A colony is woken: it fights alone", p.X, p.Z);
         foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && m.PlaceOf[h.I] == k && m.Doing[h.I] != HiveMind.Watching && (h.X - x) * (h.X - x) + (h.Z - z) * (h.Z - z) < 250 * 250) { h.Awake = true; h.AbleThen = h.Fighters; m.Deep[h.I] = false; }
     }
 
@@ -103,7 +103,7 @@ public sealed partial class BattleSim
     /// <summary>A colony of the landing, or one founded later, is lost (CountHive): it counts toward the turn; its field is ours to see and mine.</summary>
     private void ColonyLost(HivePlace p)
     {
-        var w = _w!; _hive.ColoniesLost++; Tell(NewsKind.Good, "A bug colony is gone", p.X, p.Z); w.Sight.See(p.X, p.Z, 450);
+        var w = _w!; _hive.ColoniesLost++; w.Sight.See(p.X, p.Z, 450);
         if ((uint)p.Field < (uint)w.Planet.Patches.Length) { var o = w.Planet.Patches[p.Field]; o.Found = true; w.Sight.See(o.X, o.Z, o.Radius + 250); }
     }
 

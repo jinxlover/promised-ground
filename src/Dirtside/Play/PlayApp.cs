@@ -355,7 +355,7 @@ public sealed partial class PlayApp : IKeysHost
         var want = (int)Math.Min(Need(to) - _told, 400); if (want <= 0) { _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5)); return; }
         var t = Stopwatch.GetTimestamp(); _tape!.Feed(); var n = war.Run(want, out var why); _tape.Stepped(); _stepMs += Stopwatch.GetElapsedTime(t).TotalMilliseconds; _told = _sim.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick;
         _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
-        if (n < want || why != "") { c.Speed = 1; Stopped = why == "" ? "Something happened" : why; _stoppedUntil = _time + 8; GameLog.Say(Area.Game, $"Fast time stopped at tick {_told}: {Stopped}"); _time = _told * Tick - 1e-5; return; }
+        if (n < want || why != "") { c.Speed = 1; Stopped = why == "" ? "Fast time stopped" : "Fast time stopped: " + why; /* v0.1.2 (C0): something of ours lost says no reason (news is gone) */ _stoppedUntil = _time + 8; GameLog.Say(Area.Game, $"{Stopped} at tick {_told}"); _time = _told * Tick - 1e-5; return; }
         _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5));
     }
 
@@ -405,7 +405,7 @@ public sealed partial class PlayApp : IKeysHost
             case HudStrip.Ask.Supply: foreach (var p in _parts) if (p is WarPanels w) w.ShowSupply(c); break;
         }
         var notice = UiStyle.NoticeY + 12; // under the top bar
-        if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, notice + 48), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, notice), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true); else if (_time < _stoppedUntil && Stopped != "") ui.TextAt(new Vector2(ui.Size.X / 2, notice), $"Fast time stopped: {Stopped}", Ui.Glow, 18, middle: true);
+        if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, notice + 48), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, notice), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true); else if (_time < _stoppedUntil && Stopped != "") ui.TextAt(new Vector2(ui.Size.X / 2, notice), Stopped, Ui.Glow, 18, middle: true);
         if (!PictureIsOld) return; const float fit = 400; if (ui.Panel("fit", "", new Vector2((ui.Size.X - fit) / 2, 140), new Vector2(fit, 0), movable: false)) { ui.Text("The picture is stretched to the new window.", Ui.Dim, 14); if (ui.Button("Make it fit (blood is lost)", fit - 24)) _remake = true; } ui.EndPanel();
     }
 

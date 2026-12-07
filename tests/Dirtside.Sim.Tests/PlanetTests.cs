@@ -68,6 +68,6 @@ public class PlanetTests
     public void OreIsFoundByGoingThere()
     {
         var war = new WarSetup(1500, 1400, 4, 200); var field = Battle.Planet.Field(4, war, D); field.Planet!.Map = PlanetMap.Make(4, WarSetup.Standard, D); foreach (var p in field.Planet.Patches) p.Found = false; using var s = new BattleSim(new BattleSetup(4, 200, 0, field, 4) { Data = D, War = war }); var now = new PatchNow[64]; for (var i = 0; i < 45; i++) s.Step(); var n = s.CopyPatches(now); s.Building(s.War.Ours, out var ship); float Far(PatchNow p, float x, float z) => Vector2.Distance(new(p.X, p.Z), new(x, z)); Assert.Contains(now[..n], p => p.Found); var hidden = now[..n].Where(p => !p.Found).ToArray(); Assert.True(hidden.Length > 3); Assert.All(hidden, p => Assert.True(Far(p, ship.X, ship.Z) > 400));
-        var goal = hidden.Where(p => p.X > 0).DefaultIfEmpty(hidden[0]).MinBy(p => Far(p, ship.X, ship.Z)); s.Give(new Order(OrderKind.Move, 0, goal.X, goal.Z)); for (var i = 0; i < 6000 && !now[goal.Number].Found; i++) { s.Step(); s.CopyPatches(now); } Assert.True(now[goal.Number].Found, "they went there and saw nothing"); var news = new News[16]; Assert.Contains(news[..s.CopyNews(news)], x => x.Words.StartsWith("Found: "));
+        var goal = hidden.Where(p => p.X > 0).DefaultIfEmpty(hidden[0]).MinBy(p => Far(p, ship.X, ship.Z)); s.Give(new Order(OrderKind.Move, 0, goal.X, goal.Z)); for (var i = 0; i < 6000 && !now[goal.Number].Found; i++) { s.Step(); s.CopyPatches(now); } Assert.True(now[goal.Number].Found, "they went there and saw nothing");
     }
 }

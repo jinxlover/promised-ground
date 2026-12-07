@@ -41,7 +41,7 @@ public static class WarLook
         _ when side == Side.Bugs => does switch { Purpose.Headquarters => new(0.16f, 0.08f, 0.13f), Purpose.Mine => new(0.20f, 0.12f, 0.08f), Purpose.Farm => new(0.20f, 0.13f, 0.03f), Purpose.Tower => new(0.06f, 0.20f, 0.16f), _ => new(0.13f, 0.09f, 0.10f) },
         _ => does switch { Purpose.Mine => new(0.36f, 0.24f, 0.07f), Purpose.Farm => new(0.13f, 0.22f, 0.06f), Purpose.Works => new(0.30f, 0.12f, 0.07f), Purpose.Depot => new(0.07f, 0.14f, 0.24f), Purpose.Gun => new(0.22f, 0.19f, 0.13f),
             // Build 4 yards (item 8, plan Q 3.7): the hand furnace brick red, the electric furnace grey (BeltDraw adds its yellow band), the electric mine ore brown.
-            Purpose.HandFurnace => new(0.26f, 0.07f, 0.04f), Purpose.RepairDepot => new(0.18f, 0.20f, 0.13f) /* Build 5 */, Purpose.ElectricFurnace => new(0.17f, 0.18f, 0.19f), Purpose.AdvancedFurnace => new(0.20f, 0.21f, 0.23f) /* v0.1.1 */, Purpose.ElectricMine => new(0.24f, 0.17f, 0.07f), _ => new(0.25f, 0.25f, 0.24f) },
+            Purpose.HandFurnace => new(0.26f, 0.07f, 0.04f), Purpose.RepairDepot => new(0.18f, 0.20f, 0.13f) /* Build 5 */, Purpose.AdvancedFurnace => new(0.20f, 0.21f, 0.23f) /* v0.1.1 */, _ => new(0.25f, 0.25f, 0.24f) },
     };
 
     /// <summary>One or two letters for a sign that stands for such a building.</summary>

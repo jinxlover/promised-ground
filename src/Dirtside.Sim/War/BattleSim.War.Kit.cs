@@ -109,7 +109,7 @@ public sealed partial class BattleSim
         {
             var q = _squads[k]; if (k != group && !(q.Band >= 0 && q.Band == group)) continue; var no = KitWhyNot(q, o.What); if (no == "") pick = q; else if (why == "") why = no;
         }
-        if (pick is null) { if (why != "") Tell(NewsKind.Bad, why, s.X, s.Z); return; }
+        if (pick is null) { if (why != "") Lost(); return; }
         s.Queue.Add(o.What); s.For.Add(pick.I);
     }
 
@@ -137,7 +137,7 @@ public sealed partial class BattleSim
             if (_tick % 10 != 0) return; if (!Pay(Side.Humans, d.Cost)) { s.Why = ""; for (var g = 1; g < WarState.Goods && s.Why == ""; g++) if (d.Cost[(Good)g] > Stored(Side.Humans, (Good)g)) s.Why = NotEnough[g]; return; } s.Paid = true; s.Part = 0;
         }
         s.Why = ""; s.Part += Dt / MathF.Max(0.1f, d.Seconds); if (s.Part < 1) return;
-        s.Queue.RemoveAt(0); if (s.For.Count > 0) s.For.RemoveAt(0); s.Paid = false; s.Part = 0; Fit(q, kit); Tell(NewsKind.Good, $"Squad {k + 1}: {d.Shown.ToLowerInvariant()} fitted", s.X, s.Z);
+        s.Queue.RemoveAt(0); if (s.For.Count > 0) s.For.RemoveAt(0); s.Paid = false; s.Part = 0; Fit(q, kit);
     }
 
     /// <summary>Puts a kit on a squad's men. A swap: Many riflemen (the last places first) take its job and weapon. The rest: every place carries it (shell plate, baskets,

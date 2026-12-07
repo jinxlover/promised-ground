@@ -55,7 +55,7 @@ public class B4OreFurnaceTests
             for (var i = 0; i < 20 * (outline ? 30 : 90) && !Gone(); i++) s.Step(); // with an outline: before Engineers could build it
             if (outline) { Assert.False(Gone(), "a worker went home while an outline that wants workers waited"); continue; }
             Assert.True(Gone(), "no idle worker went back to the ship in 90 s");
-            var news = new News[64]; bool Told() { var k = s.CopyNews(news); for (var j = 0; j < k; j++) if (news[j].Words.Contains("went back to the ship")) return true; return false; } for (var i = 0; i < 20 * 60 && !Told(); i++) s.Step(); Assert.True(Told(), "the news never said workers went back to the ship");
+            // v0.1.2 (C0): news is gone; the worker gone home is asserted above
             Assert.True((bool)Call(s, "RaiseHand", Trade.Workers, w.Ship.X - 30, w.Ship.Z - 30, "truck")!, "the place of a worker who went home was not given again");
         }
     }

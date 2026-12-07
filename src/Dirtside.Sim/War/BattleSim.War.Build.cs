@@ -18,11 +18,10 @@ public sealed partial class BattleSim
         {
             case OrderKind.Build:
             {
-                var g = CanBuild(o); if (!g.Can || _d.Buildings[o.What].Whose != Side.Humans) return; /* Build 5 (item 9): placed before it can be paid; it waits for goods (PayWaiting) */ var d = _d.Buildings[o.What]; if (d.Does == Purpose.PowerPole) { PlacePoles(o, d); break; } /* Build 4: poles are the war's power net, not buildings (BattleSim.War.Power.cs) */ if (GridOnly(d.Does)) { PlaceGrid(o, d); break; } /* Build 4: belts and arms live in a yard (BattleSim.War.Yards.cs) */
-                var line = Lined(d); var len = line ? LineLength(o) : 0; var price = line ? LineCost(d, len) : d.Cost; YardSpot at = default; var yard = line ? null : Snap(o, d, out at); // Build 4: in a yard, on its grid, facing N, E, S or W
-                if (!Room()) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : yard == "" ? Place(o.What, at.X, at.Z, at.Yaw, 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) return;
+                var g = CanBuild(o); if (!g.Can || _d.Buildings[o.What].Whose != Side.Humans) return; /* Build 5 (item 9): placed before it can be paid; it waits for goods (PayWaiting) */ var d = _d.Buildings[o.What];
+                var line = Lined(d); var len = line ? LineLength(o) : 0; var price = line ? LineCost(d, len) : d.Cost;
+                if (!Room()) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) return;
                 s.Waiting = !Free(price); s.Short = Good.None; // Build 5 (item 9): nothing is paid yet; the price is taken when builders start, in the order placed (PayWaiting)
-                if (yard == "") { if (at.Yard < 0) FoundYard(at.Centre); if (d.Does == Purpose.ElectricMine) s.Patch = PatchAt(s.X, s.Z, d.Reach); TakeIn(s); }
                 s.Long = len; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives; if (line) Pieces(s); // Build 5: the player's own (a far one is still built), and its stretches
                 if (TeamOf(o.Group) is { } q) { q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); if (q.Trade == Trade.Plough) s.Why = WaitingForPlough; } // owed-rules: given to a Construction Vehicle, it waits for that // assigned: the team's anchor moves there (items 3, 34)
                 else if ((line && Dug(d) || SquadBuilds(d)) && SquadDigs(o.Group, s)) { } // Build 5 (item 4): a rifle squad's Trench button: its own engineer digs it (BattleSim.Squads.cs); v0.1.1 (A2): an ammo crate too
@@ -32,8 +31,6 @@ public sealed partial class BattleSim
             }
             case OrderKind.Remove:
             {
-                if (o.Group < 0 && o.What == TakeDownPole) { TakeDownPoleAt(o.X, o.Z); return; } // Build 4: a power pole, by its place
-                if (o.Group < 0 && o.What == TakeUpGrid) { TakeUpGridAt(o); return; } // Build 4: belts and arms of a yard, by their cells
                 if (ours is null || ours == w.Ship || ours.Ruin) return; TakeDown(ours, _d.Builders.TakenDown); break; // BattleSim.War.Jobs.cs
             }
             case OrderKind.First: { if (ours is null || KindOf(ours).Does is Purpose.Depot or Purpose.Crate) return; /* v0.1.1 (A2): never on a supply depot or an ammo crate */ foreach (var x in w.Buildings) if (x.Side == Side.Humans) x.First = false; ours.First = o.What != 0; break; }
@@ -67,7 +64,6 @@ public sealed partial class BattleSim
     {
         if (IsHands(o.Group)) { var l = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z); if (l is { Ruin: false, Side: Side.Humans, Doomed: false, Built: < 1, Long: > 0 } && Dug(KindOf(l)) && !_handLines.Contains(l.Number) && _handLines.Count < WarState.Most) { _handLines.Add(l.Number); l.Why = "Waiting for workers"; } return; }
         if (TeamOf(o.Group) is not { } q) return; var s = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z);
-        if (s is null && o.What < 0 && q.Trade == Trade.Engineers && GhostCodeAt(o.X, o.Z) is <= -2 and var ghost) { q.Site = ghost; q.SiteAt = -1; q.Hand = 0; SetAnchor(q, o.X, o.Z); return; }
         if (s is null && o.What < 0) s = NearestHurt(o.X, o.Z); if (s is null || !Wants(s)) return; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z);
     }
 
@@ -96,27 +92,24 @@ public sealed partial class BattleSim
     {
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What]; var line = Lined(d);
         var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why, int by = -1) => new(false, why, -1, d.Seconds, pay, Blocker: by); // Build 5 (join W3): by = the building in the way, outlined by ghosts
-        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("Needs research: " + LockOf(d.Needs)); if (d.Does == Purpose.PowerPole) return CanPole(o, d);
+        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("Needs research: " + LockOf(d.Needs));
         if (!line && NeedsInfluence(d) && !InInfluence(o.X, o.Z)) return new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true); // Build 5 (C6): after the lock and the poles, before grid and ground; lines skip it
-        if (GridOnly(d.Does)) return CanGrid(o, d); if (!Room()) return No("No more buildings fit");
+        if (!Room()) return No("No more buildings fit");
         if (line)
         {
             var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var len = Vector2.Distance(a, b); if (len > _d.Builders.Longest) return No($"Too long: at most {_d.Builders.Longest:0} m"); var yaw = LineYaw(o); var n = Math.Max(1, (int)MathF.Ceiling(len / 8));
             for (var k = 0; k < n; k++) { var p = Vector2.Lerp(a, b, (k + 0.5f) / n); if (!_g.Fits(new Block(d.Name, p.X, p.Y, yaw, 1.2f, MathF.Min(4, len / n / 2 + 0.5f), 1), _d.Builders.Steep * 2, out var why)) return No(why); }
             return new BuildGuess(true, "", -1, d.Seconds * LineLength(o), pay);
         }
-        // Build 4 yards: an electric mine or furnace goes on a yard's grid (snapped, facing N, E, S or W) and only its own footprint must be free: the grid keeps things apart, cell to cell.
-        var yard = Snap(o, d, out var at); if (yard is { Length: > 0 }) return No(yard); var grid = yard == ""; float px = grid ? at.X : o.X, pz = grid ? at.Z : o.Z, pyaw = grid ? at.Yaw : Faces(o);
-        var box = grid ? new Block(d.Name, px, pz, pyaw, MathF.Max(0.25f, d.HalfWide - 1.5f), MathF.Max(0.25f, d.HalfDeep - 1.5f), d.Height) : Box(d, o.X, o.Z, Faces(o));
-        if (!_g.Fits(box, d.Does == Purpose.Pump ? _d.Builders.Steep * 2 : _d.Builders.Steep, out var why2, wet: d.Does == Purpose.Pump)) return No(why2, BlockerNear(d, px, pz)); if (d.Does == Purpose.Pump && !Shore(d, px, pz)) return No("Needs the water's edge"); // Build 4: on the shore of a lake or river
-        if (!grid && YardBlocked(d, o.X, o.Z, Faces(o))) return No("Something is in the way"); // a free building in a yard: not on its belts and arms
+        float px = o.X, pz = o.Z; var box = Box(d, o.X, o.Z, Faces(o));
+        if (!_g.Fits(box, _d.Builders.Steep, out var why2)) return No(why2, BlockerNear(d, px, pz));
         foreach (var s in _w.Buildings)
         {
-            if (s.Ruin) continue; var k = KindOf(s); if (Lined(k)) continue; if (grid && at.Yard >= 0 && InYard(s, at.Yard)) { if (d.Gap > 0 && s.Kind == o.What && (s.X - px) * (s.X - px) + (s.Z - pz) * (s.Z - pz) < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them", s.Number); continue; } if (SteamKind(d.Does) && SteamKind(k.Does)) { if (SteamOverlaps(d, o.X, o.Z, Faces(o), s)) return No("Too near to another building", s.Number); continue; } /* Build 4 power: steam pieces may stand side by side to join */ var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No("Too near to another building", s.Number);
+            if (s.Ruin) continue; var k = KindOf(s); if (Lined(k)) continue; var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No("Too near to another building", s.Number);
             if (d.Gap > 0 && s.Kind == o.What && d2 < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them", s.Number);
         }
         if (d.Does == Purpose.Gun) { var mortar = d.Mortar > 0; var used = 0; foreach (var t in _tubes) if (t.Mortar == mortar && !(t.Missing && Empty(t.First, t.Count))) used++; if (used >= _tubes.Length / 2) return No($"Most {(mortar ? "mortars" : "howitzers")}: {used} of {_tubes.Length / 2}"); }
-        var patch = -1; if (d.Does is Purpose.Mine or Purpose.ElectricMine) { patch = PatchAt(px, pz, d.Whose == Side.Humans ? 0 : d.Reach); if (patch < 0) return No("No ore here"); } return new BuildGuess(true, "", patch, d.Seconds, pay); // v0.1.1 (item 12, the owner): our mine stands on its ore (its middle inside the field's ring), never beside it; the Hive's digs keep their reach
+        var patch = -1; if (d.Does is Purpose.Mine) { patch = PatchAt(px, pz, d.Whose == Side.Humans ? 0 : d.Reach); if (patch < 0) return No("No ore here"); } return new BuildGuess(true, "", patch, d.Seconds, pay); // v0.1.1 (item 12, the owner): our mine stands on its ore (its middle inside the field's ring), never beside it; the Hive's digs keep their reach
     }
 
     /// <summary>Build 5 (join W3): the nearest standing building whose room overlaps d put at x, z, or -1 (the ground's refusal doesn't say whose it is; ghosts outline it).</summary>
@@ -144,7 +137,7 @@ public sealed partial class BattleSim
     private void Muster(Squad q, Structure from)
     {
         var on = from.RallyOn >= 0 ? Find(from.RallyOn) : null;
-        if (from.RallyOn >= 0 && (on is null || on.Ruin || on.Side != Side.Humans)) { Tell(NewsKind.Bad, on is null ? RallyGone : $"Meeting point lost: {KindOf(on).Shown.ToLowerInvariant()} gone", from.RallyX, from.RallyZ); from.RallyOn = -1; on = null; }
+        if (from.RallyOn >= 0 && (on is null || on.Ruin || on.Side != Side.Humans)) { Lost(); from.RallyOn = -1; on = null; }
         if (on is null) { Send(q, Order.Reinforce, from.RallyX, from.RallyZ); return; }
         var d = KindOf(on);
         if (on.Stands && d.Does == Purpose.Bunker && q.Trade == Trade.Soldiers) { GiveSquad(q, new Told(OrderKind.Move, q.I, on.X, on.Z, What: 2)); return; }
@@ -160,7 +153,6 @@ public sealed partial class BattleSim
     {
         if (price.Howitzer <= 0 && price.Mortar <= 0) return; Structure? to = null; var bd = float.MaxValue; foreach (var x in _w!.Buildings) { if (x.Side != Side.Humans || !x.Stands || KindOf(x).Does is not (Purpose.Headquarters or Purpose.Depot)) continue; var d = (x.X - s.X) * (x.X - s.X) + (x.Z - s.Z) * (x.Z - s.Z); if (d < bd) { bd = d; to = x; } }
         to ??= _w.Ship; to.Has[(int)Good.Howitzer] += price.Howitzer; to.Has[(int)Good.Mortar] += price.Mortar; _w.Out[1, (int)Good.Howitzer] -= price.Howitzer; _w.Out[1, (int)Good.Mortar] -= price.Mortar;
-        Tell(NewsKind.Good, $"A {(price.Howitzer > 0 ? "howitzer" : "mortar")} is back in the {KindOf(to).Shown.ToLowerInvariant()}", to.X, to.Z);
     }
 
     /// <summary>A pit is taken down: its crew packs up with the gun, so the gun's place is free for the next pit.</summary>
@@ -171,7 +163,6 @@ public sealed partial class BattleSim
     /// <summary>Outlines rise by the work done on them in the last second, and Engineers and squads choose their work.</summary>
     private void StepBuilding()
     {
-        StepFence(); // Build 4: the sonic fence's posts thump (BattleSim.War.Fence.cs)
         StepPloughs(); // Build 5 (item 35): the Ploughs' arms, scoop by scoop, every tick (BattleSim.War.Plough.cs)
         var w = _w!; var bd = _d.Builders; GrowBugWorks(); // v0.1.1 (A6.7): the Hive's own grow only while its builders work at them (BattleSim.War.HiveOpen.cs)
         if (_tick % ISimView.TicksPerSecond != 0) return; var any = EngineersLeft(); PayWaiting(); // Build 5 (item 9): ghosts that builders started on are paid now, in the order placed
@@ -252,15 +243,14 @@ public sealed partial class BattleSim
             var q = _squads[k]; if (q.Trade != Trade.Engineers || q.Able == 0) continue;
             if (q.Aide > 0) { if (Site(q) is { Long: > 0, Built: < 1 } a) TeamStretch(q, a, true); continue; } // the commander's: its orders, no range; only a stretch on its line
             if (q.Hand == 2) continue; if (q.Hand == 1) { if (q.Order == Order.Hold && (_tick - q.Since) * Dt > _d.Builders.DigAfter) q.Hand = 0; else continue; }
-            if (q.Site <= -2) { if (GhostAt(q.Site, out var gx, out var gz)) { GoWork(q, GhostWorkAt(new(gx, gz), q)); continue; } q.Site = -1; } // Build 4 yards: a ghost of a belt or inserter
+            if (q.Site <= -2) q.Site = -1; // v0.1.2 (C0): no belt ghosts any more
             if (q.Site >= RepairBase) { if (Choose(q) is null && VehicleHurt(q.Site - RepairBase)) { GoWork(q, VehicleAt(q.Site - RepairBase)); continue; } q.Site = -1; } // repairing: until done, or a build job in reach comes first
             var s = Site(q); if (s is not null && !Wants(s) && !HoleToFill(s)) { _crowd[s.Slot]--; s = null; } /* v0.1.1: a marked bug hole (BattleSim.War.BugRules.cs) */
             if (s is { Long: > 0, Built: < 1 }) { if (TeamStretch(q, s, false) < 0) { _crowd[s.Slot]--; s = null; } } // its stretch, or help; a full line: other work
-            else if (s is not null && _near![s.Slot] > most && AtWork(q, s) && q.Since == _newest![s.Slot]) { _crowd[s.Slot]--; _near[s.Slot]--; _newest[s.Slot] = int.MaxValue; s = null; Tell(NewsKind.Good, TooMany, q.X, q.Z); } // item 12: the last to come is let go
+            else if (s is not null && _near![s.Slot] > most && AtWork(q, s) && q.Since == _newest![s.Slot]) { _crowd[s.Slot]--; _near[s.Slot]--; _newest[s.Slot] = int.MaxValue; s = null; } // item 12: the last to come is let go
             if (s is null)
             {
-                q.Site = -1; s = Choose(q); var ghost = NearestGhost(q, out var gp, out var gd); if (ghost <= -2 && !InReach(q, gp)) ghost = -1; // Build 4 yards: the nearest ghost in reach when it is nearer than the outline (one put first always wins)
-                if (ghost <= -2 && (s is null || !s.First && gd < Vector2.Distance(WorkAt(s, q.X, q.Z), new(q.X, q.Z)) + (s.Built >= 1 ? 300 : 0))) { q.Site = ghost; GoWork(q, GhostWorkAt(gp, q)); continue; }
+                q.Site = -1; s = Choose(q);
                 if (s is null) { var v = ChooseVehicle(q); if (v >= 0) { q.Site = RepairBase + v; q.SiteAt = -1; GoWork(q, VehicleAt(v)); } continue; } // nothing to build or mend in reach: a hurt vehicle
                 q.Site = s.Number; q.SiteAt = s.Slot; _crowd[s.Slot]++; if (!InReach(q, s)) SetAnchor(q, s.X, s.Z); // a far one the player placed: the team's anchor goes with it
                 if (s is { Long: > 0, Built: < 1 } && TeamStretch(q, s, false) < 0) { q.Site = -1; _crowd[s.Slot]--; continue; }
@@ -276,16 +266,6 @@ public sealed partial class BattleSim
         if (far) { if (q.Order != Order.Reinforce || (q.GoX - at.X) * (q.GoX - at.X) + (q.GoZ - at.Y) * (q.GoZ - at.Y) > 20 * 20) Send(q, Order.Reinforce, at.X, at.Y); }
         else if (q.Order == Order.Reinforce && q.Truck < 0) Send(q, Order.Hold, at.X, at.Y);
     }
-    /// <summary>Where a team gathers to build a ghost: a few metres from it, on its side.</summary>
-    private static Vector2 GhostWorkAt(Vector2 ghost, Squad q) { var to = new Vector2(q.X, q.Z) - ghost; var l = to.Length(); return ghost + (l < 1 ? new Vector2(-1, 0) : to / l) * 3; }
-
-    /// <summary>An Engineer's work on a ghost of a belt or arm (Build 4 yards): round it, within reach. False: he is still on the way with his squad, or it stands already.</summary>
-    private bool GhostWork(ref Body b, ref Task t, Squad q)
-    {
-        if (!GhostAt(q.Site, out var gx, out var gz)) return false; var a = b.Slot * 1.9f; var at = new Vector2(gx + 1.4f * MathF.Cos(a), gz + 1.4f * MathF.Sin(a));
-        if ((at.X - b.X) * (at.X - b.X) + (at.Y - b.Z) * (at.Y - b.Z) > 90 * 90) return false; t.Duty = Duty.Build; t.Other = q.Site; t.X = at.X; t.Z = at.Y; t.Node = -1; t.Way = 0; return true;
-    }
-
     /// <summary>A team is at its work: within reach of where it gathers.</summary>
     private bool AtWork(Squad q, Structure s) { var at = WorkAt(s, q.X, q.Z); float dx = at.X - q.X, dz = at.Y - q.Z; return dx * dx + dz * dz <= 45 * 45; }
 
@@ -384,7 +364,7 @@ public sealed partial class BattleSim
         if (b.Role == Role.Rifleman && q.Trade == Trade.Soldiers && q.Truck < 0) return MateDigs(ref b, ref t, q); // Build 4: riflemen dig beside their engineer
         if (b.Role != Role.Engineer || q.Truck >= 0) return false; var bd = _d.Builders; Structure? s;
         if (q.Near > 0 && (q.Trade != Trade.Engineers || bd.UnderFire <= 0 || (b.Slot & 1) == 0)) return false; // bugs near: Engineers are the front, two of four keep working (Building), the rest fight
-        if (q.Trade == Trade.Engineers) { if (q.Hand == 0 && q.Site <= -2) return GhostWork(ref b, ref t, q); /* Build 4 yards */ if (q.Hand == 0 && q.Site >= RepairBase) return RepairWork(ref b, ref t, q); /* Build 5: a vehicle */ if (q.Hand != 0 || (s = Site(q)) is null) return false; }
+        if (q.Trade == Trade.Engineers) { if (q.Hand == 0 && q.Site >= RepairBase) return RepairWork(ref b, ref t, q); /* Build 5: a vehicle */ if (q.Hand != 0 || (s = Site(q)) is null) return false; }
         else if (q.Trade == Trade.Soldiers)
         {
             if (q.Order != Order.Hold || (_tick - q.Since) * Dt < bd.DigAfter) return false; s = Site(q);
@@ -406,7 +386,7 @@ public sealed partial class BattleSim
             if (s.Long > 0 && s.Fox >= 0) { lx = t.X + MathF.Sin(q.Arc); lz = t.Z + MathF.Cos(q.Arc); } // a foxhole: he digs where he stands, facing the way the squad faces
             else if (s.Long > 0) { var p = LinePoint(s, Metre(s, t.X, t.Z), 0); lx = p.X; lz = p.Y; } else { lx = s.X; lz = s.Z; } // a line: across it at his own piece (Build 5, item 6)
         }
-        else if (t.Other <= -2) { if (!GhostAt(t.Other, out lx, out lz)) return false; } // Build 4 yards: a ghost of a belt or arm
+        else if (t.Other <= -2) return false; // v0.1.2 (C0): no belt ghosts any more
         else { if (q.Heaped >= _d.Builders.Kit) return false; lx = t.X + MathF.Sin(q.Arc); lz = t.Z + MathF.Cos(q.Arc); }
         if (!GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 1.2f)) { Do(ref b, Act.Run); return true; }
         if ((lx - b.X) * (lx - b.X) + (lz - b.Z) * (lz - b.Z) > 0.01f) b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(lx - b.X, lz - b.Z), 4 * Dt); var digs = DigsAt(t.Other) && site is not { Doomed: true } || HoleToFill(site); /* v0.1.1: a bug hole is filled with shovels */ Do(ref b, digs ? Act.Dig : Act.Work); // Build 4: lines and heaps are dug with a shovel (Act.Dig); the rest is Work
@@ -462,10 +442,9 @@ public sealed partial class BattleSim
     private void Laboured(in Fx f)
     {
         var w = _w!; var bd = _d.Builders;
-        if (f.B >= DoomBase) { OddLabour(f.A, f.B, f.P); return; } // Build 5: a worker taking up a marked belt, inserter or pole (BattleSim.War.Deconstruct.cs)
         if (f.B >= WreckBase) { WreckLabour(f.B - WreckBase, f.P); return; } // Build 5: workers clearing a marked wreck (BattleSim.War.Jobs.cs)
         if (f.B >= RepairBase) { MendVehicle(f.B - RepairBase, f.P / 4 * Dt); return; } // Build 5: Engineers repairing a vehicle
-        if (f.B <= -2) { GhostLabour(f.B, f.P / ISimView.TicksPerSecond / 4f); return; } // Build 4 yards: a ghost of a belt or arm, by team-seconds
+        if (f.B <= -2) return; // v0.1.2 (C0): no belt ghosts any more
         if (f.B < 0)
         {
             var q = _squads[_b[f.A].Group]; if (q.Heaped >= bd.Kit) return; q.HeapWork += f.P; if (q.HeapWork < bd.BankSeconds * ISimView.TicksPerSecond) return; q.HeapWork = 0; var p = HeapSpot(q, q.Heaped++);
@@ -555,12 +534,12 @@ public sealed partial class BattleSim
             case Made.Squad or Made.Engineers:
             {
                 var k = RaiseSquad(m.Made == Made.Engineers ? Trade.Engineers : Trade.Soldiers, Math.Max(1, CrewOf(m.Made)), x, z); /* Build 5: as many men as workers were taken (crews.engineers, squads.size) */ if (k >= 0) { var q = _squads[k]; q.Site = -1; q.JoinWay = 0; q.Heaped = 0; q.Hand = m.Made == Made.Engineers ? 1 : 0; Muster(q, s); }
-                Tell(NewsKind.Good, m.Shown + " ready", x, z); break;
+                break;
             }
             case Made.Worker: for (var n = 0; n < 4; n++) RaiseHand(Trade.Workers, x + n, z - 8); break;
             case Made.Officer: Commission(x, z); break;
             case Made.Truck: RaiseHand(Trade.Trucks, x, z + 10); break;
-            case Made.Research: _w!.Known.Add(m.Name); Tell(NewsKind.Good, "Known now: " + m.Shown, s.X, s.Z); break;
+            case Made.Research: _w!.Known.Add(m.Name); break;
             case Made.Plough: RaisePlough(s); break; // BattleSim.War.Plough.cs
             case Made.Kit: break; // kit is not made at the ship: a fitting hall fits it (BattleSim.War.Kit.cs)
         }
@@ -574,8 +553,8 @@ public sealed partial class BattleSim
     /// <summary>A building loses health. Pen against its armour decides how much of the damage counts. From: the body that did it, or -1. One thread.</summary>
     private void HurtWall(int slot, float damage, float x, float z, float pen, int from, float at)
     {
-        var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var d = KindOf(s); var mine = from >= 0 ? _b[from].Side : Side.Nobody; if (mine == s.Side) return; var hurt = damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1); s.Hp -= hurt; if (d.Does == Purpose.Fence) HurtPost(s, x, z, hurt); // Build 4: the post nearest the blow takes it
-        if (_tick - s.HurtAt > 600 && s.Side == Side.Humans) Tell(s == w.Ship ? NewsKind.Alarm : NewsKind.Bad, s == w.Ship ? "The ship is under attack" : d.Shown + " is under attack", s.X, s.Z); s.HurtAt = _tick; Fought(x, z); _w!.Squares.Heat(x, z, _tick + 200); if (s.Side == Side.Bugs && mine == Side.Humans) WorkHurt(s); /* v0.1.1: its place wakes (BattleSim.War.HiveOpen.cs) */ if (s.Hp <= 0) Wreck(s);
+        var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var d = KindOf(s); var mine = from >= 0 ? _b[from].Side : Side.Nobody; if (mine == s.Side) return; var hurt = damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1); s.Hp -= hurt;
+        if (_tick - s.HurtAt > 600 && s.Side == Side.Humans) Lost(); s.HurtAt = _tick; Fought(x, z); _w!.Squares.Heat(x, z, _tick + 200); if (s.Side == Side.Bugs && mine == Side.Humans) WorkHurt(s); /* v0.1.1: its place wakes (BattleSim.War.HiveOpen.cs) */ if (s.Hp <= 0) Wreck(s);
     }
 
     /// <summary>A round met something hard there: perhaps an enemy wall. Any thread: only a deed.</summary>
@@ -589,7 +568,7 @@ public sealed partial class BattleSim
     {
         foreach (var s in _w!.Buildings)
         {
-            if (s.Ruin) continue; var d = KindOf(s); if (d.Does == Purpose.Fence && s.Long > 0) { BlastPosts(s, x, z, damage, pen, near, by, at); continue; } /* Build 4: a fence is hurt at its posts */ if (d.Does == Purpose.BugHole) { var o = FromHole(s, x, z); if (o < near) HoleBlast(s, damage * (1 - 0.65f * o / near), by, at, x, z); continue; } /* v0.1.1: explosives close a bug hole (BattleSim.War.BugRules.cs) */ float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = x - s.X, dz = z - s.Z, u = MathF.Max(0, MathF.Abs(dx * c - dz * n) - d.HalfWide), v = MathF.Max(0, MathF.Abs(dx * n + dz * c) - d.HalfDeep), e = MathF.Sqrt(u * u + v * v); if (e < near) HurtWall(s.Slot, damage * (1 - 0.65f * e / near), x, z, pen, by, at);
+            if (s.Ruin) continue; var d = KindOf(s); if (d.Does == Purpose.BugHole) { var o = FromHole(s, x, z); if (o < near) HoleBlast(s, damage * (1 - 0.65f * o / near), by, at, x, z); continue; } /* v0.1.1: explosives close a bug hole (BattleSim.War.BugRules.cs) */ float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = x - s.X, dz = z - s.Z, u = MathF.Max(0, MathF.Abs(dx * c - dz * n) - d.HalfWide), v = MathF.Max(0, MathF.Abs(dx * n + dz * c) - d.HalfDeep), e = MathF.Sqrt(u * u + v * v); if (e < near) HurtWall(s.Slot, damage * (1 - 0.65f * e / near), x, z, pen, by, at);
         }
     }
 

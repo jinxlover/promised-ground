@@ -31,7 +31,7 @@ internal static class WarTool
             if (!o.ContainsKey("--watch")) continue; var stocks = new StockNow[16]; foreach (var side in (Side[])[Side.Humans, Side.Bugs]) { var k = sim.CopyStocks(side, stocks); Console.WriteLine($"        {side}: {string.Join(", ", stocks[..k].Where(s => s.Has > 0 || s.In > 0).Select(s => $"{sim.NameOf(s.Good)} {s.Has} (+{s.In:F0} -{s.Out:F0})"))}"); }
             var buildings = new BuildingNow[512]; var b = sim.CopyBuildings(buildings); foreach (var x in buildings[..b]) if (x.Why != "") Console.WriteLine($"        {sim.BuildingKinds[x.Kind].Shown} at {x.X:F0}, {x.Z:F0}: {x.Why}");
         }
-        var news = new News[8]; var m = sim.CopyNews(news); foreach (var x in news[..m].Reverse()) Console.WriteLine($"  {x.Tick / 20,5} s {x.Words}"); Console.WriteLine($"{all / ticks:F2} ms a tick on average; {sim.Timings()}; {(GC.GetAllocatedBytesForCurrentThread() - bytes) / Math.Max(1, ticks)} bytes a tick on the stepping thread; deeds lost {sim.DeedsLost}, shells lost {sim.ShellsLost}; stuck {sim.Tally.StuckMen} people, {sim.Tally.StuckBugs} bugs"); return 0;
+        Console.WriteLine($"{all / ticks:F2} ms a tick on average; {sim.Timings()}; {(GC.GetAllocatedBytesForCurrentThread() - bytes) / Math.Max(1, ticks)} bytes a tick on the stepping thread; deeds lost {sim.DeedsLost}, shells lost {sim.ShellsLost}; stuck {sim.Tally.StuckMen} people, {sim.Tally.StuckBugs} bugs"); return 0;
     }
 
     /// <summary>The heaviest case: every household marches on the ship, all soldiers stand half way.</summary>

@@ -71,11 +71,11 @@ public sealed partial class BattleSim
 
     /// <summary>A shot, a bite, a burst or a blow at a wall, now.</summary>
     private void Fought(float x, float z) { if (_w is not { } w) return; w.FoughtAt = _tick; }
-    private void Lost(string words) { if (_w is not { } w) return; w.LostAt = _tick; w.LostWhat = words; }
+    private void Lost() { if (_w is not { } w) return; w.LostAt = _tick; } // v0.1.2 (C0): no words (news is gone); fast time still stops
 
     public bool Quiet(out string why)
     {
-        why = ""; if (_w is not { } w) { why = "Only in a war"; return false; } if (End != BattleEnd.None) why = "The war is over"; else if (w.LostAt == _tick) why = w.LostWhat; else if (w.Clash) why = "The enemy is near our people"; else if (_flyN > 0 || _rocketN > 0 || _aloftN > 0 || _tick - w.FoughtAt < 100) why = "There is fighting"; /* shells, rockets or thrown bodies in the air (Build 4) */ return why == "";
+        why = ""; if (_w is not { } w) { why = "Only in a war"; return false; } if (End != BattleEnd.None) why = "The war is over"; else if (w.LostAt == _tick) why = ""; else if (w.Clash) why = "The enemy is near our people"; else if (_flyN > 0 || _rocketN > 0 || _aloftN > 0 || _tick - w.FoughtAt < 100) why = "There is fighting"; /* shells, rockets or thrown bodies in the air (Build 4) */ return why == "" && w.LostAt != _tick; // v0.1.2 (C0): something of ours lost stops it with no reason
     }
 
     public int Run(int ticks, out string why)

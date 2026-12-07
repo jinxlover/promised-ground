@@ -8,7 +8,7 @@ namespace Dirtside.Play;
 public struct Fight { public float X, Z, Heat; public long Since; }
 
 /// <summary>
-/// What our side knows of the planet, for the map and the markers: which land somebody has seen, where bugs were last seen, where there is fighting, what alarms there were.
+/// What our side knows of the planet, for the map and the markers: which land somebody has seen, where bugs were last seen, and where there is fighting.
 /// Worked out from what the rules show, a few times a second; it never decides anything. <see cref="Seen"/> and <see cref="Bugs"/> are what a save has to keep.
 /// Also the land's map itself, and the keys that find things.
 /// </summary>
@@ -16,7 +16,7 @@ public sealed class WarSight : IPlayPart
 {
     private const int Side = IWar.SeenSide;
     private readonly IWar _war = null!; private readonly PlayContext _c; private readonly KnownBugs[] _bugs = new KnownBugs[512]; private int _bugsN, _version = -1; private readonly Fight[] _fights = new Fight[24]; private int _fightsN; private bool _fresh = true, _freshUi = true;
-    private readonly GroupInfo[] _groups = new GroupInfo[512]; private readonly BuildingNow[] _buildings = new BuildingNow[1300]; private readonly News[] _news = new News[64]; private float _now; private readonly (Vector2 At, float Width)?[] _views = new (Vector2, float)?[4];
+    private readonly GroupInfo[] _groups = new GroupInfo[512]; private readonly BuildingNow[] _buildings = new BuildingNow[1300]; private float _now; private readonly (Vector2 At, float Width)?[] _views = new (Vector2, float)?[4];
 
     public string Name => "Finding";
     public int Order => 5;
@@ -25,10 +25,9 @@ public sealed class WarSight : IPlayPart
     public double Half => Map.Half;
     /// <summary>256 x 256 squares, north edge first: 0 nobody has been near, 255 seen.</summary>
     public byte[] Seen { get; } = new byte[Side * Side];
-    /// <summary>The groups as they are now, buildings and alarms; asked for once a frame for everybody.</summary>
+    /// <summary>The groups as they are now, and buildings; asked for once a frame for everybody.</summary>
     public ReadOnlySpan<GroupInfo> Groups => _groups.AsSpan(0, GroupsN); public int GroupsN { get; private set; }
     public ReadOnlySpan<BuildingNow> Buildings => _buildings.AsSpan(0, BuildingsN); public int BuildingsN { get; private set; }
-    public ReadOnlySpan<News> News => _news.AsSpan(0, NewsN); public int NewsN { get; private set; }
     public ReadOnlySpan<KnownBugs> Bugs => _bugs.AsSpan(0, _bugsN);
     public ReadOnlySpan<Fight> Fights => _fights.AsSpan(0, _fightsN);
     public IReadOnlyList<BuildingInfo> Kinds { get; private set; } = []; public IReadOnlyList<RecipeInfo> Recipes { get; private set; } = [];
@@ -55,7 +54,7 @@ public sealed class WarSight : IPlayPart
         }
     }
 
-    private void Copy() { GroupsN = _war.CopyGroups(_groups); BuildingsN = _war.CopyBuildings(_buildings); NewsN = _war.CopyNews(_news); _bugsN = _war.CopyKnownBugs(_bugs); if (_war.SeenVersion == _version) return; _version = _war.SeenVersion; _war.Seen.CopyTo(Seen); _fresh = _freshUi = true; }
+    private void Copy() { GroupsN = _war.CopyGroups(_groups); BuildingsN = _war.CopyBuildings(_buildings); _bugsN = _war.CopyKnownBugs(_bugs); if (_war.SeenVersion == _version) return; _version = _war.SeenVersion; _war.Seen.CopyTo(Seen); _fresh = _freshUi = true; }
     private void Look() { Copy(); Kinds = _war.BuildingKinds; Recipes = _war.Recipes; }
 
     public void Update(PlayContext c, PlayInput input)

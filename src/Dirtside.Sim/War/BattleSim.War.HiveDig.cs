@@ -11,8 +11,7 @@ namespace Dirtside.Sim.Battle;
 // (HiveMind.ReachAt, recorded by Stung), and never less than the longest small-arms reach in weapons.json. Once it knows "beneath", with chance tunnel.underChance a hole comes up
 // right under men it saw in the last 30 s, steering after their footsteps. Its bugs killed between a hole and its aim (BreachLost) are what teach it "beneath".
 // FAIR (the hive-fair rule, Build 3 item 4): it sees what its bodies see, within hive.eyes, and two new senses, both short or loud: underground the head feels footsteps within tunnel.feel
-// (40 m), and a working thump post of the sonic fence is heard within tunnel.heard (1500 m). It routes round a fence only where it knows the posts; one it didn't know stops the head,
-// which then feels the thumping and digs round. Every step it decides passes the Hive's seat (hive.delay and the hand limit): the walk to the start is a Move order; going down and
+// (40 m). Every step it decides passes the Hive's seat (hive.delay and the hand limit): the walk to the start is a Move order; going down and
 // opening are hive-only decisions inside the rules (no OrderKind: the player's orders never reach them), which wait their delay and take a place in the hand. F12 thoughts say it all.
 // One thread (StepHive, once a second; the head's steps are a second long). Nothing here allocates while it runs.
 public sealed partial class BattleSim
@@ -90,7 +89,7 @@ public sealed partial class BattleSim
 
     private void StepTunnels()
     {
-        var m = _hive; if (m.PlaceOf.Length == 0) return; if (_tick % 40 == 5) HearPosts();
+        var m = _hive; if (m.PlaceOf.Length == 0) return;
         for (var k = 0; k < m.Tunnels.Length; k++)
         {
             ref var t = ref m.Tunnels[k]; switch (t.State)
@@ -201,25 +200,10 @@ public sealed partial class BattleSim
         var m = _hive; float x = t.X, z = t.Z, sum = 0; for (var w = t.Way; w < t.Ways; w++) { float wx = m.TunnelWayX[k * HiveMind.TunnelWays + w], wz = m.TunnelWayZ[k * HiveMind.TunnelWays + w]; sum += MathF.Sqrt((wx - x) * (wx - x) + (wz - z) * (wz - z)); x = wx; z = wz; } return sum;
     }
 
-    /// <summary>The way from here to the aim: round the ends of every fence it knows (tunnel.clear beyond the band), at most six turning points. A closed ring, or no way round in six:
-    /// it comes up outside the band. Not beneath: the end is pulled back along the way until it is outside the reach it knows (<see cref="OutOfReach"/>).</summary>
+    /// <summary>The way from here to the aim (v0.1.2: the sonic fence is gone, so straight). Not beneath: the end is pulled back along the way until it is outside the reach it knows (<see cref="OutOfReach"/>).</summary>
     private void PlanTunnel(ref Tunnel t, int k, float fx, float fz, float ax, float az)
     {
         var m = _hive; var at = k * HiveMind.TunnelWays; var n = 0; float px = fx, pz = fz;
-        while (true)
-        {
-            var band = KnownBandAcross(px, pz, ax, az); if (band < 0) break;
-            if (n >= HiveMind.TunnelWays - 1 || !WayRound(band, ax, az, out var wx, out var wz, out var ux, out var uz, out var toward)) { (ax, az) = ShortOfBand(px, pz, ax, az, band); Think("A fence it knows closes the way: it will come up outside it", ax, az); break; }
-            // Fence track (wave 5): the way round an end turns at two corners of a square beyond it, on this side and then on the aim's, so neither leg cuts the end of the band
-            // (a straight leg from here to the point beyond the end clipped the last post's band, and the head gave up there).
-            // Review: where the fence bends (an L, three sides of a box) the way first follows it on the head's side, a turning point outside each bend, and the square is turned by
-            // the END stretch (ux, uz: out of the end), not the stretch crossed (whose sideways pointed back along the end stretch and put the first corner on the end post).
-            float nx = -uz, nz = ux, o = _d.Fence.BandHalf + Td.Clear, ex = wx - ux * o, ez = wz - uz * o; var side = HeadSide(band, toward, px, pz);
-            n = Bends(band, toward, side, o, at, n, HiveMind.TunnelWays - 3);
-            float here = side, there = (ax - ex) * nx + (az - ez) * nz;
-            if (n + 2 <= HiveMind.TunnelWays - 1 && (here < 0) != (there < 0)) { var sp = here < 0 ? -o : o; m.TunnelWayX[at + n] = wx + nx * sp; m.TunnelWayZ[at + n] = wz + nz * sp; n++; wx -= nx * sp; wz -= nz * sp; }
-            m.TunnelWayX[at + n] = wx; m.TunnelWayZ[at + n] = wz; n++; px = wx; pz = wz;
-        }
         m.TunnelWayX[at + n] = ax; m.TunnelWayZ[at + n] = az; n++; t.Ways = n; t.Way = 0;
         if (t.Under) return;
         // Not beneath: walk back from the aim, ten metres at a time along the way, to the first place out of their reach.
@@ -235,7 +219,7 @@ public sealed partial class BattleSim
         m.TunnelWayX[at] = fx; m.TunnelWayZ[at] = fz; t.Ways = 1; // nowhere on the way is out of their reach: it comes up where it went down
     }
 
-    /// <summary>The head digs on for a second. A fence it didn't know stops it (it feels the thumping, knows those posts now, and plans again from here). Beneath: every two seconds it
+    /// <summary>The head digs on for a second. Beneath: every two seconds it
     /// feels for footsteps within tunnel.feel and steers to the nearest. At the end of its way it stops; the hole is decided (it waits hive.delay and tunnel.warn while the ground heaves).</summary>
     private void DigOn(ref Tunnel t, int k)
     {
@@ -245,11 +229,6 @@ public sealed partial class BattleSim
         var step = MathF.Max(0, td.Speed); while (t.Way < t.Ways && step > 0)
         {
             float wx = m.TunnelWayX[at + t.Way], wz = m.TunnelWayZ[at + t.Way], dx = wx - t.X, dz = wz - t.Z, d = MathF.Sqrt(dx * dx + dz * dz); var go = MathF.Min(step, d); float nx = t.X + (d > 0 ? dx / d * go : 0), nz = t.Z + (d > 0 ? dz / d * go : 0);
-            if (go > 0 && BandBlocks(t.X, t.Z, nx, nz))
-            {
-                if (t.Blocked) { Arrives(ref t, "Its tunnel can't get past a fence: it comes up here"); return; } t.Blocked = true; var known = FeelThumping(t.X, t.Z);
-                Think($"Underground it feels thumping ahead: {(known > 0 ? "a fence it didn't know" : "something it can't get under")}. It digs round", t.X, t.Z); PlanTunnel(ref t, k, t.X, t.Z, t.AimX, t.AimZ); return;
-            }
             t.Blocked = false; t.X = nx; t.Z = nz; t.Dug += go; step -= go; if (go >= d) t.Way++;
         }
         if (t.Way < t.Ways) return;
@@ -288,7 +267,7 @@ public sealed partial class BattleSim
         }
         t.State = TunnelOpen; t.Since = _tick; t.Sent = false; t.AtOpen = AliveIn(t.Nest) + AliveIn(t.Second); t.Lost = 0;
         Think($"A bug hole opens: {n} bugs pour out{(t.Under ? " beneath their men" : "")}", t.HoleX, t.HoleZ);
-        if (_w!.Sight.Watched(t.HoleX, t.HoleZ)) { Tell(NewsKind.Bad, "Bugs are breaking out of the ground", t.HoleX, t.HoleZ); if (t.Under) Used(Lesson.Beneath, "The bugs come up beneath our men now", t.HoleX, t.HoleZ); }
+        if (_w!.Sight.Watched(t.HoleX, t.HoleZ)) { Lost(); if (t.Under) Used(Lesson.Beneath, "The bugs come up beneath our men now", t.HoleX, t.HoleZ); }
     }
 
     /// <summary>Pouring out. The nests are sent at the aim as soon as the first of them stand (that order was part of the opening). The hole falls in if it is brought down.</summary>
@@ -339,7 +318,7 @@ public sealed partial class BattleSim
         }
         var r = MathF.Max(0.5f, td.Hole) * 1.6f; if (crater) { _g.Crater(t.HoleX, t.HoleZ, r); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, t.HoleX, t.HoleZ, 0, default, r)); }
         if (t.State == TunnelOpen) CountBreach(ref t); _hive.BreachLost += crushed; t.State = TunnelFallen; t.Since = _tick;
-        Think($"Its tunnel fell in: {crushed} crushed, {below - crushed} go back home", t.HoleX, t.HoleZ); if (crater && _w!.Sight.Watched(t.HoleX, t.HoleZ)) Tell(NewsKind.Good, "A bug tunnel has fallen in", t.HoleX, t.HoleZ);
+        Think($"Its tunnel fell in: {crushed} crushed, {below - crushed} go back home", t.HoleX, t.HoleZ);
     }
 
     /// <summary>Fallen in: waits until those who went back are out at home, then sends them to their places.</summary>
@@ -367,115 +346,6 @@ public sealed partial class BattleSim
     private bool Footsteps(float x, float z, float far, out float fx, out float fz)
     {
         fx = x; fz = z; var bd = far * far; var found = false; for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (!b.Able) continue; var d = (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z); if (d < bd) { bd = d; fx = b.X; fz = b.Z; found = true; } } return found;
-    }
-
-    /// <summary>A head that ran into a fence feels the thumping: the posts of working bands within reach of it become known. How many fence buildings it learnt.</summary>
-    private int FeelThumping(float x, float z)
-    {
-        var f = _w!.Fence; var near = _d.Fence.BandHalf + Td.Clear + MathF.Max(1, Td.Speed) * 2; var n = 0;
-        for (var k = 0; k < f.Count; k++) { ref readonly var b = ref f.Bands[k]; if (!b.Working || SegmentGap(x, z, x, z, b.AX, b.AZ, b.BX, b.BZ) > near || KnowsBuilding(b.Building)) continue; if (Find(b.Building) is { } s) { Know(s); n++; } } return n;
-    }
-
-    /// <summary>Every two seconds: a working thump post is loud. One within tunnel.heard of a place of the Hive, a nest's eyes or a tunnel's head is known from then on.</summary>
-    private void HearPosts()
-    {
-        var f = _w!.Fence; if (f.Count == 0) return; var far = Td.Heard * Td.Heard; var last = -1;
-        for (var k = 0; k < f.Count; k++)
-        {
-            ref readonly var b = ref f.Bands[k]; if (!b.Working || b.Building == last) continue; if (KnowsBuilding(b.Building)) { last = b.Building; continue; }
-            if (!HeardFrom(b.AX, b.AZ, far) && !HeardFrom(b.BX, b.BZ, far)) continue; if (Find(b.Building) is { } s) { Know(s); last = b.Building; Think("It hears a thump post: a fence stands here", b.AX, b.AZ); }
-        }
-    }
-
-    private bool HeardFrom(float x, float z, float far)
-    {
-        foreach (var p in _hive.Places) if (p.State == HivePlace.Standing && (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z) < far) return true;
-        for (var k = 0; k < _eyeR.Length; k++) { if (_eyeR[k] <= 0) continue; var h = _houses[k]; if ((h.X - x) * (h.X - x) + (h.Z - z) * (h.Z - z) < far) return true; }
-        foreach (ref readonly var t in _hive.Tunnels.AsSpan()) if (t.State == TunnelDigging && (t.X - x) * (t.X - x) + (t.Z - z) * (t.Z - z) < far) return true; return false;
-    }
-
-    private bool KnowsBuilding(int number) { foreach (var k in _hive.Buildings) if (k.Number == number) return !k.Gone; return false; }
-
-    // ---- Fences it knows, and the way round them.
-
-    /// <summary>The first working band it knows (nearest the start) that the straight way from (px, pz) to (qx, qz) passes through, or -1.</summary>
-    private int KnownBandAcross(float px, float pz, float qx, float qz)
-    {
-        var f = _w!.Fence; var half = _d.Fence.BandHalf; var best = -1; var bd = float.MaxValue;
-        for (var k = 0; k < f.Count; k++)
-        {
-            ref readonly var b = ref f.Bands[k]; if (!b.Working || SegmentGap(px, pz, qx, qz, b.AX, b.AZ, b.BX, b.BZ) >= half || !KnowsBuilding(b.Building)) continue; var d = SegmentGap(px, pz, px, pz, b.AX, b.AZ, b.BX, b.BZ); if (d < bd) { bd = d; best = k; }
-        }
-        return best;
-    }
-
-    /// <summary>The way round a band: along the fence it knows to its nearer open end (where no working band it knows goes on), then tunnel.clear beyond the band. False: a closed ring.</summary>
-    private bool WayRound(int band, float ax, float az, out float wx, out float wz, out float dx, out float dz, out bool toward)
-    {
-        wx = ax; wz = az; dx = 1; dz = 0; toward = true; var best = float.MaxValue; var found = false; var out1 = _d.Fence.BandHalf + Td.Clear;
-        foreach (var toB in (ReadOnlySpan<bool>)[true, false])
-        {
-            if (!AlongFence(band, toB, out var ex, out var ez, out var ux, out var uz, out var len)) continue; float x = ex + ux * out1, z = ez + uz * out1; var cost = len + MathF.Sqrt((x - ax) * (x - ax) + (z - az) * (z - az));
-            if (cost < best) { best = cost; wx = x; wz = z; dx = ux; dz = uz; toward = toB; found = true; }
-        }
-        return found;
-    }
-
-    /// <summary>Which side of a band the head is on, walking it towards its B end (toB) or its A end: -1 right, 1 left. The same side all along the fence it follows.</summary>
-    private float HeadSide(int band, bool toB, float px, float pz)
-    {
-        ref readonly var b = ref _w!.Fence.Bands[band]; float ix = toB ? b.AX : b.BX, iz = toB ? b.AZ : b.BZ, dx = (toB ? b.BX : b.AX) - ix, dz = (toB ? b.BZ : b.AZ) - iz;
-        return (px - ix) * -dz + (pz - iz) * dx < 0 ? -1 : 1;
-    }
-
-    /// <summary>Review (fence): turning points outside each bend of the fence it follows from a band to its end, on the head's side, so far from both stretches; written from n,
-    /// at most up to most. Straight joins (the posts of one line) need none. As <see cref="AlongFence"/> walks it. The new n.</summary>
-    private int Bends(int start, bool toB, float side, float o, int at, int n, int most)
-    {
-        var f = _w!.Fence; var m = _hive; var cur = start;
-        for (var guard = 0; guard < 128 && n < most; guard++)
-        {
-            ref readonly var b = ref f.Bands[cur]; float ox = toB ? b.BX : b.AX, oz = toB ? b.BZ : b.AZ, dx = ox - (toB ? b.AX : b.BX), dz = oz - (toB ? b.AZ : b.BZ), l = MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz)); dx /= l; dz /= l;
-            var next = -1; var nextToB = true; for (var j = 0; j < f.Count; j++)
-            {
-                if (j == cur) continue; ref readonly var q = ref f.Bands[j]; if (!q.Working || !KnowsBuilding(q.Building)) continue;
-                if ((q.AX - ox) * (q.AX - ox) + (q.AZ - oz) * (q.AZ - oz) < 4) { next = j; nextToB = true; break; } if ((q.BX - ox) * (q.BX - ox) + (q.BZ - oz) * (q.BZ - oz) < 4) { next = j; nextToB = false; break; }
-            }
-            if (next < 0 || next == start) break;
-            ref readonly var c = ref f.Bands[next]; float ex = (nextToB ? c.BX : c.AX) - ox, ez = (nextToB ? c.BZ : c.AZ) - oz, el = MathF.Max(0.01f, MathF.Sqrt(ex * ex + ez * ez)); ex /= el; ez /= el;
-            if (dx * ex + dz * ez < 0.985f) // a bend: the point o from both stretches, on the head's side
-            {
-                float n1x = -dz, n1z = dx, n2x = -ez, n2z = ex, k = side * o / MathF.Max(0.3f, 1 + n1x * n2x + n1z * n2z);
-                m.TunnelWayX[at + n] = ox + (n1x + n2x) * k; m.TunnelWayZ[at + n] = oz + (n1z + n2z) * k; n++;
-            }
-            cur = next; toB = nextToB;
-        }
-        return n;
-    }
-
-    /// <summary>Follows the fence from a band towards one end, band to band where they meet (2 m), to where it ends or has a gap. Out: the end, the way out of it, metres along. False: it came round to where it began.</summary>
-    private bool AlongFence(int start, bool toB, out float ex, out float ez, out float ux, out float uz, out float len)
-    {
-        var f = _w!.Fence; var cur = start; len = 0; ex = ez = ux = uz = 0;
-        for (var guard = 0; guard < 128; guard++)
-        {
-            ref readonly var b = ref f.Bands[cur]; float ox = toB ? b.BX : b.AX, oz = toB ? b.BZ : b.AZ, ix = toB ? b.AX : b.BX, iz = toB ? b.AZ : b.BZ, l = MathF.Max(0.01f, MathF.Sqrt((ox - ix) * (ox - ix) + (oz - iz) * (oz - iz))); len += l;
-            var next = -1; var nextToB = true; for (var j = 0; j < f.Count; j++)
-            {
-                if (j == cur) continue; ref readonly var o = ref f.Bands[j]; if (!o.Working || !KnowsBuilding(o.Building)) continue;
-                if ((o.AX - ox) * (o.AX - ox) + (o.AZ - oz) * (o.AZ - oz) < 4) { next = j; nextToB = true; break; } if ((o.BX - ox) * (o.BX - ox) + (o.BZ - oz) * (o.BZ - oz) < 4) { next = j; nextToB = false; break; }
-            }
-            if (next < 0) { ex = ox; ez = oz; ux = (ox - ix) / l; uz = (oz - iz) / l; return true; }
-            if (next == start) return false; cur = next; toB = nextToB;
-        }
-        return false;
-    }
-
-    /// <summary>Where it comes up when a band it can't go round lies across its way: tunnel.clear short of the band, on its own side.</summary>
-    private (float, float) ShortOfBand(float px, float pz, float qx, float qz, int band)
-    {
-        ref readonly var b = ref _w!.Fence.Bands[band]; var keep = _d.Fence.BandHalf + Td.Clear; float dx = qx - px, dz = qz - pz, len = MathF.Sqrt(dx * dx + dz * dz); if (len < 1) return (px, pz); dx /= len; dz /= len;
-        for (var s = 0f; s <= len; s += 5) if (SegmentGap(px + dx * s, pz + dz * s, px + dx * s, pz + dz * s, b.AX, b.AZ, b.BX, b.BZ) < keep) return (px + dx * MathF.Max(0, s - 5), pz + dz * MathF.Max(0, s - 5)); return (px, pz);
     }
 
     /// <summary>The least distance between two pieces of line on the ground (0 when they cross).</summary>

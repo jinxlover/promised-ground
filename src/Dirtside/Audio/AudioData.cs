@@ -43,7 +43,6 @@ public sealed record HookData
     public float RocketMostSeconds { get; init; } = 4.5f;
     public float DistantFrom { get; init; } = 300;
     public float DistantFull { get; init; } = 30;
-    public float YardCell { get; init; } = 1.5f;
     public float OrderEvery { get; init; } = 0.12f;
     /// <summary>The swarm bed's loudest (dB over its level), however many bugs.</summary>
     public float SwarmDbMost { get; init; } = 24;
@@ -236,7 +235,7 @@ public sealed class AudioData
                     Diggers = (int)H("diggers", 4, 0, 32), DigWithin = H("digWithin", 60), DigEvery = H("digEvery", 1.1f, 0.1f), Links = (int)H("links", 3, 0, 16), LinkWithin = H("linkWithin", 300),
                     SwarmCellLeast = H("swarmCellLeast", 25, 1), SwarmCellMost = H("swarmCellMost", 200, 1), SwarmDbPerDoubling = H("swarmDbPerDoubling", 3, 0, 24), SwarmDbAtOne = H("swarmDbAtOne", -9, -80, 24),
                     ChitterQuietAfterDeath = H("chitterQuietAfterDeath", 1.5f), MassWithin = H("massWithin", 20), RocketSpeed = H("rocketSpeed", 150, 1), RocketMostSeconds = H("rocketMostSeconds", 4.5f, 0.1f),
-                    DistantFrom = H("distantFrom", 300), DistantFull = H("distantFull", 30, 1), YardCell = H("yardCell", 1.5f, 0.01f), OrderEvery = H("orderEvery", 0.12f),
+                    DistantFrom = H("distantFrom", 300), DistantFull = H("distantFull", 30, 1), OrderEvery = H("orderEvery", 0.12f),
                     SwarmDbMost = H("swarmDbMost", 24, -80, 40), EngineIdleDb = H("engineIdleDb", -5, -60, 0), DistantFade = H("distantFade", 4, 0.1f),
                     SowerFarFrom = H("sowerFarFrom", 300), SowerFarEvery = H("sowerFarEvery", 5, 0.1f), SowerSpeed = H("sowerSpeed", 250, 1), SowerMostSeconds = H("sowerMostSeconds", 6, 0.1f),
                     Ploughs = (int)H("ploughs", 3, 0, 16), PloughWithin = H("ploughWithin", 200), PloughHold = H("ploughHold", 4, 0.1f), PloughLift = H("ploughLift", 1.2f, 0.05f), PloughLowDb = H("ploughLowDb", -6, -60, 0),

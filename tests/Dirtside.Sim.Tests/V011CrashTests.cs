@@ -9,7 +9,7 @@ namespace Dirtside.Sim.Tests;
 
 /// <summary>v0.1.1, final pass: one crash check (the owner: only test for things that crash or break the program). A small war with v0.1.1's new rules in it, each once:
 /// the starter kit standing and smelting; minor colonies standing and a Listening Post hearing one; Builder bugs in the nests; a runner filling an ammo crate; a gun crew
-/// stacking shells by its gun; steel made at an advanced furnace on power; a Construction Vehicle paid in steel and building a hospital; one man ordered alone; a Sower
+/// stacking shells by its gun; steel made at a coal-fired advanced furnace; a Construction Vehicle paid in steel and building a hospital; one man ordered alone; a Sower
 /// whose crew all die becoming a wreck; the 2-hour attack timer, forced early, turning the Hive. Then the war saved, loaded and stepped. Nothing here is about balance.
 /// The window side (selection clicks, Home, T, no rows of copies) is Dirtside.Tests.V011CrashTests.</summary>
 public class V011CrashTests(ITestOutputHelper log)
@@ -54,12 +54,11 @@ public class V011CrashTests(ITestOutputHelper log)
         depot.Has[(int)Good.Rounds] = 200; depot.Has[(int)Good.Shells] = 60;
         var pit = Place(s, "howitzer_pit", ship.X + 120, ship.Z - 120); var shells = Place(s, "depot", pit.X + 30, pit.Z + 10); shells.Has[(int)Good.Shells] = 60;
 
-        // Steel (A5.1): power beside the ship and an advanced furnace with iron and coal.
-        float px = ship.X - 150, pz = ship.Z + 200; Place(s, "offshore_pump", px, pz); var boiler = Place(s, "boiler", px + 3, pz); boiler.Has[(int)Good.Coal] = 200; Place(s, "steam_engine", px + 7.25f, pz);
-        Call(s, "AddPole", Kind(s, "small_pole"), px + 7.25f, pz + 5, 1f); var furnace = Place(s, "advanced_furnace", ship.X - 170, ship.Z + 170); furnace.Has[(int)Good.Iron] = 60; furnace.Has[(int)Good.Coal] = 12;
+        // Steel (A5.1; v0.1.2 coal-fired, crewed by labourers): an advanced furnace with iron and coal.
+        var furnace = Place(s, "advanced_furnace", ship.X - 170, ship.Z + 170); furnace.Has[(int)Good.Iron] = 60; furnace.Has[(int)Good.Coal] = 12;
 
         // The Construction Vehicle (A5.2, A5.3): researched, paid in steel, made at the ship.
-        foreach (var r in (string[])["electric_smelting", "steelmaking", "ploughs"]) w.Known.Add(r); ship.Has[(int)Good.Steel] = 30;
+        foreach (var r in (string[])["steelmaking", "ploughs"]) w.Known.Add(r); ship.Has[(int)Good.Steel] = 30;
         s.Give(new Order(OrderKind.Make, ship.Number, What: s.Makes.First(x => x.Name == "plough").Number));
 
         // A Sower raised at a gun works (item 3 needs one to lose its crew).

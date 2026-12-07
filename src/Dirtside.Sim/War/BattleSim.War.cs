@@ -48,10 +48,10 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
 {
     public const int Goods = 12, Most = 1200; /* Build 5: Good.Rockets; v0.1.1: Good.Steel */ public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map is { } m && m.Half == g.Half ? m.Overview : null); public readonly Squares Squares = new(g.Half); public Sight Sight = null!;
     public readonly List<Structure> Buildings = new(Most); public int NextNumber = 1000; public Structure Ship = null!, Hive = null!;
-    public readonly HashSet<string> Known = []; public readonly News[] News = new News[64]; public int NewsN;
+    public readonly HashSet<string> Known = [];
     public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[BattleSim.MostEyes]; public readonly BattleSim.Ride[] Rides = BattleSim.Ride.Many(BattleSim.TruckSlots);
     /// <summary>Awake bugs are near our people or buildings. When there was last a blow, and when something of ours was last lost.</summary>
-    public bool Clash; public int FoughtAt = -100000, LostAt = -100000; public string LostWhat = "";
+    public bool Clash; public int FoughtAt = -100000, LostAt = -100000;
     /// <summary>The first tick on which one of ours hurt one of theirs; -1: not yet.</summary>
     public int WokenAt = -1;
     /// <summary>Grows whenever cover is made or lost (a trench dug, a bunker built or broken), so idle squads look again.</summary>
@@ -60,8 +60,6 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
     public readonly AideState Aide = new();
     /// <summary>By side and goods: what went in (dug, made) and out (used) so far, and the same two minutes ago in steps of ten seconds.</summary>
     public readonly long[,] In = new long[3, Goods], Out = new long[3, Goods]; public readonly long[,,] InWas = new long[12, 3, Goods], OutWas = new long[12, 3, Goods]; public int Mark;
-    /// <summary>Build 4 (War/Build4State.cs): the factory's yards, the power net (poles, wires, grids, steam), the sonic fence's bands. Empty until their tracks fill them.</summary>
-    public readonly YardBook Yards = new(); public readonly PowerNet Power = new(); public readonly FenceBook Fence = new();
     /// <summary>Build 5 (C0, C11; War/BattleSim.War.Wrecks.cs): wrecks of trucks, Sowers and Ploughs (and later belts and inserters) that stay until cleared. Fixed: nothing is made while the war
     /// runs. WreckCount: how many are used; NextWreck: the next number given (never twice).</summary>
     public readonly Wreck[] Wrecks = new Wreck[MostWrecks]; public int WreckCount, NextWreck = 1; public const int MostWrecks = 256;
@@ -163,7 +161,7 @@ public sealed partial class BattleSim
     private BattleData.BuildingData KindOf(Structure s) => _d.Buildings[s.Kind];
     private int BuildingKind(string name) => Array.FindIndex(_d.Buildings, b => b.Name == name);
     private static Block Box(BattleData.BuildingData d, float x, float z, float yaw) => new(d.Name, x, z, yaw, d.HalfWide, d.HalfDeep, d.Height);
-    private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun or Purpose.Trench or Purpose.Pipe or Purpose.Fence); // Build 4: men step over pipes and past the fence's posts
+    private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun or Purpose.Trench); // Build 4: men step over pipes and past the fence's posts
     private Structure? Find(int number) { foreach (var s in _w!.Buildings) if (s.Number == number) return s; return null; }
 
     /// <summary>A building is there from now on: an outline at built = 0, finished at 1. Null: no room (see <see cref="Room"/>), or the kind doesn't exist.
@@ -206,7 +204,7 @@ public sealed partial class BattleSim
         if (_flaming && !quiet) s.Burnt = true; // v0.1.1 (A1 W7, W10): flame brought it down (BattleSim.War.BugRules.cs)
         if (stood && !quiet && (s.Side == Side.Bugs ? s.Burnt : d.HalfWide > 0)) _field.Land?.Scorch(s.X, s.Z, s.Side == Side.Bugs ? MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep)) : MathF.Max(d.HalfWide, d.HalfDeep)); // Build 5 (buildings-wire W4): the soil under it is burnt, and stays so when the ruin has faded; v0.1.1: under a bug work only if flame killed it
         if (d.Does == Purpose.BugHole && !quiet) BlownIn(s); // v0.1.1 (A1.10): explosives closed it (BattleSim.War.BugRules.cs)
-        _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans && !quiet) Tell(NewsKind.Bad, $"Lost: {d.Shown.ToLowerInvariant()}", s.X, s.Z);
+        _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans && !quiet) Lost();
     }
 
     /// <summary>A pit gets its gun and its crew: the first place of that kind nobody has.</summary>
@@ -241,7 +239,7 @@ public sealed partial class BattleSim
         var pits = 0; foreach (var o in p.Patches) if (Vector2.Distance(new(o.X, o.Z), new(p.HiveX, p.HiveZ)) < 220 && pits++ < hv.Pits) Put("hive_pit", o.X, o.Z, MathF.PI / 2); for (var n = 0; n < hv.Gardens; n++) { var a = MathF.PI * 0.6f + n * 0.5f; Put("hive_garden", p.HiveX + 105 * MathF.Cos(a), p.HiveZ + 105 * MathF.Sin(a), 0); }
         var left = w.Setup.Bugs; var size = _d.Household.Size; for (int n = 0, ring = 0, at = 0; left > 0; n++) { var r = 110 + ring * 44; var fit = (int)(MathF.Tau * r / 62); var a = (at + 0.5f * (ring & 1)) * MathF.Tau / fit; var part = Math.Min(left, size); if (part < 20 && n > 0 || RaiseHouse(part, SeamOf(_dice.Below(64)), p.HiveX + r * MathF.Cos(a), p.HiveZ + r * MathF.Sin(a)) < 0) break; left -= part; if (++at >= fit) { at = 0; ring++; } }
         BeginHive(); SettleColonies(); KnowLanding(); // v0.1.1 (A6): the colonies of the landing are places 1..n (BattleSim.War.HiveOpen.cs)
-        for (var n = 0; n < Infantry; n++) if (_squads[n].Used > 0) { See(n); _g.Look(n); } Warm(); Tell(NewsKind.Told, "Landed. Destroy the Hive.", sx, sz);
+        for (var n = 0; n < Infantry; n++) if (_squads[n].Used > 0) { See(n); _g.Look(n); } Warm();
     }
 
     /// <summary>v0.1.1 (item 14): the starter kit (war.json starterKit), built and finished within starterKit.within metres of the ship, each where a player's own building of that kind
@@ -322,7 +320,6 @@ public sealed partial class BattleSim
 
     private void Marks() { var w = _w!; w.Mark = (w.Mark + 1) % 12; for (var s = 0; s < 3; s++) for (var g = 0; g < WarState.Goods; g++) { w.InWas[w.Mark, s, g] = w.In[s, g]; w.OutWas[w.Mark, s, g] = w.Out[s, g]; } }
 
-    private void Tell(NewsKind kind, string words, float x, float z) { var w = _w!; w.News[w.NewsN++ % w.News.Length] = new News(_tick, kind, words, x, z); if (kind is NewsKind.Alarm or NewsKind.Bad) Lost(words); if (kind == NewsKind.Alarm) _h.Add(new Happening(HappeningKind.Alarm, 0, -1, -1, 0, x, z, 0, default, 1)); }
 
     // ---- Eyes and ways
 

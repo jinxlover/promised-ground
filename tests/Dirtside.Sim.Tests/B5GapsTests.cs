@@ -16,19 +16,12 @@ public class B5GapsTests
     private static void Empty(WarState w) { foreach (var b in w.Buildings) for (var g = 1; g < WarState.Goods; g++) b.Has[g] = 0; }
     private static void Fill(WarState w) { for (var g = 1; g < WarState.Goods; g++) w.Ship.Has[g] = 5000; }
 
-    /// <summary>G3 (item 9, the owner: a flashing icon while goods are short, and a hover saying why): belt ghosts laid with empty stores say what they are short of; once the goods
-    /// are in the stores they don't (they wait for Engineers, not goods). A building ghost the same: Short while short, None once the goods are there even before it is paid.</summary>
+    /// <summary>G3 (item 9, the owner: a flashing icon while goods are short, and a hover saying why): a building ghost says what it is short of while short, None once the goods
+    /// are there even before it is paid. (v0.1.2, C0: the belt ghosts went with the belts.)</summary>
     [Fact]
     public void WaitingGhostsSayWhatTheyAreShortOfOnlyWhileShort()
     {
-        using var s = BattleSim.NewWar(5, Small, With(("war.start.engineers", 0), ("war.start.workers", 0))); var w = Field<WarState>(s, "_w"); w.Known.Add("logistics");
-        var yard = (int)Call(s, "FoundYard", new Vector2(w.Ship.X - 90, w.Ship.Z + 90))!; var g = w.Yards.Grids[yard]!; var c = g.Map.N / 2;
-        Vector2 Cell(int x, int z) { ref var y = ref w.Yards.Yards[yard]; return new(y.X - y.Half + (x + 0.5f) * Factory.Map.Tile, y.Z - y.Half + (z + 0.5f) * Factory.Map.Tile); }
-        Empty(w); Vector2 a = Cell(c, c), b = Cell(c + 3, c); var o = new Order(OrderKind.Build, -1, a.X, a.Y, b.X, b.Y, What: WarTests.Kind(s, "belt")); Assert.True(s.CanBuild(o).Can, s.CanBuild(o).Why);
-        s.Give(o); s.Step(); Assert.Equal(4, g.Unpaid.Count);
-        var things = new YardThing[64]; var n = s.CopyYardThings(yard, things); Assert.Equal(4, n); Assert.All(things[..n], t => Assert.NotEqual(Good.None, t.Short));
-        Fill(w); n = s.CopyYardThings(yard, things); Assert.All(things[..n], t => Assert.Equal(Good.None, t.Short));
-
+        using var s = BattleSim.NewWar(5, Small, With(("war.start.engineers", 0), ("war.start.workers", 0))); var w = Field<WarState>(s, "_w"); 
         Empty(w); var kind = WarTests.Kind(s, "depot"); var at = new Vector2(w.Ship.X + 60, w.Ship.Z - 40); var d = new Order(OrderKind.Build, -1, at.X, at.Y, at.X + 10, at.Y, kind);
         if (!s.CanBuild(d).Can) { at = new Vector2(w.Ship.X - 60, w.Ship.Z - 40); d = d with { X = at.X, Z = at.Y, ToX = at.X + 10, ToZ = at.Y }; } Assert.True(s.CanBuild(d).Can, s.CanBuild(d).Why);
         s.Give(d); var ghost = w.Buildings.Last(x => x.Kind == kind && !x.Ruin); for (var i = 0; i < 40; i++) s.Step();

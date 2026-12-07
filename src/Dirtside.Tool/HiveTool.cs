@@ -36,10 +36,10 @@ internal static class HiveTool
     }
 
     private static bool Quiet; private static int _said; private static string? Keep, From; private static readonly string[] Duties = ["Hold", "Go", "Fast", "Help", "Fetch", "Rest", "Scout", "Mass", "Probe", "Attack", "Back", "Carry", "Leave", "Build"];
-    private static readonly News[] Into = new News[64]; private static readonly double[] Was = new double[5], Now = new double[5];
+    private static readonly Thought[] Into = new Thought[64]; private static readonly double[] Was = new double[5], Now = new double[5];
     private static string At(long tick) { var s = tick / 20; return $"{s / 3600}:{s / 60 % 60:D2}:{s % 60:D2}"; }
     /// <summary>Its new thoughts since the last call, oldest first.</summary>
-    private static void Thoughts(BattleSim s) { var n = s.CopyThoughts(Into); var fresh = new List<News>(); for (var k = 0; k < n; k++) { if (Into[k].Tick <= _said) break; fresh.Add(Into[k]); } fresh.Reverse(); foreach (var t in fresh) { if (!Quiet) Console.WriteLine($"   {At(t.Tick)}  {t.Words}  ({t.X:F0}, {t.Z:F0})"); _said = Math.Max(_said, t.Tick); } }
+    private static void Thoughts(BattleSim s) { var n = s.CopyThoughts(Into); var fresh = new List<Thought>(); for (var k = 0; k < n; k++) { if (Into[k].Tick <= _said) break; fresh.Add(Into[k]); } fresh.Reverse(); foreach (var t in fresh) { if (!Quiet) Console.WriteLine($"   {At(t.Tick)}  {t.Words}  ({t.X:F0}, {t.Z:F0})"); _said = Math.Max(_said, t.Tick); } }
     private static string Line(BattleSim s) { var h = s.Hive(); return $"places {h.Places} (+{h.Going} going, {h.Lost} lost), burrows {h.Burrows}, nests {h.Nests}, bugs {h.Bugs}, raised {h.Raised}, carrying {h.Carrying}, wild {h.Wild}, attacks {h.Attacks} (called back {h.CalledBack}), defending {h.Defending}, knows {h.Known} buildings and {h.Squares} squares, stock iron {h.Iron} copper {h.Copper} coal {h.Coal} sap {h.Food}, back from the dead {h.Returned}"; }
     private static int Index(BattleSim s, string name) { for (var i = 0; i < s.Puttable.Count; i++) if (s.Puttable[i].Name == name) return i; return -1; }
     private static GroupInfo[] Groups(BattleSim s) { var g = new GroupInfo[1024]; return g[..s.CopyGroups(g)]; }

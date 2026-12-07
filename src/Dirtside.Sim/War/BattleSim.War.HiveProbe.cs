@@ -43,7 +43,7 @@ public sealed partial class BattleSim
         foreach (var k in m.Buildings)
         {
             if (k.Gone) continue; var n = SectorAt(k.X, k.Z, true); if (n < 0) continue; ref var s = ref b[n]; var d = _d.Buildings[k.Kind];
-            if (d.Does == Purpose.Gun) s.Guns++; if (d.Does.IsLine() && d.Does is not (Purpose.Pipe or Purpose.PowerPole)) s.Lines++; if (d.Does == Purpose.Fence) s.Posts++;
+            if (d.Does == Purpose.Gun) s.Guns++; if (d.Does.IsLine()) s.Lines++;
             var w = WorthOf(k, strength); if (w > s.Worth) { s.Worth = w; s.Best = k.Number; s.HasBest = true; }
             if (_tick - k.Tick < fresh) s.Fresh++; s.SeenAt = Math.Max(s.SeenAt, k.Tick);
         }
@@ -72,7 +72,7 @@ public sealed partial class BattleSim
     /// <summary>Trenches, banks and fences it has seen within so far (not pipes or power poles: they don't hold anything).</summary>
     private int LinesNear(float x, float z, float far)
     {
-        var n = 0; foreach (var k in _hive.Buildings) { if (k.Gone) continue; var d = _d.Buildings[k.Kind].Does; if (!d.IsLine() || d is Purpose.Pipe or Purpose.PowerPole) continue; if ((k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < far * far) n++; } return n;
+        var n = 0; foreach (var k in _hive.Buildings) { if (k.Gone) continue; var d = _d.Buildings[k.Kind].Does; if (!d.IsLine()) continue; if ((k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < far * far) n++; } return n;
     }
 
     /// <summary>The weight of its probes there now: full for probe.strikeWithin seconds after the newest, then fading over probe.remember seconds.</summary>

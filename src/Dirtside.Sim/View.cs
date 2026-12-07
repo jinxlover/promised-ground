@@ -118,13 +118,12 @@ public enum HappeningKind : byte
     Death,
     /// <summary>The ground changed (crater, trench dug or filled, mound). Size = radius. What = GroundShape.</summary>
     Ground,
-    Built, Wrecked, Fire, Smoke, Spray, Horn, Alarm, Research, Loaded, Unloaded, Moulted, Call,
+    Built, Wrecked, Fire, Smoke, Spray, Horn, Research, Loaded, Unloaded, Moulted, Call, // v0.1.2 (C0): Alarm gone (no alarms at all)
     /// <summary>A cloud of gas at To. Size = its radius.</summary>
     Gas,
     /// <summary>Build 4: a body thrown by a blast lands at To (it left from where it lay). Size = how hard, 0..1.</summary>
     Thrown,
-    /// <summary>Build 4: a thump post of the sonic fence struck the ground at To. Size = its ring's reach in metres.</summary>
-    Thump,
+    // v0.1.2 (C0): Thump went with the sonic fence
     /// <summary>Build 4: the ground heaves where bugs are about to break out of a tunnel at To. Size = the hole's radius.</summary>
     Heave,
     /// <summary>Build 4: a tank round left the gun at To along From (the battle tank or the howitzer tank). Size = calibre in mm.</summary>

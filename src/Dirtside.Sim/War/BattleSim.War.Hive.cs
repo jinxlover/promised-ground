@@ -23,7 +23,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The Hive turns to war (v0.1.1: by the three rules of the opening, BattleSim.War.HiveOpen.cs). From here on it is war for good.</summary>
-    private void Woken(float x, float z) { var w = _w!; if (w.WokenAt >= 0) return; w.WokenAt = _tick; Tell(NewsKind.Alarm, "The Hive is awake", x, z); Think("Waking every nest", x, z); }
+    private void Woken(float x, float z) { var w = _w!; if (w.WokenAt >= 0) return; w.WokenAt = _tick; Lost(); Think("Waking every nest", x, z); }
 
     private void StepHive()
     {
@@ -91,8 +91,8 @@ public sealed partial class BattleSim
 
     // ---- Thoughts: for the developer panel (F12), plain words with a place, newest first. They tell what our side can't know.
 
-    private void Think(string words, float x, float z) { var m = _hive; m.Thoughts[m.ThoughtN++ % m.Thoughts.Length] = new News(_tick, NewsKind.Told, words, x, z); }
-    public int CopyThoughts(Span<News> into) { var m = _hive; var n = Math.Min(Math.Min(m.ThoughtN, m.Thoughts.Length), into.Length); for (var k = 0; k < n; k++) into[k] = m.Thoughts[(m.ThoughtN - 1 - k) % m.Thoughts.Length]; return n; }
+    private void Think(string words, float x, float z) { var m = _hive; m.Thoughts[m.ThoughtN++ % m.Thoughts.Length] = new Thought(_tick, words, x, z); }
+    public int CopyThoughts(Span<Thought> into) { var m = _hive; var n = Math.Min(Math.Min(m.ThoughtN, m.Thoughts.Length), into.Length); for (var k = 0; k < n; k++) into[k] = m.Thoughts[(m.ThoughtN - 1 - k) % m.Thoughts.Length]; return n; }
 
     public int CopyLinks(Span<LinkNow> into) { if (_w is not { } w) return 0; var n = 0; foreach (var s in w.Buildings) { if (n == into.Length) break; if (s.Side != Side.Bugs || !StandsSeen(s) || !s.Known && !ShowAll) continue; /* Build 5 (fog): as last seen */ var d = KindOf(s); if (d.Does is Purpose.Headquarters or Purpose.Tower) into[n++] = new LinkNow(s.Number, s.X, s.Z, d.Does == Purpose.Tower ? d.Reach : _d.Hive.Link); } return n; }
 

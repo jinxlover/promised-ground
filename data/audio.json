@@ -112,7 +112,6 @@
     "rocketMostSeconds": 4.5,
     "distantFrom": 300,
     "distantFull": 30,
-    "yardCell": 1.5,
     "orderEvery": 0.12,
     "swarmDbMost": 24,
     "engineIdleDb": -5,
@@ -388,15 +387,6 @@
       "max": 3,
       "class": 1
     },
-    "alarm": {
-      "takes": "alarm_pick",
-      "cat": "ui",
-      "db": -10,
-      "pitch": 0,
-      "vol": 0,
-      "max": 1,
-      "class": 0
-    },
     "horn": {
       "takes": "horn_pick",
       "cat": "ui",
@@ -472,16 +462,6 @@
       "loop": true,
       "fadeOut": 0.15
     },
-    "thump": {
-      "takes": "thump",
-      "cat": "debris",
-      "db": -10,
-      "ref": 20,
-      "pitch": 0.5,
-      "vol": 1.0,
-      "max": 6,
-      "class": 2
-    },
     "heave": {
       "takes": "heave",
       "cat": "bugs",
@@ -526,20 +506,6 @@
       "cat": "fire",
       "db": -20,
       "ref": 8,
-      "loop": true
-    },
-    "boiler": {
-      "takes": "boiler_pick",
-      "cat": "vehicles",
-      "db": -20,
-      "ref": 8,
-      "loop": true
-    },
-    "steam_engine": {
-      "takes": "steam_engine_pick",
-      "cat": "vehicles",
-      "db": -18,
-      "ref": 10,
       "loop": true
     },
     "body_thud": {

@@ -16,7 +16,7 @@ public static class CostCard
     public static readonly Good[] Goods = [.. Enum.GetValues<Good>().Where(g => g != Good.None)];
     private static readonly string[] Names = Enum.GetValues<Good>().Select(g => "good." + Snake(g.ToString())).ToArray(), Smalls = Names.Select(n => "small." + n).ToArray(), Words = Enum.GetValues<Good>().Select(Fallback.GoodWord).ToArray();
     /// <summary>The marks a price uses besides goods.</summary>
-    public const string Clock = "mark.clock", Crew = "mark.crew", Power = "mark.power", FreeMark = "mark.free";
+    public const string Clock = "mark.clock", Crew = "mark.crew", FreeMark = "mark.free";
     /// <summary>v0.1.1 (cards): after the crew on a card: the men come from idle workers.</summary>
     public const string FromIdle = "from idle workers";
     /// <summary>What a price of nothing says.</summary>

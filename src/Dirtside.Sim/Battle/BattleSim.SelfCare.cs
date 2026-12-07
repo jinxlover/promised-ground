@@ -189,6 +189,6 @@ public sealed partial class BattleSim
         var why = bugs > sc.Overrun * able ? "overrun" : able < sc.Spent * men ? "too few left" : q.Ammo < 0.02f ? "out of rounds" : null; if (why is null) return;
         _fellAt[q.I] = _tick; var o = new Dirtside.Sim.Order(OrderKind.Back, q.I); if (q.Band >= 0) { GiveToBand(q, o); for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) { _fellAt[k] = _tick; _fellBack[k] = _squads[k].Order == Order.FallBack; } } else { GiveSquad(q, o); _fellBack[q.I] = q.Order == Order.FallBack; } // after the order (Obey clears the mark): on arrival they hold there
         Log(q.I, true, Side.Humans, Choice.FallBack, why == "overrun" ? Why.Crowded : why == "out of rounds" ? Why.Empty : Why.Losses, q.X, q.Z, -1);
-        if (_w is not null) Tell(NewsKind.Bad, $"Squad {q.I + 1} fell back: {why}", q.X, q.Z);
+        if (_w is not null) Lost();
     }
 }

@@ -123,11 +123,6 @@ def artillery(p):
     p.wheel(52, 94, 18); p.box(42, 62, 66, 76, OLIVE_D, r=2)
 
 
-def bigger_trucks(p):
-    p.box(10, 40, 80, 88, OLIVE); p.box(80, 54, 116, 88, OLIVE_D); p.box(88, 60, 108, 72, BLUE)
-    for x, y in ((16, 50), (40, 50), (16, 66), (40, 66), (58, 58)): p.box(x, y, x + 20, y + 16, WOOD)
-    p.box(26, 26, 50, 42, WOOD); p.wheel(30, 92, 12); p.wheel(96, 92, 12); p.plus(108, 24)
-
 
 def officers(p):
     p.poly([(24, 70), (104, 70), (110, 82), (18, 82)], OLIVE_D)  # brim
@@ -238,52 +233,11 @@ def tanks(p):
     p.bar(84, 60, 124, 56, 8, IRON); p.box(118, 52, 126, 64, DARK, r=1); p.box(48, 40, 62, 50, DARK, r=2)
 
 
-def steam_power(p):
-    p.box(14, 54, 78, 108, RUST, r=8); p.box(26, 66, 66, 96, DARK, r=4)
-    for x in (34, 46, 58): p.line([(x, 72), (x, 90)], FIRE, 3, ink=False)
-    p.bar(46, 54, 46, 34, 10, IRON); p.puff(46, 22, 12)
-    p.box(80, 74, 118, 108, IRON, r=4); p.wheel(99, 72, 14); p.bar(78, 90, 82, 90, 6, COPPER)
 
 
-def power_lines(p):
-    for x, h in ((30, 24), (98, 40)):
-        p.bar(x, 118, x, h, 8, WOOD); p.bar(x - 20, h + 8, x + 20, h + 8, 6, WOOD)
-        for dx in (-16, 16): p.disc(x + dx, h + 3, 4, STEEL, lit=False)
-    for dx in (-16, 16): p.line([(30 + dx, 30), (64 + dx * 1.1, 44), (98 + dx, 46)], COPPER, 2, ink=False)
-    p.bolt(64, 86, 1.1)
 
 
-def electric_mining(p):
-    p.poly([(8, 86), (120, 86), (120, 120), (8, 120)], (110, 86, 64))
-    p.box(22, 30, 92, 86, IRON, r=6); p.box(30, 40, 84, 60, DARK, r=3); p.poly([(46, 86), (68, 86), (57, 112)], STEEL)
-    p.bolt(104, 38, 1.0)
 
-
-def electric_smelting(p):
-    p.box(18, 28, 96, 112, STEEL, r=6); p.box(34, 66, 80, 100, DARK, r=4)
-    for r, c in ((14, ORANGE), (8, FIRE)): p.disc(57, 86, r, c, lit=False)
-    p.box(30, 38, 84, 50, IRON, r=2); p.bolt(106, 38, 0.95)
-
-
-def automation(p):
-    p.box(30, 98, 74, 114, DARK, r=3); p.disc(52, 94, 9, IRON)
-    p.bar(52, 94, 34, 50, 10, ORANGE); p.disc(34, 50, 8, IRON); p.bar(34, 50, 90, 32, 9, ORANGE); p.disc(90, 32, 7, IRON)
-    p.poly([(92, 36), (110, 48), (104, 54), (88, 42)], DARK); p.poly([(86, 40), (96, 62), (88, 64), (80, 44)], DARK)
-    p.box(98, 60, 114, 76, COPPER, r=2)
-
-
-def logistics(p):
-    pts = [(10, 92), (90, 52), (118, 66), (38, 108)]; p.poly(pts, DARK)
-    for i in range(4):
-        t = 0.15 + i * 0.22; x, y = 10 + (90 - 10) * t + 14, 92 + (52 - 92) * t + 7
-        p.poly([(x - 7, y + 1), (x + 3, y - 6), (x + 2, y + 6)], YELLOW, lit=False)
-    p.box(30, 60, 46, 76, COPPER, r=2); p.box(64, 42, 80, 58, IRON, r=2); p.plus(104, 28)
-
-
-def thumpers(p):
-    for r in (24, 38, 52): p.d.ellipse([(64 - r) * S, (104 - r * 0.3) * S, (64 + r) * S, (104 + r * 0.3) * S], outline=shade(ORANGE, 1)[:3] + (200,), width=3 * S)
-    p.bar(64, 104, 64, 30, 12, IRON); p.box(48, 40, 80, 62, RUST, r=4); p.box(52, 18, 76, 30, DARK, r=3)
-    p.puff(40, 100, 8); p.puff(90, 102, 8); p.bolt(104, 30, 0.7)
 
 
 def rocketry(p):
@@ -408,9 +362,6 @@ def mark_crew(p):
     p.disc(64, 50, 24, BONE); p.poly([(36, 46), (40, 26), (64, 18), (88, 26), (92, 46)], OLIVE_D); p.box(30, 42, 98, 50, OLIVE_D, r=2)
 
 
-def mark_power(p):
-    p.bolt(64, 64, 2.6)
-
 
 def mark_free(p):
     """A price tag with a green tick."""
@@ -418,7 +369,7 @@ def mark_free(p):
     p.line([(48, 76), (64, 92), (96, 52)], GREEN, 9)
 
 
-MARKS = {f.__name__[5:]: f for f in [mark_clock, mark_crew, mark_power, mark_free]}
+MARKS = {f.__name__[5:]: f for f in [mark_clock, mark_crew, mark_free]}
 
 
 # ---- Kits: the gear itself, as it is fitted to a squad (the research that opens it shows the same gear).
@@ -525,11 +476,6 @@ def order_unload(p):
     p.box(26, 46, 56, 76, WOOD, r=2); _arrow(p, 96, 20, 96, 110, YELLOW, 12, 22)
 
 
-def order_work(p):
-    """A cargo truck back to work: a truck with a crate on its bed, driving on."""
-    _ground(p, 108); p.box(8, 70, 84, 92, OLIVE_D); p.box(84, 56, 116, 92, OLIVE, r=4); p.box(92, 62, 110, 74, SMOKE, r=2)
-    p.wheel(28, 98, 11); p.wheel(98, 98, 11); p.box(22, 42, 52, 70, WOOD, r=2); _arrow(p, 8, 20, 72, 20, GO, 10, 18)
-
 
 def order_firemission(p):
     """The Sower's rockets: a ripple leaving the rack in an arc."""
@@ -560,13 +506,12 @@ def formation_auto(p):
 
 
 ORDERS = {f.__name__.replace("_", ".", 1): f for f in [order_move, order_attack, order_stop, order_hold, order_holdfire, order_patrol, order_back, order_trench, order_build,
-                                                     order_join, order_part, order_commander, order_deconstruct, order_unload, order_work, order_firemission, order_fire,
+                                                     order_join, order_part, order_commander, order_deconstruct, order_unload, order_firemission, order_fire,
                                                      formation_line, formation_loose, formation_column, formation_ring, formation_auto]}
 
 
-ICONS = {f.__name__: f for f in [artillery, bigger_trucks, officers, listening, deeper_mines, ploughs, field_kit, second_gun, burners, short_guns, baskets, second_launcher,
-                                 marksmen, shell_plate, stretchers, charges, smoke_tins, howitzer_tank, tanks, steam_power, power_lines, electric_mining, electric_smelting,
-                                 automation, logistics, thumpers, rocketry, repair_depot, steelmaking, unknown]}
+ICONS = {f.__name__: f for f in [artillery, officers, listening, deeper_mines, ploughs, field_kit, second_gun, burners, short_guns, baskets, second_launcher,
+                                 marksmen, shell_plate, stretchers, charges, smoke_tins, howitzer_tank, tanks, rocketry, repair_depot, steelmaking, unknown]}
 
 PICTURE = 256   # a card picture on the sheet
 SMALL = 32      # a good drawn straight for the top bar
@@ -624,7 +569,26 @@ def drawn():
     for k, f in GOODS.items(): out["good." + k] = f
     for k, f in MARKS.items(): out["mark." + k] = f
     for k, f in KITS.items(): out["kit." + k] = f
-    out.update(ORDERS); return out
+    out.update(ORDERS)
+    for n, f in v012_icons().items():
+        if n in out: sys.exit(f"make_icons: {n} from tools/icons/v012 is drawn here already")
+        out[n] = f
+    return out
+
+
+# ---- v0.1.2 (C0): each track draws its own icons in tools/icons/v012/<track>.py. A module there defines icons(k), k being this module (its Pen helpers and colours),
+# and returns {sheet name: drawer}, e.g. {"order.entrench": entrench}. Every module in the folder is loaded; a name drawn twice stops the run.
+def v012_icons():
+    import importlib.util
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v012"); out = {}
+    if not os.path.isdir(folder): return out
+    for f in sorted(os.listdir(folder)):
+        if not f.endswith(".py") or f.startswith("_"): continue
+        spec = importlib.util.spec_from_file_location("v012_" + f[:-3], os.path.join(folder, f)); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        for n, fn in (mod.icons(sys.modules[__name__]) if hasattr(mod, "icons") else {}).items():
+            if n in out: sys.exit(f"make_icons: {n} is drawn twice in tools/icons/v012")
+            out[n] = fn
+    return out
 
 
 def pictures(folder):

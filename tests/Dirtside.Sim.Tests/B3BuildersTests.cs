@@ -68,6 +68,5 @@ public class B3BuildersTests
 
         s.Give(new Order(OrderKind.Remove, bunker.Number)); var second = Wait(); Assert.NotNull(second); s.Building(ship.Number, out now); Assert.Equal(-1, now.RallyOn);
         Assert.True(MathF.Abs(second.GoX - bunker.X) < 1 && MathF.Abs(second.GoZ - bunker.Z) < 1 && second.Enter != bunker.Number, $"the next squad goes to {second.GoX:0},{second.GoZ:0}");
-        var news = new News[64]; var nn = s.CopyNews(news); Assert.Contains(news[..nn], x => x.Words.StartsWith("Meeting point lost"));
     }
 }

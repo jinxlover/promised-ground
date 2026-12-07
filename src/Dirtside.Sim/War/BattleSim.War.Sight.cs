@@ -54,7 +54,7 @@ public sealed partial class BattleSim
         foreach (var b in w.Buildings)
         {
             if (b.Side == Side.Bugs) { if (!s.Watched(b.X, b.Z)) continue; Saw(b); } if (b.Known) continue;
-            b.Known = true; if (b.Side == Side.Bugs && KindOf(b).Does is Purpose.Headquarters or Purpose.Tower) Tell(NewsKind.Good, $"Found: {KindOf(b).Shown.ToLowerInvariant()}", b.X, b.Z);
+            b.Known = true;
         }
         for (var i = 0; i < _houses.Length; i++)
         {
@@ -134,7 +134,7 @@ public sealed partial class BattleSim
         {
             var blur = post ? td.PostBlur : td.TremorBlur; float a = _dice.Range(0, MathF.Tau), r = blur * MathF.Sqrt(_dice.Unit()); t.MarkX = t.X + r * MathF.Sin(a); t.MarkZ = t.Z + r * MathF.Cos(a); t.MarkR = MathF.Max(2, blur); t.MarkAt = _tick;
         }
-        t.Felt = true; t.Post = post; if (!t.Told) { t.Told = true; Tell(NewsKind.Alarm, post ? "Digging heard underground" : "The ground is shaking here", t.MarkX, t.MarkZ); }
+        t.Felt = true; t.Post = post; if (!t.Told) { t.Told = true; Lost(); }
     }
 
     /// <summary>The tremor marks our side feels now (the developer panel's "show all" also shows every head where it truly is).</summary>

@@ -86,8 +86,8 @@ public sealed partial class BattleData
             Bunker = Or<BunkerData>(r, "war.json", "bunker"), Board = Or<BoardData>(r, "war.json", "board"), Rally = Or<RallyData>(r, "war.json", "rally"), Plough = Or<PloughData>(r, "war.json", "plough"), Medics = Or<MedicsData>(r, "war.json", "medics"),
             Kits = Or<KitData[]>(r, "war.json", "kits"), Kit = Or<KitSlots>(r, "war.json", "kit"), Veterancy = Or<VeterancyData>(r, "war.json", "veterancy"), Drawing = Or<DrawingData>(r, "war.json", "drawing"), Commander = Or<CommanderData>(r, "war.json", "commander"),
             // ---- Build 4 (War/Build4Data.cs)
-            Steer = Get<SteerData>(st, "steer"), Works = Get<WorksData>(wk, "works"), Power = Get<PowerData>(wk, "power"), GunTank = Or<GunTankData>(r, "war.json", "gunTank"), BattleTank = Or<BattleTankData>(r, "war.json", "battleTank"),
-            Ground = Or<GroundData>(r, "war.json", "ground"), Fence = Or<FenceData>(r, "war.json", "fence"), Thrown = Or<ThrownData>(b, "bodies.json", "thrown"),
+            Steer = Get<SteerData>(st, "steer"), Works = Get<WorksData>(wk, "works"), GunTank = Or<GunTankData>(r, "war.json", "gunTank"), BattleTank = Or<BattleTankData>(r, "war.json", "battleTank"),
+            Ground = Or<GroundData>(r, "war.json", "ground"), Thrown = Or<ThrownData>(b, "bodies.json", "thrown"),
             // ---- Build 5 (War/Build5Data.cs)
             Liquid = Or<LiquidData>(r, "war.json", "liquid"), Influence = Or<InfluenceData>(r, "war.json", "influence"), RocketTruck = Or<RocketTruckData>(r, "war.json", "rocketTruck"),
             RepairDepot = Or<RepairDepotData>(r, "war.json", "repairDepot"), Wrecks = Or<WrecksData>(r, "war.json", "wrecks"), Ruins = Or<RuinsData>(r, "war.json", "ruins"), Crews = Or<CrewsData>(r, "war.json", "crews"),

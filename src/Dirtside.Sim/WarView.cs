@@ -43,31 +43,12 @@ public enum Purpose : byte
     /// <summary>Fits squads with kit (<see cref="KitInfo"/>).</summary>
     Fitting,
 
-    // ---- Build 4 (the tracks that own each fill in what it does; until then it is a plain building)
-    /// <summary>The sonic fence: thump posts along a drawn line, run on power; bugs can't tunnel under its band.</summary>
-    Fence,
-    /// <summary>A power pole (small, medium, big): placed one by one or dragged as a line. Poles live in the war's power net (<see cref="PowerView"/>), not as buildings.</summary>
-    PowerPole,
-    /// <summary>A pipe along a drawn line: water and steam between pump, boilers and engines.</summary>
-    Pipe,
-    /// <summary>The offshore pump: stands at water and gives water.</summary>
-    Pump,
-    /// <summary>Burns coal to turn water into steam.</summary>
-    Boiler,
-    /// <summary>Turns steam into power for the poles' grid.</summary>
-    SteamEngine,
-    /// <summary>A furnace workers feed by hand: iron ore and coal into iron.</summary>
+    // ---- Build 4 (v0.1.2, C0: the sonic fence, poles, pipe, pump, boiler and steam engine went with power)
+    /// <summary>A furnace labourers feed by hand: iron ore and coal into iron.</summary>
     HandFurnace,
-    /// <summary>A mine that digs by power, without workers.</summary>
-    ElectricMine,
-    /// <summary>A furnace that smelts by power.</summary>
-    ElectricFurnace,
     /// <summary>The bugs' way up from a tunnel (bug name: [NAME SLOT]).</summary>
     BugHole,
-    /// <summary>A belt (yards track): straight pieces of tiles on a yard's grid, built from X, Z to ToX, ToZ. Lives in the yard (<see cref="LaneStrip"/>), not as a building.</summary>
-    Belt,
-    /// <summary>An arm (inserter; yards track): one tile on a yard's grid, moving goods from the tile behind it to the tile ahead. Lives in the yard (<see cref="YardThing"/>), not as a building.</summary>
-    Arm,
+    // (v0.1.2, C0: Belt and Arm went with the belts)
 
     // ---- Build 5
     /// <summary>The repair depot (C0; supply W2 and vehicles-wire W4 fill it): mends vehicles parked in its reach, two at once, for iron, no Engineers; stores rockets. Until then a plain building.</summary>
@@ -76,15 +57,15 @@ public enum Purpose : byte
     // ---- v0.1.1 (C0). Until the tracks named fill them in, each is a plain building.
     /// <summary>An ammo crate (supply W1): a small store near the front holding rounds, shells and rockets; a squad's runner refills it from a supply depot. May stand outside the border.</summary>
     Crate,
-    /// <summary>The advanced furnace (steel W2): on power, smelts iron and a little coal into steel (works.json advancedFurnace).</summary>
+    /// <summary>The advanced furnace (steel W2; v0.1.2 coal-fired, crewed by labourers): smelts iron and a little coal into steel (works.json advancedFurnace).</summary>
     AdvancedFurnace,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
 public static class Purposes
 {
-    /// <summary>Drawn along a line with the line tool: banks, trenches, the fence, pipes and pole lines.</summary>
-    public static bool IsLine(this Purpose p) => p is Purpose.Bank or Purpose.Trench or Purpose.Fence or Purpose.Pipe or Purpose.PowerPole;
+    /// <summary>Drawn along a line with the line tool: banks and trenches.</summary>
+    public static bool IsLine(this Purpose p) => p is Purpose.Bank or Purpose.Trench;
     /// <summary>Dug into the ground (cover, labour only): banks and trenches.</summary>
     public static bool IsDug(this Purpose p) => p is Purpose.Bank or Purpose.Trench;
 }
@@ -169,10 +150,8 @@ public readonly record struct KnownBugs(int Group, int Able, float X, float Z, i
 /// Build 5 (C0): Blocker: the building (Number) in the way, or -1. Outside: refused only because the place is outside our influence (place-rules W3; the edge is drawn then).</summary>
 public readonly record struct BuildGuess(bool Can, string Why, int Patch, float Seconds, bool CanPay, int Blocker = -1, bool Outside = false);
 
-public enum NewsKind : byte { Told, Good, Bad, Alarm }
-
-/// <summary>Something the player should hear of. Plain words, no names of soldiers, no jokes.</summary>
-public readonly record struct News(int Tick, NewsKind Kind, string Words, float X, float Z);
+/// <summary>v0.1.2 (C0; was News, which is gone from the game): one thing the Hive thinks, for the developer panel only (<see cref="IWar.CopyThoughts"/>). Plain words with a place.</summary>
+public readonly record struct Thought(int Tick, string Words, float X, float Z);
 
 /// <summary>The whole war at a glance. Ours, Theirs: numbers of the two headquarters. Awake: the Hive has turned to war (v0.1.1: it was "the bugs fight"; colonies may fight before it). Left: how many more squads fit into this war.
 /// GuessX, GuessZ, GuessR: the circle in which orbit saw the Hive at the landing (R 0: none). HiveFound: one of ours has seen the Hive itself.
@@ -189,32 +168,10 @@ public enum AideLinePart : byte { Main, Screen, Reserve, Support, Communication 
 /// <summary>A line the AI commander holds or makes for, from A to B. State: what it is doing there. Part (Build 5): what the line is for in its defence (Main until the commander track says).</summary>
 public readonly record struct AideLineNow(int Number, float AX, float AZ, float BX, float BZ, byte State, AideLinePart Part = AideLinePart.Main);
 
-// ---- Build 4 views. Each is answered by the track that owns it; until then the Copy calls return nothing.
-
-/// <summary>A yard: a square of the ground where belts, arms, boxes and electric machines stand on a grid. Riders: items on its belts now. Lanes: strips of belt drawn.</summary>
-public readonly record struct YardView(int Number, float X, float Z, float Half, int Things, int Riders, int Lanes);
-/// <summary>One thing on a yard's grid. Kind: its building kind (<see cref="BuildingInfo.Number"/>). Dir 0..3 as <see cref="Order.Dir"/>. Busy 0..1. Power: the share of its need it gets, 0..1.
-/// Built: 0..1 while Engineers build it (yards track: a ghost until 1). Cells are counted from the yard's north-west corner, 0..cells-1, x east and z south; X, Z: its middle in metres.</summary>
-public readonly record struct YardThing(int Yard, int Kind, int CellX, int CellZ, byte Dir, float Busy, float Power, float Built = 1, float X = 0, float Z = 0, Good Short = Good.None); // Build 5 (gaps): Short: a ghost not yet paid whose goods are short, of what (None: not waiting for goods)
-/// <summary>A strip of belt in a yard, for the painted, arrowed tiles: from cell to cell, which way it runs, how fast its surface moves (m/s), and the riders on it from First, Count of them.</summary>
-public readonly record struct LaneStrip(int Yard, int FromX, int FromZ, int ToX, int ToZ, byte Dir, float Speed, int First, int Count);
-/// <summary>One item riding a belt: where it is and what it is (<see cref="Good"/>).</summary>
-public readonly record struct Rider(float X, float Z, Good Good);
-
-/// <summary>A power pole (<see cref="Purpose.PowerPole"/>): where, size 0 small 1 medium 2 big, its grid, and how many wires leave it (<see cref="PowerLink"/>). Built: 0..1 while it rises (power track).</summary>
-public readonly record struct PowerPoleView(int Number, float X, float Z, byte Size, int Grid, int Links, float Built = 1);
-/// <summary>A wire between two poles.</summary>
-public readonly record struct PowerLink(int A, int B);
-/// <summary>A grid of linked poles: what its engines give and its machines ask for (kW), and the share everything on it runs at now (0..1).</summary>
-public readonly record struct PowerView(int Grid, float SupplyKw, float DemandKw, float Share, int Poles);
-/// <summary>A piece of the steam chain: pump, boiler, engine or pipe (building number), and how hard it works now (0..1).</summary>
-public readonly record struct SteamPiece(int Building, Purpose Does, float Busy);
+// ---- Build 4 views. Each is answered by the track that owns it; until then the Copy calls return nothing. (v0.1.2, C0: yards, belts, power and the fence are gone.)
 
 /// <summary>Where the ground trembles over a tunnel the bugs dig, as far as our side can feel it. Strength 0..1.</summary>
 public readonly record struct TremorView(float X, float Z, float Radius, float Strength);
-
-/// <summary>A post of the sonic fence: where, whether it thumps now (it has power), and the band it holds (FromX, FromZ to ToX, ToZ, BandHalf metres either side). Broken: by enemy blasts (fence track).</summary>
-public readonly record struct FenceView(int Building, float X, float Z, bool Working, float FromX, float FromZ, float ToX, float ToZ, float BandHalf, bool Broken = false);
 
 // ---- Build 5 views (C0). Each is answered by the track that owns it; until then the Copy calls return nothing.
 
@@ -223,7 +180,7 @@ public readonly record struct FenceView(int Building, float X, float Z, bool Wor
 public readonly record struct HeaveView(float X, float Z, float Size, float Direction, float Strength = 1);
 
 /// <summary>What a wreck was (C11).</summary>
-public enum WreckKind : byte { Truck, Sower, Plough, Belt, Inserter }
+public enum WreckKind : byte { Truck, Sower, Plough } // v0.1.2 (C0): Belt and Inserter went with the belts
 
 /// <summary>A wreck that stays until it is cleared (Deconstruct or workers): where, its facing, what it was, and the iron clearing it gives back. Not cover; it blocks nobody; never mended.</summary>
 public readonly record struct WreckView(int Number, float X, float Z, float Yaw, WreckKind Kind, int IronBack);
@@ -259,7 +216,7 @@ public interface IWar : ICommanded
     int CopyRoads(Span<Vector2> into);
     int CopyLinks(Span<LinkNow> into);
     /// <summary>For the developer panel only: what the Hive is about, in plain words with places, newest first. It tells what our side can't know.</summary>
-    int CopyThoughts(Span<News> into);
+    int CopyThoughts(Span<Thought> into);
     int CopyPatches(Span<PatchNow> into);
     /// <summary>The planet as it was made: headquarters, every field (the hidden ones too), the ground and its coarse overview. Null: the war is on a small proving ground.</summary>
     PlanetMap? Map => null;
@@ -270,8 +227,6 @@ public interface IWar : ICommanded
     /// <summary>Somebody has been near once; somebody of ours watches the place now. Bugs where nobody watches aren't in <see cref="ISimView.Bodies"/>.</summary>
     bool SeenAt(float x, float z); bool WatchedAt(float x, float z);
     int CopyKnownBugs(Span<KnownBugs> into);
-    /// <summary>The last things worth hearing, newest first.</summary>
-    int CopyNews(Span<News> into);
 
     BuildGuess CanBuild(in Order build);
     /// <summary>Why a group is short of ammunition, in one sentence. "": it isn't. Cut: nothing can come.</summary>
@@ -291,22 +246,8 @@ public interface IWar : ICommanded
     /// <summary>The kinds of squad kit.</summary>
     int CopyKits(Span<KitInfo> into) => 0;
 
-    // ---- Build 4 (answered by the yards, power, tunnels and fence tracks; empty until then)
-    int CopyYards(Span<YardView> into) => 0;
-    int CopyYardThings(int yard, Span<YardThing> into) => 0;
-    int CopyLanes(int yard, Span<LaneStrip> into) => 0;
-    /// <summary>The riders of a yard, as <see cref="LaneStrip.First"/> and Count index them.</summary>
-    int CopyRiders(int yard, Span<Rider> into) => 0;
-    /// <summary>The riders of a yard's belts inside a square of the ground (metres), runs outside it skipped whole: for the picture near the camera (yards track). Not indexed by strips.</summary>
-    int CopyRidersIn(int yard, float x0, float z0, float x1, float z1, Span<Rider> into) => 0;
-    int CopyPoles(Span<PowerPoleView> into) => 0;
-    int CopyPowerLinks(Span<PowerLink> into) => 0;
-    int CopyGrids(Span<PowerView> into) => 0;
-    int CopySteam(Span<SteamPiece> into) => 0;
-    /// <summary>The power grid a building is on (<see cref="PowerView.Grid"/>): a steam engine the grid it feeds, a powered building the one it draws from; -1 none (power track).</summary>
-    int GridOf(int building) => -1;
+    // ---- Build 4 (answered by the tunnels track)
     int CopyTremors(Span<TremorView> into) => 0;
-    int CopyFence(Span<FenceView> into) => 0;
     /// <summary>The research queue: make numbers (<see cref="MakeInfo.Number"/>) in order, the first being researched.</summary>
     int CopyResearch(Span<int> into) => 0;
     /// <summary>What knowing this research (a make number) opens, in words ("": nothing named). For the research tree's card; asked by the panel, not each tick.</summary>
@@ -320,7 +261,7 @@ public interface IWar : ICommanded
     /// <summary>Item 14 (fog W2; liquid-look W3 reads it): the squares of <see cref="WatchedSquare"/> metres watched now (1) or not (0), <see cref="WatchedSide"/> to a row, rows from the lowest z.
     /// Live liquid flow shows only where watched; stains and pools only where <see cref="Seen"/>. Version: grows each time it is worked out again (twice a second).</summary>
     ReadOnlySpan<byte> Watched => default; int WatchedSide => 0; float WatchedSquare => 64; int WatchedVersion => 0;
-    /// <summary>C11: the wrecks of vehicles (and later belts and inserters) that wait to be cleared (War/BattleSim.War.Wrecks.cs).</summary>
+    /// <summary>C11: the wrecks of vehicles that wait to be cleared (War/BattleSim.War.Wrecks.cs).</summary>
     int CopyWrecks(Span<WreckView> into) => 0;
     /// <summary>Item 19 (place-rules W3): whether a building of ours may stand at x, z by our influence. Until then: everywhere.</summary>
     bool InInfluence(float x, float z) => true;
@@ -335,10 +276,8 @@ public interface IWar : ICommanded
     int CopyInfluence(Span<(float X, float Z, float R)> into) => 0;
     /// <summary>Item 11: what a Deconstruct drag from x, z to toX, toZ would do now (where it starts decides), and where each thing it marks stands (as many as fit).</summary>
     DeconstructGuess GuessDeconstruct(float x, float z, float toX, float toZ, Span<Vector2> at) => default;
-    /// <summary>Item 11: everything of ours marked for Deconstruct (buildings, belts, inserters, poles, wrecks): X, Z and a size in metres, for the red marks.</summary>
+    /// <summary>Item 11: everything of ours marked for Deconstruct (buildings, bug holes, wrecks): X, Z and a size in metres, for the red marks.</summary>
     int CopyDoomed(Span<Vector3> into) => 0;
-    /// <summary>Item 34 (the hammer): a ghost of a belt or inserter waits at x, z (a broken one too): Engineers can build it there.</summary>
-    bool GhostHere(float x, float z) => false;
 }
 
 /// <summary>Build 5 (item 11): what a Deconstruct drag would do. Count: how many things; What: what they are, as a player reads it ("belts", "things", a building's name);

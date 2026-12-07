@@ -43,7 +43,6 @@ public sealed partial class BattleSim
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, Plough = true, CrateAt = 0, AimYaw = from.Yaw, AimPitch = float.NaN };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };
         for (var i = q.First; i < q.First + q.Count; i++) { ref var c = ref _b[i]; c.Grenades = 0; c.Yaw = c.AimYaw = from.Yaw; } // they get on in the next half second (Plough)
-        Tell(NewsKind.Good, "Construction Vehicle ready", x, z);
     }
 
     private BattleData.MakeData? MakeOf(Made made) { foreach (var m in _d.Makes) if (m.Made == made) return m; return null; }

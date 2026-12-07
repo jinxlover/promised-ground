@@ -96,7 +96,6 @@ public sealed partial class Commands
             if (b.Built < 1) { _want = Want.Mend; _wantHouse = b.Number; _wantAt = q; _wantWords = "Build this"; return true; }
             if (b.HealthFull > 0 && b.Health < b.HealthFull * 0.98f) { _want = Want.Mend; _wantHouse = b.Number; _wantAt = q; _wantWords = "Mend this"; return true; }
         }
-        if (InHand(GroupKind.Engineers) && c.War is { } w && w.GhostHere(q.X, q.Y)) { _want = Want.Mend; _wantHouse = -1; _wantAt = q; _wantWords = "Build this"; return true; }
         return false;
     }
 

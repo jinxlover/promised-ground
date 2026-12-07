@@ -42,7 +42,7 @@ public sealed partial class BattleSim
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, GunTank = true, CrateAt = _tick, Shells = g.Shells, StillSince = _tick, TurnTo = s.Yaw, LastX = float.NaN, LastZ = float.NaN };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; m.Grenades = 0; m.Yaw = m.AimYaw = s.Yaw; } // they get on in the next half second (GunTank)
-        Tell(NewsKind.Good, "Howitzer tank ready", x, z); float rx = s.RallyX - x, rz = s.RallyZ - z; if (s.RallyOn >= 0 || rx * rx + rz * rz > 20 * 20) Muster(q, s);
+        float rx = s.RallyX - x, rz = s.RallyZ - z; if (s.RallyOn >= 0 || rx * rx + rz * rz > 20 * 20) Muster(q, s);
     }
 
     /// <summary>Twice a second, one thread (from <see cref="StepRides"/>): the crew get on, it fetches shells, drives where its squad is told, stops to fire, and chooses a target by itself.</summary>

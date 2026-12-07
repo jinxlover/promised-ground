@@ -5,7 +5,7 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 /// <summary>
-/// The minimap in the corner, and the whole map on L: the land, water, ore that was found, what is ours, the lines of supply and how they stand, bugs where they were last seen, fights and alarms.
+/// The minimap in the corner, and the whole map on L: the land, water, ore that was found, what is ours, the lines of supply and how they stand, bugs where they were last seen, and fights. v0.1.2 (C0): no alarm rings (no alarms at all).
 /// Left click looks there, right click sends who is chosen there. North is up, always. What nobody has seen is dark.
 /// </summary>
 public sealed class WarMap : IPlayPart
@@ -77,7 +77,7 @@ public sealed class WarMap : IPlayPart
 
     private static Vector4 Ink(LineState s) => s switch { LineState.Moving => Green with { X = 0.45f, Y = 0.75f }, LineState.Waiting => Amber, LineState.Cut => Red, _ => Dim };
 
-    /// <summary>Everything on it, in this order: ore, lines, buildings, bugs, our people, fights, alarms, what one sees now.</summary>
+    /// <summary>Everything on it, in this order: ore, lines, buildings, bugs, our people, fights, what one sees now.</summary>
     private void Things(PlayContext c, IUi ui, IWar war, WarSight s, bool big)
     {
         var k = big ? 1.6f : 1f; var chosen = c.Chosen;
@@ -118,11 +118,6 @@ public sealed class WarMap : IPlayPart
             if (g.Side != Side.Humans || g.Able == 0) continue; var q = OnWindow(new(g.X, g.Z)); if (!Inside(q, 4)) continue; var mine = chosen.Contains(g.Number); if (mine && Vector2.Distance(new(g.X, g.Z), new(g.ToX, g.ToZ)) > 20) Stroke(ui, q, OnWindow(new(g.ToX, g.ToZ)), Bone with { W = 0.7f }, 1.2f); var r = 1.9f * k; ui.Box(q - new Vector2(r + 1), new Vector2(2 * r + 2), new Vector4(0, 0, 0, 0.85f), 0); ui.Box(q - new Vector2(r), new Vector2(2 * r), mine ? Bone : g.Kind == GroupKind.Engineers ? Amber : Blue with { X = 0.25f, Y = 0.55f, Z = 0.9f }, 0);
         }
         foreach (ref readonly var f in s.Fights) { if (f.Heat < 8) continue; var q = OnWindow(new(f.X, f.Z)); if (!Inside(q, 8)) continue; var r = (5 + 2 * MathF.Sin(_now * 6)) * k; for (var i = 0; i < 4; i++) { var t = i * MathF.PI / 4; var d = new Vector2(MathF.Cos(t), MathF.Sin(t)) * r; ui.Line2(q - d, q + d, Amber, 1.6f); } }
-        // An alarm: a ring that falls in on the place, for some seconds, so that the eye finds it in the corner.
-        foreach (ref readonly var n in s.News)
-        {
-            if (n.X == 0 && n.Z == 0 || n.Kind is not (NewsKind.Alarm or NewsKind.Bad)) continue; var age = (war.Tick - n.Tick) / (float)ISimView.TicksPerSecond; if (age is < 0 or > 14) continue; var q = OnWindow(new(n.X, n.Z)); var r = 6 + 26 * (1 - age * 0.7f % 1); if (Inside(q, 4)) Circle(ui, q, r * k, (n.Kind == NewsKind.Alarm ? Red : Amber) with { W = Math.Clamp(14 - age, 0, 1) }, 2.4f);
-        }
         if (_now - _sentAt < 1) { var q = OnWindow(_sent); Circle(ui, q, (3 + 10 * (_now - _sentAt)) * k, Bone with { W = 1 - (_now - _sentAt) }, 2); }
         c.Corners(_corners, (float)s.Half * 4); { var (at, size) = (_at, _size); var h = (float)s.Half; var lo = Vector2.Max(at, OnWindow(new(-h))); var hi = Vector2.Min(at + size, OnWindow(new(h))); var ends = _ends; for (var i = 0; i < 4; i++) ends[i] = OnWindow(_corners[i]); (_at, _size) = (lo, hi - lo); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], new Vector4(0, 0, 0, 0.8f), big ? 4.2f : 3.6f); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], ViewInk, big ? 2.2f : 1.8f); (_at, _size) = (at, size); } // v0.1.1b (tutorial-run note 2): what the camera sees, bright white on a dark edge
         if (c.Camera.ViewWidthMetres / _scale < 14) { var q = OnWindow(c.At); if (Inside(q, 0)) Brackets(ui, q, 8 * k); } // too small to read: four white corners round it

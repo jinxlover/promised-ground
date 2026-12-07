@@ -1,26 +1,8 @@
 {
-  "_": "The factory and power, like Factorio's (Build 4, Q-factory.md 4 and EXEC4.md section 0). Item i on a belt is war goods i. Cells are 1.5 m. kW of power; seconds; prices in iron and copper. First guesses; balance is the owner's. Every number needs a line in settings.json",
+  "_": "Smelting (Build 4; v0.1.2: belts, inserters, yards and power are gone). Seconds; prices in iron and copper. First guesses; balance is the owner's. Every number needs a line in settings.json",
   "works": {
-    "handFurnace":     { "_": "Smelting only: the furnace itself (size, price, workers, build time) is war.json hand_furnace", "ore": 5, "coal": 1, "makes": 5, "seconds": 16 },
-    "electricMine":    { "_": "Power only: its size, price, rate a minute, room and build time are war.json electric_mine", "kw": 90 },
-    "electricFurnace": { "_": "Power and smelting: its size, price, room and build time are war.json electric_furnace", "kw": 180, "ore": 5, "makes": 5, "seconds": 8 },
-    "advancedFurnace": { "_": "v0.1.1: steel by power. ore: iron in each time; coal; makes: steel out. Its size, price, room and build time are war.json advanced_furnace", "kw": 360, "ore": 5, "coal": 1, "makes": 1, "seconds": 16 },
-    "belt":            { "_": "Power a tile (by run) and speed in tiles a second; 4 items a lane on a tile (Factorio's). Price and build time a tile are war.json belt", "kw": 0.5, "speed": 1 },
-    "arm":             { "_": "Power and the steps of a swing (out and back; 20 a second). Price and build time are war.json arm", "kw": 4, "swing": 24 },
-    "yards": { "_": "Cells across (1.5 m each, as the factory's tiles): 512 is 768 m", "cells": 512, "most": 8 },
-    "limits": { "beltTiles": 20000, "arms": 2000 },
-    "bugs": { "_": "What bugs and blasts do to the factory: how far from its burrow a bug goes for a belt or a wreck (m), seconds to lift from a belt, seconds to pull a wreck apart, and how far a blast breaks belts and arms (a share of the radius where it tears things apart), and most Porters at one loaded belt", "reach": 1500, "lift": 0.5, "pull": 6, "break": 1, "porters": 2 },
-    "coalKj": 4000, "farLod": 150, "idleLeave": 180, "startIronOre": 40, "mateShare": 0.25
-  },
-  "power": {
-    "_": "Like Factorio's. Poles' wire reach and supply square (whole side) in metres; their prices and build seconds are their war.json rows (small_pole, medium_pole, big_pole), as are the pump's, pipe's, boiler's and engine's. Water and steam are units a second. A boiler turns water to steam with heat (kW) from coal (works.coalKj a piece); an engine turns steam into kW for the grid of a pole whose supply square touches it",
-    "smallPole":  { "wire": 11.25, "supply": 7.5 },
-    "mediumPole": { "wire": 13.5,  "supply": 10.5 },
-    "bigPole":    { "wire": 45,    "supply": 6 },
-    "poles": 2000, "wiresAPole": 5,
-    "offshorePump": { "water": 1200 },
-    "boiler": { "kw": 1800, "steam": 60 },
-    "steamEngine": { "kw": 900, "steam": 30 },
-    "joins": 3
+    "handFurnace":     { "_": "Smelting only: the furnace itself (size, price, labourers, build time) is war.json hand_furnace", "ore": 5, "coal": 1, "makes": 5, "seconds": 16 },
+    "advancedFurnace": { "_": "Steel, coal-fired and crewed by labourers (v0.1.2). ore: iron in each time; coal; makes: steel out. Its size, price, crew and build time are war.json advanced_furnace", "ore": 5, "coal": 1, "makes": 1, "seconds": 16 },
+    "coalKj": 4000, "idleLeave": 180, "startIronOre": 40, "mateShare": 0.25
   }
 }

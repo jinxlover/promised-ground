@@ -53,7 +53,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The first time a lesson shows, the player hears of it (once).</summary>
-    private void Used(Lesson l, string words, float x, float z) { var bit = 1UL << (int)l; if ((_hive.Used & bit) != 0) return; _hive.Used |= bit; Tell(NewsKind.Bad, words, x, z); }
+    private void Used(Lesson l, string words, float x, float z) { var bit = 1UL << (int)l; if ((_hive.Used & bit) != 0) return; _hive.Used |= bit; Lost(); }
 
     /// <summary>The F12 cheat "Teach the hive": the lesson, and those it needs first, are known at once.</summary>
     private string Teach(int what)
@@ -133,7 +133,7 @@ public sealed partial class BattleSim
     private void Taken(ref Body v)
     {
         _hive.HumansHome++; if (v.Act == Act.Dead) return;
-        v.Act = Act.Dead; v.ActTime = 0; v.Hp = 0; v.Asleep = v.Down = v.Stable = false; v.Bleed = 0; v.Carrier = -1; Tally.MenLost++; Lost("One of ours asleep from gas was carried off by the bugs");
+        v.Act = Act.Dead; v.ActTime = 0; v.Hp = 0; v.Asleep = v.Down = v.Stable = false; v.Bleed = 0; v.Carrier = -1; Tally.MenLost++; Lost();
     }
 
     // ---- Soak waves: the nests with the fewest Flame and Glue bugs go first, about hive.soakShare of the attack; the main body waits at its gathering point.

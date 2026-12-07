@@ -15,7 +15,7 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     private const string OxReady = "Ready", OxLoading = "Loading", OxNoShells = "No shells", OxNoCrew = "Nobody left to fire it",
-        OxBailed = "Battle tank crew got out", OxFiring = "Firing", OxDriving = "Driving", OxAttacking = "Attacking", OxHolding = "Holding", OxFetching = "Fetching shells", OxTooNear = "Too near to hit";
+        OxFiring = "Firing", OxDriving = "Driving", OxAttacking = "Attacking", OxHolding = "Holding", OxFetching = "Fetching shells", OxTooNear = "Too near to hit";
     [Save.Made("words made from numbers when asked")] private string _oxWhy = ""; [Save.Made("words made from numbers when asked")] private int _oxWhyOf = -1;
 
     private int OxCount() { var n = 0; foreach (var r in _w!.Rides) if (r.BattleTank && r.Lift != Lift.None) n++; return n; }
@@ -40,7 +40,7 @@ public sealed partial class BattleSim
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, BattleTank = true, CrateAt = _tick, Shells = o.Shells, TurnTo = s.Yaw, Target = -1 };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; m.Grenades = 0; m.Yaw = m.AimYaw = s.Yaw; } // they get on in the next half second (Ox)
-        Tell(NewsKind.Good, "Battle tank ready", x, z); float rx = s.RallyX - x, rz = s.RallyZ - z; if (s.RallyOn >= 0 || rx * rx + rz * rz > 20 * 20) Muster(q, s);
+        float rx = s.RallyX - x, rz = s.RallyZ - z; if (s.RallyOn >= 0 || rx * rx + rz * rz > 20 * 20) Muster(q, s);
     }
 
     /// <summary>Twice a second, one thread (from <see cref="StepRides"/>): the crew get on, it takes shells and rounds at a store, picks what its gun shoots at, and drives where its squad is
@@ -171,6 +171,6 @@ public sealed partial class BattleSim
     private void OxBailOut(int truck, Squad q)
     {
         ref var b = ref _b[truck]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) Down(i, b.X, b.Z, b.Yaw);
-        if (q.Able > 0) { q.Trade = Trade.Soldiers; q.Order = Order.Hold; q.Since = _tick; Tell(NewsKind.Bad, OxBailed, b.X, b.Z); }
+        if (q.Able > 0) { q.Trade = Trade.Soldiers; q.Order = Order.Hold; q.Since = _tick; Lost(); }
     }
 }

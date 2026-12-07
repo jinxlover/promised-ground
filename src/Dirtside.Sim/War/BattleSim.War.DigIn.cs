@@ -26,7 +26,6 @@ public sealed partial class BattleSim
     /// were laid; the tick they were all done (-1: not yet).</summary>
     private int[] _foxN = [], _foxS = [], _foxMen = [], _foxDone = []; private float[] _foxMidX = [], _foxMidZ = [];
     /// <summary>The news that the war has its most foxholes was given (until there is room again).</summary>
-    private bool _foxFull;
     [Save.Made("found from the numbers when first asked")] private int _trenchKind = -2;
 
     private int TrenchKind() => _trenchKind == -2 ? _trenchKind = BuildingKind("trench_line") : _trenchKind;
@@ -81,8 +80,8 @@ public sealed partial class BattleSim
             if (!Settled(q, out var able, out var covered)) continue;
             var open = covered * 2 < able && TrenchNear(q.X, q.Z, MathF.Max(1, _d.SelfCare.Reach), default, out _, out _) < 0; // a trench this near: self-care steps into it instead
             if (!open && !Beside(q)) continue; // v0.1.1b (note 33): men left beside a full trench or foxhole dig it longer
-            if (count < 0) count = CountFox(); if (count >= di.Most) { if (!_foxFull) { _foxFull = true; Tell(NewsKind.Told, $"No more foxholes: {di.Most} at most", q.X, q.Z); } continue; }
-            _foxFull = false; count += open ? LayHoles(q, g, di.Most - count, default) : Lengthen(q, g, di.Most - count);
+            if (count < 0) count = CountFox(); if (count >= di.Most) continue;
+            count += open ? LayHoles(q, g, di.Most - count, default) : Lengthen(q, g, di.Most - count);
         }
     }
 

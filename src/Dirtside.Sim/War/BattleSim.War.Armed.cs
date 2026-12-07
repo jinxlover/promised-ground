@@ -60,7 +60,7 @@ public sealed partial class BattleSim
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, Armed = true, CrateAt = _tick, StillSince = _tick, RocketsLeft = Math.Max(0, a.Rockets), AimYaw = 0, AimPitch = a.FireLeast, LastX = float.NaN, LastZ = float.NaN };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; m.Grenades = 0; m.Yaw = m.AimYaw = s.Yaw; } // they get on in the next half second (Armed): the truck isn't in this tick's table yet
-        Tell(NewsKind.Good, "Sower ready", x, z); float rx = s.RallyX - x, rz = s.RallyZ - z; if (s.RallyOn >= 0 || rx * rx + rz * rz > 20 * 20) Muster(q, s); // the works' meeting point, as the ship's (BattleSim.War.Build.cs)
+        float rx = s.RallyX - x, rz = s.RallyZ - z; if (s.RallyOn >= 0 || rx * rx + rz * rz > 20 * 20) Muster(q, s); // the works' meeting point, as the ship's (BattleSim.War.Build.cs)
     }
 
     /// <summary>Twice a second, one thread (from <see cref="StepRides"/>): the crew get on; it drives where its squad is told, turns to face a fire mission's target, scoots after a salvo,

@@ -160,7 +160,6 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         // v0.1.1 (bugwire W4): the vents' glow pieces; the kept shadows are redrawn only when they change (they come and go with the night and the works).
         var glowHash = _glowItems.Count; foreach (var g in _glowItems) { Add(_glow, g); glowHash = glowHash * 31 + (int)(g.Place.X * 8) * 7 + (int)(g.Place.Z * 8) + (int)(g.Light.X * 64) * 3; }
         if (glowHash != _glowHash) { _glowHash = glowHash; _glow.StillChanged = true; }
-        if (_war is not null) LinePieces(c);
         foreach (var (k, item) in _extras) Add(k, item);
         if (_extrasChanged) { if (_scaffold is not null) _scaffold.StillChanged = true; if (_rubble is not null) _rubble.StillChanged = true; _extrasChanged = false; }
         foreach (var k in _kinds) { _pass.Set(k.Index, k.Items.AsSpan(0, k.Count), k.StillChanged); k.StillChanged = false; }
@@ -199,13 +198,12 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     /// <summary>Ours ordered and not yet built (or waiting for goods): their boxes or models, and lines' stretches not yet dug. Where our base is, for the spoil.</summary>
     private void Queue(LiveContext c)
     {
-        _queuedAt = c.Sim.Tick; _queued.Clear(); _queuedModels.Clear(); _spareUsed = 0; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) _lineLook = new LineDraw.LineLook(data.Plough.Spoil is { Length: >= 3 } sp ? sp[0] : 2.4f, data.Plough.Spoil is { Length: >= 3 } sp2 ? sp2[1] : 1.2f, data.Plough.Spoil is { Length: >= 3 } sp3 ? sp3[2] : 0.45f, data.Fence.PoleEvery);
+        _queuedAt = c.Sim.Tick; _queued.Clear(); _queuedModels.Clear(); _spareUsed = 0; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) _lineLook = new LineDraw.LineLook(data.Plough.Spoil is { Length: >= 3 } sp ? sp[0] : 2.4f, data.Plough.Spoil is { Length: >= 3 } sp2 ? sp2[1] : 1.2f, data.Plough.Spoil is { Length: >= 3 } sp3 ? sp3[2] : 0.45f);
         for (var i = 0; i < _count; i++)
         {
             ref var v = ref _view[i]; if (v.Kind >= _infoOf.Length || _infoOf[v.Kind] is not { } k || v.Side != Side.Humans) continue;
             if (k.Does == Purpose.Headquarters) { GhostHand.Base = new Vector2((float)v.X, (float)v.Z); continue; }
             if (!Ghosted(v, k)) continue; var seed = _held[i].Seed;
-            if (k.Does == Purpose.PowerPole) { var pole = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2((float)v.X, (float)v.Z), new Vector2((float)v.X, (float)v.Z), GhostHand.Base, _ground, _lineLook, pole); _queued.Add((pole, v.Id, v.Built, seed, v.Waiting)); continue; }
             if (WarYard.DrawsBoxes(k)) { var lot = Spare(); _shaper.Shape(c.Sim, Whole(v.Id, v.Kind, v.X, v.Z, v.Yaw), k, lot, Radius(c, v.Kind)); _queued.Add((lot, v.Id, v.Built, seed, v.Waiting)); }
             if (v.Kind < _ofSim.Count && _ofSim[v.Kind] is { Model: not null }) _queuedModels.Add((v.Id, v.Kind, (float)v.X, (float)v.Z, v.Yaw, v.Built, seed, v.Waiting));
         }
@@ -215,7 +213,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         {
             ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans || (uint)b.Kind >= (uint)_buildings.Length) continue; var k = _buildings[b.Kind]; if (!k.Does.IsLine()) continue;
             var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var stretches = Dirtside.Sim.Battle.LineStretches.Count(b.Long, step, least);
-            if (k.Does == Purpose.Fence || stretches <= 0) { var lot = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, a, a + dir * b.Long, GhostHand.Base, _ground, _lineLook, lot); _queued.Add((lot, b.Number, 0, 0, b.Waiting)); continue; }
+            if (stretches <= 0) { var lot = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, a, a + dir * b.Long, GhostHand.Base, _ground, _lineLook, lot); _queued.Add((lot, b.Number, 0, 0, b.Waiting)); continue; }
             for (var s = 0; s < stretches && s < 64; s++)
             {
                 if ((b.Dug >> s & 1) != 0) continue; var (s0, s1) = Dirtside.Sim.Battle.LineStretches.Span(b.Long, step, least, s); var lot = Spare();
@@ -223,10 +221,10 @@ public sealed class PlacesPart : ILivePart, IFrameLights
             }
         }
     }
-    /// <summary>v0.1.1 (bugwire): whether an ordered place gets a ghost. Ours only, and only while not begun or waiting for goods; not fallen; not a line (poles aside); not the headquarters.
+    /// <summary>v0.1.1 (bugwire): whether an ordered place gets a ghost. Ours only, and only while not begun or waiting for goods; not fallen; not a line; not the headquarters.
     /// Bug works never: nobody orders them, they grow (the place pass draws them from the frame up).</summary>
     public static bool Ghosted(in PlaceView v, in BuildingInfo k) =>
-        v.Side == Side.Humans && k.Side != Side.Bugs && k.Does != Purpose.Headquarters && !(v.Built >= 1 && !v.Waiting) && !(v.Health <= 0.001f && v.Built >= 1) && (!k.Does.IsLine() || k.Does == Purpose.PowerPole);
+        v.Side == Side.Humans && k.Side != Side.Bugs && k.Does != Purpose.Headquarters && !(v.Built >= 1 && !v.Waiting) && !(v.Health <= 0.001f && v.Built >= 1) && !k.Does.IsLine();
     private BoxLot Spare() { if (_spareUsed == _spare.Count) _spare.Add(new BoxLot()); return _spare[_spareUsed++]; }
 
     private PlaceInstance _kindItem; private int _roofs;
@@ -250,47 +248,6 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     {
         var look = PlaceFiles.Ruin(v.RuinAge, true, fm.Max.Y); if (look.Gone) return; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y - look.Sink, (float)(v.Z - c.OriginZ));
         Add(shut, fm.Grown ? GrownLook.Standing(at, v.Yaw, 1, 1, h.Seed, size, 0) : new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, 1, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0) });
-    }
-
-    // ---- Build 5 (buildings-wire W4, item 8): the line pieces that have models of their own: poles (small, medium, big), pipe lengths along a pipe, a post at each fence post.
-    // Worked out each half second of the rules (as PowerDraw and FenceDraw do), into arrays kept from run to run; added to the batch every frame.
-    private readonly List<(KindDraw Kind, PlaceInstance Item)> _pieces = []; private long _piecesAt = -100; private readonly PowerPoleView[] _poles = new PowerPoleView[2000]; private readonly FenceView[] _posts = new FenceView[2048];
-    private readonly Dictionary<int, float> _ageOf = new(256); private KindDraw?[]? _poleOf; private KindDraw? _pipe, _pipeRuin, _post, _postRuin; private float _pipeLength = 1; private int _piecesHash; private readonly List<KindDraw> _wasKinds = new(8);
-
-    private void LinePieces(LiveContext c)
-    {
-        if (_poleOf is null) { _poleOf = [Own("small_pole"), Own("medium_pole"), Own("big_pole")]; _pipe = Own("pipe"); _pipeRuin = Own("pipe_ruin"); _post = Own("sonic_fence"); _postRuin = Own("sonic_fence_ruin"); if (_pipe?.Model is { } pm) _pipeLength = MathF.Max(0.3f, pm.Max.Z - pm.Min.Z); }
-        var tick = c.Sim.Tick; if (tick - _piecesAt >= 10 || tick < _piecesAt)
-        {
-            _piecesAt = tick; var before = _pieces.Count; var was = _piecesHash; _wasKinds.Clear(); foreach (var (k, _) in _pieces) if (!_wasKinds.Contains(k)) _wasKinds.Add(k); _pieces.Clear(); var war = _war!;
-            var n = war.CopyPoles(_poles); for (var i = 0; i < n; i++) { ref var p = ref _poles[i]; if (_poleOf[Math.Min(2, (int)p.Size)] is { } k && p.Built > 0) Piece(c, k, p.X, p.Z, 0, p.Built, 1, 0, p.Number); }
-            _ageOf.Clear(); for (var i = 0; i < _count; i++) if (_view[i].Health <= 0.001f && _view[i].Built >= 1) _ageOf[_view[i].Id] = _view[i].RuinAge; // every ruin still in the picture; a faded one has left it (review: it was drawn again as fresh)
-            var b = war.CopyBuildings(_all);
-            if (_pipe is not null) for (var i = 0; i < b; i++)
-            {
-                ref var x = ref _all[i]; if (x.Long <= 0 || (uint)x.Kind >= (uint)_buildings.Length || _buildings[x.Kind].Does != Purpose.Pipe || x.Side != Side.Humans) continue;
-                if (x.Ruin && !_ageOf.ContainsKey(x.Number)) continue; var look = x.Ruin ? PlaceFiles.Ruin(_ageOf.GetValueOrDefault(x.Number), _pipeRuin is not null, (_pipeRuin ?? _pipe).Model!.Max.Y) : default; if (look.Gone) continue;
-                var dir = new Vector2(MathF.Sin(x.Yaw), MathF.Cos(x.Yaw)); var a = new Vector2(x.X, x.Z) - dir * (x.Long / 2); var pieces = Math.Clamp((int)MathF.Ceiling(x.Long / _pipeLength), 1, 400); var step = x.Long / pieces;
-                for (var q = 0; q < pieces; q++)
-                {
-                    if (!x.Ruin && (q + 0.5f) / pieces > x.Built) continue; var mid = a + dir * (step * (q + 0.5f)); // the part still to be laid: PowerDraw's pale stub and the ghost
-                    if (x.Ruin) Piece(c, _pipeRuin ?? _pipe, mid.X, mid.Y, x.Yaw, 1, look.Health, look.Sink, x.Number * 64 + q); else Piece(c, _pipe, mid.X, mid.Y, x.Yaw, 1, 1, 0, x.Number * 64 + q);
-                }
-            }
-            if (_post is not null) { _standsOf = int.MinValue; var f = war.CopyFence(_posts); for (var i = 0; i < f; i++) { ref var p = ref _posts[i]; if (!FenceStands(p.Building, b)) continue; var yaw = MathF.Atan2(p.ToX - p.FromX, p.ToZ - p.FromZ); if (p.Broken) Piece(c, _postRuin ?? _post, p.X, p.Z, yaw, 1, _postRuin is null ? 0 : 0.5f, 0, p.Building * 97 + i); else Piece(c, _post, p.X, p.Z, yaw, 1, 1, 0, p.Building * 97 + i, p.Working ? 1 : 0); } }
-            var hash = _pieces.Count; foreach (var (_, it) in _pieces) hash = hash * 31 + (int)(it.Place.X * 8) * 7 + (int)(it.Place.Z * 8) + (int)(it.Place.Y * 16) * 3 + (int)(it.State.X * 32) + (int)(it.State.Y * 64) * 5 + (int)it.State.Z;
-            _piecesHash = hash; if (hash != was || _pieces.Count != before) { foreach (var (k, _) in _pieces) k.StillChanged = true; foreach (var k in _wasKinds) k.StillChanged = true; } // unchanged: the shadows keep what they drew
-        }
-        foreach (var (k, item) in _pieces) Add(k, item with { Place = item.Place - new Vector4((float)c.OriginX, 0, (float)c.OriginZ, 0) });
-    }
-    /// <summary>A fence's posts are models once the whole fence is finished; while it is built FenceDraw shows its stubs post by post.</summary>
-    private bool FenceStands(int number, int n) { if (number == _standsOf) return _fenceUp; _standsOf = number; for (var i = 0; i < n; i++) if (_all[i].Number == number) return _fenceUp = _all[i].Built >= 1 && !_all[i].Ruin; return _fenceUp = false; }
-    private int _standsOf = int.MinValue; private bool _fenceUp; // a fence's posts come together: asked once a fence, not once a post
-    /// <summary>One piece in world metres (the origin is taken off as it is drawn, so a moved origin needs no rebuild).</summary>
-    private void Piece(LiveContext c, KindDraw k, double x, double z, float yaw, float built, float health, float sink, int id, float busy = 0)
-    {
-        var seed = ((uint)id * 2654435761u >> 8) / 16777216f; var y = c.Sim.Ground(x, z) - sink;
-        _pieces.Add((k, new PlaceInstance { Place = new Vector4((float)x, y, (float)z, yaw), State = new Vector4(built, health, busy, 0), Move = new Vector4(0, 0, seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(busy, busy, 1, 0) }));
     }
 
     private static void Add(KindDraw k, in PlaceInstance item) { if (k.Count == k.Items.Length) Array.Resize(ref k.Items, k.Count * 2); k.Items[k.Count++] = item; }

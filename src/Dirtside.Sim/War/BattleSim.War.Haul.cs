@@ -24,8 +24,8 @@ internal sealed class Haulage : ILoaded
 {
     public const int MostLines = 1024, MostCuts = 64, MostJobs = 2048; public const byte NoTruck = 1, Empty = 2;
     public Haul[] Trucks = []; public int[] WorksAt = [], WorksSlot = [];
-    /// <summary>Build 4, by worker: seconds he has stood with nothing to do; after works.idleLeave he walks back to the ship and is gone. WentHome: those gone since the news last said so.</summary>
-    public float[] Idle = []; public int WentHome; public readonly SupplyLine[] Lines = new SupplyLine[MostLines]; public int LinesN; public readonly LineCut[] Cuts = new LineCut[MostCuts];
+    /// <summary>Build 4, by worker: seconds he has stood with nothing to do; after works.idleLeave he walks back to the ship and is gone.</summary>
+    public float[] Idle = []; public readonly SupplyLine[] Lines = new SupplyLine[MostLines]; public int LinesN; public readonly LineCut[] Cuts = new LineCut[MostCuts];
     /// <summary>By building place: seconds of work since its ground was last burnt, and how often it was.</summary>
     public readonly float[] Burnt = new float[WarState.Most]; public readonly int[] Scorched = new int[WarState.Most];
     /// <summary>v0.1.1 (A2), by worker: what he carries by hand. By squad: its runner's trip to fill its ammo crate, or a gun crew's trip for shells.</summary>
@@ -72,7 +72,7 @@ public sealed partial class BattleSim
         var w = _w!; var h = _haul; for (var t = 0; t < TruckSlots; t++)
         {
             ref var u = ref h.Trucks[t]; if (u.Stage == 0) continue; var i = FirstTruck + t; ref var b = ref _b[i];
-            if (!b.Able) { Cut(u.From, u.To, b.X, b.Z); Drop(t); Tell(NewsKind.Bad, "A truck was lost", b.X, b.Z); continue; }
+            if (!b.Able) { Cut(u.From, u.To, b.X, b.Z); Drop(t); Lost(); continue; }
             if (w.Rides[t].Lift != Lift.None) { Drop(t); continue; } // taken for a squad
             var from = Store(u.From, u.FromSlot); var to = Store(u.To, u.ToSlot); if (to is null || u.Stage == 1 && from is null) { Drop(t); continue; }
             if (u.Stage is 2 or 4) { if (_tick < u.Until) continue; if (u.Stage == 4) { u.Stage = 0; _task[i] = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; continue; } u.Stage = 3; Head(t, to); continue; }
@@ -147,7 +147,7 @@ public sealed partial class BattleSim
 
     // ---- Workers: once a second, one thread. Mines, farms and works that need people get the nearest free ones; those who arrived are their crew.
 
-    private static bool Crewed(Purpose p) => p is Purpose.Mine or Purpose.Farm or Purpose.Works or Purpose.HandFurnace;
+    private static bool Crewed(Purpose p) => p is Purpose.Mine or Purpose.Farm or Purpose.Works or Purpose.HandFurnace or Purpose.AdvancedFurnace; // v0.1.2 (C0): the advanced furnace is crewed by labourers
 
     private void Workers()
     {
@@ -189,21 +189,20 @@ public sealed partial class BattleSim
 
     private void GoingHome()
     {
-        var w = _w!; var h = _haul; var ship = w.Ship; if (ship.Ruin || h.Idle.Length != h.WorksAt.Length) return; var waits = CrewWaits(); var wait = MathF.Max(0, _d.Works.IdleLeave); var near = HomeNear(); var leaving = false;
+        var w = _w!; var h = _haul; var ship = w.Ship; if (ship.Ruin || h.Idle.Length != h.WorksAt.Length) return; var waits = CrewWaits(); var wait = MathF.Max(0, _d.Works.IdleLeave); var near = HomeNear();
         for (var u = 0; u < h.WorksAt.Length; u++)
         {
             var i = FirstWorker + u; ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Role != Role.Hand || h.WorksAt[u] >= 0 || HandCarries(u)) { h.Idle[u] = 0; continue; } // v0.1.1 (A2): a carrier never goes home
             if (t.Duty == Duty.Leave)
             {
                 if (waits) { h.Idle[u] = 0; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; continue; } // an outline came: he stays where he is
-                float dx = ship.X - b.X, dz = ship.Z - b.Z; if (dx * dx + dz * dz > near * near) { leaving = true; continue; }
-                b.Act = Act.Dead; b.Hp = 0; TakeOff(i); h.Idle[u] = 0; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; h.WentHome++; WentIntoShip(); continue; /* Build 5: he waits in the ship for a crew (Crews.cs) */ // gone into the ship: the slot is free for a new worker
+                float dx = ship.X - b.X, dz = ship.Z - b.Z; if (dx * dx + dz * dz > near * near) continue;
+                b.Act = Act.Dead; b.Hp = 0; TakeOff(i); h.Idle[u] = 0; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; WentIntoShip(); continue; /* Build 5: he waits in the ship for a crew (Crews.cs) */ // gone into the ship: the slot is free for a new worker
             }
             if (t.Duty is not (Duty.Hold or Duty.Rest) || b.Act != Act.Idle || b.Load != 0) { h.Idle[u] = 0; continue; } // busy at something else (walking, digging)
             if (waits) continue; h.Idle[u] += 1; if (h.Idle[u] < wait) continue;
-            float ax = ship.X - b.X, az = ship.Z - b.Z; t = new Task { Duty = Duty.Leave, X = ship.X, Z = ship.Z, Node = -1, Other = ship.Number, Way = ax * ax + az * az < 80 * 80 ? 0 : 1 + w.Ways.Ask(ship.X, ship.Z, _tick, b.X, b.Z) }; leaving = true;
+            float ax = ship.X - b.X, az = ship.Z - b.Z; t = new Task { Duty = Duty.Leave, X = ship.X, Z = ship.Z, Node = -1, Other = ship.Number, Way = ax * ax + az * az < 80 * 80 ? 0 : 1 + w.Ways.Ask(ship.X, ship.Z, _tick, b.X, b.Z) };
         }
-        if (h.WentHome > 0 && !leaving) { Tell(NewsKind.Told, h.WentHome == 1 ? "1 worker went back to the ship" : $"{h.WentHome} workers went back to the ship", ship.X, ship.Z); h.WentHome = 0; }
     }
 
     private void Toward(int i, float x, float z) { ref var b = ref _b[i]; float dx = x - b.X, dz = z - b.Z; _task[i] = new Task { Duty = Duty.Go, X = x, Z = z, Node = -1, Other = -1, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + _w!.Ways.Ask(x, z, _tick, b.X, b.Z) }; }
@@ -323,14 +322,6 @@ public sealed partial class BattleSim
     private int RunnerOf(Good g) { var su = _d.Supply; return Math.Max(0, g == Good.Rounds ? su.RunnerRounds : g == Good.Shells ? su.RunnerShells : g == Good.Rockets ? su.RunnerRockets : 0); }
     private float CarryPace => Math.Clamp(_d.Supply.CarryPace, 0.1f, 1);
 
-    /// <summary>Belts carry it away: the building is a store of a yard and an inserter takes from it (Build 4 belts and inserters).</summary>
-    private bool BeltTakes(Structure s)
-    {
-        var y = Y; var k = s.Slot; if ((uint)k >= (uint)y.ThingOf.Length || y.ThingOf[k] < 0 || y.Number[k] != s.Number || Grid(y.YardOf[k]) is not { } g) return false;
-        var store = g.Works.Things[y.ThingOf[k]].Slot; if (store < 0) return false;
-        foreach (ref readonly var a in g.Works.Arms) if (!a.Gone && a.From.Kind == Dirtside.Sim.Factory.Holder.Store && a.From.Slot == store) return true; return false;
-    }
-
     /// <summary>Where ammunition from a works goes (the owner): the emptiest supply depot of ours by its share of room, the nearest when two are as empty; the ship counts as one
     /// (measured against a supply depot's room, so a new depot is filled before the ship). Null: no room anywhere.</summary>
     private Structure? AmmoHome(Structure from, Good g)
@@ -367,7 +358,7 @@ public sealed partial class BattleSim
         // Works to supply depot: what a works made, where no belt takes it, to the emptiest supply depot (the ship counts as one).
         for (var k = 0; k < n; k++)
         {
-            var s = w.Buildings[k]; if (s.Side != Side.Humans || !s.Stands || !Maker(s)) continue; var g = MadeBy(s); if (!Ammo(g)) continue; var made = s.Has[(int)g] - s.Going[(int)g]; if (made <= 0 || BeltTakes(s)) continue;
+            var s = w.Buildings[k]; if (s.Side != Side.Humans || !s.Stands || !Maker(s)) continue; var g = MadeBy(s); if (!Ammo(g)) continue; var made = s.Has[(int)g] - s.Going[(int)g]; if (made <= 0) continue;
             while (made > 0)
             {
                 var to = AmmoHome(s, g); if (to is null) break; h.AmmoWaits = true; var many = Math.Min(Math.Min(made, HandOf(g)), MostOf(to, g) - to.Has[(int)g] - to.Coming[(int)g]); if (many <= 0) break;
