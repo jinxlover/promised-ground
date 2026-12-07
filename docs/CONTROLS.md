@@ -192,6 +192,8 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 | **Several single men**, then an order | Each takes it alone, side by side at the spot |
 | **Ctrl+number** on loose men | The only way to make a new squad. No "brings them back" line. The number twice: the view goes there |
 | **T** | The man clicked last |
+| **Shift+order** to one man | Queued after what he is doing, as for a squad (up to 8; numbered on the ground). Without Shift his queue goes; an order to his whole squad takes him back |
+| **Click a cargo truck** | Only it. Shift adds or takes out, Ctrl every cargo truck on screen, a box over trucks alone takes them, twice follows it. Taking anything else lets them go |
 
 A man alone takes Move, Attack, Patrol (back and forth), Follow (keeps within 6 m), Hold, Stop, Fall back, Face and Hold fire. Build, Join, Commander and a bunker's seats go to his whole squad. One man selected: "One man.  Ctrl+1 to 9: a new squad".
 
@@ -206,7 +208,7 @@ A man alone takes Move, Attack, Patrol (back and forth), Follow (keeps within 6 
 | Battle tank (Ox) | Move, Attack move, Stop, Hold, Hold fire |
 | Howitzer tank | Move, Stop, Hold, Fire, Hold fire |
 | Guns | Fire, Stop, Hold fire |
-Cargo trucks can't be selected and have no panel.
+| Cargo truck | Move (M, or right click: it drives there and waits), Stop (S or H: it waits where it is), Back to work (End: it hauls again). Waiting trucks take no loads |
 
 **Finding things**
 - **Home: the headquarters (the ship).** The alerts box, its button and "last alarm" are gone. Backspace does nothing.

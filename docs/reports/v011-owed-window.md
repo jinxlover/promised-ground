@@ -1,6 +1,6 @@
 # v0.1.1 owed-window
 
-Branch `track/v011-owed-window`, worktree `E:/Dirtside-data/wt/v011-owed-window`, from `v011` at ddb5d13. In progress.
+Branch `track/v011-owed-window`, worktree `E:/Dirtside-data/wt/v011-owed-window`, from `v011` at ddb5d13. Done. Nothing merged, pushed or published.
 
 ## 1. Cargo trucks: selectable, their own panel (A3.3)
 - A click on a cargo truck takes it; Shift+click adds or takes it out; Ctrl+click every cargo truck on screen; a box over trucks and nothing else of ours takes them; a double click follows it. Trucks are a hand of their own, like workers: taking anything else lets them go. A white ring marks each truck in hand.
@@ -21,7 +21,16 @@ Branch `track/v011-owed-window`, worktree `E:/Dirtside-data/wt/v011-owed-window`
 ## Joint files
 - `KeyMap.cs`: deed `work` ("Back to work", End, both layouts) added at the end of `All`.
 - `InterfaceData.cs`: `Trucks` (`TrucksLook.Gap`).
-- `docs/CONTRACTS.md`: the truck row of the command panel table.
+- `docs/CONTRACTS.md`: the truck row of the command panel table, the `order.work` button, the two members.
+- Docs: `CONTROLS.md` 1e, `PATCH_NOTES_v0.1.1.md` (Commanding; the two known gaps gone), `V011_TRY.md` (still owed), `BUILD011_TRY.md` (the two questions now say what was built).
 
-## Checks
-(to come)
+## Checks (each with `python tools/run.py --max 3`)
+- `dotnet build Dirtside.sln -c Release`: 0 errors; no warning in any file this track touched (the 49 listed are all in files it didn't).
+- **New `Dirtside.Tests.V011OwedWindowTests`** (2, 3 s): a cargo truck clicked gets the Truck panel (Move, Stop, Back to work); M then a click sends it and it waits (within 12 m of the spot after 20 s); a right click sends it; Stop keeps it waiting; End frees it; T drives it, Esc lets go; a man clicked lets the truck go. One man: Move, then Shift+Move: one waits; it goes to him when he is there and he reaches the second spot, still in his squad; queued again, then Stop: the queue is gone.
+- **Broken once each:** the waiting truck left in the free list (`Haul.cs`): failed "the truck is 70 m from where it was sent"; Shift ignored for one man (`CommandsQueue.cs`): failed "Expected 1, Actual 0". Both put back, both pass.
+- **Passed:** `V011CrashTests`, `B5PanelTests`, `KeyMapTests`, `V011KeysTests`, `V011CardTests` (every panel button has its icon), `V011TextTests` (window); `V011CrashTests`, `SaveTests` (rules).
+- **Not mine, failing on the base `ddb5d13` too** (checked in a throwaway copy, removed): `B5ContractsTests.Players_read_inserter_and_supply_depot` ("arm" in `HOW TO PLAY.md` line 40, "at arm's length") and `CommandTests.What_the_pointer_says_is_what_the_right_click_orders` (the deed after a right-click move reads "order face").
+
+## For the lead
+- `View.cs` untouched. Rules files touched: `War/BattleSim.War.TruckOrders.cs` (new), one line in `Battle/BattleSim.Orders.cs` `Give`, two conditions in `War/BattleSim.War.Haul.cs` (`Hand`, `PlanTrucks`). Haul.cs is the supply track's file: merge by hand if it moved.
+- Question for the owner (in `BUILD011_TRY.md`): Move / Stop / Back to work for trucks, no Unload. Fine?

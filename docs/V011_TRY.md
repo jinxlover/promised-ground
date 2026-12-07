@@ -28,4 +28,4 @@
 The advanced furnace (grey box, yellow band, two stacks) and the ammo crate (a crate) have no models yet. The howitzer tank's card picture is its boxes.
 
 ## Still owed (not dropped)
-The planet has no night, so the bug vents' glow can't be seen in today's light; a hole Engineers filled may draw as blown in; "Waiting for Engineers" shows even when a Construction Vehicle will build; the tank researches don't need Steel; cargo trucks can't be selected; Shift+order to one man doesn't queue; Engineer team numbers restart after a load. Each has a question in `docs/BUILD011_TRY.md`.
+The planet has no night, so the bug vents' glow can't be seen in today's light; a hole Engineers filled may draw as blown in; "Waiting for Engineers" shows even when a Construction Vehicle will build; the tank researches don't need Steel; Engineer team numbers restart after a load. Each has a question in `docs/BUILD011_TRY.md`.
