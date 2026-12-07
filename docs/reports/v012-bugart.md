@@ -89,3 +89,8 @@ None. This track made no human moves.
 ## Questions for the owner
 1. The Biter cuts wire with its "Work" move, since the rules have no separate "cut" act. Is that right?
 2. Should the Flame bug's size in the rules (1.6 m) grow to match its model (1.9 m)?
+
+## Review (wave 1)
+- Checked: every bug kind has model, gore, body file, clips, glow and the three sockets; the new clips are their own (no copied files); `release_needs.d/bugart.txt` names only files that exist; the Look 255 and `BuilderLook` stand-in are fully gone; GAME_BIBLE 8.16 rows are in.
+- Fixed: when the Builder bug left the Basket bug's body, men stopped putting it first when choosing whom to shoot (`BattleSim.Men.cs` scored only `PorterKind`). It is now `PorterKind or MasonKind`, as before. Sim builds; no check covers target choice, and none was run.
+- Left as noted: no glow is seen until night W1 makes `IWar.Night` work; the Biter wire cut plays on `Work`, and the Tunnel bug's `Burrow` and `Charge` clips need the rules (defences W3, bugs W1, kills W3) to set those acts.

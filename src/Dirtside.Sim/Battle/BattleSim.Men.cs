@@ -91,7 +91,7 @@ public sealed partial class BattleSim
         {
             var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > w.Most || d > from * (gun ? 1.35f : marks ? 2 : 1) * (open ? 1.25f : 1)) continue;
             var off = MathF.Abs(Angle(q.Arc, MathF.Atan2(dx, dz))); var score = d + (off > _d.Squads.Arc && d > 25 ? gun ? 70 : 30 : 0) + (Dice.Mix((ulong)i * 31 + (ulong)t) & 31) * (d > 30 ? 1 : 0.2f);
-            if (s.Kind == BeadleKind) score -= marks ? 400 : 35; else if (s.Kind == PorterKind) score += 70; else if (s.Kind is Shoveller or BierKind) { var side = MathF.Abs(Angle(s.Yaw, MathF.Atan2(-dx, -dz))); score += side < 0.9f ? gun ? 15 : 45 : -10; } if (t == b.Target) score -= 14; if (gun && s.Kind == Hurrier) score -= 6;
+            if (s.Kind == BeadleKind) score -= marks ? 400 : 35; else if (s.Kind is PorterKind or MasonKind) score += 70; /* v0.1.2 bugart: the Builder bug kept its place in the men's choice when it got its own body */ else if (s.Kind is Shoveller or BierKind) { var side = MathF.Abs(Angle(s.Yaw, MathF.Atan2(-dx, -dz))); score += side < 0.9f ? gun ? 15 : 45 : -10; } if (t == b.Target) score -= 14; if (gun && s.Kind == Hurrier) score -= 6;
             if (score < s1) { s3 = s2; three = two; s2 = s1; two = one; s1 = score; one = t; } else if (score < s2) { s3 = s2; three = two; s2 = score; two = t; } else if (score < s3) { s3 = score; three = t; }
         }
         var before = b.Target; b.Target = -1; for (var k = 0; k < 3 && b.Target < 0; k++) { var t = k == 0 ? one : k == 1 ? two : three; if (t >= 0 && Sights(ref b, eye, t)) b.Target = t; }
