@@ -1,5 +1,7 @@
 # v0.1.2 lasers (wave 2)
 
+**Status: done.** Solution builds in Release with no new warnings (30 before, 30 after). All crash checks pass; each was seen failing once.
+
 Branch `track/v012-lasers`, worktree `E:/Dirtside-data/wt/v012-lasers`, cut from `v012` after the Wave 1 join (dc3a79a).
 Plan B16 in full, with the owner's decisions: colours by weapon (rifles and pistol blue, machine guns red, marksman's and short gun green),
 "Laser cartridges" for the good and "Ammo" for all kinds (C0 did the rename), no power, soldiers never shoot through each other.
@@ -51,6 +53,7 @@ Plan B16 in full, with the owner's decisions: colours by weapon (rifles and pist
 ## Not done (and why)
 - The sleeve's holes and the cartridge window glowing **on the soldier** wait for the humans track (W5) to bind the new weapons; until then soldiers carry today's rifles. The hot sleeve already glows and steams in the effects.
 - In first person a bolt leaves from the rules' muzzle (0.7 m ahead at aim height), not from the held rifle's drawn muzzle.
+- The cartridges icon (`make_icons.py good_cartridges`, a shared script) still draws bullets in a box. For the join: redraw it as the fat square pack with the pressed cross and a glowing window, and remake the icon sheet once.
 - Settings lines for the old weapon numbers outside my block still say "magazine"/"Marksman's rifle"; left for the W6 text sweep.
 
 ## Please try (the owner)
