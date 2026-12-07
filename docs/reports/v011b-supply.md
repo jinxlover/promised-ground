@@ -26,3 +26,10 @@ Two faults in `PlanHauls` (`BattleSim.War.Haul.cs`):
 
 ## Left for others
 - Note 25 (the depot panel stays open after selecting Engineers) is selection, not hauling: not touched here.
+
+## Review (6 Dec 2026)
+- Notes 21, 27, 29, 30, 34 checked against the code: all fixed in full. Ore never goes into a supply depot by truck (the only `depot` kind is the supply depot); works' inputs are planned and sent before goods go home; `Promised` stops a maker's output going home when a works was promised it; the kit's depot stands by the works and the kit lands stocked (numbers in `war.json`, each with a settings line). Supply panel lines always carry a reason (held up: "Every truck is busy" / "Waiting for workers"; cut: "A truck was lost here"), so no empty "X to Y:" line.
+- No crash risks or per-tick allocation found (`Promised` is a loop over the planned jobs, once a second).
+- Fixed in review (docs only): the patch note on hauling lost its "(before, ...)" explanation; `docs/BUILD011_TRY.md` and `docs/LOOP.md` still described the old Supply panel ("... carrying", "who carries what"), now say it shows only held-up routes.
+- Check: `V011bSupplyTests` passed once (`--max 3`). No code changed in review, so nothing else rerun.
+- Note 25 stays with the selection track.

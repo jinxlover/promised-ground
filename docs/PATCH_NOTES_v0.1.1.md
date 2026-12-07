@@ -99,7 +99,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 
 **From the works to the supply depot**
 - Trucks no longer carry ammunition. They still carry ore, food, iron, coal, steel, works goods and finished guns.
-- Trucks feed the works first: a furnace's iron goes to the works that wants it before anything goes to the ship. Ore, coal and food go to the works or the ship, never into a supply depot (before, trucks filled the starter supply depot with coal and the ammunition works waited for iron).
+- Trucks feed the works first: a furnace's iron goes to the works that wants it before anything goes to the ship. Ore, coal and food go to the works or the ship, never into a supply depot.
 - Where belts and an inserter take from the ammunition works, belts carry it. Where none do, idle workers carry it by hand to the emptiest supply depot. Rockets reach the repair depots the same way.
 - Workers fill crews first. With every worker busy, the works says "Waiting for workers" until you make more. With an inserter taking from it: "Waiting for a belt".
 - The Supply panel is short: trucks and workers, One more truck, what is First, goods running low, and only the routes that are held up or cut ("Mine to the ship: every truck is busy"). On the map, a walk where a carrier was killed shows red for a while.
