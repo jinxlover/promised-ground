@@ -13,7 +13,7 @@
       "bug_mason": {"name": "Builder bug", "does": "Raises bug buildings."},
       "bug_biter": {"name": "Chewer bug", "does": "Cuts wire."},
       "bug_guard": {"name": "Hive guard", "does": "Guards the Hive's heart."},
-      "gun_truck": {"name": "", "does": "A machine gun on wheels."},
+      "gun_truck": {"name": "", "does": "Fires rockets in salvos."},
       "ox": {"name": "", "does": "Battle tank."},
       "gun_tank": {"name": "", "does": "Howitzer on tracks."}
     }
