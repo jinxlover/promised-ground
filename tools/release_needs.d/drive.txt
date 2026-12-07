@@ -1,0 +1,2 @@
+# v0.1.2 drive (wave 3): the data file every vehicle drives by (copied with data/ already; listed so the publish check names it if it goes missing)
+data/battle/drive.json

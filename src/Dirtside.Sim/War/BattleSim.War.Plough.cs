@@ -92,7 +92,7 @@ public sealed partial class BattleSim
         }
         var at = DigHead(s, b.X, b.Z); float hx = at.X - b.X, hz = at.Y - b.Z; var far = hx * hx + hz * hz;
         if (far > p.WorkReach * p.WorkReach) { _task[truck] = new Task { Duty = Duty.Go, X = at.X, Z = at.Y, Node = -1, Other = -1, Way = far < 60 * 60 ? 0 : 1 + w.Ways.Ask(at.X, at.Y, _tick, b.X, b.Z) }; return; }
-        Stand(truck, ref b);
+        Stand(truck, ref b); FaceTo(truck, at.X, at.Y, 0.8f); // v0.1.2 (drive W3, B12 2.4): parked, it turns to face its work
     }
 
     private void Stand(int truck, ref Body b) => _task[truck] = new Task { Duty = Duty.Hold, X = b.X, Z = b.Z, Node = -1, Other = -1 };

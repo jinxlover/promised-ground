@@ -245,19 +245,9 @@ public sealed partial class BattleSim
         Do(ref b, b.Reload > 0 && !moving ? Act.Reload : moving ? prone ? Act.Crawl : sprint ? Act.Run : Act.Walk : prone || crouch && !b.InTrench ? Act.TakeCover : Act.Aim);
     }
 
-    /// <summary>A driven vehicle's hull on the body threads. W / S: throttle and brake (reverse once stopped), A / D: steer. Wheels (the gun truck) turn only while rolling, and less at
-    /// speed (steer.truck.steer); tracks (the howitzer tank, the Ox) turn on the spot. Writes only itself.</summary>
-    private void Driven(int i, ref Body b)
-    {
-        if (_steerMode == SteerMode.Truck && SowerLegsHeld(i)) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } // Build 5: the Sower's legs are down (or moving): it can't drive
-        var k = _d.Kinds[b.Kind]; var road = _w!.Ways.Road(b.X, b.Z); float most, rate; var wheels = _steerMode is SteerMode.Truck or SteerMode.Cargo;
-        if (wheels) { most = Wheels(b); rate = k.Turn; } else if (_steerMode == SteerMode.Plough) { most = k.Run * (1 + _d.March.RoadFaster * road); rate = k.Turn; } /* Build 5: the Plough on its tracks (bodies.json plough run, turn) */ else if (_steerMode == SteerMode.GunTank) { var g = _d.GunTank; most = g.Ground + (g.Road - g.Ground) * road; rate = g.Turn; } else { var t = _d.BattleTank; most = t.Ground + (t.Road - t.Ground) * road; rate = t.Turn; }
-        float fs = MathF.Sin(b.Yaw), fc = MathF.Cos(b.Yaw), v = b.VX * fs + b.VZ * fc, throttle = _steer.Move.Y, turn = _steer.Move.X;
-        var want = throttle > 0.05f ? most * throttle : throttle < -0.05f ? v > 0.5f ? 0 : -most * 0.35f * -throttle : 0;
-        var yawRate = wheels ? rate * turn * Math.Clamp(MathF.Abs(v) / 2, 0, 1) * (1 - (1 - (_d.Steer.Truck?.Steer ?? 0.6f)) * Math.Clamp(MathF.Abs(v) / MathF.Max(0.1f, most), 0, 1)) * (v < -0.1f ? -1 : 1) : rate * turn;
-        b.Yaw -= yawRate * Dt; fs = MathF.Sin(b.Yaw); fc = MathF.Cos(b.Yaw); Move(i, ref b, fs * want, fc * want, false); // D turns right: a yaw that grows turns left (steer-look)
-        Do(ref b, MathF.Abs(want) > 0.1f || b.VX * b.VX + b.VZ * b.VZ > 0.09f ? Act.Run : Act.Idle);
-    }
+    /// <summary>A driven vehicle's hull on the body threads. W / S: throttle and brake (reverse once stopped), A / D: steer. v0.1.2 (drive W3, B12 2.7): the drive model
+    /// (War/BattleSim.War.Drive.cs DriveHand): wheels steer the front wheels and turn through an arc, tracks turn one track faster or pivot. Writes only itself.</summary>
+    private void Driven(int i, ref Body b) { if (IsVehicle(i)) DriveHand(i, ref b); else { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); } }
 
     /// <summary>Body <paramref name="i"/> (a place in the body list) fires by hand along yaw and pitch (radians). Dispatches by role. Returns whether a shot left. One thread.</summary>
     private bool FireAlong(int i, float yaw, float pitch) => _b[i].Role switch

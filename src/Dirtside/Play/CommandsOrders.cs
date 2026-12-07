@@ -37,6 +37,7 @@ public sealed partial class Commands
         {
             case "move" or "attack" or "patrol": if (!HasWalkers()) { Say("Guns stay where they are"); return; } _hand = Hand.Move; _armedKind = deed == "move" ? OrderKind.Move : deed == "attack" ? OrderKind.Attack : OrderKind.Patrol; _then = then; _saidUntil = 0; return;
             case "stop": All(c, OrderKind.Stop); _planN = _ghostN = 0; break;
+            case "reverse": if (!VehiclesInHand()) { Say("No vehicles selected"); return; } _hand = Hand.Move; _armedKind = OrderKind.Reverse; _then = false; _saidUntil = 0; break; // v0.1.2 (drive W3): then a click: they back there
             case "getcrate" or "unload": CrateDeed(c, deed); return; // v0.1.2 (crates W2, CommandsCrates.cs)
             case "hold": All(c, OrderKind.Hold, then); break;
             case "back": if (!HasWalkers()) { Say("Guns stay where they are"); return; } All(c, OrderKind.Back, then); break;
@@ -55,6 +56,10 @@ public sealed partial class Commands
         }
         c.Deeds.Did("order " + deed);
     }
+
+    /// <summary>v0.1.2 (drive W3): a group that drives a vehicle (Sower, howitzer tank, Ox, Construction Vehicle).</summary>
+    private static bool Driven(in GroupInfo g) => g.Side == Side.Humans && g.Kind is GroupKind.Vehicle or GroupKind.Plough && g.Able > 0;
+    private bool VehiclesInHand() { for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && Driven(_g[i])) return true; return false; }
 
     // ---- v0.1.2 (entrench W2; the owner: "with a squad selected, E entrenches and doesn't turn the view"; board q22, q23)
 
@@ -152,7 +157,7 @@ public sealed partial class Commands
     private void ArmedPress(PlayContext c, PlayInput input)
     {
         if (input.RightPressed) { _hand = Hand.Free; Take(input); return; } if (!input.LeftPressed || input.OverPanel) return;
-        if (_truckN > 0) { if (_at is { } to) { if (_armedKind == OrderKind.Tow) TrucksTow(c, to); else TrucksTo(c, to); } _hand = Hand.Free; Take(input); return; } // v0.1.2 (artillery W2 review): Tow armed: a tow order, not a move // v0.1.1 (owed-window): M then a click: the cargo trucks drive there
+        if (_truckN > 0) { if (_at is { } to) { if (_armedKind == OrderKind.Tow) TrucksTow(c, to); else if (_armedKind == OrderKind.Face) TrucksFace(c, to); else TrucksTo(c, to, _armedKind == OrderKind.Reverse ? OrderKind.Reverse : OrderKind.Move); } _hand = Hand.Free; Take(input); return; } // v0.1.2 (artillery W2 review): Tow armed: a tow order, not a move // v0.1.1 (owed-window): M then a click: the cargo trucks drive there
         // A armed, a click on our own squad or building: that is selected and the aim dropped.
         if (_armedKind == OrderKind.Attack && Under(c, input.Mouse, out _) is >= 0 and var own && !_chosen.Contains(own)) { _hand = Hand.Free; _chosen.Clear(); _chosen.Add(own); Take(input); return; }
         _press = input.Mouse; _holdAt = _at; _held = 0; _swallow = false; _hand = Hand.Armed; input.LeftPressed = false; if (input.LeftReleased) ArmedHeld(c, input);
@@ -170,6 +175,8 @@ public sealed partial class Commands
 
     private void PointOrder(PlayContext c, OrderKind kind, Vector2 to, bool then)
     {
+        if (kind == OrderKind.Reverse) { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && Driven(_g[i])) Give(c, new Order(OrderKind.Reverse, k, to.X, to.Y, Then: then)); _sent = to; _sentAt = _now; _sentWar = false; Say("Reverse"); return; } // v0.1.2 (drive W3): vehicles back there
+        if (kind == OrderKind.Face) { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) Give(c, new Order(OrderKind.Face, k, to.X, to.Y, Then: then)); c.Deeds.Did("order face"); return; } // v0.1.2: the Face button, then a click
         if (kind is OrderKind.Fetch or OrderKind.Unload) { CrateClick(c, kind, to); return; } // v0.1.2 (crates W2, CommandsCrates.cs)
         var bug = kind == OrderKind.Attack ? BugAt(c, _press) : -1; if (bug >= 0) to = BodyAt(c, bug) ?? to; Go(c, kind, to, bug, then);
     }

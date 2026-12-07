@@ -108,15 +108,32 @@ public sealed partial class BattleData
     public sealed record KnockData(float Lie = 1.6f, KnockBy[]? By = null);
     public sealed record KnockBy(string Name, float Share = 0.5f, float Speed = 5, float Up = 30);
 
-    /// <summary>drive W3 (B12 2.11): one block per vehicle body kind.</summary>
-    public sealed record DriveData(DriveKind? Truck = null, DriveKind? Plough = null, DriveKind? Howitzer_tank = null, DriveKind? Battle_tank = null);
-    /// <summary>drive W3 (B12 2.11, B13): how one kind of vehicle drives. All: size, brakes, slopes, ground, crushing and ramming, getting stuck, looking ahead, ruts, way points, waiting.
-    /// Wheels: wheelbase, steering, craters and bogging. Tracks: gauge, pivoting, trenches crossed, bogging, churn. A vehicle reads only its own (wheels or tracks).</summary>
-    public sealed record DriveKind(float Long = 6, float Wide = 2.5f, float Brake = 6, float ReverseMost = 3, float ClimbMost = 0.5f, float DownMost = 0.6f, float SideMost = 0.4f, float RoughSlow = 0.7f,
-        float SoftSlow = 0.6f, float Grip = 1, float GripSoft = 0.6f, float CrushSpeed = 2, float CrushMass = 3, float CrushHarm = 60, float RamSpeed = 4, float RamHarm = 0.2f, float StuckAfter = 4,
-        float BackUp = 6, float LookAhead = 8, float LookPerSpeed = 1, float RutEvery = 2, float RutWidth = 0.4f, float RutPress = 0.05f, float RutMostPerPass = 0.2f, int WayPoints = 64, float WaitMost = 6,
-        float ReverseNear = 25, float Wheelbase = 0, float SteerMost = 0, float SteerRate = 0, float SteerBack = 0, float CraterDeep = 0, float BogAt = 0, float BogCrawl = 0, float Gauge = 0,
-        float PivotRate = 0, float PivotSoft = 0, float TurnDrag = 0, float TrenchGap = 0, float TrenchCrawl = 0, float BogAtTracks = 0, float Churn = 0);
+    /// <summary>drive W3 (B12 2.11): one block per vehicle body kind, and Plan: how computer drivers find their way.</summary>
+    public sealed record DriveData(DrivePlan? Plan = null, DriveKind? Truck = null, DriveKind? Plough = null, DriveKind? Howitzer_tank = null, DriveKind? Battle_tank = null);
+    /// <summary>drive W3 (B12 2.4): computer drivers plan on a grid of Cell-metre squares, Side squares across, round the vehicle and the way ahead; a plan looks at Most squares at most;
+    /// PerTick plans are made a tick (the rest wait their turn); a way is planned Again every so many seconds while driving (men move). Ruts: wheel and track marks pressed into the
+    /// ground in one pass (twice a second), most at once. WetCell: metres of the squares bog is read in. Bog: liquid this deep (m) is as soft as the softest bog.</summary>
+    public sealed record DrivePlan(float Cell = 2, int Side = 128, int Most = 9000, int PerTick = 2, float Again = 4, int Ruts = 24, float WetCell = 8, float Bog = 0.6f);
+    /// <summary>drive W3 (B12 2.11, B13 gaps 1-3 and 15; board q40, q41, q52-q57): how one kind of vehicle drives.
+    /// Size: Long, Wide (its box). Speed: Brake (m/s each second), ReverseMost (m/s). Ground: ClimbMost (rise a metre it climbs; steeper is refused), DownMost (downhill it runs up to this share over its top speed before the brakes hold), SideMost (tilt across it takes; steeper is
+    /// refused: it never tips), RoughSlow, SoftSlow (how much rough and soft ground slow it), Grip, GripSoft (sideways grip, times 8.83 m/s2, on firm and soft ground: faster than that in a bend
+    /// and it runs wide). Hitting: CrushSpeed (faster than this it runs down men and small bugs; our men only when driven by hand), CrushMass (lighter than this is run down; heavier is a ram),
+    /// CrushHarm (hurt each m/s), RamSpeed, RamHarm (a ram faster than this hurts both, each m/s). Computer drivers: StuckAfter (s without headway: a try), BackUp (m backed on a try or a turn),
+    /// LookAhead, LookPerSpeed (m ahead it steers at, more by speed), WayPoints (points of its way kept), WaitMost (s it waits for a man in the way before it creeps on at Creep m/s),
+    /// Tries (tries before "Can't get there"), ReverseNear (a move behind it nearer than this backs up by itself), FallBack (m that Fall back reverses first), WithWalkers (sent with men on
+    /// foot it keeps to this share of their pace). Ruts: one stroke every RutEvery m, RutWidth wide, pressing RutPress on firm ground. Trenches: TrenchGap (widest crossed, m along the way),
+    /// TrenchCrawl (m/s while over one). Bog: BogAt (softness 0..1 where it bogs; computer drivers go round), BogCrawl (m/s at worst: it always gets out).
+    /// Wheels: Wheelbase (m), SteerMost (rad), SteerRate, SteerBack (rad/s: turning the wheels, and back to the middle when let go), CraterDeep (a hole deeper than this is gone round).
+    /// Tracks: Gauge (m between them), PivotRate (rad/s, on the spot), PivotSoft (share of it in soft ground), TurnDrag (speed lost turning), Churn (how much a pivot wears the ground).</summary>
+    public sealed record DriveKind(float Long = 6, float Wide = 2.5f, float Brake = 5, float ReverseMost = 3, float ClimbMost = 0.45f, float DownMost = 0.2f, float SideMost = 0.45f, float RoughSlow = 0.8f,
+        float SoftSlow = 0.8f, float Grip = 0.6f, float GripSoft = 0.35f, float CrushSpeed = 1.6f, float CrushMass = 3, float CrushHarm = 12, float RamSpeed = 3, float RamHarm = 8, float StuckAfter = 3,
+        float BackUp = 6, float LookAhead = 6, float LookPerSpeed = 0.8f, float RutEvery = 2, float RutWidth = 0.35f, float RutPress = 0.25f, int WayPoints = 24, float WaitMost = 4, float Creep = 0.7f,
+        int Tries = 3, float ReverseNear = 40, float FallBack = 30, float WithWalkers = 0.9f, float TrenchGap = 1.9f, float TrenchCrawl = 0.8f, float BogAt = 0.55f, float BogCrawl = 0.5f,
+        float Wheelbase = 0, float SteerMost = 0, float SteerRate = 0, float SteerBack = 0, float CraterDeep = 0, float Gauge = 0, float PivotRate = 0, float PivotSoft = 0, float TurnDrag = 0, float Churn = 0)
+    {
+        /// <summary>It steers its front wheels (else it runs on tracks).</summary>
+        public bool Wheels => Wheelbase > 0;
+    }
 
     /// <summary>rooms W4 (B17 7.2): Warrens (the bugs' storeyed stacks). Arrays are [least, most]. HiveStacks, HiveRuins: round the Hive; WildRuinsPerKm2; FromShip, Apart (m); SlopeMost;
     /// Most: in a war (counted in IWar.MostBuildings); ThroatRadius (m); ResidentShare: share of a nest that lives inside; PourEach: seconds between bugs pouring out; BreachHit: blast

@@ -47,6 +47,7 @@ public sealed partial class BattleSim
             var c = _hashCell[i]; if (c < 0) continue; ref var b = ref _b[i]; var k = _d.Kinds[b.Kind]; ref var e = ref _hashAt[_hashStart[c + 1]++];
             e.X = b.X; e.Z = b.Z; e.VX = b.VX; e.VZ = b.VZ; e.R = k.Radius; e.Mass = k.Mass; e.I = i; e.Side = b.Side; e.InTrench = b.InTrench; e.Down = b.Down; e.Inside = _s[i].Inside;
         }
+        VehicleBoxes(); // v0.1.2 (drive W3): each vehicle's box (War/BattleSim.War.Drive.cs)
         for (var h = 0; h < _houses.Length; h++)
         {
             var o = _houses[h]; ref var x = ref _box[h]; _asleep[h] = false; x = new Rect { X0 = 1e9f, X1 = -1e9f, Z0 = 1e9f, Z1 = -1e9f }; if (o.Spare && o.Used == 0) continue; for (var i = o.First; i < o.First + o.Count; i++) { ref var s = ref _s[i]; if (!s.Alive) continue; if (_hashCell[i] < 0 && !s.Riding) _asleep[h] = true; x.X0 = MathF.Min(x.X0, s.X); x.X1 = MathF.Max(x.X1, s.X); x.Z0 = MathF.Min(x.Z0, s.Z); x.Z1 = MathF.Max(x.Z1, s.Z); }
@@ -69,7 +70,7 @@ public sealed partial class BattleSim
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to);
             for (var e = from; e < to; e++)
             {
-                ref var n = ref _hashAt[e]; if (n.Side != side || n.I == not || standingOnly && n.Down || notGroup >= 0 && _s[n.I].Group == notGroup) continue; float dx = n.X - x, dz = n.Z - z, d = MathF.Sqrt(dx * dx + dz * dz) - n.R; if (d < bd) { bd = d; best = n.I; }
+                ref var n = ref _hashAt[e]; if (n.Side != side || n.I == not || standingOnly && n.Down || notGroup >= 0 && _s[n.I].Group == notGroup) continue; float dx = n.X - x, dz = n.Z - z, d = _w is not null && IsVehicle(n.I) && _vbox[n.I - FirstTruck].Live ? BoxGap(n.I, x, z) : MathF.Sqrt(dx * dx + dz * dz) - n.R; /* v0.1.2 (drive W3): to a vehicle's box */ if (d < bd) { bd = d; best = n.I; }
             } }
         }
         return best;

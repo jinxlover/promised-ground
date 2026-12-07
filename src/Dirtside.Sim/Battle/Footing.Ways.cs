@@ -86,6 +86,23 @@ internal sealed partial class Footing
         }
     }
 
+    /// <summary>v0.1.2 (drive W3, B12 2.4): for a vehicle's way: squares of a grid from x0, z0 (side x side squares of cell metres) that a vehicle <paramref name="clear"/> metres
+    /// either side of its middle can't stand on, because something that stands is that near, become 1; the rest are left as they are. Any thread that owns the squares.</summary>
+    public void ShutWide(float x0, float z0, int side, float cell, byte[] squares, float clear)
+    {
+        foreach (var (_, block) in _standing)
+        {
+            float c = MathF.Cos(block.Yaw), s = MathF.Sin(block.Yaw); var b = block with { X = block.X + block.Ahead * s, Z = block.Z + block.Ahead * c }; var r = Round(b) + clear + cell;
+            if (b.X + r < x0 || b.X - r > x0 + side * cell || b.Z + r < z0 || b.Z - r > z0 + side * cell) continue;
+            int ax = Math.Max(0, (int)((b.X - r - x0) / cell)), bx = Math.Min(side - 1, (int)((b.X + r - x0) / cell)), az = Math.Max(0, (int)((b.Z - r - z0) / cell)), bz = Math.Min(side - 1, (int)((b.Z + r - z0) / cell));
+            for (var z = az; z <= bz; z++) for (var x = ax; x <= bx; x++)
+            {
+                float dx = x0 + (x + 0.5f) * cell - b.X, dz = z0 + (z + 0.5f) * cell - b.Z, u = MathF.Abs(dx * c - dz * s) - b.HalfWide - 0.35f, v = MathF.Abs(dx * s + dz * c) - b.HalfThick - 0.35f;
+                var out2 = MathF.Max(0, u) * MathF.Max(0, u) + MathF.Max(0, v) * MathF.Max(0, v); if (out2 < clear * clear) squares[z * side + x] = 1;
+            }
+        }
+    }
+
     /// <summary>Whether a block would stand on free, fairly level ground. Why: what is wrong, in plain words. Wet: water under it is allowed and left out of the level (Build 4: the offshore pump stands over the shore).</summary>
     public bool Fits(in Block b, float steep, out string why, bool wet = false)
     {

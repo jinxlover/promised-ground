@@ -45,7 +45,7 @@ public sealed partial class Commands
         PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CTow],
         PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CShells],
         PanelKind.Guns => [CShells, CStop, CHoldFire, CPackUp, CSetUp],
-        PanelKind.Truck => [CMove, CStop, CUnload, CReverse, CTow], // v0.1.2 (artillery W2): Tow on the vehicles with a hitch (war.json guns.towBy)
+        PanelKind.Truck => [CMove, CStop, CUnload, CReverse, CFace, CTow], // v0.1.2 (drive W3): Face for a stopped transport // v0.1.2 (artillery W2): Tow on the vehicles with a hitch (war.json guns.towBy)
         PanelKind.Spotlight => [CPoint, CSweep],
         _ => [],
     };
@@ -188,7 +188,7 @@ public sealed partial class Commands
             case "order.getcrate": Arm(c, OrderKind.Fetch, "order getcrate"); break; case "order.reverse": Arm(c, OrderKind.Reverse, "order reverse"); break; case "order.point": Arm(c, OrderKind.Point, "order point"); break;
             case "order.unload": if (_kind == PanelKind.Truck) GiveChosen(c, OrderKind.Unload, 0, "order unload"); else Arm(c, OrderKind.Unload, "order unload"); break; // one deed, two meanings: everyone out of a transport; a crate set down
             case "crate.takes.ammo": TakesClick(c, 1); break; case "crate.takes.shells": TakesClick(c, 2); break; case "crate.takes.rockets": TakesClick(c, 4); break; // v0.1.2 (crates W2): for the next Get crate and the crate carried now
-            case "order.face": _faceMode = true; _saidUntil = 0; c.Deeds.Did("order face"); break;
+            case "order.face": if (_truckN > 0) TruckDeed(c, "face"); else Arm(c, OrderKind.Face, "order face"); break; // v0.1.2 (drive W3): then a click: they turn to face it (vehicles too)
             case "order.packup": PackUpChosen(c); break; case "order.setup": SetUpChosen(c); break; // v0.1.2 (artillery W2, CommandsGuns.cs)
             case "order.tow": TowArm(c); break; case "order.sweep": GiveChosen(c, OrderKind.Sweep, 0, "order sweep"); break;
         }
@@ -196,7 +196,7 @@ public sealed partial class Commands
     /// <summary>v0.1.2 (C0; crates W2): the crate kinds a squad's Get crate takes (a bit each: 1 laser cartridges, 2 shells, 4 rockets), lit on the panel.</summary>
     private int _takes = 7;
     /// <summary>v0.1.2 (C0): a contract order to every chosen group, at once (What as given).</summary>
-    private void GiveChosen(PlayContext c, OrderKind kind, int what, string deed) { for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) Give(c, new Order(kind, _g[i].Number, What: what)); c.Deeds.Did(deed); }
+    private void GiveChosen(PlayContext c, OrderKind kind, int what, string deed) { if (_truckN > 0) { for (var k = 0; k < _truckN; k++) Give(c, new Order(kind, -1, What: what, Man: _trucks[k])); c.Deeds.Did(deed); return; } /* v0.1.2 (drive W3): the transports in hand (Unload) */ for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) Give(c, new Order(kind, _g[i].Number, What: what)); c.Deeds.Did(deed); }
     /// <summary>v0.1.2 (C0): a contract order that wants a place: the next click gives it (as Move does).</summary>
     private void Arm(PlayContext c, OrderKind kind, string deed) { _hand = Hand.Move; _armedKind = kind; _then = false; _saidUntil = 0; c.Deeds.Did(deed); }
 

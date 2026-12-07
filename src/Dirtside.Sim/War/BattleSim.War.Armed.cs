@@ -81,7 +81,7 @@ public sealed partial class BattleSim
             if (ReferenceEquals(why, SowerTurn))
             {
                 if (r.Ranged > 0) { Salvoed(truck, ref r); return; } // a walked line that bends out past the rack's turn: the salvo ends there
-                var bear = MathF.Atan2(x - b.X, z - b.Z); Drive(t, ref r, ref b, b.X + MathF.Sin(bear) * a.TurnAhead, b.Z + MathF.Cos(bear) * a.TurnAhead); return; // it fires over the cab: the truck turns to face it
+                if (r.Legs != 0) { Drive(t, ref r, ref b, b.X, b.Z); return; } Stand(truck, ref b); FaceTo(truck, x, z, a.TraverseMost * 0.5f); return; // it fires over the cab: the truck turns to face it (v0.1.2, drive W3: a real turn where it stands, Drive.cs Facing)
             }
             Stand(truck, ref b); return; // stopped: StepSowers puts the legs down, lays the rack and ripples
         }

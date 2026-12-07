@@ -12,6 +12,7 @@ public sealed partial class BattleSim
     public void Give(in Told order)
     {
         if (_w is not null && order.Kind == OrderKind.Move && float.IsFinite(order.X + order.Z) && GunMoveOrder(order)) return; // v0.1.2 (artillery W2): a battery's packed guns dragged, or a vehicle sent onto a packed gun tows it (War/BattleSim.War.Tow.cs)
+        if (_w is not null && VehicleOrder(order)) return; // v0.1.2 (drive W3): Reverse, a vehicle's Face, a transport's Unload, boarding a squad too big; new orders to vehicles (War/BattleSim.War.TruckOrders.cs)
         if (order.Man >= 0 && order.Group == -1 && TruckOrder(order)) return; // v0.1.1 (owed-window): one cargo truck on the player's word (War/BattleSim.War.TruckOrders.cs)
         if (order.Kind == OrderKind.Detach) { DetachOrder(order); return; } // Build 5: loose men split off (BattleSim.Detach.cs), in battles and wars alike
         if (order.Kind is OrderKind.Join or OrderKind.Part) { if (order.Group >= 0 && float.IsFinite(order.X + order.Z)) { if (_w is not null) TakeBack(order); GiveBand(order); } return; } // bands: before the war-only orders (BattleSim.Bands.cs)
@@ -147,7 +148,7 @@ public sealed partial class BattleSim
 
     private string Doing(Squad q, int men)
     {
-        if (men == 0) return "Lost"; if (q.Able == 0) return "Running"; if (q.Fit * 2 < q.Able) return "Pinned down"; if (q.Trade == Trade.Armed && q.Truck >= 0 && _w is not null) return Driving(q); if (q.Trade == Trade.Plough && q.Truck >= 0 && _w is not null) return Ploughing(q); if (q.Trade == Trade.GunTank && _w is not null) return GunTankDoing(q); if (q.Trade == Trade.Tank && _w is not null) return OxDoing(q); if (q.Enter >= 0 && _w is not null) return "In the bunker"; if (q.Truck >= 0) return LiftOf(q) switch { Lift.Driving => "Riding", Lift.Boarding => "Getting in", _ => "Waiting for a truck" }; var shooting = _tick - q.Opened < 60;
+        if (men == 0) return "Lost"; if (_w is not null && q.Truck >= 0 && DriveSays(q.Truck) is { } driving) return driving; /* v0.1.2 (drive W3): Reversing, Waiting, Can't get there... */ if (q.Able == 0) return "Running"; if (q.Fit * 2 < q.Able) return "Pinned down"; if (q.Trade == Trade.Armed && q.Truck >= 0 && _w is not null) return Driving(q); if (q.Trade == Trade.Plough && q.Truck >= 0 && _w is not null) return Ploughing(q); if (q.Trade == Trade.GunTank && _w is not null) return GunTankDoing(q); if (q.Trade == Trade.Tank && _w is not null) return OxDoing(q); if (q.Enter >= 0 && _w is not null) return "In the bunker"; if (q.Truck >= 0) return LiftOf(q) switch { Lift.Driving => "Riding", Lift.Boarding => "Getting in", _ => "Waiting for a truck" }; var shooting = _tick - q.Opened < 60;
         if (q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack) return "Running (forced)"; // Build 5 (men): a double right-click
         if (_w is not null && q.Order == Order.Hold && HasFox(q.I)) return shooting ? "Firing" : "Digging in"; // v0.1.2 (entrench W2)
         return q.Order switch { Order.Reinforce => "Moving", Order.Counter => shooting ? "Attacking, firing" : "Attacking", Order.FallBack => "Falling back", Order.Outpost => shooting ? "On watch, firing" : "On watch", Order.Reserve => "In reserve", _ => shooting ? "Firing" : "Holding" };
