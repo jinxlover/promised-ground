@@ -73,6 +73,7 @@ public sealed class WarLabels : IPlayPart
     {
         t.Made = war.Tick; t.Was = b; var mine = b.Side == Side.Humans; t.Name = k.Shown; t.Store = ""; t.Extra = mine ? Extra(b, k) : ""; t.Ink = Dim; t.Fill = -1;
         if (b.Ruin) { t.Name = k.Shown + (b.Closed == HoleClosed.Filled ? ", filled" : ", in ruins"); /* owed-rules review: a hole our Engineers shovelled shut */ t.Doing = mine ? "Engineers can mend it" : ""; return; } if (b.Built < 1) { t.Doing = b.Built <= 0 ? b.Why != "" ? b.Why : "Waiting for Engineers" : $"Being built, {b.Built * 100:0}%{(b.Why != "" ? ". " + b.Why : "")}"; t.Ink = Amber; return; }
+        if (k.Does == Purpose.Pile) { var held = 0; var m = war.CopyStore(b.Number, _store); for (var i = 0; i < m; i++) held += _store[i].Has; t.Name = $"{k.Shown} {held}"; t.Doing = ""; return; } // v0.1.2 (economy W1, B1 2.5): goods on the ground, "Iron 10"
         if (!mine) { t.Doing = ""; return; } // what theirs are doing nobody can read from outside
         if (b.Why != "") { t.Doing = b.Why; t.Ink = Amber; }
         else
