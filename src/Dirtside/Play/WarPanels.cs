@@ -12,7 +12,7 @@ public sealed class WarPanels : IPlayPart
     private const float Wide = 400; private static readonly Vector4 Green = new(0.42f, 0.66f, 0.26f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1), Red = new(0.95f, 0.12f, 0.06f, 1);
     private readonly IWar? _war; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly StoreNow[] _store = new StoreNow[16]; private readonly StockNow[] _stock = new StockNow[16]; private readonly LineNow[] _lines = new LineNow[256]; private readonly BuildingNow[] _all = new BuildingNow[IWar.MostBuildings + 64]; private readonly KitInfo[] _kits = new KitInfo[16]; private int _kitN;
     private IReadOnlyList<MakeInfo> _makes = []; private IReadOnlyList<RecipeInfo> _recipes = []; private IReadOnlyList<BuildingInfo> _kinds = []; private long _asked = -100; private int _linesN, _allN;
-    private bool _rally, _supply; private float _now; private long _treeAsked = -1;
+    private bool _rally, _supply, _point; private float _now; private long _treeAsked = -1; // v0.1.2 (defences W3): _point: a spotlight's Point waits for its spot
     /// <summary>Build 4: the research tree (Play/ResearchTree.cs), opened with I and the Research buttons. It replaced the Research list.</summary>
     private readonly ResearchTree _tree = new();
 
@@ -31,6 +31,7 @@ public sealed class WarPanels : IPlayPart
         if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["research"])) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
         if (_tree.Open && input.Take("Escape") && !_tree.ClearFind()) _tree.Open = false; // Build 5 (item 22): Esc clears the research search first
         if (_supply && !_tree.Open && input.Take("Escape")) _supply = false; // v0.1.1b (tutorial-run note 20): Esc closes an open panel before it opens the menu
+        if (_point) { if (c.ChosenBuilding < 0 || input.Take("Escape") || input.RightPressed && !input.OverPanel) { _point = false; input.RightPressed = false; return; } if (input.LeftPressed && !input.OverPanel && c.Ground(input.Mouse) is { } spot) { input.LeftPressed = input.LeftDown = input.LeftReleased = false; c.Battle.Give(new Order(OrderKind.Point, c.ChosenBuilding, spot.X, spot.Y)); c.Deeds.Did("order point"); _point = false; } return; } // v0.1.2 (defences W3)
         if (!_rally) return; if (c.ChosenBuilding < 0 || input.Take("Escape") || input.RightPressed && !input.OverPanel) { _rally = false; input.RightPressed = false; return; }
         if (input.LeftPressed && !input.OverPanel && c.Ground(input.Mouse) is { } at) { input.LeftPressed = input.LeftDown = input.LeftReleased = false; c.Battle.Give(new Order(OrderKind.Rally, c.ChosenBuilding, at.X, at.Y)); c.Deeds.Did("rally"); _rally = false; }
     }
@@ -115,6 +116,7 @@ public sealed class WarPanels : IPlayPart
                 case Purpose.Bunker: Bunker(c, ui, b, k); break;
                 case Purpose.Fitting: Fitting(c, ui, b, k); break;
                 case Purpose.Home: Home(ui, b); break; // v0.1.2 (economy W1)
+                case Purpose.Light: Spotlight(c, ui, b); break; // v0.1.2 (defences W3)
             }
         if (k.Does is not (Purpose.Headquarters or Purpose.Home)) Store(ui, b);
         ui.Space(4); if (k.Does != Purpose.Headquarters)
@@ -156,6 +158,14 @@ public sealed class WarPanels : IPlayPart
     }
 
     /// <summary>v0.1.2 (economy W1): a home: its beds, and the population over the whole side (the cap the homes give).</summary>
+    /// <summary>v0.1.2 (defences W3): a spotlight: Point (the next click on the ground: it turns there and holds) and Sweep (back to sweeping its arc).</summary>
+    private void Spotlight(PlayContext c, IUi ui, in BuildingNow b)
+    {
+        ui.Call("order.point"); if (ui is Ui u ? u.IconButton("order.point", _point ? "[Point]" : "Point", 140, null, _point) : ui.Button(_point ? "[Point]" : "Point", 140)) { _point = !_point; _rally = false; if (_point) c.Deeds.Did("point"); }
+        ui.SameLine(); ui.Call("order.sweep"); if (ui is Ui u2 ? u2.IconButton("order.sweep", "Sweep", 140, null, false) : ui.Button("Sweep", 140)) { _point = false; c.Battle.Give(new Order(OrderKind.Sweep, b.Number)); c.Deeds.Did("order sweep"); }
+        if (_point) ui.Text("Click where it points", Ui.Dim, 13);
+    }
+
     private void Home(IUi ui, in BuildingNow b)
     {
         var w = _war!.War; ui.Text($"Beds {b.Beds}", Ui.Bone, 14); ui.Text($"Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Dim, 14);

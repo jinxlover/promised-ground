@@ -44,7 +44,7 @@ public sealed partial class BattleData
     } // Build 5 (U 6): litres of blood or bug juice in the body, and which ("blood", "bug", "none")
     /// <param name="Flame">A Flame bug of this shell: times its reach and damage.</param>
     public sealed record Shell(string Name, float Armour, float Health, float Speed, float Signal, float Fire, float Burst, float Flame = 1);
-    public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, int Burrows, float SeamShare, string[] Seams);
+    public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, int Burrows, float SeamShare, string[] Seams, float Biters = 0); // v0.1.2 (defences W3): Biters, the wire-cutters (tactics.json household.biters)
     public sealed record BugTactics(float ScoutPatience, float ScoutNear, float ReportReach, float Signal, float AccordRise, float AccordForAttack, float AccordLost, int Partners, float MassLeast, float MassMost, float ReadyShare,
         float ReadyPatience, float ProbeShare, float ProbeFrom, float Rush, float NerveLeast, float NerveMost, float Regroup, float SecondFrom, float Spent, int ShelledMove, float ExposedCost, float HeatCost, float FlankOffset, float BreachCall,
         float Mound, float MoundRadius, float MoundPause, int MoundsEach, float GunFade, float CostFade, float CarryQuiet, float Shock, float NoReturn);

@@ -1,0 +1,7 @@
+# v0.1.2 defences (wave 3): what the defences open by name. The wire, trap and spotlight pieces (Places/DefenceDraw.cs) are warart's files, listed in warart.txt; the beam's shaders
+# (shaders/beam.vert, beam.frag) are compiled with the rest (shaders/compiled/*.spv in release_needs.txt). The Biter's model and clips are the bug art's.
+assets/places/barbed_wire_whole.place
+assets/places/barbed_wire_picket.place
+assets/places/tank_traps_standing.place
+assets/places/spotlight_lamp.place
+assets/models/bug_biter.glb

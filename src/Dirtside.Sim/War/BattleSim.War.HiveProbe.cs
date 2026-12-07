@@ -66,13 +66,20 @@ public sealed partial class BattleSim
     {
         var pd = Pd; men = MenNear(x, z, pd.MenWithin, Stale, out _, out _); guns = GunsNear(x, z, pd.GunsWithin); var lines = LinesNear(x, z, pd.LinesWithin); sector = SectorAt(x, z, false);
         var scale = sector >= 0 && _hive.Sectors.Sectors[sector].ManScale > 0 ? _hive.Sectors.Sectors[sector].ManScale : 1;
-        return MathF.Max(1, pd.Base + pd.PerMan * men * scale + pd.PerGun * guns + pd.PerLine * lines);
+        var need = MathF.Max(1, pd.Base + pd.PerMan * men * scale + pd.PerGun * guns + pd.PerLine * lines + Wd.Need * DefencesNear(x, z, pd.LinesWithin, Purpose.Wire) + Trd.Need * DefencesNear(x, z, pd.LinesWithin, Purpose.Traps)); // v0.1.2 (defences W3): known wire and traps (wire.need, traps.need)
+        if (_dark > 0.001f && Nd.Bold < 1 && !LightKnownNear(x, z)) need = MathF.Max(1, need * (1 + (Math.Clamp(Nd.Bold, 0, 1) - 1) * _dark)); // night.bold: it knows our men are half blind, unless it knows a spotlight watches there
+        return need;
     }
+
+    /// <summary>v0.1.2 (defences W3): wire or trap lines it has seen within so far.</summary>
+    private int DefencesNear(float x, float z, float far, Purpose does) { var n = 0; foreach (var k in _hive.Mind.Buildings) { if (k.Gone || _d.Buildings[k.Kind].Does != does) continue; if ((k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < far * far) n++; } return n; }
+    /// <summary>v0.1.2 (defences W3): a spotlight it knows of within light.reach of a place (at night it shines).</summary>
+    private bool LightKnownNear(float x, float z) { var r = MathF.Max(1, Ld.Reach); foreach (var k in _hive.Mind.Buildings) if (!k.Gone && _d.Buildings[k.Kind].Does == Purpose.Light && (k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < r * r) return true; return false; }
 
     /// <summary>Trenches, banks and fences it has seen within so far (not pipes or power poles: they don't hold anything).</summary>
     private int LinesNear(float x, float z, float far)
     {
-        var n = 0; foreach (var k in _hive.Mind.Buildings) { if (k.Gone) continue; var d = _d.Buildings[k.Kind].Does; if (!d.IsLine()) continue; if ((k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < far * far) n++; } return n;
+        var n = 0; foreach (var k in _hive.Mind.Buildings) { if (k.Gone) continue; var d = _d.Buildings[k.Kind].Does; if (!d.IsDug()) continue; /* v0.1.2: wire and traps count apart (Believed) */ if ((k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < far * far) n++; } return n;
     }
 
     /// <summary>The weight of its probes there now: full for probe.strikeWithin seconds after the newest, then fading over probe.remember seconds.</summary>
