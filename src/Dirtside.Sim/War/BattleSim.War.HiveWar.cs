@@ -10,45 +10,32 @@ public sealed partial class BattleSim
 {
     private const int Fresh = 30 * ISimView.TicksPerSecond, Stale = 15 * 60 * ISimView.TicksPerSecond;
 
-    /// <summary>Somebody of ours seen there (or felt: a sting, a shot from there).</summary>
-    private void Spotted(float x, float z, int men, bool wheels)
-    {
-        var m = _hive; if (m.SeenAt.Length == 0) return; var s = _w!.Squares.At(x, z); if (m.SeenAt[s] == 0 || _tick - m.SeenAt[s] > Fresh) m.News++; if (m.SeenAt[s] != _tick) { m.SeenAt[s] = _tick; m.SeenMen[s] = 0; m.SeenWheels[s] = false; m.SeenX[s] = x; m.SeenZ[s] = z; } m.SeenMen[s] = (ushort)Math.Min(60000, m.SeenMen[s] + men); m.SeenWheels[s] |= wheels;
-    }
-
-    private void Know(Structure s)
-    {
-        var list = _hive.Buildings; for (var k = 0; k < list.Count; k++) { if (list[k].Number != s.Number) continue; if (list[k].Gone != s.Ruin) _hive.News++; list[k] = list[k] with { Tick = _tick, Gone = s.Ruin }; return; }
-        if (!s.Ruin && list.Count < 1024) { _hive.News++; list.Add(new HiveKnows { Number = s.Number, Kind = s.Kind, X = s.X, Z = s.Z, Tick = _tick }); }
-    }
-
-    /// <summary>Every two seconds: what its bodies see of us, what they no longer see, and who hurt its buildings. The squares are only the first sieve: what is seen is within hive.eyes of a nest (<see cref="HiveSees"/>).</summary>
+    /// <summary>Every two seconds: what its bodies see of us, what they no longer see, and who hurt its buildings. The squares are only the first sieve: what is seen is within hive.eyes of a nest
+    /// (<see cref="SeerOf"/>). v0.1.2 (bugs W1, the owner: no cheating): each sighting is stamped with who holds it (BattleSim.War.HiveKnow.cs); a hurt work no longer learns where we are,
+    /// it only marks the threat on its place, like a sting.</summary>
     private void HiveEyes()
     {
-        var w = _w!; var m = _hive; var q = w.Squares;
-        for (var k = 0; k < q.UsedN; k++) { var s = q.UsedAt(k); if ((q.Who(s) & Squares.Bugs) != 0 && (q.Who(s) & Squares.Ours) == 0 && m.SeenAt[s] != _tick) m.SeenMen[s] = 0; }
-        for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone || !q.BugsNear(q.At(b.X, b.Z)) || !HiveSees(b.X, b.Z)) continue; Spotted(b.X, b.Z, 1, b.Role == Role.Driver); }
-        foreach (var s in w.Buildings) if (s.Side == Side.Humans && q.BugsNear(q.At(s.X, s.Z)) && HiveSees(s.X, s.Z, MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep))) Know(s);
-        // A building of theirs hurt: its bugs look for who did it, as far as hive.hear.
+        var w = _w!; var m = _hive; var q = w.Squares; var e = m.Saw;
+        // Squares its bodies look at and see empty now: only where a circle holds what they see (a nest in the field remembers what it last saw until it is home).
+        for (var k = 0; k < q.UsedN; k++)
+        {
+            var s = q.UsedAt(k); if ((q.Who(s) & Squares.Bugs) == 0 || (q.Who(s) & Squares.Ours) != 0 || e.At[s] == _tick) continue; float x = (s % q.Side + 0.5f) * Squares.Size - _g.Half, z = (s / q.Side + 0.5f) * Squares.Size - _g.Half;
+            var c = CircleAt(x, z); if (c < 0 || e.Men[s] == 0 && (c != 0 || m.Mind.Men[s] == 0)) continue; e.Men[s] = 0; e.At[s] = _tick; e.By[s] = c; if (c == 0) ToMind(s);
+        }
+        for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone || !q.BugsNear(q.At(b.X, b.Z))) continue; var seer = SeerOf(b.X, b.Z); if (seer < 0) continue; Spotted(b.X, b.Z, 1, b.Role == Role.Driver, StampOf(_houses[seer])); }
+        foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !q.BugsNear(q.At(s.X, s.Z))) continue; var seer = SeerOf(s.X, s.Z, MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep)); if (seer >= 0) Know(s, StampOf(_houses[seer])); }
+        // A building of theirs hurt: the threat is marked on its place (where the nearest of ours is, within hive.hear), as a sting is. What its bugs then see, they learn.
         foreach (var s in w.Buildings)
         {
-            if (s.Side != Side.Bugs || _tick - s.HurtAt > 40 || s.Built < 1) continue; var hear = _d.Hive.Hear; var near = -1; var nd = float.MaxValue;
-            for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone) continue; float dx = b.X - s.X, dz = b.Z - s.Z, d = dx * dx + dz * dz; if (d > hear * hear) continue; Spotted(b.X, b.Z, 1, b.Role == Role.Driver); if (d < nd) { nd = d; near = i; } }
-            foreach (var o in w.Buildings) if (o.Side == Side.Humans && (o.X - s.X) * (o.X - s.X) + (o.Z - s.Z) * (o.Z - s.Z) < hear * hear) Know(o);
+            if (s.Side != Side.Bugs || _tick - s.HurtAt > 40 || s.Built < 1) continue; var hear = _d.Hive.Hear; var near = -1; var nd = hear * hear;
+            for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone) continue; float dx = b.X - s.X, dz = b.Z - s.Z, d = dx * dx + dz * dz; if (d < nd) { nd = d; near = i; } }
             var p = m.Places[Math.Max(0, NearestPlace(s.X, s.Z))]; if (near >= 0) { p.ThreatAt = _tick; p.ThreatX = _b[near].X; p.ThreatZ = _b[near].Z; }
         }
+        HandOver();
     }
 
-    /// <summary>Men it has seen lately within so far of a place, and where the nearest of them were.</summary>
-    private int MenNear(float x, float z, float far, int since, out float nx, out float nz)
-    {
-        var m = _hive; var q = _w!.Squares; var men = 0; var nd = float.MaxValue; nx = x; nz = z; var r = (int)MathF.Ceiling(far / Squares.Size); int cx = Math.Clamp((int)((x + _g.Half) / Squares.Size), 0, q.Side - 1), cz = Math.Clamp((int)((z + _g.Half) / Squares.Size), 0, q.Side - 1);
-        for (var j = Math.Max(0, cz - r); j <= Math.Min(q.Side - 1, cz + r); j++) for (var i = Math.Max(0, cx - r); i <= Math.Min(q.Side - 1, cx + r); i++)
-        {
-            var s = j * q.Side + i; if (m.SeenAt[s] == 0 || _tick - m.SeenAt[s] > since || m.SeenMen[s] == 0) continue; float dx = m.SeenX[s] - x, dz = m.SeenZ[s] - z, d = dx * dx + dz * dz; if (d > far * far) continue; men += m.SeenMen[s]; if (d < nd) { nd = d; nx = m.SeenX[s]; nz = m.SeenZ[s]; }
-        }
-        return men;
-    }
+    /// <summary>Men the Hive's own copy holds lately within so far of a place, and where the nearest of them were.</summary>
+    private int MenNear(float x, float z, float far, int since, out float nx, out float nz) => MenNear(TheHive, x, z, far, since, out nx, out nz);
 
     /// <summary>Each think: defend; know its sectors (every two seconds); its probes go on; run the attack under way or plan a new one; send probes while no offensive gathers; scouts.</summary>
     private void MakeWar()
@@ -58,7 +45,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The fighters of its free nests: what it could send.</summary>
-    private int FreeStrength() { var m = _hive; var n = 0; foreach (var h in _houses) if (Free(h) && m.PlaceOf[h.I] < 64) n += h.Fighters; return n; }
+    private int FreeStrength() { var m = _hive; var n = 0; foreach (var h in _houses) if (Free(h) && m.PlaceOf[h.I] < PlacesMost) n += h.Fighters; return n; }
 
     /// <summary>The costly plan of a new attack: no oftener than every two seconds, and then only when something new was seen, or ten seconds have passed (its strength grows meanwhile). The same at every level.</summary>
     private bool PlanNow()
@@ -75,20 +62,20 @@ public sealed partial class BattleSim
     {
         var m = _hive; var hd = _d.Hive; for (var k = 0; k < m.Places.Count; k++)
         {
-            var p = m.Places[k]; if (p.State != HivePlace.Standing || awakeOnly && (k == 0 || p.AwakeAt < 0)) continue; var men = MenNear(p.X, p.Z, hd.Guard, Fresh, out var tx, out var tz); var felt = _tick - p.ThreatAt < Fresh; if (felt && men == 0) { tx = p.ThreatX; tz = p.ThreatZ; men = 4; }
-            if (men == 0 && !felt) { if (p.DefendSince >= 0 && _tick - Math.Max(p.ThreatAt, p.DefendSince) > 60 * ISimView.TicksPerSecond) { p.DefendSince = -1; foreach (var h in _houses) if (h.Used > 0 && m.PlaceOf[h.I] == k && m.Doing[h.I] == HiveMind.Defending) GoHome(h); Think("Nobody of theirs near this place any more: the nests go home", p.X, p.Z); } continue; }
-            var pd = Pd; var need = (pd.DefendBase + pd.DefendPerMan * men) * pd.DefendMargin; var have = 0; /* hive.json probe.defend* */ foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && m.Doing[h.I] == HiveMind.Defending && m.PlaceOf[h.I] == k) { have += h.Fighters; Send(h, tx, tz); }
+            var p = m.Places[k]; if (p.State != HivePlace.Standing || awakeOnly && (k == 0 || p.AwakeAt < 0)) continue; var men = MenNear(k == 0 ? TheHive : k, p.X, p.Z, hd.Guard, Fresh, out var tx, out var tz); /* v0.1.2: a colony by what it holds, the Hive by its copy */ var felt = _tick - p.ThreatAt < Fresh; if (felt && men == 0) { tx = p.ThreatX; tz = p.ThreatZ; men = 4; }
+            if (men == 0 && !felt) { if (p.DefendSince >= 0 && _tick - Math.Max(p.ThreatAt, p.DefendSince) > 60 * ISimView.TicksPerSecond) { p.DefendSince = -1; foreach (var h in _houses) if (h.Used > 0 && m.PlaceOf[h.I] == k && m.Doing[h.I] == HiveMind.Defending) GoHome(h, k > 0); Think("Nobody of theirs near this place any more: the nests go home", p.X, p.Z); } continue; }
+            var pd = Pd; var need = (pd.DefendBase + pd.DefendPerMan * men) * pd.DefendMargin; var have = 0; /* hive.json probe.defend* */ foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && m.Doing[h.I] == HiveMind.Defending && m.PlaceOf[h.I] == k) { have += h.Fighters; Send(h, tx, tz, k > 0); }
             for (var pass = 0; pass < 2 && have < need; pass++) foreach (var h in _houses)
             {
                 if (have >= need) break; if (!Free(h) || h.Plan == Plan.Attack) continue; var own = m.PlaceOf[h.I] == k; if (pass == 0 != own) continue; if (!own && (k != 0 || Vector2.Distance(new(h.X, h.Z), new(p.X, p.Z)) > 6000)) continue;
-                SetDoing(h.I, HiveMind.Defending); m.PlaceOf[h.I] = k; have += h.Fighters; Send(h, tx, tz);
+                SetDoing(h.I, HiveMind.Defending); var here = own && k > 0; m.PlaceOf[h.I] = k; have += h.Fighters; Send(h, tx, tz, here); // a colony's own nests by the colony; help for the Hive by the Hive
             }
             if (p.DefendSince < 0) { p.DefendSince = _tick; Think($"{(k == 0 ? "The Hive" : "A colony")} is threatened ({men} of theirs seen): {have} bugs go out to meet them", tx, tz); }
         }
     }
 
     /// <summary>An attack order, decided again only when the aim has moved. It lands after hive.delay (<see cref="Decide"/>).</summary>
-    private void Send(Household h, float x, float z) { if (h.Plan == Plan.Attack && (h.GoX - x) * (h.GoX - x) + (h.GoZ - z) * (h.GoZ - z) < 40 * 40) return; Decide(h, new Told(OrderKind.Attack, 0, x, z)); }
+    private void Send(Household h, float x, float z, bool here = false) { if (h.Plan == Plan.Attack && (h.GoX - x) * (h.GoX - x) + (h.GoZ - z) * (h.GoZ - z) < 40 * 40) return; DecideAs(h, new Told(OrderKind.Attack, 0, x, z), here); }
 
     // ---- Attacks.
 
@@ -102,7 +89,7 @@ public sealed partial class BattleSim
     {
         var d = _d.Buildings[k.Kind]; switch (d.Does)
         {
-            case Purpose.Depot: { var lone = true; foreach (var o in _hive.Buildings) if (!o.Gone && o.Number != k.Number && (o.X - k.X) * (o.X - k.X) + (o.Z - k.Z) * (o.Z - k.Z) < 400 * 400) { lone = false; break; } return lone ? 6 : 3; }
+            case Purpose.Depot: { var lone = true; foreach (var o in _hive.Mind.Buildings) if (!o.Gone && o.Number != k.Number && (o.X - k.X) * (o.X - k.X) + (o.Z - k.Z) * (o.Z - k.Z) < 400 * 400) { lone = false; break; } return lone ? 6 : 3; }
             case Purpose.Mine: return 2.5f; case Purpose.Works: return 2; case Purpose.Farm: return 1.5f; case Purpose.Gun: return 2;
             case Purpose.Headquarters: return strength >= _d.Hive.Strong ? 7 : 0;
             case Purpose.Crate: return 0.5f; // v0.1.1: an ammo crate is a small building of low worth
@@ -110,14 +97,15 @@ public sealed partial class BattleSim
         }
     }
 
-    private int GunsNear(float x, float z, float far) { var n = 0; foreach (var k in _hive.Buildings) if (!k.Gone && _d.Buildings[k.Kind].Does == Purpose.Gun && (k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < far * far) n++; return n; }
+    private int GunsNear(float x, float z, float far) { var n = 0; foreach (var k in _hive.Mind.Buildings) if (!k.Gone && _d.Buildings[k.Kind].Does == Purpose.Gun && (k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < far * far) n++; return n; }
 
-    [Save.Made("scratch of one choice")] private readonly int[] _placeUse = new int[64], _placeMost = new int[64];
+    [Save.Made("scratch of one choice, sized from hive.json places at the start")] private int[] _placeUse = new int[64], _placeMost = new int[64];
 
     private void NewAttack()
     {
-        var m = _hive; var hd = _d.Hive; Array.Clear(_placeUse); Array.Clear(_placeMost);
-        for (var k = 0; k < m.Places.Count && k < 64; k++) _placeMost[k] = (int)MathF.Floor(m.Places[k].Nests * (1 - hd.Keep));
+        var m = _hive; var hd = _d.Hive; if (_placeUse.Length != PlacesMost) { _placeUse = new int[PlacesMost]; _placeMost = new int[PlacesMost]; } // a loaded war: the scratch is made anew at hive.json places
+        Array.Clear(_placeUse); Array.Clear(_placeMost);
+        for (var k = 0; k < m.Places.Count && k < _placeMost.Length; k++) _placeMost[k] = (int)MathF.Floor(m.Places[k].Nests * (1 - hd.Keep));
         var strength = FreeStrength();
         // What it knows of, and what it believes each needs (Build 4: hive.json probe; what its probes measured), and how sure it is (BattleSim.War.HiveProbe.cs).
         // It goes only where its strength beats what it believes is there times its doubt: probe.rMax unprobed, probe.rMin well probed. Of those: the most worth for what it needs.
@@ -132,24 +120,25 @@ public sealed partial class BattleSim
             var score = worth * 100 / need / (1 + MathF.Sqrt(nd) / MathF.Max(1, hd.Far)) / (1 + hd.Unknown * guns) * (slow ? 1 + Pd.SlowReact : 1);
             if (score > bs) { bs = score; bx = x; bz = z; bt = target; bneed = need; bwant = want; bsure = sure; bwhat = what; bmen = men; bslow = slow; }
         }
-        foreach (var k in m.Buildings) { if (k.Gone) continue; var v = Worth(k, strength, out var what); Weigh(k.X, k.Z, v * (1 / (1 + (_tick - k.Tick) / (3600f * ISimView.TicksPerSecond))), k.Number, what); }
-        for (var s = 0; s < m.SeenAt.Length; s++) { if (m.SeenAt[s] == 0 || _tick - m.SeenAt[s] > Stale || m.SeenMen[s] == 0) continue; if (m.SeenWheels[s]) Weigh(m.SeenX[s], m.SeenZ[s], 2.2f, -1, "road"); else Weigh(m.SeenX[s], m.SeenZ[s], 1.2f, -1, "camp"); }
+        // v0.1.2 (bugs W1): only what reached the Hive (its own copy).
+        var mind = m.Mind; foreach (var k in mind.Buildings) { if (k.Gone) continue; var v = Worth(k, strength, out var what); Weigh(k.X, k.Z, v * (1 / (1 + (_tick - k.Tick) / (3600f * ISimView.TicksPerSecond))), k.Number, what); }
+        for (var s = 0; s < mind.At.Length; s++) { if (mind.At[s] == 0 || _tick - mind.At[s] > Stale || mind.Men[s] == 0) continue; if (mind.Wheels[s]) Weigh(mind.X[s], mind.Z[s], 2.2f, -1, "road"); else Weigh(mind.X[s], mind.Z[s], 1.2f, -1, "camp"); }
         if (bt == -1 && bs <= 0) { if (dworth > 0) Doubts(dwhat, dneed, dwant, dsure, strength, dx, dz); return; }
         // Who goes: the nearest free nests, never more than each place may give, until there are enough.
         var a = new HiveAttack { X = bx, Z = bz, Target = bt, Began = _tick, What = bwhat }; var sum = 0; float cx = 0, cz = 0;
         while (sum < bwant && a.Nests.Count < Math.Max(1, hd.Most1))
         {
-            Household? pick = null; var pd = float.MaxValue; foreach (var h in _houses) { if (!Free(h) || h.Plan == Plan.Attack) continue; var pl = m.PlaceOf[h.I]; if (pl >= 64 || _placeUse[pl] >= _placeMost[pl] || a.Nests.Contains(h.I)) continue; var d = (h.X - bx) * (h.X - bx) + (h.Z - bz) * (h.Z - bz); if (d < pd) { pd = d; pick = h; } }
+            Household? pick = null; var pd = float.MaxValue; foreach (var h in _houses) { if (!Free(h) || h.Plan == Plan.Attack) continue; var pl = m.PlaceOf[h.I]; if (pl >= _placeUse.Length || _placeUse[pl] >= _placeMost[pl] || a.Nests.Contains(h.I)) continue; var d = (h.X - bx) * (h.X - bx) + (h.Z - bz) * (h.Z - bz); if (d < pd) { pd = d; pick = h; } }
             if (pick is null) break; a.Nests.Add(pick.I); _placeUse[m.PlaceOf[pick.I]]++; sum += pick.Fighters; cx += pick.X * pick.Fighters; cz += pick.Z * pick.Fighters;
         }
         if (sum < bwant) { if (_tick % (600 * ISimView.TicksPerSecond) < hd.Think * ISimView.TicksPerSecond) Think($"Wants the {bwhat} here, but can't spare enough ({sum} of the {bwant:F0} it wants): waiting and growing", bx, bz); return; }
         // Where they gather: out of sight of what it knows, on the side they come from; by two ways when there are two or more nests.
         cx /= sum; cz /= sum; var back = MathF.Atan2(cx - bx, cz - bz); var two = a.Nests.Count >= 2; (a.GX, a.GZ) = Gather(bx, bz, back + (two ? 0.45f : 0)); (a.GX2, a.GZ2) = two ? Gather(bx, bz, back - 0.45f) : (a.GX, a.GZ);
-        var all = a.Nests.Count; TunnelRaid(a); var dug = all - a.Nests.Count; // Build 4: some nests go round underneath (BattleSim.War.HiveDig.cs)
+        var dug = TunnelRaid(a) ? 1 : 0; // v0.1.2 (bugs W1): a Tunnel bug digs from where they gather towards the aim; the strike goes through its pair once it stands (BattleSim.War.HiveDig.cs)
         for (var n = 0; n < a.Nests.Count; n++) { var h = _houses[a.Nests[n]]; SetDoing(h.I, HiveMind.Attacking); Decide(h, n % 2 == 0 ? new Told(OrderKind.Move, 0, a.GX, a.GZ) : new Told(OrderKind.Move, 0, a.GX2, a.GZ2)); }
         a.Most = sum; m.Now = a; m.Attacks++;
         Think($"Attack {m.Attacks}: it believes the {bwhat} needs {bneed:F0}; it has {strength} and is sure enough ({bsure * 100:F0}%, so it wants {bwant:F0}){(bslow ? ", and they answered slowly there" : "")}: attacking", bx, bz);
-        Think($"Attack {m.Attacks}: {sum} bugs in {a.Nests.Count} nests gather {_d.Hive.Gather:F0} m from the {bwhat}{(two ? ", to come by two ways" : "")}{(dug > 0 ? $"; {dug} more go by tunnel" : "")}. It pays: {(bmen == 0 ? "nobody seen there" : $"{bmen} of theirs seen there")}, {GunsNear(bx, bz, Pd.GunsWithin)} guns", bx, bz);
+        Think($"Attack {m.Attacks}: {sum} bugs in {a.Nests.Count} nests gather {_d.Hive.Gather:F0} m from the {bwhat}{(two ? ", to come by two ways" : "")}{(dug > 0 ? "; a Tunnel bug digs ahead of them" : "")}. It pays: {(bmen == 0 ? "nobody seen there" : $"{bmen} of theirs seen there")}, {GunsNear(bx, bz, Pd.GunsWithin)} guns", bx, bz);
     }
 
     /// <summary>A place to gather, hive.gather metres from the aim in that direction, pushed further back while somebody of ours was seen near it.</summary>
@@ -160,34 +149,44 @@ public sealed partial class BattleSim
 
     private int FightersOf(HiveAttack a) { var n = 0; foreach (var i in a.Nests) n += _houses[i].Able > 0 ? _houses[i].Fighters : 0; return n; }
 
+    /// <summary>v0.1.2 (bugs W1, B3 3): the party's Psybugs with it (not those out running). The plan is carried in their heads: with none left, the party keeps its last order.</summary>
+    private int PartyBeadles(HiveAttack a) { var n = 0; foreach (var i in a.Nests) n += _houses[i].Able > 0 ? HomeBeadles(_houses[i]) : 0; return n; }
+    /// <summary>Whether the plan still reaches the party: a Psybug of it lives, or a nest of it stands in a circle (the Hive's or a colony's), where it is heard without one.
+    /// Without this a party with no Psybugs inside a circle never goes wild, and its attack never ends (no new attack could be planned).</summary>
+    private bool PartyLinked(HiveAttack a) { if (PartyBeadles(a) > 0) return true; foreach (var i in a.Nests) { var h = _houses[i]; if (h.Able > 0 && CircleAt(h.X, h.Z) >= 0) return true; } return false; }
+
     private void RunAttack(HiveAttack a)
     {
         var hd = _d.Hive; var left = FightersOf(a); if (left == 0) { EndAttack(a, false, "every nest of it is dead"); return; }
+        if (!PartyLinked(a)) { if (_tick % (60 * ISimView.TicksPerSecond) < Math.Max(1, (int)(hd.Think * ISimView.TicksPerSecond))) Think($"Attack {_hive.Attacks}: its Psybugs are dead; the party keeps its last order", a.X, a.Z); return; }
         if (a.Phase == HiveAttack.Gathering)
         {
             var there = 0; for (var n = 0; n < a.Nests.Count; n++) { var h = _houses[a.Nests[n]]; float gx = n % 2 == 0 ? a.GX : a.GX2, gz = n % 2 == 0 ? a.GZ : a.GZ2; if ((h.X - gx) * (h.X - gx) + (h.Z - gz) * (h.Z - gz) < 220 * 220) there += h.Fighters; }
-            if (there < left * 0.65f && (_tick - a.Began) * Dt < 1200) return; a.Phase = HiveAttack.Striking; a.StruckAt = _tick; a.Start = left; var soak = SplitSoak(a, left); foreach (var i in a.Nests) if (!soak || a.Soak.Contains(i)) Send(_houses[i], a.X, a.Z);
+            if (there < left * 0.65f && (_tick - a.Began) * Dt < 1200) return; a.Phase = HiveAttack.Striking; a.StruckAt = _tick; a.Start = left; var soak = SplitSoak(a, left); foreach (var i in a.Nests) if (!soak || a.Soak.Contains(i)) Send(_houses[i], a.X, a.Z, true);
             if (Knows(Lesson.Flame)) { var flame = 0; foreach (var i in a.Nests) flame += Count(_houses[i], Role.Taper); if (flame > 0) Used(Lesson.Flame, "Flame bugs come with the bugs' attack", a.X, a.Z); }
             Think(soak ? $"Attack {_hive.Attacks} strikes the {a.What}: {a.SoakStart} bugs of {a.Soak.Count} nests go first to soak up the fire; the main body of {a.MainStart} waits" : $"Attack {_hive.Attacks} strikes the {a.What}: {left} bugs", a.X, a.Z); return;
         }
         // With a soak wave only the main body's losses count: spending the first wave is what it is for.
-        var lost = a.Wave > 0 ? 1 - MainLeft(a) / (float)Math.Max(1, a.MainStart) : 1 - left / (float)Math.Max(1, a.Start); if (lost > hd.GiveUp * (0.6f + 0.8f * hd.Boldness)) { _hive.CalledBack++; EndAttack(a, true, $"lost {lost * 100:F0}%, it costs too much"); return; }
-        if ((_tick - a.StruckAt) * Dt > hd.Long) { _hive.CalledBack++; EndAttack(a, true, $"{hd.Long / 60:F0} minutes and the {a.What} still holds"); return; }
+        var lost = a.Wave > 0 ? 1 - MainLeft(a) / (float)Math.Max(1, a.MainStart) : 1 - left / (float)Math.Max(1, a.Start); if (lost > hd.GiveUp * (0.6f + 0.8f * hd.Boldness)) { _hive.CalledBack++; EndAttack(a, true, $"lost {lost * 100:F0}%, it costs too much", true); return; }
+        if ((_tick - a.StruckAt) * Dt > hd.Long) { _hive.CalledBack++; EndAttack(a, true, $"{hd.Long / 60:F0} minutes and the {a.What} still holds", true); return; }
         if (RunSoak(a)) return; // the main body still waits for its breach
         var arrived = false; foreach (var i in a.Nests) { var h = _houses[i]; if (h.Able > 0 && (h.X - a.X) * (h.X - a.X) + (h.Z - a.Z) * (h.Z - a.Z) < 120 * 120) { arrived = true; break; } } if (!arrived) return;
-        var done = a.Target < 0 ? MenNear(a.X, a.Z, 200, 4 * ISimView.TicksPerSecond, out _, out _) == 0 : !Standing(a.Target); if (!done) return;
+        var done = a.Target < 0 ? MenNear(HiveMind.Party, a.X, a.Z, 200, 4 * ISimView.TicksPerSecond, out _, out _) == 0 : !Standing(a.Target); if (!done) return; // v0.1.2: by what the party sees
         // Done here: on to the next thing of ours it knows nearby, if it can.
-        var best = -1; var bd = 1500f * 1500; for (var j = 0; j < _hive.Buildings.Count; j++) { var k = _hive.Buildings[j]; if (k.Gone || k.Number == a.Target || Worth(k, 0, out _) <= 0) continue; var d = (k.X - a.X) * (k.X - a.X) + (k.Z - a.Z) * (k.Z - a.Z); if (d < bd && Believed(k.X, k.Z, out _, out _, out _) < left) { bd = d; best = j; } } // what it believes is there (hive.json probe)
-        if (best < 0) { EndAttack(a, false, $"the {a.What} is done for and nothing else is near"); return; }
-        var next = _hive.Buildings[best]; Worth(next, 0, out var what); if (a.Wave > 0) a.Wave = 3; a.X = next.X; a.Z = next.Z; a.Target = next.Number; a.What = what; foreach (var i in a.Nests) Send(_houses[i], a.X, a.Z); Think($"Attack {_hive.Attacks}: on to the {what}", a.X, a.Z);
+        var best = -1; var bd = 1500f * 1500; for (var j = 0; j < _hive.Mind.Buildings.Count; j++) { var k = _hive.Mind.Buildings[j]; if (k.Gone || k.Number == a.Target || Worth(k, 0, out _) <= 0) continue; var d = (k.X - a.X) * (k.X - a.X) + (k.Z - a.Z) * (k.Z - a.Z); if (d < bd && Believed(k.X, k.Z, out _, out _, out _) < left) { bd = d; best = j; } } // what it believes is there (hive.json probe)
+        if (best < 0) { EndAttack(a, false, $"the {a.What} is done for and nothing else is near", true); return; } // the party sees it done: its own word
+        var next = _hive.Mind.Buildings[best]; Worth(next, 0, out var what); if (a.Wave > 0) a.Wave = 3; a.X = next.X; a.Z = next.Z; a.Target = next.Number; a.What = what; foreach (var i in a.Nests) Send(_houses[i], a.X, a.Z, true); Think($"Attack {_hive.Attacks}: on to the {what}", a.X, a.Z);
     }
 
-    /// <summary>Whether a building of ours still stands as far as the Hive knows.</summary>
-    private bool Standing(int number) { foreach (var k in _hive.Buildings) if (k.Number == number) return !k.Gone; return false; }
+    /// <summary>Whether a building of ours still stands as far as the Hive and the party know (the party sees it fall).</summary>
+    private bool Standing(int number) { foreach (var k in _hive.Saw.Buildings) if (k.Number == number && k.By == HiveMind.Party) return !k.Gone; foreach (var k in _hive.Mind.Buildings) if (k.Number == number) return !k.Gone; return false; }
 
-    private void EndAttack(HiveAttack a, bool called, string why)
+    /// <summary>Here: the party's own Psybugs decide it (it costs too much, it took too long); otherwise the Hive does, and its orders go by messenger.</summary>
+    private void EndAttack(HiveAttack a, bool called, string why, bool here = false)
     {
-        var m = _hive; foreach (var i in a.Nests) { var h = _houses[i]; if (h.Able == 0 || m.Wild[i] || m.Doing[i] != HiveMind.Attacking) continue; if (called) { Decide(h, new Told(OrderKind.Back, 0, h.X, h.Z)); SetDoing(i, HiveMind.Home); } else GoHome(h); }
+        var m = _hive; foreach (var i in a.Nests) { var h = _houses[i]; if (h.Able == 0 || m.Wild[i] || m.Doing[i] != HiveMind.Attacking) continue; if (called) { DecideAs(h, new Told(OrderKind.Back, 0, h.X, h.Z), here); SetDoing(i, HiveMind.Home); } else GoHome(h, here); }
+        // v0.1.2 (bugs W1): what the party saw and nobody carried home yet stays with the first of its nests still alive.
+        var keeper = -1; foreach (var i in a.Nests) if (_houses[i].Able > 0) { keeper = i; break; } if (keeper >= 0) { Restamp(HiveMind.Party, Carried(keeper)); if ((uint)keeper < (uint)m.Holding.Length) { m.Holding[keeper] = true; m.NestNews[keeper] += m.PartyNews; } } m.PartyNews = 0; m.PartySent = -1;
         a.Phase = HiveAttack.Ended; m.Now = null; m.Past.Add(a); if (m.Past.Count > 60) m.Past.RemoveAt(0); var rest = _d.Hive.Between * (1.5f - _d.Hive.Boldness) * (called ? 1.3f : 1); m.RestUntil = _tick + (int)(rest * ISimView.TicksPerSecond);
         Think($"Attack {m.Attacks} {(called ? "called back" : "over")}: {why}. Resting {rest / 60:F0} minutes", a.X, a.Z);
     }
@@ -201,16 +200,16 @@ public sealed partial class BattleSim
     {
         var m = _hive; var w = _w!; foreach (var h in _houses)
         {
-            if (h.Used == 0 || h.Able == 0 || m.Doing[h.I] != HiveMind.Scouting) continue; if ((_tick - m.Since[h.I]) * Dt > 9000 || (h.X - h.GoX) * (h.X - h.GoX) + (h.Z - h.GoZ) * (h.Z - h.GoZ) < 150 * 150) GoHome(h);
+            if (h.Used == 0 || h.Able == 0 || m.Doing[h.I] != HiveMind.Scouting) continue; if ((_tick - m.Since[h.I]) * Dt > 9000 || (h.X - h.GoX) * (h.X - h.GoX) + (h.Z - h.GoZ) * (h.Z - h.GoZ) < 150 * 150) GoHome(h, true);
         }
         if (m.Now is not null || _tick < m.NextScout || _tick < m.RestUntil) return; m.NextScout = _tick + (int)(_d.Hive.Scout * ISimView.TicksPerSecond);
         // Beyond the newest sighting, away from home; or, knowing nothing, out in a new direction each time.
-        var newest = -1; for (var s = 0; s < m.SeenAt.Length; s++) if (m.SeenAt[s] > 0 && (newest < 0 || m.SeenAt[s] > m.SeenAt[newest])) newest = s; float x, z; var edge = _g.Half - 300;
+        var mind = m.Mind; var newest = -1; for (var s = 0; s < mind.At.Length; s++) if (mind.At[s] > 0 && (newest < 0 || mind.At[s] > mind.At[newest])) newest = s; float x, z; var edge = _g.Half - 300;
         // Each party goes further than the last, up to the edge of the planet, then begins near again: the way they came from first, a little to either side.
         // The newest sighting counts even when that square has since been seen empty (the stinger died): it is still the way they came from. Ten steps reach across the planet.
         var far = 3000 + Math.Max(1500f, (_g.Half * 1.6f - 3000) / 9) * (m.ScoutN % 10);
         // Short of an ore it digs nowhere: every other party looks in a new direction instead, for fields it doesn't know yet (it knows only fields its nests have been near).
-        if (newest >= 0 && !(m.ScoutN % 2 == 1 && Starved() != Good.None)) { float dx = m.SeenX[newest] - w.Hive.X, dz = m.SeenZ[newest] - w.Hive.Z; var a = MathF.Atan2(dx, dz) + (m.ScoutN % 5 - 2) * 0.3f; x = w.Hive.X + far * MathF.Sin(a); z = w.Hive.Z + far * MathF.Cos(a); }
+        if (newest >= 0 && !(m.ScoutN % 2 == 1 && Starved() != Good.None)) { float dx = mind.X[newest] - w.Hive.X, dz = mind.Z[newest] - w.Hive.Z; var a = MathF.Atan2(dx, dz) + (m.ScoutN % 5 - 2) * 0.3f; x = w.Hive.X + far * MathF.Sin(a); z = w.Hive.Z + far * MathF.Cos(a); }
         else { var a = m.ScoutN * 2.39996f; x = w.Hive.X + far * MathF.Sin(a); z = w.Hive.Z + far * MathF.Cos(a); }
         x = Math.Clamp(x, -edge, edge); z = Math.Clamp(z, -edge, edge); Household? pick = null; var pd = float.MaxValue;
         foreach (var h in _houses) { if (!Free(h) || h.Plan == Plan.Attack) continue; var d = (h.X - x) * (h.X - x) + (h.Z - z) * (h.Z - z) + h.Able * 4000f; if (d < pd) { pd = d; pick = h; } }
@@ -229,7 +228,7 @@ public sealed partial class BattleSim
         if (_w is not { } w || _hive.PlaceOf.Length == 0) return default; var m = _hive; int standing = 0, going = 0, lost = 0, nests = 0, bugs = 0, wild = 0, carrying = 0, defending = 0;
         foreach (var p in m.Places) { if (p.State == HivePlace.Standing) standing++; else if (p.State == HivePlace.Going) going++; else lost++; }
         foreach (var h in _houses) { var held = h.Used > 0 && Held(h.I); if (h.Used == 0 || h.Able == 0 && !held) continue; nests++; bugs += h.Able + (held ? BelowIn(h.I) : 0); /* a nest in a tunnel is away, not dead */ if (m.Wild[h.I]) wild++; if (m.Doing[h.I] == HiveMind.Defending) defending++; for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Load != 0 && _b[i].Act != Act.Dead) carrying++; }
-        var hv = w.Hive; return new HiveSummary(standing, going, lost, _burrows.Length, nests, bugs, wild, m.Attacks, m.CalledBack, m.Now?.Phase ?? -1, m.Raised, m.Returned, hv.Has[(int)Good.Iron], hv.Has[(int)Good.Copper], hv.Has[(int)Good.Coal], hv.Has[(int)Good.Food], m.Lean, carrying, defending, m.Buildings.Count(k => !k.Gone), m.SeenMen.Count(n => n > 0), m.Delivered, m.ColoniesLanded, m.ColoniesMade, m.ColoniesLost, m.Why);
+        var hv = w.Hive; return new HiveSummary(standing, going, lost, _burrows.Length, nests, bugs, wild, m.Attacks, m.CalledBack, m.Now?.Phase ?? -1, m.Raised, m.Returned, hv.Has[(int)Good.Iron], hv.Has[(int)Good.Copper], hv.Has[(int)Good.Coal], hv.Has[(int)Good.Food], m.Lean, carrying, defending, MindBuildings(), MindSquares(), m.Delivered, m.ColoniesLanded, m.ColoniesMade, m.ColoniesLost, m.Why);
     }
 }
 
@@ -247,7 +246,7 @@ public sealed partial class BattleSim
         int all = 0, empty = 0, taken = 0, ours = 0, far = 0, refused = 0; foreach (var o in _w.Planet.Patches)
         {
             all++; if (o.Left <= 0) { empty++; continue; } var f = Array.IndexOf(_w.Planet.Patches, o); if (_hive.Refused.Contains(f)) { refused++; continue; } if (_hive.Places.Any(p => p.State != HivePlace.Lost && (p.Field == f || Vector2.Distance(new(p.X, p.Z), new(o.X, o.Z)) < 600))) { taken++; continue; }
-            if (NearOurs(o.X, o.Z, 400)) { ours++; continue; } if (!_hive.Places.Any(p => p.State == HivePlace.Standing && Vector2.Distance(new(p.X, p.Z), new(o.X, o.Z)) <= _d.Hive.Reach)) far++;
+            if (NearKnown(o.X, o.Z, 400)) { ours++; continue; } if (!_hive.Places.Any(p => p.State == HivePlace.Standing && Vector2.Distance(new(p.X, p.Z), new(o.X, o.Z)) <= _d.Hive.Reach)) far++;
         }
         sb.AppendLine($"  fields: {all}, empty {empty}, refused {refused}, taken {taken}, near us {ours}, beyond reach {far}, free {all - empty - refused - taken - ours - far}");
         return sb.ToString();

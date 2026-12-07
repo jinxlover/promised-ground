@@ -21,10 +21,39 @@ internal sealed class HivePlace
     /// <summary>v0.1.1 (A6, opening W1): every place but the Hive's own is a colony. AwakeAt: the tick one of ours woke it (a sting, a work hurt, our men near); -1: it rests.
     /// Each colony wakes alone; the Hive's own place wakes only when the Hive turns to war.</summary>
     public int AwakeAt = -1;
+    /// <summary>v0.1.2 (bugs W1, B3 3): news its bugs saw since its last messenger left, and when that one left (-1: none yet). LostHeard: the Hive has heard it is lost.
+    /// Falling: its last Psybug ran with the word that it falls. Scouts: scout groups it has raised (the first opening.scouts are free); ScoutAt: when it last sent one.</summary>
+    public int News, NewsSent = -1, Scouts, ScoutAt = -100000; public bool LostHeard, Falling;
 }
 
+/// <summary>v0.1.2 (bugs W1, B3 3): what bodies of the Hive have seen of us, square by square (256 m) and building by building. Two of these: what any of its bodies saw, each sighting
+/// stamped with who holds it (<see cref="By"/>), and the Hive's own copy, which fills only with what reached it (its own circle, or a Psybug messenger). Planners read the Hive's copy through
+/// the helpers in BattleSim.War.HiveKnow.cs. All arrays are sized once at the war's start.</summary>
+internal sealed class Knowledge
+{
+    /// <summary>By square: when somebody of ours was last seen there (0: never), how many, whether wheels, and where.</summary>
+    public int[] At = []; public ushort[] Men = []; public bool[] Wheels = []; public float[] X = [], Z = [];
+    /// <summary>By square (the stamped sightings only): who holds what was seen there: a place (0 the Hive, a colony), <see cref="HiveMind.Party"/>, or -2 - a nest that carries it.</summary>
+    public int[] By = [];
+    public readonly List<HiveKnows> Buildings = new(256);
+    public void Size(int squares, bool stamped) { At = new int[squares]; Men = new ushort[squares]; Wheels = new bool[squares]; X = new float[squares]; Z = new float[squares]; if (stamped) { By = new int[squares]; Array.Fill(By, int.MinValue); } }
+}
+
+/// <summary>v0.1.2 (bugs W1, B3 3): a Psybug running alone. Body, Id: who (the Id tells a body put in its place later). Nest: its own nest. Kind: News (to the Hive, carrying what <see cref="From"/>
+/// holds, seen up to <see cref="Left"/>), Orders (from the Hive to the nests of place <see cref="Place"/>, every letter taken when it left), Home (back to its nest). Way: 1 + the way map it runs by.
+/// Falling: the news that its colony falls. ToX, ToZ: where it runs now.</summary>
+internal struct Messenger
+{
+    public const byte None = 0, News = 1, Orders = 2, Home = 3;
+    public byte Kind; public int Body, Id, Nest, From, Place, Left, Way, Since; public float ToX, ToZ; public bool Falling;
+}
+
+/// <summary>v0.1.2 (bugs W1, B3 3): an order of the Hive waiting in a place's mailbox for a messenger. Nest: for which nest (-1: empty). Dig: a tunnel the Tunnel bug of that nest is to dig
+/// (-1: an order). Taken: a messenger carries it now. At: when it was written.</summary>
+internal struct Letter { public int Nest, Dig, At; public bool Taken; public Dirtside.Sim.Order Order; }
+
 /// <summary>Something of ours the Hive's bodies have seen. Gone: seen fallen, or looked for and not found.</summary>
-internal struct HiveKnows { public int Number, Kind, Tick; public float X, Z; public bool Gone; }
+internal struct HiveKnows { public int Number, Kind, Tick; public float X, Z; public bool Gone; /* v0.1.2 (bugs W1): who holds it, as Knowledge.By */ public int By; }
 
 /// <summary>One attack: where it goes, which nests, where they gather, and how it is going.</summary>
 internal sealed class HiveAttack
@@ -46,17 +75,27 @@ internal sealed class HiveMind
     public int[] PlaceOf = [], Cut = [], Since = []; public byte[] Doing = []; public bool[] Wild = [];
     /// <summary>By nest: deep asleep at home, far from us: its bodies (but its workers) are not stepped, copied or in the table of neighbours until it stirs. Worked out every second.</summary>
     public bool[] Deep = [];
-    public const byte Home = 0, Attacking = 1, Defending = 2, Founding = 3, Scouting = 4, /* v0.1.1 (A6.6, opening W1): a group sent from the nearest colony to watch our base from afar */ Watching = 5;
+    public const byte Home = 0, Attacking = 1, Defending = 2, Founding = 3, Scouting = 4, /* v0.1.1 (A6.6, opening W1): a group sent from the nearest colony to watch our base from afar */ Watching = 5,
+        /* v0.1.2 (bugs W1, B3 3): a colony's scouts, walking a ring outward until they see something of ours, then home with it */ Looking = 6;
     public int LastSpread, Raised, NextScout, RestUntil, Attacks, CalledBack, ThinkAt, AwakeAll = -1;
     /// <summary>v0.1.1 (A6, opening W1). ColoniesMade: colonies that ever stood (those of the landing and those founded later); ColoniesLost: of them, lost. The Hive turns to war when
     /// hive.json opening.colonyShare of them are lost. Watchers: watching groups raised so far (the first ones are free, those that replace the dead are paid). NextWatch: when the watchers
     /// next look for a new spot. Why: what turned it (0 not yet, 1 the fortress, 2 the colonies, 3 the time).</summary>
     public int ColoniesMade, ColoniesLost, Watchers, NextWatch, Why, ColoniesLanded;
+    /// <summary>v0.1.2 (bugs W1): colonies the Hive has heard are lost (a Psybug brought the word): what turns it to war. Leg: by nest, the leg a colony's scout walks.</summary>
+    public int ColoniesHeardLost; public int[] Leg = [];
     /// <summary>v0.1.1 (A6.6): by nest, where a watching group looks at (what of ours it watches). ColoniesLanded: colonies that stood at the landing.</summary>
     public float[] WatchX = [], WatchZ = [];
-    /// <summary>What its bodies have seen of us: for every 256 m square the last tick somebody of ours was seen there (0: never), how many, and whether trucks.</summary>
-    public int[] SeenAt = []; public ushort[] SeenMen = []; public bool[] SeenWheels = []; public float[] SeenX = [], SeenZ = [];
-    public readonly List<HiveKnows> Buildings = new(256);
+    /// <summary>v0.1.2 (bugs W1, B3 3, the owner: no cheating): what its bodies have seen of us, each sighting stamped with who holds it (Saw), and the Hive's own copy (Mind): what reached it.
+    /// Party: the stamp of the attack under way (its Psybugs carry the plan and what the party sees). PartyNews: news the party saw since its last messenger.</summary>
+    public readonly Knowledge Saw = new(), Mind = new(); public const int Party = -1000; public int PartyNews, PartySent = -1;
+    /// <summary>By nest: news it carries since its last messenger, when that left, and when what it carried last reached the Hive (-1 never); the place it last handed what it saw to, and when.</summary>
+    public int[] NestNews = [], NestSent = [], NestDelivered = [], HandedTo = [], HandedAt = []; public bool[] Holding = [];
+    /// <summary>By place: when the newest news from it that reached the Hive had left there (-1 none).</summary>
+    public int[] HeardFrom = [];
+    /// <summary>Psybug messengers out now (hive.json messenger.most at once, at most <see cref="MessengersMost"/>), and each place's mailbox (<see cref="MailEach"/> letters a place).</summary>
+    public const int MessengersMost = 64, MailEach = 16;
+    public readonly Messenger[] Messengers = new Messenger[MessengersMost]; public Letter[] Mail = []; public int Delivering;
     public HiveAttack? Now; public readonly List<HiveAttack> Past = new(64);
     /// <summary>The arms race: of its dead, by what killed them (0 rounds, 1 blasts, 2 anything else) and by shell; bugs raised by shell; the shell new nests lean towards (-1: none yet).</summary>
     public readonly long[,] Killed = new long[3, 16]; public readonly long[] Grown = new long[16]; public int Lean = -1, ByRounds, ByBlast, ByBlade;
@@ -81,9 +120,18 @@ internal sealed class HiveMind
     public readonly Seat Seat = new();
     /// <summary>Something new seen (a square not seen lately, a building of ours found or seen fallen): counted, so a new attack is planned only when there is news, or every ten seconds.</summary>
     public int News, PlannedNews = -1, PlannedAt = -100000;
-    /// <summary>Build 4: its tunnels (hive.json tunnel.most; 24 places), each with up to six turning points, and its sectors (what probes found). War/Build4State.cs.</summary>
-    public const int TunnelsMost = 24, TunnelWays = 6;
+    /// <summary>Build 4: its tunnels (hive.json tunnel.most; 24 places), each with up to six turning points, and its sectors (what probes found). War/Build4State.cs.
+    /// v0.1.2 (bugs W1): a tunnel is dug by a Tunnel bug and stays as a pair of holes; each pair has its ring of bodies inside (InsideMost places, sized from tunnel.inside at the start):
+    /// the body, the tick it comes out, and the end it comes out of (0 the first hole, 1 the second).</summary>
+    public const int TunnelsMost = 24, TunnelWays = 6, InsideMost = 512;
     public readonly Tunnel[] Tunnels = new Tunnel[TunnelsMost]; public readonly float[] TunnelWayX = new float[TunnelsMost * TunnelWays], TunnelWayZ = new float[TunnelsMost * TunnelWays];
+    public int Inside; public int[] InBody = [], InDue = []; public byte[] InOut = []; public readonly int[] InN = new int[TunnelsMost];
+    /// <summary>By pair and end (tunnel * 2 + end): the tick the last body is due out there, so they come up one after another (tunnel.pour a second).</summary>
+    public readonly int[] InLast = new int[TunnelsMost * 2];
+    /// <summary>v0.1.2 (bugs W1): by nest, its way through tunnels to an order (NestRoute): legs (the hole it goes in by, tunnel * 2 + end, <see cref="RouteMost"/> a nest), how many, the one it
+    /// is on, since when, the order at the end; how many of its bodies are inside a tunnel now; when they last came out of one.</summary>
+    public const int RouteMost = 6;
+    public int[] Route = [], RouteN = [], RouteK = [], RouteAt = [], InTunnel = [], CameOut = []; public Dirtside.Sim.Order[] RouteTo = [];
     public readonly SectorBook Sectors = new();
 }
 

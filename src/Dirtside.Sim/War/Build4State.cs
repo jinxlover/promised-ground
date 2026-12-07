@@ -5,17 +5,18 @@ namespace Dirtside.Sim.Battle;
 
 // v0.1.2 (C0): the yards, the power net and the sonic fence went with the turn away from belts and power.
 
-/// <summary>A tunnel the Hive digs (owned by the tunnels track; hive.json "tunnel"; War/BattleSim.War.HiveDig.cs). State: 0 none, 1 digging, 2 waiting (the ground heaves), 3 open (pouring),
-/// 4 spent (its bugs fight on top), 5 fallen in, 6 going (its nests walk to where they go down).
-/// Nest, Second: the nests that ride it (-1 none). From: the bug building it starts at (-1: the open ground). Hole: the bug hole's building number (-1 none yet).
-/// Since: when it came to this state. Due: the tick its decided step lands (it passes the Hive's seat). Ways, Way: turning points and the next one (HiveMind.TunnelWayX/Z).
-/// X, Z: the head. StartX/Z: where it went down. AimX/Z: what it came for; HoleX/Z: where it comes up. Dug: metres dug. Paid: food paid.
-/// MarkX/Z, MarkR, MarkAt: the rough mark our side feels, how far off it may be, when it was put. AtOpen, Lost: bugs inside when it opened, and those of them the Hive has counted lost.
-/// Under: it comes up beneath our men (lesson "beneath"). Felt: our side feels it now. Told: the player was told of it. Post: a listening post hears it. Sent: its nests were told to attack. Blocked: it ran into a fence it didn't know.</summary>
+/// <summary>A tunnel of the Hive (owned by the bugs track; hive.json "tunnel"; War/BattleSim.War.HiveDig.cs). v0.1.2 (bugs W1, the owner: the Tunnel bug burrows in itself and comes up at the
+/// far end): State 0 none; 6 going (its Tunnel bug walks to where it goes under); 1 digging (the bug is underground, the head travels); 2 waiting (the ground heaves where it comes up);
+/// 3 a pair (two holes joined for good: bodies go in one and out of the other); 5 cut (a hole was closed: those still inside come out of the other end, then the slot is free).
+/// Bier, BierId: the Tunnel bug (its place in the body list and its Id). Nest: its nest. HoleA, SlotA: the first hole's Number and its place in the war's buildings (-1 none yet);
+/// Hole, SlotB: the second's. Since: when it came to this state. Due: the tick its decided step lands (it passes the Hive's seat). Told: the order to dig has reached the Tunnel bug
+/// (a Psybug carries it out of the Hive's circle). Ways, Way: turning points and the next one (HiveMind.TunnelWayX/Z). X, Z: the head. StartX/Z: the first hole. AimX/Z: what it came for;
+/// HoleX/Z: where it comes up. Dug: metres dug. Paid: food paid. MarkX/Z, MarkR, MarkAt: the rough mark our side feels, how far off it may be, when it was put.
+/// Under: it comes up beneath our men (lesson "beneath"). Felt: our side feels it now. Told: the player was told of it. Post: a listening post hears it. Blocked: unused (the fence is gone).</summary>
 internal struct Tunnel
 {
-    public byte State; public int Nest, Second, From, Hole, Since, Due, Ways, Way, MarkAt, AtOpen, Lost, Paid; public float X, Z, StartX, StartZ, AimX, AimZ, HoleX, HoleZ, Dug, MarkX, MarkZ, MarkR;
-    public bool Under, Felt, Told, Post, Sent, Blocked;
+    public byte State; public int Bier, BierId, Nest, HoleA, SlotA, Hole, SlotB, Since, Due, Ways, Way, MarkAt, Paid; public float X, Z, StartX, StartZ, AimX, AimZ, HoleX, HoleZ, Dug, MarkX, MarkZ, MarkR;
+    public bool Under, Felt, Told, Post, Ordered, Blocked;
 }
 
 /// <summary>A group of what the Hive knows of us (owned by the probes track; R section 6; War/BattleSim.War.HiveProbe.cs): what it saw there and when, its probes and what they found.

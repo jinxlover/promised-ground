@@ -9,7 +9,7 @@ public sealed partial class BattleSim
     {
         var h = _houses[b.Group]; var k = _d.Kinds[b.Kind]; ref var t = ref _task[i]; b.Hurt = MathF.Max(0, b.Hurt - Dt * 0.4f); b.Cool -= Dt; b.Wait -= Dt;
         if (b.Bleed > 0) { b.Hp -= b.Bleed * Dt; b.Bleed = MathF.Max(0, b.Bleed - b.Full * 0.0006f); if (b.Hp <= 0) { fx.Add(FxKind.Die, i).At = 0.5f; return; } }
-        if (_w is not null && Still(i, ref b, h)) return; b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.25f + 0.15f * b.Dice.Unit(); Sense(i, ref b, h, ref t); }
+        if (_w is not null && OnErrand(i, ref b, k, b.Pace * (b.Hp < b.Full * 0.35f ? 0.8f : 1))) return; /* v0.1.2 (bugs W1): a messenger, a Tunnel bug sent to dig, a body going through a tunnel (BattleSim.War.HiveMail.cs) */ if (_w is not null && Still(i, ref b, h)) return; b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.25f + 0.15f * b.Dice.Unit(); Sense(i, ref b, h, ref t); }
         var legs = BitOperations.PopCount((uint)(b.PartsLost & 15)); var pace = b.Pace * (1 - 0.22f * legs) * (b.Hp < b.Full * 0.35f ? 0.8f : 1); if (pace < 0.15f) pace = 0.15f; if (_tick < h.Shock) pace *= 0.35f;
         if (b.Act == Act.Work && b.Work > 0) { b.Work -= Dt; Move(i, ref b, 0, 0, false); if (b.Work <= 0) { float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw), r = _d.Bugs.MoundRadius; ref var f = ref fx.Add(FxKind.Bank, i); f.X = b.X + s * (k.Radius + r * 0.6f); f.Z = b.Z + c * (k.Radius + r * 0.6f); f.P = r; f.Q = _d.Bugs.Mound * b.Dice.Range(0.85f, 1.2f); } return; }
         if (b.Threat >= 0 && (!_s[b.Threat].Alive || b.Role == Role.Porter || b.Role == Role.Mason && t.Duty == Duty.Build)) b.Threat = -1; if (b.Threat >= 0 && Fights(i, ref b, k, pace, fx)) return; if (_w is not null && Toils(i, ref b, h, ref t, k, pace, fx)) return; if (_w is not null && Builds(i, ref b, ref t, k, pace)) return; /* v0.1.1: a builder at its work (BattleSim.War.HiveOpen.cs) */ if (_w is not null && Gnaws(i, ref b, h, ref t, k, fx)) return;
@@ -22,12 +22,12 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>Out of the burrow again, if there is still something to do. In a war (Build 4) it never waits again: a nest pours out steadily, through the bug hole of the tunnel
-    /// it rides while that is open, else at home; and it steps out to the nearest free ground if the mouth is inside something solid. Any thread: reads only what isn't its own.</summary>
+    /// <summary>Out of the burrow again, if there is still something to do. In a war (Build 4) it never waits again: a nest pours out steadily at home (v0.1.2: tunnels are pairs of holes
+    /// now, BattleSim.War.HiveDig.cs); it steps out to the nearest free ground if the mouth is inside something solid. Any thread: reads only what isn't its own.</summary>
     private void ComesOut(ref Body b)
     {
         var h = _houses[b.Group]; if (_w is null && h.Plan == Plan.Leave && !b.Dice.Chance(h.Fetch / 8f)) { b.Under = 200 + b.Dice.Below(100); return; }
-        float x = h.HomeX, z = h.HomeZ, yaw = (uint)h.Burrow < (uint)_burrows.Length ? _burrows[h.Burrow].Yaw : b.Yaw, spread = 1; if (_w is not null && TunnelMouth(h.I, out var hx, out var hz, out var hy)) { x = hx; z = hz; yaw = hy; spread = 0; } // Build 5 (item 36): out of the middle of the mouth, one after another
+        float x = h.HomeX, z = h.HomeZ, yaw = (uint)h.Burrow < (uint)_burrows.Length ? _burrows[h.Burrow].Yaw : b.Yaw, spread = 1;
         if (spread > 0) { x += b.Dice.Range(-spread, spread); z += b.Dice.Range(-spread, spread); } if (_w is not null) (x, z) = FreeSpot(x, z);
         b.Gone = false; b.X = x; b.Z = z; b.VX = b.VZ = 0; b.Yaw = b.AimYaw = yaw; b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; b.Climb = _w is null ? 0.7f : MathF.Max(0, Td.Rise) + WalkOutTime(b); Do(ref b, Act.Emerge);
     }

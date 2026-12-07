@@ -40,17 +40,17 @@ public sealed partial class BattleSim
     {
         var m = _hive; var b = m.Sectors.Sectors; var pd = Pd; var fresh = (int)(120 * ISimView.TicksPerSecond);
         for (var k = 0; k < SectorBook.Slots; k++) { ref var s = ref b[k]; s.Men = s.Guns = s.Lines = s.Posts = s.Fresh = 0; s.Worth = 0; s.HasBest = false; s.Wheels = false; }
-        foreach (var k in m.Buildings)
+        foreach (var k in m.Mind.Buildings) // v0.1.2 (bugs W1): only what reached the Hive
         {
             if (k.Gone) continue; var n = SectorAt(k.X, k.Z, true); if (n < 0) continue; ref var s = ref b[n]; var d = _d.Buildings[k.Kind];
             if (d.Does == Purpose.Gun) s.Guns++; if (d.Does.IsLine()) s.Lines++;
             var w = WorthOf(k, strength); if (w > s.Worth) { s.Worth = w; s.Best = k.Number; s.HasBest = true; }
             if (_tick - k.Tick < fresh) s.Fresh++; s.SeenAt = Math.Max(s.SeenAt, k.Tick);
         }
-        for (var q = 0; q < m.SeenAt.Length; q++)
+        var mind = m.Mind; for (var q = 0; q < mind.At.Length; q++)
         {
-            if (m.SeenAt[q] == 0 || _tick - m.SeenAt[q] > Stale || m.SeenMen[q] == 0) continue; var n = SectorAt(m.SeenX[q], m.SeenZ[q], true); if (n < 0) continue; ref var s = ref b[n];
-            s.Men += m.SeenMen[q]; s.Wheels |= m.SeenWheels[q]; if (_tick - m.SeenAt[q] < fresh) s.Fresh++; s.SeenAt = Math.Max(s.SeenAt, m.SeenAt[q]); var w = m.SeenWheels[q] ? 2.2f : 1.2f; if (w > s.Worth && !s.HasBest) s.Worth = w;
+            if (mind.At[q] == 0 || _tick - mind.At[q] > Stale || mind.Men[q] == 0) continue; var n = SectorAt(mind.X[q], mind.Z[q], true); if (n < 0) continue; ref var s = ref b[n];
+            s.Men += mind.Men[q]; s.Wheels |= mind.Wheels[q]; if (_tick - mind.At[q] < fresh) s.Fresh++; s.SeenAt = Math.Max(s.SeenAt, mind.At[q]); var w = mind.Wheels[q] ? 2.2f : 1.2f; if (w > s.Worth && !s.HasBest) s.Worth = w;
         }
         // A sector where it knows of nothing any more is let go (unless a probe is out there).
         for (var k = 0; k < SectorBook.Slots; k++) { ref var s = ref b[k]; if (!s.Used || s.Men > 0 || s.Worth > 0 || s.Guns + s.Lines > 0 || ProbingSector(k)) continue; s = default; m.Sectors.Count--; }
@@ -72,7 +72,7 @@ public sealed partial class BattleSim
     /// <summary>Trenches, banks and fences it has seen within so far (not pipes or power poles: they don't hold anything).</summary>
     private int LinesNear(float x, float z, float far)
     {
-        var n = 0; foreach (var k in _hive.Buildings) { if (k.Gone) continue; var d = _d.Buildings[k.Kind].Does; if (!d.IsLine()) continue; if ((k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < far * far) n++; } return n;
+        var n = 0; foreach (var k in _hive.Mind.Buildings) { if (k.Gone) continue; var d = _d.Buildings[k.Kind].Does; if (!d.IsLine()) continue; if ((k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < far * far) n++; } return n;
     }
 
     /// <summary>The weight of its probes there now: full for probe.strikeWithin seconds after the newest, then fading over probe.remember seconds.</summary>
@@ -110,13 +110,13 @@ public sealed partial class BattleSim
     /// <summary>The name of what is in a sector, for its thoughts.</summary>
     private string SectorWhat(in Sector s)
     {
-        if (s.HasBest) foreach (var k in _hive.Buildings) if (k.Number == s.Best) return _d.Buildings[k.Kind].Shown.ToLowerInvariant(); return s.Wheels ? "road" : "camp";
+        if (s.HasBest) foreach (var k in _hive.Mind.Buildings) if (k.Number == s.Best) return _d.Buildings[k.Kind].Shown.ToLowerInvariant(); return s.Wheels ? "road" : "camp";
     }
 
     /// <summary>Where a probe goes in a sector: the best thing it knows there, or the middle.</summary>
     private (float, float) SectorAim(in Sector s)
     {
-        if (s.HasBest) foreach (var k in _hive.Buildings) if (k.Number == s.Best && !k.Gone) return (k.X, k.Z); return (s.X, s.Z);
+        if (s.HasBest) foreach (var k in _hive.Mind.Buildings) if (k.Number == s.Best && !k.Gone) return (k.X, k.Z); return (s.X, s.Z);
     }
 
     /// <summary>Each think while no offensive gathers: up to probe.probes small nests go out, each to a different sector, the most worth with the least fresh knowledge first.</summary>
@@ -135,23 +135,19 @@ public sealed partial class BattleSim
         Household? nest = null; foreach (var h in _houses) { if (!Free(h) || h.Plan == Plan.Attack || Held(h.I)) continue; if (nest is null || h.Fighters < nest.Fighters) nest = h; } if (nest is null) return;
         var slot = -1; for (var n = 0; n < ProbesMost; n++) if (_probes[n].State == 0) { slot = n; break; } if (slot < 0) return;
         ref var sec = ref b[pick]; var (ax, az) = SectorAim(sec); var need = Believed(ax, az, out _, out _, out _); var sure = Confidence(pick); var what = SectorWhat(sec); var start = AliveIn(nest.I);
-        // By tunnel, at times (before "beneath" it comes up outside the reach it believes we have; after, beneath our men at times): that tests the ground and any fence too.
-        var tunnel = Td.Most > 0 && _dice.Chance(Math.Clamp(pd.ByTunnel, 0, 1)) && TunnelFor(nest, ax, az);
-        float ex = ax, ez = az; if (!tunnel)
+        // v0.1.2 (bugs W1): at times a Tunnel bug digs towards it first (before "beneath" it comes up outside the reach it believes we have; after, beneath our men at times); the probe walks,
+        // and goes through any pair that stands on its way (NestRoute).
+        var tunnel = Td.Most > 0 && _dice.Chance(Math.Clamp(pd.ByTunnel, 0, 1)) && TunnelFor(nest.X, nest.Z, ax, az);
+        float ex = ax, ez = az;
         {
             var d = MathF.Sqrt((nest.X - ax) * (nest.X - ax) + (nest.Z - az) * (nest.Z - az)); if (d > pd.Edge && d > 0) { ex = ax + (nest.X - ax) / d * pd.Edge; ez = az + (nest.Z - az) / d * pd.Edge; }
             SetDoing(nest.I, HiveMind.Attacking); Decide(nest, new Told(OrderKind.Move, 0, ex, ez));
         }
-        _probes[slot] = new HiveProbe { State = tunnel ? HiveProbe.Under : HiveProbe.Going, Nest = nest.I, Sector = pick, Number = ++_probeN, At = _tick, Contact = -1, Hit = -1, Shell = -1, Rose = -1, Start = start, AimX = ax, AimZ = az, EdgeX = ex, EdgeZ = ez };
+        _probes[slot] = new HiveProbe { State = HiveProbe.Going, Nest = nest.I, Sector = pick, Number = ++_probeN, At = _tick, Contact = -1, Hit = -1, Shell = -1, Rose = -1, Start = start, AimX = ax, AimZ = az, EdgeX = ex, EdgeZ = ez };
         sec.Sent += start;
-        Think($"Probe {_probeN}: {start} bugs go{(tunnel ? " by tunnel" : "")} to test the {what} to the {WayOf(ax, az)}. It believes it needs {need:F0} there but is {(sure < 0.3f ? "unsure" : "not sure enough")} ({sure * 100:F0}%)", ax, az);
+        Think($"Probe {_probeN}: {start} bugs go{(tunnel ? ", a Tunnel bug digging ahead," : "")} to test the {what} to the {WayOf(ax, az)}. It believes it needs {need:F0} there but is {(sure < 0.3f ? "unsure" : "not sure enough")} ({sure * 100:F0}%)", ax, az);
     }
 
-    /// <summary>A probe by tunnel, from where the nest stands (or a bug hole it holds nearer).</summary>
-    private bool TunnelFor(Household h, float ax, float az) { var (sx, sz, from) = TunnelStart(h.X, h.Z, ax, az); return DigTunnel(h, -1, sx, sz, ax, az, from); }
-
-    /// <summary>The state of the tunnel a nest rides (TunnelFree: none).</summary>
-    private byte TunnelOf(int nest) { foreach (ref readonly var t in _hive.Tunnels.AsSpan()) if (t.State != TunnelFree && (t.Nest == nest || t.Second == nest)) return t.State; return TunnelFree; }
 
     /// <summary>Each think: every probe out goes on, hits, measures, and is called back.</summary>
     private void StepProbes()
@@ -162,25 +158,21 @@ public sealed partial class BattleSim
         for (var n = 0; n < ProbesMost; n++)
         {
             ref var p = ref _probes[n]; if (p.State == 0) continue; var h = _houses[p.Nest]; var left = AliveIn(p.Nest);
+            if (p.State == HiveProbe.Back) { Heard(ref p, left); continue; } // v0.1.2 (bugs W1): what it found reaches the Hive only with a Psybug, or when it is home
             if (left == 0 || h.Used == 0 || Wild(h) || m.PlaceOf[p.Nest] < 0) { EndProbe(ref p, left, left == 0 ? "every bug of it died" : "it went wild"); continue; }
             if (won > 0 && touching > 0 && p.Contact >= 0 && _tick - h.StungAt < 4 * ISimView.TicksPerSecond) { var share = (won + touching - 1) / touching; p.Killed += Math.Min(share, won); won -= Math.Min(share, won); touching--; }
-            if (p.State == HiveProbe.Under)
-            {
-                // By tunnel: it measures from when it is out of the hole.
-                var t = TunnelOf(p.Nest); if (t == TunnelFallen) { EndProbe(ref p, left, "its tunnel fell in"); continue; } if (t == TunnelFree) { EndProbe(ref p, left, "no tunnel after all"); continue; }
-                if (t is TunnelGoing or TunnelDigging or TunnelWaiting || BelowIn(p.Nest) > 0) continue; p.State = HiveProbe.Hitting; p.Hit = _tick;
-            }
             // First contact: one of ours stung it. From then on it watches for the answer.
-            if (p.Contact < 0 && h.StungAt >= p.At) { p.Contact = h.StungAt; p.Seen0 = MenNear(p.AimX, p.AimZ, pd.MenWithin, Fresh, out _, out _); p.SeenMost = p.Seen0; }
+            var eyes = Carried(p.Nest); // v0.1.2: what the probe itself saw (it carries it), and what the Hive knew when it left
+            if (p.Contact < 0 && h.StungAt >= p.At) { p.Contact = h.StungAt; p.Seen0 = MenNear(eyes, p.AimX, p.AimZ, pd.MenWithin, Fresh, out _, out _); p.SeenMost = p.Seen0; }
             if (p.State == HiveProbe.Going)
             {
                 var there = (h.X - p.EdgeX) * (h.X - p.EdgeX) + (h.Z - p.EdgeZ) * (h.Z - p.EdgeZ) < 150 * 150;
-                if (there || p.Contact >= 0 || (_tick - p.At) * Dt > 600) { p.State = HiveProbe.Hitting; p.Hit = _tick; Send(h, p.AimX, p.AimZ); }
+                if (there || p.Contact >= 0 || (_tick - p.At) * Dt > 600) { p.State = HiveProbe.Hitting; p.Hit = _tick; Send(h, p.AimX, p.AimZ, true); } // its own word: the plan went with it
                 continue;
             }
             if (p.Contact >= 0)
             {
-                var seen = MenNear(p.AimX, p.AimZ, pd.MenWithin, Fresh, out _, out _); p.SeenMost = Math.Max(p.SeenMost, seen);
+                var seen = MenNear(eyes, p.AimX, p.AimZ, pd.MenWithin, Fresh, out _, out _); p.SeenMost = Math.Max(p.SeenMost, seen);
                 if (p.Shell < 0 && h.ShelledAt >= p.Contact) p.Shell = h.ShelledAt - p.Contact; // a shell fell on it: the guns answered
                 if (p.Rose < 0 && p.SeenMost >= p.Seen0 + Math.Max(1, pd.ReactMen)) p.Rose = _tick - p.Contact; // more of ours came
             }
@@ -192,13 +184,30 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>A probe ends: it is called back (an order through the seat), and what it found goes into its sector.</summary>
+    /// <summary>A probe ends: it turns back by its own word (the plan went with it). v0.1.2 (bugs W1, no cheating): what it found reaches the Hive only when its news does (a Psybug of it
+    /// runs, or it walks into a circle and that place's messenger comes; <see cref="Heard"/>). Until then the probe's place stays taken.</summary>
     private void EndProbe(ref HiveProbe p, int left, string why)
     {
-        var m = _hive; var pd = Pd; var h = _houses[p.Nest];
-        // Called back: a tunnel raid it rode is over too.
-        for (var k = 0; k < m.Tunnels.Length; k++) { ref var t = ref m.Tunnels[k]; if (t.State == TunnelSpent && (t.Nest == p.Nest || t.Second == p.Nest)) EndTunnel(ref t, "The probe's tunnel raid is called back"); }
-        if (h.Able > 0 && !Wild(h) && m.Doing[p.Nest] == HiveMind.Attacking && !(m.Now?.Nests.Contains(p.Nest) ?? false)) { Decide(h, new Told(OrderKind.Back, 0, h.X, h.Z)); SetDoing(p.Nest, HiveMind.Home); }
+        var m = _hive; var h = _houses[p.Nest];
+        if (h.Able > 0 && !Wild(h) && m.Doing[p.Nest] == HiveMind.Attacking && !(m.Now?.Nests.Contains(p.Nest) ?? false)) { DecideHere(h, new Told(OrderKind.Back, 0, h.X, h.Z)); SetDoing(p.Nest, HiveMind.Home); }
+        if (left == 0 || h.Used == 0 || Wild(h)) { Think($"Probe {p.Number} never comes back ({why}): the Hive learns nothing from it", p.AimX, p.AimZ); p = default; return; }
+        p.State = HiveProbe.Back; p.Left = left; p.Ended = _tick; p.Why = why; if ((uint)p.Nest < (uint)m.Holding.Length) { m.Holding[p.Nest] = true; m.NestNews[p.Nest]++; } // what it learnt is news it carries
+    }
+
+    /// <summary>A probe on its way back: once what it carries has reached the Hive (its own messenger, its own walk into the Hive's circle, or the news of the place it walked home to),
+    /// what it found goes into its sector. Dead first: the Hive learns nothing.</summary>
+    private void Heard(ref HiveProbe p, int alive)
+    {
+        var m = _hive; var n = p.Nest; if ((uint)n >= (uint)m.NestDelivered.Length) { p = default; return; }
+        var heard = m.NestDelivered[n] >= p.Ended || m.HandedAt[n] >= p.Ended && (uint)m.HandedTo[n] < (uint)m.HeardFrom.Length && (m.HandedTo[n] == 0 || m.HeardFrom[m.HandedTo[n]] >= m.HandedAt[n]);
+        if (!heard) { if (alive == 0 && !m.Holding[n] || (_tick - p.Ended) * Dt > 3600) { Think($"Probe {p.Number}'s news never reached the Hive", p.AimX, p.AimZ); p = default; } return; }
+        ProbeLearnt(ref p, p.Left, p.Why ?? "");
+    }
+
+    /// <summary>What a probe found goes into its sector (it has reached the Hive).</summary>
+    private void ProbeLearnt(ref HiveProbe p, int left, string why)
+    {
+        var m = _hive; var pd = Pd;
         var lost = Math.Max(0, p.Start - left); var met = p.Contact >= 0;
         if ((uint)p.Sector < SectorBook.Slots && m.Sectors.Sectors[p.Sector].Used)
         {
@@ -227,6 +236,7 @@ public sealed partial class BattleSim
 /// Start: its bugs alive when sent. Seen0, SeenMost: our men it saw at contact, and the most since. Killed: ours it downed. AimX/Z: what it tests; EdgeX/Z: where it waits first.</summary>
 internal struct HiveProbe
 {
-    public const byte Going = 1, Hitting = 2, Under = 3;
-    public byte State; public int Nest, Sector, Number, At, Hit, Contact, Shell, Rose, Start, Seen0, SeenMost, Killed; public float AimX, AimZ, EdgeX, EdgeZ;
+    /// <summary>v0.1.2 (bugs W1): Back: it ended and turns home; what it found waits until its news reaches the Hive (Ended: when it ended, Left: its bugs alive then, Why: why it ended).</summary>
+    public const byte Going = 1, Hitting = 2, Back = 4;
+    public byte State; public int Nest, Sector, Number, At, Hit, Contact, Shell, Rose, Start, Seen0, SeenMost, Killed, Ended, Left; public float AimX, AimZ, EdgeX, EdgeZ; public string? Why;
 }

@@ -327,6 +327,8 @@ public interface IWar : ICommanded
     int CopyVehicles(Span<VehicleNow> into) => 0;
     /// <summary>bugs W1 (rts-ui draws it): a bug under the mouse, as far as our side may know it.</summary>
     BugInfo InspectBug(int body) => default;
+    /// <summary>bugs W1: how far each of our finished Listening Posts hears now (m; listen.hear times the number of finished posts; 0 with none), for the post's label.</summary>
+    float PostHears => 0;
 }
 
 // ---- v0.1.2 views (C0). Each is answered by the track that owns it; until then the Copy calls return nothing.

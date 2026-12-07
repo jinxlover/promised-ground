@@ -60,8 +60,8 @@ public class B4CrashTests(ITestOutputHelper log) : IDisposable
         var q5 = squads[5]; s.Give(new Order(OrderKind.Move, q5.I, ship.X + 40, ship.Z + 140));
         var line = Place(s, "trench_line", ship.X + 52, ship.Z + 140, 0, 0); line.Long = 30;
         var hive = (HiveMind)Field(s, "_hive"); var nest = ((Household[])Field(s, "_houses")).First(x => x.Used > 0 && x.Able > 0 && hive.PlaceOf[x.I] >= 0);
-        var me = new Vector2(ship.X + 40, ship.Z + 140); Call(s, "Learnt", Lesson.Beneath, "Coming up beneath"); Call(s, "Spotted", me.X, me.Y, 10, false);
-        Assert.True((bool)Call(s, "DigTunnel", nest, -1, nest.X, nest.Z, me.X, me.Y, -1)!, "no tunnel was begun");
+        var me = new Vector2(ship.X + 40, ship.Z + 140); Call(s, "Learnt", Lesson.Beneath, "Coming up beneath"); Call(s, "Spotted", me.X, me.Y, 10, false, 0);
+        Assert.True((bool)Call(s, "TunnelFor", nest.X, nest.Z, me.X, me.Y)!, "no tunnel was begun");
         // Bugs beside the band: fighting, so the music goes to battle.
         int Put(string name) { for (var i = 0; i < s.Puttable.Count; i++) if (s.Puttable[i].Name == name) return i; throw new InvalidOperationException(name); }
         var band = squads[1]; s.Do(new Cheat(CheatKind.Put, Put("Glue bugs"), 8, band.X + 60, band.Z)); s.Do(new Cheat(CheatKind.Put, Put("Flame bugs"), 6, band.X - 60, band.Z));

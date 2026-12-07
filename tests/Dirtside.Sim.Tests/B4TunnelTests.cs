@@ -5,7 +5,7 @@ using Dirtside.Sim.Save;
 
 namespace Dirtside.Sim.Tests;
 
-/// <summary>Build 4, item 9: bug tunnels and bug holes (track tunnels). Does-it-break checks only; how it plays is the owner's to see. Each was seen failing once (docs/reports/b4-tunnels.md).</summary>
+/// <summary>Build 4, item 9: bug tunnels and bug holes (track tunnels; v0.1.2 bugs W1: a Tunnel bug digs them, V012BugTests checks the pairs). Does-it-break checks only; how it plays is the owner's to see. Each was seen failing once (docs/reports/b4-tunnels.md).</summary>
 public class B4TunnelTests : IDisposable
 {
     private static readonly WarSetup Small = new(Half: 1500, Apart: 1200, Squads: 1, Bugs: 600);
@@ -21,8 +21,8 @@ public class B4TunnelTests : IDisposable
     {
         var s = BattleSim.NewWar(5, Small, With(("hive.hive.tunnel.speed", 10), ("hive.hive.delay", 0), ("hive.hive.tunnel.underChance", beneath ? 1 : 0))); s.Step();
         var hive = (HiveMind)Field(s, "_hive"); var h = ((Household[])Field(s, "_houses")).First(x => x.Used > 0 && x.Able > 0 && hive.PlaceOf[x.I] >= 0); var q = ((Squad[])Field(s, "_squads")).First(x => x.Used > 0 && x.Able > 0 && x.Trade == Trade.Soldiers);
-        if (beneath) Call(s, "Learnt", [Lesson.Beneath, "Coming up beneath"]); Call(s, "Spotted", [q.X, q.Z, 10, false]);
-        Assert.True((bool)Call(s, "DigTunnel", [h, -1, h.X, h.Z, q.X, q.Z, -1])!, "no tunnel was begun"); return (s, h, q);
+        if (beneath) Call(s, "Learnt", [Lesson.Beneath, "Coming up beneath"]); Call(s, "Spotted", [q.X, q.Z, 10, false, 0]);
+        Assert.True((bool)Call(s, "TunnelFor", [h.X, h.Z, q.X, q.Z])!, "no tunnel was begun"); return (s, h, q); // v0.1.2 (bugs W1): a Tunnel bug of the Hive digs it
     }
 
     private static Tunnel First(BattleSim s) => ((HiveMind)Field(s, "_hive")).Tunnels.First(t => t.State != 0);
@@ -44,23 +44,13 @@ public class B4TunnelTests : IDisposable
         }
     }
 
-    /// <summary>A nest underground is away, not dead: its slot isn't free, it keeps its place, the Hive still counts it; and it comes out again.</summary>
-    [Fact]
-    public void ANestHeldInATunnelIsNotCountedDead()
-    {
-        var (s, h, _) = Ready(false); using var _s = s; var hive = (HiveMind)Field(s, "_hive"); var nests = s.Hive().Nests; var place = hive.PlaceOf[h.I];
-        StepUntil(s, () => First(s).State == 1 && First(s).Dug > 30, 20 * 120); for (var i = 0; i < 100; i++) s.Step();
-        Assert.Equal(0, h.Able); Assert.True(h.Used > 0); Assert.False((bool)Call(s, "Empty", [h.First, h.Count])!); Assert.Equal(place, hive.PlaceOf[h.I]); Assert.Equal(nests, s.Hive().Nests); Assert.True(s.Hive().Bugs > 0);
-        StepUntil(s, () => h.Able > 0, 20 * 400); // and it pours out
-    }
-
     /// <summary>Saved while the head digs: loaded, the same tunnel goes on, its nest still held below, and it still opens.</summary>
     [Fact]
     public void ASaveMidTunnelLoadsTheSameTunnel()
     {
         var (s, h, _) = Ready(false); using var _s = s; StepUntil(s, () => First(s).State == 1 && First(s).Dug > 30, 20 * 120); var then = First(s);
         Directory.CreateDirectory(_folder); var file = Path.Combine(_folder, "tunnel.war"); WarSave.Take(s, new SaveInfo("test", "own", new DateTime(2026, 12, 5), 1, "", "test")).Write(file);
-        using var l = WarSave.Load(file); Assert.Equal(then, First(l)); var bodies = (Body[])Field(l, "_b"); for (var i = h.First; i < h.First + h.Count; i++) if (bodies[i].Act != Act.Dead) Assert.True(bodies[i].Gone && bodies[i].Under < 0, $"body {i} is not held below");
+        using var l = WarSave.Load(file); Assert.Equal(then, First(l)); var bodies = (Body[])Field(l, "_b"); Assert.True(bodies[then.Bier].Gone && bodies[then.Bier].Under < 0, "the Tunnel bug is not underground"); // v0.1.2: the Tunnel bug digs, its nest stays above
         StepUntil(l, () => First(l).State is 2 or 3, 20 * 400);
     }
 

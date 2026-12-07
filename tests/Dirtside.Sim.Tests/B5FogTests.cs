@@ -22,8 +22,8 @@ public class B5FogTests
     {
         var s = BattleSim.NewWar(5, Small, With(("hive.hive.tunnel.speed", speed), ("hive.hive.delay", 0), ("hive.hive.tunnel.underChance", 1))); s.Step();
         var hive = (HiveMind)Field(s, "_hive"); var h = ((Household[])Field(s, "_houses")).First(x => x.Used > 0 && x.Able > 0 && hive.PlaceOf[x.I] >= 0); var q = ((Squad[])Field(s, "_squads")).First(x => x.Used > 0 && x.Able > 0 && x.Trade == Trade.Soldiers);
-        Call(s, "Learnt", Lesson.Beneath, "Coming up beneath"); Call(s, "Spotted", q.X, q.Z, 10, false);
-        Assert.True((bool)Call(s, "DigTunnel", h, -1, h.X, h.Z, q.X, q.Z, -1)!, "no tunnel was begun"); return (s, h);
+        Call(s, "Learnt", Lesson.Beneath, "Coming up beneath"); Call(s, "Spotted", q.X, q.Z, 10, false, 0);
+        Assert.True((bool)Call(s, "TunnelFor", h.X, h.Z, q.X, q.Z)!, "no tunnel was begun"); return (s, h);
     }
 
     /// <summary>Item 36: every second while the head digs, a heave stands at the head in CopyHeaves where somebody of ours watches the ground, and none where nobody does.</summary>
@@ -50,21 +50,24 @@ public class B5FogTests
         Assert.True(bulged, "no heave was listed over the waiting head");
     }
 
-    /// <summary>Item 36: the bugs of a hole come up one after another, never two the same tick, each rising out of the ground (Lift below it, going up) before it walks out; none in a building.</summary>
+    /// <summary>Item 36: the bugs of a hole come up one after another, never two the same tick, each rising out of the ground (Lift below it, going up) before it walks out; none in a building.
+    /// v0.1.2 (bugs W1): the Tunnel bug's pair stands; the nest is sent past the far hole, goes in at the first and comes up out of the far one.</summary>
     [Fact]
     public void BugsPourOutOfAHoleOneByOneRising()
     {
         var (s, h) = Tunnel(); using var _s = s; s.ShowAll = true; for (var i = 0; i < 20 * 400 && First(s).State != 3; i++) s.Step(); Assert.Equal(3, First(s).State);
-        var bodies = (Body[])Field(s, "_b"); var g = (Footing)Field(s, "_g"); var first = new Dictionary<int, long>(); var lift = new Dictionary<int, float>(); var rose = 0;
-        for (var i = 0; i < 20 * 30; i++)
+        var t = First(s); float dx = t.HoleX - t.StartX, dz = t.HoleZ - t.StartZ, l = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); Call(s, "GiveNest", h, new Order(OrderKind.Move, 0, t.HoleX + dx / l * 150, t.HoleZ + dz / l * 150));
+        var bodies = (Body[])Field(s, "_b"); var g = (Footing)Field(s, "_g"); var first = new Dictionary<int, long>(); var lift = new Dictionary<int, float>(); var rose = 0; var gone = new HashSet<int>(); var seen = new HashSet<int>();
+        for (var i = 0; i < 20 * 120; i++)
         {
-            s.Step(); var outNow = 0;
+            s.Step(); var outNow = 0; var now = new HashSet<int>();
             foreach (ref readonly var v in s.Bodies)
             {
-                if (v.Side != Side.Bugs || !Owned(v.Id, h)) continue; if (!first.ContainsKey(v.Id)) { first[v.Id] = s.Tick; outNow++; Assert.True(v.Lift < -0.2f, $"bug {v.Id} came up standing (Lift {v.Lift:F2})"); Assert.False(g.Stuck((float)v.X, (float)v.Z), $"bug {v.Id} came up inside a building"); }
+                if (v.Side != Side.Bugs || !Owned(v.Id, h)) continue; now.Add(v.Id); if (gone.Contains(v.Id) && !first.ContainsKey(v.Id)) { first[v.Id] = s.Tick; outNow++; Assert.True(v.Lift < -0.2f, $"bug {v.Id} came up standing (Lift {v.Lift:F2})"); Assert.False(g.Stuck((float)v.X, (float)v.Z), $"bug {v.Id} came up inside a building"); }
                 if (v.Act == Act.Emerge && lift.TryGetValue(v.Id, out var was) && v.Lift < was - 1e-4f) Assert.Fail($"bug {v.Id} sank while coming up ({was:F2} to {v.Lift:F2})");
-                if (lift.TryGetValue(v.Id, out var before) && before < -0.05f && v.Lift >= -0.01f) rose++; lift[v.Id] = v.Lift;
+                if (first.ContainsKey(v.Id) && lift.TryGetValue(v.Id, out var before) && before < -0.05f && v.Lift >= -0.01f) rose++; lift[v.Id] = v.Lift;
             }
+            foreach (var id in seen) if (!now.Contains(id) && bodies[id & 0xFFFF].Gone && bodies[id & 0xFFFF].Act != Act.Dead) { gone.Add(id); lift.Remove(id); } seen = now;
             Assert.True(outNow <= 1, $"tick {s.Tick}: {outNow} bugs came up at once");
         }
         Assert.True(first.Count >= 40, $"only {first.Count} bugs came out"); Assert.True(rose >= first.Count / 2, $"only {rose} of {first.Count} were seen to rise to the ground");
