@@ -11,5 +11,7 @@
     <InternalsVisibleTo Include="Dirtside.Sim.Tests" />
     <!-- The numbers of the battle travel inside the rules, so every program that uses them has them. -->
     <EmbeddedResource Include="..\..\data\battle\*.json" LogicalName="battle.%(Filename)%(Extension)" />
+    <!-- v0.1.2 (warrenart): the rooms of the buildings men go into, written beside their models (tools/blender/rooms.py); read by RoomFile. -->
+    <EmbeddedResource Include="..\..\assets\places\rooms\*.rooms.json" LogicalName="rooms.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
