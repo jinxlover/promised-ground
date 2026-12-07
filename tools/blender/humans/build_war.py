@@ -76,7 +76,7 @@ def joints(L, bay=5.0):
     n = max(1, round(2 * L / bay)); return [-L + 2 * L / n * j for j in range(n + 1)]
 
 
-def wall(k, f, L, y0, y1, arches, layer="concrete", back="glow", depth=.32, x0=None):
+def wall(k, f, L, y0, y1, arches, layer="concrete", back="glow", depth=.32, x0=None, segs=None):
     """A flat wall in frame f with pointed openings; back None leaves them open, a list gives one per arch (left to right).
     The far level keeps flat panes."""
     x0 = -L if x0 is None else x0; arches = sorted(arches)
@@ -86,7 +86,7 @@ def wall(k, f, L, y0, y1, arches, layer="concrete", back="glow", depth=.32, x0=N
             for i, (cx, w, sill, spring, apex) in enumerate(arches):
                 b = back[i] if isinstance(back, (list, tuple)) else back; k.face([(cx - w / 2, sill, .03), (cx + w / 2, sill, .03), (cx + w / 2, (spring + apex) / 2, .03), (cx - w / 2, (spring + apex) / 2, .03)], b or "iron", split=False)
         return
-    k.arch_wall(f, x0, L, y0, y1, arches, layer, depth, reveal="concrete", back=back, rim="iron", rim_w=.10, rim_out=.05)
+    k.arch_wall(f, x0, L, y0, y1, arches, layer, depth, reveal="concrete", back=back, rim="iron", rim_w=.10, rim_out=.05, segs=segs)
 
 
 def pinnacle(k, x, y, z, s=.5):
@@ -342,6 +342,113 @@ def fallen_chimney(k, r, x, z, length, yaw, rad=.5):
     k.soot = .75
 
 
+# ------------------------------------------------------------------------------------------------ v0.1.2 (warrenart, plan B17 5): the buildings men go into
+# The Block (build_homes.py), the ammunition works, gun works, fitting hall and repair depot: their windows open as loopholes (the glass gone,
+# the sills down to a man's chest), the walls given their inner faces and thickness for the cutaway, iron galleries round the machines at
+# the windows with iron stairs up to them. The exteriors the owner approved stay as they were otherwise. Their rooms, doorways, stairs and
+# windows are named as they are built (tools/blender/rooms.py) and written as assets/places/rooms/<kind>.rooms.json by the same run.
+
+import rooms as RM  # noqa: E402  (tools/blender/rooms.py)
+
+ENTER = ("ammo_works", "gun_works", "fitting_hall", "repair_depot")
+LOW_SILL = 1.15   # a window men fire from: its sill at a standing man's chest
+
+
+def open_lancets(L, y0, y1, bay=5.0, w=1.0, skip=(), sill=LOW_SILL):
+    """lancets() with the sill brought down to a man's chest: the windows of a building men go into."""
+    n = max(1, round(2 * L / bay)); b = 2 * L / n; hh = y1 - y0
+    return [(-L + b * (i + .5), min(w, b * .3), max(y0 + .05, sill), max(sill + .6, y0 + .70 * hh), y0 + .87 * hh) for i in range(n) if i not in skip]
+
+
+def inner_face(k, f, L, y0, y1, arches, depth=.32, layer="concrete", segs=None):
+    """The wall's inside face, its thickness behind the outside one, with the same openings: what the cutaway shows of a wall."""
+    if k.d == 2: return
+    n = (7, 3, 1)[k.d] if segs is None else max(1, min(segs, (7, 3, 1)[k.d])); arches = sorted(arches); z = -depth
+    with k.under(f):
+        q = lambda a, b, c, d: k.face([(b, c, z), (a, c, z), (a, d, z), (b, d, z)], layer)
+        edges = [-L] + [x for c, w, *_ in arches for x in (c - w / 2, c + w / 2)] + [L]
+        for i in range(0, len(edges), 2):
+            if edges[i + 1] - edges[i] > 1e-4: q(edges[i], edges[i + 1], y0, y1)
+        for cx, w, sill, spring, apex in arches:
+            if sill > y0 + 1e-4: q(cx - w / 2, cx + w / 2, y0, sill)
+            o = k.lancet(cx, w, sill, spring, apex, n)
+            for a, b in zip(o[1:-1], o[2:-1]): k.face([(b.x, b.y, z), (a.x, a.y, z), (a.x, y1, z), (b.x, y1, z)], layer)
+
+
+def deck(k, x0, x1, z0, z1, y, edge=True):
+    """An iron grate walk at height y, its edge on an iron angle."""
+    k.box(((x0 + x1) / 2, y - .03, (z0 + z1) / 2), (x1 - x0, .06, z1 - z0), "grate", 0, sides="yY")
+    if edge and k.d == 0:
+        for (ax, az), (bx, bz) in (((x0, z0), (x1, z0)), ((x0, z1), (x1, z1)), ((x0, z0), (x0, z1)), ((x1, z0), (x1, z1))): k.bar((ax, y - .09, az), (bx, y - .09, bz), .06, .12, "iron")
+
+
+def rail(k, a, b, y):
+    """A railing along a gallery's open edge: posts and two rails."""
+    if k.d == 2: return
+    a, b = V((a[0], y, a[1])), V((b[0], y, b[1])); n = max(1, int(round((b - a).length / 1.5)))
+    for i in range(n + 1): p = a.lerp(b, i / n); k.bar(p, p + V((0, 1.0, 0)), .05, .05, "iron")
+    for h in ((1.0, .5) if k.d == 0 else (1.0,)): k.bar(a + V((0, h, 0)), b + V((0, h, 0)), .05, .05, "iron")
+
+
+def posts(k, pts, y0, y1):
+    """Iron columns carrying a gallery."""
+    for x, z in pts: k.bar((x, y0, z), (x, y1 - .1, z), .12, .12, "iron")
+
+
+def iron_stair(k, a, b, w=.9):
+    """An iron stair from a (its foot) up to b: treads and two stringers."""
+    a, b = V(a), V(b); d = b - a; run = V((d.x, 0, d.z)); side = run.normalized().cross(V((0, 1, 0))) * (w / 2); n = max(3, int(round(d.y / .22)))
+    if k.d == 2: k.bar(a, b, w, .1, "iron"); return
+    for s in (-1, 1): k.bar(a + side * s, b + side * s, .06, .2, "iron")
+    for i in range(1, n + 1):
+        c = a + d * (i / n) - V((0, .02, 0)) - run.normalized() * (run.length / n / 2); k.box((0, 0, 0), (w, .04, run.length / n + .04), "grate", 0, Matrix.Translation(c) @ Matrix.Rotation(math.atan2(run.x, run.z), 4, "Y"), sides="yY")
+
+
+def windows_of(M, room, sides_arches, floor_y, sill_of, keep=lambda nm, x, f: True, depth=.32):
+    """Each window of the given walls as a window of the room: a man stands 0.6 m in from the wall's inside, the sill above his floor."""
+    for nm, f, L, arches in sides_arches:
+        for cx, w, sill, spring, apex in arches:
+            if not keep(nm, cx, f): continue
+            p = f @ V((cx, (sill + spring) / 2, -depth / 2)); o = f.to_3x3() @ V((0, 0, 1)); st = f @ V((cx, floor_y, -depth - .6))
+            M.window(room, p, (o.x, o.z), sill_of(sill), 50, stand=(st.x, floor_y, st.z))
+
+
+def rect(x0, x1, z0, z1): return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+
+
+def corners(M, room, x0, x1, z0, z1, y, inset=.6):
+    for x, z in ((x0 + inset, z0 + inset), (x1 - inset, z1 - inset)): M.slot(room, (x, y, z), math.atan2(-x, -z), "corner")
+
+
+def inside_hall(k, HW, HD, eh, z0, arches, gy, gallery, stair, door, machines):
+    """The inside of a hall men go into: inner faces, a U of iron gallery (back and both ends) at gy over the floor, an iron stair, the machines,
+    lamps that light it at night; and its rooms: the floor, the gallery. arches: {side: arches}; gallery: (back depth, left end to z, right end to z);
+    stair: (foot, top); door: (x, z, w, h) of its way in."""
+    M = RM.at(k); y0 = .3; fl = M.floor(y0); gl = M.floor(gy); sa = [(nm, f, L, arches[nm]) for nm, f, L in sides(HW, HD, z0)]
+    gd, lz, rz = gallery; bz0, bz1 = z0 - HD + .35, z0 - HD + .35 + gd
+    if k.d < 2:
+        for nm, f, L, arcs in sa: inner_face(k, f, L, y0, eh, arcs)
+        deck(k, -HW + .35, HW - .35, bz0, bz1, gy); deck(k, -HW + .35, -HW + 1.45, bz1, lz, gy); deck(k, HW - 1.45, HW - .35, bz1, rz, gy)
+        rail(k, (-HW + 1.45, bz1), (HW - 1.45, bz1), gy); rail(k, (-HW + 1.45, bz1), (-HW + 1.45, lz), gy); rail(k, (HW - 1.45, bz1), (HW - 1.45, rz), gy)
+        if k.d == 0: rail(k, (-HW + .35, lz), (-HW + 1.45, lz), gy); rail(k, (HW - .35, rz), (HW - 1.45, rz), gy)
+        posts(k, [(x, bz1) for x in (-HW + 1.45, -HW / 3, HW / 3, HW - 1.45)] + [(-HW + 1.45, (bz1 + lz) / 2), (-HW + 1.45, lz), (HW - 1.45, rz)], y0, gy)
+        iron_stair(k, *stair); machines(k)
+        for x in (-HW / 2, HW / 2): k.light((x, eh - .6, z0), .7, 7.0, .5)
+        k.light((0, gy + 1.6, bz1), .5, 5.0, .5)
+    floor = M.room("floor", fl, (0, y0, z0), rect(-HW + .35, HW - .35, z0 - HD + .35, z0 + HD - .35))
+    gal = M.room("gallery", gl, (0, gy, (bz0 + bz1) / 2), [(-HW + .35, bz0), (HW - .35, bz0), (HW - .35, rz), (HW - 1.45, rz), (HW - 1.45, bz1), (-HW + 1.45, bz1), (-HW + 1.45, lz), (-HW + .35, lz)])
+    x, z, w, h = door; M.door(floor, -1, (x, y0, z), w, h)
+    M.slot(floor, (x + w / 2 + .6, y0, z - 1.0), math.pi, "door"); M.slot(floor, (x - w / 2 - .6, y0, z - 1.0), math.pi, "door")
+    corners(M, floor, -HW + .35, HW - .35, z0 - HD + .35 + gd, z0 + HD - .35, y0); corners(M, gal, -HW + .35, HW - .35, bz0, bz1, gy, .45)
+    windows_of(M, floor, sa, y0, lambda s: s - y0)
+    def on_gallery(nm, cx, f):
+        p = f @ V((cx, 0, 0))
+        return nm == "back" or (nm == "left" and p.z <= lz - .3) or (nm == "right" and p.z <= rz - .3)
+    windows_of(M, gal, sa, gy, lambda s: max(.9, s - gy), on_gallery)
+    a, b = V(stair[0]), V(stair[1]); M.stair(floor, gal, [a, (a + b) / 2, b])
+    return M
+
+
 # ------------------------------------------------------------------------------------------------ the buildings (plan X 8.6 order)
 
 @build("ammo_works")
@@ -349,8 +456,16 @@ def ammo_works(k):
     """The style anchor. A hall of three bays: shells go out of the pointed loading door in front, coal and powder come in at
     the hopper on the right end; two chimneys in rank; a louvred lantern on the ridge lets the fumes out."""
     hw, hd, h = SIZE["ammo_works"]; HW, HD, eh, ry = hw - .9, hd - .9, 4.4, h - .65; b = 2 * HW / 3
-    pad(k, hw, hd); win = lambda c: (c, 1.0, 1.6, 3.15, 3.95)
-    shell(k, HW, HD, eh, given={"front": [win(-b), (0, 2.8, .3, 2.0, 3.9), win(b)]}, backs={"front": ["glow", "plate", "glow"]})
+    pad(k, hw, hd); win = lambda c: (c, 1.0, LOW_SILL, 3.15, 3.95)   # v0.1.2 (warrenart): open loopholes, sills at a man's chest
+    arches = {"front": [win(-b), (0, 2.8, .3, 2.0, 3.9), win(b)], "back": open_lancets(HW, .3, eh), "left": open_lancets(HD, .3, eh), "right": open_lancets(HD, .3, eh)}
+    shell(k, HW, HD, eh, given=arches, backs={n: None for n in arches})
+    def machines(k):   # the filling presses and the benches the shells are packed on
+        for x in (-3.2, 3.2):
+            k.box((x, .75, -.4), (2.4, .9, 1.0), "timber", .02); k.box((x, 1.25, -.4), (2.5, .1, 1.1), "plate", .01)
+            if k.d == 0:
+                for i in range(4): k.lathe([(0, 0), (.09, 0), (.09, .38), (0, .52)], (x - .9 + i * .6, 1.3, -.4), (0, 1, 0), "brass", 6)
+        k.box((0, .8, -1.6), (1.4, 1.0, 1.2), "iron", .03); k.cyl((0, 1.3, -1.6), (0, 2.6, -1.6), .32, "steel", near(k, 10, 6, 4)); k.box((0, 2.75, -1.6), (1.6, .3, .5), "iron", .02)
+    inside_hall(k, HW, HD, eh, 0.0, arches, 2.3, (1.1, HD - 1.6, HD - 3.6), ((HW - .9, .3, HD - .8), (HW - .9, 2.3, HD - 3.6)), (0, HD, 2.8, 3.6), machines)
     roof(k, HW, HD, eh, ry)
     k.box((0, ry + .25, 0), (8.0, .6, 1.0), "sheet", .02, sides="xXYzZ"); k.box((0, ry + .6, 0), (8.4, .1, 1.4), "plate", .01)
     if k.d == 0:
@@ -629,10 +744,23 @@ def repair_depot(k):
     for z in (-3.7, -1.5): rockets(k, -5.95, z, 3, 3, 90, 2.0)
     # the workshop
     with k.under(at(2.45, 0, 0)):
-        HW, HD = 3.6, 4.0; shell(k, HW, HD, 3.3, bay=2.6, given={"left": [(-1.2, 1.4, .3, 1.6, 2.5), (1.8, 1.4, .3, 1.6, 2.5)]}, backs={"left": "plate"}, pd=.75, pw=.5)
+        HW, HD = 3.6, 4.0; arches = {"left": [(-1.2, 1.4, .3, 1.6, 2.5), (1.8, 1.4, .3, 1.6, 2.5)], "front": open_lancets(HW, .3, 3.3, 2.6, skip=(1,)), "back": open_lancets(HW, .3, 3.3, 2.6), "right": open_lancets(HD, .3, 3.3, 2.6)}
+        shell(k, HW, HD, 3.3, bay=2.6, given=arches, backs={n: None for n in arches}, pd=.75, pw=.5)   # v0.1.2 (warrenart): the shutters and glass open
+        for nm, f, L in sides(HW, HD): inner_face(k, f, L, .3, 3.3, arches[nm])
+        if k.d < 2:   # inside: the forge and anvil, a bench, and a loft over the back half on an iron stair
+            k.box((1.9, .75, -2.6), (1.4, .9, 1.4), "brick", .03); k.box((1.9, 1.22, -2.6), (.9, .06, .9), "fire", 0, sides="Y"); k.box((.6, .55, -1.2), (.5, .5, .3), "iron", .02); k.box((.6, .9, -1.2), (.8, .2, .3), "steel", .01)
+            k.box((-2.6, .75, 1.5), (.9, .9, 2.4), "timber", .02); deck(k, -HW + .35, HW - .35, -HD + .35, -.6, 2.35); rail(k, (-HW + .35, -.6), (HW - 1.4, -.6), 2.35)
+            posts(k, [(-HW + .9, -.6), (0, -.6)], .3, 2.35); iron_stair(k, (HW - .9, .3, 2.0), (HW - .9, 2.35, -.6)); k.light((0, 2.0, 1.2), .5, 5.0, .5)
         roof(k, HW, HD, 3.3, h, o=.3); chimney(k, 2.2, -2.0, roof_y(HD, 3.3, h, -2.0) - .5, 8.4, .32)
         f = at(0, 0, HD); door(k, f, 0, 1.3, 2.1); band(k, f, 0, 2.75, 2.2, .24); valve(k, f, 1.4)
         for i in range(near(k, 3, 2, 0)): k.cyl((-2.6 + i * .7, .3, HD + .45), (-2.6 + i * .7, 1.2, HD + .45), .28, "rust", 10)
+    M = RM.at(k); fl, lf = M.floor(.3), M.floor(2.35); o = at(2.45, 0, 0); sa = [(nm, o @ f, L, arches[nm]) for nm, f, L in sides(HW, HD)]
+    shop = M.room("floor", fl, (2.45, .3, 0), rect(2.45 - HW + .35, 2.45 + HW - .35, -HD + .35, HD - .35)); loft = M.room("gallery", lf, (2.45, 2.35, -2.3), rect(2.45 - HW + .35, 2.45 + HW - .35, -HD + .35, -.6))
+    M.door(shop, -1, (2.45, .3, HD), 1.3, 2.1)
+    for z in (-1.2, 1.8): M.door(shop, -1, (2.45 - HW, .3, z), 1.4, 2.2)   # the wide hatches onto the bay
+    windows_of(M, shop, sa, .3, lambda s: max(0.0, s - .3), keep=lambda nm, x, f: nm != "left"); windows_of(M, loft, sa, 2.35, lambda s: max(.3, s - 2.35), keep=lambda nm, x, f: nm == "back")
+    corners(M, shop, 2.45 - HW + .35, 2.45 + HW - .35, -.2, HD - .35, .3); corners(M, loft, 2.45 - HW + .35, 2.45 + HW - .35, -HD + .35, -.6, 2.35, .4)
+    M.stair(shop, loft, [(2.45 + HW - .9, .3, 2.0), (2.45 + HW - .9, 1.3, .7), (2.45 + HW - .9, 2.35, -.6)])
 
 
 @ruin("repair_depot")
@@ -795,8 +923,15 @@ def gun_works(k):
     """A tall hall of four bays with a great pointed door; a travelling crane runs out over the yard in front on a girder
     carried by iron columns; finished barrels wait on trestles; three chimneys in rank and a lantern on the ridge."""
     hw, hd, h = SIZE["gun_works"]; HW, HD, z0, eh, ry = hw - .9, 5.0, -1.1, 5.6, h - .6; pad(k, hw, hd); b = 2 * HW / 4
-    front = [(-1.5 * b, 1.1, 2.0, 4.0, 5.0), (-.5 * b - .9, .9, 2.0, 4.0, 4.9), (0, 4.4, .3, 3.5, 5.15), (.5 * b + .9, .9, 2.0, 4.0, 4.9), (1.5 * b, 1.1, 2.0, 4.0, 5.0)]
-    shell(k, HW, HD, eh, z0=z0, bay=b, given={"front": front}, backs={"front": ["glow", "glow", "plate", "glow", "glow"]}, tips={"front": False})
+    front = [(-1.5 * b, 1.1, LOW_SILL, 4.0, 5.0), (-.5 * b - .9, .9, LOW_SILL, 4.0, 4.9), (0, 4.4, .3, 3.5, 5.15), (.5 * b + .9, .9, LOW_SILL, 4.0, 4.9), (1.5 * b, 1.1, LOW_SILL, 4.0, 5.0)]   # v0.1.2 (warrenart): open
+    arches = {"front": front, "back": open_lancets(HW, .3, eh, b), "left": open_lancets(HD, .3, eh, b), "right": open_lancets(HD, .3, eh, b)}
+    shell(k, HW, HD, eh, z0=z0, bay=b, given=arches, backs={n: None for n in arches}, tips={"front": False})
+    def machines(k):   # the barrel lathe on its long iron bed, a gun carriage being fitted, the forge block
+        k.box((0, .7, z0 - .8), (9.0, .8, 1.0), "iron", .03); k.box((-3.6, 1.35, z0 - .8), (1.2, .5, .9), "steel", .02)
+        k.lathe([(.3, 0), (.32, 1.2), (.22, 1.5), (.18, 5.4), (.12, 5.4)], (-2.9, 1.4, z0 - .8), (1, 0, 0), "steel", near(k, 12, 8, 5))
+        k.box((4.5, .55, z0 + 1.6), (2.2, .5, 1.4), "plate", .02); k.cyl((3.8, .55, z0 + 2.3), (5.2, .55, z0 + 2.3), .5, "iron", near(k, 12, 8, 5))
+        k.box((-6.2, .8, z0 + 1.9), (1.6, 1.0, 1.4), "brick", .03); k.box((-6.2, 1.35, z0 + 1.9), (1.0, .1, .8), "fire", 0, sides="Y")
+    inside_hall(k, HW, HD, eh, z0, arches, 2.9, (1.1, z0 + HD - 3.8, z0 + HD - 1.6), ((-HW + .9, .3, z0 + HD - .8), (-HW + .9, 2.9, z0 + HD - 3.8)), (0, z0 + HD, 4.0, 3.4), machines)
     roof(k, HW, HD, eh, ry, z0); k.box((0, ry + .25, z0), (12.0, .6, 1.2), "sheet", .02, sides="xXYzZ"); k.box((0, ry + .6, z0), (12.4, .1, 1.6), "plate", .01)
     for x in (-5.2, 0, 5.2): z = z0 - 3.4; chimney(k, x, z, roof_y(HD, eh, ry, z, z0) - .6, 13.0, .55)
     zf = z0 + HD; f = at(0, 0, zf); band(k, f, 0, 5.5, 5.0, .36); valve(k, f, 3.0)
@@ -893,8 +1028,15 @@ def fitting_hall(k):
     each, racks of kit along the back wall inside."""
     hw, hd, h = SIZE["fitting_hall"]; HW, HD, eh = hw - .9, hd - .9, 3.5; pad(k, hw, hd); b = 2 * HW / 3
     arcade = [(c, 2.6, .3, 2.2, 3.2) for c in (-b, 0, b)]
-    shell(k, HW, HD, eh, bay=b, given={"front": arcade}, backs={"front": None}, pd=.75)
-    inner(k, HW, HD, .3, eh); roof(k, HW, HD, eh, h)
+    arches = {"front": arcade, "back": open_lancets(HW, .3, eh, b), "left": open_lancets(HD, .3, eh, b), "right": open_lancets(HD, .3, eh, b)}   # v0.1.2 (warrenart): open loopholes
+    shell(k, HW, HD, eh, bay=b, given=arches, backs={n: None for n in arches}, pd=.75)
+    sa = [(nm, f, L, arches[nm]) for nm, f, L in sides(HW, HD)]
+    for nm, f, L, arcs in sa: inner_face(k, f, L, .3, eh, arcs)
+    M = RM.at(k); fl = M.floor(.3); room = M.room("floor", fl, (0, .3, 0), rect(-HW + .35, HW - .35, -HD + .35, HD - .35))
+    for c in (-b, 0, b): M.door(room, -1, (c, .3, HD), 2.6, 2.9)
+    windows_of(M, room, sa, .3, lambda s: max(.9, s - .3)); corners(M, room, -HW + .35, HW - .35, -HD + 1.0, HD - 1.3, .3)
+    if k.d < 2: k.light((0, eh - .5, 0), .6, 6.0, .5)
+    roof(k, HW, HD, eh, h)
     if k.d < 2: k.face([(-HW, eh - .02, -HD), (HW, eh - .02, -HD), (HW, eh - .02, HD), (-HW, eh - .02, HD)], "timber")
     for c in (-b, 0, b): k.box((c, 1.05, HD - .5), (2.4, .14, .4), "orange", .01); k.box((c, .65, HD - .5), (2.3, .7, .3), "timber", .01)
     for i in range(near(k, 5, 3, 1)):
@@ -1176,11 +1318,13 @@ def main():
     pics = opt("--pics"); rnd = opt("--round", "1"); what = argv[0] if argv else "build"; names = [a for a in argv if a in KINDS] or [n for n in ORDER if n in KINDS]
     if what == "card" and not pics: pics = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "assets", "ui", "cards")
     if what == "build":
+        bad = []
         for n in names:
-            f, fr = KINDS[n]; kit.write(n, f)
+            f, fr = KINDS[n]; kits = kit.write(n, f)
+            if n in ENTER: bad += RM.write(n, kits[0], os.path.join(os.path.dirname(kit.PLACES), "places", "rooms") if os.path.basename(kit.PLACES) == "places" else os.path.join(kit.PLACES, "rooms"))   # v0.1.2 (warrenart)
             if fr: kit.write(n + "_ruin", fr)
             if n == "bunker": kit.write("bunker_roof", KINDS["bunker_roof"][0])
-        ok = check_written([n for n in names if n not in EXTRA]); sys.stdout.flush(); os._exit(0 if ok else 1)
+        ok = check_written([n for n in names if n not in EXTRA]) and not bad; sys.stdout.flush(); os._exit(0 if ok else 1)
     os.makedirs(pics, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True)
     if what == "kitshot":
         cam = stage(); mats = bb.materials(); objs = []

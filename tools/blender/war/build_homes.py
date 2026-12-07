@@ -21,7 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); HUMANS = os.path.join(os.path
 import kit  # noqa: E402
 from kit import Kit, V, at, rot, STACK  # noqa: E402
 import build_bastion as bb  # noqa: E402
-import build_war as bw  # noqa: E402  (its parts: shell, roof, chimney, door, band, valve, the ruins' helpers, the card stage)
+import build_war as bw  # noqa: E402  (its parts: shell, roof, chimney, door, band, valve, the ruins' helpers, the card stage; v0.1.2: the insides' parts)
+import rooms as RM  # noqa: E402  (tools/blender/rooms.py, v0.1.2 warrenart)
 import check_assets as ca  # noqa: E402
 
 SIZE = bw.SIZE; KINDS = {}   # name -> [build, ruin or None]
@@ -105,13 +106,13 @@ STOREY = 3.3
 def block(k):
     """Block: beds for seventy-two. Four storeys of stacked concrete bays on buttressed feet, rows of arched amber windows, iron straps between
     the storeys, a riveted plate roof and a bell in an iron cage on it (it calls a shift without power), one orange panel, the white band over the door."""
-    hw, hd, h = SIZE["block"]; HW, HD = hw - .7, hd - .7; bw.pad(k, hw, hd); bay = 2 * HW / 6; top = .3 + 4 * STOREY
+    hw, hd, h = SIZE["block"]; HW, HD = hw - .7, hd - .7; bw.pad(k, hw, hd); bay = 2 * HW / 6; top = .3 + 4 * STOREY; storeys = []
     for s in range(4):
         y0 = .3 + s * STOREY; y1 = y0 + STOREY
         def row(L, skip=()): return [(-L + 2 * L / round(2 * L / bay) * (i + .5), .7, y0 + .5, y0 + 2.0, y0 + 2.6) for i in range(round(2 * L / bay)) if i not in skip]
-        given = {"front": row(HW, (2, 3) if s == 0 else ()), "back": row(HW), "left": row(HD), "right": row(HD)}
+        given = {"front": row(HW, (2, 3) if s == 0 else ()), "back": row(HW), "left": row(HD), "right": row(HD)}; storeys.append((y0, y1, given))
         for nm, f, L in bw.sides(HW, HD):
-            bw.wall(k, f, L, y0, y1, given[nm], "concrete", "glow")
+            bw.wall(k, f, L, y0, y1, given[nm], "concrete", None, segs=3 if k.d == 0 else 1)   # v0.1.2 (warrenart): the windows open, men fire from them
             if s == 0:
                 for x in bw.joints(L, bay if nm in ("front", "back") else 2 * L / 2): bw.pier(k, f, x, STOREY * 1.6, .75, 1.0, tip=False) # the buttressed feet
         if k.d == 0 and s > 0:
@@ -120,6 +121,7 @@ def block(k):
         if k.d == 0:
             for i in range(round(2 * HW / bay)): x = -HW + 2 * HW / round(2 * HW / bay) * (i + .5); k.light((x, y0 + 1.6, HD + .5), .35, 2.4, .45)
     f = at(0, 0, HD); bw.door(k, f, 0, 2.0, 2.6); bw.band(k, f, 0, 3.0, 3.0, .26); bw.valve(k, f, 1.9)
+    block_inside(k, HW, HD, top, bay, storeys)
     bw.roof(k, HW, HD, top, h - .9, o=.3, finials=False, strap=2.2)
     if k.d < 2: k.lamp((-1.4, 2.7, HD + .32), .6)
     # the bell in its iron cage on the ridge
@@ -129,6 +131,44 @@ def block(k):
     k.box((0, y + 1.65, 0), (.9, .1, .9), "iron", .01)
     if k.d < 2: k.lathe([(0, 0), (.12, .02), (.2, .25), (.42, .75), (.46, .85), (0, .85)], (0, y + .7, 0), (0, 1, 0), "brass", 12)
     chimney_x = HW - 1.4; bw.chimney(k, chimney_x, -HD + 1.2, bw.roof_y(HD, top, h - .9, -HD + 1.2) - .4, h + .1, .3)
+
+
+PART = 2.77   # the Block's inner walls stand on the bay joints either side of its middle bay (x = +-PART)
+
+
+def block_inside(k, HW, HD, top, bay, storeys):
+    """v0.1.2 (warrenart, plan B17 5): the Block inside. Every storey: a room at each end and a stair hall in the middle, inner walls on
+    the bay joints with a doorway each, floors between the storeys, a switchback of iron stairs up the hall, the walls' inner faces;
+    its rooms file from the same run (tools/blender/rooms.py)."""
+    M = RM.at(k); halls = []; rooms = []
+    flights = [((-1.2 if s % 2 == 0 else 1.2), (2.4, -2.4) if s % 2 == 0 else (-2.4, 2.4)) for s in range(3)]
+    for s, (y0, y1, given) in enumerate(storeys):
+        fl = M.floor(y0); cy = y1 - (.25 if s < 3 else 0)
+        if k.d < 2:
+            for nm, f, L in bw.sides(HW, HD): bw.inner_face(k, f, L, y0, y1, given[nm], segs=3 if k.d == 0 else 1)
+            for sx in (-1, 1):   # the inner walls, a doorway in each
+                x = sx * PART
+                for z0, z1 in ((-HD + .32, -.6), (.6, HD - .32)): k.box((x, (y0 + cy) / 2, (z0 + z1) / 2), (.2, cy - y0, z1 - z0), "concrete", 0, sides="xXzZ")
+                k.box((x, (y0 + 2.2 + cy) / 2, 0), (.2, cy - y0 - 2.2, 1.2), "concrete", 0, sides="xXyzZ")
+            if s > 0:   # this storey's floor, the stair's well cut out of it
+                sx, (za, zb) = flights[s - 1]; z0, z1 = min(za, zb), max(za, zb); t = .25
+                for xa, xb, zz in ((-HW + .32, sx - .6, None), (sx + .6, HW - .32, None), (sx - .6, sx + .6, (-HD + .32, z0)), (sx - .6, sx + .6, (z1, HD - .32))):
+                    za_, zb_ = zz or (-HD + .32, HD - .32); k.box(((xa + xb) / 2, y0 - t / 2, (za_ + zb_) / 2), (xb - xa, t, zb_ - za_), "concrete", 0, sides="yY")
+            if s < 3: sx, (za, zb) = flights[s]; bw.iron_stair(k, (sx, y0, za), (sx, y0 + STOREY, zb), 1.0)
+            for x in (-5.5, 0, 5.5): k.light((x, y0 + 2.5, 0), .45, 5.0, .5)
+        W = M.room("room", fl, (-(HW + PART) / 2, y0, 0), bw.rect(-HW + .35, -PART - .12, -HD + .35, HD - .35))
+        hall = M.room("hall", fl, (0, y0, 0), bw.rect(-PART + .12, PART - .12, -HD + .35, HD - .35))
+        E = M.room("room", fl, ((HW + PART) / 2, y0, 0), bw.rect(PART + .12, HW - .35, -HD + .35, HD - .35)); halls.append(hall); rooms.append((W, hall, E))
+        for r_, x in ((W, -PART), (E, PART)):
+            M.door(r_, hall, (x, y0, 0), 1.2, 2.2); M.slot(r_, (x - (.8 if x < 0 else -.8), y0, 1.0), math.pi / 2 if x > 0 else -math.pi / 2, "door")
+        M.slot(hall, (-PART + .7, y0, -1.2), math.pi / 2, "door"); M.slot(hall, (PART - .7, y0, 1.2), -math.pi / 2, "door")
+        for r_, x0, x1 in ((W, -HW + .35, -PART - .12), (E, PART + .12, HW - .35)): bw.corners(M, r_, x0, x1, -HD + .35, HD - .35, y0)
+        sa = [(nm, f, L, given[nm]) for nm, f, L in bw.sides(HW, HD)]
+        for r_, test in ((W, lambda nm, x, f: (f @ V((x, 0, 0))).x < -PART), (hall, lambda nm, x, f: abs((f @ V((x, 0, 0))).x) < PART), (E, lambda nm, x, f: (f @ V((x, 0, 0))).x > PART)):
+            bw.windows_of(M, r_, sa, y0, lambda sl, y0=y0: sl - y0, keep=test)
+        if s > 0: sx, (za, zb) = flights[s - 1]; M.stair(halls[s - 1], hall, [(sx, storeys[s - 1][0], za), (sx, (storeys[s - 1][0] + y0) / 2, (za + zb) / 2), (sx, y0, zb)])
+    M.door(halls[0], -1, (0, .3, HD), 2.0, 2.6)
+    if k.d < 2: k.face([(-HW, top - .02, HD), (HW, top - .02, HD), (HW, top - .02, -HD), (-HW, top - .02, -HD)], "concrete")   # the top storey's ceiling
 
 
 @ruin("block")
@@ -281,10 +321,12 @@ def main():
     if opt("--out"): kit.PLACES = os.path.abspath(opt("--out"))
     what = argv[0] if argv else "build"; names = [a for a in argv if a in KINDS] or list(KINDS)
     if what == "build":
+        bad_rooms = []
         for n in names:
-            f, fr = KINDS[n]; kit.write(n, f, {"stack": True} if n.startswith("pile") else None)
+            f, fr = KINDS[n]; kits = kit.write(n, f, {"stack": True} if n.startswith("pile") else None)
+            if n == "block": bad_rooms += RM.write(n, kits[0], os.path.join(kit.PLACES, "rooms"))   # v0.1.2 (warrenart): its rooms file
             if fr: kit.write(n + "_ruin", fr)
-        ok = check(names); sys.stdout.flush(); os._exit(0 if ok else 1)
+        ok = check(names) and not bad_rooms; sys.stdout.flush(); os._exit(0 if ok else 1)
     pics = opt("--pics", os.path.join(kit.ROOT, "assets", "ui", "cards")); os.makedirs(pics, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True)
     if what == "card":
         cam = bw.card_stage(); mats = bb.materials()
