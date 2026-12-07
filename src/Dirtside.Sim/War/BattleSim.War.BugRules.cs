@@ -28,6 +28,7 @@ public sealed partial class BattleSim
     /// a bug hole only falls to explosives.</summary>
     private void WallStruck(in Fx f)
     {
+        if (f.W > 0) { PieceStruck(f); return; } // v0.1.2 (defences W3): a piece of wire or a trap, or a Shield bug filling a stretch (BattleSim.War.Wire.cs)
         var w = _w!; var slot = (int)f.P; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var hole = KindOf(s).Does == Purpose.BugHole;
         if (f.Y >= Sure) { if (hole) HoleBlast(s, f.Q, f.A, f.At, f.X, f.Z); else HurtWall(slot, f.Q, f.X, f.Z, f.Y, f.A, f.At); return; } // a charge: an explosive
         if ((uint)f.A >= (uint)_b.Length || _b[f.A].Side != Side.Humans) { if (!hole) HurtWall(slot, f.Q, f.X, f.Z, f.Y, f.A, f.At); return; } // a bug's teeth: as before

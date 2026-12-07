@@ -92,12 +92,13 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>Whether any squad sees a place now.</summary>
+    /// <summary>Whether any squad sees a place now. v0.1.2 (defences W3, B10 2): at night only within the night's reach of the squad, or where light falls; a shining spotlight's pool is an
+    /// eye of its own (its crew sees what it lights), so it is watched with nobody near: spotlights spot for the guns.</summary>
     private bool Watched(float x, float z)
     {
-        var mask = _g.Seen(x, z); for (var k = 0; k < Infantry; k++)
+        if (_w is not null && _poolN > 0 && InPool(x, z)) return true; var mask = _g.Seen(x, z); var sight = _d.Kinds[Rifleman].Sight; for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z; if (dx * dx + dz * dz > 14 * 14 && !(OwnEyes(q) is { } own ? own[_g.CellAt(x, z)] : (mask & EyeBit(q)) != 0)) continue; if (_cloudN == 0 || !Smoked(q.X, q.Z, x, z)) return true;
+            var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z, d2 = dx * dx + dz * dz; if (d2 > 14 * 14 && (!(OwnEyes(q) is { } own ? own[_g.CellAt(x, z)] : (mask & EyeBit(q)) != 0) || !NightSees(MathF.Sqrt(d2), sight, x, z))) continue; if (_cloudN == 0 || !Smoked(q.X, q.Z, x, z)) return true;
         }
         return false;
     }

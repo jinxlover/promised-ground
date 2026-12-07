@@ -38,23 +38,27 @@ public sealed partial class BattleData
     /// their size; Flash: a shot lights for this many seconds; Bold: bugs press this much harder in the dark; RangedSight: the Glue and Flame bugs see this times as far at night.</summary>
     public sealed record NightData(float Sight = 0.4f, float Land = 0.5f, int MostLit = 256, float FireLights = 1.5f, float Flash = 0.4f, float Bold = 0.8f, float RangedSight = 1.4f);
 
-    /// <summary>defences W3 (B10 7, no power): the spotlight's arc (degrees), the share of night from which it shines, its pool (m), reach (m), lamp height (m), sweep (degrees a second), hold
-    /// (seconds on a target), shutters (seconds open before they shut, seconds shut, the share of a blast they stop), resin (seconds blinded), clean (seconds to wipe it), worth (how much the
-    /// bugs want it out), rushers (bugs sent at it), slots (lit pools drawn).</summary>
+    /// <summary>defences W3 (B10 3 and 7, no power): the spotlight. Arc: degrees either side of its front it sweeps; On: the share of night from which it shines; Pool: metres across its pool;
+    /// Reach: metres out it reaches; Height: its lamp above the ground (m); Sweep: degrees a second; Hold: seconds it holds on bugs it found; Shut: a burst this near (m) shuts the shutters,
+    /// ShutFor seconds, and the shutters stop ShutBlast of the blast (it takes that share); Resin: resin landing this near (m) blinds it; Clean: team-seconds of Engineers' work to wipe it;
+    /// Worth: what a shining one is worth to the Hive at night; Rushers: Blade bugs a led party sends at it first; Slots: pools of light drawn; SweepAt: the share of its reach it sweeps at.</summary>
     public sealed record LightData(float Arc = 100, float On = 0.4f, float Pool = 22, float Reach = 300, float Height = 7, float Sweep = 6, float Hold = 8, float Shut = 12, float ShutFor = 2,
-        float ShutBlast = 0.3f, float Resin = 4, float Clean = 10, float Worth = 3, int Rushers = 6, int Slots = 6);
+        float ShutBlast = 0.3f, float Resin = 4, float Clean = 10, float Worth = 3, int Rushers = 6, int Slots = 6, float SweepAt = 0.5f);
 
-    /// <summary>defences W3 (B10 7): barbed wire: a picket every Every m, a band Half m either side; small bugs pass at Slow of their pace, hurt Hurt a second; men at MenSlow; bodies heavier
-    /// than Crush flatten it; Biters cut a piece in Bite s; BodyPress: dead bodies that bridge it; VsBlast: share of blast damage; Cost: its weight in the fine way maps; Look: metres a nest looks
-    /// for a way round; DetourMost: the longest way round it takes; Press: how hard a pushed nest presses; PieceHp: health of a piece; Need: pieces cut to make a gap.</summary>
+    /// <summary>defences W3 (B10 4 and 7): barbed wire: a piece every Every m, a band Half m either side; small bugs pass at Slow of their pace and lose Hurt health a second; our men pass at
+    /// MenSlow; each crossing of a big body does Crush to the piece; a Biter's or Shield bug's bite counts Bite times against wire; a bug dying in the band presses BodyPress into it; blasts
+    /// do VsBlast of their damage; Cost: its weight in the way maps; Look: metres ahead a led nest looks for wire; DetourMost: the longest way round (m) before a nest mills or crosses;
+    /// Press: losses waiting over losses crossing that send a led nest through; PieceHp: a piece's health; Need: what one known wire line adds to what the Hive believes a place needs.</summary>
     public sealed record WireData(float Every = 3, float Half = 1.2f, float Slow = 0.25f, float Hurt = 6, float MenSlow = 0.5f, float Crush = 80, float Bite = 3, float BodyPress = 60, float VsBlast = 0.2f,
-        int Cost = 150, float Look = 60, float DetourMost = 400, float Press = 1.5f, float PieceHp = 240, int Need = 2);
+        int Cost = 150, float Look = 60, float DetourMost = 400, float Press = 1.5f, float PieceHp = 240, float Need = 2);
 
-    /// <summary>defences W3 (B10 7): tank traps: one every Every m in Rows staggered rows, a band Half m; bugs pass at Slow; Lever: seconds a big bug takes to lever one; Ram: what rams one aside;
-    /// VsBlast; Lane: the lane (m) a vehicle needs; PieceHp: health of a trap; Need: traps gone to open a lane.</summary>
-    public sealed record TrapsData(float Every = 3, int Rows = 2, float Half = 2.5f, float Slow = 0.3f, float Lever = 3, float Ram = 400, float VsBlast = 0.1f, float Lane = 6, float PieceHp = 2000, int Need = 3);
+    /// <summary>defences W3 (B10 5 and 7): tank traps: one every Every m in Rows staggered rows, a band Half m either side; big bodies pass at Slow of their pace; a Shield bug's lever counts
+    /// Lever times against a trap; a Tunnel bug's crossing rams Ram into it; blasts do VsBlast; Lane: metres of gap that let the big ones through; PieceHp: a trap's health; Need: what one known
+    /// trap line adds to what the Hive believes a place needs.</summary>
+    public sealed record TrapsData(float Every = 3, int Rows = 2, float Half = 2.5f, float Slow = 0.3f, float Lever = 3, float Ram = 400, float VsBlast = 0.1f, float Lane = 6, float PieceHp = 2000, float Need = 3);
 
-    /// <summary>defences W3 (B10 7, no ramp keys): bugs this times a man's size are big (they break banks and trenches); Fill: seconds of a big bug's work to fill a metre of trench.</summary>
+    /// <summary>defences W3 (B10 6, q36; builder bugs lay no ramps): BigFrom: a body this wide (radius, m) is big: it walks over wire and flattens it and is held by traps; Fill: seconds of a
+    /// Shield bug's work to fill in a stretch of our trench or flatten a stretch of our bank.</summary>
     public sealed record DefencesData(float BigFrom = 1.4f, float Fill = 20);
 
     /// <summary>rooms W4 (B17 7.2): clearing a building: men in an entry team, seconds between men at a door, seconds after a grenade, seconds a room is held before it counts as cleared,

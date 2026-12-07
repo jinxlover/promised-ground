@@ -1,6 +1,6 @@
 {
   "_": "How each side behaves. Distances in metres, times in seconds, shares 0..1. First guesses, then changed by watching battles",
-  "household": { "size": 125, "shovellers": 0.085, "biers": 0.008, "beadles": 0.03, "censers": 0.035, "porters": 0.05, "scouts": 5, "burrows": 26, "seamShare": 0.3, "seams": [ "iron", "coal", "iron", "stone", "iron", "crude", "copper", "heavy" ] },
+  "household": { "size": 125, "shovellers": 0.085, "biers": 0.008, "beadles": 0.03, "censers": 0.035, "porters": 0.05, "biters": 0.04, "scouts": 5, "burrows": 26, "seamShare": 0.3, "seams": [ "iron", "coal", "iron", "stone", "iron", "crude", "copper", "heavy" ] },
   "fireHousehold": { "_": "A fire nest, once the Hive has learnt flame: shares of each kind, the rest Blade bugs", "tapers": 0.30, "censers": 0.08, "shovellers": 0.10, "beadles": 0.03, "porters": 0.05, "biers": 0 },
   "bugs": {
     "scoutPatience": 70, "scoutNear": 62, "reportReach": 22, "signal": 130,

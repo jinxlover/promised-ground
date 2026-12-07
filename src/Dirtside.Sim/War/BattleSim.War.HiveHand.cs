@@ -43,15 +43,17 @@ public sealed partial class BattleSim
     // ---- Its eyes: hive.eyes metres from its nests, the same as our sight of bugs (sight.bugs). Nests, not bodies, so it stays cheap: each nest's centre and how far its bodies spread.
 
     [Save.Made("worked out every two seconds")] private float[] _eyeR = [];
+    /// <summary>v0.1.2 (defences W3): by nest, whether it has a ranged bug (Glue, Flame) among its eyes now (worked out with the spread).</summary>
+    [Save.Made("worked out every two seconds")] private bool[] _eyeRanged = [];
 
     /// <summary>Every two seconds: how far each nest of the Hive spreads round its centre (0: no eyes: empty, wild, or not the Hive's).</summary>
     private void NestSpread()
     {
-        if (_eyeR.Length != _houses.Length) _eyeR = new float[_houses.Length]; var m = _hive;
+        if (_eyeR.Length != _houses.Length) { _eyeR = new float[_houses.Length]; _eyeRanged = new bool[_houses.Length]; } var m = _hive;
         foreach (var h in _houses)
         {
-            var r = 0f; if (h.Used > 0 && h.Able > 0 && !m.Wild[h.I] && m.PlaceOf[h.I] >= 0) { r = 1; for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (!b.Able || Errand(i) is ErrandRun or ErrandDig) continue; /* v0.1.2: a messenger or a Tunnel bug away is not the nest's eyes */ var d = (b.X - h.X) * (b.X - h.X) + (b.Z - h.Z) * (b.Z - h.Z); if (d > r * r) r = MathF.Sqrt(d); } }
-            _eyeR[h.I] = r;
+            var r = 0f; var ranged = false; if (h.Used > 0 && h.Able > 0 && !m.Wild[h.I] && m.PlaceOf[h.I] >= 0) { r = 1; for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (!b.Able || Errand(i) is ErrandRun or ErrandDig) continue; /* v0.1.2: a messenger or a Tunnel bug away is not the nest's eyes */ ranged |= b.Role is Role.Censer or Role.Taper; var d = (b.X - h.X) * (b.X - h.X) + (b.Z - h.Z) * (b.Z - h.Z); if (d > r * r) r = MathF.Sqrt(d); } }
+            _eyeR[h.I] = r; _eyeRanged[h.I] = ranged;
         }
     }
 
@@ -59,7 +61,8 @@ public sealed partial class BattleSim
     /// is stamped with who holds it (BattleSim.War.HiveKnow.cs). -1: none.</summary>
     private int SeerOf(float x, float z, float more = 0)
     {
-        var eyes = _d.Hive.Eyes + more; for (var k = 0; k < _eyeR.Length; k++) { if (_eyeR[k] <= 0) continue; var h = _houses[k]; float dx = h.X - x, dz = h.Z - z, r = eyes + _eyeR[k]; if (dx * dx + dz * dz < r * r) return k; } return -1;
+        var night = _dark > 0.001f && Nd.RangedSight > 1 ? 1 + (Nd.RangedSight - 1) * _dark : 1; // v0.1.2 (defences W3): a nest with ranged bugs (Glue, Flame) sees night.rangedSight times as far at night
+        for (var k = 0; k < _eyeR.Length; k++) { if (_eyeR[k] <= 0) continue; var h = _houses[k]; var eyes = _d.Hive.Eyes * (k < _eyeRanged.Length && _eyeRanged[k] ? night : 1) + more; float dx = h.X - x, dz = h.Z - z, r = eyes + _eyeR[k]; if (dx * dx + dz * dz < r * r) return k; } return -1;
     }
 
     /// <summary>Every two seconds: ore fields its nests have been near become known to it (the same reach as ours, planet.fields.finds).</summary>

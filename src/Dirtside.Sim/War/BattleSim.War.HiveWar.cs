@@ -93,6 +93,7 @@ public sealed partial class BattleSim
             case Purpose.Mine: return 2.5f; case Purpose.Works: return 2; case Purpose.Farm: return 1.5f; case Purpose.Gun: return 2;
             case Purpose.Headquarters: return strength >= _d.Hive.Strong ? 7 : 0;
             case Purpose.Crate: return 0.5f; // v0.1.1: an ammo crate is a small building of low worth
+            case Purpose.Light: return _dark >= Ld.On ? Ld.Worth : 0.5f; // v0.1.2 (defences W3, B10 3): a spotlight is worth putting out at night (light.worth), little by day
             default: return 0;
         }
     }

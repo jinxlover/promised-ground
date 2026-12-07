@@ -143,11 +143,11 @@ public sealed partial class BattleSim
         var at = FreeHouse(); if (at < 0) return -1; var h = _houses[at]; var hd = _d.Household; size = Math.Min(size, h.Count); h.Seam = (byte)seam; h.Boldness = _dice.Unit(); h.Nerve = _d.Bugs.NerveLeast + (_d.Bugs.NerveMost - _d.Bugs.NerveLeast) * h.Boldness; h.Signal = seam == 2 ? _d.Shells[2].Signal : 1; h.Used = h.Start = size; h.Target = -1; h.Attacks = h.Shock = 0; h.StungAt = -100000;
         Array.Clear(h.Gun); Array.Clear(h.Heat); if ((uint)burrow < (uint)_burrows.Length) h.Burrow = burrow; else for (var k = 0; k < _burrows.Length; k++) { float a = _burrows[k].X - x, b = _burrows[k].Z - z, c = _burrows[h.Burrow].X - x, e = _burrows[h.Burrow].Z - z; if (a * a + b * b < c * c + e * e) h.Burrow = k; } h.HomeX = _burrows[h.Burrow].MouthX; h.HomeZ = _burrows[h.Burrow].MouthZ;
         int Share(float s, int least) => Math.Min(size, Math.Max(least, (int)MathF.Round(size * s))); var fh = _d.FireHousehold;
-        int biers = size >= 60 ? (int)MathF.Round(size * (fire ? fh.Biers : hd.Biers)) : 0, shields = Share(fire ? fh.Shovellers : hd.Shovellers, 1), beadles = Share(fire ? fh.Beadles : hd.Beadles, 2), censers = Share(fire ? fh.Censers : hd.Censers, 0), tapers = fire ? Share(fh.Tapers, 1) : 0, porters = Share(fire ? fh.Porters : hd.Porters, 0), masons = _w is not null && size >= 60 ? Math.Min(size / 4, Math.Max(0, Md.PerNest)) : 0; /* v0.1.1 (A6.7): builders */ var edge = _g.Half - 4;
+        int biers = size >= 60 ? (int)MathF.Round(size * (fire ? fh.Biers : hd.Biers)) : 0, shields = Share(fire ? fh.Shovellers : hd.Shovellers, 1), beadles = Share(fire ? fh.Beadles : hd.Beadles, 2), censers = Share(fire ? fh.Censers : hd.Censers, 0), tapers = fire ? Share(fh.Tapers, 1) : 0, porters = Share(fire ? fh.Porters : hd.Porters, 0), masons = _w is not null && size >= 60 ? Math.Min(size / 4, Math.Max(0, Md.PerNest)) : 0; /* v0.1.1 (A6.7): builders */ var biters = fire ? 0 : Share(hd.Biters, 0); /* v0.1.2 (defences W3): the wire-cutters */ var edge = _g.Half - 4;
         for (var m = 0; m < size; m++)
         {
-            var left = m; Role role; if (left < biers) role = Role.Bier; else if ((left -= biers) < shields) role = Role.Shield; else if ((left -= shields) < beadles) role = Role.Beadle; else if ((left -= beadles) < censers) role = Role.Censer; else if ((left -= censers) < tapers) role = Role.Taper; else if ((left -= tapers) < porters) role = Role.Porter; else if ((left -= porters) < masons) role = Role.Mason; else role = Role.Swarm;
-            var shell = role == Role.Beadle ? 2 : role is Role.Porter or Role.Mason ? 0 : _dice.Chance(role == Role.Swarm ? hd.SeamShare : 0.75f) ? seam : 0; var (ahead, aside) = Rank(role, left, size, shields, biers); var i = h.First + m; _b[i] = Insect(NewId(i), h, m, role, shell, ahead, aside); Stand(ref _b[i], Math.Clamp(x + ahead, -edge, edge), Math.Clamp(z + aside, -edge, edge), -1); _task[i] = new Task { Duty = Duty.Rest, X = x + ahead, Z = z + aside, Node = -1, Other = -1 };
+            var left = m; Role role; if (left < biers) role = Role.Bier; else if ((left -= biers) < shields) role = Role.Shield; else if ((left -= shields) < beadles) role = Role.Beadle; else if ((left -= beadles) < censers) role = Role.Censer; else if ((left -= censers) < tapers) role = Role.Taper; else if ((left -= tapers) < porters) role = Role.Porter; else if ((left -= porters) < masons) role = Role.Mason; else if ((left -= masons) < biters) role = Role.Biter; else role = Role.Swarm;
+            var shell = role == Role.Beadle ? 2 : role is Role.Porter or Role.Mason or Role.Biter ? 0 : _dice.Chance(role == Role.Swarm ? hd.SeamShare : 0.75f) ? seam : 0; var (ahead, aside) = Rank(role, left, size, shields, biers); var i = h.First + m; _b[i] = Insect(NewId(i), h, m, role, shell, ahead, aside); Stand(ref _b[i], Math.Clamp(x + ahead, -edge, edge), Math.Clamp(z + aside, -edge, edge), -1); _task[i] = new Task { Duty = Duty.Rest, X = x + ahead, Z = z + aside, Node = -1, Other = -1 };
         }
         h.Able = h.Fighters = h.AbleThen = size; Settled(h, x, z); return at;
     }
@@ -171,7 +171,7 @@ public sealed partial class BattleSim
     private BattleData.BuildingData KindOf(Structure s) => _d.Buildings[s.Kind];
     private int BuildingKind(string name) => Array.FindIndex(_d.Buildings, b => b.Name == name);
     private static Block Box(BattleData.BuildingData d, float x, float z, float yaw) => new(d.Name, x, z, yaw, d.HalfWide, d.HalfDeep, d.Height);
-    private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun or Purpose.Trench or Purpose.Pile); // Build 4: men step over pipes and past the fence's posts; v0.1.2 (economy W1): and over piles
+    private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun or Purpose.Trench or Purpose.Pile or Purpose.Wire or Purpose.Traps); /* v0.1.2 (defences W3): wire and traps are lines of pieces, never one block */ // Build 4: men step over pipes and past the fence's posts; v0.1.2 (economy W1): and over piles
     private Structure? Find(int number) { foreach (var s in _w!.Buildings) if (s.Number == number) return s; return null; }
 
     /// <summary>A building is there from now on: an outline at built = 0, finished at 1. Null: no room (see <see cref="Room"/>), or the kind doesn't exist.
@@ -316,7 +316,7 @@ public sealed partial class BattleSim
     /// <summary>The war's own part of a tick, one thread, always in this order. Groups have thought, nobody has moved yet.</summary>
     private void StepWar()
     {
-        Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); StepAide(); if (_tick % 20 == 7) { StepDigIn(); StepRepairDepots(); } /* Build 5 (C0): once a second */ } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) StepMedics();
+        StepDefences(); /* v0.1.2 (defences W3): the night, spotlights, wire and traps (BattleSim.War.Wire.cs) */ Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); StepAide(); if (_tick % 20 == 7) { StepDigIn(); StepRepairDepots(); } /* Build 5 (C0): once a second */ } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) StepMedics();
     }
 
     /// <summary>Once a second everybody who has far to go says where, so the maps he walks by are kept.</summary>
@@ -349,7 +349,14 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The same for a bug: down its household's map, until it is near. Round the Hive they know every stone.</summary>
+    /// <remarks>v0.1.2 (defences W3, B10 critic 3): near the goal bodies walk straight, so wire stood before a trench would never turn them by the way maps alone: a small bug about to walk into
+    /// standing wire, whose Psybug didn't choose to go through, turns along it to the nearer gap or end (or mills along it past wire.detourMost; BattleSim.War.Wire.cs WireTurn).</remarks>
     private bool WayOut(ref Body b, Household h, float tx, float tz, float d, out float ox, out float oz)
+    {
+        var found = WayDown(ref b, h, tx, tz, d, out ox, out oz); if (WireTurn(ref b, h, found ? ox : tx - b.X, found ? oz : tz - b.Z, out var wx, out var wz)) { ox = wx; oz = wz; return true; } return found;
+    }
+
+    private bool WayDown(ref Body b, Household h, float tx, float tz, float d, out float ox, out float oz)
     {
         ox = oz = 0; if (d < 60 || h.Way == 0 || HomeGround(tx, tz) && HomeGround(b.X, b.Z) || !_w!.Ways.Next(h.Way - 1, b.X, b.Z, out var nx, out var nz)) return false;
         ox = nx - b.X; oz = nz - b.Z; var l = MathF.Max(0.1f, MathF.Sqrt(ox * ox + oz * oz)); var lane = (((uint)b.Id * 2654435761u >> 24) / 255f - 0.5f) * 26; float ux = ox / l, uz = oz / l; ox -= uz * lane; oz += ux * lane; if (_g.Clear(b.X, b.Z, b.X + ox, b.Z + oz)) return true;

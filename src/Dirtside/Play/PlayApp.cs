@@ -423,7 +423,7 @@ public sealed partial class PlayApp : IKeysHost
     private int Counts(PlayContext c)
     {
         if (c.War is not { } war) { var t = _sim!.Tally; var n = 0; _counts[n++] = new("People", "Ppl", t.Men); if (t.Down > 0) _counts[n++] = new("Down", "Dn", t.Down); _counts[n++] = new("Bugs", "Bugs", t.Bugs, true); return n; }
-        if (war.Tick - _countsAt >= 10 || war.Tick < _countsAt) { _countsAt = war.Tick; _warNow = war.War; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) _knownBugs += b.Able; }
+        if (war.Tick - _countsAt >= 10 || war.Tick < _countsAt) { _countsAt = war.Tick; _warNow = war.War; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) if (b.Now) _knownBugs += b.Able; } // v0.1.2 (defences W3; 3-hour run issue 3): only bugs seen now
         var w = _warNow; if (w.Population != _popUsed || w.PopulationCap != _popCap || w.Labourers != _popLab || w.Soldiers + w.Engineers != _popSol)
         {
             _popUsed = w.Population; _popCap = w.PopulationCap; _popLab = w.Labourers; _popSol = w.Soldiers + w.Engineers; // v0.1.2 (economy W1): words made again only when a number changes

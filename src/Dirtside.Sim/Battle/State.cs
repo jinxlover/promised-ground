@@ -33,7 +33,9 @@ internal enum Role : byte { Rifleman, Leader, Medic, Gunner, Assistant, Launcher
     /// <summary>Kit (plan K): a soldier with a flamer, a short gun, a marksman's rifle.</summary>
     Flamer, Shortgun, Marksman,
     /// <summary>v0.1.1 (A6.7, opening W1): the Builder bug (code name Mason): bug works raised in the war grow only while builders work at them.</summary>
-    Mason }
+    Mason,
+    /// <summary>v0.1.2 (defences W3, B10 6, q34): the Biter, the wire-cutter: it bites through barbed wire (its Work act plays the 'cut' clip).</summary>
+    Biter }
 internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave, Build }
 
 /// <summary>What the group asks of one member. Written only by the group, read by the body.</summary>

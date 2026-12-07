@@ -40,15 +40,23 @@ public sealed partial class BattleSim
     /// <summary>For the window's developer panel and for tests: the bugs nobody sees are shown too.</summary>
     [Save.Made("belongs to the window")] public bool ShowAll { get; set; }
 
-    /// <summary>Twice a second, one thread.</summary>
+    /// <summary>Twice a second, one thread. v0.1.2 (defences W3, B10 2): at night our eyes see the land night.land and bugs night.sight of their day reach (dusk and dawn blend); a
+    /// listening post hears, so it keeps its reach. A shining spotlight's pool is an eye; a fire or a flash lights what is round it only for an eye of ours within the day's reach of it.
+    /// (3-hour run, issue 3) A nest's sign shows only its bugs that stand in ground we watch now: their number and their middle; carriers count too, so a nest whose fighters are
+    /// all dead is shown where its carriers are, and nowhere once nobody sees them.</summary>
     private void StepSight()
     {
-        if (_tick % 10 != 5) return; var w = _w!; var s = w.Sight; var d = _d.Sight; s.Begin(); for (var k = 0; k < _squads.Length; k++)
+        if (_tick % 10 != 5) return; var w = _w!; var s = w.Sight; var d = _d.Sight; MakeLit(); s.Begin(); var land = 1 + (Math.Clamp(Nd.Land, 0, 1) - 1) * _dark; float far = d.Far * land, bugs = d.Bugs * _sightNow; for (var k = 0; k < _squads.Length; k++)
         {
-            var q = _squads[k]; if (q.Used == 0) continue; if (q.Trade is not (Trade.Trucks or Trade.Workers)) { if (q.Able > 0) s.Eye(q.X, q.Z, d.Far, d.Bugs); continue; }
-            if (q.Trade == Trade.Trucks) for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Act != Act.Dead && !b.Gone) s.Eye(b.X, b.Z, d.Far * 0.6f, d.Bugs * 0.6f); }
+            var q = _squads[k]; if (q.Used == 0) continue; if (q.Trade is not (Trade.Trucks or Trade.Workers)) { if (q.Able > 0) s.Eye(q.X, q.Z, far, bugs); continue; }
+            if (q.Trade == Trade.Trucks) for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Act != Act.Dead && !b.Gone) s.Eye(b.X, b.Z, far * 0.6f, bugs * 0.6f); }
         }
-        foreach (var b in w.Buildings) if (b.Side == Side.Humans && b.Stands) { var post = KindOf(b).Does == Purpose.Post; s.Eye(b.X, b.Z, post ? MathF.Max(d.Building, KindOf(b).Reach) : d.Building, post ? MathF.Max(d.Bugs, KindOf(b).Reach) : d.Bugs); } // build: a listening post sees as far as its reach
+        foreach (var b in w.Buildings) if (b.Side == Side.Humans && b.Stands) { var post = KindOf(b).Does == Purpose.Post; s.Eye(b.X, b.Z, post ? MathF.Max(d.Building, KindOf(b).Reach) : d.Building * land, post ? MathF.Max(d.Bugs, KindOf(b).Reach) : bugs); } // build: a listening post sees as far as its reach
+        for (var c = 0; c < _litN; c++)
+        {
+            if (_litKind[c] == LitPool) { s.Eye(_litX[c], _litZ[c], _litR[c], _litR[c]); continue; } // its own eye
+            if (OursNear(_litX[c], _litZ[c], d.Bugs)) s.Eye(_litX[c], _litZ[c], _litR[c], _litR[c]); // a fire 700 m from anything of ours shows nothing to nobody
+        }
         // What stands is known once somebody has been near enough to see it. Nests: where they are while somebody sees them, where they were when nobody does, and forgotten when we look there and nobody is.
         // Build 5 (item 14): a bug building is drawn as our side last saw it (Structure.Seen...): the copy is taken again only while somebody watches it.
         foreach (var b in w.Buildings)
@@ -58,9 +66,18 @@ public sealed partial class BattleSim
         }
         for (var i = 0; i < _houses.Length; i++)
         {
-            var h = _houses[i]; ref var b = ref s.Bugs[i]; var now = h.Able > 0 && h.Used > 0 && s.Watched(h.X, h.Z); if (now) b = new KnownBugs(FirstHousehold + i, h.Able, h.X, h.Z, _tick, true); else if (b.Able > 0) { b = b with { Now = false }; if (s.Watched(b.X, b.Z)) b = default; }
+            var h = _houses[i]; ref var kb = ref s.Bugs[i]; var seen = 0; float sx = 0, sz = 0;
+            if (h.Used > 0 && h.Able > 0) for (var j = h.First; j < h.First + h.Used; j++) { ref var b = ref _b[j]; if (!b.Able || b.Gone || !s.Watched(b.X, b.Z)) continue; seen++; sx += b.X; sz += b.Z; }
+            if (seen > 0) kb = new KnownBugs(FirstHousehold + i, seen, sx / seen, sz / seen, _tick, true); else if (kb.Able > 0) { kb = kb with { Now = false }; if (s.Watched(kb.X, kb.Z) || h.Able == 0) kb = default; } // dead or seen gone: forgotten
         }
         LayTreads(s);
+    }
+
+    /// <summary>Something of ours (a squad that can see, a standing building) within so far of x, z. One thread.</summary>
+    private bool OursNear(float x, float z, float far)
+    {
+        var f2 = far * far; for (var k = 0; k < _squads.Length; k++) { var q = _squads[k]; if (q.Used > 0 && q.Able > 0 && (q.X - x) * (q.X - x) + (q.Z - z) * (q.Z - z) <= f2) return true; }
+        foreach (var b in _w!.Buildings) if (b.Side == Side.Humans && b.Stands && (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z) <= f2) return true; return false;
     }
 
     private bool Hidden(in Body b) => !ShowAll && !_w!.Sight.Watched(b.X, b.Z);

@@ -76,8 +76,8 @@ public enum Purpose : byte
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
 public static class Purposes
 {
-    /// <summary>Drawn along a line with the line tool: banks and trenches.</summary>
-    public static bool IsLine(this Purpose p) => p is Purpose.Bank or Purpose.Trench;
+    /// <summary>Drawn along a line with the line tool: banks and trenches; v0.1.2 (defences W3): barbed wire and tank traps.</summary>
+    public static bool IsLine(this Purpose p) => p is Purpose.Bank or Purpose.Trench or Purpose.Wire or Purpose.Traps;
     /// <summary>Dug into the ground (cover, labour only): banks and trenches.</summary>
     public static bool IsDug(this Purpose p) => p is Purpose.Bank or Purpose.Trench;
 }
