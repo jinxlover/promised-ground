@@ -8,11 +8,11 @@ namespace Dirtside.Sim.Battle;
 /// Crate, CrateSlot: the crate once it exists (a building of its own all the while, so it can be hit, and is lost with what is in it when it is destroyed). Takes: the kinds a new crate
 /// takes, a bit each (1 laser cartridges, 2 shells, 4 rockets). Want0..2: what was promised at the supply depot, by kind. X, Z, Yaw: the crate's middle and its turn (its long side
 /// along the walk); Up: 0 on the ground .. 1 held. Unload: told where to set it down (ToX, ToZ); Into: the supply depot (by Number) it is emptied into first, -1 none. Way: the long way
-/// the leader walks, + 1. Until: the tick a lift or a lowering is done. Still: seconds the crate has not moved while it should; StillX, StillZ: where it was then.</summary>
+/// the leader walks, + 1. Until: the tick a lift or a lowering is done. Still: seconds the crate has come no nearer where it goes (or, at the store, the leader has waited); StillX: the nearest it came.</summary>
 internal struct CrateLift
 {
     public byte Stage, Takes; public bool Unload; public int Squad, Man0, Man1, Man2, Man3, Store, StoreSlot, Crate, CrateSlot, Want0, Want1, Want2, Into, Way, AskedAt, Until;
-    public float X, Z, Yaw, Up, ToX, ToZ, Still, StillX, StillZ;
+    public float X, Z, Yaw, Up, ToX, ToZ, Still, StillX;
 }
 
 // v0.1.2 (crates W2; B2 with the owner's decisions of 6 December). Ammo crates are fetched, never built. Get crate, then a click on one of our supply depots (crates come from supply depots
@@ -101,7 +101,7 @@ public sealed partial class BattleSim
         {
             // a new crate stands up beside the depot on the squad's side, its long side towards them; what it will hold is promised now
             var d = KindOf(s); float dx = q.X - s.X, dz = q.Z - s.Z, far = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)); var off = MathF.Max(d.HalfWide, d.HalfDeep) + 2.6f; l.X = s.X + dx / far * off; l.Z = s.Z + dz / far * off; l.Yaw = YawAlong(dx / far, dz / far);
-            if (SpotFor(l.X, l.Z, l.Yaw, out var sx, out var sz)) { l.X = sx; l.Z = sz; }
+            if (SpotFor(l.X, l.Z, l.Yaw, out var sx, out var sz, slot)) { l.X = sx; l.Z = sz; }
             foreach (var g in AmmoGoods) { var n = (takes & Bit(g)) == 0 ? 0 : Math.Max(0, Math.Min(CrateRoom(g), s.Has[(int)g] - s.Going[(int)g])); if (g == Good.Rockets && !RocketsOpen()) n = 0; SetWant(ref l, g, n); s.Going[(int)g] += n; }
         }
         GiveLift(slot);
@@ -142,7 +142,7 @@ public sealed partial class BattleSim
             if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does != Purpose.Depot) continue; var d = KindOf(s); var (sn, cs) = MathF.SinCos(s.Yaw); float dx = x - s.X, dz = z - s.Z;
             if (MathF.Abs(dx * cs - dz * sn) > d.HalfWide + 1.5f || MathF.Abs(dx * sn + dz * cs) > d.HalfDeep + 1.5f) continue; l.Into = s.Number; float ax = l.X - s.X, az = l.Z - s.Z, al = MathF.Max(0.1f, MathF.Sqrt(ax * ax + az * az)); var off = MathF.Max(d.HalfWide, d.HalfDeep) + 2.6f; x = s.X + ax / al * off; z = s.Z + az / al * off; break;
         }
-        l.ToX = x; l.ToZ = z; if (SpotFor(x, z, l.Yaw, out var sx, out var sz)) { l.ToX = sx; l.ToZ = sz; } l.Unload = true; if (l.Stage == LiftCarrying) l.Stage = LiftToSpot; l.Still = 0; l.AskedAt = _tick - 1000; return true;
+        l.ToX = x; l.ToZ = z; if (SpotFor(x, z, l.Yaw, out var sx, out var sz, k)) { l.ToX = sx; l.ToZ = sz; } l.Unload = true; if (l.Stage == LiftCarrying) l.Stage = LiftToSpot; l.Still = 0; l.AskedAt = _tick - 1000; return true;
     }
 
     // ---- Where a crate may stand: on open ground its box fits (Footing.Fits: not in water, not too steep, nothing standing there, not off the map), not in a trench or foxhole, not on
@@ -162,20 +162,28 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The nearest spot to x, z where a crate may stand, within supply.crateSetFrom. False: none.</summary>
-    private bool SpotFor(float x, float z, float yaw, out float sx, out float sz)
+    private bool SpotFor(float x, float z, float yaw, out float sx, out float sz, int self = -1)
     {
-        sx = x; sz = z; if (_w is null) return false; if (CrateFits(x, z, yaw)) return true; var most = MathF.Max(0, _d.Supply.CrateSetFrom);
+        sx = x; sz = z; if (_w is null) return false; if (CrateFits(x, z, yaw) && !NearLift(x, z, self)) return true; var most = MathF.Max(0, _d.Supply.CrateSetFrom);
         for (var r = 1f; r <= most + 0.01f; r += 1)
         {
-            var n = Math.Max(8, (int)(r * 6)); for (var k = 0; k < n; k++) { var a = k * MathF.Tau / n + r * 0.7f; float px = x + MathF.Sin(a) * r, pz = z + MathF.Cos(a) * r; if (CrateFits(px, pz, yaw)) { sx = px; sz = pz; return true; } }
+            var n = Math.Max(8, (int)(r * 6)); for (var k = 0; k < n; k++) { var a = k * MathF.Tau / n + r * 0.7f; float px = x + MathF.Sin(a) * r, pz = z + MathF.Cos(a) * r; if (CrateFits(px, pz, yaw) && !NearLift(px, pz, self)) { sx = px; sz = pz; return true; } }
         }
+        return false;
+    }
+
+    /// <summary>Another team's crate is (or will be) within 3 m of x, z: two crates never stand on one spot.</summary>
+    private bool NearLift(float x, float z, int self)
+    {
+        for (var k = 0; k < _lifts.Length; k++) { ref readonly var l = ref _lifts[k]; if (k == self || l.Stage == LiftNone) continue; float ax = l.Unload ? l.ToX : l.X, az = l.Unload ? l.ToZ : l.Z; if ((ax - x) * (ax - x) + (az - z) * (az - z) < 9) return true; }
         return false;
     }
 
     // ---- The crate as a building: it stands in the way while it is on the ground, never while it is carried.
 
-    private void Foot(Structure s) { var d = KindOf(s); if (!Solid(d)) return; _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); }
-    private void Unfoot(Structure s) { var d = KindOf(s); if (!Solid(d)) return; _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); }
+    /// <summary>The footing and the way maps are the land's: what they make is left out of the crates' measuring.</summary>
+    private void Foot(Structure s) { var d = KindOf(s); if (!Solid(d)) return; var was = GC.GetAllocatedBytesForCurrentThread(); _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); _crateBytes -= GC.GetAllocatedBytesForCurrentThread() - was; }
+    private void Unfoot(Structure s) { var d = KindOf(s); if (!Solid(d)) return; var was = GC.GetAllocatedBytesForCurrentThread(); _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); _crateBytes -= GC.GetAllocatedBytesForCurrentThread() - was; }
     /// <summary>A crate that is gone without a trace (emptied into a depot or into piles): no ruin, no scorch, its place free at once. Nobody is promised anything from it any more.</summary>
     private void Vanish(Structure s, bool footed)
     {
@@ -217,7 +225,7 @@ public sealed partial class BattleSim
             if (store is null || !store.Stands || store.Side != Side.Humans || store.Doomed && l.Crate < 0 || l.Crate >= 0 && Lifted(store) || q.Enter >= 0 || q.Truck >= 0) { Cancel(k); return; }
             if (l.Crate >= 0) { l.X = store.X; l.Z = store.Z; l.Yaw = store.Yaw; }
         }
-        else if (l.Stage is LiftLifting or LiftCarrying or LiftToSpot && (q.Enter >= 0 || q.Truck >= 0) && !l.Unload) AtTheDoor(ref l, q); // into a building or onto a transport: set down at the door or the tailgate
+        else if (l.Stage is LiftLifting or LiftCarrying or LiftToSpot && (q.Enter >= 0 || q.Truck >= 0) && !l.Unload) AtTheDoor(ref l, q, k); // into a building or onto a transport: set down at the door or the tailgate
         var lead = SlotOf(l.Man0);
         switch (l.Stage)
         {
@@ -234,7 +242,7 @@ public sealed partial class BattleSim
             {
                 l.Up = 1; if (lead >= 0) Walked(ref l, lead, q);
                 if (l.Stage == LiftToSpot) { float dx = l.ToX - l.X, dz = l.ToZ - l.Z; if (dx * dx + dz * dz < 0.8f * 0.8f) { l.Stage = LiftLowering; l.Until = _tick + LiftTicks; break; } }
-                if (Stuck(ref l, q)) { Settle(k, l.X, l.Z, false); return; }
+                if (Stuck(ref l, lead)) { Settle(k, l.X, l.Z, false); return; }
                 break;
             }
             case LiftLowering: l.Up = Math.Clamp((l.Until - _tick) / (float)LiftTicks, 0, 1); if (_tick >= l.Until) { Settle(k, l.X, l.Z, true); return; } break;
@@ -270,7 +278,7 @@ public sealed partial class BattleSim
             var placed = Place(CrateKind, l.X, l.Z, l.Yaw, 0); if (placed is null) { Cancel(k); return false; } crate = placed; crate.Built = 1; crate.Known = true; crate.Takes = l.Takes; crate.Version++;
             foreach (var g in AmmoGoods) { var n = take[AmmoIx(g)]; depot.Has[(int)g] -= n; crate.Has[(int)g] += n; } depot.Version++; l.Crate = crate.Number; l.CrateSlot = crate.Slot;
         }
-        l.Stage = LiftLifting; l.Until = _tick + LiftTicks; l.Up = 0; l.Still = 0; l.StillX = l.X; l.StillZ = l.Z; l.Way = 0; return true;
+        l.Stage = LiftLifting; l.Until = _tick + LiftTicks; l.Up = 0; l.Still = 0; l.Way = 0; return true;
     }
 
     /// <summary>The leader walks the crate: its middle follows him (he holds the front left handle), turned along the way it goes. Where he walks: the squad (stage 3), or the spot.</summary>
@@ -294,20 +302,20 @@ public sealed partial class BattleSim
         var (cx, cz) = Corner(gx, gz, l.Yaw, 0); return (cx, cz, true);
     }
 
-    /// <summary>The crate hasn't moved for supply.crateStuck seconds while it should: the team sets it down there (B2 4).</summary>
-    private bool Stuck(ref CrateLift l, Squad q)
+    /// <summary>The crate has come no nearer where it goes (by 0.5 m) for supply.crateStuck seconds: the team sets it down there (B2 4). StillX: the nearest it came; Still: seconds since.</summary>
+    private bool Stuck(ref CrateLift l, int lead)
     {
-        var (_, _, go) = LeadGoal(l); if (!go) { l.Still = 0; l.StillX = l.X; l.StillZ = l.Z; return false; }
-        float dx = l.X - l.StillX, dz = l.Z - l.StillZ; if (dx * dx + dz * dz > 0.5f * 0.5f) { l.Still = 0; l.StillX = l.X; l.StillZ = l.Z; return false; } l.Still += Dt; return _d.Supply.CrateStuck > 0 && l.Still >= _d.Supply.CrateStuck;
+        var (gx, gz, go) = LeadGoal(l); if (!go || lead < 0) { l.Still = 0; return false; } float dx = gx - _b[lead].X, dz = gz - _b[lead].Z; var d = MathF.Sqrt(dx * dx + dz * dz);
+        if (l.Still <= 0 || d < l.StillX - 0.5f) { l.StillX = d; l.Still = Dt; return false; } l.Still += Dt; return _d.Supply.CrateStuck > 0 && l.Still >= _d.Supply.CrateStuck;
     }
 
     /// <summary>The squad goes into a building or onto a transport: the team sets the crate down at the door or the tailgate, then goes in with them.</summary>
-    private void AtTheDoor(ref CrateLift l, Squad q)
+    private void AtTheDoor(ref CrateLift l, Squad q, int self)
     {
         float x, z; if (q.Enter >= 0 && Find(q.Enter) is { } s) (x, z) = DoorOf(s);
         else if (q.Truck >= 0 && q.Truck < _b.Length) { ref readonly var t = ref _b[q.Truck]; var (sn, cs) = MathF.SinCos(t.Yaw); x = t.X - sn * 5; z = t.Z - cs * 5; }
         else return;
-        l.ToX = x; l.ToZ = z; if (SpotFor(x, z, l.Yaw, out var sx, out var sz)) { l.ToX = sx; l.ToZ = sz; } l.Unload = true; l.Into = -1; if (l.Stage == LiftCarrying) l.Stage = LiftToSpot; l.AskedAt = _tick - 1000;
+        l.ToX = x; l.ToZ = z; if (SpotFor(x, z, l.Yaw, out var sx, out var sz, self)) { l.ToX = sx; l.ToZ = sz; } l.Unload = true; l.Into = -1; if (l.Stage == LiftCarrying) l.Stage = LiftToSpot; l.Still = 0; l.AskedAt = _tick - 1000;
     }
 
     /// <summary>A carrier fell, Stop, or the team let go: the crate is set down where it is (at once), everything kept.</summary>
@@ -322,7 +330,7 @@ public sealed partial class BattleSim
             foreach (var g in AmmoGoods) { var n = Math.Min(crate.Has[(int)g], RoomFor(depot, g)); if (n <= 0) continue; crate.Has[(int)g] -= n; depot.Has[(int)g] += n; depot.Version++; }
         var empty = true; foreach (var g in AmmoGoods) if (crate.Has[(int)g] > 0) empty = false;
         if (empty && l.Into >= 0) Vanish(crate, false); // all of it went into the depot
-        else if (SpotFor(x, z, l.Yaw, out var sx, out var sz)) { crate.X = sx; crate.Z = sz; crate.Yaw = l.Yaw; Foot(crate); crate.Version++; }
+        else if (SpotFor(x, z, l.Yaw, out var sx, out var sz, k)) { crate.X = sx; crate.Z = sz; crate.Yaw = l.Yaw; Foot(crate); crate.Version++; }
         else { foreach (var g in AmmoGoods) { var n = crate.Has[(int)g]; crate.Has[(int)g] = 0; if (n > 0) SetDown(x, z, g, n); } Vanish(crate, false); } // nowhere to stand: into piles, nothing lost
         Release(k);
     }
