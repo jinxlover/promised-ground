@@ -17,7 +17,7 @@ public sealed partial class PlacesPart
     private sealed class RoomPieces { public required KindDraw?[] Whole, Broken; public KindDraw? Flag; public KindDraw?[] Heart = []; }
 
     private CutTable _cut = CutTable.Empty; private RoomPieces?[] _piecesOf = []; private readonly Dictionary<RoomFile, RoomPieces> _pieceSets = []; private readonly List<KindDraw> _pieceKinds = [];
-    private BuildingNow[]? _cutNow; private long _cutCopied = long.MinValue, _cutClock; private int _piecesHash; private bool _cutStale = true;
+    private BuildingNow[]? _cutNow; private long _cutCopied = long.MinValue, _cutClock; private int _cutPiecesHash; private bool _cutStale = true;
 
     /// <summary>After each tick: the table made anew when the places changed; our men's highest floor in each; the rules' flag, eggs, fog and garrison each quarter second.</summary>
     private void CutTick(LiveContext c)
@@ -145,6 +145,6 @@ public sealed partial class PlacesPart
     /// <summary>After the places are drawn: the room pieces' kept shadows are redrawn only when what stands in the rooms changed.</summary>
     private void PiecesSettle(int hash)
     {
-        if (hash == _piecesHash) return; _piecesHash = hash; foreach (var k in _pieceKinds) k.StillChanged = true;
+        if (hash == _cutPiecesHash) return; _cutPiecesHash = hash; foreach (var k in _pieceKinds) k.StillChanged = true;
     }
 }
