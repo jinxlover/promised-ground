@@ -100,13 +100,26 @@ public sealed partial class BattleData
     /// the first, each at PierceKeep of the damage, within PierceReach m; Bolts: bolts a pull (the short gun's fan).</summary>
     public sealed record BoltData(string Colour = "blue", float Speed = 220, float Length = 2.5f, float Width = 0.05f, int Pierce = 1, float PierceKeep = 0.5f, float PierceReach = 6, int Bolts = 1);
 
-    /// <summary>kills W3 (B7 2.4): kill moves. Most: at once; Share: of kills done by a move; MostThrow: top speed of a throw (m/s); FurrowMost: men one charge takes; TugReach: a second bug for
-    /// a tug within (m); Moves: each move by name (its bug, victim, weight, busy seconds, length, and SaveWindow: seconds in which killing the bug saves the man); Knock: men knocked down.</summary>
-    public sealed record KillsData(int Most = 256, float Share = 1, float MostThrow = 14, int FurrowMost = 4, float TugReach = 2, KillMove[]? Moves = null, KnockData? Knock = null);
-    public sealed record KillMove(string Name, string Bug = "", string Victim = "stand", float Weight = 1, float Busy = 1.2f, float Length = 1.2f, float SaveWindow = 0.6f);
-    /// <summary>kills W3: Lie: seconds a knocked man lies; By: by bug kind, the chance a blow knocks a man down, and how fast and steeply he flies.</summary>
+    /// <summary>kills W3 (B7 2.4, board q25-q27): kill moves. Most: at once; Share: of a bug's kills done by a move; MostThrow: top speed of a throw (m/s); FurrowMost: men the Furrow's
+    /// blade sweeps (the struck man dies, the rest are knocked); TugReach: a second Blade bug for a tug within (m); Moves: each move (KillMove); Knock: men knocked down alive; Charge: the
+    /// Tunnel bug's charge; Ring: bugs at one man at once (the rest keep RingGap m further out and wait, or take another man).</summary>
+    public sealed record KillsData(int Most = 256, float Share = 1, float MostThrow = 14, int FurrowMost = 4, float TugReach = 2, KillMove[]? Moves = null, KnockData? Knock = null, ChargeData? Charge = null,
+        int Ring = 3, float RingGap = 1.2f);
+    /// <summary>One kill move. Bug: the kind that does it ("" for a death by fire, Victim "fire"). Victim: stand, trench, lying, any, fire. Busy: seconds before the bug acts again; Length: of the
+    /// move (the clips are made to it). SaveWindow: the kill beat, seconds after the grab: until then he is held alive and badly wounded, and killing the bug drops him alive.
+    /// Needs: "arms" (a bug with both arms gone can't), "partner" (a second free bug of its kind within TugReach). Lifts: it lifts a man out of a trench (the jaw moves). Tear, Tear2: the part
+    /// torn off (arm, arm_l, arm_r, leg, leg_l, leg_r, head, halves: in two at the waist), at TearAt, Tear2At seconds. ThrowAt, ThrowSpeed (m/s, 0: no throw), ThrowUp (degrees),
+    /// ThrowWay (degrees from the bug's heading, + to its right). Ahead, Aside, Lift: where he is held against the bug (m; the bake writes them). Sweep: men in front also knocked (the Furrow).
+    /// Mark: what the move leaves on him for the picture (resin, paste, char).</summary>
+    public sealed record KillMove(string Name, string Bug = "", string Victim = "stand", float Weight = 1, float Busy = 1.2f, float Length = 1.2f, float SaveWindow = 0.6f, string Needs = "",
+        bool Lifts = false, string Tear = "", float TearAt = 0, string Tear2 = "", float Tear2At = 0, float ThrowAt = 0, float ThrowSpeed = 0, float ThrowUp = 0, float ThrowWay = 0,
+        float Ahead = 1, float Aside = 0, float Lift = 0, int Sweep = 0, string Mark = "");
+    /// <summary>kills W3: Lie: seconds a knocked man lies; By: by bug kind, the chance a blow that doesn't kill knocks a man down, and how fast and steeply he flies.</summary>
     public sealed record KnockData(float Lie = 1.6f, KnockBy[]? By = null);
     public sealed record KnockBy(string Name, float Share = 0.5f, float Speed = 5, float Up = 30);
+    /// <summary>kills W3 (board q27): the Tunnel bug's charge. Least: men bunched in its path before it charges; Look: how far ahead it looks (m); Length: how far it runs (m); Wide: the path,
+    /// either side of its body (m); Speed: m/s; Cooldown: seconds before the next; KnockSpeed, KnockUp: how the men it doesn't kill fly. Men in trenches are never counted or struck.</summary>
+    public sealed record ChargeData(int Least = 3, float Look = 25, float Length = 32, float Wide = 1.2f, float Speed = 4, float Cooldown = 25, float KnockSpeed = 9, float KnockUp = 40);
 
     /// <summary>drive W3 (B12 2.11): one block per vehicle body kind.</summary>
     public sealed record DriveData(DriveKind? Truck = null, DriveKind? Plough = null, DriveKind? Howitzer_tank = null, DriveKind? Battle_tank = null);
