@@ -56,10 +56,11 @@ public sealed class Picture : IDisposable
     {
         if (c.Sim is not IWar { AtWar: true } || c.Sim is not Dirtside.Sim.Battle.IChanging { Data: { } data }) { _renderer.Day = null; return; }
         var tick = Math.Max(0, c.Sim.Tick - 1 + c.Blend);
-        if (c.Time - _speedAt >= 0.5 || c.Time < _speedAt) { if (c.Time > _speedAt && _speedAt > 0) _speed = (float)Math.Clamp((tick - _speedTick) / (c.Time - _speedAt) / ISimView.TicksPerSecond, 0, 1000); _speedAt = c.Time; _speedTick = tick; }
+        var now = System.Diagnostics.Stopwatch.GetElapsedTime(Started).TotalSeconds; // the war's own time runs with its speed: the speed is ticks against the wall clock
+        if (now - _speedAt >= 0.5) { if (_speedAt > 0) _speed = (float)Math.Clamp((tick - _speedTick) / (now - _speedAt) / ISimView.TicksPerSecond, 0, 1000); _speedAt = now; _speedTick = tick; }
         var day = DayClock.At(tick, data.Look, MathF.Max(1, _speed)); _renderer.Day = day; _renderer.Sun = day.Light; _clear = day.Air;
     }
-    private double _speedAt, _speedTick; private float _speed = 1;
+    private double _speedAt, _speedTick; private float _speed = 1; private static readonly long Started = System.Diagnostics.Stopwatch.GetTimestamp();
 
     public void Draw(int index, Action<Brutal.VulkanApi.CommandBuffer> after, PresentSync sync)
     {

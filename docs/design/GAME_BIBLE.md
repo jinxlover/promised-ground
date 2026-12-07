@@ -821,6 +821,15 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **The char patch** *(art and rules)* | Flat black ground under a bug work our flame killed; any other fallen work leaves none | Burnt matter can't be taken back (DOCTRINE 3) | It stays; it marks what we did |
 | **A closed bug hole** *(art)* | Shovelled shut: tamped raw earth to the brim with spade marks and spoil round it, a scar our men made. Blown in: a wider sunken crater with the pale lining broken in it | The hole stays open until we close it (8.15 Closing a bug hole); the player must see which holes are shut | A closed hole is still a scar on their ground, and the ground round it stays dug |
 
+### 8.16 v0.1.2, day and night (night W1, 6 December 2026)
+*Problem, shape, price, as in 8.13.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Day and night** *(built)* | The sun rises, crosses low and sets; the moon and the stars by night; our lamps and windows hard and bright with black between; headlamps on our vehicles | The planet had one fixed afternoon; a night lets the land show who has held it, and changes how a war feels without a word | A whole day is 24 minutes at 1x (data); the light moves in small steps so shadows don't cost every frame; 32 point lights |
+| **Glowing plants** *(built: four species, tools/blender/plants)* | Lantern caps (a waist-high stalk under a translucent cap, its gills lit beneath), bell clusters (low arching stems hanging bells lit inside), veil fronds (tall fronds with curled, lit tips), pool rims (flat rosettes whose edges trace the water). Dull lilac-grey by day, soft blue-lilac at night | At night the living planet must light itself and ask nothing for it, and every crater, burnt garden and trodden path must show as a dark hole in it (DOCTRINE: we burn, they live) | Only on living ground, never where we burnt, shelled, dug or trod (and never growing back); they cast no light; drawn near the camera only |
+| **Sun and moon dial** *(built)* | A small round dial under the right end of the top bar: the sun and the moon going round it, the face light by day and dark by night; the hour in its tip | The player must know night is coming without a word on screen | None: it is information |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 
