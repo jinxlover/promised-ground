@@ -13,7 +13,8 @@
 #define CASCADE_COUNT 4
 // A cascade is used only where max(|x|, |y|) is below this; ShadowCascades.UsableEdge must match (tested).
 #define CASCADE_USABLE_EDGE 0.96
-#define MAX_POINT_LIGHTS 16
+// FrameLighting.MaxPointLights must match (tested).
+#define MAX_POINT_LIGHTS 32
 // FrameLighting.MaxVolumes and LightX/Y/Z must match (tested).
 #define MAX_VOLUMES 32
 #define LIGHT_X 48
@@ -126,6 +127,13 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 lookGround;          // x share alive, y fleshy patches, z pale caps, w pale ash drifts
     vec4 lookTufts;           // x basalt from this steepness, y tufts left on ash, z tuft height, w tuft curl
     vec4 lookCracks;          // x crack width (m), y crack spacing (m), z fissure darkness, w 1 when cracks glow at all
+    // Day and night (v0.1.2, night W1; Scene/DayClock.cs). By day night.x is 0 and none of it shows.
+    vec4 night;               // x how dark 0 day .. 1 night (the sun's height), y stars 0..1, z plants' glow, w bugs' glow (look.day)
+    vec4 moonDirection;       // xyz toward the moon as seen, w its disc's radius (radians)
+    vec4 moonColour;          // rgb the disc, w how much of it shows
+    vec4 starsColour;         // rgb the stars, w our lamps now (1 by day, look.day.ourLamps at full night)
+    vec4 plantGlow;           // rgb the plants' glow (soft blue-lilac), w how much thicker they stand on wet ground (look.day.plantWet)
+    vec4 bugGlow;             // rgb the bugs' glow (pale yellow-green), w seconds a dead bug's glow fades
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;

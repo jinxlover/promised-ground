@@ -40,7 +40,7 @@ public sealed class Picture : IDisposable
     public void Ready(double time, double previous, int index, PlayWatch? w = null)
     {
         var c = Live; c.Time = time; c.PreviousTime = previous; c.FrameIndex = index; c.Blend = (float)Math.Clamp((time - c.TickTime) * ISimView.TicksPerSecond, 0, 1); foreach (var p in _parts) { p.Frame(c); w?.Lap(p.Name); } _renderer.Ground!.Tiles.Budget = _frames++ > 20 ? 10 : int.MaxValue;
-        Air(c.Camera); _dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180), 1 - Math.Clamp(MathF.Log(c.Camera.ViewWidthMetres / 1700) / MathF.Log(2.3f), 0, 1), aside: _frames > 20);
+        Day(c); Air(c.Camera); _dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180), 1 - Math.Clamp(MathF.Log(c.Camera.ViewWidthMetres / 1700) / MathF.Log(2.3f), 0, 1), aside: _frames > 20);
     }
 
     /// <summary>The shadows of clouds and the haze belong to somebody standing under them: from far up they would only hide the land.</summary>
@@ -50,9 +50,21 @@ public sealed class Picture : IDisposable
     }
     private OpenAir _clear = OpenAir.From(Dirtside.Sim.Battle.BattleData.GameLook);
 
+    /// <summary>v0.1.2 (night W1): the day's light, from the rules' clock (DayClock: the tick and look.day, as IWar.DayAt). Only in a war: the battle behind the menu keeps
+    /// the look's own noon. The war's speed is measured from the ticks themselves, so the light's steps grow with it above 4x.</summary>
+    private void Day(LiveContext c)
+    {
+        if (c.Sim is not IWar { AtWar: true } || c.Sim is not Dirtside.Sim.Battle.IChanging { Data: { } data }) { if (_renderer.Day is not null) { _renderer.Day = null; _renderer.Sun = SunLight.From(_renderer.Look); _clear = OpenAir.From(_renderer.Look); } return; } // out of the war: the look's own noon again
+        var tick = Math.Max(0, c.Sim.Tick - 1 + c.Blend);
+        var now = System.Diagnostics.Stopwatch.GetElapsedTime(Started).TotalSeconds; // the war's own time runs with its speed: the speed is ticks against the wall clock
+        if (now - _speedAt >= 0.5) { var ran = (tick - _speedTick) / (now - _speedAt) / ISimView.TicksPerSecond; if (_speedAt > 0) _speed = ran is >= 0 and <= 256 ? (float)ran : 1; _speedAt = now; _speedTick = tick; } // a load or a jump in the clock is not speed
+        var day = DayClock.At(tick, data.Look, MathF.Max(1, _speed)); _renderer.Day = day; _renderer.Sun = day.Light; _clear = day.Air;
+    }
+    private double _speedAt, _speedTick; private float _speed = 1; private static readonly long Started = System.Diagnostics.Stopwatch.GetTimestamp();
+
     public void Draw(int index, Action<Brutal.VulkanApi.CommandBuffer> after, PresentSync sync)
     {
-        var c = Live; var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = _renderer.Look.ShadowCool, Saturation = _renderer.Look.Saturation, Exposure = _renderer.Look.Exposure, Contrast = _renderer.Look.Contrast, HighlightWarm = _renderer.Look.HighlightWarm }; post = post with { DofPixels = post.DofPixels * 0.4f };
+        var c = Live; var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = _renderer.Look.ShadowCool, Saturation = _renderer.Look.Saturation, Exposure = _renderer.Day?.Exposure ?? _renderer.Look.Exposure, Contrast = _renderer.Look.Contrast, HighlightWarm = _renderer.Look.HighlightWarm }; post = post with { DofPixels = post.DofPixels * 0.4f };
         _renderer.Render(c.Camera, (float)c.Time, index, post, after, sync);
     }
 

@@ -82,7 +82,8 @@ void main()
     if (inside) { albedo *= 0.5; occlusion *= 0.45; metal = 0.0; rough = 0.95; }
 
     Surface s; s.albedo = albedo; s.normal = n; s.geometricNormal = g; s.roughness = clamp(rough, 0.05, 1.0); s.metallic = clamp(metal, 0.0, 1.0); s.occlusion = occlusion; s.translucency = through;
-    float flicker = 0.86 + 0.14 * placeNoise(vec3(pc.misc.x * 5.0, light.z * 40.0, 0.0)), lampOn = light.x * state.x * step(0.25, state.y), fireOn = light.y * step(0.25, state.y);
+    // v0.1.2 (night W1): our lamps and windows burn brighter as the night falls (frame.starsColour.w: 1 by day, look.day.ourLamps at full night). Fire is fire, day or night.
+    float flicker = 0.86 + 0.14 * placeNoise(vec3(pc.misc.x * 5.0, light.z * 40.0, 0.0)), lampOn = light.x * state.x * step(0.25, state.y) * (isGrown ? 1.0 : frame.starsColour.w), fireOn = light.y * step(0.25, state.y);
     if (glass) { s.albedo = c.rgb * 0.16; s.roughness = 0.12; s.metallic = 0.0; }
     if (fire) { s.albedo = vec3(0.03) * c.a; s.metallic = 0.0; s.roughness = 0.9; }
     vec3 result = shade(s, worldPosition);

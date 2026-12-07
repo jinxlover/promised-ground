@@ -69,9 +69,10 @@ public sealed partial class BattleData
     /// <summary>night W1 (B4 5): the day. Length: seconds of war a whole day (0 or less: no night); Night: the share of the day the sun is down; Start: the share of the day the war begins at
     /// (0 midnight, 0.5 noon); NoonHeight: the sun's height at noon (degrees); Step: the light moves in steps of this (degrees); OurLamps: our lamps' glow at night; LampSlots: point lights;
     /// PlantGlow, BugGlow: how bright plants and bugs glow at night; BugFade: seconds a bug's glow takes to fade when it dies. Moon: its strength, height and size; Keys: colours through the day
-    /// (picture only; their colours have no slider). The rules read Length, Night, Start and NoonHeight (<see cref="DayTime"/>).</summary>
+    /// (picture only; their colours have no slider). The rules read Length, Night, Start and NoonHeight (<see cref="DayTime"/>). Plants: most glowing plants in each 8 m square of living
+    /// ground; PlantNear: drawn within so many metres of the camera; PlantWet: how much thicker they stand on banks and wet ground; Headlamps: how bright a vehicle's two lamps are at night.</summary>
     public sealed record DayLook(float Length = 1440, float Night = 0.3f, float Start = 0.28f, float NoonHeight = 30, float Step = 0.25f, float OurLamps = 2.5f, int LampSlots = 20, float PlantGlow = 0.5f,
-        float BugGlow = 0.35f, float BugFade = 6, MoonLook? Moon = null, DayKey[]? Keys = null);
+        float BugGlow = 0.35f, float BugFade = 6, MoonLook? Moon = null, DayKey[]? Keys = null, int Plants = 24, float PlantNear = 260, float PlantWet = 0.6f, float Headlamps = 1);
     /// <summary>night W1: the moon's light (a share of the sun's), its height (degrees) and its disc (degrees across).</summary>
     public sealed record MoonLook(float Strength = 0.025f, float Height = 28, float Size = 1.6f);
     /// <summary>night W1: one moment of the day (At: share of the day) and its colours (linear rgb) and exposure.</summary>

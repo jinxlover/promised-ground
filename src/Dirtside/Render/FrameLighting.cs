@@ -119,6 +119,19 @@ public struct FrameConstants
     public Vector4 LookTufts;
     /// <summary>x crack width (m), y spacing (m), z fissure darkness, w 1 when the cracks glow at all.</summary>
     public Vector4 LookCracks;
+    // ---- v0.1.2 (night W1, B4 2-3): day and night (Scene/DayClock.cs fills them each frame; by day, or with no day, night 0 and nothing shows).
+    /// <summary>x how dark it is, 0 day .. 1 night (from the sun's height only), y stars shown 0..1, z the plants' glow at night (look.day.plantGlow), w the bugs' (look.day.bugGlow).</summary>
+    public Vector4 Night;
+    /// <summary>xyz toward the moon as it is seen (under the horizon by day), w the radius of its disc (radians).</summary>
+    public Vector4 MoonDirection;
+    /// <summary>rgb the moon's disc (look moon), w how much of it shows 0..1.</summary>
+    public Vector4 MoonColour;
+    /// <summary>rgb the stars (look stars), w how bright our lamps are now (1 by day, look.day.ourLamps at full night).</summary>
+    public Vector4 StarsColour;
+    /// <summary>rgb the plants' glow, soft blue-lilac (look plantGlow), w how much thicker they stand on wet ground and banks (look.day.plantWet).</summary>
+    public Vector4 PlantGlow;
+    /// <summary>rgb the bugs' glow, pale yellow-green (look bugGlow; bugart W1 draws it), w seconds a dead bug's glow takes to fade (look.day.bugFade).</summary>
+    public Vector4 BugGlow;
 }
 
 /// <summary>
@@ -127,7 +140,8 @@ public struct FrameConstants
 /// </summary>
 public sealed unsafe class FrameLighting : IDisposable
 {
-    public const int MaxPointLights = 16;
+    /// <summary>Point lights a frame (v0.1.2, night W1: 32, so lamps, fires and the battle share the night). MAX_POINT_LIGHTS in shaders/lighting.glsl must match (tested).</summary>
+    public const int MaxPointLights = 32;
     public const int MaxVolumes = 32;
     /// <summary>Squares a side of the repeating sun grid, and their size in metres (lighting.glsl SUN_TILE).</summary>
     public const int SunTiles = 32;
