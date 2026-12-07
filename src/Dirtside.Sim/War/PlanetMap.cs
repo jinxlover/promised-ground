@@ -104,7 +104,7 @@ public sealed class PlanetMap
         PlanetLand? land = null; for (var t = 0; t < 12 && land is null; t++) { var l = new PlanetLand(seed + (ulong)k * 0x1F123BB5UL, half, ship, hive, size.RiverEvery, dice.Unit() * Math.Tau, dice.Unit() * size.RiverEvery, d.Land); if (l.River(ship.X, ship.Y) > 620 && l.River(hive.X, hive.Y) > 620) land = l; } if (land is null) return null;
         land.Regions = Regions(ref dice, half, size.Regions); land.Wooded = dice.Range(-1, 1); land.Rugged = dice.Range(-1, 1); var watery = dice.Range(0.3f, 1.8f); Ranges(land, ref dice, size, d.Land); land.Passes.RemoveAll(p => !Through(land, p)); Lakes(land, ref dice, size, d.Land, watery); Fords(land, ref dice, d.Land); var fields = Ores(land, ref dice, size, war, d); if (fields is null) return null; foreach (var f in fields) land.AddOre(f.X, f.Z, f.Radius);
         var colonies = PickColonies(fields, ship, hive, ref dice, war, c, out var own);
-        return new PlanetMap { Seed = seed, Half = half, Ship = ship, Hive = hive, Land = land, Fields = fields, Colonies = colonies, OwnColonies = own, Asked = war.Colonies < 0 ? -1 : Math.Min(war.Colonies, Math.Max(0, c.Most)), _d = d, _z = size, _w = war };
+        return new PlanetMap { Seed = seed, Half = half, Ship = ship, Hive = hive, Land = land, Fields = fields, Colonies = colonies, OwnColonies = own, Asked = war.Colonies < 0 ? -1 : Math.Min(war.Colonies, MostColonies(c)), _d = d, _z = size, _w = war };
     }
 
     /// <summary>v0.1.1 (A6.2): where colonies crop up. Every rich field that meets the rules may hold one; the richest first (a little luck in the order), each far enough from those taken.
@@ -114,7 +114,7 @@ public sealed class PlanetMap
     {
         var floor = Math.Min(c.FieldLeast, c.FieldLeastFloor); var order = new List<(int Field, float Score)>();
         for (var f = 0; f < fields.Count; f++) { var o = fields[f]; var luck = dice.Range(0.8f, 1.2f); var at = new Vector2(o.X, o.Z); if (o.Start || o.Amount < floor || Vector2.Distance(at, ship) < c.FromShip || Vector2.Distance(at, hive) < c.FromHive) continue; order.Add((f, o.Amount * luck)); }
-        order.Sort((a, b) => b.Score.CompareTo(a.Score)); var most = Math.Max(0, c.Most); var taken = new List<int>();
+        order.Sort((a, b) => b.Score.CompareTo(a.Score)); var most = MostColonies(c); var taken = new List<int>();
         void Take(float least, float apart, int upTo)
         {
             foreach (var (f, _) in order)
@@ -129,6 +129,9 @@ public sealed class PlanetMap
         return [.. taken];
     }
 
+    /// <summary>v0.1.2 (maps W2 review): hive.json colonies.most, never more than the war's buildings hold (IWar.MostBuildings counts 4 places for each of 100 colonies).</summary>
+    public static int MostColonies(BattleData.ColoniesData c) => Math.Clamp(c.Most, 0, ColoniesHeld);
+    public const int ColoniesHeld = 100;
     /// <summary>v0.1.2 (C0; B9 critic): the most ore fields a planet has. The map maker stops there, and every view that copies fields (OreYard, WarBar, WarLabels, WarMap, the smoke) is sized from it.</summary>
     public const int MostFields = 2048;
 

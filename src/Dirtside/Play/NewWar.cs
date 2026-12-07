@@ -14,8 +14,9 @@ public sealed class NewWar(PlayApp app)
     private float _apart = (app.Settings.War?.Apart ?? 0) / 1000, _common = (app.Settings.War?.Common ?? 1) * 100, _rich = (app.Settings.War?.Rich ?? 1) * 100, _pool = (app.Settings.War?.Pool ?? 1) * 100, _stock = (app.Settings.War?.Stock ?? 1) * 100, _bugs = app.Settings.War?.Bugs ?? 4000, _squads = app.Settings.War?.Squads ?? 10, _bold = -1;
     /// <summary>The Hive's quickness (Build 3, item 4): the only difficulty is how long it takes to decide. -1: not read yet. Touched: the player chose one on this page.</summary>
     private int _quick = -1; private bool _quickTouched; private static readonly string[] Quick = ["Recruit", "Easy", "Normal", "Hard", "Expert"]; private static readonly float[] QuickDelay = [10, 5, 2.5f, 0.7f, 0];
-    /// <summary>v0.1.2 (maps W2, B3 4): bug colonies at the landing. Until the player moves the slider it shows the planet's own count and the war takes the planet's rules; once moved, it keeps the player's number.</summary>
-    private float _colonies = app.Settings.War?.Colonies ?? -1; private bool _coloniesTouched = (app.Settings.War?.Colonies ?? -1) >= 0;
+    /// <summary>v0.1.2 (maps W2, B3 4): bug colonies at the landing. Each time the page opens it starts at the planet's own count (the owner: the slider starts there) and the war takes the
+    /// planet's rules; once moved on this page, it keeps the player's number.</summary>
+    private float _colonies = -1; private bool _coloniesTouched;
     private Task<Made>? _making; private Made? _made; private string _wanted = ""; private double _since; private BattleData? _data; private int _dataOf = -1; private SettingsState? _own;
 
     private static readonly BattleData.PlanetData Own = BattleData.Load().Planet; private static BattleData.PlanetSize[] Sizes => Own.Sizes; private static readonly string[] Names = [.. Own.Sizes.Select(s => s.Shown)];
@@ -52,7 +53,7 @@ public sealed class NewWar(PlayApp app)
     /// <summary>The colony slider, and how many fit when more are asked for than the planet's fields allow. Never where they are.</summary>
     private void Colonies(Ui ui)
     {
-        var most = Math.Max(0, (_data?.Hive.Colonies ?? new BattleData.ColoniesData()).Most); if (!_coloniesTouched && Ready) _colonies = _made!.Map!.OwnColonies; var c = Math.Clamp(_colonies, 0, most);
+        var most = PlanetMap.MostColonies(_data?.Hive.Colonies ?? new BattleData.ColoniesData()); if (!_coloniesTouched && Ready) _colonies = _made!.Map!.OwnColonies; var c = Math.Clamp(_colonies, 0, most);
         if (ui.Slider("colonies", "Bug colonies", ref c, 0, most, "0")) { _colonies = c; _coloniesTouched = true; }
         if (Ready && _made!.Map is { } m && m.Asked > m.Colonies.Count) ui.Text(FormattableString.Invariant($"Bug colonies: {m.Colonies.Count} of {m.Asked} fit"), Ui.Dim, 14);
     }

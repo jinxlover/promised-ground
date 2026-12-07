@@ -48,3 +48,10 @@ Colonies per km2 are about 1.7 times Small's on Standard and Vast. The long midd
 ## Questions for the owner
 1. Standard and Vast now have about 1.7 times Small's colonies per km2. That comes from the rich middle of the long way. Reading taken: kept, and the slider lowers it. Say if you want fewer by default.
 2. The slider keeps your number for later games once you move it. Reading taken: like the boldness slider.
+
+## Review (wave 2 review)
+Checked the diff against B9 2, B3 4 and the owner's decisions. Sizes, the home ring, ranges, regions, the slider and the colony easing are all there in full. Fixed:
+1. **The slider now starts at the planet's own count every time the page opens** (the owner's words). Before, a number moved once was kept for every later game, so it no longer started at the planet's count. Moving it on the page still keeps it for that war. This answers question 2 above.
+2. **colonies.most is held to 100** (`PlanetMap.MostColonies`): the war's building arrays (`IWar.MostBuildings`) only have room for 100 colonies. Before, raising it in F1 could overflow them.
+3. **Settings lines** for `colonies.most`, `colonies.apartLeast` and `colonies.fieldLeastFloor` (they had none).
+Rerun once: the slider, most-fields and Vast-war checks pass (3 of 3).
