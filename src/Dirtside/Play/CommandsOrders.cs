@@ -37,6 +37,7 @@ public sealed partial class Commands
         {
             case "move" or "attack" or "patrol": if (!HasWalkers()) { Say("Guns stay where they are"); return; } _hand = Hand.Move; _armedKind = deed == "move" ? OrderKind.Move : deed == "attack" ? OrderKind.Attack : OrderKind.Patrol; _then = then; _saidUntil = 0; return;
             case "stop": All(c, OrderKind.Stop); _planN = _ghostN = 0; break;
+            case "getcrate" or "unload": CrateDeed(c, deed); return; // v0.1.2 (crates W2, CommandsCrates.cs)
             case "hold": All(c, OrderKind.Hold, then); break;
             case "back": if (!HasWalkers()) { Say("Guns stay where they are"); return; } All(c, OrderKind.Back, then); break;
             case "holdfire":
@@ -95,7 +96,7 @@ public sealed partial class Commands
     private void ArmedHeld(PlayContext c, PlayInput input)
     {
         if (_armedKind == OrderKind.FireMission) { if (input.LeftDown && !input.LeftReleased) return; Take(input); _hand = Hand.Free; if (_holdAt is { } f) SendFireMission(c, f, Vector2.Distance(_press, input.Mouse) >= DragPixels && _at is { } t ? t : f); return; } // the Sower: a spot, or a line to walk the salvo
-        _held += input.Dt; var drag = Vector2.Distance(_press, input.Mouse) >= DragPixels && _armedKind != OrderKind.Patrol;
+        _held += input.Dt; var drag = Vector2.Distance(_press, input.Mouse) >= DragPixels && _armedKind is not (OrderKind.Patrol or OrderKind.Fetch or OrderKind.Unload); // v0.1.2 (crates W2): a crate's click is one spot
         if (drag && _holdAt is { } a && _at is { } b) LinePlan(c, _armedKind, a, b, _press, input.Mouse, _then);
         if (input.LeftDown && !input.LeftReleased) return; Take(input); if (_swallow) { _swallow = false; _hand = Hand.Free; return; }
         if (drag) { SendPlan(c); _hand = Hand.Free; return; }
@@ -104,6 +105,7 @@ public sealed partial class Commands
 
     private void PointOrder(PlayContext c, OrderKind kind, Vector2 to, bool then)
     {
+        if (kind is OrderKind.Fetch or OrderKind.Unload) { CrateClick(c, kind, to); return; } // v0.1.2 (crates W2, CommandsCrates.cs)
         var bug = kind == OrderKind.Attack ? BugAt(c, _press) : -1; if (bug >= 0) to = BodyAt(c, bug) ?? to; Go(c, kind, to, bug, then);
     }
 

@@ -206,19 +206,36 @@ public sealed class WarPanels : IPlayPart
         ui.Text(s == "" ? "Holds nothing." : "Holds: " + s, Ui.Bone, 14);
     }
 
-    /// <summary>v0.1.1 (A2, the owner): a supply depot or an ammo crate: its name (the panel's title), health, what it holds and the most it holds ("Rounds 120 / 200"), nothing else.
-    /// An ammo crate also has Deconstruct. Ammunition it has none of is red.</summary>
+    /// <summary>v0.1.1 (A2, the owner): a supply depot or an ammo crate: its name (the panel's title), health, what it holds and the most it holds ("Laser cartridges 120 / 200"),
+    /// nothing else. Ammunition it has none of is red. v0.1.2 (crates W2, B2): an ammo crate isn't built, so it has no Deconstruct; it shows its three kinds with a switch for each
+    /// (lit: that kind is put in it; off: never, what is in it stays and can still be taken).</summary>
     private void Holder(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
     {
         if (b.Ruin) ui.Text("In ruins", Amber, 14); else if (b.Built < 1) ui.Text($"Being built: {b.Built * 100:0}%", Amber, 14);
         if (b.HealthFull > 0) ui.Text($"Health {b.Health / b.HealthFull * 100:0}%", Ui.Bone, 14);
-        if (!b.Ruin && b.Built >= 1)
+        if (b.Ruin || b.Built < 1) return; var n = _war!.CopyStore(b.Number, _store);
+        if (k.Does == Purpose.Crate) { Crate(c, ui, b, n); return; }
+        for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var ammo = g.Good is Good.Cartridges or Good.Shells or Good.Rockets; if (!ammo && g.Has == 0 || g.Most <= 0 && g.Has == 0) continue; var ink = ammo && g.Has == 0 ? Red : Ui.Bone; if (ui is Ui u) u.Holding(g.Good, g.Has, Math.Max(g.Most, g.Has), ink, name: _war.NameOf(g.Good)); else ui.Text($"{_war.NameOf(g.Good)} {g.Has} / {Math.Max(g.Most, g.Has)}", ink, 14); }
+    }
+
+    private static readonly Good[] CrateGoods = [Good.Cartridges, Good.Shells, Good.Rockets];
+    private static readonly string[] CrateSwitches = ["crate.takes.ammo", "crate.takes.shells", "crate.takes.rockets"], CrateWords = ["Cartridges", "Shells", "Rockets"];
+    /// <summary>v0.1.2 (crates W2): an ammo crate's three kinds, each "has / most" (most: what a crate holds of it, war.json supply), and the three switches in a row.</summary>
+    private void Crate(PlayContext c, IUi ui, in BuildingNow b, int n)
+    {
+        var su = c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Supply : null;
+        for (var j = 0; j < CrateGoods.Length; j++)
         {
-            var n = _war!.CopyStore(b.Number, _store);
-            for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var ammo = g.Good is Good.Cartridges or Good.Shells or Good.Rockets; if (!ammo && g.Has == 0 || g.Most <= 0 && g.Has == 0) continue; var ink = ammo && g.Has == 0 ? Red : Ui.Bone; if (ui is Ui u) u.Holding(g.Good, g.Has, Math.Max(g.Most, g.Has), ink, name: _war.NameOf(g.Good)); else ui.Text($"{_war.NameOf(g.Good)} {g.Has} / {Math.Max(g.Most, g.Has)}", ink, 14); } // v0.1.1b (note 21): [icon] Ammunition 120 / 200
+            var good = CrateGoods[j]; var has = 0; for (var i = 0; i < n; i++) if (_store[i].Good == good) has = _store[i].Has;
+            var most = Math.Max(has, good switch { Good.Cartridges => su?.CrateCartridges ?? 0, Good.Shells => su?.CrateShells ?? 0, _ => su?.CrateRockets ?? 0 }); var on = (b.Takes & 1 << j) != 0; var ink = !on ? Ui.Dim : has == 0 ? Red : Ui.Bone;
+            if (ui is Ui u) u.Holding(good, has, most, ink, name: _war!.NameOf(good)); else ui.Text($"{_war!.NameOf(good)} {has} / {most}", ink, 14);
         }
-        if (k.Does != Purpose.Crate) return; ui.Space(4); ui.Call("building.remove");
-        if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: b.Doomed)); c.Deeds.Did(b.Doomed ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; }
+        ui.Space(4); var wide = MathF.Floor((Wide - 2 * UiStyle.Pad - 2 * 7) / 3);
+        for (var j = 0; j < CrateSwitches.Length; j++)
+        {
+            if (j > 0) ui.SameLine(); var name = CrateSwitches[j]; var on = (b.Takes & 1 << j) != 0; ui.Call(name);
+            if (ui is Ui u ? u.IconButton(name, CrateWords[j], wide, null, on) : ui.Button(on ? "[" + CrateWords[j] + "]" : CrateWords[j], wide)) { c.Battle.Give(new Order(OrderKind.Takes, b.Number, What: b.Takes ^ 1 << j)); c.Deeds.Did("crate takes"); }
+        }
     }
 
     /// <summary>v0.1.1b (tutorial-run note 30): one line of supply that needs the player: held up (no labourer free) or cut. "Ore Mine to supply depot: waiting for carriers".</summary>
