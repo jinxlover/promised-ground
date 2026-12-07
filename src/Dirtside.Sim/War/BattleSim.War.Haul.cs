@@ -221,20 +221,31 @@ public sealed partial class BattleSim
         Array.Clear(h.Need, 0, n * WarState.Goods);
         // v0.1.1 (A2): no ammunition by truck. Supply depots are filled on foot and by belts (PlanCarries), rockets for the repair depots too.
 
-        // Works: their inputs from the nearest store that has them, in any direction; what they made, to the ship.
+        // Works: their inputs from the nearest store that has them, in any direction, before anything goes home (v0.1.1b, tutorial-run notes 27 and 29: the hand furnace's iron went
+        // to the ship and the ammunition works beside it waited for iron for ever). Then what they made, less what another works was promised of it, to the ship.
         for (var k = 0; k < n; k++)
         {
-            var s = w.Buildings[k]; if (s.Side != Side.Humans || !s.Stands || !Maker(s)) continue; var many = OutEach(s); // works, and the hand furnace (Build 4)
+            var s = w.Buildings[k]; if (s.Side != Side.Humans || !s.Stands || !Maker(s)) continue; // works, and the hand furnace (Build 4)
             for (var g = 1; g < WarState.Goods; g++)
             {
-                if (InEach(s, (Good)g) <= 0) { if (Ammo((Good)g)) continue; /* v0.1.1 (A2): ammunition goes on foot or by belt (PlanCarries) */ var made = s.Has[g] - s.Going[g]; if (made > 0 && (made >= su.Least || g is (int)Good.Howitzer or (int)Good.Mortar || s.Has[g] + many > KindOf(s).Holds)) /* build: a gun goes as soon as it is made (one howitzer never made a load of 25) */ { Line(s, ship); Job(s, ship, (Good)g, made, ship.First); } continue; }
+                if (InEach(s, (Good)g) <= 0) continue;
                 var need = WantOf(s, (Good)g) - (s.Has[g] - s.Going[g]) - s.Coming[g]; h.Need[k * WarState.Goods + g] = Math.Max(0, need); if (need < su.Least) continue;
                 Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x == s || x.Side != Side.Humans || !x.Stands || !Source(KindOf(x).Does) /* Build 4 yards: Supply.cs */ || Spare(x, (Good)g) <= 0 || CutUntil(x.Number, s.Number) > 0) continue; var a = Apart(x, s) + (Spare(x, (Good)g) < Math.Min(need, su.Least) ? 1e6f : 0); if (a < bd) { bd = a; from = x; } } /* a store with too little only when none has more */
-                if (from is null) { ref var l = ref Line(ship, s); l.Why = Haulage.Empty; continue; } Line(from, s); Job(from, s, (Good)g, need, s.First);
+                if (from is null) { ref var l = ref Line(ship, s); l.Why = Haulage.Empty; continue; } Line(from, s); Job(from, s, (Good)g, need, s.First, true); // v0.1.1b: a works is fed before anything goes home
+            }
+        }
+        for (var k = 0; k < n; k++)
+        {
+            var s = w.Buildings[k]; if (s.Side != Side.Humans || !s.Stands || !Maker(s)) continue; var many = OutEach(s);
+            for (var g = 1; g < WarState.Goods; g++)
+            {
+                if (InEach(s, (Good)g) > 0 || Ammo((Good)g)) continue; /* v0.1.1 (A2): ammunition goes on foot or by belt (PlanCarries) */ var made = s.Has[g] - s.Going[g] - Promised(s, (Good)g);
+                if (made > 0 && (made >= su.Least || g is (int)Good.Howitzer or (int)Good.Mortar || s.Has[g] + many > KindOf(s).Holds)) /* build: a gun goes as soon as it is made (one howitzer never made a load of 25) */ { Line(s, ship); Job(s, ship, (Good)g, made, ship.First); }
             }
         }
 
-        // Ore and food, homeward: from mines, farms and depots to the nearest store nearer to the ship with room, unless a works that wants it is nearer.
+        // Ore and food, homeward: from mines, farms and depots to the ship, unless a works that wants it is nearer. v0.1.1b (tutorial-run notes 29 and 34): never into a supply depot,
+        // which keeps ammunition and what belts bring it; before, trucks filled the starter kit's supply depot with coal.
         for (var k = 0; k < n; k++)
         {
             var s = w.Buildings[k]; var p = s.Side == Side.Humans && s.Stands ? KindOf(s).Does : Purpose.Bank; if (!Homeward(p)) continue; /* Build 4 yards: Supply.cs */ var over = p == Purpose.Depot ? -OreRoom(s) : 0;
@@ -244,7 +255,7 @@ public sealed partial class BattleSim
                 var free = s.Has[g] - s.Going[g]; if (free <= 0 || free < Math.Max(su.Least, Math.Min(su.TruckCarries, KindOf(s).Holds) / 2) && over <= 0 && s.Has[g] < KindOf(s).Holds) continue; /* a mine waits for half a load */ Structure? to = null; var bd = float.MaxValue; var room = 0;
                 for (var o = 0; o < n; o++)
                 {
-                    var x = w.Buildings[o]; if (x == s || x.Side != Side.Humans || !x.Stands || h.Home[o] >= h.Home[k] || CutUntil(s.Number, x.Number) > 0) continue; var xp = KindOf(x).Does; var left = xp == Purpose.Headquarters ? KindOf(x).Holds - x.Has[g] - x.Coming[g] : xp == Purpose.Depot ? OreRoom(x) : 0;
+                    var x = w.Buildings[o]; if (x == s || x.Side != Side.Humans || !x.Stands || h.Home[o] >= h.Home[k] || CutUntil(s.Number, x.Number) > 0) continue; var left = KindOf(x).Does == Purpose.Headquarters ? KindOf(x).Holds - x.Has[g] - x.Coming[g] : 0;
                     if (left < Math.Min(su.Least, free)) continue; var a = Apart(x, s); if (a < bd) { bd = a; to = x; room = left; }
                 }
                 if (to is null) continue; var wanted = false; for (var o = 0; o < n && !wanted; o++) wanted = h.Need[o * WarState.Goods + g] > 0 && Apart(w.Buildings[o], s) <= bd; if (wanted) continue;
@@ -258,6 +269,9 @@ public sealed partial class BattleSim
     /// <summary>What may be taken out of a store. The headquarters keeps supply.shipKeeps of each ore and food for building and making people; works get only what lies above that.
     /// A furnace gives only what it made (Build 4: iron; v0.1.1: the advanced furnace its steel), and the ship keeps no iron ore or steel back: no building is made of them (v0.1.1: steel goes on to a gun works for a tank).</summary>
     private int Spare(Structure x, Good g) { var p = KindOf(x).Does; if (GivesOnlyMade(p) && g != MadeBy(x)) return 0; return x.Has[(int)g] - x.Going[(int)g] - (p == Purpose.Headquarters && !Ammo(g) && g is not (Good.IronOre or Good.Steel) ? _d.Supply.ShipKeeps : 0); }
+
+    /// <summary>v0.1.1b: how much of a good planned jobs this second want to take out of a store for works (so it doesn't go home instead).</summary>
+    private int Promised(Structure from, Good g) { var h = _haul; var n = 0; for (var j = 0; j < h.JobsN; j++) if (h.Jobs[j].From == from.Slot && h.Jobs[j].Good == g) n += h.Jobs[j].Need; return n; }
 
     private void Job(Structure from, Structure to, Good g, int need, bool first, bool soon = false)
     {
