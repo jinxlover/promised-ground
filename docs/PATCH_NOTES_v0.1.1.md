@@ -172,7 +172,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 - **A click places one building and lets go. Shift+click places one and keeps it in hand.**
 - **Hold right and drag to aim a building's front** (the door arrow) towards the drag, at any angle (a quarter at a time on a yard's grid). Let go: it stays turned. A quick right click still puts it back. R and Shift+R still turn it a quarter.
 - **No rows of copies.** Belts, poles, trench lines, earth banks, pipes and fences are still drawn as lines.
-- **A mine must stand on its ore.** Off the field's ring its ghost is red, "There is no ore here", and a click orders nothing.
+- **A mine must stand on its ore.** Off the field's ring its ghost is red, "No ore here", and a click orders nothing.
 - While a building is in hand, the ore field's own label is hidden. The ghost's label is short: the price and time, the ore left under a mine ("On iron ore: 91,941 left"), and "Waiting for iron" when it would wait.
 - One label per outline.
 - Every waiting message now reads "Waiting for iron", "Waiting for iron and copper", "Waiting for goods" and so on.

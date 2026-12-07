@@ -59,7 +59,7 @@ One short line per thing to try, by the number of your v0.1.1 list (memory note 
 
 **Questions**
 - The "lost: its crew is gone" line went for the Construction Vehicle, the Ox and the howitzer tank too, by your same reason.
-- The Ox's "Battle tank lost: its crew got out" (bailing out) is kept. Should it go too?
+- The Ox's "Battle tank crew got out" (bailing out) is kept. Should it go too?
 
 ## 4. No "brings them back"
 19. Select loose men, press Ctrl+3: a new squad, no news line. Press 3 twice: the view goes to it.
@@ -171,7 +171,7 @@ One short line per thing to try, by the number of your v0.1.1 list (memory note 
 ## 12. Aiming a building
 64. Pick a supply depot. Hold right and drag: it turns to face the drag. Quick right click: it goes back.
 65. Shift+click three times: three depots, still in hand. A plain click: one, and it leaves your hand.
-66. Pick a mine and move it just off the ore's ring: red, "There is no ore here". On the ore: short lines, and no second ore label on top.
+66. Pick a mine and move it just off the ore's ring: red, "No ore here". On the ore: short lines, and no second ore label on top.
 
 **Questions**
 - No rows of copies, ever. Lines you draw (trench line, earth bank, fence, pipes, power poles) keep their click-and-drag line like belts, since they aren't copies.

@@ -223,7 +223,7 @@ Cargo trucks can't be selected and have no panel.
 | **Quick right click** | Puts it back |
 | **R / Shift+R** | A quarter turn one way / back |
 | Belts, poles, trench lines, banks, pipes, fences | Still drawn as lines |
-| A mine off its ore | Red, "There is no ore here"; nothing is ordered |
+| A mine off its ore | Red, "No ore here"; nothing is ordered |
 No rows of copies by dragging.
 
 **Keys page**
