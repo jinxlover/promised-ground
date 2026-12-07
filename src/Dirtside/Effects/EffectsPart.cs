@@ -22,6 +22,9 @@ namespace Dirtside.Effects;
 /// its trail, launch smoke and back-blast until its Blast (What = the rocket, Body = the shooter) ends it. Every blast, the rocket's, the howitzer's, the howitzer tank's
 /// and the Ox's alike, looks at what it struck (<see cref="Judge"/>: the body in Other, a building standing there, or the air) and throws earth, a wall's grit and chips,
 /// shell splinters or metal sparks, with a flash of light. Cannon: a tank round leaving the gun (muzzle flash and the dust it lifts).
+/// v0.1.2 (lasers W2, B16 3): every small arm is a laser. Its Shot (What 0, 1, 12, 13, 14) shows only the emitter's short coloured bloom (no smoke, no orange flash, no tracer; a
+/// sleeve hot from a long burst glows dull orange and steams); each Bolt flies on the bolt card (<see cref="FxBolts"/>: drawn after TAA, lit as line lights) and where it ends
+/// it sparks in its colour: a spit and a wisp off flesh, a splash and a glowing pit off iron or a wall, a hiss and a glowing dot on the ground. A body a bolt killed smoulders.
 /// </summary>
 public sealed class EffectsPart : ILivePart, IFrameLights
 {
@@ -46,6 +49,9 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     private readonly VolumePass _pass;
     private readonly LiveVolumes _volumes;
     private readonly FxParticles _particles;
+    private readonly FxBolts _bolts = null!;
+    /// <summary>v0.1.2 (lasers W2): how hot each shooter's sleeve is (picture only), in a fixed table by his number: 0 cold, 1 glowing.</summary>
+    private readonly int[] _heatId = new int[1024]; private readonly float[] _heat = new float[1024]; private readonly double[] _heatAt = new double[1024];
     private readonly Flash[] _flashes = new Flash[MaxFlashes];
     private readonly Func<float, float, float> _ground;
     private readonly LiveContext _c;
@@ -70,9 +76,10 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         {
             _volumes = new LiveVolumes(_pass) { Wind = Wind }; _pass.Feed = _volumes;
             _particles = new FxParticles(c.Gpu, c.Renderer.Lighting, c.Renderer.Scene, _pass) { Wind = Wind };
+            try { _bolts = new FxBolts(c.Gpu, c.Renderer.Lighting, c.Renderer.Scene); } catch { _particles.Dispose(); throw; }
         }
         catch { _pass.Dispose(); throw; }
-        Current = this; c.Renderer.Volumes = _pass; c.Renderer.Lights.Add(this); ParticleChain.Add(c.Renderer, _particles);
+        Current = this; c.Renderer.Volumes = _pass; c.Renderer.Lights.Add(this); ParticleChain.Add(c.Renderer, _particles); ParticleChain.Add(c.Renderer, _bolts); c.Renderer.Post.Bolts = _bolts; Array.Fill(_heatId, -1);
     }
 
     public void OnTick(LiveContext c)
@@ -81,12 +88,15 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         for (var n = 0; n < all.Length; n++)
         {
             ref readonly var h = ref all[n]; if (war is not null && war.Hides(h)) continue; /* Build 5 (item 14): nothing of a bug nobody of ours watches */ var at = c.TickTime + h.At / ISimView.TicksPerSecond;
+            if (h.Kind == HappeningKind.Bolt) { Bolt(c, h, at, bodies); continue; } // v0.1.2 (lasers W2)
+            if (h.Kind == HappeningKind.Death && h.What == BattleSim.ByBolt) Smoulder(c, h, at, bodies);
             switch (h.Kind)
             {
                 case HappeningKind.Blast: Blast(c, h, at, bodies); break;
                 case HappeningKind.Shot when h.What is RocketShot or SalvoShot: Rocket(c, h, at); break;
                 case HappeningKind.Cannon: Cannon(c, h, at); break;
                 case HappeningKind.Shot when n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Cannon && all[n + 1].Body == h.Body: break; // the Ox's round: its Cannon draws the one muzzle flash (join, wave 3)
+                case HappeningKind.Shot when Laser(h): LaserShot(c, h, at); break; // v0.1.2 (lasers W2): the emitter's bloom only
                 case HappeningKind.Shot: Shot(c, h, at, n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Hit && all[n + 1].Body == h.Other, bodies); break;
                 case HappeningKind.Hit when hitsLeft-- > 0: Hit(c, h, at, bodies); break;
                 case HappeningKind.Fire:
@@ -104,7 +114,62 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                 case HappeningKind.Plough: Plough(c, h, at); break; // Build 5 (item 35): a Plough's scoop bites or dumps
             }
         }
-        Digging(c); Crumbs(c, bodies); Wedge(c, bodies); VehicleSmoke(c, bodies, war);
+        Digging(c); Crumbs(c, bodies); Wedge(c, bodies); VehicleSmoke(c, bodies, war); _bolts.Night = war?.Night ?? 0;
+    }
+
+    // ---- v0.1.2 (lasers W2, plan B16 3): the bolts
+
+    /// <summary>A Shot of a laser: the rifle, machine gun, marksman's, short gun or pistol (BattleSim.WeaponWhat), small arms by calibre.</summary>
+    public static bool Laser(in Happening h) => h.Size < 60 && (h.What is 0 or 1 or 12 or 13 or 14);
+
+    private static Sim.Battle.BattleData.BoltsLook BoltLook => Sim.Battle.BattleData.GameLook.Bolts ?? new Sim.Battle.BattleData.BoltsLook();
+
+    /// <summary>The flight numbers of a weapon's bolt (weapons.json bolt; the pistol is a rifle's).</summary>
+    private static Sim.Battle.BattleData.BoltData BoltData(LiveContext c, int weapon) => (c.Sim is IChanging { Data: var d } ? weapon switch { FxBolts.Gun => d.Gun.Bolt, FxBolts.Marksman => d.Marksman.Bolt, FxBolts.Shortgun => d.Shortgun.Bolt, _ => d.Rifle.Bolt } : null) ?? Rifle;
+    private static readonly Sim.Battle.BattleData.BoltData Rifle = new();
+
+    /// <summary>His sleeve's heat: each shot adds a share (look.bolts.sleeveHeat seconds of a machine gun's fire make it glow), it cools over as long again. Returns it now.</summary>
+    private float Heat(int id, double at, float add)
+    {
+        var slot = (int)((uint)id * 2654435761u >> 22) & (_heat.Length - 1); if (_heatId[slot] != id) { _heatId[slot] = id; _heat[slot] = 0; _heatAt[slot] = at; }
+        var cool = MathF.Max(0.5f, BoltLook.SleeveHeat); _heat[slot] = Math.Clamp(_heat[slot] - (float)(at - _heatAt[slot]) / cool + add, 0, 1.2f); _heatAt[slot] = at; return _heat[slot];
+    }
+
+    /// <summary>A laser's Shot: the emitter's coloured bloom and a flash of its light; a sleeve hot from a long burst glows dull orange and now and then steams.</summary>
+    private void LaserShot(LiveContext c, in Happening h, double at)
+    {
+        _shots++; if (h.From.LengthSquared() < 1e-4f) return; var look = BoltLook; var weapon = FxBolts.WeaponOf(h.What); var way = Vector3.Normalize(h.From); var muzzle = c.Place(h.X, h.Z, h.Lift) + way * 0.25f;
+        var gun = c.Sim is IChanging { Data: var d } ? weapon == FxBolts.Gun ? d.Gun : d.Rifle : null; var perShot = gun is null ? 0.02f : 1f / MathF.Max(1, gun.Shots * MathF.Max(0.5f, look.SleeveHeat));
+        var heat = Heat(h.Body, at, perShot); var colour = FxBolts.ColourOf(weapon, look);
+        _particles.Small(7, muzzle, way * (1 + MathF.Max(0, heat - 0.5f) * 2), weapon == FxBolts.Gun ? 0.8f : 0.5f, look.Muzzle + 0.02f, 0, colour, at, ref _d);
+        _bolts.Glow(muzzle + way * 0.2f, weapon, at, MathF.Max(0.01f, look.Muzzle), 1.2f);
+        if (heat > 0.85f && _d.Chance(0.15f)) _particles.Small(7, muzzle, Vector3.UnitY, 0.6f, 1.2f, 5, colour, at, ref _d); // the hot sleeve steams
+    }
+
+    /// <summary>A Bolt happening: in flight, it goes onto the bolt card and its end is struck when it gets there (ground or wall); landed on a body, the strike on flesh or iron.</summary>
+    private void Bolt(LiveContext c, in Happening h, double at, ReadOnlySpan<BodyView> bodies)
+    {
+        var look = BoltLook; var weapon = FxBolts.WeaponOf(h.What); var colour = FxBolts.ColourOf(weapon, look); if (h.From.LengthSquared() < 1e-6f) return; var way = Vector3.Normalize(h.From);
+        if ((h.What & BattleSim.BoltLanded) != 0)
+        {
+            var i = Find(h.Body, bodies); var metal = false; var size = 0.6f;
+            if (i >= 0) { ref readonly var b = ref bodies[i]; var kind = c.Sim.Kinds[b.Kind]; var shell = b.Look < kind.Looks.Count ? kind.Looks[b.Look] : ""; metal = b.Side == Side.Bugs && shell is "iron" or "copper" or "heavy" || kind.Radius >= 1.5f && b.Side == Side.Humans; size = Math.Clamp(kind.Radius, 0.4f, 1.2f); }
+            var p = c.Place(h.X, h.Z, MathF.Max(0.1f, h.Lift)) - way * 0.05f;
+            _particles.Small(7, p, way, size, metal ? 1.1f : 0.9f, metal ? 2 : 1, colour, at, ref _d); _bolts.Glow(p, weapon, at, look.Flash, metal ? 1.8f : 1.3f); _hits++; return;
+        }
+        var bolt = BoltData(c, weapon); var from = c.Place(h.X, h.Z, h.Lift); var ground = h.From.Length(); var end = MathF.Max(0.5f, h.Size);
+        _bolts.Fly(from, way, end, weapon, bolt.Speed, bolt.Length, bolt.Width, at);
+        if (h.Other >= 0) return; // it ends in a body: that body's landed Bolt strikes it
+        var arrive = at + end / MathF.Max(1, bolt.Speed); var q = from + way * end; var wall = end < ground - 0.75f; if (!wall) q.Y = MathF.Max(q.Y, _ground(q.X, q.Z) + 0.02f);
+        if (Vector3.DistanceSquared(q, _c.Camera.Focus) > 400 * 400) return;
+        _particles.Small(7, q, way, 0.5f, wall ? 1.1f : 1.0f, wall ? 2 : 3, colour, arrive, ref _d); _bolts.Glow(q + new Vector3(0, 0.15f, 0), weapon, arrive, look.Flash, 1.2f);
+    }
+
+    /// <summary>A body killed by a bolt smoulders: a thin smoke for look.bolts.smoulder seconds (its burns go black: the crowd draws them).</summary>
+    private void Smoulder(LiveContext c, in Happening h, double at, ReadOnlySpan<BodyView> bodies)
+    {
+        var look = BoltLook; if (look.Smoulder <= 0) return; var p = c.Place(h.X, h.Z, 0.3f); if (Vector3.DistanceSquared(p, _c.Camera.Focus) > 300 * 300) return; var i = Find(h.Body, bodies);
+        var size = i >= 0 ? Math.Clamp(c.Sim.Kinds[bodies[i].Kind].Radius * 1.5f, 0.6f, 3f) : 1; _particles.Small(7, p, Vector3.UnitY, size, look.Smoulder, 4, Vector3.Zero, at, ref _d);
     }
 
     /// <summary>Build 5 (item 35): how near the camera a Plough's earth is thrown (m); further off it would not be seen.</summary>
@@ -365,11 +430,11 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     private void Follow(LiveContext c)
     {
         if (c.OriginX == _originX && c.OriginZ == _originZ) return;
-        var by = new Vector3((float)(_originX - c.OriginX), 0, (float)(_originZ - c.OriginZ)); (_originX, _originZ) = (c.OriginX, c.OriginZ); _volumes.Shift(by); _particles.Shift(by);
+        var by = new Vector3((float)(_originX - c.OriginX), 0, (float)(_originZ - c.OriginZ)); (_originX, _originZ) = (c.OriginX, c.OriginZ); _volumes.Shift(by); _particles.Shift(by); _bolts.Shift(by);
         for (var i = 0; i < MaxFlashes; i++) _flashes[i].Place += by;
     }
 
-    public void Frame(LiveContext c) { Follow(c); _volumes.Now = _particles.Now = c.Time; }
+    public void Frame(LiveContext c) { Follow(c); _volumes.Now = _particles.Now = c.Time; _bolts.Now = c.Time; }
 
     /// <summary>Muzzle light for the few best-seen guns (Build 4: rockets' motors first, two at most, and the flashes of bursts and launches among the guns); explosions and
     /// fires come after and take the rest.</summary>
@@ -402,8 +467,8 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         }
     }
 
-    public string? Summary => $"{_blasts} blasts, {_shots} shots ({_rockets} rockets, {_particles.MostRocketBlocks} rocket blocks at most{(_particles.Rockets.Lost > 0 ? $", {_particles.Rockets.Lost} gave way" : "")}), {_hits} hits; {_volumes.Used} volumes now, {_volumes.Most} at most, {_volumes.Dropped} gave way; {_particles.LastBlocks * 64} particles now, {_particles.MostBlocks * 64} at most"
+    public string? Summary => $"{_blasts} blasts, {_shots} shots ({_rockets} rockets, {_particles.MostRocketBlocks} rocket blocks at most{(_particles.Rockets.Lost > 0 ? $", {_particles.Rockets.Lost} gave way" : "")}), {_hits} hits; {_volumes.Used} volumes now, {_volumes.Most} at most, {_volumes.Dropped} gave way; {_bolts.DrawnLast} bolts drawn{(_bolts.Lost > 0 ? $" ({_bolts.Lost} cut short)" : "")}; {_particles.LastBlocks * 64} particles now, {_particles.MostBlocks * 64} at most"
         + $"{(_particles.Skipped > 0 ? $" ({_particles.Skipped} frames full)" : "")}; march 1/{_pass.Divisor}; {_pass.Bytes >> 20} MB of volumes";
 
-    public void Dispose() { _particles.Dispose(); _pass.Dispose(); }
+    public void Dispose() { if (ReferenceEquals(_c.Renderer.Post.Bolts, _bolts)) _c.Renderer.Post.Bolts = null; _bolts.Dispose(); _particles.Dispose(); _pass.Dispose(); }
 }

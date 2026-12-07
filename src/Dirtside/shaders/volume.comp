@@ -300,6 +300,8 @@ void main()
                     continue;
                 sigma += sampleVolume(hitIndex[k], p, dir, t, src);
             }
+            if (sigma > 1e-5)
+                src += sigma * 0.8 * boltInVolume(p, dir); // v0.1.2 (lasers W2): a bolt lights a coloured tunnel in the smoke it passes (lighting.glsl)
             float segment = min(dt, tEnd - t);
             if (sigma > 1e-5)
             {

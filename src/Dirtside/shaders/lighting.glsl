@@ -143,6 +143,61 @@ layout(set = 0, binding = 3) uniform sampler2D ambientOcclusionMap;
 // sun for the multiple-scattering fill (FrameLighting.VolumeLight).
 layout(set = 0, binding = 4) uniform sampler3D volumeLight;
 
+// v0.1.2 (lasers W2, B16 3.2): the bolts' own lights (Render/BoltLights.cs; a test holds the struct, the head and BOLT_CELLS to the C# twins). Line lights from 'from' to 'to'
+// (from.w their reach, m), binned into a grid of BOLT_CELLS squares of the ground round the camera: boltCells[cell] = first | count << 24 into the lists after the grid.
+#define BOLT_CELLS 128
+struct BoltLight { vec4 from; vec4 to; vec4 colour; };
+layout(std430, set = 0, binding = 5) readonly buffer BoltLightBuffer
+{
+    vec4 boltGrid;  // xy the corner square's picture place, z metres a square, w squares a side
+    uvec4 boltInfo; // x lights, y most a square, z lights that glow in clear air, w lights a volume step takes
+    vec4 boltAir;   // x glow in clear air now
+    BoltLight boltLights[];
+};
+layout(std430, set = 0, binding = 6) readonly buffer BoltCellBuffer { uint boltCells[]; };
+
+// The nearest point of a bolt light's line to p.
+vec3 boltNearest(BoltLight l, vec3 p)
+{
+    vec3 ab = l.to.xyz - l.from.xyz;
+    return l.from.xyz + ab * clamp(dot(p - l.from.xyz, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+}
+
+// The square of the bolt grid p stands in, its first list entry and how many (0 outside the grid or with no bolts).
+uint boltCellAt(vec3 p, out uint first)
+{
+    first = 0u;
+    if (boltInfo.x == 0u)
+        return 0u;
+    ivec2 c = ivec2(floor((p.xz - boltGrid.xy) / boltGrid.z));
+    if (any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, ivec2(BOLT_CELLS))))
+        return 0u;
+    uint v = boltCells[c.y * BOLT_CELLS + c.x];
+    first = uint(BOLT_CELLS * BOLT_CELLS) + (v & 0xFFFFFFu);
+    return v >> 24;
+}
+
+// Light the bolts near p shed into a volume (smoke, dust, gas) per unit of scattering, looking along dir: forward scattering, as the sun's.
+vec3 boltInVolume(vec3 p, vec3 dir)
+{
+    uint first;
+    uint n = min(boltCellAt(p, first), boltInfo.w);
+    vec3 sum = vec3(0.0);
+    for (uint k = 0u; k < n; k++)
+    {
+        BoltLight l = boltLights[boltCells[first + k]];
+        vec3 d = boltNearest(l, p) - p;
+        float d2 = dot(d, d), r2 = l.from.w * l.from.w;
+        if (d2 >= r2)
+            continue;
+        float window = clamp(1.0 - (d2 / r2) * (d2 / r2), 0.0, 1.0);
+        float c = dot(dir, -d * inversesqrt(max(d2, 1e-4)));
+        float g = 0.5, phase = (1.0 - g * g) / (4.0 * PI * pow(max(1.0 + g * g - 2.0 * g * c, 1e-4), 1.5));
+        sum += l.colour.rgb * window * window / (d2 + 1.0) * phase * 4.0 * PI;
+    }
+    return sum;
+}
+
 // Atlas coordinate of unit box point u in volume slot i (z kept inside the slot so slots never bleed).
 vec3 volumeLightCoord(vec3 u, int i)
 {
@@ -256,7 +311,16 @@ vec3 hazed(vec3 colour, vec3 p)
     float mean = abs(a - b) > 0.01 ? (exp(-b) - exp(-a)) / (a - b) : exp(-a);
     vec3 clear = exp(-frame.horizon.w * far * mean * LOOK(LOOK_HAZE_TINT));
     vec3 d = to / max(far, 1e-3);
-    return colour * clear + skyRadiance(normalize(vec3(d.x, max(d.y, 0.02), d.z))) * (1.0 - clear);
+    vec3 glow = vec3(0.0);
+    // v0.1.2 (lasers W2): each near bolt's light scattered by the haze on the way (a point light in even fog, from the middle of its line): a faint glow round a bolt even in clear air.
+    for (uint k = 0u; k < boltInfo.z; k++)
+    {
+        BoltLight l = boltLights[k];
+        vec3 m = 0.5 * (l.from.xyz + l.to.xyz) - frame.camera.xyz;
+        float t0 = dot(m, d), h = sqrt(max(dot(m, m) - t0 * t0, 0.04));
+        glow += l.colour.rgb * (atan((far - t0) / h) + atan(t0 / h)) / h;
+    }
+    return colour * clear + skyRadiance(normalize(vec3(d.x, max(d.y, 0.02), d.z))) * (1.0 - clear) + glow * (boltAir.x * 0.02);
 }
 
 // Shadows of slow fair-weather clouds over the land.
@@ -465,6 +529,26 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
         vec3 pf = fresnelSchlick(f0, max(dot(v, ph), 0.0));
         vec3 ps = distributionGgx(max(dot(n, ph), 0.0), a) * visibilitySmith(nv, max(pnl, 1e-3), a) * pf * PI;
         colour += (diffuseColour * (1.0 - pf) + ps) * pnl * lc * atten;
+    }
+
+    // v0.1.2 (lasers W2): bolt lights, from the nearest point of each bolt's line (no shadows), the same falloff as a point light.
+    uint boltFirst;
+    uint bolts = boltCellAt(p, boltFirst);
+    for (uint k = 0u; k < bolts; k++)
+    {
+        BoltLight l = boltLights[boltCells[boltFirst + k]];
+        vec3 d = boltNearest(l, p) - p;
+        float dist2 = dot(d, d), r2 = l.from.w * l.from.w;
+        if (dist2 >= r2)
+            continue;
+        vec3 pl = d * inversesqrt(max(dist2, 1e-4));
+        float window = clamp(1.0 - pow(dist2 / r2, 2.0), 0.0, 1.0);
+        float atten = window * window / (dist2 + 1.0);
+        float pnl = max(dot(n, pl), 0.0) * 0.85 + 0.15 * float(s.translucency > 0.0);
+        vec3 ph = normalize(pl + v);
+        vec3 pf = fresnelSchlick(f0, max(dot(v, ph), 0.0));
+        vec3 ps = distributionGgx(max(dot(n, ph), 0.0), a) * visibilitySmith(nv, max(pnl, 1e-3), a) * pf * PI;
+        colour += (diffuseColour * (1.0 - pf) + ps) * pnl * l.colour.rgb * atten;
     }
     return hazed(colour, p);
 }

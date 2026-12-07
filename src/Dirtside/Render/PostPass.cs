@@ -37,8 +37,17 @@ public sealed record PostSettings
     public float HighlightWarm { get; init; } = 0.2f;
 }
 
+/// <summary>v0.1.2 (lasers W2, B16 3.1): something drawn after TAA and depth of field and before bloom (the laser bolts, Effects/FxBolts.cs): <see cref="Bind"/> once with the
+/// post pass's pictures; <see cref="Record"/> each frame draws over picture <c>source</c> (0, 1 the TAA histories, 2 the depth of field's) into the depth of field's, and says
+/// whether it did. Never into a history: what TAA keeps must not carry the bolts on into later frames.</summary>
+public interface IPostBolts
+{
+    void Bind(GpuImage history0, GpuImage history1, GpuImage dof);
+    bool Record(CommandBuffer commands, int source);
+}
+
 /// <summary>
-/// Everything after the HDR scene: TAA -> depth of field -> bloom -> grade into the 8-bit output. Volumes and
+/// Everything after the HDR scene: TAA -> depth of field -> (v0.1.2: the laser bolts, <see cref="Bolts"/>) -> bloom -> grade into the 8-bit output. Volumes and
 /// particles are drawn into the scene colour before <see cref="Record"/>, so they get all of it.
 /// Post images stay in General layout; scene colour and depth are read in their SceneTargets read layouts.
 /// </summary>
@@ -64,6 +73,10 @@ public sealed unsafe class PostPass : IDisposable
     private int _current;
 
     public int BloomMips { get; }
+
+    private IPostBolts? _bolts;
+    /// <summary>v0.1.2 (lasers W2): the bolts, drawn after TAA and depth of field, before bloom (null: none).</summary>
+    public IPostBolts? Bolts { get => _bolts; set { _bolts = value; value?.Bind(_history[0], _history[1], _dof); } }
 
     /// <summary>The velocity target (SceneTargets.Velocity index) the next <see cref="Record"/> reads as this frame's.</summary>
     public int NextSlot => _current ^ 1;
@@ -224,6 +237,13 @@ public sealed unsafe class PostPass : IDisposable
             commands.PushConstants(_dofLayout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
                 new Push1 { Params = new Vector4(settings.FocusDistance, settings.DofPixels, settings.DofMaxPixels, settings.DofTaps) });
             commands.Dispatch(gx, gy, 1);
+            Sync.ComputeToRead(commands);
+            source = 2;
+        }
+
+        // v0.1.2 (lasers W2): the bolts, crisp after TAA, into the depth of field's picture (the histories stay as TAA left them); bloom and the grade read it.
+        if (_bolts is not null && _bolts.Record(commands, source))
+        {
             Sync.ComputeToRead(commands);
             source = 2;
         }
