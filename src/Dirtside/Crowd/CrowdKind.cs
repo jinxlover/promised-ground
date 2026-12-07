@@ -353,7 +353,7 @@ public sealed partial class CrowdKind
             {
                 Act.Run => [Act.Run, Act.Walk, Act.Idle], Act.Walk => [Act.Walk, Act.Run, Act.Idle], Act.Crawl or Act.Carry => [act, Act.Walk, Act.Run, Act.Idle], Act.Fire or Act.Reload or Act.TakeCover => [act, Act.Aim, Act.Idle],
                 Act.Fly => [act, Act.Run, Act.Idle], Act.Dead => [act], Act.Work => [act, Act.Strike, Act.Idle], Act.Dig => [act, Act.Work, Act.Strike, Act.Idle],
-                Act.Lift or Act.SetDown or Act.Feed => [act, Act.Lift, Act.Work, Act.Idle], Act.TeamCarry => [act, Act.Carry, Act.Walk, Act.Run, Act.Idle], _ => [act, Act.Idle], // v0.1.2 (economy W1): a labourer's lift, set-down, feed and team carry until their own clips come (humans W5)
+                Act.Lift or Act.SetDown or Act.Feed => [act, Act.Lift, Act.Work, Act.Idle], Act.TeamCarry => [act, Act.Carry, Act.Walk, Act.Run, Act.Idle], Act.Drag => [act, Act.Walk, Act.Idle] /* v0.1.2 (artillery W2): a gun crew dragging its gun, until the humans track's "drag" clip comes */, _ => [act, Act.Idle], // v0.1.2 (economy W1): a labourer's lift, set-down, feed and team carry until their own clips come (humans W5)
             };
             acts[(int)act] = chain.Select(Own).FirstOrDefault(p => p.Length > 0) ?? (act == Act.Dead ? [] : [new Play((byte)(clips.Length - 1), 0, true)]);
         }
