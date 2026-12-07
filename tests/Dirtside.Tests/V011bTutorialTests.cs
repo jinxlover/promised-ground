@@ -115,4 +115,18 @@ public class V011bTutorialTests
         went.Clear(); c.ChosenMan = -1; To(t, c, sight, "influence"); var edge = (Vector2)typeof(Tutorial).GetField("_zoneAt", Any)!.GetValue(t)!;
         Assert.True(float.IsFinite(edge.X) && war.EdgeDepth(edge.X, edge.Y) < 0 && went.Count == 1, "the build zone's step found no edge, or didn't go there");
     }
+
+    /// <summary>Review (note 38): the "men" step passes on an order given while one man is in hand, not on a squad's order followed by a click on a man; the squad ordered
+    /// about is followed only while it moves.</summary>
+    [Fact]
+    public void Men_step_needs_the_man_ordered()
+    {
+        using var war = War(); var (c, t, went) = Context(war); using var held = t; using var sight = new WarSight(c); var squad = Group(war, GroupKind.Squad);
+        var man = -1; foreach (ref readonly var b in war.Bodies) if (b.Side == Side.Humans && war.GroupOf(b.Id) == squad) { man = b.Id; break; }
+        c.Chosen = [squad]; To(t, c, sight, "men"); c.Deeds.Did("order move"); Frames(t, c, sight, 5); c.Chosen = []; c.ChosenMan = man; Frames(t, c, sight, 100);
+        Assert.True(t.Now == "men", "the men step passed on the squad's order and a click on a man");
+        c.Deeds.Did("order move"); Frames(t, c, sight, 100); Assert.Equal("split", t.Now);
+        // The squad stands still: no glide however long the step is on (the test window projects nothing, so it is never "on the window").
+        went.Clear(); Frames(t, c, sight, 200); Assert.True(went.Count == 0, $"the view was pulled to a squad standing still {went.Count} times");
+    }
 }

@@ -26,3 +26,11 @@ Each seen failing once on purpose: box lines above the buttons (Box_buttons_stan
 
 ## For the owner to see in game
 The box moving aside, the framing below the box, the build zone line, the squad followed in 23-30.
+
+## Review (6 December 2026)
+Checked each note this track owns (1, 8, 9, 14, 15, 16, 19, 22, 24, 26, 31, 32, 35, 36, 38) against the code. Three defects fixed in `Tutorial.cs`:
+- **Note 38, "men" passed without the man's order:** an order to the whole squad, then a click on one soldier, passed the step at the click. It now passes only on an order given while one man is in hand.
+- **Notes 36 and 8, the box could jump under the mouse again:** the box moved aside when it covered what is lit, and back when it no longer did. With a walking squad, or a hint line making the box taller, it could flip between middle and side, which moves the buttons. Now once it moves aside it stays there until the step ends.
+- **Note 31, the view fought the player:** the follow in the order steps pulled the view back every 2 s to a squad standing still if the player looked elsewhere. It now follows only while the squad really moves (2 m or more between looks).
+Check `Men_step_needs_the_man_ordered` added; seen failing with the old "men" rule and again with the follow ungated. The 5 V011b tutorial checks pass.
+Left as they are: note 16 depends on the window track fitting the Engineers' panel (note 10). Note 38's "Ctrl+1 made Squad 14": a squad's name is its own number and "Squad 1" already exists, so naming it by the key would give two squads the same name. The step now promises only the key ("Press 1 to select it again"). A step finished after its 3 seconds passes at once without "Done." (the next step shows), as before.

@@ -26,7 +26,10 @@ public sealed class Tutorial : IPlayPart
     /// <summary>The squad the player picked in the "select" step (or chose last): "the lit squad" of later steps (v011b note 22). Saved with the war.</summary>
     [Kept] private int _squad = -1;
     private readonly List<Step> _steps; private readonly PlayContext _c; private float _now, _againAt = -9, _enteredAt, _doneAt = -1, _keptAt = -9, _drawnAt; private int _entered = -2, _wrong; private long _clicks;
-    private Vector3 _focus; private float _yaw, _width; private readonly Dictionary<int, Vector2> _sentFrom = []; private readonly List<Vector4> _holes = []; private Vector2 _pointAt; private bool _pointed, _acted, _slowed, _wantCard;
+    private Vector3 _focus; private float _yaw, _width; private readonly Dictionary<int, Vector2> _sentFrom = []; private readonly List<Vector4> _holes = []; private Vector2 _pointAt; private bool _pointed, _acted, _slowed, _wantCard, _alone, _manWas;
+    /// <summary>Review: where the box stands this step (0 top middle, -1 top left, 1 top right); once aside it stays there, so it never jumps under the mouse (note 36). Orders counted, the
+    /// squad kept in view where it stood last looked at.</summary>
+    private int _side, _orders; private Vector2 _keptFrom = new(float.NaN);
     /// <summary>v011b note 8: the lit places of last frame (land only), so the box keeps clear of them; NaN: none.</summary>
     private Vector4 _avoid = new(float.NaN), _box = new(float.NaN); private Func<string, float>? _measure;
     /// <summary>v011b note 14: the edge of the build zone, drawn while the step about it is on; where it was looked for.</summary>
@@ -105,7 +108,7 @@ public sealed class Tutorial : IPlayPart
             new("ghosts", "Hold the right button and drag to set where each soldier stands. Let go to send them.", "Select soldiers first, then hold the right button, move the mouse and let go.", c => Has(c, GroupKind.Squad) ? "" : "land:squad", c => Since(c, "ghosts") > 0, Show: squad, Also: "squad", Keep: true),
             new("formations", $"Formations: {K("line")}, {K("loose")}, {K("column")} and {K("ring")}, or the row under the panel. Pick one.", $"With a squad selected, press {K("line")}.", c => Has(c, GroupKind.Squad) ? "formation.line" : "land:squad", c => Since(c, "formation line") + Since(c, "formation loose") + Since(c, "formation column") + Since(c, "formation ring") > 0, Show: squad, Also: "squad", Keep: true),
             // A3.1: a click on one man selects him alone, and only he takes the order. v011b note 38: that is its own step, and it passes when he is ordered.
-            new("men", "Click one soldier, then right-click the ground. Only he goes.", "Click one soldier, then right-click the ground.", _ => "land:squad", c => c.ChosenMan >= 0 && Since(c, "order move") + Since(c, "order attack") > 0, Show: squad, Keep: true),
+            new("men", "Click one soldier, then right-click the ground. Only he goes.", "Click one soldier, then right-click the ground.", _ => "land:squad", c => Of(c) is { _alone: true }, Show: squad, Keep: true),
             // v011b note 38: Ctrl+number puts the new squad on that number key (CONTROLS.md 1d); the squad's own name is its own number, so the step promises only the key.
             new("split", "Hold Ctrl and press 1: the soldiers you selected become a new squad. Press 1 to select it again.", "Click one soldier, then hold Ctrl and press 1.", _ => "land:squad", c => Since(c, "make squad") > 0, Show: squad, Keep: true),
             // A6 section 5: a colony fights when shot; the Hive comes later.
@@ -179,6 +182,8 @@ public sealed class Tutorial : IPlayPart
         // The player has begun: a click anywhere, on a panel too. From now on the view is his (v011b note 24).
         if (input.LeftPressed || input.RightPressed || Ui.Clicks != _clicks) _acted = true;
         // v011b notes 15 and 26: a step already done when it began offers Next instead of passing unseen. One done while it is on stays until it has been on leastSeconds, saying so.
+        // Review (note 38): an order given while one man was in hand (last frame: the order comes after this part) is the "men" step's deed; a squad's order before the click isn't.
+        var orders = c.Deeds.Times("order move") + c.Deeds.Times("order attack"); if (orders > _orders && (_manWas || c.ChosenMan >= 0)) _alone = true; _orders = orders; _manWas = c.ChosenMan >= 0;
         if (!s.Next && !_doneAtStart && (_doneAt >= 0 || s.Done(c))) { if (_doneAt < 0) _doneAt = _now; if (_now - _enteredAt >= InterfaceData.Now.Tutorial.LeastSeconds) Advance(); return; }
         // A wrong click does no harm: before the soldiers are told to move, the right button gives no order. Either way the step says again what to do.
         var wrong = input.LeftPressed && !input.OverPanel || input.RightPressed && !input.OverPanel; if (wrong && _now - _enteredAt > 0.4f) { _wrong++; _againAt = _now; }
@@ -188,8 +193,8 @@ public sealed class Tutorial : IPlayPart
         // hasn't begun, never under his hands. A step that took in several things together has already framed them.
         if (s.Show is null && !_acted && point.StartsWith("land:", StringComparison.Ordinal) && point != _wentFor && Land(c, point[5..]) is { } m && !OnWindow(c, m.At, m.Radius)) { _wentFor = point; Show(c, [point[5..]]); }
         // v011b note 31: the squad being ordered stays on the window while it moves (a glide at most every two seconds).
-        if (s.Keep && s.Also is { } kept && _now - _keptAt > 2 && Land(c, kept) is { } k && !OnWindow(c, k.At, k.Radius)) { _keptAt = _now; Show(c, [kept]); }
-        else if (s.Keep && s.Also is null && _now - _keptAt > 2 && Land(c, "squad") is { } q && !OnWindow(c, q.At, q.Radius)) { _keptAt = _now; Show(c, OnlySquad); }
+        // Review: only while it really moves (2 m or more since it was last looked at), so a player who looks elsewhere on purpose isn't pulled back to a squad standing still.
+        if (s.Keep && _now - _keptAt > 2 && Land(c, "squad") is { } k) { _keptAt = _now; var moving = Vector2.DistanceSquared(k.At, _keptFrom) > 4; _keptFrom = k.At; if (moving && !OnWindow(c, k.At, k.Radius)) Show(c, OnlySquad); }
     }
     private static readonly string[] OnlySquad = ["squad"];
     private string _wentFor = ""; private bool _doneAtStart; private readonly int _move;
@@ -206,7 +211,8 @@ public sealed class Tutorial : IPlayPart
 
     private void Enter(PlayContext c)
     {
-        _entered = _step; _enteredAt = _now; _wentFor = ""; _wrong = 0; _againAt = -9; _doneAt = -1; _keptAt = _now; _acted = false; _clicks = Ui.Clicks; _zoneAt = new(float.NaN);
+        _entered = _step; _enteredAt = _now; _wentFor = ""; _wrong = 0; _againAt = -9; _doneAt = -1; _keptAt = _now; _acted = false; _clicks = Ui.Clicks; _zoneAt = new(float.NaN); _side = 0; _alone = false; _manWas = c.ChosenMan >= 0;
+        _orders = c.Deeds.Times("order move") + c.Deeds.Times("order attack"); _keptFrom = Land(c, "squad")?.At ?? new Vector2(float.NaN);
         _focus = c.Camera.Focus; _yaw = c.Camera.YawDeg; _width = c.Camera.ViewWidthMetres; _sentFrom.Clear(); _was.Clear(); foreach (var d in Watched) _was[d] = c.Deeds.Times(d);
         if (c.Sight is { } s) foreach (ref readonly var g in s.Groups) if (g.Side == Side.Humans) _sentFrom[g.Number] = new Vector2(g.ToX, g.ToZ);
         var step = _steps[_step]; c.Deeds.Did("tutorial " + step.Id); GameLog.Say(Area.Game, $"Tutorial: step {_step + 1} of {_steps.Count}, {step.Id}");
@@ -270,7 +276,8 @@ public sealed class Tutorial : IPlayPart
         // v0.1.1 (A3.4): top middle, just under the resource bar, a little narrower. v011b note 8: to the side where it would lie over what is lit.
         var look = InterfaceData.Now.Tutorial; var wide = MathF.Min(look.Width, ui.Size.X * 0.3f); var top = MathF.Max(look.Top, UiStyle.TopBar + 2); var high = ui.Where("panel tutorial", out var was) ? was.Size.Y : 160; _box = ui.Where("panel tutorial", out _) ? new Vector4(was.At, was.At.X + was.Size.X, was.At.Y + was.Size.Y) : new(float.NaN);
         var at = new Vector2((ui.Size.X - wide) / 2, top);
-        if (float.IsFinite(_avoid.X) && Over(at, wide, high) > 0) { Vector2 left = new(16, top), right = new(ui.Size.X - wide - 16, top); at = Over(left, wide, high) <= Over(right, wide, high) ? left : right; }
+        Vector2 left = new(16, top), right = new(ui.Size.X - wide - 16, top);
+        if (_side == 0 && float.IsFinite(_avoid.X) && Over(at, wide, high) > 0) _side = Over(left, wide, high) <= Over(right, wide, high) ? -1 : 1; if (_side != 0) at = _side < 0 ? left : right;
         ui.Friendly = true; try
         {
             if (ui.Panel("tutorial", "", at, new Vector2(wide, 0), false))
