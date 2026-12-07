@@ -386,7 +386,7 @@
       "mendIron": {"name": "Iron for ten seconds of mending", "means": "0: free.", "range": [0, 20]},
       "takenDown": {"name": "Share of the price that comes back", "means": "When you take a building down.", "range": [0, 1], "unit": "%"},
       "steep": {"name": "Steepest ground to build on", "means": "0.2 is one metre in five.", "range": [0, 1]},
-      "digAfter": {"name": "Squads dig in after (s)", "means": "Of standing still.", "range": [0, 120]},
+      "digAfter": {"name": "Engineers sent somewhere go back to their jobs after (s)", "means": "Of standing still.", "range": [0, 120]},
       "bankSeconds": {"name": "Seconds for one man's bank", "means": "By the squad's own engineer.", "range": [0.5, 60]},
       "bankHeight": {"name": "Height of a bank (m)", "means": "", "range": [0.3, 2]},
       "bankRadius": {"name": "Width of a bank (m)", "means": "Half of it.", "range": [0.5, 4], "more": true},
@@ -586,13 +586,9 @@
     } },
     { "tab": "War", "group": "Digging in", "at": "war.digIn", "numbers": {
       "foxhole": {"name": "Length of a foxhole (m)", "means": "", "range": [1, 10]},
-      "perFoxhole": {"name": "Men in a foxhole", "means": "", "range": [1, 6], "step": 1},
-      "most": {"name": "Most foxholes at once", "means": "", "range": [0, 3000], "step": 1},
-      "deepen": {"name": "Seconds to dig one deep", "means": "", "range": [5, 600]},
-      "joinAfter": {"name": "Foxholes joined into a trench after (s)", "means": "", "range": [10, 3600]},
-      "joinNear": {"name": "Foxholes join a trench within (m)", "means": "", "range": [0, 20]},
-      "step": {"name": "Men in a trench stand below its rim by (m)", "means": "0: on the floor.", "range": [0, 2]},
-      "after": {"name": "Seconds standing before digging in", "means": "A squad that stops in the open with no cover near starts its foxholes after this.", "range": [0, 120]}
+      "most": {"name": "Most dug-in trench pieces at once", "means": "", "range": [0, 3000], "step": 1},
+      "joinNear": {"name": "A trench reaches a trench end within (m)", "means": "", "range": [0, 20]},
+      "step": {"name": "Men in a trench stand below its rim by (m)", "means": "0: on the floor.", "range": [0, 2]}
     } },
     { "tab": "War", "group": "Deconstruct", "at": "war.deconstruct", "numbers": {
       "perThing": {"name": "Seconds to take each thing down", "means": "", "range": [0.5, 120]},
@@ -617,7 +613,10 @@
       "aim.prone": {"name": "Spread lying down", "means": "Times his spread.", "range": [0.1, 2]},
       "hide.stand": {"name": "Hits that land on a man standing", "means": "Share of shots, spit and splinters.", "range": [0, 1], "unit": "%"},
       "hide.crouch": {"name": "Hits that land on a man crouched", "means": "Share of shots, spit and splinters.", "range": [0, 1], "unit": "%"},
-      "hide.prone": {"name": "Hits that land on a man lying down", "means": "Share of shots, spit and splinters.", "range": [0, 1], "unit": "%"}
+      "hide.prone": {"name": "Hits that land on a man lying down", "means": "Share of shots, spit and splinters.", "range": [0, 1], "unit": "%"},
+      "pace.stand": {"name": "Pace standing", "means": "Share of a run.", "range": [0.05, 1], "unit": "%"},
+      "pace.crouch": {"name": "Pace crouched", "means": "Share of a run.", "range": [0.05, 1], "unit": "%"},
+      "pace.prone": {"name": "Pace lying down", "means": "Share of a run.", "range": [0.05, 1], "unit": "%"}
     } },
     { "tab": "Soldiers", "group": "Caring for their own lives", "at": "tactics.selfCare", "numbers": {
       "lead": {"name": "Seconds ahead a falling danger counts", "means": "", "range": [0, 10]},

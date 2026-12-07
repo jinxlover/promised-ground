@@ -42,12 +42,11 @@ public sealed partial class BattleData
     public sealed record CrewsData(int Engineers = 4, int Plough = 2, int Sower = 3, int Transport = 1, string[]? Priority = null, float FreeAfter = 10); // v0.1.2 (C0): Transport: its driver (drive W3); Priority: building kinds crewed first, in order; FreeAfter: seconds a building stands stalled before its labourers are freed (economy W1)
     /// <summary>Ctrl+number on selected men (AA 4): the most men one Detach takes.</summary>
     public sealed record DetachData(int MostMen = 64);
-    /// <summary>Dig in on arrival (item 33; builders W2): a foxhole is Foxhole metres of trench for PerFoxhole men; Most: most foxholes in the war at once; Deepen: seconds to full depth;
-    /// JoinAfter: seconds a squad stays, once its foxholes are dug, before they are made one trench. After (builders W2): seconds a squad stands before it starts.
-    /// JoinNear (v0.1.1, item 17): a row of foxholes whose end comes this near (m) another of our trench lines is joined to it by a short dug piece.
+    /// <summary>Entrench (v0.1.2, entrench W2; was: dig in on arrival): a lone man's foxhole is Foxhole metres of trench; Most: most dug-in pieces in the war at once.
+    /// JoinNear: a new trench's end this near (m) another of our trench lines reaches it.
     /// Step (v0.1.1b, note 9; picture only): men in a trench or foxhole are drawn on a step this far (m) below its rim, so head and shoulders show.</summary>
-    public sealed record DigInData(float Foxhole = 3, int PerFoxhole = 2, int Most = 300, float Deepen = 60, float JoinAfter = 180, float After = 8, float JoinNear = 6, float Step = 1.25f,
-        float ManMetre = 38, float RingSide = 5, float JoinTurn = 30); // v0.1.2 (C0; entrench W2, B6 data keys): ManMetre: seconds a man digs a metre; RingSide: longest straight piece of a ring trench; JoinTurn: degrees an end bends to join
+    public sealed record DigInData(float Foxhole = 2, int Most = 300, float JoinNear = 6, float Step = 1.25f,
+        float ManMetre = 38, float RingSide = 5, float JoinTurn = 30); // v0.1.2 (entrench W2, B6 data keys): ManMetre: seconds a man digs a metre; RingSide: longest straight piece of a ring trench; JoinTurn: degrees an end bends to join
     /// <summary>Smart Deconstruct (item 11; place-rules W3): seconds of work for each thing taken down, and the share of its price that comes back.</summary>
     public sealed record DeconstructData(float PerThing = 4, float Share = 0.25f);
     /// <summary>Vehicle models by health (W; vehicles-wire W4): the damaged model below DamagedBelow of full health, the wreck at WreckAt and under.</summary>
@@ -55,7 +54,8 @@ public sealed partial class BattleData
 
     /// <summary>Poses (item 2, AE item 2, the owner's Q11; men W2). Out of cover a man picks one pose at each new order and keeps it: Calm when nothing presses, Pressed under fire or with bugs
     /// near; the gunner, the launcher and the sergeant have their own. Aim: times the spread in each pose; Hide: the share of ranged hits that still land on him in each pose.</summary>
-    public sealed record PosesData(PoseMix? Calm = null, PoseMix? Pressed = null, string Gunner = "prone", string Launcher = "crouch", string Sergeant = "stand", PoseMix? Aim = null, PoseMix? Hide = null);
+    public sealed record PosesData(PoseMix? Calm = null, PoseMix? Pressed = null, string Gunner = "prone", string Launcher = "crouch", string Sergeant = "stand", PoseMix? Aim = null, PoseMix? Hide = null,
+        PoseMix? Pace = null); // v0.1.2 (entrench W2): a squad set crouched or prone moves at this share of a run (stand: upright, 1)
     /// <summary>One number for each pose: a share to pick it, or what it changes.</summary>
     public sealed record PoseMix(float Stand = 1, float Crouch = 1, float Prone = 1);
 

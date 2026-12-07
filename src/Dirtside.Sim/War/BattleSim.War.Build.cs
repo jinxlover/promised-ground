@@ -24,7 +24,7 @@ public sealed partial class BattleSim
                 if (d.Does == Purpose.Works && s.Recipe >= 0 && (_d.Recipes[s.Recipe].Raises is not null || _d.Recipes[s.Recipe].Makes is Good.Howitzer or Good.Mortar)) s.Recipe = -1; // v0.1.2 (3-hour run issue 6): a new gun works starts on "Nothing to make"
                 s.Waiting = !Free(price); s.Short = Good.None; // Build 5 (item 9): nothing is paid yet; the price is taken when builders start, in the order placed (PayWaiting)
                 s.Long = len; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives; if (line) Pieces(s); // Build 5: the player's own (a far one is still built), and its stretches
-                if (TeamOf(o.Group) is { } q) { q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); if (q.Trade == Trade.Plough) s.Why = WaitingForPlough; } // owed-rules: given to a Construction Vehicle, it waits for that // assigned: the team's anchor moves there (items 3, 34)
+                if (TeamOf(o.Group) is { } q) { if (q.Trade == Trade.Plough) s.Why = WaitingForPlough; if (!(o.Then && QueueSite(q, s))) { q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); } } /* v0.1.2 (the Engineers bug): with Shift it waits its turn, first to last (QueueSite) */ // owed-rules: given to a Construction Vehicle, it waits for that // assigned: the team's anchor moves there (items 3, 34)
                 else if ((line && Dug(d) || SquadBuilds(d)) && SquadDigs(o.Group, s)) { } // Build 5 (item 4): a rifle squad's Trench button: its own engineer digs it (BattleSim.Squads.cs); v0.1.1 (A2): an ammo crate too
                 else if ((line && Dug(d) || SquadBuilds(d)) && IsHands(o.Group) && _handLines.Count < WarState.Most) { _handLines.Add(s.Number); s.Why = WaitingDiggers; } // Build 4: workers dig trench and bank lines they are given (never bunkers); v0.1.1 (A2): and put up ammo crates
                 else if (s.Asked) SendFar(s); // Build 5 (items 3, 34): placed beyond every team's reach, the nearest idle team walks there (BattleSim.War.Jobs.cs)
@@ -64,7 +64,22 @@ public sealed partial class BattleSim
     {
         if (IsHands(o.Group)) { var l = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z); if (l is { Ruin: false, Side: Side.Humans, Doomed: false, Built: < 1, Long: > 0 } && Dug(KindOf(l)) && !_handLines.Contains(l.Number) && _handLines.Count < WarState.Most) { _handLines.Add(l.Number); l.Why = WaitingDiggers; } return; }
         if (TeamOf(o.Group) is not { } q) return; var s = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z);
-        if (s is null && o.What < 0) s = NearestHurt(o.X, o.Z); if (s is null || !Wants(s)) return; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z);
+        if (s is null && o.What < 0) s = NearestHurt(o.X, o.Z); if (s is null || !Wants(s)) return; if (o.Then && QueueSite(q, s)) return; /* v0.1.2: Shift: after what they do */ q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z);
+    }
+
+    /// <summary>v0.1.2 (entrench W2; the owner, 6 Dec: "with Shift held, Engineers go to the last order given instead of working through the chain from the first"). The cause: a Build or
+    /// Mend for a team set its Site at once, each one over the last, and any order to the squad (a Shift move too) cleared it. Now a Shift job for a team that is busy (walking,
+    /// something queued, or at a job it was given) goes at the end of its order queue, with the moves, and is taken in its turn (TakeSite, from Hands.cs Queues). True: queued
+    /// (or the queue is full: the outline waits for whoever is free).</summary>
+    private bool QueueSite(Squad q, Structure s)
+    {
+        if (!(Busy(q) || BuildBusy(q))) return false; if (q.QueueN >= QueueMost) return true; var k = q.QueueN++; q.Queue[k] = new Told(OrderKind.Build, q.I, s.X, s.Z, What: s.Number); q.QHas[k] = 0; return true;
+    }
+
+    /// <summary>A job queued with Shift: its turn now (from the queue; one thread). A job gone or done meanwhile: nothing, the next waits.</summary>
+    private void TakeSite(Squad q, int number)
+    {
+        if (_w is null || Find(number) is not { } s || !Wants(s) && !HoleToFill(s)) return; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); if (q.Trade == Trade.Plough) s.Why = WaitingForPlough;
     }
 
     /// <summary>A building of ours at x, z that wants work (to be built or mended): a building before a line through it. Null: none.</summary>
@@ -250,7 +265,7 @@ public sealed partial class BattleSim
             else if (s is not null && _near![s.Slot] > most && AtWork(q, s) && q.Since == _newest![s.Slot]) { _crowd[s.Slot]--; _near[s.Slot]--; _newest[s.Slot] = int.MaxValue; s = null; } // item 12: the last to come is let go
             if (s is null)
             {
-                q.Site = -1; s = Choose(q);
+                q.Site = -1; if (q.QueueN > 0) continue; /* v0.1.2: its queued orders come first, in order (Hands.cs Queues) */ s = Choose(q);
                 if (s is null) { var v = ChooseVehicle(q); if (v >= 0) { q.Site = RepairBase + v; q.SiteAt = -1; GoWork(q, VehicleAt(v)); } continue; } // nothing to build or mend in reach: a hurt vehicle
                 q.Site = s.Number; q.SiteAt = s.Slot; _crowd[s.Slot]++; if (!InReach(q, s)) SetAnchor(q, s.X, s.Z); // a far one the player placed: the team's anchor goes with it
                 if (s is { Long: > 0, Built: < 1 } && TeamStretch(q, s, false) < 0) { q.Site = -1; _crowd[s.Slot]--; continue; }
@@ -325,11 +340,10 @@ public sealed partial class BattleSim
             if (q.Trade == Trade.Soldiers)
             {
                 if ((q.X - q.HeapX) * (q.X - q.HeapX) + (q.Z - q.HeapZ) * (q.Z - q.HeapZ) > 30 * 30) { q.Heaped = 0; q.HeapWork = 0; q.HeapX = q.X; q.HeapZ = q.Z; }
-                q.Site = -1; if (q.Order == Order.Hold && q.Near == 0 && (_tick - q.Since) * Dt >= bd.DigAfter)
-                {
-                    var bdist = 40f * 40f; foreach (var s in w.Buildings) { if (s.Ruin || s.Built >= 1 || s.Side != Side.Humans || !SquadWork(KindOf(s)) || s.Fox >= 0 || s.Doomed) continue; var p = WorkAt(s, q.X, q.Z); var d = (p.X - q.X) * (p.X - q.X) + (p.Y - q.Z) * (p.Y - q.Z); if (d < bdist) { bdist = d; q.Site = s.Number; q.SiteAt = s.Slot; } }
-                    if (Site(q) is { Long: > 0 } ls) TeamStretch(q, ls, true); // Build 5: riflemen dig their engineer's stretch (a free one, else they help)
-                }
+                // v0.1.2 (board q39, the owner: "riflemen don't help dig drawn lines"): a rifle squad no longer looks for outlines near it. It keeps only the line or crate its own
+                // Trench button gave its engineer (SquadDigs), until that is done or the squad is sent elsewhere.
+                if (Site(q) is not { } own || !Wants(own) || q.Order is Order.FallBack || (own.X - q.X) * (own.X - q.X) + (own.Z - q.Z) * (own.Z - q.Z) > 90 * 90 && q.Order != Order.Reinforce) q.Site = -1;
+                else if (own.Long > 0 && q.Order == Order.Hold && q.Near == 0 && (_tick - q.Since) * Dt >= bd.DigAfter) TeamStretch(q, own, true); // its engineer's stretch
             }
             q.Wall = -1; if (q.Order == Order.Counter && q.Trade is Trade.Soldiers or Trade.Armed)
             {
@@ -360,8 +374,8 @@ public sealed partial class BattleSim
     private bool Builds(int i, ref Body b, ref Task t, Squad q)
     {
         if (q.JoinWay > 0 && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) { float jx = q.PostX[b.Slot] - b.X, jz = q.PostZ[b.Slot] - b.Z; if (jx * jx + jz * jz > 80 * 80) { t.Duty = Duty.Fast; t.Way = q.JoinWay; t.Node = -1; return true; } }
-        if (FoxDig(ref b, ref t, q)) return true; // Build 5 (item 33): digging in where they stopped (BattleSim.War.DigIn.cs)
-        if (b.Role == Role.Rifleman && q.Trade == Trade.Soldiers && q.Truck < 0) return MateDigs(ref b, ref t, q); // Build 4: riflemen dig beside their engineer
+        if (FoxDig(ref b, ref t, q)) return true; // v0.1.2: digging in where they were told to (Entrench, BattleSim.War.DigIn.cs)
+        if (b.Role == Role.Rifleman && q.Trade == Trade.Soldiers && q.Truck < 0) return MateDigs(ref b, ref t, q); // Build 4: riflemen heap beside their engineer (v0.1.2: never a drawn line)
         if (b.Role != Role.Engineer || q.Truck >= 0) return false; var bd = _d.Builders; Structure? s;
         if (q.Near > 0 && (q.Trade != Trade.Engineers || bd.UnderFire <= 0 || (b.Slot & 1) == 0)) return false; // bugs near: Engineers are the front, two of four keep working (Building), the rest fight
         if (q.Trade == Trade.Engineers) { if (q.Hand == 0 && q.Site >= RepairBase) return RepairWork(ref b, ref t, q); /* Build 5: a vehicle */ if (q.Hand != 0 || (s = Site(q)) is null) return false; }
@@ -383,7 +397,7 @@ public sealed partial class BattleSim
         else if (t.Other >= 0)
         {
             var all = _w!.Buildings; if (t.Other >= all.Count) return false; var s = site = all[t.Other]; if (s.Ruin || !s.Doomed && s.Built >= 1 && s.Hp >= KindOf(s).Health) return false;
-            if (s.Long > 0 && s.Fox >= 0) { lx = t.X + MathF.Sin(q.Arc); lz = t.Z + MathF.Cos(q.Arc); } // a foxhole: he digs where he stands, facing the way the squad faces
+            if (s.Long > 0 && s.Fox >= 0) { var yaw = PostYawOf(i, q, b.Slot); if (float.IsNaN(yaw)) yaw = q.Arc; lx = t.X + MathF.Sin(yaw); lz = t.Z + MathF.Cos(yaw); } // dug in (v0.1.2): he digs facing his own place's way (the formation's; a ring outward; a lone man his own)
             else if (s.Long > 0) { var p = LinePoint(s, Metre(s, t.X, t.Z), 0); lx = p.X; lz = p.Y; } else { lx = s.X; lz = s.Z; } // a line: across it at his own piece (Build 5, item 6)
         }
         else if (t.Other <= -2) return false; // v0.1.2 (C0): no belt ghosts any more
@@ -408,17 +422,14 @@ public sealed partial class BattleSim
     /// <summary>The squad's engineer who can work, or -1.</summary>
     private int EngineerOf(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) { ref var e = ref _b[i]; if (e.Role == Role.Engineer && e.Able && !e.Broken) return i; } return -1; }
 
-    /// <summary>A rifleman of a squad that holds, with nobody near, digs where his engineer digs: the same line, or beside the same heap. False: he keeps his place.</summary>
+    /// <summary>A rifleman of a squad that holds, with nobody near, heaps earth beside his engineer's heap (war.json builders.kit; 0 today). v0.1.2 (board q39, the owner: "riflemen
+    /// don't help dig drawn lines"): never on a drawn line; only Engineers, labourers and the Construction Vehicle dig those (and a squad's own engineer, his Trench button's line).
+    /// False: he keeps his place.</summary>
     private bool MateDigs(ref Body b, ref Task t, Squad q)
     {
-        var bd = _d.Builders; if (_d.Works.MateShare <= 0 || q.Order != Order.Hold || q.Near > 0 || (_tick - q.Since) * Dt < bd.DigAfter || EngineerOf(q) < 0) return false; var s = Site(q);
-        if (s is null)
-        {
-            if (q.Heaped >= bd.Kit) return false; var a = b.Slot * 2.1f; var h = HeapSpot(q, q.Heaped) + new Vector2(MathF.Sin(a), MathF.Cos(a)) * 1.6f; // round the heap
-            t.Duty = Duty.Build; t.Other = -1; t.X = h.X; t.Z = h.Y; t.Node = -1; t.Way = 0; return true;
-        }
-        if (!Dug(KindOf(s)) || !Wants(s)) return false; var at = Spot(s, b.Slot, q); if ((at.X - b.X) * (at.X - b.X) + (at.Y - b.Z) * (at.Y - b.Z) > 90 * 90) return false;
-        t.Duty = Duty.Build; t.Other = s.Slot; t.X = at.X; t.Z = at.Y; t.Node = -1; t.Way = 0; return true;
+        var bd = _d.Builders; if (_d.Works.MateShare <= 0 || q.Order != Order.Hold || q.Near > 0 || (_tick - q.Since) * Dt < bd.DigAfter || EngineerOf(q) < 0 || Site(q) is not null || q.Heaped >= bd.Kit) return false;
+        var a = b.Slot * 2.1f; var h = HeapSpot(q, q.Heaped) + new Vector2(MathF.Sin(a), MathF.Cos(a)) * 1.6f; // round the heap
+        t.Duty = Duty.Build; t.Other = -1; t.X = h.X; t.Z = h.Y; t.Node = -1; t.Way = 0; return true;
     }
 
     /// <summary>A rifleman's digging counts only while his engineer digs beside him (within twice builders.near).</summary>

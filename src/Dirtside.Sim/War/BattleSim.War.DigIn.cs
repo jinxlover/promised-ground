@@ -3,295 +3,469 @@ using Told = Dirtside.Sim.Order;
 
 namespace Dirtside.Sim.Battle;
 
-// Build 5 (C0; item 33; made real by the builders track, wave 2). Units dig in by themselves, "to protect themselves without me having to micro manage that" (the owner).
-// A rifle squad or Engineers team that reached an ordered spot (it holds there, war.json digIn.after seconds) with no cover where it stands and no trench within tactics selfCare.reach
-// to step into scrapes foxholes: one for each digIn.perFoxhole men, digIn.foxhole metres of trench line each. Each deepens as they dig (digIn.deepen seconds to full depth).
-// v0.1.1 (items 17, owner 6 Dec): the foxholes are laid END TO END in one row ACROSS THE SQUAD'S FRONT (the way it faces), each pit's long side along the row, so the dug ground is one
-// continuous line from the start; the men are put in them in their order along the row and all face the squad's front. Before, each pit was laid at a pair of the men's posts, along
-// "across the face": when the posts did not run across the face (a column, a ring, men snapped to cover) the pits lay across the row of men and the men looked along it; and a pit
-// within 4 m of the one before was refused, so every other pit was missing. A row end within digIn.joinNear of another of our trench lines (another squad's foxholes, a trench)
-// gets a short joining piece to it, dug by the men of the end pit. If the squad is still there digIn.joinAfter seconds after all are dug, the row becomes one trench line (no more
-// digging: its ground is dug already) and the pits go; joining pieces stay as trenches.
-// Never while moving, on a forced order (double right-click), inside cover, with bugs near, on flooded ground or on an outline already laid there (the commander's lines).
-// Hold does not stop it: they dig where they stand. At most digIn.most foxholes in the war (the news says so once). A squad that leaves drops its unfinished foxholes
-// (what was dug stays dug, as plain trench). Foxholes are trench lines (Structure.Fox: whose), so cover, posts and the picture know them already; only their own squad digs them.
-// v0.1.1b (note 33): a squad that stops beside a full trench or another team's foxholes no longer stands round the rim: its men with no place take a free one along the lines
-// near, else dig new pits end to end on from the line's nearer end, so the line gets as many places as they need (Lengthen).
-// One thread (once a second, from the war's step), except FoxDig, which a man's own thinking asks (any thread, writes only his task).
+// v0.1.2 (entrench W2, plan B6/B6b, the owner 6 Dec: "troops no longer dig trenches by themselves. With a squad selected, E = Entrench"). Rewritten: nobody digs in by himself any more.
+// Told Entrench (OrderKind.Entrench), a squad digs ONE continuous trench where it stands, in the shape of its last formation (Squad.Frame*, written where its posts were laid:
+// BattleSim.Hands.cs, Bands.cs, Orders.cs PostsInCover): a line a straight trench through the whole line (rows: one zigzag), a loose line one long trench, a column a trench
+// down its length, a ring a closed ring of straight pieces (digIn.ringSide), a band's squads each their part of the band's shape. Every man has his place in it and faces the
+// formation's way (a ring outward). Who may: a squad with a living engineer, or an Engineer team (board q22); a squad of one man digs a foxhole (board q23; a man picked alone:
+// BattleSim.War.DigInLone.cs). The trench is sized by the living men, never by the squad's places.
+// The shape is cut where the ground won't take it (water, buildings, outlines) and where our trench is dug already (it runs 0.3 m into it); an open end within digIn.joinNear of
+// another of our trench lines bends onto it (at most digIn.joinTurn degrees) or gets a short joining piece, never across another line. Each piece is an ordinary trench_line
+// (Structure.Fox = the squad until it is finished), so the picture, cover and posts know it already; it is dug from the squad's middle outward, digIn.manMetre seconds a metre for
+// one man. Bugs near: they fight, then dig on. Told anything else they leave: what is laid stays as finished trench, the rest goes. A formation change on the spot digs again
+// in the new shape (only what isn't dug). All dug: plain trench anyone may use. At most digIn.most pieces at once in the war. Ground bugs filled in is dug again like any other.
+// One thread (from the war's step and the orders), except FoxDig, which a man's own thinking asks (any thread, writes only his task), and CanEntrench (the window asks; reads only).
 public sealed partial class BattleSim
 {
-    /// <summary>Most pits and joining pieces a squad keeps at once, and most men to a pit.</summary>
-    private const int FoxMost = 12, FoxMen = 6;
-    /// <summary>By squad: its pits and joining pieces (Number and Slot, -1 none), and for each the men (by slot, FoxMen each, -1 none) who dig it; where its posts stood when they
-    /// were laid; the tick they were all done (-1: not yet).</summary>
-    private int[] _foxN = [], _foxS = [], _foxMen = [], _foxDone = []; private float[] _foxMidX = [], _foxMidZ = [];
-    /// <summary>The news that the war has its most foxholes was given (until there is room again).</summary>
+    /// <summary>Most pieces a squad's trench has (ring sides, rows, cuts, joining pieces), and most corners of a shape.</summary>
+    private const int FoxMost = 20, PathMost = 56;
+    /// <summary>By squad (FoxMost each): its trench's pieces (Number and Slot; -1 none); where its posts stood when it began; its state: 0 none, 1 digging, 2 to dig again in its
+    /// new shape once it holds (a formation change on the spot).</summary>
+    private int[] _foxN = [], _foxS = []; private float[] _foxMidX = [], _foxMidZ = []; private byte[] _digState = [];
+    /// <summary>By man (squad * _foxSize + slot): the piece his place is on (index into his squad's pieces, -1 none) and how far along it (metres).</summary>
+    private int[] _foxPiece = []; private float[] _foxAt = []; private int _foxSize;
     [Save.Made("found from the numbers when first asked")] private int _trenchKind = -2;
 
     private int TrenchKind() => _trenchKind == -2 ? _trenchKind = BuildingKind("trench_line") : _trenchKind;
 
     private void FoxArrays()
     {
-        if (_foxDone.Length >= Infantry) return; var n = Infantry;
-        _foxN = new int[n * FoxMost]; _foxS = new int[n * FoxMost]; _foxMen = new int[n * FoxMost * FoxMen]; _foxDone = new int[n]; _foxMidX = new float[n]; _foxMidZ = new float[n];
-        Array.Fill(_foxN, -1); Array.Fill(_foxS, -1); Array.Fill(_foxMen, -1); Array.Fill(_foxDone, -1);
+        var size = 1; for (var k = 0; k < Infantry; k++) size = Math.Max(size, _squads[k].PostX.Length);
+        if (_digState.Length >= Infantry && _foxSize >= size) return; var n = Infantry;
+        _foxN = new int[n * FoxMost]; _foxS = new int[n * FoxMost]; _foxMidX = new float[n]; _foxMidZ = new float[n]; _digState = new byte[n]; _foxSize = size;
+        _foxPiece = new int[n * size]; _foxAt = new float[n * size]; Array.Fill(_foxN, -1); Array.Fill(_foxS, -1); Array.Fill(_foxPiece, -1);
     }
 
     /// <summary>The building in that slot if it is still the one of that number. Any thread.</summary>
     private Structure? HeldBuilding(int number, int slot) { var all = _w!.Buildings; return number >= 0 && (uint)slot < (uint)all.Count && all[slot].Number == number && !all[slot].Ruin ? all[slot] : null; }
     private Structure? Hole(int g, int j) => HeldBuilding(_foxN[g * FoxMost + j], _foxS[g * FoxMost + j]);
-    private bool HasFox(int g) { for (var j = 0; j < FoxMost; j++) if (_foxN[g * FoxMost + j] >= 0) return true; return false; }
-    /// <summary>A pit of the row (not a joining piece): exactly a foxhole long.</summary>
-    private bool IsPit(Structure h) => MathF.Abs(h.Long - MathF.Max(1, _d.DigIn.Foxhole)) < 0.01f;
+    /// <summary>The squad is digging its trench now (the cover look leaves it alone).</summary>
+    private bool HasFox(int g) => (uint)g < (uint)_digState.Length && _digState[g] != 0;
 
-    /// <summary>How fast one man digs a foxhole or a joining piece, in the labour's team units: a foxhole's metres for digIn.perFoxhole men in digIn.deepen seconds.</summary>
-    private float FoxRate(Structure s) { var di = _d.DigIn; return KindOf(s).Seconds * MathF.Max(0.5f, di.Foxhole) / MathF.Max(1, di.Deepen) / Math.Max(1, di.PerFoxhole) * 4; }
+    /// <summary>How fast one man digs, in the labour's team units: digIn.manMetre seconds a metre of trench (a line's work is team-seconds: 4 men a team).</summary>
+    private float FoxRate(Structure s) => KindOf(s).Seconds / MathF.Max(1, _d.DigIn.ManMetre) * 4;
 
-    /// <summary>A man of a squad digging in, at his pit or then his joining piece (his own thinking; any thread, writes only his task). False: nothing of the kind for him.</summary>
+    // ---- Who may, and the panel's question
+
+    /// <summary>The living men of a squad (able, or down and not dead), not told alone: what the trench is sized by.</summary>
+    private int Living(Squad q) { var n = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Gone && b.Act != Act.Dead && b.Alive && !IsAlone(i)) n++; } return n; }
+
+    private const string DigNoEngineer = "Needs the squad's engineer", DigNoWar = "Only in a war", DigTooMany = "Too many trenches", DigNowhere = "Can't dig here", DigDone = "Already dug in";
+
+    /// <summary>IWar.CanEntrench: may this squad (or the man picked, Order.Man) dig in where it stands, and if not why (the panel's words). Reads only (the window asks).</summary>
+    public (bool Can, string Why) CanEntrench(in Told o)
+    {
+        if (_w is null) return (false, DigNoWar); if ((uint)o.Group >= (uint)Infantry) return (false, "");
+        var q = _squads[o.Group]; if (q.Trade is not (Trade.Soldiers or Trade.Engineers) || Standing(q) == 0) return (false, "");
+        if (TrenchKind() < 0) return (false, DigNowhere);
+        if (o.Man >= 0) { var i = SlotOf(o.Man); if (i < 0 || !_b[i].Able) return (false, ""); return LoneFits(i, out _, out _) ? (true, "") : (false, DigNowhere); }
+        var men = Living(q); if (men >= 2 && q.Trade == Trade.Soldiers && EngineerOf(q) < 0) return (false, DigNoEngineer);
+        if (CountFox() >= _d.DigIn.Most) return (false, DigTooMany);
+        Span<Vector2> a = stackalloc Vector2[FoxMost], b = stackalloc Vector2[FoxMost]; var n = PlanTrench(q, men, a, b, out var why);
+        return n > 0 ? (true, "") : (false, why);
+    }
+
+    /// <summary>Pieces of our dug-in trenches being dug now (squads' and lone men's).</summary>
+    private int CountFox() { var n = 0; var all = _w!.Buildings; for (var k = 0; k < all.Count; k++) { var s = all[k]; if (s.Fox >= 0 && !s.Ruin) n++; } return n; }
+
+    // ---- The order
+
+    /// <summary>The squad digs in where it stands, in its formation's shape (Obey, one thread). A squad with nothing to dig, no engineer or no room: nothing (the panel said why).</summary>
+    private void Entrench(Squad q)
+    {
+        if (_w is null || TrenchKind() < 0) return; FoxArrays(); var g = q.I; Forget(g); var men = Living(q); if (men == 0) return;
+        if (men >= 2 && q.Trade == Trade.Soldiers && EngineerOf(q) < 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Truck >= 0 || q.Enter >= 0) return; // board q22
+        var room = _d.DigIn.Most - CountFox(); if (room <= 0) return;
+        var walking = q.Order is Order.Reinforce or Order.Counter or Order.FallBack; if (walking) { Halt(q); q.Player = true; } // walking: they stop and dig where they are
+        FrameHere(q, walking);
+        Span<Vector2> a = stackalloc Vector2[FoxMost], b = stackalloc Vector2[FoxMost]; var n = Math.Min(PlanTrench(q, men, a, b, out _), room); if (n == 0) return;
+        var kind = TrenchKind(); var (mx, mz) = PostMiddle(q); var mid = new Vector2(mx, mz); var put = 0;
+        for (var j = 0; j < n; j++)
+        {
+            if (!Room()) break; var len = Vector2.Distance(a[j], b[j]); if (len < 0.5f) continue; var dir = (b[j] - a[j]) / len; var c = (a[j] + b[j]) / 2;
+            var s = Place(kind, c.X, c.Y, MathF.Atan2(dir.X, dir.Y), 0); if (s is null) break; s.Long = len; s.Fox = g; s.FoxMan = -1; s.Why = ""; s.Asked = false; Pieces(s);
+            var k = StretchCount(s); for (var m = 0; m < k; m++) { var (t0, t1) = StretchSpan(s, m); if (Vector2.DistanceSquared(LinePoint(s, t1, 0), mid) < Vector2.DistanceSquared(LinePoint(s, t0, 0), mid)) s.FromEnd |= 1UL << m; } // dug from the squad's middle outward
+            _foxN[g * FoxMost + put] = s.Number; _foxS[g * FoxMost + put] = s.Slot; put++;
+        }
+        if (put == 0) return;
+        _foxMidX[g] = mx; _foxMidZ[g] = mz; _digState[g] = 1; GivePlaces(q, g, men);
+        if (q.Trade == Trade.Engineers) { q.Hand = 2; q.Site = -1; } // B6b critic: an Engineer team stays on its trench until it is dug, never off to other jobs
+        _w.CoverVersion++;
+    }
+
+    /// <summary>The formation's shape stands where the men are: told while walking (B6: they form up round their middle now), or when the shape kept is far from them.</summary>
+    private void FrameHere(Squad q, bool walking)
+    {
+        if (q.FrameShape == 0) return; float sx = 0, sz = 0; var m = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && !IsAlone(i)) { sx += _b[i].X; sz += _b[i].Z; m++; } if (m == 0) return;
+        var here = new Vector2(sx / m, sz / m); var shape = (Formation)(q.FrameShape - 1); var on = new Vector2(q.AlongX, q.AlongZ);
+        var mid = shape == Formation.Column ? new Vector2(q.FrameX, q.FrameZ) - on * (q.FrameLong / 2) : new Vector2(q.FrameX, q.FrameZ); // a column's frame is its head
+        if (!walking && Vector2.Distance(mid, here) < 15 || q.Band >= 0 && !walking) return; var d = here - mid; q.FrameX += d.X; q.FrameZ += d.Y;
+    }
+
+    /// <summary>A squad digging in was told something else (Obey, before it is carried out). Hold keeps them at it; a move to where they stand (a formation change) digs again in
+    /// the new shape once they hold; anything else: they leave.</summary>
+    private void DigLeave(Squad q, in Told o)
+    {
+        var g = q.I; if (!HasFox(g) || o.Kind is OrderKind.Hold or OrderKind.Face or OrderKind.Entrench) return; var (mx, mz) = PostMiddle(q);
+        var again = o.Kind is OrderKind.Move or OrderKind.Attack && o.What != 2 && !o.Force && (o.X - mx) * (o.X - mx) + (o.Z - mz) * (o.Z - mz) < 6 * 6 && _digState[g] == 1;
+        Forget(g); if (again) _digState[g] = 2;
+    }
+
+    /// <summary>After Hold (H) while digging: everyone back to his place in the trench.</summary>
+    private void DigPostsAgain(Squad q) { var g = q.I; if (!HasFox(g) || _digState[g] != 1) return; for (var i = 0; i < q.Count; i++) PostAtPlace(q, g, i); }
+
+    // ---- The shape
+
+    /// <summary>The trench's pieces for squad q with men living men (a, b: the ends of each), in the shape of its last formation, cut where the ground won't take it or our trench is dug
+    /// already, its open ends joined to trench near. 0: nothing to dig, and why. Reads only.</summary>
+    private int PlanTrench(Squad q, int men, Span<Vector2> a, Span<Vector2> b, out string why)
+    {
+        why = DigNowhere; var g = q.I; var di = _d.DigIn; var ts = MathF.Max(0.5f, _d.Commands.TrenchSpace);
+        Span<Vector2> sa = stackalloc Vector2[PathMost], sb = stackalloc Vector2[PathMost]; Span<byte> joint = stackalloc byte[PathMost]; var segs = 0; var closed = false;
+        if (men <= 1)
+        {
+            // A squad down to one man: his foxhole, across the way he faces, him in the middle (board q23).
+            var i = FirstAble(q); if (i < 0) return 0; ref var m = ref _b[i]; var yaw = float.IsNaN(q.PostYaw[m.Slot]) ? m.Yaw : q.PostYaw[m.Slot];
+            var across = new Vector2(MathF.Cos(yaw), -MathF.Sin(yaw)); var half = MathF.Max(0.5f, di.Foxhole) / 2; sa[0] = new Vector2(m.X, m.Z) - across * half; sb[0] = new Vector2(m.X, m.Z) + across * half; joint[0] = 0; segs = 1;
+        }
+        else
+        {
+            Span<Vector2> v = stackalloc Vector2[PathMost]; var vn = PathOf(q, men, v, out closed, out var first, out var total, out _, out _); if (vn < 2) return 0;
+            var len = PathLength(v[..vn], closed); var (t0, t1) = SquadRange(len, closed, first, Math.Min(men, total - first), total, ts);
+            segs = Segments(v[..vn], closed, t0, t1, len, sa, sb, joint);
+        }
+        // Cut: where it is dug already, or the ground won't take it.
+        var n = 0; var anyDug = false; var anyBlocked = false; var kind = TrenchKind();
+        for (var s = 0; s < segs && n < a.Length - 2; s++)
+        {
+            var A = sa[s]; var B = sb[s]; var len = Vector2.Distance(A, B); if (len < 0.3f) continue; var dir = (B - A) / len; var cells = Math.Clamp((int)MathF.Ceiling(len), 1, 400); var step = len / cells;
+            var runFrom = -1; byte before = 0; // the state of the cell before the run: 1 dug
+            for (var c = 0; c <= cells; c++)
+            {
+                byte st = 2; // 0 ok, 1 dug, 2 blocked (past the end: blocked)
+                if (c < cells)
+                {
+                    var p = A + dir * ((c + 0.5f) * step); var e0 = p - dir * (step / 2); var e1 = p + dir * (step / 2);
+                    if (IsDug(p.X, p.Y)) st = 1; else if (!OnOutline(p, 0.6f, g) && CanBuild(new Told(OrderKind.Build, -1, e0.X, e0.Y, e1.X, e1.Y, What: kind)).Can) st = 0;
+                    if (st == 1) anyDug = true; else if (st == 2) anyBlocked = true;
+                }
+                if (st == 0 && runFrom < 0) { runFrom = c; before = c == 0 ? (byte)0 : PrevState(A, dir, step, c - 1); continue; }
+                if (st != 0 && runFrom >= 0)
+                {
+                    var from = runFrom * step; var to = c * step; if (before == 1) from -= 0.3f; else if (runFrom == 0 && (joint[s] & 1) != 0) from -= 0.4f; // into the dug trench; past a corner so the floors meet
+                    if (c < cells && st == 1) to += 0.3f; else if (c == cells && (joint[s] & 2) != 0) to += 0.4f;
+                    if (to - from >= 0.8f && n < a.Length - 2) { a[n] = A + dir * from; b[n] = A + dir * to; n++; } runFrom = -1;
+                }
+            }
+        }
+        if (n == 0) { why = anyDug && !anyBlocked ? DigDone : DigNowhere; return 0; }
+        if (men > 1 && !closed) n = SplitMiddle(q, a, b, n); // dug from the middle outward: the piece under the middle is two, each begun there
+        if (men > 1) n = LinkEnds(g, a, b, n, closed);
+        why = ""; return n;
+    }
+
+    /// <summary>An outline still to dig lies within r of p (the commander's lines, or any other; never squad g's own pieces): no trench is laid over it. Reads only.</summary>
+    private bool OnOutline(Vector2 p, float r, int g) { var all = _w!.Buildings; for (var k = 0; k < all.Count; k++) { var s = all[k]; if (s.Long > 0 && s.Built < 1 && !s.Ruin && s.Side == Side.Humans && s.Fox != g && JobDistance(s, p) < r) return true; } return false; }
+
+    private byte PrevState(Vector2 a, Vector2 dir, float step, int c) { var p = a + dir * ((c + 0.5f) * step); return IsDug(p.X, p.Y) ? (byte)1 : (byte)2; }
+
+    private int FirstAble(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && !IsAlone(i)) return i; return -1; }
+
+    /// <summary>The corners of the squad's formation shape (Squad.Frame*), for men living men; a ring is closed. first, total: its places in the shape (a band's shape holds every
+    /// member's); centre: a ring's middle or a line's; face: the way the men face (zero: a ring, outward). No frame (per-man posts): a line through where the men's posts are.</summary>
+    private int PathOf(Squad q, int men, Span<Vector2> v, out bool closed, out int first, out int total, out Vector2 centre, out Vector2 face)
+    {
+        var c = _d.Commands; var st = _d.Steady; var ts = MathF.Max(0.5f, c.TrenchSpace); closed = false; first = 0; total = Math.Max(1, men);
+        if (q.Band >= 0 && q.FrameMen > men) { total = q.FrameMen; first = Math.Clamp(q.FrameFirst, 0, Math.Max(0, total - 1)); }
+        var shape = q.FrameShape == 0 ? Formation.Line : (Formation)(q.FrameShape - 1); centre = new Vector2(q.FrameX, q.FrameZ);
+        var along = new Vector2(q.AlongX, q.AlongZ); along = along.LengthSquared() < 1e-4f ? new Vector2(1, 0) : Vector2.Normalize(along); face = new Vector2(MathF.Sin(q.FrameFace), MathF.Cos(q.FrameFace)); var ext = MathF.Max(0, q.FrameLong);
+        if (q.FrameShape == 0 || !float.IsFinite(centre.X + centre.Y + ext))
+        {
+            // No frame: the best line through the men's posts.
+            float sx = 0, sz = 0; var m = 0; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) { sx += q.PostX[i]; sz += q.PostZ[i]; m++; } if (m == 0) return 0; centre = new Vector2(sx / m, sz / m);
+            float xx = 0, xz = 0, zz = 0; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) { float dx = q.PostX[i] - centre.X, dz = q.PostZ[i] - centre.Y; xx += dx * dx; xz += dx * dz; zz += dz * dz; }
+            var ang = 0.5f * MathF.Atan2(2 * xz, xx - zz); along = new Vector2(MathF.Cos(ang), MathF.Sin(ang)); float lo = 0, hi = 0;
+            for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) { var t = Vector2.Dot(new Vector2(q.PostX[i], q.PostZ[i]) - centre, along); lo = MathF.Min(lo, t); hi = MathF.Max(hi, t); }
+            centre += along * ((lo + hi) / 2); ext = hi - lo; shape = Formation.Line; var yaw = float.IsNaN(q.Face) ? q.Arc : q.Face; face = new Vector2(MathF.Sin(yaw), MathF.Cos(yaw));
+            if (MathF.Abs(Vector2.Dot(face, along)) > 0.9f) face = new Vector2(along.Y, -along.X);
+        }
+        switch (shape)
+        {
+            case Formation.Ring:
+            {
+                var r = MathF.Max(1, ext); var most = Math.Min(v.Length - 1, 48); var k = Math.Clamp((int)MathF.Ceiling(MathF.Tau * r / MathF.Max(1, _d.DigIn.RingSide)), 3, most); closed = true; face = Vector2.Zero;
+                for (var j = 0; j < k; j++) { var t = j * MathF.Tau / k; v[j] = centre + new Vector2(MathF.Sin(t), MathF.Cos(t)) * r; } return k;
+            }
+            case Formation.Column:
+            {
+                var on = along; var len = MathF.Max(ext, (total - 1) * ts) + ts; v[0] = centre + on * (ts / 2); v[1] = centre - on * (len - ts / 2); face = on; return 2;
+            }
+            default:
+            {
+                var row = total; if (total > 1 && ext / (total - 1) < st.Tight - 1e-3f) row = Math.Max(1, (int)(ext / MathF.Max(0.1f, st.Tight)) + 1); var rows = (total + row - 1) / row;
+                if (rows <= 1) { var l = MathF.Max(ext, (total - 1) * ts); v[0] = centre - along * (l / 2 + ts / 2); v[1] = centre + along * (l / 2 + ts / 2); return 2; }
+                var gap = row > 1 ? ext / (row - 1) : 0; var back = MathF.Max(2.5f, gap * 0.8f); var n = 0;
+                for (var r = 0; r < rows && n + 2 <= v.Length; r++)
+                {
+                    var inRow = r == rows - 1 ? total - r * row : row; var half = MathF.Max((inRow - 1) * gap, (inRow - 1) * ts) / 2 + ts / 2; var mid = centre - face * (r * back);
+                    var l0 = mid - along * half; var r0 = mid + along * half; if ((r & 1) == 0) { v[n++] = l0; v[n++] = r0; } else { v[n++] = r0; v[n++] = l0; } // one zigzag: each row joined to the next at alternate ends
+                }
+                return n;
+            }
+        }
+    }
+
+    private static float PathLength(ReadOnlySpan<Vector2> v, bool closed) { var l = 0f; for (var j = 1; j < v.Length; j++) l += Vector2.Distance(v[j - 1], v[j]); if (closed && v.Length > 2) l += Vector2.Distance(v[^1], v[0]); return l; }
+
+    /// <summary>The metre along a shape of length len where place k of total stands (a ring's start at its first corner).</summary>
+    private static float PlaceMetre(float len, bool closed, int k, int total, float ts) => closed ? len * k / Math.Max(1, total) : total <= 1 ? len / 2 : MathF.Min(ts / 2, len / 2) + MathF.Max(0, len - ts) * k / (total - 1);
+
+    /// <summary>The part of the shape that is this squad's: its places first .. first + n - 1, half a place beyond each end. Its whole length when it holds every place.</summary>
+    private static (float, float) SquadRange(float len, bool closed, int first, int n, int total, float ts)
+    {
+        if (first == 0 && n >= total) return (0, len); var last = first + Math.Max(1, n) - 1; var half = closed ? len / Math.Max(1, total) / 2 : ts / 2;
+        var a = PlaceMetre(len, closed, first, total, ts) - half; var b = PlaceMetre(len, closed, last, total, ts) + half; return closed ? (a, b) : (MathF.Max(0, a), MathF.Min(len, b));
+    }
+
+    /// <summary>A point on the shape at metre t (a ring wraps), and which way it runs there.</summary>
+    private static Vector2 PathPoint(ReadOnlySpan<Vector2> v, bool closed, float t, out Vector2 dir)
+    {
+        var len = PathLength(v, closed); if (closed && len > 0) { t %= len; if (t < 0) t += len; }
+        var edges = closed ? v.Length : v.Length - 1; dir = new Vector2(1, 0);
+        for (var j = 0; j < edges; j++)
+        {
+            var p = v[j]; var q = v[(j + 1) % v.Length]; var l = Vector2.Distance(p, q); if (l < 1e-4f) continue; dir = (q - p) / l;
+            if (t <= l || j == edges - 1) return p + dir * Math.Clamp(t, 0, l); t -= l;
+        }
+        return v[0];
+    }
+
+    /// <summary>The straight pieces of the shape from metre t0 to t1 (a ring may wrap past its start), long lines cut at builders.longest. joint: a bit 1 when a piece's start is a
+    /// corner shared with the piece before, 2 when its end is one with the next. How many.</summary>
+    private int Segments(ReadOnlySpan<Vector2> v, bool closed, float t0, float t1, float len, Span<Vector2> sa, Span<Vector2> sb, Span<byte> joint)
+    {
+        var whole = closed && t1 - t0 >= len - 1e-3f; var n = 0; var longest = MathF.Max(4, _d.Builders.Longest); var edges = closed ? v.Length : v.Length - 1;
+        if (whole)
+        {
+            for (var j = 0; j < edges && n < sa.Length; j++) { sa[n] = v[j]; sb[n] = v[(j + 1) % v.Length]; joint[n] = 3; n++; }
+            return SplitLong(sa, sb, joint, n, longest);
+        }
+        // Walk the edges (twice round a ring, for a range past its start), keeping the parts inside [t0, t1].
+        var at = closed && t0 < 0 ? -len : 0f; var rounds = closed ? 3 : 1;
+        for (var r = 0; r < rounds; r++)
+            for (var j = 0; j < edges && n < sa.Length; j++)
+            {
+                var p = v[j]; var q = v[(j + 1) % v.Length]; var l = Vector2.Distance(p, q); var e0 = at; var e1 = at + l; at = e1; if (l < 1e-4f) continue;
+                var lo = MathF.Max(e0, t0); var hi = MathF.Min(e1, t1); if (hi - lo < 0.05f) continue; var dir = (q - p) / l;
+                sa[n] = p + dir * (lo - e0); sb[n] = p + dir * (hi - e0); joint[n] = (byte)((lo <= e0 + 1e-3f && lo > t0 + 1e-3f ? 1 : 0) | (hi >= e1 - 1e-3f && hi < t1 - 1e-3f ? 2 : 0)); n++;
+            }
+        return SplitLong(sa, sb, joint, n, longest);
+    }
+
+    private static int SplitLong(Span<Vector2> sa, Span<Vector2> sb, Span<byte> joint, int n, float longest)
+    {
+        for (var s = 0; s < n; s++)
+        {
+            var l = Vector2.Distance(sa[s], sb[s]); if (l <= longest || n >= sa.Length) continue; var m = (sa[s] + sb[s]) / 2;
+            for (var k = n; k > s + 1; k--) { sa[k] = sa[k - 1]; sb[k] = sb[k - 1]; joint[k] = joint[k - 1]; }
+            sa[s + 1] = m; sb[s + 1] = sb[s]; joint[s + 1] = (byte)(1 | joint[s] & 2); sb[s] = m; joint[s] = (byte)(joint[s] & 1 | 2); n++; s--;
+        }
+        return n;
+    }
+
+    /// <summary>The piece that runs under the squad's middle becomes two, meeting there, so each is dug from the middle outward (B6: the middle place first).</summary>
+    private int SplitMiddle(Squad q, Span<Vector2> a, Span<Vector2> b, int n)
+    {
+        if (n >= a.Length - 2) return n; var (mx, mz) = PostMiddle(q); var mid = new Vector2(mx, mz); var best = -1; var bd = 3f; var bt = 0f;
+        for (var j = 0; j < n; j++) { var l = Vector2.Distance(a[j], b[j]); if (l < 4) continue; var dir = (b[j] - a[j]) / l; var t = Math.Clamp(Vector2.Dot(mid - a[j], dir), 1.5f, l - 1.5f); var d = Vector2.Distance(a[j] + dir * t, mid); if (d < bd) { bd = d; best = j; bt = t; } }
+        if (best < 0) { var bl = 4f; for (var j = 0; j < n; j++) { var l = Vector2.Distance(a[j], b[j]); if (l > bl) { bl = l; best = j; bt = l / 2; } } if (best < 0) return n; } // nothing under the middle: the longest, at its middle
+        var d0 = Vector2.Normalize(b[best] - a[best]); var c = a[best] + d0 * bt; a[n] = c - d0 * 0.4f; b[n] = b[best]; b[best] = c + d0 * 0.4f; return n + 1;
+    }
+
+    /// <summary>B6 4 (the owner: "it links with nearby squads' trenches"): each open end of the new trench that comes within digIn.joinNear of another of our trench lines (dug, or
+    /// another squad's being dug; not a lone man's foxhole, not an outline nobody started) reaches it: its last piece bends onto it if that turns it by at most digIn.joinTurn
+    /// degrees, else a short joining piece is laid; never across another line. A ring: from its corner nearest such a line.</summary>
+    private int LinkEnds(int g, Span<Vector2> a, Span<Vector2> b, int n, bool closed)
+    {
+        var di = _d.DigIn; if (di.JoinNear <= 0 || n == 0) return n;
+        if (closed)
+        {
+            var best = di.JoinNear; var from = Vector2.Zero; var to = Vector2.Zero; Structure? at = null;
+            for (var j = 0; j < n; j++) if (NearLine(a[j], g, best, out var p, out var s, out var d)) { best = d; from = a[j]; to = p; at = s; }
+            if (at is not null && n < a.Length && Vector2.Distance(from, to) > 0.5f && !Crosses(from, to, at)) { var dir = Vector2.Normalize(to - from); a[n] = from - dir * 0.3f; b[n] = to + dir * 0.3f; if (JoinFits(a[n], b[n])) n++; }
+            return n;
+        }
+        // The open ends: the end of a piece no other piece meets.
+        var count = n;
+        for (var j = 0; j < count; j++)
+            for (var e = 0; e < 2; e++)
+            {
+                var end = e == 0 ? a[j] : b[j]; var inner = e == 0 ? b[j] : a[j]; var meets = false;
+                for (var k = 0; k < count && !meets; k++) if (k != j && (Vector2.DistanceSquared(a[k], end) < 1 || Vector2.DistanceSquared(b[k], end) < 1)) meets = true;
+                if (meets || !NearLine(end, g, di.JoinNear, out var p, out var s, out _) || Vector2.Distance(end, p) < 0.5f) continue;
+                var was = Vector2.Normalize(end - inner); var now = p - inner; var nl = now.Length(); if (nl < 0.5f) continue; now /= nl;
+                var turn = MathF.Acos(Math.Clamp(Vector2.Dot(was, now), -1, 1)) * 180 / MathF.PI;
+                if (turn <= di.JoinTurn && !Crosses(inner, p, s)) { var moved = p + now * 0.3f; if (JoinFits(inner, moved)) { if (e == 0) a[j] = moved; else b[j] = moved; continue; } } // the end bends onto it
+                if (n < a.Length && !Crosses(end, p, s)) { var dir = Vector2.Normalize(p - end); a[n] = end - dir * 0.3f; b[n] = p + dir * 0.3f; if (JoinFits(a[n], b[n])) n++; } // a short joining piece
+            }
+        return n;
+    }
+
+    private bool JoinFits(Vector2 a, Vector2 b) => CanBuild(new Told(OrderKind.Build, -1, a.X, a.Y, b.X, b.Y, What: TrenchKind())).Can;
+
+    /// <summary>The nearest point within reach of p on another of our trench lines that a trench may join: dug (some of it laid), or another squad's trench being dug; never squad g's
+    /// own, a lone man's foxhole, or an outline nobody has begun. Reads only.</summary>
+    private bool NearLine(Vector2 p, int g, float reach, out Vector2 at, out Structure? line, out float dist)
+    {
+        at = default; line = null; dist = reach; var all = _w!.Buildings;
+        for (var k = 0; k < all.Count; k++)
+        {
+            var s = all[k]; if (s.Side != Side.Humans || s.Ruin || s.Long <= 0 || s.FoxMan >= 0 || s.Fox == g || KindOf(s).Does != Purpose.Trench || s.Laid <= 0 && s.Fox < 0) continue;
+            var t = Metre(s, p.X, p.Y); var c = LinePoint(s, t, 0); var d = Vector2.Distance(c, p); if (d < dist) { dist = d; at = c; line = s; }
+        }
+        return line is not null;
+    }
+
+    /// <summary>The piece from a to b would cross one of our trench lines other than but (a lone man's foxhole counts).</summary>
+    private bool Crosses(Vector2 a, Vector2 b, Structure? but)
+    {
+        var all = _w!.Buildings;
+        for (var k = 0; k < all.Count; k++)
+        {
+            var s = all[k]; if (s == but || s.Side != Side.Humans || s.Ruin || s.Long <= 0 || KindOf(s).Does != Purpose.Trench) continue; var p = LineStart(s); var q = p + Along(s) * s.Long;
+            if (SegmentsCross(a, b, p, q)) return true;
+        }
+        return false;
+    }
+
+    private static bool SegmentsCross(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+    {
+        static float Cross(Vector2 u, Vector2 v) => u.X * v.Y - u.Y * v.X;
+        var r = b - a; var s = d - c; var den = Cross(r, s); if (MathF.Abs(den) < 1e-6f) return false; var t = Cross(c - a, s) / den; var u = Cross(c - a, r) / den;
+        return t > 0.05f && t < 0.95f && u > 0.02f && u < 0.98f;
+    }
+
+    // ---- Places
+
+    /// <summary>Every living man of the squad takes his place in its new trench: his place in the formation's shape, on the nearest piece laid, facing the formation's way.</summary>
+    private void GivePlaces(Squad q, int g, int men)
+    {
+        var ts = MathF.Max(0.5f, _d.Commands.TrenchSpace); Span<Vector2> v = stackalloc Vector2[PathMost]; var closed = false; var first = 0; var total = 1; var centre = Vector2.Zero; var face = Vector2.Zero; var vn = 0; var len = 0f;
+        if (men > 1) { vn = PathOf(q, men, v, out closed, out first, out total, out centre, out face); len = vn >= 2 ? PathLength(v[..vn], closed) : 0; }
+        var rank = 0;
+        for (var i = 0; i < q.Count; i++)
+        {
+            var m = g * _foxSize + i; _foxPiece[m] = -1; ref var b = ref _b[q.First + i]; if (b.Gone || !b.Alive || IsAlone(q.First + i)) continue;
+            Vector2 want; var look = face;
+            if (vn >= 2) { want = PathPoint(v[..vn], closed, PlaceMetre(len, closed, first + rank, total, ts), out _); if (closed) { var o = want - centre; look = o.LengthSquared() > 1e-4f ? Vector2.Normalize(o) : new Vector2(0, 1); } }
+            else { want = new Vector2(b.X, b.Z); var yaw = float.IsNaN(q.PostYaw[i]) ? b.Yaw : q.PostYaw[i]; look = new Vector2(MathF.Sin(yaw), MathF.Cos(yaw)); }
+            rank++;
+            var best = -1; var bt = 0f; var bd = float.MaxValue;
+            for (var j = 0; j < FoxMost; j++) { if (Hole(g, j) is not { } h) continue; var t = Metre(h, want.X, want.Y); var d = Vector2.DistanceSquared(LinePoint(h, t, 0), want); if (d < bd) { bd = d; best = j; bt = t; } }
+            if (best < 0) continue; _foxPiece[m] = best; _foxAt[m] = bt; if (look != Vector2.Zero) q.PostYaw[i] = MathF.Atan2(look.X, look.Y); PostAtPlace(q, g, i);
+        }
+        if (face != Vector2.Zero && !closed) q.Face = MathF.Atan2(face.X, face.Y); q.Anchor = -1;
+    }
+
+    /// <summary>Man i's post is his place in the trench.</summary>
+    private void PostAtPlace(Squad q, int g, int i)
+    {
+        var m = g * _foxSize + i; if ((uint)m >= (uint)_foxPiece.Length || _foxPiece[m] < 0 || Hole(g, _foxPiece[m]) is not { } h) return; var p = LinePoint(h, _foxAt[m], 0);
+        q.PostX[i] = p.X; q.PostZ[i] = p.Y; q.PostNode[i] = -1;
+    }
+
+    /// <summary>A man of the squad without a place (back from the hospital, or no longer told alone) takes a free one along its trench: trenchSpace from everyone else's.</summary>
+    private void LatePlaces(Squad q, int g)
+    {
+        var ts = MathF.Max(0.5f, _d.Commands.TrenchSpace);
+        for (var i = 0; i < q.Count; i++)
+        {
+            var m = g * _foxSize + i; ref var b = ref _b[q.First + i]; if (_foxPiece[m] >= 0 || !b.Able || IsAlone(q.First + i)) continue; var best = -1; var bt = 0f; var bd = float.MaxValue; var me = new Vector2(b.X, b.Z);
+            for (var j = 0; j < FoxMost; j++)
+            {
+                if (Hole(g, j) is not { } h) continue;
+                for (var t = 0.5f; t <= h.Long - 0.5f; t += ts)
+                {
+                    var p = LinePoint(h, t, 0); var free = true;
+                    for (var o = 0; o < q.Count && free; o++) { var mo = g * _foxSize + o; if (o == i || _foxPiece[mo] < 0 || !_b[q.First + o].Alive || Hole(g, _foxPiece[mo]) is not { } ho) continue; if (Vector2.DistanceSquared(LinePoint(ho, _foxAt[mo], 0), p) < ts * ts * 0.8f) free = false; }
+                    var d = Vector2.DistanceSquared(p, me); if (free && d < bd) { bd = d; best = j; bt = t; }
+                }
+            }
+            if (best < 0) continue; _foxPiece[m] = best; _foxAt[m] = bt; PostAtPlace(q, g, i);
+        }
+    }
+
+    // ---- Digging
+
+    /// <summary>A man of a squad digging in, at his place in its trench (his own thinking; any thread, writes only his task). While his place isn't dug he works at the dig front of its
+    /// stretch, beside the others there; once it is, he digs on from his place until his piece is done. False: nothing to dig for him (he holds his post).</summary>
     private bool FoxDig(ref Body b, ref Task t, Squad q)
     {
-        var g = q.I; if ((uint)g >= (uint)_foxDone.Length || q.Truck >= 0 || q.Near > 0 || q.Order != Order.Hold || !HasFox(g)) return false;
-        for (var j = 0; j < FoxMost; j++)
+        var g = q.I; if ((uint)g >= (uint)_digState.Length || _digState[g] != 1 || q.Truck >= 0 || q.Near > 0 || q.Order != Order.Hold) return false;
+        var m = g * _foxSize + b.Slot; if ((uint)m >= (uint)_foxPiece.Length) return false; var j = _foxPiece[m]; if (j < 0 || Hole(g, j) is not { } h || h.Built >= 1) return false;
+        var at = _foxAt[m]; Vector2 spot;
+        if (LaidAt(h, at)) spot = LinePoint(h, at, 0);
+        else
         {
-            var m = (g * FoxMost + j) * FoxMen; var which = -1; var many = 0; for (var k = 0; k < FoxMen; k++) { if (_foxMen[m + k] < 0) continue; if (_foxMen[m + k] == b.Slot) which = many; many++; }
-            if (which < 0 || Hole(g, j) is not { } h || h.Built >= 1) continue;
-            var at = LinePoint(h, h.Long * (which + 0.5f) / Math.Max(1, many), 0); if (Vector2.DistanceSquared(at, new(b.X, b.Z)) > 90 * 90) return false;
-            t.Duty = Duty.Build; t.Other = h.Slot; t.X = at.X; t.Z = at.Y; t.Node = -1; t.Way = 0; return true;
+            var k = StretchOfMetre(h, at); var rank = 0; var count = 0;
+            for (var o = 0; o < q.Count; o++) { var mo = g * _foxSize + o; if (_foxPiece[mo] != j || !_b[q.First + o].Able || StretchOfMetre(h, _foxAt[mo]) != k || LaidAt(h, _foxAt[mo])) continue; if (o < b.Slot) rank++; count++; }
+            var side = MathF.Max(0.5f, _d.Builders.DigSide); spot = LinePoint(h, ManMetre(h, k, rank, Math.Max(1, count), false), (rank & 1) == 0 ? side : -side);
         }
-        return false;
+        if (Vector2.DistanceSquared(spot, new Vector2(b.X, b.Z)) > 90 * 90) return false;
+        t.Duty = Duty.Build; t.Other = h.Slot; t.X = spot.X; t.Z = spot.Y; t.Node = -1; t.Way = 0; return true;
     }
 
-    /// <summary>Once a second, one thread, from the war's step: squads that stopped in the open lay foxholes; those that stayed have them made one trench; those that left drop what is unfinished.</summary>
+    /// <summary>Once a second, one thread, from the war's step: squads that left drop what is unfinished; done trenches become plain trench; a squad that re-formed on the spot digs
+    /// again in its new shape; lone men's foxholes (BattleSim.War.DigInLone.cs).</summary>
     internal void StepDigIn()
     {
-        if (_w is null || TrenchKind() < 0) return; FoxArrays(); var di = _d.DigIn; var count = -1;
+        if (_w is null || TrenchKind() < 0) return; FoxArrays(); StepLone();
         for (var g = 0; g < Infantry; g++)
         {
-            var q = _squads[g]; var have = HasFox(g); if (q.Able == 0) { if (have) Forget(g); continue; }
-            var (mx, mz) = PostMiddle(q);
-            if (have)
-            {
-                var gone = q.Order != Order.Hold || q.Truck >= 0 || q.Enter >= 0 || (mx - _foxMidX[g]) * (mx - _foxMidX[g]) + (mz - _foxMidZ[g]) * (mz - _foxMidZ[g]) > 4 * 4; // sent elsewhere
-                if (gone) { Forget(g); continue; }
-                if (_foxDone[g] < 0 && HolesDone(g)) _foxDone[g] = _tick;
-                if (_foxDone[g] >= 0 && (_tick - _foxDone[g]) * Dt >= di.JoinAfter) Join(g);
-                continue;
-            }
-            if (!Settled(q, out var able, out var covered)) continue;
-            var open = covered * 2 < able && TrenchNear(q.X, q.Z, MathF.Max(1, _d.SelfCare.Reach), default, out _, out _) < 0; // a trench this near: self-care steps into it instead
-            if (!open && !Beside(q)) continue; // v0.1.1b (note 33): men left beside a full trench or foxhole dig it longer
-            if (count < 0) count = CountFox(); if (count >= di.Most) continue;
-            count += open ? LayHoles(q, g, di.Most - count, default) : Lengthen(q, g, di.Most - count);
+            var state = _digState[g]; if (state == 0) continue; var q = _squads[g];
+            if (q.Able == 0 || q.Truck >= 0 || q.Enter >= 0) { Forget(g); continue; }
+            if (state == 2) { if (q.Order == Order.Hold) { _digState[g] = 0; Entrench(q); } continue; } // re-formed: dig in the new shape (what is dug stays, the rest is laid again)
+            var (mx, mz) = PostMiddle(q); if ((mx - _foxMidX[g]) * (mx - _foxMidX[g]) + (mz - _foxMidZ[g]) * (mz - _foxMidZ[g]) > 6 * 6 || q.Order is Order.FallBack or Order.Counter) { Forget(g); continue; } // sent elsewhere
+            var done = true; var any = false; for (var j = 0; j < FoxMost; j++) { if (Hole(g, j) is not { } h) continue; any = true; if (h.Built < 1) done = false; }
+            if (!any) { Forget(g); continue; }
+            if (done) { Done(g); continue; }
+            LatePlaces(q, g);
         }
     }
 
-    /// <summary>The squad has settled where it was sent, so it may dig: rifles or Engineers with nothing else to build, holding there digIn.after seconds, not forced, bugs not near, nobody
-    /// on a truck, in a bunker or asleep, and its men at their posts. able: its men (not one told alone); covered: those in cover now (a trench, a bank, beside a building).</summary>
-    private bool Settled(Squad q, out int able, out int covered)
+    /// <summary>Everything is dug: plain trench from now on, anyone may use it. The men keep their places in it; an Engineer team is free again after a while (Hand 1).</summary>
+    private void Done(int g)
     {
-        able = covered = 0;
-        if (q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Order != Order.Hold || q.Forced || q.Near > 0 || q.Truck >= 0 || q.Enter >= 0 || (_tick - q.Since) * Dt < _d.DigIn.After) return false;
-        if (q.Trade == Trade.Engineers && (q.Site != -1 || q.Hand == 1)) return false; // Engineers at work, or on their way, build that instead
-        if (q.Trade == Trade.Soldiers && OutlineNear(q.X, q.Z, 40)) return false; // a line to dig near: its engineer and riflemen dig that (Squadwork)
-        var there = 0;
-        for (var i = q.First; i < q.First + q.Count; i++)
-        {
-            ref var b = ref _b[i]; if (!b.Able || IsAlone(i)) continue; /* v0.1.1 (select): a man told alone isn't waited for */ if (b.Riding || b.Within >= 0 || b.Asleep) return false; able++; float dx = q.PostX[b.Slot] - b.X, dz = q.PostZ[b.Slot] - b.Z; if (dx * dx + dz * dz < 9) there++;
-            if (b.Where != 0 || IsDug(b.X, b.Z) && !IsFlooded(b.X, b.Z)) covered++;
-        }
-        return able > 0 && there * 5 >= able * 4;
+        for (var j = 0; j < FoxMost; j++) { var at = g * FoxMost + j; if (Hole(g, j) is { } h) h.Fox = -1; _foxN[at] = _foxS[at] = -1; }
+        _foxPiece.AsSpan(g * _foxSize, _foxSize).Fill(-1); _digState[g] = 0; var q = _squads[g]; if (q.Trade == Trade.Engineers && q.Hand == 2) { q.Hand = 1; q.Since = _tick; } _w!.CoverVersion++;
     }
 
-    /// <summary>v0.1.1b (note 33): a man of the squad has his post off a dry trench floor within selfCare.reach of one of our dug trench lines or foxholes: it was full, so he stands beside it.</summary>
-    private bool Beside(Squad q)
-    {
-        var reach = MathF.Max(1, _d.SelfCare.Reach);
-        for (var i = q.First; i < q.First + q.Count; i++)
-        {
-            ref var b = ref _b[i]; if (!b.Able || IsAlone(i)) continue; float x = q.PostX[b.Slot], z = q.PostZ[b.Slot]; if (IsDug(x, z) && !IsFlooded(x, z)) continue;
-            if (TrenchNear(x, z, reach, default, out _, out _) >= 0) return true;
-        }
-        return false;
-    }
-
-    /// <summary>One of our dug outlines (not a foxhole) still to dig lies within r of x, z.</summary>
-    private bool OutlineNear(float x, float z, float r) { var p = new Vector2(x, z); foreach (var s in _w!.Buildings) if (s.Long > 0 && s.Built < 1 && !s.Ruin && s.Fox < 0 && s.Side == Side.Humans && Dug(KindOf(s)) && !s.Doomed && JobDistance(s, p) < r) return true; return false; }
-
-    /// <summary>Foxholes of ours in the war now (pits and joining pieces).</summary>
-    private int CountFox() { var n = 0; foreach (var s in _w!.Buildings) if (s.Fox >= 0 && !s.Ruin) n++; return n; }
-
-    /// <summary>An outline still to dig lies within r of p (the commander's lines, or any other; never squad g's own pits): no foxhole there.</summary>
-    private bool OnOutline(Vector2 p, float r, int g, Structure? but = null) { foreach (var s in _w!.Buildings) if (s != but && s.Long > 0 && s.Built < 1 && !s.Ruin && s.Side == Side.Humans && s.Fox != g && JobDistance(s, p) < r) return true; return false; }
-
-    /// <summary>The squad's pits are laid end to end in one row across its front, through the middle of its posts, each pit's long side along the row; its men go into them in their order
-    /// along the row (digIn.perFoxhole to a pit) and all face its front. A row end near another of our trench lines is joined to it (<see cref="JoinNeighbour"/>). How many were laid.
-    /// only (v0.1.1b, note 33): just these men (by slot), the row through their middle; the others keep their posts and facing.</summary>
-    private int LayHoles(Squad q, int g, int room, ReadOnlySpan<int> only)
-    {
-        var di = _d.DigIn; var len = MathF.Max(1, di.Foxhole); var per = Math.Clamp(di.PerFoxhole, 1, FoxMen); var kind = TrenchKind(); var face = DigFront(q);
-        var fwd = new Vector2(MathF.Sin(face), MathF.Cos(face)); var across = new Vector2(fwd.Y, -fwd.X); var yaw = MathF.Atan2(across.X, across.Y);
-        Span<int> men = stackalloc int[64]; Span<float> key = stackalloc float[64]; var m = 0; var mid = Vector2.Zero;
-        if (only.Length > 0) foreach (var s0 in only) { if (m >= men.Length) break; men[m++] = s0; mid += new Vector2(q.PostX[s0], q.PostZ[s0]); }
-        else for (var i = q.First; i < q.First + q.Count && m < men.Length; i++) if (_b[i].Able) { var s0 = _b[i].Slot; men[m++] = s0; mid += new Vector2(q.PostX[s0], q.PostZ[s0]); }
-        if (m == 0) return 0; mid /= m;
-        for (var k = 0; k < m; k++) key[k] = Vector2.Dot(new Vector2(q.PostX[men[k]], q.PostZ[men[k]]) - mid, across);
-        for (var k = 1; k < m; k++) { var mk = men[k]; var kk = key[k]; var j = k - 1; while (j >= 0 && key[j] > kk) { men[j + 1] = men[j]; key[j + 1] = key[j]; j--; } men[j + 1] = mk; key[j + 1] = kk; } // in their order along the row: nobody crosses
-        var holes = Math.Min(Math.Min((m + per - 1) / per, FoxMost - 2 - HoleCount(g)), room); var laid = 0; int firstJ = -1, lastJ = -1;
-        for (var j = 0; j < holes; j++)
-        {
-            var c = mid + across * ((j - (holes - 1) / 2f) * len); var a = c - across * (len / 2); var e = c + across * (len / 2);
-            if (IsFlooded(c.X, c.Y) || IsDug(c.X, c.Y) || OnOutline(c, len / 2 + 0.5f, g) || !CanBuild(new Told(OrderKind.Build, -1, a.X, a.Y, e.X, e.Y, What: kind)).Can) continue; // a gap where the ground won't take it
-            var free = FreeHole(g); if (free < 0) break; var s = Place(kind, c.X, c.Y, yaw, 0); if (s is null) break; s.Long = len; s.Fox = g; s.Why = ""; s.Asked = false; Pieces(s);
-            var at = g * FoxMost + free; _foxN[at] = s.Number; _foxS[at] = s.Slot; var n = Math.Min(per, m - j * per);
-            for (var k = 0; k < n; k++) { var slot = men[j * per + k]; _foxMen[at * FoxMen + k] = slot; var p = LinePoint(s, len * (k + 0.5f) / n, 0); q.PostX[slot] = p.X; q.PostZ[slot] = p.Y; q.PostNode[slot] = -1; } // into it
-            if (firstJ < 0) firstJ = free; lastJ = free; laid++;
-        }
-        if (laid == 0) return 0;
-        if (only.Length == 0) { q.Face = face; Array.Fill(q.PostYaw, face); } // every man faces the squad's front (only once a pit is laid: a squad that can't dig here keeps its facing)
-        else for (var k = 0; k < m; k++) q.PostYaw[men[k]] = face;
-        JoinNeighbour(q, g, firstJ, false); JoinNeighbour(q, g, lastJ, true);
-        Settle(q, g);
-        return laid;
-    }
-
-    /// <summary>The squad's pits are laid: where its posts stand now is kept (it has left when they move), the pits are not all dug yet, and cover changed.</summary>
-    private void Settle(Squad q, int g) { var (mx, mz) = PostMiddle(q); _foxMidX[g] = mx; _foxMidZ[g] = mz; _foxDone[g] = -1; _w!.CoverVersion++; }
-
-    /// <summary>The squad's first free place for a pit or joining piece; -1: none.</summary>
-    private int FreeHole(int g) { for (var j = 0; j < FoxMost; j++) if (_foxN[g * FoxMost + j] < 0) return j; return -1; }
-    private int HoleCount(int g) { var n = 0; for (var j = 0; j < FoxMost; j++) if (_foxN[g * FoxMost + j] >= 0) n++; return n; }
-
-    /// <summary>v0.1.1b (note 33, the owner's item 18 seen again: "about six men stand around the rim of the Engineers' foxhole"). Men of a settled squad whose posts are off a dry trench
-    /// floor but within selfCare.reach of one of our dug lines (a trench, or another team's foxholes, full with their own men) are given a place in it: first a free place along the dug
-    /// lines near them (one left since), then new pits dug end to end on from the nearer end of that line (then the other end), the line's way, so it grows by as much as they need
-    /// (digIn.perFoxhole men to a pit). Who still has none (both ends blocked or too far off) digs a row of his own across the front, joined to the line. They face across it, to the
-    /// squad's front. Before, a squad within selfCare.reach of a trench never dug in, and those with no place in it stood beside it for good. How many pits were laid.</summary>
-    private int Lengthen(Squad q, int g, int room)
-    {
-        var di = _d.DigIn; var reach = MathF.Max(1, _d.SelfCare.Reach); var len = MathF.Max(1, di.Foxhole); var per = Math.Clamp(di.PerFoxhole, 1, FoxMen); var kind = TrenchKind();
-        Span<int> men = stackalloc int[64]; var m = 0; var mid = Vector2.Zero; var moved = false;
-        for (var i = q.First; i < q.First + q.Count && m < men.Length; i++)
-        {
-            ref var b = ref _b[i]; if (!b.Able || IsAlone(i)) continue; var slot = b.Slot; var p = new Vector2(q.PostX[slot], q.PostZ[slot]); if (IsDug(p.X, p.Y) && !IsFlooded(p.X, p.Y)) continue;
-            if (FreePlace(q, slot, p, reach, out var at)) { q.PostX[slot] = at.X; q.PostZ[slot] = at.Y; q.PostNode[slot] = -1; moved = true; continue; } // a place that is free again
-            men[m++] = slot; mid += p;
-        }
-        if (moved) _w!.CoverVersion++;
-        if (m == 0) return 0; mid /= m;
-        var line = TrenchNear(mid.X, mid.Y, reach + Footing.LipOut, default, out _, out _); if (line < 0) return LayHoles(q, g, room, men[..m]);
-        var s = _w!.Buildings[line]; var dir = Along(s); var start = LineStart(s); var end = start + dir * s.Long; var across = new Vector2(dir.Y, -dir.X);
-        var front = DigFront(q); var n = Vector2.Dot(across, new Vector2(MathF.Sin(front), MathF.Cos(front))) >= 0 ? across : -across; var face = MathF.Atan2(n.X, n.Y);
-        var laid = 0; var done = 0; var near = Vector2.DistanceSquared(start, mid) <= Vector2.DistanceSquared(end, mid);
-        Span<float> key = stackalloc float[64];
-        for (var side = 0; side < 2 && done < m; side++)
-        {
-            var atStart = near == (side == 0); var tip = atStart ? start : end; var outw = atStart ? -dir : dir; if (Vector2.Distance(tip, mid) > reach + MathF.Max(di.JoinNear, len)) continue; // that end is too far off
-            // The men still without a place, nearest that end first: they take the pits nearest it.
-            var left = m - done; for (var k = 0; k < left; k++) key[k] = Vector2.DistanceSquared(new Vector2(q.PostX[men[done + k]], q.PostZ[men[done + k]]), tip);
-            for (var k = 1; k < left; k++) { var mk = men[done + k]; var kk = key[k]; var j = k - 1; while (j >= 0 && key[j] > kk) { men[done + j + 1] = men[done + j]; key[j + 1] = key[j]; j--; } men[done + j + 1] = mk; key[j + 1] = kk; }
-            for (var j = 0; done < m && laid < room; j++)
-            {
-                var free = FreeHole(g); if (free < 0 || HoleCount(g) >= FoxMost - 2) break;
-                var c = tip + outw * (len * (j + 0.5f)); var a = c - outw * (len / 2); var e = c + outw * (len / 2);
-                if (IsFlooded(c.X, c.Y) || IsDug(c.X, c.Y) || OnOutline(c, len / 2 + 0.5f, g, s) || !CanBuild(new Told(OrderKind.Build, -1, a.X, a.Y, e.X, e.Y, What: kind)).Can) break; // the line can't go on this way
-                var h = Place(kind, c.X, c.Y, MathF.Atan2(outw.X, outw.Y), 0); if (h is null) break; h.Long = len; h.Fox = g; h.Why = ""; h.Asked = false; Pieces(h);
-                var at = g * FoxMost + free; _foxN[at] = h.Number; _foxS[at] = h.Slot; var many = Math.Min(per, m - done);
-                for (var k = 0; k < many; k++) { var slot = men[done + k]; _foxMen[at * FoxMen + k] = slot; var p = LinePoint(h, len * (k + 0.5f) / many, 0); /* as FoxDig puts him: from the end at the line */ q.PostX[slot] = p.X; q.PostZ[slot] = p.Y; q.PostNode[slot] = -1; q.PostYaw[slot] = face; }
-                done += many; laid++;
-            }
-        }
-        if (laid > 0) Settle(q, g);
-        if (done < m && laid < room) laid += LayHoles(q, g, room - laid, men[done..m]); // both ends blocked or too far: a row of their own, joined to the line
-        return laid;
-    }
-
-    /// <summary>A free place for man slot of squad q in a dug, dry trench line or foxhole of ours within reach of p: the lines' own places (<see cref="TrenchPlaces"/>), not held by anyone
-    /// else of any squad. The nearest to p.</summary>
-    private bool FreePlace(Squad q, int slot, Vector2 p, float reach, out Vector2 at)
-    {
-        at = default; var best = reach; var found = false; var sp = _d.Commands.TrenchSpace; if (sp <= 0) return false;
-        foreach (var s in _w!.Buildings)
-        {
-            if (s.Side != Side.Humans || s.Ruin || s.Long <= 0 || s.Laid <= 0 || KindOf(s).Does != Purpose.Trench || JobDistance(s, p) > reach) continue;
-            var n = TrenchPlaces(s.Long, sp, out var p0);
-            for (var j = 0; j < n; j++)
-            {
-                var t = p0 + j * sp; var c = LinePoint(s, t, 0); var d = Vector2.Distance(c, p); if (d >= best || !LaidAt(s, t) || !IsDug(c.X, c.Y) || IsFlooded(c.X, c.Y) || PlaceTaken(q, slot, c)) continue;
-                best = d; at = c; found = true;
-            }
-        }
-        return found;
-    }
-
-    /// <summary>Someone other than man slot of squad q stands or goes at p (within 1.2 m): a mate's post, or a man of another squad near.</summary>
-    private bool PlaceTaken(Squad q, int slot, Vector2 p)
-    {
-        const float apart = 1.2f * 1.2f;
-        for (var o = 0; o < q.Count; o++) if (o != slot && _b[q.First + o].Able && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), p) < apart) return true;
-        for (var k = 0; k < Infantry; k++)
-        {
-            var r = _squads[k]; if (r == q || r.Able == 0 || (r.X - p.X) * (r.X - p.X) + (r.Z - p.Y) * (r.Z - p.Y) > 120 * 120) continue;
-            for (var o = 0; o < r.Count; o++) if (_b[r.First + o].Able && Vector2.DistanceSquared(new Vector2(r.PostX[o], r.PostZ[o]), p) < apart) return true;
-        }
-        return false;
-    }
-
-    /// <summary>The way a squad digging in faces (v0.1.1, item 17: "face the enemy / the way the squad faces"): towards the bugs it sees; else the way it faces, unless that is back
-    /// towards where it would fall back to (the ship, or away from the bugs it knows of: a squad walked back home faced home), then away from there.</summary>
-    private float DigFront(Squad q)
-    {
-        if (q.SeenN > 0) return q.Arc; var face = float.IsNaN(q.Face) ? q.Arc : q.Face; var away = new Vector2(q.X - q.FleeX, q.Z - q.FleeZ);
-        if ((q.FleeX == 0 && q.FleeZ == 0) || away.LengthSquared() < 1) return face;
-        return Vector2.Dot(away, new Vector2(MathF.Sin(face), MathF.Cos(face))) >= 0 ? face : MathF.Atan2(away.X, away.Y);
-    }
-
-    /// <summary>The end of the row at pit j (its far end when far): if another of our trench lines (dug or still an outline; another squad's foxholes too) comes within digIn.joinNear
-    /// of it, a joining piece is laid from that end to the nearest point of it, a little into each, dug by the men of that pit after their pit (v0.1.1, item 17: "as trench pieces do").</summary>
-    private void JoinNeighbour(Squad q, int g, int j, bool far)
-    {
-        var reach = _d.DigIn.JoinNear; if (reach <= 0 || Hole(g, j) is not { } h) return; var free = -1; for (var k = 0; k < FoxMost && free < 0; k++) if (_foxN[g * FoxMost + k] < 0) free = k; if (free < 0) return;
-        var end = far ? LinePoint(h, h.Long, 0) : LinePoint(h, 0, 0); var best = reach; var to = Vector2.Zero; var found = false;
-        foreach (var s in _w!.Buildings)
-        {
-            if (s.Side != Side.Humans || s.Ruin || s.Fox == g || s.Long <= 0 || KindOf(s).Does != Purpose.Trench) continue; var p = LinePoint(s, Metre(s, end.X, end.Y), 0); var d = Vector2.Distance(p, end);
-            if (d < best) { best = d; to = p; found = true; }
-        }
-        if (!found || best < 0.5f) return; // none near, or they touch already
-        var dir = Vector2.Normalize(to - end); var a = end - dir * 0.3f; var e = to + dir * 0.3f; var kind = TrenchKind();
-        if (!CanBuild(new Told(OrderKind.Build, -1, a.X, a.Y, e.X, e.Y, What: kind)).Can) return;
-        var c = (a + e) / 2; var s2 = Place(kind, c.X, c.Y, MathF.Atan2(dir.X, dir.Y), 0); if (s2 is null) return; s2.Long = Vector2.Distance(a, e); s2.Fox = g; s2.Why = ""; s2.Asked = false; Pieces(s2);
-        var at = g * FoxMost + free; _foxN[at] = s2.Number; _foxS[at] = s2.Slot; Array.Copy(_foxMen, (g * FoxMost + j) * FoxMen, _foxMen, at * FoxMen, FoxMen); // the end pit's men dig it
-    }
-
-    private bool HolesDone(int g) { var any = false; for (var j = 0; j < FoxMost; j++) { if (_foxN[g * FoxMost + j] < 0) continue; if (Hole(g, j) is not { } h) continue; if (h.Built < 1) return false; any = true; } return any; }
-
-    /// <summary>The squad stayed and everything is dug: a whole row of pits (end to end, no gap) becomes one finished trench line along it (its ground is dug already: no more digging) and
-    /// the pits go; a row with a gap keeps its pits. Either way they and the joining pieces are plain trenches from now on, and the squad has no foxholes left to look after.</summary>
-    private void Join(int g)
-    {
-        var di = _d.DigIn; var len = MathF.Max(1, di.Foxhole); Structure? first = null; var n = 0; Vector2 sum = default;
-        for (var j = 0; j < FoxMost; j++) if (Hole(g, j) is { } h && IsPit(h)) { first ??= h; sum += new Vector2(h.X, h.Z); n++; }
-        if (first is not null && n >= 2)
-        {
-            var axis = Along(first); var c = sum / n; float lo = float.MaxValue, hi = float.MinValue; var whole = true;
-            for (var j = 0; j < FoxMost; j++) if (Hole(g, j) is { } h && IsPit(h)) { var t = Vector2.Dot(new Vector2(h.X, h.Z) - c, axis); lo = MathF.Min(lo, t); hi = MathF.Max(hi, t); }
-            whole = hi - lo <= (n - 1) * len + 0.05f; // pits a pit apart: no gap
-            for (var j = 0; j < FoxMost; j++) if (Hole(g, j) is { } h && IsPit(h)) { var o = new Vector2(h.X, h.Z) - c; var side = o.X * axis.Y - o.Y * axis.X; if (MathF.Abs(side) > 0.3f || MathF.Abs(MathF.Sin(h.Yaw - first.Yaw)) > 0.02f) whole = false; } // v0.1.1b: pits dug on from two ends, or a row beside a line, are no one row
-            var a = c + axis * (lo - len / 2); var e = c + axis * (hi + len / 2); var full = Vector2.Distance(a, e);
-            if (whole && full <= _d.Builders.Longest && Place(TrenchKind(), (a.X + e.X) / 2, (a.Y + e.Y) / 2, MathF.Atan2(axis.X, axis.Y), 0) is { } s)
-            {
-                s.Long = full; s.Why = ""; s.Asked = false; Pieces(s); s.Built = 1; Lay(s); s.Version++; // dug already: laid at once
-                for (var j = 0; j < FoxMost; j++) if (Hole(g, j) is { } h && IsPit(h)) { Wreck(h, quiet: true); _foxN[g * FoxMost + j] = _foxS[g * FoxMost + j] = -1; }
-            }
-        }
-        for (var j = 0; j < FoxMost; j++) { var at = g * FoxMost + j; if (Hole(g, j) is { } h) h.Fox = -1; _foxN[at] = _foxS[at] = -1; _foxMen.AsSpan(at * FoxMen, FoxMen).Fill(-1); }
-        _foxDone[g] = -1; _w!.CoverVersion++;
-    }
-
-    /// <summary>The squad left (or is gone): unfinished pits and joining pieces are dropped; finished ones stay as plain trenches. It digs nothing more here.</summary>
+    /// <summary>The squad left (or is gone): what is laid of each unfinished piece stays as finished trench (its ground is cut already, so it is not cut again); the rest goes.
+    /// Finished pieces stay as plain trench. It digs nothing more here.</summary>
     private void Forget(int g)
     {
-        for (var j = 0; j < FoxMost; j++) { var at = g * FoxMost + j; if (Hole(g, j) is { } h) { if (h.Built < 1) Wreck(h, quiet: true); else h.Fox = -1; } _foxN[at] = _foxS[at] = -1; _foxMen.AsSpan(at * FoxMen, FoxMen).Fill(-1); }
-        _foxDone[g] = -1; _w!.CoverVersion++;
+        if ((uint)g >= (uint)_digState.Length) return; var any = false;
+        for (var j = 0; j < FoxMost; j++) { var at = g * FoxMost + j; if (Hole(g, j) is { } h) { any = true; if (h.Built < 1) KeepLaid(h); else h.Fox = -1; } _foxN[at] = _foxS[at] = -1; }
+        _foxPiece.AsSpan(g * _foxSize, _foxSize).Fill(-1); _digState[g] = 0; var q = _squads[g]; if (q.Trade == Trade.Engineers && q.Hand == 2) q.Hand = 1; if (any) _w!.CoverVersion++;
+    }
+
+    /// <summary>An unfinished dug-in piece is given up: each run of laid ground becomes its own finished trench line (laid already: the ground isn't cut twice); the piece goes quietly.</summary>
+    private void KeepLaid(Structure h)
+    {
+        var kind = h.Kind; var n = StretchCount(h); var from = -1f; var to = -1f; var yaw = h.Yaw;
+        for (var k = 0; k <= n; k++)
+        {
+            float lo = 0, hi = 0; var have = k < n && LaidSpan(h, k, out lo, out hi);
+            if (have && from >= 0 && lo <= to + 0.05f) { to = hi; continue; } // goes on from the run before
+            if (from >= 0 && to - from >= 0.8f) { var a = LinePoint(h, from, 0); var b = LinePoint(h, to, 0); var c = (a + b) / 2; if (Place(kind, c.X, c.Y, yaw, 0) is { } s) { s.Long = to - from; s.Why = ""; s.Asked = false; Laid(s); } }
+            from = have ? lo : -1; to = have ? hi : -1;
+        }
+        Wreck(h, quiet: true);
+    }
+
+    /// <summary>A line whose ground is cut already: finished, every stretch counted laid, without cutting it again.</summary>
+    private void Laid(Structure s)
+    {
+        Pieces(s); var n = StretchCount(s); for (var k = 0; k < n; k++) { var (a, b) = StretchSpan(s, k); s.Got![k] = s.Put![k] = b - a; s.Dug |= 1UL << k; } s.Laid = s.Long; s.Built = 1; s.Version++; s.Fox = -1; s.FoxMan = -1;
     }
 }

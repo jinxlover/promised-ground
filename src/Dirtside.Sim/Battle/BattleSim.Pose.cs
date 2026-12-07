@@ -6,6 +6,7 @@ namespace Dirtside.Sim.Battle;
 // lower (selfCare.crouch, selfCare.prone: how hard he is pressed); he never pops back up by himself. In cover (a trench, a bank, a bunker) the cover decides, as before.
 // Poses change how well a man aims and how hard he is to hit: tactics.json poses.aim (spread times) and poses.hide (the share of ranged hits that still land: shots, spit, fragments).
 // The hit rolls in Men.cs (Shot) and Fight.cs (Round, the spray, a blast's splinters) ask PoseAim and PoseHide. Called from many threads: they only read.
+// v0.1.2 (entrench W2): a squad given a stance (crouch, lie down) keeps it on arrival instead of picking from the mix; how men walk there: BattleSim.Hooks.Entrench.cs.
 public sealed partial class BattleSim
 {
     /// <summary>Out of cover, where his kept pose counts: in the open (Where 0), not in a trench, a building, a truck or lying down.</summary>
@@ -40,7 +41,7 @@ public sealed partial class BattleSim
     /// <summary>Picks his pose on reaching his place after an order (once for each order: PoseAt keeps the order's tick). Writes only him.</summary>
     private void PickPose(ref Body b, Squad q)
     {
-        b.PoseAt = q.Since; if (OwnPose(b) is { } own) { b.Pose = own; return; }
+        b.PoseAt = q.Since; if (q.Stance is 1 or 2) { b.Pose = q.Stance == 2 ? BodyPose.Prone : BodyPose.Crouch; return; } /* v0.1.2 (entrench W2): a squad set crouched or prone keeps that */ if (OwnPose(b) is { } own) { b.Pose = own; return; }
         var p = _d.Poses; var sc = _d.SelfCare; var pressed = b.Press > (sc?.Crouch ?? 0.2f) || q.Near + q.Crowd > 0; var mix = pressed ? p?.Pressed : p?.Calm; if (mix is null) { b.Pose = BodyPose.Stand; return; }
         float s = MathF.Max(0, mix.Stand), c = MathF.Max(0, mix.Crouch), r = MathF.Max(0, mix.Prone), all = s + c + r; if (all <= 0) { b.Pose = BodyPose.Stand; return; }
         var u = b.Dice.Unit() * all; b.Pose = u < s ? BodyPose.Stand : u < s + c ? BodyPose.Crouch : BodyPose.Prone;
