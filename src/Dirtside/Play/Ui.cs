@@ -118,6 +118,8 @@ public sealed class Ui(UiPass pass) : IUi
     }
     private float Rest => _same ? MathF.Max(40, _left + _wide - _right - 7) : _wide;
     public void SameLine() => _same = true;
+    /// <summary>v0.1.2 (app): the top of the row placed last in the open panel (the Records panel puts its graphs beside it).</summary>
+    public float RowTop => _rowTop;
     public void Space(float points = 8) { _next += points; _same = false; }
 
     private string Name(string text) { var key = _pid + "/" + text; var n = _names[key] = _names.GetValueOrDefault(key) + 1; return n == 1 ? key : key + "#" + n; }

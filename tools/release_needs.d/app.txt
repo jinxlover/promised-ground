@@ -1,0 +1,11 @@
+# v0.1.2 app (wave 3): the field book's bug cards (tools/blender/cards/v012_app.py; on the icon sheet as card.bug.<name> once make_icons.py runs).
+assets/ui/cards/bug.hurrier.png
+assets/ui/cards/bug.shoveller.png
+assets/ui/cards/bug.bier.png
+assets/ui/cards/bug.beadle.png
+assets/ui/cards/bug.censer.png
+assets/ui/cards/bug.porter.png
+assets/ui/cards/bug.taper.png
+assets/ui/cards/bug.mason.png
+assets/ui/cards/bug.biter.png
+assets/ui/cards/bug.guard.png

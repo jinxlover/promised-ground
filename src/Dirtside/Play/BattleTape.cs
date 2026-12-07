@@ -50,15 +50,31 @@ public sealed class BattleTape : IDoor
 
     public bool Pass(long tick, in Order o)
     {
-        if (Shut("an order")) return false; Note(tick, "order", $"{o.Kind} {o.Group} {N(o.X)} {N(o.Z)} {N(o.ToX)} {N(o.ToZ)} {o.What}{(o.Shape != Formation.Line || o.Then ? $" {o.Shape} {(o.Then ? 1 : 0)}" : "")}"); if (o.Kind >= OrderKind.Build) { GameLog.Say(Area.Orders, FormattableString.Invariant($"War order: {o.Kind} {o.What}, for {o.Group}, at {o.X:0.0}, {o.Z:0.0}")); return true; } var area = o.Kind is OrderKind.Fire or OrderKind.Smoke or OrderKind.Cease ? Area.Artillery : Area.Orders; var bugs = o.Group >= _sim.FirstHousehold;
+        if (Shut("an order")) return false; Note(tick, "order", $"{o.Kind} {o.Group} {N(o.X)} {N(o.Z)} {N(o.ToX)} {N(o.ToZ)} {o.What}{(o.Shape != Formation.Line || o.Then ? $" {o.Shape} {(o.Then ? 1 : 0)}" : "")}"); if (o.Kind >= OrderKind.Build) { Flush(); GameLog.Say(Area.Orders, FormattableString.Invariant($"War order: {o.Kind} {o.What}, for {o.Group}, at {o.X:0.0}, {o.Z:0.0}")); return true; } var area = o.Kind is OrderKind.Fire or OrderKind.Smoke or OrderKind.Cease ? Area.Artillery : Area.Orders; var bugs = o.Group >= _sim.FirstHousehold;
         var why = ""; if (o.Kind is OrderKind.Fire or OrderKind.Smoke && !bugs) { var g = _sim.Guess(o); if (!g.Can) why = g.Why; else if (GameLog.On(Area.Artillery)) GameLog.Say(Area.Artillery, FormattableString.Invariant($"Fire order: first salvo in {g.Seconds:0.0} s, spread {g.Spread:0} m, {g.Shells} shells of {g.Left}, {g.Enemies} bugs and {g.Ours} of ours inside, {(g.Seen ? "seen" : "nobody sees it")}")); }
         else if (bugs && !_sim.On(CheatKind.CommandBugs)) why = "the bugs aren't yours"; else if (bugs && o.Kind is OrderKind.Fire or OrderKind.Smoke or OrderKind.Cease) why = "bugs have no guns"; else if (!bugs && _sim.DoingOf(o.Group) == "Lost") why = "nobody of them is left";
-        GameLog.Say(area, FormattableString.Invariant($"Order: {Name(o.Group)}, {o.Kind}, at {o.X:0.0}, {o.Z:0.0}{(o.Kind is OrderKind.Fire or OrderKind.Smoke ? FormattableString.Invariant($" to {o.ToX:0.0}, {o.ToZ:0.0}, {(FireSize)o.What}") : "")}{(why == "" ? "" : ". REFUSED: " + why)}")); return true;
+        Told(tick, o, area, why); return true;
+    }
+
+    // v0.1.2 (app; 3-hour run issue 18): one line per order, not one per man: orders of one kind given in the same tick (a man alone each, or several squads at once)
+    // are one line, with how many groups and men; it is written when something else comes, and after the step.
+    private long _toldTick = -1; private OrderKind _toldKind; private Area _toldArea; private string _toldWhy = "", _toldFirst = ""; private float _toldX, _toldZ, _toldToX, _toldToZ; private int _toldWhat, _toldGroups, _toldMen;
+    private void Told(long tick, in Order o, Area area, string why)
+    {
+        var men = o.Group < _sim.FirstHousehold ? _sim.AbleOf(o.Group) : 0;
+        if (_toldGroups > 0 && tick == _toldTick && o.Kind == _toldKind && why == _toldWhy && o.Kind is not (OrderKind.Fire or OrderKind.Smoke)) { _toldGroups++; _toldMen += men; return; }
+        Flush(); _toldTick = tick; _toldKind = o.Kind; _toldArea = area; _toldWhy = why; _toldFirst = Name(o.Group); _toldX = o.X; _toldZ = o.Z; _toldToX = o.ToX; _toldToZ = o.ToZ; _toldWhat = o.What; _toldGroups = 1; _toldMen = men;
+    }
+    /// <summary>The order line waiting to be written, if any.</summary>
+    public void Flush()
+    {
+        if (_toldGroups == 0) return; var who = _toldGroups == 1 ? _toldFirst : string.Create(CultureInfo.InvariantCulture, $"{_toldGroups} groups ({_toldFirst} first)"); var fire = _toldKind is OrderKind.Fire or OrderKind.Smoke;
+        GameLog.Say(_toldArea, FormattableString.Invariant($"Order: {who}, {_toldKind}, {_toldMen} men, at {_toldX:0.0}, {_toldZ:0.0}{(fire ? FormattableString.Invariant($" to {_toldToX:0.0}, {_toldToZ:0.0}, {(FireSize)_toldWhat}") : "")}{(_toldWhy == "" ? "" : ". REFUSED: " + _toldWhy)}")); _toldGroups = 0;
     }
 
     public bool Pass(long tick, in Cheat c)
     {
-        if (Shut("a cheat")) return false; Note(tick, "cheat", $"{c.Kind} {c.What} {c.Many} {N(c.X)} {N(c.Z)} {N(c.Size)}"); GameLog.Say(Area.Rules, c.Kind < CheatKind.AllOff ? $"Cheat: {BattleSim.Spaced(c.Kind.ToString())} {(c.What != 0 ? "on" : "off")}" : FormattableString.Invariant($"Cheat: {BattleSim.Spaced(c.Kind.ToString())}{(c.Kind == CheatKind.Put && (uint)c.What < (uint)_sim.Puttable.Count ? $" {c.Many} {_sim.Puttable[c.What].Name}" : c.Kind == CheatKind.Bring ? " " + Name(c.What) : "")} at {c.X:0.0}, {c.Z:0.0}, size {c.Size:0.##}")); return true;
+        if (Shut("a cheat")) return false; Flush(); Note(tick, "cheat", $"{c.Kind} {c.What} {c.Many} {N(c.X)} {N(c.Z)} {N(c.Size)}"); GameLog.Say(Area.Rules, c.Kind < CheatKind.AllOff ? $"Cheat: {BattleSim.Spaced(c.Kind.ToString())} {(c.What != 0 ? "on" : "off")}" : FormattableString.Invariant($"Cheat: {BattleSim.Spaced(c.Kind.ToString())}{(c.Kind == CheatKind.Put && (uint)c.What < (uint)_sim.Puttable.Count ? $" {c.Many} {_sim.Puttable[c.What].Name}" : c.Kind == CheatKind.Bring ? " " + Name(c.What) : "")} at {c.X:0.0}, {c.Z:0.0}, size {c.Size:0.##}")); return true;
     }
 
     public bool Pass(long tick, BattleData d)
@@ -94,7 +110,7 @@ public sealed class BattleTape : IDoor
     }
 
     /// <summary>Right after a step, before anything comes in: now and then the battle's number.</summary>
-    public void Stepped() { if (_sim.Tick % CheckEvery == 0) Check(); }
+    public void Stepped() { Flush(); if (_sim.Tick % CheckEvery == 0) Check(); }
     public ulong Check() { var h = _sim.Hash(); if (_events.Count == 0 || _events[^1].What != "check" || _events[^1].Tick != _sim.Tick) Note(_sim.Tick, "check", h.ToString("X16", CultureInfo.InvariantCulture)); return h; }
 
     /// <summary>The whole recording as it is kept.</summary>

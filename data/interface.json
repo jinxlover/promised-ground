@@ -1,5 +1,28 @@
 {
   "_": "How the interface looks and answers: times in seconds, sizes in points (pixels at scale 1), colours linear [r, g, b, a]. Read once by src/Dirtside/Play/InterfaceData.cs; a missing file or key keeps the defaults written there.",
+  "app": {"_": "v0.1.2 (app): frameBudgetMs: how long one frame may spend on the rules before it draws (fast time then runs slower instead of stuttering); realSpeedBelow: the top bar says the real speed when it is below this share of the speed chosen; fieldBookName: the field book page's name on the menu ([LINE SLOT]: the owner names it); fieldBook: the words on its cards by body kind or vehicle (name, what it does)",
+    "frameBudgetMs": 28, "realSpeedBelow": 0.9, "fieldBookName": "[LINE SLOT]",
+    "fieldBook": {
+      "bug_hurrier": {"name": "Blade bug", "does": "Fast. Cuts up close."},
+      "bug_shoveller": {"name": "Shield bug", "does": "Shield in front. Charges."},
+      "bug_bier": {"name": "Tunnel bug", "does": "Burrows, comes up far away. Charges."},
+      "bug_beadle": {"name": "Psybug", "does": "Carries the Hive's orders."},
+      "bug_censer": {"name": "Glue bug", "does": "Spits glue."},
+      "bug_porter": {"name": "Basket bug", "does": "Carries the dead."},
+      "bug_taper": {"name": "Flame bug", "does": "Throws fire."},
+      "bug_mason": {"name": "Builder bug", "does": "Raises bug buildings."},
+      "bug_biter": {"name": "Chewer bug", "does": "Cuts wire."},
+      "bug_guard": {"name": "Hive guard", "does": "Guards the Hive's heart."},
+      "gun_truck": {"name": "", "does": "A machine gun on wheels."},
+      "ox": {"name": "", "does": "Battle tank."},
+      "gun_tank": {"name": "", "does": "Howitzer on tracks."}
+    }
+  },
+  "_palettes": "v0.1.2 (app): the interface's colours for good, careful and bad (bars, labels, lines, prices you can't pay, a building in hand), as a set the player picks on the Graphics page (Colours: Usual / Red-green safe). Linear rgba. Only the interface: the planet keeps its look",
+  "palettes": {
+    "usual": {"good": [0.42, 0.66, 0.26, 1], "warn": [0.95, 0.52, 0.07, 1], "bad": [0.95, 0.12, 0.06, 1], "theirs": [0.55, 0.75, 0.25, 1], "short": [0.95, 0.18, 0.12, 1], "ghostGood": [0.35, 0.8, 0.45, 0.45], "ghostRefused": [0.9, 0.25, 0.2, 0.45]},
+    "redGreen": {"good": [0.22, 0.52, 0.95, 1], "warn": [0.97, 0.84, 0.18, 1], "bad": [0.92, 0.36, 0.02, 1], "theirs": [0.85, 0.55, 0.92, 1], "short": [0.95, 0.42, 0.04, 1], "ghostGood": [0.25, 0.55, 0.98, 0.45], "ghostRefused": [0.95, 0.42, 0.03, 0.45]}
+  },
   "jobs": {"_": "v0.1.2 (C0): the job label over a man under the mouse (rts-ui W4), by what he is doing; {good} and {building} are filled from what it is about", "none": "", "idle": "Idle", "walking": "Walking", "running": "Running", "fighting": "Fighting", "crew": "Crew: {building}", "carrying": "Hauling {good}", "digging": "Digging", "building": "Building", "mending": "Mending", "fetchingCrate": "Fetching a crate", "carryingCrate": "Carrying a crate", "runner": "Fetching ammo", "rescuing": "Rescuing", "treating": "Treating", "entrenching": "Digging in", "boarding": "Boarding", "riding": "Riding", "driving": "Driving", "towing": "Towing", "dragging": "Dragging a gun", "clearing": "Clearing", "holdingWindow": "At a window", "coveringLeft": "Covering left", "coveringRight": "Covering right", "watchingRear": "Watching the rear", "reloading": "Reloading", "pullingBack": "Pulling back", "fellBack": "Fell back", "takingFromDead": "Taking from the dead", "goingHome": "Going home", "waiting": "Waiting", "stuck": "Stuck"},
   "hover": { "_": "Tips and labels under the mouse. nearLabel: metres from the mouse at which a building's label shows", "delay": 0.4, "linger": 0.15, "reshow": 0.5, "nearLabel": 40 },
   "strip": { "_": "The strip of cards along the bottom. revealPoints: the mouse this near the edge shows it; hideAfter: seconds; arrowRepeat: seconds between steps while an arrow key is held", "revealPoints": 24, "hideAfter": 0.6, "slideSeconds": 0.12, "cellWide": 72, "cellHigh": 34, "arrowRepeat": 0.12 },

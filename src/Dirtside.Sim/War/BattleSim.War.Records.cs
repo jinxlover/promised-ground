@@ -14,7 +14,7 @@ public sealed class WarRecords
     /// <summary>The whole war in this many steps; when they are full, each two become one, so a step is 1, 2, 4 ... minutes.</summary>
     public const int Whole = 120;
     /// <summary>The lines: each good (made, used), then people (sent, lost), bugs (killed, none), buildings (built, lost).</summary>
-    public const int Series = WarState.Goods + 4, People = WarState.Goods, Bugs = WarState.Goods + 1, Buildings = WarState.Goods + 2, Shells = WarState.Goods + 3;
+    public const int Goods = WarState.Goods, Series = WarState.Goods + 4, People = WarState.Goods, Bugs = WarState.Goods + 1, Buildings = WarState.Goods + 2, Shells = WarState.Goods + 3;
     /// <summary>How many ticks a minute is.</summary>
     public const int Minute = 60 * ISimView.TicksPerSecond;
 
