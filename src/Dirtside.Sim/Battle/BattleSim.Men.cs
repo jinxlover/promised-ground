@@ -47,8 +47,8 @@ public sealed partial class BattleSim
         var hold = there || !forced && !cared && (t.Duty == Duty.Hold && away < 60 && (has || b.Reload > 0) || t.Duty == Duty.Go && has && Distance(ref b, b.Target) < 45); // forced: no stopping to shoot; out of danger first
         if (!hold)
         {
-            b.Up = false; var low = b.Press > p.Pinned && !b.InTrench && !forced; /* forced: they run, never crawl */ var run = _d.Kinds[b.Kind].Run * b.Pace * (b.Hp < 60 ? 0.75f : 1) * (low ? 0.3f : 1); var fast = t.Duty is Duty.Fast or Duty.Back || q.Near > 0 || away > 25 || forced || cared; GoTo(i, ref b, tx, tz, tn, fast ? run : _d.Kinds[b.Kind].Walk * b.Pace, 0.7f);
-            if (b.Reload > 0) { b.Reload -= Dt * 0.5f; if (b.Reload <= 0) Loaded(ref b); } Do(ref b, b.Climb > 0 ? Act.Emerge : low ? Act.Crawl : fast ? Act.Run : Act.Walk); return;
+            b.Up = false; var low = b.Press > p.Pinned && !b.InTrench && !forced; /* forced: they run, never crawl */ var style = MoveStyle(i, ref b, q, forced, cared); if (style is 1 or 2) low = false; /* v0.1.2 (entrench W2): the squad's stance, else upright at a run (BattleSim.Hooks.Entrench.cs) */ var run = _d.Kinds[b.Kind].Run * b.Pace * (b.Hp < 60 ? 0.75f : 1) * (low ? 0.3f : 1); var fast = style != 0 || t.Duty is Duty.Fast or Duty.Back || q.Near > 0 || away > 25 || forced || cared; GoTo(i, ref b, tx, tz, tn, fast ? run : _d.Kinds[b.Kind].Walk * b.Pace, 0.7f);
+            if (b.Reload > 0) { b.Reload -= Dt * 0.5f; if (b.Reload <= 0) Loaded(ref b); } Do(ref b, b.Climb > 0 ? Act.Emerge : low || style == 2 ? Act.Crawl : style == 1 ? Act.Walk : fast ? Act.Run : Act.Walk); return;
         }
         Move(i, ref b, 0, 0, false); if (b.Climb > 0) b.Climb -= Dt;
         if (duck) { b.Up = false; b.Burst = 0; Do(ref b, Act.TakeCover); return; } // in a trench with a blast coming: heads down (self-care)

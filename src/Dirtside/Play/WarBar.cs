@@ -108,7 +108,9 @@ public sealed class WarBar : IPlayPart
     }
     private void Drop(PlayContext c) { c.Planning = -1; EndLine(); EndAim(); Places.GhostHand.Clear(); }
     private void EndAim() { _rightAt = null; _aimAt = null; _aiming = false; }
-    private void EndLine() { _from = null; _before = null; _fromJoint = false; _endSnap = SnapTo.None; }
+    private void EndLine() { _from = null; _before = null; _fromJoint = false; _endSnap = SnapTo.None; _pieces = 0; }
+    /// <summary>v0.1.2 (entrench W2, the Engineers bug): pieces of the line being drawn already given; the next ones wait their turn after them (Order.Then).</summary>
+    private int _pieces;
 
     /// <summary>A building in hand: the ghost follows the mouse until a left click puts it down.</summary>
     private void Place(PlayContext c, PlayInput input)
@@ -188,7 +190,7 @@ public sealed class WarBar : IPlayPart
     {
         var line = k.Does.IsLine(); var g = _war!.CanBuild(o); _guess = g; if (!g.Can) { Say(g.Why); if (g.Outside) _edge.Flash(InterfaceData.Now.Influence.Flash); if (!line) _from = null; return false; }
         // Build 5 (the owner): no refusal for want of goods: it is ordered and waits for them, like Factorio's blueprints.
-        c.Battle.Give(o with { Group = Diggers(c, k) }); c.Deeds.Did("place " + k.Name); if (!g.CanPay) Say(WaitingFor(k.Cost)); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
+        c.Battle.Give(o with { Group = Diggers(c, k), Then = line ? _pieces++ > 0 : more }); /* v0.1.2: Shift+click (and a line's next pieces) go after what the team does, first to last */ c.Deeds.Did("place " + k.Name); if (!g.CanPay) Say(WaitingFor(k.Cost)); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
     }
 
     /// <summary>v0.1.1 (A3 note 29): "Waiting for iron", or "Waiting for iron and copper", for the goods of a price we don't hold enough of now ("Waiting for goods" when the store counts it as held).</summary>

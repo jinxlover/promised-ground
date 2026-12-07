@@ -69,20 +69,7 @@ public class B5BuildersTests
         }
     }
 
-    /// <summary>Item 33: a squad stopped in the open scrapes foxholes, digs them, and digIn.joinAfter after they are dug they become one trench line along the row (v0.1.1: laid at once,
-    /// its ground dug already); the foxholes go.</summary>
-    [Fact]
-    public void ASquadInTheOpenDigsFoxholesThatJoin()
-    {
-        using var s = BattleSim.NewWar(9, Small, With(("war.start.engineers", 0), ("war.start.workers", 0), ("war.builders.kit", 0), ("war.digIn.after", 2), ("war.digIn.deepen", 6), ("war.digIn.joinAfter", 4)));
-        var q = Squads(s).First(x => x.Able > 5 && x.Trade == Trade.Soldiers); var home = Open(s, 70); s.Give(new Order(OrderKind.Move, q.I, home.X, home.Y));
-        for (var i = 0; i < 20 * 90 && q.Order.ToString() != "Hold"; i++) s.Step(); Assert.Equal("Hold", q.Order.ToString());
-        var w = War(s); var len = s.Data.DigIn.Foxhole + 0.01f; int Holes() => w.Buildings.Count(x => x.Fox == q.I && !x.Ruin && x.Long <= len);
-        var most = 0; for (var i = 0; i < 20 * 10; i++) { s.Step(); most = Math.Max(most, Holes()); } Assert.True(most >= 2, $"{most} foxholes laid");
-        bool Joined(Structure x) => x.Fox < 0 && !x.Ruin && x.Long > len && x.Built >= 1 && Vector2.Distance(new(x.X, x.Z), new(q.X, q.Z)) < 30;
-        Structure? join = null; for (var i = 0; i < 20 * 120 && join is null; i++) { s.Step(); join = w.Buildings.FirstOrDefault(Joined); }
-        Assert.NotNull(join); Assert.Equal(0, Holes()); Assert.True(join.Long >= most * s.Data.DigIn.Foxhole - 0.05f, $"the trench is {join.Long:0.0} m for {most} foxholes");
-    }
+    // v0.1.2 (entrench W2): ASquadInTheOpenDigsFoxholesThatJoin is gone with digging by itself; V012TrenchTests checks Entrench (one trench, told).
 
     /// <summary>C3: IsDug follows the pieces dug, in any order (a line dug from its far stretch first); IsFlooded is false where nothing is dug or the trench is dry.</summary>
     [Fact]

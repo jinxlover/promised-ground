@@ -137,3 +137,5 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 **Names for the tutorial added in v0.1.1:** `build.crate`, `make.worker`, `squads.strip` (held up by `HoldStrip`), `formation.auto`, `map.hive`. Every name the tutorial points at is checked by `B5TutorialTests` and `V011CardTests`.
 
 **The icon rule:** everything the player can make, build, fit or hold, every good and every command panel button has an icon or picture on the sheet (`assets/ui/icons/atlas.png` + `.json`, made by `tools/icons/make_icons.py`, which stops and lists anything missing; `--check` checks only).
+
+**v0.1.2 entrench (W2).** `war.json` `digIn`: `foxhole` 2, `most`, `joinNear`, `step`, `manMetre` 38, `ringSide` 5, `joinTurn` 30; `perFoxhole`, `deepen`, `joinAfter`, `after` removed. `tactics.json` `poses.pace` (stand 1, crouch 0.45, prone 0.18: a share of a run). `IWar.CanEntrench` filled by `BattleSim`. `OrderKind.Entrench` and `Stance` are squad orders (not war orders); a Build or Mend for a team with `Then` waits in its order queue (`Order.What` there is the outline's Number).

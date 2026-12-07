@@ -66,6 +66,17 @@ public sealed partial class BattleSim
         if (o.Kind == OrderKind.Follow && (uint)o.What < (uint)Infantry && _squads[o.What].Band == head.I) return; // not after itself
         if (o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol && !(o.What == 2 && _w is not null && EnterTarget(o.X, o.Z, out _, out _)) && !Pending(head.I)) LayPend(head, o);
         for (var k = 0; k < Infantry; k++) if (_squads[k].Band == head.I) GiveSquad(_squads[k], o with { Group = k });
+        if (o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol && !o.Then && o.What != 2) BandFrame(head, o); // v0.1.2 (entrench W2): each member keeps its part of the band's shape
+    }
+
+    /// <summary>v0.1.2 (entrench W2, B6 3): the band's one shape (as <see cref="LayBand"/> lays it) is each member's frame, each from its own first place, so Entrench digs one trench
+    /// for the band, each squad its part.</summary>
+    private void BandFrame(Squad head, in Told o)
+    {
+        var edge = _g.Half - 6; var (_, x, z) = Target(head, o, Math.Clamp(o.X, -edge, edge), Math.Clamp(o.Z, -edge, edge)); if (o.What == 1 && o.Shape != Formation.Ring) { x = Math.Clamp((o.X + o.ToX) / 2, -edge, edge); z = Math.Clamp((o.Z + o.ToZ) / 2, -edge, edge); }
+        float mx = 0, mz = 0; var squads = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I || Standing(m) == 0) continue; mx += m.X; mz += m.Z; squads++; } if (squads == 0) return;
+        var f = FrameOf(head, mx / squads, mz / squads, x, z, o, BandAble(head)); var n = 0;
+        for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I) continue; KeepFrame(m, f, n); n += Standing(m); }
     }
 
     /// <summary>Whether any man of the band was sent a place this tick (the player's ghosts, OrderKind.Post).</summary>
@@ -114,7 +125,7 @@ public sealed partial class BattleSim
         x /= Math.Max(1, squads); z /= Math.Max(1, squads); var going = men > 0 && h.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = x, tz = z; if (going) { tx = h.PostX[0]; tz = h.PostZ[0]; if (h.Player && h.Anchor < 0) { tx = h.GoX; tz = h.GoZ; } }
         var (l, toNext, kit, sleep) = MenOf(xp, level, able, kits, asleep);
         return new GroupInfo(h.I, Side.Humans, h.Trade == Trade.Engineers ? GroupKind.Engineers : GroupKind.Squad, x, z, tx, tz, men, full, men == 0 ? 0 : ammo / men, men == 0 ? 0 : nerve / men, h.Player && h.Aide == 0, Doing(h, men),
-            _w is null ? 0 : Seasoned(h), officer, h.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(h), h.Suspended && h.HoldFire, h.QueueN, squads, l, toNext, kit, h.Aide, sleep) { Carrying = BandCarriesCrate(h.I) }; // v0.1.2 (crates W2): Unload lit
+            _w is null ? 0 : Seasoned(h), officer, h.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(h), h.Suspended && h.HoldFire, h.QueueN, squads, l, toNext, kit, h.Aide, sleep, Stance: h.Stance, HoldFire: h.HoldFire) { Carrying = BandCarriesCrate(h.I) }; // v0.1.2 (crates W2): Unload lit
     }
 
     /// <summary>One shape over every able man of the band (<see cref="Lay"/>'s places, counted across the members, lowest first), written into each member's posts.

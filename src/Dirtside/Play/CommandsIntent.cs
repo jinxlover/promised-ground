@@ -42,7 +42,7 @@ public sealed partial class Commands
         if (o.Man < 0 && Partial(o.Group)) { if (o.Kind == OrderKind.Post) return; if (ManOrder(o.Kind)) { GiveMen(c, o); return; } }
         c.Battle.Give(o); if (o.Kind != OrderKind.Post) LastOrder = o; if (o.Man < 0 && o.Kind is not (OrderKind.Post or OrderKind.HoldFire)) DropQueuesOf(o.Group); // v0.1.1 (owed-window): the whole squad's order takes its men told alone back (CommandsQueue.cs)
     }
-    private static bool ManOrder(OrderKind k) => k is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire;
+    private static bool ManOrder(OrderKind k) => k is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire or OrderKind.Entrench; // v0.1.2: a man picked alone digs a foxhole
 
     /// <summary>One order a man in hand of that group, each to his own spot (<see cref="ManSpot"/>).</summary>
     private void GiveMen(PlayContext c, in Order o)
@@ -178,7 +178,7 @@ public sealed partial class Commands
         switch (_rWant)
         {
             case Want.Mend when _workers: if (c.War is { WorkersGroup: >= 0 and var hands }) { Give(c, new Order(OrderKind.Mend, hands, p.X, p.Y, What: _rMend, Force: _force)); n++; } break;
-            case Want.Mend: for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Engineers or GroupKind.Plough && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Mend, _g[i].Number, p.X, p.Y, What: _rMend, Force: _force)); n++; } break;
+            case Want.Mend: for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Engineers or GroupKind.Plough && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Mend, _g[i].Number, p.X, p.Y, What: _rMend, Force: _force, Then: _then)); n++; } break; // v0.1.2 (the Engineers bug): Shift: after what they do, in order
             case Want.Repair: for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Engineers && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Repair, _g[i].Number, p.X, p.Y, What: _rBody, Force: _force)); n++; } break;
             case Want.Wrench:
                 if (c.War is not { } w || !w.Building(_rMend, out var dep)) break; var k = 0;

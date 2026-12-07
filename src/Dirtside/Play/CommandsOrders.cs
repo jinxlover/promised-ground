@@ -45,8 +45,73 @@ public sealed partial class Commands
                 var all = true; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) { if (!Partial(k)) { if (!_g[i].HoldsFire) all = false; continue; } for (var m = 0; m < _menN; m++) if (_menGroup[m] == k && !c.Battle.ManHoldsFire(_men[m])) all = false; } // some hold and some don't: on for all. Only a second press turns it off. Single men: their own (v0.1.1)
                 foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) Give(c, new Order(OrderKind.HoldFire, k, What: all ? 0 : 1)); Say(all ? "Hold fire: off" : $"Hold fire: on. {KeyMap.Shown(c.Map["holdfire"])} again: off"); break;
             }
+            case "entrench": if (!Entrench(c, then)) return; break; // v0.1.2 (entrench W2)
+            case "stance.stand" or "stance.crouch" or "stance.prone":
+            {
+                var what = deed == "stance.prone" ? 2 : deed == "stance.crouch" ? 1 : 0; var n = 0;
+                foreach (var k in _chosen) if (Find(k) is >= 0 and var i && Digger(_g[i])) { c.Battle.Give(new Order(OrderKind.Stance, k, What: what)); n++; }
+                if (n == 0) { Say("No soldiers selected"); return; } Say(what switch { 2 => "Lie down", 1 => "Crouch", _ => "Stand" }); break;
+            }
         }
         c.Deeds.Did("order " + deed);
+    }
+
+    // ---- v0.1.2 (entrench W2; the owner: "with a squad selected, E entrenches and doesn't turn the view"; board q22, q23)
+
+    /// <summary>Riflemen or Engineers of ours: they can be told to dig in or take a stance.</summary>
+    private static bool Digger(in GroupInfo g) => g.Side == Side.Humans && g.Kind is GroupKind.Squad or GroupKind.Engineers && g.Able > 0;
+
+    /// <summary>Men in hand who can dig in: then the Entrench key is theirs and never turns the view.</summary>
+    private bool DiggersInHand() { if (_truckN > 0 || _workers) return false; if (_menN > 0) return true; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && Digger(_g[i])) return true; return false; }
+
+    /// <summary>For the camera (PlayCamera.Quiet): the key that must not turn the view now (the Entrench key while men are in hand), or null.</summary>
+    private string? QuietKey() => _map is { } m && DiggersInHand() ? m["entrench"] : null;
+
+    /// <summary>The Entrench key (only with men in hand; with nothing in hand the view turns) and the stance keys.</summary>
+    private void DigDeeds(PlayContext c, PlayInput input, KeyMap m)
+    {
+        var key = m["entrench"]; if (input.Pressed.Contains(key) && DiggersInHand()) { input.Take(key); Do(c, "entrench", input.Shift); }
+        foreach (var deed in StanceDeeds) if (input.Pressed.Contains(m[deed]) && DiggersInHand()) { input.Take(m[deed]); Do(c, deed, false); }
+    }
+    private static readonly string[] StanceDeeds = ["stance.stand", "stance.crouch", "stance.prone"];
+    /// <summary>The panel's stance cells, by stance.</summary>
+    private static readonly string[] StanceCells = ["order.stand", "order.crouch", "order.prone"];
+
+    /// <summary>Every group in hand that can digs in (men picked out of a squad: a foxhole each); Shift: after what they do. The rules are asked first (IWar.CanEntrench); a group
+    /// that can't is skipped, and if none can the panel's reason is said. False: nothing was told.</summary>
+    private bool Entrench(PlayContext c, bool then)
+    {
+        if (c.War is not { } w) { Say("Only in a war"); return false; } var n = 0; string? why = null; _hand = Hand.Free;
+        foreach (var k in _chosen)
+        {
+            if (Find(k) is not (>= 0 and var i) || !Digger(_g[i])) continue; var one = new Order(OrderKind.Entrench, k, Then: then);
+            if (!then) { var ask = Partial(k) && FirstMan(k) is >= 0 and var man ? one with { Man = man } : one; var (can, said) = w.CanEntrench(ask); if (!can) { why ??= said; continue; } } // Shift: asked when its turn comes
+            _chase.Remove(k); _lent.Remove(k); Give(c, one); n++;
+        }
+        if (n == 0) { Say(string.IsNullOrEmpty(why) ? "No soldiers selected" : why); return false; }
+        Say(then ? "Entrench: next" : "Entrench"); return true;
+    }
+
+    private int FirstMan(int group) { for (var m = 0; m < _menN; m++) if (_menGroup[m] == group) return _men[m]; return -1; }
+
+    private float _digAskAt = -10; private string? _digWhy; private int _digAskSign;
+    /// <summary>The panel's Entrench cell: why it can't be pressed now (asked of the rules twice a second), or null.</summary>
+    private string? EntrenchWhy(PlayContext c)
+    {
+        if (c.War is not { } w) return "Only in a war"; var sign = _chosen.Count * 31 + _menN;
+        if (_now - _digAskAt < 0.5f && sign == _digAskSign) return _digWhy; _digAskAt = _now; _digAskSign = sign; _digWhy = "No soldiers selected";
+        foreach (var k in _chosen)
+        {
+            if (Find(k) is not (>= 0 and var i) || !Digger(_g[i])) continue; var one = new Order(OrderKind.Entrench, k); if (Partial(k) && FirstMan(k) is >= 0 and var man) one = one with { Man = man };
+            var (can, why) = w.CanEntrench(one); if (can) { _digWhy = null; break; } if (!string.IsNullOrEmpty(why)) _digWhy = why;
+        }
+        return _digWhy;
+    }
+
+    /// <summary>The stance every group in hand was set to (0 stand, the way they start; 1 crouch; 2 lie down), lit on the panel; -1: none in hand, or not all the same.</summary>
+    private int StanceNow()
+    {
+        var s = -1; for (var i = 0; i < _n; i++) { if (!_chosen.Contains(_g[i].Number) || !Digger(_g[i])) continue; if (s < 0) s = _g[i].Stance; else if (s != _g[i].Stance) return -1; } return s;
     }
 
     /// <summary>Z X C V or a button: the formation for the next order. The lit one again: Auto. Troops standing in the open change at once.</summary>
@@ -54,7 +119,7 @@ public sealed partial class Commands
     {
         if (!Loose(c)) return; _shape = shape == _shape ? null : shape; c.Deeds.Did("formation " + (_shape is { } f ? f.ToString().ToLowerInvariant() : "auto")); Say(_shape is { } s ? $"Formation: {s.ToString().ToLowerInvariant()}" : "Formation: Auto");
         if (_hand is Hand.Right or Hand.Armed) return; _planN = 0;
-        foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers && _g[i].Doing is "Holding" or "Firing" && _planN < _plan.Length) _plan[_planN++] = new Order(OrderKind.Move, k, _g[i].X, _g[i].Z, Shape: ShapeNow);
+        foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers && _g[i].Doing is "Holding" or "Firing" or "Digging in" && _planN < _plan.Length) _plan[_planN++] = new Order(OrderKind.Move, k, _g[i].X, _g[i].Z, Shape: ShapeNow);
         if (_planN > 0) { Ghosts(c); SendPlan(c, quiet: true); }
     }
 
@@ -223,7 +288,7 @@ public sealed partial class Commands
         foreach (var k in _chosen)
         {
             if (Find(k) is not (>= 0 and var i) || Guns(_g[i])) continue; ref var g = ref _g[i]; var from = new Vector2(g.ToX, g.ToZ); if (!_begun && Vector2.Distance(from, new(g.X, g.Z)) > 5 && Warned(from, g.Opens, known)) { ui.Ring(from, 3, Red, 3); red = true; }
-            if (g.Queued == 0) continue; var n = c.Battle.CopyQueue(k, _queue); for (var q = 0; q < n; q++) { var o = _queue[q]; var to = o.What == 1 ? new Vector2(o.X + o.ToX, o.Z + o.ToZ) / 2 : new Vector2(o.X, o.Z); if (o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol) { ui.Line(from, to, (o.Kind == OrderKind.Attack ? Orange : White) with { W = 0.5f }, 2); ui.Word(to, 2, Num(q + 2), White, 16); if (!_begun && Warned(to, g.Opens, known)) { ui.Ring(to, 3, Red, 3); red = true; } from = to; } }
+            if (g.Queued == 0) continue; var n = c.Battle.CopyQueue(k, _queue); for (var q = 0; q < n; q++) { var o = _queue[q]; var to = o.What == 1 && o.Kind != OrderKind.Build ? new Vector2(o.X + o.ToX, o.Z + o.ToZ) / 2 : new Vector2(o.X, o.Z); if (o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Build) { /* v0.1.2: an Engineers' job queued with Shift shows in its turn too */ ui.Line(from, to, (o.Kind == OrderKind.Attack ? Orange : White) with { W = 0.5f }, 2); ui.Word(to, 2, Num(q + 2), White, 16); if (!_begun && Warned(to, g.Opens, known)) { ui.Ring(to, 3, Red, 3); red = true; } from = to; } }
         }
         if (red && _at is { } here) ui.Word(here, 4, "Red: here they open fire by themselves", Red, 15);
         // Yellow: bugs walk up to a squad of ours; it is about to open fire.

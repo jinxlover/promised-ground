@@ -40,7 +40,7 @@ public class B5CrashTests(ITestOutputHelper log) : IDisposable
             BattleNumbers.Own(0, 0).Make(new Dictionary<string, float>
             {
                 ["war.start.iron"] = 4000, ["war.start.copper"] = 400, ["war.start.food"] = 400, ["war.start.engineers"] = 1, ["war.start.workers"] = 12, ["war.makes.plough.seconds"] = 1,
-                ["war.medics.heavyBleed"] = 5, ["tactics.people.back"] = 3, ["war.digIn.after"] = 2, ["war.digIn.deepen"] = 6, ["war.digIn.joinAfter"] = 4, ["war.builders.kit"] = 0,
+                ["war.medics.heavyBleed"] = 5, ["tactics.people.back"] = 3, ["war.builders.kit"] = 0,
                 ["hive.hive.tunnel.speed"] = 10, ["hive.hive.delay"] = 0, ["hive.hive.tunnel.underChance"] = 1, ["hive.hive.tunnel.heard"] = 0, ["hive.hive.tunnel.food"] = 0,
             }));
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -91,8 +91,8 @@ public class B5CrashTests(ITestOutputHelper log) : IDisposable
         var c = squads[2]; var hurtMen = Enumerable.Range(c.First, c.Count).Where(i => b[i].Able && b[i].Role == Role.Rifleman).Take(2).ToArray();
         foreach (var (i, heavy) in new[] { (hurtMen[0], true), (hurtMen[1], false) }) { ref var m = ref b[i]; m.Down = m.Stable = true; m.Heavy = heavy; m.Bleed = 0; m.Work = 0; m.Hp = 30; m.VX = m.VZ = 0; m.Target = -1; m.Act = Act.Wounded; m.ActTime = 0; }
 
-        // Dig in (item 33): squad 1 to open ground, where it holds and digs foxholes.
-        var digger = squads[1]; var home = Open(s, 120, 24); s.Give(new Order(OrderKind.Move, digger.I, home.X, home.Y));
+        // Dig in (v0.1.2, entrench W2: only when told): squad 1 to open ground, then Entrench (Shift: once there).
+        var digger = squads[1]; var home = Open(s, 120, 24); s.Give(new Order(OrderKind.Move, digger.I, home.X, home.Y)); s.Give(new Order(OrderKind.Entrench, digger.I, Then: true));
 
         // The commander (items 15, Q8): three squads on Advance; a quarter of them (one) stays as the garrison, on a base line.
         for (var k = 4; k < 7; k++) s.Give(new Order(OrderKind.Auto, squads[k].I, What: 2));

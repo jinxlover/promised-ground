@@ -122,8 +122,8 @@ public sealed partial class Commands
         if (cards.Y > 0) DrawCards(c, ui, _blockAt);
         if (ui.Panel("orders", "", at, new Vector2(PanelWide, MathF.Min(tall, ui.Size.Y - 8 - at.Y)), false))
         {
-            ui.Text(Header(c), Ui.Bone, 16); var holds = HoldsFireNow();
-            for (var k = 0; k < row.Length; k++) Grid(c, ui, row[k], Off(c, row[k]), k % Across != 0, row[k].Name == "order.holdfire" && holds || TakesLit(row[k].Name)); // v0.1.2 (crates W2): a crate switch lit while its kind is on
+            ui.Text(Header(c), Ui.Bone, 16); var holds = HoldsFireNow(); var stance = StanceNow();
+            for (var k = 0; k < row.Length; k++) Grid(c, ui, row[k], Off(c, row[k]), k % Across != 0, row[k].Name == "order.holdfire" && holds || stance >= 0 && row[k].Name == StanceCells[stance] || TakesLit(row[k].Name)); // v0.1.2: the stance set is lit; crates W2: a crate switch lit while its kind is on
             if (_kind == PanelKind.Squad) // the formation row: rifle squads (A3.3); each button as wide as its word needs, the rest shared (note 5: "Column" whole)
             {
                 ui.Space(2); var widths = FormationWidths(ui); for (var i = 0; i < Rows.Length; i++)
@@ -162,6 +162,7 @@ public sealed partial class Commands
     {
         "order.trench" or "order.build" when _kind == PanelKind.Squad => _engineerIn ? null : "Needs the squad's engineer",
         "order.build" or "order.deconstruct" => c.War is null ? "Only in a war" : null,
+        "order.entrench" => EntrenchWhy(c), // v0.1.2 (entrench W2): the rules say first (IWar.CanEntrench)
         "order.join" => JoinWhy(), "order.part" => PartWhy(), "order.commander" => !_atWar ? "Only in a war" : null,
         "order.fire" when _kind == PanelKind.Guns => AnyGuns() ? null : "No guns left",
         "order.getcrate" or "order.unload" when _kind == PanelKind.Squad => CrateOff(c, cell.Name), // v0.1.2 (crates W2, CommandsCrates.cs)
@@ -182,8 +183,8 @@ public sealed partial class Commands
             case "order.build": if (Loose(c)) c.PanelAsks = "build"; break; case "order.trench": if (Loose(c)) c.PanelAsks = "trench"; break; case "order.deconstruct": c.PanelAsks = "deconstruct"; break;
             case "order.firemission": FireMission(c); break;
             // v0.1.2 (C0): the contract orders; the track named makes the rules (until then they are refused silently) and may change how each button asks.
-            case "order.entrench": GiveChosen(c, OrderKind.Entrench, 0, "order entrench"); break;
-            case "order.stand": GiveChosen(c, OrderKind.Stance, 0, "order stand"); break; case "order.crouch": GiveChosen(c, OrderKind.Stance, 1, "order crouch"); break; case "order.prone": GiveChosen(c, OrderKind.Stance, 2, "order prone"); break;
+            case "order.entrench": Do(c, "entrench", false); break; // v0.1.2 (entrench W2): as the key: single men a foxhole each, squads one trench
+            case "order.stand": Do(c, "stance.stand", false); break; case "order.crouch": Do(c, "stance.crouch", false); break; case "order.prone": Do(c, "stance.prone", false); break;
             case "order.getcrate": Arm(c, OrderKind.Fetch, "order getcrate"); break; case "order.reverse": Arm(c, OrderKind.Reverse, "order reverse"); break; case "order.point": Arm(c, OrderKind.Point, "order point"); break;
             case "order.unload": if (_kind == PanelKind.Truck) GiveChosen(c, OrderKind.Unload, 0, "order unload"); else Arm(c, OrderKind.Unload, "order unload"); break; // one deed, two meanings: everyone out of a transport; a crate set down
             case "crate.takes.ammo": TakesClick(c, 1); break; case "crate.takes.shells": TakesClick(c, 2); break; case "crate.takes.rockets": TakesClick(c, 4); break; // v0.1.2 (crates W2): for the next Get crate and the crate carried now

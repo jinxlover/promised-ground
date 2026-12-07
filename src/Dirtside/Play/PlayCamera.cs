@@ -67,12 +67,15 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         camera.ClearEye(); camera.Lens = Lens.Orbit; Keep(); Put(camera.Focus.Y);
     }
 
+    /// <summary>v0.1.2 (entrench W2): a key that must not turn the view this frame (the Entrench key while men are in hand; Commands sets it), or null.</summary>
+    public Func<string?>? Quiet { get; set; }
+
     public void Update(PlayInput input, Vector2 window, bool inside)
     {
         if (camera.HasEye) return; // direct control has the camera (Hold); keys and mouse belong to the driven body
         if (camera.Focus != _set) { X = OriginX + camera.Focus.X; Z = OriginZ + camera.Focus.Z; } // somebody else looked elsewhere: a followed body, a chosen squad
         var dt = Math.Clamp(input.Dt, 0, 0.1f); float Axis(string key, string letter) => input.Held.Contains(key) || Letters && input.Held.Contains(letter) ? 1 : 0;
-        var pan = input.Ctrl || input.Alt ? Vector2.Zero : new Vector2(Axis("Right", "D") - Axis("Left", "A"), Axis("Up", "W") - Axis("Down", "S")); var turn = input.Ctrl ? 0 : (input.Held.Contains("E") ? 1 : 0) - (input.Held.Contains("Q") ? 1 : 0);
+        var pan = input.Ctrl || input.Alt ? Vector2.Zero : new Vector2(Axis("Right", "D") - Axis("Left", "A"), Axis("Up", "W") - Axis("Down", "S")); var quiet = Quiet?.Invoke(); var turn = input.Ctrl ? 0 : (input.Held.Contains("E") && quiet != "E" ? 1 : 0) - (input.Held.Contains("Q") && quiet != "Q" ? 1 : 0); // v0.1.2 (entrench W2, the owner): with men in hand E entrenches and doesn't turn the view
         var drag = input.MiddleDown && input.Alt || Grabbing && input.RightDown;
         if (inside && !input.MiddleDown && !drag) { var m = input.Mouse; var edge = new Vector2(m.X <= 2 ? -1 : m.X >= window.X - 3 ? 1 : 0, m.Y <= 2 ? 1 : m.Y >= window.Y - 3 ? -1 : 0); if (edge == Vector2.Zero) _deaf = false; if (!_deaf) pan += edge; }
         if (pan != Vector2.Zero || turn != 0 || input.Wheel != 0 || input.MiddleDown || drag) _go = null;

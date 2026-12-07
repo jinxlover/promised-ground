@@ -79,7 +79,7 @@ public sealed partial class Commands : IPlayPart
 
     private void Press(PlayContext c, PlayInput input)
     {
-        var m = c.Map; _map = m; Taps(c, input);
+        var m = c.Map; _map = m; Taps(c, input); if (CameraHand is { } hand) hand.Quiet ??= QuietKey; // v0.1.2 (entrench W2): with men in hand E entrenches and never turns the view
         if (input.Pressed.Contains(m["artillery"]) && !input.Ctrl && !input.Alt && !c.BarOpen)
         {
             input.Take(m["artillery"]); _saidUntil = 0; if (OnlySowers(c)) FireMission(c); /* Build 5: the Sower's fire mission */ else if (_hand is Hand.Aim or Hand.Draw or Hand.Sure && _smoke == input.Shift) { _size = (FireSize)(((int)_size + 1) % 3); if (_hand == Hand.Sure) _hand = Hand.Aim; }
@@ -103,6 +103,7 @@ public sealed partial class Commands : IPlayPart
         if (input.Take(m["join"]) && Loose(c)) JoinChosen(c); if (input.Take(m["part"]) && Loose(c)) PartChosen(c); // J and K: squads of one kind fight as one, and apart again (CommandsIntent.cs)
         foreach (var (deed, shape) in Shapes) if (input.Take(m[deed])) Form(c, shape);
         foreach (var deed in OrderDeeds) { var key = m[deed]; if (!input.Pressed.Contains(key)) continue; if (Tapped(m, deed)) { input.Take(key); _tapDeed = deed; _tapKey = key; _tapAt = _now; continue; } input.Take(key); Do(c, deed, input.Shift); }
+        DigDeeds(c, input, m); // v0.1.2 (entrench W2): Entrench and the stances (CommandsOrders.cs)
     }
     /// <summary>Order keys; the taps of Classic come through <see cref="Taps"/>.</summary>
     private static readonly string[] OrderDeeds = ["move", "attack", "stop", "hold", "holdfire", "patrol", "back", "getcrate", "unload"]; // v0.1.2 (crates W2): Get crate and Unload keys
