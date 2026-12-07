@@ -16,12 +16,12 @@ public sealed partial class BattleData
     /// <param name="Gap">Metres to the next building of the same kind (mines: 25). 0: none.</param>
     /// <param name="Room">Men it takes inside (bunker, hospital). Ports: where they stand inside a bunker, in its own metres (+Z its front).</param>
     public sealed record BuildingData(string Name, string Shown, string Side, Purpose Does, string Means, float HalfWide, float HalfDeep, float Height, float Health, float Armour, float Seconds, int Crew, int Holds, float Reach, float Rate,
-        int Iron, int Copper, int Coal, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0, int Room = 0, PortData[]? Ports = null, int GoodsRoom = 0, float Influence = 0, string[]? BuiltBy = null)
-    { public Cost Cost => new(Iron, Copper, Coal, Food, Howitzer, Mortar); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
+        int Iron, int Copper, int Coal, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0, int Room = 0, PortData[]? Ports = null, int GoodsRoom = 0, float Influence = 0, string[]? BuiltBy = null, int Steel = 0)
+    { public Cost Cost => new(Iron, Copper, Coal, Food, Howitzer, Mortar, Steel: Steel); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
 
     /// <param name="Raises">Not goods but a vehicle with its crew: "gun_truck". Then Makes is none.</param>
     /// <param name="Needs">Build 4: research that must be known before the works may make it ("" or null: none).</param>
-    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Coal, string? Raises = null, string? Needs = null) { public Cost Cost => new(Iron, Copper, Coal, 0); }
+    public sealed record RecipeData(string Name, string Shown, string At, Good Makes, int Many, float Seconds, int Iron, int Copper, int Coal, string? Raises = null, string? Needs = null, int Steel = 0) { public Cost Cost => new(Iron, Copper, Coal, 0, Steel: Steel); }
 
     /// <summary>The gun truck: a truck with a machine gun and a crew, made at the gun works.</summary>
     /// <param name="Most">The most at once. Each is also one of the 80 trucks and one of the 128 squads.</param>
@@ -33,19 +33,19 @@ public sealed partial class BattleData
     /// <param name="Needs">Research that must be known before it can be ordered: all of them (Build 4: a list, for the research tree's several prerequisites).</param>
     /// <param name="Icon">The research tree's picture for its card ("": none yet; the research track draws them).</param>
     /// <param name="Raises">Research only: the number it raises ("supply.truckCarries", "mines.rate"), by the share By (0.5: half as much again).</param>
-    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string[]? Needs = null, string? Raises = null, float By = 0, string? Icon = null) { public Cost Cost => new(Iron, Copper, Coal, Food); }
+    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string[]? Needs = null, string? Raises = null, float By = 0, string? Icon = null, int Steel = 0) { public Cost Cost => new(Iron, Copper, Coal, Food, Steel: Steel); }
 
     /// <param name="Fetch">How far a squad's runner goes for a crate.</param>
-    /// <param name="LowDepot">Share of its room a depot keeps filled unless told otherwise.</param>
     /// <param name="TruckCarries">Pieces of one kind of goods in one truck. The research "bigger trucks" raises this number.</param>
     /// <param name="TruckLoading">Seconds to load or unload one piece.</param>
     /// <param name="CutFor">Seconds a line counts as cut after a truck was lost on it; no truck drives it meanwhile.</param>
     /// <param name="Least">The smallest load worth a drive.</param>
     /// <param name="DigRich">Ore left in a field at which a mine digs at its rate; richer faster (up to DigMost times), poorer slower (down to a quarter).</param>
-    /// <param name="CratesPerMinute">Crates of rounds a squad uses in a minute of fighting: only for the minutes a depot shows.</param>
     /// <param name="ScorchEvery">Seconds of work after which a mine or works burns a little more of its ground.</param>
     /// <param name="ShipKeeps">Of each ore and food, what the headquarters keeps for building and people: works are brought only what lies above it.</param>
-    public sealed record SupplyData(float Fetch, float LowDepot, int TruckCarries, float TruckLoading, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, int Least, float DigRich, float DigMost, float CratesPerMinute, float ScorchEvery, int ShipKeeps = 100);
+    public sealed record SupplyData(float Fetch, int TruckCarries, float TruckLoading, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, int Least, float DigRich, float DigMost, float ScorchEvery, int ShipKeeps = 100,
+        int CrateRounds = 24, int CrateShells = 40, int CrateRockets = 12, float CrateLow = 0.5f, float CrateReach = 60, int RunnerRounds = 1, int RunnerShells = 4, int RunnerRockets = 2,
+        int HandRounds = 1, int HandShells = 4, int HandRockets = 2, float CarryPace = 0.75f, int GunStack = 10, float GunStackFrom = 250); // v0.1.1 (A2, supply W1): ammo crates, runners, hands, gun stacks
 
     /// <param name="Near">Metres from the wall at which Engineers work.</param>
     /// <param name="Mend">Health a second that one team mends, for MendIron iron every 10 seconds.</param>
@@ -102,7 +102,7 @@ public sealed partial class BattleData
     public sealed record DrawingData(float Snap = 6, float SnapPixels = 14, float MiddleSnap = 3, float AngleStep = 15, float Grid = 1, float RowGap = 1.5f); // Build 5 (b5-ghosts): Grid: free buildings snap to a world grid of so many metres; RowGap: metres between buildings laid in a dragged row
     /// <summary>The AI commander (plan I 4.5). It never makes troops and never spends. Metres and seconds.</summary>
     public sealed record CommanderData(float Gap = 150, float PerSquad = 25, float LineMin = 40, float LineMost = 300, float Pause = 90, float Alarm = 300, float ScreenAhead = 60, int Screen = 1, float FrontShare = 0.6f,
-        int ReserveEvery = 5, int KeepLines = 2, int KeepPerLine = 1, float ReserveBack = 40, float AmmoGo = 0.5f, float FightGo = 10, float BreakShare = 0.34f, float Retake = 30, float StopShort = 1000, float StartReach = 200,
+        int ReserveEvery = 5, int KeepLines = 2, int KeepPerLine = 1, float ReserveBack = 40, float AmmoGo = 0.5f, int RoundsGo = 6, float BreakShare = 0.34f, float Retake = 30, float StopShort = 1000, float StartReach = 200,
         float HelpReach = 150, int MinSquads = 2, float Think = 2, float BunkerReach = 40,
         float HqNear = 400, float InnerClear = 15, float SupportGap = 35, float FieldClear = 60, float SideLong = 60, int SidesLeast = 6, int SidesMost = 16, float GateWide = 6, int SupportSides = 3,
         float ReserveLong = 40, int OutlinesAhead = 3, float ThreatReach = 800, float ThreatHalfLife = 600, float HiveWeight = 20, float QuietWeight = 2, float CounterWait = 10,
@@ -153,7 +153,8 @@ public sealed partial class BattleData
         float Returns, float Link, float LinkPsybug, float Waver, float Spread, float Workers,
         float Grace = 60, float Spare = 800, int Home = 4000, int Place = 1500, float Reach = 6000, float Full = 0.9f, float Dig = 8, int Basket = 5, float Fetch = 400,
         float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f, float Guess = 2500,
-        float Delay = 2.5f, int Orders = 22, int OrdersPer = 5, float Eyes = 350, float SoakShare = 0.4f, float BreachAt = 60, float SoakSpent = 0.35f, float MainWait = 120, float FireNests = 0.3f, LessonData[]? Lessons = null, CarryData? Carry = null, TunnelData? Tunnel = null, ProbeData? Probe = null);
+        float Delay = 2.5f, int Orders = 22, int OrdersPer = 5, float Eyes = 350, float SoakShare = 0.4f, float BreachAt = 60, float SoakSpent = 0.35f, float MainWait = 120, float FireNests = 0.3f, LessonData[]? Lessons = null, CarryData? Carry = null, TunnelData? Tunnel = null, ProbeData? Probe = null,
+        OpeningData? Opening = null, ColoniesData? Colonies = null, MasonsData? Masons = null, ListenData? Listen = null, HoleData? Hole = null, BurrowHeapData? BurrowHeap = null, DigCutData? DigCut = null); // v0.1.1 (V011Data.cs); DigCut: track bugrules
 
     /// <summary>One thing the Hive can learn (<see cref="Lesson"/>), once After is known and MeleeLost, Bill (its melee dead for each of ours) or HumansHome are reached; Settle: seconds until it uses it.</summary>
     public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0, int BreachLost = 0);

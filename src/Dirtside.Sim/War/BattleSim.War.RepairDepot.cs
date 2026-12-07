@@ -7,7 +7,7 @@ namespace Dirtside.Sim.Battle;
 // Nobody else mends a vehicle by himself. Wrecks are dead bodies: never mended here, only cleared (BattleSim.War.Wrecks.cs).
 public sealed partial class BattleSim
 {
-    private const string MendWaitsIron = "Mending waits for iron";
+    private const string MendWaitsIron = "Waiting for iron";
 
     /// <summary>Once a second, one thread, from the war's step: damaged idle trucks are sent, those mended are let go, and each depot mends the nearest parked vehicles.</summary>
     internal void StepRepairDepots()
@@ -62,7 +62,7 @@ public sealed partial class BattleSim
     {
         if (_w is null) return null; Structure? best = null; var bd = float.MaxValue; foreach (var s in _w.Buildings)
         {
-            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.RepairDepot) || s.Has[(int)Good.Rockets] - s.Going[(int)Good.Rockets] <= 0) continue;
+            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.RepairDepot or Purpose.Crate) || s.Has[(int)Good.Rockets] - s.Going[(int)Good.Rockets] <= 0) continue; // v0.1.1 (A2, EXEC011 q14): an ammo crate holds rockets too
             var k = KindOf(s); float dx = s.X - x, dz = s.Z - z, d = MathF.Sqrt(dx * dx + dz * dz) - MathF.Max(k.HalfWide, k.HalfDeep); if (d <= reach && d < bd) { bd = d; best = s; }
         }
         return best;

@@ -24,7 +24,7 @@ public class B5PloughTests : IDisposable
         var n = new Dictionary<string, float> { ["war.start.engineers"] = 0, ["war.start.mortars"] = 0, ["war.start.howitzers"] = 0, ["war.steady.landed"] = 0, ["war.builders.kit"] = 0, ["war.start.iron"] = 400,
             ["war.start.copper"] = 200, ["war.start.food"] = 200, ["war.makes.plough.seconds"] = 1 };
         var s = BattleSim.NewWar(5, new WarSetup(Half: 1500, Apart: 2400, Squads: 0, Bugs: 60, Works: false), BattleNumbers.Own(0, 0).Make(n)); s.Building(s.War.Ours, out var ship);
-        Field<WarState>(s, "_w").Known.Add("ploughs"); s.Give(new Order(OrderKind.Make, ship.Number, What: s.Makes.First(m => m.Name == "plough").Number));
+        Field<WarState>(s, "_w").Known.Add("steelmaking"); Field<WarState>(s, "_w").Known.Add("ploughs"); Field<WarState>(s, "_w").Ship.Has[(int)Good.Steel] += 30; /* v0.1.1 (A5): it costs steel */ s.Give(new Order(OrderKind.Make, ship.Number, What: s.Makes.First(m => m.Name == "plough").Number));
         var g = new GroupInfo[512]; for (var i = 0; i < 400; i++)
         {
             s.Step(); var c = s.CopyGroups(g); for (var k = 0; k < c; k++) if (g[k].Kind == GroupKind.Plough && g[k].Able > 0) { var q = Field<Squad[]>(s, "_squads")[g[k].Number]; if (q.Truck >= 0) return (s, ship, g[k].Number, q.Truck); }

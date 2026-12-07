@@ -16,14 +16,16 @@ internal sealed class Planet
     /// <summary>The real planet this is, or null on a proving ground.</summary>
     public PlanetMap? Map;
     public required float ShipX, ShipZ, HiveX, HiveZ; public required Patch[] Patches;
+    /// <summary>v0.1.1 (A6.2): the patches where a minor bug colony stands at the landing (<see cref="PlanetMap.Colonies"/>; on the proving ground only when a test asks, WarSetup.Colonies).</summary>
+    public int[] Colonies = [];
 
     /// <summary>A planet's ground for the rules. Nothing is worked out here that isn't asked for later; heights come from <see cref="Earth.Base"/>, and what stops or slows walkers from <see cref="PlanetLand.Lie"/>.</summary>
     internal static BattleField Field(PlanetMap m)
     {
         var earth = new Earth(m.Land, m.Overview); var patches = m.Fields.Select(f => new Patch { Good = f.Good, X = f.X, Z = f.Z, Radius = f.Radius, Left = f.Amount, Full = f.Amount, Found = f.Start && Vector2.Distance(new(f.X, f.Z), m.Ship) < Vector2.Distance(new(f.X, f.Z), m.Hive), FoundBugs = f.Start && Vector2.Distance(new(f.X, f.Z), m.Hive) <= Vector2.Distance(new(f.X, f.Z), m.Ship) }).ToArray();
-        return new BattleField { HalfSize = m.Half, Surface = (x, z) => earth.Roofed(x, z), SectorHalf = 120, Items = Goods, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth, Planet = new Planet { ShipX = m.Ship.X, ShipZ = m.Ship.Y, HiveX = m.Hive.X, HiveZ = m.Hive.Y, Patches = patches, Map = m } };
+        return new BattleField { HalfSize = m.Half, Surface = (x, z) => earth.Roofed(x, z), SectorHalf = 120, Items = Goods, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth, Planet = new Planet { ShipX = m.Ship.X, ShipZ = m.Ship.Y, HiveX = m.Hive.X, HiveZ = m.Hive.Y, Patches = patches, Map = m, Colonies = [.. m.Colonies] } };
     }
-    private static readonly string[] Goods = ["nothing", "ammunition", "shells", "iron", "copper ore", "coal", "food", "howitzer", "mortar", "iron ore", "rockets"]; // by Good: what a load is
+    private static readonly string[] Goods = ["nothing", "ammunition", "shells", "iron", "copper ore", "coal", "food", "howitzer", "mortar", "iron ore", "rockets", "steel"]; // by Good: what a load is
 
     /// <summary>The ground a war is fought on: a planet, or below <see cref="PlanetMap.Least"/> the small proving ground.</summary>
     public static BattleField Field(ulong seed, WarSetup w, BattleData d)
@@ -44,6 +46,8 @@ internal sealed class Planet
         }
         for (var k = 0; k < 6; k++) { var g = (k % 3) switch { 0 => Good.Iron, 1 => Good.Copper, _ => Good.Coal }; Add(g, dice.Range(-0.16f, 0.16f) * apart, ((k + 0.5f) / 6 - 0.5f) * 2 * (half - 180) + dice.Range(-60, 60), 24, d.Start.PatchFar); }
         foreach (var p in ore) { earth.Wear(p.X, p.Z, p.Radius, 0.8f); for (var i = 0; i < 5; i++) earth.Wear(p.X + dice.Range(-1, 1) * p.Radius, p.Z + dice.Range(-1, 1) * p.Radius, p.Radius * 0.4f, 0.6f); }
-        return new BattleField { HalfSize = half, Surface = (x, z) => earth.Roofed(x, z), SectorHalf = 120, Items = Goods, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth, Planet = new Planet { ShipX = ship.X, ShipZ = ship.Y, HiveX = hive.X, HiveZ = hive.Y, Patches = ore.ToArray() } };
+        // v0.1.1 (A6.2): colonies on the proving ground only when a test asks: on the rich fields between and beside the two, one each, the furthest from both first.
+        var colonies = new List<int>(); if (w.Colonies > 0) foreach (var k in Enumerable.Range(6, Math.Max(0, ore.Count - 6)).OrderByDescending(k => MathF.Min(Vector2.Distance(new(ore[k].X, ore[k].Z), ship), Vector2.Distance(new(ore[k].X, ore[k].Z), hive)))) if (colonies.Count < w.Colonies) colonies.Add(k);
+        return new BattleField { HalfSize = half, Surface = (x, z) => earth.Roofed(x, z), SectorHalf = 120, Items = Goods, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth, Planet = new Planet { ShipX = ship.X, ShipZ = ship.Y, HiveX = hive.X, HiveZ = hive.Y, Patches = ore.ToArray(), Colonies = [.. colonies] } };
     }
 }

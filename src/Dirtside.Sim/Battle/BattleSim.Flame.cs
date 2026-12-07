@@ -5,6 +5,7 @@ namespace Dirtside.Sim.Battle;
 // Our flamer (kit "Burner", plan K): a man with a bottle and a pipe. TRACK "kit-vet" OWNS THIS FILE.
 // He throws a gout at what he aims at, within weapons.json flamer.most, burning fuel from his weapon's magazine (refilled from rounds crates like any magazine).
 // Fire hurts the bugs where it lands (flame.wide), never our own men, and a bug it kills is burnt to nothing: no body is left to carry home (BroughtHome never sees it).
+// v0.1.1 (track bugrules): it burns the bug works it lands on too (weapons.json flamer.vsBuildings); one that falls to it is burnt and leaves char.
 public sealed partial class BattleSim
 {
     /// <summary>Aims and throws one gout. Many threads: writes only his own body and deeds (FxKind.Flame with W = 1, ours).</summary>
@@ -32,6 +33,7 @@ public sealed partial class BattleSim
                 _h.Add(new Happening(HappeningKind.Hit, f.At, b.Id, a.Id, 255, b.X, b.Z, 0.5f, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); b.Hp -= Mighty(dmg, b.Hp);
                 if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByRounds++; if (_w is not null) { _squads[a.Group].Kills++; Earned(f.A, b.Kind); } Kill(i, new Vector3(0, 1, 0), 0.3f, f.At); Ash(i); }
             } }
+        FlameWorks(f.X, f.Z, r, w.Damage * MathF.Max(0, w.VsBuildings), f.A, f.At); // v0.1.1: the bug works it lands on burn (BattleSim.War.BugRules.cs)
     }
 
     /// <summary>A bug burnt to death: nothing is left to carry home, and whoever carried it lets go.</summary>

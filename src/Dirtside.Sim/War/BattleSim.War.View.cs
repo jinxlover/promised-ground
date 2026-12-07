@@ -5,7 +5,7 @@ namespace Dirtside.Sim.Battle;
 // What the player sees of the war (WarView.cs). Only reading; nothing here changes the war.
 public sealed partial class BattleSim : IWar
 {
-    private static readonly string[] GoodNames = ["", "Ammunition", "Shells", "Iron", "Copper", "Coal", "Food", "Howitzers", "Mortars", "Iron ore", "Rockets"];
+    private static readonly string[] GoodNames = ["", "Ammunition", "Shells", "Iron", "Copper", "Coal", "Food", "Howitzers", "Mortars", "Iron ore", "Rockets", "Steel"];
 
     public bool AtWar => _w is not null;
     public string NameOf(Good good) => (uint)good < (uint)GoodNames.Length ? GoodNames[(int)good] : "";
@@ -15,9 +15,9 @@ public sealed partial class BattleSim : IWar
     private bool Unlocked(string[]? needs) { if (needs is null) return true; foreach (var n in needs) if (!Unlocked(n)) return false; return true; }
     private string LockOf(string[]? needs) { if (needs is null) return ""; foreach (var n in needs) if (!Unlocked(n)) return LockOf(n); return ""; }
 
-    public IReadOnlyList<BuildingInfo> BuildingKinds => _w is null ? [] : _d.Buildings.Select((b, i) => new BuildingInfo(i, b.Name, b.Shown, b.Means, b.Whose, b.Does, b.Cost, b.Seconds, b.Crew, b.Reach, b.HalfWide, b.HalfDeep, b.Height, b.CanBuild, LockOf(b.Needs), b.Room, b.BuiltBy)).ToArray();
-    public IReadOnlyList<RecipeInfo> Recipes => _w is null ? [] : _d.Recipes.Select((r, i) => new RecipeInfo(i, r.Shown, r.At, r.Makes, r.Many, r.Seconds, r.Cost, LockOf(r.Needs))).ToArray();
-    public IReadOnlyList<MakeInfo> Makes => _w is null ? [] : _d.Makes.Select((m, i) => new MakeInfo(i, m.Name, m.Shown, m.Means, m.At == "hive" ? Side.Bugs : Side.Humans, m.Made, m.Cost, m.Seconds, _w.Known.Contains(m.Name), WhyNot(i)) { Needs = m.Needs ?? [], Icon = m.Icon ?? "" }).ToArray();
+    public IReadOnlyList<BuildingInfo> BuildingKinds => _w is null ? [] : _d.Buildings.Select((b, i) => new BuildingInfo(i, b.Name, b.Shown, b.Means, b.Whose, b.Does, b.Cost, b.Seconds, b.Crew, b.Does == Purpose.Crate ? _d.Supply.CrateReach : b.Reach /* v0.1.1 (A2): a squad's crate is within supply.crateReach */, b.HalfWide, b.HalfDeep, b.Height, b.CanBuild, LockOf(b.Needs), b.Room, b.BuiltBy)).ToArray();
+    public IReadOnlyList<RecipeInfo> Recipes => _w is null ? [] : _d.Recipes.Select((r, i) => new RecipeInfo(i, r.Shown, r.At, r.Makes, r.Many, r.Seconds, r.Cost, LockOf(r.Needs)) { Name = r.Name, Crew = r.Raises is null or "howitzer_tank" or "ox" ? 0 : CrewOf(Made.Sower) }).ToArray(); // v0.1.1 (cards): only the Sower takes a crew (BattleSim.War.Tanks.cs, Armed.cs)
+    public IReadOnlyList<MakeInfo> Makes => _w is null ? [] : _d.Makes.Select((m, i) => new MakeInfo(i, m.Name, m.Shown, m.Means, m.At == "hive" ? Side.Bugs : Side.Humans, m.Made, m.Cost, m.Seconds, _w.Known.Contains(m.Name), WhyNot(i)) { Needs = m.Needs ?? [], Icon = m.Icon ?? "", Crew = CrewOf(m.Made) }).ToArray();
 
     /// <summary>Where orbit saw the Hive at the landing: a circle of radius Guess that holds it, its middle off the Hive by up to half of that, the same in every run of this war.</summary>
     private (float X, float Z, float R) HiveGuess()
@@ -36,24 +36,26 @@ public sealed partial class BattleSim : IWar
                 switch (_squads[b.Group].Trade) { case Trade.Engineers: engineers++; break; case Trade.Trucks: trucks++; if (IdleHand(i)) idle++; break; case Trade.Workers: workers++; if (IdleHand(i)) free++; break; default: soldiers++; break; }
             }
             for (var k = 0; k < Infantry; k++) if (_squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count)) left++;
-            var (gx, gz, gr) = HiveGuess(); return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthSeen(w.Hive), /* Build 5 (fog): the Hive as last seen */ w.WokenAt >= 0, soldiers, engineers, workers, free, trucks, idle, bugs, left, _d.Hive.Link, gx, gz, gr, w.Hive.Known, w.Aide.Mode, w.Aide.Stage, Commander.WhyText(w.Aide.Why));
+            var (gx, gz, gr) = HiveGuess(); return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthSeen(w.Hive), /* Build 5 (fog): the Hive as last seen */ w.WokenAt >= 0, soldiers, engineers, workers, free, trucks, idle, bugs, left, _d.Hive.Link, gx, gz, gr, w.Hive.Known, w.Aide.Mode, w.Aide.Stage, Commander.WhyText(w.Aide.Why), _heardN); // v0.1.1: Heard (opening W1)
         }
     }
     private float HealthOf(Structure s) => Math.Clamp(s.Hp / MathF.Max(1, KindOf(s).Health), 0, 1);
 
     private BuildingNow Now(Structure s)
     {
-        var d = KindOf(s); if (!AsSeen(s)) return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.First, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll, s.Long, s.RallyOn, s.Teams, s.GainNow, s.Held, d.Room, Waiting: s.Waiting, Doomed: s.Doomed, Dug: s.Dug, Flooded: FloodedWork(s), Short: s.Waiting ? s.Short : Good.None); // Build 5: Flooded is liquid-sim's
+        var d = KindOf(s); if (!AsSeen(s)) return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.First, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll, s.Long, s.RallyOn, s.Teams, s.GainNow, s.Held, d.Room, Waiting: s.Waiting, Doomed: s.Doomed, Dug: s.Dug, Flooded: FloodedWork(s), Short: s.Waiting ? s.Short : Good.None, Closed: HoleShut(s, d, s.Ruin)); // Build 5: Flooded is liquid-sim's
         // Build 5 (item 14, fog): a bug building as our side last saw it; what goes on inside it isn't seen at all. LastSeen: nobody watches it now.
-        var now = _w!.Sight.Watched(s.X, s.Z); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.SeenBuilt, s.SeenRuin ? 0 : s.SeenHp, d.Health, 0, 0, d.Crew, -1, s.First, s.SeenRuin, s.X, s.Z, "", s.Known, s.Long, -1, 0, 0, 0, d.Room, Flooded: now && FloodedWork(s), LastSeen: !now); // liquid in a work nobody watches now is not seen either
+        var now = _w!.Sight.Watched(s.X, s.Z); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.SeenBuilt, s.SeenRuin ? 0 : s.SeenHp, d.Health, 0, 0, d.Crew, -1, s.First, s.SeenRuin, s.X, s.Z, "", s.Known, s.Long, -1, 0, 0, 0, d.Room, Flooded: now && FloodedWork(s), LastSeen: !now, Closed: HoleShut(s, d, s.SeenRuin)); // liquid in a work nobody watches now is not seen either
     }
+    /// <summary>owed-rules review: how a bug hole closed (shovelled shut or blown in), for its picture and its label; Open for anything standing or not a hole.</summary>
+    private static HoleClosed HoleShut(Structure s, BattleData.BuildingData d, bool ruin) => d.Does == Purpose.BugHole && ruin ? s.Shut ? HoleClosed.Filled : HoleClosed.BlownIn : HoleClosed.Open;
     /// <summary>Every building of ours, and those of theirs our side has found (Build 5, item 14: one never seen isn't in the list at all).</summary>
     public int CopyBuildings(Span<BuildingNow> into) { if (_w is null) return 0; var n = 0; foreach (var s in _w.Buildings) { if (n == into.Length) break; if (s.Side == Side.Bugs && !s.Known && !ShowAll) continue; into[n++] = Now(s); } return n; }
     public bool Building(int number, out BuildingNow now) { if (_w is not null && Find(number) is { } s) { now = Now(s); return true; } now = default; return false; }
 
     public int CopyStore(int building, Span<StoreNow> into)
     {
-        if (_w is null || Find(building) is not { } s) return 0; var n = 0; for (var g = 1; g < WarState.Goods && n < into.Length; g++) { var most = MostOf(s, (Good)g); if (most > 0 || s.Has[g] > 0) into[n++] = new StoreNow((Good)g, s.Has[g], s.Coming[g], WantOf(s, (Good)g), most); } return n;
+        if (_w is null || Find(building) is not { } s) return 0; var n = 0; for (var g = 1; g < WarState.Goods && n < into.Length; g++) { var most = MostOf(s, (Good)g); if (most > 0 || s.Has[g] > 0) into[n++] = new StoreNow((Good)g, s.Has[g], s.Coming[g], most); } return n;
     }
 
     public int CopyQueue(int building, Span<QueueNow> into)
@@ -73,7 +75,7 @@ public sealed partial class BattleSim : IWar
             // Has: in every standing building. Ready: what building and orders may spend (Stored: headquarters and depots, less what trucks were promised). Most: their room for it.
             int has = 0, ready = 0, most = 0; foreach (var s in w.Buildings)
             {
-                if (s.Side != side || !s.Stands) continue; has += s.Has[g]; if (KindOf(s).Does is not (Purpose.Headquarters or Purpose.Depot)) continue; ready += s.Has[g] - s.Going[g]; most += MostOf(s, (Good)g);
+                if (s.Side != side || !s.Stands) continue; has += s.Has[g]; var p = KindOf(s).Does; if (p is not (Purpose.Headquarters or Purpose.Depot) && !(p == Purpose.Crate && Ammo((Good)g))) continue; ready += s.Has[g] - s.Going[g]; most += MostOf(s, (Good)g); // v0.1.1 (A2): ammo crates count too
             }
             into[n++] = new StockNow((Good)g, has, (w.In[(int)side, g] - w.InWas[old, (int)side, g]) / 2f, (w.Out[(int)side, g] - w.OutWas[old, (int)side, g]) / 2f, ready, most);
         }
@@ -92,13 +94,15 @@ public sealed partial class BattleSim : IWar
         foreach (var s in w.Buildings)
         {
             if (!s.Known && !ShowAll || RuinSeen(s) && RuinGone(s)) continue; /* Build 5 (buildings-wire W4): a ruin that has faded is gone; theirs only once seen fallen (fog) */ var d = KindOf(s); var seen = AsSeen(s); var built = BuiltSeen(s); var health = RuinSeen(s) ? 0 : HealthSeen(s); var most = 0; var good = 0; var full = 0; if (!seen) for (var g = 1; g < WarState.Goods; g++) { full += s.Has[g]; if (s.Has[g] > most) { most = s.Has[g]; good = g; } } // Build 5 (item 14): theirs as last seen, nothing of what is inside
+            var room = d.Holds; if (d.Does is Purpose.Crate or Purpose.Gun && !seen) { room = 0; foreach (var g in AmmoGoods) room += MostOf(s, g); if (d.Does == Purpose.Crate) good = 0; } // v0.1.1 (A2): an ammo crate full by what it holds (no piles beside it: it is the box); a gun's stack of shells piled by it
             // The version changes when the shape does: in twentieths, so the shadows aren't drawn again for every scratch.
             w.Shown[n++] = new PlaceView
             {
                 Id = s.Number, Kind = (ushort)(FirstBuildingKind + s.Kind), Side = s.Side, X = s.X, Z = s.Z, Yaw = s.Yaw, Built = MathF.Min(1, MathF.Floor(built * 20) / 20), Health = MathF.Ceiling(health * 20) / 20, Busy = seen ? 0 : s.Busy,
-                Full = d.Holds > 0 ? Math.Clamp(full / (float)d.Holds, 0, 1) : 0, Holds = good == 0 ? default : new Cargo((ushort)good, (ushort)Math.Min(60000, most)), Version = s.Version * 1024 + (int)(built * 20) * 32 + (int)MathF.Ceiling(health * 20), Inside = seen ? (byte)0 : (byte)Math.Clamp(s.Held, 0, 255),
+                Full = room > 0 ? Math.Clamp(full / (float)room, 0, 1) : 0, Holds = good == 0 ? default : new Cargo((ushort)good, (ushort)Math.Min(60000, most)), Version = s.Version * 1024 + (int)(built * 20) * 32 + (int)MathF.Ceiling(health * 20), Inside = seen ? (byte)0 : (byte)Math.Clamp(s.Held, 0, 255),
                 RuinAge = RuinSeen(s) ? RuinAge(s) : 0, // Build 5 (buildings-wire W4): the ruin sinks and fades over war.json ruins.fade
                 Waiting = !seen && s.Waiting, Short = seen ? Good.None : s.Short, // Build 5 (item 9, b5-ghosts): an ordered ghost waiting for goods, and what it is short of
+                Closed = HoleShut(s, d, RuinSeen(s)), // owed-rules: shovelled shut or blown in, for its picture
             };
         }
         w.ShownN = n;

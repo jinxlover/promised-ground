@@ -12,7 +12,8 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 V = Vector; ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")); PLACES = os.path.join(ROOT, "assets", "places")
-NAMES = ["concrete", "plate", "iron", "steel", "rust", "brass", "brick", "sheet", "timber", "burlap", "lumps", "orange", "bone", "belt", "grate", "glow", "fire", "earth"]; L = {n: i for i, n in enumerate(NAMES)}
+NAMES = ["concrete", "plate", "iron", "steel", "rust", "brass", "brick", "sheet", "timber", "burlap", "lumps", "orange", "bone", "belt", "grate", "glow", "fire", "earth",
+         "turf", "paste", "shell", "copperrib", "resin", "sap", "blackglass"]; L = {n: i for i, n in enumerate(NAMES)}  # v0.1.1: the bug works (make_materials.py, layers.json)
 STILL, SPIN, SWING, SLIDE, SCROLL, HEAP, STACK, RIDE, OPEN = range(9)
 
 

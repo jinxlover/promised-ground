@@ -17,26 +17,28 @@ public class B5PanelTests
     private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
 
     /// <summary>A window on paper: it remembers every name called, which buttons could be pressed, and presses the one asked for once.</summary>
-    private sealed class Paper : IUi
+    internal sealed class Paper : IUi
     {
         public readonly HashSet<string> Called = [], Enabled = []; public string? Press; private string _call = ""; public Vector2 Size => new(1920, 1080);
-        public void Call(string name) { _call = name; Called.Add(name); } public void Call(string name, Vector2 at, Vector2 size) => Called.Add(name);
+        /// <summary>v0.1.1 (select): the words written over the land, the boxes drawn (left, top, right, bottom) and the places named with a size, this frame.</summary>
+        public readonly List<string> Words = []; public readonly List<Vector4> Boxes = []; public readonly Dictionary<string, Vector4> Places = [];
+        public void Call(string name) { _call = name; Called.Add(name); } public void Call(string name, Vector2 at, Vector2 size) { Called.Add(name); Places[name] = new Vector4(at, at.X + size.X, at.Y + size.Y); }
         public bool Button(string text, float width = 0) { var hit = _call != "" && _call == Press; Enabled.Add(_call); if (hit) Press = null; _call = ""; return hit; }
         public bool Panel(string id, string title, Vector2 at, Vector2 size, bool movable = true) { Assert.True(float.IsFinite(at.X + at.Y + size.X + size.Y)); return true; } public void EndPanel() { } public void Text(string text, Vector4? colour = null, float size = 15) { }
         public bool Toggle(string text, ref bool on) => false; public bool Slider(string id, string text, ref float value, float least, float most, string format = "0.##", string? tip = null) => false; public bool Tabs(string id, ref int chosen, params ReadOnlySpan<string> names) => false;
         public bool TextBox(string id, ref string text, float width = 0) => false; public void SameLine() { } public void Space(float points = 8) { }
-        public void TextAt(Vector2 at, string text, Vector4 colour, float size = 15, bool middle = false) => Assert.True(float.IsFinite(at.X + at.Y)); public void Box(Vector2 at, Vector2 size, Vector4 colour, float round = 0) => Assert.True(float.IsFinite(at.X + at.Y + size.X + size.Y));
-        public void Line2(Vector2 a, Vector2 b, Vector4 colour, float width = 2) { } public void Line(Vector2 a, Vector2 b, Vector4 colour, float width = 2) { } public void Ring(Vector2 middle, float radius, Vector4 colour, float width = 2, float part = 1) { } public void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14) { }
+        public void TextAt(Vector2 at, string text, Vector4 colour, float size = 15, bool middle = false) => Assert.True(float.IsFinite(at.X + at.Y)); public void Box(Vector2 at, Vector2 size, Vector4 colour, float round = 0) { Assert.True(float.IsFinite(at.X + at.Y + size.X + size.Y)); Boxes.Add(new Vector4(at, at.X + size.X, at.Y + size.Y)); }
+        public void Line2(Vector2 a, Vector2 b, Vector4 colour, float width = 2) { } public void Line(Vector2 a, Vector2 b, Vector4 colour, float width = 2) { } public void Ring(Vector2 middle, float radius, Vector4 colour, float width = 2, float part = 1) { } public void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14) => Words.Add(text);
     }
 
     /// <summary>A small war with three rifle squads, one Engineers team and a mortar; squad 2 is made a Plough's crew and squad 3 a gun truck's crew (by hand, for the panel only).</summary>
-    private sealed class Desk : IDisposable
+    internal sealed class Desk : IDisposable
     {
         public readonly BattleSim Sim; public readonly PlayContext C; public readonly Commands Hands; public readonly WarBar Bar; public readonly Paper Paper = new(); public readonly PlayInput I = new() { Dt = 0.05f }; public int Under = -1;
         public readonly GroupInfo Rifles, Engineers, Plough, Armed, Mortars;
-        public Desk()
+        public Desk(int engineers = 1)
         {
-            Sim = BattleSim.NewWar(9, new WarSetup(Half: 800, Apart: 1000, Squads: 3, Bugs: 0, Stock: 10), BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["war.start.engineers"] = 1, ["war.start.mortars"] = 1, ["war.start.howitzers"] = 0, ["war.steady.landed"] = 0 }));
+            Sim = BattleSim.NewWar(9, new WarSetup(Half: 800, Apart: 1000, Squads: 3, Bugs: 0, Stock: 10), BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["war.start.engineers"] = engineers, ["war.start.mortars"] = 1, ["war.start.howitzers"] = 0, ["war.steady.landed"] = 0 }));
             for (var t = 0; t < 20; t++) Sim.Step(); var squads = Groups(GroupKind.Squad); Assert.True(squads.Length >= 3, "three rifle squads"); Rifles = squads[0];
             Trade(squads[1].Number, "Plough"); Trade(squads[2].Number, "Armed"); Sim.Step();
             Engineers = Groups(GroupKind.Engineers)[0]; Plough = Groups(GroupKind.Plough)[0]; Armed = Groups(GroupKind.Vehicle)[0]; Mortars = Groups(GroupKind.Mortars)[0];
@@ -51,45 +53,48 @@ public class B5PanelTests
         public GroupInfo[] Groups(GroupKind kind) { var g = new GroupInfo[512]; var n = Sim.CopyGroups(g); return g[..n].Where(v => v.Kind == kind && v.Side == Side.Humans && v.Able > 0).ToArray(); }
         public BodyView Man(int group, Func<BodyView, bool>? also = null) => Sim.Bodies.ToArray().First(b => b.Act != Act.Dead && Sim.GroupOf(b.Id) == group && (also?.Invoke(b) ?? true));
         /// <summary>The picture's copy of the bodies: the gun truck's crew ride a truck (as the rules show a Sower), or stand on the ground.</summary>
-        public void Riding(bool on)
+        public void Riding(bool on, string kind = "truck")
         {
-            var view = (BodyView[])typeof(BattleSim).GetField("_out", Any)!.GetValue(Sim)!; var truck = Sim.Bodies.ToArray().First(b => Sim.Kinds[b.Kind].Name == "truck").Id;
+            var view = (BodyView[])typeof(BattleSim).GetField("_out", Any)!.GetValue(Sim)!; var at = Array.FindIndex(view, b => Sim.Kinds[b.Kind].Name == "truck"); var truck = view[at].Id;
+            if (kind != "truck") { var k = Enumerable.Range(0, Sim.Kinds.Count).First(n => Sim.Kinds[n].Name == kind); view[at].Kind = (ushort)k; } // v0.1.1: the picture shows that truck as another vehicle (the howitzer tank's panel)
             for (var i = 0; i < Sim.Bodies.Length; i++) if (Sim.GroupOf(view[i].Id) == Armed.Number) { view[i].Where = (byte)(on ? 4 : 0); view[i].Within = on ? truck : -1; }
         }
-        public void Frame(bool left = false, string? press = null, params string[] keys)
+        public void Frame(bool left = false, string? press = null, params string[] keys) => FrameAt(new Vector2(900, 500), left, press, keys);
+        /// <summary>One frame with the mouse at a place of the window (v0.1.1: the strip at the bottom).</summary>
+        public void FrameAt(Vector2 mouse, bool left = false, string? press = null, params string[] keys)
         {
-            I.Mouse = new Vector2(900, 500); I.LeftPressed = left && !I.LeftDown; I.LeftReleased = !left && I.LeftDown; I.LeftDown = left; I.RightPressed = I.RightReleased = I.RightDown = false; I.Pressed.Clear(); I.Pressed.AddRange(keys);
+            I.Mouse = mouse; Paper.Words.Clear(); Paper.Boxes.Clear(); Paper.Places.Clear(); I.LeftPressed = left && !I.LeftDown; I.LeftReleased = !left && I.LeftDown; I.LeftDown = left; I.RightPressed = I.RightReleased = I.RightDown = false; I.Pressed.Clear(); I.Pressed.AddRange(keys);
             Bar.Update(C, I); Hands.Update(C, I); Paper.Called.Clear(); Paper.Enabled.Clear(); Paper.Press = press; Bar.Draw(C, Paper); Hands.Draw(C, Paper);
         }
         public void Click(int body) { Under = body; Frame(true); Frame(); Under = -1; for (var k = 0; k < 8; k++) Frame(); }
         public void Dispose() => Sim.Dispose();
     }
 
-    /// <summary>Every kind in hand draws its panel and its menu without throwing: Engineers their full menu, the Plough and the workers their lines (workers also Deconstruct), a rifle squad
-    /// only Trench, the Sower a Fire mission and no Build, guns and other vehicles no Build; with nothing in hand the Build (B) button opens the Engineers' menu as before.</summary>
+    /// <summary>Every kind in hand draws its panel and its menu without throwing: Engineers their full menu, the Construction Vehicle the same list as the Engineers (v0.1.1, A5 2.2), the workers their lines (also Deconstruct), a rifle squad
+    /// only Trench, the Sower a Fire mission and no Build, guns and other vehicles no Build; with nothing in hand the B key opens the Engineers' menu (v0.1.1: the Build (B) box is gone).</summary>
     [Fact]
     public void Each_kind_draws_its_panel_and_its_own_menu()
     {
         using var d = new Desk(); var p = d.Paper;
-        d.Frame(); Assert.Equal(Commands.PanelKind.None, d.Hands.Panel); Assert.DoesNotContain("order.move", p.Called); d.Frame(press: "build"); d.Frame(); Assert.True(d.Bar.Open); Assert.Contains("build.mine", p.Called); d.Frame(keys: "Escape");
+        d.Frame(); Assert.Equal(Commands.PanelKind.None, d.Hands.Panel); Assert.DoesNotContain("order.move", p.Called); d.Frame(keys: "B"); d.Frame(); Assert.True(d.Bar.Open); Assert.Contains("build.mine", p.Called); d.Frame(keys: "Escape"); // v0.1.1 (A3 note 12): the B key; the "Build (B)" box is gone
 
         d.Click(d.Man(d.Engineers.Number).Id); Assert.Equal(Commands.PanelKind.Engineers, d.Hands.Panel); Assert.Contains("order.build", p.Enabled); Assert.Contains("order.deconstruct", p.Enabled); Assert.Contains("order.move", p.Enabled);
-        d.Frame(press: "order.build"); d.Frame(); d.Frame(); Assert.True(d.Bar.Open, "Build didn't open the Engineers' menu"); Assert.Contains("build.mine", p.Called); Assert.Contains("build.power", p.Called); d.Frame(keys: "Escape");
+        d.Frame(press: "order.build"); d.Frame(); d.Frame(); Assert.True(d.Bar.Open, "Build didn't open the Engineers' menu"); Assert.Contains("build.mine", p.Called); Assert.DoesNotContain("build.power", p.Called); d.Frame(keys: "Escape"); // v0.1.1 (item 19): one list, no tabs
 
         d.Click(d.Man(d.Plough.Number).Id); Assert.Equal(Commands.PanelKind.Plough, d.Hands.Panel); Assert.Empty(d.Hands.Men.ToArray()); d.Frame(press: "order.build"); d.Frame(); d.Frame();
-        Assert.True(d.Bar.Open); Assert.Contains("build.trench_line", p.Called); Assert.Contains("build.bank", p.Called); Assert.DoesNotContain("build.mine", p.Called); d.Frame(keys: "Escape");
+        Assert.True(d.Bar.Open); Assert.Contains("build.trench_line", p.Called); Assert.Contains("build.bank", p.Called); Assert.Contains("build.mine", p.Called); d.Frame(keys: "Escape"); // v0.1.1 (A5 2.2): the Construction Vehicle builds every kind
 
         d.Click(d.Sim.Bodies.ToArray().First(b => b.Side == Side.Humans && b.Role == 14 && b.Act != Act.Dead).Id); Assert.Equal(Commands.PanelKind.Workers, d.Hands.Panel); Assert.True(d.Hands.Workers);
         Assert.DoesNotContain("order.move", p.Enabled); Assert.Contains("order.build", p.Enabled); d.Frame(press: "order.build"); d.Frame(); d.Frame();
         Assert.Contains("build.trench_line", p.Called); Assert.Contains("build.takeup", p.Called); Assert.DoesNotContain("build.mine", p.Called); d.Frame(keys: "Escape");
 
         d.Click(d.Man(d.Rifles.Number, b => b.Role == 0).Id); Assert.Equal(Commands.PanelKind.Squad, d.Hands.Panel); Assert.Single(d.Hands.Men.ToArray()); Assert.Contains("order.trench", p.Called); Assert.DoesNotContain("order.trench", p.Enabled);
-        Assert.DoesNotContain("order.build", p.Called); Assert.Contains("profile.cards", p.Called);
+        Assert.DoesNotContain("order.build", p.Enabled); Assert.Contains("profile.cards", p.Called); // v0.1.1 (A3.3): the rifle squad's Build is there, grey without its engineer
         d.Click(d.Man(d.Rifles.Number, b => b.Role == 13).Id); Assert.Contains("order.trench", p.Enabled); d.Frame(press: "order.trench"); d.Frame(); d.Frame();
         Assert.True(d.C.Planning >= 0 && d.Sim.BuildingKinds[d.C.Planning].Name == "trench_line", "Trench didn't put the trench line in hand"); d.Frame(keys: "Escape"); d.Frame(keys: "Escape");
 
-        d.Click(d.Man(d.Mortars.Number).Id); Assert.Equal(Commands.PanelKind.Guns, d.Hands.Panel); Assert.Contains("order.move", p.Called); Assert.DoesNotContain("order.move", p.Enabled); Assert.DoesNotContain("order.build", p.Enabled);
-        d.Click(d.Man(d.Armed.Number).Id); Assert.Equal(Commands.PanelKind.Vehicle, d.Hands.Panel); Assert.DoesNotContain("order.build", p.Called); Assert.DoesNotContain("order.firemission", p.Called);
+        d.Click(d.Man(d.Mortars.Number).Id); Assert.Equal(Commands.PanelKind.Guns, d.Hands.Panel); Assert.Contains("order.fire", p.Enabled); Assert.DoesNotContain("order.move", p.Called); Assert.DoesNotContain("order.build", p.Called); // v0.1.1 (A3.3): Fire, Stop, Hold fire
+        d.Click(d.Man(d.Armed.Number).Id); Assert.Equal(Commands.PanelKind.Tank, d.Hands.Panel); Assert.DoesNotContain("order.build", p.Called); Assert.DoesNotContain("order.firemission", p.Called);
         d.Riding(true); for (var k = 0; k < 12; k++) d.Frame(); Assert.Equal(Commands.PanelKind.Sower, d.Hands.Panel); Assert.Contains("order.firemission", p.Enabled); Assert.DoesNotContain("order.build", p.Called);
         d.Frame(press: "order.firemission"); d.Frame(); Assert.Equal("Move", d.Hands.HandNow); d.Riding(false);
     }
@@ -117,8 +122,8 @@ public class B5PanelTests
     public void Every_name_the_tutorial_points_at_still_exists()
     {
         var text = File.ReadAllText(Path.Combine(B5ContractsTests.Repo(), "src", "Dirtside", "Play", "Tutorial.cs"));
-        var names = Regex.Matches(text, "\"((?:order|formation|build|make)(?:\\.[a-z_]+)?)\"").Select(m => m.Groups[1].Value).Where(n => n != "order").ToHashSet(); // "recipe.*" is the works' own panel (WarPanels.cs), not drawn here Assert.Contains("order.attack", names); Assert.Contains("build.mine", names);
-        using var d = new Desk(); var seen = new HashSet<string>(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(press: "build"); d.Frame(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "Escape");
+        var names = Regex.Matches(text, "\"((?:order|formation|build|make)(?:\\.[a-z_]+)?)\"").Select(m => m.Groups[1].Value).Where(n => n is not ("order" or "build") && !n.StartsWith("make.", StringComparison.Ordinal)).ToHashSet(); // v0.1.1 (A3 note 13): "make.*" is the ship's own panel (WarPanels.cs; B5TutorialTests reads it), no longer the build menu; "build" alone is the B key's deed (K("build")), no button now // "recipe.*" is the works' own panel (WarPanels.cs), not drawn here Assert.Contains("order.attack", names); Assert.Contains("build.mine", names);
+        using var d = new Desk(); var seen = new HashSet<string>(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "B"); d.Frame(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "Escape");
         d.Click(d.Man(d.Rifles.Number, b => b.Role == 0).Id); seen.UnionWith(d.Paper.Called);
         d.Click(d.Man(d.Engineers.Number).Id); seen.UnionWith(d.Paper.Called); d.Frame(press: "order.build"); d.Frame(); d.Frame(); seen.UnionWith(d.Paper.Called); d.Frame(keys: "Escape"); // Build 5 (tutorial): it points at the Engineers' panel and their menu
         foreach (var n in names) Assert.True(seen.Contains(n), $"the tutorial points at \"{n}\", which nothing draws now");

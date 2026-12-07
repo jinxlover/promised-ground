@@ -33,7 +33,7 @@ public sealed partial class BattleSim
     {
         ref var b = ref _b[i]; if (b.Side != Side.Humans || b.Group >= Infantry || _squads[b.Group].Trade is not (Trade.Soldiers or Trade.Engineers)) return "Only riflemen and Engineers can be split off";
         if (!b.Able || b.Asleep || b.Carrier >= 0) return "The fallen stay where they are";
-        if (b.Broken) return "He is running: wait until he steadies";
+        if (b.Broken) return "He is running";
         if (b.Within >= 0 || b.Riding || b.Where is 3 or 4 || _squads[b.Group].Truck >= 0) return "Get them out first"; // a bunker, a truck, a hospital ward or bed
         if (b.Carries >= 0) return "He is carrying a man";
         if (i == _steerI) return "The man you drive stays with his squad";
@@ -44,7 +44,7 @@ public sealed partial class BattleSim
     /// or "" when everybody went. Nothing moves when there is no room for every new squad. One thread, between steps.</summary>
     internal string Detach(ReadOnlySpan<int> men, int number)
     {
-        _madeN = 0; if (_w is null) return "Squads can be split only in a war"; if (men.Length == 0) return "Nobody to split off";
+        _madeN = 0; if (_w is null) return "Only in a war"; if (men.Length == 0) return "Nobody to split off";
         string? why = null; var n = 0; var most = Math.Min(_detachTake.Length, Math.Max(1, _d.Detach.MostMen));
         foreach (var id in men)
         {
@@ -79,7 +79,7 @@ public sealed partial class BattleSim
     /// under the player's hand (taken from the AI commander), in no band, with no orders waiting. Each man is copied into the next place and his old place is left as nobody.</summary>
     private void NewSquad(Squad q, Squad from, ReadOnlySpan<int> men)
     {
-        LeaveBand(q); q.Trade = from.Trade; q.HoldFire = from.HoldFire; q.Holds = from.Holds; q.Shape = from.Shape; q.Sure = from.Sure; q.Arc = from.Arc; q.RearX = from.RearX; q.RearZ = from.RearZ; q.FleeX = from.FleeX; q.FleeZ = from.FleeZ; q.Nerve = from.Nerve;
+        LeaveBand(q); q.Trade = from.Trade; q.Team = q.Trade == Trade.Engineers && _w is not null ? ++_w.TeamsMade : 0; /* owed-rules review: men split off a team are a new team, with the next number */ q.HoldFire = from.HoldFire; q.Holds = from.Holds; q.Shape = from.Shape; q.Sure = from.Sure; q.Arc = from.Arc; q.RearX = from.RearX; q.RearZ = from.RearZ; q.FleeX = from.FleeX; q.FleeZ = from.FleeZ; q.Nerve = from.Nerve;
         q.Player = true; q.Aide = 0; q.Band = -1; q.Kills = 0; q.Site = -1; q.SiteAt = -1; q.Way = 0; q.Fetcher = -1; q.Truck = -1; q.Enter = -1; q.Follows = -1; q.Face = float.NaN; q.Patrols = q.Suspended = q.Forced = q.Away = q.Quick = q.Led = false;
         q.QueueN = 0; Array.Clear(q.QHas); Array.Fill(q.PendAt, -1); q.Hand = q.Trade == Trade.Engineers ? 1 : 0; q.Heaped = 0; q.HeapWork = 0; q.JoinWay = 0; q.Wall = -1; q.Officer = -1; q.OfficerId = 0; q.Lookout = q.Anchor = -1; q.AnchorX = q.AnchorZ = float.NaN;
         q.SeenN = q.ReportN = q.ToldN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; q.Opened = -1000; q.OwnAt = -1; q.CoverSeen = 0; q.IdleSince = q.Since = q.Quiet = _tick; q.Order = q.Before = Order.Hold; q.Spare = true; q.Used = men.Length; q.Able = q.Fit = men.Length; q.Ammo = from.Ammo;

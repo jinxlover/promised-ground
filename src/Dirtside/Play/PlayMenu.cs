@@ -34,12 +34,12 @@ public sealed class PlayMenu(PlayApp app)
         if (ui.Panel("menu", "", new Vector2(left, top), new Vector2(236, 0), movable: false))
         {
             const float w = 212; if (ui.Button(Front ? "Play this battle" : "Continue", w)) app.Continue(); if (ui.Button("New war", w)) Turn(Page.NewWar); ui.Call("menu.tutorial"); if (ui.Button("Tutorial", w)) Learn(); if (ui.Button("New battle", w)) Turn(Page.NewBattle); if (ui.Button("Load", w)) Turn(Page.Load); if (app.CanSave && ui.Button("Save", w)) Turn(Page.Save); ui.Space(6);
-            if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("Keys, how to play", w)) Turn(Page.Keys); if (ui.Button("Credits", w)) Turn(Page.Credits); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
+            if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("Keys", w)) Turn(Page.Keys); if (ui.Button("Credits", w)) Turn(Page.Credits); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
         }
         ui.EndPanel();
         var offer = Front && Shown == Page.None && !KeysPage.Ask(ui, app, new Vector2(left + 252, top)) && !app.Settings.TutorialAsked; if (offer && ui.Panel("first start", "", new Vector2(left + 252, top), new Vector2(420, 0), false))
         {
-            ui.Friendly = true; try { ui.Text("New to this game?", null, 24); ui.Text("The tutorial shows you everything, one step at a time. It needs no experience with games like this.", Ui.Bone, 17); ui.Space(); ui.Call("menu.learn"); if (ui.Button("Play the tutorial", 200)) Learn(); ui.SameLine(); if (ui.Button("No, thank you", 170)) app.Remember(app.Settings with { TutorialAsked = true }); }
+            ui.Friendly = true; try { ui.Text("New to this game?", null, 24); ui.Space(); ui.Call("menu.learn"); if (ui.Button("Play the tutorial", 200)) Learn(); ui.SameLine(); if (ui.Button("No, thank you", 170)) app.Remember(app.Settings with { TutorialAsked = true }); }
             finally { ui.Friendly = false; }
         }
         if (offer) ui.EndPanel();
@@ -51,19 +51,19 @@ public sealed class PlayMenu(PlayApp app)
                 case Page.NewBattle:
                     ui.Text("New battle", null, 22); ui.Space(); ui.Slider("bugs", "Bugs", ref _bugs, 500, 10000, "0"); ui.Slider("men", "People in the trench", ref _men, 100, 600, "0"); ui.Space();
                     ui.Text("Battle number"); ui.TextBox("seed", ref _seed, 180); ui.SameLine(); if (ui.Button("Surprise me")) _seed = Random.Shared.Next(1, 1000000).ToString(CultureInfo.InvariantCulture);
-                    ui.Text("The same number gives the same land and the same battle.", Ui.Dim, 14); ui.Space(); if (_bugs > 6000) { ui.Text("This many bugs may run slower than real time.", Ui.Dim, 14); ui.Space(); }
+                    ui.Text("The same number gives the same land.", Ui.Dim, 14); ui.Space(); if (_bugs > 6000) { ui.Text("This many bugs may run slow.", Ui.Dim, 14); ui.Space(); }
                     if (ui.Button("Begin", 160)) Begin(); break;
                 case Page.Graphics:
                     ui.Text("Graphics", null, 22); ui.Space(); ui.Text("Quality"); ui.Tabs("quality", ref _quality, "Low", "Normal", "High"); ui.Space(); var full = app.Settings.FullScreen; if (ui.Toggle("Full screen (F11)", ref full)) app.SetFullScreen(full); ui.Space();
                     ui.Text("Gore"); var gore = app.Settings.Gore; if (ui.Tabs("gore", ref gore, "Off", "Less", "Full")) app.SetGore(gore); ui.Space();
-                    ui.Slider("scale", "Sharpness", ref _scale, 0.5f, 1, "0.00", "The share of the window's own resolution the battle is drawn at. Lower is faster and softer. Panels stay sharp."); ui.Space();
+                    ui.Slider("scale", "Sharpness", ref _scale, 0.5f, 1, "0.00", "Lower is faster and softer"); ui.Space();
                     if (_quality == Array.IndexOf(Qualities, app.Settings.Quality) && _scale == app.Settings.RenderScale && !app.PictureIsOld) { ui.Text("In use now.", Ui.Dim, 14); ui.Text(app.CardWords, Ui.Dim, 14); break; }
-                    if (ui.Button("Use these", 160)) app.SetGraphics(Qualities[_quality], _scale); ui.Text("The picture is made again, which takes a few seconds. Blood and scattered pieces on the ground are lost, the battle is not.", Ui.Dim, 14); break;
+                    if (ui.Button("Use these", 160)) app.SetGraphics(Qualities[_quality], _scale); ui.Text("Blood and pieces on the ground are lost", Ui.Dim, 14); break;
                 case Page.Sound:
-                    ui.Text("Sound", null, 22); ui.Space(); var v = app.Settings.Volume * 100; if (ui.Slider("volume", "Effects", ref v, 0, 100, "0")) app.SetVolume(v / 100); var mv = app.Settings.MusicVolume * 100; if (ui.Slider("music", "Music", ref mv, 0, 100, "0")) app.SetMusicVolume(mv / 100); ui.Space(); ui.Text("Effects: the battle, the bugs, the machines and the buttons. Music: the soundtrack.", Ui.Dim, 14); break;
+                    ui.Text("Sound", null, 22); ui.Space(); var v = app.Settings.Volume * 100; if (ui.Slider("volume", "Effects", ref v, 0, 100, "0")) app.SetVolume(v / 100); var mv = app.Settings.MusicVolume * 100; if (ui.Slider("music", "Music", ref mv, 0, 100, "0")) app.SetMusicVolume(mv / 100); break;
                 case Page.Credits:
                     ui.Text("Credits", null, 22); foreach (var l in Credits.Value) if (l == "") ui.Space(); else if (l.StartsWith("# ")) { ui.Space(); ui.Text(l[2..], Ui.Glow); } else ui.Text(l, null, 14); break;
-                case Page.Keys: ui.Text("You command your people. The bugs leave you alone until your side shoots at them. Your squads shoot by themselves at any bug in range.", Ui.Dim, 14); ui.Space(); KeysPage.Draw(ui, app); break;
+                case Page.Keys: KeysPage.Draw(ui, app); break;
             }
         ui.EndPanel();
     }

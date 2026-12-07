@@ -130,10 +130,10 @@ public class DirectTests
         using var d = new Desk(); var id = -1; foreach (ref readonly var b in d.Sim.Bodies) if (b.Side == Side.Humans && b.Role == 0 && b.Where == 0 && b.Act != Act.Dead && b.Within < 0) { id = b.Id; break; }
         d.Pointed = id; d.Frame(T); Assert.Equal(DirectView.First, d.C.Direct);
         if (d.Sim.Steering().Word == "In a trench") { d.Frame(["Space"]); for (var f = 0; f < 60; f++) d.Frame(); }
-        d.In.Shift = true; for (var f = 0; f < 20; f++) d.Frame(held: ["W"]);
-        var slid = false; d.Frame(["C"], ["W"]); for (var f = 0; f < 6 && !slid; f++) { slid = d.Sim.Steering().Word == "Sliding"; d.Frame(held: ["W"]); }
+        d.In.Shift = true; string[] run = ["W", "Shift"]; for (var f = 0; f < 20; f++) d.Frame(held: run); // v0.1.1: the sprint key is read from what is held, as the window gives it
+        var slid = false; d.Frame(["C"], run); for (var f = 0; f < 6 && !slid; f++) { slid = d.Sim.Steering().Word == "Sliding"; d.Frame(held: run); }
         Assert.True(slid, $"crouch while sprinting gave '{d.Sim.Steering().Word}', not a slide");
-        for (var f = 0; f < 40; f++) d.Frame(held: ["W"]); Assert.NotEqual("Sliding", d.Sim.Steering().Word); Assert.Equal(0, d.Sim.SteerKick.Slide);
+        for (var f = 0; f < 40; f++) d.Frame(held: run); Assert.NotEqual("Sliding", d.Sim.Steering().Word); Assert.Equal(0, d.Sim.SteerKick.Slide);
         d.In.Shift = false;
         var most = 0f; var rounds = d.Sim.Steering().Rounds; for (var f = 0; f < 40; f++) { d.Frame(fire: f % 2 == 0); var k = d.Sim.SteerKick; Assert.True(float.IsFinite(k.Pitch) && float.IsFinite(k.Yaw), "the kick is not a number"); most = MathF.Max(most, k.Pitch); }
         Assert.True(most > 0 || rounds == 0, $"firing never lifted the aim (rounds {rounds})");

@@ -11,13 +11,14 @@ namespace Dirtside.Sim.Battle;
 // Marking is free and at once. What never stood (an outline, a ghost) is cancelled at once, its price back in full (nothing, if it was never paid: item 9). What stood is Doomed:
 // workers take it down (war.json deconstruct.perThing seconds of work, deconstruct.share of its price back): buildings and wrecks in gangs (BattleSim.War.Jobs.cs, builders W2),
 // belts, inserters and poles one worker each (here). A work of the AI commander's that is deconstructed is never laid again (its line is left). It replaces "Take it down".
+// v0.1.1 (track bugrules, A1.10): an open bug hole in the box (or one the drag starts on) is marked too; a team of Engineers fills it (BattleSim.War.BugRules.cs).
 // One thread, except the readers marked "any thread". Nothing is made while the war runs.
 public sealed partial class BattleSim
 {
     /// <summary>Team codes for a worker taking up a marked belt or inserter (DoomBase + yard &lt;&lt; 20 | thing) or pole (PoleDoomBase + pole); above every other code (Stretches.cs).</summary>
     internal const int DoomBase = 1 << 26, PoleDoomBase = DoomBase + (1 << 23);
     /// <summary>What a drag started on (decided by the rules from its first point).</summary>
-    private enum From : byte { Everything, Belts, Inserters, Poles, Wrecks, Building }
+    private enum From : byte { Everything, Belts, Inserters, Poles, Wrecks, Building, Holes } // v0.1.1: Holes, the bugs' holes Engineers fill
     private enum MarkDo : byte { Count, Mark, Unmark }
     /// <summary>By worker place: seconds of work done on the belt, inserter or pole he takes up.</summary>
     private readonly float[] _oddWork = new float[WorkerSlots];
@@ -31,14 +32,14 @@ public sealed partial class BattleSim
         var w = _w!; for (var g = 1; g < WarState.Goods; g++) { _owed[g] += price[(Good)g] * share; var n = (int)_owed[g]; if (n <= 0) continue; _owed[g] -= n; w.Ship.Has[g] += n; w.Out[(int)Side.Humans, g] -= n; }
     }
 
-    private static readonly string[] FromWords = ["things", "belts", "inserters", "poles", "wrecks", ""];
+    private static readonly string[] FromWords = ["things", "belts", "inserters", "poles", "wrecks", "", "bug holes"];
 
     /// <summary>The Deconstruct order. Group a building's number: marks (with Then: unmarks) that one building (its panel's button). Group -1: the box from X, Z (where the drag
     /// started) to ToX, ToZ; Then takes the marks off what the drag started on. One thread.</summary>
     private void DeconstructOrder(in Told o)
     {
         if (_w is not { } w) return;
-        if (o.Group >= 0) { if (Find(o.Group) is { Side: Side.Humans, Ruin: false } s && s != w.Ship) { if (o.Then) Unmark(s); else Mark(s); } return; }
+        if (o.Group >= 0) { if (Find(o.Group) is { Side: Side.Humans, Ruin: false } s && s != w.Ship) { if (o.Then) Unmark(s); else Mark(s); } else if (Find(o.Group) is { } h && OpenHole(h)) { if (o.Then) Unmark(h); else MarkHole(h); } return; } // v0.1.1: a bug hole's too
         Walk(o.X, o.Z, o.ToX, o.ToZ, o.Then ? MarkDo.Unmark : MarkDo.Mark, default, out _);
     }
 
@@ -92,6 +93,13 @@ public sealed partial class BattleSim
                 else if (doing == MarkDo.Unmark) _poleDoomed[i] = false;
             }
         }
+        if (from is From.Everything or From.Holes) // v0.1.1 (A1.10): bug holes in the box (or the one the drag started on): Engineers fill them (BattleSim.War.BugRules.cs)
+            for (var k = 0; k < w.Buildings.Count; k++)
+            {
+                var s = w.Buildings[k]; if (!OpenHole(s) || (unmark ? !s.Doomed : s.Doomed)) continue; var r = HoleRadius;
+                if ((s.X + r < lx || s.X - r > hx || s.Z + r < lz || s.Z - r > hz) && !(from == From.Holes && OnHole(s, x, z))) continue; Put(at, ref n, s.X, s.Z);
+                if (doing == MarkDo.Mark) MarkHole(s); else if (doing == MarkDo.Unmark) Unmark(s);
+            }
         if (from is From.Everything or From.Wrecks)
             for (var r = 0; r < w.Wrecks.Length; r++)
             {
@@ -102,6 +110,9 @@ public sealed partial class BattleSim
     }
 
     private static void Put(Span<Vector2> into, ref int n, float x, float z) { if (n < into.Length) into[n] = new Vector2(x, z); n++; }
+
+    /// <summary>v0.1.1: the point lies on a bug hole: in its mouth, a metre's grace.</summary>
+    private bool OnHole(Structure s, float x, float z) { var r = HoleRadius + 1; return (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) <= r * r; }
 
     /// <summary>What lies where a drag starts: a belt or inserter (its yard cell), a wreck, a pole, one of our buildings (not the ship; a building before a line through it), or nothing
     /// (everything). Marked: that thing is marked already (then the drag takes marks off).</summary>
@@ -120,6 +131,7 @@ public sealed partial class BattleSim
         Span<int> near = stackalloc int[16]; var p = P; var pn = PolesNear(x, z, 2.5f, near, false); var best = -1; var bd = float.MaxValue;
         for (var j = 0; j < pn; j++) { var i = near[j]; var d2 = (p.PoleX[i] - x) * (p.PoleX[i] - x) + (p.PoleZ[i] - z) * (p.PoleZ[i] - z); if (p.PoleSide[i] == Side.Humans && d2 < bd) { bd = d2; best = i; } }
         if (best >= 0) { marked = _poleDoomed[best]; return From.Poles; }
+        foreach (var s in w.Buildings) if (OpenHole(s) && OnHole(s, x, z)) { marked = s.Doomed; return From.Holes; } // v0.1.1: a bug hole
         foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && s != w.Ship && s.Long <= 0 && Over(s, x, z)) { kind = s.Kind; marked = s.Doomed; return From.Building; }
         foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && s != w.Ship && s.Long > 0 && Over(s, x, z)) { kind = s.Kind; marked = s.Doomed; return From.Building; }
         return From.Everything;
@@ -177,6 +189,7 @@ public sealed partial class BattleSim
     /// <summary>Once a second, after the gangs (HandsDig): each marked belt, inserter and pole gets the nearest free worker, who walks to it and takes it up. One thread.</summary>
     private void HandsUndo()
     {
+        HoleTeams(); // v0.1.1: marked bug holes get a team of Engineers (BattleSim.War.BugRules.cs)
         if (_haul.WorksAt.Length < WorkerSlots) return; var y = Y;
         for (var k = 0; k < y.Count; k++) { if (!y.Yards[k].Used || y.Grids[k] is not { } g) continue; foreach (var id in g.Doomed) SendHand(DoomBase + (k << 20 | id)); }
         var p = P; for (var i = 0; i < p.PoleN; i++) if (p.PoleUsed[i] && _poleDoomed[i]) SendHand(PoleDoomBase + i);
@@ -205,7 +218,7 @@ public sealed partial class BattleSim
     public int CopyDoomed(Span<Vector3> into)
     {
         if (_w is not { } w) return 0; var n = 0;
-        foreach (var s in w.Buildings) { if (n >= into.Length) return n; if (s.Doomed && !s.Ruin && s.Side == Side.Humans) { var d = KindOf(s); into[n++] = new Vector3(s.X, s.Z, s.Long > 0 ? s.Long / 2 : MathF.Max(d.HalfWide, d.HalfDeep)); } }
+        foreach (var s in w.Buildings) { if (n >= into.Length) return n; if (s.Doomed && !s.Ruin && s.Side == Side.Humans) { var d = KindOf(s); into[n++] = new Vector3(s.X, s.Z, s.Long > 0 ? s.Long / 2 : MathF.Max(d.HalfWide, d.HalfDeep)); } else if (HoleToFill(s)) into[n++] = new Vector3(s.X, s.Z, HoleRadius); } // v0.1.1: a marked bug hole
         var y = Y; for (var k = 0; k < y.Count; k++)
         {
             if (!y.Yards[k].Used || y.Grids[k] is not { } g) continue;

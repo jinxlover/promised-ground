@@ -9,9 +9,11 @@ namespace Dirtside.Play;
 /// Build 4, items 1 and 2 (the owner: direct control the same as Call to Arms; the howitzer tank aimed its way). The picture and the hands; the rules are BattleSim.Steer.cs.
 /// <para>T cycles three views. A man: first person, over the shoulder, back to commanding. The Ox: the gunner's sight (it looks along its gun), a chase camera,
 /// back. The howitzer tank and (Build 5) the Sower: the top-down aim view, a chase camera, back. The Sower's aim view: rings, the landing oval (red when ours are near it), held left
-/// ripples, Space puts the legs down or up, right-drag moves the view; the camera trembles a little with each rocket. Esc also leaves. T takes the man under the cursor if he is ours, else a man of the first squad in hand.</para>
-/// <para>A man: mouse look, W A S D, left fire, right aims down the sights, Shift sprint, C crouch, Z prone (each a toggle), R reload, G grenade, Space vault, the wheel or Q the
-/// launcher's tube, 1-9 jump into that man of the squad, the middle button held shows where the squad would stand at the crosshair and sends it there on release. A vehicle: W A S D
+/// ripples, Space puts the legs down or up, right-drag moves the view; the camera trembles a little with each rocket. Esc also leaves. v0.1.1 (item 10): T takes the man (or vehicle) under the cursor if he is ours, else the man in hand, else a random man of the first squad in
+/// hand (a vehicle's crew: the vehicle). Every vehicle kind is driven: the cargo truck and the Construction Vehicle drive; the Sower, the Ox and the howitzer tank drive, aim and fire.</para>
+/// <para>v0.1.1 (item 10): every key below but Esc is the player's (KeyMap.Direct, the Keys page: c.Map["direct.forward"] and the rest); the defaults are named. 1-9 no longer switch men.
+/// A man: mouse look, W A S D, left fire, right aims down the sights, Shift sprint, C crouch, Z prone (each a toggle), R reload, G grenade, Space vault, the wheel or Q the
+/// launcher's tube, the middle button held shows where the squad would stand at the crosshair and sends it there on release. A vehicle: W A S D
 /// drive, the mouse aims, left fire, right the scope. The howitzer tank's aim view: the cursor on the ground is the aim point, right-drag moves the view while the gun keeps
 /// following the cursor, left fires (only once stopped and settled: the rules say Settling / Ready / Turning / Loading).</para>
 /// <para>Feel: the look is the picture's own, at full frame rate, and goes to the rules every frame; the body's place is predicted from the keys and eased back to the rules' place
@@ -21,15 +23,12 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class DirectPart : IPlayPart
 {
-    private enum Ride : byte { Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed: the cab's view, the chase camera */ Plough }
+    private enum Ride : byte { Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed: the cab's view, the chase camera */ Plough, /* v0.1.1 (item 10): a cargo truck, the same views */ Cargo }
     /// <summary>The keys that still reach the game while driving: pause, hide, full screen, the developer's and the problem report.</summary>
     public static readonly string[] Through = ["P", "Pause", "F11", "F12", "F9"]; // and the hide key, whichever the player set (Update): F10 itself passes only while it hides
-    /// <summary>What each key does while driving (CONTROLS.md, direct control). No key does two things; T (or the player's own "direct" key) cycles, Esc leaves.</summary>
-    public static readonly (string Key, string What)[] Own =
-    [
-        ("W", "forward"), ("S", "back"), ("A", "left"), ("D", "right"), ("Shift", "sprint"), ("C", "crouch"), ("Z", "lie down"), ("R", "reload"), ("G", "grenade"), ("Space", "vault"), ("Q", "the launcher's tube"),
-        ("1", "man 1"), ("2", "man 2"), ("3", "man 3"), ("4", "man 4"), ("5", "man 5"), ("6", "man 6"), ("7", "man 7"), ("8", "man 8"), ("9", "man 9"), ("Escape", "leave"), ("P", "pause"),
-    ];
+    /// <summary>What each key does while driving by default (CONTROLS.md, direct control): KeyMap.Direct's keys, then Esc and P. No key does two things; T (or the player's own "direct" key)
+    /// cycles, Esc leaves. v0.1.1 (item 10): the player may change every one but Esc and P on the Keys page; <see cref="Steer"/> reads the map, not this list. No 1-9.</summary>
+    public static readonly (string Key, string What)[] Own = [.. KeyMap.Direct.Select(d => (d.Classic, d.Says)), ("Escape", "leave"), ("P", "pause")];
     private const float Thrown = 3, Said = 3.5f;
 
     private readonly PostGuess[] _ghosts = new PostGuess[64]; private readonly int[] _men = new int[9], _slots = new int[9]; private readonly float[] _health = new float[9]; private readonly DirectHud _hud = new(); private readonly DirectAim.Words _words = new();
@@ -42,11 +41,12 @@ public sealed class DirectPart : IPlayPart
     // Build 5 (fp W1, the AAA feel): the recoil the rules put on his aim as the picture shows it (eased), the view's shake on a shot, the eye's height (eased between stances),
     // his shots so far (each kicks the held rifle), the kill mark, the bugs his rounds struck this tick (a kill mark when one of them died), Shift as it was, the keys sent last.
     private Vector2 _kick, _shake; private float _eyeH = float.NaN, _kill; private int _shots, _struckN; private readonly int[] _struck = new int[32]; private bool _shiftWas; private SteerKeys _sent; private Dice _dice = new(0x5EED);
+    /// <summary>v0.1.1 (item 10): direct control's keys as the player set them (KeyMap.Direct), read once a frame.</summary>
+    private string _kForward = "W", _kBack = "S", _kLeft = "A", _kRight = "D", _kSprint = "Shift", _kCrouch = "C", _kProne = "Z", _kReload = "R", _kGrenade = "G", _kVault = "Space", _kTube = "Q";
 
     public DirectPart(PlayContext c) { }
     public string Name => "Direct control";
     public int Order => 1;
-    public IReadOnlyList<(string Key, string What)> Keys => Own;
 
     /// <summary>The player's camera hand; PlayApp sets it.</summary>
     public PlayCamera? Hand { get; set; }
@@ -75,11 +75,11 @@ public sealed class DirectPart : IPlayPart
             if (_view == DirectView.None) return;
         }
         _now = c.Battle.Steering();
-        if (_now.Body < 0) { Leave(c, _now.Why.Length > 0 ? _now.Why : "The hand let go"); return; }
+        if (_now.Body < 0) { Leave(c, _now.Why.Length > 0 ? _now.Why : "Left direct control"); return; }
         if (_now.Body != _body) Adopt(c, _now.Body, true);
         if (input.Take(key)) { Cycle(c); if (_view == DirectView.None) return; }
         if (input.Take("Escape")) { Leave(c, ""); return; }
-        var st = Data(c); var p = input.Pressed;
+        var st = Data(c); var p = input.Pressed; Keys(c.Map);
         // The look: the mouse turns him (a yaw that grows turns him left, so the mouse to the right takes it down), slower through a narrow lens.
         if (WantsCursor)
         {
@@ -87,25 +87,24 @@ public sealed class DirectPart : IPlayPart
             if (_ride == Ride.Tank) { var o = Ox(c); _pitch = Math.Clamp(_pitch, -o.PitchDown * MathF.PI / 180, o.PitchUp * MathF.PI / 180); } // the Ox's gun dips and rises only so far (the rules hold it there too)
         }
         float Axis(string a, string b) => (input.Held.Contains(a) ? 1 : 0) - (input.Held.Contains(b) ? 1 : 0);
-        var move = new Vector2(Axis("D", "A"), Axis("W", "S"));
+        var move = new Vector2(Axis(_kRight, _kLeft), Axis(_kForward, _kBack));
         SteerKeys keys = SteerKeys.None;
         if (_ride == Ride.Man)
         {
             // Build 5 (fp W1): crouch while sprinting slides (the rules: held.slide) and leaves him crouched; Shift held on doesn't stand him up again, a new press of it does.
-            var sprintHeld = input.Shift && move.Y > 0; var shiftNew = input.Shift && !_shiftWas; _shiftWas = input.Shift;
-            if (sprintHeld && !_crouch && !_prone && p.Contains("C")) { _edge |= SteerKeys.Slide; keys |= SteerKeys.Sprint; _crouch = true; _prone = false; }
+            var sprint = input.Held.Contains(_kSprint); var sprintHeld = sprint && move.Y > 0; var shiftNew = sprint && !_shiftWas; _shiftWas = sprint;
+            if (sprintHeld && !_crouch && !_prone && p.Contains(_kCrouch)) { _edge |= SteerKeys.Slide; keys |= SteerKeys.Sprint; _crouch = true; _prone = false; }
             else
             {
-                if (p.Contains("C")) { _crouch = !_crouch; _prone = false; } if (p.Contains("Z")) { _prone = !_prone; _crouch = false; }
+                if (p.Contains(_kCrouch)) { _crouch = !_crouch; _prone = false; } if (p.Contains(_kProne)) { _prone = !_prone; _crouch = false; }
                 if (sprintHeld && (!_crouch && !_prone || shiftNew)) { keys |= SteerKeys.Sprint; _crouch = _prone = false; } // sprinting stands him up
             }
             if (_crouch) keys |= SteerKeys.Crouch; if (_prone) keys |= SteerKeys.Prone;
-            if (p.Contains("G")) _edge |= SteerKeys.Grenade; if (p.Contains("Space")) _edge |= SteerKeys.Vault; if (p.Contains("Q") || input.Wheel != 0) _edge |= SteerKeys.NextWeapon;
-            for (var k = 1; k <= 9; k++) if (p.Contains(KeyNames[k]) && k - 1 < _menN && _men[k - 1] != _body) { Jump(c, _men[k - 1]); break; }
+            if (p.Contains(_kGrenade)) _edge |= SteerKeys.Grenade; if (p.Contains(_kVault)) _edge |= SteerKeys.Vault; if (p.Contains(_kTube) || input.Wheel != 0) _edge |= SteerKeys.NextWeapon;
             SendSquad(c, input.MiddleDown);
         }
-        if (p.Contains("R")) _edge |= SteerKeys.Reload;
-        if (_ride == Ride.Truck && p.Contains("Space")) _edge |= SteerKeys.Legs; // Build 5: the Sower's legs up or down (sower W3); held left already fires (the ripple)
+        if (p.Contains(_kReload)) _edge |= SteerKeys.Reload;
+        if (_ride == Ride.Truck && p.Contains(_kVault)) _edge |= SteerKeys.Legs; // Build 5: the Sower's legs up or down (sower W3) on the Vault key; held left already fires (the ripple)
         if (_view == DirectView.Aim)
         {
             // The howitzer tank's aim view: the cursor on the ground is the aim point; the right button drags the view (PlayCamera), the gun keeps following the cursor.
@@ -119,11 +118,18 @@ public sealed class DirectPart : IPlayPart
             if (_ride is Ride.GunTank or Ride.Tank) _aim = Ahead(c, 400); else if (_ride == Ride.Truck) _aim = Ahead(c, MathF.Max(400, _now.Reach + 100)); // the chase camera's aim: the ground at the crosshair
             input.LeftPressed = input.LeftReleased = input.RightPressed = input.RightReleased = false; input.Wheel = 0; input.MiddleDown = false; input.OverPanel = true; // nothing else answers the mouse
         }
-        input.Held.Remove("W"); input.Held.Remove("A"); input.Held.Remove("S"); input.Held.Remove("D"); // W A S D drive the body, never the commander's view
+        input.Held.Remove(_kForward); input.Held.Remove(_kLeft); input.Held.Remove(_kBack); input.Held.Remove(_kRight); // the driving keys drive the body, never the commander's view
         // Every key but the game's own is direct control's while driving.
         var hide = c.Map["hide"]; for (var i = p.Count - 1; i >= 0; i--) if (Array.IndexOf(Through, p[i]) < 0 && p[i] != hide) p.RemoveAt(i); // the hide key as the player set it (b4-gaps)
         c.Battle.Steer(new Sim.Steer(_body, move, _yaw, _pitch, keys | _edge, _aim.X, _aim.Y, (byte)_view)); _edge = SteerKeys.None; _sent = keys;
-        _now = c.Battle.Steering(); if (_now.Body < 0) Leave(c, _now.Why.Length > 0 ? _now.Why : "The hand let go");
+        _now = c.Battle.Steering(); if (_now.Body < 0) Leave(c, _now.Why.Length > 0 ? _now.Why : "Left direct control");
+    }
+
+    /// <summary>v0.1.1 (item 10): direct control's keys from the player's map (the Keys page), and the HUD's key hints with them. No garbage: the map hands back its own strings.</summary>
+    private void Keys(KeyMap map)
+    {
+        _kForward = map["direct.forward"]; _kBack = map["direct.back"]; _kLeft = map["direct.left"]; _kRight = map["direct.right"]; _kSprint = map["direct.sprint"]; _kCrouch = map["direct.crouch"];
+        _kProne = map["direct.prone"]; _kReload = map["direct.reload"]; _kGrenade = map["direct.grenade"]; _kVault = map["direct.vault"]; _kTube = map["direct.tube"]; _hud.Keys(map);
     }
 
     /// <summary>After the rules have stepped this frame: the camera at the body (predicted, eased), the lens, his own body hidden in first person. Blend: how far the picture is between the last two ticks.</summary>
@@ -243,7 +249,8 @@ public sealed class DirectPart : IPlayPart
                 var sight = _view == DirectView.First || Scoped; float camYaw = sight ? _now.TurretYaw : _yaw, camPitch = sight ? _now.TurretPitch : _pitch - 0.22f;
                 _hud.Ox(ui, _now, _fov, Scoped, _hit, camYaw, new Vector2(Wrap(_now.TurretYaw - camYaw), _now.TurretPitch - camPitch), new Vector2(Wrap(_yaw - camYaw), _pitch - camPitch)); break;
             }
-            default: _hud.Vehicle(ui, _now, _fov, Scoped, _hit, _yaw, _ride != Ride.Truck); break;
+            case Ride.GunTank: _hud.Vehicle(ui, _now, _fov, Scoped, _hit, _yaw, true); break; // its chase camera
+            default: _hud.Drive(ui, _now, _yaw); break; // v0.1.1 (item 10): the cargo truck and the Construction Vehicle: they drive, nothing to fire
         }
         DirectHud.Said(ui, _said, _saidFor);
     }
@@ -302,10 +309,11 @@ public sealed class DirectPart : IPlayPart
 
     private void Enter(PlayContext c, PlayInput input)
     {
+        // v0.1.1 (item 10): the man (or vehicle) under the mouse; else the man in hand; else a random man of the first squad in hand (a vehicle's crew: the vehicle they ride).
         var id = -1; var picked = c.Pick(input.Mouse, 18); if (picked >= 0 && Find(c, picked, out var pb) && pb.Side == Side.Humans) id = picked;
         if (id < 0 && c.ChosenMan >= 0 && Find(c, c.ChosenMan, out var man) && man.Side == Side.Humans) id = c.ChosenMan; // Build 5 (gaps; item 24): loose men in hand: T takes one of them
         if (id < 0) foreach (var g in c.Chosen) { id = Member(c, g); if (id >= 0) break; }
-        if (id < 0) { Say("Select a squad or a vehicle first, or point at one of our men"); return; }
+        if (id < 0) { Say("Select a man, squad or vehicle"); return; }
         c.Battle.Steer(new Sim.Steer(id, Vector2.Zero, Find(c, id, out var b) ? b.Yaw : 0, 0, SteerKeys.None, (float)b.X, (float)b.Z, 1)); var now = c.Battle.Steering();
         if (now.Body < 0) { Say(now.Why.Length > 0 ? now.Why : "He can't be driven"); return; }
         _now = now; Adopt(c, now.Body, false); _view = _ride is Ride.GunTank or Ride.Truck ? DirectView.Aim : DirectView.First; _tremble = 0; c.Direct = _view; c.DirectBody = _body; c.Deeds.Did("direct");
@@ -333,26 +341,22 @@ public sealed class DirectPart : IPlayPart
         if (movedOn && _body >= 0 && Find(c, _body, out var old) && (_flung > 0 || old.Lift > 0.3f)) { _thrown = _body; _thrownFor = Thrown; } _flung = 0;
         _body = id; _index = -1; _eye = default; _gunner = -1; _ghostN = 0; _ordering = false; c.DirectBody = id; _kick = _shake = default; _shots = 0;
         if (!Find(c, id, out var b)) return; var name = c.Battle.Kinds[b.Kind].Name;
-        _ride = name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? Ride.Truck : name == "plough" ? Ride.Plough : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
+        _ride = name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? b.Look == 1 ? Ride.Truck : Ride.Cargo /* the Sower is a truck with Look 1 */ : name == "plough" ? Ride.Plough : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
         if (!movedOn || _ride != Ride.Man) { _yaw = _ride is Ride.Truck or Ride.Tank ? b.AimYaw : b.Yaw; _pitch = _ride == Ride.Tank ? b.AimPitch : 0; } // the Ox: the look starts where its gun points
         _crouch = _prone = false; _eye = Drawn(b, 1); _group = c.Battle.GroupOf(id);
         if (c.Battle is IChanging { Data.Kinds: { } kinds }) foreach (var k in kinds) if (k.Name == name) { _walk = MathF.Max(0.3f, k.Walk); _run = MathF.Max(_walk, k.Run); }
         if (movedOn && _ride == Ride.Man && _thrown < 0) Say("Now the next man"); Roster(c);
     }
 
-    /// <summary>1-9: the hand goes to that man of the squad.</summary>
-    private void Jump(PlayContext c, int id)
+    /// <summary>v0.1.1 (item 10): a random able man of a group of ours, or -1. Men riding come first: a vehicle's crew (or a squad on a truck) means the vehicle is taken.
+    /// Random is fine (the owner: the war needn't repeat).</summary>
+    private int Member(PlayContext c, int group)
     {
-        c.Battle.Steer(new Sim.Steer(id, Vector2.Zero, _yaw, _pitch, SteerKeys.None, _aim.X, _aim.Y, (byte)_view)); var now = c.Battle.Steering();
-        if (now.Body < 0) { Leave(c, now.Why); return; } if (now.Body == _body) { Say("He can't be taken now"); return; } _now = now; _body = -1; Adopt(c, now.Body, false);
-    }
-
-    /// <summary>An able man of a group of ours, the lowest slot first; or -1.</summary>
-    private static int Member(PlayContext c, int group)
-    {
-        var best = -1; var slot = int.MaxValue; foreach (ref readonly var b in c.Battle.Bodies)
+        var best = -1; var n = 0; var riding = false; foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans || b.Act is Act.Dead or Act.Wounded || b.Asleep || b.Slot >= slot || c.Battle.GroupOf(b.Id) != group) continue; best = b.Id; slot = b.Slot;
+            if (b.Side != Side.Humans || b.Act is Act.Dead or Act.Wounded || b.Asleep || c.Battle.GroupOf(b.Id) != group) continue;
+            var rides = b.Carrier >= 0; if (rides && !riding) { riding = true; n = 0; } else if (!rides && riding) continue;
+            if (_dice.Below(++n) == 0) best = b.Id; // each of the n seen so far is kept with chance 1/n
         }
         return best;
     }
@@ -446,5 +450,4 @@ public sealed class DirectPart : IPlayPart
     private void Ease(float want, float dt) { if (!float.IsFinite(_fov) || _fov <= 0) _fov = want; _fov += (want - _fov) * (1 - MathF.Exp(-dt * 18)); if (MathF.Abs(want - _fov) < 0.05f) _fov = want; }
 
     private void Say(string words) { _said = words; _saidFor = Said; }
-    private static readonly string[] KeyNames = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 }

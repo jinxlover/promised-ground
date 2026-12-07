@@ -4,7 +4,7 @@ using Dirtside.Sim.Battle;
 
 namespace Dirtside.Sim.Tests;
 
-/// <summary>Build 5, track supply (wave 2): rockets are their own good behind Rocketry, the Sower takes them only from a supply depot or repair depot, and the repair depot mends
+/// <summary>Build 5, track supply (wave 2): rockets are their own good behind Rocketry, the Sower takes them only from a supply depot, repair depot or (v0.1.1) ammo crate, and the repair depot mends
 /// parked vehicles (two at once, for iron) and calls damaged idle trucks to it. Does-it-break checks only; how it plays is the owner's. Each was seen failing once (docs/reports/b5-supply.md).</summary>
 public class B5SupplyTests
 {
@@ -47,6 +47,7 @@ public class B5SupplyTests
         Assert.Equal(0, s.TakeRockets(depot.X + 200, depot.Z, 16)); // too far
         Assert.Equal(16, s.TakeRockets(depot.X + 8, depot.Z, 16)); Assert.Equal(4, depot.Has[(int)Good.Rockets]);
         var repair = Place(s, "repair_depot", w.Ship.X + 200, w.Ship.Z); repair.Has[(int)Good.Rockets] = 5; Assert.Equal(5, s.TakeRockets(repair.X, repair.Z + 12, 16));
+        var crate = Place(s, "crate", w.Ship.X, w.Ship.Z + 300); crate.Has[(int)Good.Rockets] = 6; Assert.Equal(6, s.TakeRockets(crate.X + 5, crate.Z, 16)); // v0.1.1 (A2, EXEC011 q14): an ammo crate holds rockets too
     }
 
     [Fact]
@@ -61,7 +62,7 @@ public class B5SupplyTests
         Assert.True(w.Ship.Has[(int)Good.Iron] < iron, "mending paid no iron");
         // no iron anywhere: it waits, says so, and mends nothing
         ref var u = ref b[trucks[0]]; u.Hp = u.Full * 0.6f; foreach (var st in w.Buildings) st.Has[(int)Good.Iron] = 0; repair.Work = 0.99f;
-        s.StepRepairDepots(); Assert.Equal(u.Full * 0.6f, u.Hp, 1); Assert.Equal("Mending waits for iron", repair.Why);
+        s.StepRepairDepots(); Assert.Equal(u.Full * 0.6f, u.Hp, 1); Assert.Equal("Waiting for iron", repair.Why);
     }
 
     [Fact]
@@ -94,7 +95,7 @@ public class B5SupplyTests
     [Fact]
     public void A_supply_depot_full_of_ammunition_still_takes_factory_goods()
     {
-        using var s = NewWar(); var w = War(s); w.Known.Add("rocketry"); var depot = Place(s, "depot", w.Ship.X - 80, w.Ship.Z - 80); depot.Keep = 1;
+        using var s = NewWar(); var w = War(s); w.Known.Add("rocketry"); var depot = Place(s, "depot", w.Ship.X - 80, w.Ship.Z - 80);
         foreach (var g in new[] { Good.Rounds, Good.Shells, Good.Rockets }) depot.Has[(int)g] = (int)Call(s, "MostOf", depot, g)!;
         Assert.True(depot.Has[(int)Good.Rockets] > 0, "a third of the supply depot is for rockets after Rocketry");
         Assert.Equal(s.Data.Buildings[Kind(s, "depot")].GoodsRoom, (int)Call(s, "MostOf", depot, Good.Iron)!);

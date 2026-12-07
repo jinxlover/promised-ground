@@ -384,6 +384,12 @@ public sealed class Earth : ILoaded
 
     public void Scorch(double x, double z, float radius) => Each(x, z, radius * 1.8f, radius * 1.8f, false, false, new Burnt(radius));
 
+    /// <summary>v0.1.1 (A1, answer 7): a bug dig cut into the ground: shelves along a spiral, steps a turn deep, from the rim at radius down to depth at the middle; under: metres the
+    /// shelves lie below the dig's own model (none at the very middle, where its base stands). The same shape as tools/blender/bugworks build_works.py dig_h, in the work's own frame
+    /// (yaw as the place model turns). Only lowers: cut twice, it is the same cut.</summary>
+    public void Spiral(double x, double z, float yaw, float radius, float depth, float turns, int steps, float under) =>
+        Each(x, z, radius + 0.5f, radius + 0.5f, false, true, new Spiralled(radius, depth, MathF.Max(0.1f, turns), Math.Max(1, steps), under, MathF.Sin(yaw), MathF.Cos(yaw)));
+
     /// <summary>One wheel or track along a straight piece, <paramref name="half"/> metres to each side. Passing again presses deeper, up to a point.</summary>
     public void Rut(double x0, double z0, double x1, double z1, float half)
     {
@@ -489,6 +495,17 @@ public sealed class Earth : ILoaded
         {
             var s = MathF.Sqrt(dx * dx + dz * dz) / radius + 0.75f * Slow(ix, iz, 9) + 0.35f * Fine(ix, iz); if (s > 1.2f) return;
             soil = Most(soil, 0.25f * (1 - Ramp(0.2f, 0.7f, s)), 0.7f * (1 - Ramp(0.5f, 1, s)), 0.95f - 0.95f * Ramp(0.25f, 1.15f, s), 0);
+        }
+    }
+
+    private readonly struct Spiralled(float radius, float depth, float turns, int steps, float under, float sin, float cos) : ITouch
+    {
+        public void At(ref uint shape, ref uint soil, float dx, float dz, int ix, int iz)
+        {
+            var r = MathF.Sqrt(dx * dx + dz * dz); if (r > radius || radius <= 0) return; float xm = dx * cos - dz * sin, zm = dx * sin + dz * cos; var a = MathF.Atan2(zm, xm); if (a < 0) a += MathF.Tau;
+            var q = MathF.Min(turns, (radius - r) / radius * turns + a / MathF.Tau / turns * 0.9f); var step = MathF.Floor(q * steps) / (steps * turns); var to = -depth * MathF.Min(1, step * 1.08f);
+            if (r > 0.6f) to -= under * (1 - Ramp(radius - 0.5f, radius, r)); if (to < Rise(shape)) shape = (shape & 0xFFFF0000u) | BitConverter.HalfToUInt16Bits((Half)to);
+            soil = Most(soil, 0.9f, 1, 0, 0);
         }
     }
 

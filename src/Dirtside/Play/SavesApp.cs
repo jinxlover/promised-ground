@@ -58,7 +58,7 @@ public sealed partial class PlayApp
     private void Written()
     {
         var t = _writing!; _writing = null; SavesVersion++; try { GameLog.Say(Area.Files, t.GetAwaiter().GetResult()); _savedAt = _savingAt; Tell(_written!.Kind == "auto" ? "Saved by itself" : "Saved"); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException) { GameLog.Say(Area.Files, "WRONG: the save could not be written: " + e); Tell("The war could not be saved: " + e.Message + " The saves from before are still whole.", true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException) { GameLog.Say(Area.Files, "WRONG: the save could not be written: " + e); Tell("The war could not be saved: " + e.Message, true); }
     }
 
     /// <summary>The player leaves this war, for another or for good: whatever was being written is finished, and what came after it is saved too.</summary>

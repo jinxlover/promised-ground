@@ -3,6 +3,14 @@
 
 **Coal (was Nitre) is the powder for ammunition (owner, 5 Dec 2026).**
 
+**v0.1.1: what is built (owner, 6 December 2026; `reports/v011-supply.md`). This wins over the rest of this file where they differ.**
+- **Runners carry.** No Bearer squad: each rifle squad's own runner walks from the nearest supply depot (or the ship) to the ammo crate near his squad (within 60 m) when it is under half full, and fills it. He doesn't go while his squad is in melee. A dead runner's load is lost.
+- **Ammo crates hold every kind:** rounds, shells and rockets (24 / 40 / 12). A small box, 2 iron, built by any squad that logically could (a rifle squad's engineer, Engineers, the Construction Vehicle, workers), outside the border too. It is the plain first form of the shelf. Squads, bunker runners, tanks, gun crews and the Sower draw from it.
+- **Gun crews stack 10.** A man of the crew carries 4 shells at a time from the nearest supply depot, crate or the ship and stacks them by the gun, up to 10 (`supply.gunStack`, room for upgrades). The gun loads only from its stack; two men stay at the gun.
+- **Works to supply depot: belts, or hand carry.** Where an inserter takes from the ammunition works, belts carry it. Otherwise idle workers carry it by hand to the emptiest supply depot, until belts are laid.
+- **No trucks for ammunition.** Trucks carry ore, food, iron, coal, steel, works goods and finished guns. Supply depots no longer fill each other.
+- **No dial.** The supply depot only holds goods: its panel shows name, health, what it holds and the most it holds. No slider, no "First", no "minutes of fighting at the front".
+
 **In ten lines**
 1. Every round fired was dug, made, carried and handed over. Nothing appears.
 2. The player places a dump, says how much to keep, and says who comes first. **People do the rest.** Never a click on a truck.

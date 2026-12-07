@@ -19,7 +19,7 @@ public sealed partial class BattleSim
         if (SteeredSquad >= 0 && (SteeredSquad == q.I || q.Band >= 0 && _squads[SteeredSquad].Band == q.Band)) return; // never a squad driven by hand (critic 3.13); Steer took it back
         if (a.Mode != mode) { a.Mode = mode; for (var k = 0; k < Infantry; k++) if (_squads[k].Aide > 0) _squads[k].Aide = mode; }
         if (mode == 2) { a.GoalSet = o.X != 0 || o.Z != 0; if (a.GoalSet) { var edge = _g.Half - 6; a.GoalX = Math.Clamp(o.X, -edge, edge); a.GoalZ = Math.Clamp(o.Z, -edge, edge); } }
-        q.Aide = mode; a.Told[q.I] = 0; a.Role[q.I] = 0; a.Fire[q.I] = 0; q.QueueN = 0; if (q.Trade is Trade.Engineers or Trade.Plough) { q.Hand = 2; q.Site = -1; }
+        q.Aide = mode; a.Told[q.I] = 0; a.Role[q.I] = 0; q.QueueN = 0; if (q.Trade is Trade.Engineers or Trade.Plough) { q.Hand = 2; q.Site = -1; }
     }
 
     /// <summary>An order from outside takes the squad it is for back from the commander, with its whole band. Its orders still waiting are forgotten.</summary>

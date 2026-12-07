@@ -14,8 +14,8 @@ namespace Dirtside.Sim.Battle;
 // It dies: the crew get out beside it and are an ordinary small squad from then on (Thrown, BattleSim.War.Rides.cs). Its crew all gone: a wreck.
 public sealed partial class BattleSim
 {
-    private const string OxReady = "Ready", OxLoading = "Loading", OxNoShells = "No shells", OxNoCrew = "Nobody left to fire it", OxLost = "Battle tank lost: its crew is gone",
-        OxBailed = "Battle tank lost: its crew got out", OxFiring = "Firing", OxDriving = "Driving", OxAttacking = "Attacking", OxHolding = "Holding", OxFetching = "Fetching shells", OxTooNear = "Too near to hit";
+    private const string OxReady = "Ready", OxLoading = "Loading", OxNoShells = "No shells", OxNoCrew = "Nobody left to fire it",
+        OxBailed = "Battle tank crew got out", OxFiring = "Firing", OxDriving = "Driving", OxAttacking = "Attacking", OxHolding = "Holding", OxFetching = "Fetching shells", OxTooNear = "Too near to hit";
     [Save.Made("words made from numbers when asked")] private string _oxWhy = ""; [Save.Made("words made from numbers when asked")] private int _oxWhyOf = -1;
 
     private int OxCount() { var n = 0; foreach (var r in _w!.Rides) if (r.BattleTank && r.Lift != Lift.None) n++; return n; }
@@ -24,7 +24,7 @@ public sealed partial class BattleSim
     private string OxWhyNot()
     {
         var n = OxCount(); var most = _d.BattleTank.Most; if (n >= most) { if (_oxWhyOf != n * 1000 + most || _oxWhy.Length == 0) { _oxWhyOf = n * 1000 + most; _oxWhy = $"Most battle tanks: {n} of {most}"; } return _oxWhy; }
-        var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No more squads fit into this war";
+        var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No room for more squads";
         return NextTruck() < 0 ? NoTruckFits : "";
     }
 
@@ -52,7 +52,7 @@ public sealed partial class BattleSim
         {
             ref var m = ref _b[i]; if (!m.Able || m.Broken) continue; if (!m.Riding) { float mx = m.X - b.X, mz = m.Z - b.Z; if (mx * mx + mz * mz > 15 * 15) continue; m.Riding = true; m.Carrier = truck; Do(ref m, Act.Ride); } if (m.Role == Role.Gunner) gunner = i;
         }
-        if (q.Able == 0) { float lx = b.X, lz = b.Z; Out(t); Kill(truck, Vector3.Zero, 0, 0); Tell(NewsKind.Bad, OxLost, lx, lz); return; } // nobody left to drive it: a wreck
+        if (q.Able == 0) { Out(t); Kill(truck, Vector3.Zero, 0, 0); return; } // nobody left to drive it: a wreck
         var going = q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz);
         if (going && left < 8) { q.Order = Order.Hold; q.Since = _tick; going = false; }
         // Shells (and the rail gunner's rounds): room for more and a store within supply.fetch: beside it, it takes them; holding with nothing to shoot, it drives there.

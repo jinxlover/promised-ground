@@ -93,11 +93,11 @@ public sealed partial class BattleSim
     /// <summary>Why this squad can't be given this kit, or "". The words are made only when an order is refused.</summary>
     private string KitWhyNot(Squad q, int kit)
     {
-        if (q.Able == 0 || q.Trade != Trade.Soldiers || q.Spare && q.Used == 0) return $"Squad {q.I + 1}: only soldiers' squads take kit";
+        if (q.Able == 0 || q.Trade != Trade.Soldiers || q.Spare && q.Used == 0) return $"Squad {q.I + 1}: soldiers only";
         var has = KitsOf(q); var bit = (ushort)(1 << kit); var waiting = KitsWaiting(q.I); if (((has | waiting) & bit) != 0) return $"Squad {q.I + 1} has {_d.Kits[kit].Shown.ToLowerInvariant()} already";
         var slots = Math.Max(0, _d.Kit.Slots); var used = BitOperations.PopCount((uint)(has | waiting)); if (used >= slots) return $"Squad {q.I + 1}: no free kit slot ({used} of {slots})";
         var d = _d.Kits[kit]; if (d.Swap is not null) { var riflemen = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Act != Act.Dead && _b[i].Role == Role.Rifleman) riflemen++; if (riflemen < Math.Max(1, d.Many)) return $"Squad {q.I + 1} has too few riflemen ({riflemen})"; }
-        if (d.Charges > 0) { var engineer = false; for (var i = q.First; i < q.First + q.Count; i++) engineer |= _b[i].Act != Act.Dead && _b[i].Role == Role.Engineer; if (!engineer) return $"Squad {q.I + 1} has no engineer to carry charges"; }
+        if (d.Charges > 0) { var engineer = false; for (var i = q.First; i < q.First + q.Count; i++) engineer |= _b[i].Act != Act.Dead && _b[i].Role == Role.Engineer; if (!engineer) return $"Squad {q.I + 1} has no engineer"; }
         return "";
     }
 

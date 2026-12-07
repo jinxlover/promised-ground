@@ -35,10 +35,36 @@ public sealed partial class Commands
     /// <summary>For tests: this group has a card on the strip.</summary>
     public bool OnStrip(int group) { Layout(); for (var k = 0; k < _cells; k++) if (_g[_cellOf[k]].Number == group) return true; return false; }
 
-    private void Give(PlayContext c, in Order o) { c.Battle.Give(o); if (o.Kind != OrderKind.Post) LastOrder = o; }
+    /// <summary>Every order the hands give. To a group with single men in hand (v0.1.1, A3.1): those men take it alone and stay in their squad, side by side where it sends them
+    /// (or along its line); the squad's own places (Post) aren't sent for them. Kinds a man can't take alone (build, join, the commander) go to the whole group.</summary>
+    private void Give(PlayContext c, in Order o)
+    {
+        if (o.Man < 0 && Partial(o.Group)) { if (o.Kind == OrderKind.Post) return; if (ManOrder(o.Kind)) { GiveMen(c, o); return; } }
+        c.Battle.Give(o); if (o.Kind != OrderKind.Post) LastOrder = o; if (o.Man < 0 && o.Kind is not (OrderKind.Post or OrderKind.HoldFire)) DropQueuesOf(o.Group); // v0.1.1 (owed-window): the whole squad's order takes its men told alone back (CommandsQueue.cs)
+    }
+    private static bool ManOrder(OrderKind k) => k is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire;
+
+    /// <summary>One order a man in hand of that group, each to his own spot (<see cref="ManSpot"/>).</summary>
+    private void GiveMen(PlayContext c, in Order o)
+    {
+        var all = MenOf(o.Group); var k = 0; var walks = o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol;
+        for (var m = 0; m < _menN; m++)
+        {
+            if (_menGroup[m] != o.Group) continue; var one = o with { Man = _men[m] }; if (walks) { var (at, _) = ManSpot(o, k++, all); one = one with { X = at.X, Z = at.Y, ToX = at.X, ToZ = at.Y, What = o.What == 1 ? 0 : o.What }; }
+            GiveOneMan(c, one); LastOrder = one; // v0.1.1 (owed-window): Shift queues for him as for a squad (CommandsQueue.cs)
+        }
+    }
+
+    /// <summary>Where the k-th of so many single men of one group goes for this order, and the way he looks: along a drawn line, or side by side across the way they go
+    /// (the squad's spacing). The ghosts show the very same places.</summary>
+    private (Vector2 At, float Yaw) ManSpot(in Order o, int k, int all)
+    {
+        var to = new Vector2(o.X, o.Z); var from = Find(o.Group) is >= 0 and var i ? new Vector2(_g[i].X, _g[i].Z) : to; var way = to - from; var yaw = way.LengthSquared() > 1 ? MathF.Atan2(way.X, way.Y) : 0;
+        if (o.What == 1) { var b = new Vector2(o.ToX, o.ToZ); var d = b - to; var look = new Vector2(-d.Y, d.X); return (all <= 1 ? (to + b) / 2 : Vector2.Lerp(to, b, (k + 0.5f) / all), look.LengthSquared() > 0.01f ? MathF.Atan2(look.X, look.Y) : yaw); } // the rules face left of the line as one looks along it
+        var side = way.LengthSquared() < 64 ? new Vector2(0, 1) : Vector2.Normalize(new Vector2(-way.Y, way.X)); return (to + side * ((k - (all - 1) / 2f) * _spaceM), yaw);
+    }
 
     /// <summary>Hints by the cursor (the badges): the player's option on the menu's keys page.</summary>
-    private static bool Hints(PlayContext c) => c.Map.Hints;
 
     /// <summary>What a right click at this place on the window would do now. The door and the shield ask the rules, at most 8 times a second and only when the mouse has moved a metre (force: ask now).</summary>
     public void Hover(PlayContext c, Vector2 mouse, bool force = false)
@@ -135,14 +161,14 @@ public sealed partial class Commands
     private void Rally(PlayContext c)
     {
         if (_at is not { } p) return; var house = _wantHouse == c.ChosenBuilding ? -1 : _wantHouse; Give(c, new Order(OrderKind.Rally, c.ChosenBuilding, p.X, p.Y, What: house + 1)); c.Deeds.Did("rally");
-        _sent = p; _sentAt = _now; _sentWar = false; Say(house >= 0 ? "Meeting point: new people go to that building" : "Meeting point set: new people go there");
+        _sent = p; _sentAt = _now; _sentWar = false; Say(house >= 0 ? "Meeting point set" : "Meeting point set");
     }
 
     /// <summary>The door said yes: every walker in hand is told to go into what stands there (Move, What 2). The rules choose who fits; the rest take cover around it.</summary>
     private void GoIn(PlayContext c)
     {
         if (_rAt is not { } p) return; Walkers(int.MaxValue); foreach (var i in _walkers) { var k = _g[i].Number; _chase.Remove(k); Give(c, new Order(OrderKind.Move, k, p.X, p.Y, What: 2, Then: _then)); }
-        c.Deeds.Did("order enter"); _sent = p; _sentAt = _now; _sentWar = false; Say(_door.Truck ? "They get on the truck" : _door.Fit < _able ? "Not all fit: the rest take cover around it" : "They go in");
+        c.Deeds.Did("order enter"); _sent = p; _sentAt = _now; _sentWar = false; Say(_door.Truck ? "They get on the truck" : _door.Fit < _able ? "Not all fit" : "They go in");
     }
 
     /// <summary>The intent decided when the right button went down (Hover may change while it is held) is carried out when it is let go: the hammer (Mend: build, mend, dig; Repair:
@@ -161,7 +187,7 @@ public sealed partial class Commands
             case Want.Clear: Give(c, new Order(OrderKind.Deconstruct, -1, p.X, p.Y, p.X, p.Y)); n++; break;
         }
         if (n == 0) return; c.Deeds.Did(_rWant switch { Want.Repair => "order repair", Want.Wrench => "order repair depot", Want.Clear => "order clear", _ => "order mend" }); _sent = p; _sentAt = _now; _sentWar = false;
-        Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "They drive to the repair depot to be mended", Want.Clear => "Workers clear the wreck", _ when _workers => "Workers dig it", _ => "They build it" });
+        Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "Off to the repair depot", Want.Clear => "Workers clear the wreck", _ when _workers => "Workers dig it", _ => "They build it" });
     }
 
     // ---- J and K: bands (item 6). Any number of squads of one kind; the rules keep the band (BattleSim.Bands.cs).
@@ -171,27 +197,27 @@ public sealed partial class Commands
     {
         var n = 0; var kind = GroupKind.Squad; var mixed = false; for (var i = 0; i < _n; i++)
         {
-            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind; if (k is not (GroupKind.Squad or GroupKind.Engineers) || _g[i].Side != Side.Humans) return "Only rifle squads and Engineers join; guns, Sowers and Ploughs don't";
+            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind; if (k is not (GroupKind.Squad or GroupKind.Engineers) || _g[i].Side != Side.Humans) return "Only rifle squads and Engineers join";
             if (n++ == 0) kind = k; else if (k != kind) mixed = true;
         }
-        return n < 2 ? "Select two or more squads of one kind to join them" : mixed ? "Only squads of one kind join: rifles with rifles, Engineers with Engineers" : null;
+        return n < 2 ? "Select two or more squads of one kind" : mixed ? "Only squads of one kind join" : null;
     }
 
     private void JoinChosen(PlayContext c)
     {
         if (JoinWhy() is { } why) { Say(why); return; } var head = int.MaxValue; var squads = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { head = Math.Min(head, _g[i].Number); squads += Math.Max(1, _g[i].Squads); }
         for (var i = 0; i < _n; i++) if (_g[i].Number != head && _chosen.Contains(_g[i].Number)) Give(c, new Order(OrderKind.Join, head, What: _g[i].Number));
-        _chosen.Clear(); _chosen.Add(head); _seek = true; c.Deeds.Did("join"); Say($"{squads} squads fight as one now. {KeyMap.Shown(_map["part"])}: split them again");
+        _chosen.Clear(); _chosen.Add(head); _seek = true; c.Deeds.Did("join"); Say($"{squads} squads merged. {KeyMap.Shown(_map["part"])}: split");
     }
 
-    private string? PartWhy() { for (var i = 0; i < _n; i++) if (_g[i].Squads > 1 && _chosen.Contains(_g[i].Number)) return null; return "Nothing in hand is joined"; }
+    private string? PartWhy() { for (var i = 0; i < _n; i++) if (_g[i].Squads > 1 && _chosen.Contains(_g[i].Number)) return null; return "No merged squad selected"; }
 
     /// <summary>K: every joined squad in hand falls apart; all its squads stay in hand.</summary>
     private void PartChosen(PlayContext c)
     {
-        if (PartWhy() is { } why) { Say($"{why}. {KeyMap.Shown(_map["join"])} joins squads of one kind"); return; } _parted.Clear(); Span<int> band = stackalloc int[128];
+        if (PartWhy() is { } why) { Say(why); return; } _parted.Clear(); Span<int> band = stackalloc int[128];
         for (var i = 0; i < _n; i++) if (_g[i].Squads > 1 && _chosen.Contains(_g[i].Number)) { var m = c.Battle.CopyBand(_g[i].Number, band); Give(c, new Order(OrderKind.Part, _g[i].Number)); for (var k = 0; k < m; k++) _parted.Add(band[k]); }
-        foreach (var k in _parted) _chosen.Add(k); c.Deeds.Did("part"); Say("Split: each squad stands on its own again");
+        foreach (var k in _parted) _chosen.Add(k); c.Deeds.Did("part"); Say("Split");
     }
 
     // ---- What the hands show by the pointer and on the ground
@@ -212,7 +238,7 @@ public sealed partial class Commands
     /// <summary>One small badge beside the pointer: the open door, the shut door and why, the meeting-point flag, "Dig", or the faint cover shield. Hidden over panels, the strip and bugs, while dragging, from far, and with hints off.</summary>
     private void Badge(PlayContext c, IUi ui)
     {
-        if (_hand != Hand.Free || _want is Want.None or Want.Attack or Want.Face or Want.Follow or Want.Shells || _at is null || c.Camera.ViewWidthMetres > 480 || !Hints(c)) return;
+        if (_hand != Hand.Free || _want is Want.None or Want.Attack or Want.Face or Want.Follow or Want.Shells || _at is null || c.Camera.ViewWidthMetres > 480) return;
         var b = Look.Badge; var s = b.Size / 16f; var at = _mouse + new Vector2(b.OffsetX, b.OffsetY);
         switch (_want)
         {

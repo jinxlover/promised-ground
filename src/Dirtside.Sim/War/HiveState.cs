@@ -18,6 +18,9 @@ internal sealed class HivePlace
     public float PartyX, PartyZ; public int PartyAt;
     /// <summary>Bugs of its nests alive now (counted each second).</summary>
     public int Bugs, Nests;
+    /// <summary>v0.1.1 (A6, opening W1): every place but the Hive's own is a colony. AwakeAt: the tick one of ours woke it (a sting, a work hurt, our men near); -1: it rests.
+    /// Each colony wakes alone; the Hive's own place wakes only when the Hive turns to war.</summary>
+    public int AwakeAt = -1;
 }
 
 /// <summary>Something of ours the Hive's bodies have seen. Gone: seen fallen, or looked for and not found.</summary>
@@ -43,8 +46,14 @@ internal sealed class HiveMind
     public int[] PlaceOf = [], Cut = [], Since = []; public byte[] Doing = []; public bool[] Wild = [];
     /// <summary>By nest: deep asleep at home, far from us: its bodies (but its workers) are not stepped, copied or in the table of neighbours until it stirs. Worked out every second.</summary>
     public bool[] Deep = [];
-    public const byte Home = 0, Attacking = 1, Defending = 2, Founding = 3, Scouting = 4;
+    public const byte Home = 0, Attacking = 1, Defending = 2, Founding = 3, Scouting = 4, /* v0.1.1 (A6.6, opening W1): a group sent from the nearest colony to watch our base from afar */ Watching = 5;
     public int LastSpread, Raised, NextScout, RestUntil, Attacks, CalledBack, ThinkAt, AwakeAll = -1;
+    /// <summary>v0.1.1 (A6, opening W1). ColoniesMade: colonies that ever stood (those of the landing and those founded later); ColoniesLost: of them, lost. The Hive turns to war when
+    /// hive.json opening.colonyShare of them are lost. Watchers: watching groups raised so far (the first ones are free, those that replace the dead are paid). NextWatch: when the watchers
+    /// next look for a new spot. Why: what turned it (0 not yet, 1 the fortress, 2 the colonies, 3 the time).</summary>
+    public int ColoniesMade, ColoniesLost, Watchers, NextWatch, Why, ColoniesLanded;
+    /// <summary>v0.1.1 (A6.6): by nest, where a watching group looks at (what of ours it watches). ColoniesLanded: colonies that stood at the landing.</summary>
+    public float[] WatchX = [], WatchZ = [];
     /// <summary>What its bodies have seen of us: for every 256 m square the last tick somebody of ours was seen there (0: never), how many, and whether trucks.</summary>
     public int[] SeenAt = []; public ushort[] SeenMen = []; public bool[] SeenWheels = []; public float[] SeenX = [], SeenZ = [];
     public readonly List<HiveKnows> Buildings = new(256);

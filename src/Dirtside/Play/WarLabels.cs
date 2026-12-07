@@ -9,17 +9,17 @@ namespace Dirtside.Play;
 /// <summary>
 /// Words over the war's buildings (Build 3, item 5): none until the mouse rests on a building (interface.json hover), then its name and what it is doing or
 /// what is wrong; the chosen building always. Our finished buildings with a problem carry a small amber "!" with no words. Hold Alt: every label in view, as
-/// before. Resting on a field of ore we found says which ore and how much is left. From far away the signs take over (WarMarks).
+/// before. Resting on a field of ore we found says which ore and how much is left (not while a building is in hand: its ghost says it, A3 note 15). From far away the signs take over (WarMarks).
 /// Build 4 yards (the yards-look track, plan Q 3.8): resting on a belt says which way it runs, what rides it and whether it moves, has no power or is stuck; on an arm, what it takes from
 /// and gives to ("From a belt of iron ore to the electric furnace") and whether it carries, waits or has no power. Worked out from the yard views, as Works.Explain says it for the colony.
 /// </summary>
 public sealed class WarLabels : IPlayPart
 {
-    private sealed class Words { public string Name = "", Doing = "", Store = "", Extra = ""; public Vector4 Ink; public long Made = -1000; public BuildingNow Was; }
+    private sealed class Words { public string Name = "", Doing = "", Store = "", Extra = ""; public Vector4 Ink; public long Made = -1000; public BuildingNow Was; public float Fill = -1; }
     private const float Near = 420, Far = 950, SignsFrom = 300; private const int PatchBase = 1 << 24, YardBase = 1 << 26;
     private readonly YardView[] _yards = new YardView[16]; private int _yardsN; private readonly YardThing[] _things = new YardThing[24576]; private int _thingsN; private long _yardsAt = -100; private readonly Rider[] _riding = new Rider[64];
     private int _yardSaid = -1; private long _yardSaidAt = -1000; private string _yardKey = ""; private readonly List<LabelLine> _yardLines = []; private Vector2 _yardSpot;
-    private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.55f, 0.53f, 0.48f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1), Green = new(0.42f, 0.66f, 0.26f, 1);
+    private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.55f, 0.53f, 0.48f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1), Green = new(0.42f, 0.66f, 0.26f, 1), Red = new(0.95f, 0.12f, 0.06f, 1);
     private static readonly IComparer<(float Far, int At, Vector2 Where)> Nearest = Comparer<(float Far, int At, Vector2 Where)>.Create(static (x, y) => x.Far.CompareTo(y.Far));
     private readonly Dictionary<int, Words> _words = []; private readonly StoreNow[] _store = new StoreNow[16]; private readonly PatchNow[] _patches = new PatchNow[512]; private int _patchesN; private readonly List<(float Far, int At, Vector2 Where)> _seen = []; private readonly List<LabelLine> _lines = [];
     private readonly HoverRest _hover = new(InterfaceData.Now.Hover); private readonly float _nearLabel = InterfaceData.Now.Hover.NearLabel; private readonly Dictionary<int, string> _patchKeys = [];
@@ -27,7 +27,6 @@ public sealed class WarLabels : IPlayPart
 
     public string Name => "Labels";
     public int Order => 45;
-    public IReadOnlyList<(string Key, string What)> Keys => [("Rest the mouse on a building", "its name and what is wrong"), ("Hold Alt", "every building's label")];
     /// <summary>The building (or PatchBase + field) whose label the mouse has called up, or -1. For the tests.</summary>
     public int Hovered => _hover.Shown;
 
@@ -48,7 +47,7 @@ public sealed class WarLabels : IPlayPart
             var d = Vector2.DistanceSquared(at, _mouse); if (!onFoot && d < underFar) { underFar = d; under = b.Number; }
         }
         if (under < 0 && _ground is { } g2 && w < SignsFrom) under = YardThingAt(war, g2);
-        if (under < 0 && _ground is { } m) for (var i = 0; i < _patchesN; i++) { ref var p = ref _patches[i]; if (p.Found && Vector2.DistanceSquared(new(p.X, p.Z), m) < p.Radius * p.Radius) { under = PatchBase + p.Number; break; } }
+        if (under < 0 && _ground is { } m && c.Planning < 0) for (var i = 0; i < _patchesN; i++) { ref var p = ref _patches[i]; if (p.Found && Vector2.DistanceSquared(new(p.X, p.Z), m) < p.Radius * p.Radius) { under = PatchBase + p.Number; break; } }
         var shown = _hover.Step(under, _dt);
 
         _seen.Sort(Nearest); var fade = Math.Clamp((Far - w) / 200, 0, 1); if (_words.Count > 4000) _words.Clear();
@@ -70,13 +69,13 @@ public sealed class WarLabels : IPlayPart
         // Called up (rested on, or chosen): everything. With Alt as before: near, everything; further off, the name, and what is wrong.
         var full = chosen || rested || alt && (w < Near || Vector2.Distance(_mouse, at) < _nearLabel); var small = k.Does is Purpose.Burrow or Purpose.Gun or Purpose.Tower; if (alt && small && !chosen && !rested && w > 260 && !hurt && b.Built >= 1) return; var lack = b.Why != "" && !b.Ruin;
         var ink = b.Ruin ? Dim : Bone; _lines.Clear(); _lines.Add(new LabelLine(t.Name, ink, 15)); if (t.Doing != "" && (full || lack)) _lines.Add(new LabelLine(t.Doing, t.Ink, 13)); if (full && t.Extra != "") _lines.Add(new LabelLine(t.Extra, Bone, 13)); if (full && t.Store != "") _lines.Add(new LabelLine(t.Store, Dim, 12));
-        c.Labels.Say(Labels.Building(b.Number), at, chosen ? Labels.Chosen : lack && b.Side == Side.Humans || hurt ? Labels.Trouble : k.Does == Purpose.Headquarters ? Labels.Mission : Labels.Plain, CollectionsMarshal.AsSpan(_lines), new Vector4(b.Side == Side.Humans ? WarLook.Ours : WarLook.Theirs, 1), hurt ? part : -1, fade);
+        c.Labels.Say(Labels.Building(b.Number), at, chosen ? Labels.Chosen : lack && b.Side == Side.Humans || hurt ? Labels.Trouble : k.Does == Purpose.Headquarters ? Labels.Mission : Labels.Plain, CollectionsMarshal.AsSpan(_lines), new Vector4(b.Side == Side.Humans ? WarLook.Ours : WarLook.Theirs, 1), hurt ? part : t.Fill, fade); // v0.1.1 (A2): an ammo crate's bar is how full it is
     }
 
     private void Say(IWar war, WarSight s, Words t, in BuildingNow b, in BuildingInfo k)
     {
-        t.Made = war.Tick; t.Was = b; var mine = b.Side == Side.Humans; t.Name = k.Shown + (b.First ? "  FIRST" : ""); t.Store = ""; t.Extra = mine ? Extra(b, k) : ""; t.Ink = Dim;
-        if (b.Ruin) { t.Name = k.Shown + ", in ruins"; t.Doing = mine ? "Engineers can mend it" : ""; return; } if (b.Built < 1) { t.Doing = b.Built <= 0 ? b.Why != "" ? b.Why : "Waiting for Engineers" : $"Being built, {b.Built * 100:0}%{(b.Why != "" ? ". " + b.Why : "")}"; t.Ink = Amber; return; }
+        t.Made = war.Tick; t.Was = b; var mine = b.Side == Side.Humans; t.Name = k.Shown + (b.First ? "  FIRST" : ""); t.Store = ""; t.Extra = mine ? Extra(b, k) : ""; t.Ink = Dim; t.Fill = -1;
+        if (b.Ruin) { t.Name = k.Shown + (b.Closed == HoleClosed.Filled ? ", filled" : ", in ruins"); /* owed-rules review: a hole our Engineers shovelled shut */ t.Doing = mine ? "Engineers can mend it" : ""; return; } if (b.Built < 1) { t.Doing = b.Built <= 0 ? b.Why != "" ? b.Why : "Waiting for Engineers" : $"Being built, {b.Built * 100:0}%{(b.Why != "" ? ". " + b.Why : "")}"; t.Ink = Amber; return; }
         if (!mine) { t.Doing = ""; return; } // what theirs are doing nobody can read from outside
         if (b.Why != "") { t.Doing = b.Why; t.Ink = Amber; }
         else
@@ -87,7 +86,9 @@ public sealed class WarLabels : IPlayPart
             }; if (b.Recipe < 0 && k.Does == Purpose.Works) t.Ink = Amber;
         }
         if (k.Does is Purpose.Mine or Purpose.Farm or Purpose.Works && b.CrewFull > 0 && b.Crew < b.CrewFull) t.Doing += $"  ({b.Crew} of {b.CrewFull} workers)";
-        var n = war.CopyStore(b.Number, _store); for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Has == 0 && g.Coming == 0 && k.Does is not (Purpose.Depot or Purpose.Works)) continue; if (k.Does == Purpose.Headquarters && g.Has == 0) continue; t.Store += $"{(t.Store == "" ? "" : "   ")}{war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 ? $" +{g.Coming}" : "")}"; }
+        var n = war.CopyStore(b.Number, _store);
+        if (k.Does == Purpose.Crate) { int has = 0, most = 0; for (var i = 0; i < n; i++) { has += _store[i].Has; most += _store[i].Most; } t.Fill = most > 0 ? Math.Clamp(has / (float)most, 0, 1) : 0; if (has == 0 && b.Why == "") { t.Doing = "Empty"; t.Ink = Red; } } // v0.1.1 (A2): its fill bar, red words when empty
+        for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Has == 0 && g.Coming == 0 && k.Does is not (Purpose.Depot or Purpose.Works or Purpose.Crate)) continue; if (k.Does == Purpose.Headquarters && g.Has == 0) continue; t.Store += $"{(t.Store == "" ? "" : "   ")}{war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 ? $" +{g.Coming}" : "")}"; }
     }
 
     /// <summary>
@@ -148,16 +149,16 @@ public sealed class WarLabels : IPlayPart
             _yardSaid = key; _yardSaidAt = war.Tick; _yardKey = "yard " + key; _yardLines.Clear(); var i = Thing(yard, cx, cz); if (i < 0) return; var t = _things[i]; _yardSpot = new Vector2(t.X, t.Z);
             var belt = (uint)t.Kind < (uint)s.Kinds.Count && s.Kinds[t.Kind].Does == Purpose.Belt; var name = (uint)t.Kind < (uint)s.Kinds.Count ? s.Kinds[t.Kind].Shown : belt ? "Belt" : "Inserter";
             _yardLines.Add(new LabelLine($"{name}, {(belt ? "running" : "facing")} {Ways[t.Dir & 3]}", Bone, 15));
-            if (t.Built < 1) { _yardLines.Add(new LabelLine(t.Built <= 0 ? "Waiting for Engineers" : $"Being built, {t.Built * 100:0}%", Amber, 13)); }
+            if (t.Built < 1) { _yardLines.Add(new LabelLine(t.Built > 0 ? $"Being built, {t.Built * 100:0}%" : t.Short != Good.None ? $"Waiting for {war.NameOf(t.Short).ToLowerInvariant()}" : "Waiting for Engineers", Amber, 13)); } // v0.1.1 (A3 notes 16, 29): its one label says what it waits for
             else if (belt)
             {
                 var goods = Goods(war, yard, t.X, t.Z, LineDraw.Cell / 2, out var riders); _yardLines.Add(new LabelLine(goods == "" ? "Empty" : "Carries " + goods, Dim, 13));
-                _yardLines.Add(t.Power <= 0.01f ? new LabelLine("No power: put a pole's square over its belt", Amber, 13) : riders > 0 && t.Busy <= 0 ? new LabelLine("Stuck: the belt ahead is full or stopped", Amber, 13) : new LabelLine(t.Power < 0.99f ? $"Moving, at {t.Power * 100:0}% (too little power)" : "Moving", Green, 13));
+                _yardLines.Add(t.Power <= 0.01f ? new LabelLine("No power: no pole near", Amber, 13) : riders > 0 && t.Busy <= 0 ? new LabelLine("Stuck: belt ahead full", Amber, 13) : new LabelLine(t.Power < 0.99f ? $"Moving, at {t.Power * 100:0}% (too little power)" : "Moving", Green, 13));
             }
             else
             {
                 var (sx, sz) = LineDraw.Step(t.Dir); _yardLines.Add(new LabelLine($"From {What(war, s, yard, cx - sx, cz - sz)} to {What(war, s, yard, cx + sx, cz + sz)}", Dim, 13));
-                _yardLines.Add(t.Power <= 0.01f ? new LabelLine("No power: put a pole's square over it", Amber, 13) : t.Busy > 0 ? new LabelLine("Carrying", Green, 13) : new LabelLine("Waiting for something to carry", Dim, 13));
+                _yardLines.Add(t.Power <= 0.01f ? new LabelLine("No power: no pole near", Amber, 13) : t.Busy > 0 ? new LabelLine("Carrying", Green, 13) : new LabelLine("Waiting for goods", Dim, 13));
             }
         }
         if (_yardLines.Count == 0 || !project(_yardSpot, 1.5f, out var at)) return; c.Labels.Say(_yardKey, at, Labels.Plain, CollectionsMarshal.AsSpan(_yardLines), new Vector4(WarLook.Ours, 1), -1, fade);

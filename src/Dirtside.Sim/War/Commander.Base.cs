@@ -592,7 +592,7 @@ internal sealed partial class Commander
             {
                 s.SowerAt[g.Number] = _tick; _hand(KeySower + g.Number, new Told(OrderKind.FireMission, g.Number, tx, tz, tx, tz)); continue;
             }
-            if (g.Doing is not ("Holding" or "Driving" or "Out of rockets: no supply depot or repair depot with rockets near")) continue; // turning to fire, scooting, fetching or loading rockets: never called back to park mid-way (review)
+            if (g.Doing is not ("Holding" or "Driving" or "Out of rockets, none near")) continue; // turning to fire, scooting, fetching or loading rockets: never called back to park mid-way (review)
             var told = Sum(AideRole.Park, 251, k, 1, 0); if (!Due(g, told, at)) continue; Tell(g.Number, AideRole.Park, told, new Told(OrderKind.Move, g.Number, at.X, at.Y));
         }
     }

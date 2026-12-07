@@ -12,15 +12,13 @@ public class WarSupplyTests
     private static object Field(object o, string name) => o.GetType().GetField(name, Any)!.GetValue(o)!;
     private static object? Call(object o, string name, params object[] args) => o.GetType().GetMethod(name, Any)!.Invoke(o, args);
 
-    /// <summary>A depot stuffed with ore still takes shells, says that ore fills it, and the ore is carried away.</summary>
+    /// <summary>v0.1.1 (A2): a supply depot stuffed with ore still takes shells, carried by hand from the works (trucks carry no ammunition).</summary>
     [Fact]
     public void AFullDepotStillTakesShells()
     {
-        using var s = BattleSim.NewWar(5, Small); var depot = s.BuildingKinds.First(k => k.Name == "depot").Number; var into = new BuildingNow[256]; var n = s.CopyBuildings(into); var d = into[..n].First(b => b.Kind == depot).Number;
-        var it = Call(s, "Find", d)!; var has = (int[])Field(it, "Has"); has[(int)Good.Iron] = 400; has[(int)Good.Shells] = 0; has[(int)Good.Rounds] = 0;
-        for (var i = 0; i < 40; i++) s.Step(); s.Building(d, out var now); Assert.Equal("Ore fills this depot", now.Why);
-        var coming = ((int[])Field(it, "Coming"))[(int)Good.Shells]; Assert.True(coming > 0 && has[(int)Good.Iron] == 400, $"while the ore is still there, no shells are sent ({coming} coming)");
-        for (var i = 0; i < 20 * 90 && has[(int)Good.Shells] == 0; i++) s.Step(); Assert.True(has[(int)Good.Shells] > 0, "no shells came to a depot full of ore");
-        for (var i = 0; i < 20 * 60 && has[(int)Good.Iron] >= 400; i++) s.Step(); Assert.True(has[(int)Good.Iron] < 400, "the ore stays");
+        using var s = BattleSim.NewWar(5, Small with { Works = false }); var w = (WarState)Field(s, "_w"); var kinds = s.Data.Buildings.ToList(); var shells = Array.FindIndex(s.Data.Recipes, r => r.Makes == Good.Shells && r.Raises is null);
+        var works = (Structure)Call(s, "Place", kinds.FindIndex(k => k.Name == "ammo_works"), w.Ship.X - 90, w.Ship.Z + 60, 0f, 1f)!; works.Recipe = shells; works.Has[(int)Good.Shells] = 6;
+        var depot = (Structure)Call(s, "Place", kinds.FindIndex(k => k.Name == "depot"), w.Ship.X - 110, w.Ship.Z + 110, 0f, 1f)!; depot.Has[(int)Good.Iron] = 400; depot.Has[(int)Good.Shells] = 0; w.Ship.Has[(int)Good.Shells] = 0;
+        for (var i = 0; i < 20 * 120 && depot.Has[(int)Good.Shells] == 0; i++) s.Step(); Assert.True(depot.Has[(int)Good.Shells] > 0, $"no shells came to a supply depot full of ore ('{works.Why}', {depot.Coming[(int)Good.Shells]} coming)");
     }
 }

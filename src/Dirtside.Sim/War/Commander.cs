@@ -36,8 +36,8 @@ internal sealed class AideState
     public byte Stage; public int Front = -1, Next = -1, Lost = -1, LineN, StageAt, QuietSince = -1, LostAt, Why, NoGroundAt = -100000;
     /// <summary>Its lines: from A to B, the men facing left of A to B (towards the goal); the building dug there (its Number, -1 while the order waits); an <see cref="AideLine"/>; when the Build was decided.</summary>
     public readonly float[] AX = new float[Lines], AZ = new float[Lines], BX = new float[Lines], BZ = new float[Lines]; public readonly int[] Building = Minus(Lines), PlannedAt = new int[Lines]; public readonly byte[] State = new byte[Lines];
-    /// <summary>By squad (group number): its <see cref="AideRole"/>, what it was told last (a short sum of role, line and place), when, and its fire: 0 untouched, 1 held before the war, 2 let go.</summary>
-    public readonly byte[] Role = new byte[Squads], Fire = new byte[Squads]; public readonly int[] Told = new int[Squads], ToldAt = new int[Squads];
+    /// <summary>By squad (group number): its <see cref="AideRole"/>, what it was told last (a short sum of role, line and place), when.</summary>
+    public readonly byte[] Role = new byte[Squads]; public readonly int[] Told = new int[Squads], ToldAt = new int[Squads];
     /// <summary>Its seat at the table: every order waits the Hive's delay and passes the hand limit, as the Hive's do.</summary>
     public readonly Seat Seat = new();
 
@@ -78,7 +78,7 @@ internal sealed class AideState
     /// <summary>It commands nobody now: everything is forgotten.</summary>
     public void Reset()
     {
-        Mode = 0; GoalSet = false; Stage = 0; Front = Next = Lost = -1; LineN = 0; QuietSince = -1; Why = 0; NoGroundAt = -100000; Array.Fill(Building, -1); Array.Clear(State); Array.Clear(Role); Array.Clear(Fire); Array.Clear(Told); Array.Clear(ToldAt); Seat.Clear();
+        Mode = 0; GoalSet = false; Stage = 0; Front = Next = Lost = -1; LineN = 0; QuietSince = -1; Why = 0; NoGroundAt = -100000; Array.Fill(Building, -1); Array.Clear(State); Array.Clear(Role); Array.Clear(Told); Array.Clear(ToldAt); Seat.Clear();
         WorkN = 0; Array.Fill(WBuilding, -1); Array.Fill(WPlannedAt, -1); Array.Clear(WState); Array.Clear(WPart); Array.Clear(WSide); SideN = 0; RingVersion = -1; RingAt = -100000; Array.Clear(CornerR);
         Array.Clear(SideLost); Array.Clear(SideLostAt); Array.Clear(SideMen); Array.Fill(SideQuiet, -1); Array.Clear(SideWho); Array.Clear(Threat); ThreatAt = -1; Array.Clear(BaseCat); Array.Fill(BaseSide, (byte)NoSide);
         AssignedAt = -100000; CounterSide = -1; CounterAt = 0; Alarm = false; AlarmSeen = BaseAlarmSeen = -100000; Array.Fill(SowerAt, -1); SupportTried = LinkTried = 0; ReserveTried = ReserveLinkTried = false;
@@ -129,11 +129,11 @@ internal sealed partial class Commander
         var atBase = _atBase = _hasShip && _s.Mode == 1 && Vector2.DistanceSquared(_mid, new(_ship.X, _ship.Z)) < _d.HqNear * _d.HqNear; _bq = 0;
         if (atBase) { for (var k = 0; k < _sn; k++) _baseSq[_bq++] = _soldiers[k]; _sn = 0; } else if (_s.Mode == 2) Garrison(); else ClearBase();
         if (_hasShip && (atBase || _bq > 0)) { Ring(); Depth(); DigOrder(); AssignBase(atBase ? AideRole.Ring : AideRole.Garrison); }
-        if (atBase) { BaseWorkers(); Fire(); Sowers(); return; }
-        if (_sn + _en + _pn == 0) { Fire(); Sowers(); return; }
+        if (atBase) { BaseWorkers(); Sowers(); return; }
+        if (_sn + _en + _pn == 0) { Sowers(); return; }
         if (_s.LineN == 0) Start();
-        if (_s.Front < 0) { _s.Why = Code(WhyNoGround, 0); Fire(); Sowers(); return; }
-        Decide(); Assign(); Fire(); Sowers();
+        if (_s.Front < 0) { _s.Why = Code(WhyNoGround, 0); Sowers(); return; }
+        Decide(); Assign(); Sowers();
     }
 
     // ---- What it sees
@@ -300,7 +300,7 @@ internal sealed partial class Commander
         if (s.QuietSince < 0 || Since(s.QuietSince) < _d.Pause) { s.Why = Code(WhyQuiet, n); return; }
         for (var k = 0; k < _sn; k++) { ref var g = ref _groups[_soldiers[k]]; if (s.Role[g.Number] == (byte)AideRole.Front && g.Ammo < _d.AmmoGo) { s.Why = Code(WhyAmmo, n); return; } }
         var depot = _eyes.DepotFor(next.X, next.Y); if (depot < 0) { s.Why = Code(WhyDepot, n); return; }
-        if (_eyes.FightLeft(depot) < _d.FightGo) { s.Why = Code(WhyRounds, n); return; }
+        if (_eyes.RoundsNear(next.X, next.Y, DepotReach()) < _d.RoundsGo) { s.Why = Code(WhyRounds, n); return; } // v0.1.1 (A2): boxes of rounds near the next line, not minutes
         if (_tick - s.NoGroundAt < 10 * ISimView.TicksPerSecond) { s.Why = Code(WhyNoGround, n); return; }
         var i = s.LineN; if (!Plan(i, next, Dir(fm))) { s.Why = Code(WhyNoGround, n); return; }
         s.LineN++; s.Next = i; Stage(AideStage.Dig); s.Why = Code(WhyDig, i);
@@ -442,17 +442,8 @@ internal sealed partial class Commander
         var p = park + new Vector2(j % 4 * 8 - 12, 0); var t = Sum(AideRole.Park, _s.Front, j, 1, 0); if (!Due(g, t, p)) return; Tell(g.Number, AideRole.Park, t, new Told(OrderKind.Move, g.Number, p.X, p.Y));
     }
     private static int s_building(int number) => number << 25;
-
-    /// <summary>Before the war has begun its squads hold fire, so it never starts the war for the player. Once it has, they fire at will again.</summary>
-    private void Fire()
-    {
-        for (var k = 0; k < _sn + _bq + _wn; k++)
-        {
-            ref var g = ref _groups[k < _sn ? _soldiers[k] : k < _sn + _bq ? _baseSq[k - _sn] : _sowers[k - _sn - _bq]]; ref var f = ref _s.Fire[g.Number];
-            if (!_war.Awake && f == 0) { f = 1; if (!g.HoldsFire) _hand(KeyFire + g.Number, new Told(OrderKind.HoldFire, g.Number, What: 1)); }
-            else if (_war.Awake && f == 1) { f = 2; _hand(KeyFire + g.Number, new Told(OrderKind.HoldFire, g.Number, What: 0)); }
-        }
-    }
+    /// <summary>v0.1.1: how far a supply depot serves (war.json depot reach), the reach in which rounds count for the next line.</summary>
+    private float DepotReach() { var kinds = _eyes.BuildingKinds; var r = 0f; for (var i = 0; i < kinds.Count; i++) if (kinds[i].Does == Purpose.Depot) r = MathF.Max(r, kinds[i].Reach); return r > 0 ? r : 250; }
 
     // ---- What it says: one sentence, made once for every line number, so a look allocates nothing.
 
@@ -463,9 +454,9 @@ internal sealed partial class Commander
 
     private static readonly string[] WhyFormats =
     [
-        "", "Digging in at {0}", "Manning {0}", "Holding {0}", "Holding {0}. Waiting for: a quiet while", "Holding {0}. Waiting for: ammunition at the front (half full)",
-        "Holding {0}. Waiting for: a supply depot within reach of the next line", "Holding {0}. Waiting for: more rounds in the supply depot near the next line", "Digging {0}", "Under attack: holding {0}",
-        "{0} broke: holding the line behind it", "Stopped near the goal: holding {0}", "Stopped, too few squads: holding {0}", "Stopped, too many buildings: holding {0}", "Waiting for: ground that takes a line",
+        "", "Digging in at {0}", "Manning {0}", "Holding {0}", "Holding {0}. Waiting for a quiet while", "Holding {0}. Waiting for ammunition at the front",
+        "Holding {0}. Waiting for a supply depot near the next line", "Holding {0}. Waiting for rounds near the next line", "Digging {0}", "Under attack: holding {0}",
+        "{0} broke: holding the line behind it", "Stopped near the goal: holding {0}", "Stopped, too few squads: holding {0}", "Stopped, too many buildings: holding {0}", "Waiting for ground that takes a line",
         "Base: digging the base line, the {0} side first (bugs seen there)", "Base: digging the base line, the {0} side first (the Hive lies that way)", "Base: digging the base line in depth",
         "Base: manning the base line", "Base: holding the base line", "Base: under attack on the {0} side", "Base: the {0} side broke: holding the support line", "Base: the reserve goes to the {0} side",
         "Base: the base line won't fit at the {0} side", "Base: the {0} side is flooded: digging a new one a little further out", "Base: one of our buildings stands in the field of fire on the {0} side", "Base: digging the base line, the {0} side first",

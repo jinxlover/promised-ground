@@ -28,7 +28,6 @@ public sealed partial class DevPart : IPlayPart
     public string Name => "Developer";
     /// <summary>Before the hands: while a tool is in hand, clicks on the ground are the tool's.</summary>
     public int Order => 40;
-    public IReadOnlyList<(string Key, string What)> Keys => [("F12", "the developer panel: cheats, looking inside, logs"), ("Ctrl+F12", "save a problem report, at any time")];
     public bool Open { get => _open; set => _open = value; }
     public int Tab { get => _tab; set => _tab = value; }
     public DevFeed? Feed => _feed;

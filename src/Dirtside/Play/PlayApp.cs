@@ -20,7 +20,7 @@ namespace Dirtside.Play;
 /// --play: the real battle in a window. Each frame: the rules, if they were stepping, are done; hands; parts and orders; as many ticks as the chosen speed asks for and the PC
 /// can do; the picture between the last two ticks, with the interface over it. The next tick is worked out on other threads while the card draws: nothing reads the battle then.
 /// </summary>
-public sealed partial class PlayApp
+public sealed partial class PlayApp : IKeysHost
 {
     public const string Usage = "usage: Dirtside --play [--war [--half METRES] [--apart METRES]] [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash|lost|start|low|panels: that part; --script FILE: what the file says, see PlaySmoke.Script.cs; --pretend novulkan|old|feature|full|small: as on a PC like that)";
     private const double Tick = 1.0 / ISimView.TicksPerSecond; private static readonly float[] BattleSpeeds = [0.25f, 0.5f, 1, 2, 4], WarSpeeds = [0.25f, 0.5f, 1, 2, 4, 16, 64];
@@ -37,6 +37,7 @@ public sealed partial class PlayApp
     public PlayMenu Menu => _menu;
     public Ui Ui => _ui;
     public PlayContext? Context => _c;
+    KeyMap? IKeysHost.Map => _c?.Map;
     public Hands Hands => _hands;
     public Swapchain Window => _swapchain;
     public PlaySound? Sound => _sound;
@@ -116,7 +117,7 @@ public sealed partial class PlayApp
     {
         if (!GameLog.Crash(e, DevFeed.Current?.LastWords(300) ?? [])) return; if (PlainTrouble.IsCards(e)) Mark("card"); else if (e is PlainTrouble) Unmark(); var report = ProblemReport.SaveCrash(e);
         var words = PlainTrouble.For(e) is { } plain ? $"{Homes.Name} had to stop.\n\n{plain}" : $"{Homes.Name} had to stop because of a mistake in the game.\n\n{Homes.Hide(e?.GetBaseException().Message ?? "")}"; if (words.Length > 900) words = words[..900] + "...";
-        words += (report != "" ? $"\n\nEverything about it is in this file on your PC:\n{Homes.Shown(report)}" : GameLog.Path != "" ? $"\n\nThe log is here:\n{Homes.Shown(GameLog.Path)}" : "") + "\n\nThe game sends nothing by itself. If you want to tell us, send a message to whoever gave you the game.\n\nCopy a short description that you can paste there?";
+        words += (report != "" ? $"\n\nEverything about it is in this file on your PC:\n{Homes.Shown(report)}" : GameLog.Path != "" ? $"\n\nThe log is here:\n{Homes.Shown(GameLog.Path)}" : "") + "\n\nCopy a short description to send us?";
         var text = ProblemReport.Short(e); if (smoke) { Console.Error.WriteLine($"{e}\n---- The box would say:\n{words}\n---- and copy:\n{text}----"); return; } if (Box(words, 0x10 | YesNo) == Yes) SettingsClipboard.Copy(text);
     }
 
@@ -131,7 +132,7 @@ public sealed partial class PlayApp
     private static string? Before(ref PlaySettings s)
     {
         string? why = null; try { if (File.Exists(_mark)) why = File.ReadAllText(_mark); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } Mark("start"); if (why is null) return null; s = s with { Quality = "low", RenderScale = MathF.Min(s.RenderScale, 0.75f), FullScreen = false, First = false };
-        GameLog.Say(Area.Game, $"The last start ended early ({why}): low graphics now"); return why == "card" ? "The graphics card gave up last time, so the graphics are on Low now. You can change that under Graphics." : "The game did not finish starting last time, so the graphics are on Low now. You can change that under Graphics.";
+        GameLog.Say(Area.Game, $"The last start ended early ({why}): low graphics now"); return why == "card" ? "Graphics on Low: the card failed last time" : "Graphics on Low: the last start failed";
     }
 
     /// <summary>Plays a recording by the rules alone and says whether every number in it came out the same.</summary>
@@ -176,7 +177,7 @@ public sealed partial class PlayApp
         var (w, h) = RenderSize(); try { if (GpuContext.Pretend == "full" && Settings.Quality != "low") throw new InvalidOperationException("Pretended: ErrorOutOfDeviceMemory"); return new Picture(_gpu, sim, sim.Earth, camera, Quality.Parse(Settings.Quality), w, h, Step(words)); }
         catch (Exception e) when (Settings.Quality != "low" && PlainTrouble.IsCards(e) && !e.ToString().Contains("DeviceLost") && PlainTrouble.For(e)!.Contains("memory"))
         {
-            GameLog.Say(Area.Graphics, $"WRONG: no room on the card for {Settings.Quality}: {e.Message}. Low instead"); Remember(Settings with { Quality = "low", RenderScale = MathF.Min(Settings.RenderScale, 0.75f) }); _menu.Trouble = "The graphics card had no room for that, so the graphics are on Low now."; (w, h) = RenderSize(); return new Picture(_gpu, sim, sim.Earth, camera, Quality.Parse("low"), w, h, Step(words));
+            GameLog.Say(Area.Graphics, $"WRONG: no room on the card for {Settings.Quality}: {e.Message}. Low instead"); Remember(Settings with { Quality = "low", RenderScale = MathF.Min(Settings.RenderScale, 0.75f) }); _menu.Trouble = "Graphics on Low: the card ran out of room"; (w, h) = RenderSize(); return new Picture(_gpu, sim, sim.Earth, camera, Quality.Parse("low"), w, h, Step(words));
         }
         finally { var m = _gpu.Memory(); GameLog.Say(Area.Graphics, FormattableString.Invariant($"The card's memory: {m.Held >> 20} MB ours, {m.Allowed >> 20} MB allowed, {m.Has >> 20} MB there; shaders compiled now: {ShaderLoader.Compiled}")); }
     }
@@ -230,14 +231,6 @@ public sealed partial class PlayApp
         m.GetMonitorWorkArea(out var at, out var room); _window.SetWindowed(new int2(at.X + room.X / 10, at.Y + room.Y / 10), new int2(room.X * 8 / 10, room.Y * 8 / 10)); _window.Maximize();
     }
 
-    /// <summary>The keys of the window itself, then of every part that says what it takes.</summary>
-    public IEnumerable<(string Name, IReadOnlyList<(string, string)> Keys)> AllKeys()
-    {
-        foreach (var p in _parts.Where(p => p.Order >= 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
-        yield return ("Looking", [(Settings.Wasd ? "W A S D, arrows" : "Arrows", "move over the land (so does the edge of the screen; Shift is faster)"), ("Wheel", "from one soldier out to the whole planet, towards the cursor"), ("Q, E", "turn"), ("Hold the middle button", "turn and tilt; with Alt, drag the land along"), ("Home", "to where the fighting is"), ("Space", "pause and go on; you can look round while it stands still"), ("- and +", "slower and faster"), ("Ctrl+S, F9", "save a war quickly, and go back to that"), (HideKey, "hide the interface for pictures; " + HideKey + " or Esc brings it back"), ("F11", "full screen"), ("Esc", "this menu; the battle waits")]);
-        foreach (var p in _parts.Where(p => p.Order < 60)) if (p.Keys.Count > 0) yield return (p.Name, p.Keys);
-    }
-
     // ---- A battle's beginning and end
 
     private (int W, int H) RenderSize() => (Math.Max(320, (int)(_swapchain.Width * Settings.RenderScale) & ~1), Math.Max(180, (int)(_swapchain.Height * Settings.RenderScale) & ~1));
@@ -260,7 +253,7 @@ public sealed partial class PlayApp
         var hand = _camera = new PlayCamera(camera, earth.Roofed, land) { Under = at => { view.Set(_ui.Size, _picture!.Aspect, _camera!.OriginX, _camera.OriginZ); return view.Under(at); } }; Start(now: true); _picture = Paint(sim, camera, "Laying out the battle"); var (w, h) = (_picture.Width, _picture.Height); _picture.SetOrigin(hand.OriginX, hand.OriginZ);
         var c = new PlayContext
         {
-            Live = _picture.Live, Battle = (ISim)sim is ICommanded commanded ? commanded : new StandInOrders(sim), Camera = camera, Setup = Setup, Begin = Begin, Quit = Quit, Watch = _watch, Map = new KeyMap(Settings.Wasd, Settings.Keys), Corners = (four, most) => view.Corners(four, most), Go = (at, wide) => _camera!.GoTo(at, wide > 0 ? wide : camera.ViewWidthMetres, camera.YawDeg),
+            Live = _picture.Live, Battle = (ISim)sim is ICommanded commanded ? commanded : new StandInOrders(sim), Camera = camera, Setup = Setup, Begin = Begin, Quit = Quit, Watch = _watch, Map = new KeyMap(Settings.Wasd, Settings.Keys), Corners = (four, most) => view.Corners(four, most), Go = (at, wide) => _camera!.GoTo(at, wide > 0 ? wide : camera.ViewWidthMetres, camera.YawDeg), Jump = (at, wide) => _camera!.GoTo(at, wide > 0 ? wide : camera.ViewWidthMetres, camera.YawDeg, now: true),
             Ground = at => _ui.Busy || _menu.Open || at.X < 0 || at.Y < 0 || at.X > _ui.Size.X || at.Y > _ui.Size.Y ? null : view.Under(at), Pick = Pick,
         };
         view.Set(_ui.Size, _picture.Aspect, hand.OriginX, hand.OriginZ); _ui.Project = view.Project; _sound ??= new PlaySound(_bank, camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
@@ -301,7 +294,8 @@ public sealed partial class PlayApp
         _watch.Lap("window"); if (!_menu.Open) { _direct?.Steer(c, input); _watch.Lap("Direct control"); } _hands.Want(_direct is { WantsCursor: true } && !_menu.Open);
         var hands = _bare.Step(input, _menu.Open, _sim!.End != BattleEnd.None, c.Map["hide"]); if (!_menu.Open) SaveKeys(input); if (!_menu.Open) foreach (var p in _parts) { if (ReferenceEquals(p, _direct)) continue; p.Update(c, hands); _watch.Lap(p.Name); } Keys(c, input);
         if (c.Direct != DirectView.None && c.Speed > 0) { c.Speed = 1; _was = 1; } // driving by hand: 1x, pause still works
-        _camera!.Letters = c.Map.Wasd; // W A S D move the view only in that layout (CONTROLS.md 2)
+        SlowDown(c); // v0.1.1 (A3 note 22): the tutorial asked for 1x
+        _camera!.Letters = c.Map.Wasd; _camera.PanSpeed = Settings.PanSpeed / 100; // W A S D move the view only in that layout (CONTROLS.md 2); the menu's panning speed
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); _direct?.Place(c, (float)Math.Clamp((_time - c.Live.TickTime) * ISimView.TicksPerSecond, 0, 1), _dt); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ);
         _sound!.Volume = Settings.Volume * (_menu.Open ? AudioData.Current.MenuDuck : 1); _sound.Music(Fighting(), _menu.Front, Settings.MusicVolume); _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
@@ -371,6 +365,8 @@ public sealed partial class PlayApp
         if (input.Take("Escape")) { if (!_menu.Open) _menu.Show(); else if (_menu.Shown != PlayMenu.Page.None) _menu.Shown = PlayMenu.Page.None; else if (!_menu.Front) Continue(); }
         if (_menu.Open) return; if (input.Take("Pause") || c.Direct != DirectView.None && input.Take("P")) Pause(c); if (input.Take("Space")) Pause(c); if (input.Take("Equal") || input.Take("KpAdd")) Faster(c, 1); if (input.Take("Minus") || input.Take("KpSubtract")) Faster(c, -1); if (input.Take("Home")) GoHome();
     }
+    /// <summary>v0.1.1 (A3 note 22): the tutorial asked for 1x: above 1x the speed, and the speed a pause comes back to, become 1x.</summary>
+    private void SlowDown(PlayContext c) { if (!c.SlowDown) return; c.SlowDown = false; if (c.Speed > 1) c.Speed = 1; if (_was > 1) _was = 1; }
     private void Pause(PlayContext c) { if (c.Speed > 0) { _was = c.Speed; c.Speed = 0; } else c.Speed = _was; }
     private void Faster(PlayContext c, int by) { var s = c.Speed > 0 ? c.Speed : _was; var k = 0; for (var i = 0; i < Speeds.Length; i++) if (MathF.Abs(Speeds[i] - s) < MathF.Abs(Speeds[k] - s)) k = i; c.Speed = Speeds[Math.Clamp(k + by, 0, Speeds.Length - 1)]; }
     /// <summary>The line, or where most has happened in the last seconds.</summary>
@@ -410,7 +406,7 @@ public sealed partial class PlayApp
         }
         var notice = UiStyle.NoticeY + 12; // under the top bar
         if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, notice + 48), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, notice), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true); else if (_time < _stoppedUntil && Stopped != "") ui.TextAt(new Vector2(ui.Size.X / 2, notice), $"Fast time stopped: {Stopped}", Ui.Glow, 18, middle: true);
-        if (!PictureIsOld) return; const float fit = 400; if (ui.Panel("fit", "", new Vector2((ui.Size.X - fit) / 2, 140), new Vector2(fit, 0), movable: false)) { ui.Text("The window has another shape now, so the picture is stretched.", Ui.Dim, 14); if (ui.Button("Make it fit (a few seconds, the blood goes)", fit - 24)) _remake = true; } ui.EndPanel();
+        if (!PictureIsOld) return; const float fit = 400; if (ui.Panel("fit", "", new Vector2((ui.Size.X - fit) / 2, 140), new Vector2(fit, 0), movable: false)) { ui.Text("The picture is stretched to the new window.", Ui.Dim, 14); if (ui.Button("Make it fit (blood is lost)", fit - 24)) _remake = true; } ui.EndPanel();
     }
 
     /// <summary>While the interface is hidden: a faint line, for a few seconds, that says how to bring it back.</summary>

@@ -31,7 +31,9 @@ internal enum Role : byte { Rifleman, Leader, Medic, Gunner, Assistant, Launcher
     /// <summary>The Flame bug: burns what is in trenches and bunkers.</summary>
     Taper,
     /// <summary>Kit (plan K): a soldier with a flamer, a short gun, a marksman's rifle.</summary>
-    Flamer, Shortgun, Marksman }
+    Flamer, Shortgun, Marksman,
+    /// <summary>v0.1.1 (A6.7, opening W1): the Builder bug (code name Mason): bug works raised in the war grow only while builders work at them.</summary>
+    Mason }
 internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave, Build }
 
 /// <summary>What the group asks of one member. Written only by the group, read by the body.</summary>
@@ -122,6 +124,8 @@ internal sealed class Squad
     /// they arrive (men W2). AnchorX, AnchorZ: a builder team's last Move or Hold spot, round which it takes its own jobs within war.json builders.reach (builders W2); NaN: none yet.
     /// (Squad.Anchor, an older field, is the man the squad's posts hang on; this is not that.)</summary>
     public bool Forced; public float AnchorX = float.NaN, AnchorZ = float.NaN;
+    /// <summary>v0.1.1 (owed-rules): an Engineers team's number in this war ("Engineer team 3"), given once when it is raised and saved with the war; 0: not a team.</summary>
+    public int Team;
     public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; PostYaw = new float[size]; Array.Fill(PostYaw, float.NaN); PendX = new float[size]; PendZ = new float[size]; PendYaw = new float[size]; PendAt = new int[size]; Array.Fill(PendAt, -1); QX = new float[size * BattleSim.QueueMost]; QZ = new float[size * BattleSim.QueueMost]; QYaw = new float[size * BattleSim.QueueMost]; }
 }
 

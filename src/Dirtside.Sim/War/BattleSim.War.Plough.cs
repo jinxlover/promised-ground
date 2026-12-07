@@ -2,8 +2,9 @@ using System.Numerics;
 
 namespace Dirtside.Sim.Battle;
 
-// The Plough, the Engineers' digging machine (item 22; plan J; owner of this file: the builders track). The owner: a research upgrade for Engineers ("Research: Plough" at the ship, then made
-// there like a truck). It builds everything Engineers build and mends: trench lines as war.plough.lineTeams teams of Engineers, the rest as buildTeams, on top of any Engineers there.
+// The Plough (shown "Construction Vehicle" since v0.1.1; code names stay plough), the Engineers' digging machine (item 22; plan J). The owner: a research upgrade for Engineers, made at the
+// ship like a truck. v0.1.1 (A5, note 27): it comes late ("Research: Construction Vehicle" needs "Research: steel") and costs steel. It builds every kind Engineers build (BuildingInfo.By)
+// and mends: trench lines as war.plough.lineTeams teams of Engineers, the rest as buildTeams, on top of any Engineers there.
 // It works the rear: bugs within plough.keepAway and it drives that far back towards the ship, and tries again after plough.calm seconds of quiet. Engineers stay the front.
 // It is a squad (Trade.Plough, two crew) whose people ride one truck place for good (Ride.Plough), as the gun truck is. Its body kind is "plough", so supply never takes it (Haul.cs Hauler).
 // Sent by hand (Move) it drives there and stands, then takes work again after builders.digAfter; Hold keeps it until told otherwise; Build or Mend give it that work. Its crew all lost: a wreck.
@@ -15,7 +16,7 @@ public sealed partial class BattleSim
     [Save.Made("words made from numbers when asked")] private string _ploughWhy = ""; [Save.Made("words made from numbers when asked")] private int _ploughWhyOf = -1; // both, or a loaded key with no words lets a 5th Plough through
     /// <summary>"Digging line, n%" for each n, made when first asked (the strip asks every frame).</summary>
     [Save.Made("words made from numbers when asked")] private string?[]? _digging;
-    private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", PloughLost = "Plough lost: its crew is gone", BugsHeld = "Bugs near: holding, scoop stowed";
+    private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", BugsHeld = "Bugs near: holding";
 
     private int PloughCount() { var n = 0; foreach (var r in _w!.Rides) if (r.Plough && r.Lift != Lift.None) n++; return n; }
     private bool PloughsLeft() { foreach (var r in _w!.Rides) if (r.Plough && r.Lift != Lift.None) return true; return false; }
@@ -25,8 +26,8 @@ public sealed partial class BattleSim
     /// <summary>"" or why the ship can't begin another Plough: the limit (plough.most), the squads, the trucks. One thread; no new words unless the numbers changed.</summary>
     private string PloughWhyNot()
     {
-        var n = PloughCount(); var most = _d.Plough.Most; if (n >= most) { if (_ploughWhyOf != n * 1000 + most || _ploughWhy.Length == 0) { _ploughWhyOf = n * 1000 + most; _ploughWhy = $"Most Ploughs: {n} of {most}"; } return _ploughWhy; }
-        var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No more squads fit into this war";
+        var n = PloughCount(); var most = _d.Plough.Most; if (n >= most) { if (_ploughWhyOf != n * 1000 + most || _ploughWhy.Length == 0) { _ploughWhyOf = n * 1000 + most; _ploughWhy = $"Most Construction Vehicles: {n} of {most}"; } return _ploughWhy; }
+        var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No room for more squads";
         return NextTruck() < 0 ? NoTruckFits : "";
     }
 
@@ -42,7 +43,7 @@ public sealed partial class BattleSim
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, Plough = true, CrateAt = 0, AimYaw = from.Yaw, AimPitch = float.NaN };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };
         for (var i = q.First; i < q.First + q.Count; i++) { ref var c = ref _b[i]; c.Grenades = 0; c.Yaw = c.AimYaw = from.Yaw; } // they get on in the next half second (Plough)
-        Tell(NewsKind.Good, "Plough ready", x, z);
+        Tell(NewsKind.Good, "Construction Vehicle ready", x, z);
     }
 
     private BattleData.MakeData? MakeOf(Made made) { foreach (var m in _d.Makes) if (m.Made == made) return m; return null; }
@@ -52,7 +53,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; var p = _d.Plough; ref var r = ref w.Rides[t]; var truck = FirstTruck + t; ref var b = ref _b[truck];
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (!m.Able || m.Broken || m.Riding) continue; float mx = m.X - b.X, mz = m.Z - b.Z; if (mx * mx + mz * mz > 15 * 15) continue; m.Riding = true; m.Carrier = truck; Do(ref m, Act.Ride); }
-        if (q.Able == 0) { float lx = b.X, lz = b.Z; Out(t); Kill(truck, Vector3.Zero, 0, 0); Tell(NewsKind.Bad, PloughLost, lx, lz); return; } // nobody left to drive it: a wreck (no new crew in Build 3)
+        if (q.Able == 0) { Out(t); Kill(truck, Vector3.Zero, 0, 0); return; } // nobody left to drive it: a wreck (no new crew in Build 3)
         if (Steered(truck)) { Stand(truck, ref b); return; } // Build 5 (C4, vehicles-wire review): driven by hand with its arm stowed, it digs nothing until let go (the hands move it, not the task); check-AD d: the arm stays stowed (StepPloughs) and it takes no work
         var held = q.Hand == 2 && q.Aide == 0; // the player's Hold (or Stop): it stays where it is, whatever comes (check-AD e)
         if (q.Aide == 0) Anchor(q); // Build 5 (items 3, 34): its own jobs only within builders.reach of where it was last sent (BattleSim.War.Jobs.cs)

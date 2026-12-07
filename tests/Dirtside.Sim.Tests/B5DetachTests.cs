@@ -56,7 +56,7 @@ public class B5DetachTests
     {
         using var s = War(1); Steps(s, 20); var a = Groups(s, GroupKind.Squad)[0]; var men = MenOf(s, a.Number); var b = Bodies(s);
         int Slot(int id) => id & 0xFFFF;
-        b[Slot(men[1])].Broken = true; Assert.Empty(Detach(s, [men[1]], 3)); Assert.Equal("He is running: wait until he steadies", s.DetachWhy); b[Slot(men[1])].Broken = false;
+        b[Slot(men[1])].Broken = true; Assert.Empty(Detach(s, [men[1]], 3)); Assert.Equal("He is running", s.DetachWhy); b[Slot(men[1])].Broken = false;
         b[Slot(men[2])].Within = 7; b[Slot(men[2])].Where = 3; Assert.Empty(Detach(s, [men[2]], 3)); Assert.Equal("Get them out first", s.DetachWhy); b[Slot(men[2])].Within = -1; b[Slot(men[2])].Where = 0;
         s.Steer(new Steer(men[3], Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 1)); Assert.Empty(Detach(s, [men[3]], 3)); Assert.Equal("The man you drive stays with his squad", s.DetachWhy); s.Steer(new Steer(-1, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 0)); Steps(s, 2);
         Assert.Empty(Detach(s, [], 3)); Assert.Equal(men.Length, MenOf(s, a.Number).Length);

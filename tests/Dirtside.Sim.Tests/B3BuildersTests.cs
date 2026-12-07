@@ -40,7 +40,7 @@ public class B3BuildersTests
     {
         using var s = War(0, ("war.makes.plough.seconds", 1)); s.Building(s.War.Ours, out var ship); var into = new QueueNow[8];
         s.Give(new Order(OrderKind.Make, ship.Number, What: Make(s, "plough"))); Assert.Equal(0, s.CopyQueue(ship.Number, into));
-        Field<WarState>(s, "_w").Known.Add("ploughs"); s.Give(new Order(OrderKind.Make, ship.Number, What: Make(s, "plough")));
+        Field<WarState>(s, "_w").Known.Add("steelmaking"); Field<WarState>(s, "_w").Known.Add("ploughs"); Field<WarState>(s, "_w").Ship.Has[(int)Good.Steel] += 30; /* v0.1.1 (A5): it costs steel */ s.Give(new Order(OrderKind.Make, ship.Number, What: Make(s, "plough")));
         GroupInfo? p = null; var g = new GroupInfo[512]; for (var i = 0; i < 400 && p is null; i++) { s.Step(); var n = s.CopyGroups(g); for (var k = 0; k < n; k++) if (g[k].Kind == GroupKind.Plough && g[k].Able > 0) p = g[k]; }
         Assert.True(p is not null, "no Plough was made"); var q = Field<Squad[]>(s, "_squads")[p.Value.Number]; var b = Field<Body[]>(s, "_b"); Assert.True(q.Truck >= 0, "it has no machine");
         Assert.Equal("plough", s.Kinds[b[q.Truck].Kind].Name);

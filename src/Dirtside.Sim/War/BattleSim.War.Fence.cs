@@ -87,7 +87,7 @@ public sealed partial class BattleSim
         q.Broken = true; q.Works = false; Tell(NewsKind.Bad, PostBroken, q.X, q.Z);
     }
 
-    private const string PostBroken = "A thump post is broken: the fence has a gap. Engineers mend it", PostsWorking = "Thump posts working: ";
+    private const string PostBroken = "A thump post is broken", PostsWorking = "Thump posts working: ";
     /// <summary>"Thump posts working: 3 of 9 ...", made once each so the half-second step allocates nothing after the first time.</summary>
     private static readonly string?[] PostWordsMade = new string?[65 * 65 * 2];
 
@@ -96,7 +96,7 @@ public sealed partial class BattleSim
     {
         var mine = s.Why.StartsWith(PostsWorking, StringComparison.Ordinal); if (s.Why != "" && !PowerWords(s.Why) && !mine) return; if (works >= count) { if (mine) s.Why = ""; return; }
         int w = Math.Clamp(works, 0, 64), c = Math.Clamp(count, 0, 64), k = (w * 65 + c) * 2 + (broken > 0 ? 1 : 0);
-        s.Why = PostWordsMade[k] ??= $"{PostsWorking}{w} of {c}. {(broken > 0 ? "Broken posts wait for Engineers" : "Each post needs a pole's square on it")}";
+        s.Why = PostWordsMade[k] ??= $"{PostsWorking}{w} of {c}. {(broken > 0 ? "Waiting for Engineers" : "The rest need a pole near")}";
     }
 
     /// <summary>The posts of our fences for the picture: where, whether each thumps now, the stretch to the next post of its line and the band it holds there (0: none).</summary>

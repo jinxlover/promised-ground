@@ -159,7 +159,7 @@ public sealed partial class BattleSim
             var r = far * ring / 6; var many = Math.Clamp((int)(r * 1.6f), 6, 24); var trenchOnly = r > sc.Reach;
             for (var n = 0; n < many; n++)
             {
-                var a = n * MathF.Tau / many + ring * 0.37f; var p = post + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(p.X) > edge || MathF.Abs(p.Y) > edge || _g.Stuck(p.X, p.Y)) continue;
+                var a = n * MathF.Tau / many + ring * 0.37f; var p = post + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(p.X) > edge || MathF.Abs(p.Y) > edge || _g.Stuck(p.X, p.Y) || _g.Lip(p.X, p.Y)) continue; // v0.1.1 item 18: never on a trench's lip
                 var dug = _w is not null && IsDug(p.X, p.Y); if (trenchOnly && !dug) continue; if (_w is not null && dug && IsFlooded(p.X, p.Y)) continue; if (InDanger(p.X, p.Y) || Taken(q, i, p)) continue;
                 var score = Score(p.X, p.Y, face) - 0.06f * r; if (score > bs) { bs = score; best = p; found = true; }
             }

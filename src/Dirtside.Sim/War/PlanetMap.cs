@@ -61,6 +61,9 @@ public sealed class PlanetMap
     public PlanetLand Land { get; private init; } = null!;
     public Overview Overview { get; private set; } = null!;
     public IReadOnlyList<OreField> Fields { get; private init; } = [];
+    /// <summary>v0.1.1 (A6.2): the fields (places in <see cref="Fields"/>) where a minor bug colony stands at the landing. Picked with the map's own dice, so the same planet has the same colonies:
+    /// rich fields (hive.json colonies.fieldLeast), no starting field, far enough from the ship, the Hive and each other. No count: as many as the planet's fields allow.</summary>
+    public IReadOnlyList<int> Colonies { get; private init; } = [];
     /// <summary>How many layouts it took, and why the others were thrown away.</summary>
     public int Tries { get; private set; } public IReadOnlyDictionary<string, int> Refused { get; private set; } = new Dictionary<string, int>();
     /// <summary>Metres of open ground that the walk from the ship to the Hive is worth, round everything.</summary>
@@ -70,15 +73,15 @@ public sealed class PlanetMap
     private BattleData.PlanetData _d = null!; private BattleData.PlanetSize _z = null!; private WarSetup _w = null!;
 
     /// <summary>One number for all of it: the layout and the coarse ground. To see whether a saved war would stand on the same planet.</summary>
-    public ulong Number { get { var h = Dice.Mix(Seed); void In(float v) => h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(v)); In(Half); In(Ship.X); In(Ship.Y); In(Hive.X); In(Hive.Y); foreach (var f in Fields) { In(f.Ore); In(f.X); In(f.Z); In(f.Amount); } for (var i = 0; i < Overview.Height.Length; i++) { In(Overview.Height[i]); In((float)Overview.Ground[i]); } return h; } }
+    public ulong Number { get { var h = Dice.Mix(Seed); void In(float v) => h = Dice.Mix(h ^ BitConverter.SingleToUInt32Bits(v)); In(Half); In(Ship.X); In(Ship.Y); In(Hive.X); In(Hive.Y); foreach (var f in Fields) { In(f.Ore); In(f.X); In(f.Z); In(f.Amount); } foreach (var c in Colonies) In(c); for (var i = 0; i < Overview.Height.Length; i++) { In(Overview.Height[i]); In((float)Overview.Ground[i]); } return h; } }
 
     public static PlanetMap Make(ulong seed, WarSetup war, BattleData? data = null)
     {
-        var d = (data ?? BattleData.Load()).Planet; var size = SizeFor(d, war.Half); var refused = new Dictionary<string, int>(); void No(string why) => refused[why] = refused.GetValueOrDefault(why) + 1;
+        var all = data ?? BattleData.Load(); var d = all.Planet; var colonies = all.Hive.Colonies ?? new BattleData.ColoniesData(); var size = SizeFor(d, war.Half); var refused = new Dictionary<string, int>(); void No(string why) => refused[why] = refused.GetValueOrDefault(why) + 1;
         for (var k = 0; ; k++)
         {
             // After many layouts the rules give way little by little, so that odd settings have a planet too.
-            var give = MathF.Pow(1.1f, MathF.Max(0, k - d.Fair.Patience) / 50f); var m = Attempt(seed, k, size, war, d); if (m is null) { No("no room for both sides"); if (k < 20000) continue; throw new InvalidOperationException("No planet can be made with these numbers (planet.json)."); }
+            var give = MathF.Pow(1.1f, MathF.Max(0, k - d.Fair.Patience) / 50f); var m = Attempt(seed, k, size, war, d, colonies); if (m is null) { No("no room for both sides"); if (k < 20000) continue; throw new InvalidOperationException("No planet can be made with these numbers (planet.json)."); }
             if (m.Judge(give) is { } why) { No(why); continue; } m.Overview = new Overview(m.Land); if (m.Reach(give) is { } far) { No(far); continue; } m.Tries = k + 1; m.Refused = refused; return m;
         }
     }
@@ -87,7 +90,7 @@ public sealed class PlanetMap
 
     // ---- One layout
 
-    private static PlanetMap? Attempt(ulong seed, int k, BattleData.PlanetSize size, WarSetup war, BattleData.PlanetData d)
+    private static PlanetMap? Attempt(ulong seed, int k, BattleData.PlanetSize size, WarSetup war, BattleData.PlanetData d, BattleData.ColoniesData c)
     {
         var dice = new Dice(Dice.Mix(seed + 0x91A7) ^ (ulong)k * 0x9E3779B97F4A7C15UL); var half = size.Across / 2; var s = size.Scale; var edge = 2500 * s; var (near, far) = war.Apart > 0 ? (war.Apart * 0.98f, war.Apart * 1.02f) : (size.Near, size.Far); far = MathF.Max(far, near + 1);
         // We land near an edge, the Hive stands somewhere in the west of us: the camera and the first camp look that way.
@@ -96,8 +99,22 @@ public sealed class PlanetMap
         // Rivers: the one family of lines, shifted until none runs through a start.
         PlanetLand? land = null; for (var t = 0; t < 12 && land is null; t++) { var l = new PlanetLand(seed + (ulong)k * 0x1F123BB5UL, half, ship, hive, size.RiverEvery, dice.Unit() * Math.Tau, dice.Unit() * size.RiverEvery, d.Land); if (l.River(ship.X, ship.Y) > 620 && l.River(hive.X, hive.Y) > 620) land = l; } if (land is null) return null;
         land.Regions = Regions(ref dice, half); land.Wooded = dice.Range(-1, 1); land.Rugged = dice.Range(-1, 1); var watery = dice.Range(0.3f, 1.8f); Ranges(land, ref dice, size, d.Land); land.Passes.RemoveAll(p => !Through(land, p)); Lakes(land, ref dice, size, d.Land, watery); Fords(land, ref dice, d.Land); var fields = Ores(land, ref dice, size, war, d); if (fields is null) return null; foreach (var f in fields) land.AddOre(f.X, f.Z, f.Radius);
-        return new PlanetMap { Seed = seed, Half = half, Ship = ship, Hive = hive, Land = land, Fields = fields, _d = d, _z = size, _w = war };
+        var colonies = PickColonies(fields, ship, hive, ref dice, war, c);
+        return new PlanetMap { Seed = seed, Half = half, Ship = ship, Hive = hive, Land = land, Fields = fields, Colonies = colonies, _d = d, _z = size, _w = war };
     }
+
+    /// <summary>v0.1.1 (A6.2): where colonies crop up. Every rich field that meets the rules may hold one; the richest first (a little luck in the order), each far enough from those taken.
+    /// War.Colonies (tests only): -1 by these rules, 0 none, more: at most that many.</summary>
+    private static int[] PickColonies(List<OreField> fields, Vector2 ship, Vector2 hive, ref Dice dice, WarSetup war, BattleData.ColoniesData c)
+    {
+        var order = new List<(int Field, float Score)>(); for (var f = 0; f < fields.Count; f++) { var o = fields[f]; var luck = dice.Range(0.8f, 1.2f); var at = new Vector2(o.X, o.Z); if (o.Start || o.Amount < c.FieldLeast || Vector2.Distance(at, ship) < c.FromShip || Vector2.Distance(at, hive) < c.FromHive) continue; order.Add((f, o.Amount * luck)); }
+        if (war.Colonies == 0) return []; order.Sort((a, b) => b.Score.CompareTo(a.Score)); var most = war.Colonies > 0 ? war.Colonies : MostColonies; var taken = new List<int>();
+        foreach (var (f, _) in order) { if (taken.Count >= most) break; var at = new Vector2(fields[f].X, fields[f].Z); var free = true; foreach (var t in taken) free &= Vector2.Distance(at, new(fields[t].X, fields[t].Z)) >= c.Apart; if (free) taken.Add(f); }
+        return [.. taken];
+    }
+
+    /// <summary>The Hive keeps at most 64 places in its mind (BattleSim.War.HiveWar.cs): the colonies leave room for the Hive itself and for places it founds later.</summary>
+    public const int MostColonies = 40;
 
     private static Vector3[] Regions(ref Dice dice, float half)
     {

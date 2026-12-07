@@ -41,7 +41,7 @@ public enum OrderKind : byte
     Build,
     /// <summary>Group = building: an unfinished one is given up and its price comes back, a finished one is taken down for half.</summary>
     Remove,
-    /// <summary>Group = building. What = 1: before all others, for Engineers, for trucks. Only one thing of a side is first. 0: no longer.</summary>
+    /// <summary>Group = building. What = 1: before all others, for Engineers, for trucks. Only one thing of a side is first. 0: no longer. v0.1.1: refused for supply depots and ammo crates.</summary>
     First,
     /// <summary>Group = headquarters: make What (<see cref="MakeInfo.Number"/>), after what waits already.
     /// At a fitting hall: What = the kit (<see cref="KitInfo.Number"/>), X = the squad's group number + 1.</summary>
@@ -52,8 +52,6 @@ public enum OrderKind : byte
     Switch,
     /// <summary>Group = headquarters: who is made there goes to X, Z. What = the building's <see cref="BuildingNow.Number"/> + 1 that they go to (0: the ground at X, Z).</summary>
     Rally,
-    /// <summary>Group = building: trucks keep What percent of its room filled, 0 to 100.</summary>
-    Want,
     /// <summary>Group = Engineers: mend the building What, or (-1) whatever is nearest to X, Z.</summary>
     Mend,
 
@@ -91,7 +89,9 @@ public enum Formation : byte { Line, Loose, Column, Wedge, Ring }
 /// <param name="Dir">Build only: which way a grid thing faces, 0..3 (0 = +Z, then a quarter turn each towards +X), turned with R while its ghost is in hand. Belts are
 /// built as straight pieces from X, Z to ToX, ToZ, one order a piece; their direction is the way the piece runs.</param>
 /// <param name="Force">Build 5 (item 29, double right-click; men W2): no seeking cover, no breaking off, no going to ground until they arrive. Broken men still run.</param>
-public readonly record struct Order(OrderKind Kind, int Group, float X = 0, float Z = 0, float ToX = 0, float ToZ = 0, int What = 0, Formation Shape = Formation.Line, bool Then = false, byte Dir = 0, bool Force = false);
+/// <param name="Man">v0.1.1 (A3.1, select W2): one man of the group, by body Id, takes the order alone and stays in his squad; -1: the whole group. A man alone takes Move, Attack,
+/// Patrol, Follow (he walks to them), Hold, Stop, Back, Face and HoldFire; any other kind goes to his whole group. The next order to his whole squad brings him back into it.</param>
+public readonly record struct Order(OrderKind Kind, int Group, float X = 0, float Z = 0, float ToX = 0, float ToZ = 0, int What = 0, Formation Shape = Formation.Line, bool Then = false, byte Dir = 0, bool Force = false, int Man = -1);
 
 /// <summary>Engineers: a squad that builds. It takes every order a squad takes.</summary>
 public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers,
@@ -103,9 +103,10 @@ public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers,
 /// <summary>A group at a glance, for the player's eye and hand. Ammo, Nerve: 0..1. Skill: 0 green .. 1 veterans. Officer: one is with them or near. Opens: metres from which they shoot by themselves.
 /// Suspended: hold fire is on but off while an attack order lasts. Queued: orders waiting after this one (<see cref="ICommanded.CopyQueue"/>).
 /// Squads: how many squads fight as this group (a band; 1 alone). Level: veterancy of its able men, 0..3, rounded. ToNext: 0..1 of the way to the next level. Kits: a bit for each kit kind
-/// (<see cref="KitInfo.Number"/>) its men carry. Aide: 0 the player's own; 1 Defend, 2 Advance under the AI commander. Asleep: men lying gassed.</summary>
+/// (<see cref="KitInfo.Number"/>) its men carry. Aide: 0 the player's own; 1 Defend, 2 Advance under the AI commander. Asleep: men lying gassed.
+/// Team (v0.1.1, owed-rules): an Engineers team's number in this war, 1 for the first raised; kept by the rules and saved. 0: not a team.</summary>
 public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing, float Skill = 0, bool Officer = false, bool HoldsFire = false, float Opens = 0, bool Suspended = false, int Queued = 0,
-    int Squads = 1, int Level = 0, float ToNext = 0, uint Kits = 0, byte Aide = 0, int Asleep = 0);
+    int Squads = 1, int Level = 0, float ToNext = 0, uint Kits = 0, byte Aide = 0, int Asleep = 0, int Team = 0);
 
 /// <summary>How well a place hides a man: in the open, behind low cover, behind high cover.</summary>
 public enum CoverLevel : byte { Open, Low, High }
@@ -202,4 +203,8 @@ public interface ICommanded : ISim
     int CopyMade(Span<int> into) => 0;
     /// <summary>Why the last Detach left men out or refused, in a few words ("": it didn't).</summary>
     string DetachWhy => "";
+
+    // ---- v0.1.1 (select W2)
+    /// <summary>Whether this man (body Id) holds fire now: told so alone (<see cref="Order.Man"/>), or with his squad. Default: no.</summary>
+    bool ManHoldsFire(int body) => false;
 }

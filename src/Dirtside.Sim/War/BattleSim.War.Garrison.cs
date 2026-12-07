@@ -35,11 +35,11 @@ public sealed partial class BattleSim
     public EnterGuess CanEnter(int group, float x, float z)
     {
         if (_w is null || (uint)group >= (uint)Infantry || !float.IsFinite(x) || !float.IsFinite(z) || !EnterAt(x, z, out var s, out var truck)) return new(false, 0, "");
-        var q = _squads[group]; var isTruck = truck >= 0; if (!OnFoot(q)) return new(false, 0, "Only people on foot go in", isTruck);
+        var q = _squads[group]; var isTruck = truck >= 0; if (!OnFoot(q)) return new(false, 0, "Men on foot only", isTruck);
         var able = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m == q || q.Band >= 0 && m.Band == q.Band) able += Goers(m); } if (able == 0) return new(false, 0, "Nobody left to go in", isTruck);
         if (isTruck)
         {
-            var t = truck - FirstTruck; ref readonly var r = ref _w.Rides[t]; if (r.Plough) return new(false, 0, "Ploughs have no seats", true); if (r.Armed || !Hauler(_b[truck])) return new(false, 0, r.Armed ? "Sowers have no seats" : "It has no seats", true);
+            var t = truck - FirstTruck; ref readonly var r = ref _w.Rides[t]; if (r.Plough) return new(false, 0, "No seats", true); if (r.Armed || !Hauler(_b[truck])) return new(false, 0, "No seats", true);
             if (r.Lift != Lift.None && !(r.Holds >= 0 && (r.Holds == q.I || q.Band >= 0 && _squads[r.Holds].Band == q.Band))) return new(false, 0, "The truck is busy", true);
             return new(true, Math.Min(Math.Min(able, q.Count), Math.Max(1, _d.Benches.Seats)), "", true); // Build 5: as many as the benches seat
         }

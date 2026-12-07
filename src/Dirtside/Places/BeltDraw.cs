@@ -66,11 +66,11 @@ public sealed class BeltDraw : IDisposable
         _marks.Lots.Clear(); for (var i = 0; i < _used; i++) _marks.Lots.Add(_spare[i]); _marks.Changed();
     }
 
-    private bool Ours(in BuildingNow x) => x.Side == Side.Humans && (uint)x.Kind < (uint)_does.Length && _does[x.Kind] is Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.HandFurnace;
+    private bool Ours(in BuildingNow x) => x.Side == Side.Humans && (uint)x.Kind < (uint)_does.Length && _does[x.Kind] is Purpose.ElectricMine or Purpose.ElectricFurnace or Purpose.HandFurnace or Purpose.AdvancedFurnace;
 
     /// <summary>
     /// On the electric mine, electric furnace and hand furnace: a pale arrow on the roof towards its front (where it gives out), and: the mine's drill head and the chute at its front;
-    /// the electric furnace's yellow band and coil; the hand furnace's brick crown, chimney and fire mouth (glowing while it works).
+    /// the electric furnace's yellow band and coil; the advanced furnace's band and two short stacks; the hand furnace's brick crown, chimney and fire mouth (glowing while it works).
     /// </summary>
     private void Mark(LiveContext c, in BuildingNow b)
     {
@@ -83,6 +83,7 @@ public sealed class BeltDraw : IDisposable
         {
             case Purpose.ElectricMine: At(0, h, -d * 0.2f, w * 0.35f, 1.4f, w * 0.35f, Steel); At(0, h + 1.4f, -d * 0.2f, w * 0.18f, 0.5f, w * 0.18f, Soot); At(0, 0, d + 0.45f, 0.5f, 0.6f, 0.45f, Steel * 0.8f); At(0, 0.62f, d + 0.6f, 0.4f, 0.06f, 0.3f, busy ? Glow : Soot, busy ? 0.3f : 0); break; // drill head; the chute where ore goes out
             case Purpose.ElectricFurnace: At(0, h * 0.62f, 0, w + 0.03f, h * 0.1f, d + 0.03f, Yellow); At(-w * 0.5f, h, -d * 0.5f, 0.5f, 0.9f, 0.5f, Steel); At(0, h * 0.25f, d + 0.02f, w * 0.3f, h * 0.2f, 0.05f, busy ? Glow : Soot, busy ? 0.4f : 0); break; // band, coil, window
+            case Purpose.AdvancedFurnace: At(0, h * 0.62f, 0, w + 0.03f, h * 0.1f, d + 0.03f, Yellow); for (var k = -1; k <= 1; k += 2) At(k * w * 0.4f, h, -d * 0.45f, 0.4f, 1.1f, 0.4f, Soot); At(0, h * 0.25f, d + 0.02f, w * 0.3f, h * 0.2f, 0.05f, busy ? Glow : Soot, busy ? 0.4f : 0); break; // v0.1.1 (A5) stand-in: band, two short dark stacks, window
             case Purpose.HandFurnace: At(0, h, 0, w * 0.8f, 0.5f, d * 0.8f, Brick); At(-w * 0.45f, h, -d * 0.45f, 0.35f, 2.8f, 0.35f, Soot); At(0, 0.3f, d + 0.02f, w * 0.35f, 0.7f, 0.06f, busy ? Glow : Soot, busy ? 0.5f : 0); break; // crown, chimney, fire mouth
         }
     }

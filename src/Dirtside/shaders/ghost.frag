@@ -7,7 +7,7 @@ layout(set = 0, binding = 0) uniform sampler2D sceneDepth; // reversed Z: nearer
 layout(location = 0) in vec3 worldPosition;
 layout(location = 1) in vec3 worldNormal;
 layout(location = 2) in vec3 local;
-layout(location = 3) flat in vec4 base;   // rgb its own colour, w 1 a place model, 0 a box
+layout(location = 3) flat in vec4 base;   // rgb its own colour, w 1 (+ the face's code / 256) a place model, 0 a box
 layout(location = 4) flat in vec4 tint;
 layout(location = 5) flat in vec4 info;
 layout(location = 0) out vec4 outColour;
@@ -19,7 +19,9 @@ void main()
     // Rising: the part already built is drawn solid by the places; the ghost keeps only the rest (place_common.glsl placeThere, turned round).
     if (info.x > 0.0)
     {
-        if (base.w > 0.5) { vec3 c = floor(local / vec3(0.62, 0.5, 0.62) + 0.001); float ahead = ghostHash(c + info.z * 17.0) * 1.1 - 0.55; if (info.x * (info.y + 1.4) - 0.7 + ahead - (c.y + 1.0) * 0.5 >= 0.0) discard; }
+        // v0.1.1 (bugwire W2): a grown work (negative height) by its growth order, as place_common.glsl grownThere.
+        if (base.w > 0.5 && info.y < 0.0) { uint code = uint((base.w - 1.0) * 256.0 + 0.5); if (float(code >> 3u) / 31.0 <= info.x) discard; }
+        else if (base.w > 0.5) { vec3 c = floor(local / vec3(0.62, 0.5, 0.62) + 0.001); float ahead = ghostHash(c + info.z * 17.0) * 1.1 - 0.55; if (info.x * (abs(info.y) + 1.4) - 0.7 + ahead - (c.y + 1.0) * 0.5 >= 0.0) discard; }
         else if (worldPosition.y < info.w) discard;
     }
     if (pc.sun.w < 0.5) { outColour = vec4(0.0); return; } // the depth step: nothing on the picture

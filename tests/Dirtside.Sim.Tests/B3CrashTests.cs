@@ -24,6 +24,7 @@ public class B3CrashTests
         // The Hive knows every lesson (smoke, soak, flame, gas, HE); the player knows every research.
         for (var l = 0; l < 5; l++) s.Do(new Cheat(CheatKind.Teach, l));
         var known = (HashSet<string>)Field(Field(s, "_w"), "Known"); foreach (var m in s.Makes) if (m.Made == Made.Research) known.Add(m.Name);
+        ((Structure)Field(Field(s, "_w"), "Ship")).Has[(int)Good.Steel] += 200; // v0.1.1 (A5): the Construction Vehicle and the tanks cost steel
 
         // One of every building the player can build, finished, and one more as an outline for the Engineers; in a ring round the ship.
         Assert.True(s.Building(s.War.Ours, out var ship)); var kinds = s.BuildingKinds; var a = 0f; int bunker = -1, hall = -1; object? hallAt = null; float bx = 0, bz = 0, hx = 0, hz = 0;

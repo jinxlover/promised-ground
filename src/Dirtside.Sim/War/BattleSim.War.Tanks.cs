@@ -10,7 +10,7 @@ public sealed partial class BattleSim
         "gun_truck" => ArmedWhyNot(),
         "howitzer_tank" => GunTankWhyNot(),
         "ox" => OxWhyNot(),
-        _ => "This vehicle comes in a later part of the build",
+        _ => "Not in this build",
     };
 
     /// <summary>The works has finished the vehicle its recipe raises: the gun truck (BattleSim.War.Armed.cs), the howitzer tank (BattleSim.War.GunTank.cs) or the Ox (BattleSim.War.Tank.cs). One thread.</summary>
