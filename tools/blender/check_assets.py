@@ -644,6 +644,14 @@ PLACE_CLASS = {**{k: "small" for k in ("howitzer_pit", "mortar_pit", "offshore_p
                # v0.1.1 (track bugart, plan A1 4.2): the bug works; bug_hole_filled is a piece (the hole shovelled shut), not a kind
                "hive": "ship", "psy_tower": "medium", "hive_pit": "medium", "bug_burrow": "medium", "hive_garden": "large", "bug_hole": "small", "bug_hole_filled": "small"}
 PLACE_PIECES = {"bug_hole_filled"}   # modelled pieces with no ruin of their own
+# v0.1.2 (warart): the coal-fired furnace, the crate, the spotlight; and the pieces drawn on their own (the crate's bays and the carried crate, the
+# spotlight's turning yoke, lamp and shutters, the wire's four states and its end picket, the tank trap standing and thrown aside), which have no ruin
+PLACE_CLASS.update({"advanced_furnace": "medium", "crate": "medium", "spotlight": "medium",
+                    **{k: "small" for k in ("crate_box", "crate_cartridges", "crate_shells", "crate_rockets", "spotlight_yoke", "spotlight_lamp", "spotlight_shutters",
+                                            "barbed_wire_picket", "tank_traps_standing", "tank_traps_thrown")},
+                    **{k: "medium" for k in ("barbed_wire_whole", "barbed_wire_sagging", "barbed_wire_cut", "barbed_wire_flat")}})
+PLACE_PIECES |= {"crate_box", "crate_cartridges", "crate_shells", "crate_rockets", "spotlight_yoke", "spotlight_lamp", "spotlight_shutters",
+                 "barbed_wire_whole", "barbed_wire_sagging", "barbed_wire_cut", "barbed_wire_flat", "barbed_wire_picket", "tank_traps_standing", "tank_traps_thrown"}
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 
