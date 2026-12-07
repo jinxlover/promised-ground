@@ -96,16 +96,20 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     private readonly List<KindDraw?> _ruinOf = [], _roofOf = [];
     /// <summary>v0.1.1 (owed-rules), by the rules' kind: its shovelled-shut model (&lt;kind&gt;_filled.place: the bug hole our Engineers filled), or null.</summary>
     private readonly List<KindDraw?> _filledOf = [];
+    /// <summary>v0.1.2 (warrenart), by the rules' kind: the second model of its size and its own ruin (a Warren is one of two, by its number: RoomFile.FileOf), or null.</summary>
+    private readonly List<KindDraw?> _twoOf = [], _twoRuinOf = [];
+    private KindDraw? Pick(KindDraw? k, int kind, int id) => (id & 1) == 1 && kind < _twoOf.Count && _twoOf[kind] is { Model: not null } two ? two : k;
 
     public void OnTick(LiveContext c)
     {
         var places = c.Sim.Places;
         if (places.Length == 0 && (_test is not null || _count == 0 && c.Sim is StandIn)) { _test ??= TestBastion.Build(); places = _test.Value.Places; }
-        else if (_test is not null) { _test = null; _ofSim.Clear(); _sizes.Clear(); _ruinOf.Clear(); _roofOf.Clear(); _filledOf.Clear(); _count = 0; }
+        else if (_test is not null) { _test = null; _ofSim.Clear(); _sizes.Clear(); _ruinOf.Clear(); _roofOf.Clear(); _filledOf.Clear(); _twoOf.Clear(); _twoRuinOf.Clear(); _count = 0; }
         while (_ofSim.Count < (_test?.Kinds.Length ?? c.Sim.Kinds.Count)) { var i = _ofSim.Count; var kind = _test is { } t ? Find(t.Kinds[i]) : c.Sim.Kinds[i].IsPlace ? Find(c.Sim.Kinds[i].Name) : null; _ofSim.Add(kind); var name = _test is { } t2 ? t2.Kinds[i] : c.Sim.Kinds[i].Name; var file = kind is null ? null : _fileOf.GetValueOrDefault(name);
             _sizes.Add(_test is null && kind?.Model is { } m && Stand(name) is { Across: > 0 } st && file == st.Model ? st.Across / MathF.Max(m.Max.X - m.Min.X, m.Max.Z - m.Min.Z) : 1); // a stand-in is scaled; a kind's own model is made to size
             var ruin = kind is null ? null : PlaceFiles.RuinOf(name, file, PlaceModel.Exists); _ruinOf.Add(ruin is null ? null : Load(ruin)); var roof = kind is null ? null : PlaceFiles.RoofOf(name, file, PlaceModel.Exists); _roofOf.Add(roof is null ? null : Load(roof));
-            var filled = kind is null ? null : PlaceFiles.FilledOf(name, file, PlaceModel.Exists); _filledOf.Add(filled is null ? null : Load(filled)); } // owed-rules: the hole shovelled shut
+            var filled = kind is null ? null : PlaceFiles.FilledOf(name, file, PlaceModel.Exists); _filledOf.Add(filled is null ? null : Load(filled)); // owed-rules: the hole shovelled shut
+            var two = kind is null ? null : PlaceFiles.SecondOf(name, file, PlaceModel.Exists); _twoOf.Add(two is null ? null : Load(two)); var twoRuin = two is null ? null : PlaceFiles.RuinOf(two, two, PlaceModel.Exists); _twoRuinOf.Add(twoRuin is null ? null : Load(twoRuin)); } // v0.1.2 (warrenart): a Warren's second model
         if (_view.Length < places.Length) { var n = (int)BitOperations.RoundUpToPowerOf2((uint)places.Length); Array.Resize(ref _view, n); Array.Resize(ref _held, n); }
 
         // Usually the same places in the same order: match by position, and only look them up when that fails.
@@ -124,9 +128,9 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         _count = places.Length; places.CopyTo(_view); _round++;
         for (var i = 0; i < _count; i++)
         {
-            ref var h = ref _held[i]; ref var v = ref _view[i]; var k = v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null; if (k is null) continue;
+            ref var h = ref _held[i]; ref var v = ref _view[i]; var k = Pick(v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null, v.Kind, v.Id); if (k is null) continue;
             var age = (int)(v.RuinAge * 64); // Build 5 (buildings-wire W4): a ruin sinks and crumbles in steps of a 64th of ruins.fade
-            if (h.New || h.Version != v.Version || h.Age != age) { h.Version = v.Version; h.Age = age; h.New = false; k.StillChanged = true; _extrasChanged = true; h.Y = c.Sim.Ground(v.X, v.Z); if (_ruinOf[v.Kind] is { } r) r.StillChanged = true; if (_roofOf[v.Kind] is { } f) f.StillChanged = true; }
+            if (h.New || h.Version != v.Version || h.Age != age) { h.Version = v.Version; h.Age = age; h.New = false; k.StillChanged = true; _extrasChanged = true; h.Y = c.Sim.Ground(v.X, v.Z); if (_ruinOf[v.Kind] is { } r) r.StillChanged = true; if (_roofOf[v.Kind] is { } f) f.StillChanged = true; if (_twoRuinOf[v.Kind] is { } r2) r2.StillChanged = true; }
             if (k.Model is { Grown: true } && GrownLook.Step(ref h.Grow, v.Built)) k.StillChanged = true; // v0.1.1 (bugwire W1): a grown work's growth, eased between the twentieths
             h.OldBusy = h.Busy; h.OldFull = h.Full; h.OldPhase = h.Phase; h.Busy += (v.Busy - h.Busy) * 0.12f; h.Full += (v.Full - h.Full) * 0.4f; h.Phase += v.Built >= 1 && v.Health > 0.3f ? MathF.Max(h.Busy, k.Idle) / ISimView.TicksPerSecond : 0;
         }
@@ -144,7 +148,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
         if (dark > 0.01f && dayLook is { Headlamps: > 0 }) Headlamps(c, dark * dayLook.Headlamps);
         for (var i = 0; i < _count; i++)
         {
-            ref var h = ref _held[i]; ref var v = ref _view[i]; var k = v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null; if (k?.Model is not { } m) continue;
+            ref var h = ref _held[i]; ref var v = ref _view[i]; var k = Pick(v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null, v.Kind, v.Id); if (k?.Model is not { } m) continue;
             if (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } info && info.Does.IsLine()) continue; // Build 5: lines are drawn piece by piece (LinePieces), never one model in the middle
             if (v.Health <= 0.001f && v.Built >= 1) { Ruin(c, k, m, h, v); continue; } // Build 5 (buildings-wire W4): its own ruin, fading
             if (m.Grown) { GrownWork(c, k, m, ref h, v, eye, night, look); continue; } // v0.1.1 (bugwire W1, W4): a bug work grows, mists and glows; no scaffold, rubble, lamps or smoke
@@ -239,7 +243,7 @@ public sealed class PlacesPart : ILivePart, IFrameLights
     private void Ruin(LiveContext c, KindDraw k, PlaceModel m, in Held h, in PlaceView v)
     {
         if (v.Closed == HoleClosed.Filled && v.Kind < _filledOf.Count && _filledOf[v.Kind] is { Model: { } fm } shut) { Filled(c, shut, fm, h, v); return; } // owed-rules: our Engineers filled it
-        var own = v.Kind < _ruinOf.Count ? _ruinOf[v.Kind] : null; var draw = own?.Model is not null ? own : k; var look = PlaceFiles.Ruin(v.RuinAge, own?.Model is not null, draw.Model!.Max.Y); if (look.Gone) return;
+        var own = (v.Id & 1) == 1 && v.Kind < _twoRuinOf.Count && _twoRuinOf[v.Kind] is { Model: not null } tr ? tr : v.Kind < _ruinOf.Count ? _ruinOf[v.Kind] : null; var draw = own?.Model is not null ? own : k; /* v0.1.2 (warrenart): a second Warren's own ruin */ var look = PlaceFiles.Ruin(v.RuinAge, own?.Model is not null, draw.Model!.Max.Y); if (look.Gone) return;
         var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y - look.Sink, (float)(v.Z - c.OriginZ));
         if (draw.Model.Grown || m.Grown) { Add(draw, GrownLook.Fallen(at, v.Yaw, v.RuinAge, own?.Model is not null, h.Seed, size)); return; } // v0.1.1 (bugwire W1): a bug work's ruin loses its growth in reverse, no rubble
         Add(draw, new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, look.Health, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0) });
@@ -347,6 +351,9 @@ public static class PlaceFiles
     private static readonly string[] Prefixes = ["machine_", "bastion_", "store_", "trench_"];
     /// <summary>The kind's own hand-made ruin, when it is drawn with its own model and &lt;kind&gt;_ruin.place exists. A stand-in's kind has none (its ruin is the shader's).</summary>
     public static string? RuinOf(string kind, string? chosen, Func<string, bool> exists) => chosen == kind && exists(kind + "_ruin") ? kind + "_ruin" : null;
+    /// <summary>v0.1.2 (warrenart): the kind's second model (a Warren is one of two of its size, chosen by its number as the rules choose its rooms: RoomFile.FileOf), when it is drawn
+    /// with its own model and the second exists; else null.</summary>
+    public static string? SecondOf(string kind, string? chosen, Func<string, bool> exists) => chosen == kind && Dirtside.Sim.Battle.RoomFile.FileOf(kind, 1) is var two && two != kind && exists(two) ? two : null;
     /// <summary>v0.1.1 (owed-rules): the kind's shovelled-shut model (bug_hole_filled.place), when it is drawn with its own model and &lt;kind&gt;_filled.place exists.</summary>
     public static string? FilledOf(string kind, string? chosen, Func<string, bool> exists) => chosen == kind && exists(kind + "_filled") ? kind + "_filled" : null;
     /// <summary>A roof made as a piece of its own (bunker_roof.place), lifted off near the camera.</summary>
