@@ -88,8 +88,10 @@ public sealed class StandIn : ISim
             var t = _d.Below(_bugs); for (var k = 0; k < 6; k++) { var u = _d.Below(_bugs); if (Score(u, b) < Score(t, b)) t = u; }
             _reload[i] = b.Kind == Gunner ? 0.1f : _d.Range(0.8f, 1.8f); ref var v = ref _b[t];
             b.Yaw = b.AimYaw = MathF.Atan2((float)(v.X - b.X), (float)(v.Z - b.Z)); b.Act = Act.Fire; b.ActTime = 0; var dir = Vector3.Normalize(new Vector3((float)(v.X - b.X), -0.5f, (float)(v.Z - b.Z)));
-            _h.Add(new Happening(HappeningKind.Shot, _d.Unit(), b.Id, v.Id, 0, b.X, b.Z, 1.5f, dir, b.Kind == Gunner ? 12.7f : 7.6f));
-            if (_d.Chance(0.5f)) Hurt(t, 0.6f, dir * 8f, 0.1f);
+            var what = (ushort)(b.Kind == Gunner ? 1 : 0); var at = _d.Unit(); var far = MathF.Sqrt((float)((v.X - b.X) * (v.X - b.X) + (v.Z - b.Z) * (v.Z - b.Z))) / MathF.Max(0.1f, MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z)); var struck = _d.Chance(0.5f);
+            _h.Add(new Happening(HappeningKind.Shot, at, b.Id, v.Id, what, b.X, b.Z, 1.5f, dir, b.Kind == Gunner ? 12.7f : 7.6f));
+            _h.Add(new Happening(HappeningKind.Bolt, at, b.Id, struck ? v.Id : -1, what, b.X, b.Z, 1.5f, dir * (far + 1.5f), struck ? far : far + 1.5f)); // v0.1.2 (lasers W2): the bolt the picture flies
+            if (struck) { _h.Add(new Happening(HappeningKind.Bolt, at, v.Id, b.Id, (ushort)(what | Battle.BattleSim.BoltLanded), v.X, v.Z, Kinds[v.Kind].Height * 0.5f, dir, 7)); Hurt(t, 0.6f, dir * 8f, 0.1f); }
         }
         if (Tick % 12 == 0)
         {

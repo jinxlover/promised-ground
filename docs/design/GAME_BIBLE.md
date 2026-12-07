@@ -863,6 +863,20 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Barbed wire** (four states) | Loose coils on corkscrew iron pickets, two coils below and one on top. Hurt it sags; cut, it gapes with its ends curled back; trodden by a pile of dead, it lies flat | Small bugs reach a trench faster than men can shoot; wire holds them in the open. Corkscrew pickets go in by hand, silently, at night | Big bugs walk over it; our men are slowed too; Biters cut it; it hides nothing |
 | **Tank traps** (standing and thrown aside) | Three crossed angle rails on a small square iron foot, in two staggered rows. Thrown aside: on its side out of the row, one rail bent | Big bugs shield the rest and break into trenches; rails stop what is heavy and let men through. The foot keeps it from rolling until something heavy enough levers it | Iron; small bugs walk between; our own vehicles crawl too; a thrown trap leaves a hole in the row |
 
+### 8.20 v0.1.2 (lasers): register lines, written before anything is drawn (7 December 2026)
+*Problem, shape, price, as in 8.13. Every small arm fires laser bolts (the owner, 6 December). Same press, same shapes as 8.4: the barrel sleeve is now the cooling sleeve, the magazine is now the cartridge. Each keeps its old grip, fore-grip, stock and muzzle points, so the old moves fit. Colours by weapon: rifles and the pistol blue, machine guns red, the marksman's and the short gun green.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **All lasers** | Flat pressed-iron boxes, every bolt on show; **a cooling sleeve full of round holes** round the emitter, its holes lit from inside for a moment at each shot | One press makes them all. The emitter runs hot: the holes let the heat out and keep bare hands off it | Every shot shows where it came from; a long burst makes the sleeve glow and steam |
+| **Laser cartridge** | The fat square magazine with the pressed cross, now a charge pack: a narrow window down its side that glows the bolt's colour and dims as the charges run down | One charge pack for every laser, made by the same press. The window tells the man, and his mates, how much is left | It is thrown away empty, never charged again; trenches fill with them |
+| **Laser rifle** | The service rifle: box, wooden stock, the cartridge underneath, the cooling sleeve out front | The same rifle the moves were made for: nothing to learn again | Blue bolts that point straight back at him |
+| **Laser machine gun** | The same box larger, a bigger sleeve, two folding legs, a carry handle; a cartridge drum on the Ox's deck gun with a power lead into it | Same press, same sleeve, same spares. The drum and lead keep a vehicle's gun fed without a man changing packs | Red bolts by the stream; the sleeve glows first |
+| **Marksman's laser** | The laser rifle with a longer, thicker sleeve and its tube sight in a cloth sleeve | The cloth hides the flash of glass; the thicker sleeve takes the stronger charge | Long in a trench; green bolts mark him |
+| **Laser short gun** | A short box with a fat flared emitter mouth that throws a fan of bolts | Something climbs out of a hole at three metres: one pull, a fan, little to aim | Short reach; its green fan lights the whole room |
+| **Laser pistol** | The short square machine pistol, a short sleeve, a small cartridge | The sergeant's other hand is for pointing, pulling and the cleaver | Nothing past 30 m |
+| **Spent cartridge** | The cartridge, its window dead and grey, lying in the dirt | Thrown away at every reload: the doctrine spends, it never mends | Heaps of them show where a line stood and how long |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 
