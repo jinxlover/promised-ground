@@ -495,3 +495,17 @@ Every player-facing string the text sweep changed, grouped by file. `{...}` is f
 | "The spoil a Construction Vehicle dumps at the back of a trench is a low bank (cover); heaps dumped on the same place pile up to this height." | "Spoil heaps pile up to this height." |
 | "Seconds a truck waits for them" | "Seconds a truck stays for them" |
 | "Seconds a launcher waits for a man behind him" | "Seconds a launcher holds fire for a man behind him" |
+
+## Review fixes (wave 4 review)
+
+| File | Before | After |
+|---|---|---|
+| PlayMenu.cs | The same number gives the same land and the same battle. | The same number gives the same land. |
+| PlayMenu.cs | This many bugs may run slower than real time. | This many bugs may run slow. |
+| PlayMenu.cs | Effects: the battle, the bugs, the machines and the buttons. Music: the soundtrack. | (removed) |
+| Headroom.cs | Not put in: this PC's memory is {n}% full. Fewer at a time, or remove some first. | Memory {n}% full. Add fewer, or remove some. |
+| Headroom.cs | Not put in: there isn't enough free memory on this PC for that many. | Not enough free memory for that many. |
+| PlayApp.cs | The window has another shape now, so the picture is stretched. | The picture is stretched to the new window. |
+| PlayApp.cs | Make it fit (a few seconds, the blood goes) | Make it fit (blood is lost) |
+| PlayApp.cs | The graphics card had no room for that, so the graphics are on Low now. | Graphics on Low: the card ran out of room |
+| BattleSim.War.DigIn.cs | Most foxholes: {n} (from the sweep) | No more foxholes: {n} at most |

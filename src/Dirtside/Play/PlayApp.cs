@@ -177,7 +177,7 @@ public sealed partial class PlayApp : IKeysHost
         var (w, h) = RenderSize(); try { if (GpuContext.Pretend == "full" && Settings.Quality != "low") throw new InvalidOperationException("Pretended: ErrorOutOfDeviceMemory"); return new Picture(_gpu, sim, sim.Earth, camera, Quality.Parse(Settings.Quality), w, h, Step(words)); }
         catch (Exception e) when (Settings.Quality != "low" && PlainTrouble.IsCards(e) && !e.ToString().Contains("DeviceLost") && PlainTrouble.For(e)!.Contains("memory"))
         {
-            GameLog.Say(Area.Graphics, $"WRONG: no room on the card for {Settings.Quality}: {e.Message}. Low instead"); Remember(Settings with { Quality = "low", RenderScale = MathF.Min(Settings.RenderScale, 0.75f) }); _menu.Trouble = "The graphics card had no room for that, so the graphics are on Low now."; (w, h) = RenderSize(); return new Picture(_gpu, sim, sim.Earth, camera, Quality.Parse("low"), w, h, Step(words));
+            GameLog.Say(Area.Graphics, $"WRONG: no room on the card for {Settings.Quality}: {e.Message}. Low instead"); Remember(Settings with { Quality = "low", RenderScale = MathF.Min(Settings.RenderScale, 0.75f) }); _menu.Trouble = "Graphics on Low: the card ran out of room"; (w, h) = RenderSize(); return new Picture(_gpu, sim, sim.Earth, camera, Quality.Parse("low"), w, h, Step(words));
         }
         finally { var m = _gpu.Memory(); GameLog.Say(Area.Graphics, FormattableString.Invariant($"The card's memory: {m.Held >> 20} MB ours, {m.Allowed >> 20} MB allowed, {m.Has >> 20} MB there; shaders compiled now: {ShaderLoader.Compiled}")); }
     }
@@ -406,7 +406,7 @@ public sealed partial class PlayApp : IKeysHost
         }
         var notice = UiStyle.NoticeY + 12; // under the top bar
         if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, notice + 48), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, notice), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true); else if (_time < _stoppedUntil && Stopped != "") ui.TextAt(new Vector2(ui.Size.X / 2, notice), $"Fast time stopped: {Stopped}", Ui.Glow, 18, middle: true);
-        if (!PictureIsOld) return; const float fit = 400; if (ui.Panel("fit", "", new Vector2((ui.Size.X - fit) / 2, 140), new Vector2(fit, 0), movable: false)) { ui.Text("The window has another shape now, so the picture is stretched.", Ui.Dim, 14); if (ui.Button("Make it fit (a few seconds, the blood goes)", fit - 24)) _remake = true; } ui.EndPanel();
+        if (!PictureIsOld) return; const float fit = 400; if (ui.Panel("fit", "", new Vector2((ui.Size.X - fit) / 2, 140), new Vector2(fit, 0), movable: false)) { ui.Text("The picture is stretched to the new window.", Ui.Dim, 14); if (ui.Button("Make it fit (blood is lost)", fit - 24)) _remake = true; } ui.EndPanel();
     }
 
     /// <summary>While the interface is hidden: a faint line, for a few seconds, that says how to bring it back.</summary>

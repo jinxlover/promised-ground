@@ -17,8 +17,8 @@ public static class Headroom
     public static string? Refuse(int many, int loadPercent, ulong freeBytes)
     {
         if (loadPercent < 0) return null; // the PC didn't say: don't stand in the way
-        if (loadPercent >= MostLoad) return $"Not put in: this PC's memory is {loadPercent}% full. Fewer at a time, or remove some first.";
-        return (ulong)Math.Max(0, many) * PerBody > freeBytes ? "Not put in: there isn't enough free memory on this PC for that many." : null;
+        if (loadPercent >= MostLoad) return $"Memory {loadPercent}% full. Add fewer, or remove some.";
+        return (ulong)Math.Max(0, many) * PerBody > freeBytes ? "Not enough free memory for that many." : null;
     }
 
     /// <summary>The same, asked of this PC now.</summary>

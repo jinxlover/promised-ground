@@ -49,3 +49,13 @@ Items: 13 (less wordy everywhere), 16 (AI-isms), 8 (labels), 5 note 29 (the rema
    border"? Left as you wrote it.
 3. F1 (the numbers panel) was swept only where a line was long, restated a rule or said "waits for"; most of its 1100 lines are already a few words and are
    your tuning notes. Say if you want it cut harder.
+
+## Review (wave 4 review)
+Read the whole diff and swept the remaining long strings. Fixed (strings only, listed at the end of the before/after file):
+- **Wrong:** the New battle page said "the same number gives the same land and the same battle". The owner's rule is that the seed makes only the map; the war need not repeat. Now "The same number gives the same land."
+- Missed wordy lines: the Sound page's explaining line (removed), the memory refusals (Headroom.cs), the stretched-picture box and its button, the graphics-card fallback notice, "may run slower than real time".
+- The sweep's "Most foxholes: 8" read unclearly: now "No more foxholes: 8 at most".
+- Garrison.cs: `r.Armed ? "No seats" : "No seats"` folded to one string (same words, same behaviour).
+- Checked: no compare anywhere still uses an old string (the commander's Sower compare matches the new words); no test checks a changed word.
+- Left alone on purpose: the developer page (F12) and the report box words, the Hive's own status lines (developer view), the replay banner.
+- Built; `V011TextTests` run once after the fixes (`--max 3`): 2 passed.
