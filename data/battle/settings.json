@@ -1828,8 +1828,8 @@
       "*.throwSpeed": {"name": "{Many}: throw speed (m/s)", "means": "", "range": [0, 30]},
       "*.throwUp": {"name": "{Many}: throw angle (degrees)", "means": "", "range": [0, 90], "more": true},
       "*.throwWay": {"name": "{Many}: throw way (degrees right)", "means": "", "range": [-180, 180], "more": true},
-      "*.ahead": {"name": "{Many}: held ahead (m)", "means": "", "range": [0, 8], "more": true},
-      "*.aside": {"name": "{Many}: held aside (m)", "means": "", "range": [-4, 4], "more": true},
+      "*.ahead": {"name": "{Many}: held ahead (m)", "means": "", "range": [0, 12], "more": true},
+      "*.aside": {"name": "{Many}: held aside (m)", "means": "", "range": [-8, 8], "more": true},
       "*.lift": {"name": "{Many}: held up (m)", "means": "", "range": [0, 8], "more": true},
       "*.sweep": {"name": "{Many}: men knocked in front", "means": "", "step": 1, "range": [0, 10]} } },
     {"tab": "Bugs", "group": "Knocked down", "at": "kills.kills.knock", "track": "kills", "numbers": {

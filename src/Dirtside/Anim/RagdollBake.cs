@@ -19,6 +19,18 @@ public readonly record struct ObstacleBox(Vector3 Centre, Vector3 Half, Quaterni
 public sealed record RagdollObstacle(string Name, IReadOnlyList<ObstacleBox> Boxes, Func<float, Matrix4x4> Pose,
     bool Static = false, float MovesUntil = float.PositiveInfinity);
 
+/// <summary>v0.1.2 (kills W3, B7 2.5 B): a ragdoll body held to a moving point (a bug's grip or jaw socket, in the fall's frame at each age) from one age until another. Held where it
+/// is when the grip closes, so it isn't snapped across: the point drags it from there.</summary>
+public readonly record struct RagdollPin(string Bone, Func<float, Vector3> At, float From, float Until);
+
+/// <summary>v0.1.2 (kills W3): a limb torn off at an age: its joint to its parent goes, and the rest of him reacts to losing it. <paramref name="Rigid"/>: in the baked frames the
+/// torn limb is written held to its parent as it was at the tear (the gore throws the real piece; at gore Off the limb is drawn on and must not fly or snap). False: written as it flew.</summary>
+public readonly record struct RagdollTear(string Bone, float At, bool Rigid = true);
+
+/// <summary>v0.1.2 (kills W3): what a bug does to a man in a kill move: pins, tears, and his last effort (joint motors toward the pose he had when he was taken, for
+/// <paramref name="Effort"/> seconds, then he goes slack). <paramref name="Seconds"/>: bake at least this long (the move's length).</summary>
+public sealed record RagdollHold(IReadOnlyList<RagdollPin> Pins, IReadOnlyList<RagdollTear> Tears, float Effort = 0.35f, float Seconds = 0);
+
 /// <summary>Jolt (the physics library under the ragdolls) could not be loaded; the message says what to do.</summary>
 public sealed class RagdollUnavailableException(string message, Exception inner) : Exception(message, inner);
 
@@ -44,7 +56,7 @@ public static class RagdollBake
     /// <summary>Obstacles whose frame never comes this close to the fall's start (metres) are left out.</summary>
     public const float ObstacleReach = 14f;
 
-    private const ushort StaticLayer = 0, MovingLayer = 1, ObstacleLayer = 2;
+    private const ushort StaticLayer = 0, MovingLayer = 1, ObstacleLayer = 2, PinLayer = 3; // v0.1.2: pins (a bug's sockets) touch nothing
 
     /// <summary>Sign of Jolt's hinge angle relative to "flexion" (the elbow/knee bending the right way).</summary>
     internal const float HingeSign = 1f;
@@ -56,8 +68,9 @@ public static class RagdollBake
     /// <param name="seed">Small per-soldier variation of the push.</param>
     /// <param name="obstacles">Vehicles (and later buildings) the body can hit, in the same frame.</param>
     /// <param name="weapon">The held weapon's ragdoll capsule in the Rifle joint frame (null: the shipped rifle's).</param>
+    /// <param name="hold">v0.1.2 (kills W3): a bug's kill move on him (pins, tears, last effort); null: a plain fall.</param>
     public static BakedFall Run(Skeleton skeleton, Pose start, Pose previous, float dt, Vector3 impulse,
-        Func<float, float, float> ground, int seed, IReadOnlyList<RagdollObstacle>? obstacles = null, Ragdoll.Capsule? weapon = null)
+        Func<float, float, float> ground, int seed, IReadOnlyList<RagdollObstacle>? obstacles = null, Ragdoll.Capsule? weapon = null, RagdollHold? hold = null)
     {
         JoltRuntime.Ensure();
         var n = skeleton.Names.Length;
@@ -98,15 +111,17 @@ public static class RagdollBake
 
         using var temp = J.TempAllocatorImpl.Create(8 * 1024 * 1024);
         using var jobs = J.JobSystemSingleThreaded.Create(1024);
-        using var broadPhaseLayers = J.BroadPhaseLayerInterfaceTable.Create(3, 3);
+        var layers = hold is null ? 3u : 4u;
+        using var broadPhaseLayers = J.BroadPhaseLayerInterfaceTable.Create(layers, layers);
         broadPhaseLayers.MapObjectToBroadPhaseLayer(StaticLayer, 0);
         broadPhaseLayers.MapObjectToBroadPhaseLayer(MovingLayer, 1);
         broadPhaseLayers.MapObjectToBroadPhaseLayer(ObstacleLayer, 2);
-        using var pairFilter = J.ObjectLayerPairFilterTable.Create(3);
+        if (hold is not null) broadPhaseLayers.MapObjectToBroadPhaseLayer(PinLayer, 3);
+        using var pairFilter = J.ObjectLayerPairFilterTable.Create(layers);
         pairFilter.EnableCollision(StaticLayer, MovingLayer);
         pairFilter.EnableCollision(MovingLayer, MovingLayer);
         pairFilter.EnableCollision(ObstacleLayer, MovingLayer); // obstacles hit bodies, never the ground or each other
-        using var broadPhaseFilter = J.ObjectVsBroadPhaseLayerFilterTable.Create(broadPhaseLayers, 3, pairFilter, 3);
+        using var broadPhaseFilter = J.ObjectVsBroadPhaseLayerFilterTable.Create(broadPhaseLayers, layers, pairFilter, layers);
         using var system = J.PhysicsSystem.Create();
         system.Init(128, 0, 2048, 2048, broadPhaseLayers, broadPhaseFilter, pairFilter);
         var bodies = system.GetBodyInterface();
@@ -232,6 +247,7 @@ public static class RagdollBake
                 bodies.AddBody(body.GetID(), J.Activation.Activate);
             }
 
+            var jointOf = new J.TwoBodyConstraint?[count]; var hingeStart = new float[count];
             for (var b = 0; b < count; b++)
             {
                 var def = defs[b];
@@ -257,6 +273,7 @@ public static class RagdollBake
                     s.SetTwistMinAngle(-Rad(def.Twist));
                     s.SetTwistMaxAngle(Rad(def.Twist));
                     s.SetMaxFrictionTorque(def.Friction);
+                    if (hold is { Effort: > 0 }) { var ms = Motor(def.Bone); keep.Add(ms); s.SetSwingMotorSettings(ms); s.SetTwistMotorSettings(ms); }
                     constraint = s.Create(created[def.Parent], created[b]);
                 }
                 else
@@ -282,14 +299,18 @@ public static class RagdollBake
                     s.SetLimitsMin(low);
                     s.SetLimitsMax(high);
                     s.SetMaxFrictionTorque(def.Friction);
+                    if (hold is { Effort: > 0 }) { var ms = Motor(def.Bone); keep.Add(ms); s.SetMotorSettings(ms); }
+                    hingeStart[b] = start0;
                     constraint = s.Create(created[def.Parent], created[b]);
                 }
                 system.AddConstraint(constraint);
                 constraints.Add(constraint);
+                jointOf[b] = constraint;
             }
+            var held = hold is null ? null : new Holding(hold, defs, bodies, system, created, jointOf, hingeStart, ids, keep, constraints);
 
             // Step and record. Stop once everything has gone to sleep (Jolt's rest test) and hold that frame.
-            var maxFrames = (int)(MathF.Max(MaxSeconds, MathF.Min(holdUntil + 3f, MaxSecondsMoving)) * Rate) + 1;
+            var maxFrames = (int)(MathF.Max(MathF.Max(MaxSeconds, (hold?.Seconds ?? 0) + 1.5f), MathF.Min(holdUntil + 3f, MaxSecondsMoving)) * Rate) + 1;
             var rotations = new List<Quaternion>(maxFrames * count);
             var positions = new List<Vector3>(maxFrames * count);
             var bodyIds = ids.Skip(firstBody).ToArray();
@@ -303,6 +324,7 @@ public static class RagdollBake
                         Matrix4x4.Decompose(obstacle.Pose(frame / Rate), out _, out var r, out var p);
                         bodies.MoveKinematic(id, V(p), Q(Quaternion.Normalize(r)), 1f / Rate);
                     }
+                    held?.Step(frame / Rate, (frame - 1) / Rate);
                     var error = system.Update(1f / Rate, 1, temp, jobs);
                     if (error != default)
                         throw new InvalidOperationException($"Jolt reported {error} while baking a ragdoll fall.");
@@ -313,9 +335,11 @@ public static class RagdollBake
                     positions.Add(new Vector3(position.X, position.Y, position.Z));
                     rotations.Add(Quaternion.Normalize(new Quaternion(rotation.X, rotation.Y, rotation.Z, rotation.W)));
                 }
-                if (frame > Rate && frame / Rate > holdUntil && bodyIds.All(id => !bodies.IsActive(id)))
+                held?.Record(frame, positions, rotations, count);
+                if (frame > Rate && frame / Rate > holdUntil && frame / Rate > (hold?.Seconds ?? 0) && bodyIds.All(id => !bodies.IsActive(id)))
                     break;
             }
+            held?.Rigid(positions, rotations, count);
             // Frame 0 is exactly the start pose (Jolt stores rotations as given, but keep the pose bit-exact).
             for (var b = 0; b < count; b++)
             {
@@ -339,6 +363,97 @@ public static class RagdollBake
             }
             for (var i = keep.Count - 1; i >= 0; i--)
                 keep[i].Dispose();
+        }
+    }
+
+    /// <summary>v0.1.2 (kills W3): a joint motor for his last effort, stronger in the trunk and legs than the arms (N m).</summary>
+    private static J.MotorSettings Motor(string bone)
+    {
+        var ms = J.MotorSettings.Create(4f, 0.9f); var limit = bone switch { "Spine" or "Spine2" => 140f, "LeftUpLeg" or "RightUpLeg" or "LeftLeg" or "RightLeg" => 160f, "Neck" => 40f, _ => 70f };
+        ms.SetTorqueLimit(limit); return ms;
+    }
+
+    /// <summary>v0.1.2 (kills W3, B7 2.5 B): a kill move carried out on the ragdoll while it bakes. Pins: a kinematic point that follows the bug's socket, joined to his body when the grip
+    /// closes (where he is then, so he is dragged, not snapped) and let go when it opens. Tears: the joint to the parent goes at its age; the limb, if rigid, is written held to its parent
+    /// as at the tear. His last effort: motors on every joint toward the pose he had when taken, until Effort, then slack.</summary>
+    private sealed class Holding
+    {
+        private readonly RagdollHold _hold; private readonly Ragdoll.BodyDef[] _defs; private readonly J.BodyInterface _bodies; private readonly J.PhysicsSystem _system; private readonly J.Body[] _created;
+        private readonly J.TwoBodyConstraint?[] _joint; private readonly float[] _hinge; private readonly List<J.Constraint> _constraints;
+        private readonly uint[] _pinBody; private readonly J.TwoBodyConstraint?[] _pinJoint; private readonly bool[] _torn; private readonly int[] _tornFrame; private bool _slack;
+
+        public Holding(RagdollHold hold, Ragdoll.BodyDef[] defs, J.BodyInterface bodies, J.PhysicsSystem system, J.Body[] created, J.TwoBodyConstraint?[] joint, float[] hinge, List<uint> ids, List<IDisposable> keep, List<J.Constraint> constraints)
+        {
+            _hold = hold; _defs = defs; _bodies = bodies; _system = system; _created = created; _joint = joint; _hinge = hinge; _constraints = constraints;
+            _pinBody = new uint[hold.Pins.Count]; _pinJoint = new J.TwoBodyConstraint?[hold.Pins.Count]; _torn = new bool[hold.Tears.Count]; _tornFrame = new int[defs.Length]; Array.Fill(_tornFrame, -1);
+            for (var i = 0; i < hold.Pins.Count; i++)
+            {
+                var sphere = J.SphereShapeSettings.Create(0.03f); keep.Add(sphere);
+                using var settings = J.BodyCreationSettings.Create(sphere, V(hold.Pins[i].At(0)), JQuat.Identity, J.MotionType.Kinematic, PinLayer);
+                var body = bodies.CreateBody(settings); if (body.IsNull()) throw new InvalidOperationException("Jolt ran out of bodies for a kill move's pin.");
+                _pinBody[i] = body.GetID(); ids.Add(_pinBody[i]); bodies.AddBody(_pinBody[i], J.Activation.Activate); _pinBodies.Add(body);
+            }
+            if (hold.Effort > 0)
+                for (var b = 0; b < defs.Length; b++)
+                {
+                    if (joint[b] is not { } c) continue;
+                    if (defs[b].Joint == Ragdoll.JointKind.SwingTwist) { var st = ((J.Constraint)c).AsSwingTwistConstraint(); st.SetSwingMotorState(J.MotorState.Position); st.SetTwistMotorState(J.MotorState.Position); st.SetTargetOrientationCS(JQuat.Identity); }
+                    else if (defs[b].Joint is Ragdoll.JointKind.Elbow or Ragdoll.JointKind.Knee) { var h = ((J.Constraint)c).AsHingeConstraint(); h.SetMotorState(J.MotorState.Position); h.SetTargetAngle(hinge[b]); }
+                }
+        }
+        private readonly List<J.Body> _pinBodies = [];
+
+        private int Body(string bone) { for (var b = 0; b < _defs.Length; b++) if (_defs[b].Bone == bone) return b; throw new ArgumentException($"no ragdoll body on the bone {bone}"); }
+
+        /// <summary>Before the step that ends at <paramref name="age"/>: the pins move, grips close and open, joints tear, his effort ends.</summary>
+        public void Step(float age, float was)
+        {
+            for (var i = 0; i < _pinBody.Length; i++)
+            {
+                var pin = _hold.Pins[i]; _bodies.MoveKinematic(_pinBody[i], V(pin.At(age)), JQuat.Identity, 1f / Rate);
+                if (_pinJoint[i] is null && was >= pin.From && was < pin.Until)
+                {
+                    var b = Body(pin.Bone); _bodies.GetPositionAndRotation(_created[b].GetID(), out var at, out _);
+                    using var s = J.PointConstraintSettings.Create(); s.SetSpace(J.ConstraintSpace.WorldSpace); s.SetPoint1(at); s.SetPoint2(at);
+                    var c = s.Create(_pinBodies[i], _created[b]); _system.AddConstraint(c); _constraints.Add(c); _pinJoint[i] = c;
+                }
+                if (_pinJoint[i] is { } joined && was >= pin.Until) joined.SetEnabled(false);
+            }
+            for (var i = 0; i < _torn.Length; i++)
+            {
+                if (_torn[i] || was < _hold.Tears[i].At) continue; _torn[i] = true; var b = Body(_hold.Tears[i].Bone); _joint[b]?.SetEnabled(false);
+                if (_hold.Tears[i].Rigid) Mark(b);
+            }
+            if (!_slack && was >= _hold.Effort && _hold.Effort > 0)
+            {
+                _slack = true;
+                for (var b = 0; b < _defs.Length; b++)
+                {
+                    if (_joint[b] is not { } c) continue;
+                    if (_defs[b].Joint == Ragdoll.JointKind.SwingTwist) { var st = ((J.Constraint)c).AsSwingTwistConstraint(); st.SetSwingMotorState(J.MotorState.Off); st.SetTwistMotorState(J.MotorState.Off); }
+                    else if (_defs[b].Joint is Ragdoll.JointKind.Elbow or Ragdoll.JointKind.Knee) ((J.Constraint)c).AsHingeConstraint().SetMotorState(J.MotorState.Off);
+                }
+            }
+        }
+
+        private int _frame;
+        /// <summary>A body and everything below it, torn at the coming frame (written rigid from there).</summary>
+        private void Mark(int b) { if (_tornFrame[b] < 0) _tornFrame[b] = _frame + 1; for (var c = 0; c < _defs.Length; c++) if (_defs[c].Parent == b) Mark(c); }
+
+        public void Record(int frame, List<Vector3> positions, List<Quaternion> rotations, int count) => _frame = frame;
+
+        /// <summary>Each rigid torn limb, from its tear on, held to its parent as it was at the tear.</summary>
+        public void Rigid(List<Vector3> positions, List<Quaternion> rotations, int count)
+        {
+            var frames = positions.Count / count;
+            for (var b = 0; b < count; b++)
+            {
+                var t = _tornFrame[b]; var p = _defs[b].Parent; if (t < 0 || p < 0 || t >= frames) continue;
+                // The parent it is held to: the first one above it that wasn't torn with it.
+                while (p >= 0 && _tornFrame[p] >= 0 && _tornFrame[p] <= t) p = _defs[p].Parent; if (p < 0) continue;
+                var inv = Quaternion.Conjugate(rotations[t * count + p]); var rel = Quaternion.Normalize(inv * rotations[t * count + b]); var off = Vector3.Transform(positions[t * count + b] - positions[t * count + p], inv);
+                for (var f = t; f < frames; f++) { var pr = rotations[f * count + p]; rotations[f * count + b] = Quaternion.Normalize(pr * rel); positions[f * count + b] = positions[f * count + p] + Vector3.Transform(off, pr); }
+            }
         }
     }
 
