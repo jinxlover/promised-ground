@@ -73,3 +73,19 @@ Plan: `E:/Dirtside-data/v012-prep/B11-mixamo.md` and its critic. Owner's words: 
   The 201 tests of human models and clips pass. Release list `tools/release_needs.txt` names every man's clip.
 - Not done here: the owner's look at the skeleton sheet (never sent); Adobe's terms quoted from the owner's Chrome before shipping.
 - Strips of every clip on our soldier: `E:/Dirtside-data/work/mixamo/strips` (s1-s6 soldier, w1-w2 worker), made by `tools/mixamo/clip_strips.py`.
+
+## Review (steps 1-2)
+Looked for: joint-count assumptions, missing clips, zero speeds, raw FBX in git, stiff or broken clips, skeleton faults.
+- **Clean:** no code assumes 29 joints (ragdoll, sockets, kit, held view go by name; 39 < 48). Every act the rules give a
+  soldier or worker has its own clip; Fly falls back to Run as before. Walk speeds can't be zero where code divides (only
+  plays with Speed > 0 are divided by). No FBX, npz or blend in the branch (228 files: clips, models, json, code, tools).
+  Bone rows now ~5.5 MB a soldier kind (2958 frames), fine. Skeleton sheet: shoulders and hips look right in every pose.
+- **Fixed: crouch idle frozen.** The picture held any Crouch pose on one frame (made for the old walk held still), so the
+  new Mixamo crouch idle stood as a statue. Now only a held crouch pose is frozen. New check (crouch idle not held); seen failing once.
+- **Fixed: stand to prone jumped.** Stand to prone played kneel-to-prone from a standing man, prone to stand ended kneeling
+  and popped up. Both now go through the kneel (two moves). `IdleTable.Then`; check updated.
+- **Fixed: rifle snaps.** Where a hand leaves the rifle (reloads, flinches, deaths, throw, strike, crouched walk) the rifle
+  turned 20-30 degrees in two frames (up to 500 deg/s). The two-hand weight is now eased over a third of a second; peaks
+  now ~200 deg/s, throw grip miss 4.0 -> 0.1 cm. 14 clips x 4 soldier kinds reconverted; all converter checks pass.
+- **Guard:** a between-stances clip index is checked against the kind's clip count.
+- Left as is: kneel reload still tips the rifle about 84 degrees (Mixamo's own move; muzzle goes down while the mag is changed).

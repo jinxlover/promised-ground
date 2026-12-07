@@ -225,6 +225,16 @@ def retarget(name, c, who):
         target[s] = out
     # rifle grip on Mixamo's hands
     hold = {"R": "R", "L": "L"}.get(mode); one_hand = False
+    # review: how much both hands hold the rifle, per frame, eased over about a third of a second. Taken frame by frame, a hand
+    # leaving the rifle (a reload, a flinch) swung it 20-30 degrees in two frames (a snap of up to 500 deg/s).
+    W2 = np.ones(N)
+    if hold:
+        for t in range(N):
+            if hold == "R": m_ = np.linalg.norm(ta[t, ix["RightHand"]] + orthonorm(Ra[t, ix["RightHand"]]) @ G["mix_right"] @ G["mix_left_at"] - ta[t, ix["LeftHand"]]) * sc
+            else: m_ = np.linalg.norm(ta[t, ix["LeftHand"]] + orthonorm(Ra[t, ix["LeftHand"]]) @ G["mix_left"] @ G["mix_right_at"] - ta[t, ix["RightHand"]]) * sc
+            W2[t] = 1.0 - smoothstep(0.12, 0.22, m_)
+        k = 5; box = np.ones(2 * k + 1) / (2 * k + 1)
+        for _ in range(2): W2 = np.convolve(np.pad(W2, k, mode="wrap" if loops else "edge"), box, mode="valid")
     Rw_all = np.zeros((N, J, 3, 3)); root_all = np.zeros((N, 3)); misses = []
     for t in range(N):
         Rw = np.zeros((J, 3, 3))
@@ -248,7 +258,7 @@ def retarget(name, c, who):
             else:
                 Rm = mL @ G["mix_left"]; miss = np.linalg.norm(ta[t, ix["LeftHand"]] + Rm @ G["mix_right_at"] - ta[t, ix["RightHand"]]) * sc
                 other = ta[t, ix["RightHand"]] - ta[t, ix["LeftHand"]]; at = G["mix_right_at"]
-            w = 0.0 if one_hand else 1.0 - smoothstep(0.12, 0.22, miss)
+            w = 0.0 if one_hand else float(W2[t])
             if w > 0:   # both hands on: the bore onto the line between Mixamo's hands
                 Rm = slerp_m(Rm, rot_min(Rm @ at, other) @ Rm, w)
                 if c.get("level"):   # sights turned up about the bore (a clip whose hands sit off Mixamo's rifle grip)

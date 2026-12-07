@@ -66,10 +66,11 @@ public class B11ClipTests(ITestOutputHelper output)
             Assert.NotNull(kind.KneelFire); Assert.NotNull(kind.KneelReload); Assert.NotNull(kind.ProneFire); Assert.NotNull(kind.ProneReload);
             Assert.All(kind.Between, c => Assert.True(c >= 0, $"{name}: a move between stances did not load"));
             Assert.Equal(kind.Source.Extra["crouch_idle"], kind.Poses![(int)IdlePose.Crouch].Clip);   // not the walk held still any more
+            Assert.False(kind.Poses![(int)IdlePose.Crouch].Hold, $"{name}: the crouch idle is held (the picture freezes a held crouch pose on one frame)");
             Assert.All(kind.Between, c => Assert.False(kind.Clips[c].Loops));
         }
         Assert.Equal(0, IdleTable.Between(BodyPose.Stand, BodyPose.Crouch)); Assert.Equal(1, IdleTable.Between(BodyPose.Crouch, BodyPose.Stand));
-        Assert.Equal(2, IdleTable.Between(BodyPose.Stand, BodyPose.Prone)); Assert.Equal(3, IdleTable.Between(BodyPose.Prone, BodyPose.Crouch)); Assert.Equal(-1, IdleTable.Between(BodyPose.Prone, BodyPose.Prone));
+        Assert.Equal(0, IdleTable.Between(BodyPose.Stand, BodyPose.Prone)); Assert.Equal(2, IdleTable.Then(BodyPose.Stand, BodyPose.Prone)); Assert.Equal(1, IdleTable.Then(BodyPose.Prone, BodyPose.Stand)); Assert.Equal(-1, IdleTable.Then(BodyPose.Stand, BodyPose.Crouch)); Assert.Equal(3, IdleTable.Between(BodyPose.Prone, BodyPose.Crouch)); Assert.Equal(-1, IdleTable.Between(BodyPose.Prone, BodyPose.Prone));
     }
 
     [Fact]

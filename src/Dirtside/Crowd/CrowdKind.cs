@@ -436,8 +436,10 @@ public sealed class IdleTable
     /// <summary>Which of <see cref="BetweenClips"/> plays going from one pose to another, or -1.</summary>
     public static int Between(BodyPose from, BodyPose to) => (from, to) switch
     {
-        (BodyPose.Stand, BodyPose.Crouch) => 0, (BodyPose.Crouch, BodyPose.Stand) => 1, (_, BodyPose.Prone) when from != BodyPose.Prone => 2, (BodyPose.Prone, _) when to != BodyPose.Prone => 3, _ => -1,
+        (BodyPose.Stand, BodyPose.Crouch) or (BodyPose.Stand, BodyPose.Prone) => 0, (BodyPose.Crouch, BodyPose.Stand) => 1, (BodyPose.Crouch, BodyPose.Prone) => 2, (BodyPose.Prone, BodyPose.Crouch) or (BodyPose.Prone, BodyPose.Stand) => 3, _ => -1,
     };
+    /// <summary>Review (B11): the second move, for the two that go through the kneel (stand to prone: then down to prone; prone to stand: then up from the kneel), or -1.</summary>
+    public static int Then(BodyPose from, BodyPose to) => (from, to) switch { (BodyPose.Stand, BodyPose.Prone) => 2, (BodyPose.Prone, BodyPose.Stand) => 1, _ => -1 };
     private static readonly int Purposes = Enum.GetValues<Purpose>().Length;
     private const int Poses = 7;
 
