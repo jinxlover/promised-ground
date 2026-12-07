@@ -171,7 +171,11 @@ public sealed partial class Commands
         {
             var arrow = new Vector2(ArrowWide, _cell.Y); Vector2 l = new(_stripAt.X - ArrowWide - 4, y), r = new(_stripAt.X + _cell.X * _cols + 4, y); bool canL = _first > 0, canR = _first + _cols < _cells;
             ui.Box(l, arrow, Dark, 3); ui.TextAt(l + new Vector2(ArrowWide / 2, _cell.Y / 2 - 9), "<", canL ? White : Grey, 15, true); ui.Box(r, arrow, Dark, 3); ui.TextAt(r + new Vector2(ArrowWide / 2, _cell.Y / 2 - 9), ">", canR ? White : Grey, 15, true);
-            for (var k = _first; k < Math.Min(_cells, _first + _cols); k++) Card(ui, _g[_cellOf[k]], CardPlace(k, y, pad), new Vector2(_cell.X - 2 * pad, _cell.Y)); // item 11: at the strip's own height (they were drawn a whole window lower, off the screen)
+            var named = false; for (var k = _first; k < Math.Min(_cells, _first + _cols); k++)
+            {
+                Card(ui, _g[_cellOf[k]], CardPlace(k, y, pad), new Vector2(_cell.X - 2 * pad, _cell.Y)); // item 11: at the strip's own height (they were drawn a whole window lower, off the screen)
+                if (!named && _g[_cellOf[k]] is { Kind: GroupKind.Engineers, Side: Side.Humans }) { named = true; ui.Call("squads.engineers", CardPlace(k, y, pad), new Vector2(_cell.X - 2 * pad, _cell.Y)); } // v011b note 9: the tutorial points at the Engineers' card
+            }
             c.Labels.Keep(l, new Vector2(r.X + ArrowWide - l.X, _cell.Y));
         }
         var line = new Vector2(_ui.X / 2, MathF.Min(y, TabAt.Y) - 26); var words = _now < _saidUntil ? _said : Help(); var wide = words.Length * 7.4f + 24; ui.Box(line - new Vector2(wide / 2, 3), new Vector2(wide, 24), Dark, 4); c.Labels.Keep(line - new Vector2(wide / 2, 3), new Vector2(wide, 24)); ui.TextAt(line, words, _now < _saidUntil ? Orange : White, 15, true);
