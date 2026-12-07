@@ -1,4 +1,7 @@
-"""The look test's infantryman (task 6): one rigged soldier in winter combat kit, posed four ways, two factions.
+"""B11 (v0.1.2): the shipped soldier_skinned.glb is no longer this script's 29-joint rig: it is on the 39-joint Mixamo layout
+(tools/mixamo/skeleton.json, made by tools/mixamo/make_rig.py). Running this again needs that step after it.
+
+The look test's infantryman (task 6): one rigged soldier in winter combat kit, posed four ways, two factions.
 
 Run (always with --disable-autoexec: the base mesh comes from a downloaded .blend):
     blender -b --factory-startup --disable-autoexec --python tools/blender/build_soldier.py [-- --preview [--gpu]]

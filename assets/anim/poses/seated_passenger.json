@@ -1,7 +1,7 @@
 {
   "note": "Truck passenger on a 0.40 m seat (top), feet on the floor at y = 0, hands resting on the thighs. Turns are model space (+X forward, +Y up, +Z right), applied in order.",
   "base": "rest",
-  "root": [0.0, 0.59, 0.0],
+  "root": [0.0, 0.61, 0.0],
   "turns": [
     { "joint": "Spine", "axis": [0, 0, 1], "deg": -4 },
     { "joint": "Neck", "axis": [0, 0, 1], "deg": -6 },

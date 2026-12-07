@@ -6,16 +6,16 @@
    "clip": "idle"
   },
   "Walk": {
-   "clip": "crouch_walk",
-   "speed": 0.915
+   "clip": "walk",
+   "speed": 1.165
   },
   "Run": {
    "clip": "run",
-   "speed": 2.607
+   "speed": 3.28
   },
   "Crawl": {
    "clip": "prone_crawl",
-   "speed": 0.296
+   "speed": 0.13
   },
   "TakeCover": {
    "clip": "cover"
@@ -32,11 +32,27 @@
   "Throw": {
    "clip": "throw"
   },
+  "Strike": {
+   "clip": "strike"
+  },
+  "Work": {
+   "clip": "work"
+  },
+  "Lift": {
+   "clip": "lift"
+  },
+  "Carry": {
+   "clip": "carry",
+   "speed": 0.839
+  },
   "Emerge": {
    "clip": "emerge"
   },
   "Flinch": {
    "clip": "flinch"
+  },
+  "Flinch2": {
+   "clip": "flinch_b"
   },
   "Wounded": {
    "clip": "prone"
@@ -45,7 +61,9 @@
    "clip": "die",
    "hold": true,
    "others": [
-    "die_face"
+    "die_face",
+    "die_side",
+    "die_knees"
    ]
   },
   "Dig": {
@@ -70,7 +88,12 @@
     "LeftHand",
     "LeftHandThumb1",
     "LeftHandIndex1",
-    "LeftHandIndex2"
+    "LeftHandIndex2",
+    "LeftArmTwist",
+    "LeftForeArmTwist",
+    "LeftHandThumb2",
+    "LeftHandMiddle1",
+    "LeftHandMiddle2"
    ]
   },
   {
@@ -81,7 +104,12 @@
     "RightHand",
     "RightHandThumb1",
     "RightHandIndex1",
-    "RightHandIndex2"
+    "RightHandIndex2",
+    "RightArmTwist",
+    "RightForeArmTwist",
+    "RightHandThumb2",
+    "RightHandMiddle1",
+    "RightHandMiddle2"
    ]
   },
   {

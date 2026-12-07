@@ -54,6 +54,14 @@ public sealed partial class CrowdKind
     public required Play[][] Acts { get; init; }
     /// <summary>By (int)<see cref="IdlePose"/>: what an idle soldier plays in each pose. Null: this kind has no idle poses (bugs, machines, stand-ins).</summary>
     public Play[]? Poses { get; init; }
+    /// <summary>v0.1.2 (B11): a soldier's crouched walk (Walk while his pose is Crouch; Walk itself is the upright walk), the fire and reload
+    /// of each low stance (kneeling, prone), and the moves between stances (index: <see cref="IdleTable.Between"/>). Null when he has none.</summary>
+    public Play? CrouchWalk { get; init; }
+    public Play? KneelFire { get; init; }
+    public Play? KneelReload { get; init; }
+    public Play? ProneFire { get; init; }
+    public Play? ProneReload { get; init; }
+    public int[] Between { get; init; } = [-1, -1, -1, -1];
     public required Vector3 Centre { get; init; }
     public required float Radius { get; init; }
     /// <summary>How wide it looks standing (m, the side of a square as big as what one sees of it): what its level of detail is picked by.</summary>
@@ -158,7 +166,7 @@ public sealed partial class CrowdKind
             if (info.Side == Side.Humans && model.Skeleton is { } skin)
                 foreach (var name in IdleTable.ExtraClips.Concat(Dirtside.Anim.ThrownClips.Names)) // Build 4 (gore-look): the baked thrown falls (CrowdPart picks one)
                 {
-                    var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{name}.wlanim"); if (!File.Exists(path)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); if (!File.Exists(path)) continue;
+                    var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{name}.wlanim"); if (!File.Exists(path) && !IdleTable.OwnOnly.Contains(name)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); if (!File.Exists(path)) continue;
                     try { var loaded = AnimClip.Load(path); skin.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded); } catch (AssetException) { }
                 }
             var parts = new List<(string, string[])>();
@@ -358,8 +366,11 @@ public sealed partial class CrowdKind
             poses = new Play[IdleTable.PoseNames.Length];
             poses[(int)IdlePose.Idle] = idle[0] with { Speed = 0 }; poses[(int)IdlePose.Aim] = Pick(Own(Act.Aim), idle[0]) with { Speed = 0, Hold = false }; poses[(int)IdlePose.Cover] = cover;
             poses[(int)IdlePose.Prone] = Extra("prone_aim") ?? Held(Pick(Own(Act.Wounded), cover)); poses[(int)IdlePose.KneelAim] = Extra("kneel_aim") ?? cover;
-            poses[(int)IdlePose.Crouch] = Pick(Own(Act.Walk), cover) with { Speed = 0, Hold = true }; poses[(int)IdlePose.Reload] = Pick(Own(Act.Reload), idle[0]) with { Speed = 0, Hold = false };
+            poses[(int)IdlePose.Crouch] = Extra("crouch_idle") ?? Pick(Own(Act.Walk), cover) with { Speed = 0, Hold = true }; poses[(int)IdlePose.Reload] = Pick(Own(Act.Reload), idle[0]) with { Speed = 0, Hold = false };
         }
+        // v0.1.2 (B11): the soldier's own low-stance clips (extras, his own files only).
+        Play? Own_(string name, bool walks = false) => info.Side == Side.Humans && source.Extra.TryGetValue(name, out var c) ? new Play((byte)c, walks ? source.Clips[c].GroundSpeed : 0, false) : null;
+        var between = IdleTable.BetweenClips.Select(b => source.Extra.TryGetValue(b, out var c) ? c : -1).ToArray();
 
         var lods = new List<CrowdLod>(); var given = model.Lods.Select(l => l.Parts).ToList(); var first = given[0].Sum(p => p.Indices.Length / 3);
         if (given.Count < 2 && first > 2500) { given.Add(Simpler(given[0], Math.Max(1800, first / 8))); }
@@ -378,7 +389,7 @@ public sealed partial class CrowdKind
             if (builder && i == looks.Length - 1) { looks[i] = BuilderLook; continue; }
             looks[i] = i < info.Looks.Count && source.Looks.TryGetValue(info.Looks[i], out var look) ? look : usual; if (source.Looks.Count > 0 && i < info.Looks.Count && !source.Looks.ContainsKey(info.Looks[i])) say($"{info.Name}: no look '{info.Looks[i]}' in its files, drawn plain");
         }
-        var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Poses = poses, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
+        var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Poses = poses, CrouchWalk = Own_("crouch_walk", true), KneelFire = Own_("kneel_fire"), KneelReload = Own_("kneel_reload"), ProneFire = Own_("prone_fire"), ProneReload = Own_("prone_reload"), Between = between, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
         kind.Bind = [.. bones.InverseBind.Select(m => Matrix4x4.Invert(m, out var b) ? b : Matrix4x4.Identity)]; kind.JointAt = [.. kind.Bind.Select(b => b.Translation)]; kind.PartNames = partNames; kind.PartJoint = partJoint;
         kind.RifleBit = Array.IndexOf(partNames, "rifle"); foreach (var p in source.Stowed) if (Array.IndexOf(partNames, p) is var b and >= 0 and < 16) kind.StowedAlways |= (ushort)(1 << b);
         if (source.Sockets.TryGetValue("load", out var socket)) kind.LoadJoint = Joint(socket);
@@ -416,8 +427,19 @@ public sealed class IdleTable
 {
     public static readonly string[] WhereNames = ["open", "trench", "bank", "bunker", "truck", "building"];
     public static readonly string[] PoseNames = ["idle", "aim", "cover", "prone", "kneel_aim", "crouch", "reload"];
+    /// <summary>v0.1.2 (B11): the moves between stances, played once when the rules change a man's pose: stand to kneel, kneel to stand, down to prone, up from prone.</summary>
+    public static readonly string[] BetweenClips = ["stand_to_kneel", "kneel_to_stand", "kneel_to_prone", "prone_to_kneel"];
     /// <summary>Clips a soldier loads for no act, for his poses.</summary>
-    public static readonly string[] ExtraClips = ["kneel_aim", "prone_aim", "slide"]; // Build 5 (gaps): "slide", feet first, for the driven man (CrowdPart plays it while the rules say he slides)
+    public static readonly string[] ExtraClips = ["kneel_aim", "prone_aim", "slide", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", .. BetweenClips]; // Build 5 (gaps): "slide", feet first, for the driven man (CrowdPart plays it while the rules say he slides). v0.1.2 (B11): the rest, Mixamo moves
+    /// <summary>v0.1.2 (B11): extras a man loads only from his own files (no shared WinterLine clip stands in for them).</summary>
+    public static readonly string[] OwnOnly = ["crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", .. BetweenClips];
+    /// <summary>Which of <see cref="BetweenClips"/> plays going from one pose to another, or -1.</summary>
+    public static int Between(BodyPose from, BodyPose to) => (from, to) switch
+    {
+        (BodyPose.Stand, BodyPose.Crouch) or (BodyPose.Stand, BodyPose.Prone) => 0, (BodyPose.Crouch, BodyPose.Stand) => 1, (BodyPose.Crouch, BodyPose.Prone) => 2, (BodyPose.Prone, BodyPose.Crouch) or (BodyPose.Prone, BodyPose.Stand) => 3, _ => -1,
+    };
+    /// <summary>Review (B11): the second move, for the two that go through the kneel (stand to prone: then down to prone; prone to stand: then up from the kneel), or -1.</summary>
+    public static int Then(BodyPose from, BodyPose to) => (from, to) switch { (BodyPose.Stand, BodyPose.Prone) => 2, (BodyPose.Prone, BodyPose.Stand) => 1, _ => -1 };
     private static readonly int Purposes = Enum.GetValues<Purpose>().Length;
     private const int Poses = 7;
 

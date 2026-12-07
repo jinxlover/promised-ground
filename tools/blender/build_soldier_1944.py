@@ -63,7 +63,7 @@ MODELS = ("soldier_us_jacket", "soldier_us_overcoat", "soldier_de_greatcoat", "s
 KEEP = {"cloth.jacket": "jacket", "cloth.trousers": "trousers", "leather.gloves": "gloves", "skin": "face",
         "leather.eye": "eyes", "cloth.gaiter": "headover", "leather.boots": "boots"}
 ARM_BONES = {f"{s}{b}" for s in ("Left", "Right")
-             for b in ("Arm", "ForeArm", "Hand", "HandThumb1", "HandIndex1", "HandIndex2")}
+             for b in ("Arm", "ArmTwist", "ForeArm", "ForeArmTwist", "Hand", "HandThumb1", "HandThumb2", "HandIndex1", "HandIndex2", "HandMiddle1", "HandMiddle2")}  # B11: 39 joints
 HEAD_C = Vector((0.056, 0.0, 1.672))     # head centre (Blender: front +X, left +Y, up +Z)
 HIP_Z, KNEE_Z = 0.897, 0.47
 

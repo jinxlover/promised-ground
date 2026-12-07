@@ -264,8 +264,8 @@ def main():
     made["die_face"] = keyed(aim, off, [(0, {}, (0, 0, 0)), (4, {"Spine1": [(Z, -16)], "Head": [(Z, -20)]}, (0, -.03, 0)), (15, {**give, "Spine1": [(Z, -34)], "Head": [(Z, -26)]}, (.06, -.42, .03)), (26, {**face, "Hips": [(Y, -24), (Z, -76)]}, (.5, -.7, .05), rest), (32, face, (.54, -.74, .05), rest)], 38, ground=True)
     # Build 4 (critic 3.5): one parts list for every soldier; the rifle is a part so it can be stowed, the limbs and head so they can be lost.
     PARTS = [{"name": "rifle", "joints": ["Rifle"]},
-             {"name": "arm_l", "joints": ["LeftArm", "LeftForeArm", "LeftHand", "LeftHandThumb1", "LeftHandIndex1", "LeftHandIndex2"]},
-             {"name": "arm_r", "joints": ["RightArm", "RightForeArm", "RightHand", "RightHandThumb1", "RightHandIndex1", "RightHandIndex2"]},
+             {"name": "arm_l", "joints": ["LeftArm", "LeftForeArm", "LeftHand", "LeftHandThumb1", "LeftHandIndex1", "LeftHandIndex2", "LeftArmTwist", "LeftForeArmTwist", "LeftHandThumb2", "LeftHandMiddle1", "LeftHandMiddle2"]},
+             {"name": "arm_r", "joints": ["RightArm", "RightForeArm", "RightHand", "RightHandThumb1", "RightHandIndex1", "RightHandIndex2", "RightArmTwist", "RightForeArmTwist", "RightHandThumb2", "RightHandMiddle1", "RightHandMiddle2"]},
              {"name": "leg_l", "joints": ["LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"]},
              {"name": "leg_r", "joints": ["RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"]},
              {"name": "head", "joints": ["Head"]}]
