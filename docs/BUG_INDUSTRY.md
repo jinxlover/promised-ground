@@ -54,7 +54,7 @@ The circle holds: nothing is made from nothing. What they mine is added once; af
 | **Gardens** | Salt, light, water | Sap | Terraces of pale plants, tended, with channels |
 | **Turning place** | The dead | Material, and what they knew | Quiet. Keepers. Bodies laid in rows, theirs, and ours once there are any |
 | **Name wall** | | | One mark for each who came home |
-| **Comb** (psy tower) ✔ | **60 copper, 120 shell,** 20 salt, 60 sap. Masons build it, Porters feed it | **The stable link,** 250 m round it | A tall grown tower, pale shell ribs with green copper in the seams. No glow, no noise. Everything inside its circle flows in lanes and turns together |
+| **Comb** (psy tower) ✔ | **30 copper, 120 shell,** 20 salt, 60 sap (the game: 20 iron, 30 copper, 40 food, war.json). Masons build it, Porters feed it | **The stable link,** 500 m round it | A tall grown tower, pale shell ribs with green copper in the seams. No noise; only a faint, slow glow in its vents at night (the owner, 6 Dec 2026). Everything inside its circle flows in lanes and turns together |
 | **Great Comb** | **400 copper, 800 shell,** 120 salt, 300 sap | **Their headquarters** ✔ (the Hive): the same, 2 km. One on the planet | The tallest thing in the town. Roads, works and nursery lie inside its circle |
 | **Gate** | | | Iron guards, a Mason's plug ready beside it |
 

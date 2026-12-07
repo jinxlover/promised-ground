@@ -640,7 +640,10 @@ def check_ruins(folder=PLACES):
 PLACE_BUDGET = {"small": (4000, 1500, 300), "medium": (15000, 5000, 800), "large": (30000, 9000, 1500), "ship": (60000, 18000, 3000)}
 PLACE_CLASS = {**{k: "small" for k in ("howitzer_pit", "mortar_pit", "offshore_pump", "small_pole", "medium_pole", "big_pole", "sonic_fence", "pipe")},
                **{k: "medium" for k in ("mine", "depot", "hospital", "hand_furnace", "boiler", "steam_engine", "bunker", "listening_post", "electric_mine", "electric_furnace")},
-               **{k: "large" for k in ("ammo_works", "gun_works", "farm", "fitting_hall", "repair_depot")}, "ship": "ship"}
+               **{k: "large" for k in ("ammo_works", "gun_works", "farm", "fitting_hall", "repair_depot")}, "ship": "ship",
+               # v0.1.1 (track bugart, plan A1 4.2): the bug works; bug_hole_filled is a piece (the hole shovelled shut), not a kind
+               "hive": "ship", "psy_tower": "medium", "hive_pit": "medium", "bug_burrow": "medium", "hive_garden": "large", "bug_hole": "small", "bug_hole_filled": "small"}
+PLACE_PIECES = {"bug_hole_filled"}   # modelled pieces with no ruin of their own
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 
@@ -716,7 +719,7 @@ def check_places(folder=None, only=None):
                 worst = max((max(abs(x) - hw * 1.05, abs(z) - hd * 1.05) for x, z in foot), default=0)
                 if worst > .05:
                     problems.append(f"{name}.place: its foot leaves the {2 * hw:g} x {2 * hd:g} m footprint by {worst:.2f} m")
-        if name == base and not os.path.exists(os.path.join(folder, name + "_ruin.place")):
+        if name == base and name not in PLACE_PIECES and not os.path.exists(os.path.join(folder, name + "_ruin.place")):
             problems.append(f"{name}.place: no {name}_ruin.place beside it")
     return problems
 
@@ -749,6 +752,141 @@ def selftest_places():
             js = json.dumps(head).encode(); js += b" " * (-len(js) % 4); open(os.path.join(tmp, f), "wb").write(b"DPL1" + struct.pack("<I", len(js)) + js + data[8 + size:len(data) - cut])
             import shutil; shutil.copy(os.path.join(PLACES, f[:-11] + ".place"), tmp)
             probs = check_places(tmp); hit = any("levels, needs 3" in p for p in probs); print(f"{'caught' if hit else 'MISSED'}: real {f} with its far level cut off -> {probs[:1]}"); out.append(hit)
+    return out
+
+
+# v0.1.1 (track bugart, plan A1 4.2): the bug works. Grown, packed and resin-set: their own layers, their growth order in each
+# vertex's Spare byte (growth << 3 | optional group), one mark that is not wild ground, only thin tips past the height.
+BUG_KINDS = ("hive", "hive_pit", "hive_garden", "bug_burrow", "psy_tower", "bug_hole")
+BUG_LAYERS = {"turf", "paste", "shell", "copperrib", "resin", "sap", "blackglass"}
+SHARED_LAYERS = {"earth", "lumps"}   # dug earth and broken ore belong to both sides
+WILD_LAYERS = {"turf", "earth"}      # what reads as more land from far off
+WILD_MOST = .70                      # near level: at most this share of the area in wild-ground layers
+NEAR_MOST = 25000                    # PlaceTests.EveryPlaceLoadsWithThreeShrinkingLevels: every near level under this, whatever its class budget
+TIPS_MOST = .06                      # near level: at most this share of the area above the war.json height (thin tips only)
+HIVE_JSON = os.path.join(PROJECT, "data", "battle", "hive.json")
+LAYERS_JSON = os.path.join(PROJECT, "assets", "textures", "places", "layers.json")
+
+
+def read_near(path):
+    """Head, near level positions [(x, y, z)], (layer, spare) per vertex and triangles of a .place file."""
+    data = open(path, "rb").read()
+    if data[:4] != b"DPL1":
+        raise ValueError("not a place file (DPL1)")
+    size = struct.unpack_from("<I", data, 4)[0]; head = json.loads(data[8:8 + size].decode("utf-8")); at = 8 + size; lv = head["levels"][0]
+    nv, ni = lv["vertices"], lv["indices"]
+    pts = [struct.unpack_from("<3f", data, at + 32 * v) for v in range(nv)]; what = [(data[at + 32 * v + 28], data[at + 32 * v + 31]) for v in range(nv)]
+    idx = struct.unpack_from(f"<{ni}I", data, at + 32 * nv); return head, pts, what, [idx[i:i + 3] for i in range(0, ni, 3)]
+
+
+def all_layers(path):
+    """Every layer number used on any level."""
+    data = open(path, "rb").read(); size = struct.unpack_from("<I", data, 4)[0]; head = json.loads(data[8:8 + size].decode("utf-8")); at = 8 + size; used = set()
+    for lv in head["levels"]:
+        used |= {data[at + 32 * v + 28] for v in range(lv["vertices"])}; at += lv["vertices"] * 32 + lv["indices"] * 4
+    return used
+
+
+def bug_reach(kind, hive):
+    """Footprint half-size of the size-0 bug kinds from hive.json: the burrow's heap (burrowHeap mounds), the hole's lot (HoleDraw: 2.2 r)."""
+    if kind == "bug_burrow":
+        return max(math.hypot(m["aside"], m["ahead"]) + m["r"] for m in hive["burrowHeap"]["mounds"])
+    if kind == "bug_hole":
+        return hive["tunnel"]["hole"] * 2.2
+    return 0.0
+
+
+def check_bug_places(folder=None, layers_json=None):
+    """Every layer any .place uses is in layers.json; on the bug works (and their ruins and pieces): their own and shared layers only, no bug
+    layer on ours, growth orders spread, the near level at most WILD_MOST wild ground, only thin tips past the height, size-0 kinds inside
+    their hive.json reach, and every bug kind has its model and its ruin."""
+    problems = []; folder = folder or PLACES
+    if not os.path.isdir(folder):
+        return problems
+    names = [l["name"] for l in json.load(open(layers_json or LAYERS_JSON))["layers"]]
+    sizes = {b["name"]: (b["halfWide"], b["halfDeep"], b["height"]) for b in json.load(open(WAR_JSON, encoding="utf-8"))["buildings"]}
+    hive = json.load(open(HIVE_JSON, encoding="utf-8"))["hive"]
+    for f in sorted(x for x in os.listdir(folder) if x.endswith(".place")):
+        name = f[:-6]; base = name[:-5] if name.endswith("_ruin") else name; bugs = base.startswith(BUG_KINDS)
+        try:
+            used = all_layers(os.path.join(folder, f))
+        except Exception as e:
+            problems.append(f"{f}: unreadable: {e}")
+            continue
+        over = sorted(l for l in used if l >= len(names))
+        if over:
+            problems.append(f"{f}: uses layer {over} past the {len(names)} in layers.json")
+            continue
+        named = {names[l] for l in used}
+        if bugs and named - BUG_LAYERS - SHARED_LAYERS:
+            problems.append(f"{f}: a bug work with our layers {sorted(named - BUG_LAYERS - SHARED_LAYERS)}")
+        if not bugs and named & BUG_LAYERS:
+            problems.append(f"{f}: ours with bug layers {sorted(named & BUG_LAYERS)}")
+        if not bugs:
+            continue
+        head, pts, what, tris = read_near(os.path.join(folder, f))
+        if name.endswith("_ruin") and (head.get("smokes") or head.get("vents")):
+            problems.append(f"{f}: a fallen work with smoking or glowing vents")
+        if len(tris) >= NEAR_MOST:
+            problems.append(f"{f}: near level {len(tris)} triangles; PlaceTests allows under {NEAR_MOST}")
+        grow = {sp >> 3 for _, sp in what}
+        if len(grow) < 4 and name not in PLACE_PIECES:
+            problems.append(f"{f}: growth orders not spread ({sorted(grow)}): a bug work grows frame first, life last")
+        area = {}; total = 0.0; high = 0.0; h = sizes.get(base.replace("_filled", ""), (0, 0, 0))[2]; land = float(head.get("ground", 0))   # heights from the land round it (a hole's middle is its crater's floor)
+        for a, b, c in tris:
+            pa, pb, pc = pts[a], pts[b], pts[c]; u = [pb[i] - pa[i] for i in range(3)]; v = [pc[i] - pa[i] for i in range(3)]
+            s = .5 * math.sqrt((u[1] * v[2] - u[2] * v[1]) ** 2 + (u[2] * v[0] - u[0] * v[2]) ** 2 + (u[0] * v[1] - u[1] * v[0]) ** 2)
+            area[names[what[a][0]]] = area.get(names[what[a][0]], 0) + s; total += s
+            if h and (pa[1] + pb[1] + pc[1]) / 3 - land > h: high += s
+        if total and name not in PLACE_PIECES and sum(area.get(l, 0) for l in WILD_LAYERS) / total > WILD_MOST:
+            problems.append(f"{f}: {sum(area.get(l, 0) for l in WILD_LAYERS) / total:.0%} wild ground: it reads as more land (most {WILD_MOST:.0%})")
+        if total and high / total > TIPS_MOST:
+            problems.append(f"{f}: {high / total:.0%} of it stands above its {h:g} m height (only thin tips may, most {TIPS_MOST:.0%})")
+        reach = bug_reach(base.replace("_filled", ""), hive)
+        if reach and pts:
+            out = max(max(abs(x), abs(z)) - reach for x, y, z in pts)
+            if out > 1.5:
+                problems.append(f"{f}: reaches {out:.2f} m beyond its {reach:.1f} m reach from hive.json (most 1.5)")
+    for k in BUG_KINDS:
+        for n in (k, k + "_ruin"):
+            if not os.path.exists(os.path.join(folder, n + ".place")):
+                problems.append(f"{n}.place: missing")
+    return problems
+
+
+def selftest_bug_places():
+    """Each bug check is broken once on purpose: a layer past the table, a human layer on a bug work, a bug layer on ours, growth not
+    spread, all wild ground, a mass above the height, a burrow past its reach, a missing ruin. The real files, if present, pass."""
+    def tri_place(path, name, layer, spare, pts=((0, 0, 0), (1, 0, 0), (0, 0, 1)), vents=()):
+        tris = [[(p[0] + i, p[1], p[2]) for p in pts] for i in range(6)]; head = {"name": name, "min": [0, 0, 0], "max": [1, 1, 1], "levels": [{"vertices": 18, "indices": 18, "still": 18}] * 3, "parts": [], "smokes": list(vents), "lights": [], "vents": list(vents)}
+        js = json.dumps(head).encode(); js += b" " * (-len(js) % 4); blob = b""
+        for _ in range(3):
+            for i, t in enumerate(tris):
+                for p in t: blob += struct.pack("<3f", *p) + b"\0" * 16 + bytes([layer, 0, 0, spare[i % len(spare)]])
+            blob += struct.pack("<18I", *range(18))
+        open(path, "wb").write(b"DPL1" + struct.pack("<I", len(js)) + js + blob)
+    L = {l["name"]: i for i, l in enumerate(json.load(open(LAYERS_JSON))["layers"])}; spread = [0, 40, 80, 120, 200, 248]; out = []
+    def good(tmp):
+        for k in BUG_KINDS:
+            for n in (k, k + "_ruin"): tri_place(os.path.join(tmp, n + ".place"), n, L["paste"], spread)
+        tri_place(os.path.join(tmp, "mine.place"), "mine", L["concrete"], [0])
+    with tempfile.TemporaryDirectory() as tmp:
+        good(tmp); ok = not check_bug_places(tmp); print(f"{'passed' if ok else 'FAILED'}: good bug works -> {check_bug_places(tmp)[:1]}"); out.append(ok)
+        for label, fix, expect in (("layer past the table", lambda: tri_place(os.path.join(tmp, "hive.place"), "hive", len(L), spread), "past the"),
+                                   ("our layer on a bug work", lambda: tri_place(os.path.join(tmp, "psy_tower.place"), "psy_tower", L["orange"], spread), "with our layers"),
+                                   ("bug layer on ours", lambda: tri_place(os.path.join(tmp, "mine.place"), "mine", L["resin"], [0]), "ours with bug layers"),
+                                   ("growth not spread", lambda: tri_place(os.path.join(tmp, "hive_pit.place"), "hive_pit", L["paste"], [0]), "not spread"),
+                                   ("all wild ground", lambda: tri_place(os.path.join(tmp, "hive_garden.place"), "hive_garden", L["turf"], spread), "wild ground"),
+                                   ("a mass above the height", lambda: tri_place(os.path.join(tmp, "psy_tower.place"), "psy_tower", L["paste"], spread, ((0, 20, 0), (1, 20, 0), (0, 20, 1))), "stands above"),
+                                   ("a burrow past its reach", lambda: tri_place(os.path.join(tmp, "bug_burrow.place"), "bug_burrow", L["paste"], spread, ((0, 0, 0), (1, 0, 0), (0, 0, 14))), "reach from hive.json"),
+                                   ("a missing ruin", lambda: os.remove(os.path.join(tmp, "bug_hole_ruin.place")), "bug_hole_ruin.place: missing"),
+                                   ("a ruin with vents", lambda: tri_place(os.path.join(tmp, "hive_ruin.place"), "hive_ruin", L["paste"], spread, vents=[[0, 1, 0, .4]]), "smoking or glowing vents")):
+            good(tmp); fix(); probs = check_bug_places(tmp); hit = any(expect in p for p in probs); print(f"{'caught' if hit else 'MISSED'}: {label} -> {probs[:1]}"); out.append(hit)
+    global NEAR_MOST
+    with tempfile.TemporaryDirectory() as tmp:   # the near-level cap, lowered under the fixture's six triangles
+        good(tmp); keep, NEAR_MOST = NEAR_MOST, 5; probs = check_bug_places(tmp); NEAR_MOST = keep; hit = any("PlaceTests allows" in p for p in probs); print(f"{'caught' if hit else 'MISSED'}: a near level past PlaceTests' cap -> {probs[:1]}"); out.append(hit)
+    if all(os.path.exists(os.path.join(PLACES, k + ".place")) for k in BUG_KINDS):
+        probs = check_bug_places(); ok = not probs; print(f"{'passed' if ok else 'FAILED'}: the real bug works -> {probs[:3]}"); out.append(ok)
     return out
 
 
@@ -816,6 +954,9 @@ def run(folder=MODELS, quiet=False, textures=TEXTURES, only=None):
         bad += 1
     for p in ([] if only else check_places()):
         print("FAIL places:", p)
+        bad += 1
+    for p in ([] if only else check_bug_places()):
+        print("FAIL bug places:", p)
         bad += 1
     print(f"{len(files)} assets checked, {bad} failing")
     return 1 if bad else 0
@@ -944,6 +1085,7 @@ def selftest():
     results += selftest_variants()
     results += selftest_body()
     results += selftest_places()
+    results += selftest_bug_places()
     ok = all(results)
     print("selftest", "passed" if ok else "FAILED")
     return 0 if ok else 1
@@ -1203,5 +1345,7 @@ if __name__ == "__main__":
         PLACES = os.path.abspath(sys.argv[sys.argv.index("--places") + 1])
     if "--places-only" in sys.argv:  # just the place checks (and their selftest with --selftest)
         sys.exit(0 if (all(selftest_places()) if "--selftest" in sys.argv else not [print("FAIL places:", p) for p in check_ruins(PLACES) + check_places()]) else 1)
+    if "--bugs-only" in sys.argv:  # v0.1.1: just the bug works' checks (and their selftest with --selftest)
+        sys.exit(0 if (all(selftest_bug_places()) if "--selftest" in sys.argv else not [print("FAIL bug places:", p) for p in check_bug_places() + check_places(only=[n for k in BUG_KINDS for n in (k, k + "_ruin")])]) else 1)
     _only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
     sys.exit(selftest() if "--selftest" in sys.argv else run(only=_only))
