@@ -44,8 +44,9 @@ public sealed partial class BattleData
     public sealed record DetachData(int MostMen = 64);
     /// <summary>Dig in on arrival (item 33; builders W2): a foxhole is Foxhole metres of trench for PerFoxhole men; Most: most foxholes in the war at once; Deepen: seconds to full depth;
     /// JoinAfter: seconds a squad stays, once its foxholes are dug, before they are made one trench. After (builders W2): seconds a squad stands before it starts.
-    /// JoinNear (v0.1.1, item 17): a row of foxholes whose end comes this near (m) another of our trench lines is joined to it by a short dug piece.</summary>
-    public sealed record DigInData(float Foxhole = 3, int PerFoxhole = 2, int Most = 300, float Deepen = 60, float JoinAfter = 180, float After = 8, float JoinNear = 6);
+    /// JoinNear (v0.1.1, item 17): a row of foxholes whose end comes this near (m) another of our trench lines is joined to it by a short dug piece.
+    /// Step (v0.1.1b, note 9; picture only): men in a trench or foxhole are drawn on a step this far (m) below its rim, so head and shoulders show.</summary>
+    public sealed record DigInData(float Foxhole = 3, int PerFoxhole = 2, int Most = 300, float Deepen = 60, float JoinAfter = 180, float After = 8, float JoinNear = 6, float Step = 1.25f);
     /// <summary>Smart Deconstruct (item 11; place-rules W3): seconds of work for each thing taken down, and the share of its price that comes back.</summary>
     public sealed record DeconstructData(float PerThing = 4, float Share = 0.25f);
     /// <summary>Vehicle models by health (W; vehicles-wire W4): the damaged model below DamagedBelow of full health, the wreck at WreckAt and under.</summary>
