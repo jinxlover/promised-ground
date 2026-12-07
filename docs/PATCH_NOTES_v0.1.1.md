@@ -138,6 +138,8 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 - Only Ctrl+number makes a new squad.
 - One man selected: "One man.  Ctrl+1 to 9: a new squad".
 - T takes the man you clicked last.
+- **Shift+order to one man queues it** after what he is doing, as with squads (up to 8). An order without Shift, or one to his whole squad, clears his queue.
+- **Cargo trucks can be selected.** Click one; Shift+click adds, Ctrl+click takes every cargo truck on screen, a box over trucks takes them.
 
 **A command panel for every kind**
 - Each kind of unit has its own panel with only what it can do. Each button has an icon beside its word.
@@ -152,7 +154,9 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 | Battle tank (Ox) | Move, Attack move, Stop, Hold, Hold fire |
 | Howitzer tank | Move, Stop, Hold, Fire, Hold fire |
 | Guns | Fire, Stop, Hold fire |
+| Cargo truck | Move, Stop, Back to work (End) |
 
+- A cargo truck you move or stop waits there and carries nothing until Back to work. A load aboard goes back where it came from.
 - Only rifle squads have the formation row.
 
 **The squad strip**
@@ -259,8 +263,6 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 Still owed in v0.1.1:
 - The planet has no night yet, so the faint vent glow on bug buildings shows only when the sun is set low (F1, "Sun height (degrees)", 12 or less, for a new war).
 - The howitzer tank's picture is the plain boxes it is drawn with: it has no model yet.
-- Cargo trucks can't be selected, so they have no panel. Take one with T by pointing at it.
-- Shift+order to one man alone replaces his order instead of queueing it.
 - Right after a vehicle is made, for half a second, T on its squad takes a crewman on foot.
 - The AI commander places no ammo crates.
 - Bugs don't dig trenches yet.

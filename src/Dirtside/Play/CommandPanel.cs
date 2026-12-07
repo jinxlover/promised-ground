@@ -11,8 +11,8 @@ namespace Dirtside.Play;
 public sealed partial class Commands
 {
     /// <summary>What the panel stands for, by what is in hand (several kinds: the first of these).</summary>
-    /// <summary>v0.1.1 (A3.3): every unit kind its own panel. Tank: the battle tank (the Ox); GunTank: the howitzer tank. Cargo trucks are the rules' own and can't be selected: no panel.</summary>
-    public enum PanelKind { None, Engineers, Plough, Workers, Squad, Sower, Tank, GunTank, Guns }
+    /// <summary>v0.1.1 (A3.3): every unit kind its own panel. Tank: the battle tank (the Ox); GunTank: the howitzer tank. Truck: cargo trucks (owed-window): Move, Stop, Back to work.</summary>
+    public enum PanelKind { None, Engineers, Plough, Workers, Squad, Sower, Tank, GunTank, Guns, /* v0.1.1 (owed-window): cargo trucks */ Truck }
 
     private static readonly (string Deed, string Says)[] Buttons = [("move", "Move"), ("attack", "Attack"), ("stop", "Stop"), ("hold", "Hold"), ("holdfire", "Hold fire"), ("patrol", "Patrol"), ("back", "Fall back")];
     private static readonly (string Name, string Says, Formation? Shape, string Deed, string Icon)[] Rows = [("auto", "Auto", null, "", "formation.auto"), ("line", "Line", Formation.Line, "line", "formation.line"), ("loose", "Loose", Formation.Loose, "loose", "formation.loose"), ("column", "Column", Formation.Column, "column", "formation.column"), ("ring", "Ring", Formation.Ring, "ring", "formation.ring")];
@@ -24,7 +24,7 @@ public sealed partial class Commands
     private static readonly Cell CMove = new("order.move", "Move", "move"), CAttack = new("order.attack", "Attack move", "attack"), CStop = new("order.stop", "Stop", "stop"), CHoldIt = new("order.hold", "Hold", "hold"),
         CBuildIt = new("order.build", "Build", "build"), CTrench = new("order.trench", "Trench", "build"), CFire = new("order.firemission", "Fire mission", "artillery"), CBack = new("order.back", "Fall back", "back"),
         CHoldFire = new("order.holdfire", "Hold fire", "holdfire"), CPatrol = new("order.patrol", "Patrol", "patrol"), CJoin = new("order.join", "Join", "join"), CSplit = new("order.part", "Split", "part"),
-        CAide = new("order.commander", "Commander", ""), CUndo = new("order.deconstruct", "Deconstruct", "deconstruct"), CShells = new("order.fire", "Fire", "artillery");
+        CAide = new("order.commander", "Commander", ""), CUndo = new("order.deconstruct", "Deconstruct", "deconstruct"), CShells = new("order.fire", "Fire", "artillery"), CWork = new("order.work", "Back to work", "work");
 
     /// <summary>A3.3 (the owner: every unit kind its own panel, listing what it can do): the buttons of each kind, in order, four to a row (docs/CONTRACTS.md, the command panel table).
     /// The rifle squad also has the formation row.</summary>
@@ -38,6 +38,7 @@ public sealed partial class Commands
         PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire],
         PanelKind.GunTank => [CMove, CStop, CHoldIt, CShells, CHoldFire],
         PanelKind.Guns => [CShells, CStop, CHoldFire],
+        PanelKind.Truck => [CMove, CStop, CWork], // v0.1.1 (owed-window): a cargo truck drives where it is sent and waits there until Back to work
         _ => [],
     };
     private static readonly Cell[][] Rows_ = Enum.GetValues<PanelKind>().Select(RowOf).ToArray();
@@ -52,7 +53,7 @@ public sealed partial class Commands
     /// <summary>The panel's kind from what is in hand: workers, else the first kind found among the groups (Engineers before a Plough before rifles before vehicles before guns).</summary>
     private PanelKind KindNow(PlayContext c)
     {
-        if (_workers) return PanelKind.Workers; if (_chosen.Count == 0) return PanelKind.None; var best = PanelKind.None;
+        if (_truckN > 0) return PanelKind.Truck; if (_workers) return PanelKind.Workers; if (_chosen.Count == 0) return PanelKind.None; var best = PanelKind.None;
         for (var i = 0; i < _n; i++)
         {
             if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind switch { GroupKind.Engineers => PanelKind.Engineers, GroupKind.Plough => PanelKind.Plough, GroupKind.Squad => PanelKind.Squad, GroupKind.Vehicle => VehicleOf(c, _g[i].Number) switch { 1 => PanelKind.Sower, 2 => PanelKind.GunTank, _ => PanelKind.Tank }, GroupKind.Howitzers or GroupKind.Mortars => PanelKind.Guns, _ => PanelKind.None };
@@ -79,6 +80,7 @@ public sealed partial class Commands
     private string _header = ""; private int _headerKey = int.MinValue;
     private string Header(PlayContext c)
     {
+        if (_truckN > 0) return TruckHeader(c); // v0.1.1 (owed-window)
         var key = _workers ? -7 : _chosenWas * 31 + _menN; if (key == _headerKey) return _header; _headerKey = key;
         if (_workers) return _header = "Workers"; var first = -1; var many = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (first < 0) first = i; many++; }
         if (first < 0) return _header = ""; var name = _g[first].Kind switch { GroupKind.Vehicle => VehicleName(c, _g[first]), _ => NameOf(_g[first]) }; // Engineers: "Engineer team N" (note 10)
@@ -123,6 +125,7 @@ public sealed partial class Commands
         "order.build" or "order.deconstruct" => c.War is null ? "Only in a war" : null,
         "order.join" => JoinWhy(), "order.part" => PartWhy(), "order.commander" => !_atWar ? "Only in a war" : null,
         "order.fire" when _kind == PanelKind.Guns => AnyGuns() ? null : "No guns left",
+        "order.work" => TrucksWait(c) ? null : "Working",
         _ => null,
     };
 
@@ -139,6 +142,7 @@ public sealed partial class Commands
             case "order.commander": if (Loose(c)) _aideOpen = !_aideOpen; break;
             case "order.build": if (Loose(c)) c.PanelAsks = "build"; break; case "order.trench": if (Loose(c)) c.PanelAsks = "trench"; break; case "order.deconstruct": c.PanelAsks = "deconstruct"; break;
             case "order.firemission": FireMission(c); break;
+            case "order.work": TrucksWork(c); break;
         }
     }
 
@@ -149,7 +153,7 @@ public sealed partial class Commands
         for (var k = 0; k < Cells.Length; k++) { if (!u.Where(Cells[k].Name, out var p)) continue; var key = _keys[k]; ui.TextAt(p.At + new Vector2(p.Size.X - key.Length * 6.2f - 3, -1), key, Ui.Dim, 11); }
     }
 
-    private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells]; private readonly string[] _keys = new string[15];
+    private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells, CWork]; private readonly string[] _keys = new string[16];
 
     /// <summary>Guns told Hold fire: they finish what they were told and start no shoot by themselves (the rules' Hold for guns, BattleSim.Fires.cs).</summary>
     private void GunsHold(PlayContext c) { var n = 0; for (var i = 0; i < _n; i++) if (Guns(_g[i]) && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Hold, _g[i].Number)); n++; } if (n > 0) { Say("Hold fire"); c.Deeds.Did("order holdfire"); } } private float _keysAt = -9;

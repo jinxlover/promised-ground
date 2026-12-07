@@ -40,7 +40,7 @@ public sealed partial class Commands
     private void Give(PlayContext c, in Order o)
     {
         if (o.Man < 0 && Partial(o.Group)) { if (o.Kind == OrderKind.Post) return; if (ManOrder(o.Kind)) { GiveMen(c, o); return; } }
-        c.Battle.Give(o); if (o.Kind != OrderKind.Post) LastOrder = o;
+        c.Battle.Give(o); if (o.Kind != OrderKind.Post) LastOrder = o; if (o.Man < 0 && o.Kind is not (OrderKind.Post or OrderKind.HoldFire)) DropQueuesOf(o.Group); // v0.1.1 (owed-window): the whole squad's order takes its men told alone back (CommandsQueue.cs)
     }
     private static bool ManOrder(OrderKind k) => k is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire;
 
@@ -51,7 +51,7 @@ public sealed partial class Commands
         for (var m = 0; m < _menN; m++)
         {
             if (_menGroup[m] != o.Group) continue; var one = o with { Man = _men[m] }; if (walks) { var (at, _) = ManSpot(o, k++, all); one = one with { X = at.X, Z = at.Y, ToX = at.X, ToZ = at.Y, What = o.What == 1 ? 0 : o.What }; }
-            c.Battle.Give(one); LastOrder = one;
+            GiveOneMan(c, one); LastOrder = one; // v0.1.1 (owed-window): Shift queues for him as for a squad (CommandsQueue.cs)
         }
     }
 

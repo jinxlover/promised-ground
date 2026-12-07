@@ -17,6 +17,8 @@ public sealed class InterfaceData
     public ResearchLook Research { get; init; } = new(); public SignsData Signs { get; init; } = new();
     // v0.1.1 (C0): panning (keys W1), the tutorial box (tutorial W3), the small map (A3 note 18), tiles and cost cards (icons W1, cards W3).
     public CameraLook Camera { get; init; } = new(); public TutorialLook Tutorial { get; init; } = new(); public SmallMapLook SmallMap { get; init; } = new(); public CardsLook Cards { get; init; } = new();
+    // v0.1.1 (owed-window): cargo trucks in hand.
+    public TrucksLook Trucks { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -107,6 +109,9 @@ public sealed class TutorialLook { public float LeastSeconds { get; init; } = 3;
 
 /// <summary>v0.1.1 (A3 note 18): least sizes (points) of marks on the small map: the ship, our buildings, found ore; the ship's rim (linear rgba).</summary>
 public sealed class SmallMapLook { public float Ship { get; init; } = 9; public float Building { get; init; } = 3; public float Ore { get; init; } = 3; public float[] ShipRim { get; init; } = [1, 1, 1, 0.9f]; }
+
+/// <summary>v0.1.1 (owed-window): cargo trucks sent together stand Gap metres apart, side by side across the way.</summary>
+public sealed class TrucksLook { public float Gap { get; init; } = 9; }
 
 /// <summary>v0.1.1 (A4): tiles and cost cards, in points. Tile: a build tile; TilePicture: its picture; CardPicture: the card's picture; CardWide: the card; RowIcon: an icon in a price row;
 /// TopIcon: a good's icon on the top bar; Short: the colour of a number you can't pay (linear rgba).</summary>

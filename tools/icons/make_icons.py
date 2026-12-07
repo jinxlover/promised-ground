@@ -525,6 +525,12 @@ def order_unload(p):
     p.box(26, 46, 56, 76, WOOD, r=2); _arrow(p, 96, 20, 96, 110, YELLOW, 12, 22)
 
 
+def order_work(p):
+    """A cargo truck back to work: a truck with a crate on its bed, driving on."""
+    _ground(p, 108); p.box(8, 70, 84, 92, OLIVE_D); p.box(84, 56, 116, 92, OLIVE, r=4); p.box(92, 62, 110, 74, SMOKE, r=2)
+    p.wheel(28, 98, 11); p.wheel(98, 98, 11); p.box(22, 42, 52, 70, WOOD, r=2); _arrow(p, 8, 20, 72, 20, GO, 10, 18)
+
+
 def order_firemission(p):
     """The Sower's rockets: a ripple leaving the rack in an arc."""
     p.box(4, 100, 60, 118, OLIVE_D, r=3); p.poly([(10, 100), (46, 70), (58, 82), (22, 108)], OLIVE)
@@ -554,7 +560,7 @@ def formation_auto(p):
 
 
 ORDERS = {f.__name__.replace("_", ".", 1): f for f in [order_move, order_attack, order_stop, order_hold, order_holdfire, order_patrol, order_back, order_trench, order_build,
-                                                     order_join, order_part, order_commander, order_deconstruct, order_unload, order_firemission, order_fire,
+                                                     order_join, order_part, order_commander, order_deconstruct, order_unload, order_work, order_firemission, order_fire,
                                                      formation_line, formation_loose, formation_column, formation_ring, formation_auto]}
 
 

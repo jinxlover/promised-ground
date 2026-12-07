@@ -118,7 +118,7 @@ One short line per thing to try, by the number of your v0.1.1 list (memory note 
 
 **Questions**
 - A man ordered alone stays alone until his whole squad is ordered (by its card). Shift+click several men: each gets his own spot. Right?
-- Shift+order to one man alone replaces his last order (squads queue up to 8). Should single men queue too?
+- Shift+order to one man now queues, as squads do (up to 8). Order one man somewhere, then Shift+right click twice more: he walks the three in turn.
 - "Engineer team N" keeps its number while you play, but a loaded save numbers the teams again (team 3 may come back as team 2). Keep it, or save the number?
 
 ## 6. Keys page
@@ -163,7 +163,7 @@ One short line per thing to try, by the number of your v0.1.1 list (memory note 
 - The Sower's legs go down and up on the Vault key (Space). Fine, or should legs be their own key?
 - A squad riding a truck: T drives the truck, not a man. Fine?
 - A cargo truck you take keeps its job on hold (load aboard) and goes on when you let go. Fine?
-- Cargo trucks can't be selected, so they have no panel. Should they become selectable (Move, Stop, Hold, Unload)?
+- Cargo trucks can now be selected: Move, Stop, Back to work (End). Moved or stopped, a truck waits and carries nothing until Back to work. No Unload (a load aboard goes back where it came from). Fine?
 
 ## 11. Squad cards on the raised strip
 63. Hover the bottom of the screen: the squad cards show between the arrows. Click one: that squad.
