@@ -37,10 +37,10 @@ public sealed class NewWar(PlayApp app)
             ui.Text("New war", null, 22); ui.Space(); ui.Text("Planet (a name or a number)"); ui.TextBox("planet", ref _name, 210); ui.SameLine(); if (ui.Button("Surprise me")) _name = Random.Shared.Next(1, 1000000).ToString(CultureInfo.InvariantCulture); ui.Text("The same name and settings give the same planet.", Ui.Dim, 14); ui.Space();
             ui.Text("Size"); ui.Tabs("size", ref _size, Names); var size = Sizes[_size]; ui.Text($"{size.Across / 1000:0} km across", Ui.Dim, 14); ui.Space(4); ui.Toggle($"Any distance between us and the Hive, {size.Near / 1000:0.#} to {size.Far / 1000:0.#} km", ref _asItComes);
             if (!_asItComes) { _apart = Math.Clamp(_apart, size.Near / 1000, size.Far / 1000); ui.Slider("apart", "Distance (km)", ref _apart, size.Near / 1000, size.Far / 1000, "0.0"); } ui.Space();
-            ui.Text("In the ground", Ui.Dim, 14); ui.Slider("common", "How many fields (%)", ref _common, 40, 250, "0", "Wild fields of ore, all over the planet."); ui.Slider("rich", "How rich they are (%)", ref _rich, 20, 500, "0", "What lies in each wild field. Those far from both headquarters are always richer."); ui.Slider("pool", "Ore beside each start (%)", ref _pool, 20, 500, "0", "The same for both sides."); ui.Space();
-            ui.Text("At the start", Ui.Dim, 14); ui.Slider("stock", "What you land with (%)", ref _stock, 0, 1000, "0"); ui.Slider("squads", "Rifle squads", ref _squads, 0, 50, "0"); ui.Slider("bugs", "Bugs of the Hive", ref _bugs, 0, 10000, "0"); ui.Slider("bold", "How bold the Hive is (%)", ref _bold, 0, 100, "0", "Once it is awake: how often it attacks, with how many, and how late it gives up. Also under F1."); ui.Space();
+            ui.Text("In the ground", Ui.Dim, 14); ui.Slider("common", "How many fields (%)", ref _common, 40, 250, "0", "Ore fields across the planet"); ui.Slider("rich", "How rich they are (%)", ref _rich, 20, 500, "0", "Ore in each field"); ui.Slider("pool", "Ore beside each start (%)", ref _pool, 20, 500, "0", "The same for both sides."); ui.Space();
+            ui.Text("At the start", Ui.Dim, 14); ui.Slider("stock", "What you land with (%)", ref _stock, 0, 1000, "0"); ui.Slider("squads", "Rifle squads", ref _squads, 0, 50, "0"); ui.Slider("bugs", "Bugs of the Hive", ref _bugs, 0, 10000, "0"); ui.Slider("bold", "How bold the Hive is (%)", ref _bold, 0, 100, "0", "How often and how hard it attacks"); ui.Space();
             ui.Text("Hive's quickness (the difficulty)"); ui.Call("newwar.quickness"); if (ui.Tabs("quick", ref _quick, Quick)) _quickTouched = true;
-            ui.Text(FormattableString.Invariant($"It takes {QuickDelay[_quick]:0.#} s to decide each order. It plays by our rules: what it sees, what it pays, at most {Orders(state)} orders in {Per(state)} s. Also under F1."), Ui.Dim, 14); ui.Space();
+            ui.Text(FormattableString.Invariant($"{QuickDelay[_quick]:0.#} s to decide each order, at most {Orders(state)} orders in {Per(state)} s"), Ui.Dim, 14); ui.Space();
             Sides(ui, state); ui.Space();
             if (ui.Button("Begin", 160)) Begin(state, bold, delay);
         }
@@ -54,15 +54,15 @@ public sealed class NewWar(PlayApp app)
     private static readonly string[] People = ["squad", "engineers", "worker", "officer"];
     private readonly Setting[] _sides =
     [
-        new("hive stock", "Hive's stock (%), a scenario setting", "Not the difficulty: the bugs were here first. Iron, copper, coal and sap at the Great Comb when the war begins.", ["hive.hive.iron", "hive.hive.copper", "hive.hive.coal", "hive.hive.food"], true, 0, 1000),
+        new("hive stock", "Hive's stock (%)", "Iron, copper, coal and sap at the Hive at the start", ["hive.hive.iron", "hive.hive.copper", "hive.hive.coal", "hive.hive.food"], true, 0, 1000),
         new("ship health", "Ship's health (%)", "Our headquarters. If it falls, the war is lost.", ["war.buildings.ship.health"], true, 5, 500),
         new("ship armour", "Ship's armour", "0 to 10. Rifles hardly scratch 7.", ["war.buildings.ship.armour"], false, 0, 10),
         new("hive health", "Hive's health (%)", "Their headquarters. If it falls, the war is won.", ["war.buildings.hive.health"], true, 5, 500),
         new("hive armour", "Hive's armour", "0 to 10.", ["war.buildings.hive.armour"], false, 0, 10),
         new("people price", "Price of people (%)", "Squads, Engineers, workers and officers.", [.. People.SelectMany(p => new[] { $"war.makes.{p}.food", $"war.makes.{p}.iron" })], true, 10, 500),
-        new("link", "Hive's link (m)", "How far the Hive's link reaches. Inside it no bug goes wild.", ["hive.hive.link"], false, 200, 3000),
-        new("spread", "Hive spreads (%)", "How fast the Hive spreads: new digs and towers come oftener.", ["hive.hive.spread"], true, 10, 500, Inverse: true),
-        new("change", "Hive changes (%)", "How fast they change: new nests lean towards the shell that does best against what kills them. 0: they never change.", ["hive.hive.change"], true, 0, 500),
+        new("link", "Hive's link (m)", "How far the Hive's link reaches", ["hive.hive.link"], false, 200, 3000),
+        new("spread", "Hive spreads (%)", "How fast the Hive spreads", ["hive.hive.spread"], true, 10, 500, Inverse: true),
+        new("change", "Hive changes (%)", "How fast the bugs adapt. 0: never", ["hive.hive.change"], true, 0, 500),
     ];
 
     private void Sides(Ui ui, SettingsState state)

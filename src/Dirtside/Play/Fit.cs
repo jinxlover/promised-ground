@@ -31,6 +31,6 @@ public static class Fit
         if (windows < Windows) return $"This PC has {G(windows)} of memory. The game needs 8 GB." + ask;
         if (shared) return cardHas < Low ? $"The graphics of this PC ({card}) can use {G(cardHas)} of memory. The game needs about {G(Low)} on low." + ask : null;
         if (cardHas < Low) return $"The graphics card ({card}) has {G(cardHas)} of memory. The game needs about {G(Low)} on low." + ask;
-        return cardFree < Low ? $"Only {G(cardFree)} of the graphics card's {G(cardHas)} of memory are free. The game needs about {G(Low)} on low.\n\nOther games, and browsers playing video, take much of it. Closing them first is best." + ask : null;
+        return cardFree < Low ? $"Only {G(cardFree)} of the graphics card's {G(cardHas)} of memory are free. The game needs about {G(Low)} on low.\n\nClose other games and videos first." + ask : null;
     }
 }

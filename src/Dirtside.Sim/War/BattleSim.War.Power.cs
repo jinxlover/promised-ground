@@ -300,7 +300,7 @@ public sealed partial class BattleSim
         {
             if (SteamAt(k) is not { } s || KindOf(s).Does != Purpose.SteamEngine) continue; var net = p.SteamNet[k]; var g = p.SteamGrid[k]; var ratio = p.NetRatio[net];
             var load = g >= 0 ? PowerGrid.Load(p.Demand[g], p.Supply[g]) : 0; p.NetUsed[net] += engine.Steam * dt * ratio * load; s.Busy = ratio * load;
-            s.Why = g < 0 ? "No pole reaches it: put a pole beside it" : (p.NetHas[net] & 2) == 0 ? "No steam: join a boiler by pipe" : ratio <= 0 ? "No steam" : "";
+            s.Why = g < 0 ? "No pole near" : (p.NetHas[net] & 2) == 0 ? "No steam: join a boiler by pipe" : ratio <= 0 ? "No steam" : "";
         }
         for (var k = 0; k < p.SteamN; k++) // boilers burn coal by the steam that was used; pumps and pipes work by the water that went
         {
@@ -311,7 +311,7 @@ public sealed partial class BattleSim
                     var fed = s.Work > 0 || s.Has[(int)Good.Coal] > 0; if (!fed) { s.Busy = 0; s.Why = WaitingFor[(int)Good.Coal]; break; }
                     var each = p.NetBoilers[net] > 0 ? p.NetUsed[net] / p.NetBoilers[net] : 0; s.Busy = Math.Clamp(each / MathF.Max(0.001f, boil.Steam * dt), 0, 1); s.Work -= s.Busy * boil.Kw * dt; // kJ of heat
                     while (s.Work <= 0 && s.Has[(int)Good.Coal] > 0) { s.Has[(int)Good.Coal]--; w.Out[1, (int)Good.Coal]++; s.Work += MathF.Max(1, _d.Works.CoalKj); }
-                    s.Why = (p.NetHas[net] & 1) == 0 ? "No water: join an offshore pump by pipe" : (p.NetHas[net] & 4) == 0 ? "No steam engine joined to it" : ""; break;
+                    s.Why = (p.NetHas[net] & 1) == 0 ? "No water: join an offshore pump by pipe" : (p.NetHas[net] & 4) == 0 ? "No steam engine" : ""; break;
                 }
                 case Purpose.Pump: s.Busy = p.NetWater[net] > 0 ? Math.Clamp(p.NetUsed[net] / p.NetWater[net], 0, 1) : 0; s.Why = (p.NetHas[net] & 2) == 0 ? "Join it to a boiler by pipe" : ""; break;
                 case Purpose.Pipe: s.Busy = p.NetWater[net] > 0 ? Math.Clamp(p.NetUsed[net] / p.NetWater[net], 0, 1) : 0; break;

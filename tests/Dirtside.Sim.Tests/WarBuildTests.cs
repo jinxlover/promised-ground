@@ -64,7 +64,7 @@ public class WarBuildTests(ITestOutputHelper said)
     public void WithNoEngineersNothingRises()
     {
         using var s = BattleSim.NewWar(5, Small, With(("war.start.engineers", 0))); var ship = B(s, s.War.Ours); var depot = Order(s, "depot", new(ship.X - 60, ship.Z + 80));
-        for (var i = 0; i < 2400; i++) s.Step(); Assert.Equal(0, B(s, depot).Built); Assert.Equal("No Engineers left: the ship makes more", B(s, depot).Why);
+        for (var i = 0; i < 2400; i++) s.Step(); Assert.Equal(0, B(s, depot).Built); Assert.Equal("No Engineers left", B(s, depot).Why);
         s.Give(new Order(OrderKind.Make, s.War.Ours, What: WarTests.Make(s, "engineers"))); for (var i = 0; i < 6000 && B(s, depot).Built < 1; i++) s.Step(); Assert.True(B(s, depot).Built >= 1, "a new team built nothing: " + B(s, depot).Why);
     }
 

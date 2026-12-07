@@ -108,7 +108,7 @@ public class V011BuildBarTests
         for (var i = 0; i < pn && off is null; i++)
         {
             ref var pa = ref patches[i]; if (pa.Left <= 0) continue;
-            for (var k = 0; k < 24 && off is null; k++) for (var m = 6f; m <= 14 && off is null; m += 4) { var d = new Vector2(MathF.Cos(k * MathF.Tau / 24), MathF.Sin(k * MathF.Tau / 24)); var q = new Vector2(pa.X, pa.Z) + d * (pa.Radius + m); if (r.Sim.InInfluence(q.X, q.Y) && r.Sim.CanBuild(Put(r.Sim, "bunker", q)).Can && r.Sim.CanBuild(Put(r.Sim, "mine", q)).Why == "There is no ore here") off = q; }
+            for (var k = 0; k < 24 && off is null; k++) for (var m = 6f; m <= 14 && off is null; m += 4) { var d = new Vector2(MathF.Cos(k * MathF.Tau / 24), MathF.Sin(k * MathF.Tau / 24)); var q = new Vector2(pa.X, pa.Z) + d * (pa.Radius + m); if (r.Sim.InInfluence(q.X, q.Y) && r.Sim.CanBuild(Put(r.Sim, "bunker", q)).Can && r.Sim.CanBuild(Put(r.Sim, "mine", q)).Why == "No ore here") off = q; }
         }
         Assert.True(off is not null, "no place beside an ore field where the rules refuse a mine for want of ore");
         var before = Count(r.Sim, "mine"); r.Origin = off!.Value; r.Frame(keys: "B"); r.Frame(); r.Frame(press: "build.mine"); r.Frame(); Assert.Equal(mine, r.C.Planning);

@@ -181,7 +181,7 @@
       "reachMost": {"name": "Construction Vehicle reaches (m)", "means": "How far its scoop digs from the machine. When the cut has come close it moves on, every two or three scoops.", "range": [2, 30]},
       "slew": {"name": "Construction Vehicle deck turns (rad/s)", "means": "Swinging round to its work or to drive. Within a scoop the swing keeps the scoop's time.", "range": [0.1, 5], "more": true},
       "scoop": {"name": "Seconds a scoop", "means": "Each scoop digs as much as the Construction Vehicle's teams do in that time (2 m of trench at first). Longer: slower digging.", "range": [0.5, 30]},
-      "spoilBank": {"name": "Spoil heaps pile up to (m)", "means": "The spoil a Construction Vehicle dumps at the back of a trench is a low bank (cover); heaps dumped on the same place pile up to this height.", "range": [0, 3], "more": true},
+      "spoilBank": {"name": "Spoil heaps pile up to (m)", "means": "Spoil heaps pile up to this height.", "range": [0, 3], "more": true},
       "most": { "name": "Most Construction Vehicles at once", "means": "", "range": [0, 20] },
       "health": { "name": "Health of a Construction Vehicle", "means": "", "range": [100, 20000] },
       "lineTeams": { "name": "A Construction Vehicle digs trench lines as fast as", "means": "So many teams of Engineers.", "range": [0, 20] },
@@ -352,7 +352,7 @@
       "bankRadius": {"name": "Width of a bank (m)", "means": "Half of it.", "range": [0.5, 4], "more": true},
       "deadLie": {"name": "The dead lie for (s)", "means": "If nobody fetches them.", "range": [10, 3600]},
       "smallArms": {"name": "Rifles and machine guns against buildings", "means": "Share of their damage that counts, before the building's armour. Howitzers count in full.", "range": [0, 2], "unit": "%"},
-      "kit": {"name": "Banks a squad's engineer heaps by himself", "means": "In one place, 5 m in front of his squad, when it has stood still a while. 0: he leaves his place only to build a bank or trench line you drew near his squad, so the ghosts stay true.", "range": [0, 40]},
+      "kit": {"name": "Banks a squad's engineer heaps by himself", "means": "In one place, 5 m in front of his squad, when it has stood still a while. 0: only lines you drew near his squad.", "range": [0, 40]},
       "squadEngineer": {"name": "A squad's engineer builds as fast as", "means": "A share of a team of Engineers. Only banks and trench lines.", "range": [0, 2], "unit": "%"},
       "lineStep": {"name": "A line's price pays for (m)", "means": "Banks and trench lines cost their price for each so many metres.", "range": [1, 100]},
       "longest": {"name": "Longest line in one order (m)", "means": "Banks and trench lines.", "range": [10, 2000]},
@@ -361,7 +361,7 @@
       "teamAdds": { "name": "Each team beyond the first adds", "means": "On one building, as a share of a team.", "range": [0, 1], "unit": "%" },
       "teamsMost": { "name": "Most teams on one building", "means": "1 squad builds at 100%, each more adds the share above. More go to work nobody is on.", "range": [1, 12] },
       "underFire": { "name": "Engineers build under fire at", "means": "Share of their pace with bugs near.", "range": [0, 1], "unit": "%" },
-      "frontBonus": { "name": "Engineers prefer work at the front by (m)", "means": "Work within this many metres of bugs your squads see counts this much nearer, so Engineers drift to the front.", "range": [0, 1000] },
+      "frontBonus": { "name": "Engineers prefer work at the front by (m)", "means": "Work within this many metres of bugs your squads see counts this much nearer.", "range": [0, 1000] },
       "ploughPenalty": { "name": "Engineers leave rear work to Construction Vehicles by (m)", "means": "Work a Construction Vehicle is on counts this much further for Engineers.", "range": [0, 2000] },
       "handDig": {"name": "A worker digs as fast as", "means": "A share of one man of an Engineer team, on a bank or trench line you gave the workers.", "range": [0, 2], "unit": "%"},
       "handsPerLine": {"name": "Workers on one line", "means": "At most, on a bank or trench line you gave the workers.", "range": [1, 40]}
@@ -625,7 +625,7 @@
     { "tab": "War", "group": "Long ways", "at": "war.march", "numbers": {
       "rideFrom": {"name": "Squads ride when it is further than (m)", "means": "Told to move, not to attack, and with no bugs near.", "range": [50, 5000]},
       "rideReach": {"name": "An empty truck comes from up to (m)", "means": "One for each squad. Without one they walk.", "range": [0, 5000]},
-      "boarding": {"name": "Seconds a truck waits for them", "means": "Who isn't in by then walks.", "range": [5, 120]},
+      "boarding": {"name": "Seconds a truck stays for them", "means": "Who isn't in by then walks.", "range": [5, 120]},
       "getOut": {"name": "They get out before the place (m)", "means": "At once when bugs are near.", "range": [10, 300]},
       "roadFaster": {"name": "Trucks are faster on a road by", "means": "Roads come from trucks driving the same way often.", "range": [0, 3], "unit": "%"},
       "wading": {"name": "Deep water slows everybody by", "means": "Nobody gets through a lake.", "range": [0, 0.95], "unit": "%"}
@@ -658,7 +658,7 @@
       "strong": {"name": "Fighters it needs before it goes for the ship", "means": "", "range": [0, 20000]},
       "scout": {"name": "Seconds between scouting parties", "means": "When it knows of nothing worth attacking.", "range": [30, 7200], "more": true},
       "change": {"name": "How fast they change", "means": "Share of new nests that take the shell that did best against what killed most of theirs. 0: never.", "range": [0, 1], "unit": "%"},
-      "guess": {"name": "Orbit saw the Hive within (m)", "means": "At the landing the map shows a circle this wide in which the Hive stands. Scouts find the place itself. 0: no circle.", "range": [0, 10000]},
+      "guess": {"name": "Orbit saw the Hive within (m)", "means": "The Hive's circle on the map at the landing. 0: none.", "range": [0, 10000]},
       "delay": { "name": "Seconds it takes to decide", "means": "Added to every decision: the difficulty. 0 is Expert.", "range": [0, 30] },
       "orders": { "name": "Most orders it gives", "means": "In the seconds below, as a player's hands.", "range": [1, 200] },
       "ordersPer": { "name": "Seconds for those orders", "means": "", "range": [1, 60] },
@@ -788,7 +788,7 @@
       "rocket.backDamage": { "name": "Back-blast damage", "means": "", "range": [0, 500] },
       "rocket.backFear": { "name": "Back-blast frightens within (m)", "means": "", "range": [0, 50] },
       "rocket.reloadShown": { "name": "Seconds a reload is shown", "means": "", "range": [0, 20], "more": true },
-      "rocket.aiWait": { "name": "Seconds a launcher waits for a man behind him", "means": "", "range": [0, 10] },
+      "rocket.aiWait": { "name": "Seconds a launcher holds fire for a man behind him", "means": "", "range": [0, 10] },
       "rocket.sideStep": { "name": "Metres a launcher steps aside", "means": "To clear the men behind him.", "range": [0, 10] } } },
     { "tab": "Weapons", "group": "Flamer", "at": "weapons.flamer", "numbers": {
       "damage": { "name": "Flamer damage", "means": "A hit, before armour.", "range": [1, 400] },
@@ -953,7 +953,7 @@
       "*.speed":  { "name": "Speed of {many}", "means": "Times the speed of its kind.", "range": [0.2, 3] },
       "*.burst":  { "name": "How hard {many} burst when they die (kg)", "means": "Big ones burst harder.", "range": [0, 10] },
       "*.signal": { "name": "How far {many} are heard", "means": "Nests with copper are heard this many times further by other nests.", "range": [0.2, 5] },
-      "*.fire":   { "name": "How {many} burn when they die", "means": "The size of the fire. For the eye only: fire hurts nobody yet.", "range": [0, 8] },
+      "*.fire":   { "name": "How {many} burn when they die", "means": "The size of the fire. The picture only.", "range": [0, 8] },
       "*.flame":  { "name": "Fire of Flame bugs made of {many}", "means": "Times their reach and damage.", "range": [0, 5] } } },
 
     { "tab": "How they behave", "group": "Soldiers", "at": "tactics.squads", "numbers": {
@@ -1153,7 +1153,7 @@
       "shells": {"name": "Rounds a battle tank carries", "means": "", "range": [1, 200]},
       "roundKg": {"name": "Battle tank round burst size (kg)", "means": "", "range": [0.1, 20]},
       "scopeFov": {"name": "Battle tank scope (degrees)", "means": "", "range": [3, 60]},
-      "least": {"name": "Battle tank can't hit nearer than (m)", "means": "Its crew won't fire at anything closer: its own burst reaches about 10 m and the crew ride on the deck.", "range": [0, 50]},
+      "least": {"name": "Battle tank can't hit nearer than (m)", "means": "Its crew won't fire at anything closer.", "range": [0, 50]},
       "pitchDown": {"name": "Battle tank gun dips (degrees)", "means": "", "range": [0, 45]},
       "pitchUp": {"name": "Battle tank gun rises (degrees)", "means": "", "range": [0, 45]},
       "elevate": {"name": "Battle tank gun raises and lowers (rad/s)", "means": "", "range": [0.05, 3]},

@@ -161,14 +161,14 @@ public sealed partial class Commands
     private void Rally(PlayContext c)
     {
         if (_at is not { } p) return; var house = _wantHouse == c.ChosenBuilding ? -1 : _wantHouse; Give(c, new Order(OrderKind.Rally, c.ChosenBuilding, p.X, p.Y, What: house + 1)); c.Deeds.Did("rally");
-        _sent = p; _sentAt = _now; _sentWar = false; Say(house >= 0 ? "Meeting point: new people go to that building" : "Meeting point set: new people go there");
+        _sent = p; _sentAt = _now; _sentWar = false; Say(house >= 0 ? "Meeting point set" : "Meeting point set");
     }
 
     /// <summary>The door said yes: every walker in hand is told to go into what stands there (Move, What 2). The rules choose who fits; the rest take cover around it.</summary>
     private void GoIn(PlayContext c)
     {
         if (_rAt is not { } p) return; Walkers(int.MaxValue); foreach (var i in _walkers) { var k = _g[i].Number; _chase.Remove(k); Give(c, new Order(OrderKind.Move, k, p.X, p.Y, What: 2, Then: _then)); }
-        c.Deeds.Did("order enter"); _sent = p; _sentAt = _now; _sentWar = false; Say(_door.Truck ? "They get on the truck" : _door.Fit < _able ? "Not all fit: the rest take cover around it" : "They go in");
+        c.Deeds.Did("order enter"); _sent = p; _sentAt = _now; _sentWar = false; Say(_door.Truck ? "They get on the truck" : _door.Fit < _able ? "Not all fit" : "They go in");
     }
 
     /// <summary>The intent decided when the right button went down (Hover may change while it is held) is carried out when it is let go: the hammer (Mend: build, mend, dig; Repair:
@@ -187,7 +187,7 @@ public sealed partial class Commands
             case Want.Clear: Give(c, new Order(OrderKind.Deconstruct, -1, p.X, p.Y, p.X, p.Y)); n++; break;
         }
         if (n == 0) return; c.Deeds.Did(_rWant switch { Want.Repair => "order repair", Want.Wrench => "order repair depot", Want.Clear => "order clear", _ => "order mend" }); _sent = p; _sentAt = _now; _sentWar = false;
-        Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "They drive to the repair depot to be mended", Want.Clear => "Workers clear the wreck", _ when _workers => "Workers dig it", _ => "They build it" });
+        Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "Off to the repair depot", Want.Clear => "Workers clear the wreck", _ when _workers => "Workers dig it", _ => "They build it" });
     }
 
     // ---- J and K: bands (item 6). Any number of squads of one kind; the rules keep the band (BattleSim.Bands.cs).
@@ -197,27 +197,27 @@ public sealed partial class Commands
     {
         var n = 0; var kind = GroupKind.Squad; var mixed = false; for (var i = 0; i < _n; i++)
         {
-            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind; if (k is not (GroupKind.Squad or GroupKind.Engineers) || _g[i].Side != Side.Humans) return "Only rifle squads and Engineers join; guns, Sowers and Construction Vehicles don't";
+            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind; if (k is not (GroupKind.Squad or GroupKind.Engineers) || _g[i].Side != Side.Humans) return "Only rifle squads and Engineers join";
             if (n++ == 0) kind = k; else if (k != kind) mixed = true;
         }
-        return n < 2 ? "Select two or more squads of one kind to join them" : mixed ? "Only squads of one kind join: rifles with rifles, Engineers with Engineers" : null;
+        return n < 2 ? "Select two or more squads of one kind" : mixed ? "Only squads of one kind join" : null;
     }
 
     private void JoinChosen(PlayContext c)
     {
         if (JoinWhy() is { } why) { Say(why); return; } var head = int.MaxValue; var squads = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { head = Math.Min(head, _g[i].Number); squads += Math.Max(1, _g[i].Squads); }
         for (var i = 0; i < _n; i++) if (_g[i].Number != head && _chosen.Contains(_g[i].Number)) Give(c, new Order(OrderKind.Join, head, What: _g[i].Number));
-        _chosen.Clear(); _chosen.Add(head); _seek = true; c.Deeds.Did("join"); Say($"{squads} squads fight as one now. {KeyMap.Shown(_map["part"])}: split them again");
+        _chosen.Clear(); _chosen.Add(head); _seek = true; c.Deeds.Did("join"); Say($"{squads} squads merged. {KeyMap.Shown(_map["part"])}: split");
     }
 
-    private string? PartWhy() { for (var i = 0; i < _n; i++) if (_g[i].Squads > 1 && _chosen.Contains(_g[i].Number)) return null; return "Nothing in hand is joined"; }
+    private string? PartWhy() { for (var i = 0; i < _n; i++) if (_g[i].Squads > 1 && _chosen.Contains(_g[i].Number)) return null; return "No merged squad selected"; }
 
     /// <summary>K: every joined squad in hand falls apart; all its squads stay in hand.</summary>
     private void PartChosen(PlayContext c)
     {
-        if (PartWhy() is { } why) { Say($"{why}. {KeyMap.Shown(_map["join"])} joins squads of one kind"); return; } _parted.Clear(); Span<int> band = stackalloc int[128];
+        if (PartWhy() is { } why) { Say(why); return; } _parted.Clear(); Span<int> band = stackalloc int[128];
         for (var i = 0; i < _n; i++) if (_g[i].Squads > 1 && _chosen.Contains(_g[i].Number)) { var m = c.Battle.CopyBand(_g[i].Number, band); Give(c, new Order(OrderKind.Part, _g[i].Number)); for (var k = 0; k < m; k++) _parted.Add(band[k]); }
-        foreach (var k in _parted) _chosen.Add(k); c.Deeds.Did("part"); Say("Split: each squad stands on its own again");
+        foreach (var k in _parted) _chosen.Add(k); c.Deeds.Did("part"); Say("Split");
     }
 
     // ---- What the hands show by the pointer and on the ground

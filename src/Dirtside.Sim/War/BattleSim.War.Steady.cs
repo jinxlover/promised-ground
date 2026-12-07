@@ -19,7 +19,7 @@ public sealed partial class BattleSim
     {
         var best = -1; var bd = float.MaxValue;
         for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Able == 0 || q.Trade != Trade.Soldiers || q.Spare && q.Used == 0 || HasOfficer(q)) continue; var d = (q.X - x) * (q.X - x) + (q.Z - z) * (q.Z - z); if (d < bd) { bd = d; best = k; } }
-        if (best < 0) { Tell(NewsKind.Bad, "Every squad has an officer already", x, z); return; }
+        if (best < 0) { Tell(NewsKind.Bad, "Every squad has an officer", x, z); return; }
         var s = _squads[best]; var man = s.Leader >= s.First && s.Leader < s.First + s.Count && _b[s.Leader].Able && !_b[s.Leader].Broken ? s.Leader : -1;
         for (var i = s.First; i < s.First + s.Count && man < 0; i++) if (_b[i].Able && !_b[i].Broken) man = i;
         if (man < 0) return; s.Officer = man; s.OfficerId = _b[man].Id; Tell(NewsKind.Good, $"An officer leads squad {best + 1}", s.X, s.Z);

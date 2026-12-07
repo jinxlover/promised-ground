@@ -44,50 +44,50 @@ public sealed class Tutorial : IPlayPart
         var pan = keys.Wasd ? "W A S D" : "the arrow keys";
         return
         [
-            new("welcome", "Welcome. This is your ship, your headquarters. If it falls, you lose. Click Next.", "Click Next in this box.", _ => "land:ship", _ => false, Next: true),
+            new("welcome", "This is your ship, your headquarters. If it falls, you lose. Click Next.", "Click Next in this box.", _ => "land:ship", _ => false, Next: true),
             // v0.1.1 (A3 note 4): Home brings the view back; the key as the player set it.
-            new("look", $"Look around: move the mouse to the edge of the screen, or press {pan}. Press {K("ship")} to come back to your ship.", "Push the mouse against any edge of the screen.", _ => "", c => Moved(c) > 25),
+            new("look", $"Move the view: push the mouse to a screen edge, or press {pan}. {K("ship")}: back to the ship.", "Push the mouse to any screen edge.", _ => "", c => Moved(c) > 25),
             // Note 4: the view glides back to the ship when "look" ends. Note 5: Q and E turn it too.
             new("turn", "Turn the view: hold the middle mouse button and move the mouse, or press Q and E.", "Hold the wheel down and move the mouse, or press Q.", _ => "", c => Turned(c) > 15, Home: true),
-            new("zoom", "Roll the mouse wheel to zoom in and out.", "Roll the wheel a few clicks, either way.", _ => "", c => Zoomed(c)),
+            new("zoom", "Roll the mouse wheel to zoom.", "Roll the wheel.", _ => "", c => Zoomed(c)),
             // Note 6: the strip of cards is held up while this step points at it.
-            new("select", "These are your soldiers. Click their squad's card at the bottom of the screen to select the whole squad.", "Click the squad's card at the bottom of the screen.", c => Lit(c, "squads.strip") ? "squads.strip" : "land:squad", c => Has(c, GroupKind.Squad)),
-            new("move", "Now right-click on the ground. They walk there.", "Right-click on the ground, a little away from them.", _ => "", Sent),
+            new("select", "These are your soldiers. Click their squad's card at the bottom to select the squad.", "Click the squad's card at the bottom of the screen.", c => Lit(c, "squads.strip") ? "squads.strip" : "land:squad", c => Has(c, GroupKind.Squad)),
+            new("move", "Right-click the ground. They walk there.", "Right-click the ground, a little away from them.", _ => "", Sent),
             // Item 14: every war starts with the starter kit already built. Show it, then teach the build bar with something it lacks.
-            new("kit", "Your base came with the ship: mines on iron and coal, a hand furnace, a farm, an ammunition works and a supply depot. Click Next.", "Click Next in this box.", c => Phase(c, 6) switch { 0 => "land:iron", 1 => "land:coal", 2 => "land:hand_furnace", 3 => "land:farm", 4 => "land:ammo_works", _ => "land:depot" }, _ => false, Next: true, Frame: ["ship", "iron", "coal", "hand_furnace", "farm", "ammo_works", "depot"]),
+            new("kit", "Your starting base: mines on iron and coal, a hand furnace, a farm, an ammunition works and a supply depot. Click Next.", "Click Next in this box.", c => Phase(c, 6) switch { 0 => "land:iron", 1 => "land:coal", 2 => "land:hand_furnace", 3 => "land:farm", 4 => "land:ammo_works", _ => "land:depot" }, _ => false, Next: true, Frame: ["ship", "iron", "coal", "hand_furnace", "farm", "ammo_works", "depot"]),
             new("engineers", "These are your Engineers. They build. Click them.", "Click one of the Engineers.", _ => "land:engineers", c => Has(c, GroupKind.Engineers)),
             new("bar", $"Click Build in their panel at the bottom right, or press {K("build")}.", "With the Engineers selected, click Build in the panel at the bottom right.", Open, Bar),
             // Note 17: "near the ship" moves the view to the ship first. Note 29: a yellow outline waits for goods.
-            new("hospital", "Build a hospital: click Hospital, then click on open ground near the ship. A yellow outline is waiting for goods.", "Hospital in the build menu, then a click where the outline is green.", c => Put(c, "hospital"), c => Stands(c, "hospital"), Home: true),
+            new("hospital", "Build a hospital: click Hospital, then open ground near the ship. Yellow outline: short of goods.", "Click Hospital, then where the outline is green.", c => Put(c, "hospital"), c => Stands(c, "hospital"), Home: true),
             // Note 21, the owner's words.
-            new("influence", "Your base has a border round its buildings. New buildings must stand inside it. When you attempt to build outside of the build zone, you will be alerted. Click Next.", "Click Next in this box.", _ => "land:ship", _ => false, Next: true),
-            new("wait", "The Engineers walk there and build it. Click 16x at the top to make time go faster.", "Wait until the hospital is built. 16x at the top is quicker.", _ => "time.16x", c => Finished(c, "hospital")),
+            new("influence", "Your border runs round your buildings. Build inside it. When you attempt to build outside of the build zone, you will be alerted. Click Next.", "Click Next in this box.", _ => "land:ship", _ => false, Next: true),
+            new("wait", "The Engineers build it. Click 16x at the top to speed up time.", "Wait for the hospital. 16x at the top is quicker.", _ => "time.16x", c => Finished(c, "hospital")),
             new("recipe", "Click your ammunition works, then Rounds.", "Click the ammunition works on the ground, then Rounds in its panel.", c => Chosen(c, "ammo_works") ? "recipe.rounds" : "land:ammo_works", c => Makes(c, "ammo_works", "Rounds")),
             // Note 23: the name is enough.
-            new("deconstruct", "Deconstruct is in the Engineers' panel. You don't need it now. Click Next.", "Click Next in this box.", c => Has(c, GroupKind.Engineers) ? "order.deconstruct" : "land:engineers", _ => false, Next: true),
+            new("deconstruct", "Deconstruct is in the Engineers' panel. Click Next.", "Click Next in this box.", c => Has(c, GroupKind.Engineers) ? "order.deconstruct" : "land:engineers", _ => false, Next: true),
             new("ship", "Click your ship.", "Click on the big ship.", _ => "land:ship", c => c.War is { } w && c.ChosenBuilding == w.War.Ours),
             // Note 25: done only when a squad was really ordered; while Rifle squad is grey for want of idle workers, it points at Workers.
-            new("squad", "Click Rifle squad. A squad needs idle workers: while it is grey, click Workers.", "In the ship's panel, click Workers, then Rifle squad.", c => c.War is { } w && c.ChosenBuilding == w.War.Ours ? WantsWorkers(c) ? "make.worker" : "make.squad" : "land:ship", c => Since(c, "make squad") > Since(c, "group save")), // Ctrl+number also says "make squad" (Commands.cs): only the ship's button counts
+            new("squad", "Click Rifle squad. If it is grey, click Workers first.", "In the ship's panel, click Workers, then Rifle squad.", c => c.War is { } w && c.ChosenBuilding == w.War.Ours ? WantsWorkers(c) ? "make.worker" : "make.squad" : "land:ship", c => Since(c, "make squad") > Since(c, "group save")), // Ctrl+number also says "make squad" (Commands.cs): only the ship's button counts
             // A2 2.7 (v0.1.1, no bearers): the kit's supply depot, a crate near the lit squad, the chain in one step, the depot read.
             new("depot", "This is your supply depot. It holds goods. Click Next.", "Click Next in this box.", _ => "land:depot", _ => false, Next: true),
             new("crate", "Build an ammo crate near the lit squad: select the Engineers, click Build, then Ammo crate.", "Engineers, Build, Ammo crate, then a click near the lit squad.", c => Planning(c, "crate") ? "land:squad" : Bar(c) ? "build.crate" : Open(c), c => Stands(c, "crate")),
-            new("chain", "Workers or belts carry ammunition from the works to the supply depot. Runners carry it on to the ammo crates. Click Next.", "Click Next in this box.", c => Phase(c, 3) switch { 0 => "land:ammo_works", 1 => "land:depot", _ => "land:crate" }, _ => false, Next: true, Frame: ["ammo_works", "depot", "crate"]),
+            new("chain", "Workers or belts take ammunition from the works to the supply depot; runners take it on to ammo crates. Click Next.", "Click Next in this box.", c => Phase(c, 3) switch { 0 => "land:ammo_works", 1 => "land:depot", _ => "land:crate" }, _ => false, Next: true, Frame: ["ammo_works", "depot", "crate"]),
             new("read", "Click your supply depot.", "Click the supply depot on the ground.", _ => "land:depot", c => Chosen(c, "depot")),
             // Note 33: the step says "Click Next".
-            new("strip", "The numbers along the top are what you have. Click Next.", "Click Next in this box.", _ => "strip.ammunition", _ => false, Next: true),
-            new("box", "A squad low on ammunition says so over its men. Supply shows what is short. Click Next.", "Click Next in this box.", _ => "panel.supply", _ => false, Next: true),
+            new("strip", "The top bar shows what you have. Click Next.", "Click Next in this box.", _ => "strip.ammunition", _ => false, Next: true),
+            new("box", "A squad low on ammunition shows it over its men. Supply shows what is short. Click Next.", "Click Next in this box.", _ => "panel.supply", _ => false, Next: true),
             // A6 section 5: no hold.
-            new("attack", $"Attack move: select a squad, press {K("attack")}, then click the ground. They fight whatever they meet on the way.", $"Select a squad, press {K("attack")}, then click the ground.", c => Has(c, GroupKind.Squad) ? "order.attack" : "land:squad", c => Since(c, "order attack") > 0),
-            new("stop", $"Stop: press {K("stop")}. They stop where they are.", $"With the squad selected, press {K("stop")}.", c => Has(c, GroupKind.Squad) ? "order.stop" : "land:squad", c => Since(c, "order stop") > 0),
-            new("hold", $"Hold: press {K("hold")}. They stay on this spot and fight from it.", $"With the squad selected, press {K("hold")}.", c => Has(c, GroupKind.Squad) ? "order.hold" : "land:squad", c => Since(c, "order hold") > 0),
-            new("back", $"Fall back: press {K("back")}. They go away from the bugs, to cover. Hold Shift with an order to do it after the one they have.", $"With the squad selected, press {K("back")}.", c => Has(c, GroupKind.Squad) ? "order.back" : "land:squad", c => Since(c, "order back") > 0),
-            new("ghosts", "Hold the right button and drag. Each soldier shows where he will stand. Let go, and they go there.", "Select soldiers first, then hold the right button, move the mouse and let go.", c => Has(c, GroupKind.Squad) ? "" : "land:squad", c => Since(c, "ghosts") > 0),
+            new("attack", $"Attack move: select a squad, press {K("attack")}, then click the ground. They fight on the way.", $"Select a squad, press {K("attack")}, then click the ground.", c => Has(c, GroupKind.Squad) ? "order.attack" : "land:squad", c => Since(c, "order attack") > 0),
+            new("stop", $"Stop: press {K("stop")}.", $"With the squad selected, press {K("stop")}.", c => Has(c, GroupKind.Squad) ? "order.stop" : "land:squad", c => Since(c, "order stop") > 0),
+            new("hold", $"Hold: press {K("hold")}. They stay and fight here.", $"With the squad selected, press {K("hold")}.", c => Has(c, GroupKind.Squad) ? "order.hold" : "land:squad", c => Since(c, "order hold") > 0),
+            new("back", $"Fall back: press {K("back")}. They pull back to cover. Hold Shift to give an order after the current one.", $"With the squad selected, press {K("back")}.", c => Has(c, GroupKind.Squad) ? "order.back" : "land:squad", c => Since(c, "order back") > 0),
+            new("ghosts", "Hold the right button and drag to set where each soldier stands. Let go to send them.", "Select soldiers first, then hold the right button, move the mouse and let go.", c => Has(c, GroupKind.Squad) ? "" : "land:squad", c => Since(c, "ghosts") > 0),
             new("formations", $"Formations: {K("line")}, {K("loose")}, {K("column")} and {K("ring")}, or the row under the panel. Pick one.", $"With a squad selected, press {K("line")}.", c => Has(c, GroupKind.Squad) ? "formation.line" : "land:squad", c => Since(c, "formation line") + Since(c, "formation loose") + Since(c, "formation column") + Since(c, "formation ring") > 0),
             // A3.1: a click on one man selects him alone, and only he takes the order. Only Ctrl+number makes a new squad.
-            new("men", "Click one soldier: only he is selected, and only he takes your orders. Hold Ctrl and press a number: the men selected become a squad of their own.", "Click one soldier, then hold Ctrl and press 1.", _ => "land:squad", c => Since(c, "group save") > 0),
+            new("men", "Click one soldier to order him alone. Ctrl+number makes the selected men a new squad.", "Click one soldier, then hold Ctrl and press 1.", _ => "land:squad", c => Since(c, "group save") > 0),
             // A6 section 5: a colony fights when shot; the Hive comes later.
-            new("hold fire", $"Until now your squads held their fire. Now they shoot at bugs in range. A bug colony fights back when shot; the Hive comes later. Press {K("holdfire")} twice: hold fire on, then off.", $"With a squad selected, press {K("holdfire")} two times.", c => Has(c, GroupKind.Squad) ? "order.holdfire" : "land:squad", c => Since(c, "order holdfire") >= 2),
-            new("goal", $"Your goal: destroy the Hive and keep your ship standing. The Hive is inside the red circle on the small map ({K("map")}: the whole map). The tutorial ends here.", "Click Done.", _ => "map.hive", _ => false, Next: true),
+            new("hold fire", $"Your squads now shoot at bugs in range. A bug colony fights back when shot; the Hive comes later. Press {K("holdfire")} twice: hold fire on, then off.", $"With a squad selected, press {K("holdfire")} two times.", c => Has(c, GroupKind.Squad) ? "order.holdfire" : "land:squad", c => Since(c, "order holdfire") >= 2),
+            new("goal", $"Goal: destroy the Hive and keep your ship. The Hive is in the red circle on the small map ({K("map")}: whole map).", "Click Done.", _ => "map.hive", _ => false, Next: true),
         ];
     }
 
@@ -219,7 +219,7 @@ public sealed class Tutorial : IPlayPart
                 if (!_pointed && Place(point) is { Length: > 0 } where) ui.Text(where, Light, 16);
                 if (_wrong > 0 && _now - _againAt < 6) ui.Text(s.Again, Light, 17);
                 ui.Space(6); if (s.Next) { ui.Call("tutorial.next"); if (ui.Button(_step == _steps.Count - 1 ? "Done" : "Next", 110)) Advance(); ui.SameLine(); }
-                ui.Call("tutorial.skip"); if (ui.Button("Skip this step", 150)) Skip(false); ui.SameLine(); ui.Call("tutorial.end"); if (ui.Button("End the tutorial", 170)) Skip(true);
+                ui.Call("tutorial.skip"); if (ui.Button("Skip step", 150)) Skip(false); ui.SameLine(); ui.Call("tutorial.end"); if (ui.Button("End tutorial", 170)) Skip(true);
             }
             ui.EndPanel();
         }

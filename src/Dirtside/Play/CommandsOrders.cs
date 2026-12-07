@@ -31,7 +31,7 @@ public sealed partial class Commands
     /// <summary>An order key or button.</summary>
     private void Do(PlayContext c, string deed, bool then)
     {
-        if (_chosen.Count == 0) { Say("Nobody is selected. Click a soldier or drag a box first"); return; } if (!Loose(c)) return; // loose men split off as a new squad first (item 24)
+        if (_chosen.Count == 0) { Say("Nobody selected"); return; } if (!Loose(c)) return; // loose men split off as a new squad first (item 24)
         switch (deed)
         {
             case "move" or "attack" or "patrol": if (!HasWalkers()) { Say("Guns stay where they are"); return; } _hand = Hand.Move; _armedKind = deed == "move" ? OrderKind.Move : deed == "attack" ? OrderKind.Attack : OrderKind.Patrol; _then = then; _saidUntil = 0; return;
@@ -41,7 +41,7 @@ public sealed partial class Commands
             case "holdfire":
             {
                 var all = true; foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) { if (!Partial(k)) { if (!_g[i].HoldsFire) all = false; continue; } for (var m = 0; m < _menN; m++) if (_menGroup[m] == k && !c.Battle.ManHoldsFire(_men[m])) all = false; } // some hold and some don't: on for all. Only a second press turns it off. Single men: their own (v0.1.1)
-                foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) Give(c, new Order(OrderKind.HoldFire, k, What: all ? 0 : 1)); Say(all ? "Hold fire: off. They shoot at any bug in range" : $"Hold fire: on. They shoot only when attacked. {KeyMap.Shown(c.Map["holdfire"])} again: off"); break;
+                foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) Give(c, new Order(OrderKind.HoldFire, k, What: all ? 0 : 1)); Say(all ? "Hold fire: off" : $"Hold fire: on. {KeyMap.Shown(c.Map["holdfire"])} again: off"); break;
             }
         }
         c.Deeds.Did("order " + deed);
@@ -60,14 +60,14 @@ public sealed partial class Commands
     private void Idle(PlayContext c, bool engineers)
     {
         var found = -1; for (var t = 0; t < _n && found < 0; t++) { var i = (_idleTurn + 1 + t) % Math.Max(1, _n); ref var g = ref _g[i]; if (g.Side == Side.Humans && g.Able > 0 && (engineers ? g.Kind == GroupKind.Engineers : g.Kind is GroupKind.Squad or GroupKind.Vehicle) && g.Doing is "Holding" or "Ready" && g.Queued == 0) found = i; }
-        if (found < 0) { Say(engineers ? "No Engineers are idle" : "No squad is idle"); return; } _idleTurn = found; _chosen.Clear(); _chosen.Add(_g[found].Number); _seek = true; c.ChosenBuilding = -1; GoSee(c); c.Deeds.Did(engineers ? "idle engineers" : "idle squad");
+        if (found < 0) { Say(engineers ? "No idle Engineers" : "No idle squad"); return; } _idleTurn = found; _chosen.Clear(); _chosen.Add(_g[found].Number); _seek = true; c.ChosenBuilding = -1; GoSee(c); c.Deeds.Did(engineers ? "idle engineers" : "idle squad");
     }
 
     /// <summary>Tab: of a mixed selection, only the next kind; again: the kind after that.</summary>
     private void NextKind(PlayContext c)
     {
         if (_chosen.Count == 0) return; var same = _tabAll.Count > 0; foreach (var k in _chosen) same &= _tabAll.Contains(k); if (!same) { _tabAll.Clear(); _tabAll.AddRange(_chosen); _tabTurn = -1; }
-        Span<bool> has = stackalloc bool[8]; var kinds = 0; foreach (var k in _tabAll) if (Find(k) is >= 0 and var i && !has[(int)_g[i].Kind]) { has[(int)_g[i].Kind] = true; kinds++; } if (kinds < 2) { Say("Only one kind is selected"); return; }
+        Span<bool> has = stackalloc bool[8]; var kinds = 0; foreach (var k in _tabAll) if (Find(k) is >= 0 and var i && !has[(int)_g[i].Kind]) { has[(int)_g[i].Kind] = true; kinds++; } if (kinds < 2) { Say("One kind selected"); return; }
         for (var t = 1; t <= 8; t++) { var kind = (_tabTurn + t) % 8; if (!has[kind]) continue; _tabTurn = kind; _chosen.Clear(); foreach (var k in _tabAll) if (Find(k) is >= 0 and var i && (int)_g[i].Kind == kind) _chosen.Add(k); _seek = true; break; } // the squad bar slides to what the key picked (item 10)
         c.Deeds.Did("next kind");
     }
@@ -120,7 +120,7 @@ public sealed partial class Commands
     private void RightHeld(PlayContext c, PlayInput input)
     {
         _rHeld += input.Dt; var drag = Vector2.Distance(_rPress, input.Mouse) >= DragPixels;
-        if (input.LeftPressed) { _hand = Hand.Free; _planN = _ghostN = 0; Take(input); Say("Never mind"); return; } // left click while holding: cancelled
+        if (input.LeftPressed) { _hand = Hand.Free; _planN = _ghostN = 0; Take(input); Say("Cancelled"); return; } // left click while holding: cancelled
         if ((_rBug < 0 || drag) && !_faceMode && _rAt is { } a && (drag || _rHeld >= GhostAfter && !_rEnter && _rWant == Want.None)) { if (drag && _at is { } b) LinePlan(c, OrderKind.Move, a, b, _rPress, input.Mouse, _then); else { Go(c, OrderKind.Move, a, then: _then, send: false); Ghosts(c); } }
         if (input.RightDown && !input.RightReleased) return; _hand = Hand.Free; Take(input); if (_swallow) { _swallow = false; return; }
         if (_faceMode && drag && _at is { } look) { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) Give(c, new Order(OrderKind.Face, k, look.X, look.Y, Then: _then)); c.Deeds.Did("order face"); _planN = _ghostN = 0; return; }
@@ -190,8 +190,8 @@ public sealed partial class Commands
             var o = _plan[p]; var men = 0; while (at < _ghostN && !Partial(o.Group) && c.Battle.GroupOf(_ghosts[at].Body) == o.Group) { var g = _ghosts[at++]; Give(c, new Order(OrderKind.Post, o.Group, g.X, g.Z, g.X + MathF.Sin(g.Yaw) * 10, g.Z + MathF.Cos(g.Yaw) * 10, What: men++, Then: o.Then)); }
             Give(c, o); if (_points) Give(c, new Order(OrderKind.Face, o.Group, o.X + MathF.Sin(_pointYaw) * 30, o.Z + MathF.Cos(_pointYaw) * 30, Then: true));
         }
-        if (_planN > 0 && _plan[0].Force && !_forceSaid) { _forceSaid = true; Say("Double right-click: they go regardless of danger"); quiet = true; } // the first forced order: once
-        if (_planN > 0 && !quiet) { var k = _plan[0].Kind; c.Deeds.Did(k == OrderKind.Attack ? "order attack" : k == OrderKind.Patrol ? "order patrol" : "order move"); if (_plan[0].Then) Say("Next, after what they do now"); }
+        if (_planN > 0 && _plan[0].Force && !_forceSaid) { _forceSaid = true; Say("Double right-click: they go whatever the danger"); quiet = true; } // the first forced order: once
+        if (_planN > 0 && !quiet) { var k = _plan[0].Kind; c.Deeds.Did(k == OrderKind.Attack ? "order attack" : k == OrderKind.Patrol ? "order patrol" : "order move"); if (_plan[0].Then) Say("Queued"); }
         if (_planN > 0) { var mid = _plan[0].What == 1 ? new Vector2(_plan[0].X + _plan[0].ToX, _plan[0].Z + _plan[0].ToZ) / 2 : new Vector2(_plan[0].X, _plan[0].Z); _sent = mid; _sentAt = _now; _sentWar = _plan[0].Kind == OrderKind.Attack; }
         _planN = _ghostN = 0; _points = false;
     }

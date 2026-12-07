@@ -15,7 +15,7 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     private const string OxReady = "Ready", OxLoading = "Loading", OxNoShells = "No shells", OxNoCrew = "Nobody left to fire it",
-        OxBailed = "Battle tank lost: its crew got out", OxFiring = "Firing", OxDriving = "Driving", OxAttacking = "Attacking", OxHolding = "Holding", OxFetching = "Fetching shells", OxTooNear = "Too near to hit";
+        OxBailed = "Battle tank crew got out", OxFiring = "Firing", OxDriving = "Driving", OxAttacking = "Attacking", OxHolding = "Holding", OxFetching = "Fetching shells", OxTooNear = "Too near to hit";
     [Save.Made("words made from numbers when asked")] private string _oxWhy = ""; [Save.Made("words made from numbers when asked")] private int _oxWhyOf = -1;
 
     private int OxCount() { var n = 0; foreach (var r in _w!.Rides) if (r.BattleTank && r.Lift != Lift.None) n++; return n; }
@@ -24,7 +24,7 @@ public sealed partial class BattleSim
     private string OxWhyNot()
     {
         var n = OxCount(); var most = _d.BattleTank.Most; if (n >= most) { if (_oxWhyOf != n * 1000 + most || _oxWhy.Length == 0) { _oxWhyOf = n * 1000 + most; _oxWhy = $"Most battle tanks: {n} of {most}"; } return _oxWhy; }
-        var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No more squads fit into this war";
+        var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return "No room for more squads";
         return NextTruck() < 0 ? NoTruckFits : "";
     }
 

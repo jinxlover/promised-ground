@@ -122,7 +122,7 @@ public sealed partial class BattleSim
                 }
                 case Purpose.Works:
                 {
-                    if (s.Recipe < 0) { s.Busy = 0; s.Why = "Nothing to make is chosen"; break; } var r = _d.Recipes[s.Recipe]; var raises = r.Raises is not null; if (raises && s.Work <= 0 && VehicleWhyNot(r.Raises!) is { Length: > 0 } full) { s.Busy = 0; s.Why = full; break; } if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = "Waiting for workers"; break; }
+                    if (s.Recipe < 0) { s.Busy = 0; s.Why = "Nothing to make"; break; } var r = _d.Recipes[s.Recipe]; var raises = r.Raises is not null; if (raises && s.Work <= 0 && VehicleWhyNot(r.Raises!) is { Length: > 0 } full) { s.Busy = 0; s.Why = full; break; } if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = "Waiting for workers"; break; }
                     if (s.Work <= 0)
                     {
                         if (!raises && s.Has[(int)r.Makes] + r.Many > d.Holds) { s.Busy = 0; s.Why = Ammo(r.Makes) ? BeltTakes(s) ? "Waiting for a belt" : "Waiting for workers" : "Waiting for a truck"; break; } /* v0.1.1 (A2): ammunition goes by belt or by hand */ var short_ = 0; for (var g = 1; g < WarState.Goods; g++) if (r.Cost[(Good)g] > s.Has[g] - s.Going[g]) short_ |= 1 << g;
@@ -134,7 +134,7 @@ public sealed partial class BattleSim
                 case Purpose.ElectricMine: DigByPower(s, d); break;
                 case Purpose.ElectricFurnace: SmeltByPower(s, d, _d.Works.ElectricFurnace, Good.IronOre, Good.None, Good.Iron); break;
                 case Purpose.AdvancedFurnace: if (_d.Works.AdvancedFurnace is { } af) SmeltByPower(s, d, af, Good.Iron, Good.Coal, Good.Steel); else { s.Busy = 0; s.Why = ""; } break; // v0.1.1 (A5)
-                case Purpose.Depot: s.Why = OreRoom(s) < 0 ? "Ore fills this supply depot" : ""; break;
+                case Purpose.Depot: s.Why = OreRoom(s) < 0 ? "Full of ore" : ""; break;
                 case Purpose.Gun when s.Tube >= 0: // v0.1.1 (A2, the owner): the gun is loaded from the stack of shells beside it, which a man of its crew carries there (PlanRuns)
                 {
                     var t = _tubes[s.Tube]; var one = t.Mortar ? _d.Supply.BombsPerShell : 1; if (t.Rounds + one > (t.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds)) { s.Why = ""; break; }
@@ -162,7 +162,7 @@ public sealed partial class BattleSim
     /// In a yard, what it dug goes onto the belt in front of it (StepYards); else trucks take it. Without power: nothing (the power step says why).</summary>
     private void DigByPower(Structure s, BattleData.BuildingData d)
     {
-        var w = _w!; var patch = s.Patch >= 0 ? w.Planet.Patches[s.Patch] : null; if (patch is not { Left: > 0 }) { s.Busy = 0; s.Why = patch is null ? "There is no ore here" : "The ore is gone"; return; }
+        var w = _w!; var patch = s.Patch >= 0 ? w.Planet.Patches[s.Patch] : null; if (patch is not { Left: > 0 }) { s.Busy = 0; s.Why = patch is null ? "No ore here" : "The ore is gone"; return; }
         var g = (int)DugAt(s); var power = PowerShare(s); if (power <= 0.001f) { s.Busy = 0; if (!PowerWords(s.Why)) s.Why = ""; return; }
         if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = "Waiting for a truck or a belt"; return; } if (!PowerWords(s.Why)) s.Why = "";
         var rich = Math.Clamp(patch.Left / MathF.Max(1, _d.Supply.DigRich), 0.25f, MathF.Max(0.25f, _d.Supply.DigMost)); s.Busy = power; s.Work += d.Rate / 60 * power * rich * Raised("mines.rate");

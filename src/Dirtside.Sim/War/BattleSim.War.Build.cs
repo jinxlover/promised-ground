@@ -108,15 +108,15 @@ public sealed partial class BattleSim
         // Build 4 yards: an electric mine or furnace goes on a yard's grid (snapped, facing N, E, S or W) and only its own footprint must be free: the grid keeps things apart, cell to cell.
         var yard = Snap(o, d, out var at); if (yard is { Length: > 0 }) return No(yard); var grid = yard == ""; float px = grid ? at.X : o.X, pz = grid ? at.Z : o.Z, pyaw = grid ? at.Yaw : Faces(o);
         var box = grid ? new Block(d.Name, px, pz, pyaw, MathF.Max(0.25f, d.HalfWide - 1.5f), MathF.Max(0.25f, d.HalfDeep - 1.5f), d.Height) : Box(d, o.X, o.Z, Faces(o));
-        if (!_g.Fits(box, d.Does == Purpose.Pump ? _d.Builders.Steep * 2 : _d.Builders.Steep, out var why2, wet: d.Does == Purpose.Pump)) return No(why2, BlockerNear(d, px, pz)); if (d.Does == Purpose.Pump && !Shore(d, px, pz)) return No("An offshore pump must stand at the water's edge"); // Build 4: on the shore of a lake or river
-        if (!grid && YardBlocked(d, o.X, o.Z, Faces(o))) return No("Something of the yard stands there"); // a free building in a yard: not on its belts and arms
+        if (!_g.Fits(box, d.Does == Purpose.Pump ? _d.Builders.Steep * 2 : _d.Builders.Steep, out var why2, wet: d.Does == Purpose.Pump)) return No(why2, BlockerNear(d, px, pz)); if (d.Does == Purpose.Pump && !Shore(d, px, pz)) return No("Needs the water's edge"); // Build 4: on the shore of a lake or river
+        if (!grid && YardBlocked(d, o.X, o.Z, Faces(o))) return No("Something is in the way"); // a free building in a yard: not on its belts and arms
         foreach (var s in _w.Buildings)
         {
             if (s.Ruin) continue; var k = KindOf(s); if (Lined(k)) continue; if (grid && at.Yard >= 0 && InYard(s, at.Yard)) { if (d.Gap > 0 && s.Kind == o.What && (s.X - px) * (s.X - px) + (s.Z - pz) * (s.Z - pz) < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them", s.Number); continue; } if (SteamKind(d.Does) && SteamKind(k.Does)) { if (SteamOverlaps(d, o.X, o.Z, Faces(o), s)) return No("Too near to another building", s.Number); continue; } /* Build 4 power: steam pieces may stand side by side to join */ var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No("Too near to another building", s.Number);
             if (d.Gap > 0 && s.Kind == o.What && d2 < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them", s.Number);
         }
         if (d.Does == Purpose.Gun) { var mortar = d.Mortar > 0; var used = 0; foreach (var t in _tubes) if (t.Mortar == mortar && !(t.Missing && Empty(t.First, t.Count))) used++; if (used >= _tubes.Length / 2) return No($"Most {(mortar ? "mortars" : "howitzers")}: {used} of {_tubes.Length / 2}"); }
-        var patch = -1; if (d.Does is Purpose.Mine or Purpose.ElectricMine) { patch = PatchAt(px, pz, d.Whose == Side.Humans ? 0 : d.Reach); if (patch < 0) return No("There is no ore here"); } return new BuildGuess(true, "", patch, d.Seconds, pay); // v0.1.1 (item 12, the owner): our mine stands on its ore (its middle inside the field's ring), never beside it; the Hive's digs keep their reach
+        var patch = -1; if (d.Does is Purpose.Mine or Purpose.ElectricMine) { patch = PatchAt(px, pz, d.Whose == Side.Humans ? 0 : d.Reach); if (patch < 0) return No("No ore here"); } return new BuildGuess(true, "", patch, d.Seconds, pay); // v0.1.1 (item 12, the owner): our mine stands on its ore (its middle inside the field's ring), never beside it; the Hive's digs keep their reach
     }
 
     /// <summary>Build 5 (join W3): the nearest standing building whose room overlaps d put at x, z, or -1 (the ground's refusal doesn't say whose it is; ghosts outline it).</summary>
@@ -136,7 +136,7 @@ public sealed partial class BattleSim
         if (o.What > 0 && Find(o.What - 1) is { Side: Side.Humans, Ruin: false } on && on != s) { s.RallyOn = on.Number; s.RallyX = on.X; s.RallyZ = on.Z; }
     }
 
-    private const string RallyGone = "Meeting point lost: the building is gone";
+    private const string RallyGone = "Meeting point lost";
 
     /// <summary>A new squad (or gun truck, or Engineers) made at from goes to its meeting point. Our standing bunker: soldiers are told to go in (Move, What 2: the bunkers track takes them in;
     /// the rest take cover round it). Our unfinished building: Engineers build it. Any other building of ours: cover round it, rally.around beyond its walls. The ground: as before.
@@ -144,7 +144,7 @@ public sealed partial class BattleSim
     private void Muster(Squad q, Structure from)
     {
         var on = from.RallyOn >= 0 ? Find(from.RallyOn) : null;
-        if (from.RallyOn >= 0 && (on is null || on.Ruin || on.Side != Side.Humans)) { Tell(NewsKind.Bad, on is null ? RallyGone : $"Meeting point lost: the {KindOf(on).Shown.ToLowerInvariant()} is gone", from.RallyX, from.RallyZ); from.RallyOn = -1; on = null; }
+        if (from.RallyOn >= 0 && (on is null || on.Ruin || on.Side != Side.Humans)) { Tell(NewsKind.Bad, on is null ? RallyGone : $"Meeting point lost: {KindOf(on).Shown.ToLowerInvariant()} gone", from.RallyX, from.RallyZ); from.RallyOn = -1; on = null; }
         if (on is null) { Send(q, Order.Reinforce, from.RallyX, from.RallyZ); return; }
         var d = KindOf(on);
         if (on.Stands && d.Does == Purpose.Bunker && q.Trade == Trade.Soldiers) { GiveSquad(q, new Told(OrderKind.Move, q.I, on.X, on.Z, What: 2)); return; }
@@ -210,7 +210,7 @@ public sealed partial class BattleSim
     /// <summary>Item 12 (the owner): how many teams' worth some teams of Engineers on one building build. One team 100%, each more adds builders.teamAdds (50%), up to builders.teamsMost (4: 250%).
     /// Part teams (men lost) count by their share. A Plough's work comes on top of this (StepBuilding).</summary>
     /// <summary>Why an outline stands still: no Engineers at all; or (Build 5) one the player placed that no team has within its reach and nobody is on.</summary>
-    private string WhyWaits(Structure s, bool any) => s.Waiting && s.Short != Good.None ? (s.ShortAll != 0 ? WaitingWords(s.ShortAll) : WaitingWords(1 << (int)s.Short)) /* Build 5 (item 9): the hover says what is short */ : !any && !PloughsLeft() ? "No Engineers left: the ship makes more" : s.Asked && s.Teams == 0 && !TeamReaches(s) ? NoneInReach : "Waiting for Engineers";
+    private string WhyWaits(Structure s, bool any) => s.Waiting && s.Short != Good.None ? (s.ShortAll != 0 ? WaitingWords(s.ShortAll) : WaitingWords(1 << (int)s.Short)) /* Build 5 (item 9): the hover says what is short */ : !any && !PloughsLeft() ? "No Engineers left" : s.Asked && s.Teams == 0 && !TeamReaches(s) ? NoneInReach : "Waiting for Engineers";
 
     internal float Gain(float teams) { var bd = _d.Builders; return teams <= 1 ? MathF.Max(0, teams) : 1 + (MathF.Min(teams, MathF.Max(1, bd.TeamsMost)) - 1) * bd.TeamAdds; }
 
@@ -226,7 +226,7 @@ public sealed partial class BattleSim
     /// Ploughed: a Plough works it. Front: where bugs our squads see now stand (for Engineers at the front).</summary>
     [Save.Made("scratch, filled before each use")] private int[]? _crowd, _near, _newest; [Save.Made("scratch, filled before each use")] private bool[]? _ploughed;
     [Save.Made("scratch, filled before each use")] private Vector2[]? _front; [Save.Made("scratch, filled before each use")] private int _frontN;
-    private const string TooMany = "Engineers: more squads on that building won't help. One went to other work";
+    private const string TooMany = "Enough Engineers on it: one went to other work";
 
     /// <summary>Teams of Engineers that nobody holds take their next job in one order (Build 5, C7): an outline in reach (the one put first, else the nearest; a line by its free stretches),
     /// a far outline the player placed, mending in reach, then a hurt vehicle in reach (<see cref="ChooseVehicle"/>). Reach: war.json builders.reach of the team's anchor (items 3, 34).
@@ -531,7 +531,7 @@ public sealed partial class BattleSim
         if (m.Made == Made.Truck && TrucksFull(out var full)) return full; /* works: the 80 trucks */ if (m.Made is Made.Squad or Made.Engineers) { var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return _mostSquads ??= $"Most squads: {Infantry} of {Infantry}"; }
         if (m.Made == Made.Worker && HandsAlive() >= WorkerSlots) return MostWorkers;
         if (CrewWhy(m.Made) is { Length: > 0 } crew) return crew; // Build 5: crews from idle workers (BattleSim.War.Crews.cs)
-        if (m.Made == Made.Officer && !OfficerWanted()) return "Every squad has an officer already"; if (m.Made == Made.Plough && PloughWhyNot() is { Length: > 0 } plough) return plough; // BattleSim.War.Plough.cs // hands: refused before the price is taken
+        if (m.Made == Made.Officer && !OfficerWanted()) return "Every squad has an officer"; if (m.Made == Made.Plough && PloughWhyNot() is { Length: > 0 } plough) return plough; // BattleSim.War.Plough.cs // hands: refused before the price is taken
         var side = m.At == "hive" ? Side.Bugs : Side.Humans; for (var g = 1; g < WarState.Goods; g++) if (m.Cost[(Good)g] > Stored(side, (Good)g)) return NotEnough[g]; return "";
     }
 
