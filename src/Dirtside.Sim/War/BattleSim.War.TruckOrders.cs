@@ -59,7 +59,7 @@ public sealed partial class BattleSim : ITruckHands
         {
             case OrderKind.Reverse:
             {
-                var at = v >= 0 ? v : RiddenBy(o); if (at < 0) return true; ref var d = ref _drive[at - FirstTruck]; var edge = _g.Half - 6; d.Ordered = true; d.RevX = Math.Clamp(o.X, -edge, edge); d.RevZ = Math.Clamp(o.Z, -edge, edge); d.HasGoal = false;
+                var at = v >= 0 ? v : RiddenBy(o); if (at < 0) return true; ref var d = ref _drive[at - FirstTruck]; var edge = _g.Half - 6; d.Ordered = true; d.RevX = Math.Clamp(o.X, -edge, edge); d.RevZ = Math.Clamp(o.Z, -edge, edge); if (!o.Then) d.HasGoal = false; // queued: it backs there when that move's turn comes
                 _reversing = true; try { Give(o with { Kind = OrderKind.Move, X = d.RevX, Z = d.RevZ, What = 0 }); } finally { _reversing = false; } return true;
             }
             case OrderKind.Face when v >= 0:
@@ -84,9 +84,9 @@ public sealed partial class BattleSim : ITruckHands
         if (v >= 0)
         {
             ref var d = ref _drive[v - FirstTruck]; if (d.Id != _b[v].Id) DriveFresh(v - FirstTruck, _b[v].Id);
-            if (moves || o.Kind is OrderKind.Stop or OrderKind.Hold)
+            if ((moves || o.Kind is OrderKind.Stop or OrderKind.Hold) && !o.Then) // a queued order (Shift) changes nothing until its turn
             {
-                d.HasGoal = false; d.Cant = d.CantSaid = false; d.Unload = false; if (!_reversing) d.Ordered = false; if (o.Kind != OrderKind.Back || !o.Then) d.HasFace = false; if (d.Says == DriveSaysCant) d.Says = 0;
+                d.HasGoal = false; d.Cant = d.CantSaid = false; d.Unload = false; if (!_reversing) d.Ordered = false; d.HasFace = false; if (d.Says == DriveSaysCant) d.Says = 0;
                 d.BackLeft = o.Kind == OrderKind.Back ? DK(_b[v].Kind).FallBack : 0; if (moves) d.PaceAt = _tick;
             }
         }

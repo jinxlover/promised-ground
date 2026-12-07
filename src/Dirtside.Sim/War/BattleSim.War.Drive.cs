@@ -288,7 +288,7 @@ public sealed partial class BattleSim
         if (d.WayN == 0) { if (left > 14 || !_g.Open(b.X, b.Z, x, z)) { DriveStep(i, ref b, k, 0, d.Steer, false); return false; } cx = x; cz = z; jump = false; } // no way yet: it waits for one
         else Carrot(t, ref d, b, k, out cx, out cz, out jump);
         // Which way round: backing (Reverse told, a short move behind, the first stretch of Fall back) or forwards.
-        var back = d.Gear < 0; if (d.BackLeft > 0) { d.BackLeft -= MathF.Abs(d.V) * Dt; if (d.BackLeft <= 0 && !d.Ordered) d.Gear = 1; }
+        var back = d.Gear < 0; if (d.BackLeft > 0) { d.BackLeft -= MathF.Abs(d.V) * Dt; if (d.BackLeft <= 0 && !(d.Ordered && (d.RevX - d.GoalX) * (d.RevX - d.GoalX) + (d.RevZ - d.GoalZ) * (d.RevZ - d.GoalZ) < 9)) d.Gear = 1; }
         var travel = back ? b.Yaw + MathF.PI : b.Yaw; var alpha = Angle(travel, MathF.Atan2(cx - b.X, cz - b.Z));
         float want, steer; var top = back ? k.ReverseMost : DriveTop(i, b); if (d.PaceCap > 0) top = MathF.Min(top, d.PaceCap);
         var toCarrot = MathF.Sqrt(Near2(b, cx, cz));
@@ -325,9 +325,9 @@ public sealed partial class BattleSim
     private void NewGoal(ref DriveState d, in Body b, BattleData.DriveKind k, float x, float z)
     {
         var face = d.HasFace; var faceYaw = d.FaceYaw; var ordered = d.Ordered && (d.RevX - x) * (d.RevX - x) + (d.RevZ - z) * (d.RevZ - z) < 9; var backLeft = d.BackLeft;
-        DriveForget(ref d); d.HasGoal = true; d.GoalX = x; d.GoalZ = z; d.Plan = 1; d.HasFace = face; d.FaceYaw = faceYaw; d.Ordered = ordered; d.BackLeft = backLeft; d.WayBest = -1; d.ToWay = float.MaxValue;
+        var told = d.Ordered; DriveForget(ref d); d.HasGoal = true; d.GoalX = x; d.GoalZ = z; d.Plan = 1; d.HasFace = face; d.FaceYaw = faceYaw; d.Ordered = told; d.BackLeft = backLeft; d.WayBest = -1; d.ToWay = float.MaxValue;
         float dx = x - b.X, dz = z - b.Z, far = MathF.Sqrt(dx * dx + dz * dz); var behind = MathF.Abs(Angle(b.Yaw, MathF.Atan2(dx, dz))) > 2.1f;
-        d.Gear = (sbyte)(ordered || backLeft > 0 || behind && far < k.ReverseNear ? -1 : 1); if (!ordered) d.RevX = d.RevZ = 0;
+        d.Gear = (sbyte)(ordered || backLeft > 0 || behind && far < k.ReverseNear ? -1 : 1); // a Reverse told for this spot (kept for a queued one), Fall back, or a short move behind
     }
 
     /// <summary>The point it steers at: on its way, lookAhead (more at speed) from where it is; a crossing of a trench is steered at straight (Jump).</summary>
@@ -415,7 +415,8 @@ public sealed partial class BattleSim
         if (d.Turn == 0) { d.Turn = 2; d.TurnLeft = 3; d.Turns++; }
         var side = MathF.Sign(err); d.TurnLeft -= MathF.Abs(d.V) * Dt; var blocked = b.Held > 0.6f;
         if (d.TurnLeft <= 0 || blocked) { d.Turn = (byte)(d.Turn == 2 ? 1 : 2); d.TurnLeft = 3; d.Turns++; b.Held = 0; }
-        DriveStep(i, ref b, k, d.Turn == 2 ? 1.5f : -1.5f, d.Turn == 2 ? side * k.SteerMost : -side * k.SteerMost, false); return false;
+        var go = d.Turn == 2 ? 1.5f : -1.5f; if (ManAhead(i, b, k, d.Turn == 2 ? 1 : -1, 2)) go = 0; // never shuffles into one of our men
+        DriveStep(i, ref b, k, go, d.Turn == 2 ? side * k.SteerMost : -side * k.SteerMost, false); return false;
     }
 
     /// <summary>One thread: a vehicle that stands turns to face x, z (its work, its target, its tailgate to the men who board), unless it nearly does already (within <paramref name="slack"/> rad).</summary>
@@ -559,7 +560,7 @@ public sealed partial class BattleSim
                 if (e is not null)
                 {
                     if (!k.Wheels && MathF.Abs(d.YawRate) > 0.25f && MathF.Abs(d.V) < 0.5f) e.Wear(b.X, b.Z, k.Long * 0.5f, k.Churn, fades: true); // a pivot churns a ring
-                    else if (soft > 0.3f) { e.Rut(d.RutLX, d.RutLZ, lx, lz, k.RutWidth * 0.5f, fades: true); e.Rut(d.RutRX, d.RutRZ, rx, rz, k.RutWidth * 0.5f, fades: true); }
+                    else if (soft > 0.3f) { if (!Trenched(d.RutLX, d.RutLZ, lx, lz)) e.Rut(d.RutLX, d.RutLZ, lx, lz, k.RutWidth * 0.5f, fades: true); if (!Trenched(d.RutRX, d.RutRZ, rx, rz)) e.Rut(d.RutRX, d.RutRZ, rx, rz, k.RutWidth * 0.5f, fades: true); } // never across a trench: it dips through harmlessly (board q57)
                     else { e.Wear((d.RutLX + lx) * 0.5, (d.RutLZ + lz) * 0.5, k.RutWidth, k.RutPress, fades: true); e.Wear((d.RutRX + rx) * 0.5, (d.RutRZ + rz) * 0.5, k.RutWidth, k.RutPress, fades: true); }
                 }
                 if (b.VX * b.VX + b.VZ * b.VZ > 4) w.Ways.Wear(b.X, b.Z, 4); // wheels make roads (as before)
@@ -567,6 +568,9 @@ public sealed partial class BattleSim
             }
         }
     }
+
+    /// <summary>A rut stroke from a to b would cross a trench (its ends, its middle).</summary>
+    private bool Trenched(float ax, float az, float bx, float bz) => _g.Dug(ax, az) || _g.Dug(bx, bz) || _g.Dug((ax + bx) * 0.5f, (az + bz) * 0.5f);
 
     /// <summary>Where its back wheels (or track ends) are: left x, z, right x, z.</summary>
     private static (float, float, float, float) Wheels4(in Body b, BattleData.DriveKind k)

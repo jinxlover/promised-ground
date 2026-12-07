@@ -175,7 +175,7 @@ public sealed partial class Commands
 
     private void PointOrder(PlayContext c, OrderKind kind, Vector2 to, bool then)
     {
-        if (kind == OrderKind.Reverse) { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && Driven(_g[i])) Give(c, new Order(OrderKind.Reverse, k, to.X, to.Y)); _sent = to; _sentAt = _now; _sentWar = false; Say("Reverse"); return; } // v0.1.2 (drive W3): vehicles back there
+        if (kind == OrderKind.Reverse) { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && Driven(_g[i])) Give(c, new Order(OrderKind.Reverse, k, to.X, to.Y, Then: then)); _sent = to; _sentAt = _now; _sentWar = false; Say("Reverse"); return; } // v0.1.2 (drive W3): vehicles back there
         if (kind == OrderKind.Face) { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && !Guns(_g[i])) Give(c, new Order(OrderKind.Face, k, to.X, to.Y, Then: then)); c.Deeds.Did("order face"); return; } // v0.1.2: the Face button, then a click
         if (kind is OrderKind.Fetch or OrderKind.Unload) { CrateClick(c, kind, to); return; } // v0.1.2 (crates W2, CommandsCrates.cs)
         var bug = kind == OrderKind.Attack ? BugAt(c, _press) : -1; if (bug >= 0) to = BodyAt(c, bug) ?? to; Go(c, kind, to, bug, then);
