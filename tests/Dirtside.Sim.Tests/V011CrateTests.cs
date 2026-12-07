@@ -65,7 +65,7 @@ public class V011CrateTests
         using var s = NewWar(); var (q, crate, depot) = RunnerSetup(s); var h = Haul(s); var b = Bodies(s); var w = War(s);
         Assert.True(Until(s, () => h.Runs[q.I].Stage == 2, 20 * 120), "the runner never picked up his load"); var man = h.Runs[q.I].Man; var spent = w.Out[1, (int)Good.Cartridges];
         b[man].Act = Act.Dead; b[man].Hp = 0; for (var i = 0; i < 5; i++) s.Step();
-        Assert.False(h.Runs[q.I].Stage != 0 && h.Runs[q.I].Man == man, "the dead runner's trip goes on"); Assert.True(w.Out[1, (int)Good.Cartridges] > spent, "a dead runner's load was not counted spent");
+        Assert.False(h.Runs[q.I].Stage != 0 && h.Runs[q.I].Man == man, "the dead runner's trip goes on"); _ = spent; Assert.Contains(w.Buildings, x => !x.Ruin && s.Data.Buildings[x.Kind].Does == Purpose.Pile && x.Has[(int)Good.Cartridges] > 0); // v0.1.2 (crates W2, the owner): his load falls as a pile
         Assert.False(b[man].Load != 0, "the dead runner still holds his load");
         for (var i = q.First; i < q.First + q.Count; i++) { b[i].Act = Act.Dead; b[i].Hp = 0; } for (var i = 0; i < 100; i++) s.Step();
         foreach (var g in new[] { Good.Cartridges, Good.Shells, Good.Rockets }) { Assert.Equal(0, crate.Coming[(int)g]); Assert.Equal(0, depot.Going[(int)g]); }

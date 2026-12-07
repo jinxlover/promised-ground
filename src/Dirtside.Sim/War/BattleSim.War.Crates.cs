@@ -127,12 +127,18 @@ public sealed partial class BattleSim
     private void TakesOrder(in Told o)
     {
         var mask = (byte)(o.What & 7);
+        if ((uint)o.Group < (uint)Infantry && _squads[o.Group].Band == o.Group) { for (var m = 0; m < Infantry; m++) if (_squads[m].Band == o.Group && m != o.Group) TakesOrder(o with { Group = m }); } // a band: every member's crate
         if ((uint)o.Group < (uint)Infantry) { var k = LiftOfSquad(o.Group); if (k < 0) return; ref var l = ref _lifts[k]; l.Takes = mask; if (l.Crate >= 0 && Find(l.Crate) is { Ruin: false } c) { c.Takes = mask; c.Version++; } return; }
         if (Find(o.Group) is not { Side: Side.Humans, Ruin: false } s || s.Kind != CrateKind) return; s.Takes = mask; s.Version++;
     }
 
     /// <summary>Unload: Group a squad whose team carries a crate: they set it down at X, Z (on a supply depot: it is emptied into the depot first). False: not a carrying squad.</summary>
     private bool UnloadOrder(in Told o)
+    {
+        if ((uint)o.Group < (uint)Infantry && _squads[o.Group].Band == o.Group) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == o.Group) UnloadOne(o with { Group = k }); return _squads[o.Group].Trade == Trade.Soldiers; } // a band: each member's team
+        return UnloadOne(o);
+    }
+    private bool UnloadOne(in Told o)
     {
         if ((uint)o.Group >= (uint)Infantry || _squads[o.Group].Trade != Trade.Soldiers) return false; var k = LiftOfSquad(o.Group); if (k < 0 || !float.IsFinite(o.X + o.Z)) return true; // refused: not carrying
         ref var l = ref _lifts[k]; if (l.Stage == LiftToStore || l.Stage == LiftLowering) return true; var edge = _g.Half - 8; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); l.Into = -1;
@@ -398,4 +404,6 @@ public sealed partial class BattleSim
 
     /// <summary>For the window: the squad's team carries a crate now (Unload is lit).</summary>
     private bool CarriesCrate(int squad) => _w is not null && LiftOfSquad(squad) is >= 0 and var k && _lifts[k].Stage >= LiftLifting;
+    /// <summary>For the window: some squad of the band carries a crate.</summary>
+    private bool BandCarriesCrate(int head) { if (_w is null) return false; for (var k = 0; k < Infantry; k++) if (_squads[k].Band == head && CarriesCrate(k)) return true; return false; }
 }
