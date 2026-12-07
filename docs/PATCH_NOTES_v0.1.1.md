@@ -266,6 +266,7 @@ Still owed in v0.1.1:
 - Right after a vehicle is made, for half a second, T on its squad takes a crewman on foot.
 - The AI commander places no ammo crates.
 - Bugs don't dig trenches yet.
+- The advanced furnace and the ammo crate are plain stand-ins until they get models.
 - This build has passed its crash checks, but it hasn't been played through on screen yet.
 
 ## Saves
