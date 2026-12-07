@@ -82,13 +82,14 @@ public sealed class WarLabels : IPlayPart
         {
             t.Ink = Green; t.Doing = k.Does switch
             {
-                Purpose.Mine => Ore(b) is { } p ? $"Digs {war.NameOf(p.Good).ToLowerInvariant()}, {Count(p.Left)} left" : "Digs", Purpose.Farm => "Grows food", Purpose.Works => b.Recipe >= 0 && b.Recipe < s.Recipes.Count ? $"Makes {s.Recipes[b.Recipe].Shown.ToLowerInvariant()}" : "Stands still", Purpose.Depot => "Open", Purpose.Gun => b.CrewFull > 0 ? $"Crew {b.Crew} of {b.CrewFull}" : "", _ => "",
+                Purpose.Mine => Ore(b) is { } p ? $"Digs {war.NameOf(p.Good).ToLowerInvariant()}, {Count(p.Left)} left" : "Digs", Purpose.Farm => "Grows food", Purpose.Works => b.Recipe >= 0 && b.Recipe < s.Recipes.Count ? $"Makes {s.Recipes[b.Recipe].Shown.ToLowerInvariant()}" : "Stands still", Purpose.Gun => b.CrewFull > 0 ? $"Crew {b.Crew} of {b.CrewFull}" : "", _ => "",
             }; if (b.Recipe < 0 && k.Does == Purpose.Works) t.Ink = Amber;
         }
         if (k.Does is Purpose.Mine or Purpose.Farm or Purpose.Works && b.CrewFull > 0 && b.Crew < b.CrewFull) t.Doing += $"  ({b.Crew} of {b.CrewFull} workers)";
         var n = war.CopyStore(b.Number, _store);
+        if (k.Does == Purpose.Depot && b.Why == "") { var has = 0; for (var i = 0; i < n; i++) has += _store[i].Has; if (has == 0) { t.Doing = "Empty"; t.Ink = Red; } } // v0.1.1b (note 21): no "Open"
         if (k.Does == Purpose.Crate) { int has = 0, most = 0; for (var i = 0; i < n; i++) { has += _store[i].Has; most += _store[i].Most; } t.Fill = most > 0 ? Math.Clamp(has / (float)most, 0, 1) : 0; if (has == 0 && b.Why == "") { t.Doing = "Empty"; t.Ink = Red; } } // v0.1.1 (A2): its fill bar, red words when empty
-        for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Has == 0 && g.Coming == 0 && k.Does is not (Purpose.Depot or Purpose.Works or Purpose.Crate)) continue; if (k.Does == Purpose.Headquarters && g.Has == 0) continue; t.Store += $"{(t.Store == "" ? "" : "   ")}{war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 ? $" +{g.Coming}" : "")}"; }
+        for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var holder = k.Does is Purpose.Depot or Purpose.Crate; if (g.Has == 0 && (holder || g.Coming == 0 && k.Does is not Purpose.Works)) continue; if (k.Does == Purpose.Headquarters && g.Has == 0) continue; t.Store += $"{(t.Store == "" ? "" : "   ")}{war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 && !holder ? $" +{g.Coming}" : "")}"; } // v0.1.1b (note 21): a supply depot or crate lists only what it holds, no "+N" on the way
     }
 
     /// <summary>

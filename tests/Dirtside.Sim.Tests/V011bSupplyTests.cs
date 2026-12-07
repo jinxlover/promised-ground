@@ -16,8 +16,6 @@ public class V011bSupplyTests(ITestOutputHelper log)
         var kinds = s.BuildingKinds; var ls = new LineNow[64]; var n = s.CopyLines(ls); string N(int k) { var b = w.Buildings.FirstOrDefault(x => x.Number == k); return b is null ? "?" : kinds[b.Kind].Name; }
         log.WriteLine($"-- {second} s: " + string.Join("; ", w.Buildings.Where(b => b.Side == Side.Humans && b.Stands && kinds[b.Kind].Name != "trench_line").Select(b => $"{kinds[b.Kind].Name}[{string.Join(",", Enumerable.Range(1, WarState.Goods - 1).Where(g => b.Has[g] > 0).Select(g => $"{(Good)g}={b.Has[g]}"))}] '{b.Why}'")));
         for (var k = 0; k < n; k++) log.WriteLine($"   {N(ls[k].From)} -> {N(ls[k].To)}: {ls[k].State} {ls[k].Trucks} '{ls[k].Why}'{(ls[k].Men ? " on foot" : "")}");
-        var haul = Field<object>(s, "_haul"); var hands = (Array)haul.GetType().GetField("Hands")!.GetValue(haul)!; var b = Field<Body[]>(s, "_b"); var first = (int)typeof(BattleSim).GetProperty("FirstWorker", Any)!.GetValue(s)!; var task = (Array)typeof(BattleSim).GetField("_task", Any)!.GetValue(s)!;
-        for (var u = 0; u < hands.Length; u++) { var c = hands.GetValue(u)!; var st = (byte)c.GetType().GetField("Stage")!.GetValue(c)!; if (st == 0) continue; var x = b[first + u]; var tk = task.GetValue(first + u)!; log.WriteLine($"   hand {u}: stage {st} at {x.X:0},{x.Z:0} act {x.Act} load {x.Load} duty {tk.GetType().GetField("Duty")!.GetValue(tk)} to {tk.GetType().GetField("X")!.GetValue(tk):0},{tk.GetType().GetField("Z")!.GetValue(tk):0} way {tk.GetType().GetField("Way")!.GetValue(tk)}"); }
     }
 
     /// <summary>The starter kit on its own makes ammunition and it reaches the supply depot within the first game minutes; trucks never carry coal, ore or food into the supply depot

@@ -27,6 +27,7 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 **The starter kit**
 - Every war, the tutorial too, lands with six buildings already standing near the ship: a farm, a mine on coal, a mine on iron, a hand furnace, a supply depot and an ammunition works.
 - They stand on their own fields, placed by the planet's number like the ship. 20 more workers land to crew them, so the usual workers stay idle: you can make Engineers and a Rifle squad at once. They start working at once.
+- The supply depot stands beside the ammunition works. The works lands with 40 iron and 40 coal and the hand furnace with 10 coal, so ammunition reaches the supply depot in the first minutes.
 - The New war page no longer has "A small base is unpacked already": the kit is always there.
 
 **Bug colonies**
@@ -98,9 +99,11 @@ Everything that changed since v0.1. The main menu now says **v0.1.1**.
 
 **From the works to the supply depot**
 - Trucks no longer carry ammunition. They still carry ore, food, iron, coal, steel, works goods and finished guns.
+- Trucks feed the works first: a furnace's iron goes to the works that wants it before anything goes to the ship. Ore, coal and food go to the works or the ship, never into a supply depot (before, trucks filled the starter supply depot with coal and the ammunition works waited for iron).
 - Where belts and an inserter take from the ammunition works, belts carry it. Where none do, idle workers carry it by hand to the emptiest supply depot. Rockets reach the repair depots the same way.
 - Workers fill crews first. With every worker busy, the works says "Waiting for workers" until you make more. With an inserter taking from it: "Waiting for a belt".
-- The Supply panel lists these walks ("Ammo works to supply depot: on its way, 2 carrying"). On the map, a walk where a carrier was killed shows red for a while.
+- The Supply panel is short: trucks and workers, One more truck, what is First, goods running low, and only the routes that are held up or cut ("Mine to the ship: every truck is busy"). On the map, a walk where a carrier was killed shows red for a while.
+- The supply depot's panel names each line ("Ammunition 0 / 200", "Shells 0 / 200"). Its label lists only what it holds, or "Empty".
 
 **Guns stack their own shells**
 - A man of a gun pit's crew walks to the nearest supply depot, ammo crate or the ship, brings 4 shells and stacks them by the gun, up to 10. The gun fires from that stack.
