@@ -16,7 +16,7 @@ public sealed partial class BattleData
     /// <param name="Gap">Metres to the next building of the same kind (mines: 25). 0: none.</param>
     /// <param name="Room">Men it takes inside (bunker, hospital). Ports: where they stand inside a bunker, in its own metres (+Z its front).</param>
     public sealed record BuildingData(string Name, string Shown, string Side, Purpose Does, string Means, float HalfWide, float HalfDeep, float Height, float Health, float Armour, float Seconds, int Crew, int Holds, float Reach, float Rate,
-        int Iron, int Copper, int Coal, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0, int Room = 0, PortData[]? Ports = null, int GoodsRoom = 0, float Influence = 0, string[]? BuiltBy = null, int Steel = 0, int Beds = 0, int Pop = 0) // v0.1.2 (C0; economy W1): Beds: what a home adds to the population cap; Pop: population a gun pit's crew takes
+        int Iron, int Copper, int Coal, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0, int Room = 0, PortData[]? Ports = null, int GoodsRoom = 0, float Influence = 0, string[]? BuiltBy = null, int Steel = 0, int Beds = 0, int Pop = 0, string? Improves = null) // v0.1.2 (C0; economy W1): Beds: what a home adds to the population cap; Pop: population a gun pit's crew takes. ui-build W4: Improves: the kind this one is built over in place (Improve)
     { public Cost Cost => new(Iron, Copper, Coal, Food, Howitzer, Mortar, Steel: Steel); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
 
     /// <param name="Raises">Not goods but a vehicle with its crew: "gun_truck". Then Makes is none.</param>
@@ -60,7 +60,8 @@ public sealed partial class BattleData
     public sealed record BuilderData(float Near, float Busy, float Mend, int MendIron, float TakenDown, float Steep, float DigAfter, float BankSeconds, float BankHeight, float BankRadius, float DeadLie,
         float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300, float DugStrike = 0.6f, float DugBlast = 0.15f,
         float TeamAdds = 0.5f, int TeamsMost = 4, float UnderFire = 0.5f, float FrontBonus = 150, float PloughPenalty = 300, float HandDig = 0.5f, int HandsPerLine = 8,
-        float Reach = 150, float StretchLeast = 6, int TeamsPerStretch = 1, int HelpersMost = 2, int HandsPerGang = 4, float ManGap = 2, float DigSide = 1.6f);
+        float Reach = 150, float StretchLeast = 6, int TeamsPerStretch = 1, int HelpersMost = 2, int HandsPerGang = 4, float ManGap = 2, float DigSide = 1.6f,
+        int CopyMost = 200, int UndoMost = 20, int QueueMany = 5); // v0.1.2 (ui-build W4): pieces in one copy, placings Ctrl+Z can take back, what Shift+click on a make tile queues
     // Build 5 (V 6b, C7; builders W2): Reach: a team takes jobs by itself only within this of its anchor (its last Move or Hold spot); a line is cut into LineStep stretches, a leftover under
     // StretchLeast joins the one before; TeamsPerStretch teams each, HelpersMost more on the stretch with most left; workers in gangs of HandsPerGang; men ManGap apart, DigSide aside.
 

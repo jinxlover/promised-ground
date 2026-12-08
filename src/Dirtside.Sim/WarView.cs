@@ -89,7 +89,7 @@ public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int
 }
 
 /// <summary>One kind of building, for the build bar. Number: what an order calls it. Locked: "" or what must be researched first. The size is in <see cref="KindInfo"/>. Room: men it takes inside (bunkers, hospitals), 0 none.</summary>
-public readonly record struct BuildingInfo(int Number, string Name, string Shown, string Means, Side Side, Purpose Does, Cost Cost, float Seconds, int Crew, float Reach, float HalfWide, float HalfDeep, float Height, bool CanBuild, string Locked, int Room = 0, string[]? BuiltBy = null)
+public readonly record struct BuildingInfo(int Number, string Name, string Shown, string Means, Side Side, Purpose Does, Cost Cost, float Seconds, int Crew, float Reach, float HalfWide, float HalfDeep, float Height, bool CanBuild, string Locked, int Room = 0, string[]? BuiltBy = null, string Improves = "") // v0.1.2 (ui-build W4): Improves, the kind this one is built over in place (war.json "improves"; "": none)
 {
     /// <summary>Build 5 (item 4, select W1): who may build it: "engineers", "plough", "workers", "squad" (a rifle squad's own engineer). war.json "builtBy"; none given: Engineers only.
     /// v0.1.1 (A5): the Construction Vehicle ("plough") builds everything Engineers may build, as well as the lines it already digs.</summary>
@@ -148,7 +148,7 @@ public readonly record struct StoreNow(Good Good, int Has, int Coming, int Most)
 public readonly record struct StockNow(Good Good, int Has, float In, float Out, int Ready = 0, int Most = 0);
 
 /// <summary>Something waiting to be made. Part: 0..1 done (only the first goes on). Paid: the price has been taken.</summary>
-public readonly record struct QueueNow(int Make, float Part, bool Paid, string Why);
+public readonly record struct QueueNow(int Make, float Part, bool Paid, string Why, bool Repeat = false); // v0.1.2 (ui-build W4): Repeat: this make goes round again when made (the loop mark)
 
 /// <summary>A circle in which the Hive's link reaches every bug: its own, a psy tower's. Only those our side knows of.</summary>
 public readonly record struct LinkNow(int Building, float X, float Z, float Reach);

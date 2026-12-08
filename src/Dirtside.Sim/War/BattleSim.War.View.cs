@@ -15,7 +15,7 @@ public sealed partial class BattleSim : IWar
     private bool Unlocked(string[]? needs) { if (needs is null) return true; foreach (var n in needs) if (!Unlocked(n)) return false; return true; }
     private string LockOf(string[]? needs) { if (needs is null) return ""; foreach (var n in needs) if (!Unlocked(n)) return LockOf(n); return ""; }
 
-    public IReadOnlyList<BuildingInfo> BuildingKinds => _w is null ? [] : _d.Buildings.Select((b, i) => new BuildingInfo(i, b.Name, b.Shown, b.Means, b.Whose, b.Does, b.Cost, b.Seconds, b.Crew, b.Does == Purpose.Crate ? _d.Supply.CrateReach : b.Reach /* v0.1.1 (A2): a squad's crate is within supply.crateReach */, b.HalfWide, b.HalfDeep, b.Height, b.CanBuild, LockOf(b.Needs), b.Room, b.BuiltBy)).ToArray();
+    public IReadOnlyList<BuildingInfo> BuildingKinds => _w is null ? [] : _d.Buildings.Select((b, i) => new BuildingInfo(i, b.Name, b.Shown, b.Means, b.Whose, b.Does, b.Cost, b.Seconds, b.Crew, b.Does == Purpose.Crate ? _d.Supply.CrateReach : b.Reach /* v0.1.1 (A2): a squad's crate is within supply.crateReach */, b.HalfWide, b.HalfDeep, b.Height, b.CanBuild, LockOf(b.Needs), b.Room, b.BuiltBy, b.Improves ?? "")).ToArray();
     public IReadOnlyList<RecipeInfo> Recipes => _w is null ? [] : _d.Recipes.Select((r, i) => new RecipeInfo(i, r.Shown, r.At, r.Makes, r.Many, r.Seconds, r.Cost, LockOf(r.Needs)) { Name = r.Name, Crew = Math.Max(0, r.Pop) }).ToArray(); // v0.1.2 (economy W1): the population a vehicle raised here takes
     public IReadOnlyList<MakeInfo> Makes => _w is null ? [] : _d.Makes.Select((m, i) => new MakeInfo(i, m.Name, m.Shown, m.Means, m.At == "hive" ? Side.Bugs : Side.Humans, m.Made, m.Cost, m.Seconds, _w.Known.Contains(m.Name), WhyNot(i)) { Needs = m.Needs ?? [], Icon = m.Icon ?? "", Crew = Math.Max(0, m.Pop) }).ToArray(); // v0.1.2 (economy W1): Crew is the population it takes
 
@@ -64,7 +64,7 @@ public sealed partial class BattleSim : IWar
         if (_w is null || Find(building) is not { } s) return 0; if (KindOf(s).Does == Purpose.Fitting) return CopyKitQueue(s, into); /* a fitting hall: Make is the kit (BattleSim.War.Kit.cs) */ var n = 0; foreach (var m in s.Queue)
         {
             // build: two lines, research and the rest; the first of each goes on.
-            if (n == into.Length) break; var research = _d.Makes[m].Made == Made.Research; var head = n == Head(s, research); var paid = head && (research ? s.RPaid : s.Paid); into[n] = new QueueNow(m, head ? research ? s.RPart : s.Part : 0, paid, head && !paid ? WhyNot(m) : ""); n++;
+            if (n == into.Length) break; var research = _d.Makes[m].Made == Made.Research; var head = n == Head(s, research); var paid = head && (research ? s.RPaid : s.Paid); into[n] = new QueueNow(m, head ? research ? s.RPart : s.Part : 0, paid, head && !paid ? WhyNot(m) : "", s.Repeats.Contains(m)); /* v0.1.2 (ui-build W4): the loop mark */ n++;
         }
         return n;
     }

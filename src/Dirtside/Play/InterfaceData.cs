@@ -25,6 +25,8 @@ public sealed class InterfaceData
     public AppLook App { get; init; } = new(); public Dictionary<string, PaletteLook> Palettes { get; init; } = [];
     // v0.1.2 (cutaway W3): seeing inside buildings (Places/CutAway.cs).
     public CutawayLook Cutaway { get; init; } = new();
+    // v0.1.2 (ui-build W4): the top bar's low-stock pulse and the supply flow lines.
+    public LowStockLook LowStock { get; init; } = new(); public FlowLook Flow { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -128,5 +130,19 @@ public sealed class CardsLook
     public float RowIcon { get; init; } = 16; public float TopIcon { get; init; } = 17; public float[] Short { get; init; } = [0.95f, 0.18f, 0.12f, 1];
     /// <summary>v0.1.1b (tutorial-run note 28): how much brighter the top bar's icons are drawn than the sheet's (1: as drawn), and the light plate behind each (its alpha), so dark goods stand apart.</summary>
     public float TopBright { get; init; } = 1.6f; public float TopPlate { get; init; } = 0.16f;
+    /// <summary>v0.1.2 (ui-build W4): the card of what is in hand follows the pointer: Follow, points from the pointer to its corner (it flips to the other side at the window's edge);
+    /// FollowPicture: its picture, smaller than a hover card's so it covers less ground.</summary>
+    public float[] Follow { get; init; } = [22, 22]; public float FollowPicture { get; init; } = 128;
 }
 
+
+/// <summary>v0.1.2 (ui-build W4; B13 gap 52): a good on the top bar pulses amber while it falls and less than Minutes of it are left; Pulse: seconds of one beat. No sound (no alarms).</summary>
+public sealed class LowStockLook { public float Minutes { get; init; } = 5; public float Pulse { get; init; } = 1.2f; }
+
+/// <summary>v0.1.2 (ui-build W4; B13 gap 53): the supply flow while Supply is open: faint lines from each building to where its goods go (linear rgba), thicker for more carriers
+/// (Width, plus PerCarrier each, at most Widest), amber where they wait, red where cut.</summary>
+public sealed class FlowLook
+{
+    public float[] Moving { get; init; } = [0.85f, 0.82f, 0.7f, 0.35f]; public float[] Waiting { get; init; } = [0.95f, 0.7f, 0.2f, 0.7f]; public float[] Cut { get; init; } = [0.95f, 0.2f, 0.12f, 0.75f];
+    public float Width { get; init; } = 1.5f; public float PerCarrier { get; init; } = 0.4f; public float Widest { get; init; } = 5;
+}
