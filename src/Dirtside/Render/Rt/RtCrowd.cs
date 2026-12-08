@@ -234,6 +234,8 @@ public sealed unsafe class RtCrowd : IDisposable
     public int LastHeroes { get; private set; }
     public int LastHeroTriangles { get; private set; }
     public int LastDropped { get; private set; }
+    /// <summary>Last frame: processor time of <see cref="Emit"/> (ms), the waits for new posed meshes included.</summary>
+    public double LastMs { get; private set; }
     /// <summary>Posed meshes made so far, and their triangles (card memory is roughly 60 bytes a triangle).</summary>
     public int PoseMeshes { get; private set; }
     public long PoseTriangles { get; private set; }
@@ -303,8 +305,8 @@ public sealed unsafe class RtCrowd : IDisposable
     /// </summary>
     public void Emit(RayScene scene, CrowdPass.Body[] bodies, ushort[] keys, int count)
     {
-        LastProxies = LastRigid = LastHeroes = LastHeroTriangles = LastDropped = 0; _frame++;
-        count = Math.Min(count, Math.Min(keys.Length, bodies.Length)); if (count <= 0) return; Room(keys.Length);
+        LastProxies = LastRigid = LastHeroes = LastHeroTriangles = LastDropped = 0; LastMs = 0; _frame++;
+        count = Math.Min(count, Math.Min(keys.Length, bodies.Length)); if (count <= 0) return; Room(keys.Length); var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var eye = scene.Origin; var budget = Math.Clamp(scene.Budget.HeroTriangles, 0, MaxHeroTriangles); var candidates = 0;
         for (var i = 0; i < count; i++)
         {
@@ -364,7 +366,7 @@ public sealed unsafe class RtCrowd : IDisposable
                 LastHeroes = heroes; LastHeroTriangles = triangles;
             }
         }
-        _bodies = null; _bodyKeys = null; _slots = null; _colours = null;
+        _bodies = null; _bodyKeys = null; _slots = null; _colours = null; LastMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
     }
 
     private void Fill(int chunk)

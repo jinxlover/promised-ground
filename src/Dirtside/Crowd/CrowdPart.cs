@@ -238,13 +238,16 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>Bodies the camera saw in the last frame.</summary>
     public int InView => _pass.Drawn[0].Bodies;
+    /// <summary>RT: the crowd's ray meshes and last frame's counts (for the showcase's numbers; BuildAll makes every kind's posed meshes at once).</summary>
+    public Dirtside.Render.Rt.RtCrowd? RayCrowd => _pass.RayCrowd;
 
     public string? Summary
     {
         get
         {
             var d = _pass.Drawn; return FormattableString.Invariant($"{_used - _freeCount} bodies; tick {_tickMs / Math.Max(1, _ticks):F2} ms, frame: bodies {_fillMs / Math.Max(1, _frames):F2} ms, lists {_listMs / Math.Max(1, _frames):F2} ms; ")
-                + $"camera {d[0].Bodies} bodies {d[0].Triangles / 1000}k triangles, shadows {string.Join(" / ", d.Skip(1).Select(x => $"{x.Bodies} {x.Triangles / 1000}k"))}";
+                + $"camera {d[0].Bodies} bodies {d[0].Triangles / 1000}k triangles, shadows {string.Join(" / ", d.Skip(1).Select(x => $"{x.Bodies} {x.Triangles / 1000}k"))}"
+                + (_pass.RayCrowd is { } r ? FormattableString.Invariant($"; rays: {r.LastProxies} posed, {r.LastRigid} rigid, {r.LastHeroes} exact ({r.LastHeroTriangles / 1000}k triangles), {r.LastDropped} left out, {r.LastMs:F2} ms, {r.PoseMeshes} posed meshes kept") : ""); // RT
         }
     }
 
