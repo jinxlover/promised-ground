@@ -94,6 +94,7 @@ if (args.Contains("--showcase"))
 {
     try
     {
+        Dirtside.Live.ShowcaseRt.Install(); // RT: copy 'rt', its folder, the ray rungs of the governor, the crowd in the ray scene
         return Dirtside.Live.ShowcaseRun.Run(args);
     }
     catch (Exception e) when (e is ArgumentException or AssetException or FileNotFoundException or DirectoryNotFoundException)

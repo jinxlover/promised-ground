@@ -49,7 +49,9 @@ public static class ShowcaseRun
     public static float StartScale { get; set; } = 0.64f;
     public static int StartBugs { get; set; } = 1500;
 
-    public const string DefaultOut = "E:/Dirtside-data/out/showcase/plain/film.mp4";
+    public static string DefaultOut { get; set; } = "E:/Dirtside-data/out/showcase/plain/film.mp4"; // RT: a property, so the ray-traced copy sets its own folder (ShowcaseRt)
+    /// <summary>RT: the note after the crowd's count in the stats text; a copy with proxies, heroes and dropped bodies says how many.</summary>
+    public static Func<string>? CrowdNote { get; set; }
 
     public static ShowcaseOptions Parse(string[] args)
     {
@@ -405,7 +407,7 @@ public static class ShowcaseRun
             Line($"");
             Line($"card ms per pass (mean): {string.Join(", ", passes.Select(p => FormattableString.Invariant($"{p.Key} {p.Value / Math.Max(1, n):F2}")))}");
             Line($"governor: taken before frame 0: {(o.Taken == "" ? "nothing" : o.Taken)}; ladder left [{string.Join("; ", governor.Ladder.Select(s => s.Name))}]; steps during the film: {(governor.Log.Count == 0 ? "none" : string.Join(" | ", governor.Log.Select(l => l.What)))}; asked {governor.Held} time(s) during the film for a step that can only be taken before it; asked {governor.NoneLeft} time(s) during the film with no step left to take; {governor.Over} of {governor.FilmFrames} film frames over budget (card above {ShowcaseGovernor.CardHigh} ms or frame above {ShowcaseGovernor.FrameHigh} ms)");
-            Line($"crowd: {inView:F0} bodies in the picture on average, all drawn as they are (this copy has no proxies, heroes or dropped bodies); {clouds:F1} marched clouds alive on average; {died} died and {blasts} shells, grenades and bugs burst during the film ({blasts / Math.Max(0.1, simSeconds):F1} a second of battle)");
+            Line($"crowd: {inView:F0} bodies in the picture on average, all drawn as they are {CrowdNote?.Invoke() ?? "(this copy has no proxies, heroes or dropped bodies)"}; {clouds:F1} marched clouds alive on average; {died} died and {blasts} shells, grenades and bugs burst during the film ({blasts / Math.Max(0.1, simSeconds):F1} a second of battle)");
             foreach (var more in MoreStats?.Invoke() ?? []) t.Append(more).Append("\r\n");
             Line($"the run took {clock.Seconds:F0} s{(saved ? "; frames went raw to a hidden ffmpeg (libx264, crf 14)" : "")}");
             return t.ToString();
