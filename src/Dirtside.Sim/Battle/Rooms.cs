@@ -233,7 +233,7 @@ public sealed partial class BattleSim
         if (rn.HeartHit != 0) { var hit = Interlocked.Exchange(ref rn.HeartHit, 0) * 0.1f; HeartHurt(s, rn, hit); }
         if (!rn.Stirred) Pour(s, rn, p);
         if (!second) return;
-        Eggs(s, rn, p); if (!ourSide && rn.Breach != 0 && ours == 0) Seal(s, rn, p); if (ourSide && bugs != 0) Gnaw(s, rn, p);
+        Eggs(s, rn, p); if (!ourSide && rn.Breach != 0 && ours == 0) Seal(s, rn, p); if (ourSide && bugs != 0) Gnaw(s, rn, p); if (rn.Stirred && bugs != 0 && ours != 0) Resin(rn, p);
     }
 
     /// <summary>Our men in a room with eggs and young and no living bug: one breaks a clutch a second (shown, never said).</summary>
@@ -261,6 +261,16 @@ public sealed partial class BattleSim
         if (hurt <= 0) return; var w = World(s, 0, 0); rn.Gnawed++; var by = -1; for (var k = 0; k < rn.InN && by < 0; k++) if (_b[rn.In[k]].Side == Side.Bugs && _b[rn.In[k]].Able) by = rn.In[k]; HurtWall(s.Slot, hurt, w.X, w.Y, 2, by, 0);
     }
 
+    /// <summary>A Glue bug inside, woken, sprays a doorway between its room and a room of ours shut with resin (stacks.resinSeal seconds): our men can't pass it until it gives.</summary>
+    private void Resin(RoomsNow rn, RoomPlan p)
+    {
+        for (var k = 0; k < rn.InN; k++)
+        {
+            ref var b = ref _b[rn.In[k]]; if (b.Kind != CenserKind || !b.Able || b.Cool > 0 || b.Room is < 1 or > 32) continue; var room = b.Room - 1;
+            for (var r = 0; r < p.N; r++) { if ((rn.OursIn & 1u << r) == 0 || r == room) continue; var d = p.DoorOf(room, r); if (d < 0 || rn.Resin[d] > _tick) continue; rn.Resin[d] = _tick + (int)(St.ResinSeal * ISimView.TicksPerSecond); b.Act = Act.Fire; b.ActTime = 0; b.Cool = 4; break; }
+        }
+    }
+
     // ---- Residents of a woken colony pour out (one thread)
 
     /// <summary>Residents whose nest is awake leave while none of ours is inside: one every stacks.pourEach seconds at each way out (throats and breaches; small bugs also at the air holes).</summary>
@@ -281,12 +291,12 @@ public sealed partial class BattleSim
 
     // ---- Falling floors (once a second, one thread)
 
-    /// <summary>At stacks.collapseAt of its health a Warren's top floor falls in: its rooms are gone, bugs on it die, our men on it are hurt and dropped to the floor below.</summary>
+    /// <summary>At stacks.collapseAt of its health a Warren's top floor (one of our works: its gallery) falls in: its rooms are gone, bugs on it die, our men on it are hurt and dropped to the floor below.</summary>
     private void Collapses()
     {
         var w = _w!; for (var k = 0; k < w.Buildings.Count; k++)
         {
-            var s = w.Buildings[k]; var rn = _rooms[k]; if (rn is null || rn.Number != s.Number || rn.Collapsed || s.Ruin || s.Side != Side.Bugs) continue; var d = KindOf(s); if (s.Hp > d.Health * St.CollapseAt) continue; var p = PlanOf(rn); if (p is null || p.Floors < 2) continue;
+            var s = w.Buildings[k]; var rn = _rooms[k]; if (rn is null || rn.Number != s.Number || rn.Collapsed || s.Ruin) continue; var d = KindOf(s); if (s.Hp > d.Health * St.CollapseAt) continue; var p = PlanOf(rn); if (p is null || p.Floors < 2) continue;
             rn.Collapsed = true; rn.Fallen |= p.Top; s.Version++; _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, p.Height, default, p.Radius * 0.5f));
             for (var j = 0; j < rn.InN; j++)
             {
