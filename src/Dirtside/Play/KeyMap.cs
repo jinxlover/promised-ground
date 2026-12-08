@@ -80,7 +80,7 @@ public sealed class KeyMap
     public string? TakenBy(string key, bool direct) { foreach (var (d, k) in _now) if (k == key && d.StartsWith("direct.", StringComparison.Ordinal) == direct) return d; return null; }
     /// <summary>v0.1.2 (ui-build W4): the deed of the same list (direct control's, or the commander's and the camera's) that has this key besides <paramref name="deed"/>, leaving out
     /// a partner it shares the key with on purpose (<see cref="SharedByDesign"/>), or null.</summary>
-    public string? HeldBesides(string key, string deed) { var direct = IsDirect(deed); foreach (var (d, k) in _now) if (k == key && d != deed && IsDirect(d) == direct && !Shared(d, deed)) return d; return null; }
+    public string? HeldBesides(string key, string deed, string? skip = null) { var direct = IsDirect(deed); foreach (var (d, k) in _now) if (k == key && d != deed && d != skip && IsDirect(d) == direct && !Shared(d, deed)) return d; return null; }
     /// <summary>The two deeds share a key on purpose (E: Entrench with a squad chosen, Turn right with nothing chosen).</summary>
     public static bool Shared(string a, string b) { foreach (var (x, y) in SharedByDesign) if (x == a && y == b || x == b && y == a) return true; return false; }
     /// <summary>The partner a deed shares its key with on purpose, or null.</summary>

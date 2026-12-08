@@ -97,7 +97,7 @@ public static class KeysPage
         if (_listening is { } deed && key is not null)
         {
             if (Refused(map, deed, key) is { } why) _why = why; // the game's own keys, and for hiding anything but a function key: say why, keep listening
-            else { _why = null; if (map.HeldBesides(key, deed) is { } by) _clash = new KeyClash(deed, key, by, map[deed]); else Keep(host, map, deed, key, null, null); _listening = null; }
+            else { _why = null; if (map.HeldBesides(key, deed) is { } by) _clash = new KeyClash(deed, key, by, map[deed], map.HeldBesides(key, deed, by)); /* review: a key two deeds share on purpose (E) asks a new key for both */ else Keep(host, map, deed, key, null, null); _listening = null; }
         }
         if (_listening is not null && escape) { _listening = null; _why = null; }
         // v0.1.2 (ui-build W4, B5 item 5, board q21): headings in one style: the commander's keys, the camera's, direct control's.
@@ -120,20 +120,22 @@ public static class KeysPage
         }
     }
 
-    /// <summary>The clash box: "G is used by Artillery", then the other deed's new key (press one), Keep only once it has one, Back undoes both.</summary>
+    /// <summary>The clash box: "G is used by Artillery", then the other deed's new key (press one), Keep only once it has one, Back undoes both. A key two deeds share on purpose
+    /// (E) asks a new key for each of them, one after the other.</summary>
     private static void Clash(IUi ui, IKeysHost host, KeyMap map, KeyClash c)
     {
-        ui.Text($"{KeyMap.Shown(c.Key)} is used by {KeyMap.Says(c.Other)}", Ui.Glow, 15);
+        ui.Text(c.Second is { } two ? $"{KeyMap.Shown(c.Key)} is used by {KeyMap.Says(c.Other)} and {KeyMap.Says(two)}" : $"{KeyMap.Shown(c.Key)} is used by {KeyMap.Says(c.Other)}", Ui.Glow, 15);
         ui.Text(c.OtherKey is { } k ? $"{KeyMap.Says(c.Other)}: {KeyMap.Shown(k)}" : $"New key for {KeyMap.Says(c.Other)}", c.OtherKey is null ? Ui.Glow : Ui.Bone, 14);
+        if (c.Second is { } second && c.OtherKey is not null) ui.Text(c.SecondKey is { } k2 ? $"{KeyMap.Says(second)}: {KeyMap.Shown(k2)}" : $"New key for {KeyMap.Says(second)}", c.SecondKey is null ? Ui.Glow : Ui.Bone, 14);
         if (c.Why is not null) ui.Text(c.Why, Ui.Dim, 14);
-        if (c.CanKeep) { ui.Call("keys.keep"); if (ui.Button("Keep", 120)) { Keep(host, map, c.Deed, c.Key, c.Other, c.OtherKey); _clash = null; } ui.SameLine(); }
+        if (c.CanKeep) { ui.Call("keys.keep"); if (ui.Button("Keep", 120)) { Keep(host, map, c.Deed, c.Key, c.Other, c.OtherKey, c.Second, c.SecondKey); _clash = null; } ui.SameLine(); }
         ui.Call("keys.back"); if (ui.Button("Back", 120)) _clash = null;
     }
 
     /// <summary>A key given to a deed, and another to a second one (a swap), kept and put on the map at once.</summary>
-    private static void Keep(IKeysHost host, KeyMap map, string deed, string key, string? other, string? otherKey)
+    private static void Keep(IKeysHost host, KeyMap map, string deed, string key, string? other, string? otherKey, string? second = null, string? secondKey = null)
     {
-        var changed = new Dictionary<string, string>(host.Settings.Keys ?? []) { [deed] = key }; if (other is not null && otherKey is not null) changed[other] = otherKey;
+        var changed = new Dictionary<string, string>(host.Settings.Keys ?? []) { [deed] = key }; if (other is not null && otherKey is not null) changed[other] = otherKey; if (second is not null && secondKey is not null) changed[second] = secondKey;
         host.Remember(host.Settings with { Keys = changed }); map.Use(host.Settings.Wasd, changed);
     }
     private static void Use(IKeysHost host, bool wasd, bool asked = false) { host.Remember(host.Settings with { Wasd = wasd, KeysAsked = host.Settings.KeysAsked || asked }); host.Map?.Use(wasd, host.Settings.Keys ?? []); }
@@ -142,23 +144,29 @@ public static class KeysPage
 }
 
 /// <summary>v0.1.2 (ui-build W4; B5 item 5, board q21, the owner: "you MUST reassign that other action before carrying on"): a key taken from another deed. Deed wants Key, which Other
-/// has; Other needs a new key before this can be kept, so no deed is ever left without one. Was: Deed's key before (Other may take it: a swap).</summary>
-public sealed class KeyClash(string deed, string key, string other, string was)
+/// has; Other needs a new key before this can be kept, so no deed is ever left without one. Was: Deed's key before (Other may take it: a swap). Second: a deed that shares Key with
+/// Other on purpose (E: Entrench and Turn right); it needs a new key too, after Other's.</summary>
+public sealed class KeyClash(string deed, string key, string other, string was, string? second = null)
 {
-    public string Deed { get; } = deed; public string Key { get; } = key; public string Other { get; } = other; public string Was { get; } = was;
+    public string Deed { get; } = deed; public string Key { get; } = key; public string Other { get; } = other; public string Was { get; } = was; public string? Second { get; } = second;
     /// <summary>Other's new key, once one is offered that it may take; null until then.</summary>
     public string? OtherKey { get; private set; }
-    /// <summary>Why the last key offered for Other was refused, or null.</summary>
+    /// <summary>Second's new key (after Other's); null until then, or when there is no Second.</summary>
+    public string? SecondKey { get; private set; }
+    /// <summary>Why the last key offered was refused, or null.</summary>
     public string? Why { get; private set; }
-    /// <summary>Keep may be pressed: Other has its new key.</summary>
-    public bool CanKeep => OtherKey is not null;
+    /// <summary>Keep may be pressed: Other (and Second, if any) has its new key.</summary>
+    public bool CanKeep => OtherKey is not null && (Second is null || SecondKey is not null);
 
-    /// <summary>A key pressed for Other: refused if it is the key being taken, a key the game keeps, one Other can't take, or one a third deed has (Deed's old key is free: Deed gives it up).</summary>
+    /// <summary>A key pressed for Other, then for Second: refused if it is the key being taken, a key the game keeps, one that deed can't take, or one a third deed has (Deed's old
+    /// key is free unless a partner of Deed's shares it: Deed gives it up).</summary>
     public void Offer(KeyMap map, string key)
     {
+        if (CanKeep) return; var who = OtherKey is null ? Other : Second!;
         if (key == Key) { Why = $"{KeyMap.Shown(key)} goes to {KeyMap.Says(Deed)}."; return; }
-        if (KeysPage.Refused(map, Other, key) is { } no) { Why = no; return; }
-        if (key != Was && map.HeldBesides(key, Other) is { } third && third != Deed) { Why = $"{KeyMap.Shown(key)} is used by {KeyMap.Says(third)}."; return; }
-        Why = null; OtherKey = key;
+        if (KeysPage.Refused(map, who, key) is { } no) { Why = no; return; }
+        if (map.HeldBesides(key, who, key == Was ? Deed : null) is { } third && !(who == Second && third == Other)) { Why = $"{KeyMap.Shown(key)} is used by {KeyMap.Says(third)}."; return; }
+        if (who == Second && key == OtherKey && !KeyMap.Shared(Other, Second)) { Why = $"{KeyMap.Shown(key)} goes to {KeyMap.Says(Other)}."; return; }
+        Why = null; if (who == Other) OtherKey = key; else SecondKey = key;
     }
 }

@@ -87,6 +87,9 @@ public class V012BuildUiTests
         c.Offer(map, "A"); Assert.False(c.CanKeep); c.Offer(map, "G"); Assert.False(c.CanKeep); Assert.Contains("Artillery", c.Why!); c.Offer(map, "Escape"); Assert.False(c.CanKeep);
         c.Offer(map, "M"); Assert.True(c.CanKeep); Assert.Equal("M", c.OtherKey);
         Assert.Equal("camera.right", KeyMap.SharedWith("entrench")); Assert.Null(map.HeldBesides("E", "entrench")); // E: shared on purpose, no clash
+        // review: E is held by two deeds on purpose; a third taking it must give both a new key before Keep (and not the same one unless they share on purpose)
+        var two = new KeyClash("move", "E", "entrench", map["move"], map.HeldBesides("E", "move", "entrench")); Assert.Equal("camera.right", two.Second);
+        two.Offer(map, "M"); Assert.False(two.CanKeep); two.Offer(map, "G"); Assert.False(two.CanKeep); Assert.Contains("Artillery", two.Why!); two.Offer(map, "M"); Assert.True(two.CanKeep, two.Why); Assert.Equal(("M", "M"), (two.OtherKey, two.SecondKey));
         var host = new Host(map); var ui = new Paper();
         void Frame(string? click = null, string typed = "") { ui.Drawn.Clear(); ui.Click = click; KeysPage.Draw(ui, host, [], typed); } // letters come typed
         Frame(); Assert.Contains("Commander", ui.Drawn); Assert.Contains("Camera", ui.Drawn); Assert.Contains("Direct control", ui.Drawn); Assert.Contains("Also Turn right", ui.Drawn);

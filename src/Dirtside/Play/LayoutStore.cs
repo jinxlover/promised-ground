@@ -18,7 +18,7 @@ public static class LayoutStore
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals };
     private static string? _folder; private static List<Layout>? _all;
     /// <summary>Where they are kept: the player's settings folder (tests set another).</summary>
-    public static string Folder { get => _folder ?? Path.Combine(SettingsState.Usual, "layouts"); set { _folder = value; _all = null; } }
+    public static string Folder { get => _folder ?? Path.Combine(SettingsState.Usual, "layouts"); set { _folder = value; _all = null; Made.Clear(); } }
     public const int MostName = 32;
 
     /// <summary>Every saved layout, by name (read again only after a change).</summary>
@@ -45,8 +45,14 @@ public static class LayoutStore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GameLog.Say(Area.Files, $"WRONG: the layout could not be saved: {e.Message}"); return false; }
     }
 
-    /// <summary>A layout's pieces for this war's kinds (kinds it doesn't have are left out).</summary>
+    private static readonly Dictionary<Layout, (IReadOnlyList<BuildingInfo> Kinds, CopyTool.Piece[] Pieces)> Made = [];
+    /// <summary>A layout's pieces for this war's kinds (kinds it doesn't have are left out); kept, and made again only when the list of kinds is a new one (review: the menu draws
+    /// them every frame).</summary>
     public static CopyTool.Piece[] Pieces(Layout l, IReadOnlyList<BuildingInfo> kinds)
+    {
+        if (Made.TryGetValue(l, out var had) && ReferenceEquals(had.Kinds, kinds)) return had.Pieces; if (Made.Count > 64) Made.Clear(); var made = MakePieces(l, kinds); Made[l] = (kinds, made); return made;
+    }
+    private static CopyTool.Piece[] MakePieces(Layout l, IReadOnlyList<BuildingInfo> kinds)
     {
         var list = new List<CopyTool.Piece>(l.Parts.Length);
         foreach (var p in l.Parts) { var k = -1; for (var i = 0; i < kinds.Count; i++) if (kinds[i].Name == p.Kind) { k = i; break; } if (k >= 0 && float.IsFinite(p.X + p.Z + p.Yaw + p.Long)) list.Add(new CopyTool.Piece(k, p.X, p.Z, p.Yaw, MathF.Max(0, p.Long))); }
