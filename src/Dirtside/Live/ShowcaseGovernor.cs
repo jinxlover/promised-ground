@@ -85,8 +85,9 @@ public sealed class ShowcaseGovernor
     /// <summary>After the picture was made again: old readings say nothing about the new one.</summary>
     public void Forget() { _filled = 0; _since = 0; }
 
-    /// <summary>This copy's ladder: render scale 0.77, 0.70, 0.64, then fewer bugs. <paramref name="first"/>: steps another copy puts before these.</summary>
-    public static ShowcaseGovernor For(ShowcaseBudget b, IEnumerable<GovernorStep>? first = null)
+    /// <summary>This copy's ladder: render scale 0.77, 0.70, 0.64, then fewer bugs. <paramref name="first"/>: steps another copy puts before these.
+    /// <paramref name="fewerBugs"/>: false when that step was taken already (it is taken once).</summary>
+    public static ShowcaseGovernor For(ShowcaseBudget b, IEnumerable<GovernorStep>? first = null, bool fewerBugs = true)
     {
         float scale = b.Scale; int bugs = b.Bugs; var steps = new List<GovernorStep>(first ?? []);
         var above = scale;
@@ -95,7 +96,7 @@ public sealed class ShowcaseGovernor
             if (to >= above - 0.005f) continue; var back = above;
             steps.Add(new GovernorStep(FormattableString.Invariant($"render scale {to:0.00}"), false, true, () => b.Scale = to, () => b.Scale = back)); above = to;
         }
-        var fewer = Math.Max(200, bugs * 3 / 5); if (fewer < bugs) steps.Add(new GovernorStep($"bugs {bugs} to {fewer}", false, false, () => b.Bugs = fewer, () => b.Bugs = bugs));
+        var fewer = Math.Max(200, bugs * 3 / 5); if (fewerBugs && fewer < bugs) steps.Add(new GovernorStep($"bugs {bugs} to {fewer}", false, false, () => b.Bugs = fewer, () => b.Bugs = bugs));
         return new ShowcaseGovernor(steps);
     }
 }

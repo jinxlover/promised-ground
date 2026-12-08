@@ -12,7 +12,9 @@ using Dirtside.Sim.Battle;
 namespace Dirtside.Live;
 
 /// <summary>What <c>--showcase</c> was asked for.</summary>
-public sealed record ShowcaseOptions(string Out, ulong Seed, int Bugs, int Men, int Fps, bool KeepFrames, bool Bench, bool Stills, float Seconds, float Scale, string Quality, int W, int H, double MaxMinutes);
+/// <param name="Taken">Governor steps taken by an earlier making of this same run (see <see cref="ShowcaseRun"/>), in its own words; "" for none.</param>
+/// <param name="Spent">Seconds this run had already taken when this process was started.</param>
+public sealed record ShowcaseOptions(string Out, ulong Seed, int Bugs, int Men, int Fps, bool KeepFrames, bool Bench, bool Stills, float Seconds, float Scale, string Quality, int W, int H, double MaxMinutes, string Taken = "", double Spent = 0);
 
 /// <summary>
 /// --showcase: the battle film. A real battle (the rules' own <see cref="BattleSim"/>, every part of the live picture, as <see cref="LiveRun"/> puts them together) with
@@ -72,6 +74,8 @@ public static class ShowcaseRun
                 case "--width": o = o with { W = (int)Number(320, 3840) & ~1 }; break;
                 case "--height": o = o with { H = (int)Number(180, 2160) & ~1 }; break;
                 case "--max-minutes": o = o with { MaxMinutes = Number(0.5f, 20) }; break;
+                case "--taken": o = o with { Taken = v }; break; // the run's own: what the governor took before it started this process
+                case "--spent": o = o with { Spent = Number(0, 1200) }; break;
                 default: throw new ArgumentException($"Unknown option {flag}.\n{Usage}");
             }
         }
@@ -84,23 +88,41 @@ public static class ShowcaseRun
 
     public static int Run(string[] args)
     {
-        var o = Parse(args); var quality = Quality.Parse(o.Quality); var clock = Stopwatch.StartNew();
-        var budget = new ShowcaseBudget { Scale = o.Scale, Bugs = o.Bugs }; var governor = ShowcaseGovernor.For(budget, MoreSteps?.Invoke(budget));
+        var o = Parse(args); var quality = Quality.Parse(o.Quality); var began = Stopwatch.GetTimestamp() - (long)(o.Spent * Stopwatch.Frequency); var clock = new RunClock(began);
+        var budget = new ShowcaseBudget { Scale = o.Scale, Bugs = o.Bugs }; var governor = ShowcaseGovernor.For(budget, MoreSteps?.Invoke(budget), !o.Taken.Contains("bugs ", StringComparison.Ordinal));
         Say($"Showcase ({Copy}): {(o.Bench ? "bench" : o.Stills ? "stills" : "film")}, {o.W}x{o.H} at {o.Fps} a second, seed {o.Seed}, {o.Bugs} bugs, {o.Men} men, render scale {o.Scale:0.00}. Governor's ladder: {string.Join("; ", governor.Ladder.Select(s => s.Name))}");
-        var gpu = GpuContext.CreateHeadless(); var code = 0;
+        var gpu = GpuContext.CreateHeadless(); int? code = null;
         try
         {
             Say($"Card: {gpu.DeviceName}; validation {(gpu.ValidationEnabled ? "on" : "off")}");
-            for (var made = 1; ; made++)
-            {
-                using var w = new World(gpu, o, quality, budget); w.PreRoll();
-                if (w.Size(governor)) { Say($"Made again ({made}): {governor.Now}"); governor.Forget(); continue; }
-                code = w.Film(governor, clock); break;
-            }
+            using var w = new World(gpu, o, quality, budget); w.PreRoll();
+            if (!w.Size(governor)) code = w.Film(governor, clock);
         }
         finally { gpu.Dispose(); }
         if (gpu.ValidationErrorCount > 0) { Console.Error.WriteLine($"{gpu.ValidationErrorCount} Vulkan validation error(s)."); return 1; }
-        return code;
+        return code ?? Again(args, o, budget, governor, clock);
+    }
+
+    /// <summary>Seconds since the run began, counted through every process it started.</summary>
+    public sealed class RunClock(long began) { public double Seconds => Stopwatch.GetElapsedTime(began).TotalSeconds; public double Minutes => Seconds / 60; }
+
+    /// <summary>
+    /// The governor took a step that needs the picture made again (render scale, fewer bugs). It is made again in a fresh, hidden process of this same program rather than
+    /// in this one: a second picture on a card this process has already used starts from memory that is not clean. This process waits, passes on what the other says,
+    /// and ends with its answer. Still one run: the clock and the cutoff carry over.
+    /// </summary>
+    private static int Again(string[] args, ShowcaseOptions o, ShowcaseBudget budget, ShowcaseGovernor governor, RunClock clock)
+    {
+        var taken = string.Join(" | ", new[] { o.Taken }.Concat(governor.Log.Select(l => l.What)).Where(t => t != ""));
+        Say($"Making the picture again for: {governor.Now} ({clock.Seconds:F0} s into the run)");
+        var info = new ProcessStartInfo(Environment.ProcessPath ?? throw new InvalidOperationException("This program can't find itself to start again.")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
+        for (var i = 0; i < args.Length; i++) { if (args[i] is "--scale" or "--bugs" or "--taken" or "--spent") { i++; continue; } info.ArgumentList.Add(args[i]); }
+        foreach (var a in (string[])["--scale", budget.Scale.ToString("0.00", CultureInfo.InvariantCulture), "--bugs", budget.Bugs.ToString(CultureInfo.InvariantCulture), "--taken", taken, "--spent", clock.Seconds.ToString("0.0", CultureInfo.InvariantCulture)]) info.ArgumentList.Add(a);
+        using var p = Process.Start(info) ?? throw new InvalidOperationException("The program did not start again.");
+        p.OutputDataReceived += (_, e) => { if (e.Data is not null) Console.WriteLine(e.Data); }; p.ErrorDataReceived += (_, e) => { if (e.Data is not null) Console.Error.WriteLine(e.Data); }; p.BeginOutputReadLine(); p.BeginErrorReadLine(); p.StandardInput.Close();
+        var left = Math.Max(30, (o.MaxMinutes + 1.5) * 60 - clock.Seconds);
+        if (!p.WaitForExit(TimeSpan.FromSeconds(left))) { try { p.Kill(true); } catch (InvalidOperationException) { } Say($"CUT OFF: the second making did not end in time"); return 1; }
+        p.WaitForExit(); return p.ExitCode;
     }
 
     private struct Spot { public double X, Z; public int Id; public float Aim; public bool Set; public Vector2 Eased; }
@@ -112,14 +134,15 @@ public static class ShowcaseRun
         private readonly ShowcaseOptions _o; private readonly ShowcaseBudget _budget; private readonly GpuContext _gpu; private readonly BattleSim _sim; private readonly Earth _earth; private readonly FrameRenderer _renderer; private readonly MeshPass _meshes;
         private readonly OrbitCamera _camera; private readonly LiveContext _c; private readonly GroundDressing _dressing; private readonly List<ILivePart> _parts = []; private readonly int _rw, _rh; private readonly float _scale; private readonly int _bugs;
         private readonly Spot[] _spots = new Spot[Enum.GetValues<Anchor>().Length]; private readonly GroupInfo[] _groups = new GroupInfo[2048]; private int _cue; private readonly Stopwatch _watch = new();
-        private long _told; private Task? _ahead; private double _next = -1, _simT, _previous, _zero; private int _index; private double _waitedForRules;
+        private long _told, _blasts; private Task? _ahead; private double _next = -1, _simT, _previous, _zero; private int _index; private double _waitedForRules;
 
         public World(GpuContext gpu, ShowcaseOptions o, Quality quality, ShowcaseBudget budget)
         {
             _o = o; _budget = budget; _gpu = gpu; _scale = budget.Scale; _bugs = budget.Bugs; var land = new Earth(new Land(o.Seed));
             _sim = new BattleSim(new BattleSetup(o.Seed, _bugs, o.Men, BattleField.Country(land, o.Seed, o.Men)) { Gathered = true, SpareBugs = 600, SpareMen = 60 }); _earth = _sim.Earth;
-            // Before the first step: the guns never wait or run dry, nobody runs out of cartridges, nobody breaks.
-            foreach (var k in (ReadOnlySpan<CheatKind>)[CheatKind.ArtilleryNow, CheatKind.EndlessAmmo, CheatKind.NoPanic]) _sim.Do(new Cheat(k, 1));
+            // Before the first step: nobody breaks and runs. (The plan also had the guns never waiting and cartridges without end: the first stills showed fifteen bursts a
+            // second, the battle hidden in smoke and the card at 35 ms. The battle is fought with what it has.)
+            _sim.Do(new Cheat(CheatKind.NoPanic, 1));
             _rw = Math.Max(16, (int)(o.W * _scale) & ~1); _rh = Math.Max(16, (int)(o.H * _scale) & ~1);
             try
             {
@@ -149,7 +172,7 @@ public static class ShowcaseRun
         private void Reach(double t)
         {
             var need = Need(t); Quiet();
-            while (_told < need) { if (_sim.Tick == _told) _sim.Step(); _ahead = null; _told++; _c.TickTime = (_told - 1) * Tick; foreach (var p in _parts) p.OnTick(_c); }
+            while (_told < need) { if (_sim.Tick == _told) _sim.Step(); _ahead = null; _told++; _c.TickTime = (_told - 1) * Tick; foreach (ref readonly var h in _sim.Happenings) if (h.Kind == HappeningKind.Blast) _blasts++; foreach (var p in _parts) p.OnTick(_c); }
             _c.Blend = (float)Math.Clamp((t - _c.TickTime) / Tick, 0, 1);
         }
 
@@ -178,10 +201,15 @@ public static class ShowcaseRun
                 switch (q.Kind)
                 {
                     case FilmCueKind.Burst: _sim.Do(new Cheat(CheatKind.Burst, X: x, Z: z, Size: q.Size)); break;
-                    case FilmCueKind.Put: _sim.Do(new Cheat(CheatKind.Put, q.What, q.Many, x, z)); break;
+                    case FilmCueKind.Put: Say($"  cue {q.At:F1} s: {_sim.Do(new Cheat(CheatKind.Put, q.What, q.Many, x, z))} at {x:F0}, {z:F0}"); break;
+                    case FilmCueKind.Switch: Say($"  cue {q.At:F1} s: {(CheatKind)q.What} {_sim.Do(new Cheat((CheatKind)q.What, q.Many))}"); break;
                     case FilmCueKind.Fire:
                         var n = _sim.CopyGroups(_groups);
-                        for (var i = 0; i < n; i++) if (_groups[i] is { Side: Side.Humans, Kind: GroupKind.Howitzers or GroupKind.Mortars } g) _sim.Give(new Order(OrderKind.Fire, g.Number, x, z - q.Size, x, z + q.Size, (int)FireSize.Full));
+                        for (var i = 0; i < n; i++) if (_groups[i] is { Side: Side.Humans, Kind: GroupKind.Howitzers or GroupKind.Mortars } g)
+                        {
+                            var order = new Order(OrderKind.Fire, g.Number, x, z - q.Size, x, z + q.Size, (int)FireSize.Full); var guess = _sim.Guess(order); _sim.Give(order);
+                            Say($"  cue {q.At:F1} s: {g.Kind} told to fire at {x:F0}, {z:F0}: {(guess.Can ? FormattableString.Invariant($"{guess.Shells} shells, the first in {guess.Seconds:F1} s") : guess.Why)}");
+                        }
                         break;
                 }
             }
@@ -307,18 +335,18 @@ public static class ShowcaseRun
 
         // ---- The film
 
-        public int Film(ShowcaseGovernor governor, Stopwatch clock)
+        public int Film(ShowcaseGovernor governor, RunClock clock)
         {
             var o = _o; var all = ShowcaseShots.Frames(o.Fps); var frames = o.Seconds > 0 ? Math.Min(all, Math.Max(1, (int)MathF.Round(o.Seconds * o.Fps))) : all;
             var folder = Path.GetDirectoryName(Path.GetFullPath(o.Out))!; var stem = Path.Combine(folder, Path.GetFileNameWithoutExtension(o.Out)); Directory.CreateDirectory(folder);
             var stills = Path.Combine(folder, "stills"); if (o.Stills) Directory.CreateDirectory(stills); var save = !o.Bench && !o.Stills;
             var pixels = new byte[o.W * o.H * 4]; var stamp = new FpsStamp(o.W, o.H); using var film = save ? new Encoder(o) : null;
             var wall = new double[frames]; var card = new double[frames]; var of = new int[frames]; var passes = new Dictionary<string, double>(); double inView = 0, clouds = 0; var deaths0 = Dead();
-            var shot = -1; var cutOff = ""; var done = 0; var sim0 = _simT;
+            var shot = -1; var cutOff = ""; var done = 0; var sim0 = _simT; var blasts0 = _blasts;
             for (var f = 0; f < frames; f++)
             {
                 var film_t = f / (double)o.Fps; var (now, local) = ShowcaseShots.Where(film_t); var speed = ShowcaseShots.Speed(film_t);
-                if (now != shot) { Quiet(); Due(film_t); Cut(now, local); shot = now; Say($"  {film_t,5:F1} s  shot {now + 1} '{ShowcaseShots.Table[now].Name}'  ({clock.Elapsed.TotalSeconds:F0} s into the run)"); }
+                if (now != shot) { Quiet(); Due(film_t); Cut(now, local); shot = now; Say($"  {film_t,5:F1} s  shot {now + 1} '{ShowcaseShots.Table[now].Name}'  ({clock.Seconds:F0} s into the run)"); }
                 var m = Timed(speed, () => { Due(film_t); Place(now, local); });
                 wall[f] = m.Frame; card[f] = m.Card; of[f] = now; stamp.Frame(m.Frame); governor.Feed(m.Card, m.Frame, m.Wait, false); AfterFrame?.Invoke(_c, f);
                 foreach (var (name, ms) in _renderer.LastTimings) passes[name] = passes.GetValueOrDefault(name) + ms;
@@ -331,11 +359,11 @@ public static class ShowcaseRun
                     if (still) { var file = Path.Combine(stills, FormattableString.Invariant($"still_{now + 1}_{ShowcaseShots.Table[now].Name.Replace(' ', '_').Replace(":", "")}.png")); PngWriter.Save(file, o.W, o.H, pixels); Say($"  wrote {file}"); }
                 }
                 // The run stops itself, cleanly, before anything has to kill it (lore: the 40 GB shot run).
-                if (clock.Elapsed.TotalMinutes > o.MaxMinutes) { cutOff = FormattableString.Invariant($"CUT OFF at frame {done} of {frames}: the run passed {o.MaxMinutes:0.#} minutes"); break; }
+                if (clock.Minutes > o.MaxMinutes) { cutOff = FormattableString.Invariant($"CUT OFF at frame {done} of {frames}: the run passed {o.MaxMinutes:0.#} minutes"); break; }
                 if ((f & 63) == 0 && Environment.WorkingSet > 12L << 30) { cutOff = FormattableString.Invariant($"CUT OFF at frame {done} of {frames}: the run held more than 12 GB of memory"); break; }
             }
             Quiet(); var encoded = film?.Finish() ?? "";
-            var text = Stats(o, governor, wall.AsSpan(0, done), card.AsSpan(0, done), of.AsSpan(0, done), passes, inView / Math.Max(1, done), clouds / Math.Max(1, done), Dead() - deaths0, _simT - sim0, frames, cutOff, encoded, save, clock);
+            var text = Stats(o, governor, wall.AsSpan(0, done), card.AsSpan(0, done), of.AsSpan(0, done), passes, inView / Math.Max(1, done), clouds / Math.Max(1, done), Dead() - deaths0, _blasts - blasts0, _simT - sim0, frames, cutOff, encoded, save, clock);
             Console.WriteLine(text);
             var stats = o.Bench ? Path.Combine(folder, "bench.txt") : o.Stills ? Path.Combine(stills, "stills.txt") : stem + ".txt"; File.WriteAllText(stats, text); Say($"Wrote {stats}");
             if (save && cutOff == "" && encoded == "") Say($"Wrote {Path.GetFullPath(o.Out)}");
@@ -345,7 +373,7 @@ public static class ShowcaseRun
 
         private int Dead() { var n = 0; foreach (ref readonly var v in _sim.Bodies) if (v.Act == Act.Dead) n++; return n; }
 
-        private string Stats(ShowcaseOptions o, ShowcaseGovernor governor, ReadOnlySpan<double> wall, ReadOnlySpan<double> card, ReadOnlySpan<int> of, Dictionary<string, double> passes, double inView, double clouds, int died, double simSeconds, int asked, string cutOff, string encoded, bool saved, Stopwatch clock)
+        private string Stats(ShowcaseOptions o, ShowcaseGovernor governor, ReadOnlySpan<double> wall, ReadOnlySpan<double> card, ReadOnlySpan<int> of, Dictionary<string, double> passes, double inView, double clouds, int died, long blasts, double simSeconds, int asked, string cutOff, string encoded, bool saved, RunClock clock)
         {
             var t = new StringBuilder(); var inv = CultureInfo.InvariantCulture; void Line(FormattableString s) => t.Append(s.ToString(inv)).Append("\r\n"); var n = wall.Length; var budget = 1000.0 / o.Fps;
             static double Mean(ReadOnlySpan<double> v) { if (v.Length == 0) return 0; var s = 0.0; foreach (var x in v) s += x; return s / v.Length; }
@@ -370,10 +398,10 @@ public static class ShowcaseRun
             }
             Line($"");
             Line($"card ms per pass (mean): {string.Join(", ", passes.Select(p => FormattableString.Invariant($"{p.Key} {p.Value / Math.Max(1, n):F2}")))}");
-            Line($"governor: ladder [{string.Join("; ", governor.Ladder.Select(s => s.Name))}]; now: {governor.Now}; steps: {(governor.Log.Count == 0 ? "none" : string.Join(" | ", governor.Log.Select(l => l.What)))}; asked {governor.Held} time(s) during the film for a step that can only be taken before it");
-            Line($"crowd: {inView:F0} bodies in the picture on average, all drawn as they are (this copy has no proxies, heroes or dropped bodies); {clouds:F1} marched clouds alive on average; {died} died during the film");
+            Line($"governor: taken before frame 0: {(o.Taken == "" ? "nothing" : o.Taken)}; ladder left [{string.Join("; ", governor.Ladder.Select(s => s.Name))}]; steps during the film: {(governor.Log.Count == 0 ? "none" : string.Join(" | ", governor.Log.Select(l => l.What)))}; asked {governor.Held} time(s) during the film for a step that can only be taken before it");
+            Line($"crowd: {inView:F0} bodies in the picture on average, all drawn as they are (this copy has no proxies, heroes or dropped bodies); {clouds:F1} marched clouds alive on average; {died} died and {blasts} shells, grenades and bugs burst during the film ({blasts / Math.Max(0.1, simSeconds):F1} a second of battle)");
             foreach (var more in MoreStats?.Invoke() ?? []) t.Append(more).Append("\r\n");
-            Line($"the run took {clock.Elapsed.TotalSeconds:F0} s{(saved ? "; frames went raw to a hidden ffmpeg (libx264, crf 14)" : "")}");
+            Line($"the run took {clock.Seconds:F0} s{(saved ? "; frames went raw to a hidden ffmpeg (libx264, crf 14)" : "")}");
             return t.ToString();
         }
     }

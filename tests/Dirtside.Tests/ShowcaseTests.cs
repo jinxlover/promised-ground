@@ -76,17 +76,21 @@ public class ShowcaseTests
     [Fact]
     public void What_is_made_to_happen_is_in_order_and_the_zooms_have_their_shells()
     {
-        var c = ShowcaseShots.Cues; Assert.True(c.Length > 60); Assert.True(c.Count(q => q.At > 0 && q.Kind == FilmCueKind.Burst) >= 40, "shells all through the film");
+        var c = ShowcaseShots.Cues; Assert.True(c.Length > 30); Assert.True(c.Count(q => q.At > 0 && q.Kind == FilmCueKind.Burst) >= 20, "shells all through the film");
         for (var i = 1; i < c.Length; i++) Assert.True(c[i - 1].At <= c[i].At);
-        Assert.All(c, q => { Assert.InRange(q.At, -ShowcaseShots.PreRoll, ShowcaseShots.Seconds); if (q.Kind == FilmCueKind.Burst) Assert.InRange(q.Size, 5, 80); if (q.Kind == FilmCueKind.Put) { Assert.InRange(q.What, 0, 14); Assert.InRange(q.Many, 1, 60); } });
-        Assert.True(c.Count(q => q.At < 0 && q.Kind == FilmCueKind.Burst) >= 25); // the field is torn up before the first frame
+        Assert.All(c, q => { Assert.InRange(q.At, -ShowcaseShots.PreRoll, ShowcaseShots.Seconds); if (q.Kind == FilmCueKind.Burst) Assert.InRange(q.Size, 5, 30); if (q.Kind == FilmCueKind.Put) { Assert.InRange(q.What, 0, 14); Assert.InRange(q.Many, 1, 60); } });
+        Assert.True(c.Count(q => q.At < 0 && q.Kind == FilmCueKind.Burst) >= 10); // the field is torn up before the first frame
+        Assert.True(c.Count(q => q.Kind == FilmCueKind.Burst) <= 50, "not so many that smoke hides the battle (the first stills)");
         foreach (var i in (int[])[2, 6]) // a shell lands just before time slows
         {
             var s = ShowcaseShots.Table[i]; var from = ShowcaseShots.Start(i);
             Assert.Contains(c, q => q.Kind == FilmCueKind.Burst && q.On == s.On && q.At > from && q.At < from + s.SlowFrom + ShowcaseShots.Ramp);
         }
         Assert.Contains(c, q => q.Kind == FilmCueKind.Put && q.What == ShowcaseShots.FlameBugs && q.At > ShowcaseShots.Start(4) - 8 && q.At < ShowcaseShots.Start(4));
-        Assert.Equal(2, c.Count(q => q.Kind == FilmCueKind.Fire));
+        Assert.Equal(1, c.Count(q => q.Kind == FilmCueKind.Fire));
+        // A switch that is put on is put off again before the next shot.
+        var on = c.Single(q => q.Kind == FilmCueKind.Switch && q.Many == 1); var off = c.Single(q => q.Kind == FilmCueKind.Switch && q.Many == 0);
+        Assert.Equal((int)Dirtside.Sim.CheatKind.TheirsLive, on.What); Assert.Equal(on.What, off.What); Assert.True(off.At > on.At && off.At < ShowcaseShots.Start(5));
     }
 
     // ---- The governor
