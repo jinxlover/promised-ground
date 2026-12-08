@@ -1,6 +1,6 @@
 # v0.1.2 rooms (wave 4): Warrens, rooms, clearing, holding, the Hive inside
 
-Branch `track/v012-rooms`, worktree `E:/Dirtside-data/wt/v012-rooms`, cut from `v012` after the wave 3 join (07617cb). Rules done and checked; the bugs' climb clips next.
+Branch `track/v012-rooms`, worktree `E:/Dirtside-data/wt/v012-rooms`, cut from `v012` after the wave 3 join (07617cb). Done.
 
 ## Done (B17 2, 3, 4, 1.4-1.6, 5 without the ship, 7; board q76-q87; the owner's Hive answer)
 - **Rooms in the rules** (`Battle/Rooms.cs`): a plan per rooms file (warrenart's): slots, doorways, stairs, windows, next hop, which rooms see which. Per building: rooms cleared, bugs and ours in each, breaches, fallen rooms, eggs broken, resin on doorways, the heart. Everyone inside holds one slot (never two in one), walks straight lines slot to doorway to slot, up and down a ramp's three points. Inside, nobody is in the open table; men and bugs meet through the building's own list.
@@ -19,6 +19,7 @@ Branch `track/v012-rooms`, worktree `E:/Dirtside-data/wt/v012-rooms`, cut from `
 - **The Hive inside:** its rooms file (warrenart's) with the heart (`stacks.heartHealth`). Men who see the heart's chamber pour fire into it; a squad with charges told onto the heart (right click on it) sends its engineer to throw them (`stacks.heartCharge` each). At nought the Hive falls: `BattleEnd.Won`. **Elite Hive guards** (`bug_guard`, `stacks.hiveGuards`) hold the gates' throats and rest in the guard rooms, asleep until our men come in, each holding its room and the next.
 - **Short gun:** B17 4's numbers (170 a pull over 5 green bolts, pen 1.5, good 8, most 14, magazine 6, reload 4, aimIn 0.2); a first strike knocks a small bug back `knock` metres.
 - **Nobody sees through walls:** squads, the small map and the drawn bodies skip a bug in a room unless one of ours sees its room.
+- **Climb clips** (`tools/blender/bugs/climb.py`, numpy, no Blender needed): the whole walking body turned nose up on the wall, feet planted on it, scythes and feelers reaching up; for the Hurrier, Porter, Biter, Builder, Glue and Flame bugs (`assets/anim/bug_<kind>_climb.wlanim`, `Climb` in their body files and scripts' ACTS; long-legged ones take shorter steps). Listed in `tools/release_needs.d/rooms.txt`.
 - Renderer: the new acts fall back to near clips until their own come (`CrowdKind.cs`).
 - Data: `stacks.json` new keys (climbPerMetre, climbRadius, climbReach, climbMost, eggEach, chargeWall, leaveMost, heartHealth, heartCharge, hiveGuards), each with a settings line; aimIn and short gun numbers; `warren_low` seconds.
 
@@ -30,6 +31,7 @@ Branch `track/v012-rooms`, worktree `E:/Dirtside-data/wt/v012-rooms`, cut from `
 5. A small bug climbs to a held window and comes in; a breach opens a Warren room. Broken: the climber never let in.
 6. The heart's death ends the war as `Won`. Broken: the heart's death not felling the Hive.
 7. 200 ticks of men in rooms allocate nothing. Broken: an allocation in RoomMan.
+8. Every bug small enough to climb has its Climb act and a clip that opens. Broken: the Flame bug's clip file moved away.
 - Also run once: `RoomFileTests`, `SaveTests.EverythingIsSavedOrMarked` (it named warrenart's `RoomFile.Read` cache: now marked). Release build: no new warnings.
 
 ## Joint files touched (for the join)
