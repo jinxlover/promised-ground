@@ -130,7 +130,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
             ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.AimPitch = b.AimPitch; v.Velocity = new Vector2(b.VX, b.VZ);
             v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, Math.Max((ushort)1, b.Many));
             v.Within = b.Within < 0 ? -1 : b.Where == 4 ? (uint)b.Within < (uint)_b.Length ? _b[b.Within].Id : -1 : b.Within; v.Where = b.Where; v.By = b.By; v.Level = b.Level; v.Asleep = b.Asleep; v.Slot = (byte)Math.Min(255, b.Slot); v.Role = (byte)b.Role; v.Pose = b.Pose; v.Broken = b.Broken && b.Act != Act.Dead; /* Build 5 (C0) */
-            // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.
+            // Lift is above the drawn ground, which has the trench cut in: people in a trench stand on its floor (v0.1.4, note 8: never lifted), big bodies and those who cross stay on top.
             v.Lift = b.Riding && b.Side == Side.Humans ? 1.1f : b.Riding ? _d.Kinds[BierKind].Height * 0.72f * b.Climb : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? 0 /* v0.1.4 (note 8): never lifted off the trench floor; it is shallow enough to fire over standing */ : _g.NodeOn(b.X, b.Z) == Footing.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
             if (b.Air > 0) v.Lift += b.Air; // thrown by a blast: its height in the air (BattleSim.Thrown.cs)
             if (_w is not null && (b.Where == WhereIs.Room || b.Act == Act.Climb)) v.Lift = b.Where == WhereIs.Room ? (i < _rmY.Length ? _rmY[i] : 0) : ClimbLift(i); // v0.1.2 (rooms W4): his floor's height above the building's foot (Where 6), or how far up the wall
@@ -189,7 +189,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     public void Dispose() => _crew.Dispose();
 
     /// <summary>v0.1.4 (note 8): the one trench depth (war.json digIn.depth) handed to the field and its ground before the footing reads them, so cover, shots, feet and the drawn cut agree.</summary>
-    private static void Deepen(BattleField f, BattleData d) { f.TrenchDepth = d.DigIn.Depth; if (f.Land is { } e) e.TrenchDepth = d.DigIn.Depth; }
+    private static void Deepen(BattleField f, BattleData d) { f.TrenchDepth = d.DigIn.Depth; if (f.Land is { } e) { e.TrenchDepth = d.DigIn.Depth; e.TrenchHeap = d.DigIn.Heap; } }
     private static float Angle(float from, float to) => MathF.IEEERemainder(to - from, MathF.Tau);
     private static float Turn(float a, float b, float most) => a + Math.Clamp(Angle(a, b) * 0.35f, -most, most);
     private static void Do(ref Body b, Act a) { if (b.Act == a) return; b.Act = a; b.ActTime = 0; }

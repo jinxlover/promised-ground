@@ -94,10 +94,13 @@ public sealed class Earth : ILoaded
     /// <summary>The ground.lowReach the floor map was made with: a crater dug before the war's numbers were handed over (burrow mouths at the start, or the first after loading) made it with the files' first numbers, so it is made again once they are known.</summary>
     [Made("made from the seed")] private float _lowReach;
     [Made("from the data: whoever digs sets it")] private Battle.BattleData.GroundData _rules = new();
-    [Made("from the data: the battle sets it")] private float _depth = new Battle.BattleData.DigInData().Depth;
+    [Made("from the data: the battle sets it")] private float _depth = new Battle.BattleData.DigInData().Depth, _heap = new Battle.BattleData.DigInData().Heap;
     /// <summary>v0.1.4 (note 8): how deep every trench and foxhole is below the untouched ground (war.json digIn.depth). The battle sets it before anything is asked of the
     /// ground; the rules (cover, shots, feet) and the picture (the cut, its walls, timber and boards) all read this one number.</summary>
     public float TrenchDepth { get => _depth; set => _depth = value > 0.3f ? value : new Battle.BattleData.DigInData().Depth; }
+    /// <summary>v0.1.4 (note 8): how high the earth thrown out of a trench stands beside it (war.json digIn.heap), at its crest 1.5 m from the line; kept under the eyes of a man
+    /// standing on the floor, so he sees and fires over it. Trenches dug before it is set keep the heap they were dug with.</summary>
+    public float TrenchHeap { get => _heap; set => _heap = Math.Max(0, value); }
     /// <summary>The numbers of war.json "ground". Whoever digs sets them (BattleSim.CraterAt); left alone, they are the files' first numbers.</summary>
     public Battle.BattleData.GroundData Rules { get => _rules; set => _rules = value ?? new(); }
 
@@ -371,11 +374,8 @@ public sealed class Earth : ILoaded
     public void Dig(double x0, double z0, double x1, double z1)
     {
         _trenches.Add(new TrenchPiece(x0, z0, x1, z1)); var half = new Vector2((float)(x1 - x0) / 2, (float)(z1 - z0) / 2); var len2 = Math.Max(1e-6f, half.LengthSquared());
-        Each((x0 + x1) / 2, (z0 + z1) / 2, Math.Abs(half.X) + NoTrench, Math.Abs(half.Y) + NoTrench, true, true, new Dug(half, len2, _depth * HeapPerDepth));
+        Each((x0 + x1) / 2, (z0 + z1) / 2, Math.Abs(half.X) + NoTrench, Math.Abs(half.Y) + NoTrench, true, true, new Dug(half, len2, _heap));
     }
-
-    /// <summary>v0.1.4 (note 8): the heap thrown up beside a trench holds the earth dug out of it, so it stands this high for each metre of depth (0.46 m on a 1.7 m trench).</summary>
-    private const float HeapPerDepth = 0.46f / 1.7f;
 
     private static float Parapet(float d, float slow, float fine, float heap)
     {

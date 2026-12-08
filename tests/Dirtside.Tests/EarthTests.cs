@@ -41,7 +41,7 @@ public class EarthTests
         var n = new System.Numerics.Vector2(-5, 12) / 13f;
         for (var s = -4f; s <= 4; s += 0.25f) { double x = 6 + n.X * s, z = 2.5 + n.Y * s; Assert.Equal(one.Height(x, z), two.Height(x, z), 0.02f); }
         Assert.True(one.Height(6 + n.X * 0.95, 2.5 + n.Y * 0.95) > one.Base(6, 2.5) - 0.15f);                        // the lip is up, 9 cm past the wall
-        one.Fill(6, 2.5, 3); Assert.True(one.Height(6, 2.5) > one.Base(6, 2.5) - 0.3f); Assert.True(one.Height(0.5, 0.2) < one.Base(0.5, 0.2) - 1.5f);
+        one.Fill(6, 2.5, 3); Assert.True(one.Height(6, 2.5) > one.Base(6, 2.5) - 0.3f); Assert.True(one.Height(0.5, 0.2) < one.Base(0.5, 0.2) - one.TrenchDepth + 0.2f); // v0.1.4: as deep as the data digs (was 1.5 under a 1.7 m trench)
     }
 
     [Fact]
