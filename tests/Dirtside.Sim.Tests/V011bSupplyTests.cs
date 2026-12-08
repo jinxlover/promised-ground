@@ -9,7 +9,6 @@ public class V011bSupplyTests(ITestOutputHelper log)
 {
     private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
     private static T Field<T>(object o, string name) => (T)o.GetType().GetField(name, Any)!.GetValue(o)!;
-    private static readonly Good[] Bulk = [Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.IronOre, Good.Steel];
 
     private void Show(BattleSim s, WarState w, int second)
     {
@@ -18,58 +17,50 @@ public class V011bSupplyTests(ITestOutputHelper log)
         for (var k = 0; k < n; k++) log.WriteLine($"   {N(ls[k].From)} -> {N(ls[k].To)}: {ls[k].State} {ls[k].Trucks} '{ls[k].Why}'{(ls[k].Men ? " on foot" : "")}");
     }
 
-    /// <summary>The starter kit on its own makes ammunition and it reaches the supply depot within the first game minutes; trucks never carry coal, ore or food into the supply depot
-    /// (the tutorial run: two of three trucks hauled coal into it until it was full, and the furnace's iron never reached the ammunition works).
-    /// Then, with the kit landing empty, the hand furnace's iron reaches the ammunition works by truck. Broken once: the old hauling rules (iron went to the ship, coal to the depot).</summary>
+    /// <summary>The starter kit on its own makes ammunition and it reaches the supply depot within the first game minutes. Then, with the kit landing empty, the ammunition works
+    /// makes from the shared stock (v0.1.4, note 9: nothing is carried to it; bulk goods may lie in a supply depot now). Broken once: the old hauling rules.</summary>
     [Fact]
     public void TheStarterKitFillsItsSupplyDepotWithAmmunition()
     {
         using (var s = BattleSim.NewWar(5, WarSetup.Standard with { Squads = 0, Bugs = 0 }, BattleNumbers.Own(0, 0).Make(new Dictionary<string, float>())))
         {
             var w = Field<WarState>(s, "_w"); var kinds = s.BuildingKinds; var depot = w.Buildings.First(b => kinds[b.Kind].Name == "depot" && b.Side == Side.Humans); var works = w.Buildings.First(b => kinds[b.Kind].Name == "ammo_works" && b.Side == Side.Humans);
-            var ammoAt = -1; var oreSeen = 0;
+            var ammoAt = -1;
             for (var t = 0; t < 20 * 60 * 3 && ammoAt < 0; t++)
             {
-                s.Step(); if (t % 20 != 0) continue; foreach (var g in Bulk) oreSeen = Math.Max(oreSeen, depot.Has[(int)g] + depot.Coming[(int)g]);
+                s.Step(); if (t % 20 != 0) continue;
                 if (depot.Has[(int)Good.Cartridges] + depot.Has[(int)Good.Shells] > 0) ammoAt = t / 20; if (t % (20 * 60) == 0) Show(s, w, t / 20);
             }
             log.WriteLine($"ammunition reached the supply depot at {ammoAt} s; the works: '{works.Why}'");
             Assert.True(ammoAt >= 0, $"no ammunition reached the supply depot in 3 minutes; the works says '{works.Why}', iron {works.Has[(int)Good.Iron]}, coal {works.Has[(int)Good.Coal]}");
-            Assert.True(oreSeen == 0, $"trucks carried ore or goods into the supply depot: {oreSeen}");
         }
         using (var s = BattleSim.NewWar(5, WarSetup.Standard with { Squads = 0, Bugs = 0 }, BattleNumbers.Own(0, 0).Make(new Dictionary<string, float> { ["war.starterKit.worksIron"] = 0, ["war.starterKit.worksCoal"] = 0, ["war.starterKit.furnaceCoal"] = 0 })))
         {
             var w = Field<WarState>(s, "_w"); var kinds = s.BuildingKinds; var depot = w.Buildings.First(b => kinds[b.Kind].Name == "depot" && b.Side == Side.Humans); var works = w.Buildings.First(b => kinds[b.Kind].Name == "ammo_works" && b.Side == Side.Humans);
-            Assert.Equal(0, works.Has[(int)Good.Iron]); var fed = -1; var oreSeen = 0;
-            for (var t = 0; t < 20 * 60 * 12 && fed < 0; t++)
+            Assert.Equal(0, works.Has[(int)Good.Iron]); var fed = -1; var used = w.Out[1, (int)Good.Iron];
+            for (var t = 0; t < 20 * 60 * 3 && fed < 0; t++)
             {
-                s.Step(); if (t % 20 != 0) continue; foreach (var g in Bulk) oreSeen = Math.Max(oreSeen, depot.Has[(int)g] + depot.Coming[(int)g]);
-                if (works.Has[(int)Good.Iron] + works.Coming[(int)Good.Iron] > 0) fed = t / 20; if (t % (20 * 120) == 0) Show(s, w, t / 20);
+                s.Step(); if (t % 20 != 0) continue;
+                if (w.Out[1, (int)Good.Iron] > used && works.Work > 0) fed = t / 20; if (t % (20 * 60) == 0) Show(s, w, t / 20);
             }
-            log.WriteLine($"iron set off for the ammunition works at {fed} s");
-            Assert.True(fed >= 0, $"no iron set off for the ammunition works in 12 minutes; it says '{works.Why}'"); Assert.True(oreSeen == 0, $"trucks carried ore or goods into the supply depot: {oreSeen}");
+            log.WriteLine($"the ammunition works set to work from the stock at {fed} s");
+            Assert.True(fed >= 0, $"the ammunition works never made from the shared stock in 3 minutes; it says '{works.Why}'"); Assert.DoesNotContain(Field<Haulage>(s, "_haul").Hands, c => c.Stage != 0 && c.To == works.Number);
         }
     }
     private static object? Call(object o, string name, params object?[] args) => o.GetType().GetMethod(name, Any)!.Invoke(o, args);
     private static Structure Place(BattleSim s, string kind, float x, float z) { var k = s.Data.Buildings.ToList().FindIndex(b => b.Name == kind); return (Structure)Call(s, "Place", k, x, z, 0f, 1f)!; }
 
-    /// <summary>The tutorial run's base, laid out by hand: a coal mine with a load ready, a supply depot between it and the ship, a hand furnace with iron made and an ammunition
-    /// works beside it. The furnace's iron goes to the works (not home to the ship), and no coal goes into the supply depot. Broken once: the old hauling rules.</summary>
+    /// <summary>The tutorial run's base, laid out by hand: coal set down far out, a supply depot between it and the ship, a hand furnace with iron made. v0.1.4 (note 9):
+    /// the furnace's iron goes into the shared stock at once, and the coal is carried on foot to the nearest store (the depot). Broken once: the old hauling rules.</summary>
     [Fact]
-    public void FurnaceIronGoesToTheWorksAndCoalNeverIntoTheSupplyDepot()
+    public void FurnaceIronJoinsTheStockAndCoalGoesToTheNearestStore()
     {
         using var s = BattleSim.NewWar(5, new WarSetup(Half: 800, Apart: 800, Squads: 0, Bugs: 0, Works: false), BattleNumbers.Own(0, 0).Make(new Dictionary<string, float>()));
         var w = Field<WarState>(s, "_w"); var ship = w.Ship; for (var t = 0; t < 20; t++) s.Step();
-        var mine = Place(s, "mine", ship.X + 300, ship.Z); mine.Has[(int)Good.Coal] = 150; var depot = Place(s, "depot", ship.X + 150, ship.Z);
-        var furnace = Place(s, "hand_furnace", ship.X - 100, ship.Z + 80); furnace.Has[(int)Good.Iron] = 60; furnace.Has[(int)Good.Coal] = 50; var works = Place(s, "ammo_works", ship.X - 100, ship.Z + 110); works.Has[(int)Good.Coal] = 100; // coal enough: the mine's load goes home
-        var oreSeen = 0; var fed = -1; var homeward = 0;
-        for (var t = 0; t < 20 * 120; t++)
-        {
-            s.Step(); if (t % 20 != 0) continue; foreach (var g in Bulk) oreSeen = Math.Max(oreSeen, depot.Has[(int)g] + depot.Coming[(int)g]);
-            if (fed < 0 && works.Has[(int)Good.Iron] + works.Coming[(int)Good.Iron] > 0) fed = t / 20; if (fed < 0) homeward = Math.Max(homeward, ship.Coming[(int)Good.Iron]); if (t % (20 * 30) == 0) Show(s, w, t / 20);
-        }
-        log.WriteLine($"iron set off for the works at {fed} s; the ship has {ship.Has[(int)Good.Iron]} iron");
-        Assert.True(oreSeen == 0, $"trucks carried coal into the supply depot: {oreSeen}"); Assert.True(fed >= 0, $"the furnace's iron never set off for the ammunition works; it says '{works.Why}'");
-        Assert.True(homeward == 0, $"the furnace's iron went home to the ship ({homeward}) while the ammunition works waited for iron");
+        var o = ship.X > 0 ? -1 : 1; Call(s, "SetDown", ship.X + o * 260, ship.Z, Good.Coal, 150); var depot = Place(s, "depot", ship.X + o * 150, ship.Z); // towards the middle of the map
+        var furnace = Place(s, "hand_furnace", ship.X - 100, ship.Z + 80); furnace.Has[(int)Good.Iron] = 60; var iron = (int)Call(s, "Stored", Side.Humans, Good.Iron)!; var coal = 0;
+        for (var t = 0; t < 20 * 300 && coal == 0; t++) { s.Step(); coal = depot.Has[(int)Good.Coal]; if (t % (20 * 30) == 0) Show(s, w, t / 20); }
+        Assert.Equal(0, furnace.Has[(int)Good.Iron]); Assert.True((int)Call(s, "Stored", Side.Humans, Good.Iron)! >= iron + 60, "the furnace's iron never joined the stock");
+        Assert.True(coal > 0, "no coal reached the supply depot");
     }
 }

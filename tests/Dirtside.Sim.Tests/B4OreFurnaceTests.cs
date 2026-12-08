@@ -32,14 +32,14 @@ public class B4OreFurnaceTests
         }
     }
 
-    /// <summary>Labourers feed a hand furnace by themselves (v0.1.2: on foot): the iron ore beside the ship at the start is carried to the start base's furnace (an explicit goods list: iron ore lies at the end of the goods).</summary>
+    /// <summary>v0.1.4 (note 9): the start base's hand furnace takes the iron ore beside the ship straight from the shared stock (nothing is carried to it) and uses it.</summary>
     [Fact]
-    public void LabourersBringIronOreToTheFurnace()
+    public void TheFurnaceUsesIronOreFromTheSharedStock()
     {
         using var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 1, Bugs: 200)); var f = Furnace(s); var w = (WarState)Field(s, "_w");
-        Assert.Equal(s.Data.Works.StartIronOre, w.Ship.Has[(int)Good.IronOre]); var came = 0;
-        for (var i = 0; i < 20 * 120 && came == 0; i++) { var was = f.Has[(int)Good.IronOre]; s.Step(); came += Math.Max(0, f.Has[(int)Good.IronOre] - was); }
-        Assert.True(came > 0, $"no iron ore was brought to the hand furnace in two minutes (ship has {w.Ship.Has[(int)Good.IronOre]}, coming {f.Coming[(int)Good.IronOre]})");
+        Assert.Equal(s.Data.Works.StartIronOre, w.Ship.Has[(int)Good.IronOre]); var used = w.Out[1, (int)Good.IronOre];
+        for (var i = 0; i < 20 * 120 && w.Out[1, (int)Good.IronOre] == used; i++) s.Step();
+        Assert.True(w.Out[1, (int)Good.IronOre] > used, $"the hand furnace used no iron ore in two minutes (ship has {w.Ship.Has[(int)Good.IronOre]}, it says \"{f.Why}\")");
     }
 
 

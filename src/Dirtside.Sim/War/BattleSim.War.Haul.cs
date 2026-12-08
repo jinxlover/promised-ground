@@ -9,8 +9,12 @@ internal struct SupplyLine { public int From, To, Trucks; public LineState State
 
 /// <summary>v0.1.2 (economy W1, B1 2.3): a labourer carrying a good on foot. Stage: 0 free, 1 walking to the store he takes from, 2 lifting (until Until), 3 walking with the load,
 /// 4 setting it down or feeding a works (until Until). Many: what he was promised, then what he carries. Lead: the worker place + 1 of the team's leader when men carry as a team
-/// (a howitzer by carry.howitzerTeam), 0 alone; Team: men in the team (the leader's); Place: his place in it (0 the leader). Feed: he tips it into a works' hopper.</summary>
-internal struct Carry { public byte Stage, Team, Place; public bool Feed; public Good Good; public int From, To, FromSlot, ToSlot, Many, AskedAt, Until, Lead; }
+/// (a howitzer by carry.howitzerTeam), 0 alone; Team: men in the team (the leader's); Place: his place in it (0 the leader). Feed: he tips it into a works' hopper.
+/// v0.1.4 (note 4): AimX, AimZ: his own spot by the wall of the store he walks to now (<see cref="BattleSim"/>.CarrySpot).</summary>
+internal struct Carry { public byte Stage, Team, Place; public bool Feed; public Good Good; public int From, To, FromSlot, ToSlot, Many, AskedAt, Until, Lead; public float AimX, AimZ; }
+
+/// <summary>v0.1.4 (note 4): a walk from one store to another that a labourer gave up on (no headway, or empty pickups): nobody is sent on it again until Until. Strikes: empty pickups so far.</summary>
+internal struct Shun { public int From, To, Until, Strikes; }
 
 /// <summary>v0.1.1 (A2), by squad: its runner filling its ammo crate from a supply depot or the ship, or (a gun crew) one of the crew fetching shells for the stack by the gun.
 /// Stage: 0 none, 1 on the way to the store, 2 on the way back with the load. Man: his body. Rounds, Shells, Rockets: what was promised, then what he carries.</summary>
@@ -22,7 +26,11 @@ internal struct LineCut { public int From, To, Until; public float X, Z; }
 /// <summary>Everything that carries in a war: where each labourer works, what each carries, the walks as last planned and those where a man was lost. Scratch for the planning lies here too.</summary>
 internal sealed class Haulage : ILoaded
 {
-    public const int MostLines = 1024, MostCuts = 64; public const byte NoHands = 1, Empty = 2;
+    public const int MostLines = 1024, MostCuts = 64, MostShuns = 64; public const byte NoHands = 1, Empty = 2;
+    /// <summary>v0.1.4 (note 4), by labourer: the nearest he came to the wall he walks to on this leg, and the tick he last gained carry.stuckGain on it.</summary>
+    public float[] Best = []; public int[] BestAt = [];
+    /// <summary>v0.1.4 (note 4): walks given up lately (a fixed ring).</summary>
+    public readonly Shun[] Shuns = new Shun[MostShuns];
     public int[] WorksAt = [], WorksSlot = [];
     /// <summary>By labourer: seconds he has stood with nothing to do; after works.idleLeave he walks to wait by the nearest home or supply depot (v0.1.2: never into the ship).</summary>
     public float[] Idle = []; public readonly SupplyLine[] Lines = new SupplyLine[MostLines]; public int LinesN;
@@ -47,13 +55,16 @@ internal sealed class Haulage : ILoaded
     {
         if (Idle.Length != WorksAt.Length) Idle = new float[WorksAt.Length]; Order = new int[WarState.Most]; Planned = new int[WarState.Most * WarState.Goods]; Crew = new int[WarState.Most]; StallNow = new bool[WarState.Most];
         if (Hands.Length != WorksAt.Length) Hands = new Carry[WorksAt.Length]; FreeHands = new int[WorksAt.Length]; EnoughSaid = new int[WarState.Most]; Array.Fill(EnoughSaid, -1);
+        if (Best.Length != WorksAt.Length) { Best = new float[WorksAt.Length]; Array.Fill(Best, float.MaxValue); } if (BestAt.Length != WorksAt.Length) BestAt = new int[WorksAt.Length];
     }
 }
 
 // v0.1.2 (economy W1; the owner's AoE turn, B1 2.1-2.3, 3-hour run issues 1, 2, 7). Trucks carry nothing: the CX-12 Troop Transport carries a squad and goes only where the player sends it.
-// Labourers carry every good on foot: what mines and farms dig to the nearest supply depot with room (or a works that wants it), works' inputs from the stores, what works make to the
-// depots (ammunition to the emptiest), rockets to the repair depots, and piles left on the ground. The ship only gives: nothing is ever carried into it. Each man lifts, walks loaded,
-// and sets his load down or tips it into a works; a howitzer goes on the shoulders of carry.howitzerTeam men. A man killed or taken off drops his load as a pile where he stood.
+// Labourers carry on foot: what mines and farms dig, and piles left on the ground, to the nearest store that takes it; ammunition from the works to the depots (to the emptiest);
+// rockets to the repair depots. v0.1.4 (note 9): bulk goods and guns go to the nearest linked store, the ship too, while that good has room in the network (BattleSim.War.Store.cs);
+// works take their inputs straight from the network, so nothing is carried to them. Each man lifts, walks loaded and sets his load down; a howitzer goes on the shoulders of
+// carry.howitzerTeam men. A man killed or taken off drops his load as a pile where he stood. v0.1.4 (note 4): a carrier walks to his own spot by the wall facing him and is there by the
+// building's outline; with no headway for carry.stuckAfter seconds (or carry.pickupFails empty pickups) he gives the job up, that walk is shunned a while, and he is free again.
 // Crews come first (crews.priority), then lines, Deconstruct and wrecks, then carrying. Planned once a second on one thread; men walk on many (deeds only); goods change hands on one.
 public sealed partial class BattleSim
 {
@@ -184,11 +195,8 @@ public sealed partial class BattleSim
     private bool Ours(Structure s, Purpose p) => s.Side == Side.Humans && s.Stands && KindOf(s).Does == p;
     private bool IsPile(Structure s) => KindOf(s).Does == Purpose.Pile;
 
-    /// <summary>What may be taken out of a store for a works: all it holds that isn't on its way already (v0.1.3, playtest #14, the owner: the ship holding back its first 100 of each
-    /// ore "shouldnt happen": works get the ship's goods too); a furnace gives only what it made; a pile gives all it holds.</summary>
+    /// <summary>What may be taken out of a store: all it holds that isn't on its way already; a furnace gives only what it made; a pile gives all it holds.</summary>
     private int Spare(Structure x, Good g) { var p = KindOf(x).Does; if (GivesOnlyMade(p) && g != MadeBy(x)) return 0; return x.Has[(int)g] - x.Going[(int)g]; }
-    /// <summary>Carriers take from these (never a works: what it made goes to a depot).</summary>
-    private bool GivesGoods(Structure x) => (x.Side == Side.Humans || IsPile(x)) && x.Stands && !x.Doomed && (Source(KindOf(x).Does) || IsPile(x));
 
     /// <summary>What one labourer carries of a good (war.json carry); a gun is one, carried by a team.</summary>
     private int LoadOf(Good g)
@@ -202,19 +210,28 @@ public sealed partial class BattleSim
     /// <summary>Men who carry one of a good together: a howitzer carry.howitzerTeam, a mortar carry.mortarTeam, the rest one.</summary>
     private int TeamOf(Good g) => Math.Clamp(g == Good.Howitzer ? _d.Carry.HowitzerTeam : g == Good.Mortar ? _d.Carry.MortarTeam : 1, 1, 8);
 
-    /// <summary>Room a store has left for a good that carriers may fill: a supply depot (ammunition by its share; the rest in what ammunition leaves), a repair depot's rockets. Never the ship.</summary>
+    /// <summary>Room a store has left for a good that carriers may fill: a supply depot's ammunition by its share, a repair depot's rockets. v0.1.4 (note 9): a pooled good, the
+    /// network's room in the ship or a linked depot, a depot's own room when it is not linked.</summary>
     private int RoomFor(Structure s, Good g)
     {
         if (s.Side != Side.Humans || !s.Stands || s.Doomed) return 0; var p = KindOf(s).Does;
-        if (p == Purpose.Depot) return Ammo(g) ? Math.Max(0, MostOf(s, g) - s.Has[(int)g] - s.Coming[(int)g]) : Math.Max(0, OreRoom(s));
+        if (Pooled(g)) return p is Purpose.Headquarters or Purpose.Depot ? NetOn(s) ? NetRoom(g) : p == Purpose.Depot ? OwnRoom(s, g) : 0 : 0;
+        if (p == Purpose.Depot) return Ammo(g) ? Math.Max(0, MostOf(s, g) - s.Has[(int)g] - s.Coming[(int)g]) : 0;
         if (p == Purpose.RepairDepot) return Math.Max(0, MostOf(s, g) - s.Has[(int)g] - s.Coming[(int)g]); return 0;
     }
 
-    /// <summary>Where a good goes from a store (B1 2.1, the owner: never the ship): ammunition to the emptiest supply depot; everything else to the nearest supply depot with room. Null: none.</summary>
-    private Structure? HomeFor(Structure from, Good g)
+    /// <summary>Where a good goes from a store: ammunition to the emptiest supply depot; v0.1.4 (note 9, the owner): a pooled good to the nearest store that takes it, the ship too. From a
+    /// building in the network only a linked store, while the network has room for that good; from one outside (or a pile) also a depot not linked, in its own room. Shun: walks given up
+    /// lately are left out (never for the words a full mine says). Null: none.</summary>
+    private Structure? HomeFor(Structure from, Good g, bool shun = true)
     {
-        if (Ammo(g)) return AmmoHome(from, g); Structure? best = null; var bd = float.MaxValue;
-        foreach (var s in _w!.Buildings) { if (s == from || KindOf(s).Does != Purpose.Depot || RoomFor(s, g) <= 0) continue; var d = Apart(s, from); if (d < bd) { bd = d; best = s; } } return best;
+        if (Ammo(g)) return AmmoHome(from, g); if (!Pooled(g)) return null; var on = NetOn(from); var net = NetRoom(g); Structure? best = null; var bd = float.MaxValue;
+        foreach (var s in _w!.Buildings)
+        {
+            if (s == from || !Storage(s) || !s.Stands || s.Doomed) continue; var linked = NetOn(s); if (on && !linked) continue; var room = linked ? net : KindOf(s).Does == Purpose.Depot ? OwnRoom(s, g) : 0;
+            if (room <= 0 || shun && Shunned(from.Number, s.Number)) continue; var d = Apart(s, from); if (d < bd) { bd = d; best = s; }
+        }
+        return best;
     }
 
     /// <summary>Where ammunition from a works goes (the owner): the emptiest supply depot of ours by its share of room, the nearest when two are as empty. v0.1.2: never the ship. Null: no room.</summary>
@@ -292,7 +309,7 @@ public sealed partial class BattleSim
     /// <summary>One carry planned: a man (or a team for a gun) sent. False: not enough free hands, and the walk says so.</summary>
     private bool Send(Structure from, Structure to, Good g, int many)
     {
-        var h = _haul; var team = TeamOf(g); if (h.HandsN < team) { ref var l = ref MenLine(from, to); l.Why = Haulage.NoHands; h.Waits = true; return false; }
+        var h = _haul; var team = TeamOf(g); if (Shunned(from.Number, to.Number)) return false; /* v0.1.4 (note 4): a walk given up lately */ if (h.HandsN < team) { ref var l = ref MenLine(from, to); l.Why = Haulage.NoHands; h.Waits = true; return false; }
         var lead = TakeHand(from.X, from.Z); if (lead < 0) return false; GiveCarry(lead, from, to, g, many, team > 1 ? lead + 1 : 0, (byte)team, 0);
         for (var p = 1; p < team; p++) { var u = TakeHand(from.X, from.Z); if (u < 0) break; GiveCarry(u, from, to, g, 0, lead + 1, 0, (byte)p); }
         MenLine(from, to); return true;
@@ -302,21 +319,7 @@ public sealed partial class BattleSim
     private void PlanCarries()
     {
         var w = _w!; var h = _haul; var n = w.Buildings.Count; h.Waits = false; h.LinesN = 0; if (h.Hands.Length < WorkerSlots) return; FreeHandsNow(); Array.Clear(h.Planned, 0, Math.Min(h.Planned.Length, n * WarState.Goods));
-        // 1. Works' inputs from the nearest store with some to spare (a supply depot, the ship above what it keeps, a mine or farm, a furnace's made goods, a pile).
-        for (var k = 0; k < n; k++)
-        {
-            var s = w.Buildings[k]; if (s.Side != Side.Humans || !s.Stands || s.Doomed || !Maker(s) || s.Enough) continue;
-            for (var g = 1; g < WarState.Goods; g++)
-            {
-                if (InEach(s, (Good)g) <= 0) continue; var need = WantOf(s, (Good)g) - (s.Has[g] - s.Going[g]) - s.Coming[g];
-                while (need > 0)
-                {
-                    Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x == s || !GivesGoods(x) || Spare(x, (Good)g) <= 0) continue; var a = Apart(x, s) + (Spare(x, (Good)g) < Math.Min(need, LoadOf((Good)g)) ? 1e5f : 0); if (a < bd) { bd = a; from = x; } }
-                    if (from is null) break; var many = Math.Min(Math.Min(need, LoadOf((Good)g)), Spare(from, (Good)g)); if (many <= 0 || !Send(from, s, (Good)g, many)) break; need -= many; h.Planned[from.Slot * WarState.Goods + g] += many;
-                }
-            }
-        }
-        // 2. Piles on the ground, to the nearest store that takes the good.
+        // 1. (v0.1.4, note 9: works' inputs are no longer carried; they come straight from the network.) 2. Piles on the ground, to the nearest store that takes the good.
         for (var k = 0; k < n; k++)
         {
             var p = w.Buildings[k]; if (!IsPile(p) || !p.Stands) continue;
@@ -325,10 +328,10 @@ public sealed partial class BattleSim
                 var left = p.Has[g] - p.Going[g]; while (left > 0) { if (HomeFor(p, (Good)g) is not { } to) break; var many = Math.Min(Math.Min(left, LoadOf((Good)g)), Math.Max(1, RoomFor(to, (Good)g))); if (!Send(p, to, (Good)g, many)) break; left -= many; }
             }
         }
-        // 3. What works and furnaces made: ammunition to the emptiest supply depot, the rest to the nearest with room; a whole load at a time unless the works is nearly full.
+        // 3. What works made: ammunition to the emptiest supply depot (v0.1.4: pooled goods went straight into the network); a whole load at a time unless the works is nearly full.
         for (var k = 0; k < n; k++)
         {
-            var s = w.Buildings[k]; if (s.Side != Side.Humans || !s.Stands || !Maker(s)) continue; var g = MadeBy(s); if (g == Good.None) continue; var made = s.Has[(int)g] - s.Going[(int)g];
+            var s = w.Buildings[k]; if (s.Side != Side.Humans || !s.Stands || !Maker(s)) continue; var g = MadeBy(s); if (g == Good.None || Pooled(g)) continue; var made = s.Has[(int)g] - s.Going[(int)g];
             var least = Ammo(g) || g is Good.Howitzer or Good.Mortar || s.Has[(int)g] + OutEach(s) > KindOf(s).Holds ? 1 : LoadOf(g);
             while (made >= least && made > 0) { if (HomeFor(s, g) is not { } to) break; var many = Math.Min(Math.Min(made, LoadOf(g)), Math.Max(1, RoomFor(to, g))); if (!Send(s, to, g, many)) break; made -= many; }
         }
@@ -377,13 +380,52 @@ public sealed partial class BattleSim
     private void GiveCarry(int u, Structure from, Structure to, Good g, int many, int lead = 0, byte team = 0, byte place = 0)
     {
         var h = _haul; h.Hands[u] = new Carry { Stage = 1, Good = g, From = from.Number, To = to.Number, FromSlot = from.Slot, ToSlot = to.Slot, Many = many, Lead = lead, Team = team, Place = place, Feed = Maker(to) && g is Good.IronOre or Good.Coal or Good.Copper or Good.Iron };
-        if (many > 0) { from.Going[(int)g] += many; to.Coming[(int)g] += many; } if ((uint)u < (uint)h.Idle.Length) h.Idle[u] = 0; HeadCarry(u, from);
+        if (many > 0) { from.Going[(int)g] += many; to.Coming[(int)g] += many; } if ((uint)u < (uint)h.Idle.Length) h.Idle[u] = 0; Watch(u); HeadCarry(u, from);
     }
-    /// <summary>His way to a store: asked again every 5 seconds.</summary>
+    /// <summary>His way to a store: to his own spot by its wall (v0.1.4, note 4), asked again every 5 seconds.</summary>
     private void HeadCarry(int u, Structure to)
     {
-        var i = FirstWorker + u; ref var b = ref _b[i]; float dx = to.X - b.X, dz = to.Z - b.Z; _haul.Hands[u].AskedAt = _tick;
-        _task[i] = new Task { Duty = Duty.Carry, X = to.X, Z = to.Z, Node = -1, Other = to.Number, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + WayAsk(to.X, to.Z, _tick, b.X, b.Z) };
+        var i = FirstWorker + u; ref var b = ref _b[i]; ref var c = ref _haul.Hands[u]; var at = CarrySpot(to, u, b.X, b.Z); c.AimX = at.X; c.AimZ = at.Y; float dx = at.X - b.X, dz = at.Y - b.Z; c.AskedAt = _tick;
+        _task[i] = new Task { Duty = Duty.Carry, X = at.X, Z = at.Y, Node = -1, Other = to.Number, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + WayAsk(at.X, at.Y, _tick, b.X, b.Z) };
+    }
+
+    /// <summary>v0.1.4 (note 4): where carrier u stands to take from or set down at a store: just outside the wall that faces him (carry.edgeGap), each man at his own place along it
+    /// (carry.edgeSpread apart), as the bug workers each keep their own spot round a dig, so nobody walks into the middle of a building or queues at one corner. Any thread: reads only.</summary>
+    private Vector2 CarrySpot(Structure s, int u, float fromX, float fromZ)
+    {
+        var d = KindOf(s); float gap = MathF.Max(0, _d.Carry.EdgeGap), spread = MathF.Max(0, _d.Carry.EdgeSpread), c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = fromX - s.X, dz = fromZ - s.Z;
+        float lu = dx * c - dz * n, lv = dx * n + dz * c, hw = MathF.Max(0.3f, d.HalfWide), hd = MathF.Max(0.3f, d.HalfDeep), k = u * 7 % 13 - 6, pu, pv;
+        if (MathF.Abs(lu) / hw >= MathF.Abs(lv) / hd) { pu = lu < 0 ? -hw - gap : hw + gap; pv = Math.Clamp(lv + k * spread, -hd, hd); }
+        else { pv = lv < 0 ? -hd - gap : hd + gap; pu = Math.Clamp(lu + k * spread, -hw, hw); }
+        return new(s.X + pu * c + pv * n, s.Z - pu * n + pv * c);
+    }
+    /// <summary>v0.1.4 (note 4): he stands by the store: within reach of its real outline (carry.edgeGap and a couple of steps; a man of a team further, by his place), or nearly there
+    /// and pressed in a crowd at it (as the bug workers: in a crowd, nearly there is there). Any thread.</summary>
+    private bool ByStore(Structure s, in Body b, int place = 0) { var e = Edge(s, b.X, b.Z, out _); var gap = MathF.Max(0, _d.Carry.EdgeGap); return e <= gap + 2.5f + place * 1.2f || e <= gap + 8 && b.Held > 0.8f; }
+
+    // ---- v0.1.4 (note 4): stuck carriers. The leader (or a man alone) on his way to a store is watched every tick; no headway of carry.stuckGain on its wall for carry.stuckAfter
+    // seconds (a team's leader: the furthest of his team, while they gather) and he gives the job up: bookings freed, a load set down as a pile, the walk shunned for carry.shunFor
+    // seconds; he is a free hand again (counted idle) and planning gives him another job if there is one. carry.pickupFails empty pickups on one walk shun it too.
+
+    private int StuckTicks => (int)(MathF.Max(1, _d.Carry.StuckAfter) * ISimView.TicksPerSecond);
+    /// <summary>The watch on u starts again (a new leg).</summary>
+    private void Watch(int u) { var h = _haul; if ((uint)u >= (uint)h.Best.Length || (uint)u >= (uint)h.BestAt.Length) return; h.Best[u] = float.MaxValue; h.BestAt[u] = _tick; }
+    /// <summary>The walk from one store to the other was given up lately. One thread (or reads only).</summary>
+    private bool Shunned(int from, int to) { foreach (ref readonly var x in _haul.Shuns.AsSpan()) if (x.From == from && x.To == to && x.Until > _tick) return true; return false; }
+    /// <summary>The walk is shunned now (given up), or (an empty pickup) it gets a strike, and at carry.pickupFails strikes it is shunned. One thread.</summary>
+    private void Shun(int from, int to, bool now)
+    {
+        var h = _haul.Shuns; var at = 0; for (var k = 0; k < h.Length; k++) { if (h[k].From == from && h[k].To == to) { at = k; break; } if (h[k].Until < h[at].Until) at = k; }
+        if (h[at].From != from || h[at].To != to) h[at] = new Shun { From = from, To = to };
+        if (!now && ++h[at].Strikes < Math.Max(1, _d.Carry.PickupFails)) return; h[at].Strikes = 0; h[at].Until = _tick + (int)(MathF.Max(0, _d.Carry.ShunFor) * ISimView.TicksPerSecond);
+    }
+    /// <summary>He (and his team) give the job up. One thread.</summary>
+    private void GiveUp(int u) { ref var c = ref _haul.Hands[u]; Shun(c.From, c.To, true); DropCarry(u); Watch(u); }
+    /// <summary>How far from a store's wall the furthest man of u's team stands (u himself counted).</summary>
+    private float TeamFar(int u, Structure s)
+    {
+        var h = _haul; var key = u + 1; var far = Edge(s, _b[FirstWorker + u].X, _b[FirstWorker + u].Z, out _);
+        for (var m = 0; m < h.Hands.Length; m++) { if (m == u || h.Hands[m].Stage == 0 || h.Hands[m].Lead != key) continue; far = MathF.Max(far, Edge(s, _b[FirstWorker + m].X, _b[FirstWorker + m].Z, out _)); } return far;
     }
 
     /// <summary>The leader of u's team (u himself when alone).</summary>
@@ -412,9 +454,14 @@ public sealed partial class BattleSim
             if (Mate(u)) { if (!HandCarries(LeadOf(u)) || h.Hands[LeadOf(u)].Lead != c.Lead) { c = default; b.Load = 0; b.Many = 0; Rest(u); } else if (_task[i].Duty != Duty.Carry) DropCarry(u); continue; } // the leader decides for his team
             var from = Store(c.From, c.FromSlot); var to = Store(c.To, c.ToSlot); if (to is null || to.Doomed || c.Stage == 1 && from is null || _task[i].Duty != Duty.Carry) { DropCarry(u); continue; }
             if (c.Team > 1 && !TeamWhole(u)) { DropCarry(u); continue; } // a mate lost: the gun is set down, a new team comes
-            if (c.Stage == 2 && _tick >= c.Until) { c.Stage = 3; HeadCarry(u, to); TeamStage(u, 3, 0); }
+            if (c.Stage == 2 && _tick >= c.Until) { c.Stage = 3; Watch(u); HeadCarry(u, to); TeamStage(u, 3, 0); }
             else if (c.Stage == 4 && _tick >= c.Until) Deliver(u, to);
             else if (c.Stage is 1 or 3 && _tick - c.AskedAt >= 100) HeadCarry(u, c.Stage == 1 ? from! : to);
+            if (c.Stage is 1 or 3 && (uint)u < (uint)h.Best.Length && (uint)u < (uint)h.BestAt.Length) // v0.1.4 (note 4): the watch
+            {
+                float ax = c.AimX - b.X, az = c.AimZ - b.Z; var far = c.Stage == 1 && c.Team > 1 ? TeamFar(u, from!) : Left(ref b, c.AimX, c.AimZ, -1, MathF.Sqrt(ax * ax + az * az)); // the way still to walk: a detour round something is headway, back and forth is not
+                if (far < h.Best[u] - MathF.Max(0, _d.Carry.StuckGain)) { h.Best[u] = far; h.BestAt[u] = _tick; } else if (_tick - h.BestAt[u] > StuckTicks) GiveUp(u);
+            }
         }
         for (var k = 0; k < h.Runs.Length; k++)
         {
@@ -448,14 +495,15 @@ public sealed partial class BattleSim
     private bool CarriesBy(int i, ref Body b, FxList fx)
     {
         var u = i - FirstWorker; if ((uint)u >= (uint)_haul.Hands.Length) return false; ref readonly var c = ref _haul.Hands[u]; if (c.Stage == 0) return false; var w = _w!;
-        b.Job = BodyJob.Carrying; b.JobOf = (ushort)c.Good; var mate = c.Lead != 0 && c.Lead - 1 != u; var run = _d.Kinds[b.Kind].Run * b.Pace;
+        var mate = c.Lead != 0 && c.Lead - 1 != u; var run = _d.Kinds[b.Kind].Run * b.Pace;
+        b.Job = !mate && c.Stage is 1 or 3 && (uint)u < (uint)_haul.BestAt.Length && _tick - _haul.BestAt[u] > StuckTicks / 2 ? BodyJob.Stuck : BodyJob.Carrying; b.JobOf = (ushort)c.Good; // v0.1.4 (note 4): "Stuck" while he makes no headway
         switch (c.Stage)
         {
             case 1:
             {
-                if ((uint)c.FromSlot >= (uint)w.Buildings.Count) return false; var s = w.Buildings[c.FromSlot]; var d = KindOf(s); var near = MathF.Max(d.HalfWide, d.HalfDeep) + 2.5f + c.Place * 1.2f;
-                if (!GoTo(i, ref b, s.X, s.Z, -1, run, near)) { Do(ref b, Act.Run); return true; }
-                Move(i, ref b, 0, 0, false); if (mate || c.Team > 1 && !TeamThere(u, s, near + 4)) { Do(ref b, Act.Idle); return true; } // a team lifts together
+                if ((uint)c.FromSlot >= (uint)w.Buildings.Count) return false; var s = w.Buildings[c.FromSlot];
+                if (!ByStore(s, b, c.Place) && !GoTo(i, ref b, c.AimX, c.AimZ, -1, run, 1f)) { Do(ref b, Act.Run); return true; } // v0.1.4 (note 4): to his spot; there by the outline
+                Move(i, ref b, 0, 0, false); if (mate || c.Team > 1 && !TeamThere(u, s)) { Do(ref b, Act.Idle); return true; } // a team lifts together
                 Do(ref b, Act.Lift); ref var f = ref fx.Add(FxKind.Goods, i, c.FromSlot); f.V = CarryMark; f.W = TakeIt; return true;
             }
             case 2: Move(i, ref b, 0, 0, false); Do(ref b, Act.Lift); return true;
@@ -466,8 +514,8 @@ public sealed partial class BattleSim
                     ref readonly var lead = ref _b[FirstWorker + c.Lead - 1]; var (sin, cos) = MathF.SinCos(lead.Yaw); var (ax, az) = TeamSpot(c.Place); float x = lead.X + cos * ax + sin * az, z = lead.Z - sin * ax + cos * az;
                     if (GoTo(i, ref b, x, z, -1, run * 1.2f, 0.3f)) { Move(i, ref b, 0, 0, false); b.Yaw = lead.Yaw; } Do(ref b, Act.TeamCarry); return true;
                 }
-                if ((uint)c.ToSlot >= (uint)w.Buildings.Count) return false; var s = w.Buildings[c.ToSlot]; var d = KindOf(s); var pace = run * CarryPace * (c.Team > 1 ? Math.Clamp(_d.Supply.CratePace / CarryPace, 0.3f, 1) : 1);
-                if (!GoTo(i, ref b, s.X, s.Z, -1, pace, MathF.Max(d.HalfWide, d.HalfDeep) + 2.5f)) { Do(ref b, c.Team > 1 ? Act.TeamCarry : Act.Carry); return true; }
+                if ((uint)c.ToSlot >= (uint)w.Buildings.Count) return false; var s = w.Buildings[c.ToSlot]; var pace = run * CarryPace * (c.Team > 1 ? Math.Clamp(_d.Supply.CratePace / CarryPace, 0.3f, 1) : 1);
+                if (!ByStore(s, b) && !GoTo(i, ref b, c.AimX, c.AimZ, -1, pace, 1f)) { Do(ref b, c.Team > 1 ? Act.TeamCarry : Act.Carry); return true; }
                 Move(i, ref b, 0, 0, false); Do(ref b, c.Feed ? Act.Feed : Act.SetDown); ref var f = ref fx.Add(FxKind.Goods, i, c.ToSlot); f.V = CarryMark; f.W = PutIt; return true;
             }
             default: Move(i, ref b, 0, 0, false); Do(ref b, c.Feed ? Act.Feed : Act.SetDown); return true;
@@ -477,10 +525,10 @@ public sealed partial class BattleSim
     /// <summary>Where a man of a team walks, in his leader's frame (across, along): the leader at the front left of the frame, the others beside and behind him.</summary>
     internal static (float Across, float Along) TeamSpot(int place) => place switch { 1 => (1.3f, 0), 2 => (0, -2.4f), 3 => (1.3f, -2.4f), 4 => (0.65f, -3.4f), _ => (0.65f * (place % 3), -1.2f * (place / 3)) };
 
-    /// <summary>Every man of the leader u's team stands by the store (any thread: reads only).</summary>
-    private bool TeamThere(int u, Structure s, float near)
+    /// <summary>Every man of the leader u's team stands by the store, by its outline (any thread: reads only).</summary>
+    private bool TeamThere(int u, Structure s)
     {
-        var h = _haul; var key = u + 1; for (var m = 0; m < h.Hands.Length; m++) { if (m == u || h.Hands[m].Stage == 0 || h.Hands[m].Lead != key) continue; ref readonly var b = ref _b[FirstWorker + m]; float dx = b.X - s.X, dz = b.Z - s.Z; if (dx * dx + dz * dz > near * near) return false; } return true;
+        var h = _haul; var key = u + 1; for (var m = 0; m < h.Hands.Length; m++) { if (m == u || h.Hands[m].Stage == 0 || h.Hands[m].Lead != key) continue; ref readonly var b = ref _b[FirstWorker + m]; if (!ByStore(s, b, h.Hands[m].Place + 3)) return false; } return true;
     }
 
     /// <summary>A runner's or a gun crew's man's walk (many threads: writes only himself and a deed). Speed: his running pace; loaded, supply.carryPace of it.</summary>
@@ -505,7 +553,7 @@ public sealed partial class BattleSim
         if (what == TakeIt && c.Stage == 1 && s.Number == c.From)
         {
             var to = Store(c.To, c.ToSlot); var n = s.Stands && to is not null ? Math.Clamp(Math.Min(c.Many, s.Has[g]), 0, ushort.MaxValue) : 0; s.Going[g] = Math.Max(0, s.Going[g] - c.Many);
-            if (to is not null) to.Coming[g] = Math.Max(0, to.Coming[g] - (c.Many - n)); if (n == 0) { c.Many = 0; DropCarry(u); PileGone(s); return; }
+            if (to is not null) to.Coming[g] = Math.Max(0, to.Coming[g] - (c.Many - n)); if (n == 0) { Shun(c.From, c.To, false); /* v0.1.4 (note 4): an empty pickup is a strike */ c.Many = 0; DropCarry(u); PileGone(s); return; }
             s.Has[g] -= n; s.Version++; c.Many = n; c.Stage = 2; c.Until = _tick + (int)MathF.Ceiling(MathF.Max(0, _d.Carry.LiftSeconds) * ISimView.TicksPerSecond); b.Load = (byte)g; b.Many = (ushort)n;
             TeamStage(u, 2, c.Until); // a team carries it on its poles: only the leader holds the load, so the gun is drawn once, in the middle of the team (review)
             PileGone(s);

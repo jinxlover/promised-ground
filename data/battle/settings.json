@@ -214,8 +214,7 @@
       "*.reach": {"name": "{Many}: reach (m)", "means": "Supply depot and ship: how far off squads are served. Mine: how near the ore must be. Tower: its link.", "range": [0, 1500]},
       "*.rate": {"name": "{Many}: pieces a minute", "means": "With all its labourers.", "range": [0, 600]},
       "*.gap": {"name": "{Many}: metres to the next one", "means": "Of the same kind. Mines: so a field has room for only so many.", "range": [0, 500]},
-      "*.room": {"name": "{Many}: men inside", "means": "How many it takes in.", "range": [0, 60], "step": 1, "acts": "new"},
-      "*.goodsRoom": {"name": "{Many}: room for factory goods", "means": "Iron, copper, coal, food and ore, apart from its ammunition.", "range": [0, 5000], "step": 1}
+      "*.room": {"name": "{Many}: men inside", "means": "How many it takes in.", "range": [0, 60], "step": 1, "acts": "new"}
     } },
     { "tab": "Prices", "group": "{Many}", "at": "war.recipes", "numbers": {
       "*.iron": {"name": "For {many}: iron", "means": "What the works needs each time.", "range": [0, 200]},
@@ -1428,7 +1427,31 @@
       "setSeconds": {"name": "Seconds to set a load down", "means": "", "range": [0, 5]},
       "feedSeconds": {"name": "Seconds to feed a works", "means": "", "range": [0, 7]},
       "pileJoin": {"name": "Loads set down join a pile within (m)", "means": "", "range": [0, 30]},
-      "pilesMost": {"name": "Most piles", "means": "", "step": 1, "more": true, "range": [0, 300]} } },
+      "pilesMost": {"name": "Most piles", "means": "", "step": 1, "more": true, "range": [0, 300]},
+      "stuckAfter": {"name": "Seconds without headway before a labourer gives a job up", "means": "", "range": [1, 300]},
+      "stuckGain": {"name": "Headway that counts (m)", "means": "", "range": [0, 10]},
+      "pickupFails": {"name": "Empty pickups before a walk is shunned", "means": "", "step": 1, "range": [1, 10]},
+      "shunFor": {"name": "Seconds a walk given up is shunned", "means": "", "range": [0, 600]},
+      "edgeGap": {"name": "Carriers stand off a wall (m)", "means": "", "range": [0, 6]},
+      "edgeSpread": {"name": "Carriers stand apart along a wall (m)", "means": "", "range": [0, 5]} } },
+    {"tab": "War", "group": "Shared storage: the ship", "at": "war.storage.ship", "track": "storage", "numbers": {
+      "iron": {"name": "Ship's room for iron", "means": "", "step": 1, "range": [0, 5000]},
+      "copper": {"name": "Ship's room for copper", "means": "", "step": 1, "range": [0, 5000]},
+      "coal": {"name": "Ship's room for coal", "means": "", "step": 1, "range": [0, 5000]},
+      "food": {"name": "Ship's room for food", "means": "", "step": 1, "range": [0, 5000]},
+      "ironOre": {"name": "Ship's room for iron ore", "means": "", "step": 1, "range": [0, 5000]},
+      "steel": {"name": "Ship's room for steel", "means": "", "step": 1, "range": [0, 5000]},
+      "howitzer": {"name": "Ship's room for howitzers", "means": "", "step": 1, "range": [0, 50]},
+      "mortar": {"name": "Ship's room for mortars", "means": "", "step": 1, "range": [0, 50]} } },
+    {"tab": "War", "group": "Shared storage: each supply depot", "at": "war.storage.depot", "track": "storage", "numbers": {
+      "iron": {"name": "Supply depot's room for iron", "means": "", "step": 1, "range": [0, 5000]},
+      "copper": {"name": "Supply depot's room for copper", "means": "", "step": 1, "range": [0, 5000]},
+      "coal": {"name": "Supply depot's room for coal", "means": "", "step": 1, "range": [0, 5000]},
+      "food": {"name": "Supply depot's room for food", "means": "", "step": 1, "range": [0, 5000]},
+      "ironOre": {"name": "Supply depot's room for iron ore", "means": "", "step": 1, "range": [0, 5000]},
+      "steel": {"name": "Supply depot's room for steel", "means": "", "step": 1, "range": [0, 5000]},
+      "howitzer": {"name": "Supply depot's room for howitzers", "means": "", "step": 1, "range": [0, 50]},
+      "mortar": {"name": "Supply depot's room for mortars", "means": "", "step": 1, "range": [0, 50]} } },
     {"tab": "War", "group": "Works stop at", "at": "works.works.enough", "track": "economy", "numbers": {
       "cartridges": {"name": "Works stop making laser cartridges at", "means": "What our side holds.", "step": 1, "range": [0, 2000]},
       "shells": {"name": "Works stop making shells at", "means": "What our side holds.", "step": 1, "range": [0, 2000]},
