@@ -103,7 +103,9 @@ public sealed partial class BattleSim
         ref var a = ref _armour[t]; ref var b = ref _b[FirstTruck + t]; if (a.Id == b.Id && a.Id != 0) return ref a; var l = LayoutOf(b);
         a = new ArmourState { Id = b.Id, Layout = l, Smoke = l >= 0 ? _layouts[l].Smoke : 0, BurnAt = -1, Mend = -1, DriverHp = 100 };
         for (var p = 0; p < PartsMost; p++) _parts[t * PartsMost + p] = l >= 0 && p < _layouts[l].N ? _layouts[l].Health[p] : 0;
-        for (var s = 0; s < SeatsMost; s++) _seats[t * SeatsMost + s] = -1; return ref a;
+        for (var s = 0; s < SeatsMost; s++) _seats[t * SeatsMost + s] = -1;
+        if (l >= 0 && _layouts[l].SeatPart[SeatDriver] >= 0 && IsTransport(t)) { _seats[t * SeatsMost + SeatDriver] = DriverAboard; a.Seated = true; } // a transport comes with its driver
+        return ref a;
     }
 
     /// <summary>Its layout when its state is this body's (any thread, reads only), else null: a vehicle not seen yet by the one-thread pass counts as whole.</summary>
@@ -115,34 +117,36 @@ public sealed partial class BattleSim
     private byte PartState(int t, PartsLayout l, int p) { var h = _parts[t * PartsMost + p]; return h <= 0 ? (byte)2 : h < l.Health[p] * AD.DamagedAt ? (byte)1 : (byte)0; }
     /// <summary>Someone sits in this seat (the transport's own driver counts while he lives).</summary>
     private bool SeatTaken(int t, int seat) => _seats[t * SeatsMost + seat] is >= 0 or DriverAboard;
+    /// <summary>A seat its crew have left empty (a vehicle whose crew never sat counts as fully manned: the rules' own test vehicles).</summary>
+    private bool SeatEmpty(int t, int seat) => _armour[t].Seated && !SeatTaken(t, seat);
 
     // ---- What its parts let it do (any thread: reads only)
 
     /// <summary>Share of its speed its parts and crew allow: 0 it can't move (a destroyed engine, gearbox, track or wheels, or nobody at the wheel).</summary>
     private float ArmourPace(int t)
     {
-        if (Known(t) is not { } l) return 1; if (l.SeatPart[SeatDriver] >= 0 && !SeatTaken(t, SeatDriver)) return 0; var pace = 1f;
+        if (Known(t) is not { } l) return 1; if (l.SeatPart[SeatDriver] >= 0 && SeatEmpty(t, SeatDriver)) return 0; var pace = 1f;
         for (var p = 0; p < l.N; p++) { if (l.Does[p] is not (DoesEngine or DoesTransmission or DoesTracks or DoesWheels)) continue; var s = PartState(t, l, p); if (s == 2) return 0; if (s == 1) pace = MathF.Min(pace, l.Slow[p]); }
         return pace;
     }
     /// <summary>Share of its turret's (or rack's) turning its parts and crew allow: 0 jammed, or nobody to lay it.</summary>
     private float ArmourTurn(int t)
     {
-        if (Known(t) is not { } l) return 1; if (l.HasGunner && !SeatTaken(t, SeatGunner)) return 0; var turn = 1f;
+        if (Known(t) is not { } l) return 1; if (l.HasGunner && SeatEmpty(t, SeatGunner)) return 0; var turn = 1f;
         for (var p = 0; p < l.N; p++) { if (l.Does[p] != DoesTurret) continue; var s = PartState(t, l, p); if (s == 2) return 0; if (s == 1) turn = MathF.Min(turn, l.Slow[p]); }
         return turn;
     }
     /// <summary>Whether its gun (or rack, or digging arm) can work: breech, barrel and arm not destroyed, and a gunner in his seat.</summary>
     private bool ArmourGun(int t)
     {
-        if (Known(t) is not { } l) return true; if (l.HasGunner && !SeatTaken(t, SeatGunner)) return false;
+        if (Known(t) is not { } l) return true; if (l.HasGunner && SeatEmpty(t, SeatGunner)) return false;
         for (var p = 0; p < l.N; p++) if (l.Does[p] is DoesBreech or DoesBarrel or DoesArm && PartState(t, l, p) == 2) return false;
         return true;
     }
     /// <summary>Its reload time times this: a damaged breech, no loader.</summary>
     private float ArmourReload(int t)
     {
-        if (Known(t) is not { } l) return 1; var r = l.HasLoader && !SeatTaken(t, SeatLoader) ? MathF.Max(1, AD.NoLoader) : 1;
+        if (Known(t) is not { } l) return 1; var r = l.HasLoader && SeatEmpty(t, SeatLoader) ? MathF.Max(1, AD.NoLoader) : 1;
         for (var p = 0; p < l.N; p++) if (l.Does[p] == DoesBreech && PartState(t, l, p) == 1) r *= MathF.Max(1, AD.BreechSlow);
         return r;
     }
@@ -151,7 +155,7 @@ public sealed partial class BattleSim
     /// <summary>Its gun's reach times this: damaged or destroyed sights, no commander.</summary>
     private float ArmourReach(int t)
     {
-        if (Known(t) is not { } l) return 1; var r = l.HasCommander && !SeatTaken(t, SeatCommander) ? Math.Clamp(AD.NoCommander, 0, 1) : 1;
+        if (Known(t) is not { } l) return 1; var r = l.HasCommander && SeatEmpty(t, SeatCommander) ? Math.Clamp(AD.NoCommander, 0, 1) : 1;
         for (var p = 0; p < l.N; p++) if (l.Does[p] == DoesOptics) { var s = PartState(t, l, p); if (s == 2) r *= Math.Clamp(AD.OpticsGone, 0, 1); else if (s == 1) r *= Math.Clamp(AD.OpticsDamaged, 0, 1); }
         return r;
     }
@@ -169,8 +173,8 @@ public sealed partial class BattleSim
     {
         ref var b = ref _b[i]; var k = _d.Kinds[b.Kind]; var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
         if (dir.Y < -0.5f && -dir.Y > flat) { plate = k.Top; return 3; }
-        var turned = MathF.Abs(Angle(b.Yaw, MathF.Atan2(-dir.X, -dir.Z))); var slant = turned < 0.9f ? 1 + 0.45f * turned : 1 + 0.35f * MathF.Abs(MathF.Cos(turned));
-        var face = turned < 0.9f ? 0 : turned < 2.2f ? 1 : 2; plate = (face == 0 ? k.Front : face == 1 ? k.BySide : k.Rear) * slant; return face;
+        var turned = MathF.Abs(Angle(b.Yaw, MathF.Atan2(-dir.X, -dir.Z))); var face = turned < 0.9f ? 0 : turned < 2.2f ? 1 : 2;
+        var off = face == 0 ? turned : face == 1 ? MathF.Abs(turned - MathF.PI / 2) : MathF.PI - turned; plate = (face == 0 ? k.Front : face == 1 ? k.BySide : k.Rear) * (1 + 0.45f * off); return face; // met at a slant, thicker
     }
 
     /// <summary>A hit on vehicle i from the world point <paramref name="from"/> going along <paramref name="dir"/>: <paramref name="damage"/> before the plate, its strength
@@ -299,13 +303,18 @@ public sealed partial class BattleSim
         {
             ref var b = ref _b[first + t]; if (!b.Able || b.Role != Role.Driver) continue; ref var a = ref ArmourNow(t); if (a.Layout < 0) continue; var l = _layouts[a.Layout];
             if (a.CookAt != 0 && _tick >= a.CookAt) { CookOff(t, l); continue; }
-            if (half) SeatCrew(t, ref a, l);
+            if (half || !a.Seated) SeatCrew(t, ref a, l);
             if (!second) continue; a.SmokeCool = MathF.Max(0, a.SmokeCool - 1);
             if (a.Burn > 0) { Burning(t, ref a, l); if (!_b[first + t].Able) continue; }
             if (a.Seated && !AnyCrew(t, l)) { Out(t); Kill(first + t, Vector3.Zero, 0, 0); continue; } // v0.1.1 (item 3): nobody left in it: a wreck
             ThrowSmoke(t, ref a, l); FieldMend(t, ref a, l);
         }
     }
+
+    /// <summary>A vehicle that has a crew squad of its own (the Ox, howitzer tank, Sower, Construction Vehicle), by its ride, even before they are aboard.</summary>
+    private bool IsCrewed(int t) { ref readonly var r = ref _w!.Rides[t]; return r.BattleTank || r.GunTank || r.Armed || r.Plough; }
+    /// <summary>A troop transport: its own driver drives it (no crew squad).</summary>
+    private bool IsTransport(int t) { ref readonly var b = ref _b[FirstTruck + t]; return b.Shell != SowerShell && _d.Kinds[b.Kind].Name == "truck" && !IsCrewed(t); }
 
     /// <summary>Anyone of its crew left able in a seat or waiting to take one (the transport: its driver, or riders who can take the wheel).</summary>
     private bool AnyCrew(int t, PartsLayout l)
@@ -325,7 +334,7 @@ public sealed partial class BattleSim
         var truck = FirstTruck + t; var at = t * SeatsMost; var q = CrewOf(t);
         if (q is null)
         {
-            if (l.SeatPart[SeatDriver] < 0) return; if (!a.Seated) { a.Seated = true; if (a.DriverHp > 0) _seats[at + SeatDriver] = DriverAboard; }
+            if (l.SeatPart[SeatDriver] < 0 || !IsTransport(t)) return; if (!a.Seated) { a.Seated = true; if (a.DriverHp > 0) _seats[at + SeatDriver] = DriverAboard; }
             if (_seats[at + SeatDriver] == DriverAboard) return; if (Riders(truck) == 0) { a.MoveOver = 0; return; }
             a.MoveOver += 0.5f; if (a.MoveOver >= AD.MoveOver) { _seats[at + SeatDriver] = DriverAboard; a.DriverHp = 100; a.MoveOver = 0; } return; // a rider moves over to the wheel
         }
@@ -433,7 +442,7 @@ public sealed partial class BattleSim
             if (l.Does[p] >= DoesDriver) continue; var s = PartState(t, l, p); if (s == 1) hurt = true; if (s != 2) continue;
             switch (l.Does[p]) { case DoesTracks: return WordTracks; case DoesWheels: return WordWheels; case DoesEngine: return WordEngine; case DoesTransmission: return WordGearbox; case DoesTurret: return WordTurret; case DoesBreech or DoesBarrel: return WordGunOut; case DoesArm: return WordArm; }
         }
-        if (l.SeatPart[SeatDriver] >= 0 && !SeatTaken(t, SeatDriver)) return WordNoDriver; if (l.HasGunner && !SeatTaken(t, SeatGunner)) return WordGunOut;
+        if (l.SeatPart[SeatDriver] >= 0 && SeatEmpty(t, SeatDriver)) return WordNoDriver; if (l.HasGunner && SeatEmpty(t, SeatGunner)) return WordGunOut;
         return hurt ? WordDamaged : null;
     }
 
@@ -449,7 +458,7 @@ public sealed partial class BattleSim
     /// <summary>Our vehicles: their parts, crew and shells, for the machine cards (rtsui draws them). One bit a part in Modules (works: not destroyed) and Damaged.</summary>
     public int CopyVehicles(Span<VehicleNow> into)
     {
-        if (_w is null) return 0; var n = 0; var first = FirstTruck;
+        if (_w is null) return 0; Layouts(); var n = 0; var first = FirstTruck;
         for (var t = 0; t < TruckSlots && n < into.Length; t++)
         {
             ref readonly var b = ref _b[first + t]; if (!b.Able || b.Role != Role.Driver || Known(t) is not { } l) continue; ref readonly var a = ref _armour[t]; ref readonly var r = ref _w.Rides[t];
