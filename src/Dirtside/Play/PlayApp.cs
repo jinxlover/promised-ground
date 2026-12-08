@@ -172,7 +172,7 @@ public sealed partial class PlayApp : IKeysHost
 
     private PlayApp(PlaySettings settings, string file, PlaySetup setup, PlaySmoke? script, string? note)
     {
-        Settings = settings; Gore.GorePart.Level = settings.Gore; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; _step = StepOnce; _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
+        Settings = settings; Gore.GorePart.Level = settings.Gore; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; _step = StepOnce; _fastStep = FastAhead; _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API); Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE); Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE); Glfw.WindowHint(GlfwWindowHint.Focused, shown); Glfw.WindowHint(GlfwWindowHint.FocusOnShow, shown);
         _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = Homes.Name, Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); Fitted(script is not null); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); Apply(Settings, first: true); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _strip = new HudStrip(_ui.Measure); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close(); _menu.Trouble = note;
         Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); if (Settings.FullScreen) GoFull(true); _window.Visible = true;
@@ -209,6 +209,7 @@ public sealed partial class PlayApp : IKeysHost
             while (!_window.ShouldClose)
             {
                 Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = now; _dt = _script is null or { Long: true } or { RealTime: true } ? Math.Clamp(real, 0, 0.1f) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
+                if (_script is not null) Wait(); // v0.1.3 (perf): a script reads the battle; never while fast time steps it beside the card
                 if (_c is not null && _script is not null && !_script.Before()) break; var size = _script?.Size ?? _window.FramebufferSize;
                 if (size.X <= 0 || size.Y <= 0 || _script is null && _window.IsIconified)
                 {
@@ -294,15 +295,30 @@ public sealed partial class PlayApp : IKeysHost
 
     private void Wait(bool quiet = false) { try { _ahead?.GetAwaiter().GetResult(); } catch when (quiet) { } _ahead = null; }
     private static long Need(double t) => (long)Math.Floor(t / Tick + 1e-9) + 1;
-    /// <summary>The card has its work and we would only wait: the next tick, if the next frame will want it.</summary>
-    private void StepAhead() { if (_ahead is null && _effective > 0 && _sim!.Tick == _told && Need(_time + _dt * _effective) > _told) _ahead = Task.Run(_step); }
+    /// <summary>The card has its work and we would only wait: the next tick, if the next frame will want it. v0.1.3 (perf, playtest 10): in fast time, the next frame's
+    /// whole batch of ticks, as many as fit beside the card's drawing (<see cref="AheadMs"/>); the next frame shows them to the picture, the sound and the parts once.</summary>
+    private void StepAhead()
+    {
+        _mainMs = Stopwatch.GetElapsedTime(_workAt).TotalMilliseconds; if (_ahead is not null || _effective <= 0 || _sim!.Tick != _told) return; var need = Need(_time + _dt * _effective) - _told; if (need <= 0) return;
+        if (_effective >= Fast && _sim is IWar { AtWar: true } && _tape!.From is null) { _fastAsk = FastPiece((int)Math.Min(need, 400), AheadMs); _ahead = Task.Run(_fastStep); return; }
+        _ahead = Task.Run(_step);
+    }
+    /// <summary>v0.1.3 (perf, playtest 10): the fast-time batch stepped beside the card: asked, done, why it stopped, and how long it took.</summary>
+    private void FastAhead()
+    {
+        var t = Stopwatch.GetTimestamp(); _tape!.Feed(); var n = ((IWar)_sim!).Run(_fastAsk, out var why); _tape.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds;
+        _stepMs += ms; _fastDone = n; _fastWhy = why; _fastMs = ms;
+    }
+    private int _fastAsk, _fastDone; private string _fastWhy = ""; private double _fastMs, _mainMs; private long _workAt; private readonly Action _fastStep;
+    /// <summary>The rules' share beside the card in fast time: what is left of one frame at app.fastFps after the frame's own work, at least 4 ms, at most the frame budget.</summary>
+    private double AheadMs => Math.Clamp(1000.0 / Math.Clamp(InterfaceData.Now.App.FastFps, 10, 240) - _mainMs - 1, 4, Budget);
     /// <summary>One step of the rules, and everything that belongs to it, on whatever thread has time.</summary>
     private void StepOnce() { var t = Stopwatch.GetTimestamp(); _tape!.Feed(); _sim!.Step(); _tape.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _stepMs += ms; RulesMs += ms; RulesTicks++; }
     private string Heard() { if (_sound is not { } s) return ""; var m = s.Audio.State(); return $"{m.Voices} voices now, {m.Stats.PeakVoices} at most; {s.Heard} sounds sent, {m.Stats.Started} played, {m.Stats.Stolen} gave way, {m.Stats.Dropped} found no room, {s.Audio.Underruns} gaps{(s.Audio.Failure is { } f ? "; FAILED: " + f : "")}"; }
 
     private void Work()
     {
-        _watch.Begin(); Wait(); _watch.Lap("waiting for the rules"); var window = new Vector2(_swapchain.Width, _swapchain.Height); var scale = Ui.ScaleFor(window.X, window.Y); var input = _hands.Take(_dt, scale, out var typed); if (_hands.Caught) input.Mouse = window / scale / 2; // a caught cursor is the middle of the picture
+        _watch.Begin(); Wait(); _watch.Lap("waiting for the rules"); _workAt = Stopwatch.GetTimestamp(); var window = new Vector2(_swapchain.Width, _swapchain.Height); var scale = Ui.ScaleFor(window.X, window.Y); var input = _hands.Take(_dt, scale, out var typed); if (_hands.Caught) input.Mouse = window / scale / 2; // a caught cursor is the middle of the picture
         if (_want is { } want && _making is null) { LeaveWar(); TearDown(); Setup = want; _want = null; _recording = null; (_spareMen, _spareBugs) = Unbounded ?? (220, 3000); if (want.Replay is { } file) { _recording = ProblemReport.Open(file); (_spareMen, _spareBugs) = (_recording.SpareMen, _recording.SpareBugs); Setup = want = want with { Save = _recording.Setup.Save }; } var (men, bugs) = (_spareMen, _spareBugs); var free = Unbounded is not null && want.Replay is null; _making = Task.Run(() => Make(want, men, bugs, free)); }
         SaveWork(); if (_c is not { } c) { Loading(input, window, typed); return; } if (LogoUp) { Blank(input, window, typed, ""); return; } if (GameLog.On(Area.Input)) Typed(input);
         if (_remake) { _remake = false; Remake(c); }
@@ -359,6 +375,7 @@ public sealed partial class PlayApp : IKeysHost
     {
         var to = _time + _dt * _effective; if (_effective == 0 && _watch.Steps > 0 && !_menu.Open) { _watch.Steps--; to = (_told + 1) * Tick - 1e-5; } var began = Stopwatch.GetTimestamp(); var stepped = false;
         if (_effective >= Fast && _sim is IWar { AtWar: true } war && _tape!.From is null) { Run(c, war, to); return; }
+        if (_fastDone > 0 && _sim!.Tick != _told) TakeBatch(c, out _); // a fast batch, and then a slower speed or a pause: shown now, not replayed tick by tick
         while (_told < Need(to))
         {
             if (_sim!.Tick == _told) { if (stepped && Stopwatch.GetElapsedTime(began).TotalMilliseconds > Budget) break; StepOnce(); stepped = true; } // v0.1.2 (app): the frame's budget (data/interface.json app.frameBudgetMs)
@@ -371,7 +388,13 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>Fast time: everything until the frame's time in one go, as long as nothing happens. The picture gets one tick that holds all that happened in them. When the rules stop by themselves, time goes on at 1x and says why.</summary>
     private void Run(PlayContext c, IWar war, double to)
     {
-        if (_sim!.Tick != _told) { _told++; c.Live.TickTime = (_told - 1) * Tick; _picture!.Tick(_watch); _sound!.Tick(c.Live); foreach (var p in _parts) p.OnTick(c); }
+        // v0.1.3 (perf, playtest 10): what was stepped beside the card (one tick, or fast time's batch) is shown to the picture, the sound and the parts once, and then the frame
+        // draws: no more rules on this thread, so the frame rate holds and the speed gives way instead (the top bar's real speed says so).
+        if (_sim!.Tick != _told)
+        {
+            var batch = TakeBatch(c, out var whyAhead);
+            if (batch > 0) { Ticked(c); if (batch < _fastAsk || whyAhead != "") { Stop(c, whyAhead); return; } _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5)); return; }
+        }
         var want = (int)Math.Min(Need(to) - _told, 400); if (want <= 0) { _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5)); return; }
         // v0.1.2 (app; 3-hour run issue 11): in pieces, until the frame's budget is spent: the speed drops, the frame rate doesn't. Each piece is shown to the picture,
         // the sound and the parts (a piece's happenings are kept until then).
@@ -384,9 +407,19 @@ public sealed partial class PlayApp : IKeysHost
             var left = Budget - Stopwatch.GetElapsedTime(began).TotalMilliseconds; if (left <= 0) break; piece = FastPiece(want - done, left);
         }
         Ticked(c);
-        if (stopped) { c.Speed = 1; Stopped = why == "" ? "Fast time stopped" : "Fast time stopped: " + why; /* v0.1.2 (C0): something of ours lost says no reason (news is gone) */ _stoppedUntil = _time + 8; GameLog.Say(Area.Game, $"{Stopped} at tick {_told}"); _time = _told * Tick - 1e-5; return; }
+        if (stopped) { Stop(c, why); return; }
         _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5));
     }
+    /// <summary>v0.1.3 (perf, playtest 10): the ticks stepped beside the card, all at once: the picture, the sound and the parts see them in one tick (the rules kept every
+    /// happening of the batch for it). The answer: how many came as fast time's batch (0: one ordinary tick ahead), and why the rules stopped it.</summary>
+    private int TakeBatch(PlayContext c, out string why)
+    {
+        var batch = _fastDone; why = _fastWhy; _fastDone = 0; _fastWhy = ""; _told = _sim!.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick;
+        _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
+        if (batch > 0) _msPerTick = _msPerTick <= 0 ? _fastMs / batch : _msPerTick * 0.7 + _fastMs / batch * 0.3; return batch;
+    }
+    /// <summary>The rules stopped fast time by themselves: 1x, and the reason on the screen a while.</summary>
+    private void Stop(PlayContext c, string why) { c.Speed = 1; Stopped = why == "" ? "Fast time stopped" : "Fast time stopped: " + why; /* v0.1.2 (C0): something of ours lost says no reason (news is gone) */ _stoppedUntil = _time + 8; GameLog.Say(Area.Game, $"{Stopped} at tick {_told}"); _time = _told * Tick - 1e-5; }
 
     private void Keys(PlayContext c, PlayInput input)
     {
