@@ -265,12 +265,12 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A squad in a bunker may send its runner: the bunker stands and is not being attacked (<see cref="Besieged"/>).</summary>
-    private bool RunnerMayGo(Squad q) => BunkerOf(q) is { } s && s.Stands && s.Men is not null && !Besieged(s);
+    private bool RunnerMayGo(Squad q) => BunkerOf(q) is { } s && s.Stands && (s.Men is not null || HasRooms(s) && RoomsHeld(q)) && !Besieged(s); // v0.1.2 (rooms W4, B17 3.3): and a squad holding a building with rooms
 
     /// <summary>Who of a squad in a bunker runs for ammunition, lowest first: a man outside without a place, then one at a waiting place, then a rifle slit, then a nest (the gunner and the sergeant never: Assign leaves them out).</summary>
     private int RunnerRank(Squad q, in Body b)
     {
-        if (b.Port < 0) return 0; if (BunkerOf(q) is not { } s || s.Men is null || b.Within != s.Number) return 4; var kind = Spot(s, KindOf(s), b.Port).Kind; return kind == 0 ? 1 : kind == 1 ? 2 : 3;
+        if (b.Port < 0) return 0; if (BunkerOf(q) is { Men: null } r && HasRooms(r)) return RoomRunnerRank(b, r); /* v0.1.2 (rooms W4) */ if (BunkerOf(q) is not { } s || s.Men is null || b.Within != s.Number) return 4; var kind = Spot(s, KindOf(s), b.Port).Kind; return kind == 0 ? 1 : kind == 1 ? 2 : 3;
     }
 
     /// <summary>Once a second: a free port is taken by a man from a waiting place, or by a man whose own arc has been empty for bunker.swapAfter seconds while bugs are in the free one's.</summary>

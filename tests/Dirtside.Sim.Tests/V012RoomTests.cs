@@ -168,6 +168,21 @@ public class V012RoomTests : IDisposable
         Assert.True(used < 4096, $"{used} bytes in 200 ticks");
     }
 
+    /// <summary>Check 9 (review): fire asked on a room of ours (a Flame bug's) burns the men in it; a Flame bug put in a room beside them fights there for a while without breaking the
+    /// rooms. Break: RoomBurn hurting nobody.</summary>
+    [Fact]
+    public void Fire_in_a_room_burns_the_men_in_it()
+    {
+        var (s, q, w) = War("block"); using var _ = s; var rn = Rooms(s, w); var b = Bodies(s);
+        s.Give(new Order(OrderKind.Move, q.I, w.X, w.Z, What: 2)); for (var t = 0; t < 20 * 60 && rn.Ours < 3; t++) s.Step(); Assert.True(rn.Ours >= 3, "they didn't go in");
+        var man = Enumerable.Range(q.First, q.Count).First(i => b[i].Where == WhereIs.Room && b[i].Alive); var hp = b[man].Hp; rn.FlameAsk = 1 << (b[man].Room - 1); s.Step();
+        Assert.True(b[man].Hp < hp || !b[man].Alive, "the fire hurt nobody"); Assert.Equal(0, rn.FlameAsk);
+        var p = rn.Plan ?? RoomPlan.Of(rn.File)!; var kind = Enumerable.Range(0, s.Puttable.Count).First(k => s.Puttable[k].Side == Side.Bugs && s.Puttable[k].Kind == "bug_taper");
+        s.Do(new Cheat(CheatKind.Put, kind, 1, w.X + 60, w.Z + 60)); s.Step(); var bug = Enumerable.Range(0, b.Length).Last(i => b[i].Side == Side.Bugs && b[i].Alive && !b[i].Gone && b[i].Where == 0);
+        var room = b[man].Room - 1; var g = Enumerable.Range(0, p.Slots).FirstOrDefault(x => rn.Occ[x] < 0 && p.SpotRoom[x] != room && (p.Sees[room] & 1u << p.SpotRoom[x]) != 0 && p.SpotKind[x] != RoomPlan.Egg, -1); if (g < 0) return;
+        Assert.True((bool)Call(s, "PutInRoom", bug, w, rn, g)!); rn.Stirred = true; for (var t = 0; t < 200; t++) { s.Step(); Whole(s, w, rn); }
+    }
+
     /// <summary>Check 8: every bug small enough to climb (stacks.climbRadius, not the Psybug) has its Climb act and a climb clip that opens. Break: one clip file missing.</summary>
     [Fact]
     public void Every_climber_has_its_climb_clip()

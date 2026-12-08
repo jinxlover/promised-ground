@@ -66,6 +66,8 @@ internal sealed class RoomsNow
     public int Number, Slot; public string File = ""; public uint Cleared, Breach, Fallen, EggsGone, BugsIn, OursIn, Seen; public bool Stirred, Collapsed, Listed;
     public int[] Occ = [], In = [], Resin = []; public int InN; public readonly float[] BreachX = new float[32], BreachZ = new float[32]; public readonly int[] BreachAt = new int[32];
     public float Heart = -1, Foot; public int HeartHit, PourAt, StirredAt, Ours, Gnawed;
+    /// <summary>Rooms a Flame bug inside burns this tick (bits; gathered from the bugs' threads, taken by the one thread).</summary>
+    public int FlameAsk;
     [Save.Made("looked up again from File")] public RoomPlan? Plan;
 }
 
@@ -231,6 +233,7 @@ public sealed partial class BattleSim
         uint seen = 0; for (var r = 0; r < p.N; r++) if ((ours & 1u << r) != 0) seen |= p.Sees[r]; rn.Seen = seen | rn.Breach;
         if (ours != 0 && !rn.Stirred) { rn.Stirred = true; rn.StirredAt = _tick; } else if (ours == 0 && rn.Stirred && _tick - rn.StirredAt > 30 * ISimView.TicksPerSecond) rn.Stirred = false; if (ours != 0) rn.StirredAt = _tick;
         if (rn.HeartHit != 0) { var hit = Interlocked.Exchange(ref rn.HeartHit, 0) * 0.1f; HeartHurt(s, rn, hit); }
+        if (rn.FlameAsk != 0) RoomBurn(s, rn, p, (uint)Interlocked.Exchange(ref rn.FlameAsk, 0));
         if (!rn.Stirred) Pour(s, rn, p);
         if (!second) return;
         Eggs(s, rn, p); if (!ourSide && rn.Breach != 0 && ours == 0) Seal(s, rn, p); if (ourSide && bugs != 0) Gnaw(s, rn, p); if (rn.Stirred && bugs != 0 && ours != 0) GlueDoors(rn, p);
@@ -398,7 +401,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < rn.InN; k++)
         {
             var j = rn.In[k]; if (j == i) continue; ref readonly var t = ref _b[j]; if (t.Act == Act.Dead || t.Gone || t.Where != WhereIs.Room || t.Within != a.Within || MathF.Abs(_rmY[j] - _rmY[i]) > 1.5f || !SeesIn(p, a, t)) continue;
-            float dx = t.FloorX - a.FloorX, dz = t.FloorZ - a.FloorZ, along = dx * way.X + dz * way.Y; if (along <= after || along >= far || t.Side == a.Side && along < 0.75f) continue; // a mate at his shoulder is not on the line: the muzzle is past him var off = MathF.Abs(dx * way.Y - dz * way.X); if (off > _d.Kinds[t.Kind].Radius * 0.9f + (t.Down ? 0.2f : 0)) continue;
+            float dx = t.FloorX - a.FloorX, dz = t.FloorZ - a.FloorZ, along = dx * way.X + dz * way.Y; if (along <= after || along >= far || t.Side == a.Side && along < 0.75f) continue; /* a mate at his shoulder is not on the line: the muzzle is past him */ var off = MathF.Abs(dx * way.Y - dz * way.X); if (off > _d.Kinds[t.Kind].Radius * 0.9f + (t.Down ? 0.2f : 0)) continue; // review: the side test had been swallowed by the comment, so anyone ahead was 'on the line'
             far = along; best = j;
         }
         return best;
@@ -531,6 +534,13 @@ public sealed partial class BattleSim
             var slot = b.Port; if ((uint)slot < (uint)p.Slots && !WalkIn(i, ref b, s, p, rn, p.SpotRoom[slot], p.Spot[slot].X, p.Spot[slot].Y, k.Walk * b.Pace)) { if (_rmWay[i] == 0) Do(ref b, Act.Walk); return true; }
             if (b.Act != Act.Strike || b.ActTime > 0.8f) Do(ref b, Act.Idle); return true;
         }
+        if (b.Kind == TaperKind && _b[b.Target].Room != b.Room && SeesIn(p, b, _b[b.Target])) // the Flame bug burns the next room through the doorway (B17 3.4)
+        {
+            ref readonly var tf = ref _b[b.Target]; var tw = MathF.Atan2(tf.X - b.X, tf.Z - b.Z); b.Yaw = b.AimYaw = Turn(b.Yaw, tw, k.Turn * Dt * 2);
+            if (b.Cool <= 0 && MathF.Abs(Angle(b.Yaw, tw)) < 0.5f) { b.Cool = _d.Flame.Pause * b.Dice.Range(0.85f, 1.25f); b.Act = Act.Fire; b.ActTime = 0; Interlocked.Or(ref rn.FlameAsk, 1 << (tf.Room - 1)); }
+            else if (b.Act != Act.Fire || b.ActTime > 1.1f) Do(ref b, Act.Idle);
+            return true;
+        }
         ref readonly var t = ref _b[b.Target]; var reach = k.Radius + _d.Kinds[t.Kind].Radius + k.Reach * 0.8f; var d = MathF.Sqrt((t.FloorX - b.FloorX) * (t.FloorX - b.FloorX) + (t.FloorZ - b.FloorZ) * (t.FloorZ - b.FloorZ));
         if (d > reach || t.Room != b.Room) { if (!WalkIn(i, ref b, s, p, rn, t.Room - 1, t.FloorX, t.FloorZ, k.Run * b.Pace * 0.8f, reach * 0.8f) && _rmWay[i] == 0) Do(ref b, Act.Run); return true; }
         var to = MathF.Atan2(t.X - b.X, t.Z - b.Z); b.Yaw = b.AimYaw = Turn(b.Yaw, to, k.Turn * Dt * 2); if (b.Cool > 0) { if (b.Act != Act.Strike || b.ActTime > 0.8f) Do(ref b, Act.Idle); return true; }
@@ -633,6 +643,27 @@ public sealed partial class BattleSim
         if (rn.Heart <= 0 || hurt <= 0) return; var was = rn.Heart; rn.Heart = MathF.Max(0, rn.Heart - hurt); var full = MathF.Max(1, St.HeartHealth);
         if ((int)(was / full * 4) != (int)(rn.Heart / full * 4)) s.Version++; if (s == _w!.Hive && !s.Ruin) s.Hp = MathF.Min(s.Hp, MathF.Max(1, KindOf(s).Health * rn.Heart / full)); // its wounds show (the picture shows the heart by the Hive's health)
         if (rn.Heart <= 0 && !s.Ruin) { Think("The heart is dead", s.X, s.Z); Wreck(s); }
+    }
+
+    /// <summary>Fire from a Flame bug inside fills rooms: every man in them burns as in a trench (flame.dugIn), pressed and frightened; the fire shows on the floor. One thread.</summary>
+    private void RoomBurn(Structure s, RoomsNow rn, RoomPlan p, uint rooms)
+    {
+        var fl = _d.Flame; rooms &= ~rn.Fallen; if (rooms == 0) return;
+        for (var r = 0; r < p.N; r++) if ((rooms & 1u << r) != 0) { var m = World(s, p.Mid[r].X, p.Mid[r].Y); _h.Add(new Happening(HappeningKind.Fire, 0.3f, -1, -1, (ushort)Math.Clamp(fl.Burn, 1, 600), m.X, m.Y, rn.Foot + p.FloorY[r], default, fl.Wide * 2)); }
+        for (var k = 0; k < rn.InN; k++)
+        {
+            var i = rn.In[k]; ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Alive || b.Gone || b.Where != WhereIs.Room || b.Room is < 1 or > 32 || (rooms & 1u << (b.Room - 1)) == 0) continue;
+            var dmg = fl.Damage * fl.DugIn * b.Dice.Range(0.7f, 1.3f); b.Press = MathF.Min(1.3f, b.Press + fl.Press); b.Nerve -= fl.Nerve;
+            _h.Add(new Happening(HappeningKind.Hit, 0.3f, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); _burnKill = true; HurtPerson(i, dmg, new Vector3(0, 1, 0), 0.1f, 0.3f, 0.6f); _burnKill = false;
+        }
+    }
+
+    /// <summary>A man held in a bug's kill move in a room (BattleSim.Kills.cs Hold): his floor spot follows where the move holds him while that is in his room; else he stays where he stood.</summary>
+    private void RoomHeld(int i)
+    {
+        if (_w is not { } w || (uint)i >= (uint)_b.Length || i >= _rmAt.Length) return; ref var b = ref _b[i]; if (b.Where != WhereIs.Room) return; var at = _rmAt[i] - 1;
+        if ((uint)at >= (uint)w.Buildings.Count || _rooms[at] is not { } rn || PlanOf(rn) is not { } p || b.Room is < 1 or > 32 || b.Room > p.N) return; var s = w.Buildings[at]; var m = Model(s, b.X, b.Z);
+        if (RoomFile.Inside(m.X, m.Y, p.F.Rooms[b.Room - 1].Outline, 0)) { b.FloorX = m.X; b.FloorZ = m.Y; return; } var o = World(s, b.FloorX, b.FloorZ); b.X = b.LastX = o.X; b.Z = b.LastZ = o.Y;
     }
 
     // ---- Hooks (BattleSim.Hooks.Rooms.cs calls these)

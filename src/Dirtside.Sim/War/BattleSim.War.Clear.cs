@@ -239,7 +239,7 @@ public sealed partial class BattleSim
         {
             ref var b = ref _b[i]; if (!Goes(b)) continue; var inside = b.Where == WhereIs.Room && b.Within == s.Number; if (inside && (uint)b.Port < (uint)p.Slots && (cleared & 1u << p.SpotRoom[b.Port]) != 0 && Vector2.Distance(p.Spot[b.Port], near) < 12) continue;
             var g = NearestFree(p, rn, cleared, near, i); if (g < 0) break;
-            if (inside) MoveTo(i, rn, g); else if (b.Port == Outside) { var e = NearestExit(s, p, rn, b.X, b.Z); if (e < 0) continue; ExitIn(p, rn, e, out var er); if ((cleared & 1u << er) == 0) continue; var o = ExitOut(s, p, rn, e); if ((b.X - o.X) * (b.X - o.X) + (b.Z - o.Y) * (b.Z - o.Y) > 16) { b.GoX = o.X; b.GoZ = o.Y; continue; } GoInRoom(i, s, rn, e, g); }
+            if (inside) MoveTo(i, rn, g); else if (b.Port == Outside && !RunnerAway(q, i)) { var e = NearestExit(s, p, rn, b.X, b.Z); if (e < 0) continue; ExitIn(p, rn, e, out var er); if ((cleared & 1u << er) == 0) continue; var o = ExitOut(s, p, rn, e); if ((b.X - o.X) * (b.X - o.X) + (b.Z - o.Y) * (b.Z - o.Y) > 16) { b.GoX = o.X; b.GoZ = o.Y; continue; } GoInRoom(i, s, rn, e, g); }
         }
     }
 
@@ -278,6 +278,7 @@ public sealed partial class BattleSim
     private void Holding(Squad q, Structure s, RoomsNow rn, RoomPlan p)
     {
         var k = q.I; if (_cPhase[k] == CHold && rn.BugsIn != 0 && (rn.BugsIn & ~rn.OursIn) != 0 && !FollowsAnother(q, s)) { _cFront[k] = -1; Pick(q, s, rn, p); return; }
+        if (q.Fetcher >= 0) RunnerOutOfRooms(q, s, rn, p);
         var cleared = s.Side == Side.Humans ? AllRooms(p) & ~rn.Fallen & ~rn.BugsIn : rn.Cleared & ~rn.Fallen; if (cleared == 0) { if (_cPhase[k] == CHold && !FollowsAnother(q, s)) Pick(q, s, rn, p); return; }
         var able = 0; for (var i = q.First; i < q.First + q.Count; i++) if (Goes(_b[i])) able++; var want = Math.Max(1, (int)MathF.Round(able * Math.Clamp(_d.Clear.WindowShare, 0, 1)));
         // where the trouble is: the nearest bug the squad sees, from the building's middle
@@ -312,12 +313,27 @@ public sealed partial class BattleSim
 
     private static int BitOps(uint bits) => System.Numerics.BitOperations.TrailingZeroCount(bits);
 
+    // ---- The runner (B17 3.3: the squad's runner works as for bunkers)
+
+    /// <summary>The squad holds the building (not clearing it): its runner may go for a crate.</summary>
+    private bool RoomsHeld(Squad q) => (uint)q.I < (uint)_cPhase.Length && _cPhase[q.I] is CHold or CStop;
+    /// <summary>Who runs, lowest first: a man still outside, one waiting in a room, one at a window.</summary>
+    private int RoomRunnerRank(in Body b, Structure s) => b.Port == Outside ? 0 : b.Where != WhereIs.Room || b.Within != s.Number || PlanOf(s) is not { } p || (uint)b.Port >= (uint)p.Slots ? 4 : p.SpotWindow[b.Port] < 0 ? 1 : 3;
+    /// <summary>The runner, empty-handed with a store in reach: out by the nearest way out for a crate (his slot is given up; he comes back in as one waiting outside, and deals it out).</summary>
+    private void RunnerOutOfRooms(Squad q, Structure s, RoomsNow rn, RoomPlan p)
+    {
+        var i = q.Fetcher; if (i < q.First || i >= q.First + q.Count) return; ref var b = ref _b[i]; if (b.Where != WhereIs.Room || b.Within != s.Number || b.Load != 0 || !b.Able || b.Broken || Besieged(s) || !CanFetch(q)) return;
+        var e = NearestExit(s, p, rn, b.X, b.Z); if (e < 0) return; var o = ExitOut(s, p, rn, e); OutOfRoom(i, o.X, o.Y); b.Port = Outside; b.GoX = o.X; b.GoZ = o.Y; b.Reload = 0; Do(ref b, Act.Run);
+    }
+    /// <summary>The runner, just out without his crate: not back in yet.</summary>
+    private bool RunnerAway(Squad q, int i) => i == q.Fetcher && _b[i].Load == 0 && CanFetch(q);
+
     /// <summary>He takes slot g: walks to it inside, or comes in through the nearest way in (one at a time, clear.entryGap apart). False: not yet.</summary>
     private bool InOrAt(int i, Squad q, Structure s, RoomsNow rn, RoomPlan p, int g)
     {
         ref var b = ref _b[i]; if (rn.Occ[g] >= 0 && rn.Occ[g] != i) return false; if (b.Where == WhereIs.Room && b.Within == s.Number) { if (b.Port != g) MoveTo(i, rn, g); return true; }
-        if (b.Port != Outside) return false; var k = q.I; var e = NearestExit(s, p, rn, b.X, b.Z); if (e < 0) return false; var o = ExitOut(s, p, rn, e);
-        if ((b.X - o.X) * (b.X - o.X) + (b.Z - o.Y) * (b.Z - o.Y) > 9) { b.GoX = o.X; b.GoZ = o.Y; return false; } if (_tick < _cNext[k]) return false; _cNext[k] = _tick + Math.Max(1, (int)(_d.Clear.EntryGap * ISimView.TicksPerSecond)); GoInRoom(i, s, rn, e, g); return true;
+        if (b.Port != Outside || RunnerAway(q, i)) return false; var k = q.I; var e = NearestExit(s, p, rn, b.X, b.Z); if (e < 0) return false; var o = ExitOut(s, p, rn, e);
+        if ((b.X - o.X) * (b.X - o.X) + (b.Z - o.Y) * (b.Z - o.Y) > 9) { b.GoX = o.X; b.GoZ = o.Y; return false; } if (_tick < _cNext[k]) return false; _cNext[k] = _tick + Math.Max(1, (int)(_d.Clear.EntryGap * ISimView.TicksPerSecond)); GoInRoom(i, s, rn, e, g); DealOut(i); return true; // back with a crate: it goes round inside
     }
 
     // ---- Leaving

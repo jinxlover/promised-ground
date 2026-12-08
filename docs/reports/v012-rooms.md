@@ -50,10 +50,8 @@ Branch `track/v012-rooms`, worktree `E:/Dirtside-data/wt/v012-rooms`, cut from `
 | Work (hanging the flag) | existing Work | 0321 Gunplay as a fallback |
 
 ## Not done / readings
-- Kill moves are not started inside rooms (kills' `Takeable` leaves out men in buildings); bugs bite there as in the open.
-- Flame bugs inside strike like the others (no "burn the next room").
 - The AI aide never sends a squad into rooms (AI commander work is on hold).
-- No runner or crates for squads in rooms (only bunkers have runners).
+- Residents move in at the landing only; a Warren a new colony grows later stands empty until its bugs use it.
 
 ## Please try (owner)
 1. Right click a Warren with a squad: they stack at its doorway, go in and clear it room by room; the label counts rooms; eggs on the bottom floor break; at the end a man hangs our flag.
@@ -66,3 +64,11 @@ Branch `track/v012-rooms`, worktree `E:/Dirtside-data/wt/v012-rooms`, cut from `
 1. Breaching as a goal is the double right click on a wall (a plain right click uses the doorways). Fine, or its own button?
 2. Hive guards never leave the Hive, even when it goes to war. Right?
 3. The heart's wounds show on the Hive (its health drops with the heart's), so the heart model shows hurt and torn. Fine?
+
+## Review (wave 4 review)
+- **Bug fixed: the line test inside rooms.** In `FirstOnLine` the side-distance test sat inside a `//` comment, so any body ahead in a room the man sees counted as "on the line": a mate anywhere in front held every pull, and every bolt struck the nearest body ahead however far off its line. The test is code again.
+- **Was left out, now built (B17 3.2 5, 3.3, 3.4):**
+  - Kill moves play in rooms: `Takeable` lets in a man in a room; only moves that keep him on the floor (no throws, no lifts) fit there; the held man's floor spot follows the move while it stays in his room; a bug in a move inside holds its spot; nobody inside is knocked flying (`BattleSim.Kills.cs`, one-line hooks; `RoomHeld` in `Rooms.cs`).
+  - Flame bugs burn the next room: a woken Flame bug inside with a man in a room it sees through a doorway burns that room every `flame.pause` (men burn as in a trench, `flame.dugIn`; fire shows on the floor) (`RoomBurn`).
+  - The runner works for a squad holding a building with rooms: it may go when the building isn't besieged, goes out by the nearest way out, comes back in as a man waiting outside and deals the crate out inside (`RunnerMayGo`, `RunnerRank`, `RunnerOutOfRooms`). Crates already go to the door (crates track's code).
+- Check 9 added (fire in a room burns the men in it; a Flame bug inside runs 200 ticks without breaking the rooms); seen failing with the burn taken out. Run once: `V012RoomTests` 9 of 9, `V012KillTests` 10 of 10.
