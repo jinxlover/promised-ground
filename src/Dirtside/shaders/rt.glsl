@@ -56,9 +56,14 @@ bool rtClosest(vec3 o, vec3 d, float tMin, float tMax, uint mask, out float t, o
 float rtBias = 0.03;
 bool rtSkip = false;
 
+// rt-prove: whether moving things (crowds, gore, vehicles) are asked too: within rt.distances.w (m) of where the camera looks, across the
+// ground. Not from the eye: the orbit camera stands 70 m back for a 40 m view and 270 m back for a 150 m one, so from the eye a wide view lost
+// every body's shadow. Crowd/CrowdPass.cs measures the crowd's reach from the same point.
+bool rtNearFocus(vec3 p) { return length(p.xz - rt.frame.zw) < rt.distances.w; }
+
 // 1 when p sees the sun, 0 when something stands between: one ray somewhere on the sun's disc (tan of its half angle in frame.sunDirection.w), so
 // the edge of a shadow is soft by distance once the frames are averaged. n is the surface's own normal (not a bent one). Past rt.distances.w from
-// the camera only still things are asked. A cut-away building still shades its rooms.
+// where the camera looks (rtNearFocus) only still things are asked. A cut-away building still shades its rooms.
 float rtSunShadow(vec3 p, vec3 n, vec2 noise)
 {
     if (rtSkip) return 1.0;
@@ -69,7 +74,7 @@ float rtSunShadow(vec3 p, vec3 n, vec2 noise)
     float r = sqrt(noise.x) * frame.sunDirection.w, a = noise.y * 6.2831853;
     vec3 d = normalize(l + (t * cos(a) + b * sin(a)) * r);
     vec3 o = p + n * (max(rtBias, rt.biases.x) + rt.biases.y * far);
-    uint mask = far < rt.distances.w ? (RT_ALL | RT_CUTAWAY) : (RT_STATIC | RT_CUTAWAY);
+    uint mask = rtNearFocus(p) ? (RT_ALL | RT_CUTAWAY) : (RT_STATIC | RT_CUTAWAY);
     return rtHit(o, d, 0.0, rt.distances.x, mask) ? 0.0 : 1.0;
 }
 
@@ -164,7 +169,7 @@ vec3 rtLightsBack(vec3 p, vec3 n)
     float far = length(eye);
     if (dot(n, eye) < 0.0) n = -n;
     vec3 o = p + n * (max(rtBias, rt.biases.x) + rt.biases.y * far);
-    uint mask = far < rt.distances.w ? (RT_ALL | RT_CUTAWAY) : (RT_STATIC | RT_CUTAWAY);
+    uint mask = rtNearFocus(p) ? (RT_ALL | RT_CUTAWAY) : (RT_STATIC | RT_CUTAWAY);
     vec3 back = vec3(0.0);
     if (rtLightByChance)
         return rtLightStopped(o, rtLightAtA, mask) ? rtLightSum : back;

@@ -44,12 +44,14 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
     public void AddRays(Dirtside.Render.Rt.RayScene scene, in FrameInfo frame)
     {
         if (_rays is not { } rays) return; rays.Last = 0; rays.LastDropped = 0; if (!HasContent) return;
-        var eye = frame.CameraPosition + new Vector3(_origin.X, 0, _origin.Y); // in map metres, as the pieces are kept
-        var lanes = Vector<float>.Count; var ex = new Vector<float>(eye.X); var ey = new Vector<float>(eye.Y); var ez = new Vector<float>(eye.Z); var far = new Vector<float>(Dirtside.Render.Rt.RtGore.Range * Dirtside.Render.Rt.RtGore.Range); var n = 0;
+        // rt-prove: measured across the ground from where the camera looks (in map metres, as the pieces are kept), not from the eye, which stands
+        // 70-270 m back: from the eye no piece was ever near enough. rt.glsl's rtNearFocus asks moving things from the same point.
+        var from = scene.Focus + _origin;
+        var lanes = Vector<float>.Count; var ex = new Vector<float>(from.X); var ez = new Vector<float>(from.Y); var far = new Vector<float>(Dirtside.Render.Rt.RtGore.Range * Dirtside.Render.Rt.RtGore.Range); var n = 0;
         for (var i = 0; i < _used; i += lanes)
         {
-            var dx = new Vector<float>(_x, i) - ex; var dy = new Vector<float>(_y, i) - ey; var dz = new Vector<float>(_z, i) - ez;
-            var ok = Vector.GreaterThan(new Vector<float>(_r, i), Vector<float>.Zero) & Vector.LessThan(dx * dx + dy * dy + dz * dz, far);
+            var dx = new Vector<float>(_x, i) - ex; var dz = new Vector<float>(_z, i) - ez;
+            var ok = Vector.GreaterThan(new Vector<float>(_r, i), Vector<float>.Zero) & Vector.LessThan(dx * dx + dz * dz, far);
             if (Vector.EqualsAll(ok, Vector<int>.Zero)) continue;
             for (var k = 0; k < lanes && i + k < _used; k++)
             {

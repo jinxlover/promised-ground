@@ -11,7 +11,7 @@ namespace Dirtside.Render.Rt;
 /// </summary>
 public sealed class RtGore(GpuContext gpu) : IDisposable
 {
-    /// <summary>Most pieces in the scene, how near the camera they must be (m), and how big a lying one (m, radius). One in the air is in whatever its size.</summary>
+    /// <summary>Most pieces in the scene, how near where the camera looks they must be (m, across the ground), and how big a lying one (m, radius). One in the air is in whatever its size.</summary>
     public const int Most = 2000; public const float Range = 60f, SmallestLying = 0.15f;
     /// <summary>What a bounce off a piece is coloured: dark wet meat and shell.</summary>
     public static readonly Vector4 Tone = new(0.10f, 0.06f, 0.05f, 0);

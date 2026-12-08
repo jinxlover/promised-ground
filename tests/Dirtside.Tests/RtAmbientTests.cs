@@ -169,7 +169,7 @@ public class RtAmbientTests
         Assert.Single(Regex.Matches(Shader, @"\brtHit\("));                                  // one kind of short ray
         // T5: what the cut-away view hides is asked only by the sun's ray from a thing the bounce ray found (its rooms stay in its shade)
         Assert.Single(Regex.Matches(Shader, "RT_CUTAWAY").Select(m => Shader[..m.Index].Count(c => c == '\n')).Distinct());
-        Assert.Contains("uint mask = distance(hit, frame.camera.xyz) < rt.distances.w ? (RT_ALL | RT_CUTAWAY) : (RT_STATIC | RT_CUTAWAY);", glsl);
+        Assert.Contains("uint mask = rtNearFocus(hit) ? (RT_ALL | RT_CUTAWAY) : (RT_STATIC | RT_CUTAWAY);", glsl); // rt-prove: from where the camera looks
         var budget = new RayBudget(); Assert.Equal(1, budget.AoRays); Assert.Equal(2f, budget.AoDistance);
         var u = RtUniforms.From(budget, 0, 0); Assert.Equal(1f, u.Counts.X); Assert.Equal(2f, u.Distances.Y);
         // the held view's stretch of depth is skipped (open), by the held view's own number

@@ -13,7 +13,7 @@ namespace Dirtside.Render.Rt;
 /// </summary>
 public sealed record RayBudget
 {
-    /// <summary>Metres a sun shadow ray goes, and the distance from the camera past which it tests only still things.</summary>
+    /// <summary>Metres a sun shadow ray goes, and the distance across the ground from where the camera looks past which it tests only still things.</summary>
     public float SunDistance { get; init; } = 600f;
     public float SunStillBeyond { get; init; } = 150f;
     public float AoDistance { get; init; } = 2f;
@@ -33,7 +33,7 @@ public sealed record RayBudget
     public int FogEvery { get; init; } = 1;
     /// <summary>Triangles of close-up bodies skinned and rebuilt each frame.</summary>
     public int HeroTriangles { get; init; } = 60_000;
-    /// <summary>Metres from the camera within which crowd bodies off screen still cast.</summary>
+    /// <summary>Metres across the ground from where the camera looks within which crowd bodies off screen still cast.</summary>
     public float CrowdRange { get; init; } = 120f;
     /// <summary>Metres from the camera within which still things (buildings, trees, rocks, boxes) are in the scene: as far as the traced ground reaches.</summary>
     public float StillRange { get; init; } = 1500f;

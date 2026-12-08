@@ -3,6 +3,7 @@ using Dirtside.Crowd;
 using Dirtside.Gfx;
 using Dirtside.Gore;
 using Dirtside.Render.Rt;
+using Dirtside.Scene;
 using Dirtside.Sim;
 using Xunit;
 
@@ -240,7 +241,23 @@ public class RtCrowdTests
         Assert.True(budget.SunStillBeyond > budget.CrowdRange);
         Assert.True(RtCrowd.InReach(eye + forward * (budget.SunStillBeyond - 1), 0.8f, eye, true, budget.CrowdRange, budget.SunStillBeyond));
         Assert.False(RtCrowd.InReach(eye + forward * (budget.SunStillBeyond + 1), 0.8f, eye, true, budget.CrowdRange, budget.SunStillBeyond));
-        Assert.Contains("uint mask = far < rt.distances.w ? (RT_ALL | RT_CUTAWAY) : (RT_STATIC | RT_CUTAWAY);", Shader("rt.glsl"));
+        Assert.Contains("uint mask = rtNearFocus(p) ? (RT_ALL | RT_CUTAWAY) : (RT_STATIC | RT_CUTAWAY);", Shader("rt.glsl"));
+    }
+
+    // rt-prove (first card run, 8 December 2026): the reach was measured from the eye, and the orbit camera stands far back, so the live
+    // battle's 150 m view put none of its 4,316 seen bodies into the scene. It is measured across the ground from where the camera looks.
+    [Fact]
+    public void A_wide_view_still_puts_the_crowd_in_the_scene()
+    {
+        var budget = new RayBudget(); var camera = new OrbitCamera { ViewWidthMetres = 150f, PitchDeg = 42f };
+        var eyeFar = camera.Distance(16f / 9f); Assert.True(eyeFar > budget.SunStillBeyond + 50f, $"eye {eyeFar} m back"); // why the eye was the wrong place to measure from
+        var focus = new Vector2(30f, -20f); var body = new Vector3(focus.X + 60f, 4f, focus.Y - 40f); // 72 m from the focus, seen
+        Assert.True(RtCrowd.InReach(body, 0.8f, new Vector3(focus.X, body.Y, focus.Y), true, budget.CrowdRange, budget.SunStillBeyond)); // as CrowdPass asks
+        Assert.False(RtCrowd.InReach(body, 0.8f, new Vector3(focus.X, 4f + eyeFar * 0.67f, focus.Y + eyeFar * 0.74f), true, budget.CrowdRange, budget.SunStillBeyond)); // from the eye: out
+        var rt = Shader("rt.glsl");
+        Assert.Contains("bool rtNearFocus(vec3 p) { return length(p.xz - rt.frame.zw) < rt.distances.w; }", rt);
+        Assert.DoesNotContain("far < rt.distances.w", rt);
+        Assert.Contains("uint mask = rtNearFocus(hit) ?", Shader("rt_ambient.comp"));
     }
 
     [Fact]

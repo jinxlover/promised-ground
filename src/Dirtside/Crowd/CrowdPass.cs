@@ -69,7 +69,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     public const int HeldBit = 32;
 
     // RT: what rays can hit of the crowd. By body: what was placed (a copy on this side: the card's own memory is never read back) and its kind * 3 + the level the camera drew, or RtCrowd.None.
-    private readonly Dirtside.Render.Rt.RtCrowd? _rt; private Body[] _rayBody = []; private ushort[] _rayKey = []; private float _rayNear, _raySeen;
+    private readonly Dirtside.Render.Rt.RtCrowd? _rt; private Body[] _rayBody = []; private ushort[] _rayKey = []; private float _rayNear, _raySeen; private Vector2 _rayFrom;
     /// <summary>RT: the scene the crowd is put into (its numbers say how far round the camera bodies still cast). Null: none of it is traced.</summary>
     public Dirtside.Render.Rt.RayScene? Rays { get; set; }
     /// <summary>RT: the crowd's ray meshes and last frame's counts (posed, rigid, skinned exactly, left out).</summary>
@@ -205,8 +205,9 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
             _seen[seen + v] = (ushort)(kind * MaxLods + lod); any = true;
         }
         if (any) ((Body*)_bodies.Data)[i] = body;
-        // RT: in the scene when it is near the camera, seen or not (what stands behind the camera still shades what it sees), or seen a little further out.
-        var cameraLevel = _seen[seen]; var cast = _rayNear > 0 && Dirtside.Render.Rt.RtCrowd.InReach(centre, radius, _eye, cameraLevel != ushort.MaxValue, _rayNear, _raySeen);
+        // RT: in the scene when it is near where the camera looks, seen or not (what stands off screen still shades what is seen), or seen a little further out.
+        // rt-prove: across the ground from that point, not from the eye, which stands 70-270 m back: from the eye a wide view put no body in at all.
+        var cameraLevel = _seen[seen]; var cast = _rayNear > 0 && Dirtside.Render.Rt.RtCrowd.InReach(centre, radius, new Vector3(_rayFrom.X, centre.Y, _rayFrom.Y), cameraLevel != ushort.MaxValue, _rayNear, _raySeen);
         _rayKey[i] = cast ? cameraLevel != ushort.MaxValue ? cameraLevel : (ushort)(kind * MaxLods + last) : Dirtside.Render.Rt.RtCrowd.None; if (cast) _rayBody[i] = body;
         return any;
     }
@@ -231,7 +232,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
             if (v > 0) _texel[v - 1] = frame.Cascades.TexelSize(v - 1);
         }
         _cascades = frame.Cascades; _viewProj = frame.ViewProj; _eye = frame.CameraPosition; _pixelsPerRadian = frame.PixelsPerRadian; _heldKind = -1;
-        _rayNear = Rays?.Budget.CrowdRange ?? 0; _raySeen = Rays?.Budget.SunStillBeyond ?? 0; // RT
+        _rayNear = Rays?.Budget.CrowdRange ?? 0; _raySeen = Rays?.Budget.SunStillBeyond ?? 0; _rayFrom = Rays?.Focus ?? default; // RT; rt-prove: measured from where the camera looks (the traced ground set it this frame), as rt.glsl's rtNearFocus
         Fill?.Invoke(frame);
         *(FrameData*)_uniform.Data = new FrameData { ViewProjNoJitter = frame.ViewProjNoJitter, PrevViewProj = frame.PrevViewProj, Screen = new Vector4(frame.ScreenWidth, frame.ScreenHeight, 1f / frame.ScreenWidth, 1f / frame.ScreenHeight), BugGlow = BugGlow }; _uniform.Flush(sizeof(FrameData));
     }
