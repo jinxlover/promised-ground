@@ -154,10 +154,14 @@ public sealed partial class BattleData
 
     /// <summary>rooms W4 (B17 7.2): Warrens (the bugs' storeyed stacks). Arrays are [least, most]. HiveStacks, HiveRuins: round the Hive; WildRuinsPerKm2; FromShip, Apart (m); SlopeMost;
     /// Most: in a war (counted in IWar.MostBuildings); ThroatRadius (m); ResidentShare: share of a nest that lives inside; PourEach: seconds between bugs pouring out; BreachHit: blast
-    /// damage that breaches a wall; CollapseAt: health share at which a floor falls; CollapseHurt: what a fall does; SealSeconds, HoleClimb, ResinSeal: holes sealed and climbed.</summary>
+    /// damage that breaches a wall; CollapseAt: health share at which a floor falls; CollapseHurt: what a fall does; SealSeconds, HoleClimb, ResinSeal: holes sealed and climbed.
+    /// ClimbPerMetre: seconds more a metre of wall; ClimbRadius: the biggest bug that climbs (m); ClimbReach: bugs this near one of our buildings with rooms climb it; ClimbMost: at once on one building;
+    /// EggEach: seconds a man takes to break a clutch; ChargeWall: what a breaching charge does to a wall; LeaveMost: seconds men take to walk out before they are put out; HeartHealth, HeartCharge:
+    /// the Hive's heart and what a thrown charge does to it; HiveGuards: elite guards inside the Hive.</summary>
     public sealed record StacksData(int[]? PerNest = null, int[]? ColonyRuins = null, int HiveStacks = 8, int HiveRuins = 6, float WildRuinsPerKm2 = 0.08f, float FromShip = 1500, float Apart = 24,
         float SlopeMost = 0.25f, float[]? Ring = null, float[]? HiveRing = null, int Most = 768, float ThroatRadius = 1.1f, float ResidentShare = 0.4f, float PourEach = 0.15f, float BreachHit = 600,
-        float CollapseAt = 0.5f, float CollapseHurt = 40, float SealSeconds = 120, float HoleClimb = 3, float ResinSeal = 8);
+        float CollapseAt = 0.5f, float CollapseHurt = 40, float SealSeconds = 120, float HoleClimb = 3, float ResinSeal = 8,
+        float ClimbPerMetre = 0.45f, float ClimbRadius = 1.05f, float ClimbReach = 16, int ClimbMost = 4, float EggEach = 1.2f, float ChargeWall = 1500, float LeaveMost = 12, float HeartHealth = 6000, float HeartCharge = 1500, int HiveGuards = 24);
 
     /// <summary>sergeant W5 (B18 3.2, minus weapons as items, rations and weight): the things men carry. List: each item (code name, shown, kind, the most in one slot, the weapon it fits);
     /// Inventory: pack slots, the reach (m) for giving and taking, seconds to hand a thing over; Ground: the most things lying at once; Loadouts: what each job lands with ("item:count").</summary>
