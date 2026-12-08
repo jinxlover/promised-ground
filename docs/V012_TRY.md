@@ -18,7 +18,7 @@
 13. **Kill moves:** bugs tear and throw men. Kill the bug fast and a held man drops alive.
 14. **Tunnel bug:** burrows, comes up far away, leaves a pair of holes; charges bunched men.
 15. **Psybugs** carry the bugs' news and orders: hunt them.
-16. **CX-12 Troop Transport:** a squad queues and climbs in; Unload lets them out at the back. Reverse (Delete).
+16. **CX-12 Troop Transport:** a squad queues and climbs in; Unload lets them out at the back. Reverse (Delete), even while they still climb in. Send a band of 30: one full squad splits off and gets in.
 17. **Driving:** wheels steer in arcs, tracks turn on the spot, springs and mud; parts break ("Tracks broken").
 18. **Guns:** the aim mark is a circle that holds every shell. Pack up, drag, Tow (End), Set up.
 19. **Placing:** hold left, drag to turn, let go. Copy, Undo, Same building (Backspace), Improve.

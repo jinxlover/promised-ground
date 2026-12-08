@@ -30,7 +30,7 @@ Everything that changed since v0.1.1. The main menu now says **v0.1.2**.
 - **Population is a cap.** The top bar shows used / cap; hover it for Labourers, Soldiers and Room. The ship's 30 bunks count. Everyone alive counts: labourers, soldiers, crews, officers, drivers. At the cap a make says "Needs homes". Losing homes kills nobody; you just can't make more.
 - **Homes:** Home (6, 8 iron), Bunkhouse (24, 30 iron + 4 copper), Block (72, after Steel). **Improve** turns a Home into a Bunkhouse and a Bunkhouse into a Block. Windows glow with how full they are.
 - **Labourers** (the ship makes four at a time) crew mines, farms, both furnaces and the works, then dig lines, take buildings down and clear wrecks. They carry every good on foot: sacks on the shoulder, bars at the chest, a howitzer on poles by a team of four.
-- **Piles:** a dead carrier's load, a building taken down, a wreck's iron are left where they lie, and labourers fetch them.
+- **Piles:** a dead carrier's load, a building taken down, a wreck's iron are left where they lie, and labourers fetch them. A pile blown apart is scattered.
 - **Works stand down at enough** ("Enough howitzers (4 waiting)") and free their crew. A crew stuck for 10 seconds is freed. Idle labourers no longer walk into the ship and vanish.
 - **Steel without power:** the advanced furnace is now a coal-fired works with three labourers: 5 iron + 1 coal = 1 steel.
 - **Construction Vehicle:** 15 steel, not 30.
@@ -71,6 +71,7 @@ Everything that changed since v0.1.1. The main menu now says **v0.1.2**.
 - **CX-12 Troop Transport** (the old truck): carries one squad, no goods. Men queue and climb in one at a time. **Unload** lets them out at the back. The men nearest the flap shoot, worse while moving. A squad too big splits off a full squad that fits.
 - **Driving:** wheels steer through an arc and never turn on the spot; tracks pivot. Uphill is slower, steep slopes are refused, so nothing tips. Mud only slows. A transport crawls over a single trench; tanks dip through wider ones harmlessly. Plain ruts that fade.
 - **Reverse** (Delete): a button and a key. A vehicle backs up by itself for short moves behind it.
+- **A transport told to move or reverse while men still climb in** waits for them, then goes.
 - **Computer drivers** plan their way round buildings, holes, bog and our men, wait for a man in the way, and say "Can't get there" instead of looping. Our vehicles hurt our men only when you drive them yourself.
 - **Parts:** engine, gearbox, tracks or wheels, turret ring, gun, sight, shell rack and every crew seat can be damaged or destroyed. "Tracks broken", "Engine out", "On fire". Crews mend the worst part first when no bug is near; a repair depot is faster. A crewless vehicle is a wreck.
 - **Smoke:** the Ox, the howitzer tank and the Sower throw smoke by themselves when they back away under fire.
