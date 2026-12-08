@@ -59,7 +59,7 @@ public sealed partial class BattleSim
         var into = w.Ship is { } sh && sh.Stands ? sh : null; for (var k = 0; k < n; k++)
         {
             var s = w.Buildings[k]; if (!_netWas[k] || _netOn[k] || !Storage(s) || into is null || s == into) continue;
-            for (var g = 1; g < WarState.Goods; g++) if (Pooled((Good)g) && s.Has[g] > 0) { into.Has[g] += s.Has[g]; s.Has[g] = 0; } s.Version++; into.Version++;
+            for (var g = 1; g < WarState.Goods; g++) { var spare = s.Has[g] - s.Going[g]; if (Pooled((Good)g) && spare > 0) { into.Has[g] += spare; s.Has[g] -= spare; } } s.Version++; into.Version++; // what a carrier was promised stays for him
         }
         _formedNet = _influenceVersion;
     }

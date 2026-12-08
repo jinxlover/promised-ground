@@ -52,3 +52,11 @@ Branch track/v014-storage (worktree E:/Dirtside-data/wt/v014-storage), cut from 
 2. A depot that is cut off hands what it held to the ship, since nothing is lost, and starts its own stock from empty. Should it keep what it held instead?
 3. Guns are pooled with bulk goods. Gun works put guns straight into the stock, so labourers no longer carry them from the works. Is that right?
 4. Works' made bulk goods (iron, steel, guns) go straight into the stock. Ammunition is still carried to the depots.
+
+## Review (8 Dec 2026)
+Checked each item against the owner's words. Notes 9, 4 and 7 do what was asked. Three defects found and fixed:
+- **Labourers sent with no free hands (note 4).** A comment swallowed the "not enough free hands" check in `Send`. A gun team could leave short of men and drop the gun at once, and the walk never said it waited for hands. Fixed.
+- **Refunds over the room became a pile inside the ship (note 9).** The pile lay at the ship's middle, where nobody could reach it. Now a refund over the room goes into the stock and stays until spent, as the owner said for stock over the room.
+- **A depot cut off from the network also moved goods a carrier was promised.** That carrier then found nothing to pick up. Now only the unpromised goods go to the ship.
+- The three V014 checks were run once after the fixes and pass. Both projects build.
+- Left as they are: the dead `IdleCall` constant (harmless), and "Labourers" turns the warning colour as a whole at 0 free.

@@ -309,7 +309,7 @@ public sealed partial class BattleSim
     /// <summary>One carry planned: a man (or a team for a gun) sent. False: not enough free hands, and the walk says so.</summary>
     private bool Send(Structure from, Structure to, Good g, int many)
     {
-        var h = _haul; var team = TeamOf(g); if (Shunned(from.Number, to.Number)) return false; // v0.1.4 (note 4): a walk given up lately if (h.HandsN < team) { ref var l = ref MenLine(from, to); l.Why = Haulage.NoHands; h.Waits = true; return false; }
+        var h = _haul; var team = TeamOf(g); if (Shunned(from.Number, to.Number)) return false; /* v0.1.4 (note 4): a walk given up lately */ if (h.HandsN < team) { ref var l = ref MenLine(from, to); l.Why = Haulage.NoHands; h.Waits = true; return false; }
         var lead = TakeHand(from.X, from.Z); if (lead < 0) return false; GiveCarry(lead, from, to, g, many, team > 1 ? lead + 1 : 0, (byte)team, 0);
         for (var p = 1; p < team; p++) { var u = TakeHand(from.X, from.Z); if (u < 0) break; GiveCarry(u, from, to, g, 0, lead + 1, 0, (byte)p); }
         MenLine(from, to); return true;

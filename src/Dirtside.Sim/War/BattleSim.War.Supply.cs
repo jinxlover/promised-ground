@@ -83,7 +83,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A price (or a share of it) comes back. The Hive's into the Hive. Ours into the stores nearest <paramref name="near"/> (the ship when none is given) with room for it.
-    /// v0.1.4 (note 9): pooled goods into the network (the ship too) as far as each good's room goes; what finds no room is set down there as a pile, for labourers to bring in.
+    /// v0.1.4 (note 9): pooled goods into the network (the ship too); what finds no room goes into it anyway and stays until spent (nothing is lost).
     /// Ammunition as before: what finds no room is lost. One thread.</summary>
     private void PayBack(Side side, in Cost c, float share = 1, Structure? near = null)
     {
@@ -91,7 +91,7 @@ public sealed partial class BattleSim
         var from = near ?? w.Ship; for (var g = 1; g < WarState.Goods; g++)
         {
             var left = (int)(c[(Good)g] * share); while (left > 0 && HomeFor(from, (Good)g, false) is { } to) { var put = Math.Min(left, RoomFor(to, (Good)g)); if (put <= 0) break; to.Has[g] += put; to.Version++; w.Out[(int)side, g] -= put; left -= put; }
-            if (left > 0 && Pooled((Good)g)) { SetDown(from.X, from.Z, (Good)g, left); w.Out[(int)side, g] -= left; }
+            if (left > 0 && Pooled((Good)g)) { if (NetOn(w.Ship)) PutNet(from, (Good)g, left); else SetDown(from.X, from.Z, (Good)g, left); w.Out[(int)side, g] -= left; } // review: over the room it stays in the stock until spent (never a pile inside the ship)
         }
     }
 
