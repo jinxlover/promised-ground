@@ -167,6 +167,12 @@
    "joints": [
     "Head"
    ]
+  },
+  {
+   "name": "halves",
+   "joints": [
+    "Hips"
+   ]
   }
  ],
  "sockets": {
