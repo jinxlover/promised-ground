@@ -1,13 +1,40 @@
 # v0.1.5 track: Spectate battle
 
-Branch `track/v015-spectate` (from `showcase/rt-v014`). Worktree `E:\Dirtside-data\wt\v015-spectate`.
+Branch `track/v015-spectate` (from `showcase/rt-v014`). Worktree `E:\Dirtside-data\wt\v015-spectate`. Commits 7e84da3, 935b38f, 2d8fa60 and this report.
 
-## The ask
-Main menu "Spectate battle" under New Game: one fixed, scripted, huge battle you only watch. Shows artillery and shells, a trench line
-defence, a night fight, Ox tanks and howitzer tanks. While watching: camera, pause and speeds, Restart (same battle), Menu. No orders.
+## What it is
+Main menu: **Spectate battle**, under New Game. One fixed battle from one file, `data/spectate.json`, the same every time. Nobody plays it.
+- A small war planet, seed 8. A dug front trench (440 m, 40 squads) and a second one 45 m behind (280 m, 14 squads): 594 soldiers.
+- 12 howitzer pits and 12 mortar pits behind, full of shells. 6 Ox tanks just behind the line, 4 howitzer tanks further back.
+- 8 waves of bug nests (6,750 bugs in all, some fire nests with Flame bugs), put down in front and sent at the line from 1 s to 500 s.
+- Every 20 s the pits and howitzer tanks fire at the thickest bugs in reach. At 330 s the Ox tanks drive 70 m out.
+- It starts at dusk and is night by about 90 s. Endless ammunition and no panic (switches in the file). Tanks' shells topped up every 30 s.
+- All of it is first numbers in the file; change freely.
 
-## State
-- Started. Reading the showcase battle and the old New battle mode.
+## While watching
+Normal camera controls; Home goes back behind the line. Top bar: clock, People and Bugs alive, frame rate, Pause and speeds 0.25x to 4x, Menu.
+**Restart** under the top bar: the same battle from its start. No selection, orders, build bar, panels, F12, saving or quick load.
 
-## Not proven / for the owner to run
-- (filled in at the end)
+## How "no orders" holds
+- The battle is made only with the parts that show (what is known of the land, the signs when zoomed out); none that command, build or cheat.
+- In the rules the spectate battle has its own door: only its own script's orders and cheats get in; orders, cheats and changed numbers from outside are refused.
+
+## Code
+- Rules: `src/Dirtside.Sim/Spectate.cs` (the file's shape, checks, Make), `War/BattleSim.War.Spectate.cs` (layout and script). `BattleSim.Step` runs the script first;
+  `BattleSim.Door` now stands behind the script's door in a spectate battle (its `Save/Marks.cs` line became an attribute). View.cs not changed.
+- Window: `PlayMenu` button, `PlaySetup.Spectate`, `PlayApp` (Make, parts, camera start, Home, speeds, bar, Restart, no ending panel, no save keys), `SavesApp.CanSave`.
+
+## Checks run (crash checks only, no card, game not run)
+- `Dirtside.Sim.Tests.V015SpectateTests` 4/4 pass: file loads and its numbers exist; it builds and steps 90 s (waves come, 350+ shells burst, night falls, 451 of 594 men in the trench at 30 s, no NaN); made again it is the same; nothing from outside gets in.
+- `Dirtside.Tests.V015SpectateTests` 2/2 pass: no commanding part in a spectate battle; a spectate setup makes the staged battle.
+- Each of the six seen failing once with the code broken on purpose, then restored.
+- Also passed: CheatTests, TapeTests, V011/V012/V013TextTests, V012CrashTests, SaveTests.EverythingIsSavedOrMarked.
+- `SaveTests.TheSameWarGoesOnAfterLoading` and `AWarThatGoesOnWhileItIsWrittenIsSavedAsItWas` fail ("no such moment"); they fail the same on the untouched base code.
+
+## Not proven (only the game can show it)
+How it looks and runs: frame rate with ~740 men and up to ~2,000 bugs at once, at night with ray tracing; that the first wave actually reaches the trench
+(in the rules-only run it came to about 70 m and pulled back; later waves are bigger; the waves are in the data file).
+
+## For the owner to run
+`python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/out/spectate-smoke --script tools/spectate.smoke.txt`
+Starts it from the menu, takes pictures at 2, 40, 100, 170 (close and wide), 335 s and after Restart, and logs frame times for each stretch.
