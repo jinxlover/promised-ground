@@ -154,14 +154,14 @@ public sealed partial class BattleSim
         var left = Left(ref b, x, z, node, d);
         if (_tick - w.Last > 12) { w.Since = Math.Max(w.Since, _tick); w.Best = left; } // stopped a while (to shoot, to climb): the clock starts again from here
         w.Last = _tick;
-        if ((w.Flags & NearStall) != 0 && d < w.Near) return true; // close enough: Men.cs sees it through Settled
+        if ((w.Flags & NearStall) != 0 && d < w.Near) return true; // close enough: GoTo says he is there
         if (left < w.Best - 0.5f) { w.Best = left; w.Since = Math.Max(w.Since, _tick); return false; }
         if (_tick < w.Since || (_tick - w.Since) * Dt < s.StallAfter) return false;
         // Held up. Close to his place in a crowd: that is as good as there.
-        w.Best = left; w.Near = s.CloseEnough + s.CloseCrowd * Math.Clamp(CrowdOf(b) / (float)Math.Max(1, s.Most), 0, 1); Count(b, false);
+        w.Best = left; w.Near = s.CloseEnough + s.CloseCrowd * Math.Clamp(CrowdOf(b) / (float)Math.Max(1, s.Most), 0, 1); Count(i, b, false);
         if (d < w.Near) { w.Flags |= NearStall; return true; }
         // Further off: a new way round what stands, and round the crowd on its freer side, further each try. After the last try he stays where he is.
-        if (++w.Tries > s.StallTries) { w.Flags |= GaveUp; b.Job = BodyJob.Stuck; Count(b, true); return true; }
+        if (++w.Tries > s.StallTries) { w.Flags |= GaveUp; b.Job = BodyJob.Stuck; Count(i, b, true); return true; }
         float ux = (x - b.X) / MathF.Max(0.1f, d), uz = (z - b.Z) / MathF.Max(0.1f, d); GoRound(i, ref b, ux, uz, w.Tries); b.WayAt = 0; /* Over and the long way are worked out again */ w.Since = _tick + (int)(b.Stuck / Dt); return false;
     }
 
@@ -172,22 +172,16 @@ public sealed partial class BattleSim
         return !b.InTrench && b.WayAt > 0 && _tick - b.WayAt < 40 && b.WayLong < 1e8f && b.WayLong > d && MathF.Abs(b.WayGX - x) + MathF.Abs(b.WayGZ - z) < 2 ? b.WayLong : d;
     }
 
-    /// <summary>Close enough to his place: he was held up there in a crowd, or gave up on it (Men.cs: he stands and fights where he is). Goal: the place he walks to.</summary>
-    private bool Settled(int i, float x, float z)
-    {
-        if ((uint)i >= (uint)_walk.Length) return false; ref var w = ref _walk[i]; if (w.Flags == 0 || (x - w.GX) * (x - w.GX) + (z - w.GZ) * (z - w.GZ) > 4) return false; ref var b = ref _b[i];
-        return (w.Flags & GaveUp) != 0 || (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z) < w.Near * w.Near;
-    }
-
     /// <summary>Men in his squad (or band) able to walk: a full squad is crowded.</summary>
     private int CrowdOf(in Body b)
     {
         if (b.Side != Side.Humans || (uint)b.Group >= (uint)Infantry) return 0; var q = _squads[b.Group]; return q.Band < 0 ? q.Able : BandAble(q);
     }
 
-    private void Count(in Body b, bool gaveUp)
+    private void Count(int i, in Body b, bool gaveUp)
     {
         if (b.Side == Side.Bugs) Interlocked.Increment(ref gaveUp ? ref _gaveUpBugs : ref _stallsBugs); else Interlocked.Increment(ref gaveUp ? ref _gaveUpMen : ref _stallsMen);
+        if (gaveUp) return; Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Interlocked.Increment(ref Tally.StuckBugs); Interlocked.Increment(ref Tally.StuckBy[(int)_task[i].Duty & 15]); } else Interlocked.Increment(ref Tally.StuckMen); // the war's log reads these
     }
 
     /// <summary>Move's own stall, for bodies GoTo doesn't watch (bugs and their errands): round on the freer side; after the tries a small bug climbs over the others for a while,
@@ -196,10 +190,10 @@ public sealed partial class BattleSim
     {
         if (IsVehicle(i)) return; ref var w = ref WalkOf(i); var s = _d.Squads;
         if (w.Tries == 0 || (b.X - w.GX) * (b.X - w.GX) + (b.Z - w.GZ) * (b.Z - w.GZ) > 36) { w.Tries = 0; w.Flags = 0; w.GX = b.X; w.GZ = b.Z; }
-        Count(b, false); w.Tries++;
+        Count(i, b, false); w.Tries++;
         if (w.Tries <= s.StallTries) { GoRound(i, ref b, ux, uz, w.Tries); return; }
         if (w.Tries == s.StallTries + 1 && b.Side == Side.Bugs && _d.Kinds[b.Kind].Radius < 1 && b.Over <= 0) { b.Over = 3; return; } // a small bug: over the others (the owner likes it)
-        Count(b, true); w.Rest = _tick + (int)(s.StallRest / Dt); w.Tries = 0; b.Stuck = 0; b.SinceMoved = 0;
+        Count(i, b, true); w.Rest = _tick + (int)(s.StallRest / Dt); w.Tries = 0; b.Stuck = 0; b.SinceMoved = 0;
     }
 
     /// <summary>A turn round the crowd for a moment, to the side with fewer bodies and no wall, further and longer each try.</summary>
