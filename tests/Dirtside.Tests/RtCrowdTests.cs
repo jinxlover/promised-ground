@@ -191,6 +191,42 @@ public class RtCrowdTests
         Assert.Equal([0], Pick([RtCrowd.HeroRange * 1.1f], [1000], [true], 60_000)); Assert.Empty(Pick([RtCrowd.HeroRange * 1.1f], [1000], [false], 60_000));
     }
 
+    [Fact]
+    public void A_burnt_body_may_still_be_skinned_exactly_and_one_long_dead_may_not()
+    {
+        // Body.Age: the low eight bits are the eighths of a second dead; above them the burns (weapon 8-10, cooling 11-16, charred 17) and the tracks' run (18 up).
+        const uint burnt = 3u << 8 | 20u << 11, charred = 1u << 17, tracks = 0x2A5u << 18;
+        Assert.True(RtCrowd.MayBeHero(0, 5, false));
+        Assert.True(RtCrowd.MayBeHero(0 | burnt, 5, false)); // alive, hit by a laser: the nearest bodies of a laser battle
+        Assert.True(RtCrowd.MayBeHero(8 | burnt | charred | tracks, 5, false)); // killed by a bolt a second ago
+        Assert.True(RtCrowd.MayBeHero(RtCrowd.HeroDeadEighths - 1, 5, false));
+        Assert.False(RtCrowd.MayBeHero(RtCrowd.HeroDeadEighths, 5, false)); // dead five seconds: it lies in its clip's last frame, which is kept exactly
+        Assert.False(RtCrowd.MayBeHero(255 | burnt, 5, false));
+        // and the range, with the hold for one that was a hero last frame
+        Assert.True(RtCrowd.MayBeHero(burnt, RtCrowd.HeroRange - 0.1f, false)); Assert.False(RtCrowd.MayBeHero(burnt, RtCrowd.HeroRange + 0.1f, false));
+        Assert.True(RtCrowd.MayBeHero(burnt, RtCrowd.HeroRange * 1.1f, true)); Assert.False(RtCrowd.MayBeHero(burnt, RtCrowd.HeroRange * 1.3f, true));
+    }
+
+    [Fact]
+    public void Kinds_share_posed_meshes_only_when_their_clips_lie_the_same()
+    {
+        CrowdKind.Baked[] a = [new(0, 31, 30, true), new(31, 9, 30, false)], same = [new(0, 31, 24, false), new(31, 9, 30, false)], other = [new(0, 9, 30, true), new(9, 31, 30, false)];
+        Assert.Equal(RtCrowd.ClipsKey(a), RtCrowd.ClipsKey(same)); // speed and looping do not change which frame is which
+        Assert.NotEqual(RtCrowd.ClipsKey(a), RtCrowd.ClipsKey(other)); // as many frames, cut elsewhere: the frame-to-mesh table would be wrong for one
+        Assert.NotEqual(RtCrowd.ClipsKey([new(0, 12, 30, true), new(12, 3, 30, true)]), RtCrowd.ClipsKey([new(0, 1, 30, true), new(1, 23, 30, true)])); // "0:12,12:3," is not "0:1,1:23,"
+        Assert.NotEqual(RtCrowd.PoseFrames(a, 10).PoseOf, RtCrowd.PoseFrames(other, 10).PoseOf); // and it really is
+    }
+
+    [Fact]
+    public void The_heroes_one_colour_is_their_kinds_mixed_by_triangles()
+    {
+        Vector4 man = new(0.2f, 0.4f, 0.1f, 0), bug = new(0.8f, 0.1f, 0.3f, 0);
+        Near3(RtCrowd.MixTone(man * 3000 + bug * 1000, 4000, man), new Vector4(0.35f, 0.325f, 0.15f, 0));
+        Near3(RtCrowd.MixTone(man * 3000, 3000, bug), man);
+        Assert.Equal(bug, RtCrowd.MixTone(default, 0, bug)); // nothing to mix
+        static void Near3(Vector4 x, Vector4 y) => Assert.True(Vector4.Distance(x, y) < 1e-5f, $"{x} is not {y}");
+    }
+
     // ---- who is in the scene --------------------------------------------------------------------------------------------------
 
     [Fact]

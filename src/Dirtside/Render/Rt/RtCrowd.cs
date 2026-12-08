@@ -23,7 +23,7 @@ public sealed unsafe class RtCrowd : IDisposable
     /// <summary>Most posed meshes kept for one kind.</summary>
     public const int PosesPerKind = 200;
     /// <summary>Room of the heroes' mesh. <see cref="RayBudget.HeroTriangles"/> above this is cut to it.</summary>
-    public const int MaxHeroTriangles = 60_000, MaxHeroPoints = 120_000, MaxHeroes = 256, MaxCandidates = 2048;
+    public const int MaxHeroTriangles = 60_000, MaxHeroPoints = 120_000, MaxHeroes = 256;
     /// <summary>Most crowd bodies in the scene (of <see cref="RayScene.Capacity"/>: the land, buildings and gore need the rest).</summary>
     public const int MaxBodies = 24_000;
     /// <summary>Only bodies this near the camera (m) are skinned exactly; a body that is one stays one until it is this much nearer the edge than its rival
@@ -150,6 +150,21 @@ public sealed unsafe class RtCrowd : IDisposable
         var reach = (seen ? MathF.Max(near, seenFar) : near) + radius; return Vector3.DistanceSquared(centre, eye) < reach * reach;
     }
 
+    /// <summary>Whether a skinned body may be skinned exactly at all: alive or dead under <see cref="HeroDeadEighths"/>, and within <see cref="HeroRange"/>
+    /// (a body that was one last frame counts as nearer by <see cref="HeroKeep"/>). <paramref name="age"/> is the body's whole Age word: only its low
+    /// eight bits are the eighths it has been dead; above them are its burns and its tracks' run (CrowdPart.Fill), which say nothing here.</summary>
+    public static bool MayBeHero(uint age, float distance, bool was) => (age & 255) < HeroDeadEighths && (was ? distance * HeroKeep : distance) < HeroRange;
+
+    /// <summary>What tells two skinned kinds' clips apart: where each starts and how long it is. Kinds share posed meshes only when this is the same too.</summary>
+    public static string ClipsKey(ReadOnlySpan<CrowdKind.Baked> clips)
+    {
+        var s = new System.Text.StringBuilder(clips.Length * 8); foreach (var c in clips) s.Append(c.First).Append(':').Append(c.Frames).Append(',');
+        return s.ToString();
+    }
+
+    /// <summary>The one flat colour of the heroes' shared mesh: their kinds' colours, each by its triangles.</summary>
+    public static Vector4 MixTone(Vector4 sum, int triangles, Vector4 fallback) => triangles > 0 ? sum / triangles : fallback;
+
     /// <summary>Which bodies are skinned exactly this frame: the nearest first, until the next would go over the triangle budget (or the room for
     /// points). A body that was one last frame counts as nearer by <see cref="HeroKeep"/>, so the choice holds still at the edge.
     /// <paramref name="keys"/> and <paramref name="order"/> are working room as long as the candidates. Returns how many; <paramref name="picked"/>
@@ -222,8 +237,9 @@ public sealed unsafe class RtCrowd : IDisposable
     private readonly Blas _hero; private readonly float* _heroPoints; private readonly uint* _heroIndices;
     // This frame.
     private int[] _list = [], _stamp = []; private float[] _d2 = [], _scratch = [];
-    private readonly int[] _candidate = new int[MaxCandidates], _candidateTriangles = new int[MaxCandidates], _candidatePoints = new int[MaxCandidates], _order = new int[MaxCandidates], _picked = new int[MaxHeroes];
-    private readonly float[] _candidateDistance = new float[MaxCandidates], _keys = new float[MaxCandidates]; private readonly bool[] _candidateWas = new bool[MaxCandidates];
+    // Bodies that may be heroes: room for every body (made in Room), so the nearest are never missed however many stand close.
+    private int[] _candidate = [], _candidateTriangles = [], _candidatePoints = [], _order = []; private readonly int[] _picked = new int[MaxHeroes];
+    private float[] _candidateDistance = [], _keys = []; private bool[] _candidateWas = [];
     private readonly int[] _heroBody = new int[MaxHeroes], _heroPoint = new int[MaxHeroes], _heroIndex = new int[MaxHeroes];
     private CrowdPass.Body[]? _bodies; private ushort[]? _bodyKeys; private RtInstance* _slots; private Vector4* _colours; private int _first, _many, _frame = 1; private Vector3 _origin;
     private readonly Action<int> _fill, _skin;
@@ -270,7 +286,7 @@ public sealed unsafe class RtCrowd : IDisposable
     private void BuildDue()
     {
         if (_due.Count == 0) return;
-        var sources = new List<BlasSource>(); var first = new List<(int Kind, int First, int Count)>();
+        var sources = new List<BlasSource>(); var first = new List<(int Kind, int First, int Count)>(); var meshes = 0; var triangles = 0L;
         foreach (var k in _due)
         {
             _queued[k] = false; var kind = _kinds[k]; var lod = kind.Lods[^1];
@@ -280,23 +296,33 @@ public sealed unsafe class RtCrowd : IDisposable
             var indices = SolidIndices(lod); if (indices.Length < 3 || lod.Points.Length < 3 || kind.Rows.Length < kind.Joints * 3) { _never[k] = true; continue; }
             var table = PoseFrames(kind.Clips, PosesPerKind); _poseOf[k] = table.PoseOf; _sameBody[same] = k; first.Add((k, sources.Count, table.Frames.Length));
             foreach (var frame in table.Frames) sources.Add(new BlasSource(PoseMesh(kind, frame), indices));
-            PoseMeshes += table.Frames.Length; PoseTriangles += (long)table.Frames.Length * (indices.Length / 3);
+            meshes += table.Frames.Length; triangles += (long)table.Frames.Length * (indices.Length / 3);
             _say($"rays: {kind.Name}: {table.Frames.Length} posed meshes of {indices.Length / 3} triangles, every {table.Every} of {table.PoseOf.Length} frames");
         }
-        var made = Blas.BuildMany(_gpu, sources); _all.AddRange(made);
+        Blas[] made;
+        try { made = Blas.BuildMany(_gpu, sources); }
+        catch
+        {
+            // Nothing was made: forget this round, so no kind is left pointing at meshes that are not there and the next frame asks again.
+            foreach (var (k, _, _) in first) _sameBody.Remove(Same(_kinds[k]));
+            foreach (var k in _due) if (_poses[k] is null) _poseOf[k] = null;
+            _due.Clear(); throw;
+        }
+        _all.AddRange(made); PoseMeshes += meshes; PoseTriangles += triangles;
         foreach (var (k, at, count) in first) { var a = new ulong[count]; for (var i = 0; i < count; i++) a[i] = made[at + i].Address.Value; _poses[k] = a; }
         foreach (var k in _due) if (_poses[k] is null && !_never[k] && _sameBody.TryGetValue(Same(_kinds[k]), out var other)) { _poses[k] = _poses[other]; _poseOf[k] = _poseOf[other]; }
         _due.Clear();
         _say($"rays: {PoseMeshes} posed meshes, {PoseTriangles / 1000}k triangles, about {PoseTriangles * 60 / 1048576} MB on the card");
     }
 
-    private static string Same(CrowdKind kind) { var lod = kind.Lods[^1]; return $"{kind.Source.Model.Path}|{kind.Rows.Length}|{kind.Joints}|{lod.Points.Length}|{lod.Indices.Length}|{kind.Radius:R}"; }
+    private static string Same(CrowdKind kind) { var lod = kind.Lods[^1]; return $"{kind.Source.Model.Path}|{kind.Rows.Length}|{kind.Joints}|{lod.Points.Length}|{lod.Indices.Length}|{kind.Radius:R}|{ClipsKey(kind.Clips)}"; }
 
     /// <summary>Makes room for this many bodies (only between frames, with the crowd's own buffers).</summary>
     public void Room(int bodies)
     {
         if (bodies <= _list.Length) return;
         _list = new int[bodies]; _d2 = new float[bodies]; _scratch = new float[bodies]; Array.Resize(ref _stamp, bodies);
+        _candidate = new int[bodies]; _candidateTriangles = new int[bodies]; _candidatePoints = new int[bodies]; _order = new int[bodies]; _candidateDistance = new float[bodies]; _keys = new float[bodies]; _candidateWas = new bool[bodies];
     }
 
     /// <summary>
@@ -312,20 +338,20 @@ public sealed unsafe class RtCrowd : IDisposable
         {
             var key = keys[i]; if (key == None) continue; var k = key / Lods; if (_kinds[k].Joints == 1) continue;
             if (_poses[k] is null && !_never[k] && !_queued[k]) { _queued[k] = true; _due.Add(k); }
-            ref readonly var b = ref bodies[i]; if (budget == 0 || candidates == MaxCandidates || b.Age >= HeroDeadEighths) continue;
+            ref readonly var b = ref bodies[i]; if (budget == 0) continue;
             var d = Vector3.Distance(new Vector3(b.Place.X, b.Place.Y, b.Place.Z), eye); var was = _stamp[i] == _frame - 1;
-            if ((was ? d * HeroKeep : d) >= HeroRange) continue;
+            if (!MayBeHero(b.Age, d, was)) continue;
             var lod = _kinds[k].Lods[Math.Min(key % Lods, _kinds[k].Lods.Length - 1)];
             _candidate[candidates] = i; _candidateDistance[candidates] = d; _candidateWas[candidates] = was; _candidateTriangles[candidates] = lod.Triangles; _candidatePoints[candidates++] = lod.Points.Length;
         }
         BuildDue();
 
         var heroes = candidates == 0 ? 0 : PickHeroes(_candidateDistance.AsSpan(0, candidates), _candidateTriangles, _candidatePoints, _candidateWas, budget, MaxHeroPoints, HeroRange, _keys, _order, _picked);
-        int points = 0, triangles = 0;
+        int points = 0, triangles = 0; var tone = Vector4.Zero;
         for (var h = 0; h < heroes; h++)
         {
             var c = _picked[h]; var i = _candidate[c]; _stamp[i] = _frame; _heroBody[h] = i; _heroPoint[h] = points; _heroIndex[h] = triangles * 3;
-            points += _candidatePoints[c]; triangles += _candidateTriangles[c];
+            points += _candidatePoints[c]; triangles += _candidateTriangles[c]; tone += _tone[keys[i] / Lods] * _candidateTriangles[c];
         }
 
         var n = 0;
@@ -362,7 +388,7 @@ public sealed unsafe class RtCrowd : IDisposable
             {
                 Parallel.For(0, heroes, _skin); scene.QueueBuild(_hero, points, triangles);
                 // The mesh is built this frame before the scene's tree, so it may be placed although it holds nothing yet (RayScene.Add would refuse it).
-                slot[0] = RtInstance.Make(_hero.Address.Value, Matrix4x4.CreateTranslation(eye), RayScene.Hero, at); scene.Colours(at, 1)[0] = _tone[keys[_heroBody[0]] / Lods];
+                slot[0] = RtInstance.Make(_hero.Address.Value, Matrix4x4.CreateTranslation(eye), RayScene.Hero, at); scene.Colours(at, 1)[0] = MixTone(tone, triangles, _tone[keys[_heroBody[0]] / Lods]); // one mesh, one colour: all its bodies' kinds mixed
                 LastHeroes = heroes; LastHeroTriangles = triangles;
             }
         }
