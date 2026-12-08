@@ -7,6 +7,13 @@
 #ifndef LIQUID_SET
 #define LIQUID_SET 1
 #endif
+// rt-prove: only the flow writes the fine cells and their flux; every other stage reads them (a vertex stage may not write without
+// vertexPipelineStoresAndAtomics, which the validation layer reported for liquid_surface.vert).
+#ifdef LIQUID_WRITES
+#define LIQUID_RW
+#else
+#define LIQUID_RW readonly
+#endif
 
 #define FINE_SIDE 1024
 #define FINE_CELL 0.25
@@ -25,8 +32,8 @@ layout(set = LIQUID_SET, binding = 0, std430) readonly buffer LiquidParams
 } lp;
 layout(set = LIQUID_SET, binding = 1, std430) readonly buffer LiquidCoarse { uvec2 coarseCells[]; };   // packHalf2x16(volume m3, juice share), packHalf2x16(age minutes, 0)
 layout(set = LIQUID_SET, binding = 2, std430) readonly buffer LiquidSoil { uint soilCells[]; };       // unorm: soaked share, stain share of full, juice share of the stain, seen
-layout(set = LIQUID_SET, binding = 3, std430) buffer LiquidFine { vec4 fineCells[]; };                // depth (m), juice share, age (minutes), speed (m/s)
-layout(set = LIQUID_SET, binding = 4, std430) buffer LiquidFlux { vec4 fluxCells[]; };                // outflow m3/s to +x, -x, +z, -z
+layout(set = LIQUID_SET, binding = 3, std430) LIQUID_RW buffer LiquidFine { vec4 fineCells[]; };                // depth (m), juice share, age (minutes), speed (m/s)
+layout(set = LIQUID_SET, binding = 4, std430) LIQUID_RW buffer LiquidFlux { vec4 fluxCells[]; };                // outflow m3/s to +x, -x, +z, -z
 layout(set = LIQUID_SET, binding = 5, std430) readonly buffer LiquidGround { float fineGround[]; };    // ground height of each fine cell (m)
 layout(set = LIQUID_SET, binding = 6, std430) readonly buffer LiquidSlots { ivec4 slots[]; };         // per block slot: block x, z, state (0 empty, 1 flowing, 2 held as last seen), ground ready
 layout(set = LIQUID_SET, binding = 7, std430) readonly buffer LiquidRun { ivec4 runBlocks[]; };       // blocks that flow this frame: slot, block x, z, 1 when new

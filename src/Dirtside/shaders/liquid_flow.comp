@@ -3,6 +3,10 @@
 // rules' volume metre by metre, so it finds the true crater floor and trench floor and its totals never drift. It keeps its state from frame to frame. Only blocks of 16 m that
 // are wet and watched by our side run; a block nobody watches is held as last seen. Recorded before the ground is drawn (C0's hook), so the picture of this frame shows it.
 // One workgroup is a quarter of a quarter of a block: 16 x 16 cells, which is 4 x 4 of the rules' metre cells.
+// rt-prove: the flow's pipeline layout holds only the liquid's set, so it is set 0 here (it was read as set 1, which this layout
+// does not have: the validation layer reported every binding, and the flow read and wrote whatever another compute pass left at set 1).
+#define LIQUID_SET 0
+#define LIQUID_WRITES
 #include "liquid_common.glsl"
 layout(local_size_x = 16, local_size_y = 16) in;
 layout(push_constant) uniform Push { int mode; int count; float pad0, pad1; } pc;
