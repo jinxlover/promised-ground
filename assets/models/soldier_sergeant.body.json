@@ -64,6 +64,19 @@
   "Board": {
    "clip": "board_climb"
   },
+  "Stack": {
+   "clip": "stack_door"
+  },
+  "EnterRoom": {
+   "clip": "enter_room"
+  },
+  "WindowAim": {
+   "clip": "window_aim"
+  },
+  "Ramp": {
+   "clip": "ramp",
+   "speed": 1.939
+  },
   "Emerge": {
    "clip": "emerge"
   },

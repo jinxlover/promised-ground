@@ -65,6 +65,8 @@ public class B11ClipTests(ITestOutputHelper output)
             Assert.NotNull(kind.CrouchWalk); Assert.NotEqual(kind.Acts[(int)Act.Walk][0].Clip, kind.CrouchWalk!.Value.Clip);   // upright and crouched are two walks
             Assert.NotNull(kind.KneelFire); Assert.NotNull(kind.KneelReload); Assert.NotNull(kind.ProneFire); Assert.NotNull(kind.ProneReload); Assert.NotNull(kind.CrateCarryIdle);
             Assert.NotNull(kind.BoardWait); Assert.NotEmpty(kind.Acts[(int)Act.Board]);   // v0.1.2 (Wave 3 join): drive's boarding moves
+            Assert.NotNull(kind.RideAim); Assert.NotNull(kind.RideFire);   // v0.1.2 (Wave 4 join): armour's aim and fire from a bench
+            Assert.All((string[])["Stack", "EnterRoom", "WindowAim", "Ramp"], a => Assert.True(kind.Source.Acts.ContainsKey(a), $"{name}: rooms' act {a} has no clip of its own"));   // v0.1.2 (Wave 4 join)
             Assert.All(KillClips.Men, n => Assert.True(kind.Source.Extra.ContainsKey(n), $"{name}: the man's clip {n} did not load"));   // kills' baked and Mixamo clips
             Assert.All(kind.Between, c => Assert.True(c >= 0, $"{name}: a move between stances did not load"));
             Assert.Equal(kind.Source.Extra["crouch_idle"], kind.Poses![(int)IdlePose.Crouch].Clip);   // not the walk held still any more

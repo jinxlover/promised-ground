@@ -376,6 +376,46 @@
     60,
     215
    ]
+  },
+  "stack_door": {
+   "seq": 15,
+   "name": "Rifle Kneel Idle (stacked at a door, waiting to go in; v0.1.2 rooms)",
+   "mode": "R",
+   "loop": true
+  },
+  "enter_room": {
+   "seq": 41,
+   "name": "Rifle Side Step (through the door and along the wall; v0.1.2 rooms)",
+   "mode": "R",
+   "loop": true,
+   "travel": "none"
+  },
+  "window_aim": {
+   "seq": 26,
+   "name": "Rifle Kneel To Aim (under the sill, rises to fire out of the window; v0.1.2 rooms)",
+   "mode": "R",
+   "loop": false
+  },
+  "ramp": {
+   "seq": 44,
+   "name": "Quickly Walk Forward With Rifle (up or down a ramp between floors; v0.1.2 rooms; 0474 Running Up Stairs failed the seam and ground checks)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk"
+  },
+  "ride_aim": {
+   "seq": 797,
+   "name": "Aim Pistol While Sitting (aims from a transport's bench; v0.1.2 armour)",
+   "mode": "R",
+   "loop": false,
+   "ground": "seat"
+  },
+  "ride_fire": {
+   "seq": 775,
+   "name": "Sitting Gun Motion (fires from a transport's bench; v0.1.2 armour)",
+   "mode": "R",
+   "loop": true,
+   "ground": "seat"
   }
  },
  "worker": {
