@@ -118,7 +118,7 @@ def laser(kind, out):
         arm = mean_colour(os.path.join(folder, "arm.png")); metal = arm[2] > .4
         new = bpy.data.materials.new(("paint." + "glow_" + kind) if set_ == "glow" else (("metal." if metal else "paint.") + set_)); new.use_nodes = True; b = new.node_tree.nodes["Principled BSDF"]
         b.inputs["Base Color"].default_value = (*rgb, 1); b.inputs["Roughness"].default_value = arm[1]; b.inputs["Metallic"].default_value = arm[2]; slot.material = new
-    total = max(1, sum(len(p.vertices) - 2 for p in ob.data.polygons)); lods = []
+    ob.name = "laser_source"; total = max(1, sum(len(p.vertices) - 2 for p in ob.data.polygons)); lods = []  # the weapon's own node is "LOD0": free the name
     for level, want in enumerate((CROWD_TRIS[kind], CROWD_TRIS[kind] // 5, 24)):  # the crowd picks a level by size on screen (CrowdKind levels LOD0..2)
         o = ob.copy(); o.data = ob.data.copy(); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.objects.active = o
         mod = o.modifiers.new("cut", "DECIMATE"); mod.ratio = min(1.0, want / total); bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.ops.object.modifier_apply(modifier=mod.name)
@@ -134,13 +134,27 @@ def laser(kind, out):
     print("held:", path, tris, "triangles", flush=True)
 
 
+def finish(path):
+    """The asset rules (tools/blender/check_assets.py): the nodes are levels (LOD0..), and every vertex has a texture place (zero: these wear library paints)."""
+    import numpy as np
+    sys.path.insert(0, HERE); import menglb as M
+    m = M.load(path)
+    if len(m["lod_names"]) == 1: m["lod_names"] = ["LOD0"]
+    for n, prims in zip(m["js"]["nodes"], [None] * len(m["js"]["nodes"])):
+        if "mesh" in n and len(m["lod_names"]) == 1: n["name"] = "LOD0"
+    for prims in m["lods"]:
+        for p in prims:
+            if "TEXCOORD_0" not in p["attr"]: p["attr"]["TEXCOORD_0"] = np.zeros((len(p["attr"]["POSITION"]), 2), np.float32)
+    M.save(m, path, "Dirtside build_held.py")
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []; out = os.path.abspath(argv[argv.index("--out") + 1]) if "--out" in argv else OUT
     every = list(SIMPLE) + [f"held_laser_{k}" for k in LASERS]; names = [a for a in argv if a in every] or every; os.makedirs(out, exist_ok=True)
     for n in names:
         if n.startswith("held_laser_"):
-            laser(n[len("held_laser_"):], out); continue
-        bpy.ops.wm.read_factory_settings(use_empty=True); make, h, r = SIMPLE[n]; m = G.Maker(n); make(m); m.write(out, h, r)
+            laser(n[len("held_laser_"):], out); finish(os.path.join(out, n + ".glb")); continue
+        bpy.ops.wm.read_factory_settings(use_empty=True); make, h, r = SIMPLE[n]; m = G.Maker(n); make(m); m.write(out, h, r); finish(os.path.join(out, n + ".glb"))
         js = os.path.join(out, n + ".body.json"); d = json.load(open(js, encoding="utf-8")); d["_"] = "Written by tools/blender/humans/build_held.py. What a man holds or carries on a joint (CrowdPart Props)."; json.dump(d, open(js, "w", encoding="utf-8"), indent=1)
     sys.stdout.flush(); os._exit(0)
 

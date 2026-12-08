@@ -212,7 +212,6 @@
    0.085
   ]
  },
- "_": "Build 5 (fp W1): soldier_flame's body below the eye, without its head, cut by tools/blender/humans/build_fp.py. It plays soldier_flame's clips and wears soldier_flame's textures (CrowdKind.ViewOf); keep it the same as soldier_flame.body.json.",
  "extras": [
   "kneel_aim",
   "prone_aim",
@@ -243,5 +242,6 @@
   "up_from_stomach",
   "kneel_body",
   "hand_over"
- ]
+ ],
+ "_": "Build 5 (fp W1): soldier_flame's body below the eye, without its head, cut by tools/blender/humans/build_fp.py. It plays soldier_flame's clips and wears soldier_flame's textures (CrowdKind.ViewOf); keep it the same as soldier_flame.body.json."
 }

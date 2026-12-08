@@ -27,7 +27,9 @@ public class B4GoreLookTests
         Assert.Equal(GorePart.ManParts, kind.PartNames); Assert.All(kind.PartJoint, j => Assert.True(j >= 0));
         var clips = ThrownClips.Names.Select(n => kind.Source.Extra.TryGetValue(n, out var c) ? c : -1).ToArray(); Assert.All(clips, c => Assert.True(c >= 0));
         for (var a = 0f; a < MathF.Tau; a += 0.3f) foreach (var speed in new[] { 1f, 5f, 9f }) Assert.Contains(CrowdPart.ThrownWay(clips, new Vector2(MathF.Sin(a), MathF.Cos(a)), 0.7f, speed, 0.2f), clips);
-        var shapes = new PieceShapes(); foreach (var s in new[] { "man_arm", "man_leg", "man_head" }) Assert.True(shapes.Find(s) >= 0, s);
+        // v0.1.2 (humans W5): his limbs are cut from his own body (<body>.gore.glb, NoStandInsTests), none is built in code
+        var gore = Dirtside.Assets.GlbLoader.Load(Path.Combine(Dirtside.Assets.AssetFolder.Find(), "models", (CrowdKind.DrawnAs.TryGetValue(name, out var like) ? like : name) + ".gore.glb"));
+        foreach (var s in new[] { "arm_l", "arm_r", "leg_l", "leg_r", "head", "halves" }) Assert.Contains(gore.Nodes, n => n.Name == s && n.Parts.Count > 0);
     }
 
     [Fact]

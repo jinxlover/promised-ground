@@ -90,6 +90,33 @@ def loops_of(prim, inside, outside):
     return loops
 
 
+def root_of(m, kind, piece):
+    """Where the part comes off: its first joint's place in the bind pose."""
+    d = json.load(open(body_json(kind), encoding="utf-8")); j = next(x["joints"][0] for x in d["parts"] if x["name"] == PIECES[piece][0])
+    return G.bind(m)[m["names"].index(j)][:3, 3]
+
+
+def open_rims(prim, side, at, reach=0.14):
+    """Loops of the open rim (edges used by one triangle only) of the triangles `side` within `reach` m of `at`: where a coarse level's body ends in a hole of its own."""
+    w = welded(prim["attr"]["POSITION"]); P = prim["attr"]["POSITION"]; count = {}
+    for t in prim["idx"]:
+        for i in range(3):
+            a, b = w[t[i]], w[t[(i + 1) % 3]]; count[(min(a, b), max(a, b))] = count.get((min(a, b), max(a, b)), 0) + 1
+    nxt = {}
+    for t in prim["idx"][side]:
+        for i in range(3):
+            a, b = t[i], t[(i + 1) % 3]
+            if count[(min(w[a], w[b]), max(w[a], w[b]))] == 1 and np.linalg.norm(P[a] - at) < reach and np.linalg.norm(P[b] - at) < reach: nxt.setdefault(w[a], (a, b))
+    loops, seen = [], set(); ends = {w[e[1]] for e in nxt.values()}
+    for s0 in [s for s in nxt if s not in ends] + list(nxt):
+        if s0 in seen: continue
+        loop, s = [], s0
+        while s in nxt and s not in seen:
+            seen.add(s); e = nxt[s]; loop.append(e); s = w[e[1]]
+        if len(loop) >= 3: loops.append(loop)
+    return loops
+
+
 def cap(prim, loops, bit, outward=True):
     """Adds a flat raw-flesh cap over each loop (a fan from its middle). The loop's edges run the way the triangles they close run them, so the fan turns the other way.
     The cap's corners copy the loop corners' weights; its middle the nearest corner's."""
@@ -128,7 +155,7 @@ def strip(kinds):
 def stumps(kinds):
     for kind in kinds:
         path = os.path.join(MODELS, kind + ".glb"); m = G.load(path); names, of = part_table(m, kind); said = []
-        for L, lod in enumerate(m["lods"]):
+        for L, lod in enumerate(m["lods"]):  # noqa: B007
             for i, p in enumerate(lod):
                 p = G.keep_triangles(p, ~(p["attr"]["TEXCOORD_0"][p["idx"]][:, :, 0] < -.5).any(1))  # the old caps go
                 if L < 2:
@@ -137,8 +164,9 @@ def stumps(kinds):
                         bit = names.index(piece); group = [names.index(x) for x in PIECES[piece]]
                         inside = np.isin(tp, group); outside = ~inside & (tp != names.index("rifle"))
                         loops = loops_of(p, outside, inside)  # the body's side of the cut: its edges run the way the body's triangles run them
+                        if not loops: loops = open_rims(p, outside, root_of(m, kind, piece))  # a coarse level whose part is a shell of its own: close the body's open rim there
                         p, n = cap(p, loops, bit); tp = np.concatenate([tp, np.full(len(p["idx"]) - len(tp), 16 + bit)]); said.append(f"L{L} {piece} {len(loops)} loops {n} edges")
-                lod[i] = p
+                lod[i] = G.keep_triangles(p, np.ones(len(p["idx"]), bool))  # no corner left unused
         G.save(m, path, "Dirtside build_gore.py stumps"); print(f"stumps: {kind}: " + "; ".join(said))
 
 

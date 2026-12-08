@@ -212,7 +212,6 @@
    0.085
   ]
  },
- "_": "soldier_officer's arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from soldier_officer. It plays soldier_officer's clips and wears its textures (CrowdKind.ViewOf); keep it the same as soldier_officer.body.json.",
  "extras": [
   "kneel_aim",
   "prone_aim",
@@ -243,5 +242,6 @@
   "up_from_stomach",
   "kneel_body",
   "hand_over"
- ]
+ ],
+ "_": "soldier_officer's arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from soldier_officer. It plays soldier_officer's clips and wears its textures (CrowdKind.ViewOf); keep it the same as soldier_officer.body.json."
 }

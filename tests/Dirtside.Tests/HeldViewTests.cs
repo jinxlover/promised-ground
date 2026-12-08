@@ -13,9 +13,9 @@ namespace Dirtside.Tests;
 public class HeldViewTests
 {
     private static CrowdKind Load(string name) => CrowdKind.Load(new KindInfo(name, Side.Humans, false, 0.4f, 1.85f, ["standard"], []), s => Assert.DoesNotContain("BROKEN", s));
-    private static readonly string[] Men = ["soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "worker"];
+    private static readonly string[] Men = ["soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer", "worker"];
 
-    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner")]
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_officer"), InlineData("soldier_launcher")]
     public void The_hands_have_a_rifle_and_clips(string name)
     {
         var kind = Load(name); var rig = HeldRig.Of(kind); Assert.True(rig.Ok, $"{name}: nothing to hold");
@@ -74,16 +74,21 @@ public class HeldViewTests
 
     /// <summary>A man's first-person models (approved by the owner 6 Dec 2026: tools/blender/humans/build_fp.py) are there, load, play his clips and keep his parts; the arms can be held.
     /// A clip count that differs from his (an act added to his body.json and not to theirs) would make the game fall back to his own body, so it fails here.</summary>
-    [Theory, InlineData("soldier_rifle")]
+    /// v0.1.2 (humans W5, B4 stand-in 12): every kind of soldier that can be driven has them; the riflemen with another weapon use the rifleman's legs. The held laser or tube is part of
+    /// the arms (more than one material), and its own texture sets are there (own.&lt;set&gt;@&lt;model&gt;).
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_flame"), InlineData("soldier_sergeant"), InlineData("soldier_officer"), InlineData("soldier_marksman"), InlineData("soldier_shortgun"), InlineData("soldier_launcher")]
     public void First_person_models_load_when_they_are_there(string name)
     {
         var man = Load(name);
-        foreach (var ending in new[] { ".fp", ".legs" })
+        foreach (var ending in CrowdKind.SameBody.ContainsKey(name) ? new[] { ".fp" } : [".fp", ".legs"])
         {
             Assert.True(File.Exists(Path.Combine(Dirtside.Assets.AssetFolder.Find(), "models", name + ending + ".glb")), $"{name}{ending}.glb is missing: the approved first-person art is not in");
             var view = Load(name + ending); Assert.Equal(man.Clips.Length, view.Clips.Length); Assert.Equal(man.PartNames, view.PartNames); Assert.Equal(man.Joints, view.Joints);
             if (ending == ".fp") Assert.True(HeldRig.Of(view).Ok, "the first-person arms have no rifle to hold");
             else Assert.DoesNotContain(view.Lods[0].Points, p => p.Part == Array.IndexOf(view.PartNames, "head")); // no head
+            if (ending == ".fp" && name != "soldier_flame") Assert.True(view.Source.Model.Materials.Count > 1, $"{name}.fp holds nothing (no laser or tube on the Rifle joint)");
+            foreach (var m in view.Source.Model.Materials.Select(m => Dirtside.Render.MeshPass.OwnSetName(m.Name)).OfType<string>())
+                Assert.True(File.Exists(Path.Combine(Dirtside.Render.MeshPass.OwnSetFolder(view.Source.Model, m), "Diffuse.png")), $"{name}{ending}: own set {m} has no textures");
         }
     }
 
