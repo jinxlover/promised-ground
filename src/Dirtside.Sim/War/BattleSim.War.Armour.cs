@@ -294,7 +294,7 @@ public sealed partial class BattleSim
     /// <summary>Every tick, one thread (from StepRides): racks that blow now, and twice a second the seats; once a second fires, smoke and mending.</summary>
     private void StepArmour()
     {
-        if (_w is null) return; Layouts(); var first = FirstTruck; var half = _tick % 10 == 4; var second = _tick % 20 == 11;
+        if (_w is null) return; Layouts(); FlapSeats(); var first = FirstTruck; var half = _tick % 10 == 4; var second = _tick % 20 == 11;
         for (var t = 0; t < TruckSlots; t++)
         {
             ref var b = ref _b[first + t]; if (!b.Able || b.Role != Role.Driver) continue; ref var a = ref ArmourNow(t); if (a.Layout < 0) continue; var l = _layouts[a.Layout];

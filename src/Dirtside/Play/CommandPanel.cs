@@ -42,7 +42,7 @@ public sealed partial class Commands
         PanelKind.Plough => [CMove, CStop, CHoldIt, CBuildIt, CUndo, CReverse, CTow],
         PanelKind.Workers => [CBuildIt, CUndo], // workers aren't a group that walks where it is sent: they go where the work is (the table's Move and Stop corrected to what the rules take)
         PanelKind.Sower => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CFire],
-        PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CTow],
+        PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CTow, CShells], // v0.1.2 (armour W4): the Ox fires at a spot
         PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CShells],
         PanelKind.Guns => [CShells, CStop, CHoldFire, CPackUp, CSetUp],
         PanelKind.Truck => [CMove, CStop, CUnload, CReverse, CFace, CTow], // v0.1.2 (drive W3): Face for a stopped transport // v0.1.2 (artillery W2): Tow on the vehicles with a hitch (war.json guns.towBy)
@@ -215,11 +215,11 @@ public sealed partial class Commands
 
     /// <summary>The Sower's fire mission: the next click (or a dragged line) is where its salvo falls (sower W3 makes the rules).</summary>
     private void FireMission(PlayContext c) { _hand = Hand.Move; _armedKind = OrderKind.FireMission; _then = false; _saidUntil = 0; c.Deeds.Did("order firemission"); }
-    private bool OnlySowers(PlayContext c) { var any = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (_g[i].Kind != GroupKind.Vehicle || VehicleOf(c, _g[i].Number) != 1) return false; any = true; } return any; }
+    private bool OnlySowers(PlayContext c) { var any = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (_g[i].Kind != GroupKind.Vehicle || VehicleOf(c, _g[i].Number) is not (1 or 2 or 3)) return false; any = true; } return any; } // v0.1.2 (armour W4): G for the howitzer tank and the Ox too
     /// <summary>The fire mission given: a spot, or a line the salvo walks along.</summary>
     private void SendFireMission(PlayContext c, Vector2 a, Vector2 b)
     {
-        var tanks = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Vehicle) { var gun = VehicleOf(c, _g[i].Number) == 2; tanks |= gun; Give(c, gun ? new Order(OrderKind.Fire, _g[i].Number, a.X, a.Y, b.X, b.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, a.X, a.Y, b.X, b.Y)); } // the howitzer tank: shells (its rules take Fire)
+        var tanks = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Vehicle) { var gun = VehicleOf(c, _g[i].Number) is 2 or 3; tanks |= gun; /* v0.1.2 (armour W4): the Ox takes Fire too */ Give(c, gun ? new Order(OrderKind.Fire, _g[i].Number, a.X, a.Y, b.X, b.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, a.X, a.Y, b.X, b.Y)); } // the howitzer tank: shells (its rules take Fire)
         _sent = (a + b) / 2; _sentAt = _now; _sentWar = true; Say(tanks ? "Fire" : "Fire mission");
     }
 

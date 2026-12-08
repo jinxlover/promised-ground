@@ -20,6 +20,9 @@ public sealed partial class BattleSim
         public int Shells; public float Cool; public int StillSince; public bool Mission; public float AimX, AimZ; public int Left; public float LastX, LastZ; public int Ranged; public float TurnTo;
         /// <summary>The Ox (BattleSim.War.Tank.cs): the bug its gun is laid on (a place in the body list), or -1. Shells, Cool, CrateAt and TurnTo serve it as they serve the howitzer tank.</summary>
         [Dirtside.Sim.Save.Starts(-1)] public int Target = -1;
+        /// <summary>v0.1.2 (armour W4, B13 gap 7): the Ox's own bug from an attack order on it (a place in the body list), its target while its crew see it; -1: none. The Ox's fire at a
+        /// spot uses Mission, AimX, AimZ and Left as the howitzer tank's do.</summary>
+        [Dirtside.Sim.Save.Starts(-1)] public int Chosen = -1;
         /// <summary>Build 5 (C0). The Sower (sower W3): Legs 0 up, 1 going down, 2 down, 3 going up; RocketsLeft in the rack; Rippling: a salvo is leaving. The Plough (plough W4): its arm's aim,
         /// AimYaw and AimPitch (radians; NaN: stowed, nothing aimed yet), and ArmPhase 0..1 through a scoop.</summary>
         public byte Legs; public int RocketsLeft; public bool Rippling; [Dirtside.Sim.Save.Starts(float.NaN)] public float AimYaw = float.NaN; [Dirtside.Sim.Save.Starts(float.NaN)] public float AimPitch = float.NaN; public float ArmPhase;
