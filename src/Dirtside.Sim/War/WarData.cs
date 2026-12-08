@@ -59,7 +59,7 @@ public sealed partial class BattleData
     public sealed record BuilderData(float Near, float Busy, float Mend, int MendIron, float TakenDown, float Steep, float DigAfter, float BankSeconds, float BankHeight, float BankRadius, float DeadLie,
         float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300, float DugStrike = 0.6f, float DugBlast = 0.15f,
         float TeamAdds = 0.5f, int TeamsMost = 4, float UnderFire = 0.5f, float FrontBonus = 150, float PloughPenalty = 300, float HandDig = 0.5f, int HandsPerLine = 8,
-        float Reach = 150, float StretchLeast = 6, int TeamsPerStretch = 1, int HelpersMost = 2, int HandsPerGang = 4, float ManGap = 2, float DigSide = 1.6f,
+        float Reach = 180, float StretchLeast = 6, int TeamsPerStretch = 1, int HelpersMost = 2, int HandsPerGang = 4, float ManGap = 2, float DigSide = 1.6f,
         int CopyMost = 200, int UndoMost = 20, int QueueMany = 5); // v0.1.2 (ui-build W4): pieces in one copy, placings Ctrl+Z can take back, what Shift+click on a make tile queues
     // Build 5 (V 6b, C7; builders W2): Reach: a team takes jobs by itself only within this of its anchor (its last Move or Hold spot); a line is cut into LineStep stretches, a leftover under
     // StretchLeast joins the one before; TeamsPerStretch teams each, HelpersMost more on the stretch with most left; workers in gangs of HandsPerGang; men ManGap apart, DigSide aside.
