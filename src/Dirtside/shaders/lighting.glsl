@@ -152,7 +152,7 @@ layout(std430, set = 0, binding = 5) readonly buffer BoltLightBuffer
 {
     vec4 boltGrid;  // xy the corner square's picture place, z metres a square, w squares a side
     uvec4 boltInfo; // x lights, y most a square, z lights that glow in clear air, w lights a volume step takes
-    vec4 boltAir;   // x glow in clear air now, y how dark a burn chars a body
+    vec4 boltAir;   // x glow in clear air now, y how dark a burn chars a body, z (v0.1.3) the share of their light on surfaces, w metres within which it grows no stronger
     vec4 boltColour[5]; // each weapon's bolt colour: rifle, machine gun, marksman's, short gun, pistol (the burns on bodies glow in it)
     BoltLight boltLights[];
 };
@@ -320,7 +320,9 @@ vec3 hazed(vec3 colour, vec3 p)
         BoltLight l = boltLights[k];
         vec3 m = 0.5 * (l.from.xyz + l.to.xyz) - frame.camera.xyz;
         float t0 = dot(m, d), h = sqrt(max(dot(m, m) - t0 * t0, 0.04));
-        glow += l.colour.rgb * (atan((far - t0) / h) + atan(t0 / h)) / h;
+        // v0.1.3 (look, playtest #25): by day the glow stays near the beam (a few of its reaches); at full night it is as it was (#5, the owner's to judge: left alone).
+        float r = max(l.from.w, 0.5) * 1.5, near = mix(exp(-h * h / (r * r)), 1.0, clamp(frame.night.x, 0.0, 1.0));
+        glow += l.colour.rgb * (atan((far - t0) / h) + atan(t0 / h)) / h * near;
     }
     return colour * clear + skyRadiance(normalize(vec3(d.x, max(d.y, 0.02), d.z))) * (1.0 - clear) + glow * (boltAir.x * 0.02);
 }
@@ -558,7 +560,8 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
             continue;
         vec3 pl = d * inversesqrt(max(dist2, 1e-4));
         float window = clamp(1.0 - pow(dist2 / r2, 2.0), 0.0, 1.0);
-        float atten = window * window / (dist2 + 1.0);
+        // v0.1.3 (look, playtest #27): a share of the light falls on surfaces, and within boltAir.w metres it grows no stronger: men by a bolt are lit, never bleached.
+        float atten = window * window / (dist2 + max(boltAir.w * boltAir.w, 0.01)) * boltAir.z;
         float pnl = max(dot(n, pl), 0.0) * 0.85 + 0.15 * float(s.translucency > 0.0);
         vec3 ph = normalize(pl + v);
         vec3 pf = fresnelSchlick(f0, max(dot(v, ph), 0.0));

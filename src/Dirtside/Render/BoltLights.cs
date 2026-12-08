@@ -14,7 +14,7 @@ public struct BoltLight { public Vector4 From, To, Colour; }
 
 /// <summary>The head of the bolt light buffer (std430, binding 5 of set 0, before the lights): <see cref="Grid"/> xy the picture place of the grid's corner cell, z metres a cell,
 /// w cells a side; Count, PerCell, InAir, InVolume: lights, most a cell, lights that glow in clear air, lights a volume step takes; <see cref="Air"/> x glow in the air now (day to night),
-/// y how dark a burn on a body chars it (look.bolts.scorch), zw unused; <see cref="Rifle"/> to <see cref="Pistol"/>: each weapon's bolt colour (look.bolts.byWeapon; the burns glow in it).</summary>
+/// y how dark a burn on a body chars it (look.bolts.scorch), z the share of their light on surfaces (look.bolts.onSurfaces), w metres within which it grows no stronger (look.bolts.soft); <see cref="Rifle"/> to <see cref="Pistol"/>: each weapon's bolt colour (look.bolts.byWeapon; the burns glow in it).</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct BoltLightHead { public Vector4 Grid; public uint Count, PerCell, InAir, InVolume; public Vector4 Air; public Vector4 Rifle, Gun, Marksman, Shortgun, Pistol; }
 
@@ -40,12 +40,14 @@ public sealed unsafe class BoltLights : IDisposable
     private readonly nint _lightsMapped, _cellsMapped;
     private readonly BoltLight[] _list = new BoltLight[MaxLights];
     private readonly uint[] _count = new uint[Cells * Cells], _start = new uint[Cells * Cells], _index = new uint[MaxIndices];
-    private int _n; private Vector4 _rifle, _gun, _marksman, _shortgun, _pistol; private float _scorch = 0.6f;
+    private int _n; private Vector4 _rifle, _gun, _marksman, _shortgun, _pistol; private float _scorch = 0.6f, _surfaces = 0.4f, _soft = 1.5f;
 
-    /// <summary>The weapons' colours (rifle, gun, marksman's, short gun, pistol) and how dark a burn chars a body, for the burns on bodies (crowd.frag).</summary>
-    public void Look(ReadOnlySpan<Vector3> colours, float scorch)
+    /// <summary>The weapons' colours (rifle, gun, marksman's, short gun, pistol) and how dark a burn chars a body, for the burns on bodies (crowd.frag).
+    /// v0.1.3 (look, #25/#27): <paramref name="surfaces"/>, the share of a bolt's light on surfaces, and <paramref name="soft"/>, metres within which it grows no stronger (lighting.glsl).</summary>
+    public void Look(ReadOnlySpan<Vector3> colours, float scorch, float surfaces = 0.4f, float soft = 1.5f)
     {
         if (colours.Length >= 5) (_rifle, _gun, _marksman, _shortgun, _pistol) = (new(colours[0], 0), new(colours[1], 0), new(colours[2], 0), new(colours[3], 0), new(colours[4], 0)); _scorch = scorch;
+        _surfaces = float.IsFinite(surfaces) ? Math.Clamp(surfaces, 0, 4) : 0.4f; _soft = float.IsFinite(soft) ? Math.Clamp(soft, 0.1f, 10) : 1.5f;
     }
 
     public static long LightsBytes => sizeof(BoltLightHead) + (long)MaxLights * sizeof(BoltLight);
@@ -88,7 +90,7 @@ public sealed unsafe class BoltLights : IDisposable
     {
         cellMetres = MathF.Max(1, cellMetres); perCell = Math.Clamp(perCell, 1, 255); var half = Cells * cellMetres * 0.5f;
         float ox = MathF.Floor((centre.X - half) / cellMetres) * cellMetres, oz = MathF.Floor((centre.Z - half) / cellMetres) * cellMetres; LeftOut = 0;
-        var head = new BoltLightHead { Grid = new Vector4(ox, oz, cellMetres, Cells), Count = (uint)_n, PerCell = (uint)perCell, InAir = (uint)Math.Min(inAir, _n), InVolume = (uint)inVolume, Air = new Vector4(air, _scorch, 0, 0),
+        var head = new BoltLightHead { Grid = new Vector4(ox, oz, cellMetres, Cells), Count = (uint)_n, PerCell = (uint)perCell, InAir = (uint)Math.Min(inAir, _n), InVolume = (uint)inVolume, Air = new Vector4(air, _scorch, _surfaces, _soft),
             Rifle = _rifle, Gun = _gun, Marksman = _marksman, Shortgun = _shortgun, Pistol = _pistol };
         *(BoltLightHead*)_lightsMapped = head;
         if (_n == 0) { Flush(); return; } // the shaders read nothing past the count (the head still carries the colours the burns use)
