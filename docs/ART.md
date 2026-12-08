@@ -47,7 +47,7 @@ This is general information about their taste, **not a rule or a limit.** Nothin
 
 | | Human ground | Bug ground |
 |---|---|---|
-| **Colour** | Fungus dies to grey ash. Pale dug tephra, cinders, wet black tracks | Living fungus: mauve-grey mats, fleshy undersides, pale lilac caps, in many shades (no green on this planet; our green bolts are the only green, and they move) |
+| **Colour** | Fungus dies to grey ash. Pale dug tephra, cinders, wet black tracks | Living fungus: mauve-grey mats, fleshy undersides, pale lilac caps, in many shades (no green on this planet by day; our green bolts are the only bright green, and they move. At night the bugs' dots are a faint pale yellow-green, never neon) |
 | **Line** | Straight. Cut across the land: fence, rail, ditch, belt, road | Curved. Follows slope and water: terraces, trails, channels |
 | **Edge** | Hard. A fence, and then nothing | Soft. You can't say where it starts |
 | **Trees** | Broken spire stumps | Tall organic spires in groves, left, tended, or planted |
@@ -77,7 +77,7 @@ This is general information about their taste, **not a rule or a limit.** Nothin
 - **One sun and one ember-red sky, the same for both.** Nobody gets villain light: the red sky is over everyone, us included, and no gold halo over us. The light is honest, and that is why it hurts.
 - **We fight the light.** Our smoke greys our own sun and lays a moving shadow on our own fields. We answer with fire, 1,900 K, and it is splendid: at dusk the furnace halls are the loveliest thing in sight, **and everything they shine on is dead.**
 - **They let it through.** Low sun goes *through* them: a Cask's amber belly, thin shell edges, wet leaves, a Stoup's skin of water in the air. Inside a mound: shafts of day, warm reflected light, and the Hearth.
-- **At night** we are hard bright lamps with black between, and we go dark at the alarm. They are nearly dark: slow breathing glow from a vent, a pale garden.
+- **At night** we are hard bright lamps with black between (v0.1.2: there are no alarms, so nothing goes dark at one). They are nearly dark: slow breathing glow from a vent, a pale garden. **v0.1.2 (the owner, board q15):** the bugs give off a faint pale yellow-green light at night, small dots like glow-in-the-dark ceiling stars, and the living plants glow a soft blue-lilac. Both are faint and cast no light. **Still never neon.** Our lasers' green (the marksman's and the short gun's bolts) is ours: bright, white-cored, and it moves.
 - **After a barrage** hold the shot. The dust thins, the same clean sun comes back, and it shows everything.
 
 **Never:** a sad soldier looking at a flower. A lone green sprout in the ash. Any shot that tells the viewer what to feel. **Show two fields side by side and move on.**
@@ -137,7 +137,7 @@ Not murky. If a still looks like brown fog, it has failed. **Dirty things in cle
 | **What stays** | Holes, stumps, pale tephra. **A grey block of ash in a living field** | Thorns, an amber floor, a pond. **The fungus is still alive** |
 
 - **Outlines at 60 pixels.** Ours: the dish and pipe (Pestle), the fat drum (Drum), the wide rake (Sower), the sunk bell (Stamp). Theirs: the rake (Paling), bowl and paddle (Stoup), the staircase of lids (Vigil), the quill (Engraver), the smoking oven (Crucible).
-- Sunlight goes through what bugs throw. Nothing they throw glows by itself except hot slag.
+- Sunlight goes through what bugs throw. Nothing they throw glows by itself except hot slag. (Their bodies' faint night dots are their own, not something thrown; v0.1.2.)
 
 ## 4. Bugs
 **Real insect first, nightmare second.** Start from a real animal (mole cricket, burying beetle, mantis, weevil, soldier termite, whip scorpion), then push.
@@ -157,7 +157,7 @@ Not murky. If a still looks like brown fog, it has failed. **Dirty things in cle
 - **The silhouette test:** filled in black, at 60 pixels tall, you can say what its job is.
 - Movement: alternating legs that plant and don't slide. Small ones in bursts with stops. Big ones slow, weight dropping on each step. Feelers never still.
 - **Linked and wild** ✔ look different from the highest camera. **Linked:** they flow in lanes, turn together, breathe in time, step over each other. **Wild:** ragged, jerking, every direction, fighting among themselves. Same models. Only movement and spacing change.
-- **The Comb (psy tower)** and the **Beadle (Psybug)** share one mark: thin upright ribs with green-edged copper. Nothing glows and no beams join them. In the interface, circles show on the ground.
+- **The Comb (psy tower)** and the **Beadle (Psybug)** share one mark: thin upright ribs with green-edged copper. Nothing glows (beyond every bug's faint night dots, v0.1.2) and no beams join them. In the interface, circles show on the ground.
 
 ## 5. Gore: a system, not a decal
 1. **Crack:** a hit plate splits, lifts, and fluid wells from the seam.
