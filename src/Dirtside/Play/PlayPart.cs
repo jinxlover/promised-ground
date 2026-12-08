@@ -100,6 +100,8 @@ public sealed class PlayContext
     public bool Armed { get; set; }
     /// <summary>B13 gap 41: the player changed the map's layers or the small map's size (WarMap asks; PlayApp keeps it in the settings). Null: nothing to keep.</summary>
     public Action<PlaySettings>? Remember { get; set; }
+    /// <summary>The player's hand on the camera (PlayApp sets it): Reset view from the compass, the camera spots' turn. Null in the checks.</summary>
+    public PlayCamera? Hand { get; set; }
 }
 
 /// <summary>The signs on the land that can be clicked and boxed like what they stand for.</summary>
