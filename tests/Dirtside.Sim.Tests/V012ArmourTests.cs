@@ -73,6 +73,7 @@ public class V012ArmourTests : IDisposable
         var ground = Field<Footing>(s, "_g").Walk(b[i].X, b[i].Z); var engine = Part(s, i, "engine"); var barrel = Part(s, i, "barrel"); var parts = Parts(s); var e0 = parts[engine]; var b0 = parts[barrel];
         Hit(s, i, new Vector3(b[i].X, ground + 1.1f, b[i].Z) - ahead * 8, ahead, 400);
         Assert.True(parts[engine] < e0, "a blow from behind didn't reach the engine at the back"); Assert.Equal(b0, parts[barrel]); Assert.True(b[i].Hp < b[i].Full, "the hull took nothing");
+        Assert.True(Field<BattleSim.ArmourState[]>(s, "_armour")[i - First(s)].HitAt > 0, "the hit wasn't remembered: its crew would never smoke when backing off"); // review: HitAt was once lost in a comment
     }
 
     /// <summary>Check 2: a transport sent off drives; with its rear wheels destroyed it stays where it is (immobile), and its label says so. Broken once: ArmourPace not read by the drive.</summary>
@@ -141,6 +142,7 @@ public class V012ArmourTests : IDisposable
         Directory.CreateDirectory(_folder); var file = Path.Combine(_folder, "armour.war"); WarSave.Take(s, new SaveInfo("test", "own", new DateTime(2026, 12, 7), 1, "", "test")).Write(file);
         using var l = WarSave.Load(file); var lp = Parts(l); Assert.Equal(parts, lp); Assert.Equal(Field<int[]>(s, "_seats"), Field<int[]>(l, "_seats"));
         Assert.Equal(st[j - First(s)].Burn, Field<BattleSim.ArmourState[]>(l, "_armour")[j - First(l)].Burn);
-        var cars = new VehicleNow[100]; var n = l.CopyVehicles(cars); var oxNow = cars[..n].Single(v => v.Body == b[j].Id); Assert.Equal(0u, oxNow.Modules & 1u << 2); Assert.Equal("On fire", oxNow.Word); // its left track destroyed, burning for (var t = 0; t < 20 * 3; t++) l.Step();
+        var cars = new VehicleNow[100]; var n = l.CopyVehicles(cars); var oxNow = cars[..n].Single(v => v.Body == b[j].Id); Assert.Equal(0u, oxNow.Modules & 1u << 2); Assert.Equal("On fire", oxNow.Word); // its left track destroyed, burning
+        for (var t = 0; t < 20 * 3; t++) l.Step(); // and the loaded war goes on
     }
 }

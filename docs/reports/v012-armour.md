@@ -88,3 +88,10 @@ Until these come, a rider aiming or firing plays today's Aim and Fire acts at hi
 2. The Ox, howitzer tank and Sower carry smoke (3, 2, 2 a load). The transport and the Construction Vehicle carry none. Should they?
 3. Crews mend their vehicle from inside, with no bug within 40 m. Should they get out to do it (they could be hurt)?
 4. Small bugs now mostly scratch an Ox's plate (before, every blow hit its health in full). The numbers are in "Vehicle parts" on F1.
+
+## Review (wave 4 review, 7 Dec)
+Read the whole diff against v012, the owner's newest answers and the brief. Found and fixed:
+1. **Smoke never thrown when backing off under attack.** In `ArmourHit` the line that remembers the hit (`a.HitAt`, `a.HitFrom`) sat inside the end-of-line comment before it, so it never ran: crews only ever smoked when on fire. Put back on its own line. Check 1 now also asserts the hit is remembered (seen failing with the line taken out, passing with it).
+2. **The Ox laid on a chosen bug it can't dip onto.** The chosen-bug shortcut in `OxTarget` came before the gun-dip check, so a chosen bug in a hole below kept the gun laid on it for ever without firing. The dip check now comes first.
+3. Check 6: its last line ("the loaded war goes on" for 3 s) was also swallowed by a comment; it now runs.
+Nothing else found broken: parts, plates, seats, cook-off, wrecks, bench shooters (rearmost seats by bodies.json benches), attack-move, the Ox's Fire, friend line, depot mending and the card data match the brief. The Ox and howitzer tank wrecks still use the stand-in until vehicle-look's wreck models join (noted above). Armour checks: 6 of 6 pass; rules and game projects build with no errors.

@@ -185,7 +185,8 @@ public sealed partial class BattleSim
         if (!IsVehicle(i) || damage <= 0 || !float.IsFinite(damage + dir.X + dir.Y + dir.Z + from.X + from.Y + from.Z)) return; ref var b = ref _b[i]; if (!b.Able) return; Layouts();
         var t = i - FirstTruck; ref var a = ref ArmourNow(t); var d = AD; var len = dir.Length(); if (len < 1e-4f) return; dir /= len;
         ArmourFace(i, dir, out var plate); var through = float.IsNaN(pen) ? Math.Clamp(d.Through, 0, 1) : Math.Clamp(d.Through + (pen - plate) * d.Slope, 0, 1);
-        var hull = how == HitRam ? damage : damage * MathF.Max(through, Math.Clamp(d.Scratch, 0, 1)); // a ram crushes whatever the plate a.HitAt = _tick; a.HitFrom = MathF.Atan2(-dir.X, -dir.Z);
+        var hull = how == HitRam ? damage : damage * MathF.Max(through, Math.Clamp(d.Scratch, 0, 1)); // a ram crushes whatever the plate
+        a.HitAt = _tick; a.HitFrom = MathF.Atan2(-dir.X, -dir.Z);
         _h.Add(new Happening(HappeningKind.Hit, at, b.Id, by >= 0 ? _b[by].Id : -1, 255, b.X, b.Z, MathF.Max(0.3f, from.Y - _g.Walk(b.X, b.Z)), dir * 2, MathF.Min(1, hull / MathF.Max(1, b.Full))));
         b.Hp -= hull; if (b.Hp <= 0) { Kill(i, dir * 2, 0, at); return; }
         if (through <= 0 || a.Layout < 0 || a.Layout >= _layouts.Length) return; var l = _layouts[a.Layout];
