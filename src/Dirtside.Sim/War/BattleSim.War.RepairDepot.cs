@@ -22,7 +22,7 @@ public sealed partial class BattleSim
             {
                 var near = -1; var nd = reach * reach; for (var t = 0; t < TruckSlots; t++)
                 {
-                    if (taken[t]) continue; ref var b = ref _b[FirstTruck + t]; if (!b.Able || b.Full <= 0 || b.Hp >= b.Full || b.VX * b.VX + b.VZ * b.VZ > 0.25f) continue; // parked: (nearly) still
+                    if (taken[t]) continue; ref var b = ref _b[FirstTruck + t]; if (!b.Able || b.Full <= 0 || b.Hp >= b.Full && !PartsHurt(t) || b.VX * b.VX + b.VZ * b.VZ > 0.25f) continue; // parked: (nearly) still; v0.1.2 (armour W4): or a part hurt
                     float dx = b.X - s.X, dz = b.Z - s.Z, d = dx * dx + dz * dz; if (d <= nd) { nd = d; near = t; }
                 }
                 if (near < 0) break; taken[near] = true; pick[n++] = near;
@@ -30,10 +30,10 @@ public sealed partial class BattleSim
             s.Busy = pick.Length == 0 ? 0 : n / (float)pick.Length; if (n == 0) { if (ReferenceEquals(s.Why, MendWaitsIron)) s.Why = ""; continue; }
             var paid = true; for (var j = 0; j < n; j++)
             {
-                ref var b = ref _b[FirstTruck + pick[j]]; var much = MathF.Min(MathF.Max(0, rd.Mend), b.Full - b.Hp); if (much <= 0) continue; var owed = much / MathF.Max(1, rd.IronPer);
+                ref var b = ref _b[FirstTruck + pick[j]]; var much = MathF.Min(MathF.Max(0, rd.Mend), b.Full - b.Hp); var parts = DepotMend(pick[j]); /* v0.1.2 (armour W4): its worst part, the worst first; iron for each part mended */ if (much <= 0 && parts <= 0) continue; var owed = MathF.Max(0, much) / MathF.Max(1, rd.IronPer) + parts;
                 s.Work += owed; // iron owed, paid a whole one at a time
                 while (s.Work >= 1) { if (!Pay(Side.Humans, new Cost(1, 0, 0, 0))) { paid = false; break; } s.Work -= 1; }
-                if (!paid) { s.Work = MathF.Max(0, s.Work - owed); break; } b.Hp = MathF.Min(b.Full, b.Hp + much);
+                if (!paid) { s.Work = MathF.Max(0, s.Work - owed); break; } b.Hp = MathF.Min(b.Full, b.Hp + MathF.Max(0, much));
             }
             if (!paid) s.Why = MendWaitsIron; else if (ReferenceEquals(s.Why, MendWaitsIron)) s.Why = "";
         }

@@ -202,7 +202,7 @@ public readonly record struct TremorView(float X, float Z, float Radius, float S
 public readonly record struct HeaveView(float X, float Z, float Size, float Direction, float Strength = 1);
 
 /// <summary>What a wreck was (C11).</summary>
-public enum WreckKind : byte { Truck, Sower, Plough } // v0.1.2 (C0): Belt and Inserter went with the belts
+public enum WreckKind : byte { Truck, Sower, Plough, Ox, HowitzerTank } // v0.1.2 (C0): Belt and Inserter went with the belts; armour W4: the Ox and the howitzer tank leave wrecks
 
 /// <summary>A wreck that stays until it is cleared (Deconstruct or workers): where, its facing, what it was, and the iron clearing it gives back. Not cover; it blocks nobody; never mended.</summary>
 public readonly record struct WreckView(int Number, float X, float Z, float Yaw, WreckKind Kind, int IronBack);
@@ -327,6 +327,8 @@ public interface IWar : ICommanded
     int CopyKitOf(int container, Span<KitSlot> into) => 0;
     /// <summary>armour W4, drive W3: our vehicles' parts and crews.</summary>
     int CopyVehicles(Span<VehicleNow> into) => 0;
+    /// <summary>armour W4: the parts of a vehicle layout (<see cref="VehicleNow.Layout"/>), in the order of VehicleNow's bits: each part's name and what it is (an icon module.&lt;Does&gt;).</summary>
+    int CopyModules(int layout, Span<ModuleInfo> into) => 0;
     /// <summary>bugs W1 (rts-ui draws it): a bug under the mouse, as far as our side may know it.</summary>
     BugInfo InspectBug(int body) => default;
     /// <summary>bugs W1: how far each of our finished Listening Posts hears now (m; listen.hear times the number of finished posts; 0 with none), for the post's label.</summary>
@@ -349,8 +351,15 @@ public readonly record struct PieceView(int Building, byte Kind, float X, float 
 public readonly record struct KitSlot(ushort Item, ushort Count);
 /// <summary>sergeant W5: things lying on the ground: where, what item, how many.</summary>
 public readonly record struct GroundView(float X, float Z, ushort Item, ushort Count);
-/// <summary>armour W4, drive W3: one vehicle of ours: its body Id, a bit for each module that works (data/battle/armour.json), its crew able and full, and whether it is backing up.</summary>
-public readonly record struct VehicleNow(int Body, uint Modules, int CrewAble, int CrewFull, bool Reversing);
+/// <summary>armour W4, drive W3: one vehicle of ours: its body Id, a bit for each module that works (data/battle/armour.json; a seat: someone sits in it), its crew able and full, and whether
+/// it is backing up. armour W4 added: Damaged (a bit for each part damaged but working; a seat: its man hurt), Burning (the part on fire), Layout (for <see cref="IWar.CopyModules"/>),
+/// its health and full health, Shells aboard and the most (rockets for the Sower; -1: it carries none), Smoke uses left and a load's, and Word: what holds it back ("Tracks broken",
+/// "On fire", "No driver"...; "" nothing).</summary>
+public readonly record struct VehicleNow(int Body, uint Modules, int CrewAble, int CrewFull, bool Reversing, uint Damaged = 0, uint Burning = 0, int Layout = -1, float Health = 0, float Full = 0,
+    int Shells = -1, int ShellsMost = 0, int Smoke = 0, int SmokeMost = 0, string Word = "");
+/// <summary>armour W4: one part of a vehicle layout: its name ("left track") and what it is (engine, transmission, tracks, wheels, turret, breech, barrel, optics, rack, arm, driver, gunner,
+/// loader, commander).</summary>
+public readonly record struct ModuleInfo(string Name, string Does);
 /// <summary>bugs W1: what our side may know of one bug: its body kind, its health share (0..1), and what it is doing (a code the hover turns into words).</summary>
 public readonly record struct BugInfo(int Kind, float Health, byte Doing);
 

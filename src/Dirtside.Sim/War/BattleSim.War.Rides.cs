@@ -20,6 +20,9 @@ public sealed partial class BattleSim
         public int Shells; public float Cool; public int StillSince; public bool Mission; public float AimX, AimZ; public int Left; public float LastX, LastZ; public int Ranged; public float TurnTo;
         /// <summary>The Ox (BattleSim.War.Tank.cs): the bug its gun is laid on (a place in the body list), or -1. Shells, Cool, CrateAt and TurnTo serve it as they serve the howitzer tank.</summary>
         [Dirtside.Sim.Save.Starts(-1)] public int Target = -1;
+        /// <summary>v0.1.2 (armour W4, B13 gap 7): the Ox's own bug from an attack order on it (a place in the body list), its target while its crew see it; -1: none. The Ox's fire at a
+        /// spot uses Mission, AimX, AimZ and Left as the howitzer tank's do.</summary>
+        [Dirtside.Sim.Save.Starts(-1)] public int Chosen = -1;
         /// <summary>Build 5 (C0). The Sower (sower W3): Legs 0 up, 1 going down, 2 down, 3 going up; RocketsLeft in the rack; Rippling: a salvo is leaving. The Plough (plough W4): its arm's aim,
         /// AimYaw and AimPitch (radians; NaN: stowed, nothing aimed yet), and ArmPhase 0..1 through a scoop.</summary>
         public byte Legs; public int RocketsLeft; public bool Rippling; [Dirtside.Sim.Save.Starts(float.NaN)] public float AimYaw = float.NaN; [Dirtside.Sim.Save.Starts(float.NaN)] public float AimPitch = float.NaN; public float ArmPhase;
@@ -36,7 +39,7 @@ public sealed partial class BattleSim
     /// <summary>Twice a second, one thread. Every tick first: bunkers and trucks entered by order (BattleSim.War.Garrison.cs).</summary>
     private void StepRides()
     {
-        StepDrive(); /* v0.1.2 (drive W3): hits, plans, ruts (War/BattleSim.War.Drive.cs) */ StepGarrison(); StepGunTanks(); /* every tick: turrets turn, guns load and fire (BattleSim.War.GunTank.cs) */ StepOxen(); /* and the Ox's (BattleSim.War.Tank.cs) */ StepSowers(); /* Build 5: the Sowers' legs, racks, ripples and loading (BattleSim.War.Armed.cs) */ if (_tick % 10 != 3) return; WreckWorn(); /* Build 5: worn to a wreck (war.json vehicleLooks.wreckAt) */ var w = _w!; var m = _d.March; var first = FirstTruck; for (var t = 0; t < TruckSlots; t++)
+        StepDrive(); /* v0.1.2 (drive W3): hits, plans, ruts (War/BattleSim.War.Drive.cs) */ StepGarrison(); StepGunTanks(); /* every tick: turrets turn, guns load and fire (BattleSim.War.GunTank.cs) */ StepOxen(); /* and the Ox's (BattleSim.War.Tank.cs) */ StepSowers(); /* Build 5: the Sowers' legs, racks, ripples and loading (BattleSim.War.Armed.cs) */ StepArmour(); /* v0.1.2 (armour W4): parts, seats, fires, smoke and mending (BattleSim.War.Armour.cs) */ if (_tick % 10 != 3) return; WreckWorn(); /* Build 5: worn to a wreck (war.json vehicleLooks.wreckAt) */ var w = _w!; var m = _d.March; var first = FirstTruck; for (var t = 0; t < TruckSlots; t++)
         {
             ref var r = ref w.Rides[t]; ref var b = ref _b[first + t]; /* v0.1.2 (drive W3): roads and ruts are worn in the ruts pass (Drive.cs) */ if (r.Lift == Lift.None) continue; var q = _squads[r.Squad]; if (!b.Able || q.Truck != first + t) { Out(t); continue; } if (r.Armed) { Armed(t, q); continue; } if (r.GunTank) { GunTank(t, q); continue; } if (r.BattleTank) { Ox(t, q); continue; } if (r.Plough) { Plough(t, q); continue; } if (r.Holds >= 0) { Ferry(t, q); continue; } // boarded by order: it goes where they are told
             float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz), sx = q.X - b.X, sz = q.Z - b.Z, off = MathF.Sqrt(sx * sx + sz * sz); if (q.Able == 0 || q.Order != Order.Reinforce || !CalmAt(b.X, b.Z, Side.Humans)) { Out(t); continue; }

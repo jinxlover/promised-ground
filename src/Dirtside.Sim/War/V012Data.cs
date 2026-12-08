@@ -171,8 +171,24 @@ public sealed partial class BattleData
     public sealed record GroundItemsData(int Most = 2048);
     public sealed record LoadoutData(string Name, string[]? Take = null);
 
-    /// <summary>armour W4 (B12): each vehicle kind's modules (engine, tracks or wheels, gun, crew places, fuel later), filled by the armour track. Empty until then.</summary>
-    public sealed record ArmourData(ArmourKind[]? Kinds = null);
-    public sealed record ArmourKind(string Name, ArmourModule[]? Modules = null);
-    public sealed record ArmourModule(string Name, float Health = 100, float Armour = 1);
+    /// <summary>armour W4 (B12, B13 gaps 4-13; the owner: part damage as detailed as can be): every vehicle's parts and what hits do to them (data/battle/armour.json, its "_" says each).
+    /// Through, Slope: what goes through the hull's plate (through + (pen - plate) x slope, 0..1); Scratch: share of a blow's damage the hull takes even when it doesn't go through; Pass: share
+    /// left after each part it meets; *Depth: metres in a blow, spit, fragment, ram or bolt reaches past the plate; BlowPen + BlowPenMass x sqrt(mass): a bug's blow against plate; SpitPen;
+    /// FragEach: fragment damage for each traced fragment (at most 4); SeatHurt: share of what reaches a seat that hurts its man; MoveOver: seconds before another of the crew takes an empty
+    /// seat; NoLoader, BreechSlow: reload times; BarrelLoose: spread times; OpticsDamaged, OpticsGone, NoCommander: reach times; EngineFire, RackFire, CookOff: chances when they are
+    /// hit; BurnSeconds, BurnHurt (health a second), PutOut (a second for each crewman), BurnCook (a burning rack, a second), CookDelay (s), FireCatch (flame on it); smoke: SmokeWide,
+    /// SmokeAhead (m), SmokeCool (s), UnderAttack (s since the last hit); mending: FieldMend, DepotMend (times), DepotIron (iron a part); Calm (m from bugs for the crew to mend);
+    /// PickBug (m from an attack order's point to the bug the Ox takes as its own).</summary>
+    public sealed record ArmourData(ArmourKind[]? Kinds = null, ArmourDoes[]? Does = null, float DamagedAt = 0.6f, float Through = 0.5f, float Slope = 0.25f, float Scratch = 0.15f, float Pass = 0.55f,
+        float BlowDepth = 1.4f, float SpitDepth = 0.6f, float FragDepth = 1, float RamDepth = 0.8f, float BoltDepth = 2.5f, float BlowPen = 1.5f, float BlowPenMass = 0.6f, float SpitPen = 1.5f,
+        float FragEach = 60, float SeatHurt = 1, float MoveOver = 6, float NoLoader = 2, float BreechSlow = 1.5f, float BarrelLoose = 3, float OpticsDamaged = 0.7f, float OpticsGone = 0.4f,
+        float NoCommander = 0.8f, float EngineFire = 0.35f, float RackFire = 0.25f, float CookOff = 0.5f, float BurnSeconds = 25, float BurnHurt = 30, float PutOut = 0.04f, float BurnCook = 0.05f,
+        float CookDelay = 0.6f, float FireCatch = 0.08f, float SmokeWide = 9, float SmokeAhead = 14, float SmokeCool = 20, float UnderAttack = 6, float FieldMend = 1, float DepotMend = 4,
+        float DepotIron = 3, float Calm = 40, float PickBug = 5);
+    /// <summary>One vehicle's layout: Body (bodies.json kind), Sower (the truck body with the Sower's shell), Box [long, wide, high] m, Smoke (uses a load), RackKg (a cook-off's burst).</summary>
+    public sealed record ArmourKind(string Name, string Body = "", bool Sower = false, float[]? Box = null, int Smoke = 0, float RackKg = 0, ArmourModule[]? Modules = null);
+    /// <summary>One part: what it does (a row of Does, or a seat: driver, gunner, loader, commander), its middle At [forward, right, up] and Size [long, wide, high], metres.</summary>
+    public sealed record ArmourModule(string Name, string Does = "", float[]? At = null, float[]? Size = null);
+    /// <summary>What a kind of part is: health, seconds a full crew takes to mend it when destroyed (half when damaged), Slow: speed or turning left while damaged.</summary>
+    public sealed record ArmourDoes(string Name, float Health = 200, float Fix = 30, float Slow = 1);
 }

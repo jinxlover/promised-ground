@@ -175,7 +175,7 @@ public sealed partial class BattleSim
             ref var r = ref w.Rides[t]; if (!r.Plough || r.Lift == Lift.None) continue; var i = first + t; ref var b = ref _b[i]; if (!b.Able) continue; var q = _squads[r.Squad];
             if (!float.IsFinite(r.AimYaw)) r.AimYaw = b.Yaw; if (!float.IsFinite(r.ArmPhase)) r.ArmPhase = 0;
             var stopped = i == _steerI || _tick < r.CrateAt || _task[i].Duty != Duty.Hold || b.VX * b.VX + b.VZ * b.VZ > 0.25f; // interrupted: driven by hand, bugs near (or waiting for quiet), on the move
-            var site = q.Able == 0 ? null : Site(q); var s = stopped ? null : site; var work = s is not null && Wants(s) && PloughAims(q, s, i, ref r);
+            var site = q.Able == 0 ? null : Site(q); var s = stopped ? null : site; var work = s is not null && Wants(s) && ArmourGun(t) && PloughAims(q, s, i, ref r); /* v0.1.2 (armour W4): its arm and operator */
             if (!float.IsFinite(r.AimPitch))
             {
                 var want = work ? r.AimX : site is null || i == _steerI ? b.Yaw : r.AimYaw; // stowed: forward to drive, or kept where it is while it moves on along its work

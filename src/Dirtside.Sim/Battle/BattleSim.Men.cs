@@ -14,7 +14,7 @@ public sealed partial class BattleSim
     {
         var p = _d.People; var q = _squads[b.Group]; ref var t = ref _task[i]; b.Press = MathF.Max(0, b.Press - p.PressFade * Dt); b.Hurt = MathF.Max(0, b.Hurt - Dt); b.Grenade -= Dt; b.Wait -= Dt;
         if (i == _steerI && b.Able) { if (_steerMode == SteerMode.Man && !b.Riding && b.Within < 0) { Steered(i, ref b, q, fx); return; } if (_steerMode != SteerMode.Man) { Driven(i, ref b); return; } } // driven by hand (BattleSim.Steer.cs)
-        if (b.Riding) { if (b.Role == Role.Gunner && q.Trade is Trade.Armed or Trade.Tank) Mans(i, ref b, q, fx); else RidesAlong(ref b); return; } // the Ox's gunner works its rail gun (BattleSim.War.Tank.cs)
+        if (b.Riding) { if (b.Role == Role.Gunner && q.Trade is Trade.Armed or Trade.Tank) Mans(i, ref b, q, fx); else if (BenchShooter(i, b, q)) BenchFire(i, ref b, q, fx); else RidesAlong(ref b); return; } // the Ox's gunner works its rail gun (BattleSim.War.Tank.cs); v0.1.2 (armour W4): the men by the transport's flap shoot
         if (b.Where == 4) { b.Where = 0; b.Within = -1; } /* off a truck by any way (BattleSim.War.Garrison.cs keeps Where 4 only while he rides) */
         if (b.Within >= 0 && InBuilding(b) && q.Enter == b.Within && _w is not null) { Garrisoned(i, ref b, q, fx); return; } // inside a bunker: at his port (BattleSim.War.Garrison.cs)
         if (b.Down) { Wounded(i, ref b, q, fx); return; }
@@ -129,7 +129,7 @@ public sealed partial class BattleSim
         var port = !float.IsNaN(oy);
         ref var s = ref _s[target]; var p = _d.People; var trench = b.InTrench && s.InTrench; var y = port ? oy : trench ? _g.Walk(b.X, b.Z) - 0.4f : b.InTrench ? _g.Walk(b.X, b.Z) + 0.36f : b.Riding ? _g.Walk(b.X, b.Z) + _d.Steady.Eye - 0.05f : _g.Walk(b.X, b.Z) + (b.Threat >= 0 ? 1.35f : 1.0f); float dx = s.X - ox, dz = s.Z - oz, d = MathF.Max(0.5f, MathF.Sqrt(dx * dx + dz * dz));
         var speed = BoltSpeed(w); var lead = d / speed; dx += s.VX * lead; dz += s.VZ * lead; // v0.1.2: led by the bolt's own flight (a bullet's was d / 800)
-        var ty = s.Foot + (s.Head - s.Foot) * b.AimAt; var spread = w.Spread * 0.001f / b.Skill * (1 + 1.3f * b.Press) * (b.Nerve < p.Shaken ? 1.8f : 1) * (d > w.Good ? d / w.Good : 1) * (b.Role == Role.Gunner && !b.InTrench && b.Threat >= 0 ? 2.5f : 1); if (_w is not null) spread *= Aims(_squads[b.Group]); spread *= PoseAim(i); /* Build 5: the pose (BattleSim.Pose.cs) */
+        var ty = s.Foot + (s.Head - s.Foot) * b.AimAt; var spread = w.Spread * 0.001f / b.Skill * (1 + 1.3f * b.Press) * (b.Nerve < p.Shaken ? 1.8f : 1) * (d > w.Good ? d / w.Good : 1) * (b.Role == Role.Gunner && !b.InTrench && b.Threat >= 0 ? 2.5f : 1); if (_w is not null) spread *= Aims(_squads[b.Group]); spread *= PoseAim(i); /* Build 5: the pose (BattleSim.Pose.cs) */ if (b.Riding && _w is not null) spread *= RideAim(b); /* v0.1.2 (armour W4): from a moving vehicle, wider */
         var yaw0 = MathF.Atan2(dx, dz); var pitch0 = MathF.Atan2(ty - y, d);
         if (FriendInWay(i, ox, y, oz, yaw0, pitch0, d, w)) { if (_tick - b.LastDeed > 60) { b.LastDeed = _tick; fx.Decide(i, false, Choice.CheckFire, Why.FriendsTooNear, ox, oz, target); } return false; } // v0.1.2: any of ours on the line, not only the first body
         var yaw = yaw0 + Bell(ref b.Dice) * spread; var pitch = pitch0 + Bell(ref b.Dice) * spread * 0.8f;
@@ -282,4 +282,45 @@ public sealed partial class BattleSim
         if (_w is not null && GunCrewMoves(i, ref b, q)) return; // v0.1.2 (artillery W2): packing up, dragging, following a towed gun, setting up (War/BattleSim.War.Tow.cs)
         var t = _tubes[q.I - Infantry]; /* gun crews stand at Infantry + k; in a war the gangs of workers and trucks come after them */ if (!GoTo(i, ref b, q.PostX[b.Slot], q.PostZ[b.Slot], -1, _d.Kinds[b.Kind].Walk, 0.8f)) { Do(ref b, Act.Walk); return; } Do(ref b, t.Busy ? Act.Work : Act.Idle); b.Yaw = Turn(b.Yaw, MathF.Atan2(t.X - b.X, t.Z - b.Z), 3 * Dt);
     }
+    // ---- v0.1.2 (armour W4; board q43, the owner: "men on the transport's benches shoot, worse while moving, only those nearest the exit flap")
+
+    /// <summary>Whether this rider is one of those who shoot from the transport: a fighting squad's man in one of the transport.flapShooters seats nearest the flap, sat down (not climbing in).</summary>
+    private bool BenchShooter(int i, in Body b, Squad q)
+    {
+        if (_w is null || !IsVehicle(b.Carrier) || b.Act == Act.Board || q.Trade is Trade.Tank or Trade.GunTank or Trade.Armed or Trade.Plough or Trade.Trucks or Trade.Workers) return false;
+        ref readonly var v = ref _b[b.Carrier]; if (v.Shell == SowerShell || _d.Kinds[v.Kind].Name != "truck" || _w.Rides[b.Carrier - FirstTruck].Armed) return false;
+        var flap = _flapSeat; return (uint)b.Slot < (uint)flap.Length && flap[b.Slot];
+    }
+
+    /// <summary>The seats nearest the flap (the tailgate): the transport.flapShooters seats farthest back on the benches (bodies.json benches). Made again when the numbers change, one thread.</summary>
+    [Save.Made("from the data")] private bool[] _flapSeat = []; [Save.Made("from the data")] private int _flapOf = -1;
+    private void FlapSeats()
+    {
+        var seats = Math.Max(1, _d.Benches.Seats); var most = Math.Clamp(_d.Transport.FlapShooters, 0, seats); var key = seats * 1000 + most; if (_flapOf == key && _flapSeat.Length == seats) return;
+        var flap = new bool[seats]; for (var n = 0; n < most; n++) { var best = -1; var back = float.MaxValue; for (var s = 0; s < seats; s++) { if (flap[s]) continue; var x = Bench(s).X; if (x < back) { back = x; best = s; } } if (best >= 0) flap[best] = true; }
+        _flapSeat = flap; _flapOf = key;
+    }
+
+    /// <summary>A man on the transport's benches by the flap: rides along, picks the nearest bug his squad sees that he can see, and shoots by the soldiers' rules, wider while it moves.
+    /// Hold fire stops him. Many threads: writes only himself and deeds.</summary>
+    private void BenchFire(int i, ref Body b, Squad q, FxList fx)
+    {
+        var aim = b.AimYaw; var act = b.Act; var since = b.ActTime; RidesAlong(ref b); if (!b.Riding || b.Act == Act.Board || b.Down) return; b.Yaw = b.AimYaw = aim; if (act is Act.Aim or Act.Fire or Act.Reload) { b.Act = act; b.ActTime = since; }
+        if (q.HoldFire) { b.Target = -1; b.Burst = 0; b.Yaw = b.AimYaw = _b[b.Carrier].Yaw; Do(ref b, Act.Ride); return; }
+        b.Cool -= Dt; b.Think -= Dt; var w = WeaponOf(b);
+        if (b.Think <= 0)
+        {
+            b.Think = 0.25f + 0.1f * b.Dice.Unit(); if (b.Target >= 0 && !_s[b.Target].Alive) b.Target = -1; var eye = EyeOf(b); var best = -1; var bd = float.MaxValue;
+            for (var n = 0; n < q.SeenN; n++) { var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = dx * dx + dz * dz; if (d > w.Most * w.Most || d >= bd) continue; if (Sights(ref b, eye, t)) { bd = d; best = t; } }
+            b.Target = best;
+        }
+        if (b.Reload > 0) { Do(ref b, Act.Reload); b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); return; }
+        var has = b.Target >= 0 && _s[b.Target].Alive && b.Rounds > 0;
+        if (b.Mags > 0 && (b.Rounds == 0 || b.Rounds < w.Magazine * 0.4f && !has)) { b.Reload = w.Reload * b.Dice.Range(0.85f, 1.25f) / b.Skill; fx.Decide(i, false, Choice.Reload, b.Rounds == 0 ? Why.Empty : Why.Quiet, b.X, b.Z); return; }
+        if (has) { b.Alert = 2; if (b.Role == Role.Flamer) Flames(i, ref b, w, fx); else Shooting(i, ref b, w, q, fx); return; }
+        b.Burst = 0; b.Alert -= Dt; if (b.Alert <= 0) { b.Yaw = b.AimYaw = _b[b.Carrier].Yaw; Do(ref b, Act.Ride); }
+    }
+
+    /// <summary>How much wider a rider shoots: transport.moveAim while his vehicle moves, else as on the ground.</summary>
+    private float RideAim(in Body b) { if (!IsVehicle(b.Carrier)) return 1; ref readonly var v = ref _b[b.Carrier]; return v.VX * v.VX + v.VZ * v.VZ > 0.25f ? MathF.Max(1, _d.Transport.MoveAim) : 1; }
 }

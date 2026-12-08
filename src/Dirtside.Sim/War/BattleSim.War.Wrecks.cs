@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Dirtside.Sim.Battle;
 
 // Build 5 (C0, critic C11). OWNER: the vehicles-wire track (wave 4); builders (W2) and place-rules (W3) call AddWreck and ClearWreck.
-// A vehicle that is destroyed (truck, Sower, Plough) leaves a wreck that stays until it is cleared: by Deconstruct, or by workers sent to it. Wrecks are their own fixed list
+// A vehicle that is destroyed (truck, Sower, Plough; v0.1.2 armour W4: the Ox and the howitzer tank too) leaves a wreck that stays until it is cleared: by Deconstruct, or by workers sent to it. Wrecks are their own fixed list
 // (WarState.Wrecks), so a wreck never holds one of the 80 truck places. A wreck is not cover, blocks nobody and is never mended (owner, Q4); clearing it gives back war.json
 // wrecks.ironBack of its price in iron. Nothing here is made while the war runs. One thread.
 public sealed partial class BattleSim
@@ -36,8 +36,11 @@ public sealed partial class BattleSim
         return best;
     }
 
-    /// <summary>What a truck place's body leaves when it is destroyed: a truck, a Sower (its Shell) or a Plough; -1: nothing (the Ox and the howitzer tank lie as the dead do).</summary>
-    private int WreckOf(in Body b) => b.Shell == SowerShell ? (int)WreckKind.Sower : _d.Kinds[b.Kind].Name switch { "truck" => (int)WreckKind.Truck, "plough" => (int)WreckKind.Plough, _ => -1 };
+    /// <summary>What a truck place's body leaves when it is destroyed: a truck, a Sower (its Shell), a Plough, and (v0.1.2, armour W4; B13 gap 12) the Ox and the howitzer tank; -1: nothing.</summary>
+    private int WreckOf(in Body b) => b.Shell == SowerShell ? (int)WreckKind.Sower : _d.Kinds[b.Kind].Name switch
+    {
+        "truck" => (int)WreckKind.Truck, "plough" => (int)WreckKind.Plough, "battle_tank" => (int)WreckKind.Ox, "howitzer_tank" => (int)WreckKind.HowitzerTank, _ => -1,
+    };
 
     /// <summary>The iron clearing a wreck of this kind gives back: war.json wrecks.ironBack of the iron it cost (the truck and Plough at the ship, the Sower at the gun works).</summary>
     private int IronBackOf(WreckKind kind)
@@ -45,13 +48,13 @@ public sealed partial class BattleSim
         var iron = kind switch
         {
             WreckKind.Truck => MakeOf(Made.Transport)?.Iron ?? 0, WreckKind.Plough => MakeOf(Made.Plough)?.Iron ?? 0,
-            WreckKind.Sower => RecipeIron("gun_truck"), _ => 0,
+            WreckKind.Sower => RecipeIron("gun_truck"), WreckKind.Ox => RecipeIron("ox"), WreckKind.HowitzerTank => RecipeIron("gun_tank"), _ => 0,
         };
         return (int)MathF.Round(iron * Math.Clamp(_d.Wrecks.IronBack, 0, 1));
     }
     private int RecipeIron(string name) { foreach (var r in _d.Recipes) if (r.Name == name) return r.Iron; return 0; }
 
-    /// <summary>Build 5 (C11): truck place <paramref name="truck"/> was destroyed (from <see cref="Thrown"/>, after its riders are out). A truck, a Sower or a Plough becomes a wreck where it
+    /// <summary>Build 5 (C11): truck place <paramref name="truck"/> was destroyed (from <see cref="Thrown"/>, after its riders are out). Any vehicle of ours becomes a wreck where it
     /// stood, and the body is taken away at once, so its place is free for the next truck (FreeTruck, NextTruck) and nothing rots. One thread.</summary>
     private void Wrecked(int truck)
     {

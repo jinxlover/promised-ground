@@ -251,7 +251,7 @@ public sealed partial class BattleSim
         Array.Clear(_crowd); Array.Clear(_near!); Array.Fill(_newest!, int.MinValue); Array.Clear(_ploughed!); var most = Math.Max(1, _d.Builders.TeamsMost); RebuildClaims();
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Able == 0 || Site(q) is not { } s) continue; if (q.Trade == Trade.Plough) { if (q.Truck >= 0) _ploughed![s.Slot] = true; continue; } if (q.Trade != Trade.Engineers) continue; _crowd[s.Slot]++; // a crew whose machine is gone digs nothing
+            var q = _squads[k]; if (q.Able == 0 || Site(q) is not { } s) continue; if (q.Trade == Trade.Plough) { if (q.Truck >= 0 && ArmourGun(q.Truck - FirstTruck)) _ploughed![s.Slot] = true; continue; } /* v0.1.2 (armour W4): a broken arm or no operator builds nothing */ if (q.Trade != Trade.Engineers) continue; _crowd[s.Slot]++; // a crew whose machine is gone digs nothing
             if (AtWork(q, s)) { _near![s.Slot]++; if (q.Hand == 0) _newest![s.Slot] = Math.Max(_newest[s.Slot], q.Since); }
         }
         for (var k = 0; k < Infantry; k++) if (_squads[k] is { Trade: Trade.Engineers, Able: > 0, Aide: 0 } e) Anchor(e); // Review: every anchor first, so a team choosing sees where the others were just sent (TeamReaches)

@@ -92,7 +92,7 @@ public sealed partial class Commands
     {
         for (var i = 0; i < _n; i++)
         {
-            if (!Mine(_g[i]) || !Guns(_g[i]) && !(_g[i].Kind == GroupKind.Vehicle && VehicleOf(c, _g[i].Number) is 1 or 2)) continue; var f = c.Battle.Firing(_g[i].Number); if (!f.Busy) continue; var colour = f.Smoke ? White : Orange; Mark(ui, f.Mark, colour with { W = 0.9f }, 2.5f, !f.Seen); var mid = MidOf(f); var part = Math.Clamp(1 - f.Lands / f.Of, 0, 1);
+            if (!Mine(_g[i]) || !Guns(_g[i]) && !(_g[i].Kind == GroupKind.Vehicle && VehicleOf(c, _g[i].Number) is 1 or 2 or 3)) continue; var f = c.Battle.Firing(_g[i].Number); if (!f.Busy) continue; var colour = f.Smoke ? White : Orange; Mark(ui, f.Mark, colour with { W = 0.9f }, 2.5f, !f.Seen); var mid = MidOf(f); var part = Math.Clamp(1 - f.Lands / f.Of, 0, 1);
             var r = MathF.Max(3.5f, c.Camera.ViewWidthMetres / 40); ui.Ring(mid, r, colour with { W = 0.35f }, 3); ui.Ring(mid, r, colour, 5, part); ui.Word(mid, 1, Num((int)MathF.Ceiling(f.Lands)), colour, 26);
         }
         foreach (var o in _next) { c.Battle.CopyStakes(o, _stakes, out var f); Mark(ui, f.Mark, Orange with { W = 0.6f }, 2, true); ui.Word(MidOf(f), 1, "next", Orange, 16); }
@@ -148,8 +148,8 @@ public sealed partial class Commands
         if (_at is not { } to) return; var from = _hand == Hand.Armed && _holdAt is { } h && Vector2.Distance(_press, _mouse) >= DragPixels ? h : to; var up = MathF.Max(1, c.Camera.ViewWidthMetres / 75); var any = false;
         for (var i = 0; i < _n; i++)
         {
-            if (!_chosen.Contains(_g[i].Number) || _g[i].Kind != GroupKind.Vehicle) continue; var kind = VehicleOf(c, _g[i].Number); if (kind is not (1 or 2)) continue; any = true;
-            var o = kind == 2 ? new Order(OrderKind.Fire, _g[i].Number, from.X, from.Y, to.X, to.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, from.X, from.Y, to.X, to.Y);
+            if (!_chosen.Contains(_g[i].Number) || _g[i].Kind != GroupKind.Vehicle) continue; var kind = VehicleOf(c, _g[i].Number); if (kind is not (1 or 2 or 3)) continue; any = true; // v0.1.2 (armour W4): the Ox
+            var o = kind is 2 or 3 ? new Order(OrderKind.Fire, _g[i].Number, from.X, from.Y, to.X, to.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, from.X, from.Y, to.X, to.Y);
             var g = c.Battle.Guess(o); var colour = g.Can ? Orange : Grey; Mark(ui, g.Mark, colour, 2.5f, !g.Seen); var mid = g.Mark.Wide + g.Mark.Deep + g.Mark.Grow > 0 ? g.Mark.Mid : (from + to) / 2;
             if (!g.Can) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; } ui.Word(mid, 5 * up, Within(g.Mark), White, 16);
             if (g.Ours > 0) { ui.Word(mid, 8 * up, "OURS INSIDE", Red, 17); Ours(c, ui, g); }
