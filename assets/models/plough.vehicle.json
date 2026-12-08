@@ -130,7 +130,7 @@
   "stick": -138.0,
   "bucket": 5.0,
   "blade": 12.0,
-  "_": "Driving: the boom raised, the stick tucked under it, the scoop just ahead of the front idler with its teeth about half a metre off the ground (b5-art-join: the first pose, boom 0 / stick -150 / bucket 40, put the teeth half a metre under the ground)."
+  "_": "Driving: the boom raised, the stick tucked under it, the scoop just ahead of the front idler with its teeth about half a metre off the ground."
  },
  "dig_cycle": {
   "keys": [
@@ -275,6 +275,43 @@
  "tracks": [],
  "track_y": 1.4,
  "track_width": 0.6,
+ "track_uv": {
+  "left": [
+   0.882,
+   0.062,
+   0.926,
+   0.278
+  ],
+  "right": [
+   0.934,
+   0.062,
+   0.978,
+   0.278
+  ],
+  "period_v": 0.072,
+  "link": 0.1778,
+  "_": "The links of each track are drawn on its strip of the hull's texture (u0, v0, u1, v1 in the game's UVs, v down). The game slides a track's strip by period_v for every link (link m) the track runs: crowd.vert, CrowdVehicles.cs."
+ },
+ "springs": {
+  "bogies": [
+   -1.5,
+   -1.0,
+   -0.5,
+   0.0,
+   0.5,
+   1.0,
+   1.5
+  ],
+  "track_y": 1.4,
+  "wheel_r": 0.11,
+  "travel": 0.1,
+  "springHz": 1.6,
+  "damping": 0.7,
+  "pitchPerAccel": 0.016,
+  "rollPerSide": 0.01,
+  "jolt": 0.04,
+  "_": "v0.1.2 (vehiclelook, picture only): the rollers' x along each track (m, hull frame) on their own springs: travel (m), frequency (Hz), damping (share of critical), the hull's nose-up per m/s2 of braking and lean per m/s2 sideways (radians), the jolt (m/s) off a lip."
+ },
  "exhaust": [
   [
    -0.95,
@@ -317,7 +354,7 @@
  },
  "triangles": {
   "plough_hull": [
-   4340,
+   2948,
    2564
   ],
   "plough_cab": [

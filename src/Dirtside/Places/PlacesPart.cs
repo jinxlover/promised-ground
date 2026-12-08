@@ -339,6 +339,10 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         {
             if (b.Kind >= _vehicle.Length || !_vehicle[b.Kind] || b.Side != Side.Humans || b.Act == Act.Dead || b.Health <= 0) continue;
             var k = kinds[b.Kind]; var (s, co) = MathF.SinCos(b.Yaw); var ahead = new Vector3(s, 0, co); var side = new Vector3(co, 0, -s); var y = c.Sim.Ground(b.X, b.Z) + b.Lift + MathF.Min(1.2f, k.Height * 0.45f);
+            if (Crowd.CrowdPart.Current is { } crowd && crowd.HullOf(b.Id, out var hullAt, out var hullTurn, out var drawn) && drawn is { Lamps.Length: 2 } lamps)
+            { // v0.1.2 (vehiclelook): the lamps on the sprung hull: they dip, rise and lean with it, and so do their pools
+                var nose = Vector3.Transform(Vector3.UnitX, hullTurn); foreach (var lamp in lamps.Lamps) _lights.Add((hullAt + Vector3.Transform(lamp, hullTurn) + nose * 3f, lit, 18f, LightHead)); continue;
+            }
             var front = new Vector3((float)(b.X - c.OriginX), y, (float)(b.Z - c.OriginZ)) + ahead * (k.Radius * 0.9f + 3f);
             for (var l = -1; l <= 1; l += 2) _lights.Add((front + side * (l * MathF.Min(0.8f, k.Radius * 0.3f)), lit, 18f, LightHead));
         }

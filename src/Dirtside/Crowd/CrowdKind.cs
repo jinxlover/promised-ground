@@ -125,7 +125,7 @@ public sealed partial class CrowdKind
         }
         if (info.Name == "truck" && !File.Exists(Path.ChangeExtension(glb, ".body.json"))) return Bake(info, Truck(info.Height, info.Radius), say);
         if (info.Name == "plough") return PloughKind(info, say, assets); // Build 5 (item 35): the hull and its arm, or the stand-in boxes (CrowdPlough.cs)
-        // Build 4 stand-ins until their tracks wire models: the howitzer tank (steer-rules) and the battle tank, the Ox (ox track, from the tankmodel track's Blender model).
+        // Crash guards only, never a look: drawn when the howitzer tank's or the Ox's files are missing (v0.1.2: both have real models, tools/blender/build_howitzer_tank.py and build_ox.py).
         if (info.Name == "howitzer_tank" && !File.Exists(glb)) return Bake(info, Tank(info.Name, 7.2f, 3.4f, 2.4f, 1.3f, 6.5f, true), say);
         if (info.Name == "battle_tank" && !File.Exists(glb)) return Bake(info, Tank(info.Name, 7.6f, 3.6f, 2.2f, 1.1f, 4.8f, false), say);
         if (File.Exists(glb))
@@ -218,7 +218,7 @@ public sealed partial class CrowdKind
     }
 
     /// <summary>Kinds drawn with another kind's files when they have none of their own.</summary>
-    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker", ["battle_tank"] = "ox_hull" }; // Build 4: the Ox is the b4-tankmodel model (its turret and gun ride it: Pieces). The Plough has its own loader (CrowdPlough.cs)
+    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker", ["battle_tank"] = "ox_hull", ["howitzer_tank"] = "howitzer_tank_hull" }; // Build 4: the Ox is the b4-tankmodel model (its turret and gun ride it: Pieces); v0.1.2 (vehiclelook): the howitzer tank is its own model the same way. The Plough has its own loader (CrowdPlough.cs)
 
     /// <summary>A person without files of his own wears the rifleman. Nothing falls back to WinterLine's soldiers.</summary>
     private static CrowdSource Soldier(string assets) => FromFiles(new KindInfo("soldier_rifle", Side.Humans, false, 0.4f, 1.85f, ["standard"], []), assets, Path.Combine(assets, "models", "soldier_rifle.glb"));

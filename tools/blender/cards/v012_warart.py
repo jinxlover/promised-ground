@@ -124,7 +124,7 @@ def cards(k):
 
     def make_transport():
         """The CX-12 Troop Transport: the approved truck, repaired, no load, normal maps on."""
-        k.load("truck"); _normals(k)
+        hull = k.load("truck"); k.wheels(k.vehicle("truck"), hull); _normals(k)   # v0.1.2 (vehiclelook): the wheels are their own pieces
 
     def building_trench_line():
         """Eight metres of the game's own trench, cut as Earth cuts it, timbered as TrenchWorks lays it."""

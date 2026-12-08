@@ -57,7 +57,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
 
     private const int Views = 1 + ShadowPass.CascadeCount, MaxLods = 3;
     private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly MeshPass _materials; private readonly CrowdKind[] _kinds; private readonly Level[][] _levels;
-    private readonly GpuBuffer? _points, _skins, _indices, _rows, _looks, _paint; private readonly PaintMasks? _masks; private readonly int[] _maskOf; private readonly Mapped _bodies, _visible, _uniform; private readonly DescriptorSets? _set;
+    private readonly GpuBuffer? _points, _skins, _indices, _rows, _looks, _paint; private readonly PaintMasks? _masks; private readonly int[] _maskOf; private readonly int[] _trackRow; private readonly Mapped _bodies, _visible, _uniform; private readonly DescriptorSets? _set;
     private readonly VkPipelineLayout _colourLayout, _depthLayout; private readonly VkPipeline _colour, _colourTwoSided, _shadow, _velocity, _velocityTwoSided;
 
     // This frame. _seen[i * Views + v] = key of body i in view v (kind * 3 + level), 0xFFFF unseen.
@@ -84,7 +84,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     {
         _gpu = gpu; _frame = frame; _materials = materials; _kinds = kinds; Detail = quality.Name switch { "high" => 0.7f, "low" => 0.22f, _ => 0.30f };
         _bodies = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _visible = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _uniform = new Mapped(gpu, VkBufferUsageFlags.UniformBufferBit);
-        _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _maskOf = new int[kinds.Length]; _levels = new Level[kinds.Length][]; _heldRuns = new Run[]?[kinds.Length];
+        _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _maskOf = new int[kinds.Length]; _trackRow = new int[kinds.Length]; _levels = new Level[kinds.Length][]; _heldRuns = new Run[]?[kinds.Length];
         try
         {
             var points = new List<CrowdPoint>(); var skins = new List<CrowdSkin>(); var indices = new List<uint>(); var rows = new List<Vector4>(); var looks = new List<Vector4>();
@@ -119,7 +119,10 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
 
             // Paint: four rows for each painted kind (bare, rim, number), then the schemes.
             var painted = new List<CrowdCoat>(); for (var k = 0; k < kinds.Length; k++) if (kinds[k].Source.Coat is { } coat) { var at = painted.FindIndex(p => p.Masks == coat.Masks); if (at < 0) { at = painted.Count; painted.Add(coat); } _maskOf[k] = at; }
-            PaintSchemes.CheckKinds(painted.Count); var table = new Vector4[PaintSchemes.MostKinds * 4 + PaintSchemes.Table.Length]; PaintSchemes.Table.CopyTo(table, PaintSchemes.MostKinds * 4);
+            // v0.1.2 (vehiclelook): three rows after the schemes for each kind whose tracks run (crowd.vert, pushed as glow.w): the left strip's u from, to and the right's; a link's length in v; the strips' v extents.
+            var tracks = 0; for (var k = 0; k < kinds.Length; k++) if (kinds[k].TrackPeriod > 0) tracks++;
+            PaintSchemes.CheckKinds(painted.Count); var table = new Vector4[PaintSchemes.MostKinds * 4 + PaintSchemes.Table.Length + tracks * 3]; PaintSchemes.Table.CopyTo(table, PaintSchemes.MostKinds * 4);
+            var row = PaintSchemes.MostKinds * 4 + PaintSchemes.Table.Length; for (var k = 0; k < kinds.Length; k++) if (kinds[k].TrackPeriod > 0) { _trackRow[k] = row; table[row] = kinds[k].TrackStrips; table[row + 1] = new Vector4(kinds[k].TrackPeriod, 0, 0, 0); table[row + 2] = kinds[k].TrackStripsV; row += 3; }
             for (var k = 0; k < painted.Count; k++) { table[k * 4] = new Vector4(painted[k].Bare, painted[k].Machine ? 1 : 0); table[k * 4 + 1] = new Vector4(painted[k].Rim, 0); table[k * 4 + 2] = painted[k].Number; table[k * 4 + 3] = painted[k].Own; }
             for (var k = 0; k < kinds.Length; k++) if (kinds[k].Belt.W > 0 && _maskOf[k] >= 0) { var m = _maskOf[k]; table[m * 4 + 1].W = kinds[k].Belt.W; table[m * 4 + 3] = new Vector4(kinds[k].Belt.X, kinds[k].Belt.Y, 0, 0); } // Build 4: the Ox's belt (crowd.vert)
             _masks = new PaintMasks(gpu, [.. painted.Select(p => p.Masks)]); _paint = GpuBuffer.CreateStatic<Vector4>(gpu, table, VkBufferUsageFlags.StorageBufferBit);
@@ -235,7 +238,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
 
     private const VkShaderStageFlags Stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
 
-    private Push PushFor(int kind, int lod, Matrix4x4 viewProj, bool shadow) => new() { ViewProj = viewProj, FirstRow = _kinds[kind].FirstRow, Joints = _kinds[kind].Joints, Between = shadow ? (lod == 0 ? 1 : 0) : lod < 2 ? 1 : 0, Glow = new Vector4(_kinds[kind].Source.Glow, 0), Mask = _maskOf[kind] };
+    private Push PushFor(int kind, int lod, Matrix4x4 viewProj, bool shadow) => new() { ViewProj = viewProj, FirstRow = _kinds[kind].FirstRow, Joints = _kinds[kind].Joints, Between = shadow ? (lod == 0 ? 1 : 0) : lod < 2 ? 1 : 0, Glow = new Vector4(_kinds[kind].Source.Glow, _trackRow[kind]), Mask = _maskOf[kind] };
 
     public void DrawDepth(CommandBuffer commands, Matrix4x4 viewProj, DepthPassKind kind)
     {

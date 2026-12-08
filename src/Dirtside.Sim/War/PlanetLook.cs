@@ -41,7 +41,9 @@ public sealed partial class BattleData
         GroundLook? Ground = null,
         // ---- v0.1.2 (C0): the day and night (night W1, <see cref="DayLook"/>), the bolts' look (lasers W2), and the night colours (linear rgb; night W1 adds them to the shader slots,
         // which are full at 50): plants' and bugs' glow, the moon and the stars
-        DayLook? Day = null, BoltsLook? Bolts = null, float[]? PlantGlow = null, float[]? BugGlow = null, float[]? Moon = null, float[]? Stars = null)
+        DayLook? Day = null, BoltsLook? Bolts = null, float[]? PlantGlow = null, float[]? BugGlow = null, float[]? Moon = null, float[]? Stars = null,
+        // v0.1.2 (vehiclelook): what vehicles throw up (dust, mud, splash, spray, exhaust): <see cref="KicksLook"/>
+        KicksLook? Kicks = null)
     {
         /// <summary>The shaders' colour slots, in order: slot i is the LOOK_* define with value i in shaders/lighting.glsl (a test holds them together). Up to <see cref="Slots"/>.</summary>
         public static readonly string[] ColourNames = ["skyGlow", "cloudsSeen", "hazeTint", "gradeCool", "gradeWarm", "gradeToe", "cloudShade", "wallLight", "grassDamp", "grassMid", "grassStraw", "farGrassDark",

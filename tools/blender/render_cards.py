@@ -10,8 +10,7 @@ rendered on the CPU through preview.render. The buildings that do have a model a
 Models: the current game .glb files in assets/models, their near level (LOD0) only; their colours are their vertex colours.
 Axes as the game's (X front, Y up, Z right) turned to Blender's by the importer; pieces are placed from the .vehicle.json files.
 
-STAND-INS (no model in the game yet; plain, readable, named here so the rule "everything has a picture" still holds):
-  recipe.gun_tank            the howitzer tank as the game draws it today (CrowdKind.Tank: black hull and turret, long white barrel, orange bands)
+STAND-INS: none. v0.1.2 (vehiclelook): recipe.gun_tank, the howitzer tank, is rendered from its own model by tools/blender/cards/v012_vehiclelook.py.
 
 v0.1.2 (warart): the trench line, the bank, the Construction Vehicle and the transport are rendered by tools/blender/cards/v012_warart.py from the game's
 own trench, bank and models; the crate's and the advanced furnace's cards come from their models (tools/blender/war/build_crate.py, build_war.py card).
@@ -162,9 +161,18 @@ def make_engineers():
     make_labourers(); _shovel((0.45, 0, -0.75)); _pick((0.35, 0, 0.9))
 
 
+def wheels(v, hull, flat=()):
+    """v0.1.2 (vehiclelook): a truck's or the Sower's wheels, their own pieces now (the sidecar's wheel_pieces): the left model at each wheel, turned half round on the right."""
+    w = v.get("wheel_pieces")
+    if not w: return
+    for name, at in w["at"].items():
+        model = w["flat"] if name in flat else w["whole"]; drop = w["radius"] - w["flat_radius"] if name in flat else 0.0
+        load(model, (at[0], at[1] - drop, at[2]), hull, yaw=180.0 if "_R" in name else 0.0)
+
+
 def recipe_gun_truck():
     """The Sower: hull, mount, rack raised a little with its rockets in, legs folded."""
-    v = vehicle("sower"); hull = load("sower_hull"); mount = load("sower_mount", v["turret_at"], hull)
+    v = vehicle("sower"); hull = load("sower_hull"); wheels(v, hull); mount = load("sower_mount", v["turret_at"], hull)
     rack = load("sower_rack", v["gun_at"], mount, pitch=18); load("sower_legs", v["legs"]["at"], hull, pitch=v["legs"]["up"])
     for slot in v["rockets"]["slots"]: load("sower_rocket", slot, rack)
 
@@ -174,21 +182,11 @@ def recipe_ox():
     v = vehicle("ox"); hull = load("ox_hull"); turret = load("ox_turret", v["turret_at"], hull); load("ox_gun", v["gun_at"], turret)
 
 
-def recipe_gun_tank():
-    """STAND-IN: the howitzer tank as the game draws it today (CrowdKind.Tank, howitzer: 7.2 long, 3.4 wide, hull 2.4, turret 1.3, gun 6.5)."""
-    l, w, h, track, turret, gun = 3.6, 1.7, 1.2, 0.45, 1.3, 6.5
-    black, soot, white, orange = paint("black", (0.06, 0.06, 0.065), 0.6, 0.5), paint("soot", (0.13, 0.13, 0.13), 0.8, 0.5), paint("white", (0.86, 0.85, 0.80), 0.6), paint("orange", (0.92, 0.42, 0.08), 0.6)
-    box((0, track + h, 0), (l * .92, h, w * .8), black); box((-l * .1, 2 * h + track + turret / 2, 0), (l * .42, turret / 2, w * .62), black)
-    box((0, track, w * .9), (l, track, w * .18), soot); box((0, track, -w * .9), (l, track, w * .18), soot)
-    box((l * .32 + gun / 2, 2 * h + track + turret * .75, 0), (gun / 2, .22, .22), white)
-    box((l * .95, track + h, 0), (.06, h * .8, w * .75), orange); box((-l * .1, 2 * h + track + turret + .02, 0), (l * .2, .03, w * .3), orange)
-
-
 EARTH = (0.24, 0.17, 0.10)
 STEEL, YELLOW, SOOT = (0.33, 0.34, 0.36), (0.85, 0.62, 0.05), (0.06, 0.055, 0.05)
 
 
-PICTURES = {f.__name__.replace("_", ".", 1): f for f in [make_squad, make_engineers, make_labourers, make_officer, recipe_gun_truck, recipe_gun_tank, recipe_ox]}
+PICTURES = {f.__name__.replace("_", ".", 1): f for f in [make_squad, make_engineers, make_labourers, make_officer, recipe_gun_truck, recipe_ox]}
 
 
 def v012_cards():

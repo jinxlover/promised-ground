@@ -904,6 +904,18 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **The Tunnel bug's charge** | Head down, the wedge forward, a straight run through men bunched in the open, every man in its path struck down or thrown; over trenches without touching the men in them | Punishes men bunched in the open; rewards digging in | A long cooldown; it can't turn while it runs |
 | **Kill marks** (resin, paste) | Amber glassy resin pooled round a man's boots, strands drawn up his shins; a grey slab of trowelled paste over his face and chest, drips at its edges | The Glue bug's and the Builder bug's moves must read as theirs from above | Two small models, drawn only on men in those moves |
 
+### 8.23 v0.1.2 (vehiclelook): register lines, written before anything is modelled (7 December 2026)
+*Problem, shape, price, as in 8.13. Real models, straight in (the owner: "No placeholders going forward"; board q16). The 8.13 howitzer tank row stands; these rows give its model and the Ox's states.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Howitzer tank** (model) | A low black tracked hull, 7.2 x 3.4 m, five road wheels a side under skirts to the axles; on it a square box turret open at the back and roofless behind its front plate, the pit's howitzer with its ringed barrel and muzzle brake through the front; a shell rack on the hull's back deck between two folding seats; the orange plate on the front | The pit's own gun, so the shells, the crew's drill and the spares are the pit's. Open at the back so two men pass shells from the deck rack straight into the breech; the roofless back lets the smoke out after each shot | Thin plates, open to anything that climbs on the deck or falls from above; the crew stand in the open to load |
+| **Howitzer tank, damaged** | The same with two skirt strips torn off, holes through the sponsons, nose and back plate, soot up the sides and back, the deck rack half spilled across the deck and the left track's back links broken | Shows it is hurt without a bar | None: it is how it looks |
+| **Howitzer tank, wreck** | Burnt black and rust, the turret turned askew and the barrel dropped onto the deck, tracks broken off their wheels, the rack empty | A dead machine stays where it died, as the trucks do | It is ours: the bugs leave nothing like it |
+| **Ox, damaged** | The Ox with three skirt strips gone, holes through its sponsons, nose and back plate, soot up its right side and over the back, the left track's back links broken | As above | As above |
+| **Ox, wreck** | The Ox burnt black and rust, turret slewed and gun dipped to the ground, skirts gone, a track thrown, the deck rail flattened | As above | As above |
+| **Running gear that moves** | The trucks' and the Sower's wheels as their own pieces that turn and steer; the tracks' links painted on a strip that runs; every wheel and bogie on its own spring | A machine that floats over the ground reads as a toy; one that rocks, dips and throws dirt reads as heavy and real against the bugs (the owner, 6 December: "realistic and grounding") | Nothing in the rules: the picture only |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 

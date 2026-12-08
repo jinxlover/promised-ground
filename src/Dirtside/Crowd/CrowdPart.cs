@@ -33,6 +33,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public byte PoseWas, BetweenClip, BetweenNext; public float BetweenLeft; // BetweenNext: the clip after it plus one (0: none), for stand to prone and back
         /// <summary>Slot of what this one rides, or -1.</summary>
         public int Carrier;
+        /// <summary>v0.1.2 (vehiclelook, CrowdRiding.cs): a vehicle's ride on its springs, its place in the pool + 1 (0 none); the turn its turret was last laid from (riders in an
+        /// open turret sit by it).</summary>
+        public int Ride; public Quaternion SteadyWas;
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
         /// <summary>Seconds into the clip and into the one being left, and how much is left of that one, at the tick's two ends.</summary>
         public float T0, T1, Old0, Old1, Mix0, Mix1;
@@ -175,7 +178,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             }
         _resin = MarkKind(kinds, "resin_boots", Say); _paste = MarkKind(kinds, "paste_gob", Say); // v0.1.2 (kills W3): the Glue bug's resin, the Builder bug's paste (CrowdKills.cs)
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
-        var pieceOf = AddPieces(kinds); /* Build 4: the Ox's turret and gun (CrowdPieces.cs) */ Variants(kinds, ref pieceOf); _pieceOf = pieceOf; // Build 5: damaged models, wrecks, the Sower's rockets and legs (CrowdVehicles.cs)
+        var pieceOf = AddPieces(kinds); /* Build 4: the Ox's turret and gun (CrowdPieces.cs) */ Variants(kinds, ref pieceOf); Wheels(kinds); var before = pieceOf.Length; Array.Resize(ref pieceOf, kinds.Count); for (var k = before; k < pieceOf.Length; k++) pieceOf[k] = -1; _pieceOf = pieceOf; // Build 5: damaged models, wrecks, the Sower's rockets and legs (CrowdVehicles.cs); v0.1.2: the wheel models (CrowdRiding.cs)
         // Build 5 (fp W1): a man's first-person models, when their (owner-approved) files are there: his arms and rifle as the eye sees them, his body below the eye. They play his clips
         // (the same body.json, the same clips in the same order). Without them his own crowd body stands in: its arms and rifle alone in the held view, the rest with its head hidden.
         int[] View(string ending)
@@ -278,6 +281,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             _slots[s].Seen = c.Sim.Tick;
         }
         for (var s = 0; s < _used; s++) if (_slots[s].Seen != 0 && _slots[s].Seen != c.Sim.Tick) Remove(s);
+        Rides(bodies); // v0.1.2 (vehiclelook): every living vehicle on its springs (CrowdRiding.cs)
         WrecksNow(c); // Build 5: the band that picks a damaged model, and the wrecks (CrowdVehicles.cs)
         _tickTime = c.TickTime; _tubeId = c.Sim is ICommanded steered && steered.Steering() is { Body: >= 0, Word: "Rocket tube" } held ? held.Body : -1; // the driven launcher raised his tube (BattleSim.Steer.cs StanceTube)
         foreach (ref readonly var h in c.Sim.Happenings)
@@ -294,6 +298,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         Crush(bodies);
         Leads(bodies, c);
         _strokeCount = 0; fixed (BodyView* p = bodies) { _bodies = p; Parallel.For(0, (_bodyCount + Chunk - 1) / Chunk, _update); _bodies = null; }
+        KicksNow(); // v0.1.2 (vehiclelook): what the vehicles throw up, for the effects
         _tickMs += _watch.Elapsed.TotalMilliseconds; _ticks++;
     }
 
@@ -436,7 +441,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var want = human && b.Act is Act.Aim or Act.Fire or Act.Reload ? b.AimYaw : b.Yaw; if (human || fresh || s.Carrier >= 0) s.Yaw1 = want + (human ? s.Drift : 0); else if (!dead) { var gap = MathF.IEEERemainder(want - s.Yaw1, MathF.Tau); var most = Wheel(info.Radius, MathF.Abs(gap)); s.Yaw1 += Math.Clamp(gap * 0.35f, -most, most); }
         if (_pieceOf[k] >= 0) Aim(ref s, in b, fresh); // Build 4: the Ox's turret and gun (CrowdPieces.cs)
         float dx = (float)(s.X1 - s.X0), dz = (float)(s.Z1 - s.Z0), gone = MathF.Sqrt(dx * dx + dz * dz); if (gone > Math.Max(3, b.Velocity.Length() * Dt * 4)) { s.X0 = s.X1; s.Z0 = s.Z1; gone = 0; fresh = true; s.Drawn = false; } // put somewhere else, not walked there
-        if (!dead || gone > 0.001f || fresh || s.DeadFor < 0.2f || b.Lift != s.LastLift || Stirred(b.X, b.Z, info.Radius)) Stand(ref s, b, info, dead, human, fresh);
+        if (!dead && s.Ride > 0 && kind.RidePoints.Length > 0) Ride(ref s, in b, kind, fresh); // v0.1.2 (vehiclelook): on its springs (CrowdRiding.cs)
+        else if (!dead || gone > 0.001f || fresh || s.DeadFor < 0.2f || b.Lift != s.LastLift || Stirred(b.X, b.Z, info.Radius)) Stand(ref s, b, info, dead, human, fresh);
         if (fresh) { s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; }
         var turned = MathF.IEEERemainder(s.Yaw1 - s.Yaw0, MathF.Tau); s.Yaw0 = s.Yaw1 - turned; dx = (float)(s.X1 - s.X0); dz = (float)(s.Z1 - s.Z0);
         if (dead) s.DeadFor += Dt;
@@ -723,7 +729,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         var hull = _kinds[s.Kind]; var size = body.Place.W; var b = _blend; var rel = s.Rel0 + (s.Rel1 - s.Rel0) * b; var pitch = s.Pitch0 + (s.Pitch1 - s.Pitch0) * b;
         var at = new Vector3(body.Place.X, body.Place.Y, body.Place.Z); var old = new Vector3(body.OldPlace.X, body.OldPlace.Y, body.OldPlace.Z);
-        var (_, _, gunAt, gunTurn) = Lay(hull, at, body.Turn, rel, pitch, size); var (_, _, oldGunAt, oldGunTurn) = Lay(hull, old, body.OldTurn, rel, pitch, size);
+        var steady = s.SteadyWas.LengthSquared() > 0.5f ? s.SteadyWas : body.Turn; // v0.1.2 (vehiclelook): the rack as Pieces laid it, from the ground's plane
+        var (_, _, gunAt, gunTurn) = Lay(hull, at, body.Turn, steady, rel, pitch, size); var (_, _, oldGunAt, oldGunTurn) = Lay(hull, old, body.OldTurn, steady, rel, pitch, size);
         if (!SowerRockets(in s, in body, gunAt, gunTurn, oldGunAt, oldGunTurn)) for (var k = 0; k < Math.Min(16, (int)s.Rods); k++) { var off = CrowdKind.SowerRod(k) * size; Piece(_rod, gunAt + Vector3.Transform(off, gunTurn), gunTurn, oldGunAt + Vector3.Transform(off, oldGunTurn), oldGunTurn, size, in body, s.Own); } // Build 5: the model's rockets (CrowdVehicles.cs)
         var info = _infos[_sowerOf]; var down = Math.Clamp(s.Legs0 + (s.Legs1 - s.Legs0) * b, 0, 1); if (SowerLegs(in s, in body, down)) return; var y = 0.55f + (info.Height * 0.42f + 0.25f - 0.55f) * (1 - down);
         foreach (var side in (ReadOnlySpan<float>)[-1f, 1f]) { var leg = new Vector3(-info.Radius * 1.55f, y, side * info.Radius * 0.62f) * size; Piece(_leg, at + Vector3.Transform(leg, body.Turn), body.Turn, old + Vector3.Transform(leg, body.OldTurn), body.OldTurn, size, in body, s.Own); }
@@ -772,7 +779,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
         if (s.Holder >= 0) (at, turn) = HeldBy(ref s, at, turn); // v0.1.2 (kills W3, CrowdKills.cs)
         if (legs && s.Carrier < 0) (at, turn) = Legs(ref s, kind, pose, at);
-        if (s.Act == Act.Dead && kind.Acts[(int)Act.Dead].Length == 0 && !_isWreck[s.Kind]) // Build 5: a wreck stays upright
+        if (s.Act == Act.Dead && kind.Acts[(int)Act.Dead].Length == 0 && !((uint)s.Kind < (uint)_isWreck.Length && _isWreck[s.Kind])) // Build 5: a wreck stays upright
         {
             // No death clip: it rolls over and lies on its back or face.
             var t = Math.Clamp((s.DeadFor + (b - 1) * Dt) / 0.5f, 0, 1); t *= t; var over = kind.Centre.Y * s.Size; turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(kind.Joints > 1 && kind.Source.Parts.Count == 0 ? Vector3.UnitZ : Vector3.UnitX, -t * (kind.Source.Parts.Count == 0 ? MathF.PI / 2 : 2.9f))); at.Y += t * over * (kind.Source.Parts.Count == 0 ? 0.15f : 1);
@@ -782,11 +789,12 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var hurt = kind.Source.Parts.Count > 0 && !kind.Human ? 1 - s.Health : (1 - s.Health) * 0.45f; var work = s.Act is Act.Work or Act.Strike or Act.Fire ? 1f : s.Act == Act.Dead ? Math.Max(0, 0.5f - s.DeadFor * 0.1f) : 0.4f;
         var body = new CrowdPass.Body
         {
-            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = (uint)(s.Lost | s.Stowed) | (legs ? (uint)(_headBits[s.Kind] | (_heldView.HeldKind(s.Kind, out _) >= 0 ? _armBits[s.Kind] : 0)) : 0), Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), Glow = (uint)(work * 255) | Sunk(in s, kind),
-            Age = (uint)Math.Min(255, s.DeadFor * 8) | BurnLook(in s), // v0.1.2 (lasers W2): the burns' weapon, how cooled, charred (crowd.vert)
+            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = (uint)(s.Lost | s.Stowed) | (legs ? (uint)(_headBits[s.Kind] | (_heldView.HeldKind(s.Kind, out _) >= 0 ? _armBits[s.Kind] : 0)) : 0), Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), Glow = (uint)(work * 255) | ((uint)s.Kind < (uint)_isWreck.Length && _isWreck[s.Kind] ? 0 : Sunk(in s, kind)), // v0.1.2: a wreck stays where it stands
+            Age = (uint)Math.Min(255, s.DeadFor * 8) | BurnLook(in s) | TrackBits(in s, kind), // v0.1.2 (lasers W2): the burns' weapon, how cooled, charred; (vehiclelook) the tracks' run (crowd.vert)
         };
         if (s.Burnt != 0) body.Lost |= (uint)(s.Burnt & 0xFFF) << 16; // v0.1.2: the burnt parts, beside the lost ones
         if (_pieceOf[s.Kind] >= 0) Pieces(ref s, ref body); // Build 4: the Ox's turret, gun and belt (CrowdPieces.cs)
+        if (kind.WheelPieces.Length > 0 && s.Act != Act.Dead) WheelsOf(in s, kind, in body); // v0.1.2 (vehiclelook): the wheels as pieces (CrowdRiding.cs)
         if ((s.Kind == _sower || s.Kind == _sowerDamaged && _sowerDamaged >= 0) && s.Act != Act.Dead) SowerParts(in s, in body); // Build 5: the Sower's rods and legs
         s.Shown = _pass.Place(i, legs && _legsOf[s.Kind] >= 0 ? _legsOf[s.Kind] : s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && !(kind.Human && CarryGood(in s, kind, in body)) && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body); // v0.1.2 (economy W1): goods by their own models
         if (s.Shown && kind.Human && s.MoveWas != 0) Marks(in s, kind, in body); // v0.1.2 (kills W3): resin round his boots, paste over his chest (CrowdKills.cs)
@@ -1018,6 +1026,6 @@ public sealed unsafe partial class CrowdPart : ILivePart
         {
             var home = Home(_slots[_table[next]].Id); if ((next - home & _tableMask) >= (next - h & _tableMask)) { _table[h] = _table[next]; h = next; }
         }
-        _table[h] = -1; _slots[slot].Seen = 0; _free[_freeCount++] = slot;
+        _table[h] = -1; GiveRide(ref _slots[slot]); _slots[slot].Seen = 0; _free[_freeCount++] = slot;
     }
 }

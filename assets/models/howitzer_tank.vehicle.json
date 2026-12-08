@@ -1,0 +1,337 @@
+{
+ "_": "The howitzer tank (v0.1.2 vehiclelook; tools/blender/build_howitzer_tank.py; GAME_BIBLE 8.13, 8.23). Three bodies like the Ox: the hull (origin on the ground under its middle), the turret riding it at turret_at (hull frame, game axes: X front, Y up, Z right) and the gun at gun_at in the turret's frame, pitching about its Z: down to gun_pitch.down degrees, up to gun_pitch.up. muzzle is in the gun's frame. The crew's four seats are in the TURRET's frame (seats_on): the turret is open at the back and they turn with it.",
+ "kind": "tracked",
+ "sink": 0.03,
+ "pieces": {
+  "Hull": "howitzer_tank_hull",
+  "Turret": "howitzer_tank_turret",
+  "Gun": "howitzer_tank_gun"
+ },
+ "turret": "Turret",
+ "gun": "Gun",
+ "turret_at": [
+  0.2,
+  1.35,
+  -0.0
+ ],
+ "gun_at": [
+  0.75,
+  0.62,
+  -0.0
+ ],
+ "gun_pitch": {
+  "down": 5.0,
+  "up": 50.0
+ },
+ "muzzle": [
+  4.63,
+  0.0,
+  0.0
+ ],
+ "seats": [
+  {
+   "at": [
+    0.3,
+    0.53,
+    -0.6
+   ],
+   "face": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "_": "the commander (front left)"
+  },
+  {
+   "at": [
+    0.3,
+    0.53,
+    0.6
+   ],
+   "face": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "_": "the layer (front right, at the sight's wheels)"
+  },
+  {
+   "at": [
+    -0.75,
+    0.55,
+    -0.5
+   ],
+   "face": [
+    0.3714,
+    0.0,
+    0.9285
+   ],
+   "_": "a loader, at the open back, turned to the breech"
+  },
+  {
+   "at": [
+    -0.75,
+    0.55,
+    0.5
+   ],
+   "face": [
+    0.3714,
+    0.0,
+    -0.9285
+   ],
+   "_": "a loader"
+  }
+ ],
+ "seats_on": "turret",
+ "variants": {
+  "repaired": "howitzer_tank_hull",
+  "damaged": "howitzer_tank_hull_damaged",
+  "wreck": "howitzer_tank_wreck",
+  "_": "The damaged hull (its turret and gun ride it) below war.json vehicleLooks.damagedBelow; a dead one is drawn as the wreck (one burnt file)."
+ },
+ "smoke": {
+  "at": [
+   -2.9,
+   1.7,
+   -0.0
+  ],
+  "_": "over the engine deck at the back"
+ },
+ "exhaust": [
+  [
+   -3.66,
+   1.67,
+   -1.28
+  ],
+  [
+   -3.66,
+   1.67,
+   1.28
+  ]
+ ],
+ "exhaust_dir": [
+  -0.3,
+  0.6,
+  0.0
+ ],
+ "headlamps": [
+  [
+   3.05,
+   1.13,
+   -1.36
+  ],
+  [
+   3.05,
+   1.13,
+   1.36
+  ]
+ ],
+ "contacts": [
+  [
+   -2.2952,
+   0.0,
+   -1.32
+  ],
+  [
+   -1.5261,
+   0.0,
+   -1.32
+  ],
+  [
+   -0.757,
+   0.0,
+   -1.32
+  ],
+  [
+   0.0121,
+   0.0,
+   -1.32
+  ],
+  [
+   0.7812,
+   0.0,
+   -1.32
+  ],
+  [
+   1.5503,
+   0.0,
+   -1.32
+  ],
+  [
+   2.3194,
+   0.0,
+   -1.32
+  ],
+  [
+   -2.2952,
+   0.0,
+   1.32
+  ],
+  [
+   -1.5261,
+   0.0,
+   1.32
+  ],
+  [
+   -0.757,
+   0.0,
+   1.32
+  ],
+  [
+   0.0121,
+   0.0,
+   1.32
+  ],
+  [
+   0.7812,
+   0.0,
+   1.32
+  ],
+  [
+   1.5503,
+   0.0,
+   1.32
+  ],
+  [
+   2.3194,
+   0.0,
+   1.32
+  ]
+ ],
+ "wheels": {},
+ "tracks": [],
+ "track_y": 1.32,
+ "track_width": 0.6,
+ "track_uv": {
+  "left": [
+   0.882,
+   0.062,
+   0.926,
+   0.278
+  ],
+  "right": [
+   0.934,
+   0.062,
+   0.978,
+   0.278
+  ],
+  "period_v": 0.072,
+  "link": 0.1606,
+  "_": "The links of each track are drawn on its strip of the hull's texture (u0, v0, u1, v1 in the game's UVs, v down). The game slides a track's strip by period_v for every link (link m) the track runs: crowd.vert, CrowdVehicles.cs."
+ },
+ "springs": {
+  "bogies": [
+   -2.3,
+   -1.15,
+   0.0,
+   1.15,
+   2.3
+  ],
+  "track_y": 1.32,
+  "wheel_r": 0.34,
+  "travel": 0.15,
+  "springHz": 1.5,
+  "damping": 0.55,
+  "pitchPerAccel": 0.024,
+  "rollPerSide": 0.014,
+  "jolt": 0.05,
+  "_": "Picture only: the road wheels' x along each track (m, hull frame) on their own springs: travel (m), frequency (Hz), damping (share of critical), the hull's nose-up per m/s2 of braking and lean per m/s2 sideways (radians), the jolt (m/s) off a lip."
+ },
+ "size": {
+  "long": 7.2,
+  "wide": 3.4,
+  "high": 2.6,
+  "gun_out": 2.08
+ },
+ "paint": {
+  "zones": "machine",
+  "front plate and roof plate": "accent (blue): orange in the default scheme",
+  "number plate on the nose": "panel (green)",
+  "skirts": "coat (red)",
+  "turret's side stripe, back plate's stripe": "band (alpha)",
+  "everything else painted": "plates",
+  "gun": "iron, unpainted",
+  "wreck": "no paint at all"
+ },
+ "triangles": {
+  "howitzer_tank_hull": [
+   13456,
+   8180
+  ],
+  "howitzer_tank_hull_damaged": [
+   13388,
+   7888
+  ],
+  "howitzer_tank_turret": [
+   2136,
+   1144
+  ],
+  "howitzer_tank_gun": [
+   868,
+   680
+  ],
+  "howitzer_tank_wreck": [
+   12400,
+   7824
+  ]
+ },
+ "collision": [
+  {
+   "node": "Hull",
+   "centre": [
+    0.0,
+    0.88,
+    -0.0
+   ],
+   "half": [
+    3.5,
+    0.47,
+    1.7
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "node": "Turret",
+   "centre": [
+    0.2,
+    1.95,
+    -0.0
+   ],
+   "half": [
+    1.15,
+    0.6,
+    1.02
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "node": "Gun",
+   "centre": [
+    3.25,
+    1.97,
+    -0.0
+   ],
+   "half": [
+    2.4,
+    0.15,
+    0.15
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ]
+}

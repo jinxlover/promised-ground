@@ -1,0 +1,12 @@
+{
+ "_": "A truck's wheel (v0.1.2, tools/blender/build_truck.py): the hub at the origin, the axle along Z (the model's left is its outside).",
+ "height": 1.1,
+ "radius": 0.6,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ]
+}
