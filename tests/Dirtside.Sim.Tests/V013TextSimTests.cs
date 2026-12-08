@@ -22,18 +22,21 @@ public class V013TextSimTests
         b[i].Hurt = 0; b[i].Act = Act.Strike; Assert.Equal(BattleSim.BugFights, s.InspectBug(b[i].Id).Doing);
     }
 
-    /// <summary>#19: wherever the guns are aimed, enemies counted as seen there mean the place is seen (one rule for both), and the aim never breaks.</summary>
+    /// <summary>#19: a place where we see an enemy standing is seen (the narrow circle), even where its very middle is hidden; enemies are never counted as seen at an unseen place;
+    /// the aim never breaks.</summary>
     [Fact]
     public void SeenFollowsTheEnemyCount()
     {
         using var s = new BattleSim(new BattleSetup(5, 300, 200, BattleField.Barrows(5), 6) { Gathered = true }); for (var t = 0; t < 40; t++) s.Step();
-        var g = new GroupInfo[200]; var n = s.CopyGroups(g.AsSpan()); var guns = g[..n].First(x => x.Kind == GroupKind.Howitzers).Number; var counted = 0;
-        for (var x = -140f; x <= 140; x += 10) for (var z = -90f; z <= 90; z += 10)
+        var g = new GroupInfo[200]; var n = s.CopyGroups(g.AsSpan()); var guns = g[..n].First(x => x.Kind == GroupKind.Howitzers).Number; var plain = 0; var hidden = 0; var b = Bodies(s);
+        var watched = s.GetType().GetMethod("Watched", Any, [typeof(float), typeof(float)])!; bool Sees(float x, float z) => (bool)watched.Invoke(s, [x, z])!;
+        for (var x = -140f; x <= 140; x += 5) for (var z = -90f; z <= 90; z += 5)
         {
-            var f = s.Guess(new Order(OrderKind.Fire, guns, x, z - 10, x, z + 10)); if (f.Enemies > 0) counted++;
-            Assert.False(f.Enemies > 0 && !f.Seen, $"at {x}, {z}: {f.Enemies} enemies seen there, but the place is unseen"); Assert.True(float.IsFinite(f.Mark.Mid.X + f.Mark.Wide + f.Mark.Grow));
+            var f = s.Guess(new Order(OrderKind.Fire, guns, x, z - 10, x, z + 10)); Assert.True(float.IsFinite(f.Mark.Mid.X + f.Mark.Wide + f.Mark.Grow)); Assert.False(f.Enemies > 0 && !f.Seen, $"at {x}, {z}: {f.Enemies} enemies seen there, but the place is unseen");
+            var r = MathF.Max(1, MathF.Min(f.Wide, f.Deep) / 2); var mid = f.Mark.Mid; if (!b.Any(o => o.Side == Side.Bugs && o.Alive && !o.Gone && Vector2.Distance(new(o.X, o.Z), mid) <= r && Sees(o.X, o.Z))) continue;
+            plain++; if (!Sees(mid.X, mid.Y)) hidden++; Assert.True(f.Seen, $"at {x}, {z}: an enemy we see stands in the middle, but the place is unseen");
         }
-        Assert.True(counted > 0, "no aim had an enemy in it: the check proves nothing");
+        Assert.True(plain > 0 && hidden > 0, $"{plain} aims at a seen enemy, {hidden} of them with the middle hidden: the check proves nothing");
     }
 
     /// <summary>#35: the trench's card is its name and its time, nothing more.</summary>
