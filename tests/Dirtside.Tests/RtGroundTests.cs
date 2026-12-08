@@ -279,6 +279,7 @@ public class RtGroundTests
         Assert.Contains("rtSunPlain(p, RT_STATIC | RT_RIGID)", Code("fx.comp")); Assert.Contains("rtSunPlain(p, RT_STATIC | RT_RIGID)", Code("particle.comp"));
         Assert.Contains("rtSunPlain(p, RT_STATIC) * volumeSunTransmittance(p) * cloudShade(p)", Code("fog_inject.comp"));
         Assert.Contains("rtSkip = (flags & 32) != 0;", Code("crowd.frag"));
+        Assert.Contains("rtSunPlain(p, RT_STATIC)", Code("place_smoke.vert")); Assert.Contains("float shadow = axisR.w;", Code("place_smoke.frag")); Assert.DoesNotContain("rtSun", Code("place_smoke.frag"));
         foreach (var file in new[] { "ground.frag", "ground_trench.frag", "ground_grass.frag", "ground_stones.frag", "ground_plants.frag" }) Assert.Contains("rtBias = rtGroundBias(worldPosition);", Code(file));
         Assert.Contains("rtBias = 0.1;", Code("terrain.frag"));
         // grass: never a ray at a blade's corner; one at the pixel, on the sun's share only
