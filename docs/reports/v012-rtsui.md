@@ -58,3 +58,12 @@ Not built, per the owner: 22 (per-kit buttons), 28 (Tab stays as now), 37 and 55
 ## Questions for the owner
 1. I read "Drop last waypoint" as needing its own key, so it is on Enter. Is Enter fine?
 2. The hint line is now empty when nothing is selected and the mouse is not on one of our men. Is that fine, or should it keep a short line early in a war?
+
+## Review (wave 4 review)
+Fixed:
+- **Keys and clicks went dead** (`Commands.cs`): a `//` comment had swallowed `Press(c, input); _want = Want.None; if (strip) { OneHand(c); return; }`. That stopped every key the hands read: numbers, letters, Esc, idle, waypoint drop, camera deeds. A click on the strip, cards, idle buttons or machine cards also fell through to the ground. Now a `/* */` comment.
+- **Building labels lost their lines** (`WarLabels.cs`): the same mistake after "Damaged" dropped what a building is doing, its extra line and its store. Put back. `hurt` now reads `rts.damaged` from data, not a 0.97 in code.
+- **Squad cards lost their nerve bar** (`CommandsDraw.cs`): the same mistake after the new "how many stand" line. Put back.
+- **Machine cards made garbage each frame** when more machines were in hand than shown ("+N" text). Now made only when it changes.
+Checked and fine: hover words for every job, crew building names (JobOf is the building's kind), Waypoint order in the rules, saving routes, spots and building keys ([Kept] JSON), edge lock releases, many-squad line facing, small-map attack-move, player text is short labels.
+Builds; the 5 rtsui checks pass (one run after the fixes).

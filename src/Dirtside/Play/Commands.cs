@@ -52,7 +52,7 @@ public sealed partial class Commands : IPlayPart
         if (_hand != Hand.Right) _force = false; // only the right button's order, released this frame, is forced
         _mouse = input.Mouse; _shift = input.Shift; _alt = input.Alt; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c); StripTick(input);
         if (_menN > 0 && c.Planning >= 0 && !Loose(c)) { for (var k = 0; k < _partialN; k++) _chosen.Remove(_partial[k]); _menN = _partialN = 0; } // a building picked up while loose men are in hand: they are an order's squad first (item 24); refused (in a bunker, say): they leave the hand, so the refusal isn't asked again every frame
-        var strip = _hand is Hand.Free or Hand.Move && (Strip(c, input) || Cards(c, input) || IdleClick(c, input) || MachineClick(c, input)); // v0.1.2 (rtsui): the idle buttons, the machine cards Press(c, input); _want = Want.None; if (strip) { OneHand(c); return; }
+        var strip = _hand is Hand.Free or Hand.Move && (Strip(c, input) || Cards(c, input) || IdleClick(c, input) || MachineClick(c, input)); /* v0.1.2 (rtsui): the idle buttons, the machine cards */ Press(c, input); _want = Want.None; if (strip) { OneHand(c); return; }
         if (_hand == Hand.Free && !input.OverPanel) Hover(c, input.Mouse, input.RightPressed); // what a right click here does now: the badge and RightDown read the same answer
         switch (_hand)
         {

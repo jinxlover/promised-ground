@@ -49,8 +49,9 @@ public sealed partial class Commands
             var veh = VehicleNowOf(_machBody[k]); var (crewText, bad) = MachineWords(c, k, g, veh); ui.TextAt(p + new Vector2(x + barW + 8, 17), crewText, bad ? Red : Quiet, 12);
             if (k == _machOver) ui.Hint(p, size, crewText);
         }
-        if (_machAll > _machN) ui.TextAt(at + new Vector2(PanelWide / 2, h - 16), $"+{_machAll - _machN}", White, 13, true);
+        if (_machAll > _machN) { var more = _machAll - _machN; if (more != _moreWas) { _moreWas = more; _moreText = $"+{more}"; } ui.TextAt(at + new Vector2(PanelWide / 2, h - 16), _moreText, White, 13, true); } // made again only when it changes: no garbage a frame
     }
+    private int _moreWas = -1; private string _moreText = "";
     private Vector2 MachineAt(int k) => _machAt + new Vector2(4, 4 + k * (MachineHigh + 4));
 
     private VehicleNow? VehicleNowOf(int body) { if (body < 0) return null; for (var i = 0; i < _vehNowN; i++) if (_vehNow[i].Body == body) return _vehNow[i]; return null; }
