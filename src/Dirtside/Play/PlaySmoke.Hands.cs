@@ -45,6 +45,7 @@ public sealed partial class PlaySmoke
             case "rup": Do(3, () => _app.Hands.Button(1, false)); return true;
             case "rface":
                 Mouse(() => Someone(Soldiers(N(1)).Number) is { } b ? Seen(new((float)b.X, (float)b.Z), b.Lift + 0.9f) : new Vector2(5), 3); Do(2, () => _app.Hands.Button(1, true)); Mouse(() => Near(N(1), F(2), F(3)), 6); Do(3, () => _app.Hands.Button(1, false)); return true;
+            case "seeman": Do(1, () => { if (Someone(Soldiers(N(1)).Number, N(2)) is { } b) See(new((float)b.X, (float)b.Z), F(3), C.Camera.YawDeg); }); Mouse(() => Someone(Soldiers(N(1)).Number, N(2)) is { } b ? Seen(new((float)b.X, (float)b.Z), b.Lift + 0.9f) : new Vector2(5), 3); return true; // v0.1.5 (fp): the nth man of a squad (0: its first), for T
             case "seesquad": Do(1, () => { if (Someone(Soldiers(N(1)).Number) is { } b) See(new((float)b.X, (float)b.Z), F(2), C.Camera.YawDeg); }); Mouse(() => Someone(Soldiers(N(1)).Number) is { } b ? Seen(new((float)b.X, (float)b.Z), b.Lift + 0.9f) : new Vector2(5), 3); return true;
             default: return false;
         }

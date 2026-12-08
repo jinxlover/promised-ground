@@ -39,7 +39,7 @@ public class V015FirstPersonTests
                 var frame = clip.First + f; var (at, turn) = CrowdPart.LegsPlace(kind, head, frame, Vector3.Zero, Vector3.UnitY, 1, hands, h, 0, 0); var before = bad.Count;
                 foreach (ref readonly var p in legs.Lods[0].Points.AsSpan())
                 {
-                    if (p.Part < 16 && (hidden >> (int)p.Part & 1) != 0 || p.Part is >= 16 and < 32) continue; // hidden in first person; stump caps show only when their part is lost (255: the body)
+                    if (p.Part < 16 && (hidden >> (int)p.Part & 1) != 0 || p.Part is >= 16 and < 32 && (hidden >> (int)(p.Part - 16) & 1) == 0) continue; // hidden in first person; a stump cap shows when its part is lost, as the hidden ones are (255: the body)
                     Check(clipName, f, "his body", at + Vector3.Transform(legs.At(frame, (int)(p.Joints & 255), p.Position), turn)); if (bad.Count > before) break;
                 }
                 var centre = at + Vector3.Transform(kind.At(frame, back, tube.At), turn); var all = Quaternion.Normalize(turn * kind.TurnOf(frame, back) * tube.Turn);
@@ -47,5 +47,19 @@ public class V015FirstPersonTests
             }
         }
         Assert.True(bad.Count == 0, $"{bad.Count} frames, e.g.\n" + string.Join("\n", bad.Take(8)));
+    }
+
+    /// <summary>Every kind of man finds his head, back, arm and rifle joints wherever he stands in the crowd's list of kinds: the kinds of soldier are loaded after the heap and props
+    /// (CrowdPart), and before v0.1.5 theirs were -1, so their body in first person stood under the eye and their props were never drawn.</summary>
+    [Fact]
+    public void Every_kind_of_man_finds_his_joints_after_the_props()
+    {
+        var prop = CrowdKind.Load(new KindInfo("held_tube", Side.Nobody, false, 0.5f, 0.5f, ["plain"], []), s => Assert.DoesNotContain("BROKEN", s));
+        CrowdKind[] kinds = [Load("soldier_rifle"), prop, Load("soldier_sergeant"), Load("soldier_launcher"), Load("soldier_gunner")];
+        foreach (var joint in new[] { "Head", "LeftArm", "Spine2", "Rifle" })
+        {
+            var of = CrowdPart.JointOf(kinds, joint); Assert.Equal(-1, of[1]);
+            for (var k = 0; k < kinds.Length; k++) if (k != 1) Assert.True(of[k] >= 0, $"{kinds[k].Name} has no {joint}");
+        }
     }
 }
