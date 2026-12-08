@@ -223,11 +223,6 @@ def _tank_body(p, y, c, c2):
     p.tracks(10, 118, y + 18, 20); p.poly([(14, y + 6), (24, y - 8), (104, y - 8), (116, y + 6)], c)
 
 
-def howitzer_tank(p):
-    _tank_body(p, 82, OLIVE, OLIVE_D); p.bar(60, 66, 114, 18, 10, IRON); p.box(104, 16, 118, 26, DARK)
-    p.poly([(30, 74), (34, 50), (84, 50), (92, 74)], OLIVE_D); p.puff(26, 34, 8)
-
-
 def tanks(p):
     _tank_body(p, 82, OLIVE, OLIVE_D); p.poly([(34, 74), (42, 50), (82, 48), (92, 74)], OLIVE_D)
     p.bar(84, 60, 124, 56, 8, IRON); p.box(118, 52, 126, 64, DARK, r=1); p.box(48, 40, 62, 50, DARK, r=2)
@@ -514,7 +509,7 @@ ORDERS = {f.__name__.replace("_", ".", 1): f for f in [order_move, order_attack,
 
 
 ICONS = {f.__name__: f for f in [artillery, officers, listening, deeper_mines, ploughs, field_kit, second_gun, burners, short_guns, baskets, second_launcher,
-                                 marksmen, shell_plate, stretchers, charges, smoke_tins, howitzer_tank, tanks, rocketry, repair_depot, steelmaking, unknown]}
+                                 marksmen, shell_plate, stretchers, charges, smoke_tins, tanks, rocketry, repair_depot, steelmaking, unknown]}
 
 PICTURE = 256   # a card picture on the sheet
 SMALL = 32      # a good drawn straight for the top bar

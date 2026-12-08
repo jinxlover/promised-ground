@@ -85,8 +85,8 @@ public static class RideMaths
     /// <summary>The hull's up (world) for its pitch and roll when it faces <paramref name="yaw"/> (the rules' yaw: 0 is +Z, growing towards +X; models face +X, Z their right).</summary>
     public static Vector3 Up(float pitch, float roll, float yaw)
     {
-        var (s, c) = MathF.SinCos(yaw); var ahead = new Vector3(s, 0, c); var right = new Vector3(-c, 0, s);
-        var up = Vector3.UnitY - ahead * Num(pitch, 0) - right * Num(roll, 0); return Vector3.Normalize(up);
+        var (s, c) = MathF.SinCos(Num(yaw, 0)); var ahead = new Vector3(s, 0, c); var right = new Vector3(-c, 0, s);
+        var up = Vector3.UnitY - ahead * Math.Clamp(Num(pitch, 0), -1, 1) - right * Math.Clamp(Num(roll, 0), -1, 1); return Vector3.Normalize(up);
     }
 
     /// <summary>How fast each side runs (m/s): tracks from the rules' difference of their speeds (BodyView.Steer: the right's less the left's), wheels from the turn

@@ -56,6 +56,7 @@ public sealed partial class CrowdPart
             _smokeOf[kind] = at; _wreckSmoke[(int)what] = at;
         }
         Smoke(WreckKind.Truck, truck >= 0 ? _kindOf[truck] : -1, truck); Smoke(WreckKind.Sower, _sower, _sowerOf); Smoke(WreckKind.Plough, plough >= 0 ? _kindOf[plough] : -1, plough);
+        for (var k = 0; k < bodies; k++) if (float.IsNaN(_smokeOf[k].X) && float.IsFinite(kinds[k].SmokeAt.X + kinds[k].SmokeAt.Y + kinds[k].SmokeAt.Z)) _smokeOf[k] = kinds[k].SmokeAt; // v0.1.2 (vehiclelook): the Ox and the howitzer tank smoke from their sidecars' points when hurt
         _sowerDamaged = _sower >= 0 ? _damagedOf[_sower] : -1;
         Array.Resize(ref _damagedOf, kinds.Count); Array.Resize(ref _wreckOf, kinds.Count); _isWreck = new bool[kinds.Count]; foreach (var w in _wreckKind) if (w >= 0) _isWreck[w] = true; foreach (var (_, at) in wrecks) _isWreck[at] = true; // v0.1.2 (vehiclelook): the Ox's and the howitzer tank's wrecks too (drawn for their dead bodies)
         var was = pieceOf.Length; Array.Resize(ref pieceOf, kinds.Count); for (var k = was; k < pieceOf.Length; k++) pieceOf[k] = -1; foreach (var (of, at) in damaged) pieceOf[at] = pieceOf[of];
