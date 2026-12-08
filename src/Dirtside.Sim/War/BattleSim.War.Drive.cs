@@ -144,11 +144,13 @@ public sealed partial class BattleSim
         d.Pitch = MathF.Atan(grade); d.Roll = MathF.Atan(roll); var soft = Soft(ref d, b.X, b.Z); var road = _w!.Ways.Road(b.X, b.Z);
         // What it may go at here.
         var top = DriveTop(i, b) / (1 + k.RoughSlow * rough * (1 - road)) / (1 + k.SoftSlow * soft) * GroundSlow(i); // v0.1.2 (C0 hook): wire and traps slow it (defences W3)
+        var parts = ArmourPace(t); top *= parts; // v0.1.2 (armour W4): a hit engine, gearbox or track slows it, a destroyed one or an empty driver's seat stops it (BattleSim.War.Armour.cs)
         var over = _g.Dug(b.X, b.Z) || _g.Dug(b.X + hx * hl, b.Z + hz * hl) || _g.Dug(b.X - hx * hl, b.Z - hz * hl); if (over) top = MathF.Min(top, k.TrenchCrawl);
         var pushing = MathF.Abs(want) > 0.1f; d.Bog = soft >= k.BogAt && pushing ? MathF.Min(1, d.Bog + dt * 0.4f) : MathF.Max(0, d.Bog - dt * (soft >= k.BogAt ? 0.1f : 0.6f));
         if (d.Bog > 0) top = MathF.Max(MathF.Min(top, k.BogCrawl), top * (1 - d.Bog)); // mud only slows: never below a crawl (board q54)
         if (_w.Rides[t].Lift == Lift.Boarding && !byHand) top = 0;
         want = Math.Clamp(want, -MathF.Min(k.ReverseMost, MathF.Max(k.BogCrawl, top)), MathF.Max(0, top));
+        if (parts <= 0) { want = 0; steer = 0; } // it can't move, nor turn on its tracks
         // Uphill steeper than it climbs: refused (it stops and holds).
         var going = MathF.Abs(d.V) > 0.05f ? MathF.Sign(d.V) : MathF.Sign(want); var up = grade * going; if (up > k.ClimbMost && want * going > 0) want = 0;
         // Downhill flat out, the weight pulls it on: up to downMost over its top speed, then the brakes hold (B12 2.3). A driver who wants less (a bend, a crawl, the end) brakes to it.
@@ -544,11 +546,10 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>A vehicle takes a knock (the armour track gives it parts later): health down, destroyed at nought.</summary>
+    /// <summary>A vehicle takes a knock: v0.1.2 (armour W4) through its plate and on into the parts in the way (BattleSim.War.Armour.cs ArmourKnock); destroyed at nought.</summary>
     private void HurtVehicle(int truck, float harm, Vector3 dir)
     {
-        ref var b = ref _b[truck]; if (!b.Able || harm <= 0) return; _h.Add(new Happening(HappeningKind.Hit, 0, b.Id, -1, 255, b.X, b.Z, 1, dir * 2, MathF.Min(1, harm / MathF.Max(1, b.Full))));
-        b.Hp -= harm; if (b.Hp <= 0) Kill(truck, dir * 2, 0, 0);
+        ref var b = ref _b[truck]; if (!b.Able || harm <= 0) return; ArmourKnock(truck, harm, dir);
     }
 
     /// <summary>Ruts (board q56): every half second, one stroke a side for each vehicle that has gone rutEvery metres since its last, the longest waiting first, at most plan.ruts a pass;

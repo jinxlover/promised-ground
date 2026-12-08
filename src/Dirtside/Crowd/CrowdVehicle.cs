@@ -140,7 +140,14 @@ public sealed partial class CrowdKind
     {
         (string Material, Vector4 Tint)[] paints = [("metal", new(0.035f, 0.032f, 0.03f, 1)), ("metal", new(0.16f, 0.075f, 0.04f, 1)), ("metal", new(0.38f, 0.36f, 0.33f, 1))];
         List<(Vector3, Vector3)> black, rust, pale; Vector3 min, max; string name;
-        if (what == WreckKind.Plough)
+        if (what is WreckKind.Ox or WreckKind.HowitzerTank) // v0.1.2 (armour W4): a tank burnt out on its tracks, the turret jammed askew (until vehicle-look's wreck models)
+        {
+            name = what == WreckKind.Ox ? "ox_wreck" : "howitzer_tank_wreck"; var ox = what == WreckKind.Ox; float hl = ox ? 3.8f : 3.6f, hw = ox ? 1.8f : 1.7f;
+            black = [(new(0, 0.5f, hw - 0.33f), new(hl, 0.5f, 0.33f)), (new(0, 0.5f, -hw + 0.33f), new(hl, 0.5f, 0.33f)), (new(0, 1.25f, 0), new(hl * 0.9f, 0.3f, hw * 0.75f))];
+            rust = [(new(ox ? 0.2f : -0.8f, ox ? 1.85f : 2.0f, 0.15f), new(1.2f, 0.35f, 1.1f))]; pale = [(new(ox ? 2.6f : 1.4f, ox ? 1.95f : 2.3f, 0.5f), new(2.2f, 0.14f, 0.14f))]; // the barrel, dropped and askew
+            min = new(-hl, 0, -hw); max = new(hl + 2.5f, 2.6f, hw);
+        }
+        else if (what == WreckKind.Plough)
         {
             name = "plough_wreck";
             black = [(new(0, 0.42f, 1.4f), new(2.4f, 0.4f, 0.3f)), (new(0, 0.42f, -1.4f), new(2.4f, 0.4f, 0.3f)), (new(0, 1.15f, 0), new(1.45f, 0.25f, 1.45f)), (new(0.55f, 1.85f, -0.85f), new(0.72f, 0.45f, 0.58f))];

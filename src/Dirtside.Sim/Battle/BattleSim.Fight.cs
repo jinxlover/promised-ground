@@ -59,6 +59,7 @@ public sealed partial class BattleSim
     private bool Round(in Fx f, int what = -1, bool credit = true)
     {
         ref var b = ref _b[f.B]; if (b.Act == Act.Dead || b.Gone) return false; var dir = new Vector3(f.DX, f.DY, f.DZ); var by = credit ? _b[f.A].Id : -1; var cause = what >= 0 ? ByBolt : (ushort)0;
+        if (b.Side == Side.Humans && IsVehicle(f.B)) { if (what >= 0) _h.Add(new Happening(HappeningKind.Bolt, f.At, b.Id, by, (ushort)((what & 0xFF) | BoltLanded), f.X, f.Z, f.Y, dir, 255)); if (credit && _b[f.A].Side == Side.Humans) Tally.FriendlyHits++; ArmourBolt(f.B, f.A, dir, f.Y, f.Q, f.P, f.At); return true; } // v0.1.2 (armour W4): through the plate into its parts
         if (b.Side == Side.Humans)
         {
             var hide = PoseHide(f.B); if (hide < 1 && !b.Dice.Chance(hide)) return false; // Build 5: his pose makes him harder to hit (BattleSim.Pose.cs)
@@ -90,6 +91,7 @@ public sealed partial class BattleSim
     private void Struck(in Fx f)
     {
         ref var a = ref _b[f.A]; ref var v = ref _b[f.B]; if (!a.Able || v.Act == Act.Dead || v.Gone) return; float dx = v.X - a.X, dz = v.Z - a.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > _d.Kinds[a.Kind].Radius + _d.Kinds[v.Kind].Radius + f.Q + 0.5f) return; var dir = new Vector3(dx, 0.3f, dz) / MathF.Max(0.1f, d);
+        if (v.Side == Side.Humans && IsVehicle(f.B)) { ArmourBlow(f.A, f.B, f.P, f.At); return; } // v0.1.2 (armour W4): a blow on a vehicle meets the plate on that side and goes on into its parts
         if (v.Side == Side.Humans)
         {
             // v0.1.2 (kills W3, B7): a bug's blow that kills may start a kill move (BattleSim.Kills.cs Grab, from Kill); one that doesn't may knock him off his feet (heavy bugs), else the old stun.
@@ -173,6 +175,7 @@ public sealed partial class BattleSim
             for (var cx = HashAxis(x - r, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
             {
                 var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Alive || b.Gone || b.Riding) continue; float dx = b.X - x, dz = b.Z - z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > r) continue;
+                if (IsVehicle(i)) { ArmourFlame(i, fl.Damage * hot * (1 - 0.4f * d / r), at, by); continue; } // v0.1.2 (armour W4): scorched, and it may catch
                 var dmg = fl.Damage * hot * (DugIn(b) || b.InTrench ? fl.DugIn : 1) * (1 - 0.4f * d / r) * b.Dice.Range(0.7f, 1.3f); b.Press = MathF.Min(1.3f, b.Press + fl.Press); b.Nerve -= fl.Nerve;
                 _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); _burnKill = true; HurtPerson(i, dmg, new Vector3(0, 1, 0), 0.1f, at, 0.6f); _burnKill = false;
             } }
@@ -189,6 +192,7 @@ public sealed partial class BattleSim
             for (var e = from; e < to; e++)
             {
                 var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Alive) continue; float dx = b.X - f.X, dz = b.Z - f.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > r) continue;
+                if (IsVehicle(i)) { if (d < s.Splash + _d.Kinds[b.Kind].Radius) ArmourSpit(i, f.X, f.Z, s.Damage, at, f.By); continue; } // v0.1.2 (armour W4): from above, onto its top plate
                 b.Press = MathF.Min(1.3f, b.Press + s.Press * (1 - d / r)); b.Nerve -= 4 * (1 - d / r); if (d < s.Splash && (PoseHide(i) >= 1 || b.Dice.Chance(PoseHide(i)))) { _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, -1, 0), s.Damage / b.Full)); HurtPerson(i, s.Damage * b.Dice.Range(0.4f, 1.4f), new Vector3(0, -1, 0), 0, at, 0.8f); }
             } }
         }
@@ -220,6 +224,7 @@ public sealed partial class BattleSim
         var blast = d < u.Near ? u.Damage * (1 - 0.65f * d / u.Near) * shield : 0; var splinters = d < u.Near ? 0 : u.Damage * 0.34f * (1 - (d - u.Near) / (u.Far - u.Near)) * (1 - (d - u.Near) / (u.Far - u.Near)) * shield; if (i == u.Struck) blast = MathF.Max(blast, u.Damage);
         if (splinters > 0) { if (!b.Dice.Chance(MathF.Min(0.95f, 1.1f * shield * (1 - d / u.Far) * (0.5f + k.Radius * 0.5f)))) splinters = 0; else splinters = MathF.Max(splinters, 30 * shield) * b.Dice.Range(0.6f, 1.6f); }
         if (b.Side == Side.Humans && splinters > 0 && PoseHide(i) < 1 && !b.Dice.Chance(PoseHide(i))) splinters = 0; // Build 5: fragments miss a man lying low more often (BattleSim.Pose.cs)
+        if (b.Side == Side.Humans && IsVehicle(i)) { if (blast + splinters > 4) ArmourBlast(i, u, blast, splinters, d); return; } // v0.1.2 (armour W4): the blast and its fragments through the plate into its parts
         if (b.Side == Side.Humans) { var hit = blast + splinters; if (hit > 4) { _h.Add(new Happening(HappeningKind.Hit, u.At, b.Id, -1, 255, b.X, b.Z, 1, dir * 4, MathF.Min(1, hit / b.Full))); if (_b[u.By].Side == Side.Humans) { Tally.FriendlyHits++; OwnHit(i); /* v0.1.2 (app): records */ } HurtPerson(i, hit, dir * (3 + 3 * u.Root), blast > b.Full * 2 ? 1 : 0.2f, u.At, _d.People.DownBlast); } return; }
         var sh = _d.Shells[b.Shell]; var face = MathF.Min(k.Top, k.BySide) * sh.Armour; blast *= Math.Clamp(1.15f - 0.09f * face, 0.35f, 1); splinters *= Math.Clamp(0.5f + (u.Pen * (1 - 0.5f * d / u.Far) - face) * 0.5f, 0, 1); var all = blast + splinters; if (all < 1) return; var share = all / b.Full; var angle = Angle(b.Yaw, MathF.Atan2(-dx, -dz));
         var part = PartHit(ref b, angle, false, ref b.Dice); _h.Add(new Happening(HappeningKind.Hit, u.At, b.Id, -1, (ushort)part, b.X, b.Z, k.Height * 0.5f, dir * (3 + 3 * u.Root), MathF.Min(1, share)));

@@ -34,11 +34,11 @@ public sealed partial class BattleData
     public sealed record GunTankData(int Most = 6, int Crew = 4, float Health = 3000, float Road = 6, float Ground = 3.8f, float Traverse = 0.17f, float Settle = 2, int Shells = 12,
         float Reload = 12, float Least = 120, float Reach = 700, float CrateEvery = 10);
 
-    /// <summary>The battle tank, the Ox (war.json "battleTank"): most at once, health, armour (0..10), speeds (m/s), hull turn and turret traverse (rad/s), crew, reach (m), seconds to reload,
+    /// <summary>The battle tank, the Ox (war.json "battleTank"): most at once, health (its plate by side: bodies.json; armour W4 removed the single armour number), speeds (m/s), hull turn and turret traverse (rad/s), crew, reach (m), seconds to reload,
     /// rounds aboard, kg of explosive in a round, the gunner's scope (degrees). The ox track (wave 3): Least, nearest it can hit (m); PitchDown, PitchUp, how far the gun dips and rises
     /// (degrees); Elevate, how fast it does (rad/s); MuzzleUp, MuzzleOut, the muzzle above the ground and ahead of the turret ring (m); Speed, the round's speed (m/s); Calibre (mm);
     /// CrateEvery, seconds between shells taken at a store.</summary>
-    public sealed record BattleTankData(int Most = 8, float Health = 4000, float Armour = 6, float Road = 9, float Ground = 5, float Traverse = 0.6f, int Crew = 4, float Reach = 600,
+    public sealed record BattleTankData(int Most = 8, float Health = 4000, float Road = 9, float Ground = 5, float Traverse = 0.6f, int Crew = 4, float Reach = 600,
         float Reload = 7, int Shells = 40, float RoundKg = 3, float ScopeFov = 12, float Least = 14, float PitchDown = 22, float PitchUp = 12, float Elevate = 0.5f, float MuzzleUp = 2.15f,
         float MuzzleOut = 4.7f, float Speed = 900, float Calibre = 110, float CrateEvery = 10);
 
