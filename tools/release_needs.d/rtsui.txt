@@ -1,3 +1,0 @@
-# v0.1.2 rtsui (wave 4): the idle buttons' icons (also on the sheet, assets/ui/icons/atlas.png)
-assets/ui/icons/idle.squad.png
-assets/ui/icons/idle.engineers.png

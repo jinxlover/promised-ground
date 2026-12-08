@@ -1,1 +1,0 @@
-# v0.1.2 (C0): one file a track (tools/release_needs.d/<track>.txt): each new file the game opens, a path a line, as tools/release_needs.txt; the publish scripts read them all (tools/release_needs.py).

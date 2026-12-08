@@ -1,4 +1,0 @@
-# v0.1.2 artillery (wave 2): the Pack up, Set up and Tow buttons' icons (tools/icons/v012/artillery.py; they go onto the icon sheet when make_icons.py runs at the join).
-assets/ui/icons/order.packup.png
-assets/ui/icons/order.setup.png
-assets/ui/icons/order.tow.png

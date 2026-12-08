@@ -83,7 +83,7 @@ def needs(game):
     """Every file the game opens (tools/release_needs.txt), every shader compiled, every volume the battle packs: one missing stops the packing."""
     import glob
     gone = []
-    from release_needs import lines  # v0.1.2 (C0): release_needs.txt and every tools/release_needs.d/*.txt
+    from release_needs import lines  # tools/release_needs.txt (v0.1.2: the tracks' lists folded in)
     for l in lines():
         if not glob.glob(os.path.join(game, l.replace("/", os.sep))): gone.append(l)
     sources = [f for f in os.listdir(os.path.join(GAME, "shaders")) if f.endswith((".vert", ".frag", ".comp"))]; made = glob.glob(os.path.join(game, "shaders", "compiled", "*.spv"))

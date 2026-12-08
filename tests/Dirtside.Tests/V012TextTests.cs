@@ -34,8 +34,8 @@ public class V012TextTests
         var read = 0; foreach (var line in File.ReadLines(Path.Combine(repo, "tools", "itch_readme.txt"))) { read++; yield return ($"itch_readme.txt:{read}", line); }
         foreach (var l in Labels(repo)) yield return (l.Where, l.Text);
         using var itf = JsonDocument.Parse(File.ReadAllText(Path.Combine(repo, "data", "interface.json")));
-        foreach (var card in itf.RootElement.GetProperty("app").GetProperty("fieldBook").EnumerateObject())
-            if (card.Value.TryGetProperty("does", out var d)) yield return ($"interface.json app.fieldBook.{card.Name}.does", d.GetString()!);
+        foreach (var card in itf.RootElement.GetProperty("app"u8).GetProperty("fieldBook"u8).EnumerateObject())
+            if (card.Value.TryGetProperty("does"u8, out var d)) yield return ($"interface.json app.fieldBook.{card.Name}.does", d.GetString()!);
     }
 
     /// <summary>The labels: names shown on a card, tile, key or over a man. Sentence-length is a fault in these.</summary>
@@ -43,16 +43,16 @@ public class V012TextTests
     {
         using (var itf = JsonDocument.Parse(File.ReadAllText(Path.Combine(repo, "data", "interface.json"))))
         {
-            foreach (var j in itf.RootElement.GetProperty("jobs").EnumerateObject()) if (j.Name != "_") yield return ($"interface.json jobs.{j.Name}", j.Value.GetString()!, LabelWords);
-            foreach (var card in itf.RootElement.GetProperty("app").GetProperty("fieldBook").EnumerateObject())
-                if (card.Value.TryGetProperty("name", out var n)) yield return ($"interface.json app.fieldBook.{card.Name}.name", n.GetString()!, LabelWords);
-            yield return ("interface.json app.fieldBookName", itf.RootElement.GetProperty("app").GetProperty("fieldBookName").GetString()!, LabelWords);
+            foreach (var j in itf.RootElement.GetProperty("jobs"u8).EnumerateObject()) if (j.Name != "_") yield return ($"interface.json jobs.{j.Name}", j.Value.GetString()!, LabelWords);
+            foreach (var card in itf.RootElement.GetProperty("app"u8).GetProperty("fieldBook"u8).EnumerateObject())
+                if (card.Value.TryGetProperty("name"u8, out var n)) yield return ($"interface.json app.fieldBook.{card.Name}.name", n.GetString()!, LabelWords);
+            yield return ("interface.json app.fieldBookName", itf.RootElement.GetProperty("app"u8).GetProperty("fieldBookName"u8).GetString()!, LabelWords);
         }
         using (var items = JsonDocument.Parse(File.ReadAllText(Path.Combine(repo, "data", "battle", "items.json"))))
-            foreach (var i in items.RootElement.GetProperty("items").GetProperty("list").EnumerateArray()) yield return ("items.json " + i.GetProperty("name").GetString(), i.GetProperty("shown").GetString()!, LabelWords);
+            foreach (var i in items.RootElement.GetProperty("items"u8).GetProperty("list"u8).EnumerateArray()) yield return ("items.json " + i.GetProperty("name"u8).GetString(), i.GetProperty("shown"u8).GetString()!, LabelWords);
         using (var war = JsonDocument.Parse(File.ReadAllText(Path.Combine(repo, "data", "battle", "war.json"))))
             foreach (var list in new[] { "buildings", "makes", "recipes", "kits" })
-                if (war.RootElement.TryGetProperty(list, out var rows)) foreach (var row in rows.EnumerateArray()) if (row.TryGetProperty("shown", out var s) && s.ValueKind == JsonValueKind.String) yield return ($"war.json {list}.shown", s.GetString()!, LabelWords);
+                if (war.RootElement.TryGetProperty(list, out var rows)) foreach (var row in rows.EnumerateArray()) if (row.TryGetProperty("shown"u8, out var s) && s.ValueKind == JsonValueKind.String) yield return ($"war.json {list}.shown", s.GetString()!, LabelWords);
         foreach (var k in KeyMap.All.Concat(KeyMap.Camera).Concat(KeyMap.Direct)) yield return ($"KeyMap {k.Deed}", k.Says, LabelWords);
         foreach (var file in Directory.GetFiles(Path.Combine(repo, "src", "Dirtside", "Play"), "*.cs"))
         {
@@ -87,6 +87,39 @@ public class V012TextTests
         // The check itself can fail; plain English stays.
         Assert.NotNull(Fault("Rounds")); Assert.NotNull(Fault("Holding 3. Waiting for rounds")); Assert.NotNull(Fault("Like Age of Empires")); Assert.NotNull(Fault("Following: cargo truck"));
         Assert.NotNull(Fault("New war")); Assert.NotNull(Fault("Belts and inserters")); Assert.Null(Fault("page new war")); Assert.Null(Fault("{m.Rounds} shots")); Assert.Null(Fault("Felt in a new game.")); Assert.Null(Fault("Laser cartridges")); Assert.Null(Fault("Barbed wire"));
+    }
+
+    /// <summary>The publish check (tools/publish_play.py --check, lore "the missing fire") passes a copy holding every file of tools/release_needs.txt, the tracks' folded lists
+    /// included, and refuses one missing any: the fire (from the old list) or a glowing plant (from a folded one). Break: the plant's line taken out of release_needs.txt.</summary>
+    [Fact]
+    public void The_publish_check_refuses_a_copy_missing_a_file()
+    {
+        var repo = B5ContractsTests.Repo(); var game = Path.Combine(Path.GetTempPath(), "dirtside-needs-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var lines = File.ReadLines(Path.Combine(repo, "tools", "release_needs.txt")).Select(l => l.Trim()).Where(l => l != "" && !l.StartsWith('#')).ToList();
+            Assert.True(lines.Count > 1000, $"only {lines.Count} lines: the tracks' lists are not folded in");
+            foreach (var l in lines.Append("Dirtside.exe"))
+            {
+                var path = Path.Combine(game, l.Replace('*', 'x').Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllBytes(path, []);
+            }
+            var (ok, said) = Check(repo, game); Assert.True(ok, said);
+            foreach (var gone in (string[])["assets/volumes/blaze.wlvol", "assets/models/glowplant_lantern.glb"])
+            {
+                Assert.Contains(gone, lines); var path = Path.Combine(game, gone.Replace('/', Path.DirectorySeparatorChar)); File.Delete(path);
+                (ok, said) = Check(repo, game); Assert.False(ok, $"a copy without {gone} passed: {said}"); Assert.Contains(gone, said); File.WriteAllBytes(path, []);
+            }
+        }
+        finally { if (Directory.Exists(game)) Directory.Delete(game, true); }
+    }
+
+    /// <summary>Runs the publish check on a folder: whether it passed, and what it said.</summary>
+    private static (bool Ok, string Said) Check(string repo, string game)
+    {
+        var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("python", [Path.Combine(repo, "tools", "publish_play.py"), "--check", game])
+            { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true })!;
+        var said = p.StandardOutput.ReadToEndAsync(); var err = p.StandardError.ReadToEnd(); Assert.True(p.WaitForExit(30_000), "the check hung");
+        return (p.ExitCode == 0, said.Result + err);
     }
 
     /// <summary>Every label is short and no sentence. Break: a job label "He is carrying goods to the nearest supply depot."</summary>

@@ -1,3 +1,0 @@
-# v0.1.2 lasers (wave 2): the spent cartridge the ground throws down at each reload (Ground/WarGround.cs), the Ox's hull with its laser deck gun, drum and lead (tools/blender/build_ox.py)
-assets/models/spent_cartridge.glb
-assets/models/ox_hull.glb
