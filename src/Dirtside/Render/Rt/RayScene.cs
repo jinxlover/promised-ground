@@ -158,6 +158,28 @@ public sealed unsafe class RayScene : IDisposable
     /// <summary>A black picture that stands where the traced bounce light will be (binding 8) until that pass exists.</summary>
     public GpuImage NoBounce => _noBounce;
 
+    // ---- T5: what a bounce ray learns of the thing it finds: one flat colour and how strongly it burns (shaders/rt.glsl rtInstances, rt_ambient.comp ambBounce).
+
+    /// <summary>The colour light bounces off the land with: the look's own ground bounce (planet.json look "bounce", what the old two-colour sky
+    /// used for the light from below). <see cref="FrameRenderer"/> sets it each frame; the traced ground reads it.</summary>
+    public Vector3 Ground { get; set; } = RtGround.Colour;
+    /// <summary>What a place's fires (PlaceInstance.Light.Y, 0 to 1) give off as seen from afar, the whole building taken as one flat thing:
+    /// place.frag lights its fire parts 7 times their colour, and they are about a tenth of a building.</summary>
+    public const float PlaceFire = 0.7f;
+    /// <summary>A box's own light as box.frag draws it: 9 times its colour for each unit of Box.Half.W.</summary>
+    public const float BoxLight = 9f;
+
+    /// <summary>A table entry: the thing's flat colour (0 to 1) and its glow (0 or more; what burns gives off the fire's colour times this).</summary>
+    public static Vector4 Pack(Vector3 albedo, float glow = 0) =>
+        new(Vector3.Clamp(albedo, Vector3.Zero, Vector3.One), float.IsFinite(glow) ? MathF.Max(glow, 0f) : 0f);
+
+    /// <summary>The land's entry: its colour, and a glow below 0, which tells the shader that this faces up (the only thing a hit knows the lie of).</summary>
+    public static Vector4 PackGround(Vector3 albedo) => new(Vector3.Clamp(albedo, Vector3.Zero, Vector3.One), -1f);
+
+    /// <summary>A glowing box's entry: its light is drawn in its own colour, the bounce gives it off in the fire's, so the glow is as bright as the box's own.</summary>
+    public static Vector4 PackBox(Vector3 colour, float light) =>
+        Pack(colour, BoxLight * light * Vector3.Dot(Vector3.Clamp(colour, Vector3.Zero, Vector3.One), new Vector3(0.3f, 0.6f, 0.1f)));
+
     public RayScene(GpuContext gpu)
     {
         _gpu = gpu;
@@ -194,7 +216,7 @@ public sealed unsafe class RayScene : IDisposable
         var slot = Reserve(1, out var first);
         if (slot.IsEmpty) return -1;
         slot[0] = RtInstance.Make(blas.Address.Value, world, mask, first);
-        Colours(first, 1)[0] = new Vector4(albedo, glow);
+        Colours(first, 1)[0] = Pack(albedo, glow);
         return first;
     }
 

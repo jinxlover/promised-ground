@@ -11,7 +11,7 @@ namespace Dirtside.Render.Rt;
 /// RT: ambient occlusion by rays (shaders/rt_ambient.comp), in the place the screen-space pass (<see cref="SsaoPass"/>) ran. At half size: short
 /// rays from every second pixel over the half of the sky its surface faces, then a blend with what the same surface had in the frames before;
 /// at full size: a rebuild by depth. <see cref="Output"/> (R32F, General layout) is set 0 binding 3, which shade() reads for the sky and bounce
-/// light exactly as it read the old pass's. <see cref="Bounce"/> (RGBA16F, General) is set 0 binding 8: black until the bounce ray exists (T5).
+/// light exactly as it read the old pass's. <see cref="Bounce"/> (RGBA16F, General) is set 0 binding 8: the light one longer ray a pixel brings back from what it finds (T5), which shade() takes in place of the old two-colour sky.
 /// How many rays and how far: <see cref="RayBudget.AoRays"/>, <see cref="RayBudget.AoDistance"/>. Allocates nothing after it is made.
 /// </summary>
 public sealed unsafe class RtAmbientPass : IDisposable
@@ -40,7 +40,8 @@ public sealed unsafe class RtAmbientPass : IDisposable
 
     /// <summary>Full size, 1 open to 0 shut: what the old pass's Output was.</summary>
     public GpuImage Output { get; } = null!;
-    /// <summary>Full size: rgb the bounce light (black for now), a 1.</summary>
+    /// <summary>Full size: rgb the bounce light (T5: what the long ray of each pixel brought back, blended and rebuilt as the occlusion is), a how far
+    /// it is to be believed (0: none here, shade() keeps the old two-colour sky).</summary>
     public GpuImage Bounce { get; } = null!;
     /// <summary>The size the rays are traced at.</summary>
     public int HalfWidth => _traced.Width;
@@ -48,6 +49,11 @@ public sealed unsafe class RtAmbientPass : IDisposable
 
     /// <summary>Half of a full size, rounded up: every full-size pixel has a half-size sample at or before it (sample q stands at pixel 2q).</summary>
     public static int Half(int full) => (full + 1) / 2;
+
+    /// <summary>T5: whether half-size pixel (<paramref name="x"/>, <paramref name="y"/>) sends a bounce ray in frame <paramref name="frame"/>: every
+    /// pixel when <paramref name="every"/> is 1 (<see cref="RayBudget.GiEvery"/>), with 2 every other one like a chessboard that swaps colours each
+    /// frame. rt_ambient.comp ambBounceHere has the same rule.</summary>
+    public static bool BounceHere(int x, int y, int frame, int every) => every < 2 || ((x + y + frame) & 1) == 0;
 
     /// <summary>Work groups of 8 that cover <paramref name="size"/> pixels.</summary>
     public static int Groups(int size) => (size + 7) / 8;
@@ -125,7 +131,7 @@ public sealed unsafe class RtAmbientPass : IDisposable
             // Everything starts open and never traced, in the layout it keeps, so nothing ever reads a picture nobody wrote.
             gpu.SubmitAndWait(commands =>
             {
-                Clear(commands, _traced, 0f, 1f); Clear(commands, Output, 1f, 1f); Clear(commands, Bounce, 0f, 1f);
+                Clear(commands, _traced, 0f, 1f); Clear(commands, Output, 1f, 1f); Clear(commands, Bounce, 0f, 0f); // a 0: no bounce light yet
                 for (var i = 0; i < 2; i++) { Clear(commands, _history[i], 0f, 1f); Clear(commands, _depth[i], 0f, 0f); }
             });
             // A set for each of this frame's velocity target (two, used in turn by PostPass) and each of the two history pictures to write.

@@ -12,16 +12,18 @@
 #define RT_ALL (RT_STATIC | RT_RIGID | RT_PROXY | RT_HERO)
 
 layout(set = 0, binding = 7) uniform accelerationStructureEXT sceneTlas;
-// Bounce light of the last ambient pass: rgb light, a free. Black until that pass exists.
+// Bounce light of this frame's ambient pass (rt_ambient.comp): rgb the light that reaches the pixel's surface from all round it, a how far it is to be
+// believed (0 where nothing was traced: the sky, the held view, far from where the camera looks).
 layout(set = 0, binding = 8) uniform sampler2D rtBounce;
 layout(set = 0, binding = 9) uniform RtUniforms
 {
     vec4 distances;   // x sun ray m, y AO ray m, z bounce ray m, w past this from the camera the sun ray tests still things only
-    vec4 counts;      // x AO rays, y bounce every n-th pixel, z shadowed lights per pixel, w bolt light shadow range m
+    vec4 counts;      // x AO rays, y bounce every n-th pixel, z shadowed lights per pixel, w bolt lights cast shadows within this of the camera, m
     vec4 biases;      // x ray start bias m, y more per metre from the camera, z share of the traced bounce in ambient, w fog slices per sun ray
     vec4 frame;       // x frame number, y instances in the scene, zw where the camera looks on the ground (picture x, z): the traced ground is finest round it
 } rt;
-// Per instance, by the custom index a hit reports: rgb flat colour, a glow.
+// Per instance, by the custom index a hit reports: rgb flat colour, a glow (how strongly it burns); a below 0 marks the ground, which faces up
+// (RayScene.Pack, RayScene.PackGround).
 layout(std430, set = 0, binding = 10) readonly buffer RtInstances { vec4 colour[]; } rtInstances;
 
 // Anything between tMin and tMax along dir? Stops at the first thing found (shadows, AO).
@@ -85,6 +87,90 @@ float rtGroundBias(vec3 p)
     vec2 d = abs(p.xz - rt.frame.zw);
     float m = max(d.x, d.y);
     return m < 96.0 ? 0.05 : m < 384.0 ? 0.3 : 1.2;
+}
+
+// ---- Bounce light in place of the two-colour sky (T5). 'hemisphere' is what the surface took before: the sky above, the ground's bounce below,
+// by its normal, and 'occlusion' what was left of it. The traced light already knows what stands in the way, so only the material's own
+// occlusion (own) is laid on it. It is gathered round the flat surface the depth picture shows, so a bumped normal (n against the flat ng) gets
+// the share more or less the old sum would have given it. Only a pixel being drawn has a place in the bounce picture: every other stage, and
+// the held view, keeps the hemisphere.
+vec3 rtAmbient(vec3 hemisphere, float occlusion, float own, vec3 n, vec3 ng)
+{
+#ifdef STAGE_FRAGMENT
+    if (!rtSkip && rt.biases.z > 0.0)
+    {
+        vec4 bounce = texture(rtBounce, gl_FragCoord.xy * frame.screen.zw);
+        const vec3 weigh = vec3(0.3, 0.6, 0.1);
+        float level = dot(mix(frame.groundColour.rgb, frame.skyColour.rgb, ng.y * 0.5 + 0.5), weigh);
+        float bumps = clamp(dot(hemisphere, weigh) / max(level, 1e-4), 0.5, 1.5);
+        return mix(hemisphere * occlusion, bounce.rgb * (own * bumps), clamp(rt.biases.z * bounce.a, 0.0, 1.0));
+    }
+#endif
+    return hemisphere * occlusion;
+}
+
+// ---- Shadows of lights: explosions, fires, lamps, bolts (T5). The loop over the lights stays as it was and adds every light unshadowed; it
+// tells rtLightNote what each one added, and when it is done rtLightsBack says how much of that to take back: what the strongest two (or one)
+// added, if a ray towards them is stopped. With 'byChance' one light is picked instead, the likelier the more it adds, and stands for them all:
+// stopped, everything noted goes back (the frames average it). The lights change places in their list every frame, so nothing is kept.
+int rtLightRays = 0;
+bool rtLightByChance = false;
+vec3 rtLightSum = vec3(0.0), rtLightAddA = vec3(0.0), rtLightAddB = vec3(0.0);
+vec4 rtLightAtA = vec4(0.0), rtLightAtB = vec4(0.0); // xyz where the light is, w how far short of it the ray stops
+float rtLightWeighA = 0.0, rtLightWeighB = 0.0, rtLightWeighAll = 0.0, rtLightSeen = 0.0;
+
+void rtLightsBegin(int rays, bool byChance)
+{
+    rtLightRays = rtSkip ? 0 : clamp(rays, 0, 2); rtLightByChance = byChance;
+    rtLightSum = vec3(0.0); rtLightWeighA = 0.0; rtLightWeighB = 0.0; rtLightWeighAll = 0.0; rtLightSeen = 0.0;
+}
+
+// How far short of a light of this reach a ray stops: the light stands in its own fire, wreck or shell hole, which must not shade everything round it.
+float rtLightStop(float reach) { return clamp(0.06 * reach, 0.15, 1.0); }
+
+void rtLightNote(vec3 adds, vec3 at, float stop, float noise)
+{
+    float weigh = dot(adds, vec3(0.3, 0.6, 0.1));
+    if (rtLightRays == 0 || weigh <= 1e-4)
+        return;
+    rtLightSum += adds; rtLightWeighAll += weigh; rtLightSeen += 1.0;
+    if (rtLightByChance)
+    {
+        // Each light in turn takes the place with the chance of its share of all so far: at the end each holds it with the chance of its share of all.
+        if (fract(noise * 7.31 + rtLightSeen * 0.618034) * rtLightWeighAll < weigh) { rtLightAtA = vec4(at, stop); rtLightWeighA = weigh; }
+        return;
+    }
+    if (weigh > rtLightWeighA)
+    {
+        rtLightAddB = rtLightAddA; rtLightAtB = rtLightAtA; rtLightWeighB = rtLightWeighA;
+        rtLightAddA = adds; rtLightAtA = vec4(at, stop); rtLightWeighA = weigh;
+    }
+    else if (weigh > rtLightWeighB) { rtLightAddB = adds; rtLightAtB = vec4(at, stop); rtLightWeighB = weigh; }
+}
+
+bool rtLightStopped(vec3 o, vec4 at, uint mask)
+{
+    vec3 d = at.xyz - o;
+    float far = length(d);
+    return far - at.w > 0.05 && rtHit(o, d / far, 0.0, far - at.w, mask);
+}
+
+// The light to take back from what was noted. n is the surface's own normal (not a bent one); the ray starts off it as the sun's does.
+vec3 rtLightsBack(vec3 p, vec3 n)
+{
+    if (rtLightRays == 0 || rtLightWeighA <= 0.0)
+        return vec3(0.0);
+    vec3 eye = frame.camera.xyz - p;
+    float far = length(eye);
+    if (dot(n, eye) < 0.0) n = -n;
+    vec3 o = p + n * (max(rtBias, rt.biases.x) + rt.biases.y * far);
+    uint mask = far < rt.distances.w ? (RT_ALL | RT_CUTAWAY) : (RT_STATIC | RT_CUTAWAY);
+    vec3 back = vec3(0.0);
+    if (rtLightByChance)
+        return rtLightStopped(o, rtLightAtA, mask) ? rtLightSum : back;
+    if (rtLightStopped(o, rtLightAtA, mask)) back += rtLightAddA;
+    if (rtLightRays > 1 && rtLightWeighB > 0.0 && rtLightStopped(o, rtLightAtB, mask)) back += rtLightAddB;
+    return back;
 }
 
 #endif

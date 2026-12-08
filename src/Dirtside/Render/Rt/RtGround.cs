@@ -162,7 +162,7 @@ public sealed class RtGroundMap
 /// </summary>
 public sealed class RtGround : IDisposable
 {
-    /// <summary>What a bounce off the ground looks like until the look's own ground colour is given (T5).</summary>
+    /// <summary>What a bounce off the ground looks like when no look has been given (<see cref="RayScene.Ground"/> is the look's own).</summary>
     public static readonly Vector3 Colour = new(0.19f, 0.17f, 0.14f);
 
     private readonly GpuContext _gpu; private readonly Earth _earth; private readonly RtGroundMap _map = new();
@@ -235,7 +235,7 @@ public sealed class RtGround : IDisposable
         }
 
         var seen = _map.Visible(_seen); var slots = scene.Reserve(seen, out var first); LastPlaced = slots.IsEmpty ? 0 : seen; if (slots.IsEmpty) return;
-        var colours = scene.Colours(first, seen); var tone = new Vector4(Colour, 0);
+        var colours = scene.Colours(first, seen); var tone = RayScene.PackGround(scene.Ground); // T5: the look's ground colour, marked as facing up
         for (var i = 0; i < seen; i++)
         {
             var c = _seen[i]; _map.Square(c, out var x, out var z); double size = RtGroundMap.Size[c.Level];

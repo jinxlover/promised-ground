@@ -36,7 +36,7 @@ public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, Dirtside.Render.
             {
                 ref var b = ref boxes[i];
                 slots[i] = Dirtside.Render.Rt.RtInstance.MakeYaw(address, at + new Vector3(b.At.X, b.At.Y, b.At.Z), b.At.W, new Vector3(b.Half.X, b.Half.Y, b.Half.Z), MathF.Min(b.Half.X, MathF.Min(b.Half.Y, b.Half.Z)) > 1e-3f ? Dirtside.Render.Rt.RayScene.Static : 0u, first + i); // a box of no size is hit by nothing
-                colours[i] = new Vector4(b.Colour.X, b.Colour.Y, b.Colour.Z, b.Half.W);
+                colours[i] = Dirtside.Render.Rt.RayScene.PackBox(new Vector3(b.Colour.X, b.Colour.Y, b.Colour.Z), _lumps ? 0 : b.Half.W); // RT T5: a lump's fourth number is its glint, not a light
             }
         }
     }

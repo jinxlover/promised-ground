@@ -49,7 +49,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
         public PlaceInstance[] Items = new PlaceInstance[16]; public Vector3[] Points = new Vector3[16]; public byte[] Lod = new byte[16]; public int Count; public float Reach = 1;
         public int[] First = new int[3], Number = new int[3]; // the camera's own instance runs, shared by its passes
         // RT: the middle level as a mesh rays can hit (its still part; all of it for a moving twin), and a flat colour for a bounce.
-        public Blas? Rays; public BlasSource? RaySource;
+        public Blas? Rays; public BlasSource? RaySource; public Vector3 RayTone = RayColour;
     }
 
     /// <summary>The moving parts' share of the pass: drawn over the kept shadows, with velocity.</summary>
@@ -95,8 +95,35 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
 
     // RT: kinds whose ray mesh waits to be built (all in one go, the next time the scene is filled).
     private readonly List<Kind> _rayDue = [];
-    /// <summary>What a bounce off a building looks like until the kinds give their own tone (T5).</summary>
+    /// <summary>What a bounce off a building looks like when its kind says nothing better (<see cref="RayTone"/>).</summary>
     public static readonly Vector3 RayColour = new(0.30f, 0.28f, 0.25f);
+    /// <summary>RT T5: what a bounce off a grown work (a bug work) looks like: dark resin and shell.</summary>
+    public static readonly Vector3 GrownTone = new(0.17f, 0.13f, 0.11f);
+
+    /// <summary>RT T5: the flat colour of one of place.frag's material layers, for a bounce: masonry and concrete, iron and steel, timber, loose
+    /// goods, glass, the black of a fire's bed. First numbers by eye from the layers' names, not measured from their pictures.</summary>
+    public static Vector3 LayerTone(int layer) => layer switch
+    {
+        0 or 6 => new(0.30f, 0.29f, 0.27f),
+        1 or 2 or 4 or 7 => new(0.14f, 0.13f, 0.12f),
+        8 or 9 => new(0.22f, 0.15f, 0.09f),
+        10 or 17 => new(0.20f, 0.17f, 0.13f),
+        15 => new(0.05f, 0.06f, 0.07f),
+        16 => new(0.03f, 0.03f, 0.03f),
+        _ => RayColour,
+    };
+
+    /// <summary>RT T5: a kind's one colour for a bounce: its points' layers mixed (a grown work: <see cref="GrownTone"/>).</summary>
+    public static Vector3 RayTone(ReadOnlySpan<PlaceVertex> vertices, bool grown)
+    {
+        if (grown) return GrownTone; if (vertices.Length == 0) return RayColour;
+        var sum = Vector3.Zero; foreach (ref readonly var v in vertices) sum += LayerTone(v.Layer);
+        return sum / vertices.Length;
+    }
+
+    /// <summary>RT T5: how strongly a place glows for a bounce: our places' fires (Light.Y, 0 to 1) while it stands at a quarter health or more, as
+    /// place.frag lights them. A grown work's Light.Y is its breathing, not a fire.</summary>
+    public static float RayGlow(in PlaceInstance t) => t.Light.W < 0.5f && t.State.Y >= 0.25f ? MathF.Max(t.Light.Y, 0f) * Dirtside.Render.Rt.RayScene.PlaceFire : 0f;
 
     /// <summary>RT: what rays hit of a kind: the first <paramref name="indexCount"/> indices of a level, with the foundations reaching down into the
     /// ground as place_common.glsl founded() draws them (not for grown works). Null when that is nothing.</summary>
@@ -114,7 +141,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
     private void RayMeshFor(Kind k)
     {
         var level = k.Model.Levels[Math.Min(1, k.Model.Levels.Count - 1)];
-        if (RayMesh(level, k.AllMoving ? level.Indices.Length : level.StillIndices, k.Model.Grown) is { } m) { k.RaySource = new BlasSource(m.Positions, m.Indices); _rayDue.Add(k); }
+        if (RayMesh(level, k.AllMoving ? level.Indices.Length : level.StillIndices, k.Model.Grown) is { } m) { k.RaySource = new BlasSource(m.Positions, m.Indices); k.RayTone = RayTone(level.Vertices, k.Model.Grown); _rayDue.Add(k); }
     }
 
     /// <summary>RT: every place near enough that is at least a third built: sized, turned and put down as place_common.glsl placeWorld does. A building the
@@ -128,7 +155,6 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
             var made = Blas.BuildMany(_gpu, sources); for (var i = 0; i < made.Length; i++) { _rayDue[i].Rays = made[i]; _rayDue[i].RaySource = null; }
             _rayDue.Clear();
         }
-        var tone = new Vector4(RayColour, 0);
         foreach (var k in _kinds)
         {
             if (k.Rays is not { } mesh || k.Count == 0) continue; var address = mesh.Address.Value; var still = k.AllMoving ? Dirtside.Render.Rt.RayScene.Rigid : Dirtside.Render.Rt.RayScene.Static;
@@ -137,7 +163,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
                 ref var t = ref k.Items[i]; if (t.State.X < 0.35f || t.Light.Z < 0.01f || !scene.InRange(k.Points[i], k.Radius * t.Light.Z)) continue;
                 var slot = scene.Reserve(1, out var custom); if (slot.IsEmpty) return;
                 slot[0] = Dirtside.Render.Rt.RtInstance.MakeYaw(address, new Vector3(t.Place.X, t.Place.Y, t.Place.Z), t.Place.W, new Vector3(t.Light.Z), t.Cut.Z > 0.5f ? Dirtside.Render.Rt.RayScene.CutAway : still, custom);
-                scene.Colours(custom, 1)[0] = tone with { W = t.Light.Y }; // its fires glow
+                scene.Colours(custom, 1)[0] = Dirtside.Render.Rt.RayScene.Pack(k.RayTone, RayGlow(t)); // RT T5: its kind's tone, and its fires glow
             }
         }
     }

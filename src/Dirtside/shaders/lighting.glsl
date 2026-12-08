@@ -545,7 +545,7 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     // Sky above, snow bounce below; ambient occlusion from the material and from SSAO.
     float occlusion = s.occlusion * mix(1.0, ao, frame.groundColour.w);
     vec3 irradiance = mix(frame.groundColour.rgb, frame.skyColour.rgb, n.y * 0.5 + 0.5);
-    colour += diffuseColour * irradiance * occlusion;
+    colour += diffuseColour * rtAmbient(irradiance, occlusion, s.occlusion, n, normalize(s.geometricNormal)); // RT: the traced bounce light where a pixel has it (rt.glsl)
     vec3 r = reflect(-v, n);
     vec3 environment = mix(frame.groundColour.rgb, frame.skyColour.rgb, smoothstep(-0.2, 0.3, r.y));
     if (frame.horizon.w > 0.0) // open air: smooth things mirror the real sky
@@ -553,8 +553,9 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     float specularOcclusion = clamp(pow(nv + occlusion, exp2(-16.0 * a - 1.0)) - 1.0 + occlusion, 0.0, 1.0) * occlusion;
     colour += environment * environmentBrdf(f0, roughness, nv) * specularOcclusion * sheen;
 
-    // Point lights (no shadows): inverse square with a smooth cut at the radius.
+    // Point lights: inverse square with a smooth cut at the radius. RT: the strongest cast shadows (rt.glsl, "Shadows of lights").
     int lights = int(frame.jitter.w);
+    rtLightsBegin(int(rt.counts.z + 0.5), rt.counts.z < 1.5); // RT
     for (uint lightBits = pointLightsAt(p); lightBits != 0u; lightBits &= lightBits - 1u) // v0.1.3 (perf): only the lights that may reach p
     {
         int i = findLSB(lightBits);
@@ -571,10 +572,14 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
         vec3 ph = normalize(pl + v);
         vec3 pf = fresnelSchlick(f0, max(dot(v, ph), 0.0));
         vec3 ps = distributionGgx(max(dot(n, ph), 0.0), a) * visibilitySmith(nv, max(pnl, 1e-3), a) * pf * PI;
-        colour += (diffuseColour * (1.0 - pf) + ps) * pnl * lc * atten;
+        vec3 adds = (diffuseColour * (1.0 - pf) + ps) * pnl * lc * atten;
+        colour += adds;
+        rtLightNote(adds, lp.xyz, rtLightStop(lp.w), noise); // RT
     }
+    colour -= rtLightsBack(p, s.geometricNormal); // RT: what a stopped ray takes back
 
-    // v0.1.2 (lasers W2): bolt lights, from the nearest point of each bolt's line (no shadows), the same falloff as a point light.
+    // v0.1.2 (lasers W2): bolt lights, from the nearest point of each bolt's line, the same falloff as a point light. RT: the strongest casts a shadow, near the camera.
+    rtLightsBegin(dot(frame.camera.xyz - p, frame.camera.xyz - p) < rt.counts.w * rt.counts.w ? 1 : 0, false); // RT
     uint boltFirst;
     uint bolts = boltCellAt(p, boltFirst);
     for (uint k = 0u; k < bolts; k++)
@@ -592,8 +597,11 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
         vec3 ph = normalize(pl + v);
         vec3 pf = fresnelSchlick(f0, max(dot(v, ph), 0.0));
         vec3 ps = distributionGgx(max(dot(n, ph), 0.0), a) * visibilitySmith(nv, max(pnl, 1e-3), a) * pf * PI;
-        colour += (diffuseColour * (1.0 - pf) + ps) * pnl * l.colour.rgb * atten;
+        vec3 adds = (diffuseColour * (1.0 - pf) + ps) * pnl * l.colour.rgb * atten;
+        colour += adds;
+        rtLightNote(adds, d + p, 0.15, noise); // RT: d + p is the nearest point of the bolt
     }
+    colour -= rtLightsBack(p, s.geometricNormal); // RT
     return hazed(colour, p);
 }
 

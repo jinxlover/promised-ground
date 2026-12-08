@@ -345,6 +345,7 @@ public sealed class FrameRenderer : IDisposable
         _frame.Update(constants);
 
         _rays.Begin(info.CameraPosition); // RT: before any part's Prepare adds to the scene
+        if (Ground is not null) _rays.Ground = new Vector3(Look.Bounce[0], Look.Bounce[1], Look.Bounce[2]); // RT T5: the land bounces light in the look's own ground colour
         Terrain?.PrepareMarks(time);
         if (Ground is { } plants && Look.Day is { } dayLook) { plants.PlantsMost = dayLook.Plants; plants.PlantsNear = dayLook.PlantNear; } // v0.1.2 (night W1): the glowing plants' numbers
         Ground?.Prepare(info);
