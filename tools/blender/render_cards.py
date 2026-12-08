@@ -132,13 +132,37 @@ def vehicle(name):
 
 # ---- One function per picture. Each builds its scene from nothing.
 
+def armed(model, laser, at=(0, 0, 0), yaw=0.0):
+    """v0.1.2 (humans W5): a man and the laser he holds on his Rifle joint (the crowd draws it there: CrowdPart Weapon), in his bind pose: the laser's crowd model
+    (held_laser_<laser>.glb) moved into the man's frame and written beside the work files, then both loaded under one holder."""
+    sys.path.insert(0, os.path.join(HERE, "humans")); import menglb as M
+    import numpy as np
+    man = M.load(os.path.join(MODELS, model + ".glb")); B = M.bind(man)[man["names"].index("Rifle")]; gun = M.load(os.path.join(MODELS, f"held_laser_{laser}.glb"))
+    pieces = []
+    for p in gun["lods"][0]:
+        a = dict(p["attr"]); a["POSITION"] = ((B[:3, :3] @ a["POSITION"].T).T + B[:3, 3]).astype(np.float32); a["NORMAL"] = (B[:3, :3] @ a["NORMAL"].T).T.astype(np.float32)
+        pieces.append((f"LOD0_{len(pieces)}", {"attr": a, "idx": p["idx"], "material": p["material"]}))
+    work = r"E:/Dirtside-data/work/cards"; os.makedirs(work, exist_ok=True); path = os.path.join(work, f"{model}_{laser}.glb")
+    M.write_static(path, pieces, gun["materials"], "render_cards armed")
+    colour = {x["name"]: tuple(x.get("pbrMetallicRoughness", {}).get("baseColorFactor", [0.1, 0.1, 0.1, 1])[:3]) for x in gun["materials"]}
+    h = load(model, at, yaw=yaw)
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
+    for o in [o for o in bpy.data.objects if o not in before]:
+        if o.parent is None: o.parent = h
+        if o.type == "MESH":
+            for i, m in enumerate(o.data.materials):
+                if m: o.data.materials[i] = paint("gun:" + m.name, colour.get(m.name.split(".0")[0], (0.1, 0.1, 0.1)), 0.6)
+    return h
+
+
 def make_squad():
-    """The Rifle squad: one rifleman (the owner, 6 Dec 2026)."""
-    load("soldier_rifle")
+    """The Rifle squad: one rifleman (the owner, 6 Dec 2026), his laser rifle in his hands."""
+    armed("soldier_rifle", "rifle")
 
 
 def make_officer():
-    load("soldier_sergeant")
+    """v0.1.2 (humans W5, B4 stand-in 4): the officer in his own body (comb, rank bars, binoculars on a strap), his laser pistol."""
+    armed("soldier_officer", "pistol")
 
 
 def make_labourers():
