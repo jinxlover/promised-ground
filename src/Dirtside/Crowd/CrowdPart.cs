@@ -56,6 +56,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public float Drift; public bool Scout, Glasses; public byte Level, Role;
         /// <summary>Build 4: one of a team of Engineers (who carry the kit on the pack, Build 5: work.json "kit"), not a squad's own engineer.</summary>
         public bool Team;
+        /// <summary>v0.1.2 (humans W5): how full his cartridge is (BodyView.Charge, 0..255): the laser's window glows with it.</summary>
+        public byte Charge;
         /// <summary>Build 4 (item 5): when his last rocket left the tube (the Shot with What 2), and whether the tube is on his shoulder now (rifle stowed) or slung on his back.</summary>
         public double RocketAt; public bool TubeUp;
         /// <summary>Build 4 (item 6, gore-look): thrown by a blast. Aloft: in the air now (its height changes); Thrown: it flew after it died. Spin: how far it has
@@ -93,21 +95,27 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private readonly CrowdHeap _heaps = new(); private readonly List<(float X, int Slot)> _big = []; private readonly List<(float Z, int Slot)> _men = []; private BodyView* _bodies; private int _bodyCount; private readonly Action<int> _update, _place; private const int Chunk = 256;
     private double _oldOriginX, _oldOriginZ, _lastTime = double.NaN; private float _blend; private bool _still; private Vector3 _originStep;
     private double _tickMs, _fillMs, _listMs; private int _ticks, _frames; private readonly Stopwatch _watch = new();
-    // ---- Item 9 and plan K (looks only): idle poses, the officer's binoculars, rank bars, kit stand-ins ----
+    // ---- Item 9 and plan K (looks only): idle poses, the officer's binoculars, rank bars, the kit ----
     /// <summary>Roles as numbered in Battle/State.cs: who keeps his own clips (gun crews, workers, drivers), and the kit soldiers.</summary>
-    private const byte RoleLauncher = 5, RoleCrew = 6, RoleEngineer = 13, RoleHand = 14, RoleDriver = 15, RoleFlamer = 17, RoleShortgun = 18, RoleMarksman = 19;
+    private const byte RoleSergeant = 1, RoleGunner = 3, RoleLauncher = 5, RoleCrew = 6, RoleEngineer = 13, RoleHand = 14, RoleDriver = 15, RoleFlamer = 17, RoleShortgun = 18, RoleMarksman = 19;
     /// <summary>Props are drawn only this near the camera: zoomed out, no bars.</summary>
     private const float PropsNear = 70;
-    /// <summary>Build 4 (item 5, STAND-IN tube): seconds the tube stays on his shoulder after a rocket (the rules show its reload for launcher.rocket.reloadShown, 3 s, plus his
-    /// fumbling); how long the kick back lasts; the tube's length, how far it sits back from the rifle's place and above it; how far off a shouldered tube is still drawn.</summary>
-    private const float TubeHold = 4.5f, Kick = 0.15f, TubeLong = 1.1f, TubeBack = 0.2f, TubeLift = 0.09f, TubeFar = 220;
-    private readonly int _tube, _warhead, _band; private double _tickTime; private int _tubeId = -1;
+    /// <summary>Build 4 (item 5; v0.1.2 humans W5: the tube's model, held_tube.glb): seconds the tube stays on his shoulder after a rocket (the rules show its reload for
+    /// launcher.rocket.reloadShown, 3 s, plus his fumbling); how long the kick back lasts; how far it sits back from the rifle's place and above it (tools/blender/humans/build_fp.py
+    /// places the first-person tube the same); how far off a shouldered tube is still drawn.</summary>
+    private const float TubeHold = 4.5f, Kick = 0.15f, TubeBack = 0.2f, TubeLift = 0.09f, TubeFar = 220;
+    private readonly int _tube; private double _tickTime; private int _tubeId = -1;
     private readonly IdleTable _idles; private int[]? _rowOf; private int[] _lead0 = new int[64], _lead1 = new int[64], _groups = new int[64]; private long[] _lead0At = new long[64], _lead1At = new long[64]; private int _groupCount;
-    /// <summary>The prop kinds: binoculars, rank bar, flamer's bottle, marksman's sleeve, short gun.</summary>
-    private readonly int _glasses, _bar, _bottle, _sleeve, _stub;
+    /// <summary>The prop kinds (v0.1.2 humans W5: real models, tools/blender/humans/build_held.py): binoculars, rank bar, the flamer's bottle; -1 when the file is missing (said).</summary>
+    private readonly int _glasses, _bar, _bottle;
+    /// <summary>v0.1.2 (humans W5, B16 4.2): by role (Battle/State.cs), the crowd's laser he holds on the Rifle joint (held_laser_*.glb), -1 none (the flamer's flamer is on his body, a
+    /// worker has none); the officer's. And the kind each kind of soldier is drawn in, by role, when the rules give him the rifleman's body (-1: the rifleman's), and the officer's.</summary>
+    private readonly int[] _laserOf = new int[32], _roleKind = new int[32]; private readonly int _officerLaser = -1, _officerKind = -1, _rifleKind = -1, _flameKind = -1;
+    /// <summary>The kinds of soldier drawn as their own kind (the officer, the sergeant, the flamer; the marksman, short gun and launcher wear the rifleman's body with their own first person).</summary>
+    private static readonly (byte Role, string Kind)[] RoleKinds = [(RoleSergeant, "soldier_sergeant"), (RoleFlamer, "soldier_flame"), (RoleMarksman, "soldier_marksman"), (RoleShortgun, "soldier_shortgun"), (RoleLauncher, "soldier_launcher")];
     /// <summary>Build 5 (item 12): the folding entrenching tool's haft and blade (in the hands of everybody who digs), and the Engineers' kit, a prop kind for each piece (work.json "kit").
     /// By kind: the clip of its own Dig act, or -1; the joint each kit piece rides, -1 when it has none.</summary>
-    private readonly int _haft, _toolBlade; private readonly int[] _kit; private int[][] _kitJoint = []; private readonly int[] _digClip; private readonly WorkLooks _work;
+    private readonly int _tool; private readonly int[] _kit; private int[][] _kitJoint = []; private readonly int[] _digClip; private readonly WorkLooks _work;
     /// <summary>Build 5 (fp W1): the driven man's arms and rifle in their own lens (Crowd/HeldView.cs). By kind: its first-person arms (assets/models/&lt;kind&gt;.fp.glb) and its body below
     /// the eye (&lt;kind&gt;.legs.glb), -1 none (then his own crowd body stands in); the head's part bit and the arms' and rifle's (hidden on his own body in first person: his head, and
     /// his arms while the held view shows them).</summary>
@@ -145,26 +153,34 @@ public sealed unsafe partial class CrowdPart : ILivePart
         // Build 5 (item 20): the Sower, a truck the rules mark (BodyView.Look 1), drawn as its own kind with its rack riding it (CrowdPieces.cs), its rods and legs (SowerParts).
         _sowerOf = Array.FindIndex(_infos, k => k.Name == "truck" && !k.IsPlace); if (_sowerOf >= 0) { _sower = kinds.Count; kinds.Add(CrowdKind.Sower(_infos[_sowerOf], Say)); }
         _heap = kinds.Count; var items = c.Sim.Items.Select((name, i) => $"{i}:{name}").ToArray(); kinds.Add(CrowdKind.Bake(new KindInfo("load", Side.Nobody, false, 0.5f, 0.5f, items, []), CrowdKind.Heap() with { Looks = items.ToDictionary(s => s, ItemLook) }, Say));
-        // STAND-IN props, plain boxes (gameplay before looks): binoculars, a rank bar, the flamer's bottle, the marksman's sleeve, the short gun.
+        // v0.1.2 (humans W5, B4 stand-ins 8, 9, 10): what a man holds and carries, real models (tools/blender/humans/build_held.py): binoculars, a rank bar, the flamer's bottle; the folding
+        // tool opened in a digger's hands, the Engineers' kit on the pack (work.json "kit"), the launcher's tube; the crowd's lasers on the Rifle joint. A missing file is said and not
+        // drawn: nothing stands in for it (NoStandInsTests keeps every one shipped).
         static CrowdLook Paint(Vector3 c, float rough, float metal) => new(c, rough, metal, c * 1.4f);
-        (string Name, Vector3 Half, CrowdLook Look)[] props = [("prop_glasses", new(0.05f, 0.035f, 0.075f), Paint(new(0.02f, 0.02f, 0.022f), 0.5f, 0.3f)), ("prop_bar", new(0.014f, 0.010f, 0.05f), Paint(new(0.8f, 0.8f, 0.78f), 0.5f, 0)),
-            ("prop_bottle", new(0.075f, 0.2f, 0.075f), Paint(new(0.8f, 0.25f, 0.03f), 0.5f, 0.2f)), ("prop_sleeve", new(0.04f, 0.2f, 0.04f), Paint(new(0.45f, 0.36f, 0.22f), 0.9f, 0)), ("prop_stub", new(0.065f, 0.15f, 0.065f), Paint(new(0.05f, 0.05f, 0.055f), 0.4f, 0.7f))];
-        var first = kinds.Count; foreach (var (name, half, look) in props) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
-        (_glasses, _bar, _bottle, _sleeve, _stub) = (first, first + 1, first + 2, first + 3, first + 4);
-        // Build 5 (item 12): the folding entrenching tool, boxes (pale wood, dark iron): out of the pack and in the hands of everybody who digs. The Engineers' kit on the pack, a box a piece.
-        _work = WorkLooks.Load(Path.Combine(AssetFolder.Find(), "anim", "work.json"), Say); var w = _work; var wood = Paint(new(0.42f, 0.32f, 0.20f), 0.8f, 0); var iron = Paint(new(0.05f, 0.05f, 0.055f), 0.45f, 0.7f);
-        (string Name, Vector3 Half, CrowdLook Look)[] tools = [("prop_haft", new(w.HaftThick / 2, w.HaftLong / 2, w.HaftThick / 2), wood), ("prop_tool_blade", new(w.BladeWide / 2, w.BladeLong / 2, w.BladeThick / 2), iron)];
-        first = kinds.Count; foreach (var (name, half, look) in tools) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
-        (_haft, _toolBlade) = (first, first + 1); _kit = new int[w.Kit.Length];
-        for (var p = 0; p < w.Kit.Length; p++) { var piece = w.Kit[p]; var name = $"kit_{p}_{piece.Name}"; _kit[p] = kinds.Count; kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, piece.Size / 2, Paint(piece.Colour, piece.Rough, piece.Metal)), Say)); }
-        // Build 4 (item 5): the launcher's tube, STAND-IN boxes: a dark tube, a fatter warhead at the front, an orange band at the back so front and back read.
-        (string Name, Vector3 Half, CrowdLook Look)[] tube = [("prop_tube", new(0.045f, TubeLong / 2, 0.045f), Paint(new(0.07f, 0.075f, 0.065f), 0.6f, 0.3f)), ("prop_warhead", new(0.065f, 0.11f, 0.065f), Paint(new(0.11f, 0.12f, 0.09f), 0.6f, 0.2f)),
-            ("prop_band", new(0.05f, 0.04f, 0.05f), Paint(new(0.8f, 0.3f, 0.04f), 0.5f, 0.1f))];
-        first = kinds.Count; foreach (var (name, half, look) in tube) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
-        (_tube, _warhead, _band) = (first, first + 1, first + 2);
+        int Held(string name)
+        {
+            if (!File.Exists(Path.Combine(AssetFolder.Find(), "models", name + ".glb"))) { Say($"MISSING FILE {name}.glb: not drawn"); return -1; }
+            try { var made = CrowdKind.Load(new KindInfo(name, Side.Nobody, false, 0.5f, 0.5f, ["plain"], []), Say); kinds.Add(made); return kinds.Count - 1; }
+            catch (Exception e) when (e is AssetException or IOException or InvalidOperationException) { Say($"BROKEN FILE {name}: not drawn ({e.Message})"); return -1; }
+        }
+        (_glasses, _bar, _bottle) = (Held("held_binoculars"), Held("held_rank_bar"), Held("held_bottle"));
+        _work = WorkLooks.Load(Path.Combine(AssetFolder.Find(), "anim", "work.json"), Say); var w = _work; _tool = Held(w.ToolModel); _kit = new int[w.Kit.Length];
+        var kitOf = new Dictionary<string, int>(); for (var p = 0; p < w.Kit.Length; p++) _kit[p] = kitOf.TryGetValue(w.Kit[p].Model, out var had) ? had : kitOf[w.Kit[p].Model] = Held(w.Kit[p].Model);
+        _tube = Held("held_tube");
+        var lasers = new Dictionary<string, int>(); int Laser(string kind) => lasers.TryGetValue(kind, out var l) ? l : lasers[kind] = Held("held_laser_" + kind);
+        Array.Fill(_laserOf, -1); foreach (var r in (ReadOnlySpan<byte>)[0, 2, 4, RoleLauncher, RoleCrew, RoleEngineer, RoleDriver]) _laserOf[r] = Laser("rifle");
+        _laserOf[RoleSergeant] = Laser("pistol"); _laserOf[RoleGunner] = Laser("gun"); _laserOf[RoleShortgun] = Laser("shortgun"); _laserOf[RoleMarksman] = Laser("marksman"); _officerLaser = Laser("pistol");
+        // v0.1.2 (humans W5): each kind of soldier in his own body (the rules make them all riflemen): loaded as kinds of their own, with their own first person.
+        Array.Fill(_roleKind, -1); _rifleKind = Array.FindIndex(_infos, k => k.Name == "soldier_rifle" && !k.IsPlace) is var ri and >= 0 ? _kindOf[ri] : -1; var extraMen = new List<(int Kind, string Name)>();
+        int Man(string name)
+        {
+            try { var made = CrowdKind.Load(new KindInfo(name, Side.Humans, false, 0.4f, 1.85f, ["standard"], []), Say); kinds.Add(made); extraMen.Add((kinds.Count - 1, name)); return kinds.Count - 1; }
+            catch (Exception e) when (e is AssetException or IOException or InvalidOperationException) { Say($"BROKEN FILE {name}: drawn as a rifleman ({e.Message})"); return -1; }
+        }
+        if (_rifleKind >= 0) { foreach (var (role, name) in RoleKinds) _roleKind[role] = Man(name); _officerKind = Man("soldier_officer"); _flameKind = _roleKind[RoleFlamer]; }
         // Build 5 (item 20): the Sower's rods (a dark rocket each, an orange-tipped nose would be the model's) and its two legs, STAND-IN boxes.
         (string Name, Vector3 Half, CrowdLook Look)[] sower = [("prop_rod", new(1.0f, 0.065f, 0.065f), Paint(new(0.09f, 0.095f, 0.08f), 0.6f, 0.3f)), ("prop_leg", new(0.11f, 0.55f, 0.11f), Paint(new(0.2f, 0.2f, 0.21f), 0.5f, 0.6f))];
-        first = kinds.Count; foreach (var (name, half, look) in sower) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
+        var first = kinds.Count; foreach (var (name, half, look) in sower) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
         (_rod, _leg) = (first, first + 1);
         // v0.1.2 (economy W1, B1 2.8): what a labourer carries, one model a good (tools/blender/war/build_goods.py: goods_<good>.glb), drawn on him by the good he holds.
         // In a war the rules' items are the goods (Cargo.Item is the Good); a good with no model keeps the coloured heap.
@@ -183,16 +199,17 @@ public sealed unsafe partial class CrowdPart : ILivePart
         // (the same body.json, the same clips in the same order). Without them his own crowd body stands in: its arms and rifle alone in the held view, the rest with its head hidden.
         int[] View(string ending)
         {
-            var of = new int[kinds.Count]; Array.Fill(of, -1);
-            for (var k = 0; k < _infos.Length; k++)
+            var of = new int[kinds.Count]; Array.Fill(of, -1); var men = Enumerable.Range(0, _infos.Length).Where(k => _kindOf[k] >= 0).Select(k => (Kind: _kindOf[k], Info: _infos[k])).Concat(extraMen.Select(m => (m.Kind, Info: new KindInfo(m.Name, Side.Humans, false, 0.4f, 1.85f, ["standard"], [])))).ToList();
+            foreach (var (k, info) in men)
             {
-                if (_kindOf[k] < 0 || !kinds[_kindOf[k]].Human || !File.Exists(Path.Combine(AssetFolder.Find(), "models", _infos[k].Name + ending + ".glb"))) continue;
-                try { var made = CrowdKind.Load(_infos[k] with { Name = _infos[k].Name + ending }, Say); if (made.Clips.Length == kinds[_kindOf[k]].Clips.Length) { of[_kindOf[k]] = kinds.Count; kinds.Add(made); } else Say($"BROKEN FILE {_infos[k].Name}{ending}: its clips are not its man's, so his own body stands in"); }
-                catch (Exception e) when (e is AssetException or IOException or InvalidOperationException) { Say($"BROKEN FILE {_infos[k].Name}{ending}: his own body stands in ({e.Message})"); }
+                if (!kinds[k].Human || !File.Exists(Path.Combine(AssetFolder.Find(), "models", info.Name + ending + ".glb"))) continue;
+                try { var made = CrowdKind.Load(info with { Name = info.Name + ending }, Say); if (made.Clips.Length == kinds[k].Clips.Length) { of[k] = kinds.Count; kinds.Add(made); } else Say($"BROKEN FILE {info.Name}{ending}: its clips are not its man's"); }
+                catch (Exception e) when (e is AssetException or IOException or InvalidOperationException) { Say($"BROKEN FILE {info.Name}{ending}: not drawn ({e.Message})"); }
             }
             return of;
         }
         var fpOf = View(".fp"); var legsOf = View(".legs");
+        foreach (var (k, name) in extraMen) if (legsOf[k] < 0 && CrowdKind.SameBody.TryGetValue(name, out var body) && body == "soldier_rifle" && _rifleKind >= 0) legsOf[k] = legsOf[_rifleKind]; // riflemen with another weapon: the rifleman's legs
         _kinds = [.. kinds]; _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
         _digClip = new int[_kinds.Length]; _thrownClip = new int[_kinds.Length][]; _plates = new int[_kinds.Length];
         for (var k = 0; k < _kinds.Length; k++) for (var p = 0; p < Math.Min(16, _kinds[k].PartNames.Length); p++) if (_kinds[k].PartNames[p].StartsWith("plate", StringComparison.Ordinal)) _plates[k] |= 1 << p;
@@ -412,6 +429,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var info = _infos[b.Kind]; var k = _kindOf[b.Kind]; if (k < 0) { s.Kind = ushort.MaxValue; return; }
         if (b.Kind == _sowerOf && b.Look == 1 && _sower >= 0) { k = _sower; s.Rods = b.Rockets; s.Legs0 = s.Fresh ? b.Legs / 255f : s.Legs1; s.Legs1 = b.Legs / 255f; } // Build 5: a Sower (its rack rides it)
         k = ByHealth(k, in b); // Build 5 (W 7.3): its damaged model when hurt, its wreck when dead (CrowdVehicles.cs)
+        if (k == _rifleKind && k >= 0) k = b.Officer && _officerKind >= 0 ? _officerKind : b.Role < _roleKind.Length && _roleKind[b.Role] >= 0 ? _roleKind[b.Role] : k; // v0.1.2 (humans W5): his own body
+        if (!s.Fresh && s.Kind != ushort.MaxValue && s.Kind != k && _kinds[s.Kind].Clips.Length != _kinds[k].Clips.Length) { s.Clip = s.OldClip = 0; s.Mix0 = s.Mix1 = 0; s.BetweenLeft = 0; s.BetweenNext = 0; s.ThrownClip = 255; } // a new body: his clips start again
         var kind = _kinds[k]; var fresh = s.Fresh; s.Fresh = false; s.Kind = (ushort)k; s.Health = b.Health; s.Look = (byte)Math.Min(b.Look, kind.Looks.Length - 1); s.Load = b.Load; s.High = Math.Abs(b.Lift) > 1; var dead = b.Act == Act.Dead; var human = info.Side == Side.Humans;
         if (fresh)
         {
@@ -419,7 +438,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         }
         // Item 9 (looks only): an idle soldier is never a statue. He takes a pose from the mix for where he stands and looks off his post, changing every
         // few seconds, never with a squad mate on the same tick; the officer sweeps with binoculars. Gun crews, workers and drivers keep their own clips.
-        var pose = -1; s.Level = b.Level; s.Role = b.Role; s.Glasses = false; s.Team = b.Role == RoleEngineer && b.Slot != 5; // a squad's own engineer stands in place 5; a team of Engineers is places 0..3
+        var pose = -1; s.Level = b.Level; s.Role = b.Role; s.Charge = b.Charge; s.Glasses = false; s.Team = b.Role == RoleEngineer && b.Slot != 5; // a squad's own engineer stands in place 5; a team of Engineers is places 0..3
         // Build 5 (item 2): out of cover (Where 0) a man shows the ONE pose the rules gave him (BodyView.Pose) until his next order: standing, kneeling or prone, idle or aiming.
         // The picture decides no pose for him: no idle pose mix and no random duck. In cover (a trench, a bank, a bunker) and at buildings the mix stays as it was.
         var kept = human && b.Where == 0 && b.Within < 0 && !b.Asleep && kind.Poses is not null && b.Role is not (RoleCrew or RoleHand or RoleDriver) && b.Act is Act.Idle or Act.Aim or Act.Fire or Act.Reload or Act.TakeCover;
@@ -745,7 +764,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private (bool, int, uint, ushort) Driven(int id)
     {
         var i = Find(id); if (i < 0) return (false, -1, 0, 0); ref var s = ref _slots[i]; if (s.Kind == ushort.MaxValue || s.Seen == 0 || s.Act == Act.Dead) return (false, -1, 0, 0); var kind = _kinds[s.Kind];
-        return (true, s.Kind, (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), (ushort)(s.Lost | s.Stowed));
+        var held = s.Kind == _roleKind[RoleLauncher] && !s.TubeUp && _rifleKind >= 0 ? _rifleKind : s.Kind; // v0.1.2 (humans W5): the launcher holds his rifle until he shoulders the tube
+        return (true, held, (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), (ushort)(s.Lost | s.Stowed));
     }
 
     /// <summary>Build 5 (fp W1; the owner: arms AND legs): the driven man's own body as the eye sees it. Turned with the look, and set so his head is held.eyeForward behind and
@@ -799,11 +819,12 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if ((s.Kind == _sower || s.Kind == _sowerDamaged && _sowerDamaged >= 0) && s.Act != Act.Dead) SowerParts(in s, in body); // Build 5: the Sower's rods and legs
         s.Shown = _pass.Place(i, legs && _legsOf[s.Kind] >= 0 ? _legsOf[s.Kind] : s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && !(kind.Human && CarryGood(in s, kind, in body)) && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body); // v0.1.2 (economy W1): goods by their own models
         if (s.Shown && kind.Human && s.MoveWas != 0) Marks(in s, kind, in body); // v0.1.2 (kills W3): resin round his boots, paste over his chest (CrowdKills.cs)
+        if (s.Shown && kind.Human && !legs) Weapon(in s, kind, in body); // v0.1.2 (humans W5): the laser in his hands, dead or alive (the held view has the driven man's)
         if (s.Shown && kind.Human && s.Act != Act.Dead)
         {
             // The shovel is the whole read of a digger, so it is drawn much further than the other props (work.json shovel.far).
             var far = Vector3.DistanceSquared(at, _eye); var near = far < PropsNear * PropsNear;
-            if (s.Act == Act.Dig && far < _work.ToolFar * _work.ToolFar || s.TubeUp && far < TubeFar * TubeFar || near && (s.Glasses || s.Level > 0 || s.Team || s.Role is RoleFlamer or RoleMarksman or RoleShortgun or RoleLauncher)) Props(in s, in body, near, legs);
+            if (s.Act == Act.Dig && far < _work.ToolFar * _work.ToolFar || s.TubeUp && far < TubeFar * TubeFar || near && (s.Glasses || s.Level > 0 || s.Team || s.Role is RoleFlamer or RoleLauncher)) Props(in s, in body, near, legs);
         }
         s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
     }
@@ -888,62 +909,64 @@ public sealed unsafe partial class CrowdPart : ILivePart
         };
     }
 
-    /// <summary>STAND-INS on a man (item 9, plan K): binoculars at the head, 0-3 white bars on the orange (left) shoulder for his level, and his kit: the flamer's
-    /// orange bottle on the back, the marksman's tan sleeve on the rifle, the short gun's fat box. Points are in the bind pose (+X forward, -Z left).</summary>
+    /// <summary>What a man carries (item 9, plan K; v0.1.2 humans W5: real models): binoculars at the head, 0-3 bars on the orange (left) shoulder for his level, the folding tool and the
+    /// Engineers' kit, the launcher's tube, the flamer's bottle when he is not drawn in the flamer's own body. Points are in the bind pose (+X forward, -Z left).</summary>
     private void Props(in Slot s, in CrowdPass.Body on, bool near, bool driven = false)
     {
         var k = s.Kind; var kind = _kinds[k];
-        // Build 5 (item 12): the folding entrenching tool out of his pack, along the Rifle joint, which the dig clip keys as the tool (its Y runs from his grip to the blade); the rifle is
-        // stowed meanwhile. Everybody who digs uses it: Engineers, workers, riflemen.
-        if (s.Act == Act.Dig && _jGun[k] >= 0)
+        // Build 5 (item 12): the folding entrenching tool out of his pack, opened, along the Rifle joint, which the dig clip keys as the tool (its Y runs from his grip to the blade); the
+        // rifle is stowed meanwhile. Everybody who digs uses it: Engineers, workers, riflemen.
+        if (s.Act == Act.Dig && _jGun[k] >= 0 && _tool >= 0)
         {
-            var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind); var w = _work; const float Grip = -0.08f;
-            Prop(_haft, kind, j, Vector3.Transform(new Vector3(0, Grip + w.HaftLong / 2, 0.018f), bind), along, in on, s);
-            Prop(_toolBlade, kind, j, Vector3.Transform(new Vector3(0, Grip + w.HaftLong + w.BladeLong / 2 - 0.02f, 0.018f), bind), along, in on, s);
+            var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind); const float Grip = -0.08f;
+            Prop(_tool, kind, j, Vector3.Transform(new Vector3(0, Grip, 0.018f), bind), along, in on, s);
         }
         // Build 5 (item 12, V 5h): the Engineers' kit strapped to the pack, never above the shoulders; the folding tool is in his hands while he digs. Never hidden, his own in first person too.
         if (s.Team && near) for (var p = 0; p < _kit.Length; p++)
         {
-            var piece = _work.Kit[p]; var j = _kitJoint[k][p]; if (j < 0 || s.Act == Act.Dig && piece.Name.StartsWith("tool", StringComparison.Ordinal)) continue;
+            var piece = _work.Kit[p]; var j = _kitJoint[k][p]; if (j < 0 || _kit[p] < 0 || s.Act == Act.Dig && piece.Name.StartsWith("tool", StringComparison.Ordinal)) continue;
             Prop(_kit[p], kind, j, piece.At, piece.Turn, in on, s);
         }
         // Build 4 (item 5): the launcher's tube. Fired from the shoulder: along the aim where the rifle was, lifted onto the shoulder and set back so its end is behind him
         // (the back-blast's way), kicked back a little as the rocket leaves. Otherwise slung across his back, warhead up over the left shoulder.
-        if (s.Role == RoleLauncher && s.Act != Act.Dig)
+        if (s.Role == RoleLauncher && s.Act != Act.Dig && _tube >= 0)
         {
             if (s.TubeUp && _jGun[k] >= 0)
             {
                 var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind); var kick = Math.Clamp(1 - (float)(_c.Time - s.RocketAt) / Kick, 0, 1) * 0.08f;
-                Vector3 On(float y) => Vector3.Transform(new Vector3(0, y - TubeBack - kick, 0.018f), bind) + new Vector3(0, TubeLift, 0);
-                Prop(_tube, kind, j, On(0), along, in on, s); Prop(_warhead, kind, j, On(TubeLong / 2 + 0.1f), along, in on, s); Prop(_band, kind, j, On(-TubeLong / 2 + 0.05f), along, in on, s);
+                Prop(_tube, kind, j, Vector3.Transform(new Vector3(0, -TubeBack - kick, 0.018f), bind) + new Vector3(0, TubeLift, 0), along, in on, s);
             }
             else if (near && _jBack[k] >= 0)
             {
-                var tilt = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -0.6f); Vector3 Slung(float y) => new Vector3(-0.2f, 1.2f, 0) + Vector3.Transform(new Vector3(0, y, 0), tilt);
-                Prop(_tube, kind, _jBack[k], Slung(0), tilt, in on, s); Prop(_warhead, kind, _jBack[k], Slung(TubeLong / 2 + 0.1f), tilt, in on, s); Prop(_band, kind, _jBack[k], Slung(-TubeLong / 2 + 0.05f), tilt, in on, s);
+                var tilt = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -0.6f); Prop(_tube, kind, _jBack[k], new Vector3(-0.2f, 1.2f, 0), tilt, in on, s);
             }
         }
         if (!near) return;
         // The driven man's head is the eye and his arms are the held view's: no binoculars or bars floating where they would be. His bottle on the back is gear: it stays.
-        if (s.Glasses && _jHead[k] >= 0 && !driven) Prop(_glasses, kind, _jHead[k], new Vector3(0.17f, 1.6f, 0), Quaternion.Identity, in on, s);
-        if (_jArm[k] >= 0 && !driven) for (var i = 0; i < Math.Min(3, (int)s.Level); i++) Prop(_bar, kind, _jArm[k], new Vector3(0.085f, 1.48f - i * 0.035f, -0.2f), Quaternion.Identity, in on, s);
-        if (s.Role == RoleFlamer && _jBack[k] >= 0) Prop(_bottle, kind, _jBack[k], new Vector3(-0.2f, 1.18f, 0), Quaternion.Identity, in on, s);
-        else if (s.Role is RoleMarksman or RoleShortgun && _jGun[k] >= 0 && !driven)
-        {
-            // Along the rifle: its barrel runs up the Rifle joint's own Y (the muzzle is at 0.66 m).
-            var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind);
-            Prop(s.Role == RoleMarksman ? _sleeve : _stub, kind, j, Vector3.Transform(new Vector3(0, s.Role == RoleMarksman ? 0.4f : 0.2f, 0.018f), bind), along, in on, s);
-        }
+        if (s.Glasses && _jHead[k] >= 0 && !driven && _glasses >= 0) Prop(_glasses, kind, _jHead[k], new Vector3(0.17f, 1.6f, 0), Quaternion.Identity, in on, s);
+        if (_jArm[k] >= 0 && !driven && _bar >= 0) for (var i = 0; i < Math.Min(3, (int)s.Level); i++) Prop(_bar, kind, _jArm[k], new Vector3(0.085f, 1.48f - i * 0.035f, -0.2f), Quaternion.Identity, in on, s);
+        if (s.Role == RoleFlamer && k != _flameKind && _jBack[k] >= 0 && _bottle >= 0) Prop(_bottle, kind, _jBack[k], new Vector3(-0.2f, 1.18f, 0), Quaternion.Identity, in on, s);
     }
 
-    private void Prop(int prop, CrowdKind kind, int joint, Vector3 point, Quaternion local, in CrowdPass.Body on, in Slot s)
+    /// <summary>v0.1.2 (humans W5, B16 4.2): his laser on the Rifle joint, in that joint's own frame (the .weapon.json's: bore +Y, top +Z), so the grips and muzzle the moves were made for
+    /// hold. Not while the rifle is put away or lost. Its window and the sleeve's holes glow (crowd.frag, the paint.glow material): dimly with what is left in the cartridge, bright
+    /// while he fires.</summary>
+    private void Weapon(in Slot s, CrowdKind kind, in CrowdPass.Body on)
+    {
+        var k = s.Kind; var j = _jGun[k]; if (j < 0 || kind.RifleBit is < 0 or >= 16 || ((s.Lost | s.Stowed) & 1 << kind.RifleBit) != 0) return;
+        var laser = k == _officerKind ? _officerLaser : s.Role < _laserOf.Length ? _laserOf[s.Role] : -1; if (laser < 0 || k == _flameKind) return;
+        var glow = s.Act == Act.Dead ? 0 : s.Act == Act.Fire ? 1f : 0.12f + 0.25f * s.Charge / 255f;
+        Prop(laser, kind, j, kind.JointAt[j], Quaternion.CreateFromRotationMatrix(kind.Bind[j]), in on, s, glow);
+    }
+
+    private void Prop(int prop, CrowdKind kind, int joint, Vector3 point, Quaternion local, in CrowdPass.Body on, in Slot s, float glow = 0)
     {
         var l = Interlocked.Increment(ref _loadCount) - 1; if (l >= _loads.Length) return; var size = s.Size;
         _loads[l] = new CrowdPass.Body
         {
             Place = new Vector4(PropAt(kind, joint, point, on.Place, on.Turn, on.Pose.X, size), size), Turn = Quaternion.Normalize(on.Turn * kind.TurnOf(on.Pose.X, joint) * local),
             OldPlace = new Vector4(PropAt(kind, joint, point, on.OldPlace, on.OldTurn, on.OldPose.X, size), s.Own), OldTurn = Quaternion.Normalize(on.OldTurn * kind.TurnOf(on.OldPose.X, joint) * local),
-            Look = (uint)_kinds[prop].FirstLook,
+            Look = (uint)_kinds[prop].FirstLook, Glow = (uint)Math.Clamp(glow * 255, 0, 255),
         };
         _loadKind[l] = prop;
     }

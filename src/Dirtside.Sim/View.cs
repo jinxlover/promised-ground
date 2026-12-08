@@ -100,6 +100,8 @@ public struct BodyView
     public byte Move; public int Killer;
     /// <summary>drive W3: a vehicle's front-wheel angle, or the difference of its tracks (radians or -1..1); and how much it slips (0..1).</summary>
     public float Steer, Slip;
+    /// <summary>humans W5: he is his squad's officer (drawn in the officer's own body); and how full his weapon's cartridge is (0..255 of its magazine; the laser's window dims with it).</summary>
+    public bool Officer; public byte Charge;
 }
 
 /// <summary>A building, chamber, belt piece, track piece, trench piece, pile: things that stand still.</summary>

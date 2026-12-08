@@ -75,8 +75,12 @@ def body_of(name):
     files (soldier_rifle.fp, soldier_rifle.legs) wear his textures too, as the game finds them (CrowdKind.ViewOf)."""
     for end in (".gore", ".fp", ".legs"):
         if name.endswith(end):
-            return name[:-len(end)]
-    return name
+            name = name[:-len(end)]; break
+    return SAME_BODY.get(name, name)
+
+
+# v0.1.2 humans: kinds of soldier drawn in the rifleman's body (CrowdKind.SameBody), with their own first-person files
+SAME_BODY = {"soldier_marksman": "soldier_rifle", "soldier_shortgun": "soldier_rifle", "soldier_launcher": "soldier_rifle"}
 
 
 def check_body(name, js, binary, folder=None):
@@ -220,9 +224,12 @@ def power_of_two(n):
 
 def check_own_set(name, set_name, textures=TEXTURES):
     """Problems with one own set's maps, and the map size ((0, 0) if unknown)."""
-    if not OWN_SET.match(set_name):
+    owner = body_of(name)
+    if "@" in set_name:  # v0.1.2 humans: own.<set>@<model> wears another model's set (MeshPass.OwnSetFolder)
+        set_name, owner = set_name.split("@", 1)
+    if not OWN_SET.match(set_name) or not OWN_SET.match(owner):
         return [f"own set name {set_name!r} must be lower case letters, digits and _"], (0, 0)
-    folder = os.path.join(textures, "models", body_of(name), set_name)
+    folder = os.path.join(textures, "models", owner, set_name)
     problems, sizes = [], []
     for kind in OWN_MAPS:
         path = os.path.join(folder, kind + ".png")

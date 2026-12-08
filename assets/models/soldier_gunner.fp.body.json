@@ -1,0 +1,243 @@
+{
+ "height": 1.85,
+ "radius": 0.4,
+ "acts": {
+  "Idle": {
+   "clip": "idle"
+  },
+  "Walk": {
+   "clip": "walk",
+   "speed": 1.165
+  },
+  "Run": {
+   "clip": "run",
+   "speed": 3.28
+  },
+  "Crawl": {
+   "clip": "prone_crawl",
+   "speed": 0.13
+  },
+  "TakeCover": {
+   "clip": "cover"
+  },
+  "Aim": {
+   "clip": "aim"
+  },
+  "Fire": {
+   "clip": "burst"
+  },
+  "Reload": {
+   "clip": "reload"
+  },
+  "Throw": {
+   "clip": "throw"
+  },
+  "Strike": {
+   "clip": "strike"
+  },
+  "Work": {
+   "clip": "work"
+  },
+  "Lift": {
+   "clip": "lift"
+  },
+  "SetDown": {
+   "clip": "set_down"
+  },
+  "Carry": {
+   "clip": "carry",
+   "speed": 0.839
+  },
+  "CrateLift": {
+   "clip": "crate_lift"
+  },
+  "CrateCarry": {
+   "clip": "crate_carry",
+   "speed": 0.839
+  },
+  "CrateLower": {
+   "clip": "crate_lower"
+  },
+  "Drag": {
+   "clip": "drag"
+  },
+  "Board": {
+   "clip": "board_climb"
+  },
+  "Stack": {
+   "clip": "stack_door"
+  },
+  "EnterRoom": {
+   "clip": "enter_room"
+  },
+  "WindowAim": {
+   "clip": "window_aim"
+  },
+  "Ramp": {
+   "clip": "ramp",
+   "speed": 1.939
+  },
+  "Emerge": {
+   "clip": "emerge"
+  },
+  "Flinch": {
+   "clip": "flinch"
+  },
+  "Flinch2": {
+   "clip": "flinch_b"
+  },
+  "Wounded": {
+   "clip": "prone"
+  },
+  "Dead": {
+   "clip": "die",
+   "hold": true,
+   "others": [
+    "die_face",
+    "die_side",
+    "die_knees"
+   ]
+  },
+  "Dig": {
+   "clip": "dig"
+  },
+  "Ride": {
+   "clip": "ride"
+  }
+ },
+ "parts": [
+  {
+   "name": "rifle",
+   "joints": [
+    "Rifle"
+   ]
+  },
+  {
+   "name": "arm_l",
+   "joints": [
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "LeftHandThumb1",
+    "LeftHandIndex1",
+    "LeftHandIndex2",
+    "LeftArmTwist",
+    "LeftForeArmTwist",
+    "LeftHandThumb2",
+    "LeftHandMiddle1",
+    "LeftHandMiddle2"
+   ]
+  },
+  {
+   "name": "arm_r",
+   "joints": [
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "RightHandThumb1",
+    "RightHandIndex1",
+    "RightHandIndex2",
+    "RightArmTwist",
+    "RightForeArmTwist",
+    "RightHandThumb2",
+    "RightHandMiddle1",
+    "RightHandMiddle2"
+   ]
+  },
+  {
+   "name": "leg_l",
+   "joints": [
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase"
+   ]
+  },
+  {
+   "name": "leg_r",
+   "joints": [
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ]
+  },
+  {
+   "name": "head",
+   "joints": [
+    "Head"
+   ]
+  },
+  {
+   "name": "halves",
+   "joints": [
+    "Hips"
+   ]
+  }
+ ],
+ "sockets": {
+  "muzzle": "Rifle",
+  "load": "Spine2",
+  "head": "Head"
+ },
+ "muzzle": [
+  0.0,
+  0.81,
+  0.018
+ ],
+ "looks": {
+  "standard": {}
+ },
+ "glow": [
+  0,
+  0,
+  0
+ ],
+ "paint": {
+  "zones": "soldier",
+  "bare": [
+   0.07,
+   0.06,
+   0.05
+  ],
+  "rim": [
+   0.42,
+   0.38,
+   0.31
+  ],
+  "number": [
+   0.085,
+   1.335,
+   0.105,
+   0.085
+  ]
+ },
+ "_": "soldier_gunner's arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from soldier_gunner. It plays soldier_gunner's clips and wears its textures (CrowdKind.ViewOf); keep it the same as soldier_gunner.body.json.",
+ "extras": [
+  "kneel_aim",
+  "prone_aim",
+  "slide",
+  "crouch_walk",
+  "crouch_idle",
+  "kneel_fire",
+  "kneel_reload",
+  "prone_fire",
+  "prone_reload",
+  "carry_idle",
+  "carry_idle_sack",
+  "crate_carry_idle",
+  "board_wait",
+  "ride_aim",
+  "ride_fire",
+  "stand_to_kneel",
+  "kneel_to_stand",
+  "kneel_to_prone",
+  "prone_to_kneel",
+  "thrown_back",
+  "thrown_forward",
+  "thrown_left",
+  "thrown_right",
+  "thrown_spin",
+  "thrown_skid"
+ ]
+}

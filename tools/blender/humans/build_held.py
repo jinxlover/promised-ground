@@ -33,6 +33,7 @@ G.COLOURS.update({"web": ((0.30, 0.27, 0.19), 0.95, 0.0), "glass": ((0.05, 0.07,
                   "hose": ((0.05, 0.05, 0.05), 0.8, 0.0), "tube": ((0.07, 0.075, 0.065), 0.6, 0.35), "warhead": ((0.11, 0.12, 0.09), 0.6, 0.3), "haft": ((0.42, 0.32, 0.20), 0.8, 0.0),
                   "blade": ((0.05, 0.05, 0.055), 0.45, 0.7), "canvas": ((0.62, 0.55, 0.40), 0.95, 0.0), "grip": ((0.03, 0.03, 0.03), 0.7, 0.0)})
 LASERS = ["rifle", "gun", "marksman", "shortgun", "pistol"]
+BOLT = {k: tuple(json.load(open(os.path.join(ROOT, "data", "battle", "planet.json"), encoding="utf-8"))["look"]["bolts"]["byWeapon"][k]) for k in LASERS}  # look.bolts.byWeapon
 # triangles kept of each laser for the crowd (they are seen from tens of metres; the held view has its own full ones)
 CROWD_TRIS = {"rifle": 560, "gun": 640, "marksman": 600, "shortgun": 520, "pistol": 380}
 
@@ -112,14 +113,22 @@ def laser(kind, out):
     ob = bpy.context.view_layer.objects.active; ob.parent = None
     for slot in ob.material_slots:
         old = slot.material; set_ = old.name.split(".", 1)[1] if "." in old.name else old.name; folder = os.path.join(ROOT, "assets", "textures", "models", f"weapon_laser_{kind}", set_)
-        rgb = tuple(((c + .055) / 1.055) ** 2.4 for c in mean_colour(os.path.join(folder, "Diffuse.png"))); arm = mean_colour(os.path.join(folder, "arm.png")); metal = arm[2] > .4
+        rgb = tuple(((c + .055) / 1.055) ** 2.4 for c in mean_colour(os.path.join(folder, "Diffuse.png")))
+        if set_ == "glow": rgb = tuple(c * .3 for c in BOLT[kind])  # the window and holes unlit, in the bolt's colour (the crowd lights them: paint.glow, CrowdPart Weapon)
+        arm = mean_colour(os.path.join(folder, "arm.png")); metal = arm[2] > .4
         new = bpy.data.materials.new(("paint." + "glow_" + kind) if set_ == "glow" else (("metal." if metal else "paint.") + set_)); new.use_nodes = True; b = new.node_tree.nodes["Principled BSDF"]
         b.inputs["Base Color"].default_value = (*rgb, 1); b.inputs["Roughness"].default_value = arm[1]; b.inputs["Metallic"].default_value = arm[2]; slot.material = new
-    mod = ob.modifiers.new("cut", "DECIMATE"); mod.ratio = min(1.0, CROWD_TRIS[kind] / max(1, sum(len(p.vertices) - 2 for p in ob.data.polygons))); bpy.ops.object.modifier_apply(modifier=mod.name)
-    for p in ob.data.polygons: p.use_smooth = False
-    name = f"held_laser_{kind}"; ob.name = name; path = os.path.join(out, name + ".glb"); bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True)
+    total = max(1, sum(len(p.vertices) - 2 for p in ob.data.polygons)); lods = []
+    for level, want in enumerate((CROWD_TRIS[kind], CROWD_TRIS[kind] // 5, 24)):  # the crowd picks a level by size on screen (CrowdKind levels LOD0..2)
+        o = ob.copy(); o.data = ob.data.copy(); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.objects.active = o
+        mod = o.modifiers.new("cut", "DECIMATE"); mod.ratio = min(1.0, want / total); bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.ops.object.modifier_apply(modifier=mod.name)
+        for p in o.data.polygons: p.use_smooth = False
+        o.name = f"LOD{level}"; lods.append(o)
+    bpy.data.objects.remove(ob)
+    name = f"held_laser_{kind}"; path = os.path.join(out, name + ".glb"); bpy.ops.object.select_all(action="DESELECT")
+    for o in lods: o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_materials="EXPORT", export_texcoords=False)
-    tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    tris = [sum(len(p.vertices) - 2 for p in o.data.polygons) for o in lods]
     json.dump({"_": "Written by tools/blender/humans/build_held.py from weapon_laser_" + kind + ".glb: the crowd's laser, in the Rifle joint's frame (bore +Y, top +Z). CrowdPart draws it on the Rifle joint.",
                "height": 0.3, "radius": 0.6, "acts": {}, "looks": {}, "glow": [0, 0, 0]}, open(os.path.join(out, name + ".body.json"), "w", encoding="utf-8"), indent=1)
     print("held:", path, tris, "triangles", flush=True)

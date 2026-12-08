@@ -211,5 +211,32 @@
    0.105,
    0.085
   ]
- }
+ },
+ "extras": [
+  "kneel_aim",
+  "prone_aim",
+  "slide",
+  "crouch_walk",
+  "crouch_idle",
+  "kneel_fire",
+  "kneel_reload",
+  "prone_fire",
+  "prone_reload",
+  "carry_idle",
+  "carry_idle_sack",
+  "crate_carry_idle",
+  "board_wait",
+  "ride_aim",
+  "ride_fire",
+  "stand_to_kneel",
+  "kneel_to_stand",
+  "kneel_to_prone",
+  "prone_to_kneel",
+  "thrown_back",
+  "thrown_forward",
+  "thrown_left",
+  "thrown_right",
+  "thrown_spin",
+  "thrown_skid"
+ ]
 }

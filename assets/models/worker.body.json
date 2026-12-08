@@ -178,5 +178,17 @@
    0.6,
    0.55
   ]
- }
+ },
+ "extras": [
+  "kneel_aim",
+  "prone_aim",
+  "carry_idle",
+  "carry_idle_sack",
+  "thrown_back",
+  "thrown_forward",
+  "thrown_left",
+  "thrown_right",
+  "thrown_spin",
+  "thrown_skid"
+ ]
 }

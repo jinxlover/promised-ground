@@ -457,8 +457,14 @@ def write_acts(speeds):
         for kind in kinds:
             p = os.path.join(MODELS, f"{kind}.body.json"); body = json.load(open(p)); body["acts"] = body_acts(who, kind, speeds.get(who, {}))
             json.dump(body, open(p, "w"), indent=1); open(p, "a").write("\n")
-            for view in ((".fp", ".legs") if kind == "soldier_rifle" else ()):   # first person: his arms and legs play his clips, so the same acts
-                pv = os.path.join(MODELS, f"{kind}{view}.body.json"); bv = json.load(open(pv)); bv["acts"] = body["acts"]; json.dump(bv, open(pv, "w"), indent=1); open(pv, "a").write("\n")
+            # first person (his arms and legs play his clips, so the same acts), and v0.1.2 humans W5: kinds that play his clips (CrowdKind.SameBody, SameClips)
+            for other in [f"{kind}.fp", f"{kind}.legs"] + [f"{k}{v}" for k, of in SAME_CLIPS.items() if of == kind for v in ("", ".fp", ".legs")]:
+                pv = os.path.join(MODELS, f"{other}.body.json")
+                if not os.path.exists(pv): continue
+                bv = json.load(open(pv)); bv["acts"] = body["acts"]; json.dump(bv, open(pv, "w"), indent=1); open(pv, "a").write("\n")
+
+
+SAME_CLIPS = {"soldier_officer": "soldier_sergeant", "soldier_marksman": "soldier_rifle", "soldier_shortgun": "soldier_rifle", "soldier_launcher": "soldier_rifle"}  # CrowdKind.ClipsOf
 
 
 def main():

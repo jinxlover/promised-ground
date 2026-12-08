@@ -8,6 +8,7 @@ strip   the old baked guns come off the soldiers' bodies (every triangle wholly 
 stumps  a raw cap closes the body where each part comes off (arms, legs, head, the waist): drawn only when that part is lost. Cap vertices hang on the body side of the cut and carry
         u = -1 (raw flesh: crowd.frag) and v = the part's bit + 0.5 (CrowdLod.Pack numbers them 16 + bit: crowd_common.glsl crowdLost shows them only when the part is lost).
         Levels 0 and 1 (the far level is too small to see a hole). Run again: the old caps go first.
+extras  every man's body file lists the extra clips he has (CrowdKind fails on a listed one that is missing)
 gore    <kind>.gore.glb: one piece for each of arm_l, arm_r, leg_l, leg_r, head and halves (the hips and both legs), cut from the body's best level with sleeve, trouser and
         collar as they are, the cut closed with raw flesh (u = -1: gore_piece_own.frag). In the body's bind space, facing +X; they wear the body's own textures.
 Register rows: GAME_BIBLE 8.24.
@@ -156,12 +157,32 @@ def gore(kinds):
         G.write_static(os.path.join(MODELS, kind + ".gore.glb"), pieces, [{"name": "own.body"}], "Dirtside build_gore.py")
 
 
+# CrowdKind IdleTable.ExtraClips and ThrownClips.Names, in that order; OWN_ONLY: never the shared file (IdleTable.OwnOnly)
+BETWEEN = ["stand_to_kneel", "kneel_to_stand", "kneel_to_prone", "prone_to_kneel"]
+EXTRA = ["kneel_aim", "prone_aim", "slide", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle",
+         "board_wait", "ride_aim", "ride_fire", *BETWEEN, "thrown_back", "thrown_forward", "thrown_left", "thrown_right", "thrown_spin", "thrown_skid"]
+OWN_ONLY = {"crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", *BETWEEN}
+CLIPS_OF = {"soldier_officer": "soldier_sergeant", "soldier_marksman": "soldier_rifle", "soldier_shortgun": "soldier_rifle", "soldier_launcher": "soldier_rifle"}
+
+
+def extras(kinds):
+    """Every man's body file (and its first-person copies) lists his extra clips: the ones there are files for (CrowdKind loads each listed one or fails)."""
+    anim = os.path.join(ROOT, "assets", "anim"); every = kinds + [k for k in CLIPS_OF if k not in kinds]
+    for kind in every:
+        owner = CLIPS_OF.get(kind, kind); have = [n for n in EXTRA if os.path.exists(os.path.join(anim, f"{owner}_{n}.wlanim")) or n not in OWN_ONLY and os.path.exists(os.path.join(anim, n + ".wlanim"))]
+        for end in ("", ".fp", ".legs"):
+            p = os.path.join(MODELS, kind + end + ".body.json")
+            if not os.path.exists(p): continue
+            d = json.load(open(p, encoding="utf-8")); d["extras"] = have; json.dump(d, open(p, "w", encoding="utf-8"), indent=1); print("extras:", os.path.basename(p), len(have))
+
+
 def main():
     a = sys.argv[1:]; what = a[0] if a and not a[0].startswith("--") else "all"; kinds = a[a.index("--kinds") + 1].split(",") if "--kinds" in a else KINDS
     if what in ("all", "parts"): parts(kinds)
     if what in ("all", "strip"): strip(kinds)
     if what in ("all", "stumps"): stumps(kinds)
     if what in ("all", "gore"): gore(kinds)
+    if what in ("all", "extras"): extras(kinds)
 
 
 if __name__ == "__main__":
