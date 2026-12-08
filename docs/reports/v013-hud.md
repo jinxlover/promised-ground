@@ -22,3 +22,17 @@ Branch `track/v013-hud`, worktree `E:/Dirtside-data/wt/v013-hud`, cut from `v013
 **Questions for the owner**
 - #1: with the build list open, Home now also closes the list (the ship is chosen, as Home always does). Say if the list should stay open instead.
 - #16: I chose "make each plainly what it is": the bar is what you can spend; a building's label says what it holds; "Enough coal" has no number. The mine still stands down by all coal held anywhere, as before.
+
+## Review
+Each item checked against the playtest evidence and the owner's notes. All eight hold up:
+- #1: Home reaches `Ship()` with the list open, and in a war `PlayApp` never falls through to the battle's look. Test battles keep it.
+- #4: both top-bar panels count as strips (24 high). They never scroll, and the wheel goes on to the camera, which ignores whether the mouse is over a panel. A stale scroll can't stay, because a panel that doesn't overflow is reset to 0 each frame.
+- #16: the bar's number is the stores' Ready. That is what `CanPay` spends, apart from ammo in crates, and no price uses ammo.
+- #21: every lock goes through `NeedsResearch` or reads "Research". Nowhere else shows `Locked` raw.
+- #23: no card by the pointer now. The card of what is in hand sits above the build panel.
+- #26 and #40: the hint sits under the minimap frame, which is clear of the squad strip because the strip is centred.
+- #28: line breaks are measured with the same widths the row is drawn with.
+- #45: one page of twelve, so every tile on the page has its letter.
+
+Fixed in review: HOW TO PLAY said the Tab page line twice. The research tree's colour key said "needs research first" and now says "Needs Research", as #21 asks. Two code comments still said the card follows the pointer. These were text only, so no checks were run; the build is clean.
+Left alone: `cards.follow` and `followPicture` in data/interface.json are now unused. They are harmless, and `Ui.CardSpot` still has its v0.1.2 test.

@@ -18,7 +18,7 @@ namespace Dirtside.Play;
 /// v0.1.2 (C0): belts, inserters, yards, poles and power are gone, and with them the power view and the yards' grid.
 /// v0.1.2 (ui-build W4; B5, board q20/q21/q50, B13 gaps 44, 47, 48; the owner's newest building aim): press and hold the LEFT button where the building goes, drag to turn its front
 /// freely, it is placed when the button comes up (a quick click places it facing as last turned; lines still drag as lines; Shift keeps one in hand; a right click puts it back).
-/// The card of what is in hand follows the pointer. Ctrl+C and a drag copies our buildings, Ctrl+V takes the copy again (<see cref="CopyTool"/>), Ctrl+Z takes back the last placing
+/// The card of what is in hand stays on the build panel; by the ghost only its name and price (v0.1.3, playtest #23). Ctrl+C and a drag copies our buildings, Ctrl+V takes the copy again (<see cref="CopyTool"/>), Ctrl+Z takes back the last placing
 /// or Deconstruct box (<see cref="UndoRing"/>), R over one of our outlines not yet begun turns it, Same building (Backspace) over one of ours takes that kind in hand, an Ore Mine in
 /// hand lights every found field's edge. Letters go by position; past twelve, Tab flips to the next page of twelve, so every building has a key. The better kind of a building
 /// (war.json "improves") put over one of ours is built there in its place (Improve). Saved layouts: the copy in hand kept under a name (<see cref="LayoutStore"/>).
@@ -401,7 +401,7 @@ public sealed class WarBar : IPlayPart
     {
         var ink = can ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f };
         if (ui is not Ui u) { if (_sayAll != "") ui.Word(map, lift, _sayAll, ink, 15); if (_say2 != "") ui.Word(map, lift, _say2, ink, 14); if (_say3 != "") ui.Word(map, lift, _say3, Waits, 14); return; }
-        if (_say1 == "" && _say2 == "" && _say3 == "") return; // v0.1.2 (ui-build W4): only what changes as the mouse moves; the card by the pointer has the rest
+        if (_say1 == "" && _say2 == "" && _say3 == "") return; // v0.1.2 (ui-build W4): only what changes as the mouse moves; the card on the build panel has the rest
         if (u.Project is not { } project || !project(map, lift, out var at) || at.X < -50 || at.Y < -20 || at.X > ui.Size.X + 50 || at.Y > ui.Size.Y + 50) return;
         Span<LabelLine> lines = [default, default, default]; var n = 0;
         if (_say1 != "") lines[n++] = new LabelLine(_say1, ink, 15, _sayCost, _saySeconds, _have.Have); if (_say2 != "") lines[n++] = new LabelLine(_say2, _say2.StartsWith("Waiting for", StringComparison.Ordinal) ? Waits : ink, 14); if (_say3 != "") lines[n++] = new LabelLine(_say3, Waits, 14);

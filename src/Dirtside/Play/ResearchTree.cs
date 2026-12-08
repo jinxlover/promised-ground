@@ -217,7 +217,7 @@ public sealed class ResearchTree
         if (_chosen < 0 || _chosen >= _techs.Length)
         {
             ui.Text("Click a card for details", Ui.Dim, 14);
-            ui.Text(Palette.Name == "usual" ? "Green: known. Amber: ready. Red: needs research first." : "Blue: known. Yellow: ready. Orange: needs research first.", Ui.Dim, 13); // v0.1.2 (app review): the words follow the colour set
+            ui.Text(Palette.Name == "usual" ? "Green: known. Amber: ready. Red: Needs Research." : "Blue: known. Yellow: ready. Orange: Needs Research.", Ui.Dim, 13); // v0.1.2 (app review): the words follow the colour set
             ui.Text("Drag: move. Wheel: zoom.", Ui.Dim, 13);
             ui.Text("Find: type a name. Enter: next. Esc: clear.", Ui.Dim, 13);
         }
