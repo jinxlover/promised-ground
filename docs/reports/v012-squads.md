@@ -57,3 +57,11 @@ None needed by this track.
 ## Questions for the owner
 - Squad cap: read as men in one squad, a merged squad counting as one. Ctrl+number on more than 60 men now makes two merged squads.
 - A man who gives up holds there until given a new order. He doesn't try again by himself (no looping). Men on errands rest and try again.
+
+## Review (wave 4 review)
+Found and fixed:
+- **A long march gave up for good far from its place.** The try count never went back to zero, so a man who met five separate crowds on a long walk held as Stuck in the open. Now real headway since the last stall (`squads.stallClear`, 10 m, with a settings line) starts his tries again. It can't loop: the best distance so far only falls.
+- **The man the player drives could be frozen.** Move's own stall (round the crowd, then a 12 s rest) also caught the steered man walking into a wall. The steered man is now left out.
+- **Smoothed long ways could cut through wire near the far end.** The open-line test allowed any square no costlier than where he stood plus a little, but costs fall along the way, so a wire square near the end of a 10-square look (diagonal) passed. The limit now falls with the way.
+Checked and fine: the 60 cap (joins, J, splits, musters), LineUp facing and widths, no per-tick allocation, save of the tries, settings lines (the old 'Most squads of ours' label was wrong, `squads.most` was never a squad count).
+Checks run once after the fixes: V012SquadTests (3) and V012ContractsTests pass.

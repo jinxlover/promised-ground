@@ -182,7 +182,8 @@ internal sealed partial class WayMaps : ILoaded
         {
             int c = down[k]; float px = (c % Wide + 0.5f - In / 2) * Cell + tx * Tile - _half, pz = (c / Wide + 0.5f - In / 2) * Cell + tz * Tile - _half; var ok = true;
             float dx = px - x, dz = pz - z; var n = (int)(MathF.Sqrt(dx * dx + dz * dz) / (Cell * 0.5f)) + 1;
-            for (var i = 1; i < n && ok; i++) { int qx = (int)((x + dx * i / n + _half) / Cell) - tx * In + In / 2, qz = (int)((z + dz * i / n + _half) / Cell) - tz * In + In / 2; if ((uint)qx >= Wide || (uint)qz >= Wide || d[qz * Wide + qx] > top) ok = false; }
+            // review: the limit falls with the way (as far down the line as the way has fallen, plus a little), so wire or a bog near the far end isn't let through on the start's cost
+            for (var i = 1; i < n && ok; i++) { int qx = (int)((x + dx * i / n + _half) / Cell) - tx * In + In / 2, qz = (int)((z + dz * i / n + _half) / Cell) - tz * In + In / 2; if ((uint)qx >= Wide || (uint)qz >= Wide || d[qz * Wide + qx] > top - (long)(d[at] - d[c]) * i / n) ok = false; }
             if (ok && _g.Clear(x, z, px, pz)) return c;
         }
         return down[0];

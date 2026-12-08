@@ -12,7 +12,7 @@ public sealed partial class BattleSim
     private void Move(int i, ref Body b, float wx, float wz, bool face)
     {
         if (_w is not null && b.Role == Role.Driver && IsVehicle(i)) { DriveMove(i, ref b, wx, wz); return; } // v0.1.2 (drive W3): vehicles move only through the drive model
-        if (Resting(i)) { wx = wz = 0; } // v0.1.2 (squads W4): a body that gave up on a way stands until its rest is over
+        if (Resting(i) && !Steered(i)) { wx = wz = 0; } // v0.1.2 (squads W4): a body that gave up on a way stands until its rest is over
         var k = _d.Kinds[b.Kind]; float want = MathF.Sqrt(wx * wx + wz * wz), px = 0, pz = 0, side = 0, slow = 1; var half = _g.Half; var reach = k.Radius + 1.7f;
         float ux = want > 0.01f ? wx / want : 0, uz = want > 0.01f ? wz / want : 0; int x0 = HashAxis(b.X - reach, half), x1 = HashAxis(b.X + reach, half), z0 = HashAxis(b.Z - reach, half), z1 = HashAxis(b.Z + reach, half); var over = b.Over > 0; if (over) b.Over -= Dt;
         if (!over) for (var cz = z0; cz <= z1; cz++)
@@ -33,7 +33,7 @@ public sealed partial class BattleSim
         if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Stuck(nx, nz) && !_g.Stuck(b.X, b.Z)) { if (!_g.Stuck(nx, b.Z)) nz = b.Z; else if (!_g.Stuck(b.X, nz)) nx = b.X; else { nx = b.X; nz = b.Z; } }
         b.X = Math.Clamp(nx, -edge, edge); b.Z = Math.Clamp(nz, -edge, edge); if (face && b.VX * b.VX + b.VZ * b.VZ > 0.09f) { b.Yaw = Turn(b.Yaw, MathF.Atan2(b.VX, b.VZ), k.Turn * Dt); if (b.Side == Side.Bugs) b.AimYaw = b.Yaw; }
         // Nobody stays stuck: too little way for a while, and he goes round on the freer side (v0.1.2, squads W4: no longer a coin; walkers to a place are watched by GoTo, the rest here).
-        if (want > 0.6f) { b.SinceMoved += Dt; b.Held += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; } else if (b.SinceMoved > _d.Squads.StallAfter) { b.SinceMoved = 0.6f; if (!Watched(i)) HeldUp(i, ref b, ux, uz); } } else { b.SinceMoved = b.Held = 0; b.LastX = b.X; b.LastZ = b.Z; }
+        if (want > 0.6f) { b.SinceMoved += Dt; b.Held += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; } else if (b.SinceMoved > _d.Squads.StallAfter) { b.SinceMoved = 0.6f; if (!Watched(i) && !Steered(i)) HeldUp(i, ref b, ux, uz); /* review: never the man the player drives */ } } else { b.SinceMoved = b.Held = 0; b.LastX = b.X; b.LastZ = b.Z; }
     }
 
     /// <summary>Build 5: the share of speed liquid up to the hips takes. Men by the cell's mix of blood (liquid.wadeBlood) and bug juice (wadeJuice); vehicles times liquid.vehicleWade; bugs one number.</summary>
@@ -116,7 +116,7 @@ public sealed partial class BattleSim
 
     /// <summary>One body's way to its place: the place (GX, GZ), the least way left so far (Best) and the tick it was last bettered (Since), the tick GoTo last looked (Last), the tries,
     /// how near counts as there in its crowd (Near), and Flags: <see cref="GaveUp"/>, <see cref="NearStall"/>.</summary>
-    private struct Trek { public int Since, Last, Rest; public float GX, GZ, Best, Near; public byte Tries, Flags; }
+    private struct Trek { public int Since, Last, Rest; public float GX, GZ, Best, Near, TriedAt; public byte Tries, Flags; }
     private const byte GaveUp = 1, NearStall = 2;
     /// <summary>Each body's <see cref="Trek"/>, by its place in the list. Saved: it remembers how often he has tried.</summary>
     private Trek[] _walk = [];
@@ -157,10 +157,10 @@ public sealed partial class BattleSim
         if (_tick - w.Last > 12) { w.Since = Math.Max(w.Since, _tick); w.Best = left; } // stopped a while (to shoot, to climb): the clock starts again from here
         w.Last = _tick;
         if ((w.Flags & NearStall) != 0 && d < w.Near) return true; // close enough: GoTo says he is there
-        if (left < w.Best - 0.5f) { w.Best = left; w.Since = Math.Max(w.Since, _tick); return false; }
+        if (left < w.Best - 0.5f) { w.Best = left; w.Since = Math.Max(w.Since, _tick); if (w.Tries > 0 && left < w.TriedAt - s.StallClear) w.Tries = 0; return false; } // real headway since the last stall (review): a long march through several crowds starts its tries again (Best only falls, so this can't loop)
         if (_tick < w.Since || (_tick - w.Since) * Dt < s.StallAfter) return false;
         // Held up. Close to his place in a crowd: that is as good as there.
-        w.Best = left; w.Near = s.CloseEnough + s.CloseCrowd * Math.Clamp(CrowdOf(b) / (float)Math.Max(1, s.Most), 0, 1); Count(i, b, false);
+        w.Best = left; w.TriedAt = left; w.Near = s.CloseEnough + s.CloseCrowd * Math.Clamp(CrowdOf(b) / (float)Math.Max(1, s.Most), 0, 1); Count(i, b, false);
         // Only a man walking to his post in the squad stops short of it: a man on an errand (a load, a crate, a building) must really get there, so he only stands a while.
         var post = AtPost(i, b, x, z); if (post && d < w.Near) { w.Flags |= NearStall; return true; }
         // Further off: a new way round what stands, and round the crowd on its freer side, further each try. After the last try he stays where he is.

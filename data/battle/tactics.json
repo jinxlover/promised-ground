@@ -12,7 +12,7 @@
     "mound": 1.0, "moundRadius": 2.6, "moundPause": 9, "moundsEach": 1, "gunFade": 0.004, "costFade": 0.0025,
     "carryQuiet": 12, "shock": 4.0, "noReturn": 45
   },
-  "squads": { "most": 60, "postGap": 1.8, "lineGap": 6, "closeEnough": 3, "closeCrowd": 3, "stallAfter": 2.5, "stallTries": 4, "stallTurn": 1.0, "stallRest": 12, "lookAhead": 10, "trenchCost": 6,
+  "squads": { "most": 60, "postGap": 1.8, "lineGap": 6, "closeEnough": 3, "closeCrowd": 3, "stallAfter": 2.5, "stallTries": 4, "stallTurn": 1.0, "stallRest": 12, "lookAhead": 10, "trenchCost": 6, "stallClear": 10,
     "size": 11, "frontShare": 0.6, "outposts": 3, "reserveShare": 0.22, "howitzers": 6, "mortars": 4, "crew": 4,
     "spacing": 3.0, "outpostAhead": 68, "outpostLeave": 62, "outpostCrowd": 9,
     "fireFrom": 85, "holdFire": 1.0, "reportDelay": 3.0, "hear": 60,
