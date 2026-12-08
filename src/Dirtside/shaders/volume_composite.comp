@@ -119,7 +119,10 @@ void main()
     }
     imageStore(volumeDepthOut, px, vec4(vd, 0.0));
 
-    vec4 fresh = exact ? weigh(imageLoad(marchColour, min(own, size - 1))) : spread;
+    // This frame's estimate: the rays round here spread by depth (smooth), with the pixel's own ray, when it has one, worth half. Holding a
+    // pixel's single ray for frames (as first tried) froze the march's grain into 2x2 blocks; TAA averages these estimates over frames instead.
+    vec4 own_ = weigh(imageLoad(marchColour, min(own, size - 1)));
+    vec4 fresh = exact && !broken(own_) ? mix(spread, own_, divisor <= 1 ? 1.0 : 0.5) : spread;
     if (broken(fresh))
         fresh = vec4(0.0, 0.0, 0.0, 1.0);
     vec4 result = fresh;
@@ -146,9 +149,8 @@ void main()
             if (same && !broken(h))
             {
                 h = clamp(h, boxLo, boxHi);
-                // A new ray here: a share of it (the history already holds the last few). None: the history, nudged toward the spread
-                // estimate so it never goes stale.
-                result = mix(h, fresh, exact ? (divisor <= 1 ? 0.35 : 0.3) : 0.06);
+                // Half of the new estimate each frame: a light memory that steadies the smoke without holding its grain.
+                result = mix(h, fresh, 0.5);
             }
         }
     }
