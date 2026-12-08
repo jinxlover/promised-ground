@@ -6,7 +6,10 @@ This copy keeps cascaded shadows and SSAO exactly as they are. The RT copy merge
 ## State
 - [x] Code (commit ef29d26): `Live\ShowcaseRun.cs`, `ShowcaseShots.cs`, `FpsStamp.cs`, `ShowcaseGovernor.cs`, `OffscreenTarget.ReadRgba8(Span)`, Program.cs dispatch
 - [x] `tests\Dirtside.Tests\ShowcaseTests.cs`: 20 pass (with CliTests 62 pass). Broken on purpose once: the panel made to write one pixel outside its box, the test named the pixel; restored. Two tests also failed honestly on first run and found a real fault (the cues were made before the film's length was known, so no shells fell during the film).
-- [ ] Stills run (`--showcase --stills`), every still looked at
+- [x] The cut-off worker's uncommitted fixes after stills round 1 committed as 41de2e0 (fewer scripted shells, no endless ammo / guns-now, a flame-bug cue with bugs that can't die for 8 s, re-making the picture in a fresh hidden process).
+- [x] v0.1.4 merged (affcc71, `main-dirtside` 0fc5691): no conflicts. Release build clean (only old warnings). ShowcaseTests + CliTests + V014CrashTests: 64 pass (Dirtside.Tests), V014CrashTests 2 pass (Dirtside.Sim.Tests).
+- [x] Stills round 1 (earlier worker, 11:08, before the fixes above): kept in `out\showcase\plain\stillsound1\`. 26 fps mean, card 35 ms at scale 0.64 and 1500 bugs (governor took every step). Seen by me: tall red/purple/dark vertical bars rising from the battle in wide, barrage and pull-out (a drawing fault, not smoke); smoke fills the lens in 'along the trench' and 'one bug'; 'flame bugs' looks into a dark wall; barrage hidden in fire. Panel readable top right on all.
+- [ ] Stills round 2: with a probe (wide and pull-out drawn again once without each solid pass) to find the pass that draws the bars.
 - [ ] One `--showcase --bench`, table below
 - Not done here on purpose: the final film (a later step films both copies).
 
@@ -24,4 +27,4 @@ This copy keeps cascaded shadows and SSAO exactly as they are. The RT copy merge
 - `GovernorStep(Name, Live, Card, Down, Up)`: `Live` true = may change between frames of the film.
 
 ## Next
-Stills run is going; then look at each still, fix in one batch, then one bench.
+Stills round 2 (card run), look at each still and the probe pictures, fix in one batch, round 3 if needed (max 3 rounds in all), then one bench.
