@@ -392,7 +392,7 @@ public sealed partial class PlayApp : IKeysHost
     {
         if (input.Ctrl && input.Take("F12")) _wantReport = true; if (input.Take("F11")) SetFullScreen(!Settings.FullScreen);
         if (input.Take("Escape")) { if (!_menu.Open) _menu.Show(); else if (_menu.Shown != PlayMenu.Page.None) _menu.Shown = PlayMenu.Page.None; else if (!_menu.Front) Continue(); }
-        if (_menu.Open) return; if (input.Take("Pause") || c.Direct != DirectView.None && input.Take("P")) Pause(c); if (input.Take("Space")) Pause(c); if (input.Take("Equal") || input.Take("KpAdd")) Faster(c, 1); if (input.Take("Minus") || input.Take("KpSubtract")) Faster(c, -1); if (input.Take("Home")) GoHome();
+        if (_menu.Open) return; if (input.Take("Pause") || c.Direct != DirectView.None && input.Take("P")) Pause(c); if (input.Take("Space")) Pause(c); if (input.Take("Equal") || input.Take("KpAdd")) Faster(c, 1); if (input.Take("Minus") || input.Take("KpSubtract")) Faster(c, -1); if (_sim is not { AtWar: true } && input.Take("Home")) GoHome(); // v0.1.3 (playtest #1): in a war Home is the Headquarters key only (CommandsCamera.cs), never the battle's look at the fighting
     }
     /// <summary>v0.1.1 (A3 note 22): the tutorial asked for 1x: above 1x the speed, and the speed a pause comes back to, become 1x.</summary>
     private void SlowDown(PlayContext c) { if (!c.SlowDown) return; c.SlowDown = false; if (c.Speed > 1) c.Speed = 1; if (_was > 1) _was = 1; }

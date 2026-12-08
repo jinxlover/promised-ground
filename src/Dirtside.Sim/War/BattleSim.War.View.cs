@@ -10,7 +10,9 @@ public sealed partial class BattleSim : IWar
     public bool AtWar => _w is not null;
     public string NameOf(Good good) => (uint)good < (uint)GoodNames.Length ? GoodNames[(int)good] : "";
     private bool Unlocked(string? needs) => string.IsNullOrEmpty(needs) || _w!.Known.Contains(needs);
-    private string LockOf(string? needs) => Unlocked(needs) ? "" : _d.Makes.FirstOrDefault(m => m.Name == needs)?.Shown is { } shown ? (shown.StartsWith("Research: ", StringComparison.Ordinal) ? shown[10..] : shown) : needs!; // Build 5: the research's own name; the words say "Needs research: ..."
+    /// <summary>v0.1.3 (playtest #21, the owner): every lock is research, and every one reads just "Needs Research"; the research's own name is in the tree.</summary>
+    internal const string NeedsResearch = "Needs Research";
+    private string LockOf(string? needs) => Unlocked(needs) ? "" : "Research";
     /// <summary>Several prerequisites (a research row's "needs" list): all must be known. The lock names the first that isn't.</summary>
     private bool Unlocked(string[]? needs) { if (needs is null) return true; foreach (var n in needs) if (!Unlocked(n)) return false; return true; }
     private string LockOf(string[]? needs) { if (needs is null) return ""; foreach (var n in needs) if (!Unlocked(n)) return LockOf(n); return ""; }

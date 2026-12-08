@@ -160,7 +160,7 @@ public sealed class WarBar : IPlayPart
 
     private void Pick(PlayContext c, in BuildingInfo k)
     {
-        if (k.Locked != "") { Say($"Needs {k.Locked}"); return; } _takeUp = false; c.Planning = k.Number; EndLine(); EndAim(); c.Deeds.Did("pick " + k.Name);
+        if (k.Locked != "") { Say("Needs Research"); return; } _takeUp = false; c.Planning = k.Number; EndLine(); EndAim(); c.Deeds.Did("pick " + k.Name);
     }
     private void Drop(PlayContext c) { c.Planning = -1; EndLine(); EndAim(); Places.GhostHand.Clear(); _over = -1; }
     private void EndAim() { _leftAt = null; _aimAt = null; _aiming = false; }

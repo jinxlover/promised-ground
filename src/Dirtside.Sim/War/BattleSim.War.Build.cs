@@ -115,7 +115,7 @@ public sealed partial class BattleSim
     {
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What]; var line = Lined(d);
         var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why, int by = -1) => new(false, why, -1, d.Seconds, pay, Blocker: by); // Build 5 (join W3): by = the building in the way, outlined by ghosts
-        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No("Needs " + LockOf(d.Needs));
+        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No(NeedsResearch);
         if (!line && NeedsInfluence(d) && !InInfluence(o.X, o.Z)) return new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true); // Build 5 (C6): after the lock and the poles, before grid and ground; lines skip it
         if (!Room()) return No("No more buildings fit");
         if (line)
@@ -532,7 +532,7 @@ public sealed partial class BattleSim
 
     private string WhyNot(int make)
     {
-        var m = _d.Makes[make]; var w = _w!; if (m.Made == Made.Research && w.Known.Contains(m.Name)) return "Known"; if (!Unlocked(m.Needs)) return "Needs " + LockOf(m.Needs);
+        var m = _d.Makes[make]; var w = _w!; if (m.Made == Made.Research && w.Known.Contains(m.Name)) return "Known"; if (!Unlocked(m.Needs)) return NeedsResearch;
         if (m.Made == Made.Transport && TrucksFull(out var full)) return full; /* the 80 vehicle places */ if (m.Made is Made.Squad or Made.Engineers or Made.ClearingSquad) { var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return _mostSquads ??= $"Most squads: {Infantry} of {Infantry}"; }
         if (m.Made == Made.Labourers && HandsAlive() >= WorkerSlots) return MostWorkers;
         if (m.Pop > 0 && !PopRoom(m.Pop)) return NeedsHomes; // v0.1.2 (economy W1): population is a cap (BattleSim.War.Crews.cs)
