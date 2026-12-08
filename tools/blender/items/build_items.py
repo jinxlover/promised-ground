@@ -4,11 +4,8 @@
 
 Writes <out>/<name>.place (default out: assets/places), three levels each (near, middle, far), as every place (tools/blender/humans/kit.py). Our own shapes; register rows:
 GAME_BIBLE "Soldiers' kit". Space: metres, X right, Y up, Z out of the front; the origin on the ground under the middle. What each is (items.json names):
-  item_cartridges_rifle     a laser cartridge for the rifle: a ribbed dark cell the size of a fist, a glowing band at its contact end (the bolts' colour comes from the weapon)
-  item_cartridges_gun       the machine gun's: a drum cell, wide and round, a carry loop, a glowing ring
-  item_cartridges_marksman  the marksman's: a long slim cell with a guarded contact
-  item_cartridges_short     the short gun's: a squat block with three contacts side by side
-  item_cartridges_pistol    the pistol's: a small flat cell
+  item_cartridges_*         the laser cartridge of GAME_BIBLE 8.20 (one press makes them all): the fat square magazine with the pressed cross, its lit window down the side,
+                            its contacts at one end; the machine gun's larger, the marksman's longer, the short gun's squat, the pistol's small
   item_fuel_tank            the flamer's refill: a dented steel bottle with a valve cage and a carry strap
   item_rocket               one launcher rocket: an iron tube, fins at the back, an orange nose
   item_grenade              a grenade: a ribbed iron body, a spoon lever and pull ring, an orange band
@@ -31,7 +28,7 @@ def n(k, near, mid=None, far=None):
     return (near, mid or max(6, near // 2), far or max(4, near // 3))[k.d]
 
 
-def ribs(k, y0, y1, r, layer, count, axis_x=False):
+def ribs(k, y0, y1, r, layer, count, axis_x=False):  # noqa: E302
     """Raised rings along a cell (not on the far level)."""
     if k.d == 2: return
     for i in range(count):
@@ -40,31 +37,20 @@ def ribs(k, y0, y1, r, layer, count, axis_x=False):
         else: k.cyl((0, y - .004, 0), (0, y + .004, 0), r + .004, layer, n(k, 12))
 
 
-def cartridge_rifle(k):
-    """Lying on its side along X: a ribbed dark cell, the glowing band at the contact end."""
-    r = .028; k.cyl((-.06, r, 0), (.05, r, 0), r, "plate", n(k, 12)); k.cyl((.05, r, 0), (.065, r, 0), r * .8, "glow", n(k, 12)); k.cyl((.065, r, 0), (.072, r, 0), r * .45, "brass", n(k, 8))
-    ribs(k, -.05, .04, r, "iron", 3, True)
-
-
-def cartridge_gun(k):
-    """The machine gun's drum cell standing on its flat face, a carry loop over the top, a glowing ring round its middle."""
-    k.cyl((0, 0, 0), (0, .09, 0), .075, "plate", n(k, 16)); k.cyl((0, .04, 0), (0, .05, 0), .078, "glow", n(k, 16)); k.cyl((0, .09, 0), (0, .1, 0), .03, "brass", n(k, 8))
+def pack(k, w=.075, h=.034, d=.11, window="glow"):
+    """The laser cartridge as GAME_BIBLE 8.20 has it: the fat square magazine with the pressed cross, lying on its side, a narrow window down its side glowing the bolt's colour
+    (the colour comes from the weapon in the picture; here the window is lit), its contacts at the top end."""
+    k.box((0, h / 2, 0), (w, h, d), "plate", .004); k.box((w / 2 + .001, h / 2, 0), (.002, h * .3, d * .8), window)          # the window down its side
     if k.d < 2:
-        for i in range(5): a = math.pi * i / 4; k.box((math.cos(a) * .05, .118 + math.sin(a) * .02, 0), (.014, .01, .012), "iron")
-    ribs(k, .01, .085, .075, "iron", 2)
+        k.box((0, h + .001, 0), (w * .8, .002, .008), "iron"); k.box((0, h + .001, 0), (.008, .002, d * .8), "iron")        # the pressed cross
+    k.box((0, h / 2, d / 2 + .004), (w * .6, h * .5, .008), "brass")                                                       # the contacts
 
 
-def cartridge_marksman(k):
-    r = .018; k.cyl((-.09, r, 0), (.07, r, 0), r, "plate", n(k, 10)); k.cyl((.07, r, 0), (.08, r, 0), r * .85, "glow", n(k, 10)); k.box((.088, r, 0), (.012, r * 1.6, r * 1.6), "iron"); ribs(k, -.08, .06, r, "iron", 4, True)
-
-
-def cartridge_short(k):
-    k.box((0, .025, 0), (.07, .05, .1), "plate", .004); k.box((0, .052, 0), (.06, .006, .09), "glow")
-    for z in (-.03, 0, .03): k.cyl((.036, .025, z), (.044, .025, z), .008, "brass", n(k, 8))
-
-
-def cartridge_pistol(k):
-    k.box((0, .012, 0), (.05, .024, .03), "plate", .003); k.box((.027, .012, 0), (.006, .016, .022), "glow")
+def cartridge_rifle(k): pack(k)
+def cartridge_gun(k): pack(k, .1, .05, .15)
+def cartridge_marksman(k): pack(k, .07, .03, .13)
+def cartridge_short(k): pack(k, .085, .04, .09)
+def cartridge_pistol(k): pack(k, .045, .022, .07)
 
 
 def fuel_tank(k):
