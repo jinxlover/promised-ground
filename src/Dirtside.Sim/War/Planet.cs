@@ -45,9 +45,21 @@ internal sealed class Planet
             var s = dice.Chance(0.5f) ? 1 : -1; Add(Good.Iron, home.X + way * 60, home.Y + s * dice.Range(120, 160), 16, d.Start.PatchNear); Add(Good.Coal, home.X + way * 70, home.Y - s * dice.Range(130, 170), 14, d.Start.PatchNear); Add(Good.Copper, home.X + way * dice.Range(230, 300), home.Y + s * dice.Range(260, 380), 14, d.Start.PatchNear);
         }
         for (var k = 0; k < 6; k++) { var g = (k % 3) switch { 0 => Good.Iron, 1 => Good.Copper, _ => Good.Coal }; Add(g, dice.Range(-0.16f, 0.16f) * apart, ((k + 0.5f) / 6 - 0.5f) * 2 * (half - 180) + dice.Range(-60, 60), 24, d.Start.PatchFar); }
+        var rich = ore.Count; // v0.1.4 (note 5): the small fields near the ship come after the rich ones, so the colonies' fields (6.. rich) are as they were
+        // Behind the ship (away from the Hive, clear of the landing, which stands towards it), on the flattest of the spots tried, so its mine can stand.
+        var nd = new Dice(seed ^ 0x4EA2C0FFEEUL); foreach (var o in d.Planet.Ores) if (o.Used && o.Near > 0 && o.Good != Good.None)
+        {
+            var best = ship; var bs = float.MaxValue;
+            for (var t = 0; t < 32; t++)
+            {
+                var r = nd.Range(o.NearFrom, MathF.Max(o.NearFrom, o.NearTo)); var a = nd.Range(-1.1f, 1.1f); var at = ship + r * new Vector2(MathF.Cos(a), MathF.Sin(a)); var free = true; foreach (var q in ore) free &= Vector2.Distance(new(q.X, q.Z), at) >= q.Radius + 12 + 25; if (!free) continue;
+                float lo = 1e9f, hi = -1e9f; for (var k = 0; k < 7; k++) { var e = k == 6 ? at : at + 12 * new Vector2(MathF.Cos(k * 1.0472f), MathF.Sin(k * 1.0472f)); var h = earth.Base(e.X, e.Y); lo = MathF.Min(lo, h); hi = MathF.Max(hi, h); } if (hi - lo < bs) { bs = hi - lo; best = at; }
+            }
+            if (bs < float.MaxValue) Add(o.Good, best.X, best.Y, 12, o.Near); // no free spot tried: no field (never one under the ship); the kit then leaves its mine out
+        }
         foreach (var p in ore) { earth.Wear(p.X, p.Z, p.Radius, 0.8f); for (var i = 0; i < 5; i++) earth.Wear(p.X + dice.Range(-1, 1) * p.Radius, p.Z + dice.Range(-1, 1) * p.Radius, p.Radius * 0.4f, 0.6f); }
         // v0.1.1 (A6.2): colonies on the proving ground only when a test asks: on the rich fields between and beside the two, one each, the furthest from both first.
-        var colonies = new List<int>(); if (w.Colonies > 0) foreach (var k in Enumerable.Range(6, Math.Max(0, ore.Count - 6)).OrderByDescending(k => MathF.Min(Vector2.Distance(new(ore[k].X, ore[k].Z), ship), Vector2.Distance(new(ore[k].X, ore[k].Z), hive)))) if (colonies.Count < w.Colonies) colonies.Add(k);
+        var colonies = new List<int>(); if (w.Colonies > 0) foreach (var k in Enumerable.Range(6, Math.Max(0, rich - 6)).OrderByDescending(k => MathF.Min(Vector2.Distance(new(ore[k].X, ore[k].Z), ship), Vector2.Distance(new(ore[k].X, ore[k].Z), hive)))) if (colonies.Count < w.Colonies) colonies.Add(k);
         return new BattleField { HalfSize = half, Surface = (x, z) => earth.Roofed(x, z), SectorHalf = 120, Items = Goods, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = earth.TrenchDepth, Planet = new Planet { ShipX = ship.X, ShipZ = ship.Y, HiveX = hive.X, HiveZ = hive.Y, Patches = ore.ToArray(), Colonies = [.. colonies] } };
     }
 }

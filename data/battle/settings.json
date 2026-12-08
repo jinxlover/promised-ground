@@ -436,6 +436,7 @@
       "ores.*.chance": {"name": "{Many}: chance of a field in each square of 2 km", "means": "Of this ore. The New Game page has one slider for all of them.", "range": [0, 1.5], "unit": "%", "acts": "new"},
       "ores.*.amount": {"name": "{Many} in a wild field", "means": "Near a start, before luck and distance.", "range": [1000, 500000], "acts": "new"},
       "ores.*.pool": {"name": "{Many} beside each headquarters", "means": "At the start.", "range": [0, 1000000], "acts": "new"},
+      "ores.*.near": {"name": "{Many} in a small field near the ship", "means": "For the starter kit's mine. 0: none.", "range": [0, 200000], "acts": "new"},
       "ores.*.first": {"name": "{Many} in the first hills", "means": "One more field, one or two kilometres from each start. 0: none.", "range": [0, 500000], "acts": "new"},
       "ores.*.clear": {"name": "No wild {one} nearer than (m)", "means": "To either start.", "range": [0, 20000], "acts": "new"},
       "ores.*.within": {"name": "More {one} within (m)", "means": "Planets without it are thrown away.", "range": [2500, 40000], "acts": "new"}
@@ -2062,7 +2063,7 @@
     "weapons.*.calibre", "bodies.kinds.*.radius", "bodies.kinds.*.height", "bodies.kinds.*.mass", "bodies.kinds.*.sight",
     "bodies.kinds.soldier_*.front", "bodies.kinds.soldier_*.bySide", "bodies.kinds.soldier_*.rear", "bodies.kinds.soldier_*.top",
     "bodies.kinds.truck.*", "bodies.kinds.worker.*", "war.buildings.*.halfWide", "war.buildings.*.halfDeep", "war.buildings.*.height", "war.builders.busy",
-    "planet.planet.sizes.*.*", "planet.planet.ores.*.poolFrom", "planet.planet.ores.*.poolTo", "planet.planet.fields.*", "planet.planet.fair.*", "planet.planet.land.*", "planet.look.day.keys.*.*"],
+    "planet.planet.sizes.*.*", "planet.planet.ores.*.poolFrom", "planet.planet.ores.*.poolTo", "planet.planet.ores.*.nearFrom", "planet.planet.ores.*.nearTo", "planet.planet.fields.*", "planet.planet.fair.*", "planet.planet.land.*", "planet.look.day.keys.*.*"],
   "unused": [
     "tactics.bugs.probeShare", "tactics.bugs.probeFrom", "tactics.household.scouts", "tactics.bugs.scoutPatience", "tactics.bugs.scoutNear", "tactics.bugs.reportReach",
     "weapons.launcher.good", "weapons.launcher.shots", "weapons.launcher.burst", "weapons.launcher.pause", "weapons.launcher.magazine",
