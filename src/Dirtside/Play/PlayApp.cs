@@ -315,7 +315,7 @@ public sealed partial class PlayApp : IKeysHost
     private double AheadMs => Math.Clamp(1000.0 / Math.Clamp(InterfaceData.Now.App.FastFps, 10, 240) - _mainMs - 1, 4, Budget);
     /// <summary>One step of the rules, and everything that belongs to it, on whatever thread has time.</summary>
     private void StepOnce() { var t = Stopwatch.GetTimestamp(); _tape!.Feed(); _sim!.Step(); _tape.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _stepMs += ms; RulesMs += ms; RulesTicks++; }
-    private string Heard() { if (_sound is not { } s) return ""; var m = s.Audio.State(); return $"{m.Voices} voices now, {m.Stats.PeakVoices} at most; {s.Heard} sounds sent, {m.Stats.Started} played, {m.Stats.Stolen} gave way, {m.Stats.Dropped} found no room, {s.Audio.Underruns} gaps{(s.Audio.Failure is { } f ? "; FAILED: " + f : "")}"; }
+    private string Heard() { if (_sound is not { } s) return ""; var m = s.Audio.State(); return $"{m.Voices} voices now, {m.Stats.PeakVoices} at most; {s.Heard} sounds sent, {m.Stats.Started} played, {m.Stats.Stolen} gave way, {m.Stats.Merged} merged with the same sound, {m.Stats.Dropped} found no room, {s.Audio.Underruns} gaps{(s.Audio.Failure is { } f ? "; FAILED: " + f : "")}"; }
 
     private void Work()
     {

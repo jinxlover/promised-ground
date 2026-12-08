@@ -4,8 +4,14 @@
   "menuDuck": 0.45,
   "speedOfSound": 343,
   "voices": {
+    "_": "v0.1.3: oneShots and loops heard at once. mergeWithin (s), mergeMetres, mergeShare: the same sound again so soon after it began and so near it (or within that share of the distance to the ears, whichever is more) joins it, louder by up to mergeMostDb, instead of taking a voice of its own. rarity: when the voices are full, a sound with many copies playing gives way before a rare one (its claim divided by 1 + rarity x (copies - 1)).",
     "oneShots": 64,
-    "loops": 32
+    "loops": 32,
+    "mergeWithin": 0.12,
+    "mergeMetres": 4,
+    "mergeShare": 0.08,
+    "mergeMostDb": 6,
+    "rarity": 0.5
   },
   "noRepeat": 2,
   "categories": {

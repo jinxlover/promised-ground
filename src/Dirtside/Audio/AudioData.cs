@@ -103,6 +103,11 @@ public sealed class AudioData
     public float SpeedOfSound { get; private init; }
     public int OneShots { get; private init; }
     public int Loops { get; private init; }
+    /// <summary>v0.1.3 (perf, playtests 36, 46): one sound again within <see cref="MergeWithin"/> seconds of its start, within <see cref="MergeMetres"/> (or that share of the
+    /// listener's distance, whichever is more), joins the one playing: louder by the copies' power sum, at most <see cref="MergeMostDb"/>, instead of taking a voice.</summary>
+    public float MergeWithin { get; private init; } public float MergeMetres { get; private init; } public float MergeShare { get; private init; } public float MergeMostDb { get; private init; }
+    /// <summary>v0.1.3: when the voices are full, a sound with many copies playing gives way before a rare one: its claim is divided by 1 + this x (copies - 1).</summary>
+    public float Rarity { get; private init; }
     /// <summary>A group's next take is never one of its last this many (fewer when the group has fewer takes).</summary>
     public int NoRepeat { get; private init; }
     public IReadOnlyDictionary<SoundCategory, CategoryLevel> Categories { get; private init; } = new Dictionary<SoundCategory, CategoryLevel>();
@@ -251,6 +256,8 @@ public sealed class AudioData
                 SpeedOfSound = p.Number(root, "speedOfSound", "the file", 343, 1),
                 OneShots = (int)p.Number(voices, "oneShots", "voices", 64, 1, 512),
                 Loops = (int)p.Number(voices, "loops", "voices", 32, 1, 512),
+                MergeWithin = p.Number(voices, "mergeWithin", "voices", 0.12f, 0, 2), MergeMetres = p.Number(voices, "mergeMetres", "voices", 4, 0, 1000),
+                MergeShare = p.Number(voices, "mergeShare", "voices", 0.08f, 0, 1), MergeMostDb = p.Number(voices, "mergeMostDb", "voices", 6, 0, 24), Rarity = p.Number(voices, "rarity", "voices", 0.5f, 0, 10),
                 NoRepeat = (int)p.Number(root, "noRepeat", "the file", 2, 0, 16),
                 Categories = cats,
                 Duck = new DuckData(p.Number(duck, "triggerKg", "duck"), p.Number(duck, "within", "duck", min: 0), p.Number(duck, "db", "duck", max: 0),

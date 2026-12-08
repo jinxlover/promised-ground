@@ -6,6 +6,8 @@ namespace Dirtside.Audio;
 public sealed class MixStats
 {
     public int Started, Dropped, Stolen, PeakVoices, Seeks, Ducks;
+    /// <summary>v0.1.3 (perf, playtests 36, 46): sounds that joined the same sound playing in the same spot (louder) instead of taking a voice.</summary>
+    public int Merged;
 }
 
 /// <summary>A live loop (an engine, a fire, a swarm) the game started, moves and stops (<see cref="Mixer.StartLoop"/>).
@@ -69,6 +71,10 @@ public sealed class Mixer
         public int Duck;
         /// <summary>Layers fade out with distance where the lead crossfades to its far version.</summary>
         public bool FadeFar;
+        /// <summary>v0.1.3: its group's number (Mixer's own), and how many more of the same sound joined it (<see cref="Mixer.Merge"/>).</summary>
+        public int GroupId, Merged;
+        /// <summary>v0.1.3: how much louder (dB) the copies that joined it make it.</summary>
+        public float MergeDb;
         public int Length => Math.Max(Near.Length, Far?.Length ?? 0);
     }
 
@@ -93,6 +99,8 @@ public sealed class Mixer
     private float _outGain;
     private readonly Random _random;
     private readonly Dictionary<string, ShuffleBag> _bags = [];
+    // v0.1.3 (perf, playtests 36, 46): each group's number, and how many of each play now (counted afresh at each choice; nothing allocated).
+    private readonly Dictionary<string, int> _groupIds = []; private int[] _copies = new int[64];
     // Ducking: one envelope (dB) per target, and one for the music.
     private readonly float[] _duckDb, _duckHeld;
     private float _musicDuckDb, _musicDuckHeld;
@@ -471,6 +479,16 @@ public sealed class Mixer
         var position = PositionOf(c, MathF.Max(now, c.Time));
         var loudness = Spatial.Gain(c.Def, c.GainDb + jitterDb, Vector3.Distance(position, l.Position), l.Zoom, c.Positional)
             * (c.Control is { } ctl ? ctl(MathF.Max(now, c.Time)).Gain : 1f);
+        // v0.1.3 (perf, playtests 36, 46): the same sound again, just begun, in the same spot (a squad's volley, a salvo's bursts): it joins the one playing, louder, and
+        // takes no voice. So the cap holds and the fight still sounds full.
+        if (!c.Def.Loop && Live && Merge(c, position, l, wait))
+        {
+            Stats.Merged++;
+            if (c.Ducks)
+                DuckNow();
+            Release(index);
+            return;
+        }
         // Voice limit for one-shots: per sound group, then the whole mixer by priority class. Loops (engines, tracks, fire,
         // wind) are never stolen or dropped: they are limited separately (MaxLoops) by muting the quietest for a while.
         if (!c.Def.Loop && (!MakeRoom(c.Def, true, c.Def.MaxVoices, loudness) || !MakeRoom(c.Def, false, MaxVoices, loudness)))
@@ -500,11 +518,36 @@ public sealed class Mixer
         var v = _spare.TryPop(out var s) ? s : new Voice();
         v.Cue = c; v.CueIndex = index; v.Near = near; v.Far = far; v.Pitch = pitch; v.Spread = spread; v.JitterDb = jitterDb; v.Wait = wait; v.Loudness = loudness;
         v.Pos = offsetSeconds * Rate * pitch; v.Elapsed = offsetSeconds; v.Filter = default; v.GainL = v.GainR = 0; v.Stopping = v.Primed = v.Virtual = false;
-        v.Layer = layer; v.Lead = lead; v.LeadId = lead?.Id ?? 0; v.Id = ++_ids; v.Duck = DuckSlot(c.Def); v.FadeFar = layer > 0 && c.Def.FarGroup is not null;
+        v.Layer = layer; v.Lead = lead; v.LeadId = lead?.Id ?? 0; v.Id = ++_ids; v.Duck = DuckSlot(c.Def); v.FadeFar = layer > 0 && c.Def.FarGroup is not null; v.GroupId = GroupId(c.Def.Group); v.Merged = 0; v.MergeDb = 0;
         if (c.Def.Loop)
             v.Pos %= near.Length;
         _voices.Add(v);
         return v;
+    }
+
+    /// <summary>The mixer's own number for a sound group (made once per group).</summary>
+    private int GroupId(string group)
+    {
+        if (_groupIds.TryGetValue(group, out var id)) return id;
+        id = _groupIds.Count; _groupIds[group] = id; if (_copies.Length <= id) Array.Resize(ref _copies, _copies.Length * 2); return id;
+    }
+
+    /// <summary>v0.1.3 (perf, playtests 36, 46): a one-shot of the same sound as one that began within data's voices.mergeWithin seconds, as near it as voices.mergeMetres
+    /// (or voices.mergeShare of the distance to the ears, whichever is more): that one gets louder by the copies' power sum (10 log10 n dB, at most voices.mergeMostDb) and
+    /// this one takes no voice. True: joined.</summary>
+    private bool Merge(Cue c, Vector3 position, Listener l, int wait)
+    {
+        var within = _data.MergeWithin; if (within <= 0) return false; var reach = MathF.Max(_data.MergeMetres, Vector3.Distance(position, l.Position) * _data.MergeShare); var reach2 = reach * reach;
+        Voice? best = null; var bestD = float.MaxValue;
+        foreach (var v in _voices)
+        {
+            if (v.Stopping || v.Layer != 0 || v.Cue.Def.Loop || v.Cue.Def.Group != c.Def.Group || v.Elapsed - (v.Wait - wait) / (float)Rate > within) continue;
+            var d = Vector3.DistanceSquared(v.Cue.Position, position); if (d <= reach2 && d < bestD) { best = v; bestD = d; }
+        }
+        if (best is null) return false;
+        var was = Boost(best.Merged); best.Merged++; var by = Boost(best.Merged) - was; if (by <= 0) return true; // already as loud as a merge may make it: still one voice
+        best.MergeDb += by; best.Loudness *= Db.ToGain(by); return true;
+        float Boost(int merged) => MathF.Min(_data.MergeMostDb, 10f * MathF.Log10(1 + merged));
     }
 
     /// <summary>Room for one more one-shot of <paramref name="def"/>: in its own group (<paramref name="group"/>: the quietest
@@ -517,6 +560,17 @@ public sealed class Mixer
         Voice? same = null, lower = null;
         float sameLeast = float.MaxValue, lowerLeast = float.MaxValue;
         var lowerClass = -1;
+        // v0.1.3 (perf, playtests 36, 46): nearer, louder and rarer win. Loudness here already holds the distance; a sound with many copies playing claims less
+        // (voices.rarity), so ten rifles give way before the one blast or scream among them.
+        var rare = Live && !group && _data.Rarity > 0; var mine = rare ? GroupId(def.Group) : 0; // the live game's mixer; the film viewer's scripted mixes stay as they were
+        if (rare)
+        {
+            Array.Clear(_copies);
+            foreach (var v in _voices)
+                if (!v.Stopping && v.Layer == 0 && !v.Cue.Def.Loop)
+                    _copies[v.GroupId]++;
+            loudness /= 1f + _data.Rarity * _copies[mine];
+        }
         foreach (var v in _voices)
         {
             if (v.Stopping || v.Layer != 0 || v.Cue.Def.Loop)
@@ -525,6 +579,8 @@ public sealed class Mixer
                 continue;
             live++;
             var left = v.Loudness * MathF.Max(0f, 1f - (float)(v.Pos / Math.Max(v.Length, 1)));
+            if (rare)
+                left /= 1f + _data.Rarity * (_copies[v.GroupId] - 1);
             var cls = v.Cue.Def.Class;
             if (group || cls == def.Class)
             {
@@ -592,7 +648,8 @@ public sealed class Mixer
             }
         }
         var duck = v.Duck >= 0 ? Db.ToGain(_duckDb[v.Duck]) : 1f;
-        var gain = v.Stopping ? 0f : Spatial.Gain(c.Def, c.GainDb + v.JitterDb, distance, l.Zoom, c.Positional) * (ctl?.Gain ?? 1f) * envelope * duck * (c.Def.Category == SoundCategory.Ambience ? Math.Clamp(AmbienceLevel, 0f, 1f) : c.Def.Category == SoundCategory.Ui ? Math.Clamp(InterfaceLevel, 0f, 1f) : 1f);
+        var merged = v.Layer == 0 ? v.MergeDb : v.Lead is { } ld && ld.Id == v.LeadId ? ld.MergeDb : 0f; // v0.1.3: the copies that joined it (its layers with it)
+        var gain = v.Stopping ? 0f : Spatial.Gain(c.Def, c.GainDb + v.JitterDb + merged, distance, l.Zoom, c.Positional) * (ctl?.Gain ?? 1f) * envelope * duck * (c.Def.Category == SoundCategory.Ambience ? Math.Clamp(AmbienceLevel, 0f, 1f) : c.Def.Category == SoundCategory.Ui ? Math.Clamp(InterfaceLevel, 0f, 1f) : 1f);
         v.Loudness = gain / MathF.Max(envelope * duck, 1e-3f);
         if (v.Virtual)
             gain = 0f;
