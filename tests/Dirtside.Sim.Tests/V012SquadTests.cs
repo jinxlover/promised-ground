@@ -76,16 +76,15 @@ public class V012SquadTests : IDisposable
         using var l = WarSave.Load(file); Assert.Equal(Field<Array>(s, "_walk").Length, Field<Array>(l, "_walk").Length); Steps(l, 20 * 2); foreach (var m in Bodies(l)) Assert.True(float.IsFinite(m.X + m.Z), "a place went to NaN after loading");
     }
 
-    /// <summary>Check 2: a join past squads.most is refused (the rules keep the bands apart and say why; J's question says the same), one up to it goes through, and men split off
+    /// <summary>Check 2: a join into a full band of squads.most takes nobody more (v0.1.3: no longer refused; V013OrdersTests checks the full squads it makes), one up to it goes through, and men split off
     /// with Ctrl+number never make a band past it. Broken once: the cap check left out of GiveBand.</summary>
     [Fact]
     public void A_join_past_sixty_is_refused()
     {
         using var s = Quiet(); var at = Flat(s, 40); var most = s.MostInSquad; Assert.Equal(60, most);
         var q = Raise(s, 6, 10, at.X - 20, at.Y); Join(s, q); Assert.Equal(60, Men(s, q[0])); Assert.Equal("", s.BandWhy);
-        var extra = Raise(s, 1, 5, at.X + 20, at.Y); Assert.NotNull(s.JoinRefused(new[] { q[0], extra[0] }));
-        s.Give(new Order(OrderKind.Join, q[0], What: extra[0])); s.Step(); Assert.Equal(60, Men(s, q[0])); Assert.Equal(-1, Squads(s)[extra[0]].Band); Assert.Contains("60", s.BandWhy);
-        Assert.NotNull(s.JoinRefused(new[] { q[1], extra[0] })); // a member counts its whole band
+        var extra = Raise(s, 1, 5, at.X + 20, at.Y); Assert.Null(s.JoinRefused(new[] { q[0], extra[0] })); // v0.1.3 (orders, #41): never refused for too many; a full band takes nobody more
+        s.Give(new Order(OrderKind.Join, q[0], What: extra[0])); s.Step(); Assert.Equal(60, Men(s, q[0])); Assert.Equal(-1, Squads(s)[extra[0]].Band);
         // Ctrl+number on 64 men: never one band past the cap.
         var all = Raise(s, 7, 10, at.X, at.Y + 40); s.Step(); var b = Bodies(s); var ids = new List<int>(); foreach (var k in all) for (var m = 0; m < 10 && ids.Count < 64; m++) ids.Add(b[Squads(s)[k].First + m].Id);
         var why = s.Detach(ids.ToArray(), 0); Assert.True(why == "", $"the split was refused: {why}"); var made = new int[32]; var heads = s.CopyMade(made); Assert.True(heads >= 2, "64 men split off as one squad");
