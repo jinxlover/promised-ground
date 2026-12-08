@@ -87,8 +87,8 @@ public class V012ArmourTests : IDisposable
         var cars = new VehicleNow[100]; var n = s.CopyVehicles(cars); var me = cars[..n].Single(v => v.Body == b[j].Id); Assert.Equal("Wheels broken", me.Word);
     }
 
-    /// <summary>Check 3: a hit on the Ox's shell rack with the cook-off sure: it blows a moment later, the Ox is a wreck (an Ox wreck), and nothing breaks. Broken once: the burst
-    /// launched from inside the hit (Carry) before the hull was dead.</summary>
+    /// <summary>Check 3: a hit on the Ox's shell rack with the cook-off sure: it blows a moment later, the Ox is a wreck (an Ox wreck), and nothing breaks. Broken once: a
+    /// CookOff that never killed the hull.</summary>
     [Fact]
     public void An_ammo_rack_cooks_off_without_a_crash()
     {
