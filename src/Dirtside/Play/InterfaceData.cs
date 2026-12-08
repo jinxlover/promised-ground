@@ -154,9 +154,11 @@ public sealed class SightLook { public float Unseen { get; init; } = 0.72f; publ
 
 /// <summary>v0.1.2 (rtsui W4): the window's RTS pieces. Bar: health bar width and height (points) over units; Hurt: below this health share a bar shows by itself; Damaged: a building's
 /// label says Damaged below this share (ANALYSIS issue 14); LabelStep: points between labels pushed apart (issue 13); LeaderDot: the dot's size at the end of a label's leader line;
-/// LineGap: metres between squads lined up from one click; Compass: the compass's size (points); Spots: camera spots kept with the war.</summary>
+/// LineGap: metres between squads lined up from one click; Compass: the compass's size (points); Spots: camera spots kept with the war.
+/// v0.1.3 (#20): LeadReach: an order line is at most this share of the view's width long, ending at its target and fading toward the squad; LabelReach: points a squad's tag may move
+/// off its men to find room (no further: it stays by them or is not drawn).</summary>
 public sealed class RtsLook
 {
     public float[] Bar { get; init; } = [34, 4]; public float Hurt { get; init; } = 0.99f; public float Damaged { get; init; } = 0.97f; public float LabelStep { get; init; } = 20; public float LeaderDot { get; init; } = 4;
-    public float LineGap { get; init; } = 6; public float Compass { get; init; } = 26;
+    public float LineGap { get; init; } = 6; public float Compass { get; init; } = 26; public float LeadReach { get; init; } = 0.45f; public float LabelReach { get; init; } = 40;
 }

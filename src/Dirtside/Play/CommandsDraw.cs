@@ -58,11 +58,18 @@ public sealed partial class Commands
         for (var i = 0; i < _n; i++)
         {
             ref var g = ref _g[i]; if (!_chosen.Contains(g.Number) || Partial(g.Number)) continue; Vector2 at = new(g.X, g.Z), to = new(g.ToX, g.ToZ); var guns = Guns(g);
-            if (!guns && Vector2.Distance(at, to) > 5) { var forced = g.Doing == Forced; var war = forced || g.Doing.StartsWith("Attack", StringComparison.Ordinal); ui.Line(at, to, (war ? Orange : White) with { W = forced ? 0.95f : 0.7f }, forced ? 3 : 2); ui.Ring(to, MathF.Max(1.6f, c.Camera.ViewWidthMetres / 250), war ? Orange : White, 2.5f); } // forced (Build 5): a solid orange line to where they go
+            if (!guns && Vector2.Distance(at, to) > 5) { var forced = g.Doing == Forced; var war = forced || g.Doing.StartsWith("Attack", StringComparison.Ordinal); Lead(c, ui, at, to, (war ? Orange : White) with { W = forced ? 0.95f : 0.7f }, forced ? 3 : 2); ui.Ring(to, MathF.Max(1.6f, c.Camera.ViewWidthMetres / 250), war ? Orange : White, 2.5f); } // forced (Build 5): a solid orange line to where they go
             if (signs) continue; var words = Keyed(g, _chosen.Count <= 2 ? Label(i) : Short(i)); // v0.1.2 (rtsui, gap 32): its number key first
             if (ui is Ui && (uint)g.Number < (uint)_headN.Length && _headN[g.Number] > 0) c.Labels.Say(Labels.Group(g.Number), new Vector2(_headX[g.Number] / _headN[g.Number], _headY[g.Number] - 12) /* v0.1.2 (rtsui): above the health bar */, Labels.Chosen, [new LabelLine(words, White, 15)]);
             else c.Labels.Say(ui, Labels.Group(g.Number), at, guns ? 4 : 3, Labels.Chosen, words, White, 15);
         }
+    }
+    /// <summary>v0.1.3 (#20): an order's line, ending at its target and at most interface.json rts.leadReach of the view's width long, fading toward the squad; so close in it never
+    /// streaks across the whole window, and from far it still reaches them.</summary>
+    private static void Lead(PlayContext c, IUi ui, Vector2 at, Vector2 to, Vector4 colour, float width)
+    {
+        var d = Vector2.Distance(at, to); var reach = MathF.Max(4, c.Camera.ViewWidthMetres * Look.Rts.LeadReach); if (!(d > reach)) { if (float.IsFinite(d)) ui.Line(at, to, colour, width); return; }
+        var back = (at - to) / d * reach; ui.Line(to + back * 0.5f, to, colour, width); ui.Line(to + back * 0.8f, to + back * 0.5f, colour with { W = colour.W * 0.55f }, width); ui.Line(to + back, to + back * 0.8f, colour with { W = colour.W * 0.2f }, width);
     }
     /// <summary>v0.1.1b (tutorial-run note 37): the label of a group in hand stands just over its highest man's head, in the middle of them, not on top of them.</summary>
     private readonly int[] _headN = new int[512]; private readonly float[] _headX = new float[512], _headY = new float[512];
@@ -72,14 +79,15 @@ public sealed partial class Commands
     private string Label(int i)
     {
         ref var g = ref _g[i]; ref var l = ref _labels[i]; if (l.Text is not null && l.Was.Number == g.Number && l.Was.Kind == g.Kind && l.Was.Able == g.Able && l.Was.Full == g.Full && l.Was.Doing == g.Doing && l.Was.Player == g.Player && (int)(l.Was.Skill * 3) == (int)(g.Skill * 3) && l.Was.Officer == g.Officer && l.Was.HoldsFire == g.HoldsFire && l.Was.Suspended == g.Suspended && l.Was.Queued == g.Queued && l.Was.Aide == g.Aide && l.Was.Squads == g.Squads && l.Was.Level == g.Level && l.Was.Team == g.Team) return l.Text;
-        l.Was = g; l.Text = g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Able} of {g.Full}. {g.Doing}{(g.Player ? "" : " (computer)")}" : $"{NameOf(g)}: {g.Able}/{g.Full}{Grade(g)}. {g.Doing}{(g.Queued > 0 ? $", then {g.Queued} more" : "")}{(g.Squads > 1 ? $", {g.Squads} squads" : "")}{(g.Aide == 2 ? " (commander: Advance)" : g.Aide == 1 ? " (commander: Defend)" : g.Player ? "" : " (computer)")}"; return l.Text;
+        l.Was = g; l.Text = g.Kind == GroupKind.Household ? $"{NameOf(g)}: {g.Doing}{(g.Player ? "" : " (computer)")}" : $"{NameOf(g)}{Grade(g)}: {g.Doing}{(g.Queued > 0 ? $", then {g.Queued} more" : "")}{(g.Squads > 1 ? $", {g.Squads} squads" : "")}{(g.Aide == 2 ? " (commander: Advance)" : g.Aide == 1 ? " (commander: Defend)" : g.Player ? "" : " (computer)")}"; return l.Text;
     }
     /// <summary>Experience and officer, as the rules tell them (Steady.cs). Only for soldiers in a war (the old battle has none of it); guns and bugs say nothing.</summary>
     private bool _atWar;
     private string Grade(in GroupInfo g) => !_atWar || g.Kind is not (GroupKind.Squad or GroupKind.Engineers or GroupKind.Vehicle) || g.Side != Side.Humans ? "" : (g.Skill >= 0.67f ? ", veterans" : g.Skill >= 0.34f ? ", seasoned" : ", green") + (g.Officer ? ", officer" : "");
     /// <summary>With many in hand the labels would lie over each other: only the number and what they do. The strip has the rest.</summary>
-    private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Able != g.Able) l = (g.Doing, g.Able, Guns(g) || g.Kind is GroupKind.Household or GroupKind.Engineers ? $"{NameOf(g)}: {g.Doing}" : $"{g.Number + 1}: {g.Doing}, {g.Able} left"); return l.Text; }
-    private readonly (string Doing, int Able, string Text)[] _shorts = new (string, int, string)[512];
+    /// v0.1.3 (#18, #39; the owner: no text for what the player sees at a glance): no count of men in any tag; the men are there to see, the card's bar says how many still stand.
+    private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Number != g.Number) l = (g.Doing, g.Number, Guns(g) || g.Kind is GroupKind.Household or GroupKind.Engineers ? $"{NameOf(g)}: {g.Doing}" : $"{g.Number + 1}: {g.Doing}"); return l.Text; }
+    private readonly (string Doing, int Number, string Text)[] _shorts = new (string, int, string)[512];
     private string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", GroupKind.Vehicle => $"Vehicle {g.Number + 1}", GroupKind.Plough => Pick(PloughNames, g.Number), GroupKind.Engineers => g.Team is > 0 and var t ? Pick(TeamNames, t - 1) : "Engineer team", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
 
     // ---- Note 10 (v0.1.1): "Engineer team N". N is the rules' own (GroupInfo.Team, given once when the team is raised, saved with the war): if team 2 falls, team 3 stays team 3,
@@ -103,9 +111,12 @@ public sealed partial class Commands
     // ---- v0.1.2 (artillery W2; B8 with the owner's q29-q31): the mark is where every shell lands. A click's is a circle round the patch; a drawn line keeps its long patch, rounded;
     // the howitzer tank's is a circle; the Sower's is its oval, or the strip its salvo walks. The tag says how far from the middle they fall. Halos: the rules' own Holds.
 
-    private static readonly string[] FallsWithin = Enumerable.Range(0, 1000).Select(n => $"falls within {n} m").ToArray();
-    /// <summary>The tag's words for a mark: "falls within N m", N whole metres from its middle to its edge across (made once: no garbage each frame).</summary>
-    private static string Within(in LandMark m) { var n = (int)MathF.Ceiling(m.Shape switch { MarkShape.Oval => MathF.Max(m.Wide, m.Deep) / 2, _ => m.Wide / 2 } + m.Grow); return FallsWithin[Math.Clamp(n, 0, FallsWithin.Length - 1)]; }
+    // v0.1.3 (#19, the owner: "make it simple"): one short line on the mark. When the shells land (or "Next" behind another order), and "unseen" when nobody of ours sees the
+    // place (the rules' one test, BattleSim.PatchSeen: the same that counts the enemy, and the reason the circle is wider); or, red, "Ours inside". The circle shows the rest.
+    private static readonly string[] AimSeen = Enumerable.Range(0, 1000).Select(n => $"{n} s").ToArray(), AimBlind = Enumerable.Range(0, 1000).Select(n => $"{n} s, unseen").ToArray();
+    private const string OursInside = "Ours inside", AimNext = "Next", AimNextBlind = "Next, unseen";
+    /// <summary>The mark's one line (made once: no garbage each frame). seconds below 0: it waits behind another order.</summary>
+    public static string AimWords(float seconds, bool seen, bool ours) => ours ? OursInside : seconds < 0 ? seen ? AimNext : AimNextBlind : (seen ? AimSeen : AimBlind)[Math.Clamp(float.IsFinite(seconds) ? (int)MathF.Round(seconds) : 0, 0, AimSeen.Length - 1)];
 
     /// <summary>A landing patch's edge on the ground: a circle, a rounded oblong, an oval or a rounded strip; dashed when nobody sees the place. No garbage.</summary>
     private static void Mark(IUi ui, in LandMark m, Vector4 colour, float width, bool dashed)
@@ -134,8 +145,8 @@ public sealed partial class Commands
             var g = c.Battle.Guess(o); var n = c.Battle.CopyStakes(o, _stakes, out var f); var bad = !g.Can; var colour = bad ? Grey : _smoke ? White : Orange; Mark(ui, g.Mark, colour, 2.5f, !g.Seen); var mid = MidOf(f);
             for (var k = 0; k < n; k++) { ui.Line(_stakes[k] - new Vector2(0.7f, 0), _stakes[k] + new Vector2(0.7f, 0), colour, 2); ui.Line(_stakes[k] - new Vector2(0, 0.7f), _stakes[k] + new Vector2(0, 0.7f), colour, 2); } // where each gun aims; the mark says where they fall
             if (bad) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; }
-            ui.Word(mid, 5 * up, _smoke ? $"{g.Seconds:0} s | {g.Shells} smoke shells of {g.Left} | {Within(g.Mark)}" : $"{(Later(c, o) ? "next" : $"{g.Seconds:0} s")} | {g.Shells} shells of {g.Left} | {g.Enemies} enemies seen there | {Within(g.Mark)}", White, 16); if (!g.Seen && !_smoke) ui.Word(mid, 2.5f, "Nobody can see it: the shells will fall wide", White, 15);
-            if (g.Ours <= 0 || _smoke) continue; ui.Word(mid, 8 * up, $"OURS INSIDE: {g.Ours}", Red, 17); Ours(c, ui, g);
+            var ours = g.Ours > 0 && !_smoke; ui.Word(mid, 5 * up, AimWords(Later(c, o) ? -1 : g.Seconds, g.Seen || _smoke, ours), ours ? Red : White, 16);
+            if (!ours) continue; Ours(c, ui, g);
             if (_hand == Hand.Sure) { ui.Ring(mid, 6, Red with { W = 0.25f }, 3); ui.Ring(mid, 6, Red, 4, Math.Clamp(_held / HoldSeconds, 0, 1)); }
         }
     }
@@ -152,8 +163,8 @@ public sealed partial class Commands
             if (!_chosen.Contains(_g[i].Number) || _g[i].Kind != GroupKind.Vehicle) continue; var kind = VehicleOf(c, _g[i].Number); if (kind is not (1 or 2 or 3)) continue; any = true; // v0.1.2 (armour W4): the Ox
             var o = kind is 2 or 3 ? new Order(OrderKind.Fire, _g[i].Number, from.X, from.Y, to.X, to.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, from.X, from.Y, to.X, to.Y);
             var g = c.Battle.Guess(o); var colour = g.Can ? Orange : Grey; Mark(ui, g.Mark, colour, 2.5f, !g.Seen); var mid = g.Mark.Wide + g.Mark.Deep + g.Mark.Grow > 0 ? g.Mark.Mid : (from + to) / 2;
-            if (!g.Can) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; } ui.Word(mid, 5 * up, Within(g.Mark), White, 16);
-            if (g.Ours > 0) { ui.Word(mid, 8 * up, "OURS INSIDE", Red, 17); Ours(c, ui, g); }
+            if (!g.Can) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; } ui.Word(mid, 5 * up, AimWords(g.Seconds, g.Seen, g.Ours > 0), g.Ours > 0 ? Red : White, 16); // v0.1.3 (#19): the same one line
+            if (g.Ours > 0) Ours(c, ui, g);
         }
         if (!any) ui.Ring(to, 2, White, 2);
     }

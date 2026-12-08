@@ -237,6 +237,9 @@ public sealed class WarBar : IPlayPart
     /// <summary>The screen's up, on the ground under the mouse: what "straight" means for the first piece.</summary>
     private static Vector2 Up(PlayContext c, Vector2 mouse) => c.Ground(mouse) is { } a && c.Ground(mouse - new Vector2(0, 40)) is { } b && Vector2.DistanceSquared(a, b) > 1e-4f ? Vector2.Normalize(b - a) : new Vector2(0, 1);
 
+    /// <summary>v0.1.3 (#35): a trench's card says what it takes to dig the piece being drawn (its time is for each metre); before the first click, one metre's.</summary>
+    private float TrenchSeconds(in BuildingInfo k) => k.Does == Purpose.Trench && _from is { } f && _at is { } t && Vector2.Distance(f, t) is var m && float.IsFinite(m) && m >= 1 ? k.Seconds * m : k.Seconds;
+
     /// <summary>A piece of line from "from" to "to", its joints lengthened so the dug floors overlap at the corner. Done: the next piece starts at its end.</summary>
     private Order LinePlan(in BuildingInfo k, Vector2 from, Vector2 to)
     {
@@ -300,7 +303,7 @@ public sealed class WarBar : IPlayPart
         var inHand = Planned(c); Places.OreYard.Placing = inHand is { Does: Purpose.Mine }; Places.OreYard.PlacingPatch = Places.OreYard.Placing && _guess.Can ? _guess.Patch : -1; // v0.1.2 (ui-build W4): bright field edges with an Ore Mine in hand
         if (inHand is { } k) Ghost(c, ui, k); if (_takeUp) TakeUpGhost(c, ui); _decon.Marks(c, ui); Lines(ui); Edge(c, ui, dt); if (_copy.Active) _copy.Draw(c, ui, _every);
         if (_open || _copy.Holding) Bar(c, ui); // v0.1.1 (A3 note 12): one Build button, the command panel's (and B); the separate "Build (B)" box is gone; v0.1.2: open while a copy is in hand (to save it)
-        if (inHand is { } h && !_overPanel && ui is Ui card) card.CardAtMouse(CostCard.BuildingPicture(h.Name), h.Shown, h.Means, h.Cost, h.Seconds, _have.Have, _leftAt); // v0.1.2 (ui-build W4, B5 item 2): the card follows the pointer (held at the press while aiming)
+        if (inHand is { } h && !_overPanel && ui is Ui card) card.CardAtMouse(CostCard.BuildingPicture(h.Name), h.Shown, h.Means, h.Cost, TrenchSeconds(h), _have.Have, _leftAt); // v0.1.2 (ui-build W4, B5 item 2): the card follows the pointer (held at the press while aiming)
         if (_now < _saidUntil) { var w = _said.Length * 7.6f + 28; var p = new Vector2(ui.Size.X / 2 - w / 2, ui.Size.Y - 330); ui.Box(p, new Vector2(w, 26), Dark, 4); c.Labels.Keep(p, new Vector2(w, 26)); ui.TextAt(p + new Vector2(w / 2, 13), _said, Cannot with { Y = 0.45f }, 15, true); }
     }
 

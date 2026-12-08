@@ -316,7 +316,8 @@ public sealed partial class Commands
         {
             ref var g = ref _g[i]; if (g.Side != Side.Humans || g.Able == 0 || g.Kind is not (GroupKind.Squad or GroupKind.Vehicle) || g.HoldsFire) continue; var at = new Vector2(g.X, g.Z); var near = false;
             for (var k = 0; k < known && !near; k++) if (_known[k].Now) { var d = Vector2.Distance(at, new(_known[k].X, _known[k].Z)); near = d < g.Opens * 1.25f + 30 && d > g.Opens * 0.5f; }
-            if (!near) continue; ui.Ring(at, 6, Yellow, 3); c.Labels.Say(ui, _warnKeys[Math.Min(g.Number, 511)], at, 4, Labels.Trouble, WarnWords(c), Yellow, 14);
+            // v0.1.3 (#43, the owner: "Fix"): once they fire (the rules' own word for it) the warning has come true and goes, and stays gone while those bugs stay near.
+            var n = (uint)g.Number < (uint)_opened.Length ? g.Number : -1; if (!near) { if (n >= 0) _opened[n] = false; continue; } if (n >= 0 && (_opened[n] |= Fires(g.Doing))) continue; ui.Ring(at, 6, Yellow, 3); c.Labels.Say(ui, _warnKeys[Math.Min(g.Number, 511)], at, 4, Labels.Trouble, WarnWords(c), Yellow, 14);
         }
     }
     /// <summary>One ghost: a see-through stand-in of the man where he will stand. True when he would open fire there on sleeping bugs (red).</summary>
@@ -328,6 +329,9 @@ public sealed partial class Commands
         return warn;
     }
 
+    private readonly bool[] _opened = new bool[512];
+    /// <summary>v0.1.3 (#43): the rules say this group is shooting now ("Firing", "Attacking, firing", "On watch, firing").</summary>
+    public static bool Fires(string doing) => doing.Contains("firing", StringComparison.OrdinalIgnoreCase);
     private string _warnWords = "", _warnKey = "";
     private string WarnWords(PlayContext c) { var k = c.Map["holdfire"]; if (k != _warnKey) { _warnKey = k; _warnWords = $"About to open fire. {KeyMap.Shown(k)} holds them"; } return _warnWords; }
 

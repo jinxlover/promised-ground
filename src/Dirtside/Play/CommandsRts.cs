@@ -67,7 +67,7 @@ public sealed partial class Commands
         for (var i = 0; i < _n; i++)
         {
             ref var g = ref _g[i]; if (!Barred(g) || Guns(g) && g.Packed == 0 || _chosen.Contains(g.Number)) continue; var from = new Vector2(g.ToX, g.ToZ);
-            if (Vector2.Distance(new(g.X, g.Z), from) > 5) { ui.Line(new(g.X, g.Z), from, Quiet with { W = 0.45f }, 1.5f); ui.Ring(from, MathF.Max(1.2f, c.Camera.ViewWidthMetres / 300), Quiet, 1.5f); }
+            if (Vector2.Distance(new(g.X, g.Z), from) > 5) { Lead(c, ui, new(g.X, g.Z), from, Quiet with { W = 0.45f }, 1.5f); ui.Ring(from, MathF.Max(1.2f, c.Camera.ViewWidthMetres / 300), Quiet, 1.5f); }
             if (g.Queued == 0) continue; var n = c.Battle.CopyQueue(g.Number, _queue);
             for (var q = 0; q < n; q++) { var o = _queue[q]; if (o.Kind is not (OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Build)) continue; var to = o.What == 1 && o.Kind != OrderKind.Build ? new Vector2(o.X + o.ToX, o.Z + o.ToZ) / 2 : new Vector2(o.X, o.Z); ui.Line(from, to, (o.Kind == OrderKind.Attack ? Orange : Quiet) with { W = 0.4f }, 1.5f); ui.Word(to, 2, Num(q + 2), Quiet, 13); from = to; }
         }
