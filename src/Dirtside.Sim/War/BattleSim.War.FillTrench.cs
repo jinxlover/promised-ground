@@ -17,7 +17,9 @@ public sealed partial class BattleSim
     {
         public int[] Line = new int[16]; public float[] Cost = new float[16], Entry = new float[16]; public int[] Sign = new int[16]; public Vector2[] N = new Vector2[16]; public bool[] Done = new bool[16]; public int Count;
         public void Room(int n) { if (Line.Length >= n) return; n = Math.Max(n, Line.Length * 2); Array.Resize(ref Line, n); Array.Resize(ref Cost, n); Array.Resize(ref Entry, n); Array.Resize(ref Sign, n); Array.Resize(ref N, n); Array.Resize(ref Done, n); }
-        public int IndexOf(int line) { for (var k = 0; k < Count; k++) if (Line[k] == line) return k; return -1; }
+        /// <summary>By place in WarState.Buildings: its place in this net, -1 none (set for every trench line before each search).</summary>
+        public int[] Where = new int[64];
+        public int IndexOf(int line) => (uint)line < (uint)Where.Length ? Where[line] : -1;
     }
     [Save.Made("scratch of FillTrench")] private readonly TrenchNet _netA = new(), _netB = new();
     [Save.Made("scratch of FillTrench")] private int[] _trenchAll = new int[16]; [Save.Made("scratch of FillTrench")] private int _trenchAllN;
@@ -66,8 +68,9 @@ public sealed partial class BattleSim
     /// men in the first line face; the others face the same side, turned with each bend. False: no dug trench there.</summary>
     private bool Net(TrenchNet net, Vector2 p, float reach, Vector2 face)
     {
-        net.Count = 0; var root = TrenchNear(p.X, p.Y, reach, default, out var along, out _); if (root < 0) return false; var all = _w!.Buildings; var near = MathF.Max(0.5f, _d.Commands.TrenchNear);
-        net.Room(_trenchAllN + 1); net.Line[0] = root; net.Cost[0] = 0; net.Entry[0] = along; net.Sign[0] = 0; net.Done[0] = false; var d0 = Along(all[root]); var across = new Vector2(d0.Y, -d0.X); net.N[0] = Vector2.Dot(across, face) >= 0 ? across : -across; net.Count = 1;
+        net.Count = 0; var all = _w!.Buildings; if (net.Where.Length < all.Count) Array.Resize(ref net.Where, Math.Max(all.Count, net.Where.Length * 2)); for (var j = 0; j < _trenchAllN; j++) net.Where[_trenchAll[j]] = -1;
+        var root = TrenchNear(p.X, p.Y, reach, default, out var along, out _); if (root < 0) return false; var near = MathF.Max(0.5f, _d.Commands.TrenchNear);
+        net.Room(_trenchAllN + 1); net.Where[root] = 0; net.Line[0] = root; net.Cost[0] = 0; net.Entry[0] = along; net.Sign[0] = 0; net.Done[0] = false; var d0 = Along(all[root]); var across = new Vector2(d0.Y, -d0.X); net.N[0] = Vector2.Dot(across, face) >= 0 ? across : -across; net.Count = 1;
         while (true)
         {
             var u = -1; var least = float.MaxValue; for (var k = 0; k < net.Count; k++) if (!net.Done[k] && net.Cost[k] < least) { least = net.Cost[k]; u = k; } if (u < 0) break; net.Done[u] = true;
@@ -75,6 +78,7 @@ public sealed partial class BattleSim
             for (var j = 0; j < _trenchAllN; j++)
             {
                 var v = _trenchAll[j]; if (v == net.Line[u]) continue; var sv = all[v]; var at = net.IndexOf(v); if (at >= 0 && net.Done[at]) continue;
+                var reachBoth = (su.Long + sv.Long) / 2 + near; if ((su.X - sv.X) * (su.X - sv.X) + (su.Z - sv.Z) * (su.Z - sv.Z) > reachBoth * reachBoth) continue; // too far apart to meet
                 // Joined: an end of v near u's dug part, or an end of u near v's dug part. The way along: to that metre of u, across the gap.
                 var best = float.MaxValue; var from = 0f; var entry = 0f; var av = LineStart(sv); var ev = av + Along(sv) * sv.Long;
                 for (var e = 0; e < 4; e++)
@@ -85,7 +89,7 @@ public sealed partial class BattleSim
                     var cost = net.Cost[u] + MathF.Abs(pm - net.Entry[u]) + gap; if (cost < best) { best = cost; from = pm; entry = cm; }
                 }
                 if (best == float.MaxValue || at >= 0 && net.Cost[at] <= best) continue;
-                if (at < 0) { at = net.Count++; net.Line[at] = v; net.Done[at] = false; }
+                if (at < 0) { at = net.Count++; net.Line[at] = v; net.Done[at] = false; net.Where[v] = at; }
                 net.Cost[at] = best; net.Entry[at] = entry; net.Sign[at] = u == 0 ? (from >= net.Entry[0] ? 1 : -1) : net.Sign[u];
                 var dv = Along(sv); var cv = new Vector2(dv.Y, -dv.X); var dot = Vector2.Dot(cv, net.N[u]); if (MathF.Abs(dot) < 0.3f) dot = Vector2.Dot(cv, face); net.N[at] = dot >= 0 ? cv : -cv; // the same side round a bend; square on: the side asked
             }
@@ -131,7 +135,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < _plN; k++) _plSort[k] = _plKey[k]; Array.Sort(_plSort, _plIdx, 0, _plN); // nearest first (half places after every whole one)
 
         // The squads' old posts are no answer now: cleared, so only other squads' men and places given before (_taken) hold a place.
-        for (var j = 0; j < _fillN; j++) { var q = _squads[_fillSet[j]]; Array.Fill(q.PostX, float.NaN); Array.Fill(q.PostYaw, float.NaN); }
+        for (var j = 0; j < _fillN; j++) { var q = _squads[_fillSet[j]]; q.PostX.AsSpan(0, q.Count).Fill(float.NaN); q.PostYaw.AsSpan(0, q.Count).Fill(float.NaN); }
         var t0 = _takenN; var sel = 0; var q0 = first;
         try
         {

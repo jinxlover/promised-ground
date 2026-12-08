@@ -65,4 +65,88 @@ public class V011TrenchTests
     {
         var (inn, lip, who) = SendToTrench(12.5f, true); Assert.True(inn == 11 && lip == 0, $"{inn} in a trench, {lip} on a lip:{who}");
     }
+
+    // ---- v0.1.4 track orders: does-it-crash-or-break checks only (the owner's testing rule); how it plays is the owner's (docs/reports/v014-orders.md). Each was seen failing once
+    // with its fix broken on purpose (the report says how).
+
+    private static object? CallAny(object o, string name, params object?[] args) => o.GetType().GetMethods(Any).Single(m => m.Name == name && m.GetParameters().Length == args.Length
+        && m.GetParameters().Zip(args).All(p => p.Second is null || p.First.ParameterType.IsInstanceOfType(p.Second))).Invoke(o, args);
+    private static BattleSim Quiet(int engineers = 0)
+    {
+        var d = new Dictionary<string, float> { ["war.start.engineers"] = engineers, ["war.start.workers"] = 0, ["war.start.transports"] = 0 };
+        var s = BattleSim.NewWar(5, new WarSetup(Half: 800, Apart: 800, Squads: 0, Bugs: 0, Works: false), BattleNumbers.Own(0, 0).Make(d)); s.Step(); return s;
+    }
+    private static int Raise(BattleSim s, int men, float x, float z) { var k = (int)CallAny(s, "RaiseSquad", Trade.Soldiers, men, x, z)!; Assert.True(k >= 0, "no free squad slot"); return k; }
+    private static Structure Line(BattleSim s, Vector2 from, float yaw, float metres)
+    {
+        var dir = new Vector2(MathF.Sin(yaw), MathF.Cos(yaw)); var mid = from + dir * metres / 2; var t = (Structure)CallAny(s, "Place", WarTests.Kind(s, "trench_line"), mid.X, mid.Y, yaw, 1f)!; t.Long = metres; CallAny(s, "Lay", t); return t;
+    }
+    private static float Off(Structure l, Vector2 p, out float t) { var dir = new Vector2(MathF.Sin(l.Yaw), MathF.Cos(l.Yaw)); var a = new Vector2(l.X, l.Z) - dir * l.Long / 2; t = Math.Clamp(Vector2.Dot(p - a, dir), 0, l.Long); return Vector2.Distance(a + dir * t, p); }
+
+    /// <summary>Note 11: nine squads standing toward one end of a 300 m trench with a bend, one plain click on it: LineUp keeps the click, and the ghosts put every man in the trench,
+    /// about 1.6 m apart, on both sides of the click, each squad its own run in the order they stand (no ways crossing); sent through the real order path (each ghost a Post), the posts
+    /// are the ghosts. A trench too short for two squads: those who don't fit stand behind it, none on its lip. Broken once: LineUp's trench check off (they line up across it).</summary>
+    [Fact]
+    public void Squads_clicked_onto_a_bent_trench_fill_its_whole_length()
+    {
+        using var s = Quiet(); var g = Field<Footing>(s, "_g"); s.Building(s.War.Ours, out var ship); var start = new Vector2(ship.X + 200, ship.Z - 150);
+        var one = Line(s, start, 0, 150); var bend = 1.0472f; var two = Line(s, start + new Vector2(0, 150), bend, 150);
+        var q = new int[9]; for (var k = 0; k < 9; k++) q[k] = Raise(s, 60, start.X - 40, start.Y - 30 + k * 12); s.Step(); var sq = Squads(s); var all = q.Sum(k => sq[k].Able); Assert.True(all > 60, $"only {all} men");
+        var click = start + new Vector2(2, 100); var into = new Order[10]; var n = s.LineUp(q, new Order(OrderKind.Move, -1, click.X, click.Y), into); Assert.Equal(9, n);
+        foreach (var o in into.AsSpan(0, n)) Assert.True(o.What == 0 && o.X == click.X && o.Z == click.Y, "LineUp didn't keep the click on the trench");
+        var posts = new PostGuess[512]; var m = s.CopyPosts(into.AsSpan(0, n), posts); Assert.Equal(all, m);
+        float Along(Vector2 p) { var d1 = Off(one, p, out var t1); var d2 = Off(two, p, out var t2); return d1 <= d2 ? t1 : 150 + t2; }
+        var runs = new Dictionary<int, (float Lo, float Hi)>(); var before = 0; var beyond = 0; var clickAt = Along(click);
+        for (var a = 0; a < m; a++)
+        {
+            var p = new Vector2(posts[a].X, posts[a].Z); Assert.True(float.IsFinite(p.X + p.Y), "a ghost at NaN"); Assert.True(MathF.Min(Off(one, p, out _), Off(two, p, out _)) < 1, $"ghost {a} isn't on the trench");
+            Assert.True(g.Dug(p.X, p.Y), $"ghost {a} isn't in the trench"); var near = float.MaxValue; for (var c = 0; c < m; c++) if (c != a) near = MathF.Min(near, Vector2.Distance(p, new(posts[c].X, posts[c].Z)));
+            Assert.True(near > 1.1f && near < 2.2f, $"ghost {a}: its nearest neighbour is {near:0.00} m off"); var at = Along(p); if (at < clickAt) before++; else beyond++;
+            var who = s.GroupOf(posts[a].Body); runs[who] = runs.TryGetValue(who, out var r) ? (MathF.Min(r.Lo, at), MathF.Max(r.Hi, at)) : (at, at);
+        }
+        Assert.True(before > 10 && beyond > 10, $"not out both ways from the click: {before} before it, {beyond} beyond");
+        var byStand = q.OrderBy(k => sq[k].Z).ToArray(); for (var k = 1; k < 9; k++) Assert.True(runs[byStand[k]].Lo > runs[byStand[k - 1]].Hi, $"squads {byStand[k - 1]} and {byStand[k]} cross: {runs[byStand[k - 1]]} {runs[byStand[k]]}");
+        var at0 = 0; foreach (var o in into.AsSpan(0, n)) { var men = 0; while (at0 < m && s.GroupOf(posts[at0].Body) == o.Group) { var p = posts[at0++]; s.Give(new Order(OrderKind.Post, o.Group, p.X, p.Z, p.X + MathF.Sin(p.Yaw) * 10, p.Z + MathF.Cos(p.Yaw) * 10, What: men++)); } s.Give(o); }
+        var b = Bodies(s); for (var a = 0; a < m; a++) { var k = s.GroupOf(posts[a].Body); var i = Array.FindIndex(b, x => x.Id == posts[a].Body) - sq[k].First; Assert.True(Vector2.Distance(new(sq[k].PostX[i], sq[k].PostZ[i]), new(posts[a].X, posts[a].Z)) < 0.01f, "a post isn't its ghost"); }
+        for (var k = 0; k < 40; k++) s.Step(); foreach (var x in Bodies(s)) Assert.True(float.IsFinite(x.X + x.Z), "a place went to NaN");
+
+        var short0 = start + new Vector2(-120, 0); var little = Line(s, short0, 0, 20); var r2 = new[] { Raise(s, 60, short0.X - 30, short0.Y), Raise(s, 60, short0.X - 30, short0.Y + 20) }; s.Step(); var both = sq[r2[0]].Able + sq[r2[1]].Able; Assert.True(both > 12, "too few to overfill");
+        n = s.LineUp(r2, new Order(OrderKind.Move, -1, short0.X, short0.Y + 10), into); m = s.CopyPosts(into.AsSpan(0, n), posts); Assert.Equal(both, m); var inn = 0;
+        for (var a = 0; a < m; a++)
+        {
+            var p = new Vector2(posts[a].X, posts[a].Z); Assert.True(float.IsFinite(p.X + p.Y), "a ghost at NaN"); if (g.Dug(p.X, p.Y)) inn++; else Assert.False(g.Lip(p.X, p.Y), $"ghost {a} on the trench's lip");
+            for (var c = a + 1; c < m; c++) Assert.True(Vector2.Distance(p, new(posts[c].X, posts[c].Z)) > 0.7f, "two men on one spot");
+        }
+        Assert.Equal(12, inn);
+    }
+
+    /// <summary>Note 1: a dragged line of two squads over ground with shell holes, and one squad on rolling ground with none: every man's place is within commands.formLeash of the gap
+    /// from his own spot on the line. Broken once: formLeash ignored (they clump on the holes).</summary>
+    [Fact]
+    public void A_dragged_line_keeps_each_man_near_his_own_spot()
+    {
+        using var s = Quiet(); var g = Field<Footing>(s, "_g"); s.Building(s.War.Ours, out var ship); var into = new PostGuess[128]; var c = s.Data.Commands;
+        void Check(Vector2 a, Vector2 b, int[] groups, int men, string where)
+        {
+            var orders = groups.Select(k => new Order(OrderKind.Move, k, a.X, a.Y, b.X, b.Y, What: 1)).ToArray(); var m = s.CopyPosts(orders, into); Assert.Equal(men, m);
+            var gap = Vector2.Distance(a, b) / (men - 1); var leash = MathF.Min(gap * c.FormLeash, c.FormSnap);
+            for (var j = 0; j < m; j++) { var slot = Vector2.Lerp(a, b, j / (men - 1f)); var d = Vector2.Distance(slot, new(into[j].X, into[j].Z)); Assert.True(d <= leash + 0.05f, $"{where}: man {j} is {d:0.00} m from his spot (leash {leash:0.00})"); }
+        }
+        var a0 = new Vector2(ship.X + 120, ship.Z + 200); var b0 = a0 + new Vector2(70, 0); var two = new[] { Raise(s, 60, a0.X + 10, a0.Y - 40), Raise(s, 60, a0.X + 50, a0.Y - 40) }; var sq = Squads(s);
+        for (var x = 2f; x < 70; x += 4.5f) g.Crater(a0.X + x, a0.Y + 2.2f, 1.4f); s.Step(); Check(a0, b0, two, sq[two[0]].Able + sq[two[1]].Able, "shell holes");
+        var a1 = new Vector2(ship.X - 220, ship.Z - 150); var b1 = a1 + new Vector2(25, 50); var lone = new[] { Raise(s, 60, a1.X, a1.Y - 30) }; s.Step(); Check(a1, b1, lone, sq[lone[0]].Able, "rolling ground");
+    }
+
+    /// <summary>Note 10: an Engineers team on its own whose centre is far behind it, with nothing in reach there, takes the hurt building within builders.reach of where it stands, and
+    /// its centre moves to where it stands (inside our influence). Broken once: Recentre never moving the centre.</summary>
+    [Fact]
+    public void Engineers_with_nothing_in_reach_look_again_from_where_they_stand()
+    {
+        using var s = Quiet(engineers: 1); for (var k = 0; k < 40; k++) s.Step(); var team = Squads(s).First(q => q.Trade == Trade.Engineers && q.Able > 0); Assert.Equal(0, team.Hand);
+        var here = new Vector2(team.X, team.Z); Assert.True(s.InInfluence(here.X, here.Y), "the team stands outside our influence"); Assert.Equal(180, s.Data.Builders.Reach);
+        var away = Vector2.Normalize(here - new Vector2(War(s).Ship.X, War(s).Ship.Z) + new Vector2(1e-3f, 0)); var job = (Structure)CallAny(s, "Place", WarTests.Kind(s, "depot"), here.X + away.X * 120, here.Y + away.Y * 120, 0f, 1f)!;
+        job.Hp = s.Data.Buildings[job.Kind].Health * 0.5f; team.AnchorX = here.X - away.X * 150; team.AnchorZ = here.Y - away.Y * 150;
+        for (var k = 0; k < 25; k++) s.Step();
+        Assert.Equal(job.Number, team.Site); Assert.True(Vector2.Distance(new(team.AnchorX, team.AnchorZ), here) < 20, "the team's centre stayed behind");
+    }
 }
