@@ -15,7 +15,8 @@ public sealed class ShowcaseBudget
 /// so it is only taken while the film is being sized, before frame 0.</param>
 /// <param name="Card">True: it takes work off the graphics card. False: off the processor.</param>
 /// <param name="CardOver">RT: true: taken only while the card itself is over its limit (a ray rung saves card time and costs the look, so it is not spent on a slow processor).</param>
-public sealed record GovernorStep(string Name, bool Live, bool Card, Action Down, Action Up, bool CardOver = false);
+/// <param name="Reach">RT: and only while the card is over its limit by less than this (ms): what the rung can save. Further over, something else costs the time and the rung would only cost the look.</param>
+public sealed record GovernorStep(string Name, bool Live, bool Card, Action Down, Action Up, bool CardOver = false, double Reach = double.PositiveInfinity);
 
 public enum GovernorMove : byte { None, Down, Up, Held }
 
@@ -77,7 +78,7 @@ public sealed class ShowcaseGovernor
         if (card > CardHigh || frame > FrameHigh)
         {
             var cardIsIt = card > CardHigh || wait >= CardShare * frame; var pick = -1;
-            for (var i = 0; i < _ladder.Length && pick < 0; i++) if (!_on[i] && (cardIsIt || !_ladder[i].Card) && (!_ladder[i].CardOver || card > CardHigh)) pick = i; // RT: CardOver
+            for (var i = 0; i < _ladder.Length && pick < 0; i++) if (!_on[i] && (cardIsIt || !_ladder[i].Card) && (!_ladder[i].CardOver || card > CardHigh) && card - CardHigh < _ladder[i].Reach) pick = i; // RT: CardOver, Reach
             if (pick < 0) { if (!remake) { NoneLeft++; _since = 0; } return new(GovernorMove.None, -1); } // the bottom of the ladder: nothing left to take, but it is counted
             _since = 0;
             if (!_ladder[pick].Live && !remake) { Held++; return new(GovernorMove.Held, pick); }

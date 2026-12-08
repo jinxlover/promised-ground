@@ -43,7 +43,7 @@ public class RtShowcaseTests
         var rays = new RayGovernor(new RayBudget()); var b = new ShowcaseBudget { Scale = 0.64f, Bugs = 1500 }; var g = ShowcaseGovernor.For(b, rays.Steps);
         Assert.Equal(rays.Steps.Select(s => s.Name).ToArray(), g.Ladder.Select(s => s.Name).ToArray()); // at 0.64 and 1500 nothing else is left
         Assert.Equal(Names[0], ShowcaseGovernor.For(new ShowcaseBudget { Scale = 0.77f, Bugs = 2500 }, new RayGovernor(new RayBudget()).Steps).Ladder[0].Name);
-        var downs = 0; for (var f = 0; f < 400; f++) if (g.Feed(17, 18, 16, false).Move == GovernorMove.Down) downs++;
+        var downs = 0; for (var f = 0; f < 400; f++) if (g.Feed(15.2, 18, 14, false).Move == GovernorMove.Down) downs++;
         Assert.Equal(rays.Steps.Count, downs); Assert.Equal(0, g.Held); Assert.Equal(0, rays.Budget.HeroTriangles); Assert.Equal(1, rays.Budget.LightShadows);
         for (var f = 0; f < 2000; f++) g.Feed(9, 11, 8, false);
         Assert.Equal(0, g.Level); Assert.Equal(new RayBudget(), rays.Budget); // all given back on a fast card
@@ -58,18 +58,19 @@ public class RtShowcaseTests
         Assert.All(g.Ladder, s => Assert.True(s.CardOver));
         for (var f = 0; f < 400; f++) g.Feed(card, frame, wait, false);
         Assert.Equal(0, g.Level); Assert.Equal(new RayBudget(), rays.Budget); Assert.True(g.NoneLeft > 0); // still counted as a slow frame nothing could help
-        for (var f = 0; f < 40; f++) g.Feed(15.5, frame, wait, false); Assert.Equal(2, g.Level); // the card over: the rungs are taken again, one in twenty frames
+        for (var f = 0; f < 40; f++) g.Feed(15.3, frame, wait, false); Assert.Equal(2, g.Level); // the card over: the rungs are taken again, one in twenty frames
         var (plain, _) = (ShowcaseGovernor.For(new ShowcaseBudget { Scale = 0.77f, Bugs = 2500 }), 0); Assert.All(plain.Ladder, s => Assert.False(s.CardOver)); // the plain copy's rungs as they were
     }
 
     [Theory]
     [InlineData(13.0, 15.5, 0)]
     [InlineData(15.0, 16.0, 6)]
+    [InlineData(19.0, 21.0, 0)] // far over: the rungs can't save that much, so none is spent (asked with nothing to take, counted)
     public void A_flat_input_never_swings(double card, double frame, int level)
     {
         var rays = new RayGovernor(new RayBudget()); var g = ShowcaseGovernor.For(new ShowcaseBudget { Scale = 0.64f, Bugs = 1500 }, rays.Steps);
         for (var f = 0; f < 3000; f++) g.Feed(card, frame, card - 1, false);
-        Assert.Equal(level, g.Level); Assert.Equal(level, g.Log.Count);
+        Assert.Equal(level, g.Level); Assert.Equal(level, g.Log.Count); if (level == 0) Assert.Equal(card > ShowcaseGovernor.CardHigh, g.NoneLeft > 0);
     }
 
     [Fact]
