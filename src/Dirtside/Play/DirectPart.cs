@@ -85,7 +85,7 @@ public sealed class DirectPart : IPlayPart
         // The look: the mouse turns him (a yaw that grows turns him left, so the mouse to the right takes it down), slower through a narrow lens.
         if (WantsCursor)
         {
-            var per = st.Mouse * MathF.PI / 180 * _fov / MathF.Max(1, st.Fov); _yaw = Wrap(_yaw - input.MouseMoved.X * per); _pitch = Math.Clamp(_pitch - input.MouseMoved.Y * per, -1.3f, 1.3f);
+            var per = st.Mouse * MathF.PI / 180 * _fov / MathF.Max(1, st.Fov) * (c.Prefs is { } pf ? pf.LookSpeed / 100 : 1); _yaw = Wrap(_yaw - input.MouseMoved.X * per); _pitch = Math.Clamp(_pitch - input.MouseMoved.Y * per * (c.Prefs is { InvertLook: true } ? -1 : 1), -1.3f, 1.3f); // v0.1.2 (rtsui, B13 gap 43): look speed and invert
             if (_ride == Ride.Tank) { var o = Ox(c); _pitch = Math.Clamp(_pitch, -o.PitchDown * MathF.PI / 180, o.PitchUp * MathF.PI / 180); } // the Ox's gun dips and rises only so far (the rules hold it there too)
         }
         float Axis(string a, string b) => (input.Held.Contains(a) ? 1 : 0) - (input.Held.Contains(b) ? 1 : 0);

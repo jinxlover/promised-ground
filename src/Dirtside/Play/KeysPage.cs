@@ -91,6 +91,7 @@ public static class KeysPage
         ui.Text("Keys", null, 22); ui.Space(4);
         ui.Text("Camera control:"); ui.SameLine(); ui.Call("keys.arrows"); if (ui.Keycaps(Arrows, ArrowsTop, ArrowsBottom, !s.Wasd)) Use(host, false); ui.SameLine(); ui.Call("keys.wasd"); if (ui.Keycaps(Wasd, WasdTop, WasdBottom, s.Wasd)) Use(host, true);
         ui.Space(4); var pan = host.Settings.PanSpeed; if (ui.Slider("pan", "Panning speed (%)", ref pan, PlaySettings.PanLeast, PlaySettings.PanMost, "0")) host.Remember(host.Settings with { PanSpeed = Math.Clamp(pan, PlaySettings.PanLeast, PlaySettings.PanMost) });
+        CameraPrefs.Draw(ui, host); // v0.1.2 (rtsui): edge panning, look speed and invert, zoom speed, the small map's size
         ui.Space(6);
         if (_listening is { } deed)
         {
