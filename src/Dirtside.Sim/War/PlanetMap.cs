@@ -225,6 +225,14 @@ public sealed class PlanetMap
                 }
             }
         }
+        // v0.1.4 (note 5, the owner: "a copper mine on a copper field placed near the ship"): a small field beside our ship only, for the starter kit's mine. Its own dice (from where the ship
+        // stands), so the rest of the map is as it was; near enough that a mine on its side nearest the ship stands whole inside the ship's influence (BattleSim.KitOne). No room for it: this layout is thrown away.
+        var nd = new Dice(Dice.Mix((ulong)(uint)BitConverter.SingleToInt32Bits(land.Ship.X) << 32 ^ (uint)BitConverter.SingleToInt32Bits(land.Ship.Y) ^ 0x4EA2C0FFEEUL)); for (var o = 0; o < d.Ores.Length; o++)
+        {
+            var ore = d.Ores[o]; if (!ore.Used || ore.Near <= 0) continue; var put = false;
+            // East of the ship (away from the Hive, which lies westwards, and clear of the landing, which stands west of it: SettleWar), on flat ground: the flattest first, a little steeper after.
+            for (var t = 0; t < 120 && !put; t++) { var r = nd.Range(ore.NearFrom, MathF.Max(ore.NearFrom, ore.NearTo)); var a = nd.Range(-1.1f, 1.1f); put = Put(o, land.Ship + r * new Vector2(MathF.Cos(a), MathF.Sin(a)), ore.Near * war.Pool, true, 40, 0.06f + 0.004f * t); } if (!put) return null;
+        }
         return fields;
     }
 

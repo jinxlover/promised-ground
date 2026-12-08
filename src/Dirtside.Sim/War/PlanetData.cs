@@ -26,7 +26,7 @@ public sealed partial class BattleData
 
     /// <summary>One thing in the ground. Coal, stone, crude and heavy ore are there already, unused: give them a <see cref="Good"/> and set "used".</summary>
     /// <param name="FromUs">Clear and Within are measured from our ship alone: the advanced things, so that nobody needs them early.</param>
-    public sealed record OreData(string Name, string Shown, Good Good, bool Used, bool FromUs, string Colour, float Chance, int Amount, float Clear, float Within, int Pool, float PoolFrom, float PoolTo, int First, string? Glint = null); // v0.1.1 (A3 note 19): Glint: the colour of the top of each lump (null: its own colour)
+    public sealed record OreData(string Name, string Shown, Good Good, bool Used, bool FromUs, string Colour, float Chance, int Amount, float Clear, float Within, int Pool, float PoolFrom, float PoolTo, int First, string? Glint = null, int Near = 0, float NearFrom = 0, float NearTo = 0); // v0.1.1 (A3 note 19): Glint: the colour of the top of each lump (null: its own colour). v0.1.4 (note 5, the owner): Near: a small field this rich beside our ship only, NearFrom..NearTo m from it (0: none), for the starter kit's mine
 
     /// <param name="Richer">A field this far from both starts is 2 to the power Power times as rich as one beside them.</param>
     /// <param name="Finds">Our people find ore this near to them.</param>

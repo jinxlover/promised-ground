@@ -117,7 +117,11 @@ public sealed partial class BattleSim
     /// <summary>What a bug no round of his can hurt adds to its place in his choice: further than any range, so it is shot only when nothing else is there.</summary>
     private const float NoHurt = 400;
 
-    private float EyeOf(in Body b) => _g.Walk(b.X, b.Z) + (b.InTrench ? 0.38f : b.Riding ? _d.Steady.Eye : 1.05f); // riding: only the gunner of a gun truck looks, from up on it
+    /// <summary>v0.1.4 (note 8): how far over the lip a man standing on a trench's floor has his eyes (steer.json eye less war.json digIn.depth): where he looks and fires from.</summary>
+    private float TrenchEye => _d.Steer.Eye - _field.TrenchDepth; // deeper than his eyes (the settings allow it): under the lip, and he sees and fires at nothing, as drawn
+    /// <summary>v0.1.4 (note 8): his muzzle, just under his eye, over the lip.</summary>
+    private float TrenchMuzzle => TrenchEye - 0.02f;
+    private float EyeOf(in Body b) => _g.Walk(b.X, b.Z) + (b.InTrench ? TrenchEye : b.Riding ? _d.Steady.Eye : 1.05f); // riding: only the gunner of a gun truck looks, from up on it
 
     private bool Sights(ref Body b, float eye, int t)
     {
@@ -142,7 +146,7 @@ public sealed partial class BattleSim
     private bool Shot(int i, ref Body b, int target, BattleData.Weapon w, float at, FxList fx, float ox, float oz, float oy)
     {
         var port = !float.IsNaN(oy);
-        ref var s = ref _s[target]; var p = _d.People; var trench = b.InTrench && s.InTrench; var y = port ? oy : trench ? _g.Walk(b.X, b.Z) - 0.4f : b.InTrench ? _g.Walk(b.X, b.Z) + 0.36f : b.Riding ? _g.Walk(b.X, b.Z) + _d.Steady.Eye - 0.05f : _g.Walk(b.X, b.Z) + (b.Threat >= 0 ? 1.35f : 1.0f); float dx = s.X - ox, dz = s.Z - oz, d = MathF.Max(0.5f, MathF.Sqrt(dx * dx + dz * dz));
+        ref var s = ref _s[target]; var p = _d.People; var trench = b.InTrench && s.InTrench; var y = port ? oy : trench ? _g.Walk(b.X, b.Z) - 0.4f : b.InTrench ? _g.Walk(b.X, b.Z) + TrenchMuzzle : b.Riding ? _g.Walk(b.X, b.Z) + _d.Steady.Eye - 0.05f : _g.Walk(b.X, b.Z) + (b.Threat >= 0 ? 1.35f : 1.0f); float dx = s.X - ox, dz = s.Z - oz, d = MathF.Max(0.5f, MathF.Sqrt(dx * dx + dz * dz));
         var speed = BoltSpeed(w); var lead = d / speed; dx += s.VX * lead; dz += s.VZ * lead; // v0.1.2: led by the bolt's own flight (a bullet's was d / 800)
         var ty = s.Foot + (s.Head - s.Foot) * b.AimAt; var spread = w.Spread * 0.001f / b.Skill * (1 + 1.3f * b.Press) * (b.Nerve < p.Shaken ? 1.8f : 1) * (d > w.Good ? d / w.Good : 1) * (b.Role == Role.Gunner && !b.InTrench && b.Threat >= 0 ? 2.5f : 1); if (_w is not null) spread *= Aims(_squads[b.Group]); spread *= PoseAim(i); /* Build 5: the pose (BattleSim.Pose.cs) */ if (b.Riding && _w is not null) spread *= RideAim(b); /* v0.1.2 (armour W4): from a moving vehicle, wider */
         var yaw0 = MathF.Atan2(dx, dz); var pitch0 = MathF.Atan2(ty - y, d);

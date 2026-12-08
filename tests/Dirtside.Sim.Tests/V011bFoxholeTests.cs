@@ -49,11 +49,11 @@ public class V011bFoxholeTests
         Assert.Equal(2, Places(3)); Assert.Equal(11, Places(17)); Assert.Equal(8, Places(12.5f)); Assert.Equal(1, Places(0.8f));
     }
 
-    /// <summary>Note 9: the step men in a trench are drawn on comes from war.json digIn.step and the settings page can change it.</summary>
+    /// <summary>v0.1.4 (note 8; was the v0.1.1b step, gone: no man is lifted): the trench depth comes from war.json digIn.depth and the settings page can change it.</summary>
     [Fact]
-    public void TheTrenchStepIsInTheData()
+    public void TheTrenchDepthIsInTheData()
     {
-        Assert.Equal(1.25f, BattleData.Load().DigIn.Step); Assert.Equal(0.5f, With(("war.digIn.step", 0.5f)).DigIn.Step);
+        Assert.Equal(1.45f, BattleData.Load().DigIn.Depth); Assert.Equal(1.6f, With(("war.digIn.depth", 1.6f)).DigIn.Depth);
     }
     // v0.1.2 (entrench W2): the two checks of men digging a foxhole longer by themselves are gone with digging by itself (the owner: troops never dig unless told);
     // Entrench is checked in V012TrenchTests.

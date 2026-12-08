@@ -25,7 +25,8 @@ public sealed partial class BattleData
     /// <summary>economy W1 (B1): what one labourer carries of each good on foot, and the times of lifting, setting down and feeding a works; HowitzerTeam, MortarTeam: men who carry a gun;
     /// PileJoin: metres within which goods set down join a pile; PilesMost: the most piles at once.</summary>
     public sealed record LabourCarryData(int Ore = 10, int IronOre = 10, int Coal = 10, int Food = 10, int Iron = 10, int Copper = 10, int Steel = 5, int Cartridges = 1, int Shells = 4, int Rockets = 2,
-        int HowitzerTeam = 4, int MortarTeam = 1, float LiftSeconds = 1.0f, float SetSeconds = 1.0f, float FeedSeconds = 1.4f, float PileJoin = 6, int PilesMost = 60);
+        int HowitzerTeam = 4, int MortarTeam = 1, float LiftSeconds = 1.0f, float SetSeconds = 1.0f, float FeedSeconds = 1.4f, float PileJoin = 6, int PilesMost = 60,
+        float StuckAfter = 20, float StuckGain = 1, int PickupFails = 2, float ShunFor = 60, float EdgeGap = 1.5f, float EdgeSpread = 1.3f); // v0.1.4 (note 4): a stuck carrier gives up; carriers aim at a wall, spread
 
     /// <summary>artillery W2 (B1 2.9, board q4): a gun turns at Turn (rad/s) with a full crew, never slower than TurnLeast of that with fewer (vehicle turrets: their own rate by the same
     /// share). Gun pits move (B13 gap 14, board q44; War/BattleSim.War.Tow.cs): PackSeconds to pack one up, SetSeconds to set it up again; its crew drag it at DragPace (m/s), at least
