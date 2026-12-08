@@ -130,6 +130,7 @@ public sealed class WarPanels : IPlayPart
         Corner(c, ui);
         if (_tree.Open) { if (_treeAsked != _asked) { _treeAsked = _asked; _tree.Set(_makes, (s, size) => ui is Ui u ? u.Measure(s, size) : s.Length * size * 0.5f); } _tree.Draw(c, ui, w); return; } // the tree covers the rest
         if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && b.Side == Side.Humans && KindOf(b) is { } k) { Building(c, ui, at, b, k); at.X -= Wide + 8; }
+        else if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var wb) && wb.Side != Side.Humans && KindOf(wb) is { } wk) { Warren(ui, at, wb, wk); at.X -= Wide + 8; } // v0.1.3 (look, #7)
         if (_supply) Supply(c, ui, at);
     }
 
@@ -188,6 +189,16 @@ public sealed class WarPanels : IPlayPart
             ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { var keep = b.Doomed; foreach (var n in Chosen(c)) if (_war!.Building(n, out var one)) c.Battle.Give(new Order(OrderKind.Deconstruct, n, one.X, one.Z, one.X, one.Z, Then: keep)); c.Deeds.Did(keep ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"; v0.1.2: to every one chosen
             if (b.Doomed) ui.Text("Marked for Deconstruct", Ui.Dim, 13); else if (b.Built < 1) ui.Text("Not built yet: full refund", Ui.Dim, 13);
         }
+        ui.EndPanel();
+    }
+
+    /// <summary>v0.1.3 (look, playtest #7): a chosen Warren (or the Hive): its health, the rooms cleared, and the floor the cutaway shows (Floor up / Floor down step it). Nothing to order.</summary>
+    private static void Warren(IUi ui, Vector2 at, in BuildingNow b, BuildingInfo k)
+    {
+        if (!ui.Panel("building", k.Shown, at, new Vector2(Wide, 0), false)) { ui.EndPanel(); return; }
+        if (b.HealthFull > 0) ui.Text($"Health {b.Health / b.HealthFull * 100:0}%", Ui.Bone, 14);
+        if (b.RoomsAll > 0) ui.Text($"Rooms cleared {b.RoomsCleared} of {b.RoomsAll}", b.Secured >= 0 ? Green : Ui.Bone, 14);
+        if (Dirtside.Places.CutAway.FloorShown(b.Number, out var floor, out var floors)) ui.Text($"Floor {floor + 1} of {floors}", Ui.Bone, 14);
         ui.EndPanel();
     }
 

@@ -435,6 +435,7 @@ public sealed class FrameRenderer : IDisposable
             c.Night = new Vector4(n.Night, n.Stars, d?.PlantGlow ?? 0, d?.BugGlow ?? 0); c.MoonDirection = new Vector4(n.Moon, Math.Clamp(moon.Size, 0, 30) * MathF.PI / 360);
             c.MoonColour = new Vector4(C(k.Moon, new Vector3(0.75f, 0.8f, 0.9f)), n.MoonShown); c.StarsColour = new Vector4(C(k.Stars, Vector3.One), 1 + (lamps - 1) * n.Night);
         }
+        var dark = day is { } now ? now.Night : 0; c.OursNight = d is null ? Vector4.Zero : new Vector4(MathF.Max(0, d.OursFill), MathF.Max(0, d.OursRim), MathF.Max(0, d.OursPlaces), 0) * dark; // v0.1.3 (look, #8/#32)
         c.PlantGlow = new Vector4(C(k.PlantGlow, new Vector3(0.55f, 0.5f, 0.95f)), MathF.Max(0, d?.PlantWet ?? 0)); c.BugGlow = new Vector4(C(k.BugGlow, new Vector3(0.75f, 0.95f, 0.5f)), d?.BugFade ?? 6);
     }
 

@@ -1910,7 +1910,10 @@
       "plants": {"name": "Glowing plants in 8 m", "means": "Most.", "step": 1, "more": true, "range": [0, 120]},
       "plantNear": {"name": "Glowing plants drawn within (m)", "means": "", "more": true, "range": [0, 420]},
       "plantWet": {"name": "More plants on wet ground", "means": "", "more": true, "range": [0, 3]},
-      "headlamps": {"name": "Headlamps", "means": "", "range": [0, 4]} } },
+      "headlamps": {"name": "Headlamps", "means": "", "range": [0, 4]},
+      "oursFill": {"name": "Our men seen at night", "means": "", "unit": "%", "range": [0, 1]},
+      "oursRim": {"name": "Our men's edge at night", "means": "", "unit": "%", "range": [0, 1]},
+      "oursPlaces": {"name": "Our buildings seen at night", "means": "", "unit": "%", "range": [0, 1]} } },
     {"tab": "Planet", "group": "The moon", "at": "planet.look.day.moon", "track": "night", "numbers": {
       "strength": {"name": "Moonlight", "means": "Share of the sun's.", "unit": "%", "range": [0, 1]},
       "height": {"name": "Moon's height (degrees)", "means": "", "range": [0, 140]},

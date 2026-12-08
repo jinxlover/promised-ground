@@ -228,7 +228,12 @@ public sealed partial class PlayApp : IKeysHost
     public void Remember(PlaySettings s) { Settings = s; s.Save(_settingsFile); }
     public void Continue() { if (_menu.Front) Start(now: false); _menu.Close(); }
     /// <summary>To the ship in a war, to the line in a battle.</summary>
-    private void Start(bool now) { if (_sim is { AtWar: true } s && s.Building(s.War.Ours, out var ship)) _camera?.GoTo(new Vector2(ship.X - 60, ship.Z), 220, 90, now); else _camera?.GoTo(Line, now && _menu.Front ? 125 : LineWidth, 90, now); }
+    /// <summary>v0.1.3 (look, playtest #22): in a war north is up the window (PlayCamera.NorthYaw), as on the New Game map and the minimap; the ship sits below the middle.</summary>
+    private void Start(bool now)
+    {
+        var war = _sim is { AtWar: true }; if (_camera is { } cam) cam.StartYaw = war ? PlayCamera.NorthYaw : PlayCamera.LineYaw;
+        if (war && _sim!.Building(_sim.War.Ours, out var ship)) _camera?.GoTo(new Vector2(ship.X, ship.Z - 60), 220, PlayCamera.NorthYaw, now); else _camera?.GoTo(Line, now && _menu.Front ? 125 : LineWidth, war ? PlayCamera.NorthYaw : PlayCamera.LineYaw, now);
+    }
     /// <summary>The trench in the lower half of the window, the ground the bugs come over above it.</summary>
     private static readonly Vector2 Line = new(-28, 0); private const float LineWidth = 115;
     /// <summary>The same setup again plays the same recording again; any other is a battle of the player's own.</summary>
@@ -268,7 +273,7 @@ public sealed partial class PlayApp : IKeysHost
     private void Show(BattleSim sim)
     {
         var watch = Stopwatch.StartNew(); _sim = sim; var from = Setup.Save; var made = Setup; Setup = Setup with { Save = null }; if (from is not null) Balance(from); _tape = new BattleTape(sim, made, _spareMen, _spareBugs, SettingsState.Known, _recording, GameLog.Path == "" ? null : Path.Combine(GameLog.Folder, $"{Path.GetFileNameWithoutExtension(GameLog.Path)} battle {Battles + 1}.txt")); BattleTape.Current = _watch.Tape = _tape; _watch.Steps = 0; _told = 0; _time = _drawn = 0; Array.Clear(_heat); _endSeen = _over = false; _endWas = BattleEnd.None; _index = 0; var earth = sim.Earth;
-        var land = sim.AtWar ? Math.Max(sim.HalfSize, earth.Land.HalfSize) : sim.HalfSize; var camera = new OrbitCamera { MaxWidth = MathF.Max(OrbitCamera.MaxViewWidth, (float)land * 4), Focus = Vector3.Zero, ViewWidthMetres = 100, YawDeg = 90, Ground = (x, z) => earth.Roofed(x + (_camera?.OriginX ?? 0), z + (_camera?.OriginZ ?? 0)) }; _camera = null; var view = _view = new PlayView(camera, sim.Ground);
+        var land = sim.AtWar ? Math.Max(sim.HalfSize, earth.Land.HalfSize) : sim.HalfSize; var camera = new OrbitCamera { MaxWidth = MathF.Max(OrbitCamera.MaxViewWidth, (float)land * 4), Focus = Vector3.Zero, ViewWidthMetres = 100, YawDeg = sim.AtWar ? PlayCamera.NorthYaw : PlayCamera.LineYaw, Ground = (x, z) => earth.Roofed(x + (_camera?.OriginX ?? 0), z + (_camera?.OriginZ ?? 0)) }; _camera = null; var view = _view = new PlayView(camera, sim.Ground);
         var hand = _camera = new PlayCamera(camera, earth.Roofed, land) { Under = at => { view.Set(_ui.Size, _picture!.Aspect, _camera!.OriginX, _camera.OriginZ); return view.Under(at); } }; Start(now: true); _picture = Paint(sim, camera, "Laying out the battle"); var (w, h) = (_picture.Width, _picture.Height); _picture.SetOrigin(hand.OriginX, hand.OriginZ);
         var c = new PlayContext
         {
@@ -401,9 +406,9 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>The line, or where most has happened in the last seconds.</summary>
     private void GoHome()
     {
-        var k = 0; for (var i = 1; i < _heat.Length; i++) if (_heat[i] > _heat[k]) k = i; if (_heat[k] < 4) { _camera?.GoTo(Line, LineWidth, 90); return; } var sum = Vector3.Zero;
+        var k = 0; for (var i = 1; i < _heat.Length; i++) if (_heat[i] > _heat[k]) k = i; if (_heat[k] < 4) { _camera?.GoTo(Line, LineWidth, _camera.StartYaw); return; } var sum = Vector3.Zero;
         for (var z = -1; z <= 1; z++) for (var x = -1; x <= 1; x++) if (k % Side + x is >= 0 and < Side and var i && k / Side + z is >= 0 and < Side and var j) { var w = _heat[j * Side + i]; sum += new Vector3((i + 0.5f - Side / 2) * Cell, (j + 0.5f - Side / 2) * Cell, 1) * w; }
-        _camera?.GoTo(new Vector2(sum.X, sum.Y) / sum.Z, 95, 90);
+        _camera?.GoTo(new Vector2(sum.X, sum.Y) / sum.Z, 95, _camera.StartYaw);
     }
     private void Warm()
     {

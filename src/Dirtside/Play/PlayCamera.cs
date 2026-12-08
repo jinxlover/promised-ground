@@ -73,8 +73,11 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
     public bool EdgePan { get; set; } = true; public float LookSpeed { get; set; } = 1; public bool InvertLook { get; set; } public float ZoomSpeed { get; set; } = 1;
     /// <summary>The settings and keys of this frame.</summary>
     public void Use(PlaySettings s, KeyMap keys) { Keys = keys; EdgePan = s.EdgePan; LookSpeed = s.LookSpeed / 100; InvertLook = s.InvertLook; ZoomSpeed = s.ZoomSpeed / 100; }
-    /// <summary>The turn the view starts with (north up the window, as PlayApp starts it) and the usual tilt; place and zoom are kept. Gap 39: the Reset view key and the compass.</summary>
-    public const float StartYaw = 90;
+    /// <summary>v0.1.3 (look, playtest #22): north up the window in a war, as the New Game map and the minimap draw it (map -Z up the screen, +X to the right: yaw 0).
+    /// The battle behind the menu keeps its line across the window (<see cref="LineYaw"/>).</summary>
+    public const float NorthYaw = 0, LineYaw = 90;
+    /// <summary>The turn the view starts with (PlayApp sets it: <see cref="NorthYaw"/> in a war) and the usual tilt; place and zoom are kept. Gap 39: the Reset view key and the compass.</summary>
+    public float StartYaw { get; set; } = NorthYaw;
     public void ResetView() { _tilt = 0; _go = new Vector2((float)X, (float)Z); _goWidth = _width; _goYaw = StartYaw; }
     /// <summary>The view's turn now, degrees (the compass draws it).</summary>
     public float Yaw => camera.YawDeg;
