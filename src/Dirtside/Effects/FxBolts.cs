@@ -51,7 +51,8 @@ public sealed unsafe class FxBolts : IParticleEffect, IPostBolts, IDisposable
     {
         _gpu = gpu; _frame = frame; _scene = scene; var look = Look.GameLook.Bolts ?? new Look.BoltsLook();
         _all = new One[Math.Clamp(look.Most, 256, 1 << 15)]; _key = new float[_all.Length]; _order = new int[_all.Length]; _drawn = new Gpu[MaxDrawnCap];
-        _tilesX = (scene.OutputWidth + Tile - 1) / Tile; _tilesY = (scene.OutputHeight + Tile - 1) / Tile; // drawn after TAA: at the output's size _tileCount = new uint[_tilesX * _tilesY]; _tileStart = new uint[_tilesX * _tilesY];
+        // Drawn after TAA: tiles at the output's size.
+        _tilesX = (scene.OutputWidth + Tile - 1) / Tile; _tilesY = (scene.OutputHeight + Tile - 1) / Tile; _tileCount = new uint[_tilesX * _tilesY]; _tileStart = new uint[_tilesX * _tilesY];
         try
         {
             (_list, _listMemory, _listMapped) = Make((long)MaxDrawnCap * sizeof(Gpu));

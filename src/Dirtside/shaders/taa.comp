@@ -215,7 +215,7 @@ void main()
                 float gamma = mix(mix(pc.params.z, 0.75, doubt), 0.6, reactive);
                 float clip;
                 vec3 h = clipToBox(toYCoCg(weigh(sampleHistory(prevUv))), mean, sigma, gamma, clip);
-                float a = mix(blend, max(blend, 0.5), doubt);
+                float a = min(mix(blend, max(blend, 0.5), doubt), 1.0);
                 result = mix(h, current, mix(a, max(a, 0.85), reactive));
                 debugCode = 3;
                 debugClip = clamp(clip - 1.0, 0.0, 1.0);

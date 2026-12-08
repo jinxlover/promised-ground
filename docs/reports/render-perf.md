@@ -33,8 +33,17 @@ Worktree `E:/Dirtside-data/wt/render-perf`, branch `track/render-perf` from `mai
 
 ## Checks (crash checks only)
 - The game builds in Release; every shader compiles (`RenderPerfTests`, broken once on purpose to prove it catches a bad shader).
-- Full Dirtside.Tests suite: see the end of this file.
+- Full Dirtside.Tests suite: 781 of 805 passed first time. One failure was ours (a test that pins the frame block's shape; updated for the
+  two new values). The other 23 fail identically on untouched v0.1.2 (checked in a throwaway copy of d70506e): missing sound and model
+  files in a fresh worktree, the pile ruin, old panel and text checks. Not ours; left as they were.
+- An independent review of the whole diff found one crash (a comment swallowed two lines in FxBolts: effects would not have started)
+  and two small slips (SSAO upsample offset, a TAA weight over 1). All three fixed.
 - Nothing was run on the graphics card. The owner runs the game and the bench.
 
 ## Files where the picture meets the rules
 None changed. `FrameConstants` gained two vec4 at the end (`OutputSize`, `Fog`), mirrored in `lighting.glsl`.
+
+## Asked of the owner
+Run the game and play a heavy barrage. Bench, once at full size and once rebuilt from 0.77:
+`Dirtside --live gate --bugs 3400 --men 200 --from 14 --focus -62,0,150,0,42 --bench`
+`Dirtside --live gate --bugs 3400 --men 200 --from 14 --focus -62,0,150,0,42 --bench --scale 0.77`

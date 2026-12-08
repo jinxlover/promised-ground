@@ -42,7 +42,7 @@ void main()
         // difference, so the trench edge stays sharp. If none lies at this depth (a thin pole), the nearest in depth stands in.
         ivec2 half_ = imageSize(aoRaw);
         float centre = linearDepth(texelFetch(sceneDepth, px, 0).r);
-        vec2 at = (vec2(px) + 0.5) * 0.5 - 0.5; // this pixel among the half-size samples (each taken at pixel 2q)
+        vec2 at = vec2(px) * 0.5; // this pixel among the half-size samples (each taken at pixel 2q)
         ivec2 base = ivec2(floor(at)) - 1;
         float sum = 0.0, weight = 0.0, best = 1e9, bestAo = 1.0;
         for (int y = 0; y < 4; y++)
