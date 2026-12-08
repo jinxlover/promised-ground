@@ -350,7 +350,7 @@ namespace Dirtside.Sim.Battle
         private void GiveKit(in Dirtside.Sim.Order o)
         {
             if (_w is null) return; InvSize(); var i = SlotOf(o.Group); if (i < 0 || !Kitted(i)) return; ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Riding || b.Within >= 0 && o.Man != KitPlace.Drop || b.Side != Side.Humans) return;
-            var n = (int)Math.Clamp(o.X, -100000, 100000); if (n == 0 || o.What <= 0 || o.What >= _itemMost.Length) return;
+            var n = (int)Math.Clamp(o.X, -100000, 100000); if (n == 0 || o.What < 0 || o.What == 0 && n > 0 || o.What >= _itemMost.Length) return; // What 0, taken: everything small he can use (direct control's kit key)
             _kgOther[i] = o.Man; _kgItem[i] = o.What; _kgCount[i] = n; _kgStage[i] = 1; _kgTime[i] = 0; Log(i, false, Side.Humans, n > 0 ? Choice.HandOut : Choice.FetchAmmunition, Why.Ordered, b.X, b.Z, o.Man);
         }
 

@@ -249,7 +249,7 @@ public sealed partial class BattleSim
     {
         ref var c = ref _b[i]; if (c.Load != (byte)Good.Cartridges) return; c.Load = 0; c.Many = 0; var q = _squads[c.Group]; var left = _d.Supply.RoundsPerCrate; q.Fetcher = -1; while (left > 0)
         {
-            var best = -1; var least = 1f; for (var m = q.First; m < q.First + q.Count; m++) { ref var b = ref _b[m]; if (!b.Able) continue; var has = b.Mags / (float)Math.Max(1, WeaponOf(b).Magazines); if (has < least) { least = has; best = m; } }
+            var best = -1; var least = 1f; for (var m = q.First; m < q.First + q.Count; m++) { ref var b = ref _b[m]; if (!b.Able || Kitted(m) && RoomFor(m, AmmoItemOf(b)) <= b.Mags - _invMags[m]) continue; /* v0.1.2 (sergeant W5): a full pack takes no more */ var has = b.Mags / (float)Math.Max(1, WeaponOf(b).Magazines); if (has < least) { least = has; best = m; } }
             if (best < 0) break; ref var o = ref _b[best]; o.Mags++; left -= Math.Max(1, WeaponOf(o).Magazine);
         }
         for (var m = q.First; m < q.First + q.Count; m++) { ref var b = ref _b[m]; if (!b.Able) continue; b.Grenades = Math.Min(b.Grenades + 1, GrenadesMost(b)); /* baskets: more (BattleSim.War.Kit.cs) */ if (b.Role == Role.Launcher) b.Mounds = Math.Min(b.Mounds + _d.Supply.RocketsPerCrate, _d.Launcher.Magazines); }

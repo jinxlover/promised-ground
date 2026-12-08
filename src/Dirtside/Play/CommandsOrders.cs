@@ -223,7 +223,18 @@ public sealed partial class Commands
     /// <summary>Seconds a split, and a first right-click, are remembered for a forced order (weapons.json commands.forceWindow).</summary>
     private static float ForceWindow(PlayContext c) => c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Commands.ForceWindow : 0.35f;
 
-    private void AttackBug(PlayContext c) { if (BodyAt(c, _rBug) is { } at) Go(c, OrderKind.Attack, at, _rBug, _then); }
+    /// <summary>v0.1.2 (sergeant W5; the owner: right-clicking an enemy makes the squad engage intelligently): each squad in hand is told onto the bug (Attack, What = -10 - its Id); its
+    /// sergeant takes places in reach of it, in cover, and puts it first (War/BattleSim.War.Sergeant.cs). Guns and vehicles go at it as before.</summary>
+    private void AttackBug(PlayContext c)
+    {
+        if (BodyAt(c, _rBug) is not { } at) return;
+        for (var i = 0; i < _n; i++)
+        {
+            if (!_chosen.Contains(_g[i].Number) || Guns(_g[i])) continue; var k = _g[i].Number; var squad = _g[i].Kind is GroupKind.Squad or GroupKind.Engineers && _g[i].Side == Side.Humans;
+            if (squad) _chase.Remove(k); else _chase[k] = (_rBug, Vector2.Zero); Give(c, new Order(OrderKind.Attack, k, at.X, at.Y, What: squad ? -10 - _rBug : 0, Then: _then, Force: _force));
+        }
+        c.Deeds.Did("order engage"); _sent = at; _sentAt = _now; _sentWar = true;
+    }
 
     /// <summary>A line drawn with the button: the ghosts of every selected squad on it, side by side in the order they stand. With one squad a short drag only points the way they look.</summary>
     private void LinePlan(PlayContext c, OrderKind kind, Vector2 a, Vector2 b, Vector2 p0, Vector2 p1, bool then)
