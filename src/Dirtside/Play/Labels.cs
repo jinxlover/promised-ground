@@ -76,7 +76,7 @@ public sealed class Labels
             {
                 // Where it stood in the last frame first, so that labels don't jump about.
                 var k = n == 0 ? o.Try : n <= o.Try ? n - 1 : n; var at = o.At + new Vector2(-o.Wide / 2, -o.High) + Ways[k] * (size + new Vector2(Step)); if (at.X < 2 || at.Y < 2 || at.X + size.X > ui.Size.X - 2 || at.Y + size.Y > ui.Size.Y - 2) continue;
-                box = new Vector4(at, at.X + size.X, at.Y + size.Y); if (Over(_shut, box) || Over(_taken, box)) continue; found = true; o.Try = k;
+                box = new Vector4(at, at.X + size.X, at.Y + size.Y); if (Over(_shut, box) || Over(_taken, box) || TooFar(o, box)) continue; found = true; o.Try = k;
             }
             if (!found) { o.Try = 0; continue; } _taken.Add(box); Shown++; var corner = new Vector2(box.X, box.Y); if (o.Try != 0) { var dot = InterfaceData.Now.Rts.LeaderDot; ui.Line2(o.At, new Vector2(Math.Clamp(o.At.X, box.X, box.Z), Math.Clamp(o.At.Y, box.Y, box.W)), Leader with { W = Leader.W * o.Fade }, 1.6f); ui.Box(o.At - new Vector2(dot / 2), new Vector2(dot), Leader with { W = Leader.W * o.Fade }, dot / 2); }
             ui.Box(corner, size, Plate with { W = Plate.W * o.Fade }, UiStyle.Round); Edge(ui, corner, size, Hairline with { W = Hairline.W * o.Fade }); if (o.Edge.W > 0) ui.Box(corner, new Vector2(3, size.Y), o.Edge with { W = o.Edge.W * o.Fade }); var y = 2f; foreach (var l in o.Lines) { l.Draw(ui, corner + new Vector2(9, y), o.Fade, ui.Measurer, ui.Holds); y += l.Size * 1.2f; }
@@ -86,5 +86,7 @@ public sealed class Labels
     }
     private static void Edge(Ui ui, Vector2 at, Vector2 size, Vector4 ink) { var e = UiStyle.Edge; ui.Box(at, new Vector2(size.X, e), ink); ui.Box(at + new Vector2(0, size.Y - e), new Vector2(size.X, e), ink); ui.Box(at, new Vector2(e, size.Y), ink); ui.Box(at + new Vector2(size.X - e, 0), new Vector2(e, size.Y), ink); }
     private static float Step => InterfaceData.Now.Rts.LabelStep;
+    /// <summary>v0.1.3 (#20): a squad's tag stays by its men: moved aside no further than interface.json rts.labelReach points, or not drawn (the strip has every squad).</summary>
+    private static bool TooFar(One o, in Vector4 box) => o.Key.StartsWith("group ", StringComparison.Ordinal) && Vector2.Distance(o.At, new Vector2(Math.Clamp(o.At.X, box.X, box.Z), Math.Clamp(o.At.Y, box.Y, box.W))) > InterfaceData.Now.Rts.LabelReach;
     private static bool Over(List<Vector4> l, in Vector4 b) { foreach (var o in l) if (b.X < o.Z && b.Z > o.X && b.Y < o.W && b.W > o.Y) return true; return false; }
 }

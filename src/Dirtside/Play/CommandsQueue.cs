@@ -71,12 +71,12 @@ public sealed partial class Commands
     private static float WarNow(PlayContext c) => c.Battle.Tick / (float)ISimView.TicksPerSecond;
 
     /// <summary>The men in hand: what waits in their queue, numbered from where they go now, as a squad's.</summary>
-    private void DrawManQueues(IUi ui, int c0 = -1)
+    private void DrawManQueues(PlayContext c, IUi ui, int c0 = -1)
     {
         for (var k = 0; k < _qN; k++)
         {
             if (_qLen[k] == 0 || ManAt(_qMan[k]) < 0) continue; var from = new Vector2(_qNow[k].X, _qNow[k].Z);
-            for (var q = 0; q < _qLen[k]; q++) { var o = _qWait[k * QueueEach + q]; if (!Walks(o.Kind) && o.Kind != OrderKind.Patrol || o.Kind == OrderKind.Back) continue; var to = new Vector2(o.X, o.Z); ui.Line(from, to, (o.Kind == OrderKind.Attack ? Orange : White) with { W = 0.5f }, 2); ui.Word(to, 2, Num(q + 2), White, 16); NoteWaypoint(c0, q, _qMan[k], to); from = to; }
+            for (var q = 0; q < _qLen[k]; q++) { var o = _qWait[k * QueueEach + q]; if (!Walks(o.Kind) && o.Kind != OrderKind.Patrol || o.Kind == OrderKind.Back) continue; var to = new Vector2(o.X, o.Z); Lead(c, ui, from, to, (o.Kind == OrderKind.Attack ? Orange : White) with { W = 0.5f }, 2); /* v0.1.3 (#20) */ ui.Word(to, 2, Num(q + 2), White, 16); NoteWaypoint(c0, q, _qMan[k], to); from = to; }
         }
     }
 }
