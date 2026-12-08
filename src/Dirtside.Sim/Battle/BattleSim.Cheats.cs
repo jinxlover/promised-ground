@@ -19,7 +19,10 @@ public sealed partial class BattleSim : ICheatable
     private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
 
     /// <summary>Asked before anything from outside is let in.</summary>
-    public IDoor? Door { get; set; }
+    public IDoor? Door { get => _door; set => _door = _stage is { } st ? Behind(st, value) : value; }
+    [Save.Made("belongs to the window")] private IDoor? _door;
+    /// <summary>v0.1.5 (spectate): in a spectate battle every door stands behind the script's own (BattleSim.War.Spectate.cs).</summary>
+    private static IDoor Behind(SpectateStage st, IDoor? door) { if (!ReferenceEquals(door, st)) st.Inner = door; return st; }
     public IReadOnlyList<(string Name, string Kind, Side Side)> Puttable => Puts;
     public bool On(CheatKind switched) => switched < CheatKind.AllOff && (_on & 1u << (int)switched) != 0;
 

@@ -41,7 +41,7 @@ internal static class Marks
     public static readonly Dictionary<string, string> Made = new()
     {
         ["BattleData"] = "read from the files, with the changes the save names", ["Crew"] = "threads", ["Finder"] = "scratch of one thread", ["FxList"] = "filled and emptied within one step", ["ILand"] = "made from the seed", ["PlanetLand"] = "made from the seed", ["PlanetMap"] = "made from the seed", ["Overview"] = "made from the seed",
-        ["BattleSim._prepare"] = "a method", ["BattleSim._groups"] = "a method", ["BattleSim._bodies"] = "a method", ["BattleSim._look"] = "a method", ["BattleSim._snap"] = "a method", ["BattleSim._kinds"] = "made from the numbers", ["BattleSim._clock"] = "measuring only", ["BattleSim.Door"] = "belongs to the window",
+        ["BattleSim._prepare"] = "a method", ["BattleSim._groups"] = "a method", ["BattleSim._bodies"] = "a method", ["BattleSim._look"] = "a method", ["BattleSim._snap"] = "a method", ["BattleSim._kinds"] = "made from the numbers", ["BattleSim._clock"] = "measuring only", 
         ["BattleSim.OnlyKnown"] = "belongs to the window", ["BattleSim._land"] = "scratch of one step",
         ["BattleField.Surface"] = "made from the seed", ["BattleField.Drawn"] = "made from the seed", ["BattleField.Trenches"] = "made from the seed", ["BattleField.Blocks"] = "made from the seed", ["BattleField.Items"] = "made from the seed", ["BattleField.OldCraters"] = "made from the seed",
         ["Footing._base"] = "made from the seed", ["Footing._rise0"] = "made from the seed", ["Footing._hop"] = "the trench net is dug before the battle", ["Footing._far"] = "the trench net is dug before the battle", ["Footing.NodeAt"] = "the trench net is dug before the battle",
