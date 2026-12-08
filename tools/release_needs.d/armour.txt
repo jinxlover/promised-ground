@@ -1,0 +1,2 @@
+# v0.1.2 armour (wave 4): every vehicle's parts (copied with data/ already; listed so the publish check names it if it goes missing)
+data/battle/armour.json
