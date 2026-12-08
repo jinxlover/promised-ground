@@ -24,19 +24,20 @@ public static unsafe partial class ShaderLoader
     public static readonly string[] RaysOnly = ["rt_ambient.comp"];
 
     /// <summary>Every shader there is, compiled into a folder by the names <see cref="Kept"/> looks for. Needs no graphics card (tools/publish_itch.py).
-    /// v0.1.5: both variants (null), or only the one with rays (true) or the plain one (false). The answer is how many were compiled.</summary>
-    public static int CompileAll(string to, bool? rays = null)
+    /// v0.1.5: both variants (null), or only the one with rays (true) or the plain one (false). The answer is how many were compiled.
+    /// <paramref name="fresh"/>: compiled now, neither taken from nor added to the kept ones (the checks: a kept file proves nothing about today's source).</summary>
+    public static int CompileAll(string to, bool? rays = null, bool fresh = false)
     {
         Directory.CreateDirectory(to);
         var files = Directory.EnumerateFiles(Folder).Where(f => Path.GetExtension(f) is ".vert" or ".frag" or ".comp").Select(f => Path.GetFileName(f)!).ToList();
         var all = new List<(string File, bool Rays)>();
         foreach (var variant in rays is { } only ? [only] : new[] { true, false })
             all.AddRange(files.Where(f => variant || !RaysOnly.Contains(f)).Select(f => (f, variant)));
-        Parallel.ForEach(all, f => { var bytes = Spirv(f.File, f.Rays, out var key); File.WriteAllBytes(Path.Combine(to, key + ".spv"), bytes); });
+        Parallel.ForEach(all, f => { var bytes = Spirv(f.File, f.Rays, out var key, fresh); File.WriteAllBytes(Path.Combine(to, key + ".spv"), bytes); });
         return all.Count;
     }
 
-    private static byte[] Spirv(string fileName, bool rays, out string key)
+    private static byte[] Spirv(string fileName, bool rays, out string key, bool fresh = false)
     {
         var path = Path.Combine(Folder, fileName);
         if (!File.Exists(path))
@@ -52,7 +53,7 @@ public static unsafe partial class ShaderLoader
 
         var source = Preprocess(path, stageDefine, rays);
         key = Key(kind.ToString(), source, rays ? Target : "");
-        if (Kept(key) is { } ready)
+        if (!fresh && Kept(key) is { } ready)
             return ready;
         // Compiling takes far longer than the rest of loading, so what was compiled is kept, by what it was compiled from.
 
@@ -78,7 +79,7 @@ public static unsafe partial class ShaderLoader
         using (spirv)
         {
             var bytes = new ReadOnlySpan<byte>(spirv.GetBytes(), (int)spirv.GetLength()).ToArray();
-            Keep(key, bytes);
+            if (!fresh) Keep(key, bytes);
             return bytes;
         }
     }

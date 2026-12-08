@@ -40,7 +40,8 @@ public class RtPlumbingTests
             var lines = ShaderLoader.Preprocess(path, stage).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("//")).ToArray();
             Assert.Equal("#version 460", lines[0]);
             Assert.Equal("#extension GL_EXT_ray_query : require", lines[1]);
-            Assert.Equal($"#define {stage} 1", lines[2]);
+            Assert.Equal("#define RT 1", lines[2]); // v0.1.5: the ray-traced lines of a file are its #ifdef RT ones
+            Assert.Equal($"#define {stage} 1", lines[3]);
             Assert.DoesNotContain(lines, l => l.StartsWith("#version 450"));
             Assert.Contains("#version 450", File.ReadAllText(path));
         }
@@ -91,8 +92,9 @@ public class RtPlumbingTests
         Assert.Contains("#include \"rt.glsl\"", File.ReadAllText(Path.Combine(ShaderLoader.Folder, "lighting.glsl")));
     }
 
+    /// <summary>v0.1.5: a card without ray queries is no longer refused: it is lit plainly (V015RtTests has the rest).</summary>
     [Fact]
-    public void A_card_without_ray_queries_is_refused_in_plain_words()
+    public void A_card_without_ray_queries_is_told_apart()
     {
         var was = GpuContext.Pretend;
         try
@@ -103,16 +105,14 @@ public class RtPlumbingTests
             Assert.True(GpuContext.LacksRays(extensions: true, features: false));
             GpuContext.Pretend = "noray";
             Assert.True(GpuContext.LacksRays(extensions: true, features: true));
-            var missing = new List<string>(); if (GpuContext.LacksRays(true, true)) missing.Add(GpuContext.Rays);
-            Assert.Equal("lacks ray queries", GpuContext.Verdict(acted: false, missing));
-            Assert.Equal("good", GpuContext.Verdict(false, []));
+            Assert.Equal("good, no ray queries (plain lighting)", GpuContext.Verdict(acted: false, [], rays: false));
+            Assert.Equal("good, ray queries", GpuContext.Verdict(false, [], rays: true));
+            Assert.Equal("lacks dynamicRendering", GpuContext.Verdict(false, ["dynamicRendering"], rays: false));
         }
         finally { GpuContext.Pretend = was; }
-        var told = GpuContext.NoRays("Old Card 550");
-        Assert.Contains("Old Card 550", told); Assert.Contains("cannot do ray tracing", told); Assert.Contains(PlainTrouble.Driver, told);
     }
 
-    /// <summary>Every shader compiles for Vulkan 1.3 and SPIR-V 1.6 with the ray query extension, the ones that discard included.</summary>
+    /// <summary>Every shader compiles for Vulkan 1.3 and SPIR-V 1.6 with the ray query extension, the ones that discard included (the variant for a card with rays).</summary>
     [Fact]
     public void Every_shader_compiles_at_the_new_target()
     {
@@ -121,7 +121,7 @@ public class RtPlumbingTests
         var to = Path.Combine(Path.GetTempPath(), "dirtside-rt-shaders-" + Environment.ProcessId);
         try
         {
-            Assert.Equal(all, ShaderLoader.CompileAll(to)); Assert.True(all > 90, $"{all} shaders");
+            Assert.Equal(all, ShaderLoader.CompileAll(to, rays: true, fresh: true)); Assert.True(all > 90, $"{all} shaders");
             var made = Directory.GetFiles(to, "*.spv"); Assert.Equal(all, made.Length);
             // SPIR-V 1.6: the second word of each file is the version
             foreach (var f in made) { var bytes = File.ReadAllBytes(f); Assert.Equal(0x07230203u, BitConverter.ToUInt32(bytes, 0)); Assert.Equal(0x00010600u, BitConverter.ToUInt32(bytes, 4)); }
