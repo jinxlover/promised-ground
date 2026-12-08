@@ -49,13 +49,17 @@ public class RtShowcaseTests
         Assert.Equal(0, g.Level); Assert.Equal(new RayBudget(), rays.Budget); // all given back on a fast card
     }
 
-    [Fact]
-    public void When_the_processor_holds_the_frame_up_only_the_rungs_that_spare_it_are_taken()
+    [Theory]
+    [InlineData(10.0, 20.0, 1.0)]  // the processor holds the frame up: the card barely waited for
+    [InlineData(13.5, 18.0, 13.0)] // the card within its limit, but most of the frame spent waiting for it (the first stills: all six rungs went here for nothing)
+    public void While_the_card_is_within_its_limit_no_ray_rung_is_spent(double card, double frame, double wait)
     {
         var rays = new RayGovernor(new RayBudget()); var g = ShowcaseGovernor.For(new ShowcaseBudget { Scale = 0.64f, Bugs = 1500 }, rays.Steps);
-        for (var f = 0; f < 400; f++) g.Feed(10, 20, 1, false); // card fast, the frame slow, almost no wait for the card
-        Assert.Equal(3, g.Level); Assert.All(Enumerable.Range(0, g.Ladder.Count).Where(g.Taken), i => Assert.False(g.Ladder[i].Card));
-        Assert.Equal(new RayBudget().AoDistance, rays.Budget.AoDistance); Assert.Equal(0, rays.Budget.HeroTriangles); Assert.Equal(80, rays.Budget.CrowdRange);
+        Assert.All(g.Ladder, s => Assert.True(s.CardOver));
+        for (var f = 0; f < 400; f++) g.Feed(card, frame, wait, false);
+        Assert.Equal(0, g.Level); Assert.Equal(new RayBudget(), rays.Budget); Assert.True(g.NoneLeft > 0); // still counted as a slow frame nothing could help
+        for (var f = 0; f < 40; f++) g.Feed(15.5, frame, wait, false); Assert.Equal(2, g.Level); // the card over: the rungs are taken again, one in twenty frames
+        var (plain, _) = (ShowcaseGovernor.For(new ShowcaseBudget { Scale = 0.77f, Bugs = 2500 }), 0); Assert.All(plain.Ladder, s => Assert.False(s.CardOver)); // the plain copy's rungs as they were
     }
 
     [Theory]

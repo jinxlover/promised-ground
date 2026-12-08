@@ -14,7 +14,8 @@ public sealed class ShowcaseBudget
 /// <param name="Live">True: the number can change between two frames of the film. False: the picture has to be made again for it (render scale, how many bugs),
 /// so it is only taken while the film is being sized, before frame 0.</param>
 /// <param name="Card">True: it takes work off the graphics card. False: off the processor.</param>
-public sealed record GovernorStep(string Name, bool Live, bool Card, Action Down, Action Up);
+/// <param name="CardOver">RT: true: taken only while the card itself is over its limit (a ray rung saves card time and costs the look, so it is not spent on a slow processor).</param>
+public sealed record GovernorStep(string Name, bool Live, bool Card, Action Down, Action Up, bool CardOver = false);
 
 public enum GovernorMove : byte { None, Down, Up, Held }
 
@@ -76,7 +77,7 @@ public sealed class ShowcaseGovernor
         if (card > CardHigh || frame > FrameHigh)
         {
             var cardIsIt = card > CardHigh || wait >= CardShare * frame; var pick = -1;
-            for (var i = 0; i < _ladder.Length && pick < 0; i++) if (!_on[i] && (cardIsIt || !_ladder[i].Card)) pick = i;
+            for (var i = 0; i < _ladder.Length && pick < 0; i++) if (!_on[i] && (cardIsIt || !_ladder[i].Card) && (!_ladder[i].CardOver || card > CardHigh)) pick = i; // RT: CardOver
             if (pick < 0) { if (!remake) { NoneLeft++; _since = 0; } return new(GovernorMove.None, -1); } // the bottom of the ladder: nothing left to take, but it is counted
             _since = 0;
             if (!_ladder[pick].Live && !remake) { Held++; return new(GovernorMove.Held, pick); }

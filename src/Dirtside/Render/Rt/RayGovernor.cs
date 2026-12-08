@@ -6,6 +6,8 @@ namespace Dirtside.Render.Rt;
 /// RT (T6): the ray-traced copy's rungs on the film governor's ladder (docs/rt/PLAN.md section 1, "What scales down"), put before render scale and bug count.
 /// Every rung changes only numbers in <see cref="RayBudget"/>, and every one may change between two frames of the film (the shaders read the numbers each frame).
 /// The film's frames are told the current numbers through <see cref="Budget"/>, which <see cref="ShowcaseRt"/> hands to the renderer after every frame.
+/// Every rung is taken only while the card itself is over its limit (<see cref="GovernorStep.CardOver"/>): the first stills (8 December 2026) showed the
+/// governor spending all six on a frame held up by the processor, with the card at 13 ms, for nothing the frame could use.
 /// Fog slices (the plan's rung 3) is not here: no shader reads <see cref="RayBudget.FogEvery"/>. Sun rays past 600 m are already the start.
 /// </summary>
 public sealed class RayGovernor
@@ -22,7 +24,7 @@ public sealed class RayGovernor
         void Add(string name, bool card, Func<RayBudget, bool> worth, Func<RayBudget, RayBudget> down, Func<RayBudget, RayBudget, RayBudget> back)
         {
             if (!worth(Budget)) return; RayBudget? before = null; var after = down(Budget); Budget = after; // walk the start forward so the next rung is judged from here
-            steps.Add(new GovernorStep(name, true, card, () => { before = Budget; Budget = down(Budget); }, () => { if (before is { } b) Budget = back(Budget, b); before = null; }));
+            steps.Add(new GovernorStep(name, true, card, () => { before = Budget; Budget = down(Budget); }, () => { if (before is { } b) Budget = back(Budget, b); before = null; }, CardOver: true));
         }
         Add("ambient rays shorter (AO 1.2 m, bounce 20 m), bounce on every other pixel", true, b => b.AoDistance > 1.2f || b.GiDistance > 20 || b.GiEvery < 2,
             b => b with { AoDistance = Math.Min(b.AoDistance, 1.2f), GiDistance = Math.Min(b.GiDistance, 20), GiEvery = 2 },
