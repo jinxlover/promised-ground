@@ -136,7 +136,10 @@ void main()
                 // Light from this sample, dimmed by the smoke already passed through (fire light scatters forward, so
                 // the cloud passes some on: a third of the extinction), and falling off with distance.
                 gather += glow * exp(-tau) / (1.0 + steps[k] * steps[k] * 0.12);
-                tau += fillDensity(slot, q, 2.5) * (steps[k] - last) * 0.33;
+                // fillDensity's smoke, from the read above (no second read).
+                float dens = raw.x < 0.003 ? 0.0 : volumeFadeDensity(clamp(raw.x * volumeEdgeFade(slot, q, false), 0.0, 1.0), vols.v[slot].frames.w)
+                                                 * VOL_EXTINCTION * volumeExtinctionScale(slot, volumeGlow(raw.y));
+                tau += dens * (steps[k] - last) * 0.33;
                 last = steps[k];
                 if (tau > 6.0)
                     break;
