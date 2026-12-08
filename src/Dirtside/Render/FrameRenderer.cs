@@ -18,9 +18,10 @@ public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples,
 {
     public static Quality Parse(string name) => name switch
     {
-        "normal" => new Quality("normal", 2048, 12, 48, 150f, 1),
+        // The explosion march fills a quarter of the pixels a frame (divisor 2) and keeps the rest from its own history (VolumePass); high marches every pixel.
+        "normal" => new Quality("normal", 2048, 12, 48, 150f, 2),
         "high" => new Quality("high", 4096, 16, 64, 90f, 1),
-        // For a slower or busy GPU: the explosion march at half resolution (a quarter of the rays, upsampled by depth),
+        // For a slower or busy GPU: the explosion march at a quarter of the pixels as on normal,
         // fewer SSAO samples and DoF taps, meshes switch to their far level sooner, and the window renders 1600x900.
         "low" => new Quality("low", 2048, 8, 32, 250f, 2, 1600f / 1920f, true),
         _ => throw new ArgumentException($"Unknown quality '{name}'. Use normal, high or low.", nameof(name)),
@@ -38,9 +39,10 @@ public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples,
 /// <param name="Near">The lens's near plane (m).</param>
 /// <param name="Far">Farthest anything is drawn (m); infinity for the commander's view.</param>
 /// <param name="Forward">Unit vector the camera looks along (for <see cref="ClampFar"/>).</param>
+/// <param name="Cut">No last frame to build on (the first frame, or a cut): passes that keep their own history start it afresh.</param>
 public readonly record struct FrameInfo(Matrix4x4 ViewProj, Vector3 CameraPosition, float Time, int FrameIndex, CascadeSet Cascades,
     int ScreenHeight = 1080, Matrix4x4 ViewProjNoJitter = default, Matrix4x4 PrevViewProj = default, int ScreenWidth = 1920,
-    float FovDeg = OrbitCamera.VerticalFovDeg, float Near = OrbitCamera.NearPlane, float Far = float.PositiveInfinity, Vector3 Forward = default)
+    float FovDeg = OrbitCamera.VerticalFovDeg, float Near = OrbitCamera.NearPlane, float Far = float.PositiveInfinity, Vector3 Forward = default, bool Cut = false)
 {
     /// <summary>Screen pixels per radian at the centre of the picture, through this frame's lens.</summary>
     public float PixelsPerRadian => ScreenHeight / 2f / MathF.Tan(FovDeg * MathF.PI / 360f);
@@ -320,7 +322,7 @@ public sealed class FrameRenderer : IDisposable
             constants.Cascades[c] = cascades.ViewProj[c];
             constants.CascadeInfo[c] = new Vector4(cascades.TexelSize(c), cascades.DepthRange[c], cascades.Radius[c], 0f);
         }
-        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height, viewProj, previous, width, camera.FovDeg, camera.Near, camera.Far, camera.Forward);
+        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height, viewProj, previous, width, camera.FovDeg, camera.Near, camera.Far, camera.Forward, reset);
         LastVelocitySlot = _post.NextSlot;
         LastViewProj = viewProj;
         LastJitteredViewProj = jittered;

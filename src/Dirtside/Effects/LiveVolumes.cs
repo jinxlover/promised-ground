@@ -53,13 +53,14 @@ public sealed class LiveVolumes : VolumePass.IFeed
     private int _frame;
     private Vector3 _eye;
     private float _pixels = 3400f; // pixels per (metre / distance)
-    private bool _half;
 
     public Vector3 Wind { get; set; }
     public double Now { get; set; }
     public int Dropped { get; private set; }
     public int Most { get; private set; }
     public int Used { get; private set; }
+    /// <summary>Share of the picture the marched smoke covered last frame (roughly: each cloud's circle on the screen).</summary>
+    public float Covered { get; private set; }
 
     /// <summary>What the public download ships instead of assets/volumes: only what a battle uses, packed, and the small ones already made. The compiled shaders too.</summary>
     public static int Pack(string to)
@@ -272,9 +273,9 @@ public sealed class LiveVolumes : VolumePass.IFeed
             var g = _glare[best]; _glare[best] = _glare[--glares];
             constants.PointLights[slot * 2] = new Vector4(g.At, g.Radius); constants.PointLights[slot * 2 + 1] = new Vector4(g.Colour, 0); constants.Jitter.W = slot + 1;
         }
-        // Half resolution once smoke fills a good part of the picture; back when it clears (two thresholds, so it doesn't flap).
-        var part = covered * MathF.PI / (frame.ScreenWidth * (float)frame.ScreenHeight); _half = part > (_half ? 0.40f : 0.55f);
-        pass.Divisor = _half ? 2 : 1;
+        // The march no longer switches to half resolution when smoke fills the picture (the jump showed): it always fills a quarter of the
+        // pixels a frame and keeps the rest from its own history (VolumePass, volume_composite.comp). How much smoke covers the picture is kept for the log.
+        Covered = covered * MathF.PI / (frame.ScreenWidth * (float)frame.ScreenHeight);
     }
 
     private static Matrix4x4 Shear(float x, float z) { var m = Matrix4x4.Identity; m.M21 = -x; m.M23 = -z; return m; }
