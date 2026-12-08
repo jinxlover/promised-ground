@@ -69,8 +69,8 @@ public static class ShowcaseShots
     public static readonly Shot[] Table =
     [
         new("wide", 6, Anchor.Front, new(-30, 0, 0, 150, 62, 30), new(-22, 0, 0, 120, 74, 26), 3f),
-        new("along the trench", 6, Anchor.Front, new(2, 34, 0.5f, 46, 8, 20), new(1, 2, 0.5f, 20, 14, 11), 4.5f),
-        new("zoom 1: the blast", 6, Anchor.BugMass, new(0, 0, 1, 30, 64, 15), new(0, 0, 1, 17, 84, 11), 2.2f) { Slow = 0.2f, SlowFrom = 0.85f, SlowFor = 3.9f },
+        new("along the trench", 6, Anchor.Front, new(2, 34, 4, 50, 8, 30), new(1, 4, 2.5f, 26, 14, 22), 4.5f), // stills round 2: lower, it looked through the rifles' smoke and saw nothing
+        new("zoom 1: the blast", 6, Anchor.BugMass, new(0, 0, 1, 44, 64, 20), new(0, 0, 1, 26, 84, 15), 3.4f) { Slow = 0.2f, SlowFrom = 0.85f, SlowFor = 3.9f },
         new("one bug", 6, Anchor.TrackBug, new(0, 0, 0.6f, 10, 25, 8), new(0, 0, 0.6f, 7.5f, 40, 7), 3f) { Follow = true },
         new("zoom 2: flame bugs", 6, Anchor.FlameBugs, new(-2, 0, 1, 24, -62, 14), new(0, 0, 1, 14, -78, 11), 3f) { Slow = 0.25f, SlowFrom = 1f, SlowFor = 4f },
         new("the machine gun", 5, Anchor.Nest, new(4, 0, 1.1f, 11, 14, 9), new(6, 0, 1.1f, 8, 8, 7), 2.5f) { AlongAim = true },
@@ -128,7 +128,7 @@ public static class ShowcaseShots
         // All through it: a shell somewhere out on the approach every three seconds.
         for (var t = 0.4; t < Seconds; t += 3.1) c.Add(new(t, FilmCueKind.Burst, Anchor.Front, -32 - 56 * Next(), -55 + 110 * Next(), 8 + 8 * Next()));
         // Zoom 1: one heavy shell into the thick of them, just before time slows.
-        var z1 = Start(2); c.Add(new(z1 + 0.7, FilmCueKind.Burst, Anchor.BugMass, 0, 0, 25));
+        var z1 = Start(2); c.Add(new(z1 + 0.7, FilmCueKind.Burst, Anchor.BugMass, 0, 0, 14)); // stills round 2: 25 kg at 17 m wide was all flash
         // Zoom 2: flame bugs put before the trench three seconds ahead. Bugs can't die from then until time runs again, or 270 rifles have them down before they spit.
         var z2 = Start(4); c.Add(new(z2 - 3, FilmCueKind.Switch, Anchor.Front, 0, 0, 0, TheirsLive, 1)); c.Add(new(z2 - 3, FilmCueKind.Put, Anchor.Front, -17, 16, 0, FlameBugs, 30)); c.Add(new(z2 + 5.4, FilmCueKind.Switch, Anchor.Front, 0, 0, 0, TheirsLive, 0));
         // The machine gun: something to shoot at.

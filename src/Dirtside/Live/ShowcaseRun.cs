@@ -183,33 +183,12 @@ public static class ShowcaseRun
             _next = -1; var w = Stopwatch.GetTimestamp(); Quiet(); _waitedForRules = Stopwatch.GetElapsedTime(w).TotalMilliseconds;
             _c.PreviousTime = previous; _c.Time = t; _c.FrameIndex = _index; Reach(t); before?.Invoke();
             foreach (var p in _parts) p.Frame(_c);
-            var skipAt = _skip is null ? -1 : _renderer.Opaque.IndexOf(_skip); if (skipAt >= 0) _renderer.Opaque.RemoveAt(skipAt);
             _renderer.Ground!.Tiles.Budget = _index > 20 && t != previous ? 10 : int.MaxValue;
             var post = FrameRenderer.SettingsFor(_camera, _c.Aspect, _renderer.Output.Height, _c.Quality.DofTaps) with { ShadowCool = 0.45f, Saturation = 0.92f, Exposure = 0.68f, Contrast = 0.42f }; post = post with { DofPixels = post.DofPixels * 0.4f };
             _dressing.Frame(_camera.Focus, _camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(_camera.PitchDeg - 6, 6) * MathF.PI / 180));
             _next = then; _renderer.Render(_camera, (float)t, _index, post); _next = -1; _index++;
-            if (skipAt >= 0) _renderer.Opaque.Insert(skipAt, _skip!);
         }
 
-        /// <summary>Stills only: a drawn-but-not-shown pass, to find which pass draws something wrong (the probe pictures beside a still).</summary>
-        private IOpaquePass? _skip;
-
-        /// <summary>
-        /// Stills only: the same moment drawn again with no history, then once without each solid pass, saved beside the still as <c>..._probe_*.png</c>. Time stands still while
-        /// it is done; these frames are not timed. Says which pass draws a thing that should not be there.
-        /// </summary>
-        private void Probe(string still, int shot, float local, byte[] pixels)
-        {
-            var all = _renderer.Opaque.ToArray();
-            void Shoot(string tag)
-            {
-                _renderer.ResetHistory(); for (var i = 0; i < 4; i++) Draw(_simT, _simT, -1, () => Place(shot, local));
-                _renderer.Output.ReadRgba8(pixels); var file = Path.ChangeExtension(still, null) + "_probe_" + tag + ".png"; PngWriter.Save(file, _o.W, _o.H, pixels); Say($"  wrote {file}");
-            }
-            Shoot("all");
-            for (var i = 0; i < all.Length; i++) { _skip = all[i]; Shoot(FormattableString.Invariant($"without_{i}_{all[i].GetType().Name}")); }
-            _skip = null; _renderer.ResetHistory();
-        }
 
         // ---- What the film makes happen
 
@@ -378,7 +357,7 @@ public static class ShowcaseRun
                 {
                     _renderer.Output.ReadRgba8(pixels); stamp.Draw(pixels, m.Frame, m.Card, speed);
                     film?.Write(pixels); if (save && o.KeepFrames) PngWriter.Save(FormattableString.Invariant($"{stem}_{f:D4}.png"), o.W, o.H, pixels);
-                    if (still) { var file = Path.Combine(stills, FormattableString.Invariant($"still_{now + 1}_{ShowcaseShots.Table[now].Name.Replace(' ', '_').Replace(":", "")}.png")); PngWriter.Save(file, o.W, o.H, pixels); Say($"  wrote {file}"); if (now is 0 or 7) Probe(file, now, local, pixels); }
+                    if (still) { var file = Path.Combine(stills, FormattableString.Invariant($"still_{now + 1}_{ShowcaseShots.Table[now].Name.Replace(' ', '_').Replace(":", "")}.png")); PngWriter.Save(file, o.W, o.H, pixels); Say($"  wrote {file}"); }
                 }
                 // The run stops itself, cleanly, before anything has to kill it (lore: the 40 GB shot run).
                 if (clock.Minutes > o.MaxMinutes) { cutOff = FormattableString.Invariant($"CUT OFF at frame {done} of {frames}: the run passed {o.MaxMinutes:0.#} minutes"); break; }
