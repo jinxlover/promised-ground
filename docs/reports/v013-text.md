@@ -18,3 +18,10 @@ The owner's YES items from the v0.1.2 playtest (`E:/Dirtside-data/v012-play/play
 **Questions for the owner**
 - #18/#39: the strip card at the bottom still shows a small number of men standing (beside its health bar). Kept, as it's a card, not a tag. Remove it too?
 - #35: I also hid the health line on dug banks, for the same reason as trenches. OK?
+
+## Review (v0.1.3 review pass)
+Checked each item against the playtest evidence and the owner's notes. Kept: #18/#39 (no counts in tags or labels; vehicle panel's "Crew 3 of 4" is a panel, not a tag), #19 (one rule for "seen", the enemy count is zero where unseen, one short line), #43, #20 tags kept within 40 points of their men. Fixed:
+- #6: "hit in the last moments" outranked every job, so a shot carrier or a bug falling back read "Fighting". Now at a man / striking still wins over any job; only-hit shows Fighting in place of Resting or Attacking, never over Carrying, Building, At work or Falling back.
+- #35: with "Time is for each metre" gone, the build bar's hover card and the in-hand card before the first click showed a trench as "6 s", which reads as the whole trench. Now no time until a piece is drawn, then the piece's real time.
+- #20: queued legs of a route (orange for queued attacks) were still drawn full length and could streak across the screen close in. They now use the same short line ending at the waypoint (squad routes, the chosen squads' queues, a single man's queue).
+Not changed, noted: the howitzer tank and the Sower still judge "seen" at the middle (no enemy count is shown for them, so nothing contradicts). Checks: V013TextSimTests, V013TextTests, CommandTests.Drawing pass. View.cs untouched.

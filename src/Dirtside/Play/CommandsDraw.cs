@@ -16,7 +16,7 @@ public sealed partial class Commands
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1.5f + 5 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 1.2f - 1.4f * (_now - _sentAt) }, 4);
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand is Hand.Move or Hand.Armed && _armedKind == OrderKind.FireMission) MissionMarks(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : _armedKind == OrderKind.Unload && !CrateStandsAt(c, m) ? Red : White, 2); // v0.1.2 (crates W2): Unload's aim red where the crate can't stand
         _wpN = 0; HealthBars(c, ui); HoveredLabel(c, ui); AltOverview(c, ui); DrawRoutes(c, ui); if (_hand == Hand.Waypoint && _at is { } wpTo && Vector2.Distance(_wpPress, _mouse) >= DragPixels) { ui.Line(_wpHeld.At, wpTo, White with { W = 0.6f }, 2); ui.Ring(wpTo, 2, White, 2.5f); } // v0.1.2 (rtsui)
-        DrawOrders(c, ui); DrawManQueues(ui); DrawTrucks(c, ui); Badge(c, ui); GunPosts(c, ui);
+        DrawOrders(c, ui); DrawManQueues(c, ui); DrawTrucks(c, ui); Badge(c, ui); GunPosts(c, ui);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
         DrawStrip(c, ui); DrawPanel(c, ui); DrawAide(c, ui); DrawFollow(ui); DrawIdle(c, ui); // v0.1.2 (rtsui, gap 31)
     }

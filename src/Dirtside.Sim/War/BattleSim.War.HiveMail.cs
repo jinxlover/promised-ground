@@ -216,9 +216,10 @@ public sealed partial class BattleSim
     {
         if (_w is null) return default; var i = SlotOf(body); if (i < 0) return default; ref readonly var b = ref _b[i]; if (b.Side != Side.Bugs || b.Act == Act.Dead || b.Gone || !ShowAll && !_w.Sight.Watched(b.X, b.Z)) return default;
         var t = _task[i].Duty; var h = (uint)b.Group < (uint)_houses.Length ? _houses[b.Group] : null; var e = Errand(i);
-        var fights = b.Threat >= 0 || b.Target >= 0 || b.Act is Act.Strike or Act.Fire or Act.Throw || b.Hurt > 0;
+        // v0.1.3 review: at a man or striking is fighting whatever its job; only hit (no man of ours at hand), a carrier still carries and one falling back still falls back.
+        var fights = b.Threat >= 0 || b.Target >= 0 || b.Act is Act.Strike or Act.Fire or Act.Throw; var hit = b.Hurt > 0;
         var doing = e == ErrandRun ? BugRuns : e == ErrandDig || b.Act == Act.Burrow ? BugBurrows : b.Act == Act.Emerge ? BugRises : fights ? BugFights : t == Duty.Build ? BugBuilds : t == Duty.Carry || b.Carries >= 0 ? BugCarries : t == Duty.Fetch ? BugWorks
-            : t == Duty.Attack || h is { Plan: Plan.Attack } ? BugAttacks : t is Duty.Back or Duty.Leave || h is { Plan: Plan.Back } ? BugFallsBack : BugRests;
+            : t is Duty.Back or Duty.Leave || h is { Plan: Plan.Back } ? BugFallsBack : hit ? BugFights : t == Duty.Attack || h is { Plan: Plan.Attack } ? BugAttacks : BugRests;
         return new BugInfo(b.Kind, Math.Clamp(b.Hp / MathF.Max(0.01f, b.Full), 0, 1), doing);
     }
 

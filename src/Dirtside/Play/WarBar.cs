@@ -237,8 +237,9 @@ public sealed class WarBar : IPlayPart
     /// <summary>The screen's up, on the ground under the mouse: what "straight" means for the first piece.</summary>
     private static Vector2 Up(PlayContext c, Vector2 mouse) => c.Ground(mouse) is { } a && c.Ground(mouse - new Vector2(0, 40)) is { } b && Vector2.DistanceSquared(a, b) > 1e-4f ? Vector2.Normalize(b - a) : new Vector2(0, 1);
 
-    /// <summary>v0.1.3 (#35): a trench's card says what it takes to dig the piece being drawn (its time is for each metre); before the first click, one metre's.</summary>
-    private float TrenchSeconds(in BuildingInfo k) => k.Does == Purpose.Trench && _from is { } f && _at is { } t && Vector2.Distance(f, t) is var m && float.IsFinite(m) && m >= 1 ? k.Seconds * m : k.Seconds;
+    /// <summary>v0.1.3 (#35): a trench's card says what it takes to dig the piece being drawn (its time is for each metre); before the first click no time at all (one metre's would
+    /// read as the whole trench's).</summary>
+    private float TrenchSeconds(in BuildingInfo k) => k.Does != Purpose.Trench ? k.Seconds : _from is { } f && _at is { } t && Vector2.Distance(f, t) is var m && float.IsFinite(m) && m >= 1 ? k.Seconds * m : 0;
 
     /// <summary>A piece of line from "from" to "to", its joints lengthened so the dug floors overlap at the corner. Done: the next piece starts at its end.</summary>
     private Order LinePlan(in BuildingInfo k, Vector2 from, Vector2 to)
@@ -328,7 +329,7 @@ public sealed class WarBar : IPlayPart
                 if (ui is not Ui t) { if (ui.Tile(picture, k.Shown, tile)) Pick(c, k); continue; }
                 if (t.Tile(picture, k.Shown, tile, null, k.Cost, _have.Have)) Pick(c, k);
                 var spot = t.LastTile; var letter = LetterOf(i); if (letter != "") ui.TextAt(spot.At + new Vector2(5, 3), letter, Ui.Glow, 12); // v0.1.2 (board q50): the letters of the page shown
-                if (t.LastHover) t.Card(picture, k.Shown, k.Means, k.Cost, k.Seconds, _have.Have, 0, null, null, true); // v0.1.1b (note 11): on top of the menu, not over the middle; v0.1.2: what is in hand follows the pointer instead
+                if (t.LastHover) t.Card(picture, k.Shown, k.Means, k.Cost, k.Does == Purpose.Trench ? 0 : k.Seconds /* v0.1.3 (#35): a trench's time is for each metre */, _have.Have, 0, null, null, true); // v0.1.1b (note 11): on top of the menu, not over the middle; v0.1.2: what is in hand follows the pointer instead
             }
             if (Pages > 1) { ui.Call("build.page"); if (ui.Button(PageWords(), 176)) _page = (_page + 1) % Pages; } // v0.1.2 (board q50): Tab, or this, flips the letters to the next twelve
             ui.Space(2);
