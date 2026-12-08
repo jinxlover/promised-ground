@@ -468,7 +468,7 @@ public sealed class IdleTable
     /// <summary>Clips a soldier loads for no act, for his poses.</summary>
     public static readonly string[] ExtraClips = ["kneel_aim", "prone_aim", "slide", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", .. BetweenClips]; // Build 5 (gaps): "slide", feet first, for the driven man (CrowdPart plays it while the rules say he slides). v0.1.2 (B11): the rest, Mixamo moves
     /// <summary>v0.1.2 (B11): extras a man loads only from his own files (no shared WinterLine clip stands in for them).</summary>
-    public static readonly string[] OwnOnly = ["crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", .. BetweenClips];
+    public static readonly string[] OwnOnly = ["up_from_back", "up_from_stomach", "kneel_body", "hand_over", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", .. BetweenClips];
     /// <summary>Which of <see cref="BetweenClips"/> plays going from one pose to another, or -1.</summary>
     public static int Between(BodyPose from, BodyPose to) => (from, to) switch
     {

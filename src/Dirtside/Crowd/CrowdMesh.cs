@@ -13,7 +13,8 @@ public struct CrowdPoint
     public uint Joints;
     /// <summary>Four weights as bytes that sum to 255.</summary>
     public uint Weights;
-    /// <summary>The part that takes this vertex with it when it is lost (bit of BodyView.PartsLost), 255 none.</summary>
+    /// <summary>The part that takes this vertex with it when it is lost (bit of BodyView.PartsLost), 255 none. v0.1.2 (humans W5): 16 + a part's bit for a stump cap (a vertex with u below
+    /// -0.5, its part's bit in v: tools/blender/humans/build_gore.py), shown only when that part is lost (crowd_common.glsl crowdLost).</summary>
     public uint Part;
 }
 
@@ -51,7 +52,7 @@ public sealed record CrowdLod(CrowdPoint[] Points, CrowdSkin[] Skins, uint[] Ind
             for (var i = 0; i < part.Vertices.Length; i++)
             {
                 ref var v = ref part.Vertices[i]; var s = part.Skin is { } skin ? skin[i] : new SkinVertex { Weights = Vector4.UnitX };
-                var (joints, weights) = PackWeights(s); partOf[i] = partOfJoint[MainJoint(s)]; points.Add(new CrowdPoint { Position = v.Position, Joints = joints, Weights = weights, Part = partOf[i] });
+                var (joints, weights) = PackWeights(s); partOf[i] = v.Uv.X < -0.5f ? 16 + (uint)Math.Clamp((int)MathF.Floor(v.Uv.Y), 0, 15) : partOfJoint[MainJoint(s)]; points.Add(new CrowdPoint { Position = v.Position, Joints = joints, Weights = weights, Part = partOf[i] });
                 skins.Add(new CrowdSkin { Normal = Signed(new Vector4(v.Normal, 0)), Tangent = Signed(v.Tangent), Uv = v.Uv, Colour = Unsigned(v.Color), Glow = part.Glow is { } glow ? glow[i] : 0 });
             }
             var copies = new Dictionary<(uint Vertex, uint Part), uint>();

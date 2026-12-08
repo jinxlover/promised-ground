@@ -26,7 +26,7 @@ public sealed class PieceShape
 
 /// <summary>
 /// The pieces bodies come apart into. From <c>&lt;kind&gt;.gore.glb</c> when it exists (docs/BODIES.md), else made here: curved shell plates
-/// with pale worn rims, jointed legs, scythes, a wedge head, meat, guts, and half a carcass. Stand-ins are metres for a 1.3 m high bug; a man's ("man_...") for a man.
+/// with pale worn rims, jointed legs, scythes, a wedge head, meat, guts, and half a carcass, in metres for a 1.3 m high bug. A man's come only from his files.
 /// Vertex colour of stand-ins: r shell, g rim, b hollow, a raw flesh.
 /// </summary>
 public sealed class PieceShapes
@@ -44,10 +44,7 @@ public sealed class PieceShapes
             ("leg_a", (b, d) => b.Leg(d, 1f, 4), false), ("leg_b", (b, d) => b.Leg(d, 0.8f, 5), false), ("arm", (b, d) => b.Scythe(d, 6), false), ("head", (b, d) => b.Head(d, 7), false),
             ("meat_0", (b, d) => b.Lump(d, new Vector3(0.15f, 0.10f, 0.11f), 8, 0.9f), true), ("meat_1", (b, d) => b.Lump(d, new Vector3(0.10f, 0.075f, 0.085f), 9, 1f), true), ("gut", (b, d) => b.Gut(d, 10), true),
             ("carcass", (b, d) => b.Carcass(d, 11), true), ("shard_0", (b, d) => b.Shard(d, 0.21f, 12), false), ("shard_1", (b, d) => b.Shard(d, 0.14f, 13), false),
-            // Build 4 (item 6): a man's limbs, STAND-INS in metres for a 1.85 m man: sleeve and glove, trouser and boot, helmeted head. Coloured by his coat.
-            ("man_arm", (b, d) => b.ManArm(d, 14), false), ("man_leg", (b, d) => b.ManLeg(d, 15), false), ("man_head", (b, d) => b.ManHead(d, 16), false),
-            // v0.1.2 (kills W3): a man torn in two at the waist by a Tunnel bug: his lower half, in the same make as the limbs above until the humans track's gore models replace them all.
-            ("man_lower", (b, d) => b.ManLower(d, 17), false),
+            // v0.1.2 (humans W5): a man's pieces are cut from his own body (tools/blender/humans/build_gore.py, <body>.gore.glb); none is made here.
         })
         {
             var shape = new PieceShape { Name = name, Meat = meat }; var levels = new List<PieceMesh>();
@@ -228,48 +225,6 @@ public sealed class PieceShapes
                 foreach (var v in b.V) V.Add(v with { Position = Vector3.Transform(v.Position, m), Normal = Vector3.TransformNormal(v.Normal, m) }); foreach (var i in b.I) I.Add(i + start);
             }
             if (d < 2) for (var k = 0; k < 3; k++) { var z = (k - 1) * 0.07f; Tube([new(0.26f, -0.04f, z), new(0.40f, -0.06f - 0.02f * k, z * 1.6f), new(0.52f, -0.12f, z * 1.2f + 0.05f)], [0.045f, 0.03f, 0.012f], [0.045f, 0.028f, 0.012f], [Raw, Raw, Raw], d == 0 ? 7 : 4, 0.2f, seed + k); }
-        }
-
-        // A man's limbs (Build 4, item 6). Colour r: his cloth (the piece's look is his coat); b darkens it (gloves, boots); a raw where it came off. Out along +X.
-        private static readonly Vector4 Cloth = new(1, 0, 0, 0), Dark = new(1, 0.1f, 0.85f, 0), Face = new(0, 0, 0.25f, 0.35f);
-
-        /// <summary>An arm torn off at the shoulder: upper sleeve, elbow, forearm, a gloved hand.</summary>
-        public void ManArm(int d, int seed)
-        {
-            var sides = new[] { 8, 5, 3 }[d];
-            Tube([new(-0.03f, 0, 0), new(0, 0, 0), new(0.14f, -0.005f, 0), new(0.28f, -0.01f, 0), new(0.30f, -0.012f, 0.005f), new(0.44f, -0.03f, 0.015f), new(0.54f, -0.04f, 0.02f)],
-                [0.040f, 0.052f, 0.054f, 0.047f, 0.046f, 0.041f, 0.034f], [0.044f, 0.056f, 0.056f, 0.048f, 0.047f, 0.040f, 0.033f], [Raw, Raw, Cloth, Cloth, Cloth, Cloth, Cloth], sides, 0.06f, seed);
-            Tube([new(0.53f, -0.04f, 0.02f), new(0.58f, -0.045f, 0.022f), new(0.64f, -0.05f, 0.025f)], [0.028f, 0.034f, 0.018f], [0.020f, 0.024f, 0.012f], [Dark, Dark, Dark], sides, 0.04f, seed + 1);
-        }
-
-        /// <summary>A leg torn off at the hip: thigh, knee, shin, and a boot turned forward.</summary>
-        public void ManLeg(int d, int seed)
-        {
-            var sides = new[] { 8, 5, 3 }[d];
-            Tube([new(-0.03f, 0, 0), new(0, 0, 0), new(0.20f, 0, 0), new(0.42f, -0.01f, 0), new(0.45f, -0.01f, 0), new(0.66f, -0.02f, 0), new(0.80f, -0.025f, 0)],
-                [0.065f, 0.078f, 0.074f, 0.060f, 0.058f, 0.050f, 0.046f], [0.068f, 0.080f, 0.076f, 0.062f, 0.060f, 0.052f, 0.048f], [Raw, Raw, Cloth, Cloth, Cloth, Cloth, Dark], sides, 0.05f, seed);
-            Tube([new(0.78f, -0.025f, -0.02f), new(0.86f, -0.03f, 0.03f), new(0.89f, -0.035f, 0.12f), new(0.90f, -0.035f, 0.17f)], [0.050f, 0.055f, 0.048f, 0.030f], [0.050f, 0.050f, 0.040f, 0.025f], [Dark, Dark, Dark, Dark], sides, 0.03f, seed + 1);
-        }
-
-        /// <summary>v0.1.2 (kills W3): the lower half of a man torn in two: the hips (the torn waist raw on top, the belt below it) and both legs, a little apart, boots forward.</summary>
-        public void ManLower(int d, int seed)
-        {
-            var sides = new[] { 8, 5, 3 }[d];
-            Blob(new[] { 12, 8, 5 }[d], new[] { 8, 5, 3 }[d], new Vector3(0, 0, 0), new Vector3(0.12f, 0.17f, 0.11f), n => 0.02f * Lumps(n, 3, seed), n => n.X < -0.4f ? Raw : n.X < -0.1f ? Dark : Cloth);
-            foreach (var y in (ReadOnlySpan<float>)[-0.09f, 0.09f])
-            {
-                Tube([new(0.05f, y, 0), new(0.25f, y * 1.1f, 0), new(0.47f, y * 1.2f, 0), new(0.50f, y * 1.2f, 0), new(0.71f, y * 1.25f, 0), new(0.85f, y * 1.3f, 0)],
-                    [0.075f, 0.072f, 0.060f, 0.058f, 0.050f, 0.046f], [0.078f, 0.074f, 0.062f, 0.060f, 0.052f, 0.048f], [Cloth, Cloth, Cloth, Cloth, Cloth, Dark], sides, 0.05f, seed);
-                Tube([new(0.83f, y * 1.3f, -0.02f), new(0.91f, y * 1.3f, 0.03f), new(0.94f, y * 1.3f, 0.12f), new(0.95f, y * 1.3f, 0.17f)], [0.050f, 0.055f, 0.048f, 0.030f], [0.050f, 0.050f, 0.040f, 0.025f], [Dark, Dark, Dark, Dark], sides, 0.03f, seed + 1);
-            }
-        }
-
-        /// <summary>A head torn off at the neck, under its helmet.</summary>
-        public void ManHead(int d, int seed)
-        {
-            Blob(new[] { 14, 8, 5 }[d], new[] { 10, 6, 4 }[d], new Vector3(0, -0.01f, 0), new Vector3(0.085f, 0.11f, 0.08f), n => 0.03f * Lumps(n, 3, seed), _ => Face);
-            Blob(new[] { 16, 9, 5 }[d], new[] { 8, 5, 3 }[d], new Vector3(-0.01f, 0.07f, 0), new Vector3(0.135f, 0.085f, 0.13f), n => -0.6f * MathF.Max(0, -n.Y - 0.1f), n => n.Y < 0.05f ? Cloth with { Y = 0.5f } : Cloth);
-            if (d < 2) Tube([new(0, -0.08f, 0), new(0, -0.13f, 0), new(0, -0.17f, 0)], [0.045f, 0.050f, 0.040f], [0.045f, 0.050f, 0.040f], [Raw, Raw, Raw], d == 0 ? 7 : 4, 0.15f, seed);
         }
 
         /// <summary>A broken-off bit of shell.</summary>

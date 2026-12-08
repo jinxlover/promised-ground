@@ -153,9 +153,11 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
 
     private Run Material(CrowdKind kind, CrowdRun run, int indexBase)
     {
-        var (set, push, twoSided) = _materials.Resolve(kind.Source.Model, run.Material); var looks = kind.Source.Looks.Count > 0 && !kind.Source.Painted; var tone = 0.2f;
-        var name = kind.Source.Model.Materials[run.Material].Name; if (looks && MeshPass.OwnSetName(name) is { } own) tone = Tone(Path.Combine(MeshPass.OwnSetFolder(kind.Source.Model, own), "Diffuse.png"));
-        return new Run(indexBase + run.First, run.Count, set, twoSided, new Vector4((looks ? 1 : 0) + (kind.Source.Painted ? 2 : 0) + (twoSided ? 4 : 0) + (kind.Human ? 8 : 0) + (kind.Source.Coat is null ? 0 : 16), tone, push.Material.Z, push.Material.W), push.Tint);
+        var (set, push, twoSided) = _materials.Resolve(kind.Source.Model, run.Material); var name = kind.Source.Model.Materials[run.Material].Name; var tone = 0.2f;
+        // v0.1.2 (humans W5): a man's first-person arms hold a laser in its own textures (own.<set>@<weapon>): only his body's own set takes the look and the army's paint.
+        var body = !name.Contains('@'); var looks = kind.Source.Looks.Count > 0 && !kind.Source.Painted && body; if (looks && MeshPass.OwnSetName(name) is { } own) tone = Tone(Path.Combine(MeshPass.OwnSetFolder(kind.Source.Model, own), "Diffuse.png"));
+        var glows = name.StartsWith("paint.glow", StringComparison.Ordinal) || name.StartsWith("own.glow", StringComparison.Ordinal); // a laser's cartridge window and sleeve holes (crowd.frag flag 64)
+        return new Run(indexBase + run.First, run.Count, set, twoSided, new Vector4((looks ? 1 : 0) + (kind.Source.Painted ? 2 : 0) + (twoSided ? 4 : 0) + (kind.Human ? 8 : 0) + (kind.Source.Coat is null || !body ? 0 : 16) + (glows ? 64 : 0), tone, push.Material.Z, push.Material.W), push.Tint);
     }
 
     /// <summary>Mean linear brightness of the shell in a texture (alpha above half), so a look's colour comes out as it was given.</summary>

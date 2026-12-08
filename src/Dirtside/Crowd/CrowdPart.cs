@@ -58,6 +58,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public bool Team;
         /// <summary>v0.1.2 (humans W5): how full his cartridge is (BodyView.Charge, 0..255): the laser's window glows with it.</summary>
         public byte Charge;
+        /// <summary>v0.1.2 (humans W5): getting up after a knock: the clip (up_from_back or up_from_stomach) and seconds of it left.</summary>
+        public byte UpClip; public float UpLeft;
         /// <summary>Build 4 (item 5): when his last rocket left the tube (the Shot with What 2), and whether the tube is on his shoulder now (rifle stowed) or slung on his back.</summary>
         public double RocketAt; public bool TubeUp;
         /// <summary>Build 4 (item 6, gore-look): thrown by a blast. Aloft: in the air now (its height changes); Thrown: it flew after it died. Spin: how far it has
@@ -430,7 +432,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (b.Kind == _sowerOf && b.Look == 1 && _sower >= 0) { k = _sower; s.Rods = b.Rockets; s.Legs0 = s.Fresh ? b.Legs / 255f : s.Legs1; s.Legs1 = b.Legs / 255f; } // Build 5: a Sower (its rack rides it)
         k = ByHealth(k, in b); // Build 5 (W 7.3): its damaged model when hurt, its wreck when dead (CrowdVehicles.cs)
         if (k == _rifleKind && k >= 0) k = b.Officer && _officerKind >= 0 ? _officerKind : b.Role < _roleKind.Length && _roleKind[b.Role] >= 0 ? _roleKind[b.Role] : k; // v0.1.2 (humans W5): his own body
-        if (!s.Fresh && s.Kind != ushort.MaxValue && s.Kind != k && _kinds[s.Kind].Clips.Length != _kinds[k].Clips.Length) { s.Clip = s.OldClip = 0; s.Mix0 = s.Mix1 = 0; s.BetweenLeft = 0; s.BetweenNext = 0; s.ThrownClip = 255; } // a new body: his clips start again
+        if (!s.Fresh && s.Kind != ushort.MaxValue && s.Kind != k && _kinds[s.Kind].Clips.Length != _kinds[k].Clips.Length) { s.Clip = s.OldClip = 0; s.Mix0 = s.Mix1 = 0; s.BetweenLeft = 0; s.BetweenNext = 0; s.ThrownClip = 255; s.UpLeft = 0; } // a new body: his clips start again
         var kind = _kinds[k]; var fresh = s.Fresh; s.Fresh = false; s.Kind = (ushort)k; s.Health = b.Health; s.Look = (byte)Math.Min(b.Look, kind.Looks.Length - 1); s.Load = b.Load; s.High = Math.Abs(b.Lift) > 1; var dead = b.Act == Act.Dead; var human = info.Side == Side.Humans;
         if (fresh)
         {
@@ -508,6 +510,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
             if (s.BetweenLeft > 0 && s.BetweenClip < kind.Clips.Length) { play = new CrowdKind.Play(s.BetweenClip, 0, true); pose = -1; between = true; s.BetweenLeft -= Dt; } else s.BetweenLeft = 0;
         }
         s.PoseWas = (byte)b.Pose;
+        // v0.1.2 (humans W5): a man a heavy blow knocked down gets up when the rules let him go (Mixamo's get-ups, the rifle slung meanwhile), instead of popping up.
+        if (human && !dead && b.Move == 0 && s.MoveWas >= KillClips.KnockBase && kind.Source.Extra.TryGetValue(s.MoveWas - KillClips.KnockBase == 1 ? "up_from_stomach" : "up_from_back", out var up)) { s.UpClip = (byte)up; s.UpLeft = kind.Clips[up].Length; }
+        if (s.UpLeft > 0 && human && !dead && b.Move == 0 && s.UpClip < kind.Clips.Length) { play = new CrowdKind.Play(s.UpClip, 0, true); pose = -1; between = true; s.UpLeft -= Dt; if (kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit); } else s.UpLeft = 0;
         var killing = KillPlay(ref s, in b, k, dead, ref play); if (killing) { pose = -1; between = false; } // v0.1.2 (kills W3): a kill move's or a knock's clip (CrowdKills.cs)
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
         if (play.Speed > 0 && Math.Abs(s.Pace) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = human && b.Pose == BodyPose.Crouch && kind.Poses is { } still ? still[(int)IdlePose.Crouch] : kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
@@ -719,7 +724,14 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var t = PaintSchemes.Table; var i = PaintSchemes.Of(body) * 8 + 1; return i < t.Length ? new Vector3(t[i].X, t[i].Y, t[i].Z) : null;
     }
 
-    /// <summary>A kind's breakable parts as its files list them (a man's: rifle, arm_l, arm_r, leg_l, leg_r, head), or null.</summary>
+    /// <summary>v0.1.2 (humans W5): the body file a man is drawn in now (soldier_officer, soldier_flame ...: his gore pieces are cut from it, &lt;name&gt;.gore.glb), or null when unknown.</summary>
+    public string? GoreOf(int body)
+    {
+        var i = Find(body); if (i < 0) return null; var k = _slots[i].Kind; if (k == ushort.MaxValue || !_kinds[k].Human) return null;
+        return CrowdKind.ViewOf(Path.GetFileNameWithoutExtension(_kinds[k].Source.Model.Path));
+    }
+
+    /// <summary>A kind's breakable parts as its files list them (a man's: rifle, arm_l, arm_r, leg_l, leg_r, head, halves), or null.</summary>
     public IReadOnlyList<string>? PartsOf(int simKind) => (uint)simKind < (uint)_kindOf.Length && _kindOf[simKind] >= 0 ? _kinds[_kindOf[simKind]].PartNames : null;
 
     // ---- Each frame -------------------------------------------------------------------------------------------------------

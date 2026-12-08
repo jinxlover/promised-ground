@@ -24,7 +24,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private struct Bleeder { public int Body; public float Until, Strength, Lift; public bool Spurt, Human; public Vector3 Side; }
     private struct Victim { public int Kind, Body; public KindInfo Info; public bool Human; public float Size, Yaw, Time, Worth; public Vector3 At; public uint Shell; public IReadOnlyList<string> Parts; }
     /// <summary>A man's breakable parts when his files can't be asked (the rules' bits: rifle 0, arm_l 1, arm_r 2, leg_l 3, leg_r 4, head 5; soldier_*.body.json).</summary>
-    public static readonly string[] ManParts = ["rifle", "arm_l", "arm_r", "leg_l", "leg_r", "head"];
+    public static readonly string[] ManParts = ["rifle", "arm_l", "arm_r", "leg_l", "leg_r", "head", "halves"];
     /// <summary>Build 4 (item 6) STAND-IN look numbers: how far round a lifted corpse its lying pieces are taken up with it (m); a drag smear is laid every
     /// SmearStep metres a thrown body really slides (the rules decide how far: thrown.slide), for at most SmearSeconds after it lands.</summary>
     private const float CarriedReach = 1.5f, SmearStep = 0.4f, SmearSeconds = 6f;
@@ -288,7 +288,9 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private void Part(in Victim v, int part, Vector3 speed, float wet)
     {
         Place(v, part, out var at, out var side); var name = v.Human && part == Sim.Battle.BattleSim.ManHalves ? "halves" : v.Parts is { } list && (uint)part < (uint)list.Count ? list[part] : "shard"; if (v.Human && name is "rifle" or "shard") return; // the rules never tear a rifle off; v0.1.2 (kills W3): "halves", a man torn in two at the waist: his lower half
-        var real = v.Human ? null : _pieces.For(v.Info.Name, v.Info.Parts);
+        // v0.1.2 (humans W5, B7 2.5 C): a man's pieces are cut from the body he is drawn in (tools/blender/humans/build_gore.py, <body>.gore.glb). Nothing stands in when it is missing.
+        var real = v.Human ? _pieces.For(Crowd.CrowdPart.Current?.GoreOf(v.Body) ?? v.Info.Name, v.Parts) : _pieces.For(v.Info.Name, v.Info.Parts);
+        if (v.Human && (real is not { } mine || (uint)part >= (uint)mine.Parts.Length || mine.Parts[part] < 0)) return;
         int shape; var size = v.Size; Quaternion turn;
         // A man's limb starts where the crowd last drew that joint, when it can say.
         if (v.Human && Crowd.CrowdPart.Current is { } crowd && crowd.TryPart(v.Body, part, out var joint, out _, out _)) at = joint + new Vector3((float)_c.OriginX, 0, (float)_c.OriginZ);
@@ -300,13 +302,13 @@ public sealed class GorePart : ILivePart, IOpaquePass
         else
         {
             var ahead = new Vector3(MathF.Sin(v.Yaw), 0, MathF.Cos(v.Yaw)); var x = name.StartsWith("plate", StringComparison.Ordinal) ? -ahead : name == "head" ? ahead : side;
-            shape = Stand(name, v.Human); turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-x.Z, x.X)); if (v.Human) size = 1; // a man's stand-ins are made in metres for a man
+            shape = Stand(name); turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-x.Z, x.X)); // a bug without its gore file (BugArtTests keeps every one shipped)
         }
         var heavy = MathF.Pow(v.Size, 0.25f); _pieces.Throw(shape, at, turn, speed / heavy, _roll.Ball() * _roll.Range(5f, 17f) / heavy, size, v.Shell, _roll.Range(0.05f, 0.60f) * wet, 0.8f, v.Human, v.Time);
         if (v.Worth > 0.2f) String(at, speed * 0.12f, speed * 0.88f / heavy, 0.020f * MathF.Sqrt(v.Size), v.Time, _roll.Range(0.35f, 0.7f), v.Human, 0.15f);
     }
 
-    private int Stand(string name, bool human = false) => human ? _pieces.Shapes.Find(name == "head" ? "man_head" : name == "halves" ? "man_lower" : name.StartsWith("leg", StringComparison.Ordinal) ? "man_leg" : "man_arm") : _pieces.Shapes.Find(name == "head" ? "head" : name.StartsWith("arm", StringComparison.Ordinal) ? "arm" : name.StartsWith("leg", StringComparison.Ordinal) ? name[^1] == '1' ? "leg_a" : "leg_b"
+    private int Stand(string name) => _pieces.Shapes.Find(name == "head" ? "head" : name.StartsWith("arm", StringComparison.Ordinal) ? "arm" : name.StartsWith("leg", StringComparison.Ordinal) ? name[^1] == '1' ? "leg_a" : "leg_b"
         : name.StartsWith("plate", StringComparison.Ordinal) ? name[^1] < '3' ? "plate_0" : name[^1] < '5' ? "plate_1" : "plate_2" : "shard_0");
 
     private void Throw(in Victim v, string name, Vector3 at, Vector3 speed, float size, float wet, float bleed, int n = 0)

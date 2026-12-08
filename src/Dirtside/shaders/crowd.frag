@@ -177,6 +177,10 @@ void main()
         float worn = (1.0 - colour.a) * smoothstep(0.25, 0.65, fine);
         albedo = mix(albedo, looks ? lookWear.rgb : vec3(0.25, 0.245, 0.215), worn * 0.7);
     }
+    // v0.1.2 (humans W5): a stump cap (u below -0.5: tools/blender/humans/build_gore.py), shown only where a part was torn off: raw, wet flesh. Mixed, not branched (spirv-val).
+    float raw = step(uv.x, -0.5);
+    vec3 rawFlesh = mix(vec3(0.075, 0.009, 0.012), vec3(0.26, 0.035, 0.036), broad * 0.6 + fine * 0.4);
+    albedo = mix(albedo, rawFlesh, raw); roughness = mix(roughness, 0.28, raw); metallic *= 1.0 - raw; occlusion = mix(occlusion, 0.75, raw); wet = max(wet, raw);
     albedo *= painted ? 0.58 + 0.36 * own : army ? 0.92 + 0.16 * own : 0.74 + 0.40 * own;
 
     // Mud: thick on the feet, splashed up the sides, rubbed in broad patches; more on the ones that came out of the ground.
@@ -251,5 +255,8 @@ void main()
         lit += pc.glow.rgb * mood.w * (1.0 - shell) * mix(1.0, 0.15, colour.b) * (0.6 + 0.8 * broad);
     lit += bugDots(size);
     lit += ember; // light of its own: the burns' ember cracks
+    // v0.1.2 (humans W5, B16): a laser's cartridge window and sleeve holes (material flag 64) glow in their own paint, the bolt's colour: dimly with what is left, bright while he fires
+    // (CrowdPart.Weapon puts how much in the body's glow byte).
+    lit += albedo * mood.w * 18.0 * float((flags & 64) != 0);
     outColour = vec4(lit, 1.0);
 }

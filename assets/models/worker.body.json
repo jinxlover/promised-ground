@@ -189,6 +189,8 @@
   "thrown_left",
   "thrown_right",
   "thrown_spin",
-  "thrown_skid"
+  "thrown_skid",
+  "up_from_back",
+  "up_from_stomach"
  ]
 }
