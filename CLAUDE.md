@@ -28,6 +28,7 @@ Show it in ground, light, buildings and behaviour. Never say it in words. `docs/
 - A stand-in must still be **readable:** right size, front and back, what it is, what it is doing, whose it is.
 - No new models, effects, art rounds or look reviews until the user asks. Don't throw away the good ones that exist.
 - Speed still matters, because a slow game can't be played.
+- **No placeholders going forward** (the owner, 6 December 2026, from v0.1.2 on): new things get real models and pictures, straight in, without showing the owner first. This overrides the stand-in lines above for anything new.
 
 ## Balance belongs to the user (4 December 2026)
 - *"leave balance to me ... prefer getting a build into my hands to balance and use over doing rounds and rounds of internal balancing please."*

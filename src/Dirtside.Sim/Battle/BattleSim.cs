@@ -172,7 +172,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     public int SeenFrom(float x, float z) => Many(_g.Seen(x, z));
 
     /// <summary>Everything about one body in words, for finding out why it does what it does.</summary>
-    public string Describe(int id) { for (var i = 0; i < _b.Length; i++) if (_b[i].Id == id) { ref var b = ref _b[i]; ref var t = ref _task[i]; return FormattableString.Invariant($"{id} {b.Role} {b.Act} ({b.X:F1},{b.Z:F1}) v({b.VX:F2},{b.VZ:F2}) trench {b.InTrench} node {b.Node} climb {b.Climb:F2} press {b.Press:F2} nerve {b.Nerve:F0} target {b.Target} rounds {b.Rounds}+{b.Mags} reload {b.Reload:F1} stuck {b.SinceMoved:F1}; wants {t.Duty} ({t.X:F1},{t.Z:F1}) node {t.Node} other {t.Other}, way {(b.Node >= 0 && t.Node >= 0 ? _g.PathLength(b.Node, t.Node) : -1):F0}"); } return "nobody"; }
+    public string Describe(int id) { for (var i = 0; i < _b.Length; i++) if (_b[i].Id == id) { ref var b = ref _b[i]; ref var t = ref _task[i]; return FormattableString.Invariant($"{id} {b.Role} {b.Act} ({b.X:F1},{b.Z:F1}) v({b.VX:F2},{b.VZ:F2}) trench {b.InTrench} node {b.Node} climb {b.Climb:F2} press {b.Press:F2} nerve {b.Nerve:F0} target {b.Target} shots {b.Rounds}+{b.Mags} reload {b.Reload:F1} stuck {b.SinceMoved:F1}; wants {t.Duty} ({t.X:F1},{t.Z:F1}) node {t.Node} other {t.Other}, way {(b.Node >= 0 && t.Node >= 0 ? _g.PathLength(b.Node, t.Node) : -1):F0}"); } return "nobody"; }
 
     /// <summary>One number for everything that matters (bodies, plans, ground), to compare two runs.</summary>
     public ulong Hash()

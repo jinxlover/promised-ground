@@ -12,7 +12,7 @@ namespace Dirtside.Play;
 public sealed class FieldBook
 {
     /// <summary>The page's name on the menu.</summary>
-    public static string Title => InterfaceData.Now.App.FieldBookName is { Length: > 0 } n ? n : "[LINE SLOT]";
+    public static string Title => InterfaceData.Now.App.FieldBookName is { Length: > 0 } n ? n : "Field book";
 
     public enum Shelf { Units, Buildings, Bugs }
     /// <summary>One card. Kind: the body kind's place in bodies.json (bugs only, for "seen"); -1 otherwise.</summary>

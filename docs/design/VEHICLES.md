@@ -1,6 +1,15 @@
 # VEHICLES AND THEIR CREWS
 4 December 2026. The one document for ground vehicles. Aircraft stay in GAME_BIBLE.md 5.3 and 8.7. Its other half is [SUPPLY.md](SUPPLY.md): **the two now agree in every number.** ✔ is the user's decision. **Everything else is a proposal, and every number is a first guess.** Nothing here has been built or played.
 
+**v0.1.2: what is built (owner's board answers, 6 December 2026; `reports/v012-drive.md`, `v012-armour.md`, `v012-vehiclelook.md`, `v012-artillery.md`). This wins over everything below.**
+- **The truck is the CX-12 Troop Transport:** it carries one squad and no goods, goes only where the player sends it, and its button says **Unload**. Men queue and climb in; a band too big splits off a full squad that fits; the men nearest the flap shoot, worse while moving. The Mule is not built.
+- **One drive model:** wheels steer through arcs and never turn on the spot; tracks pivot. Slopes slow and steep ones are refused (nothing tips). Mud only slows. Trucks crawl over a single trench; tanks dip through wider ones harmlessly. Plain ruts that fade.
+- **Reverse** is a button and key; short moves behind back up by themselves. Computer drivers plan round buildings, holes, bog and our men and say "Can't get there" rather than loop. Our vehicles hurt our men only when driven by hand.
+- **Parts:** engine, gearbox, tracks or wheels, turret ring, gun, sight, shell rack and every crew seat; damaged or destroyed, each with its effect. Fires and cook-offs. Crews mend the worst part first when no bug is near. A crewless vehicle is a wreck. The Ox, howitzer tank and Sower throw smoke when backing away under fire.
+- **Guns:** pits can be packed up, dragged slowly by the crew, towed by the transport, the Construction Vehicle or the Ox, and set up again. A gun short of crew turns slower.
+- **Look:** springs, wheels and tracks drawn moving, dust, mud, splash, spray, exhaust, headlamps. The howitzer tank has its real model; the Ox and the howitzer tank have damaged hulls and wrecks.
+- **Fuel** is put off by the owner.
+
 **In ten lines**
 1. Every vehicle keeps the name and job it already had. The **Ox** is the battle tank, the **Mule** the truck.
 2. Ours look like **machines with a roof of steel slates:** dead straight, bolted, scarred, shut.

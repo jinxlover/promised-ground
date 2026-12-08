@@ -40,7 +40,7 @@ public sealed partial class BattleSim
         if (isTruck)
         {
             var t = truck - FirstTruck; ref readonly var r = ref _w.Rides[t]; if (r.Plough) return new(false, 0, "No seats", true); if (r.Armed || !Hauler(_b[truck])) return new(false, 0, "No seats", true);
-            if (r.Lift != Lift.None && !(r.Holds >= 0 && (r.Holds == q.I || q.Band >= 0 && _squads[r.Holds].Band == q.Band))) return new(false, 0, "The truck is busy", true);
+            if (r.Lift != Lift.None && !(r.Holds >= 0 && (r.Holds == q.I || q.Band >= 0 && _squads[r.Holds].Band == q.Band))) return new(false, 0, "The transport is busy", true);
             return new(true, Math.Min(able, Seats), "", true); // v0.1.2 (drive W3): as many as it seats (war.json transport.seats); a squad too big splits off one that fits (BoardSplit)
         }
         if (s!.Ruin) return new(false, 0, "In ruins"); if (s.Built < 1) return new(false, 0, "Being built"); if (HasRooms(s)) return RoomGuess(q, s, able); // v0.1.2 (rooms W4): Warrens, the Hive and our buildings with rooms

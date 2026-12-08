@@ -167,7 +167,7 @@ public sealed partial class Commands
     private void GoIn(PlayContext c)
     {
         if (_rAt is not { } p) return; Walkers(int.MaxValue); foreach (var i in _walkers) { var k = _g[i].Number; _chase.Remove(k); Give(c, new Order(OrderKind.Move, k, p.X, p.Y, What: 2, Then: _then)); }
-        c.Deeds.Did("order enter"); _sent = p; _sentAt = _now; _sentWar = false; Say(_door.Truck ? "They get on the truck" : _door.Fit < _able ? "Not all fit" : "They go in");
+        c.Deeds.Did("order enter"); _sent = p; _sentAt = _now; _sentWar = false; Say(_door.Truck ? "They get on the transport" : _door.Fit < _able ? "Not all fit" : "They go in");
     }
 
     /// <summary>The intent decided when the right button went down (Hover may change while it is held) is carried out when it is let go: the hammer (Mend: build, mend, dig; Repair:

@@ -1,11 +1,11 @@
-"""v0.1.2 (C0): every file the game opens, as the publish scripts check it: tools/release_needs.txt and every tools/release_needs.d/*.txt (one a track, so tracks never edit
-one file). Comment lines start with #; a line with * needs at least one file."""
+"""Every file the game opens, as the publish scripts check it: tools/release_needs.txt (v0.1.2 textdocs: the tracks' tools/release_needs.d lists are folded into it;
+one list again). Comment lines start with #; a line with * needs at least one file."""
 import glob, os
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def files():
-    """release_needs.txt first, then the folder's files in name order."""
+    """The one list, and any tools/release_needs.d/*.txt a late branch brings back (read, so no file is dropped unseen; fold it into the list)."""
     return [os.path.join(HERE, "tools", "release_needs.txt")] + sorted(glob.glob(os.path.join(HERE, "tools", "release_needs.d", "*.txt")))
 
 def lines():

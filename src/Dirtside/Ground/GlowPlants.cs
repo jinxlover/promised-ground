@@ -21,7 +21,7 @@ public static class GlowPlants
     public const float DeadSoil = 0.06f;
     /// <summary>Levels of detail: near (glowplant_&lt;kind&gt;.glb LOD0), middle (its LOD1), far (glowplant_&lt;kind&gt;_far.glb).</summary>
     public const int Levels = 3;
-    /// <summary>The model files the game opens (tools/release_needs.d/night.txt lists them).</summary>
+    /// <summary>The model files the game opens (tools/release_needs.txt lists them).</summary>
     public static IEnumerable<string> Files() { foreach (var s in Species) { yield return $"glowplant_{s}.glb"; yield return $"glowplant_{s}_far.glb"; } }
 
     /// <summary>How likely a plant of <paramref name="species"/> stands at a spot, 0..1 (the shader compares it with the plant's own number). The same sum as ground_plants.vert.

@@ -36,7 +36,7 @@ public sealed partial class Commands
             if (!input.Shift) ClearAll(); foreach (ref readonly var b in c.Battle.Bodies) if (Cargo(c, b) && Seen(c, (float)b.X, (float)b.Z, 1.5f)) AddTruck(b.Id);
             _clickedMan = -1; c.Deeds.Did("select truck"); return;
         }
-        if (twice) { ClearAll(); AddTruck(body); _followBody = body; _followGroup = -1; StartFollow(c, "Following: cargo truck (Esc)"); return; }
+        if (twice) { ClearAll(); AddTruck(body); _followBody = body; _followGroup = -1; StartFollow(c, "Following: transport (Esc)"); return; }
         if (input.Shift && _truckN > 0) { if (TruckAt(body) is >= 0 and var k) RemoveTruckAt(k); else AddTruck(body); }
         else { ClearAll(); AddTruck(body); }
         c.Deeds.Did("select truck");

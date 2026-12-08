@@ -1,1 +1,0 @@
-# v0.1.2 app (wave 3): no new file the game opens. The field book's bug cards (assets/ui/cards/bug.*.png, tools/blender/cards/v012_app.py) are on the icon sheet (atlas) as card.bug.<name>.

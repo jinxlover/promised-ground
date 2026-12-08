@@ -95,7 +95,7 @@ public sealed class SettingsPart : IPlayPart
         }
         ui.Space(6); ui.Text("Find", Dim, 14); ui.SameLine(); ui.TextBox("find", ref _find, 260); if (_find != "") { ui.SameLine(); if (ui.Button("Clear")) _find = ""; }
         if (_find.Trim() is { Length: > 0 } words) { List(ui, Found(words), true); return; }
-        ui.Tabs("tabs", ref _tab, _tabs); _tab = Math.Clamp(_tab, 0, _tabs.Length - 1); if (ui.Button("Reset this tab")) s.Reset(_tabs[_tab]); ui.SameLine(); ui.Text("* needs a new battle    + felt at the next reload", Dim, 14);
+        ui.Tabs("tabs", ref _tab, _tabs); _tab = Math.Clamp(_tab, 0, _tabs.Length - 1); if (ui.Button("Reset this tab")) s.Reset(_tabs[_tab]); ui.SameLine(); ui.Text("* needs a restart    + felt at the next reload", Dim, 14);
         List(ui, _rows.Where(r => r.Number.Tab == _tabs[_tab] && (_more || !r.Number.More || s[r.Number] != r.Number.Own)), false);
     }
 

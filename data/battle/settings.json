@@ -189,7 +189,7 @@
       "moves": { "weapons.howitzer.kg": 3, "weapons.mortar.kg": 3, "weapons.grenade.kg": 3, "weapons.launcher.kg": 3, "bodies.shells.crude.burst": 3, "weapons.howitzer.damage": 0.5, "weapons.mortar.damage": 0.5, "weapons.grenade.damage": 0.5 } },
     { "id": "brave", "name": "How brave soldiers are", "means": "What they stand before they duck, shake or run, and how soon they are themselves again.", "range": [0.4, 2.5],
       "moves": { "tactics.people.nerve": 0.5, "tactics.people.shaken": -0.7, "tactics.people.broken": -1, "tactics.people.mateDown": -1, "tactics.people.leaderDown": -1, "tactics.people.near": -1, "tactics.people.nerveBack": 1, "tactics.people.pinned": 0.5 } },
-    { "id": "bugs", "name": "How many bugs", "means": "Needs a new battle.", "range": [0.1, 3.3], "moves": { "battle.bugs": 1 } },
+    { "id": "bugs", "name": "How many bugs", "means": "Needs a restart.", "range": [0.1, 3.3], "moves": { "battle.bugs": 1 } },
     { "id": "works", "name": "How fast works run", "means": "Digging, growing and making, on both sides.", "range": [0.25, 8],
       "moves": { "war.buildings.*.rate": 1, "war.recipes.*.seconds": -1, "works.works.handFurnace.seconds": -1 } },
     { "id": "people", "name": "How fast the ship makes people", "means": "Squads, Engineers, labourers, transports. Research too.", "range": [0.25, 8],
@@ -435,7 +435,7 @@
       "patchFar": {"name": "Ore in a rich field", "means": "Before \"starting stock\" in the menu.", "range": [0, 500000], "acts": "new"}
     } },
     { "tab": "Planet", "group": "{Many}", "at": "planet.planet", "numbers": {
-      "ores.*.chance": {"name": "{Many}: chance of a field in each square of 2 km", "means": "Of this ore. The new war's page has one slider for all of them.", "range": [0, 1.5], "unit": "%", "acts": "new"},
+      "ores.*.chance": {"name": "{Many}: chance of a field in each square of 2 km", "means": "Of this ore. The New Game page has one slider for all of them.", "range": [0, 1.5], "unit": "%", "acts": "new"},
       "ores.*.amount": {"name": "{Many} in a wild field", "means": "Near a start, before luck and distance.", "range": [1000, 500000], "acts": "new"},
       "ores.*.pool": {"name": "{Many} beside each headquarters", "means": "At the start.", "range": [0, 1000000], "acts": "new"},
       "ores.*.first": {"name": "{Many} in the first hills", "means": "One more field, one or two kilometres from each start. 0: none.", "range": [0, 500000], "acts": "new"},
@@ -689,7 +689,7 @@
       "far": {"name": "People see the land as far as (m)", "means": "The map stays dark where nobody has been near.", "range": [50, 3000]},
       "building": {"name": "Buildings see the land as far as (m)", "means": "The same, for what we have built.", "range": [50, 3000]},
       "bugs": {"name": "Bugs are shown as far as (m) from our people", "means": "Only what is shown. Whom a squad shoots at is what it sees itself.", "range": [50, 3000]},
-      "landed": {"name": "Known round the ship at the start (m)", "means": "Felt in a new war.", "range": [100, 5000], "acts": "new"}
+      "landed": {"name": "Known round the ship at the start (m)", "means": "Felt in a new game.", "range": [100, 5000], "acts": "new"}
     } },
     { "tab": "The Hive", "group": "How it makes war", "at": "hive.hive", "numbers": {
       "wake": {"name": "Seconds until all of it is awake", "means": "From the first wound. The nest that was hit answers at once.", "range": [0, 900]},

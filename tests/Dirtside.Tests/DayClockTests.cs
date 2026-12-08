@@ -119,6 +119,6 @@ public sealed class DayClockTests
             var near = Dirtside.Assets.GlbLoader.Load(Path.Combine(models, $"glowplant_{s}.glb")); var far = Dirtside.Assets.GlbLoader.Load(Path.Combine(models, $"glowplant_{s}_far.glb"));
             Assert.True(near.Lods.Count >= 2 && far.Lods.Count >= 1, s); Assert.Contains(near.Lods[0].Parts.SelectMany(p => p.Vertices), v => v.Color.W > 0.5f); // a glow mask
         }
-        Assert.Equal(GlowPlants.Files().Select(f => "assets/models/" + f).Order(), File.ReadAllLines(Path.Combine(Repo(), "tools", "release_needs.d", "night.txt")).Where(l => !l.StartsWith('#') && l.Trim() != "").Order());
+        Assert.Subset(File.ReadAllLines(Path.Combine(Repo(), "tools", "release_needs.txt")).Select(l => l.Trim()).ToHashSet(), GlowPlants.Files().Select(f => "assets/models/" + f).ToHashSet()); // v0.1.2 textdocs: night.txt folded into the one list
     }
 }

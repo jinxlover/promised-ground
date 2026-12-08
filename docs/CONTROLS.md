@@ -8,7 +8,7 @@
 
 **Built (Build 5 / v0.1, 6 December 2026):** single men and Ctrl+number squads, the command panel bottom right with Build above it, double-click follow, Ctrl+click, forced double right-click, ghosts like Factorio's (R / Shift+R, drag rows, waiting ghosts), influence, Deconstruct on U for everything, the hammer and wrench cursor, the Sower and its fire mission, the Plough on T (section 1d). Reports: `reports/b5-select.md`, `b5-men.md`, `b5-place-rules.md`, `b5-ghosts.md`, `b5-sower.md`, `b5-vehicles-wire.md`.
 
-**Built (v0.1.1, 6 December 2026):** section 1e. One man clicked takes orders alone, the squad's card takes the whole squad; a command panel for every kind; Home = headquarters; no hold to start the war; the build list without tabs, Shift+click, right-drag aims a building, no rows of copies; the Keys page with only changeable keys, camera pictures and Reset to default keys; panning speed; direct control keys changeable, no 1-9, every vehicle driven; the Plough is the Construction Vehicle. Reports: `reports/v011-select.md`, `v011-keys.md`, `v011-buildbar.md`, `v011-direct.md`, `v011-contracts.md`. **Where this file says otherwise further down, 1e wins.**
+**Built (v0.1.2, 7 December 2026):** section 1f. **Built (v0.1.1, 6 December 2026):** section 1e. One man clicked takes orders alone, the squad's card takes the whole squad; a command panel for every kind; Home = headquarters; no hold to start the war; the build list without tabs, Shift+click, right-drag aims a building, no rows of copies; the Keys page with only changeable keys, camera pictures and Reset to default keys; panning speed; direct control keys changeable, no 1-9, every vehicle driven; the Plough is the Construction Vehicle. Reports: `reports/v011-select.md`, `v011-keys.md`, `v011-buildbar.md`, `v011-direct.md`, `v011-contracts.md`. **Where this file says otherwise further down, 1f wins, then 1e.**
 
 ✔ is the user's. The rest is a proposal, and every number is a first guess and a setting. **This is a plan: "exists" means in the battle build today, "change" and "new" are still to be built.** It wins over older key lists. **A newcomer needs only left click, right click and Space.**
 
@@ -246,6 +246,67 @@ No rows of copies by dragging.
 | Vault (the Sower: legs) | Space |
 | Launcher | Q |
 Esc always leaves; P pauses. They may share a key with a commander key (they act only while driving), never with Esc, P, Pause, F9, F11, F12, the hide key or T. **1-9 no longer switch men.** The hints on screen show your keys. Every vehicle can be driven: cargo truck, Sower, Construction Vehicle, Ox, howitzer tank.
+
+## 1f. v0.1.2
+**Built (v0.1.2, 7 December 2026; never run by an agent):** every key below works in both layouts and can be changed on the Keys page. The owner's rules: E entrenches only with a squad selected and then never turns the view; a key clash must be settled before carrying on, so no deed is left without a key; building keys by position, a second page past twelve; Reverse is a button and key only; no per-kit buttons; Tab works as before.
+
+**New keys** (Classic / W A S D)
+| Deed | Keys | What it does |
+|---|---|---|
+| Entrench | E / E | Soldiers or Engineers selected: one trench round them in their formation's shape; one man alone: a foxhole. Shift+E: once there. Nothing selected: E turns the view |
+| Stand, Crouch, Lie down | [ ] \ / the same | The squad's stance. Set crouched or lying, a one-click move walks crouched or crawls; otherwise men stand up and run |
+| Get crate | W / ; | Then a click on a supply depot (or a crate on the ground): four men fetch it |
+| Unload | D / ' | Crate carriers: then a click where it goes. Transports: everyone out over the tailgate |
+| Reverse | Delete / Delete | Then a click: the vehicle backs there, nose kept. Works with Shift |
+| Same building | Backspace / Backspace | Over one of ours: that kind in hand, facing the same way |
+| Floor up, Floor down | PageUp, PageDown | A chosen building with floors: the cut steps a floor |
+| Pack up gun | Insert / Insert | The chosen pit's gun, or the battery's |
+| Tow | End / End | Transport, Construction Vehicle or Ox: then a click on a packed gun |
+| Kit | N / N | The kit panel of the man clicked (a squad: its sergeant). In direct control too |
+| Next idle labourers | / (slash) | |
+| Next idle building | ' / keypad point | |
+| Drop last waypoint | Enter / Enter | Strikes out the last waiting order of each group or man in hand |
+
+**Camera deeds** (now changeable; the same in both layouts): Turn left Q, Turn right E, Reset view `, Look at selected F3, Follow F4, Camera spots F5 to F8 (Ctrl+F5 to F8 keeps one).
+
+**Mouse**
+- **Right click a bug:** the squads in hand engage it. **Right click a Warren, the Hive or one of our enterable buildings:** go in (clear, or take the windows). **Double right click a Warren's wall:** breach it (charges).
+- **Several whole squads, one plain right click:** a line across the way, each squad beside the next, facing the way they go. A drag still lays the line by hand.
+- **Right click a numbered waypoint:** strike it out; **right-drag it:** move it. **P, then Shift+clicks:** a patrol loop.
+- **Ctrl+click a building:** every one of that kind on screen. **Ctrl+number** with a building chosen keeps it on the number.
+- **Alt:** health bars, paths and queues for all. **Hover a man:** his job in a few words.
+
+**Command panels** (an icon beside each word, key in the corner)
+| Kind | Buttons |
+|---|---|
+| Rifle squad | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Trench, Build, Join, Split, Commander, Entrench, Stand, Crouch, Lie down, Get crate, Cartridges, Shells, Rockets, Unload; formation row |
+| Engineers | Move, Attack move, Stop, Hold, Build, Deconstruct, Entrench |
+| Construction Vehicle | Move, Stop, Hold, Build, Deconstruct, Reverse, Tow |
+| Labourers | Build, Deconstruct |
+| Sower | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Face, Reverse, Fire |
+| Battle tank (Ox) | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Face, Reverse, Tow, Fire |
+| Howitzer tank | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Face, Reverse, Fire |
+| Guns | Fire mission, Stop, Hold fire, Pack up, Set up |
+| CX-12 Troop Transport | Move, Stop, Unload, Reverse, Face, Tow |
+| Spotlight | Point, Sweep |
+| A works | Recipes, Stop production; a Home or Bunkhouse: Improve |
+
+**Building**
+| Do | Happens |
+|---|---|
+| **Hold left, drag, let go** | Placed where the press was, its front turned to the drag. A quick click places it as last turned |
+| **Shift** as you let go | Another stays in hand |
+| **Right click** | Puts it back |
+| **Tab** in the build list | The next twelve; every building has a letter by its place |
+| **Ctrl+C**, drag; **Ctrl+V** | Copy our buildings; place the last copy. R / Shift+R turn it |
+| **Ctrl+Z** | Undoes the last placing, line piece, paste or Deconstruct box, if not begun |
+| **R** over an unstarted outline | Turns it a quarter |
+| Right click a make tile | Repeat (none waiting) / take one back / stop repeating. Shift+click queues five |
+| Ore Mine in hand | The found fields' edges light up; its middle must be on the ore |
+
+**Keys page:** a heading for the commander keys. Taking a key another deed uses opens a box: "G is used by Artillery", then "New key for Artillery"; **Keep** appears only once that deed has a new key, **Back** undoes both. Also: Edge panning, look speed, invert look, zoom speed, small map size.
+
+**Gone:** Ctrl+right click for reverse, "Back to work" (End) for trucks, the alarm keys, the tutorial.
 
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.
