@@ -39,7 +39,7 @@ public class V015SpectateTests(ITestOutputHelper said)
         for (var t = 1; t <= 90 * ISimView.TicksPerSecond; t++)
         {
             s.Step(); foreach (var h in s.Happenings) if (h.Kind == HappeningKind.Blast) blasts++;
-            if (t == 3 * ISimView.TicksPerSecond) firstBugs = Count(s, b => b.Side == Side.Bugs && Vector2.Dot(new Vector2(b.X, b.Z) - mid, ahead) > 100);
+            if (t == 3 * ISimView.TicksPerSecond) firstBugs = Count(s, b => b.Side == Side.Bugs && Vector2.Dot(new Vector2(b.X, b.Z) - mid, ahead) is > 100 and var d && d < p.Waves[0].Out + 60); // the first wave, not the Hive's own
             if (t == 30 * ISimView.TicksPerSecond) dug = Bodies(s).Count(b => b.Side == Side.Humans && b.Able && !b.Riding && g.DugIn(b.X, b.Z));
             if (t % (10 * ISimView.TicksPerSecond) == 0)
             {
@@ -58,8 +58,9 @@ public class V015SpectateTests(ITestOutputHelper said)
     public void MadeAgainItIsTheSameBattle()
     {
         var p = SpectatePlan.Load(); using var a = p.Make(2); using var b = p.Make(2);
-        a.Watching(out var at1, out _, out _); b.Watching(out var at2, out _, out _); Assert.Equal(at1, at2); Assert.Equal(a.Bodies.Length, b.Bodies.Length);
-        for (var i = 0; i < a.Bodies.Length; i++) { Assert.Equal(a.Bodies[i].Side, b.Bodies[i].Side); Assert.Equal(a.Bodies[i].X, b.Bodies[i].X, 0.01f); Assert.Equal(a.Bodies[i].Z, b.Bodies[i].Z, 0.01f); }
+        a.Watching(out var at1, out _, out _); b.Watching(out var at2, out _, out _); Assert.Equal(at1, at2); var (x, y) = (Bodies(a), Bodies(b)); Assert.Equal(x.Length, y.Length);
+        var placed = 0; for (var i = 0; i < x.Length; i++) { Assert.Equal(x[i].Gone, y[i].Gone); Assert.Equal(x[i].Side, y[i].Side); if (x[i].Gone) continue; placed++; Assert.Equal(x[i].X, y[i].X, 0.01f); Assert.Equal(x[i].Z, y[i].Z, 0.01f); }
+        Assert.True(placed > 600, $"only {placed} bodies to compare");
     }
 
     private sealed class Open : IDoor { public bool Pass(long tick, in Order order) => true; public bool Pass(long tick, in Cheat cheat) => true; public bool Pass(long tick, BattleData numbers) => true; }
