@@ -84,6 +84,7 @@ public class V013OrdersTests
         using var s = Quiet(); var at = Flat(s, 40); var depot = Place(s, "depot", at.X, at.Y); var q = Raise(s, 10, at.X - 30, at.Y); s.Step();
         s.Give(new Order(OrderKind.Fetch, q, 7, What: depot.Number)); Assert.Equal("Depot empty", s.FetchWhy);
         depot.Has[(int)Good.Cartridges] = 200; s.Give(new Order(OrderKind.Fetch, q, 7, What: depot.Number)); Assert.Equal("", s.FetchWhy); Steps(s, 20);
+        s.Give(new Order(OrderKind.Fetch, q, float.NaN, What: depot.Number)); Assert.Equal("Can't fetch", s.FetchWhy); // review: one stopped before FetchOrder never reads as sent
     }
 
     /// <summary>#14: the ship gives works all the copper it has, 30 under the old hold-back of 100. Broken once: the hold-back put back.</summary>

@@ -46,8 +46,8 @@ public sealed partial class Commands
             var h = House(c, to); var does = h >= 0 && c.War is { } w && w.Building(h, out var b) && b.Kind < w.BuildingKinds.Count ? w.BuildingKinds[b.Kind].Does : (Purpose?)null;
             if (does is not (Purpose.Depot or Purpose.Crate)) { Say("Click a supply depot"); return; }
             // v0.1.3 (orders, playtest #15): an order the rules refuse (an empty depot) doesn't look sent: the rules' words instead ("Depot empty").
-            var sent = false; var why = ""; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Squad && !_g[i].Carrying) { Give(c, new Order(OrderKind.Fetch, _g[i].Number, _takes, What: h)); if (c.War?.FetchWhy is { Length: > 0 } no) { why = no; continue; } sent = true; if (does == Purpose.Crate) break; } // one squad for a crate on the ground
-            if (sent) { _sent = to; _sentAt = _now; _sentWar = false; Say("Get crate"); } else Say(why.Length > 0 ? why : "Too few men");
+            var sent = false; var why = "Already carrying"; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Squad && !_g[i].Carrying) { Give(c, new Order(OrderKind.Fetch, _g[i].Number, _takes, What: h)); if (c.War?.FetchWhy is { Length: > 0 } no) { why = no; continue; } sent = true; if (does == Purpose.Crate) break; } // one squad for a crate on the ground
+            if (sent) { _sent = to; _sentAt = _now; _sentWar = false; Say("Get crate"); } else Say(why); // nobody given it: every squad in hand carries a crate already
             return;
         }
         var any = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Carrying) { Give(c, new Order(OrderKind.Unload, _g[i].Number, to.X, to.Y)); any = true; }

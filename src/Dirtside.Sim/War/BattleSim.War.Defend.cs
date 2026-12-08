@@ -5,7 +5,7 @@ namespace Dirtside.Sim.Battle;
 
 // v0.1.3 (orders track, playtest #9). After the night attack about 110 bugs that our side saw roamed the base for five minutes and were hardly shot at, while seven rifle squads
 // stood idle 40 to 140 m away ("Holding", out of their opening range) and the labourers and Engineers were killed. Nothing sent a squad to bugs it could see in the base but not reach.
-// Now, once a second: bugs inside our influence that any squad sees, and bugs that struck one of our people a moment ago, are the base's intruders. A rifle squad of the player's standing
+// Now, once a second: bugs inside our influence that any squad (or any eye of ours) sees, and bugs that struck one of our people a moment ago, are the base's intruders. A rifle squad of the player's standing
 // idle (not told Hold, not forced, not holding fire, not in a bunker or a truck, not carrying a crate, not the AI commander's, not the squad of the man you drive) with an intruder within
 // selfCare.defendReach goes for it: an attack-move to selfCare.defendNear short of it, and again while it is out of reach. Once no intruder has been near for selfCare.defendBack seconds
 // it walks back to where it stood. Any order of the player's ends it (Obey). Men choose targets they can hurt (BattleSim.Men.cs Hurts).
@@ -29,6 +29,7 @@ public sealed partial class BattleSim
             var q = _squads[k]; if (q.Able == 0 || q.SeenN == 0) continue;
             for (var n = 0; n < q.SeenN; n++) { var t = q.Seen[n]; if ((uint)t >= (uint)_b.Length) continue; ref var b = ref _b[t]; if (!b.Able || b.Side != Side.Bugs || !InInfluence(b.X, b.Z)) continue; Intruder(b.X, b.Z); }
         }
+        foreach (ref readonly var h in _w.Sight.Bugs.AsSpan()) if (h.Able > 0 && h.Now && InInfluence(h.X, h.Z)) Intruder(h.X, h.Z); // v0.1.3 (orders review): bugs any eye of ours sees now (lights, posts), as the top bar counts them
         for (var k = 0; k < Infantry; k++) Defend(_squads[k], sc);
     }
 

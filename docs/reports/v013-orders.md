@@ -19,4 +19,12 @@ Branch `track/v013-orders`, worktree `E:/Dirtside-data/wt/v013-orders`. Problem 
 ## Questions for the owner
 - #9: squads that fell back by themselves (hopeless) still hold where they fell back, as you set; they don't come out to defend. Should they?
 - #9: should Engineers also go for bugs in the base? Now only rifle squads do.
+- #9: squads in a dug trench go out for bugs in the base they can't reach, unless told Hold (H). Should they stay in?
 - #41: big joins move men between squads to make exact 60s (as Ctrl+number splits do). Fine?
+
+## Review (8 Dec)
+Checked each item against the playtest evidence and the owner's notes. #3, #37, #41, #14 hold up as built. Fixed:
+- **#15:** a Get crate stopped before the rules looked at it kept the last one's words (a fresh "" read as sent). Now every Get crate starts at "Can't fetch". With every squad in hand already carrying, the hands said "Too few men"; now "Already carrying". Check added, seen failing once.
+- **#9:** squads only went for bugs a squad saw or that struck our people; at night the base's lights and posts see more. Bugs any eye of ours sees now inside our influence (the top bar's "Bugs seen") are intruders too. The new target choice had dropped the first battle's own rule for Shoveller and Bier fronts; put back for the first battle only (a war reckons every plate).
+- **#34:** a man held up again after stepping into the trench could swap floor places for ever. He steps down once per post now (`Stepped`), then stops as before.
+- Questions for the owner (added): squads holding a dug trench also go out for bugs in the base out of their reach, unless told Hold (H). Keep them in?

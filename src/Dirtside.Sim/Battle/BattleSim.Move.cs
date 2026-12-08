@@ -117,7 +117,7 @@ public sealed partial class BattleSim
     /// <summary>One body's way to its place: the place (GX, GZ), the least way left so far (Best) and the tick it was last bettered (Since), the tick GoTo last looked (Last), the tries,
     /// how near counts as there in its crowd (Near), and Flags: <see cref="GaveUp"/>, <see cref="NearStall"/>.</summary>
     private struct Trek { public int Since, Last, Rest; public float GX, GZ, Best, Near, TriedAt; public byte Tries, Flags; }
-    private const byte GaveUp = 1, NearStall = 2;
+    private const byte GaveUp = 1, NearStall = 2, Stepped = 4; // Stepped (v0.1.3 review, #34): he took a place on a trench's floor once for this post; not again, so a man held up twice can't swap places for ever
     /// <summary>Each body's <see cref="Trek"/>, by its place in the list. Saved: it remembers how often he has tried.</summary>
     private Trek[] _walk = [];
     /// <summary>Held up (a stall) so far: our people and bugs, and how many gave up (stood still for good, or a bug's rest). Counted on every tick, fast time too.</summary>
@@ -149,7 +149,7 @@ public sealed partial class BattleSim
     private bool Headway(int i, ref Body b, float x, float z, int node, float d)
     {
         if (IsVehicle(i) || b.Role == Role.Driver) return false; ref var w = ref WalkOf(i); var s = _d.Squads;
-        if (w.Last == 0 || (x - w.GX) * (x - w.GX) + (z - w.GZ) * (z - w.GZ) > 4) { if ((w.Flags & GaveUp) != 0 && b.Job == BodyJob.Stuck) b.Job = BodyJob.None; w = new Trek { GX = x, GZ = z, Best = Left(ref b, x, z, node, d), Since = _tick, Last = _tick }; return false; } // a new place: a new count
+        if (w.Last == 0 || (x - w.GX) * (x - w.GX) + (z - w.GZ) * (z - w.GZ) > 4) { if ((w.Flags & GaveUp) != 0 && b.Job == BodyJob.Stuck) b.Job = BodyJob.None; var stepped = w.Last == 0 ? (byte)(w.Flags & Stepped) : (byte)0; w = new Trek { GX = x, GZ = z, Best = Left(ref b, x, z, node, d), Since = _tick, Last = _tick, Flags = stepped }; return false; } // a new place: a new count
         if ((w.Flags & GaveUp) != 0) { w.Last = _tick; b.Job = BodyJob.Stuck; return true; }
         if (w.Rest > _tick) { w.Last = _tick; w.Since = w.Rest; return false; } // he stands a while (Move holds him), then tries again
         if (w.Rest > 0) { w.Rest = 0; if (b.Job == BodyJob.Stuck) b.Job = BodyJob.None; } // rested: on again
@@ -162,11 +162,11 @@ public sealed partial class BattleSim
         // Held up. Close to his place in a crowd: that is as good as there.
         w.Best = left; w.TriedAt = left; w.Near = s.CloseEnough + s.CloseCrowd * Math.Clamp(CrowdOf(b) / (float)Math.Max(1, s.Most), 0, 1); Count(i, b, false);
         // Only a man walking to his post in the squad stops short of it: a man on an errand (a load, a crate, a building) must really get there, so he only stands a while.
-        var post = AtPost(i, b, x, z); if (post && d < w.Near) { if (IntoTrench(i, ref b, x, z)) { w = default; return false; } w.Flags |= NearStall; return true; } // v0.1.3 (orders, #34): held up on a trench's rim, he steps down into it
+        var post = AtPost(i, b, x, z); if (post && d < w.Near) { if ((w.Flags & Stepped) == 0 && IntoTrench(i, ref b, x, z)) { w = new Trek { Flags = Stepped }; return false; } w.Flags |= NearStall; return true; } // v0.1.3 (orders, #34): held up on a trench's rim, he steps down into it
         // Further off: a new way round what stands, and round the crowd on its freer side, further each try. After the last try he stays where he is.
         if (++w.Tries > s.StallTries)
         {
-            Count(i, b, true); if (post) { if (IntoTrench(i, ref b, x, z)) { w = default; return false; } w.Flags |= GaveUp; b.Job = BodyJob.Stuck; return true; }
+            Count(i, b, true); if (post) { if ((w.Flags & Stepped) == 0 && IntoTrench(i, ref b, x, z)) { w = new Trek { Flags = Stepped }; return false; } w.Flags |= GaveUp; b.Job = BodyJob.Stuck; return true; }
             w.Tries = 0; w.Rest = _tick + (int)(s.StallRest / Dt); w.Since = w.Rest; b.Job = BodyJob.Stuck; return false;
         }
         float ux = (x - b.X) / MathF.Max(0.1f, d), uz = (z - b.Z) / MathF.Max(0.1f, d); GoRound(i, ref b, ux, uz, w.Tries); b.WayAt = 0; /* Over and the long way are worked out again */ w.Since = _tick + (int)(b.Stuck / Dt); return false;
