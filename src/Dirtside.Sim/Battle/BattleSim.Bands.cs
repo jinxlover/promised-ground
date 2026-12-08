@@ -24,10 +24,47 @@ public sealed partial class BattleSim
         if (o.Kind == OrderKind.Part) { if (q.Band >= 0) Part(q.Band); return; }
         if (o.What < 0 || o.What >= Infantry || o.What == o.Group) return; var head = q.Band >= 0 ? q.Band : q.I; var other = _squads[o.What]; var was = other.Band;
         if (was == head || Standing(_squads[head]) == 0 || Standing(other) == 0 || !CanJoin(_squads[head], other)) return;
-        if (BandAble(_squads[head]) + BandAble(other) > MostInSquad) { _bandWhy = MostWords; return; } // v0.1.2 (squads W4): never past squads.most men
-        _bandWhy = "";
+        // v0.1.3 (orders, playtest #41; the owner: "If theres too many men it forms as many squads of 60 as it can"): joins given together (one tick, one head) fill one band to
+        // squads.most, men split off the next squad to top it up, and the rest go on into the next band; the last band keeps what is left.
+        if (_joinAt == _tick && _joinFrom == head && _joinInto >= 0 && _squads[_joinInto].Band is var ib && (ib < 0 ? _joinInto : ib) is var into && Standing(_squads[into]) > 0) head = into;
+        else { _joinAt = _tick; _joinFrom = head; _joinInto = head; _joinedN = 0; Joined(head); }
+        if (was == head || was >= 0 && was == _squads[head].Band) return; _bandWhy = "";
+        var room = MostInSquad - BandAble(_squads[head]);
+        if (BandAble(other) > room)
+        {
+            if (room > 0) TopUp(head, other, room); // the full band
+            var rest = other.Band >= 0 ? other.Band : other.I; _joinInto = rest; Joined(rest); return; // what is left heads the next band
+        }
         if (was >= 0) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == was) _squads[k].Band = head; } else other.Band = head;
         _squads[head].Band = head;
+    }
+
+    [Save.Made("joins given together in one tick, between steps")] private int _joinAt = -1, _joinFrom = -1, _joinInto = -1, _joinedN;
+    /// <summary>The bands the last joins made or filled (their heads), for the hands to select.</summary>
+    [Save.Made("the answer to the last joins, read by the hands in the same frame")] private readonly int[] _joined = new int[64];
+    private void Joined(int head) { for (var k = 0; k < _joinedN; k++) if (_joined[k] == head) return; if (_joinedN < _joined.Length) _joined[_joinedN++] = head; }
+    /// <inheritdoc cref="ICommanded.CopyJoined"/>
+    public int CopyJoined(Span<int> into)
+    {
+        var n = 0; if (_joinAt < 0) return 0; for (var k = 0; k < _joinedN && n < into.Length; k++) { var h = _joined[k]; if ((uint)h >= (uint)Infantry || Standing(_squads[h]) == 0) continue; var b = _squads[h].Band; into[n++] = b >= 0 ? b : h; }
+        return n;
+    }
+
+    /// <summary>v0.1.3 (orders, #41): so many able men of a squad (or of its band's members) split off into free squad slots that join the band of head. Men who can't be split off
+    /// (CantDetach) stay. No free slot: as many as fit.</summary>
+    private void TopUp(int head, Squad other, int room)
+    {
+        var n = 0; var from = other.Band; var size = Math.Max(1, _d.Squads.Size);
+        for (var k = 0; k < Infantry && n < room && n < _detachTake.Length; k++)
+        {
+            var m = _squads[k]; if (from >= 0 ? m.Band != from : m != other) continue;
+            for (var i = m.Count - 1; i >= 0 && n < room && n < _detachTake.Length; i--) { var j = m.First + i; if (_b[j].Able && CantDetach(j) is null) _detachTake[n++] = j; }
+        }
+        for (var at = 0; at < n;)
+        {
+            var k = FreeSquad(); if (k < 0) { _bandWhy = "No room for another squad"; return; } var q = _squads[k]; var take = Math.Min(Math.Min(size, q.Count), n - at); if (take <= 0) return;
+            NewSquad(q, _squads[_b[_detachTake[at]].Group], _detachTake.AsSpan(at, take)); at += take; q.Band = head; _squads[head].Band = head;
+        }
     }
 
     /// <summary>v0.1.2 (squads W4): the most men a squad (a band counts as one) may have, tactics squads.most, and the words when a join or a split would pass it.</summary>
@@ -37,16 +74,12 @@ public sealed partial class BattleSim
     /// <summary>Why the last join was refused, or "" when it went through.</summary>
     public string BandWhy => _bandWhy;
 
-    /// <summary>Whether these squads (and the bands they are in) may join as one: the same trade and no more than <see cref="MostInSquad"/> men in all. Null: they may; otherwise why not.</summary>
+    /// <summary>Whether these squads (and the bands they are in) may join: the same trade. Null: they may; otherwise why not.</summary>
     public string? JoinRefused(ReadOnlySpan<int> groups)
     {
-        var men = 0; Squad? first = null; Span<int> heads = stackalloc int[Math.Min(groups.Length, 64)]; var hn = 0;
-        foreach (var g in groups)
-        {
-            if ((uint)g >= (uint)Infantry) return "Only squads join"; var q = _squads[g]; if (first is null) first = q; else if (!CanJoin(first, q)) return "Only squads of one kind join";
-            var h = q.Band >= 0 ? q.Band : q.I; var seen = false; for (var k = 0; k < hn; k++) seen |= heads[k] == h; if (seen) continue; if (hn < heads.Length) heads[hn++] = h; men += BandAble(q);
-        }
-        return men > MostInSquad ? MostWords : null;
+        Squad? first = null; // v0.1.3 (orders, #41): too many men no longer refuses: they form as many squads of squads.most as they can (GiveBand)
+        foreach (var g in groups) { if ((uint)g >= (uint)Infantry) return "Only squads join"; var q = _squads[g]; if (first is null) first = q; else if (!CanJoin(first, q)) return "Only squads of one kind join"; }
+        return null;
     }
 
     private void Part(int head) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == head) _squads[k].Band = -1; }
@@ -185,21 +218,41 @@ public sealed partial class BattleSim
         var to = new Vector2(click.X, click.Z); var mid = placed > 0 ? new Vector2(mx / placed, mz / placed) : to; var way = to - mid;
         var on = way.Length() >= 8 ? Vector2.Normalize(way) : (uint)groups[0] < (uint)Infantry ? FaceNow(_squads[groups[0]], to.X, to.Y) : new Vector2(0, 1); var along = new Vector2(on.Y, -on.X); // a line along `along` faces `on` (FrameOf)
         for (var k = 0; k < many; k++) if (float.IsNaN(gx[k])) { gx[k] = mid.X; gz[k] = mid.Y; }
-        // Rows when they are many (as the hands did): columns across the way, and in each column the one in front ahead.
-        var rows = many <= 4 ? 1 : (int)MathF.Ceiling(many / MathF.Ceiling(MathF.Sqrt(many * 1.25f))); var cols = (many + rows - 1) / rows;
-        for (var a = 1; a < many; a++) { var v = order[a]; var key = Vector2.Dot(new Vector2(gx[v], gz[v]), along); var b = a - 1; while (b >= 0 && Vector2.Dot(new Vector2(gx[order[b]], gz[order[b]]), along) > key) { order[b + 1] = order[b]; b--; } order[b + 1] = v; }
-        for (var c0 = 0; c0 < many; c0 += rows) { var end = Math.Min(many, c0 + rows); for (var a = c0 + 1; a < end; a++) { var v = order[a]; var key = Vector2.Dot(new Vector2(gx[v], gz[v]), on); var b = a - 1; while (b >= c0 && Vector2.Dot(new Vector2(gx[order[b]], gz[order[b]]), on) < key) { order[b + 1] = order[b]; b--; } order[b + 1] = v; } }
-        Span<float> col = stackalloc float[cols]; for (var n = 0; n < many; n++) col[n / rows] = MathF.Max(col[n / rows], wide[order[n]]);
-        var gap = MathF.Max(0, _d.Squads.LineGap); var total = 0f; for (var c = 0; c < cols; c++) total += col[c] + (c > 0 ? gap : 0);
-        var edge = _g.Half - 8; var cx = -total / 2; var deep = 14f;
-        for (var n = 0; n < many; n++)
+        // v0.1.3 (orders, playtest #37): the squads form the chosen formation together, never a block of rows, and each takes the place on its own side so their paths don't cross:
+        // Line / Loose (Auto is a line): one line across the way, a stretch for each squad, sorted across the way. Column: one column along the way, the squad furthest ahead in front.
+        // Ring: one ring round the click, every squad given the same ring (CopyPosts lays it as one shape, LayShared), sorted round it by where each stands now.
+        // Others (guns, trucks, vehicles in the same hand) keep a point each in a row behind the shape.
+        var gap = MathF.Max(0, _d.Squads.LineGap); var edge = _g.Half - 8; var lo = new Vector2(-edge); var hi = new Vector2(edge);
+        var shape = click.Shape is Formation.Column or Formation.Ring ? click.Shape : Formation.Line; var foot = 0; Span<bool> squad = stackalloc bool[many];
+        for (var k = 0; k < many; k++) { squad[k] = (uint)groups[k] < (uint)Infantry && _squads[groups[k]].Trade is Trade.Soldiers or Trade.Engineers; if (squad[k]) order[foot++] = k; }
+        var rest = foot; for (var k = 0; k < many; k++) if (!squad[k]) order[rest++] = k;
+        Span<float> key = stackalloc float[many]; var men = 0;
+        for (var n = 0; n < foot; n++) { var k = order[n]; var p = new Vector2(gx[k], gz[k]); key[k] = shape switch { Formation.Column => -Vector2.Dot(p, on), Formation.Ring => Turn(p - to), _ => Vector2.Dot(p, along) }; men += BandAble(_squads[groups[k]]); }
+        for (var a = 1; a < foot; a++) { var v = order[a]; var b = a - 1; while (b >= 0 && key[order[b]] > key[v]) { order[b + 1] = order[b]; b--; } order[b + 1] = v; }
+        var made = 0;
+        if (shape == Formation.Ring && foot > 0)
         {
-            var c = n / rows; if (n > 0 && c != (n - 1) / rows) cx += col[c - 1] + gap; var k = order[n]; var p = to + along * (cx + col[c] / 2) + on * (((rows - 1) / 2f - n % rows) * deep); p = Vector2.Clamp(p, new Vector2(-edge), new Vector2(edge));
-            var half = MathF.Max(0.5f, wide[k] / 2); var a = p - along * half; var b = p + along * half;
-            into[n] = click.Shape is Formation.Line or Formation.Loose ? click with { Group = groups[k], X = a.X, Z = a.Y, ToX = b.X, ToZ = b.Y, What = 1 } : click with { Group = groups[k], X = p.X, Z = p.Y };
+            var st = _d.Steady; var r = MathF.Max(st.Ring, Math.Max(1, men) * MathF.Max(_d.Commands.Space, _d.Squads.PostGap) / MathF.Tau); var c0 = Vector2.Clamp(to, lo, hi); var rim = c0 + new Vector2(0, r);
+            for (var n = 0; n < foot; n++) into[made++] = click with { Group = groups[order[n]], X = c0.X, Z = c0.Y, ToX = rim.X, ToZ = rim.Y, What = 1 };
         }
+        else if (shape == Formation.Column)
+        {
+            var back = 0f; var space = MathF.Max(_d.Commands.Space, _d.Squads.PostGap);
+            for (var n = 0; n < foot; n++) { var k = order[n]; var head = Vector2.Clamp(to - on * back, lo, hi); var tail = head - on; into[made++] = click with { Group = groups[k], X = tail.X, Z = tail.Y, ToX = head.X, ToZ = head.Y, What = 1 }; back += (Math.Max(1, BandAble(_squads[groups[k]])) - 1) / 2 * space + space + gap; }
+        }
+        else
+        {
+            var total = 0f; for (var n = 0; n < foot; n++) total += wide[order[n]] + (n > 0 ? gap : 0); var cx = -total / 2;
+            for (var n = 0; n < foot; n++) { var k = order[n]; var half = MathF.Max(0.5f, wide[k] / 2); var p = Vector2.Clamp(to + along * (cx + half), lo, hi); cx += wide[k] + gap; var a = p - along * half; var b = p + along * half; into[made++] = click with { Group = groups[k], X = a.X, Z = a.Y, ToX = b.X, ToZ = b.Y, What = 1 }; }
+        }
+        // Guns, trucks and vehicles in the same hand: a point each.
+        var behind = shape == Formation.Ring ? 0 : 14f; var others = many - foot; var o0 = -(others - 1) * 14f / 2;
+        for (var n = foot; n < many; n++) { var k = order[n]; var p = shape == Formation.Column ? to - on * (14f * (n - foot + 1)) + along * 14f : to - on * behind + along * (o0 + (n - foot) * 14f); /* beside a column, behind a line, across a ring's middle */ into[made++] = click with { Group = groups[k], X = Math.Clamp(p.X, -edge, edge), Z = Math.Clamp(p.Y, -edge, edge) }; }
         return many;
     }
+
+    /// <summary>The angle of a place round a ring's middle, as <see cref="PlaceOf"/> counts its places: from +Z towards +X, 0 to 2 pi.</summary>
+    private static float Turn(Vector2 d) { var t = MathF.Atan2(d.X, d.Y); return t < 0 ? t + MathF.Tau : t; }
 
     /// <summary>How wide so many men stand in a shape for a click (as <see cref="FrameOf"/> lays them).</summary>
     private float WidthOf(int men, Formation shape)

@@ -206,7 +206,7 @@ public sealed partial class Commands : IPlayPart
 
     // ---- sending ----
 
-    /// <summary>Squads side by side across the way they go, many of them in several rows so that they stay together. Guns stay.</summary>
+    /// <summary>Squads in the chosen formation across the way they go (the rules' LineUp), each on its own side. Guns stay.</summary>
     private void Go(PlayContext c, OrderKind kind, Vector2 to, int bug = -1, bool then = false, bool send = true)
     {
         if (Walkers(int.MaxValue) == 0) return; if (kind == OrderKind.Move && _g[_walkers[0]].Side == Side.Bugs) kind = OrderKind.Attack; // bugs in hand (a cheat): a nest only knows attacking
@@ -221,7 +221,7 @@ public sealed partial class Commands : IPlayPart
         _walkers.Clear(); if (_chosen.Count == 0) return 0; for (var i = 0; i < _n && _walkers.Count < most; i++) if ((!Guns(_g[i]) || _g[i].Packed > 0) && _chosen.Contains(_g[i].Number)) _walkers.Add(i); return _walkers.Count; // v0.1.2 (artillery W2): a battery with packed guns: its crews drag them
     }
 
-    /// <summary>One order for each of <see cref="_walkers"/>: side by side across the way they go, in rows when they are many. Changes nothing else and makes no garbage.</summary>
+    /// <summary>One order for each of <see cref="_walkers"/>: side by side across the way they go, in one line. Changes nothing else and makes no garbage.</summary>
     private int Spread(Span<Order> into, OrderKind kind, Vector2 to, bool then)
     {
         var many = _walkers.Count; if (many == 0) return 0;
@@ -233,7 +233,7 @@ public sealed partial class Commands : IPlayPart
         var mid = Vector2.Zero; foreach (var i in _walkers) mid += new Vector2(_g[i].X, _g[i].Z); mid /= many;
         var way = to - mid; var side = way.Length() < 8 ? new Vector2(0, 1) : Vector2.Normalize(new Vector2(-way.Y, way.X)); var all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_walkers); _sortDir = side; _sortBack = false; all.Sort(_byDir);
         if (InLine(kind)) return LineUp(into, kind, mid, to, then); // v0.1.2 (rtsui; the owner's "Many squads, one click")
-        var on = way.Length() < 8 ? new Vector2(-1, 0) : Vector2.Normalize(way); var rows = many <= 4 ? 1 : (int)MathF.Ceiling(many / MathF.Ceiling(MathF.Sqrt(many * 1.25f))); var wide = (many + rows - 1) / rows;
+        var on = way.Length() < 8 ? new Vector2(-1, 0) : Vector2.Normalize(way); var rows = 1; var wide = many; // v0.1.3 (orders, #37): one line across the way, never a block of rows
         _sortDir = on; _sortBack = true; for (var n = 0; n < many; n += rows) all.Slice(n, Math.Min(rows, many - n)).Sort(_byDir);
         // Item 29: side by side by their real widths (as the rules lay each: men x the formation's spacing, a ring's span) plus a 6 m gap, not every 20 m, so big groups never overlap.
         Span<float> col = stackalloc float[Math.Min(wide, 256)]; for (var n = 0; n < many; n++) { var k = Math.Min(n / rows, col.Length - 1); col[k] = MathF.Max(col[k], Width(Partial(_g[_walkers[n]].Number) ? MenOf(_g[_walkers[n]].Number) : _g[_walkers[n]].Able)); }
