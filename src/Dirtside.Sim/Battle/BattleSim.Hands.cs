@@ -40,6 +40,26 @@ public sealed partial class BattleSim
         if (o.Kind != OrderKind.Patrol) q.Patrols = false; if (o.Kind != OrderKind.Follow) q.Follows = -1; q.QueueN = 0; Obey(q, o, x, z); return true;
     }
 
+    /// <summary>v0.1.2 (rtsui; B13 gap 17): the player moves a queued order (X, Z) or strikes it out (X NaN): What is its place in the queue, -1 the last. A band: each member's
+    /// queue. The places laid for the men when it was queued are dropped, so the rules lay them anew at its turn.</summary>
+    private void EditQueue(in Told o)
+    {
+        if (o.Group < 0 || o.Group >= Infantry) return; var head = _squads[o.Group];
+        if (head.Band >= 0) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == head.Band) EditOne(_squads[k], o); return; }
+        EditOne(head, o);
+    }
+    private static void EditOne(Squad q, in Told o)
+    {
+        if (q.QueueN == 0) return; var at = o.What < 0 ? q.QueueN - 1 : o.What; if (at >= q.QueueN) return; var size = q.PostX.Length;
+        if (!float.IsFinite(o.X) || !float.IsFinite(o.Z))
+        {
+            var rest = q.QueueN - at - 1; Array.Copy(q.Queue, at + 1, q.Queue, at, rest); Array.Copy(q.QHas, at + 1, q.QHas, at, rest); Array.Copy(q.QX, (at + 1) * size, q.QX, at * size, rest * size);
+            Array.Copy(q.QZ, (at + 1) * size, q.QZ, at * size, rest * size); Array.Copy(q.QYaw, (at + 1) * size, q.QYaw, at * size, rest * size); q.QueueN--; return;
+        }
+        ref var w = ref q.Queue[at]; var mid = w.What == 1 ? new System.Numerics.Vector2((w.X + w.ToX) / 2, (w.Z + w.ToZ) / 2) : new System.Numerics.Vector2(w.X, w.Z); float dx = o.X - mid.X, dz = o.Z - mid.Y;
+        w = w with { X = w.X + dx, Z = w.Z + dz, ToX = w.What == 1 ? w.ToX + dx : w.ToX, ToZ = w.What == 1 ? w.ToZ + dz : w.ToZ }; q.QHas[at] = 0;
+    }
+
     /// <summary>One man's place for the order that follows (What: his number among the squad's able men, as CopyPosts answered).</summary>
     private void Posted(Squad q, in Told o)
     {

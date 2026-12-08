@@ -52,20 +52,21 @@ public sealed class WarLabels : IPlayPart
         else for (var n = 0; n < _seen.Count; n++)
         {
             ref readonly var b = ref all[_seen[n].At]; var label = b.Number == c.ChosenBuilding || b.Number == shown; if (label) { One(c, ui, war, s, b, _seen[n].Where, w, fade, shown, false); continue; }
-            if (w < SignsFrom && b.Side == Side.Humans && b.Built >= 1 && !b.Ruin && b.Why != "") Pip(ui, _seen[n].Where, fade); // our finished building with a problem: "!" and no words
+            if (w < SignsFrom && b.Side == Side.Humans && b.Built >= 1 && !b.Ruin && (b.Why != "" || b.HealthFull > 0 && b.Health / b.HealthFull < Damaged)) Pip(ui, _seen[n].Where, fade); // v0.1.2 (rtsui; issue 14): a damaged one too // our finished building with a problem: "!" and no words
         }
         if (shown >= PatchBase) Patch(c, ui, war, shown - PatchBase, fade);
     }
 
     /// <summary>The small amber "!" the far signs use, over a building, with no words.</summary>
+    private static float Damaged => InterfaceData.Now.Rts.Damaged;
     private static void Pip(IUi ui, Vector2 at, float fade) { var a = fade; ui.Box(at + new Vector2(-5, -12), new Vector2(10, 13), Amber with { W = a }, 2); ui.TextAt(at + new Vector2(0, -6), "!", new Vector4(0, 0, 0, a), 12, true); }
 
     private void One(PlayContext c, IUi ui, IWar war, WarSight s, in BuildingNow b, Vector2 at, float w, float fade, int shown, bool alt)
     {
-        var k = s.Kinds[b.Kind]; var chosen = b.Number == c.ChosenBuilding; var rested = b.Number == shown; if (!_words.TryGetValue(b.Number, out var t)) _words[b.Number] = t = new Words(); if (war.Tick - t.Made >= 10) Say(war, s, t, b, k); var part = b.HealthFull > 0 ? Math.Clamp(b.Health / b.HealthFull, 0, 1) : 1; var hurt = !b.Ruin && part < 0.97f && b.Built >= 1;
+        var k = s.Kinds[b.Kind]; var chosen = b.Number == c.ChosenBuilding; var rested = b.Number == shown; if (!_words.TryGetValue(b.Number, out var t)) _words[b.Number] = t = new Words(); if (war.Tick - t.Made >= 10) Say(war, s, t, b, k); var part = b.HealthFull > 0 ? Math.Clamp(b.Health / b.HealthFull, 0, 1) : 1; var hurt = !b.Ruin && part < Damaged && b.Built >= 1;
         // Called up (rested on, or chosen): everything. With Alt as before: near, everything; further off, the name, and what is wrong.
         var full = chosen || rested || alt && (w < Near || Vector2.Distance(_mouse, at) < _nearLabel); var small = k.Does is Purpose.Burrow or Purpose.Gun or Purpose.Tower; if (alt && small && !chosen && !rested && w > 260 && !hurt && b.Built >= 1) return; var lack = b.Why != "" && !b.Ruin;
-        var ink = b.Ruin ? Dim : Bone; _lines.Clear(); _lines.Add(new LabelLine(t.Name, ink, 15)); if (t.Doing != "" && (full || lack)) _lines.Add(new LabelLine(t.Doing, t.Ink, 13)); if (full && t.Extra != "") _lines.Add(new LabelLine(t.Extra, Bone, 13)); if (full && t.Store != "") _lines.Add(new LabelLine(t.Store, Dim, 12));
+        var ink = b.Ruin ? Dim : Bone; _lines.Clear(); _lines.Add(new LabelLine(t.Name, ink, 15)); if (hurt && part < Damaged) _lines.Add(new LabelLine("Damaged", Amber, 13)); /* v0.1.2 (rtsui; 3-hour run issue 14) */ if (t.Doing != "" && (full || lack)) _lines.Add(new LabelLine(t.Doing, t.Ink, 13)); if (full && t.Extra != "") _lines.Add(new LabelLine(t.Extra, Bone, 13)); if (full && t.Store != "") _lines.Add(new LabelLine(t.Store, Dim, 12));
         c.Labels.Say(Labels.Building(b.Number), at, chosen ? Labels.Chosen : lack && b.Side == Side.Humans || hurt ? Labels.Trouble : k.Does == Purpose.Headquarters ? Labels.Mission : Labels.Plain, CollectionsMarshal.AsSpan(_lines), new Vector4(b.Side == Side.Humans ? WarLook.Ours : WarLook.Theirs, 1), hurt ? part : t.Fill, fade); // v0.1.1 (A2): an ammo crate's bar is how full it is
     }
 

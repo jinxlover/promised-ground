@@ -89,6 +89,23 @@ public sealed class PlayContext
     public Action<Vector2, float> Jump { get; init; } = (_, _) => { };
     /// <summary>Measurements, the recording and problem reports, for the developer panel.</summary>
     public PlayWatch Watch { get; init; } = new();
+
+    // ---- v0.1.2 (rtsui)
+    /// <summary>B13 gap 25 (the selection part): every building of one kind in hand after a Ctrl+click on one of ours (their Numbers, <see cref="ChosenBuilding"/> first). Empty, or only
+    /// the chosen building, when one is in hand. The panel applies recipe, Stop production, meeting point and Deconstruct to all of them (uibuild); the commands keep the list.</summary>
+    public List<int> ChosenBuildings { get; } = new(64);
+    /// <summary>The player's settings of this frame (PlayApp sets it): edge panning, look and zoom speed, the small map's size and layers. Null in the checks.</summary>
+    public PlaySettings? Prefs { get; set; }
+    /// <summary>B13 gap 16: an order key (Move, Attack-move, Patrol...) is armed and waits for a click: a left click on the small map gives it there. The commands set it each frame.</summary>
+    public bool Armed { get; set; }
+    /// <summary>B13 gap 41: the player changed the map's layers or the small map's size (WarMap asks; PlayApp keeps it in the settings). Null: nothing to keep.</summary>
+    public Action<PlaySettings>? Remember { get; set; }
+    /// <summary>The player's hand on the camera (PlayApp sets it): Reset view from the compass, the camera spots' turn. Null in the checks.</summary>
+    public PlayCamera? Hand { get; set; }
+    /// <summary>What the man under the mouse is doing, in a few words (HoverLabel); "" when the mouse is on none of ours. The hint line shows it.</summary>
+    public string HoverJob { get; set; } = "";
+    /// <summary>B13 gap 32: the number key a group is saved on (1-9, 0), or -1; the commands give it, the map's signs write it.</summary>
+    public Func<int, int>? KeyOf { get; set; }
 }
 
 /// <summary>The signs on the land that can be clicked and boxed like what they stand for.</summary>

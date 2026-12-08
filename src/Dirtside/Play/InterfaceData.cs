@@ -27,6 +27,8 @@ public sealed class InterfaceData
     public CutawayLook Cutaway { get; init; } = new();
     // v0.1.2 (ui-build W4): the top bar's low-stock pulse and the supply flow lines.
     public LowStockLook LowStock { get; init; } = new(); public FlowLook Flow { get; init; } = new();
+    // v0.1.2 (rtsui W4): seen before against in sight now (WarSight), health bars, labels, the hover, the compass, the many-squad line.
+    public SightLook Sight { get; init; } = new(); public RtsLook Rts { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -117,7 +119,7 @@ public sealed class BunkerLook { public float RoofFrom { get; init; } = 90; }
 public sealed class CameraLook { public float PanWidthsPerSecond { get; init; } = 0.65f; public float PanFastWidthsPerSecond { get; init; } = 1.3f; public float PanSpeedStart { get; init; } = 60; }
 
 /// <summary>v0.1.1 (A3 note 18): least sizes (points) of marks on the small map: the ship, our buildings, found ore; the ship's rim (linear rgba).</summary>
-public sealed class SmallMapLook { public float Ship { get; init; } = 9; public float Building { get; init; } = 3; public float Ore { get; init; } = 3; public float[] ShipRim { get; init; } = [1, 1, 1, 0.9f]; }
+public sealed class SmallMapLook { public float Size { get; init; } = 264; public float Ship { get; init; } = 9; public float Building { get; init; } = 3; public float Ore { get; init; } = 3; public float[] ShipRim { get; init; } = [1, 1, 1, 0.9f]; }
 
 /// <summary>v0.1.1 (owed-window): cargo trucks sent together stand Gap metres apart, side by side across the way.</summary>
 public sealed class TrucksLook { public float Gap { get; init; } = 9; }
@@ -145,4 +147,16 @@ public sealed class FlowLook
 {
     public float[] Moving { get; init; } = [0.85f, 0.82f, 0.7f, 0.35f]; public float[] Waiting { get; init; } = [0.95f, 0.7f, 0.2f, 0.7f]; public float[] Cut { get; init; } = [0.95f, 0.2f, 0.12f, 0.75f];
     public float Width { get; init; } = 1.5f; public float PerCarrier { get; init; } = 0.4f; public float Widest { get; init; } = 5;
+}
+
+/// <summary>v0.1.2 (rtsui; B13 gap 42): how dark land is. Unseen: never seen; SeenBefore: seen once but watched by nobody now (0 none .. Unseen); Every: seconds between redraws of the shade.</summary>
+public sealed class SightLook { public float Unseen { get; init; } = 0.72f; public float SeenBefore { get; init; } = 0.22f; public float Every { get; init; } = 0.5f; }
+
+/// <summary>v0.1.2 (rtsui W4): the window's RTS pieces. Bar: health bar width and height (points) over units; Hurt: below this health share a bar shows by itself; Damaged: a building's
+/// label says Damaged below this share (ANALYSIS issue 14); LabelStep: points between labels pushed apart (issue 13); LeaderDot: the dot's size at the end of a label's leader line;
+/// LineGap: metres between squads lined up from one click; Compass: the compass's size (points); Spots: camera spots kept with the war.</summary>
+public sealed class RtsLook
+{
+    public float[] Bar { get; init; } = [34, 4]; public float Hurt { get; init; } = 0.99f; public float Damaged { get; init; } = 0.97f; public float LabelStep { get; init; } = 20; public float LeaderDot { get; init; } = 4;
+    public float LineGap { get; init; } = 6; public float Compass { get; init; } = 26;
 }

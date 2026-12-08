@@ -33,6 +33,14 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
     /// first war tick; CardFails: card failures in a row since the last good start (a second one with the earlier graphics keeps Low).</summary>
     public GraphicsWas? Earlier { get; init; } public int CardFails { get; init; }
 
+    /// <summary>v0.1.2 (rtsui; B13 gaps 38, 41, 43): the screen's edge pans the view, and the pointer is kept in the window while a war runs (off: neither); look speed (%, direct control
+    /// and the middle button), invert look up and down, zoom speed (%), the small map's size ("small", "usual", "large") and the big map's layers (a bit each: <see cref="MapLayer"/>).</summary>
+    public bool EdgePan { get; init; } = true; public float LookSpeed { get; init; } = 100; public bool InvertLook { get; init; } public float ZoomSpeed { get; init; } = 100;
+    public string SmallMap { get; init; } = "usual"; public int MapLayers { get; init; } = MapLayer.All;
+    public const float LookLeast = 25, LookMost = 300, ZoomLeast = 50, ZoomMost = 200;
+    /// <summary>The small map's size choice as a share of interface.json smallMap.size.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public float SmallMapShare => SmallMap switch { "small" => 0.75f, "large" => 1.35f, _ => 1 };
+
     /// <summary>Nothing was remembered: this is the first start on this PC, and the graphics are chosen by the card (<see cref="Fit"/>).</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool First { get; init; }
 
@@ -47,7 +55,8 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
             var s = JsonSerializer.Deserialize<PlaySettings>(File.ReadAllText(path), Json) ?? new();
             return s with { Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600), Autosave = float.IsFinite(s.Autosave) ? Math.Clamp(s.Autosave, 0, 60) : 5, Keys = Dropped(s.Keys), Planet = s.Planet ?? "1", Gore = Math.Clamp(s.Gore, 0, 2), MusicVolume = float.IsFinite(s.MusicVolume) ? Math.Clamp(s.MusicVolume, 0, 1) : 0.6f, PanSpeed = float.IsFinite(s.PanSpeed) ? Math.Clamp(s.PanSpeed, PanLeast, PanMost) : PanStart,
                 UiSize = Fin(s.UiSize, 1, UiLeast, UiMost), Brightness = Fin(s.Brightness, 1, BrightLeast, BrightMost), FrameLimit = Array.IndexOf(Limits, s.FrameLimit) >= 0 ? s.FrameLimit : 0, MasterVolume = Fin(s.MasterVolume, 1, 0, 1), InterfaceVolume = Fin(s.InterfaceVolume, 1, 0, 1),
-                AmbienceVolume = Fin(s.AmbienceVolume, 1, 0, 1), Colours = s.Colours is "usual" or "redGreen" ? s.Colours : "usual", Earlier = s.Earlier is { Quality: "low" or "normal" or "high" } e ? e with { Scale = Fin(e.Scale, 1, 0.5f, 1) } : null, CardFails = Math.Clamp(s.CardFails, 0, 9) }; // v0.1.2 (app)
+                AmbienceVolume = Fin(s.AmbienceVolume, 1, 0, 1), Colours = s.Colours is "usual" or "redGreen" ? s.Colours : "usual", Earlier = s.Earlier is { Quality: "low" or "normal" or "high" } e ? e with { Scale = Fin(e.Scale, 1, 0.5f, 1) } : null, CardFails = Math.Clamp(s.CardFails, 0, 9),
+                LookSpeed = Fin(s.LookSpeed, 100, LookLeast, LookMost), ZoomSpeed = Fin(s.ZoomSpeed, 100, ZoomLeast, ZoomMost), SmallMap = s.SmallMap is "small" or "usual" or "large" ? s.SmallMap : "usual", MapLayers = s.MapLayers & MapLayer.All }; // v0.1.2 (app); v0.1.2 (rtsui)
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new() { First = true }; }
     }
@@ -64,6 +73,9 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.Error.WriteLine($"Could not save the settings: {e.Message}"); }
     }
 }
+
+/// <summary>v0.1.2 (rtsui; B13 gap 41): the big map's layers, a bit each.</summary>
+public static class MapLayer { public const int Ore = 1, Lines = 2, Ours = 4, Bugs = 8, All = 15; }
 
 /// <summary>v0.1.2 (app): the graphics a player had chosen: quality, sharpness (render scale), full screen.</summary>
 public sealed record GraphicsWas(string Quality, float Scale, bool Full);

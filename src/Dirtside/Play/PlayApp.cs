@@ -31,7 +31,7 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>From this speed on, the rules run many ticks at once while all is quiet.</summary>
     public const float Fast = 16;
 
-    private readonly GlfwWindow _window; private readonly GpuContext _gpu; private readonly Swapchain _swapchain; private readonly UiPass _pass; private readonly Ui _ui; private readonly Hands _hands = new(); private readonly PlayMenu _menu; private readonly PlaySmoke? _script; private readonly SoundBank _bank; private readonly string _settingsFile;
+    private readonly GlfwWindow _window; private readonly GpuContext _gpu; private readonly Swapchain _swapchain; private readonly UiPass _pass; private readonly Ui _ui; private readonly Hands _hands = new(); private readonly EdgeLock _edge = new(); /* v0.1.2 (rtsui) */ private readonly PlayMenu _menu; private readonly PlaySmoke? _script; private readonly SoundBank _bank; private readonly string _settingsFile;
     public PlaySettings Settings { get; private set; }
     public PlaySetup Setup { get; private set; }
     public PlayMenu Menu => _menu;
@@ -220,7 +220,7 @@ public sealed partial class PlayApp : IKeysHost
             }
             LeaveWar(); return _script?.Result(_gpu) ?? (_gpu.ValidationErrorCount > 0 ? 1 : 0);
         }
-        finally { Settings.Save(_settingsFile); Wait(quiet: true); TearDown(); _sound?.Dispose(); _pass.Dispose(); _swapchain.Dispose(); _gpu.Dispose(); _window.Dispose(); }
+        finally { Settings.Save(_settingsFile); Wait(quiet: true); TearDown(); _edge.Dispose(); _sound?.Dispose(); _pass.Dispose(); _swapchain.Dispose(); _gpu.Dispose(); _window.Dispose(); }
     }
 
     public void Look(Vector2 at, float width, float yaw) => _camera?.GoTo(at, width, yaw, now: true);
@@ -262,7 +262,7 @@ public sealed partial class PlayApp : IKeysHost
 
     private void TearDown()
     {
-        for (var i = _parts.Count - 1; i >= 0; i--) _parts[i].Dispose(); _parts = []; _c = null; _direct = null; _hands.Want(false); _picture?.Dispose(); _picture = null; _sim?.Dispose(); _sim = null;
+        for (var i = _parts.Count - 1; i >= 0; i--) _parts[i].Dispose(); _parts = []; _c = null; _direct = null; _hands.Want(false); _edge.Free(); _picture?.Dispose(); _picture = null; _sim?.Dispose(); _sim = null;
     }
 
     private void Show(BattleSim sim)
@@ -277,7 +277,7 @@ public sealed partial class PlayApp : IKeysHost
         };
         view.Set(_ui.Size, _picture.Aspect, hand.OriginX, hand.OriginZ); _ui.Project = view.Project; _sound ??= new PlaySound(_bank, camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
         foreach (var t in Assembly.GetExecutingAssembly().GetTypes().Where(t => !t.IsAbstract && typeof(IPlayPart).IsAssignableFrom(t) && t.GetConstructor([typeof(PlayContext)]) is not null).OrderBy(t => t.FullName, StringComparer.Ordinal)) _parts.Add((IPlayPart)t.GetConstructor([typeof(PlayContext)])!.Invoke([c]));
-        _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++; Arrived(c, from); foreach (var p in _parts) if (p is DirectPart d) { _direct = d; d.Hand = hand; } else if (p is Commands k) k.CameraHand = hand; // Build 5 (item 31): a double click follows
+        _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++; Arrived(c, from); foreach (var p in _parts) if (p is DirectPart d) { _direct = d; d.Hand = hand; } else if (p is Commands k) k.CameraHand = hand; c.Hand = hand; /* v0.1.2 (rtsui) */ // Build 5 (item 31): a double click follows
         GC.Collect(2, GCCollectionMode.Aggressive, true, true); // what was read to make the picture, gigabytes of it, goes back to Windows now, not in the middle of the battle
         Console.WriteLine(FormattableString.Invariant($"Battle {Battles}: seed {Setup.Seed}, {Setup.Bugs} bugs, {Setup.Men} people, {w}x{h} {Settings.Quality}; picture made in {watch.Elapsed.TotalSeconds:F1} s; parts: {(_parts.Count == 0 ? "none yet" : string.Join(", ", _parts.Select(p => p.Name)))}"));
     }
@@ -315,6 +315,7 @@ public sealed partial class PlayApp : IKeysHost
         if (c.Direct != DirectView.None && c.Speed > 0) { c.Speed = 1; _was = 1; } // driving by hand: 1x, pause still works
         SlowDown(c); // v0.1.1 (A3 note 22): the tutorial asked for 1x
         _camera!.Letters = c.Map.Wasd; _camera.PanSpeed = Settings.PanSpeed / 100; // W A S D move the view only in that layout (CONTROLS.md 2); the menu's panning speed
+        _camera.Use(Settings, c.Map); c.Prefs = Settings; c.Remember ??= Remember; _edge.Keep(_script is null ? _window : null, EdgeLock.Wanted(c.War is not null && _sim!.End == BattleEnd.None, Settings.EdgePan, _hands.Focused, _menu.Open, _hands.Caught, _script is not null)); // v0.1.2 (rtsui): camera keys, look and zoom speed, edge panning kept in the window (B13 gaps 35, 38, 43)
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); _direct?.Place(c, (float)Math.Clamp((_time - c.Live.TickTime) * ISimView.TicksPerSecond, 0, 1), _dt); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ);
         _sound!.Volume = Settings.Volume * (_menu.Open ? AudioData.Current.MenuDuck : 1); var master = Master(); _sound.Audio.Levels(master, Settings.InterfaceVolume, Settings.AmbienceVolume); _sound.Music(Fighting(), _menu.Front, Settings.MusicVolume * master); /* v0.1.2 (app): master, interface, ambience, quiet behind */ _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");

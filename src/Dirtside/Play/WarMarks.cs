@@ -132,7 +132,7 @@ public sealed class WarMarks : IPlayPart, IMarks
         Apart();
         for (var layer = 0; layer < 4; layer++) for (var m = 0; m < _marksN; m++)
         {
-            ref var q = ref _marks[m]; if (Layer(q.Sign) != layer || q.At.X < -40 || q.At.Y < -40 || q.At.X > _size.X + 40 || q.At.Y > _size.Y + 40) continue; var a = Show(q.Sign); if (a > 0) One(ui, q, a, now);
+            ref var q = ref _marks[m]; if (Layer(q.Sign) != layer || q.At.X < -40 || q.At.Y < -40 || q.At.X > _size.X + 40 || q.At.Y > _size.Y + 40) continue; var a = Show(q.Sign); if (a <= 0) continue; One(ui, q, a, now); if (q.Sign != Sign.Fight) { var h = Half(q); c.Labels.Keep(q.At - h - new Vector2(2), h * 2 + new Vector2(4)); } /* v0.1.2 (rtsui; issue 13): a sign keeps its place clear of labels */ if (q.Ours && q.Count == 1 && c.KeyOf is { } keyOf && _things[q.First].Group >= 0 && keyOf(_things[q.First].Group) is >= 0 and var key) { var h = Half(q); ui.TextAt(q.At + new Vector2(h.X + 2, -h.Y - 4), Numbers[key], Amber with { W = a }, 12); } // gap 32: the number key it is on
         }
         _over = At(_mouse); if (_over >= 0) Tell(c, ui, _marks[_over]);
     }

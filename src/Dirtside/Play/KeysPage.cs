@@ -28,7 +28,7 @@ public static class KeysPage
 
     /// <summary>Review (keys W1): keys that type nothing but a deed may still want: direct control's Shift and Space can be given back after a change, and Ctrl, Tab, Home and the
     /// like can be chosen. The commander's deeds refuse the modifiers and the arrows (<see cref="KeyMap.Reserved"/>).</summary>
-    private static readonly string[] Named = ["Space", "Shift", "Ctrl", "Alt", "Tab", "Backspace", "Home", "End", "Insert", "Delete", "PageUp", "PageDown", "Up", "Down", "Left", "Right", "Enter"];
+    private static readonly string[] Named = ["Space", "Shift", "Ctrl", "Alt", "Tab", "Backspace", "Home", "End", "Insert", "Delete", "PageUp", "PageDown", "Up", "Down", "Left", "Right", "Enter", "KpDecimal"];
     /// <summary>A function key or one of <see cref="Named"/> pressed this frame, or null.</summary>
     public static string? PressedKey(IReadOnlyList<string> pressed) { if (FunctionKey(pressed) is { } f) return f; for (var i = 0; i < pressed.Count; i++) if (Array.IndexOf(Named, pressed[i]) >= 0) return pressed[i]; return null; }
 
@@ -91,6 +91,7 @@ public static class KeysPage
         ui.Text("Keys", null, 22); ui.Space(4);
         ui.Text("Camera control:"); ui.SameLine(); ui.Call("keys.arrows"); if (ui.Keycaps(Arrows, ArrowsTop, ArrowsBottom, !s.Wasd)) Use(host, false); ui.SameLine(); ui.Call("keys.wasd"); if (ui.Keycaps(Wasd, WasdTop, WasdBottom, s.Wasd)) Use(host, true);
         ui.Space(4); var pan = host.Settings.PanSpeed; if (ui.Slider("pan", "Panning speed (%)", ref pan, PlaySettings.PanLeast, PlaySettings.PanMost, "0")) host.Remember(host.Settings with { PanSpeed = Math.Clamp(pan, PlaySettings.PanLeast, PlaySettings.PanMost) });
+        CameraPrefs.Draw(ui, host); // v0.1.2 (rtsui): edge panning, look speed and invert, zoom speed, the small map's size
         ui.Space(6);
         var key = PressedKey(pressed) ?? KeyMap.FromTyped(typed.Length > 0 ? typed[^1..] : ""); var escape = pressed.Contains("Escape");
         if (_clash is { } clash) { if (escape) { _clash = null; _why = null; } else if (key is not null) clash.Offer(map, key); key = null; } // the other deed's new key, or Back

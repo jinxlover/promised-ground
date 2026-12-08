@@ -26,8 +26,11 @@ public sealed class KeyMap
         ("getcrate", "Get crate", "W", "Semicolon"), ("unload", "Unload", "D", "Apostrophe"), ("reverse", "Reverse", "Delete", "Delete"), ("pipette", "Same building", "Backspace", "Backspace"),
         ("floorup", "Floor up", "PageUp", "PageUp"), ("floordown", "Floor down", "PageDown", "PageDown"), ("packup", "Pack up gun", "Insert", "Insert"), ("tow", "Tow", "End", "End"),
         ("inventory", "Kit", "N", "N"), ("idle.labourers", "Next idle labourers", "Slash", "Slash"),
-        // v0.1.2 (ui-build W4; B13 gap 49): the next building of ours with nothing to do (its count is on the top bar). Every letter is taken in W A S D, so Enter there.
-        ("idle.building", "Next idle building", "Apostrophe", "Enter"),
+        // v0.1.2 (ui-build W4; B13 gap 49): the next building of ours with nothing to do (its count is on the top bar). Every letter is taken in W A S D, and Enter drops a waypoint
+        // there as in the classic keys (Wave 4 join), so the keypad's point there.
+        ("idle.building", "Next idle building", "Apostrophe", "KpDecimal"),
+        // v0.1.2 (rtsui, B13 gap 17): the last order waiting in the queue of each group in hand is struck out.
+        ("waypoint.drop", "Drop last waypoint", "Enter", "Enter"),
     ];
     /// <summary>v0.1.2 (C0; rts-ui W4 reads them, PlayCamera): the camera's own deeds, moved out of hard-coding. They act only on the view, so camera.right may share E with entrench
     /// (<see cref="SharedByDesign"/>: E entrenches with a squad selected and turns the view with nothing selected); no other two share a key, and none takes a key of <see cref="All"/> but that.</summary>
@@ -86,7 +89,7 @@ public sealed class KeyMap
     /// <summary>The partner a deed shares its key with on purpose, or null.</summary>
     public static string? SharedWith(string deed) { foreach (var (x, y) in SharedByDesign) { if (x == deed) return y; if (y == deed) return x; } return null; }
     /// <summary>How a key is written for the player: "." for Period.</summary>
-    public static string Shown(string key) => key switch { "Period" => ".", "Comma" => ",", "Semicolon" => ";", "Slash" => "/", "Apostrophe" => "'", "LeftBracket" => "[", "RightBracket" => "]", "Backslash" => "\\", "GraveAccent" => "`", _ => key };
+    public static string Shown(string key) => key switch { "Period" => ".", "Comma" => ",", "Semicolon" => ";", "Slash" => "/", "Apostrophe" => "'", "LeftBracket" => "[", "RightBracket" => "]", "Backslash" => "\\", "GraveAccent" => "`", "KpDecimal" => "Num .", _ => key };
     /// <summary>The key's name from a typed letter, or null.</summary>
     public static string? FromTyped(string typed) { if (typed.Length != 1) return null; var c = char.ToUpperInvariant(typed[0]); if (c is >= 'A' and <= 'Z' or >= '0' and <= '9') return c.ToString(); return c switch { '.' => "Period", ',' => "Comma", ';' => "Semicolon", '/' => "Slash", '\'' => "Apostrophe", '[' => "LeftBracket", ']' => "RightBracket", '`' => "GraveAccent", _ => null }; }
 }
