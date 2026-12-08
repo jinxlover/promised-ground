@@ -38,4 +38,5 @@ Everything that changed since v0.1.3. The main menu now says **v0.1.4**. This up
 
 ## Look and sound
 - **Fire lights its own smoke from inside.** The side of the smoke facing the flames glows orange; deep inside it is dark red, with an uneven flicker.
-- **New laser sounds.**
+- **New laser sounds.** Every shot now falls in pitch, like a struck steel wire, with a real gunshot under it for weight. Each gun has its own voice: the pistol quick and light, the rifle a clean zap, the machine gun short and gritty (each shot over before the next), the marksman long and shimmering, the short gun a chopped burst. No more rising whines or rumbling low thumps, so big fights stay clear.
+- **Bolt hits.** A bolt on metal now pings; hits on bodies and ground are shorter.
