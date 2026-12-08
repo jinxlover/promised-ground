@@ -36,7 +36,7 @@ public sealed unsafe class SsaoPass : IDisposable
         {
         var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit;
         // The samples are taken at half size (a quarter of the pixels; the costly part) and rebuilt at full size by depth (ssao.comp).
-        _raw = new GpuImage(gpu, (scene.Width + 1) / 2, (scene.Height + 1) / 2, VkFormat.R32G32SFloat, usage);
+        _raw = new GpuImage(gpu, (scene.Width + 1) / 2, (scene.Height + 1) / 2, VkFormat.R16G16B16A16SFloat, usage); // a basic storage format on every card
         Output = new GpuImage(gpu, scene.Width, scene.Height, VkFormat.R32SFloat, usage);
         _depthSampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
         _sets = new DescriptorSets(gpu,

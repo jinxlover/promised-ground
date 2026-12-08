@@ -9,7 +9,7 @@
 layout(local_size_x = 8, local_size_y = 8) in;
 
 layout(set = 1, binding = 0) uniform sampler2D sceneDepth;
-layout(set = 1, binding = 1, rg32f) uniform image2D aoRaw; // half size: r occlusion, g linear depth of the pixel it was taken at
+layout(set = 1, binding = 1, rgba16f) uniform image2D aoRaw; // half size: r occlusion, g linear depth of the pixel it was taken at (16-bit: ample for the 1% depth test)
 layout(set = 1, binding = 2, r32f) uniform image2D aoBlurred;
 
 layout(push_constant) uniform Push
@@ -69,7 +69,7 @@ void main()
     float depth = texelFetch(sceneDepth, px, 0).r;
     if (depth <= 0.0)
     {
-        imageStore(aoRaw, hp, vec4(1.0, 1e9, 0.0, 0.0));
+        imageStore(aoRaw, hp, vec4(1.0, 60000.0, 0.0, 0.0));
         return;
     }
     vec3 p = worldAt(px);
@@ -107,5 +107,5 @@ void main()
         occlusion += step(sceneLinear, sampleLinear - 0.02) * range;
     }
     float ao = pow(clamp(1.0 - occlusion / float(count), 0.0, 1.0), pc.params.z);
-    imageStore(aoRaw, hp, vec4(ao, pLinear, 0.0, 0.0));
+    imageStore(aoRaw, hp, vec4(ao, min(pLinear, 60000.0), 0.0, 0.0));
 }
