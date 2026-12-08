@@ -15,9 +15,10 @@ public sealed partial class Commands
         _ui = ui.Size; var shape = _ui.X / MathF.Max(1, _ui.Y); var picture = c.Live.Aspect; _eye = c.Camera.ViewProj(picture); _share = shape > picture ? new Vector2(1, picture / shape) : new Vector2(shape / picture, 1); _n = c.Battle.CopyGroups(_g); if (c.MapOpen) { DrawStrip(c, ui); return; } Chosen_(c, ui); Fires(c, ui);
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1.5f + 5 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 1.2f - 1.4f * (_now - _sentAt) }, 4);
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand is Hand.Move or Hand.Armed && _armedKind == OrderKind.FireMission) MissionMarks(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : _armedKind == OrderKind.Unload && !CrateStandsAt(c, m) ? Red : White, 2); // v0.1.2 (crates W2): Unload's aim red where the crate can't stand
+        _wpN = 0; HealthBars(c, ui); HoveredLabel(c, ui); AltOverview(c, ui); DrawRoutes(c, ui); if (_hand == Hand.Waypoint && _at is { } wpTo && Vector2.Distance(_wpPress, _mouse) >= DragPixels) { ui.Line(_wpHeld.At, wpTo, White with { W = 0.6f }, 2); ui.Ring(wpTo, 2, White, 2.5f); } // v0.1.2 (rtsui)
         DrawOrders(c, ui); DrawManQueues(ui); DrawTrucks(c, ui); Badge(c, ui); GunPosts(c, ui);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
-        DrawStrip(c, ui); DrawPanel(c, ui); DrawAide(c, ui); DrawFollow(ui);
+        DrawStrip(c, ui); DrawPanel(c, ui); DrawAide(c, ui); DrawFollow(ui); DrawIdle(c, ui); // v0.1.2 (rtsui, gap 31)
     }
 
     /// <summary>STAND-IN (the owner's rule: front, back, what it is, whose, what it does): over each gun truck, a gun post in our colour whose barrel turns the way its gunner aims.
@@ -58,8 +59,8 @@ public sealed partial class Commands
         {
             ref var g = ref _g[i]; if (!_chosen.Contains(g.Number) || Partial(g.Number)) continue; Vector2 at = new(g.X, g.Z), to = new(g.ToX, g.ToZ); var guns = Guns(g);
             if (!guns && Vector2.Distance(at, to) > 5) { var forced = g.Doing == Forced; var war = forced || g.Doing.StartsWith("Attack", StringComparison.Ordinal); ui.Line(at, to, (war ? Orange : White) with { W = forced ? 0.95f : 0.7f }, forced ? 3 : 2); ui.Ring(to, MathF.Max(1.6f, c.Camera.ViewWidthMetres / 250), war ? Orange : White, 2.5f); } // forced (Build 5): a solid orange line to where they go
-            if (signs) continue; var words = _chosen.Count <= 2 ? Label(i) : Short(i);
-            if (ui is Ui && (uint)g.Number < (uint)_headN.Length && _headN[g.Number] > 0) c.Labels.Say(Labels.Group(g.Number), new Vector2(_headX[g.Number] / _headN[g.Number], _headY[g.Number] - 6), Labels.Chosen, [new LabelLine(words, White, 15)]);
+            if (signs) continue; var words = Keyed(g, _chosen.Count <= 2 ? Label(i) : Short(i)); // v0.1.2 (rtsui, gap 32): its number key first
+            if (ui is Ui && (uint)g.Number < (uint)_headN.Length && _headN[g.Number] > 0) c.Labels.Say(Labels.Group(g.Number), new Vector2(_headX[g.Number] / _headN[g.Number], _headY[g.Number] - 12) /* v0.1.2 (rtsui): above the health bar */, Labels.Chosen, [new LabelLine(words, White, 15)]);
             else c.Labels.Say(ui, Labels.Group(g.Number), at, guns ? 4 : 3, Labels.Chosen, words, White, 15);
         }
     }
@@ -202,7 +203,7 @@ public sealed partial class Commands
             if (!input.LeftDown) _arrowHeld = 0; WheelSlides(input); _at = null; Take(input); return true;
         }
         _arrowHeld = 0; var p = m - new Vector2(_stripAt.X, y); if (p.X < 0 || p.Y < 0 || p.Y >= _cell.Y || p.X >= _cell.X * _cols) return false; var cell = _first + (int)(p.X / _cell.X); if (cell >= _cells) return false;
-        ref var g = ref _g[_cellOf[cell]]; _stripOver = g.Number; if (input.LeftPressed) Click(c, g.Number, input.Shift, true); WheelSlides(input); _at = null; Take(input); return true;
+        ref var g = ref _g[_cellOf[cell]]; _stripOver = g.Number; if (input.LeftPressed) { if (input.Ctrl) KindAcrossMap(c, g.Number, input.Shift); else Click(c, g.Number, input.Shift, true); } /* v0.1.2 (rtsui, gap 26) */ WheelSlides(input); _at = null; Take(input); return true;
     }
 
     private void DrawStrip(PlayContext c, IUi ui)
@@ -247,7 +248,7 @@ public sealed partial class Commands
         for (var k = 0; k < Math.Clamp(g.Level, 0, 3); k++) ui.Box(at + new Vector2(size.X - 9 - k * 6, 21), new Vector2(4, 2.5f), Amber, 0); // veterancy: earned in battle, never bought
         if (g.Squads > 1) ui.TextAt(at + new Vector2(4, 15), Pick(Times, g.Squads), White with { W = 0.75f }, 11); if (g.Aide > 0) ui.TextAt(at + new Vector2(size.X / 2 + 4, 16), "C", Teal, 11, true); /* the AI commander has them */
         if (g.HoldsFire) { var held = new Vector2(at.X + 22, at.Y + 15); if (real is not null && real.HasIcon("order.holdfire")) real.Icon("order.holdfire", held, 10, g.Suspended ? new Vector4(0.6f, 0.6f, 0.6f, 0.6f) : null); else ui.Box(held + new Vector2(3, 3), new Vector2(4, 4), g.Suspended ? Grey : Red, 1); }
-        Bar(26, g.Ammo, g.Ammo < 0.25f ? Red : White with { W = 0.55f }); Bar(30, g.Nerve, g.Nerve < 0.5f ? Red : Amber with { W = 0.6f });
+        Bar(26, g.Ammo, g.Ammo < 0.25f ? Red : White with { W = 0.55f }); if (g.Able < g.Full) ui.Box(at + new Vector2(4, size.Y - 1), new Vector2((size.X - 8) * g.Able / Math.Max(1, g.Full), 1.5f), Palette.Share(g.Able / (float)Math.Max(1, g.Full))); // v0.1.2 (rtsui, gap 30): how many still stand Bar(30, g.Nerve, g.Nerve < 0.5f ? Red : Amber with { W = 0.6f });
         void Bar(float y, float part, Vector4 colour) { ui.Box(at + new Vector2(4, y), new Vector2(size.X - 8, 3), new Vector4(0.1f, 0.1f, 0.1f, 0.8f)); ui.Box(at + new Vector2(4, y), new Vector2((size.X - 8) * Math.Clamp(part, 0.02f, 1), 3), colour); }
     }
     /// <summary>v011b note 38: the first number key (1 to 9, then 0) the group is saved on; -1 when none. No allocation: it walks the saved arrays.</summary>

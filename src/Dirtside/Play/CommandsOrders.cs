@@ -170,6 +170,7 @@ public sealed partial class Commands
         if (drag && _holdAt is { } a && _at is { } b) LinePlan(c, _armedKind, a, b, _press, input.Mouse, _then);
         if (input.LeftDown && !input.LeftReleased) return; Take(input); if (_swallow) { _swallow = false; _hand = Hand.Free; return; }
         if (drag) { SendPlan(c); _hand = Hand.Free; return; }
+        if (_holdAt is { } pp && PatrolPoint(c, pp, input.Shift)) return; // v0.1.2 (rtsui, gap 18): Shift+clicks add points to a patrol loop
         if (_holdAt is { } at) PointOrder(c, _armedKind, at, _then); _hand = Hand.Free;
     }
 
@@ -295,7 +296,7 @@ public sealed partial class Commands
         foreach (var k in _chosen)
         {
             if (Find(k) is not (>= 0 and var i) || Guns(_g[i])) continue; ref var g = ref _g[i]; var from = new Vector2(g.ToX, g.ToZ); if (!_begun && Vector2.Distance(from, new(g.X, g.Z)) > 5 && Warned(from, g.Opens, known)) { ui.Ring(from, 3, Red, 3); red = true; }
-            if (g.Queued == 0) continue; var n = c.Battle.CopyQueue(k, _queue); for (var q = 0; q < n; q++) { var o = _queue[q]; var to = o.What == 1 && o.Kind != OrderKind.Build ? new Vector2(o.X + o.ToX, o.Z + o.ToZ) / 2 : new Vector2(o.X, o.Z); if (o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Build) { /* v0.1.2: an Engineers' job queued with Shift shows in its turn too */ ui.Line(from, to, (o.Kind == OrderKind.Attack ? Orange : White) with { W = 0.5f }, 2); ui.Word(to, 2, Num(q + 2), White, 16); if (!_begun && Warned(to, g.Opens, known)) { ui.Ring(to, 3, Red, 3); red = true; } from = to; } }
+            if (g.Queued == 0) continue; var n = c.Battle.CopyQueue(k, _queue); for (var q = 0; q < n; q++) { var o = _queue[q]; var to = o.What == 1 && o.Kind != OrderKind.Build ? new Vector2(o.X + o.ToX, o.Z + o.ToZ) / 2 : new Vector2(o.X, o.Z); if (o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Build) { /* v0.1.2: an Engineers' job queued with Shift shows in its turn too */ ui.Line(from, to, (o.Kind == OrderKind.Attack ? Orange : White) with { W = 0.5f }, 2); ui.Word(to, 2, Num(q + 2), White, 16); NoteWaypoint(k, q, -1, to); /* v0.1.2 (rtsui, gap 17) */ if (!_begun && Warned(to, g.Opens, known)) { ui.Ring(to, 3, Red, 3); red = true; } from = to; } }
         }
         if (red && _at is { } here) ui.Word(here, 4, "Red: here they open fire by themselves", Red, 15);
         // Yellow: bugs walk up to a squad of ours; it is about to open fire.

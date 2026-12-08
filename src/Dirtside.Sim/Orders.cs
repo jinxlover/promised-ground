@@ -104,6 +104,9 @@ public enum OrderKind : byte
     Point, Sweep,
     /// <summary>sergeant W5: Group = a man's body Id: give What (an item) to Man; Share: the squad shares out its kit.</summary>
     Give, Share,
+    /// <summary>v0.1.2 (rtsui; B13 gap 17): Group = a squad (a band: each member): its queued order What (0 the first waiting, -1 the last) is moved to X, Z, or with X NaN struck
+    /// out. A drawn line moves as a whole. Not part of the battle's number (orders on the queue change no rule).</summary>
+    Waypoint,
 }
 
 public enum FireSize { Short, Full, UntilTold }

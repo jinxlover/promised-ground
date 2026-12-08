@@ -26,6 +26,8 @@ public sealed class KeyMap
         ("getcrate", "Get crate", "W", "Semicolon"), ("unload", "Unload", "D", "Apostrophe"), ("reverse", "Reverse", "Delete", "Delete"), ("pipette", "Same building", "Backspace", "Backspace"),
         ("floorup", "Floor up", "PageUp", "PageUp"), ("floordown", "Floor down", "PageDown", "PageDown"), ("packup", "Pack up gun", "Insert", "Insert"), ("tow", "Tow", "End", "End"),
         ("inventory", "Kit", "N", "N"), ("idle.labourers", "Next idle labourers", "Slash", "Slash"),
+        // v0.1.2 (rtsui, B13 gap 17): the last order waiting in the queue of each group in hand is struck out.
+        ("waypoint.drop", "Drop last waypoint", "Enter", "Enter"),
     ];
     /// <summary>v0.1.2 (C0; rts-ui W4 reads them, PlayCamera): the camera's own deeds, moved out of hard-coding. They act only on the view, so camera.right may share E with entrench
     /// (<see cref="SharedByDesign"/>: E entrenches with a squad selected and turns the view with nothing selected); no other two share a key, and none takes a key of <see cref="All"/> but that.</summary>

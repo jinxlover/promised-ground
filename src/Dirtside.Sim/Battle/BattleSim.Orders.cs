@@ -11,6 +11,7 @@ public sealed partial class BattleSim
 
     public void Give(in Told order)
     {
+        if (order.Kind == OrderKind.Waypoint) { EditQueue(order); return; } // v0.1.2 (rtsui; B13 gap 17): a queued order moved or struck out (BattleSim.Hands.cs)
         if (_w is not null && order.Kind == OrderKind.Move && float.IsFinite(order.X + order.Z) && GunMoveOrder(order)) return; // v0.1.2 (artillery W2): a battery's packed guns dragged, or a vehicle sent onto a packed gun tows it (War/BattleSim.War.Tow.cs)
         if (_w is not null && VehicleOrder(order)) return; // v0.1.2 (drive W3): Reverse, a vehicle's Face, a transport's Unload, boarding a squad too big; new orders to vehicles (War/BattleSim.War.TruckOrders.cs)
         if (order.Man >= 0 && order.Group == -1 && TruckOrder(order)) return; // v0.1.1 (owed-window): one cargo truck on the player's word (War/BattleSim.War.TruckOrders.cs)
