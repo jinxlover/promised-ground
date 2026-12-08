@@ -445,7 +445,7 @@ namespace Dirtside.Sim.Battle
         /// <summary>One man's kit (body Id): his things grouped by item, a stack to a slot as items.json "most" allows; his cartridges, grenades and rockets as he has them now.</summary>
         public int CopyKit(int body, Span<KitSlot> into)
         {
-            if (_w is null || into.Length == 0) return 0; var i = SlotOf(body); if (i < 0 || !Kitted(i)) return 0; return CopyRow(i, into);
+            if (_w is null || into.Length == 0) return 0; ItemTables(); /* after a load the tables are made again */ var i = SlotOf(body); if (i < 0 || !Kitted(i)) return 0; return CopyRow(i, into);
         }
         private int CopyRow(int i, Span<KitSlot> into)
         {
@@ -466,7 +466,7 @@ namespace Dirtside.Sim.Battle
         /// that has any in its stash ... shown once, as rifle cartridges, the way a store keeps them.</summary>
         public int CopyKitOf(int container, Span<KitSlot> into)
         {
-            if (_w is null || into.Length == 0 || _itemMost.Length == 0) return 0;
+            if (_w is null || into.Length == 0) return 0; ItemTables(); if (_itemMost.Length == 0) return 0;
             if (BodyOf(container) is >= 0 and var i) return CopyRow(i, into);
             var n = 0;
             if (StoreOf(container) is { } s) { for (var item = 1; item < _itemMost.Length && n < into.Length; item++) { var fam = _itemFam[item]; if (fam != FamNone && fam != FamLauncher && item != _ammoItem[FamRifle]) continue; var c = StoreHas(s, item); if (c > 0) into[n++] = new KitSlot((ushort)item, (ushort)Math.Min(c, ushort.MaxValue)); } return n; }
