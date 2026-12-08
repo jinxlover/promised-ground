@@ -252,4 +252,26 @@ public sealed partial class BattleSim
         sb.AppendLine($"  fields: {all}, empty {empty}, refused {refused}, taken {taken}, near us {ours}, beyond reach {far}, free {all - empty - refused - taken - ours - far}");
         return sb.ToString();
     }
+
+    // ---- v0.1.2 (rooms W4, the owner: the Hive built to scale and enterable, its heart guarded inside by elite Hive guards)
+
+    /// <summary>At the landing: stacks.hiveGuards Hive guards (bug_guard) in a nest of their own that the Hive never sends anywhere: they hold the throats (the slots at the gates' doorways)
+    /// and rest in the guard rooms, asleep until our men come in, then each holds its room and the next one. The heart's health is set (stacks.heartHealth).</summary>
+    private void HiveGuards()
+    {
+        var w = _w!; if (w.Hive is not { } hive || !HasRooms(hive) || RoomsOf(hive) is not { } rn || PlanOf(rn) is not { } p) return; var n = Math.Min(St.HiveGuards, p.Slots); var kind = GuardKind; if (n <= 0 || kind < 0) return;
+        var got = RaiseHouse(n, 0, hive.X, hive.Z); if (got < 0) return; var h = _houses[got]; if ((uint)got < (uint)_hive.PlaceOf.Length) _hive.PlaceOf[got] = -1; // not the Hive's to send: they keep the Hive
+        if (_keeper.Length != _houses.Length) Array.Resize(ref _keeper, _houses.Length); _keeper[got] = true; var k = _d.Kinds[kind];
+        // the throats first (door slots of the rooms with a gate), then the guard rooms, then the rooms round the heart
+        uint gates = 0; foreach (var o in p.Outer) gates |= 1u << p.F.Doors[o].A; var placed = 0;
+        for (var pass = 0; pass < 4 && placed < n; pass++)
+            for (var g = 0; g < p.Slots && placed < n; g++)
+            {
+                if (rn.Occ[g] >= 0 || p.SpotKind[g] == RoomPlan.Egg) continue; var r = p.SpotRoom[g]; var bit = 1u << r;
+                var fits = pass switch { 0 => (gates & bit) != 0 && p.SpotKind[g] == RoomPlan.Door, 1 => (p.Guards & bit) != 0, 2 => p.HeartRoom >= 0 && (p.Sees[p.HeartRoom] & bit) != 0, _ => true }; if (!fits) continue;
+                var i = h.First + placed; ref var b = ref _b[i]; b.Kind = (byte)kind; b.Role = Role.Swarm; b.Full = k.Health * _d.Shells[b.Shell].Health; b.Hp = b.Full; if (!PutInRoom(i, hive, rn, g)) continue; b.Act = Act.Idle; placed++;
+            }
+        for (var i = h.First + placed; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone) continue; b.Act = Act.Dead; b.Gone = true; b.Hp = 0; } h.Able = h.Fighters = h.AbleThen = placed;
+        Think($"{placed} guards keep the heart", hive.X, hive.Z);
+    }
 }

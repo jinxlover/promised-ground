@@ -93,7 +93,21 @@ public sealed partial class BattleSim
     // ---- Plans and state
 
     /// <summary>The rooms file of a building: its kind's (a Warren: one of two by its number). Null: no rooms.</summary>
-    private RoomPlan? PlanOf(Structure s) => RoomPlan.Of(RoomFile.FileOf(KindOf(s).Name, s.Number));
+    private RoomPlan? PlanOf(Structure s)
+    {
+        if ((uint)s.Slot >= (uint)_planNum.Length) return RoomPlan.Of(RoomFile.FileOf(KindOf(s).Name, s.Number)); if (_planNum[s.Slot] == s.Number + 1) return _planOf[s.Slot];
+        var p = RoomPlan.Of(RoomFile.FileOf(KindOf(s).Name, s.Number)); _planOf[s.Slot] = p; _planNum[s.Slot] = s.Number + 1; return p; // once per building: the name is made only here
+    }
+    [Save.Made("looked up again from the building's kind")] private readonly RoomPlan?[] _planOf = new RoomPlan?[WarState.Most];
+    [Save.Made("the building each plan above was looked up for")] private readonly int[] _planNum = new int[WarState.Most];
+
+    /// <summary>For the window (BuildingNow): who secured it, rooms cleared of its rooms standing, its floors, the eggs broken, the flag, our men inside.</summary>
+    internal BuildingNow RoomsView(BuildingNow v, Structure s)
+    {
+        if (_w is null || KindOf(s).Does is Purpose.Bunker or Purpose.Hospital || PlanOf(s) is not { } p) return v; var rn = (uint)s.Slot < (uint)_rooms.Length && _rooms[s.Slot] is { } r && r.Number == s.Number ? r : null;
+        var fallen = rn?.Fallen ?? 0; var cleared = s.Side == Side.Humans && rn is null ? AllRooms(p) : rn?.Cleared ?? 0;
+        return v with { Secured = s.SecuredBy, RoomsCleared = System.Numerics.BitOperations.PopCount(cleared & ~fallen), RoomsAll = p.N - System.Numerics.BitOperations.PopCount(fallen), Floors = p.Floors, EggsGone = rn?.EggsGone ?? 0, Flag = s.SecuredBy >= 0 && s.Side == Side.Bugs, Inside = rn?.Ours ?? v.Inside };
+    }
     private static RoomPlan? PlanOf(RoomsNow rn) => rn.Plan ??= RoomPlan.Of(rn.File);
     /// <summary>A building one may go into room by room: it stands and has a rooms file (bunkers and hospitals keep their ports and beds).</summary>
     private bool HasRooms(Structure s) => s.Stands && KindOf(s).Does is not (Purpose.Bunker or Purpose.Hospital) && PlanOf(s) is not null;
@@ -644,4 +658,10 @@ public sealed partial class BattleSim
         else { float nx = b.X + ux * kn, nz = b.Z + uz * kn; if (_g.OwnerAt(nx, nz) != 0 || MathF.Abs(nx) > _g.Half - 2 || MathF.Abs(nz) > _g.Half - 2) return; b.X = b.LastX = nx; b.Z = b.LastZ = nz; }
         b.Cool = MathF.Max(b.Cool, 0.4f); Do(ref b, Act.Flinch);
     }
+}
+
+/// <summary>v0.1.2 (rooms W4): the rooms' part of a building as the window sees it.</summary>
+internal static class RoomsShown
+{
+    public static BuildingNow WithRooms(this BuildingNow v, BattleSim sim, Structure s) => sim.RoomsView(v, s);
 }

@@ -44,6 +44,100 @@ public sealed partial class BattleSim
             }
             Think($"A colony on the {NameOf(o.Good).ToLowerInvariant()} field: {nests} nests, digging in", bx, bz);
         }
+        SettleWarrens(); // v0.1.2 (rooms W4, B17 1.4): the Warrens round the colonies and the Hive, the old fallen ones, their residents and the Hive's guards
+    }
+
+    // ---- v0.1.2 (rooms W4, B17 1.4): Warrens. They are map: dice from the map's seed, placed once at the landing, after the colonies so they keep clear of them.
+
+    /// <summary>The Warrens of the landing, in an order that never leaves a colony bare when stacks.most is reached: the Hive's ring (living, then fallen), one living Warren for every colony,
+    /// the rest of each colony's living ones (stacks.perNest a nest), the colonies' fallen ones (stacks.colonyRuins), then fallen ones in the wild along the old lines between colonies and to the
+    /// Hive (stacks.wildRuinsPerKm2). Never within stacks.fromShip of our landing, closer than stacks.apart to another, on an ore field, in water or on ground steeper than stacks.slopeMost.
+    /// Fallen Warrens are standing buildings of the _ruin kinds (never Ruin: they stay and give cover). Then residents move in, and the Hive's guards.</summary>
+    private void SettleWarrens()
+    {
+        var w = _w!; var st = St; var p = w.Planet; var most = Math.Max(0, st.Most); if (most == 0) return; var dice = new Dice(Dice.Mix(Seed ^ 0x5741525245_4E53UL));
+        int low = BuildingKind("warren_low"), mid = BuildingKind("warren_mid"), tall = BuildingKind("warren_tall"), lowR = BuildingKind("warren_low_ruin"), midR = BuildingKind("warren_mid_ruin"), tallR = BuildingKind("warren_tall_ruin"); if (low < 0 || mid < 0 || tall < 0) return;
+        var placed = new List<Vector2>(); var made = 0; var m = _hive; var ring = st.Ring is { Length: 2 } r0 ? r0 : [40f, 140f]; var hiveRing = st.HiveRing is { Length: 2 } r1 ? r1 : [60f, 260f];
+        int Ruin(int kind) => kind == low ? lowR : kind == mid ? midR : tallR;
+        bool Put(int kind, float cx, float cz, float near, float far, int place)
+        {
+            if (made >= most || kind < 0) return false;
+            for (var t = 0; t < 24; t++)
+            {
+                var a = dice.Range(0, MathF.Tau); var rr = dice.Range(near, far); float x = cx + MathF.Sin(a) * rr, z = cz + MathF.Cos(a) * rr, yaw = dice.Range(0, MathF.Tau); if (!WarrenFits(kind, x, z, yaw, placed)) continue;
+                var s = Place(kind, x, z, yaw, 1); if (s is null) return false; placed.Add(new(x, z)); made++; if (place >= 0 && (uint)place < (uint)m.Places.Count && KindOf(s).Name is "warren_low" or "warren_mid" or "warren_tall") m.Places[place].Warren ??= s; return true;
+            }
+            return false;
+        }
+        int Living(int nests) => nests <= 2 ? low : nests <= 4 ? mid : tall;
+        // 1. The Hive's ring.
+        for (var n = 0; n < st.HiveStacks; n++) Put(dice.Chance(0.6f) ? tall : mid, p.HiveX, p.HiveZ, hiveRing[0], hiveRing[1], 0);
+        for (var n = 0; n < st.HiveRuins; n++) Put(Ruin(dice.Chance(0.5f) ? tall : mid), p.HiveX, p.HiveZ, hiveRing[0], hiveRing[1], -1);
+        // 2. One living Warren for every colony, then 3. the rest of theirs, then 4. their fallen ones.
+        var nestsAt = new int[m.Places.Count]; foreach (var h in _houses) if (h.Used > 0 && (uint)h.I < (uint)m.PlaceOf.Length && m.PlaceOf[h.I] is >= 1 and var k && k < nestsAt.Length) nestsAt[k]++;
+        for (var k = 1; k < m.Places.Count; k++) { var c = m.Places[k]; Put(Living(nestsAt[k]), c.X, c.Z, ring[0], ring[1], k); }
+        var per = st.PerNest is { Length: 2 } pn ? pn : [1, 3]; var cr = st.ColonyRuins is { Length: 2 } cn ? cn : [1, 3];
+        for (var k = 1; k < m.Places.Count; k++) { var c = m.Places[k]; var want = Math.Clamp(nestsAt[k] * per[0] + dice.Below(Math.Max(1, per[1] - per[0] + 1)), per[0], Math.Max(per[0], nestsAt[k] * per[1])) - 1; for (var n = 0; n < want; n++) Put(dice.Chance(0.5f) ? Living(nestsAt[k]) : low, c.X, c.Z, ring[0], ring[1], k); }
+        for (var k = 1; k < m.Places.Count; k++) { var c = m.Places[k]; var want = cr[0] + dice.Below(Math.Max(1, cr[1] - cr[0] + 1)); for (var n = 0; n < want; n++) Put(Ruin(dice.Chance(0.5f) ? low : mid), c.X, c.Z, ring[1] * 0.8f, ring[1] * 1.4f, -1); }
+        // 5. In the wild, along the old lines: colony to its nearest colony, and colony to the Hive.
+        var side = 2 * _g.Half / 1000f; var wild = (int)MathF.Round(MathF.Max(0, st.WildRuinsPerKm2) * side * side);
+        for (var n = 0; n < wild && made < most; n++)
+        {
+            if (m.Places.Count < 2) break; var a = m.Places[1 + dice.Below(m.Places.Count - 1)]; var to = dice.Chance(0.4f) ? m.Places[0] : NearestOther(a); if (to is null) continue; var t = dice.Range(0.2f, 0.8f);
+            float x = a.X + (to.X - a.X) * t, z = a.Z + (to.Z - a.Z) * t; Put(Ruin(dice.Chance(0.4f) ? mid : low), x, z, 0, 60, -1);
+        }
+        Residents(); HiveGuards();
+    }
+
+    /// <summary>The colony nearest another one, or null.</summary>
+    private HivePlace? NearestOther(HivePlace a) { HivePlace? best = null; var bd = float.MaxValue; foreach (var c in _hive.Places) { if (c == a || c == _hive.Places[0]) continue; var d = (c.X - a.X) * (c.X - a.X) + (c.Z - a.Z) * (c.Z - a.Z); if (d < bd) { bd = d; best = c; } } return best; }
+
+    /// <summary>A Warren may stand there: on the map, not near our landing, not too near another, off ore fields, on ground it fits (not wet, not too steep), clear of every building.</summary>
+    private bool WarrenFits(int kind, float x, float z, float yaw, List<Vector2> placed)
+    {
+        var w = _w!; var st = St; var d = _d.Buildings[kind]; var p = w.Planet; var r = MathF.Max(d.HalfWide, d.HalfDeep);
+        if (MathF.Abs(x) > _g.Half - r - 20 || MathF.Abs(z) > _g.Half - r - 20) return false; if ((x - p.ShipX) * (x - p.ShipX) + (z - p.ShipZ) * (z - p.ShipZ) < st.FromShip * st.FromShip) return false;
+        foreach (var o in placed) if (Vector2.DistanceSquared(o, new(x, z)) < st.Apart * st.Apart) return false;
+        foreach (var o in p.Patches) { var e = o.Radius + r; if ((o.X - x) * (o.X - x) + (o.Z - z) * (o.Z - z) < e * e) return false; }
+        foreach (var s in w.Buildings) { if (s.Ruin) continue; var k = KindOf(s); var e = MathF.Max(k.HalfWide, k.HalfDeep) + r + 4; if ((s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) < e * e) return false; }
+        foreach (var b in _burrows) { var e = r + 10; if ((b.MouthX - x) * (b.MouthX - x) + (b.MouthZ - z) * (b.MouthZ - z) < e * e) return false; }
+        return _g.Fits(Box(d, x, z, yaw), MathF.Max(0.5f, st.SlopeMost * 2 * r), out _);
+    }
+
+    /// <summary>stacks.residentShare of each nest's bugs small enough for the throats live in its place's living Warrens (the nearest), as many as their slots hold: Porters in the larders,
+    /// stores and nurseries, the rest in rest, guard and hall rooms. They are inside (Where 6) and asleep as their nest is.</summary>
+    private void Residents()
+    {
+        var w = _w!; var st = St; if (st.ResidentShare <= 0) return; SizeRooms(); var m = _hive;
+        foreach (var h in _houses)
+        {
+            if (h.Used == 0 || (uint)h.I >= (uint)m.PlaceOf.Length || m.PlaceOf[h.I] < 0) continue; var homes = WarrensOf(m.PlaceOf[h.I]); if (homes.Count == 0) continue;
+            var want = (int)MathF.Round(h.Used * Math.Clamp(st.ResidentShare, 0, 1)); var moved = 0;
+            for (var i = h.First; i < h.First + h.Used && moved < want; i++)
+            {
+                ref var b = ref _b[i]; if (!b.Able || _d.Kinds[b.Kind].Radius > st.ThroatRadius) continue; var porter = b.Role == Role.Porter;
+                foreach (var s in homes) { var rn = RoomsOf(s); var p = rn is null ? null : PlanOf(rn); if (rn is null || p is null) continue; var g = RestSlot(p, rn, porter); if (g >= 0 && PutInRoom(i, s, rn, g)) { b.Act = Act.Idle; moved++; break; } }
+            }
+        }
+    }
+
+    /// <summary>A place's standing living Warrens, nearest its middle first.</summary>
+    private List<Structure> WarrensOf(int place)
+    {
+        var w = _w!; var m = _hive; var list = new List<Structure>(); if ((uint)place >= (uint)m.Places.Count) return list; var c = m.Places[place]; var r = place == 0 ? 320f : 220f;
+        foreach (var s in w.Buildings) if (s.Stands && s.Side == Side.Bugs && KindOf(s).Name is "warren_low" or "warren_mid" or "warren_tall" && (s.X - c.X) * (s.X - c.X) + (s.Z - c.Z) * (s.Z - c.Z) < r * r) list.Add(s);
+        list.Sort((a, b) => ((a.X - c.X) * (a.X - c.X) + (a.Z - c.Z) * (a.Z - c.Z)).CompareTo((b.X - c.X) * (b.X - c.X) + (b.Z - c.Z) * (b.Z - c.Z))); return list;
+    }
+
+    /// <summary>A free slot for a resident: by its trade's rooms first, never an egg's.</summary>
+    private static int RestSlot(RoomPlan p, RoomsNow rn, bool porter)
+    {
+        for (var pass = 0; pass < 2; pass++) for (var g = 0; g < p.Slots; g++)
+        {
+            if (rn.Occ[g] >= 0 || p.SpotKind[g] == RoomPlan.Egg) continue; var kind = p.F.Rooms[p.SpotRoom[g]].Kind; var fits = porter ? kind is "larder" or "store" or "nursery" : kind is "rest" or "guard" or "hall" or "gallery";
+            if (pass == 1 || fits) return g;
+        }
+        return -1;
     }
 
     // ---- The opening, once a second while the Hive has not turned.

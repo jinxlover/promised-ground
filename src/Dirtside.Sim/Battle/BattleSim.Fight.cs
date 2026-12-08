@@ -76,6 +76,7 @@ public sealed partial class BattleSim
         if (b.Chip > 40 + b.Full * 0.16f && (b.PartsLost & 1 << part) == 0 && part != 11) { b.Chip = 0; Off(ref b, part, dir * 5, f.At); }
         else if (damage > 0 && (b.PartsLost & 1 << part) == 0 && b.Dice.Chance(damage / b.Full * 0.75f) && (part != 11 || b.Hp <= damage)) Off(ref b, part, dir * 5, f.At);
         Spilled(b, damage); b.Hp -= Mighty(damage, b.Hp); if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByRounds++; if (_w is not null && credit) { _squads[_b[f.A].Group].Kills++; Earned(f.A, b.Kind); } Kill(f.B, dir * (4 + f.Q * 0.08f), b.Dice.Chance(0.12f) ? 0.35f : 0.05f, f.At, cause); }
+        if (what == 13 && (f.V & 0xFF) == 0) Knocked(f.B, dir); // v0.1.2 (rooms W4): the short gun's first strike knocks a small bug back (weapons.json shortgun.knock)
         return true;
     }
 
@@ -206,7 +207,7 @@ public sealed partial class BattleSim
         for (var n = 0; n < _houses.Length; n++)
         {
             var h = _houses[n]; if (!_asleep[n] || h.Used == 0 || _box[n].Far(u.X, u.Z, r)) continue;
-            for (var i = h.First; i < h.First + h.Count; i++) if (_hashCell[i] < 0 && !_b[i].Riding) BlastBody(i, u);
+            for (var i = h.First; i < h.First + h.Count; i++) if (_hashCell[i] < 0 && !_b[i].Riding && !InBuilding(_b[i])) BlastBody(i, u); /* v0.1.2 (rooms W4): residents inside a Warren are reached through its walls (BlastRooms) */
         }
     }
 

@@ -10,6 +10,7 @@ public sealed partial class BattleSim
         var h = _houses[b.Group]; var k = _d.Kinds[b.Kind]; ref var t = ref _task[i]; b.Hurt = MathF.Max(0, b.Hurt - Dt * 0.4f); b.Cool -= Dt; b.Wait -= Dt;
         if (b.Bleed > 0) { b.Hp -= b.Bleed * Dt; b.Bleed = MathF.Max(0, b.Bleed - b.Full * 0.0006f); if (b.Hp <= 0) { fx.Add(FxKind.Die, i).At = 0.5f; return; } }
         if (b.Move != 0) { HeldBug(i, ref b); return; } // v0.1.2 (kills W3): a bug in a kill move holds its place until the move lets it go (BattleSim.Kills.cs)
+        if ((b.Where == WhereIs.Room || b.Act == Act.Climb) && _w is not null && RoomBug(i, ref b, fx)) return; // v0.1.2 (rooms W4): inside a building, or climbing its wall (Battle/Rooms.cs)
         if (_w is not null && OnErrand(i, ref b, k, b.Pace * (b.Hp < b.Full * 0.35f ? 0.8f : 1))) return; /* v0.1.2 (bugs W1): a messenger, a Tunnel bug sent to dig, a body going through a tunnel (BattleSim.War.HiveMail.cs) */ if (_w is not null && Still(i, ref b, h)) return; b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.25f + 0.15f * b.Dice.Unit(); Sense(i, ref b, h, ref t); }
         if (b.Kind == BierKind && Charges(i, ref b, k, think, fx)) return; // v0.1.2 (kills W3): the Tunnel bug's charge (BattleSim.Kills.cs)
         var legs = BitOperations.PopCount((uint)(b.PartsLost & 15)); var pace = b.Pace * (1 - 0.22f * legs) * (b.Hp < b.Full * 0.35f ? 0.8f : 1); if (pace < 0.15f) pace = 0.15f; if (_tick < h.Shock) pace *= 0.35f;

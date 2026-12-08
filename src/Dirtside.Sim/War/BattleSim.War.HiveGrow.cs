@@ -63,7 +63,10 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A body of a nest deep asleep that isn't at work: nothing to step, copy or meet. Any thread (reads only).</summary>
-    private bool DeepAsleep(int i, in Body b) => b.Side == Side.Bugs && (uint)b.Group < (uint)_hive.Deep.Length && _hive.Deep[b.Group] && b.Hurt <= 0 && _task[i].Duty is not (Duty.Fetch or Duty.Carry or Duty.Build) && Errand(i) == ErrandNone;
+    private bool DeepAsleep(int i, in Body b) => b.Side == Side.Bugs && (b.Where == WhereIs.Room ? Resting(i, b) : (uint)b.Group < (uint)_hive.Deep.Length && _hive.Deep[b.Group] && b.Hurt <= 0 && _task[i].Duty is not (Duty.Fetch or Duty.Carry or Duty.Build) && Errand(i) == ErrandNone);
+    /// <summary>v0.1.2 (rooms W4, B17 critic): a resident inside a Warren (or a Hive guard) counts as deep asleep while none of ours has stirred its building: nothing to step, copy or meet
+    /// (its nest waking pours it out, on the one thread). Any thread (reads only).</summary>
+    private bool Resting(int i, in Body b) { var at = i < _rmAt.Length ? _rmAt[i] - 1 : -1; return (uint)at < (uint)_rooms.Length && _rooms[at] is { Stirred: false } && b.Hurt <= 0 && b.Act != Act.Dead; }
 
     private int NearestPlace(float x, float z) { var best = -1; var bd = float.MaxValue; for (var k = 0; k < _hive.Places.Count; k++) { var p = _hive.Places[k]; if (p.State != HivePlace.Standing) continue; var d = (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z); if (d < bd) { bd = d; best = k; } } return best; }
 
@@ -155,6 +158,15 @@ public sealed partial class BattleSim
         if (!hive && (p.Tower is null || p.Tower.Ruin)) p.Tower = Raise("psy_tower", p.X, p.Z, 25, 60) ?? p.Tower;
         if (p.Garden is null || p.Garden.Ruin) p.Garden = Raise("hive_garden", p.X, p.Z, 40, 110) ?? p.Garden;
         if (!hive && (p.Garden2 is null || p.Garden2.Ruin)) p.Garden2 = Raise("hive_garden", p.X, p.Z, 40, 110) ?? p.Garden2;
+        if (!hive && p.Warren is null && p.Den is { Stands: true }) p.Warren = RaiseWarren(p); // v0.1.2 (rooms W4, the owner): a new colony grows one Warren, once
+    }
+
+    /// <summary>v0.1.2 (rooms W4): a low Warren as an outline beside a colony founded in the war; its Builder bugs grow it like any bug work. Null: no spot.</summary>
+    private Structure? RaiseWarren(HivePlace p)
+    {
+        var kind = BuildingKind("warren_low"); if (kind < 0) return null; var ring = St.Ring is { Length: 2 } r ? r : [40f, 140f]; var placed = new List<Vector2>(); foreach (var s in _w!.Buildings) if (!s.Ruin && KindOf(s).Name.StartsWith("warren_", StringComparison.Ordinal)) placed.Add(new(s.X, s.Z));
+        for (var n = 0; n < 24; n++) { var a = (_tick * 0.37f + n * 2.39996f) % MathF.Tau; var rr = ring[0] + (ring[1] - ring[0]) * (n % 6) / 5f; float x = p.X + MathF.Sin(a) * rr, z = p.Z + MathF.Cos(a) * rr; if (!WarrenFits(kind, x, z, a, placed)) continue; return Place(kind, x, z, a, 0); }
+        return null;
     }
 
     /// <summary>A building of the Hive, paid for, as an outline that rises by itself. Null: no room or nothing to pay with.</summary>
