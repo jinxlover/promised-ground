@@ -15,7 +15,7 @@ Double-click **Play Dirtside.cmd**. The first start asks which keys move the vie
 - **Piles.** A dead carrier's load, a building taken down and a wreck's iron are left as piles where they lie. Labourers fetch them.
 
 ## Building
-- **Engineers build everything** (and the **Construction Vehicle**, faster). Select them and press **Build** (B). Rest the mouse on a tile for its card; the card follows the pointer.
+- **Engineers build everything** (and the **Construction Vehicle**, faster). Select them and press **Build** (B). Rest the mouse on a tile for its card. Past twelve buildings, Tab shows the next page.
 - **Placing:** hold the left button where it goes, drag to turn its front, let go. A quick click places it as last turned. Shift keeps another in hand. A right click puts it back. Lines (trench, bank, wire, tank traps) are drawn: click where they begin, then each piece.
 - **More than twelve buildings:** Tab turns the page of the build list; each building has a letter by its place.
 - **Ore Mine:** its middle must be on the ore. With one in hand the edges of the fields you have found light up.
