@@ -12,7 +12,7 @@ layout(push_constant) uniform Push
 {
     vec4 params; // x exposure, y bloom strength, z grain, w vignette
     vec4 grade;  // x saturation, y contrast, z shadow coolness, w highlight warmth
-    vec4 sharpen; // x unsharp amount
+    vec4 sharpen; // x sharpening 0..1 (0 = off)
 } pc;
 
 layout(location = 0) in vec2 uv;
@@ -43,18 +43,23 @@ void main()
     hdr += texture(bloom, uv).rgb * pc.params.y;
     vec3 c = acesFitted(hdr * pc.params.x);
 
-    // Sharpen (unsharp mask on the tone-mapped image, its four neighbours): TAA and the downsampled march leave the
-    // picture soft; the reference is crisp. Limited so it cannot ring on the brightest edges.
+    // Sharpen, contrast-adaptive: TAA, the upscale and the smoke's history leave the picture soft; the reference is crisp. The cross of four
+    // neighbours (tone-mapped) is pulled away from by an amount that falls where the neighbourhood already has strong contrast or sits near
+    // black or white, so flat areas and fine detail sharpen while hard edges don't ring and dark branches and smoke edges never clip to black.
+    // Stronger when the picture was drawn smaller and rebuilt (frame.screen against frame.outputSize).
     ivec2 px = ivec2(gl_FragCoord.xy);
     ivec2 last = textureSize(hdrColour, 0) - 1;
-    vec3 around = acesFitted(texelFetch(hdrColour, clamp(px + ivec2(1, 0), ivec2(0), last), 0).rgb * pc.params.x)
-                + acesFitted(texelFetch(hdrColour, clamp(px - ivec2(1, 0), ivec2(0), last), 0).rgb * pc.params.x)
-                + acesFitted(texelFetch(hdrColour, clamp(px + ivec2(0, 1), ivec2(0), last), 0).rgb * pc.params.x)
-                + acesFitted(texelFetch(hdrColour, clamp(px - ivec2(0, 1), ivec2(0), last), 0).rgb * pc.params.x);
-    // A dark pixel beside snow may lose at most half its value: an absolute limit cut dark branches, hedgehogs
-    // and smoke edges to pure black (0.5% of the wide view clipped).
-    vec3 edge = (c - around * 0.25) * pc.sharpen.x;
-    c = clamp(c + clamp(edge, -min(c * 0.5, vec3(0.12)), vec3(0.12)), 0.0, 1.0);
+    vec3 e1 = acesFitted(texelFetch(hdrColour, clamp(px + ivec2(1, 0), ivec2(0), last), 0).rgb * pc.params.x);
+    vec3 e2 = acesFitted(texelFetch(hdrColour, clamp(px - ivec2(1, 0), ivec2(0), last), 0).rgb * pc.params.x);
+    vec3 e3 = acesFitted(texelFetch(hdrColour, clamp(px + ivec2(0, 1), ivec2(0), last), 0).rgb * pc.params.x);
+    vec3 e4 = acesFitted(texelFetch(hdrColour, clamp(px - ivec2(0, 1), ivec2(0), last), 0).rgb * pc.params.x);
+    vec3 lo = min(c, min(min(e1, e2), min(e3, e4)));
+    vec3 hi = max(c, max(max(e1, e2), max(e3, e4)));
+    vec3 amp = sqrt(clamp(min(lo, 1.0 - hi) / max(hi, vec3(1e-4)), 0.0, 1.0));
+    float upscaled = 1.0 - clamp(frame.screen.x * frame.outputSize.z, 0.0, 1.0);
+    float strength = clamp(pc.sharpen.x * (1.0 + 0.8 * upscaled), 0.0, 1.0);
+    vec3 w = -amp * mix(0.125, 0.2, strength) * step(1e-3, pc.sharpen.x);
+    c = clamp((c + (e1 + e2 + e3 + e4) * w) / (1.0 + 4.0 * w), 0.0, 1.0);
 
     // Muted grade.
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));

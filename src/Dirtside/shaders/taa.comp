@@ -1,14 +1,18 @@
 #version 450
 
-// Temporal anti-aliasing: the jittered scene colour blended into the reprojected history. History is fetched with a
-// Catmull-Rom filter at the position the closest depth in the 3x3 neighbourhood came from last frame, then clipped
-// toward the neighbourhood's colour box (variance clipping in YCoCg) so moving things do not ghost. Colours are
-// weighted by 1/(1+luma) while blending so single bright pixels (sparkle) do not flicker.
-// Moving things (the skinned soldiers) write a velocity target: where the closest surface in the neighbourhood has a
-// velocity, the history is fetched where that surface was last frame instead (the camera reprojection would leave a
-// trail). History that does not fit is dropped: a still pixel where something moving was last frame (it has just been
-// uncovered) and a moving pixel where nothing moving was near last frame. Everything else (terrain, scenery, volumes,
-// particles) is reprojected exactly as before.
+// Temporal anti-aliasing and upscaling. The scene is rendered at frame.screen (render size, jittered each frame); this pass writes the
+// picture at the output's size (the window's, imageSize(outColour)), which may be larger: it rebuilds full size from the smaller frames.
+// For every output pixel the new frame's samples round it are weighted by how near each one's jittered position falls (a narrow
+// Gaussian), and blended into the history, reprojected to where that surface was last frame. History is fetched with a Catmull-Rom filter at
+// the position the closest depth in the 3x3 neighbourhood came from last frame, then clipped toward the neighbourhood's colour box
+// (variance clipping in YCoCg) so moving things do not ghost. Colours are weighted by 1/(1+luma) while blending so single bright pixels
+// (sparkle) do not flicker.
+// Moving things (the skinned soldiers) write a velocity target: where the closest surface in the neighbourhood has a velocity, the history
+// is fetched where that surface was last frame instead. History that does not fit is dropped: a still pixel where something moving was last
+// frame (it has just been uncovered) and a moving pixel where nothing moving was near last frame.
+// The live particles leave a note per pixel (SceneTargets.Particles, fx.frag): solid lumps and grains are followed by their own motion,
+// and glowing or see-through ones say how little to trust the history there, so sparks and tracers neither smear nor vanish.
+// The faster the picture moves under a pixel, the more of the new frame it takes and the tighter its colour box: a pan stays sharp.
 #include "lighting.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -23,11 +27,13 @@ layout(set = 1, binding = 4) uniform sampler2D volumeDepth;
 // x = VELOCITY_NONE where nothing moving covers the pixel.
 layout(set = 1, binding = 5) uniform sampler2D velocityNow;
 layout(set = 1, binding = 6) uniform sampler2D velocityBefore;
+// The particles' notes (render size): bits 25-31 reactive 0..127, bit 24 solid, 12-23 / 0-11 motion x / y in 1/16 pixels + 2048.
+layout(set = 1, binding = 7, r32ui) uniform readonly uimage2D particleInfo;
 #define VELOCITY_NONE 30000.0
 
 layout(push_constant) uniform Push
 {
-    vec4 params; // x blend weight of the new frame, y 1 = no history (reset), z clip gamma, w 1 = ignore velocity (stage 1 TAA)
+    vec4 params; // x blend weight of the new frame, y 1 = no history (reset), z clip gamma, w 1 = ignore velocity (stage 1 TAA), 2 = debug view
 } pc;
 
 vec3 toYCoCg(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
@@ -42,21 +48,10 @@ vec3 fetchScene(ivec2 p)
     return any(isnan(c)) || any(isinf(c)) ? vec3(0.0) : max(c, vec3(0.0));
 }
 
-// The new frame softened by a 3x3 tent (weights 1 2 1): what a pixel shows when it has no usable history (just
-// uncovered, or its history belongs to something else), so it is not one hard, aliased sample.
-vec3 softCurrent(ivec2 p)
-{
-    vec3 sum = vec3(0.0);
-    for (int y = -1; y <= 1; y++)
-    for (int x = -1; x <= 1; x++)
-        sum += toYCoCg(weigh(fetchScene(p + ivec2(x, y)))) * float((2 - abs(x)) * (2 - abs(y)));
-    return sum / 16.0;
-}
-
-// Catmull-Rom history in 5 bilinear taps.
+// Catmull-Rom history in 5 bilinear taps (the history is at the output's size).
 vec3 sampleHistory(vec2 uv)
 {
-    vec2 size = frame.screen.xy;
+    vec2 size = vec2(textureSize(history, 0));
     vec2 pos = uv * size;
     vec2 centre = floor(pos - 0.5) + 0.5;
     vec2 f = pos - centre;
@@ -77,14 +72,35 @@ vec3 sampleHistory(vec2 uv)
     return max(c / total, vec3(0.0));
 }
 
+// History clipped toward the box centre (keeps hue better than clamping each channel); maxUnit > 1 says how far outside it was.
+vec3 clipToBox(vec3 h, vec3 mean, vec3 sigma, float gamma, out float maxUnit)
+{
+    vec3 boxMin = mean - gamma * sigma;
+    vec3 boxMax = mean + gamma * sigma;
+    vec3 centre = 0.5 * (boxMax + boxMin);
+    vec3 extent = 0.5 * (boxMax - boxMin) + 1e-5;
+    vec3 offset = h - centre;
+    vec3 unit = abs(offset / extent);
+    maxUnit = max(unit.x, max(unit.y, unit.z));
+    return maxUnit > 1.0 ? centre + offset / maxUnit : h;
+}
+
 void main()
 {
-    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(px, ivec2(frame.screen.xy))))
+    ivec2 opx = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 outSize = imageSize(outColour);
+    if (any(greaterThanEqual(opx, outSize)))
         return;
-    vec2 uv = (vec2(px) + 0.5) * frame.screen.zw;
+    vec2 uv = (vec2(opx) + 0.5) / vec2(outSize);
+    ivec2 screenMax = ivec2(frame.screen.xy) - 1;
+    // Where this output pixel lies among the render's pixels, and the render pixel it falls in.
+    vec2 rp = uv * frame.screen.xy;
+    ivec2 px = clamp(ivec2(floor(rp)), ivec2(0), screenMax);
 
+    // The new frame round here: a Gaussian of each sample's distance from this pixel (its jittered position: the sample at render pixel q
+    // shows the scene at q + 0.5 - jitter), the colour box (all 9 alike) and the nearest depth.
     vec3 m1 = vec3(0.0), m2 = vec3(0.0), current = vec3(0.0);
+    float wsum = 0.0, wmost = 0.0;
     float closest = -1.0;
     ivec2 closestPx = px;
     for (int y = -1; y <= 1; y++)
@@ -94,16 +110,30 @@ void main()
         vec3 c = toYCoCg(weigh(fetchScene(q)));
         m1 += c;
         m2 += c * c;
-        if (x == 0 && y == 0)
-            current = c;
-        ivec2 qc = clamp(q, ivec2(0), ivec2(frame.screen.xy) - 1);
-        float d = max(texelFetch(sceneDepth, qc, 0).r, texelFetch(volumeDepth, qc, 0).r);
-        if (d > closest) // reversed Z: larger is nearer
+        vec2 d = vec2(q) + 0.5 - frame.jitter.xy - rp;
+        float w = exp(-2.29 * dot(d, d));
+        current += c * w;
+        wsum += w;
+        wmost = max(wmost, w);
+        ivec2 qc = clamp(q, ivec2(0), screenMax);
+        float dz = max(texelFetch(sceneDepth, qc, 0).r, texelFetch(volumeDepth, qc, 0).r);
+        if (dz > closest) // reversed Z: larger is nearer
         {
-            closest = d;
+            closest = dz;
             closestPx = q;
         }
     }
+    current /= max(wsum, 1e-5);
+    vec3 mean = m1 / 9.0;
+    vec3 sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3(0.0)));
+    // A sample right on this pixel is worth more than one half a pixel off (which matters most when upscaling).
+    float blend = pc.params.x * mix(0.6, 1.4, wmost);
+
+    // The particles' note for this pixel.
+    uint note = imageLoad(particleInfo, px).r;
+    float reactive = float(note >> 25) / 127.0;
+    bool solidParticle = (note & (1u << 24)) != 0u;
+    vec2 particleMotion = (vec2(float((note >> 12) & 4095u), float(note & 4095u)) - 2048.0) / 16.0;
 
     vec3 result = current;
     // Debug view (params.w = 2): what happened to each pixel's history (see the end of main).
@@ -111,17 +141,16 @@ void main()
     float debugClip = 0.0;
     if (pc.params.y < 0.5)
     {
-        ivec2 screenMax = ivec2(frame.screen.xy) - 1;
         ivec2 closestAt = clamp(closestPx, ivec2(0), screenMax);
         vec2 velocity = texelFetch(velocityNow, closestAt, 0).xy;
         bool closestIsVolume = texelFetch(volumeDepth, closestAt, 0).r > texelFetch(sceneDepth, closestAt, 0).r;
         // Smoke in front keeps its own (depth) reprojection, as before.
         bool ignoreVelocity = pc.params.w > 0.5 && pc.params.w < 1.5;
         bool moving = !ignoreVelocity && !closestIsVolume && velocity.x < VELOCITY_NONE;
-        if (!moving)
+        bool particle = !ignoreVelocity && !moving && solidParticle;
+        if (!moving && !particle)
         {
-            // Still surface: the stage 1 reprojection, kept to the letter (the same picture where nothing moves).
-            // Where that surface was last frame (homogeneous, so points at infinity work too).
+            // Still surface: where that surface was last frame (homogeneous, so points at infinity work too).
             vec2 cuv = (vec2(closestPx) + 0.5) * frame.screen.zw;
             vec4 world = frame.invViewProjNoJitter * vec4(cuv * 2.0 - 1.0, closest, 1.0);
             vec4 prev = frame.prevViewProj * world;
@@ -142,75 +171,57 @@ void main()
 
             if (fits && all(greaterThanEqual(prevUv, vec2(0.0))) && all(lessThanEqual(prevUv, vec2(1.0))))
             {
-                vec3 mean = m1 / 9.0;
-                vec3 sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3(0.0)));
-                vec3 boxMin = mean - pc.params.z * sigma;
-                vec3 boxMax = mean + pc.params.z * sigma;
-                vec3 h = toYCoCg(weigh(sampleHistory(prevUv)));
-                // Clip toward the box centre (keeps hue better than clamping each channel).
-                vec3 centre = 0.5 * (boxMax + boxMin);
-                vec3 extent = 0.5 * (boxMax - boxMin) + 1e-5;
-                vec3 offset = h - centre;
-                vec3 unit = abs(offset / extent);
-                float maxUnit = max(unit.x, max(unit.y, unit.z));
-                if (maxUnit > 1.0)
-                    h = centre + offset / maxUnit;
-                result = mix(h, current, pc.params.x);
+                // How far the picture moved under this pixel (output pixels): a pan takes more of the new frame and a tighter box.
+                float speed = length((prevUv - uv) * vec2(outSize));
+                float gamma = mix(mix(pc.params.z, 1.0, smoothstep(1.0, 8.0, speed)), 0.6, reactive);
+                float clip;
+                vec3 h = clipToBox(toYCoCg(weigh(sampleHistory(prevUv))), mean, sigma, gamma, clip);
+                float a = min(blend * mix(1.0, 1.8, smoothstep(2.0, 12.0, speed)), 1.0);
+                result = mix(h, current, mix(a, max(a, 0.85), reactive));
             }
             else if (!fits) // off-screen history keeps the plain new frame, as in stage 1
-            {
-                result = mix(current, softCurrent(px), 0.6);
                 debugCode = 2;
-            }
             if (texelFetch(velocityNow, px, 0).x < VELOCITY_NONE)
                 debugCode = 5; // a moving pixel whose nearest neighbour is still (ground in front)
         }
         else
         {
-            // Moving surface: fetch where it was last frame. That spot must have held something moving (at or next to
+            // Moving surface: fetch where it was last frame. For a soldier that spot must have held something moving (at or next to
             // it: edge pixels take the motion of the soldier beside them), else the history belongs to the background.
             // How well last frame's motion there matches this frame's says how far to trust the history: a limb that
             // has just changed speed or direction (a swinging boot) or a different part passing over the spot gets
             // more of the new frame and a tighter colour box, so it cannot drag a faded copy of itself along.
+            // A solid particle's motion comes from its own formula (fx.comp), exact: nothing to doubt.
+            if (particle)
+                velocity = particleMotion;
             vec2 prevUv = uv + velocity * frame.screen.zw;
             ivec2 prevPx = clamp(ivec2(prevUv * frame.screen.xy), ivec2(0), screenMax);
-            bool fits = false;
-            float mismatch = 1e9;
-            for (int y = -1; y <= 1; y++)
-            for (int x = -1; x <= 1; x++)
-            {
-                vec2 before = texelFetch(velocityBefore, clamp(prevPx + ivec2(x, y), ivec2(0), screenMax), 0).xy;
-                if (before.x < VELOCITY_NONE)
+            bool fits = particle;
+            float mismatch = particle ? 0.0 : 1e9;
+            if (!particle)
+                for (int y = -1; y <= 1; y++)
+                for (int x = -1; x <= 1; x++)
                 {
-                    fits = true;
-                    mismatch = min(mismatch, length(before - velocity));
+                    vec2 before = texelFetch(velocityBefore, clamp(prevPx + ivec2(x, y), ivec2(0), screenMax), 0).xy;
+                    if (before.x < VELOCITY_NONE)
+                    {
+                        fits = true;
+                        mismatch = min(mismatch, length(before - velocity));
+                    }
                 }
-            }
             float doubt = smoothstep(1.5, 6.0, mismatch);
             if (fits && all(greaterThanEqual(prevUv, vec2(0.0))) && all(lessThanEqual(prevUv, vec2(1.0))))
             {
-                float gamma = mix(pc.params.z, 0.75, doubt);
-                vec3 mean = m1 / 9.0;
-                vec3 sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3(0.0)));
-                vec3 boxMin = mean - gamma * sigma;
-                vec3 boxMax = mean + gamma * sigma;
-                vec3 h = toYCoCg(weigh(sampleHistory(prevUv)));
-                vec3 centre = 0.5 * (boxMax + boxMin);
-                vec3 extent = 0.5 * (boxMax - boxMin) + 1e-5;
-                vec3 offset = h - centre;
-                vec3 unit = abs(offset / extent);
-                float maxUnit = max(unit.x, max(unit.y, unit.z));
-                if (maxUnit > 1.0)
-                    h = centre + offset / maxUnit;
-                result = mix(h, current, mix(pc.params.x, max(pc.params.x, 0.5), doubt));
+                float gamma = mix(mix(pc.params.z, 0.75, doubt), 0.6, reactive);
+                float clip;
+                vec3 h = clipToBox(toYCoCg(weigh(sampleHistory(prevUv))), mean, sigma, gamma, clip);
+                float a = mix(blend, max(blend, 0.5), doubt);
+                result = mix(h, current, mix(a, max(a, 0.85), reactive));
                 debugCode = 3;
-                debugClip = clamp(maxUnit - 1.0, 0.0, 1.0);
+                debugClip = clamp(clip - 1.0, 0.0, 1.0);
             }
             else if (!fits) // off-screen history keeps the plain new frame, as in stage 1
-            {
-                result = mix(current, softCurrent(px), 0.6);
                 debugCode = 4;
-            }
         }
     }
 
@@ -218,12 +229,13 @@ void main()
     {
         // Grey picture; green = still pixel whose history was dropped (uncovered), red..yellow = moving pixel with
         // history (yellow = history clipped hard), blue = moving pixel whose history was dropped, magenta = moving pixel
-        // that went down the still path because something still was nearer in its 3x3.
+        // that went down the still path because something still was nearer in its 3x3; cyan tint = particles' reactive note.
         float g = clamp(fromYCoCg(result).g * 1.2, 0.0, 1.0) * 0.5;
         vec3 code = debugCode == 2 ? vec3(0.0, 1.0, 0.0) : debugCode == 3 ? vec3(1.0, debugClip, 0.0)
                   : debugCode == 4 ? vec3(0.0, 0.3, 1.0) : debugCode == 5 ? vec3(1.0, 0.0, 1.0) : vec3(g);
-        result = toYCoCg(weigh(debugCode == 0 ? vec3(g) : code * 0.8));
+        code = mix(code, vec3(0.0, 1.0, 1.0), reactive * 0.7);
+        result = toYCoCg(weigh(debugCode == 0 && reactive <= 0.0 ? vec3(g) : code * 0.8));
     }
 
-    imageStore(outColour, px, vec4(unweigh(fromYCoCg(result)), 1.0));
+    imageStore(outColour, opx, vec4(unweigh(fromYCoCg(result)), 1.0));
 }

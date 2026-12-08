@@ -33,17 +33,23 @@ public sealed unsafe class SceneTargets : IDisposable
 
     public int Width { get; }
     public int Height { get; }
+    /// <summary>The size TAA rebuilds the picture at (the window's), at least the render size: what comes after TAA (depth of field, bolts,
+    /// bloom, the grade) works at this size.</summary>
+    public int OutputWidth { get; }
+    public int OutputHeight { get; }
     public VkExtent2D Extent => new(Width, Height);
     public VkImage Color { get; }
     public VkImageView ColorView { get; }
     public VkImage Depth { get; }
     public VkImageView DepthView { get; }
 
-    public SceneTargets(GpuContext gpu, int width, int height)
+    public SceneTargets(GpuContext gpu, int width, int height, int outputWidth = 0, int outputHeight = 0)
     {
         _gpu = gpu;
         Width = width;
         Height = height;
+        OutputWidth = Math.Max(width, outputWidth);
+        OutputHeight = Math.Max(height, outputHeight);
 
         (Color, _colorAllocation) = CreateImage(ColorFormat,
             VkImageUsageFlags.ColorAttachmentBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.StorageBit
@@ -54,6 +60,7 @@ public sealed unsafe class SceneTargets : IDisposable
         DepthView = CreateView(Depth, DepthFormat, DepthRange);
         VolumeDepth = new GpuImage(gpu, width, height, VkFormat.R32G32B32A32SFloat,
             VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
+        Particles = new GpuImage(gpu, width, height, VkFormat.R32UInt, VkImageUsageFlags.StorageBit | VkImageUsageFlags.TransferDstBit);
         for (var i = 0; i < 2; i++)
             Velocity[i] = new GpuImage(gpu, width, height, VelocityFormat,
                 VkImageUsageFlags.ColorAttachmentBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit
@@ -136,7 +143,14 @@ public sealed unsafe class SceneTargets : IDisposable
     /// </summary>
     public GpuImage VolumeDepth { get; }
 
-    /// <summary>Clears <see cref="VolumeDepth"/> to 0 (each frame, before the volumes write it).</summary>
+    /// <summary>
+    /// What the live particles (fx.frag) tell TAA about each pixel, General layout, cleared to 0 each frame with <see cref="VolumeDepth"/>. One uint, the
+    /// largest written wins (imageAtomicMax): bits 25-31 how little TAA may trust the pixel's history (0..127: glowing streaks most, solid lumps
+    /// least), bit 24 a solid particle covers it, bits 12-23 and 0-11 its motion in pixels (x, y; previous minus now, 1/16 pixel steps, 2048 = none).
+    /// </summary>
+    public GpuImage Particles { get; }
+
+    /// <summary>Clears <see cref="VolumeDepth"/> (and <see cref="Particles"/>) to 0 (each frame, before the volumes and particles write them).</summary>
     public void ClearVolumeDepth(CommandBuffer commands)
     {
         if (VolumeDepth.Layout != VkImageLayout.General)
@@ -147,8 +161,13 @@ public sealed unsafe class SceneTargets : IDisposable
             Sync.Memory(commands, VkPipelineStageFlags.ComputeShaderBit | VkPipelineStageFlags.FragmentShaderBit,
                 VkPipelineStageFlags.TransferBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit,
                 VkAccessFlags.TransferWriteBit);
+        if (Particles.Layout != VkImageLayout.General)
+            Particles.Transition(commands, VkImageLayout.General, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.TransferBit,
+                VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
         var clear = new VkClearColorValue { Float32 = new float4(0f, 0f, 0f, 0f) };
         commands.ClearColorImage(VolumeDepth.Image, VkImageLayout.General, &clear, [VolumeDepth.FullRange]);
+        var none = new VkClearColorValue { Uint32 = new uint4(0u, 0u, 0u, 0u) };
+        commands.ClearColorImage(Particles.Image, VkImageLayout.General, &none, [Particles.FullRange]);
         // The clear is visible to whoever comes next: the volume composite (compute write), or - when no volume is
         // active and the composite does not run - TAA and depth of field (compute) and particles (fragment) reading it.
         Sync.Memory(commands, VkPipelineStageFlags.TransferBit,
@@ -427,6 +446,7 @@ public sealed unsafe class SceneTargets : IDisposable
     public void Dispose()
     {
         VolumeDepth?.Dispose();
+        Particles?.Dispose();
         foreach (var v in Velocity)
             v?.Dispose();
         _gpu.Device.DestroyImageView(ColorView, null);

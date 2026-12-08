@@ -132,6 +132,11 @@ public struct FrameConstants
     public Vector4 PlantGlow;
     /// <summary>rgb the bugs' glow, pale yellow-green (look bugGlow; bugart W1 draws it), w seconds a dead bug's glow takes to fade (look.day.bugFade).</summary>
     public Vector4 BugGlow;
+    // ---- track/render-perf (8 December 2026).
+    /// <summary>The picture TAA rebuilds (the window's size): width, height, 1/width, 1/height. <see cref="Screen"/> is the render's, which may be smaller.</summary>
+    public Vector4 OutputSize;
+    /// <summary>The fog grid for far and old smoke (Render/FogGrid.cs): x slices, y depth of the farthest slice (m), z 1 = in use, w its strength.</summary>
+    public Vector4 Fog;
 }
 
 /// <summary>

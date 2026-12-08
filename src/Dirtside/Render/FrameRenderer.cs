@@ -193,19 +193,21 @@ public sealed class FrameRenderer : IDisposable
     public (string Name, double Ms)[] LastTimings { get; private set; } = [];
     public Dictionary<string, double> Writing => _timer.Writing;
 
-    public FrameRenderer(GpuContext gpu, int width, int height, Terrain terrain, Quality quality) : this(gpu, width, height, terrain, null, quality) { }
+    public FrameRenderer(GpuContext gpu, int width, int height, Terrain terrain, Quality quality) : this(gpu, width, height, terrain, null, quality, 0, 0) { }
 
-    /// <summary>A renderer for the real planet.</summary>
-    public FrameRenderer(GpuContext gpu, int width, int height, Dirtside.Sim.Earth earth, Quality quality) : this(gpu, width, height, null, earth, quality) { }
+    /// <summary>A renderer for the real planet. The scene is drawn at <paramref name="width"/> x <paramref name="height"/>; TAA rebuilds the picture at
+    /// <paramref name="outputWidth"/> x <paramref name="outputHeight"/> (0: the same size), which is <see cref="Output"/>'s size.</summary>
+    public FrameRenderer(GpuContext gpu, int width, int height, Dirtside.Sim.Earth earth, Quality quality, int outputWidth = 0, int outputHeight = 0)
+        : this(gpu, width, height, null, earth, quality, outputWidth, outputHeight) { }
 
-    private FrameRenderer(GpuContext gpu, int width, int height, Terrain? terrain, Dirtside.Sim.Earth? earth, Quality quality)
+    private FrameRenderer(GpuContext gpu, int width, int height, Terrain? terrain, Dirtside.Sim.Earth? earth, Quality quality, int outputWidth, int outputHeight)
     {
         _gpu = gpu;
         Quality = quality;
         try
         {
-            Output = new OffscreenTarget(gpu, width, height);
-            Scene = new SceneTargets(gpu, width, height);
+            Scene = new SceneTargets(gpu, width, height, outputWidth, outputHeight);
+            Output = new OffscreenTarget(gpu, Scene.OutputWidth, Scene.OutputHeight);
             _frame = new FrameLighting(gpu);
             _shadow = new ShadowPass(gpu, quality.ShadowResolution);
             _ssao = new SsaoPass(gpu, _frame, Scene) { Samples = quality.SsaoSamples };
@@ -276,8 +278,9 @@ public sealed class FrameRenderer : IDisposable
     public void Render(OrbitCamera camera, float time, int frameIndex, PostSettings post,
         Action<CommandBuffer>? afterPost = null, PresentSync? sync = null)
     {
-        var width = Output.Width;
-        var height = Output.Height;
+        // The scene's own size (TAA may rebuild the picture larger: Output).
+        var width = Scene.Width;
+        var height = Scene.Height;
         var aspect = width / (float)height;
         // A switch of lens or eye (direct control's T, in or out) is a cut: no history from the other view.
         if (ReferenceEquals(camera, _cutCamera) && camera.Cut != _cut) _previousViewProj = null; _cutCamera = camera; _cut = camera.Cut;
@@ -314,6 +317,7 @@ public sealed class FrameRenderer : IDisposable
             Zenith = Air is { } a ? new Vector4(a.Zenith, a.HazeHeight) : new Vector4(0f, 0f, 0f, 1f),
             World = Ground is { } g ? new Vector4((float)g.Tiles.OriginX, (float)g.Tiles.OriginZ, Air?.Clouds ?? 0f, 0f) : new Vector4(0f, 0f, 0f, 1f),
             Screen = new Vector4(width, height, 1f / width, 1f / height),
+            OutputSize = new Vector4(Output.Width, Output.Height, 1f / Output.Width, 1f / Output.Height),
             Jitter = new Vector4(jitter, frameIndex, 0f),
         };
         LookConstants(ref constants, Look, Day);
@@ -396,6 +400,9 @@ public sealed class FrameRenderer : IDisposable
                 Scene.Resume(commands);
                 Particles.Draw(commands, info);
                 Scene.End(commands);
+                // The particles' notes for TAA (SceneTargets.Particles, written by fx.frag) are read next.
+                Sync.Memory(commands, VkPipelineStageFlags.FragmentShaderBit, VkPipelineStageFlags.ComputeShaderBit,
+                    VkAccessFlags.ShaderWriteBit, VkAccessFlags.ShaderReadBit);
                 _timer.Mark(commands, "particles");
             }
 

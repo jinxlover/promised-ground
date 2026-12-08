@@ -203,7 +203,8 @@ public sealed unsafe class GpuContext : IDisposable
         var priority = 1.0f;
         var features13 = new VkPhysicalDeviceVulkan13Features { DynamicRendering = true };
         // Anisotropic filtering keeps ground textures sharp at the camera's grazing angles.
-        var features = new VkPhysicalDeviceFeatures { SamplerAnisotropy = true };
+        // Fragment stores: the particles write what TAA should know about each pixel (SceneTargets.Particles).
+        var features = new VkPhysicalDeviceFeatures { SamplerAnisotropy = true, FragmentStoresAndAtomics = true };
         Device = PhysicalDevice.CreateDevice(
             new DeviceEx.CreateInfo
             {
@@ -331,7 +332,7 @@ public sealed unsafe class GpuContext : IDisposable
             else
             {
                 var f13 = new VkPhysicalDeviceVulkan13Features(); var f = new VkPhysicalDeviceFeatures2 { Next = &f13 }; candidate.GetFeatures2(ref f);
-                if (!f13.DynamicRendering) missing.Add("dynamicRendering"); if (!f.Features.SamplerAnisotropy || Pretend == "feature") missing.Add("samplerAnisotropy");
+                if (!f13.DynamicRendering) missing.Add("dynamicRendering"); if (!f.Features.SamplerAnisotropy || Pretend == "feature") missing.Add("samplerAnisotropy"); if (!f.Features.FragmentStoresAndAtomics) missing.Add("fragmentStoresAndAtomics");
                 if (family < 0) missing.Add("a graphics queue"); else if (!surface.IsNull() && (!candidate.SupportsExtension("VK_KHR_swapchain"u8) || !candidate.GetSurfaceSupportKHR(family, surface))) missing.Add("showing pictures in a window");
             }
             found.Add($"{name} ({properties.DeviceType}): {(acted ? "not a real card" : missing.Count == 0 ? "good" : "lacks " + string.Join(", ", missing))}"); Console.WriteLine("Card found: " + found[^1]);
