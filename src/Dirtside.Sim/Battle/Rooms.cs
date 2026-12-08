@@ -157,7 +157,7 @@ public sealed partial class BattleSim
     /// <summary>He steps in through a way in to his slot (he walks there from the doorway): in a room, out of the open.</summary>
     private void GoInRoom(int i, Structure s, RoomsNow rn, int exit, int slot)
     {
-        var p = PlanOf(rn)!; ref var b = ref _b[i]; var at = ExitIn(p, rn, exit, out var room); if ((uint)slot >= (uint)p.Slots || rn.Occ[slot] >= 0 && rn.Occ[slot] != i || rn.InN >= rn.In.Length) return;
+        SizeRooms(); var p = PlanOf(rn)!; ref var b = ref _b[i]; var at = ExitIn(p, rn, exit, out var room); if ((uint)slot >= (uint)p.Slots || rn.Occ[slot] >= 0 && rn.Occ[slot] != i || rn.InN >= rn.In.Length) return;
         if (b.Carries >= 0) Put(i); rn.Occ[slot] = i; rn.In[rn.InN++] = i; b.Port = slot; b.Within = s.Number; b.Where = WhereIs.Room; b.Room = room + 1; b.FloorX = at.X; b.FloorZ = at.Y; var w = World(s, at.X, at.Y); b.X = b.LastX = w.X; b.Z = b.LastZ = w.Y;
         b.VX = b.VZ = 0; b.InTrench = false; b.Node = -1; b.Climb = 0; b.Up = false; b.Riding = false; b.Target = b.Threat = -1; b.SinceMoved = b.Held = b.Stuck = 0; b.WayAt = 0; b.Air = 0; b.VY = 0;
         _rmAt[i] = s.Slot + 1; _rmY[i] = p.FloorY[room]; _rmWay[i] = 0; _rmGo[i] = -1; _s[i].Inside = true; Busy(rn);
@@ -167,7 +167,7 @@ public sealed partial class BattleSim
     /// <summary>A body is put down in a slot where it lies, already inside (residents, guards, a bug that climbed in). False: the slot is taken.</summary>
     private bool PutInRoom(int i, Structure s, RoomsNow rn, int slot)
     {
-        var p = PlanOf(rn)!; if ((uint)slot >= (uint)p.Slots || rn.Occ[slot] >= 0 || rn.InN >= rn.In.Length) return false; ref var b = ref _b[i]; var room = p.SpotRoom[slot]; var at = p.Spot[slot];
+        SizeRooms(); var p = PlanOf(rn)!; if ((uint)slot >= (uint)p.Slots || rn.Occ[slot] >= 0 || rn.InN >= rn.In.Length) return false; ref var b = ref _b[i]; var room = p.SpotRoom[slot]; var at = p.Spot[slot];
         rn.Occ[slot] = i; rn.In[rn.InN++] = i; b.Port = slot; b.Within = s.Number; b.Where = WhereIs.Room; b.Room = room + 1; b.FloorX = at.X; b.FloorZ = at.Y; var w = World(s, at.X, at.Y); b.X = b.LastX = w.X; b.Z = b.LastZ = w.Y;
         b.Yaw = b.AimYaw = p.SpotYaw[slot] + s.Yaw; b.VX = b.VZ = 0; b.InTrench = false; b.Node = -1; b.Riding = false; b.Air = 0; b.VY = 0; _rmAt[i] = s.Slot + 1; _rmY[i] = p.FloorY[room]; _rmWay[i] = 0; _rmGo[i] = -1; _s[i].Inside = true; Busy(rn); return true;
     }

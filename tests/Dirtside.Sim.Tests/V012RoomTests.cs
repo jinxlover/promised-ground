@@ -72,7 +72,7 @@ public class V012RoomTests : IDisposable
         var w = Field(s, "_w"); var all = (List<Structure>)Field(w, "Buildings"); var d = (BattleData)Field(s, "_d"); var warrens = all.Where(x => d.Buildings[x.Kind].Name.StartsWith("warren_")).ToList();
         Assert.NotEmpty(warrens); Assert.True(warrens.Count <= 40, $"{warrens.Count} Warrens, most 40"); Assert.All(warrens, x => Assert.False(x.Ruin));
         for (var a = 0; a < warrens.Count; a++) for (var c = a + 1; c < warrens.Count; c++) Assert.True(Vector2.Distance(new(warrens[a].X, warrens[a].Z), new(warrens[c].X, warrens[c].Z)) >= d.Stacks.Apart - 0.01f, "two Warrens too close");
-        var b = Bodies(s); var inside = Enumerable.Range(0, b.Length).Count(i => b[i].Side == Side.Bugs && b[i].Where == WhereIs.Room && b[i].Alive); Assert.True(inside > 0, "nobody lives in the Warrens");
+        var b = Bodies(s); var numbers = warrens.Select(x => x.Number).ToHashSet(); var inside = Enumerable.Range(0, b.Length).Count(i => b[i].Side == Side.Bugs && b[i].Where == WhereIs.Room && b[i].Alive && numbers.Contains(b[i].Within)); Assert.True(inside > 0, "nobody lives in the Warrens");
         var g = Field(s, "_g"); var owner = g.GetType().GetMethod("OwnerAt")!; var burrows = (Burrow[])Field(s, "_burrows");
         foreach (var bu in burrows.Skip(Math.Max(0, burrows.Length - 3)))
         {
