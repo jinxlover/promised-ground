@@ -58,7 +58,8 @@ public sealed partial class BattleSim : IWar
 
     public int CopyStore(int building, Span<StoreNow> into)
     {
-        if (_w is null || Find(building) is not { } s) return 0; var n = 0; for (var g = 1; g < WarState.Goods && n < into.Length; g++) { var most = MostOf(s, (Good)g); if (most > 0 || s.Has[g] > 0) into[n++] = new StoreNow((Good)g, s.Has[g], s.Coming[g], most); } return n;
+        if (_w is null || Find(building) is not { } s) return 0; var n = 0; var net = NetStore(s); // v0.1.4 (note 9): a linked store shows the network's stock of each pooled good
+        for (var g = 1; g < WarState.Goods && n < into.Length; g++) { var most = MostOf(s, (Good)g); var has = net && Pooled((Good)g) ? NetStock((Good)g) : s.Has[g]; if (most > 0 || has > 0) into[n++] = new StoreNow((Good)g, has, s.Coming[g], most); } return n;
     }
 
     public int CopyQueue(int building, Span<QueueNow> into)
@@ -76,7 +77,8 @@ public sealed partial class BattleSim : IWar
         if (_w is not { } w) return 0; var n = 0; var old = (w.Mark + 1) % 12; for (var g = 1; g < WarState.Goods && n < into.Length; g++)
         {
             // Has: in every standing building. Ready: what building and orders may spend (Stored: headquarters and depots, less what trucks were promised). Most: their room for it.
-            int has = 0, ready = 0, most = 0; foreach (var s in w.Buildings)
+            int has = 0, ready = 0, most = 0; if (side == Side.Humans && Pooled((Good)g)) { has = ready = NetStock((Good)g); most = NetCap((Good)g); } // v0.1.4 (note 9): one number, the network's, everywhere
+            else foreach (var s in w.Buildings)
             {
                 if (s.Side != side || !s.Stands) continue; has += s.Has[g]; var p = KindOf(s).Does; if (p is not (Purpose.Headquarters or Purpose.Depot) && !(p == Purpose.Crate && Ammo((Good)g))) continue; ready += s.Has[g] - s.Going[g]; most += MostOf(s, (Good)g); // v0.1.1 (A2): ammo crates count too
             }

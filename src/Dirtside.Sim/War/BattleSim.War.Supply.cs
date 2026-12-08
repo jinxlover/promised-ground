@@ -9,13 +9,13 @@ namespace Dirtside.Sim.Battle;
 // Humans burn: a mine or works at work scorches a little more of its ground now and then. The Hive's digs and gardens still put what they get straight into the Hive (its track's).
 public sealed partial class BattleSim
 {
-    /// <summary>The most of a kind of goods a building has room for (0: it doesn't keep that). A depot's room is shared: ammunition first, ore and food in what is left over.
+    /// <summary>The most of a kind of goods a building has room for (0: it doesn't keep that). v0.1.4 (note 9): for pooled goods the ship and a linked depot give the network's room.
     /// For ammunition it is the room for that one kind: half the depot each for rounds and shells (a third each with rockets).</summary>
     private int MostOf(Structure s, Good g)
     {
         var d = KindOf(s); if (g == Good.Rockets && !RocketsOpen()) return 0; /* Build 5: nobody keeps rockets before Rocketry */ return d.Does switch
         {
-            Purpose.Headquarters => d.Holds, Purpose.RepairDepot => g == Good.Rockets ? Math.Max(0, _d.RepairDepot.RocketsRoom) : 0, Purpose.Depot => Ammo(g) ? d.Holds / AmmoKinds() : Math.Max(0, OreRoom(s) + s.Has[(int)g] + s.Coming[(int)g]), Purpose.Mine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
+            Purpose.Headquarters => s.Side == Side.Humans && Pooled(g) ? NetCap(g) : d.Holds, Purpose.RepairDepot => g == Good.Rockets ? Math.Max(0, _d.RepairDepot.RocketsRoom) : 0, Purpose.Depot => Ammo(g) ? d.Holds / AmmoKinds() : !Pooled(g) ? 0 : NetOn(s) ? NetCap(g) : DepotRoom.Of(g), /* v0.1.4 (note 9): the network's room, or its own when not linked */ Purpose.Mine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
             Purpose.Works => s.Recipe >= 0 && (_d.Recipes[s.Recipe].Makes == g || _d.Recipes[s.Recipe].Cost[g] > 0) ? d.Holds : 0, Purpose.HandFurnace => g is Good.IronOre or Good.Coal or Good.Iron ? d.Holds : 0,
             Purpose.AdvancedFurnace => g is Good.Iron or Good.Coal or Good.Steel ? d.Holds : 0, // v0.1.1 (A5): iron and coal in, steel out
             Purpose.Crate => Ammo(g) && (s.Takes & Bit(g)) != 0 ? CrateRoom(g) : 0, Purpose.Gun => g == Good.Shells ? GunStack() : 0, _ => 0, // v0.1.1 (A2): an ammo crate holds every kind of ammunition; v0.1.2 (crates W2): only the kinds switched on; a gun its stack of shells
@@ -33,8 +33,6 @@ public sealed partial class BattleSim
     private bool RocketsOpen() { foreach (var r in _d.Recipes) if (r.Makes == Good.Rockets && Unlocked(r.Needs)) return true; return false; }
     /// <summary>How many kinds of ammunition share a supply depot's room: rounds and shells half each; after Rocketry, a third each with rockets (AE "Rockets as their own good").</summary>
     private int AmmoKinds() => RocketsOpen() ? 3 : 2;
-    /// <summary>Ore and food: what mines and farms dig, depots take in the room ammunition leaves, and goes home (Build 4: iron ore too, at the end of the goods; v0.1.1: steel).</summary>
-    private static readonly Good[] Bulk = [Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.IronOre, Good.Steel];
     /// <summary>What a mine of ours digs: its field's <see cref="Patch.Dug"/> (iron fields give iron ore); the Hive's digs take the field's own good.</summary>
     private Good DugAt(Structure s) { var p = _w!.Planet.Patches[s.Patch]; return s.Side == Side.Humans ? p.Dug : p.Good; }
 
@@ -65,23 +63,18 @@ public sealed partial class BattleSim
         if (!Maker(s)) return 0; var each = InEach(s, g); if (each <= 0) return 0; var inputs = 0; for (var k = 1; k < WarState.Goods; k++) if (InEach(s, (Good)k) > 0) inputs++; return Math.Max(each, d.Holds / Math.Max(1, inputs));
     }
 
-    /// <summary>Ammunition in a depot and on its way there.</summary>
-    private static int AmmoIn(Structure s) => s.Has[(int)Good.Cartridges] + s.Coming[(int)Good.Cartridges] + s.Has[(int)Good.Shells] + s.Coming[(int)Good.Shells] + s.Has[(int)Good.Rockets] + s.Coming[(int)Good.Rockets];
-    private static int OreIn(Structure s) { var n = 0; foreach (var g in Bulk) n += s.Has[(int)g] + s.Coming[(int)g]; return n; }
-    /// <summary>Room left for factory goods. Build 5 (item 23): a supply depot with goodsRoom keeps that much apart from its ammunition (belts end at it); else the room ammunition leaves.</summary>
-    private int OreRoom(Structure s) { var d = KindOf(s); if (d.GoodsRoom > 0) return d.GoodsRoom - OreIn(s); var keep = WantOf(s, Good.Cartridges) + WantOf(s, Good.Shells) + WantOf(s, Good.Rockets); return d.Holds - Math.Max(AmmoIn(s), keep) - OreIn(s); }
 
     private bool CanPay(Side side, in Cost c) { for (var g = 1; g < WarState.Goods; g++) if (c[(Good)g] > 0 && Stored(side, (Good)g) < c[(Good)g]) return false; return true; }
 
-    /// <summary>What a side has in its headquarters and depots and nobody has been promised.</summary>
-    private int Stored(Side side, Good g) { var n = 0; foreach (var s in _w!.Buildings) if (s.Side == side && s.Stands && KindOf(s).Does is Purpose.Headquarters or Purpose.Depot) n += s.Has[(int)g] - s.Going[(int)g]; return n; }
+    /// <summary>What a side has in its headquarters and depots and nobody has been promised. v0.1.4 (note 9): ours of a pooled good is the network's one number (linked stores only).</summary>
+    private int Stored(Side side, Good g) { if (side == Side.Humans && Pooled(g)) { if (_formedNet < 0) FormNet(); return NetStock(g); } var n = 0; foreach (var s in _w!.Buildings) if (s.Side == side && s.Stands && KindOf(s).Does is Purpose.Headquarters or Purpose.Depot) n += s.Has[(int)g] - s.Going[(int)g]; return n; }
 
     /// <summary>Takes a price out of a side's stores, its headquarters first. False, and nothing is taken: there isn't enough.</summary>
     private bool Pay(Side side, in Cost c)
     {
-        if (!CanPay(side, c)) return false; for (var g = 1; g < WarState.Goods; g++)
+        if (side == Side.Humans) FormNet(); if (!CanPay(side, c)) return false; for (var g = 1; g < WarState.Goods; g++)
         {
-            var left = c[(Good)g]; if (left <= 0) continue; _w!.Out[(int)side, g] += left; for (var pass = 0; pass < 2 && left > 0; pass++) foreach (var s in _w.Buildings)
+            var left = c[(Good)g]; if (left <= 0) continue; _w!.Out[(int)side, g] += left; if (side == Side.Humans && Pooled((Good)g)) { TakeNet((Good)g, left); continue; } /* v0.1.4 (note 9): out of the network */ for (var pass = 0; pass < 2 && left > 0; pass++) foreach (var s in _w.Buildings)
             {
                 if (s.Side != side || !s.Stands || KindOf(s).Does != (pass == 0 ? Purpose.Headquarters : Purpose.Depot)) continue; var take = Math.Clamp(s.Has[g] - s.Going[g], 0, left); s.Has[g] -= take; left -= take;
             }
@@ -89,14 +82,16 @@ public sealed partial class BattleSim
         return true;
     }
 
-    /// <summary>A price (or a share of it) comes back. The Hive's into the Hive. Ours (v0.1.2, B1 2.1: the ship only gives) into the supply depots nearest <paramref name="near"/>
-    /// (the ship when none is given) with room for it; what finds no room is lost. Guns go back the same way. One thread.</summary>
+    /// <summary>A price (or a share of it) comes back. The Hive's into the Hive. Ours into the stores nearest <paramref name="near"/> (the ship when none is given) with room for it.
+    /// v0.1.4 (note 9): pooled goods into the network (the ship too) as far as each good's room goes; what finds no room is set down there as a pile, for labourers to bring in.
+    /// Ammunition as before: what finds no room is lost. One thread.</summary>
     private void PayBack(Side side, in Cost c, float share = 1, Structure? near = null)
     {
         var w = _w!; if (side == Side.Bugs) { for (var g = 1; g < WarState.Goods; g++) { var n = (int)(c[(Good)g] * share); w.Hive.Has[g] += n; w.Out[(int)side, g] -= n; } return; }
         var from = near ?? w.Ship; for (var g = 1; g < WarState.Goods; g++)
         {
-            var left = (int)(c[(Good)g] * share); while (left > 0 && HomeFor(from, (Good)g) is { } to) { var put = Math.Min(left, RoomFor(to, (Good)g)); if (put <= 0) break; to.Has[g] += put; to.Version++; w.Out[(int)side, g] -= put; left -= put; }
+            var left = (int)(c[(Good)g] * share); while (left > 0 && HomeFor(from, (Good)g, false) is { } to) { var put = Math.Min(left, RoomFor(to, (Good)g)); if (put <= 0) break; to.Has[g] += put; to.Version++; w.Out[(int)side, g] -= put; left -= put; }
+            if (left > 0 && Pooled((Good)g)) { SetDown(from.X, from.Z, (Good)g, left); w.Out[(int)side, g] -= left; }
         }
     }
 
@@ -120,7 +115,7 @@ public sealed partial class BattleSim
     [Save.Made("measuring only")] internal long _economyBytes; [Save.Made("measuring only")] private bool _measuring;
     private void Supplies()
     {
-        var w = _w!; StepCarries(); if (_tick % 20 == 7) { Workers(); PlanCarries(); } if (_tick % 20 != 0) return; var su = _d.Supply; var h = _haul; Held(); var cap = PopCap(); var lit = cap > 0 ? Math.Clamp(PopUsed() / (float)cap, 0, 1) : 0; foreach (var s in w.Buildings)
+        var w = _w!; FormNet(); StepCarries(); if (_tick % 20 == 7) { Workers(); PlanCarries(); } if (_tick % 20 != 0) return; var su = _d.Supply; var h = _haul; Held(); var cap = PopCap(); var lit = cap > 0 ? Math.Clamp(PopUsed() / (float)cap, 0, 1) : 0; foreach (var s in w.Buildings)
         {
             if (!s.Stands) continue; var d = KindOf(s); if (s.Side == Side.Bugs || !Crewed(d.Does)) s.Crew = d.Crew; var share = d.Crew > 0 && s.Side == Side.Humans ? s.Crew / (float)d.Crew : 1; var ours = s.Side == Side.Humans && Crewed(d.Does);
             if (ours && (uint)s.Slot < (uint)h.StallNow.Length) h.StallNow[s.Slot] = false; switch (d.Does)
@@ -136,23 +131,24 @@ public sealed partial class BattleSim
                 }
                 case Purpose.Works:
                 {
-                    if (s.Recipe < 0) { s.Busy = 0; s.Why = "Nothing to make"; s.Enough = false; Stall(s); break; } var r = _d.Recipes[s.Recipe]; var raises = r.Raises is not null;
+                    Sweep(s); if (s.Recipe < 0) { s.Busy = 0; s.Why = "Nothing to make"; s.Enough = false; Stall(s); break; } var r = _d.Recipes[s.Recipe]; var raises = r.Raises is not null;
                     if (raises && s.Work <= 0 && VehicleWhyNot(r.Raises!) is { Length: > 0 } full) { s.Busy = 0; s.Why = full; Stall(s); break; }
                     if (raises && s.Work <= 0 && s.Side == Side.Humans && !PopRoom(r.Pop)) { s.Busy = 0; s.Why = NeedsHomes; Stall(s); break; } // v0.1.2: its crew needs room under the population cap
                     if (!raises && s.Work <= 0 && s.Side == Side.Humans && Enough(s, r.Makes)) break; // v0.1.2 (issue 6): stands down at works.enough
                     s.Enough = false;
                     if (s.Work <= 0)
                     {
-                        if (!raises && s.Has[(int)r.Makes] + r.Many > d.Holds) { s.Busy = 0; s.Why = FullWhy(s, r.Makes); Stall(s); break; } var short_ = 0; var coming = false; for (var g = 1; g < WarState.Goods; g++) if (r.Cost[(Good)g] > s.Has[g] - s.Going[g]) { short_ |= 1 << g; coming |= s.Coming[g] > 0; }
-                        if (short_ != 0) { s.Busy = 0; s.Why = WaitingWords(short_); if (!coming) Stall(s); break; } if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); break; }
-                        for (var g = 1; g < WarState.Goods; g++) { s.Has[g] -= r.Cost[(Good)g]; w.Out[(int)s.Side, g] += r.Cost[(Good)g]; } s.Work = 0.001f;
+                        if (s.Side == Side.Humans && !NetOn(s)) { s.Busy = 0; s.Why = NotConnected; Stall(s); break; } // v0.1.4 (note 9): outside the network it can't draw or give
+                        if (!raises && !MakerRoom(s, r.Makes, r.Many)) { s.Busy = 0; s.Why = MakerFull(s, r.Makes); Stall(s); break; } var short_ = 0; for (var g = 1; g < WarState.Goods; g++) if (r.Cost[(Good)g] > MakerHas(s, (Good)g)) short_ |= 1 << g;
+                        if (short_ != 0) { s.Busy = 0; s.Why = WaitingWords(short_); Stall(s); break; } if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); break; } // v0.1.4: inputs come straight from the network; the crew on site is the price
+                        for (var g = 1; g < WarState.Goods; g++) { if (r.Cost[(Good)g] <= 0) continue; MakerUses(s, (Good)g, r.Cost[(Good)g]); w.Out[(int)s.Side, g] += r.Cost[(Good)g]; } s.Work = 0.001f;
                     }
                     if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); break; }
-                    s.Busy = share; s.Why = share < 1 ? NoCrew(s.Crew, d.Crew) : ""; s.Work += share / MathF.Max(0.1f, r.Seconds); Burns(s, share); if (s.Work < 1) break; s.Work = 0; if (raises) { RaiseVehicle(s); break; } s.Has[(int)r.Makes] += r.Many; w.In[(int)s.Side, (int)r.Makes] += r.Many; break;
+                    s.Busy = share; s.Why = share < 1 ? NoCrew(s.Crew, d.Crew) : ""; s.Work += share / MathF.Max(0.1f, r.Seconds); Burns(s, share); if (s.Work < 1) break; s.Work = 0; if (raises) { RaiseVehicle(s); break; } MakerMade(s, r.Makes, r.Many); w.In[(int)s.Side, (int)r.Makes] += r.Many; break;
                 }
                 case Purpose.HandFurnace: Smelt(s, d, share, _d.Works.HandFurnace, Good.IronOre, Good.Coal, Good.Iron); break;
                 case Purpose.AdvancedFurnace: if (_d.Works.AdvancedFurnace is { } af) Smelt(s, d, share, af, Good.Iron, Good.Coal, Good.Steel); else { s.Busy = 0; s.Why = ""; } break; // v0.1.2 (C0): coal-fired, crewed by labourers
-                case Purpose.Depot: s.Why = OreRoom(s) < 0 ? "Full" : ""; break;
+                case Purpose.Depot: s.Why = s.Side == Side.Humans && !NetOn(s) ? NotConnected : ""; break; // v0.1.4 (note 9): a depot not linked keeps its own stock
                 case Purpose.Home: s.Busy = lit; break; // v0.1.2 (economy W1): its windows glow with how full the side's beds are (an emissive value, PlacesPart)
                 case Purpose.Gun when s.Tube >= 0: // v0.1.1 (A2, the owner): the gun is loaded from the stack of shells beside it, which a man of its crew carries there (PlanRuns)
                 {
@@ -169,7 +165,7 @@ public sealed partial class BattleSim
 
     /// <summary>By good: what our side holds in its standing stores, works, mines and farms (worked out once a second).</summary>
     [Save.Made("worked out once a second")] private readonly int[] _held = new int[WarState.Goods];
-    private void Held() { Array.Clear(_held); foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || !s.Stands) continue; for (var g = 1; g < WarState.Goods; g++) _held[g] += s.Has[g]; } }
+    private void Held() { Array.Clear(_held); foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || !s.Stands) continue; for (var g = 1; g < WarState.Goods; g++) _held[g] += s.Has[g]; } for (var g = 1; g < WarState.Goods; g++) if (Pooled((Good)g)) _held[g] = NetStock((Good)g); } // v0.1.4 (note 9): pooled goods: the network's one number
 
     /// <summary>works.enough of a good (0 or less: never enough).</summary>
     private int EnoughOf(Good g)
@@ -193,7 +189,7 @@ public sealed partial class BattleSim
     /// <summary>v0.1.2 (issue 9): words that say what a building lacks, kept apart: its crew ("No crew (0 of 6)"), carriers to take what it made, diggers for a line.</summary>
     private const string WaitingCarriers = "Waiting for carriers", WaitingDiggers = "Waiting for diggers", WaitingDepot = "Waiting for a supply depot";
     /// <summary>Review (B1 2.1): a full mine, farm, furnace or works says what it waits for: carriers, or (no supply depot of ours has room for the good) a supply depot.</summary>
-    private string FullWhy(Structure s, Good g) => HomeFor(s, g) is null ? WaitingDepot : WaitingCarriers;
+    private string FullWhy(Structure s, Good g) => HomeFor(s, g, false) is null ? WaitingDepot : WaitingCarriers; // v0.1.4 (note 9): only when that good's room is full
     private static readonly string[] s_noCrew = new string[17 * 17];
     private static string NoCrew(int have, int of) { have = Math.Clamp(have, 0, 16); of = Math.Clamp(of, 0, 16); return s_noCrew[have * 17 + of] ??= have == 0 ? $"No crew (0 of {of})" : $"Crew {have} of {of}"; }
 
@@ -202,16 +198,17 @@ public sealed partial class BattleSim
     /// Slower with fewer labourers; without labourers, nothing. It stands down at works.enough of what it makes. It burns its ground like a works.</summary>
     private void Smelt(Structure s, BattleData.BuildingData d, float share, BattleData.MachineData f, Good input, Good fuel, Good output)
     {
-        var w = _w!; int ore = Math.Max(1, f.Ore), coal = Math.Max(0, f.Coal), makes = Math.Max(1, f.Makes), i = (int)input, c = (int)fuel, o = (int)output;
+        var w = _w!; int ore = Math.Max(1, f.Ore), coal = Math.Max(0, f.Coal), makes = Math.Max(1, f.Makes), i = (int)input, c = (int)fuel, o = (int)output; Sweep(s); // v0.1.4 (note 9)
         if (s.Work <= 0)
         {
-            if (Enough(s, output)) return; if (s.Has[o] + makes > d.Holds) { s.Busy = 0; s.Why = FullWhy(s, output); Stall(s); return; }
-            { var lack = (s.Has[i] - s.Going[i] < ore ? 1 << i : 0) | (coal > 0 && s.Has[c] - s.Going[c] < coal ? 1 << c : 0); if (lack != 0) { s.Busy = 0; s.Why = WaitingWords(lack); if ((lack & 1 << i) != 0 && s.Coming[i] <= 0 || (lack & 1 << c) != 0 && s.Coming[c] <= 0) Stall(s); return; } }
+            if (Enough(s, output)) return; if (s.Side == Side.Humans && !NetOn(s)) { s.Busy = 0; s.Why = NotConnected; Stall(s); return; } // v0.1.4 (note 9)
+            if (!MakerRoom(s, output, makes)) { s.Busy = 0; s.Why = MakerFull(s, output); Stall(s); return; }
+            { var lack = (MakerHas(s, input) < ore ? 1 << i : 0) | (coal > 0 && MakerHas(s, fuel) < coal ? 1 << c : 0); if (lack != 0) { s.Busy = 0; s.Why = WaitingWords(lack); Stall(s); return; } }
             if (share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); return; }
-            s.Has[i] -= ore; w.Out[1, i] += ore; if (coal > 0) { s.Has[c] -= coal; w.Out[1, c] += coal; } s.Work = 0.001f;
+            MakerUses(s, input, ore); w.Out[1, i] += ore; if (coal > 0) { MakerUses(s, fuel, coal); w.Out[1, c] += coal; } s.Work = 0.001f;
         }
         s.Enough = false; if (share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); return; }
-        s.Busy = share; s.Why = share < 1 ? NoCrew(s.Crew, d.Crew) : ""; s.Work += share / MathF.Max(0.1f, f.Seconds); Burns(s, share); if (s.Work < 1) return; s.Work = 0; s.Has[o] += makes; w.In[1, o] += makes;
+        s.Busy = share; s.Why = share < 1 ? NoCrew(s.Crew, d.Crew) : ""; s.Work += share / MathF.Max(0.1f, f.Seconds); Burns(s, share); if (s.Work < 1) return; s.Work = 0; MakerMade(s, output, makes); w.In[1, o] += makes;
     }
 
     /// <summary>Humans burn: every so many seconds of work a mine or works scorches and wears another patch of its yard, and that stays.</summary>
