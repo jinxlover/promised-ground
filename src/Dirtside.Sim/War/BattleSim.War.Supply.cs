@@ -103,6 +103,8 @@ public sealed partial class BattleSim
 
     /// <summary>v0.1.1 (note 29): the goods in "Waiting for X", by <see cref="Good"/>.</summary>
     private static readonly string[] GoodWords = ["", "laser cartridges", "shells", "iron", "copper", "coal", "food", "howitzers", "mortars", "iron ore", "rockets", "steel"];
+    /// <summary>v0.1.3 (playtest #16): "Enough coal", made once.</summary>
+    private static readonly string[] EnoughWords = [.. GoodWords.Select(w => w == "" ? "" : "Enough " + w)];
     /// <summary>Words for every set of short goods, made once each (nothing made per tick after the first): "Waiting for iron", "Waiting for iron and copper", "Waiting for iron, copper and coal".</summary>
     private static readonly string?[] s_waitingWords = new string?[1 << WarState.Goods];
     internal static string WaitingWords(int goods)
@@ -179,12 +181,12 @@ public sealed partial class BattleSim
         };
     }
 
-    /// <summary>v0.1.2 (3-hour run issue 6): a works or mine of ours stands down while our side holds works.enough of what it makes ("Enough howitzers (29 waiting)"), and its crew
+    /// <summary>v0.1.2 (3-hour run issue 6): a works or mine of ours stands down while our side holds works.enough of what it makes ("Enough howitzers"), and its crew
     /// is freed; it starts again below. True: it stood down this second. One thread; the words are made again only when the count changes.</summary>
     private bool Enough(Structure s, Good g)
     {
         var most = EnoughOf(g); var held = (uint)g < (uint)_held.Length ? _held[(int)g] : 0; if (most <= 0 || held < most) { s.Enough = false; return false; }
-        s.Enough = true; s.Busy = 0; Stall(s); var h = _haul; if ((uint)s.Slot < (uint)h.EnoughSaid.Length && (h.EnoughSaid[s.Slot] != held || !s.Why.StartsWith("Enough ", StringComparison.Ordinal))) { h.EnoughSaid[s.Slot] = held; s.Why = $"Enough {GoodWords[(int)g]} ({held} waiting)"; }
+        s.Enough = true; s.Busy = 0; Stall(s); if ((uint)g < (uint)EnoughWords.Length) s.Why = EnoughWords[(int)g]; // v0.1.3 (playtest #16): no count here; the top bar's number is the one the player spends
         return true;
     }
 

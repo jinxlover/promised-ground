@@ -217,7 +217,7 @@ public sealed class ResearchTree
         if (_chosen < 0 || _chosen >= _techs.Length)
         {
             ui.Text("Click a card for details", Ui.Dim, 14);
-            ui.Text(Palette.Name == "usual" ? "Green: known. Amber: ready. Red: needs research first." : "Blue: known. Yellow: ready. Orange: needs research first.", Ui.Dim, 13); // v0.1.2 (app review): the words follow the colour set
+            ui.Text(Palette.Name == "usual" ? "Green: known. Amber: ready. Red: Needs Research." : "Blue: known. Yellow: ready. Orange: Needs Research.", Ui.Dim, 13); // v0.1.2 (app review): the words follow the colour set
             ui.Text("Drag: move. Wheel: zoom.", Ui.Dim, 13);
             ui.Text("Find: type a name. Enter: next. Esc: clear.", Ui.Dim, 13);
         }
@@ -226,7 +226,7 @@ public sealed class ResearchTree
             var t = _chosen; var m = _techs[t]; var top = at + new Vector2(UiStyle.Pad, UiStyle.TitleBar + UiStyle.Pad + findTall);
             ui.Box(top, new Vector2(104, 104), IsKnown(t) ? KnownFill : Ready(t) ? CanFill : LockedFill, 6); if (u is null || !u.Icon(top + Vector2.One * 4, new Vector2(96, 96), m.Icon)) ui.TextAt(top + new Vector2(52, 52), Initials(m.Shown), Ui.Bone, 30, middle: true);
             ui.Space(112); ui.Text(Plain(m.Shown), Ui.Bone, 18);
-            var queued = Place(t); var state = IsKnown(t) ? "Known" : queued == 0 ? $"Being researched: {head.Part * 100:0}%{(head.Why != "" ? ". " + head.Why : "")}" : queued > 0 ? $"In the queue, number {queued + 1}." : Ready(t) ? "Ready" : "Needs research first";
+            var queued = Place(t); var state = IsKnown(t) ? "Known" : queued == 0 ? $"Being researched: {head.Part * 100:0}%{(head.Why != "" ? ". " + head.Why : "")}" : queued > 0 ? $"In the queue, number {queued + 1}." : Ready(t) ? "Ready" : "Needs Research"; // v0.1.3 (playtest #21)
             ui.Text(state, IsKnown(t) ? Known : Ready(t) || queued >= 0 ? Can : Locked, 14);
             ui.Text(m.Means, Ui.Bone, 14);
             if (!IsKnown(t)) { if (u is not null) u.Price(m.Cost, 16, _stock.Have, m.Seconds, 0); else ui.Price(m.Cost, 16, _stock.Have); }

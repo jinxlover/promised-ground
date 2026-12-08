@@ -23,7 +23,7 @@ public sealed partial class Commands
     /// <summary>Every frame, before the plain letters: the camera's deeds that need the hands (Look at selected, Follow, the spots) and the Headquarters key.</summary>
     private void CameraDeeds(PlayContext c, PlayInput input, KeyMap m)
     {
-        if (c.BarOpen) return;
+        if (c.BarOpen) { if (!input.Ctrl && !input.Alt && input.Take(m["ship"])) Ship(c); return; } // v0.1.3 (playtest #1): the Headquarters key goes to the ship with the build list open too (the list's own letters were taken first)
         for (var k = 0; k < SpotDeeds.Length; k++)
         {
             var key = m[SpotDeeds[k]]; if (!input.Pressed.Contains(key)) continue; input.Take(key);

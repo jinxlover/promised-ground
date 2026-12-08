@@ -17,7 +17,7 @@ public sealed class Ui(UiPass pass) : IUi
     /// <summary>The panel being filled: its row height, its letter size (the code is written for 15, which is the body size), its padding above, and whether its words need a shadow (light glass).</summary>
     private float Row = UiStyle.Row, Ink = UiStyle.TextBody, _padY = UiStyle.Pad; private bool _shade; private readonly Dictionary<string, string> _titles = [];
 
-    private sealed class Pane { public Vector2 At; public float W, H, Content = -1, Scroll; public bool Folded, Solid = true; public int Z, Seen = -10; public readonly List<UiPiece> Pieces = []; }
+    private sealed class Pane { public Vector2 At; public float W, H, Content = -1, Scroll; public bool Folded, Solid = true, Strip; public int Z, Seen = -10; public readonly List<UiPiece> Pieces = []; }
     private readonly Dictionary<string, Pane> _panes = []; private readonly List<Pane> _order = []; private readonly List<UiPiece> _base = new(8192), _top = []; private readonly Dictionary<string, int> _names = []; private readonly Dictionary<string, (string, float, float, string[])> _wrapped = [];
     private Pane? _p, _hot; private string _pid = ""; private string? _active, _edit, _tip, _tipWait; private string _typed = "", _text = ""; private bool _fresh, _entered, _pressed, _released, _down, _world = true; private double _tipSince, _clock; private float _wheel; private int _z, _frame; private Vector2 _mouse, _moved, _grab;
     private float _left, _wide, _y, _rowTop, _right, _next; private bool _same; private Vector4 _clip; private static readonly Vector4 NoClip = new(-1e6f, -1e6f, 1e6f, 1e6f);
@@ -56,7 +56,7 @@ public sealed class Ui(UiPass pass) : IUi
         // What happens in a panel happens nowhere else.
         // A drag that began on the ground goes on over a panel.
         if (input.LeftPressed) _leftMine = _hot is not null; if (input.RightPressed) _rightMine = _hot is not null; if (input.MiddleDown && !_middleWas) _middleMine = _hot is not null; _middleWas = input.MiddleDown;
-        if (_hot is not null || _active is not null) { input.OverPanel = true; input.LeftPressed = input.RightPressed = false; } if (_leftMine) input.LeftDown = input.LeftReleased = false; if (_rightMine) input.RightDown = input.RightReleased = false; if (_middleMine) input.MiddleDown = false; if (_hot is not null) { _wheel = input.Wheel; input.Wheel = 0; } else _wheel = 0;
+        if (_hot is not null || _active is not null) { input.OverPanel = true; input.LeftPressed = input.RightPressed = false; } if (_leftMine) input.LeftDown = input.LeftReleased = false; if (_rightMine) input.RightDown = input.RightReleased = false; if (_middleMine) input.MiddleDown = false; if (_hot is { Strip: false }) { _wheel = input.Wheel; input.Wheel = 0; } else _wheel = 0; // v0.1.3 (playtest #4): the wheel over the top bar zooms the camera like anywhere else
     }
 
     public void End()
@@ -76,7 +76,7 @@ public sealed class Ui(UiPass pass) : IUi
         if (_p is not null) throw new InvalidOperationException($"Panel {id} was begun inside panel {_pid}."); var bar = title == "" ? 0 : TitleBar;
         // A strip: no title and lower than a row with its padding (the top bar). One row of its own height, its own letters, square corners, a hairline only along the bottom.
         var strip = title == "" && size.Y > 0 && size.Y < UiStyle.Row + 2 * Pad; Row = strip ? MathF.Min(UiStyle.StripRow, size.Y) : UiStyle.Row; Ink = strip ? UiStyle.TextStrip : UiStyle.TextBody; _padY = strip ? MathF.Max(0, (size.Y - Row) / 2) : Pad;
-        if (!_panes.TryGetValue(id, out var p)) _panes[id] = p = new Pane { At = at, Z = ++_z }; if (!movable) p.At = at; _p = p; _pid = id; p.Pieces.Clear(); p.Seen = _frame; p.Solid = true; p.W = size.X;
+        if (!_panes.TryGetValue(id, out var p)) _panes[id] = p = new Pane { At = at, Z = ++_z }; if (!movable) p.At = at; _p = p; _pid = id; p.Pieces.Clear(); p.Seen = _frame; p.Solid = true; p.Strip = strip; p.W = size.X;
         var most = MathF.Min(size.Y > 0 ? size.Y : 1e6f, Size.Y - 8); p.H = strip ? MathF.Min(size.Y, Size.Y) : p.Folded && bar > 0 ? bar : p.Content < 0 ? most == 1e6f ? 100 : most : MathF.Min(most, bar + p.Content + 2 * Pad);
         if (movable) p.At = new Vector2(Math.Clamp(p.At.X, 0, MathF.Max(0, Size.X - p.W)), Math.Clamp(p.At.Y, 0, MathF.Max(0, Size.Y - MathF.Min(p.H, 60)))); if (_pressed && _hot == p) p.Z = ++_z;
         _clip = NoClip; var fill = strip ? UiStyle.GlassStrip : Black; _shade = fill.W < UiStyle.ShadowBelow; Rect(p.At, new Vector2(p.W, p.H), fill, strip ? 0 : UiStyle.Round);
@@ -88,7 +88,7 @@ public sealed class Ui(UiPass pass) : IUi
             Stroke(m + q, m + tip, Orange, 2); Stroke(m + tip, m + v, Orange, 2); Letters(p.At + new Vector2(25, (bar - UiStyle.TextTitle * 1.2f) / 2), Stamped(title), Bone, UiStyle.TextTitle);
         }
         if (p.Folded && bar > 0) { EndPanel(); return false; }
-        var view = p.H - bar; var over = MathF.Max(0, p.Content + 2 * Pad - view); if (_hot == p && _wheel != 0) p.Scroll -= _wheel * 60;
+        var view = p.H - bar; var over = strip ? 0 : MathF.Max(0, p.Content + 2 * Pad - view); if (_hot == p && _wheel != 0) p.Scroll -= _wheel * 60; // v0.1.3 (playtest #4): a strip (the top bar) never scrolls
         if (over > 0)
         {
             var track = view - 8; var bit = MathF.Max(24, track * view / (p.Content + 2 * Pad)); var x = p.At.X + p.W - 9; var (hover, held, _) = Touch(id + "/scroll", new Vector2(x - 3, p.At.Y + bar), new Vector2(12, view)); if (held) p.Scroll = (_mouse.Y - p.At.Y - bar - 4 - bit / 2) / (track - bit) * over;
@@ -326,7 +326,7 @@ public sealed class Ui(UiPass pass) : IUi
     /// <summary>A tile with its price under the name. Off: why it can't be had now (grey, the reason short and red on the tile; the card says it whole). True when clicked and it can be had.</summary>
     public bool Tile(string picture, string label, float width, string? off, Cost? cost, Func<Good, int>? have)
     {
-        if (width <= 0) width = UiStyle.Tile; var tall = CostCard.TileTall(width, cost is not null, CostCard.TileReason(off, width, MeasureFn).Length); var at = Place(width, tall); var (hover, held, clicked) = Touch(Name("tile " + label), at, new Vector2(width, tall));
+        if (width <= 0) width = UiStyle.Tile; var tall = CostCard.TileTall(width, cost is { } priced ? CostCard.PriceLines(priced, width, MeasureFn, HasFn) : 0, CostCard.TileReason(off, width, MeasureFn).Length); var at = Place(width, tall); var (hover, held, clicked) = Touch(Name("tile " + label), at, new Vector2(width, tall)); // v0.1.3 (playtest #28): a long price takes more lines
         LastHover = hover; LastTile = new UiPlace(at, new Vector2(width, tall));
         CostCard.TileFace(this, at, width, picture, label, off, hover, held, cost, have, MeasureFn, HasFn); return clicked && off is null;
     }
@@ -347,15 +347,6 @@ public sealed class Ui(UiPass pass) : IUi
         else at = _mouse + new Vector2(22, 22);
         at = new Vector2(Math.Clamp(at.X, 0, MathF.Max(0, Size.X - size.X)), Math.Clamp(at.Y, 0, MathF.Max(0, Size.Y - size.Y)));
         var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { CostCard.CardFace(this, at, picture, title, means, cost, seconds, have, crew, reason, MeasureFn, HasFn); } finally { _topNow = was; _clip = clip; }
-    }
-
-    /// <summary>v0.1.2 (ui-build W4; B5 item 2): the card of what is in hand, by the pointer: <c>cards.follow</c> off it, flipped to the pointer's other side where it would leave the
-    /// window (never clamped under the pointer), with the smaller picture (<c>cards.followPicture</c>). pointer: where to stand it (the press point while a building is aimed).</summary>
-    public void CardAtMouse(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, Vector2? pointer = null)
-    {
-        var look = InterfaceData.Now.Cards; var pic = MathF.Max(16, look.FollowPicture); var size = CostCard.CardSize(picture, title, means, cost, seconds, 0, null, MeasureFn, HasFn, pic);
-        var at = CardSpot(pointer ?? _mouse, size, Size, look.Follow is { Length: >= 2 } f ? new Vector2(f[0], f[1]) : new Vector2(22, 22));
-        var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { CostCard.CardFace(this, at, picture, title, means, cost, seconds, have, 0, null, MeasureFn, HasFn, pic); } finally { _topNow = was; _clip = clip; }
     }
 
     /// <summary>Where a card of this size stands by the pointer in a window of this size: off by <paramref name="off"/>, to the right and below; flipped left or above where it would leave the

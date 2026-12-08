@@ -104,7 +104,7 @@ public sealed class WarMap : IPlayPart
         c.MapOpen = _open; _window = ui.Size; if (c.Sight is not { } s || c.War is not { } war) return; if (war.Tick - _asked >= 20) Ask(war); Lay(s);
         if (_open) ui.Box(Vector2.Zero, ui.Size, new Vector4(0.002f, 0.002f, 0.0025f, 0.75f)); ui.Box(_at - new Vector2(3, 3), _size + new Vector2(6, 6), Frame, UiStyle.Round); Edges(ui, _at - new Vector2(3, 3), _size + new Vector2(6, 6)); var half = (float)s.Half; var a = OnMap(_at); var b = OnMap(_at + _size); ui.Land(_at, _size, new Vector4(a.X / half + 1, a.Y / half + 1, b.X / half + 1, b.Y / half + 1) / 2, 1);
         c.Labels.Keep(_at, _size); ui.Call("map.small", _at, _size); Things(c, ui, war, s, _open);
-        if (_open) { Legend(c, ui, war, s); LayerButtons(ui); } else { Compass(c, ui); ui.TextAt(_at + new Vector2(Little - 52, Little - 18), "L: map", Bone with { W = 0.6f }, 12); } // v0.1.2 (rtsui): the compass, the layers
+        if (_open) { Legend(c, ui, war, s); LayerButtons(ui); } else { Compass(c, ui); var hint = _at + new Vector2(Little - 40, Little + 6); ui.TextAt(hint, "L: map", Bone with { W = 0.6f }, 12); c.Labels.Keep(hint, new Vector2(40, 16)); } // v0.1.3 (playtest #26, #40): the hint under the frame, where no mark on the map can sit on it // v0.1.2 (rtsui): the compass, the layers
     }
 
     private void Ask(IWar war)
@@ -179,9 +179,12 @@ public sealed class WarMap : IPlayPart
             if (b.Side != Side.Humans || b.Ruin || b.Kind >= s.Kinds.Count || s.Kinds[b.Kind].Does != Purpose.Headquarters) continue; var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 2)) return; var r = Look.Ship * k;
             var rim = Look.ShipRim; var ri = rim.Length >= 4 ? new Vector4(rim[0], rim[1], rim[2], rim[3]) : Bone; ui.Box(q - new Vector2(r + 2.6f), new Vector2(2 * r + 5.2f), ri, 3);
             ui.Box(q - new Vector2(r + 1.2f), new Vector2(2 * r + 2.4f), b.Number == c.ChosenBuilding ? Bone : new Vector4(0, 0, 0, 0.9f), 1); ui.Box(q - new Vector2(r), new Vector2(2 * r), new Vector4(0.95f, 0.24f, 0.02f, 1), 2);
-            var word = new Vector2(q.X + r + 5, q.Y - 7); if (word.X + 30 > _at.X + _size.X) word.X = q.X - r - 5 - 28; if (word.Y < _at.Y + 2) word.Y = q.Y + r + 3; ui.TextAt(word, "Ship", Bone, 12); return;
+            var word = new Vector2(q.X + r + 5, q.Y - 7); if (word.X + 30 > _at.X + _size.X) word.X = q.X - r - 5 - 28; if (word.Y < _at.Y + 2) word.Y = q.Y + r + 3;
+            if (OnCompass(word)) word = new Vector2(word.X < q.X ? q.X + r + 5 : word.X, word.Y); if (OnCompass(word)) word.Y = q.Y + r + 3; ui.TextAt(word, "Ship", Bone, 12); return; // v0.1.3 (playtest #26): never on the compass either
         }
     }
+    /// <summary>v0.1.3 (playtest #26): the word "Ship" (28 by 14 from here) would sit on the compass and its N.</summary>
+    private bool OnCompass(Vector2 word) { var m = CompassMid; var r = CompassR; return word.X < m.X + r + 2 && word.X + 28 > m.X - r - 2 && word.Y < m.Y + r + 2 && word.Y + 14 > m.Y - r - 14; }
     private static SmallMapLook Look => InterfaceData.Now.SmallMap;
     private static string Short(int n) => n >= 10000 ? $"{n / 1000}k" : n >= 1000 ? $"{n / 1000f:0.0}k" : n.ToString();
 

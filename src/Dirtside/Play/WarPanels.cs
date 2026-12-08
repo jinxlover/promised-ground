@@ -227,7 +227,7 @@ public sealed class WarPanels : IPlayPart
             ui.Text($"Squad {g.Number + 1}{(g.Squads > 1 ? $" ({g.Squads} squads joined)" : "")}: {(has == "" ? "no kit yet" : has)}", Ui.Bone, 14); var tiles = Tiles(ui);
             for (var i = 0; i < _kitN; i++)
             {
-                var kit = _kits[i]; var off = kit.Locked != "" ? "Needs " + (kit.Locked.StartsWith("Research: ") ? kit.Locked[10..] : kit.Locked) : (g.Kits & 1u << kit.Number) != 0 ? "Has it" : null;
+                var kit = _kits[i]; var off = kit.Locked != "" ? "Needs Research" : (g.Kits & 1u << kit.Number) != 0 ? "Has it" : null;
                 ui.Call($"kit.{kit.Name}.{g.Number}"); if (Tile(ui, i, tiles, CostCard.KitPicture(kit.Name), kit.Shown, off, kit.Cost, kit.Seconds, kit.Means, 0)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, g.Number + 1, What: kit.Number)); c.Deeds.Did("kit " + kit.Name); }
             }
         }
@@ -319,7 +319,7 @@ public sealed class WarPanels : IPlayPart
         var n = 0; var tiles = Tiles(ui); foreach (var r in _recipes)
         {
             if (r.Building != k.Name) continue; ui.Call("recipe." + WarBar.Key(r.Shown)); // the one making now is underlined
-            if (Tile(ui, n++, tiles, CostCard.RecipePicture(r.Name, r.Makes), r.Shown, r.Locked != "" ? "Needs " + r.Locked : null, r.From, r.Seconds, Many(r.Many), r.Crew, r.Number == b.Recipe)) { foreach (var one in Chosen(c)) c.Battle.Give(new Order(OrderKind.Switch, one, What: r.Number)); c.Deeds.Did("recipe " + WarBar.Key(r.Shown)); } // v0.1.2: to every one chosen
+            if (Tile(ui, n++, tiles, CostCard.RecipePicture(r.Name, r.Makes), r.Shown, r.Locked != "" ? "Needs Research" : null, r.From, r.Seconds, Many(r.Many), r.Crew, r.Number == b.Recipe)) { foreach (var one in Chosen(c)) c.Battle.Give(new Order(OrderKind.Switch, one, What: r.Number)); c.Deeds.Did("recipe " + WarBar.Key(r.Shown)); } // v0.1.2: to every one chosen
         }
         if (b.Recipe >= 0 || ChosenCount(c) > 1) { ui.Call("recipe.none"); if (ui.Button("Stop production", 140)) foreach (var one in Chosen(c)) c.Battle.Give(new Order(OrderKind.Switch, one, What: -1)); }
     }
