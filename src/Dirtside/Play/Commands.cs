@@ -31,7 +31,7 @@ public sealed partial class Commands : IPlayPart
 
     public Commands(PlayContext c)
     {
-        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.ChosenMan = -1; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody selected"); return false; } if (!Loose(c)) return false; if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true };
+        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.ChosenMan = -1; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody selected"); return false; } if (!Loose(c)) return false; if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true }; c.KeyOf = KeyOf; /* v0.1.2 (rtsui, gap 32) */
         // The strip stands as the squads do when one looks at the bugs: the front from left to right, then who is out in front, then the reserve.
         for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Squad or GroupKind.Vehicle) _rank[_g[i].Number] = c.War is not null ? _g[i].Number : (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z; // in a war: by number, there is no "west"
     }
