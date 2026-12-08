@@ -218,7 +218,7 @@ public sealed class WarGround : ILivePart
             ref var e = ref _empties[i]; if (c.TickTime - e.At > fade) continue; var y = c.Sim.Ground(e.X, e.Z) + MathF.Max(0, e.Y) + 0.018f; // the cartridge lies on its broad side (spent_cartridge.glb stands upright)
             _emptyAt.Add(Matrix4x4.CreateRotationX(MathF.PI / 2 + e.Lie * 0.15f) * Matrix4x4.CreateRotationY(e.Yaw) * Matrix4x4.CreateTranslation((float)(e.X - c.OriginX), y, (float)(e.Z - c.OriginZ)));
         }
-        c.Meshes.Draw(_emptyModel, CollectionsMarshal.AsSpan(_emptyAt));
+        c.Meshes.Draw(_emptyModel, CollectionsMarshal.AsSpan(_emptyAt), castsShadow: false); // v0.1.3 (perf, playtest 12): a cartridge is smaller than a shadow texel; its list changing twice a second in a fight no longer redraws every kept shadow
     }
 
     public void Dispose() { }

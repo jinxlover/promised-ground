@@ -130,6 +130,8 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
         public byte[] Lod = [];
         public float[] Fade = [];
         public bool FadesNearCamera;
+        /// <summary>v0.1.3 (perf, playtest 12): too small to show in any shadow cascade (spent cartridges): never drawn into them, so its changes keep the kept shadows.</summary>
+        public bool NoShadow;
     }
 
     private readonly GpuContext _gpu;
@@ -169,7 +171,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     /// <summary>Changes when models or instances change, or when <see cref="Prepare"/> picks a different level of
     /// detail for any instance (detailed cascades use them). See <see cref="IDepthCaster.ShadowVersion"/>.</summary>
     public long ShadowVersion { get; private set; }
-    private byte[] _lastLods = [];
+    private byte[] _lastLods = []; private int _lastLodsCount = -1;
 
     public MeshPass(GpuContext gpu, FrameLighting frame)
     {
@@ -264,7 +266,9 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     /// next to their bounding box (trees, bushes). Leave it off for map-wide or code-made models (wires, trench
     /// dressing): their box spans the map, so the whole model would vanish at once.
     /// </summary>
-    public void Draw(Model model, ReadOnlySpan<Matrix4x4> instances, bool fadeNearCamera = false)
+    /// <para>v0.1.3 (perf, playtest 12): <paramref name="castsShadow"/> false for things smaller than a shadow texel (spent cartridges): they are left out of the
+    /// cascades, so a new list of them doesn't make the kept shadows be drawn again. The lists are kept in the same arrays while their length holds.</para>
+    public void Draw(Model model, ReadOnlySpan<Matrix4x4> instances, bool fadeNearCamera = false, bool castsShadow = true)
     {
         if (!_entries.TryGetValue(model, out var entry))
         {
@@ -274,12 +278,15 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
             entry = Upload(model);
             _entries[model] = entry;
         }
-        ShadowVersion++;
-        entry.FadesNearCamera = fadeNearCamera;
-        entry.Instances = new Instance[instances.Length];
-        entry.Scales = new float[instances.Length];
-        entry.Lod = new byte[instances.Length];
-        entry.Fade = new float[instances.Length];
+        if (castsShadow || !entry.NoShadow) ShadowVersion++;
+        entry.FadesNearCamera = fadeNearCamera; entry.NoShadow = !castsShadow;
+        if (entry.Instances.Length != instances.Length)
+        {
+            entry.Instances = new Instance[instances.Length];
+            entry.Scales = new float[instances.Length];
+            entry.Lod = new byte[instances.Length];
+            entry.Fade = new float[instances.Length];
+        }
         for (var i = 0; i < instances.Length; i++)
         {
             var m = instances[i];
@@ -478,18 +485,31 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
                 entry.Fade[i] = InstanceFade(entry.FadesNearCamera, eye, entry.Instances[i].Model, entry.Model.BoundsMin, entry.Model.BoundsMax);
             }
         }
-        var lods = new byte[needed];
+        // v0.1.3 (perf, playtest 11): the levels chosen are compared with last frame's in place (no new array a frame); what casts no shadow is left out.
+        var casting = 0;
+        foreach (var entry in _entries.Values)
+            if (!entry.NoShadow)
+                casting += entry.Lod.Length;
+        var changed = casting != _lastLodsCount;
+        if (_lastLods.Length < casting)
+        {
+            Array.Resize(ref _lastLods, (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)casting));
+            changed = true;
+        }
         var at = 0;
         foreach (var entry in _entries.Values)
         {
-            entry.Lod.CopyTo(lods, at);
+            if (entry.NoShadow)
+                continue;
+            var into = _lastLods.AsSpan(at, entry.Lod.Length);
+            if (!changed && !into.SequenceEqual(entry.Lod))
+                changed = true;
+            entry.Lod.CopyTo(into);
             at += entry.Lod.Length;
         }
-        if (!lods.AsSpan().SequenceEqual(_lastLods))
-        {
-            _lastLods = lods;
+        _lastLodsCount = casting;
+        if (changed)
             ShadowVersion++;
-        }
         // Worst case: every instance in all four cascades, the prepass and the colour pass.
         EnsureInstanceCapacity(needed * (ShadowPass.CascadeCount + 2));
         LastTriangles = 0;
@@ -521,7 +541,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
         var coarse = pass == Pass.Shadow && cascadeWidth > ShadowDetailWidth;
 
         foreach (var entry in _entries.Values)
-        for (var level = 0; level < entry.Lods.Length; level++)
+        for (var level = 0; level < entry.Lods.Length && !(pass == Pass.Shadow && entry.NoShadow); level++)
         {
             // Gather this level's visible instances into the frame's instance buffer.
             var first = _instanceCursor;

@@ -76,6 +76,7 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
     private readonly VkPipeline _compute, _draw;
     private readonly DebrisGpu[] _staging = new DebrisGpu[MaxDebris];
     private readonly float[] _keys = new float[MaxDebris];
+    private readonly int[] _order = new int[MaxDebris]; private readonly Comparison<int> _byKey;
     private Push _push;
     private int _debris;
 
@@ -97,6 +98,7 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
 
     public ParticlePass(GpuContext gpu, FrameLighting frame, SceneTargets scene)
     {
+        _byKey = (a, b) => { var k = _keys[a].CompareTo(_keys[b]); return k != 0 ? k : a.CompareTo(b); };
         _gpu = gpu;
         _frame = frame;
         _scene = scene;
@@ -284,7 +286,11 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
             }
         }
         // Stable order for equal keys, so two captures are identical.
-        var order = Enumerable.Range(0, n).OrderBy(i => _keys[i]).ThenBy(i => i).ToArray();
+        // v0.1.3 (perf, playtests 11-12): sorted in place in kept arrays (key, then the place it came in: the same order as before), not by a new list a frame.
+        var order = _order.AsSpan(0, n);
+        for (var i = 0; i < n; i++)
+            order[i] = i;
+        order.Sort(_byKey);
         var dst = new Span<DebrisGpu>((void*)_inputMapped, MaxDebris);
         for (var i = 0; i < n; i++)
             dst[i] = _staging[order[i]];

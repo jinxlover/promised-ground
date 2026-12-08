@@ -119,12 +119,15 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     public void Skipped() => _skipped++;
     public void After()
     {
-        if (_capture is not null && _app.Context is not null) { var (w, h, rgba) = _app.Window.TakeCapture(); var p = Path.Combine(folder, _capture); PngWriter.Save(p, w, h, rgba); Console.WriteLine($"Wrote {p} ({w}x{h})"); _capture = null; }
+        if (_capture is not null && _app.Context is not null) { var (w, h, rgba) = _app.Window.TakeCapture(); var p = Path.Combine(folder, _capture); _saving.Add(Task.Run(() => PngWriter.Save(p, w, h, rgba))); Console.WriteLine($"Wrote {p} ({w}x{h})"); _capture = null; } // v0.1.3 (perf, playtest 11): the picture is written off the game's thread, so its 300 ms is not booked as a slow frame
         Watch();
     }
 
+    private readonly List<Task> _saving = [];
+
     public int Result(GpuContext gpu)
     {
+        try { Task.WaitAll([.. _saving]); } catch (AggregateException e) { Check(false, "a picture was not written: " + e.InnerException?.Message); }
         Check(_steps.Count <= 1, $"the script stopped early, {_steps.Count} steps left"); Check(!_window.Visible, "the window was shown"); Check(gpu.ValidationErrorCount == 0, $"{gpu.ValidationErrorCount} validation errors"); var s = _app.Sound!.Audio; var stats = s.State().Stats;
         Console.WriteLine($"{_frames} frames, {_checks} checks, {_wrong.Count} wrong. Sound: {s.Device}, {_app.Sound.Heard} sent, {stats.Started} played, {stats.Dropped} dropped, {stats.Stolen} gave way, at most {stats.PeakVoices} at once, {stats.Seeks} jumps."); return _wrong.Count == 0 ? 0 : 1;
     }
