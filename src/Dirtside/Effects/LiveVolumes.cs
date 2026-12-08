@@ -40,6 +40,8 @@ public sealed class LiveVolumes : VolumePass.IFeed
         public double ShoveAt;
         public int Lit;
         public int Owner;
+        /// <summary>Its smoke has been handed to the fog grid (it goes on there once the marched cloud fades).</summary>
+        public bool Handed;
     }
 
     private struct Glare { public float Power, Radius; public Vector3 At, Colour; }
@@ -56,6 +58,8 @@ public sealed class LiveVolumes : VolumePass.IFeed
 
     public Vector3 Wind { get; set; }
     public double Now { get; set; }
+    /// <summary>track/render-perf: where smoke goes on once its marched cloud fades, gives up its slot, or never had one (null: it just ends).</summary>
+    public FogGrid? Fog { get; set; }
     public int Dropped { get; private set; }
     public int Most { get; private set; }
     public int Used { get; private set; }
@@ -186,11 +190,13 @@ public sealed class LiveVolumes : VolumePass.IFeed
         if (free < 0)
         {
             Dropped++;
-            if (Weigh(s, s.Start) <= least) return false;
+            if (Weigh(s, s.Start) <= least) { Hang(s, s.Start, 1, delay: 1.2f); return false; }
             free = at;
         }
-        // Too small on the screen to tell a marched cloud from puffs: leave the slot.
-        if (blast && Apparent(s) < 7f) return false;
+        // Too small on the screen to tell a marched cloud from puffs: leave the slot (its smoke hangs in the fog grid).
+        if (blast && Apparent(s) < 7f) { Hang(s, s.Start, 1, delay: 1.2f); return false; }
+        // A cloud that gives its slot up goes on in the fog grid.
+        if (_slots[free].Used && !_slots[free].Handed) Hang(_slots[free], Math.Max(Now, s.Start), 1 - Math.Clamp((float)(Math.Max(Now, s.Start) - _slots[free].Start) / _slots[free].Life, 0f, 1f));
         _slots[free] = s; Used = 0; foreach (ref readonly var x in _slots.AsSpan()) if (x.Used) Used++; Most = Math.Max(Most, Used);
         return true;
     }
@@ -238,6 +244,8 @@ public sealed class LiveVolumes : VolumePass.IFeed
                 a = Math.Min((int)at, asset.FrameCount - 1); b = (a + 1) % asset.FrameCount;
             }
             blend = Math.Clamp(at - a, 0f, 1f);
+            // As the marched cloud starts to fade, its smoke is handed to the fog grid, which fades in as it fades out and hangs on after.
+            if (!s.Handed && (s.Play == Play.Loop ? t > s.Life - 3f : share > 0.5f)) { s.Handed = true; Hang(s, Now, 1); }
             // Wind: the cloud travels and its top runs ahead of its foot.
             var along = s.Moved + Shoved(s, Now) + Wind * (s.Drift * (t - 1.5f * (1 - MathF.Exp(-t / 1.5f)))); var lean = s.Play == Play.Loop ? s.Lean : MathF.Min(s.Lean * 0.028f * t, 0.5f);
             fade *= s.Thin; var size = asset.BoxMetres * s.Scale * new Vector3(1, s.Tall, 1);
@@ -276,6 +284,23 @@ public sealed class LiveVolumes : VolumePass.IFeed
         // The march no longer switches to half resolution when smoke fills the picture (the jump showed): it always fills a quarter of the
         // pixels a frame and keeps the rest from its own history (VolumePass, volume_composite.comp). How much smoke covers the picture is kept for the log.
         Covered = covered * MathF.PI / (frame.ScreenWidth * (float)frame.ScreenHeight);
+    }
+
+    /// <summary>The smoke of <paramref name="s"/> as it will hang: a puff in the fog grid where its cloud is at <paramref name="now"/> (centred a third of the
+    /// way up), as wide as the cloud, thin, darker for blasts and fires and pale for white smoke, lasting about half a minute (dust less).
+    /// <paramref name="strength"/>: how much of it is left (0..1); <paramref name="delay"/>: seconds before it shows (a blast's own puffs first).</summary>
+    private void Hang(in Slot s, double now, float strength, float delay = 0)
+    {
+        if (Fog is null || strength <= 0.05f) return;
+        var asset = _pass.Assets[s.Asset]; var t = (float)(now - s.Start);
+        var along = s.Moved + Shoved(s, now) + Wind * (s.Drift * MathF.Max(0, t - 1.5f * (1 - MathF.Exp(-t / 1.5f))));
+        var size = asset.BoxMetres * s.Scale * new Vector3(1, s.Tall, 1);
+        var white = s.Asset == _white; var dust = s.Thin < 1;
+        var albedo = white ? new Vector3(0.62f, 0.62f, 0.6f) * s.Tint : new Vector3(0.2f, 0.18f, 0.16f) * s.Tint;
+        var density = (white ? 0.09f : dust ? 0.03f : 0.05f) * strength * MathF.Max(s.Thin, 0.35f);
+        var radius = MathF.Max(size.X, size.Z) * (dust ? 0.3f : 0.38f);
+        var life = (dust ? 14f : s.Play == Play.Loop ? 18f : 28f) * (0.85f + 0.3f * (s.Seed % 1000) / 1000f);
+        Fog.Add(s.At + along + new Vector3(0, size.Y * 0.3f, 0), radius, density, albedo, life, now + delay, grow: dust ? 1.5f : 2f, rise: white ? 0.15f : 0.35f, ragged: 0.85f, seed: s.Seed);
     }
 
     private static Matrix4x4 Shear(float x, float z) { var m = Matrix4x4.Identity; m.M21 = -x; m.M23 = -z; return m; }

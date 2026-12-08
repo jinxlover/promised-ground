@@ -165,6 +165,8 @@ public sealed class FrameRenderer : IDisposable
     public PostPass Post => _post;
     /// <summary>Explosions and smoke, drawn after the opaque scene and before <see cref="Particles"/>.</summary>
     public IVolumeEffect? Volumes { get; set; }
+    /// <summary>track/render-perf: far and old smoke as a lit grid over the picture, laid over the opaque scene before <see cref="Volumes"/> (null: none).</summary>
+    public FogGrid? Fog { get; set; }
     /// <summary>Debris, sparks and snow, after the volumes and before TAA (see <see cref="IParticleEffect"/>).</summary>
     public IParticleEffect? Particles { get; set; }
     /// <summary>Flash lights added before the volumes' (see <see cref="IFrameLights"/>).</summary>
@@ -333,6 +335,7 @@ public sealed class FrameRenderer : IDisposable
         foreach (var lights in Lights)
             lights.AddLights(time, ref constants);
         Volumes?.Prepare(info, ref constants);
+        Fog?.Prepare(info, ref constants);
         _frame.Update(constants);
 
         Terrain?.PrepareMarks(time);
@@ -389,6 +392,8 @@ public sealed class FrameRenderer : IDisposable
             Held?.Draw(commands, info);
             Scene.End(commands);
             _timer.Mark(commands, "meshes");
+            if (Fog is not null && Fog.Record(commands, info))
+                _timer.Mark(commands, "fog");
             if (Volumes is not null)
             {
                 Volumes.RecordComposite(commands, info);
