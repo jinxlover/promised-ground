@@ -159,6 +159,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             _particles.Small(7, p, way, size, metal ? 1.1f : 0.9f, metal ? 2 : 1, colour, at, ref _d); _bolts.Glow(p, weapon, at, look.Flash, metal ? 1.8f : 1.3f); _hits++; return;
         }
         var bolt = BoltData(c, weapon); var from = c.Place(h.X, h.Z, h.Lift); var ground = h.From.Length(); var end = MathF.Max(0.5f, h.Size);
+        if (Crowd.HeldView.Current is { Holding: true } held && Crowd.HeldView.Hands.On && Crowd.HeldView.Hands.Body == h.Body && Vector3.DistanceSquared(from, held.Sight) < 9) { var near = held.Sight + way * 0.08f; end = MathF.Max(0.5f, end + Vector3.Dot(from - near, way)); from = near; } // v0.1.2 (humans W5): the driven man's bolt leaves his held laser
         _bolts.Fly(from, way, end, weapon, bolt.Speed, bolt.Length, bolt.Width, at);
         if (h.Other >= 0) return; // it ends in a body: that body's landed Bolt strikes it
         var arrive = at + end / MathF.Max(1, bolt.Speed); var q = from + way * end; var wall = end < ground - 0.75f; if (!wall) q.Y = MathF.Max(q.Y, _ground(q.X, q.Z) + 0.02f);

@@ -931,6 +931,23 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Entrenching tool** | The folding spade, blade folded back along the handle | Every rifleman carries one: a lone man digs his foxhole | It takes a slot |
 | **Engineer's tools** | A rolled canvas wrap, a hammer head and a wrench out of its ends | What an engineer builds and mends with | One slot, the engineer's only |
 
+### 8.25 v0.1.2 (humans): register lines, written before anything is modelled (7 December 2026)
+*Problem, shape, price, as in 8.13. The last stand-ins on our men go (the owner: "No placeholders going forward"; board q17: all 14). Our own shapes, on the 39-joint skeleton.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Officer** | The soldier's plate and coat, a raised orange comb along the helmet's crown, four metal bars on the front edge of the orange shoulder, binoculars on a strap at the chest, a map case on the left hip, the laser pistol in a holster on the right. No peaked cap | One man in the squad must be found at a glance in a crowd and in the dark: the comb shows over a trench rim, the bars read by touch | The comb and the glasses mark him for every bug that wants the squad leaderless |
+| **Binoculars** | Two short dark iron tubes on a bridge, hung on a webbing strap | The officer and the sergeant look before the squad moves | Both hands on the glasses means none on a weapon |
+| **Rank bars** | One to four small metal bars on the front edge of the orange shoulder | A man's standing, read by fingers in the dark (ARMS_AND_ARMOUR) | Bright metal on the shoulder: a mark to aim at |
+| **Flamer's bottle** | One tall steel bottle upright on the back, two webbing bands, a hose over the shoulder | Fuel he carries himself: no man is chained to him | A bullet-proof back it is not: a bottle that burns |
+| **Folding entrenching tool** | A short wooden haft and a square iron blade that folds back along it, carried on the pack | Every man digs his own hole (the doctrine) with one tool that packs small | A man digging has put his weapon away |
+| **Engineers' kit** | Each piece its own small model strapped low on the pack: the saw, the sledge head, the pick, the wire roll, the charge box | The Engineers build and breach; their load must read from above and never ride over the shoulders | Heavy enough that they are always the last into a trench |
+| **Launcher's tube** | A long dark iron tube with a fat warhead at the front and an orange band at the back | Front and back must read: the back-blast kills men behind him | Shouldered he is the slowest man in the squad |
+| **First-person views** | His own arms, hands and weapon cut from his own body, and his own legs below the eye, for the rifleman, gunner, flamer, launcher, sergeant and officer | The driven man must see what he is holding: the gun, the flamer, the tube, the pistol and glasses | None: it is his own body |
+| **Men's gore pieces** | Arms, legs, the head under its helmet, and the lower half of a man torn at the waist, cut from his own body, sleeve or trouser torn at the cut, a wet raw end | What the bugs take must be his: same coat, same plates, same paint | Seen up close; the cost is in the cut faces only |
+| **Stumps** | A raw cap where a limb or the trunk was torn off, shown only when that part is gone | A man without his arm must not show a hollow sleeve | A few faces on every man, drawn only when a part is lost |
+| **Lasers on the men** | The five laser small arms of 8.20 held on the Rifle joint, the rifle's grips and muzzle where they were | The men carry what they fire | As 8.20 |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 

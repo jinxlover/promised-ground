@@ -115,7 +115,7 @@ public class V012KillTests : IDisposable
     }
 
     /// <summary>Check 4: a Shield bug's blow that doesn't kill never knocks a man in a trench (and the NoStun cheat stops it in the open); in the open it throws him, he lands, lies
-    /// knock.lie and gets up; a killing blow on a man in a trench is a jaw move that lifts him out. Break: the trench test taken out of Knock.</summary>
+    /// knock.lie and gets up (knock.getUp s held, humans W5); a killing blow on a man in a trench is a jaw move that lifts him out. Break: the trench test taken out of Knock.</summary>
     [Fact]
     public void A_knock_never_lands_on_a_man_in_a_trench_but_a_jaw_move_lifts_him_out()
     {
@@ -126,8 +126,10 @@ public class V012KillTests : IDisposable
         struck(Blow(bugs[0], men[0], 1)); Assert.Equal(0f, b[men[0]].Air); Assert.Equal(0, b[men[0]].KnockUntil); Assert.Equal(0, s.MenKnocked);
         s.Do(new Cheat(CheatKind.NoStun, 1)); s.Step(); struck(Blow(bugs[1], men[1], 1)); Assert.Equal(0, s.MenKnocked); s.Do(new Cheat(CheatKind.NoStun, 0)); s.Step();
         struck(Blow(bugs[1], men[1], 1)); Assert.Equal(1, s.MenKnocked); Assert.True(b[men[1]].Air > 0, "not thrown"); Assert.True(b[men[1]].Move >= s.KnockBase);
-        var lie = (int)(d.Kills.Knock!.Lie * 20); var up = false; for (var t = 0; t < 120 + lie && !up; t++) { s.Step(); up = b[men[1]].Move == 0 && b[men[1]].KnockUntil == 0 && b[men[1]].Air == 0; }
-        Assert.True(up, "he never got up"); Assert.NotEqual(Act.Dead, b[men[1]].Act);
+        // v0.1.2 (humans W5): after lying he stands up for knock.getUp s (Move 0, still held, not moving), then he is free.
+        var lie = (int)((d.Kills.Knock!.Lie + d.Kills.Knock!.GetUp) * 20); var up = false; var rising = false;
+        for (var t = 0; t < 120 + lie && !up; t++) { s.Step(); rising |= b[men[1]].Move == 0 && b[men[1]].KnockUntil > s.Tick && b[men[1]].VX == 0 && b[men[1]].VZ == 0; up = b[men[1]].Move == 0 && b[men[1]].KnockUntil == 0 && b[men[1]].Air == 0; }
+        Assert.True(rising, "he never stood up slowly (knock.getUp)"); Assert.True(up, "he never got up"); Assert.NotEqual(Act.Dead, b[men[1]].Act);
         b[men[0]].Hp = 1; b[men[0]].Downs = 2; s.Step(); struck(Blow(bugs[0], men[0])); Assert.Equal(bugs[0] + 1, b[men[0]].Killer); Assert.False(b[men[0]].InTrench, "the jaw move left him in the trench");
         Assert.True(d.Kills.Moves![b[men[0]].Move - 1].Lifts);
         for (var t = 0; t < 80; t++) s.Step(); Assert.Equal(Act.Dead, b[men[0]].Act);

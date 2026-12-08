@@ -1,0 +1,12 @@
+{
+ "_": "Written by tools/blender/humans/build_held.py. What a man holds or carries on a joint (CrowdPart Props).",
+ "height": 0.25,
+ "radius": 0.05,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ]
+}

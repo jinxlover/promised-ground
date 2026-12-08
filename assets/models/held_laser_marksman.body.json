@@ -1,0 +1,12 @@
+{
+ "_": "Written by tools/blender/humans/build_held.py from weapon_laser_marksman.glb: the crowd's laser, in the Rifle joint's frame (bore +Y, top +Z). CrowdPart draws it on the Rifle joint.",
+ "height": 0.3,
+ "radius": 0.6,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ]
+}

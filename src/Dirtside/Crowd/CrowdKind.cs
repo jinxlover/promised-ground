@@ -144,7 +144,14 @@ public sealed partial class CrowdKind
 
     /// <summary>Build 5 (fp W1): a man's first-person models, "x.fp" (his arms and rifle as the eye sees them) and "x.legs" (his body below the eye), play x's clips and wear x's
     /// textures; every other name is itself.</summary>
-    public static string ViewOf(string name) => name.EndsWith(".fp", StringComparison.Ordinal) ? name[..^3] : name.EndsWith(".legs", StringComparison.Ordinal) ? name[..^5] : name;
+    public static string ViewOf(string name) { var b = name.EndsWith(".fp", StringComparison.Ordinal) ? name[..^3] : name.EndsWith(".legs", StringComparison.Ordinal) ? name[..^5] : name; return SameBody.GetValueOrDefault(b, b); }
+
+    /// <summary>v0.1.2 (humans W5): kinds of soldier drawn in another's body and clips (the marksman, the short gun and the launcher are riflemen with another weapon); each has
+    /// its own first-person file. The officer has his own body but the sergeant's clips (<see cref="ClipsOf"/>).</summary>
+    public static readonly IReadOnlyDictionary<string, string> SameBody = new Dictionary<string, string> { ["soldier_marksman"] = "soldier_rifle", ["soldier_shortgun"] = "soldier_rifle", ["soldier_launcher"] = "soldier_rifle" };
+    public static readonly IReadOnlyDictionary<string, string> SameClips = new Dictionary<string, string> { ["soldier_officer"] = "soldier_sergeant" };
+    /// <summary>Whose clip files a kind plays (assets/anim/&lt;ClipsOf&gt;_&lt;clip&gt;.wlanim).</summary>
+    public static string ClipsOf(string name) { var b = ViewOf(name); return SameClips.GetValueOrDefault(b, b); }
 
     private static CrowdSource FromFiles(KindInfo info, string assets, string glb)
     {
@@ -163,33 +170,40 @@ public sealed partial class CrowdKind
                 {
                     if (!byName.TryGetValue(clip, out var n))
                     {
-                        var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{clip}.wlanim"); var loaded = AnimClip.Load(path);
+                        var path = Path.Combine(assets, "anim", $"{ClipsOf(info.Name)}_{clip}.wlanim"); var loaded = AnimClip.Load(path);
                         (model.Skeleton ?? throw new AssetException(glb, "it has clips but no skin")).Require(loaded, path); byName[clip] = n = clips.Count; clips.Add(loaded);
                     }
                     acts[i == 0 ? a.Name : $"{a.Name}{i + 1}"] = new CrowdAct(n, a.Value.TryGetProperty("speed"u8, out var s) ? s.GetSingle() : 0, a.Value.TryGetProperty("hold"u8, out var h) && h.GetBoolean());
                 }
             }
-            // A soldier also gets the shared kneeling and lying watch clips for his idle poses (item 9), when they fit his skeleton; when not, the poses fall back to his own.
+            // A man's extra clips (the idle poses' kneeling and lying watch, the baked thrown falls, the Mixamo moves the picture plays: IdleTable.ExtraClips, ThrownClips.Names) are
+            // listed in his body file ("extras"), his own file first, else the shared one. v0.1.2 (humans W5): a listed clip that is missing or doesn't fit is a load error naming
+            // the file, never skipped.
             var extra = new Dictionary<string, int>();
             if (info.Side == Side.Humans && model.Skeleton is { } skin)
-                foreach (var name in IdleTable.ExtraClips.Concat(Dirtside.Anim.ThrownClips.Names)) // Build 4 (gore-look): the baked thrown falls (CrowdPart picks one)
+            {
+                if (!root.TryGetProperty("extras"u8, out var extras)) throw new AssetException(json, "a man's body file must list his extra clips (\"extras\")");
+                foreach (var e in extras.EnumerateArray())
                 {
-                    var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{name}.wlanim"); if (!File.Exists(path) && !IdleTable.OwnOnly.Contains(name)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); if (!File.Exists(path)) continue;
-                    try { var loaded = AnimClip.Load(path); skin.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded); } catch (AssetException) { }
+                    var name = e.GetString()!; var path = Path.Combine(assets, "anim", $"{ClipsOf(info.Name)}_{name}.wlanim"); if (!File.Exists(path) && !IdleTable.OwnOnly.Contains(name)) path = Path.Combine(assets, "anim", $"{name}.wlanim");
+                    if (!File.Exists(path)) throw new AssetException(path, $"the extra clip '{name}' is missing");
+                    var loaded = AnimClip.Load(path); skin.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded);
                 }
+            }
             // v0.1.2 (kills W3, B7 2.6): the kill clips. A fighting bug's own, one for each of its moves (assets/anim/<kind>_kill_<move>.wlanim): a missing one is a load error naming the file.
             // A man's (killed_<move>, knocked_<way>, torn_lower) are shared by every human kind, like the thrown falls; the humans track makes them on the new skeleton (until then a man
             // plays his own Wounded and death clips, held where the bug holds him).
             if (info.Side == Side.Bugs) foreach (var move in KillClips.Of(info.Name))
                 {
-                    var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{move}.wlanim"); if (!File.Exists(path)) throw new AssetException(path, "the kill clip is missing (data/battle/kills.json)");
+                    var path = Path.Combine(assets, "anim", $"{ClipsOf(info.Name)}_{move}.wlanim"); if (!File.Exists(path)) throw new AssetException(path, "the kill clip is missing (data/battle/kills.json)");
                     var loaded = AnimClip.Load(path); (model.Skeleton ?? throw new AssetException(glb, "it has clips but no skin")).Require(loaded, path); extra[move] = clips.Count; clips.Add(loaded);
                 }
             if (info.Side == Side.Humans && model.Skeleton is { } man)
                 foreach (var name in KillClips.Men)
                 {
-                    var path = Path.Combine(assets, "anim", $"{ViewOf(info.Name)}_{name}.wlanim"); if (!File.Exists(path)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); if (!File.Exists(path)) continue;
-                    try { var loaded = AnimClip.Load(path); man.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded); } catch (AssetException) { }
+                    var path = Path.Combine(assets, "anim", $"{ClipsOf(info.Name)}_{name}.wlanim"); if (!File.Exists(path)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); // v0.1.2 (humans W5): every man has every one
+                    if (!File.Exists(path)) throw new AssetException(path, $"the man's kill clip '{name}' is missing (tools/killbake, data/battle/kills.json)");
+                    var loaded = AnimClip.Load(path); man.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded);
                 }
             var parts = new List<(string, string[])>();
             if (root.TryGetProperty("parts"u8, out var list)) foreach (var p in list.EnumerateArray()) parts.Add((p.GetProperty("name"u8).GetString()!, [.. p.GetProperty("joints"u8).EnumerateArray().Select(j => j.GetString()!)]));
@@ -221,7 +235,8 @@ public sealed partial class CrowdKind
     }
 
     /// <summary>Kinds drawn with another kind's files when they have none of their own.</summary>
-    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker", ["battle_tank"] = "ox_hull", ["howitzer_tank"] = "howitzer_tank_hull" }; // Build 4: the Ox is the b4-tankmodel model (its turret and gun ride it: Pieces); v0.1.2 (vehiclelook): the howitzer tank is its own model the same way. The Plough has its own loader (CrowdPlough.cs)
+    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker", ["battle_tank"] = "ox_hull", ["howitzer_tank"] = "howitzer_tank_hull",
+        ["soldier_marksman"] = "soldier_rifle", ["soldier_shortgun"] = "soldier_rifle", ["soldier_launcher"] = "soldier_rifle" }; // v0.1.2 (humans W5): riflemen with another weapon // Build 4: the Ox is the b4-tankmodel model (its turret and gun ride it: Pieces); v0.1.2 (vehiclelook): the howitzer tank is its own model the same way. The Plough has its own loader (CrowdPlough.cs)
 
     /// <summary>A person without files of his own wears the rifleman. Nothing falls back to WinterLine's soldiers.</summary>
     private static CrowdSource Soldier(string assets) => FromFiles(new KindInfo("soldier_rifle", Side.Humans, false, 0.4f, 1.85f, ["standard"], []), assets, Path.Combine(assets, "models", "soldier_rifle.glb"));
@@ -453,7 +468,7 @@ public sealed class IdleTable
     /// <summary>Clips a soldier loads for no act, for his poses.</summary>
     public static readonly string[] ExtraClips = ["kneel_aim", "prone_aim", "slide", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", .. BetweenClips]; // Build 5 (gaps): "slide", feet first, for the driven man (CrowdPart plays it while the rules say he slides). v0.1.2 (B11): the rest, Mixamo moves
     /// <summary>v0.1.2 (B11): extras a man loads only from his own files (no shared WinterLine clip stands in for them).</summary>
-    public static readonly string[] OwnOnly = ["crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", .. BetweenClips];
+    public static readonly string[] OwnOnly = ["up_from_back", "up_from_stomach", "kneel_body", "hand_over", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", .. BetweenClips];
     /// <summary>Which of <see cref="BetweenClips"/> plays going from one pose to another, or -1.</summary>
     public static int Between(BodyPose from, BodyPose to) => (from, to) switch
     {
@@ -608,13 +623,15 @@ public static class IdleLooks
 /// Build 4 (items 11, 12; looks only), Build 5 (item 12, the folding tool): digging as the picture shows it, from assets/anim/work.json. Dig: the stroke's length, when the blade is
 /// driven and when the earth is thrown (s), how many puffs of earth at the throw and at the drive, their size (m), life (s) and how far from the camera they are made (m).
 /// Tool: the folding entrenching tool everybody digs with, out of his pack and in his hands while he digs: its haft (thick, long) and blade (wide, long, thick) in metres, and how
-/// far a digger's tool is drawn (m, so diggers read from afar). Kit: the Engineers' load strapped to the pack, every piece a plain stand-in box (<see cref="KitPiece"/>).
+/// far a digger's tool is drawn (m, so diggers read from afar). Kit: the Engineers' load strapped to the pack, every piece its own model (<see cref="KitPiece"/>).
 /// </summary>
 public sealed record WorkLooks(float Loop = 1.6f, float Drive = 0.30f, float Throw = 0.95f, int Puffs = 3, int DrivePuffs = 1, float PuffSize = 0.6f, float PuffLife = 1.2f, float PuffFar = 250,
     float HaftThick = 0.03f, float HaftLong = 0.45f, float BladeWide = 0.16f, float BladeLong = 0.20f, float BladeThick = 0.012f, float ToolFar = 160)
 {
-    /// <summary>The Engineers' kit (work.json "kit"), every piece on the joint it names, in the bind pose; the folding tool is the piece called "tool_haft" and "tool_blade".</summary>
+    /// <summary>The Engineers' kit (work.json "kit"), every piece on the joint it names, in the bind pose; the folded tool is the piece called "tool".</summary>
     public KitPiece[] Kit { get; init; } = KitPiece.Usual;
+    /// <summary>v0.1.2 (humans W5): the opened folding tool in a digger's hands (assets/models/&lt;ToolModel&gt;.glb, its grip at the origin, the haft along +Y).</summary>
+    public string ToolModel { get; init; } = "held_tool";
 
     /// <summary>The file, or these numbers when it is missing or broken (said once).</summary>
     public static WorkLooks Load(string path, Action<string>? say = null)
@@ -629,10 +646,10 @@ public sealed record WorkLooks(float Loop = 1.6f, float Drive = 0.30f, float Thr
             var dig = r.TryGetProperty("dig"u8, out var a) ? a : default; var t = r.TryGetProperty("tool"u8, out var b) ? b : default;
             var kit = w.Kit; if (r.TryGetProperty("kit"u8, out var k) && k.TryGetProperty("pieces"u8, out var pieces))
                 kit = [.. pieces.EnumerateArray().Select(p => new KitPiece(p.GetProperty("name"u8).GetString()!, p.TryGetProperty("joint"u8, out var j) ? j.GetString()! : "Spine2", V(p, "size", new Vector3(0.05f)), V(p, "at", default), V(p, "tilt", default),
-                    V(p, "colour", new Vector3(0.4f)), F(p, "rough", 0.8f), F(p, "metal", 0)))];
+                    p.GetProperty("model"u8).GetString()!))];
             return new WorkLooks(F(dig, "loop", w.Loop), F(dig, "drive", w.Drive), F(dig, "throw", w.Throw), (int)F(dig, "puffs", w.Puffs), (int)F(dig, "drivePuffs", w.DrivePuffs), F(dig, "puffSize", w.PuffSize),
                 F(dig, "puffLife", w.PuffLife), F(dig, "puffFar", w.PuffFar), A(t, "haft", 0, w.HaftThick), A(t, "haft", 1, w.HaftLong), A(t, "blade", 0, w.BladeWide), A(t, "blade", 1, w.BladeLong), A(t, "blade", 2, w.BladeThick),
-                F(t, "far", w.ToolFar)) { Kit = kit };
+                F(t, "far", w.ToolFar)) { Kit = kit, ToolModel = t.ValueKind == JsonValueKind.Object && t.TryGetProperty("model"u8, out var tm) ? tm.GetString()! : w.ToolModel };
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or IOException or KeyNotFoundException or IndexOutOfRangeException)
         {
@@ -642,19 +659,19 @@ public sealed record WorkLooks(float Loop = 1.6f, float Drive = 0.30f, float Thr
 }
 
 /// <summary>
-/// Build 5 (item 12; V 5h): one piece of the Engineers' kit, a plain stand-in box strapped to the pack (the owner: a readable load, compact, never above the shoulders; gear is
-/// never hidden). <paramref name="Size"/>: the box's full width (X, ahead), length (Y, up) and depth (Z, his right) in metres before it is tilted; <paramref name="At"/>: its middle in the
-/// bind pose (+X ahead, +Y up, -Z his left), carried by <paramref name="Joint"/>; <paramref name="Tilt"/>: degrees about X, Y and Z, in that order.
+/// Build 5 (item 12; V 5h), v0.1.2 (humans W5): one piece of the Engineers' kit strapped to the pack, its own model (the owner: a readable load, compact, never above the shoulders;
+/// gear is never hidden). <paramref name="Size"/>: the model's full width (X, ahead), length (Y, up) and depth (Z, his right) in metres before it is tilted; <paramref name="At"/>: its middle
+/// in the bind pose (+X ahead, +Y up, -Z his left), carried by <paramref name="Joint"/>; <paramref name="Tilt"/>: degrees about X, Y and Z, in that order; <paramref name="Model"/>: assets/models/&lt;Model&gt;.glb.
 /// </summary>
-public sealed record KitPiece(string Name, string Joint, Vector3 Size, Vector3 At, Vector3 Tilt, Vector3 Colour, float Rough, float Metal)
+public sealed record KitPiece(string Name, string Joint, Vector3 Size, Vector3 At, Vector3 Tilt, string Model)
 {
-    /// <summary>The turn of the box (its tilt).</summary>
+    /// <summary>The turn of the piece (its tilt).</summary>
     public Quaternion Turn
     {
         get { const float D = MathF.PI / 180; return Quaternion.CreateFromAxisAngle(Vector3.UnitX, Tilt.X * D) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, Tilt.Y * D) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Tilt.Z * D); }
     }
 
-    /// <summary>The highest point of the tilted box in the bind pose (m): what must stay below the head.</summary>
+    /// <summary>The highest point of the tilted piece in the bind pose (m): what must stay below the head.</summary>
     public float Top
     {
         get
@@ -668,13 +685,11 @@ public sealed record KitPiece(string Name, string Joint, Vector3 Size, Vector3 A
     /// <summary>The kit when work.json has none: as the file ships.</summary>
     public static readonly KitPiece[] Usual =
     [
-        new("tool_haft", "Spine2", new(0.03f, 0.45f, 0.03f), new(-0.27f, 1.13f, 0), new(-50, 0, 0), new(0.42f, 0.32f, 0.20f), 0.8f, 0),
-        new("tool_blade", "Spine2", new(0.012f, 0.20f, 0.16f), new(-0.28f, 0.95f, 0.2f), new(-50, 0, 0), new(0.05f, 0.05f, 0.055f), 0.45f, 0.7f),
-        new("pick_haft", "Spine2", new(0.03f, 0.50f, 0.03f), new(-0.24f, 1.08f, -0.19f), new(0, 0, 0), new(0.42f, 0.32f, 0.20f), 0.8f, 0),
-        new("pick_head", "Spine2", new(0.04f, 0.04f, 0.36f), new(-0.24f, 1.35f, -0.19f), new(0, 0, 0), new(0.05f, 0.05f, 0.055f), 0.45f, 0.7f),
-        new("cutters", "Hips", new(0.02f, 0.25f, 0.06f), new(0.0f, 0.90f, 0.21f), new(0, 0, 0), new(0.02f, 0.02f, 0.022f), 0.5f, 0.4f),
-        new("sandbags", "Spine2", new(0.12f, 0.12f, 0.32f), new(-0.22f, 0.93f, -0.04f), new(0, 0, 0), new(0.62f, 0.55f, 0.40f), 0.95f, 0),
-        new("sandbags", "Spine2", new(0.12f, 0.12f, 0.32f), new(-0.22f, 1.05f, -0.04f), new(0, 0, 0), new(0.58f, 0.51f, 0.37f), 0.95f, 0),
+        new("tool", "Spine2", new(0.036f, 0.515f, 0.16f), new(-0.27f, 1.06f, 0.08f), new(-50, 0, 0), "held_tool_folded"),
+        new("pick", "Spine2", new(0.048f, 0.505f, 0.37f), new(-0.24f, 1.08f, -0.19f), new(0, 0, 0), "kit_pick"),
+        new("cutters", "Hips", new(0.03f, 0.34f, 0.06f), new(0.0f, 0.90f, 0.21f), new(0, 0, 0), "kit_cutters"),
+        new("sandbags", "Spine2", new(0.126f, 0.126f, 0.32f), new(-0.22f, 0.93f, -0.04f), new(0, 0, 0), "kit_sandbags"),
+        new("sandbags", "Spine2", new(0.126f, 0.126f, 0.32f), new(-0.22f, 1.05f, -0.04f), new(0, 0, 0), "kit_sandbags"),
     ];
 }
 

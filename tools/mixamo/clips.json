@@ -416,6 +416,42 @@
    "mode": "R",
    "loop": true,
    "ground": "seat"
+  },
+  "up_from_back": {
+   "seq": 323,
+   "name": "Getting Up From Back (gets up after a heavy blow knocked him on his back or side; rifle slung while his hands push him up; v0.1.2 humans)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "frames": [
+    57,
+    192
+   ]
+  },
+  "up_from_stomach": {
+   "seq": 324,
+   "name": "Getting Up From Stomach (gets up after a heavy blow threw him on his face; rifle slung while his hands push him up; v0.1.2 humans)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "frames": [
+    44,
+    179
+   ]
+  },
+  "kneel_body": {
+   "seq": 618,
+   "name": "Kneeling Inspecting (kneels at a body to take what he can use; v0.1.2 sergeant)",
+   "mode": "chest",
+   "loop": true
+  },
+  "hand_over": {
+   "seq": 150,
+   "name": "Toss Grenade (hands or tosses a cartridge, grenade or med kit to a mate, rifle kept up; v0.1.2 sergeant: Mixamo has no hand-over)",
+   "mode": "L",
+   "loop": false
   }
  },
  "worker": {
@@ -616,6 +652,30 @@
    "frames": [
     60,
     215
+   ]
+  },
+  "up_from_back": {
+   "seq": 323,
+   "name": "Getting Up From Back (v0.1.2 humans; cut to the rise: the rules hold him knock.lie s lying, then knock.getUp s)",
+   "mode": "free",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "frames": [
+    57,
+    192
+   ]
+  },
+  "up_from_stomach": {
+   "seq": 324,
+   "name": "Getting Up From Stomach (v0.1.2 humans; cut to the rise: the rules hold him knock.lie s lying, then knock.getUp s)",
+   "mode": "free",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "frames": [
+    44,
+    179
    ]
   }
  }

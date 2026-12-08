@@ -135,6 +135,12 @@
    "joints": [
     "Head"
    ]
+  },
+  {
+   "name": "halves",
+   "joints": [
+    "Hips"
+   ]
   }
  ],
  "sockets": {
@@ -172,5 +178,19 @@
    0.6,
    0.55
   ]
- }
+ },
+ "extras": [
+  "kneel_aim",
+  "prone_aim",
+  "carry_idle",
+  "carry_idle_sack",
+  "thrown_back",
+  "thrown_forward",
+  "thrown_left",
+  "thrown_right",
+  "thrown_spin",
+  "thrown_skid",
+  "up_from_back",
+  "up_from_stomach"
+ ]
 }

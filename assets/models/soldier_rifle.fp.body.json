@@ -167,6 +167,12 @@
    "joints": [
     "Head"
    ]
+  },
+  {
+   "name": "halves",
+   "joints": [
+    "Hips"
+   ]
   }
  ],
  "sockets": {
@@ -175,7 +181,7 @@
   "head": "Head"
  },
  "muzzle": [
-  0,
+  0.0,
   0.66,
   0.018
  ],
@@ -206,5 +212,36 @@
    0.085
   ]
  },
- "_": "Build 5 (fp W1): soldier_rifle's arms and rifle as the eye sees them, cut by tools/blender/humans/build_fp.py. It plays soldier_rifle's clips and wears soldier_rifle's textures (CrowdKind.ViewOf); keep it the same as soldier_rifle.body.json."
+ "extras": [
+  "kneel_aim",
+  "prone_aim",
+  "slide",
+  "crouch_walk",
+  "crouch_idle",
+  "kneel_fire",
+  "kneel_reload",
+  "prone_fire",
+  "prone_reload",
+  "carry_idle",
+  "carry_idle_sack",
+  "crate_carry_idle",
+  "board_wait",
+  "ride_aim",
+  "ride_fire",
+  "stand_to_kneel",
+  "kneel_to_stand",
+  "kneel_to_prone",
+  "prone_to_kneel",
+  "thrown_back",
+  "thrown_forward",
+  "thrown_left",
+  "thrown_right",
+  "thrown_spin",
+  "thrown_skid",
+  "up_from_back",
+  "up_from_stomach",
+  "kneel_body",
+  "hand_over"
+ ],
+ "_": "soldier_rifle's arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from soldier_rifle. It plays soldier_rifle's clips and wears its textures (CrowdKind.ViewOf); keep it the same as soldier_rifle.body.json."
 }

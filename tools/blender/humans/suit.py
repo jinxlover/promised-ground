@@ -240,7 +240,7 @@ def quilt_frame(obj):
 
 
 # The guns, in the Rifle joint's frame: bore +Y, top +Z, right +X; right grip near the origin, left hand at y 0.22, butt at y -0.37.
-SLEEVE = {"soldier_rifle": (.205, .54, .027, .018), "soldier_gunner": (.245, .68, .036, .018), "soldier_flame": (.62, .80, .026, .012), "soldier_sergeant": (.205, .36, .024, .018)}  # from, to, radius, height
+SLEEVE = {"soldier_rifle": (.205, .54, .027, .018), "soldier_gunner": (.245, .68, .036, .018), "soldier_flame": (.62, .80, .026, .012), "soldier_sergeant": (.205, .36, .024, .018), "soldier_officer": (.205, .36, .024, .018)}  # from, to, radius, height
 
 
 def sleeve(model):
@@ -312,7 +312,8 @@ def short_wood(g):
 
 BELT = [(.045, .08, .03), (.085, .08, .035), (.115, .078, .00), (.125, .07, -.10), (.125, .04, -.22), (.12, -.02, -.31), (.11, -.10, -.33), (.10, -.17, -.28), (.09, -.21, -.20)]
 GUNS = {"rifle": (("gun", "gun", rifle), ("stock", "wood", rifle_wood), ("bayonet", "steel", bayonet)), "gunner": (("gun", "gun", heavy), ("stock", "wood", heavy_wood), ("gunbelt", "brass", belt_loop(BELT, 26))),
-        "flame": (("gun", "gun", flamer), ("stock", "wood", flamer_wood)), "sergeant": (("gun", "gun", short_gun), ("stock", "wood", short_wood))}
+        "flame": (("gun", "gun", flamer), ("stock", "wood", flamer_wood)), "sergeant": (("gun", "gun", short_gun), ("stock", "wood", short_wood)),
+        "officer": (("gun", "gun", short_gun), ("stock", "wood", short_wood))}  # v0.1.2 humans: the officer's laser pistol is bound over it (tools/blender/humans/bind_weapons.py)
 
 
 def build(model, shell_parts, head, src, root, gunmat):
@@ -401,6 +402,11 @@ def build(model, shell_parts, head, src, root, gunmat):
                 b = common.MeshBuilder(); bent(b, [[m @ V((x * h, y, z)) for x in (-1, -.5, .5, 1)] for y, z, h in ((lie(z0, .08, .08, .004), z0, .086), (lie(z1, .08, .08, .004), z1 - .02, .084), (lie(z1, .08, .08, .001), z1, .064))], .014, .004, f"extra{q}", side=side, back=True); near(f"extra{q}", "plate", b, on("LeftArm"))
             d = (j[2] - j[1]).normalized(); q = V((-.45, side, .25)); q = (q - d * q.dot(d)).normalized(); m2 = Matrix((d.cross(q), q, -d)).transposed().to_4x4(); m2.translation = j[1].lerp(j[2], .60) + q * .052
             b = common.MeshBuilder(); bent(b, [[m2 @ V((x, y, z)) for x, y in ((-.056, -.030), (-.028, 0), (.028, 0), (.056, -.030))] for z in (-.085, .085)], .013, .004, "bracer", side=-1); near("bracer", "plate", b, on("LeftForeArm"))
+        if job == "officer" and side > 0:  # v0.1.2 humans (B4 stand-in 4): his rank, four metal bars on the front edge of the orange shoulder (ARMS_AND_ARMOUR: fingers read them in the dark)
+            b = common.MeshBuilder()
+            for q in range(4):
+                z0 = -.020 + q * .026; bent(b, [[m @ V((x * .118, wide + .026, z)) for x in (.50, .70, .88)] for z in (z0, z0 + .012)], .007, .002, None, side=side, back=True)
+            near("bars", "steel", b, on("LeftArm"))
         # Square knees, tall flat shins, straps behind.
         if not worker:  # no plates on his legs: a lighter man
             ky = .146 * side; kx = (ray_x(legs, ky, .475) or .05) + .004; b = common.MeshBuilder(); bent(b, [[V((kx - d, ky + y, z)) for y, d in ((-.066, .045), (-.038, 0), (.038, 0), (.066, .045))] for z in (.408, .432, .520, .546)], .020, .005, "knee" + name, every=.2)
@@ -461,6 +467,17 @@ def build(model, shell_parts, head, src, root, gunmat):
                 t = .9 * min(1, max(0, (.97 - v.co.z) / .45)); s = min(1, max(0, v.co.y / .24 + .5)); out.append(src.sample(v.co, True) if v.co.z > .97 else {"Hips": 1 - t, "LeftUpLeg": t * s, "RightUpLeg": t * (1 - s)})
             S.set_weights(o, out)
         b = common.MeshBuilder(); bent(b, grid, .006, .002, side=-1); near("apron", "hide", b, apron)
+    if job == "officer":  # v0.1.2 humans (B4 stand-in 4): his own marks. A raised comb along the helmet's crown (the army's accent), binoculars on a strap at the chest, a map case on the left hip,
+        # the pistol's holster on the right. No peaked cap, nothing borrowed.
+        top = max(v.co.z for v in P["helmet"].data.vertices); hx = [v.co.x for v in P["helmet"].data.vertices if v.co.z > top - .012]; cx0, cx1 = min(hx), max(hx)
+        add("comb", "accent", lump(coll, model + ".comb", lambda g: g.box((cx0 - .006, -.012, top - .006), (cx1 + .006, .012, top + .026), S.SET), src, bone="Head"))
+        bz = 1.285; bxf = max(top_x(y, bz, .006) for y in (-.05, 0, .05)) + .045  # in front of the chest slabs
+        add("binos", "gun", lump(coll, model + ".binos", lambda g: ([g.cyl((bxf - .020, y, bz - .045), (bxf + .010, y, bz + .060), .025, S.SET, n=10, r1=.021) for y in (-.034, .034)], g.box((bxf - .018, -.012, bz + .004), (bxf + .004, .012, bz + .040), S.SET),
+                                                                   [g.cyl((bxf - .022, y, bz - .049), (bxf - .019, y, bz - .044), .023, S.SET, n=10) for y in (-.034, .034)]), src, anchor=(.1, 0, 1.30)))
+        add("binostrap", "web", lump(coll, model + ".binostrap", lambda g: [g.pipe([(bxf - .004, .056 * s, bz + .050), (bxf - .02, .080 * s, 1.36), (.11, .094 * s, 1.43), (.035, .102 * s, 1.50), (-.05, .090 * s, 1.49)], .0055, S.SET, n=4) for s in (1, -1)], src, anchor=(.1, 0, 1.30)))
+        hipL, hipR = (-.02, .175, z_b - .10), (.0, -.175, z_b - .07)
+        add("mapcase", "pouch", lump(coll, model + ".mapcase", lambda g: (g.box((-.11, .225, z_b - .27), (.12, .262, z_b - .045), S.SET), g.box((-.115, .222, z_b - .10), (.125, .266, z_b - .045), S.SET)), src, anchor=hipL))
+        add("holster", "pouch", lump(coll, model + ".holster", lambda g: (g.box((.01, -.262, z_b - .25), (.085, -.222, z_b - .035), S.SET), g.box((.005, -.266, z_b - .085), (.09, -.218, z_b - .035), S.SET)), src, anchor=hipR))
     if job == "sergeant":  # the number board on its staff, the cleaver at his hip
         sx, sy = bx0 - .03, .17; add("staff", "gun", lump(coll, model + ".staff", lambda g: (g.cyl((sx, sy, 1.14), (sx, sy, 2.02), .011, S.SET, n=6), g.box((sx - .02, sy - .03, 1.20), (bx0 + .004, sy + .03, 1.24), S.SET), g.box((sx - .02, sy - .03, 1.38), (bx0 + .004, sy + .03, 1.42), S.SET)), src, anchor=hi_)); b = common.MeshBuilder()
         for n in (-1, 1):

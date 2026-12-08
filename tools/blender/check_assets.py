@@ -68,6 +68,7 @@ _SMALL, _BUS, _GIANT = (6000, 1500, 250), (12000, 3000, 400), (40000, 8000, 1000
 BODY_BUDGET = {"bug_hurrier": _SMALL, "bug_porter": _SMALL, "bug_biter": _SMALL, "bug_shoveller": _BUS, "bug_beadle": _BUS, "bug_censer": _BUS, "bug_bier": _GIANT,
                "bug_mason": _SMALL, "bug_taper": _BUS, "bug_guard": _BUS}  # v0.1.2 bugart: the Builder bug, the Flame bug, the Hive guard
 BODY_LODS = ("LOD0", "LOD1", "LOD2")
+CROWD_MEN = {"soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer", "worker"}  # v0.1.2 humans: drawn by the crowd, three levels
 
 
 def body_of(name):
@@ -75,8 +76,12 @@ def body_of(name):
     files (soldier_rifle.fp, soldier_rifle.legs) wear his textures too, as the game finds them (CrowdKind.ViewOf)."""
     for end in (".gore", ".fp", ".legs"):
         if name.endswith(end):
-            return name[:-len(end)]
-    return name
+            name = name[:-len(end)]; break
+    return SAME_BODY.get(name, name)
+
+
+# v0.1.2 humans: kinds of soldier drawn in the rifleman's body (CrowdKind.SameBody), with their own first-person files
+SAME_BODY = {"soldier_marksman": "soldier_rifle", "soldier_shortgun": "soldier_rifle", "soldier_launcher": "soldier_rifle"}
 
 
 def check_body(name, js, binary, folder=None):
@@ -220,9 +225,12 @@ def power_of_two(n):
 
 def check_own_set(name, set_name, textures=TEXTURES):
     """Problems with one own set's maps, and the map size ((0, 0) if unknown)."""
-    if not OWN_SET.match(set_name):
+    owner = body_of(name)
+    if "@" in set_name:  # v0.1.2 humans: own.<set>@<model> wears another model's set (MeshPass.OwnSetFolder)
+        set_name, owner = set_name.split("@", 1)
+    if not OWN_SET.match(set_name) or not OWN_SET.match(owner):
         return [f"own set name {set_name!r} must be lower case letters, digits and _"], (0, 0)
-    folder = os.path.join(textures, "models", body_of(name), set_name)
+    folder = os.path.join(textures, "models", owner, set_name)
     problems, sizes = [], []
     for kind in OWN_MAPS:
         path = os.path.join(folder, kind + ".png")
@@ -334,7 +342,7 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
         for c in node.get("children", []):
             parent[c] = i
 
-    lod_ok = BODY_LODS if body_of(name) in BODY_BUDGET else ("LOD0", "LOD1")
+    lod_ok = BODY_LODS if body_of(name) in BODY_BUDGET or body_of(name) in CROWD_MEN or name.startswith("held_laser_") else ("LOD0", "LOD1")  # v0.1.2 humans: the crowd draws men and their lasers at three levels
 
     def lod_of(i):
         """The LOD node a node belongs to (itself or an ancestor), or None."""
@@ -430,7 +438,8 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
             if oset is None and library_name(mname) not in lib:
                 problems.append(f"{where} material {mname!r} is not in the library {lib} nor own.<set>")
             if oset is not None and uvs is not None and oset not in own_bad_uv:
-                if any(not (-1e-4 <= c <= 1 + 1e-4) for i in used if i < len(uvs) for c in uvs[i]):
+                # v0.1.2 humans: u below -0.5 marks raw flesh (a man's stump caps and torn pieces: tools/blender/humans/build_gore.py), drawn without the texture
+                if any(not (-1e-4 <= c <= 1 + 1e-4) for i in used if i < len(uvs) and uvs[i][0] >= -0.5 for c in uvs[i]):
                     own_bad_uv.add(oset)
                     problems.append(f"{where} material {mname}: UVs outside 0..1 (own sets need a unique unwrap)")
         tris[lod] = tris.get(lod, 0) + count
@@ -511,6 +520,8 @@ def _own_areas(js, binary):
             acc = areas.setdefault((oset, state), [0.0, 0.0])
             for t in range(0, len(idx) - 2, 3):
                 a, b, c = idx[t], idx[t + 1], idx[t + 2]
+                if uvs[a][0] < -0.5 or uvs[b][0] < -0.5 or uvs[c][0] < -0.5:
+                    continue  # raw flesh (build_gore.py): no texels
                 acc[0] += abs((uvs[b][0] - uvs[a][0]) * (uvs[c][1] - uvs[a][1])
                               - (uvs[c][0] - uvs[a][0]) * (uvs[b][1] - uvs[a][1])) / 2
                 e1 = [pos[b][k] - pos[a][k] for k in range(3)]

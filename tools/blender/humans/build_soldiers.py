@@ -22,7 +22,8 @@ G2B = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # game 
 # LOD1: what is kept, and about how many triangles of it.
 MIDDLE = {"jacket": 300, "trousers": 110, "boots": 110, "hands": 110, "face": 90, "coat": 190, "helmet": 100, "browband": 14, "chestL": 34, "chestR": 34, "band1": 36, "band2": 28, "back": 48, "collar": 28, "shoulderL": 40, "shoulderR": 40, "stripL": 14, "stripR": 14,
           "kneeLeft": 24, "kneeRight": 24, "shinLeft": 26, "shinRight": 26, "belly": 28, "pouches": 44, "bag": 12, "roll": 30, "drum": 50, "flask": 44, "apron": 46, "visor": 24, "board": 12, "staff": 8, "cleaver": 10, "gun": 120, "stock": 56, "sleeve": 22, "bayonet": 10, "gunbelt": 60, "extra0": 12, "extra1": 12, "bracer": 14, "belt": 24, "strap1": 12, "strap-1": 12,
-          "smock": 300, "cap": 140, "tool": 30, "toolstraps": 12}  # Build 4: the worker
+          "smock": 300, "cap": 140, "tool": 30, "toolstraps": 12,
+          "bars": 24, "comb": 12, "binos": 40, "binostrap": 16, "mapcase": 12, "holster": 12}  # v0.1.2 humans: the officer  # Build 4: the worker
 
 
 def join(objs, name, root):
@@ -85,7 +86,7 @@ def far_body(P, root):
     hull("far.coatL", [v for v in verts("coat") if v.y > -.01], 14, like("coat"), "coat"); hull("far.coatR", [v for v in verts("coat") if v.y < .01], 14, like("coat"), "coat")
     for k in ("shoulderL", "shoulderR"):
         hull("far." + k, verts(k), 10, like(k), k)
-    job = [k for k in ("drum", "flask", "roll", "tool") if k in P][0]; hull("far.job", verts(job), 14, like(job), job)
+    job = [k for k in ("drum", "flask", "roll", "tool", "mapcase") if k in P][0]; hull("far.job", verts(job), 14, like(job), job)
     if "gun" in P:  # the worker has none
         hull("far.gun", verts("gun", "sleeve"), 14, one("Rifle"), "gun"); hull("far.stock", verts("stock"), 6, one("Rifle"), "stock")
     for k, n in (("board", 8), ("apron", 10)):
@@ -198,6 +199,8 @@ def main():
         export(lods, arm, model); finals[model] = lods
         for i, o in enumerate(lods):
             o.name = f"{model}.{i}"
+    if "--no-review" in args:
+        sys.stdout.flush(); os._exit(0)
     arm.hide_render = shell.hide_render = True; suit_paint.review(arm, finals, out, ["rest", "dig@0.0", "dig@0.2", "dig@0.6", "run@0.3", "idle@0.2", "cover@0.5", "die@1.0"] if "worker" in finals else ["rest", "aim@0.3", "run@0.3", "idle@0.2", "cover@0.5", "die@1.0"]); sys.stdout.flush(); os._exit(0)
 
 
