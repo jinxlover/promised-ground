@@ -51,6 +51,10 @@ internal sealed class Structure
     [Save.Starts(-1)] public int SecuredBy = -1;
     /// <summary>economy W1: a works stood down because it holds enough of what it makes (war.json works.enough).</summary>
     public bool Enough;
+    /// <summary>ui-build W4 (B13 gap 45): at the ship, the makes that repeat: each made one goes to the back of the queue again, and waits there while goods are short.</summary>
+    public readonly List<int> Repeats = new(8);
+    /// <summary>ui-build W4 (B13 gap 47): an outline built over one of ours in place (Improve): that building's Number, taken down when this one is finished; -1 none.</summary>
+    [Save.Starts(-1)] public int Improves = -1;
     public bool Stands => Built >= 1 && !Ruin;
 }
 
@@ -204,7 +208,7 @@ public sealed partial class BattleSim
     /// <summary>The last stone is laid: it stands in the way, works, and can be hurt.</summary>
     private void Finish(Structure s)
     {
-        DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Side != Side.Bugs) _field.Land!.Wear(s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, fades: true); /* v0.1.1 (A1 W6): no grey wear round bug works */ if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
+        if (s.Improves >= 0) Improved(s); /* v0.1.2 (ui-build W4): built over an old one (Improve): it comes down first (BattleSim.War.BuildUi.cs) */ DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Side != Side.Bugs) _field.Land!.Wear(s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, fades: true); /* v0.1.1 (A1 W6): no grey wear round bug works */ if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
     }
 
     /// <summary>It falls: the ground is open again, what was in it is lost, a ruin stays.</summary>

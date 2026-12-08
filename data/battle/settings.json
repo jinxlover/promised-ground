@@ -1996,7 +1996,11 @@
     {"tab": "Soldiers", "group": "{Many}", "at": "items.items.list", "track": "sergeant", "numbers": {
       "*.most": {"name": "{Many}: most in one slot", "means": "", "range": [1, 50], "step": 1} } },
     {"tab": "Planet", "group": "How ore fields look", "at": "planet.planet.oreLook", "track": "ui-build", "numbers": {
-      "ringPlacing.width": {"name": "Ring round a field with an Ore Mine in hand (m)", "means": "The picture only.", "range": [0, 5], "more": true} } }
+      "ringPlacing.width": {"name": "Ring round a field with an Ore Mine in hand (m)", "means": "The picture only.", "range": [0, 5], "more": true} } },
+    {"tab": "War", "group": "Copy, undo and queues", "at": "war.builders", "track": "ui-build", "numbers": {
+      "copyMost": {"name": "Pieces in one copy", "means": "", "step": 1, "range": [1, 256]},
+      "undoMost": {"name": "Undo: last orders kept", "means": "", "step": 1, "range": [1, 200]},
+      "queueMany": {"name": "Shift+click on a make tile queues", "means": "", "step": 1, "range": [1, 40]} } }
   ],
   "internal": [
     "weapons.*.calibre", "bodies.kinds.*.radius", "bodies.kinds.*.height", "bodies.kinds.*.mass", "bodies.kinds.*.sight",

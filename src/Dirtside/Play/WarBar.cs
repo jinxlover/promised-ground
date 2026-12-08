@@ -16,6 +16,12 @@ namespace Dirtside.Play;
 /// next starts from its end. Ends snap onto our lines of the same kind (war.json drawing), Shift turns the piece in steps from the one before, Ctrl snaps nothing;
 /// right click or Esc ends the chain, and again puts the tool away. It only asks the rules and gives orders.
 /// v0.1.2 (C0): belts, inserters, yards, poles and power are gone, and with them the power view and the yards' grid.
+/// v0.1.2 (ui-build W4; B5, board q20/q21/q50, B13 gaps 44, 47, 48; the owner's newest building aim): press and hold the LEFT button where the building goes, drag to turn its front
+/// freely, it is placed when the button comes up (a quick click places it facing as last turned; lines still drag as lines; Shift keeps one in hand; a right click puts it back).
+/// The card of what is in hand follows the pointer. Ctrl+C and a drag copies our buildings, Ctrl+V takes the copy again (<see cref="CopyTool"/>), Ctrl+Z takes back the last placing
+/// or Deconstruct box (<see cref="UndoRing"/>), R over one of our outlines not yet begun turns it, Same building (Backspace) over one of ours takes that kind in hand, an Ore Mine in
+/// hand lights every found field's edge. Letters go by position; past twelve, Tab flips to the next page of twelve, so every building has a key. The better kind of a building
+/// (war.json "improves") put over one of ours is built there in its place (Improve). Saved layouts: the copy in hand kept under a name (<see cref="LayoutStore"/>).
 /// </summary>
 public sealed class WarBar : IPlayPart
 {
@@ -35,12 +41,19 @@ public sealed class WarBar : IPlayPart
     private bool _takeUp; private readonly DeconstructTool _decon = new();
     // Build 5 (item 9, b5-ghosts): the influence edge, ours ordered and waiting, the builders' reach.
     // v0.1.1 (A3.5, the owner): no rows of copies. Holding right and dragging aims the front (_rightAt: where right went down on the window; _aimAt: where the ghost stays while it turns).
-    private Vector2? _rightAt, _aimAt; private bool _aiming; private readonly InfluenceLine _edge = new(); private Func<float, float, float>? _depthOf; private float _drawnAt;
+    private Vector2? _aimAt; private bool _aiming; private readonly InfluenceLine _edge = new(); private Func<float, float, float>? _depthOf; private float _drawnAt;
     // v0.1.1 (A3 notes 15 and 29): the ghost's words, at most three short lines (name and price; the ore under a mine; what it would wait for). The goods held, as last asked.
     private string _say1 = "", _say2 = "", _say3 = "", _sayAll = ""; private Cost? _sayCost; private float _saySeconds; // v0.1.1 (cards, A4): the first line's price drawn as icons; _sayAll: the same in words, for a window with no icons
     private readonly StockNow[] _stocks = new StockNow[32]; private int _stocksN; private long _stocksAt = -100;
     private readonly CostCard.Stock _have = new(); // v0.1.1 (cards): what is in store, for the red numbers on the tiles and the card
     private readonly BuildingNow[] _mine = new BuildingNow[IWar.MostBuildings + 64]; private int _mineN; private long _mineAt = -100; private static readonly Vector4 Waits = new(0.95f, 0.70f, 0.20f, 1); private Vector2 _mouse; private bool _overPanel;
+    // v0.1.2 (ui-build W4): copy and paste, undo, the page of letters, the left press that aims (_leftAt: where it went down on the window), a better kind put over one of ours (_over: its Number).
+    private readonly CopyTool _copy = new(); private readonly UndoRing _undo = new(); private int _page; private Vector2? _leftAt; private int _over = -1; private string _layoutName = "";
+    private readonly UndoRing.Spot[] _one = new UndoRing.Spot[1];
+    /// <summary>For the tests: the copy tool and the undo steps.</summary>
+    public CopyTool Copier => _copy; public UndoRing Undos => _undo;
+    /// <summary>The page of letters shown now (0: the first twelve).</summary>
+    public int Page => _page;
     public string Name => "Building";
     /// <summary>Before the commands (60): while the bar is open its letters are its own.</summary>
     public int Order => 50;
@@ -77,6 +90,9 @@ public sealed class WarBar : IPlayPart
     public void Update(PlayContext c, PlayInput input)
     {
         _now += input.Dt; _mouse = input.Mouse; _overPanel = input.OverPanel; if (c.Planning < 0 || c.MapOpen || c.Direct != DirectView.None) Places.GhostHand.Clear(); if (_war is null || c.War is null) return; if (_kinds.Count == 0 || _war.Tick - _asked >= (_open ? 10 : 40) || _war.Tick < _asked) Look();
+        if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } data }) _undo.Most = data.Builders.UndoMost;
+        if (input.Ctrl && !input.Alt && c.Direct == DirectView.None) Keys(c, input); // v0.1.2 (ui-build W4): Ctrl+C copy, Ctrl+V paste again, Ctrl+Z undo
+        if (_copy.Active) { if (c.Planning >= 0) Drop(c); _takeUp = false; if (!_copy.Update(c, input, _every, Team(c), Drawing(c).Grid, _undo, Say)) _copy.End(); c.BarOpen = false; return; }
         var bar = c.Map["build"]; var lineHand = c.Planning >= 0 && Planned(c)?.Does.IsLine() == true; if (input.Alt || input.Ctrl && !lineHand) { c.BarOpen = _open && c.Planning < 0; return; } // Ctrl while drawing a line: no snapping
         // The bar closes by itself when the selection changes.
         var count = c.Chosen.Count; if (_open && c.Planning < 0 && (c.ChosenBuilding != _chosenWas || count != _countWas) && (count > 0 || c.ChosenBuilding >= 0)) _open = false; _chosenWas = c.ChosenBuilding; _countWas = count;
@@ -86,15 +102,55 @@ public sealed class WarBar : IPlayPart
         if (!input.Ctrl && input.Take(bar)) { if (c.Planning >= 0) Drop(c); else if (_for == "squad") Trench(c); else if (_open) _open = false; else OpenMenu(c); } // v0.1.1 (A3 note 12): B with nothing in hand opens the menu; the Build button is the panel's own
         if (!input.Ctrl && c.Planning < 0 && c.Direct == DirectView.None && !(_open && Letters.Contains(c.Map["deconstruct"])) && input.Take(c.Map["deconstruct"])) // Build 5: the take-up tool's key opens Deconstruct (the place-rules track makes it smart)
             Deconstruct(c);
+        if (c.Planning < 0 && !_takeUp && c.Direct == DirectView.None && input.Pressed.Contains(c.Map["pipette"])) Pipette(c, input); // v0.1.2 (ui-build W4): Same building
+        if (c.Planning < 0 && !_open && !_takeUp && c.Direct == DirectView.None && c.Chosen.Count == 0 && c.ChosenMan < 0 && input.Pressed.Contains("R")) TurnOutline(c, input); // R over an outline not yet begun
         if (c.Planning >= 0) Place(c, input);
         else if (_takeUp) TakeUp(c, input);
         else if (_open)
         {
             if (input.Take("Escape")) _open = false;
-            for (var i = 0; i < Letters.Length; i++) if (input.Take(Letters[i]) && i < _shown.Count) Pick(c, _shown[i]); // the bar's letters are its own while it is open, used or not
+            var pages = Pages; if (_page >= pages) _page = 0; if (pages > 1 && input.Take("Tab")) _page = (_page + 1) % pages; // v0.1.2 (ui-build W4, board q50): past twelve, Tab flips the page
+            for (var i = 0; i < Letters.Length; i++) if (input.Take(Letters[i]) && _page * Letters.Length + i < _shown.Count) Pick(c, _shown[_page * Letters.Length + i]); // the bar's letters are its own while it is open, used or not
             if (input.RightPressed && !input.OverPanel) { _open = false; input.RightPressed = false; }
         }
         c.BarOpen = _open && c.Planning < 0;
+    }
+
+    /// <summary>How many pages of twelve letters the menu has (v0.1.2, board q50: letters by position, a second page past twelve).</summary>
+    public int Pages => Math.Max(1, (_shown.Count + Letters.Length - 1) / Letters.Length);
+    /// <summary>The letter of the i-th building of the menu on its own page ("" off the page shown now).</summary>
+    public string LetterOf(int i) => i / Letters.Length == _page ? Letters[i % Letters.Length] : "";
+
+    /// <summary>v0.1.2 (ui-build W4): Ctrl+C (the copy box), Ctrl+V (the last copy again), Ctrl+Z (undo).</summary>
+    private void Keys(PlayContext c, PlayInput input)
+    {
+        if (input.Take("C")) { if (c.Planning >= 0) Drop(c); _takeUp = false; _copy.StartBox(); Say("Copy: drag over our buildings"); }
+        if (input.Take("V")) { if (c.Planning >= 0) Drop(c); _takeUp = false; if (!_copy.TakeLast()) Say("Nothing copied"); }
+        if (input.Take("Z")) Undo(c);
+    }
+    /// <summary>Ctrl+Z or the Undo button: the last placing (or Deconstruct box) taken back, only what has not begun.</summary>
+    private void Undo(PlayContext c) { if (_war is null) return; var n = _undo.Undo(_war, c.Battle); Say(n < 0 ? "Nothing to undo" : "Undone"); if (n >= 0) c.Deeds.Did("undo"); }
+
+    /// <summary>The building of ours under the mouse (standing or ordered, never the ship), from the copy asked every half second; -1: none.</summary>
+    private int Hovered(PlayContext c, PlayInput input)
+    {
+        if (_war is null || input.OverPanel || c.Ground(input.Mouse) is not { } m) return -1; if (_war.Tick - _mineAt >= 10 || _war.Tick < _mineAt) { _mineAt = _war.Tick; _mineN = _war.CopyBuildings(_mine); }
+        for (var i = 0; i < _mineN; i++) { ref var b = ref _mine[i]; if (b.Side != Side.Humans || b.Ruin || (uint)b.Kind >= (uint)_every.Count || _every[b.Kind].Does == Purpose.Headquarters) continue; if (Over(b, _every[b.Kind], m)) return i; }
+        return -1;
+    }
+
+    /// <summary>v0.1.2 (ui-build W4, Same building): over one of ours, its kind in hand, facing as it does. Only kinds this builder may build now.</summary>
+    private void Pipette(PlayContext c, PlayInput input)
+    {
+        var i = Hovered(c, input); if (i < 0) return; input.Take(c.Map["pipette"]); ref var b = ref _mine[i]; if (_kinds.Count == 0) Look();
+        foreach (var k in _kinds) if (k.Number == b.Kind) { if (!k.By(_for)) { Say("Not built by these"); return; } Pick(c, k); if (c.Planning == k.Number) { _yaw = b.Yaw; c.Deeds.Did("same building"); } return; }
+    }
+
+    /// <summary>v0.1.2 (ui-build W4): R (Shift+R back) over one of our outlines not yet begun turns it a quarter (the rules check it still fits); begun ones say so.</summary>
+    private void TurnOutline(PlayContext c, PlayInput input)
+    {
+        var i = Hovered(c, input); if (i < 0) return; ref var b = ref _mine[i]; if (b.Built >= 1 || b.Long > 0) return; input.Take("R");
+        if (b.Built > 0) { Say("Already begun"); return; } c.Battle.Give(new Order(OrderKind.Turn, b.Number, What: input.Shift ? -1 : 1)); _mineAt = -100; c.Deeds.Did("turn outline");
     }
 
     /// <summary>The take-up tool (U, or the panel's Deconstruct), on or off.</summary>
@@ -106,8 +162,8 @@ public sealed class WarBar : IPlayPart
     {
         if (k.Locked != "") { Say($"Needs {k.Locked}"); return; } _takeUp = false; c.Planning = k.Number; EndLine(); EndAim(); c.Deeds.Did("pick " + k.Name);
     }
-    private void Drop(PlayContext c) { c.Planning = -1; EndLine(); EndAim(); Places.GhostHand.Clear(); }
-    private void EndAim() { _rightAt = null; _aimAt = null; _aiming = false; }
+    private void Drop(PlayContext c) { c.Planning = -1; EndLine(); EndAim(); Places.GhostHand.Clear(); _over = -1; }
+    private void EndAim() { _leftAt = null; _aimAt = null; _aiming = false; }
     private void EndLine() { _from = null; _before = null; _fromJoint = false; _endSnap = SnapTo.None; _pieces = 0; }
     /// <summary>v0.1.2 (entrench W2, the Engineers bug): pieces of the line being drawn already given; the next ones wait their turn after them (Order.Then).</summary>
     private int _pieces;
@@ -118,39 +174,47 @@ public sealed class WarBar : IPlayPart
         if (Planned(c) is not { } k) { Drop(c); return; }
         var line = k.Does.IsLine();
         if (input.Take("Escape")) { EndAim(); if (line && _from is not null) EndLine(); else Drop(c); return; }
-        if (line && input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (_from is not null) EndLine(); else Drop(c); return; } // a line: first the chain ends, then the tool goes
-        if (!line && Turn(c, input)) return; // v0.1.1 (A3.5): hold right and drag aims the front; a quick right click puts it back
+        if (input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (line && _from is not null) EndLine(); else Drop(c); return; } // a line: first the chain ends, then the tool goes; a building: put back
+        if (input.RightReleased) input.RightReleased = false; if (input.RightDown) input.RightDown = false;
         if (!input.Ctrl && input.Take("R")) { var way = input.Shift ? -1 : 1; _yaw += way * TurnStep; } // Build 5: R a quarter on, Shift+R a quarter back
-        _at = input.OverPanel ? null : c.Ground(input.Mouse); _straight = line && input.Shift; if (line) Aim(c, k, input); else if (_at is { } free) _at = LineDraw.OnGrid(free, Drawing(c).Grid); // Build 5: free buildings on the world grid
-        if (_aimAt is { } held) _at = held; // turning: the ghost stays where right went down
-        if (input.LeftPressed && !input.OverPanel && _at is { } here && !_aiming)
+        _at = input.OverPanel ? null : c.Ground(input.Mouse); _straight = line && input.Shift; if (line) Aim(c, k, input); else if (_at is { } free) { _at = LineDraw.OnGrid(free, Drawing(c).Grid); if (_aimAt is null) Over(c, k); } // Build 5: free buildings on the world grid; v0.1.2: over the kind it improves, on it
+        if (_aimAt is { } held) _at = held; // aiming: the ghost stays where the left button went down
+        if (line)
         {
-            input.LeftPressed = false; if (line) { if (_from is null) { _from = here; _fromJoint = _endSnap != SnapTo.None; return; } PutLine(c, k, _from.Value, here); return; }
-            Put(c, k, Plan(k, here, here + Ahead(_yaw) * 10), input.Shift); // v0.1.1 (A3.5, the owner): one click, one building; Shift+click keeps it in hand for another. A drag lays no copies
+            if (input.LeftPressed && !input.OverPanel && _at is { } here) { input.LeftPressed = false; if (_from is null) { _from = here; _fromJoint = _endSnap != SnapTo.None; return; } PutLine(c, k, _from.Value, here); return; }
         }
+        else if (AimBuilding(c, k, input)) return; // v0.1.2 (ui-build W4, the owner's newest aim): press, drag to turn, let go to place
         if (input.LeftReleased) input.LeftReleased = false; if (input.LeftDown) input.LeftDown = false;
     }
 
-    /// <summary>v0.1.1 (A3.5, item 12, the owner): the right button with a building (not a line) in hand. Held and dragged past DragPixels, the ghost stays where it went down and turns
-    /// its front (the door arrow) towards the mouse: any angle. Let go: it stays turned and follows the mouse again. A quick right click
-    /// (no drag) puts it back, as before. True: the building was put back.</summary>
-    private bool Turn(PlayContext c, PlayInput input)
+    /// <summary>v0.1.2 (ui-build W4; the owner, 6 Dec: "press and hold the left button where it goes, drag the mouse around to turn its front freely, and it is placed when you let go").
+    /// With a building (not a line) in hand: the left button down holds the ghost where it went down; dragged past DragPixels, its front (the door arrow) turns towards the mouse, any
+    /// angle; the button up places it there facing that way (a quick click: facing as last turned). Shift held as it comes up keeps another in hand. A refused spot keeps it in hand,
+    /// turned. True: this frame's left button was the aim's.</summary>
+    private bool AimBuilding(PlayContext c, in BuildingInfo k, PlayInput input)
     {
-        if (input.RightPressed && !input.OverPanel) { input.RightPressed = false; _rightAt = input.Mouse; _aiming = false; _aimAt = _at ?? c.Ground(input.Mouse); } // the ghost stays where it was (or under the mouse, just off a panel)
-        if (_rightAt is not { } down) return false;
-        if (!_aiming && Vector2.Distance(down, input.Mouse) > DragPixels && _aimAt is not null) _aiming = true;
-        if (_aiming && _aimAt is { } anchor && !input.OverPanel && c.Ground(input.Mouse) is { } m && Vector2.DistanceSquared(m, anchor) > 0.25f)
-        {
-            _yaw = MathF.Atan2(m.X - anchor.X, m.Y - anchor.Y); // the front faces the drag
-        }
-        var up = input.RightReleased || !input.RightDown; input.RightReleased = false; input.RightDown = false;
-        if (!up) return false;
-        var turned = _aiming; EndAim(); if (turned) return false;
-        Drop(c); return true; // a quick right click: put back
+        if (input.LeftPressed && !input.OverPanel && _at is { } here) { input.LeftPressed = false; _leftAt = input.Mouse; _aiming = false; _aimAt = here; }
+        if (_leftAt is not { } down || _aimAt is not { } anchor) return false;
+        if (!_aiming && Vector2.Distance(down, input.Mouse) > DragPixels) _aiming = true;
+        if (_aiming && c.Ground(input.Mouse) is { } m && Vector2.DistanceSquared(m, anchor) > 0.25f) _yaw = MathF.Atan2(m.X - anchor.X, m.Y - anchor.Y); // the front faces the drag
+        var up = input.LeftReleased || !input.LeftDown; input.LeftReleased = false; input.LeftDown = false; if (!up) return true;
+        EndAim(); Put(c, k, Plan(k, anchor, anchor + Ahead(_yaw) * 10), input.Shift); return true; // v0.1.1 (A3.5, the owner): one building a press; Shift keeps it in hand. A drag lays no copies
     }
 
+    /// <summary>v0.1.2 (ui-build W4; B13 gap 47): a better kind in hand over one of ours of the kind it improves: the ghost stands on it, facing as it does, and is ordered as an Improve.</summary>
+    private void Over(PlayContext c, in BuildingInfo k)
+    {
+        _over = -1; if (_war is null || _at is not { } at || Improves(k) is not { } from) return; if (_war.Tick - _mineAt >= 10 || _war.Tick < _mineAt) { _mineAt = _war.Tick; _mineN = _war.CopyBuildings(_mine); }
+        for (var i = 0; i < _mineN; i++)
+        {
+            ref var b = ref _mine[i]; if (b.Side != Side.Humans || b.Ruin || b.Built < 1 || b.Doomed || (uint)b.Kind >= (uint)_every.Count || _every[b.Kind].Name != from || !Over(b, _every[b.Kind], at)) continue;
+            _over = b.Number; _at = new Vector2(b.X, b.Z); _yaw = b.Yaw; return;
+        }
+    }
+    private static string? Improves(in BuildingInfo k) => k.Improves is { Length: > 0 } f ? f : null;
+
     private static Vector2 Ahead(float yaw) => new(MathF.Sin(yaw), MathF.Cos(yaw));
-    private static Order Plan(in BuildingInfo k, Vector2 at, Vector2 to, byte dir = 0) => new(OrderKind.Build, -1, at.X, at.Y, to.X, to.Y, k.Number, Dir: dir);
+    private Order Plan(in BuildingInfo k, Vector2 at, Vector2 to, byte dir = 0) => new(OrderKind.Build, -1, at.X, at.Y, to.X, to.Y, k.Number, Dir: dir, Force: _over >= 0 && !k.Does.IsLine()); // Force: built over one of ours (Improve)
 
     /// <summary>The numbers for drawing lines: as the battle goes by them now (settings), else war.json's.</summary>
     private static BattleDrawing Drawing(PlayContext c) => c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Drawing : DefaultDrawing;
@@ -190,8 +254,12 @@ public sealed class WarBar : IPlayPart
     {
         var line = k.Does.IsLine(); var g = _war!.CanBuild(o); _guess = g; if (!g.Can) { Say(g.Why); if (g.Outside) _edge.Flash(InterfaceData.Now.Influence.Flash); if (!line) _from = null; return false; }
         // Build 5 (the owner): no refusal for want of goods: it is ordered and waits for them, like Factorio's blueprints.
-        c.Battle.Give(o with { Group = Diggers(c, k), Then = line ? _pieces++ > 0 : more }); /* v0.1.2: Shift+click (and a line's next pieces) go after what the team does, first to last */ c.Deeds.Did("place " + k.Name); if (!g.CanPay) Say(WaitingFor(k.Cost)); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
+        c.Battle.Give(o with { Group = Diggers(c, k), Then = line ? _pieces++ > 0 : more }); /* v0.1.2: Shift+click (and a line's next pieces) go after what the team does, first to last */ c.Deeds.Did("place " + k.Name);
+        _one[0] = new UndoRing.Spot(k.Number, o.Force ? Centre(o).X : (o.X + (line ? o.ToX : o.X)) / 2, o.Force ? Centre(o).Y : (o.Z + (line ? o.ToZ : o.Z)) / 2, line); _undo.Placed(_one); /* v0.1.2 (ui-build W4): one step for Ctrl+Z */ if (!g.CanPay) Say(WaitingFor(k.Cost)); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
     }
+
+    /// <summary>An Improve stands where the building it replaces stands (the ghost was put on it).</summary>
+    private Vector2 Centre(in Order o) { for (var i = 0; i < _mineN; i++) if (_mine[i].Number == _over) return new Vector2(_mine[i].X, _mine[i].Z); return new Vector2(o.X, o.Z); }
 
     /// <summary>v0.1.1 (A3 note 29): "Waiting for iron", or "Waiting for iron and copper", for the goods of a price we don't hold enough of now ("Waiting for goods" when the store counts it as held).</summary>
     private string WaitingFor(Cost cost, int times = 1)
@@ -229,8 +297,10 @@ public sealed class WarBar : IPlayPart
         if (_war is null || c.War is null || c.MapOpen || c.Direct != DirectView.None) return; // Build 5 (owner): hidden in first person, back on T
         if (_open || c.Planning >= 0) _have.Refresh(_war); // v0.1.1 (cards, A4.4): what is in store, for the red numbers on the tiles, the card and the placing label
         Waiting(c, ui); // Build 5: ordered ghosts that wait (a flashing icon) and what each waits for under the mouse
-        if (Planned(c) is { } k) Ghost(c, ui, k); if (_takeUp) TakeUpGhost(c, ui); _decon.Marks(c, ui); Lines(ui); Edge(c, ui, dt);
-        if (_open) Bar(c, ui); // v0.1.1 (A3 note 12): one Build button, the command panel's (and B); the separate "Build (B)" box is gone
+        var inHand = Planned(c); Places.OreYard.Placing = inHand is { Does: Purpose.Mine }; Places.OreYard.PlacingPatch = Places.OreYard.Placing && _guess.Can ? _guess.Patch : -1; // v0.1.2 (ui-build W4): bright field edges with an Ore Mine in hand
+        if (inHand is { } k) Ghost(c, ui, k); if (_takeUp) TakeUpGhost(c, ui); _decon.Marks(c, ui); Lines(ui); Edge(c, ui, dt); if (_copy.Active) _copy.Draw(c, ui, _every);
+        if (_open || _copy.Holding) Bar(c, ui); // v0.1.1 (A3 note 12): one Build button, the command panel's (and B); the separate "Build (B)" box is gone; v0.1.2: open while a copy is in hand (to save it)
+        if (inHand is { } h && !_overPanel && ui is Ui card) card.CardAtMouse(CostCard.BuildingPicture(h.Name), h.Shown, h.Means, h.Cost, h.Seconds, _have.Have, _leftAt); // v0.1.2 (ui-build W4, B5 item 2): the card follows the pointer (held at the press while aiming)
         if (_now < _saidUntil) { var w = _said.Length * 7.6f + 28; var p = new Vector2(ui.Size.X / 2 - w / 2, ui.Size.Y - 330); ui.Box(p, new Vector2(w, 26), Dark, 4); c.Labels.Keep(p, new Vector2(w, 26)); ui.TextAt(p + new Vector2(w / 2, 13), _said, Cannot with { Y = 0.45f }, 15, true); }
     }
 
@@ -244,19 +314,20 @@ public sealed class WarBar : IPlayPart
         {
             // v0.1.1 (item 19, A3 note 13, the owner): one list, no tabs, nothing locked shown, no Make list (units are made at the ship, recipes at each works).
             if (_for is "engineers" or "plough" or "workers") { ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 176)) Deconstruct(c); } // Build 5 (item 11, the owner): one Deconstruct for everything
+            if (_for is "engineers" or "plough") Tools(c, ui); // v0.1.2 (ui-build W4): Copy, Undo, the pages, saved layouts
             ui.Text(Help(c), Ui.Dim, 14);
             // v0.1.1 (cards, A4 note 26, the owner): picture tiles, each with its name and price in icons (red where short) and its letter in the corner; resting the mouse on one shows its card
             // beside the bar, and the card of what is in hand stays there while placing.
-            var inner = ui is Ui r ? r.Room : wide - 20; var across = Math.Max(1, (int)((inner + 7) / (UiStyle.Tile + 7))); var tile = MathF.Max(UiStyle.Tile, (inner - (across - 1) * 7) / across); float? inHand = null; var hovered = false;
+            var inner = ui is Ui r ? r.Room : wide - 20; var across = Math.Max(1, (int)((inner + 7) / (UiStyle.Tile + 7))); var tile = MathF.Max(UiStyle.Tile, (inner - (across - 1) * 7) / across);
             for (var i = 0; i < _shown.Count; i++)
             {
                 var k = _shown[i]; if (i % across != 0) ui.SameLine(); ui.Call("build." + k.Name); var picture = CostCard.BuildingPicture(k.Name);
                 if (ui is not Ui t) { if (ui.Tile(picture, k.Shown, tile)) Pick(c, k); continue; }
                 if (t.Tile(picture, k.Shown, tile, null, k.Cost, _have.Have)) Pick(c, k);
-                var spot = t.LastTile; if (i < Letters.Length) ui.TextAt(spot.At + new Vector2(5, 3), Letters[i], Ui.Glow, 12); if (k.Number == c.Planning) inHand = spot.At.Y;
-                if (t.LastHover) { hovered = true; t.Card(picture, k.Shown, k.Means, k.Cost, k.Seconds, _have.Have, 0, null, null, true); } // v0.1.1b (note 11): on top of the menu, not over the middle
+                var spot = t.LastTile; var letter = LetterOf(i); if (letter != "") ui.TextAt(spot.At + new Vector2(5, 3), letter, Ui.Glow, 12); // v0.1.2 (board q50): the letters of the page shown
+                if (t.LastHover) t.Card(picture, k.Shown, k.Means, k.Cost, k.Seconds, _have.Have, 0, null, null, true); // v0.1.1b (note 11): on top of the menu, not over the middle; v0.1.2: what is in hand follows the pointer instead
             }
-            if (!hovered && inHand is { } top && ui is Ui u2 && Planned(c) is { } p) u2.Card(CostCard.BuildingPicture(p.Name), p.Shown, p.Means, p.Cost, p.Seconds, _have.Have, 0, null, top, true);
+            if (Pages > 1) { ui.Call("build.page"); if (ui.Button(PageWords(), 176)) _page = (_page + 1) % Pages; } // v0.1.2 (board q50): Tab, or this, flips the letters to the next twelve
             ui.Space(2);
             if (_for == "engineers" && c.Planning >= 0 && Planned(c) is { } dug && dug.Does.IsDug()) { ui.Call("build.diggers"); if (ui.Button(_byHands ? "Dug by: labourers" : "Dug by: Engineers", 176)) { _byHands = !_byHands; Say(_byHands ? "Labourers dig it" : "Engineers dig it"); } }
         }
@@ -264,9 +335,32 @@ public sealed class WarBar : IPlayPart
     }
 
     /// <summary>The menu's help line, short (A3 added point 12, note 29): what the mouse does with what is in hand.</summary>
-    private string Help(PlayContext c) => Planned(c) is not { } k ? _for == "workers" ? "Pick a line" : "Pick a building"
+    private string Help(PlayContext c) => _copy.Holding ? "Click: place. R: turn. Right click: put back" : Planned(c) is not { } k ? _for == "workers" ? "Pick a line" : "Pick a building"
         : k.Does.IsLine() ? "Click where it begins, then each piece. Shift: straight. Ctrl: no snap. Right click: end"
-        : "Click: place. Shift+click: place more. Right drag: turn. Right click: put back";
+        : "Hold and drag: turn. Shift: place more. Right click: put back"; // v0.1.2 (ui-build W4): the left button aims
+
+    private string _pageWords = ""; private int _pageKey = -1;
+    /// <summary>"Page 2 of 2 (Tab)", made again only when the page or their number changes.</summary>
+    private string PageWords() { var key = _page * 64 + Pages; if (key != _pageKey) { _pageKey = key; _pageWords = $"Page {_page + 1} of {Pages} (Tab)"; } return _pageWords; }
+
+    /// <summary>v0.1.2 (ui-build W4; B5 item 1, B13 gap 48): Copy and Undo with their icons, then the copy in hand kept under a name, and the saved layouts, each with its small plan.</summary>
+    private void Tools(PlayContext c, IUi ui)
+    {
+        var u = ui as Ui; ui.Call("build.copy"); if (u?.IconButton("order.copy", "Copy (Ctrl+C)", 176, null, _copy.Boxing) ?? ui.Button("Copy (Ctrl+C)", 176)) { if (c.Planning >= 0) Drop(c); _takeUp = false; _copy.StartBox(); }
+        ui.SameLine(); ui.Call("build.undo"); if (u?.IconButton("order.undo", "Undo (Ctrl+Z)", 176, _undo.Count == 0 ? "Nothing to undo" : null) ?? ui.Button("Undo (Ctrl+Z)", 176)) Undo(c);
+        if (_copy.Holding)
+        {
+            ui.Call("build.layout.name"); ui.TextBox("layout name", ref _layoutName, 176); ui.SameLine(); ui.Call("build.layout.save");
+            if (u?.IconButton("order.layout", "Save layout", 176, LayoutStore.Clean(_layoutName) == "" ? "Name it first" : null) ?? ui.Button("Save layout", 176)) { if (LayoutStore.Save(_layoutName, _copy.InHand, _every)) { Say("Saved"); c.Deeds.Did("save layout"); } else Say("Not saved"); }
+        }
+        var all = LayoutStore.All; if (all.Count == 0) return; ui.Text("Saved layouts", Ui.Bone, 14);
+        for (var i = 0; i < all.Count; i++)
+        {
+            var l = all[i]; var pieces = LayoutStore.Pieces(l, _every); if (u is not null) { var spot = u.Reserve(36, 36); CopyTool.Plan(ui, spot.At, 36, pieces, _every); ui.SameLine(); }
+            ui.Call("build.layout." + l.Name); if (ui.Button(l.Name, 220)) { if (c.Planning >= 0) Drop(c); _takeUp = false; _copy.Take(pieces); c.Deeds.Did("layout " + l.Name); }
+            ui.SameLine(); ui.Call("build.layout.forget." + l.Name); if (ui.Button("x", 30)) { LayoutStore.Forget(l.Name); return; }
+        }
+    }
     /// <summary>A name made of words, for the smoke scripts: "Gun truck" is "gun_truck".</summary>
     public static string Key(string shown) => shown.ToLowerInvariant().Replace(' ', '_');
 
@@ -305,10 +399,12 @@ public sealed class WarBar : IPlayPart
     private void SayPlan(PlayContext c, IUi ui, Vector2 map, float lift, bool can)
     {
         var ink = can ? Ui.Bone : Cannot with { Y = 0.45f, Z = 0.3f };
-        if (ui is not Ui u) { ui.Word(map, lift, _sayAll, ink, 15); if (_say2 != "") ui.Word(map, lift, _say2, ink, 14); if (_say3 != "") ui.Word(map, lift, _say3, Waits, 14); return; }
+        if (ui is not Ui u) { if (_sayAll != "") ui.Word(map, lift, _sayAll, ink, 15); if (_say2 != "") ui.Word(map, lift, _say2, ink, 14); if (_say3 != "") ui.Word(map, lift, _say3, Waits, 14); return; }
+        if (_say1 == "" && _say2 == "" && _say3 == "") return; // v0.1.2 (ui-build W4): only what changes as the mouse moves; the card by the pointer has the rest
         if (u.Project is not { } project || !project(map, lift, out var at) || at.X < -50 || at.Y < -20 || at.X > ui.Size.X + 50 || at.Y > ui.Size.Y + 50) return;
-        Span<LabelLine> lines = [new LabelLine(_say1, ink, 15, _sayCost, _saySeconds, _have.Have), new LabelLine(_say2, _say2.StartsWith("Waiting for", StringComparison.Ordinal) ? Waits : ink, 14), new LabelLine(_say3, Waits, 14)];
-        var n = _say3 != "" ? 3 : _say2 != "" ? 2 : 1; c.Labels.Say("plan", at, Labels.Chosen, lines[..n]);
+        Span<LabelLine> lines = [default, default, default]; var n = 0;
+        if (_say1 != "") lines[n++] = new LabelLine(_say1, ink, 15, _sayCost, _saySeconds, _have.Have); if (_say2 != "") lines[n++] = new LabelLine(_say2, _say2.StartsWith("Waiting for", StringComparison.Ordinal) ? Waits : ink, 14); if (_say3 != "") lines[n++] = new LabelLine(_say3, Waits, 14);
+        c.Labels.Say("plan", at, Labels.Chosen, lines[..n]);
     }
 
     /// <summary>X 9.3: what stands in the way (<see cref="BuildGuess.Blocker"/>, the rules' answer) outlined in red.</summary>
@@ -383,7 +479,7 @@ public sealed class WarBar : IPlayPart
     private void Words(in BuildingInfo k, Vector2 a, Vector2 here, bool line)
     {
         _say2 = _say3 = ""; if (!_guess.Can) { Say1(_guess.Why); return; } var free = CostCard.Free(k.Cost); var seconds = _byHands && k.Does.IsDug() ? 0 : _guess.Seconds; // v0.1.1 (cards): the price as icons after the words
-        if (!line) Say1(k.Shown, k.Cost, _guess.Seconds); else if (_from is null) Say1(k.Shown);
+        if (!line) Say1(_over >= 0 ? "Improve" : ""); else if (_from is null) Say1(k.Shown); // v0.1.2 (ui-build W4, B5 item 2): the card by the pointer has the name and the price
         else Say1($"{k.Shown}: {Vector2.Distance(a, here):0} m{(free ? "" : $", each {_step:0} m")}", free && seconds <= 0 ? null : k.Cost, seconds);
         if (k.Does is Purpose.Mine && _guess.Patch >= 0)
         {
@@ -394,7 +490,7 @@ public sealed class WarBar : IPlayPart
     }
 
     /// <summary>Build 5 (item 11): smart Deconstruct (DeconstructTool.cs): drag a square, where it starts decides what goes; a click marks one thing. Right click or Esc ends it.</summary>
-    private void TakeUp(PlayContext c, PlayInput input) { if (!_decon.Update(c, input)) _takeUp = false; }
+    private void TakeUp(PlayContext c, PlayInput input) { if (!_decon.Update(c, input)) _takeUp = false; if (_decon.Given is { } box) { _decon.Given = null; _undo.Marked(box.From, box.To); } } // v0.1.2 (ui-build W4): a box of marks is one undo step
     private void TakeUpGhost(PlayContext c, IUi ui) => _decon.Draw(c, ui);
 
     /// <summary>An arrow on the ground from a place, so long, pointing along f.</summary>

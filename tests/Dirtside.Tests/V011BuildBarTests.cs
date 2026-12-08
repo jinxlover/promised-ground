@@ -81,7 +81,7 @@ public class V011BuildBarTests
         r.Frame(keys: "Escape"); Assert.False(r.Bar.Open);
     }
 
-    /// <summary>A3.5 and item 12: holding right and dragging turns the ghost's front towards the drag and orders nothing; let go, it is still in hand; a quick right click puts it back.
+    /// <summary>A3.5 and item 12 (v0.1.2: the left button aims now, ui-build W4): holding left and dragging turns the ghost's front towards the drag; let go with Shift, it is placed and another stays in hand; a quick right click puts it back.
     /// Shift+click orders one and keeps it in hand, a second Shift+click another; a plain click orders one and lets go. With the Engineers in hand (one of them clicked), each is theirs (A3 note 16).</summary>
     [Fact]
     public void Right_drag_turns_shift_click_orders_more_and_the_Engineers_get_the_site()
@@ -89,9 +89,9 @@ public class V011BuildBarTests
         using var r = new Rig(); var ship = Ship(r.Sim); var spot = Free(r.Sim, ship); r.Origin = spot; var depot = Kind(r.Sim, "depot"); var before = Count(r.Sim, "depot");
         r.Click(r.Man(r.Engineers.Number).Id); Assert.Equal("engineers", r.C.Builder); r.Frame(keys: "B"); r.Frame(); Assert.True(r.Bar.Open); r.Frame(press: "build.depot"); r.Frame(); Assert.Equal(depot, r.C.Planning);
         var yaw = typeof(WarBar).GetField("_yaw", Any)!; var east = Rig.Mid + new Vector2(80, 0); // 20 m east of the spot
-        r.Frame(right: true); r.Frame(Rig.Mid + new Vector2(20, 0), right: true); r.Frame(east, right: true); Assert.InRange(MathF.Abs((float)yaw.GetValue(r.Bar)! - MathF.PI / 2), 0, 0.1f); // facing +X: the drag's way (the ghost stands on the world grid, so nearly)
-        r.Frame(east); r.Sim.Step(); r.Sim.Step(); Assert.Equal(depot, r.C.Planning); Assert.Equal(before, Count(r.Sim, "depot"));
-        r.Frame(left: true, shift: true); r.Frame(shift: true); r.Sim.Step(); r.Sim.Step(); Assert.Equal(before + 1, Count(r.Sim, "depot")); Assert.Equal(depot, r.C.Planning);
+        // v0.1.2 (ui-build W4, the owner's newest aim): the LEFT button held and dragged turns the front; Shift as it comes up places one and keeps another in hand.
+        r.Frame(left: true, shift: true); r.Frame(Rig.Mid + new Vector2(20, 0), left: true, shift: true); r.Frame(east, left: true, shift: true); Assert.InRange(MathF.Abs((float)yaw.GetValue(r.Bar)! - MathF.PI / 2), 0, 0.1f); // facing +X: the drag's way
+        Assert.Equal(before, Count(r.Sim, "depot")); r.Frame(east, shift: true); r.Sim.Step(); r.Sim.Step(); Assert.Equal(before + 1, Count(r.Sim, "depot")); Assert.Equal(depot, r.C.Planning);
         var placed = new BuildingNow[1300]; var n = r.Sim.CopyBuildings(placed); var one = placed[..n].Last(b => b.Kind == depot); Assert.Equal(MathF.PI / 2, one.Yaw, 1);
         var groups = new GroupInfo[512]; var gn = r.Sim.CopyGroups(groups); var team = groups[..gn].First(g => g.Kind == GroupKind.Engineers && g.Side == Side.Humans && r.C.Chosen.Contains(g.Number)).Number; // the team in hand (today the man clicked is split off as one first, Commands.cs; select W2 keeps him in his squad)
         var squads = (Array)typeof(BattleSim).GetField("_squads", Any)!.GetValue(r.Sim)!; var q = squads.GetValue(team)!; Assert.Equal(one.Number, (int)q.GetType().GetField("Site", Any)!.GetValue(q)!);
