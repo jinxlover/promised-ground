@@ -11,6 +11,8 @@ internal sealed class HivePlace
     public Structure? Tower, Pit, Garden, Garden2;
     /// <summary>Its burrow as a building: it rises over its own time like every bug building, and the place raises nests only once it stands (Build 3, item 4). Null at the Hive's own place.</summary>
     public Structure? Den;
+    /// <summary>v0.1.2 (rooms W4): its living Warren (the first at the landing; a colony founded later grows one, once). Null: none.</summary>
+    public Structure? Warren;
     /// <summary>Going: the party walks there. Standing: it feeds nests. Lost: its tower and dig are gone.</summary>
     public byte State; public const byte Going = 0, Standing = 1, Lost = 2;
     public float X, Z, ThreatX, ThreatZ;

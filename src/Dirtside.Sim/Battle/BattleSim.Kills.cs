@@ -68,7 +68,7 @@ public sealed partial class BattleSim
     private byte VictimClass(in Body v) => v.Down || v.Asleep || v.Act == Act.Crawl || v.KnockUntil != 0 ? (byte)2 : v.InTrench || DugIn(v) ? (byte)1 : (byte)0;
 
     /// <summary>Whether a man can be taken by a bug's move at all: not riding, not in a vehicle, bunker or building, not carried, not in the air, not gone, not taken already.</summary>
-    private bool Takeable(in Body b) => b.Side == Side.Humans && !b.Riding && b.Where is not (3 or 4) && b.Within < 0 && !InBuilding(b) && b.Carrier < 0 && b.Air <= 0 && b.VY == 0 && !b.Gone && b.Killer == 0 && _d.Kinds[b.Kind].Radius < 1;
+    private bool Takeable(in Body b) => b.Side == Side.Humans && !b.Riding && (b.Where == WhereIs.Room || b.Where is not (3 or 4) && b.Within < 0 && !InBuilding(b)) /* v0.1.2 (rooms W4, B17 3.2 5): kill moves play in rooms too */ && b.Carrier < 0 && b.Air <= 0 && b.VY == 0 && !b.Gone && b.Killer == 0 && _d.Kinds[b.Kind].Radius < 1;
 
     /// <summary>From Kill, while a bug's blow is carried out: picks a move and begins it. 0: none (a plain death), 1: taken alive (the death waits for the kill beat), 2: taken dead.</summary>
     private int Grab(int man)
@@ -92,7 +92,7 @@ public sealed partial class BattleSim
         _killing[_killingN++] = new KillNow { Bug = bug, Man = man, Partner = partner, Move = pick, Start = _tick };
         if ((uint)bug < (uint)_killState.Length) _killState[bug].Last = (byte)(pick + 1);
         Busy(ref a, pick, mv); if (partner >= 0) Busy(ref _b[partner], pick, mv); if (mv.Sweep > 0) Sweep(bug, man, Math.Min(mv.Sweep, Math.Max(0, kills.FurrowMost - 1)));
-        v.Move = (byte)(pick + 1); v.Killer = bug + 1; v.MoveAt = _tick; v.KnockUntil = 0; v.VX = v.VZ = 0; if (mv.Lifts) v.InTrench = false; Hold(ref v, a, mv);
+        v.Move = (byte)(pick + 1); v.Killer = bug + 1; v.MoveAt = _tick; v.KnockUntil = 0; v.VX = v.VZ = 0; if (mv.Lifts) v.InTrench = false; Hold(ref v, a, mv); RoomHeld(man);
         if (mv.SaveWindow <= 0) { _killing[_killingN - 1].Beats |= 1; return 2; }
         // Held alive and badly wounded until the kill beat.
         if (v.Carries >= 0) Put(man); v.Load = 0; if (!v.Down) { v.Down = true; v.Downs++; Tally.WentDown++; } v.Heavy = true; v.Stable = false; v.Up = false; v.Work = 0; v.Bleed = 0; v.Hp = MathF.Max(1, v.Full * 0.08f); v.Broken = false; Do(ref v, Act.Wounded);
@@ -104,7 +104,7 @@ public sealed partial class BattleSim
     {
         var mv = Moves[m]; ref readonly var a = ref _b[bug]; if (mv.Weight <= 0 || last == m + 1) return 0;
         var fits = mv.Victim switch { "any" => true, "stand" => cls == 0, "trench" => cls == 1, "lying" => cls == 2, _ => false }; if (!fits) return 0;
-        if (mv.Needs == "arms" && (a.PartsLost & 0x30) == 0x30) return 0;
+        if (mv.Needs == "arms" && (a.PartsLost & 0x30) == 0x30) return 0; if (_b[man].Where == WhereIs.Room && (mv.ThrowSpeed > 0 || mv.Lift > 0.3f)) return 0; // v0.1.2 (rooms W4): in a room, only moves that keep him on the floor (no throws through walls)
         if (mv.Needs == "partner") { partner = Partner(bug, man); if (partner < 0) return 0; }
         return mv.Weight;
     }
@@ -159,7 +159,7 @@ public sealed partial class BattleSim
             if (mv is null || v.Gone || v.Carrier >= 0 || held && v.Killer != k.Bug + 1) { EndMove(n, false); continue; }
             var broken = !a.Able || a.Gone || mv.Needs == "arms" && (a.PartsLost & 0x30) == 0x30;
             if (broken && held) { Release(n, mv); continue; } // the bug died, or lost what it grips with: he falls where he is
-            if (held) Hold(ref v, a, mv);
+            if (held) { Hold(ref v, a, mv); RoomHeld(k.Man); } // v0.1.2 (rooms W4): a man held in a room stays on its floor
             if ((k.Beats & 1) == 0 && t >= mv.SaveWindow) { k.Beats |= 1; if (v.Act != Act.Dead) { var g = _grabBy; _grabBy = -1; v.Down = false; Kill(k.Man, Way(a, mv.ThrowWay) * 2 + Vector3.UnitY, 0.6f, 0.5f); _grabBy = g; v.Move = (byte)(k.Move + 1); v.Killer = held ? k.Bug + 1 : 0; } }
             if (mv.Tear.Length > 0 && (k.Beats & 2) == 0 && t >= mv.TearAt && (k.Beats & 1) != 0) { k.Beats |= 2; Tear(ref v, a, mv.Tear, mv.ThrowWay); }
             if (mv.Tear2.Length > 0 && (k.Beats & 4) == 0 && t >= mv.Tear2At && (k.Beats & 1) != 0) { k.Beats |= 4; Tear(ref v, a, mv.Tear2, mv.ThrowWay + 180); }
@@ -221,7 +221,7 @@ public sealed partial class BattleSim
     /// False: he wasn't knocked (the old stun may stand instead).</summary>
     private bool Knock(int i, in Body a, float speed, float up)
     {
-        ref var b = ref _b[i]; if (speed <= 0 || b.Act == Act.Dead || !Takeable(b) || b.InTrench || DugIn(b) || On(CheatKind.NoStun) || b.KnockUntil != 0) return false;
+        ref var b = ref _b[i]; if (speed <= 0 || b.Act == Act.Dead || !Takeable(b) || b.Where == WhereIs.Room /* rooms W4: never knocked flying inside walls */ || b.InTrench || DugIn(b) || On(CheatKind.NoStun) || b.KnockUntil != 0) return false;
         KillTables(); if (_knockedN >= _knocked.Length) return false;
         float dx = b.X - a.X, dz = b.Z - a.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 1e-3f) { dx = MathF.Sin(a.Yaw); dz = MathF.Cos(a.Yaw); d = 1; } dx /= d; dz /= d;
         if (!Fly(i, dx, dz, speed, up, 0.05f)) return false;
@@ -242,7 +242,7 @@ public sealed partial class BattleSim
     /// <summary>A bug in a move holds its place and turns with the clip; nothing else. Any thread: writes only itself.</summary>
     private void HeldBug(int i, ref Body b)
     {
-        Move(i, ref b, 0, 0, false); if (b.Act != Act.Strike) { b.Act = Act.Strike; b.ActTime = 0; }
+        if (b.Where == WhereIs.Room) b.VX = b.VZ = 0; else Move(i, ref b, 0, 0, false); /* v0.1.2 (rooms W4): in a room it holds its floor spot */ if (b.Act != Act.Strike) { b.Act = Act.Strike; b.ActTime = 0; }
         if (_tick - b.MoveAt > 30 * ISimView.TicksPerSecond) b.Move = 0; // never held for ever (a move lost with the table's size changed)
     }
 

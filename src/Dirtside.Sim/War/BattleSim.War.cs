@@ -339,7 +339,7 @@ public sealed partial class BattleSim
 
     /// <summary>While the table is made: two squads look about from where they stand, and the ground for the next is made ready in four parts.</summary>
     private void LookWar(int part) { var w = _w!; if (part < 2) { var k = part == 0 ? w.Look0 : w.Look1; if (k < 0) return; if (_squads[k].Able == 0) _g.Lookout[k] = Nowhere; else See(k); _g.Look(k); /* both at once: nobody may ask for a squad's eyes where they no longer are */ } else if (w.Look2 >= 0 && _squads[w.Look2] is { Able: > 0 } q) _g.Prepare(new Vector3(q.X, 0, q.Z), part - 2, 4); }
-    private void See(int squad) { var q = _squads[squad]; _g.Lookout[squad] = new Vector3(q.X, _g.Walk(q.X, q.Z) + 1.4f, q.Z); }
+    private void See(int squad) { var q = _squads[squad]; if (RoomEyeOf(q, out var eye)) { _g.Lookout[squad] = eye; return; } /* v0.1.2 (rooms W4): at its highest manned window */ _g.Lookout[squad] = new Vector3(q.X, _g.Walk(q.X, q.Z) + 1.4f, q.Z); }
 
     /// <summary>A person's way over a long distance: down his squad's map. 0: near enough for the fine way.</summary>
     private float LongWay(ref Body b, float x, float z)

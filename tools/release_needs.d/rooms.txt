@@ -1,0 +1,7 @@
+# v0.1.2 rooms W4: the small bugs' wall climb (tools/blender/bugs/climb.py)
+assets/anim/bug_biter_climb.wlanim
+assets/anim/bug_censer_climb.wlanim
+assets/anim/bug_hurrier_climb.wlanim
+assets/anim/bug_mason_climb.wlanim
+assets/anim/bug_porter_climb.wlanim
+assets/anim/bug_taper_climb.wlanim

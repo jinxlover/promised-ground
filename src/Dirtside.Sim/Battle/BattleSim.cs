@@ -133,11 +133,12 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
             // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.
             v.Lift = b.Riding && b.Side == Side.Humans ? 1.1f : b.Riding ? _d.Kinds[BierKind].Height * 0.72f * b.Climb : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? _field.Land is null ? 0.35f : 0.8f : 0) : _g.NodeOn(b.X, b.Z) == Footing.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
             if (b.Air > 0) v.Lift += b.Air; // thrown by a blast: its height in the air (BattleSim.Thrown.cs)
+            if (_w is not null && (b.Where == WhereIs.Room || b.Act == Act.Climb)) v.Lift = b.Where == WhereIs.Room ? (i < _rmY.Length ? _rmY[i] : 0) : ClimbLift(i); // v0.1.2 (rooms W4): his floor's height above the building's foot (Where 6), or how far up the wall
             v.Job = (byte)b.Job; v.JobOf = b.JobOf; v.Move = b.Move; v.Killer = b.Killer > 0 && b.Killer <= _b.Length ? _b[b.Killer - 1].Id : -1; v.Steer = v.Slip = 0; /* v0.1.2 (C0): the job label, the kill move; Steer and Slip are drive W3's */
             if (b.Role == Role.Driver && _w is not null) DriveView(i, ref v); // v0.1.2 (drive W3): the front wheels' angle or the tracks' difference, and wheel spin (War/BattleSim.War.Drive.cs)
             v.Rockets = v.Legs = 0; if (b.Shell == SowerShell && b.Role == Role.Driver && _w is not null) SowerView(i, ref v); // Build 5: the Sower's rack and legs (BattleSim.War.Armed.cs)
             if (dead == 2) { v.X = _deadX[i]; v.Z = _deadZ[i]; v.Carrier = -1; v.Velocity = default; v.Lift = 0; } else if (Rises(b)) v.Lift -= Below(b); // Build 5: where it was last seen; coming up out of a hole
-            if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) { bugs++; if (OnlyKnown && !Known(b) || _w is not null && Hidden(b)) n--; } else if (b.Down) down++; else men++;
+            if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) { bugs++; if (OnlyKnown && !Known(b) || _w is not null && (Hidden(b) || b.Where == WhereIs.Room && !ShowAll && !RoomSeen(i))) n--; /* v0.1.2 (rooms W4): nobody sees through walls */ } else if (b.Down) down++; else men++;
         }
         if (_w is not null) ShowWar(); _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down; Tally.Inside = inside;
     }

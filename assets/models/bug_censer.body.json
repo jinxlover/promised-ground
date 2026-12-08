@@ -37,6 +37,9 @@
    "others": [
     "die_b"
    ]
+  },
+  "Climb": {
+   "clip": "climb"
   }
  },
  "parts": [

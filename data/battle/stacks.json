@@ -32,7 +32,17 @@
     "collapseHurt": 40,
     "sealSeconds": 120,
     "holeClimb": 3,
-    "resinSeal": 8
+    "resinSeal": 8,
+    "climbPerMetre": 0.45,
+    "climbRadius": 1.05,
+    "climbReach": 16,
+    "climbMost": 4,
+    "eggEach": 1.2,
+    "chargeWall": 1500,
+    "leaveMost": 12,
+    "heartHealth": 6000,
+    "heartCharge": 1500,
+    "hiveGuards": 24
   },
   "looks": {
     "_": "warrenart (v0.1.2): the Warren models' shapes, read only by tools/blender/bugworks/stacks.py (art, not rules: a change needs the models built again). floors, floorHeight (m floor to floor), foot (radius of the lowest band), taper (each band narrower by this share), bulge, wall (thickness), crown (height of the dome on top), lobes, throats (doorways out), holes (air holes a room), rings (rooms round each floor, lowest first), ruinKeep (floors left standing in its ruin), turn (radians), seed. <kind>_2 is the second of each size",

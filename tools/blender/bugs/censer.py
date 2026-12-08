@@ -44,9 +44,10 @@ def build():
     hairs(B, B.by("head").surf, "head", "head", [(.5 + x, v, s) for x, v, s in ((.33, .75, 1), (-.33, .75, 1), (.36, .6, .8), (-.36, .6, .9))], .11, .0048, name="hh", share=h0, lean=.35)
     finish.gore(B); B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, ACTS, 1.9, 1.0, {"load": "plate_3", "mouth": "abd_b"}); return B
 
-ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.5), "Run": dict(clip="run", speed=3.3), "Strike": dict(clip="strike", others=["strike_b"]), "Fire": dict(clip="spray"), "Flinch": dict(clip="flinch"), "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
+ACTS = {"Climb": dict(clip="climb"), "Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.5), "Run": dict(clip="run", speed=3.3), "Strike": dict(clip="strike", others=["strike_b"]), "Fire": dict(clip="spray"), "Flinch": dict(clip="flinch"), "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
 HOW = dict(ts=1.15, walk=(1.5, .867, .64, .10), run=(3.3, .60, .44, .13), bob=.026, kind="claw", roll=1.25)
 def clips(an, only):
+    if not only or "climb" in only: import climb; climb.clip(an)   # v0.1.2 (rooms W4): up a wall to a window (climb.py)
     heavy.clips(an, (only or {"idle", "walk", "run", "strike", "strike_b", "flinch", "emerge", "work", "die", "die_b"}) - {"spray"} or {"none"}, HOW)
     if not only or "spray" in only:                                # braces low, the belly swells back, then the whole tail whips forward and shudders as it empties
         from anim import Pose, feelers, jaws, mouth, plates, key, A, ss

@@ -22,6 +22,7 @@ def chisels(B):
 def clips(an, only):
     clips_(an, (only or {"idle", "walk", "run", "strike", "strike_b", "flinch", "emerge", "die", "die_b"}) - {"cut", "work"} or {"none"})
     if not only or "cut" in only: cut(an)
+    if not only or "climb" in only: import climb; climb.clip(an)   # v0.1.2 (rooms W4): up a wall to a window (climb.py)
     import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py)
 
 def cut(an):

@@ -29,7 +29,7 @@ public sealed record RoomFile(string Kind, float[] Floors, RoomFile.Room[] Rooms
     public sealed record HeartAt(string Name, int Room, float[] At, float Radius, float Height, string[] Pieces);
 
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
-    private static readonly Dictionary<string, RoomFile?> Read = [];
+    [Save.Made("read from the files built into the rules")] private static readonly Dictionary<string, RoomFile?> Read = [];
 
     /// <summary>Reads a rooms file's text.</summary>
     public static RoomFile Parse(string json) => JsonSerializer.Deserialize<RoomFile>(json, Options) ?? throw new InvalidDataException("an empty rooms file");

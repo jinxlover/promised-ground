@@ -53,10 +53,11 @@ def pipe(B):
     B.add("pipe", Surf(f), "horn", "head", [((0, .05, .12, .25, .40, .55, .68, .74, .76, .80, .88, 1), 12), ((0, .15, .45, .74, .80, 1), 7), ((0, .4, .76), 5)], part="head", dens=1.3)
     return pts[-1]
 
-ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.6), "Run": dict(clip="run", speed=3.4), "Strike": dict(clip="strike", others=["strike_b"]), "Fire": dict(clip="spray"), "Flinch": dict(clip="flinch"),
+ACTS = {"Climb": dict(clip="climb"), "Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.6), "Run": dict(clip="run", speed=3.4), "Strike": dict(clip="strike", others=["strike_b"]), "Fire": dict(clip="spray"), "Flinch": dict(clip="flinch"),
         "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
 HOW = dict(ts=1.2, walk=(1.6, .867, .64, .10), run=(3.4, .60, .44, .12), bob=.030, kind="claw", roll=1.2)
 def clips(an, only):
+    if not only or "climb" in only: import climb; climb.clip(an)   # v0.1.2 (rooms W4): up a wall to a window (climb.py)
     heavy.clips(an, (only or {"idle", "walk", "run", "strike", "strike_b", "flinch", "emerge", "work", "die", "die_b"}) - {"spray"} or {"none"}, HOW)
     if not only or "spray" in only:                                # rears back, the belly squeezes, then the head drives forward and down and it pumps the gout out in surges
         from anim import Pose, feelers, jaws, mouth, plates, key, A, ss
