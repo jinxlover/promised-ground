@@ -83,6 +83,17 @@ public class RtShowcaseTests
         var n = ShowcaseRt.Numbers(new RayBudget()); Assert.Contains("AO 2.0 m", n); Assert.Contains("every pixel", n); Assert.Contains("60000 triangles", n);
     }
 
+    [Fact]
+    public void The_card_time_by_shot_is_a_mean_per_pass_and_leaves_out_tiny_passes()
+    {
+        var shots = ShowcaseShots.Table.Length; var by = new double[shots * 4]; var frames = new int[shots];
+        frames[0] = 10; by[0] = 35; by[1] = 0.5; by[2] = 4; frames[2] = 2; by[2 * 4 + 0] = 10; by[2 * 4 + 1] = 0.1; by[2 * 4 + 2] = 0;
+        var lines = ShowcaseRt.ByShot(["terrain", "tiny", "rt ambient"], by, frames, 4).ToArray();
+        Assert.Equal(4, lines.Length); Assert.DoesNotContain("tiny", lines[1]); Assert.Contains("terrain | rt ambient", lines[1]);
+        Assert.StartsWith("  " + ShowcaseShots.Table[0].Name, lines[2]); Assert.Contains("3.50", lines[2]); Assert.Contains("0.40", lines[2]);
+        Assert.StartsWith("  " + ShowcaseShots.Table[2].Name, lines[3]); Assert.Contains("5.00", lines[3]); Assert.Contains("0.00", lines[3]); // a shot with no frames is left out
+    }
+
     private static string Root() { var d = new DirectoryInfo(AppContext.BaseDirectory); while (d is not null && !File.Exists(Path.Combine(d.FullName, "Dirtside.sln"))) d = d.Parent; return d!.FullName; }
 
     [Fact]

@@ -16,7 +16,10 @@ public static class ShowcaseRt
     public const string Says = "ray traced: sun and light shadows, ambient occlusion and one bounce of light by ray queries; no shadow cascades, no SSAO";
 
     private static RayGovernor? _rays;
-    private static long _frames, _proxies, _rigid, _heroes, _heroTriangles, _dropped, _instances, _sceneDropped; private static int _mostHeroes, _mostDropped;
+    private static long _frames, _proxies, _rigid, _heroes, _heroTriangles, _dropped, _instances, _sceneDropped; private static int _mostHeroes, _mostDropped, _scaled;
+    // T7: the card's time of each pass, by shot (the film's shots at its own 60 a second; another --fps puts frames in the wrong shot). Names are kept as first seen.
+    private const int Passes = 32; private static readonly string[] _passNames = new string[Passes]; private static int _passCount;
+    private static readonly double[] _byShot = new double[ShowcaseShots.Table.Length * Passes]; private static readonly int[] _shotFrames = new int[ShowcaseShots.Table.Length];
 
     /// <summary>The numbers a film starts with: <see cref="RayBudget"/>'s own (T7 sets them there, so the game and the film start the same).</summary>
     public static RayBudget Start => new();
@@ -35,7 +38,13 @@ public static class ShowcaseRt
     {
         var rays = c.Renderer.Rays; if (_rays is { } g && !ReferenceEquals(rays.Budget, g.Budget)) rays.Budget = g.Budget;
         if (filmFrame < 0) return;
-        _frames++; _instances += rays.Count; _sceneDropped += rays.Dropped;
+        _frames++; _instances += rays.Count; _sceneDropped += rays.Dropped; if (_rays is { } r && r.Budget != r.Start) _scaled++;
+        var shot = ShowcaseShots.Where(filmFrame / (double)ShowcaseShots.Fps).Shot; _shotFrames[shot]++;
+        foreach (var (name, ms) in c.Renderer.LastTimings)
+        {
+            var at = Array.IndexOf(_passNames, name, 0, _passCount); if (at < 0) { if (_passCount == Passes) continue; at = _passCount++; _passNames[at] = name; }
+            _byShot[shot * Passes + at] += ms;
+        }
         if (Dirtside.Crowd.CrowdPart.Current?.RayCrowd is { } rc)
         {
             _proxies += rc.LastProxies; _rigid += rc.LastRigid; _heroes += rc.LastHeroes; _heroTriangles += rc.LastHeroTriangles; _dropped += rc.LastDropped;
@@ -57,6 +66,23 @@ public static class ShowcaseRt
         yield return string.Create(CultureInfo.InvariantCulture, $"ray scene: {Mean(_instances):F0} instances a frame on average, {Mean(_sceneDropped):F1} left out because it was full");
         yield return $"ray numbers at the start: {Numbers(start)}";
         if (g is not null && g.Budget != start) yield return $"ray numbers at the end: {Numbers(g.Budget)}";
+        yield return string.Create(CultureInfo.InvariantCulture, $"ray rungs: at least one taken in {_scaled} of {_frames} film frames ({100.0 * _scaled / Math.Max(1, _frames):F1}%)");
+        foreach (var line in ByShot(_passNames[.._passCount], _byShot, _shotFrames, Passes)) yield return line;
+    }
+
+    /// <summary>T7: the card's mean ms of every pass in every shot (passes under 0.1 ms in every shot left out).</summary>
+    public static IEnumerable<string> ByShot(string[] names, double[] byShot, int[] frames, int stride)
+    {
+        var inv = CultureInfo.InvariantCulture; var keep = new List<int>();
+        for (var p = 0; p < names.Length; p++) for (var s = 0; s < frames.Length; s++) if (frames[s] > 0 && byShot[s * stride + p] / frames[s] >= 0.1) { keep.Add(p); break; }
+        var lines = new List<string> { "card ms per pass, by shot (mean):", "  " + "shot".PadRight(24) + string.Concat(keep.Select(p => " | " + names[p])) };
+        for (var s = 0; s < frames.Length; s++)
+        {
+            if (frames[s] == 0) continue; var row = "  " + ShowcaseShots.Table[s].Name.PadRight(24);
+            foreach (var p in keep) row += " | " + (byShot[s * stride + p] / frames[s]).ToString("F2", inv).PadLeft(names[p].Length);
+            lines.Add(row);
+        }
+        return lines;
     }
 
     public static string Numbers(RayBudget b) => string.Create(CultureInfo.InvariantCulture,
