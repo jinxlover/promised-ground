@@ -167,4 +167,20 @@ public class V012RoomTests : IDisposable
         for (var t = 0; t < 40; t++) s.Step(); var before = GC.GetAllocatedBytesForCurrentThread(); for (var t = 0; t < 200; t++) s.Step(); var used = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.True(used < 4096, $"{used} bytes in 200 ticks");
     }
+
+    /// <summary>Check 8: every bug small enough to climb (stacks.climbRadius, not the Psybug) has its Climb act and a climb clip that opens. Break: one clip file missing.</summary>
+    [Fact]
+    public void Every_climber_has_its_climb_clip()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory); while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "assets", "anim"))) root = root.Parent; Assert.NotNull(root);
+        var d = BattleData.Load(); var bad = new List<string>();
+        foreach (var k in d.Kinds.Where(k => k.Side == "bugs" && k.Radius <= d.Stacks.ClimbRadius && k.Name != "bug_beadle"))
+        {
+            var body = Path.Combine(root!.FullName, "assets", "models", k.Name + ".body.json"); if (!File.Exists(body)) { bad.Add($"{k.Name}: no body file"); continue; }
+            using var j = System.Text.Json.JsonDocument.Parse(File.ReadAllText(body)); if (!j.RootElement.GetProperty("acts").TryGetProperty("Climb", out var act)) { bad.Add($"{k.Name}: no Climb act"); continue; }
+            var clip = Path.Combine(root.FullName, "assets", "anim", $"{k.Name}_{act.GetProperty("clip").GetString()}.wlanim"); if (!File.Exists(clip)) { bad.Add($"{k.Name}: no {Path.GetFileName(clip)}"); continue; }
+            var head = File.ReadAllBytes(clip); if (head.Length < 24 || head[0] != 'W' || head[1] != 'L' || BitConverter.ToUInt32(head, 12) < 2) bad.Add($"{k.Name}: {Path.GetFileName(clip)} doesn't open");
+        }
+        Assert.True(bad.Count == 0, string.Join("; ", bad));
+    }
 }

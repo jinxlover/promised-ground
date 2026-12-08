@@ -38,6 +38,9 @@
   "Dead": {
    "clip": "die",
    "hold": true
+  },
+  "Climb": {
+   "clip": "climb"
   }
  },
  "parts": [
