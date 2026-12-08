@@ -68,7 +68,7 @@ public sealed partial class PlayApp : IKeysHost
 
     public static int Start(string[] args)
     {
-        var smoke = args[0] == "--play-smoke"; var minutes = 0.0; string? folder = null, data = null, quality = null, replay = null, only = null, script = null; var check = false; WarSetup? war = null; ulong seed = 7; int? bugs = null, men = null;
+        var smoke = args[0] == "--play-smoke"; var minutes = 0.0; string? folder = null, data = null, quality = null, replay = null, only = null, script = null; bool check = false, spectate = false; WarSetup? war = null; ulong seed = 7; int? bugs = null, men = null;
         try
         {
             for (var i = 0; i < args.Length; i++)
@@ -88,12 +88,12 @@ public sealed partial class PlayApp : IKeysHost
         {
             if (war is not null && bugs is { } many) war = war with { Bugs = many }; if (war is not null && men is { } people) war = war with { Squads = people / 11 }; if (smoke) { SettingsState.Usual = Path.Combine(folder!, "balance"); SettingsClipboard.Copy = _ => true; if (Directory.Exists(SettingsState.Usual)) Directory.Delete(SettingsState.Usual, true); }
             if (smoke) { Directory.CreateDirectory(folder!); File.Delete(Path.Combine(folder!, "play.json")); GameLog.Start(Path.Combine(SettingsState.Usual, "logs"), Machine(args)); if (minutes > 0) { Console.SetOut(new GameLog.Printed(false)); Console.SetError(new GameLog.Printed(true)); } }
-            if (replay is not null) { var r = ProblemReport.Open(replay); seed = r.Setup.Seed; bugs = r.Setup.Bugs; men = r.Setup.Men; data = r.Setup.Data; war = r.Setup.War; GameLog.Say(Area.Game, $"Playing back {replay}: {r.Events.Count} things in {r.End / 20.0:0.0} s, recorded by version {r.Version}"); }
+            if (replay is not null) { var r = ProblemReport.Open(replay); seed = r.Setup.Seed; bugs = r.Setup.Bugs; men = r.Setup.Men; data = r.Setup.Data; war = r.Setup.War; spectate = r.Setup.Spectate; GameLog.Say(Area.Game, $"Playing back {replay}: {r.Events.Count} things in {r.End / 20.0:0.0} s, recorded by version {r.Version}"); }
             var file = smoke ? Path.Combine(folder!, "play.json") : PlaySettings.Usual; var settings = PlaySettings.Load(file); _mark = Path.Combine(Path.GetDirectoryName(file)!, "starting.txt"); var note = Before(ref settings); if (quality is not null) settings = settings with { Quality = quality, First = false };
             var last = SettingsState.LastUsed(new PlaySetup(seed, settings.Bugs, settings.Men)); settings = settings with { Bugs = last.Bugs, Men = last.Men };
             DisableProcessWindowsGhosting(); if (!Glfw.Init()) { var code = Glfw.GetError(out var message); throw new PlainTrouble("Windows could not open a window for the game.\n\n" + PlainTrouble.Driver, $"GLFW: {code} {message}"); }
             try { if (GpuContext.Pretend != "novulkan") _ = Vulkan.GetInstanceProcAddr; } catch (Exception e) { Glfw.Terminate(); throw new PlainTrouble("This PC has no Vulkan, which the game draws with.\n\n" + PlainTrouble.Driver, "Vulkan could not be loaded", e); } // loads Vulkan, which Glfw can't find by itself
-            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, replay is null ? data ?? last.Data : data) { Replay = replay, War = war is null || bugs is null || replay is not null ? war : war with { Bugs = bugs.Value } }, smoke ? new PlaySmoke(folder!, minutes) { Only = only, Script = script } : null, note).Run(); } finally { Glfw.Terminate(); }
+            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, replay is null ? data ?? last.Data : data) { Replay = replay, Spectate = spectate, War = war is null || bugs is null || replay is not null ? war : war with { Bugs = bugs.Value } }, smoke ? new PlaySmoke(folder!, minutes) { Only = only, Script = script } : null, note).Run(); } finally { Glfw.Terminate(); }
         }
         catch (NotNow) { GameLog.Say(Area.Game, "The player chose not to start."); return 0; } catch (Exception e) { Trouble(e, smoke); return 1; } finally { GameLog.End(); }
     }
@@ -513,13 +513,11 @@ public sealed partial class PlayApp : IKeysHost
         _counts[1] = new("Soldiers", "Sol", w.Soldiers); _counts[2] = new("Engineers", "Eng", w.Engineers); _counts[3] = new("Labourers", "Lab", w.Labourers, Text: _labText, Tip: LabTip, Warn: w.LabourersIdle <= 0); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true);
         return 5; // v0.1.4 (note 7, the owner): no idle-buildings count here; its key still shows the next idle building (WarPanels)
     }
-    /// <summary>v0.1.5: a spectate battle's counts, everybody alive on each side, counted every 10 ticks.</summary>
+    /// <summary>v0.1.5: a spectate battle's counts, everybody alive on each side as the rules count them (the battle's tally, not the bodies drawn): people standing, people down, bugs.</summary>
     private int Watched()
     {
-        if (_sim!.Tick - _countsAt >= 10 || _sim.Tick < _countsAt) { _countsAt = _sim.Tick; _watchedMen = _watchedBugs = 0; foreach (ref readonly var b in _sim.Bodies) if (b.Act != Act.Dead) { if (b.Side == Dirtside.Sim.Side.Humans) _watchedMen++; else if (b.Side == Dirtside.Sim.Side.Bugs) _watchedBugs++; } }
-        _counts[0] = new("People", "Ppl", _watchedMen); _counts[1] = new("Bugs", "Bugs", _watchedBugs, true); return 2;
+        var t = _sim!.Tally; var n = 0; _counts[n++] = new("People", "Ppl", t.Men); if (t.Down > 0) _counts[n++] = new("Down", "Dn", t.Down); _counts[n++] = new("Bugs", "Bugs", t.Bugs, true); return n;
     }
-    private int _watchedMen, _watchedBugs;
     /// <summary>v0.1.5: Restart, under the right of the top bar: the same spectate battle from its beginning.</summary>
     private void Restart(Ui ui)
     {

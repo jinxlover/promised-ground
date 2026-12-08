@@ -53,8 +53,13 @@ public sealed record SpectatePlan
     }
     /// <summary>At: second of battle. Nests of Size bugs, Fire of them fire nests (Flame bugs), put down Out metres in front of the line across Wide metres, then sent at the line.</summary>
     public sealed record WavePart { [JsonPropertyName("_")] public string? Note { get; init; } public float At { get; init; } public int Nests { get; init; } = 1; public int Size { get; init; } = 125; public int Fire { get; init; } public float Out { get; init; } = 300; public float Wide { get; init; } = 300; }
-    /// <summary>Every Every seconds both batteries and the howitzer tanks are told to fire at the thickest bugs between From and To metres in front of the line.</summary>
-    public sealed record BarragePart { [JsonPropertyName("_")] public string? Note { get; init; } public float Every { get; init; } = 20; public float From { get; init; } = 70; public float To { get; init; } = 600; }
+    /// <summary>Every Every seconds both batteries and the howitzer tanks are told to fire at the thickest bugs between From and To metres in front of the line, counted in squares of
+    /// Cell metres; each fires at a strip Wide metres across. With no bugs in reach they look again after Retry seconds.</summary>
+    public sealed record BarragePart
+    {
+        [JsonPropertyName("_")] public string? Note { get; init; }
+        public float Every { get; init; } = 20; public float From { get; init; } = 70; public float To { get; init; } = 600; public float Retry { get; init; } = 3; public float Wide { get; init; } = 40; public float Cell { get; init; } = 25;
+    }
     /// <summary>At that second the Ox tanks drive Out metres in front of the line, and hold there.</summary>
     public sealed record AdvancePart { [JsonPropertyName("_")] public string? Note { get; init; } public float At { get; init; } = 300; public float Out { get; init; } = 60; }
     /// <summary>Where the camera starts: Back metres behind the front line, the view Width metres wide.</summary>
@@ -83,7 +88,7 @@ public sealed record SpectatePlan
         if (p.Trenches.Length == 0) No("no trench line"); foreach (var t in p.Trenches) if (t.Long < 10 || t.Back < 0 || t.Squads < 0) No("a trench line is out of reason");
         if (p.Guns.Howitzers < 0 || p.Guns.Mortars < 0 || p.Tanks.Ox < 0 || p.Tanks.HowitzerTanks < 0) No("a count below 0");
         foreach (var w in p.Waves) if (w.At < 0 || w.Nests < 1 || w.Size < 20 || w.Fire < 0 || w.Fire > w.Nests || w.Out < 30 || w.Wide < 0) No($"the wave at {w.At} s is out of reason");
-        if (p.Barrage.Every <= 0 || p.Barrage.To <= p.Barrage.From || p.TankShells <= 0) No("barrage or shells out of reason");
+        if (p.Barrage.Every <= 0 || p.Barrage.Retry <= 0 || p.Barrage.Wide < 0 || p.Barrage.Cell < 5 || p.Barrage.To <= p.Barrage.From || p.TankShells <= 0) No("barrage or shells out of reason");
         foreach (var s in p.Switches) if (!Enum.TryParse<CheatKind>(s, out var k) || k >= CheatKind.AllOff) No($"\"{s}\" is not a cheat switch");
         return p;
     }

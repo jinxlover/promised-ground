@@ -18,7 +18,7 @@
     { "at": 400, "nests": 8, "size": 125, "fire": 3, "out": 480, "wide": 480 },
     { "at": 500, "nests": 10, "size": 125, "fire": 3, "out": 500, "wide": 500 }
   ],
-  "barrage": { "_": "every so many seconds the pits and the howitzer tanks fire at the thickest bugs between from and to metres in front of the line", "every": 20, "from": 60, "to": 650 },
+  "barrage": { "_": "every so many seconds the pits and the howitzer tanks fire at the thickest bugs between from and to metres in front of the line, counted in squares of cell metres (at most 64 by 64 squares); each fires at a strip wide metres across; with no bugs in reach they look again after retry seconds", "every": 20, "from": 60, "to": 650, "retry": 3, "wide": 40, "cell": 25 },
   "advance": { "_": "at that second the Ox tanks drive out metres in front of the line and hold there", "at": 330, "out": 70 },
   "tankShells": 30,
   "switches": [ "EndlessAmmo", "NoPanic" ],

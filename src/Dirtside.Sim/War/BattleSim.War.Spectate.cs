@@ -27,7 +27,7 @@ public sealed partial class BattleSim
     {
         public readonly SpectatePlan Plan = plan; public Vector2 Mid, Ahead, Across; public float Long; public int Wave; public long NextBarrage, NextShells; public bool Advanced;
         public readonly List<int> Ox = [], Howitzers = []; public bool Speaking; public IDoor? Inner;
-        /// <summary>Living bugs by 25 m square in front of the line, for the barrage (made once).</summary>
+        /// <summary>Living bugs by square (spectate.json barrage.cell) in front of the line, for the barrage (made once; at most 64 by 64 squares).</summary>
         public readonly int[] Count = new int[64 * 64];
         public bool Pass(long tick, in Told order) => Speaking && (Inner?.Pass(tick, order) ?? true);
         public bool Pass(long tick, in Cheat cheat) => Speaking && (Inner?.Pass(tick, cheat) ?? true);
@@ -47,6 +47,7 @@ public sealed partial class BattleSim
         var found = false; for (var k = 0; k < 80 && !found; k++) { st.Mid = ship + ahead * (p.War.Out + (k + 1) / 2 * step * (k % 2 == 0 ? 1 : -1)); found = Clear(st); }
         if (!found) throw new InvalidDataException($"spectate.json: no dry, free ground for the line near {p.War.Out} m from the ship on seed {p.Seed}");
         _stage = st; Door = Door; // whatever door there was stands behind the script's
+        ShowAll = true; // a watcher sees the whole battle: every wave from where it is put down, at night too (the fog is the player's, and nobody plays here)
         float yawAhead = MathF.Atan2(ahead.X, ahead.Y), yawAcross = MathF.Atan2(across.X, across.Y);
         foreach (var t in p.Trenches)
         {
@@ -99,7 +100,7 @@ public sealed partial class BattleSim
         for (; st.Wave < p.Waves.Length && p.Waves[st.Wave].At <= now; st.Wave++) PutWave(p.Waves[st.Wave]);
         if (!st.Advanced && now >= p.Advance.At) { st.Advanced = true; foreach (var k in st.Ox) { var q = _squads[k]; var to = new Vector2(q.X, q.Z) + st.Ahead * (p.Tanks.OxBack + p.Advance.Out); Say(new Told(OrderKind.Move, k, to.X, to.Y)); } }
         if (_tick >= st.NextShells) { st.NextShells = _tick + Ticks(p.TankShells); for (var i = 0; i < _w!.Rides.Length; i++) { ref var r = ref _w.Rides[i]; if (r.Lift == Lift.None) continue; if (r.BattleTank) r.Shells = Math.Max(r.Shells, _d.BattleTank.Shells); else if (r.GunTank) r.Shells = Math.Max(r.Shells, _d.GunTank.Shells); } }
-        if (_tick >= st.NextBarrage) st.NextBarrage = _tick + Ticks(Barrage() ? p.Barrage.Every : 3);
+        if (_tick >= st.NextBarrage) st.NextBarrage = _tick + Ticks(Barrage() ? p.Barrage.Every : p.Barrage.Retry);
     }
 
     /// <summary>A wave's nests stand across the way in front of the line and are sent at the part of the line before them.</summary>
@@ -118,7 +119,7 @@ public sealed partial class BattleSim
     /// <summary>Both batteries and the howitzer tanks are told to fire at the thickest living bugs in front of the line that each can reach. True: somebody was told.</summary>
     private bool Barrage()
     {
-        var st = _stage!; var b = st.Plan.Barrage; const float Cell = 25; var deep = Math.Clamp((int)MathF.Ceiling((b.To - b.From) / Cell), 1, 64); var wide = Math.Clamp((int)MathF.Ceiling((st.Long + 200) / Cell), 1, 64);
+        var st = _stage!; var b = st.Plan.Barrage; var Cell = b.Cell; var deep = Math.Clamp((int)MathF.Ceiling((b.To - b.From) / Cell), 1, 64); var wide = Math.Clamp((int)MathF.Ceiling((st.Long + 200) / Cell), 1, 64);
         var count = st.Count.AsSpan(0, deep * wide); count.Clear(); var all = st.Count; var any = false;
         foreach (ref readonly var v in _b.AsSpan())
         {
@@ -130,7 +131,7 @@ public sealed partial class BattleSim
         bool Fire(int group, Vector2 from, float least, float reach)
         {
             var best = -1; for (var c = 0; c < deep * wide; c++) { if (all[c] == 0 || best >= 0 && all[c] <= all[best]) continue; var r = Vector2.Distance(Spot(c), from); if (r > least + 10 && r < reach - 10) best = c; }
-            if (best < 0) return false; var at = Spot(best); var half = st.Across * 20; Say(new Told(OrderKind.Fire, group, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, (int)FireSize.Full)); return true;
+            if (best < 0) return false; var at = Spot(best); var half = st.Across * (b.Wide / 2); Say(new Told(OrderKind.Fire, group, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, (int)FireSize.Full)); return true;
         }
         for (var k = 0; k < _batteries.Length; k++)
         {

@@ -30,7 +30,7 @@ public class V015SpectateTests(ITestOutputHelper said)
     public void TheBattleBuildsAndStepsWithoutThrowing()
     {
         var p = SpectatePlan.Load(); using var s = p.Make(4); var w = F<object>(s, "_w");
-        Assert.True(s.Spectated); Assert.True(s.Watching(out var at, out var ahead, out var width) && width > 0 && MathF.Abs(ahead.Length() - 1) < 1e-3f);
+        Assert.True(s.Spectated); Assert.True(s.ShowAll, "a watcher must see every bug, at night too"); Assert.True(s.Watching(out var at, out var ahead, out var width) && width > 0 && MathF.Abs(ahead.Length() - 1) < 1e-3f);
         var men = p.Trenches.Sum(t => t.Squads) * s.Data.Squads.Size; var ours = Count(s, b => b.Side == Side.Humans); said.WriteLine($"line at {at}, {ours} of ours");
         Assert.True(ours >= men, $"{ours} of ours, {men} asked for in the trenches"); Assert.Equal(p.Tanks.Ox, OfKind(s, "battle_tank")); Assert.Equal(p.Tanks.HowitzerTanks, OfKind(s, "howitzer_tank"));
         var tubes = F<Array>(s, "_tubes").Cast<object>().Count(t => !F<bool>(t, "Missing")); Assert.Equal(p.Guns.Howitzers + p.Guns.Mortars, tubes);
