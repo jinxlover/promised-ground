@@ -3,6 +3,15 @@
 
 **Coal (was Nitre) is the powder for ammunition (owner, 5 Dec 2026).**
 
+**v0.1.2: what is built (owner's board answers, 6 December 2026; `reports/v012-economy.md`, `v012-crates.md`, `v012-sergeant.md`). This wins over everything below, v0.1.1 included.**
+- **No belts, no power, no trucks carrying goods.** Labourers carry every good on foot: mines and farms to the nearest supply depot with room, works' inputs from stores and piles, works' goods to depots (ammunition to the emptiest), rockets to repair depots. A howitzer is carried by four.
+- **The ship only gives.** It spends what it landed with. Prices are paid at once from the ship and depots together; nothing is walked to a building site. Refunds and salvage lie as **piles** where they fall.
+- **Laser cartridges** are the soldiers' good; **Ammo** covers every kind. "Rounds" is gone.
+- **Ammo crates are fetched, never built**, from supply depots only, by a team of four of the squad when ordered (Get crate); **Unload** sets it down and the team goes back to its squad. Ten times fuller (240 cartridges, 400 shells, 120 rockets), the same size outside, with a switch per kind. A crate destroyed while carried is lost.
+- **Runners** still top up the crate near their squad, only the kinds switched on. Gun crews still stack shells by their gun.
+- **Every soldier has a kit:** cartridges for his weapon, grenades, smoke tins, med kits, tools; 8 slots. Men give and take with mates, the dead, piles, depots and crates, and take small things from our dead by themselves when quiet. Weapons can't be picked up; a pack doesn't slow a man.
+- **Scrapped by the owner:** rations, the mess hall, starving.
+
 **v0.1.1: what is built (owner, 6 December 2026; `reports/v011-supply.md`). This wins over the rest of this file where they differ.**
 - **Runners carry.** No Bearer squad: each rifle squad's own runner walks from the nearest supply depot (or the ship) to the ammo crate near his squad (within 60 m) when it is under half full, and fills it. He doesn't go while his squad is in melee. A dead runner's load is lost.
 - **Ammo crates hold every kind:** rounds, shells and rockets (24 / 40 / 12). A small box, 2 iron, built by any squad that logically could (a rifle squad's engineer, Engineers, the Construction Vehicle, workers), outside the border too. It is the plain first form of the shelf. Squads, bunker runners, tanks, gun crews and the Sower draw from it.
