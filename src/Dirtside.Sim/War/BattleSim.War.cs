@@ -105,7 +105,7 @@ public sealed partial class BattleSim
 
     private (Squad[], Tube[], Household[], Body[]) MusterWar(BattleSetup setup)
     {
-        var bodies = new List<Body>(); var squads = new List<Squad>(); var tubes = new List<Tube>(); var id = 0; var size = _d.Squads.Size; var crew = _d.Squads.Crew; var p = _w!.Planet;
+        var bodies = new List<Body>(); var squads = new List<Squad>(); var tubes = new List<Tube>(); var id = 0; var size = Math.Clamp(_d.Squads.Size, 1, Math.Max(1, _d.Squads.Most)); /* v0.1.2 (squads W4): never more than squads.most */ var crew = _d.Squads.Crew; var p = _w!.Planet;
         Squad Group(int count, Order order, Trade trade)
         {
             var q = new Squad(count) { I = squads.Count, First = bodies.Count, Count = count, Leader = bodies.Count, OldLeader = bodies.Count, Order = order, Nerve = 1, Spare = true, Trade = trade, Player = true, RearX = p.ShipX, RearZ = p.ShipZ, X = p.ShipX, Z = p.ShipZ }; squads.Add(q);
