@@ -1,5 +1,5 @@
 """v0.1.2 humans (B4 stand-ins 8, 9, 10; B16 4.2): what our men hold and carry, small real models the crowd draws on a man's joint (src/Dirtside/Crowd/CrowdPart.cs Props).
-Register rows: GAME_BIBLE 8.24 (and 8.20 for the lasers).
+Register rows: GAME_BIBLE 8.25 (and 8.20 for the lasers).
 
     E:/Blender/4.2/blender.exe -b --factory-startup --python tools/blender/humans/build_held.py -- [name ...] [--out DIR]
 
