@@ -18,7 +18,7 @@ public static unsafe partial class ShaderLoader
     /// which stage it is compiled into.
     /// </summary>
     /// v0.1.5: in the variant the card can run: with rays (<see cref="GpuContext.HasRays"/>) or plain, as v0.1.4 compiled it.
-    public static VkShaderModule Load(GpuContext gpu, string fileName) => Module(gpu, Spirv(fileName, gpu.HasRays, out _), fileName);
+    public static VkShaderModule Load(GpuContext gpu, string fileName) => Module(gpu, Variant(fileName, gpu.HasRays, out _), fileName);
 
     /// <summary>v0.1.5: shaders that only a card with rays runs (they trace and nothing else); the plain variant has none of them.</summary>
     public static readonly string[] RaysOnly = ["rt_ambient.comp"];
@@ -33,11 +33,18 @@ public static unsafe partial class ShaderLoader
         var all = new List<(string File, bool Rays)>();
         foreach (var variant in rays is { } only ? [only] : new[] { true, false })
             all.AddRange(files.Where(f => variant || !RaysOnly.Contains(f)).Select(f => (f, variant)));
-        Parallel.ForEach(all, f => { var bytes = Spirv(f.File, f.Rays, out var key, fresh); File.WriteAllBytes(Path.Combine(to, key + ".spv"), bytes); });
+        Parallel.ForEach(all, f => { var bytes = Variant(f.File, f.Rays, out var key, fresh); File.WriteAllBytes(Path.Combine(to, key + ".spv"), bytes); });
         return all.Count;
     }
 
-    private static byte[] Spirv(string fileName, bool rays, out string key, bool fresh = false)
+    /// <summary>The checks' way in (by reflection, in many test files): the variant with rays, after the plain one has compiled too (when there is one).</summary>
+    private static byte[] Spirv(string fileName, out string key)
+    {
+        if (!RaysOnly.Contains(fileName)) Variant(fileName, false, out _);
+        return Variant(fileName, true, out key);
+    }
+
+    private static byte[] Variant(string fileName, bool rays, out string key, bool fresh = false)
     {
         var path = Path.Combine(Folder, fileName);
         if (!File.Exists(path))

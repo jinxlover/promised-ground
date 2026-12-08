@@ -53,16 +53,19 @@ public class V015RtTests
         Assert.Contains("cascadeSunShadow(p, vec3(0.0, 1.0, 0.0), 0.5)", Kept(ShaderLoader.Preprocess(Path.Combine(ShaderLoader.Folder, "fx.comp"), "STAGE_COMPUTE", rays: false)));
     }
 
-    /// <summary>The lines left after #ifdef RT / #ifndef RT / #else / #endif with RT undefined (only these blocks; other #if lines are kept as they are).</summary>
-    private static string Kept(string source)
+    private static string Kept(string source) => Variant(source, rays: false);
+
+    /// <summary>The lines a variant keeps after #ifdef RT / #ifndef RT / #else / #endif (only these blocks; other #if lines are kept as they are).
+    /// Public: the ray checks (RtGroundTests, RtAmbientTests) read the ray-traced lines of a file through it.</summary>
+    public static string Variant(string source, bool rays)
     {
         var keep = new List<string>(); var stack = new Stack<(bool Rt, bool On)>();
         bool On() => stack.All(s => s.On);
         foreach (var raw in source.Split('\n'))
         {
             var l = raw.Trim();
-            if (l == "#ifdef RT") { stack.Push((true, false)); continue; }
-            if (l == "#ifndef RT") { stack.Push((true, true)); continue; }
+            if (l == "#ifdef RT") { stack.Push((true, rays)); continue; }
+            if (l == "#ifndef RT") { stack.Push((true, !rays)); continue; }
             if (l.StartsWith("#if", StringComparison.Ordinal)) { stack.Push((false, true)); keep.Add(raw); continue; }
             if (l == "#else" && stack.Count > 0 && stack.Peek().Rt) { var top = stack.Pop(); stack.Push((true, !top.On)); continue; }
             if (l.StartsWith("#endif", StringComparison.Ordinal) && stack.Count > 0) { var top = stack.Pop(); if (!top.Rt) keep.Add(raw); continue; }

@@ -207,7 +207,7 @@ public class RtAmbientTests
         // who fills it: the land in the look's ground colour, places by kind with their fires, boxes with their light (lumps of ore have none)
         string Code(params string[] path) => Flat(File.ReadAllText(Path.Combine([B5ContractsTests.Repo(), "src", "Dirtside", .. path])));
         Assert.Contains("var tone = RayScene.PackGround(scene.Ground);", Code("Render", "Rt", "RtGround.cs"));
-        Assert.Contains("if (Ground is not null) _rays.Ground = new Vector3(Look.Bounce[0], Look.Bounce[1], Look.Bounce[2]);", Code("Render", "FrameRenderer.cs"));
+        Assert.Contains("if (Ground is not null && _rays is not null) _rays.Ground = new Vector3(Look.Bounce[0], Look.Bounce[1], Look.Bounce[2]);", Code("Render", "FrameRenderer.cs"));
         Assert.Contains("RayScene.Pack(k.RayTone, RayGlow(t));", Code("Places", "PlacePass.cs"));
         Assert.Contains("RayScene.PackBox(new Vector3(b.Colour.X, b.Colour.Y, b.Colour.Z), _lumps ? 0 : b.Half.W);", Code("Places", "BoxPass.cs"));
         Assert.Contains("Colours(first, 1)[0] = Pack(albedo, glow);", Code("Render", "Rt", "RayScene.cs"));
@@ -290,7 +290,8 @@ public class RtAmbientTests
     public void Surfaces_take_the_bounce_light_and_lights_cast_shadows_but_liquids_do_not_mirror()
     {
         var folder = ShaderLoader.Folder;
-        var lighting = Flat(File.ReadAllText(Path.Combine(folder, "lighting.glsl"))); var rt = Flat(File.ReadAllText(Path.Combine(folder, "rt.glsl")));
+        // v0.1.5: the ray-traced lines of each file (a card without rays has v0.1.4's: V015RtTests)
+        var lighting = Flat(V015RtTests.Variant(File.ReadAllText(Path.Combine(folder, "lighting.glsl")), rays: true)); var rt = Flat(V015RtTests.Variant(File.ReadAllText(Path.Combine(folder, "rt.glsl")), rays: true));
         // ambient: the traced light where a drawn pixel has it, by the budget's share; other stages and the held view keep the two-colour sky
         Assert.Contains("colour += diffuseColour * rtAmbient(irradiance, occlusion, s.occlusion, n, normalize(s.geometricNormal));", lighting);
         Assert.Matches(@"vec3 rtAmbient\(vec3 hemisphere, float occlusion, float own, vec3 n, vec3 ng\) \{ #ifdef STAGE_FRAGMENT if \(!rtSkip && rt\.biases\.z > 0\.0\)", rt);

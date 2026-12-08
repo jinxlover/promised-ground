@@ -253,7 +253,7 @@ public class RtGroundTests
     [Fact]
     public void The_sun_is_traced_and_no_shader_reads_the_cascades_for_it()
     {
-        string Read(string file) => File.ReadAllText(Path.Combine(ShaderLoader.Folder, file));
+        string Read(string file) => V015RtTests.Variant(File.ReadAllText(Path.Combine(ShaderLoader.Folder, file)), rays: true); // v0.1.5: the ray-traced lines (a card without rays has v0.1.4's)
         string Code(string file) => string.Join('\n', Read(file).Split('\n').Select(l => l.Contains("//") ? l[..l.IndexOf("//", StringComparison.Ordinal)] : l));
         var lighting = Code("lighting.glsl");
         // the one way to the sun's shadow goes through the ray; the old cascade look-up is still there (other files set its numbers), but nothing calls it
