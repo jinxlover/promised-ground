@@ -187,7 +187,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
                 else if (q.Always >= 0.05f && lampsLit > 0.01f && v.Side != Side.Bugs) _lights.Add((World(q.At), q.Strength * MathF.Max(q.Always, busy) * lampsLit, q.Radius, LightLamp)); // v0.1.2 (night W1): our lamps at night
             if (_extrasChanged) Extras(m, v, at);
             // Build 5 (buildings-wire W4): a roof made as its own piece (the bunker's) is on from afar and off near the camera, where the men show at their ports (interface.json bunker.roofFrom).
-            if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } bi ? bi.Height : m.Max.Y)) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0), Cut = default }); roofs = roofs * 31 + v.Id + 1; }
+            if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } bi ? bi.Height : m.Max.Y)) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0), Cut = new Vector4(0, 0, 0, _kindItem.Cut.W) }); /* v0.1.3 review: the roof keeps whose it is (no night light on theirs) */ roofs = roofs * 31 + v.Id + 1; }
         }
         CarriedCrates(c); // v0.1.2 (crates W2): the crates in their carriers' hands (Crowd/CrateDraw.cs)
         PiecesSettle(piecesHash); // v0.1.2 (cutaway W3): eggs, flags and hearts redraw their kept shadows only when they change
@@ -282,7 +282,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     private void Filled(LiveContext c, KindDraw shut, PlaceModel fm, in Held h, in PlaceView v)
     {
         var look = PlaceFiles.Ruin(v.RuinAge, true, fm.Max.Y); if (look.Gone) return; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y - look.Sink, (float)(v.Z - c.OriginZ));
-        Add(shut, fm.Grown ? GrownLook.Standing(at, v.Yaw, 1, 1, h.Seed, size, 0) : new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, 1, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0) });
+        Add(shut, fm.Grown ? GrownLook.Standing(at, v.Yaw, 1, 1, h.Seed, size, 0) : new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, 1, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0), Cut = new Vector4(0, 0, 0, v.Side == Side.Humans ? 0 : 1) }); // v0.1.3 review: a filled bug hole gets no night light for our side
     }
 
     private static void Add(KindDraw k, in PlaceInstance item) { if (k.Count == k.Items.Length) Array.Resize(ref k.Items, k.Count * 2); k.Items[k.Count++] = item; }

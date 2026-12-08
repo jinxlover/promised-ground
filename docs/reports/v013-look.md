@@ -39,3 +39,12 @@ Done in code. Release build: 0 errors, 49 warnings (all older; none new). The fo
 3. A known Warren is chosen; ours, unknown ones, ruins and works with no floors are not; a cut Warren tells its floor. Broken by letting an unknown Warren be chosen: it failed.
 4. Every shader compiles, the ore lump ones included. Broken by a typo in `ore_lump.frag`: it failed.
 - Also run once, because my changes touch them: `DayClockTests` (the frame block) and `SettingsTests`. All pass.
+
+## Review (8 Dec)
+Each item checked against the playtest evidence and the owner's notes. #5, #17, #29, #30, #33, #42 untouched. No behaviour toggles; new numbers are in data with settings lines.
+- **Fixed: lakes (#44).** In `ground.frag` the new comment had swallowed two statements on the same line: water lost its occlusion (0.62) and kept the ground's translucency. Split back out.
+- **Fixed: night light (#8/#32).** A bug work's roof piece was drawn with `Cut = default`, so it could take our side's night light; it now keeps the building's `Cut.W`. A filled bug hole also gets `Cut.W` 1.
+- Checked and sound: north up (camera yaw 0 gives map -Z up, +X right, the same as the New Game map, the minimap and the compass); Warren choosing, its panel and floor keys; the sight view uses the rules' own night test; ore lumps and pile models (every `pile_<good>` exists); bolt glow by day stays near the beam, night as before.
+- Left as is (small): a chosen Warren's panel reads its health from the war, not from what we last saw. Ctrl+number on a chosen Warren saves it as a building group.
+- **For the merge into main-dirtside:** main now has render-perf, which also adds to the frame block (`outputSize`, fog after the night block) and changes `volume.comp`. `nightSeen` must sit in the same place in `FrameLighting.cs` and `lighting.glsl`, and `DayClockTests` must match both.
+- Build: 0 errors. `V013LookTests` (4) pass after the fixes.
