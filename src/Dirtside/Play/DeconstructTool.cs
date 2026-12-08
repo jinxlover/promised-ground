@@ -20,6 +20,8 @@ public sealed class DeconstructTool
 
     /// <summary>The drag is on now.</summary>
     public bool Dragging => _from is not null;
+    /// <summary>v0.1.2 (ui-build W4): the box of the last marks given, for Ctrl+Z (the build bar takes it and clears it); null: none since.</summary>
+    public (Vector2 From, Vector2 To)? Given { get; set; }
     /// <summary>For tests: what the last answer of the rules was.</summary>
     public DeconstructGuess Guess => _guess;
 
@@ -32,7 +34,7 @@ public sealed class DeconstructTool
         if (input.LeftPressed && at is { } a) { input.LeftPressed = false; _from = a; }
         if (_from is { } f && (input.LeftReleased || !input.LeftDown))
         {
-            input.LeftReleased = false; _from = null; var to = _here ?? f; c.Battle.Give(new Order(OrderKind.Deconstruct, -1, f.X, f.Y, to.X, to.Y)); c.Deeds.Did("deconstruct"); _key = new(float.NaN); // let go over the bar: the square as last seen
+            input.LeftReleased = false; _from = null; var to = _here ?? f; c.Battle.Give(new Order(OrderKind.Deconstruct, -1, f.X, f.Y, to.X, to.Y)); c.Deeds.Did("deconstruct"); if (!_guess.Unmark) Given = (f, to); _key = new(float.NaN); // let go over the bar: the square as last seen
         }
         if (input.LeftDown) input.LeftDown = false;
         if (_here is { } h) Ask(war, _from ?? h, h);

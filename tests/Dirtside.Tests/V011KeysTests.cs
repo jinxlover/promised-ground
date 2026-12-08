@@ -86,6 +86,6 @@ public class V011KeysTests
         Assert.Null(KeysPage.Refused(map, "direct.forward", "W")); Assert.NotNull(KeysPage.Refused(map, "direct.grenade", map["direct"])); Assert.DoesNotContain("1", KeyMap.DirectKeys);
         // Review: keys that type nothing can be given back (Sprint on Shift, Vault on Space), the commander's deeds refuse the modifiers and the arrows.
         Assert.Equal("Shift", KeysPage.PressedKey(["Shift"])); Assert.Null(KeysPage.Refused(map, "direct.sprint", "Shift")); Assert.NotNull(KeysPage.Refused(map, "move", "Shift")); Assert.NotNull(KeysPage.Refused(map, "move", "Up"));
-        host.Remember(host.Settings with { Wasd = true, Keys = new() { ["direct.sprint"] = "F5" } }); map.Use(true, host.Settings.Keys); Frame(ui, host, "F5"); KeysPage.Draw(ui, host, ["Shift"], ""); Assert.Equal("Shift", map["direct.sprint"]);
+        host.Remember(host.Settings with { Wasd = true, Keys = new() { ["direct.sprint"] = "F1" } }); map.Use(true, host.Settings.Keys); Frame(ui, host, "F1"); // v0.1.2 (ui-build W4): F5 is a camera spot's, drawn first now KeysPage.Draw(ui, host, ["Shift"], ""); Assert.Equal("Shift", map["direct.sprint"]);
     }
 }

@@ -161,20 +161,21 @@ public static class CostCard
     // ---- The card: the big picture, the name, the price, the time and the crew, one line of what it is, and in red why it can't be had now.
 
     /// <summary>The card's size in points (its width is <see cref="UiStyle.CardWide"/>).</summary>
-    public static Vector2 CardSize(string picture, string title, string means, in Cost cost, float seconds, int crew, string? reason, Func<string, float, float>? measure = null, Func<string, bool>? has = null) =>
-        Card(null, Vector2.Zero, picture, title, means, cost, seconds, null, crew, reason, measure, has);
+    public static Vector2 CardSize(string picture, string title, string means, in Cost cost, float seconds, int crew, string? reason, Func<string, float, float>? measure = null, Func<string, bool>? has = null, float pictureSize = 0) =>
+        Card(null, Vector2.Zero, picture, title, means, cost, seconds, null, crew, reason, measure, has, pictureSize);
 
     /// <summary>Draws a card with its top left at <paramref name="at"/>; returns its size.</summary>
-    public static Vector2 CardFace(IUi ui, Vector2 at, string picture, string title, string means, in Cost cost, float seconds, Func<Good, int>? have = null, int crew = 0, string? reason = null, Func<string, float, float>? measure = null, Func<string, bool>? has = null) =>
-        Card(ui, at, picture, title, means, cost, seconds, have, crew, reason, measure, has);
+    /// <param name="pictureSize">v0.1.2 (ui-build W4): the picture's size; 0: cards.cardPicture (the card that follows the pointer is smaller).</param>
+    public static Vector2 CardFace(IUi ui, Vector2 at, string picture, string title, string means, in Cost cost, float seconds, Func<Good, int>? have = null, int crew = 0, string? reason = null, Func<string, float, float>? measure = null, Func<string, bool>? has = null, float pictureSize = 0) =>
+        Card(ui, at, picture, title, means, cost, seconds, have, crew, reason, measure, has, pictureSize);
 
-    private static Vector2 Card(IUi? ui, Vector2 at, string picture, string title, string means, in Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, Func<string, float, float>? measure, Func<string, bool>? has)
+    private static Vector2 Card(IUi? ui, Vector2 at, string picture, string title, string means, in Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, Func<string, float, float>? measure, Func<string, bool>? has, float pictureSize = 0)
     {
-        measure ??= GuessFn; const float pad = 10; var wide = UiStyle.CardWide; var room = wide - 2 * pad; var tall = CardTall(picture, title, means, cost, seconds, crew, reason, measure, has, room);
+        measure ??= GuessFn; const float pad = 10; var wide = UiStyle.CardWide; var room = wide - 2 * pad; var big = pictureSize > 0 ? pictureSize : UiStyle.CardPicture; var tall = CardTall(picture, title, means, cost, seconds, crew, reason, measure, has, room, big);
         if (ui is null) return new Vector2(wide, tall);
         ui.Box(at, new Vector2(wide, tall), UiStyle.Glass with { W = MathF.Max(0.92f, UiStyle.Glass.W) }, UiStyle.Round); ui.Box(at, new Vector2(2, tall), Ui.Orange);
         var y = at.Y + pad;
-        if (has?.Invoke(picture) == true) { var pic = MathF.Min(UiStyle.CardPicture, room); ui.Icon(picture, new Vector2(at.X + (wide - pic) / 2, y), pic); y += pic + 6; }
+        if (has?.Invoke(picture) == true) { var pic = MathF.Min(big, room); ui.Icon(picture, new Vector2(at.X + (wide - pic) / 2, y), pic); y += pic + 6; }
         foreach (var line in Wrap(title, room, 16, measure)) { ui.TextAt(new Vector2(at.X + pad, y), line, Ui.Bone, 16); y += 16 * 1.3f; }
         y += 2; var rs = UiStyle.RowIcon; Row(ui, new Vector2(at.X + pad, y), cost, rs, have, 0, 0, measure, has); y += rs + 4;
         if (seconds > 0 || crew > 0) { var w = Marks(ui, new Vector2(at.X + pad, y), rs, seconds, crew, measure, has); y += rs + 4; }
@@ -184,9 +185,9 @@ public static class CostCard
         return new Vector2(wide, tall);
     }
 
-    private static float CardTall(string picture, string title, string means, in Cost cost, float seconds, int crew, string? reason, Func<string, float, float> measure, Func<string, bool>? has, float room)
+    private static float CardTall(string picture, string title, string means, in Cost cost, float seconds, int crew, string? reason, Func<string, float, float> measure, Func<string, bool>? has, float room, float big)
     {
-        var y = 10f; if (has?.Invoke(picture) == true) y += MathF.Min(UiStyle.CardPicture, room) + 6; y += Wrap(title, room, 16, measure).Length * 16 * 1.3f + 2 + UiStyle.RowIcon + 4 + (seconds > 0 || crew > 0 ? UiStyle.RowIcon + 4 : 0) + 2;
+        var y = 10f; if (has?.Invoke(picture) == true) y += MathF.Min(big, room) + 6; y += Wrap(title, room, 16, measure).Length * 16 * 1.3f + 2 + UiStyle.RowIcon + 4 + (seconds > 0 || crew > 0 ? UiStyle.RowIcon + 4 : 0) + 2;
         if (means != "") y += Wrap(means, room, 13, measure).Length * 13 * 1.3f; if (!string.IsNullOrEmpty(reason)) y += Wrap(reason, room, 13, measure).Length * 13 * 1.3f; return y + 8;
     }
 

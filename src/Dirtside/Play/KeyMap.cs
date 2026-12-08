@@ -26,6 +26,8 @@ public sealed class KeyMap
         ("getcrate", "Get crate", "W", "Semicolon"), ("unload", "Unload", "D", "Apostrophe"), ("reverse", "Reverse", "Delete", "Delete"), ("pipette", "Same building", "Backspace", "Backspace"),
         ("floorup", "Floor up", "PageUp", "PageUp"), ("floordown", "Floor down", "PageDown", "PageDown"), ("packup", "Pack up gun", "Insert", "Insert"), ("tow", "Tow", "End", "End"),
         ("inventory", "Kit", "N", "N"), ("idle.labourers", "Next idle labourers", "Slash", "Slash"),
+        // v0.1.2 (ui-build W4; B13 gap 49): the next building of ours with nothing to do (its count is on the top bar). Every letter is taken in W A S D, so Enter there.
+        ("idle.building", "Next idle building", "Apostrophe", "Enter"),
     ];
     /// <summary>v0.1.2 (C0; rts-ui W4 reads them, PlayCamera): the camera's own deeds, moved out of hard-coding. They act only on the view, so camera.right may share E with entrench
     /// (<see cref="SharedByDesign"/>: E entrenches with a squad selected and turns the view with nothing selected); no other two share a key, and none takes a key of <see cref="All"/> but that.</summary>
@@ -76,6 +78,13 @@ public sealed class KeyMap
     public string? TakenBy(string key) => TakenBy(key, false);
     /// <summary>The same among direct control's deeds (direct: true) or the commander's (false): the two never get in each other's way.</summary>
     public string? TakenBy(string key, bool direct) { foreach (var (d, k) in _now) if (k == key && d.StartsWith("direct.", StringComparison.Ordinal) == direct) return d; return null; }
+    /// <summary>v0.1.2 (ui-build W4): the deed of the same list (direct control's, or the commander's and the camera's) that has this key besides <paramref name="deed"/>, leaving out
+    /// a partner it shares the key with on purpose (<see cref="SharedByDesign"/>), or null.</summary>
+    public string? HeldBesides(string key, string deed) { var direct = IsDirect(deed); foreach (var (d, k) in _now) if (k == key && d != deed && IsDirect(d) == direct && !Shared(d, deed)) return d; return null; }
+    /// <summary>The two deeds share a key on purpose (E: Entrench with a squad chosen, Turn right with nothing chosen).</summary>
+    public static bool Shared(string a, string b) { foreach (var (x, y) in SharedByDesign) if (x == a && y == b || x == b && y == a) return true; return false; }
+    /// <summary>The partner a deed shares its key with on purpose, or null.</summary>
+    public static string? SharedWith(string deed) { foreach (var (x, y) in SharedByDesign) { if (x == deed) return y; if (y == deed) return x; } return null; }
     /// <summary>How a key is written for the player: "." for Period.</summary>
     public static string Shown(string key) => key switch { "Period" => ".", "Comma" => ",", "Semicolon" => ";", "Slash" => "/", "Apostrophe" => "'", "LeftBracket" => "[", "RightBracket" => "]", "Backslash" => "\\", "GraveAccent" => "`", _ => key };
     /// <summary>The key's name from a typed letter, or null.</summary>
