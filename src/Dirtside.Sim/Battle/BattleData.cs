@@ -49,7 +49,8 @@ public sealed partial class BattleData
         float ReadyPatience, float ProbeShare, float ProbeFrom, float Rush, float NerveLeast, float NerveMost, float Regroup, float SecondFrom, float Spent, int ShelledMove, float ExposedCost, float HeatCost, float FlankOffset, float BreachCall,
         float Mound, float MoundRadius, float MoundPause, int MoundsEach, float GunFade, float CostFade, float CarryQuiet, float Shock, float NoReturn);
     public sealed record SquadTactics(int Size, float FrontShare, int Outposts, float ReserveShare, int Howitzers, int Mortars, int Crew, float Spacing, float OutpostAhead, float OutpostLeave, int OutpostCrowd, float FireFrom, float HoldFire,
-        float ReportDelay, float Hear, int GrenadeCrowd, float GrenadeSafe, float Arc, float LowAmmo, int BoxRounds, int DumpLoads, int Breach, float Pressed, float FallShare, float Quiet, float Retake, int Most = 60); // v0.1.2 (C0; squads W4): Most: the most squads of ours
+        float ReportDelay, float Hear, int GrenadeCrowd, float GrenadeSafe, float Arc, float LowAmmo, int BoxRounds, int DumpLoads, int Breach, float Pressed, float FallShare, float Quiet, float Retake, int Most = 60,
+        float PostGap = 1.8f, float LineGap = 6, float CloseEnough = 3, float CloseCrowd = 3, float StallAfter = 2.5f, int StallTries = 4, float StallTurn = 1, float StallRest = 12); // v0.1.2 (squads W4): Most: the most men in one squad (a band counts as one); the rest: BattleSim.Move.cs, BattleSim.Bands.cs
     public sealed record PeopleData(float Nerve, float Shaken, float Broken, float Mend, float NerveBack, float LeaderBack, float MateDown, float LeaderDown, float Near, float ShellNear, float PressFade, float Pinned, float Down, float DownBlast,
         float Bleed, float Treat, float TreatMedic, float Back, float BackHealth, float Drag, float RescueReach, float Climb, float Drop, float SkillLeast, float SkillMost);
 
