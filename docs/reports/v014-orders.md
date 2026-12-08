@@ -31,3 +31,10 @@ Release build: 0 errors, 49 warnings (all older; none new). No change to `View.c
 - A line dragged a few metres in front of a trench (ends more than 3.5 m off it) stays in front of it and is not pulled in.
 - Idle bands moving to better cover (`ShiftBand`) still use the old 3 m search, not the new leash.
 - Old checks not run (testing rule): anything that counted on men moving up to 10 m to cover in a formation may need its numbers brought to the new rule at the join.
+
+## Review (adversarial pass, 8 Dec 2026)
+Checked each item against the owner's words in the plan files. Note 11 (whole joined trench, no leg cap, 1.6 m, from the click both ways, squads sorted, ghosts = posts through Post orders), note 1 (leash = formLeash of the gap, in data with a settings line) and note 10 (reach 180 in data and code) do what was asked. No per-tick allocation (scratch grows once), no toggles, no new player text, View.cs untouched. Three defects fixed:
+- **A full trench sent every squad to the one click.** When no place in the trench was free, FillTrench gave up and each squad laid itself round the click, on top of the men already in it. Now they stand behind it, by its places nearest the click (FillTrench.cs). Check added to the note 11 test; seen failing with the fix off.
+- **Engineers could recentre onto work outside our influence.** Only the team's own spot was checked, so a team at the edge took a job up to 180 m further out and then kept its centre there. Now a recentred search only takes work inside our influence; if none, the centre stays where it was (Build.cs).
+- **Idle bands shifting to cover still searched 3 m per man** (was a question above). The owner's words cover every formation, whatever the cover, so ShiftBand now keeps each man within formLeash of the gap to his nearest mate (Cover.cs).
+Build: 0 errors. The three checks pass (run once, and once to confirm after the break test).

@@ -275,7 +275,10 @@ public sealed partial class BattleSim
             if (s is null)
             {
                 q.Site = -1; if (q.QueueN > 0) continue; /* v0.1.2: its queued orders come first, in order (Hands.cs Queues) */ s = Choose(q);
-                if (s is null && ChooseVehicle(q) < 0 && Recentre(q)) s = Choose(q); // v0.1.4 (orders, note 10): nothing left in reach: it looks again from where it stands (BattleSim.War.Jobs.cs)
+                if (s is null && ChooseVehicle(q) < 0) // v0.1.4 (orders, note 10): nothing left in reach: it looks again from where it stands (BattleSim.War.Jobs.cs), only for work inside our influence
+                {
+                    float ax = q.AnchorX, az = q.AnchorZ; if (Recentre(q)) { s = Choose(q); if (s is not null && !InInfluence(s.X, s.Z)) s = null; if (s is null) SetAnchor(q, ax, az); }
+                }
                 if (s is null) { var v = ChooseVehicle(q); if (v >= 0) { q.Site = RepairBase + v; q.SiteAt = -1; GoWork(q, VehicleAt(v)); } continue; } // nothing to build or mend in reach: a hurt vehicle
                 q.Site = s.Number; q.SiteAt = s.Slot; _crowd[s.Slot]++; if (!InReach(q, s)) SetAnchor(q, s.X, s.Z); // a far one the player placed: the team's anchor goes with it
                 if (s is { Long: > 0, Built: < 1 } && TeamStretch(q, s, false) < 0) { q.Site = -1; _crowd[s.Slot]--; continue; }

@@ -27,7 +27,7 @@ public sealed partial class BattleSim
     /// <summary>The squad's posts along the dug trench nearest X, Z (within commands.trenchNear): a place every commands.trenchSpace metres, from where X, Z meets it outwards, leaving out places
     /// other squads hold or were given, along every line joined to it (v0.1.4, note 11: the whole connected trench, round its bends; <see cref="FillTrench"/>). Still men over: half places
     /// between (v0.1.3, #34), then the nearest cover behind it, never its lip. They face across it: the side of face (zero: towards the bugs, <see cref="TrenchFace"/>).
-    /// False, and the posts as they were: no dug trench there, or not one free place in it.</summary>
+    /// False: no dug trench there (a full one: they stand behind it).</summary>
     private bool TrenchPosts(Squad q, float x, float z, Vector2 face)
     {
         FillClear(); if (_fillSet.Length == 0) _fillSet = new int[16]; _fillSet[_fillN++] = q.I; var p = new Vector2(x, z); return FillTrench(p, p, face, true);
@@ -188,6 +188,13 @@ public sealed partial class BattleSim
     private float ShiftBand(Squad head, Vector2 d, Vector2 face)
     {
         var sum = 0f; var t0 = _takenN; var yaw = MathF.Atan2(face.X, face.Y);
+        // v0.1.4 (orders review, note 1: "each man may move only a short way from his own spot, whatever the cover"): each man looks for cover only within commands.formLeash of the
+        // gap to his nearest mate in the shape, measured before it moves (scratch grown once, no garbage after).
+        var men = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I) continue; for (var i = 0; i < m.Count; i++) if (_b[m.First + i].Able) men++; }
+        if (_shiftAt.Length < men) { _shiftAt = new Vector2[Math.Max(men, _shiftAt.Length * 2)]; _shiftLeash = new float[_shiftAt.Length]; }
+        var at = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I) continue; for (var i = 0; i < m.Count; i++) if (_b[m.First + i].Able) _shiftAt[at++] = new Vector2(m.PostX[i], m.PostZ[i]); }
+        var c = _d.Commands; for (var j = 0; j < men; j++) { var near = float.MaxValue; for (var o = 0; o < men; o++) if (o != j) near = MathF.Min(near, Vector2.DistanceSquared(_shiftAt[j], _shiftAt[o])); _shiftLeash[j] = near == float.MaxValue ? c.FormSnap : Math.Clamp(MathF.Sqrt(near) * MathF.Max(0, c.FormLeash), 0, MathF.Max(0, c.FormSnap)); }
+        at = 0;
         try
         {
             for (var k = 0; k < Infantry; k++)
@@ -195,7 +202,7 @@ public sealed partial class BattleSim
                 var m = _squads[k]; if (m.Band != head.I) continue; var last = Vector2.Zero;
                 for (var i = 0; i < m.Count; i++)
                 {
-                    if (!_b[m.First + i].Able) continue; var best = Best(m, new Vector2(m.PostX[i], m.PostZ[i]) + d, face, i, true); var node = _g.NodeOn(best.X, best.Y); m.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node];
+                    if (!_b[m.First + i].Able) continue; var best = Best(m, new Vector2(m.PostX[i], m.PostZ[i]) + d, face, i, true, _shiftLeash[at++]); var node = _g.NodeOn(best.X, best.Y); m.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node];
                     m.PostX[i] = best.X; m.PostZ[i] = best.Y; m.PostYaw[i] = yaw; m.Anchor = -1; sum += Score(best.X, best.Y, face); last = best;
                 }
                 LayRest(m, last.X, last.Y); for (var i = 0; i < m.Count; i++) if (_b[m.First + i].Able && _takenN < _taken.Length) _taken[_takenN++] = new Vector2(m.PostX[i], m.PostZ[i]);
@@ -204,6 +211,8 @@ public sealed partial class BattleSim
         finally { _takenN = t0; }
         return sum;
     }
+
+    [Save.Made("scratch of ShiftBand")] private Vector2[] _shiftAt = new Vector2[64]; [Save.Made("scratch of ShiftBand")] private float[] _shiftLeash = new float[64];
 
     /// <summary>The way an idle squad watches: towards the bugs it sees, else away from where it would run (the bugs it knows of), else as it faces.</summary>
     private Vector2 IdleFace(Squad q)

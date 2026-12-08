@@ -104,7 +104,7 @@ public sealed partial class BattleSim
     /// (<see cref="FillAdd"/>): every able man a place in it, commands.trenchSpace apart, nearest the click (the drag's stretch, from its middle) first, out both ways, along every line
     /// joined to it; squad after squad sorted by where they stand, so their ways don't cross; the rest behind it in cover. squeeze (one squad alone, v0.1.3 #34): before anyone stands
     /// behind, half places between. face: the side the men face (zero: towards the bugs, <see cref="TrenchFace"/>). Written into the squads' posts. False, posts as they were: no dug
-    /// trench there (or the drag doesn't follow one), or not one free place in it.</summary>
+    /// trench there (or the drag doesn't follow one). A full trench: everyone behind it, by its places nearest the click.</summary>
     private bool FillTrench(Vector2 a, Vector2 b, Vector2 face, bool squeeze)
     {
         var c = _d.Commands; if (_w is null || c.TrenchNear <= 0 || c.TrenchSpace <= 0 || _fillN == 0) return false; var men = 0;
@@ -145,6 +145,8 @@ public sealed partial class BattleSim
                 for (var o = 0; o < sel && !held; o++) held = Vector2.DistanceSquared(_plP[_plSel[o]], p) < room * room; // two lines meeting: never two men on one spot
                 if (held || Held(q0, p, 0, room)) continue; _plSel[sel++] = k;
             }
+            var free = sel; // places men may take; when the trench is full, its places nearest the click only show where to stand behind it (review: before, a full trench sent every squad to the one click)
+            if (free == 0) for (var n = 0; n < _plN && sel < men; n++) { var k = _plIdx[n]; if (!_plHalf[k]) _plSel[sel++] = k; }
             if (sel == 0) { for (var j = 0; j < _fillN; j++) PutPostsBack(_squads[_fillSet[j]]); return false; }
             for (var o = 0; o < sel; o++) _plSort[o] = _plS[_plSel[o]]; Array.Sort(_plSort, _plSel, 0, sel); // one way along the trench to the other
 
@@ -158,7 +160,7 @@ public sealed partial class BattleSim
             {
                 var q = _squads[g]; var able = 0; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) able++; if (able == 0) continue;
                 var w = 0; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) { who[w] = i; wk[w++] = AlongKey(new Vector2(_b[q.First + i].X, _b[q.First + i].Z), sel); }
-                var inTrench = Math.Min(able, sel - next); if (inTrench > 0) { var part = wk[..able]; part.Sort(who[..able]); } // the men in trench order; those over keep theirs
+                var inTrench = Math.Max(0, Math.Min(able, free - next)); if (inTrench > 0) { var part = wk[..able]; part.Sort(who[..able]); } // the men in trench order; those over keep theirs
                 var mid = Vector2.Zero; var midN = 0;
                 for (var m = 0; m < able; m++)
                 {

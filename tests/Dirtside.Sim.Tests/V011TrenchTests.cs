@@ -121,6 +121,11 @@ public class V011TrenchTests
             for (var c = a + 1; c < m; c++) Assert.True(Vector2.Distance(p, new(posts[c].X, posts[c].Z)) > 0.7f, "two men on one spot");
         }
         Assert.Equal(12, inn);
+        // Review: the trench now full (those two sent), two more squads clicked on it stand behind it, not on top of the men in it. Broken once: a full trench sending them to the click.
+        var held = new List<Vector2>(); var at1 = 0; foreach (var o in into.AsSpan(0, n)) { var men = 0; while (at1 < m && s.GroupOf(posts[at1].Body) == o.Group) { var p = posts[at1++]; held.Add(new(p.X, p.Z)); s.Give(new Order(OrderKind.Post, o.Group, p.X, p.Z, p.X + MathF.Sin(p.Yaw) * 10, p.Z + MathF.Cos(p.Yaw) * 10, What: men++)); } s.Give(o); }
+        var r3 = new[] { Raise(s, 60, short0.X - 40, short0.Y), Raise(s, 60, short0.X - 40, short0.Y + 20) }; s.Step(); n = s.LineUp(r3, new Order(OrderKind.Move, -1, short0.X, short0.Y + 10), into); m = s.CopyPosts(into.AsSpan(0, n), posts);
+        Assert.Equal(sq[r3[0]].Able + sq[r3[1]].Able, m);
+        for (var a = 0; a < m; a++) { var p = new Vector2(posts[a].X, posts[a].Z); Assert.False(g.Dug(p.X, p.Y) || g.Lip(p.X, p.Y), $"full trench: ghost {a} in it or on its lip"); foreach (var h in held) Assert.True(Vector2.Distance(p, h) > 1, "full trench: a man sent onto one already in it"); }
     }
 
     /// <summary>Note 1: a dragged line of two squads over ground with shell holes, and one squad on rolling ground with none: every man's place is within commands.formLeash of the gap
