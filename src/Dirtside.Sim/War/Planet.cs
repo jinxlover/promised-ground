@@ -55,7 +55,7 @@ internal sealed class Planet
                 var r = nd.Range(o.NearFrom, MathF.Max(o.NearFrom, o.NearTo)); var a = nd.Range(-1.1f, 1.1f); var at = ship + r * new Vector2(MathF.Cos(a), MathF.Sin(a)); var free = true; foreach (var q in ore) free &= Vector2.Distance(new(q.X, q.Z), at) >= q.Radius + 12 + 25; if (!free) continue;
                 float lo = 1e9f, hi = -1e9f; for (var k = 0; k < 7; k++) { var e = k == 6 ? at : at + 12 * new Vector2(MathF.Cos(k * 1.0472f), MathF.Sin(k * 1.0472f)); var h = earth.Base(e.X, e.Y); lo = MathF.Min(lo, h); hi = MathF.Max(hi, h); } if (hi - lo < bs) { bs = hi - lo; best = at; }
             }
-            Add(o.Good, best.X, best.Y, 12, o.Near);
+            if (bs < float.MaxValue) Add(o.Good, best.X, best.Y, 12, o.Near); // no free spot tried: no field (never one under the ship); the kit then leaves its mine out
         }
         foreach (var p in ore) { earth.Wear(p.X, p.Z, p.Radius, 0.8f); for (var i = 0; i < 5; i++) earth.Wear(p.X + dice.Range(-1, 1) * p.Radius, p.Z + dice.Range(-1, 1) * p.Radius, p.Radius * 0.4f, 0.6f); }
         // v0.1.1 (A6.2): colonies on the proving ground only when a test asks: on the rich fields between and beside the two, one each, the furthest from both first.

@@ -42,3 +42,9 @@ Worktree E:/Dirtside-data/wt/v014-hud, branch track/v014-hud (cut from v014). Vi
 ## Questions for the owner
 - The near copper field is placed only by our ship, not by the Hive. Should the Hive get one too?
 - Kit labourers raised from 20 to 24 so the copper mine has a crew. Keep?
+
+## Review (v0.1.4 review pass)
+- Note 3: checked. Bars only with Alt and only for groups in hand; hurt, hover, strip card and vehicles no longer show one. The rings are drawn (Chosen_) before the bars in the same frame, so the bar uses this frame's rings. SpreadBars only moves bars down and ends with no overlaps (each bar moves past each earlier one at most once). No per-frame allocation. No change needed.
+- Note 6: the sweep missed one kind: research cards whose words only repeated the "Opens:" line under them. Cut (data/battle/war.json, research makes): artillery "Unlocks the gun works and the pits.", officers "Unlocks officers at the ship.", listening post "Unlocks the listening post.", Construction Vehicle "Unlocks the Construction Vehicle.", field kit "Unlocks the fitting hall.", repair depot "Unlocks the repair depot.", rocketry "The Sower rocket truck, and rockets.". The research panel now skips an empty line (ResearchTree.cs). Kept: howitzer tank, battle tank, steel (their "Opens:" doesn't say it).
+- Note 5: checked KitOne (whole footprint inside the influence, nearest spot to the ship first, left out if none) and the copper field on both map kinds. Fixed: on the proving ground, if none of the 32 spots tried was free, the copper field went on the ship itself; now no field is made then (the kit leaves the mine out, as the owner's rule says).
+- Built (no errors). Ran V014KitTests and V014HudTests once after the fixes: pass.

@@ -228,7 +228,7 @@ public sealed class ResearchTree
             ui.Space(112); ui.Text(Plain(m.Shown), Ui.Bone, 18);
             var queued = Place(t); var state = IsKnown(t) ? "Known" : queued == 0 ? $"Being researched: {head.Part * 100:0}%{(head.Why != "" ? ". " + head.Why : "")}" : queued > 0 ? $"In the queue, number {queued + 1}." : Ready(t) ? "Ready" : "Needs Research"; // v0.1.3 (playtest #21)
             ui.Text(state, IsKnown(t) ? Known : Ready(t) || queued >= 0 ? Can : Locked, 14);
-            ui.Text(m.Means, Ui.Bone, 14);
+            if (m.Means != "") ui.Text(m.Means, Ui.Bone, 14); // v0.1.4 (note 6): a research whose card would only repeat its "Opens:" line says nothing more
             if (!IsKnown(t)) { if (u is not null) u.Price(m.Cost, 16, _stock.Have, m.Seconds, 0); else ui.Price(m.Cost, 16, _stock.Have); }
             var needs = ""; foreach (var p in _needs[t]) needs += (needs == "" ? "" : ", ") + Plain(_techs[p].Shown) + (IsKnown(p) ? " (known)" : ""); ui.Text(needs == "" ? "Needs nothing" : "Needs: " + needs, needs == "" || Ready(t) ? Ui.Dim : Locked, 13);
             if (!_unlocks.TryGetValue(m.Number, out var opens)) _unlocks[m.Number] = opens = c.War?.Unlocks(m.Number) ?? ""; if (opens != "") ui.Text("Opens: " + opens, Ui.Bone, 13);
