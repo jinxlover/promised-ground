@@ -14,6 +14,8 @@ layout(std430, set = 1, binding = 3) writeonly buffer LitOut { Lit p[]; } lit;
 layout(std430, set = 1, binding = 7) readonly buffer Small { uint i[]; } list;
 
 const float G = GRAVITY;
+// The moment every particle is made for: now, or (for its motion) the last frame's.
+float fxNow = 0.0;
 const float TAU = 6.2831853;
 
 uvec4 hash4(uvec4 v)
@@ -123,7 +125,7 @@ vec3 hotColour(float heat) { return mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0
 
 Lit small(Event e, uint j)
 {
-    float t = pc.a.x - e.at.w;
+    float t = fxNow - e.at.w;
     if (t < 0.0 || t > e.more.z)
         return none();
     float seed = e.more.y, size = e.dir.w;
@@ -314,7 +316,7 @@ Lit small(Event e, uint j)
 
 Lit make(Event e, uint what, uint j, int ground)
 {
-    float t = pc.a.x - e.at.w;
+    float t = fxNow - e.at.w;
     if (t < 0.0)
         return none();
     float seed = e.more.y, k = e.dir.w, q = sqrt(k);
@@ -534,7 +536,7 @@ vec3 rocketWay(Event e, float t) { return normalize(e.dir.xyz * motorSpeed(e.mor
 
 Lit rocket(Event e, uint what, uint j)
 {
-    float t = pc.a.x - e.at.w;
+    float t = fxNow - e.at.w;
     if (t < 0.0)
         return none();
     float seed = e.tint.w, end = rocketEnd(e);
@@ -635,20 +637,34 @@ Lit rocket(Event e, uint what, uint j)
     return puff(p, radius, mix(LOOK(LOOK_DUST) * 1.6, vec3(0.40, 0.38, 0.35), r2.y * 0.6), 0.75 * clamp(t / 0.03, 0.0, 1.0) * pow(1.0 - t / life, 1.3), r2.z, t / life);
 }
 
+Lit build(uvec4 b, uint i)
+{
+    if (i >= b.w)
+        return none();
+    if (b.y == E_SMALL)
+        return small(events.e[list.i[b.x + i / 8u]], i % 8u);
+    if (b.y >= E_ROCKET)
+        return rocket(events.e[b.x], b.y, b.z + i);
+    return make(events.e[b.x], b.y, b.z + i, int(events.e[b.x].more.x));
+}
+
 void main()
 {
     uint block = gl_WorkGroupID.x, i = gl_LocalInvocationID.x;
     uvec4 b = blocks.b[block].v;
-    Lit o;
-    if (i >= b.w)
-        o = none();
-    else if (b.y == E_SMALL)
-        o = small(events.e[list.i[b.x + i / 8u]], i % 8u);
-    else if (b.y >= E_ROCKET)
-        o = rocket(events.e[b.x], b.y, b.z + i);
-    else
-        o = make(events.e[b.x], b.y, b.z + i, int(events.e[b.x].more.x));
+    fxNow = pc.a.x;
+    Lit o = build(b, i);
     int shape = int(o.par.x + 0.5);
+    o.was = vec4(0.0);
+    // Solid things (lumps, grains, the earth's ribbons): made again for the last frame's moment, so TAA can fetch their history where they were.
+    if (o.colour.a > 0.002 && pc.b.w > 0.0 && (shape == K_LUMP || shape == K_DOT || shape == K_DIRT))
+    {
+        fxNow = pc.a.x - pc.b.w;
+        Lit before = build(b, i);
+        if (before.colour.a > 0.002 && int(before.par.x + 0.5) == shape)
+            o.was = vec4(before.head.xyz, 1.0);
+        fxNow = pc.a.x;
+    }
     if (o.colour.a > 0.002 && shape != K_GLOW && shape != K_FLASH)
     {
         vec3 sun, amb;

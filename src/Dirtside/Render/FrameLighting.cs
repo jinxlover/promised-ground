@@ -143,6 +143,11 @@ public struct FrameConstants
     /// <summary>v0.1.3 (look, playtest #8/#32): our own side stays readable at night. x the soft light on our men, labourers and vehicles (look.day.oursFill x the night), y the pale
     /// edge round them (oursRim x the night), z the soft light on our buildings (oursPlaces x the night), w the moon's sheen on lakes and rivers (look.day.lakeMoon x the night). All 0 by day.</summary>
     public Vector4 NightSeen;
+    // ---- track/render-perf (8 December 2026).
+    /// <summary>The picture TAA rebuilds (the window's size): width, height, 1/width, 1/height. <see cref="Screen"/> is the render's, which may be smaller.</summary>
+    public Vector4 OutputSize;
+    /// <summary>The fog grid for far and old smoke (Render/FogGrid.cs): x slices, y depth of the farthest slice (m), z 1 = in use, w its strength.</summary>
+    public Vector4 Fog;
 }
 
 /// <summary>

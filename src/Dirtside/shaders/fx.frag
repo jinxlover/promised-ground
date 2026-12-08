@@ -18,6 +18,11 @@ layout(location = 6) flat in vec3 vAmb;
 layout(location = 7) flat in vec3 vRight;
 layout(location = 8) flat in vec3 vUp;
 layout(location = 9) flat in vec3 vBack;
+layout(location = 10) flat in vec4 vMotion;
+// SceneTargets.Particles: what TAA should know about this pixel (the largest value written wins; see there for the bits).
+layout(set = 1, binding = 8, r32ui) uniform coherent uimage2D particleInfo;
+// Tested against the scene's depth before shading (this shader writes no depth), so hidden particles leave nothing in particleInfo.
+layout(early_fragment_tests) in;
 
 layout(location = 0) out vec4 outColour;
 
@@ -159,4 +164,15 @@ void main()
     if (cover < 0.003)
         discard;
     outColour = adds ? vec4(rgb * cover, 0.0) : vec4(rgb * cover, cover);
+
+    // For TAA: glowing streaks and flashes change too fast for any history (trust it least); soft smoke a little; solid lumps, grains and
+    // ribbons of earth are followed to where they were last frame instead.
+    float reactive = adds ? cover : shape == K_PUFF ? 0.35 * cover : shape == K_DIRT ? 0.45 * cover : 0.15 * cover;
+    bool solid = vMotion.z > 0.5 && cover > 0.5 && (shape == K_LUMP || shape == K_DOT || shape == K_DIRT);
+    uint r7 = uint(clamp(reactive, 0.0, 1.0) * 127.0 + 0.5);
+    if (r7 > 0u || solid)
+    {
+        uvec2 m = solid ? uvec2(clamp(round(vMotion.xy * 16.0) + 2048.0, vec2(0.0), vec2(4095.0))) : uvec2(2048u);
+        imageAtomicMax(particleInfo, px, (r7 << 25) | (solid ? 1u << 24 : 0u) | (m.x << 12) | m.y);
+    }
 }

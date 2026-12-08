@@ -17,6 +17,7 @@ layout(location = 6) flat out vec3 vAmb;
 layout(location = 7) flat out vec3 vRight;
 layout(location = 8) flat out vec3 vUp;
 layout(location = 9) flat out vec3 vBack;
+layout(location = 10) flat out vec4 vMotion; // xy previous minus now (pixels, unjittered), z 1 = known (fx.frag tells TAA)
 
 void main()
 {
@@ -26,6 +27,7 @@ void main()
     vPix = vec2(0.0);
     vSeg = vRad = vColour = vPar = vec4(0.0);
     vSun = vAmb = vRight = vUp = vBack = vec3(0.0);
+    vMotion = vec4(0.0);
     if (L.colour.a <= 0.002)
         return;
     int shape = int(L.par.x + 0.5);
@@ -72,4 +74,10 @@ void main()
     vBack = normalize(frame.camera.xyz - L.head.xyz);
     vRight = normalize(cross(vec3(0.0, 1.0, 0.0), vBack) + vec3(1e-5, 0.0, 0.0));
     vUp = cross(vBack, vRight);
+    if (L.was.w > 0.5)
+    {
+        vec4 now = frame.viewProjNoJitter * vec4(L.head.xyz, 1.0), before = frame.prevViewProj * vec4(L.was.xyz, 1.0);
+        if (now.w > nearW && before.w > nearW)
+            vMotion = vec4((before.xy / before.w - now.xy / now.w) * 0.5 * frame.screen.xy, 1.0, 0.0);
+    }
 }

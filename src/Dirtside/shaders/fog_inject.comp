@@ -1,0 +1,111 @@
+#version 450
+
+// The fog grid, step 1: pour the puffs into each cell and light it (fog_common.glsl). One work group = 8 x 8 cells of one slice; the puffs
+// that can reach the group are found once and shared.
+#include "lighting.glsl"
+#include "fog_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+#define MOST_SHARED 128
+shared vec4 groupSphere;
+shared uint groupCount;
+shared uint groupList[MOST_SHARED];
+
+float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5); }
+
+void main()
+{
+    ivec3 cell = ivec3(gl_GlobalInvocationID.xy, gl_WorkGroupID.z);
+    uint local = gl_LocalInvocationIndex;
+    vec3 eye = frame.camera.xyz;
+    if (local == 0u)
+    {
+        // A sphere round the group's 8 x 8 cells of this slice: its four corner rays at the slice's near and far side.
+        vec2 lo = vec2(gl_WorkGroupID.xy * 8u) / vec2(FOG_X, FOG_Y), hi = vec2(gl_WorkGroupID.xy * 8u + 8u) / vec2(FOG_X, FOG_Y);
+        float d0 = fogDistance(float(cell.z)), d1 = fogDistance(float(cell.z) + 1.0);
+        vec3 pts[8];
+        for (int k = 0; k < 4; k++)
+        {
+            vec3 r = fogRay(vec2(k % 2 == 0 ? lo.x : hi.x, k / 2 == 0 ? lo.y : hi.y));
+            pts[k] = eye + r * d0;
+            pts[k + 4] = eye + r * d1;
+        }
+        vec3 c = vec3(0.0);
+        for (int k = 0; k < 8; k++)
+            c += pts[k];
+        c /= 8.0;
+        float rad = 0.0;
+        for (int k = 0; k < 8; k++)
+            rad = max(rad, length(pts[k] - c));
+        groupSphere = vec4(c, rad);
+        groupCount = 0u;
+    }
+    barrier();
+    int count = int(fogPush.params.x);
+    for (int i = int(local); i < count; i += 64)
+    {
+        vec4 at = puffs[i].at;
+        if (length(at.xyz - groupSphere.xyz) < at.w + groupSphere.w)
+        {
+            uint slot = atomicAdd(groupCount, 1u);
+            if (slot < MOST_SHARED)
+                groupList[slot] = uint(i);
+        }
+    }
+    barrier();
+    if (any(greaterThanEqual(cell.xy, ivec2(FOG_X, FOG_Y))))
+        return;
+
+    vec2 uv = (vec2(cell.xy) + 0.5) / vec2(FOG_X, FOG_Y);
+    vec3 dir = fogRay(uv);
+    vec3 p = eye + dir * fogDistance(float(cell.z) + 0.5);
+    float sigma = 0.0;
+    vec3 albedo = vec3(0.0);
+    uint n = min(groupCount, uint(MOST_SHARED));
+    for (uint k = 0u; k < n; k++)
+    {
+        FogPuff f = puffs[groupList[k]];
+        vec3 q = (p - f.at.xyz) / f.at.w;
+        float r2 = dot(q, q);
+        if (r2 >= 1.0)
+            continue;
+        float shape = (1.0 - r2) * (1.0 - r2);
+        // Torn by the volumes' billow noise, drifting with the wind, so a veil is never a smooth ball.
+        vec3 np = (p - fogPush.wind.xyz * fogPush.params.y * 0.6) / (4.0 + 0.15 * f.at.w) + f.more.x * 0.37;
+        float billow = textureLod(fogNoise, np, 0.0).g * 0.65 + textureLod(fogNoise, np * 2.7 + 0.5, 0.0).a * 0.35;
+        float s = f.look.w * shape * mix(1.0, smoothstep(0.15, 0.85, billow) * 1.6, f.more.y);
+        sigma += s;
+        albedo += f.look.rgb * s;
+    }
+    if (sigma <= 1e-6)
+    {
+        imageStore(scatterGrid, cell, vec4(0.0));
+        return;
+    }
+    albedo /= sigma;
+
+    // Light: the sun through the shadow cascades (cheap taps; the cell is large) and what the marched clouds let through, the sky and the
+    // ground's bounce, the fires (point lights) and the bolts.
+    shadowBlockers = 3;
+    shadowTaps = 3;
+    float noise = fract(dot(vec2(cell.xy), vec2(0.06711056, 0.00583715)) * 52.9829189);
+    float sun = sunShadow(p, frame.sunDirection.xyz, noise);
+    float c = dot(dir, frame.sunDirection.xyz);
+    vec3 light = frame.sunColour.rgb * sun * mix(hg(c, 0.55), hg(c, -0.2), 0.35) * 0.5;
+    light += frame.skyColour.rgb * 0.75 + frame.groundColour.rgb * 0.35;
+    int lights = int(frame.jitter.w);
+    for (int i = 0; i < lights && i < MAX_POINT_LIGHTS; i++)
+    {
+        vec4 lp = frame.pointLights[i * 2];
+        vec3 d = lp.xyz - p;
+        float d2 = dot(d, d);
+        if (d2 >= lp.w * lp.w)
+            continue;
+        float window = clamp(1.0 - pow(d2 / (lp.w * lp.w), 2.0), 0.0, 1.0);
+        light += frame.pointLights[i * 2 + 1].rgb * window * window / (d2 + 1.0);
+    }
+    if (boltInfo.x > 0u)
+        light += boltInVolume(p, dir) * 0.8;
+    imageStore(scatterGrid, cell, vec4(albedo * light * sigma, sigma));
+}

@@ -14,6 +14,7 @@ Everything that changed since v0.1.2. The main menu now says **v0.1.3**. This up
 - **No card follows the pointer while placing.** One small line by the ghost gives its name and price. The full card stays on the build panel.
 - **Prices fit their tiles.** Long prices wrap onto more lines instead of running into the next tile (the Clearing squad and the Construction Vehicle).
 - **"L: map" sits under the minimap**, so the Ship mark never covers it.
+- **No stray lines across the New Game map.**
 
 ## Words
 - **Every research lock says "Needs Research".**

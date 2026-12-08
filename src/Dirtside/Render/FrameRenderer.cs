@@ -18,9 +18,10 @@ public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples,
 {
     public static Quality Parse(string name) => name switch
     {
-        "normal" => new Quality("normal", 2048, 12, 48, 150f, 1),
+        // The explosion march fills a quarter of the pixels a frame (divisor 2) and keeps the rest from its own history (VolumePass); high marches every pixel.
+        "normal" => new Quality("normal", 2048, 12, 48, 150f, 2),
         "high" => new Quality("high", 4096, 16, 64, 90f, 1),
-        // For a slower or busy GPU: the explosion march at half resolution (a quarter of the rays, upsampled by depth),
+        // For a slower or busy GPU: the explosion march at a quarter of the pixels as on normal,
         // fewer SSAO samples and DoF taps, meshes switch to their far level sooner, and the window renders 1600x900.
         "low" => new Quality("low", 2048, 8, 32, 250f, 2, 1600f / 1920f, true),
         _ => throw new ArgumentException($"Unknown quality '{name}'. Use normal, high or low.", nameof(name)),
@@ -38,9 +39,10 @@ public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples,
 /// <param name="Near">The lens's near plane (m).</param>
 /// <param name="Far">Farthest anything is drawn (m); infinity for the commander's view.</param>
 /// <param name="Forward">Unit vector the camera looks along (for <see cref="ClampFar"/>).</param>
+/// <param name="Cut">No last frame to build on (the first frame, or a cut): passes that keep their own history start it afresh.</param>
 public readonly record struct FrameInfo(Matrix4x4 ViewProj, Vector3 CameraPosition, float Time, int FrameIndex, CascadeSet Cascades,
     int ScreenHeight = 1080, Matrix4x4 ViewProjNoJitter = default, Matrix4x4 PrevViewProj = default, int ScreenWidth = 1920,
-    float FovDeg = OrbitCamera.VerticalFovDeg, float Near = OrbitCamera.NearPlane, float Far = float.PositiveInfinity, Vector3 Forward = default)
+    float FovDeg = OrbitCamera.VerticalFovDeg, float Near = OrbitCamera.NearPlane, float Far = float.PositiveInfinity, Vector3 Forward = default, bool Cut = false)
 {
     /// <summary>Screen pixels per radian at the centre of the picture, through this frame's lens.</summary>
     public float PixelsPerRadian => ScreenHeight / 2f / MathF.Tan(FovDeg * MathF.PI / 360f);
@@ -163,6 +165,8 @@ public sealed class FrameRenderer : IDisposable
     public PostPass Post => _post;
     /// <summary>Explosions and smoke, drawn after the opaque scene and before <see cref="Particles"/>.</summary>
     public IVolumeEffect? Volumes { get; set; }
+    /// <summary>track/render-perf: far and old smoke as a lit grid over the picture, laid over the opaque scene before <see cref="Volumes"/> (null: none).</summary>
+    public FogGrid? Fog { get; set; }
     /// <summary>Debris, sparks and snow, after the volumes and before TAA (see <see cref="IParticleEffect"/>).</summary>
     public IParticleEffect? Particles { get; set; }
     /// <summary>Flash lights added before the volumes' (see <see cref="IFrameLights"/>).</summary>
@@ -191,19 +195,21 @@ public sealed class FrameRenderer : IDisposable
     public (string Name, double Ms)[] LastTimings { get; private set; } = [];
     public Dictionary<string, double> Writing => _timer.Writing;
 
-    public FrameRenderer(GpuContext gpu, int width, int height, Terrain terrain, Quality quality) : this(gpu, width, height, terrain, null, quality) { }
+    public FrameRenderer(GpuContext gpu, int width, int height, Terrain terrain, Quality quality) : this(gpu, width, height, terrain, null, quality, 0, 0) { }
 
-    /// <summary>A renderer for the real planet.</summary>
-    public FrameRenderer(GpuContext gpu, int width, int height, Dirtside.Sim.Earth earth, Quality quality) : this(gpu, width, height, null, earth, quality) { }
+    /// <summary>A renderer for the real planet. The scene is drawn at <paramref name="width"/> x <paramref name="height"/>; TAA rebuilds the picture at
+    /// <paramref name="outputWidth"/> x <paramref name="outputHeight"/> (0: the same size), which is <see cref="Output"/>'s size.</summary>
+    public FrameRenderer(GpuContext gpu, int width, int height, Dirtside.Sim.Earth earth, Quality quality, int outputWidth = 0, int outputHeight = 0)
+        : this(gpu, width, height, null, earth, quality, outputWidth, outputHeight) { }
 
-    private FrameRenderer(GpuContext gpu, int width, int height, Terrain? terrain, Dirtside.Sim.Earth? earth, Quality quality)
+    private FrameRenderer(GpuContext gpu, int width, int height, Terrain? terrain, Dirtside.Sim.Earth? earth, Quality quality, int outputWidth, int outputHeight)
     {
         _gpu = gpu;
         Quality = quality;
         try
         {
-            Output = new OffscreenTarget(gpu, width, height);
-            Scene = new SceneTargets(gpu, width, height);
+            Scene = new SceneTargets(gpu, width, height, outputWidth, outputHeight);
+            Output = new OffscreenTarget(gpu, Scene.OutputWidth, Scene.OutputHeight);
             _frame = new FrameLighting(gpu);
             _shadow = new ShadowPass(gpu, quality.ShadowResolution);
             _ssao = new SsaoPass(gpu, _frame, Scene) { Samples = quality.SsaoSamples };
@@ -274,8 +280,9 @@ public sealed class FrameRenderer : IDisposable
     public void Render(OrbitCamera camera, float time, int frameIndex, PostSettings post,
         Action<CommandBuffer>? afterPost = null, PresentSync? sync = null)
     {
-        var width = Output.Width;
-        var height = Output.Height;
+        // The scene's own size (TAA may rebuild the picture larger: Output).
+        var width = Scene.Width;
+        var height = Scene.Height;
         var aspect = width / (float)height;
         // A switch of lens or eye (direct control's T, in or out) is a cut: no history from the other view.
         if (ReferenceEquals(camera, _cutCamera) && camera.Cut != _cut) _previousViewProj = null; _cutCamera = camera; _cut = camera.Cut;
@@ -312,6 +319,7 @@ public sealed class FrameRenderer : IDisposable
             Zenith = Air is { } a ? new Vector4(a.Zenith, a.HazeHeight) : new Vector4(0f, 0f, 0f, 1f),
             World = Ground is { } g ? new Vector4((float)g.Tiles.OriginX, (float)g.Tiles.OriginZ, Air?.Clouds ?? 0f, 0f) : new Vector4(0f, 0f, 0f, 1f),
             Screen = new Vector4(width, height, 1f / width, 1f / height),
+            OutputSize = new Vector4(Output.Width, Output.Height, 1f / Output.Width, 1f / Output.Height),
             Jitter = new Vector4(jitter, frameIndex, 0f),
         };
         LookConstants(ref constants, Look, Day);
@@ -320,7 +328,7 @@ public sealed class FrameRenderer : IDisposable
             constants.Cascades[c] = cascades.ViewProj[c];
             constants.CascadeInfo[c] = new Vector4(cascades.TexelSize(c), cascades.DepthRange[c], cascades.Radius[c], 0f);
         }
-        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height, viewProj, previous, width, camera.FovDeg, camera.Near, camera.Far, camera.Forward);
+        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height, viewProj, previous, width, camera.FovDeg, camera.Near, camera.Far, camera.Forward, reset);
         LastVelocitySlot = _post.NextSlot;
         LastViewProj = viewProj;
         LastJitteredViewProj = jittered;
@@ -328,6 +336,7 @@ public sealed class FrameRenderer : IDisposable
             lights.AddLights(time, ref constants);
         Volumes?.Prepare(info, ref constants);
         PointLightTiles.Bin(ref constants, jittered); // v0.1.3 (perf, playtest 13): only lights that light what is seen, each asked only where it reaches
+        Fog?.Prepare(info, ref constants);
         _frame.Update(constants);
 
         Terrain?.PrepareMarks(time);
@@ -384,6 +393,8 @@ public sealed class FrameRenderer : IDisposable
             Held?.Draw(commands, info);
             Scene.End(commands);
             _timer.Mark(commands, "meshes");
+            if (Fog is not null && Fog.Record(commands, info))
+                _timer.Mark(commands, "fog");
             if (Volumes is not null)
             {
                 Volumes.RecordComposite(commands, info);
@@ -395,6 +406,9 @@ public sealed class FrameRenderer : IDisposable
                 Scene.Resume(commands);
                 Particles.Draw(commands, info);
                 Scene.End(commands);
+                // The particles' notes for TAA (SceneTargets.Particles, written by fx.frag) are read next.
+                Sync.Memory(commands, VkPipelineStageFlags.FragmentShaderBit, VkPipelineStageFlags.ComputeShaderBit,
+                    VkAccessFlags.ShaderWriteBit, VkAccessFlags.ShaderReadBit);
                 _timer.Mark(commands, "particles");
             }
 

@@ -8,7 +8,7 @@ using Dirtside.Gfx;
 namespace Dirtside.Render;
 
 /// <summary>
-/// Screen-space ambient occlusion from the depth prepass (shaders/ssao.comp), then a depth-aware blur. The result
+/// Screen-space ambient occlusion from the depth prepass (shaders/ssao.comp) at half size, then a depth-aware blur back to full size. The result
 /// (<see cref="Output"/>, R32F, General layout) is sampled by shade() for the sky and bounce light only.
 /// </summary>
 public sealed unsafe class SsaoPass : IDisposable
@@ -35,7 +35,8 @@ public sealed unsafe class SsaoPass : IDisposable
         try
         {
         var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit;
-        _raw = new GpuImage(gpu, scene.Width, scene.Height, VkFormat.R32SFloat, usage);
+        // The samples are taken at half size (a quarter of the pixels; the costly part) and rebuilt at full size by depth (ssao.comp).
+        _raw = new GpuImage(gpu, (scene.Width + 1) / 2, (scene.Height + 1) / 2, VkFormat.R16G16B16A16SFloat, usage); // a basic storage format on every card
         Output = new GpuImage(gpu, scene.Width, scene.Height, VkFormat.R32SFloat, usage);
         _depthSampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
         _sets = new DescriptorSets(gpu,
@@ -87,7 +88,7 @@ public sealed unsafe class SsaoPass : IDisposable
 
         commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
             new Push { Params = new Vector4(0f, RadiusMetres, Power, Samples) });
-        commands.Dispatch(groupsX, groupsY, 1);
+        commands.Dispatch((_raw.Width + 7) / 8, (_raw.Height + 7) / 8, 1);
         Sync.ComputeToRead(commands);
         commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
             new Push { Params = new Vector4(1f, RadiusMetres, Power, Samples) });

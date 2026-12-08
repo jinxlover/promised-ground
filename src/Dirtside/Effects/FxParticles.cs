@@ -166,6 +166,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     private int _nextBlast, _nextSmall, _count;
     private double _epoch;
     private Push _push;
+    private double _lastNow = double.NaN;
 
     public double Now { get; set; }
     public Vector3 Wind { get; set; }
@@ -186,7 +187,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         _gpu = gpu; _frame = frame; var device = gpu.Device; Array.Fill(_start, double.NegativeInfinity);
         try
         {
-            long[] sizes = [_events.Length * 64L, MaxBlocks * 16L, _ground.Length * 16L, MaxBlocks * 64L * 96, MaxSmallDrawn * 4L];
+            long[] sizes = [_events.Length * 64L, MaxBlocks * 16L, _ground.Length * 16L, MaxBlocks * 64L * 112, MaxSmallDrawn * 4L];
             for (var i = 0; i < 5; i++)
             {
                 var host = i != 3;
@@ -200,11 +201,13 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
             [
                 new Binding(VkDescriptorType.StorageBuffer), new Binding(VkDescriptorType.StorageBuffer), new Binding(VkDescriptorType.StorageBuffer), new Binding(VkDescriptorType.StorageBuffer),
                 new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.StorageBuffer),
+                new Binding(VkDescriptorType.StorageImage), // 8: SceneTargets.Particles, how each pixel's particles moved and how far TAA may trust its history
             ]);
             for (var i = 0; i < 5; i++) _sets.WriteBuffer(0, i == 4 ? 7 : i, VkDescriptorType.StorageBuffer, _buffers[i], new ByteSize64((ulong)sizes[i]));
             _sets.WriteSampled(0, 4, scene.DepthView, _sampler, SceneTargets.DepthReadLayout);
             _sets.WriteSampled(0, 5, scene.VolumeDepth.View, _sampler, VkImageLayout.General);
             _sets.WriteSampled(0, 6, volumes.Noise.View, volumes.NoiseSampler, VkImageLayout.ShaderReadOnlyOptimal);
+            _sets.WriteStorage(0, 8, scene.Particles.View);
             var push = new VkPushConstantRange { StageFlags = VkShaderStageFlags.ComputeBit | VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() };
             _layout = device.CreatePipelineLayout([frame.Layout, _sets.Layout], [push], null);
             _compute = Pipelines.CreateCompute(gpu, _layout, "fx.comp");
@@ -361,7 +364,9 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         MostBlocks = Math.Max(MostBlocks, _count); MostRocketBlocks = Math.Max(MostRocketBlocks, RocketBlocks);
         _blocks.AsSpan(0, _count).CopyTo(new Span<Block>((void*)_mapped[1], MaxBlocks)); _list.AsSpan(0, drawn).CopyTo(new Span<uint>((void*)_mapped[4], MaxSmallDrawn));
         foreach (var i in (ReadOnlySpan<int>)[0, 1, 2, 4]) _gpu.Allocator.FlushAllocation(_memory[i], ByteSize.Zero, VkWhole);
-        _push = new Push { A = new Vector4((float)(Now - _epoch), _count, pixels, 0.55f), B = new Vector4(Wind, 0) };
+        // B.w: seconds since the last frame, so fx.comp can place every solid particle where it was then too (its motion for TAA); 0 after a cut.
+        var since = frame.Cut || double.IsNaN(_lastNow) ? 0 : Math.Clamp(Now - _lastNow, 0, 0.25); _lastNow = Now;
+        _push = new Push { A = new Vector4((float)(Now - _epoch), _count, pixels, 0.55f), B = new Vector4(Wind, (float)since) };
     }
 
     private static readonly ByteSize VkWhole = new(unchecked((nuint)ulong.MaxValue)); // VK_WHOLE_SIZE

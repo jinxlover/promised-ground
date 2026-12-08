@@ -47,6 +47,8 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     public enum Struck : byte { Ground, Hard, Air, Shell, Metal, Man }
 
     private readonly VolumePass _pass;
+    /// <summary>track/render-perf: far and old smoke as a lit grid (what outlives a marched cloud, or never had a slot).</summary>
+    private readonly FogGrid _fog = null!;
     private readonly LiveVolumes _volumes;
     private readonly FxParticles _particles;
     private readonly FxBolts _bolts = null!;
@@ -77,9 +79,10 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             _volumes = new LiveVolumes(_pass) { Wind = Wind }; _pass.Feed = _volumes;
             _particles = new FxParticles(c.Gpu, c.Renderer.Lighting, c.Renderer.Scene, _pass) { Wind = Wind };
             try { _bolts = new FxBolts(c.Gpu, c.Renderer.Lighting, c.Renderer.Scene); } catch { _particles.Dispose(); throw; }
+            try { _fog = new FogGrid(c.Gpu, c.Renderer.Lighting, c.Renderer.Scene, _pass) { Wind = Wind }; _volumes.Fog = _fog; } catch { _bolts.Dispose(); _particles.Dispose(); throw; }
         }
         catch { _pass.Dispose(); throw; }
-        Current = this; c.Renderer.Volumes = _pass; c.Renderer.Lights.Add(this); ParticleChain.Add(c.Renderer, _particles); ParticleChain.Add(c.Renderer, _bolts); c.Renderer.Post.Bolts = _bolts; Array.Fill(_heatId, -1);
+        Current = this; c.Renderer.Volumes = _pass; c.Renderer.Fog = _fog; c.Renderer.Lights.Add(this); ParticleChain.Add(c.Renderer, _particles); ParticleChain.Add(c.Renderer, _bolts); c.Renderer.Post.Bolts = _bolts; Array.Fill(_heatId, -1);
     }
 
     public void OnTick(LiveContext c)
@@ -432,11 +435,11 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     private void Follow(LiveContext c)
     {
         if (c.OriginX == _originX && c.OriginZ == _originZ) return;
-        var by = new Vector3((float)(_originX - c.OriginX), 0, (float)(_originZ - c.OriginZ)); (_originX, _originZ) = (c.OriginX, c.OriginZ); _volumes.Shift(by); _particles.Shift(by); _bolts.Shift(by);
+        var by = new Vector3((float)(_originX - c.OriginX), 0, (float)(_originZ - c.OriginZ)); (_originX, _originZ) = (c.OriginX, c.OriginZ); _volumes.Shift(by); _particles.Shift(by); _bolts.Shift(by); _fog.Shift(by);
         for (var i = 0; i < MaxFlashes; i++) _flashes[i].Place += by;
     }
 
-    public void Frame(LiveContext c) { Follow(c); _volumes.Now = _particles.Now = c.Time; _bolts.Now = c.Time; }
+    public void Frame(LiveContext c) { Follow(c); _volumes.Now = _particles.Now = c.Time; _bolts.Now = c.Time; _fog.Now = c.Time; }
 
     /// <summary>Muzzle light for the few best-seen guns (Build 4: rockets' motors first, two at most, and the flashes of bursts and launches among the guns); explosions and
     /// fires come after and take the rest.</summary>
@@ -470,7 +473,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     }
 
     public string? Summary => $"{_blasts} blasts, {_shots} shots ({_rockets} rockets, {_particles.MostRocketBlocks} rocket blocks at most{(_particles.Rockets.Lost > 0 ? $", {_particles.Rockets.Lost} gave way" : "")}), {_hits} hits; {_volumes.Used} volumes now, {_volumes.Most} at most, {_volumes.Dropped} gave way; {_bolts.DrawnLast} bolts drawn{(_bolts.Lost > 0 ? $" ({_bolts.Lost} cut short)" : "")}; {_particles.LastBlocks * 64} particles now, {_particles.MostBlocks * 64} at most"
-        + $"{(_particles.Skipped > 0 ? $" ({_particles.Skipped} frames full)" : "")}; march 1/{_pass.Divisor}; {_pass.Bytes >> 20} MB of volumes";
+        + $"{(_particles.Skipped > 0 ? $" ({_particles.Skipped} frames full)" : "")}; march 1/{_pass.Divisor}; {_pass.Bytes >> 20} MB of volumes; fog puffs {_fog.Alive} now, {_fog.Most} at most";
 
-    public void Dispose() { if (ReferenceEquals(_c.Renderer.Post.Bolts, _bolts)) _c.Renderer.Post.Bolts = null; _bolts.Dispose(); _particles.Dispose(); _pass.Dispose(); }
+    public void Dispose() { if (ReferenceEquals(_c.Renderer.Post.Bolts, _bolts)) _c.Renderer.Post.Bolts = null; if (ReferenceEquals(_c.Renderer.Fog, _fog)) _c.Renderer.Fog = null; _fog?.Dispose(); _bolts.Dispose(); _particles.Dispose(); _pass.Dispose(); }
 }

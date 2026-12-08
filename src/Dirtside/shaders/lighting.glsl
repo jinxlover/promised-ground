@@ -140,6 +140,9 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 plantGlow;           // rgb the plants' glow (soft blue-lilac), w how much thicker they stand on wet ground (look.day.plantWet)
     vec4 bugGlow;             // rgb the bugs' glow (pale yellow-green), w seconds a dead bug's glow fades
     vec4 nightSeen;           // v0.1.3 (look): x soft light on our men and vehicles, y their pale edge, z soft light on our buildings, w the moon's sheen on lakes (all x the night; 0 by day)
+    // track/render-perf (8 December 2026).
+    vec4 outputSize;          // the picture TAA rebuilds (the window's): w, h, 1/w, 1/h; screen is the render's, which may be smaller
+    vec4 fog;                 // the fog grid for far and old smoke (Render/FogGrid.cs): x slices, y farthest slice (m), z 1 = in use, w strength
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;

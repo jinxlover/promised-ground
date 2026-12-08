@@ -72,7 +72,11 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
     private readonly Dictionary<string, int> _assetSlots = [];
     private readonly GpuVolume _noise = null!;
     private readonly GpuImage _marchColour = null!, _marchDepth = null!;
-    private readonly VkSampler _assetSampler, _noiseSampler, _depthSampler;
+    /// <summary>The smoke as it was put over the picture last frame (rgb light, a what shows through) and the scene depth under it, full size, two used in
+    /// turn: the march fills a quarter of the pixels a frame (Divisor 2) and the rest come from here, followed to where they are now.</summary>
+    private readonly GpuImage[] _history = new GpuImage[2], _historyDepth = new GpuImage[2];
+    private int _turn, _lastComposite = int.MinValue;
+    private readonly VkSampler _assetSampler, _noiseSampler, _depthSampler, _historySampler;
     private readonly VkBuffer _table;
     private readonly VmaAllocation _tableAllocation;
     private readonly nint _tableMapped;
@@ -136,9 +140,14 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
             var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit;
             _marchColour = new GpuImage(gpu, mw, mh, VkFormat.R16G16B16A16SFloat, usage);
             _marchDepth = new GpuImage(gpu, mw, mh, VkFormat.R32G32B32A32SFloat, usage);
+            for (var i = 0; i < 2; i++)
+            {
+                _history[i] = new GpuImage(gpu, scene.Width, scene.Height, VkFormat.R16G16B16A16SFloat, usage);
+                _historyDepth[i] = new GpuImage(gpu, scene.Width, scene.Height, VkFormat.R32SFloat, usage);
+            }
             gpu.SubmitAndWait(c =>
             {
-                foreach (var image in new[] { _marchColour, _marchDepth })
+                foreach (var image in new[] { _marchColour, _marchDepth, _history[0], _history[1], _historyDepth[0], _historyDepth[1] })
                     image.Transition(c, VkImageLayout.General, VkPipelineStageFlags.TopOfPipeBit,
                         VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.None, VkAccessFlags.ShaderWriteBit);
             });
@@ -156,6 +165,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
                 AddressModeW = VkSamplerAddressMode.Repeat, MaxLod = 0f,
             }, null);
             _depthSampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
+            _historySampler = Sync.CreateSampler(gpu, VkFilter.Linear);
 
             var tableSize = ByteSize.Of<VolumeGpuArray>();
             var result = gpu.Allocator.CreateBuffer(
@@ -184,7 +194,10 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
                 new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.StorageImage),
                 .. Enumerable.Range(0, MaxAssets - 4).Select(_ => new Binding(VkDescriptorType.CombinedImageSampler)),
                 new Binding(VkDescriptorType.StorageBuffer),
-            ]);
+                // 25 last frame's smoke (sampled), 26 this frame's (written), 27 last frame's depth under it, 28 this frame's.
+                new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.StorageImage),
+                new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.StorageImage),
+            ], 2);
             var tileBytes = (ByteSize)(_tiles.Length * 4);
             if (gpu.Allocator.CreateBuffer(new VkBufferCreateInfo { Size = tileBytes, Usage = VkBufferUsageFlags.StorageBufferBit },
                     new VmaAllocationCreateInfo
@@ -195,18 +208,26 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
                     out var tiles, out var tileAllocation, out var tileInfo) != VkResult.Success)
                 throw new InvalidOperationException("Could not create the volume tile buffer.");
             (_tileBuffer, _tileAllocation, _tileMapped) = (tiles, tileAllocation, (nint)tileInfo.PMappedData);
-            _sets.WriteBuffer(0, 12 + MaxAssets - 4, VkDescriptorType.StorageBuffer, _tileBuffer, new ByteSize64((ulong)(_tiles.Length * 4)));
-            _sets.WriteUniform(0, 0, _table, new ByteSize64((ulong)(long)tableSize));
-            for (var s = 0; s < MaxAssets; s++)
-                _sets.WriteSampled(0, BindingOf(s), _assets[Math.Min(s, _assets.Count - 1)].Volume.View, _assetSampler,
-                    VkImageLayout.ShaderReadOnlyOptimal);
-            _sets.WriteSampled(0, 5, _noise.View, _noiseSampler, VkImageLayout.ShaderReadOnlyOptimal);
-            _sets.WriteStorage(0, 6, frame.VolumeLight.View);
-            _sets.WriteSampled(0, 7, scene.DepthView, _depthSampler, SceneTargets.DepthReadLayout);
-            _sets.WriteStorage(0, 8, _marchColour.View);
-            _sets.WriteStorage(0, 9, _marchDepth.View);
-            _sets.WriteStorage(0, 10, scene.ColorView);
-            _sets.WriteStorage(0, 11, scene.VolumeDepth.View);
+            // Set t writes history t and reads history 1 - t; everything else is the same in both.
+            for (var t = 0; t < 2; t++)
+            {
+                _sets.WriteBuffer(t, 12 + MaxAssets - 4, VkDescriptorType.StorageBuffer, _tileBuffer, new ByteSize64((ulong)(_tiles.Length * 4)));
+                _sets.WriteUniform(t, 0, _table, new ByteSize64((ulong)(long)tableSize));
+                for (var s = 0; s < MaxAssets; s++)
+                    _sets.WriteSampled(t, BindingOf(s), _assets[Math.Min(s, _assets.Count - 1)].Volume.View, _assetSampler,
+                        VkImageLayout.ShaderReadOnlyOptimal);
+                _sets.WriteSampled(t, 5, _noise.View, _noiseSampler, VkImageLayout.ShaderReadOnlyOptimal);
+                _sets.WriteStorage(t, 6, frame.VolumeLight.View);
+                _sets.WriteSampled(t, 7, scene.DepthView, _depthSampler, SceneTargets.DepthReadLayout);
+                _sets.WriteStorage(t, 8, _marchColour.View);
+                _sets.WriteStorage(t, 9, _marchDepth.View);
+                _sets.WriteStorage(t, 10, scene.ColorView);
+                _sets.WriteStorage(t, 11, scene.VolumeDepth.View);
+                _sets.WriteSampled(t, 25, _history[1 - t].View, _historySampler, VkImageLayout.General);
+                _sets.WriteStorage(t, 26, _history[t].View);
+                _sets.WriteStorage(t, 27, _historyDepth[1 - t].View);
+                _sets.WriteStorage(t, 28, _historyDepth[t].View);
+            }
 
             var push = new VkPushConstantRange { StageFlags = VkShaderStageFlags.ComputeBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() };
             _layout = device.CreatePipelineLayout([frame.Layout, _sets.Layout], [push], null);
@@ -214,7 +235,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
             _march = Pipelines.CreateCompute(gpu, _layout, "volume.comp");
             _composite = Pipelines.CreateCompute(gpu, _layout, "volume_composite.comp");
 
-            Bytes = _assets.Sum(a => a.Bytes) + _noise.Bytes + (long)mw * mh * (8 + 16) + (long)tableSize.Value;
+            Bytes = _assets.Sum(a => a.Bytes) + _noise.Bytes + (long)mw * mh * (8 + 16) + 2L * scene.Width * scene.Height * (8 + 4) + (long)tableSize.Value;
         }
         catch
         {
@@ -433,10 +454,15 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
     {
         if (_active == 0)
             return;
-        // Last frame's composite read of the march images finishes before this frame's march writes them.
+        // Last frame's composite read of the march images finishes before this frame's march writes them; last frame's history writes are
+        // seen by this frame's reads.
         Sync.Memory(commands, VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.ComputeShaderBit,
-            VkAccessFlags.ShaderReadBit, VkAccessFlags.ShaderWriteBit);
-        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frame.Set, _sets[0]], []);
+            VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
+        // The smoke's own history: none to build on after a cut, or when no smoke was drawn last frame.
+        var fresh = frame.Cut || frame.FrameIndex != _lastComposite + 1;
+        _lastComposite = frame.FrameIndex;
+        _turn ^= 1;
+        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frame.Set, _sets[_turn]], []);
         commands.BindPipeline(VkPipelineBindPoint.Compute, _march);
         commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
             new Push { Params = new Vector4(Divisor, _active, StepScale, _tilesX) });
@@ -446,7 +472,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         _scene.ColorToGeneral(commands);
         commands.BindPipeline(VkPipelineBindPoint.Compute, _composite);
         commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
-            new Push { Params = new Vector4(Divisor, _active, StepScale, 0f) });
+            new Push { Params = new Vector4(Divisor, fresh ? 1f : 0f, StepScale, 0f) });
         commands.Dispatch((_scene.Width + 7) / 8, (_scene.Height + 7) / 8, 1);
         // The composite also wrote SceneTargets.VolumeDepth (a storage image in General): make those writes visible
         // to TAA, depth of field and particles, which sample it next. The colour barrier below covers colour only.
@@ -464,10 +490,12 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         _sets?.Dispose();
         if (!_tileBuffer.IsNull()) _gpu.Allocator.DestroyBuffer(_tileBuffer, _tileAllocation);
         if (!_table.IsNull()) _gpu.Allocator.DestroyBuffer(_table, _tableAllocation);
-        foreach (var s in new[] { _assetSampler, _noiseSampler, _depthSampler })
+        foreach (var s in new[] { _assetSampler, _noiseSampler, _depthSampler, _historySampler })
             if (!s.IsNull()) device.DestroySampler(s, null);
         _marchColour?.Dispose();
         _marchDepth?.Dispose();
+        foreach (var h in _history.Concat(_historyDepth))
+            h?.Dispose();
         _noise?.Dispose();
         foreach (var a in _assets)
             a.Dispose();

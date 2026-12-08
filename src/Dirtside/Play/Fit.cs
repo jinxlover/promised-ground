@@ -21,7 +21,9 @@ public static class Fit
         // Every pixel costs: a large screen is drawn smaller and stretched, panels stay sharp.
         float Share(float lines) => Math.Clamp(MathF.Round(lines / Math.Max(high, 1), 2), 0.5f, 1);
         if (shared) return new("low", Share(720), "the card is part of the processor");
-        return free >= Normal + (high > 1200 ? 800 : 0) ? new("normal", Share(1440), $"{free} MB are free") : new("low", Share(900), $"only {free} MB are free");
+        // track/render-perf: TAA rebuilds the picture full size from a smaller one, so normal starts at 0.77 of the screen (at most), which looks
+        // nearly as sharp and costs about 40% less per pixel.
+        return free >= Normal + (high > 1200 ? 800 : 0) ? new("normal", MathF.Min(0.77f, Share(1440)), $"{free} MB are free") : new("low", Share(900), $"only {free} MB are free");
     }
 
     /// <summary>Null when there is enough. Otherwise a question for the player: start anyway?</summary>

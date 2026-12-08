@@ -1,13 +1,15 @@
 #version 450
 
-// Screen-space ambient occlusion from the depth prepass. Mode 0: world-space hemisphere samples round each pixel
-// (normal rebuilt from depth), noise rotated per frame so TAA averages it. Mode 1: depth-aware 5x5 blur.
+// Screen-space ambient occlusion from the depth prepass. Mode 0, at half size (a quarter of the pixels): world-space hemisphere samples
+// round one pixel of each 2x2 block (normal rebuilt from depth), noise rotated per frame so TAA averages it; it keeps that pixel's depth.
+// Mode 1, at full size: the half-size result round each pixel, blurred and weighted by how near each one's depth is to this pixel's, so the
+// edges of trenches and soldiers stay sharp although the samples were taken at half size.
 #include "lighting.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
 
 layout(set = 1, binding = 0) uniform sampler2D sceneDepth;
-layout(set = 1, binding = 1, r32f) uniform image2D aoRaw;
+layout(set = 1, binding = 1, rgba16f) uniform image2D aoRaw; // half size: r occlusion, g linear depth of the pixel it was taken at (16-bit: ample for the 1% depth test)
 layout(set = 1, binding = 2, r32f) uniform image2D aoBlurred;
 
 layout(push_constant) uniform Push
@@ -36,27 +38,38 @@ void main()
 
     if (pc.params.x > 0.5)
     {
-        // Blur: weights fall off with relative depth difference, so the trench edge stays sharp.
+        // Upsample and blur: the 4x4 half-size samples round here (8x8 pixels), weights falling off with distance and with relative depth
+        // difference, so the trench edge stays sharp. If none lies at this depth (a thin pole), the nearest in depth stands in.
+        ivec2 half_ = imageSize(aoRaw);
         float centre = linearDepth(texelFetch(sceneDepth, px, 0).r);
-        float sum = 0.0;
-        float weight = 0.0;
-        for (int y = -2; y <= 2; y++)
-        for (int x = -2; x <= 2; x++)
+        vec2 at = vec2(px) * 0.5; // this pixel among the half-size samples (each taken at pixel 2q)
+        ivec2 base = ivec2(floor(at)) - 1;
+        float sum = 0.0, weight = 0.0, best = 1e9, bestAo = 1.0;
+        for (int y = 0; y < 4; y++)
+        for (int x = 0; x < 4; x++)
         {
-            ivec2 q = clamp(px + ivec2(x, y), ivec2(0), size - 1);
-            float z = linearDepth(texelFetch(sceneDepth, q, 0).r);
-            float w = exp(-abs(z - centre) / (0.01 * centre)) * (1.0 - 0.1 * float(abs(x) + abs(y)));
-            sum += imageLoad(aoRaw, q).r * w;
+            ivec2 q = clamp(base + ivec2(x, y), ivec2(0), half_ - 1);
+            vec2 r = imageLoad(aoRaw, q).rg;
+            float gap = abs(r.g - centre) / max(centre, 1e-3);
+            vec2 d = vec2(q) - at;
+            float w = exp(-gap / 0.01) * exp(-0.45 * dot(d, d));
+            sum += r.r * w;
             weight += w;
+            if (gap < best) { best = gap; bestAo = r.r; }
         }
-        imageStore(aoBlurred, px, vec4(sum / max(weight, 1e-4)));
+        imageStore(aoBlurred, px, vec4(weight > 1e-4 ? sum / weight : bestAo));
         return;
     }
 
+    // Half size: this sample stands for the pixel at the corner of its 2x2 block.
+    ivec2 hp = px;
+    if (any(greaterThanEqual(hp, imageSize(aoRaw))))
+        return;
+    px = min(hp * 2, size - 1);
     float depth = texelFetch(sceneDepth, px, 0).r;
     if (depth <= 0.0)
     {
-        imageStore(aoRaw, px, vec4(1.0));
+        imageStore(aoRaw, hp, vec4(1.0, 60000.0, 0.0, 0.0));
         return;
     }
     vec3 p = worldAt(px);
@@ -94,5 +107,5 @@ void main()
         occlusion += step(sceneLinear, sampleLinear - 0.02) * range;
     }
     float ao = pow(clamp(1.0 - occlusion / float(count), 0.0, 1.0), pc.params.z);
-    imageStore(aoRaw, px, vec4(ao));
+    imageStore(aoRaw, hp, vec4(ao, min(pLinear, 60000.0), 0.0, 0.0));
 }

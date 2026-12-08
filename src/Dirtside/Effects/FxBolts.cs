@@ -51,7 +51,8 @@ public sealed unsafe class FxBolts : IParticleEffect, IPostBolts, IDisposable
     {
         _gpu = gpu; _frame = frame; _scene = scene; var look = Look.GameLook.Bolts ?? new Look.BoltsLook();
         _all = new One[Math.Clamp(look.Most, 256, 1 << 15)]; _key = new float[_all.Length]; _order = new int[_all.Length]; _drawn = new Gpu[MaxDrawnCap];
-        _tilesX = (scene.Width + Tile - 1) / Tile; _tilesY = (scene.Height + Tile - 1) / Tile; _tileCount = new uint[_tilesX * _tilesY]; _tileStart = new uint[_tilesX * _tilesY];
+        // Drawn after TAA: tiles at the output's size.
+        _tilesX = (scene.OutputWidth + Tile - 1) / Tile; _tilesY = (scene.OutputHeight + Tile - 1) / Tile; _tileCount = new uint[_tilesX * _tilesY]; _tileStart = new uint[_tilesX * _tilesY];
         try
         {
             (_list, _listMemory, _listMapped) = Make((long)MaxDrawnCap * sizeof(Gpu));
@@ -153,7 +154,7 @@ public sealed unsafe class FxBolts : IParticleEffect, IPostBolts, IDisposable
 
         // Drawn: the nearest drawnMost, projected and binned into tiles.
         var draw = Math.Min(n, Math.Clamp(look.DrawnMost, 0, MaxDrawnCap)); _drawnN = 0; Array.Clear(_tileCount); var vp = frame.ViewProjNoJitter == default ? frame.ViewProj : frame.ViewProjNoJitter;
-        float w = _scene.Width, h = _scene.Height; var perRadian = frame.PixelsPerRadian * (h / MathF.Max(1, frame.ScreenHeight));
+        float w = _scene.OutputWidth, h = _scene.OutputHeight; var perRadian = frame.PixelsPerRadian * (h / MathF.Max(1, frame.ScreenHeight));
         for (var k = 0; k < draw; k++)
         {
             ref var o = ref _all[_order[k]]; var t = (float)(Now - o.Start); var headM = MathF.Min(t * o.Speed, o.End); var tailM = MathF.Max(0.35f, t * o.Speed - o.Length);
