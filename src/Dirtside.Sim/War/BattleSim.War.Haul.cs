@@ -184,9 +184,9 @@ public sealed partial class BattleSim
     private bool Ours(Structure s, Purpose p) => s.Side == Side.Humans && s.Stands && KindOf(s).Does == p;
     private bool IsPile(Structure s) => KindOf(s).Does == Purpose.Pile;
 
-    /// <summary>What may be taken out of a store for a works. The ship (it only gives) keeps supply.shipKeeps of each ore and food for its own makes, works get what lies above it;
-    /// a furnace gives only what it made; a pile gives all it holds.</summary>
-    private int Spare(Structure x, Good g) { var p = KindOf(x).Does; if (GivesOnlyMade(p) && g != MadeBy(x)) return 0; return x.Has[(int)g] - x.Going[(int)g] - (p == Purpose.Headquarters && !Ammo(g) && g is not (Good.IronOre or Good.Steel) ? _d.Supply.ShipKeeps : 0); }
+    /// <summary>What may be taken out of a store for a works: all it holds that isn't on its way already (v0.1.3, playtest #14, the owner: the ship holding back its first 100 of each
+    /// ore "shouldnt happen": works get the ship's goods too); a furnace gives only what it made; a pile gives all it holds.</summary>
+    private int Spare(Structure x, Good g) { var p = KindOf(x).Does; if (GivesOnlyMade(p) && g != MadeBy(x)) return 0; return x.Has[(int)g] - x.Going[(int)g]; }
     /// <summary>Carriers take from these (never a works: what it made goes to a depot).</summary>
     private bool GivesGoods(Structure x) => (x.Side == Side.Humans || IsPile(x)) && x.Stands && !x.Doomed && (Source(KindOf(x).Does) || IsPile(x));
 

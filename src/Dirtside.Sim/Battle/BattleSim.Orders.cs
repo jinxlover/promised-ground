@@ -11,6 +11,7 @@ public sealed partial class BattleSim
 
     public void Give(in Told order)
     {
+        if (order.Kind == OrderKind.Fetch) _fetchWhy = "Can't fetch"; // v0.1.3 (orders review, #15): a Get crate stopped before FetchOrder never reads as sent, nor keeps the last one's words
         if (order.Kind is OrderKind.Give or OrderKind.Share) { KitOrder(order); return; } // v0.1.2 (sergeant W5): kit handed over or shared out (War/BattleSim.War.Inventory.cs)
         if (order.Kind == OrderKind.Waypoint) { EditQueue(order); return; } // v0.1.2 (rtsui; B13 gap 17): a queued order moved or struck out (BattleSim.Hands.cs)
         if (_w is not null && order.Kind == OrderKind.Move && float.IsFinite(order.X + order.Z) && GunMoveOrder(order)) return; // v0.1.2 (artillery W2): a battery's packed guns dragged, or a vehicle sent onto a packed gun tows it (War/BattleSim.War.Tow.cs)

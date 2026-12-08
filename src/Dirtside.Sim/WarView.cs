@@ -316,6 +316,8 @@ public interface IWar : ICommanded
     int CopyLifts(Span<LiftNow> into) => 0;
     /// <summary>crates W2: the crate a squad (or band) carries could be set down at x, z (Unload's aim is red where not). True when it carries none.</summary>
     bool CrateStands(int squad, float x, float z) => true;
+    /// <summary>v0.1.3 (orders, playtest #15): why the last Get crate (OrderKind.Fetch) was refused ("Depot empty"), or "" when a team went for it.</summary>
+    string FetchWhy => "";
     /// <summary>defences W3: our spotlights and their pools of light.</summary>
     int CopyLights(Span<LightView> into) => 0;
     /// <summary>defences, rooms: pieces that belong to a building (wire, traps, a Warren's floors and doors) with their own state.</summary>

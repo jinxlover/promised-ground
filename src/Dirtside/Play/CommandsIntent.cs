@@ -207,7 +207,8 @@ public sealed partial class Commands
     {
         if (JoinWhy() is { } why) { Say(why); return; } var head = int.MaxValue; var squads = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { head = Math.Min(head, _g[i].Number); squads += Math.Max(1, _g[i].Squads); }
         for (var i = 0; i < _n; i++) if (_g[i].Number != head && _chosen.Contains(_g[i].Number)) Give(c, new Order(OrderKind.Join, head, What: _g[i].Number));
-        _chosen.Clear(); _chosen.Add(head); _seek = true; c.Deeds.Did("join"); Say($"{squads} squads merged. {KeyMap.Shown(_map["part"])}: split");
+        Span<int> made = stackalloc int[64]; var bands = c.Battle.CopyJoined(made); // v0.1.3 (orders, #41): past squads.most, as many full squads as they can and one with the rest
+        _chosen.Clear(); if (bands == 0) _chosen.Add(head); else foreach (var k in made[..bands]) _chosen.Add(k); _seek = true; c.Deeds.Did("join"); Say(bands > 1 ? $"Merged into {bands} squads. {KeyMap.Shown(_map["part"])}: split" : $"{squads} squads merged. {KeyMap.Shown(_map["part"])}: split");
     }
 
     private string? PartWhy() { for (var i = 0; i < _n; i++) if (_g[i].Squads > 1 && _chosen.Contains(_g[i].Number)) return null; return "No merged squad selected"; }

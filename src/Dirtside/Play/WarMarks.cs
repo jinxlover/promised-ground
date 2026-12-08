@@ -12,7 +12,7 @@ public sealed class WarMarks : IPlayPart, IMarks
 {
     private enum Sign : byte { Squad, Engineers, Guns, Truck, Bugs, Building, Base, Ship, Hive, Fight, Armed, Plough }
     private struct Mark { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Chosen, Hurt, Work, Moving; public float X, Z, Share, Age; public int First, Count, Many, Building; public Vector2 At; public string Text; public Vector3 Colour; }
-    private struct Thing { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Hurt, Work, Moving; public float X, Z, Share, Age; public int Group, Building, Many; public string Text; public Vector3 Colour; }
+    private struct Thing { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Hurt, Work, Moving; public float X, Z, Share, Age; public int Group, Building, Many, Body; public string Text; public Vector3 Colour; } // Body: a transport's (v0.1.3, #3), else 0
 
     private static readonly Vector4 Dark = new(0.010f, 0.010f, 0.012f, 0.88f), Bone = new(0.85f, 0.83f, 0.76f, 1); private static Vector4 Red => Palette.Bad; private static Vector4 Amber => Palette.Warn; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
     private Thing[] _things = new Thing[1024]; private int _n, _marksN, _over = -1; private readonly Mark[] _marks = new Mark[512]; private int[] _groups = new int[1024], _next = new int[1024], _last = new int[512]; private float _width; private readonly List<int> _found = []; private Vector2 _mouse; private int _truck = -2; private Vector2 _size;
@@ -64,7 +64,7 @@ public sealed class WarMarks : IPlayPart, IMarks
                 Add(new Thing { Sign = kind, Ours = true, Now = true, X = drawn ? _gx[g.Number] : g.X, Z = drawn ? _gz[g.Number] : g.Z, Moving = drawn && Moves(_gvx[g.Number], _gvz[g.Number]), Group = g.Number, Building = -1, Many = g.Able, Share = g.Able / (float)Math.Max(1, g.Full), Short = g.Ammo < 0.25f && kind is not (Sign.Engineers or Sign.Plough), Hurt = g.Nerve < 0.5f, Text = g.Doing, Aide = g.Aide > 0 });
             }
         foreach (ref readonly var b in s.Bugs) Add(new Thing { Sign = Sign.Bugs, Now = b.Now, X = b.X, Z = b.Z, Group = b.Group, Building = -1, Many = b.Able, Share = 1, Age = b.Now ? 0 : (war.Tick - b.Tick) / (float)ISimView.TicksPerSecond, Text = "" });
-        if (_truck >= 0 && Show(Sign.Truck) > 0) foreach (ref readonly var b in war.Bodies) if (b.Kind == _truck && b.Act != Act.Dead && !Carried(b.Id)) { var at = Drawn(b, c.Live.Blend); Add(new Thing { Sign = Sign.Truck, Ours = true, Now = true, X = at.X, Z = at.Y, Moving = Moves(b.Velocity.X, b.Velocity.Y), Group = -1, Building = -1, Many = 1, Share = b.Health, Text = "", Colour = b.Load.Any ? WarLook.Of((Good)b.Load.Item) : default }); } // a truck with men on it: their sign
+        if (_truck >= 0 && Show(Sign.Truck) > 0) foreach (ref readonly var b in war.Bodies) if (b.Kind == _truck && b.Act != Act.Dead && !Carried(b.Id)) { var at = Drawn(b, c.Live.Blend); Add(new Thing { Sign = Sign.Truck, Ours = true, Now = true, X = at.X, Z = at.Y, Moving = Moves(b.Velocity.X, b.Velocity.Y), Group = c.Battle.GroupOf(b.Id), Body = b.Id, Building = -1, Many = 1, Share = b.Health, Text = "", Colour = b.Load.Any ? WarLook.Of((Good)b.Load.Item) : default }); } // a truck with men on it: their sign
         if (Show(Sign.Ship) > 0 || Show(Sign.Building) > 0) foreach (ref readonly var b in s.Buildings)
         {
             if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var k = s.Kinds[b.Kind]; if (k.Does.IsLine()) continue; var ours = b.Side == Side.Humans; if (!b.Known) continue;
@@ -100,7 +100,7 @@ public sealed class WarMarks : IPlayPart, IMarks
     }
 
     // For the checks (Build 5, item 13): put things in and join them as a frame does, and read where each sign stands.
-    internal void Put(bool moving, float x, float z, int group, bool truck) => Add(new Thing { Sign = truck ? Sign.Truck : Sign.Squad, Ours = true, Now = true, Moving = moving, X = x, Z = z, Group = group, Building = -1, Many = 1, Share = 1, Text = "" });
+    internal void Put(bool moving, float x, float z, int group, bool truck, int body = 0) => Add(new Thing { Sign = truck ? Sign.Truck : Sign.Squad, Ours = true, Now = true, Moving = moving, X = x, Z = z, Group = group, Body = body, Building = -1, Many = 1, Share = 1, Text = "" });
     internal void JoinNow(float width, float step) { _width = width; _marksN = 0; Join(step, Array.Empty<int>(), -1); }
     internal void Clear() => _n = _marksN = 0;
     internal int Signs => _marksN;
@@ -116,6 +116,13 @@ public sealed class WarMarks : IPlayPart, IMarks
     public bool Under(Vector2 at, List<int> groups, out int building)
     {
         building = -1; if (At(at) is not (>= 0 and var m)) return false; ref var q = ref _marks[m]; if (!q.Ours) return true; for (var i = q.First; i >= 0; i = _next[i]) if (_things[i].Group >= 0) groups.Add(_things[i].Group); if (q.Count == 1) building = q.Building; return true;
+    }
+    /// <summary>v0.1.3 (orders, playtest #3): the transports (body Ids) a truck sign under this place stands for, so a click on it takes them as a click on them would.</summary>
+    public int TrucksUnder(Vector2 at, List<int> bodies)
+    {
+        if (At(at) is not (>= 0 and var m)) return 0; ref var q = ref _marks[m]; if (!q.Ours || q.Sign != Sign.Truck) return 0; var n = 0;
+        for (var i = q.First; i >= 0; i = _next[i]) if (_things[i].Sign == Sign.Truck && _things[i].Group < 0) { bodies.Add(_things[i].Body); n++; }
+        return n;
     }
     public void Within(Vector2 a, Vector2 b, List<int> groups)
     {

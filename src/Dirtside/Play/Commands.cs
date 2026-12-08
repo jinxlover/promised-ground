@@ -167,12 +167,23 @@ public sealed partial class Commands : IPlayPart
     /// <summary>A click on a sign takes all it stands for, whole: a sign is a squad icon (item 24). A second click selects and follows it (item 31).</summary>
     private bool Sign(PlayContext c, PlayInput input)
     {
-        _marked.Clear(); if (c.Marks is null || !c.Marks.Under(input.Mouse, _marked, out var house)) return false; var id = _marked.Count > 0 ? _marked[0] : house >= 0 ? -2 - house : -1; var twice = id != -1 && id == _clicked && _now - _lastClick < DoubleClick; _clicked = id; _lastClick = _now; _clickedMan = -1;
+        _marked.Clear(); if (c.Marks is null || !c.Marks.Under(input.Mouse, _marked, out var house)) return false; if (_marked.Count == 0 && house < 0 && TruckSign(c, c.Marks, input)) return true; var id = _marked.Count > 0 ? _marked[0] : house >= 0 ? -2 - house : -1; var twice = id != -1 && id == _clicked && _now - _lastClick < DoubleClick; _clicked = id; _lastClick = _now; _clickedMan = -1;
         if (twice && _marked.Count > 0) { ClearAll(); foreach (var g in _marked) Whole(g); FollowGroup(c, _marked[0]); return true; } if (twice && _at is { } at) { c.Go(at, MathF.Min(c.Camera.ViewWidthMetres, 160)); return true; }
         if (_marked.Count == 0) { if (!input.Shift) { ClearAll(); c.ChosenBuilding = house; } return true; }
         if (input.Ctrl && _marked.Count > 0) { KindAcrossMap(c, _marked[0], input.Shift); return true; } // v0.1.2 (rtsui, gap 26): a sign Ctrl+clicked: every group of its kind on the map
         c.ChosenBuilding = -1; var all = true; foreach (var g in _marked) all &= _chosen.Contains(g) && !Partial(g); if (!input.Shift) ClearAll(); foreach (var g in _marked) if (input.Shift && all) _chosen.Remove(g); else Whole(g); return true;
     }
+    private readonly List<int> _signTrucks = [];
+    /// <summary>v0.1.3 (orders, playtest #3): a transport's sign clicked takes the transport as a click on it would (twice: follows it); a sign of several takes them all. False: no transport there.</summary>
+    private bool TruckSign(PlayContext c, IMarks marks, PlayInput input)
+    {
+        _signTrucks.Clear(); if (marks.TrucksUnder(input.Mouse, _signTrucks) == 0) return false; var n = 0; foreach (var id in _signTrucks) if (IsCargo(c, id)) _signTrucks[n++] = id; _signTrucks.RemoveRange(n, _signTrucks.Count - n); if (n == 0) return false;
+        c.ChosenBuilding = -1; if (n == 1 || input.Ctrl) { ClickTruck(c, _signTrucks[0], input); return true; }
+        var first = _signTrucks[0]; var twice = first == _clickedMan && _now - _lastClick < DoubleClick; _clickedMan = first; _clicked = -1; _lastClick = _now;
+        if (!input.Shift || twice) ClearAll(); foreach (var id in _signTrucks) AddTruck(id); if (twice) { _followBody = first; _followGroup = -1; StartFollow(c, "Following: transport (Esc)"); }
+        c.Deeds.Did("select truck"); return true;
+    }
+
     /// <summary>Our building on this spot, or -1.</summary>
     private static int House(PlayContext c, Vector2 at)
     {
@@ -206,7 +217,7 @@ public sealed partial class Commands : IPlayPart
 
     // ---- sending ----
 
-    /// <summary>Squads side by side across the way they go, many of them in several rows so that they stay together. Guns stay.</summary>
+    /// <summary>Squads in the chosen formation across the way they go (the rules' LineUp), each on its own side. Guns stay.</summary>
     private void Go(PlayContext c, OrderKind kind, Vector2 to, int bug = -1, bool then = false, bool send = true)
     {
         if (Walkers(int.MaxValue) == 0) return; if (kind == OrderKind.Move && _g[_walkers[0]].Side == Side.Bugs) kind = OrderKind.Attack; // bugs in hand (a cheat): a nest only knows attacking
@@ -221,7 +232,7 @@ public sealed partial class Commands : IPlayPart
         _walkers.Clear(); if (_chosen.Count == 0) return 0; for (var i = 0; i < _n && _walkers.Count < most; i++) if ((!Guns(_g[i]) || _g[i].Packed > 0) && _chosen.Contains(_g[i].Number)) _walkers.Add(i); return _walkers.Count; // v0.1.2 (artillery W2): a battery with packed guns: its crews drag them
     }
 
-    /// <summary>One order for each of <see cref="_walkers"/>: side by side across the way they go, in rows when they are many. Changes nothing else and makes no garbage.</summary>
+    /// <summary>One order for each of <see cref="_walkers"/>: side by side across the way they go, in one line. Changes nothing else and makes no garbage.</summary>
     private int Spread(Span<Order> into, OrderKind kind, Vector2 to, bool then)
     {
         var many = _walkers.Count; if (many == 0) return 0;
@@ -233,7 +244,7 @@ public sealed partial class Commands : IPlayPart
         var mid = Vector2.Zero; foreach (var i in _walkers) mid += new Vector2(_g[i].X, _g[i].Z); mid /= many;
         var way = to - mid; var side = way.Length() < 8 ? new Vector2(0, 1) : Vector2.Normalize(new Vector2(-way.Y, way.X)); var all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_walkers); _sortDir = side; _sortBack = false; all.Sort(_byDir);
         if (InLine(kind)) return LineUp(into, kind, mid, to, then); // v0.1.2 (rtsui; the owner's "Many squads, one click")
-        var on = way.Length() < 8 ? new Vector2(-1, 0) : Vector2.Normalize(way); var rows = many <= 4 ? 1 : (int)MathF.Ceiling(many / MathF.Ceiling(MathF.Sqrt(many * 1.25f))); var wide = (many + rows - 1) / rows;
+        var on = way.Length() < 8 ? new Vector2(-1, 0) : Vector2.Normalize(way); var rows = 1; var wide = many; // v0.1.3 (orders, #37): one line across the way, never a block of rows
         _sortDir = on; _sortBack = true; for (var n = 0; n < many; n += rows) all.Slice(n, Math.Min(rows, many - n)).Sort(_byDir);
         // Item 29: side by side by their real widths (as the rules lay each: men x the formation's spacing, a ring's span) plus a 6 m gap, not every 20 m, so big groups never overlap.
         Span<float> col = stackalloc float[Math.Min(wide, 256)]; for (var n = 0; n < many; n++) { var k = Math.Min(n / rows, col.Length - 1); col[k] = MathF.Max(col[k], Width(Partial(_g[_walkers[n]].Number) ? MenOf(_g[_walkers[n]].Number) : _g[_walkers[n]].Able)); }

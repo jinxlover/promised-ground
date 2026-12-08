@@ -95,10 +95,10 @@ public class V012CrashTests(ITestOutputHelper log)
         // Entrench: a rifle squad digs in where it stands.
         var diggers = squads.First(q => q is not null && q.Trade == Trade.Soldiers && q.Able > 5 && !band.Contains(q.I) && q.I != carriers); s.Give(new Order(OrderKind.Entrench, diggers.I)); s.Step(); var dugIn = w.Buildings.Any(x => x.Fox == diggers.I && !x.Ruin); var entrenchWhy = s.CanEntrench(new Order(OrderKind.Entrench, diggers.I)).Item2;
 
-        // The 60-man cap: six squads of ten joined; a seventh is refused.
+        // The 60-man cap: six squads of ten joined; a seventh stays out of the full band.
         var cap60 = Flat(s, 40, lit, line, crates, yard); Assert.Equal(60, s.MostInSquad); var sixty = Enumerable.Range(0, 6).Select(k => (int)Call(s, "RaiseSquad", Trade.Soldiers, 10, cap60.X, cap60.Y - 15 + k * 6)!).ToArray();
         var extra = (int)Call(s, "RaiseSquad", Trade.Soldiers, 5, cap60.X + 20, cap60.Y)!; Steps(s, 2); foreach (var k in sixty.Skip(1)) s.Give(new Order(OrderKind.Join, sixty[0], What: k)); s.Step();
-        Assert.NotNull(s.JoinRefused([sixty[0], extra])); s.Give(new Order(OrderKind.Join, sixty[0], What: extra)); s.Step(); Assert.Equal(-1, squads[extra].Band);
+        Assert.Null(s.JoinRefused([sixty[0], extra])); /* v0.1.3 (orders, #41): never refused; the full band takes nobody more */ s.Give(new Order(OrderKind.Join, sixty[0], What: extra)); s.Step(); Assert.Equal(-1, squads[extra].Band);
 
         // A tank's parts: a blow from behind reaches the engine.
         var tankAt = Flat(s, 30, lit, line, crates, yard, cap60); var tank = Vehicle(s, tankAt.X, tankAt.Y, "battle_tank"); b[tank].Hp = b[tank].Full = 4000; s.Step();

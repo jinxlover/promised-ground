@@ -135,6 +135,9 @@ internal sealed class Squad
     public int Band = -1, Enter = -1, CoverSeen, IdleSince; public byte Aide;
     /// <summary>Told Hold (H) by the player: they stay where they are and never go looking for cover by themselves (the cover track, BattleSim.War.Cover.cs).</summary>
     public bool Holds;
+    /// <summary>v0.1.3 (orders, #9): gone by itself to bugs in the base (BattleSim.War.Defend.cs); DefendX, DefendZ: where it stood, to walk back to; DefendQuiet: seconds with no intruder near;
+    /// DefendSaid: the tick its last move was logged.</summary>
+    public bool Defending; public float DefendX, DefendZ; public int DefendQuiet, DefendSaid = -100000;
     /// <summary>Build 5 (C0). Forced: the order they carry out was a double right-click (<see cref="Dirtside.Sim.Order.Force"/>): no seeking cover, no breaking off, no going to ground until
     /// they arrive (men W2). AnchorX, AnchorZ: a builder team's last Move or Hold spot, round which it takes its own jobs within war.json builders.reach (builders W2); NaN: none yet.
     /// (Squad.Anchor, an older field, is the man the squad's posts hang on; this is not that.)</summary>

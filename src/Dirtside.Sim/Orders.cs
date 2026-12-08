@@ -254,10 +254,12 @@ public interface ICommanded : ISim
     /// <summary>The groups fighting as one band with this one, itself included; 0 if it stands alone.</summary>
     int CopyBand(int group, Span<int> into) => 0;
     /// <summary>v0.1.2 (squads W4): many squads, one click. One order for each group (as the player sees them) for a plain click with them all in hand: side by side across the way
-    /// they go, each as wide as its men stand, all facing the way they move (in rows when they are many). Returns how many orders; give them as they are. Asking changes nothing.</summary>
+    /// they go, each as wide as its men stand, all in the chosen formation (v0.1.3: one line, one column or one ring; never rows), each on its own side. Returns how many orders; give them as they are. Asking changes nothing.</summary>
     int LineUp(ReadOnlySpan<int> groups, in Order click, Span<Order> into) { var n = 0; foreach (var g in groups) if (n < into.Length) into[n++] = click with { Group = g }; return n; }
-    /// <summary>v0.1.2 (squads W4): whether these groups may join as one squad. Null: they may; otherwise the words why not (too many men: squads.most).</summary>
+    /// <summary>v0.1.2 (squads W4): whether these groups may join. Null: they may; otherwise the words why not (v0.1.3: too many men is no reason; see CopyJoined).</summary>
     string? JoinRefused(ReadOnlySpan<int> groups) => null;
+    /// <summary>v0.1.3 (orders, #41): the bands the last joins made or filled (their heads): past squads.most men, joins given together make as many full bands as they can and one with the rest.</summary>
+    int CopyJoined(Span<int> into) => 0;
     /// <summary>Build 4: the player drives one body by hand (<see cref="Sim.Steer"/>). Body -1 lets go. Default: nothing happens.</summary>
     void Steer(in Steer steer) { }
     /// <summary>Build 4: what the driven body can do now. Default: nobody is driven.</summary>

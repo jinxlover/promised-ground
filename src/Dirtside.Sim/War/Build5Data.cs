@@ -64,7 +64,8 @@ public sealed partial class BattleData
     /// Overrun: bugs to able men that make a spot hopeless; Spent: the share of the squad below which, with bugs near, it is hopeless; Rest: seconds before it tries again;
     /// RescueSafe: no bug this near a wounded man before mates go to him; Dangers: most danger circles at once.</summary>
     public sealed record SelfCareData(float Lead = 2, float Clear = 3, float Lane = 1.5f, float Reach = 8, float Every = 3, float SquadReach = 12, float Crouch = 0.2f, float Prone = 0.5f,
-        float Overrun = 2.5f, float Spent = 0.4f, float Rest = 30, float RescueSafe = 15, int Dangers = 128);
+        float Overrun = 2.5f, float Spent = 0.4f, float Rest = 30, float RescueSafe = 15, int Dangers = 128,
+        float DefendReach = 250, float DefendNear = 45, float DefendBack = 20, float DefendAlarm = 15); // v0.1.3 (orders, #9): idle rifle squads go for bugs in the base within DefendReach m, to DefendNear m short of them; back after DefendBack s quiet; a bug's blow on our people is an alarm for DefendAlarm s
 
     /// <summary>The Sower's rocket (Z5 9; sower W3): explosive kg, damage, armour it goes through; the fire each burst leaves (radius m, seconds, heat); and its motor and back-blast.</summary>
     public sealed record SalvoData(float Kg = 3, float Damage = 600, float Pen = 4, float FireR = 3, float FireSeconds = 8, float FireHot = 40, SalvoRocket? Rocket = null, float VsBuildings = 1);

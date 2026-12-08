@@ -98,7 +98,7 @@ public sealed partial class BattleSim
             // v0.1.2 (kills W3, B7): a bug's blow that kills may start a kill move (BattleSim.Kills.cs Grab, from Kill); one that doesn't may knock him off his feet (heavy bugs), else the old stun.
             // The charge's blows (W ChargeBlow) never start a move: the dead are flung aside, the living knocked.
             if (v.Killer != 0 || v.KnockUntil != 0 && v.Air > 0) return; var dug = DugIn(v); var charge = f.W == ChargeBlow; _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, 255, v.X, v.Z, 1, dir * 4, MathF.Min(1, f.P / v.Full)));
-            var was = v.Down; _grabClass = VictimClass(v); _grabBy = a.Side == Side.Bugs && !charge ? f.A : -1;
+            if (a.Side == Side.Bugs) Alarm(a.X, a.Z); /* v0.1.3 (orders, #9): squads standing idle come (War/BattleSim.War.Defend.cs) */ var was = v.Down; _grabClass = VictimClass(v); _grabBy = a.Side == Side.Bugs && !charge ? f.A : -1;
             HurtPerson(f.B, f.P * v.Dice.Range(0.6f, 1.3f) * (dug ? _d.Builders.DugStrike : 1), dir * 4, a.Kind == BierKind ? 0.6f : 0.15f, f.At, _d.People.Down * 0.8f); _grabBy = -1;
             if (a.Side == Side.Bugs && (v.Act == Act.Dead || v.Down && !was)) _hive.MeleeWon++; /* what the Hive learns from (hive.json lessons) */
             if (v.Killer != 0) return; KillTables(); var cd = _d.Kills.Charge;

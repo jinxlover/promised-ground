@@ -50,6 +50,12 @@ public sealed partial class BattleSim
             }
         }
         if (put == 0) return false;
+        // v0.1.3 (orders, playtest #34; the owner: every man holding a trench stands in it): still men over, the same lines again, half a place along, closer together.
+        for (var u = 0; u < pieces && put < men; u++)
+        {
+            var s = _w.Buildings[used[u]]; var a = LineStart(s); var dir = Along(s); var many = TrenchPlaces(s.Long, sp, out var p0);
+            for (var j = -1; j < many && put < men; j++) { var t = p0 + (j + 0.5f) * sp; if (t < 0.4f || t > s.Long - 0.4f) continue; var p = a + dir * t; if (!LaidAt(s, t) || IsFlooded(p.X, p.Y) || Held(q, p, i, 0.75f)) continue; while (!_b[q.First + i].Able) i++; q.PostX[i] = p.X; q.PostZ[i] = p.Y; q.PostNode[i] = -1; put++; i++; }
+        }
         for (var k = 0; put < men; k++, put++) // the rest: the nearest other cover behind it, never on its lip (item 18)
         {
             while (!_b[q.First + i].Able) i++; var rest = men - put; var p = first - n * (Footing.LipOut + 1.5f) + firstDir * ((k - (rest + k - 1) / 2f) * c.Space); p = RestSpot(q, p, n, i); q.PostX[i] = p.X; q.PostZ[i] = p.Y; q.PostNode[i] = -1; i++;
@@ -98,9 +104,9 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A place in a trench is held: one of this squad's men before man i has it, or another squad's man stands or goes there, or it was given in this same question (<see cref="_taken"/>).</summary>
-    private bool Held(Squad q, Vector2 p, int i)
+    private bool Held(Squad q, Vector2 p, int i, float room = 1.2f)
     {
-        const float apart = 1.2f * 1.2f;
+        var apart = room * room;
         for (var o = 0; o < i; o++) if (_b[q.First + o].Able && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), p) < apart) return true;
         for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], p) < apart) return true;
         for (var k = 0; k < Infantry; k++)

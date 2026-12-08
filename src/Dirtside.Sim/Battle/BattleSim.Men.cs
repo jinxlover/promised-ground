@@ -95,7 +95,8 @@ public sealed partial class BattleSim
         {
             var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > w.Most || d > from * (gun ? 1.35f : marks ? 2 : 1) * (open ? 1.25f : 1)) continue;
             var off = MathF.Abs(Angle(arc, MathF.Atan2(dx, dz))); var score = d + (off > _d.Squads.Arc && d > 25 ? gun ? 70 : 30 : 0) + (Dice.Mix((ulong)i * 31 + (ulong)t) & 31) * (d > 30 ? 1 : 0.2f);
-            if (s.Kind == BeadleKind) score -= marks ? 400 : 35; else if (s.Kind is PorterKind or MasonKind) score += 70; /* v0.1.2 bugart: the Builder bug kept its place in the men's choice when it got its own body */ else if (s.Kind is Shoveller or BierKind) { var side = MathF.Abs(Angle(s.Yaw, MathF.Atan2(-dx, -dz))); score += side < 0.9f ? gun ? 15 : 45 : -10; } if (t == b.Target) score -= 14; if (t == given) score -= Given; if (gun && s.Kind == Hurrier) score -= 6;
+            if (s.Kind == BeadleKind) score -= marks ? 400 : 35; else if (s.Kind is PorterKind or MasonKind) score += 70; /* v0.1.2 bugart: the Builder bug kept its place in the men's choice when it got its own body */ else if (_w is null && s.Kind is Shoveller or BierKind) { var side = MathF.Abs(Angle(s.Yaw, MathF.Atan2(-dx, -dz))); score += side < 0.9f ? gun ? 15 : 45 : -10; } /* the first battle keeps its own choice; a war reckons every plate (Hurts) */
+            if (b.Role != Role.Flamer && _w is not null) { var hurt = Hurts(w, t, dx, dz, d); score += hurt <= 0.02f ? NoHurt : (1 - hurt) * 40; } /* v0.1.3 (orders, playtest #9): a bug his rounds can hurt from where he stands first; one whose plate turns them only when there is nothing else */ if (t == b.Target) score -= 14; if (t == given) score -= Given; if (gun && s.Kind == Hurrier) score -= 6;
             if (score < s1) { s3 = s2; three = two; s2 = s1; two = one; s1 = score; one = t; } else if (score < s2) { s3 = s2; three = two; s2 = score; two = t; } else if (score < s3) { s3 = score; three = t; }
         }
         var before = b.Target; b.Target = -1; for (var k = 0; k < 3 && b.Target < 0; k++) { var t = k == 0 ? one : k == 1 ? two : three; if (t >= 0 && Sights(ref b, eye, t)) b.Target = t; }
@@ -104,6 +105,17 @@ public sealed partial class BattleSim
         if (b.Role == Role.Launcher && b.Mounds > 0 && b.Wait <= 0 && b.Press < 0.5f) Launcher(i, ref b, q, eye, fx);
         if (b.Grenades > 0 && b.Grenade <= 0 && q.Near > 0 && !HoldsFire(q) && QuietOf(i) != 1) Grenades(i, ref b, q, fx); // v0.1.2 (sergeant W5): into a crowd of sergeant.grenadeCrowd with none of ours near, never under Hold fire (was a 35% dice)
     }
+
+    /// <summary>v0.1.3 (orders, #9): what a man's rounds would put through a bug's plate from here, 0 (they glance off) to 1, as a round's hit reckons it (Fight.cs RoundHit) for its
+    /// body, without the slant and the part it strikes. Any thread, reads only.</summary>
+    private float Hurts(BattleData.Weapon w, int t, float dx, float dz, float d)
+    {
+        ref var s = ref _s[t]; var k = _d.Kinds[s.Kind]; var turned = MathF.Abs(Angle(s.Yaw, MathF.Atan2(-dx, -dz))); var face = turned < 0.9f ? k.Front : turned < 2.2f ? k.BySide : k.Rear;
+        var shell = _b[t].Shell; var armour = face * ((uint)shell < (uint)_d.Shells.Length ? _d.Shells[shell].Armour : 1); var pen = w.Pen * (1 - 0.3f * MathF.Min(d, w.Most) / MathF.Max(1, w.Most));
+        return Math.Clamp(0.5f + (pen - armour) * 0.8f, 0, 1);
+    }
+    /// <summary>What a bug no round of his can hurt adds to its place in his choice: further than any range, so it is shot only when nothing else is there.</summary>
+    private const float NoHurt = 400;
 
     private float EyeOf(in Body b) => _g.Walk(b.X, b.Z) + (b.InTrench ? 0.38f : b.Riding ? _d.Steady.Eye : 1.05f); // riding: only the gunner of a gun truck looks, from up on it
 
