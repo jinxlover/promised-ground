@@ -300,7 +300,6 @@ public sealed class WarBar : IPlayPart
         var inHand = Planned(c); Places.OreYard.Placing = inHand is { Does: Purpose.Mine }; Places.OreYard.PlacingPatch = Places.OreYard.Placing && _guess.Can ? _guess.Patch : -1; // v0.1.2 (ui-build W4): bright field edges with an Ore Mine in hand
         if (inHand is { } k) Ghost(c, ui, k); if (_takeUp) TakeUpGhost(c, ui); _decon.Marks(c, ui); Lines(ui); Edge(c, ui, dt); if (_copy.Active) _copy.Draw(c, ui, _every);
         if (_open || _copy.Holding) Bar(c, ui); // v0.1.1 (A3 note 12): one Build button, the command panel's (and B); the separate "Build (B)" box is gone; v0.1.2: open while a copy is in hand (to save it)
-        if (inHand is { } h && !_overPanel && ui is Ui card) card.CardAtMouse(CostCard.BuildingPicture(h.Name), h.Shown, h.Means, h.Cost, h.Seconds, _have.Have, _leftAt); // v0.1.2 (ui-build W4, B5 item 2): the card follows the pointer (held at the press while aiming)
         if (_now < _saidUntil) { var w = _said.Length * 7.6f + 28; var p = new Vector2(ui.Size.X / 2 - w / 2, ui.Size.Y - 330); ui.Box(p, new Vector2(w, 26), Dark, 4); c.Labels.Keep(p, new Vector2(w, 26)); ui.TextAt(p + new Vector2(w / 2, 13), _said, Cannot with { Y = 0.45f }, 15, true); }
     }
 
@@ -318,15 +317,17 @@ public sealed class WarBar : IPlayPart
             ui.Text(Help(c), Ui.Dim, 14);
             // v0.1.1 (cards, A4 note 26, the owner): picture tiles, each with its name and price in icons (red where short) and its letter in the corner; resting the mouse on one shows its card
             // beside the bar, and the card of what is in hand stays there while placing.
-            var inner = ui is Ui r ? r.Room : wide - 20; var across = Math.Max(1, (int)((inner + 7) / (UiStyle.Tile + 7))); var tile = MathF.Max(UiStyle.Tile, (inner - (across - 1) * 7) / across);
-            for (var i = 0; i < _shown.Count; i++)
+            var inner = ui is Ui r ? r.Room : wide - 20; var hovered = false; var across = Math.Max(1, (int)((inner + 7) / (UiStyle.Tile + 7))); var tile = MathF.Max(UiStyle.Tile, (inner - (across - 1) * 7) / across);
+            if (_page >= Pages) _page = 0; var first = _page * Letters.Length; var end = Math.Min(_shown.Count, first + Letters.Length); // v0.1.3 (playtest #45): only the page shown, so every tile on it has its letter
+            for (var i = first; i < end; i++)
             {
-                var k = _shown[i]; if (i % across != 0) ui.SameLine(); ui.Call("build." + k.Name); var picture = CostCard.BuildingPicture(k.Name);
+                var k = _shown[i]; if ((i - first) % across != 0) ui.SameLine(); ui.Call("build." + k.Name); var picture = CostCard.BuildingPicture(k.Name);
                 if (ui is not Ui t) { if (ui.Tile(picture, k.Shown, tile)) Pick(c, k); continue; }
                 if (t.Tile(picture, k.Shown, tile, null, k.Cost, _have.Have)) Pick(c, k);
                 var spot = t.LastTile; var letter = LetterOf(i); if (letter != "") ui.TextAt(spot.At + new Vector2(5, 3), letter, Ui.Glow, 12); // v0.1.2 (board q50): the letters of the page shown
-                if (t.LastHover) t.Card(picture, k.Shown, k.Means, k.Cost, k.Seconds, _have.Have, 0, null, null, true); // v0.1.1b (note 11): on top of the menu, not over the middle; v0.1.2: what is in hand follows the pointer instead
+                if (t.LastHover) { t.Card(picture, k.Shown, k.Means, k.Cost, k.Seconds, _have.Have, 0, null, null, true); hovered = true; } // v0.1.1b (note 11): on top of the menu, not over the middle
             }
+            if (!hovered && Planned(c) is { } held && ui is Ui panel) panel.Card(CostCard.BuildingPicture(held.Name), held.Shown, held.Means, held.Cost, held.Seconds, _have.Have, 0, null, null, true); // v0.1.3 (playtest #23): the card of what is in hand stays on the build panel, never over the field
             if (Pages > 1) { ui.Call("build.page"); if (ui.Button(PageWords(), 176)) _page = (_page + 1) % Pages; } // v0.1.2 (board q50): Tab, or this, flips the letters to the next twelve
             ui.Space(2);
             if (_for == "engineers" && c.Planning >= 0 && Planned(c) is { } dug && dug.Does.IsDug()) { ui.Call("build.diggers"); if (ui.Button(_byHands ? "Dug by: labourers" : "Dug by: Engineers", 176)) { _byHands = !_byHands; Say(_byHands ? "Labourers dig it" : "Engineers dig it"); } }
@@ -479,7 +480,7 @@ public sealed class WarBar : IPlayPart
     private void Words(in BuildingInfo k, Vector2 a, Vector2 here, bool line)
     {
         _say2 = _say3 = ""; if (!_guess.Can) { Say1(_guess.Why); return; } var free = CostCard.Free(k.Cost); var seconds = _byHands && k.Does.IsDug() ? 0 : _guess.Seconds; // v0.1.1 (cards): the price as icons after the words
-        if (!line) Say1(_over >= 0 ? "Improve" : ""); else if (_from is null) Say1(k.Shown); // v0.1.2 (ui-build W4, B5 item 2): the card by the pointer has the name and the price
+        if (!line) Say1(_over >= 0 ? "Improve" : k.Shown, free && seconds <= 0 ? null : k.Cost, seconds); else if (_from is null) Say1(k.Shown); // v0.1.3 (playtest #23): no card over the field; one small line by the ghost, its name and price
         else Say1($"{k.Shown}: {Vector2.Distance(a, here):0} m{(free ? "" : $", each {_step:0} m")}", free && seconds <= 0 ? null : k.Cost, seconds);
         if (k.Does is Purpose.Mine && _guess.Patch >= 0)
         {

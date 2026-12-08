@@ -326,7 +326,7 @@ public sealed class Ui(UiPass pass) : IUi
     /// <summary>A tile with its price under the name. Off: why it can't be had now (grey, the reason short and red on the tile; the card says it whole). True when clicked and it can be had.</summary>
     public bool Tile(string picture, string label, float width, string? off, Cost? cost, Func<Good, int>? have)
     {
-        if (width <= 0) width = UiStyle.Tile; var tall = CostCard.TileTall(width, cost is not null, CostCard.TileReason(off, width, MeasureFn).Length); var at = Place(width, tall); var (hover, held, clicked) = Touch(Name("tile " + label), at, new Vector2(width, tall));
+        if (width <= 0) width = UiStyle.Tile; var tall = CostCard.TileTall(width, cost is { } priced ? CostCard.PriceLines(priced, width, MeasureFn, HasFn) : 0, CostCard.TileReason(off, width, MeasureFn).Length); var at = Place(width, tall); var (hover, held, clicked) = Touch(Name("tile " + label), at, new Vector2(width, tall)); // v0.1.3 (playtest #28): a long price takes more lines
         LastHover = hover; LastTile = new UiPlace(at, new Vector2(width, tall));
         CostCard.TileFace(this, at, width, picture, label, off, hover, held, cost, have, MeasureFn, HasFn); return clicked && off is null;
     }
@@ -347,15 +347,6 @@ public sealed class Ui(UiPass pass) : IUi
         else at = _mouse + new Vector2(22, 22);
         at = new Vector2(Math.Clamp(at.X, 0, MathF.Max(0, Size.X - size.X)), Math.Clamp(at.Y, 0, MathF.Max(0, Size.Y - size.Y)));
         var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { CostCard.CardFace(this, at, picture, title, means, cost, seconds, have, crew, reason, MeasureFn, HasFn); } finally { _topNow = was; _clip = clip; }
-    }
-
-    /// <summary>v0.1.2 (ui-build W4; B5 item 2): the card of what is in hand, by the pointer: <c>cards.follow</c> off it, flipped to the pointer's other side where it would leave the
-    /// window (never clamped under the pointer), with the smaller picture (<c>cards.followPicture</c>). pointer: where to stand it (the press point while a building is aimed).</summary>
-    public void CardAtMouse(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, Vector2? pointer = null)
-    {
-        var look = InterfaceData.Now.Cards; var pic = MathF.Max(16, look.FollowPicture); var size = CostCard.CardSize(picture, title, means, cost, seconds, 0, null, MeasureFn, HasFn, pic);
-        var at = CardSpot(pointer ?? _mouse, size, Size, look.Follow is { Length: >= 2 } f ? new Vector2(f[0], f[1]) : new Vector2(22, 22));
-        var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { CostCard.CardFace(this, at, picture, title, means, cost, seconds, have, 0, null, MeasureFn, HasFn, pic); } finally { _topNow = was; _clip = clip; }
     }
 
     /// <summary>Where a card of this size stands by the pointer in a window of this size: off by <paramref name="off"/>, to the right and below; flipped left or above where it would leave the

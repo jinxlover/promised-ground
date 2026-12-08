@@ -88,7 +88,43 @@ public static class CostCard
     /// <summary>How tall a tile is: the square, a row for the price, a line for the reason.</summary>
     public static float TileTall(float width, bool price, bool reason) => TileTall(width, price, reason ? 1 : 0);
     /// <summary>v0.1.1 (cards): the same with the reason in this many lines.</summary>
-    public static float TileTall(float width, bool price, int reasonLines) => NameTop(width) + NameLines * LabelSize(width) * 1.2f + 2 + (price ? RowSize(width) + 4 : 0) + (reasonLines > 0 ? reasonLines * ReasonSize(width) * 1.2f + 2 : 0);
+    public static float TileTall(float width, bool price, int reasonLines) => TileTall(width, price ? 1 : 0, reasonLines);
+    /// <summary>v0.1.3 (playtest #28, #31, #38): the same with the price in this many lines.</summary>
+    public static float TileTall(float width, int priceLines, int reasonLines) => NameTop(width) + NameLines * LabelSize(width) * 1.2f + 2 + Math.Max(0, priceLines) * (RowSize(width) + 4) + (reasonLines > 0 ? reasonLines * ReasonSize(width) * 1.2f + 2 : 0);
+    /// <summary>v0.1.3 (playtest #28, #31, #38): the lines a tile's price takes: goods go on one line while they fit inside the tile, then on the next, so no price ever runs
+    /// past its tile into the next (the Construction Vehicle's four goods ran over the Clearing squad's two). A free price is one line.</summary>
+    public static int PriceLines(in Cost cost, float width, Func<string, float, float>? measure = null, Func<string, bool>? has = null)
+    {
+        width = MathF.Max(16, width); var rs = RowSize(width); var room = width - 6; var gap = rs * 0.45f; var lines = 1; var x = 0f;
+        foreach (var g in Goods) { var n = cost[g]; if (n <= 0) continue; var w = ItemWide(g, n, rs, measure, has); if (x > 0 && x + gap + w > room) { lines++; x = w; } else x += (x > 0 ? gap : 0) + w; }
+        return lines;
+    }
+    /// <summary>One good of a price: its icon (or word) and "x20", in points.</summary>
+    private static float ItemWide(Good g, int n, float size, Func<string, float, float>? measure, Func<string, bool>? has)
+    {
+        measure ??= GuessFn; var text = size * 0.86f; var icon = has?.Invoke(IconOf(g)) == true ? size + 2 : WordOf(g) != "" ? measure(WordOf(g), text) + text * 0.3f : 0; return icon + measure(Times(n), text);
+    }
+    /// <summary>One good alone as a price, to draw one item of a tile's row.</summary>
+    private static Cost OneOf(Good g, int n) => g switch
+    {
+        Good.Iron => new(n, 0, 0, 0), Good.Copper => new(0, n, 0, 0), Good.Coal => new(0, 0, n, 0), Good.Food => new(0, 0, 0, n), Good.Howitzer => new(0, 0, 0, 0, Howitzer: n), Good.Mortar => new(0, 0, 0, 0, Mortar: n),
+        Good.IronOre => new(0, 0, 0, 0, IronOre: n), Good.Rockets => new(0, 0, 0, 0, Rockets: n), Good.Steel => new(0, 0, 0, 0, Steel: n), _ => default,
+    };
+    /// <summary>v0.1.3 (playtest #28, #31, #38): a tile's price in as many lines as it needs (<see cref="PriceLines"/>), each line in the middle of the tile. Returns the height used.</summary>
+    private static float TilePrice(IUi ui, Vector2 at, float width, in Cost cost, Func<Good, int>? have, Func<string, float, float>? measure, Func<string, bool>? has)
+    {
+        var rs = RowSize(width); var room = width - 6; var gap = rs * 0.45f; var y = at.Y;
+        if (Free(cost)) { var w = RowWide(cost, rs, 0, 0, measure, has); Row(ui, new Vector2(at.X + MathF.Max(3, (width - w) / 2), y), cost, rs, have, 0, 0, measure, has); return rs + 4; }
+        var from = 0; while (from < Goods.Length)
+        {
+            // This line: the goods from "from" while they fit (always at least one), and its width.
+            var to = from; var lineW = 0f; for (; to < Goods.Length; to++) { var n = cost[Goods[to]]; if (n <= 0) continue; var w = ItemWide(Goods[to], n, rs, measure, has); if (lineW > 0 && lineW + gap + w > room) break; lineW += (lineW > 0 ? gap : 0) + w; }
+            if (lineW <= 0) break; var x = at.X + MathF.Max(3, (width - lineW) / 2);
+            for (var i = from; i < to; i++) { var n = cost[Goods[i]]; if (n <= 0) continue; x += Row(ui, new Vector2(x, y), OneOf(Goods[i], n), rs, have, 0, 0, measure, has) + gap; }
+            y += rs + 4; from = to;
+        }
+        return y - at.Y;
+    }
     /// <summary>v0.1.1b (tutorial-run notes 11 and 17): a tile's picture, and where its name starts under it. The name has two lines of its own, so no name is cut ("Ammunition works", "Construction Vehicle").</summary>
     private static float TilePic(float width) => MathF.Min(width - 6, UiStyle.TilePicture * width / UiStyle.Tile);
     private static float NameTop(float width) => 3 + TilePic(width) + 2;
@@ -147,14 +183,14 @@ public static class CostCard
     /// <summary>Draws a tile with its top left at <paramref name="at"/>. hover and held: the mouse on it, and pressing it. off: why it can't be had (null: it can; "" grey with no words).</summary>
     public static void TileFace(IUi ui, Vector2 at, float width, string picture, string label, string? off, bool hover, bool held, Cost? cost = null, Func<Good, int>? have = null, Func<string, float, float>? measure = null, Func<string, bool>? has = null)
     {
-        measure ??= GuessFn; width = MathF.Max(16, width); var why = TileReason(off, width, measure); var tall = TileTall(width, cost is not null, why.Length); var grey = off is not null;
+        measure ??= GuessFn; width = MathF.Max(16, width); var why = TileReason(off, width, measure); var tall = TileTall(width, cost is { } priced ? PriceLines(priced, width, measure, has) : 0, why.Length); var grey = off is not null;
         ui.Box(at, new Vector2(width, tall), grey ? new Vector4(1, 1, 1, 0.03f) : held && hover ? Ui.Orange with { W = 0.55f } : new Vector4(1, 1, 1, hover ? UiStyle.HoverTo : UiStyle.HoverFrom), UiStyle.Round);
         var pic = TilePic(width); var p = new Vector2(at.X + (width - pic) / 2, at.Y + 3);
         if (has?.Invoke(picture) == true) ui.Icon(picture, p, pic, grey ? new Vector4(0.85f, 0.85f, 0.85f, 0.8f) : null); // v0.1.1b (note 17): not yet had is a little faded, never a dark empty slot
         var (names, label_) = TileName(label, width - 6, LabelSize(width), measure); var ly = at.Y + NameTop(width); var lift = (NameLines - names.Length) * label_ * 0.6f; // one line: in the middle of the two
         foreach (var name in names) { ui.TextAt(new Vector2(at.X + (width - measure(name, label_)) / 2, ly + lift), name, grey ? Ui.Dim : Ui.Bone, label_); ly += label_ * 1.2f; }
         var y = at.Y + NameTop(width) + NameLines * LabelSize(width) * 1.2f + 2;
-        if (cost is { } c) { var rs = RowSize(width); var w = RowWide(c, rs, 0, 0, measure, has); Row(ui, new Vector2(at.X + MathF.Max(3, (width - w) / 2), y), c, rs, have, 0, 0, measure, has); y += rs + 4; }
+        if (cost is { } c) y += TilePrice(ui, new Vector2(at.X, y), width, c, have, measure, has); // v0.1.3 (playtest #28, #31, #38): in lines that fit the tile
         var rsz = ReasonSize(width); foreach (var line in why) { ui.TextAt(new Vector2(at.X + MathF.Max(2, (width - measure(line, rsz)) / 2), y), line, UiStyle.Short, rsz); y += rsz * 1.2f; }
     }
 
