@@ -35,13 +35,14 @@ public sealed class WarPanels : IPlayPart
     {
         _now += input.Dt; if (_war is null) return; if (_war.Tick - _asked >= 20 || _kinds.Count == 0) Ask();
         if (_groupOf != c.ChosenBuilding) { _groupN = 0; _groupOf = -1; } // the building in hand changed: the group is let go
+        if (_groupOf != c.ChosenBuilding && c.ChosenBuilding >= 0 && c.ChosenBuildings.Count > 1 && c.ChosenBuildings.Contains(c.ChosenBuilding)) { _groupN = 0; foreach (var h in c.ChosenBuildings) if (_groupN < _group.Length) _group[_groupN++] = h; _groupOf = c.ChosenBuilding; } // Wave 4 join: a group the commands chose (a building number key, rtsui) is the panel's group too
         if (input.Ctrl && !input.Alt && input.LeftPressed && !input.OverPanel && c.Planning < 0 && !c.BarOpen && c.Direct == DirectView.None && !c.MapOpen) ManyOfKind(c, input); // Ctrl+click: every one of a kind
         if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["idle.building"])) NextIdle(c); // B13 gap 49
         if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["research"])) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
         if (_tree.Open && input.Take("Escape") && !_tree.ClearFind()) _tree.Open = false; // Build 5 (item 22): Esc clears the research search first
         if (_supply && !_tree.Open && input.Take("Escape")) _supply = false; // v0.1.1b (tutorial-run note 20): Esc closes an open panel before it opens the menu
         if (_point) { if (c.ChosenBuilding < 0 || input.Take("Escape") || input.RightPressed && !input.OverPanel) { _point = false; input.RightPressed = false; return; } if (input.LeftPressed && !input.OverPanel && c.Ground(input.Mouse) is { } spot) { input.LeftPressed = input.LeftDown = input.LeftReleased = false; c.Battle.Give(new Order(OrderKind.Point, c.ChosenBuilding, spot.X, spot.Y)); c.Deeds.Did("order point"); _point = false; } return; } // v0.1.2 (defences W3)
-        if (!_rally && !input.Ctrl && input.LeftPressed && !input.OverPanel) { _groupN = 0; _groupOf = -1; } // a plain click lets the group go
+        if (!_rally && !input.Ctrl && input.LeftPressed && !input.OverPanel) { _groupN = 0; _groupOf = -1; c.ChosenBuildings.Clear(); } // a plain click lets the group go
         if (!_rally) return; if (c.ChosenBuilding < 0 || input.Take("Escape") || input.RightPressed && !input.OverPanel) { _rally = false; input.RightPressed = false; return; }
         if (input.LeftPressed && !input.OverPanel && c.Ground(input.Mouse) is { } at) { input.LeftPressed = input.LeftDown = input.LeftReleased = false; foreach (var n in Chosen(c)) c.Battle.Give(new Order(OrderKind.Rally, n, at.X, at.Y)); c.Deeds.Did("rally"); _rally = false; }
     }
@@ -60,6 +61,7 @@ public sealed class WarPanels : IPlayPart
         Span<Vector2> view = stackalloc Vector2[4]; var seen = View(c, view); _groupN = 0;
         for (var i = 0; i < n && _groupN < _group.Length; i++) { ref var b = ref _all[i]; if (b.Kind != kind || b.Side != Side.Humans || b.Ruin || b.Built >= 1 != built || i != hit && seen && !InQuad(view, new Vector2(b.X, b.Z))) continue; _group[_groupN++] = b.Number; }
         c.ChosenBuilding = _all[hit].Number; _groupOf = c.ChosenBuilding; c.Deeds.Did("buildings of a kind");
+        c.ChosenBuildings.Clear(); if (_groupN > 1) for (var i = 0; i < _groupN; i++) c.ChosenBuildings.Add(_group[i]); // Wave 4 join: the commands see the same group (number keys, Look at selected; rtsui)
     }
     private static bool Under(in BuildingNow b, BuildingInfo k, Vector2 m) { float dx = m.X - b.X, dz = m.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw); return MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f; }
     /// <summary>The ground seen in the window, as four corners (false: part of it is sky; then every one counts).</summary>

@@ -1,11 +1,10 @@
 using System.Numerics;
-using System.Text.Json;
 using Dirtside.Sim;
 
 namespace Dirtside.Play;
 
 // v0.1.2 (rtsui; B13 gap 34): with vehicles or guns in hand, one card per machine above the panel, before its crew: its picture and name, its health, its crew ("Crew 3 of 4"),
-// its shells, the modules that are out (armour's VehicleNow, by data/battle/armour.json), and a red word when it is stuck or has nothing left to fire. A click takes that one only.
+// its shells, the modules that are out (armour's VehicleNow and IWar.CopyModules), and a red word when it is stuck or has nothing left to fire. A click takes that one only.
 public sealed partial class Commands
 {
     private const int MostMachines = 4; private const float MachineHigh = 46;
@@ -60,23 +59,24 @@ public sealed partial class Commands
     private (string Text, bool Bad) MachineWords(PlayContext c, int k, in GroupInfo g, VehicleNow? v)
     {
         int able = v?.CrewAble ?? g.Able, full = v?.CrewFull ?? g.Full, ammo = (int)(g.Ammo * 100); var modules = v?.Modules ?? uint.MaxValue; ref var w = ref _crewWords[k];
-        var stuck = g.Doing.Contains("Stuck", StringComparison.Ordinal); var empty = g.Ammo <= 0 && g.Kind is not GroupKind.Plough; var bad = stuck || empty || modules != uint.MaxValue && AnyOut(c, _machBody[k], modules);
+        var stuck = g.Doing.Contains("Stuck", StringComparison.Ordinal); var empty = g.Ammo <= 0 && g.Kind is not GroupKind.Plough; var bad = stuck || empty || v is { } vn && modules != uint.MaxValue && AnyOut(c, vn);
         if (w.Text is not null && w.Group == g.Number && w.Able == able && w.Full == full && w.Ammo == ammo && w.Modules == modules) return (w.Text, bad);
-        var outs = v is null ? "" : Broken(c, _machBody[k], modules); var text = $"Crew {able} of {full}" + (g.Kind is GroupKind.Plough ? "" : $"  Shells {ammo}%") + (outs != "" ? $"  {outs}" : "") + (stuck ? "  Stuck" : empty ? "  Empty" : "");
+        var outs = v is { } vo ? Broken(c, vo) : ""; var text = $"Crew {able} of {full}" + (g.Kind is GroupKind.Plough ? "" : $"  Shells {ammo}%") + (outs != "" ? $"  {outs}" : "") + (stuck ? "  Stuck" : empty ? "  Empty" : "");
         w = (g.Number, able, full, ammo, modules, text); return (text, bad);
     }
 
-    /// <summary>The modules out of a vehicle, by name ("Engine out, Tracks out"), from the module bits and the kind's list in armour.json. "" when all work.</summary>
-    private static string Broken(PlayContext c, int body, uint modules)
+    /// <summary>The modules out of a vehicle, by name ("engine out, left track out"), from its module bits and its layout's parts (armour's <see cref="IWar.CopyModules"/>). "" when all work.
+    /// Wave 4 join: read from the rules, not from armour.json by body kind (two truck layouts share the body "truck").</summary>
+    private static string Broken(PlayContext c, in VehicleNow v)
     {
-        if (body < 0) return ""; var kind = ""; foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) { kind = c.Battle.Kinds[b.Kind].Name; break; }
-        var names = MachineModules.Of(kind); var s = ""; for (var i = 0; i < names.Length && i < 32; i++) if ((modules & 1u << i) == 0) s += (s == "" ? "" : ", ") + names[i] + " out"; return s;
+        var n = c.War?.CopyModules(v.Layout, _parts) ?? 0; var s = ""; for (var i = 0; i < n && i < 32; i++) if ((v.Modules & 1u << i) == 0) s += (s == "" ? "" : ", ") + _parts[i].Name + " out"; return s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : s;
     }
 
-    private static bool AnyOut(PlayContext c, int body, uint modules)
+    private static bool AnyOut(PlayContext c, in VehicleNow v)
     {
-        if (body < 0) return false; foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) { var n = MachineModules.Of(c.Battle.Kinds[b.Kind].Name).Length; for (var i = 0; i < n && i < 32; i++) if ((modules & 1u << i) == 0) return true; return false; } return false;
+        var n = Math.Min(c.War?.CopyModules(v.Layout, _parts) ?? 0, 32); var all = n >= 32 ? uint.MaxValue : (1u << n) - 1; return (v.Modules & all) != all;
     }
+    private static readonly ModuleInfo[] _parts = new ModuleInfo[32];
 
     /// <summary>The mouse on a machine card: a click takes that machine only. True when it was used up there.</summary>
     private bool MachineClick(PlayContext c, PlayInput input)
@@ -84,38 +84,5 @@ public sealed partial class Commands
         _machOver = -1; if (!_panelShown || _machN == 0 || input.OverPanel) return false; var m = input.Mouse;
         for (var k = 0; k < _machN; k++) { var p = MachineAt(k); if (m.X >= p.X && m.Y >= p.Y && m.X < p.X + PanelWide - 8 && m.Y < p.Y + MachineHigh) { _machOver = k; break; } }
         if (_machOver < 0) return false; if (input.LeftPressed) { var g = _machG[_machOver]; if (input.Shift) _chosen.Remove(g); else { ClearAll(); Whole(g); } c.Deeds.Did("select card"); } _at = null; Take(input); return true;
-    }
-}
-
-/// <summary>v0.1.2 (rtsui): the module names of each vehicle kind, in the order of VehicleNow.Modules' bits, from data/battle/armour.json ("armour": {"kinds": [{"kind": body kind name,
-/// "modules": [{"name": ..., "shown": ...}]}]}). Read once; a missing or broken file gives none. The armour track writes the list.</summary>
-public static class MachineModules
-{
-    private static readonly Lazy<Dictionary<string, string[]>> All = new(Load);
-    public static string[] Of(string kind) => All.Value.TryGetValue(kind, out var n) ? n : [];
-
-    /// <summary>From the text of an armour.json. Pure, for the checks.</summary>
-    public static Dictionary<string, string[]> Read(string text)
-    {
-        var d = new Dictionary<string, string[]>(); using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-        if (!doc.RootElement.TryGetProperty("armour", out var a) || !a.TryGetProperty("kinds", out var kinds) || kinds.ValueKind != JsonValueKind.Array) return d;
-        foreach (var k in kinds.EnumerateArray())
-        {
-            if (k.ValueKind != JsonValueKind.Object) continue; var name = Str(k, "kind") ?? Str(k, "body") ?? Str(k, "name"); if (name is null || !k.TryGetProperty("modules", out var ms) || ms.ValueKind != JsonValueKind.Array) continue;
-            var l = new List<string>(); foreach (var m in ms.EnumerateArray()) l.Add(m.ValueKind == JsonValueKind.String ? Plain(m.GetString()!) : Str(m, "shown") ?? Plain(Str(m, "name") ?? "Part")); d[name] = [.. l];
-        }
-        return d;
-    }
-    private static string? Str(JsonElement e, string key) => e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-    private static string Plain(string id) { var s = id.Replace('_', ' '); return s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..]; }
-
-    private static Dictionary<string, string[]> Load()
-    {
-        try
-        {
-            var path = ""; for (var d = new DirectoryInfo(Assets.AssetFolder.Find()); d is not null && !File.Exists(path); d = d.Parent) path = Path.Combine(d.FullName, "data", "battle", "armour.json");
-            return File.Exists(path) ? Read(File.ReadAllText(path)) : [];
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or Assets.AssetException) { return []; }
     }
 }
