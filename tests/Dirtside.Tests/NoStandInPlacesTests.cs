@@ -35,12 +35,12 @@ public class NoStandInPlacesTests
         bool Loads(string file) { try { return PlaceModel.Load(Path.Combine(dir, file + ".place"), Tiles).Levels.Count == 3; } catch (AssetException) { return false; } }
         foreach (var (_, k) in kinds)
         {
+            if (WarYard.PiecesOf(k.Does) is { } pieces) { foreach (var p in pieces) if (!exists(p) || !Loads(p)) bad.Add($"{k.Name}: piece {p} is missing or broken"); continue; } // wire and traps (lines too): by their pieces
             if (k.Does.IsLine()) continue; // banks and trench lines: the land itself
-            if (WarYard.PiecesOf(k.Does) is { } pieces) { foreach (var p in pieces) if (!exists(p) || !Loads(p)) bad.Add($"{k.Name}: piece {p} is missing or broken"); continue; }
             var file = PlaceFiles.Choose(k.Name, StandIn(k.Name), exists);
             if (file != k.Name) { bad.Add(file is null ? $"{k.Name}: no model, drawn as boxes" : $"{k.Name}: drawn with the stand-in {file}"); continue; }
             if (!Loads(file)) { bad.Add($"{k.Name}: its model does not load with three levels"); continue; }
-            if (k.Name.EndsWith("_ruin", StringComparison.Ordinal)) continue; // a ruin kind of its own (the warrens' fallen stacks)
+            if (k.Name.EndsWith("_ruin", StringComparison.Ordinal) || k.Does == Purpose.Pile) continue; // a ruin kind of its own (the warrens' fallen stacks); a pile leaves no ruin (emptied or blown apart it is gone)
             var ruin = PlaceFiles.RuinOf(k.Name, file, exists); if (ruin is null || !Loads(ruin)) bad.Add($"{k.Name}: no ruin of its own");
         }
         return bad;
