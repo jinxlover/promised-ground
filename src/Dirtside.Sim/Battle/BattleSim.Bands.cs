@@ -189,6 +189,10 @@ public sealed partial class BattleSim
         float mx = 0, mz = 0; var squads = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I || Standing(m) == 0) continue; mx += m.X; mz += m.Z; squads++; }
         if (squads == 0) { mx = head.X; mz = head.Z; } else { mx /= squads; mz /= squads; }
         var f = FrameOf(head, mx, mz, x, z, o, BandAble(head)); var t0 = _takenN; var n = 0;
+        if (_w is not null && o.Shape is not (Formation.Ring or Formation.Column) && (o.What == 0 || o.What == 1)) // v0.1.4 (orders, note 11): a band clicked on a dug trench, or dragged along one, fills it as one
+        {
+            FillClear(); FillAdd(head); var p = new Vector2(x, z); if (o.What == 1 ? FillTrench(f.A, f.B, f.Face, false) : FillTrench(p, p, Vector2.Zero, false)) return;
+        }
         try
         {
             for (var k = 0; k < Infantry; k++)
@@ -224,6 +228,9 @@ public sealed partial class BattleSim
         // Others (guns, trucks, vehicles in the same hand) keep a point each in a row behind the shape.
         var gap = MathF.Max(0, _d.Squads.LineGap); var edge = _g.Half - 8; var lo = new Vector2(-edge); var hi = new Vector2(edge);
         var shape = click.Shape is Formation.Column or Formation.Ring ? click.Shape : Formation.Line; var foot = 0; Span<bool> squad = stackalloc bool[many];
+        // v0.1.4 (orders, note 11; the owner: squads ordered into a long trench lined up across it): a click on (or within commands.trenchNear of) a dug trench keeps the plain click for
+        // every squad, and CopyPosts fills the trench with all of them as one (LayTrenchShared).
+        var trench = shape == Formation.Line && _w is not null && _d.Commands.TrenchNear > 0 && TrenchNear(Math.Clamp(to.X, -edge, edge), Math.Clamp(to.Y, -edge, edge), _d.Commands.TrenchNear, default, out _, out _) >= 0;
         for (var k = 0; k < many; k++) { squad[k] = (uint)groups[k] < (uint)Infantry && _squads[groups[k]].Trade is Trade.Soldiers or Trade.Engineers; if (squad[k]) order[foot++] = k; }
         var rest = foot; for (var k = 0; k < many; k++) if (!squad[k]) order[rest++] = k;
         Span<float> key = stackalloc float[many]; var men = 0;
@@ -240,6 +247,7 @@ public sealed partial class BattleSim
             var back = 0f; var space = MathF.Max(_d.Commands.Space, _d.Squads.PostGap);
             for (var n = 0; n < foot; n++) { var k = order[n]; var head = Vector2.Clamp(to - on * back, lo, hi); var tail = head - on; into[made++] = click with { Group = groups[k], X = tail.X, Z = tail.Y, ToX = head.X, ToZ = head.Y, What = 1 }; back += (Math.Max(1, BandAble(_squads[groups[k]])) - 1) / 2 * space + space + gap; }
         }
+        else if (trench) { for (var n = 0; n < foot; n++) into[made++] = click with { Group = groups[order[n]] }; }
         else
         {
             var total = 0f; for (var n = 0; n < foot; n++) total += wide[order[n]] + (n > 0 ? gap : 0); var cx = -total / 2;

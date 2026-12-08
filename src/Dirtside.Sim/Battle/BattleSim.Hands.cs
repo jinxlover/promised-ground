@@ -149,7 +149,7 @@ public sealed partial class BattleSim
     private void Lay(Squad q, Order order, float x, float z, in Told o)
     {
         q.Anchor = -1; var f = FrameOf(q, q.X, q.Z, x, z, o, Standing(q));
-        if (f.Line && f.Shape is not (Formation.Ring or Formation.Column) && AlongTrench(f.A, f.B) && TrenchPosts(q, f.Mid.X, f.Mid.Y, f.Face)) return; // drawn along a dug trench: they fill it, facing the side the drag says
+        if (f.Line && f.Shape is not (Formation.Ring or Formation.Column) && _w is not null) { FillOne(q); if (FillTrench(f.A, f.B, f.Face, true)) return; } // drawn along a dug trench (v0.1.4: round its bends too): they fill it, facing the side the drag says
         var n = 0; LayInto(q, f, ref n); LayRest(q, x, z); KeepFrame(q, f, 0);
         q.Face = o.Shape == Formation.Ring ? float.NaN : MathF.Atan2(f.Face.X, f.Face.Y);
     }
@@ -307,6 +307,8 @@ public sealed partial class BattleSim
     public int CopyPosts(ReadOnlySpan<Told> go, Span<PostGuess> into)
     {
         Told first = default; var shared = 0; foreach (var o in go) if (Asked(o) is not null && o.What == 1 && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol) { if (shared == 0) first = o; if (SameDrag(o, first)) shared++; }
+        Told click = default; var clicks = 0; foreach (var o in go) if (FillsTrench(o)) { if (clicks == 0) click = o; if (SameDrag(o, click)) clicks++; }
+        var edge0 = _g.Half - 6; var trenchClick = clicks > 1 && TrenchNear(Math.Clamp(click.X, -edge0, edge0), Math.Clamp(click.Z, -edge0, edge0), _d.Commands.TrenchNear, default, out _, out _) >= 0; var filled = false; // v0.1.4 (note 11): several squads, one click on a dug trench: they fill it
         var n = 0; var laid = false; _takenN = 0;
         try
         {
@@ -318,6 +320,7 @@ public sealed partial class BattleSim
                     if (band < 0) { if (EnterPosts(o0, into[n..], out var entered)) { n += entered; continue; } }
                     else { var any = false; for (var k = 0; k < Infantry; k++) if (_squads[k].Band == band && EnterPosts(o0 with { Group = k }, into[n..], out var e)) { n += e; any = true; } if (any) continue; }
                 }
+                if (trenchClick && FillsTrench(o0) && SameDrag(o0, click)) { if (!filled) { filled = true; LayTrenchShared(go, click, into, ref n); } continue; }
                 var o = o0; if (shared > 1 && o.What == 1 && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol && SameDrag(o, first)) { if (!laid) { laid = true; LayShared(go, first, into, ref n); } continue; } // many groups, one drag: one shape
                 var edge = _g.Half - 6;
                 if (band < 0) { GuessOne(q, o, into, ref n); continue; }
@@ -334,6 +337,25 @@ public sealed partial class BattleSim
         finally { _takenN = 0; }
         return n;
     }
+
+    /// <summary>v0.1.4 (note 11): an order that would put its squad into a dug trench clicked on: a plain click to walk there in a shape that goes in (not Column or Ring), in a war.</summary>
+    private bool FillsTrench(in Told o) => _w is not null && Asked(o) is not null && o.What == 0 && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol && o.Shape is not (Formation.Column or Formation.Ring) && float.IsFinite(o.X + o.Z) && _d.Commands.TrenchNear > 0;
+
+    /// <summary>v0.1.4 (note 11): squads given one click on a dug trench fill it as one (<see cref="FillTrench"/>): every man a place along its whole joined length, squad after squad in the
+    /// order they stand, the rest behind it; told, then put back. No free place at all: each as it would alone.</summary>
+    private void LayTrenchShared(ReadOnlySpan<Told> go, in Told click, Span<PostGuess> into, ref int n)
+    {
+        FillClear(); foreach (var o in go) if (FillsTrench(o) && SameDrag(o, click) && Asked(o) is { } q) FillAdd(q); if (_fillN == 0) return;
+        Span<int> set = stackalloc int[_fillN]; _fillSet.AsSpan(0, _fillN).CopyTo(set); var size = 0; foreach (var k in set) size += _squads[k].Count;
+        Keeping(size); var at = 0; foreach (var k in set) { Keep(_squads[k], at, k); at += _squads[k].Count; }
+        var edge = _g.Half - 6; var p = new Vector2(Math.Clamp(click.X, -edge, edge), Math.Clamp(click.Z, -edge, edge)); var ok = FillTrench(p, p, Vector2.Zero, false);
+        if (ok) foreach (var k in set) Tell(_squads[k], click with { Group = k }, into, ref n);
+        at = 0; foreach (var k in set) { PutBack(_squads[k], at, k); at += _squads[k].Count; }
+        if (!ok) foreach (var k in set) GuessOne(_squads[k], click with { Group = k }, into, ref n);
+    }
+
+    /// <summary>The set of <see cref="FillTrench"/> is this squad alone (not its band).</summary>
+    private void FillOne(Squad q) { FillClear(); _fillSet[_fillN++] = q.I; }
 
     private static bool SameDrag(in Told a, in Told b) => a.X == b.X && a.Z == b.Z && a.ToX == b.ToX && a.ToZ == b.ToZ && a.What == b.What;
 
@@ -358,11 +380,12 @@ public sealed partial class BattleSim
         for (var j = 0; j < m; j++) { var q = _squads[_dragSquads[j]]; size += q.Count; men += Standing(q); mx += q.X; mz += q.Z; }
         Keeping(size); var at = 0; for (var j = 0; j < m; j++) { var q = _squads[_dragSquads[j]]; Keep(q, at, q.I); at += q.Count; }
         var edge = _g.Half - 6; var o = first with { Group = _dragSquads[0] }; var f = FrameOf(_squads[_dragSquads[0]], mx / m, mz / m, Math.Clamp(first.X, -edge, edge), Math.Clamp(first.Z, -edge, edge), o, men);
-        var along = f.Shape is not (Formation.Ring or Formation.Column) && _w is not null && AlongTrench(f.A, f.B); var place = 0;
+        var along = false; if (f.Shape is not (Formation.Ring or Formation.Column) && _w is not null) { FillClear(); for (var j = 0; j < m; j++) { if (_fillN == _fillSet.Length) Array.Resize(ref _fillSet, _fillN * 2); _fillSet[_fillN++] = _dragSquads[j]; } along = FillTrench(f.A, f.B, f.Face, false); } // v0.1.4 (note 11): along a dug trench, round its bends: they fill it as one
+        var place = 0;
         for (var j = 0; j < m; j++)
         {
-            var q = _squads[_dragSquads[j]]; Array.Fill(q.PostYaw, float.NaN); q.Anchor = -1;
-            var at0 = place; if (!(along && TrenchPosts(q, f.Mid.X, f.Mid.Y, f.Face))) { LayInto(q, f, ref place); LayRest(q, f.Mid.X, f.Mid.Y); KeepFrame(q, f, at0); q.Face = f.Shape == Formation.Ring ? float.NaN : MathF.Atan2(f.Face.X, f.Face.Y); }
+            var q = _squads[_dragSquads[j]];
+            var at0 = place; if (!along) { Array.Fill(q.PostYaw, float.NaN); q.Anchor = -1; LayInto(q, f, ref place); LayRest(q, f.Mid.X, f.Mid.Y); KeepFrame(q, f, at0); q.Face = f.Shape == Formation.Ring ? float.NaN : MathF.Atan2(f.Face.X, f.Face.Y); }
             Tell(q, o with { Group = q.I }, into, ref n); // each place is taken for the squads after
         }
         at = 0; for (var j = 0; j < m; j++) { var q = _squads[_dragSquads[j]]; PutBack(q, at, q.I); at += q.Count; }
