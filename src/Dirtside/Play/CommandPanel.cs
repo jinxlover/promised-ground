@@ -118,8 +118,9 @@ public sealed partial class Commands
         _panelShown = false; if (c.MapOpen || c.Direct != DirectView.None || _kind == PanelKind.None) return;
         var row = Rows_[(int)_kind]; var tall = PanelTall(row.Length, _kind == PanelKind.Squad); var top = UiStyle.TopBar + 8; // v0.1.1b (note 10): its own height, from its rows
         var at = new Vector2(MathF.Max(0, ui.Size.X - CornerRight - PanelWide), MathF.Max(top, ui.Size.Y - 8 - tall)); var cards = CardsLayout(c, at.Y - 4 - top); // the men's cards get only the room above it
-        _blockAt = new Vector2(at.X, at.Y - (cards.Y > 0 ? cards.Y + 4 : 0)); _blockSize = new Vector2(PanelWide, at.Y + tall - _blockAt.Y); _panelShown = true; ui.Call("orders.block", _blockAt, _blockSize); c.Labels.Keep(_blockAt, _blockSize);
-        if (cards.Y > 0) DrawCards(c, ui, _blockAt);
+        var machines = MachinesLayout(c, at.Y - 4 - top - (cards.Y > 0 ? cards.Y + 4 : 0)); // v0.1.2 (rtsui, gap 34): the machine cards above the men's
+        _blockAt = new Vector2(at.X, at.Y - (cards.Y > 0 ? cards.Y + 4 : 0) - (machines > 0 ? machines + 4 : 0)); _blockSize = new Vector2(PanelWide, at.Y + tall - _blockAt.Y); _panelShown = true; ui.Call("orders.block", _blockAt, _blockSize); c.Labels.Keep(_blockAt, _blockSize);
+        if (machines > 0) DrawMachines(c, ui, _blockAt); if (cards.Y > 0) DrawCards(c, ui, _blockAt + new Vector2(0, machines > 0 ? machines + 4 : 0));
         if (ui.Panel("orders", "", at, new Vector2(PanelWide, MathF.Min(tall, ui.Size.Y - 8 - at.Y)), false))
         {
             ui.Text(Header(c), Ui.Bone, 16); var holds = HoldsFireNow(); var stance = StanceNow();
