@@ -358,7 +358,7 @@ public sealed partial class BattleSim
         var at = SuppressAt(q); float dx = at.X - b.X, dz = at.Y - b.Z, d = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); var to = MathF.Atan2(dx, dz); b.AimYaw = b.Yaw = Turn(b.Yaw, to, 6 * Dt); b.Alert = 1;
         if (d > w.Most) { Do(ref b, Act.Aim); return; } if (b.InTrench && !b.Up) { b.Up = true; b.Cool = MathF.Max(b.Cool, 0.3f); }
         if (b.Cool > 0 || MathF.Abs(Angle(b.Yaw, to)) > 0.1f) { if (b.Act != Act.Fire || b.ActTime > 0.35f) Do(ref b, Act.Aim); return; }
-        var y = _g.Walk(b.X, b.Z) + (b.InTrench ? 0.36f : 1.0f); var ty = _g.Walk(at.X, at.Y) + 0.6f; var spread = w.Spread * 0.001f / b.Skill * (1 + 1.3f * b.Press) * 1.6f; var yaw0 = to; var pitch0 = MathF.Atan2(ty - y, d);
+        var y = _g.Walk(b.X, b.Z) + (b.InTrench ? TrenchMuzzle : 1.0f); var ty = _g.Walk(at.X, at.Y) + 0.6f; var spread = w.Spread * 0.001f / b.Skill * (1 + 1.3f * b.Press) * 1.6f; var yaw0 = to; var pitch0 = MathF.Atan2(ty - y, d);
         if (FriendInWay(i, b.X, y, b.Z, yaw0, pitch0, d, w)) { b.Cool = 0.5f; return; }
         var yaw = yaw0 + Bell(ref b.Dice) * spread; var pitch = pitch0 + Bell(ref b.Dice) * spread * 0.8f; var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
         var speed = BoltSpeed(w); var most = _g.Strike(b.X, y, b.Z, dir, w.Most * 1.4f); var far = most; var hit = Meets(i, b.X, y, b.Z, dir, most, ref far, -1, speed: speed); hit = InsideShot(i, -1, hit);

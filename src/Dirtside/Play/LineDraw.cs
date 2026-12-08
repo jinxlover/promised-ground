@@ -75,8 +75,9 @@ public static class LineDraw
     /// <summary>
     /// The ghost of a line from a to b (map metres) as boxes into the lot (the lot stands at a): a trench as its open cut with the spoil heaped at the BACK, the side toward
     /// <paramref name="home"/> (our base: the owner, the spoil counts as a bank); a bank as a low heap. Anything else: a plain block along the line. Nothing is made but what the lot's list needs the first time.
+    /// depth: how deep a trench is cut (war.json digIn.depth, v0.1.4).
     /// </summary>
-    public static void Ghost(Purpose does, float height, float halfWide, Vector2 a, Vector2 b, Vector2 home, Func<double, double, float> ground, in LineLook look, Places.BoxLot into)
+    public static void Ghost(Purpose does, float height, float halfWide, Vector2 a, Vector2 b, Vector2 home, Func<double, double, float> ground, in LineLook look, Places.BoxLot into, float depth)
     {
         var y0 = ground(a.X, a.Y); into.Boxes.Clear(); into.X = a.X; into.Z = a.Y; into.Y = y0; var d = b - a; var len = d.Length(); if (!float.IsFinite(len)) len = 0;
         var u = len > 0.01f ? d / len : new Vector2(0, 1); var yaw = MathF.Atan2(u.X, u.Y); var side = new Vector2(u.Y, -u.X); into.Height = MathF.Max(1, height); into.Radius = len / 2 + 6;
@@ -88,7 +89,7 @@ public static class LineDraw
             switch (does)
             {
                 case Purpose.Trench:
-                    Put(into, at, g - Earth.TrenchDepth, Earth.TopHalf, Earth.TrenchDepth + 0.06f, half, dark, yaw); // the cut, its depth seen faintly through the ground
+                    Put(into, at, g - depth, Earth.TopHalf, depth + 0.06f, half, dark, yaw); // the cut, its depth seen faintly through the ground
                     var heap = at + back * MathF.Max(Earth.TopHalf + MathF.Max(0.1f, look.SpoilRadius), look.SpoilOut); Put(into, heap, ground(a.X + heap.X, a.Y + heap.Y) - y0, MathF.Max(0.1f, look.SpoilRadius), MathF.Max(0.1f, look.SpoilHigh), half, earth, yaw); break;
                 case Purpose.Bank: Put(into, at, g, 1, MathF.Max(0.5f, height), half, earth, yaw); break;
                 case Purpose.Wire: Put(into, at - u * (half - 0.05f), g, 0.06f, 1.15f, 0.06f, iron, yaw); Put(into, at, g + 0.15f, MathF.Max(0.3f, halfWide * 0.5f), 0.75f, half, iron * 0.8f, yaw); break; // v0.1.2 (defences W3): a picket and its coils
@@ -98,5 +99,22 @@ public static class LineDraw
         }
         into.Big = into.Boxes.Count;
     }
+    /// <summary>Most runs of uncut ground <see cref="Uncut"/> gives back for one stretch; GhostStep: how finely it looks along the line (m).</summary>
+    public const int MostRuns = 16; private const float GhostStep = 0.5f;
+
+    /// <summary>v0.1.4 (note 8): the runs of metres t0..t1 along the line from a (unit dir) where the earth is not cut yet (no trench reaches the line there), into runs; how many.
+    /// A trench is dug 2 m at a time behind its men: only these runs get the dark ghost of the cut, so it never paints undug ground as dug nor a dug trench as still to dig.</summary>
+    public static int Uncut(Earth earth, Vector2 a, Vector2 dir, float t0, float t1, Span<(float From, float To)> runs)
+    {
+        var found = 0; var from = -1f; var n = Math.Max(1, (int)MathF.Ceiling((t1 - t0) / GhostStep));
+        for (var i = 0; i <= n && found < runs.Length; i++)
+        {
+            var t = i == n ? t1 : t0 + i * (t1 - t0) / n; var p = a + dir * t; var cut = earth.Look(p.X, p.Y, out _, out var d) && d < Earth.TopHalf;
+            if (!cut && from < 0) from = t;
+            if ((cut || i == n) && from >= 0) { var to = cut ? MathF.Max(from, t - (t1 - t0) / n * 0.5f) : t; if (to - from > 0.05f) runs[found++] = (from, to); from = -1; }
+        }
+        return found;
+    }
+
     private static void Put(Places.BoxLot l, Vector2 at, float y, float hx, float h, float hz, Vector3 colour, float yaw) => l.Boxes.Add(new Places.Box { At = new Vector4(at.X, y, at.Y, yaw), Half = new Vector4(hx, h, hz, 0), Colour = new Vector4(colour, 1) });
 }

@@ -200,7 +200,7 @@ public sealed class WarGround : ILivePart
             if (Math.Abs(p.X0) > 7 || Math.Abs(p.X1) > 7) continue; double dx = p.X1 - p.X0, dz = p.Z1 - p.Z0, l = Math.Sqrt(dx * dx + dz * dz); if (l < 0.5) continue; dx /= l; dz /= l; double ox = dz, oz = -dx; if (ox > 0) { ox = -ox; oz = -oz; } var yaw = (float)Math.Atan2(-dz, dx);
             for (var s = 0.45; s < l; s += 0.96)
             {
-                double x = p.X0 + dx * s + ox * 0.40, z = p.Z0 + dz * s + oz * 0.40; _earth.Look(x, z, out var rise, out _); if (rise < -0.4f) continue; var y = _earth.Base(x, z) - Earth.TrenchDepth + 0.74f; float px = (float)(x - c.OriginX), pz = (float)(z - c.OriginZ);
+                double x = p.X0 + dx * s + ox * 0.40, z = p.Z0 + dz * s + oz * 0.40; _earth.Look(x, z, out var rise, out _); if (rise < -0.4f) continue; var y = _earth.Base(x, z) - _earth.TrenchDepth + 0.74f; float px = (float)(x - c.OriginX), pz = (float)(z - c.OriginZ);
                 _at[Board].Add(Matrix4x4.CreateScale(0.98f, 1.3f, 0.70f) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(px, y, pz));
                 _at[Board].Add(Matrix4x4.CreateScale(0.98f, 1f, 1.22f) * Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(px - (float)ox * 0.20f, y - 0.36f, pz - (float)oz * 0.20f));
             }

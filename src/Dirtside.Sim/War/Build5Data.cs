@@ -44,8 +44,9 @@ public sealed partial class BattleData
     public sealed record DetachData(int MostMen = 64);
     /// <summary>Entrench (v0.1.2, entrench W2; was: dig in on arrival): a lone man's foxhole is Foxhole metres of trench; Most: most dug-in pieces in the war at once.
     /// JoinNear: a new trench's end this near (m) another of our trench lines reaches it.
-    /// Step (v0.1.1b, note 9; picture only): men in a trench or foxhole are drawn on a step this far (m) below its rim, so head and shoulders show.</summary>
-    public sealed record DigInData(float Foxhole = 2, int Most = 300, float JoinNear = 6, float Step = 1.25f,
+    /// Depth (v0.1.4, note 8): how deep (m) every trench and foxhole is cut below the ground; the rules (Earth, Footing, cover, shots) and the picture read this one number.
+    /// A man standing on the floor (eyes 1.65 m up) looks and fires over the lip; crouching he is hidden. No man is ever raised off the drawn floor.</summary>
+    public sealed record DigInData(float Foxhole = 2, int Most = 300, float JoinNear = 6, float Depth = 1.45f,
         float ManMetre = 38, float RingSide = 5, float JoinTurn = 30); // v0.1.2 (entrench W2, B6 data keys): ManMetre: seconds a man digs a metre; RingSide: longest straight piece of a ring trench; JoinTurn: degrees an end bends to join
     /// <summary>Smart Deconstruct (item 11; place-rules W3): seconds of work for each thing taken down, and the share of its price that comes back.</summary>
     public sealed record DeconstructData(float PerThing = 4, float Share = 0.25f);

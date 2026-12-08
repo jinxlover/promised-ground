@@ -53,8 +53,8 @@ public sealed class Earth : ILoaded
     public const float Cell = 0.25f;
     public const int PageCells = 64, Levels = 12;
     public const double PageMetres = 16;
-    /// <summary>A trench: flat floor to FloorHalf from its line, straight wall up to the lip at TopHalf, this far below the untouched ground.</summary>
-    public const float FloorHalf = 0.62f, TopHalf = 0.86f, TrenchDepth = 1.7f, NoTrench = 4f;
+    /// <summary>A trench: flat floor to FloorHalf from its line, straight wall up to the lip at TopHalf, <see cref="TrenchDepth"/> below the untouched ground.</summary>
+    public const float FloorHalf = 0.62f, TopHalf = 0.86f, NoTrench = 4f;
 
     /// <summary>Shape: two half floats, rise in metres and distance to a trench line. Soil: bytes, bare earth, pressed flat, burnt, chalk.</summary>
     public sealed class Page : SlowPage
@@ -94,6 +94,10 @@ public sealed class Earth : ILoaded
     /// <summary>The ground.lowReach the floor map was made with: a crater dug before the war's numbers were handed over (burrow mouths at the start, or the first after loading) made it with the files' first numbers, so it is made again once they are known.</summary>
     [Made("made from the seed")] private float _lowReach;
     [Made("from the data: whoever digs sets it")] private Battle.BattleData.GroundData _rules = new();
+    [Made("from the data: the battle sets it")] private float _depth = new Battle.BattleData.DigInData().Depth;
+    /// <summary>v0.1.4 (note 8): how deep every trench and foxhole is below the untouched ground (war.json digIn.depth). The battle sets it before anything is asked of the
+    /// ground; the rules (cover, shots, feet) and the picture (the cut, its walls, timber and boards) all read this one number.</summary>
+    public float TrenchDepth { get => _depth; set => _depth = value > 0.3f ? value : new Battle.BattleData.DigInData().Depth; }
     /// <summary>The numbers of war.json "ground". Whoever digs sets them (BattleSim.CraterAt); left alone, they are the files' first numbers.</summary>
     public Battle.BattleData.GroundData Rules { get => _rules; set => _rules = value ?? new(); }
 
@@ -212,9 +216,9 @@ public sealed class Earth : ILoaded
     public float Roofed(double x, double z) => Base(x, z) + (Look(x, z, out var rise, out _) ? rise : 0);
 
     /// <summary>The cut: the floor stays level with the untouched land whatever falls on the edges, and a deep crater swallows it.</summary>
-    public static float TrenchHeight(float baseHeight, float top, float distance)
+    public float TrenchHeight(float baseHeight, float top, float distance)
     {
-        var floor = Math.Min(top, baseHeight - TrenchDepth); return floor + (top - floor) * Math.Clamp((distance - FloorHalf) / (TopHalf - FloorHalf), 0, 1);
+        var floor = Math.Min(top, baseHeight - _depth); return floor + (top - floor) * Math.Clamp((distance - FloorHalf) / (TopHalf - FloorHalf), 0, 1);
     }
 
     /// <summary>Change at a point: false where nothing was ever done.</summary>
@@ -367,13 +371,16 @@ public sealed class Earth : ILoaded
     public void Dig(double x0, double z0, double x1, double z1)
     {
         _trenches.Add(new TrenchPiece(x0, z0, x1, z1)); var half = new Vector2((float)(x1 - x0) / 2, (float)(z1 - z0) / 2); var len2 = Math.Max(1e-6f, half.LengthSquared());
-        Each((x0 + x1) / 2, (z0 + z1) / 2, Math.Abs(half.X) + NoTrench, Math.Abs(half.Y) + NoTrench, true, true, new Dug(half, len2));
+        Each((x0 + x1) / 2, (z0 + z1) / 2, Math.Abs(half.X) + NoTrench, Math.Abs(half.Y) + NoTrench, true, true, new Dug(half, len2, _depth * HeapPerDepth));
     }
 
-    private static float Parapet(float d, float slow, float fine)
+    /// <summary>v0.1.4 (note 8): the heap thrown up beside a trench holds the earth dug out of it, so it stands this high for each metre of depth (0.46 m on a 1.7 m trench).</summary>
+    private const float HeapPerDepth = 0.46f / 1.7f;
+
+    private static float Parapet(float d, float slow, float fine, float heap)
     {
         if (d >= 3.1f) return 0; var up = Ramp(TopHalf - 0.1f, 1.45f, d) * 0.9f + 0.1f; var down = 1 - Ramp(1.6f, 3.1f, d);
-        return 0.46f * up * down * (1 + 0.5f * slow) + (d > TopHalf + 0.1f ? fine * 0.09f * down : 0);
+        return heap * up * down * (1 + 0.5f * slow) + (d > TopHalf + 0.1f ? fine * 0.09f * down : 0);
     }
 
     /// <summary>Puts the earth back: holes level out, trenches close.</summary>
@@ -456,14 +463,14 @@ public sealed class Earth : ILoaded
         return (shape & 0xFFFF0000u) | BitConverter.HalfToUInt16Bits(h);
     }
 
-    private readonly struct Dug(Vector2 half, float len2) : ITouch
+    private readonly struct Dug(Vector2 half, float len2, float heap) : ITouch
     {
         public void At(ref uint shape, ref uint soil, float dx, float dz, int ix, int iz)
         {
             var p = new Vector2(dx, dz); var d = Vector2.Distance(p, half * Math.Clamp(Vector2.Dot(p, half) / len2, -1, 1)); var old = Trench(shape); if (d >= old) return;
             float slow = Slow(ix, iz, 3), fine = Fine(ix, iz);
             // The parapet depends only on the distance to all trench lines together, so pieces that join don't heap twice.
-            shape = PackShape(Rise(shape) + Parapet(d, slow, fine) - Parapet(old, slow, fine), d);
+            shape = PackShape(Rise(shape) + Parapet(d, slow, fine, heap) - Parapet(old, slow, fine, heap), d);
             soil = Most(soil, 1 - Ramp(2.2f, 3.2f, d + fine * 0.9f + slow * 0.6f), 1 - Ramp(2.6f, 3.9f, d), 0, Ramp(0.0f, 0.4f, slow + fine * 0.5f) * (1 - Ramp(1.9f, 3.0f, d)) * 0.8f);
         }
     }

@@ -262,7 +262,7 @@ public sealed partial class BattleSim
     private bool ShotAlong(int i, float yaw, float pitch)
     {
         ref var b = ref _b[i]; var w = WeaponOf(b); if (b.Rounds <= 0) return false; var fx = _steerFx; var keys = i == _steerI ? _steerHeld : SteerKeys.None; var ground = _g.Walk(b.X, b.Z);
-        var y = b.InTrench ? ground + 0.36f : b.Riding ? ground + _d.Steady.Eye - 0.05f : ground + ((keys & SteerKeys.Prone) != 0 ? 0.25f : (keys & SteerKeys.Crouch) != 0 ? 0.85f : 1.35f);
+        var y = b.InTrench ? ground + TrenchMuzzle : b.Riding ? ground + _d.Steady.Eye - 0.05f : ground + ((keys & SteerKeys.Prone) != 0 ? 0.25f : (keys & SteerKeys.Crouch) != 0 ? 0.85f : 1.35f);
         var spread = HandSpread(i, w); yaw += Bell(ref b.Dice) * spread; pitch += Bell(ref b.Dice) * spread * 0.8f;
         var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var most = _g.Strike(b.X, y, b.Z, dir, w.Most * 1.4f); var far = most; var hit = Meets(i, b.X, y, b.Z, dir, most, ref far, -1, speed: BoltSpeed(w)); // v0.1.2: a bolt meets a mover where it will be
         if (hit < 0 && _w is not null) WallHit(i, b.X + dir.X * most, b.Z + dir.Z * most, w.Damage, w.Pen, 0.5f, fx);
@@ -275,7 +275,7 @@ public sealed partial class BattleSim
     private bool RocketAlong(int i, float yaw, float pitch)
     {
         ref var b = ref _b[i]; if (b.Role != Role.Launcher || b.Mounds <= 0 || b.Wait > 0 || b.Within >= 0 || b.Riding || !b.Able) return false; var w = _d.Launcher; var keys = i == _steerI ? _steerHeld : SteerKeys.None;
-        var ground = _g.Walk(b.X, b.Z); var eye = b.InTrench ? ground + 0.38f : ground + ((keys & SteerKeys.Prone) != 0 ? 0.3f : (keys & SteerKeys.Crouch) != 0 ? 0.9f : 1.35f);
+        var ground = _g.Walk(b.X, b.Z); var eye = b.InTrench ? ground + TrenchEye : ground + ((keys & SteerKeys.Prone) != 0 ? 0.3f : (keys & SteerKeys.Crouch) != 0 ? 0.9f : 1.35f);
         // His sight is a range-finder: the tube is raised for whatever the sight line meets first (the ground, a wall, a body; his reach at most), so the rocket comes down where he looks.
         var sight = RocketPath.Along(yaw, pitch); var far = _g.Strike(b.X, eye, b.Z, sight, w.Most); var met = far; if (Meets(i, b.X, eye, b.Z, sight, far, ref met, -1) >= 0) far = met; pitch += RocketPath.Raise(Motor, far);
         var spread = HandSpread(i, w); yaw += Bell(ref b.Dice) * spread; pitch += Bell(ref b.Dice) * spread * 0.6f; var dir = RocketPath.Along(yaw, pitch);
@@ -287,7 +287,7 @@ public sealed partial class BattleSim
     /// <summary>A gout of flame along yaw, as far as the flamer reaches or the ground stops it: the AI's own gout (Torch), from his magazine.</summary>
     private bool FlameAlong(int i, float yaw, float pitch)
     {
-        ref var b = ref _b[i]; var w = WeaponOf(b); if (b.Rounds <= 0) return false; var eye = _g.Walk(b.X, b.Z) + (b.InTrench ? 0.38f : 1.05f);
+        ref var b = ref _b[i]; var w = WeaponOf(b); if (b.Rounds <= 0) return false; var eye = _g.Walk(b.X, b.Z) + (b.InTrench ? TrenchEye : 1.05f);
         var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)); var far = MathF.Max(1, _g.Strike(b.X, eye, b.Z, dir, w.Most)); var fl = _d.Flame;
         b.Rounds = Math.Max(0, b.Rounds - Math.Max(1, w.Burst)); b.Cool = MathF.Max(0.2f, w.Pause) * b.Dice.Range(0.85f, 1.2f); b.Act = Act.Fire; b.ActTime = 0;
         ref var f = ref _steerFx.Add(FxKind.Flame, i, -1); f.X = b.X + dir.X * far + Bell(ref b.Dice) * fl.Spread; f.Z = b.Z + dir.Z * far + Bell(ref b.Dice) * fl.Spread; f.P = 1; f.W = 1; f.At = 0.3f; return true;

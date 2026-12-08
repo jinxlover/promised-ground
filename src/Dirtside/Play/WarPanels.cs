@@ -169,7 +169,7 @@ public sealed class WarPanels : IPlayPart
         if (k.Does is Purpose.Depot or Purpose.Crate) { Holder(c, ui, b, k); ui.EndPanel(); return; } // v0.1.1 (A2, the owner): a supply depot or an ammo crate only shows what it holds
         if (k.Means != "") ui.Text(k.Means, Ui.Dim, 14); // v0.1.3 (#35, the owner: "Trench should be very simple"): the trench says nothing more than its name
         if (b.Ruin) ui.Text("In ruins. Engineers can mend it.", Amber, 14);
-        else if (b.Built < 1) ui.Text($"Being built: {b.Built * 100:0}%{(b.Why != "" ? ". " + b.Why : "")}", Amber, 14);
+        else if (b.Built < 1) ui.Text($"Being built: {WarBar.Done(b.Built)}%{(b.Why != "" ? ". " + b.Why : "")}", Amber, 14);
         else if (b.Why != "") ui.Text(b.Why, Amber, 14);
         if (b.HealthFull > 0 && !k.Does.IsDug()) /* v0.1.3 (#35): a dug line has no health that could drop (a shell's crater reshapes the ground itself): none shown */ ui.Text($"Health {b.Health / b.HealthFull * 100:0}%{(b.CrewFull > 0 ? $"    Labourers {b.Crew} of {b.CrewFull}" : "")}", Ui.Bone, 14);
         if (!b.Ruin && b.Built >= 1)
@@ -346,7 +346,7 @@ public sealed class WarPanels : IPlayPart
     /// (lit: that kind is put in it; off: never, what is in it stays and can still be taken).</summary>
     private void Holder(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
     {
-        if (b.Ruin) ui.Text("In ruins", Amber, 14); else if (b.Built < 1) ui.Text($"Being built: {b.Built * 100:0}%", Amber, 14);
+        if (b.Ruin) ui.Text("In ruins", Amber, 14); else if (b.Built < 1) ui.Text($"Being built: {WarBar.Done(b.Built)}%", Amber, 14);
         if (b.HealthFull > 0) ui.Text($"Health {b.Health / b.HealthFull * 100:0}%", Ui.Bone, 14);
         if (b.Ruin || b.Built < 1) return; var n = _war!.CopyStore(b.Number, _store);
         if (k.Does == Purpose.Crate) { Crate(c, ui, b, n); return; }

@@ -39,8 +39,6 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
         /// <summary>Seconds into the clip and into the one being left, and how much is left of that one, at the tick's two ends.</summary>
         public float T0, T1, Old0, Old1, Mix0, Mix1;
-        /// <summary>v0.1.1b (note 9): how far a man in a trench or foxhole is raised onto its step (eased), and how far he should be.</summary>
-        public float Step, StepWant;
         /// <summary>How far it has climbed on others, and how far the crush has moved it aside from where the rules have it.</summary>
         public float Climb; public Vector2 Aside; public bool Laid; public float Pace, Speed, ActTime, Health, Own, Size, Mud, DeadFor, Drop; public ushort DropFor; public float Ground; public Vector2 Slope; public double AskedX, AskedZ;
         /// <summary>A living body that lost legs: how far it sinks and which way it leans (body frame, radians), at the tick's two ends.</summary>
@@ -92,8 +90,6 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private bool _gore;
     /// <summary>The gore level this tick (0 when there is no gore part): read once a tick from GorePart.Level, the player's Off / Less / Full.</summary>
     private int _goreLevel;
-    /// <summary>v0.1.1b (note 9): men in a trench or foxhole stand this far below its rim (war.json digIn.step), so head and shoulders show from above.</summary>
-    private float _fireStep = 1.25f;
     private readonly CrowdHeap _heaps = new(); private readonly List<(float X, int Slot)> _big = []; private readonly List<(float Z, int Slot)> _men = []; private BodyView* _bodies; private int _bodyCount; private readonly Action<int> _update, _place; private const int Chunk = 256;
     private double _oldOriginX, _oldOriginZ, _lastTime = double.NaN; private float _blend; private bool _still; private Vector3 _originStep;
     private double _tickMs, _fillMs, _listMs; private int _ticks, _frames; private readonly Stopwatch _watch = new();
@@ -212,7 +208,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         }
         var fpOf = View(".fp"); var legsOf = View(".legs");
         foreach (var (k, name) in extraMen) if (legsOf[k] < 0 && CrowdKind.SameBody.TryGetValue(name, out var body) && body == "soldier_rifle" && _rifleKind >= 0) legsOf[k] = legsOf[_rifleKind]; // riflemen with another weapon: the rifleman's legs
-        _kinds = [.. kinds]; _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
+        _kinds = [.. kinds]; if (c.Sim is IEarthed { Earth: var dug }) foreach (var k in _kinds) k.DigTo(dug.TrenchDepth); /* v0.1.4 (note 8): the Plough's scoop bites the trench's own floor */ _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
         _digClip = new int[_kinds.Length]; _thrownClip = new int[_kinds.Length][]; _plates = new int[_kinds.Length];
         for (var k = 0; k < _kinds.Length; k++) for (var p = 0; p < Math.Min(16, _kinds[k].PartNames.Length); p++) if (_kinds[k].PartNames[p].StartsWith("plate", StringComparison.Ordinal)) _plates[k] |= 1 << p;
         for (var k = 0; k < _kinds.Length; k++) _thrownClip[k] = [.. ThrownClips.Names.Select(n => k < _heap && _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue(n, out var c) ? c : -1)];
@@ -292,7 +288,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     public void OnTick(LiveContext c)
     {
         if (_ticks == 0) _gore = c.Renderer.Opaque.Any(p => p.GetType().Namespace == "Dirtside.Gore");
-        _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _liftedCount = 0; _shedCount = 0; _goreLevel = _gore ? Gore.GorePart.Level : 0; _fireStep = c.Sim is Sim.Battle.IChanging { Data: var data } ? data.DigIn.Step : 1.25f; _heaps.Begin(c.Camera.Focus.X + c.OriginX, c.Camera.Focus.Z + c.OriginZ); _stirredCount = 0; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
+        _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _liftedCount = 0; _shedCount = 0; _goreLevel = _gore ? Gore.GorePart.Level : 0; _heaps.Begin(c.Camera.Focus.X + c.OriginX, c.Camera.Focus.Z + c.OriginZ); _stirredCount = 0; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
         for (var i = 0; i < _bodyCount; i++)
         {
             ref readonly var b = ref bodies[i]; var s = _slotOfBody[i]; // most bodies stay where they were in the list
@@ -582,32 +578,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
             if (s.Climb > 0.02f && !dead && s.Shown) { const float a = 0.6f; float ex = _heaps.At(s.X1 + a, s.Z1) - _heaps.At(s.X1 - a, s.Z1), ez = _heaps.At(s.X1, s.Z1 + a) - _heaps.At(s.X1, s.Z1 - a); var lean = new Vector3(-Math.Clamp(ex / (2 * a), -0.7f, 0.7f), 1, -Math.Clamp(ez / (2 * a), -0.7f, 0.7f)); up = Vector3.Normalize(Vector3.Lerp(up, Vector3.Normalize(lean), 0.25f)); }
             y += s.Climb;
         }
-        if (human) y += FireStep(ref s, in b, y, dead, fresh);
         if (b.Where == 6 && Dirtside.Places.CutAway.Room(b.Within, b.Lift, out var floorY, out _)) { y = floorY; up = Vector3.UnitY; } // v0.1.2 (cutaway W3): in a room, on its floor (the building's foot + Lift)
         s.Up1 = up; s.Y1 = y + b.Lift - (human ? 0.02f : 0.015f);
         if (b.Act == Act.Emerge && _kinds[s.Kind].Source.Acts.ContainsKey("Emerge") is false) s.Y1 -= info.Height * 1.1f * Math.Max(0, 1 - b.ActTime / 1.2f); // no clip for it: it simply rises out of the ground
-    }
-
-    /// <summary>v0.1.1b (note 9: "the Engineers sit in their foxholes and can't be seen"). A trench or foxhole floor is 1.7 m down, so a man standing on it showed only the top of
-    /// his helmet. A living man the rules put in a trench (Where 1) is drawn on a step: his feet digIn.step below the highest ground round him (the rim, or the heap on it), so his head
-    /// and shoulders show over it. Looked for every fourth tick, eased in and out. Picture only. How far up he is drawn.</summary>
-    private float FireStep(ref Slot s, in BodyView b, float y, bool dead, bool fresh)
-    {
-        if (dead || b.Where != 1 || _fireStep <= 0 || b.Asleep || b.Carrier >= 0 || b.Act is Act.Crawl or Act.Wounded) s.StepWant = 0; // lying down: on the floor
-        else if (fresh || ((_c.Sim.Tick + b.Id) & 3) == 0)
-        {
-            s.StepWant = StepUp(_c.Sim, b.X, b.Z, y, _fireStep);
-        }
-        s.Step = fresh ? s.StepWant : s.Step + (s.StepWant - s.Step) * 0.25f; if (s.Step < 0.005f) s.Step = 0; return s.Step;
-    }
-
-    /// <summary>v0.1.1b (note 9): how far a man whose feet are at floor, at x, z in a trench, stands up onto its step: his feet step below the highest ground within 1.4 m round
-    /// him (the rim, or the heap on it). Shared with the direct-control eye (Play/DirectPart.cs), so the man the player drives sees from where he is drawn.</summary>
-    public static float StepUp(ISim sim, double x, double z, float floor, float step)
-    {
-        if (step <= 0) return 0; const float r = 1.4f; var rim = floor;
-        for (var k = 0; k < 8; k++) { var a = k * MathF.PI / 4; rim = MathF.Max(rim, sim.Ground(x + MathF.Cos(a) * r, z + MathF.Sin(a) * r)); }
-        return Math.Clamp(rim - step - floor, 0, 2.5f);
     }
 
     /// <summary>x how far down, y and z the lean forward and to the right: one leg gone it limps over that corner, with three gone it drags its belly.</summary>

@@ -231,7 +231,7 @@ public sealed class WarMarks : IPlayPart, IMarks
 
     private string Houses(PlayContext c, in Mark q)
     {
-        var s = c.Sight!; if (q.Count == 1) { if (!c.War!.Building(q.Building, out var b)) return ""; var k = s.Kinds[b.Kind]; return b.Built < 1 ? $"{k.Shown}, being built: {b.Built * 100:0}%" : b.Why != "" ? $"{k.Shown}. {b.Why}" : k.Shown; }
+        var s = c.Sight!; if (q.Count == 1) { if (!c.War!.Building(q.Building, out var b)) return ""; var k = s.Kinds[b.Kind]; return b.Built < 1 ? $"{k.Shown}, being built: {WarBar.Done(b.Built)}%" : b.Why != "" ? $"{k.Shown}. {b.Why}" : k.Shown; }
         _found.Clear(); var words = ""; for (var i = q.First; i >= 0; i = _next[i]) if (c.War!.Building(_things[i].Building, out var b)) _found.Add(b.Kind); foreach (var g in _found.GroupBy(k => k).OrderByDescending(g => g.Count()).Take(5)) words += $"{(words == "" ? "" : ", ")}{g.Count()} x {s.Kinds[g.Key].Shown}"; return words;
     }
 

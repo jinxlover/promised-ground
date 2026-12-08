@@ -24,6 +24,8 @@ public sealed partial class CrowdKind
     public Link[] Chain { get; private set; } = [];
     /// <summary>Build 5: how the Plough's arm moves (null for every other kind).</summary>
     public ArmLook? Arm { get; private set; }
+    /// <summary>v0.1.4 (note 8): the arm digs to the war's own trench depth (war.json digIn.depth), so its scoop's floor keys land on the drawn floor.</summary>
+    public void DigTo(float depth) { if (Arm is { } a && depth > 0) Arm = a with { Depth = depth }; }
     private Link[]? _twoLinks;
 
     /// <summary>The chain the pieces are drawn on: <see cref="Chain"/>, or the Ox's turret and gun as two links (made once).</summary>
@@ -57,7 +59,7 @@ public sealed partial class CrowdKind
     private static float PhaseOf(string name) => name switch { "reach" => 0.20f, "bite" => 0.30f, "scoop" => 0.45f, "lift" => 0.60f, "swing" => 0.675f, "dump" => 0.80f, "back" => 0.90f, _ => throw new FormatException($"a dig cycle key called '{name}'") };
 
     /// <summary>The Plough's sidecar (assets/models/plough.vehicle.json, from tools/blender/build_plough.py): "pieces" (Hull, Turret the deck, Gun the boom, Stick, Bucket, Blade),
-    /// "chain" (each piece on its parent at "at", turning about "axis"), "tip" (the teeth in the scoop's frame), "stowed" (degrees), "depth" (the trench, 1.7 m if left out) and
+    /// "chain" (each piece on its parent at "at", turning about "axis"), "tip" (the teeth in the scoop's frame), "stowed" (degrees), "depth" (the trench, 1.7 m if left out; the war's own depth replaces it, DigTo) and
     /// "dig_cycle" "keys" (by name, the teeth's reach and height in the deck's frame, the scoop's curl from the stick in degrees). The keys are kept relative to the bite's reach,
     /// so the arm works over the cut wherever the rules put it; the bite and the scoop are kept relative to the trench floor. Public for the checks.</summary>
     public static (Link[] Links, string[] Pieces, ArmLook Arm) ReadPlough(JsonElement r)

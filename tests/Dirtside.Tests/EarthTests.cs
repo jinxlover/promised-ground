@@ -37,7 +37,7 @@ public class EarthTests
     public void A_trench_has_a_flat_floor_straight_walls_and_joins_without_heaping_twice()
     {
         var one = New(); one.Dig(0, 0, 12, 5); var two = New(); two.Dig(0, 0, 6, 2.5); two.Dig(6, 2.5, 12, 5);
-        Assert.Equal(one.Base(6, 2.5) - Earth.TrenchDepth, one.Height(6, 2.5), 0.02f);
+        Assert.Equal(one.Base(6, 2.5) - one.TrenchDepth, one.Height(6, 2.5), 0.02f);
         var n = new System.Numerics.Vector2(-5, 12) / 13f;
         for (var s = -4f; s <= 4; s += 0.25f) { double x = 6 + n.X * s, z = 2.5 + n.Y * s; Assert.Equal(one.Height(x, z), two.Height(x, z), 0.02f); }
         Assert.True(one.Height(6 + n.X * 0.95, 2.5 + n.Y * 0.95) > one.Base(6, 2.5) - 0.15f);                        // the lip is up, 9 cm past the wall
