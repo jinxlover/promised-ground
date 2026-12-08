@@ -108,6 +108,9 @@ public class V011TrenchTests
         var byStand = q.OrderBy(k => sq[k].Z).ToArray(); for (var k = 1; k < 9; k++) Assert.True(runs[byStand[k]].Lo > runs[byStand[k - 1]].Hi, $"squads {byStand[k - 1]} and {byStand[k]} cross: {runs[byStand[k - 1]]} {runs[byStand[k]]}");
         var at0 = 0; foreach (var o in into.AsSpan(0, n)) { var men = 0; while (at0 < m && s.GroupOf(posts[at0].Body) == o.Group) { var p = posts[at0++]; s.Give(new Order(OrderKind.Post, o.Group, p.X, p.Z, p.X + MathF.Sin(p.Yaw) * 10, p.Z + MathF.Cos(p.Yaw) * 10, What: men++)); } s.Give(o); }
         var b = Bodies(s); for (var a = 0; a < m; a++) { var k = s.GroupOf(posts[a].Body); var i = Array.FindIndex(b, x => x.Id == posts[a].Body) - sq[k].First; Assert.True(Vector2.Distance(new(sq[k].PostX[i], sq[k].PostZ[i]), new(posts[a].X, posts[a].Z)) < 0.01f, "a post isn't its ghost"); }
+        var bendDir = new Vector2(MathF.Sin(bend), MathF.Cos(bend)); var da = start + new Vector2(0.5f, 120); var db = start + new Vector2(0, 150) + bendDir * 30 + new Vector2(0.4f, -0.2f); // a drag along it, round the bend
+        var dragged = new[] { new Order(OrderKind.Move, q[0], da.X, da.Y, db.X, db.Y, What: 1), new Order(OrderKind.Move, q[1], da.X, da.Y, db.X, db.Y, What: 1) }; var dm = s.CopyPosts(dragged, posts); Assert.Equal(sq[q[0]].Able + sq[q[1]].Able, dm);
+        for (var a = 0; a < dm; a++) Assert.True(g.Dug(posts[a].X, posts[a].Z), $"dragged round the bend: ghost {a} isn't in the trench");
         for (var k = 0; k < 40; k++) s.Step(); foreach (var x in Bodies(s)) Assert.True(float.IsFinite(x.X + x.Z), "a place went to NaN");
 
         var short0 = start + new Vector2(-120, 0); var little = Line(s, short0, 0, 20); var r2 = new[] { Raise(s, 60, short0.X - 30, short0.Y), Raise(s, 60, short0.X - 30, short0.Y + 20) }; s.Step(); var both = sq[r2[0]].Able + sq[r2[1]].Able; Assert.True(both > 12, "too few to overfill");

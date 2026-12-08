@@ -191,7 +191,7 @@ public sealed partial class BattleSim
     private void PutPostsBack(Squad q) { for (var i = 0; i < q.Count; i++) { ref var b = ref _b[q.First + i]; q.PostX[i] = b.X; q.PostZ[i] = b.Z; q.PostNode[i] = -1; } }
 
     /// <summary>A drag from a to b follows a dug trench (v0.1.4, note 11: bends too): either at least commands.trenchShare of the straight drag lies within 1.5 m of a trench (as before),
-    /// or both ends are within commands.trenchNear of one joined trench and the way along it between them is about as long as the drag (between trenchShare and 1 / trenchShare of it).
+    /// or both ends are within half commands.trenchNear (at least 1.5 m) of one joined trench and the way along it between them is about as long as the drag (between trenchShare and 1 / trenchShare of it).
     /// a, b become the first and last points of the drag on the trench; span: the way along the trench between them. Fills <see cref="_netA"/> from a and <see cref="_netB"/> from b.</summary>
     private bool DragAlong(ref Vector2 a, ref Vector2 b, Vector2 face, out float span)
     {
@@ -200,10 +200,11 @@ public sealed partial class BattleSim
         var straight = c.TrenchShare > 0 && on >= c.TrenchShare * Looks;
         if (!straight)
         {
-            if (TrenchNear(a.X, a.Y, c.TrenchNear, default, out _, out _) < 0 || TrenchNear(b.X, b.Y, c.TrenchNear, default, out _, out _) < 0) return false; from = a; to = b;
+            var ends = MathF.Max(1.5f, c.TrenchNear / 2); // both ends on it (a line dragged a few metres in front of a trench stays in front of it)
+            if (TrenchNear(a.X, a.Y, ends, default, out _, out _) < 0 || TrenchNear(b.X, b.Y, ends, default, out _, out _) < 0) return false; from = a; to = b;
         }
-        if (!Net(_netA, from, c.TrenchNear, face)) return false; var kb = TrenchNear(to.X, to.Y, straight ? 1.5f : c.TrenchNear, default, out var tb, out _); var ib = kb < 0 ? -1 : _netA.IndexOf(kb); if (ib < 0) return false;
+        if (!Net(_netA, from, c.TrenchNear, face)) return false; var kb = TrenchNear(to.X, to.Y, straight ? 1.5f : MathF.Max(1.5f, c.TrenchNear / 2), default, out var tb, out _); var ib = kb < 0 ? -1 : _netA.IndexOf(kb); if (ib < 0) return false;
         span = NetDistance(_netA, ib, tb); if (!straight && (span < share * len || span > len / share + 2 * c.TrenchNear)) return false; // across a trench, or round a far bend: not along it
-        if (!Net(_netB, to, straight ? 1.5f : c.TrenchNear, face)) return false; a = from; b = to; return true;
+        if (!Net(_netB, to, straight ? 1.5f : MathF.Max(1.5f, c.TrenchNear / 2), face)) return false; a = from; b = to; return true;
     }
 }
