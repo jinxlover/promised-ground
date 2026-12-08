@@ -354,7 +354,7 @@ public sealed partial class BattleSim
     {
         float dx = x - b.FloorX, dz = z - b.FloorZ, d = MathF.Sqrt(dx * dx + dz * dz); if (d <= near) { b.VX = b.VZ = 0; return true; }
         var m = MathF.Min(d, speed * Dt); b.FloorX += dx / d * m; b.FloorZ += dz / d * m; var w = World(s, b.FloorX, b.FloorZ); var wx = w.X - b.X; var wz = w.Y - b.Z; b.VX = wx / Dt; b.VZ = wz / Dt; b.X = w.X; b.Z = w.Y;
-        b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(wx, wz), 10 * Dt); b.SinceMoved = 0; return d - m <= near;
+        if (b.Side == Side.Bugs || b.Target < 0) b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(wx, wz), 10 * Dt); b.SinceMoved = 0; return d - m <= near; // a man with a target keeps his muzzle on it as he moves
     }
 
     // ---- Seeing and meeting inside (any thread, reads only)
@@ -388,7 +388,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < rn.InN; k++)
         {
             var j = rn.In[k]; if (j == i) continue; ref readonly var t = ref _b[j]; if (t.Act == Act.Dead || t.Gone || t.Where != WhereIs.Room || t.Within != a.Within || MathF.Abs(_rmY[j] - _rmY[i]) > 1.5f || !SeesIn(p, a, t)) continue;
-            float dx = t.FloorX - a.FloorX, dz = t.FloorZ - a.FloorZ, along = dx * way.X + dz * way.Y; if (along <= after || along >= far) continue; var off = MathF.Abs(dx * way.Y - dz * way.X); if (off > _d.Kinds[t.Kind].Radius * 0.9f + (t.Down ? 0.2f : 0)) continue;
+            float dx = t.FloorX - a.FloorX, dz = t.FloorZ - a.FloorZ, along = dx * way.X + dz * way.Y; if (along <= after || along >= far || t.Side == a.Side && along < 0.75f) continue; // a mate at his shoulder is not on the line: the muzzle is past him var off = MathF.Abs(dx * way.Y - dz * way.X); if (off > _d.Kinds[t.Kind].Radius * 0.9f + (t.Down ? 0.2f : 0)) continue;
             far = along; best = j;
         }
         return best;
@@ -406,11 +406,12 @@ public sealed partial class BattleSim
         b.Broken = false; b.Cool -= Dt; b.Up = false; var gun = WeaponOf(b); var k = _d.Kinds[b.Kind]; var run = k.Run * b.Pace * 0.7f;
         var go = _rmGo[i]; if (go <= -2) { var e = -2 - go; var to = ExitIn(p, rn, e, out var er); WalkIn(i, ref b, s, p, rn, er, to.X, to.Y, run, 0.3f); if (_rmWay[i] == 0) Do(ref b, Act.Run); return; } // on his way out
         var slot = b.Port; if ((uint)slot >= (uint)p.Slots) { b.VX = b.VZ = 0; Do(ref b, Act.Idle); return; }
-        var there = WalkIn(i, ref b, s, p, rn, p.SpotRoom[slot], p.Spot[slot].X, p.Spot[slot].Y, run);
-        if (b.Reload > 0) { b.Reload -= there ? Dt : Dt * 0.5f; if (b.Reload <= 0) Loaded(ref b); if (there) Do(ref b, Act.Reload); return; }
-        if (b.Mags > 0 && (b.Rounds == 0 || b.Rounds < gun.Magazine * 0.4f && b.Target < 0 && there)) { b.Reload = gun.Reload * b.Dice.Range(0.85f, 1.25f) / b.Skill; fx.Decide(i, false, Choice.Reload, b.Rounds == 0 ? Why.Empty : Why.Quiet, b.X, b.Z); return; }
         b.Think -= Dt; if (b.Think <= 0) { b.Think = 0.15f + 0.1f * b.Dice.Unit(); b.Target = InsideFoe(i, b, p, rn, false); }
         if (b.Target >= 0 && (_b[b.Target].Act == Act.Dead || _b[b.Target].Where != WhereIs.Room)) b.Target = -1;
+        var stand = b.Target >= 0 && _rmWay[i] == 0 && !(b.Act == Act.EnterRoom && b.ActTime < 1.2f) && Vector2.DistanceSquared(new(_b[b.Target].FloorX, _b[b.Target].FloorZ), new(b.FloorX, b.FloorZ)) < 1.6f * 1.6f; // a bug at arm's length: he stops and fights; further off he goes on to his corner, firing as he goes
+        var there = stand ? Vector2.DistanceSquared(new(b.FloorX, b.FloorZ), p.Spot[slot]) < 0.1f : WalkIn(i, ref b, s, p, rn, p.SpotRoom[slot], p.Spot[slot].X, p.Spot[slot].Y, run); if (stand) b.VX = b.VZ = 0;
+        if (b.Reload > 0) { b.Reload -= there ? Dt : Dt * 0.5f; if (b.Reload <= 0) Loaded(ref b); if (there) Do(ref b, Act.Reload); return; }
+        if (b.Mags > 0 && (b.Rounds == 0 || b.Rounds < gun.Magazine * 0.4f && b.Target < 0 && there)) { b.Reload = gun.Reload * b.Dice.Range(0.85f, 1.25f) / b.Skill; fx.Decide(i, false, Choice.Reload, b.Rounds == 0 ? Why.Empty : Why.Quiet, b.X, b.Z); return; }
         if (b.Target >= 0)
         {
             ref readonly var t = ref _b[b.Target]; var d = MathF.Sqrt((t.FloorX - b.FloorX) * (t.FloorX - b.FloorX) + (t.FloorZ - b.FloorZ) * (t.FloorZ - b.FloorZ)) - _d.Kinds[t.Kind].Radius;
@@ -447,11 +448,11 @@ public sealed partial class BattleSim
     /// <summary>A man in a room fires at a body inside: turns onto it, then pulls (bursts as his gun does).</summary>
     private void RoomFire(int i, ref Body b, BattleData.Weapon gun, FxList fx, Structure s, RoomPlan p, RoomsNow rn)
     {
-        ref readonly var t = ref _b[b.Target]; var to = MathF.Atan2(t.X - b.X, t.Z - b.Z); b.AimYaw = b.Yaw = Turn(b.Yaw, to, 9 * Dt); b.VX = b.VZ = 0;
+        ref readonly var t = ref _b[b.Target]; var to = MathF.Atan2(t.X - b.X, t.Z - b.Z); b.AimYaw = b.Yaw = Turn(b.Yaw, to, 9 * Dt);
         if (b.Cool > 0 || MathF.Abs(Angle(b.Yaw, to)) > 0.12f) { if (b.Act != Act.Fire || b.ActTime > 0.35f) Do(ref b, Act.Aim); return; } if (b.Rounds <= 0) { Do(ref b, Act.Aim); return; }
         if (b.Burst <= 0) { b.Burst = gun.Burst == 1 ? 1 : b.Dice.Below(gun.Burst) + gun.Burst / 2 + 1; b.Fire = 1; b.Act = Act.Fire; b.ActTime = 0; } else b.Fire += gun.Shots * Dt;
         while (b.Fire >= 1 && b.Burst > 0 && b.Rounds > 0) { b.Fire -= 1; b.Burst--; if (!RoomPull(i, ref b, gun, b.Dice.Unit(), fx, s, p, rn)) { b.Burst = 0; b.Cool = 0.3f; return; } }
-        if (b.Burst <= 0) b.Cool = gun.Burst == 1 ? (1 / MathF.Max(0.1f, gun.Shots) + gun.Pause) * b.Dice.Range(0.7f, 1.3f) / b.Skill : gun.Pause * b.Dice.Range(0.6f, 1.4f);
+        if (b.Burst <= 0) b.Cool = gun.Burst == 1 ? (1 / MathF.Max(0.1f, gun.Shots) + gun.Pause) * b.Dice.Range(0.7f, 1.5f) / b.Skill * 0.7f : gun.Pause * b.Dice.Range(0.6f, 1.6f); // as in the open at under 30 m
     }
 
     /// <summary>One pull inside: each bolt of it (the short gun's fan across fanDeg) meets the first body on its line in the rooms he sees, and on through soft bodies while it has pierce,
