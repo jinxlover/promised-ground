@@ -233,7 +233,7 @@ public sealed partial class BattleSim
         if (rn.HeartHit != 0) { var hit = Interlocked.Exchange(ref rn.HeartHit, 0) * 0.1f; HeartHurt(s, rn, hit); }
         if (!rn.Stirred) Pour(s, rn, p);
         if (!second) return;
-        Eggs(s, rn, p); if (!ourSide && rn.Breach != 0 && ours == 0) Seal(s, rn, p); if (ourSide && bugs != 0) Gnaw(s, rn, p); if (rn.Stirred && bugs != 0 && ours != 0) Resin(rn, p);
+        Eggs(s, rn, p); if (!ourSide && rn.Breach != 0 && ours == 0) Seal(s, rn, p); if (ourSide && bugs != 0) Gnaw(s, rn, p); if (rn.Stirred && bugs != 0 && ours != 0) GlueDoors(rn, p);
     }
 
     /// <summary>Our men in a room with eggs and young and no living bug: one breaks a clutch a second (shown, never said).</summary>
@@ -262,7 +262,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A Glue bug inside, woken, sprays a doorway between its room and a room of ours shut with resin (stacks.resinSeal seconds): our men can't pass it until it gives.</summary>
-    private void Resin(RoomsNow rn, RoomPlan p)
+    private void GlueDoors(RoomsNow rn, RoomPlan p)
     {
         for (var k = 0; k < rn.InN; k++)
         {
