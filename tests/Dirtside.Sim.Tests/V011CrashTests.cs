@@ -34,7 +34,7 @@ public class V011CrashTests(ITestOutputHelper log)
         {
             ["hive.hive.opening.patience"] = 1.5f, // the 2-hour attack timer, forced to a minute and a half
             ["war.start.howitzers"] = 1, ["war.start.mortars"] = 0, ["war.start.engineers"] = 0, ["war.start.workers"] = 12, ["war.makes.plough.seconds"] = 1, ["war.steady.landed"] = 0,
-            ["war.start.iron"] = 4000, ["war.start.copper"] = 400, ["war.start.food"] = 400, ["war.start.coal"] = 400, ["works.power.smallPole.supply"] = 400,
+            ["war.start.iron"] = 4000, ["works.works.enough.iron"] = 100000, ["works.works.enough.steel"] = 100000, ["war.start.copper"] = 400, ["war.start.food"] = 400, ["war.start.coal"] = 400, ["works.power.smallPole.supply"] = 400,
             ["hive.hive.listen.hear"] = 700, ["hive.hive.listen.every"] = 1,
         }));
         for (var t = 0; t < 40; t++) s.Step();
@@ -82,7 +82,7 @@ public class V011CrashTests(ITestOutputHelper log)
             if (heard && steel && site is { Built: > 0 } && crate.Has[(int)Good.Cartridges] > 0 && pit.Has[(int)Good.Shells] > 0 && w.WokenAt >= 0 && w.In[(int)Side.Humans, (int)Good.Iron] > ironAtStart) break;
         }
         log.WriteLine($"stepped to tick {s.Tick} in {watch.Elapsed.TotalSeconds:F1} s");
-        Assert.True(w.In[(int)Side.Humans, (int)Good.Iron] > ironAtStart, "the starter kit's furnace made no iron");
+        var hand = w.Buildings.First(x => s.BuildingKinds[x.Kind].Name == "hand_furnace"); Assert.True(w.In[(int)Side.Humans, (int)Good.Iron] > ironAtStart, $"the starter kit's furnace made no iron (\"{hand.Why}\", crew {hand.Crew}, ore {hand.Has[(int)Good.IronOre]}, coal {hand.Has[(int)Good.Coal]}, iron {hand.Has[(int)Good.Iron]}; {w.In[(int)Side.Humans, (int)Good.Iron]} in, {ironAtStart} at the start; tick {s.Tick})");
         Assert.True(heard, "the Listening Post heard no colony"); Assert.True(steel, $"no steel was made: \"{furnace.Why}\"");
         Assert.True(cvMade, "no Construction Vehicle was made"); Assert.True(site is { Built: > 0 }, $"the Construction Vehicle built nothing: \"{site?.Why}\"");
         Assert.True(crate.Has[(int)Good.Cartridges] > 0, "no runner filled the ammo crate"); Assert.True(pit.Tube >= 0 && pit.Has[(int)Good.Shells] > 0, "no shells were stacked by the gun");

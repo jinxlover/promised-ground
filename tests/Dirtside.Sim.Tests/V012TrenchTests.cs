@@ -42,7 +42,7 @@ public class V012TrenchTests
     {
         using var s = NewWar(1); var q = Rifles(s); var e = Squads(s).First(x => x.Able > 0 && x.Trade == Trade.Engineers); var b = Bodies(s);
         s.Give(new Order(OrderKind.Hold, q.I)); s.Give(new Order(OrderKind.Hold, e.I)); Play(s, 45);
-        Assert.Empty(War(s).Buildings.Where(x => x.Fox >= 0 && !x.Ruin));
+        Assert.DoesNotContain(War(s).Buildings, x => x.Fox >= 0 && !x.Ruin);
         foreach (var shape in new[] { Formation.Line, Formation.Loose, Formation.Column, Formation.Ring })
         {
             var at = Middle(s, q); s.Give(new Order(OrderKind.Move, q.I, at.X, at.Y, Shape: shape)); s.Step(); s.Give(new Order(OrderKind.Entrench, q.I)); s.Step();

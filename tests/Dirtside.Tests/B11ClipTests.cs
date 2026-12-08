@@ -118,12 +118,12 @@ public class B11ClipTests(ITestOutputHelper output)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AssetFolder.Find(), "..", "tools", "mixamo", "clips.json")));
         foreach (var (who, kinds) in new[] { ("soldier", Soldiers), ("worker", new[] { "worker" }) })
-            foreach (var e in doc.RootElement.GetProperty(who).EnumerateObject().Where(e => e.Value.TryGetProperty("seq", out _)))
+            foreach (var e in doc.RootElement.GetProperty(who).EnumerateObject().Where(e => e.Value.TryGetProperty("seq"u8, out _)))
                 foreach (var kind in kinds)
                 {
                     if (e.Name == "burst" && kind != "soldier_gunner" || e.Name == "fire" && kind == "soldier_gunner") continue;   // the gunner fires bursts only
                     var path = Anim($"{kind}_{e.Name}");
-                    Assert.True(File.Exists(path), $"{kind}: {e.Name} (Mixamo {e.Value.GetProperty("seq").GetInt32()}) was never written");
+                    Assert.True(File.Exists(path), $"{kind}: {e.Name} (Mixamo {e.Value.GetProperty("seq"u8).GetInt32()}) was never written");
                     Assert.True(AnimClip.Load(path).FrameCount >= 9, path);
                 }
     }

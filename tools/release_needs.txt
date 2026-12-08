@@ -1164,3 +1164,10 @@ assets/places/hive_heart_dead.place
 assets/places/hive_heart_hurt.place
 assets/places/hive_heart_torn.place
 assets/places/our_flag.place
+# v0.1.2 final pass: the rules' new data files (BattleData reads each at the start; a missing one stops the war). Rooms files are inside the rules library; the item,
+# module and order pictures and the field book cards are on the icon sheet (atlas, listed above); the weapon_laser_* models are for the Inspect tool only (the men hold held_laser_*).
+data/battle/items.json
+data/battle/kills.json
+data/battle/stacks.json
+data/battle/steer.json
+data/battle/works.json

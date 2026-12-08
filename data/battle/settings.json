@@ -1961,7 +1961,8 @@
       "*.lift": {"name": "{Many}: held up (m)", "means": "", "range": [0, 8], "more": true},
       "*.sweep": {"name": "{Many}: men knocked in front", "means": "", "step": 1, "range": [0, 10]} } },
     {"tab": "Bugs", "group": "Knocked down", "at": "kills.kills.knock", "track": "kills", "numbers": {
-      "lie": {"name": "Men knocked down: seconds on the ground", "means": "", "range": [0, 8]} } },
+      "lie": {"name": "Men knocked down: seconds on the ground", "means": "", "range": [0, 8]},
+      "getUp": {"name": "Men knocked down: seconds getting up", "means": "", "range": [0, 8]} } },
     {"tab": "Bugs", "group": "{Many}", "at": "kills.kills.knock.by", "track": "kills", "numbers": {
       "*.share": {"name": "{Many}: chance a blow knocks a man down", "means": "", "range": [0, 1], "unit": "%"},
       "*.speed": {"name": "{Many}: knock speed (m/s)", "means": "", "range": [0, 20]},

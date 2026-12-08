@@ -102,7 +102,7 @@ public class B11SkeletonTests(ITestOutputHelper output)
         foreach (var name in Models.Where(m => !m.StartsWith("soldier_skinned", StringComparison.Ordinal)))
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AssetFolder.Find(), "models", name + ".body.json")));
-            var parts = doc.RootElement.GetProperty("parts").EnumerateArray().ToDictionary(p => p.GetProperty("name").GetString()!, p => p.GetProperty("joints").EnumerateArray().Select(j => j.GetString()!).ToArray());
+            var parts = doc.RootElement.GetProperty("parts"u8).EnumerateArray().ToDictionary(p => p.GetProperty("name"u8).GetString()!, p => p.GetProperty("joints"u8).EnumerateArray().Select(j => j.GetString()!).ToArray());
             foreach (var (part, joints) in parts)
                 foreach (var j in joints) Assert.True(Layout.Contains(j), $"{name}: part {part} names '{j}', which the skeleton lacks");
             foreach (var (part, side) in new[] { ("arm_l", "Left"), ("arm_r", "Right") })
