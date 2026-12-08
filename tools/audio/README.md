@@ -26,3 +26,13 @@ Sources, licences and every shipped file: `assets\CREDITS.md`. Every sound numbe
 - `python -P tools/audio/make_new_takes.py [<repo>]` (Build 5, art/b5-sound only until the owner's yes): the new takes for
   bugs growing a building, the Sower, the Plough and the tunnel heave, layered from the CC0 recordings he kept.
 - The board itself: `E:/Dirtside-data/build5-prep/soundboard/make_board.py` (round 2: the new takes on top, voted rows carried over).
+- **The forge (v0.1.2): `tools/audio/forge.py` + `python -P tools/audio/forge_v012.py [<repo>] [--only a,b]`.** The better
+  pipeline. Each take is built in layers (transient, body, tail), put in a made open-field room (convolution), with far
+  takes made by distance (air absorption, longer field, dull far echoes), and levelled by loudness (BS.1770, matched to an
+  existing game group) under a -1 dBFS look-ahead limiter. Layers are synthesis (pitch curves, FM, noise colours, a swept
+  resonant filter, struck-metal modes, granular clouds) and CC0 recordings already on the PC. One command renders all 20
+  v0.1.2 groups (116 takes), the bank entries, the CREDITS table, `data/audio.json` (the groups leave "waiting", lasers get
+  far takes) and reels in `E:/Dirtside-data/audio/reels_v012` (with `levels.tsv`). Same command, same files.
+  `--only` renders files and reels only (no bank, credits or audio.json).
+- `python -P tools/audio/look.py <reels folder> [group ...]`: a waveform and spectrogram picture per reel, for agents who
+  can't listen.
