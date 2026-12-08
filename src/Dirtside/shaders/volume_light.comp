@@ -3,7 +3,7 @@
 // Light grid of every active volume (one 48x64x48 slot each in FrameLighting.VolumeLight):
 //   r = transmittance from the cell to where the sun ray leaves the box (self-shadow; sunShadow() reads it too),
 //   g = sky visibility (how little smoke is above),
-//   b = fire glow reaching the cell (hot material nearby, blurred over a few metres),
+//   b = fire light reaching the cell: hot material out to ~5 m, dimmed by the smoke in between (v0.1.4),
 //   a = optical depth toward the sun through a blurred cloud, for the multiple-scattering fill.
 #include "lighting.glsl"
 #include "volume_common.glsl"
@@ -108,15 +108,46 @@ void main()
     }
     float sky = exp(-tauUp * 0.5);
 
-    // Glow: share of hot material around, at the coarsest mip (1.5 m cells) plus six neighbours 1.8 m away.
-    float g = volumeGlow(volumeRaw(slot, u, 3.0).y * 2.5) * 0.4;
-    vec3 off = 1.8 / box;
-    g += 0.1 * volumeGlow(volumeRaw(slot, u + vec3(off.x, 0, 0), 3.0).y * 2.5);
-    g += 0.1 * volumeGlow(volumeRaw(slot, u - vec3(off.x, 0, 0), 3.0).y * 2.5);
-    g += 0.1 * volumeGlow(volumeRaw(slot, u + vec3(0, off.y, 0), 3.0).y * 2.5);
-    g += 0.1 * volumeGlow(volumeRaw(slot, u - vec3(0, off.y, 0), 3.0).y * 2.5);
-    g += 0.1 * volumeGlow(volumeRaw(slot, u + vec3(0, 0, off.z), 3.0).y * 2.5);
-    g += 0.1 * volumeGlow(volumeRaw(slot, u - vec3(0, 0, off.z), 3.0).y * 2.5);
+    // Fire light (v0.1.4, the owner: "fire lighting up its own smoke from the inside"): every cell gathers the light of the
+    // hot material round it, out to about 5 m along 14 directions, and each sample is dimmed by the smoke between it and
+    // the cell. So the side of a lump facing the flames glows, the lumps behind it stand dark in their shadow, and the
+    // light dies off into the cloud instead of tinting it evenly. volume.comp colours it by strength (strong: orange,
+    // weak: deep red) and makes it flicker unevenly. Cells with no hot material within ~6 m (the coarsest mip) skip it.
+    float g = 0.0;
+    if (volumeRaw(slot, u, 5.0).y > 150.0 || volumeRaw(slot, u, 3.0).y > 600.0)
+    {
+        g = 0.4 * volumeGlow(volumeRaw(slot, u, 3.0).y * 2.5);
+        const vec3 dirs[14] = vec3[14](vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0), vec3(0, -1, 0), vec3(0, 0, 1), vec3(0, 0, -1),
+            vec3(0.577, 0.577, 0.577), vec3(-0.577, 0.577, 0.577), vec3(0.577, -0.577, 0.577), vec3(-0.577, -0.577, 0.577),
+            vec3(0.577, 0.577, -0.577), vec3(-0.577, 0.577, -0.577), vec3(0.577, -0.577, -0.577), vec3(-0.577, -0.577, -0.577));
+        const float steps[4] = float[4](0.8, 1.8, 3.1, 4.8); // metres out
+        float gather = 0.0;
+        for (int d = 0; d < 14; d++)
+        {
+            vec3 dir = dirs[d] / box;
+            float tau = 0.0, last = 0.0;
+            for (int k = 0; k < 4; k++)
+            {
+                vec3 q = u + dir * steps[k];
+                if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0))))
+                    break;
+                vec2 raw = volumeRaw(slot, q, 2.5);
+                float glow = volumeGlow(raw.y * 2.5);
+                // Light from this sample, dimmed by the smoke already passed through (fire light scatters forward, so
+                // the cloud passes some on: a third of the extinction), and falling off with distance.
+                gather += glow * exp(-tau) / (1.0 + steps[k] * steps[k] * 0.12);
+                // fillDensity's smoke, from the read above (no second read).
+                float dens = raw.x < 0.003 ? 0.0 : volumeFadeDensity(clamp(raw.x * volumeEdgeFade(slot, q, false), 0.0, 1.0), vols.v[slot].frames.w)
+                                                 * VOL_EXTINCTION * volumeExtinctionScale(slot, volumeGlow(raw.y));
+                tau += dens * (steps[k] - last) * 0.33;
+                last = steps[k];
+                if (tau > 6.0)
+                    break;
+            }
+        }
+        // 14 x 4 samples of unshadowed fire right round the cell reach about 0.6 x 25, as the old six neighbours reached 0.6.
+        g += gather * 0.6 / 25.0;
+    }
     g *= vols.v[slot].frames.w * vols.v[slot].tint.w;
 
     imageStore(lightGrid, cell, vec4(sun, sky, g, fillTau));
