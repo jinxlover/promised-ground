@@ -80,9 +80,9 @@ public sealed class DayClockTests
         var glsl = File.ReadAllText(Path.Combine(Repo(), "src", "Dirtside", "shaders", "lighting.glsl"));
         Assert.Equal(Dirtside.Render.FrameLighting.MaxPointLights, int.Parse(Regex.Match(glsl, @"#define MAX_POINT_LIGHTS (\d+)").Groups[1].Value));
         Assert.Equal(32, Dirtside.Render.FrameLighting.MaxPointLights);
-        Assert.Matches(@"vec4 night;[^\n]*\n\s*vec4 moonDirection;[^\n]*\n\s*vec4 moonColour;[^\n]*\n\s*vec4 starsColour;[^\n]*\n\s*vec4 plantGlow;[^\n]*\n\s*vec4 bugGlow;[^\n]*\n\} frame;", glsl);
+        Assert.Matches(@"vec4 night;[^\n]*\n\s*vec4 moonDirection;[^\n]*\n\s*vec4 moonColour;[^\n]*\n\s*vec4 starsColour;[^\n]*\n\s*vec4 plantGlow;[^\n]*\n\s*vec4 bugGlow;[^\n]*\n[^\n]*\n\s*vec4 outputSize;[^\n]*\n\s*vec4 fog;[^\n]*\n\} frame;", glsl); // track/render-perf: two vec4 after the night block
         var size = System.Runtime.CompilerServices.Unsafe.SizeOf<Dirtside.Render.FrameConstants>(); Assert.Equal(0, size % 16);
-        Assert.Equal(size - 6 * 16, (int)System.Runtime.InteropServices.Marshal.OffsetOf<Dirtside.Render.FrameConstants>(nameof(Dirtside.Render.FrameConstants.Night)));
+        Assert.Equal(size - 8 * 16, (int)System.Runtime.InteropServices.Marshal.OffsetOf<Dirtside.Render.FrameConstants>(nameof(Dirtside.Render.FrameConstants.Night)));
         var slots = BattleData.Load().Look.Day!.LampSlots; Assert.InRange(slots, 0, Dirtside.Render.FrameLighting.MaxPointLights);
     }
 

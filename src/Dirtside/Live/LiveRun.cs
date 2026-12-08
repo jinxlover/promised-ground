@@ -19,14 +19,14 @@ public static class LiveRun
 {
     public const string Usage =
         "usage: Dirtside --live battle|gate|standin|planet|factory|range|yard|lineup --out <file.png> [--from S] [--focus X,Z,WIDTH[,YAW[,PITCH]]] [--seconds S [--fps N]] [--drift X,Z,ZOOM,YAW]\n" +
-        "                [--bugs N] [--men N] [--seed N] [--parts a,b,...] [--quality low|normal|high] [--width N] [--height N] [--bench [--frames N]]\n" +
+        "                [--bugs N] [--men N] [--seed N] [--parts a,b,...] [--quality low|normal|high] [--width N] [--height N] [--scale 0.5..1] [--bench [--frames N]]\n" +
         "                [--torn N]   before it starts, dig a trench line, ruts and heaps round the focus and drop N shells on it\n" +
         "                [--also \"name=X,Z,WIDTH,YAW,PITCH;...\"]   more stills of the same moment, beside the first\n" +
         "  --from    seconds the battle runs before the first picture (effects are played through, not drawn)\n" +
         "  --drift   over the clip (or the bench): metres east and south, zoom factor and degrees of turn";
 
     private sealed record Options(string Sim, string Out, double From, float X, float Z, float Width, float Yaw, float Pitch, float Seconds, int Fps, Vector4 Drift,
-        int Bugs, int Men, ulong Seed, string[]? Parts, string Quality, int W, int H, bool Bench, int Frames, int Torn = -1, string[]? Also = null);
+        int Bugs, int Men, ulong Seed, string[]? Parts, string Quality, int W, int H, bool Bench, int Frames, int Torn = -1, string[]? Also = null, float Scale = 1);
 
     /// <summary>The ground of a standard planet. Says where there is something to look at.</summary>
     private static PlanetLand Planet(ulong seed)
@@ -55,13 +55,14 @@ public static class LiveRun
         var gpu = GpuContext.CreateHeadless();
         try
         {
-            using var renderer = new FrameRenderer(gpu, o.W, o.H, earth, quality);
+            int rw = Math.Max(16, (int)(o.W * o.Scale) & ~1), rh = Math.Max(16, (int)(o.H * o.Scale) & ~1);
+            using var renderer = new FrameRenderer(gpu, rw, rh, earth, quality, o.W, o.H);
             using var meshes = new MeshPass(gpu, renderer.Lighting) { LodPixels = quality.LodPixels };
             renderer.Opaque.Add(meshes); renderer.Casters.Add(meshes);
             // The picture's (0, 0, 0) is a round map point near what is looked at, so floats stay fine anywhere on the planet.
             double ox = Math.Round(o.X / 1024) * 1024, oz = Math.Round(o.Z / 1024) * 1024; renderer.Ground!.Tiles.SetOrigin(ox, oz);
             var camera = new OrbitCamera { LowestPitch = 3, Focus = new Vector3((float)(o.X - ox), earth.Roofed(o.X, o.Z), (float)(o.Z - oz)), ViewWidthMetres = o.Width, YawDeg = o.Yaw, PitchDeg = o.Pitch, Ground = (x, z) => earth.Roofed(x + ox, z + oz) };
-            var c = new LiveContext { Gpu = gpu, Renderer = renderer, Meshes = meshes, Sim = sim, Camera = camera, Quality = quality, Width = o.W, Height = o.H, OriginX = ox, OriginZ = oz };
+            var c = new LiveContext { Gpu = gpu, Renderer = renderer, Meshes = meshes, Sim = sim, Camera = camera, Quality = quality, Width = rw, Height = rh, OriginX = ox, OriginZ = oz };
             var dressing = new GroundDressing(meshes, renderer.Ground);
             var parts = Make(c, o.Parts);
             try { Play(o, c, parts, earth, dressing); }
@@ -119,7 +120,7 @@ public static class LiveRun
             c.PreviousTime = previous; c.Time = t; c.FrameIndex = index; Reach(t);
             foreach (var p in parts) { watch.Restart(); p.Frame(c); partMs[p.Name] += watch.Elapsed.TotalMilliseconds; }
             c.Renderer.Ground!.Tiles.Budget = index > 20 && t != previous ? 10 : int.MaxValue;
-            var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = 0.45f, Saturation = 0.92f, Exposure = 0.68f, Contrast = 0.42f }; post = post with { DofPixels = post.DofPixels * 0.4f }; if (blend is { } b) post = post with { TaaBlend = b };
+            var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Renderer.Output.Height, c.Quality.DofTaps) with { ShadowCool = 0.45f, Saturation = 0.92f, Exposure = 0.68f, Contrast = 0.42f }; post = post with { DofPixels = post.DofPixels * 0.4f }; if (blend is { } b) post = post with { TaaBlend = b };
             dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180)); next = then; watch.Restart(); c.Renderer.Render(c.Camera, (float)t, index, post); renderMs += watch.Elapsed.TotalMilliseconds; next = -1;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(o.Out))!); var stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(o.Out))!, Path.GetFileNameWithoutExtension(o.Out));
@@ -138,7 +139,7 @@ public static class LiveRun
             // Where a frame's time went, by part, to name what made the worst ones.
             (string, double)[] Split() { var card = c.Renderer.LastTimings.Sum(p => p.Ms); var r = new (string, double)[partMs.Count * 2 + 5]; var n = 0; foreach (var (k, v) in partMs) { r[n++] = (k, v - _before.GetValueOrDefault(k)); _before[k] = v; } foreach (var (k, v) in tickMs) { r[n++] = (k + "'s tick", v - _before.GetValueOrDefault("t" + k)); _before["t" + k] = v; } r[n++] = ("waiting for the rules", waitMs - _before.GetValueOrDefault("w")); _before["w"] = waitMs; r[n++] = ("land", c.Renderer.Ground!.Spent.X); r[n++] = ("trenches and grass", c.Renderer.Ground.Spent.Y + c.Renderer.Ground.Spent.Z); var rec = c.Gpu.RecordMs; r[n++] = ("writing commands", rec - _before.GetValueOrDefault("r")); _before["r"] = rec; r[n] = ("the card", card); return r; }
             static double Worst(double[] v) => v.OrderByDescending(x => x).Take(Math.Max(1, v.Length / 100)).Average();
-            Say($"{c.Sim.Bodies.Length} bodies, {o.W}x{o.H} {o.Quality}: frame {wall.Average():F2} ms = {1000 / wall.Average():F0} fps, worst 1% {Worst(wall):F2} ms; graphics card {gpu.Average():F2} ms, worst 1% {Worst(gpu):F2}");
+            Say($"{c.Sim.Bodies.Length} bodies, {o.W}x{o.H} (drawn at {c.Renderer.Scene.Width}x{c.Renderer.Scene.Height}) {o.Quality}: frame {wall.Average():F2} ms = {1000 / wall.Average():F0} fps, worst 1% {Worst(wall):F2} ms; graphics card {gpu.Average():F2} ms, worst 1% {Worst(gpu):F2}");
             Say($"  in the picture: {inView:F0} bodies on average, {least} at least; {volumes:F1} marched clouds alive; {died / (o.Frames / 60.0):F0} deaths a second; SSAO {passes.GetValueOrDefault("ssao"):F2} ms (a free card: 0.83 to 0.94; more means something else is using it)");
             var usual = what[0].Select((w, i) => what.Select(x => x[i].Ms).OrderBy(x => x).ElementAt(o.Frames / 2)).ToArray(); Say($"  worst frames: {string.Join("; ", Enumerable.Range(0, o.Frames).OrderByDescending(f => wall[f]).Take(6).Select(f => { var i = Enumerable.Range(0, usual.Length).MaxBy(k => what[f][k].Ms - usual[k]); return FormattableString.Invariant($"{wall[f]:F1} ms ({what[f][i].Name} {what[f][i].Ms:F1}, usually {usual[i]:F1})"); }))}");
             Say($"  card: {string.Join(", ", passes.Select(p => $"{p.Key} {p.Value:F2}"))}");
@@ -236,6 +237,8 @@ public static class LiveRun
                 case "--also": o = o with { Also = v.Split(';', StringSplitOptions.RemoveEmptyEntries) }; break;
                 case "--torn": o = o with { Torn = (int)Numbers(1, 1)[0] }; break;
                 case "--frames": o = o with { Frames = (int)Numbers(1, 1)[0] }; break;
+                // The scene drawn at this share of --width/--height and rebuilt full size by TAA (the game's sharpness slider), 0.5 to 1.
+                case "--scale": o = o with { Scale = Math.Clamp(Numbers(1, 1)[0], 0.5f, 1f) }; break;
                 default: throw new ArgumentException($"Unknown option {flag}.\n{Usage}");
             }
         }

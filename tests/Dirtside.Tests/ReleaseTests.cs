@@ -82,7 +82,7 @@ public sealed class ReleaseTests : IDisposable
     [Fact]
     public void The_first_start_fits_the_card()
     {
-        Assert.Equal("normal", Fit.Choose(11000, false, 1080).Quality); Assert.Equal(1, Fit.Choose(11000, false, 1080).Scale); Assert.Equal("low", Fit.Choose(3500, false, 1080).Quality); Assert.Equal("low", Fit.Choose(15000, true, 1080).Quality);
+        Assert.Equal("normal", Fit.Choose(11000, false, 1080).Quality); Assert.Equal(0.77f, Fit.Choose(11000, false, 1080).Scale); Assert.Equal("low", Fit.Choose(3500, false, 1080).Quality); Assert.Equal("low", Fit.Choose(15000, true, 1080).Quality);
         Assert.Null(Fit.TooLittle("A card", 8192, 7000, false, 16000)); Assert.Contains("A card", Fit.TooLittle("A card", 1024, 900, false, 16000)); Assert.NotNull(Fit.TooLittle("A card", 8192, 500, false, 16000)); Assert.Contains("8 GB", Fit.TooLittle("A card", 8192, 7000, false, 3900));
     }
 }

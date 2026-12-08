@@ -1,8 +1,11 @@
 #version 450
 
-// Puts the marched volumes over the HDR scene: colour = scene * transmittance + light. At a march divisor above 1
-// the march image is upsampled with weights that prefer samples whose scene depth matches this pixel's, so smoke
-// does not bleed over the edges of nearer objects.
+// Puts the marched volumes over the HDR scene: colour = scene * transmittance + light.
+// The smoke keeps its own history (VolumePass): at a march divisor of 2 the march fills one pixel of each 2x2 block a frame (another each
+// frame), so a pixel gets a new ray every fourth frame. Between them it is what it was, followed to where it is now (by the depth of the
+// smoke, or of what lies behind it) and held inside what the new rays round it show, so it can't trail or ghost. Where there is nothing
+// to follow (the first frame, a cut, a pixel just uncovered, off the edge) the new rays are spread by depth instead, so smoke does not bleed
+// over the edges of nearer things. Averaging the rays over frames also smooths the march's grain before TAA sees it.
 #include "lighting.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -13,41 +16,58 @@ layout(set = 1, binding = 9, rgba32f) uniform readonly image2D marchDepth; // x 
 layout(set = 1, binding = 10, rgba16f) uniform image2D sceneColour;
 // SceneTargets.VolumeDepth: r volume depth (TAA, DoF), g/b dark smoke at 15% / 65% opacity (particles).
 layout(set = 1, binding = 11, rgba32f) uniform writeonly image2D volumeDepthOut;
+layout(set = 1, binding = 25) uniform sampler2D historyIn;                       // last frame's smoke: rgb light, a transmittance
+layout(set = 1, binding = 26, rgba16f) uniform writeonly image2D historyOut;
+layout(set = 1, binding = 27, r32f) uniform readonly image2D historyDepthIn;     // the scene depth that smoke lay over
+layout(set = 1, binding = 28, r32f) uniform writeonly image2D historyDepthOut;
 
 layout(push_constant) uniform Push
 {
-    vec4 params; // x divisor
+    vec4 params; // x divisor, y 1 = no history to build on, z step scale (unused here)
 } pc;
 
 float linearDepth(float d) { return frame.skyColour.w / max(d, 1e-7); }
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// Averaged as the eye will see it, so a white-hot sample doesn't spread in steps over its darker neighbours.
+vec4 weigh(vec4 m) { return vec4(m.rgb / (1.0 + luma(m.rgb)), m.a); }
+vec4 unweigh(vec4 m) { return vec4(m.rgb / max(1.0 - luma(m.rgb), 1e-3), m.a); }
+bool broken(vec4 v) { return any(isnan(v)) || any(isinf(v)); }
 
 void main()
 {
     ivec2 px = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(px, ivec2(frame.screen.xy))))
+    ivec2 screen = ivec2(frame.screen.xy);
+    if (any(greaterThanEqual(px, screen)))
         return;
     int divisor = int(pc.params.x);
-    vec4 v;
+    ivec2 size = (screen + divisor - 1) / divisor;
+    float depth = texelFetch(sceneDepth, px, 0).r;
+    float z = linearDepth(depth);
+    // Each march pixel stands for one full pixel of its block, another each frame (volume.comp).
+    int phase = int(frame.jitter.z) % (divisor * divisor);
+    ivec2 offset = ivec2(phase % divisor, phase / divisor);
+    ivec2 own = px / divisor;
+    bool exact = divisor <= 1 || min(own * divisor + offset, screen - 1) == px;
+
+    // ---- This frame's rays near this pixel: spread by depth (the spatial estimate), and the box the history must stay inside.
+    vec4 spread;
     vec3 vd;
+    vec4 boxLo = vec4(1e9), boxHi = vec4(-1e9);
     if (divisor <= 1)
     {
-        v = imageLoad(marchColour, px);
+        spread = weigh(imageLoad(marchColour, px));
         vd = imageLoad(marchDepth, px).yzw;
     }
     else
     {
-        ivec2 size = (ivec2(frame.screen.xy) + divisor - 1) / divisor;
-        float z = linearDepth(texelFetch(sceneDepth, px, 0).r);
-        // Each march pixel stands for one full pixel of its block, another each frame (volume.comp): measured from there.
-        int phase = int(frame.jitter.z) % (divisor * divisor);
-        vec2 pos = (vec2(px) - vec2(phase % divisor, phase / divisor)) / float(divisor);
+        vec2 pos = (vec2(px) - vec2(offset)) / float(divisor);
         ivec2 base = ivec2(floor(pos));
         vec2 f = pos - vec2(base);
         vec4 sum = vec4(0.0);
         float wsum = 0.0;
         vd = vec3(0.0);
         // How fast the ground itself runs away here (the smaller of the two sides, so the edge of a thing doesn't count): that much difference is no edge.
-        ivec2 far_ = ivec2(frame.screen.xy) - 1;
+        ivec2 far_ = screen - 1;
         float zl = linearDepth(texelFetch(sceneDepth, clamp(px - ivec2(2, 0), ivec2(0), far_), 0).r), zr = linearDepth(texelFetch(sceneDepth, clamp(px + ivec2(2, 0), ivec2(0), far_), 0).r);
         float zu = linearDepth(texelFetch(sceneDepth, clamp(px - ivec2(0, 2), ivec2(0), far_), 0).r), zd = linearDepth(texelFetch(sceneDepth, clamp(px + ivec2(0, 2), ivec2(0), far_), 0).r);
         float runs = 1.5 * (min(abs(zl - z), abs(zr - z)) + min(abs(zu - z), abs(zd - z)));
@@ -60,20 +80,89 @@ void main()
             float zq = linearDepth(dq.x);
             vd = max(vd, dq.yzw * step(0.12, bw));
             float w = (bw + 1e-3) / (1e-3 + max(abs(z - zq) - runs, 0.0) / max(z, 1e-3) * 40.0);
-            // Averaged as the eye will see it, so a white-hot sample doesn't spread in steps over its darker neighbours.
-            vec4 m = imageLoad(marchColour, q);
-            sum += vec4(m.rgb / (1.0 + dot(m.rgb, vec3(0.2126, 0.7152, 0.0722))), m.a) * w;
+            sum += weigh(imageLoad(marchColour, q)) * w;
             wsum += w;
         }
-        v = sum / max(wsum, 1e-6);
-        v.rgb /= max(1.0 - dot(v.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-3);
+        spread = sum / max(wsum, 1e-6);
+    }
+    // The box: this frame's rays in the 3x3 march pixels round here that lie over the same thing (by depth).
+    {
+        ivec2 centre = clamp((px - offset) / max(divisor, 1), ivec2(0), size - 1);
+        float best = 1e9;
+        vec4 nearest = spread;
+        for (int j = -1; j <= 1; j++)
+        for (int i = -1; i <= 1; i++)
+        {
+            ivec2 q = clamp(centre + ivec2(i, j), ivec2(0), size - 1);
+            float gap = abs(linearDepth(imageLoad(marchDepth, q).x) - z) / max(z, 1e-3);
+            vec4 m = weigh(imageLoad(marchColour, q));
+            if (broken(m))
+                continue;
+            if (gap < 0.08)
+            {
+                boxLo = min(boxLo, m);
+                boxHi = max(boxHi, m);
+            }
+            if (gap < best)
+            {
+                best = gap;
+                nearest = m;
+            }
+        }
+        if (boxLo.x > boxHi.x) // nothing lies over the same thing: the nearest in depth alone
+        {
+            boxLo = nearest;
+            boxHi = nearest;
+        }
+        boxLo = min(boxLo, spread);
+        boxHi = max(boxHi, spread);
     }
     imageStore(volumeDepthOut, px, vec4(vd, 0.0));
-    if (any(isnan(v)) || any(isinf(v)))
-        return;
+
+    // This frame's estimate: the rays round here spread by depth (smooth), with the pixel's own ray, when it has one, worth half. Holding a
+    // pixel's single ray for frames (as first tried) froze the march's grain into 2x2 blocks; TAA averages these estimates over frames instead.
+    vec4 own_ = weigh(imageLoad(marchColour, min(own, size - 1)));
+    vec4 fresh = exact && !broken(own_) ? mix(spread, own_, divisor <= 1 ? 1.0 : 0.5) : spread;
+    if (broken(fresh))
+        fresh = vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 result = fresh;
+    if (pc.params.y < 0.5)
+    {
+        // Where this pixel's smoke was last frame: followed by the smoke's own depth where it is mostly opaque in front, else by what lies behind.
+        vec2 uv = (vec2(px) + 0.5) * frame.screen.zw;
+        float follow = vd.x > depth ? vd.x : depth;
+        vec4 world = frame.invViewProjNoJitter * vec4(uv * 2.0 - 1.0, max(follow, 1e-7), 1.0);
+        vec4 prev = frame.prevViewProj * world;
+        vec2 prevUv = prev.xy / prev.w * 0.5 + 0.5;
+        // The thing behind: was it there last frame? (A soldier walking off uncovers ground whose smoke history is the soldier's.)
+        vec4 under = frame.invViewProjNoJitter * vec4(uv * 2.0 - 1.0, max(depth, 1e-7), 1.0);
+        vec4 underPrev = frame.prevViewProj * under;
+        vec2 underUv = underPrev.xy / underPrev.w * 0.5 + 0.5;
+        bool inside = all(greaterThanEqual(prevUv, vec2(0.0))) && all(lessThanEqual(prevUv, vec2(1.0)))
+                   && all(greaterThanEqual(underUv, vec2(0.0))) && all(lessThanEqual(underUv, vec2(1.0)));
+        if (inside)
+        {
+            float was = imageLoad(historyDepthIn, clamp(ivec2(underUv * frame.screen.xy), ivec2(0), screen - 1)).r;
+            bool sky = depth <= 0.0;
+            bool same = sky ? was <= 0.0 : was > 0.0 && abs(linearDepth(was) - underPrev.w) < 0.06 * underPrev.w + 0.05;
+            vec4 h = weigh(textureLod(historyIn, prevUv, 0.0));
+            if (same && !broken(h))
+            {
+                h = clamp(h, boxLo, boxHi);
+                // Half of the new estimate each frame: a light memory that steadies the smoke without holding its grain.
+                result = mix(h, fresh, 0.5);
+            }
+        }
+    }
+    vec4 v = unweigh(result);
+    v.a = clamp(v.a, 0.0, 1.0);
+    v.rgb = max(v.rgb, vec3(0.0));
+    imageStore(historyOut, px, v);
+    imageStore(historyDepthOut, px, vec4(depth));
+
     vec4 c = imageLoad(sceneColour, px);
     // A pixel some other shader left broken (not a number) would stay a black hole in the smoke however dense it is.
-    if (any(isnan(c.rgb)) || any(isinf(c.rgb)))
+    if (broken(c))
         c.rgb = vec3(0.0);
-    imageStore(sceneColour, px, vec4(c.rgb * clamp(v.a, 0.0, 1.0) + max(v.rgb, vec3(0.0)), c.a));
+    imageStore(sceneColour, px, vec4(c.rgb * v.a + v.rgb, c.a));
 }

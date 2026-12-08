@@ -9,11 +9,11 @@ namespace Dirtside.Tests;
 /// Each was seen failing once on purpose.</summary>
 public class V012ContractsTests
 {
-    /// <summary>Check 5: the version is 0.1.2, shown "v0.1.2". Break: the props back at 0.1.1.</summary>
+    /// <summary>Check 5: the version is 0.1.3 (was 0.1.2; v0.1.3 is the render update), shown "v0.1.3". Break: the props back at 0.1.2.</summary>
     [Fact]
-    public void The_version_reads_0_1_2()
+    public void The_version_reads_0_1_3()
     {
-        Assert.Equal("0.1.2", GameVersion.Number); Assert.Equal("v0.1.2", GameVersion.Shown);
+        Assert.Equal("0.1.3", GameVersion.Number); Assert.Equal("v0.1.3", GameVersion.Shown);
     }
 
     /// <summary>Check 3 (the window's side): no player word in the screens' code, the rules' words, war.json or settings.json says "Rounds", and no button or label says "First"

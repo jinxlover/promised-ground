@@ -1,7 +1,7 @@
 #version 450
 
 // v0.1.2 (lasers W2, B16 3.1): the laser bolts, drawn into the HDR picture after TAA and depth of field and before bloom, so fast thin bright streaks stay crisp and still bloom.
-// One work group a 16 x 16 tile of the picture (the scene's own size, so every render scale matches its depth). Effects/FxBolts.cs places, projects and bins the bolts on
+// One work group a 16 x 16 tile of the picture (the output's size, after TAA; the scene's depths are read at the same place on the screen). Effects/FxBolts.cs places, projects and bins the bolts on
 // the CPU each frame: each bolt is a capsule on the screen (ends a and b: pixel x, y, depth, radius) with a white-hot core, a coloured sheath and a soft halo.
 // A bolt behind what the scene drew there is hidden; behind the half-dark point of smoke (the volumes' depth) it is dimmed, so bolts in smoke glow through it and
 // bolts beyond a thick wall fade. The tail fades, the head is brightest.
@@ -41,8 +41,9 @@ void main()
     }
     uint first = uint(pc.params.x * pc.more.y) + (cell & 0xFFFFFFu);
     vec4 base = inPlace ? imageLoad(outColour, px) : texelFetch(inColour, px, 0);
-    float scene = texelFetch(sceneDepth, px, 0).r;
-    float smoke = texelFetch(volumeDepth, px, 0).r;
+    ivec2 rpx = min(ivec2((vec2(px) + 0.5) / vec2(size) * frame.screen.xy), ivec2(frame.screen.xy) - 1);
+    float scene = texelFetch(sceneDepth, rpx, 0).r;
+    float smoke = texelFetch(volumeDepth, rpx, 0).r;
     vec2 at = vec2(px) + 0.5;
     vec3 sum = vec3(0.0);
     for (uint k = 0u; k < count; k++)

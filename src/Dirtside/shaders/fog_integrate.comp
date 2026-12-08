@@ -1,0 +1,30 @@
+#version 450
+
+// The fog grid, step 2: along each ray of the grid, front to back, the light gathered and what still shows through at the far side of
+// every cell (fog_common.glsl).
+#include "lighting.glsl"
+#include "fog_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+void main()
+{
+    ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(xy, ivec2(FOG_X, FOG_Y))))
+        return;
+    vec3 light = vec3(0.0);
+    float trans = 1.0;
+    int slices = int(fogSlices());
+    for (int s = 0; s < slices; s++)
+    {
+        vec4 v = imageLoad(scatterGrid, ivec3(xy, s));
+        if (v.a > 1e-6)
+        {
+            float ds = fogDistance(float(s) + 1.0) - fogDistance(float(s));
+            float a = 1.0 - exp(-v.a * ds);
+            light += trans * a * v.rgb / v.a;
+            trans *= 1.0 - a;
+        }
+        imageStore(summedGrid, ivec3(xy, s), vec4(light, trans));
+    }
+}

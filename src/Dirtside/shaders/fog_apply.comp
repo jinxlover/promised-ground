@@ -1,0 +1,36 @@
+#version 450
+
+// The fog grid, step 3: laid over the picture (before the marched clouds go over it) by each pixel's distance (fog_common.glsl).
+#include "lighting.glsl"
+#include "fog_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+void main()
+{
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(px, ivec2(frame.screen.xy))))
+        return;
+    vec2 uv = (vec2(px) + 0.5) * frame.screen.zw;
+    float depth = texelFetch(sceneDepthFog, px, 0).r;
+    float dist = frame.fog.y;
+    if (depth > 0.0)
+    {
+        vec4 w = frame.invViewProj * vec4(uv * 2.0 - 1.0, depth, 1.0);
+        dist = min(length(w.xyz / w.w - frame.camera.xyz), frame.fog.y);
+    }
+    float s = fogSlice(dist);
+    if (s <= 0.0)
+        return;
+    // The summed cells hold the far side of each cell: slice coordinate s is cell s - 1's far side. Nearer than the first cell's far
+    // side: a share of it.
+    vec4 f = textureLod(summed, vec3(uv, clamp((s - 0.5) / fogSlices(), 0.0, 1.0)), 0.0);
+    float share = clamp(s, 0.0, 1.0);
+    f = vec4(f.rgb * share, mix(1.0, f.a, share));
+    if (f.a > 0.999 && dot(f.rgb, vec3(1.0)) < 1e-4)
+        return;
+    vec4 c = imageLoad(sceneColourFog, px);
+    if (any(isnan(c.rgb)) || any(isinf(c.rgb)))
+        c.rgb = vec3(0.0);
+    imageStore(sceneColourFog, px, vec4(c.rgb * f.a + f.rgb, c.a));
+}

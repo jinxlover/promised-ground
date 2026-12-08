@@ -17,9 +17,10 @@ public sealed class Picture : IDisposable
     public int Width => Live.Width; public int Height => Live.Height;
     public float Aspect => Live.Aspect;
 
-    public Picture(GpuContext gpu, ISim sim, Earth earth, OrbitCamera camera, Quality quality, int width, int height, Action? step = null)
+    /// <param name="outputWidth">The window's size (0: the render's): TAA rebuilds the picture at it from the smaller render.</param>
+    public Picture(GpuContext gpu, ISim sim, Earth earth, OrbitCamera camera, Quality quality, int width, int height, Action? step = null, int outputWidth = 0, int outputHeight = 0)
     {
-        _parts = []; _renderer = new FrameRenderer(gpu, width, height, earth, quality); if (sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) { _renderer.Look = data.Look; _renderer.Sun = SunLight.From(data.Look); _clear = OpenAir.From(data.Look); } try // Build 5: planet.json "look" (today's values)
+        _parts = []; _renderer = new FrameRenderer(gpu, width, height, earth, quality, outputWidth, outputHeight); if (sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) { _renderer.Look = data.Look; _renderer.Sun = SunLight.From(data.Look); _clear = OpenAir.From(data.Look); } try // Build 5: planet.json "look" (today's values)
         {
         step?.Invoke(); _meshes = new MeshPass(gpu, _renderer.Lighting) { LodPixels = quality.LodPixels }; _renderer.Opaque.Add(_meshes); _renderer.Casters.Add(_meshes); _renderer.Ground!.Tiles.SetOrigin(0, 0);
         Live = new LiveContext { Gpu = gpu, Renderer = _renderer, Meshes = _meshes, Sim = sim, Camera = camera, Quality = quality, Width = width, Height = height, Working = step };
@@ -67,7 +68,7 @@ public sealed class Picture : IDisposable
 
     public void Draw(int index, Action<Brutal.VulkanApi.CommandBuffer> after, PresentSync sync)
     {
-        var c = Live; var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, c.Height, c.Quality.DofTaps) with { ShadowCool = _renderer.Look.ShadowCool, Saturation = _renderer.Look.Saturation, Exposure = (_renderer.Day?.Exposure ?? _renderer.Look.Exposure) * Brightness, Contrast = _renderer.Look.Contrast, HighlightWarm = _renderer.Look.HighlightWarm }; post = post with { DofPixels = post.DofPixels * 0.4f };
+        var c = Live; var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, _renderer.Output.Height, c.Quality.DofTaps) with { ShadowCool = _renderer.Look.ShadowCool, Saturation = _renderer.Look.Saturation, Exposure = (_renderer.Day?.Exposure ?? _renderer.Look.Exposure) * Brightness, Contrast = _renderer.Look.Contrast, HighlightWarm = _renderer.Look.HighlightWarm }; post = post with { DofPixels = post.DofPixels * 0.4f };
         _renderer.Render(c.Camera, (float)c.Time, index, post, after, sync);
     }
 

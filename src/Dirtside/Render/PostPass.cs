@@ -26,7 +26,7 @@ public sealed record PostSettings
     public float DofMaxPixels { get; init; } = 24f;
     public int DofTaps { get; init; } = 48;
     public float Exposure { get; init; } = 0.6f;
-    /// <summary>Unsharp mask strength in the grade (0 = off).</summary>
+    /// <summary>Contrast-adaptive sharpening in the grade, 0..1 (0 = off).</summary>
     public float Sharpen { get; init; } = 0.5f;
     public float BloomStrength { get; init; } = 0.05f;
     public float Grain { get; init; } = 0.012f;
@@ -88,7 +88,8 @@ public sealed unsafe class PostPass : IDisposable
         var device = gpu.Device;
         try
         {
-        int w = scene.Width, h = scene.Height;
+        // TAA rebuilds the picture at the output's size (it may be larger than the render's); all after it works there.
+        int w = scene.OutputWidth, h = scene.OutputHeight;
         var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit;
         _history[0] = new GpuImage(gpu, w, h, VkFormat.R16G16B16A16SFloat, usage);
         _history[1] = new GpuImage(gpu, w, h, VkFormat.R16G16B16A16SFloat, usage);
@@ -110,6 +111,7 @@ public sealed unsafe class PostPass : IDisposable
             new Binding(VkDescriptorType.CombinedImageSampler), // volume depth
             new Binding(VkDescriptorType.CombinedImageSampler), // velocity, this frame
             new Binding(VkDescriptorType.CombinedImageSampler), // velocity, last frame
+            new Binding(VkDescriptorType.StorageImage),         // the particles' notes (SceneTargets.Particles)
         ], 2);
         // Depth of field: set i reads history[i], the combined depth and this frame's velocity target.
         _dofSets = new DescriptorSets(gpu,
@@ -136,6 +138,7 @@ public sealed unsafe class PostPass : IDisposable
             // Set i runs on frames whose velocity went into target i (see NextSlot); the other holds last frame's.
             _taaSets.WriteSampled(i, 5, scene.Velocity[i].View, _nearest, SceneTargets.VelocityReadLayout);
             _taaSets.WriteSampled(i, 6, scene.Velocity[1 - i].View, _nearest, SceneTargets.VelocityReadLayout);
+            _taaSets.WriteStorage(i, 7, scene.Particles.View);
             _dofSets.WriteSampled(i, 0, _history[i].View, _linear, general);
             _dofSets.WriteSampled(i, 1, _dofDepth.View, _nearest, general);
             _dofSets.WriteStorage(i, 2, _dof.View);

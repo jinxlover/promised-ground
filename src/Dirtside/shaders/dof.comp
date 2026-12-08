@@ -11,7 +11,7 @@ layout(set = 1, binding = 0) uniform sampler2D colourIn;
 // max(scene depth, explosion volume depth) per pixel (dof_depth.comp), so smoke is focused like a surface.
 layout(set = 1, binding = 1) uniform sampler2D sceneDepth;
 layout(set = 1, binding = 2, rgba16f) uniform writeonly image2D colourOut;
-// This frame's velocity target (x = 30000 where nothing moving covers the pixel).
+// This frame's velocity target (x = 30000 where nothing moving covers the pixel), at the render's size (this pass runs at the output's).
 layout(set = 1, binding = 3) uniform sampler2D velocityNow;
 
 layout(push_constant) uniform Push
@@ -30,9 +30,13 @@ float blurAt(float d)
 void main()
 {
     ivec2 px = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(px, ivec2(frame.screen.xy))))
+    ivec2 size = imageSize(colourOut);
+    if (any(greaterThanEqual(px, size)))
         return;
-    vec2 uv = (vec2(px) + 0.5) * frame.screen.zw;
+    vec2 texel = 1.0 / vec2(size);
+    vec2 uv = (vec2(px) + 0.5) * texel;
+    ivec2 renderMax = ivec2(frame.screen.xy) - 1;
+    ivec2 renderPx = min(ivec2(uv * frame.screen.xy), renderMax);
     vec3 centre = textureLod(colourIn, uv, 0.0).rgb;
     float centreDepth = texelFetch(sceneDepth, px, 0).r;
     float coc = blurAt(centreDepth);
@@ -42,11 +46,11 @@ void main()
     bool nearMoving = false;
     for (int y = -1; y <= 1; y++)
     for (int x = -1; x <= 1; x++)
-        nearMoving = nearMoving || texelFetch(velocityNow, clamp(px + ivec2(x, y), ivec2(0), ivec2(frame.screen.xy) - 1), 0).x < 30000.0;
+        nearMoving = nearMoving || texelFetch(velocityNow, clamp(renderPx + ivec2(x, y), ivec2(0), renderMax), 0).x < 30000.0;
     if (nearMoving)
         for (int y = -1; y <= 1; y++)
         for (int x = -1; x <= 1; x++)
-            coc = min(coc, blurAt(texelFetch(sceneDepth, clamp(px + ivec2(x, y), ivec2(0), ivec2(frame.screen.xy) - 1), 0).r));
+            coc = min(coc, blurAt(texelFetch(sceneDepth, clamp(px + ivec2(x, y), ivec2(0), size - 1), 0).r));
     if (coc < 0.5)
     {
         imageStore(colourOut, px, vec4(centre, 1.0));
@@ -62,7 +66,7 @@ void main()
     {
         vec2 o = vogelDisk(i, taps, phi) * coc;
         float dist = length(o);
-        vec2 suv = uv + o * frame.screen.zw;
+        vec2 suv = uv + o * texel;
         float sd = textureLod(sceneDepth, suv, 0.0).r;
         float sampleCoc = blurAt(sd);
         float w = clamp(sampleCoc - dist + 1.0, 0.0, 1.0);

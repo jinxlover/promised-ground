@@ -48,12 +48,13 @@ struct Lit
     vec4 par;    // x shape, y seed, z glow, w place along the jet (ribbons), spin (lumps) or age share (puffs)
     vec4 sun;    // rgb sunlight reaching it, w place along the jet at the tail
     vec4 amb;    // rgb sky, bounce and fires, w softness (m)
+    vec4 was;    // xyz where the head was last frame (pc.b.w seconds ago), w 1 = known (solid shapes only; TAA follows them)
 };
 
 layout(push_constant) uniform Push
 {
     vec4 a; // x time (s), y blocks, z pixels per (metre / distance), w least radius (px)
-    vec4 b; // xyz wind (m/s)
+    vec4 b; // xyz wind (m/s), w seconds since the last frame (0 after a cut)
 } pc;
 
 #endif
