@@ -93,14 +93,14 @@ public sealed class KitPanel : IPlayPart
 
     public void Draw(PlayContext c, IUi ui)
     {
-        if (!Opened || _man < 0 || c.War is null || c.MapOpen || ui is not Ui u) return;
+        if (!Opened || _man < 0 || c.War is null || c.MapOpen || ui is not Ui u || _mineN == 0 && _askedAt > 0 && !Holds(c, _man)) return; // a driver, a labourer: no kit
         var wide = 2 * (Across * Side + (Across - 1) * Gap) + 3 * Pad + 10; var tall = Pad * 2 + 20 + Rows * Side + (Rows - 1) * Gap + 18;
         var right = _direct ? ui.Size.X - 24 : MathF.Max(wide + 8, ui.Size.X - 164 - (4 * 92 + 22) - 8); _at = new Vector2(right - wide, ui.Size.Y - 8 - tall); _size = new Vector2(wide, tall); ui.Call("kit.panel", _at, _size); c.Labels.Keep(_at, _size);
         if (!ui.Panel("kit", "", _at, _size, false)) { ui.EndPanel(); return; }
         var left = _at + new Vector2(Pad, Pad); var other = left + new Vector2(Across * Side + (Across - 1) * Gap + Pad + 10, 0);
         ui.TextAt(left, ManWords(c), Bone, 14); ui.TextAt(other, OtherWords(c), Bone, 14);
         Grid(c, u, left + new Vector2(0, 20), _mine, _mineN, true); Grid(c, u, other + new Vector2(0, 20), _theirs, _theirsN, false);
-        if (_direct) ui.TextAt(_at + new Vector2(Pad, tall - Pad - 14), _other == KitPlace.Drop ? "" : $"{KeyMap.Shown(c.Map["inventory"])} take", Dim, 12);
+        if (_direct) ui.TextAt(_at + new Vector2(Pad, tall - Pad - 14), _other == KitPlace.Drop ? "" : TakeWords(c), Dim, 12);
         else if (_sentItem >= 0 && _now - _sentAt < 8) ui.TextAt(_at + new Vector2(Pad, tall - Pad - 14), "Going", Dim, 12);
         ui.EndPanel();
     }
@@ -118,6 +118,8 @@ public sealed class KitPanel : IPlayPart
             c.Battle.Give(new Order(OrderKind.Give, _man, mine ? many : -many, What: item, Man: _other)); _sentItem = item; _sentAt = _now; _askedAt = _now - 0.15f; c.Deeds.Did("kit give");
         }
     }
+    private string? _takeKey; private string _takeWords = "";
+    private string TakeWords(PlayContext c) { var k = c.Map["inventory"]; if (!ReferenceEquals(k, _takeKey)) { _takeKey = k; _takeWords = $"{KeyMap.Shown(k)} take"; } return _takeWords; }
     private string CountWords(int n) { if (!_counts.TryGetValue(n, out var s)) { if (_counts.Count > 400) _counts.Clear(); _counts[n] = s = n.ToString(System.Globalization.CultureInfo.InvariantCulture); } return s; }
 
     private static readonly string[] Jobs = ["Rifleman", "Sergeant", "Medic", "Machine gunner", "Gunner's mate", "Launcher", "Crew", "", "", "", "", "", "", "Engineer", "Labourer", "Driver", "", "Flamer", "Short gun", "Marksman"];
