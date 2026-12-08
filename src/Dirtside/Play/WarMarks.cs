@@ -223,15 +223,15 @@ public sealed class WarMarks : IPlayPart, IMarks
     {
         var words = q.Sign switch
         {
-            Sign.Ship => $"Our ship, {q.Share * 100:0}%", Sign.Hive => $"The Hive, {q.Share * 100:0}%", Sign.Truck => q.Count == 1 ? "A transport" : $"{q.Count} transports", Sign.Guns => $"Guns, {q.Many} people. {q.Text}", Sign.Plough => q.Count == 1 ? $"Construction Vehicle, {q.Many} crew. {q.Text}" : $"{q.Count} Construction Vehicles, {q.Many} crew", Sign.Armed => q.Count == 1 ? $"Vehicle, {q.Many} crew. {q.Text}" : $"{q.Count} vehicles, {q.Many} crew", Sign.Engineers => q.Count == 1 ? $"Engineers, {q.Many} people. {q.Text}" : $"{q.Count} teams of Engineers, {q.Many} people",
-            Sign.Bugs => q.Now ? $"{(q.Count == 1 ? "A household" : $"{q.Count} households")}, {q.Many} bugs" : $"{q.Many} bugs were here {(q.Age < 90 ? $"{q.Age:0} s" : $"{q.Age / 60:0} min")} ago", Sign.Building or Sign.Base => Houses(c, q), _ => q.Count == 1 ? $"Squad {_things[q.First].Group + 1}, {q.Many} people. {q.Text}" : $"{q.Count} squads, {q.Many} people",
+            Sign.Ship => "Our ship", Sign.Hive => "The Hive", Sign.Truck => q.Count == 1 ? "A transport" : "Transports", /* v0.1.4 (note 6): the bar shows the health, the sign the count */ Sign.Guns => $"Guns, {q.Many} people. {q.Text}", Sign.Plough => q.Count == 1 ? $"Construction Vehicle, {q.Many} crew. {q.Text}" : $"{q.Count} Construction Vehicles, {q.Many} crew", Sign.Armed => q.Count == 1 ? $"Vehicle, {q.Many} crew. {q.Text}" : $"{q.Count} vehicles, {q.Many} crew", Sign.Engineers => q.Count == 1 ? $"Engineers, {q.Many} people. {q.Text}" : $"{q.Count} teams of Engineers, {q.Many} people",
+            Sign.Bugs => q.Now ? (q.Count == 1 ? "A household" : $"{q.Count} households") /* v0.1.4 (note 6): the sign shows how many bugs */ : $"{q.Many} bugs were here {(q.Age < 90 ? $"{q.Age:0} s" : $"{q.Age / 60:0} min")} ago", Sign.Building or Sign.Base => Houses(c, q), _ => q.Count == 1 ? $"Squad {_things[q.First].Group + 1}, {q.Many} people. {q.Text}" : $"{q.Count} squads, {q.Many} people",
         };
         if (q.Short) words += q.Sign is Sign.Building or Sign.Base ? "" : "  Low on ammo"; var w = words.Length * 7.2f + 18; var at = q.At + new Vector2(-w / 2, -44); at = new Vector2(Math.Clamp(at.X, 4, MathF.Max(4, _size.X - w - 4)), MathF.Max(36, at.Y)); ui.Box(at, new Vector2(w, 23), Dark with { W = 0.95f }, 3); ui.TextAt(at + new Vector2(9, 3), words, Bone, 14);
     }
 
     private string Houses(PlayContext c, in Mark q)
     {
-        var s = c.Sight!; if (q.Count == 1) { if (!c.War!.Building(q.Building, out var b)) return ""; var k = s.Kinds[b.Kind]; return b.Built < 1 ? $"{k.Shown}, being built: {b.Built * 100:0}%" : b.Why != "" ? $"{k.Shown}. {b.Why}" : k.Shown; }
+        var s = c.Sight!; if (q.Count == 1) { if (!c.War!.Building(q.Building, out var b)) return ""; var k = s.Kinds[b.Kind]; return b.Built < 1 ? $"{k.Shown}, being built: {WarBar.Done(b.Built)}%" : b.Why != "" ? $"{k.Shown}. {b.Why}" : k.Shown; }
         _found.Clear(); var words = ""; for (var i = q.First; i >= 0; i = _next[i]) if (c.War!.Building(_things[i].Building, out var b)) _found.Add(b.Kind); foreach (var g in _found.GroupBy(k => k).OrderByDescending(g => g.Count()).Take(5)) words += $"{(words == "" ? "" : ", ")}{g.Count()} x {s.Kinds[g.Key].Shown}"; return words;
     }
 

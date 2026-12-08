@@ -218,7 +218,7 @@ public sealed class WarMap : IPlayPart
 
     private string Under(IWar war, WarSight s, Vector2 m)
     {
-        var reach = 9 * _scale; foreach (ref readonly var b in s.Buildings) if (Vector2.Distance(new(b.X, b.Z), m) < reach && b.Kind < s.Kinds.Count && !b.Ruin && b.Known && !s.Kinds[b.Kind].Does.IsLine()) return $"{s.Kinds[b.Kind].Shown}{(b.Built < 1 ? $", being built: {b.Built * 100:0}%" : b.Why != "" ? ". " + b.Why : "")}";
+        var reach = 9 * _scale; foreach (ref readonly var b in s.Buildings) if (Vector2.Distance(new(b.X, b.Z), m) < reach && b.Kind < s.Kinds.Count && !b.Ruin && b.Known && !s.Kinds[b.Kind].Does.IsLine()) return $"{s.Kinds[b.Kind].Shown}{(b.Built < 1 ? $", being built: {WarBar.Done(b.Built)}%" : b.Why != "" ? ". " + b.Why : "")}";
         for (var i = 0; i < _tremorsN; i++) if (Vector2.Distance(new(_tremors[i].X, _tremors[i].Z), m) < MathF.Max(reach, _tremors[i].Radius)) return _tremors[i].Strength >= 1 ? "Digging heard underground" : "Bugs digging below";
         for (var i = 0; i < _heardN; i++) if (Vector2.Distance(new(_heard[i].X, _heard[i].Z), m) < reach) return _heard[i].Kind == 1 ? "Heard: a colony" : _heard[i].Kind == 2 ? "Heard: a Psybug" : "Heard: bugs";
         var now = war.War; if (now.GuessR > 0 && !now.HiveFound && Vector2.Distance(new(now.GuessX, now.GuessZ), m) < now.GuessR) return "The Hive is somewhere in this circle";

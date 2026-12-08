@@ -499,12 +499,11 @@ public sealed partial class PlayApp : IKeysHost
             _popText = string.Create(CultureInfo.InvariantCulture, $"{w.Population} / {w.PopulationCap}"); _popTip = string.Create(CultureInfo.InvariantCulture, $"Population\nLabourers {w.Labourers}\nSoldiers {w.Soldiers + w.Engineers}\nRoom {Math.Max(0, w.PopulationCap - w.Population)}");
         }
         _counts[0] = new("Population", "Pop", w.Population, Text: _popText, Icon: "population", Tip: _popTip, Warn: w.Population >= w.PopulationCap); // v0.1.2 (economy W1): used / cap, the hover says who and how much room
-        _counts[1] = new("Soldiers", "Sol", w.Soldiers); _counts[2] = new("Engineers", "Eng", w.Engineers); _counts[3] = new("Labourers", "Lab", w.Labourers); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true);
-        if (war.Tick - _idleAt >= 40 || war.Tick < _idleAt) { _idleAt = war.Tick; _idle = WarPanels.IdleCount(war); } // v0.1.2 (ui-build W4; B13 gap 49): idle buildings, every two seconds; a click (or its key) shows the next
-        if (_idle <= 0) return 5; if (_idleKey != c.Map["idle.building"]) { _idleKey = c.Map["idle.building"]; _idleTip = "Idle buildings\nNext: " + KeyMap.Shown(_idleKey); }
-        _counts[5] = new("Idle", "Idle", _idle, Tip: _idleTip, Warn: true, Call: IdleCall); return 6;
+        if (w.LabourersIdle != _labFree || w.Labourers != _labAll) { _labFree = w.LabourersIdle; _labAll = w.Labourers; _labText = string.Create(CultureInfo.InvariantCulture, $"{Math.Max(0, w.LabourersIdle)} / {w.Labourers}"); } // v0.1.4 (note 7): free / owned, made again only when a number changes
+        _counts[1] = new("Soldiers", "Sol", w.Soldiers); _counts[2] = new("Engineers", "Eng", w.Engineers); _counts[3] = new("Labourers", "Lab", w.Labourers, Text: _labText, Tip: LabTip, Warn: w.LabourersIdle <= 0); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true);
+        return 5; // v0.1.4 (note 7, the owner): no idle-buildings count here; its key still shows the next idle building (WarPanels)
     }
-    private const string IdleCall = "top.idle"; private int _idle; private long _idleAt = -100; private string _idleKey = "", _idleTip = "";
+    private const string IdleCall = "top.idle", LabTip = "Labourers free / owned"; private int _labFree = -1, _labAll = -1; private string _labText = "";
     private int _popUsed = -1, _popCap = -1, _popLab = -1, _popSol = -1; private string _popText = "", _popTip = "";
 
     private void Loading(PlayInput input, Vector2 window, string typed)

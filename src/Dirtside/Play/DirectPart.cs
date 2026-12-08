@@ -42,7 +42,7 @@ public sealed class DirectPart : IPlayPart
     private float _tremble, _shakeYaw, _shakePitch; private bool _oursNear, _behind; private uint _wobble = 1;
     // Build 5 (fp W1, the AAA feel): the recoil the rules put on his aim as the picture shows it (eased), the view's shake on a shot, the eye's height (eased between stances),
     // his shots so far (each kicks the held rifle), the kill mark, the bugs his rounds struck this tick (a kill mark when one of them died), Shift as it was, the keys sent last.
-    private Vector2 _kick, _shake; private float _eyeH = float.NaN, _stepH = float.NaN, _kill; private int _shots, _struckN; private readonly int[] _struck = new int[32]; private bool _shiftWas; private SteerKeys _sent; private Dice _dice = new(0x5EED);
+    private Vector2 _kick, _shake; private float _eyeH = float.NaN, _kill; private int _shots, _struckN; private readonly int[] _struck = new int[32]; private bool _shiftWas; private SteerKeys _sent; private Dice _dice = new(0x5EED);
     /// <summary>v0.1.1 (item 10): direct control's keys as the player set them (KeyMap.Direct), read once a frame.</summary>
     private string _kForward = "W", _kBack = "S", _kLeft = "A", _kRight = "D", _kSprint = "Shift", _kCrouch = "C", _kProne = "Z", _kReload = "R", _kGrenade = "G", _kVault = "Space", _kTube = "Q";
 
@@ -160,7 +160,7 @@ public sealed class DirectPart : IPlayPart
             if (v.LengthSquared() > 0.04f) { v = Vector2.Normalize(v) * speed; } if (_eye == default || Vector2.DistanceSquared(_eye, at) > 9) _eye = at; else { _eye += v * dt; _eye += (at - _eye) * (1 - MathF.Exp(-st.PredictEase * dt)); }
         }
         else _eye = at;
-        var eyeY = c.Battle.Ground(_eye.X, _eye.Y) + b.Lift; eyeY += Stepped(c, b, eyeY, dt); var scope = (_now.Body >= 0) && Scoped; var fwd = Ahead3(_yaw, _pitch);
+        var eyeY = c.Battle.Ground(_eye.X, _eye.Y) + b.Lift; /* v0.1.4 (note 8): no fire step; in a trench the eye is the man's own, standing on the drawn floor */ var scope = (_now.Body >= 0) && Scoped; var fwd = Ahead3(_yaw, _pitch);
         if (_ride == Ride.Man)
         {
             // Build 5 (fp W1): the look as the picture shows it: the hands' aim, plus the recoil the rules put on it (eased), plus a shake on each shot that settles (picture only).
@@ -208,13 +208,6 @@ public sealed class DirectPart : IPlayPart
     }
 
     private static readonly BattleData.HeldData Held0 = new();
-
-    /// <summary>v0.1.1b (note 9): a man in a trench or foxhole is drawn on its step (<see cref="Crowd.CrowdPart.StepUp"/>); the eye of the man the player drives rises with him, eased.</summary>
-    private float Stepped(PlayContext c, in BodyView b, float floor, float dt)
-    {
-        var step = c.Battle is IChanging { Data.DigIn: { } d } ? d.Step : 1.25f; var want = _ride == Ride.Man && b.Where == 1 ? Crowd.CrowdPart.StepUp(c.Battle, _eye.X, _eye.Y, floor, step) : 0;
-        if (!float.IsFinite(_stepH)) _stepH = want; _stepH += (want - _stepH) * (1 - MathF.Exp(-dt * 12)); return _stepH;
-    }
 
     /// <summary>Build 5 (fp W1): the eye's height for his stance (a slide is crouched), eased so crouching, lying and sliding move the eye down smoothly.</summary>
     private float EyeHeight(BattleData.SteerData st, float dt)
@@ -342,7 +335,7 @@ public sealed class DirectPart : IPlayPart
     {
         Unshake(); _tremble = 0; if (_body >= 0 || _view != DirectView.None) c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 0));
         _view = DirectView.None; _body = _index = _group = _gunner = _thrown = _taken = -1; _menN = _ghostN = 0; _ordering = _crouch = _prone = false; Scoped = false; _at = default; _fov = Data(c).Fov; _edge = SteerKeys.None; _now = SteerNow.Nobody;
-        c.Direct = DirectView.None; c.DirectBody = -1; Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; _kick = _shake = default; _eyeH = _stepH = float.NaN; _kill = 0; if (why.Length > 0) Say(why);
+        c.Direct = DirectView.None; c.DirectBody = -1; Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; _kick = _shake = default; _eyeH = float.NaN; _kill = 0; if (why.Length > 0) Say(why);
     }
 
     /// <summary>v0.1.2 (kills W3, B7 2.6): the driven man was taken by a bug. Over his shoulder, from behind and a little above, looking at the bug, while it holds him and a moment after;

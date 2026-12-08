@@ -4,42 +4,59 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 // v0.1.2 (rtsui W4): what every RTS has, on the window side (B13 gaps 16, 17, 18, 23, 25, 26, 29, 30, 31, 32; the owner's "Many squads, one click"):
-// health bars over our groups, the Alt overview, group numbers on labels, idle buttons with counts, all of a kind across the map, card narrowing, several buildings of one kind,
+// health bars of our groups (v0.1.4: only with Alt, only those in hand), the Alt overview, group numbers on labels, idle buttons with counts, all of a kind across the map, card narrowing, several buildings of one kind,
 // orders on the small map, queued waypoints moved and struck out, patrols through several points, and many squads lined up from one click. Nothing here allocates per frame.
 public sealed partial class Commands
 {
     private bool _alt;
     private static RtsLook Rts => InterfaceData.Now.Rts;
 
-    // ---- Gap 30: health bars over vehicles, guns and squads when hurt, chosen or hovered; over all of them while Alt is held.
+    // ---- Gap 30, v0.1.4 (note 3, the owner: "Individual unit health bars dont need to be shown unless a special key is [pressed] and if they are only while you have them selected,
+    // and if that is the case it should be underneath their white circles avoiding overlap if possible"; the key: Alt). Only while Alt is held, only for the groups in hand (no bars
+    // from hurt, hover or being a vehicle); each under the lowest of its men's white rings (Chosen_ finds them), and bars that would touch are moved down until none do.
 
-    private readonly bool[] _barWant = new bool[512]; private readonly int[] _barN = new int[512]; private readonly float[] _barX = new float[512], _barY = new float[512], _barHp = new float[512];
+    private readonly bool[] _barWant = new bool[512]; private readonly float[] _barHp = new float[512];
     private readonly int[] _rideG = new int[128], _rideId = new int[128]; private int _rideN;
+    private readonly Vector2[] _barAt = new Vector2[512]; private readonly float[] _barShare = new float[512]; private readonly int[] _barOrder = new int[512];
 
     private static bool Barred(in GroupInfo g) => g.Side == Side.Humans && g.Able > 0 && g.Kind is GroupKind.Squad or GroupKind.Engineers or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars or GroupKind.Plough;
+    /// <summary>v0.1.4 (note 3): a group's health bar shows only while Alt is held and only when the group is in hand.</summary>
+    public static bool BarShows(bool alt, bool inHand, in GroupInfo g) => alt && inHand && Barred(g);
 
     private void HealthBars(PlayContext c, IUi ui)
     {
-        if (ui is not Ui || c.Camera.ViewWidthMetres > 480 || c.MapOpen) return; var any = false; var hurt = Rts.Hurt;
-        for (var i = 0; i < _n; i++)
-        {
-            ref var g = ref _g[i]; var k = g.Number; if ((uint)k >= (uint)_barWant.Length) continue; _barN[k] = 0; _barX[k] = 0; _barY[k] = float.MaxValue; _barHp[k] = -1;
-            _barWant[k] = Barred(g) && (_alt || g.Kind is GroupKind.Vehicle or GroupKind.Plough || _chosen.Contains(k) || k == _over || k == _stripOver || g.Able < g.Full * hurt); any |= _barWant[k];
-        }
+        if (ui is not Ui || !_alt || _chosen.Count == 0 || c.Camera.ViewWidthMetres > 480 || c.MapOpen) return; var any = false;
+        for (var i = 0; i < _n; i++) { ref var g = ref _g[i]; var k = g.Number; if ((uint)k >= (uint)_barWant.Length) continue; _barHp[k] = -1; _barWant[k] = BarShows(_alt, _chosen.Contains(k), g) && _footN[k] > 0; any |= _barWant[k]; }
         if (!any) return; _rideN = 0;
-        foreach (ref readonly var b in c.Battle.Bodies)
+        foreach (ref readonly var b in c.Battle.Bodies) // a crew riding in a vehicle: the bar is the vehicle's health
         {
-            if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var g = c.Battle.GroupOf(b.Id); if ((uint)g >= (uint)_barWant.Length || !_barWant[g]) continue;
-            if (b.Where == 4 && b.Within >= 0 && _rideN < _rideG.Length && Array.IndexOf(_rideG, g, 0, _rideN) < 0) { _rideG[_rideN] = g; _rideId[_rideN++] = b.Within; }
-            if (Head(c, b) is { } h) { _barN[g]++; _barX[g] += h.X; _barY[g] = MathF.Min(_barY[g], h.Y); }
+            if (b.Side != Side.Humans || b.Act == Act.Dead || b.Where != 4 || b.Within < 0) continue; var g = c.Battle.GroupOf(b.Id); if ((uint)g >= (uint)_barWant.Length || !_barWant[g]) continue;
+            if (_rideN < _rideG.Length && Array.IndexOf(_rideG, g, 0, _rideN) < 0) { _rideG[_rideN] = g; _rideId[_rideN++] = b.Within; }
         }
         if (_rideN > 0) foreach (ref readonly var v in c.Battle.Bodies) { var r = Array.IndexOf(_rideId, v.Id, 0, _rideN); if (r >= 0) _barHp[_rideG[r]] = Math.Clamp(v.Health, 0, 1); }
-        var size = Rts.Bar.Length >= 2 ? new Vector2(Rts.Bar[0], Rts.Bar[1]) : new Vector2(34, 4);
-        for (var i = 0; i < _n; i++)
+        var size = Rts.Bar.Length >= 2 ? new Vector2(Rts.Bar[0], Rts.Bar[1]) : new Vector2(34, 4); var gap = Rts.BarGap; var m = 0;
+        for (var i = 0; i < _n && m < _barAt.Length; i++)
         {
-            ref var g = ref _g[i]; var k = g.Number; if ((uint)k >= (uint)_barWant.Length || !_barWant[k] || _barN[k] == 0) continue; var share = _barHp[k] >= 0 ? _barHp[k] : g.Able / (float)Math.Max(1, g.Full);
-            if (!(_alt || _chosen.Contains(k) || k == _over || k == _stripOver || share < hurt)) continue; var at = new Vector2(_barX[k] / _barN[k] - size.X / 2, _barY[k] - 5 - size.Y);
-            ui.Box(at - Vector2.One, size + new Vector2(2), new Vector4(0.02f, 0.02f, 0.02f, 0.85f), 1); ui.Box(at, new Vector2(size.X * Math.Clamp(share, 0.03f, 1), size.Y), Palette.Share(share) with { W = 0.95f }, 1);
+            ref var g = ref _g[i]; var k = g.Number; if ((uint)k >= (uint)_barWant.Length || !_barWant[k]) continue;
+            _barShare[m] = _barHp[k] >= 0 ? _barHp[k] : g.Able / (float)Math.Max(1, g.Full); _barAt[m++] = new Vector2(_footX[k] / _footN[k] - size.X / 2, _footY[k] + gap);
+        }
+        SpreadBars(_barAt.AsSpan(0, m), _barOrder.AsSpan(0, m), size, gap);
+        for (var i = 0; i < m; i++) { var at = _barAt[i]; var share = _barShare[i]; ui.Box(at - Vector2.One, size + new Vector2(2), new Vector4(0.02f, 0.02f, 0.02f, 0.85f), 1); ui.Box(at, new Vector2(size.X * Math.Clamp(share, 0.03f, 1), size.Y), Palette.Share(share) with { W = 0.95f }, 1); }
+    }
+
+    /// <summary>v0.1.4 (note 3): bars (top-left corners, all of one size) moved down, the highest first, until no two lie closer than gap: one bar's height and the gap at a time.
+    /// order: room for one index each. Nothing is made.</summary>
+    public static void SpreadBars(Span<Vector2> at, Span<int> order, Vector2 size, float gap)
+    {
+        var n = Math.Min(at.Length, order.Length); for (var i = 0; i < n; i++) order[i] = i;
+        for (var i = 1; i < n; i++) { var o = order[i]; var j = i - 1; while (j >= 0 && (at[order[j]].Y > at[o].Y || at[order[j]].Y == at[o].Y && at[order[j]].X > at[o].X)) { order[j + 1] = order[j]; j--; } order[j + 1] = o; }
+        for (var i = 1; i < n; i++)
+        {
+            var me = order[i]; for (var tries = 0; tries <= i; tries++)
+            {
+                var moved = false; for (var j = 0; j < i; j++) { var q = at[order[j]]; if (MathF.Abs(at[me].X - q.X) < size.X + gap && MathF.Abs(at[me].Y - q.Y) < size.Y + gap) { at[me].Y = q.Y + size.Y + gap; moved = true; } }
+                if (!moved) break;
+            }
         }
     }
 

@@ -4,7 +4,7 @@ namespace Dirtside.Sim.Battle;
 
 // Build 5 (builders W2; items 3 and 34, Z5-critic C7, the owner's answers on repair and wrecks). Who takes which job, in one order:
 //   build stretches > mend buildings > repair vehicles > (workers) take down what is marked for Deconstruct and clear marked wrecks.
-// Range: an Engineers team takes jobs on its own only within war.json builders.reach of its anchor (Squad.AnchorX/Z: where the player last sent it, or the site it was given).
+// Range: an Engineers team takes jobs on its own only within war.json builders.reach of its anchor (Squad.AnchorX/Z: where the player last sent it, or the site it was given; v0.1.4: where it stands once nothing is left in reach, inside our influence).
 // A job beyond every team's reach is taken only when the player placed it (the nearest idle team is sent and walks there; with none idle, the first team with nothing in its own
 // reach goes) or assigned it (Build or Mend with that team in hand, the hammer, or ordering the team into the area: once there and idle it builds what is near).
 // The AI commander's jobs are orders: its own teams are given them (Aide.cs) and range never applies. Nobody mends himself: Engineers repair trucks, Sowers, the Ox and Ploughs
@@ -28,6 +28,15 @@ public sealed partial class BattleSim
         if (q.Hand == 1 && going) { q.AnchorX = q.GoX; q.AnchorZ = q.GoZ; } else { q.AnchorX = q.X; q.AnchorZ = q.Z; }
     }
     private static void SetAnchor(Squad q, float x, float z) { q.AnchorX = x; q.AnchorZ = z; }
+
+    /// <summary>v0.1.4 (orders, note 10; the owner: "they cleared all the jobs in their radius, but didnt continue searching ... using their new position as the center"): a team working on
+    /// its own (Hand 0) with nothing left within reach of its centre moves its centre to where it stands, so it works its way from job to job. Only inside our area of influence, so a
+    /// team never wanders off to the front by itself. True: the centre moved (look again).</summary>
+    private bool Recentre(Squad q)
+    {
+        if (q.Hand != 0 || q.Aide != 0 || float.IsNaN(q.AnchorX) || !InInfluence(q.X, q.Z)) return false;
+        if (Vector2.DistanceSquared(new Vector2(q.AnchorX, q.AnchorZ), new Vector2(q.X, q.Z)) < 4 * 4) return false; SetAnchor(q, q.X, q.Z); return true;
+    }
     private static Vector2 AnchorOf(Squad q) => float.IsNaN(q.AnchorX) ? new Vector2(q.X, q.Z) : new Vector2(q.AnchorX, q.AnchorZ);
 
     /// <summary>Metres from x, z to the nearest part of s: a line's nearest point, a building's walls (roughly).</summary>

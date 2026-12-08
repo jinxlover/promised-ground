@@ -25,7 +25,7 @@ public sealed partial class BattleData
     /// IdleBuildingNear: men this near a building idle at it.</param>
     public sealed record CommandData(float TrenchNear, float Space, float Cover, float Away, float Sting, float TrenchSpace = 1.6f, float TrenchShare = 0.6f, float HighCover = 0.68f, float LowCover = 0.35f,
         float IdleWait = 6, float IdleCoverReach = 25, float IdleLook = 20, float IdleGain = 0.5f, float IdleBuildingNear = 15,
-        float FormSnap = 10, float RingLeast = 4, float RingMost = 150, float ForceWindow = 0.35f); // Build 5 (AB 27-29; men W2): each man into cover this near his place; the ring dragged from least to most m; seconds a split is remembered for a forced order
+        float FormSnap = 10, float RingLeast = 4, float RingMost = 150, float ForceWindow = 0.35f, float FormLeash = 0.5f); // v0.1.4 (orders, note 1): FormLeash: a man in a formation moves at most this share of the gap to the next man from his own place, for cover // Build 5 (AB 27-29; men W2): each man into cover this near his place; the ring dragged from least to most m; seconds a split is remembered for a forced order
     /// <summary>The Glue bug's throw: today glue; the grenade (smoke, gas, a blast) once the bug-arms track is in. CloseAt: our melee this near the target before gas is thrown. SmokeWide, GasWide: metres; HeKg: the blast.</summary>
     public sealed record SprayData(float Reach, float Least, float Fly, float Pause, float Splash, float Damage, float Press, float Spread, float CloseAt = 40, float SmokeWide = 14, float SmokeSeconds = 40, float GasWide = 9, float GasSeconds = 30, float HeKg = 0.4f);
     /// <summary>Gas on men. Nerve: lost each second inside. DropAfter: seconds inside before he falls asleep (until a medic or the bugs carry him). Fade: gas taken in that leaves him each second outside.</summary>
@@ -101,6 +101,7 @@ public sealed partial class BattleData
             BoltsMost = Or<int>(w, "weapons.json", "boltsMost"), BoltPierceAt = Or<float>(w, "weapons.json", "boltPierceAt"), BoltFriendClear = Or<float>(w, "weapons.json", "boltFriendClear"),
             Kills = Get<KillsData>(read("kills.json"), "kills"), Drive = Get<DriveData>(read("drive.json"), "drive"), Stacks = Get<StacksData>(read("stacks.json"), "stacks"), Items = Get<ItemsData>(read("items.json"), "items"),
             Armour = Get<ArmourData>(read("armour.json"), "armour"),
+            Storage = Or<StorageData>(r, "war.json", "storage"), // v0.1.4 (note 9, War/StoreData.cs)
             Sergeant = Or<SergeantData>(t, "tactics.json", "sergeant"), // v0.1.2 (sergeant W5, War/BattleSim.War.Sergeant.cs)
         };
     }

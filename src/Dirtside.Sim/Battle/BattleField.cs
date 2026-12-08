@@ -27,7 +27,8 @@ public sealed class BattleField
     /// <summary>Centre lines. The first is the front line; a line that comes near another is joined to it.</summary>
     public IReadOnlyList<IReadOnlyList<Vector2>> Trenches { get; init; } = [];
     public float TrenchHalf { get; init; } = 0.62f;
-    public float TrenchDepth { get; init; } = 1.7f;
+    /// <summary>v0.1.4 (note 8): how deep its trenches are (war.json digIn.depth); the battle sets it, and its ground's, from the data before anything is asked.</summary>
+    public float TrenchDepth { get; set; } = new BattleData.DigInData().Depth;
     /// <summary>The humans hold the front line between -this and +this along Z.</summary>
     public float SectorHalf { get; init; } = 120;
     public IReadOnlyList<Block> Blocks { get; init; } = [];
@@ -57,7 +58,7 @@ public sealed class BattleField
         for (var i = 0; i < 150; i++) { var u = d.Unit(); earth.Wear(-6 - 130 * u * u, d.Range(-sector - 60, sector + 60), d.Range(5, 14), d.Range(0.35f, 0.75f) * (1 - 0.5f * u)); }
         foreach (var z in (ReadOnlySpan<float>)[-1.1f, 1.1f]) for (var x = 5f; x < 75; x += 4) earth.Rut(x, z + MathF.Sin(x / 9) * 0.6f, x + 4, z + MathF.Sin((x + 4) / 9) * 0.6f, 0.3f);
         var (blocks, items) = Bastion();
-        return new BattleField { Blocks = blocks, Items = items, HalfSize = half, Surface = (x, z) => earth.Base(x, z), Trenches = lines, OldCraters = old, SectorHalf = sector, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = Earth.TrenchDepth };
+        return new BattleField { Blocks = blocks, Items = items, HalfSize = half, Surface = (x, z) => earth.Base(x, z), Trenches = lines, OldCraters = old, SectorHalf = sector, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = earth.TrenchDepth };
     }
 
     /// <summary>The bastion of data/battle/bastion.json: walls, gun tower, furnace hall and yard, with wire before the trench.</summary>

@@ -25,42 +25,12 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The squad's posts along the dug trench nearest X, Z (within commands.trenchNear): a place every commands.trenchSpace metres, from where X, Z meets it outwards, leaving out places
-    /// other squads hold or were given. When one line is full they go on along the lines joined to it (one whose dug part comes within commands.trenchNear of an end of a line they took),
-    /// then to any other dug line within commands.formSnap (v0.1.1, item 18). Who still has no place takes the nearest other cover behind it (<see cref="RestSpot"/>), never its lip.
-    /// They face across it: the side of face (zero: towards the bugs, <see cref="TrenchFace"/>). False, and the posts as they were: no dug trench there, or not one free place in it.</summary>
+    /// other squads hold or were given, along every line joined to it (v0.1.4, note 11: the whole connected trench, round its bends; <see cref="FillTrench"/>). Still men over: half places
+    /// between (v0.1.3, #34), then the nearest cover behind it, never its lip. They face across it: the side of face (zero: towards the bugs, <see cref="TrenchFace"/>).
+    /// False: no dug trench there (a full one: they stand behind it).</summary>
     private bool TrenchPosts(Squad q, float x, float z, Vector2 face)
     {
-        var c = _d.Commands; if (_w is null || c.TrenchNear <= 0 || c.TrenchSpace <= 0) return false; var men = Standing(q); if (men == 0) return false;
-        Span<int> used = stackalloc int[8]; var pieces = 0; var put = 0; var i = 0; Vector2 n = default, first = default, firstDir = default; var sp = c.TrenchSpace;
-        while (put < men && pieces < used.Length)
-        {
-            var slot = pieces == 0 ? TrenchNear(x, z, c.TrenchNear, used[..0], out var along, out _) : NextPiece(used[..pieces], first, out along); if (slot < 0) break;
-            used[pieces++] = slot; var s = _w.Buildings[slot]; var a = LineStart(s); var dir = Along(s);
-            if (pieces == 1)
-            {
-                var across = new Vector2(dir.Y, -dir.X); var want = face == Vector2.Zero ? TrenchFace(q, x, z) : face; n = Vector2.Dot(across, want) >= 0 ? across : -across; first = a + dir * along; firstDir = dir;
-            }
-            // Build 5: along the whole line, its undug or flooded places skipped. v0.1.1b (note 33): the places are the line's own, as many as fit a trenchSpace apart and centred
-            // on it, taken nearest first from where X, Z meets it. Before, they were counted out from that point and those past an end were lost: a 3 m foxhole gave one place, not two.
-            var many = TrenchPlaces(s.Long, sp, out var p0); var j0 = Math.Clamp((int)MathF.Round((along - p0) / sp), 0, many - 1);
-            for (var k = 0; put < men && k < 2 * many; k++)
-            {
-                var j = j0 + ((k & 1) == 1 ? (k + 1) / 2 : -(k / 2)); if ((uint)j >= (uint)many) continue; var t = p0 + j * sp;
-                var p = a + dir * t; if (!LaidAt(s, t) || IsFlooded(p.X, p.Y) || Held(q, p, i)) continue; while (!_b[q.First + i].Able) i++; q.PostX[i] = p.X; q.PostZ[i] = p.Y; q.PostNode[i] = -1; put++; i++;
-            }
-        }
-        if (put == 0) return false;
-        // v0.1.3 (orders, playtest #34; the owner: every man holding a trench stands in it): still men over, the same lines again, half a place along, closer together.
-        for (var u = 0; u < pieces && put < men; u++)
-        {
-            var s = _w.Buildings[used[u]]; var a = LineStart(s); var dir = Along(s); var many = TrenchPlaces(s.Long, sp, out var p0);
-            for (var j = -1; j < many && put < men; j++) { var t = p0 + (j + 0.5f) * sp; if (t < 0.4f || t > s.Long - 0.4f) continue; var p = a + dir * t; if (!LaidAt(s, t) || IsFlooded(p.X, p.Y) || Held(q, p, i, 0.75f)) continue; while (!_b[q.First + i].Able) i++; q.PostX[i] = p.X; q.PostZ[i] = p.Y; q.PostNode[i] = -1; put++; i++; }
-        }
-        for (var k = 0; put < men; k++, put++) // the rest: the nearest other cover behind it, never on its lip (item 18)
-        {
-            while (!_b[q.First + i].Able) i++; var rest = men - put; var p = first - n * (Footing.LipOut + 1.5f) + firstDir * ((k - (rest + k - 1) / 2f) * c.Space); p = RestSpot(q, p, n, i); q.PostX[i] = p.X; q.PostZ[i] = p.Y; q.PostNode[i] = -1; i++;
-        }
-        q.Anchor = -1; q.Face = MathF.Atan2(n.X, n.Y); Array.Fill(q.PostYaw, q.Face); LayRest(q, x, z); return true;
+        FillClear(); if (_fillSet.Length == 0) _fillSet = new int[16]; _fillSet[_fillN++] = q.I; var p = new Vector2(x, z); return FillTrench(p, p, face, true);
     }
 
     /// <summary>The places for men along a line long metres (v0.1.1b, note 33): as many as fit sp apart between 0.5 m from each end, centred on it (at least one). How many; first: the metre of the first.</summary>
@@ -70,28 +40,14 @@ public sealed partial class BattleSim
         var n = (int)MathF.Floor((hi - lo) / sp + 1e-3f) + 1; first = lo + (hi - lo - (n - 1) * sp) / 2; return n;
     }
 
-    /// <summary>The next line for a squad whose lines so far are full (v0.1.1, item 18): first one joined to them (its dug part within commands.trenchNear of an end of one of them), else the nearest
-    /// other dug line within commands.formSnap of where they met the first. Its place in the list and the metre where the search point meets it; -1: none.</summary>
-    private int NextPiece(ReadOnlySpan<int> used, Vector2 first, out float along)
-    {
-        var c = _d.Commands; along = 0;
-        foreach (var u in used)
-        {
-            var s = _w!.Buildings[u]; var a = LineStart(s); var e = a + Along(s) * s.Long;
-            var k = TrenchNear(a.X, a.Y, c.TrenchNear, used, out along, out _); if (k >= 0) return k;
-            k = TrenchNear(e.X, e.Y, c.TrenchNear, used, out along, out _); if (k >= 0) return k;
-        }
-        return TrenchNear(first.X, first.Y, MathF.Max(c.TrenchNear, c.FormSnap), used, out along, out _);
-    }
-
     /// <summary>A place for a man with no room in the trench (v0.1.1, item 18): the nearest real cover (the cover score at least commands.lowCover) within commands.formSnap of p, rings out
     /// from p, the best on the first ring with one; never on a trench's lip, in a flooded place or where a mate or another squad stands or goes. None: the nearest free place off the lip.</summary>
-    private Vector2 RestSpot(Squad q, Vector2 p, Vector2 face, int i)
+    private Vector2 RestSpot(Squad q, Vector2 p, Vector2 face, int i, float leash = float.MaxValue)
     {
-        var c = _d.Commands; var edge = _g.Half - 5; var low = c.LowCover * 1.1f; Vector2 near = p; var nearFound = false; var reach = MathF.Max(c.FormSnap, Footing.LipOut + 2);
-        for (var ring = 0; ring * 1.6f <= reach; ring++)
+        var c = _d.Commands; var edge = _g.Half - 5; var low = c.LowCover * 1.1f; Vector2 near = p; var nearFound = false; var reach = MathF.Min(MathF.Max(c.FormSnap, Footing.LipOut + 2), leash); var step = Math.Clamp(reach / 2, 0.3f, 1.6f); // v0.1.4 (orders, note 11): men behind a full trench stay near their own spot
+        for (var ring = 0; ring * step <= reach + 1e-4f; ring++)
         {
-            var r = ring * 1.6f; var many = ring == 0 ? 1 : Math.Clamp((int)(r * MathF.Tau / 1.6f), 6, 40); var best = p; var bs = float.MinValue;
+            var r = ring * step; var many = ring == 0 ? 1 : Math.Clamp((int)(r * MathF.Tau / 1.6f), 6, 40); var best = p; var bs = float.MinValue;
             for (var k = 0; k < many; k++)
             {
                 var a = k * MathF.Tau / many + ring * 0.29f; var t = p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(t.X) > edge || MathF.Abs(t.Y) > edge || _g.Stuck(t.X, t.Y) || _g.Lip(t.X, t.Y) || IsFlooded(t.X, t.Y) || Held(q, t, i)) continue;
@@ -124,14 +80,6 @@ public sealed partial class BattleSim
         var away = new Vector2(x - q.FleeX, z - q.FleeZ); if ((q.FleeX != 0 || q.FleeZ != 0) && away.LengthSquared() > 1) return Vector2.Normalize(away);
         var walk = new Vector2(x - q.X, z - q.Z); if (walk.LengthSquared() > 64) return Vector2.Normalize(walk);
         return float.IsNaN(q.Face) ? new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)) : new Vector2(MathF.Sin(q.Face), MathF.Cos(q.Face));
-    }
-
-    /// <summary>A line drawn with the mouse runs along a dug trench: at least commands.trenchShare of it lies within 1.5 m of one.</summary>
-    private bool AlongTrench(Vector2 a, Vector2 b)
-    {
-        var c = _d.Commands; if (_w is null || c.TrenchShare <= 0) return false; const int Looks = 16; var on = 0;
-        for (var k = 0; k < Looks; k++) { var p = Vector2.Lerp(a, b, k / (Looks - 1f)); if (TrenchNear(p.X, p.Y, 1.5f, default, out _, out _) >= 0) on++; }
-        return on >= c.TrenchShare * Looks;
     }
 
     // ---- Idle squads look for cover
@@ -240,6 +188,13 @@ public sealed partial class BattleSim
     private float ShiftBand(Squad head, Vector2 d, Vector2 face)
     {
         var sum = 0f; var t0 = _takenN; var yaw = MathF.Atan2(face.X, face.Y);
+        // v0.1.4 (orders review, note 1: "each man may move only a short way from his own spot, whatever the cover"): each man looks for cover only within commands.formLeash of the
+        // gap to his nearest mate in the shape, measured before it moves (scratch grown once, no garbage after).
+        var men = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I) continue; for (var i = 0; i < m.Count; i++) if (_b[m.First + i].Able) men++; }
+        if (_shiftAt.Length < men) { _shiftAt = new Vector2[Math.Max(men, _shiftAt.Length * 2)]; _shiftLeash = new float[_shiftAt.Length]; }
+        var at = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I) continue; for (var i = 0; i < m.Count; i++) if (_b[m.First + i].Able) _shiftAt[at++] = new Vector2(m.PostX[i], m.PostZ[i]); }
+        var c = _d.Commands; for (var j = 0; j < men; j++) { var near = float.MaxValue; for (var o = 0; o < men; o++) if (o != j) near = MathF.Min(near, Vector2.DistanceSquared(_shiftAt[j], _shiftAt[o])); _shiftLeash[j] = near == float.MaxValue ? c.FormSnap : Math.Clamp(MathF.Sqrt(near) * MathF.Max(0, c.FormLeash), 0, MathF.Max(0, c.FormSnap)); }
+        at = 0;
         try
         {
             for (var k = 0; k < Infantry; k++)
@@ -247,7 +202,7 @@ public sealed partial class BattleSim
                 var m = _squads[k]; if (m.Band != head.I) continue; var last = Vector2.Zero;
                 for (var i = 0; i < m.Count; i++)
                 {
-                    if (!_b[m.First + i].Able) continue; var best = Best(m, new Vector2(m.PostX[i], m.PostZ[i]) + d, face, i, true); var node = _g.NodeOn(best.X, best.Y); m.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node];
+                    if (!_b[m.First + i].Able) continue; var best = Best(m, new Vector2(m.PostX[i], m.PostZ[i]) + d, face, i, true, _shiftLeash[at++]); var node = _g.NodeOn(best.X, best.Y); m.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node];
                     m.PostX[i] = best.X; m.PostZ[i] = best.Y; m.PostYaw[i] = yaw; m.Anchor = -1; sum += Score(best.X, best.Y, face); last = best;
                 }
                 LayRest(m, last.X, last.Y); for (var i = 0; i < m.Count; i++) if (_b[m.First + i].Able && _takenN < _taken.Length) _taken[_takenN++] = new Vector2(m.PostX[i], m.PostZ[i]);
@@ -256,6 +211,8 @@ public sealed partial class BattleSim
         finally { _takenN = t0; }
         return sum;
     }
+
+    [Save.Made("scratch of ShiftBand")] private Vector2[] _shiftAt = new Vector2[64]; [Save.Made("scratch of ShiftBand")] private float[] _shiftLeash = new float[64];
 
     /// <summary>The way an idle squad watches: towards the bugs it sees, else away from where it would run (the bugs it knows of), else as it faces.</summary>
     private Vector2 IdleFace(Squad q)

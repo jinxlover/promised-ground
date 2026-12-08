@@ -36,11 +36,13 @@ public sealed partial class Commands
     /// <summary>Where a body is in the picture, which is drawn between the last two steps.</summary>
     private static Vector2 Where(PlayContext c, in BodyView b) => new((float)b.X - b.Velocity.X * (1 - c.Live.Blend) / ISimView.TicksPerSecond, (float)b.Z - b.Velocity.Y * (1 - c.Live.Blend) / ISimView.TicksPerSecond);
 
-    /// <summary>A flat ring at somebody's feet, on the step of a trench too, where a ring on the ground would lie at the bottom.</summary>
-    private void Halo(PlayContext c, IUi ui, in BodyView b, float radius, Vector4 colour, float width)
+    /// <summary>A flat ring at somebody's feet, on the step of a trench too, where a ring on the ground would lie at the bottom. v0.1.4 (note 3): returns the ring's middle across and its
+    /// lowest point on the window (Y: NaN when it isn't drawn), so a health bar can stand under the rings.</summary>
+    private Vector2 Halo(PlayContext c, IUi ui, in BodyView b, float radius, Vector4 colour, float width)
     {
-        var at = Where(c, b); var foot = c.Live.Place(at.X, at.Y, b.Lift + 0.08f); Vector2 last = default; const int sides = 10;
-        for (var k = 0; k <= sides; k++) { var a = k * MathF.Tau / sides; var v = Vector4.Transform(foot + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * radius, _eye); if (v.W < 0.3f) return; var p = (new Vector2(v.X, v.Y) / v.W / _share + Vector2.One) / 2 * _ui; if (k > 0) ui.Line2(last, p, colour, width); else if (p.X < -20 || p.Y < -20 || p.X > _ui.X + 20 || p.Y > _ui.Y + 20) return; last = p; }
+        var at = Where(c, b); var foot = c.Live.Place(at.X, at.Y, b.Lift + 0.08f); Vector2 last = default; const int sides = 10; float sx = 0, low = float.MinValue;
+        for (var k = 0; k <= sides; k++) { var a = k * MathF.Tau / sides; var v = Vector4.Transform(foot + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * radius, _eye); if (v.W < 0.3f) return new(0, float.NaN); var p = (new Vector2(v.X, v.Y) / v.W / _share + Vector2.One) / 2 * _ui; if (k > 0) { ui.Line2(last, p, colour, width); sx += p.X; low = MathF.Max(low, p.Y); } else if (p.X < -20 || p.Y < -20 || p.X > _ui.X + 20 || p.Y > _ui.Y + 20) return new(0, float.NaN); last = p; }
+        return new(sx / sides, low);
     }
     private Matrix4x4 _eye; private Vector2 _share = Vector2.One;
 
@@ -48,11 +50,12 @@ public sealed partial class Commands
     {
         _atWar = c.War is not null;
         var signs = c.Marks is not null && c.Camera.ViewWidthMetres > 480; // then the signs say who and how many
-        for (var i = 0; i < _n; i++) if ((uint)_g[i].Number < (uint)_headN.Length) { var k = _g[i].Number; _headN[k] = 0; _headX[k] = 0; _headY[k] = float.MaxValue; } // over the groups, not the set: a SortedSet's walk makes garbage
+        for (var i = 0; i < _n; i++) if ((uint)_g[i].Number < (uint)_headN.Length) { var k = _g[i].Number; _headN[k] = 0; _headX[k] = 0; _headY[k] = float.MaxValue; _footN[k] = 0; _footX[k] = 0; _footY[k] = float.MinValue; } // over the groups, not the set: a SortedSet's walk makes garbage
         if (!signs && (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0)) foreach (ref readonly var b in c.Battle.Bodies)
         {
             // Item 24: a whole group's men, or only the men in hand; broken men have no circle (they can't be ordered until they steady).
-            if (b.Side != Side.Humans && !_bugs || b.Act == Act.Dead || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g) && (!Partial(g) || ManAt(b.Id) >= 0); if (!mine && g != _over && g != _stripOver) continue; Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
+            if (b.Side != Side.Humans && !_bugs || b.Act == Act.Dead || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g) && (!Partial(g) || ManAt(b.Id) >= 0); if (!mine && g != _over && g != _stripOver) continue; var ring = Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
+            if (mine && (uint)g < (uint)_footN.Length && float.IsFinite(ring.Y)) { _footN[g]++; _footX[g] += ring.X; _footY[g] = MathF.Max(_footY[g], ring.Y); } // v0.1.4 (note 3): the health bar stands under the rings
             if (mine && (uint)g < (uint)_headN.Length && Head(c, b) is { } head) { _headN[g]++; _headX[g] += head.X; _headY[g] = MathF.Min(_headY[g], head.Y); } // v0.1.1b (note 37): the label stands over the heads
         }
         for (var i = 0; i < _n; i++)
@@ -60,7 +63,7 @@ public sealed partial class Commands
             ref var g = ref _g[i]; if (!_chosen.Contains(g.Number) || Partial(g.Number)) continue; Vector2 at = new(g.X, g.Z), to = new(g.ToX, g.ToZ); var guns = Guns(g);
             if (!guns && Vector2.Distance(at, to) > 5) { var forced = g.Doing == Forced; var war = forced || g.Doing.StartsWith("Attack", StringComparison.Ordinal); Lead(c, ui, at, to, (war ? Orange : White) with { W = forced ? 0.95f : 0.7f }, forced ? 3 : 2); ui.Ring(to, MathF.Max(1.6f, c.Camera.ViewWidthMetres / 250), war ? Orange : White, 2.5f); } // forced (Build 5): a solid orange line to where they go
             if (signs) continue; var words = Keyed(g, _chosen.Count <= 2 ? Label(i) : Short(i)); // v0.1.2 (rtsui, gap 32): its number key first
-            if (ui is Ui && (uint)g.Number < (uint)_headN.Length && _headN[g.Number] > 0) c.Labels.Say(Labels.Group(g.Number), new Vector2(_headX[g.Number] / _headN[g.Number], _headY[g.Number] - 12) /* v0.1.2 (rtsui): above the health bar */, Labels.Chosen, [new LabelLine(words, White, 15)]);
+            if (ui is Ui && (uint)g.Number < (uint)_headN.Length && _headN[g.Number] > 0) c.Labels.Say(Labels.Group(g.Number), new Vector2(_headX[g.Number] / _headN[g.Number], _headY[g.Number] - 12) /* v0.1.2 (rtsui): over the heads (v0.1.4: the health bar is under the rings) */, Labels.Chosen, [new LabelLine(words, White, 15)]);
             else c.Labels.Say(ui, Labels.Group(g.Number), at, guns ? 4 : 3, Labels.Chosen, words, White, 15);
         }
     }
@@ -73,6 +76,8 @@ public sealed partial class Commands
     }
     /// <summary>v0.1.1b (tutorial-run note 37): the label of a group in hand stands just over its highest man's head, in the middle of them, not on top of them.</summary>
     private readonly int[] _headN = new int[512]; private readonly float[] _headX = new float[512], _headY = new float[512];
+    /// <summary>v0.1.4 (note 3): the rings of a group's men in hand on the window: how many, their middles across (summed) and the lowest point of any.</summary>
+    private readonly int[] _footN = new int[512]; private readonly float[] _footX = new float[512], _footY = new float[512];
     /// <summary>Where a man's head is on the window, or null when he is behind the eye.</summary>
     private Vector2? Head(PlayContext c, in BodyView b) { var at = Where(c, b); var v = Vector4.Transform(c.Live.Place(at.X, at.Y, b.Lift + 2.1f), _eye); if (v.W < 0.3f) return null; return (new Vector2(v.X, v.Y) / v.W / _share + Vector2.One) / 2 * _ui; }
 

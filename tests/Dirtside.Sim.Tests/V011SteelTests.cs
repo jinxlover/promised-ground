@@ -29,16 +29,14 @@ public class V011SteelTests
         return s;
     }
 
-    /// <summary>Check 2 (v0.1.2: labourers carry it): the furnace's steel is carried away to a supply depot, never its iron or coal. Break: "gives only what it made" off for the advanced furnace.</summary>
+    /// <summary>Check 2 (v0.1.4, note 9): the furnace's steel goes into the shared stock, never its iron or coal (it uses those). Break: "gives only what it made" off for the advanced furnace.</summary>
     [Fact]
-    public void LabourersTakeOnlyTheSteel()
+    public void OnlyTheSteelGoesIntoTheStock()
     {
         using var s = War(true); var w = W(s); var f = Place(s, "advanced_furnace", w.Ship.X - 90, w.Ship.Z + 60); f.Has[(int)Good.Steel] = 60; f.Has[(int)Good.Iron] = 40; f.Has[(int)Good.Coal] = 10;
-        var gun = Place(s, "gun_works", w.Ship.X + 80, w.Ship.Z - 70); gun.Recipe = Recipe(s, "howitzer"); // a works that wants iron, so the furnace's iron is tempting
         Assert.Equal(0, (int)Call(s, "Spare", f, Good.Iron)!); Assert.Equal(0, (int)Call(s, "Spare", f, Good.Coal)!); Assert.Equal(60, (int)Call(s, "Spare", f, Good.Steel)!);
-        Call(s, "PlanCarries"); var h = Field<object>(s, "_haul"); var hands = Field<Carry[]>(h, "Hands"); var steel = 0;
-        foreach (var c in hands) if (c.Stage != 0 && c.From == f.Number) { Assert.Equal(Good.Steel, c.Good); steel++; }
-        Assert.True(steel > 0, "no labourer takes the furnace's steel");
+        var steel = (int)Call(s, "Stored", Side.Humans, Good.Steel)!; for (var t = 0; t < 40; t++) s.Step();
+        Assert.Equal(0, f.Has[(int)Good.Steel]); Assert.True((int)Call(s, "Stored", Side.Humans, Good.Steel)! >= steel + 60, "the furnace's steel never reached the stock");
     }
 
     /// <summary>Check 3 (A5.3): no steel, no Construction Vehicle ("Not enough steel", nothing taken); with 15 it is made and the steel is gone. Break: Steel left out of Cost's indexer.</summary>

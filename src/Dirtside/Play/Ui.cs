@@ -339,14 +339,15 @@ public sealed class Ui(UiPass pass) : IUi
     public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, float? top) => Card(picture, title, means, cost, seconds, have, crew, reason, top, false);
     /// <summary>v0.1.1b (tutorial-run note 11): above: the card stands on top of the open panel, against its right edge (the build menu at the bottom right), so it never covers
     /// the middle of the screen; where there is no room above, beside the panel as usual.</summary>
-    public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, float? top, bool above)
+    /// <remarks>v0.1.4 (note 6): pricePer, timePer: small beside the price and the time, what they are for ("/10 m", "/m"); "": nothing.</remarks>
+    public void Card(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, float? top, bool above, string pricePer = "", string timePer = "")
     {
         var size = CostCard.CardSize(picture, title, means, cost, seconds, crew, reason, MeasureFn, HasFn); Vector2 at;
         if (_p is { } q && above) at = q.At.Y - size.Y - 8 >= UiStyle.TopBar + 4 ? new Vector2(q.At.X + q.W - size.X, q.At.Y - size.Y - 8) : new Vector2(q.At.X - size.X - 8, q.At.Y + q.H - size.Y); // no room above: beside it, low
         else if (_p is { } p) { var x = p.At.X + p.W + 8; if (x + size.X > Size.X) x = p.At.X - size.X - 8; at = new Vector2(x, top ?? _rowTop); }
         else at = _mouse + new Vector2(22, 22);
         at = new Vector2(Math.Clamp(at.X, 0, MathF.Max(0, Size.X - size.X)), Math.Clamp(at.Y, 0, MathF.Max(0, Size.Y - size.Y)));
-        var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { CostCard.CardFace(this, at, picture, title, means, cost, seconds, have, crew, reason, MeasureFn, HasFn); } finally { _topNow = was; _clip = clip; }
+        var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { CostCard.CardFace(this, at, picture, title, means, cost, seconds, have, crew, reason, MeasureFn, HasFn, 0, pricePer, timePer); } finally { _topNow = was; _clip = clip; }
     }
 
     /// <summary>Where a card of this size stands by the pointer in a window of this size: off by <paramref name="off"/>, to the right and below; flipped left or above where it would leave the

@@ -44,13 +44,15 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         // Build 5 (item 9, b5-ghosts): the ghosts of what is in hand and what is ordered, drawn over the finished picture.
         if (c.Sim is IWar { AtWar: true } war)
         {
-            _war = war; _ghosts = new GhostPass(c.Gpu, r); r.Overlay.Add(_ghosts.Recorder); _ground = c.Sim.Ground; _buildings = [.. war.BuildingKinds];
+            _war = war; _ghosts = new GhostPass(c.Gpu, r); r.Overlay.Add(_ghosts.Recorder); _ground = c.Sim.Ground; _earth = (c.Sim as IEarthed)?.Earth; _buildings = [.. war.BuildingKinds];
             _infoOf = [.. c.Sim.Kinds.Select(k => { foreach (var b in _buildings) if (k.IsPlace && b.Name == k.Name) return (BuildingInfo?)b; return null; })];
             _simOf = [.. _buildings.Select(b => { for (var i = 0; i < c.Sim.Kinds.Count; i++) if (c.Sim.Kinds[i].IsPlace && c.Sim.Kinds[i].Name == b.Name) return i; return -1; })];
         }
     }
 
     // ---- Build 5 (item 9, b5-ghosts): ghosts
+    /// <summary>v0.1.4 (note 8): the war's ground, so a line's ghost is drawn only where its earth is not cut yet, as deep as its trenches are dug.</summary>
+    private readonly Earth? _earth; private float Depth => _earth?.TrenchDepth ?? new Dirtside.Sim.Battle.BattleData.DigInData().Depth;
     private readonly IWar? _war; private readonly GhostPass? _ghosts; private readonly Func<double, double, float> _ground = (_, _) => 0; private readonly BuildingInfo[] _buildings = []; private readonly BuildingInfo?[] _infoOf = []; private readonly int[] _simOf = [];
     private readonly WarYard _shaper = WarYard.Shaper(); private readonly BoxLot _hand = new(); private readonly List<(BoxLot Lot, int Id, float Built, float Seed, bool Waiting)> _queued = []; private readonly List<BoxLot> _spare = []; private int _spareUsed;
     private readonly List<(int Id, int Kind, float X, float Z, float Yaw, float Built, float Seed, bool Waiting)> _queuedModels = []; private readonly BuildingNow[] _all = new BuildingNow[IWar.MostBuildings + 64]; private long _queuedAt = -100;
@@ -216,7 +218,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         for (var i = 0; i < GhostHand.Count; i++)
         {
             ref readonly var h = ref GhostHand.Items[i]; if ((uint)h.Kind >= (uint)_buildings.Length || _buildings[h.Kind].Side == Side.Bugs) continue; var k = _buildings[h.Kind]; var tint = h.State switch { GhostHand.Look.Refused => refused, GhostHand.Look.Waiting => waiting, _ => good };
-            if (k.Does.IsLine()) { LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2(h.X, h.Z), new Vector2(h.ToX, h.ToZ), GhostHand.Base, _ground, _lineLook, _hand); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); continue; }
+            if (k.Does.IsLine()) { LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2(h.X, h.Z), new Vector2(h.ToX, h.ToZ), GhostHand.Base, _ground, _lineLook, _hand, Depth); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); continue; }
             var sim = _simOf[h.Kind]; if (WarYard.DrawsBoxes(k)) { _shaper.Shape(c.Sim, Whole(-1, sim, h.X, h.Z, h.Yaw), k, _hand, Radius(c, sim)); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); }
             Model(c, sim, h.X, h.Z, h.Yaw, tint, 0, 0);
         }
@@ -251,14 +253,23 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         {
             ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans || (uint)b.Kind >= (uint)_buildings.Length) continue; var k = _buildings[b.Kind]; if (!k.Does.IsLine()) continue;
             var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var stretches = Dirtside.Sim.Battle.LineStretches.Count(b.Long, step, least);
-            if (stretches <= 0) { var lot = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, a, a + dir * b.Long, GhostHand.Base, _ground, _lineLook, lot); _queued.Add((lot, b.Number, 0, 0, b.Waiting)); continue; }
+            if (stretches <= 0) { Uncut(k, b, a, dir, 0, b.Long); continue; }
             for (var s = 0; s < stretches && s < 64; s++)
             {
-                if ((b.Dug >> s & 1) != 0) continue; var (s0, s1) = Dirtside.Sim.Battle.LineStretches.Span(b.Long, step, least, s); var lot = Spare();
-                LineDraw.Ghost(k.Does, k.Height, k.HalfWide, a + dir * s0, a + dir * s1, GhostHand.Base, _ground, _lineLook, lot); _queued.Add((lot, b.Number, 0, 0, b.Waiting));
+                if ((b.Dug >> s & 1) != 0) continue; var (s0, s1) = Dirtside.Sim.Battle.LineStretches.Span(b.Long, step, least, s); Uncut(k, b, a, dir, s0, s1);
             }
         }
     }
+    /// <summary>v0.1.4 (note 8): the ghost of metres t0..t1 of line b, only where its earth is not cut yet: a trench is dug 2 m at a time behind the men, so the dark cut is
+    /// never painted over ground that is still whole nor over a trench already dug. Banks and other lines: the whole stretch. Runs of uncut ground each get their own ghost.</summary>
+    private void Uncut(in BuildingInfo k, in BuildingNow b, Vector2 a, Vector2 dir, float t0, float t1)
+    {
+        if (k.Does != Purpose.Trench || _earth is null) { Ghost(k, b, a + dir * t0, a + dir * t1); return; }
+        Span<(float From, float To)> runs = stackalloc (float, float)[LineDraw.MostRuns]; var n = LineDraw.Uncut(_earth, a, dir, t0, t1, runs);
+        for (var i = 0; i < n; i++) Ghost(k, b, a + dir * runs[i].From, a + dir * runs[i].To);
+    }
+    private void Ghost(in BuildingInfo k, in BuildingNow b, Vector2 p, Vector2 q) { var lot = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, p, q, GhostHand.Base, _ground, _lineLook, lot, Depth); _queued.Add((lot, b.Number, 0, 0, b.Waiting)); }
+
     /// <summary>v0.1.1 (bugwire): whether an ordered place gets a ghost. Ours only, and only while not begun or waiting for goods; not fallen; not a line; not the headquarters.
     /// Bug works never: nobody orders them, they grow (the place pass draws them from the frame up).</summary>
     public static bool Ghosted(in PlaceView v, in BuildingInfo k) =>

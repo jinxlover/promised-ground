@@ -214,8 +214,7 @@
       "*.reach": {"name": "{Many}: reach (m)", "means": "Supply depot and ship: how far off squads are served. Mine: how near the ore must be. Tower: its link.", "range": [0, 1500]},
       "*.rate": {"name": "{Many}: pieces a minute", "means": "With all its labourers.", "range": [0, 600]},
       "*.gap": {"name": "{Many}: metres to the next one", "means": "Of the same kind. Mines: so a field has room for only so many.", "range": [0, 500]},
-      "*.room": {"name": "{Many}: men inside", "means": "How many it takes in.", "range": [0, 60], "step": 1, "acts": "new"},
-      "*.goodsRoom": {"name": "{Many}: room for factory goods", "means": "Iron, copper, coal, food and ore, apart from its ammunition.", "range": [0, 5000], "step": 1}
+      "*.room": {"name": "{Many}: men inside", "means": "How many it takes in.", "range": [0, 60], "step": 1, "acts": "new"}
     } },
     { "tab": "Prices", "group": "{Many}", "at": "war.recipes", "numbers": {
       "*.iron": {"name": "For {many}: iron", "means": "What the works needs each time.", "range": [0, 200]},
@@ -386,7 +385,7 @@
       "scorchEvery": {"name": "Mines and works burn their ground every (s)", "means": "Of work. A little more dead ground each time.", "range": [5, 3600]}
     } },
     { "tab": "War", "group": "Building and mending", "at": "war.builders", "numbers": {
-      "reach": {"name": "Builders take jobs by themselves within (m)", "means": "Of the last place you sent them.", "range": [10, 2000]},
+      "reach": {"name": "Builders take jobs by themselves within (m)", "means": "Of where they were sent or last worked.", "range": [10, 2000]},
       "stretchLeast": {"name": "Shortest stretch of a line (m)", "means": "A shorter end joins the stretch before it.", "range": [1, 30], "more": true},
       "teamsPerStretch": {"name": "Teams on each stretch", "means": "", "range": [1, 8], "step": 1, "more": true},
       "helpersMost": {"name": "Extra teams on the longest stretch", "means": "", "range": [0, 8], "step": 1, "more": true},
@@ -437,6 +436,7 @@
       "ores.*.chance": {"name": "{Many}: chance of a field in each square of 2 km", "means": "Of this ore. The New Game page has one slider for all of them.", "range": [0, 1.5], "unit": "%", "acts": "new"},
       "ores.*.amount": {"name": "{Many} in a wild field", "means": "Near a start, before luck and distance.", "range": [1000, 500000], "acts": "new"},
       "ores.*.pool": {"name": "{Many} beside each headquarters", "means": "At the start.", "range": [0, 1000000], "acts": "new"},
+      "ores.*.near": {"name": "{Many} in a small field near the ship", "means": "For the starter kit's mine. 0: none.", "range": [0, 200000], "acts": "new"},
       "ores.*.first": {"name": "{Many} in the first hills", "means": "One more field, one or two kilometres from each start. 0: none.", "range": [0, 500000], "acts": "new"},
       "ores.*.clear": {"name": "No wild {one} nearer than (m)", "means": "To either start.", "range": [0, 20000], "acts": "new"},
       "ores.*.within": {"name": "More {one} within (m)", "means": "Planets without it are thrown away.", "range": [2500, 40000], "acts": "new"}
@@ -600,7 +600,8 @@
       "foxhole": {"name": "Length of a foxhole (m)", "means": "", "range": [1, 10]},
       "most": {"name": "Most dug-in trench pieces at once", "means": "", "range": [0, 3000], "step": 1},
       "joinNear": {"name": "A trench reaches a trench end within (m)", "means": "", "range": [0, 20]},
-      "step": {"name": "Men in a trench stand below its rim by (m)", "means": "0: on the floor.", "range": [0, 2]}
+      "depth": {"name": "Trench depth (m)", "means": "", "range": [1, 2.5], "acts": "new"},
+      "heap": {"name": "Earth heaped beside a trench (m)", "means": "", "range": [0, 1], "acts": "new"}
     } },
     { "tab": "War", "group": "Deconstruct", "at": "war.deconstruct", "numbers": {
       "perThing": {"name": "Seconds to take each thing down", "means": "", "range": [0.5, 120]},
@@ -1030,6 +1031,7 @@
       "arc":          { "name": "How far a man looks aside", "means": "Beyond this he leaves targets to his neighbours. 3.1 is all round.", "range": [0.1, 3.1], "more": true } } },
     { "tab": "How they behave", "group": "Soldiers under your command", "at": "weapons.commands", "numbers": {
       "formSnap": {"name": "Each man finds cover within (m)", "means": "Of his place in the formation.", "range": [0, 40]},
+      "formLeash": {"name": "Share of the gap a man moves for cover", "means": "Of the gap to the next man in a formation.", "range": [0, 2]},
       "ringLeast": {"name": "Smallest base line dragged (m)", "means": "", "range": [1, 100], "more": true},
       "ringMost": {"name": "Largest base line dragged (m)", "means": "", "range": [10, 2000], "more": true},
       "forceWindow": {"name": "Seconds a split is remembered for a forced order", "means": "Double right click.", "range": [0.1, 2], "more": true},
@@ -1309,7 +1311,7 @@
       "handFurnace.makes": {"name": "Hand furnace: iron out each time", "means": "", "range": [1, 50]},
       "handFurnace.seconds": {"name": "Hand furnace: seconds each time", "means": "", "range": [0.5, 120]},
       "coalKj": {"name": "Energy in a piece of coal (kJ)", "means": "", "range": [100, 100000]},
-      "idleLeave": {"name": "Seconds before an idle labourer goes to wait by a home or depot", "means": "", "range": [0, 3600]},
+      "idleLeave": {"name": "Seconds before an idle labourer goes to wait by a home or supply depot", "means": "", "range": [0, 3600]},
       "startIronOre": {"name": "Iron ore beside the ship at the start", "means": "", "range": [0, 2000]},
       "mateShare": {"name": "Each rifleman beside his engineer digs", "means": "Share of an engineer's rate.", "range": [0, 2], "unit": "%"} } },
     { "tab": "War", "group": "Ammo crates and carrying", "at": "war.supply", "numbers": {
@@ -1428,7 +1430,31 @@
       "setSeconds": {"name": "Seconds to set a load down", "means": "", "range": [0, 5]},
       "feedSeconds": {"name": "Seconds to feed a works", "means": "", "range": [0, 7]},
       "pileJoin": {"name": "Loads set down join a pile within (m)", "means": "", "range": [0, 30]},
-      "pilesMost": {"name": "Most piles", "means": "", "step": 1, "more": true, "range": [0, 300]} } },
+      "pilesMost": {"name": "Most piles", "means": "", "step": 1, "more": true, "range": [0, 300]},
+      "stuckAfter": {"name": "Seconds without headway before a labourer gives a job up", "means": "", "range": [1, 300]},
+      "stuckGain": {"name": "Headway that counts (m)", "means": "", "range": [0, 10]},
+      "pickupFails": {"name": "Empty pickups before a walk is shunned", "means": "", "step": 1, "range": [1, 10]},
+      "shunFor": {"name": "Seconds a walk given up is shunned", "means": "", "range": [0, 600]},
+      "edgeGap": {"name": "Carriers stand off a wall (m)", "means": "", "range": [0, 6]},
+      "edgeSpread": {"name": "Carriers stand apart along a wall (m)", "means": "", "range": [0, 5]} } },
+    {"tab": "War", "group": "Shared storage: the ship", "at": "war.storage.ship", "track": "storage", "numbers": {
+      "iron": {"name": "Ship's room for iron", "means": "", "step": 1, "range": [0, 5000]},
+      "copper": {"name": "Ship's room for copper", "means": "", "step": 1, "range": [0, 5000]},
+      "coal": {"name": "Ship's room for coal", "means": "", "step": 1, "range": [0, 5000]},
+      "food": {"name": "Ship's room for food", "means": "", "step": 1, "range": [0, 5000]},
+      "ironOre": {"name": "Ship's room for iron ore", "means": "", "step": 1, "range": [0, 5000]},
+      "steel": {"name": "Ship's room for steel", "means": "", "step": 1, "range": [0, 5000]},
+      "howitzer": {"name": "Ship's room for howitzers", "means": "", "step": 1, "range": [0, 50]},
+      "mortar": {"name": "Ship's room for mortars", "means": "", "step": 1, "range": [0, 50]} } },
+    {"tab": "War", "group": "Shared storage: each supply depot", "at": "war.storage.depot", "track": "storage", "numbers": {
+      "iron": {"name": "Supply depot's room for iron", "means": "", "step": 1, "range": [0, 5000]},
+      "copper": {"name": "Supply depot's room for copper", "means": "", "step": 1, "range": [0, 5000]},
+      "coal": {"name": "Supply depot's room for coal", "means": "", "step": 1, "range": [0, 5000]},
+      "food": {"name": "Supply depot's room for food", "means": "", "step": 1, "range": [0, 5000]},
+      "ironOre": {"name": "Supply depot's room for iron ore", "means": "", "step": 1, "range": [0, 5000]},
+      "steel": {"name": "Supply depot's room for steel", "means": "", "step": 1, "range": [0, 5000]},
+      "howitzer": {"name": "Supply depot's room for howitzers", "means": "", "step": 1, "range": [0, 50]},
+      "mortar": {"name": "Supply depot's room for mortars", "means": "", "step": 1, "range": [0, 50]} } },
     {"tab": "War", "group": "Works stop at", "at": "works.works.enough", "track": "economy", "numbers": {
       "cartridges": {"name": "Works stop making laser cartridges at", "means": "What our side holds.", "step": 1, "range": [0, 2000]},
       "shells": {"name": "Works stop making shells at", "means": "What our side holds.", "step": 1, "range": [0, 2000]},
@@ -1486,7 +1512,7 @@
       "underAttack": {"name": "Vehicle under attack for (s) after a hit", "means": "Backing up then, the crew throw smoke.", "range": [0, 60]},
       "fieldMend": {"name": "Crew mending speed (times)", "means": "", "range": [0, 10]},
       "depotMend": {"name": "Repair depot mending parts (times)", "means": "", "range": [0, 20]},
-      "depotIron": {"name": "Iron for each part a depot mends", "means": "", "range": [0, 50], "step": 1},
+      "depotIron": {"name": "Iron for each part a repair depot mends", "means": "", "range": [0, 50], "step": 1},
       "calm": {"name": "Crew mend only with no bug nearer than (m)", "means": "", "range": [0, 300]},
       "pickBug": {"name": "Attack order on a bug: the battle tank's target within (m)", "means": "", "range": [0, 30]} } },
     {"tab": "War", "group": "Vehicle parts by kind", "at": "armour.armour.does", "track": "armour", "numbers": {
@@ -1562,7 +1588,7 @@
       "truck.rutWidth": {"name": "Transport: rut width (m)", "means": "", "range": [0, 10], "more": true},
       "truck.rutPress": {"name": "Transport: wear on firm ground", "means": "", "range": [0, 10], "more": true},
       "truck.wayPoints": {"name": "Transport: points of its way kept", "means": "", "range": [0, 121], "step": 1, "more": true},
-      "truck.waitMost": {"name": "Transport: seconds it waits for a man in the way", "means": "", "range": [0, 21], "more": true},
+      "truck.waitMost": {"name": "Transport: seconds it stops for a man in the way", "means": "", "range": [0, 21], "more": true},
       "truck.creep": {"name": "Transport: creeps on past men at (m/s)", "means": "", "range": [0, 10], "more": true},
       "truck.tries": {"name": "Transport: tries before it gives up", "means": "", "range": [0, 16], "step": 1, "more": true},
       "truck.reverseNear": {"name": "Transport: a move behind it nearer than this backs up (m)", "means": "", "range": [0, 201], "more": true},
@@ -1601,7 +1627,7 @@
       "plough.rutWidth": {"name": "Construction Vehicle: rut width (m)", "means": "", "range": [0, 10], "more": true},
       "plough.rutPress": {"name": "Construction Vehicle: wear on firm ground", "means": "", "range": [0, 10], "more": true},
       "plough.wayPoints": {"name": "Construction Vehicle: points of its way kept", "means": "", "range": [0, 121], "step": 1, "more": true},
-      "plough.waitMost": {"name": "Construction Vehicle: seconds it waits for a man in the way", "means": "", "range": [0, 21], "more": true},
+      "plough.waitMost": {"name": "Construction Vehicle: seconds it stops for a man in the way", "means": "", "range": [0, 21], "more": true},
       "plough.creep": {"name": "Construction Vehicle: creeps on past men at (m/s)", "means": "", "range": [0, 10], "more": true},
       "plough.tries": {"name": "Construction Vehicle: tries before it gives up", "means": "", "range": [0, 16], "step": 1, "more": true},
       "plough.reverseNear": {"name": "Construction Vehicle: a move behind it nearer than this backs up (m)", "means": "", "range": [0, 201], "more": true},
@@ -1640,7 +1666,7 @@
       "howitzer_tank.rutWidth": {"name": "Howitzer tank: rut width (m)", "means": "", "range": [0, 10], "more": true},
       "howitzer_tank.rutPress": {"name": "Howitzer tank: wear on firm ground", "means": "", "range": [0, 10], "more": true},
       "howitzer_tank.wayPoints": {"name": "Howitzer tank: points of its way kept", "means": "", "range": [0, 121], "step": 1, "more": true},
-      "howitzer_tank.waitMost": {"name": "Howitzer tank: seconds it waits for a man in the way", "means": "", "range": [0, 21], "more": true},
+      "howitzer_tank.waitMost": {"name": "Howitzer tank: seconds it stops for a man in the way", "means": "", "range": [0, 21], "more": true},
       "howitzer_tank.creep": {"name": "Howitzer tank: creeps on past men at (m/s)", "means": "", "range": [0, 10], "more": true},
       "howitzer_tank.tries": {"name": "Howitzer tank: tries before it gives up", "means": "", "range": [0, 16], "step": 1, "more": true},
       "howitzer_tank.reverseNear": {"name": "Howitzer tank: a move behind it nearer than this backs up (m)", "means": "", "range": [0, 201], "more": true},
@@ -1679,7 +1705,7 @@
       "battle_tank.rutWidth": {"name": "Battle tank: rut width (m)", "means": "", "range": [0, 10], "more": true},
       "battle_tank.rutPress": {"name": "Battle tank: wear on firm ground", "means": "", "range": [0, 10], "more": true},
       "battle_tank.wayPoints": {"name": "Battle tank: points of its way kept", "means": "", "range": [0, 121], "step": 1, "more": true},
-      "battle_tank.waitMost": {"name": "Battle tank: seconds it waits for a man in the way", "means": "", "range": [0, 21], "more": true},
+      "battle_tank.waitMost": {"name": "Battle tank: seconds it stops for a man in the way", "means": "", "range": [0, 21], "more": true},
       "battle_tank.creep": {"name": "Battle tank: creeps on past men at (m/s)", "means": "", "range": [0, 10], "more": true},
       "battle_tank.tries": {"name": "Battle tank: tries before it gives up", "means": "", "range": [0, 16], "step": 1, "more": true},
       "battle_tank.reverseNear": {"name": "Battle tank: a move behind it nearer than this backs up (m)", "means": "", "range": [0, 201], "more": true},
@@ -2037,7 +2063,7 @@
     "weapons.*.calibre", "bodies.kinds.*.radius", "bodies.kinds.*.height", "bodies.kinds.*.mass", "bodies.kinds.*.sight",
     "bodies.kinds.soldier_*.front", "bodies.kinds.soldier_*.bySide", "bodies.kinds.soldier_*.rear", "bodies.kinds.soldier_*.top",
     "bodies.kinds.truck.*", "bodies.kinds.worker.*", "war.buildings.*.halfWide", "war.buildings.*.halfDeep", "war.buildings.*.height", "war.builders.busy",
-    "planet.planet.sizes.*.*", "planet.planet.ores.*.poolFrom", "planet.planet.ores.*.poolTo", "planet.planet.fields.*", "planet.planet.fair.*", "planet.planet.land.*", "planet.look.day.keys.*.*"],
+    "planet.planet.sizes.*.*", "planet.planet.ores.*.poolFrom", "planet.planet.ores.*.poolTo", "planet.planet.ores.*.nearFrom", "planet.planet.ores.*.nearTo", "planet.planet.fields.*", "planet.planet.fair.*", "planet.planet.land.*", "planet.look.day.keys.*.*"],
   "unused": [
     "tactics.bugs.probeShare", "tactics.bugs.probeFrom", "tactics.household.scouts", "tactics.bugs.scoutPatience", "tactics.bugs.scoutNear", "tactics.bugs.reportReach",
     "weapons.launcher.good", "weapons.launcher.shots", "weapons.launcher.burst", "weapons.launcher.pause", "weapons.launcher.magazine",
