@@ -83,6 +83,23 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         return _goodsShown[kind] = Find(kind) is { Model: { } m } && _fileOf.GetValueOrDefault(kind) == kind && m.Parts.Any(p => p.Type is PartMotion.Stack or PartMotion.Heap);
     }
     private readonly Dictionary<string, bool> _goodsShown = [];
+    /// <summary>v0.1.3 (look, playtest #24): a building of ours whose model does not show what it holds has it lying beside it, on its right, as that good's own pile model
+    /// (pile_&lt;good&gt;.place, filling as the building fills; the plain pile for a good with none). It was a row of plain boxes (a black slab of coal beside the mine).</summary>
+    private void GoodsBeside(LiveContext c, in PlaceView v, Vector3 at, float full, float seed, IReadOnlyList<string> items)
+    {
+        if (v.Side != Side.Humans || v.Built < 1 || v.Health <= 0.001f || !v.Holds.Any || c.Sim is not IWar { AtWar: true } || v.Kind >= _infoOf.Length || _infoOf[v.Kind] is not { } k) return;
+        if (k.Does is Purpose.Pile or Purpose.Crate || ShowsGoods(k.Name) || PileOf(v.Holds.Item) is not { Model: not null } pile) return;
+        var off = MathF.Max(1, k.HalfWide) + 2.2f; var (s, co) = MathF.SinCos(v.Yaw); double x = v.X + off * co, z = v.Z - off * s;
+        Add(pile, new PlaceInstance { Place = new Vector4((float)(x - c.OriginX), c.Sim.Ground(x, z), (float)(z - c.OriginZ), v.Yaw), State = new Vector4(1, 1, 0, Math.Clamp(full, 0.08f, 1)), Move = new Vector4(0, 0, seed + 0.37f, 0),
+            Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4(0, 0, 1, 0) });
+    }
+    private KindDraw?[]? _pileOf;
+    /// <summary>The pile model of a good (by its number), found once: pile_&lt;good&gt;, else the plain pile, else null.</summary>
+    private KindDraw? PileOf(int good)
+    {
+        _pileOf ??= new KindDraw?[64]; if ((uint)good >= (uint)_pileOf.Length) return null; if (_pileOf[good] is { } known) return known;
+        var name = (Good)good switch { Good.IronOre => "iron_ore", var g => g.ToString().ToLowerInvariant() }; return _pileOf[good] = Find("pile_" + name) ?? Find("pile");
+    }
     /// <summary>Build 5 (buildings-wire W4), for WarYard: the top of the kind's own roof (its roof piece's, else its model's), or null when it has no model of its own.</summary>
     public float? TopOf(string kind)
     {
@@ -162,7 +179,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
             if (StandingCrate(c, ref h, v)) continue; // v0.1.2 (crates W2): an ammo crate, bay by bay (Crowd/CrateDraw.cs) // v0.1.1 (bugwire W1, W4): a bug work grows, mists and glows; no scaffold, rubble, lamps or smoke
             var busy = float.Lerp(h.OldBusy, h.Busy, c.Blend); var phase = float.Lerp(h.OldPhase, h.Phase, c.Blend); var works = v.Built >= 1 && v.Health > 0.25f ? 1f : 0f; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
             if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
-            _kindItem = new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Blend)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0), Cut = cut }; Add(k, _kindItem); RoomPiecesDraw(cutAt, v, at, h.Seed, ref piecesHash);
+            _kindItem = new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Blend)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0), Cut = cut }; Add(k, _kindItem); RoomPiecesDraw(cutAt, v, at, h.Seed, ref piecesHash); GoodsBeside(c, v, at, float.Lerp(h.OldFull, h.Full, c.Blend), h.Seed, items);
             h.DrawnPhase = phase; var (s, co) = MathF.SinCos(v.Yaw); Vector3 World(Vector3 p) { p *= size; return at + new Vector3(p.X * co + p.Z * s, p.Y, -p.X * s + p.Z * co); }
             if (works > 0) for (var j = 0; j < m.Smokes.Count; j++) { var q = m.Smokes[j]; if (busy > 0.02f) Ask(World(q.At), q.Radius, q.Strength * busy, h.Seed + j * 0.31f, 0.9f, v.Id); }
             if (v.Built >= 1 && v.Health is > 0.02f and < 0.5f && m.Max.Y > 3 && v.Side != Side.Bugs) Ask(World((m.Min + m.Max) * 0.5f + Vector3.UnitY * m.Max.Y * 0.05f), 0.9f, 0.9f - v.Health, h.Seed + 0.77f, 1f, v.Id);

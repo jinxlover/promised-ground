@@ -16,11 +16,14 @@ public struct Box { public Vector4 At, Half, Colour; }
 /// <summary>Boxes that belong together (a building): drawn or left out as one. Big: from far only so many of them, the first.</summary>
 public sealed class BoxLot { public double X, Z; public float Y, Radius, Height; public readonly List<Box> Boxes = []; public int Big; public bool Drawn; public float Pixels; }
 
+/// <summary>v0.1.3 (look, playtest #24): how a pass draws each box: a plain box, or a broken lump of rock as wide, high and deep (ore_lump_common.glsl; the ore fields).</summary>
+public enum BoxShape { Box, Lump }
+
 /// <summary>Thousands of plain boxes in one draw a view. They stand still: kept shadows are drawn again only when <see cref="Changed"/> was called.</summary>
 public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, IDisposable
 {
     [StructLayout(LayoutKind.Sequential)] private struct Push { public Matrix4x4 ViewProj; }
-    private const VkShaderStageFlags Stages = VkShaderStageFlags.VertexBit; private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly VkPipelineLayout _layout, _depthLayout; private readonly VkPipeline _colour, _prepass, _shadow; private readonly MappedBuffer _boxes; private int _cursor, _room, _first, _count; private double _ox, _oz;
+    private const VkShaderStageFlags Stages = VkShaderStageFlags.VertexBit; private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly VkPipelineLayout _layout, _depthLayout; private readonly VkPipeline _colour, _prepass, _shadow; private readonly MappedBuffer _boxes; private int _cursor, _room, _first, _count; private double _ox, _oz; private readonly int _vertices;
     public List<BoxLot> Lots { get; } = [];
     /// <summary>Build 4 yards: boxes their owner places afresh each frame (picture coordinates, already culled), drawn after the lots: <see cref="LooseCount"/> of <see cref="Loose"/>.</summary>
     public Box[] Loose { get; set; } = [];
@@ -33,14 +36,15 @@ public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, IDisposable
     /// <summary>The map point that is (0, 0) in the picture.</summary>
     public void SetOrigin(double x, double z) { if (x != _ox || z != _oz) ShadowVersion++; (_ox, _oz) = (x, z); }
 
-    public BoxPass(GpuContext gpu, FrameLighting frame)
+    public BoxPass(GpuContext gpu, FrameLighting frame, BoxShape shape = BoxShape.Box)
     {
+        var lumps = shape == BoxShape.Lump; _vertices = lumps ? 240 : 36; string vert = lumps ? "ore_lump.vert" : "box.vert", frag = lumps ? "ore_lump.frag" : "box.frag", depth = lumps ? "ore_lump_depth.vert" : "box_depth.vert";
         _gpu = gpu; _frame = frame; _boxes = new MappedBuffer(gpu, VkBufferUsageFlags.VertexBufferBit); var push = new VkPushConstantRange { StageFlags = Stages, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() };
         _layout = gpu.Device.CreatePipelineLayout([frame.Layout], [push], null); _depthLayout = gpu.Device.CreatePipelineLayout([], [push], null);
         var input = new VertexInput(1, 3).AddBinding(0, ByteSize.Of<Box>(), VkVertexInputRate.Instance); for (var i = 0; i < 3; i++) input = input.AddAttribute(i, 0, VkFormat.R32G32B32A32SFloat, (ByteSize)(i * 16));
-        _colour = Pipelines.CreateGraphics(gpu, _layout, "box.vert", "box.frag", input, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.None, GraphicsOptions.TestOnly);
-        _prepass = Pipelines.CreateGraphics(gpu, _depthLayout, "box_depth.vert", "crowd_depth.frag", input, VkFormat.Undefined, SceneTargets.DepthFormat, VkCullModeFlags.None);
-        _shadow = Pipelines.CreateGraphics(gpu, _depthLayout, "box_depth.vert", "crowd_depth.frag", input, VkFormat.Undefined, VkFormat.D32SFloat, VkCullModeFlags.None, ShadowPass.CasterOptions);
+        _colour = Pipelines.CreateGraphics(gpu, _layout, vert, frag, input, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.None, GraphicsOptions.TestOnly);
+        _prepass = Pipelines.CreateGraphics(gpu, _depthLayout, depth, "crowd_depth.frag", input, VkFormat.Undefined, SceneTargets.DepthFormat, VkCullModeFlags.None);
+        _shadow = Pipelines.CreateGraphics(gpu, _depthLayout, depth, "crowd_depth.frag", input, VkFormat.Undefined, VkFormat.D32SFloat, VkCullModeFlags.None, ShadowPass.CasterOptions);
     }
 
     public void Prepare(in FrameInfo frame)
@@ -73,7 +77,7 @@ public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, IDisposable
 
     private void Run(CommandBuffer commands, VkPipelineLayout layout, Matrix4x4 viewProj, int first, int count)
     {
-        commands.PushConstants(layout, Stages, ByteSize.Zero, new Push { ViewProj = viewProj }); commands.BindVertexBuffers(0, [_boxes.Buffer], [new ByteSize64(0)]); commands.Draw(36, count, 0, first);
+        commands.PushConstants(layout, Stages, ByteSize.Zero, new Push { ViewProj = viewProj }); commands.BindVertexBuffers(0, [_boxes.Buffer], [new ByteSize64(0)]); commands.Draw(_vertices, count, 0, first);
     }
 
     public void Dispose()
