@@ -85,14 +85,19 @@ public sealed partial class BattleSim
         return false;
     }
 
+    /// <summary>v0.1.3 (orders, playtest #15): why the last Get crate was refused, in a few words ("Depot empty"), or "" when a team went. Read by the hands in the same frame.</summary>
+    [Save.Made("the answer to the last Get crate, read by the hands in the same frame")] private string _fetchWhy = "";
+    public string FetchWhy => _fetchWhy;
+
     /// <summary>Get crate: Group the squad, What the supply depot's or crate's Number, X the kinds a new crate takes.</summary>
     private void FetchOrder(in Told o)
     {
-        if (_w is null || (uint)o.Group >= (uint)Infantry || CrateKind < 0) return; var q = _squads[o.Group]; if (q.Trade != Trade.Soldiers || q.Band >= 0 && q.Band != q.I || LiftOfSquad(q.I) >= 0) return;
-        if (Find(o.What) is not { } s || s.Side != Side.Humans || !s.Stands || s.Doomed) return; var p = KindOf(s).Does; var takes = (byte)((int)o.X & 7);
-        if (p == Purpose.Crate) { if (Lifted(s) || Claimed(s)) return; } // two squads sent for one crate: one gets it
-        else if (p != Purpose.Depot || !AmmoThere(s, takes)) return; // B2 board q8 (the owner): supply depots only
-        var slot = -1; for (var k = 0; k < _lifts.Length; k++) if (_lifts[k].Stage == LiftNone) { slot = k; break; } if (slot < 0) return;
+        _fetchWhy = "Can't fetch"; if (_w is null || (uint)o.Group >= (uint)Infantry || CrateKind < 0) return; var q = _squads[o.Group]; if (q.Trade != Trade.Soldiers) return; if (q.Band >= 0 && q.Band != q.I || LiftOfSquad(q.I) >= 0) { _fetchWhy = "Already carrying"; return; }
+        _fetchWhy = "Click a supply depot"; if (Find(o.What) is not { } s || s.Side != Side.Humans || !s.Stands || s.Doomed) return; var p = KindOf(s).Does; var takes = (byte)((int)o.X & 7);
+        if (p == Purpose.Crate) { if (Lifted(s) || Claimed(s)) { _fetchWhy = "Already taken"; return; } } // two squads sent for one crate: one gets it
+        else if (p != Purpose.Depot) return; // B2 board q8 (the owner): supply depots only
+        else if (!AmmoThere(s, takes)) { _fetchWhy = AmmoThere(s, 7) ? "None of those there" : "Depot empty"; return; }
+        _fetchWhy = "Too many crates on the move"; var slot = -1; for (var k = 0; k < _lifts.Length; k++) if (_lifts[k].Stage == LiftNone) { slot = k; break; } if (slot < 0) return; _fetchWhy = "Too few men";
         ref var l = ref _lifts[slot]; l = new CrateLift { Squad = q.I, Man0 = -1, Man1 = -1, Man2 = -1, Man3 = -1, Crate = -1, CrateSlot = -1, Into = -1, Takes = takes };
         var team = CrateTeam; for (var p2 = 0; p2 < team; p2++) { var m = PickCarrier(q, l); if (m < 0) { l = default; return; } SetMan(ref l, p2, _b[m].Id); } // too few men: refused
         l.Store = s.Number; l.StoreSlot = s.Slot; l.Stage = LiftToStore; l.AskedAt = _tick - 1000;
@@ -104,7 +109,7 @@ public sealed partial class BattleSim
             if (SpotFor(l.X, l.Z, l.Yaw, out var sx, out var sz, slot)) { l.X = sx; l.Z = sz; }
             foreach (var g in AmmoGoods) { var n = (takes & Bit(g)) == 0 ? 0 : Math.Max(0, Math.Min(CrateRoom(g), s.Has[(int)g] - s.Going[(int)g])); if (g == Good.Rockets && !RocketsOpen()) n = 0; SetWant(ref l, g, n); s.Going[(int)g] += n; }
         }
-        GiveLift(slot);
+        GiveLift(slot); _fetchWhy = "";
     }
 
     /// <summary>A supply depot has something of the kinds switched on to fill a crate with.</summary>

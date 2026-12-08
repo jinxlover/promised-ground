@@ -115,6 +115,8 @@ public interface IMarks
     bool Under(Vector2 at, List<int> groups, out int building);
     /// <summary>All our groups whose signs lie in a box on the window.</summary>
     void Within(Vector2 a, Vector2 b, List<int> groups);
+    /// <summary>v0.1.3 (orders, #3): the transports (body Ids, no group's) the sign under a place on the window stands for are added to the list; how many.</summary>
+    int TrucksUnder(Vector2 at, List<int> bodies) => 0;
 }
 
 /// <summary>What a new battle is made from. Data: a folder of changed battle files, or null for the game's own.</summary>
