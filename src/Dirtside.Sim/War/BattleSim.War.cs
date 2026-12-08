@@ -276,15 +276,26 @@ public sealed partial class BattleSim
         var more = _d.StarterKit.More; for (var n = 0; n < 40 && BuildingKind(more) >= 0 && PopUsed() + Math.Max(0, _d.StarterKit.Room) > PopCap() && PopCap() < _d.Population.Most; n++) if (KitOne(more, null, ref dice, within) is null) break;
     }
 
+    /// <summary>v0.1.4 (note 5, the owner: "The starter copper mine was outside my area of influence, its too far away from the rest of the base"): a kit building stands only where the
+    /// player could build it, with its whole footprint inside the influence of what stands already (the ship's, for the mines, which go first); a mine on the side of its field nearest
+    /// the ship (the spots tried nearest first). One that can't fit inside is left out, never put outside. Its spots on the stack: nothing is made.</summary>
     private Structure? KitOne(string name, string? ore, ref Dice dice, float within, Structure? near = null)
     {
-        var w = _w!; var kind = BuildingKind(name); if (kind < 0) return null; float sx = w.Planet.ShipX, sz = w.Planet.ShipZ; Patch? field = null;
-        if (ore is not null) { if (!Enum.TryParse<Good>(ore, true, out var good)) return null; var bd = float.MaxValue; foreach (var o in w.Planet.Patches) { if (o.Good != good || o.Left <= 0) continue; var d = Vector2.Distance(new(o.X, o.Z), new(sx, sz)); if (d < bd && d <= within + o.Radius) { bd = d; field = o; } } if (field is null) return null; }
-        for (var t = 0; t < 160; t++)
+        var w = _w!; var kind = BuildingKind(name); if (kind < 0) return null; float sx = w.Planet.ShipX, sz = w.Planet.ShipZ; Patch? field = null; var kd = _d.Buildings[kind]; var whole = MathF.Sqrt(kd.HalfWide * kd.HalfWide + kd.HalfDeep * kd.HalfDeep); // the footprint's corners
+        if (ore is not null) { if (!Enum.TryParse<Good>(ore, true, out var good)) return null; var bd = float.MaxValue; foreach (var o in w.Planet.Patches) { if (o.Good != good || o.Left <= 0) continue; var d = Vector2.Distance(new(o.X, o.Z), new(sx, sz)) - o.Radius; if (d < bd && d <= within) { bd = d; field = o; } } if (field is null) return null; }
+        const int tries = 160; var n = 0; Span<float> xs = stackalloc float[tries], zs = stackalloc float[tries], key = stackalloc float[tries]; Span<int> at = stackalloc int[tries];
+        for (var t = 0; t < tries; t++)
         {
-            float x, z; if (field is not null) { var a = dice.Range(0, MathF.Tau); var r = dice.Range(0, MathF.Max(1, field.Radius * 0.7f)); x = field.X + r * MathF.Sin(a); z = field.Z + r * MathF.Cos(a); }
+            float x, z; if (field is not null) { var a = dice.Range(0, MathF.Tau); var r = MathF.Sqrt(dice.Unit()) * field.Radius * 0.85f; x = field.X + r * MathF.Sin(a); z = field.Z + r * MathF.Cos(a); } // its middle on the ore (CanBuild)
             else if (near is not null && t < 80) { var a = dice.Range(0, MathF.Tau); var r = dice.Range(22, 50); x = near.X + r * MathF.Sin(a); z = near.Z + r * MathF.Cos(a); } // beside the works first; else anywhere in the ring, as before
             else { var a = dice.Range(0, MathF.Tau); var r = dice.Range(35, within); x = sx + r * MathF.Sin(a); z = sz + r * MathF.Cos(a); }
+            xs[n] = x; zs[n] = z; key[n] = field is null ? t : (sx - x) * (sx - x) + (sz - z) * (sz - z); n++;
+        }
+        for (var i = 0; i < n; i++) at[i] = i; key[..n].Sort(at[..n]); // on a field: the spots nearest the ship first; elsewhere in the order drawn
+        for (var j = 0; j < n; j++)
+        {
+            var i = at[j]; float x = xs[i], z = zs[i];
+            if (NeedsInfluence(kd) && EdgeDepth(x, z) < whole) continue; // the whole building inside the influence
             var l = MathF.Max(1, MathF.Sqrt((sx - x) * (sx - x) + (sz - z) * (sz - z))); var o2 = new Dirtside.Sim.Order(OrderKind.Build, -1, x, z, x + (sx - x) / l * 10, z + (sz - z) / l * 10, What: kind); // its front towards the ship
             if (!CanBuild(o2).Can || PeopleUnder(kind, x, z)) continue; var s = Place(kind, x, z, Faces(o2), 1); if (s is null) return null; var k = _d.StarterKit; var does = KindOf(s).Does; var most = KindOf(s).Holds;
             if (does == Purpose.Works) { s.Has[(int)Good.Iron] = Math.Clamp(k.WorksIron, 0, most); s.Has[(int)Good.Coal] = Math.Clamp(k.WorksCoal, 0, most); } else if (does == Purpose.HandFurnace) s.Has[(int)Good.Coal] = Math.Clamp(k.FurnaceCoal, 0, most); // v0.1.1b (note 27): the kit lands stocked, so ammunition comes in the first minutes
