@@ -25,8 +25,8 @@ public sealed record RayBudget
     public int LightShadows { get; init; } = 2;
     public float BoltShadowRange { get; init; } = 25f;
     /// <summary>A ray starts this far off its surface, plus so much per metre from the camera.</summary>
-    public float Bias { get; init; } = 0.05f;
-    public float BiasPerMetre { get; init; } = 0.002f;
+    public float Bias { get; init; } = 0.03f;
+    public float BiasPerMetre { get; init; } = 0.0015f;
     /// <summary>How much of the ambient light is the traced bounce (the rest the old two-colour sky).</summary>
     public float BounceShare { get; init; } = 1f;
     /// <summary>Fog slices between sun rays (1 = every slice).</summary>
@@ -35,6 +35,10 @@ public sealed record RayBudget
     public int HeroTriangles { get; init; } = 60_000;
     /// <summary>Metres from the camera within which crowd bodies off screen still cast.</summary>
     public float CrowdRange { get; init; } = 120f;
+    /// <summary>Metres from the camera within which still things (buildings, trees, rocks, boxes) are in the scene: as far as the traced ground reaches.</summary>
+    public float StillRange { get; init; } = 1500f;
+    /// <summary>Points of ground the processor may measure in a frame for the traced ground (six of the finest squares).</summary>
+    public int GroundPoints { get; init; } = 6600;
 }
 
 /// <summary>RT: the block the shaders read (set 0 binding 9): 4 x vec4, 64 bytes. rt.glsl declares the same.</summary>
@@ -47,15 +51,15 @@ public struct RtUniforms
     public Vector4 Counts;
     /// <summary>x ray start bias m, y more per metre from the camera, z share of the traced bounce in ambient, w fog slices per sun ray.</summary>
     public Vector4 Biases;
-    /// <summary>x frame number, y instances in the scene this frame, z and w free.</summary>
+    /// <summary>x frame number, y instances in the scene this frame, zw where the camera looks on the ground (picture x, z): the traced ground is finest round it.</summary>
     public Vector4 Frame;
 
-    public static RtUniforms From(RayBudget b, int frame, int instances) => new()
+    public static RtUniforms From(RayBudget b, int frame, int instances, Vector2 focus = default) => new()
     {
         Distances = new Vector4(b.SunDistance, b.AoDistance, b.GiDistance, b.SunStillBeyond),
         Counts = new Vector4(b.AoRays, b.GiEvery, b.LightShadows, b.BoltShadowRange),
         Biases = new Vector4(b.Bias, b.BiasPerMetre, b.BounceShare, b.FogEvery),
-        Frame = new Vector4(frame, instances, 0, 0),
+        Frame = new Vector4(frame, instances, focus.X, focus.Y),
     };
 }
 
@@ -83,6 +87,18 @@ public unsafe struct RtInstance
         return i;
     }
 
+    /// <summary>The same for a mesh that is only sized along its own axes, turned about the upright one and put down: what places and boxes are
+    /// (place_common.glsl yawMatrix, box_common.glsl turned). No matrix is multiplied.</summary>
+    public static RtInstance MakeYaw(ulong blasAddress, Vector3 at, float yaw, Vector3 size, uint mask, int custom)
+    {
+        var (s, c) = MathF.SinCos(yaw);
+        var i = new RtInstance { CustomAndMask = (uint)custom & 0xFFFFFF | (mask & 0xFF) << 24, OffsetAndFlags = FacingCullDisable << 24, Blas = blasAddress };
+        i.Transform[0] = c * size.X; i.Transform[1] = 0; i.Transform[2] = s * size.Z; i.Transform[3] = at.X;
+        i.Transform[4] = 0; i.Transform[5] = size.Y; i.Transform[6] = 0; i.Transform[7] = at.Y;
+        i.Transform[8] = -s * size.X; i.Transform[9] = 0; i.Transform[10] = c * size.Z; i.Transform[11] = at.Z;
+        return i;
+    }
+
     /// <summary>Where this instance puts a point of its mesh (for the checks).</summary>
     public readonly Vector3 Place(Vector3 p) => new(
         Transform[0] * p.X + Transform[1] * p.Y + Transform[2] * p.Z + Transform[3],
@@ -91,6 +107,13 @@ public unsafe struct RtInstance
 
     public readonly int Custom => (int)(CustomAndMask & 0xFFFFFF);
     public readonly uint Mask => CustomAndMask >> 24;
+}
+
+/// <summary>RT: a pass that puts what it draws into the scene rays trace against. <see cref="FrameRenderer"/> asks every shadow caster that is one,
+/// each frame, after the passes' Prepare (so a pass that casts no shadow, or is not on the casters' list, is not in the scene either).</summary>
+public interface IRayCaster
+{
+    void AddRays(RayScene scene, in FrameInfo frame);
 }
 
 /// <summary>
@@ -105,7 +128,7 @@ public sealed unsafe class RayScene : IDisposable
     // Instance mask bits (rt.glsl has the same).
     public const uint Static = 1, Rigid = 2, Proxy = 4, Hero = 8, CutAway = 16;
     public const int Capacity = 32768;
-    private const int MaxQueued = 256;
+    private const int MaxQueued = 2048; // every square of the traced ground may be fitted again in one frame (a cut)
 
     private readonly GpuContext _gpu;
     private readonly Tlas _tlas;
@@ -116,6 +139,11 @@ public sealed unsafe class RayScene : IDisposable
     private int _count, _buildCount, _refitCount, _frame, _dropped;
 
     public RayBudget Budget { get; set; } = new();
+    /// <summary>Where the camera looks on the ground (picture x, z); the traced ground sets it (RtGround) and the shaders read it as rt.frame.zw.</summary>
+    public Vector2 Focus { get; set; }
+    private RtShapes? _shapes;
+    /// <summary>The plain shapes every pass shares (a box, a lump of rock). Made when first asked for.</summary>
+    public RtShapes Shapes => _shapes ??= new RtShapes(_gpu);
     /// <summary>The camera this frame (picture place): what ranges are measured from.</summary>
     public Vector3 Origin { get; private set; }
     /// <summary>Instances in this frame's scene.</summary>
@@ -207,13 +235,16 @@ public sealed unsafe class RayScene : IDisposable
         for (var i = 0; i < _refitCount; i++) { _refits[i].RecordRefit(commands); _refits[i] = null!; }
         _buildCount = 0; _refitCount = 0;
         var count = Count;
-        _uniforms.As<RtUniforms>()[0] = RtUniforms.From(Budget, _frame++, count);
+        _uniforms.As<RtUniforms>()[0] = RtUniforms.From(Budget, _frame++, count, Focus);
         _uniforms.Flush(UniformBytes); _colours.Flush((ulong)count * 16);
         _tlas.Record(commands, count);
     }
 
+    /// <summary>Whether a thing of this radius at this picture place is near enough to be in the scene.</summary>
+    public bool InRange(Vector3 at, float radius) => Vector3.DistanceSquared(at, Origin) < (Budget.StillRange + radius) * (Budget.StillRange + radius);
+
     public void Dispose()
     {
-        _noBounce?.Dispose(); _uniforms?.Dispose(); _colours?.Dispose(); _tlas?.Dispose();
+        _shapes?.Dispose(); _noBounce?.Dispose(); _uniforms?.Dispose(); _colours?.Dispose(); _tlas?.Dispose();
     }
 }

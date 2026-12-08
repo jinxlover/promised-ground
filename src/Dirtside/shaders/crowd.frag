@@ -242,6 +242,7 @@ void main()
     s.occlusion = occlusion;
     s.translucency = 0.35 * wet * (1.0 - old);
     // Build 5 (fp W1): the held view (material bit 32) skips the screen's ambient occlusion, which was worked out for the world's lens, not the hands'.
+    rtSkip = (flags & 32) != 0; // RT: the held view traces nothing
     vec3 lit = (flags & 32) != 0 ? shadeWithAo(s, worldPosition, 1.0, lightingNoise(gl_FragCoord.xy)) : shade(s, worldPosition);
     // A thin bright edge of sunlight round the living.
     if (lookAge.y == 0u)

@@ -90,7 +90,7 @@ void main()
     shadowBlockers = 3;
     shadowTaps = 3;
     float noise = fract(dot(vec2(cell.xy), vec2(0.06711056, 0.00583715)) * 52.9829189);
-    float sun = sunShadow(p, frame.sunDirection.xyz, noise);
+    float sun = rtSunPlain(p, RT_STATIC) * volumeSunTransmittance(p) * cloudShade(p); // RT: one ray a cell, still things only (590,000 cells)
     float c = dot(dir, frame.sunDirection.xyz);
     vec3 light = frame.sunColour.rgb * sun * mix(hg(c, 0.55), hg(c, -0.2), 0.35) * 0.5;
     light += frame.skyColour.rgb * 0.75 + frame.groundColour.rgb * 0.35;

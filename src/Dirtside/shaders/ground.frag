@@ -228,6 +228,7 @@ void main()
         for (int i = 0; i < 5; i++) { float d = 0.35 * exp2(float(i) * 0.8); rim = max(rim, smoothstep(-0.08, 0.10, textureLod(changeShape, changeAt + vec3(way * d * changeScale / CHANGE_TEXELS, 0.0), 0.0).r - rise - climb * d)); }
         lit.occlusion *= 1.0 - 0.72 * rim * puddle;
     }
+    rtBias = rtGroundBias(worldPosition); // RT
     vec3 colour = shade(lit, worldPosition);
     if (puddle > 0.0)
     {

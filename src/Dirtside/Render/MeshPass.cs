@@ -17,7 +17,7 @@ namespace Dirtside.Render;
 /// <see cref="MaterialLibrary"/>. Each frame every instance picks LOD0 or LOD1 by its size on screen, and each
 /// pass draws only the instances inside its own frustum.
 /// </summary>
-public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
+public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, IDisposable
 {
     /// <summary>Material names the Blender scripts may use (tools/blender/common.py MATERIALS, checked by tests).</summary>
     public static readonly string[] MaterialLibrary = ["bark", "twig_card", "planks", "burlap", "metal", "snow", "earth", "paint", "cloth", "skin", "leather"];
@@ -132,6 +132,46 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
         public bool FadesNearCamera;
         /// <summary>v0.1.3 (perf, playtest 12): too small to show in any shadow cascade (spent cartridges): never drawn into them, so its changes keep the kept shadows.</summary>
         public bool NoShadow;
+        // RT: the far level's solid triangles as a mesh rays can hit (null: none, or not built yet), and one flat colour for a bounce.
+        public Blas? Rays; public BlasSource? RaySource; public Vector3 RayColour;
+    }
+
+    // RT: models whose ray mesh waits to be built (all in one go, the next time the scene is filled).
+    private readonly List<Entry> _rayDue = [];
+
+    /// <summary>RT: what rays hit of a model: its far level without the alpha-tested parts (twig cards cast nothing), and the mean of those parts' tints.
+    /// Null when nothing solid is left.</summary>
+    public static (float[] Positions, uint[] Indices, Vector3 Colour)? RayMesh(Model model)
+    {
+        var lod = model.Lods[^1]; var positions = new List<float>(); var indices = new List<uint>(); var colour = Vector3.Zero; var weight = 0f;
+        foreach (var part in lod.Parts)
+        {
+            var material = model.Materials[part.Material]; if (material.AlphaTested || part.Vertices.Length == 0 || part.Indices.Length < 3) continue;
+            var first = (uint)(positions.Count / 3); foreach (var v in part.Vertices) { positions.Add(v.Position.X); positions.Add(v.Position.Y); positions.Add(v.Position.Z); }
+            foreach (var i in part.Indices) indices.Add(first + i);
+            var tint = new Vector3(material.BaseColor.X, material.BaseColor.Y, material.BaseColor.Z); colour += tint * part.Indices.Length; weight += part.Indices.Length;
+        }
+        return indices.Count < 3 ? null : (positions.ToArray(), indices.ToArray(), colour / weight * 0.5f); // half: the textures under the tint are mid grey at best
+    }
+
+    /// <summary>RT: every instance near enough, as it stands this frame. Meshes that cast no shadow (spent cartridges) are not in the scene.</summary>
+    public void AddRays(Rt.RayScene scene, in FrameInfo frame)
+    {
+        if (_rayDue.Count > 0)
+        {
+            var sources = new BlasSource[_rayDue.Count]; for (var i = 0; i < sources.Length; i++) sources[i] = _rayDue[i].RaySource!.Value;
+            var made = Blas.BuildMany(_gpu, sources); for (var i = 0; i < made.Length; i++) { _rayDue[i].Rays = made[i]; _rayDue[i].RaySource = null; }
+            _rayDue.Clear();
+        }
+        foreach (var entry in _entries.Values)
+        {
+            if (entry.Rays is not { } mesh || entry.NoShadow) continue;
+            for (var i = 0; i < entry.Instances.Length; i++)
+            {
+                ref var m = ref entry.Instances[i].Model; var r = entry.Radius * entry.Scales[i];
+                if (r >= 0.3f && scene.InRange(Vector3.Transform(entry.Centre, m), r)) scene.Add(mesh, m, Rt.RayScene.Static, entry.RayColour);
+            }
+        }
     }
 
     private readonly GpuContext _gpu;
@@ -355,13 +395,16 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
         }
 
         var centre = (model.BoundsMin + model.BoundsMax) / 2f;
-        return new Entry
+        var entry = new Entry
         {
             Model = model,
             Lods = lods.ToArray(),
             Centre = centre,
             Radius = Vector3.Distance(centre, model.BoundsMax),
         };
+        // RT: its ray mesh is built with the others that are new, when the scene is next filled.
+        if (RayMesh(model) is { } rays) { entry.RaySource = new BlasSource(rays.Positions, rays.Indices); entry.RayColour = rays.Colour; _rayDue.Add(entry); }
+        return entry;
     }
 
     /// <summary>The material descriptor sets (one per <see cref="MaterialLibrary"/> entry: albedo, normal, ARM, snow maps,
@@ -684,6 +727,8 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     public void Dispose()
     {
         var device = _gpu.Device;
+        foreach (var entry in _entries.Values)
+            entry.Rays?.Dispose(); // RT
         foreach (var entry in _entries.Values)
         foreach (var lod in entry.Lods)
             lod.Dispose();

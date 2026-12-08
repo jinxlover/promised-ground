@@ -138,6 +138,7 @@ public sealed class FrameRenderer : IDisposable
     private readonly ShadowPass _shadow;
     private readonly SsaoPass _ssao;
     private readonly Rt.RayScene _rays; // RT
+    private bool _shadowEmptied; // RT
     /// <summary>RT: everything rays can hit this frame. Parts add to it in their Prepare.</summary>
     public Rt.RayScene Rays => _rays;
     private readonly PostPass _post;
@@ -214,13 +215,13 @@ public sealed class FrameRenderer : IDisposable
             Scene = new SceneTargets(gpu, width, height, outputWidth, outputHeight);
             Output = new OffscreenTarget(gpu, Scene.OutputWidth, Scene.OutputHeight);
             _frame = new FrameLighting(gpu);
-            _shadow = new ShadowPass(gpu, quality.ShadowResolution);
+            _shadow = new ShadowPass(gpu, 16); // RT: the sun's shadows are traced; the cascade map is kept tiny and empty so bindings 1 and 2 stay valid
             _ssao = new SsaoPass(gpu, _frame, Scene) { Samples = quality.SsaoSamples };
             _rays = new Rt.RayScene(gpu); // RT
             _frame.Bind(_shadow.Map, _ssao.Output, _rays, _rays.NoBounce, VkImageLayout.ShaderReadOnlyOptimal);
             if (earth is not null)
             {
-                Ground = new Dirtside.Ground.GroundPass(gpu, _frame, earth);
+                Ground = new Dirtside.Ground.GroundPass(gpu, _frame, earth) { Rays = _rays }; // RT: the land goes into the scene
                 Sun = SunLight.From(Look);
                 Air = OpenAir.From(Look);
             }
@@ -351,6 +352,9 @@ public sealed class FrameRenderer : IDisposable
             pass.Prepare(info);
         Particles?.Prepare(info);
         Held?.Prepare(info);
+        foreach (var caster in Casters) // RT: what casts a shadow is what rays can hit
+            if (caster is Rt.IRayCaster rays)
+                rays.AddRays(_rays, info);
         var settings = reset ? post with { TaaReset = true } : post;
         _gpu.SubmitAndWait(commands =>
         {
@@ -359,8 +363,8 @@ public sealed class FrameRenderer : IDisposable
             _timer.Mark(commands, "rt build");
             Terrain?.RecordMarks(commands);
             Ground?.Record(commands);
-            _shadow.Record(commands, cascades, Casters);
-            _timer.Mark(commands, "shadows");
+            // RT: the cascades are not drawn any more (shaders/rt.glsl rtSunShadow). The map is cleared once to "nothing in the way" for the shaders that still read it.
+            if (!_shadowEmptied) { _shadow.RecordEmpty(commands, cascades); _shadowEmptied = true; }
             foreach (var before in Before)
                 before(commands, info);
             if (Before.Count > 0)

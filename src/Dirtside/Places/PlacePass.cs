@@ -32,7 +32,7 @@ public struct PlaceInstance
 /// Draws thousands of places: instanced, three levels of detail, culled for each view, one draw a kind and level (all materials are in one
 /// texture array). Still geometry keeps its shadow cascades; moving parts (<see cref="Moving"/>) go through the velocity prepass.
 /// </summary>
-public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
+public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Render.Rt.IRayCaster, IDisposable
 {
     [StructLayout(LayoutKind.Sequential)] private struct Push { public Matrix4x4 ViewProj; public Vector4 Misc; } // cards promise room for 128 bytes, no more
     [StructLayout(LayoutKind.Sequential)] private struct GpuPart { public Vector4 Pivot, Axis, How; }
@@ -48,6 +48,8 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
         public int StillOf(Level level) => AllMoving ? 0 : level.Still;
         public PlaceInstance[] Items = new PlaceInstance[16]; public Vector3[] Points = new Vector3[16]; public byte[] Lod = new byte[16]; public int Count; public float Reach = 1;
         public int[] First = new int[3], Number = new int[3]; // the camera's own instance runs, shared by its passes
+        // RT: the middle level as a mesh rays can hit (its still part; all of it for a moving twin), and a flat colour for a bounce.
+        public Blas? Rays; public BlasSource? RaySource;
     }
 
     /// <summary>The moving parts' share of the pass: drawn over the kept shadows, with velocity.</summary>
@@ -91,6 +93,55 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
         _velocity = Pipelines.CreateGraphics(gpu, _depthLayout, "place_depth.vert", "place_velocity.frag", input, SceneTargets.VelocityFormat, SceneTargets.DepthFormat, VkCullModeFlags.None);
     }
 
+    // RT: kinds whose ray mesh waits to be built (all in one go, the next time the scene is filled).
+    private readonly List<Kind> _rayDue = [];
+    /// <summary>What a bounce off a building looks like until the kinds give their own tone (T5).</summary>
+    public static readonly Vector3 RayColour = new(0.30f, 0.28f, 0.25f);
+
+    /// <summary>RT: what rays hit of a kind: the first <paramref name="indexCount"/> indices of a level, with the foundations reaching down into the
+    /// ground as place_common.glsl founded() draws them (not for grown works). Null when that is nothing.</summary>
+    public static (float[] Positions, uint[] Indices)? RayMesh(PlaceLevel level, int indexCount, bool grown)
+    {
+        if (indexCount < 3) return null; var positions = new float[level.Vertices.Length * 3];
+        for (var i = 0; i < level.Vertices.Length; i++)
+        {
+            ref readonly var v = ref level.Vertices[i]; var y = v.Position.Y; if (y < 0.004f && v.Part == 0 && !grown) y -= 1.2f;
+            positions[i * 3] = v.Position.X; positions[i * 3 + 1] = y; positions[i * 3 + 2] = v.Position.Z;
+        }
+        return (positions, level.Indices.AsSpan(0, indexCount / 3 * 3).ToArray());
+    }
+
+    private void RayMeshFor(Kind k)
+    {
+        var level = k.Model.Levels[Math.Min(1, k.Model.Levels.Count - 1)];
+        if (RayMesh(level, k.AllMoving ? level.Indices.Length : level.StillIndices, k.Model.Grown) is { } m) { k.RaySource = new BlasSource(m.Positions, m.Indices); _rayDue.Add(k); }
+    }
+
+    /// <summary>RT: every place near enough that is at least a third built: sized, turned and put down as place_common.glsl placeWorld does. A building the
+    /// camera has cut away is in the scene for the sun's rays only (its rooms stay in its shade), not for the rays that gather light inside it.
+    /// Half-built and ruined places cast as whole ones; parts that move within a still place cast nothing.</summary>
+    public void AddRays(Dirtside.Render.Rt.RayScene scene, in FrameInfo frame)
+    {
+        if (_rayDue.Count > 0)
+        {
+            var sources = new BlasSource[_rayDue.Count]; for (var i = 0; i < sources.Length; i++) sources[i] = _rayDue[i].RaySource!.Value;
+            var made = Blas.BuildMany(_gpu, sources); for (var i = 0; i < made.Length; i++) { _rayDue[i].Rays = made[i]; _rayDue[i].RaySource = null; }
+            _rayDue.Clear();
+        }
+        var tone = new Vector4(RayColour, 0);
+        foreach (var k in _kinds)
+        {
+            if (k.Rays is not { } mesh || k.Count == 0) continue; var address = mesh.Address.Value; var still = k.AllMoving ? Dirtside.Render.Rt.RayScene.Rigid : Dirtside.Render.Rt.RayScene.Static;
+            for (var i = 0; i < k.Count; i++)
+            {
+                ref var t = ref k.Items[i]; if (t.State.X < 0.35f || t.Light.Z < 0.01f || !scene.InRange(k.Points[i], k.Radius * t.Light.Z)) continue;
+                var slot = scene.Reserve(1, out var custom); if (slot.IsEmpty) return;
+                slot[0] = Dirtside.Render.Rt.RtInstance.MakeYaw(address, new Vector3(t.Place.X, t.Place.Y, t.Place.Z), t.Place.W, new Vector3(t.Light.Z), t.Cut.Z > 0.5f ? Dirtside.Render.Rt.RayScene.CutAway : still, custom);
+                scene.Colours(custom, 1)[0] = tone with { W = t.Light.Y }; // its fires glow
+            }
+        }
+    }
+
     /// <summary>Uploads a kind; the answer is its number for <see cref="Set"/>.</summary>
     public int Add(PlaceModel model)
     {
@@ -98,6 +149,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
         // Rooms for what moves out of the box (gates, hammers).
         _kinds.Add(new Kind { Model = model, Levels = levels, FirstPart = _parts.Count, Centre = (model.Min + model.Max) / 2, Radius = Vector3.Distance(model.Min, model.Max) / 2 + 0.5f, Moves = model.Parts.Count > 0 });
         _parts.AddRange(model.Parts.Select(p => new GpuPart { Pivot = new Vector4(p.Pivot, (float)p.Type), Axis = new Vector4(p.Axis, 0), How = new Vector4(p.Rate, p.Amp, 0, 0) })); _partsChanged = true;
+        RayMeshFor(_kinds[^1]); // RT
         return _kinds.Count - 1;
     }
 
@@ -105,7 +157,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
     /// heads, crates in their carriers' hands), so they never make the kept shadows of everything else be drawn again.</summary>
     public int AddMovingTwin(int kind)
     {
-        var k = _kinds[kind]; _kinds.Add(new Kind { Model = k.Model, Levels = k.Levels, FirstPart = k.FirstPart, Centre = k.Centre, Radius = k.Radius, Moves = true, AllMoving = true }); return _kinds.Count - 1;
+        var k = _kinds[kind]; _kinds.Add(new Kind { Model = k.Model, Levels = k.Levels, FirstPart = k.FirstPart, Centre = k.Centre, Radius = k.Radius, Moves = true, AllMoving = true }); RayMeshFor(_kinds[^1]); /* RT */ return _kinds.Count - 1;
     }
 
     /// <summary>Replaces what is drawn of a kind. <paramref name="stillChanged"/>: a place came, went, or changed its still shape, so kept shadows are wrong.</summary>
@@ -193,6 +245,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
     public void Dispose()
     {
         foreach (var l in _kinds.SelectMany(k => k.Levels).Distinct()) { l.Vertices.Dispose(); l.Indices.Dispose(); } // a moving twin shares its kind's buffers
+        foreach (var k in _kinds) k.Rays?.Dispose(); // RT
         _kinds.Clear(); foreach (var p in new[] { _velocity, _prepass, _shadow, _colour }) if (!p.IsNull()) _gpu.Device.DestroyPipeline(p, null);
         _gpu.Device.DestroyPipelineLayout(_depthLayout, null); _gpu.Device.DestroyPipelineLayout(_colourLayout, null); _set.Dispose(); _instances.Dispose(); _partBuffer.Dispose(); Textures.Dispose();
     }

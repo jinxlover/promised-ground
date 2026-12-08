@@ -64,7 +64,7 @@ float landing(int at, vec3 from, vec3 v, out vec3 rest)
 
 void light(vec3 p, out vec3 sun, out vec3 amb)
 {
-    sun = frame.sunColour.rgb * cascadeSunShadow(p, vec3(0.0, 1.0, 0.0), 0.5) * volumeSunTransmittance(p);
+    sun = frame.sunColour.rgb * rtSunPlain(p, RT_STATIC | RT_RIGID) * volumeSunTransmittance(p); // RT
     amb = mix(frame.groundColour.rgb, frame.skyColour.rgb, 0.62);
     vec3 fire = vec3(0.0);
     int lights = int(frame.jitter.w);

@@ -444,6 +444,7 @@ void main()
     // Texture cavity, plus how much sky the bottom of a narrow trench can see (SSAO adds the small-scale part).
     lit.occlusion = mix(1.0, s.ao, 0.8) * skyVisibility;
     lit.translucency = snowAmount;
+    rtBias = 0.1; // RT
     vec3 colour = shade(lit, worldPosition);
 
     // Snow sparkle: rare tiny glints, each cell at least about two pixels so they do not shimmer at wide zoom.

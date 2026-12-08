@@ -20,8 +20,27 @@ public sealed class BoxLot { public double X, Z; public float Y, Radius, Height;
 public enum BoxShape { Box, Lump }
 
 /// <summary>Thousands of plain boxes in one draw a view. They stand still: kept shadows are drawn again only when <see cref="Changed"/> was called.</summary>
-public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, IDisposable
+public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, Dirtside.Render.Rt.IRayCaster, IDisposable
 {
+    private readonly bool _lumps;
+    /// <summary>RT: every box of every lot near enough, as the shared unit box or lump sized and turned (box_common.glsl). Not the loose boxes (small, moving),
+    /// nor a pass that casts no shadows.</summary>
+    public void AddRays(Dirtside.Render.Rt.RayScene scene, in FrameInfo frame)
+    {
+        if (!CastsShadows || Lots.Count == 0) return; var address = (_lumps ? scene.Shapes.Lump : scene.Shapes.Box).Address.Value;
+        foreach (var l in Lots)
+        {
+            var at = new Vector3((float)(l.X - _ox), l.Y, (float)(l.Z - _oz)); if (l.Radius < 0.3f || l.Boxes.Count == 0 || !scene.InRange(at, l.Radius + l.Height)) continue;
+            var boxes = CollectionsMarshal.AsSpan(l.Boxes); var slots = scene.Reserve(boxes.Length, out var first); if (slots.IsEmpty) return; var colours = scene.Colours(first, boxes.Length);
+            for (var i = 0; i < boxes.Length; i++)
+            {
+                ref var b = ref boxes[i];
+                slots[i] = Dirtside.Render.Rt.RtInstance.MakeYaw(address, at + new Vector3(b.At.X, b.At.Y, b.At.Z), b.At.W, new Vector3(b.Half.X, b.Half.Y, b.Half.Z), MathF.Min(b.Half.X, MathF.Min(b.Half.Y, b.Half.Z)) > 1e-3f ? Dirtside.Render.Rt.RayScene.Static : 0u, first + i); // a box of no size is hit by nothing
+                colours[i] = new Vector4(b.Colour.X, b.Colour.Y, b.Colour.Z, b.Half.W);
+            }
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)] private struct Push { public Matrix4x4 ViewProj; }
     private const VkShaderStageFlags Stages = VkShaderStageFlags.VertexBit; private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly VkPipelineLayout _layout, _depthLayout; private readonly VkPipeline _colour, _prepass, _shadow; private readonly MappedBuffer _boxes; private int _cursor, _room, _first, _count; private double _ox, _oz; private readonly int _vertices;
     public List<BoxLot> Lots { get; } = [];
@@ -38,7 +57,7 @@ public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, IDisposable
 
     public BoxPass(GpuContext gpu, FrameLighting frame, BoxShape shape = BoxShape.Box)
     {
-        var lumps = shape == BoxShape.Lump; _vertices = lumps ? 240 : 36; string vert = lumps ? "ore_lump.vert" : "box.vert", frag = lumps ? "ore_lump.frag" : "box.frag", depth = lumps ? "ore_lump_depth.vert" : "box_depth.vert";
+        var lumps = shape == BoxShape.Lump; _lumps = lumps; /* RT */ _vertices = lumps ? 240 : 36; string vert = lumps ? "ore_lump.vert" : "box.vert", frag = lumps ? "ore_lump.frag" : "box.frag", depth = lumps ? "ore_lump_depth.vert" : "box_depth.vert";
         _gpu = gpu; _frame = frame; _boxes = new MappedBuffer(gpu, VkBufferUsageFlags.VertexBufferBit); var push = new VkPushConstantRange { StageFlags = Stages, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() };
         _layout = gpu.Device.CreatePipelineLayout([frame.Layout], [push], null); _depthLayout = gpu.Device.CreatePipelineLayout([], [push], null);
         var input = new VertexInput(1, 3).AddBinding(0, ByteSize.Of<Box>(), VkVertexInputRate.Instance); for (var i = 0; i < 3; i++) input = input.AddAttribute(i, 0, VkFormat.R32G32B32A32SFloat, (ByteSize)(i * 16));

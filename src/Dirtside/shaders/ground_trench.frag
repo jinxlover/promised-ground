@@ -28,5 +28,6 @@ void main()
         lit.albedo = s.albedo; lit.roughness = s.rough; lit.normal = normalize(n - t * s.bend.x + cross(n, t) * s.bend.y); lit.occlusion = s.ao * mix(1.0, 0.8, clamp(uv.y / 1.7, 0.0, 1.0)); lit.albedo *= 1.25;
     }
     // Sunlight thrown back by the wall across, which no shadow map knows.
+    rtBias = rtGroundBias(worldPosition); // RT
     outColour = vec4(shade(lit, worldPosition) + lit.albedo * frame.sunColour.rgb * vec3(1.0, 0.88, 0.70) * 0.075, 1.0);
 }

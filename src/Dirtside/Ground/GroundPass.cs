@@ -19,6 +19,9 @@ namespace Dirtside.Ground;
 /// </summary>
 public sealed unsafe class GroundPass : IDepthCaster, IDisposable
 {
+    // RT: the land as meshes rays can hit (Render/Rt/RtGround.cs); FrameRenderer gives the scene.
+    public Dirtside.Render.Rt.RayScene? Rays { get; set; } private Dirtside.Render.Rt.RtGround? _rtGround;
+    public Dirtside.Render.Rt.RtGround? TracedGround => _rtGround;
     [StructLayout(LayoutKind.Sequential)]
     private struct Push { public Matrix4x4 ViewProj; public Vector4 Origin, Misc; }
 
@@ -158,7 +161,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         _cursor = 0; _eye = info.CameraPosition; _pixel = 2 * MathF.Tan(info.FovDeg * MathF.PI / 360f) / info.ScreenHeight; LastTriangles = 0;
         var cascades = info.Cascades.ViewProj; Span<Vector4> planes = stackalloc Vector4[6 * (1 + cascades.Length)]; MeshPass.FrustumPlanes(info.ViewProj, planes[..6]);
         for (var c = 0; c < cascades.Length; c++) MeshPass.FrustumPlanes(cascades[c], planes.Slice(6 * (c + 1), 6));
-        var down = Math.Clamp(info.ViewProjNoJitter.M24 == 0 ? 1 : -new Vector3(info.ViewProjNoJitter.M14, info.ViewProjNoJitter.M24, info.ViewProjNoJitter.M34).Y, 0.1f, 1); Tiles.StepPixels = 4.5f / Math.Clamp(MathF.Sqrt(down), 0.33f, 1); _down = down; Tiles.Prepare(_eye, _pixel, planes); var t = Stopwatch.GetTimestamp(); Trenches.Prepare(Tiles.OriginX, Tiles.OriginZ); var u = Stopwatch.GetTimestamp(); Scatter(planes[..6]);
+        var down = Math.Clamp(info.ViewProjNoJitter.M24 == 0 ? 1 : -new Vector3(info.ViewProjNoJitter.M14, info.ViewProjNoJitter.M24, info.ViewProjNoJitter.M34).Y, 0.1f, 1); Tiles.StepPixels = 4.5f / Math.Clamp(MathF.Sqrt(down), 0.33f, 1); _down = down; Tiles.Prepare(_eye, _pixel, planes); var t = Stopwatch.GetTimestamp(); Trenches.Prepare(Tiles.OriginX, Tiles.OriginZ); if (Rays is { } rays) (_rtGround ??= new Dirtside.Render.Rt.RtGround(_gpu, Earth)).Update(rays, info, Tiles.OriginX, Tiles.OriginZ); /* RT */ var u = Stopwatch.GetTimestamp(); Scatter(planes[..6]);
         Spent = new Vector3((float)Tiles.LastMs, (float)Stopwatch.GetElapsedTime(t, u).TotalMilliseconds, (float)Stopwatch.GetElapsedTime(u).TotalMilliseconds);
     }
 
@@ -307,6 +310,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         _pipelines.Clear(); if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
         _grid?.Dispose(); _grassIndex?.Dispose(); _stoneIndex?.Dispose(); _plantMeshes?.Dispose(); _set?.Dispose(); if (_patch != null) _gpu.Allocator.DestroyBuffer(_patches, _patchesAllocation);
         if (!_nearest.IsNull()) device.DestroySampler(_nearest, null); if (!_linear.IsNull()) device.DestroySampler(_linear, null); if (!_tileSampler.IsNull()) device.DestroySampler(_tileSampler, null); if (!_noiseSampler.IsNull()) device.DestroySampler(_noiseSampler, null);
+        _rtGround?.Dispose(); // RT
         foreach (var t in _textures) t.Dispose(); _textures.Clear(); Map?.Dispose(); Trenches?.Dispose(); Tiles?.Dispose(); Liquid?.Dispose();
     }
 }

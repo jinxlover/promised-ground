@@ -480,10 +480,10 @@ float cascadeSunShadow(vec3 p, vec3 geometricNormal, float noise)
     return 1.0;
 }
 
-// Sun visibility at p: shadow cascades times the light let through by explosion and smoke volumes.
+// Sun visibility at p: one traced ray (RT: rt.glsl; the cascades above are no longer drawn) times the light let through by explosion and smoke volumes.
 float sunShadow(vec3 p, vec3 geometricNormal, float noise)
 {
-    return cascadeSunShadow(p, geometricNormal, noise) * volumeSunTransmittance(p) * cloudShade(p);
+    return rtSunShadow(p, geometricNormal, vec2(noise, fract(noise * 61.803399 + 0.37))) * volumeSunTransmittance(p) * cloudShade(p);
 }
 
 // GGX / Smith / Schlick, in the renderer's convention where diffuse is albedo * E * cos (no 1/pi).
