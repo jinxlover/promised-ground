@@ -10,7 +10,7 @@ namespace Dirtside.Play;
 public sealed class AppLook
 {
     public float FrameBudgetMs { get; init; } = 28; public float RealSpeedBelow { get; init; } = 0.9f;
-    public string FieldBookName { get; init; } = "[LINE SLOT]";
+    public string FieldBookName { get; init; } = "Field book";
     public Dictionary<string, BookWords> FieldBook { get; init; } = [];
 }
 

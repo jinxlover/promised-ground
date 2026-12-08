@@ -29,7 +29,7 @@ public sealed partial class BattleSim
         SowerMoving = "Stop to fire", SowerNoCrew = "Nobody left to fire it", SowerGunOut = "Gun out", SowerHoldFire = "Hold fire is on", SowerNoSmoke = "No smoke rockets",
         SowerFiringWord = "Firing", SowerReloading = "Reloading", SowerDriving = "Driving", SowerHolding = "Holding", SowerFetching = "Fetching rockets", SowerScooting = "Moving off after firing",
         SowerNoStore = "Out of rockets, none near", SowerStopFirst = "Stop first";
-    private static readonly string NoTruckFits = $"Most trucks: {TruckSlots} of {TruckSlots}";
+    private static readonly string NoTruckFits = $"Most vehicles: {TruckSlots} of {TruckSlots}";
     /// <summary>The last "most Sowers" sentence and the two numbers it was made from, so the works says it without making a new one each time.</summary>
     [Save.Made("words made from numbers when asked")] private string _armedWhy = ""; [Save.Made("words made from numbers when asked")] private int _armedWhyOf = -1;
 
