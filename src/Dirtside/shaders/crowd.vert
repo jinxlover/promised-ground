@@ -40,14 +40,14 @@ void main()
         int k0 = pc.kind.w * 4; float period = crowdPaint[k0 + 1].w; vec4 strip = crowdPaint[k0 + 3];
         if (period > 0.0 && uv.x >= strip.x && uv.x <= strip.y && (b.bits.z >> 8 & 255u) == 0u) uv.y -= period * fract(float(b.bits.z >> 16) / 65535.0);
     }
-    // v0.1.2 (vehiclelook, plan B12 2.8): a kind whose tracks run (pc.glow.w: its two rows after the paint schemes, CrowdPass) slides each track's strip by the share of a link
+    // v0.1.2 (vehiclelook, plan B12 2.8): a kind whose tracks run (pc.glow.w: its three rows after the paint schemes, CrowdPass) slides each track's strip by the share of a link
     // that track has run (the body's Age bits 18-24 the left, 25-31 the right; CrowdRiding.cs), so the links go round the wheels. Never on the dead (sunk bits) or the held view.
     int tracks = int(pc.glow.w + 0.5);
     if (tracks > 0 && (b.bits.z >> 8 & 255u) == 0u)
     {
-        vec4 strips = crowdPaint[tracks]; float link = crowdPaint[tracks + 1].x;
-        if (uv.x >= strips.x && uv.x <= strips.y) uv.y -= link * float(b.bits.w >> 18 & 127u) / 128.0;
-        else if (uv.x >= strips.z && uv.x <= strips.w) uv.y -= link * float(b.bits.w >> 25 & 127u) / 128.0;
+        vec4 strips = crowdPaint[tracks]; float link = crowdPaint[tracks + 1].x; vec4 along = crowdPaint[tracks + 2]; // u and v both: the swatches share the strips' columns
+        if (uv.x >= strips.x && uv.x <= strips.y && uv.y >= along.x && uv.y <= along.y) uv.y -= link * float(b.bits.w >> 18 & 127u) / 128.0;
+        else if (uv.x >= strips.z && uv.x <= strips.w && uv.y >= along.z && uv.y <= along.w) uv.y -= link * float(b.bits.w >> 25 & 127u) / 128.0;
     }
     colour = inColour;
     pattern = vec4(inPosition, dot(worldPosition - b.place.xyz, vec3(0.0, 1.0, 0.0)));

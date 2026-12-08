@@ -65,6 +65,9 @@ public sealed partial class CrowdKind
     /// <summary>The tracks' strips in the hull's texture (the sidecar's "track_uv"): the left's u from X to Y, the right's from Z to W; a link's length in v (0: no running
     /// tracks) and in metres. crowd.vert slides each strip by the share of a link its track has run (CrowdPass's track rows, the body's Age bits 18-31).</summary>
     public Vector4 TrackStrips { get; private set; }
+    /// <summary>The strips' extent along v (the left's from X to Y, the right's from Z to W): only texels inside both their u and v slide, so the swatches and the cut strip that
+    /// share the strips' columns in the kit's maps stay put.</summary>
+    public Vector4 TrackStripsV { get; private set; }
     public float TrackPeriod { get; private set; }
     public float TrackLink { get; private set; } = 0.16f;
     /// <summary>The seats are in the turret's frame and turn with it (the howitzer tank's open-backed turret: "seats_on": "turret").</summary>
@@ -165,7 +168,7 @@ public sealed partial class CrowdKind
         Pieces = hull.Pieces; TurretAt = hull.TurretAt; GunAt = hull.GunAt; Belt = hull.Belt; Seats = hull.Seats; BedAt = hull.BedAt; BedHalf = hull.BedHalf; HasBed = hull.HasBed;
         Rocket = hull.Rocket; RocketSlots = hull.RocketSlots; Legs = hull.Legs; LegsAt = hull.LegsAt; LegsAxis = hull.LegsAxis; LegsUp = hull.LegsUp; IsVehicle = hull.IsVehicle;
         WheelPieces = hull.WheelPieces; WheelModel = hull.WheelModel; FlatWheelModel = hull.FlatWheelModel; WheelRadius = hull.WheelRadius; FlatRadius = hull.FlatRadius; RidePoints = hull.RidePoints; Tracked = hull.Tracked;
-        HalfTrack = hull.HalfTrack; Springs = hull.Springs; TrackStrips = hull.TrackStrips; TrackPeriod = hull.TrackPeriod; TrackLink = hull.TrackLink; SeatsOnTurret = hull.SeatsOnTurret; Exhausts = hull.Exhausts;
+        HalfTrack = hull.HalfTrack; Springs = hull.Springs; TrackStrips = hull.TrackStrips; TrackStripsV = hull.TrackStripsV; TrackPeriod = hull.TrackPeriod; TrackLink = hull.TrackLink; SeatsOnTurret = hull.SeatsOnTurret; Exhausts = hull.Exhausts;
         ExhaustDir = hull.ExhaustDir; Lamps = hull.Lamps; SmokeAt = hull.SmokeAt;
     }
 
@@ -209,7 +212,7 @@ public sealed partial class CrowdKind
         if (Has(r, "track_uv"u8, JsonValueKind.Object, out var tu))
         {
             var left = tu.GetProperty("left"u8); var right = tu.GetProperty("right"u8); var period = tu.GetProperty("period_v"u8).GetSingle(); var link = tu.TryGetProperty("link"u8, out var l) ? l.GetSingle() : 0.16f;
-            if (period > 0 && period < 0.5f && link > 0.01f && float.IsFinite(period + link)) { kind.TrackStrips = new Vector4(left[0].GetSingle(), left[2].GetSingle(), right[0].GetSingle(), right[2].GetSingle()); kind.TrackPeriod = period; kind.TrackLink = link; }
+            if (period > 0 && period < 0.5f && link > 0.01f && float.IsFinite(period + link)) { kind.TrackStrips = new Vector4(left[0].GetSingle(), left[2].GetSingle(), right[0].GetSingle(), right[2].GetSingle()); kind.TrackStripsV = new Vector4(left[1].GetSingle(), left[3].GetSingle(), right[1].GetSingle(), right[3].GetSingle()); kind.TrackPeriod = period; kind.TrackLink = link; }
             else say($"BROKEN FILE for {file}: its track_uv's period or link is out of range; the tracks stand still");
         }
         else if (kind.Tracked) say($"{file} has no track_uv: the {info.Name}'s tracks stand still");

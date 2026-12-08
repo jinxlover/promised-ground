@@ -82,3 +82,9 @@ Done. 5 crash checks pass (`tests/Dirtside.Tests/VehicleLookTests.cs`, 4 s), eac
 ## Questions for the owner
 1. The howitzer tank's loaders sit in the turret like the rest of the crew. Should they stand and pass shells from the deck rack instead? That needs a new move.
 2. A dead Ox or howitzer tank is drawn as its wreck where the body lies, but unlike the trucks it isn't a clearable wreck in the rules. Should tanks also leave wrecks you can clear for iron?
+
+## Review (wave 4 review, 7 Dec)
+Read the whole diff against v012: spring, spin and steer maths (signs checked against drive's Steer and yaw: left turn = right side faster, wheels turned left, lean outward, squat nose-up), the ride pool and threads, wheel pieces, guns laid from the ground's plane, turret seats, wrecks, kicks, headlamps, sidecars, release_needs (every file there), card and icon. Builds clean.
+- **Fixed: the howitzer tank's and the Plough's small parts would have changed colour as they drove.** The track strips were matched by u only, and in the kit's maps the zone swatches (wheels, rails, bolts, seats) and the cut strip sit in the same u columns (24k of the howitzer hull's points, 5k of the Plough's). crowd.vert now slides only texels inside a strip's u and v; the v extents are a third row per tracked kind (CrowdPass) from the sidecar's `track_uv` (`CrowdKind.TrackStripsV`). The Ox's strips have their own columns and were fine.
+- Check 4 now also holds each strip's v extent (seen failing once with it unset). The 5 checks pass.
+- Nothing else found: no item missing or cut down, no stand-in (the boxes are only a crash guard), no player text beyond the settings group's short labels.

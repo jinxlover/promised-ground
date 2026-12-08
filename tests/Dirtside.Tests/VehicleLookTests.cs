@@ -91,6 +91,7 @@ public class VehicleLookTests
         {
             Assert.True(k.Tracked); Assert.True(k.TrackPeriod is > 0 and < 0.5f); Assert.InRange(k.TrackLink, 0.1f, 0.3f);
             var s = k.TrackStrips; Assert.True(s.X < s.Y && s.Y <= s.Z && s.Z < s.W && s.X >= 0 && s.W <= 1, $"strips {s}");
+            var v = k.TrackStripsV; Assert.True(v.X >= 0 && v.X < v.Y && v.Y <= 1 && v.Z >= 0 && v.Z < v.W && v.W <= 1 && k.TrackPeriod * 2 <= v.Y - v.X + 1e-3f, $"strips along v {v}"); // only the strips slide, never the swatches beside them
             Assert.True(k.RidePoints.Length >= 10 && k.RidePoints.Any(p => p.Y < 0) && k.RidePoints.Any(p => p.Y > 0)); Assert.NotNull(k.Wreck);
         }
         // The howitzer tank: its own model (never the boxes), turret and gun pieces, the gun pitches up, its crew of four in the open turret, smoke, exhausts and lamps.
