@@ -107,8 +107,8 @@ public class V012SergeantTests : IDisposable
         s.Do(new Cheat(CheatKind.FreezeBugs, 1)); s.Give(new Order(OrderKind.HoldFire, k, What: 1)); Put(s, "bug_hurrier", 1, q.X + 45, q.Z); Steps(s, 20 * 2);
         var bug = -1; for (var i = 0; i < b.Length; i++) if (b[i].Side == Side.Bugs && b[i].Alive && !b[i].Gone && Vector2.Distance(new(b[i].X, b[i].Z), new(q.X + 45, q.Z)) < 15) { bug = i; break; }
         Assert.True(bug >= 0, "the bug wasn't put");
-        s.Give(new Order(OrderKind.Attack, k, b[bug].X, b[bug].Z, What: -10 - b[bug].Id)); Steps(s, 20 * 5);
-        Assert.Equal(bug, Field<int[]>(s, "_sgEngage")[k]); Assert.True(Vector2.Distance(new(q.X, q.Z), from) < s.Data.Sergeant.Area, $"the squad left its area ({Vector2.Distance(new(q.X, q.Z), from):0} m)");
+        s.Give(new Order(OrderKind.Attack, k, b[bug].X, b[bug].Z, What: -10 - b[bug].Id)); Steps(s, 20 * 8);
+        Assert.Equal(bug, Field<int[]>(s, "_sgEngage")[k]); Assert.True(Vector2.Distance(new(q.X, q.Z), from) < s.Data.Sergeant.Settle + 3, $"the squad left its place for the bug in reach ({Vector2.Distance(new(q.X, q.Z), from):0} m)");
         Assert.True(q.PlanTarget.Count(t => t == bug) >= 2, "the bug told onto isn't first");
 
         s.Do(new Cheat(CheatKind.Kill, X: b[bug].X, Z: b[bug].Z, Size: 2)); var men = Able(s, k); var dead = men.First(i => b[i].Role == Role.Rifleman); s.Do(new Cheat(CheatKind.Kill, X: b[dead].X, Z: b[dead].Z, Size: 0.4f)); Steps(s, 30);

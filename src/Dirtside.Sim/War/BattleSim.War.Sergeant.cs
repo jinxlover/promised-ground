@@ -75,7 +75,7 @@ public sealed partial class BattleSim
         _sgEngage[q.I] = t; _sgEngageId[q.I] = _b[t].Id; _sgEngageAt[q.I] = (int)_tick; EngageMove(q, t, force, true); return true;
     }
     /// <summary>How far from a bug the squad takes its places: sergeant.engageAt of its opening range, no further than the rifle reaches.</summary>
-    private float EngageReach(Squad q) => MathF.Max(15, MathF.Min(_d.Rifle.Most * 0.9f, OpensFrom(q) * Math.Clamp(Sg.EngageAt, 0.2f, 1)));
+    private float EngageReach(Squad q) => MathF.Max(15, MathF.Min(_d.Rifle.Most * 0.9f, _d.Squads.FireFrom * (_d.Steady.Far + (_d.Steady.Near - _d.Steady.Far) * q.Sure) * Math.Clamp(Sg.EngageAt, 0.2f, 1))); // the opening range as without Hold fire: told onto a bug, they stand off as if to shoot
     private void EngageMove(Squad q, int t, bool force, bool first)
     {
         ref var v = ref _b[t]; var r = EngageReach(q); float dx = q.X - v.X, dz = q.Z - v.Z, d = MathF.Sqrt(dx * dx + dz * dz); var face = MathF.Atan2(v.X - q.X, v.Z - q.Z);
