@@ -151,6 +151,8 @@ public sealed partial class BattleSim
         if (IsVehicle(i) || b.Role == Role.Driver) return false; ref var w = ref WalkOf(i); var s = _d.Squads;
         if (w.Last == 0 || (x - w.GX) * (x - w.GX) + (z - w.GZ) * (z - w.GZ) > 4) { if ((w.Flags & GaveUp) != 0 && b.Job == BodyJob.Stuck) b.Job = BodyJob.None; w = new Trek { GX = x, GZ = z, Best = Left(ref b, x, z, node, d), Since = _tick, Last = _tick }; return false; } // a new place: a new count
         if ((w.Flags & GaveUp) != 0) { w.Last = _tick; b.Job = BodyJob.Stuck; return true; }
+        if (w.Rest > _tick) { w.Last = _tick; w.Since = w.Rest; return false; } // he stands a while (Move holds him), then tries again
+        if (w.Rest > 0) { w.Rest = 0; if (b.Job == BodyJob.Stuck) b.Job = BodyJob.None; } // rested: on again
         var left = Left(ref b, x, z, node, d);
         if (_tick - w.Last > 12) { w.Since = Math.Max(w.Since, _tick); w.Best = left; } // stopped a while (to shoot, to climb): the clock starts again from here
         w.Last = _tick;
@@ -159,9 +161,14 @@ public sealed partial class BattleSim
         if (_tick < w.Since || (_tick - w.Since) * Dt < s.StallAfter) return false;
         // Held up. Close to his place in a crowd: that is as good as there.
         w.Best = left; w.Near = s.CloseEnough + s.CloseCrowd * Math.Clamp(CrowdOf(b) / (float)Math.Max(1, s.Most), 0, 1); Count(i, b, false);
-        if (d < w.Near) { w.Flags |= NearStall; return true; }
+        // Only a man walking to his post in the squad stops short of it: a man on an errand (a load, a crate, a building) must really get there, so he only stands a while.
+        var post = AtPost(i, b, x, z); if (post && d < w.Near) { w.Flags |= NearStall; return true; }
         // Further off: a new way round what stands, and round the crowd on its freer side, further each try. After the last try he stays where he is.
-        if (++w.Tries > s.StallTries) { w.Flags |= GaveUp; b.Job = BodyJob.Stuck; Count(i, b, true); return true; }
+        if (++w.Tries > s.StallTries)
+        {
+            Count(i, b, true); if (post) { w.Flags |= GaveUp; b.Job = BodyJob.Stuck; return true; }
+            w.Tries = 0; w.Rest = _tick + (int)(s.StallRest / Dt); w.Since = w.Rest; b.Job = BodyJob.Stuck; return false;
+        }
         float ux = (x - b.X) / MathF.Max(0.1f, d), uz = (z - b.Z) / MathF.Max(0.1f, d); GoRound(i, ref b, ux, uz, w.Tries); b.WayAt = 0; /* Over and the long way are worked out again */ w.Since = _tick + (int)(b.Stuck / Dt); return false;
     }
 
@@ -170,6 +177,13 @@ public sealed partial class BattleSim
     {
         if (b.InTrench && node >= 0 && b.Node >= 0) { var way = _g.PathLength(b.Node, node); if (way < 1e5f) return way; }
         return !b.InTrench && b.WayAt > 0 && _tick - b.WayAt < 40 && b.WayLong < 1e8f && b.WayLong > d && MathF.Abs(b.WayGX - x) + MathF.Abs(b.WayGZ - z) < 2 ? b.WayLong : d;
+    }
+
+    /// <summary>Whether x, z is this man's post in his squad (the place an order gave him), so close enough there is as good as there.</summary>
+    private bool AtPost(int i, in Body b, float x, float z)
+    {
+        if (b.Side != Side.Humans || (uint)b.Group >= (uint)Infantry || b.Role == Role.Hand) return false; var q = _squads[b.Group]; var k = i - q.First; if ((uint)k >= (uint)q.Count) return false;
+        float dx = q.PostX[k] - x, dz = q.PostZ[k] - z; return dx * dx + dz * dz < 4;
     }
 
     /// <summary>Men in his squad (or band) able to walk: a full squad is crowded.</summary>
