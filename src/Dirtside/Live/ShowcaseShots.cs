@@ -70,12 +70,12 @@ public static class ShowcaseShots
     [
         new("wide", 6, Anchor.Front, new(-30, 0, 0, 150, 62, 30), new(-22, 0, 0, 120, 74, 26), 3f),
         new("along the trench", 6, Anchor.Front, new(2, 34, 4, 50, 8, 30), new(1, 4, 2.5f, 26, 14, 22), 4.5f), // stills round 2: lower, it looked through the rifles' smoke and saw nothing
-        new("zoom 1: the blast", 6, Anchor.BugMass, new(0, 0, 1, 44, 64, 20), new(0, 0, 1, 26, 84, 15), 3.4f) { Slow = 0.2f, SlowFrom = 0.85f, SlowFor = 3.9f },
+        new("zoom 1: the blast", 6, Anchor.BugMass, new(0, 0, 1, 56, 64, 26), new(0, 0, 1, 38, 80, 21), 3.4f) { Slow = 0.2f, SlowFrom = 0.85f, SlowFor = 3.9f }, // stills round 3: still all flash and haze; wider and steeper (ground, not haze, behind it), the shell beyond the bugs
         new("one bug", 6, Anchor.TrackBug, new(0, 0, 0.6f, 10, 25, 8), new(0, 0, 0.6f, 7.5f, 40, 7), 3f) { Follow = true },
         new("zoom 2: flame bugs", 6, Anchor.FlameBugs, new(-2, 0, 1, 24, -62, 14), new(0, 0, 1, 14, -78, 11), 3f) { Slow = 0.25f, SlowFrom = 1f, SlowFor = 4f },
         new("the machine gun", 5, Anchor.Nest, new(4, 0, 1.1f, 11, 14, 9), new(6, 0, 1.1f, 8, 8, 7), 2.5f) { AlongAim = true },
-        new("zoom 3: the barrage", 6, Anchor.Barrage, new(0, 0, 0, 64, 70, 20), new(0, 0, 0, 44, 86, 15), 2.6f) { Slow = 0.3f, SlowFrom = 0.8f, SlowFor = 4f },
-        new("pull out", 4, Anchor.Front, new(-18, 0, 0, 44, 96, 20), new(-30, 0, 0, 170, 108, 36), 3.2f),
+        new("zoom 3: the barrage", 6, Anchor.Barrage, new(0, 0, 0, 72, 70, 26), new(0, 0, 0, 52, 84, 21), 2.6f) { Slow = 0.3f, SlowFrom = 0.8f, SlowFor = 4f }, // stills round 3: a fireball against haze; wider and steeper
+        new("pull out", 4, Anchor.Front, new(-18, 0, 0, 48, 96, 26), new(-30, 0, 0, 170, 108, 44), 3.2f), // stills round 3: half the frame smoke and haze; it looks down more steeply
     ];
 
     /// <summary>Seconds of film. (Above the cues on purpose: they are made from it, and statics are filled in the order they are written.)</summary>
@@ -128,14 +128,14 @@ public static class ShowcaseShots
         // All through it: a shell somewhere out on the approach every three seconds.
         for (var t = 0.4; t < Seconds; t += 3.1) c.Add(new(t, FilmCueKind.Burst, Anchor.Front, -32 - 56 * Next(), -55 + 110 * Next(), 8 + 8 * Next()));
         // Zoom 1: one heavy shell into the thick of them, just before time slows.
-        var z1 = Start(2); c.Add(new(z1 + 0.7, FilmCueKind.Burst, Anchor.BugMass, 0, 0, 14)); // stills round 2: 25 kg at 17 m wide was all flash
+        var z1 = Start(2); c.Add(new(z1 + 0.7, FilmCueKind.Burst, Anchor.BugMass, -14, 0, 10)); // stills round 2: 25 kg at 17 m wide was all flash; round 3: 14 kg still was, so 10 kg, 14 m beyond the bugs (the camera looks from the east)
         // Zoom 2: flame bugs put before the trench three seconds ahead. Bugs can't die from then until time runs again, or 270 rifles have them down before they spit.
         var z2 = Start(4); c.Add(new(z2 - 3, FilmCueKind.Switch, Anchor.Front, 0, 0, 0, TheirsLive, 1)); c.Add(new(z2 - 3, FilmCueKind.Put, Anchor.Front, -17, 16, 0, FlameBugs, 30)); c.Add(new(z2 + 5.4, FilmCueKind.Switch, Anchor.Front, 0, 0, 0, TheirsLive, 0));
         // The machine gun: something to shoot at.
         var mg = Start(5); c.Add(new(mg - 2.5, FilmCueKind.Put, Anchor.Nest, -38, 0, 0, BladeBugs, 40));
         // Zoom 3: the guns' own block (ordered early, it takes its time), and eight shells in a ragged line as time slows.
         var z3 = Start(6); c.Add(new(z3 - 9, FilmCueKind.Fire, Anchor.Barrage, 0, 0, 25));
-        for (var i = 0; i < 8; i++) c.Add(new(z3 + 0.55 + i * 0.15, FilmCueKind.Burst, Anchor.Barrage, -10 + 20 * Next(), -22 + i * 6.3f, i % 3 == 0 ? 25 : 12 + 8 * Next()));
+        for (var i = 0; i < 8; i++) c.Add(new(z3 + 0.55 + i * 0.15, FilmCueKind.Burst, Anchor.Barrage, -18 + 16 * Next(), -22 + i * 6.3f, i % 3 == 0 ? 18 : 10 + 6 * Next())); // round 3: smaller, and the line beyond the focus, away from the lens
         // The pull-out: two more on the approach.
         var end = Start(7); for (var i = 0; i < 2; i++) c.Add(new(end + 0.4 + i * 1.1, FilmCueKind.Burst, Anchor.Front, -30 - 35 * Next(), -35 + 70 * Next(), 15));
         return [.. c.OrderBy(x => x.At)];

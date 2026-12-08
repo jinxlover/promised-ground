@@ -4,8 +4,8 @@ namespace Dirtside.Live;
 public sealed class ShowcaseBudget
 {
     /// <summary>The scene is drawn at this share of the film's size and rebuilt full size by TAA.</summary>
-    public float Scale { get; set; } = 0.77f;
-    public int Bugs { get; set; } = 2500;
+    public float Scale { get; set; } = 0.64f;
+    public int Bugs { get; set; } = 1500;
 }
 
 /// <summary>
@@ -35,6 +35,8 @@ public sealed class ShowcaseGovernor
     public const int Swing = 240;
     /// <summary>Below this share of the frame spent waiting for the card (and the card itself within its limit), the card is not what holds the frame up.</summary>
     public const double CardShare = 0.25;
+    /// <summary>The fewer-bugs step never goes below this (the plan's last resort: 2500 to 1500 in the wide shots); a film started here has no such step.</summary>
+    public const int FewestBugs = 1500;
 
     private readonly GovernorStep[] _ladder; private readonly bool[] _on, _locked; private readonly long[] _gaveBack; private readonly int[] _order; private int _taken;
     private readonly double[] _card = new double[Window], _frame = new double[Window], _wait = new double[Window]; private int _filled; private long _n, _since;
@@ -53,6 +55,12 @@ public sealed class ShowcaseGovernor
     public bool NeverUp { get; set; }
     /// <summary>Times it wanted a step that can't be taken while the film runs.</summary>
     public int Held { get; private set; }
+    /// <summary>Times it wanted a step while the film ran but the ladder had none left (counted like <see cref="Held"/>: at most once in twenty frames).</summary>
+    public int NoneLeft { get; private set; }
+    /// <summary>Frames of the film (fed with remake false) whose own card time was above <see cref="CardHigh"/> or whose own frame time was above <see cref="FrameHigh"/>.</summary>
+    public int Over { get; private set; }
+    /// <summary>Frames of the film fed so far (remake false).</summary>
+    public int FilmFrames { get; private set; }
     /// <summary>Every step taken or given back: the frame fed when it happened, and what.</summary>
     public IReadOnlyList<(long Frame, string What)> Log => _log;
     public string Now => _taken == 0 ? "nothing scaled down" : string.Join(", ", Enumerable.Range(0, _taken).Select(i => _ladder[_order[i]].Name));
@@ -61,6 +69,7 @@ public sealed class ShowcaseGovernor
     /// <param name="remake">Whether steps that need the picture made again may be taken now.</param>
     public GovernorVerdict Feed(double cardMs, double frameMs, double waitMs, bool remake)
     {
+        if (!remake) { FilmFrames++; if (cardMs > CardHigh || frameMs > FrameHigh) Over++; }
         var at = (int)(_n % Window); _card[at] = cardMs; _frame[at] = frameMs; _wait[at] = waitMs; _n++; _since++; if (_filled < Window) _filled++;
         if (_since < Wait || _filled < Window) return new(GovernorMove.None, -1);
         double card = 0, frame = 0, wait = 0; for (var i = 0; i < Window; i++) { card += _card[i] / Window; frame += _frame[i] / Window; wait += _wait[i] / Window; }
@@ -68,7 +77,7 @@ public sealed class ShowcaseGovernor
         {
             var cardIsIt = card > CardHigh || wait >= CardShare * frame; var pick = -1;
             for (var i = 0; i < _ladder.Length && pick < 0; i++) if (!_on[i] && (cardIsIt || !_ladder[i].Card)) pick = i;
-            if (pick < 0) return new(GovernorMove.None, -1); // the bottom of the ladder
+            if (pick < 0) { if (!remake) { NoneLeft++; _since = 0; } return new(GovernorMove.None, -1); } // the bottom of the ladder: nothing left to take, but it is counted
             _since = 0;
             if (!_ladder[pick].Live && !remake) { Held++; return new(GovernorMove.Held, pick); }
             if (_n - _gaveBack[pick] <= Swing) _locked[pick] = true;
@@ -96,7 +105,7 @@ public sealed class ShowcaseGovernor
             if (to >= above - 0.005f) continue; var back = above;
             steps.Add(new GovernorStep(FormattableString.Invariant($"render scale {to:0.00}"), false, true, () => b.Scale = to, () => b.Scale = back)); above = to;
         }
-        var fewer = Math.Max(200, bugs * 3 / 5); if (fewerBugs && fewer < bugs) steps.Add(new GovernorStep($"bugs {bugs} to {fewer}", false, false, () => b.Bugs = fewer, () => b.Bugs = bugs));
+        var fewer = Math.Max(Math.Min(bugs, FewestBugs), bugs * 3 / 5); if (fewerBugs && fewer < bugs) steps.Add(new GovernorStep($"bugs {bugs} to {fewer}", false, false, () => b.Bugs = fewer, () => b.Bugs = bugs));
         return new ShowcaseGovernor(steps);
     }
 }

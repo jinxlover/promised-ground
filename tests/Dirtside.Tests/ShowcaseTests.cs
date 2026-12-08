@@ -104,7 +104,9 @@ public class ShowcaseTests
         Assert.All(g.Ladder, s => Assert.False(s.Live)); Assert.Equal([true, true, false], g.Ladder.Select(s => s.Card).ToArray());
         g.Ladder[0].Down(); Assert.Equal(0.70f, b.Scale); g.Ladder[1].Down(); Assert.Equal(0.64f, b.Scale); g.Ladder[1].Up(); Assert.Equal(0.70f, b.Scale); g.Ladder[0].Up(); Assert.Equal(0.77f, b.Scale);
         g.Ladder[2].Down(); Assert.Equal(1500, b.Bugs); g.Ladder[2].Up(); Assert.Equal(2500, b.Bugs);
-        Assert.Equal(["render scale 0.64", "bugs 2000 to 1200"], Plain(0.70f, 2000).G.Ladder.Select(s => s.Name).ToArray()); // a film started lower has less ladder left
+        Assert.Equal(["render scale 0.64", "bugs 2000 to 1500"], Plain(0.70f, 2000).G.Ladder.Select(s => s.Name).ToArray()); // a film started lower has less ladder left
+        Assert.Empty(Plain(0.64f, 1500).G.Ladder); // where a film starts by default: nothing left to size, so no remakes
+        Assert.Empty(Plain(0.64f, 900).G.Ladder); // never below the fewest bugs
         var first = new GovernorStep("rays", true, true, () => { }, () => { }); Assert.Equal("rays", ShowcaseGovernor.For(new ShowcaseBudget(), [first]).Ladder[0].Name); // another copy's steps come first
     }
 
@@ -146,6 +148,17 @@ public class ShowcaseTests
         // A step that can change between frames is taken even then.
         var rays = 2; var live = new ShowcaseGovernor([new GovernorStep("fewer rays", true, true, () => rays = 1, () => rays = 2)]); for (var f = 0; f < 30; f++) live.Feed(16, 18, 15, false);
         Assert.Equal(1, rays); Assert.Equal("fewer rays", live.Now);
+    }
+
+    [Fact]
+    public void With_the_ladder_empty_a_slow_film_is_still_counted()
+    {
+        // Every step taken while the film was sized (as in the bench: scale 0.64, bugs 1500), then 200 slow film frames: nothing to take, but the stats must say so.
+        var (g, _) = Plain(); for (var f = 0; f < 100; f++) g.Feed(16, 17.5, 15, true); Assert.Equal(3, g.Level);
+        for (var f = 0; f < 200; f++) Assert.Equal(GovernorMove.None, g.Feed(22, 25, 21, false).Move);
+        Assert.Equal(200, g.FilmFrames); Assert.Equal(200, g.Over); Assert.Equal(0, g.Held); Assert.Equal(10, g.NoneLeft); // once in twenty frames, like Held
+        // Fast frames are not counted as over; sizing frames are not film frames.
+        for (var f = 0; f < 50; f++) g.Feed(10, 13, 9, false); Assert.Equal(250, g.FilmFrames); Assert.Equal(200, g.Over); Assert.Equal(3, g.Level); // never given back while the steps need a remake
     }
 
     [Fact]
@@ -205,7 +218,7 @@ public class ShowcaseTests
     public void The_command_line_is_read()
     {
         var o = ShowcaseRun.Parse(["--showcase"]);
-        Assert.Equal((2500, 300, 60, 0.77f, "normal", 1920, 1080, 1UL), (o.Bugs, o.Men, o.Fps, o.Scale, o.Quality, o.W, o.H, o.Seed)); Assert.False(o.Bench || o.Stills || o.KeepFrames);
+        Assert.Equal((1500, 300, 60, 0.64f, "normal", 1920, 1080, 1UL), (o.Bugs, o.Men, o.Fps, o.Scale, o.Quality, o.W, o.H, o.Seed)); Assert.False(o.Bench || o.Stills || o.KeepFrames);
         Assert.Equal("E:/Dirtside-data/out/showcase/plain/film.mp4", o.Out); Assert.Equal("plain", ShowcaseRun.Copy);
         o = ShowcaseRun.Parse(["--showcase", "--bench", "--seconds", "10", "--bugs", "1500", "--men", "200", "--seed", "7", "--scale", "0.7", "--out", "x/film.mp4", "--mute", "--keep-frames", "--max-minutes", "9"]);
         Assert.Equal((true, 10f, 1500, 200, 7UL, 0.7f, "x/film.mp4", true, 9.0), (o.Bench, o.Seconds, o.Bugs, o.Men, o.Seed, o.Scale, o.Out, o.KeepFrames, o.MaxMinutes));

@@ -25,7 +25,7 @@ public sealed record ShowcaseOptions(string Out, ulong Seed, int Bugs, int Men, 
 public static class ShowcaseRun
 {
     public const string Usage =
-        "usage: Dirtside --showcase [--out <film.mp4>] [--bench | --stills] [--keep-frames] [--seed N] [--bugs 2500] [--men 300] [--fps 60] [--scale 0.77] [--quality normal]\n" +
+        "usage: Dirtside --showcase [--out <film.mp4>] [--bench | --stills] [--keep-frames] [--seed N] [--bugs 1500] [--men 300] [--fps 60] [--scale 0.64] [--quality normal]\n" +
         "                [--seconds S] [--width 1920] [--height 1080] [--max-minutes 14] [--mute]\n" +
         "  the battle film: about 45 s, hidden and silent (this mode never makes sound; --mute is taken and changes nothing)\n" +
         "  --bench        the same film, no frames saved: prints the table and writes bench.txt beside --out\n" +
@@ -44,11 +44,16 @@ public static class ShowcaseRun
     /// <summary>Told after every measured frame (the film's frame number, or -1 while the film is being sized), for a copy that keeps its own counts.</summary>
     public static Action<LiveContext, int>? AfterFrame { get; set; }
 
+    /// <summary>Where a run starts when --scale and --bugs are not given. Set from the plain copy's bench (2026-12-08): the governor took scale 0.70, 0.64 and bugs 2500 to 1500
+    /// before frame 0 on every run, one fresh process each, so the film starts there and sizing takes nothing. A copy with other costs sets its own.</summary>
+    public static float StartScale { get; set; } = 0.64f;
+    public static int StartBugs { get; set; } = 1500;
+
     public const string DefaultOut = "E:/Dirtside-data/out/showcase/plain/film.mp4";
 
     public static ShowcaseOptions Parse(string[] args)
     {
-        var o = new ShowcaseOptions(DefaultOut, 1, 2500, 300, ShowcaseShots.Fps, false, false, false, 0, 0.77f, "normal", 1920, 1080, 14);
+        var o = new ShowcaseOptions(DefaultOut, 1, StartBugs, 300, ShowcaseShots.Fps, false, false, false, 0, StartScale, "normal", 1920, 1080, 14);
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -399,7 +404,7 @@ public static class ShowcaseRun
             }
             Line($"");
             Line($"card ms per pass (mean): {string.Join(", ", passes.Select(p => FormattableString.Invariant($"{p.Key} {p.Value / Math.Max(1, n):F2}")))}");
-            Line($"governor: taken before frame 0: {(o.Taken == "" ? "nothing" : o.Taken)}; ladder left [{string.Join("; ", governor.Ladder.Select(s => s.Name))}]; steps during the film: {(governor.Log.Count == 0 ? "none" : string.Join(" | ", governor.Log.Select(l => l.What)))}; asked {governor.Held} time(s) during the film for a step that can only be taken before it");
+            Line($"governor: taken before frame 0: {(o.Taken == "" ? "nothing" : o.Taken)}; ladder left [{string.Join("; ", governor.Ladder.Select(s => s.Name))}]; steps during the film: {(governor.Log.Count == 0 ? "none" : string.Join(" | ", governor.Log.Select(l => l.What)))}; asked {governor.Held} time(s) during the film for a step that can only be taken before it; asked {governor.NoneLeft} time(s) during the film with no step left to take; {governor.Over} of {governor.FilmFrames} film frames over budget (card above {ShowcaseGovernor.CardHigh} ms or frame above {ShowcaseGovernor.FrameHigh} ms)");
             Line($"crowd: {inView:F0} bodies in the picture on average, all drawn as they are (this copy has no proxies, heroes or dropped bodies); {clouds:F1} marched clouds alive on average; {died} died and {blasts} shells, grenades and bugs burst during the film ({blasts / Math.Max(0.1, simSeconds):F1} a second of battle)");
             foreach (var more in MoreStats?.Invoke() ?? []) t.Append(more).Append("\r\n");
             Line($"the run took {clock.Seconds:F0} s{(saved ? "; frames went raw to a hidden ffmpeg (libx264, crf 14)" : "")}");
