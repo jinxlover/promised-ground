@@ -154,7 +154,7 @@ public class RtAmbientTests
         // the renderer hands the pass the very flag the post pass gets, and the pass sends the shader what Forgets says
         var renderer = Flat(File.ReadAllText(Path.Combine(B5ContractsTests.Repo(), "src", "Dirtside", "Render", "FrameRenderer.cs")));
         Assert.Contains("var settings = reset ? post with { TaaReset = true } : post;", renderer);
-        Assert.Contains("_ambient.Record(commands, info, _post.NextSlot, settings.TaaReset);", renderer);
+        Assert.Contains("_ambient!.Record(commands, info, _post.NextSlot, settings.TaaReset);", renderer);
         var pass = Flat(File.ReadAllText(Path.Combine(B5ContractsTests.Repo(), "src", "Dirtside", "Render", "Rt", "RtAmbientPass.cs")));
         Assert.Contains("var forget = Forgets(frame.Cut, taaReset);", pass);
         Assert.Contains("new Vector4(mode, forget ? 1f : 0f, RejectShare, MostHistory)", pass);

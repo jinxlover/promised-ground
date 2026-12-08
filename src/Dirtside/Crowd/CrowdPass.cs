@@ -183,7 +183,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     {
         if (bodies <= _room) return;
         _room = (int)BitOperations.RoundUpToPowerOf2((uint)bodies); _bodies.Ensure((long)_room * sizeof(Body)); _visible.Ensure((long)_room * Views * 4); _seen = new ushort[_room * Views];
-        _rayBody = new Body[_room]; _rayKey = new ushort[_room]; Array.Fill(_rayKey, Dirtside.Render.Rt.RtCrowd.None); _rt?.Room(_room); // RT
+        if (_rt is not null) { _rayBody = new Body[_room]; _rayKey = new ushort[_room]; Array.Fill(_rayKey, Dirtside.Render.Rt.RtCrowd.None); _rt.Room(_room); } // RT: none on a card without rays
         _set!.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _bodies.Buffer, new ByteSize64((ulong)_bodies.Capacity)); _set.WriteBuffer(0, 1, VkDescriptorType.StorageBuffer, _visible.Buffer, new ByteSize64((ulong)_visible.Capacity));
     }
 
@@ -207,6 +207,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
         if (any) ((Body*)_bodies.Data)[i] = body;
         // RT: in the scene when it is near where the camera looks, seen or not (what stands off screen still shades what is seen), or seen a little further out.
         // rt-prove: across the ground from that point, not from the eye, which stands 70-270 m back: from the eye a wide view put no body in at all.
+        if (_rt is null) return any;
         var cameraLevel = _seen[seen]; var cast = _rayNear > 0 && Dirtside.Render.Rt.RtCrowd.InReach(centre, radius, new Vector3(_rayFrom.X, centre.Y, _rayFrom.Y), cameraLevel != ushort.MaxValue, _rayNear, _raySeen);
         _rayKey[i] = cast ? cameraLevel != ushort.MaxValue ? cameraLevel : (ushort)(kind * MaxLods + last) : Dirtside.Render.Rt.RtCrowd.None; if (cast) _rayBody[i] = body;
         return any;
@@ -220,7 +221,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
         return Math.Abs(p.X) + r < edge && Math.Abs(p.Y) + r < edge && p.Z - (radius * 5 + 4) / _cascades.DepthRange[c] > 0 && p.Z + radius / _cascades.DepthRange[c] < 1;
     }
 
-    public void Skip(int i) { _seen.AsSpan(i * Views, Views).Fill(ushort.MaxValue); _rayKey[i] = Dirtside.Render.Rt.RtCrowd.None; /* RT */ }
+    public void Skip(int i) { _seen.AsSpan(i * Views, Views).Fill(ushort.MaxValue); if (_rt is not null) _rayKey[i] = Dirtside.Render.Rt.RtCrowd.None; /* RT */ }
 
     public void Prepare(in FrameInfo frame)
     {

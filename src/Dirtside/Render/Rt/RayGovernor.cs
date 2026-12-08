@@ -3,7 +3,7 @@ using Dirtside.Live;
 namespace Dirtside.Render.Rt;
 
 /// <summary>
-/// RT (T6): the ray-traced copy's rungs on the film governor's ladder (docs/rt/PLAN.md section 1, "What scales down"), put before render scale and bug count.
+/// RT (T6): the rungs rays add to the film governor's ladder (a card with rays) (docs/rt/PLAN.md section 1, "What scales down"), put before render scale and bug count.
 /// Every rung changes only numbers in <see cref="RayBudget"/>, and every one may change between two frames of the film (the shaders read the numbers each frame).
 /// The film's frames are told the current numbers through <see cref="Budget"/>, which <see cref="ShowcaseRt"/> hands to the renderer after every frame.
 /// Every rung is taken only while the card itself is over its limit (<see cref="GovernorStep.CardOver"/>): the first stills (8 December 2026) showed the

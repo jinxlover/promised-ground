@@ -36,13 +36,15 @@ public static class ShowcaseRun
     /// <summary>Which copy of the game made a film; written into the stats text so films can be told apart. A copy that draws differently sets its own word.</summary>
     public static string Copy { get; set; } = "plain";
     /// <summary>One line under the title of the stats text: what this copy draws with.</summary>
-    public static string CopySays { get; set; } = "no ray tracing: cascaded shadow maps and SSAO, as the game ships";
+    public static string CopySays { get; set; } = "no ray tracing: cascaded shadow maps and SSAO, as on a card without ray queries";
     /// <summary>Steps another copy puts on the governor's ladder before render scale and bug count.</summary>
     public static Func<ShowcaseBudget, IEnumerable<GovernorStep>>? MoreSteps { get; set; }
     /// <summary>Lines another copy adds to the stats text.</summary>
     public static Func<IEnumerable<string>>? MoreStats { get; set; }
     /// <summary>Told after every measured frame (the film's frame number, or -1 while the film is being sized), for a copy that keeps its own counts.</summary>
     public static Action<LiveContext, int>? AfterFrame { get; set; }
+    /// <summary>v0.1.5: what a card with rays adds to the film (ShowcaseRt), set up once the card is known; a card without rays films as the plain copy.</summary>
+    public static Action? WithRays { get; set; }
 
     /// <summary>Where a run starts when --scale and --bugs are not given. Set from the plain copy's bench (2026-12-08): the governor took scale 0.70, 0.64 and bugs 2500 to 1500
     /// before frame 0 on every run, one fresh process each, so the film starts there and sizing takes nothing. A copy with other costs sets its own.</summary>
@@ -96,11 +98,13 @@ public static class ShowcaseRun
     public static int Run(string[] args)
     {
         var o = Parse(args); var quality = Quality.Parse(o.Quality); var began = Stopwatch.GetTimestamp() - (long)(o.Spent * Stopwatch.Frequency); var clock = new RunClock(began);
-        var budget = new ShowcaseBudget { Scale = o.Scale, Bugs = o.Bugs }; var governor = ShowcaseGovernor.For(budget, MoreSteps?.Invoke(budget), !o.Taken.Contains("bugs ", StringComparison.Ordinal));
-        Say($"Showcase ({Copy}): {(o.Bench ? "bench" : o.Stills ? "stills" : "film")}, {o.W}x{o.H} at {o.Fps} a second, seed {o.Seed}, {o.Bugs} bugs, {o.Men} men, render scale {o.Scale:0.00}. Governor's ladder: {string.Join("; ", governor.Ladder.Select(s => s.Name))}");
-        var gpu = GpuContext.CreateHeadless(); int? code = null;
+        // v0.1.5: the card is known first, so a card without rays films plain lighting under the plain copy's word, folder and ladder.
+        var gpu = GpuContext.CreateHeadless(); int? code = null; ShowcaseBudget budget; ShowcaseGovernor governor;
         try
         {
+            if (gpu.HasRays && WithRays is { } rays) { rays(); if (!args.Contains("--out")) o = o with { Out = DefaultOut }; }
+            budget = new ShowcaseBudget { Scale = o.Scale, Bugs = o.Bugs }; governor = ShowcaseGovernor.For(budget, MoreSteps?.Invoke(budget), !o.Taken.Contains("bugs ", StringComparison.Ordinal));
+            Say($"Showcase ({Copy}): {(o.Bench ? "bench" : o.Stills ? "stills" : "film")}, {o.W}x{o.H} at {o.Fps} a second, seed {o.Seed}, {o.Bugs} bugs, {o.Men} men, render scale {o.Scale:0.00}. Governor's ladder: {string.Join("; ", governor.Ladder.Select(s => s.Name))}");
             Say($"Card: {gpu.DeviceName}; validation {(gpu.ValidationEnabled ? "on" : "off")}");
             using var w = new World(gpu, o, quality, budget); w.PreRoll();
             if (!w.Size(governor)) code = w.Film(governor, clock);

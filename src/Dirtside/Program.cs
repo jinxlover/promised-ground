@@ -24,7 +24,6 @@ const string Usage =
     "       Dirtside --audio-mix <out.wav> [--from S] [--to S] [--view NAME | --focus X,Z,WIDTH[,YAW]] [--events NAME] [--volume PERCENT]\n" +
     "                                                            (offline sound of the scene for that time range; nothing is played)\n" +
     "       Dirtside --build-sounds <staging folder>            (rebuild assets/audio: tools/audio/README.md)\n" +
-    "       Dirtside --showcase [--bench | --stills] [--out film.mp4]  (the battle film, hidden and silent: Live/ShowcaseRun.cs has the rest)\n" +
     "       Dirtside --inspect <model.glb> [--state intact|damaged|burnt] [--view close|game] [--out FOLDER]\n" +
     "                  [--width N] [--height N] [--quality NAME]  (one model on the snow field: 4 close turns or the game camera; docs/asset-conventions.md)\n" +
     "       any mode + --validate (or DIRTSIDE_VALIDATE=1)      (Vulkan validation layer on, if installed; off by default)";
@@ -94,7 +93,7 @@ if (args.Contains("--showcase"))
 {
     try
     {
-        Dirtside.Live.ShowcaseRt.Install(); // RT: copy 'rt', its folder, the ray rungs of the governor, the crowd in the ray scene
+        Dirtside.Live.ShowcaseRt.Install(); // RT: on a card with rays, copy 'rt', its folder, the ray rungs of the governor, the crowd in the ray scene
         return Dirtside.Live.ShowcaseRun.Run(args);
     }
     catch (Exception e) when (e is ArgumentException or AssetException or FileNotFoundException or DirectoryNotFoundException)
@@ -330,7 +329,7 @@ namespace Dirtside
                 Console.WriteLine(FormattableString.Invariant(
                     $"Animated soldiers: {world.Skinned.InstanceCount} ({world.Skinned.LastTriangles} triangles drawn); still shadow cascades {(renderer.LastStaticShadowKept ? "kept" : "redrawn")} on the last frame"));
                 // rt-prove review: this look test's soldiers, vehicles and ground are not in the ray scene, so they cast no ray shadow here.
-                // The game's own path (--live, --play) has them. Said on every run so no one compares these shadowless units with the plain copy.
+                // The game's own path (--live, --play) has them. Said on every run so no one compares these shadowless units with the plain lighting.
                 if (renderer.Rays is not null) Console.WriteLine("Ray scene: still scenery only; soldiers and vehicles here cast no shadow (the game's --live and --play views have them)");
                 Console.WriteLine(world.Meshes.TextureSummary);
                 Console.WriteLine(FormattableString.Invariant(

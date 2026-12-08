@@ -238,7 +238,7 @@ public sealed class FrameRenderer : IDisposable
                 _rays = new Rt.RayScene(gpu);
                 _frame.Bind(_shadow.Map, _ambient.Output, _rays, _ambient.Bounce, VkImageLayout.General); // RT: binding 8 is the pass's bounce picture
             }
-            else
+            if (Plan.Ssao)
             {
                 _ssao = new SsaoPass(gpu, _frame, Scene) { Samples = quality.SsaoSamples };
                 _frame.Bind(_shadow.Map, _ssao.Output);
@@ -421,15 +421,15 @@ public sealed class FrameRenderer : IDisposable
             Scene.ClearVolumeDepth(commands);
             _timer.Mark(commands, "prepass");
 
-            if (_ambient is not null)
-            {
-                _ambient.Record(commands, info, _post.NextSlot, settings.TaaReset); // RT: forgets when TAA does
-                _timer.Mark(commands, "rt ambient");
-            }
-            else
+            if (Plan.Ssao)
             {
                 _ssao!.Record(commands, enabled: true);
                 _timer.Mark(commands, "ssao");
+            }
+            else
+            {
+                _ambient!.Record(commands, info, _post.NextSlot, settings.TaaReset); // RT: forgets when TAA does
+                _timer.Mark(commands, "rt ambient");
             }
 
             foreach (var before in BeforeGround)

@@ -7,7 +7,7 @@ namespace Dirtside.Live;
 /// RT (T6): what this ray-traced copy adds to the film (<see cref="ShowcaseRun"/>, shared with the plain copy): its word in the stats ('rt'), its own folder,
 /// the ray rungs of the governor's ladder (<see cref="RayGovernor"/>) put before render scale and bug count, the numbers handed to the renderer after every
 /// frame, and the crowd's count in the ray scene (posed stand-ins, rigid, close-up bodies skinned exactly, dropped because the scene was full).
-/// Program.cs calls <see cref="Install"/> before the film starts. Allocates nothing per frame.
+/// Program.cs calls <see cref="Install"/> before the film starts; the film applies it only on a card with rays. Allocates nothing per frame.
 /// </summary>
 public static class ShowcaseRt
 {
@@ -24,7 +24,10 @@ public static class ShowcaseRt
     /// <summary>The numbers a film starts with: <see cref="RayBudget"/>'s own (T7 sets them there, so the game and the film start the same).</summary>
     public static RayBudget Start => new();
 
-    public static void Install()
+    /// <summary>v0.1.5: hands the film what rays add; the film calls it only once the card is known to have rays.</summary>
+    public static void Install() => ShowcaseRun.WithRays = Apply;
+
+    private static void Apply()
     {
         ShowcaseRun.Copy = Copy; ShowcaseRun.CopySays = Says; ShowcaseRun.DefaultOut = Out;
         ShowcaseRun.MoreSteps = _ => { _rays = new RayGovernor(Start); return _rays.Steps; };
@@ -36,7 +39,7 @@ public static class ShowcaseRt
     /// <summary>After every measured frame: the governor's numbers go to the renderer for the next one; the film's frames are counted.</summary>
     public static void Frame(LiveContext c, int filmFrame)
     {
-        if (c.Renderer.Rays is not { } rays) return; // a card without rays: nothing of this copy's to count (the film is then plain lighting under this copy's name)
+        if (c.Renderer.Rays is not { } rays) return; // only told on a card with rays (WithRays); kept so a renderer without a ray scene never counts
         if (_rays is { } g && !ReferenceEquals(rays.Budget, g.Budget)) rays.Budget = g.Budget;
         if (filmFrame < 0) return;
         _frames++; _instances += rays.Count; _sceneDropped += rays.Dropped; if (_rays is { } r && r.Budget != r.Start) _scaled++;
