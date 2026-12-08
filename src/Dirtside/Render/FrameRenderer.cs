@@ -387,7 +387,7 @@ public sealed class FrameRenderer : IDisposable
             Scene.ClearVolumeDepth(commands);
             _timer.Mark(commands, "prepass");
 
-            _ambient.Record(commands, info, _post.NextSlot); // RT
+            _ambient.Record(commands, info, _post.NextSlot, settings.TaaReset); // RT: forgets when TAA does
             _timer.Mark(commands, "rt ambient");
 
             foreach (var before in BeforeGround)

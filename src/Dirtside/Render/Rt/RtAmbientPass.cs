@@ -60,10 +60,31 @@ public sealed unsafe class RtAmbientPass : IDisposable
     /// <summary>The share of a pixel the frames before keep once <paramref name="frames"/> of them are blended: n / (n + 1), never more than <see cref="MostHistory"/>.</summary>
     public static float Keep(float frames) => frames <= 0f ? 0f : MathF.Min(frames / (frames + 1f), MostHistory);
 
+    /// <summary>Where a still surface was last frame and how deep it should have been there (metres from the lens), as rt_ambient.comp blend()
+    /// works it out: the pixel at <paramref name="uv"/> (0 to 1) with depth-buffer value <paramref name="depth"/> is taken back into the world
+    /// through this frame's lens, made a point in metres (the division by w: without it the depth comes out as a ratio near 1, and every still
+    /// pixel's history is thrown away), then put through last frame's lens. A depth of 0 or less (behind last frame's lens) fits nothing.</summary>
+    public static (Vector2 Uv, float Depth) Before(Vector2 uv, float depth, in Matrix4x4 invViewProjNoJitter, in Matrix4x4 prevViewProj)
+    {
+        var world = Vector4.Transform(new Vector4(uv * 2f - Vector2.One, depth, 1f), invViewProjNoJitter);
+        world /= world.W;
+        var prev = Vector4.Transform(world, prevViewProj);
+        return (new Vector2(prev.X, prev.Y) / MathF.Max(prev.W, 1e-6f) * 0.5f + new Vector2(0.5f), MathF.Min(prev.W, Far));
+    }
+
+    /// <summary>The largest depth kept (the sky's): rt_ambient.comp AMB_FAR.</summary>
+    public const float Far = 60000f;
+
+    /// <summary>Whether the frames before are forgotten this frame: a cut (<see cref="FrameInfo.Cut"/>), or TAA told to start afresh by its
+    /// caller's settings (<see cref="PostSettings.TaaReset"/>) without the renderer's ResetHistory.</summary>
+    public static bool Forgets(bool cut, bool taaReset) => cut || taaReset;
+
     /// <summary>The weights of the 4 x 4 half-size samples round full-size pixel (<paramref name="x"/>, <paramref name="y"/>), rows first, as the rebuild
     /// gives them: by distance and by how near each sample's depth is to the pixel's. They sum to 1; when no sample is at the pixel's depth the
-    /// nearest in depth has it all. Returns the half-size place of the first sample (it may lie off the picture: the shader clamps).</summary>
-    public static (int X, int Y) RebuildWeights(int x, int y, ReadOnlySpan<float> depths, float centre, Span<float> weights)
+    /// nearest in depth has it all. A sample off the half-size picture (<paramref name="halfWidth"/> x <paramref name="halfHeight"/>) is the one on
+    /// its edge, and its distance is that one's, as in the shader; <paramref name="depths"/> are given the same way. Returns the half-size place
+    /// of the first sample before that clamp.</summary>
+    public static (int X, int Y) RebuildWeights(int x, int y, int halfWidth, int halfHeight, ReadOnlySpan<float> depths, float centre, Span<float> weights)
     {
         var at = new Vector2(x, y) * 0.5f;
         var (baseX, baseY) = ((int)MathF.Floor(at.X) - 1, (int)MathF.Floor(at.Y) - 1);
@@ -71,7 +92,7 @@ public sealed unsafe class RtAmbientPass : IDisposable
         for (var i = 0; i < 16; i++)
         {
             var gap = MathF.Abs(depths[i] - centre) / MathF.Max(centre, 1e-3f);
-            var d = new Vector2(baseX + i % 4, baseY + i / 4) - at;
+            var d = new Vector2(Math.Clamp(baseX + i % 4, 0, halfWidth - 1), Math.Clamp(baseY + i / 4, 0, halfHeight - 1)) - at;
             weights[i] = MathF.Exp(-gap / DepthSharp) * MathF.Exp(-FallOff * d.LengthSquared());
             sum += weights[i];
             if (gap < best) { best = gap; nearest = i; }
@@ -159,9 +180,10 @@ public sealed unsafe class RtAmbientPass : IDisposable
 
     /// <summary>Record after SceneTargets.EndDepthPrepass (depth and this frame's velocity are readable) and before the opaque shading pass.
     /// <paramref name="velocitySlot"/> is the velocity target this frame's prepass wrote (PostPass.NextSlot). After a cut (<see cref="FrameInfo.Cut"/>)
-    /// the frames before are forgotten.</summary>
-    public void Record(CommandBuffer commands, in FrameInfo frame, int velocitySlot)
+    /// or when <paramref name="taaReset"/> (the flag the post pass gets, <see cref="PostSettings.TaaReset"/>) the frames before are forgotten.</summary>
+    public void Record(CommandBuffer commands, in FrameInfo frame, int velocitySlot, bool taaReset)
     {
+        var forget = Forgets(frame.Cut, taaReset);
         // Last frame's shading read Output and Bounce; this frame overwrites them.
         Sync.Memory(commands, VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
             VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.ShaderReadBit, VkAccessFlags.ShaderWriteBit);
@@ -172,7 +194,7 @@ public sealed unsafe class RtAmbientPass : IDisposable
         for (var mode = 0; mode < 3; mode++)
         {
             commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
-                new Push { Params = new Vector4(mode, frame.Cut ? 1f : 0f, RejectShare, MostHistory), More = more });
+                new Push { Params = new Vector4(mode, forget ? 1f : 0f, RejectShare, MostHistory), More = more });
             if (mode < 2)
                 commands.Dispatch(Groups(_traced.Width), Groups(_traced.Height), 1);
             else

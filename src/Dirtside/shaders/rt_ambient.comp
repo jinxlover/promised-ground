@@ -25,7 +25,7 @@ layout(set = 1, binding = 8, rgba16f) uniform image2D ambDepthNow;
 
 layout(push_constant) uniform Push
 {
-    vec4 params; // x mode, y 1 = no last frame (a cut), z how far last frame's depth may be off (share of the depth), w most of the result last frames may be
+    vec4 params; // x mode, y 1 = no last frame (a cut, or TAA told to start afresh), z how far last frame's depth may be off (share of the depth), w most of the result last frames may be
     vec4 more;   // x rebuild: depth gap that weighs 1/e (share), y rebuild: fall-off by distance, z depth nearer than this is the held view, w ray start: more per metre from the camera
 } pc;
 
@@ -121,6 +121,7 @@ void blend(ivec2 hp, ivec2 size)
         else
         {
             vec4 world = frame.invViewProjNoJitter * vec4(uv * 2.0 - 1.0, depth, 1.0);
+            world /= world.w; // a point in metres, so that prev.w below is last frame's depth in metres (RtAmbientPass.Before); taa.comp needs no such step
             vec4 prev = frame.prevViewProj * world;
             prevUv = prev.xy / max(prev.w, 1e-6) * 0.5 + 0.5;
             expected = min(prev.w, AMB_FAR);
@@ -181,7 +182,7 @@ void rebuild(ivec2 px, ivec2 size)
     for (int y = 0; y < 4; y++)
     for (int x = 0; x < 4; x++)
     {
-        ivec2 q = clamp(base + ivec2(x, y), ivec2(0), halfSize - 1);
+        ivec2 q = clamp(base + ivec2(x, y), ivec2(0), halfSize - 1); // off the picture: the sample on its edge, and the distance below is to that one (RtAmbientPass.RebuildWeights)
         vec4 value = imageLoad(ambNow, q);
         float gap = abs(imageLoad(ambDepthNow, q).r - centre) / max(centre, 1e-3);
         vec2 d = vec2(q) - at;
