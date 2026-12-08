@@ -10,14 +10,11 @@ rendered on the CPU through preview.render. The buildings that do have a model a
 Models: the current game .glb files in assets/models, their near level (LOD0) only; their colours are their vertex colours.
 Axes as the game's (X front, Y up, Z right) turned to Blender's by the importer; pieces are placed from the .vehicle.json files.
 
-STAND-INS (no model in the game yet; plain, readable, named here so the rule "everything has a picture" still holds):
-  building.trench_line       a short trench piece from the trench kit (revet_a, duckboard, sandbag_a.glb) cut in an earth bank
-  building.bank              a low earth bank: an earth-coloured shaped box
-  building.belt              a belt: steel side rails and a dark belt with yellow bars, in its game colours (Places/BeltDraw.cs)
-  building.arm               an inserter: a steel foot and a yellow arm, in its game colours
-  building.crate             an ammo crate: debris_crate.glb
-  building.advanced_furnace  a grey box, a yellow band, two short dark stacks
-  recipe.gun_tank            the howitzer tank as the game draws it today (CrowdKind.Tank: black hull and turret, long white barrel, orange bands)
+STAND-INS: none. v0.1.2 (vehiclelook): recipe.gun_tank, the howitzer tank, is rendered from its own model by tools/blender/cards/v012_vehiclelook.py.
+
+v0.1.2 (warart): the trench line, the bank, the Construction Vehicle and the transport are rendered by tools/blender/cards/v012_warart.py from the game's
+own trench, bank and models; the crate's and the advanced furnace's cards come from their models (tools/blender/war/build_crate.py, build_war.py card).
+The belt and inserter cards went with belts.
 """
 import json
 import math
@@ -135,16 +132,40 @@ def vehicle(name):
 
 # ---- One function per picture. Each builds its scene from nothing.
 
+def armed(model, laser, at=(0, 0, 0), yaw=0.0):
+    """v0.1.2 (humans W5): a man and the laser he holds on his Rifle joint (the crowd draws it there: CrowdPart Weapon), in his bind pose: the laser's crowd model
+    (held_laser_<laser>.glb) moved into the man's frame and written beside the work files, then both loaded under one holder."""
+    sys.path.insert(0, os.path.join(HERE, "humans")); import menglb as M
+    import numpy as np
+    man = M.load(os.path.join(MODELS, model + ".glb")); B = M.bind(man)[man["names"].index("Rifle")]; gun = M.load(os.path.join(MODELS, f"held_laser_{laser}.glb"))
+    pieces = []
+    for p in gun["lods"][0]:
+        a = dict(p["attr"]); a["POSITION"] = ((B[:3, :3] @ a["POSITION"].T).T + B[:3, 3]).astype(np.float32); a["NORMAL"] = (B[:3, :3] @ a["NORMAL"].T).T.astype(np.float32)
+        pieces.append((f"LOD0_{len(pieces)}", {"attr": a, "idx": p["idx"], "material": p["material"]}))
+    work = r"E:/Dirtside-data/work/cards"; os.makedirs(work, exist_ok=True); path = os.path.join(work, f"{model}_{laser}.glb")
+    M.write_static(path, pieces, gun["materials"], "render_cards armed")
+    colour = {x["name"]: tuple(x.get("pbrMetallicRoughness", {}).get("baseColorFactor", [0.1, 0.1, 0.1, 1])[:3]) for x in gun["materials"]}
+    h = load(model, at, yaw=yaw)
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
+    for o in [o for o in bpy.data.objects if o not in before]:
+        if o.parent is None: o.parent = h
+        if o.type == "MESH":
+            for i, m in enumerate(o.data.materials):
+                if m: o.data.materials[i] = paint("gun:" + m.name, colour.get(m.name.split(".0")[0], (0.1, 0.1, 0.1)), 0.6)
+    return h
+
+
 def make_squad():
-    """The Rifle squad: one rifleman (the owner, 6 Dec 2026)."""
-    load("soldier_rifle")
+    """The Rifle squad: one rifleman (the owner, 6 Dec 2026), his laser rifle in his hands."""
+    armed("soldier_rifle", "rifle")
 
 
 def make_officer():
-    load("soldier_sergeant")
+    """v0.1.2 (humans W5, B4 stand-in 4): the officer in his own body (comb, rank bars, binoculars on a strap), his laser pistol."""
+    armed("soldier_officer", "pistol")
 
 
-def make_worker():
+def make_labourers():
     """Workers: two workers."""
     load("worker", (0.0, 0, -0.55), yaw=-8); load("worker", (-0.7, 0, 0.6), yaw=10)
 
@@ -161,24 +182,21 @@ def _pick(at):
 
 def make_engineers():
     """Engineers: two workers with their tools, a shovel and a pick beside them."""
-    make_worker(); _shovel((0.45, 0, -0.75)); _pick((0.35, 0, 0.9))
+    make_labourers(); _shovel((0.45, 0, -0.75)); _pick((0.35, 0, 0.9))
 
 
-def make_truck():
-    load("truck")
-
-
-def make_plough():
-    """The Construction Vehicle: the plough model in its driving pose (plough.vehicle.json "stowed")."""
-    v = vehicle("plough"); s = v["stowed"]; ch = {c["piece"]: c for c in v["chain"]}
-    hull = load("plough_hull"); cab = load("plough_cab", ch["plough_cab"]["at"], hull, yaw=s["slew"])
-    boom = load("plough_boom", ch["plough_boom"]["at"], cab, pitch=s["boom"]); stick = load("plough_stick", ch["plough_stick"]["at"], boom, pitch=s["stick"])
-    load("plough_bucket", ch["plough_bucket"]["at"], stick, pitch=s["bucket"]); load("plough_blade", ch["plough_blade"]["at"], hull, pitch=s["blade"])
+def wheels(v, hull, flat=()):
+    """v0.1.2 (vehiclelook): a truck's or the Sower's wheels, their own pieces now (the sidecar's wheel_pieces): the left model at each wheel, turned half round on the right."""
+    w = v.get("wheel_pieces")
+    if not w: return
+    for name, at in w["at"].items():
+        model = w["flat"] if name in flat else w["whole"]; drop = w["radius"] - w["flat_radius"] if name in flat else 0.0
+        load(model, (at[0], at[1] - drop, at[2]), hull, yaw=180.0 if "_R" in name else 0.0)
 
 
 def recipe_gun_truck():
     """The Sower: hull, mount, rack raised a little with its rockets in, legs folded."""
-    v = vehicle("sower"); hull = load("sower_hull"); mount = load("sower_mount", v["turret_at"], hull)
+    v = vehicle("sower"); hull = load("sower_hull"); wheels(v, hull); mount = load("sower_mount", v["turret_at"], hull)
     rack = load("sower_rack", v["gun_at"], mount, pitch=18); load("sower_legs", v["legs"]["at"], hull, pitch=v["legs"]["up"])
     for slot in v["rockets"]["slots"]: load("sower_rocket", slot, rack)
 
@@ -188,69 +206,29 @@ def recipe_ox():
     v = vehicle("ox"); hull = load("ox_hull"); turret = load("ox_turret", v["turret_at"], hull); load("ox_gun", v["gun_at"], turret)
 
 
-def recipe_gun_tank():
-    """STAND-IN: the howitzer tank as the game draws it today (CrowdKind.Tank, howitzer: 7.2 long, 3.4 wide, hull 2.4, turret 1.3, gun 6.5)."""
-    l, w, h, track, turret, gun = 3.6, 1.7, 1.2, 0.45, 1.3, 6.5
-    black, soot, white, orange = paint("black", (0.06, 0.06, 0.065), 0.6, 0.5), paint("soot", (0.13, 0.13, 0.13), 0.8, 0.5), paint("white", (0.86, 0.85, 0.80), 0.6), paint("orange", (0.92, 0.42, 0.08), 0.6)
-    box((0, track + h, 0), (l * .92, h, w * .8), black); box((-l * .1, 2 * h + track + turret / 2, 0), (l * .42, turret / 2, w * .62), black)
-    box((0, track, w * .9), (l, track, w * .18), soot); box((0, track, -w * .9), (l, track, w * .18), soot)
-    box((l * .32 + gun / 2, 2 * h + track + turret * .75, 0), (gun / 2, .22, .22), white)
-    box((l * .95, track + h, 0), (.06, h * .8, w * .75), orange); box((-l * .1, 2 * h + track + turret + .02, 0), (l * .2, .03, w * .3), orange)
-
-
 EARTH = (0.24, 0.17, 0.10)
+STEEL, YELLOW, SOOT = (0.33, 0.34, 0.36), (0.85, 0.62, 0.05), (0.06, 0.055, 0.05)
 
 
-def building_trench_line():
-    """STAND-IN: a short trench piece from the trench kit: an earth bank either side, revetted walls, a duckboard floor, sandbags on the lips."""
-    earth = paint("earth", EARTH, 0.95)
-    for z in (-1.55, 1.55): box((0, 0.35, z), (2.6, 0.35, 0.9), earth)
-    box((0, -0.05, 0), (2.6, 0.05, 0.7), paint("floor", (0.16, 0.11, 0.07), 0.95))
-    for x in (-1.5, 0.0, 1.5):
-        load("revet_a", (x, 0, -0.66), yaw=90); load("revet_a", (x, 0, 0.66), yaw=-90); load("duckboard", (x, 0.0, 0), yaw=90)
-    for x in (-2.1, -1.4, -0.7, 0.0, 0.7, 1.4, 2.1): load("sandbag_a", (x, 0.7, -0.95), yaw=5 * x); load("sandbag_a", (x + 0.35, 0.7, 0.95), yaw=-5 * x)
+PICTURES = {f.__name__.replace("_", ".", 1): f for f in [make_squad, make_engineers, make_labourers, make_officer, recipe_gun_truck, recipe_ox]}
 
 
-def building_bank():
-    """STAND-IN: a low earth bank, a shaped box in earth colour."""
-    bpy.ops.mesh.primitive_cube_add(size=2); o = bpy.context.active_object; o.scale = (3.0, 0.9, 0.6); o.location = game(0, 0.6, 0)
-    for v in o.data.vertices:
-        if v.co.z > 0: v.co.y *= 0.45   # narrow at the top
-    o.data.update()
-    o.data.materials.append(paint("earth", EARTH, 0.95))
+def v012_cards():
+    """v0.1.2 (C0): each track renders its own cards in tools/blender/cards/v012_<track>.py. A module there defines cards(k), k being this module (load, paint, box, rod,
+    holder, vehicle and the colours), and returns {card name: function}, e.g. {"building.home": building_home}. A name made twice stops the run."""
+    import importlib.util
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cards"); out = {}
+    if not os.path.isdir(folder): return out
+    for f in sorted(os.listdir(folder)):
+        if not (f.startswith("v012_") and f.endswith(".py")): continue
+        spec = importlib.util.spec_from_file_location(f[:-3], os.path.join(folder, f)); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        for n, fn in (mod.cards(sys.modules[__name__]) if hasattr(mod, "cards") else {}).items():
+            if n in PICTURES or n in out: sys.exit(f"render_cards: {n} is made twice")
+            out[n] = fn
+    return out
 
 
-STEEL, YELLOW, SOOT = (0.33, 0.34, 0.36), (0.85, 0.62, 0.05), (0.06, 0.055, 0.05)   # Places/BeltDraw.cs
-
-
-def building_belt():
-    """STAND-IN: a short straight belt in its game colours: steel side rails, the dark belt, yellow bars across it."""
-    s, y, d = paint("steel", STEEL, 0.5, 0.6), paint("yellow", YELLOW, 0.6), paint("belt", SOOT, 0.9)
-    for z in (-0.48, 0.48): box((0, 0.2, z), (1.5, 0.2, 0.04), s)
-    box((0, 0.3, 0), (1.5, 0.03, 0.44), d)
-    for x in (-1.2, -0.6, 0.0, 0.6, 1.2): box((x, 0.34, 0), (0.06, 0.02, 0.42), y)
-
-
-def building_arm():
-    """STAND-IN: an inserter in its game colours: a steel foot, a yellow arm in two bars and a grab."""
-    s, y = paint("steel", STEEL, 0.5, 0.6), paint("yellow", YELLOW, 0.6)
-    box((0, 0.15, 0), (0.45, 0.15, 0.45), s); rod((0, 0.3, 0), (0.25, 1.1, 0), 0.08, y); rod((0.25, 1.1, 0), (0.85, 0.75, 0), 0.07, y); box((0.9, 0.62, 0), (0.08, 0.14, 0.14), s)
-
-
-def building_crate():
-    """STAND-IN until it has its own: the ammo crate as debris_crate.glb."""
-    load("debris_crate")
-
-
-def building_advanced_furnace():
-    """STAND-IN: a grey box with a yellow band and two short dark stacks."""
-    grey, y, d = paint("grey", (0.17, 0.18, 0.19), 0.6, 0.3), paint("yellow", YELLOW, 0.6), paint("stack", SOOT, 0.8)
-    box((0, 1.5, 0), (2.2, 1.5, 2.2), grey); box((0, 2.2, 0), (2.22, 0.18, 2.22), y)
-    for z in (-0.9, 0.9): rod((-0.6, 3.0, z), (-0.6, 4.3, z), 0.35, d)
-
-
-PICTURES = {f.__name__.replace("_", ".", 1): f for f in [make_squad, make_engineers, make_worker, make_truck, make_officer, make_plough, recipe_gun_truck, recipe_gun_tank, recipe_ox,
-                                                       building_trench_line, building_bank, building_belt, building_arm, building_crate, building_advanced_furnace]}
+PICTURES.update(v012_cards())
 
 
 def main():

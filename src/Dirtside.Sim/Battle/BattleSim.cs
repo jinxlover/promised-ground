@@ -25,7 +25,7 @@ public sealed record BattleSetup(ulong Seed, int Bugs, int Men, BattleField Fiel
 /// </summary>
 public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
 {
-    internal const float Dt = 1f / ISimView.TicksPerSecond; internal const int Hurrier = 0, Shoveller = 1, BierKind = 2, Rifleman = 3, GunnerKind = 4, BeadleKind = 5, CenserKind = 6, PorterKind = 7, TaperKind = 10; /* 8 truck, 9 worker, 10 the Flame bug, 11 the Plough: bodies.json order */ private const int Piece = 64;
+    internal const float Dt = 1f / ISimView.TicksPerSecond; internal const int Hurrier = 0, Shoveller = 1, BierKind = 2, Rifleman = 3, GunnerKind = 4, BeadleKind = 5, CenserKind = 6, PorterKind = 7, TaperKind = 10, MasonKind = 14; /* 8 truck, 9 worker, 10 the Flame bug, 11 the Plough, 14 the Builder bug (v0.1.2 bugart: its own body): bodies.json order */ private const int Piece = 64;
     /// <summary>What <see cref="Happening.What"/> of a <see cref="HappeningKind.Blast"/> means.</summary>
     public static readonly string[] Munitions = ["howitzer_155_he", "mortar_81_he", "grenade_m67", "rpg_pg7", "fuel_fire", "resin"];
     private const byte Howitzer = 0, Mortar = 1, Grenade = 2, Rocket = 3, CrudeBurst = 4, Resin = 5, BugSmoke = 7, BugGas = 8; /* 6 is SmokeShell (Fires.cs) */
@@ -78,7 +78,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
         if (_todo.Count > 0) Obey(); if (_on != 0) Grant();
         var t = System.Diagnostics.Stopwatch.GetTimestamp(); _firedLast = _firedNow; _firedNow = 0; _crew.Run(_snap, (_b.Length + SnapPiece - 1) / SnapPiece); _crew.Run(_prepare, _w is null ? 2 : 8 + _w.Ways.Pieces); Clock(0, ref t);
         _crew.Run(_groups, _groupFx.Length); foreach (var h in _houses) Publish(h); foreach (var f in _groupFx) Carry(f); if (!Frozen(Side.Humans)) { Queues(); if (_tick % 20 == 0 && _w is null) Command(); Guns(); Batteries(); } if (_w is not null) StepWar(); Clock(1, ref t);
-        _crew.Run(_bodies, _bodyFx.Length); Clock(2, ref t); foreach (var f in _bodyFx) Carry(f); _w?.Ways.Gather(); Land(); Rockets(); Aloft(); if (_field.Land is { } e) Tread(e); Clock(3, ref t); if (!_hush) Show(); Clock(4, ref t);
+        _crew.Run(_bodies, _bodyFx.Length); Clock(2, ref t); foreach (var f in _bodyFx) Carry(f); Kills(); /* v0.1.2 (kills W3): the kill moves' beats, the knocked (BattleSim.Kills.cs) */ _w?.Ways.Gather(); Land(); Rockets(); Aloft(); if (_field.Land is { } e) Tread(e); Clock(3, ref t); if (!_hush) Show(); Clock(4, ref t); Recorded(); // v0.1.2 (app): the war's records (BattleSim.War.Records.cs)
     }
 
     /// <summary>Feet press the grass down, a few bodies each tick.</summary>
@@ -108,7 +108,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     private void BodyPiece(int piece, int worker)
     {
         var f = _bodyFx[piece]; f.N = 0; var end = Math.Min(_b.Length, (piece + 1) * Piece);
-        for (var i = piece * Piece; i < end; i++) { if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } if (Rises(b)) { Rising(i, ref b); continue; } /* Build 5: up out of a hole */ if (_w is not null && DeepAsleep(i, b)) continue; /* hive */ b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (_w is not null && Coasts(i, ref b)) continue; if (b.Side == Side.Humans) Man(i, ref b, f); else Bug(i, ref b, f); }
+        for (var i = piece * Piece; i < end; i++) { if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } if (Rises(b)) { Rising(i, ref b); continue; } /* Build 5: up out of a hole */ if (_w is not null && DeepAsleep(i, b)) continue; /* hive */ b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (_w is not null && Coasts(i, ref b)) continue; if (b.Side == Side.Humans) { if (!HeldOrKnocked(b)) Man(i, ref b, f); /* v0.1.2 (kills W3): held by a bug, or knocked flying or lying: he does nothing */ } else Bug(i, ref b, f); }
     }
 
     /// <summary>The dead lie still, unless somebody carries them.</summary>
@@ -128,14 +128,18 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
             if (_w is not null && NobodyYet(ref i, _b.Length)) continue; ref var b = ref _b[i]; var dead = 1;
             if (_w is not null && b.Act == Act.Dead) { dead = DeadView(i, b); if (dead == 0) continue; } else if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } else if (i < _deadSeen.Length) _deadSeen[i] = false; // Build 5 (item 14): the dead as last seen
             ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.AimPitch = b.AimPitch; v.Velocity = new Vector2(b.VX, b.VZ);
-            v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Role == Role.Mason ? byte.MaxValue : b.Shell; /* v0.1.1: the Builder bug's own look, the last (CrowdKind) */ v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, Math.Max((ushort)1, b.Many));
+            v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load == 0 ? default : new Cargo(b.Load, Math.Max((ushort)1, b.Many));
             v.Within = b.Within < 0 ? -1 : b.Where == 4 ? (uint)b.Within < (uint)_b.Length ? _b[b.Within].Id : -1 : b.Within; v.Where = b.Where; v.By = b.By; v.Level = b.Level; v.Asleep = b.Asleep; v.Slot = (byte)Math.Min(255, b.Slot); v.Role = (byte)b.Role; v.Pose = b.Pose; v.Broken = b.Broken && b.Act != Act.Dead; /* Build 5 (C0) */
             // Lift is above the drawn ground, which has the trench cut in: people stand on the step, big bodies and those who cross stay on top.
             v.Lift = b.Riding && b.Side == Side.Humans ? 1.1f : b.Riding ? _d.Kinds[BierKind].Height * 0.72f * b.Climb : b.Carrier >= 0 && b.Act == Act.Dead ? 0.9f : b.InTrench ? (b.Up ? _field.Land is null ? 0.35f : 0.8f : 0) : _g.NodeOn(b.X, b.Z) == Footing.Nowhere ? 0 : _g.Cut(b.X, b.Z) * (b.Act == Act.Dead && _d.Kinds[b.Kind].Radius < 1 ? 0 : 1);
             if (b.Air > 0) v.Lift += b.Air; // thrown by a blast: its height in the air (BattleSim.Thrown.cs)
+            if (_w is not null && (b.Where == WhereIs.Room || b.Act == Act.Climb)) v.Lift = b.Where == WhereIs.Room ? (i < _rmY.Length ? _rmY[i] : 0) : ClimbLift(i); // v0.1.2 (rooms W4): his floor's height above the building's foot (Where 6), or how far up the wall
+            v.Job = (byte)b.Job; v.JobOf = b.JobOf; v.Move = b.Move; v.Killer = b.Killer > 0 && b.Killer <= _b.Length ? _b[b.Killer - 1].Id : -1; v.Steer = v.Slip = 0; /* v0.1.2 (C0): the job label, the kill move; Steer and Slip are drive W3's */
+            if (b.Side == Side.Humans) { v.Officer = b.Group >= 0 && b.Group < _squads.Length && _squads[b.Group].Officer == i && _squads[b.Group].OfficerId == b.Id; var mag = WeaponFor(b.Role).Magazine; v.Charge = (byte)(mag > 0 ? Math.Clamp(b.Rounds * 255 / mag, 0, 255) : 255); } else { v.Officer = false; v.Charge = 0; } /* v0.1.2 (humans W5): the officer's own body; the cartridge window */
+            if (b.Role == Role.Driver && _w is not null) DriveView(i, ref v); // v0.1.2 (drive W3): the front wheels' angle or the tracks' difference, and wheel spin (War/BattleSim.War.Drive.cs)
             v.Rockets = v.Legs = 0; if (b.Shell == SowerShell && b.Role == Role.Driver && _w is not null) SowerView(i, ref v); // Build 5: the Sower's rack and legs (BattleSim.War.Armed.cs)
             if (dead == 2) { v.X = _deadX[i]; v.Z = _deadZ[i]; v.Carrier = -1; v.Velocity = default; v.Lift = 0; } else if (Rises(b)) v.Lift -= Below(b); // Build 5: where it was last seen; coming up out of a hole
-            if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) { bugs++; if (OnlyKnown && !Known(b) || _w is not null && Hidden(b)) n--; } else if (b.Down) down++; else men++;
+            if (b.Act == Act.Dead) continue; /* v0.1.2 (squads W4): stalls are counted where they happen, on every tick, fast time too (BattleSim.Move.cs Count) */ if (b.Side == Side.Bugs) { bugs++; if (OnlyKnown && !Known(b) || _w is not null && (Hidden(b) || b.Where == WhereIs.Room && !ShowAll && !RoomSeen(i))) n--; /* v0.1.2 (rooms W4): nobody sees through walls */ } else if (b.Down) down++; else men++;
         }
         if (_w is not null) ShowWar(); _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down; Tally.Inside = inside;
     }
@@ -168,7 +172,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     public int SeenFrom(float x, float z) => Many(_g.Seen(x, z));
 
     /// <summary>Everything about one body in words, for finding out why it does what it does.</summary>
-    public string Describe(int id) { for (var i = 0; i < _b.Length; i++) if (_b[i].Id == id) { ref var b = ref _b[i]; ref var t = ref _task[i]; return FormattableString.Invariant($"{id} {b.Role} {b.Act} ({b.X:F1},{b.Z:F1}) v({b.VX:F2},{b.VZ:F2}) trench {b.InTrench} node {b.Node} climb {b.Climb:F2} press {b.Press:F2} nerve {b.Nerve:F0} target {b.Target} rounds {b.Rounds}+{b.Mags} reload {b.Reload:F1} stuck {b.SinceMoved:F1}; wants {t.Duty} ({t.X:F1},{t.Z:F1}) node {t.Node} other {t.Other}, way {(b.Node >= 0 && t.Node >= 0 ? _g.PathLength(b.Node, t.Node) : -1):F0}"); } return "nobody"; }
+    public string Describe(int id) { for (var i = 0; i < _b.Length; i++) if (_b[i].Id == id) { ref var b = ref _b[i]; ref var t = ref _task[i]; return FormattableString.Invariant($"{id} {b.Role} {b.Act} ({b.X:F1},{b.Z:F1}) v({b.VX:F2},{b.VZ:F2}) trench {b.InTrench} node {b.Node} climb {b.Climb:F2} press {b.Press:F2} nerve {b.Nerve:F0} target {b.Target} shots {b.Rounds}+{b.Mags} reload {b.Reload:F1} stuck {b.SinceMoved:F1}; wants {t.Duty} ({t.X:F1},{t.Z:F1}) node {t.Node} other {t.Other}, way {(b.Node >= 0 && t.Node >= 0 ? _g.PathLength(b.Node, t.Node) : -1):F0}"); } return "nobody"; }
 
     /// <summary>One number for everything that matters (bodies, plans, ground), to compare two runs.</summary>
     public ulong Hash()

@@ -31,7 +31,7 @@ public class V011bSupplyPanelTests
         using var d = new B5PanelTests.Desk(); var sim = d.Sim; var w = typeof(BattleSim).GetField("_w", Any)!.GetValue(sim)!; var ship = w.GetType().GetField("Ship", Any)!.GetValue(w)!;
         T F<T>(object o, string name) => (T)o.GetType().GetField(name, Any)!.GetValue(o)!;
         var kind = sim.BuildingKinds.First(k => k.Name == "depot").Number; var depot = typeof(BattleSim).GetMethod("Place", Any)!.Invoke(sim, [kind, F<float>(ship, "X") + 60, F<float>(ship, "Z") + 60, 0f, 1f])!;
-        var number = F<int>(depot, "Number"); F<int[]>(depot, "Has")[(int)Good.Shells] = 12; F<int[]>(depot, "Has")[(int)Good.Coal] = 5; F<int[]>(depot, "Coming")[(int)Good.Rounds] = 3; for (var t = 0; t < 25; t++) sim.Step();
+        var number = F<int>(depot, "Number"); F<int[]>(depot, "Has")[(int)Good.Shells] = 12; F<int[]>(depot, "Has")[(int)Good.Coal] = 5; F<int[]>(depot, "Coming")[(int)Good.Cartridges] = 3; for (var t = 0; t < 25; t++) sim.Step();
 
         // The depot's panel (note 21): each line says what it is, with its most; nothing else but its name and health.
         var panels = new WarPanels(d.C); var p = new Paper(); d.C.ChosenBuilding = number; panels.Update(d.C, d.I); panels.Draw(d.C, p);

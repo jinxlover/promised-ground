@@ -1,6 +1,6 @@
 {
   "_": "How each side behaves. Distances in metres, times in seconds, shares 0..1. First guesses, then changed by watching battles",
-  "household": { "size": 125, "shovellers": 0.085, "biers": 0.008, "beadles": 0.03, "censers": 0.035, "porters": 0.05, "scouts": 5, "burrows": 26, "seamShare": 0.3, "seams": [ "iron", "coal", "iron", "stone", "iron", "crude", "copper", "heavy" ] },
+  "household": { "size": 125, "shovellers": 0.085, "biers": 0.008, "beadles": 0.03, "censers": 0.035, "porters": 0.05, "biters": 0.04, "scouts": 5, "burrows": 26, "seamShare": 0.3, "seams": [ "iron", "coal", "iron", "stone", "iron", "crude", "copper", "heavy" ] },
   "fireHousehold": { "_": "A fire nest, once the Hive has learnt flame: shares of each kind, the rest Blade bugs", "tapers": 0.30, "censers": 0.08, "shovellers": 0.10, "beadles": 0.03, "porters": 0.05, "biers": 0 },
   "bugs": {
     "scoutPatience": 70, "scoutNear": 62, "reportReach": 22, "signal": 130,
@@ -12,7 +12,7 @@
     "mound": 1.0, "moundRadius": 2.6, "moundPause": 9, "moundsEach": 1, "gunFade": 0.004, "costFade": 0.0025,
     "carryQuiet": 12, "shock": 4.0, "noReturn": 45
   },
-  "squads": {
+  "squads": { "most": 60, "postGap": 1.8, "lineGap": 6, "closeEnough": 3, "closeCrowd": 3, "stallAfter": 2.5, "stallTries": 4, "stallTurn": 1.0, "stallRest": 12, "lookAhead": 10, "trenchCost": 6, "stallClear": 10,
     "size": 11, "frontShare": 0.6, "outposts": 3, "reserveShare": 0.22, "howitzers": 6, "mortars": 4, "crew": 4,
     "spacing": 3.0, "outpostAhead": 68, "outpostLeave": 62, "outpostCrowd": 9,
     "fireFrom": 85, "holdFire": 1.0, "reportDelay": 3.0, "hear": 60,
@@ -25,9 +25,13 @@
     "pressFade": 0.55, "pinned": 0.75, "down": 0.65, "downBlast": 0.5, "bleed": 90, "treat": 8, "treatMedic": 4, "back": 60, "backHealth": 0.6, "drag": 1.1, "rescueReach": 28,
     "climb": 0.9, "drop": 0.35, "skillLeast": 0.75, "skillMost": 1.35
   },
-  "poses": { "_": "Poses (Build 5, AE 2 and the owner's Q11): out of cover a man picks a pose at each order and keeps it. calm and pressed: the share that picks each; the gunner, launcher and sergeant keep their own. aim: times the spread; hide: the share of ranged hits that still land on him",
+  "poses": { "_": "Poses (Build 5, AE 2 and the owner's Q11): out of cover a man picks a pose at each order and keeps it. calm and pressed: the share that picks each; the gunner, launcher and sergeant keep their own. aim: times the spread; hide: the share of ranged hits that still land on him; pace (v0.1.2, entrench W2): a squad set crouched or prone walks there at this share of a run (stand: they run upright)",
       "calm": { "stand": 0.4, "crouch": 0.4, "prone": 0.2 }, "pressed": { "stand": 0, "crouch": 0.5, "prone": 0.5 }, "gunner": "prone", "launcher": "crouch", "sergeant": "stand",
-      "aim": { "stand": 1, "crouch": 0.8, "prone": 0.65 }, "hide": { "stand": 1, "crouch": 0.75, "prone": 0.5 } },
+      "aim": { "stand": 1, "crouch": 0.8, "prone": 0.65 }, "hide": { "stand": 1, "crouch": 0.75, "prone": 0.5 },
+      "pace": { "stand": 1, "crouch": 0.45, "prone": 0.18 } },
   "selfCare": { "_": "Soldiers care for their own lives (Build 5, AB 26). Seconds and metres",
-      "lead": 2, "clear": 3, "lane": 1.5, "reach": 8, "every": 3, "squadReach": 12, "crouch": 0.2, "prone": 0.5, "overrun": 2.5, "spent": 0.4, "rest": 30, "rescueSafe": 15, "dangers": 128 }
+      "lead": 2, "clear": 3, "lane": 1.5, "reach": 8, "every": 3, "squadReach": 12, "crouch": 0.2, "prone": 0.5, "overrun": 2.5, "spent": 0.4, "rest": 30, "rescueSafe": 15, "dangers": 128 },
+  "sergeant": { "_": "v0.1.2 (sergeant W5): the squad's sergeant runs the fight where it was sent. Metres, seconds, degrees; War/BattleSim.War.Sergeant.cs says each",
+      "area": 35, "reSettle": 60, "settle": 12, "settleEach": 12, "rearWatch": 1, "perTarget": 3, "suppressMen": 2, "suppressFor": 6, "reloadShare": 0.34, "grenadeCrowd": 4,
+      "leaderless": 3, "handOver": 20, "officer": 0.5, "quiet": 40, "quietFor": 10, "scavenge": 25, "smokeEvery": 20, "engageAt": 0.8, "shareEvery": 10, "hurt": 0.6 }
 }

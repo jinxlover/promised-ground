@@ -15,7 +15,7 @@ public sealed class WarYard : ILivePart
 {
     private sealed class Site { public int Id, Version, Full, Busy, Good, Seen, Inside, Age; public bool Roof; public PlaceView P; public BuildingInfo K; public required BoxLot Lot; }
     private readonly BoxPass? _pass; private readonly IWar? _war; private readonly Dictionary<int, Site> _sites = []; private BuildingInfo?[] _info = []; private int _round; private readonly List<int> _gone = [];
-    private PowerDraw? _power; private BeltDraw? _belts; private FenceDraw? _fence; private HoleDraw? _holes;
+    private HoleDraw? _holes; // v0.1.2 (C0): the power, belt and fence draws went with them
     private BoxLot _l = null!; private float _built, _hurt, _high; private Dice _d; private bool _roof, _bugs; private int _inside;
     // v0.1.1 (bugwire): the bug works' stand-in colours, from their materials (tools/blender/humans/make_materials.py, the seven bug layers).
     private static readonly Vector3 Turf = new(0.15f, 0.12f, 0.14f), Paste = new(0.40f, 0.36f, 0.30f), Shell = new(0.28f, 0.19f, 0.11f), Copper = new(0.17f, 0.11f, 0.07f), Seam = new(0.09f, 0.22f, 0.16f),
@@ -28,7 +28,7 @@ public sealed class WarYard : ILivePart
     public WarYard(LiveContext c)
     {
         if (c.Sim is not IWar { AtWar: true } war) return; _war = war; _pass = new BoxPass(c.Gpu, c.Renderer.Lighting); _pass.SetOrigin(c.OriginX, c.OriginZ); c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass);
-        _power = new PowerDraw(c, war); _belts = new BeltDraw(c, war); _fence = new FenceDraw(c, war); _holes = new HoleDraw(c, war); // Build 4 draw hooks, each its track's
+        _holes = new HoleDraw(c, war); // Build 4 draw hook
         var kinds = war.BuildingKinds; _info = [.. c.Sim.Kinds.Select(k => { foreach (var b in kinds) if (k.IsPlace && b.Name == k.Name) return (BuildingInfo?)b; return null; })];
     }
 
@@ -49,7 +49,7 @@ public sealed class WarYard : ILivePart
 
     public void Frame(LiveContext c)
     {
-        if (_pass is null) return; _pass.SetOrigin(c.OriginX, c.OriginZ); _power!.Frame(c); _belts!.Frame(c); _fence!.Frame(c); _holes!.Frame(c); if (_sites.Count == 0) return;
+        if (_pass is null) return; _pass.SetOrigin(c.OriginX, c.OriginZ); _holes!.Frame(c); if (_sites.Count == 0) return;
         // The cut-away follows the camera every frame, so zooming in while the game is paused still takes the roof off (OnTick runs only when the rules step).
         var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom;
         foreach (var s in _sites.Values)
@@ -71,7 +71,12 @@ public sealed class WarYard : ILivePart
     /// <summary>Build 5 (item 9, b5-ghosts): whether this kind is drawn as boxes here (lines are drawn by the land and their own parts, bug holes by HoleDraw). The ghosts ask the same.
     /// Build 5 (buildings-wire W4, item 8): not a kind with a model of its own (assets/places/&lt;kind&gt;.place): PlacesPart draws it, its ruin and its ghost.</summary>
     public static bool DrawsBoxes(in BuildingInfo k) => Boxed(k) && !Modelled(k.Name);
-    private static bool Boxed(in BuildingInfo k) => !k.Does.IsLine() && k.Does != Purpose.BugHole;
+    /// <summary>v0.1.2 (warart): barbed wire and tank traps are drawn piece by piece from their own models (barbed_wire_*.place, tank_traps_*.place; the defences track), never as boxes.</summary>
+    private static bool Boxed(in BuildingInfo k) => !k.Does.IsLine() && k.Does is not (Purpose.BugHole or Purpose.Wire or Purpose.Traps);
+    /// <summary>v0.1.2 (warart): the piece models a line kind is drawn with instead of a model of its own (null: it has none, or is not drawn in pieces). Every state of the wire
+    /// (whole, sagging, cut, pressed flat) and its end picket; a tank trap standing and thrown aside. NoStandInPlacesTests checks each loads.</summary>
+    public static string[]? PiecesOf(Purpose does) => does switch { Purpose.Wire => WirePieces, Purpose.Traps => TrapPieces, _ => null };
+    public static readonly string[] WirePieces = ["barbed_wire_whole", "barbed_wire_sagging", "barbed_wire_cut", "barbed_wire_flat", "barbed_wire_picket"], TrapPieces = ["tank_traps_standing", "tank_traps_thrown"];
     /// <summary>Build 5 (buildings-wire W4): the kind has its own model file (a names.json stand-in does not count). Asked once a kind; the answer is kept.</summary>
     public static bool Modelled(string kind) { lock (Own) { if (!Own.TryGetValue(kind, out var m)) Own[kind] = m = PlaceModel.Exists(kind); return m; } }
     private static readonly Dictionary<string, bool> Own = [];
@@ -205,5 +210,5 @@ public sealed class WarYard : ILivePart
         for (var i = 0; i < 6; i++) { var a = i * MathF.Tau / 6 + 0.5f; Put(MathF.Cos(a) * w * 0.88f, 0, MathF.Sin(a) * d * 0.88f, w * 0.13f, h * 0.13f, d * 0.13f, Shell, 0, 1, a); } Put(0, h * 0.68f, 0, w * 0.12f, h * 0.08f, d * 0.12f, Sap, 0, 0); Put(0, 0, d * 0.80f, w * 0.16f, h * 0.11f, 0.3f, new Vector3(0.008f, 0.006f, 0.008f), 0, 0);
     }
 
-    public void Dispose() { _holes?.Dispose(); _power?.Dispose(); _belts?.Dispose(); _fence?.Dispose(); _pass?.Dispose(); }
+    public void Dispose() { _holes?.Dispose(); _pass?.Dispose(); }
 }

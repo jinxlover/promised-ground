@@ -37,8 +37,11 @@ public struct SkinVertex
     public Vector4 Weights;
 }
 
-/// <summary>Triangles of one material. <paramref name="Skin"/> (one entry per vertex) when the mesh is skinned.</summary>
-public sealed record ModelPart(int Material, MeshVertex[] Vertices, uint[] Indices, SkinVertex[]? Skin = null);
+/// <summary>Triangles of one material. <paramref name="Skin"/> (one entry per vertex) when the mesh is skinned.
+/// <paramref name="Glow"/> (v0.1.2 bugart, one entry per vertex, the glTF attribute <c>_GLOW</c>): a bug's night glow dots as four bytes,
+/// x how much this place glows, y the dots' spacing (0..1 = 0..0.4 m), z the share of places that carry a dot, w the kind's own pattern seed
+/// (tools/blender/bugs/paint.py glow). Null: it never glows.</summary>
+public sealed record ModelPart(int Material, MeshVertex[] Vertices, uint[] Indices, SkinVertex[]? Skin = null, uint[]? Glow = null);
 
 /// <summary>One level of detail (node LOD0, LOD1, ...).</summary>
 public sealed record ModelLod(string Name, IReadOnlyList<ModelPart> Parts)
@@ -304,6 +307,8 @@ public static class GlbLoader
                 var uvs = attributes.TryGetValue("TEXCOORD_0", out var uvAccessor) ? ReadFloats(gltf, bin, path, uvAccessor, 2) : null;
                 var colours = attributes.TryGetValue("COLOR_0", out var colourAccessor) ? ReadColours(gltf, bin, path, colourAccessor) : null;
                 var tangents = attributes.TryGetValue("TANGENT", out var tangentAccessor) ? ReadFloats(gltf, bin, path, tangentAccessor, 4) : null;
+                var glow = attributes.TryGetValue("_GLOW", out var glowAccessor) ? ReadColours(gltf, bin, path, glowAccessor) : null; // v0.1.2 bugart: a bug's night glow dots
+                if (glow is not null && glow.Length != count * 4) throw new AssetException(path, $"mesh {meshIndex} has a _GLOW of another length than its positions");
                 if (normals.Length != count * 3 || (uvs is not null && uvs.Length != count * 2) ||
                     (colours is not null && colours.Length != count * 4) || (tangents is not null && tangents.Length != count * 4))
                     throw new AssetException(path, $"mesh {meshIndex} has attributes of different lengths");
@@ -368,7 +373,7 @@ public static class GlbLoader
                 }
                 else
                     throw new AssetException(path, $"mesh {meshIndex} uses material {primitive.Material}, which does not exist");
-                yield return new ModelPart(material, vertices, indices, skin);
+                yield return new ModelPart(material, vertices, indices, skin, glow is null ? null : PackGlow(glow));
             }
         }
     }
@@ -384,6 +389,7 @@ public static class GlbLoader
             var indices = new List<uint>();
             var skinned = g.All(p => p.Skin is not null);
             var skin = new List<SkinVertex>();
+            var glows = g.Any(p => p.Glow is not null); var glow = new List<uint>(); // v0.1.2 bugart: a part without glow glows nowhere
             foreach (var part in g)
             {
                 var start = (uint)vertices.Count;
@@ -391,8 +397,10 @@ public static class GlbLoader
                 indices.AddRange(part.Indices.Select(i => i + start));
                 if (skinned)
                     skin.AddRange(part.Skin!);
+                if (glows)
+                    glow.AddRange(part.Glow ?? new uint[part.Vertices.Length]);
             }
-            return new ModelPart(g.Key, vertices.ToArray(), indices.ToArray(), skinned ? skin.ToArray() : null);
+            return new ModelPart(g.Key, vertices.ToArray(), indices.ToArray(), skinned ? skin.ToArray() : null, glows ? glow.ToArray() : null);
         }).ToList();
 
     /// <summary>
@@ -606,6 +614,16 @@ public static class GlbLoader
         for (var c = 0; c < components; c++)
             result[i * components + c] = BitConverter.ToSingle(data[(i * stride + c * 4)..]);
         return result;
+    }
+
+    /// <summary>v0.1.2 bugart: four 0..1 values a vertex as four bytes (x lowest).</summary>
+    public static uint[] PackGlow(float[] values)
+    {
+        var packed = new uint[values.Length / 4];
+        for (var i = 0; i < packed.Length; i++)
+            for (var c = 0; c < 4; c++)
+                packed[i] |= (uint)MathF.Round(Math.Clamp(values[i * 4 + c], 0f, 1f) * 255f) << c * 8;
+        return packed;
     }
 
     private static float[] ReadColours(Brutal.GltfApi.Gltf gltf, byte[] bin, string path, int index)

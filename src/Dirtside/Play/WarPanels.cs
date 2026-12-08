@@ -6,13 +6,19 @@ namespace Dirtside.Play;
 /// <summary>
 /// The war's panels: the building in hand (the headquarters with its two lines, a works and what it makes, a depot and its supply), and beside them research, supply over the
 /// whole side. Everything shown is asked of <see cref="IWar"/>; every button gives an <see cref="Order"/>. What can't be done now is grey and says why, with the count where a limit bites.
+/// v0.1.2 (ui-build W4; B13 gaps 25, 45-47, 49, 53): Ctrl+click on one of our buildings takes every one of its kind on screen (the panel says how many; a recipe, Stop production, the
+/// meeting point and Deconstruct go to all); at the ship a right click on a make tile keeps making it (a loop mark; it waits for goods, never stops), Shift+click queues five, each
+/// tile says how many wait and a right click takes the last back; Improve where research gave a better kind; the next idle building on its key; while Supply is open, faint lines
+/// from each building to where its goods go, amber where they wait, red where cut.
 /// </summary>
 public sealed class WarPanels : IPlayPart
 {
-    private const float Wide = 400; private static readonly Vector4 Green = new(0.42f, 0.66f, 0.26f, 1), Amber = new(0.95f, 0.52f, 0.07f, 1), Red = new(0.95f, 0.12f, 0.06f, 1);
-    private readonly IWar? _war; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly StoreNow[] _store = new StoreNow[16]; private readonly StockNow[] _stock = new StockNow[16]; private readonly LineNow[] _lines = new LineNow[256]; private readonly BuildingNow[] _all = new BuildingNow[1300]; private readonly KitInfo[] _kits = new KitInfo[16]; private int _kitN;
+    private const float Wide = 400; private static Vector4 Green => Palette.Good; private static Vector4 Amber => Palette.Warn; private static Vector4 Red => Palette.Bad; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
+    private readonly IWar? _war; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly StoreNow[] _store = new StoreNow[16]; private readonly StockNow[] _stock = new StockNow[16]; private readonly LineNow[] _lines = new LineNow[256]; private readonly BuildingNow[] _all = new BuildingNow[IWar.MostBuildings + 64]; private readonly KitInfo[] _kits = new KitInfo[16]; private int _kitN;
     private IReadOnlyList<MakeInfo> _makes = []; private IReadOnlyList<RecipeInfo> _recipes = []; private IReadOnlyList<BuildingInfo> _kinds = []; private long _asked = -100; private int _linesN, _allN;
-    private bool _rally, _supply; private float _now; private long _treeAsked = -1;
+    private bool _rally, _supply, _point; private float _now; private long _treeAsked = -1; // v0.1.2 (defences W3): _point: a spotlight's Point waits for its spot
+    // v0.1.2 (ui-build W4): several of one kind chosen at once (Ctrl+click): their Numbers, for the building in hand _groupOf; the window's size as last drawn; the next idle building's turn.
+    private readonly int[] _group = new int[256]; private int _groupN, _groupOf = -1; private Vector2 _window = new(1920, 1080); private int _idleTurn = -1;
     /// <summary>Build 4: the research tree (Play/ResearchTree.cs), opened with I and the Research buttons. It replaced the Research list.</summary>
     private readonly ResearchTree _tree = new();
 
@@ -28,12 +34,67 @@ public sealed class WarPanels : IPlayPart
     public void Update(PlayContext c, PlayInput input)
     {
         _now += input.Dt; if (_war is null) return; if (_war.Tick - _asked >= 20 || _kinds.Count == 0) Ask();
+        if (_groupOf != c.ChosenBuilding) { _groupN = 0; _groupOf = -1; } // the building in hand changed: the group is let go
+        if (_groupOf != c.ChosenBuilding && c.ChosenBuilding >= 0 && c.ChosenBuildings.Count > 1 && c.ChosenBuildings.Contains(c.ChosenBuilding)) { _groupN = 0; foreach (var h in c.ChosenBuildings) if (_groupN < _group.Length) _group[_groupN++] = h; _groupOf = c.ChosenBuilding; } // Wave 4 join: a group the commands chose (a building number key, rtsui) is the panel's group too
+        if (input.Ctrl && !input.Alt && input.LeftPressed && !input.OverPanel && c.Planning < 0 && !c.BarOpen && c.Direct == DirectView.None && !c.MapOpen) ManyOfKind(c, input); // Ctrl+click: every one of a kind
+        if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["idle.building"])) NextIdle(c); // B13 gap 49
         if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["research"])) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
         if (_tree.Open && input.Take("Escape") && !_tree.ClearFind()) _tree.Open = false; // Build 5 (item 22): Esc clears the research search first
         if (_supply && !_tree.Open && input.Take("Escape")) _supply = false; // v0.1.1b (tutorial-run note 20): Esc closes an open panel before it opens the menu
+        if (_point) { if (c.ChosenBuilding < 0 || input.Take("Escape") || input.RightPressed && !input.OverPanel) { _point = false; input.RightPressed = false; return; } if (input.LeftPressed && !input.OverPanel && c.Ground(input.Mouse) is { } spot) { input.LeftPressed = input.LeftDown = input.LeftReleased = false; c.Battle.Give(new Order(OrderKind.Point, c.ChosenBuilding, spot.X, spot.Y)); c.Deeds.Did("order point"); _point = false; } return; } // v0.1.2 (defences W3)
+        if (!_rally && !input.Ctrl && input.LeftPressed && !input.OverPanel) { _groupN = 0; _groupOf = -1; c.ChosenBuildings.Clear(); } // a plain click lets the group go
         if (!_rally) return; if (c.ChosenBuilding < 0 || input.Take("Escape") || input.RightPressed && !input.OverPanel) { _rally = false; input.RightPressed = false; return; }
-        if (input.LeftPressed && !input.OverPanel && c.Ground(input.Mouse) is { } at) { input.LeftPressed = input.LeftDown = input.LeftReleased = false; c.Battle.Give(new Order(OrderKind.Rally, c.ChosenBuilding, at.X, at.Y)); c.Deeds.Did("rally"); _rally = false; }
+        if (input.LeftPressed && !input.OverPanel && c.Ground(input.Mouse) is { } at) { input.LeftPressed = input.LeftDown = input.LeftReleased = false; foreach (var n in Chosen(c)) c.Battle.Give(new Order(OrderKind.Rally, n, at.X, at.Y)); c.Deeds.Did("rally"); _rally = false; }
     }
+
+    /// <summary>The building in hand, or every one of the group chosen with it (Ctrl+click).</summary>
+    private ReadOnlySpan<int> Chosen(PlayContext c) { if (_groupN > 0 && _groupOf == c.ChosenBuilding) return _group.AsSpan(0, _groupN); _group[0] = c.ChosenBuilding; _groupOf = -1; _groupN = 0; return _group.AsSpan(0, c.ChosenBuilding >= 0 ? 1 : 0); }
+    /// <summary>For the tests: how many are chosen with the building in hand (1 without a group).</summary>
+    public int ChosenCount(PlayContext c) => _groupN > 0 && _groupOf == c.ChosenBuilding ? _groupN : c.ChosenBuilding >= 0 ? 1 : 0;
+
+    /// <summary>v0.1.2 (ui-build W4; B13 gap 25): Ctrl+click on one of our standing buildings (no man under the mouse): it is in hand, and with it every one of its kind on screen.</summary>
+    private void ManyOfKind(PlayContext c, PlayInput input)
+    {
+        if (c.Pick(input.Mouse, 12) >= 0 || c.Ground(input.Mouse) is not { } m) return; var n = _war!.CopyBuildings(_all); _allN = n; var hit = -1;
+        for (var i = 0; i < n && hit < 0; i++) { ref var b = ref _all[i]; if (b.Side == Side.Humans && !b.Ruin && KindOf(b) is { } k && k.Does != Purpose.Headquarters && Under(b, k, m)) hit = i; }
+        if (hit < 0) return; input.LeftPressed = input.LeftDown = input.LeftReleased = false; var kind = _all[hit].Kind; var built = _all[hit].Built >= 1;
+        Span<Vector2> view = stackalloc Vector2[4]; var seen = View(c, view); _groupN = 0;
+        for (var i = 0; i < n && _groupN < _group.Length; i++) { ref var b = ref _all[i]; if (b.Kind != kind || b.Side != Side.Humans || b.Ruin || b.Built >= 1 != built || i != hit && seen && !InQuad(view, new Vector2(b.X, b.Z))) continue; _group[_groupN++] = b.Number; }
+        c.ChosenBuilding = _all[hit].Number; _groupOf = c.ChosenBuilding; c.Deeds.Did("buildings of a kind");
+        c.ChosenBuildings.Clear(); if (_groupN > 1) for (var i = 0; i < _groupN; i++) c.ChosenBuildings.Add(_group[i]); // Wave 4 join: the commands see the same group (number keys, Look at selected; rtsui)
+    }
+    private static bool Under(in BuildingNow b, BuildingInfo k, Vector2 m) { float dx = m.X - b.X, dz = m.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw); return MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f; }
+    /// <summary>The ground seen in the window, as four corners (false: part of it is sky; then every one counts).</summary>
+    private bool View(PlayContext c, Span<Vector2> q)
+    {
+        Span<Vector2> at = [Vector2.Zero, new(_window.X, 0), _window, new(0, _window.Y)]; for (var i = 0; i < 4; i++) { if (c.Ground(at[i]) is not { } g) return false; q[i] = g; } return true;
+    }
+    private static bool InQuad(ReadOnlySpan<Vector2> q, Vector2 p) { var sign = 0; for (var i = 0; i < 4; i++) { var a = q[i]; var b = q[(i + 1) & 3]; var cross = (b.X - a.X) * (p.Y - a.Y) - (b.Y - a.Y) * (p.X - a.X); var s = MathF.Sign(cross); if (s == 0) continue; if (sign == 0) sign = s; else if (s != sign) return false; } return true; }
+
+    /// <summary>v0.1.2 (ui-build W4; B13 gap 49): the next building of ours with nothing to do, in hand and looked at; the count is on the top bar.</summary>
+    public void NextIdle(PlayContext c)
+    {
+        if (_war is null) return; _allN = _war.CopyBuildings(_all); var found = -1;
+        for (var k = 1; k <= _allN && found < 0; k++) { var i = (_idleTurn + k) % Math.Max(1, _allN); if (i >= 0 && i < _allN && Idle(_war, _all[i], _kinds, _queue)) found = i; }
+        if (found < 0) { c.ChosenBuilding = -1; return; } _idleTurn = found; ref var b = ref _all[found]; c.ChosenBuilding = b.Number; c.Camera.Focus = c.Live.Place(b.X, b.Z); c.Jump(new Vector2(b.X, b.Z), c.Camera.ViewWidthMetres); c.Deeds.Did("idle building");
+    }
+
+    /// <summary>A building of ours that makes things and does nothing now: a works with nothing chosen or held up, an Ore Mine or farm held up, the ship with nothing to make. A works
+    /// that stood down because it holds enough is not idle (it was told so).</summary>
+    public static bool Idle(IWar war, in BuildingNow b, IReadOnlyList<BuildingInfo> kinds, QueueNow[] queue)
+    {
+        if (b.Side != Side.Humans || b.Ruin || b.Built < 1 || b.Doomed || b.Enough || (uint)b.Kind >= (uint)kinds.Count) return false;
+        switch (kinds[b.Kind].Does)
+        {
+            case Purpose.Works: return b.Recipe < 0 || b.Why != "";
+            case Purpose.Mine or Purpose.Farm: return b.Why != "";
+            case Purpose.Headquarters: { var n = war.CopyQueue(b.Number, queue); for (var i = 0; i < n; i++) if ((uint)queue[i].Make < (uint)war.Makes.Count && war.Makes[queue[i].Make].Made != Made.Research) return false; return true; }
+            default: return false;
+        }
+    }
+    private static readonly BuildingNow[] IdleAll = new BuildingNow[IWar.MostBuildings + 64]; private static readonly QueueNow[] IdleQueue = new QueueNow[64];
+    /// <summary>How many of our buildings are idle (the top bar's count; the window's thread only).</summary>
+    public static int IdleCount(IWar war) { var kinds = war.BuildingKinds; var n = war.CopyBuildings(IdleAll); var m = 0; for (var i = 0; i < n; i++) if (Idle(war, IdleAll[i], kinds, IdleQueue)) m++; return m; }
 
     private void Ask()
     {
@@ -55,13 +116,17 @@ public sealed class WarPanels : IPlayPart
         var clicked = u.Tile(picture, label, t.Wide, off, cost, _have.Have); var spot = u.LastTile; if (now) ui.Box(spot.At + new Vector2(0, spot.Size.Y - UiStyle.Underline), new Vector2(spot.Size.X, UiStyle.Underline), Ui.Orange);
         if (u.LastHover) u.Card(picture, label, means, cost, seconds, _have.Have, crew, off); return clicked;
     }
+    /// <summary>"Rifle squad (3)": a make's name with how many of it wait (v0.1.2, 3-hour run issue 15), kept once made.</summary>
+    private string Waiting(string shown, int n) { var key = (shown, n); if (!_waits.TryGetValue(key, out var s)) _waits[key] = s = $"{shown} ({n})"; return s; }
+    private readonly Dictionary<(string, int), string> _waits = [];
     /// <summary>"Makes 50", kept once made.</summary>
     private string Many(int n) { if (n <= 1) return ""; if (!_many.TryGetValue(n, out var s)) _many[n] = s = $"Makes {n}"; return s; }
 
     public void Draw(PlayContext c, IUi ui)
     {
         if (c.Direct != DirectView.None) return; // Build 5 (owner): first person hides the commander's side panels; T back to commanding brings them back
-        if (_war is not { } w || c.MapOpen) return; var at = new Vector2(ui.Size.X - Wide - 8, UiStyle.PanelsY); _have.Refresh(w);
+        if (_war is not { } w || c.MapOpen) return; var at = new Vector2(ui.Size.X - Wide - 8, UiStyle.PanelsY); _have.Refresh(w); _window = ui.Size;
+        if (_supply) Flow(ui); // v0.1.2 (ui-build W4; B13 gap 53): where goods go, on the ground
         Corner(c, ui);
         if (_tree.Open) { if (_treeAsked != _asked) { _treeAsked = _asked; _tree.Set(_makes, (s, size) => ui is Ui u ? u.Measure(s, size) : s.Length * size * 0.5f); } _tree.Draw(c, ui, w); return; } // the tree covers the rest
         if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && b.Side == Side.Humans && KindOf(b) is { } k) { Building(c, ui, at, b, k); at.X -= Wide + 8; }
@@ -78,6 +143,7 @@ public sealed class WarPanels : IPlayPart
         {
             ui.Call("panel.research"); if (ui.Button(_tree.Open ? "Research  (open)" : "Research", 124)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
             ui.Call("panel.supply"); if (ui.Button(_supply ? "Supply  (open)" : "Supply", 124)) { _supply = !_supply; c.Deeds.Did("open supply"); }
+            ui.Call("panel.records"); if (ui.Button(Records.Open ? "Records  (open)" : "Records", 124)) Records.Open = !Records.Open; // v0.1.2 (app; B13 gap 54)
         }
         ui.EndPanel();
     }
@@ -91,19 +157,20 @@ public sealed class WarPanels : IPlayPart
         ui.Text($"Inside: {b.Inside} of {b.Room}", Ui.Bone, 14); ui.Call("bunker.leave");
         if (!ui.Button("Leave", 120)) return;
         float x = b.X - MathF.Sin(b.Yaw) * (k.HalfDeep + 5), z = b.Z - MathF.Cos(b.Yaw) * (k.HalfDeep + 5); var sent = new HashSet<int>();
-        foreach (ref readonly var m in c.Battle.Bodies) if (m.Side == Side.Humans && m.Within == b.Number && m.Where == 3 && c.Battle.GroupOf(m.Id) is >= 0 and var g && sent.Add(g)) c.Battle.Give(new Order(OrderKind.Move, g, x, z));
+        foreach (ref readonly var m in c.Battle.Bodies) if (m.Side == Side.Humans && m.Within == b.Number && WhereIs.InBuilding(m.Where) && c.Battle.GroupOf(m.Id) is >= 0 and var g && sent.Add(g)) c.Battle.Give(new Order(OrderKind.Move, g, x, z));
         c.Deeds.Did("bunker leave");
     }
 
     private void Building(PlayContext c, IUi ui, Vector2 at, in BuildingNow b, BuildingInfo k)
     {
         if (!ui.Panel("building", k.Shown, at, new Vector2(Wide, Tall(ui, at)), false)) { ui.EndPanel(); return; }
+        var many = ChosenCount(c); if (many > 1) ui.Text(Count(many), Ui.Glow, 15); // v0.1.2 (ui-build W4): several of one kind
         if (k.Does is Purpose.Depot or Purpose.Crate) { Holder(c, ui, b, k); ui.EndPanel(); return; } // v0.1.1 (A2, the owner): a supply depot or an ammo crate only shows what it holds
         ui.Text(k.Means, Ui.Dim, 14);
         if (b.Ruin) ui.Text("In ruins. Engineers can mend it.", Amber, 14);
         else if (b.Built < 1) ui.Text($"Being built: {b.Built * 100:0}%{(b.Why != "" ? ". " + b.Why : "")}", Amber, 14);
         else if (b.Why != "") ui.Text(b.Why, Amber, 14);
-        if (b.HealthFull > 0) ui.Text($"Health {b.Health / b.HealthFull * 100:0}%{(b.CrewFull > 0 ? $"    Workers {b.Crew} of {b.CrewFull}" : "")}", Ui.Bone, 14);
+        if (b.HealthFull > 0) ui.Text($"Health {b.Health / b.HealthFull * 100:0}%{(b.CrewFull > 0 ? $"    Labourers {b.Crew} of {b.CrewFull}" : "")}", Ui.Bone, 14);
         if (!b.Ruin && b.Built >= 1)
             switch (k.Does)
             {
@@ -111,20 +178,39 @@ public sealed class WarPanels : IPlayPart
                 case Purpose.Works: Works(c, ui, b, k); break;
                 case Purpose.Bunker: Bunker(c, ui, b, k); break;
                 case Purpose.Fitting: Fitting(c, ui, b, k); break;
+                case Purpose.Home: Home(ui, b); break; // v0.1.2 (economy W1)
+                case Purpose.Light: Spotlight(c, ui, b); break; // v0.1.2 (defences W3)
             }
-        if (k.Does != Purpose.Headquarters) Store(ui, b);
+        if (k.Does is not (Purpose.Headquarters or Purpose.Home)) Store(ui, b);
         ui.Space(4); if (k.Does != Purpose.Headquarters)
         {
-            { ui.Call("depot.first"); if (ui.Button(b.First ? "First: yes" : "First", 120)) { c.Battle.Give(new Order(OrderKind.First, b.Number, What: b.First ? 0 : 1)); c.Deeds.Did("first"); } ui.SameLine(); } // v0.1.1 (A2): never on a supply depot
-            ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: b.Doomed)); c.Deeds.Did(b.Doomed ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"
+            Improve(c, ui, b, k); // v0.1.2 (ui-build W4; B13 gap 47)
+            ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { var keep = b.Doomed; foreach (var n in Chosen(c)) if (_war!.Building(n, out var one)) c.Battle.Give(new Order(OrderKind.Deconstruct, n, one.X, one.Z, one.X, one.Z, Then: keep)); c.Deeds.Did(keep ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"; v0.1.2: to every one chosen
             if (b.Doomed) ui.Text("Marked for Deconstruct", Ui.Dim, 13); else if (b.Built < 1) ui.Text("Not built yet: full refund", Ui.Dim, 13);
-            ui.Text("First: seen to before all others", Ui.Dim, 13);
-            if (k.Does == Purpose.Gun) ui.Text("To move the gun: build a new pit, then Deconstruct this one", Ui.Dim, 13);
         }
         ui.EndPanel();
     }
 
-    /// <summary>A fitting hall (plan K): for every squad of soldiers within its reach, a button for each kit (grey: "First research: X", or it has it); a chosen squad further off can be
+    private readonly Dictionary<int, string> _counts = [];
+    /// <summary>"4 chosen", kept once made.</summary>
+    private string Count(int n) { if (!_counts.TryGetValue(n, out var s)) _counts[n] = s = $"{n} chosen"; return s; }
+
+    /// <summary>v0.1.2 (ui-build W4; B13 gap 47): "Improve: Bunkhouse" where research gave a better kind of this one (war.json "improves"): Engineers build it here, over this one, which
+    /// works until it is finished. Grey with the rules' reason where it can't be (the price is not a reason: it waits for goods).</summary>
+    private void Improve(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
+    {
+        if (b.Built < 1 || b.Ruin || b.Doomed) return;
+        foreach (var better in _kinds)
+        {
+            if (better.Improves != k.Name || better.Side != Side.Humans || !better.CanBuild || better.Locked != "") continue; var o = new Order(OrderKind.Build, -1, b.X, b.Z, b.X, b.Z, better.Number, Force: true); var g = _war!.CanBuild(o);
+            ui.Call("building.improve." + better.Name); var words = Improving(better.Shown);
+            if (ui is Ui u ? u.IconButton("order.improve", words, Wide - 28, g.Can ? null : g.Why) : ui.Button(words, Wide - 28)) { foreach (var n in Chosen(c)) if (_war.Building(n, out var one)) c.Battle.Give(o with { X = one.X, Z = one.Z, ToX = one.X, ToZ = one.Z }); c.Deeds.Did("improve " + better.Name); }
+        }
+    }
+    private readonly Dictionary<string, string> _improving = [];
+    private string Improving(string shown) { if (!_improving.TryGetValue(shown, out var s)) _improving[shown] = s = $"Improve: {shown}"; return s; }
+
+    /// <summary>A fitting hall (plan K): for every squad of soldiers within its reach, a button for each kit (grey: "Needs X", or it has it); a chosen squad further off can be
     /// called in. Then the kits, their prices, and what waits. Veterancy is never here: it is earned in battle.</summary>
     private void Fitting(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
     {
@@ -141,7 +227,7 @@ public sealed class WarPanels : IPlayPart
             ui.Text($"Squad {g.Number + 1}{(g.Squads > 1 ? $" ({g.Squads} squads joined)" : "")}: {(has == "" ? "no kit yet" : has)}", Ui.Bone, 14); var tiles = Tiles(ui);
             for (var i = 0; i < _kitN; i++)
             {
-                var kit = _kits[i]; var off = kit.Locked != "" ? "Needs research: " + (kit.Locked.StartsWith("Research: ") ? kit.Locked[10..] : kit.Locked) : (g.Kits & 1u << kit.Number) != 0 ? "Has it" : null;
+                var kit = _kits[i]; var off = kit.Locked != "" ? "Needs " + (kit.Locked.StartsWith("Research: ") ? kit.Locked[10..] : kit.Locked) : (g.Kits & 1u << kit.Number) != 0 ? "Has it" : null;
                 ui.Call($"kit.{kit.Name}.{g.Number}"); if (Tile(ui, i, tiles, CostCard.KitPicture(kit.Name), kit.Shown, off, kit.Cost, kit.Seconds, kit.Means, 0)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, g.Number + 1, What: kit.Number)); c.Deeds.Did("kit " + kit.Name); }
             }
         }
@@ -153,19 +239,67 @@ public sealed class WarPanels : IPlayPart
         }
     }
 
-    /// <summary>The ship: two lines, one for research and one for people, trucks and officers. Several wait in each; the first goes on.</summary>
+    /// <summary>v0.1.2 (economy W1): a home: its beds, and the population over the whole side (the cap the homes give).</summary>
+    /// <summary>v0.1.2 (defences W3): a spotlight: Point (the next click on the ground: it turns there and holds) and Sweep (back to sweeping its arc).</summary>
+    private void Spotlight(PlayContext c, IUi ui, in BuildingNow b)
+    {
+        ui.Call("order.point"); if (ui is Ui u ? u.IconButton("order.point", _point ? "[Point]" : "Point", 140, null, _point) : ui.Button(_point ? "[Point]" : "Point", 140)) { _point = !_point; _rally = false; if (_point) c.Deeds.Did("point"); }
+        ui.SameLine(); ui.Call("order.sweep"); if (ui is Ui u2 ? u2.IconButton("order.sweep", "Sweep", 140, null, false) : ui.Button("Sweep", 140)) { _point = false; c.Battle.Give(new Order(OrderKind.Sweep, b.Number)); c.Deeds.Did("order sweep"); }
+        if (_point) ui.Text("Click where it points", Ui.Dim, 13);
+    }
+
+    private void Home(IUi ui, in BuildingNow b)
+    {
+        var w = _war!.War; ui.Text($"Beds {b.Beds}", Ui.Bone, 14); ui.Text($"Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Dim, 14);
+    }
+
+    /// <summary>The ship: two lines, one for research and one for people, vehicles and officers. Several wait in each; the first goes on. v0.1.2: its bunks count toward the cap;
+    /// each make's tile says how many of it wait (3-hour run issue 15).</summary>
     private void Headquarters(PlayContext c, IUi ui, in BuildingNow b)
     {
-        ui.Space(4); ui.Text("Make", Ui.Bone, 15);
+        var w = _war!.War; ui.Text($"Bunks {b.Beds}    Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Bone, 14);
+        ui.Space(4); ui.Text("Make", Ui.Bone, 15); var queued = _war.CopyQueue(b.Number, _queue);
         var n = 0; var tiles = Tiles(ui); foreach (var m in _makes)
         {
-            if (m.Side != Side.Humans || m.Made == Made.Research) continue; ui.Call("make." + m.Name);
-            if (Tile(ui, n++, tiles, CostCard.MakePicture(m.Name), m.Shown, m.Why != "" ? m.Why : null, m.Cost, m.Seconds, m.Means, m.Crew)) { c.Battle.Give(new Order(OrderKind.Make, b.Number, What: m.Number)); c.Deeds.Did("make " + m.Name); }
+            if (m.Side != Side.Humans || m.Made == Made.Research) continue; ui.Call("make." + m.Name); var waits = 0; var last = -1; var loop = false; for (var i = 0; i < queued; i++) if (_queue[i].Make == m.Number) { waits++; last = i; loop |= _queue[i].Repeat; }
+            if (Tile(ui, n++, tiles, CostCard.MakePicture(m.Name), waits > 0 ? Waiting(m.Shown, waits) : m.Shown, m.Why != "" ? m.Why : null, m.Cost, m.Seconds, m.Means, m.Crew))
+            {
+                var times = ui is Ui { Shift: true } ? Math.Max(1, c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Builders.QueueMany : 5) : 1; // v0.1.2 (ui-build W4; B13 gap 46): Shift+click queues five
+                for (var t = 0; t < times; t++) c.Battle.Give(new Order(OrderKind.Make, b.Number, What: m.Number)); c.Deeds.Did("make " + m.Name);
+            }
+            if (ui is not Ui u) continue; var spot = u.LastTile; if (loop) Loop(u, spot);
+            if (u.RightOnLastTile) // v0.1.2 (ui-build W4; B13 gaps 45, 46): repeating: stop repeating; some wait: the last taken back; none: keep making it
+            {
+                if (loop || waits == 0) { c.Battle.Give(new Order(OrderKind.Make, b.Number, What: m.Number, Force: true)); c.Deeds.Did((loop ? "repeat off " : "repeat ") + m.Name); }
+                else { c.Battle.Give(new Order(OrderKind.Unmake, b.Number, What: last)); c.Deeds.Did("unmake"); }
+            }
         }
         Queue(c, ui, b, false); /* v0.1.1b (tutorial-run note 17): the waiting ones only, as buttons with their x; no heading, no "Nothing queued" */ ui.Space(4); ui.Text("Research", Ui.Bone, 15); Queue(c, ui, b, true); ui.Call("ship.research"); if (ui.Button(_tree.Open ? "Research tree (open)" : "Research tree  (I)", 180)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); } /* the tree itself is in the research tree, so this one stays short */
         ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground" : "Meeting point", 180)) _rally = !_rally; // v0.1.1b (note 17): the button alone
     }
 
+
+    /// <summary>The loop mark in a make tile's corner: it is made again and again (its icon; a small word on a window without the sheet).</summary>
+    private static void Loop(Ui u, UiPlace spot)
+    {
+        var size = MathF.Max(14, UiStyle.Tile * 0.3f); var at = spot.At + new Vector2(spot.Size.X - size - 3, 3);
+        if (!u.Icon("order.repeat", at, size)) { u.Box(at, new Vector2(size), Ui.Orange, 3); u.TextAt(at + new Vector2(size / 2, size / 2 - 7), "R", Ui.Bone, 11, true); }
+    }
+
+    /// <summary>v0.1.2 (ui-build W4; B13 gap 53): while Supply is open, a faint line on the ground from each building to where its goods go: thicker for more carriers on it, amber
+    /// where they wait, red where it is cut.</summary>
+    private void Flow(IUi ui)
+    {
+        var look = InterfaceData.Now.Flow;
+        for (var i = 0; i < _linesN; i++)
+        {
+            ref var l = ref _lines[i]; if (!_war!.Building(l.From, out var f) || !_war.Building(l.To, out var t)) continue;
+            var ink = l.State switch { LineState.Cut => Ink(look.Cut), LineState.Waiting => Ink(look.Waiting), LineState.Moving => Ink(look.Moving), _ => Ink(look.Moving) with { W = Ink(look.Moving).W * 0.5f } };
+            var width = MathF.Min(look.Widest, look.Width + look.PerCarrier * Math.Max(0, l.Trucks)); var a = new Vector2(f.X, f.Z); var e = new Vector2(t.X, t.Z); ui.Line(a, e, ink, width);
+            if (l.State == LineState.Cut && float.IsFinite(l.X + l.Z) && (l.X != 0 || l.Z != 0)) ui.Ring(new Vector2(l.X, l.Z), 2, ink, 2);
+        }
+    }
+    private static Vector4 Ink(float[] c) => c is { Length: >= 4 } ? new Vector4(c[0], c[1], c[2], c[3]) : Vector4.One;
 
     /// <summary>What waits in one of the two lines. A click takes one back and pays it back.</summary>
     private void Queue(PlayContext c, IUi ui, in BuildingNow b, bool research)
@@ -185,9 +319,9 @@ public sealed class WarPanels : IPlayPart
         var n = 0; var tiles = Tiles(ui); foreach (var r in _recipes)
         {
             if (r.Building != k.Name) continue; ui.Call("recipe." + WarBar.Key(r.Shown)); // the one making now is underlined
-            if (Tile(ui, n++, tiles, CostCard.RecipePicture(r.Name, r.Makes), r.Shown, r.Locked != "" ? "Needs research: " + r.Locked : null, r.From, r.Seconds, Many(r.Many), r.Crew, r.Number == b.Recipe)) { c.Battle.Give(new Order(OrderKind.Switch, b.Number, What: r.Number)); c.Deeds.Did("recipe " + WarBar.Key(r.Shown)); }
+            if (Tile(ui, n++, tiles, CostCard.RecipePicture(r.Name, r.Makes), r.Shown, r.Locked != "" ? "Needs " + r.Locked : null, r.From, r.Seconds, Many(r.Many), r.Crew, r.Number == b.Recipe)) { foreach (var one in Chosen(c)) c.Battle.Give(new Order(OrderKind.Switch, one, What: r.Number)); c.Deeds.Did("recipe " + WarBar.Key(r.Shown)); } // v0.1.2: to every one chosen
         }
-        if (b.Recipe >= 0) { ui.Call("recipe.none"); if (ui.Button("Stand still", 120)) c.Battle.Give(new Order(OrderKind.Switch, b.Number, What: -1)); }
+        if (b.Recipe >= 0 || ChosenCount(c) > 1) { ui.Call("recipe.none"); if (ui.Button("Stop production", 140)) foreach (var one in Chosen(c)) c.Battle.Give(new Order(OrderKind.Switch, one, What: -1)); }
     }
 
     private void Store(IUi ui, in BuildingNow b)
@@ -196,22 +330,39 @@ public sealed class WarPanels : IPlayPart
         ui.Text(s == "" ? "Holds nothing." : "Holds: " + s, Ui.Bone, 14);
     }
 
-    /// <summary>v0.1.1 (A2, the owner): a supply depot or an ammo crate: its name (the panel's title), health, what it holds and the most it holds ("Rounds 120 / 200"), nothing else.
-    /// An ammo crate also has Deconstruct. Ammunition it has none of is red.</summary>
+    /// <summary>v0.1.1 (A2, the owner): a supply depot or an ammo crate: its name (the panel's title), health, what it holds and the most it holds ("Laser cartridges 120 / 200"),
+    /// nothing else. Ammunition it has none of is red. v0.1.2 (crates W2, B2): an ammo crate isn't built, so it has no Deconstruct; it shows its three kinds with a switch for each
+    /// (lit: that kind is put in it; off: never, what is in it stays and can still be taken).</summary>
     private void Holder(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
     {
         if (b.Ruin) ui.Text("In ruins", Amber, 14); else if (b.Built < 1) ui.Text($"Being built: {b.Built * 100:0}%", Amber, 14);
         if (b.HealthFull > 0) ui.Text($"Health {b.Health / b.HealthFull * 100:0}%", Ui.Bone, 14);
-        if (!b.Ruin && b.Built >= 1)
-        {
-            var n = _war!.CopyStore(b.Number, _store);
-            for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var ammo = g.Good is Good.Rounds or Good.Shells or Good.Rockets; if (!ammo && g.Has == 0 || g.Most <= 0 && g.Has == 0) continue; var ink = ammo && g.Has == 0 ? Red : Ui.Bone; if (ui is Ui u) u.Holding(g.Good, g.Has, Math.Max(g.Most, g.Has), ink, name: _war.NameOf(g.Good)); else ui.Text($"{_war.NameOf(g.Good)} {g.Has} / {Math.Max(g.Most, g.Has)}", ink, 14); } // v0.1.1b (note 21): [icon] Ammunition 120 / 200
-        }
-        if (k.Does != Purpose.Crate) return; ui.Space(4); ui.Call("building.remove");
-        if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: b.Doomed)); c.Deeds.Did(b.Doomed ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; }
+        if (b.Ruin || b.Built < 1) return; var n = _war!.CopyStore(b.Number, _store);
+        if (k.Does == Purpose.Crate) { Crate(c, ui, b, n); return; }
+        for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var ammo = g.Good is Good.Cartridges or Good.Shells or Good.Rockets; if (!ammo && g.Has == 0 || g.Most <= 0 && g.Has == 0) continue; var ink = ammo && g.Has == 0 ? Red : Ui.Bone; if (ui is Ui u) u.Holding(g.Good, g.Has, Math.Max(g.Most, g.Has), ink, name: _war.NameOf(g.Good)); else ui.Text($"{_war.NameOf(g.Good)} {g.Has} / {Math.Max(g.Most, g.Has)}", ink, 14); }
     }
 
-    /// <summary>v0.1.1b (tutorial-run note 30): one line of supply that needs the player: held up (no truck or worker free) or cut. "Mine to the ship: Every truck is busy".</summary>
+    private static readonly Good[] CrateGoods = [Good.Cartridges, Good.Shells, Good.Rockets];
+    private static readonly string[] CrateSwitches = ["crate.takes.ammo", "crate.takes.shells", "crate.takes.rockets"], CrateWords = ["Cartridges", "Shells", "Rockets"];
+    /// <summary>v0.1.2 (crates W2): an ammo crate's three kinds, each "has / most" (most: what a crate holds of it, war.json supply), and the three switches in a row.</summary>
+    private void Crate(PlayContext c, IUi ui, in BuildingNow b, int n)
+    {
+        var su = c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Supply : null;
+        for (var j = 0; j < CrateGoods.Length; j++)
+        {
+            var good = CrateGoods[j]; var has = 0; for (var i = 0; i < n; i++) if (_store[i].Good == good) has = _store[i].Has;
+            var most = Math.Max(has, good switch { Good.Cartridges => su?.CrateCartridges ?? 0, Good.Shells => su?.CrateShells ?? 0, _ => su?.CrateRockets ?? 0 }); var on = (b.Takes & 1 << j) != 0; var ink = !on ? Ui.Dim : has == 0 ? Red : Ui.Bone;
+            if (ui is Ui u) u.Holding(good, has, most, ink, name: _war!.NameOf(good)); else ui.Text($"{_war!.NameOf(good)} {has} / {most}", ink, 14);
+        }
+        ui.Space(4); var wide = MathF.Floor((Wide - 2 * UiStyle.Pad - 2 * 7) / 3);
+        for (var j = 0; j < CrateSwitches.Length; j++)
+        {
+            if (j > 0) ui.SameLine(); var name = CrateSwitches[j]; var on = (b.Takes & 1 << j) != 0; ui.Call(name);
+            if (ui is Ui u ? u.IconButton(name, CrateWords[j], wide, null, on) : ui.Button(on ? "[" + CrateWords[j] + "]" : CrateWords[j], wide)) { c.Battle.Give(new Order(OrderKind.Takes, b.Number, What: b.Takes ^ 1 << j)); c.Deeds.Did("crate takes"); }
+        }
+    }
+
+    /// <summary>v0.1.1b (tutorial-run note 30): one line of supply that needs the player: held up (no labourer free) or cut. "Ore Mine to supply depot: waiting for carriers".</summary>
     private void Line(IUi ui, in LineNow l)
     {
         var from = _war!.Building(l.From, out var f) && KindOf(f) is { } k ? k.Shown : "?"; var to = _war.Building(l.To, out var t) && KindOf(t) is { } k2 ? k2.Shown : "?";
@@ -221,18 +372,22 @@ public sealed class WarPanels : IPlayPart
 
     // ---- The side's panels
 
-    /// <summary>The Supply panel, short (v0.1.1b, note 30): trucks and workers, one more truck, what is First, goods running low, and only the lines that are held up or cut.</summary>
+    /// <summary>The Supply panel, short (v0.1.1b, note 30): labourers, goods running low, and only the lines that are held up or cut.</summary>
     private void Supply(PlayContext c, IUi ui, Vector2 at)
     {
         if (ui.Panel("supply", "Supply", at, new Vector2(Wide, Tall(ui, at)), false))
         {
-            var w = _war!.War; ui.Text($"Trucks {w.Trucks} ({w.TrucksIdle} idle)    Workers {w.Workers} ({w.WorkersFree} free)", Ui.Bone, 14);
-            ui.Call("make.truck"); var truck = -1; for (var i = 0; i < _makes.Count; i++) if (_makes[i].Made == Made.Truck) truck = i;
-            if (truck >= 0 && ui.Button("One more truck", 180, _makes[truck].Why != "" ? _makes[truck].Why : null)) { c.Battle.Give(new Order(OrderKind.Make, w.Ours, What: truck)); c.Deeds.Did("make truck"); }
-            for (var i = 0; i < _allN; i++) { ref var b = ref _all[i]; if (b.Side == Side.Humans && !b.Ruin && b.First && KindOf(b) is { } k) { ui.Text($"First: {k.Shown}", Ui.Bone, 14); break; } }
+            var w = _war!.War; ui.Text($"Labourers {w.Labourers}: {Math.Max(0, w.Labourers - w.Carrying - w.LabourersIdle)} at work, {w.Carrying} carrying, {w.LabourersIdle} idle", Ui.Bone, 14); // v0.1.2 (3-hour run issue 1)
+            ui.Text($"Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Dim, 14);
             var low = ""; var n = _war.CopyStocks(Side.Humans, _stock); for (var i = 0; i < n; i++) { ref var s = ref _stock[i]; if (s.Out > s.In && s.Ready < (s.Out - s.In) * 5) low += (low == "" ? "" : ", ") + _war.NameOf(s.Good).ToLowerInvariant(); }
             if (low != "") ui.Text("Running low: " + low, Amber, 14);
             for (var i = 0; i < _linesN; i++) if (Stuck(_lines[i])) Line(ui, _lines[i]);
+            // v0.1.2 (3-hour run issue 9): buildings held up for hands, each kind of want kept apart: no crew, waiting for carriers, waiting for diggers.
+            var shown = 0; for (var i = 0; i < _allN && shown < 10; i++)
+            {
+                ref var b = ref _all[i]; if (b.Side != Side.Humans || b.Ruin || KindOf(b) is not { } k || !(b.Why.StartsWith("No crew", StringComparison.Ordinal) || b.Why is "Waiting for carriers" or "Waiting for diggers" or "Waiting for a supply depot")) continue;
+                ui.Text($"{k.Shown}: {b.Why}", Amber, 14); shown++;
+            }
         }
         ui.EndPanel();
     }

@@ -675,16 +675,7 @@ def humans():
 
     put("dig", [digging(i) for i in range(6)])
 
-    def thump(i):
-        t = raw(SCI + "lowFrequency_explosion_001.ogg", 0, 0.7)
-        pitch(t, rng.uniform(-1, 1))
-        m = raw(SCI + "impactMetal_001.ogg")
-        pitch(m, -5)
-        t.mix(m, 0.0, -4)
-        tail(t, 0.6, -14, 500, i)
-        return fade(t, 0.001, 0.3)
-
-    put("thump", [thump(i) for i in range(4)])
+    # v0.1.2: thump, boiler_hiss and steam_engine are gone (no power, no alarms; C0 took them out of the bank).
 
 
 def machines():
@@ -704,12 +695,6 @@ def machines():
     put("belt_run", [engine([("engineCircular_00%d.ogg" % k, -7, 0)], 0, 1500) for k in (3, 4)], loop=True)
     put("furnace_roar", [engine([("thrusterFire_00%d.ogg" % k, -5, 0), ("spaceEngineLow_002.ogg", -8, -8)], 0, 900) for k in (0, 2)], loop=True)
 
-    def hiss(k):
-        t = engine([("thrusterFire_00%d.ogg" % k, 0, 0), ("spaceEngineSmall_003.ogg", -8, -10)], 0, 9000)
-        return filt(t, "highpass", 1500, 2)
-
-    put("boiler_hiss", [hiss(k) for k in (1, 4)], loop=True)
-    put("steam_engine", [engine([("engineCircular_000.ogg", -14 + s, 0), ("thrusterFire_00%d.ogg" % k, -6, -12)], 0, 2000) for k, s in ((3, 0), (1, -1))], loop=True)
     put("pump_run", [engine([("spaceEngineSmall_00%d.ogg" % k, -3, 0), ("engineCircular_002.ogg", -9, -10)], 0, 1600) for k in (1, 4)], loop=True)
 
     def fire(i):

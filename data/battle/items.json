@@ -1,0 +1,182 @@
+{
+  "_": "What men carry (v0.1.2, sergeant W5, B18 3.2; no weapons as items, no rations, no weight). list: each item, the most in one slot and the weapon it fits; inventory: pack slots, the reach (m) for giving and taking, seconds to hand a thing over; ground: the most things lying at once; loadouts: what each job lands with, item:count (the cartridges, grenades and rockets as weapons.json gives today)",
+  "items": {
+    "list": [
+      {
+        "name": "item_cartridges_rifle",
+        "shown": "Laser cartridges",
+        "kind": "ammo",
+        "most": 8,
+        "fits": "rifle"
+      },
+      {
+        "name": "item_cartridges_gun",
+        "shown": "Laser cartridges",
+        "kind": "ammo",
+        "most": 4,
+        "fits": "gun"
+      },
+      {
+        "name": "item_cartridges_marksman",
+        "shown": "Laser cartridges",
+        "kind": "ammo",
+        "most": 8,
+        "fits": "marksman"
+      },
+      {
+        "name": "item_cartridges_short",
+        "shown": "Laser cartridges",
+        "kind": "ammo",
+        "most": 8,
+        "fits": "shortgun"
+      },
+      {
+        "name": "item_cartridges_pistol",
+        "shown": "Laser cartridges",
+        "kind": "ammo",
+        "most": 8,
+        "fits": "pistol"
+      },
+      {
+        "name": "item_fuel_tank",
+        "shown": "Fuel tank",
+        "kind": "ammo",
+        "most": 2,
+        "fits": "flamer"
+      },
+      {
+        "name": "item_rocket",
+        "shown": "Rocket",
+        "kind": "ammo",
+        "most": 2,
+        "fits": "launcher"
+      },
+      {
+        "name": "item_grenade",
+        "shown": "Grenade",
+        "kind": "throw",
+        "most": 4
+      },
+      {
+        "name": "item_smoke_tin",
+        "shown": "Smoke tin",
+        "kind": "throw",
+        "most": 4
+      },
+      {
+        "name": "item_charge",
+        "shown": "Charge",
+        "kind": "throw",
+        "most": 2
+      },
+      {
+        "name": "item_med_kit",
+        "shown": "Med kit",
+        "kind": "med",
+        "most": 6
+      },
+      {
+        "name": "item_shovel",
+        "shown": "Entrenching tool",
+        "kind": "tool",
+        "most": 1
+      },
+      {
+        "name": "item_tools",
+        "shown": "Engineer's tools",
+        "kind": "tool",
+        "most": 1
+      }
+    ],
+    "inventory": {
+      "slots": 8,
+      "reach": 2,
+      "handSeconds": 1.5
+    },
+    "ground": {
+      "most": 2048
+    },
+    "loadouts": [
+      {
+        "name": "rifleman",
+        "take": [
+          "item_cartridges_rifle:4",
+          "item_grenade:2",
+          "item_med_kit:1",
+          "item_shovel:1"
+        ]
+      },
+      {
+        "name": "assistant",
+        "take": [
+          "item_cartridges_rifle:4",
+          "item_grenade:2",
+          "item_med_kit:1"
+        ]
+      },
+      {
+        "name": "gunner",
+        "take": [
+          "item_cartridges_gun:3",
+          "item_grenade:2",
+          "item_med_kit:1"
+        ]
+      },
+      {
+        "name": "sergeant",
+        "take": [
+          "item_cartridges_rifle:4",
+          "item_grenade:2",
+          "item_med_kit:1",
+          "item_smoke_tin:1"
+        ]
+      },
+      {
+        "name": "medic",
+        "take": [
+          "item_cartridges_rifle:4",
+          "item_grenade:2",
+          "item_med_kit:6"
+        ]
+      },
+      {
+        "name": "engineer",
+        "take": [
+          "item_cartridges_rifle:4",
+          "item_grenade:2",
+          "item_tools:1",
+          "item_shovel:1"
+        ]
+      },
+      {
+        "name": "launcher",
+        "take": [
+          "item_cartridges_rifle:4",
+          "item_grenade:2",
+          "item_rocket:4"
+        ]
+      },
+      {
+        "name": "flamer",
+        "take": [
+          "item_fuel_tank:1",
+          "item_grenade:2"
+        ]
+      },
+      {
+        "name": "shortgun",
+        "take": [
+          "item_cartridges_short:8",
+          "item_grenade:2"
+        ]
+      },
+      {
+        "name": "marksman",
+        "take": [
+          "item_cartridges_marksman:8",
+          "item_grenade:2"
+        ]
+      }
+    ]
+  }
+}

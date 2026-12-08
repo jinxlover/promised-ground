@@ -112,7 +112,7 @@ public sealed partial class DevPart : IPlayPart
 
     // ---- What happened
 
-    private readonly News[] _thoughts = new News[64];
+    private readonly Thought[] _thoughts = new Thought[64];
     /// <summary>What the Hive is about, in plain words with places, newest first (IWar.CopyThoughts). It tells what our side can't know: for the developer only. A click goes there.</summary>
     private void Thoughts(PlayContext c, IUi ui)
     {

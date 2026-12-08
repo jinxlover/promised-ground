@@ -42,6 +42,7 @@ public sealed partial class BattleSim
         var n = FirstBug; if (_careX.Length != n) { _careX = new float[n]; _careZ = new float[n]; _careUntil = new float[n]; _duckUntil = new float[n]; _careKind = new byte[n]; _careFor = new int[n]; _careAt = new int[n]; Array.Fill(_careAt, -100000); }
         if (_fellAt.Length != Infantry) { _fellAt = new int[Infantry]; Array.Fill(_fellAt, -100000); } if (_fellBack.Length != Infantry) _fellBack = new bool[Infantry];
         if (_tick % 5 == 0) Dangers(); if (_tick % 10 == 3) Lanes(); if (_tick % ISimView.TicksPerSecond == 11) for (var k = 0; k < Infantry; k++) Hopeless(_squads[k]);
+        SergeantTick(); // v0.1.2 (sergeant W5): kit, Give orders, squads told onto a bug (War/BattleSim.War.Sergeant.cs)
     }
 
     /// <summary>Danger circles: shells and grenades in the air (where and when they land, their torn ground and a bit), fires, gas, and the back-blast behind a Sower that ripples.</summary>
@@ -186,9 +187,9 @@ public sealed partial class BattleSim
         if (q.Band >= 0 && q.Band != q.I || q.Order is Order.Reinforce or Order.Counter or Order.FallBack || _tick - _fellAt[q.I] < sc.Rest * ISimView.TicksPerSecond) return;
         if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return;
         var able = BandAble(q); var bugs = CountNear(q.X, q.Z, 25, Side.Bugs); if (bugs == 0) return; var men = 0; if (q.Band < 0) men = Filled(q); else for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) men += Filled(_squads[k]);
-        var why = bugs > sc.Overrun * able ? "overrun" : able < sc.Spent * men ? "too few left" : q.Ammo < 0.02f ? "out of rounds" : null; if (why is null) return;
+        var why = bugs > sc.Overrun * able ? "overrun" : able < sc.Spent * men ? "too few left" : q.Ammo < 0.02f ? "out of ammo" : _w is not null && q.Nerve < _d.People.Shaken && q.Near + q.Inside > 0 ? "shaken" : null; if (why is null) return; // v0.1.2 (sergeant W5): back before it breaks
         _fellAt[q.I] = _tick; var o = new Dirtside.Sim.Order(OrderKind.Back, q.I); if (q.Band >= 0) { GiveToBand(q, o); for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) { _fellAt[k] = _tick; _fellBack[k] = _squads[k].Order == Order.FallBack; } } else { GiveSquad(q, o); _fellBack[q.I] = q.Order == Order.FallBack; } // after the order (Obey clears the mark): on arrival they hold there
-        Log(q.I, true, Side.Humans, Choice.FallBack, why == "overrun" ? Why.Crowded : why == "out of rounds" ? Why.Empty : Why.Losses, q.X, q.Z, -1);
-        if (_w is not null) Tell(NewsKind.Bad, $"Squad {q.I + 1} fell back: {why}", q.X, q.Z);
+        Log(q.I, true, Side.Humans, Choice.FallBack, why == "overrun" ? Why.Crowded : why == "out of ammo" ? Why.Empty : why == "shaken" ? Why.Afraid : Why.Losses, q.X, q.Z, -1);
+        if (_w is not null) Lost();
     }
 }

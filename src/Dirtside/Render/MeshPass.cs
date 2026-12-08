@@ -47,7 +47,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     /// unique UV unwrap.</summary>
     public const string OwnPrefix = "own.";
     /// <summary>Own sets one MeshPass can hold (descriptor sets are made up front, after the library's).</summary>
-    public const int MaxOwnSets = 64;
+    public const int MaxOwnSets = 160; // v0.1.2 (humans W5): the officer's body and the lasers held in first person (92 sets shipped at the humans review; room for the other tracks)
 
     public static bool IsOwn(string material) => material.StartsWith(OwnPrefix, StringComparison.Ordinal);
 
@@ -57,8 +57,8 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     {
         if (!IsOwn(material))
             return null;
-        var set = material[OwnPrefix.Length..];
-        return set.Length > 0 && set.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_') ? set : null;
+        var set = material[OwnPrefix.Length..]; var at = set.IndexOf('@'); // v0.1.2 (humans W5): "own.<set>@<model>" wears another model's set (a man's first-person arms hold the laser's own textures)
+        return set.Length > 0 && set.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_' or '@') && set.Count(c => c == '@') <= 1 && at != 0 && at != set.Length - 1 ? set : null;
     }
 
     /// <summary>The torn-off pieces of a body (<c>&lt;kind&gt;.gore</c>) wear the body's own textures.</summary>
@@ -72,6 +72,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     /// </summary>
     public static string OwnSetFolder(Model model, string set)
     {
+        if (set.IndexOf('@') is var at and > 0) { var other = set[(at + 1)..]; set = set[..at]; model = new Model { Path = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(model.Path)) ?? "", other + ".glb"), Materials = model.Materials, Lods = model.Lods }; } // v0.1.2 (humans W5): another model's set
         if (!model.Path.StartsWith("generated:", StringComparison.Ordinal))
         {
             var modelsDir = Path.GetDirectoryName(Path.GetFullPath(model.Path));

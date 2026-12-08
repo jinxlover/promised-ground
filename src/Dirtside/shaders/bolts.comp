@@ -1,0 +1,68 @@
+#version 450
+
+// v0.1.2 (lasers W2, B16 3.1): the laser bolts, drawn into the HDR picture after TAA and depth of field and before bloom, so fast thin bright streaks stay crisp and still bloom.
+// One work group a 16 x 16 tile of the picture (the scene's own size, so every render scale matches its depth). Effects/FxBolts.cs places, projects and bins the bolts on
+// the CPU each frame: each bolt is a capsule on the screen (ends a and b: pixel x, y, depth, radius) with a white-hot core, a coloured sheath and a soft halo.
+// A bolt behind what the scene drew there is hidden; behind the half-dark point of smoke (the volumes' depth) it is dimmed, so bolts in smoke glow through it and
+// bolts beyond a thick wall fade. The tail fades, the head is brightest.
+#include "lighting.glsl"
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(set = 1, binding = 0) uniform sampler2D sceneDepth;
+layout(set = 1, binding = 1) uniform sampler2D volumeDepth;
+layout(set = 1, binding = 2) uniform sampler2D inColour;
+layout(set = 1, binding = 3, rgba16f) uniform image2D outColour;
+struct Bolt { vec4 a; vec4 b; vec4 colour; vec4 more; };
+layout(std430, set = 1, binding = 4) readonly buffer BoltList { Bolt bolts[]; };
+layout(std430, set = 1, binding = 5) readonly buffer BoltTiles { uint tiles[]; };
+
+layout(push_constant) uniform Push
+{
+    vec4 params; // x tiles across, y 1 = draw in place (the input is the output), z halo brightness, w sheath brightness
+    vec4 more;   // x core brightness, y tiles down, z how much smoke dims a bolt behind its half-dark point, w unused
+} pc;
+
+void main()
+{
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(outColour);
+    if (any(greaterThanEqual(px, size)))
+        return;
+    bool inPlace = pc.params.y > 0.5;
+    uint tile = gl_WorkGroupID.y * uint(pc.params.x) + gl_WorkGroupID.x;
+    uint cell = tiles[tile];
+    uint count = cell >> 24;
+    if (count == 0u)
+    {
+        if (!inPlace)
+            imageStore(outColour, px, texelFetch(inColour, px, 0));
+        return;
+    }
+    uint first = uint(pc.params.x * pc.more.y) + (cell & 0xFFFFFFu);
+    vec4 base = inPlace ? imageLoad(outColour, px) : texelFetch(inColour, px, 0);
+    float scene = texelFetch(sceneDepth, px, 0).r;
+    float smoke = texelFetch(volumeDepth, px, 0).r;
+    vec2 at = vec2(px) + 0.5;
+    vec3 sum = vec3(0.0);
+    for (uint k = 0u; k < count; k++)
+    {
+        Bolt o = bolts[tiles[first + k]];
+        vec2 ab = o.b.xy - o.a.xy;
+        float s = clamp(dot(at - o.a.xy, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+        float depth = mix(o.a.z, o.b.z, s); // depth over w runs straight across the screen
+        if (depth < scene)
+            continue; // behind what the scene drew here (reversed depth: nearer is larger)
+        float r = max(mix(o.a.w, o.b.w, s), 0.35);
+        float dist = length(at - (o.a.xy + ab * s));
+        float halo = exp(-dist / (r * 3.0 + 2.0)) * pc.params.z;
+        if (dist > r * 14.0 + 30.0 && halo < 1e-3)
+            continue;
+        float sheath = exp(-pow(dist / (r + 0.6), 2.0)) * pc.params.w;
+        float core = exp(-pow(dist / (r * 0.35 + 0.4), 2.0)) * pc.more.x * o.colour.w;
+        float fade = smoothstep(0.0, o.more.x, s) * min(1.0, r / 0.6) * o.more.y; // the tail fades; a bolt thinner than a pixel is fainter, not wider
+        float dim = smoke > 0.0 && depth < smoke ? pc.more.z : 1.0;
+        sum += (o.colour.rgb * (sheath + halo) + mix(o.colour.rgb, vec3(1.0), 0.75) * core) * fade * dim;
+    }
+    imageStore(outColour, px, vec4(base.rgb + sum, base.a));
+}

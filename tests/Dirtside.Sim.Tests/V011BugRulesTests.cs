@@ -42,8 +42,8 @@ public class V011BugRulesTests
     {
         using var s = BattleSim.NewWar(5, Small, With(("hive.hive.hole.fillSeconds", 4))); s.Step(); var by = Ours(s);
         var (x, z) = Open(s, 0.3f); var a = Put(s, "bug_hole", x, z, 1); a.Known = true;
-        var hive = (HiveMind)Field(s, "_hive"); hive.Tunnels[0] = new Tunnel { State = 4, Nest = -1, Second = -1, Hole = a.Number, Since = -100000, Sent = true, HoleX = x, HoleZ = z }; // its raid, spent and over
-        for (var t = 0; t < 20 * 90; t++) s.Step(); Assert.Equal(0, hive.Tunnels[0].State); Assert.True(a.Stands, "the hole closed by itself, or with its raid");
+        // v0.1.2 (bugs W1): a lone hole (a tunnel's other end was closed, or its Tunnel bug died underground) stands until it is closed.
+        for (var t = 0; t < 20 * 90; t++) s.Step(); Assert.True(a.Stands, "the hole closed by itself");
         var ground = s.Earth.Height(x, z); Call(s, "Blast", x + 1, z, 0.1f, 0, by, -1, 0f, 0f); Assert.True(a.Ruin && !a.Shut, "a shell didn't blow the hole in"); Assert.True(s.Earth.Height(x, z) < ground - 0.3f, "no crater where it was blown in");
         var team = ((Squad[])Field(s, "_squads")).First(q => q.Trade == Trade.Engineers && q.Able > 0); var b = Put(s, "bug_hole", team.X + 25, team.Z, 1); b.Known = true; s.Earth.Crater(b.X, b.Z, 3.5f); var deep = s.Earth.Height(b.X, b.Z);
         s.Give(new Order(OrderKind.Deconstruct, -1, b.X - 2, b.Z - 2, b.X + 2, b.Z + 2)); s.Step(); Assert.True(b.Doomed, "Deconstruct over the hole didn't mark it");

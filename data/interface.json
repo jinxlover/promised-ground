@@ -1,5 +1,31 @@
 {
   "_": "How the interface looks and answers: times in seconds, sizes in points (pixels at scale 1), colours linear [r, g, b, a]. Read once by src/Dirtside/Play/InterfaceData.cs; a missing file or key keeps the defaults written there.",
+  "app": {"_": "v0.1.2 (app): frameBudgetMs: how long one frame may spend on the rules before it draws (fast time then runs slower instead of stuttering); realSpeedBelow: the top bar says the real speed when it is below this share of the speed chosen; fieldBookName: the field book page's name on the menu ('Field book' until the owner names it); fieldBook: the words on its cards by body kind or vehicle (name, what it does)",
+    "frameBudgetMs": 28, "realSpeedBelow": 0.9, "fieldBookName": "Field book",
+    "fieldBook": {
+      "bug_hurrier": {"name": "Blade bug", "does": "Fast. Cuts up close."},
+      "bug_shoveller": {"name": "Shield bug", "does": "Shield in front. Charges."},
+      "bug_bier": {"name": "Tunnel bug", "does": "Burrows, comes up far away. Charges."},
+      "bug_beadle": {"name": "Psybug", "does": "Carries the Hive's orders."},
+      "bug_censer": {"name": "Glue bug", "does": "Spits glue."},
+      "bug_porter": {"name": "Basket bug", "does": "Carries the dead."},
+      "bug_taper": {"name": "Flame bug", "does": "Throws fire."},
+      "bug_mason": {"name": "Builder bug", "does": "Raises bug buildings."},
+      "bug_biter": {"name": "Biter", "does": "Cuts wire."},
+      "bug_guard": {"name": "Hive guard", "does": "Guards the Hive."},
+      "gun_truck": {"name": "", "does": "Fires rockets in salvos."},
+      "ox": {"name": "", "does": "Battle tank."},
+      "gun_tank": {"name": "", "does": "Howitzer on tracks."}
+    }
+  },
+  "_palettes": "v0.1.2 (app): the interface's colours for good, careful and bad (bars, labels, lines, prices you can't pay, a building in hand), as a set the player picks on the Graphics page (Colours: Usual / Red-green safe). Linear rgba. Only the interface: the planet keeps its look",
+  "palettes": {
+    "usual": {"good": [0.42, 0.66, 0.26, 1], "warn": [0.95, 0.52, 0.07, 1], "bad": [0.95, 0.12, 0.06, 1], "theirs": [0.55, 0.75, 0.25, 1], "short": [0.95, 0.18, 0.12, 1], "ghostGood": [0.35, 0.8, 0.45, 0.45], "ghostRefused": [0.9, 0.25, 0.2, 0.45]},
+    "redGreen": {"good": [0.22, 0.52, 0.95, 1], "warn": [0.97, 0.84, 0.18, 1], "bad": [0.92, 0.36, 0.02, 1], "theirs": [0.85, 0.55, 0.92, 1], "short": [0.95, 0.42, 0.04, 1], "ghostGood": [0.25, 0.55, 0.98, 0.45], "ghostRefused": [0.95, 0.42, 0.03, 0.45]}
+  },
+  "jobs": {"_": "v0.1.2 (C0): the job label over a man under the mouse (rts-ui W4), by what he is doing; {good} and {building} are filled from what it is about", "none": "", "idle": "Idle", "walking": "Walking", "running": "Running", "fighting": "Fighting", "crew": "Crew: {building}", "carrying": "Hauling {good}", "digging": "Digging", "building": "Building", "mending": "Mending", "fetchingCrate": "Fetching a crate", "carryingCrate": "Carrying a crate", "runner": "Fetching ammo", "rescuing": "Rescuing", "treating": "Treating", "entrenching": "Digging in", "boarding": "Boarding", "riding": "Riding", "driving": "Driving", "towing": "Towing", "dragging": "Dragging a gun", "clearing": "Clearing", "holdingWindow": "At a window", "coveringLeft": "Covering left", "coveringRight": "Covering right", "watchingRear": "Watching the rear", "reloading": "Reloading", "pullingBack": "Pulling a man back", "fellBack": "Fell back", "takingFromDead": "Taking from the dead", "goingHome": "Going home", "waiting": "Waiting", "stuck": "Stuck"},
+  "sight": { "_": "v0.1.2 (rtsui): how dark land is: unseen never seen, seenBefore seen once but watched by nobody now (0 none .. unseen), every: seconds between redraws", "unseen": 0.72, "seenBefore": 0.22, "every": 0.5 },
+  "rts": { "_": "v0.1.2 (rtsui): bar: health bar width and height (points); hurt: below this health share a unit's bar shows by itself; damaged: a building's label says Damaged below this share; labelStep: points between labels pushed apart; leaderDot: the dot at a leader line's end; lineGap: metres between squads lined up from one click; compass: its size (points)", "bar": [34, 4], "hurt": 0.99, "damaged": 0.97, "labelStep": 20, "leaderDot": 4, "lineGap": 6, "compass": 26 },
   "hover": { "_": "Tips and labels under the mouse. nearLabel: metres from the mouse at which a building's label shows", "delay": 0.4, "linger": 0.15, "reshow": 0.5, "nearLabel": 40 },
   "strip": { "_": "The strip of cards along the bottom. revealPoints: the mouse this near the edge shows it; hideAfter: seconds; arrowRepeat: seconds between steps while an arrow key is held", "revealPoints": 24, "hideAfter": 0.6, "slideSeconds": 0.12, "cellWide": 72, "cellHigh": 34, "arrowRepeat": 0.12 },
   "going": { "_": "Ghosts of where a moving squad will stand: their alpha, and shown only while the squad is this far from them (m)", "alpha": 0.7, "awayMetres": 3 },
@@ -15,9 +41,10 @@
     "scaleWidth": 1920, "scaleHeight": 1080,
     "topBar": 24, "noticeY": 34, "panelsY": 32,
     "cell": 124, "square": 8, "amountSlot": 40, "fillLine": 2, "fillAlpha": 0.25, "fullAt": 0.9,
-    "goods": ["Rounds", "Shells", "Iron", "Copper", "Coal", "Food"]
+    "goods": ["Cartridges", "Shells", "Iron", "Copper", "Coal", "Food"]
   },
   "badge": { "_": "The badge by the pointer (cover shield, door, flag): offset from the pointer, size, and alphas: fill, outline, open", "offsetX": 18, "offsetY": 20, "size": 16, "fill": 0.45, "outline": 0.6, "open": 0.3 },
+  "cutaway": { "_": "v0.1.2: seeing inside buildings. from: camera metres nearer than which a building in sight is cut away (our men inside, or picked); ease: seconds the cut takes to move; above: metres over a floor the cut sits; band: metres of its dithered edge", "from": 140, "ease": 0.3, "above": 2.2, "band": 0.15 },
   "bunker": { "_": "Camera metres: nearer than this a bunker is drawn cut away, further its roof shows", "roofFrom": 90 },
   "profile": { "_": "Build 5: the men's profile cards when several are picked: card width and height, gap, most cards, bars (health, kit, rank)", "card": [38, 50], "gap": 4, "most": 24, "bars": 3 },
   "ghost": { "_": "Build 5: ghosts of buildings in hand or ordered: may go there, refused, waiting for goods, ordered (linear rgba, a its strength); the waiting icon flashes every flash seconds. opacity: the fill seen face-on; rim: at grazing edges; xRay: behind the land or a building; mix: how far its own colours go toward the tint; band: the faint band rising through it; bias: depth share before the scene counts as in front", "good": [0.35, 0.8, 0.45, 0.45], "refused": [0.9, 0.25, 0.2, 0.45], "waiting": [0.95, 0.7, 0.2, 0.45], "queued": [0.7, 0.82, 0.95, 0.4], "flash": 1, "opacity": 0.6, "rim": 0.8, "xRay": 0.15, "mix": 0.45, "band": 0.08, "bias": 0.003 },
@@ -25,9 +52,10 @@
   "research": { "_": "Build 5: the research tree's search bar: width (points), fewest letters before it searches", "searchWide": 240, "searchFrom": 1 },
   "signs": { "_": "Build 5: squad signs on the map; moving faster than joinBelow m/s a sign never joins others", "joinBelow": 2 },
   "camera": { "_": "v0.1.1 (A3 note 20): panning with keys and the screen edge: widths of the view a second, slow and with Shift; panSpeedStart: the menu's panning speed (%) at first", "panWidthsPerSecond": 0.65, "panFastWidthsPerSecond": 1.3, "panSpeedStart": 60 },
-  "tutorial": { "_": "v0.1.1 (A3): leastSeconds: a step done while it is on stays at least this long, saying Done; squadWidth: view width (m) when a step points at a squad; the box top middle under the resource bar: top (points from the top), width. v011b: lower: how far (part of the view width) the view goes past what a step is about, so it stands below the box; room: the view width over the size of what it takes in", "leastSeconds": 3, "squadWidth": 80, "top": 34, "width": 400, "lower": 0.12, "room": 1.6 },
-  "smallMap": { "_": "v0.1.1 (A3 note 18): least sizes (points) of the ship's mark, our buildings and found ore on the small map; the ship's rim (linear rgba)", "ship": 9, "building": 3, "ore": 3, "shipRim": [1, 1, 1, 0.9] },
-  "cards": { "_": "v0.1.1 (A4): tiles and cost cards. tile: a build tile's size; tilePicture: its picture; cardPicture: the card's picture; cardWide: the card's width; rowIcon: an icon in a price row; topIcon: a good's icon on the top bar; short: the colour of a number you can't pay (linear rgba); topBright: how much brighter the top bar's icons are drawn (1: as on the sheet); topPlate: the alpha of the light plate behind each", "tile": 72, "tilePicture": 56, "cardPicture": 192, "cardWide": 260, "rowIcon": 16, "topIcon": 17, "short": [0.95, 0.18, 0.12, 1], "topBright": 1.6, "topPlate": 0.16 },
+  "smallMap": { "_": "v0.1.1 (A3 note 18): size: the small map's side (points, at the usual size choice; v0.1.2 rtsui); least sizes (points) of the ship's mark, our buildings and found ore on the small map; the ship's rim (linear rgba)", "size": 264, "ship": 9, "building": 3, "ore": 3, "shipRim": [1, 1, 1, 0.9] },
+  "cards": { "_": "v0.1.1 (A4): tiles and cost cards. tile: a build tile's size; tilePicture: its picture; cardPicture: the card's picture; cardWide: the card's width; rowIcon: an icon in a price row; topIcon: a good's icon on the top bar; short: the colour of a number you can't pay (linear rgba); topBright: how much brighter the top bar's icons are drawn (1: as on the sheet); topPlate: the alpha of the light plate behind each; v0.1.2 (ui-build W4): follow: points from the pointer to the card of what is in hand (it flips to the other side at the window's edge); followPicture: that card's picture", "tile": 72, "tilePicture": 56, "cardPicture": 192, "cardWide": 260, "rowIcon": 16, "topIcon": 17, "short": [0.95, 0.18, 0.12, 1], "topBright": 1.6, "topPlate": 0.16, "follow": [22, 22], "followPicture": 128 },
+  "lowStock": { "_": "v0.1.2 (ui-build W4): a good on the top bar pulses amber while it falls and less than minutes of it are left; pulse: seconds of one beat. No sound", "minutes": 5, "pulse": 1.2 },
+  "flow": { "_": "v0.1.2 (ui-build W4): the supply flow lines while Supply is open (linear rgba): moving, waiting (amber), cut (red); width in points, plus perCarrier for each man or truck on it, at most widest", "moving": [0.85, 0.82, 0.7, 0.35], "waiting": [0.95, 0.7, 0.2, 0.7], "cut": [0.95, 0.2, 0.12, 0.75], "width": 1.5, "perCarrier": 0.4, "widest": 5 },
   "trucks": { "_": "v0.1.1 (owed-window): cargo trucks sent together: gap, metres between them, side by side across the way", "gap": 9 },
   "bugWorks": { "_": "v0.1.1 (A1, bugwire): the bug works' vents. mist: how thick their pale mist (no soot) is, always, not only when busy; mistNear: camera metres past which it is not drawn; ventGlow: the faint night glow in their vents, [strength, breaths a minute] (pale amber, never green); night: the sun's height in degrees [fully dark at or below, no glow at or above]", "mist": 0.45, "mistNear": 320, "ventGlow": [0.6, 7], "night": [3, 12] }
 }

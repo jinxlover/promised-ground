@@ -108,6 +108,8 @@ public sealed class Mixer
     public MusicPlayer? Music { get; set; }
     /// <summary>The interface's clicks and order answers: heard through a pause, at the effects' volume (<see cref="UiVoices"/>).</summary>
     public UiVoices? Interface { get; set; }
+    /// <summary>v0.1.2 (app; B13 gap 61): the player's Master (over everything, the music too), Interface (clicks, answers, ui sounds) and Ambience levels, 0..1.</summary>
+    public float Master { get; set; } = 1; public float InterfaceLevel { get; set; } = 1; public float AmbienceLevel { get; set; } = 1;
 
     public int ActiveVoices
     {
@@ -353,7 +355,7 @@ public sealed class Mixer
         var rate = MathF.Max(sceneRate, 0f);
         var t1 = t0 + Block / (float)Rate * rate;
         Array.Clear(_mix);
-        var target = Muted || rate <= 0f ? 0f : Db.ToGain(SoundTable.MasterDb) * Math.Clamp(Volume, 0f, 1f) / DefaultVolume;
+        var target = Muted || rate <= 0f ? 0f : Db.ToGain(SoundTable.MasterDb) * Math.Clamp(Volume, 0f, 1f) / DefaultVolume * Math.Clamp(Master, 0f, 1f);
         var frozen = rate <= 0f && _outGain <= 0f;
         StepDucks();
         if (!frozen)
@@ -382,7 +384,7 @@ public sealed class Mixer
             _mix[2 * f + 1] *= g;
         }
         _outGain = target;
-        Interface?.Render(_mix, Muted ? 0f : Db.ToGain(SoundTable.MasterDb) * Math.Clamp(Volume, 0f, 1f) / DefaultVolume);
+        Interface?.Render(_mix, Muted ? 0f : Db.ToGain(SoundTable.MasterDb) * Math.Clamp(Volume, 0f, 1f) / DefaultVolume * Math.Clamp(Master, 0f, 1f) * Math.Clamp(InterfaceLevel, 0f, 1f));
         Music?.Render(_mix, Muted, _musicDuckDb);
         _limiter.Process(_mix);
         _mix.CopyTo(stereo);
@@ -590,7 +592,7 @@ public sealed class Mixer
             }
         }
         var duck = v.Duck >= 0 ? Db.ToGain(_duckDb[v.Duck]) : 1f;
-        var gain = v.Stopping ? 0f : Spatial.Gain(c.Def, c.GainDb + v.JitterDb, distance, l.Zoom, c.Positional) * (ctl?.Gain ?? 1f) * envelope * duck;
+        var gain = v.Stopping ? 0f : Spatial.Gain(c.Def, c.GainDb + v.JitterDb, distance, l.Zoom, c.Positional) * (ctl?.Gain ?? 1f) * envelope * duck * (c.Def.Category == SoundCategory.Ambience ? Math.Clamp(AmbienceLevel, 0f, 1f) : c.Def.Category == SoundCategory.Ui ? Math.Clamp(InterfaceLevel, 0f, 1f) : 1f);
         v.Loudness = gain / MathF.Max(envelope * duck, 1e-3f);
         if (v.Virtual)
             gain = 0f;

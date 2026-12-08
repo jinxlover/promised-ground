@@ -29,4 +29,6 @@ def build():
     finish.gore(B); B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, ACTS, 2.5, 1.6, {"load": "plate_3", "mouth": "head"}); return B
 
 ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=2.2), "Run": dict(clip="run", speed=4.2), "Strike": dict(clip="strike", others=["strike_b"]), "Flinch": dict(clip="flinch"), "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
-def clips(an, only): heavy.clips(an, only, heavy.SHOVELLER)
+def clips(an, only):
+    heavy.clips(an, only, heavy.SHOVELLER)
+    import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py)

@@ -27,7 +27,7 @@ public sealed partial class BattleSim
     /// <summary>Waiting to be carried in: asleep from gas, or bandaged with a heavy wound; outside, not riding, not already carried by a bug.</summary>
     private static bool WaitsForMedic(in Body b) => b.Side == Side.Humans && b.Alive && !b.Gone && b.Within < 0 && !b.Riding && (b.Asleep || b.Down && b.Stable && b.Heavy);
     /// <summary>Lying in a hospital's bed.</summary>
-    private bool InWard(in Body b) => b.Within >= 0 && b.Where == 3 && _w is not null && Find(b.Within) is { } s && KindOf(s).Does == Purpose.Hospital;
+    private bool InWard(in Body b) => b.Within >= 0 && InBuilding(b) && _w is not null && Find(b.Within) is { } s && KindOf(s).Does == Purpose.Hospital;
 
     /// <summary>A medic in a war, before his ordinary duty (from Man). Writes only himself. False: he does as ordinary.</summary>
     private bool MedicDuty(int i, ref Body b, Squad q)
@@ -112,7 +112,7 @@ public sealed partial class BattleSim
     /// If his squad is gone he becomes a worker; if only nobody else of it stands (they lie wounded or in a ward), the squad is sent to the ship's meeting point.</summary>
     private void WakeUp(int v, ref Body b, Structure s, int bed)
     {
-        var cured = !b.Asleep; OutAtDoor(ref b, s, bed); b.Asleep = false; b.Down = false; b.Stable = false; b.Heavy = false; b.Gassed = 0; b.Bleed = 0; b.Work = 0; b.Nerve = MathF.Max(b.Nerve, 55); b.Broken = false; Do(ref b, Act.Idle);
+        var cured = !b.Asleep; if (cured) SavedOne(); /* v0.1.2 (app): records */ OutAtDoor(ref b, s, bed); b.Asleep = false; b.Down = false; b.Stable = false; b.Heavy = false; b.Gassed = 0; b.Bleed = 0; b.Work = 0; b.Nerve = MathF.Max(b.Nerve, 55); b.Broken = false; Do(ref b, Act.Idle);
         if (cured) { b.Hp = b.Full; b.Downs = 0; } else b.Hp = MathF.Max(b.Hp, b.Full * _d.People.BackHealth);
         if ((uint)b.Group >= (uint)Infantry) return; var q = _squads[b.Group];
         if (Gone(q, v)) { if ((uint)v < (uint)_toWorker.Length) _toWorker[v] = true; if (ToWorker(v)) return; } // nobody of his squad left: a worker (or he waits for a place, at the meeting point)

@@ -73,23 +73,23 @@ public class WarBuildTests(ITestOutputHelper said)
     [Fact]
     public void ResearchGoesOnWhileSquadsAreMadeAndOpensThings()
     {
-        using var s = BattleSim.NewWar(5, Small, With(("war.makes.bigger_trucks.seconds", 20), ("war.makes.officers.seconds", 10), ("war.makes.squad.seconds", 15), ("war.start.workers", 22))); var ship = s.War.Ours; // Build 5: each squad takes 11 idle workers (two squads)
-        Assert.True(s.Makes.Count(m => m.Made == Made.Research && m.Side == Side.Humans) >= 5); Assert.StartsWith("Needs research: ", s.Makes.First(m => m.Name == "officer").Why);
-        s.Give(new Order(OrderKind.Make, ship, What: WarTests.Make(s, "squad"))); s.Give(new Order(OrderKind.Make, ship, What: WarTests.Make(s, "squad"))); s.Give(new Order(OrderKind.Make, ship, What: WarTests.Make(s, "bigger_trucks")));
+        using var s = BattleSim.NewWar(5, Small, With(("war.makes.deeper_mines.seconds", 20), ("war.makes.officers.seconds", 10), ("war.makes.squad.seconds", 15), ("war.start.workers", 22))); var ship = s.War.Ours; // Build 5: each squad takes 11 idle workers (two squads)
+        Assert.True(s.Makes.Count(m => m.Made == Made.Research && m.Side == Side.Humans) >= 5); Assert.StartsWith("Needs ", s.Makes.First(m => m.Name == "officer").Why);
+        s.Give(new Order(OrderKind.Make, ship, What: WarTests.Make(s, "squad"))); s.Give(new Order(OrderKind.Make, ship, What: WarTests.Make(s, "squad"))); s.Give(new Order(OrderKind.Make, ship, What: WarTests.Make(s, "deeper_mines")));
         for (var i = 0; i < 100; i++) s.Step(); var q = new QueueNow[8]; var k = s.CopyQueue(ship, q); Assert.Equal(3, k); Assert.True(q[0].Part > 0 && q[2].Part > 0 && q[1].Part == 0, $"both lines at once: {q[0].Part:0.00} {q[1].Part:0.00} {q[2].Part:0.00}");
         var before = Squads(s).Count(x => x.Able > 0 && x.Trade == Trade.Soldiers); for (var i = 0; i < 700; i++) s.Step();
-        Assert.True(s.Makes.First(m => m.Name == "bigger_trucks").Done); Assert.Equal(before + 2, Squads(s).Count(x => x.Able > 0 && x.Trade == Trade.Soldiers)); Assert.Equal(1.5f, (float)Call(s, "Raised", "supply.truckCarries")!, 3);
+        Assert.True(s.Makes.First(m => m.Name == "deeper_mines").Done); Assert.Equal(before + 2, Squads(s).Count(x => x.Able > 0 && x.Trade == Trade.Soldiers)); Assert.Equal(1.5f, (float)Call(s, "Raised", "mines.rate")!, 3); // v0.1.2 (C0): bigger trucks is gone
         s.Give(new Order(OrderKind.Make, ship, What: WarTests.Make(s, "officers"))); for (var i = 0; i < 400; i++) s.Step(); Assert.DoesNotContain("First", s.Makes.First(m => m.Name == "officer").Why);
     }
 
     [Fact]
     public void GunWorksHowitzerPitAndThePitGivesItsGunBack()
     {
-        using var s = BattleSim.NewWar(7, Small with { Stock = 8 }, With(("war.makes.artillery.seconds", 5), ("war.buildings.gun_works.seconds", 20), ("war.recipes.howitzer.seconds", 10), ("war.start.workers", 12), ("war.start.mortars", 0), ("war.start.trucks", 8)));
+        using var s = BattleSim.NewWar(7, Small with { Stock = 8 }, With(("war.makes.artillery.seconds", 5), ("war.buildings.gun_works.seconds", 20), ("war.recipes.howitzer.seconds", 10), ("war.start.workers", 12), ("war.start.mortars", 0), ("war.start.transports", 8)));
         var ship = B(s, s.War.Ours); s.Give(new Order(OrderKind.Make, ship.Number, What: WarTests.Make(s, "artillery"))); for (var i = 0; i < 200; i++) s.Step();
         var works = Order(s, "gun_works", new(ship.X - 40, ship.Z - 90)); for (var i = 0; i < 6000 && B(s, works).Built < 1; i++) s.Step(); Assert.True(B(s, works).Built >= 1, "the gun works wasn't built: " + B(s, works).Why);
         s.Give(new Order(OrderKind.Switch, works, What: s.Recipes.First(r => r.Shown == "Howitzer").Number)); var guns = 0; for (var i = 0; i < 30000 && guns == 0; i++) { s.Step(); if (i % 100 == 0) guns = Stock(s, Good.Howitzer); } s.Give(new Order(OrderKind.Switch, works, What: -1)); for (var i = 0; i < 400; i++) s.Step(); guns = Stock(s, Good.Howitzer); // no more, so the count stands still
-        var ln = new LineNow[64]; var lc = s.CopyLines(ln); Assert.True(guns > 0, $"no howitzer came to the ship: {B(s, works).Why}; ship iron {Has(s, ship.Number, Good.Iron)} copper {Has(s, ship.Number, Good.Copper)}, works iron {Has(s, works, Good.Iron)} copper {Has(s, works, Good.Copper)} howitzers {Has(s, works, Good.Howitzer)}; trucks {s.War.Trucks} idle {s.War.TrucksIdle}, workers {s.War.Workers}; lines: {string.Join("; ", ln[..lc].Select(l => $"{l.From}>{l.To} {l.State} {l.Why}"))}"); var pit = Order(s, "howitzer_pit", new(ship.X - 80, ship.Z + 60));
+        var ln = new LineNow[64]; var lc = s.CopyLines(ln); Assert.True(guns > 0, $"no howitzer came to the ship: {B(s, works).Why}; ship iron {Has(s, ship.Number, Good.Iron)} copper {Has(s, ship.Number, Good.Copper)}, works iron {Has(s, works, Good.Iron)} copper {Has(s, works, Good.Copper)} howitzers {Has(s, works, Good.Howitzer)}; trucks {s.War.Labourers} idle {s.War.LabourersIdle}, workers {s.War.Labourers}; lines: {string.Join("; ", ln[..lc].Select(l => $"{l.From}>{l.To} {l.State} {l.Why}"))}"); var pit = Order(s, "howitzer_pit", new(ship.X - 80, ship.Z + 60));
         for (var i = 0; i < 4000 && B(s, pit).Built < 1; i++) s.Step(); Assert.True(B(s, pit).Built >= 1, "the pit wasn't built: " + B(s, pit).Why); Assert.Single(Groups(s, GroupKind.Howitzers));
         Assert.Equal(guns - 1, Stock(s, Good.Howitzer)); // Build 5 (item 9, the owner): an outline is paid when its builders start, not when it is placed; so the gun leaves the stock then
         s.Give(new Order(OrderKind.Remove, pit)); s.Step(); Assert.Equal(guns, Stock(s, Good.Howitzer)); // whole, in the nearest store Assert.Empty(Groups(s, GroupKind.Howitzers));
@@ -111,7 +111,7 @@ public class WarBuildTests(ITestOutputHelper said)
         // Build 5 (item 33) and v0.1.1 (item 17), the owner: a squad that stops digs its own foxholes first (its engineer with it, about a minute), then heaps its kit's banks
         for (var i = 0; i < 20 * 180 && q.Heaped < 8; i++) s.Step(); Assert.Equal(8, q.Heaped); Assert.Equal(0, B(s, depot).Built); // his kit: eight banks; a depot is not his to build
         var g = (Footing)Field(s, "_g"); var at = (Vector2)Call(s, "HeapSpot", q, 3)!; Assert.True(g.Drawn(at.X, at.Y) - g.Drawn(at.X + 30, at.Y + 30) > -5, "sanity");
-        var line = Order(s, "bank", new(q.X + 10, q.Z - 12), -1, new Vector2(0, 24)); for (var i = 0; i < 20 * 600 && B(s, line).Built < 1; i++) s.Step(); Assert.True(B(s, line).Built >= 1, $"the bank line beside the squad: {B(s, line).Built:P0}, {B(s, line).Why}");
+        var line = Order(s, "bank", new(q.X + 10, q.Z - 12), q.I, new Vector2(0, 24)); /* v0.1.2 (board q39): a squad's engineer digs only the line its Trench button gave him */ for (var i = 0; i < 20 * 600 && B(s, line).Built < 1; i++) s.Step(); Assert.True(B(s, line).Built >= 1, $"the bank line beside the squad: {B(s, line).Built:P0}, {B(s, line).Why}");
         said.WriteLine($"bank line of 24 m heaped by the squad's engineer alone in {s.Tick / 20f:0} s of war");
     }
 

@@ -16,9 +16,19 @@ public sealed class InterfaceData
     public ProfileData Profile { get; init; } = new(); public GhostLook Ghost { get; init; } = new(); public InfluenceLook Influence { get; init; } = new();
     public ResearchLook Research { get; init; } = new(); public SignsData Signs { get; init; } = new();
     // v0.1.1 (C0): panning (keys W1), the tutorial box (tutorial W3), the small map (A3 note 18), tiles and cost cards (icons W1, cards W3).
-    public CameraLook Camera { get; init; } = new(); public TutorialLook Tutorial { get; init; } = new(); public SmallMapLook SmallMap { get; init; } = new(); public CardsLook Cards { get; init; } = new();
+    public CameraLook Camera { get; init; } = new(); public SmallMapLook SmallMap { get; init; } = new(); public CardsLook Cards { get; init; } = new();
     // v0.1.1 (owed-window): cargo trucks in hand.
     public TrucksLook Trucks { get; init; } = new();
+    // v0.1.2 (C0): the hover's job label (rts-ui W4 draws it), by BodyJob name: the shortest plain words; {good} and {building} come from BodyView.JobOf.
+    public Dictionary<string, string> Jobs { get; init; } = [];
+    // v0.1.2 (app): the frame's time for the rules, the colour sets, the field book's words (AppLook.cs).
+    public AppLook App { get; init; } = new(); public Dictionary<string, PaletteLook> Palettes { get; init; } = [];
+    // v0.1.2 (cutaway W3): seeing inside buildings (Places/CutAway.cs).
+    public CutawayLook Cutaway { get; init; } = new();
+    // v0.1.2 (ui-build W4): the top bar's low-stock pulse and the supply flow lines.
+    public LowStockLook LowStock { get; init; } = new(); public FlowLook Flow { get; init; } = new();
+    // v0.1.2 (rtsui W4): seen before against in sight now (WarSight), health bars, labels, the hover, the compass, the many-squad line.
+    public SightLook Sight { get; init; } = new(); public RtsLook Rts { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -67,7 +77,7 @@ public sealed class StyleData
     public float ScaleWidth { get; init; } = 1920; public float ScaleHeight { get; init; } = 1080;
     public float TopBar { get; init; } = 24; public float NoticeY { get; init; } = 34; public float PanelsY { get; init; } = 32;
     public float Cell { get; init; } = 124; public float Square { get; init; } = 8; public float AmountSlot { get; init; } = 40; public float FillLine { get; init; } = 2; public float FillAlpha { get; init; } = 0.25f; public float FullAt { get; init; } = 0.9f;
-    public Good[] Goods { get; init; } = [Good.Rounds, Good.Shells, Good.Iron, Good.Copper, Good.Coal, Good.Food];
+    public Good[] Goods { get; init; } = [Good.Cartridges, Good.Shells, Good.Iron, Good.Copper, Good.Coal, Good.Food];
 }
 
 /// <summary>The amber "!" on a building with a problem: offset from its label and size in points, and alphas.</summary>
@@ -98,17 +108,18 @@ public sealed class ResearchLook { public float SearchWide { get; init; } = 240;
 /// <summary>Build 5 (AE): squad signs on the map. Moving faster than JoinBelow (m/s) a sign is never joined with others.</summary>
 public sealed class SignsData { public float JoinBelow { get; init; } = 2; }
 
+/// <summary>v0.1.2 (cutaway W3, Places/CutAway.cs): a building is cut away when the camera is nearer than From metres (and it is in sight, with our men inside or picked).
+/// Ease: seconds the cut takes to move; Above: metres over a floor the cut sits; Band: metres of the dithered edge.</summary>
+public sealed class CutawayLook { public float From { get; init; } = 140; public float Ease { get; init; } = 0.3f; public float Above { get; init; } = 2.2f; public float Band { get; init; } = 0.15f; }
+
 /// <summary>Camera metres: nearer than RoofFrom a bunker is drawn cut away, further its roof shows.</summary>
 public sealed class BunkerLook { public float RoofFrom { get; init; } = 90; }
 
 /// <summary>v0.1.1 (A3 note 20): panning with keys and the screen edge, in widths of the view a second (with Shift: Fast); PanSpeedStart: the menu's panning speed (%) at first.</summary>
 public sealed class CameraLook { public float PanWidthsPerSecond { get; init; } = 0.65f; public float PanFastWidthsPerSecond { get; init; } = 1.3f; public float PanSpeedStart { get; init; } = 60; }
 
-/// <summary>v0.1.1 (A3): LeastSeconds a step stays at least; SquadWidth: the view's width (m) when a step points at a squad; the box top middle under the resource bar: Top (points), Width.</summary>
-public sealed class TutorialLook { public float LeastSeconds { get; init; } = 3; public float SquadWidth { get; init; } = 80; public float Top { get; init; } = 34; public float Width { get; init; } = 400; public float Lower { get; init; } = 0.12f; public float Room { get; init; } = 1.6f; }
-
 /// <summary>v0.1.1 (A3 note 18): least sizes (points) of marks on the small map: the ship, our buildings, found ore; the ship's rim (linear rgba).</summary>
-public sealed class SmallMapLook { public float Ship { get; init; } = 9; public float Building { get; init; } = 3; public float Ore { get; init; } = 3; public float[] ShipRim { get; init; } = [1, 1, 1, 0.9f]; }
+public sealed class SmallMapLook { public float Size { get; init; } = 264; public float Ship { get; init; } = 9; public float Building { get; init; } = 3; public float Ore { get; init; } = 3; public float[] ShipRim { get; init; } = [1, 1, 1, 0.9f]; }
 
 /// <summary>v0.1.1 (owed-window): cargo trucks sent together stand Gap metres apart, side by side across the way.</summary>
 public sealed class TrucksLook { public float Gap { get; init; } = 9; }
@@ -121,5 +132,31 @@ public sealed class CardsLook
     public float RowIcon { get; init; } = 16; public float TopIcon { get; init; } = 17; public float[] Short { get; init; } = [0.95f, 0.18f, 0.12f, 1];
     /// <summary>v0.1.1b (tutorial-run note 28): how much brighter the top bar's icons are drawn than the sheet's (1: as drawn), and the light plate behind each (its alpha), so dark goods stand apart.</summary>
     public float TopBright { get; init; } = 1.6f; public float TopPlate { get; init; } = 0.16f;
+    /// <summary>v0.1.2 (ui-build W4): the card of what is in hand follows the pointer: Follow, points from the pointer to its corner (it flips to the other side at the window's edge);
+    /// FollowPicture: its picture, smaller than a hover card's so it covers less ground.</summary>
+    public float[] Follow { get; init; } = [22, 22]; public float FollowPicture { get; init; } = 128;
 }
 
+
+/// <summary>v0.1.2 (ui-build W4; B13 gap 52): a good on the top bar pulses amber while it falls and less than Minutes of it are left; Pulse: seconds of one beat. No sound (no alarms).</summary>
+public sealed class LowStockLook { public float Minutes { get; init; } = 5; public float Pulse { get; init; } = 1.2f; }
+
+/// <summary>v0.1.2 (ui-build W4; B13 gap 53): the supply flow while Supply is open: faint lines from each building to where its goods go (linear rgba), thicker for more carriers
+/// (Width, plus PerCarrier each, at most Widest), amber where they wait, red where cut.</summary>
+public sealed class FlowLook
+{
+    public float[] Moving { get; init; } = [0.85f, 0.82f, 0.7f, 0.35f]; public float[] Waiting { get; init; } = [0.95f, 0.7f, 0.2f, 0.7f]; public float[] Cut { get; init; } = [0.95f, 0.2f, 0.12f, 0.75f];
+    public float Width { get; init; } = 1.5f; public float PerCarrier { get; init; } = 0.4f; public float Widest { get; init; } = 5;
+}
+
+/// <summary>v0.1.2 (rtsui; B13 gap 42): how dark land is. Unseen: never seen; SeenBefore: seen once but watched by nobody now (0 none .. Unseen); Every: seconds between redraws of the shade.</summary>
+public sealed class SightLook { public float Unseen { get; init; } = 0.72f; public float SeenBefore { get; init; } = 0.22f; public float Every { get; init; } = 0.5f; }
+
+/// <summary>v0.1.2 (rtsui W4): the window's RTS pieces. Bar: health bar width and height (points) over units; Hurt: below this health share a bar shows by itself; Damaged: a building's
+/// label says Damaged below this share (ANALYSIS issue 14); LabelStep: points between labels pushed apart (issue 13); LeaderDot: the dot's size at the end of a label's leader line;
+/// LineGap: metres between squads lined up from one click; Compass: the compass's size (points); Spots: camera spots kept with the war.</summary>
+public sealed class RtsLook
+{
+    public float[] Bar { get; init; } = [34, 4]; public float Hurt { get; init; } = 0.99f; public float Damaged { get; init; } = 0.97f; public float LabelStep { get; init; } = 20; public float LeaderDot { get; init; } = 4;
+    public float LineGap { get; init; } = 6; public float Compass { get; init; } = 26;
+}

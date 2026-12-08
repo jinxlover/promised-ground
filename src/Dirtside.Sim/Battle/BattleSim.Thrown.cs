@@ -30,14 +30,14 @@ public sealed partial class BattleSim
     [Save.Made("made again on the first burst of a tick")] private int _lieUsedN, _lieTick = -1;
 
     /// <summary>On the ground and still: not flying, not sliding. Carriers wait for this (Fetchable, Pick).</summary>
-    private static bool OnTheGround(in Body b) => b.Air <= 0 && b.VY == 0 && (b.Act != Act.Dead || b.VX == 0 && b.VZ == 0);
+    private static bool OnTheGround(in Body b) => b.Air <= 0 && b.VY == 0 && b.Killer == 0 && (b.Act != Act.Dead || b.VX == 0 && b.VZ == 0); // v0.1.2 (kills W3): never while a bug holds him
 
     /// <summary>From Kill, after the Death happening: a blast's dead are thrown, and a heavy blast tears limbs off a man. One thread.</summary>
     private void Fling(int i, Vector3 push, float torn, float at)
     {
         if (!_blasting) return; ref var b = ref _b[i]; var th = _d.Thrown;
         if (b.Side == Side.Humans && torn > 0.8f) Limbs(ref b, 1 + b.Dice.Below(3), push, at);
-        if (b.Riding || b.Within >= 0 || b.Where is 3 or 4 || b.Carrier >= 0 || b.Gone || _d.Kinds[b.Kind].Radius > th.Heaviest) return;
+        if (b.Riding || b.Within >= 0 || InBuilding(b) || b.Where == 4 || b.Carrier >= 0 || b.Gone || b.Killer != 0 || _d.Kinds[b.Kind].Radius > th.Heaviest) return; // v0.1.2: a man a bug holds goes with the bug
         var strength = push.Length(); if (strength >= th.Least) Launch(i, push, strength);
     }
 
@@ -69,7 +69,7 @@ public sealed partial class BattleSim
     {
         var keep = 0; for (var k = 0; k < _aloftN; k++)
         {
-            var i = _aloft[k]; ref var b = ref _b[i]; if (b.Gone || b.Act != Act.Dead || b.Carrier >= 0) { b.VX = b.VZ = b.VY = 0; b.Air = 0; continue; }
+            var i = _aloft[k]; ref var b = ref _b[i]; if (b.Gone || b.Act != Act.Dead && b.KnockUntil == 0 || b.Carrier >= 0 || b.Killer != 0) { b.VX = b.VZ = b.VY = 0; b.Air = 0; continue; } // v0.1.2 (kills W3): the living fly too when knocked or dropped
             if (Flight(ref b)) _aloft[keep++] = i; else Landed(i);
         }
         _aloftN = keep;
@@ -79,7 +79,8 @@ public sealed partial class BattleSim
     /// (Fetchable waits for landing) and FindDead looks only for ours, so without this a thrown bug would never be carried home. One thread.</summary>
     private void Landed(int i)
     {
-        if (_w is null) return; ref var b = ref _b[i]; var m = _hive;
+        ref var b = ref _b[i]; if (b.Act != Act.Dead) { LandedAlive(ref b); return; } // v0.1.2 (kills W3): a knocked man lies, then gets up (BattleSim.Kills.cs)
+        if (_w is null) return; var m = _hive;
         if (b.Side != Side.Bugs || b.Act != Act.Dead || b.Gone || b.Carrier >= 0 || b.Kind == BierKind || m.Dead.Count >= 500 || m.PlaceOf.Length == 0 || m.Dead.Contains(i)) return;
         m.Dead.Add(i); m.DeadBy.Add(-1);
     }

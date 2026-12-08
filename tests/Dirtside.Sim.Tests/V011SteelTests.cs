@@ -22,48 +22,26 @@ public class V011SteelTests
     private static BattleSim War(bool trucks, params (string, float)[] more)
     {
         var n = new Dictionary<string, float> { ["war.start.mortars"] = 0, ["war.start.howitzers"] = 0, ["war.steady.landed"] = 0, ["war.builders.kit"] = 0, ["war.start.iron"] = 600, ["war.start.copper"] = 300,
-            ["war.start.food"] = 300, ["war.start.coal"] = 300, ["works.power.smallPole.supply"] = 400 };
+            ["war.start.food"] = 300, ["war.start.coal"] = 300 };
         foreach (var (k, v) in more) n[k] = v;
         var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 0, Bugs: 30, Works: false), BattleNumbers.Own(0, 0).Make(n));
         if (!trucks) { var b = Field<Body[]>(s, "_b"); foreach (var q in Field<Squad[]>(s, "_squads")) if (q.Trade == Trade.Trucks) for (var i = q.First; i < q.First + q.Count; i++) { b[i].Act = Act.Dead; b[i].Gone = true; } }
         return s;
     }
 
-    /// <summary>Power beside the ship: pump, boiler with coal, steam engine and a small pole whose square (made wide) reaches the furnace.</summary>
-    private static void Power(BattleSim s)
-    {
-        var w = W(s); float x = w.Ship.X - 150, z = w.Ship.Z + 200; Place(s, "offshore_pump", x, z); var boiler = Place(s, "boiler", x + 3, z); boiler.Has[(int)Good.Coal] = 200; Place(s, "steam_engine", x + 7.25f, z);
-        Call(s, "AddPole", WarTests.Kind(s, "small_pole"), x + 7.25f, z + 5, 1f);
-    }
-
-    /// <summary>Check 1 (A5.1): an advanced furnace with iron, coal and power makes steel; with no power it makes none and says why.
-    /// Break: let it smelt with no power.</summary>
+    /// <summary>Check 2 (v0.1.2: labourers carry it): the furnace's steel is carried away to a supply depot, never its iron or coal. Break: "gives only what it made" off for the advanced furnace.</summary>
     [Fact]
-    public void SteelIsMadeOnPowerAndNoneWithout()
-    {
-        foreach (var powered in (ReadOnlySpan<bool>)[true, false])
-        {
-            using var s = War(false); var w = W(s); if (powered) Power(s);
-            var f = Place(s, "advanced_furnace", w.Ship.X - 170, w.Ship.Z + 170); f.Has[(int)Good.Iron] = 60; f.Has[(int)Good.Coal] = 12; var before = w.In[1, (int)Good.Steel];
-            for (var i = 0; i < 60 * ISimView.TicksPerSecond; i++) s.Step(); var made = w.In[1, (int)Good.Steel] - before;
-            if (powered) Assert.True(made > 0 && f.Has[(int)Good.Steel] > 0 && f.Has[(int)Good.Coal] < 12, $"with power: {made} steel made in a minute, {f.Has[(int)Good.Iron]} iron and {f.Has[(int)Good.Coal]} coal left, \"{f.Why}\"");
-            else Assert.True(made == 0 && f.Has[(int)Good.Iron] == 60 && f.Why.Length > 0, $"without power: {made} steel made, {f.Has[(int)Good.Iron]} iron left, \"{f.Why}\"");
-        }
-    }
-
-    /// <summary>Check 2: trucks carry the furnace's steel away (to the ship) and never take its iron or coal. Break: "gives only what it made" off for the advanced furnace.</summary>
-    [Fact]
-    public void TrucksTakeOnlyTheSteel()
+    public void LabourersTakeOnlyTheSteel()
     {
         using var s = War(true); var w = W(s); var f = Place(s, "advanced_furnace", w.Ship.X - 90, w.Ship.Z + 60); f.Has[(int)Good.Steel] = 60; f.Has[(int)Good.Iron] = 40; f.Has[(int)Good.Coal] = 10;
         var gun = Place(s, "gun_works", w.Ship.X + 80, w.Ship.Z - 70); gun.Recipe = Recipe(s, "howitzer"); // a works that wants iron, so the furnace's iron is tempting
         Assert.Equal(0, (int)Call(s, "Spare", f, Good.Iron)!); Assert.Equal(0, (int)Call(s, "Spare", f, Good.Coal)!); Assert.Equal(60, (int)Call(s, "Spare", f, Good.Steel)!);
-        Call(s, "PlanHauls"); var h = Field<object>(s, "_haul"); var jobs = Field<Haulage.Job[]>(h, "Jobs"); var n = Field<int>(h, "JobsN"); var steel = 0;
-        for (var k = 0; k < n; k++) if (jobs[k].From == f.Slot) { Assert.Equal(Good.Steel, jobs[k].Good); steel++; }
-        Assert.True(steel > 0, "no truck job takes the furnace's steel");
+        Call(s, "PlanCarries"); var h = Field<object>(s, "_haul"); var hands = Field<Carry[]>(h, "Hands"); var steel = 0;
+        foreach (var c in hands) if (c.Stage != 0 && c.From == f.Number) { Assert.Equal(Good.Steel, c.Good); steel++; }
+        Assert.True(steel > 0, "no labourer takes the furnace's steel");
     }
 
-    /// <summary>Check 3 (A5.3): no steel, no Construction Vehicle ("Not enough steel", nothing taken); with 30 it is made and the steel is gone. Break: Steel left out of Cost's indexer.</summary>
+    /// <summary>Check 3 (A5.3): no steel, no Construction Vehicle ("Not enough steel", nothing taken); with 15 it is made and the steel is gone. Break: Steel left out of Cost's indexer.</summary>
     [Fact]
     public void TheConstructionVehicleCostsSteel()
     {
@@ -72,9 +50,9 @@ public class V011SteelTests
         var into = new QueueNow[8]; for (var i = 0; i < 2 * ISimView.TicksPerSecond; i++) s.Step();
         Assert.True(s.CopyQueue(ship.Number, into) == 1 && !into[0].Paid && into[0].Why == "Not enough steel", $"no steel: queue says \"{into[0].Why}\", paid {into[0].Paid}");
         Assert.Equal(iron, w.Ship.Has[(int)Good.Iron]);
-        w.Ship.Has[(int)Good.Steel] = 30; var made = false; var g = new GroupInfo[512];
+        w.Ship.Has[(int)Good.Steel] = 15; var made = false; var g = new GroupInfo[512];
         for (var i = 0; i < 20 * ISimView.TicksPerSecond && !made; i++) { s.Step(); var c = s.CopyGroups(g); for (var k = 0; k < c; k++) made |= g[k].Kind == GroupKind.Plough && g[k].Able > 0; }
-        Assert.True(made, "with 30 steel no Construction Vehicle was made"); Assert.Equal(0, w.Ship.Has[(int)Good.Steel]);
+        Assert.True(made, "with 15 steel no Construction Vehicle was made"); Assert.Equal(0, w.Ship.Has[(int)Good.Steel]);
     }
 
     /// <summary>Check 4 (A5.3): a gun works on the Ox waits for steel ("Waiting for steel") and makes nothing; trucks bring the ship's steel and it starts. Break: the recipe's steel not paid.</summary>
@@ -115,15 +93,15 @@ public class V011SteelTests
         Assert.True(byCv < byTeam, $"the Construction Vehicle took {byCv / ISimView.TicksPerSecond} s, one Engineers team {byTeam / ISimView.TicksPerSecond} s");
     }
 
-    /// <summary>Check 6 (A5.2): the Construction Vehicle's research is locked until steel is known, steel until electric smelting is. Break: drop the needs from the row.</summary>
+    /// <summary>Check 6 (A5.2): the Construction Vehicle's research is locked until steel is known. Break: drop the needs from the row.</summary>
     [Fact]
     public void ResearchOrder()
     {
         using var s = War(false); var w = W(s); s.Building(s.War.Ours, out var ship); var into = new QueueNow[8];
         bool Takes(string research) { s.Give(new Order(OrderKind.Make, ship.Number, What: Make(s, research))); var n = s.CopyQueue(ship.Number, into); var takes = false; for (var k = 0; k < n; k++) takes |= s.Makes[into[k].Make].Name == research; return takes; }
-        w.Known.Remove("electric_smelting"); w.Known.Remove("steelmaking");
-        Assert.False(Takes("steelmaking"), "steel was taken before electric smelting"); Assert.False(Takes("ploughs"), "the Construction Vehicle was taken before steel");
-        w.Known.Add("electric_smelting"); Assert.True(Takes("steelmaking"), "steel refused after electric smelting");
+        w.Known.Remove("steelmaking");
+        Assert.False(Takes("ploughs"), "the Construction Vehicle was taken before steel"); // v0.1.2 (C0): steel needs nothing now (electric smelting is gone)
+        Assert.True(Takes("steelmaking"), "steel refused");
         w.Known.Add("steelmaking"); Assert.True(Takes("ploughs"), "the Construction Vehicle refused after steel");
     }
 
@@ -133,6 +111,5 @@ public class V011SteelTests
     {
         foreach (var list in (ReadOnlySpan<string>)["GoodNames", "NotEnough", "WaitingFor", "GoodWords"]) Assert.True(Static<string[]>(list).Length == WarState.Goods, $"{list} has {Static<string[]>(list).Length} words for {WarState.Goods} goods");
         Assert.Equal("Waiting for steel", Static<string[]>("WaitingFor")[(int)Good.Steel]); Assert.Equal("Not enough steel", Static<string[]>("NotEnough")[(int)Good.Steel]);
-        Assert.Equal(YardBook.Wrecks * WarState.Goods, new YardBook().WreckFell.Length);
     }
 }

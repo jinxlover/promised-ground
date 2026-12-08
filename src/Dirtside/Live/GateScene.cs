@@ -54,7 +54,9 @@ public sealed class GateScene : ISim
             ref var b = ref _b[_bugs + m]; b.ActTime += Dt; if ((_wait[m] -= Dt) > 0) { if (b.Act == Act.Fire && b.ActTime > 0.3f) { b.Act = Act.Aim; b.ActTime = 0; } continue; }
             _wait[m] = b.Kind == StandIn.Gunner ? 0.1f : _d.Range(0.7f, 1.3f); var t = _d.Below(_bugs); for (var k = 0; k < 5; k++) { var u = _d.Below(_bugs); if (Math.Abs(_b[u].Z - b.Z) - _b[u].X < Math.Abs(_b[t].Z - b.Z) - _b[t].X) t = u; }
             ref var v = ref _b[t]; b.Yaw = b.AimYaw = MathF.Atan2((float)(v.X - b.X), (float)(v.Z - b.Z)); b.Act = Act.Fire; b.ActTime = 0; var dir = Vector3.Normalize(new Vector3((float)(v.X - b.X), -0.6f, (float)(v.Z - b.Z)));
-            _h.Add(new Happening(HappeningKind.Shot, _d.Unit(), b.Id, v.Id, 0, b.X, b.Z, 1.5f, dir, b.Kind == StandIn.Gunner ? 12.7f : 7.6f)); _h.Add(new Happening(HappeningKind.Hit, _d.Unit(), v.Id, -1, 255, v.X, v.Z, Kinds[v.Kind].Height * 0.5f, dir * 8, 0.2f));
+            var what = (ushort)(b.Kind == StandIn.Gunner ? 1 : 0); var at = _d.Unit(); var far = MathF.Sqrt((float)((v.X - b.X) * (v.X - b.X) + (v.Z - b.Z) * (v.Z - b.Z))) / MathF.Max(0.1f, MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z));
+            _h.Add(new Happening(HappeningKind.Shot, at, b.Id, v.Id, what, b.X, b.Z, 1.5f, dir, b.Kind == StandIn.Gunner ? 12.7f : 7.6f)); _h.Add(new Happening(HappeningKind.Hit, _d.Unit(), v.Id, -1, 255, v.X, v.Z, Kinds[v.Kind].Height * 0.5f, dir * 8, 0.2f));
+            _h.Add(new Happening(HappeningKind.Bolt, at, b.Id, v.Id, what, b.X, b.Z, 1.5f, dir * (far + 1.5f), far)); _h.Add(new Happening(HappeningKind.Bolt, at, v.Id, b.Id, (ushort)(what | Sim.Battle.BattleSim.BoltLanded), v.X, v.Z, Kinds[v.Kind].Height * 0.5f, dir, 7)); // v0.1.2 (lasers W2): the bolt, and its burn
         }
         for (_owed += Deaths * Dt; _owed >= 1; _owed--) { var t = _d.Below(_bugs); for (var k = 0; k < 3; k++) { var u = _d.Below(_bugs); if (_b[u].X > _b[t].X) t = u; } Kill(t, new Vector3(-_d.Range(4, 10), 2, _d.Range(-3, 3)), _d.Chance(0.35f) ? 1 : 0.3f); }
         var s = Tick % 160 - 20; if (s is < 0 or >= 10) return;

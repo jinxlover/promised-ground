@@ -4,7 +4,7 @@ wait 30
 pic first_question
 click Arrows
 wait 10
-click New war
+click New Game
 wait 90
 mouse 0.3 0.7
 wheel -30

@@ -37,7 +37,7 @@ public class V011IconTests
     public static IEnumerable<string> Wanted()
     {
         foreach (var g in Enum.GetValues<Good>()) if (g != Good.None) { yield return CostCard.IconOf(g); yield return CostCard.SmallIconOf(g); }
-        foreach (var m in (string[])[CostCard.Clock, CostCard.Crew, CostCard.Power, CostCard.FreeMark]) yield return m;
+        foreach (var m in (string[])[CostCard.Clock, CostCard.Crew, CostCard.FreeMark]) yield return m;
         using var war = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root(), "data", "battle", "war.json"))); var r = war.RootElement;
         var humans = r.GetProperty("buildings"u8).EnumerateArray().Where(b => b.GetProperty("side"u8).GetString() == "humans").Select(b => b.GetProperty("name"u8).GetString()!).ToHashSet();
         foreach (var b in humans) yield return "card.building." + b;

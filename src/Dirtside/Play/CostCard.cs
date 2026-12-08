@@ -16,9 +16,7 @@ public static class CostCard
     public static readonly Good[] Goods = [.. Enum.GetValues<Good>().Where(g => g != Good.None)];
     private static readonly string[] Names = Enum.GetValues<Good>().Select(g => "good." + Snake(g.ToString())).ToArray(), Smalls = Names.Select(n => "small." + n).ToArray(), Words = Enum.GetValues<Good>().Select(Fallback.GoodWord).ToArray();
     /// <summary>The marks a price uses besides goods.</summary>
-    public const string Clock = "mark.clock", Crew = "mark.crew", Power = "mark.power", FreeMark = "mark.free";
-    /// <summary>v0.1.1 (cards): after the crew on a card: the men come from idle workers.</summary>
-    public const string FromIdle = "from idle workers";
+    public const string Clock = "mark.clock", Crew = "population", FreeMark = "mark.free"; // v0.1.2 (economy W1): the crew is the population it takes, under the population's own picture
     /// <summary>What a price of nothing says.</summary>
     public const string FreeWord = "Free";
 
@@ -49,11 +47,11 @@ public static class CostCard
     public static float Guess(string text, float size) => text.Length * size * 0.58f;
     private static readonly Func<string, float, float> GuessFn = Guess;
 
-    // ---- The price row: [icon] x20 [icon] x5 ... [clock] 40 s [worker] x11. Short numbers red.
+    // ---- The price row: [icon] x20 [icon] x5 ... [clock] 40 s [population] x11. Short numbers red.
 
     /// <summary>A price row's width in points. seconds and crew: 0 leaves them out.</summary>
     public static float RowWide(in Cost cost, float size, float seconds = 0, int crew = 0, Func<string, float, float>? measure = null, Func<string, bool>? has = null) => Walk(null, Vector2.Zero, cost, size, null, seconds, crew, measure, has, null, true);
-    /// <summary>v0.1.1 (cards): the time and the crew alone, no goods: [clock] 40 s [worker] x11. Returns its width.</summary>
+    /// <summary>v0.1.1 (cards): the time and the crew alone, no goods: [clock] 40 s [population] x11. Returns its width.</summary>
     public static float Marks(IUi? ui, Vector2 at, float size, float seconds, int crew, Func<string, float, float>? measure = null, Func<string, bool>? has = null) => Walk(ui, at, default, size, null, seconds, crew, measure, has, null, false);
 
     /// <summary>Draws a price row with its top left at <paramref name="at"/>, one line <paramref name="size"/> points high; returns its width.
@@ -78,7 +76,7 @@ public static class CostCard
         }
         if (!any) { Gap(); ui?.TextAt(new Vector2(x, y), FreeWord, colour, text); x += measure(FreeWord, text); }
         if (seconds > 0) Item(Clock, "", Seconds(seconds), Ui.Dim);
-        if (crew > 0) Item(Crew, "workers", Times(crew), colour);
+        if (crew > 0) Item(Crew, "population", Times(crew), colour);
         return x - at.X;
     }
 
@@ -124,7 +122,7 @@ public static class CostCard
         var key = (off, MathF.Round(width), -size); lock (_wrap) { if (_wrap.TryGetValue(key, out var w)) return w; return _wrap[key] = [lines[0], lines[1], Fit(lines[2] + " " + lines[3], width - 4, size, measure)]; }
     }
     private static readonly Dictionary<string, string> _short = [];
-    /// <summary>v0.1.1 (cards): a reason short enough for a tile: "Needs 11 idle workers (6 idle)" is "Needs 11 idle workers", "Needs research: steel" is "Needs research". The card keeps the whole.</summary>
+    /// <summary>v0.1.1 (cards): a reason short enough for a tile: "Enough howitzers (29 waiting)" is "Enough howitzers", "Needs homes" stays. The card keeps the whole.</summary>
     public static string Short(string why)
     {
         lock (_short)
@@ -143,7 +141,7 @@ public static class CostCard
     public static string BuildingPicture(string building) => Named("card.building.", building);
     /// <summary>"kit.kit_gun": a kit's drawn icon (a kit is gear, not a model).</summary>
     public static string KitPicture(string kit) => Named("kit.", kit);
-    /// <summary>A recipe's picture: the good it makes ("good.rounds"), or its vehicle's ("card.recipe.ox").</summary>
+    /// <summary>A recipe's picture: the good it makes ("good.cartridges"), or its vehicle's ("card.recipe.ox").</summary>
     public static string RecipePicture(string recipe, Good makes) => makes != Good.None ? IconOf(makes) : Named("card.recipe.", recipe);
 
     /// <summary>Draws a tile with its top left at <paramref name="at"/>. hover and held: the mouse on it, and pressing it. off: why it can't be had (null: it can; "" grey with no words).</summary>
@@ -163,32 +161,33 @@ public static class CostCard
     // ---- The card: the big picture, the name, the price, the time and the crew, one line of what it is, and in red why it can't be had now.
 
     /// <summary>The card's size in points (its width is <see cref="UiStyle.CardWide"/>).</summary>
-    public static Vector2 CardSize(string picture, string title, string means, in Cost cost, float seconds, int crew, string? reason, Func<string, float, float>? measure = null, Func<string, bool>? has = null) =>
-        Card(null, Vector2.Zero, picture, title, means, cost, seconds, null, crew, reason, measure, has);
+    public static Vector2 CardSize(string picture, string title, string means, in Cost cost, float seconds, int crew, string? reason, Func<string, float, float>? measure = null, Func<string, bool>? has = null, float pictureSize = 0) =>
+        Card(null, Vector2.Zero, picture, title, means, cost, seconds, null, crew, reason, measure, has, pictureSize);
 
     /// <summary>Draws a card with its top left at <paramref name="at"/>; returns its size.</summary>
-    public static Vector2 CardFace(IUi ui, Vector2 at, string picture, string title, string means, in Cost cost, float seconds, Func<Good, int>? have = null, int crew = 0, string? reason = null, Func<string, float, float>? measure = null, Func<string, bool>? has = null) =>
-        Card(ui, at, picture, title, means, cost, seconds, have, crew, reason, measure, has);
+    /// <param name="pictureSize">v0.1.2 (ui-build W4): the picture's size; 0: cards.cardPicture (the card that follows the pointer is smaller).</param>
+    public static Vector2 CardFace(IUi ui, Vector2 at, string picture, string title, string means, in Cost cost, float seconds, Func<Good, int>? have = null, int crew = 0, string? reason = null, Func<string, float, float>? measure = null, Func<string, bool>? has = null, float pictureSize = 0) =>
+        Card(ui, at, picture, title, means, cost, seconds, have, crew, reason, measure, has, pictureSize);
 
-    private static Vector2 Card(IUi? ui, Vector2 at, string picture, string title, string means, in Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, Func<string, float, float>? measure, Func<string, bool>? has)
+    private static Vector2 Card(IUi? ui, Vector2 at, string picture, string title, string means, in Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, Func<string, float, float>? measure, Func<string, bool>? has, float pictureSize = 0)
     {
-        measure ??= GuessFn; const float pad = 10; var wide = UiStyle.CardWide; var room = wide - 2 * pad; var tall = CardTall(picture, title, means, cost, seconds, crew, reason, measure, has, room);
+        measure ??= GuessFn; const float pad = 10; var wide = UiStyle.CardWide; var room = wide - 2 * pad; var big = pictureSize > 0 ? pictureSize : UiStyle.CardPicture; var tall = CardTall(picture, title, means, cost, seconds, crew, reason, measure, has, room, big);
         if (ui is null) return new Vector2(wide, tall);
         ui.Box(at, new Vector2(wide, tall), UiStyle.Glass with { W = MathF.Max(0.92f, UiStyle.Glass.W) }, UiStyle.Round); ui.Box(at, new Vector2(2, tall), Ui.Orange);
         var y = at.Y + pad;
-        if (has?.Invoke(picture) == true) { var pic = MathF.Min(UiStyle.CardPicture, room); ui.Icon(picture, new Vector2(at.X + (wide - pic) / 2, y), pic); y += pic + 6; }
+        if (has?.Invoke(picture) == true) { var pic = MathF.Min(big, room); ui.Icon(picture, new Vector2(at.X + (wide - pic) / 2, y), pic); y += pic + 6; }
         foreach (var line in Wrap(title, room, 16, measure)) { ui.TextAt(new Vector2(at.X + pad, y), line, Ui.Bone, 16); y += 16 * 1.3f; }
         y += 2; var rs = UiStyle.RowIcon; Row(ui, new Vector2(at.X + pad, y), cost, rs, have, 0, 0, measure, has); y += rs + 4;
-        if (seconds > 0 || crew > 0) { var w = Marks(ui, new Vector2(at.X + pad, y), rs, seconds, crew, measure, has); if (crew > 0) ui.TextAt(new Vector2(at.X + pad + w + 5, y + (rs - rs * 0.86f * 1.2f) / 2), FromIdle, Ui.Dim, rs * 0.86f); y += rs + 4; }
+        if (seconds > 0 || crew > 0) { var w = Marks(ui, new Vector2(at.X + pad, y), rs, seconds, crew, measure, has); y += rs + 4; }
         y += 2;
         if (means != "") foreach (var line in Wrap(means, room, 13, measure)) { ui.TextAt(new Vector2(at.X + pad, y), line, Ui.Dim, 13); y += 13 * 1.3f; }
         if (!string.IsNullOrEmpty(reason)) foreach (var line in Wrap(reason, room, 13, measure)) { ui.TextAt(new Vector2(at.X + pad, y), line, UiStyle.Short, 13); y += 13 * 1.3f; }
         return new Vector2(wide, tall);
     }
 
-    private static float CardTall(string picture, string title, string means, in Cost cost, float seconds, int crew, string? reason, Func<string, float, float> measure, Func<string, bool>? has, float room)
+    private static float CardTall(string picture, string title, string means, in Cost cost, float seconds, int crew, string? reason, Func<string, float, float> measure, Func<string, bool>? has, float room, float big)
     {
-        var y = 10f; if (has?.Invoke(picture) == true) y += MathF.Min(UiStyle.CardPicture, room) + 6; y += Wrap(title, room, 16, measure).Length * 16 * 1.3f + 2 + UiStyle.RowIcon + 4 + (seconds > 0 || crew > 0 ? UiStyle.RowIcon + 4 : 0) + 2;
+        var y = 10f; if (has?.Invoke(picture) == true) y += MathF.Min(big, room) + 6; y += Wrap(title, room, 16, measure).Length * 16 * 1.3f + 2 + UiStyle.RowIcon + 4 + (seconds > 0 || crew > 0 ? UiStyle.RowIcon + 4 : 0) + 2;
         if (means != "") y += Wrap(means, room, 13, measure).Length * 13 * 1.3f; if (!string.IsNullOrEmpty(reason)) y += Wrap(reason, room, 13, measure).Length * 13 * 1.3f; return y + 8;
     }
 

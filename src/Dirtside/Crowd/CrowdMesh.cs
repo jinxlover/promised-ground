@@ -13,7 +13,8 @@ public struct CrowdPoint
     public uint Joints;
     /// <summary>Four weights as bytes that sum to 255.</summary>
     public uint Weights;
-    /// <summary>The part that takes this vertex with it when it is lost (bit of BodyView.PartsLost), 255 none.</summary>
+    /// <summary>The part that takes this vertex with it when it is lost (bit of BodyView.PartsLost), 255 none. v0.1.2 (humans W5): 16 + a part's bit for a stump cap (a vertex with u below
+    /// -0.5, its part's bit in v: tools/blender/humans/build_gore.py), shown only when that part is lost (crowd_common.glsl crowdLost).</summary>
     public uint Part;
 }
 
@@ -25,7 +26,8 @@ public struct CrowdSkin
     public uint Normal, Tangent;
     public Vector2 Uv;
     public uint Colour;
-    public uint Spare;
+    /// <summary>v0.1.2 bugart: the night glow dots (<see cref="ModelPart.Glow"/>): weight, spacing, share, seed as bytes. 0: none.</summary>
+    public uint Glow;
 }
 
 /// <summary>One run of indices with one material.</summary>
@@ -50,8 +52,8 @@ public sealed record CrowdLod(CrowdPoint[] Points, CrowdSkin[] Skins, uint[] Ind
             for (var i = 0; i < part.Vertices.Length; i++)
             {
                 ref var v = ref part.Vertices[i]; var s = part.Skin is { } skin ? skin[i] : new SkinVertex { Weights = Vector4.UnitX };
-                var (joints, weights) = PackWeights(s); partOf[i] = partOfJoint[MainJoint(s)]; points.Add(new CrowdPoint { Position = v.Position, Joints = joints, Weights = weights, Part = partOf[i] });
-                skins.Add(new CrowdSkin { Normal = Signed(new Vector4(v.Normal, 0)), Tangent = Signed(v.Tangent), Uv = v.Uv, Colour = Unsigned(v.Color) });
+                var (joints, weights) = PackWeights(s); partOf[i] = v.Uv.X < -0.5f ? 16 + (uint)Math.Clamp((int)MathF.Floor(v.Uv.Y), 0, 15) : partOfJoint[MainJoint(s)]; points.Add(new CrowdPoint { Position = v.Position, Joints = joints, Weights = weights, Part = partOf[i] });
+                skins.Add(new CrowdSkin { Normal = Signed(new Vector4(v.Normal, 0)), Tangent = Signed(v.Tangent), Uv = v.Uv, Colour = Unsigned(v.Color), Glow = part.Glow is { } glow ? glow[i] : 0 });
             }
             var copies = new Dictionary<(uint Vertex, uint Part), uint>();
             for (var t = 0; t + 2 < local.Length; t += 3)
@@ -165,12 +167,13 @@ public sealed record CrowdLod(CrowdPoint[] Points, CrowdSkin[] Skins, uint[] Ind
             if (!map.TryGetValue(key, out var k)) { map[key] = k = sum.Count; sum.Add((default, default, 0, i)); }
             var a = sum[k]; sum[k] = (a.P + v.Position, a.N + v.Normal, a.Count + 1, a.Kept); to[i] = k;
         }
-        var vertices = new MeshVertex[sum.Count]; var skin = part.Skin is null ? null : new SkinVertex[sum.Count];
+        var vertices = new MeshVertex[sum.Count]; var skin = part.Skin is null ? null : new SkinVertex[sum.Count]; var glow = part.Glow is null ? null : new uint[sum.Count];
         for (var k = 0; k < sum.Count; k++)
         {
             var (p, n, count, kept) = sum[k]; vertices[k] = part.Vertices[kept]; vertices[k].Position = p / count;
             if (n.LengthSquared() > 1e-6f) vertices[k].Normal = Vector3.Normalize(n);
             if (skin is not null) skin[k] = part.Skin![kept];
+            if (glow is not null) glow[k] = part.Glow![kept];
         }
         var indices = new List<uint>(); var seen = new HashSet<(int, int, int)>();
         for (var t = 0; t < part.Indices.Length; t += 3)
@@ -180,6 +183,6 @@ public sealed record CrowdLod(CrowdPoint[] Points, CrowdSkin[] Skins, uint[] Ind
             var turned = a < b && a < c ? (a, b, c) : b < c ? (b, c, a) : (c, a, b);
             if (seen.Add(turned)) { indices.Add((uint)a); indices.Add((uint)b); indices.Add((uint)c); }
         }
-        return new ModelPart(part.Material, vertices, [.. indices], skin);
+        return new ModelPart(part.Material, vertices, [.. indices], skin, glow);
     }
 }

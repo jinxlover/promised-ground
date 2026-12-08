@@ -6,16 +6,16 @@
    "clip": "idle"
   },
   "Walk": {
-   "clip": "crouch_walk",
-   "speed": 0.915
+   "clip": "walk",
+   "speed": 1.165
   },
   "Run": {
    "clip": "run",
-   "speed": 2.607
+   "speed": 3.28
   },
   "Crawl": {
    "clip": "prone_crawl",
-   "speed": 0.296
+   "speed": 0.13
   },
   "TakeCover": {
    "clip": "cover"
@@ -32,11 +32,65 @@
   "Throw": {
    "clip": "throw"
   },
+  "Strike": {
+   "clip": "strike"
+  },
+  "Work": {
+   "clip": "work"
+  },
+  "Lift": {
+   "clip": "lift"
+  },
+  "SetDown": {
+   "clip": "set_down"
+  },
+  "Carry": {
+   "clip": "carry",
+   "speed": 0.839
+  },
+  "CrateLift": {
+   "clip": "crate_lift"
+  },
+  "CrateCarry": {
+   "clip": "crate_carry",
+   "speed": 0.839
+  },
+  "CrateLower": {
+   "clip": "crate_lower"
+  },
+  "Drag": {
+   "clip": "drag"
+  },
+  "Board": {
+   "clip": "board_climb"
+  },
+  "Stack": {
+   "clip": "stack_door"
+  },
+  "EnterRoom": {
+   "clip": "enter_room"
+  },
+  "WindowAim": {
+   "clip": "window_aim"
+  },
+  "Ramp": {
+   "clip": "ramp",
+   "speed": 1.939
+  },
+  "Hand": {
+   "clip": "hand_over"
+  },
+  "Loot": {
+   "clip": "kneel_body"
+  },
   "Emerge": {
    "clip": "emerge"
   },
   "Flinch": {
    "clip": "flinch"
+  },
+  "Flinch2": {
+   "clip": "flinch_b"
   },
   "Wounded": {
    "clip": "prone"
@@ -45,7 +99,9 @@
    "clip": "die",
    "hold": true,
    "others": [
-    "die_face"
+    "die_face",
+    "die_side",
+    "die_knees"
    ]
   },
   "Dig": {
@@ -70,7 +126,12 @@
     "LeftHand",
     "LeftHandThumb1",
     "LeftHandIndex1",
-    "LeftHandIndex2"
+    "LeftHandIndex2",
+    "LeftArmTwist",
+    "LeftForeArmTwist",
+    "LeftHandThumb2",
+    "LeftHandMiddle1",
+    "LeftHandMiddle2"
    ]
   },
   {
@@ -81,7 +142,12 @@
     "RightHand",
     "RightHandThumb1",
     "RightHandIndex1",
-    "RightHandIndex2"
+    "RightHandIndex2",
+    "RightArmTwist",
+    "RightForeArmTwist",
+    "RightHandThumb2",
+    "RightHandMiddle1",
+    "RightHandMiddle2"
    ]
   },
   {
@@ -106,6 +172,12 @@
    "name": "head",
    "joints": [
     "Head"
+   ]
+  },
+  {
+   "name": "halves",
+   "joints": [
+    "Hips"
    ]
   }
  ],
@@ -145,5 +217,36 @@
    0.105,
    0.085
   ]
- }
+ },
+ "extras": [
+  "kneel_aim",
+  "prone_aim",
+  "slide",
+  "crouch_walk",
+  "crouch_idle",
+  "kneel_fire",
+  "kneel_reload",
+  "prone_fire",
+  "prone_reload",
+  "carry_idle",
+  "carry_idle_sack",
+  "crate_carry_idle",
+  "board_wait",
+  "ride_aim",
+  "ride_fire",
+  "stand_to_kneel",
+  "kneel_to_stand",
+  "kneel_to_prone",
+  "prone_to_kneel",
+  "thrown_back",
+  "thrown_forward",
+  "thrown_left",
+  "thrown_right",
+  "thrown_spin",
+  "thrown_skid",
+  "up_from_back",
+  "up_from_stomach",
+  "kneel_body",
+  "hand_over"
+ ]
 }

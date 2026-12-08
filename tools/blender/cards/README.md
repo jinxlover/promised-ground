@@ -1,0 +1,1 @@
+v0.1.2 (C0): each track renders its own card pictures in tools/blender/cards/v012_<track>.py: a module defining cards(k) (k: render_cards itself: load, paint, box, rod, holder, vehicle and the colours) that returns {card name: function}, e.g. {"building.home": building_home}. render_cards.py loads every v012_*.py; a name made twice stops it.

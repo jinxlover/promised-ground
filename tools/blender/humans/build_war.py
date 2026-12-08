@@ -76,7 +76,7 @@ def joints(L, bay=5.0):
     n = max(1, round(2 * L / bay)); return [-L + 2 * L / n * j for j in range(n + 1)]
 
 
-def wall(k, f, L, y0, y1, arches, layer="concrete", back="glow", depth=.32, x0=None):
+def wall(k, f, L, y0, y1, arches, layer="concrete", back="glow", depth=.32, x0=None, segs=None):
     """A flat wall in frame f with pointed openings; back None leaves them open, a list gives one per arch (left to right).
     The far level keeps flat panes."""
     x0 = -L if x0 is None else x0; arches = sorted(arches)
@@ -86,7 +86,7 @@ def wall(k, f, L, y0, y1, arches, layer="concrete", back="glow", depth=.32, x0=N
             for i, (cx, w, sill, spring, apex) in enumerate(arches):
                 b = back[i] if isinstance(back, (list, tuple)) else back; k.face([(cx - w / 2, sill, .03), (cx + w / 2, sill, .03), (cx + w / 2, (spring + apex) / 2, .03), (cx - w / 2, (spring + apex) / 2, .03)], b or "iron", split=False)
         return
-    k.arch_wall(f, x0, L, y0, y1, arches, layer, depth, reveal="concrete", back=back, rim="iron", rim_w=.10, rim_out=.05)
+    k.arch_wall(f, x0, L, y0, y1, arches, layer, depth, reveal="concrete", back=back, rim="iron", rim_w=.10, rim_out=.05, segs=segs)
 
 
 def pinnacle(k, x, y, z, s=.5):
@@ -342,6 +342,113 @@ def fallen_chimney(k, r, x, z, length, yaw, rad=.5):
     k.soot = .75
 
 
+# ------------------------------------------------------------------------------------------------ v0.1.2 (warrenart, plan B17 5): the buildings men go into
+# The Block (build_homes.py), the ammunition works, gun works, fitting hall and repair depot: their windows open as loopholes (the glass gone,
+# the sills down to a man's chest), the walls given their inner faces and thickness for the cutaway, iron galleries round the machines at
+# the windows with iron stairs up to them. The exteriors the owner approved stay as they were otherwise. Their rooms, doorways, stairs and
+# windows are named as they are built (tools/blender/rooms.py) and written as assets/places/rooms/<kind>.rooms.json by the same run.
+
+import rooms as RM  # noqa: E402  (tools/blender/rooms.py)
+
+ENTER = ("ammo_works", "gun_works", "fitting_hall", "repair_depot")
+LOW_SILL = 1.15   # a window men fire from: its sill at a standing man's chest
+
+
+def open_lancets(L, y0, y1, bay=5.0, w=1.0, skip=(), sill=LOW_SILL):
+    """lancets() with the sill brought down to a man's chest: the windows of a building men go into."""
+    n = max(1, round(2 * L / bay)); b = 2 * L / n; hh = y1 - y0
+    return [(-L + b * (i + .5), min(w, b * .3), max(y0 + .05, sill), max(sill + .6, y0 + .70 * hh), y0 + .87 * hh) for i in range(n) if i not in skip]
+
+
+def inner_face(k, f, L, y0, y1, arches, depth=.32, layer="concrete", segs=None):
+    """The wall's inside face, its thickness behind the outside one, with the same openings: what the cutaway shows of a wall."""
+    if k.d == 2: return
+    n = (7, 3, 1)[k.d] if segs is None else max(1, min(segs, (7, 3, 1)[k.d])); arches = sorted(arches); z = -depth
+    with k.under(f):
+        q = lambda a, b, c, d: k.face([(b, c, z), (a, c, z), (a, d, z), (b, d, z)], layer)
+        edges = [-L] + [x for c, w, *_ in arches for x in (c - w / 2, c + w / 2)] + [L]
+        for i in range(0, len(edges), 2):
+            if edges[i + 1] - edges[i] > 1e-4: q(edges[i], edges[i + 1], y0, y1)
+        for cx, w, sill, spring, apex in arches:
+            if sill > y0 + 1e-4: q(cx - w / 2, cx + w / 2, y0, sill)
+            o = k.lancet(cx, w, sill, spring, apex, n)
+            for a, b in zip(o[1:-1], o[2:-1]): k.face([(b.x, b.y, z), (a.x, a.y, z), (a.x, y1, z), (b.x, y1, z)], layer)
+
+
+def deck(k, x0, x1, z0, z1, y, edge=True):
+    """An iron grate walk at height y, its edge on an iron angle."""
+    k.box(((x0 + x1) / 2, y - .03, (z0 + z1) / 2), (x1 - x0, .06, z1 - z0), "grate", 0, sides="yY")
+    if edge and k.d == 0:
+        for (ax, az), (bx, bz) in (((x0, z0), (x1, z0)), ((x0, z1), (x1, z1)), ((x0, z0), (x0, z1)), ((x1, z0), (x1, z1))): k.bar((ax, y - .09, az), (bx, y - .09, bz), .06, .12, "iron")
+
+
+def rail(k, a, b, y):
+    """A railing along a gallery's open edge: posts and two rails."""
+    if k.d == 2: return
+    a, b = V((a[0], y, a[1])), V((b[0], y, b[1])); n = max(1, int(round((b - a).length / 1.5)))
+    for i in range(n + 1): p = a.lerp(b, i / n); k.bar(p, p + V((0, 1.0, 0)), .05, .05, "iron")
+    for h in ((1.0, .5) if k.d == 0 else (1.0,)): k.bar(a + V((0, h, 0)), b + V((0, h, 0)), .05, .05, "iron")
+
+
+def posts(k, pts, y0, y1):
+    """Iron columns carrying a gallery."""
+    for x, z in pts: k.bar((x, y0, z), (x, y1 - .1, z), .12, .12, "iron")
+
+
+def iron_stair(k, a, b, w=.9):
+    """An iron stair from a (its foot) up to b: treads and two stringers."""
+    a, b = V(a), V(b); d = b - a; run = V((d.x, 0, d.z)); side = run.normalized().cross(V((0, 1, 0))) * (w / 2); n = max(3, int(round(d.y / .22)))
+    if k.d == 2: k.bar(a, b, w, .1, "iron"); return
+    for s in (-1, 1): k.bar(a + side * s, b + side * s, .06, .2, "iron")
+    for i in range(1, n + 1):
+        c = a + d * (i / n) - V((0, .02, 0)) - run.normalized() * (run.length / n / 2); k.box((0, 0, 0), (w, .04, run.length / n + .04), "grate", 0, Matrix.Translation(c) @ Matrix.Rotation(math.atan2(run.x, run.z), 4, "Y"), sides="yY")
+
+
+def windows_of(M, room, sides_arches, floor_y, sill_of, keep=lambda nm, x, f: True, depth=.32):
+    """Each window of the given walls as a window of the room: a man stands 0.6 m in from the wall's inside, the sill above his floor."""
+    for nm, f, L, arches in sides_arches:
+        for cx, w, sill, spring, apex in arches:
+            if not keep(nm, cx, f) or sill_of(sill) < .1: continue   # an opening down to the floor is a doorway, not a window
+            p = f @ V((cx, (sill + spring) / 2, -depth / 2)); o = f.to_3x3() @ V((0, 0, 1)); st = f @ V((cx, floor_y, -depth - .6))
+            M.window(room, p, (o.x, o.z), sill_of(sill), 50, stand=(st.x, floor_y, st.z))
+
+
+def rect(x0, x1, z0, z1): return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+
+
+def corners(M, room, x0, x1, z0, z1, y, inset=.6):
+    for x, z in ((x0 + inset, z0 + inset), (x1 - inset, z1 - inset)): M.slot(room, (x, y, z), math.atan2(-x, -z), "corner")
+
+
+def inside_hall(k, HW, HD, eh, z0, arches, gy, gallery, stair, door, machines):
+    """The inside of a hall men go into: inner faces, a U of iron gallery (back and both ends) at gy over the floor, an iron stair, the machines,
+    lamps that light it at night; and its rooms: the floor, the gallery. arches: {side: arches}; gallery: (back depth, left end to z, right end to z);
+    stair: (foot, top); door: (x, z, w, h) of its way in."""
+    M = RM.at(k); y0 = .3; fl = M.floor(y0); gl = M.floor(gy); sa = [(nm, f, L, arches[nm]) for nm, f, L in sides(HW, HD, z0)]
+    gd, lz, rz = gallery; bz0, bz1 = z0 - HD + .35, z0 - HD + .35 + gd
+    if k.d < 2:
+        for nm, f, L, arcs in sa: inner_face(k, f, L, y0, eh, arcs)
+        deck(k, -HW + .35, HW - .35, bz0, bz1, gy); deck(k, -HW + .35, -HW + 1.45, bz1, lz, gy); deck(k, HW - 1.45, HW - .35, bz1, rz, gy)
+        rail(k, (-HW + 1.45, bz1), (HW - 1.45, bz1), gy); rail(k, (-HW + 1.45, bz1), (-HW + 1.45, lz), gy); rail(k, (HW - 1.45, bz1), (HW - 1.45, rz), gy)
+        if k.d == 0: rail(k, (-HW + .35, lz), (-HW + 1.45, lz), gy); rail(k, (HW - .35, rz), (HW - 1.45, rz), gy)
+        posts(k, [(x, bz1) for x in (-HW + 1.45, -HW / 3, HW / 3, HW - 1.45)] + [(-HW + 1.45, (bz1 + lz) / 2), (-HW + 1.45, lz), (HW - 1.45, rz)], y0, gy)
+        iron_stair(k, *stair); machines(k)
+        for x in (-HW / 2, HW / 2): k.light((x, eh - .6, z0), .7, 7.0, .5)
+        k.light((0, gy + 1.6, bz1), .5, 5.0, .5)
+    floor = M.room("floor", fl, (0, y0, z0), rect(-HW + .35, HW - .35, z0 - HD + .35, z0 + HD - .35))
+    gal = M.room("gallery", gl, (0, gy, (bz0 + bz1) / 2), [(-HW + .35, bz0), (HW - .35, bz0), (HW - .35, rz), (HW - 1.45, rz), (HW - 1.45, bz1), (-HW + 1.45, bz1), (-HW + 1.45, lz), (-HW + .35, lz)])
+    x, z, w, h = door; M.door(floor, -1, (x, y0, z), w, h)
+    M.slot(floor, (x + w / 2 + .6, y0, z - 1.0), math.pi, "door"); M.slot(floor, (x - w / 2 - .6, y0, z - 1.0), math.pi, "door")
+    corners(M, floor, -HW + .35, HW - .35, z0 - HD + .35 + gd, z0 + HD - .35, y0); corners(M, gal, -HW + .35, HW - .35, bz0, bz1, gy, .45)
+    windows_of(M, floor, sa, y0, lambda s: s - y0)
+    def on_gallery(nm, cx, f):
+        p = f @ V((cx, 0, 0))
+        return nm == "back" or (nm == "left" and p.z <= lz - .3) or (nm == "right" and p.z <= rz - .3)
+    windows_of(M, gal, sa, gy, lambda s: max(.9, s - gy), on_gallery)
+    a, b = V(stair[0]), V(stair[1]); M.stair(floor, gal, [a, (a + b) / 2, b])
+    return M
+
+
 # ------------------------------------------------------------------------------------------------ the buildings (plan X 8.6 order)
 
 @build("ammo_works")
@@ -349,8 +456,16 @@ def ammo_works(k):
     """The style anchor. A hall of three bays: shells go out of the pointed loading door in front, coal and powder come in at
     the hopper on the right end; two chimneys in rank; a louvred lantern on the ridge lets the fumes out."""
     hw, hd, h = SIZE["ammo_works"]; HW, HD, eh, ry = hw - .9, hd - .9, 4.4, h - .65; b = 2 * HW / 3
-    pad(k, hw, hd); win = lambda c: (c, 1.0, 1.6, 3.15, 3.95)
-    shell(k, HW, HD, eh, given={"front": [win(-b), (0, 2.8, .3, 2.0, 3.9), win(b)]}, backs={"front": ["glow", "plate", "glow"]})
+    pad(k, hw, hd); win = lambda c: (c, 1.0, LOW_SILL, 3.15, 3.95)   # v0.1.2 (warrenart): open loopholes, sills at a man's chest
+    arches = {"front": [win(-b), (0, 2.8, .3, 2.0, 3.9), win(b)], "back": open_lancets(HW, .3, eh), "left": open_lancets(HD, .3, eh), "right": open_lancets(HD, .3, eh)}
+    shell(k, HW, HD, eh, given=arches, backs={n: None for n in arches})
+    def machines(k):   # the filling presses and the benches the shells are packed on
+        for x in (-3.2, 3.2):
+            k.box((x, .75, -.4), (2.4, .9, 1.0), "timber", .02); k.box((x, 1.25, -.4), (2.5, .1, 1.1), "plate", .01)
+            if k.d == 0:
+                for i in range(4): k.lathe([(0, 0), (.09, 0), (.09, .38), (0, .52)], (x - .9 + i * .6, 1.3, -.4), (0, 1, 0), "brass", 6)
+        k.box((0, .8, -1.6), (1.4, 1.0, 1.2), "iron", .03); k.cyl((0, 1.3, -1.6), (0, 2.6, -1.6), .32, "steel", near(k, 10, 6, 4)); k.box((0, 2.75, -1.6), (1.6, .3, .5), "iron", .02)
+    inside_hall(k, HW, HD, eh, 0.0, arches, 2.3, (1.1, HD - 1.6, HD - 3.6), ((HW - .9, .3, HD - .8), (HW - .9, 2.3, HD - 3.6)), (0, HD, 2.8, 3.6), machines)
     roof(k, HW, HD, eh, ry)
     k.box((0, ry + .25, 0), (8.0, .6, 1.0), "sheet", .02, sides="xXYzZ"); k.box((0, ry + .6, 0), (8.4, .1, 1.4), "plate", .01)
     if k.d == 0:
@@ -629,10 +744,23 @@ def repair_depot(k):
     for z in (-3.7, -1.5): rockets(k, -5.95, z, 3, 3, 90, 2.0)
     # the workshop
     with k.under(at(2.45, 0, 0)):
-        HW, HD = 3.6, 4.0; shell(k, HW, HD, 3.3, bay=2.6, given={"left": [(-1.2, 1.4, .3, 1.6, 2.5), (1.8, 1.4, .3, 1.6, 2.5)]}, backs={"left": "plate"}, pd=.75, pw=.5)
+        HW, HD = 3.6, 4.0; arches = {"left": [(-1.2, 1.4, .3, 1.6, 2.5), (1.8, 1.4, .3, 1.6, 2.5)], "front": open_lancets(HW, .3, 3.3, 2.6, skip=(1,)), "back": open_lancets(HW, .3, 3.3, 2.6), "right": open_lancets(HD, .3, 3.3, 2.6)}
+        shell(k, HW, HD, 3.3, bay=2.6, given=arches, backs={n: None for n in arches}, pd=.75, pw=.5)   # v0.1.2 (warrenart): the shutters and glass open
+        for nm, f, L in sides(HW, HD): inner_face(k, f, L, .3, 3.3, arches[nm])
+        if k.d < 2:   # inside: the forge and anvil, a bench, and a loft over the back half on an iron stair
+            k.box((1.9, .75, -2.6), (1.4, .9, 1.4), "brick", .03); k.box((1.9, 1.22, -2.6), (.9, .06, .9), "fire", 0, sides="Y"); k.box((.6, .55, -1.2), (.5, .5, .3), "iron", .02); k.box((.6, .9, -1.2), (.8, .2, .3), "steel", .01)
+            k.box((-2.6, .75, 1.5), (.9, .9, 2.4), "timber", .02); deck(k, -HW + .35, HW - .35, -HD + .35, -.6, 2.35); rail(k, (-HW + .35, -.6), (HW - 1.4, -.6), 2.35)
+            posts(k, [(-HW + .9, -.6), (0, -.6)], .3, 2.35); iron_stair(k, (HW - .9, .3, 2.0), (HW - .9, 2.35, -.6)); k.light((0, 2.0, 1.2), .5, 5.0, .5)
         roof(k, HW, HD, 3.3, h, o=.3); chimney(k, 2.2, -2.0, roof_y(HD, 3.3, h, -2.0) - .5, 8.4, .32)
         f = at(0, 0, HD); door(k, f, 0, 1.3, 2.1); band(k, f, 0, 2.75, 2.2, .24); valve(k, f, 1.4)
         for i in range(near(k, 3, 2, 0)): k.cyl((-2.6 + i * .7, .3, HD + .45), (-2.6 + i * .7, 1.2, HD + .45), .28, "rust", 10)
+    M = RM.at(k); fl, lf = M.floor(.3), M.floor(2.35); o = at(2.45, 0, 0); sa = [(nm, o @ f, L, arches[nm]) for nm, f, L in sides(HW, HD)]
+    shop = M.room("floor", fl, (2.45, .3, 0), rect(2.45 - HW + .35, 2.45 + HW - .35, -HD + .35, HD - .35)); loft = M.room("gallery", lf, (2.45, 2.35, -2.3), rect(2.45 - HW + .35, 2.45 + HW - .35, -HD + .35, -.6))
+    M.door(shop, -1, (2.45, .3, HD), 1.3, 2.1)
+    for z in (-1.2, 1.8): M.door(shop, -1, (2.45 - HW, .3, z), 1.4, 2.2)   # the wide hatches onto the bay
+    windows_of(M, shop, sa, .3, lambda s: max(0.0, s - .3), keep=lambda nm, x, f: nm != "left"); windows_of(M, loft, sa, 2.35, lambda s: max(.3, s - 2.35), keep=lambda nm, x, f: nm == "back")
+    corners(M, shop, 2.45 - HW + .35, 2.45 + HW - .35, -.2, HD - .35, .3); corners(M, loft, 2.45 - HW + .35, 2.45 + HW - .35, -HD + .35, -.6, 2.35, .4)
+    M.stair(shop, loft, [(2.45 + HW - .9, .3, 2.0), (2.45 + HW - .9, 1.3, .7), (2.45 + HW - .9, 2.35, -.6)])
 
 
 @ruin("repair_depot")
@@ -795,8 +923,15 @@ def gun_works(k):
     """A tall hall of four bays with a great pointed door; a travelling crane runs out over the yard in front on a girder
     carried by iron columns; finished barrels wait on trestles; three chimneys in rank and a lantern on the ridge."""
     hw, hd, h = SIZE["gun_works"]; HW, HD, z0, eh, ry = hw - .9, 5.0, -1.1, 5.6, h - .6; pad(k, hw, hd); b = 2 * HW / 4
-    front = [(-1.5 * b, 1.1, 2.0, 4.0, 5.0), (-.5 * b - .9, .9, 2.0, 4.0, 4.9), (0, 4.4, .3, 3.5, 5.15), (.5 * b + .9, .9, 2.0, 4.0, 4.9), (1.5 * b, 1.1, 2.0, 4.0, 5.0)]
-    shell(k, HW, HD, eh, z0=z0, bay=b, given={"front": front}, backs={"front": ["glow", "glow", "plate", "glow", "glow"]}, tips={"front": False})
+    front = [(-1.5 * b, 1.1, LOW_SILL, 4.0, 5.0), (-.5 * b - .9, .9, LOW_SILL, 4.0, 4.9), (0, 4.4, .3, 3.5, 5.15), (.5 * b + .9, .9, LOW_SILL, 4.0, 4.9), (1.5 * b, 1.1, LOW_SILL, 4.0, 5.0)]   # v0.1.2 (warrenart): open
+    arches = {"front": front, "back": open_lancets(HW, .3, eh, b), "left": open_lancets(HD, .3, eh, b), "right": open_lancets(HD, .3, eh, b)}
+    shell(k, HW, HD, eh, z0=z0, bay=b, given=arches, backs={n: None for n in arches}, tips={"front": False})
+    def machines(k):   # the barrel lathe on its long iron bed, a gun carriage being fitted, the forge block
+        k.box((0, .7, z0 - .8), (9.0, .8, 1.0), "iron", .03); k.box((-3.6, 1.35, z0 - .8), (1.2, .5, .9), "steel", .02)
+        k.lathe([(.3, 0), (.32, 1.2), (.22, 1.5), (.18, 5.4), (.12, 5.4)], (-2.9, 1.4, z0 - .8), (1, 0, 0), "steel", near(k, 12, 8, 5))
+        k.box((4.5, .55, z0 + 1.6), (2.2, .5, 1.4), "plate", .02); k.cyl((3.8, .55, z0 + 2.3), (5.2, .55, z0 + 2.3), .5, "iron", near(k, 12, 8, 5))
+        k.box((-6.2, .8, z0 + 1.9), (1.6, 1.0, 1.4), "brick", .03); k.box((-6.2, 1.35, z0 + 1.9), (1.0, .1, .8), "fire", 0, sides="Y")
+    inside_hall(k, HW, HD, eh, z0, arches, 2.9, (1.1, z0 + HD - 3.8, z0 + HD - 1.6), ((-HW + .9, .3, z0 + HD - .8), (-HW + .9, 2.9, z0 + HD - 3.8)), (0, z0 + HD, 4.0, 3.4), machines)
     roof(k, HW, HD, eh, ry, z0); k.box((0, ry + .25, z0), (12.0, .6, 1.2), "sheet", .02, sides="xXYzZ"); k.box((0, ry + .6, z0), (12.4, .1, 1.6), "plate", .01)
     for x in (-5.2, 0, 5.2): z = z0 - 3.4; chimney(k, x, z, roof_y(HD, eh, ry, z, z0) - .6, 13.0, .55)
     zf = z0 + HD; f = at(0, 0, zf); band(k, f, 0, 5.5, 5.0, .36); valve(k, f, 3.0)
@@ -893,8 +1028,15 @@ def fitting_hall(k):
     each, racks of kit along the back wall inside."""
     hw, hd, h = SIZE["fitting_hall"]; HW, HD, eh = hw - .9, hd - .9, 3.5; pad(k, hw, hd); b = 2 * HW / 3
     arcade = [(c, 2.6, .3, 2.2, 3.2) for c in (-b, 0, b)]
-    shell(k, HW, HD, eh, bay=b, given={"front": arcade}, backs={"front": None}, pd=.75)
-    inner(k, HW, HD, .3, eh); roof(k, HW, HD, eh, h)
+    arches = {"front": arcade, "back": open_lancets(HW, .3, eh, b), "left": open_lancets(HD, .3, eh, b), "right": open_lancets(HD, .3, eh, b)}   # v0.1.2 (warrenart): open loopholes
+    shell(k, HW, HD, eh, bay=b, given=arches, backs={n: None for n in arches}, pd=.75)
+    sa = [(nm, f, L, arches[nm]) for nm, f, L in sides(HW, HD)]
+    for nm, f, L, arcs in sa: inner_face(k, f, L, .3, eh, arcs)
+    M = RM.at(k); fl = M.floor(.3); room = M.room("floor", fl, (0, .3, 0), rect(-HW + .35, HW - .35, -HD + .35, HD - .35))
+    for c in (-b, 0, b): M.door(room, -1, (c, .3, HD), 2.6, 2.9)
+    windows_of(M, room, sa, .3, lambda s: max(.9, s - .3)); corners(M, room, -HW + .35, HW - .35, -HD + 1.0, HD - 1.3, .3)
+    if k.d < 2: k.light((0, eh - .5, 0), .6, 6.0, .5)
+    roof(k, HW, HD, eh, h)
     if k.d < 2: k.face([(-HW, eh - .02, -HD), (HW, eh - .02, -HD), (HW, eh - .02, HD), (-HW, eh - .02, HD)], "timber")
     for c in (-b, 0, b): k.box((c, 1.05, HD - .5), (2.4, .14, .4), "orange", .01); k.box((c, .65, HD - .5), (2.3, .7, .3), "timber", .01)
     for i in range(near(k, 5, 3, 1)):
@@ -946,218 +1088,74 @@ def listening_post_ruin(k):
     scatter(k, r, hw, hd, 6)
 
 
-@build("offshore_pump")
-def offshore_pump(k):
-    """A pump house on the water's edge: a poured block, a little pointed house over the motor, the suction column going
-    down into the water in front, the main going back to the works."""
-    hw, hd, h = SIZE["offshore_pump"]; k.box((0, .2, -.2), (1.9, .4, 2.5), "concrete", .03, sides="xXYzZ")
-    gabled(k, 0, -.55, 1.5, 1.3, 1.25, 1.95, wins=False, y0=.4)
-    with k.under(at(0, 0, -.55 + .65)): door(k, I, 0, .6, .8, .4, "plate")
-    k.cyl((0, -.6, 1.05), (0, 1.0, 1.05), .28, "rust", near(k, 12, 8, 6)); k.cyl((0, .95, 1.05), (0, 1.05, 1.05), .38, "iron", near(k, 12, 8, 6))
-    k.pipe([(0, .75, 1.05), (0, .75, .35)], .14, "rust", near(k, 8, 6, 5)); k.pipe([(.4, .6, -1.2), (.4, .6, -1.5)], .14, "rust", near(k, 8, 6, 5))
-    if k.d < 2: k.lathe([(.18, 0), (.2, .03), (.2, .06), (.16, .04)], (.42, 1.15, 1.05), (1, 0, 0), "orange", 10)
-
-
-@ruin("offshore_pump")
-def offshore_pump_ruin(k):
-    """Its own ruin: the block cracked, the house gone to a corner, the column snapped and lying on the block."""
-    r = random.Random(151); k.soot = .8; k.box((0, .18, -.2), (1.9, .36, 2.5), "concrete", .03, sides="xXYzZ"); k.soot = .7
-    with k.under(at(0, 0, -.55)): walls_down(k, r, .75, .65, .7, t=.2)
-    k.cyl((-.5, .5, .6), (.6, .55, -.3), .28, "rust", near(k, 10, 7, 5)); scatter(k, r, .9, 1.4, 5)
-
-
-@build("boiler")
-def boiler(k):
-    """A riveted drum over a brick firebox with fire in its pointed door, its stack rising behind, steam dome and valve."""
-    hw, hd, h = SIZE["boiler"]; k.box((0, .5, 0), (2.7, 1.0, 4.2), "brick", .03, sides="xXYzZ")
-    o = k.lancet(0, .7, .15, .5, .85, near(k, 6, 3, 2)); k.face([p + V((0, 0, 2.11)) for p in o][::-1], "fire", split=False); k.light((0, .5, 2.5), .9, 3, .2)
-    k.cyl((0, 1.85, -1.75), (0, 1.85, 1.75), .82, "rust", near(k, 16, 10, 6))
-    for s in (-1, 1): k.lathe([(.82, 0), (.6, .22), (0, .3)], (0, 1.85, s * 1.75), (0, 0, s), "iron", near(k, 16, 10, 6))
-    if k.d < 2:
-        for z in (-1.1, 0, 1.1): k.cyl((0, 1.85, z), (0, 1.85, z + .1), .85, "iron", near(k, 16, 10))
-    k.cyl((0, 2.6, .5), (0, 3.0, .5), .25, "iron", 8); k.cyl((.3, 2.6, -.6), (.3, 2.95, -.6), .07, "brass", 6); k.smoke((.3, 3.1, -.6), .2, .3)
-    chimney(k, 0, -1.6, 1.0, 6.4, .3); k.pipe([(.5, 2.8, .5), (1.2, 2.8, .5), (1.2, 2.8, 1.9)], .1, "rust", 8)
-
-
-@ruin("boiler")
-def boiler_ruin(k):
-    """Its own ruin: the firebox broken, the drum rolled off it and split, the stack down in three."""
-    r = random.Random(161); k.soot = .85; k.box((0, .3, 0), (2.7, .6, 4.2), "brick", .03, sides="xXYzZ"); k.soot = .7
-    k.lathe([(.82, 0), (.82, 3.0)], (1.0, .8, -1.2), (.2, -.05, 1), "rust", near(k, 14, 9, 6), arc=(.8, 5.4)); fallen_chimney(k, r, -.9, -1.9, 3.6, 120, .3)
-    scatter(k, r, 1.4, 2.0, 8, ("brick",), .5)
-
-
-@build("steam_engine")
-def steam_engine(k):
-    """A horizontal engine on a poured bed: the cylinder and its valve chest in front, the crosshead guides, the flywheel
-    turning at the back, the governor's brass balls spinning on top."""
-    hw, hd, h = SIZE["steam_engine"]; k.box((0, .3, 0), (3.6, .6, 7.0), "concrete", .04, sides="xXYzZ")
-    k.cyl((-.6, 1.4, .8), (-.6, 1.4, 3.1), .55, "iron", near(k, 14, 9, 6), bevel=.03); k.box((-.6, 2.05, 1.95), (.6, .4, 1.8), "plate", .02)
-    for z in (.75, 3.15): k.cyl((-.6, 1.4, z - .05), (-.6, 1.4, z + .05), .62, "iron", near(k, 14, 9, 6))
-    for y in (1.2, 1.6): k.bar((-.6, y, .7), (-.6, y, -1.4), .12, .1, "steel")
-    k.bar((-.6, 1.4, 2.0), (-.6, 1.4, -1.4), .06, .06, "steel")
-    k.moving(SPIN, (.75, 1.95, -2.2), (1, 0, 0), 2.0)
-    k.lathe([(1.5, -.12), (1.5, .12), (1.3, .12), (1.3, -.12), (1.5, -.12)], (.75, 1.95, -2.2), (1, 0, 0), "iron", near(k, 24, 14, 8))
-    k.cyl((.55, 1.95, -2.2), (.95, 1.95, -2.2), .2, "steel", 8)
-    if k.d < 2:
-        for i in range(6): a = i * math.pi / 3; k.bar((.75, 1.95, -2.2), (.75, 1.95 + 1.32 * math.sin(a), -2.2 + 1.32 * math.cos(a)), .1, .07, "iron")
-    k.still(); k.bar((-.6, 1.95, -2.2), (.75, 1.95, -2.2), .15, .15, "steel")
-    for s in (-1, 1): k.box((s * .4 + .2, .9, -2.2), (.3, .6, .6), "iron", .02)
-    k.moving(SPIN, (-.6, 2.6, 1.6), (0, 1, 0), 3.0); k.cyl((-.6, 2.25, 1.6), (-.6, 2.9, 1.6), .04, "brass", 6)
-    for s in (-1, 1): k.lathe([(0, -.1), (.1, 0), (0, .1)], (-.6 + s * .22, 2.6, 1.6), (0, 1, 0), "brass", 8)
-    k.still(); k.pipe([(-.6, 2.25, 2.4), (-.6, 2.7, 2.4), (1.6, 2.7, 2.4), (1.6, .6, 2.4)], .12, "rust", 8)
-
-
-@ruin("steam_engine")
-def steam_engine_ruin(k):
-    """Its own ruin: the bed cracked, the cylinder thrown off, half the flywheel standing in its pit, the rest broken off."""
-    r = random.Random(171); k.soot = .8; k.box((0, .3, 0), (3.6, .6, 7.0), "concrete", .04, sides="xXYzZ"); k.soot = .7
-    k.cyl((-1.2, .55, 1.0), (-.9, .55, 3.2), .55, "iron", near(k, 12, 8, 6))
-    k.lathe([(1.5, -.12), (1.5, .12), (1.3, .12), (1.3, -.12), (1.5, -.12)], (.75, 1.95, -2.2), (1, 0, 0), "iron", near(k, 18, 10, 6), arc=(math.pi * .9, math.pi * 1.9))
-    k.bar((.2, .7, -.6), (1.4, .7, 1.4), .12, .1, "steel"); scatter(k, r, 1.6, 3.2, 8, ("iron", "concrete"))
-
-
-def insulator(k, x, y, z, s=1.0):
-    if k.d == 2: return
-    k.lathe([(.05 * s, 0), (.1 * s, .05 * s), (.1 * s, .1 * s), (.07 * s, .13 * s), (.1 * s, .17 * s), (.04 * s, .26 * s), (0, .27 * s)], (x, y, z), (0, 1, 0), "bone", near(k, 8, 6, 5))
-
-
-@build("small_pole")
-def small_pole(k):
-    """A timber pole with a crossarm and two insulators."""
-    hw, hd, h = SIZE["small_pole"]; k.cyl((0, 0, 0), (0, h - .1, 0), .14, "timber", near(k, 8, 6, 5), r2=.11)
-    k.bar((-.62, h - .45, 0), (.62, h - .45, 0), .12, .12, "timber"); k.bar((-.4, h - .5, 0), (0, h - 1.2, 0), .05, .05, "iron")
-    for s in (-1, 1): insulator(k, s * .52, h - .39, 0)
-
-
-@ruin("small_pole")
-def small_pole_ruin(k):
-    """Its own ruin: snapped at a man's height, the top lying beside it with its arm."""
-    h = SIZE["small_pole"][2]; k.soot = .7; k.cyl((0, 0, 0), (0, 1.3, 0), .14, "timber", near(k, 8, 6, 5), r2=.13)
-    k.cyl((.1, .15, .2), (.9, .2, 1.3), .12, "timber", near(k, 8, 6, 5)); k.bar((.2, .1, 1.0), (1.0, .12, .4), .1, .1, "timber")
-
-
-@build("medium_pole")
-def medium_pole(k):
-    """An iron pole, tapered, two crossarms of insulators, a lamp on a bracket."""
-    hw, hd, h = SIZE["medium_pole"]; k.box((0, .25, 0), (.58, .5, .58), "concrete", .03, sides="xXYzZ"); k.lathe([(.2, 0), (.1, h - .5)], (0, .5, 0), (0, 1, 0), "iron", near(k, 8, 6, 5))
-    for y, w in ((h - .4, .95), (h - 1.3, .75)):
-        k.bar((-w, y, 0), (w, y, 0), .1, .1, "iron")
-        for s in (-1, 1): insulator(k, s * (w - .12), y + .05, 0)
-    k.bar((0, h - 3, 0), (0, h - 3, .7), .05, .05, "iron"); k.lamp((0, h - 3.3, .7), .5); pinnacle(k, 0, h - .1, 0, .14)
-
-
-@ruin("medium_pole")
-def medium_pole_ruin(k):
-    """Its own ruin: bent over at its foot, the top folded down beside the base."""
-    h = SIZE["medium_pole"][2]; k.soot = .6; k.box((0, .25, 0), (.58, .5, .58), "concrete", .03, sides="xXYzZ"); k.lathe([(.2, 0), (.18, 1.4)], (0, .5, 0), (0, 1, 0), "iron", near(k, 8, 6, 5))
-    k.bar((0, 1.9, 0), (.4, .3, 1.4), .14, .14, "iron"); k.bar((-.5, .15, 1.5), (.9, .15, 1.2), .08, .08, "iron")
-
-
-@build("big_pole")
-def big_pole(k):
-    """A lattice tower for the big lines, its arms reaching out with hanging strings of insulators."""
-    hw, hd, h = SIZE["big_pole"]; lattice(k, 0, 0, h - .6, 1.1, .35); pinnacle(k, 0, h - .6, 0, .3)
-    for y, w in ((h - 1.2, 1.9), (h - 3.0, 1.5)):
-        k.bar((-w, y, 0), (w, y, 0), .14, .14, "iron")
-        if k.d < 2:
-            for s in (-1, 1): k.bar((s * .3, y - .8, 0), (s * w, y, 0), .06, .06, "iron")
-        for s in (-1, 1):
-            for i in range(near(k, 2, 1, 1)): insulator(k, s * (w - .15), y - .3 - .27 * i, 0, .9)
-    for s in (-1, 1):
-        for t in (-1, 1): k.box((s * .42, .18, t * .42), (.36, .36, .36), "concrete", .02, sides="xXYzZ")
-
-
-@ruin("big_pole")
-def big_pole_ruin(k):
-    """Its own ruin: the lattice buckled a few metres up, the top hanging folded down its own side."""
-    h = SIZE["big_pole"][2]; k.soot = .6; lattice(k, 0, 0, 3.0, 1.1, .95)
-    with k.under(at(0, 3.0, 0) @ rot("Z", 150)): lattice(k, 0, 0, 2.8, .95, .7)
-    for s in (-1, 1):
-        for t in (-1, 1): k.box((s * .42, .18, t * .42), (.36, .36, .36), "concrete", .02, sides="xXYzZ")
-
-
-@build("electric_mine")
-def electric_mine(k):
-    """An electric drill: a poured footing, an iron frame braced with pointed arches over the bore, the drill head turning,
-    the motor in its box with its insulators, ore going down a chute in front."""
-    hw, hd, h = SIZE["electric_mine"]; pad(k, hw, hd, .3); k.box((0, .7, -.4), (3.2, .8, 2.8), "concrete", .03, sides="xXYzZ")
+@build("advanced_furnace")
+def advanced_furnace(k):
+    """v0.1.2 (warart; power is gone): the coal-fired steel furnace. A tall square brick furnace bound in iron, a firebox in front
+    behind an iron door whose slot glows while it works, a coal chute from a hopper on the right into the firebox, a tapping spout
+    on the left over the ingot trough where the steel bars stack (they show what it holds), a tall stack behind. No mast."""
+    hw, hd, h = SIZE["advanced_furnace"]; pad(k, hw, hd, .2); HW, z0, z1, top = 1.45, -1.85, .75, 4.3; zc = (z0 + z1) / 2; D = z1 - z0
+    k.soot = .2; k.box((0, .2 + (top - .2) / 2, zc), (2 * HW, top - .2, D), "brick", .04, sides="xXYzZ")
+    k.soot = .45; k.box((0, top + .45, zc - .15), (2 * HW - .5, .9, D - .6), "brick", .03, sides="xXYzZ"); k.soot = 0
+    k.box((0, top + .06, zc), (2 * HW + .14, .14, D + .14), "iron", .02, sides="xXyYzZ"); k.box((0, top + .93, zc - .15), (2 * HW - .36, .1, D - .46), "plate", .02, sides="xXyYzZ")
+    # stepped buttresses on the corners, iron tie rods and corner straps
     for sx in (-1, 1):
-        for sz in (-1, 1): k.bar((sx * 1.2, 1.1, -.4 + sz * 1.0), (sx * .9, 4.2, -.4 + sz * .7), .16, .16, "iron")
-    if k.d < 2:
-        for sz in (-1, 1):
-            o = k.lancet(0, 1.9, 1.1, 2.6, 3.9, near(k, 7, 3)); zz = -.4 + sz * .85
-            for a, b in zip(o[1:-2], o[2:-1]): k.bar(a + V((0, 0, zz)), b + V((0, 0, zz)), .1, .1, "iron", up=(0, 0, 1))
-    k.box((0, 4.25, -.4), (2.0, .2, 1.6), "plate", .02); pinnacle(k, 0, 4.35, -.4, .3)
-    k.moving(SPIN, (0, 2.5, -.4), (0, 1, 0), 1.6); k.cyl((0, 1.1, -.4), (0, 4.1, -.4), .16, "steel", 8); k.cyl((0, 3.3, -.4), (0, 3.8, -.4), .35, "iron", 8)
-    for i in range(3): a = i * 2.09; k.bar((0, 3.55, -.4), (.5 * math.cos(a), 3.55, -.4 + .5 * math.sin(a)), .08, .08, "iron")
-    k.still(); k.box((1.6, 1.6, -1.2), (.9, .8, 1.0), "iron", .03)
-    for z in (-1.5, -1.2, -.9): insulator(k, 1.6, 2.0, z, .8)
-    k.bar((0, 1.1, .9), (0, .3, 2.1), .5, .1, "rust"); heap(k, random.Random(5), 0, 1.75, .45, .3, n=near(k, 3, 1, 0), layers=("lumps",))
+        for sz, zz in ((-1, z0), (1, z1)):
+            x = sx * HW; k.box((x + sx * .08, 1.1, zz + sz * .08), (.6, 1.8, .6), "brick", .03, sides="xXYzZ")
+            if k.d == 2: continue
+            k.box((x + sx * .02, 2.6, zz + sz * .02), (.46, 1.2, .46), "brick", .03, sides="xXYzZ")
+            k.box((x + sx * .02, 3.28, zz + sz * .02), (.52, .16, .52), "concrete", .02, sides="xXyYzZ"); pinnacle(k, x + sx * .02, 3.36, zz + sz * .02, .3)
+            k.bar((x + sx * .3, .25, zz + sz * .3), (x + sx * .26, 1.95, zz + sz * .26), .07, .07, "iron")
+    for y in near(k, (1.35, 2.75, 3.75), (1.35, 3.75), ()):
+        for sz, zz in ((-1, z0), (1, z1)): k.box((0, y, zz + sz * .04), (2 * HW - .7, .1, .08), "iron", .01, sides="xXyYZz")
+        for sx in (-1, 1): k.box((sx * (HW + .04), y, zc), (.08, .1, D - .7), "iron", .01, sides="xXyYzZ")
+        k.rivets([V((x, y, z1 + .09)) for x in (-1.0, -.35, .35, 1.0)], (0, 0, 1), .04)
+    # the firebox: a brick hood out in front, its iron door, the slot that glows while it works
+    k.box((0, 1.0, z1 + .3), (1.9, 1.6, .6), "brick", .03, sides="xXYZ"); k.box((0, 1.86, z1 + .32), (2.1, .14, .7), "concrete", .02, sides="xXyYzZ")
+    k.box((0, .95, z1 + .63), (1.2, 1.0, .08), "plate", .01, sides="xXyYZ"); k.box((0, 1.15, z1 + .68), (.86, .13, .04), "iron", .005, sides="xXyY")
+    k.face([(-.4, 1.1, z1 + .705), (.4, 1.1, z1 + .705), (.4, 1.2, z1 + .705), (-.4, 1.2, z1 + .705)], "fire", split=False)
+    k.face([(-.4, .62, z1 + .675), (.4, .62, z1 + .675), (.4, .7, z1 + .675), (-.4, .7, z1 + .675)], "fire", split=False)
+    for sx in (-1, 1): k.box((sx * .5, .95, z1 + .7), (.06, .8, .06), "iron", .005, sides="xXzZ"); k.cyl((sx * .64, .75, z1 + .66), (sx * .64, .75, z1 + .78), .05, "iron", 6)
+    k.rivets([V((sx * .52, y, z1 + .68)) for sx in (-1, 1) for y in (.55, 1.35)], (0, 0, 1), .03); k.light((0, 1.15, z1 + 1.0), 1.0, 3.5, .15)
+    band(k, at(0, 0, z1 + .61), 0, 1.6, 1.4, .2)
+    # the coal chute: a hopper on legs on the right, a riveted trough down into the firebox's side
+    hx, hz, hy = 1.85, .55, 2.0
+    for sx in (-1, 1):
+        for sz in (-1, 1): k.bar((hx + sx * .28, .2, hz + sz * .3), (hx + sx * .22, hy, hz + sz * .24), .07, .07, "iron")
+    k.face([(hx - .35, hy + .7, hz - .38), (hx + .35, hy + .7, hz - .38), (hx + .1, hy, hz - .1), (hx - .1, hy, hz - .1)][::-1], "sheet")
+    k.face([(hx - .35, hy + .7, hz + .38), (hx + .35, hy + .7, hz + .38), (hx + .1, hy, hz + .1), (hx - .1, hy, hz + .1)], "sheet")
+    k.face([(hx + .35, hy + .7, hz - .38), (hx + .35, hy + .7, hz + .38), (hx + .1, hy, hz + .1), (hx + .1, hy, hz - .1)][::-1], "sheet")
+    k.face([(hx - .35, hy + .7, hz - .38), (hx - .35, hy + .7, hz + .38), (hx - .1, hy, hz + .1), (hx - .1, hy, hz - .1)], "sheet")
+    if k.d < 2: k.face([(hx - .33, hy + .55, hz - .36), (hx + .33, hy + .55, hz - .36), (hx + .33, hy + .55, hz + .36), (hx - .33, hy + .55, hz + .36)], "lumps")
+    k.box((hx, hy + .72, hz), (.76, .06, .82), "iron", .01, sides="xXyYzZ")
+    k.bar((hx - .05, hy - .05, hz), (.95, 1.25, z1 + .25), .34, .06, "rust", up=(0, 0, 1))
+    for s in (-1, 1): k.bar((hx - .05, hy + .05, hz + s * .17), (.95, 1.35, z1 + .25 + s * .17), .05, .16, "iron", up=(0, 0, 1))
+    heap(k, random.Random(9), 1.5, 1.2, .4, .4, n=near(k, 5, 2, 0), layers=("lumps",))
+    valve(k, at(HW + .02, 0, -.6) @ rot("Y", 90), 0, 1.5)
+    # the tapping spout on the left and the trough of steel bars (a STACK: they show what it holds)
+    k.bar((-HW - .05, 1.05, .1), (-HW - .55, .78, .45), .16, .12, "iron"); k.face([(-HW - .1, 1.13, .02), (-HW - .5, .86, .38), (-HW - .56, .86, .3), (-HW - .16, 1.13, -.06)], "fire", split=False)
+    k.box((-1.8, .3, 1.15), (.7, .2, 1.6), "iron", .02, sides="xXYzZ"); k.moving(STACK); n = 12
+    for i in range(n):
+        k.step = (i + .5) / n; ly, j = divmod(i, 4); x = -1.95 + (j % 2) * .28 + (ly % 2) * .06; z = .6 + (j // 2) * .62 + (ly % 2) * .05
+        k.box((0, 0, 0), (.22, .1, .55), "steel", .015, at(x, .45 + ly * .11, z + .25) @ rot("Y", (ly % 2) * 4 - 2))
+    k.still()
+    # the stack behind
+    chimney(k, .55, -1.25, top + .9, 9.2, .42)
+    if k.d < 2: k.lamp((-1.05, 1.75, z1 + .64), .55)
 
 
-@ruin("electric_mine")
-def electric_mine_ruin(k):
-    """Its own ruin: the frame collapsed across the footing, the drill rod bent, the motor box on its side."""
-    hw, hd, h = SIZE["electric_mine"]; r = random.Random(181); rpad(k, hw, hd, .3); k.box((0, .6, -.4), (3.2, .6, 2.8), "concrete", .03, sides="xXYzZ")
-    for i in range(4): k.bar((r.uniform(-1.4, 1.4), .95, r.uniform(-1.6, .8)), (r.uniform(-1.4, 1.4), r.uniform(.95, 1.8), r.uniform(-1.6, .8)), .16, .16, "iron")
-    k.bar((0, 1.0, -.4), (.8, 2.2, -.1), .16, .16, "steel"); k.box((0, 0, 0), (.9, .8, 1.0), "iron", .03, at(1.5, .7, 1.2) @ rot("Z", 80)); scatter(k, r, hw, hd, 6)
-
-
-@build("electric_furnace")
-def electric_furnace(k):
-    """A brick furnace with a glowing pointed mouth, three electrode columns through its roof in brass clamps, the bus bar
-    on insulators, a short stack."""
-    hw, hd, h = SIZE["electric_furnace"]; pad(k, hw, hd, .2); k.soot = .25; k.box((0, 1.45, -.2), (3.4, 2.5, 3.0), "brick", .04, sides="xXYzZ"); k.soot = 0
-    k.box((0, 2.82, -.2), (3.6, .24, 3.2), "iron", .02, sides="xXyYzZ"); k.box((0, .75, 1.32), (1.1, 1.1, .2), "brick", .02)
-    o = k.lancet(0, .7, .3, .75, 1.2, near(k, 6, 3, 2)); k.face([p + V((0, 0, 1.43)) for p in o][::-1], "fire", split=False); k.light((0, .8, 1.9), .9, 3, .2)
-    for i in range(3): x = -.9 + i * .9; k.cyl((x, 2.9, -.3), (x, 4.6, -.3), .17, "iron", near(k, 8, 6, 5)); k.cyl((x, 3.4, -.3), (x, 3.6, -.3), .25, "brass", near(k, 8, 6, 5)); insulator(k, x, 2.95, -1.1, .9)
-    k.bar((-1.1, 4.4, -.3), (1.1, 4.4, -.3), .12, .12, "brass"); chimney(k, 1.25, -1.2, 2.9, 5.2, .2)
-    for sx in (-1, 1): pinnacle(k, sx * 1.6, 2.95, 1.2, .26)
-
-
-@ruin("electric_furnace")
-def electric_furnace_ruin(k):
-    """Its own ruin: the brick box split open on its hearth, the electrodes fallen across it."""
-    hw, hd, h = SIZE["electric_furnace"]; r = random.Random(191); rpad(k, hw, hd, .2)
-    with k.under(at(0, 0, -.2)): walls_down(k, r, 1.7, 1.5, 1.3, t=.45)
-    k.face([(-1.3, .25, 1.1), (1.3, .25, 1.1), (1.3, .25, -1.5), (-1.3, .25, -1.5)], "fire")
-    for i in range(3): k.cyl((-1.4 + i * .9, .6 + i * .15, -1.4), (-.6 + i * .7, .4, 1.2), .17, "iron", near(k, 8, 6, 5))
-    heap(k, r, .6, -.4, 1.0, .5, layers=("brick", "lumps")); scatter(k, r, hw, hd, 6, ("brick",), .5)
-
-
-@build("sonic_fence")
-def sonic_fence(k):
-    """A fence post: a poured foot, an iron column, the two brass horns that sound down the line either way, a band that
-    glows when it is live."""
-    hw, hd, h = SIZE["sonic_fence"]; k.box((0, .25, 0), (1.1, .5, 1.1), "concrete", .03, sides="xXYzZ")
-    k.lathe([(.28, 0), (.2, .4), (.15, h - 1.3)], (0, .5, 0), (0, 1, 0), "iron", near(k, 10, 8, 5)); k.cyl((0, h - .95, 0), (0, h - .8, 0), .22, "glow", near(k, 10, 8, 5))
-    k.box((0, h - .55, 0), (.5, .5, .5), "iron", .03)
-    for s in (-1, 1): k.lathe([(.08, 0), (.14, .4), (.38, .85), (.42, .9)], (s * .25, h - .55, 0), (s, 0, 0), "brass", near(k, 12, 8, 5))
-    pinnacle(k, 0, h - .3, 0, .2)
-    for i in range(near(k, 2, 1, 0)): insulator(k, 0, 1.6 + .3 * i, .22, .7)
-
-
-@ruin("sonic_fence")
-def sonic_fence_ruin(k):
-    """Its own ruin: the column snapped above the foot, the head and its horns lying beside it."""
-    h = SIZE["sonic_fence"][2]; k.soot = .7; k.box((0, .25, 0), (1.1, .5, 1.1), "concrete", .03, sides="xXYzZ"); k.lathe([(.28, 0), (.2, .4), (.18, 1.1)], (0, .5, 0), (0, 1, 0), "iron", near(k, 10, 8, 5))
-    k.cyl((.2, .2, .2), (.4, .3, 1.3), .15, "iron", 8); k.box((0, 0, 0), (.5, .5, .5), "iron", .03, at(-.4, .25, .9) @ rot("Y", 30))
-    k.lathe([(.08, 0), (.14, .4), (.38, .85), (.42, .9)], (-.3, .3, .5), (-.6, .2, .8), "brass", near(k, 10, 7, 5))
-
-
-@build("pipe")
-def pipe(k):
-    """One length of pipe, repeated down a pipe line: a flanged iron pipe on a concrete saddle."""
-    hw, hd, h = SIZE["pipe"]; k.box((0, .08, 0), (.55, .16, .3), "concrete", .02, sides="xXYzZ")
-    k.cyl((0, .33, -hd), (0, .33, hd), .2, "rust", near(k, 12, 8, 6), caps=False); k.cyl((0, .33, -hd), (0, .33, -hd + .06), .26, "iron", near(k, 12, 8, 6)); k.box((0, .2, 0), (.5, .08, .18), "iron", .01)
-
-
-@ruin("pipe")
-def pipe_ruin(k):
-    """Its own ruin: the length burst and dropped off its saddle."""
-    hw, hd, h = SIZE["pipe"]; k.soot = .7; k.box((0, .08, 0), (.55, .16, .3), "concrete", .02, sides="xXYzZ")
-    k.lathe([(.2, 0), (.2, .55)], (.05, .2, -.27), (.15, -.15, 1), "rust", near(k, 10, 7, 5), arc=(.6, 5.2))
+@ruin("advanced_furnace")
+def advanced_furnace_ruin(k):
+    """Its own ruin: the brick box burst open to its hearth (the fire dead in it), a corner still standing with its strap, the
+    stack fallen across the yard in three, the hopper on its side and its chute torn off, steel bars scattered."""
+    hw, hd, h = SIZE["advanced_furnace"]; r = random.Random(211); rpad(k, hw, hd, .2); zc = -.55
+    with k.under(at(0, 0, zc)): walls_down(k, r, 1.45, 1.3, 1.5, keep={"back": [(-1.45, -.7)]}, t=.45)
+    k.soot = .9; k.box((-1.2, 1.6, zc - 1.1), (.6, 2.8, .6), "brick", .03, sides="xXYzZ"); k.bar((-1.5, .3, zc - 1.42), (-1.46, 2.6, zc - 1.38), .07, .07, "iron"); k.soot = .75
+    k.face([(-1.0, .32, zc + .9), (1.0, .32, zc + .9), (1.0, .32, zc - .9), (-1.0, .32, zc - .9)], "fire")
+    k.box((0, 0, 0), (1.2, 1.0, .08), "plate", .01, at(.2, .12, 1.35) @ rot("X", 84) @ rot("Z", 12))
+    fallen_chimney(k, r, .6, -1.5, 3.4, 205, .42)
+    k.box((0, 0, 0), (.76, .7, .8), "sheet", .01, at(1.7, .4, 1.0) @ rot("Z", 70) @ rot("Y", 20)); k.bar((1.3, .22, 1.6), (.2, .3, 1.95), .34, .06, "rust", up=(0, 1, 0))
+    for i in range(near(k, 8, 4, 0)): k.box((0, 0, 0), (.22, .1, .55), "steel", .01, at(r.uniform(-2.0, -1.0), .26, r.uniform(.4, 2.0)) @ rot("Y", r.uniform(0, 180)))
+    heap(k, r, .4, zc, 1.2, .8, layers=("brick", "brick", "lumps")); irons(k, r, 1.6, 1.6, 4, cz=zc); scatter(k, r, hw, hd, 10, ("brick", "brick", "concrete"), .5)
 
 
 # ------------------------------------------------------------------------------------------------ writing and checking
@@ -1320,11 +1318,13 @@ def main():
     pics = opt("--pics"); rnd = opt("--round", "1"); what = argv[0] if argv else "build"; names = [a for a in argv if a in KINDS] or [n for n in ORDER if n in KINDS]
     if what == "card" and not pics: pics = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "assets", "ui", "cards")
     if what == "build":
+        bad = []
         for n in names:
-            f, fr = KINDS[n]; kit.write(n, f)
+            f, fr = KINDS[n]; kits = kit.write(n, f)
+            if n in ENTER: bad += RM.write(n, kits[0], os.path.join(os.path.dirname(kit.PLACES), "places", "rooms") if os.path.basename(kit.PLACES) == "places" else os.path.join(kit.PLACES, "rooms"))   # v0.1.2 (warrenart)
             if fr: kit.write(n + "_ruin", fr)
             if n == "bunker": kit.write("bunker_roof", KINDS["bunker_roof"][0])
-        ok = check_written([n for n in names if n not in EXTRA]); sys.stdout.flush(); os._exit(0 if ok else 1)
+        ok = check_written([n for n in names if n not in EXTRA]) and not bad; sys.stdout.flush(); os._exit(0 if ok else 1)
     os.makedirs(pics, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True)
     if what == "kitshot":
         cam = stage(); mats = bb.materials(); objs = []
@@ -1362,6 +1362,6 @@ def main():
 
 
 ORDER = ["ammo_works", "ship", "mine", "farm", "depot", "repair_depot", "hand_furnace", "bunker", "hospital", "gun_works", "howitzer_pit", "mortar_pit", "fitting_hall",
-         "listening_post", "offshore_pump", "boiler", "steam_engine", "small_pole", "medium_pole", "big_pole", "electric_mine", "electric_furnace", "sonic_fence", "pipe"]
+         "listening_post", "advanced_furnace"]   # v0.1.2 (warart): the powered kinds went with power; the advanced furnace burns coal
 
 if __name__ == "__main__": main()

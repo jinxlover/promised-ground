@@ -27,7 +27,7 @@ public sealed partial class BattleSim
         var half = _g.Half; var m = HashSide - 1; var end = Math.Min(_b.Length, (piece + 1) * SnapPiece); for (var i = piece * SnapPiece; i < end; i++)
         {
             if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; ref var s = ref _s[i]; if (_w is not null && !b.Gone && DeepAsleep(i, b)) { _hashCell[i] = -1; continue; } /* hive: nests deep asleep far from us */ var same = _w is not null && s.Alive && s.X == b.X && s.Z == b.Z && s.InTrench == b.InTrench && s.Riding == b.Riding && (b.InTrench ? s.Act == b.Act : true); s.X = b.X; s.Z = b.Z; s.VX = b.VX; s.VZ = b.VZ; s.Yaw = b.Yaw; s.Hp = b.Hp; s.Group = b.Group; s.Node = b.Node; s.Kind = b.Kind; s.Side = b.Side; s.Alive = b.Act != Act.Dead && !b.Gone; s.Down = b.Down;
-            s.InTrench = b.InTrench; s.Gone = b.Gone; s.Riding = b.Riding; s.Act = b.Act; s.State = b.State; s.Inside = b.Within >= 0 && (b.Where == 3 || b.Where == 4 && b.Riding); _hashCell[i] = -1; if (!s.Alive) continue;
+            s.InTrench = b.InTrench; s.Gone = b.Gone; s.Riding = b.Riding; s.Act = b.Act; s.State = b.State; s.Inside = b.Within >= 0 && (InBuilding(b) || b.Where == 4 && b.Riding); _hashCell[i] = -1; if (!s.Alive) continue;
             if (!same || b.InTrench) s.Foot = _g.Walk(b.X, b.Z) - (b.InTrench ? b.Up ? 1.35f : _field.TrenchDepth : 0); s.Head = s.Foot + Tall(b); if (b.Riding || s.Inside) continue; /* inside a bunker, a hospital or a truck: not met in the open (blasts find them by their building: BattleSim.War.Garrison.cs) */ // one who hasn't moved stands on the same ground (hive: thousands wait)
             _hashCell[i] = (HashAxis(b.Z, half) & m) * HashRow + (HashAxis(b.X, half) & m);
         }
@@ -47,6 +47,7 @@ public sealed partial class BattleSim
             var c = _hashCell[i]; if (c < 0) continue; ref var b = ref _b[i]; var k = _d.Kinds[b.Kind]; ref var e = ref _hashAt[_hashStart[c + 1]++];
             e.X = b.X; e.Z = b.Z; e.VX = b.VX; e.VZ = b.VZ; e.R = k.Radius; e.Mass = k.Mass; e.I = i; e.Side = b.Side; e.InTrench = b.InTrench; e.Down = b.Down; e.Inside = _s[i].Inside;
         }
+        VehicleBoxes(); // v0.1.2 (drive W3): each vehicle's box (War/BattleSim.War.Drive.cs)
         for (var h = 0; h < _houses.Length; h++)
         {
             var o = _houses[h]; ref var x = ref _box[h]; _asleep[h] = false; x = new Rect { X0 = 1e9f, X1 = -1e9f, Z0 = 1e9f, Z1 = -1e9f }; if (o.Spare && o.Used == 0) continue; for (var i = o.First; i < o.First + o.Count; i++) { ref var s = ref _s[i]; if (!s.Alive) continue; if (_hashCell[i] < 0 && !s.Riding) _asleep[h] = true; x.X0 = MathF.Min(x.X0, s.X); x.X1 = MathF.Max(x.X1, s.X); x.Z0 = MathF.Min(x.Z0, s.Z); x.Z1 = MathF.Max(x.Z1, s.Z); }
@@ -69,7 +70,7 @@ public sealed partial class BattleSim
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to);
             for (var e = from; e < to; e++)
             {
-                ref var n = ref _hashAt[e]; if (n.Side != side || n.I == not || standingOnly && n.Down || notGroup >= 0 && _s[n.I].Group == notGroup) continue; float dx = n.X - x, dz = n.Z - z, d = MathF.Sqrt(dx * dx + dz * dz) - n.R; if (d < bd) { bd = d; best = n.I; }
+                ref var n = ref _hashAt[e]; if (n.Side != side || n.I == not || standingOnly && n.Down || notGroup >= 0 && _s[n.I].Group == notGroup) continue; float dx = n.X - x, dz = n.Z - z, d = _w is not null && IsVehicle(n.I) && _vbox[n.I - FirstTruck].Live ? BoxGap(n.I, x, z) : MathF.Sqrt(dx * dx + dz * dz) - n.R; /* v0.1.2 (drive W3): to a vehicle's box */ if (d < bd) { bd = d; best = n.I; }
             } }
         }
         return best;
@@ -87,8 +88,10 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The first body a round meets on its way, as it was at the start of the tick. The shooter doesn't count, nor do friends shoulder to shoulder with him (within
-    /// <paramref name="friendFree"/> metres along the way; a rocket already in flight passes 0, so a friend who steps into its path is struck).</summary>
-    private int Meets(int shooter, float x, float y, float z, Vector3 dir, float most, ref float at, int passed, float friendFree = 3.2f)
+    /// <paramref name="friendFree"/> metres along the way; a rocket already in flight passes 0, so a friend who steps into its path is struck).
+    /// v0.1.2 (lasers W2): only bodies further than <paramref name="after"/> metres along (a bolt going on through what it pierced); with a <paramref name="speed"/> (a bolt's, m/s) each
+    /// body is met where it will be when the bolt gets there (from its pace), so a bolt aimed ahead of a mover meets it.</summary>
+    private int Meets(int shooter, float x, float y, float z, Vector3 dir, float most, ref float at, int passed, float friendFree = 3.2f, float after = 0, float speed = 0)
     {
         var best = -1; var bt = most; var half = _g.Half; var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z); if (flat < 1e-4f) return -1; var lastX = -9; var lastZ = -9; var mySide = _s[shooter].Side; var mine = _s[shooter].InTrench;
         for (var t = 0f; t < bt + HashCell; t += HashCell)
@@ -105,9 +108,35 @@ public sealed partial class BattleSim
 
         void Test(int i)
         {
-            if (i == shooter || i == passed) return; ref var s = ref _s[i]; float dx = s.X - x, dz = s.Z - z, along = (dx * dir.X + dz * dir.Z) / flat; if (along < 0.3f) return; var t = along / flat; if (t >= bt) return; var r = _d.Kinds[s.Kind].Radius * 0.8f;
+            if (i == shooter || i == passed) return; ref var s = ref _s[i]; float dx = s.X - x, dz = s.Z - z, along = (dx * dir.X + dz * dir.Z) / flat;
+            if (speed > 0 && along > 0) { var when = along / flat / speed; dx += s.VX * when; dz += s.VZ * when; along = (dx * dir.X + dz * dir.Z) / flat; } // v0.1.2: where it will be when the bolt arrives
+            if (along < 0.3f) return; var t = along / flat; if (t >= bt || t <= after) return; var r = _d.Kinds[s.Kind].Radius * 0.8f;
             var off = MathF.Abs(dx * dir.Z - dz * dir.X) / flat; if (off > r || s.Side == mySide && along < friendFree) return; if (s.InTrench && !mine && s.Head < _g.Walk(s.X, s.Z) && along > 7) return;
             var y0 = y + dir.Y * t; if (y0 < s.Foot || y0 > s.Head) return; bt = t; best = i;
+        }
+    }
+
+    /// <summary>v0.1.2 (lasers W2; the owner: "Soldiers never shoot through each other"): whether any man of ours stands on the line from x, y, z along dir within
+    /// <paramref name="reach"/> metres (to the target), not only the first body. Those shoulder to shoulder with the shooter (weapons.json boltFriendClear metres along) don't count; a man
+    /// down in a trench the line passes over doesn't either. As the table was at the start of the tick. From the men's threads: reads only.</summary>
+    private bool FriendOnLine(int shooter, float x, float y, float z, Vector3 dir, float reach)
+    {
+        var half = _g.Half; var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z); if (flat < 1e-4f) return false; var lastX = -9; var lastZ = -9; var mine = _s[shooter].InTrench; var clear = _d.BoltFriendClear; var found = false; var ride = _b[shooter].Riding ? _b[shooter].Carrier : -1;
+        for (var t = 0f; t < reach + HashCell && !found; t += HashCell)
+        {
+            int cx = HashAxis(x + dir.X * t, half), cz = HashAxis(z + dir.Z * t, half); if (cx == lastX && cz == lastZ) continue; lastX = cx; lastZ = cz;
+            int x0 = cx - 1, x1 = cx + 1;
+            for (var gz = cz - 1; gz <= cz + 1 && !found; gz++)
+                for (var at0 = x0; at0 <= x1;) { var from = Along(gz, ref at0, x1, out var to); for (var e = from; e < to && !found; e++) if (_hashAt[e].Side == Side.Humans) found = Test(_hashAt[e].I); }
+        }
+        for (var k = 0; k < _bigN && !found; k++) if (_s[_big[k]].Side == Side.Humans) found = Test(_big[k]); // our vehicles, whose middle may be squares off the line (review)
+        return found;
+
+        bool Test(int i)
+        {
+            if (i == shooter || i == ride) return false; /* review: never the vehicle he rides (the Ox's deck gunner sits behind its middle) */ ref var s = ref _s[i]; float dx = s.X - x, dz = s.Z - z, along = (dx * dir.X + dz * dir.Z) / flat; if (along < clear) return false; var t = along / flat; if (t >= reach) return false;
+            var off = MathF.Abs(dx * dir.Z - dz * dir.X) / flat; if (off > _d.Kinds[s.Kind].Radius + 0.1f) return false; if (s.InTrench && !mine && s.Head < _g.Walk(s.X, s.Z) && along > 7) return false;
+            var y0 = y + dir.Y * t; return y0 >= s.Foot - 0.1f && y0 <= s.Head + 0.1f;
         }
     }
 }

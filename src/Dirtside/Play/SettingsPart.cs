@@ -33,7 +33,7 @@ public sealed class SettingsPart : IPlayPart
         // The size of this battle is what was asked for, wherever that was. The other numbers it began with are in its folder.
         var begun = State.Version; if (State[Bugs] != c.Setup.Bugs) { State.Set(Bugs, Bugs.Own); if (n.Handles.FirstOrDefault(h => h.Id == "bugs") is { } h) State.Set(h, c.Setup.Bugs / Bugs.Own); if (State[Bugs] != c.Setup.Bugs) State.Set(Bugs, c.Setup.Bugs); } if (State[Men] != c.Setup.Men) State.Set(Men, c.Setup.Men); _kept = State.Version; if (begun != _kept) Remember();
         if (c.Setup.Data is { } folder) try { foreach (var (k, v) in n.Read(folder)) _begun[k] = v; } catch (Exception e) when (e is IOException or JsonException) { } _begun[Bugs.Key] = State[Bugs]; _begun[Men.Key] = State[Men];
-        _rows = [.. n.All.Select(x => new Row(x, (x.Percent ? x.Name + " (%)" : x.Name) + x.Acts switch { Acts.New => " *", Acts.Next => " +", _ => "" }, (x.Name + "\n" + x.Means + x.Acts switch { Acts.New => "\n* New war only", Acts.Next => "\n+ On next load", _ => "\nAt once" }).Replace("\n\n", "\n"), FormatOf(x.Step * x.Shown)))]; Act();
+        _rows = [.. n.All.Select(x => new Row(x, (x.Percent ? x.Name + " (%)" : x.Name) + x.Acts switch { Acts.New => " *", Acts.Next => " +", _ => "" }, (x.Name + "\n" + x.Means + x.Acts switch { Acts.New => "\n* New game only", Acts.Next => "\n+ On next load", _ => "\nAt once" }).Replace("\n\n", "\n"), FormatOf(x.Step * x.Shown)))]; Act();
     }
 
     private BattleNumber Bugs => State.Numbers.Find("battle.bugs")!;
@@ -95,7 +95,7 @@ public sealed class SettingsPart : IPlayPart
         }
         ui.Space(6); ui.Text("Find", Dim, 14); ui.SameLine(); ui.TextBox("find", ref _find, 260); if (_find != "") { ui.SameLine(); if (ui.Button("Clear")) _find = ""; }
         if (_find.Trim() is { Length: > 0 } words) { List(ui, Found(words), true); return; }
-        ui.Tabs("tabs", ref _tab, _tabs); _tab = Math.Clamp(_tab, 0, _tabs.Length - 1); if (ui.Button("Reset this tab")) s.Reset(_tabs[_tab]); ui.SameLine(); ui.Text("* needs a new battle    + felt at the next reload", Dim, 14);
+        ui.Tabs("tabs", ref _tab, _tabs); _tab = Math.Clamp(_tab, 0, _tabs.Length - 1); if (ui.Button("Reset this tab")) s.Reset(_tabs[_tab]); ui.SameLine(); ui.Text("* needs a restart    + felt at the next reload", Dim, 14);
         List(ui, _rows.Where(r => r.Number.Tab == _tabs[_tab] && (_more || !r.Number.More || s[r.Number] != r.Number.Own)), false);
     }
 

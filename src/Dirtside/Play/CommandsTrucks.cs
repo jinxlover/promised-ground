@@ -36,7 +36,7 @@ public sealed partial class Commands
             if (!input.Shift) ClearAll(); foreach (ref readonly var b in c.Battle.Bodies) if (Cargo(c, b) && Seen(c, (float)b.X, (float)b.Z, 1.5f)) AddTruck(b.Id);
             _clickedMan = -1; c.Deeds.Did("select truck"); return;
         }
-        if (twice) { ClearAll(); AddTruck(body); _followBody = body; _followGroup = -1; StartFollow(c, "Following: cargo truck (Esc)"); return; }
+        if (twice) { ClearAll(); AddTruck(body); _followBody = body; _followGroup = -1; StartFollow(c, "Following: transport (Esc)"); return; }
         if (input.Shift && _truckN > 0) { if (TruckAt(body) is >= 0 and var k) RemoveTruckAt(k); else AddTruck(body); }
         else { ClearAll(); AddTruck(body); }
         c.Deeds.Did("select truck");
@@ -57,13 +57,13 @@ public sealed partial class Commands
         var n = 0; for (var k = 0; k < _truckN; k++) if (_truckSeen[k]) _trucks[n++] = _trucks[k]; _truckN = n;
     }
 
-    /// <summary>The trucks in hand drive to this place, side by side across the way, and wait there.</summary>
-    private void TrucksTo(PlayContext c, Vector2 to)
+    /// <summary>The trucks in hand drive to this place, side by side across the way, and wait there. v0.1.2 (drive W3): Reverse: they back there, noses kept.</summary>
+    private void TrucksTo(PlayContext c, Vector2 to, OrderKind kind = OrderKind.Move)
     {
         var from = Vector2.Zero; var n = 0; foreach (ref readonly var b in c.Battle.Bodies) if (TruckAt(b.Id) >= 0) { from += new Vector2((float)b.X, (float)b.Z); n++; } if (n == 0) return; from /= n;
         var way = to - from; var side = way.LengthSquared() < 1 ? new Vector2(1, 0) : Vector2.Normalize(new Vector2(-way.Y, way.X)); var gap = TruckGap(c);
-        for (var k = 0; k < _truckN; k++) { var p = to + side * ((k - (_truckN - 1) / 2f) * gap); c.Battle.Give(new Order(OrderKind.Move, -1, p.X, p.Y, Man: _trucks[k])); LastOrder = new Order(OrderKind.Move, -1, p.X, p.Y, Man: _trucks[k]); }
-        _sent = to; _sentAt = _now; _sentWar = false; _hand = Hand.Free; c.Deeds.Did("order move");
+        for (var k = 0; k < _truckN; k++) { var p = to + side * ((k - (_truckN - 1) / 2f) * gap); c.Battle.Give(new Order(kind, -1, p.X, p.Y, Man: _trucks[k])); LastOrder = new Order(kind, -1, p.X, p.Y, Man: _trucks[k]); }
+        _sent = to; _sentAt = _now; _sentWar = false; _hand = Hand.Free; c.Deeds.Did(kind == OrderKind.Reverse ? "order reverse" : "order move");
     }
     /// <summary>Metres between trucks sent side by side (interface.json trucks.gap).</summary>
     private static float TruckGap(PlayContext c) => InterfaceData.Now.Trucks.Gap is > 0 and var g && float.IsFinite(g) ? g : 9;
@@ -74,27 +74,23 @@ public sealed partial class Commands
         switch (deed)
         {
             case "move": _hand = Hand.Move; _armedKind = OrderKind.Move; _then = false; _saidUntil = 0; return;
+            case "reverse": _hand = Hand.Move; _armedKind = OrderKind.Reverse; _then = false; _saidUntil = 0; c.Deeds.Did("order reverse"); return; // v0.1.2 (drive W3): then a click: they back there
+            case "face": _hand = Hand.Move; _armedKind = OrderKind.Face; _then = false; _saidUntil = 0; return; // then a click: they turn to face it
+            case "unload": for (var k = 0; k < _truckN; k++) { c.Battle.Give(new Order(OrderKind.Unload, -1, Man: _trucks[k])); LastOrder = new Order(OrderKind.Unload, -1, Man: _trucks[k]); } _hand = Hand.Free; Say("Unload"); c.Deeds.Did("order unload"); return;
             case "stop" or "hold": for (var k = 0; k < _truckN; k++) { c.Battle.Give(new Order(OrderKind.Stop, -1, Man: _trucks[k])); LastOrder = new Order(OrderKind.Stop, -1, Man: _trucks[k]); } _hand = Hand.Free; Say("Stopped"); c.Deeds.Did("order stop"); return;
-            case "work": TrucksWork(c); return;
         }
     }
 
-    /// <summary>Back to work: the trucks in hand haul for the rules again.</summary>
-    private void TrucksWork(PlayContext c)
-    {
-        for (var k = 0; k < _truckN; k++) { c.Battle.Give(new Order(OrderKind.Auto, -1, Man: _trucks[k])); LastOrder = new Order(OrderKind.Auto, -1, Man: _trucks[k]); }
-        _hand = Hand.Free; Say("Back to work"); c.Deeds.Did("order work");
-    }
+    /// <summary>v0.1.2 (drive W3): the transports in hand turn to face this place once they stand.</summary>
+    private void TrucksFace(PlayContext c, Vector2 to) { for (var k = 0; k < _truckN; k++) { var o = new Order(OrderKind.Face, -1, to.X, to.Y, Man: _trucks[k]); c.Battle.Give(o); LastOrder = o; } _hand = Hand.Free; c.Deeds.Did("order face"); }
 
-    /// <summary>Some truck in hand waits on the player's word (asked of the rules; without them: yes).</summary>
-    private bool TrucksWait(PlayContext c) { if (c.Battle is not ITruckHands h) return true; for (var k = 0; k < _truckN; k++) if (h.TruckWaits(_trucks[k])) return true; return false; }
-
-    private string _truckHeader = ""; private int _truckHeaderKey = int.MinValue;
-    /// <summary>The panel's header: "Cargo truck", "Cargo truck, waiting", "3 cargo trucks".</summary>
+    private string _truckHeader = ""; private int _truckHeaderKey = int.MinValue; private string? _truckSaid;
+    /// <summary>The panel's header: "Troop Transport", "Troop Transport, 6 aboard", "Troop Transport: Reversing", "3 Troop Transports".</summary>
     private string TruckHeader(PlayContext c)
     {
-        var waits = _truckN == 1 && c.Battle is ITruckHands h && h.TruckWaits(_trucks[0]); var key = _truckN * 2 + (waits ? 1 : 0); if (key == _truckHeaderKey) return _truckHeader; _truckHeaderKey = key;
-        return _truckHeader = _truckN > 1 ? $"{_truckN} cargo trucks" : waits ? "Cargo truck, waiting" : "Cargo truck";
+        var h = c.Battle as ITruckHands; var says = _truckN == 1 ? h?.TruckSays(_trucks[0]) : null; var aboard = _truckN == 1 && h is not null ? h.TruckSeats(_trucks[0]).Aboard : 0;
+        var key = _truckN * 1000 + aboard; if (key == _truckHeaderKey && ReferenceEquals(says, _truckSaid)) return _truckHeader; _truckHeaderKey = key; _truckSaid = says;
+        return _truckHeader = _truckN > 1 ? $"{_truckN} Troop Transports" : says is not null ? $"Troop Transport: {says}" : aboard > 0 ? $"Troop Transport, {aboard} aboard" : "Troop Transport";
     }
 
     /// <summary>A white ring round each cargo truck in hand.</summary>

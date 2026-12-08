@@ -12,8 +12,12 @@ namespace Dirtside.Places;
 /// </summary>
 public sealed class OreYard : ILivePart
 {
-    private sealed class Site { public int Step = -1; public bool Found, Seen; public required BoxLot Lot; }
-    private readonly BoxPass? _pass; private readonly IWar? _war; private readonly PatchNow[] _patches = new PatchNow[512]; private readonly Dictionary<int, Site> _sites = []; private readonly BattleData.OreLookData _look; private int _lumps; private bool _ran;
+    private sealed class Site { public int Step = -1; public bool Found, Seen; public required BoxLot Lot; public BoxLot? Ring; public PatchNow Patch; }
+    /// <summary>v0.1.2 (ui-build W4; B5 item 1): set by the build bar each frame: an Ore Mine is in hand, and the field under its ghost (-1: none). While it is, every found field's
+    /// edge is drawn bright (oreLook.ringPlacing), the one under the ghost brightest. The picture only.</summary>
+    public static bool Placing; public static int PlacingPatch = -1;
+    private bool _bright; private int _brightPatch = -2;
+    private readonly BoxPass? _pass; private readonly IWar? _war; private readonly PatchNow[] _patches = new PatchNow[Sim.PlanetMap.MostFields]; private readonly Dictionary<int, Site> _sites = []; private readonly BattleData.OreLookData _look; private int _lumps; private bool _ran;
     private static readonly Vector3 Stone = new(0.16f, 0.15f, 0.14f);
     /// <summary>v0.1.1 (A3 note 19): by good, the colour of the top of each lump (planet.json "glint"; null: none), and the faint ring at a found field's edge (oreLook ringColour, ringWidth).</summary>
     private readonly Vector3?[] _glint = new Vector3?[16]; private readonly Vector3? _ring;
@@ -47,13 +51,30 @@ public sealed class OreYard : ILivePart
         {
             ref readonly var p = ref _patches[i]; if (!p.Found) continue; var step = Step(p.Left, p.Full, _look.Steps);
             if (!_sites.TryGetValue(p.Number, out var s)) { _sites[p.Number] = s = new Site { Lot = new BoxLot() }; _pass.Lots.Add(s.Lot); }
-            s.Seen = true; if (s.Step == step && s.Found) continue; s.Step = step; s.Found = true; Build(c, s.Lot, p); _pass.Changed();
+            s.Seen = true; s.Patch = p; if (s.Step == step && s.Found) continue; s.Step = step; s.Found = true; Build(c, s.Lot, p); _pass.Changed(); _brightPatch = -2; // a field found while placing gets its bright edge too
         }
         foreach (var (_, s) in _sites) if (!s.Seen && s.Lot.Boxes.Count > 0) { s.Lot.Boxes.Clear(); s.Step = -1; s.Found = false; _pass.Changed(); } // found again later: built again then
         _lumps = 0; foreach (var s in _sites.Values) _lumps += s.Lot.Boxes.Count;
     }
 
-    public void Frame(LiveContext c) => _pass?.SetOrigin(c.OriginX, c.OriginZ);
+    public void Frame(LiveContext c) { _pass?.SetOrigin(c.OriginX, c.OriginZ); Bright(c); }
+
+    /// <summary>v0.1.2 (ui-build W4): the bright field edges while an Ore Mine is in hand, made again only when that changes (or the field under the ghost does).</summary>
+    private void Bright(LiveContext c)
+    {
+        if (_pass is null) return; var want = Placing; var patch = want ? PlacingPatch : -1; if (want == _bright && patch == _brightPatch) return; _bright = want; _brightPatch = patch;
+        var look = _look.RingPlacing ?? new BattleData.RingPlacingData(); var ink = WarLook.Hex(look.Colour) ?? new Vector3(1, 0.95f, 0.72f);
+        foreach (var s in _sites.Values)
+        {
+            if (s.Ring is { } old) { _pass.Lots.Remove(old); old.Boxes.Clear(); }
+            if (!want || !s.Found || look.Width <= 0) continue; var lot = s.Ring ??= new BoxLot(); var p = s.Patch; var under = p.Number == patch;
+            lot.X = p.X; lot.Z = p.Z; lot.Y = c.Sim.Ground(p.X, p.Z); lot.Radius = p.Radius + 2; lot.Height = 2;
+            var pieces = Math.Clamp((int)(MathF.Tau * p.Radius / 2), 16, 220); var along = MathF.Tau * p.Radius / pieces * 0.42f; var width = look.Width * (under ? 1.5f : 1); var shade = under ? 1f : 0.75f;
+            for (var i = 0; i < pieces; i++) { var a = i * MathF.Tau / pieces; float x = MathF.Cos(a) * p.Radius, z = MathF.Sin(a) * p.Radius; var y = c.Sim.Ground(p.X + x, p.Z + z) - lot.Y + 0.02f; lot.Boxes.Add(new Box { At = new Vector4(x, y, z, -a), Half = new Vector4(width / 2, 0.05f, along, 0), Colour = new Vector4(ink * shade, 0.95f) }); }
+            lot.Big = Math.Min(lot.Boxes.Count, 12); _pass.Lots.Add(lot);
+        }
+        _pass.Changed();
+    }
 
     /// <summary>Which of the steps a field is at: 0 dug out, steps when full. Never rises as Left falls.</summary>
     public static int Step(int left, int full, int steps) { steps = Math.Max(1, steps); return left <= 0 || full <= 0 ? 0 : (int)MathF.Ceiling(Math.Clamp(left / (float)full, 0, 1) * steps); }

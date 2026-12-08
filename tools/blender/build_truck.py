@@ -152,6 +152,34 @@ def wheels(st, seed=3):
     return w
 
 
+def wheel_piece(flat=False):
+    """v0.1.2 (vehiclelook, plan B12 2.8): one left wheel as its own model, its hub at the origin and its axle along Y, so the
+    game draws it at each wheel's place and spins and steers it (a right wheel is the same model turned half round).
+    flat: the damaged front right's flat tyre (it rides 0.09 lower and doesn't roll its flat spot round)."""
+    w = Piece("truck_wheel_flat" if flat else "truck_wheel")
+    s = 1
+    out = s * (TYRE_W / 2 + 0.005)
+    cz = WHEEL_R - (0.09 if flat else 0.0)
+    c = Vector((0, 0, 0))
+    floor = 0.04 - cz   # the ground under the hub
+    w.ring(c, "y", WHEEL_R, TYRE_IN, TYRE_W, "rubber", "s", seg=22, flat_below=floor if flat else None)
+    for k in range(22):     # tread lugs across the tyre (left out at LOD1)
+        a = 2 * math.pi * (k + 0.5) / 22
+        n = Vector((math.cos(a), 0, math.sin(a)))
+        p = c + n * (WHEEL_R + 0.012)
+        if flat and p.z < floor + 0.02:
+            continue
+        m = Matrix((Vector((-n.z, 0, n.x)), Vector((0, 1, 0)), n)).transposed()
+        w.box(p, (0.07, TYRE_W * 0.9, 0.025), "rubber", "d", m)
+    w.cyl(c + Vector((0, s * 0.02, 0)), "y", TYRE_IN, 0.10, "iron", "s", seg=18)    # the disc
+    w.cyl(c + Vector((0, out * 0.55, 0)), "y", 0.14, 0.12, "iron", "s", seg=12)     # hub
+    for k in range(8):
+        a = 2 * math.pi * k / 8
+        w.bolt(c + Vector((math.cos(a) * 0.22, out * 0.45, math.sin(a) * 0.22)), (0, s, 0), "iron", 0.04)
+    w.box(c + Vector((0.27, out * 0.42, 0)), (0.08, 0.02, 0.05), "pale", "d")      # a pale mark on the rim, so the turning reads
+    return w
+
+
 def door(p, s, st):
     """A half-door (lower half only; the cab is open above), hinged at the front post."""
     if st.wreck:
@@ -447,7 +475,8 @@ def troop_truck(st):
     body = p.finish()
     if st.wreck:
         vk.shift(body, (0, 0, -WRECK_DROP))
-    return vk.join([body, wheels(st).finish()], "truck_" + st.name)
+        return vk.join([body, wheels(st).finish()], "truck_" + st.name)
+    return body   # v0.1.2 (vehiclelook): the wheels are their own pieces (wheel_piece), drawn, spun and steered by the game
 
 
 def markers(st, sower=False):
@@ -660,6 +689,7 @@ def common_spec(files, sower=False):
         "mate": {"at": game((1.25, -0.5, 1.51)), "face": [1.0, 0.0, 0.0]},
         "exits": [game((1.55, 1.7, 0.0)), game((1.55, -1.7, 0.0)), game((BED_X0 - 0.8, 0.0, 0.0))],
         "exhaust": [game((0.95, -1.24, 2.9))], "exhaust_dir": [0.0, 1.0, 0.0],
+        "headlamps": [game((NOSE_X1 + 0.08, s * 0.66, 1.56)) for s in (1, -1)],
         "smoke": {"at": game((2.9, 0.0, 1.8)), "variants": ["damaged", "wreck"], "_": "Thin grey over the engine when damaged (thicker lower down the band), black for the wreck's first minute: the numbers are rules data."},
         "size": {"long": 7.2, "wide": 2.5, "high": 2.95 if sower else 3.05, "cab_roof": CAB_ROOF + 0.08},
         "collision": [
@@ -671,9 +701,22 @@ def common_spec(files, sower=False):
     }
 
 
+def wheel_spec():
+    """v0.1.2 (vehiclelook): the wheel pieces and the springs (picture only) for the truck's and the Sower's sidecars."""
+    at = {f"Wheel_{side}{i + 1}": game((x, s * TRACK_Y, WHEEL_R)) for i, x in enumerate(AXLES) for s, side in ((1, "L"), (-1, "R"))}
+    return {
+        "wheel_pieces": {"whole": "truck_wheel", "flat": "truck_wheel_flat", "at": at, "radius": WHEEL_R, "flat_radius": round(WHEEL_R - 0.09, 3),
+                         "flat_in": {"damaged": ["Wheel_R1"]}, "steered": ["Wheel_L1", "Wheel_R1"],
+                         "_": "Each wheel is drawn as its own model at 'at' (hull frame, the hub at rest), the left model turned half round on the right. It turns by the distance its side runs / radius and the steered ones turn by BodyView.Steer. A damaged model rides the flat model at the wheels in flat_in, at flat_radius, not turning its flat spot round."},
+        "springs": {"travel": 0.2, "springHz": 1.7, "damping": 0.45, "pitchPerAccel": 0.02, "rollPerSide": 0.022, "jolt": 0.09,
+                    "_": "Picture only: how far a wheel may rise or drop (m), the spring's frequency (Hz) and damping (share of critical); the body's nose-up per m/s2 of braking (radians), its lean per m/s2 sideways (radians), and the jolt (m/s) when a wheel drops off a lip."},
+    }
+
+
 def truck_spec():
     spec = {"_": "The Mule, the army truck (Build 5 item 7; tools/blender/build_truck.py). Axes as every vehicle: X front, Y up, Z right, origin on the ground under the middle. Three files, one per state, all with the same nodes and frame; the picture draws one by health (variants, bands). Seats are on the bench tops; 11 riders, seat 0 the sergeant's.",
             **common_spec(["truck", "truck_damaged", "truck_wreck"])}
+    spec.update(wheel_spec())
     spec["seats"] = seats()
     spec["bed"] = {"centre": game(((BED_X0 + BED_X1) / 2, 0, BED_FLOOR)), "half": [1.85, 0.0, 0.3],
                    "_": "The load box: crates between the benches, two rows (only an empty truck takes a squad)."}
@@ -688,6 +731,7 @@ def sower_spec():
     slots = rocket_slots()
     spec = {"_": "The Sower, the rocket truck (Build 5 item 20; tools/blender/build_truck.py). The Mule's chassis. pieces: the hull (one file per state), the mount (Turret: it turns on the bed, turret_at in the hull's frame), the rack (Gun: it pitches about its trunnion, gun_at in the mount's frame; +X along the rockets, toward the cab: it FIRES OVER THE CAB), the legs (fold about legs.at), and one rocket model drawn once per loaded slot. The wreck is one file with everything slumped in it. Axes as every vehicle: X front, Y up, Z right.",
             **common_spec(["sower_hull", "sower_hull_damaged", "sower_wreck"], sower=True)}
+    spec.update(wheel_spec())
     spec.update({
         "pieces": {"Hull": "sower_hull", "Turret": "sower_mount", "Gun": "sower_rack", "Legs": "sower_legs", "Rocket": "sower_rocket"},
         "turret": "Turret", "gun": "Gun",
@@ -722,6 +766,10 @@ def build_truck():
         budget = WRECK_BUDGET if st.wreck else BUDGET
         totals[file] = vk.make_model(troop_truck(st), file, 31 + 7 * k, 0.0, budget[1], budget, markers(st), soot=SOOT if st.damaged else ())
         vk.write_body(file, 2.75 if st.wreck else 3.05, 3.75, NUMBER, painted=not st.wreck)
+    for k, flat in enumerate((False, True)):   # v0.1.2 (vehiclelook): the wheel pieces
+        name = "truck_wheel_flat" if flat else "truck_wheel"
+        totals[name] = vk.make_model(wheel_piece(flat).finish(), name, 53 + k, WHEEL_R, 160, (1400, 200), None, 256)
+        vk.write_body(name, 1.1, 0.6, painted=False, note="A truck's wheel (v0.1.2, tools/blender/build_truck.py): the hub at the origin, the axle along Z (the model's left is its outside).")
     truck_spec()
     print("truck family:", totals)
     common.save_work("truck")
@@ -732,7 +780,7 @@ def build_sower():
     totals = {}
     for k, (name, file) in enumerate((("repaired", "sower_hull"), ("damaged", "sower_hull_damaged"))):
         st = State(name)
-        obj = vk.join([sower_hull(st).finish(), wheels(st).finish()], "sower_" + name)
+        obj = sower_hull(st).finish()   # v0.1.2 (vehiclelook): the wheels are the truck's wheel pieces
         totals[file] = vk.make_model(obj, file, 61 + 7 * k, 0.0, BUDGET[1], BUDGET, None, soot=SOOT if st.damaged else ())
         vk.write_body(file, 2.95, 3.75, NUMBER)
     totals["sower_wreck"] = vk.make_model(sower_wreck(), "sower_wreck", 83, 0.0, WRECK_BUDGET[1], WRECK_BUDGET)

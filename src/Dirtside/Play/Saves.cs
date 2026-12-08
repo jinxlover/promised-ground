@@ -52,7 +52,7 @@ public static class Saves
     /// <summary>How the war stands, in a few words. Build 5 (gaps; item 14, fog): only what our side knows: the Hive's health once it is found, and no count of the bugs (most are unseen).</summary>
     public static string Line(BattleSim s)
     {
-        var w = s.War; var end = s.End switch { BattleEnd.None => "", BattleEnd.Won => "Won. ", BattleEnd.Lost => "Lost. ", _ => "Over. " };
+        var w = s.War; var end = s.End == BattleEnd.None ? "" : PlayApp.EndWords(s.End) + (s.End is BattleEnd.Won or BattleEnd.Lost ? $", {Hours(s.Tick / (double)Dirtside.Sim.ISimView.TicksPerSecond)}. " : ". "); // v0.1.2 (app; B13 gap 56): the save says how the war ended, and when
         return string.Create(CultureInfo.InvariantCulture, $"{end}Ship {w.OursHealth * 100:0} %, {(w.HiveFound || s.End != BattleEnd.None ? $"Hive {w.TheirsHealth * 100:0} %" : "Hive not found")}. {w.Soldiers:N0} soldiers{(w.Awake ? "" : ", the bugs asleep")}.");
     }
 

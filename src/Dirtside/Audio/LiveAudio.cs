@@ -101,6 +101,12 @@ public sealed class LiveAudio : IDisposable
             _mixer.StopLoop(h);
     }
 
+    /// <summary>v0.1.2 (app): the player's Master, Interface and Ambience levels (0..1), once a frame.</summary>
+    public void Levels(float master, float face, float ambience)
+    {
+        lock (_gate) { _mixer.Master = Math.Clamp(master, 0f, 1f); _mixer.InterfaceLevel = Math.Clamp(face, 0f, 1f); _mixer.AmbienceLevel = Math.Clamp(ambience, 0f, 1f); }
+    }
+
     /// <summary>The soundtrack's signals, once a frame: the war is not quiet, the main menu is up, the Music slider.</summary>
     public void Music(bool fighting, bool menu, float volume)
     {

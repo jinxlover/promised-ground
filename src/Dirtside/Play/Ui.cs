@@ -36,13 +36,17 @@ public sealed class Ui(UiPass pass) : IUi
     public float ViewWidth { get; set; } = 100;
 
     /// <summary>Scale 1 at the style's window size (1920x1080, interface.json): about 12% smaller than before (Build 3, item 20; this line alone can be undone).</summary>
-    public static float ScaleFor(float width, float height) => Math.Clamp(MathF.Min(width / UiStyle.ScaleWidth, height / UiStyle.ScaleHeight), 0.8f, 4);
+    public static float ScaleFor(float width, float height) => Math.Clamp(MathF.Min(width / UiStyle.ScaleWidth, height / UiStyle.ScaleHeight), 0.8f, 4) * SizeShare;
+    /// <summary>v0.1.2 (app; B13 gap 59): the player's interface size, 0.75..1.5 times the window's own scale (the Graphics page).</summary>
+    public static float SizeShare { get => _sizeShare; set => _sizeShare = float.IsFinite(value) ? Math.Clamp(value, PlaySettings.UiLeast, PlaySettings.UiMost) : 1; }
+    private static float _sizeShare = 1;
 
     /// <param name="typed">Letters typed since the last frame.</param>
     public void Begin(PlayInput input, Vector2 window, string typed)
     {
         pass.Begin(); Scale = ScaleFor(window.X, window.Y); Size = window / Scale; _frame++; _clock += input.Dt; _base.Clear(); _top.Clear(); _names.Clear(); _clip = NoClip; _world = true; _tip = null; _hintWas = _hintNow; _hintNow = new(float.NaN); _typed = typed; _entered = false;
         _keysNow.Clear(); foreach (var k in input.Pressed) _keysNow.Add(k); // every key pressed this frame by name, before anything takes it: the keys page learns function keys (Build 4)
+        _rightPressed = input.RightPressed; Shift = input.Shift; // v0.1.2 (ui-build W4): a right click on a tile (repeat, take one back) and Shift+click (five)
         _mouse = input.Mouse; _moved = input.MouseMoved; _pressed = input.LeftPressed; _released = input.LeftReleased; _down = input.LeftDown; _hot = null; foreach (var p in _panes.Values) if (p.Solid && p.Seen == _frame - 1 && Inside(_mouse, p.At, new Vector2(p.W, p.H)) && (_hot is null || p.Z > _hot.Z)) _hot = p;
         if (_edit is not null)
         {
@@ -115,6 +119,8 @@ public sealed class Ui(UiPass pass) : IUi
     }
     private float Rest => _same ? MathF.Max(40, _left + _wide - _right - 7) : _wide;
     public void SameLine() => _same = true;
+    /// <summary>v0.1.2 (app): the top of the row placed last in the open panel (the Records panel puts its graphs beside it).</summary>
+    public float RowTop => _rowTop;
     public void Space(float points = 8) { _next += points; _same = false; }
 
     private string Name(string text) { var key = _pid + "/" + text; var n = _names[key] = _names.GetValueOrDefault(key) + 1; return n == 1 ? key : key + "#" + n; }
@@ -342,6 +348,32 @@ public sealed class Ui(UiPass pass) : IUi
         at = new Vector2(Math.Clamp(at.X, 0, MathF.Max(0, Size.X - size.X)), Math.Clamp(at.Y, 0, MathF.Max(0, Size.Y - size.Y)));
         var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { CostCard.CardFace(this, at, picture, title, means, cost, seconds, have, crew, reason, MeasureFn, HasFn); } finally { _topNow = was; _clip = clip; }
     }
+
+    /// <summary>v0.1.2 (ui-build W4; B5 item 2): the card of what is in hand, by the pointer: <c>cards.follow</c> off it, flipped to the pointer's other side where it would leave the
+    /// window (never clamped under the pointer), with the smaller picture (<c>cards.followPicture</c>). pointer: where to stand it (the press point while a building is aimed).</summary>
+    public void CardAtMouse(string picture, string title, string means, Cost cost, float seconds, Func<Good, int>? have, Vector2? pointer = null)
+    {
+        var look = InterfaceData.Now.Cards; var pic = MathF.Max(16, look.FollowPicture); var size = CostCard.CardSize(picture, title, means, cost, seconds, 0, null, MeasureFn, HasFn, pic);
+        var at = CardSpot(pointer ?? _mouse, size, Size, look.Follow is { Length: >= 2 } f ? new Vector2(f[0], f[1]) : new Vector2(22, 22));
+        var (was, clip) = (_topNow, _clip); _topNow = true; _clip = NoClip; try { CostCard.CardFace(this, at, picture, title, means, cost, seconds, have, 0, null, MeasureFn, HasFn, pic); } finally { _topNow = was; _clip = clip; }
+    }
+
+    /// <summary>Where a card of this size stands by the pointer in a window of this size: off by <paramref name="off"/>, to the right and below; flipped left or above where it would leave the
+    /// window; only then pushed in. It never covers the pointer while there is room on either side.</summary>
+    public static Vector2 CardSpot(Vector2 pointer, Vector2 size, Vector2 window, Vector2 off)
+    {
+        var x = pointer.X + off.X; if (x + size.X > window.X) x = pointer.X - off.X - size.X; var y = pointer.Y + off.Y; if (y + size.Y > window.Y) y = pointer.Y - off.Y - size.Y;
+        return new Vector2(Math.Clamp(x, 0, MathF.Max(0, window.X - size.X)), Math.Clamp(y, 0, MathF.Max(0, window.Y - size.Y)));
+    }
+
+    /// <summary>v0.1.2 (ui-build W4): the right button went down over the last tile drawn this frame (in the panel the mouse is over).</summary>
+    public bool RightOnLastTile => _rightPressed && LastTileSpot.Size.X > 0 && _hot == _p && Inside(_mouse, LastTileSpot.At, LastTileSpot.Size);
+    /// <summary>v0.1.2 (ui-build W4): room of this size in the open panel, as a button would take it (a saved layout's small plan); its place on the window.</summary>
+    public UiPlace Reserve(float width, float height) => new(Place(width, height), new Vector2(width, height));
+    /// <summary>v0.1.2 (ui-build W4): Shift is held this frame.</summary>
+    public bool Shift { get; private set; }
+    private bool _rightPressed;
+    private (Vector2 At, Vector2 Size) LastTileSpot => (LastTile.At, LastTile.Size);
 
     /// <summary>v0.1.1 (cards, A4.2, the owner: "icon beside the word; the word stays"): a button with its icon from the sheet left of its words. off: why it can't be pressed now
     /// (grey, the reason under the mouse; null: it can); lit: chosen now. No icon on the sheet: the words alone, as <see cref="Button(string, float, bool)"/>.</summary>

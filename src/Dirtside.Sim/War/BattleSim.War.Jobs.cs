@@ -99,20 +99,25 @@ public sealed partial class BattleSim
     /// <summary>Where a job with a team code is (a vehicle, a wreck), for a man's work at it; false when it is gone or done. Any thread.</summary>
     private bool CodeAt(int code, out float x, out float z)
     {
-        x = z = 0; if (code >= DoomBase) return OddAt(code, out x, out z); /* Build 5 (place-rules W3): a marked belt, inserter or pole */ if (code >= WreckBase) { var w = code - WreckBase; if (_w is not { } war || (uint)w >= (uint)war.Wrecks.Length || !war.Wrecks[w].Used || !war.Wrecks[w].Doomed) return false; x = war.Wrecks[w].X; z = war.Wrecks[w].Z; return true; }
+        x = z = 0; if (code >= WreckBase) { var w = code - WreckBase; if (_w is not { } war || (uint)w >= (uint)war.Wrecks.Length || !war.Wrecks[w].Used || !war.Wrecks[w].Doomed) return false; x = war.Wrecks[w].X; z = war.Wrecks[w].Z; return true; }
         if (!VehicleHurt(code - RepairBase)) return false; var p = VehicleAt(code - RepairBase); x = p.X; z = p.Y; return true;
     }
 
     // ---- Workers: lines in gangs, then what is marked for Deconstruct, then marked wrecks
 
-    /// <summary>A worker place u is free for work: alive, no works of his own, no line or job, carrying nothing, resting, holding or on his way home.</summary>
+    /// <summary>A labourer place u is free for work: alive, no works of his own, no line or job, carrying nothing, resting, holding or on his way to wait by a home or depot.</summary>
     private bool FreeHand(int u)
     {
         var i = FirstWorker + u; ref var b = ref _b[i]; return _haul.WorksAt[u] < 0 && _handDigs[u] == -1 && !HandCarries(u) && b.Able && b.Role == Role.Hand && b.Load == 0 && _task[i].Duty is Duty.Rest or Duty.Hold or Duty.Leave; // v0.1.1 (A2): never a man carrying ammunition
     }
 
-    /// <summary>The free worker nearest p, or -1.</summary>
-    private int NearestHand(Vector2 p) { var best = -1; var bd = float.MaxValue; for (var u = 0; u < WorkerSlots; u++) { if (!FreeHand(u)) continue; ref var b = ref _b[FirstWorker + u]; var d = Vector2.DistanceSquared(new(b.X, b.Z), p); if (d < bd) { bd = d; best = u; } } return best; }
+    /// <summary>The free labourer nearest p; with none free, the nearest carrier (v0.1.2, B1 2.3: lines, Deconstruct and wrecks come before carrying; his load is set down as a pile). -1: none.</summary>
+    private int NearestHand(Vector2 p)
+    {
+        var best = -1; var bd = float.MaxValue; for (var u = 0; u < WorkerSlots; u++) { if (!FreeHand(u)) continue; ref var b = ref _b[FirstWorker + u]; var d = Vector2.DistanceSquared(new(b.X, b.Z), p); if (d < bd) { bd = d; best = u; } } if (best >= 0) return best;
+        for (var u = 0; u < WorkerSlots; u++) { if (!HandCarries(u) || _haul.WorksAt[u] >= 0 || _handDigs[u] != -1) continue; ref var b = ref _b[FirstWorker + u]; if (!b.Able || b.Broken) continue; var d = Vector2.DistanceSquared(new(b.X, b.Z), p); if (d < bd) { bd = d; best = u; } }
+        if (best >= 0) DropCarry(best); return best;
+    }
 
     private void LetGo(int u) { var i = FirstWorker + u; _handDigs[u] = -1; _handStretch[u] = -1; if (_haul.WorksAt[u] < 0 && _task[i].Duty is Duty.Build or Duty.Go) _task[i] = new Task { Duty = Duty.Rest, X = _b[i].X, Z = _b[i].Z, Node = -1, Other = -1 }; }
 
@@ -133,7 +138,7 @@ public sealed partial class BattleSim
         for (var u = 0; u < WorkerSlots; u++)
         {
             var job = _handDigs[u]; if (job == -1) continue; var i = FirstWorker + u; var mine = _task[i].Duty is Duty.Build or Duty.Go; var keep = mine && _b[i].Able && h.WorksAt[u] < 0;
-            if (keep && job >= DoomBase) keep = OddAt(job, out _, out _); /* Build 5 (place-rules W3): a marked belt, inserter or pole, one worker each */ else if (keep && job >= 0) { var s = Find(job); keep = s is { Ruin: false, Side: Side.Humans } && (s.Doomed || s.Built < 1 && s.Long > 0 && _handStretch[u] >= 0 && !StretchDone(s, _handStretch[u]) || s.Built < 1 && s.Long <= 0 && _handLines.Contains(s.Number)); } // v0.1.1 (A2): an ammo crate given to workers
+            if (keep && job >= 0) { var s = Find(job); keep = s is { Ruin: false, Side: Side.Humans } && (s.Doomed || s.Built < 1 && s.Long > 0 && _handStretch[u] >= 0 && !StretchDone(s, _handStretch[u]) || s.Built < 1 && s.Long <= 0 && _handLines.Contains(s.Number)); } // v0.1.1 (A2): an ammo crate given to workers
             else if (keep) keep = WreckPlace(-2 - job) >= 0;
             if (!keep) LetGo(u);
         }
@@ -192,7 +197,7 @@ public sealed partial class BattleSim
     private void WreckLabour(int place, float p)
     {
         var list = _w!.Wrecks; if ((uint)place >= (uint)list.Length || !list[place].Used || !list[place].Doomed) return; list[place].Work += p / ISimView.TicksPerSecond / Math.Max(1, _d.Builders.HandsPerGang);
-        if (list[place].Work >= _d.Wrecks.ClearSeconds) { float x = list[place].X, z = list[place].Z; var iron = ClearWreck(list[place].Number); _w.CoverVersion++; if (iron > 0) Tell(NewsKind.Good, $"Wreck cleared: {iron} iron back", x, z); }
+        if (list[place].Work >= _d.Wrecks.ClearSeconds) { ClearWreck(list[place].Number); _w.CoverVersion++; }
     }
 
     /// <summary>Workers' labour on a building marked for Deconstruct: war.json deconstruct.perThing seconds of a gang takes it down, deconstruct.share of its price back
@@ -202,10 +207,11 @@ public sealed partial class BattleSim
         if (s.Ruin || s == _w!.Ship) return; s.Undo += p / ISimView.TicksPerSecond / Math.Max(1, _d.Builders.HandsPerGang); if (s.Undo >= _d.Deconstruct.PerThing) TakeDown(s, _d.Deconstruct.Share);
     }
 
-    /// <summary>One of ours is taken down: its price comes back (a share, or all of it if it never stood), a gun whole to the nearest store, its crew packs up; a ruin stays, quietly.</summary>
+    /// <summary>One of ours is taken down: its price comes back as piles where it stood (a share, or all of it if it never stood), a gun whole beside it, its crew packs up; a ruin stays, quietly.</summary>
     private void TakeDown(Structure s, float share)
     {
-        var d = KindOf(s); var price = Lined(d) ? LineCost(d, s.Long) : d.Cost; if (!s.Waiting) { GunsBack(s, price); PayBack(Side.Humans, price with { Howitzer = 0, Mortar = 0 }, s.Built < 1 ? 1 : share); } /* Build 5 (item 9): a ghost never paid gives nothing back */
+        var d = KindOf(s); var price = Lined(d) ? LineCost(d, s.Long) : d.Cost; if (!s.Waiting) { GunsBack(s, price); PayShare(price with { Howitzer = 0, Mortar = 0 }, s.Built < 1 ? 1 : share, s.X, s.Z); } /* v0.1.2 (B1 2.1): what comes back lies there as piles */
+        for (var g = 1; g < WarState.Goods && !s.Ruin; g++) if (s.Has[g] > 0) { SetDown(s.X, s.Z, (Good)g, s.Has[g]); s.Has[g] = 0; } // and what it held /* Build 5 (item 9): a ghost never paid gives nothing back */
         if (s.Tube >= 0) PackUp(s.Tube); Wreck(s, quiet: true); _w!.CoverVersion++;
     }
 }

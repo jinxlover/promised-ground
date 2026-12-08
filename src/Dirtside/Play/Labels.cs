@@ -56,7 +56,11 @@ public sealed class Labels
     /// <summary>Nothing is written here in this frame: a strip, a map in the corner.</summary>
     public void Keep(Vector2 at, Vector2 size) => _shut.Add(new Vector4(at, at.X + size.X, at.Y + size.Y));
 
-    private static readonly Vector2[] Ways = [new(0, 0), new(0, -1), new(0.55f, -0.5f), new(-0.55f, -0.5f), new(0, 1), new(1.05f, 0), new(-1.05f, 0), new(0, -2), new(0.55f, -1.5f), new(-0.55f, -1.5f)];
+    // v0.1.2 (rtsui; 3-hour run issue 13): more places to try, further out, each a label's size plus interface.json rts.labelStep apart, so a blocked label moves clear of the
+    // one in its way instead of a few points; a label moved off its place is tied to it by a clear leader line ending in a dot.
+    private static readonly Vector2[] Ways = [new(0, 0), new(0, -1), new(0.55f, -0.5f), new(-0.55f, -0.5f), new(0, 1), new(1.05f, 0), new(-1.05f, 0), new(0, -2), new(0.55f, -1.5f), new(-0.55f, -1.5f),
+        new(1.05f, -1), new(-1.05f, -1), new(0, -3), new(1.05f, 1), new(-1.05f, 1), new(1.6f, -2), new(-1.6f, -2), new(0, 2)];
+    private static readonly Vector4 Leader = Ui.Bone with { W = 0.8f };
 
     /// <summary>Nothing is drawn in this frame (the interface is hidden, F10): what was asked is let go.</summary>
     public void Skip() { _now.Clear(); _shut.Clear(); _frame++; }
@@ -71,15 +75,16 @@ public sealed class Labels
             if (o.Lines.Count == 0) continue; var size = new Vector2(o.Wide, o.High); Vector4 box = default; var found = false; for (var n = 0; n < Ways.Length && !found; n++)
             {
                 // Where it stood in the last frame first, so that labels don't jump about.
-                var k = n == 0 ? o.Try : n <= o.Try ? n - 1 : n; var at = o.At + new Vector2(-o.Wide / 2, -o.High) + Ways[k] * (size + new Vector2(4)); if (at.X < 2 || at.Y < 2 || at.X + size.X > ui.Size.X - 2 || at.Y + size.Y > ui.Size.Y - 2) continue;
+                var k = n == 0 ? o.Try : n <= o.Try ? n - 1 : n; var at = o.At + new Vector2(-o.Wide / 2, -o.High) + Ways[k] * (size + new Vector2(Step)); if (at.X < 2 || at.Y < 2 || at.X + size.X > ui.Size.X - 2 || at.Y + size.Y > ui.Size.Y - 2) continue;
                 box = new Vector4(at, at.X + size.X, at.Y + size.Y); if (Over(_shut, box) || Over(_taken, box)) continue; found = true; o.Try = k;
             }
-            if (!found) { o.Try = 0; continue; } _taken.Add(box); Shown++; var corner = new Vector2(box.X, box.Y); if (o.Try != 0) ui.Line2(o.At, new Vector2(Math.Clamp(o.At.X, box.X, box.Z), Math.Clamp(o.At.Y, box.Y, box.W)), Plate with { W = Plate.W * o.Fade }, 1.5f);
+            if (!found) { o.Try = 0; continue; } _taken.Add(box); Shown++; var corner = new Vector2(box.X, box.Y); if (o.Try != 0) { var dot = InterfaceData.Now.Rts.LeaderDot; ui.Line2(o.At, new Vector2(Math.Clamp(o.At.X, box.X, box.Z), Math.Clamp(o.At.Y, box.Y, box.W)), Leader with { W = Leader.W * o.Fade }, 1.6f); ui.Box(o.At - new Vector2(dot / 2), new Vector2(dot), Leader with { W = Leader.W * o.Fade }, dot / 2); }
             ui.Box(corner, size, Plate with { W = Plate.W * o.Fade }, UiStyle.Round); Edge(ui, corner, size, Hairline with { W = Hairline.W * o.Fade }); if (o.Edge.W > 0) ui.Box(corner, new Vector2(3, size.Y), o.Edge with { W = o.Edge.W * o.Fade }); var y = 2f; foreach (var l in o.Lines) { l.Draw(ui, corner + new Vector2(9, y), o.Fade, ui.Measurer, ui.Holds); y += l.Size * 1.2f; }
-            if (o.Bar < 0) continue; var full = size.X - 18; ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full, 4), new Vector4(0.12f, 0.11f, 0.10f, o.Fade)); ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full * Math.Clamp(o.Bar, 0, 1), 4), (o.Bar > 0.6f ? new Vector4(0.42f, 0.66f, 0.26f, 1) : o.Bar > 0.3f ? new Vector4(0.95f, 0.52f, 0.07f, 1) : new Vector4(0.95f, 0.10f, 0.05f, 1)) with { W = o.Fade });
+            if (o.Bar < 0) continue; var full = size.X - 18; ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full, 4), new Vector4(0.12f, 0.11f, 0.10f, o.Fade)); ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full * Math.Clamp(o.Bar, 0, 1), 4), Palette.Share(o.Bar) with { W = o.Fade } /* v0.1.2 (app): the colour set */);
         }
         _now.Clear(); _shut.Clear(); if (++_frame % 600 == 0) foreach (var (k, o) in _by) if (_frame - o.Frame > 600) _by.Remove(k);
     }
     private static void Edge(Ui ui, Vector2 at, Vector2 size, Vector4 ink) { var e = UiStyle.Edge; ui.Box(at, new Vector2(size.X, e), ink); ui.Box(at + new Vector2(0, size.Y - e), new Vector2(size.X, e), ink); ui.Box(at, new Vector2(e, size.Y), ink); ui.Box(at + new Vector2(size.X - e, 0), new Vector2(e, size.Y), ink); }
+    private static float Step => InterfaceData.Now.Rts.LabelStep;
     private static bool Over(List<Vector4> l, in Vector4 b) { foreach (var o in l) if (b.X < o.Z && b.Z > o.X && b.Y < o.W && b.W > o.Y) return true; return false; }
 }

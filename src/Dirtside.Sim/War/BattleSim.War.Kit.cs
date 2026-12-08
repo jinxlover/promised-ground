@@ -45,6 +45,12 @@ public sealed partial class BattleSim
     private float KitReach(in Body b) { var r = 0f; for (int m = b.Kit; m != 0; m &= m - 1) { var k = BitOperations.TrailingZeroCount(m); if (k < _d.Kits.Length) r += _d.Kits[k].Reach; } return r; }
     /// <summary>How quickly he treats: 1, plus the share his kit adds (the stretcher pair).</summary>
     private float TreatBy(in Body b) { var t = 1f; for (int m = b.Kit; m != 0; m &= m - 1) { var k = BitOperations.TrailingZeroCount(m); if (k < _d.Kits.Length) t += _d.Kits[k].Treat; } return t; }
+    /// <summary>v0.1.2 (sergeant W5): smoke tins he carries (items.json item_smoke_tin); a man without a kit row (a battle's): his grenades if he has the smoke tin kit.</summary>
+    private int Tins(int i, in Body b) => Kitted(i) ? Count(i, _itSmoke) : SmokeTins(b) ? b.Grenades : 0;
+    /// <summary>One smoke tin thrown (his own row: any thread).</summary>
+    private void UseTin(int i, ref Body b) { if (Kitted(i)) { TakeFrom(i, _itSmoke, 1); Restow(i); } else b.Grenades--; }
+    /// <summary>The smoke tin kit fitted: one grenade of his becomes smoke tins (war.json kits smoke). One thread.</summary>
+    private void SmokeKit(int i, int tins) { if (!Kitted(i) || _itSmoke <= 0) return; Fold(i); TakeFrom(i, _itGrenade, 1); AddTo(i, _itSmoke, tins); Restow(i); }
     /// <summary>He carries a smoke tin kit.</summary>
     private bool SmokeTins(in Body b) { for (int m = b.Kit; m != 0; m &= m - 1) { var k = BitOperations.TrailingZeroCount(m); if (k < _d.Kits.Length && _d.Kits[k].Smoke > 0) return true; } return false; }
     /// <summary>Armour of a man against a hit pushing him along Push: his kit's (shell plate) and his level's (the veteran's slabs), on his front and sides only (a hit from behind
@@ -74,10 +80,15 @@ public sealed partial class BattleSim
     /// Charges: the squad's engineer near a bug burrow sets one on it (war.json kits charges; he carries them in Mounds). True: that was his tick.</summary>
     private bool KitDeeds(int i, ref Body b, Squad q, bool think, FxList fx)
     {
-        if (q.Order == Order.FallBack && _tick - q.Since < 40 && b.Grenades > 0 && b.Grenade <= 0 && b.Slot % 3 == 0 && SmokeTins(b))
+        if (q.Order == Order.FallBack && _tick - q.Since < 40 && b.Grenade <= 0 && b.Slot % 3 == 0 && Tins(i, b) > 0)
         {
             float ax = q.X - q.FleeX, az = q.Z - q.FleeZ, l = MathF.Sqrt(ax * ax + az * az); if (l < 1) return false; const float far = 12; float x = b.X + ax / l * far, z = b.Z + az / l * far;
-            b.Grenades--; b.Grenade = 10; b.Up = b.InTrench; b.Act = Act.Throw; b.ActTime = 0; b.Yaw = b.AimYaw = MathF.Atan2(ax, az); ref var f = ref fx.Add(FxKind.Throw, i); f.X = x; f.Z = z; f.P = 1; f.Q = _d.Mortar.SmokeWall; f.W = SmokeShell; fx.Decide(i, false, Choice.Grenade, Why.Ordered, x, z); return true;
+            UseTin(i, ref b); b.Grenade = 10; b.Up = b.InTrench; b.Act = Act.Throw; b.ActTime = 0; b.Yaw = b.AimYaw = MathF.Atan2(ax, az); ref var f = ref fx.Add(FxKind.Throw, i); f.X = x; f.Z = z; f.P = 1; f.Q = _d.Mortar.SmokeWall; f.W = SmokeShell; fx.Decide(i, false, Choice.Grenade, Why.Ordered, x, z); return true;
+        }
+        if ((uint)q.I < (uint)_sgSmokeBy.Length && _sgSmokeBy[q.I] == i && b.Grenade <= 0 && Tins(i, b) > 0 && b.Act != Act.Throw && q.SeenN > 0) // v0.1.2 (sergeant W5): crossing open ground under fire, between them and the bugs
+        {
+            _sgSmokeBy[q.I] = -1; ref var t = ref _s[q.Seen[0]]; float ax = t.X - b.X, az = t.Z - b.Z, l = MathF.Sqrt(ax * ax + az * az); if (l < 4) return false; var far = MathF.Min(14, l * 0.5f); float x = b.X + ax / l * far, z = b.Z + az / l * far;
+            UseTin(i, ref b); b.Grenade = 6; b.Up = b.InTrench; b.Act = Act.Throw; b.ActTime = 0; b.Yaw = b.AimYaw = MathF.Atan2(ax, az); ref var f = ref fx.Add(FxKind.Throw, i); f.X = x; f.Z = z; f.P = 1; f.Q = _d.Mortar.SmokeWall; f.W = SmokeShell; fx.Decide(i, false, Choice.Grenade, Why.InTheOpen, x, z); return true;
         }
         if (!think || b.Role != Role.Engineer || b.Mounds <= 0 || b.Act == Act.Throw) return false;
         var all = _w!.Buildings; for (var k = 0; k < all.Count; k++)
@@ -109,7 +120,7 @@ public sealed partial class BattleSim
         {
             var q = _squads[k]; if (k != group && !(q.Band >= 0 && q.Band == group)) continue; var no = KitWhyNot(q, o.What); if (no == "") pick = q; else if (why == "") why = no;
         }
-        if (pick is null) { if (why != "") Tell(NewsKind.Bad, why, s.X, s.Z); return; }
+        if (pick is null) { if (why != "") Lost(); return; }
         s.Queue.Add(o.What); s.For.Add(pick.I);
     }
 
@@ -137,7 +148,7 @@ public sealed partial class BattleSim
             if (_tick % 10 != 0) return; if (!Pay(Side.Humans, d.Cost)) { s.Why = ""; for (var g = 1; g < WarState.Goods && s.Why == ""; g++) if (d.Cost[(Good)g] > Stored(Side.Humans, (Good)g)) s.Why = NotEnough[g]; return; } s.Paid = true; s.Part = 0;
         }
         s.Why = ""; s.Part += Dt / MathF.Max(0.1f, d.Seconds); if (s.Part < 1) return;
-        s.Queue.RemoveAt(0); if (s.For.Count > 0) s.For.RemoveAt(0); s.Paid = false; s.Part = 0; Fit(q, kit); Tell(NewsKind.Good, $"Squad {k + 1}: {d.Shown.ToLowerInvariant()} fitted", s.X, s.Z);
+        s.Queue.RemoveAt(0); if (s.For.Count > 0) s.For.RemoveAt(0); s.Paid = false; s.Part = 0; Fit(q, kit);
     }
 
     /// <summary>Puts a kit on a squad's men. A swap: Many riflemen (the last places first) take its job and weapon. The rest: every place carries it (shell plate, baskets,
@@ -153,7 +164,7 @@ public sealed partial class BattleSim
         }
         for (var i = q.First; i < q.First + Filled(q); i++)
         {
-            ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone || d.Charges > 0 && b.Role != Role.Engineer) continue; b.Kit |= bit; Carry(ref b, d); // the living only: a dead man's place is never filled again
+            ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone || d.Charges > 0 && b.Role != Role.Engineer) continue; b.Kit |= bit; Carry(ref b, d); if (d.Smoke > 0) SmokeKit(i, d.Smoke); // the living only: a dead man's place is never filled again
         }
     }
 

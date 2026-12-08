@@ -33,7 +33,9 @@ internal enum Role : byte { Rifleman, Leader, Medic, Gunner, Assistant, Launcher
     /// <summary>Kit (plan K): a soldier with a flamer, a short gun, a marksman's rifle.</summary>
     Flamer, Shortgun, Marksman,
     /// <summary>v0.1.1 (A6.7, opening W1): the Builder bug (code name Mason): bug works raised in the war grow only while builders work at them.</summary>
-    Mason }
+    Mason,
+    /// <summary>v0.1.2 (defences W3, B10 6, q34): the Biter, the wire-cutter: it bites through barbed wire (its Work act plays the 'cut' clip).</summary>
+    Biter }
 internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave, Build }
 
 /// <summary>What the group asks of one member. Written only by the group, read by the body.</summary>
@@ -60,6 +62,16 @@ internal struct Body
     // ---- Build 5 (C0). Heavy: when he went down, the wound roll made it heavy (war.json medics.light is the share of light ones): he needs a medic to carry him to the hospital and
     // bleeds out over medics.heavyBleed if nobody comes (men W2 builds the consequences). Pose: the pose he keeps out of cover; PoseAt: the tick of the order it was picked for (men W2).
     public bool Heavy; public BodyPose Pose; public int PoseAt;
+    // ---- v0.1.2 (C0). Each owned by the track named; saved; until it fills them they change nothing.
+    /// <summary>every track: what he is doing for the hover label (<see cref="BodyJob"/>) and the good or building kind it is about (0 none); copied to BodyView.</summary>
+    public BodyJob Job; public ushort JobOf;
+    /// <summary>kills W3: the kill move or knock he is in (its number + 1, 0 none), the body doing it (its place in the list + 1, 0 none: a body starts at nought), the tick it
+    /// began, and the tick until which he is knocked down.</summary>
+    public byte Move; public int Killer, MoveAt, KnockUntil;
+    /// <summary>rooms W4: the room he is in (its number + 1, 0 none) and his spot on its floor (metres, in the building's frame).</summary>
+    public int Room; public float FloorX, FloorZ;
+    /// <summary>sergeant W5: where his kit starts in the war's kit table, + 1 (0: none given yet).</summary>
+    public int InvAt;
     public readonly bool Alive => Act != Act.Dead; public readonly bool Able => Act != Act.Dead && !Down && !Gone;
 }
 
@@ -80,7 +92,10 @@ internal enum FxKind : byte { Shot, Round, Strike, Throw, Burst, Spray, Pick, Pu
     /// <summary>A gout of fire from A towards X, Z.</summary>
     Flame,
     /// <summary>Build 4: a rocket left A's tube towards X, Z (Battle/RocketPath; the blast-rules track).</summary>
-    Rocket }
+    Rocket,
+    /// <summary>v0.1.2 (lasers W2): a laser bolt leaves A's muzzle at X, Z (Y its height above the ground there) along DX, DY, DZ; B the last body it strikes; P metres to where it ends,
+    /// Q metres to the ground; W the weapon (BattleSim.WeaponWhat); V its speed (m/s, 0: it lands at once). Its Round deeds follow it (BattleSim.Bolts.cs).</summary>
+    Bolt }
 internal struct Fx { public FxKind Kind; public int A, B; public float X, Y, Z, DX, DY, DZ, P, Q, At; public ushort W, V; }
 
 /// <summary>What one piece of work wants done once everybody has moved. Carried out in order, so threads make no difference.</summary>
@@ -126,7 +141,16 @@ internal sealed class Squad
     public bool Forced; public float AnchorX = float.NaN, AnchorZ = float.NaN;
     /// <summary>v0.1.1 (owed-rules): an Engineers team's number in this war ("Engineer team 3"), given once when it is raised and saved with the war; 0: not a team.</summary>
     public int Team;
-    public Squad(int size) { PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; PostYaw = new float[size]; Array.Fill(PostYaw, float.NaN); PendX = new float[size]; PendZ = new float[size]; PendYaw = new float[size]; PendAt = new int[size]; Array.Fill(PendAt, -1); QX = new float[size * BattleSim.QueueMost]; QZ = new float[size * BattleSim.QueueMost]; QYaw = new float[size * BattleSim.QueueMost]; }
+    // ---- v0.1.2 (C0). Each owned by the track named; saved; until it fills them they change nothing.
+    /// <summary>entrench W2 (B6 3): the frame of its last formation order, for Entrench. FrameShape: 0 none, else 1 + the <see cref="Formation"/>; FrameX, FrameZ: the middle;
+    /// AlongX, AlongZ: the line's way (unit); FrameFace: the way they face (radians); FrameLong: the line's length or the ring's radius (m); FrameFirst: the first place in a band; FrameMen: men laid.</summary>
+    public byte FrameShape; public float FrameX, FrameZ, AlongX, AlongZ, FrameFace, FrameLong; public int FrameFirst, FrameMen;
+    /// <summary>entrench W2: the stance the squad was set to (0 stand, 1 crouch, 2 prone); a one-click move keeps it, otherwise they stand up and run. Hold fire (<see cref="HoldFire"/>) already
+    /// lasts as a field; entrench W2 makes it outlast moves (the owner: Hold fire lasts, Hold is a one-off).</summary>
+    public byte Stance;
+    /// <summary>sergeant W5: the plan is settled (posts given); by man (slot), the sector he watches (0 front, 1 left, 2 right, 3 rear) and the target he was given (body Id, -1 none). Sized once.</summary>
+    public bool PlanSettled; public readonly byte[] PlanSector; public readonly int[] PlanTarget;
+    public Squad(int size) { PlanSector = new byte[size]; PlanTarget = new int[size]; Array.Fill(PlanTarget, -1); PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; PostYaw = new float[size]; Array.Fill(PostYaw, float.NaN); PendX = new float[size]; PendZ = new float[size]; PendYaw = new float[size]; PendAt = new int[size]; Array.Fill(PendAt, -1); QX = new float[size * BattleSim.QueueMost]; QZ = new float[size * BattleSim.QueueMost]; QYaw = new float[size * BattleSim.QueueMost]; }
 }
 
 /// <summary>A crowd of enemies in one 16 m square, as reported.</summary>
@@ -182,7 +206,7 @@ internal sealed class Battery
 }
 
 /// <summary>A block of shells on the ground: the middle, its width along Along and its depth across it, and how many guns share it.</summary>
-internal struct FirePlan { public Vector2 Mid, Along; public float Wide, Deep, Wait, Flight; public int Guns, Rows; public string Why; public readonly bool Can => Why.Length == 0; }
+internal struct FirePlan { public Vector2 Mid, Along; public float Wide, Deep, Wait, Flight; public int Guns, Rows; public string Why; public readonly bool Can => Why.Length == 0; /* v0.1.2 (artillery W2, B8): a click, not a drawn line: the mark is a circle */ public bool Click; }
 
 /// <summary>A cloud of smoke nobody sees through. Kind: 0 smoke, 1 gas.</summary>
 internal struct Cloud { public float X, Z, R, From, Until; public byte Kind; }

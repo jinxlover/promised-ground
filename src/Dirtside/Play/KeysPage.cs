@@ -13,7 +13,7 @@ public interface IKeysHost { PlaySettings Settings { get; } void Remember(PlaySe
 /// </summary>
 public static class KeysPage
 {
-    private static string? _listening, _taken, _wanted, _why; private static string _wanting = "";
+    private static string? _listening, _why; private static KeyClash? _clash; // v0.1.2 (ui-build W4): a key taken from another deed waits here, under its row, until that deed has a new one
     private static KeyMap? _menuMap;
 
     /// <summary>The two pictures: the arrow keys, and W A S D (each an inverted T).</summary>
@@ -28,7 +28,7 @@ public static class KeysPage
 
     /// <summary>Review (keys W1): keys that type nothing but a deed may still want: direct control's Shift and Space can be given back after a change, and Ctrl, Tab, Home and the
     /// like can be chosen. The commander's deeds refuse the modifiers and the arrows (<see cref="KeyMap.Reserved"/>).</summary>
-    private static readonly string[] Named = ["Space", "Shift", "Ctrl", "Alt", "Tab", "Backspace", "Home", "End", "Insert", "Delete", "PageUp", "PageDown", "Up", "Down", "Left", "Right"];
+    private static readonly string[] Named = ["Space", "Shift", "Ctrl", "Alt", "Tab", "Backspace", "Home", "End", "Insert", "Delete", "PageUp", "PageDown", "Up", "Down", "Left", "Right", "Enter", "KpDecimal"];
     /// <summary>A function key or one of <see cref="Named"/> pressed this frame, or null.</summary>
     public static string? PressedKey(IReadOnlyList<string> pressed) { if (FunctionKey(pressed) is { } f) return f; for (var i = 0; i < pressed.Count; i++) if (Array.IndexOf(Named, pressed[i]) >= 0) return pressed[i]; return null; }
 
@@ -91,40 +91,83 @@ public static class KeysPage
         ui.Text("Keys", null, 22); ui.Space(4);
         ui.Text("Camera control:"); ui.SameLine(); ui.Call("keys.arrows"); if (ui.Keycaps(Arrows, ArrowsTop, ArrowsBottom, !s.Wasd)) Use(host, false); ui.SameLine(); ui.Call("keys.wasd"); if (ui.Keycaps(Wasd, WasdTop, WasdBottom, s.Wasd)) Use(host, true);
         ui.Space(4); var pan = host.Settings.PanSpeed; if (ui.Slider("pan", "Panning speed (%)", ref pan, PlaySettings.PanLeast, PlaySettings.PanMost, "0")) host.Remember(host.Settings with { PanSpeed = Math.Clamp(pan, PlaySettings.PanLeast, PlaySettings.PanMost) });
+        CameraPrefs.Draw(ui, host); // v0.1.2 (rtsui): edge panning, look speed and invert, zoom speed, the small map's size
         ui.Space(6);
-        if (_listening is { } deed)
+        var key = PressedKey(pressed) ?? KeyMap.FromTyped(typed.Length > 0 ? typed[^1..] : ""); var escape = pressed.Contains("Escape");
+        if (_clash is { } clash) { if (escape) { _clash = null; _why = null; } else if (key is not null) clash.Offer(map, key); key = null; } // the other deed's new key, or Back
+        if (_listening is { } deed && key is not null)
         {
-            ui.Text($"Press a key for: {KeyMap.Says(deed)}", Ui.Glow, 15); var key = PressedKey(pressed) ?? KeyMap.FromTyped(typed.Length > 0 ? typed[^1..] : ""); if (pressed.Contains("Escape")) { _listening = null; _why = null; key = null; }
-            if (key is not null)
-            {
-                if (Refused(map, deed, key) is { } why) _why = why; // the game's own keys, and for hiding anything but a function key: say why, keep listening
-                else if (SwapRefused(map, deed, key) is { } no) _why = no; // a swap would hand a deed a key it can't take
-                else { _why = null; var by = map.TakenBy(key, KeyMap.IsDirect(deed)); if (by is not null && by != deed) { _taken = by; _wanted = key; } else Keep(host, map, deed, key, null, null); _listening = null; }
-            }
-            if (_why is not null) ui.Text(_why, Ui.Dim, 14);
-            if (ui.Button("Cancel", 120)) { _listening = null; _why = null; }
+            if (Refused(map, deed, key) is { } why) _why = why; // the game's own keys, and for hiding anything but a function key: say why, keep listening
+            else { _why = null; if (map.HeldBesides(key, deed) is { } by) _clash = new KeyClash(deed, key, by, map[deed], map.HeldBesides(key, deed, by)); /* review: a key two deeds share on purpose (E) asks a new key for both */ else Keep(host, map, deed, key, null, null); _listening = null; }
         }
-        if (_taken is { } other && _wanted is { } wanted && _listening is null)
-        {
-            ui.Text($"{KeyMap.Shown(wanted)} is taken by: {KeyMap.Says(other)}", Ui.Glow, 15);
-            if (ui.Button("Swap them", 120)) { Keep(host, map, _wanting, wanted, other, map[_wanting]); _taken = _wanted = null; } ui.SameLine(); if (ui.Button("Leave it", 120)) _taken = _wanted = null;
-        }
-        Group(ui, map, KeyMap.All); ui.Space(); ui.Text("Direct control", Ui.Dim, 14); Group(ui, map, KeyMap.Direct);
+        if (_listening is not null && escape) { _listening = null; _why = null; }
+        // v0.1.2 (ui-build W4, B5 item 5, board q21): headings in one style: the commander's keys, the camera's, direct control's.
+        Heading(ui, "Commander"); Group(ui, host, map, KeyMap.All); ui.Space(); Heading(ui, "Camera"); Group(ui, host, map, KeyMap.Camera); ui.Space(); Heading(ui, "Direct control"); Group(ui, host, map, KeyMap.Direct);
         ui.Space(); ui.Call("keys.reset"); if (ui.Button("Reset to default keys", 220)) Reset(host, map);
     }
 
-    private static void Group(IUi ui, KeyMap map, (string Deed, string Says, string Classic, string Wasd)[] deeds)
+    private static void Heading(IUi ui, string words) => ui.Text(words, Ui.Bone, 16);
+
+    /// <summary>One list's rows: the key (click it, then press another) and the deed. Under the row that listens: "Press a key"; under the row whose key is taken from another deed:
+    /// the box that names that deed and waits for its new key (v0.1.2, ui-build W4: nothing is ever left without a key). A key shared on purpose says so.</summary>
+    private static void Group(IUi ui, IKeysHost host, KeyMap map, (string Deed, string Says, string Classic, string Wasd)[] deeds)
     {
-        foreach (var (d, says, _, _) in deeds) { ui.Call("key." + d); if (ui.Button(KeyMap.Shown(map[d]), 90)) { _listening = d; _taken = null; _why = null; _wanting = d; } ui.SameLine(); ui.Text(says); }
+        foreach (var (d, says, _, _) in deeds)
+        {
+            ui.Call("key." + d); if (ui.Button(KeyMap.Shown(map[d]), 90) && _clash is null) { _listening = d; _why = null; } ui.SameLine(); ui.Text(says);
+            if (KeyMap.SharedWith(d) is { } partner && map[partner] == map[d]) ui.Text($"Also {KeyMap.Says(partner)}", Ui.Dim, 13); // E: Entrench with a squad chosen, Turn right with nothing chosen
+            if (_listening == d) { ui.Text("Press a key", Ui.Glow, 15); if (_why is not null) ui.Text(_why, Ui.Dim, 14); ui.Call("keys.cancel"); if (ui.Button("Back", 120)) { _listening = null; _why = null; } }
+            if (_clash is { } c && c.Deed == d) Clash(ui, host, map, c);
+        }
+    }
+
+    /// <summary>The clash box: "G is used by Artillery", then the other deed's new key (press one), Keep only once it has one, Back undoes both. A key two deeds share on purpose
+    /// (E) asks a new key for each of them, one after the other.</summary>
+    private static void Clash(IUi ui, IKeysHost host, KeyMap map, KeyClash c)
+    {
+        ui.Text(c.Second is { } two ? $"{KeyMap.Shown(c.Key)} is used by {KeyMap.Says(c.Other)} and {KeyMap.Says(two)}" : $"{KeyMap.Shown(c.Key)} is used by {KeyMap.Says(c.Other)}", Ui.Glow, 15);
+        ui.Text(c.OtherKey is { } k ? $"{KeyMap.Says(c.Other)}: {KeyMap.Shown(k)}" : $"New key for {KeyMap.Says(c.Other)}", c.OtherKey is null ? Ui.Glow : Ui.Bone, 14);
+        if (c.Second is { } second && c.OtherKey is not null) ui.Text(c.SecondKey is { } k2 ? $"{KeyMap.Says(second)}: {KeyMap.Shown(k2)}" : $"New key for {KeyMap.Says(second)}", c.SecondKey is null ? Ui.Glow : Ui.Bone, 14);
+        if (c.Why is not null) ui.Text(c.Why, Ui.Dim, 14);
+        if (c.CanKeep) { ui.Call("keys.keep"); if (ui.Button("Keep", 120)) { Keep(host, map, c.Deed, c.Key, c.Other, c.OtherKey, c.Second, c.SecondKey); _clash = null; } ui.SameLine(); }
+        ui.Call("keys.back"); if (ui.Button("Back", 120)) _clash = null;
     }
 
     /// <summary>A key given to a deed, and another to a second one (a swap), kept and put on the map at once.</summary>
-    private static void Keep(IKeysHost host, KeyMap map, string deed, string key, string? other, string? otherKey)
+    private static void Keep(IKeysHost host, KeyMap map, string deed, string key, string? other, string? otherKey, string? second = null, string? secondKey = null)
     {
-        var changed = new Dictionary<string, string>(host.Settings.Keys ?? []) { [deed] = key }; if (other is not null && otherKey is not null) changed[other] = otherKey;
+        var changed = new Dictionary<string, string>(host.Settings.Keys ?? []) { [deed] = key }; if (other is not null && otherKey is not null) changed[other] = otherKey; if (second is not null && secondKey is not null) changed[second] = secondKey;
         host.Remember(host.Settings with { Keys = changed }); map.Use(host.Settings.Wasd, changed);
     }
     private static void Use(IKeysHost host, bool wasd, bool asked = false) { host.Remember(host.Settings with { Wasd = wasd, KeysAsked = host.Settings.KeysAsked || asked }); host.Map?.Use(wasd, host.Settings.Keys ?? []); }
     /// <summary>"Reset to default keys": every key of the layout in use as it comes.</summary>
-    private static void Reset(IKeysHost host, KeyMap map) { var keep = new Dictionary<string, string>(); host.Remember(host.Settings with { Keys = keep }); map.Use(host.Settings.Wasd, keep); _listening = _taken = _wanted = _why = null; }
+    private static void Reset(IKeysHost host, KeyMap map) { var keep = new Dictionary<string, string>(); host.Remember(host.Settings with { Keys = keep }); map.Use(host.Settings.Wasd, keep); _listening = _why = null; _clash = null; }
+}
+
+/// <summary>v0.1.2 (ui-build W4; B5 item 5, board q21, the owner: "you MUST reassign that other action before carrying on"): a key taken from another deed. Deed wants Key, which Other
+/// has; Other needs a new key before this can be kept, so no deed is ever left without one. Was: Deed's key before (Other may take it: a swap). Second: a deed that shares Key with
+/// Other on purpose (E: Entrench and Turn right); it needs a new key too, after Other's.</summary>
+public sealed class KeyClash(string deed, string key, string other, string was, string? second = null)
+{
+    public string Deed { get; } = deed; public string Key { get; } = key; public string Other { get; } = other; public string Was { get; } = was; public string? Second { get; } = second;
+    /// <summary>Other's new key, once one is offered that it may take; null until then.</summary>
+    public string? OtherKey { get; private set; }
+    /// <summary>Second's new key (after Other's); null until then, or when there is no Second.</summary>
+    public string? SecondKey { get; private set; }
+    /// <summary>Why the last key offered was refused, or null.</summary>
+    public string? Why { get; private set; }
+    /// <summary>Keep may be pressed: Other (and Second, if any) has its new key.</summary>
+    public bool CanKeep => OtherKey is not null && (Second is null || SecondKey is not null);
+
+    /// <summary>A key pressed for Other, then for Second: refused if it is the key being taken, a key the game keeps, one that deed can't take, or one a third deed has (Deed's old
+    /// key is free unless a partner of Deed's shares it: Deed gives it up).</summary>
+    public void Offer(KeyMap map, string key)
+    {
+        if (CanKeep) return; var who = OtherKey is null ? Other : Second!;
+        if (key == Key) { Why = $"{KeyMap.Shown(key)} goes to {KeyMap.Says(Deed)}."; return; }
+        if (KeysPage.Refused(map, who, key) is { } no) { Why = no; return; }
+        if (map.HeldBesides(key, who, key == Was ? Deed : null) is { } third && !(who == Second && third == Other)) { Why = $"{KeyMap.Shown(key)} is used by {KeyMap.Says(third)}."; return; }
+        if (who == Second && key == OtherKey && !KeyMap.Shared(Other, Second)) { Why = $"{KeyMap.Shown(key)} goes to {KeyMap.Says(Other)}."; return; }
+        Why = null; if (who == Other) OtherKey = key; else SecondKey = key;
+    }
 }

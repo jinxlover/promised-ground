@@ -34,14 +34,15 @@ def face(B, jaw, feel=.50, hd=1.0):
     fl = B.by("flesh").surf; h0 = hairs(B, fl, "abd_b", None, [(.5 + x, v, s) for x, v, s in ((.30, .92, 1), (-.30, .93, .9), (.24, .96, 1.2), (-.24, .96, 1.1))], .11, .0042, name="ha", lean=.6)
     hairs(B, h, "head", "head", [(.5 + x, v, s) for x, v, s in ((.33, .75, 1), (-.33, .75, 1), (.36, .6, .8), (-.36, .6, .9))], .075, .0034, name="hh", share=h0, lean=.35); return h
 
-ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.6), "Carry": dict(clip="walk", speed=1.6), "Run": dict(clip="run", speed=3.8), "Strike": dict(clip="strike", others=["strike_b"]), "Flinch": dict(clip="flinch"), "Emerge": dict(clip="emerge"),
+ACTS = {"Climb": dict(clip="climb"), "Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.6), "Carry": dict(clip="walk", speed=1.6), "Run": dict(clip="run", speed=3.8), "Strike": dict(clip="strike", others=["strike_b"]), "Flinch": dict(clip="flinch"), "Emerge": dict(clip="emerge"),
         "Work": dict(clip="work"), "Lift": dict(clip="lift"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
 def done(B, height, sockets):
     finish.gore(B); porter = B.name == "bug_porter"; acts = {k: v for k, v in ACTS.items() if k != "Lift" or porter}; acts["Dead"] = dict(clip="die", hold=True) if porter else acts["Dead"]      # it cannot lie on its back: the basket
-    B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, acts, height, .55, sockets); return B
+    B.acts = acts; B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, B.acts, height, .55, sockets); return B     # a trade may change B.acts after (the Biter's Work is its wire cut)
 
 def clips(an, only):
     """The Hurrier's clips on shorter legs, and the trade's own work."""
+    if (not only or "climb" in only) and an.B.name == "bug_porter": import climb; climb.clip(an)   # v0.1.2 (rooms W4): the Porter up a wall (the Biter and Builder bug call it themselves)
     from anim import Pose, feelers, jaws, mouth, plates, key, TAU, A, ss
     own = {"work", "lift"}; names = {"idle", "walk", "run", "strike", "strike_b", "flinch", "emerge", "die", "die_b"}; porter = an.B.name == "bug_porter"; names -= {"die_b"} if porter else set(); hurrier.clips(an, (only or names) & names or {"none"}, run=3.8, low=.82); S = np.sin
     if not only or "work" in only:

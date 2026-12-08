@@ -65,8 +65,10 @@ OWN_VRAM_LIMIT = 0.8 * 1024 ** 3   # bytes, all model sets together (RGBA8 with 
 
 # Bodies that move in numbers (docs/BODIES.md): triangles of LOD0, LOD1, LOD2. <kind>.gore.glb: 8,000 a piece.
 _SMALL, _BUS, _GIANT = (6000, 1500, 250), (12000, 3000, 400), (40000, 8000, 1000)
-BODY_BUDGET = {"bug_hurrier": _SMALL, "bug_porter": _SMALL, "bug_biter": _SMALL, "bug_shoveller": _BUS, "bug_beadle": _BUS, "bug_censer": _BUS, "bug_bier": _GIANT}
+BODY_BUDGET = {"bug_hurrier": _SMALL, "bug_porter": _SMALL, "bug_biter": _SMALL, "bug_shoveller": _BUS, "bug_beadle": _BUS, "bug_censer": _BUS, "bug_bier": _GIANT,
+               "bug_mason": _SMALL, "bug_taper": _BUS, "bug_guard": _BUS}  # v0.1.2 bugart: the Builder bug, the Flame bug, the Hive guard
 BODY_LODS = ("LOD0", "LOD1", "LOD2")
+CROWD_MEN = {"soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer", "worker"}  # v0.1.2 humans: drawn by the crowd, three levels
 
 
 def body_of(name):
@@ -74,8 +76,12 @@ def body_of(name):
     files (soldier_rifle.fp, soldier_rifle.legs) wear his textures too, as the game finds them (CrowdKind.ViewOf)."""
     for end in (".gore", ".fp", ".legs"):
         if name.endswith(end):
-            return name[:-len(end)]
-    return name
+            name = name[:-len(end)]; break
+    return SAME_BODY.get(name, name)
+
+
+# v0.1.2 humans: kinds of soldier drawn in the rifleman's body (CrowdKind.SameBody), with their own first-person files
+SAME_BODY = {"soldier_marksman": "soldier_rifle", "soldier_shortgun": "soldier_rifle", "soldier_launcher": "soldier_rifle"}
 
 
 def check_body(name, js, binary, folder=None):
@@ -219,9 +225,12 @@ def power_of_two(n):
 
 def check_own_set(name, set_name, textures=TEXTURES):
     """Problems with one own set's maps, and the map size ((0, 0) if unknown)."""
-    if not OWN_SET.match(set_name):
+    owner = body_of(name)
+    if "@" in set_name:  # v0.1.2 humans: own.<set>@<model> wears another model's set (MeshPass.OwnSetFolder)
+        set_name, owner = set_name.split("@", 1)
+    if not OWN_SET.match(set_name) or not OWN_SET.match(owner):
         return [f"own set name {set_name!r} must be lower case letters, digits and _"], (0, 0)
-    folder = os.path.join(textures, "models", body_of(name), set_name)
+    folder = os.path.join(textures, "models", owner, set_name)
     problems, sizes = [], []
     for kind in OWN_MAPS:
         path = os.path.join(folder, kind + ".png")
@@ -333,7 +342,7 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
         for c in node.get("children", []):
             parent[c] = i
 
-    lod_ok = BODY_LODS if body_of(name) in BODY_BUDGET else ("LOD0", "LOD1")
+    lod_ok = BODY_LODS if body_of(name) in BODY_BUDGET or body_of(name) in CROWD_MEN or name.startswith("held_laser_") else ("LOD0", "LOD1")  # v0.1.2 humans: the crowd draws men and their lasers at three levels
 
     def lod_of(i):
         """The LOD node a node belongs to (itself or an ancestor), or None."""
@@ -429,7 +438,8 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
             if oset is None and library_name(mname) not in lib:
                 problems.append(f"{where} material {mname!r} is not in the library {lib} nor own.<set>")
             if oset is not None and uvs is not None and oset not in own_bad_uv:
-                if any(not (-1e-4 <= c <= 1 + 1e-4) for i in used if i < len(uvs) for c in uvs[i]):
+                # v0.1.2 humans: u below -0.5 marks raw flesh (a man's stump caps and torn pieces: tools/blender/humans/build_gore.py), drawn without the texture
+                if any(not (-1e-4 <= c <= 1 + 1e-4) for i in used if i < len(uvs) and uvs[i][0] >= -0.5 for c in uvs[i]):
                     own_bad_uv.add(oset)
                     problems.append(f"{where} material {mname}: UVs outside 0..1 (own sets need a unique unwrap)")
         tris[lod] = tris.get(lod, 0) + count
@@ -510,6 +520,8 @@ def _own_areas(js, binary):
             acc = areas.setdefault((oset, state), [0.0, 0.0])
             for t in range(0, len(idx) - 2, 3):
                 a, b, c = idx[t], idx[t + 1], idx[t + 2]
+                if uvs[a][0] < -0.5 or uvs[b][0] < -0.5 or uvs[c][0] < -0.5:
+                    continue  # raw flesh (build_gore.py): no texels
                 acc[0] += abs((uvs[b][0] - uvs[a][0]) * (uvs[c][1] - uvs[a][1])
                               - (uvs[c][0] - uvs[a][0]) * (uvs[b][1] - uvs[a][1])) / 2
                 e1 = [pos[b][k] - pos[a][k] for k in range(3)]
@@ -644,6 +656,20 @@ PLACE_CLASS = {**{k: "small" for k in ("howitzer_pit", "mortar_pit", "offshore_p
                # v0.1.1 (track bugart, plan A1 4.2): the bug works; bug_hole_filled is a piece (the hole shovelled shut), not a kind
                "hive": "ship", "psy_tower": "medium", "hive_pit": "medium", "bug_burrow": "medium", "hive_garden": "large", "bug_hole": "small", "bug_hole_filled": "small"}
 PLACE_PIECES = {"bug_hole_filled"}   # modelled pieces with no ruin of their own
+# v0.1.2 (warart): the coal-fired furnace, the crate, the spotlight; and the pieces drawn on their own (the crate's bays and the carried crate, the
+# spotlight's turning yoke, lamp and shutters, the wire's four states and its end picket, the tank trap standing and thrown aside), which have no ruin
+PLACE_CLASS.update({"advanced_furnace": "medium", "crate": "medium", "spotlight": "medium",
+                    **{k: "small" for k in ("spotlight_yoke", "spotlight_lamp", "spotlight_shutters",
+                                            "barbed_wire_picket", "tank_traps_standing", "tank_traps_thrown")},
+                    **{k: "medium" for k in ("crate_box", "crate_cartridges", "crate_shells", "crate_rockets", "barbed_wire_whole", "barbed_wire_sagging", "barbed_wire_cut", "barbed_wire_flat")}})
+PLACE_PIECES |= {"crate_box", "crate_cartridges", "crate_shells", "crate_rockets", "spotlight_yoke", "spotlight_lamp", "spotlight_shutters",
+                 "barbed_wire_whole", "barbed_wire_sagging", "barbed_wire_cut", "barbed_wire_flat", "barbed_wire_picket", "tank_traps_standing", "tank_traps_thrown"}
+# v0.1.2 (warrenart): the Warrens (two of each size; <kind>_2 is the second, its ruin <kind>_2_ruin), the Hive's heart in its four states,
+# the egg combs and young whole and broken, and our flag
+PLACE_CLASS.update({**{f"warren_{s}{v}": "large" for s in ("low", "mid", "tall") for v in ("", "_2")},
+                    **{k: "small" for k in ("warren_eggs", "warren_eggs_broken", "warren_young", "warren_young_broken", "our_flag")},
+                    **{k: "medium" for k in ("hive_heart", "hive_heart_hurt", "hive_heart_torn", "hive_heart_dead")}})
+PLACE_PIECES |= {"warren_eggs", "warren_eggs_broken", "warren_young", "warren_young_broken", "our_flag", "hive_heart", "hive_heart_hurt", "hive_heart_torn", "hive_heart_dead"}
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 
@@ -682,6 +708,7 @@ def check_places(folder=None, only=None):
     if not os.path.isdir(folder):
         return problems
     sizes = {b["name"]: (b["halfWide"], b["halfDeep"], b["height"]) for b in json.load(open(WAR_JSON, encoding="utf-8"))["buildings"]}
+    sizes.update({k + "_2": v for k, v in list(sizes.items()) if k.startswith("warren_")})   # warrenart: the second Warren of each size
     names = sorted(f[:-6] for f in os.listdir(folder) if f.endswith(".place") and place_budget(f[:-6]))
     if only is not None:
         names = [n for n in names if n in only] + [f"{n}: missing" for n in only if n not in names and place_budget(n)]
@@ -758,6 +785,7 @@ def selftest_places():
 # v0.1.1 (track bugart, plan A1 4.2): the bug works. Grown, packed and resin-set: their own layers, their growth order in each
 # vertex's Spare byte (growth << 3 | optional group), one mark that is not wild ground, only thin tips past the height.
 BUG_KINDS = ("hive", "hive_pit", "hive_garden", "bug_burrow", "psy_tower", "bug_hole")
+BUG_MORE = ("warren_",)              # v0.1.2 (warrenart): the Warrens, their ruins, the eggs and young are bug works too (not required kinds)
 BUG_LAYERS = {"turf", "paste", "shell", "copperrib", "resin", "sap", "blackglass"}
 SHARED_LAYERS = {"earth", "lumps"}   # dug earth and broken ore belong to both sides
 WILD_LAYERS = {"turf", "earth"}      # what reads as more land from far off
@@ -805,9 +833,10 @@ def check_bug_places(folder=None, layers_json=None):
         return problems
     names = [l["name"] for l in json.load(open(layers_json or LAYERS_JSON))["layers"]]
     sizes = {b["name"]: (b["halfWide"], b["halfDeep"], b["height"]) for b in json.load(open(WAR_JSON, encoding="utf-8"))["buildings"]}
+    sizes.update({k + "_2": v for k, v in list(sizes.items()) if k.startswith("warren_")})   # warrenart: the second Warren of each size
     hive = json.load(open(HIVE_JSON, encoding="utf-8"))["hive"]
     for f in sorted(x for x in os.listdir(folder) if x.endswith(".place")):
-        name = f[:-6]; base = name[:-5] if name.endswith("_ruin") else name; bugs = base.startswith(BUG_KINDS)
+        name = f[:-6]; base = name[:-5] if name.endswith("_ruin") else name; bugs = base.startswith(BUG_KINDS + BUG_MORE)
         try:
             used = all_layers(os.path.join(folder, f))
         except Exception as e:

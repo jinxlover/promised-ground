@@ -42,10 +42,10 @@ public class V011KeysTests
         Frame(ui, host); Assert.Contains("Camera control:", ui.Drawn); Assert.Contains("Panning speed (%)", ui.Drawn); Assert.Contains("Reset to default keys", ui.Drawn); Assert.Contains("A", ui.Drawn); // attack-move on A
         Frame(ui, host, KeysPage.Wasd); Assert.True(host.Settings.Wasd); if (map is not null) Assert.True(map.Wasd);
         Frame(ui, host); Assert.Contains("R", ui.Drawn); // attack-move on R with W A S D
-        Frame(ui, host, "M"); Frame(ui, host, typed: "n"); Assert.Equal("N", host.Settings.Keys!["move"]); if (map is not null) Assert.Equal("N", map["move"]);
-        Frame(ui, host); Assert.Contains("N", ui.Drawn);
+        Frame(ui, host, "M"); Frame(ui, host, typed: "7"); Assert.Equal("7", host.Settings.Keys!["move"]); if (map is not null) Assert.Equal("7", map["move"]); // v0.1.2: every letter has a deed now (N is Kit)
+        Frame(ui, host); Assert.Contains("7", ui.Drawn);
         Frame(ui, host, "Reset to default keys"); Assert.Empty(host.Settings.Keys!); Assert.True(host.Settings.Wasd); if (map is not null) { Assert.Equal("M", map["move"]); Assert.Equal("R", map["attack"]); }
-        Frame(ui, host); Assert.DoesNotContain("N", ui.Drawn); Frame(ui, host, KeysPage.Arrows); Assert.False(host.Settings.Wasd); Frame(ui, host); Assert.Contains("A", ui.Drawn);
+        Frame(ui, host); Assert.DoesNotContain("7", ui.Drawn); Frame(ui, host, KeysPage.Arrows); Assert.False(host.Settings.Wasd); Frame(ui, host); Assert.Contains("A", ui.Drawn);
     }
 
     /// <summary>Every label on the page is a plain name of at most 4 words ("/" is not a word).</summary>
@@ -86,6 +86,6 @@ public class V011KeysTests
         Assert.Null(KeysPage.Refused(map, "direct.forward", "W")); Assert.NotNull(KeysPage.Refused(map, "direct.grenade", map["direct"])); Assert.DoesNotContain("1", KeyMap.DirectKeys);
         // Review: keys that type nothing can be given back (Sprint on Shift, Vault on Space), the commander's deeds refuse the modifiers and the arrows.
         Assert.Equal("Shift", KeysPage.PressedKey(["Shift"])); Assert.Null(KeysPage.Refused(map, "direct.sprint", "Shift")); Assert.NotNull(KeysPage.Refused(map, "move", "Shift")); Assert.NotNull(KeysPage.Refused(map, "move", "Up"));
-        host.Remember(host.Settings with { Wasd = true, Keys = new() { ["direct.sprint"] = "F5" } }); map.Use(true, host.Settings.Keys); Frame(ui, host, "F5"); KeysPage.Draw(ui, host, ["Shift"], ""); Assert.Equal("Shift", map["direct.sprint"]);
+        host.Remember(host.Settings with { Wasd = true, Keys = new() { ["direct.sprint"] = "F1" } }); map.Use(true, host.Settings.Keys); Frame(ui, host, "F1"); // v0.1.2 (ui-build W4): F5 is a camera spot's, drawn first now KeysPage.Draw(ui, host, ["Shift"], ""); Assert.Equal("Shift", map["direct.sprint"]);
     }
 }

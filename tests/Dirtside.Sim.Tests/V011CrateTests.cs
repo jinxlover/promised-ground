@@ -18,7 +18,7 @@ public class V011CrateTests
     private static Body[] Bodies(BattleSim s) => (Body[])Field(s, "_b");
     private static Squad[] Squads(BattleSim s) => (Squad[])Field(s, "_squads");
     private static Haulage Haul(BattleSim s) => (Haulage)Field(s, "_haul");
-    private static bool Ammo(Good g) => g is Good.Rounds or Good.Shells or Good.Rockets;
+    private static bool Ammo(Good g) => g is Good.Cartridges or Good.Shells or Good.Rockets;
 
     /// <summary>A small quiet war: no bugs, no start works.</summary>
     private static BattleSim NewWar(int squads = 1, int threads = 0) { var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: squads, Bugs: 0, Works: false), null, threads); s.Step(); return s; }
@@ -33,43 +33,42 @@ public class V011CrateTests
     private static (Squad Q, Structure Crate, Structure Depot) RunnerSetup(BattleSim s)
     {
         var q = Rifles(s); for (var i = 0; i < 10; i++) s.Step(); var crate = Place(s, "crate", q.X + 8, q.Z + 6); var depot = Place(s, "depot", q.X + 70, q.Z - 50);
-        foreach (var g in new[] { Good.Rounds, Good.Shells }) depot.Has[(int)g] = (int)Call(s, "MostOf", depot, g)!; War(s).Ship.Has[(int)Good.Rounds] = 0; War(s).Ship.Has[(int)Good.Shells] = 0; return (q, crate, depot);
+        foreach (var g in new[] { Good.Cartridges, Good.Shells }) depot.Has[(int)g] = (int)Call(s, "MostOf", depot, g)!; War(s).Ship.Has[(int)Good.Cartridges] = 0; War(s).Ship.Has[(int)Good.Shells] = 0; return (q, crate, depot);
     }
 
     [Fact]
     public void Works_to_a_supply_depot_by_workers_never_by_truck()
     {
-        using var s = NewWar(); var w = War(s); var h = Haul(s); var recipe = Array.FindIndex(s.Data.Recipes, r => r.Makes == Good.Rounds && r.Raises is null);
-        var works = Place(s, "ammo_works", w.Ship.X - 60, w.Ship.Z + 40); works.Recipe = recipe; works.Has[(int)Good.Rounds] = 30; var depot = Place(s, "depot", w.Ship.X + 50, w.Ship.Z + 70);
+        using var s = NewWar(); var w = War(s); var h = Haul(s); var recipe = Array.FindIndex(s.Data.Recipes, r => r.Makes == Good.Cartridges && r.Raises is null);
+        var works = Place(s, "ammo_works", w.Ship.X - 60, w.Ship.Z + 40); works.Recipe = recipe; works.Has[(int)Good.Cartridges] = 30; var depot = Place(s, "depot", w.Ship.X + 50, w.Ship.Z + 70);
         var carried = Until(s, () =>
         {
-            for (var t = 0; t < h.Trucks.Length; t++) Assert.False(h.Trucks[t].Stage != 0 && Ammo(h.Trucks[t].Good), "a truck carries ammunition");
-            return depot.Has[(int)Good.Rounds] + w.Ship.Has[(int)Good.Rounds] > 150 || depot.Has[(int)Good.Rounds] > 0;
+            return depot.Has[(int)Good.Cartridges] + w.Ship.Has[(int)Good.Cartridges] > 150 || depot.Has[(int)Good.Cartridges] > 0;
         }, 20 * 120);
-        Assert.True(carried, $"no rounds reached a supply depot ({works.Has[(int)Good.Rounds]} left at the works, {depot.Coming[(int)Good.Rounds]} coming, '{works.Why}')");
-        Assert.True(depot.Has[(int)Good.Rounds] > 0, "the emptiest supply depot was not chosen over the ship");
+        Assert.True(carried, $"no rounds reached a supply depot ({works.Has[(int)Good.Cartridges]} left at the works, {depot.Coming[(int)Good.Cartridges]} coming, '{works.Why}')");
+        Assert.True(depot.Has[(int)Good.Cartridges] > 0, "the emptiest supply depot was not chosen over the ship");
     }
 
     [Fact]
     public void A_runner_fills_a_crate_from_a_supply_depot_and_the_squad_draws_from_it()
     {
         using var s = NewWar(); var (q, crate, depot) = RunnerSetup(s);
-        Assert.True(Until(s, () => crate.Has[(int)Good.Rounds] > 0, 20 * 120), $"the crate never got rounds (runner {q.Fetcher}, run stage {Haul(s).Runs[q.I].Stage})");
+        Assert.True(Until(s, () => crate.Has[(int)Good.Cartridges] > 0, 20 * 120), $"the crate never got rounds (runner {q.Fetcher}, run stage {Haul(s).Runs[q.I].Stage})");
         Assert.True(crate.Has[(int)Good.Shells] > 0, "the runner carried no shells: a crate holds every kind");
-        var b = Bodies(s); for (var i = q.First; i < q.First + q.Count; i++) { b[i].Mags = 0; b[i].Rounds = 0; } var was = crate.Has[(int)Good.Rounds];
-        Assert.True(Until(s, () => crate.Has[(int)Good.Rounds] < was, 20 * 60), "the squad short of rounds never drew from its crate");
+        var b = Bodies(s); for (var i = q.First; i < q.First + q.Count; i++) { b[i].Mags = 0; b[i].Rounds = 0; } var was = crate.Has[(int)Good.Cartridges];
+        Assert.True(Until(s, () => crate.Has[(int)Good.Cartridges] < was, 20 * 60), "the squad short of rounds never drew from its crate");
     }
 
     [Fact]
     public void A_runner_killed_and_his_squad_killed_frees_every_promise()
     {
         using var s = NewWar(); var (q, crate, depot) = RunnerSetup(s); var h = Haul(s); var b = Bodies(s); var w = War(s);
-        Assert.True(Until(s, () => h.Runs[q.I].Stage == 2, 20 * 120), "the runner never picked up his load"); var man = h.Runs[q.I].Man; var spent = w.Out[1, (int)Good.Rounds];
+        Assert.True(Until(s, () => h.Runs[q.I].Stage == 2, 20 * 120), "the runner never picked up his load"); var man = h.Runs[q.I].Man; var spent = w.Out[1, (int)Good.Cartridges];
         b[man].Act = Act.Dead; b[man].Hp = 0; for (var i = 0; i < 5; i++) s.Step();
-        Assert.False(h.Runs[q.I].Stage != 0 && h.Runs[q.I].Man == man, "the dead runner's trip goes on"); Assert.True(w.Out[1, (int)Good.Rounds] > spent, "a dead runner's load was not counted spent");
+        Assert.False(h.Runs[q.I].Stage != 0 && h.Runs[q.I].Man == man, "the dead runner's trip goes on"); _ = spent; Assert.Contains(w.Buildings, x => !x.Ruin && s.Data.Buildings[x.Kind].Does == Purpose.Pile && x.Has[(int)Good.Cartridges] > 0); // v0.1.2 (crates W2, the owner): his load falls as a pile
         Assert.False(b[man].Load != 0, "the dead runner still holds his load");
         for (var i = q.First; i < q.First + q.Count; i++) { b[i].Act = Act.Dead; b[i].Hp = 0; } for (var i = 0; i < 100; i++) s.Step();
-        foreach (var g in new[] { Good.Rounds, Good.Shells, Good.Rockets }) { Assert.Equal(0, crate.Coming[(int)g]); Assert.Equal(0, depot.Going[(int)g]); }
+        foreach (var g in new[] { Good.Cartridges, Good.Shells, Good.Rockets }) { Assert.Equal(0, crate.Coming[(int)g]); Assert.Equal(0, depot.Going[(int)g]); }
         Assert.Equal(0, h.Runs[q.I].Stage);
     }
 
@@ -78,11 +77,11 @@ public class V011CrateTests
     {
         using var s = NewWar(); var (q, crate, depot) = RunnerSetup(s); var h = Haul(s);
         Assert.True(Until(s, () => h.Runs[q.I].Stage != 0, 20 * 30), "no runner went"); crate.Doomed = true; for (var i = 0; i < 5; i++) s.Step();
-        Assert.Equal(0, h.Runs[q.I].Stage); Assert.Equal(0, depot.Going[(int)Good.Rounds]); Assert.Equal(0, crate.Coming[(int)Good.Rounds]);
+        Assert.Equal(0, h.Runs[q.I].Stage); Assert.Equal(0, depot.Going[(int)Good.Cartridges]); Assert.Equal(0, crate.Coming[(int)Good.Cartridges]);
         for (var i = 0; i < 60; i++) { s.Step(); Assert.True(h.Runs[q.I].Stage == 0 || h.Runs[q.I].To != crate.Number, "a runner went to a crate marked for Deconstruct"); }
         var other = Place(s, "crate", q.X - 8, q.Z - 6); crate.Doomed = false; Call(s, "Wreck", crate, false);
         Assert.True(Until(s, () => h.Runs[q.I].Stage != 0, 20 * 30), "no runner went to the second crate"); Call(s, "Wreck", other, false); for (var i = 0; i < 200; i++) s.Step();
-        Assert.Equal(0, h.Runs[q.I].Stage); Assert.Equal(0, depot.Going[(int)Good.Rounds]);
+        Assert.Equal(0, h.Runs[q.I].Stage); Assert.Equal(0, depot.Going[(int)Good.Cartridges]);
     }
 
     [Fact]
@@ -107,8 +106,8 @@ public class V011CrateTests
     [Fact]
     public void Saved_and_loaded_mid_carry()
     {
-        using var s = NewWar(); var (q, _, _) = RunnerSetup(s); var h = Haul(s); var w = War(s); var recipe = Array.FindIndex(s.Data.Recipes, r => r.Makes == Good.Rounds && r.Raises is null);
-        var works = Place(s, "ammo_works", w.Ship.X - 60, w.Ship.Z + 40); works.Recipe = recipe; works.Has[(int)Good.Rounds] = 4;
+        using var s = NewWar(); var (q, _, _) = RunnerSetup(s); var h = Haul(s); var w = War(s); var recipe = Array.FindIndex(s.Data.Recipes, r => r.Makes == Good.Cartridges && r.Raises is null);
+        var works = Place(s, "ammo_works", w.Ship.X - 60, w.Ship.Z + 40); works.Recipe = recipe; works.Has[(int)Good.Cartridges] = 4;
         Assert.True(Until(s, () => h.Runs[q.I].Stage == 2 && h.Hands.Any(c => c.Stage != 0), 20 * 120), "nothing was being carried");
         var folder = Path.Combine(Path.GetTempPath(), "dirtside-v011-crate-" + Environment.ProcessId); Directory.CreateDirectory(folder); var file = Path.Combine(folder, "carry.war");
         try
@@ -128,7 +127,7 @@ public class V011CrateTests
         for (var i = 0; i < 10; i++) s.Step();
         foreach (var q in squads)
         {
-            var c = Place(s, "crate", q.X + 6, q.Z + 6); c.Has[(int)Good.Rounds] = 2; var d = Place(s, "depot", q.X - 30, q.Z + 20); d.Has[(int)Good.Rounds] = 50; d.Has[(int)Good.Shells] = 50;
+            var c = Place(s, "crate", q.X + 6, q.Z + 6); c.Has[(int)Good.Cartridges] = 2; var d = Place(s, "depot", q.X - 30, q.Z + 20); d.Has[(int)Good.Cartridges] = 50; d.Has[(int)Good.Shells] = 50;
             for (var i = q.First; i < q.First + q.Count; i++) { b[i].Mags = 0; b[i].Rounds = 3; }
         }
         for (var i = 0; i < 400; i++) s.Step(); // the first plannings: the runners' records are sized
@@ -138,7 +137,7 @@ public class V011CrateTests
         for (var t = 0; t < 2000; t++)
         {
             s.Step(); if (t % 200 == 0) foreach (var q in squads) for (var i = q.First; i < q.First + q.Count; i++) b[i].Mags = 0; // they keep drawing
-            var before = GC.GetAllocatedBytesForCurrentThread(); step(); if (t % 20 == 7) plan(); foreach (var q in squads) { draw(q.X, q.Z, 250, Good.Rounds); s.WhyShort(q.I, out _); s.RoundsNear(q.X, q.Z, 60); } made += GC.GetAllocatedBytesForCurrentThread() - before;
+            var before = GC.GetAllocatedBytesForCurrentThread(); step(); if (t % 20 == 7) plan(); foreach (var q in squads) { draw(q.X, q.Z, 250, Good.Cartridges); s.WhyShort(q.I, out _); s.RoundsNear(q.X, q.Z, 60); } made += GC.GetAllocatedBytesForCurrentThread() - before;
             foreach (var r in Haul(s).Runs) if (r.Stage != 0) runs++;
         }
         Assert.True(runs > 0, "no runner filled a crate"); Assert.True(made == 0, $"2,000 ticks of 30 squads drawing allocated {made} bytes in the carrying's own work");

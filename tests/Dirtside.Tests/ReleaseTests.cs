@@ -58,7 +58,8 @@ public sealed class ReleaseTests : IDisposable
     public void Every_file_the_download_must_have_is_in_the_project()
     {
         var root = Path.GetDirectoryName(AssetFolder.Find())!; var gone = new List<string>(); var n = 0;
-        foreach (var raw in File.ReadLines(Path.Combine(root, "tools", "release_needs.txt")))
+        var lists = new List<string> { Path.Combine(root, "tools", "release_needs.txt") }; var more = Path.Combine(root, "tools", "release_needs.d"); if (Directory.Exists(more)) lists.AddRange(Directory.GetFiles(more, "*.txt").Order()); // v0.1.2 (C0): a file a track too
+        foreach (var raw in lists.SelectMany(File.ReadLines))
         {
             var l = raw.Trim(); if (l == "" || l.StartsWith('#') || l.StartsWith("shaders/") || l.StartsWith("assets/volumes/")) continue; n++; // made by the packing
             var dir = Path.Combine(root, Path.GetDirectoryName(l)!); var name = Path.GetFileName(l);

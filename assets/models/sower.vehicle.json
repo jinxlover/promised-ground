@@ -228,6 +228,63 @@
    ]
   }
  ],
+ "wheel_pieces": {
+  "whole": "truck_wheel",
+  "flat": "truck_wheel_flat",
+  "at": {
+   "Wheel_L1": [
+    2.35,
+    0.55,
+    -1.0
+   ],
+   "Wheel_R1": [
+    2.35,
+    0.55,
+    1.0
+   ],
+   "Wheel_L2": [
+    -1.25,
+    0.55,
+    -1.0
+   ],
+   "Wheel_R2": [
+    -1.25,
+    0.55,
+    1.0
+   ],
+   "Wheel_L3": [
+    -2.65,
+    0.55,
+    -1.0
+   ],
+   "Wheel_R3": [
+    -2.65,
+    0.55,
+    1.0
+   ]
+  },
+  "radius": 0.55,
+  "flat_radius": 0.46,
+  "flat_in": {
+   "damaged": [
+    "Wheel_R1"
+   ]
+  },
+  "steered": [
+   "Wheel_L1",
+   "Wheel_R1"
+  ],
+  "_": "Each wheel is drawn as its own model at 'at' (hull frame, the hub at rest), the left model turned half round on the right. It turns by the distance its side runs / radius and the steered ones turn by BodyView.Steer. A damaged model rides the flat model at the wheels in flat_in, at flat_radius, not turning its flat spot round."
+ },
+ "springs": {
+  "travel": 0.2,
+  "springHz": 1.7,
+  "damping": 0.45,
+  "pitchPerAccel": 0.02,
+  "rollPerSide": 0.022,
+  "jolt": 0.09,
+  "_": "Picture only: how far a wheel may rise or drop (m), the spring's frequency (Hz) and damping (share of critical); the body's nose-up per m/s2 of braking (radians), its lean per m/s2 sideways (radians), and the jolt (m/s) when a wheel drops off a lip."
+ },
  "pieces": {
   "Hull": "sower_hull",
   "Turret": "sower_mount",
@@ -420,5 +477,17 @@
   "everything else painted": "plates",
   "rockets": "unpainted",
   "wreck": "no paint at all"
- }
+ },
+ "headlamps": [
+  [
+   3.58,
+   1.56,
+   -0.66
+  ],
+  [
+   3.58,
+   1.56,
+   0.66
+  ]
+ ]
 }

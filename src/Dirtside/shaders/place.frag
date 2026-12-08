@@ -16,6 +16,7 @@ layout(location = 6) flat in vec4 state;
 layout(location = 7) flat in vec4 tint;
 layout(location = 8) flat in vec4 light;
 layout(location = 9) flat in uvec2 grown; // x 0 ours, 1 grown, 2 a vent's glow; y the face's code (place_common.glsl grownOf)
+layout(location = 10) flat in vec4 cut;   // v0.1.2 (cutaway W3): place_common.glsl placeCutAway
 layout(location = 0) out vec4 outColour;
 
 const vec3 LAMP = vec3(1.0, 0.52, 0.17);  // about 2000 K
@@ -30,6 +31,7 @@ void main()
         float breath = 0.6 + 0.4 * sin(6.2831853 * (pc.misc.x * light.y + light.z)); float lump = 0.75 + 0.25 * placeNoise(local * 2.5 + vec3(0.0, pc.misc.x * 0.15, light.z * 9.0));
         outColour = vec4(tint.rgb * light.x * breath * lump * 1.6, 1.0); return;
     }
+    if (placeCutAway(local, cut)) discard; // v0.1.2 (cutaway W3)
     bool isGrown = grown.x == 1u; float under = placeOrGrown(local, state, tint.w, light.z, grown);
     if (under < 0.0) discard;
     int layer = int(uvLayer.z + 0.5); vec4 c = texture(colourMap, vec3(uvLayer.xy, layer)), d = texture(detailMap, vec3(uvLayer.xy, layer));
@@ -80,9 +82,12 @@ void main()
         if (state.x < 0.999) { float fresh = smoothstep(1.2, 0.1, under); albedo = mix(albedo, albedo * 1.25 + 0.02, fresh); }
     }
     if (inside) { albedo *= 0.5; occlusion *= 0.45; metal = 0.0; rough = 0.95; }
+    // v0.1.2 (cutaway W3): cut away, the walls' insides (their back faces, seen down into the wall's thickness) are dark: the cut reads as solid wall tops.
+    if (inside && cut.z > 0.5) { albedo = vec3(0.020, 0.018, 0.016); occlusion = 0.25; through = 0.0; glass = false; fire = false; }
 
     Surface s; s.albedo = albedo; s.normal = n; s.geometricNormal = g; s.roughness = clamp(rough, 0.05, 1.0); s.metallic = clamp(metal, 0.0, 1.0); s.occlusion = occlusion; s.translucency = through;
-    float flicker = 0.86 + 0.14 * placeNoise(vec3(pc.misc.x * 5.0, light.z * 40.0, 0.0)), lampOn = light.x * state.x * step(0.25, state.y), fireOn = light.y * step(0.25, state.y);
+    // v0.1.2 (night W1): our lamps and windows burn brighter as the night falls (frame.starsColour.w: 1 by day, look.day.ourLamps at full night). Fire is fire, day or night.
+    float flicker = 0.86 + 0.14 * placeNoise(vec3(pc.misc.x * 5.0, light.z * 40.0, 0.0)), lampOn = light.x * state.x * step(0.25, state.y) * (isGrown ? 1.0 : frame.starsColour.w), fireOn = light.y * step(0.25, state.y);
     if (glass) { s.albedo = c.rgb * 0.16; s.roughness = 0.12; s.metallic = 0.0; }
     if (fire) { s.albedo = vec3(0.03) * c.a; s.metallic = 0.0; s.roughness = 0.9; }
     vec3 result = shade(s, worldPosition);

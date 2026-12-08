@@ -45,7 +45,7 @@ public class CheatTests
     {
         using var s = Make(); s.Do(new Cheat(CheatKind.OursLive, 1)); s.Do(new Cheat(CheatKind.OneHit, 1)); Play(s, 900); Assert.Equal(0, s.Tally.MenLost); Assert.Equal(0, s.Tally.WentDown); Assert.True(s.Tally.BugsLost > 100); Assert.True(s.Tally.RoundsHit <= s.Tally.ByRounds + 60, $"{s.Tally.RoundsHit} hits, {s.Tally.ByRounds} killed");
         s.Do(new Cheat(CheatKind.TheirsLive, 1)); var lost = s.Tally.BugsLost; Play(s, 200); Assert.Equal(lost, s.Tally.BugsLost); s.Do(new Cheat(CheatKind.FreezeBugs, 1)); s.Do(new Cheat(CheatKind.FreezeOurs, 1)); Play(s, 1); var at = s.Bodies.ToArray(); var shots = s.Tally.Shots; Play(s, 40); Assert.Equal(shots, s.Tally.Shots); foreach (ref readonly var b in s.Bodies) { var id = b.Id; var w = at.First(v => v.Id == id); Assert.Equal((w.X, w.Z), (b.X, b.Z)); }
-        s.Do(new Cheat(CheatKind.Win)); Assert.Equal(BattleEnd.Won, s.End);
+        s.Do(new Cheat(CheatKind.Win)); Assert.Equal(BattleEnd.SaidWon, s.End);
     }
 
     [Fact]

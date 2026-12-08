@@ -35,15 +35,14 @@ public sealed partial class BattleSim
     private void RaisePlough(Structure from)
     {
         var w = _w!; var p = _d.Plough; var m = MakeOf(Made.Plough);
-        var crew = CrewOf(Made.Plough); // Build 5 (the owner): its crew are the idle workers taken when it was paid (crews.plough, Crews.cs); not made, they go back
-        if (PloughWhyNot() is { Length: > 0 } why) { if (m is not null) PayBack(from.Side, m.Cost); GiveBackWorkers(crew); from.Why = why; return; }
+        var crew = MenOf(Made.Plough); // v0.1.2 (economy W1): crews.plough men; their room under the population cap was held while it was made (Crews.cs)
+        if ((PloughWhyNot() is { Length: > 0 } why ? why : TakePeople(m?.Pop ?? crew, out var few) ? "" : few) is { Length: > 0 } no) { if (m is not null) PayBack(from.Side, m.Cost); from.Why = no; return; }
         float x = from.X - 30, z = from.Z + 24; var t = NextTruck(); var k = t < 0 ? -1 : RaiseSquad(Trade.Plough, Math.Clamp(crew, 1, _d.Squads.Size), x, z);
-        if (k < 0 || t < 0 || !RaiseHand(Trade.Trucks, x, z, "plough")) { if (m is not null) PayBack(from.Side, m.Cost); GiveBackWorkers(crew); return; } // PloughWhyNot saw room for both: not expected
+        if (k < 0 || t < 0 || !RaiseHand(Trade.Trucks, x, z, "plough")) { if (m is not null) PayBack(from.Side, m.Cost); return; } // PloughWhyNot saw room for both: not expected
         var truck = FirstTruck + t; ref var b = ref _b[truck]; b.Hp = b.Full = p.Health; b.Yaw = b.AimYaw = from.Yaw; b.AimPitch = float.NaN; var q = _squads[k]; q.Truck = truck; q.Hand = 0; q.Site = -1; // NaN: the arm stowed (0 would be a scoop's start)
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, Plough = true, CrateAt = 0, AimYaw = from.Yaw, AimPitch = float.NaN };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };
         for (var i = q.First; i < q.First + q.Count; i++) { ref var c = ref _b[i]; c.Grenades = 0; c.Yaw = c.AimYaw = from.Yaw; } // they get on in the next half second (Plough)
-        Tell(NewsKind.Good, "Construction Vehicle ready", x, z);
     }
 
     private BattleData.MakeData? MakeOf(Made made) { foreach (var m in _d.Makes) if (m.Made == made) return m; return null; }
@@ -93,7 +92,7 @@ public sealed partial class BattleSim
         }
         var at = DigHead(s, b.X, b.Z); float hx = at.X - b.X, hz = at.Y - b.Z; var far = hx * hx + hz * hz;
         if (far > p.WorkReach * p.WorkReach) { _task[truck] = new Task { Duty = Duty.Go, X = at.X, Z = at.Y, Node = -1, Other = -1, Way = far < 60 * 60 ? 0 : 1 + w.Ways.Ask(at.X, at.Y, _tick, b.X, b.Z) }; return; }
-        Stand(truck, ref b);
+        Stand(truck, ref b); FaceTo(truck, at.X, at.Y, 0.8f); // v0.1.2 (drive W3, B12 2.4): parked, it turns to face its work
     }
 
     private void Stand(int truck, ref Body b) => _task[truck] = new Task { Duty = Duty.Hold, X = b.X, Z = b.Z, Node = -1, Other = -1 };
@@ -125,7 +124,7 @@ public sealed partial class BattleSim
         Structure? best = null; var bd = float.MaxValue; var keep = _d.Plough.KeepAway;
         foreach (var s in _w!.Buildings)
         {
-            if (!Wants(s) || s.Long > 0 && s.Built < 1 && !HasFreeStretch(s) || q.Aide == 0 && !InReach(q, s)) continue; /* Build 5: a line with every stretch taken is full; only within builders.reach (items 3, 34; check-AD f) */ var at = DigHead(s, x, z); var d = Vector2.Distance(at, new(x, z)); if (s.Built >= 1) d += 300; if (s.First) d -= 1e6f; if (_ploughed is not null && _ploughed[s.Slot]) d += 300;
+            if (!Wants(s) || s.Long > 0 && s.Built < 1 && !HasFreeStretch(s) || q.Aide == 0 && !InReach(q, s)) continue; /* Build 5: a line with every stretch taken is full; only within builders.reach (items 3, 34; check-AD f) */ var at = DigHead(s, x, z); var d = Vector2.Distance(at, new(x, z)); if (s.Built >= 1) d += 300; if (_ploughed is not null && _ploughed[s.Slot]) d += 300;
             if (d >= bd || BugsWithin(at, keep)) continue; bd = d; best = s;
         }
         return best;
@@ -176,7 +175,7 @@ public sealed partial class BattleSim
             ref var r = ref w.Rides[t]; if (!r.Plough || r.Lift == Lift.None) continue; var i = first + t; ref var b = ref _b[i]; if (!b.Able) continue; var q = _squads[r.Squad];
             if (!float.IsFinite(r.AimYaw)) r.AimYaw = b.Yaw; if (!float.IsFinite(r.ArmPhase)) r.ArmPhase = 0;
             var stopped = i == _steerI || _tick < r.CrateAt || _task[i].Duty != Duty.Hold || b.VX * b.VX + b.VZ * b.VZ > 0.25f; // interrupted: driven by hand, bugs near (or waiting for quiet), on the move
-            var site = q.Able == 0 ? null : Site(q); var s = stopped ? null : site; var work = s is not null && Wants(s) && PloughAims(q, s, i, ref r);
+            var site = q.Able == 0 ? null : Site(q); var s = stopped ? null : site; var work = s is not null && Wants(s) && ArmourGun(t) && PloughAims(q, s, i, ref r); /* v0.1.2 (armour W4): its arm and operator */
             if (!float.IsFinite(r.AimPitch))
             {
                 var want = work ? r.AimX : site is null || i == _steerI ? b.Yaw : r.AimYaw; // stowed: forward to drive, or kept where it is while it moves on along its work

@@ -21,6 +21,9 @@ layout(location = 6) flat in vec4 mood;
 layout(location = 7) flat in uvec2 lookAge;
 layout(location = 8) flat in vec3 shift;
 layout(location = 9) flat in int scheme;
+layout(location = 10) in vec4 glowDots; // v0.1.2 bugart: weight, spacing, share, seed
+layout(location = 11) in float burnt;   // v0.1.2 (lasers W2): on a part a bolt burnt
+layout(location = 12) flat in uint burnLook; // weapon (bits 0-2), how cooled 0..63 (3-8), charred (9)
 
 layout(location = 0) out vec4 outColour;
 
@@ -50,6 +53,33 @@ float digit(vec2 p, int n, float soft)
     if ((b & 32) != 0) v = max(v, bar(p, vec2(0.885, 0.30), tall, soft));
     if ((b & 64) != 0) v = max(v, bar(p, vec2(0.5, 0.085), flat_, soft));
     return v;
+}
+
+// v0.1.2 bugart: faint pale dots on a bug at night, like glow-in-the-dark stars on a ceiling. Where and how many come from the body file (paint.py
+// glow: weight, spacing, share, seed, so each kind has its own pattern); the colour and the night from the frame (planet.json look bugGlow,
+// day.bugGlow, IWar.Night). Light of its own: it lights nothing else. A dead bug's dots fade over day.bugFade seconds. Too small to see apart,
+// the dots blur into their mean, so a far bug is a faint haze, never a flicker.
+vec3 bugDots(float size)
+{
+    vec3 glow = crowdFrame.bugGlow.rgb;
+    float weight = glowDots.x, age = float(lookAge.y) / 8.0;
+    if (weight < 0.004 || dot(glow, vec3(1.0)) <= 0.0)
+        return vec3(0.0);
+    float fade = lookAge.y == 0u ? 1.0 : 1.0 - clamp(age / max(crowdFrame.bugGlow.w, 0.05), 0.0, 1.0);
+    float cell = max(glowDots.y * 0.4, 0.01), share = glowDots.z;
+    vec3 p = pattern.xyz / cell + glowDots.w * 61.0;
+    vec3 i = floor(p), f = fract(p);
+    float star = 0.0;
+    if (hash31(i + 0.5) < share)
+    {
+        vec3 c = 0.25 + 0.5 * vec3(hash31(i + 11.0), hash31(i + 23.0), hash31(i + 37.0));
+        float r = 0.10 + 0.10 * hash31(i + 5.0);
+        star = (1.0 - smoothstep(r * 0.35, r, length(f - c))) * (0.55 + 0.45 * hash31(i + 71.0));
+    }
+    // The mean brightness of a cell, for when the dots are smaller than a pixel.
+    float mean = share * 0.011;
+    star = mix(star, mean, smoothstep(0.15 * cell, 0.6 * cell, size));
+    return glow * star * weight * fade;
 }
 
 void main()
@@ -147,6 +177,10 @@ void main()
         float worn = (1.0 - colour.a) * smoothstep(0.25, 0.65, fine);
         albedo = mix(albedo, looks ? lookWear.rgb : vec3(0.25, 0.245, 0.215), worn * 0.7);
     }
+    // v0.1.2 (humans W5): a stump cap (u below -0.5: tools/blender/humans/build_gore.py), shown only where a part was torn off: raw, wet flesh. Mixed, not branched (spirv-val).
+    float raw = step(uv.x, -0.5);
+    vec3 rawFlesh = mix(vec3(0.075, 0.009, 0.012), vec3(0.26, 0.035, 0.036), broad * 0.6 + fine * 0.4);
+    albedo = mix(albedo, rawFlesh, raw); roughness = mix(roughness, 0.28, raw); metallic *= 1.0 - raw; occlusion = mix(occlusion, 0.75, raw); wet = max(wet, raw);
     albedo *= painted ? 0.58 + 0.36 * own : army ? 0.92 + 0.16 * own : 0.74 + 0.40 * own;
 
     // Mud: thick on the feet, splashed up the sides, rubbed in broad patches; more on the ones that came out of the ground.
@@ -171,6 +205,21 @@ void main()
         roughness = mix(roughness, mix(mix(frame.lookJuiceDeep.w, frame.lookJuiceThrough.w, old), mix(frame.lookBloodDeep.w, frame.lookBloodDry.w, old), humanBlood), blood);
         metallic = mix(metallic, mix(mix(frame.lookJuice.w, frame.lookJuiceDry.w, old), 0.0, humanBlood), blood);
         wet = max(wet, blood); juiceWound = blood * (1.0 - humanBlood);
+    }
+    // v0.1.2 (lasers W2, B16 3.4): where a bolt struck, the part is charred black (look.bolts.scorch; all black on a body a bolt killed) with ember cracks that glow in the
+    // bolt's colour, then orange, then go out over look.bolts.burnCool.
+    vec3 ember = vec3(0.0);
+    if (burnt > 0.02)
+    {
+        float cool = float((burnLook >> 3) & 63u) / 63.0, charred = (burnLook & 512u) != 0u ? 1.0 : 0.0;
+        float cracks = smoothstep(0.62, 0.74, noise3(at * 9.0 + 13.0)) * (0.5 + 0.5 * noise3(at * 23.0 + 3.0));
+        float scorched = clamp(burnt * mix(boltAir.y, 1.0, charred) * (0.55 + 0.45 * noise3(at * 4.0 + 7.0)), 0.0, 1.0);
+        albedo = mix(albedo, vec3(0.022, 0.019, 0.017), scorched);
+        roughness = mix(roughness, 0.95, scorched);
+        metallic *= 1.0 - scorched;
+        wet *= 1.0 - scorched;
+        vec3 bolt = boltColour[min(burnLook & 7u, 4u)].rgb;
+        ember = mix(bolt * 5.0, vec3(1.0, 0.28, 0.05) * 2.5, smoothstep(0.08, 0.45, cool)) * (1.0 - smoothstep(0.55, 1.0, cool)) * cracks * burnt;
     }
     // Within seconds the dead are dull, dark and dusty: what still shines and shows colour is alive. (The wet open places keep theirs longest.)
     float top = smoothstep(0.15, 0.85, n0.y);
@@ -204,5 +253,10 @@ void main()
     // Fire inside shows through the soft, sunken places.
     if (mood.w > 0.0)
         lit += pc.glow.rgb * mood.w * (1.0 - shell) * mix(1.0, 0.15, colour.b) * (0.6 + 0.8 * broad);
+    lit += bugDots(size);
+    lit += ember; // light of its own: the burns' ember cracks
+    // v0.1.2 (humans W5, B16): a laser's cartridge window and sleeve holes (material flag 64) glow in their own paint, the bolt's colour: dimly with what is left, bright while he fires
+    // (CrowdPart.Weapon puts how much in the body's glow byte).
+    lit += albedo * mood.w * 18.0 * float((flags & 64) != 0);
     outColour = vec4(lit, 1.0);
 }

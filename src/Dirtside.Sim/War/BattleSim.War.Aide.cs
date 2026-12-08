@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Battle;
 // The AI troop commander's hand (Build 3, item 21). TRACK "aide" OWNS THIS FILE. The brain is Commander.cs; its state is WarState.Aide, saved with the war.
 // Handing over: in a war OrderKind.Auto gives a squad to the commander (What 1 Defend, 2 Advance, 0 Defend; X, Z its goal, 0, 0 its own choice). Any other order the player gives a squad takes it back.
 // Its orders go through its own Seat at the Hive's delay and hand limit, then through a gate that refuses everything that costs: it may move (lone squads also into a bunker of ours), hold, fall back, face, hold fire,
-// build trench lines and banks that are free, and send Engineers to unfinished outlines of those. Never Make, Unmake, Switch, Rally, Want, First, Remove, a priced Build, or mending.
+// build trench lines and banks that are free, and send Engineers to unfinished outlines of those. Never Make, Unmake, Switch, Rally, Want, Remove, a priced Build, or mending.
 // Its orders skip the Door and the battle's order number (a recording replays the player's orders; the commander thinks again). One thread.
 public sealed partial class BattleSim
 {
@@ -25,7 +25,7 @@ public sealed partial class BattleSim
     /// <summary>An order from outside takes the squad it is for back from the commander, with its whole band. Its orders still waiting are forgotten.</summary>
     private void TakeBack(in Told o)
     {
-        if (o.Kind == OrderKind.Auto || o.Kind >= OrderKind.Build && o.Kind is not (OrderKind.Build or OrderKind.Mend or OrderKind.Join or OrderKind.Part or OrderKind.FireMission or OrderKind.Repair)) return; /* Build 5: a Sower's fire mission or a repair order is the player's too */ TakeBack(o.Group); if (o.Kind == OrderKind.Join) TakeBack(o.What);
+        if (o.Kind == OrderKind.Auto || o.Kind >= OrderKind.Build && o.Kind is not (OrderKind.Build or OrderKind.Mend or OrderKind.Join or OrderKind.Part or OrderKind.FireMission or OrderKind.Repair or OrderKind.Entrench or OrderKind.Stance)) return; /* v0.1.2 (entrench W2): Entrench and a stance are the player's too */ /* Build 5: a Sower's fire mission or a repair order is the player's too */ TakeBack(o.Group); if (o.Kind == OrderKind.Join) TakeBack(o.What);
     }
 
     private void TakeBack(int group)
@@ -54,7 +54,7 @@ public sealed partial class BattleSim
             }
             case OrderKind.FireMission: return Own(o.Group) is { Trade: Trade.Armed }; // Build 5: its Sowers' fire missions (Commander.Base.cs picks only seen bugs well past the base line, none of ours near)
             case OrderKind.Mend: return Own(o.Group) is { Trade: Trade.Engineers or Trade.Plough } && o.What >= 0 && Find(o.What) is { Side: Side.Humans, Ruin: false, Built: < 1f } s && Dug(KindOf(s)); // an unfinished outline: that is digging, not mending
-            default: return false; // Make, Unmake, Switch, Rally, Want, First, Remove, Fire, Smoke, Cease, Auto, Patrol, Follow, Join, Part
+            default: return false; // Make, Unmake, Switch, Rally, Want, Remove, Fire, Smoke, Cease, Auto, Patrol, Follow, Join, Part
         }
     }
 

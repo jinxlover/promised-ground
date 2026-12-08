@@ -44,7 +44,13 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
 
     private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly List<Texture> _textures = []; private readonly DescriptorSets _set = null!;
     private readonly VkSampler _nearest, _linear, _tileSampler, _noiseSampler; private readonly VkPipelineLayout _layout; private readonly List<VkPipeline> _pipelines = [];
-    private readonly VkPipeline _colour, _prepass, _prepassCut, _shadow, _shadowCut, _sky, _grass, _grassPrepass, _stones, _stonesPrepass, _stonesShadow, _trench, _trenchPrepass, _trenchShadow;
+    private readonly VkPipeline _colour, _prepass, _prepassCut, _shadow, _shadowCut, _sky, _grass, _grassPrepass, _stones, _stonesPrepass, _stonesShadow, _trench, _trenchPrepass, _trenchShadow, _plants, _plantsPrepass;
+    // v0.1.2 (night W1, B4 3): the glowing plants (GlowPlants.cs): their models, and this frame's cells by level of detail and plants a species.
+    private readonly GlowPlants.Meshes _plantMeshes = null!; private readonly List<PlantBatch> _plantBatches = []; private readonly List<(GroundPatch P, int Key)> _plantCells = [];
+    private readonly record struct PlantBatch(int First, int Cells, int Per, int Lod);
+    /// <summary>v0.1.2 (night W1): most glowing plants in an 8 m square (look.day.plants) and how far from the camera they are drawn (look.day.plantNear). FrameRenderer sets them.</summary>
+    public int PlantsMost { get; set; } = 24; public float PlantsNear { get; set; } = 260;
+    public int LastPlants { get; private set; }
     private readonly GpuBuffer _grid, _grassIndex, _stoneIndex; private readonly (int First, int Count)[] _strides = new (int, int)[3];
     private readonly VkBuffer _patches; private readonly VmaAllocation _patchesAllocation; private readonly GroundPatch* _patch; private int _cursor;
 
@@ -107,6 +113,12 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             _shadow = Cast("ground.vert", "ground_depth.frag", null); _shadowCut = Cast("ground.vert", "ground_depth_cut.frag", null); _sky = Colour("ground_sky.vert", "ground_sky.frag", null, VkCullModeFlags.None);
             _grass = Colour("ground_grass.vert", "ground_grass.frag", null, VkCullModeFlags.None); _grassPrepass = Pre("ground_grass.vert", "ground_depth.frag", null, VkCullModeFlags.None);
             _stones = Colour("ground_stones.vert", "ground_stones.frag", null, VkCullModeFlags.None); _stonesPrepass = Pre("ground_stones.vert", "ground_depth.frag", null, VkCullModeFlags.None); _stonesShadow = Cast("ground_stones.vert", "ground_depth.frag", null);
+            var plant = new VertexInput(1, 3).AddBinding(0, ByteSize.Of<GlowPlants.Vertex>(), VkVertexInputRate.Vertex)
+                .AddAttribute(0, 0, VkFormat.R32G32B32SFloat, ByteSize.OffsetOf<GlowPlants.Vertex>(nameof(GlowPlants.Vertex.Position)))
+                .AddAttribute(1, 0, VkFormat.R32G32B32SFloat, ByteSize.OffsetOf<GlowPlants.Vertex>(nameof(GlowPlants.Vertex.Normal)))
+                .AddAttribute(2, 0, VkFormat.R32G32B32A32SFloat, ByteSize.OffsetOf<GlowPlants.Vertex>(nameof(GlowPlants.Vertex.Colour)));
+            _plantMeshes = new GlowPlants.Meshes(gpu, Path.Combine(AssetFolder.Find(), "models"));
+            _plants = Colour("ground_plants.vert", "ground_plants.frag", plant, VkCullModeFlags.None); _plantsPrepass = Pre("ground_plants.vert", "ground_depth.frag", plant, VkCullModeFlags.None);
             _trench = Colour("ground_trench.vert", "ground_trench.frag", trench, VkCullModeFlags.None); _trenchPrepass = Pre("ground_trench.vert", "ground_depth.frag", trench, VkCullModeFlags.None); _trenchShadow = Cast("ground_trench.vert", "ground_depth.frag", trench);
 
             _grid = GpuBuffer.CreateStatic<uint>(gpu, GridIndices(), VkBufferUsageFlags.IndexBufferBit);
@@ -170,7 +182,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] private void Scatter(ReadOnlySpan<Vector4> camera)
     {
-        _grassCells.Clear(); _stoneCells.Clear(); LastTufts = LastStones = 0;
+        _grassCells.Clear(); _stoneCells.Clear(); _plantCells.Clear(); LastTufts = LastStones = LastPlants = 0; var plantsNear = Math.Min(PlantsNear, GrassEnd); var plantsMost = Math.Max(0, PlantsMost);
         if (DrawGrass) foreach (var n in Tiles.Nodes)
         {
             if (n.Distance > GrassEnd || n.Size > 512 || !GroundTiles.BoxVisible(camera, n.Min, n.Max)) continue;
@@ -187,9 +199,39 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
                 var smallest = d * _pixel * 1.1f; var most = smallest <= 0.014f ? StoneMost : StoneMost * (1 - MathF.Pow(Math.Clamp((smallest - 0.014f) / 0.21f, 0, 1), 1 / 7f)); if (p.Layers.Y < 0) most = Math.Min(most, 70);
                 var near = d < 48;
                 if (most >= 4) { p.Place.W = most; _stoneCells.Add((p, Bucket(most) + (near ? 100 : 0))); }
+                // v0.1.2 (night W1): glowing plants, fewer far off, thinning to none at look.day.plantNear; the cell's living ground decides on the card which stand.
+                if (d < plantsNear && plantsMost > 0)
+                {
+                    var per = (int)MathF.Ceiling(plantsMost / 4f * MathF.Min(1, MathF.Pow(35f / Math.Max(d, 1), 0.9f)) * Math.Clamp((plantsNear - d) / (plantsNear * 0.3f), 0, 1));
+                    if (per >= 1) { p.Place.W = per; _plantCells.Add((p, per + (d < 35 ? 0 : d < 110 ? 1 : 2) * 1000)); }
+                }
             }
         }
-        LastTufts = Fill(_grassCells, _grassBatches); LastStones = Fill(_stoneCells, _stoneBatches);
+        LastTufts = Fill(_grassCells, _grassBatches); LastStones = Fill(_stoneCells, _stoneBatches); LastPlants = FillPlants();
+    }
+
+    /// <summary>v0.1.2 (night W1): the plant cells into the patch buffer, one batch for each level of detail and number of plants a species.</summary>
+    private int FillPlants()
+    {
+        _plantBatches.Clear(); _plantCells.Sort(static (a, b) => a.Key.CompareTo(b.Key)); var total = 0;
+        for (var i = 0; i < _plantCells.Count;)
+        {
+            var first = _cursor; var key = _plantCells[i].Key; while (i < _plantCells.Count && _plantCells[i].Key == key && _cursor < MaxPatches - 8192) _patch[_cursor++] = _plantCells[i++].P;
+            if (_cursor == first) break; _plantBatches.Add(new PlantBatch(first, _cursor - first, key % 1000, key / 1000)); total += (_cursor - first) * (key % 1000) * 4;
+        }
+        return total;
+    }
+
+    /// <summary>v0.1.2 (night W1): the glowing plants, species by species (push misc.x: plants a species * 4 + the species, misc.y: the first cell).</summary>
+    private void Plants(CommandBuffer commands, VkPipeline pipeline, Push push)
+    {
+        if (_plantBatches.Count == 0) return; commands.BindPipeline(VkPipelineBindPoint.Graphics, pipeline); commands.BindVertexBuffers(0, [_plantMeshes.Vertices.Buffer], [new ByteSize64(0)]);
+        commands.BindIndexBuffer(_plantMeshes.Indices.Buffer, new ByteSize64(0), VkIndexType.UInt32);
+        foreach (var b in _plantBatches) for (var s = 0; s < GlowPlants.Species.Length; s++)
+        {
+            var (first, count, offset) = _plantMeshes.Parts[s * GlowPlants.Levels + b.Lod]; if (count == 0) continue;
+            push.Misc.X = b.Per * 4 + s; push.Misc.Y = b.First; push.Misc.Z = PlantsNear; commands.PushConstants(_layout, Stages, ByteSize.Zero, push); commands.DrawIndexed(count, b.Cells * b.Per, first, offset, 0); LastTriangles += (long)count / 3 * b.Cells * b.Per;
+        }
     }
     private const float GrassEnd = 420f;
 
@@ -220,7 +262,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         var shadow = kind == DepthPassKind.Shadow; Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(viewProj, planes); Bind(commands, viewProj, shadow ? 1 : 0, out var push);
         var texel = shadow ? 2f / MathF.Max(new Vector3(viewProj.M11, viewProj.M21, viewProj.M31).Length(), 1e-6f) / 2048f : 0f;
         Land(commands, planes, shadow ? _shadow : _prepass, shadow ? _shadowCut : _prepassCut, texel); Trenches.Draw(commands, planes, shadow ? _trenchShadow : _trenchPrepass);
-        if (!shadow) { Things(commands, _grassPrepass, _grassIndex, GrassVertices / 5 * 9, _grassBatches, push); Things(commands, _stonesPrepass, _stoneIndex, 0, _stoneBatches, push); }
+        if (!shadow) { Things(commands, _grassPrepass, _grassIndex, GrassVertices / 5 * 9, _grassBatches, push); Things(commands, _stonesPrepass, _stoneIndex, 0, _stoneBatches, push); Plants(commands, _plantsPrepass, push); }
         else if (texel < 0.06f) Things(commands, _stonesShadow, _stoneIndex, 0, _stoneBatches, push);
     }
 
@@ -228,7 +270,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     {
         Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(viewProj, planes); Bind(commands, viewProj, 0, out var push);
         Land(commands, planes, _colour, _colour, 0); Trenches.Draw(commands, planes, _trench);
-        Things(commands, _stones, _stoneIndex, 0, _stoneBatches, push); Things(commands, _grass, _grassIndex, GrassVertices / 5 * 9, _grassBatches, push);
+        Things(commands, _stones, _stoneIndex, 0, _stoneBatches, push); Things(commands, _grass, _grassIndex, GrassVertices / 5 * 9, _grassBatches, push); Plants(commands, _plants, push);
         commands.BindPipeline(VkPipelineBindPoint.Graphics, _sky); commands.Draw(3, 1, 0, 0);
         _gpu.Allocator.FlushAllocation(_patchesAllocation, ByteSize.Zero, (ByteSize)(_cursor * sizeof(GroundPatch)));
     }
@@ -263,7 +305,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     {
         var device = _gpu.Device; foreach (var p in _pipelines) device.DestroyPipeline(p, null);
         _pipelines.Clear(); if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
-        _grid?.Dispose(); _grassIndex?.Dispose(); _stoneIndex?.Dispose(); _set?.Dispose(); if (_patch != null) _gpu.Allocator.DestroyBuffer(_patches, _patchesAllocation);
+        _grid?.Dispose(); _grassIndex?.Dispose(); _stoneIndex?.Dispose(); _plantMeshes?.Dispose(); _set?.Dispose(); if (_patch != null) _gpu.Allocator.DestroyBuffer(_patches, _patchesAllocation);
         if (!_nearest.IsNull()) device.DestroySampler(_nearest, null); if (!_linear.IsNull()) device.DestroySampler(_linear, null); if (!_tileSampler.IsNull()) device.DestroySampler(_tileSampler, null); if (!_noiseSampler.IsNull()) device.DestroySampler(_noiseSampler, null);
         foreach (var t in _textures) t.Dispose(); _textures.Clear(); Map?.Dispose(); Trenches?.Dispose(); Tiles?.Dispose(); Liquid?.Dispose();
     }

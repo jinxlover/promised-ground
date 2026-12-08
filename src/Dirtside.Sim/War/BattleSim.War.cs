@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Battle;
 internal sealed class Structure
 {
     /// <summary>Slot: its place in <see cref="WarState.Buildings"/>. Number: what the player and the picture call it, never given twice. Kind: its place in <see cref="BattleData.Buildings"/>.</summary>
-    public int Slot, Number, Kind, Version; public Side Side; public float X, Z, Yaw, Built, Hp, Busy; public bool Ruin, First, Known;
+    public int Slot, Number, Kind, Version; public Side Side; public float X, Z, Yaw, Built, Hp, Busy; public bool Ruin, Known;
     /// <summary>By <see cref="Good"/>: what is there, what carriers bring, what carriers will fetch.</summary>
     public readonly int[] Has = new int[WarState.Goods], Coming = new int[WarState.Goods], Going = new int[WarState.Goods];
     /// <summary>Patch: the ore it digs, or -1. Recipe: what it makes, or -1. Work: 0..1 of the next piece. Crew: workers there now. Tube: its gun, or -1.</summary>
@@ -40,18 +40,33 @@ internal sealed class Structure
     public int SeenAt = -1; public float SeenX, SeenZ, SeenBuilt, SeenHp; public bool SeenRuin;
     /// <summary>v0.1.1 (track bugrules). Burnt: it fell to flame (only a burnt bug work leaves char). Shut: a bug hole Engineers filled (gone; its tunnel, if any, falls in without a crater).</summary>
     public bool Burnt, Shut;
+    // ---- v0.1.2 (C0). Each owned by the track named; until it fills them they stay as set here and change nothing. Saved with the war.
+    /// <summary>bugs W1: a bug hole's other end (the hole at the far end of a Tunnel bug's burrow, by Number; -1 none).</summary>
+    [Save.Starts(-1)] public int Pair = -1;
+    /// <summary>crates W2: which kinds of ammo a crate takes in, a bit each (1 laser cartridges, 2 shells, 4 rockets); 7 all.</summary>
+    [Save.Starts((byte)7)] public byte Takes = 7;
+    /// <summary>entrench W2: the man (body Id) whose foxhole this is, or -1.</summary>
+    [Save.Starts(-1)] public int FoxMan = -1;
+    /// <summary>rooms W4: the squad (group number) that secured this Warren or building, or -1; the flag is hung from then on.</summary>
+    [Save.Starts(-1)] public int SecuredBy = -1;
+    /// <summary>economy W1: a works stood down because it holds enough of what it makes (war.json works.enough).</summary>
+    public bool Enough;
+    /// <summary>ui-build W4 (B13 gap 45): at the ship, the makes that repeat: each made one goes to the back of the queue again, and waits there while goods are short.</summary>
+    public readonly List<int> Repeats = new(8);
+    /// <summary>ui-build W4 (B13 gap 47): an outline built over one of ours in place (Improve): that building's Number, taken down when this one is finished; -1 none.</summary>
+    [Save.Starts(-1)] public int Improves = -1;
     public bool Stands => Built >= 1 && !Ruin;
 }
 
 /// <summary>Everything a war has beyond a battle. Only the thread that steps touches it, except that bodies may read it while they move.</summary>
 internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand land)
 {
-    public const int Goods = 12, Most = 1200; /* Build 5: Good.Rockets; v0.1.1: Good.Steel */ public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map is { } m && m.Half == g.Half ? m.Overview : null); public readonly Squares Squares = new(g.Half); public Sight Sight = null!;
+    public const int Goods = 12, Most = IWar.MostBuildings; /* Build 5: Good.Rockets; v0.1.1: Good.Steel; v0.1.2 (C0): Most from IWar.MostBuildings */ public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map is { } m && m.Half == g.Half ? m.Overview : null); public readonly Squares Squares = new(g.Half); public Sight Sight = null!;
     public readonly List<Structure> Buildings = new(Most); public int NextNumber = 1000; public Structure Ship = null!, Hive = null!;
-    public readonly HashSet<string> Known = []; public readonly News[] News = new News[64]; public int NewsN;
+    public readonly HashSet<string> Known = [];
     public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[BattleSim.MostEyes]; public readonly BattleSim.Ride[] Rides = BattleSim.Ride.Many(BattleSim.TruckSlots);
     /// <summary>Awake bugs are near our people or buildings. When there was last a blow, and when something of ours was last lost.</summary>
-    public bool Clash; public int FoughtAt = -100000, LostAt = -100000; public string LostWhat = "";
+    public bool Clash; public int FoughtAt = -100000, LostAt = -100000;
     /// <summary>The first tick on which one of ours hurt one of theirs; -1: not yet.</summary>
     public int WokenAt = -1;
     /// <summary>Grows whenever cover is made or lost (a trench dug, a bunker built or broken), so idle squads look again.</summary>
@@ -60,8 +75,6 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
     public readonly AideState Aide = new();
     /// <summary>By side and goods: what went in (dug, made) and out (used) so far, and the same two minutes ago in steps of ten seconds.</summary>
     public readonly long[,] In = new long[3, Goods], Out = new long[3, Goods]; public readonly long[,,] InWas = new long[12, 3, Goods], OutWas = new long[12, 3, Goods]; public int Mark;
-    /// <summary>Build 4 (War/Build4State.cs): the factory's yards, the power net (poles, wires, grids, steam), the sonic fence's bands. Empty until their tracks fill them.</summary>
-    public readonly YardBook Yards = new(); public readonly PowerNet Power = new(); public readonly FenceBook Fence = new();
     /// <summary>Build 5 (C0, C11; War/BattleSim.War.Wrecks.cs): wrecks of trucks, Sowers and Ploughs (and later belts and inserters) that stay until cleared. Fixed: nothing is made while the war
     /// runs. WreckCount: how many are used; NextWreck: the next number given (never twice).</summary>
     public readonly Wreck[] Wrecks = new Wreck[MostWrecks]; public int WreckCount, NextWreck = 1; public const int MostWrecks = 256;
@@ -96,7 +109,7 @@ public sealed partial class BattleSim
 
     private (Squad[], Tube[], Household[], Body[]) MusterWar(BattleSetup setup)
     {
-        var bodies = new List<Body>(); var squads = new List<Squad>(); var tubes = new List<Tube>(); var id = 0; var size = _d.Squads.Size; var crew = _d.Squads.Crew; var p = _w!.Planet;
+        var bodies = new List<Body>(); var squads = new List<Squad>(); var tubes = new List<Tube>(); var id = 0; var size = Math.Clamp(_d.Squads.Size, 1, Math.Max(1, _d.Squads.Most)); /* v0.1.2 (squads W4): never more than squads.most */ var crew = _d.Squads.Crew; var p = _w!.Planet;
         Squad Group(int count, Order order, Trade trade)
         {
             var q = new Squad(count) { I = squads.Count, First = bodies.Count, Count = count, Leader = bodies.Count, OldLeader = bodies.Count, Order = order, Nerve = 1, Spare = true, Trade = trade, Player = true, RearX = p.ShipX, RearZ = p.ShipZ, X = p.ShipX, Z = p.ShipZ }; squads.Add(q);
@@ -134,13 +147,12 @@ public sealed partial class BattleSim
         var at = FreeHouse(); if (at < 0) return -1; var h = _houses[at]; var hd = _d.Household; size = Math.Min(size, h.Count); h.Seam = (byte)seam; h.Boldness = _dice.Unit(); h.Nerve = _d.Bugs.NerveLeast + (_d.Bugs.NerveMost - _d.Bugs.NerveLeast) * h.Boldness; h.Signal = seam == 2 ? _d.Shells[2].Signal : 1; h.Used = h.Start = size; h.Target = -1; h.Attacks = h.Shock = 0; h.StungAt = -100000;
         Array.Clear(h.Gun); Array.Clear(h.Heat); if ((uint)burrow < (uint)_burrows.Length) h.Burrow = burrow; else for (var k = 0; k < _burrows.Length; k++) { float a = _burrows[k].X - x, b = _burrows[k].Z - z, c = _burrows[h.Burrow].X - x, e = _burrows[h.Burrow].Z - z; if (a * a + b * b < c * c + e * e) h.Burrow = k; } h.HomeX = _burrows[h.Burrow].MouthX; h.HomeZ = _burrows[h.Burrow].MouthZ;
         int Share(float s, int least) => Math.Min(size, Math.Max(least, (int)MathF.Round(size * s))); var fh = _d.FireHousehold;
-        int biers = size >= 60 ? (int)MathF.Round(size * (fire ? fh.Biers : hd.Biers)) : 0, shields = Share(fire ? fh.Shovellers : hd.Shovellers, 1), beadles = Share(fire ? fh.Beadles : hd.Beadles, 2), censers = Share(fire ? fh.Censers : hd.Censers, 0), tapers = fire ? Share(fh.Tapers, 1) : 0, porters = Share(fire ? fh.Porters : hd.Porters, 0), masons = _w is not null && size >= 60 ? Math.Min(size / 4, Math.Max(0, Md.PerNest)) : 0; /* v0.1.1 (A6.7): builders */ var edge = _g.Half - 4;
+        int biers = size >= 60 ? (int)MathF.Round(size * (fire ? fh.Biers : hd.Biers)) : 0, shields = Share(fire ? fh.Shovellers : hd.Shovellers, 1), beadles = Share(fire ? fh.Beadles : hd.Beadles, 2), censers = Share(fire ? fh.Censers : hd.Censers, 0), tapers = fire ? Share(fh.Tapers, 1) : 0, porters = Share(fire ? fh.Porters : hd.Porters, 0), masons = _w is not null && size >= 60 ? Math.Min(size / 4, Math.Max(0, Md.PerNest)) : 0; /* v0.1.1 (A6.7): builders */ var biters = fire ? 0 : Share(hd.Biters, 0); /* v0.1.2 (defences W3): the wire-cutters */ var edge = _g.Half - 4;
         for (var m = 0; m < size; m++)
         {
-            var left = m; Role role; if (left < biers) role = Role.Bier; else if ((left -= biers) < shields) role = Role.Shield; else if ((left -= shields) < beadles) role = Role.Beadle; else if ((left -= beadles) < censers) role = Role.Censer; else if ((left -= censers) < tapers) role = Role.Taper; else if ((left -= tapers) < porters) role = Role.Porter; else if ((left -= porters) < masons) role = Role.Mason; else role = Role.Swarm;
-            var shell = role == Role.Beadle ? 2 : role is Role.Porter or Role.Mason ? 0 : _dice.Chance(role == Role.Swarm ? hd.SeamShare : 0.75f) ? seam : 0; var (ahead, aside) = Rank(role, left, size, shields, biers); var i = h.First + m; _b[i] = Insect(NewId(i), h, m, role, shell, ahead, aside); Stand(ref _b[i], Math.Clamp(x + ahead, -edge, edge), Math.Clamp(z + aside, -edge, edge), -1); _task[i] = new Task { Duty = Duty.Rest, X = x + ahead, Z = z + aside, Node = -1, Other = -1 };
+            var left = m; Role role; if (left < biers) role = Role.Bier; else if ((left -= biers) < shields) role = Role.Shield; else if ((left -= shields) < beadles) role = Role.Beadle; else if ((left -= beadles) < censers) role = Role.Censer; else if ((left -= censers) < tapers) role = Role.Taper; else if ((left -= tapers) < porters) role = Role.Porter; else if ((left -= porters) < masons) role = Role.Mason; else if ((left -= masons) < biters) role = Role.Biter; else role = Role.Swarm;
+            var shell = role == Role.Beadle ? 2 : role is Role.Porter or Role.Mason or Role.Biter ? 0 : _dice.Chance(role == Role.Swarm ? hd.SeamShare : 0.75f) ? seam : 0; var (ahead, aside) = Rank(role, left, size, shields, biers); var i = h.First + m; _b[i] = Insect(NewId(i), h, m, role, shell, ahead, aside); Stand(ref _b[i], Math.Clamp(x + ahead, -edge, edge), Math.Clamp(z + aside, -edge, edge), -1); _task[i] = new Task { Duty = Duty.Rest, X = x + ahead, Z = z + aside, Node = -1, Other = -1 };
         }
-        for (var r = 0; r < biers * _d.Kinds[BierKind].Riders && r < size / 2; r++) { ref var b = ref _b[h.First + size - 1 - r]; b.Riding = true; b.Climb = 1; b.Carrier = h.First + r / _d.Kinds[BierKind].Riders; }
         h.Able = h.Fighters = h.AbleThen = size; Settled(h, x, z); return at;
     }
 
@@ -163,7 +175,7 @@ public sealed partial class BattleSim
     private BattleData.BuildingData KindOf(Structure s) => _d.Buildings[s.Kind];
     private int BuildingKind(string name) => Array.FindIndex(_d.Buildings, b => b.Name == name);
     private static Block Box(BattleData.BuildingData d, float x, float z, float yaw) => new(d.Name, x, z, yaw, d.HalfWide, d.HalfDeep, d.Height);
-    private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun or Purpose.Trench or Purpose.Pipe or Purpose.Fence); // Build 4: men step over pipes and past the fence's posts
+    private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun or Purpose.Trench or Purpose.Pile or Purpose.Wire or Purpose.Traps); /* v0.1.2 (defences W3): wire and traps are lines of pieces, never one block */ // Build 4: men step over pipes and past the fence's posts; v0.1.2 (economy W1): and over piles
     private Structure? Find(int number) { foreach (var s in _w!.Buildings) if (s.Number == number) return s; return null; }
 
     /// <summary>A building is there from now on: an outline at built = 0, finished at 1. Null: no room (see <see cref="Room"/>), or the kind doesn't exist.
@@ -196,22 +208,23 @@ public sealed partial class BattleSim
     /// <summary>The last stone is laid: it stands in the way, works, and can be hurt.</summary>
     private void Finish(Structure s)
     {
-        DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Side != Side.Bugs) _field.Land!.Wear(s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, fades: true); /* v0.1.1 (A1 W6): no grey wear round bug works */ if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
+        if (s.Improves >= 0) Improved(s); /* v0.1.2 (ui-build W4): built over an old one (Improve): it comes down first (BattleSim.War.BuildUi.cs) */ DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Side != Side.Bugs) _field.Land!.Wear(s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, fades: true); /* v0.1.1 (A1 W6): no grey wear round bug works */ if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
     }
 
     /// <summary>It falls: the ground is open again, what was in it is lost, a ruin stays.</summary>
     private void Wreck(Structure s, bool quiet = false)
     {
-        if (s.Ruin) return; Evict(s); var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.RuinAt = stood && !quiet ? _tick : LongFaded; /* owed-rules review: LongFaded, not a tick before the fade, which was below 0 in a war's first ruins.fade seconds and so never faded */ /* Build 5 (buildings-wire W4): a ruin fades from now (RuinAge); one taken down or never finished is gone at once */ s.Doomed = false; if (stood) InfluenceMoved(s); /* Build 5: a ruin gives no influence */ s.Hp = 0; s.Busy = 0; s.Version++; Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
+        if (s.Ruin) return; Evict(s); var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.RuinAt = stood && !quiet && d.Does != Purpose.Pile ? _tick : LongFaded; /* final pass: a pile blown apart is scattered, no ruin stands */  /* owed-rules review: LongFaded, not a tick before the fade, which was below 0 in a war's first ruins.fade seconds and so never faded */ /* Build 5 (buildings-wire W4): a ruin fades from now (RuinAge); one taken down or never finished is gone at once */ s.Doomed = false; if (stood) InfluenceMoved(s); /* Build 5: a ruin gives no influence */ s.Hp = 0; s.Busy = 0; s.Version++; Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
         if (_flaming && !quiet) s.Burnt = true; // v0.1.1 (A1 W7, W10): flame brought it down (BattleSim.War.BugRules.cs)
         if (stood && !quiet && (s.Side == Side.Bugs ? s.Burnt : d.HalfWide > 0)) _field.Land?.Scorch(s.X, s.Z, s.Side == Side.Bugs ? MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep)) : MathF.Max(d.HalfWide, d.HalfDeep)); // Build 5 (buildings-wire W4): the soil under it is burnt, and stays so when the ruin has faded; v0.1.1: under a bug work only if flame killed it
         if (d.Does == Purpose.BugHole && !quiet) BlownIn(s); // v0.1.1 (A1.10): explosives closed it (BattleSim.War.BugRules.cs)
-        _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans && !quiet) Tell(NewsKind.Bad, $"Lost: {d.Shown.ToLowerInvariant()}", s.X, s.Z);
+        _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans && !quiet) Lost();
     }
 
     /// <summary>A pit gets its gun and its crew: the first place of that kind nobody has.</summary>
     private void SetGun(Structure s)
     {
+        if (SetUpGun(s)) return; // v0.1.2 (artillery W2): a packed gun set up again keeps its own crew and shells (BattleSim.War.Tow.cs)
         var mortar = KindOf(s).Mortar > 0; var k = Array.FindIndex(_tubes, t => t.Mortar == mortar && t.Missing && Empty(t.First, t.Count)); if (k < 0) { s.Why = "No room for more guns"; return; } var t = _tubes[k]; t.Missing = false; t.X = s.X; t.Z = s.Z; t.Yaw = s.Yaw; t.Rounds = t.Left = t.Ranged = 0; t.Busy = false; t.Error = -1; s.Tube = k; var q = _squads[Infantry + k]; q.Used = q.Count; q.X = s.X; q.Z = s.Z;
         for (var m = 0; m < q.Count; m++) { var a = m * 1.7f; q.PostX[m] = s.X + 1.2f + (mortar ? 0.8f : 1.8f) * MathF.Cos(a); q.PostZ[m] = s.Z + (mortar ? 1.1f : 2.4f) * MathF.Sin(a); q.PostNode[m] = -1; _b[q.First + m] = Person(NewId(q.First + m), q.I, m, Role.Crew, 1); Stand(ref _b[q.First + m], q.PostX[m], q.PostZ[m], -1); SetPost(q.First + m); }
         if (k < _places.Length) { ref var p = ref _places[k]; p.X = t.X; p.Z = t.Z; p.Yaw = t.Yaw; p.Full = 0; p.Version++; }
@@ -229,33 +242,38 @@ public sealed partial class BattleSim
     {
         var w = _w!; w.Sight = new Sight(_g.Half, _houses.Length); w.Sight.See(w.Planet.ShipX, w.Planet.ShipZ, _d.Sight.Landed); var p = w.Planet; var s = _d.Start; var hv = _d.Hive; float sx = p.ShipX, sz = p.ShipZ; Structure Put(string name, float x, float z, float yaw = -MathF.PI / 2) => Place(BuildingKind(name), x, z, yaw, 1) ?? throw new InvalidDataException($"war.json has no {name}");
         w.Ship = Put("ship", sx, sz); w.Ship.RallyX = sx - 55; void Stock(Structure b, Good g, float n) { b.Has[(int)g] = (int)MathF.Round(n); } var k = MathF.Max(0, w.Setup.Stock);
-        Stock(w.Ship, Good.Iron, s.Iron * k); Stock(w.Ship, Good.Copper, s.Copper * k); Stock(w.Ship, Good.Coal, s.Coal * k); Stock(w.Ship, Good.Food, s.Food * k); Stock(w.Ship, Good.Rounds, s.Rounds * k); Stock(w.Ship, Good.Shells, s.Shells * k); Stock(w.Ship, Good.IronOre, _d.Works.StartIronOre * k); /* Build 4: ore beside the ship, so the first hand furnace has something on day one */
+        Stock(w.Ship, Good.Iron, s.Iron * k); Stock(w.Ship, Good.Copper, s.Copper * k); Stock(w.Ship, Good.Coal, s.Coal * k); Stock(w.Ship, Good.Food, s.Food * k); Stock(w.Ship, Good.Cartridges, s.Cartridges * k); Stock(w.Ship, Good.Shells, s.Shells * k); Stock(w.Ship, Good.IronOre, _d.Works.StartIronOre * k); /* Build 4: ore beside the ship, so the first hand furnace has something on day one */
         for (var g = 0; g < s.Howitzers + s.Mortars; g++) { var mortar = g >= s.Howitzers; var b = Put(mortar ? "mortar_pit" : "howitzer_pit", sx - (mortar ? 85 : 60), sz + (g - (s.Howitzers + s.Mortars - 1) / 2f) * 14 + 30); if (b.Tube >= 0) { var t = _tubes[b.Tube]; t.Rounds = (mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds) / 2; } }
         var squads = Math.Clamp(w.Setup.Squads, 0, SquadSlots - s.Engineers); for (var q = 0; q < squads; q++) RaiseSquad(Trade.Soldiers, _d.Squads.Size, sx - 130 - q / 12 * 14, sz + (q % 12 - (Math.Min(12, squads) - 1) / 2f) * 26); for (var q = 0; q < s.Engineers; q++) RaiseSquad(Trade.Engineers, 4, sx - 45, sz - 20 + q * 14);
         for (var n = 0; n < _d.Steady.Landed && squads > 0; n++) Commission(sx, sz); // hands: officers land with the ship
-        for (var n = 0; n < s.Trucks; n++) RaiseHand(Trade.Trucks, sx - 30, sz + 34 + n * 6); var landing = s.Workers * 4 + (w.Setup.Works ? Math.Max(0, _d.StarterKit.Workers) : 0); /* owed-rules: the kit's own hands land too, so start.workers stay idle for the first Engineers and Rifle squad */ for (var n = 0; n < landing; n++) RaiseHand(Trade.Workers, sx - 26 - n % 4 * 2, sz - 34 - n / 4 * 2);
-        if (w.Setup.Works) StarterKit(); // v0.1.1 (item 14): every war begins with the starter kit built (below); after the guns and the people, so it stands on neither
+        for (var n = 0; n < s.Transports; n++) RaiseHand(Trade.Trucks, sx - 30, sz + 34 + n * 6); var landing = s.Workers * 4 + (w.Setup.Works ? Math.Max(0, _d.StarterKit.Workers) : 0); /* owed-rules: the kit's own hands land too; v0.1.2: start.workers groups of four labourers stay free to carry */ for (var n = 0; n < landing; n++) RaiseHand(Trade.Workers, sx - 26 - n % 4 * 2, sz - 34 - n / 4 * 2);
+        if (w.Setup.Works) StarterKit(); // v0.1.1 (item 14): every war begins with the starter kit built (below); after the guns and the people, so it stands on neither. v0.1.2: with homes enough for the landing
         // The Hive: burrows round its foot, nests lying round them, the nearest to us first.
         var hive = w.Hive = Put("hive", p.HiveX, p.HiveZ, MathF.PI / 2); Stock(hive, Good.Iron, hv.Iron); Stock(hive, Good.Copper, hv.Copper); Stock(hive, Good.Coal, hv.Coal); Stock(hive, Good.Food, hv.Food); var dug = new Burrow[Math.Clamp(hv.Burrows, 1, 24)];
         for (var n = 0; n < dug.Length; n++) { var a = (n + 0.5f) * MathF.Tau / dug.Length; float x = p.HiveX + 62 * MathF.Cos(a), z = p.HiveZ + 62 * MathF.Sin(a), yaw = MathF.Atan2(MathF.Cos(a), MathF.Sin(a)); dug[n] = new Burrow { X = x, Z = z, Yaw = yaw, MouthX = x + MathF.Sin(yaw) * 5.2f, MouthZ = z + MathF.Cos(yaw) * 5.2f }; Put("bug_burrow", x, z, yaw); } _burrows = dug; HeapBurrows();
         var pits = 0; foreach (var o in p.Patches) if (Vector2.Distance(new(o.X, o.Z), new(p.HiveX, p.HiveZ)) < 220 && pits++ < hv.Pits) Put("hive_pit", o.X, o.Z, MathF.PI / 2); for (var n = 0; n < hv.Gardens; n++) { var a = MathF.PI * 0.6f + n * 0.5f; Put("hive_garden", p.HiveX + 105 * MathF.Cos(a), p.HiveZ + 105 * MathF.Sin(a), 0); }
         var left = w.Setup.Bugs; var size = _d.Household.Size; for (int n = 0, ring = 0, at = 0; left > 0; n++) { var r = 110 + ring * 44; var fit = (int)(MathF.Tau * r / 62); var a = (at + 0.5f * (ring & 1)) * MathF.Tau / fit; var part = Math.Min(left, size); if (part < 20 && n > 0 || RaiseHouse(part, SeamOf(_dice.Below(64)), p.HiveX + r * MathF.Cos(a), p.HiveZ + r * MathF.Sin(a)) < 0) break; left -= part; if (++at >= fit) { at = 0; ring++; } }
-        BeginHive(); SettleColonies(); KnowLanding(); // v0.1.1 (A6): the colonies of the landing are places 1..n (BattleSim.War.HiveOpen.cs)
-        for (var n = 0; n < Infantry; n++) if (_squads[n].Used > 0) { See(n); _g.Look(n); } Warm(); Tell(NewsKind.Told, "Landed. Destroy the Hive.", sx, sz);
+        BeginHive(); SettleColonies(); // v0.1.1 (A6): the colonies of the landing are places 1..n (BattleSim.War.HiveOpen.cs); v0.1.2 (C0, B3): the Hive no longer knows our landing for free
+        for (var n = 0; n < Infantry; n++) if (_squads[n].Used > 0) { See(n); _g.Look(n); } Warm();
     }
 
     /// <summary>v0.1.1 (item 14): the starter kit (war.json starterKit), built and finished within starterKit.within metres of the ship, each where a player's own building of that kind
     /// may stand (CanBuild: inside the ship's border, nothing in the way, a mine on its ore), at spots from the map's own dice like the ship's. Mines first (on the nearest field of their
-    /// ore), then the hand furnace (crewed before the works), then the rest as listed, the supply depot last, beside the works (v0.1.1b). They work at once with the workers who land.</summary>
+    /// ore), then the hand furnace (crewed before the works), then the rest as listed, the supply depots last: one beside the works (v0.1.1b), and "depot:mines" beside the first mine
+    /// (v0.1.2, B1 2.7: the dug ore has somewhere near to go). They work at once with the labourers who land. v0.1.2 (economy W1): then homes (starterKit.more) until the landing fits
+    /// under the population cap with starterKit.room to spare, as many as fit within the ring.</summary>
     private void StarterKit()
     {
         var kinds = _d.StarterKit.Kinds ?? []; var dice = new Dice(Dice.Mix(Seed ^ 0x5717E2C1UL)); var within = MathF.Max(60, _d.StarterKit.Within);
-        Structure? works = null; // v0.1.1b (note 27): the supply depot stands beside the works, so the men carrying its ammunition have a short walk
+        Structure? works = null, mine = null; // v0.1.1b (note 27): the supply depot stands beside the works, so the men carrying its ammunition have a short walk
         for (var pass = 0; pass < 4; pass++) foreach (var e in kinds)
         {
             var c = e.IndexOf(':'); var name = c < 0 ? e : e[..c]; var ore = c < 0 ? null : e[(c + 1)..]; var kind = BuildingKind(name); var does = kind < 0 ? Purpose.Bank : _d.Buildings[kind].Does;
-            if ((name == "mine" ? 0 : name == "hand_furnace" ? 1 : does == Purpose.Depot ? 3 : 2) != pass) continue; var s = KitOne(name, ore, ref dice, within, pass == 3 ? works : null); if (does == Purpose.Works && works is null) works = s;
+            if ((name == "mine" ? 0 : name == "hand_furnace" ? 1 : does == Purpose.Depot ? 3 : 2) != pass) continue;
+            if (does == Purpose.Depot && ore == "mines") { KitOne(name, null, ref dice, within, mine ?? works); continue; } // v0.1.2 (B1 2.7): the second depot, by the mines
+            var s = KitOne(name, ore, ref dice, within, pass == 3 ? works : null); if (does == Purpose.Works && works is null) works = s; if (name == "mine" && mine is null) mine = s;
         }
+        var more = _d.StarterKit.More; for (var n = 0; n < 40 && BuildingKind(more) >= 0 && PopUsed() + Math.Max(0, _d.StarterKit.Room) > PopCap() && PopCap() < _d.Population.Most; n++) if (KitOne(more, null, ref dice, within) is null) break;
     }
 
     private Structure? KitOne(string name, string? ore, ref Dice dice, float within, Structure? near = null)
@@ -281,8 +299,6 @@ public sealed partial class BattleSim
         var d = _d.Buildings[kind]; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 3; for (var i = 0; i < FirstBug && i < _b.Length; i++) { ref var b = ref _b[i]; if (b.Gone || b.Side != Side.Humans || b.Act == Act.Dead) continue; if ((b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z) < r * r) return true; } return false;
     }
 
-    /// <summary>v0.1.1 (A6): the Hive saw the ship come down with what it unpacked: it knows those from the landing (the one thing it knows without its bodies seeing it).</summary>
-    private void KnowLanding() { foreach (var s in _w!.Buildings) if (s.Side == Side.Humans && !s.Ruin) Know(s); }
 
     private int SeamOf(int n) { var name = _d.Household.Seams[n % _d.Household.Seams.Length]; return Array.FindIndex(_d.Shells, s => s.Name == name); }
 
@@ -304,7 +320,7 @@ public sealed partial class BattleSim
     /// <summary>The war's own part of a tick, one thread, always in this order. Groups have thought, nobody has moved yet.</summary>
     private void StepWar()
     {
-        Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); StepAide(); if (_tick % 20 == 7) { StepDigIn(); StepRepairDepots(); } /* Build 5 (C0): once a second */ } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) StepMedics();
+        StepDefences(); /* v0.1.2 (defences W3): the night, spotlights, wire and traps (BattleSim.War.Wire.cs) */ Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); StepAide(); if (_tick % 20 == 7) { StepDigIn(); StepRepairDepots(); } /* Build 5 (C0): once a second */ } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) StepMedics();
     }
 
     /// <summary>Once a second everybody who has far to go says where, so the maps he walks by are kept.</summary>
@@ -322,25 +338,31 @@ public sealed partial class BattleSim
 
     private void Marks() { var w = _w!; w.Mark = (w.Mark + 1) % 12; for (var s = 0; s < 3; s++) for (var g = 0; g < WarState.Goods; g++) { w.InWas[w.Mark, s, g] = w.In[s, g]; w.OutWas[w.Mark, s, g] = w.Out[s, g]; } }
 
-    private void Tell(NewsKind kind, string words, float x, float z) { var w = _w!; w.News[w.NewsN++ % w.News.Length] = new News(_tick, kind, words, x, z); if (kind is NewsKind.Alarm or NewsKind.Bad) Lost(words); if (kind == NewsKind.Alarm) _h.Add(new Happening(HappeningKind.Alarm, 0, -1, -1, 0, x, z, 0, default, 1)); }
 
     // ---- Eyes and ways
 
     /// <summary>While the table is made: two squads look about from where they stand, and the ground for the next is made ready in four parts.</summary>
     private void LookWar(int part) { var w = _w!; if (part < 2) { var k = part == 0 ? w.Look0 : w.Look1; if (k < 0) return; if (_squads[k].Able == 0) _g.Lookout[k] = Nowhere; else See(k); _g.Look(k); /* both at once: nobody may ask for a squad's eyes where they no longer are */ } else if (w.Look2 >= 0 && _squads[w.Look2] is { Able: > 0 } q) _g.Prepare(new Vector3(q.X, 0, q.Z), part - 2, 4); }
-    private void See(int squad) { var q = _squads[squad]; _g.Lookout[squad] = new Vector3(q.X, _g.Walk(q.X, q.Z) + 1.4f, q.Z); }
+    private void See(int squad) { var q = _squads[squad]; if (RoomEyeOf(q, out var eye)) { _g.Lookout[squad] = eye; return; } /* v0.1.2 (rooms W4): at its highest manned window */ _g.Lookout[squad] = new Vector3(q.X, _g.Walk(q.X, q.Z) + 1.4f, q.Z); }
 
     /// <summary>A person's way over a long distance: down his squad's map. 0: near enough for the fine way.</summary>
     private float LongWay(ref Body b, float x, float z)
     {
         float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 60) return 0; float gx = x - b.WayGX, gz = z - b.WayGZ, wx = b.WayX - b.X, wz = b.WayZ - b.Z; if (b.WayAt > 0 && _tick - b.WayAt < 10 && gx * gx + gz * gz < 1 && wx * wx + wz * wz > 4) return b.WayLong;
-        if (!_w!.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ)) { b.WayX = x; b.WayZ = z; } else if (!_g.Clear(b.X, b.Z, b.WayX, b.WayZ)) _w.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ, 2); b.WayAt = _tick; b.WayGX = x; b.WayGZ = z; return b.WayLong = d;
+        if (!_w!.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ, smooth: true)) { b.WayX = x; b.WayZ = z; } /* v0.1.2 (squads W4): smoothed, looking ahead */ else if (!_g.Clear(b.X, b.Z, b.WayX, b.WayZ)) _w.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ, 2); b.WayAt = _tick; b.WayGX = x; b.WayGZ = z; return b.WayLong = d;
     }
 
     /// <summary>The same for a bug: down its household's map, until it is near. Round the Hive they know every stone.</summary>
+    /// <remarks>v0.1.2 (defences W3, B10 critic 3): near the goal bodies walk straight, so wire stood before a trench would never turn them by the way maps alone: a small bug about to walk into
+    /// standing wire, whose Psybug didn't choose to go through, turns along it to the nearer gap or end (or mills along it past wire.detourMost; BattleSim.War.Wire.cs WireTurn).</remarks>
     private bool WayOut(ref Body b, Household h, float tx, float tz, float d, out float ox, out float oz)
     {
-        ox = oz = 0; if (d < 60 || h.Way == 0 || HomeGround(tx, tz) && HomeGround(b.X, b.Z) || !_w!.Ways.Next(h.Way - 1, b.X, b.Z, out var nx, out var nz)) return false;
+        var found = WayDown(ref b, h, tx, tz, d, out ox, out oz); if (WireTurn(ref b, h, found ? ox : tx - b.X, found ? oz : tz - b.Z, out var wx, out var wz)) { ox = wx; oz = wz; return true; } return found;
+    }
+
+    private bool WayDown(ref Body b, Household h, float tx, float tz, float d, out float ox, out float oz)
+    {
+        ox = oz = 0; if (d < 60 || h.Way == 0 || HomeGround(tx, tz) && HomeGround(b.X, b.Z) || !_w!.Ways.Next(h.Way - 1, b.X, b.Z, out var nx, out var nz, smooth: true)) return false; // v0.1.2 (squads W4): smoothed, looking ahead
         ox = nx - b.X; oz = nz - b.Z; var l = MathF.Max(0.1f, MathF.Sqrt(ox * ox + oz * oz)); var lane = (((uint)b.Id * 2654435761u >> 24) / 255f - 0.5f) * 26; float ux = ox / l, uz = oz / l; ox -= uz * lane; oz += ux * lane; if (_g.Clear(b.X, b.Z, b.X + ox, b.Z + oz)) return true;
         // Something stands there: straight down the map, and round a corner step by step.
         if (!_g.Clear(b.X, b.Z, nx, nz) && _w.Ways.Next(h.Way - 1, b.X, b.Z, out var mx, out var mz, 2)) { nx = mx; nz = mz; } ox = nx - b.X; oz = nz - b.Z; return true;

@@ -99,7 +99,7 @@ public sealed record WeaponSpec(string Id, string Model, string Kind, string Att
         var tracer = root["tracer"] as JsonObject;
         var loading = tracer?["loading"]?.GetValue<string>();
         if (loading is not null && LoadingFor(loading, false) is null)
-            throw new FormatException($"'tracer.loading' must be indicator, leader, belt_4_1 or every_round, not '{loading}'");
+            throw new FormatException($"'tracer.loading' must be indicator, leader, belt_4_1, every_round or bolt, not '{loading}'");
         var magazine = root["magazine"]?.GetValue<int>();
         if (magazine is <= 0)
             throw new FormatException("'magazine' must be above 0");
@@ -121,6 +121,7 @@ public sealed record WeaponSpec(string Id, string Model, string Kind, string Att
         "leader" => Loading.Leader,
         "belt_4_1" => Loading.FourToOne,
         "every_round" => Loading.EveryRound,
+        "bolt" => Loading.EveryRound, // v0.1.2 (lasers W2): every laser bolt is seen
         _ => null,
     };
 

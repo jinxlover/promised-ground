@@ -82,7 +82,9 @@ public class V011OpeningTests
         using (var s = BattleSim.NewWar(5, Ground)) // half its colonies lost
         {
             Run(s, 40); var m = s.HiveMindNow; var p = m.Places[1]; foreach (var h in Houses(s)) if (h.Used > 0 && m.PlaceOf[h.I] == 1) s.Do(new Cheat(CheatKind.Kill, X: h.X, Z: h.Z, Size: 60));
-            foreach (var b in (Structure?[])[p.Tower, p.Pit]) Call(s, "Wreck", b!, false); Run(s, 20 * 5); Assert.Equal(HivePlace.Lost, p.State); Assert.Equal(1, m.ColoniesLost); Assert.True(W(s).WokenAt >= 0); Assert.Equal(2, m.Why);
+            foreach (var b in (Structure?[])[p.Tower, p.Pit]) Call(s, "Wreck", b!, false); Run(s, 20 * 5); Assert.Equal(HivePlace.Lost, p.State); Assert.Equal(1, m.ColoniesLost);
+            // v0.1.2 (bugs W1): the Hive turns only once it has heard (a Psybug brings the word); here every Psybug of the colony died with it, so it is told by hand.
+            Assert.Equal(-1, W(s).WokenAt); p.LostHeard = true; m.ColoniesHeardLost++; Run(s, 20 * 2); Assert.True(W(s).WokenAt >= 0); Assert.Equal(2, m.Why);
         }
         using (var s = BattleSim.NewWar(5, Ground, With(("hive.hive.opening.patience", 0.05f)))) // the time (here three seconds, not two hours)
         { Run(s, 20 * 2); Assert.Equal(-1, W(s).WokenAt); Run(s, 20 * 3); Assert.True(W(s).WokenAt >= 0); Assert.Equal(3, s.HiveMindNow.Why); }
@@ -102,10 +104,11 @@ public class V011OpeningTests
     [Fact]
     public void WatchersKeepTheirDistanceAndComeFromAColony()
     {
-        using var s = BattleSim.NewWar(5, Ground); Run(s, 20 * 8); var m = s.HiveMindNow; var w = W(s); var op = new BattleData.OpeningData();
+        // v0.1.2 (bugs W1, no cheating): a colony watches only what it knows; here its own bugs have just seen the ship.
+        using var s = BattleSim.NewWar(5, Ground); Run(s, 2); var w0 = W(s); Call(s, "Know", w0.Ship, 1); Call(s, "Spotted", w0.Ship.X, w0.Ship.Z, 5, false, 1); Run(s, 20 * 8 - 2); var m = s.HiveMindNow; var w = W(s); var op = new BattleData.OpeningData();
         var watchers = Houses(s).Where(h => h.Used > 0 && h.Able > 0 && m.Doing[h.I] == HiveMind.Watching).ToList(); Assert.Equal(op.Watchers, watchers.Count);
         var ours = w.Buildings.Where(b => b.Side == Side.Humans && !b.Ruin).Select(b => new Vector2(b.X, b.Z)).Concat(s.Bodies.ToArray().Where(b => b.Side == Side.Humans && b.Act != Act.Dead).Select(b => new Vector2((float)b.X, (float)b.Z))).ToList();
-        foreach (var h in watchers) { Assert.True(m.PlaceOf[h.I] >= 1, "a watcher came from the Hive itself"); Assert.True(h.Used <= op.WatchSize + 1); var near = ours.Min(o => Vector2.Distance(o, new(h.GoX, h.GoZ))); Assert.InRange(near, op.WatchAt - 60, op.WatchAt + 60); }
+        foreach (var h in watchers) { Assert.True(m.PlaceOf[h.I] >= 1, "a watcher came from the Hive itself"); Assert.True(h.Used <= op.WatchSize + 1); var near = Vector2.Distance(new(w.Ship.X, w.Ship.Z), new(h.GoX, h.GoZ)); Assert.InRange(near, op.WatchAt - 60, op.WatchAt + 60); } // v0.1.2: from what the colony knows (the ship), not from what is truly there
     }
 
     [Fact]

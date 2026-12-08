@@ -1,7 +1,7 @@
 # A war on the whole planet in the hidden window: begun from the menu, seen from near and far, saved, left, loaded. Look at the pictures in FOLDER.
 # python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke FOLDER --script tools/planet.smoke.txt
 wait 30
-click New war
+click New Game
 wait 90
 pic newwar
 click Begin

@@ -183,7 +183,7 @@ public class SkinnedLoadTests
         {
             var model = GlbLoader.Load(Soldier(file));
             var skeleton = model.Skeleton!;
-            Assert.Equal(29, skeleton.Names.Length);
+            Assert.Equal(39, skeleton.Names.Length);   // B11: Mixamo's layout (tools/mixamo/skeleton.json)
             Assert.Equal("Hips", skeleton.Names[0]);
             Assert.Equal("LeftHand", skeleton.Names[skeleton.Parents[Array.IndexOf(skeleton.Names, "Rifle")]]);
             for (var i = 0; i < skeleton.Names.Length; i++)

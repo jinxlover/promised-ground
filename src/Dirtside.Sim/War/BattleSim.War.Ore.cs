@@ -12,6 +12,6 @@ public sealed partial class BattleSim
 
     private void FindNear(float x, float z)
     {
-        var reach = _d.Planet.Fields.Finds; foreach (var p in _w!.Planet.Patches) { if (p.Found) continue; float dx = p.X - x, dz = p.Z - z, r = reach + p.Radius; if (dx * dx + dz * dz > r * r) continue; p.Found = true; Tell(NewsKind.Good, $"Found: {NameOf(p.Good)}", p.X, p.Z); }
+        var reach = _d.Planet.Fields.Finds; foreach (var p in _w!.Planet.Patches) { if (p.Found) continue; float dx = p.X - x, dz = p.Z - z, r = reach + p.Radius; if (dx * dx + dz * dz > r * r) continue; p.Found = true; }
     }
 }

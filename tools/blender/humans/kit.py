@@ -147,9 +147,10 @@ class Kit:
         h = apex - spring; hw = w / 2; R = (hw * hw + h * h) / (2 * hw); top = math.asin(min(1, h / R)); left = [V((cx - hw + R - R * math.cos(top * i / n), spring + R * math.sin(top * i / n), 0)) for i in range(n + 1)]
         return [V((cx - hw, sill, 0))] + left + [V((2 * cx - p.x, p.y, 0)) for p in reversed(left[:-1])] + [V((cx + hw, sill, 0))]
 
-    def arch_wall(self, frame, x0, x1, y0, y1, arches, layer, depth, reveal=None, back=None, rim=None, rim_w=.16, rim_out=.07):
-        """A flat wall in the frame's XY plane (z out) with pointed recesses: arches [(cx, w, sill, spring, apex)]."""
-        n = (7, 3, 1)[self.d]; old = self.m; self.m = self.m @ frame; arches = sorted(arches); edges = [x0] + [x for c, w, *_ in arches for x in (c - w / 2, c + w / 2)] + [x1]; q = lambda a, b, c, d: self.face([(a, c, 0), (b, c, 0), (b, d, 0), (a, d, 0)], layer)
+    def arch_wall(self, frame, x0, x1, y0, y1, arches, layer, depth, reveal=None, back=None, rim=None, rim_w=.16, rim_out=.07, segs=None):
+        """A flat wall in the frame's XY plane (z out) with pointed recesses: arches [(cx, w, sill, spring, apex)]. segs: points in each half of
+        an arch's point (v0.1.2 warrenart: fewer for buildings with many open windows); none: by level."""
+        n = (7, 3, 1)[self.d] if segs is None else max(1, min(segs, (7, 3, 1)[self.d])); old = self.m; self.m = self.m @ frame; arches = sorted(arches); edges = [x0] + [x for c, w, *_ in arches for x in (c - w / 2, c + w / 2)] + [x1]; q = lambda a, b, c, d: self.face([(a, c, 0), (b, c, 0), (b, d, 0), (a, d, 0)], layer)
         for i in range(0, len(edges), 2):
             if edges[i + 1] - edges[i] > 1e-4: q(edges[i], edges[i + 1], y0, y1)
         for k, (cx, w, sill, spring, apex) in enumerate(arches):

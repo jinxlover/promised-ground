@@ -150,12 +150,17 @@ public sealed class FrameRenderer : IDisposable
     public OpenAir? Air { get; set; }
     public Quality Quality { get; }
     public SunLight Sun { get; set; } = SunLight.LookTest;
+    /// <summary>v0.1.2 (night W1): the day's light this frame (Scene/DayClock.cs; Play/Picture.cs sets it with <see cref="Sun"/>). Null: no day (the old look, the menu's battle):
+    /// the look's own exposure and colours, and no night.</summary>
+    public DayLight? Day { get; set; }
     /// <summary>Opaque things that cast sun shadows and write the depth prepass (terrain; later meshes and twigs).</summary>
     public List<IDepthCaster> Casters { get; } = [];
     /// <summary>Opaque passes after the terrain, in order (meshes). They draw their own depth through <see cref="Casters"/>.</summary>
     public List<IOpaquePass> Opaque { get; } = [];
     /// <summary>Moving things (also in <see cref="Casters"/> for shadows): their prepass writes depth and velocity.</summary>
     public List<IMovingPass> Moving { get; } = [];
+    /// <summary>v0.1.2 (lasers W2): the post pass, for what is drawn after TAA (<see cref="PostPass.Bolts"/>).</summary>
+    public PostPass Post => _post;
     /// <summary>Explosions and smoke, drawn after the opaque scene and before <see cref="Particles"/>.</summary>
     public IVolumeEffect? Volumes { get; set; }
     /// <summary>Debris, sparks and snow, after the volumes and before TAA (see <see cref="IParticleEffect"/>).</summary>
@@ -309,7 +314,7 @@ public sealed class FrameRenderer : IDisposable
             Screen = new Vector4(width, height, 1f / width, 1f / height),
             Jitter = new Vector4(jitter, frameIndex, 0f),
         };
-        LookConstants(ref constants, Look);
+        LookConstants(ref constants, Look, Day);
         for (var c = 0; c < ShadowPass.CascadeCount; c++)
         {
             constants.Cascades[c] = cascades.ViewProj[c];
@@ -325,6 +330,7 @@ public sealed class FrameRenderer : IDisposable
         _frame.Update(constants);
 
         Terrain?.PrepareMarks(time);
+        if (Ground is { } plants && Look.Day is { } dayLook) { plants.PlantsMost = dayLook.Plants; plants.PlantsNear = dayLook.PlantNear; } // v0.1.2 (night W1): the glowing plants' numbers
         Ground?.Prepare(info);
         foreach (var pass in Opaque)
             pass.Prepare(info);
@@ -403,15 +409,33 @@ public sealed class FrameRenderer : IDisposable
     }
 
     /// <summary>The look block of the frame constants, from planet.json "look" (today's values by default).</summary>
-    private static void LookConstants(ref FrameConstants c, Dirtside.Sim.Battle.BattleData.PlanetLook k)
+    private static void LookConstants(ref FrameConstants c, Dirtside.Sim.Battle.BattleData.PlanetLook k, DayLight? day)
     {
         static Vector3 V(float[] a) => new(a[0], a[1], a[2]);
-        c.LookSun = new Vector4(V(k.Sun), k.SunElevation); c.LookSky = new Vector4(V(k.Sky), k.Clouds); c.LookFog = new Vector4(k.Haze, k.HazeHeight, k.Exposure, 0f);
+        c.LookSun = new Vector4(V(k.Sun), day?.SunHeight ?? k.SunElevation); c.LookSky = new Vector4(V(k.Sky), k.Clouds); c.LookFog = new Vector4(k.Haze, k.HazeHeight, day?.Exposure ?? k.Exposure, 0f);
         c.LookAmbient = new Vector4(V(k.Bounce), k.BounceAo); c.LookWater = new Vector4(V(k.Water), k.WaterMirror); c.LookGrade = new Vector4(k.Saturation, k.Contrast, k.ShadowCool, k.HighlightWarm);
         c.LookBlood = new Vector4(V(k.Blood), 0f); c.LookJuice = new Vector4(V(k.Juice), k.JuiceMetal);
         var colours = k.Colours; for (var i = 0; i < colours.Length; i++) c.LookColours[i] = new Vector4(V(colours[i]), 0f);
         Dirtside.Liquid.LiquidColours.Fill(ref c, k); // liquid-look W3: blood and bug juice from planet.json "look" "liquid"
         Dirtside.Ground.GroundNumbers.Fill(ref c, k); // look-wire W4: how the ground varies, from planet.json "look" "ground"
+        // v0.1.2 (night W1, B4 critic 2): the haze tint and the glow round the light follow the hour (look.day.keys), so the sun's ember halo never sits round the moon.
+        if (day is { } d) { c.LookColours[HazeTintSlot] = new Vector4(d.HazeTint, 0f); c.LookColours[SkyGlowSlot] = new Vector4(d.SkyGlow, 0f); }
+        NightConstants(ref c, k, day);
+    }
+    private static readonly int HazeTintSlot = Array.IndexOf(Dirtside.Sim.Battle.BattleData.PlanetLook.ColourNames, "hazeTint"), SkyGlowSlot = Array.IndexOf(Dirtside.Sim.Battle.BattleData.PlanetLook.ColourNames, "skyGlow");
+
+    /// <summary>v0.1.2 (night W1): the night block (FrameConstants.Night ...). Without a day: night 0, nothing shows.</summary>
+    private static void NightConstants(ref FrameConstants c, Dirtside.Sim.Battle.BattleData.PlanetLook k, DayLight? day)
+    {
+        static Vector3 C(float[]? a, Vector3 or) => a is { Length: >= 3 } ? new Vector3(a[0], a[1], a[2]) : or;
+        var d = k.Day; var lamps = d is null ? 1f : MathF.Max(0, d.OurLamps); var moon = d?.Moon ?? new Dirtside.Sim.Battle.BattleData.MoonLook();
+        if (day is not { } n) { c.Night = new Vector4(0, 0, d?.PlantGlow ?? 0, d?.BugGlow ?? 0); c.MoonDirection = new Vector4(0, -1, 0, 0); c.MoonColour = Vector4.Zero; c.StarsColour = new Vector4(C(k.Stars, Vector3.One), 1); }
+        else
+        {
+            c.Night = new Vector4(n.Night, n.Stars, d?.PlantGlow ?? 0, d?.BugGlow ?? 0); c.MoonDirection = new Vector4(n.Moon, Math.Clamp(moon.Size, 0, 30) * MathF.PI / 360);
+            c.MoonColour = new Vector4(C(k.Moon, new Vector3(0.75f, 0.8f, 0.9f)), n.MoonShown); c.StarsColour = new Vector4(C(k.Stars, Vector3.One), 1 + (lamps - 1) * n.Night);
+        }
+        c.PlantGlow = new Vector4(C(k.PlantGlow, new Vector3(0.55f, 0.5f, 0.95f)), MathF.Max(0, d?.PlantWet ?? 0)); c.BugGlow = new Vector4(C(k.BugGlow, new Vector3(0.75f, 0.95f, 0.5f)), d?.BugFade ?? 6);
     }
 
     /// <summary>Light thrown back up by the snow field (what downward-facing surfaces see).</summary>

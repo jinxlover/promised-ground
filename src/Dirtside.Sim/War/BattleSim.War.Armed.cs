@@ -26,10 +26,10 @@ public sealed partial class BattleSim
     internal const float RackUp = 2.9f, RackBack = 0.8f;
     private const string SowerReady = "Ready", SowerSettling = "Settling", SowerLegsUp = "Legs up: Space sets them down", SowerRaising = "Raising the legs", SowerTurn = "Turn the truck",
         SowerLaying = "Laying the rack", SowerLoading = "Loading", SowerEmpty = "Out of rockets", SowerTooNear = "Too near", SowerTooFar = "Too far",
-        SowerMoving = "Stop to fire", SowerNoCrew = "Nobody left to fire it", SowerHoldFire = "Hold fire is on", SowerNoSmoke = "No smoke rockets",
+        SowerMoving = "Stop to fire", SowerNoCrew = "Nobody left to fire it", SowerGunOut = "Gun out", SowerHoldFire = "Hold fire is on", SowerNoSmoke = "No smoke rockets",
         SowerFiringWord = "Firing", SowerReloading = "Reloading", SowerDriving = "Driving", SowerHolding = "Holding", SowerFetching = "Fetching rockets", SowerScooting = "Moving off after firing",
         SowerNoStore = "Out of rockets, none near", SowerStopFirst = "Stop first";
-    private static readonly string NoTruckFits = $"Most trucks: {TruckSlots} of {TruckSlots}";
+    private static readonly string NoTruckFits = $"Most vehicles: {TruckSlots} of {TruckSlots}";
     /// <summary>The last "most Sowers" sentence and the two numbers it was made from, so the works says it without making a new one each time.</summary>
     [Save.Made("words made from numbers when asked")] private string _armedWhy = ""; [Save.Made("words made from numbers when asked")] private int _armedWhyOf = -1;
 
@@ -50,17 +50,17 @@ public sealed partial class BattleSim
     /// goes back into the works' own store, where it was taken from. One thread.</summary>
     private void RaiseArmed(Structure s)
     {
-        var w = _w!; var a = _d.RocketTruck; var r = _d.Recipes[s.Recipe]; var crew = CrewOf(Made.Sower);
+        var w = _w!; var a = _d.RocketTruck; var r = _d.Recipes[s.Recipe]; var crew = r.Pop;
         void Back(string why) { for (var g = 1; g < WarState.Goods; g++) { s.Has[g] += r.Cost[(Good)g]; w.Out[(int)s.Side, g] -= r.Cost[(Good)g]; } s.Why = why; }
         if (ArmedWhyNot() is { Length: > 0 } why) { Back(why); return; }
-        if (!TakeIdleWorkers(crew, out var few)) { Back(few); return; } // Build 5: its crew from idle workers (Crews.cs)
+        if (!TakePeople(crew, out var few)) { Back(few); return; } // v0.1.2 (economy W1): its crew needs room under the population cap (Crews.cs)
         var off = KindOf(s).HalfDeep + 9; float x = s.X + MathF.Sin(s.Yaw) * off, z = s.Z + MathF.Cos(s.Yaw) * off; var t = FreeTruck(); var k = RaiseSquad(Trade.Armed, Math.Clamp(a.Crew, 1, _d.Squads.Size), x, z);
-        if (k < 0 || t < 0 || !RaiseHand(Trade.Trucks, x, z)) { GiveBackWorkers(crew); Back("No room for another Sower"); return; } // ArmedWhyNot saw room for both: not expected
+        if (k < 0 || t < 0 || !RaiseHand(Trade.Trucks, x, z)) { Back("No room for another Sower"); return; } // ArmedWhyNot saw room for both: not expected
         var truck = FirstTruck + t; ref var b = ref _b[truck]; b.Hp = b.Full = a.Health; b.Yaw = b.AimYaw = s.Yaw; b.AimPitch = a.FireLeast; b.Shell = SowerShell; var q = _squads[k]; q.Truck = truck;
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, Armed = true, CrateAt = _tick, StillSince = _tick, RocketsLeft = Math.Max(0, a.Rockets), AimYaw = 0, AimPitch = a.FireLeast, LastX = float.NaN, LastZ = float.NaN };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; m.Grenades = 0; m.Yaw = m.AimYaw = s.Yaw; } // they get on in the next half second (Armed): the truck isn't in this tick's table yet
-        Tell(NewsKind.Good, "Sower ready", x, z); float rx = s.RallyX - x, rz = s.RallyZ - z; if (s.RallyOn >= 0 || rx * rx + rz * rz > 20 * 20) Muster(q, s); // the works' meeting point, as the ship's (BattleSim.War.Build.cs)
+        float rx = s.RallyX - x, rz = s.RallyZ - z; if (s.RallyOn >= 0 || rx * rx + rz * rz > 20 * 20) Muster(q, s); // the works' meeting point, as the ship's (BattleSim.War.Build.cs)
     }
 
     /// <summary>Twice a second, one thread (from <see cref="StepRides"/>): the crew get on; it drives where its squad is told, turns to face a fire mission's target, scoots after a salvo,
@@ -73,15 +73,16 @@ public sealed partial class BattleSim
         if (Steered(truck)) { r.Shells = 0; return; } // the hands drive it (BattleSim.Steer.cs)
         var going = q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz);
         if (going && left < 8) { q.Order = Order.Hold; q.Since = _tick; going = false; }
-        if (going) { r.Mission = r.Rippling = false; r.Shells = 0; Drive(t, ref r, ref b, q.GoX, q.GoZ); return; } // told to move: it goes, whatever it was doing
+        if (going && q.Order == Order.Counter && !r.Mission && !q.HoldFire && r.RocketsLeft > 0 && ArmourGun(truck - FirstTruck) && (_tick / 10 + t) % 4 == 0) SowerChooses(truck, ref r); // v0.1.2 (armour W4, B13 gap 5): attacking, it stops to fire on the way
+        if (going && !(q.Order == Order.Counter && r.Mission)) { r.Mission = r.Rippling = false; r.Shells = 0; Drive(t, ref r, ref b, q.GoX, q.GoZ); return; } // told to move: it goes, whatever it was doing
         if (r.Mission)
         {
             var (x, z) = WalkPoint(r); var why = SowerWhy(truck, x, z);
-            if (ReferenceEquals(why, SowerTooNear) || ReferenceEquals(why, SowerTooFar) || ReferenceEquals(why, SowerEmpty) || ReferenceEquals(why, SowerNoCrew)) { r.Mission = r.Rippling = false; Stand(truck, ref b); return; } // it can't: the order is over
+            if (ReferenceEquals(why, SowerTooNear) || ReferenceEquals(why, SowerTooFar) || ReferenceEquals(why, SowerEmpty) || ReferenceEquals(why, SowerNoCrew) || ReferenceEquals(why, SowerGunOut)) { r.Mission = r.Rippling = false; Stand(truck, ref b); return; } // it can't: the order is over
             if (ReferenceEquals(why, SowerTurn))
             {
                 if (r.Ranged > 0) { Salvoed(truck, ref r); return; } // a walked line that bends out past the rack's turn: the salvo ends there
-                var bear = MathF.Atan2(x - b.X, z - b.Z); Drive(t, ref r, ref b, b.X + MathF.Sin(bear) * a.TurnAhead, b.Z + MathF.Cos(bear) * a.TurnAhead); return; // it fires over the cab: the truck turns to face it
+                if (r.Legs != 0) { Drive(t, ref r, ref b, b.X, b.Z); return; } Stand(truck, ref b); FaceTo(truck, x, z, a.TraverseMost * 0.5f); return; // it fires over the cab: the truck turns to face it (v0.1.2, drive W3: a real turn where it stands, Drive.cs Facing)
             }
             Stand(truck, ref b); return; // stopped: StepSowers puts the legs down, lays the rack and ripples
         }
@@ -152,7 +153,7 @@ public sealed partial class BattleSim
             float wantYaw = 0, wantPitch = a.FireLeast; var rack = RackAt(b);
             if (float.IsFinite(x + z)) { float dx = x - rack.X, dz = z - rack.Z, d = MathF.Sqrt(dx * dx + dz * dz); wantYaw = Math.Clamp(Angle(b.Yaw, MathF.Atan2(dx, dz)), -a.TraverseMost, a.TraverseMost); wantPitch = RocketPath.Elevation(motor, d, _g.Walk(x, z) - rack.Y, a.FireLeast, 1.2f); }
             else if (r.Legs != 0) { wantYaw = r.AimYaw; wantPitch = r.AimPitch; }
-            r.AimYaw += Math.Clamp(wantYaw - r.AimYaw, -a.Traverse * Dt, a.Traverse * Dt); r.AimPitch += Math.Clamp(wantPitch - r.AimPitch, -a.ElevateRate * Dt, a.ElevateRate * Dt); b.AimYaw = b.Yaw + r.AimYaw; b.AimPitch = r.AimPitch;
+            var turn = TankTraverse(r, a.Traverse, _d.Crews.Sower) * ArmourTurn(t) * Dt; /* v0.1.2 (armour W4): its rack mount and gunner */ /* v0.1.2 (B1 2.9, the owner q4: every crewed gun): the rack turns slower short of crew */ r.AimYaw += Math.Clamp(wantYaw - r.AimYaw, -turn, turn); r.AimPitch += Math.Clamp(wantPitch - r.AimPitch, -a.ElevateRate * Dt, a.ElevateRate * Dt); b.AimYaw = b.Yaw + r.AimYaw; b.AimPitch = r.AimPitch;
             // Left alone with a mission, stopped and facing it: the legs go down.
             if (!steered && r.Mission && r.Legs == 0 && !moving && _task[i].Duty == Duty.Hold && float.IsFinite(x + z) && MathF.Abs(Angle(b.Yaw, MathF.Atan2(x - b.X, z - b.Z))) <= a.TraverseMost) { r.Legs = 1; r.CrateAt = _tick; r.TurnTo = b.Yaw; }
             r.Rippling = trigger && r.Legs is 1 or 2 && r.RocketsLeft > 0 && (steered || !_squads[r.Squad].HoldFire); // about to fire or firing: our men keep out from behind it (BattleSim.SelfCare.cs)
@@ -164,7 +165,7 @@ public sealed partial class BattleSim
                 continue;
             }
             // Loading: stopped beside a supply depot or the repair depot that has rockets, one at a time (rocketTruck.reload for a full load).
-            if (r.RocketsLeft < a.Rockets && !moving && r.Cool <= 0.001f && TakeRockets(b.X, b.Z, 1) == 1) { r.RocketsLeft++; r.Cool = a.Reload / MathF.Max(1, a.Rockets); }
+            if (r.RocketsLeft < a.Rockets && !moving && r.Cool <= 0.001f && TakeRockets(b.X, b.Z, 1) == 1) { r.RocketsLeft++; r.Cool = a.Reload / MathF.Max(1, a.Rockets) * ArmourReload(t); RefillSmoke(t); } // v0.1.2 (armour W4): no loader, a hit launcher: slower; its smoke filled
         }
     }
 
@@ -181,7 +182,7 @@ public sealed partial class BattleSim
     private string SowerWhy(int i, float x, float z)
     {
         if (_w is null || i < FirstTruck || i >= FirstTruck + TruckSlots) return SowerNoCrew; ref readonly var r = ref _w.Rides[i - FirstTruck]; ref var b = ref _b[i]; var a = _d.RocketTruck;
-        if (!r.Armed || r.Lift == Lift.None || !b.Able || _squads[r.Squad].Able == 0) return SowerNoCrew; if (r.RocketsLeft <= 0) return SowerEmpty; var steered = Steered(i);
+        if (!r.Armed || r.Lift == Lift.None || !b.Able || _squads[r.Squad].Able == 0) return SowerNoCrew; if (r.RocketsLeft <= 0) return SowerEmpty; var steered = Steered(i); if (!ArmourGun(i - FirstTruck)) return SowerGunOut; // v0.1.2 (armour W4)
         if (!steered && _squads[r.Squad].HoldFire) return SowerHoldFire;
         float dx = x - b.X, dz = z - b.Z, d2 = dx * dx + dz * dz; if (d2 < a.Least * a.Least) return SowerTooNear; if (d2 > a.Reach * a.Reach) return SowerTooFar;
         if (MathF.Abs(Angle(b.Yaw, MathF.Atan2(dx, dz))) > a.TraverseMost + 0.02f) return SowerTurn;
@@ -289,22 +290,32 @@ public sealed partial class BattleSim
         var truck = FirstTruck + t; ref readonly var r = ref _w!.Rides[t]; ref var b = ref _b[truck]; var a = _d.RocketTruck; float x = fire.X, z = fire.Z; var why = SowerWhy(truck, x, z);
         var can = why.Length == 0 || ReferenceEquals(why, SowerTurn) || ReferenceEquals(why, SowerLaying) || ReferenceEquals(why, SowerLoading) || ReferenceEquals(why, SowerSettling) || ReferenceEquals(why, SowerMoving) || ReferenceEquals(why, SowerRaising) || ReferenceEquals(why, SowerHoldFire);
         float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var flight = SalvoMotor.TimeTo(d * 1.05f); var wait = r.Legs == 2 ? 0 : a.Settle;
-        var n = Math.Min(r.RocketsLeft, fire.What == (int)FireSize.Short ? Math.Max(1, a.Rockets / 2) : a.Rockets); var oval = a.SpreadLong * d;
-        return new FireGuess(can, can ? "" : why, wait + flight, oval, n, r.RocketsLeft, CountNear(x, z, oval, Side.Bugs), CountNear(x, z, oval + a.DangerClose, Side.Humans), Watched(x, z), a.SpreadLong * d * 2, a.SpreadWide * d * 2);
+        var n = Math.Min(r.RocketsLeft, fire.What == (int)FireSize.Short ? Math.Max(1, a.Rockets / 2) : a.Rockets); var oval = a.SpreadLong * d; var mark = SowerMark(t, fire.X, fire.Z, fire.ToX, fire.ToZ); // v0.1.2 (B8): its oval, or the strip it walks
+        return new FireGuess(can, can ? "" : why, wait + flight, oval, n, r.RocketsLeft, Inside(mark, 0, Side.Bugs), Inside(mark, a.DangerClose, Side.Humans), Watched(x, z), a.SpreadLong * d * 2, a.SpreadWide * d * 2, mark, a.DangerClose);
     }
 
     /// <summary>What a Sower's fire mission has come to: its line (or spot), rockets still to come, the next one in.</summary>
     private FireNow SowerFiring(int t)
     {
         ref readonly var r = ref _w!.Rides[t]; if (!r.Mission) return default; float lx = float.IsFinite(r.LastX) ? r.LastX : r.AimX, lz = float.IsFinite(r.LastZ) ? r.LastZ : r.AimZ;
-        return new FireNow(true, false, Watched(r.AimX, r.AimZ), lx, lz, r.AimX, r.AimZ, 0, r.Cool, MathF.Max(0.05f, _d.RocketTruck.Ripple), r.Left);
+        return new FireNow(true, false, Watched(r.AimX, r.AimZ), lx, lz, r.AimX, r.AimZ, 0, r.Cool, MathF.Max(0.05f, _d.RocketTruck.Ripple), r.Left, SowerMark(t, lx, lz, r.AimX, r.AimZ));
+    }
+
+    /// <summary>v0.1.2 (B8): the Sower's mark for a salvo from X, Z to ToX, ToZ (the same point: a spot). A spot: its oval (rocketTruck spreadLong by spreadWide of the range from the rack,
+    /// long along the flight), the hard edge every rocket lands in. A line: the strip the oval walks along, as wide as the oval is long at the farther end (it holds every rocket).</summary>
+    private LandMark SowerMark(int t, float x, float z, float toX, float toZ)
+    {
+        if (!float.IsFinite(x + z)) return default; ref var b = ref _b[FirstTruck + t]; var a = _d.RocketTruck; var rack = RackAt(b); var from = new Vector2(rack.X, rack.Z); Vector2 p = new(x, z), q = float.IsFinite(toX + toZ) ? new Vector2(toX, toZ) : p;
+        var line = q - p; var len = line.Length(); var mid = (p + q) / 2;
+        if (len <= 2) { var way = p - from; var d = way.Length(); way = d > 0.1f ? way / d : new Vector2(0, 1); return new LandMark(p, way, 2 * a.SpreadWide * d, 2 * a.SpreadLong * d, 0, MarkShape.Oval); }
+        var far = MathF.Max(Vector2.Distance(from, p), Vector2.Distance(from, q)); return new LandMark(mid, line / len, 2 * MathF.Max(a.SpreadLong, a.SpreadWide) * far, len, 0, MarkShape.Walk);
     }
 
     /// <summary>The crew of a vehicle that rides it (BattleSim.Men.cs): on a Sower they only ride (the rockets are the truck's); on the Ox its gunner works its rail gun (BattleSim.War.Tank.cs),
     /// turning his gun by himself and shooting by the soldiers' rules. Many threads: writes only himself and deeds.</summary>
     private void Mans(int i, ref Body b, Squad q, FxList fx)
     {
-        if (q.Trade == Trade.Armed) { RidesAlong(ref b); return; }
+        if (q.Trade == Trade.Armed || SeatedInside(i)) { RidesAlong(ref b); return; } // v0.1.2 (armour W4): moved over to a seat inside, he works no deck gun
         var aim = b.AimYaw; var act = b.Act; var since = b.ActTime; RidesAlong(ref b); if (!b.Riding) return; b.Yaw = b.AimYaw = aim; if (act is Act.Aim or Act.Fire or Act.Reload) { b.Act = act; b.ActTime = since; } if (b.Down) return;
         b.Cool -= Dt; b.Think -= Dt; if (b.Think <= 0) { b.Think = 0.2f + 0.1f * b.Dice.Unit(); b.Grenades = 0; Look(i, ref b, q, fx); }
         var w = WeaponOf(b); if (b.Reload > 0) { Do(ref b, Act.Reload); b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); return; }

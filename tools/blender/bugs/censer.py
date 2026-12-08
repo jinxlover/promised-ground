@@ -44,9 +44,10 @@ def build():
     hairs(B, B.by("head").surf, "head", "head", [(.5 + x, v, s) for x, v, s in ((.33, .75, 1), (-.33, .75, 1), (.36, .6, .8), (-.36, .6, .9))], .11, .0048, name="hh", share=h0, lean=.35)
     finish.gore(B); B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, ACTS, 1.9, 1.0, {"load": "plate_3", "mouth": "abd_b"}); return B
 
-ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.5), "Run": dict(clip="run", speed=3.3), "Strike": dict(clip="strike", others=["strike_b"]), "Fire": dict(clip="spray"), "Flinch": dict(clip="flinch"), "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
+ACTS = {"Climb": dict(clip="climb"), "Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.5), "Run": dict(clip="run", speed=3.3), "Strike": dict(clip="strike", others=["strike_b"]), "Fire": dict(clip="spray"), "Flinch": dict(clip="flinch"), "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
 HOW = dict(ts=1.15, walk=(1.5, .867, .64, .10), run=(3.3, .60, .44, .13), bob=.026, kind="claw", roll=1.25)
 def clips(an, only):
+    if not only or "climb" in only: import climb; climb.clip(an)   # v0.1.2 (rooms W4): up a wall to a window (climb.py)
     heavy.clips(an, (only or {"idle", "walk", "run", "strike", "strike_b", "flinch", "emerge", "work", "die", "die_b"}) - {"spray"} or {"none"}, HOW)
     if not only or "spray" in only:                                # braces low, the belly swells back, then the whole tail whips forward and shudders as it empties
         from anim import Pose, feelers, jaws, mouth, plates, key, A, ss
@@ -55,3 +56,4 @@ def clips(an, only):
             P = Pose(an); S = an.S; back = key(u, (0, 0), (.22, 1), (.30, 1.05), (.38, -.85), (.70, -.75), (1, 0)); go = ss(.34, .40, u) * ss(.88, .66, u); sh = go * np.sin(t * 70); P.pos = P.pos + A(-.05 * back, 0, -.07 * ss(0, .2, u) * ss(1, .75, u)) * S; P.rot = A(.02 * sh, .05 - .05 * back - .05, 0)
             P.add("abd_a", (0, -.16 * back, .02 * sh)); P.add("abd_b", (0, -.26 * back + .03 * sh, .02 * sh)); P.add("neck", (0, .10 * back, 0)); P.add("head", (0, .10 * back, 0)); plates(P, lambda i: max(back, 0) + .6 * sh, .12); jaws(P, .1 + .3 * go); feelers(P, t, T, .6); mouth(P, t, T); P.both("feel_l_a", (0, -.5 * go, 0)); return P
         an.clip("spray", 46, f, False)
+    import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py)

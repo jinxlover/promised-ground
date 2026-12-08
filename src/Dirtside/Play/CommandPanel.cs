@@ -11,8 +11,9 @@ namespace Dirtside.Play;
 public sealed partial class Commands
 {
     /// <summary>What the panel stands for, by what is in hand (several kinds: the first of these).</summary>
-    /// <summary>v0.1.1 (A3.3): every unit kind its own panel. Tank: the battle tank (the Ox); GunTank: the howitzer tank. Truck: cargo trucks (owed-window): Move, Stop, Back to work.</summary>
-    public enum PanelKind { None, Engineers, Plough, Workers, Squad, Sower, Tank, GunTank, Guns, /* v0.1.1 (owed-window): cargo trucks */ Truck }
+    /// <summary>v0.1.1 (A3.3): every unit kind its own panel. Tank: the battle tank (the Ox); GunTank: the howitzer tank. Truck: the transport (owed-window; v0.1.2 the CX-12 Troop Transport).</summary>
+    public enum PanelKind { None, Engineers, Plough, Workers, Squad, Sower, Tank, GunTank, Guns, /* v0.1.1 (owed-window): cargo trucks; v0.1.2 the CX-12 Troop Transport */ Truck,
+        /* v0.1.2 (C0; defences W3 selects it): a spotlight */ Spotlight }
 
     private static readonly (string Deed, string Says)[] Buttons = [("move", "Move"), ("attack", "Attack"), ("stop", "Stop"), ("hold", "Hold"), ("holdfire", "Hold fire"), ("patrol", "Patrol"), ("back", "Fall back")];
     private static readonly (string Name, string Says, Formation? Shape, string Deed, string Icon)[] Rows = [("auto", "Auto", null, "", "formation.auto"), ("line", "Line", Formation.Line, "line", "formation.line"), ("loose", "Loose", Formation.Loose, "loose", "formation.loose"), ("column", "Column", Formation.Column, "column", "formation.column"), ("ring", "Ring", Formation.Ring, "ring", "formation.ring")];
@@ -24,21 +25,28 @@ public sealed partial class Commands
     private static readonly Cell CMove = new("order.move", "Move", "move"), CAttack = new("order.attack", "Attack move", "attack"), CStop = new("order.stop", "Stop", "stop"), CHoldIt = new("order.hold", "Hold", "hold"),
         CBuildIt = new("order.build", "Build", "build"), CTrench = new("order.trench", "Trench", "build"), CFire = new("order.firemission", "Fire mission", "artillery"), CBack = new("order.back", "Fall back", "back"),
         CHoldFire = new("order.holdfire", "Hold fire", "holdfire"), CPatrol = new("order.patrol", "Patrol", "patrol"), CJoin = new("order.join", "Join", "join"), CSplit = new("order.part", "Split", "part"),
-        CAide = new("order.commander", "Commander", ""), CUndo = new("order.deconstruct", "Deconstruct", "deconstruct"), CShells = new("order.fire", "Fire", "artillery"), CWork = new("order.work", "Back to work", "work");
+        CAide = new("order.commander", "Commander", ""), CUndo = new("order.deconstruct", "Deconstruct", "deconstruct"), CShells = new("order.fire", "Fire", "artillery");
+    // v0.1.2 (C0): each sends its contract order (Orders.cs); the rules refuse it silently until the track named lands. Key "-": none (a panel button only).
+    private static readonly Cell CEntrench = new("order.entrench", "Entrench", "entrench"), CStand = new("order.stand", "Stand", "stance.stand"), CCrouch = new("order.crouch", "Crouch", "stance.crouch"),
+        CProne = new("order.prone", "Lie down", "stance.prone"), CGetCrate = new("order.getcrate", "Get crate", "getcrate"), CUnload = new("order.unload", "Unload", "unload"),
+        CTakeAmmo = new("crate.takes.ammo", "Cartridges", "-"), CTakeShells = new("crate.takes.shells", "Shells", "-"), CTakeRockets = new("crate.takes.rockets", "Rockets", "-"),
+        CReverse = new("order.reverse", "Reverse", "reverse"), CFace = new("order.face", "Face", "-"), CPackUp = new("order.packup", "Pack up", "packup"), CSetUp = new("order.setup", "Set up", "-"),
+        CTow = new("order.tow", "Tow", "tow"), CPoint = new("order.point", "Point", "-"), CSweep = new("order.sweep", "Sweep", "-");
 
-    /// <summary>A3.3 (the owner: every unit kind its own panel, listing what it can do): the buttons of each kind, in order, four to a row (docs/CONTRACTS.md, the command panel table).
-    /// The rifle squad also has the formation row.</summary>
+    /// <summary>A3.3 (the owner: every unit kind its own panel, listing what it can do): the buttons of each kind, in order, three to a row (docs/CONTRACTS.md, the command panel table).
+    /// The rifle squad also has the formation row. v0.1.2 (C0): the rows laid out once for every track (crates, entrench, drive, artillery, defences); each track wires its own.</summary>
     private static Cell[] RowOf(PanelKind kind) => kind switch
     {
-        PanelKind.Squad => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CTrench, CBuildIt, CJoin, CSplit, CAide],
-        PanelKind.Engineers => [CMove, CAttack, CStop, CHoldIt, CBuildIt, CUndo],
-        PanelKind.Plough => [CMove, CStop, CHoldIt, CBuildIt, CUndo],
+        PanelKind.Squad => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CTrench, CBuildIt, CJoin, CSplit, CAide, CEntrench, CStand, CCrouch, CProne, CGetCrate, CTakeAmmo, CTakeShells, CTakeRockets, CUnload],
+        PanelKind.Engineers => [CMove, CAttack, CStop, CHoldIt, CBuildIt, CUndo, CEntrench],
+        PanelKind.Plough => [CMove, CStop, CHoldIt, CBuildIt, CUndo, CReverse, CTow],
         PanelKind.Workers => [CBuildIt, CUndo], // workers aren't a group that walks where it is sent: they go where the work is (the table's Move and Stop corrected to what the rules take)
-        PanelKind.Sower => [CMove, CStop, CHoldIt, CFire, CHoldFire],
-        PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire],
-        PanelKind.GunTank => [CMove, CStop, CHoldIt, CShells, CHoldFire],
-        PanelKind.Guns => [CShells, CStop, CHoldFire],
-        PanelKind.Truck => [CMove, CStop, CWork], // v0.1.1 (owed-window): a cargo truck drives where it is sent and waits there until Back to work
+        PanelKind.Sower => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CFire],
+        PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CTow, CShells], // v0.1.2 (armour W4): the Ox fires at a spot
+        PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CShells],
+        PanelKind.Guns => [CShells, CStop, CHoldFire, CPackUp, CSetUp],
+        PanelKind.Truck => [CMove, CStop, CUnload, CReverse, CFace, CTow], // v0.1.2 (drive W3): Face for a stopped transport // v0.1.2 (artillery W2): Tow on the vehicles with a hitch (war.json guns.towBy)
+        PanelKind.Spotlight => [CPoint, CSweep],
         _ => [],
     };
     private static readonly Cell[][] Rows_ = Enum.GetValues<PanelKind>().Select(RowOf).ToArray();
@@ -90,7 +98,7 @@ public sealed partial class Commands
     {
         if (_truckN > 0) return TruckHeader(c); // v0.1.1 (owed-window)
         var key = _workers ? -7 : _chosenWas * 31 + _menN; if (key == _headerKey) return _header; _headerKey = key;
-        if (_workers) return _header = "Workers"; var first = -1; var many = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (first < 0) first = i; many++; }
+        if (_workers) return _header = "Labourers"; var first = -1; var many = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (first < 0) first = i; many++; }
         if (first < 0) return _header = ""; var name = _g[first].Kind switch { GroupKind.Vehicle => VehicleName(c, _g[first]), _ => NameOf(_g[first]) }; // Engineers: "Engineer team N" (note 10)
         return _header = many > 1 ? $"{name} and {many - 1} more" : name;
     }
@@ -110,12 +118,13 @@ public sealed partial class Commands
         _panelShown = false; if (c.MapOpen || c.Direct != DirectView.None || _kind == PanelKind.None) return;
         var row = Rows_[(int)_kind]; var tall = PanelTall(row.Length, _kind == PanelKind.Squad); var top = UiStyle.TopBar + 8; // v0.1.1b (note 10): its own height, from its rows
         var at = new Vector2(MathF.Max(0, ui.Size.X - CornerRight - PanelWide), MathF.Max(top, ui.Size.Y - 8 - tall)); var cards = CardsLayout(c, at.Y - 4 - top); // the men's cards get only the room above it
-        _blockAt = new Vector2(at.X, at.Y - (cards.Y > 0 ? cards.Y + 4 : 0)); _blockSize = new Vector2(PanelWide, at.Y + tall - _blockAt.Y); _panelShown = true; ui.Call("orders.block", _blockAt, _blockSize); c.Labels.Keep(_blockAt, _blockSize);
-        if (cards.Y > 0) DrawCards(c, ui, _blockAt);
+        var machines = MachinesLayout(c, at.Y - 4 - top - (cards.Y > 0 ? cards.Y + 4 : 0)); // v0.1.2 (rtsui, gap 34): the machine cards above the men's
+        _blockAt = new Vector2(at.X, at.Y - (cards.Y > 0 ? cards.Y + 4 : 0) - (machines > 0 ? machines + 4 : 0)); _blockSize = new Vector2(PanelWide, at.Y + tall - _blockAt.Y); _panelShown = true; ui.Call("orders.block", _blockAt, _blockSize); c.Labels.Keep(_blockAt, _blockSize);
+        if (machines > 0) DrawMachines(c, ui, _blockAt); if (cards.Y > 0) DrawCards(c, ui, _blockAt + new Vector2(0, machines > 0 ? machines + 4 : 0));
         if (ui.Panel("orders", "", at, new Vector2(PanelWide, MathF.Min(tall, ui.Size.Y - 8 - at.Y)), false))
         {
-            ui.Text(Header(c), Ui.Bone, 16); var holds = HoldsFireNow();
-            for (var k = 0; k < row.Length; k++) Grid(c, ui, row[k], Off(c, row[k]), k % Across != 0, row[k].Name == "order.holdfire" && holds);
+            ui.Text(Header(c), Ui.Bone, 16); var holds = HoldsFireNow(); var stance = StanceNow();
+            for (var k = 0; k < row.Length; k++) Grid(c, ui, row[k], Off(c, row[k]), k % Across != 0, row[k].Name == "order.holdfire" && holds || stance >= 0 && row[k].Name == StanceCells[stance] || TakesLit(row[k].Name)); // v0.1.2: the stance set is lit; crates W2: a crate switch lit while its kind is on
             if (_kind == PanelKind.Squad) // the formation row: rifle squads (A3.3); each button as wide as its word needs, the rest shared (note 5: "Column" whole)
             {
                 ui.Space(2); var widths = FormationWidths(ui); for (var i = 0; i < Rows.Length; i++)
@@ -154,9 +163,10 @@ public sealed partial class Commands
     {
         "order.trench" or "order.build" when _kind == PanelKind.Squad => _engineerIn ? null : "Needs the squad's engineer",
         "order.build" or "order.deconstruct" => c.War is null ? "Only in a war" : null,
+        "order.entrench" => EntrenchWhy(c), // v0.1.2 (entrench W2): the rules say first (IWar.CanEntrench)
         "order.join" => JoinWhy(), "order.part" => PartWhy(), "order.commander" => !_atWar ? "Only in a war" : null,
         "order.fire" when _kind == PanelKind.Guns => AnyGuns() ? null : "No guns left",
-        "order.work" => TrucksWait(c) ? null : "Working",
+        "order.getcrate" or "order.unload" when _kind == PanelKind.Squad => CrateOff(c, cell.Name), // v0.1.2 (crates W2, CommandsCrates.cs)
         _ => null,
     };
 
@@ -173,36 +183,51 @@ public sealed partial class Commands
             case "order.commander": if (Loose(c)) _aideOpen = !_aideOpen; break;
             case "order.build": if (Loose(c)) c.PanelAsks = "build"; break; case "order.trench": if (Loose(c)) c.PanelAsks = "trench"; break; case "order.deconstruct": c.PanelAsks = "deconstruct"; break;
             case "order.firemission": FireMission(c); break;
-            case "order.work": TrucksWork(c); break;
+            // v0.1.2 (C0): the contract orders; the track named makes the rules (until then they are refused silently) and may change how each button asks.
+            case "order.entrench": Do(c, "entrench", false); break; // v0.1.2 (entrench W2): as the key: single men a foxhole each, squads one trench
+            case "order.stand": Do(c, "stance.stand", false); break; case "order.crouch": Do(c, "stance.crouch", false); break; case "order.prone": Do(c, "stance.prone", false); break;
+            case "order.getcrate": Arm(c, OrderKind.Fetch, "order getcrate"); break; case "order.reverse": Arm(c, OrderKind.Reverse, "order reverse"); break; case "order.point": Arm(c, OrderKind.Point, "order point"); break;
+            case "order.unload": if (_kind == PanelKind.Truck) GiveChosen(c, OrderKind.Unload, 0, "order unload"); else Arm(c, OrderKind.Unload, "order unload"); break; // one deed, two meanings: everyone out of a transport; a crate set down
+            case "crate.takes.ammo": TakesClick(c, 1); break; case "crate.takes.shells": TakesClick(c, 2); break; case "crate.takes.rockets": TakesClick(c, 4); break; // v0.1.2 (crates W2): for the next Get crate and the crate carried now
+            case "order.face": if (_truckN > 0) TruckDeed(c, "face"); else Arm(c, OrderKind.Face, "order face"); break; // v0.1.2 (drive W3): then a click: they turn to face it (vehicles too)
+            case "order.packup": PackUpChosen(c); break; case "order.setup": SetUpChosen(c); break; // v0.1.2 (artillery W2, CommandsGuns.cs)
+            case "order.tow": TowArm(c); break; case "order.sweep": GiveChosen(c, OrderKind.Sweep, 0, "order sweep"); break;
         }
     }
+    /// <summary>v0.1.2 (C0; crates W2): the crate kinds a squad's Get crate takes (a bit each: 1 laser cartridges, 2 shells, 4 rockets), lit on the panel.</summary>
+    private int _takes = 7;
+    /// <summary>v0.1.2 (C0): a contract order to every chosen group, at once (What as given).</summary>
+    private void GiveChosen(PlayContext c, OrderKind kind, int what, string deed) { if (_truckN > 0) { for (var k = 0; k < _truckN; k++) Give(c, new Order(kind, -1, What: what, Man: _trucks[k])); c.Deeds.Did(deed); return; } /* v0.1.2 (drive W3): the transports in hand (Unload) */ for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) Give(c, new Order(kind, _g[i].Number, What: what)); c.Deeds.Did(deed); }
+    /// <summary>v0.1.2 (C0): a contract order that wants a place: the next click gives it (as Move does).</summary>
+    private void Arm(PlayContext c, OrderKind kind, string deed) { _hand = Hand.Move; _armedKind = kind; _then = false; _saidUntil = 0; c.Deeds.Did(deed); }
 
     /// <summary>Each grid button's key, small in its top right corner.</summary>
     private void Corners(PlayContext c, IUi ui, Ui u)
     {
-        if (_now - _keysAt > 1) { _keysAt = _now; for (var k = 0; k < Cells.Length; k++) _keys[k] = Cells[k].Key == "" ? "Ctrl+U" : KeyMap.Shown(c.Map[Cells[k].Key]); } // the keys can be changed in the menu
+        if (_now - _keysAt > 1) { _keysAt = _now; for (var k = 0; k < Cells.Length; k++) _keys[k] = Cells[k].Key == "" ? "Ctrl+U" : Cells[k].Key == "-" ? "" : KeyMap.Shown(c.Map[Cells[k].Key]); } // the keys can be changed in the menu; "-": a panel button only
         for (var k = 0; k < Cells.Length; k++) { if (!u.Where(Cells[k].Name, out var p)) continue; var key = _keys[k]; ui.TextAt(p.At + new Vector2(p.Size.X - key.Length * 6.2f - 3, -1), key, Ui.Dim, 11); }
     }
 
-    private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells, CWork]; private readonly string[] _keys = new string[16];
+    private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells,
+        CEntrench, CStand, CCrouch, CProne, CGetCrate, CUnload, CTakeAmmo, CTakeShells, CTakeRockets, CReverse, CFace, CPackUp, CSetUp, CTow, CPoint, CSweep]; private readonly string[] _keys = new string[32];
 
     /// <summary>Guns told Hold fire: they finish what they were told and start no shoot by themselves (the rules' Hold for guns, BattleSim.Fires.cs).</summary>
     private void GunsHold(PlayContext c) { var n = 0; for (var i = 0; i < _n; i++) if (Guns(_g[i]) && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Hold, _g[i].Number)); n++; } if (n > 0) { Say("Hold fire"); c.Deeds.Did("order holdfire"); } } private float _keysAt = -9;
 
     /// <summary>The Sower's fire mission: the next click (or a dragged line) is where its salvo falls (sower W3 makes the rules).</summary>
     private void FireMission(PlayContext c) { _hand = Hand.Move; _armedKind = OrderKind.FireMission; _then = false; _saidUntil = 0; c.Deeds.Did("order firemission"); }
-    private bool OnlySowers(PlayContext c) { var any = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (_g[i].Kind != GroupKind.Vehicle || VehicleOf(c, _g[i].Number) != 1) return false; any = true; } return any; }
+    private bool OnlySowers(PlayContext c) { var any = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (_g[i].Kind != GroupKind.Vehicle || VehicleOf(c, _g[i].Number) is not (1 or 2 or 3)) return false; any = true; } return any; } // v0.1.2 (armour W4): G for the howitzer tank and the Ox too
     /// <summary>The fire mission given: a spot, or a line the salvo walks along.</summary>
     private void SendFireMission(PlayContext c, Vector2 a, Vector2 b)
     {
-        var tanks = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Vehicle) { var gun = VehicleOf(c, _g[i].Number) == 2; tanks |= gun; Give(c, gun ? new Order(OrderKind.Fire, _g[i].Number, a.X, a.Y, b.X, b.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, a.X, a.Y, b.X, b.Y)); } // the howitzer tank: shells (its rules take Fire)
+        var tanks = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Vehicle) { var gun = VehicleOf(c, _g[i].Number) is 2 or 3; tanks |= gun; /* v0.1.2 (armour W4): the Ox takes Fire too */ Give(c, gun ? new Order(OrderKind.Fire, _g[i].Number, a.X, a.Y, b.X, b.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, a.X, a.Y, b.X, b.Y)); } // the howitzer tank: shells (its rules take Fire)
         _sent = (a + b) / 2; _sentAt = _now; _sentWar = true; Say(tanks ? "Fire" : "Fire mission");
     }
 
     // ---- The profile cards (item 24): one small box a man, up to profile.most, then "+n".
 
     private readonly int[] _cardIds = new int[64]; private int _cardN, _cardAll, _cardPer; private Vector2 _cardAt, _cardSize; private int _cardOver = -1;
-    private static readonly string[] Tags = ["RF", "SG", "MD", "MG", "AS", "LN", "CR", "", "", "", "", "", "", "EN", "WK", "DR", "", "FL", "SH", "MK"], Jobs = ["Rifleman", "Sergeant", "Medic", "Machine gunner", "Gunner's mate", "Launcher", "Crew", "", "", "", "", "", "", "Engineer", "Worker", "Driver", "", "Flamer", "Short gun", "Marksman"];
+    private static readonly string[] Tags = ["RF", "SG", "MD", "MG", "AS", "LN", "CR", "", "", "", "", "", "", "EN", "WK", "DR", "", "FL", "SH", "MK"], Jobs = ["Rifleman", "Sergeant", "Medic", "Machine gunner", "Gunner's mate", "Launcher", "Crew", "", "", "", "", "", "", "Engineer", "Labourer", "Driver", "", "Flamer", "Short gun", "Marksman"];
     private static readonly Vector4[] JobInk = [new(0.30f, 0.34f, 0.26f, 1), new(0.42f, 0.36f, 0.20f, 1), new(0.55f, 0.55f, 0.58f, 1), new(0.48f, 0.22f, 0.16f, 1), new(0.40f, 0.26f, 0.20f, 1), new(0.46f, 0.30f, 0.12f, 1), new(0.3f, 0.3f, 0.3f, 1)];
     private static Vector4 InkOf(byte role) => role < 7 ? JobInk[role] : role == RoleEngineer ? new Vector4(0.22f, 0.32f, 0.42f, 1) : role >= 17 ? new Vector4(0.44f, 0.20f, 0.30f, 1) : JobInk[6];
     private readonly KitInfo[] _kits = new KitInfo[32]; private int _kitN; private float _kitsAt = -9; private readonly string[] _kitLetters = new string[32];
@@ -221,13 +246,15 @@ public sealed partial class Commands
         _cardPer = Math.Max(1, (int)((PanelWide - 8 + gap) / (_cardSize.X + gap))); var rows = (_cardN + (_cardAll > _cardN ? 1 : 0) + _cardPer - 1) / _cardPer;
         var fit = (int)((room - 8 + gap) / (_cardSize.Y + gap)); if (fit < 1) { _cardN = 0; return Vector2.Zero; } // v0.1.1b (note 10): only as many rows as there is room for above the panel; the rest is "+n"
         if (rows > fit) { rows = fit; _cardN = Math.Max(0, Math.Min(_cardN, fit * _cardPer - 1)); }
-        return new Vector2(PanelWide, rows * (_cardSize.Y + gap) + 8 - gap);
+        _totalsShown = c.War is not null && _kind is PanelKind.Squad or PanelKind.Engineers && room - (rows * (_cardSize.Y + gap) + 8 - gap) > TotalsTall + 4; // v0.1.2 (sergeant W5): the squad's kit, added up
+        return new Vector2(PanelWide, rows * (_cardSize.Y + gap) + 8 - gap + (_totalsShown ? TotalsTall : 0));
     }
     private Vector2 CardAt(int k) => _cardAt + new Vector2(4 + k % _cardPer * (_cardSize.X + Look.Profile.Gap), 4 + k / _cardPer * (_cardSize.Y + Look.Profile.Gap));
 
     private void DrawCards(PlayContext c, IUi ui, Vector2 at)
     {
-        _cardAt = at; var h = (_cardN + (_cardAll > _cardN ? 1 : 0) + _cardPer - 1) / _cardPer * (_cardSize.Y + Look.Profile.Gap) + 8 - Look.Profile.Gap; ui.Box(at, new Vector2(PanelWide, h), Dark, 4); ui.Call("profile.cards", at, new Vector2(PanelWide, h));
+        _cardAt = at; var h = (_cardN + (_cardAll > _cardN ? 1 : 0) + _cardPer - 1) / _cardPer * (_cardSize.Y + Look.Profile.Gap) + 8 - Look.Profile.Gap; ui.Box(at, new Vector2(PanelWide, h + (_totalsShown ? TotalsTall : 0)), Dark, 4); ui.Call("profile.cards", at, new Vector2(PanelWide, h));
+        if (_totalsShown) DrawTotals(c, ui, at + new Vector2(4, h - 2));
         if (c.War is { } w && _now - _kitsAt > 1) { _kitsAt = _now; _kitN = w.CopyKits(_kits); for (var k = 0; k < _kitN; k++) _kitLetters[k] = _kits[k].Shown.Length > 0 ? _kits[k].Shown[..1].ToUpperInvariant() : "?"; }
         for (var k = 0; k < _cardN; k++)
         {
@@ -249,8 +276,8 @@ public sealed partial class Commands
 
     /// <summary>v0.1.1b (note 4): each job's picture on the icon sheet, by the rules' role: the rifleman's card for riflemen, the kits' pictures for the men who carry them,
     /// a box of rounds for the gunner's mate who feeds the machine gun, the worker for crews and workers, the truck for drivers. The sergeant is a rifleman with a chevron.</summary>
-    private static readonly string[] RolePictures = ["card.make.squad", "card.make.squad", "kit.kit_stretcher", "kit.kit_gun", "good.rounds", "kit.kit_launcher", "mark.crew", "", "", "", "", "", "",
-        "card.make.engineers", "card.make.worker", "card.make.truck", "", "kit.kit_burner", "kit.kit_short_guns", "kit.kit_marksman"];
+    private static readonly string[] RolePictures = ["card.make.squad", "card.make.squad", "kit.kit_stretcher", "kit.kit_gun", "good.cartridges", "kit.kit_launcher", "mark.crew", "", "", "", "", "", "",
+        "card.make.engineers", "card.make.labourers", "card.make.transport", "", "kit.kit_burner", "kit.kit_short_guns", "kit.kit_marksman"];
     private const int RoleSergeant = 1; // Battle/State.cs Role.Sergeant
     private static string RolePicture(byte role) => role < RolePictures.Length && RolePictures[role] != "" ? RolePictures[role] : "card.make.squad";
     /// <summary>A sergeant's chevron: two short strokes, amber, in the card's corner.</summary>
@@ -264,16 +291,51 @@ public sealed partial class Commands
         var key = (_cardIds[_cardOver], (int)(m.Health * 100), m.Rounds, m.Mags, (int)m.Level); if (key == _cardWordsOf) return _cardWords; _cardWordsOf = key;
         var kit = ""; for (var bit = 0; bit < _kitN; bit++) if ((m.Kit & 1u << bit) != 0) kit += (kit == "" ? ", kit: " : ", ") + _kits[bit].Shown.ToLowerInvariant();
         var rank = m.Level switch { 0 => "green", 1 => "seasoned", 2 => "veteran", _ => "hardened" }; var squad = Find(m.Group) is >= 0 and var i ? NameOf(_g[i]) : "no squad";
-        return _cardWords = $"{(m.Officer ? "Officer" : m.Role < Jobs.Length ? Jobs[m.Role] : "Soldier")}, {rank}{kit}. Health {(int)(m.Health * 100)}%, rounds {m.Rounds} / {m.Mags} magazines, {m.Grenades} grenades. {squad}{(m.Broken ? ". RUNNING" : "")}";
+        return _cardWords = $"{(m.Officer ? "Officer" : m.Role < Jobs.Length ? Jobs[m.Role] : "Soldier")}, {rank}{kit}. Health {(int)(m.Health * 100)}%, shots {m.Rounds}, {m.Mags} {(m.Role == 17 ? "refills" : "cartridges")}, {m.Grenades} grenades. {squad}{(m.Broken ? ". RUNNING" : "")}";
+    }
+
+    // ---- v0.1.2 (sergeant W5; B18 3.4): the squad totals strip under the men's cards: what the squads in hand carry, added up (an icon and a count an item, the most first);
+    // a click on one shares it out evenly among their men (one Share order a squad). Asked twice a second into fixed arrays.
+
+    private const float TotalsTall = 26, ChipWide = 58; private bool _totalsShown; private float _totalsAt = -9; private readonly int[] _total = new int[64]; private readonly int[] _totalOrder = new int[8]; private int _totalN;
+    private readonly KitSlot[] _kitScratch = new KitSlot[32]; private string[] _itemIcons = [], _itemShown = []; private readonly Vector2[] _chipAt = new Vector2[8]; private readonly string[] _chipWords = new string[8]; private readonly int[] _chipWas = new int[8];
+    private void Totals(PlayContext c)
+    {
+        if (_now - _totalsAt < 0.5f || c.War is not { } w) return; _totalsAt = _now; Array.Clear(_total);
+        if (_itemIcons.Length == 0 && c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d }) { var l = d.Items.List ?? []; _itemIcons = new string[l.Length + 1]; _itemShown = new string[l.Length + 1]; _itemIcons[0] = _itemShown[0] = ""; for (var k = 0; k < l.Length; k++) { _itemIcons[k + 1] = KitPanel.Icon(l[k].Name); _itemShown[k + 1] = l[k].Shown; } }
+        foreach (ref readonly var b in c.Battle.Bodies)
+        {
+            if (b.Side != Side.Humans || b.Act is Act.Dead || c.Battle.GroupOf(b.Id) is not (>= 0 and var g) || !_chosen.Contains(g)) continue; var n = w.CopyKit(b.Id, _kitScratch);
+            for (var k = 0; k < n; k++) if (_kitScratch[k].Item < _total.Length) _total[_kitScratch[k].Item] += _kitScratch[k].Count;
+        }
+        _totalN = 0; for (var item = 1; item < _total.Length && _totalN < _totalOrder.Length; item++) if (_total[item] > 0) _totalOrder[_totalN++] = item;
+        var room = (int)((PanelWide - 8) / ChipWide); if (_totalN > room) _totalN = room;
+    }
+    private void DrawTotals(PlayContext c, IUi ui, Vector2 at)
+    {
+        Totals(c); for (var k = 0; k < _totalN; k++)
+        {
+            var item = _totalOrder[k]; var p = at + new Vector2(k * ChipWide, 2); _chipAt[k] = p; var over = Vector2.Clamp(_mouse, p, p + new Vector2(ChipWide - 4, TotalsTall - 6)) == _mouse;
+            ui.Box(p, new Vector2(ChipWide - 4, TotalsTall - 6), over ? new Vector4(0.2f, 0.18f, 0.14f, 0.95f) : new Vector4(0.09f, 0.09f, 0.085f, 0.9f), 3); if (ui is Ui u) u.Icon(item < _itemIcons.Length ? _itemIcons[item] : "", p + new Vector2(2, 1), TotalsTall - 8);
+            if (_chipWas[k] != _total[item] * 64 + item) { _chipWas[k] = _total[item] * 64 + item; _chipWords[k] = _total[item].ToString(System.Globalization.CultureInfo.InvariantCulture); } ui.TextAt(p + new Vector2(TotalsTall - 4, 2), _chipWords[k], Ui.Bone, 13);
+            if (over) ui.Hint(p, new Vector2(ChipWide - 4, TotalsTall - 6), item < _itemShown.Length ? _itemShown[item] : "");
+        }
+    }
+    /// <summary>A click on a total: each squad in hand shares that item out among its men.</summary>
+    private bool TotalsClick(PlayContext c, PlayInput input)
+    {
+        if (!_totalsShown || !input.LeftPressed || input.OverPanel) return false; var m = input.Mouse;
+        for (var k = 0; k < _totalN; k++) { var p = _chipAt[k]; if (m.X < p.X || m.Y < p.Y || m.X > p.X + ChipWide - 4 || m.Y > p.Y + TotalsTall - 6) continue; var item = _totalOrder[k]; foreach (var g in _chosen) c.Battle.Give(new Order(OrderKind.Share, g, What: item)); c.Deeds.Did("kit share"); _totalsAt = -9; Take(input); return true; }
+        return false;
     }
 
     /// <summary>The mouse on the cards (last frame's places): a click takes only him, Shift+click takes him out. True when it was used up there.</summary>
     private bool Cards(PlayContext c, PlayInput input)
     {
-        _cardOver = -1; if (!_panelShown || _cardN == 0 || input.OverPanel) return false; var m = input.Mouse;
+        _cardOver = -1; if (!_panelShown || _cardN == 0 || input.OverPanel) return false; if (TotalsClick(c, input)) return true; var m = input.Mouse;
         if (m.X < _cardAt.X || m.Y < _cardAt.Y || m.X > _cardAt.X + PanelWide || m.Y > _cardAt.Y + (_cardN + _cardPer) / _cardPer * (_cardSize.Y + Look.Profile.Gap) + 4) return false;
         for (var k = 0; k < _cardN; k++) { var p = CardAt(k); if (m.X >= p.X && m.Y >= p.Y && m.X < p.X + _cardSize.X && m.Y < p.Y + _cardSize.Y) { _cardOver = k; break; } }
-        if (input.LeftPressed && _cardOver >= 0) { var id = _cardIds[_cardOver]; var g = c.Battle.GroupOf(id); if (input.Shift) { ToMen(c); if (ManAt(id) is >= 0 and var at) RemoveManAt(at); } else { ClearAll(); AddMan(id, g); _clickedMan = id; } c.Deeds.Did("select card"); }
+        if (input.LeftPressed && _cardOver >= 0 && input.Ctrl) { Narrow(c, _cardIds[_cardOver], input.Shift); } /* v0.1.2 (rtsui, gap 29): Ctrl keeps his job, Ctrl+Shift drops it */ else if (input.LeftPressed && _cardOver >= 0) { var id = _cardIds[_cardOver]; var g = c.Battle.GroupOf(id); if (input.Shift) { ToMen(c); if (ManAt(id) is >= 0 and var at) RemoveManAt(at); } else { ClearAll(); AddMan(id, g); _clickedMan = id; KitPanel.Opened = true; /* v0.1.2 (sergeant W5): his kit, bottom right (KitPanel.cs) */ } c.Deeds.Did("select card"); }
         _at = null; Take(input); return true;
     }
 }

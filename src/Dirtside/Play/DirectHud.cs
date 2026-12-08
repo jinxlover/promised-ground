@@ -18,18 +18,18 @@ public sealed class DirectHud
     public static long Kills { get; set; }
     /// <summary>v0.1.1 (item 10): the key hints, made again only when the player's keys change (<see cref="Keys"/>).</summary>
     private string _manHint = "", _gunTankHint = "", _oxHint = "", _tankHint = "", _sowerAimHint = "", _sowerChaseHint = "", _driveHint = "";
-    private readonly string?[] _keys = new string?[KeyMap.Direct.Length + 1];
+    private readonly string?[] _keys = new string?[KeyMap.Direct.Length + 2];
     private static readonly string[] LegWords = ["Legs up", "Legs going down", "Legs down", "Legs coming up"];
 
     /// <summary>v0.1.1 (item 10): the hints name direct control's keys as the player set them (KeyMap.Direct, and the "direct" key). Once a frame; words are made only after a change.</summary>
     public void Keys(KeyMap map)
     {
         var changed = false; for (var k = 0; k < KeyMap.Direct.Length; k++) { var key = map[KeyMap.Direct[k].Deed]; if (!ReferenceEquals(key, _keys[k])) { _keys[k] = key; changed = true; } }
-        var view = map["direct"]; if (!ReferenceEquals(view, _keys[^1])) { _keys[^1] = view; changed = true; } if (!changed) return;
+        var view = map["direct"]; if (!ReferenceEquals(view, _keys[^1])) { _keys[^1] = view; changed = true; } var kit = map["inventory"]; if (!ReferenceEquals(kit, _keys[^2])) { _keys[^2] = kit; changed = true; } if (!changed) return; // v0.1.2 (sergeant W5): the kit key (KitPanel.cs)
         string K(string deed) => KeyMap.Shown(map[deed]);
         var (f, b, l, r) = (K("direct.forward"), K("direct.back"), K("direct.left"), K("direct.right")); var t = KeyMap.Shown(view); var legs = K("direct.vault");
         var move = f.Length == 1 && b.Length == 1 && l.Length == 1 && r.Length == 1 ? f + l + b + r : $"{f} {l} {b} {r}";
-        _manHint = $"{move} move  {K("direct.sprint")} sprint  {K("direct.crouch")} crouch  {K("direct.prone")} prone  {K("direct.reload")} reload  {K("direct.grenade")} grenade  {legs} vault  {K("direct.tube")} launcher  Middle: squad there  {t} view  Esc leave";
+        _manHint = $"{move} move  {K("direct.sprint")} sprint  {K("direct.crouch")} crouch  {K("direct.prone")} prone  {K("direct.reload")} reload  {K("direct.grenade")} grenade  {legs} vault  {K("direct.tube")} launcher  {K("inventory")} kit  Middle: squad there  {t} view  Esc leave";
         _gunTankHint = $"{move} drive  left fire  {t} back to command  Esc leave";
         _oxHint = $"{move} drive  mouse turns the turret  left fire  right scope  {t} view  Esc leave";
         _tankHint = $"{move} drive  the gun follows the cursor  left fire  right-drag the view  {t} chase view  Esc leave";

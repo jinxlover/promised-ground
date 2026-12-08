@@ -15,7 +15,9 @@ public sealed partial class Commands : IPlayPart
         /// <summary>The left button is down after M, A or P.</summary>
         Armed,
         /// <summary>Handing squads to the AI commander in Advance: one click for its goal (CommandsAide.cs).</summary>
-        AideGoal }
+        AideGoal,
+        /// <summary>v0.1.2 (rtsui): the right button is down on a queued waypoint: let go strikes it out, a drag moves it (CommandsRts.cs).</summary>
+        Waypoint }
     private const float ClickPixels = 7, DoubleClick = 0.35f, HoldSeconds = 1;
 
     private readonly GroupInfo[] _g = new GroupInfo[512]; private int _n; private readonly SortedSet<int> _chosen = []; [Kept] private readonly int[][] _saved = new int[10][]; private readonly Dictionary<int, (int Body, Vector2 At)> _chase = []; private readonly List<int> _drop = [], _walkers = [];
@@ -31,7 +33,7 @@ public sealed partial class Commands : IPlayPart
 
     public Commands(PlayContext c)
     {
-        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.ChosenMan = -1; c.Send = (to, _) => { if (_chosen.Count == 0) { Say("Nobody selected"); return false; } if (!Loose(c)) return false; if (!HasWalkers()) { Say("Guns stay where they are"); return false; } Go(c, OrderKind.Move, to); return true; }; Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true };
+        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.ChosenMan = -1; c.Send = (to, input) => SendFromMap(c, to, input); /* v0.1.2 (rtsui, gap 16): the small map's orders go the ground's way (CommandsRts.cs) */ Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true }; c.KeyOf = KeyOf; /* v0.1.2 (rtsui, gap 32) */
         // The strip stands as the squads do when one looks at the bugs: the front from left to right, then who is out in front, then the reserve.
         for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Squad or GroupKind.Vehicle) _rank[_g[i].Number] = c.War is not null ? _g[i].Number : (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z; // in a war: by number, there is no "west"
     }
@@ -48,9 +50,9 @@ public sealed partial class Commands : IPlayPart
         _now += input.Dt; _bugs = c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); TruckTick(c); ManQueueTick(c); c.ChosenMan = ChosenMan(); /* the man T takes: the one clicked (v0.1.1), kept up to date each frame */ Builder(c); _fc = c; Return(c);
         if (c.Direct != DirectView.None) { StopFollow(); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; _over = -1; _want = Want.None; return; } // driving a body by hand: the commander's hands stand down (DirectPart.cs)
         if (_hand != Hand.Right) _force = false; // only the right button's order, released this frame, is forced
-        _mouse = input.Mouse; _shift = input.Shift; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c); StripTick(input);
+        _mouse = input.Mouse; _shift = input.Shift; _alt = input.Alt; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c); StripTick(input);
         if (_menN > 0 && c.Planning >= 0 && !Loose(c)) { for (var k = 0; k < _partialN; k++) _chosen.Remove(_partial[k]); _menN = _partialN = 0; } // a building picked up while loose men are in hand: they are an order's squad first (item 24); refused (in a bunker, say): they leave the hand, so the refusal isn't asked again every frame
-        var strip = _hand is Hand.Free or Hand.Move && (Strip(c, input) || Cards(c, input)); Press(c, input); _want = Want.None; if (strip) { OneHand(c); return; }
+        var strip = _hand is Hand.Free or Hand.Move && (Strip(c, input) || Cards(c, input) || IdleClick(c, input) || MachineClick(c, input)); /* v0.1.2 (rtsui): the idle buttons, the machine cards */ Press(c, input); _want = Want.None; if (strip) { OneHand(c); return; }
         if (_hand == Hand.Free && !input.OverPanel) Hover(c, input.Mouse, input.RightPressed); // what a right click here does now: the badge and RightDown read the same answer
         switch (_hand)
         {
@@ -59,10 +61,12 @@ public sealed partial class Commands : IPlayPart
             case Hand.Armed: ArmedHeld(c, input); break;
             case Hand.Right: RightHeld(c, input); break;
             case Hand.AideGoal: AideGoal(c, input); break;
+            case Hand.Waypoint: WaypointHeld(c, input); break; // v0.1.2 (rtsui, gap 17)
             case Hand.Box: if (!input.LeftDown || input.LeftReleased) { Choose(c, input); _hand = Hand.Free; Take(input); } break;
             default:
-                if (!input.OverPanel) { _over = _wantUnder; if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && _truckN > 0) { if (_at is { } to) TrucksTo(c, to); input.RightPressed = false; } /* v0.1.1 (owed-window): cargo trucks in hand drive there */ else if (input.RightPressed && (_chosen.Count > 0 || _workers)) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed && _want == Want.Rally) { Rally(c); input.RightPressed = false; } else if (input.RightPressed) Say(c.ChosenBuilding >= 0 ? "No meeting point here" : "Nobody selected"); } break;
+                if (!input.OverPanel) { _over = _wantUnder; if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && (_chosen.Count > 0 || _menN > 0) && WaypointAt(c) is >= 0 and var wp) { _wpHeld = _wps[wp]; _wpPress = input.Mouse; _hand = Hand.Waypoint; input.RightPressed = false; } /* v0.1.2 (rtsui, gap 17): a queued waypoint */ else if (input.RightPressed && _truckN > 0) { if (_at is { } to) TrucksTo(c, to); input.RightPressed = false; } /* v0.1.1 (owed-window): cargo trucks in hand drive there */ else if (input.RightPressed && (_chosen.Count > 0 || _workers)) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed && _want == Want.Rally) { Rally(c); input.RightPressed = false; } else if (input.RightPressed) Say(c.ChosenBuilding >= 0 ? "No meeting point here" : "Nobody selected"); } break;
         }
+        PatrolDraft(c, input); RouteTick(c); KeepBuildings(c); c.Armed = _hand == Hand.Move && _armedKind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Reverse; // v0.1.2 (rtsui, CommandsRts.cs)
         Selected(c); c.ChosenMan = ChosenMan(); OneHand(c); // after this frame's choosing
     }
 
@@ -79,7 +83,7 @@ public sealed partial class Commands : IPlayPart
 
     private void Press(PlayContext c, PlayInput input)
     {
-        var m = c.Map; _map = m; Taps(c, input);
+        var m = c.Map; _map = m; Taps(c, input); if (CameraHand is { } hand) hand.Quiet ??= QuietKey; // v0.1.2 (entrench W2): with men in hand E entrenches and never turns the view
         if (input.Pressed.Contains(m["artillery"]) && !input.Ctrl && !input.Alt && !c.BarOpen)
         {
             input.Take(m["artillery"]); _saidUntil = 0; if (OnlySowers(c)) FireMission(c); /* Build 5: the Sower's fire mission */ else if (_hand is Hand.Aim or Hand.Draw or Hand.Sure && _smoke == input.Shift) { _size = (FireSize)(((int)_size + 1) % 3); if (_hand == Hand.Sure) _hand = Hand.Aim; }
@@ -89,24 +93,22 @@ public sealed partial class Commands : IPlayPart
         if (_hand != Hand.Free && input.Pressed.Contains("Escape")) { input.Take("Escape"); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; return; }
         if (Following && input.Take("Escape")) { StopFollow(); Say("Stopped following"); } // item 31: Esc ends following
         if (input.Pressed.Contains("Escape") && (_chosen.Count > 0 || _menN > 0 || _truckN > 0 || _workers || c.ChosenBuilding >= 0)) { input.Take("Escape"); ClearAll(); c.ChosenBuilding = -1; _aideOpen = false; return; } // v0.1.1b (note 20): Esc first lets go of what is in hand and closes its panel; only then the menu
-        for (var k = 1; k <= 9; k++)
-        {
-            var name = NumberNames[k]; if (!input.Pressed.Contains(name)) continue; input.Take(name);
-            if (input.Ctrl) { if (_menN > 0) { MakeSquad(c, k); continue; } _saved[k] = [.. _chosen]; c.Deeds.Did("group save"); if (_chosen.Count == 0) Say($"Number {k} is empty now"); continue; } // Build 5: on loose men, a new squad (item 24)
-            if (input.Shift) { _saved[k] = [.. (_saved[k] ?? []).Union(_chosen)]; c.Deeds.Did("group add"); Say($"Added to {k}"); continue; } // Shift+number: the selection is added to the group (CONTROLS.md)
-            if (_saved[k] is not { Length: > 0 } kept) { Say($"Nothing on {k}. Ctrl+{k} sets it"); continue; } ClearAll(); foreach (var s in kept) if (Find(s) is >= 0 and var i && _g[i].Able > 0) _chosen.Add(s); _seek = true; c.Deeds.Did("group pick"); if (_number == k && _now - _lastNumber < DoubleClick) GoSee(c); _number = k; _lastNumber = _now;
-        }
+        for (var n = 1; n <= 10; n++) { var k = n % 10; var name = NumberNames[k]; if (!input.Pressed.Contains(name)) continue; input.Take(name); NumberKey(c, input, k); } // v0.1.2 (rtsui): 0 too; buildings on numbers, Alt steals (CommandsCamera.cs)
+        CameraDeeds(c, input, m); // v0.1.2 (rtsui): Look at selected, Follow, camera spots, Headquarters (CommandsCamera.cs)
         if (input.Ctrl && input.Take("A")) { _hand = Hand.Free; ClearAll(); for (var i = 0; i < _n; i++) if (_g[i] is { Side: Side.Humans, Kind: GroupKind.Squad or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars, Able: > 0 }) _chosen.Add(_g[i].Number); _seek = true; c.Deeds.Did("select army"); }
         if (input.Ctrl && input.Take("U") && Loose(c)) AideKey(c); // in a war: the AI commander's strip (CommandsAide.cs); in a battle: back to the computer
+        if (input.Ctrl && !input.Alt && !c.BarOpen) { if (input.Take(m["idle.squad"])) AllIdle(c, false); if (input.Take(m["idle.engineers"])) AllIdle(c, true); } // v0.1.2 (rtsui, gap 31): Ctrl+idle key: all of them
+        if (!input.Ctrl && !input.Alt && !c.BarOpen && input.Take(m["waypoint.drop"])) DropLastWaypoint(c); // v0.1.2 (rtsui, gap 17)
         if (input.Ctrl || input.Alt || c.BarOpen) return; // Ctrl or Alt held: plain letters do nothing; the build bar's letters are its own
+        if (input.Take(m["packup"])) PackUpChosen(c); if (input.Take(m["tow"])) TowArm(c); // v0.1.2 (artillery W2, CommandsGuns.cs)
         if (input.Take(m["idle.squad"])) Idle(c, false); if (input.Take(m["idle.engineers"])) Idle(c, true); if (input.Take(m["next"])) NextKind(c);
         if (input.Take(m["join"]) && Loose(c)) JoinChosen(c); if (input.Take(m["part"]) && Loose(c)) PartChosen(c); // J and K: squads of one kind fight as one, and apart again (CommandsIntent.cs)
         foreach (var (deed, shape) in Shapes) if (input.Take(m[deed])) Form(c, shape);
-        if (input.Take(m["work"]) && _truckN > 0) TrucksWork(c); // v0.1.1 (owed-window): cargo trucks back to work
         foreach (var deed in OrderDeeds) { var key = m[deed]; if (!input.Pressed.Contains(key)) continue; if (Tapped(m, deed)) { input.Take(key); _tapDeed = deed; _tapKey = key; _tapAt = _now; continue; } input.Take(key); Do(c, deed, input.Shift); }
+        DigDeeds(c, input, m); // v0.1.2 (entrench W2): Entrench and the stances (CommandsOrders.cs)
     }
     /// <summary>Order keys; the taps of Classic come through <see cref="Taps"/>.</summary>
-    private static readonly string[] OrderDeeds = ["move", "attack", "stop", "hold", "holdfire", "patrol", "back"];
+    private static readonly string[] OrderDeeds = ["move", "attack", "stop", "hold", "holdfire", "patrol", "back", "getcrate", "unload", "reverse"]; // v0.1.2 (drive W3): Reverse // v0.1.2 (crates W2): Get crate and Unload keys
     private static readonly (string Deed, Sim.Formation? Shape)[] Shapes = [("line", Sim.Formation.Line), ("loose", Sim.Formation.Loose), ("column", Sim.Formation.Column), ("ring", Sim.Formation.Ring)];
     private static readonly string[] NumberNames = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
@@ -146,6 +148,7 @@ public sealed partial class Commands : IPlayPart
             if (who < 0 && body >= 0 && IsWorker(c, body)) { PickWorkers(input.Shift); c.ChosenBuilding = -1; return; } // workers stay whole: their panel (item 4)
             if (who >= 0 && body >= 0 && c.Battle.GroupOf(body) == who && ManKind(who)) { ClickBody(c, body, who, input); c.ChosenBuilding = -1; return; } // a man: him only (item 24)
             if (input.Ctrl && who >= 0) { KindOnScreen(c, who, input.Shift); c.ChosenBuilding = -1; return; } // a gun, crew, truck or Plough: every one of that kind on screen
+            if (input.Ctrl && who < 0 && _at is { } there && House(c, there) is >= 0 and var house) { ClearAll(); SameBuildings(c, house); return; } // v0.1.2 (rtsui, gap 25): every building of that kind on the window
             Click(c, who, input.Shift, false); if (!input.Shift || who >= 0) c.ChosenBuilding = who < 0 && _at is { } at ? House(c, at) : -1; return;
         }
         if (c.Marks is { } marks) { _marked.Clear(); marks.Within(_press, input.Mouse, _marked); }
@@ -167,6 +170,7 @@ public sealed partial class Commands : IPlayPart
         _marked.Clear(); if (c.Marks is null || !c.Marks.Under(input.Mouse, _marked, out var house)) return false; var id = _marked.Count > 0 ? _marked[0] : house >= 0 ? -2 - house : -1; var twice = id != -1 && id == _clicked && _now - _lastClick < DoubleClick; _clicked = id; _lastClick = _now; _clickedMan = -1;
         if (twice && _marked.Count > 0) { ClearAll(); foreach (var g in _marked) Whole(g); FollowGroup(c, _marked[0]); return true; } if (twice && _at is { } at) { c.Go(at, MathF.Min(c.Camera.ViewWidthMetres, 160)); return true; }
         if (_marked.Count == 0) { if (!input.Shift) { ClearAll(); c.ChosenBuilding = house; } return true; }
+        if (input.Ctrl && _marked.Count > 0) { KindAcrossMap(c, _marked[0], input.Shift); return true; } // v0.1.2 (rtsui, gap 26): a sign Ctrl+clicked: every group of its kind on the map
         c.ChosenBuilding = -1; var all = true; foreach (var g in _marked) all &= _chosen.Contains(g) && !Partial(g); if (!input.Shift) ClearAll(); foreach (var g in _marked) if (input.Shift && all) _chosen.Remove(g); else Whole(g); return true;
     }
     /// <summary>Our building on this spot, or -1.</summary>
@@ -214,14 +218,21 @@ public sealed partial class Commands : IPlayPart
     /// <summary>The groups in hand that walk, at most so many, into <see cref="_walkers"/> (places in <see cref="_g"/>). Read over the groups: no garbage.</summary>
     private int Walkers(int most)
     {
-        _walkers.Clear(); if (_chosen.Count == 0) return 0; for (var i = 0; i < _n && _walkers.Count < most; i++) if (!Guns(_g[i]) && _chosen.Contains(_g[i].Number)) _walkers.Add(i); return _walkers.Count;
+        _walkers.Clear(); if (_chosen.Count == 0) return 0; for (var i = 0; i < _n && _walkers.Count < most; i++) if ((!Guns(_g[i]) || _g[i].Packed > 0) && _chosen.Contains(_g[i].Number)) _walkers.Add(i); return _walkers.Count; // v0.1.2 (artillery W2): a battery with packed guns: its crews drag them
     }
 
     /// <summary>One order for each of <see cref="_walkers"/>: side by side across the way they go, in rows when they are many. Changes nothing else and makes no garbage.</summary>
     private int Spread(Span<Order> into, OrderKind kind, Vector2 to, bool then)
     {
-        var many = _walkers.Count; if (many == 0) return 0; var mid = Vector2.Zero; foreach (var i in _walkers) mid += new Vector2(_g[i].X, _g[i].Z); mid /= many;
+        var many = _walkers.Count; if (many == 0) return 0;
+        if (many > 1 && many <= 128 && _fc?.Battle is { } rules) // v0.1.2 (squads W4): the rules lay several squads side by side, facing the way they go (BattleSim.Bands.cs LineUp)
+        {
+            Span<int> nums = stackalloc int[many]; var whole = true; for (var k = 0; k < many; k++) { nums[k] = _g[_walkers[k]].Number; whole &= !Partial(nums[k]) && _g[_walkers[k]].Side == Side.Humans; }
+            if (whole && rules.LineUp(nums, new Order(kind, -1, to.X, to.Y, Shape: ShapeNow, Then: then, Force: _force), into) is > 0 and var laid) return laid;
+        }
+        var mid = Vector2.Zero; foreach (var i in _walkers) mid += new Vector2(_g[i].X, _g[i].Z); mid /= many;
         var way = to - mid; var side = way.Length() < 8 ? new Vector2(0, 1) : Vector2.Normalize(new Vector2(-way.Y, way.X)); var all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_walkers); _sortDir = side; _sortBack = false; all.Sort(_byDir);
+        if (InLine(kind)) return LineUp(into, kind, mid, to, then); // v0.1.2 (rtsui; the owner's "Many squads, one click")
         var on = way.Length() < 8 ? new Vector2(-1, 0) : Vector2.Normalize(way); var rows = many <= 4 ? 1 : (int)MathF.Ceiling(many / MathF.Ceiling(MathF.Sqrt(many * 1.25f))); var wide = (many + rows - 1) / rows;
         _sortDir = on; _sortBack = true; for (var n = 0; n < many; n += rows) all.Slice(n, Math.Min(rows, many - n)).Sort(_byDir);
         // Item 29: side by side by their real widths (as the rules lay each: men x the formation's spacing, a ring's span) plus a 6 m gap, not every 20 m, so big groups never overlap.
@@ -234,6 +245,20 @@ public sealed partial class Commands : IPlayPart
             var p = to + side * (cx + col[k] / 2) + on * (((rows - 1) / 2f - n % rows) * 14); into[made++] = new Order(kind, _g[_walkers[n]].Number, p.X, p.Y, Shape: ShapeNow, Then: then, Force: _force);
         }
         return made;
+    }
+    /// <summary>Several squads (riflemen or Engineers, whole) sent with one plain click in a line or loose order: they stand in one line across the way, each beside the next.</summary>
+    private bool InLine(OrderKind kind)
+    {
+        if (_walkers.Count < 2 || kind is not (OrderKind.Move or OrderKind.Attack) || ShapeNow is Formation.Ring or Formation.Column) return false;
+        foreach (var i in _walkers) if (_g[i].Kind is not (GroupKind.Squad or GroupKind.Engineers) || Partial(_g[i].Number)) return false; return true;
+    }
+    private readonly (Vector2 A, Vector2 B)[] _line = new (Vector2, Vector2)[256];
+    /// <summary>One short line a squad, side by side across the way, each facing the way they go (<see cref="SquadLine.Lay"/>). Walkers are sorted across the way already.</summary>
+    private int LineUp(Span<Order> into, OrderKind kind, Vector2 mid, Vector2 to, bool then)
+    {
+        var many = Math.Min(Math.Min(_walkers.Count, into.Length), _line.Length); Span<float> widths = stackalloc float[many]; for (var n = 0; n < many; n++) widths[n] = MathF.Max(2 * _spaceM, Width(_g[_walkers[n]].Able));
+        SquadLine.Lay(mid, to, widths, Rts.LineGap, _line); for (var n = 0; n < many; n++) { var (a, b) = _line[n]; into[n] = new Order(kind, _g[_walkers[n]].Number, a.X, a.Y, b.X, b.Y, What: 1, Shape: ShapeNow, Then: then, Force: _force); }
+        return many;
     }
     private float _spaceM = 2.6f, _looseM = 7, _ringM = 4;
     /// <summary>How wide a group of so many men stands for a click in the formation now.</summary>

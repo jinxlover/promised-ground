@@ -31,7 +31,7 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>From this speed on, the rules run many ticks at once while all is quiet.</summary>
     public const float Fast = 16;
 
-    private readonly GlfwWindow _window; private readonly GpuContext _gpu; private readonly Swapchain _swapchain; private readonly UiPass _pass; private readonly Ui _ui; private readonly Hands _hands = new(); private readonly PlayMenu _menu; private readonly PlaySmoke? _script; private readonly SoundBank _bank; private readonly string _settingsFile;
+    private readonly GlfwWindow _window; private readonly GpuContext _gpu; private readonly Swapchain _swapchain; private readonly UiPass _pass; private readonly Ui _ui; private readonly Hands _hands = new(); private readonly EdgeLock _edge = new(); /* v0.1.2 (rtsui) */ private readonly PlayMenu _menu; private readonly PlaySmoke? _script; private readonly SoundBank _bank; private readonly string _settingsFile;
     public PlaySettings Settings { get; private set; }
     public PlaySetup Setup { get; private set; }
     public PlayMenu Menu => _menu;
@@ -115,7 +115,7 @@ public sealed partial class PlayApp : IKeysHost
 
     private static void Trouble(Exception? e, bool smoke)
     {
-        if (!GameLog.Crash(e, DevFeed.Current?.LastWords(300) ?? [])) return; if (PlainTrouble.IsCards(e)) Mark("card"); else if (e is PlainTrouble) Unmark(); var report = ProblemReport.SaveCrash(e);
+        if (!GameLog.Crash(e, DevFeed.Current?.LastWords(300) ?? [])) return; if (PlainTrouble.IsCards(e)) Mark("card"); else Unmark(); /* v0.1.2 (app; 3-hour run issue 10): a model or data error is not the card's: the next start keeps the player's graphics */ var report = ProblemReport.SaveCrash(e);
         var words = PlainTrouble.For(e) is { } plain ? $"{Homes.Name} had to stop.\n\n{plain}" : $"{Homes.Name} had to stop because of a mistake in the game.\n\n{Homes.Hide(e?.GetBaseException().Message ?? "")}"; if (words.Length > 900) words = words[..900] + "...";
         words += (report != "" ? $"\n\nEverything about it is in this file on your PC:\n{Homes.Shown(report)}" : GameLog.Path != "" ? $"\n\nThe log is here:\n{Homes.Shown(GameLog.Path)}" : "") + "\n\nCopy a short description to send us?";
         var text = ProblemReport.Short(e); if (smoke) { Console.Error.WriteLine($"{e}\n---- The box would say:\n{words}\n---- and copy:\n{text}----"); return; } if (Box(words, 0x10 | YesNo) == Yes) SettingsClipboard.Copy(text);
@@ -129,10 +129,29 @@ public sealed partial class PlayApp : IKeysHost
     private static string _mark = "";
     private static void Mark(string why) { if (_mark != "") try { Directory.CreateDirectory(Path.GetDirectoryName(_mark)!); File.WriteAllText(_mark, why); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
     private static void Unmark() { if (_mark != "") try { File.Delete(_mark); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
-    private static string? Before(ref PlaySettings s)
+    /// <summary>v0.1.2 (app; 3-hour run issue 10): graphics go down only after the graphics card failed: a "card" mark, or two starts in a row that ended without a word
+    /// (a driver can end a program so). The player's own graphics are kept in <see cref="PlaySettings.Earlier"/> and put back once a start reaches its first war tick
+    /// (<see cref="GoodStart"/>); a second card failure in a row keeps Low.</summary>
+    public static string? Before(ref PlaySettings s, string? why)
     {
-        string? why = null; try { if (File.Exists(_mark)) why = File.ReadAllText(_mark); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } Mark("start"); if (why is null) return null; s = s with { Quality = "low", RenderScale = MathF.Min(s.RenderScale, 0.75f), FullScreen = false, First = false };
-        GameLog.Say(Area.Game, $"The last start ended early ({why}): low graphics now"); return why == "card" ? "Graphics on Low: the card failed last time" : "Graphics on Low: the last start failed";
+        var silent = why is not null && why.StartsWith("start", StringComparison.Ordinal) ? (int.TryParse(why.AsSpan(Math.Min(why.Length, 5)).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 1) : 0;
+        Mark(silent > 0 ? string.Create(CultureInfo.InvariantCulture, $"start {silent + 1}") : "start"); if (why != "card" && silent < 2) { if (why is not null) GameLog.Say(Area.Game, $"The last start ended early ({why}), not by the graphics card: graphics kept"); return null; }
+        var fails = s.CardFails + 1; var earlier = fails >= 2 ? null : s.Earlier ?? new GraphicsWas(s.Quality, s.RenderScale, s.FullScreen);
+        s = s with { Quality = "low", RenderScale = MathF.Min(s.RenderScale, 0.75f), FullScreen = false, First = false, Earlier = earlier, CardFails = fails };
+        GameLog.Say(Area.Game, $"The last start ended early ({why}): low graphics now{(earlier is null ? ", and kept" : $", {earlier.Quality} again after the first war tick")}"); return earlier is null ? "Graphics kept on Low: the card failed twice" : "Graphics on Low: the card failed last time";
+    }
+    private static string? Before(ref PlaySettings s) { string? why = null; try { if (File.Exists(_mark)) why = File.ReadAllText(_mark).Trim(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } return Before(ref s, why); }
+
+    private bool _warTicked;
+    /// <summary>v0.1.2 (app; issue 10): this start reached its first war tick: the graphics the card failure lowered are the player's again, now.</summary>
+    private void GoodStart()
+    {
+        _warTicked = true; if (Settings.Earlier is { } e && Settings.CardFails < 2)
+        {
+            GameLog.Say(Area.Graphics, FormattableString.Invariant($"The war has begun: the player's graphics are back ({e.Quality} at {e.Scale:0.00}{(e.Full ? ", full screen" : "")})")); Remember(Settings with { Quality = e.Quality, RenderScale = e.Scale, FullScreen = e.Full, Earlier = null });
+            _menu.Graphics(); _remake = true; if (_script is null) GoFull(e.Full); if (_menu.Trouble?.StartsWith("Graphics on Low", StringComparison.Ordinal) == true) _menu.Trouble = null; return;
+        }
+        if (Settings.Earlier is null && Settings.CardFails > 0 && Settings.Quality != "low") Remember(Settings with { CardFails = 0 }); // a good start at the player's own graphics
     }
 
     /// <summary>Plays a recording by the rules alone and says whether every number in it came out the same.</summary>
@@ -155,7 +174,7 @@ public sealed partial class PlayApp : IKeysHost
     {
         Settings = settings; Gore.GorePart.Level = settings.Gore; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; _step = StepOnce; _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API); Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE); Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE); Glfw.WindowHint(GlfwWindowHint.Focused, shown); Glfw.WindowHint(GlfwWindowHint.FocusOnShow, shown);
-        _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = Homes.Name, Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); Fitted(script is not null); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _strip = new HudStrip(_ui.Measure); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close(); _menu.Trouble = note;
+        _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = Homes.Name, Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); Fitted(script is not null); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); Apply(Settings, first: true); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _strip = new HudStrip(_ui.Measure); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close(); _menu.Trouble = note;
         Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); if (Settings.FullScreen) GoFull(true); _window.Visible = true;
     }
 
@@ -197,11 +216,11 @@ public sealed partial class PlayApp : IKeysHost
                     Wait(); if (_c is { } c) _sound?.Frame(_time, 0, true, c.Camera, 1.6f); if (_swapchain.IsUsable) _swapchain.Rebuild(0, 0); _script?.Skipped(); if (_script is null) Glfw.WaitEventsTimeout(0.1); last = watch.Elapsed.TotalSeconds; continue;
                 }
                 if ((!_swapchain.IsUsable || _swapchain.Width != size.X || _swapchain.Height != size.Y) && !_swapchain.Rebuild(size.X, size.Y)) { Glfw.WaitEventsTimeout(0.05); continue; }
-                Work(); _script?.After();
+                Work(); _script?.After(); if (_script is null) Limit(watch);
             }
             LeaveWar(); return _script?.Result(_gpu) ?? (_gpu.ValidationErrorCount > 0 ? 1 : 0);
         }
-        finally { Settings.Save(_settingsFile); Wait(quiet: true); TearDown(); _sound?.Dispose(); _pass.Dispose(); _swapchain.Dispose(); _gpu.Dispose(); _window.Dispose(); }
+        finally { Settings.Save(_settingsFile); Wait(quiet: true); TearDown(); _edge.Dispose(); _sound?.Dispose(); _pass.Dispose(); _swapchain.Dispose(); _gpu.Dispose(); _window.Dispose(); }
     }
 
     public void Look(Vector2 at, float width, float yaw) => _camera?.GoTo(at, width, yaw, now: true);
@@ -243,7 +262,7 @@ public sealed partial class PlayApp : IKeysHost
 
     private void TearDown()
     {
-        for (var i = _parts.Count - 1; i >= 0; i--) _parts[i].Dispose(); _parts = []; _c = null; _direct = null; _hands.Want(false); _picture?.Dispose(); _picture = null; _sim?.Dispose(); _sim = null;
+        for (var i = _parts.Count - 1; i >= 0; i--) _parts[i].Dispose(); _parts = []; _c = null; _direct = null; _hands.Want(false); _edge.Free(); _picture?.Dispose(); _picture = null; _sim?.Dispose(); _sim = null;
     }
 
     private void Show(BattleSim sim)
@@ -258,7 +277,7 @@ public sealed partial class PlayApp : IKeysHost
         };
         view.Set(_ui.Size, _picture.Aspect, hand.OriginX, hand.OriginZ); _ui.Project = view.Project; _sound ??= new PlaySound(_bank, camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
         foreach (var t in Assembly.GetExecutingAssembly().GetTypes().Where(t => !t.IsAbstract && typeof(IPlayPart).IsAssignableFrom(t) && t.GetConstructor([typeof(PlayContext)]) is not null).OrderBy(t => t.FullName, StringComparer.Ordinal)) _parts.Add((IPlayPart)t.GetConstructor([typeof(PlayContext)])!.Invoke([c]));
-        _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++; Arrived(c, from); foreach (var p in _parts) if (p is DirectPart d) { _direct = d; d.Hand = hand; } else if (p is Commands k) k.CameraHand = hand; // Build 5 (item 31): a double click follows
+        _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++; Arrived(c, from); foreach (var p in _parts) if (p is DirectPart d) { _direct = d; d.Hand = hand; } else if (p is Commands k) k.CameraHand = hand; c.Hand = hand; /* v0.1.2 (rtsui) */ // Build 5 (item 31): a double click follows
         GC.Collect(2, GCCollectionMode.Aggressive, true, true); // what was read to make the picture, gigabytes of it, goes back to Windows now, not in the middle of the battle
         Console.WriteLine(FormattableString.Invariant($"Battle {Battles}: seed {Setup.Seed}, {Setup.Bugs} bugs, {Setup.Men} people, {w}x{h} {Settings.Quality}; picture made in {watch.Elapsed.TotalSeconds:F1} s; parts: {(_parts.Count == 0 ? "none yet" : string.Join(", ", _parts.Select(p => p.Name)))}"));
     }
@@ -296,10 +315,11 @@ public sealed partial class PlayApp : IKeysHost
         if (c.Direct != DirectView.None && c.Speed > 0) { c.Speed = 1; _was = 1; } // driving by hand: 1x, pause still works
         SlowDown(c); // v0.1.1 (A3 note 22): the tutorial asked for 1x
         _camera!.Letters = c.Map.Wasd; _camera.PanSpeed = Settings.PanSpeed / 100; // W A S D move the view only in that layout (CONTROLS.md 2); the menu's panning speed
+        _camera.Use(Settings, c.Map); c.Prefs = Settings; c.Remember ??= Remember; _edge.Keep(_script is null ? _window : null, EdgeLock.Wanted(c.War is not null && _sim!.End == BattleEnd.None, Settings.EdgePan, _hands.Focused, _menu.Open, _hands.Caught, _script is not null)); // v0.1.2 (rtsui): camera keys, look and zoom speed, edge panning kept in the window (B13 gaps 35, 38, 43)
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); _direct?.Place(c, (float)Math.Clamp((_time - c.Live.TickTime) * ISimView.TicksPerSecond, 0, 1), _dt); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ);
-        _sound!.Volume = Settings.Volume * (_menu.Open ? AudioData.Current.MenuDuck : 1); _sound.Music(Fighting(), _menu.Front, Settings.MusicVolume); _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
-        if (_menu.Open) _menu.Draw(ui); else if (_bare.On) { c.Labels.Skip(); BareNote(ui); } else { ui.Deeds = c.Deeds; foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } c.Labels.Draw(ui, input.Mouse); _watch.Lap("Labels"); _script?.Draw(ui); TopLine(c, ui); Ending(ui); } SaveWords(ui); ui.End(); _watch.Lap("window");
+        _sound!.Volume = Settings.Volume * (_menu.Open ? AudioData.Current.MenuDuck : 1); var master = Master(); _sound.Audio.Levels(master, Settings.InterfaceVolume, Settings.AmbienceVolume); _sound.Music(Fighting(), _menu.Front, Settings.MusicVolume * master); /* v0.1.2 (app): master, interface, ambience, quiet behind */ _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
+        if (_menu.Open) _menu.Draw(ui); else if (_bare.On) { c.Labels.Skip(); BareNote(ui); } else { ui.Deeds = c.Deeds; foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } c.Labels.Draw(ui, input.Mouse); _watch.Lap("Labels"); _script?.Draw(ui); TopLine(c, ui); RealSpeedLine(c, ui); Ending(ui); } SaveWords(ui); ui.End(); _watch.Lap("window");
         if (!_swapchain.TryAcquire(out var image, out var poor)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
         _watch.Lap("waiting for the screen"); if (_wantReport) { _wantReport = false; _photo = true; _swapchain.RequestCapture(); } AskShot(); var (wrote, waited) = (_gpu.RecordMs, _gpu.WaitMs); _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; } TookShot();
         _drawn = _time; _watch.Add("writing for the card", _gpu.RecordMs - wrote); _watch.Add("the card", _gpu.WaitMs - waited); _watch.Skip(); if (!_swapchain.Present(image) || poor) _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); _watch.Lap("waiting for the screen"); if (_photo) Photographed(c); Measured();
@@ -341,11 +361,11 @@ public sealed partial class PlayApp : IKeysHost
         if (_effective >= Fast && _sim is IWar { AtWar: true } war && _tape!.From is null) { Run(c, war, to); return; }
         while (_told < Need(to))
         {
-            if (_sim!.Tick == _told) { if (stepped && Stopwatch.GetElapsedTime(began).TotalMilliseconds > 25) break; StepOnce(); stepped = true; }
+            if (_sim!.Tick == _told) { if (stepped && Stopwatch.GetElapsedTime(began).TotalMilliseconds > Budget) break; StepOnce(); stepped = true; } // v0.1.2 (app): the frame's budget (data/interface.json app.frameBudgetMs)
             _told++; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); _watch.Lap("sound");
             foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
         }
-        _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5));
+        _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5)); Ticked(c);
     }
 
     /// <summary>Fast time: everything until the frame's time in one go, as long as nothing happens. The picture gets one tick that holds all that happened in them. When the rules stop by themselves, time goes on at 1x and says why.</summary>
@@ -353,9 +373,18 @@ public sealed partial class PlayApp : IKeysHost
     {
         if (_sim!.Tick != _told) { _told++; c.Live.TickTime = (_told - 1) * Tick; _picture!.Tick(_watch); _sound!.Tick(c.Live); foreach (var p in _parts) p.OnTick(c); }
         var want = (int)Math.Min(Need(to) - _told, 400); if (want <= 0) { _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5)); return; }
-        var t = Stopwatch.GetTimestamp(); _tape!.Feed(); var n = war.Run(want, out var why); _tape.Stepped(); _stepMs += Stopwatch.GetElapsedTime(t).TotalMilliseconds; _told = _sim.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick;
-        _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
-        if (n < want || why != "") { c.Speed = 1; Stopped = why == "" ? "Something happened" : why; _stoppedUntil = _time + 8; GameLog.Say(Area.Game, $"Fast time stopped at tick {_told}: {Stopped}"); _time = _told * Tick - 1e-5; return; }
+        // v0.1.2 (app; 3-hour run issue 11): in pieces, until the frame's budget is spent: the speed drops, the frame rate doesn't. Each piece is shown to the picture,
+        // the sound and the parts (a piece's happenings are kept until then).
+        var began = Stopwatch.GetTimestamp(); var done = 0; var why = ""; var stopped = false; var piece = FastPiece(want);
+        while (done < want)
+        {
+            var ask = Math.Min(piece, want - done); var t = Stopwatch.GetTimestamp(); _tape!.Feed(); var n = war.Run(ask, out why); _tape.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _stepMs += ms; done += n; _told = _sim.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick;
+            _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
+            if (n > 0) _msPerTick = _msPerTick <= 0 ? ms / n : _msPerTick * 0.7 + ms / n * 0.3; if (n < ask || why != "") { stopped = true; break; }
+            var left = Budget - Stopwatch.GetElapsedTime(began).TotalMilliseconds; if (left <= 0) break; piece = FastPiece(want - done, left);
+        }
+        Ticked(c);
+        if (stopped) { c.Speed = 1; Stopped = why == "" ? "Fast time stopped" : "Fast time stopped: " + why; /* v0.1.2 (C0): something of ours lost says no reason (news is gone) */ _stoppedUntil = _time + 8; GameLog.Say(Area.Game, $"{Stopped} at tick {_told}"); _time = _told * Tick - 1e-5; return; }
         _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5));
     }
 
@@ -398,14 +427,16 @@ public sealed partial class PlayApp : IKeysHost
     {
         DevPart? dev = null; foreach (var p in _parts) if (p is DevPart d) dev = d; var speeds = Speeds; // fps only while the developer panel is open
         var ask = _strip.Draw(ui, c.War, _time, c.Speed, speeds, _counts.AsSpan(0, Counts(c)), dev is { Open: true } ? Fps : -1, out var chosen);
+        DayDial.Draw(ui, c.War); // v0.1.2 (C0 hook): the sun and moon dial on the top bar (night W1)
         switch (ask)
         {
             case HudStrip.Ask.Pause: Pause(c); break; case HudStrip.Ask.Menu: _menu.Show(); break;
             case HudStrip.Ask.Speed: c.Speed = speeds[chosen]; if (speeds[chosen] >= Fast) c.Deeds.Did("time fast"); break;
             case HudStrip.Ask.Supply: foreach (var p in _parts) if (p is WarPanels w) w.ShowSupply(c); break;
+            case HudStrip.Ask.Count when chosen >= 0 && _counts[chosen].Call == IdleCall: foreach (var p in _parts) if (p is WarPanels w) w.NextIdle(c); break; // v0.1.2 (ui-build W4; B13 gap 49): the idle count, clicked
         }
         var notice = UiStyle.NoticeY + 12; // under the top bar
-        if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, notice + 48), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, notice), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true); else if (_time < _stoppedUntil && Stopped != "") ui.TextAt(new Vector2(ui.Size.X / 2, notice), $"Fast time stopped: {Stopped}", Ui.Glow, 18, middle: true);
+        if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, notice + 48), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, notice), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true); else if (_time < _stoppedUntil && Stopped != "") ui.TextAt(new Vector2(ui.Size.X / 2, notice), Stopped, Ui.Glow, 18, middle: true);
         if (!PictureIsOld) return; const float fit = 400; if (ui.Panel("fit", "", new Vector2((ui.Size.X - fit) / 2, 140), new Vector2(fit, 0), movable: false)) { ui.Text("The picture is stretched to the new window.", Ui.Dim, 14); if (ui.Button("Make it fit (blood is lost)", fit - 24)) _remake = true; } ui.EndPanel();
     }
 
@@ -422,21 +453,20 @@ public sealed partial class PlayApp : IKeysHost
     private int Counts(PlayContext c)
     {
         if (c.War is not { } war) { var t = _sim!.Tally; var n = 0; _counts[n++] = new("People", "Ppl", t.Men); if (t.Down > 0) _counts[n++] = new("Down", "Dn", t.Down); _counts[n++] = new("Bugs", "Bugs", t.Bugs, true); return n; }
-        if (war.Tick - _countsAt >= 10 || war.Tick < _countsAt) { _countsAt = war.Tick; _warNow = war.War; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) _knownBugs += b.Able; }
-        var w = _warNow; _counts[0] = new("Soldiers", "Sol", w.Soldiers); _counts[1] = new("Engineers", "Eng", w.Engineers); _counts[2] = new("Workers", "Wrk", w.Workers); _counts[3] = new("Trucks", "Trk", w.Trucks); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true); return 5;
-    }
-
-    private void Ending(Ui ui)
-    {
-        var end = _sim!.End; if (end == BattleEnd.None || _endSeen && end == _endWas) return; if (end != _endWas) { GameLog.Say(Area.Rules, $"The battle has ended: {end}"); _endSeen = false; _endWas = end; } const float wide = 460; var t = _sim.Tally;
-        if (ui.Panel("end", "", new Vector2((ui.Size.X - wide) / 2, ui.Size.Y * 0.16f), new Vector2(wide, 0), movable: false))
+        if (war.Tick - _countsAt >= 10 || war.Tick < _countsAt) { _countsAt = war.Tick; _warNow = war.War; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) if (b.Now) _knownBugs += b.Able; } // v0.1.2 (defences W3; 3-hour run issue 3): only bugs seen now
+        var w = _warNow; if (w.Population != _popUsed || w.PopulationCap != _popCap || w.Labourers != _popLab || w.Soldiers + w.Engineers != _popSol)
         {
-            ui.Text(end switch { BattleEnd.NoPeople => "The trench has fallen", BattleEnd.NoBugs => "Every bug is dead", BattleEnd.Won => "You have won (you said so)", BattleEnd.Lost => "You have lost (you said so)", _ => "The bugs are going home" }, null, 24);
-            ui.Text($"{(end == BattleEnd.NoPeople ? "Nobody is left who can fight. " : end == BattleEnd.BugsGoHome ? "Every nest has given up. " : "")}{(int)_time / 60} min {(int)_time % 60} s. {t.MenLost} people and {t.BugsLost} bugs died.");
-            ui.Space(); if (ui.Button("Keep watching", 136)) _endSeen = true; ui.SameLine(); if (ui.Button("Again", 136)) Begin(Setup); ui.SameLine(); if (ui.Button("New battle", 136)) { _endSeen = true; _menu.Show(Setup.War is null ? PlayMenu.Page.NewBattle : PlayMenu.Page.NewWar); }
+            _popUsed = w.Population; _popCap = w.PopulationCap; _popLab = w.Labourers; _popSol = w.Soldiers + w.Engineers; // v0.1.2 (economy W1): words made again only when a number changes
+            _popText = string.Create(CultureInfo.InvariantCulture, $"{w.Population} / {w.PopulationCap}"); _popTip = string.Create(CultureInfo.InvariantCulture, $"Population\nLabourers {w.Labourers}\nSoldiers {w.Soldiers + w.Engineers}\nRoom {Math.Max(0, w.PopulationCap - w.Population)}");
         }
-        ui.EndPanel();
+        _counts[0] = new("Population", "Pop", w.Population, Text: _popText, Icon: "population", Tip: _popTip, Warn: w.Population >= w.PopulationCap); // v0.1.2 (economy W1): used / cap, the hover says who and how much room
+        _counts[1] = new("Soldiers", "Sol", w.Soldiers); _counts[2] = new("Engineers", "Eng", w.Engineers); _counts[3] = new("Labourers", "Lab", w.Labourers); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true);
+        if (war.Tick - _idleAt >= 40 || war.Tick < _idleAt) { _idleAt = war.Tick; _idle = WarPanels.IdleCount(war); } // v0.1.2 (ui-build W4; B13 gap 49): idle buildings, every two seconds; a click (or its key) shows the next
+        if (_idle <= 0) return 5; if (_idleKey != c.Map["idle.building"]) { _idleKey = c.Map["idle.building"]; _idleTip = "Idle buildings\nNext: " + KeyMap.Shown(_idleKey); }
+        _counts[5] = new("Idle", "Idle", _idle, Tip: _idleTip, Warn: true, Call: IdleCall); return 6;
     }
+    private const string IdleCall = "top.idle"; private int _idle; private long _idleAt = -100; private string _idleKey = "", _idleTip = "";
+    private int _popUsed = -1, _popCap = -1, _popLab = -1, _popSol = -1; private string _popText = "", _popTip = "";
 
     private void Loading(PlayInput input, Vector2 window, string typed)
     {

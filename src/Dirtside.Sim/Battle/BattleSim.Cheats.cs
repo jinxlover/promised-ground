@@ -10,12 +10,13 @@ public sealed partial class BattleSim : ICheatable
     private uint _on; private const int MostTodo = 256; private readonly List<Cheat> _todo = new(MostTodo); private BattleEnd _called; private int _houseUsed, _squadLast = -1, _houseLast = -1;
     private static readonly (string Name, string Kind, Side Side)[] Puts =
     [
-        ("Blade bugs", "bug_hurrier", Side.Bugs), ("Shield bugs", "bug_shoveller", Side.Bugs), ("Truck bugs", "bug_bier", Side.Bugs), ("Psybugs", "bug_beadle", Side.Bugs), ("Glue bugs", "bug_censer", Side.Bugs), ("Basket bugs", "bug_porter", Side.Bugs), ("Bugs, mixed", "", Side.Bugs),
+        ("Blade bugs", "bug_hurrier", Side.Bugs), ("Shield bugs", "bug_shoveller", Side.Bugs), ("Tunnel bugs", "bug_bier", Side.Bugs), ("Psybugs", "bug_beadle", Side.Bugs), ("Glue bugs", "bug_censer", Side.Bugs), ("Basket bugs", "bug_porter", Side.Bugs), ("Bugs, mixed", "", Side.Bugs),
         ("Riflemen", "soldier_rifle", Side.Humans), ("Machine gunners", "soldier_gunner", Side.Humans), ("Rocket soldiers", "soldier_rifle", Side.Humans), ("Medics", "soldier_rifle", Side.Humans), ("Soldiers, mixed", "", Side.Humans),
         ("Flame bugs", "bug_taper", Side.Bugs), // last, so the numbers above (and saved recordings) keep their meaning
         ("Flame bugs, crude-fed", "bug_taper", Side.Bugs), // the hotter fire (shell "crude"), so the owner can compare the two from F12
+        ("Biters", "bug_biter", Side.Bugs), // v0.1.2 (defences W3, B10 6): the wire-cutters
     ];
-    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
+    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
 
     /// <summary>Asked before anything from outside is let in.</summary>
     public IDoor? Door { get; set; }
@@ -40,7 +41,7 @@ public sealed partial class BattleSim : ICheatable
             case CheatKind.Bring: return BringTo(c.What, c.X, c.Z);
             case CheatKind.ClearDead: { var n = 0; foreach (ref var b in _b.AsSpan()) { if (b.Gone || b.Act != Act.Dead) continue; if (b.Carrier >= 0) { _b[b.Carrier].Carries = -1; _b[b.Carrier].Load = 0; b.Carrier = -1; } b.Gone = true; n++; } return $"{n} dead taken away"; }
             case CheatKind.Teach: return Teach(c.What);
-            case CheatKind.Win: _called = BattleEnd.Won; return "Won"; case CheatKind.Lose: _called = BattleEnd.Lost; return "Lost";
+            case CheatKind.Win: _called = BattleEnd.SaidWon; return "Won"; case CheatKind.Lose: _called = BattleEnd.SaidLost; return "Lost"; // v0.1.2 (app): a cheat end has its own value, never the real war-won one
         }
         return "Nothing like that";
     }

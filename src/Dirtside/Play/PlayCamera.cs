@@ -67,14 +67,32 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         camera.ClearEye(); camera.Lens = Lens.Orbit; Keep(); Put(camera.Focus.Y);
     }
 
+    /// <summary>v0.1.2 (rtsui; B13 gaps 35, 38, 39, 43): the camera's deeds (turn left and right, reset view) read from the player's keys; the edge of the screen pans only while
+    /// <see cref="EdgePan"/>; look speed and invert for the middle button's turn and tilt; zoom speed for the wheel. PlayApp sets them from the settings each frame (<see cref="Use"/>).</summary>
+    public KeyMap? Keys { get; set; }
+    public bool EdgePan { get; set; } = true; public float LookSpeed { get; set; } = 1; public bool InvertLook { get; set; } public float ZoomSpeed { get; set; } = 1;
+    /// <summary>The settings and keys of this frame.</summary>
+    public void Use(PlaySettings s, KeyMap keys) { Keys = keys; EdgePan = s.EdgePan; LookSpeed = s.LookSpeed / 100; InvertLook = s.InvertLook; ZoomSpeed = s.ZoomSpeed / 100; }
+    /// <summary>The turn the view starts with (north up the window, as PlayApp starts it) and the usual tilt; place and zoom are kept. Gap 39: the Reset view key and the compass.</summary>
+    public const float StartYaw = 90;
+    public void ResetView() { _tilt = 0; _go = new Vector2((float)X, (float)Z); _goWidth = _width; _goYaw = StartYaw; }
+    /// <summary>The view's turn now, degrees (the compass draws it).</summary>
+    public float Yaw => camera.YawDeg;
+    /// <summary>The view's width now, metres (camera spots keep it).</summary>
+    public float Width => _width;
+
+    /// <summary>v0.1.2 (entrench W2): a key that must not turn the view this frame (the Entrench key while men are in hand; Commands sets it), or null.</summary>
+    public Func<string?>? Quiet { get; set; }
+
     public void Update(PlayInput input, Vector2 window, bool inside)
     {
         if (camera.HasEye) return; // direct control has the camera (Hold); keys and mouse belong to the driven body
         if (camera.Focus != _set) { X = OriginX + camera.Focus.X; Z = OriginZ + camera.Focus.Z; } // somebody else looked elsewhere: a followed body, a chosen squad
         var dt = Math.Clamp(input.Dt, 0, 0.1f); float Axis(string key, string letter) => input.Held.Contains(key) || Letters && input.Held.Contains(letter) ? 1 : 0;
-        var pan = input.Ctrl || input.Alt ? Vector2.Zero : new Vector2(Axis("Right", "D") - Axis("Left", "A"), Axis("Up", "W") - Axis("Down", "S")); var turn = input.Ctrl ? 0 : (input.Held.Contains("E") ? 1 : 0) - (input.Held.Contains("Q") ? 1 : 0);
+        var pan = input.Ctrl || input.Alt ? Vector2.Zero : new Vector2(Axis("Right", "D") - Axis("Left", "A"), Axis("Up", "W") - Axis("Down", "S")); var quiet = Quiet?.Invoke(); string turnR = Keys?["camera.right"] ?? "E", turnL = Keys?["camera.left"] ?? "Q"; var turn = input.Ctrl ? 0 : (input.Held.Contains(turnR) && quiet != turnR ? 1 : 0) - (input.Held.Contains(turnL) && quiet != turnL ? 1 : 0); // v0.1.2 (entrench W2, the owner): with men in hand E entrenches and doesn't turn the view; v0.1.2 (rtsui, B13 gap 35): the camera's keys are deeds the player may change
+        if (Keys is { } km && !input.Ctrl && !input.Alt && input.Take(km["camera.reset"])) ResetView(); // gap 39
         var drag = input.MiddleDown && input.Alt || Grabbing && input.RightDown;
-        if (inside && !input.MiddleDown && !drag) { var m = input.Mouse; var edge = new Vector2(m.X <= 2 ? -1 : m.X >= window.X - 3 ? 1 : 0, m.Y <= 2 ? 1 : m.Y >= window.Y - 3 ? -1 : 0); if (edge == Vector2.Zero) _deaf = false; if (!_deaf) pan += edge; }
+        if (inside && EdgePan && !input.MiddleDown && !drag) { var m = input.Mouse; var edge = new Vector2(m.X <= 2 ? -1 : m.X >= window.X - 3 ? 1 : 0, m.Y <= 2 ? 1 : m.Y >= window.Y - 3 ? -1 : 0); if (edge == Vector2.Zero) _deaf = false; if (!_deaf) pan += edge; }
         if (pan != Vector2.Zero || turn != 0 || input.Wheel != 0 || input.MiddleDown || drag) _go = null;
         if (pan != Vector2.Zero || drag) Following = null; // the player moves the view: following ends
         if (Following is { } follow) { if (follow() is { } there) { _go = null; X = there.X; Z = there.Y; Keep(); } else Following = null; }
@@ -88,11 +106,11 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         if (pan != Vector2.Zero) { if (pan.Length() > 1) pan = Vector2.Normalize(pan); Shift(pan * camera.ViewWidthMetres * (input.Shift ? _panFast : _pan) * PanSpeed * dt); _hold = null; }
         // The middle button turns and tilts; with Alt the ground comes along.
         if (drag) { _hold = null; _grabbed ??= Under(input.Mouse); if (_grabbed is { } g && Under(input.Mouse) is { } now) Move(g - now); }
-        else { _grabbed = null; if (input.MiddleDown && input.MouseMoved != Vector2.Zero) { _hold = null; camera.YawDeg = (camera.YawDeg - input.MouseMoved.X * 0.25f + 360) % 360; _tilt = Math.Clamp(_tilt + input.MouseMoved.Y * 0.15f, -34, 34); } }
+        else { _grabbed = null; if (input.MiddleDown && input.MouseMoved != Vector2.Zero) { _hold = null; camera.YawDeg = (camera.YawDeg - input.MouseMoved.X * 0.25f * LookSpeed + 360) % 360; _tilt = Math.Clamp(_tilt + input.MouseMoved.Y * 0.15f * LookSpeed * (InvertLook ? -1 : 1), -34, 34); /* v0.1.2 (rtsui, gap 43): look speed and invert */ } }
         if (input.Wheel != 0)
         {
             // Small steps near the ground, larger ones far out: some thirty notches from a soldier to the planet.
-            for (var left = input.Wheel; left != 0;) { var one = Math.Clamp(left, -1, 1); left -= one; _width = Math.Clamp(_width * MathF.Pow(_width < 100 ? 1.18f : _width < 1000 ? 1.25f : 1.34f, -one), Least, Most); } _zooming = true;
+            for (var left = input.Wheel; left != 0;) { var one = Math.Clamp(left, -1, 1); left -= one; _width = Math.Clamp(_width * MathF.Pow(_width < 100 ? 1.18f : _width < 1000 ? 1.25f : 1.34f, -one * ZoomSpeed), Least, Most); } _zooming = true; // v0.1.2 (rtsui, gap 43): the zoom speed
         }
         // The point under the cursor is taken once and kept until the hand moves, so it stands still through the whole glide even where the edge of the land held the view back.
         if (_hold is not null && Vector2.Distance(_holdMouse, input.Mouse) > 1.5f) _hold = null;

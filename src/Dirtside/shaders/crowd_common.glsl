@@ -25,6 +25,7 @@ layout(std140, set = CROWD_SET, binding = 4) uniform CrowdFrame
     mat4 viewProjNoJitter;
     mat4 prevViewProj;
     vec4 screen;
+    vec4 bugGlow; // v0.1.2 bugart: rgb the bugs' night glow (planet.json look bugGlow x day.bugGlow x the night), w seconds a dead bug's dots take to fade
 } crowdFrame;
 
 // Four rows for each of 32 painted kinds (Build 5; PaintSchemes.MostKinds): bare, rim, number (metres towards his left, up, wide, high on the resting body), -.
@@ -84,7 +85,9 @@ mat3x4 crowdPose(vec3 pose)
 
 vec3 crowdTurn(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 CrowdBody crowdBody() { return crowdBodies[crowdVisible[gl_InstanceIndex]]; }
-bool crowdLost(CrowdBody b) { return inPart < 16u && (b.bits.x >> inPart & 1u) != 0u; }
+// v0.1.2 (kills W3, B7 2.5 C): a stump cap is a part numbered 16 + its limb's bit; it shows only when that limb is lost (so never at gore Off, where nothing is lost).
+// The humans track gives the soldiers' and worker's models their caps; until then no vertex is numbered 16..31 and this changes nothing. C# twin: CrowdPart.LostPoint (Crowd/CrowdKills.cs).
+bool crowdLost(CrowdBody b) { return inPart < 16u ? (b.bits.x >> inPart & 1u) != 0u : inPart < 32u && (b.bits.x >> (inPart - 16u) & 1u) == 0u; }
 // A lost part's triangles all collapse to one point behind the far side of the screen. Every triangle belongs wholly to one part (Build 5, CrowdLod.Pack copies
 // seam corners to the limb), so a lost limb's triangles vanish whole instead of stretching from the body to this point (the long dark streaks).
 const vec4 CROWD_GONE = vec4(2.0, 2.0, 2.0, 1.0);

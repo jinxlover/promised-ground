@@ -13,11 +13,11 @@ public sealed partial class BattleData
     public required Weapon Flamer, Shortgun, Marksman; public required GasData Gas; public required FlameData Flame; public required FireHouseholdData FireHousehold;
 
     /// <param name="Rocket">The launcher only (Build 4): the rocket in flight and the back-blast.</param>
-    public sealed record Weapon(float Calibre, float Damage, float Pen, float Good, float Most, float Spread, float Shots, int Burst, float Pause, int Magazine, int Magazines, float Reload, float Kg, RocketData? Rocket = null, float VsBuildings = 1); // v0.1.1 (A1.5): VsBuildings: times its damage against buildings
+    public sealed record Weapon(float Calibre, float Damage, float Pen, float Good, float Most, float Spread, float Shots, int Burst, float Pause, int Magazine, int Magazines, float Reload, float Kg, RocketData? Rocket = null, float VsBuildings = 1, BoltData? Bolt = null, float AimIn = 0, int Fan = 0, float FanDeg = 0, float Knock = 0); // v0.1.2 (C0): Bolt (lasers W2), AimIn (rooms W4: seconds to bring the weapon up), Fan, FanDeg, Knock (the short gun, rooms W4). v0.1.1 (A1.5): VsBuildings: times its damage against buildings
     public sealed record GrenadeData(float Calibre, float Kg, float Reach, float Fly, float Fuse, int Each, float Pen, float Damage, float VsBuildings = 1);
     public sealed record Tube(float Calibre, float Kg, float Fly, float Reload, int Rounds, float Error, float Settled, float Pen, float Damage, float Least, float Clear,
-        float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger, float Reach, float VsBuildings = 1);
-    public sealed record FireData(float Lay, float Answer, int Short, int Full, float Within, float Shape, float Click, float SnapFull, float SnapNone, float Resupply);
+        float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger, float Reach, float VsBuildings = 1, float PerKm = 0); // v0.1.2 (C0; artillery W2): PerKm: drift (m) for each km of range
+    public sealed record FireData(float Lay, float Answer, int Short, int Full, float Within, float Shape, float Click, float SnapFull, float SnapNone, float Resupply, float Sure = 2.5f); // v0.1.2 (C0; artillery W2): Sure: the mark's edge at so many sigma of drift holds every shell
     public sealed record SmokeData(float Seconds, float Thickens, float Again, float SeeThrough);
     /// <param name="TrenchSpace">Metres between men along a trench. TrenchShare: share of a squad that must fit in a trench before they take it.</param>
     /// <param name="HighCover">Cover from which a place counts as high cover; LowCover: as low cover (<see cref="CoverLevel"/>).</param>
@@ -37,19 +37,20 @@ public sealed partial class BattleData
     public sealed record FireHouseholdData(float Tapers = 0.3f, float Censers = 0.08f, float Shovellers = 0.1f, float Beadles = 0.03f, float Porters = 0.05f, float Biers = 0);
     public sealed record BayonetData(float Damage, float Pause, float Reach, float VsBuildings = 1);
     public sealed record KindData(string Name, string Side, float Radius, float Height, float Mass, float Health, float Front, float BySide, float Rear, float Top, float Walk, float Run, float Accel, float Turn,
-        float Strike, float Pause, float Reach, float Sight, bool Leap, int Shield, int Riders, float Litres = 0, string Juice = "none")
+        float Strike, float Pause, float Reach, float Sight, bool Leap, int Shield, float Litres = 0, string Juice = "none")
     {
         /// <summary>What it bleeds as a liquid kind (Earth/Liquid.cs): 0 blood, 1 bug juice, -1 nothing (vehicles).</summary>
         public int Fluid() => Juice switch { "blood" => 0, "bug" => 1, _ => -1 };
     } // Build 5 (U 6): litres of blood or bug juice in the body, and which ("blood", "bug", "none")
     /// <param name="Flame">A Flame bug of this shell: times its reach and damage.</param>
     public sealed record Shell(string Name, float Armour, float Health, float Speed, float Signal, float Fire, float Burst, float Flame = 1);
-    public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, int Burrows, float SeamShare, string[] Seams);
+    public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, int Burrows, float SeamShare, string[] Seams, float Biters = 0); // v0.1.2 (defences W3): Biters, the wire-cutters (tactics.json household.biters)
     public sealed record BugTactics(float ScoutPatience, float ScoutNear, float ReportReach, float Signal, float AccordRise, float AccordForAttack, float AccordLost, int Partners, float MassLeast, float MassMost, float ReadyShare,
         float ReadyPatience, float ProbeShare, float ProbeFrom, float Rush, float NerveLeast, float NerveMost, float Regroup, float SecondFrom, float Spent, int ShelledMove, float ExposedCost, float HeatCost, float FlankOffset, float BreachCall,
         float Mound, float MoundRadius, float MoundPause, int MoundsEach, float GunFade, float CostFade, float CarryQuiet, float Shock, float NoReturn);
     public sealed record SquadTactics(int Size, float FrontShare, int Outposts, float ReserveShare, int Howitzers, int Mortars, int Crew, float Spacing, float OutpostAhead, float OutpostLeave, int OutpostCrowd, float FireFrom, float HoldFire,
-        float ReportDelay, float Hear, int GrenadeCrowd, float GrenadeSafe, float Arc, float LowAmmo, int BoxRounds, int DumpLoads, int Breach, float Pressed, float FallShare, float Quiet, float Retake);
+        float ReportDelay, float Hear, int GrenadeCrowd, float GrenadeSafe, float Arc, float LowAmmo, int BoxRounds, int DumpLoads, int Breach, float Pressed, float FallShare, float Quiet, float Retake, int Most = 60,
+        float PostGap = 1.8f, float LineGap = 6, float CloseEnough = 3, float CloseCrowd = 3, float StallAfter = 2.5f, int StallTries = 4, float StallTurn = 1, float StallRest = 12, int LookAhead = 10, int TrenchCost = 6, float StallClear = 10); // v0.1.2 (squads W4): Most: the most men in one squad (a band counts as one); the rest: BattleSim.Move.cs, BattleSim.Bands.cs
     public sealed record PeopleData(float Nerve, float Shaken, float Broken, float Mend, float NerveBack, float LeaderBack, float MateDown, float LeaderDown, float Near, float ShellNear, float PressFade, float Pinned, float Down, float DownBlast,
         float Bleed, float Treat, float TreatMedic, float Back, float BackHealth, float Drag, float RescueReach, float Climb, float Drop, float SkillLeast, float SkillMost);
 
@@ -86,13 +87,21 @@ public sealed partial class BattleData
             Bunker = Or<BunkerData>(r, "war.json", "bunker"), Board = Or<BoardData>(r, "war.json", "board"), Rally = Or<RallyData>(r, "war.json", "rally"), Plough = Or<PloughData>(r, "war.json", "plough"), Medics = Or<MedicsData>(r, "war.json", "medics"),
             Kits = Or<KitData[]>(r, "war.json", "kits"), Kit = Or<KitSlots>(r, "war.json", "kit"), Veterancy = Or<VeterancyData>(r, "war.json", "veterancy"), Drawing = Or<DrawingData>(r, "war.json", "drawing"), Commander = Or<CommanderData>(r, "war.json", "commander"),
             // ---- Build 4 (War/Build4Data.cs)
-            Steer = Get<SteerData>(st, "steer"), Works = Get<WorksData>(wk, "works"), Power = Get<PowerData>(wk, "power"), GunTank = Or<GunTankData>(r, "war.json", "gunTank"), BattleTank = Or<BattleTankData>(r, "war.json", "battleTank"),
-            Ground = Or<GroundData>(r, "war.json", "ground"), Fence = Or<FenceData>(r, "war.json", "fence"), Thrown = Or<ThrownData>(b, "bodies.json", "thrown"),
+            Steer = Get<SteerData>(st, "steer"), Works = Get<WorksData>(wk, "works"), GunTank = Or<GunTankData>(r, "war.json", "gunTank"), BattleTank = Or<BattleTankData>(r, "war.json", "battleTank"),
+            Ground = Or<GroundData>(r, "war.json", "ground"), Thrown = Or<ThrownData>(b, "bodies.json", "thrown"),
             // ---- Build 5 (War/Build5Data.cs)
             Liquid = Or<LiquidData>(r, "war.json", "liquid"), Influence = Or<InfluenceData>(r, "war.json", "influence"), RocketTruck = Or<RocketTruckData>(r, "war.json", "rocketTruck"),
             RepairDepot = Or<RepairDepotData>(r, "war.json", "repairDepot"), Wrecks = Or<WrecksData>(r, "war.json", "wrecks"), Ruins = Or<RuinsData>(r, "war.json", "ruins"), Crews = Or<CrewsData>(r, "war.json", "crews"),
             Detach = Or<DetachData>(r, "war.json", "detach"), DigIn = Or<DigInData>(r, "war.json", "digIn"), Deconstruct = Or<DeconstructData>(r, "war.json", "deconstruct"), VehicleLooks = Or<VehicleLooksData>(r, "war.json", "vehicleLooks"), StarterKit = Or<StarterKitData>(r, "war.json", "starterKit"), Benches = Or<BenchesData>(b, "bodies.json", "benches"),
             Poses = Or<PosesData>(t, "tactics.json", "poses"), SelfCare = Or<SelfCareData>(t, "tactics.json", "selfCare"), Salvo = Or<SalvoData>(w, "weapons.json", "salvo"), Look = Or<PlanetLook>(p, "planet.json", "look"),
+            // ---- v0.1.2 (War/V012Data.cs)
+            Population = Or<PopulationData>(r, "war.json", "population"), Carry = Or<LabourCarryData>(r, "war.json", "carry"), Guns = Or<GunsData>(r, "war.json", "guns"), Night = Or<NightData>(r, "war.json", "night"),
+            Light = Or<LightData>(r, "war.json", "light"), Wire = Or<WireData>(r, "war.json", "wire"), Traps = Or<TrapsData>(r, "war.json", "traps"), Defences = Or<DefencesData>(r, "war.json", "defences"),
+            Clear = Or<ClearData>(r, "war.json", "clear"), Transport = Or<TransportData>(r, "war.json", "transport"),
+            BoltsMost = Or<int>(w, "weapons.json", "boltsMost"), BoltPierceAt = Or<float>(w, "weapons.json", "boltPierceAt"), BoltFriendClear = Or<float>(w, "weapons.json", "boltFriendClear"),
+            Kills = Get<KillsData>(read("kills.json"), "kills"), Drive = Get<DriveData>(read("drive.json"), "drive"), Stacks = Get<StacksData>(read("stacks.json"), "stacks"), Items = Get<ItemsData>(read("items.json"), "items"),
+            Armour = Get<ArmourData>(read("armour.json"), "armour"),
+            Sergeant = Or<SergeantData>(t, "tactics.json", "sergeant"), // v0.1.2 (sergeant W5, War/BattleSim.War.Sergeant.cs)
         };
     }
 }

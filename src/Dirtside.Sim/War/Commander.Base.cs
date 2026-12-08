@@ -145,7 +145,7 @@ internal sealed partial class Commander
             for (var b = 0; b < _bn; b++)
             {
                 ref var x = ref _bld[b]; if (x.Side != Side.Humans || x.Ruin || x.Long > 0 || (uint)x.Kind >= (uint)_size.Length) continue;
-                if (_does[x.Kind] is Purpose.Bunker or Purpose.Gun or Purpose.Fence or Purpose.PowerPole or Purpose.Pipe or Purpose.Trench or Purpose.Bank) continue; var size = _size[x.Kind]; var p = new Vector2(x.X, x.Z) - o;
+                if (_does[x.Kind] is Purpose.Bunker or Purpose.Gun or Purpose.Trench or Purpose.Bank) continue; var size = _size[x.Kind]; var p = new Vector2(x.X, x.Z) - o;
                 for (var k = 0; k < n; k++)
                 {
                     var a = Bear(MathF.Tau * k / n) * _want[k]; var c = Bear(MathF.Tau * ((k + 1) % n) / n) * _want[(k + 1) % n]; var ab = c - a; var len = ab.Length(); if (len < 1) continue; var u = ab / len;

@@ -52,7 +52,7 @@
    0.0
   ],
   "gunner_seat": 4,
-  "_": "A machine gun on a pintle at the back rail's middle, looking back. at: its muzzle; pivot: where it turns on the post. Fixed to the hull mesh (the model does not turn it). The back row's middle rider (deck.seats[4]) works it."
+  "_": "v0.1.2: a laser machine gun (cooling sleeve, emitter, a cartridge drum and its power lead) on a pintle at the back rail's middle, looking back. at: its muzzle; pivot: where it turns on the post. Fixed to the hull mesh (the model does not turn it). The back row's middle rider (deck.seats[4]) works it."
  },
  "belt": {
   "piece": "ox_hull",
@@ -63,9 +63,9 @@
    0.898,
    0.98
   ],
-  "period_v": 0.048,
-  "rounds_seen": 19,
-  "_": "The rail gun's ammo belt: its own mesh node 'belt' under LOD0 in ox_hull.glb (hull frame; its triangles are also in LOD0's merged mesh). In the game's UVs (v down) every belt vertex lies in uv_rect: u across the rounds, v along the belt: the box end at low v (uv_rect's v0 + period_v), the gun end at uv_rect's v1. The texture in uv_rect repeats every period_v and holds one round more than the belt shows. To feed, sample at v - period_v * fract(rounds fed so far) (any vertex whose UV is inside uv_rect): the rounds then move from the box into the gun, one period per round fired. LOD1 has no belt."
+  "period_v": 0.053333,
+  "rounds_seen": 17,
+  "_": "The rail gun's power lead (v0.1.2; it was the ammo belt): its own mesh node 'belt' under LOD0 in ox_hull.glb (hull frame; its triangles are also in LOD0's merged mesh). In the game's UVs (v down) every belt vertex lies in uv_rect: u across the rounds, v along the belt: the box end at low v (uv_rect's v0 + period_v), the gun end at uv_rect's v1. The texture in uv_rect repeats every period_v and holds one round more than the belt shows. To feed, sample at v - period_v * fract(rounds fed so far) (any vertex whose UV is inside uv_rect): the rounds then move from the box into the gun, one period per round fired. LOD1 has no belt."
  },
  "exhaust": [
   [
@@ -160,6 +160,56 @@
  "tracks": [],
  "track_y": 1.375,
  "track_width": 0.75,
+ "variants": {
+  "repaired": "ox_hull",
+  "damaged": "ox_hull_damaged",
+  "wreck": "ox_wreck",
+  "_": "v0.1.2 (vehiclelook): the damaged hull (the turret and gun ride it as they ride the whole one) and the wreck, one burnt file with the turret slewed and the gun down. The picture picks by health (war.json vehicleLooks.damagedBelow); a dead Ox is drawn as its wreck."
+ },
+ "smoke": {
+  "at": [
+   2.6,
+   1.75,
+   -0.0
+  ],
+  "_": "over the engine louvres"
+ },
+ "track_uv": {
+  "left": [
+   0.803,
+   0.02,
+   0.829,
+   0.98
+  ],
+  "right": [
+   0.833,
+   0.02,
+   0.859,
+   0.98
+  ],
+  "period_v": 0.32,
+  "link": 0.1551,
+  "_": "The links of each track are drawn on its strip of the hull's texture (u0, v0, u1, v1 in the game's UVs, v down). The game slides a track's strip by period_v for every link (link m) the track runs: crowd.vert, CrowdVehicles.cs."
+ },
+ "springs": {
+  "bogies": [
+   -2.55,
+   -1.55,
+   -0.55,
+   0.45,
+   1.45,
+   2.45
+  ],
+  "track_y": 1.375,
+  "wheel_r": 0.33,
+  "travel": 0.16,
+  "springHz": 1.4,
+  "damping": 0.6,
+  "pitchPerAccel": 0.022,
+  "rollPerSide": 0.012,
+  "jolt": 0.05,
+  "_": "v0.1.2 (vehiclelook, picture only): the road wheels' x along each track (m, hull frame) on their own springs: how far a wheel may rise or drop (m), the spring's frequency (Hz) and damping (share of critical); the hull's nose-up per m/s2 of braking (radians), its lean per m/s2 sideways (radians), and the jolt (m/s) when a wheel drops off a lip."
+ },
  "size": {
   "long": 7.2,
   "wide": 3.6,
@@ -312,5 +362,17 @@
     1
    ]
   }
+ ],
+ "headlamps": [
+  [
+   3.24,
+   1.1,
+   -0.78
+  ],
+  [
+   3.24,
+   1.1,
+   0.78
+  ]
  ]
 }

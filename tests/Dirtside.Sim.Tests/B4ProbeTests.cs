@@ -16,14 +16,14 @@ public class B4ProbeTests
     private static (BattleSim S, HiveMind M) Blank(int squads)
     {
         var s = BattleSim.NewWar(5, new WarSetup(Half: 1500, Apart: 2400, Squads: squads, Bugs: 600), With(("hive.hive.guard", 0), ("hive.hive.keep", 0), ("hive.hive.probe.byTunnel", 0))); for (var t = 0; t < 60; t++) s.Step(); // the Hive has counted its nests
-        var m = (HiveMind)Field(s, "_hive"); m.Buildings.Clear(); Array.Clear(m.SeenAt); Array.Clear(m.SeenMen); m.Now = null; return (s, m);
+        var m = (HiveMind)Field(s, "_hive"); m.Mind.Buildings.Clear(); Array.Clear(m.Mind.At); Array.Clear(m.Mind.Men); m.Now = null; return (s, m);
     }
 
     /// <summary>A lone depot of ours the Hive has just seen, where our ship stands.</summary>
     private static (float X, float Z) KnowADepot(BattleSim s, HiveMind m)
     {
         s.Building(s.War.Ours, out var ship); var depot = Array.FindIndex(s.Data.Buildings, b => b.Does == Purpose.Depot);
-        m.Buildings.Add(new HiveKnows { Number = 999_999, Kind = depot, X = ship.X, Z = ship.Z, Tick = (int)s.Tick }); return (ship.X, ship.Z);
+        m.Mind.Buildings.Add(new HiveKnows { Number = 999_999, Kind = depot, X = ship.X, Z = ship.Z, Tick = (int)s.Tick }); return (ship.X, ship.Z);
     }
 
     /// <summary>With its strength twice what it believes the depot needs, an unprobed Hive waits (it wants three times); each probe raises its confidence; after two it attacks.
@@ -43,6 +43,8 @@ public class B4ProbeTests
         var sure = sure0; for (var n = 0; n < 2; n++)
         {
             var p = probe with { Contact = (int)s.Tick, SeenMost = 10 }; var args = new object?[] { p, p.Start, "test" }; typeof(BattleSim).GetMethod("EndProbe", Any)!.Invoke(s, args);
+            // v0.1.2 (bugs W1): what it found reaches the Hive with its news (here: it has just come home).
+            m.NestDelivered[p.Nest] = (int)s.Tick; typeof(BattleSim).GetMethod("Heard", Any)!.Invoke(s, [args[0], p.Start]);
             var now = (float)Call(s, "Confidence", sector)!; Assert.True(now > sure + 0.05f, $"probe {n + 1} left it {now * 100:F0}% sure (was {sure * 100:F0}%)"); sure = now;
         }
         Call(s, "NewAttack"); Assert.True(m.Now is not null, $"two fresh probes, {sure * 100:F0}% sure, {strength} against {need:F0}: still no attack");
@@ -55,7 +57,7 @@ public class B4ProbeTests
     {
         var (s, m) = Blank(3); using var _s = s; var q = ((Squad[])Field(s, "_squads")).First(x => x.Used > 0 && x.Able > 0 && x.Trade == Trade.Soldiers); var pd = s.Data.Hive.Probe!;
         Call(s, "KnowSectors", 1000); var unseen = (float)Call(s, "Believed", q.X, q.Z, 0, 0, 0)!; Assert.Equal(pd.Base, unseen, 1);
-        Call(s, "Spotted", q.X, q.Z, 10, false); Call(s, "KnowSectors", 1000); var seen = (float)Call(s, "Believed", q.X, q.Z, 0, 0, 0)!; Assert.Equal(pd.Base + pd.PerMan * 10, seen, 1);
+        Call(s, "Spotted", q.X, q.Z, 10, false, 0); Call(s, "KnowSectors", 1000); var seen = (float)Call(s, "Believed", q.X, q.Z, 0, 0, 0)!; Assert.Equal(pd.Base + pd.PerMan * 10, seen, 1);
         var dir = AppContext.BaseDirectory; while (dir is not null && !Directory.Exists(Path.Combine(dir, "src", "Dirtside.Sim"))) dir = Path.GetDirectoryName(dir); Assert.NotNull(dir);
         var code = File.ReadAllText(Path.Combine(dir!, "src", "Dirtside.Sim", "War", "BattleSim.War.HiveProbe.cs"));
         foreach (var truth in (string[])["_squads", "_b[", "!.Buildings", "w.Buildings", "Footsteps(", "FirstBug"]) Assert.False(code.Contains(truth, StringComparison.Ordinal), $"BattleSim.War.HiveProbe.cs reads \"{truth}\": our side as it truly is");
@@ -69,7 +71,7 @@ public class B4ProbeTests
         var s = BattleSim.NewWar(5, new WarSetup(Half: 1500, Apart: 2400, Squads: 0, Bugs: 600), With(("hive.hive.probe.defendBase", 30), ("hive.hive.probe.defendPerMan", 0), ("hive.hive.probe.defendMargin", 1))); using var _s = s;
         for (var t = 0; t < 60; t++) s.Step(); var m = (HiveMind)Field(s, "_hive"); var p = m.Places[0];
         int Defending() { var n = 0; for (var i = 0; i < m.Doing.Length; i++) if (m.Doing[i] == HiveMind.Defending) n++; return n; }
-        Call(s, "Spotted", p.X + 50, p.Z, 10, false); Call(s, "Defend"); var first = Defending(); Assert.True(first > 0, "nobody went out to defend");
-        for (var k = 0; k < 3; k++) Call(s, "Defend"); Assert.Equal(first, Defending());
+        Call(s, "Spotted", p.X + 50, p.Z, 10, false, 0); Call(s, "Defend", false); var first = Defending(); Assert.True(first > 0, "nobody went out to defend");
+        for (var k = 0; k < 3; k++) Call(s, "Defend", false); Assert.Equal(first, Defending());
     }
 }

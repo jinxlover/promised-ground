@@ -26,7 +26,7 @@ public class V011bFoxholeTests
     }
 
     private static BattleSim War2(int squads) => BattleSim.NewWar(9, new WarSetup(Half: 600, Apart: 600, Squads: squads, Bugs: 0, Stock: 4, Works: false),
-        With(("war.start.engineers", 0), ("war.start.workers", 0), ("war.builders.kit", 0), ("war.digIn.after", 2), ("war.digIn.deepen", 6), ("war.digIn.joinAfter", 3000)));
+        With(("war.start.engineers", 0), ("war.start.workers", 0), ("war.builders.kit", 0)));
 
     /// <summary>Squad q's men: how many stand on a dug floor, how many beside one (off it, within 3.1 m of a dug place: its rim), and where each is.</summary>
     private static (int In, int Rim, string Who) Count(BattleSim s, Squad q, Vector2 at)
@@ -55,27 +55,6 @@ public class V011bFoxholeTests
     {
         Assert.Equal(1.25f, BattleData.Load().DigIn.Step); Assert.Equal(0.5f, With(("war.digIn.step", 0.5f)).DigIn.Step);
     }
-
-    /// <summary>Note 33: eleven sent beside a dug 3 m foxhole (room for two) all end on a dug floor: the rest dig it longer. Before, a trench within selfCare.reach stopped all digging
-    /// and nine stood round the rim for good.</summary>
-    [Fact]
-    public void ElevenBesideAFullFoxholeAllEndInIt()
-    {
-        using var s = War2(1); var q = Squads(s).First(x => x.Able > 5 && x.Trade == Trade.Soldiers); Assert.Equal(11, q.Able); var at = Open(s, 80);
-        var t = (Structure)Call(s, "Place", Kind(s, "trench_line"), at.X, at.Y, 0f, 0f)!; t.Long = 3; t.Built = 1; Call(s, "Lay", t);
-        for (var i = 0; i < 40; i++) s.Step();
-        s.Give(new Order(OrderKind.Move, q.I, at.X + 2, at.Y - 3)); for (var i = 0; i < 20 * 150; i++) s.Step();
-        var (inn, rim, who) = Count(s, q, at); Assert.True(inn == 11 && rim == 0, $"{inn} in, {rim} round the rim:{who}");
-    }
-
-    /// <summary>Note 33 as seen: a second squad sent beside the first one's dug-in foxholes (full with its own men) ends with every man in a dug place, none round the rim.</summary>
-    [Fact]
-    public void ASquadBesideAnotherSquadsFoxholesDigsIn()
-    {
-        using var s = War2(2); var qs = Squads(s).Where(x => x.Able > 5 && x.Trade == Trade.Soldiers).Take(2).ToArray(); Assert.Equal(2, qs.Length); var at = Open(s, 90);
-        s.Give(new Order(OrderKind.Move, qs[0].I, at.X, at.Y)); for (var i = 0; i < 20 * 120; i++) s.Step(); // there, dug in
-        Assert.True(War(s).Buildings.Count(x => x.Fox == qs[0].I && !x.Ruin) > 0, "the first squad dug no foxholes");
-        s.Give(new Order(OrderKind.Move, qs[1].I, at.X + 3, at.Y - 5)); for (var i = 0; i < 20 * 150; i++) s.Step();
-        var (inn, rim, who) = Count(s, qs[1], at); Assert.True(inn == qs[1].Able && rim == 0, $"second squad: {inn} of {qs[1].Able} in, {rim} round the rim:{who}");
-    }
+    // v0.1.2 (entrench W2): the two checks of men digging a foxhole longer by themselves are gone with digging by itself (the owner: troops never dig unless told);
+    // Entrench is checked in V012TrenchTests.
 }

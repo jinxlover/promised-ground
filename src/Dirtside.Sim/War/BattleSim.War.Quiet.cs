@@ -36,13 +36,36 @@ public sealed partial class BattleSim
     {
         if (_tick % 10 != 1) return; var w = _w!; var s = w.Squares; s.Begin(); for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (b.Act != Act.Dead && !b.Gone) s.Add(b.X, b.Z, Squares.Ours); }
         foreach (var h in _houses) { if (h.Used == 0 || h.Able == 0) continue; var who = (byte)(Squares.Bugs | (h.Awake && h.Plan is not (Plan.Leave or Plan.Back) ? Squares.Awake : 0)); for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Act != Act.Dead && !b.Gone) s.Add(b.X, b.Z, who); } }
-        foreach (var b in w.Buildings) if (b.Side == Side.Humans && !b.Ruin) s.Add(b.X, b.Z, Squares.Ours); s.End(out w.Clash);
+        foreach (var b in w.Buildings) if (b.Side == Side.Humans && !b.Ruin) s.Add(b.X, b.Z, Squares.Ours); s.End(out _); w.Clash = BugSeenNow(); // v0.1.2 (defences W3; 3-hour run issue 4): only a bug really seen
     }
+
+    /// <summary>v0.1.2 (defences W3; the owner, 6 Dec: "the slow-down should only happen when a bug is actually seen ... not by cheating distance"; 3-hour run issue 4): an awake bug (not on
+    /// its way home) that something of ours sees now: one a squad's own eyes picked out (its line of sight, the night's reach), one standing in a shining spotlight's pool, or one within a
+    /// man's sight (rifleman's, the night's share) of a standing building of ours. Never by the 256 m squares alone. One thread, twice a second.</summary>
+    private bool BugSeenNow()
+    {
+        for (var k = 0; k < _squads.Length; k++) { var q = _squads[k]; if (q.Able == 0) continue; for (var j = 0; j < q.SeenN; j++) { var i = q.Seen[j]; if ((uint)i < (uint)_b.Length && Threat(i)) return true; } }
+        var reach = NightReach(_d.Kinds[Rifleman].Sight);
+        for (var n = 0; n < _houses.Length; n++)
+        {
+            var h = _houses[n]; if (h.Used == 0 || h.Able == 0 || !h.Awake || h.Plan is Plan.Leave or Plan.Back) continue;
+            for (var c = 0; c < _poolN; c++) if (!_box[n].Far(_litX[c], _litZ[c], _litR[c])) for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (!b.Able || b.Gone) continue; float dx = b.X - _litX[c], dz = b.Z - _litZ[c]; if (dx * dx + dz * dz <= _litR[c] * _litR[c]) return true; }
+            foreach (var s in _w!.Buildings)
+            {
+                if (s.Side != Side.Humans || !s.Stands || _box[n].Far(s.X, s.Z, reach + 8)) continue; var d = KindOf(s); var r = reach + MathF.Max(d.HalfWide, d.HalfDeep);
+                for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (!b.Able || b.Gone) continue; float dx = b.X - s.X, dz = b.Z - s.Z; if (dx * dx + dz * dz <= r * r) return true; }
+            }
+        }
+        return false;
+    }
+
+    /// <summary>A bug that counts for <see cref="BugSeenNow"/>: alive, above ground, of an awake nest not on its way home.</summary>
+    private bool Threat(int i) { ref var b = ref _b[i]; if (b.Side != Side.Bugs || !b.Able || b.Gone || (uint)b.Group >= (uint)_houses.Length) return false; var h = _houses[b.Group]; return h.Awake && h.Plan is not (Plan.Leave or Plan.Back); }
 
     /// <summary>One tick of a body far from any enemy, if it needs no more than that. Never the body driven by hand (BattleSim.Steer.cs): it answers the keys every tick. Writes only itself.</summary>
     private bool Coasts(int i, ref Body b)
     {
-        if (i == _steerI || b.Hurt > 0 || b.Down || b.Broken || b.Riding || b.InTrench || b.Climb > 0 || b.Stuck > 0 || b.Threat >= 0 || b.Bleed > 0 || !CalmAt(b.X, b.Z, b.Side)) return false;
+        if (i == _steerI || b.Role == Role.Driver /* v0.1.2 (drive W3): vehicles always go through their drive model */ || b.Hurt > 0 || b.Down || b.Broken || b.Riding || b.InTrench || b.Climb > 0 || b.Stuck > 0 || b.Threat >= 0 || b.Bleed > 0 || !CalmAt(b.X, b.Z, b.Side)) return false;
         if (b.Act is Act.Walk or Act.Run or Act.Carry)
         {
             if ((_tick + i & 3) == 0 || b.VX * b.VX + b.VZ * b.VZ < 0.5f) return false; float x = b.X + b.VX * Dt, z = b.Z + b.VZ * Dt, edge = _g.Half - 2; if (MathF.Abs(x) > edge || MathF.Abs(z) > edge || _g.Stuck(x, z)) return false; b.X = x; b.Z = z; b.SinceMoved += Dt; b.Held += Dt;
@@ -71,11 +94,11 @@ public sealed partial class BattleSim
 
     /// <summary>A shot, a bite, a burst or a blow at a wall, now.</summary>
     private void Fought(float x, float z) { if (_w is not { } w) return; w.FoughtAt = _tick; }
-    private void Lost(string words) { if (_w is not { } w) return; w.LostAt = _tick; w.LostWhat = words; }
+    private void Lost() { if (_w is not { } w) return; w.LostAt = _tick; } // v0.1.2 (C0): no words (news is gone); fast time still stops
 
     public bool Quiet(out string why)
     {
-        why = ""; if (_w is not { } w) { why = "Only in a war"; return false; } if (End != BattleEnd.None) why = "The war is over"; else if (w.LostAt == _tick) why = w.LostWhat; else if (w.Clash) why = "The enemy is near our people"; else if (_flyN > 0 || _rocketN > 0 || _aloftN > 0 || _tick - w.FoughtAt < 100) why = "There is fighting"; /* shells, rockets or thrown bodies in the air (Build 4) */ return why == "";
+        why = ""; if (_w is not { } w) { why = "Only in a war"; return false; } if (End != BattleEnd.None) why = "The war is over"; else if (w.LostAt == _tick) why = ""; else if (w.Clash) why = "Bugs in sight"; /* v0.1.2 (defences W3): Clash is a bug really seen now */ else if (_flyN > 0 || _rocketN > 0 || _aloftN > 0 || _tick - w.FoughtAt < 100) why = "There is fighting"; /* shells, rockets or thrown bodies in the air (Build 4) */ return why == "" && w.LostAt != _tick; // v0.1.2 (C0): something of ours lost stops it with no reason
     }
 
     public int Run(int ticks, out string why)

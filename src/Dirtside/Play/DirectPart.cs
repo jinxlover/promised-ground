@@ -30,6 +30,8 @@ public sealed class DirectPart : IPlayPart
     /// cycles, Esc leaves. v0.1.1 (item 10): the player may change every one but Esc and P on the Keys page; <see cref="Steer"/> reads the map, not this list. No 1-9.</summary>
     public static readonly (string Key, string What)[] Own = [.. KeyMap.Direct.Select(d => (d.Classic, d.Says)), ("Escape", "leave"), ("P", "pause")];
     private const float Thrown = 3, Said = 3.5f;
+    /// <summary>v0.1.2 (kills W3): the man a bug took while the player drove him (-1 none), and how much longer the view stays on him (s, at most Taken: then the next man, as when he dies).</summary>
+    private int _taken = -1; private float _takenFor; private const float Taken = 3.2f;
 
     private readonly PostGuess[] _ghosts = new PostGuess[64]; private readonly int[] _men = new int[9], _slots = new int[9]; private readonly float[] _health = new float[9]; private readonly DirectHud _hud = new(); private readonly DirectAim.Words _words = new();
     private DirectView _view; private Ride _ride; private int _body = -1, _index = -1, _group = -1, _gunner = -1, _menN, _lit = -1, _ghostN, _thrown = -1, _refresh;
@@ -83,7 +85,7 @@ public sealed class DirectPart : IPlayPart
         // The look: the mouse turns him (a yaw that grows turns him left, so the mouse to the right takes it down), slower through a narrow lens.
         if (WantsCursor)
         {
-            var per = st.Mouse * MathF.PI / 180 * _fov / MathF.Max(1, st.Fov); _yaw = Wrap(_yaw - input.MouseMoved.X * per); _pitch = Math.Clamp(_pitch - input.MouseMoved.Y * per, -1.3f, 1.3f);
+            var per = st.Mouse * MathF.PI / 180 * _fov / MathF.Max(1, st.Fov) * (c.Prefs is { } pf ? pf.LookSpeed / 100 : 1); _yaw = Wrap(_yaw - input.MouseMoved.X * per); _pitch = Math.Clamp(_pitch - input.MouseMoved.Y * per * (c.Prefs is { InvertLook: true } ? -1 : 1), -1.3f, 1.3f); // v0.1.2 (rtsui, B13 gap 43): look speed and invert
             if (_ride == Ride.Tank) { var o = Ox(c); _pitch = Math.Clamp(_pitch, -o.PitchDown * MathF.PI / 180, o.PitchUp * MathF.PI / 180); } // the Ox's gun dips and rises only so far (the rules hold it there too)
         }
         float Axis(string a, string b) => (input.Held.Contains(a) ? 1 : 0) - (input.Held.Contains(b) ? 1 : 0);
@@ -138,6 +140,7 @@ public sealed class DirectPart : IPlayPart
         var hand = Hand; Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; if (hand is null) return;
         if (_view == DirectView.None || _body < 0) { if (_placed) { hand.LetGo(); _placed = false; } return; }
         var st = Data(c); dt = Math.Clamp(dt, 0, 0.1f);
+        if (_taken >= 0 && TakenView(c, hand, blend, dt)) return; // v0.1.2 (kills W3)
         if (_thrown >= 0)
         {
             // He was thrown: the view follows him through the air, from behind, then jumps to the man who has the hand now.
@@ -338,21 +341,30 @@ public sealed class DirectPart : IPlayPart
     private void Leave(PlayContext c, string why)
     {
         Unshake(); _tremble = 0; if (_body >= 0 || _view != DirectView.None) c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 0));
-        _view = DirectView.None; _body = _index = _group = _gunner = _thrown = -1; _menN = _ghostN = 0; _ordering = _crouch = _prone = false; Scoped = false; _at = default; _fov = Data(c).Fov; _edge = SteerKeys.None; _now = SteerNow.Nobody;
+        _view = DirectView.None; _body = _index = _group = _gunner = _thrown = _taken = -1; _menN = _ghostN = 0; _ordering = _crouch = _prone = false; Scoped = false; _at = default; _fov = Data(c).Fov; _edge = SteerKeys.None; _now = SteerNow.Nobody;
         c.Direct = DirectView.None; c.DirectBody = -1; Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; _kick = _shake = default; _eyeH = _stepH = float.NaN; _kill = 0; if (why.Length > 0) Say(why);
+    }
+
+    /// <summary>v0.1.2 (kills W3, B7 2.6): the driven man was taken by a bug. Over his shoulder, from behind and a little above, looking at the bug, while it holds him and a moment after;
+    /// then the view goes on to the man who has the hand now, as when he dies. False: done.</summary>
+    private bool TakenView(PlayContext c, PlayCamera hand, float blend, float dt)
+    {
+        _takenFor -= dt; if (!Find(c, _taken, out var tb) || _takenFor <= 0 || tb.Killer < 0 && _takenFor < Taken - 2.2f) { _taken = -1; _eye = default; return false; }
+        var st = Data(c); var tp = Drawn(tb, blend); var yaw = tb.Yaw; var f = Ahead3(yaw, -0.2f); var right = new Vector3(-MathF.Cos(yaw), 0, MathF.Sin(yaw));
+        var head = new Vector3(tp.X, c.Battle.Ground(tp.X, tp.Y) + tb.Lift + 1.6f, tp.Y); Hold(c, hand, head - f * 2.8f + right * 0.7f + Vector3.UnitY * 0.8f, f, Lens.Direct(st.Fov, st.FarClamp)); return true;
     }
 
     /// <summary>The hand is on this body now (taken, jumped to, or moved on by the rules). A man thrown into the air is followed first.</summary>
     private void Adopt(PlayContext c, int id, bool movedOn)
     {
-        if (movedOn && _body >= 0 && Find(c, _body, out var old) && (_flung > 0 || old.Lift > 0.3f)) { _thrown = _body; _thrownFor = Thrown; } _flung = 0;
+        if (movedOn && _body >= 0 && Find(c, _body, out var old)) { if (old.Killer >= 0) { _taken = _body; _takenFor = Taken; } else if (_flung > 0 || old.Lift > 0.3f) { _thrown = _body; _thrownFor = Thrown; } } _flung = 0; // v0.1.2 (kills W3): a bug took him: the view stays on him over the shoulder for the move
         _body = id; _index = -1; _eye = default; _gunner = -1; _ghostN = 0; _ordering = false; c.DirectBody = id; _kick = _shake = default; _shots = 0;
         if (!Find(c, id, out var b)) return; var name = c.Battle.Kinds[b.Kind].Name;
         _ride = name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? b.Look == 1 ? Ride.Truck : Ride.Cargo /* the Sower is a truck with Look 1 */ : name == "plough" ? Ride.Plough : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
         if (!movedOn || _ride != Ride.Man) { _yaw = _ride is Ride.Truck or Ride.Tank ? b.AimYaw : b.Yaw; _pitch = _ride == Ride.Tank ? b.AimPitch : 0; } // the Ox: the look starts where its gun points
         _crouch = _prone = false; _eye = Drawn(b, 1); _group = c.Battle.GroupOf(id);
         if (c.Battle is IChanging { Data.Kinds: { } kinds }) foreach (var k in kinds) if (k.Name == name) { _walk = MathF.Max(0.3f, k.Walk); _run = MathF.Max(_walk, k.Run); }
-        if (movedOn && _ride == Ride.Man && _thrown < 0) Say("Now the next man"); Roster(c);
+        if (movedOn && _ride == Ride.Man && _thrown < 0 && _taken < 0) Say("Now the next man"); Roster(c);
     }
 
     /// <summary>v0.1.1 (item 10): a random able man of a group of ours, or -1. Men riding come first: a vehicle's crew (or a squad on a truck) means the vehicle is taken.

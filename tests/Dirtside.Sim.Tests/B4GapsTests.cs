@@ -24,7 +24,7 @@ public class B4GapsTests
     {
         var s = BattleSim.NewWar(5, Small, With(("war.start.engineers", 0))); for (var t = 0; t < 40; t++) s.Step();
         var q = ((Squad[])Field(s, "_squads")).First(x => x.Able > 3 && x.Trade == Trade.Soldiers); var bunker = Call(s, "Place", Kind(s, "bunker"), q.X + 30, q.Z, 0f, 1f)!; var number = (int)Field(bunker, "Number");
-        var depot = Call(s, "Place", Kind(s, "depot"), q.X + 30, q.Z - 45, 0f, 1f)!; ((int[])Field(depot, "Has"))[(int)Good.Rounds] = 50;
+        var depot = Call(s, "Place", Kind(s, "depot"), q.X + 30, q.Z - 45, 0f, 1f)!; ((int[])Field(depot, "Has"))[(int)Good.Cartridges] = 50;
         var b = Bodies(s); s.Give(new Order(OrderKind.Move, q.I, (float)Field(bunker, "X"), (float)Field(bunker, "Z"), What: 2));
         bool All() { for (var i = q.First; i < q.First + q.Count; i++) if (b[i].Able && b[i].Within != number) return false; return true; }
         for (var t = 0; t < 20 * 90 && !All(); t++) s.Step(); Assert.True(All(), "not all went in");
@@ -57,7 +57,7 @@ public class B4GapsTests
         var (s, q, _, number, _) = EmptyInsideWithStore(); using var _s = s; var b = Bodies(s); var runner = -1;
         for (var t = 0; t < 20 * 60 && runner < 0; t++) { s.Step(); for (var i = q.First; i < q.First + q.Count; i++) if (b[i].Able && b[i].Within != number) runner = i; }
         Assert.True(runner >= 0, "nobody went out"); Assert.Equal(0, (int)b[runner].Load);
-        void Dry() { foreach (var st in (System.Collections.IEnumerable)Field(Field(s, "_w"), "Buildings")) ((int[])Field(st, "Has"))[(int)Good.Rounds] = 0; } // every store kept dry, the ship too (deliveries would fill them again)
+        void Dry() { foreach (var st in (System.Collections.IEnumerable)Field(Field(s, "_w"), "Buildings")) ((int[])Field(st, "Has"))[(int)Good.Cartridges] = 0; } // every store kept dry, the ship too (deliveries would fill them again)
         Dry(); for (var t = 0; t < 20 * 90 && b[runner].Within != number; t++) { s.Step(); Dry(); } Assert.Equal(number, b[runner].Within);
         for (var t = 0; t < 20 * 15; t++) { s.Step(); Dry(); Assert.True(!b[runner].Able || b[runner].Within == number, $"the runner went out again with nothing to fetch (after {t} ticks)"); }
         Assert.Equal(-1, q.Fetcher);

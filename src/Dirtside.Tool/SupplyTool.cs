@@ -59,7 +59,7 @@ internal static class SupplyTool
         }
         public void Step(int ticks, bool quiet)
         {
-            if (_s.Tick % 200 == 0 && _todo.Count > 0) Build(); if (_s.Tick % 200 == 0 && _trucks < 5 && _s.Makes.First(m => m.Made == Made.Truck) is var mk && mk.Why == "") { _s.Give(new Order(OrderKind.Make, _s.War.Ours, What: mk.Number)); _trucks++; }
+            if (_s.Tick % 200 == 0 && _todo.Count > 0) Build(); if (_s.Tick % 200 == 0 && _trucks < 5 && _s.Makes.First(m => m.Made == Made.Transport) is var mk && mk.Why == "") { _s.Give(new Order(OrderKind.Make, _s.War.Ours, What: mk.Number)); _trucks++; }
             if (!_sent && _todo.Count == 0 && Last != default) { _s.Give(new Order(OrderKind.Move, _squad, Last.X + _out.X * 60, Last.Y + _out.Y * 60)); _sent = true; Console.WriteLine($"  {_s.Tick / 1200.0,5:F1} min: squad {_squad} sent to the last depot"); }
             var done = 0; while (done < ticks) done += quiet ? _s.Run(Math.Min((int)(200 - _s.Tick % 200), ticks - done), out _) : Step1();
             int Step1() { _s.Step(); return 1; }
@@ -68,10 +68,10 @@ internal static class SupplyTool
         public string Say()
         {
             var b = new BuildingNow[2048]; var n = _s.CopyBuildings(b); var depots = b[..n].Where(x => x.Kind == Kind(_s, "depot") && !x.Ruin).OrderBy(x => Vector2.Distance(new(x.X, x.Z), _ship)).ToArray(); var st = new StoreNow[16];
-            string Of(BuildingNow d) { var k = _s.CopyStore(d.Number, st); var r = st[..k].FirstOrDefault(x => x.Good == Good.Rounds).Has; var sh = st[..k].FirstOrDefault(x => x.Good == Good.Shells).Has; return d.Built < 1 ? "outline" : $"{r}/{sh}"; }
+            string Of(BuildingNow d) { var k = _s.CopyStore(d.Number, st); var r = st[..k].FirstOrDefault(x => x.Good == Good.Cartridges).Has; var sh = st[..k].FirstOrDefault(x => x.Good == Good.Shells).Has; return d.Built < 1 ? "outline" : $"{r}/{sh}"; }
             var l = new LineNow[512]; var ln = _s.CopyLines(l); var w = _s.War; var groups = new GroupInfo[512]; var gn = _s.CopyGroups(groups); var q = groups[..gn].First(g => g.Number == _squad);
             var stock = new StockNow[16]; var sn = _s.CopyStocks(Side.Humans, stock); string Has(Good g) => stock[..sn].First(x => x.Good == g).Has.ToString();
-            return $"iron {Has(Good.Iron)}, coal {Has(Good.Coal)}, rounds {Has(Good.Rounds)}; depots (rounds/shells) {string.Join(" ", depots.Select(Of))}; trucks {w.Trucks} ({w.TrucksIdle} idle); lines {l[..ln].Count(x => x.State == LineState.Moving)} moving, {l[..ln].Count(x => x.State == LineState.Waiting)} waiting, {l[..ln].Count(x => x.State == LineState.Cut)} cut; squad {Vector2.Distance(new(q.X, q.Z), Last) / 1000:F1} km from the last depot, ammunition {q.Ammo:P0}";
+            return $"iron {Has(Good.Iron)}, coal {Has(Good.Coal)}, rounds {Has(Good.Cartridges)}; depots (rounds/shells) {string.Join(" ", depots.Select(Of))}; labourers {w.Labourers} ({w.LabourersIdle} idle); lines {l[..ln].Count(x => x.State == LineState.Moving)} moving, {l[..ln].Count(x => x.State == LineState.Waiting)} waiting, {l[..ln].Count(x => x.State == LineState.Cut)} cut; squad {Vector2.Distance(new(q.X, q.Z), Last) / 1000:F1} km from the last depot, ammunition {q.Ammo:P0}";
         }
         /// <summary>Every building of ours but the depots: what it says, its crew, its store.</summary>
         public string Works()
@@ -84,7 +84,7 @@ internal static class SupplyTool
         }
         /// <summary>The player switches the ammunition works to shells: the depots out there have none yet.</summary>
         public void Shells() { var into = new BuildingNow[2048]; var n = _s.CopyBuildings(into); var works = into[..n].First(x => x.Kind == Kind(_s, "ammo_works")).Number; var r = _s.Recipes.First(x => x.Makes == Good.Shells).Number; _s.Give(new Order(OrderKind.Switch, works, What: r)); Console.WriteLine($"  {_s.Tick / 1200.0,5:F1} min: the works makes shells now"); }
-        public int RoundsAtLast() { var st = new StoreNow[16]; var b = new BuildingNow[2048]; var n = _s.CopyBuildings(b); var d = b[..n].Where(x => x.Kind == Kind(_s, "depot") && !x.Ruin).OrderBy(x => Vector2.Distance(new(x.X, x.Z), _ship)).LastOrDefault(); if (d.Number == 0 || d.Built < 1 || Vector2.Distance(new(d.X, d.Z), Last) > 1 || _todo.Count > 0) return 0; var k = _s.CopyStore(d.Number, st); return st[..k].FirstOrDefault(x => x.Good == Good.Rounds).Has; }
+        public int RoundsAtLast() { var st = new StoreNow[16]; var b = new BuildingNow[2048]; var n = _s.CopyBuildings(b); var d = b[..n].Where(x => x.Kind == Kind(_s, "depot") && !x.Ruin).OrderBy(x => Vector2.Distance(new(x.X, x.Z), _ship)).LastOrDefault(); if (d.Number == 0 || d.Built < 1 || Vector2.Distance(new(d.X, d.Z), Last) > 1 || _todo.Count > 0) return 0; var k = _s.CopyStore(d.Number, st); return st[..k].FirstOrDefault(x => x.Good == Good.Cartridges).Has; }
     }
 
     private static int Chain(ulong seed, int threads, float km, double minutes)
@@ -115,7 +115,7 @@ internal static class SupplyTool
 
         // A quiet stretch with men carrying and trucks driving: what is allocated each tick.
         b.Play(20 * 20, quiet: false); using var probe = new Allocations(); var before = GC.GetTotalAllocatedBytes(true); var ticks = 0; var t = Stopwatch.StartNew(); while (ticks < 6000) ticks += s.Run(200, out _); var bytes = (GC.GetTotalAllocatedBytes(true) - before) / (double)ticks;
-        Console.WriteLine($"quiet: {ticks / 20 / 60} min with {s.War.Trucks - s.War.TrucksIdle} trucks busy, {bytes:F0} bytes a tick, {t.Elapsed.TotalMilliseconds / ticks:F2} ms a tick; {b.Say()}");
+        Console.WriteLine($"quiet: {ticks / 20 / 60} min with {s.War.Labourers - s.War.LabourersIdle} trucks busy, {bytes:F0} bytes a tick, {t.Elapsed.TotalMilliseconds / ticks:F2} ms a tick; {b.Say()}");
         Console.WriteLine($"done in {w.Elapsed.TotalSeconds:F0} s"); if (bytes > 0) Console.WriteLine("allocated (samples by type): " + probe.Say()); return 0;
     }
 
@@ -131,7 +131,7 @@ internal static class SupplyTool
         var l = new LineNow[512]; var st = new StoreNow[16]; var seen = false; var made = 0;
         while (s.Tick < minutes * 1200)
         {
-            var done = 0; while (done < 1200 * 2) done += s.Run(1200, out _); var ln = s.CopyLines(l); var k = s.CopyStore(works, st); made = st[..k].FirstOrDefault(x => x.Good == Good.Rounds).Has; s.Building(works, out var wn); s.Building(mine, out var mn);
+            var done = 0; while (done < 1200 * 2) done += s.Run(1200, out _); var ln = s.CopyLines(l); var k = s.CopyStore(works, st); made = st[..k].FirstOrDefault(x => x.Good == Good.Cartridges).Has; s.Building(works, out var wn); s.Building(mine, out var mn);
             var into = l[..ln].Where(x => x.To == works).Select(x => $"{x.From}->{x.To} {x.State} {x.Trucks}").ToArray(); seen |= l[..ln].Any(x => x.From == mine && x.To == works && x.State == LineState.Moving);
             Console.WriteLine($"{s.Tick / 1200,4} min: mine '{mn.Why}' crew {mn.Crew}/{mn.CrewFull}, works '{wn.Why}' crew {wn.Crew}/{wn.CrewFull}, rounds made {made}; lines into the works: {string.Join(", ", into)}");
             if (seen && made > 0) break;

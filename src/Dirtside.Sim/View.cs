@@ -14,6 +14,30 @@ public enum Act : byte
     Idle, Walk, Run, Crawl, TakeCover, Aim, Fire, Reload, Throw, Strike, Work, Lift, Carry, Feed, Fly, Emerge, Flinch, Wounded, Dead, Ride,
     /// <summary>Digging a trench or bank with a shovel in his hands (Build 4: workers, riflemen beside their engineer, Engineers).</summary>
     Dig,
+
+    // ---- v0.1.2 (C0). Appended; each track named fills its own (the clips come from the humans track, W5). Until then the rules never set them.
+    /// <summary>economy, crates: a load set down on the ground; a crate team lifting, carrying and lowering a crate; a team carrying anything heavy as one (a gun, a crate).</summary>
+    SetDown, CrateLift, CrateCarry, CrateLower, TeamCarry,
+    /// <summary>drive: climbing into a vehicle.</summary>
+    Board,
+    /// <summary>rooms: stacked at a door; going through it into a room; aiming out of a window; up or down a ramp between floors.</summary>
+    Stack, EnterRoom, WindowAim, Ramp,
+    /// <summary>sergeant: handing a thing to a mate (or taking one).</summary>
+    Hand,
+    /// <summary>artillery: crew dragging a gun.</summary>
+    Drag,
+    /// <summary>rooms: a small bug climbing a wall; bugs: the Tunnel bug burrowing; kills: the Tunnel bug's charge.</summary>
+    Climb, Burrow, Charge,
+    /// <summary>sergeant W5: kneeling at a dead man or a pile, taking his things (or laying them down).</summary>
+    Loot,
+}
+
+/// <summary>v0.1.2 (C0): what a body is doing, for the hover's job label (rts-ui W4 draws it; data/interface.json "jobs" holds the words). Every track sets
+/// <see cref="BodyView.Job"/> in its own code paths; <see cref="BodyView.JobOf"/> names the good or building kind it is about (0 none).</summary>
+public enum BodyJob : byte
+{
+    None, Idle, Walking, Running, Fighting, Crew, Carrying, Digging, Building, Mending, FetchingCrate, CarryingCrate, Runner, Rescuing, Treating, Entrenching, Boarding, Riding, Driving,
+    Towing, Dragging, Clearing, HoldingWindow, CoveringLeft, CoveringRight, WatchingRear, Reloading, PullingBack, FellBack, TakingFromDead, GoingHome, Waiting, Stuck,
 }
 
 /// <summary>Build 5 (item 2): the pose a man keeps out of cover until his next order. In cover the cover decides. Poses change how well he aims and how hard he is to hit (men track).</summary>
@@ -50,7 +74,7 @@ public struct BodyView
     public int Carrier;
     /// <summary>What he is inside: the place Id of a bunker or hospital, or the body Id of a truck; -1 none.</summary>
     public int Within;
-    /// <summary>Where he stands: 0 open, 1 trench, 2 bank or low cover, 3 bunker, 4 truck, 5 at a building.</summary>
+    /// <summary>Where he stands: 0 open, 1 trench, 2 bank or low cover, 3 bunker, 4 truck, 5 at a building, 6 in a room of a building (v0.1.2, rooms W4).</summary>
     public byte Where;
     /// <summary>The building kind number (<see cref="BuildingInfo.Number"/>) he idles at, or -1.</summary>
     public int By;
@@ -70,6 +94,16 @@ public struct BodyView
     /// <summary>Build 5 (the Sower; sower W3): on a Sower's truck (<see cref="Look"/> 1), the rockets in its rack and how far its legs are down (0 up .. 255 down, as they move).
     /// The rack's turn and elevation are <see cref="AimYaw"/> and <see cref="AimPitch"/>. 0 on every other body.</summary>
     public byte Rockets, Legs;
+
+    // ---- v0.1.2 (C0). Defaults change nothing; the track named fills each.
+    /// <summary>Every track (rts-ui W4 draws it): what he is doing, for the hover label (<see cref="BodyJob"/>, as a byte), and the good or building kind it is about (0 none).</summary>
+    public byte Job; public ushort JobOf;
+    /// <summary>kills W3: the kill move or knock he is in, its number + 1 (0 none); and the body that does it to him (-1 none).</summary>
+    public byte Move; public int Killer;
+    /// <summary>drive W3: a vehicle's front-wheel angle, or the difference of its tracks (radians or -1..1); and how much it slips (0..1).</summary>
+    public float Steer, Slip;
+    /// <summary>humans W5: he is his squad's officer (drawn in the officer's own body); and how full his weapon's cartridge is (0..255 of its magazine; the laser's window dims with it).</summary>
+    public bool Officer; public byte Charge;
 }
 
 /// <summary>A building, chamber, belt piece, track piece, trench piece, pile: things that stand still.</summary>
@@ -114,17 +148,16 @@ public enum HappeningKind : byte
     Hit,
     /// <summary>Body lost part What at To, thrown along From.</summary>
     PartOff,
-    /// <summary>Body died at To. From = direction and strength of what killed it. Size: 0 fell whole, 1 torn to pieces.</summary>
+    /// <summary>Body died at To. From = direction and strength of what killed it. Size: 0 fell whole, 1 torn to pieces. What (v0.1.2, C0): the cause, 0 other, 1 a laser bolt.</summary>
     Death,
     /// <summary>The ground changed (crater, trench dug or filled, mound). Size = radius. What = GroundShape.</summary>
     Ground,
-    Built, Wrecked, Fire, Smoke, Spray, Horn, Alarm, Research, Loaded, Unloaded, Moulted, Call,
+    Built, Wrecked, Fire, Smoke, Spray, Horn, Research, Loaded, Unloaded, Moulted, Call, // v0.1.2 (C0): Alarm gone (no alarms at all)
     /// <summary>A cloud of gas at To. Size = its radius.</summary>
     Gas,
     /// <summary>Build 4: a body thrown by a blast lands at To (it left from where it lay). Size = how hard, 0..1.</summary>
     Thrown,
-    /// <summary>Build 4: a thump post of the sonic fence struck the ground at To. Size = its ring's reach in metres.</summary>
-    Thump,
+    // v0.1.2 (C0): Thump went with the sonic fence
     /// <summary>Build 4: the ground heaves where bugs are about to break out of a tunnel at To. Size = the hole's radius.</summary>
     Heave,
     /// <summary>Build 4: a tank round left the gun at To along From (the battle tank or the howitzer tank). Size = calibre in mm.</summary>
@@ -132,6 +165,16 @@ public enum HappeningKind : byte
     /// <summary>Build 5 (the plough track): a Plough's arm. Body = the Plough. What 0: a scoop begins (the work goes on); 1: the bite at To (Other 1: on the surface, dust only; From the
     /// way the arm reaches; Size the dust's radius); 2: the dump at To, Lift up (Other 0: earth falls on the heap there, 1: dust only; Size the heap's radius).</summary>
     Plough,
+    // ---- v0.1.2 (C0). Each sent by the track named; until then never.
+    /// <summary>lasers W2: a laser bolt. What (low byte) = the weapon: 0 laser rifle, 1 laser machine gun, 12 marksman's laser, 13 laser short gun, 14 laser pistol (its colour by weapon is
+    /// planet.json look.bolts; the rules never use it). In flight (What below 0x100): Body = the shooter, Other = the last body it strikes (-1 none), X, Z, Lift = where it leaves
+    /// (Lift above the ground there, as a Shot's), From = the way it flies times the metres to the ground, Size = the metres to where it ends; it flies weapons.json bolt.speed from At.
+    /// Landed (What has 0x100, BattleSim.BoltLanded): it struck Body at X, Z (Lift above its feet) from the shooter Other (-1: gone), From = the way it flew: the burn.</summary>
+    Bolt,
+    /// <summary>rooms W4: a wall breached at To by explosives (Size: the hole's radius); a building or Warren secured at To (Other: the squad).</summary>
+    Breach, Secured,
+    /// <summary>bugs W1: the Tunnel bug went under at To (What 0) or came up there (What 1).</summary>
+    Burrowed,
 }
 
 /// <summary>What happened to the ground, in <see cref="Happening.What"/>. <see cref="Earth.Apply"/> does it. A game that keeps an

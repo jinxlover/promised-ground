@@ -44,11 +44,16 @@ sys.path.insert(0, HERE)
 import common  # noqa: E402
 import vehicle_kit as vk  # noqa: E402
 from vehicle_kit import Piece, game  # noqa: E402
+import vehicle_tracks as vt  # noqa: E402
+
+vt.patch_kit(vk)   # v0.1.2 (vehiclelook): the links run (their strips, vehicle_tracks.py)
 
 RENDERS = os.path.join(vk.PREP, "plough-renders")
 STICK_ZONE = "plates"     # black in the default scheme (owner: "white boom and black stick"); "accent" would follow C0's note
 
 TRACK_Y, TRACK_W, TRACK_HALF, TRACK_R, TRACK_ZC = 1.4, 0.6, 1.95, 0.40, 0.40
+LINKS = 58
+LINK_STEP = (4 * TRACK_HALF + 2 * math.pi * TRACK_R) / LINKS   # v0.1.2: one link along the loop (m)
 SLEW_AT = Vector((0.0, 0.0, 1.15))
 BOOM_AT = Vector((0.75, -0.25, 0.55))      # the boom's foot pin in the cab's frame
 L_BOOM, L_STICK = 5.8, 3.0
@@ -104,7 +109,7 @@ def stadium(t):
 def hull(burnt=False):
     p = Piece("plough_hull", burnt)
     rng = random.Random(5)
-    links = 58
+    links = LINKS
     for s in (1, -1):
         y = s * TRACK_Y
         for k in range(links):
@@ -113,8 +118,11 @@ def hull(burnt=False):
             c, n = stadium(k / links)
             t = Vector((-n.z, 0, n.x))
             m = Matrix((t, Vector((0, 1, 0)), n)).transposed()
-            p.box(c + Vector((0, y, 0)) + n * 0.03, (0.17, TRACK_W, 0.06), "iron", "s", m)
-            p.box(c + Vector((0, y, 0)) + n * 0.075, (0.04, TRACK_W * 0.95, 0.035), "iron", "d", m)
+            if burnt:
+                p.box(c + Vector((0, y, 0)) + n * 0.03, (0.17, TRACK_W, 0.06), "iron", "s", m)
+                p.box(c + Vector((0, y, 0)) + n * 0.075, (0.04, TRACK_W * 0.95, 0.035), "iron", "d", m)
+            else:   # v0.1.2 (vehiclelook): a running link (its grouser painted on its strip)
+                vt.add_link(p, c + Vector((0, y, 0)) + n * 0.03, t, n, Vector((0, 1, 0)), LINK_STEP, TRACK_W, 0.06, s)
         p.cyl((-TRACK_HALF, y, TRACK_ZC), "y", TRACK_R - 0.05, 0.5, "iron", "s", seg=16)      # sprocket
         for k in range(12):
             a = 2 * math.pi * k / 12
@@ -389,6 +397,10 @@ def spec(tris):
         "bands": {"wreck": "data/battle/war.json vehicleLooks.wreckAt"},
         "contacts": [game((x, s * TRACK_Y, 0.0)) for s in (1, -1) for x in np.linspace(-TRACK_HALF, TRACK_HALF, 7)],
         "wheels": {}, "tracks": [], "track_y": TRACK_Y, "track_width": TRACK_W,
+        "track_uv": vt.sidecar(LINK_STEP),
+        "springs": {"bogies": [round(-1.5 + 0.5 * k, 3) for k in range(7)], "track_y": TRACK_Y, "wheel_r": 0.11,
+                    "travel": 0.1, "springHz": 1.6, "damping": 0.7, "pitchPerAccel": 0.016, "rollPerSide": 0.01, "jolt": 0.04,
+                    "_": "v0.1.2 (vehiclelook, picture only): the rollers' x along each track (m, hull frame) on their own springs: travel (m), frequency (Hz), damping (share of critical), the hull's nose-up per m/s2 of braking and lean per m/s2 sideways (radians), the jolt (m/s) off a lip."},
         "exhaust": [game((-0.95, -0.55, SLEW_AT.z + 2.15))], "exhaust_dir": [0.0, 1.0, 0.0],
         "crew": {"driver": game(SLEW_AT + Vector((0.8, 0.85, 1.0))), "mate": game(SLEW_AT + Vector((0.4, 0.85, 1.0)))},
         "size": {"long": 9.0, "wide": 3.4, "high": 3.4, "reach": round(L_BOOM + L_STICK + BOOM_AT.x, 2)},

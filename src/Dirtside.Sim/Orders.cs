@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Dirtside.Sim;
 
 // What a player may tell the rules. The picture reads ISimView and gives Orders; it never changes the battle any other way.
@@ -41,14 +43,13 @@ public enum OrderKind : byte
     Build,
     /// <summary>Group = building: an unfinished one is given up and its price comes back, a finished one is taken down for half.</summary>
     Remove,
-    /// <summary>Group = building. What = 1: before all others, for Engineers, for trucks. Only one thing of a side is first. 0: no longer. v0.1.1: refused for supply depots and ammo crates.</summary>
-    First,
+    // (v0.1.2, C0: First is gone: nothing is put before all others)
     /// <summary>Group = headquarters: make What (<see cref="MakeInfo.Number"/>), after what waits already.
     /// At a fitting hall: What = the kit (<see cref="KitInfo.Number"/>), X = the squad's group number + 1.</summary>
     Make,
     /// <summary>Group = headquarters: the What-th thing waiting is struck out, and paid back.</summary>
     Unmake,
-    /// <summary>Group = works: make What (<see cref="RecipeInfo.Number"/>) from now on; -1: stand still.</summary>
+    /// <summary>Group = works: make What (<see cref="RecipeInfo.Number"/>) from now on; -1: stop production.</summary>
     Switch,
     /// <summary>Group = headquarters: who is made there goes to X, Z. What = the building's <see cref="BuildingNow.Number"/> + 1 that they go to (0: the ground at X, Z).</summary>
     Rally,
@@ -76,6 +77,36 @@ public enum OrderKind : byte
     Deconstruct,
     /// <summary>The Sower's fire mission (sower W3): a full salvo on X, Z, or walked along the line X, Z to ToX, ToZ. What = rockets (0: all it has).</summary>
     FireMission,
+
+    // ---- v0.1.2 (C0). Until the track named fills each, the rules refuse it silently (nothing happens). Entrench, Stance, Fetch, Unload, Give and Share are routed as the
+    // B6b critic says (through Walks / GiveMan / TakeBack, never the war-only shortcut), so a lone man or a squad can take them.
+    /// <summary>entrench W2: the group digs in where it stands, in the shape of its last formation (IWar.CanEntrench says first whether it can). A lone man digs a foxhole.</summary>
+    Entrench,
+    /// <summary>entrench W2: the group's stance: What 0 stand, 1 crouch, 2 prone.</summary>
+    Stance,
+    /// <summary>crates W2: Group = a squad: fetch a crate from the store or crate What (its Number); X = the kinds it takes, a bit each (1 laser cartridges, 2 shells, 4 rockets).</summary>
+    Fetch,
+    /// <summary>crates W2 and drive W3: Group = a squad carrying a crate: set it down at X, Z. Group = a transport (its group): everyone gets out.</summary>
+    Unload,
+    /// <summary>crates W2: Group = a crate (its Number): What = the kinds it takes in, a bit each.</summary>
+    Takes,
+    /// <summary>ui-build W4: Group = an unstarted outline (its Number): turned a quarter (What 1) or back (What -1).</summary>
+    Turn,
+    /// <summary>ui-build W4: the box X, Z to ToX, ToZ: Deconstruct marks taken off what lies in it (undo).</summary>
+    Unmark,
+    /// <summary>drive W3: Group = a vehicle (its group): back up to X, Z.</summary>
+    Reverse,
+    /// <summary>artillery W2 (War/BattleSim.War.Tow.cs): PackUp, SetUp: Group = the battery (howitzers or mortars), What = one gun's place + 1, or 0: every gun of it; pack the gun up to be
+    /// dragged or towed, or set it up again where it stands. Tow: Group = a vehicle's squad (or -1 and Man = a transport's body Id), What = the gun's place + 1, or 0: the packed gun nearest X, Z.
+    /// A Move to the battery drags its packed guns there.</summary>
+    PackUp, SetUp, Tow,
+    /// <summary>defences W3: Group = a spotlight (its Number): point it at X, Z; sweep between X, Z and ToX, ToZ.</summary>
+    Point, Sweep,
+    /// <summary>sergeant W5: Group = a man's body Id: give What (an item) to Man; Share: the squad shares out its kit.</summary>
+    Give, Share,
+    /// <summary>v0.1.2 (rtsui; B13 gap 17): Group = a squad (a band: each member): its queued order What (0 the first waiting, -1 the last) is moved to X, Z, or with X NaN struck
+    /// out. A drawn line moves as a whole. Not part of the battle's number (orders on the queue change no rule).</summary>
+    Waypoint,
 }
 
 public enum FireSize { Short, Full, UntilTold }
@@ -104,9 +135,13 @@ public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers,
 /// Suspended: hold fire is on but off while an attack order lasts. Queued: orders waiting after this one (<see cref="ICommanded.CopyQueue"/>).
 /// Squads: how many squads fight as this group (a band; 1 alone). Level: veterancy of its able men, 0..3, rounded. ToNext: 0..1 of the way to the next level. Kits: a bit for each kit kind
 /// (<see cref="KitInfo.Number"/>) its men carry. Aide: 0 the player's own; 1 Defend, 2 Advance under the AI commander. Asleep: men lying gassed.
-/// Team (v0.1.1, owed-rules): an Engineers team's number in this war, 1 for the first raised; kept by the rules and saved. 0: not a team.</summary>
+/// Team (v0.1.1, owed-rules): an Engineers team's number in this war, 1 for the first raised; kept by the rules and saved. 0: not a team.
+/// v0.1.2 (C0): Carrying: the squad carries a crate now (crates W2; the panel lights Unload). Stance: as set, 0 stand, 1 crouch, 2 prone (entrench W2). HoldFire: Hold fire was given and lasts
+/// through moves (entrench W2; HoldsFire says whether they hold their fire this moment).</summary>
 public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing, float Skill = 0, bool Officer = false, bool HoldsFire = false, float Opens = 0, bool Suspended = false, int Queued = 0,
-    int Squads = 1, int Level = 0, float ToNext = 0, uint Kits = 0, byte Aide = 0, int Asleep = 0, int Team = 0);
+    int Squads = 1, int Level = 0, float ToNext = 0, uint Kits = 0, byte Aide = 0, int Asleep = 0, int Team = 0,
+    bool Carrying = false, byte Stance = 0, bool HoldFire = false, // v0.1.2 (C0)
+    int Packed = 0); // v0.1.2 (artillery W2): guns of a battery out of their pits (packed up, dragged, towed): a Move to the battery drags them
 
 /// <summary>How well a place hides a man: in the open, behind low cover, behind high cover.</summary>
 public enum CoverLevel : byte { Open, Low, High }
@@ -115,14 +150,41 @@ public enum CoverLevel : byte { Open, Low, High }
 /// Level: the cover as the player sees it.</summary>
 public readonly record struct PostGuess(int Body, float X, float Z, float Yaw, float Cover, Act Act, bool Trench, CoverLevel Level = CoverLevel.Open);
 
-/// <summary>Whether a group could go into what stands at a point (a bunker or a truck) if told now. Fit: how many of its men there is room for. Why: when it can't, in a few words. Truck: it is a truck.</summary>
-public readonly record struct EnterGuess(bool Can, int Fit, string Why, bool Truck = false);
+/// <summary>Whether a group could go into what stands at a point (a bunker or a truck) if told now. Fit: how many of its men there is room for. Why: when it can't, in a few words. Truck: it is a truck.
+/// v0.1.2 (C0; rooms W4): Rooms, Windows: the rooms and windows of the building it would go into (0: none, or not a building with rooms).</summary>
+public readonly record struct EnterGuess(bool Can, int Fit, string Why, bool Truck = false, int Rooms = 0, int Windows = 0);
 
-/// <summary>What the player would get from a fire order given now. Seconds until the first salvo lands, how loose it will be, how many of ours are inside.</summary>
-public readonly record struct FireGuess(bool Can, string Why, float Seconds, float Spread, int Shells, int Left, int Enemies, int Ours, bool Seen, float Deep, float Wide);
+/// <summary>What the player would get from a fire order given now. Seconds until the first salvo lands, how loose it will be, how many of ours are inside.
+/// v0.1.2 (C0; artillery W2, B8 critic 4): Mark: the patch every shell lands in (<see cref="LandMark"/>); Danger: the reach (m) round it in which our men are in danger (the halo).</summary>
+public readonly record struct FireGuess(bool Can, string Why, float Seconds, float Spread, int Shells, int Left, int Enemies, int Ours, bool Seen, float Deep, float Wide, LandMark Mark = default, float Danger = 0);
 
-/// <summary>What a battery is doing with its order. Lands: seconds until the next salvo bursts, out of Of. Left: salvos still to come (-1: until told). Seen: somebody watches the place.</summary>
-public readonly record struct FireNow(bool Busy, bool Smoke, bool Seen, float X, float Z, float ToX, float ToZ, float Deep, float Lands, float Of, int Left);
+/// <summary>What a battery is doing with its order. Lands: seconds until the next salvo bursts, out of Of. Left: salvos still to come (-1: until told). Seen: somebody watches the place.
+/// v0.1.2 (C0; artillery W2): Mark: the patch of the salvo now in the air.</summary>
+public readonly record struct FireNow(bool Busy, bool Smoke, bool Seen, float X, float Z, float ToX, float ToZ, float Deep, float Lands, float Of, int Left, LandMark Mark = default);
+
+/// <summary>v0.1.2 (C0; artillery W2, B8 1): the shape of a landing patch. Disc: a circle Wide across; Block: a rectangle Wide across and Deep along; Oval: an ellipse Wide across and Deep along;
+/// Walk: a salvo walked along a line, Deep long and Wide across (a rounded strip).</summary>
+public enum MarkShape : byte { Disc, Block, Oval, Walk }
+
+/// <summary>v0.1.2 (C0; artillery W2, B8 1): one landing patch, owned by the rules: middle, the way along (unit), its width across and depth along, and how far it grows by misses (m).
+/// <see cref="Holds"/> is the one test the rules' counting and the picture's halos share, so they never disagree.</summary>
+public readonly record struct LandMark(Vector2 Mid, Vector2 Along, float Wide, float Deep, float Grow, MarkShape Shape)
+{
+    /// <summary>Whether the point lies in the patch grown by extra metres. Disc: within Wide/2 + Grow + extra of the middle; Block: within Grow + extra of the rectangle (rounded corners);
+    /// Oval: inside the ellipse of half axes Wide/2 + extra across and Deep/2 + extra along; Walk: within Wide/2 + Grow + extra of the line Deep long through the middle. Pure.</summary>
+    public bool Holds(Vector2 point, float extra = 0)
+    {
+        var a = Along.LengthSquared() > 1e-8f ? Vector2.Normalize(Along) : new Vector2(0, 1); var d = point - Mid; float along = Vector2.Dot(d, a), across = a.X * d.Y - a.Y * d.X;
+        float hw = MathF.Max(0, Wide / 2), hd = MathF.Max(0, Deep / 2), g = MathF.Max(0, Grow) + extra;
+        switch (Shape)
+        {
+            case MarkShape.Disc: return d.LengthSquared() <= (hw + g) * (hw + g);
+            case MarkShape.Block: { float u = MathF.Max(0, MathF.Abs(across) - hw), v = MathF.Max(0, MathF.Abs(along) - hd); return u * u + v * v <= g * g; }
+            case MarkShape.Oval: { float rx = hw + extra, ry = hd + extra; if (rx <= 0 || ry <= 0) return false; return across * across / (rx * rx) + along * along / (ry * ry) <= 1; }
+            default: { var t = Math.Clamp(along, -hd, hd); var u = across; var v = along - t; var r = hw + g; return u * u + v * v <= r * r; }
+        }
+    }
+}
 
 /// <summary>What the player's hands do to the one body he drives by hand (Build 4, direct control), sent once a frame while he drives it.</summary>
 /// <param name="Body">The body's Id; -1 lets go (back to commanding).</param>
@@ -191,6 +253,11 @@ public interface ICommanded : ISim
     EnterGuess CanEnter(int group, float x, float z) => new(false, 0, "");
     /// <summary>The groups fighting as one band with this one, itself included; 0 if it stands alone.</summary>
     int CopyBand(int group, Span<int> into) => 0;
+    /// <summary>v0.1.2 (squads W4): many squads, one click. One order for each group (as the player sees them) for a plain click with them all in hand: side by side across the way
+    /// they go, each as wide as its men stand, all facing the way they move (in rows when they are many). Returns how many orders; give them as they are. Asking changes nothing.</summary>
+    int LineUp(ReadOnlySpan<int> groups, in Order click, Span<Order> into) { var n = 0; foreach (var g in groups) if (n < into.Length) into[n++] = click with { Group = g }; return n; }
+    /// <summary>v0.1.2 (squads W4): whether these groups may join as one squad. Null: they may; otherwise the words why not (too many men: squads.most).</summary>
+    string? JoinRefused(ReadOnlySpan<int> groups) => null;
     /// <summary>Build 4: the player drives one body by hand (<see cref="Sim.Steer"/>). Body -1 lets go. Default: nothing happens.</summary>
     void Steer(in Steer steer) { }
     /// <summary>Build 4: what the driven body can do now. Default: nobody is driven.</summary>

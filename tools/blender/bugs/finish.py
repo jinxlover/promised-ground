@@ -47,6 +47,8 @@ def write(B, atlas, size, root_, acts, height, radius, sockets):
     for c in B.c:                                                # the promise the picture relies on: a part is whole joints
         if c.part in names and c.body: J, W = weights(c, grid_mesh(c, 0)["P"], g) if grid_mesh(c, 0) is not None else (None, None); assert J is None or {g.names[j] for j in np.unique(J[W > 0])} <= set(kids(c.part)), c.name
         if not c.part and c.body and (m := grid_mesh(c, 0)) is not None: J, W = weights(c, m["P"], g); assert not {g.names[j] for j in np.unique(J[W > 0])} & {x for p in names for x in kids(p)}, c.name
-    js = dict(height=height, radius=radius, acts=acts, parts=[dict(name=p, kind="plate" if p.startswith("plate") else "limb" if p[:3] in ("leg", "arm") else "head" if p == "head" else "growth", joints=kids(p)) for p in names],
-              sockets=sockets, looks={k: dict(shell=a, rough=b, metal=c, wear=d) for k, (a, b, c, d) in LOOKS.items()}, glow=[0, 0, 0])
+    # v0.1.2 bugart: only the parts the rules know go in the body file (data/battle/bodies.json bugParts); an extra piece (the Porter's basket) is torn off
+    # in the gore file but never named as a part, so the game never warns that it doesn't know it
+    js = dict(height=height, radius=radius, acts=acts, parts=[dict(name=p, kind="plate" if p.startswith("plate") else "limb" if p[:3] in ("leg", "arm") else "head" if p == "head" else "growth", joints=kids(p)) for p in names if p in PARTS],
+              sockets=sockets, looks={k: dict(shell=a, rough=b, metal=c, wear=d) for k, (a, b, c, d) in getattr(B, "looks", LOOKS).items()}, glow=getattr(B, "glow", [0, 0, 0]))
     open(os.path.join(root_, "assets", "models", B.name + ".body.json"), "w", newline="\n").write(json.dumps(js, indent=1).replace("\n   ", " ").replace("\n  ", " ") if False else json.dumps(js, indent=1)); print("gore pieces", {n: len(l["tri"]) for n, l in zip(nodes, lods)})

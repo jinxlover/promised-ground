@@ -20,7 +20,7 @@ import export_body as E  # noqa: E402
 
 ARMS = ("rifle", "arm_l", "arm_r")
 # The first-person arms are the forearms, hands and rifle: the upper arms and their shoulder plates would sit in the eye's face (the sprint lifts them into view), so they are cut at the elbow.
-HANDS = ("LeftForeArm", "LeftHand", "LeftHandThumb1", "LeftHandIndex1", "LeftHandIndex2", "RightForeArm", "RightHand", "RightHandThumb1", "RightHandIndex1", "RightHandIndex2", "Rifle")
+HANDS = tuple(f"{s}{b}" for s in ("Left", "Right") for b in ("ForeArm", "ForeArmTwist", "Hand", "HandThumb1", "HandThumb2", "HandIndex1", "HandIndex2", "HandMiddle1", "HandMiddle2")) + ("Rifle",)  # B11: 39 joints
 # Iron sights for the eye (the crowd's rifle has a solid block at the back and a post no taller than it, so down the sights nothing lines up): a taller front post near the muzzle
 # and two ears at the back with a gap between them, plain boxes on the Rifle joint, in its own frame (Y along the barrel, +Z up, X across), metres: (middle, size).
 SIGHTS = [((0, 0.60, 0.072), (0.006, 0.012, 0.074)), ((-0.012, -0.03, 0.094), (0.008, 0.016, 0.03)), ((0.012, -0.03, 0.094), (0.008, 0.016, 0.03))]
@@ -146,10 +146,54 @@ def write(models_in, out_dir, kind, ending, js, binary, prim, A, tris, body):
     print("wrote", path)
 
 
+# v0.1.2 humans (B4 stand-in 12, B16 4.2): first person for every kind of soldier that can be driven. Name: (the body his arms are cut from, what he holds on the Rifle joint).
+# Lasers keep their own textures (own.<set>@<weapon>, MeshPass.OwnSetFolder); the flamer's flamer is on his body already; the launcher shoulders his tube (held_tube, placed as
+# CrowdPart places it: TubeBack behind the rifle's place, TubeLift above). Workers can't be driven (BattleSim.Steer CanSteer), so they have none.
+FP = {"soldier_rifle": ("soldier_rifle", "weapon_laser_rifle_fp"), "soldier_gunner": ("soldier_gunner", "weapon_laser_gun"), "soldier_flame": ("soldier_flame", None),
+      "soldier_sergeant": ("soldier_sergeant", "weapon_laser_pistol"), "soldier_officer": ("soldier_officer", "weapon_laser_pistol"), "soldier_marksman": ("soldier_rifle", "weapon_laser_marksman"),
+      "soldier_shortgun": ("soldier_rifle", "weapon_laser_shortgun"), "soldier_launcher": ("soldier_rifle", "held_tube")}
+LEGS = ["soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer"]
+TUBE_BACK, TUBE_LIFT = 0.2, 0.09  # CrowdPart TubeBack, TubeLift
+
+
+def held(models, name, A, tris, ibm, rifle):
+    """The weapon's primitives on the Rifle joint, in the body's bind space: [(attributes, triangles, material dict)]."""
+    import numpy as np
+    sys.path.insert(0, HERE); import menglb as G
+    w = G.load(os.path.join(models, name + ".glb")); B = np.linalg.inv(ibm[rifle]); out = []
+    lift = np.zeros(3); shift = np.zeros(3)
+    if name == "held_tube": shift = np.array([0, -TUBE_BACK, 0.018]); lift = np.array([0, TUBE_LIFT, 0])
+    for p in w["lods"][0]:
+        a = p["attr"]; n = len(a["POSITION"]); pos = (B[:3, :3] @ (a["POSITION"] + shift).T).T + B[:3, 3] + lift
+        nor = (B[:3, :3] @ a["NORMAL"].T).T; tan = a.get("TANGENT"); tan = np.c_[(B[:3, :3] @ tan[:, :3].T).T, tan[:, 3]] if tan is not None else np.tile([1, 0, 0, 1.0], (n, 1))
+        uv = a.get("TEXCOORD_0", np.zeros((n, 2)))
+        mat = copy.deepcopy(w["materials"][p["material"]]); nm = mat.get("name", "")
+        if nm.startswith("own."): mat["name"] = f"{nm}@{name}"
+        attr = {"POSITION": pos.astype(np.float32), "NORMAL": nor.astype(np.float32), "TEXCOORD_0": uv.astype(np.float32), "TANGENT": tan.astype(np.float32),
+                "COLOR_0": np.tile([0, 0, 1, 1.0], (n, 1)), "JOINTS_0": np.tile(np.array([rifle, 0, 0, 0], np.uint8), (n, 1)), "WEIGHTS_0": np.tile([1, 0, 0, 0.0], (n, 1)).astype(np.float32)}
+        out.append((attr, p["idx"], mat))
+    return out
+
+
 def build(kinds, models_in, out_dir):
+    import numpy as np
+    sys.path.insert(0, HERE); import menglb as G
     for kind in kinds:
-        write(models_in, out_dir, kind, ".fp", *cut(kind, models_in, lambda p: p in ARMS, kind + ".fp", sights=True, joints_kept=HANDS))
-        write(models_in, out_dir, kind, ".legs", *cut(kind, models_in, lambda p: p != "head", kind + ".legs"))
+        src, weapon = FP.get(kind, (kind, None)); js, binary, prim, A, tris, body = cut(src, models_in, lambda p: p in ARMS, kind + ".fp", sights=weapon is None and kind != "soldier_flame", joints_kept=HANDS)
+        m = G.load(os.path.join(models_in, src + ".glb")); rifle = m["names"].index("Rifle"); keep = ~(A["TEXCOORD_0"][tris.astype(np.int64)][:, :, 0] < -.5).any(1)  # no stump caps
+        prims = [{"attr": {k: v for k, v in A.items()}, "idx": tris.astype(np.int64)[keep], "material": 0}]; m["materials"] = [copy.deepcopy(m["materials"][0])]
+        if weapon:
+            for attr, idx, mat in held(models_in, weapon, A, tris, m["ibm"], rifle):
+                m["materials"].append(mat); prims.append({"attr": attr, "idx": idx, "material": len(m["materials"]) - 1})
+            spec = os.path.join(models_in, weapon + ".weapon.json")
+            if os.path.exists(spec): body = copy.deepcopy(body); body["muzzle"] = json.load(open(spec))["points"]["muzzle"]
+            elif weapon == "held_tube": body = copy.deepcopy(body); body["muzzle"] = [0, 0.75 - TUBE_BACK, 0.018]
+        m["lods"] = [prims for _ in m["lods"]]; path = os.path.join(out_dir, kind + ".fp.glb"); G.save(m, path, "Dirtside build_fp.py")
+        b = copy.deepcopy(body); b["_"] = (f"{kind}'s arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from {src}. It plays {src}'s clips and wears its textures (CrowdKind.ViewOf); "
+                                           f"keep it the same as {src}.body.json.")
+        json.dump(b, open(os.path.join(out_dir, f"{kind}.fp.body.json"), "w"), indent=1); print("wrote", path, len(prims), "parts")
+        if kind in LEGS:
+            write(models_in, out_dir, kind, ".legs", *cut(kind, models_in, lambda p: p not in ("head",), kind + ".legs"))
 
 
 # ---------------------------------------------------------------------------------------------------------------- stills
@@ -243,4 +287,4 @@ if __name__ == "__main__":
     if "--render" in a:
         render(os.path.abspath(get("--models", os.path.join(ROOT, "assets", "models"))), os.path.abspath(get("--out", r"E:\Dirtside-data\build5-prep\fp-renders")))
     else:
-        build(get("--kinds", "soldier_rifle").split(","), os.path.join(ROOT, "assets", "models"), os.path.abspath(get("--out", os.path.join(ROOT, "assets", "models"))))
+        build(get("--kinds", ",".join(FP)).split(","), os.path.join(ROOT, "assets", "models"), os.path.abspath(get("--out", os.path.join(ROOT, "assets", "models"))))

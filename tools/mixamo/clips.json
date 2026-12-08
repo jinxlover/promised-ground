@@ -1,0 +1,682 @@
+{
+ "_": "B11 step 2: every human clip the game plays, from which Mixamo file (E:/Mixamo/incoming/NNNN__Name.fbx, number = seq in E:/Mixamo/log_partial.json) and how it is fitted. Read by tools/blender/mixamo_clips.py. mode: R = the rifle turns with Mixamo's right hand (its grip calibrated once), L = with the left (throws), stowed = rifle put away (hidden by the picture), free = the worker's empty hands, hips / chest = the rifle held still against that joint (ride, slide). travel: walk = in-place loop, forward speed put back from the planted foot; keep = the clip's own travel, capped at 1 m; none = no net travel (the sway stays); still = drawn on the spot. frames: Mixamo frames used [first, last]; cut: a loop of that many frames is searched for inside them. lift: the clip ends standing on the ground (emerge climbs up out of a trench). Kept = not Mixamo, why given. mirror: the move is mirrored left for right before fitting (one Mixamo file serves both sides).",
+ "soldier": {
+  "idle": {
+   "seq": 12,
+   "name": "Rifle Idle (Two Hand Lowered Gun Rifle Idle)",
+   "mode": "R",
+   "loop": true,
+   "cut": 120
+  },
+  "walk": {
+   "seq": 23,
+   "name": "Walk With Rifle (At Waist Level)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk"
+  },
+  "run": {
+   "seq": 19,
+   "name": "Rifle Run (Rifle Down)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk"
+  },
+  "crouch_walk": {
+   "seq": 144,
+   "name": "Crouched Walking (With Rifle)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk",
+   "level": true
+  },
+  "crouch_idle": {
+   "seq": 114,
+   "name": "Idle Crouching (Rifle Crouched Idle)",
+   "mode": "R",
+   "loop": true
+  },
+  "aim": {
+   "seq": 40,
+   "name": "Rifle Aiming Idle",
+   "mode": "R",
+   "loop": true
+  },
+  "fire": {
+   "seq": 2,
+   "name": "Firing Rifle (While Standing, one shot)",
+   "mode": "R",
+   "loop": false
+  },
+  "burst": {
+   "seq": 34,
+   "name": "Firing Rifle (While Standing, several shots)",
+   "mode": "R",
+   "loop": true
+  },
+  "reload": {
+   "seq": 176,
+   "name": "Reloading (Rifle While Standing)",
+   "mode": "R",
+   "loop": false
+  },
+  "cover": {
+   "seq": 92,
+   "name": "Idle Crouching Aiming (kneeling)",
+   "mode": "R",
+   "loop": true
+  },
+  "kneel_aim": {
+   "seq": 92,
+   "name": "Idle Crouching Aiming (kneeling)",
+   "mode": "R",
+   "loop": true
+  },
+  "kneel_fire": {
+   "seq": 49,
+   "name": "Fire Rifle (While Crouched)",
+   "mode": "R",
+   "loop": true
+  },
+  "kneel_reload": {
+   "seq": 181,
+   "name": "Reload (Rifle While In Crouch Position)",
+   "mode": "R",
+   "loop": false
+  },
+  "prone_aim": {
+   "seq": 148,
+   "name": "Prone Idle (Lying Down Prone With Rifle)",
+   "mode": "R",
+   "loop": true,
+   "ground": "body"
+  },
+  "prone_fire": {
+   "seq": 29,
+   "name": "Prone Firing Rifle",
+   "mode": "R",
+   "loop": true,
+   "ground": "body"
+  },
+  "prone_reload": {
+   "seq": 175,
+   "name": "Prone Reloading",
+   "mode": "R",
+   "loop": false,
+   "ground": "body"
+  },
+  "prone_crawl": {
+   "seq": 296,
+   "name": "Prone Forward",
+   "mode": "LF",
+   "loop": true,
+   "travel": "walk",
+   "ground": "body"
+  },
+  "prone": {
+   "seq": 399,
+   "name": "Laying Breathless (wounded, on his back)",
+   "mode": "stowed",
+   "loop": true,
+   "ground": "body"
+  },
+  "throw": {
+   "seq": 150,
+   "name": "Toss Grenade (Holding Rifle)",
+   "mode": "L",
+   "loop": false
+  },
+  "emerge": {
+   "seq": 739,
+   "name": "Climbing (scrambling up out of a trench)",
+   "mode": "stowed",
+   "loop": false,
+   "lift": true,
+   "travel": "none"
+  },
+  "flinch": {
+   "seq": 161,
+   "name": "Hit Reaction (While Holding A Rifle)",
+   "mode": "R",
+   "loop": false
+  },
+  "flinch_b": {
+   "seq": 218,
+   "name": "Hit Reaction (Left Reaction To Front Hit Holding A Rifle)",
+   "mode": "R",
+   "loop": false
+  },
+  "die": {
+   "seq": 135,
+   "name": "Death From The Front (falls back)",
+   "mode": "R",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "die_face": {
+   "seq": 141,
+   "name": "Death From The Back (falls forward)",
+   "mode": "R",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "die_side": {
+   "seq": 133,
+   "name": "Death From Right",
+   "mode": "R",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "die_knees": {
+   "seq": 17,
+   "name": "Rifle Death (Dying Reaction While Standing Holding A Rifle)",
+   "mode": "R",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "strike": {
+   "seq": 210,
+   "name": "Bayonet Stab",
+   "mode": "R",
+   "loop": false,
+   "travel": "none"
+  },
+  "work": {
+   "seq": 618,
+   "name": "Kneeling Inspecting (treating a wounded man)",
+   "mode": "stowed",
+   "loop": true
+  },
+  "lift": {
+   "seq": 638,
+   "name": "Lifting Object (Heavy, Both Hands)",
+   "mode": "stowed",
+   "loop": false,
+   "frames": [
+    0,
+    200
+   ]
+  },
+  "carry": {
+   "seq": 550,
+   "name": "Walking (While Carrying Someone)",
+   "mode": "stowed",
+   "loop": true,
+   "travel": "walk"
+  },
+  "ride": {
+   "seq": 776,
+   "name": "Sitting Idle (rifle upright between the knees)",
+   "mode": "hips",
+   "loop": true,
+   "ground": "seat"
+  },
+  "slide": {
+   "seq": 594,
+   "name": "Running Slide (into the slide, held)",
+   "mode": "chest",
+   "loop": false,
+   "frames": [
+    0,
+    15
+   ],
+   "travel": "still",
+   "ground": "body"
+  },
+  "stand_to_kneel": {
+   "seq": 5,
+   "name": "Rifle Stand To Kneel",
+   "mode": "R",
+   "loop": false
+  },
+  "kneel_to_stand": {
+   "seq": 36,
+   "name": "Rifle Kneel To Stand",
+   "mode": "R",
+   "loop": false
+  },
+  "kneel_to_prone": {
+   "seq": 67,
+   "name": "Rifle Kneel To Prone",
+   "mode": "R",
+   "loop": false,
+   "ground": "body",
+   "travel": "none"
+  },
+  "prone_to_kneel": {
+   "seq": 66,
+   "name": "Rifle Prone To Kneel",
+   "mode": "R",
+   "loop": false,
+   "ground": "body",
+   "travel": "none"
+  },
+  "carry_idle": {
+   "seq": 631,
+   "name": "Carrying Idle (stands with a man on the shoulder)",
+   "mode": "stowed",
+   "loop": true
+  },
+  "carry_idle_sack": {
+   "seq": 631,
+   "name": "Carrying Idle (stands with a man on the shoulder)",
+   "mode": "stowed",
+   "loop": true
+  },
+  "crate_lift": {
+   "seq": 638,
+   "name": "Lifting Object (a crate team lifts by the rope handles; v0.1.2 crates)",
+   "mode": "stowed",
+   "loop": false,
+   "frames": [
+    0,
+    200
+   ]
+  },
+  "crate_carry": {
+   "seq": 550,
+   "name": "Walking (While Carrying Someone: one of four at a crate's handles)",
+   "mode": "stowed",
+   "loop": true,
+   "travel": "walk"
+  },
+  "crate_carry_idle": {
+   "seq": 635,
+   "name": "Box Idle (stands holding the crate)",
+   "mode": "stowed",
+   "loop": true
+  },
+  "crate_lower": {
+   "seq": 724,
+   "name": "Dropping (first half: stoops and lowers the crate)",
+   "mode": "stowed",
+   "loop": false,
+   "frames": [
+    0,
+    67
+   ]
+  },
+  "set_down": {
+   "seq": 724,
+   "name": "Dropping (first half: a runner or gun crew sets a load down)",
+   "mode": "stowed",
+   "loop": false,
+   "frames": [
+    0,
+    67
+   ]
+  },
+  "drag": {
+   "seq": 932,
+   "name": "Pull Heavy Object (a gun crew drags its gun by the trail, leaning back on it, on the spot; v0.1.2 artillery)",
+   "mode": "stowed",
+   "loop": true,
+   "travel": "none"
+  },
+  "dig": {
+   "kept": "Mixamo has only a standing long-shovel dig (0725); the owner settled the short folding tool, kneeling (Build 5 item 12), and the dirt puffs are timed to our stroke (work.json)"
+  },
+  "board_climb": {
+   "seq": 678,
+   "name": "Starting To Climb Onto A Box Or Short Fence (climbs in over a transport's tailgate; v0.1.2 drive)",
+   "mode": "stowed",
+   "loop": false
+  },
+  "board_wait": {
+   "seq": 20,
+   "name": "Rifle Idle Looking Around (waits his turn to board; v0.1.2 drive)",
+   "mode": "R",
+   "loop": true
+  },
+  "knocked_back": {
+   "seq": 911,
+   "name": "Knocked Out (a heavy blow throws him on his back; v0.1.2 kills)",
+   "mode": "chest",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "knocked_forward": {
+   "seq": 473,
+   "name": "Fall Flat (a heavy blow throws him forward onto his face; v0.1.2 kills)",
+   "mode": "chest",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "knocked_left": {
+   "seq": 903,
+   "name": "Falling Down, mirrored (thrown back and to his left; v0.1.2 kills)",
+   "mode": "R",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body",
+   "mirror": true
+  },
+  "knocked_right": {
+   "seq": 903,
+   "name": "Falling Down (a heavy blow throws him back and to his right; v0.1.2 kills)",
+   "mode": "R",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "killed_burning": {
+   "seq": 368,
+   "name": "Being Electrocuted (a man caught by fire flails and collapses; v0.1.2 kills)",
+   "mode": "chest",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body",
+   "frames": [
+    60,
+    215
+   ]
+  },
+  "stack_door": {
+   "seq": 15,
+   "name": "Rifle Kneel Idle (stacked at a door, waiting to go in; v0.1.2 rooms)",
+   "mode": "R",
+   "loop": true
+  },
+  "enter_room": {
+   "seq": 41,
+   "name": "Rifle Side Step (through the door and along the wall; v0.1.2 rooms)",
+   "mode": "R",
+   "loop": true,
+   "travel": "none"
+  },
+  "window_aim": {
+   "seq": 26,
+   "name": "Rifle Kneel To Aim (under the sill, rises to fire out of the window; v0.1.2 rooms)",
+   "mode": "R",
+   "loop": false
+  },
+  "ramp": {
+   "seq": 44,
+   "name": "Quickly Walk Forward With Rifle (up or down a ramp between floors; v0.1.2 rooms; 0474 Running Up Stairs failed the seam and ground checks)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk"
+  },
+  "ride_aim": {
+   "seq": 797,
+   "name": "Aim Pistol While Sitting (aims from a transport's bench; v0.1.2 armour)",
+   "mode": "R",
+   "loop": false,
+   "ground": "seat"
+  },
+  "ride_fire": {
+   "seq": 775,
+   "name": "Sitting Gun Motion (fires from a transport's bench; v0.1.2 armour)",
+   "mode": "R",
+   "loop": true,
+   "ground": "seat"
+  },
+  "up_from_back": {
+   "seq": 323,
+   "name": "Getting Up From Back (gets up after a heavy blow knocked him on his back or side; rifle slung while his hands push him up; v0.1.2 humans)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "frames": [
+    57,
+    192
+   ]
+  },
+  "up_from_stomach": {
+   "seq": 324,
+   "name": "Getting Up From Stomach (gets up after a heavy blow threw him on his face; rifle slung while his hands push him up; v0.1.2 humans)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "frames": [
+    44,
+    179
+   ]
+  },
+  "kneel_body": {
+   "seq": 618,
+   "name": "Kneeling Inspecting (kneels at a body to take what he can use; v0.1.2 sergeant)",
+   "mode": "chest",
+   "loop": true
+  },
+  "hand_over": {
+   "seq": 150,
+   "name": "Toss Grenade (hands or tosses a cartridge, grenade or med kit to a mate, rifle kept up; v0.1.2 sergeant: Mixamo has no hand-over)",
+   "mode": "L",
+   "loop": false
+  }
+ },
+ "worker": {
+  "idle": {
+   "seq": 763,
+   "name": "Idle",
+   "mode": "free",
+   "loop": true,
+   "cut": 120
+  },
+  "walk": {
+   "seq": 560,
+   "name": "Male Hurried Walk",
+   "mode": "free",
+   "loop": true,
+   "travel": "walk"
+  },
+  "run": {
+   "seq": 463,
+   "name": "Running With Intention",
+   "mode": "free",
+   "loop": true,
+   "travel": "walk"
+  },
+  "cover": {
+   "seq": 224,
+   "name": "Low Crouching Idle",
+   "mode": "free",
+   "loop": true
+  },
+  "prone": {
+   "seq": 399,
+   "name": "Laying Breathless (wounded, on his back)",
+   "mode": "free",
+   "loop": true,
+   "ground": "body"
+  },
+  "prone_crawl": {
+   "seq": 311,
+   "name": "Crawl Forward",
+   "mode": "free",
+   "loop": true,
+   "travel": "walk",
+   "ground": "body"
+  },
+  "emerge": {
+   "seq": 739,
+   "name": "Climbing (scrambling up out of a trench)",
+   "mode": "free",
+   "loop": false,
+   "lift": true,
+   "travel": "none"
+  },
+  "flinch": {
+   "seq": 416,
+   "name": "Standing React Small From Front",
+   "mode": "free",
+   "loop": false
+  },
+  "die": {
+   "seq": 388,
+   "name": "Falling Back Death",
+   "mode": "free",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "die_face": {
+   "seq": 389,
+   "name": "Falling Forward Death",
+   "mode": "free",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "work": {
+   "seq": 307,
+   "name": "Working On Device",
+   "mode": "free",
+   "loop": true
+  },
+  "strike": {
+   "seq": 725,
+   "name": "Digging (at a mine's face)",
+   "mode": "free",
+   "loop": true,
+   "travel": "none"
+  },
+  "lift": {
+   "seq": 638,
+   "name": "Lifting Object (Heavy, Both Hands)",
+   "mode": "free",
+   "loop": false,
+   "frames": [
+    0,
+    200
+   ]
+  },
+  "carry": {
+   "seq": 550,
+   "name": "Walking (While Carrying Someone)",
+   "mode": "free",
+   "loop": true,
+   "travel": "walk"
+  },
+  "feed": {
+   "seq": 430,
+   "name": "Throw Object (tipping a sack into a hopper; rations are gone)",
+   "mode": "free",
+   "loop": false
+  },
+  "ride": {
+   "seq": 792,
+   "name": "Seated Idle (hands on knees)",
+   "mode": "free",
+   "loop": true,
+   "ground": "seat"
+  },
+  "set_down": {
+   "seq": 724,
+   "name": "Dropping (first half: bends and sets the load down)",
+   "mode": "free",
+   "loop": false,
+   "frames": [
+    0,
+    67
+   ]
+  },
+  "carry_box": {
+   "seq": 605,
+   "name": "Jogging With Box (box at the chest)",
+   "mode": "free",
+   "loop": true,
+   "travel": "walk"
+  },
+  "team_carry": {
+   "seq": 550,
+   "name": "Walking (While Carrying Someone: one of four under a gun's poles)",
+   "mode": "free",
+   "loop": true,
+   "travel": "walk"
+  },
+  "carry_idle": {
+   "seq": 635,
+   "name": "Box Idle (stands holding a box)",
+   "mode": "free",
+   "loop": true
+  },
+  "carry_idle_sack": {
+   "seq": 631,
+   "name": "Carrying Idle (stands with a load on the shoulder)",
+   "mode": "free",
+   "loop": true
+  },
+  "dig": {
+   "kept": "as the soldiers' (folding tool)"
+  },
+  "knocked_back": {
+   "seq": 911,
+   "name": "Knocked Out (a heavy blow throws him on his back; v0.1.2 kills)",
+   "mode": "free",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "knocked_forward": {
+   "seq": 473,
+   "name": "Fall Flat (a heavy blow throws him forward onto his face; v0.1.2 kills)",
+   "mode": "free",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "knocked_left": {
+   "seq": 903,
+   "name": "Falling Down, mirrored (thrown back and to his left; v0.1.2 kills)",
+   "mode": "free",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body",
+   "mirror": true
+  },
+  "knocked_right": {
+   "seq": 903,
+   "name": "Falling Down (a heavy blow throws him back and to his right; v0.1.2 kills)",
+   "mode": "free",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body"
+  },
+  "killed_burning": {
+   "seq": 368,
+   "name": "Being Electrocuted (a man caught by fire flails and collapses; v0.1.2 kills)",
+   "mode": "free",
+   "loop": false,
+   "travel": "keep",
+   "ground": "body",
+   "frames": [
+    60,
+    215
+   ]
+  },
+  "up_from_back": {
+   "seq": 323,
+   "name": "Getting Up From Back (v0.1.2 humans; cut to the rise: the rules hold him knock.lie s lying, then knock.getUp s)",
+   "mode": "free",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "frames": [
+    57,
+    192
+   ]
+  },
+  "up_from_stomach": {
+   "seq": 324,
+   "name": "Getting Up From Stomach (v0.1.2 humans; cut to the rise: the rules hold him knock.lie s lying, then knock.getUp s)",
+   "mode": "free",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "frames": [
+    44,
+    179
+   ]
+  }
+ }
+}

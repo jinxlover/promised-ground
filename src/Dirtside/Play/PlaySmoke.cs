@@ -58,17 +58,17 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
 
         // The menu, over a battle that runs.
         Mouse(() => Part(0.6f, 0.5f)); Do(120, () => { Check(_app.Menu.Open && _app.Menu.Front, "the menu isn't there at the start"); t = C.Time; }); Do(1, () => Check(C.Time > t + 1, "the battle doesn't run behind the menu")); Picture("menu.png");
-        Begun(); Click(KeysPage.Wasd); Click("Keys"); Picture("keys.png", 10); Click("Graphics"); Picture("graphics.png", 10); Click("Sound"); Click("New battle"); Do(1, () => Check(_app.Menu.Shown == PlayMenu.Page.NewBattle, "the page for a new battle didn't open"));
-        // A number typed into a slider's box, then begin.
-        Mouse(() => Where("Bugs") + new Vector2(440, 0)); Button(0); Do(2, () => _app.Hands.Type("1500")); Press("Enter"); Picture("new.png", 10); Click("Begin"); Do(60, () => { });
-        Do(1, () => { Check(_app.Battles == 2, $"no second battle ({_app.Battles})"); Check(_app.Setup.Bugs == 1500, $"1500 bugs were asked for, {_app.Setup.Bugs} came"); Check(!_app.Menu.Open, "the menu stayed open"); Check(PlaySettings.Load(Path.Combine(folder, "play.json")).Bugs == 1500, "the size wasn't remembered"); });
+        Begun(); Click(KeysPage.Wasd); Click("Keys"); Picture("keys.png", 10); Click("Graphics"); Picture("graphics.png", 10); Click("Sound"); Click("New Game"); Do(1, () => Check(_app.Menu.Shown == PlayMenu.Page.NewWar, "the page for a new game didn't open"));
+        // v0.1.2 (C0): "New battle" and "Play this battle" are gone; the smoke begins a new game.
+        Picture("new.png", 10); Click("Begin"); Do(60, () => { });
+        Do(1, () => { Check(_app.Battles == 2, $"no second battle ({_app.Battles})"); Check(!_app.Menu.Open, "the menu stayed open"); });
 
         // The camera.
         Mouse(() => Part(0.5f, 0.6f)); Do(1, () => f = Map); Hold("W", 30); Do(1, () => { Check(Map.X < f.X - 10, "W didn't go west"); f = Map; }); Hold("Right", 30); Do(1, () => { Check(Vector2.Distance(Map, f) > 10, "the arrow didn't move the view"); n = C.Camera.YawDeg; }); Hold("E", 30); Do(1, () => Check(MathF.Abs(C.Camera.YawDeg - n) > 20, "E didn't turn")); Hold("Q", 30);
         Mouse(() => Part(0.7f, 0.65f)); Do(1, () => { n = C.Camera.ViewWidthMetres; g = C.Ground(Part(0.7f, 0.65f)) ?? new Vector2(9999); }); Do(60, () => _app.Hands.Wheel(4));
         Do(1, () => { var now = C.Ground(Part(0.7f, 0.65f)); Check(C.Camera.ViewWidthMetres < n * 0.6f, "the wheel didn't go nearer"); Check(now is { } p && Vector2.Distance(p, g) < 4, $"the ground under the cursor moved while zooming ({g} to {now})"); });
         Do(60, () => _app.Hands.Wheel(60)); Do(1, () => { Check(MathF.Abs(C.Camera.ViewWidthMetres - 12) < 0.5f, $"nearest is {C.Camera.ViewWidthMetres}, not 12 m"); var e = C.Camera.Position(1.78f); Check(e.Y > C.Battle.Ground(e.X, e.Z) + 2, "the eye is in the ground"); });
-        Do(60, () => _app.Hands.Wheel(-100)); Do(1, () => Check(C.Camera.ViewWidthMetres > 600, "the whole field can't be seen")); Picture("field.png"); Press("Home"); Do(70, () => { }); Do(1, () => { Check(C.Camera.ViewWidthMetres is > 80 and < 110, "Home didn't go to the battle"); f = Map; });
+        Do(60, () => _app.Hands.Wheel(-100)); Do(1, () => Check(C.Camera.ViewWidthMetres > 600, "the whole field can't be seen")); Picture("field.png"); Press("Home"); Do(70, () => { }); Do(1, () => { Check(C.Camera.ViewWidthMetres is > 150 and < 300, "Home didn't go to the ship"); /* v0.1.2: a war, so Home is the ship */ f = Map; });
         Do(2, () => { n = C.Camera.YawDeg; _app.Hands.Button(2, true); }); Mouse(() => Part(0.5f, 0.5f), 4); Do(2, () => _app.Hands.Button(2, false)); Do(1, () => { Check(MathF.Abs(MathF.IEEERemainder(C.Camera.YawDeg - n, 360)) > 5 && Vector2.Distance(Map, f) < 1, "the middle button didn't turn the view, or moved it"); f = Map; });
         Mouse(() => Part(0.7f, 0.6f)); Do(2, () => { _app.Hands.Key("Alt", true); _app.Hands.Button(2, true); }); Mouse(() => Part(0.5f, 0.5f), 4); Do(2, () => { _app.Hands.Button(2, false); _app.Hands.Key("Alt", false); }); Do(1, () => { Check(Vector2.Distance(Map, f) > 5, "Alt and the middle button didn't drag the land"); f = Map; });
         Mouse(() => new Vector2(0, _app.Ui.Size.Y / 2), 20); Mouse(() => Part(0.5f, 0.5f)); Do(1, () => Check(Vector2.Distance(Map, f) > 8, "the edge of the screen didn't move the view")); Press("Home"); Do(70, () => { });

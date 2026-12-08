@@ -1,0 +1,12 @@
+{
+ "_": "The burnt Ox (v0.1.2, tools/blender/build_ox.py build). Faces +X, origin on the ground under the hull's middle.",
+ "height": 2.6,
+ "radius": 3.8,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ]
+}

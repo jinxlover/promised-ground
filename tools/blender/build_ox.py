@@ -17,6 +17,12 @@ length inside BELT_RECT, so the game scrolls it as feeding (ox.vehicle.json "bel
 panel lines, bolt rows, toothed links, sprocket and idler teeth, wheel rims and hubs, tools and stowage, hatches with
 hinges, periscopes, chips and dust low down, and the pale line on the plates' cut edges (kind c faces).
 
+v0.1.2 (lasers W2, plan B16; GAME_BIBLE 8.20): the deck gun is a laser machine gun. Its slotted jacket and flash hider are
+a cooling sleeve full of round holes with an emitter head and lens; the ammunition box is a cartridge drum (a fat round
+pack on its side, a pressed cross on each face, a window round its rim); the belt is a power lead from the drum into the
+gun. The lead keeps the belt's node, UV strip and period (ox.vehicle.json "belt"), so the game still slides it as the
+gunner fires: the strip is painted as a dark cable with bright bands, so the slide reads as charge running into the gun.
+
 Shape, in Blender metres (X the front, Y the tank's left, Z up; the game gets X front, Y up, Z its right):
 - Hull 7.2 long, 3.6 wide without skirts. Engine under a long low nose: 2.1 m, 18 degrees, tip 0.87 m up. Turret
   centre 0.3 m behind the hull's. Behind the turret a 1.5 m rider deck with a rail; under it a two-leaf back door
@@ -47,13 +53,19 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import common  # noqa: E402
+import vehicle_kit as vk  # noqa: E402
+import vehicle_tracks as vt  # noqa: E402
 
 RENDERS = r"E:\Dirtside-data\build4-prep\tank-renders"
 ROUND = "ox_r2_"      # render file prefix; never overwrite an earlier round (OWNER_LOOP.md)
 TEX = 1024            # map size of every set (the paint masks of all kinds share one size: 1024)
 BUDGET = (40000, 12000)  # like the truck: LOD0, LOD1 (per file, check_assets.py); the whole tank stays inside it too
-LOD1_CAP = {"ox_hull": 9000, "ox_turret": 2200, "ox_gun": 800}   # the three far levels together: the truck's 12k
-PACK = 0.855          # the own unwrap fills the left of the square up to here
+LOD1_CAP = {"ox_hull": 9000, "ox_hull_damaged": 9000, "ox_turret": 2200, "ox_gun": 800}   # the three far levels together: the truck's 12k
+PACK = 0.80           # the own unwrap fills the left of the square up to here (v0.1.2: 0.855 before the track strips)
+TRACK_LEFT = (0.803, 0.02, 0.829, 0.98)   # v0.1.2 (vehiclelook): each track's links on their own strip, slid as it runs
+TRACK_RIGHT = (0.833, 0.02, 0.859, 0.98)
+WRECK_BUDGET = (40000, 10000)  # v0.1.2: the burnt Ox, one file (the whole tank's budget)
+SOOT = []                      # v0.1.2: [(centre (Blender, hull frame), radius)] soot patches of the model being painted
 BELT_RECT = (0.862, 0.02, 0.898, 0.98)   # u0, v0, u1, v1 of the belt's strip (hull maps): whole rounds along v
 CUT_RECT = (0.905, 0.955, 0.975, 0.99)   # the cut-edge strip: dark, a pale line across the middle
 ROUND_PITCH = 0.022   # metres from one round of the belt to the next
@@ -91,7 +103,7 @@ ZONES = {
     "pale": (None, False, "D6CEBC", (214, 206, 188), 0.45, 0.25),
     "dark": (None, False, "0A0A0B", (12, 12, 13), 0.35, 0.0),
     "cut": (None, False, "3A3835", (58, 56, 53), 0.60, 0.30),      # kind c only: a plate's cut edge, pale line in CUT_RECT
-    "brass": (None, False, "B08A3E", (176, 138, 62), 0.35, 0.80),  # kind b only: the belt, painted in BELT_RECT
+    "brass": (None, False, "201F1E", (32, 31, 30), 0.55, 0.20),    # kind b only: the deck gun's power lead (v0.1.2), painted in BELT_RECT
 }
 ZONE_ORDER = list(ZONES)[:9]   # the swatch column (kinds s and d)
 
@@ -101,8 +113,10 @@ MG_PINTLE = Vector((-3.55, 0.0, 2.22))    # where it turns (top of the post)
 MG_Z = 2.30                               # the gun's bore height
 MG_MUZZLE = Vector((-4.38, 0.0, MG_Z))
 MG_FEED = Vector((-3.465, 0.07, 2.31))    # the belt enters here (the feed tray, the gun's left)
-MG_BOX = (Vector((-3.465, 0.20, 1.86)), (0.30, 0.13, 0.22))  # the ammo box: centre, size (under the rail)
-BELT_X = (-3.50, -3.43)                   # the belt's width (rounds lie along the bore), clear of the rail
+MG_BOX = (Vector((-3.465, 0.20, 1.86)), (0.30, 0.13, 0.22))  # the cartridge drum's place: centre, size (under the rail; v0.1.2)
+BELT_X = (-3.482, -3.448)                 # the power lead's width (v0.1.2: a cable, not a belt of rounds), clear of the rail
+MG_SLEEVE = (-3.70, -4.20, 0.042)         # v0.1.2: the cooling sleeve from, to (x) and its radius
+MG_DRUM_R = 0.115                         # v0.1.2: the cartridge drum's radius (its axis across the gun, Y)
 
 
 def lin(hexstr):
@@ -115,6 +129,8 @@ class Piece:
     """One exported piece. Faces carry a material per zone and kind: z (own unwrap), s (shares a small swatch of its
     zone: wheels, links, rails), d (detail: swatch, and left out of LOD1: bolts, teeth, grousers, welds), c (a plate's
     cut edge: the shared strip with the pale line) and b (the belt: its own strip, laid along its length)."""
+
+    burnt = False
 
     def __init__(self, name):
         self.name, self.bm, self.keys = name, bmesh.new(), []
@@ -248,6 +264,8 @@ class Piece:
             f.material_index = mi
         return run[-1]
 
+    hole = vk.Piece.hole   # v0.1.2 (vehiclelook): shot holes on the damaged Ox
+
     def side_prism(self, profile, y0, y1, zone, kind="z", bevel=0.0):
         """A side profile [(x, z)] pushed from y0 to y1."""
         return self.prism([(x, y0, z) for x, z in profile], [(x, y1, z) for x, z in profile], zone, kind, bevel)
@@ -353,12 +371,16 @@ def bezier(a, b, c, d, t):
     return a * u ** 3 + b * 3 * u * u * t + c * 3 * u * t * t + d * t ** 3
 
 
-def track_link(p, c, t, n, step, y_axis=Vector((0, 1, 0)), kind="d"):
+def track_link(p, c, t, n, step, y_axis=Vector((0, 1, 0)), kind="d", side=0):
     """One link at c: its plate, a grouser across the outside, a guide tooth on the inside (it runs between the
-    paired road wheels) and an end connector at each side."""
+    paired road wheels) and an end connector at each side. v0.1.2 (vehiclelook): kind "t" is a link of a track that
+    runs: its plate (grouser painted on) lies on its side's strip (vehicle_tracks.py), so the game slides it."""
     m = Matrix((t, y_axis, n)).transposed()
-    p.box(c, (step * 0.92, TRACK_W, 0.04), "iron", kind, m)
-    p.box(c + n * 0.03, (0.035, TRACK_W * 0.92, 0.025), "iron", "d", m)
+    if kind == "t":
+        vt.add_link(p, c, t, n, y_axis, step, TRACK_W, 0.05, side)
+    else:
+        p.box(c, (step * 0.92, TRACK_W, 0.04), "iron", kind, m)
+        p.box(c + n * 0.03, (0.035, TRACK_W * 0.92, 0.025), "iron", "d", m)
     p.box(c - n * 0.055, (0.06, 0.07, 0.07), "iron", "d", m)
     for s in (-1, 1):
         p.box(c + y_axis * s * (TRACK_W / 2 + 0.018), (0.06, 0.036, 0.05), "iron", "d", m)
@@ -381,7 +403,7 @@ def rail_gun(p):
     for s in (-1, 1):
         p.box((px, s * 0.064, MG_Z - 0.02), (0.11, 0.014, 0.10), "iron", "s")
     p.cyl((px, 0, MG_Z - 0.01), "y", 0.016, 0.15, "iron", "d", seg=8)
-    # The gun: receiver, feed cover and tray, grips at the back, a slotted jacket, the barrel, a flash hider.
+    # The gun: receiver, feed cover and tray, grips at the back; v0.1.2: the cooling sleeve with its round holes, the emitter head and its lens.
     p.box((-3.54, 0, MG_Z), (0.48, 0.10, 0.13), "iron", "s", bevel=0.008)
     p.box((-3.47, 0, MG_Z + 0.073), (0.22, 0.104, 0.016), "iron", "s")
     p.hinge((-3.36, 0, MG_Z + 0.08), "y", 0.10, r=0.012)
@@ -391,37 +413,58 @@ def rail_gun(p):
     for s in (-1, 1):
         p.box((-3.235, s * 0.045, MG_Z - 0.01), (0.032, 0.026, 0.12), "rubber", "s")
     p.box((-3.258, 0, MG_Z + 0.01), (0.012, 0.06, 0.02), "iron", "d")
-    p.cyl((-3.95, 0, MG_Z), "x", 0.032, 0.34, "iron", "s", seg=10)
-    for k in range(4):
-        p.box((-3.84 - k * 0.075, 0, MG_Z + 0.029), (0.04, 0.02, 0.008), "dark", "d")
-    p.cyl((-4.22, 0, MG_Z), "x", 0.016, 0.20, "iron", "s", seg=8)
-    p.cyl((-4.35, 0, MG_Z), "x", 0.024, 0.06, "iron", "s", seg=8)
-    p.cyl((MG_MUZZLE.x - 0.001, 0, MG_Z), "x", 0.012, 0.004, "dark", "d", seg=8)
+    x0, x1, sr = MG_SLEEVE
+    p.cyl(((x0 + x1) / 2, 0, MG_Z), "x", sr, x0 - x1, "iron", "s", seg=12)
+    for x in (x0 - 0.01, x1 + 0.01):
+        p.cyl((x, 0, MG_Z), "x", sr + 0.006, 0.016, "iron", "s", seg=12)
+    for k in range(5):           # the holes: rows over the top and both sides, each a dark disc on the sleeve
+        a = math.radians(90 + (k - 2) * 37)
+        out = Vector((0, math.cos(a), math.sin(a)))
+        for j in range(8):
+            x = x0 - 0.04 - j * (x0 - x1 - 0.08) / 7.5 - (0.03 if k % 2 else 0)
+            p.cyl(Vector((x, 0, MG_Z)) + out * (sr + 0.001), out, 0.011, 0.003, "dark", "d", seg=8)
+    p.cyl((x1 - 0.035, 0, MG_Z), "x", 0.034, 0.07, "iron", "s", seg=12)            # the emitter's focusing ring
+    for k in range(3):
+        p.cyl((x1 - 0.015 - k * 0.02, 0, MG_Z), "x", 0.040, 0.006, "iron", "d", seg=12)
+    p.cyl(((x1 - 0.07 + MG_MUZZLE.x) / 2, 0, MG_Z), "x", 0.028, x1 - 0.07 - MG_MUZZLE.x, "iron", "s", seg=12)   # the throat to the mouth
+    p.cyl((MG_MUZZLE.x - 0.001, 0, MG_Z), "x", 0.022, 0.004, "pale", "d", seg=12)   # the lens
     p.box((-4.08, 0, MG_Z + 0.045), (0.015, 0.008, 0.03), "iron", "d")
     p.box((-3.34, 0, MG_Z + 0.095), (0.02, 0.03, 0.03), "iron", "d")
-    # The ammo box, in a tray on an arm off the post, under the feed.
+    # v0.1.2: the cartridge drum, its axis across the gun, in a cradle on an arm off the post, under the feed: a fat round
+    # pack with a pressed cross on each face, a window round its rim, a clamp band and the socket the lead leaves from.
     c, size = MG_BOX
-    bottom, top = c.z - size[2] / 2, c.z + size[2] / 2
+    r = MG_DRUM_R
+    bottom, top = c.z - r, c.z + r
     p.box((px, 0.085, bottom + 0.02), (0.04, 0.11, 0.04), "iron", "s")
-    p.box((c.x, c.y, bottom - 0.012), (size[0] + 0.03, size[1] + 0.03, 0.024), "iron", "s")
+    p.box((c.x, c.y, bottom - 0.012), (0.20, size[1] + 0.03, 0.024), "iron", "s")
     for s in (-1, 1):
-        p.box((c.x + s * (size[0] / 2 + 0.012), c.y, bottom + 0.05), (0.012, size[1] + 0.03, 0.10), "iron", "s")
-    p.box(c, size, "coat", bevel=0.008)
-    p.box((c.x, c.y, top + 0.01), (size[0] + 0.012, size[1] + 0.012, 0.02), "coat", bevel=0.004)
-    p.box((c.x - size[0] / 2 - 0.01, c.y, top - 0.03), (0.016, 0.05, 0.04), "iron", "d")
-    p.box((c.x, c.y + size[1] / 2 + 0.005, c.z + 0.03), (0.14, 0.01, 0.016), "iron", "d")
-    p.box((c.x, c.y, top + 0.021), (0.085, 0.03, 0.004), "dark", "d")
-    p.line((c.x - size[0] / 2 + 0.02, c.y + size[1] / 2 + 0.001, c.z - 0.06), (c.x + size[0] / 2 - 0.02, c.y + size[1] / 2 + 0.001, c.z - 0.06), (0, 1, 0), 0.01)
-    # The belt: up out of the lid's slot, over, and down into the feed tray.
-    a = Vector((0, c.y, top - 0.02))
-    b = Vector((0, c.y + 0.005, top + 0.17))
+        p.box((c.x + s * 0.095, c.y, bottom + 0.04), (0.012, size[1] + 0.03, 0.08), "iron", "s")
+    p.cyl(c, "y", r, size[1], "coat", "z", seg=20)
+    p.cyl(c, "y", r + 0.006, 0.02, "iron", "s", seg=20)                              # the clamp band round its middle
+    for s in (-1, 1):
+        face = c + Vector((0, s * (size[1] / 2 + 0.002), 0))
+        p.cyl(face, "y", r * 0.82, 0.004, "coat", "s", seg=20)
+        for t in (45, -45):                                                           # the pressed cross
+            m = Matrix.Rotation(math.radians(t), 3, "Y")
+            p.box(face, (r * 1.5, 0.006, 0.014), "iron", "d", m)
+        p.cyl(face + Vector((0, s * 0.004, 0)), "y", 0.018, 0.006, "iron", "d", seg=10)   # the hub stud
+    for k in range(10):                                                               # the window round its rim
+        a = 2 * math.pi * (k + 0.5) / 10
+        p.box(c + Vector((math.cos(a) * (r + 0.002), 0, math.sin(a) * (r + 0.002))), (0.03, 0.03, 0.006), "pale", "d", Matrix.Rotation(-a + math.pi / 2, 3, "Y"))
+    p.cyl((c.x, c.y, top + 0.01), "z", 0.024, 0.03, "iron", "s", seg=10)               # the socket the lead leaves from
+    # The power lead (the belt's node and strip): up out of the socket, over, and down into the gun's feed.
+    a = Vector((0, c.y, top + 0.02))
+    b = Vector((0, c.y + 0.005, top + 0.19))
     d = Vector((0, MG_FEED.y + 0.10, MG_FEED.z + 0.035))
     e = Vector((0, MG_FEED.y + 0.01, MG_FEED.z))
-    return p.belt([bezier(a, b, d, e, t) for t in np.linspace(0, 1, 25)], BELT_X)
+    return p.belt([bezier(a, b, d, e, t) for t in np.linspace(0, 1, 25)], BELT_X, thick=0.028)
 
 
-def build_hull():
-    p = Piece("ox_hull")
+def build_hull(state="repaired", p=None):
+    """v0.1.2 (vehiclelook): state "repaired", "damaged" (skirt strips gone, holes, soot, broken links, the drum hanging) or
+    "wreck" (built on a burnt kit Piece: links burnt through, a track thrown, skirts gone)."""
+    p = p or Piece("ox_hull")
+    rng_w = random.Random(41)
     tip_x, tip_z = NOSE_TIP
     # Core between the tracks: engine under the long nose, belly 0.42 m up.
     p.side_prism([(-3.55, BELLY), (-3.55, CORE_TOP), (GLACIS_X, CORE_TOP), (tip_x - 0.05, tip_z - 0.04), (3.25, BELLY)], -1.0, 1.0, "plates", bevel=0.02)
@@ -582,6 +625,8 @@ def build_hull():
         xs = np.linspace(-3.25, 3.15, 6)
         for k in range(5):
             x0, x1 = xs[k] + 0.03, xs[k + 1] - 0.03
+            if (state == "damaged" and (s, k) in ((-1, 1), (-1, 2), (1, 4))) or (state == "wreck" and (s, k) != (1, 2)):
+                continue   # torn off (the bolts stay)
             p.box(((x0 + x1) / 2, s * 1.825, 0.69), (x1 - x0, 0.03, 0.58), "coat", bevel=0.006, cut=True)
             for x in (x0 + 0.15, x1 - 0.15):
                 p.bolt((x, s * 1.84, 0.92), (0, s, 0), "coat", 0.06)
@@ -591,7 +636,11 @@ def build_hull():
     for s in (-1, 1):
         y = s * TRACK_Y
         for (x, z), (tx, tz) in loop:
-            track_link(p, Vector((x, y, z)), Vector((tx, 0, tz)), Vector((tz, 0, -tx)), step)
+            if state == "wreck" and (rng_w.random() < 0.13 or (s < 0 and z < 0.1 and x > 0.4)):
+                continue   # links burnt through; the right track thrown off its front half
+            if state == "damaged" and s > 0 and z < 0.3 and x < -2.2 and rng_w.random() < 0.5:
+                continue   # the left track's back links broken
+            track_link(p, Vector((x, y, z)), Vector((tx, 0, tz)), Vector((tz, 0, -tx)), step, kind="s" if state == "wreck" else "t", side=s)
         ring = []
         for (x, z), (tx, tz) in loop:
             n = Vector((tz, 0, -tx))
@@ -640,11 +689,15 @@ def build_hull():
             p.box((3.45, y + dy, 0.72), (0.26, 0.06, 0.30), "iron", "s")
             p.bolt((3.45, y + dy + 0.031, 0.80), (0, 1, 0), "iron", 0.03)
             p.bolt((3.45, y + dy - 0.031, 0.80), (0, -1, 0), "iron", 0.03)
+    if state == "damaged":   # v0.1.2: shot through the right sponson, the nose and the back plate
+        for k, (at, n) in enumerate((((0.6, -WALL_Y - 0.005, 1.25), (0, -1, 0)), ((-1.4, -WALL_Y - 0.005, 1.1), (0, -1, 0)), ((-2.6, -WALL_Y - 0.005, 1.3), (0, -1, 0)),
+                                      ((2.4, -0.6, glacis_z(2.4) + 0.06), (SLOPE, 0, 1)), ((-3.56, 0.5, 1.15), (-1, 0, 0)), ((1.0, WALL_Y + 0.005, 1.2), (0, 1, 0)))):
+            p.hole(at, n, 0.08 + 0.03 * (k % 3), seed=70 + k)
     return p
 
 
-def build_turret():
-    p = Piece("ox_turret")
+def build_turret(p=None):
+    p = p or Piece("ox_turret")
     # Two halves of the six-sided slab beside the slot, their tops under the roof slates.
     for s in (-1, 1):
         plan = [(1.8, s * SLOT), (1.8, s * 1.0), (0.9, s * 1.5), (-1.8, s * 1.5), (-1.8, s * SLOT)]
@@ -743,8 +796,8 @@ def build_turret():
     return p
 
 
-def build_gun():
-    p = Piece("ox_gun")
+def build_gun(p=None):
+    p = p or Piece("ox_gun")
     # The gun's back: lies in the slot flush with the roof; dip the gun and it rises out (the neck). Pale (panel
     # colour), so the neck reads from far away (VEHICLES.md: "make the neck taller and paler").
     p.box((-0.825, 0, 0.20), (1.85, 0.56, 0.70), "panel", bevel=0.015)
@@ -778,7 +831,7 @@ def build_gun():
     return p
 
 
-PIVOTS = {"ox_hull": Vector(), "ox_turret": TURRET_AT, "ox_gun": TURRET_AT + GUN_AT}
+PIVOTS = {"ox_hull": Vector(), "ox_hull_damaged": Vector(), "ox_turret": TURRET_AT, "ox_gun": TURRET_AT + GUN_AT}
 
 
 # ---- Textures ---------------------------------------------------------------------------------------------------
@@ -852,6 +905,7 @@ def unwrap(obj):
                 co = mesh.vertices[mesh.loops[li].vertex_index].co
                 a, b = common.box_uv(co, n, 1.0)
                 uv[li].uv = (cu + 0.03 * math.sin(a * 2.1 + b), cv + 0.03 * math.sin(b * 1.7 - a))
+    vt.map_uvs(obj, TRACK_LEFT, TRACK_RIGHT)   # v0.1.2 (vehiclelook): the running links on their strips
 
 
 def noise(size, seed):
@@ -922,23 +976,36 @@ def paint_maps(obj, model, seed, lift):
         thin[poly.index] = 1.0 if longest > 0 and poly.area / longest < 0.03 else 0.0
     DUST = np.array((150, 132, 106), np.float32)
 
-    def put(yy, xx, zone, face, swatch, h=None, edge=0.0):
+    spots = [(np.array(c, np.float32), r) for c, r in SOOT]
+
+    def sooty(xyz):   # v0.1.2 (vehiclelook): the damaged Ox's soot and blistered paint
+        if xyz is None or not spots:
+            return None
+        out = np.zeros(len(xyz), np.float32)
+        for c, r in spots:
+            out = np.maximum(out, np.clip(1.0 - np.linalg.norm(xyz - c[None, :], axis=1) / r, 0, 1) ** 0.8)
+        return out
+
+    def put(yy, xx, zone, face, swatch, h=None, edge=0.0, xyz=None):
         ch, painted, _, albedo, rough, metal = ZONES[zone]
         g = grain[yy, xx]
         n = len(yy)
         dust = np.zeros(n, np.float32) if h is None else np.clip(1.0 - h / 1.05, 0, 1) ** 1.5 * (0.45 + 0.55 * dust_n[yy, xx])
+        soot = sooty(xyz)
+        soot = np.zeros(n, np.float32) if soot is None else soot * (0.55 + 0.45 * chip[yy, xx])
         if painted:
-            grey = np.clip(128 + face + (g - 0.5) * 30 + dust * 30, 90, 190).astype(np.uint8)
+            grey = np.clip((128 + face + (g - 0.5) * 30 + dust * 30) * (1 - 0.75 * soot), 20, 190).astype(np.uint8)
             diffuse[yy, xx] = np.stack([grey, grey, grey, np.full(n, 255, np.uint8)], -1)
             if swatch:
                 order = np.full(n, 0.65)   # rails, bolts, small parts: one colour each, so they keep their paint
             else:
                 low = np.zeros(n) if h is None else np.clip(1.0 - h / 1.25, 0, 1)
-                order = np.clip(0.28 + chip[yy, xx] * 0.72 - 0.30 * low - 0.22 * edge, 0, 1)
+                order = np.clip(0.28 + chip[yy, xx] * 0.72 - 0.30 * low - 0.22 * edge - 0.08 * soot, 0, 1)
             arm[yy, xx] = np.stack([np.full(n, 245), np.full(n, round(rough * 255)), np.zeros(n), order * 255], -1).astype(np.uint8)
         else:
             col = np.array(albedo, np.float32)[None, :] * (0.9 + 0.2 * g[:, None])
             col = col * (1 - 0.4 * dust[:, None]) + DUST[None, :] * 0.4 * dust[:, None]
+            col = col * (1 - 0.7 * soot[:, None])
             diffuse[yy, xx] = np.concatenate([np.clip(col, 0, 255).astype(np.uint8), np.zeros((n, 1), np.uint8)], -1)
             arm[yy, xx] = np.stack([np.full(n, 235), np.full(n, round(rough * 255)), np.full(n, round(metal * 255)), np.full(n, 255)], -1).astype(np.uint8)
         pv = np.zeros((n, 4), np.uint8)
@@ -971,27 +1038,23 @@ def paint_maps(obj, model, seed, lift):
         pale = np.clip(pale * 3, 0, 1)
         rgb = np.array((58, 56, 53), np.float32)[None, :] * (1 - pale[:, None]) + np.array((218, 208, 186), np.float32)[None, :] * pale[:, None]
         put_rgb(yy, xx, rgb * (0.92 + 0.16 * grain[yy, xx][:, None]), 0.6 - 0.15 * pale, 0.3 - 0.25 * pale)
-    # The belt strip: rounds in links, one period per round along v, cases toward u0, bullets toward u1.
+    # v0.1.2 (lasers W2): the power lead's strip: a dark rubber cable, rounded across, one bright band of charge a period
+    # (the bolt's red, pale and smooth), so the game's slide on each shot runs the charge into the gun.
     if "b" in kinds:
         seen, period = belt_period(obj.get("belt_len", 0.4))
         yy, xx, u, v = rect_pixels(BELT_RECT)
         phase = ((v - BELT_RECT[1]) / period) % 1.0
         across = np.clip((u - BELT_RECT[0]) / (BELT_RECT[2] - BELT_RECT[0]), 0, 1)
-        rgb = np.tile(np.array((34, 33, 32), np.float32), (len(yy), 1))
-        rough = np.full(len(yy), 0.6)
-        metal = np.full(len(yy), 0.4)
-        link = (phase < 0.2) | (phase > 0.97)
-        rgb[link] = (70, 70, 72)
-        metal[link] = 0.7
-        body = (phase > 0.25) & (phase < 0.93)
-        shade = 0.55 + 0.45 * np.sin(np.pi * np.clip((phase - 0.25) / 0.68, 0, 1))
-        case = body & (across < 0.68)
-        rgb[case] = np.array((182, 142, 64), np.float32)[None, :] * shade[case][:, None]
-        metal[case], rough[case] = 0.85, 0.35
-        taper = np.abs(phase - 0.59) < 0.34 * (1 - np.clip((across - 0.68) / 0.32, 0, 1)) + 0.02
-        tip = body & (across >= 0.68) & taper
-        rgb[tip] = np.array((136, 84, 50), np.float32)[None, :] * shade[tip][:, None]
-        metal[tip], rough[tip] = 0.8, 0.4
+        round_ = 0.55 + 0.45 * np.sin(np.pi * across)
+        rgb = np.array((30, 29, 28), np.float32)[None, :] * round_[:, None]
+        rough = np.full(len(yy), 0.75)
+        metal = np.full(len(yy), 0.05)
+        band = np.clip(1 - np.abs(phase - 0.5) / 0.12, 0, 1) ** 1.5
+        hot = np.array((232, 70, 46), np.float32)[None, :]
+        rgb = rgb * (1 - band[:, None]) + hot * band[:, None] * (0.7 + 0.3 * round_[:, None])
+        rough = rough * (1 - band) + 0.3 * band
+        ridge = (phase < 0.06) | (phase > 0.94)
+        rgb[ridge] = rgb[ridge] * 0.6
         put_rgb(yy, xx, rgb, rough, metal)
     for tri in mesh.loop_triangles:
         name = mesh.materials[tri.material_index].name
@@ -1000,6 +1063,7 @@ def paint_maps(obj, model, seed, lift):
             continue
         pts = np.array([(uv[li].uv[0] * W - 0.5, (1 - uv[li].uv[1]) * H - 0.5) for li in tri.loops])
         zs = [mesh.vertices[vi].co.z + lift for vi in tri.vertices]
+        cos = np.array([tuple(mesh.vertices[vi].co) for vi in tri.vertices], np.float32)
         x0, y0 = np.floor(pts.min(0)).astype(int)
         x1, y1 = np.ceil(pts.max(0)).astype(int)
         x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, W - 1), min(y1, H - 1)
@@ -1017,7 +1081,8 @@ def paint_maps(obj, model, seed, lift):
             continue
         a1, a2 = l1[inside], l2[inside]
         h = a1 * zs[0] + a2 * zs[1] + (1 - a1 - a2) * zs[2]
-        put(ys[inside], xs[inside], zone, tone.setdefault(tri.polygon_index, rng.uniform(-6, 6)), False, h, thin[tri.polygon_index])
+        xyz = a1[:, None] * cos[0][None, :] + a2[:, None] * cos[1][None, :] + (1 - a1 - a2)[:, None] * cos[2][None, :] if spots else None
+        put(ys[inside], xs[inside], zone, tone.setdefault(tri.polygon_index, rng.uniform(-6, 6)), False, h, thin[tri.polygon_index], xyz)
     # Spread every map a few pixels past the islands so nothing bleeds in from the empty space (mips, far views).
     for _ in range(6):
         grow = ~filled
@@ -1030,11 +1095,15 @@ def paint_maps(obj, model, seed, lift):
     empty = ~filled
     diffuse[empty] = (128, 128, 128, 0)
     arm[empty] = (255, 200, 0, 255)
+    normal = np.zeros((H, W, 4), np.uint8)
+    normal[:] = (128, 128, 255, 255)
+    if "t" in kinds:   # v0.1.2 (vehiclelook): the running links, one per period on each track's strip
+        vt.paint({"Diffuse": diffuse, "arm": arm, "paint": paint, "nor_gl": normal}, TEX, seed, TRACK_LEFT, TRACK_RIGHT)
     folder = common.own_set_dir(model, "body")
     write_rgba(os.path.join(folder, "Diffuse.png"), diffuse)
     write_rgba(os.path.join(folder, "arm.png"), arm)
     write_rgba(os.path.join(folder, "paint.png"), paint)
-    common.write_png(os.path.join(folder, "nor_gl.png"), TEX, TEX, (128, 128, 255, 255))
+    write_rgba(os.path.join(folder, "nor_gl.png"), normal)
     used = filled.mean()
     print(f"  {model}: maps written to {folder} ({used * 100:.0f}% of the square used)")
 
@@ -1081,7 +1150,7 @@ def keep_faces(obj, keep, name):
 def lod1(obj, cap):
     """The far level: no detail faces (bolts, teeth, link plates, welds; the track band stays), then thinned to its
     share of the truck's 12k."""
-    far = keep_faces(obj, lambda n: not n.startswith("d."), obj.name + "_far")
+    far = keep_faces(obj, lambda n: not n.startswith(("d.", "t.")), obj.name + "_far")   # v0.1.2: running links are near-only, like the plates they replaced
     tris = common.triangle_count(far)
     if tris > cap * 0.98:
         mod = far.modifiers.new("thin", "DECIMATE")
@@ -1099,7 +1168,7 @@ def to_own(obj):
     obj.data.materials.append(mat)
     for p in obj.data.polygons:
         p.material_index = 0
-    for name in ("belt_s", "belt_t"):
+    for name in ("belt_s", "belt_t", "tl", "tw", "ts"):
         if name in obj.data.attributes:
             obj.data.attributes.remove(obj.data.attributes[name])
 
@@ -1133,10 +1202,11 @@ def game(v):
     return [round(v[0], 4), round(v[2], 4), round(-v[1], 4)]
 
 
-def write_sidecars(loop, belt_len):
+def write_sidecars(loop, belt_len, step=0.155):
     note = "Written by tools/blender/build_ox.py. Faces +X, origin as in ox.vehicle.json. Paint zones 'machine': the soldier's channels (R coat, G panel, B accent, A band; none plates), but the accent (the roof plate) is coloured on both sides."
     bodies = {
         "ox_hull": {"height": 1.6, "radius": 3.7, "number": [0.0, 1.01, 0.42, 0.2]},
+        "ox_hull_damaged": {"height": 1.6, "radius": 3.7, "number": [0.0, 1.01, 0.42, 0.2]},
         "ox_turret": {"height": 1.25, "radius": 2.1, "number": [0, 0, 0, 0]},
         "ox_gun": {"height": 0.8, "radius": 3.3, "number": [0, 0, 0, 0]},
     }
@@ -1161,13 +1231,21 @@ def write_sidecars(loop, belt_len):
         "gun_pitch": {"down": DIP, "up": LIFT}, "neck_rise": 0.6,
         "muzzle": [MUZZLE_X, 0.0, 0.0], "coax": game((1.2, -0.38, 0.16)),
         "rear_gun": {"piece": "Hull", "at": game(MG_MUZZLE), "pivot": game(MG_PINTLE), "dir": [-1.0, 0.0, 0.0], "gunner_seat": 4,
-                     "_": "A machine gun on a pintle at the back rail's middle, looking back. at: its muzzle; pivot: where it turns on the post. Fixed to the hull mesh (the model does not turn it). The back row's middle rider (deck.seats[4]) works it."},
+                     "_": "v0.1.2: a laser machine gun (cooling sleeve, emitter, a cartridge drum and its power lead) on a pintle at the back rail's middle, looking back. at: its muzzle; pivot: where it turns on the post. Fixed to the hull mesh (the model does not turn it). The back row's middle rider (deck.seats[4]) works it."},
         "belt": {"piece": "ox_hull", "node": "belt", "uv_rect": [u0, round(1 - v1, 4), u1, round(1 - v0, 4)], "period_v": round(period, 6), "rounds_seen": seen,
-                 "_": "The rail gun's ammo belt: its own mesh node 'belt' under LOD0 in ox_hull.glb (hull frame; its triangles are also in LOD0's merged mesh). In the game's UVs (v down) every belt vertex lies in uv_rect: u across the rounds, v along the belt: the box end at low v (uv_rect's v0 + period_v), the gun end at uv_rect's v1. The texture in uv_rect repeats every period_v and holds one round more than the belt shows. To feed, sample at v - period_v * fract(rounds fed so far) (any vertex whose UV is inside uv_rect): the rounds then move from the box into the gun, one period per round fired. LOD1 has no belt."},
+                 "_": "The rail gun's power lead (v0.1.2; it was the ammo belt): its own mesh node 'belt' under LOD0 in ox_hull.glb (hull frame; its triangles are also in LOD0's merged mesh). In the game's UVs (v down) every belt vertex lies in uv_rect: u across the rounds, v along the belt: the box end at low v (uv_rect's v0 + period_v), the gun end at uv_rect's v1. The texture in uv_rect repeats every period_v and holds one round more than the belt shows. To feed, sample at v - period_v * fract(rounds fed so far) (any vertex whose UV is inside uv_rect): the rounds then move from the box into the gun, one period per round fired. LOD1 has no belt."},
         "exhaust": [game((2.85, 1.73, 1.25)), game((2.85, -1.73, 1.25))], "exhaust_dir": [0.3, 0.2, 0.0],
         "contacts": [game((x, s * TRACK_Y, 0.0)) for s in (1, -1) for x in xs],
         "wheels": {}, "tracks": [],
         "track_y": TRACK_Y, "track_width": TRACK_W,
+        "variants": {"repaired": "ox_hull", "damaged": "ox_hull_damaged", "wreck": "ox_wreck",
+                     "_": "v0.1.2 (vehiclelook): the damaged hull (the turret and gun ride it as they ride the whole one) and the wreck, one burnt file with the turret slewed and the gun down. The picture picks by health (war.json vehicleLooks.damagedBelow); a dead Ox is drawn as its wreck."},
+        "smoke": {"at": game((2.6, 0.0, 1.75)), "_": "over the engine louvres"},
+        "headlamps": [game((3.24, s * 0.78, glacis_z(3.18) + 0.1)) for s in (1, -1)],
+        "track_uv": vt.sidecar(step, TRACK_LEFT, TRACK_RIGHT),
+        "springs": {"bogies": [round(x, 3) for x in np.linspace(-2.55, 2.45, 6)], "track_y": TRACK_Y, "wheel_r": 0.33,
+                    "travel": 0.16, "springHz": 1.4, "damping": 0.6, "pitchPerAccel": 0.022, "rollPerSide": 0.012, "jolt": 0.05,
+                    "_": "v0.1.2 (vehiclelook, picture only): the road wheels' x along each track (m, hull frame) on their own springs: how far a wheel may rise or drop (m), the spring's frequency (Hz) and damping (share of critical); the hull's nose-up per m/s2 of braking (radians), its lean per m/s2 sideways (radians), and the jolt (m/s) when a wheel drops off a lip."},
         "size": {"long": 7.2, "wide": 3.6, "high": 2.7, "gun_out": round(TURRET_AT.x + GUN_AT.x + MUZZLE_X - HALF_L, 3), "rail_gun_out": round(-HALF_L - MG_MUZZLE.x, 3)},
         "deck": {"centre": game((-2.85, 0.0, DECK)), "half": [0.7, 0.0, 1.65], "seats": deck_seats},
         "door": {"at": game((-3.62, 0.0, 0.95)), "out": [-1.0, 0.0, 0.0]},
@@ -1187,7 +1265,41 @@ def make_pieces():
     belt_len = hull.belt_len
     obj = hull.finish()
     obj["belt_len"] = belt_len
-    return {"ox_hull": obj, "ox_turret": build_turret().finish(), "ox_gun": build_gun().finish()}
+    damaged = build_hull("damaged", Piece("ox_hull_damaged"))
+    dobj = damaged.finish()
+    dobj["belt_len"] = damaged.belt_len
+    return {"ox_hull": obj, "ox_hull_damaged": dobj, "ox_turret": build_turret().finish(), "ox_gun": build_gun().finish()}
+
+
+# v0.1.2 (vehiclelook): the damaged hull's soot (Blender, hull frame): up the right side from the holes, round the nose and over the back.
+DAMAGED_SOOT = [((0.6, -1.7, 1.4), 1.4), ((-1.6, -1.7, 1.3), 1.2), ((2.5, -0.5, 1.2), 1.1), ((-3.4, 0.4, 1.3), 1.0)]
+
+
+class WreckPiece(vk.Piece):
+    """A burnt kit piece that takes the Ox's own geometry (build_hull, build_turret, build_gun): its power lead is a plain cable."""
+
+    def __init__(self, name):
+        super().__init__(name, burnt=True)
+
+    def belt(self, path, width_x, thick=0.012, zone="brass"):
+        pts = [Vector(q) for q in path]
+        self.tube([Vector(((width_x[0] + width_x[1]) / 2, q.y, q.z)) for q in pts], 0.014, "iron", "s")
+        return sum((pts[i] - pts[i - 1]).length for i in range(1, len(pts)))
+
+
+def build_wreck():
+    """v0.1.2 (vehiclelook): the burnt Ox as one file (the kit's pipeline, no paint): links burnt through and the right track thrown, skirts gone,
+    the turret slewed 34 degrees, the gun dipped onto the nose, everything a little lower."""
+    hull = build_hull("wreck", WreckPiece("ox_wreck_hull"))
+    hull.belt_len = getattr(hull, "belt_len", 0.0)
+    slew = Matrix.Rotation(math.radians(34), 4, "Z")
+    turret = vk.place(build_turret(WreckPiece("ox_wreck_turret")).finish(), Matrix.Translation(TURRET_AT) @ slew)
+    gun = vk.place(build_gun(WreckPiece("ox_wreck_gun")).finish(), Matrix.Translation(TURRET_AT) @ slew @ Matrix.Translation(GUN_AT) @ Matrix.Rotation(math.radians(DIP * 0.8), 4, "Y"))
+    obj = vk.join([hull.finish(), turret, gun], "ox_wreck")
+    vk.shift(obj, (0, 0, -0.06))
+    tris = vk.make_model(obj, "ox_wreck", 201, 0.0, WRECK_BUDGET[1], WRECK_BUDGET)
+    vk.write_body("ox_wreck", 2.6, 3.8, painted=False, note="The burnt Ox (v0.1.2, tools/blender/build_ox.py build). Faces +X, origin on the ground under the hull's middle.")
+    return tris
 
 
 def build():
@@ -1196,14 +1308,17 @@ def build():
     pieces = make_pieces()
     belt_len = pieces["ox_hull"]["belt_len"]
     total = [0, 0]
+    global SOOT
     for seed, (name, obj) in enumerate(pieces.items()):
         print(f"{name}: {common.triangle_count(obj)} triangles at LOD0")
         unwrap(obj)
+        SOOT = DAMAGED_SOOT if name == "ox_hull_damaged" else []
         paint_maps(obj, name, 11 + seed * 7, PIVOTS[name].z)
         vertex_masks(obj, PIVOTS[name].z)
+    SOOT = []
     for name, obj in pieces.items():
         belt = None
-        if name == "ox_hull":
+        if name in ("ox_hull", "ox_hull_damaged"):
             belt = keep_faces(obj, lambda n: n.startswith("b."), "belt")
             body = keep_faces(obj, lambda n: not n.startswith("b."), name + "_body")
             bpy.data.objects.remove(obj)
@@ -1219,17 +1334,19 @@ def build():
             belt.name = "belt"
         else:
             common.export_glb([obj, far], path, BUDGET[0], BUDGET[1])
-        total[0] += common.triangle_count(obj) + (common.triangle_count(belt) if belt else 0)
-        total[1] += common.triangle_count(far)
+        if name != "ox_hull_damaged":   # the whole tank: one hull at a time
+            total[0] += common.triangle_count(obj) + (common.triangle_count(belt) if belt else 0)
+            total[1] += common.triangle_count(far)
         obj.name, far.name = name, name + "_far"
         far.hide_render = True
-        if name != "ox_hull":
+        if name not in ("ox_hull", "ox_hull_damaged"):
             obj.location = PIVOTS[name]
             far.location = PIVOTS[name]
     print(f"the whole Ox: {total[0]} triangles at LOD0, {total[1]} at LOD1 (truck budget {BUDGET[0]} / {BUDGET[1]})")
     if total[0] > BUDGET[0] or total[1] > BUDGET[1]:
         raise ValueError("the whole Ox is over the truck's budget")
-    write_sidecars(loop, belt_len)
+    print("ox_wreck:", build_wreck())
+    write_sidecars(loop, belt_len, track_loop()[1])
     common.save_work("ox")
 
 

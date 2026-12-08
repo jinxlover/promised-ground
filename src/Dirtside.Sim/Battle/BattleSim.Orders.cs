@@ -11,10 +11,14 @@ public sealed partial class BattleSim
 
     public void Give(in Told order)
     {
+        if (order.Kind is OrderKind.Give or OrderKind.Share) { KitOrder(order); return; } // v0.1.2 (sergeant W5): kit handed over or shared out (War/BattleSim.War.Inventory.cs)
+        if (order.Kind == OrderKind.Waypoint) { EditQueue(order); return; } // v0.1.2 (rtsui; B13 gap 17): a queued order moved or struck out (BattleSim.Hands.cs)
+        if (_w is not null && order.Kind == OrderKind.Move && float.IsFinite(order.X + order.Z) && GunMoveOrder(order)) return; // v0.1.2 (artillery W2): a battery's packed guns dragged, or a vehicle sent onto a packed gun tows it (War/BattleSim.War.Tow.cs)
+        if (_w is not null && VehicleOrder(order)) return; // v0.1.2 (drive W3): Reverse, a vehicle's Face, a transport's Unload, boarding a squad too big; new orders to vehicles (War/BattleSim.War.TruckOrders.cs)
         if (order.Man >= 0 && order.Group == -1 && TruckOrder(order)) return; // v0.1.1 (owed-window): one cargo truck on the player's word (War/BattleSim.War.TruckOrders.cs)
         if (order.Kind == OrderKind.Detach) { DetachOrder(order); return; } // Build 5: loose men split off (BattleSim.Detach.cs), in battles and wars alike
         if (order.Kind is OrderKind.Join or OrderKind.Part) { if (order.Group >= 0 && float.IsFinite(order.X + order.Z)) { if (_w is not null) TakeBack(order); GiveBand(order); } return; } // bands: before the war-only orders (BattleSim.Bands.cs)
-        var o = order; var ofWar = o.Kind >= OrderKind.Build; if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || (ofWar ? _w is null || o.Group < -1 : o.Group < 0) || Door is { } door && !door.Pass(_tick, o)) return; if (_w is not null) TakeBack(o); /* any order from outside takes its squad back from the AI commander (War/BattleSim.War.Aide.cs) */ var bugs = Infantry + _batteries.Length; if (!ofWar && o.Group >= bugs && (o.Group >= bugs + _houses.Length || !On(CheatKind.CommandBugs))) return;
+        var o = order; var ofWar = o.Kind >= OrderKind.Build && o.Kind is not (OrderKind.Entrench or OrderKind.Stance); /* v0.1.2 (entrench W2, B6b critic): Entrench and Stance are squad orders, past Build in the list */ if (o.Kind == OrderKind.Entrench && _w is null) return; /* dug in only in a war */ if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || (ofWar ? _w is null || o.Group < -1 : o.Group < 0) || Door is { } door && !door.Pass(_tick, o)) return; if (_w is not null) TakeBack(o); /* any order from outside takes its squad back from the AI commander (War/BattleSim.War.Aide.cs) */ if (_w is not null && CrateHeard(o)) return; /* v0.1.2 (crates W2): Get crate, Unload, a crate's switches; Stop or an order to a carrier alone sets a crate down (War/BattleSim.War.Crates.cs) */ var bugs = Infantry + _batteries.Length; if (!ofWar && o.Group >= bugs && (o.Group >= bugs + _houses.Length || !On(CheatKind.CommandBugs))) return;
         _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(o.Group + 1)); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.X) ^ (ulong)BitConverter.SingleToUInt32Bits(o.Z) << 32); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.ToX) ^ (ulong)BitConverter.SingleToUInt32Bits(o.ToZ) << 32);
         if (o.Shape != Formation.Line || o.Then) _told = Dice.Mix(_told ^ (ulong)o.Shape << 8 ^ (o.Then ? 1UL : 0)); if (ofWar) { GiveWarBand(o); return; }
         if (o.Man >= 0 && o.Group < Infantry && GiveMan(o)) return; // v0.1.1 (A3.1): one man takes it alone and stays in his squad
@@ -24,17 +28,28 @@ public sealed partial class BattleSim
         GiveSquad(q, o);
     }
 
+    /// <summary>v0.1.2 (sergeant W5): Give (Group: the man's body Id; What: the item; Man: the other side, KitPlace; X: how many, less than 0 taken) and Share (Group: the squad;
+    /// What: the item). Only in a war; through the door and into the battle's number like every order.</summary>
+    private void KitOrder(in Told o)
+    {
+        if (_w is null || !float.IsFinite(o.X + o.Z) || Door is { } door && !door.Pass(_tick, o)) return;
+        _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(uint)o.Group); _told = Dice.Mix(_told ^ (ulong)(uint)o.Man ^ (ulong)BitConverter.SingleToUInt32Bits(o.X) << 32);
+        if (o.Kind == OrderKind.Give) GiveKit(o); else ShareKit(o);
+    }
+
     /// <summary>One squad's order, after <see cref="Give"/> has asked the door and mixed it into the battle's number.</summary>
     private void GiveSquad(Squad q, in Told o)
     {
-        if (Standing(q) == 0) return; if (o.Kind != OrderKind.Post) Rejoin(q, o.Kind == OrderKind.HoldFire); /* v0.1.1 (A3.1): an order to the whole squad brings its men told alone back into it */ if (_w is not null && q.Trade is Trade.Engineers or Trade.Plough && o.Kind is not (OrderKind.HoldFire or OrderKind.Post)) { q.Hand = o.Kind is OrderKind.Hold or OrderKind.Stop ? 2 : 1; q.Site = -1; } /* build: Engineers sent by hand are the player's until they have stood a while; told to hold, until told otherwise */ var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge);
+        if (Standing(q) == 0) return; if (o.Kind is not (OrderKind.Post or OrderKind.Stance)) Rejoin(q, o.Kind == OrderKind.HoldFire); /* v0.1.1 (A3.1): an order to the whole squad brings its men told alone back into it */ if (_w is not null && q.Trade is Trade.Engineers or Trade.Plough && o.Kind is not (OrderKind.HoldFire or OrderKind.Post or OrderKind.Stance) && !Queued(q, o)) { q.Hand = o.Kind is OrderKind.Hold or OrderKind.Stop or OrderKind.Entrench ? 2 : 1; q.Site = -1; } /* build: Engineers sent by hand are the player's until they have stood a while; told to hold, until told otherwise */ var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge);
         if (o.What == 1 && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol && o.Shape != Formation.Ring) { x = Math.Clamp((o.X + o.ToX) / 2, -edge, edge); z = Math.Clamp((o.Z + o.ToZ) / 2, -edge, edge); } // a drawn line: they go to its middle
         if (q.Trade == Trade.Armed && SowerOrder(q, o)) return; // Build 5: the Sower: a fire mission, Cease (BattleSim.War.Armed.cs)
         if (q.Trade == Trade.GunTank && GunTankOrder(q, o)) return; // a howitzer tank: G puts its shells on a spot (BattleSim.War.GunTank.cs)
+        if (q.Trade == Trade.Tank && OxOrder(q, o)) return; // v0.1.2 (armour W4): the Ox: an attack on a bug, fire at a spot (BattleSim.War.Tank.cs)
         if (GiveHands(q, o, x, z)) return; // Move, Attack, Hold, Back, Stop, Face, Post, Patrol, Follow, the queue: BattleSim.Hands.cs
         switch (o.Kind)
         {
-            case OrderKind.HoldFire: q.HoldFire = o.What != 0; if (!q.HoldFire) q.Suspended = false; break;
+            case OrderKind.HoldFire: q.HoldFire = o.What != 0; if (!q.HoldFire) q.Suspended = false; break; // v0.1.2 (the owner): it lasts through every move until switched off
+            case OrderKind.Stance: SetStance(q, o.What); break; // v0.1.2 (entrench W2): stand, crouch, lie down (BattleSim.Hooks.Entrench.cs)
             case OrderKind.Auto: if (_w is not null) { HandOver(q, o); break; } /* in a war: handed to the AI commander */ if (!q.Player) return; q.Player = q.Away = q.Quick = false; var node = _g.NodeOn(q.X, q.Z); if (node != Footing.Nowhere && _g.Line[node] < 2) Give(q, Order.Hold, node); else Give(q, Order.Reinforce, NodeNear(0, 0, Math.Clamp(q.Z, -_field.SectorHalf, _field.SectorHalf))); break;
         }
     }
@@ -73,6 +88,7 @@ public sealed partial class BattleSim
             }
             var node = _g.NodeOn(best.X, best.Y); q.PostNode[i] = node == Footing.Nowhere ? -1 : node; if (node != Footing.Nowhere) best = _g.Node[node]; q.PostX[i] = best.X; q.PostZ[i] = best.Y;
         }
+        var men = Standing(q); SetFrame(q, Formation.Line, new Vector2(x, z), -side, face, Math.Max(0, men - 1) * c.Space, men, 0); // v0.1.2 (B6b critic): a clicked Line or Auto, Hold and Fall back: Entrench digs this row
         return face;
     }
 
@@ -89,12 +105,13 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>Whether any squad sees a place now.</summary>
+    /// <summary>Whether any squad sees a place now. v0.1.2 (defences W3, B10 2): at night only within the night's reach of the squad, or where light falls; a shining spotlight's pool is an
+    /// eye of its own (its crew sees what it lights), so it is watched with nobody near: spotlights spot for the guns.</summary>
     private bool Watched(float x, float z)
     {
-        var mask = _g.Seen(x, z); for (var k = 0; k < Infantry; k++)
+        if (_w is not null && _poolN > 0 && InPool(x, z)) return true; var mask = _g.Seen(x, z); var sight = _d.Kinds[Rifleman].Sight; for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z; if (dx * dx + dz * dz > 14 * 14 && !(OwnEyes(q) is { } own ? own[_g.CellAt(x, z)] : (mask & EyeBit(q)) != 0)) continue; if (_cloudN == 0 || !Smoked(q.X, q.Z, x, z)) return true;
+            var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z, d2 = dx * dx + dz * dz; if (d2 > 14 * 14 && (!(OwnEyes(q) is { } own ? own[_g.CellAt(x, z)] : (mask & EyeBit(q)) != 0) || !NightSees(MathF.Sqrt(d2), sight, x, z))) continue; if (_cloudN == 0 || !Smoked(q.X, q.Z, x, z)) return true;
         }
         return false;
     }
@@ -111,13 +128,13 @@ public sealed partial class BattleSim
             var q = _squads[k]; if (q.Spare && q.Used == 0 || q.Band >= 0 && q.Band != k) continue; if (q.Band == k) { into[n++] = BandInfo(q); continue; } var men = Standing(q); var going = men > 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = q.X, tz = q.Z; if (going) { tx = q.PostX[0]; tz = q.PostZ[0]; if (q.Player && q.Anchor < 0) { tx = q.GoX; tz = q.GoZ; } }
             var (level, toNext, kits, asleep) = MenOf(q);
             into[n++] = new GroupInfo(k, Side.Humans, GroupKind.Squad, q.X, q.Z, tx, tz, men, q.Spare ? q.Used : q.Count, men == 0 ? 0 : Math.Clamp(q.Ammo, 0, 1), men == 0 ? 0 : Math.Clamp(q.Nerve / _d.People.Nerve, 0, 1), q.Player && q.Aide == 0, Doing(q, men), _w is null ? 0 : Seasoned(q), _w is not null && Officered(q), q.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(q)); if (q.Trade == Trade.Engineers) into[n - 1] = into[n - 1] with { Kind = GroupKind.Engineers }; else if (q.Trade == Trade.Armed) into[n - 1] = into[n - 1] with { Kind = GroupKind.Vehicle, Ammo = q.Truck >= 0 && _w is not null ? Math.Clamp(_w.Rides[q.Truck - FirstTruck].RocketsLeft / (float)Math.Max(1, _d.RocketTruck.Rockets), 0, 1) : 0 }; /* the Sower: its rockets */ else if (q.Trade == Trade.Plough) into[n - 1] = into[n - 1] with { Kind = GroupKind.Plough }; else if (q.Trade == Trade.GunTank) into[n - 1] = into[n - 1] with { Kind = GroupKind.Vehicle, Ammo = q.Truck >= 0 && _w is not null ? Math.Clamp(_w.Rides[q.Truck - FirstTruck].Shells / (float)Math.Max(1, _d.GunTank.Shells), 0, 1) : 0 }; /* the howitzer tank: a vehicle; its truck body's kind is howitzer_tank */ else if (q.Trade == Trade.Tank) into[n - 1] = into[n - 1] with { Kind = GroupKind.Vehicle, Ammo = OxShells(q) }; /* the Ox (BattleSim.War.Tank.cs): its truck body's kind is battle_tank */ if (q.QueueN > 0 || q.Suspended) into[n - 1] = into[n - 1] with { Queued = q.QueueN, Suspended = q.Suspended && q.HoldFire };
-            into[n - 1] = into[n - 1] with { Squads = 1, Level = level, ToNext = toNext, Kits = kits, Aide = q.Aide, Asleep = asleep, Team = q.Trade == Trade.Engineers ? q.Team : 0 };
+            into[n - 1] = into[n - 1] with { Squads = 1, Level = level, ToNext = toNext, Kits = kits, Aide = q.Aide, Asleep = asleep, Team = q.Trade == Trade.Engineers ? q.Team : 0, Stance = q.Stance, HoldFire = q.HoldFire, Carrying = CarriesCrate(k) }; // v0.1.2 (crates W2): Unload is lit
         }
         for (var k = 0; k < _batteries.Length && n < into.Length; k++)
         {
             var y = _batteries[k]; float x = 0, z = 0, nerve = 0; int men = 0, full = 0, rounds = 0; var guns = 0; for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; if (t.Missing) continue; guns++; x += t.X; z += t.Z; rounds += t.Rounds; full += t.Count; for (var m = t.First; m < t.First + t.Count; m++) if (_b[m].Able) { men++; nerve += _b[m].Nerve; } }
             if (guns == 0 && _w is not null) continue; x /= guns; z /= guns; var most = guns * (y.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds);
-            into[n++] = new GroupInfo(Infantry + k, Side.Humans, y.Mortar ? GroupKind.Mortars : GroupKind.Howitzers, x, z, y.Firing ? y.Plan.Mid.X : x, y.Firing ? y.Plan.Mid.Y : z, men, full, Math.Clamp(rounds / (float)Math.Max(1, most), 0, 1), men == 0 ? 0 : Math.Clamp(nerve / men / _d.People.Nerve, 0, 1), y.Player, Doing(y, men, rounds));
+            into[n++] = new GroupInfo(Infantry + k, Side.Humans, y.Mortar ? GroupKind.Mortars : GroupKind.Howitzers, x, z, y.Firing ? y.Plan.Mid.X : x, y.Firing ? y.Plan.Mid.Y : z, men, full, Math.Clamp(rounds / (float)Math.Max(1, most), 0, 1), men == 0 ? 0 : Math.Clamp(nerve / men / _d.People.Nerve, 0, 1), y.Player, Doing(y, men, rounds)) { Packed = _w is null ? 0 : PackedOf(y) }; // v0.1.2 (artillery W2)
         }
         var told = On(CheatKind.CommandBugs); foreach (var h in _houses) { if (n == into.Length) break; if (h.Spare && h.Used == 0) continue; into[n++] = new GroupInfo(Infantry + _batteries.Length + h.I, Side.Bugs, GroupKind.Household, h.X, h.Z, told ? h.GoX : h.X, told ? h.GoZ : h.Z, h.Able, h.Spare ? h.Used : h.Count, 1, 1, h.Player, told ? Doing(h) : "?"); }
         return n;
@@ -144,15 +161,16 @@ public sealed partial class BattleSim
 
     private string Doing(Squad q, int men)
     {
-        if (men == 0) return "Lost"; if (q.Able == 0) return "Running"; if (q.Fit * 2 < q.Able) return "Pinned down"; if (q.Trade == Trade.Armed && q.Truck >= 0 && _w is not null) return Driving(q); if (q.Trade == Trade.Plough && q.Truck >= 0 && _w is not null) return Ploughing(q); if (q.Trade == Trade.GunTank && _w is not null) return GunTankDoing(q); if (q.Trade == Trade.Tank && _w is not null) return OxDoing(q); if (q.Enter >= 0 && _w is not null) return "In the bunker"; if (q.Truck >= 0) return LiftOf(q) switch { Lift.Driving => "Riding", Lift.Boarding => "Getting in", _ => "Waiting for a truck" }; var shooting = _tick - q.Opened < 60;
+        if (men == 0) return "Lost"; if (_w is not null && q.Truck >= 0 && ArmourSays(q.Truck) is { } broke) return broke; /* v0.1.2 (armour W4): On fire, Tracks broken, No driver... */ if (_w is not null && q.Truck >= 0 && DriveSays(q.Truck) is { } driving) return driving; /* v0.1.2 (drive W3): Reversing, Waiting, Can't get there... */ if (q.Able == 0) return "Running"; if (q.Fit * 2 < q.Able) return "Pinned down"; if (q.Trade == Trade.Armed && q.Truck >= 0 && _w is not null) return Driving(q); if (q.Trade == Trade.Plough && q.Truck >= 0 && _w is not null) return Ploughing(q); if (q.Trade == Trade.GunTank && _w is not null) return GunTankDoing(q); if (q.Trade == Trade.Tank && _w is not null) return OxDoing(q); if (q.Enter >= 0 && _w is not null) return RoomsDoing(q) ?? "In the bunker"; /* v0.1.2 (rooms W4): Clearing 3 of 12, Holding the windows */ if (q.Truck >= 0) return LiftOf(q) switch { Lift.Driving => "Riding", Lift.Boarding => "Getting in", _ => "Waiting for a transport" }; var shooting = _tick - q.Opened < 60;
         if (q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack) return "Running (forced)"; // Build 5 (men): a double right-click
+        if (_w is not null && q.Order == Order.Hold && HasFox(q.I)) return shooting ? "Firing" : "Digging in"; // v0.1.2 (entrench W2)
         return q.Order switch { Order.Reinforce => "Moving", Order.Counter => shooting ? "Attacking, firing" : "Attacking", Order.FallBack => "Falling back", Order.Outpost => shooting ? "On watch, firing" : "On watch", Order.Reserve => "In reserve", _ => shooting ? "Firing" : "Holding" };
     }
 
     private string Doing(Battery y, int men, int rounds)
     {
-        if (men < 2) return "Lost"; if (!y.Firing) { if (y.Player) return rounds == 0 ? _w is null ? "No shells" : NoShells(_tubes[y.First].X, _tubes[y.First].Z) : "Ready"; for (var i = y.First; i < y.First + y.Count; i++) if (_tubes[i].Busy) return "Firing"; return rounds == 0 ? "No shells" : "Looking for a target"; }
-        return y.Salvo == 0 && !y.Shot ? "Laying" : y.Smoke ? "Firing smoke" : y.Salvo <= 1 && y.Land - _tick * Dt > 0 && (y.Salvo == 0 || y.Down > _tick * Dt) ? "First salvo in the air" : "Firing";
+        if (men < 2) return "Lost"; if (_w is not null && GunMoveDoing(y, rounds) is { } moving) return moving; /* v0.1.2 (artillery W2): packing up, dragged, towed, setting up, short of crew (War/BattleSim.War.Tow.cs) */ if (!y.Firing) { if (y.Player) return rounds == 0 ? _w is null ? "No shells" : NoShells(_tubes[y.First].X, _tubes[y.First].Z) : "Ready"; for (var i = y.First; i < y.First + y.Count; i++) if (_tubes[i].Busy) return "Firing"; return rounds == 0 ? "No shells" : "Looking for a target"; }
+        return y.Salvo == 0 && !y.Shot ? "Laying" : y.Smoke ? "Firing smoke" : y.Salvo <= 1 && y.Land - _tick * Dt > 0 && (y.Salvo == 0 || y.Down > _tick * Dt) ? "Salvo in the air" : "Firing";
     }
 
     // ---- v0.1.1 (A3.1, the owner): one man told alone. A click on one man selects him alone, and an order then goes to him alone: he is not split off, he stays a member of his
@@ -161,7 +179,7 @@ public sealed partial class BattleSim
     /// <summary>One man's own order. Go: 0 none (he follows his squad), 1 runs there, 2 goes there fighting, 3 holds there. Quiet: 0 as his squad, 1 holds fire, 2 fires at will.
     /// Yaw: the way he looks there (NaN: as his squad). Id: whose it is (a slot raised anew for another man is nobody's). Patrol: he walks between From and X, Z, fighting, until told
     /// otherwise. Follow: 1 + the squad he keeps up with (0: none).</summary>
-    private struct Alone { public int Id, Node, Follow; public byte Go, Quiet; public bool Patrol; public float X, Z, Yaw, FromX, FromZ; }
+    private struct Alone { public int Id, Node, Follow; public byte Go, Quiet; public bool Patrol; public float X, Z, Yaw, FromX, FromZ; /* v0.1.2 (entrench W2): told to dig a foxhole; its Number + 1 (0: not laid yet) and place */ public bool Dig; public int Fox, FoxSlot; }
     /// <summary>Each man's own order, by body slot; grown to the bodies at the first one-man order (between steps).</summary>
     private Alone[] _alone = [];
 
@@ -182,15 +200,17 @@ public sealed partial class BattleSim
     {
         var i = SlotOf(o.Man); if (i < 0) return true; ref var b = ref _b[i]; if (b.Side != Side.Humans || b.Group >= Infantry) return true; var q = _squads[b.Group];
         if (q.I != o.Group && !(q.Band >= 0 && q.Band == o.Group)) return true; // not a man of that group: nothing
-        if (q.Trade is not (Trade.Soldiers or Trade.Engineers) || o.Kind is not (OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire)) return false;
+        if (q.Trade is not (Trade.Soldiers or Trade.Engineers) || o.Kind is not (OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire or OrderKind.Entrench)) return false; // v0.1.2: Entrench too (his foxhole)
         if (!b.Able || b.Broken || b.Within >= 0 || b.Riding) return true; // the fallen and the running take no order; in a bunker or on a truck he stays with his squad
+        KitStop(i); // v0.1.2 (sergeant W5): what he was handing over is over
         if (_alone.Length < _b.Length) Array.Resize(ref _alone, _b.Length); ref var a = ref _alone[i]; if (a.Id != b.Id) a = new Alone { Id = b.Id, Node = -1, Yaw = float.NaN };
-        var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (o.Kind is not (OrderKind.HoldFire or OrderKind.Face)) { a.Patrol = false; a.Follow = 0; }
+        var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (o.Kind is not (OrderKind.HoldFire or OrderKind.Face)) { a.Patrol = false; a.Follow = 0; a.Dig = false; }
         switch (o.Kind)
         {
             case OrderKind.HoldFire: a.Quiet = (byte)(o.What != 0 ? 1 : 2); return true;
             case OrderKind.Face: { float dx = o.X - b.X, dz = o.Z - b.Z; if (dx * dx + dz * dz < 0.25f) return true; a.Yaw = MathF.Atan2(dx, dz); if (a.Go == 0) Here(ref a, b); return true; }
             case OrderKind.Hold or OrderKind.Stop: Here(ref a, b); x = b.X; z = b.Z; break;
+            case OrderKind.Entrench: Here(ref a, b); a.Dig = true; a.Fox = 0; x = b.X; z = b.Z; break; // v0.1.2 (board q23): a lone man digs a foxhole where he stands (BattleSim.War.DigInLone.cs)
             case OrderKind.Back: { var to = Behind(q); x = to.X; z = to.Y; Toward(ref a, x, z, 1); break; }
             case OrderKind.Follow: { if ((uint)o.What >= (uint)Infantry || Standing(_squads[o.What]) == 0) return true; var f = _squads[o.What]; x = f.X; z = f.Z; Toward(ref a, x, z, 1); a.Follow = o.What + 1; break; } // he keeps up with them (AloneTask)
             default:
@@ -198,7 +218,7 @@ public sealed partial class BattleSim
                 Toward(ref a, x, z, (byte)(o.Kind == OrderKind.Move ? 1 : 2)); a.Yaw = float.NaN; if (o.Kind == OrderKind.Patrol) { a.Patrol = true; a.FromX = b.X; a.FromZ = b.Z; } break; // patrol: back and forth (AloneTask)
         }
         if (q.Fetcher == i) q.Fetcher = -1; // a runner told elsewhere is no longer the runner (his run is given up: BattleSim.War.Haul.cs)
-        Log(b.Id, false, Side.Humans, o.Kind is OrderKind.Hold or OrderKind.Stop ? Choice.Hold : o.Kind == OrderKind.Back ? Choice.FallBack : Choice.Reinforce, Why.Ordered, x, z, -1); return true;
+        Log(b.Id, false, Side.Humans, o.Kind is OrderKind.Hold or OrderKind.Stop or OrderKind.Entrench ? Choice.Hold : o.Kind == OrderKind.Back ? Choice.FallBack : Choice.Reinforce, Why.Ordered, x, z, -1); return true;
     }
 
     private static void Here(ref Alone a, in Body b) { a.Go = 3; a.X = b.X; a.Z = b.Z; a.Node = b.InTrench ? b.Node : -1; }
@@ -216,6 +236,6 @@ public sealed partial class BattleSim
         if (!IsAlone(i) || b.Carries >= 0 && t.Duty == Duty.Help) return false; ref var a = ref _alone[i];
         if (a.Follow > 0) { var f = _squads[a.Follow - 1]; if (Standing(f) == 0) { a.Follow = 0; Here(ref a, b); } else { float fx = f.X - b.X, fz = f.Z - b.Z; if (fx * fx + fz * fz > 36) { a.X = f.X; a.Z = f.Z; a.Node = -1; a.Go = 1; } else if (a.Go != 3) Here(ref a, b); } } // following: he keeps within 6 m of them
         else if (a.Go is 1 or 2) { float dx = a.X - b.X, dz = a.Z - b.Z; if (a.Node >= 0 ? b.InTrench && b.Node == a.Node : dx * dx + dz * dz < 2.25f) { if (a.Patrol) { float bx = a.FromX, bz = a.FromZ; a.FromX = a.X; a.FromZ = a.Z; Toward(ref a, bx, bz, 2); } else a.Go = 3; } } // a patrol turns at each end
-        t.X = a.X; t.Z = a.Z; t.Node = a.Node; t.Other = -1; t.Why = Why.Ordered; t.Way = 0; t.Duty = a.Go switch { 1 => Duty.Fast, 2 => Duty.Go, _ => Duty.Hold }; if (i == q.Fetcher) q.Fetcher = -1; return true;
+        if (LoneDig(i, ref t)) { if (i == q.Fetcher) q.Fetcher = -1; return true; } /* v0.1.2: digging his foxhole */ t.X = a.X; t.Z = a.Z; t.Node = a.Node; t.Other = -1; t.Why = Why.Ordered; t.Way = 0; t.Duty = a.Go switch { 1 => Duty.Fast, 2 => Duty.Go, _ => Duty.Hold }; if (i == q.Fetcher) q.Fetcher = -1; return true;
     }
 }

@@ -23,7 +23,7 @@ public class B3HudTests
         using var s = BattleSim.NewWar(5, Small); var d = Depot(s); var depot = Structure(s, d); Set(depot, "Built", 1f); var ship = Structure(s, s.War.Ours);
         Array.Clear(Ints(depot, "Has")); Array.Clear(Ints(depot, "Going")); var has = Ints(ship, "Has"); var going = Ints(ship, "Going"); has[(int)Good.Iron] = 900; going[(int)Good.Iron] = 30;
         var iron = Stock(s, Good.Iron); Assert.Equal(870, iron.Ready); Assert.True(iron.Has >= 900, $"Has {iron.Has}");
-        Set(depot, "Ruin", true); var without = Stock(s, Good.Rounds).Most; Set(depot, "Ruin", false); var with = Stock(s, Good.Rounds).Most;
+        Set(depot, "Ruin", true); var without = Stock(s, Good.Cartridges).Most; Set(depot, "Ruin", false); var with = Stock(s, Good.Cartridges).Most;
         Assert.Equal(20000, without); Assert.Equal(without + 200, with);
     }
 }

@@ -40,9 +40,9 @@ public sealed partial class Commands
     private void Give(PlayContext c, in Order o)
     {
         if (o.Man < 0 && Partial(o.Group)) { if (o.Kind == OrderKind.Post) return; if (ManOrder(o.Kind)) { GiveMen(c, o); return; } }
-        c.Battle.Give(o); if (o.Kind != OrderKind.Post) LastOrder = o; if (o.Man < 0 && o.Kind is not (OrderKind.Post or OrderKind.HoldFire)) DropQueuesOf(o.Group); // v0.1.1 (owed-window): the whole squad's order takes its men told alone back (CommandsQueue.cs)
+        EndRoute(o); /* v0.1.2 (rtsui, gap 18): a player's order ends a patrol loop */ c.Battle.Give(o); if (o.Kind != OrderKind.Post) LastOrder = o; if (o.Man < 0 && o.Kind is not (OrderKind.Post or OrderKind.HoldFire)) DropQueuesOf(o.Group); // v0.1.1 (owed-window): the whole squad's order takes its men told alone back (CommandsQueue.cs)
     }
-    private static bool ManOrder(OrderKind k) => k is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire;
+    private static bool ManOrder(OrderKind k) => k is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire or OrderKind.Entrench; // v0.1.2: a man picked alone digs a foxhole
 
     /// <summary>One order a man in hand of that group, each to his own spot (<see cref="ManSpot"/>).</summary>
     private void GiveMen(PlayContext c, in Order o)
@@ -96,7 +96,6 @@ public sealed partial class Commands
             if (b.Built < 1) { _want = Want.Mend; _wantHouse = b.Number; _wantAt = q; _wantWords = "Build this"; return true; }
             if (b.HealthFull > 0 && b.Health < b.HealthFull * 0.98f) { _want = Want.Mend; _wantHouse = b.Number; _wantAt = q; _wantWords = "Mend this"; return true; }
         }
-        if (InHand(GroupKind.Engineers) && c.War is { } w && w.GhostHere(q.X, q.Y)) { _want = Want.Mend; _wantHouse = -1; _wantAt = q; _wantWords = "Build this"; return true; }
         return false;
     }
 
@@ -168,7 +167,7 @@ public sealed partial class Commands
     private void GoIn(PlayContext c)
     {
         if (_rAt is not { } p) return; Walkers(int.MaxValue); foreach (var i in _walkers) { var k = _g[i].Number; _chase.Remove(k); Give(c, new Order(OrderKind.Move, k, p.X, p.Y, What: 2, Then: _then)); }
-        c.Deeds.Did("order enter"); _sent = p; _sentAt = _now; _sentWar = false; Say(_door.Truck ? "They get on the truck" : _door.Fit < _able ? "Not all fit" : "They go in");
+        c.Deeds.Did("order enter"); _sent = p; _sentAt = _now; _sentWar = false; Say(_door.Truck ? "They get on the transport" : _door.Fit < _able ? "Not all fit" : "They go in");
     }
 
     /// <summary>The intent decided when the right button went down (Hover may change while it is held) is carried out when it is let go: the hammer (Mend: build, mend, dig; Repair:
@@ -179,7 +178,7 @@ public sealed partial class Commands
         switch (_rWant)
         {
             case Want.Mend when _workers: if (c.War is { WorkersGroup: >= 0 and var hands }) { Give(c, new Order(OrderKind.Mend, hands, p.X, p.Y, What: _rMend, Force: _force)); n++; } break;
-            case Want.Mend: for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Engineers or GroupKind.Plough && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Mend, _g[i].Number, p.X, p.Y, What: _rMend, Force: _force)); n++; } break;
+            case Want.Mend: for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Engineers or GroupKind.Plough && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Mend, _g[i].Number, p.X, p.Y, What: _rMend, Force: _force, Then: _then)); n++; } break; // v0.1.2 (the Engineers bug): Shift: after what they do, in order
             case Want.Repair: for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Engineers && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Repair, _g[i].Number, p.X, p.Y, What: _rBody, Force: _force)); n++; } break;
             case Want.Wrench:
                 if (c.War is not { } w || !w.Building(_rMend, out var dep)) break; var k = 0;
@@ -187,7 +186,7 @@ public sealed partial class Commands
             case Want.Clear: Give(c, new Order(OrderKind.Deconstruct, -1, p.X, p.Y, p.X, p.Y)); n++; break;
         }
         if (n == 0) return; c.Deeds.Did(_rWant switch { Want.Repair => "order repair", Want.Wrench => "order repair depot", Want.Clear => "order clear", _ => "order mend" }); _sent = p; _sentAt = _now; _sentWar = false;
-        Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "Off to the repair depot", Want.Clear => "Workers clear the wreck", _ when _workers => "Workers dig it", _ => "They build it" });
+        Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "Off to the repair depot", Want.Clear => "Labourers clear the wreck", _ when _workers => "Labourers dig it", _ => "They build it" });
     }
 
     // ---- J and K: bands (item 6). Any number of squads of one kind; the rules keep the band (BattleSim.Bands.cs).
@@ -200,7 +199,8 @@ public sealed partial class Commands
             if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind; if (k is not (GroupKind.Squad or GroupKind.Engineers) || _g[i].Side != Side.Humans) return "Only rifle squads and Engineers join";
             if (n++ == 0) kind = k; else if (k != kind) mixed = true;
         }
-        return n < 2 ? "Select two or more squads of one kind" : mixed ? "Only squads of one kind join" : null;
+        if (n < 2) return "Select two or more squads of one kind"; if (mixed) return "Only squads of one kind join";
+        Span<int> asked = stackalloc int[Math.Min(n, 64)]; var m = 0; for (var i = 0; i < _n && m < asked.Length; i++) if (_chosen.Contains(_g[i].Number)) asked[m++] = _g[i].Number; return _fc?.Battle.JoinRefused(asked[..m]); // v0.1.2 (squads W4): squads.most men at most
     }
 
     private void JoinChosen(PlayContext c)

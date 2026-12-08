@@ -9,7 +9,7 @@ namespace Dirtside.Sim.Tests;
 
 /// <summary>v0.1.1, final pass: one crash check (the owner: only test for things that crash or break the program). A small war with v0.1.1's new rules in it, each once:
 /// the starter kit standing and smelting; minor colonies standing and a Listening Post hearing one; Builder bugs in the nests; a runner filling an ammo crate; a gun crew
-/// stacking shells by its gun; steel made at an advanced furnace on power; a Construction Vehicle paid in steel and building a hospital; one man ordered alone; a Sower
+/// stacking shells by its gun; steel made at a coal-fired advanced furnace; a Construction Vehicle paid in steel and building a hospital; one man ordered alone; a Sower
 /// whose crew all die becoming a wreck; the 2-hour attack timer, forced early, turning the Hive. Then the war saved, loaded and stepped. Nothing here is about balance.
 /// The window side (selection clicks, Home, T, no rows of copies) is Dirtside.Tests.V011CrashTests.</summary>
 public class V011CrashTests(ITestOutputHelper log)
@@ -34,7 +34,7 @@ public class V011CrashTests(ITestOutputHelper log)
         {
             ["hive.hive.opening.patience"] = 1.5f, // the 2-hour attack timer, forced to a minute and a half
             ["war.start.howitzers"] = 1, ["war.start.mortars"] = 0, ["war.start.engineers"] = 0, ["war.start.workers"] = 12, ["war.makes.plough.seconds"] = 1, ["war.steady.landed"] = 0,
-            ["war.start.iron"] = 4000, ["war.start.copper"] = 400, ["war.start.food"] = 400, ["war.start.coal"] = 400, ["works.power.smallPole.supply"] = 400,
+            ["war.start.iron"] = 4000, ["works.works.enough.iron"] = 100000, ["works.works.enough.steel"] = 100000, ["war.start.copper"] = 400, ["war.start.food"] = 400, ["war.start.coal"] = 400, ["works.power.smallPole.supply"] = 400,
             ["hive.hive.listen.hear"] = 700, ["hive.hive.listen.every"] = 1,
         }));
         for (var t = 0; t < 40; t++) s.Step();
@@ -51,15 +51,14 @@ public class V011CrashTests(ITestOutputHelper log)
 
         // Supply (A2): an empty ammo crate beside a rifle squad, a supply depot full of ammunition a little way off; a howitzer pit with a supply depot beside it.
         var q = squads.First(x => x is not null && x.Trade == Trade.Soldiers && x.Able > 2); var crate = Place(s, "crate", q.X + 8, q.Z + 6); var depot = Place(s, "depot", q.X + 70, q.Z - 50);
-        depot.Has[(int)Good.Rounds] = 200; depot.Has[(int)Good.Shells] = 60;
+        depot.Has[(int)Good.Cartridges] = 200; depot.Has[(int)Good.Shells] = 60;
         var pit = Place(s, "howitzer_pit", ship.X + 120, ship.Z - 120); var shells = Place(s, "depot", pit.X + 30, pit.Z + 10); shells.Has[(int)Good.Shells] = 60;
 
-        // Steel (A5.1): power beside the ship and an advanced furnace with iron and coal.
-        float px = ship.X - 150, pz = ship.Z + 200; Place(s, "offshore_pump", px, pz); var boiler = Place(s, "boiler", px + 3, pz); boiler.Has[(int)Good.Coal] = 200; Place(s, "steam_engine", px + 7.25f, pz);
-        Call(s, "AddPole", Kind(s, "small_pole"), px + 7.25f, pz + 5, 1f); var furnace = Place(s, "advanced_furnace", ship.X - 170, ship.Z + 170); furnace.Has[(int)Good.Iron] = 60; furnace.Has[(int)Good.Coal] = 12;
+        // Steel (A5.1; v0.1.2 coal-fired, crewed by labourers): an advanced furnace with iron and coal.
+        var furnace = Place(s, "advanced_furnace", ship.X - 170, ship.Z + 170); furnace.Has[(int)Good.Iron] = 60; furnace.Has[(int)Good.Coal] = 12;
 
         // The Construction Vehicle (A5.2, A5.3): researched, paid in steel, made at the ship.
-        foreach (var r in (string[])["electric_smelting", "steelmaking", "ploughs"]) w.Known.Add(r); ship.Has[(int)Good.Steel] = 30;
+        foreach (var r in (string[])["steelmaking", "ploughs"]) w.Known.Add(r); ship.Has[(int)Good.Steel] = 30;
         s.Give(new Order(OrderKind.Make, ship.Number, What: s.Makes.First(x => x.Name == "plough").Number));
 
         // A Sower raised at a gun works (item 3 needs one to lose its crew).
@@ -80,13 +79,13 @@ public class V011CrashTests(ITestOutputHelper log)
             if (!cvMade) { var n = s.CopyGroups(groups); for (var k = 0; k < n; k++) cvMade |= groups[k].Kind == GroupKind.Plough && groups[k].Side == Side.Humans && groups[k].Able > 0; if (cvMade) site = Place(s, "hospital", ship.X - 60, ship.Z + 60, 0); }
             if (!heard && t % 20 == 0) { var n = s.CopyHeard(dots); for (var k = 0; k < n; k++) heard |= dots[k].Kind == 1; }
             steel |= w.In[(int)Side.Humans, (int)Good.Steel] > 0;
-            if (heard && steel && site is { Built: > 0 } && crate.Has[(int)Good.Rounds] > 0 && pit.Has[(int)Good.Shells] > 0 && w.WokenAt >= 0 && w.In[(int)Side.Humans, (int)Good.Iron] > ironAtStart) break;
+            if (heard && steel && site is { Built: > 0 } && crate.Has[(int)Good.Cartridges] > 0 && pit.Has[(int)Good.Shells] > 0 && w.WokenAt >= 0 && w.In[(int)Side.Humans, (int)Good.Iron] > ironAtStart) break;
         }
         log.WriteLine($"stepped to tick {s.Tick} in {watch.Elapsed.TotalSeconds:F1} s");
-        Assert.True(w.In[(int)Side.Humans, (int)Good.Iron] > ironAtStart, "the starter kit's furnace made no iron");
+        var hand = w.Buildings.First(x => s.BuildingKinds[x.Kind].Name == "hand_furnace"); Assert.True(w.In[(int)Side.Humans, (int)Good.Iron] > ironAtStart, $"the starter kit's furnace made no iron (\"{hand.Why}\", crew {hand.Crew}, ore {hand.Has[(int)Good.IronOre]}, coal {hand.Has[(int)Good.Coal]}, iron {hand.Has[(int)Good.Iron]}; {w.In[(int)Side.Humans, (int)Good.Iron]} in, {ironAtStart} at the start; tick {s.Tick})");
         Assert.True(heard, "the Listening Post heard no colony"); Assert.True(steel, $"no steel was made: \"{furnace.Why}\"");
         Assert.True(cvMade, "no Construction Vehicle was made"); Assert.True(site is { Built: > 0 }, $"the Construction Vehicle built nothing: \"{site?.Why}\"");
-        Assert.True(crate.Has[(int)Good.Rounds] > 0, "no runner filled the ammo crate"); Assert.True(pit.Tube >= 0 && pit.Has[(int)Good.Shells] > 0, "no shells were stacked by the gun");
+        Assert.True(crate.Has[(int)Good.Cartridges] > 0, "no runner filled the ammo crate"); Assert.True(pit.Tube >= 0 && pit.Has[(int)Good.Shells] > 0, "no shells were stacked by the gun");
         Assert.True(pit.Has[(int)Good.Shells] <= s.Data.Supply.GunStack, $"{pit.Has[(int)Good.Shells]} shells by one gun");
         Assert.True(w.WokenAt >= 0 && m.Why == 3, $"the timer didn't turn the Hive (woken at {w.WokenAt}, why {m.Why})");
         Assert.False(b[sowerBody].Id == sowerId && b[sowerBody].Alive, "the Sower outlived its crew"); Assert.False(w.Rides[sower].Armed && w.Rides[sower].Lift != BattleSim.Lift.None, "the Sower still rides as one");

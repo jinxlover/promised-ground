@@ -109,7 +109,6 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | Split | `order.part` | `part` |
 | Commander | `order.commander` | none (Ctrl+U) |
 | Deconstruct | `order.deconstruct` | `deconstruct` |
-| Back to work (cargo trucks) | `order.work` (new) | `work` (End) |
 | Unload | none (the rules have no Unload order) | none |
 | Fire (the Sower) | `order.firemission` | `artillery` |
 | Fire (howitzer tank, guns) | `order.fire` (new) | `artillery` |
@@ -138,3 +137,27 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 **Names for the tutorial added in v0.1.1:** `build.crate`, `make.worker`, `squads.strip` (held up by `HoldStrip`), `formation.auto`, `map.hive`. Every name the tutorial points at is checked by `B5TutorialTests` and `V011CardTests`.
 
 **The icon rule:** everything the player can make, build, fit or hold, every good and every command panel button has an icon or picture on the sheet (`assets/ui/icons/atlas.png` + `.json`, made by `tools/icons/make_icons.py`, which stops and lists anything missing; `--check` checks only).
+
+**v0.1.2 entrench (W2).** `war.json` `digIn`: `foxhole` 2, `most`, `joinNear`, `step`, `manMetre` 38, `ringSide` 5, `joinTurn` 30; `perFoxhole`, `deepen`, `joinAfter`, `after` removed. `tactics.json` `poses.pace` (stand 1, crouch 0.45, prone 0.18: a share of a run). `IWar.CanEntrench` filled by `BattleSim`. `OrderKind.Entrench` and `Stance` are squad orders (not war orders); a Build or Mend for a team with `Then` waits in its order queue (`Order.What` there is the outline's Number).
+
+## v0.1.2 (C0 then six waves, 6-7 December 2026): what the parts meet on
+Plan: `E:/Dirtside-data/v012-prep/EXEC012.md`. Every member, hook and data block by owning track: `docs/reports/v012-contracts.md`; what each track filled: its `docs/reports/v012-<track>.md`. The game shows **v0.1.2**.
+
+**Gone (with their members, data and research rows):** belts, inserters, yards, poles, steam, the electric mine and furnace, the sonic fence, power; news (`Tell`, `NewsKind`, `CopyNews`; the Hive's thoughts are `Thought`, for the developer panel only); alarms; the tutorial; `OrderKind.First`; truck hauling (`Haul`, `Trucks[]`, the automatic squad fetch). The menu has New Game only.
+
+**Names the player reads:** Labourers, Laser cartridges (the good), Ammo (every kind together), CX-12 Troop Transport ("Troop Transport" on its panel), Unload, Ore Mine, Warren, Tunnel bug, New Game, Stop production, Field book. Never "Rounds" and never another game's name: `V012TextTests` checks every player word (the screens' code, the rules' words, `war.json`, `settings.json`, `interface.json` jobs and field book, `items.json`, HOW TO PLAY, the download's read-me) and that labels stay short.
+
+**The joints.**
+| File | v0.1.2 adds |
+|---|---|
+| `View.cs` | `Act` appended (SetDown, CrateLift, CrateCarry, CrateLower, TeamCarry, Board, Stack, EnterRoom, WindowAim, Ramp, Hand, Drag, Climb, Burrow, Charge); `BodyJob`; `BodyView` Job, JobOf, Move, Killer, Steer, Slip, Officer, Charge; `HappeningKind` Bolt and Breach (Alarm and Thump gone) |
+| `WarView.cs` | `Purpose` Pile, Home, Light, Wire, Traps, Warren (the powered kinds gone); `Made` Labourers, Transport, ClearingSquad; `WarNow` Labourers, LabourersIdle, Population, PopulationCap, Carrying; `BuildingNow` Takes, Pair, Beds, Enough, Flag, EggsGone; `IWar` Night, DayAt, PostHears, InspectBug, CanEntrench, CopyVehicles, CopyLights, CopyKit |
+| `Orders.cs` | `OrderKind` Entrench, Stance, Fetch, Unload, Takes, Turn, Unmark, Reverse, PackUp, SetUp, Tow, Point, Sweep, Give, Share; `GroupInfo` Carrying, Stance, HoldFire; `EnterGuess` Rooms, Windows; `ICommanded.LineUp` |
+| `KeyMap.cs` | entrench E, stances [ ] \, getcrate, unload, reverse, pipette, floorup/floordown, packup, tow, inventory, idle.labourers, idle.building, waypoint.drop; the camera deeds in their own list; `SharedByDesign` (entrench, camera.right) |
+| `CommandPanel.cs` | every kind's row (CONTROLS.md 1f); `PanelKind.Spotlight` |
+
+**New data files:** `kills.json`, `drive.json`, `stacks.json`, `items.json`, `armour.json`. Every number in data has its `settings.json` line.
+
+**Files the game opens:** one list again, `tools/release_needs.txt` (the tracks' `tools/release_needs.d` lists folded in by textdocs, wave 6). `tools/publish_play.py --check` and `tools/publish_itch.py` refuse a copy missing any line; `V012TextTests.The_publish_check_refuses_a_copy_missing_a_file` proves it. Add a line there when the game starts to open a new file by name.
+
+**Rules kept from earlier versions:** sim decides, the window draws; no allocation each tick in the rules nor per body in the picture; no settings that switch old and new behaviour; balance is the owner's; no save compatibility (v0.1.1 saves may not open).

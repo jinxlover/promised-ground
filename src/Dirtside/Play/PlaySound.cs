@@ -25,7 +25,7 @@ public sealed class PlaySound : IDisposable
         var d = AudioData.Current;
         var wind = new List<Cue>(); for (var side = 0; side < 2; side++) wind.Add(new Cue(d.Sound("wind"), 0, Vector3.Zero, side, "wind") { Positional = false, Pan = side == 0 ? -0.7f : 0.7f, Persistent = true, FadeIn = 1.5f });
         var ears = Listener.From(camera, aspect);
-        _audio = LiveAudio.Start(bank, wind, ears, 0, silent, volume, muted: false, live: true, music: new MusicPlayer(d.Music));
+        _audio = LiveAudio.Start(bank, wind, ears, 0, silent, volume, muted: false, live: true, music: new MusicPlayer(d.Music) { Changed = song => GameLog.Say(Area.Sound, song) }); // v0.1.2 (app; issue 17): song changes in the log
         _hearing = new Hearing(new LiveOut(_audio), bank) { Ears = ears };
     }
 
@@ -57,7 +57,7 @@ public sealed class PlaySound : IDisposable
 /// <list type="bullet">
 /// <item>Happenings: shots by calibre and weapon (rifle, machine gun, launcher and rocket, mortar, howitzer, glue spray, flame), smoke shells and the bugs' gas, blasts by size
 /// (glue splash, fuel burst, a rocket's end), hits and torn parts (ours or theirs), deaths (ours plain; theirs quiet, a mass take for many),
-/// built (ours clank, theirs soil), wrecked, fire (a loop for as long as it burns), horn, alarm, research, unloading and moulting, thrown bodies
+/// built (ours clank, theirs soil), wrecked, fire (a loop for as long as it burns), horn, research, unloading and moulting, thrown bodies
 /// landing, the fence's thumps, the ground heaving over a tunnel, tank rounds.</item>
 /// <item>Build 5 (sound-final): the Sower's ripple, each rocket off the rack (sowerRipple) and its rising howl in flight (sowerHowl), or, heard from beyond
 /// hooks.sowerFarFrom, the whole ripple as one far take (sowerFar); the Plough's work loop while it scoops, rising with the lift (ploughWork), its bite
@@ -66,7 +66,7 @@ public sealed class PlaySound : IDisposable
 /// <item>Bodies, in one pass: the swarm and its chitter and links (<see cref="PlayBugSound"/>), engines of the nearest vehicles by speed,
 /// the shovels of the nearest diggers.</item>
 /// <item>Shells in flight (<see cref="BattleSim.CopyShells"/>): the incoming sound before they land. Rockets: a flight loop from ignition to end.</item>
-/// <item>The war's buildings: furnaces, boilers, and steam engines (buildings and yard things) hum while they work. Pumps, electric mines and belts are silent (the owner, Build 5: "Have no pump or belt sounds please").</item>
+/// <item>The war's buildings: furnaces hum while they work.</item>
 /// <item>Far fighting: the distant battle bed. The interface: a click per press, an answer per order (read from the battle's recording).</item>
 /// </list>
 /// Only the loudest few of each kind per tick are passed on (data/audio.json "hooks"). Its cues and lists are its own, filled again each tick:
@@ -82,9 +82,12 @@ public sealed class Hearing
     private readonly Slot[] _shots, _blasts, _hits, _debris, _deaths, _misc;
     private readonly Cue[] _send;
     private readonly SoundDef _rifle, _gun, _launcher, _rocketLaunch, _rocketFlight, _howitzer, _mortar, _blast155, _blast81, _grenade, _hitBody, _hitBug, _debrisAfter,
-        _shellFlight, _humanDeath, _bugDeath, _bugMass, _glueSpray, _glueSplash, _fuelBurst, _fire, _builtOurs, _builtTheirs, _wrecked, _alarm, _horn, _research,
-        _thump, _heave, _dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _furnace, _boiler, _steamEngine, _uiClick, _uiOrder, _distant, _smoke, _gas,
+        _shellFlight, _humanDeath, _bugDeath, _bugMass, _glueSpray, _glueSplash, _fuelBurst, _fire, _builtOurs, _builtTheirs, _wrecked, _horn, _research,
+        _heave, _dig, _cannon, _bodyThud, _truck, _plough, _tankEngine, _furnace, _uiClick, _uiOrder, _distant, _smoke, _gas,
         _sowerRipple, _sowerHowl, _sowerFar, _ploughWork, _ploughBite, _ploughDump, _heaveRumble, _bugGrow, _killMark;
+    /// <summary>v0.1.2 (lasers W2, B16 4.1): each laser's shot by weapon (rifle, machine gun, marksman's, short gun, pistol), a bolt striking flesh, iron and the ground, a spent cartridge
+    /// out and a new one in. Their takes wait for the owner's yes on the sound board (audio.json "waiting"): until then a laser shot plays today's rifle or machine gun, the rest nothing.</summary>
+    private readonly SoundDef[] _lasers; private readonly SoundDef _boltFlesh, _boltIron, _boltGround, _cartridgeOut;
     private readonly PlayBugSound _bugs;
     private readonly LoopSet _engines, _machines, _fires, _far, _rocketLoops, _ploughLoops, _heaveLoops;
     private int _seed;
@@ -119,8 +122,6 @@ public sealed class Hearing
     // Shells, buildings, yards: buffers of their own.
     private readonly ShellView[] _shellsNow = new ShellView[512];
     private readonly BuildingNow[] _buildings = new BuildingNow[2048];
-    private readonly SteamPiece[] _steam = new SteamPiece[512];
-    private readonly YardView[] _yards = new YardView[16]; private readonly YardThing[] _things = new YardThing[2048];
     private readonly float[] _machD; private readonly Vector3[] _machAt; private readonly SoundDef?[] _machDef; private readonly long[] _machKey; private int _machN;
     private double _farHeat, _lastTick = double.NegativeInfinity; private long _tick;
     // The interface.
@@ -140,9 +141,10 @@ public sealed class Hearing
         (_rifle, _gun, _launcher, _rocketLaunch, _rocketFlight, _howitzer, _mortar) = (S("rifle"), S("machine_gun"), S("launcher"), S("rocket_launch"), S("rocket_flight"), S("howitzer_fire"), S("mortar_fire"));
         (_blast155, _blast81, _grenade, _hitBody, _hitBug, _debrisAfter, _shellFlight) = (S("blast_155"), S("blast_81"), S("blast_grenade"), S("hit_body"), S("hit_bug"), S("debris_after"), S("shell_flight"));
         (_humanDeath, _bugDeath, _bugMass, _glueSpray, _glueSplash, _fuelBurst, _fire) = (S("human_death"), S("bug_death"), S("bug_death_mass"), S("glue_spray"), S("glue_splash"), S("fuel_burst"), S("fire_loop"));
-        (_builtOurs, _builtTheirs, _wrecked, _alarm, _horn, _research, _thump, _heave) = (S("built_ours"), S("built_theirs"), S("wrecked"), S("alarm"), S("horn"), S("research"), S("thump"), S("heave"));
+        (_builtOurs, _builtTheirs, _wrecked, _horn, _research, _heave) = (S("built_ours"), S("built_theirs"), S("wrecked"), S("horn"), S("research"), S("heave"));
         (_dig, _cannon, _bodyThud, _truck, _plough, _tankEngine) = (S("dig"), S("tank_cannon"), S("body_thud"), S("truck"), S("plough"), S("tank_engine"));
-        (_furnace, _boiler, _steamEngine, _uiClick, _uiOrder, _distant) = (S("furnace"), S("boiler"), S("steam_engine"), S("ui_click"), S("ui_order"), S("distant_battle"));
+        _lasers = [S("laser_rifle"), S("laser_gun"), S("laser_marksman"), S("laser_short"), S("laser_pistol")]; (_boltFlesh, _boltIron, _boltGround, _cartridgeOut) = (S("bolt_hit_flesh"), S("bolt_hit_iron"), S("bolt_hit_ground"), S("cartridge_out"));
+        (_furnace, _uiClick, _uiOrder, _distant) = (S("furnace"), S("ui_click"), S("ui_order"), S("distant_battle"));
         (_smoke, _gas, _killMark) = (S("smoke_burst"), S("bug_gas"), S("kill_mark"));
         (_sowerRipple, _sowerHowl, _sowerFar, _ploughWork, _ploughBite, _ploughDump, _heaveRumble, _bugGrow) = (S("sowerRipple"), S("sowerHowl"), S("sowerFar"), S("ploughWork"), S("ploughBite"), S("ploughDump"), S("heaveRumble"), S("bugGrow"));
         Array.Fill(_sowerId, -1); Array.Fill(_plId, -1); Array.Fill(_sowerAt, double.NegativeInfinity);
@@ -177,7 +179,7 @@ public sealed class Hearing
         _tick++; _lastTick = tickTime;
         Clear(_shots); Clear(_blasts); Clear(_hits); Clear(_deaths); Clear(_misc); _wantN = 0;
         var war = sim as IWar; var atWar = war is { AtWar: true }; var kinds = sim.Kinds; Kinds(kinds);
-        bool alarm = false, horn = false, research = false; var farNow = 0; var anyDeath = false;
+        bool horn = false, research = false; var farNow = 0; var anyDeath = false;
         float earsX = Ears.Position.X, earsZ = Ears.Position.Z, farFrom2 = _k.DistantFrom * _k.DistantFrom;
         foreach (ref readonly var h in sim.Happenings)
         {
@@ -191,6 +193,7 @@ public sealed class Hearing
                     else if (h.What == 6) Offer(_misc, sim, tickTime, h, _fuelBurst, -6); // the flamer
                     else if (h.What == 2) { Offer(_shots, sim, tickTime, h, _rocketLaunch); Rocket(sim, tickTime, h, false); }
                     else if (h.What == SalvoShot) Sower(sim, tickTime, h, earsX, earsZ); // the Sower's rocket off its rack
+                    else if (Effects.EffectsPart.Laser(h)) Offer(_shots, sim, tickTime, h, LaserShot(h)); // v0.1.2 (lasers W2): by weapon, not by calibre
                     else if (h.Size is >= 5 and < 10) Offer(_shots, sim, tickTime, h, _rifle);
                     else if (h.Size is >= 10 and < 25) Offer(_shots, sim, tickTime, h, _gun);
                     else if (h.Size is > 85 and < 100) { Offer(_shots, sim, tickTime, h, _launcher); Rocket(sim, tickTime, h, false); }
@@ -209,6 +212,7 @@ public sealed class Hearing
                 }
                 case HappeningKind.Cannon: _foughtAt = tickTime; Offer(_blasts, sim, tickTime, h, _cannon, ducks: true); break;
                 case HappeningKind.Hit: Offer(_hits, sim, tickTime, h, _hitBody, need: Need.Hit); break;
+                case HappeningKind.Bolt: BoltStruck(sim, tickTime, h); break; // v0.1.2 (lasers W2): the sizzle, ping or hiss where a bolt strikes (silent until the board's yes)
                 case HappeningKind.PartOff: Offer(_hits, sim, tickTime, h, _hitBody, 3, need: Need.Hit); break;
                 case HappeningKind.Death: anyDeath = true; Offer(_deaths, sim, tickTime, h, _humanDeath, need: Need.Death); break;
                 case HappeningKind.Built: Offer(_misc, sim, tickTime, h, SideOf(war, atWar, kinds, h.What) == Side.Bugs ? _builtTheirs : _builtOurs); break;
@@ -220,18 +224,15 @@ public sealed class Hearing
                 case HappeningKind.Unloaded: Offer(_misc, sim, tickTime, h, _builtTheirs, -6); break;
                 case HappeningKind.Moulted: Offer(_misc, sim, tickTime, h, _builtTheirs, -3); break;
                 case HappeningKind.Thrown: Offer(_misc, sim, tickTime, h, _bodyThud, 6 * (Math.Clamp(h.Size, 0, 1) - 1)); break;
-                case HappeningKind.Thump: Offer(_misc, sim, tickTime, h, _thump); break;
                 case HappeningKind.Heave:
                     if (h.From.Y == 0 && (h.From.X != 0 || h.From.Z != 0)) AddHeave(h, tickTime); // a heave on the move over a tunnel (only where watched: the rules give it only there, and the gate above)
                     else Offer(_misc, sim, tickTime, h, _heave, h.From.Y > 0 ? 4 : 0); // the head waiting under the hole, and the hole breaking open
                     break;
                 case HappeningKind.Plough: PloughDid(sim, tickTime, h); break;
                 case HappeningKind.Horn: horn = true; break;
-                case HappeningKind.Alarm: alarm = true; break;
                 case HappeningKind.Research: research = true; break;
             }
         }
-        if (alarm) _out.Ui(_alarm);
         if (horn) _out.Ui(_horn);
         if (research) _out.Ui(_research);
         Bodies(sim, tickTime);
@@ -247,6 +248,38 @@ public sealed class Hearing
     }
 
     // ---- happenings
+
+    /// <summary>v0.1.2 (lasers W2): whether a sound's new takes still wait for the owner's yes.</summary>
+    private static bool Waits(SoundDef d) => AudioData.Current.Waiting.Contains(d.Name);
+
+    /// <summary>A laser's shot: its own sound by weapon once the owner says yes to it; until then today's rifle (rifle, marksman's, short gun, pistol) or machine gun.</summary>
+    private SoundDef LaserShot(in Happening h)
+    {
+        var w = Effects.FxBolts.WeaponOf(h.What); var own = _lasers[w]; return !Waits(own) ? own : w == Effects.FxBolts.Gun ? _gun : _rifle;
+    }
+
+    /// <summary>A bolt struck flesh or iron (landed on a body), or flew on to the ground (heard when it gets there). Nothing while the takes wait.</summary>
+    private void BoltStruck(ISimView sim, double tickTime, in Happening h)
+    {
+        if ((h.What & BattleSim.BoltLanded) != 0) { if (!Waits(_boltFlesh)) Offer(_hits, sim, tickTime, h, BodyIron(sim, h.Body) ? _boltIron : _boltFlesh, -3); return; }
+        if (h.Other >= 0 || Waits(_boltGround) || h.From.LengthSquared() < 1e-4f) return; var way = System.Numerics.Vector3.Normalize(h.From); var end = MathF.Max(0.5f, h.Size);
+        var speed = sim is IChanging { Data: var d } ? (Effects.FxBolts.WeaponOf(h.What) switch { Effects.FxBolts.Gun => d.Gun.Bolt, Effects.FxBolts.Marksman => d.Marksman.Bolt, Effects.FxBolts.Shortgun => d.Shortgun.Bolt, _ => d.Rifle.Bolt })?.Speed ?? 220 : 220;
+        Offer(_misc, sim, tickTime, h with { X = h.X + way.X * end, Z = h.Z + way.Z * end, Lift = 0.1f, At = h.At + end / MathF.Max(1, speed) * ISimView.TicksPerSecond }, _boltGround, -4);
+    }
+
+    /// <summary>Whether the body a bolt struck wears iron (a bug's iron, copper or heavy shell): the ping, not the sizzle.</summary>
+    private static bool BodyIron(ISimView sim, int id)
+    {
+        foreach (ref readonly var b in sim.Bodies) if (b.Id == id) { var k = sim.Kinds[b.Kind]; return b.Side == Side.Bugs && b.Look < k.Looks.Count && k.Looks[b.Look] is "iron" or "copper" or "heavy"; }
+        return false;
+    }
+
+    /// <summary>A laser man pulls his cartridge to reload (his reload starting): the empty's clack. Nothing while the takes wait.</summary>
+    private void Reloads(ISimView sim, double tickTime, in BodyView b)
+    {
+        if (b.Act != Act.Reload || b.ActTime > 1f / ISimView.TicksPerSecond || b.Side != Side.Humans || Waits(_cartridgeOut)) return;
+        Offer(_misc, sim, tickTime, new Happening(HappeningKind.Shot, 0.5f, b.Id, -1, 0, b.X, b.Z, 1.1f, default, 0), _cartridgeOut);
+    }
 
     private static float Far2(in Happening h, float x, float z) { var dx = (float)h.X - x; var dz = (float)h.Z - z; return dx * dx + dz * dz; }
 
@@ -324,6 +357,7 @@ public sealed class Hearing
             ref readonly var b = ref bodies[i];
             for (var w = 0; w < _wantN; w++) if (_wantId[w] == b.Id) _wantSide[w] = b.Side;
             if (b.Health <= 0 || b.Act == Act.Dead || b.Kind >= _kindsSeen) continue;
+            Reloads(sim, tickTime, b); // v0.1.2 (lasers W2)
             if (b.Side == Side.Bugs)
             {
                 _bugs.Bug(b);
@@ -436,19 +470,19 @@ public sealed class Hearing
 
     private SoundDef? MachineSound(Purpose p) => p switch
     {
-        Purpose.HandFurnace or Purpose.ElectricFurnace or Purpose.AdvancedFurnace => _furnace, Purpose.Boiler => _boiler, Purpose.SteamEngine => _steamEngine, _ => null, // pumps and electric mines (which had the pump's hum) are silent, as belts
+        Purpose.HandFurnace or Purpose.AdvancedFurnace => _furnace, _ => null,
     };
 
     private void KeepMachine(long key, SoundDef def, Vector3 at)
     {
-        for (var i = 0; i < _machN; i++) if (_machKey[i] == key) return; // a steam piece the buildings list already gave
+        for (var i = 0; i < _machN; i++) if (_machKey[i] == key) return;
         var d = Vector3.Distance(at, Ears.Position); if (d > _k.MachineWithin) return;
         var n = _machN; if (n == _machD.Length && d >= _machD[n - 1]) return; if (n < _machD.Length) _machN++; else n--;
         while (n > 0 && _machD[n - 1] > d) { (_machD[n], _machAt[n], _machDef[n], _machKey[n]) = (_machD[n - 1], _machAt[n - 1], _machDef[n - 1], _machKey[n - 1]); n--; }
         (_machD[n], _machAt[n], _machDef[n], _machKey[n]) = (d, at, def, key);
     }
 
-    /// <summary>The war's machines that work now hum: furnaces, boilers, and steam engines (buildings and things in yards). Pumps, electric mines and belts play nothing (the owner, Build 5).</summary>
+    /// <summary>The war's machines that work now hum: the furnaces.</summary>
     private void Machines(IWar war, ISimView sim)
     {
         _machN = 0; var kinds = war.BuildingKinds;
@@ -459,22 +493,6 @@ public sealed class Hearing
             if (b.Side == Side.Bugs) { Grows(war, sim, b); continue; }
             if (b.Side != Side.Humans || b.Ruin || b.Built < 1 || b.Busy < 0.05f || b.Kind >= kinds.Count || MachineSound(kinds[b.Kind].Does) is not { } def) continue;
             KeepMachine(b.Number, def, new Vector3(b.X, sim.Ground(b.X, b.Z) + 1.5f, b.Z));
-        }
-        var steam = war.CopySteam(_steam);
-        for (var i = 0; i < steam; i++)
-            if (_steam[i].Busy >= 0.05f && MachineSound(_steam[i].Does) is { } def && war.Building(_steam[i].Building, out var b)) KeepMachine(b.Number, def, new Vector3(b.X, sim.Ground(b.X, b.Z) + 1.5f, b.Z));
-        var yards = war.CopyYards(_yards); var cell = _k.YardCell;
-        for (var y = 0; y < yards; y++)
-        {
-            ref readonly var yard = ref _yards[y]; float ox = yard.X - yard.Half, oz = yard.Z - yard.Half;
-            var things = war.CopyYardThings(yard.Number, _things);
-            for (var i = 0; i < things; i++)
-            {
-                ref readonly var t = ref _things[i];
-                if (t.Busy < 0.05f || t.Kind >= kinds.Count || MachineSound(kinds[t.Kind].Does) is not { } def) continue;
-                float x = ox + (t.CellX + 0.5f) * cell, z = oz + (t.CellZ + 0.5f) * cell;
-                KeepMachine((long)(yard.Number + 1) << 40 | (long)(t.CellX & 0xFFFFF) << 20 | (uint)(t.CellZ & 0xFFFFF), def, new Vector3(x, sim.Ground(x, z) + 1f, z));
-            }
         }
         _machines.Begin();
         for (var i = 0; i < _machN; i++) _machines.Want(_out, _machKey[i], _machDef[i]!, _machAt[i], seed: (int)_machKey[i]);

@@ -17,8 +17,8 @@ NOW, OLD, NEW = (os.path.join(OUT, n) for n in ("Dirtside", "Dirtside (previous)
 def missing(game):
     """The lines of tools/release_needs.txt with no file in the game folder (a line with * needs at least one), as tools/publish_itch.py needs() reads them."""
     gone = []
-    for l in open(os.path.join(HERE, "tools", "release_needs.txt"), encoding="utf-8"):
-        l = l.strip()
+    from release_needs import lines  # tools/release_needs.txt (v0.1.2: the tracks' lists folded in)
+    for l in lines():
         if l.startswith(("assets/volumes/dynamic/", "shaders/compiled/")): continue  # made only by publish_itch.py's packing run; a play build makes them itself (Render/DynamicFx.cs cache, ShaderC at startup)
         if l and not l.startswith("#") and not glob.glob(os.path.join(game, l.replace("/", os.sep))): gone.append(l)
     if not os.path.isfile(os.path.join(game, "Dirtside.exe")): gone.append("Dirtside.exe")

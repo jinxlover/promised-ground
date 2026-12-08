@@ -83,9 +83,9 @@ def needs(game):
     """Every file the game opens (tools/release_needs.txt), every shader compiled, every volume the battle packs: one missing stops the packing."""
     import glob
     gone = []
-    for l in open(os.path.join(HERE, "tools", "release_needs.txt"), encoding="utf-8"):
-        l = l.strip()
-        if l and not l.startswith("#") and not glob.glob(os.path.join(game, l.replace("/", os.sep))): gone.append(l)
+    from release_needs import lines  # tools/release_needs.txt (v0.1.2: the tracks' lists folded in)
+    for l in lines():
+        if not glob.glob(os.path.join(game, l.replace("/", os.sep))): gone.append(l)
     sources = [f for f in os.listdir(os.path.join(GAME, "shaders")) if f.endswith((".vert", ".frag", ".comp"))]; made = glob.glob(os.path.join(game, "shaders", "compiled", "*.spv"))
     if len(made) < len(sources): gone.append(f"shaders/compiled: {len(made)} compiled of {len(sources)} shaders")
     for n in sources:
@@ -94,7 +94,7 @@ def needs(game):
         if not os.path.exists(os.path.join(game, "data", n)): gone.append("data/" + n)
     if not os.path.isfile(os.path.join(game, NAME + ".exe")): gone.append(NAME + ".exe")
     if gone: sys.exit("The game would miss these, so nothing was packed:\n  " + "\n  ".join(gone))
-    print(f"needs: all {sum(1 for l in open(os.path.join(HERE, 'tools', 'release_needs.txt'), encoding='utf-8') if l.strip() and not l.startswith('#'))} files the game opens are there, and {len(made)} compiled shaders")
+    print(f"needs: all {len(lines())} files the game opens are there, and {len(made)} compiled shaders")
 
 def check(game):
     """Nothing that names this PC or its owner, and nothing that isn't meant to be there."""
