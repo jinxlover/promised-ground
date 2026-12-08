@@ -102,6 +102,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// launcher.rocket.reloadShown, 3 s, plus his fumbling); how long the kick back lasts; how far it sits back from the rifle's place and above it (tools/blender/humans/build_fp.py
     /// places the first-person tube the same); how far off a shouldered tube is still drawn.</summary>
     private const float TubeHold = 4.5f, Kick = 0.15f, TubeBack = 0.2f, TubeLift = 0.09f, TubeFar = 220;
+    /// <summary>The launcher's tube slung across his back, warhead over the left shoulder (held_tube.glb's size), as a piece of kit on Spine2: v0.1.5 (fp) names it so the first-person
+    /// check (V015FirstPersonTests: nothing of his own in the eye's view) covers it too.</summary>
+    public static readonly KitPiece SlungTube = new("tube", "Spine2", new(0.108f, 1.11f, 0.108f), new(-0.2f, 1.2f, 0), new(-0.6f * 180 / MathF.PI, 0, 0), "held_tube");
     private readonly int _tube; private double _tickTime; private int _tubeId = -1;
     private readonly IdleTable _idles; private int[]? _rowOf; private int[] _lead0 = new int[64], _lead1 = new int[64], _groups = new int[64]; private long[] _lead0At = new long[64], _lead1At = new long[64]; private int _groupCount;
     /// <summary>The prop kinds (v0.1.2 humans W5: real models, tools/blender/humans/build_held.py): binoculars, rank bar, the flamer's bottle; -1 when the file is missing (said).</summary>
@@ -920,15 +923,15 @@ public sealed unsafe partial class CrowdPart : ILivePart
         // (the back-blast's way), kicked back a little as the rocket leaves. Otherwise slung across his back, warhead up over the left shoulder.
         if (s.Role == RoleLauncher && s.Act != Act.Dig && _tube >= 0)
         {
-            if (s.TubeUp && _jGun[k] >= 0)
+            if (s.TubeUp) // v0.1.5 (fp): the driven man's shouldered tube is the held view's (his first-person launcher), not drawn a second time at his eye
             {
-                var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind); var kick = Math.Clamp(1 - (float)(_c.Time - s.RocketAt) / Kick, 0, 1) * 0.08f;
-                Prop(_tube, kind, j, Vector3.Transform(new Vector3(0, -TubeBack - kick, 0.018f), bind) + new Vector3(0, TubeLift, 0), along, in on, s);
+                if (!driven && _jGun[k] >= 0)
+                {
+                    var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind); var kick = Math.Clamp(1 - (float)(_c.Time - s.RocketAt) / Kick, 0, 1) * 0.08f;
+                    Prop(_tube, kind, j, Vector3.Transform(new Vector3(0, -TubeBack - kick, 0.018f), bind) + new Vector3(0, TubeLift, 0), along, in on, s);
+                }
             }
-            else if (near && _jBack[k] >= 0)
-            {
-                var tilt = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -0.6f); Prop(_tube, kind, _jBack[k], new Vector3(-0.2f, 1.2f, 0), tilt, in on, s);
-            }
+            else if (near && _jBack[k] >= 0) Prop(_tube, kind, _jBack[k], SlungTube.At, SlungTube.Turn, in on, s);
         }
         if (!near) return;
         // The driven man's head is the eye and his arms are the held view's: no binoculars or bars floating where they would be. His bottle on the back is gear: it stays.

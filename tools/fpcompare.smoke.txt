@@ -1,0 +1,50 @@
+# v0.1.5 (v015-fp): the calm first-person views, compared round by round with calm views from big first-person games. Hidden and muted.
+# python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/v015-fp/shots/roundN --script tools/fpcompare.smoke.txt
+# Pictures: c1_hip, c2_sights, c3_walk, c4_hip_down, c5_hip_far, c6_sights_far, c7_reload. 60 frames are a second.
+size 1920 1080
+wait 30
+click Arrows
+wait 10
+click New Game
+wait 90
+mouse 0.3 0.7
+wheel -30
+click Begin
+inwar
+until 30
+state
+seesquad 1 160
+wait 10
+key T
+wait 60
+mouse 0.5 0.5
+wait 60
+pic c1_hip
+rightdown
+wait 40
+pic c2_sights
+rightup
+wait 30
+down W
+wait 40
+pic c3_walk
+up W
+wait 60
+mouse 0.5 0.62
+wait 40
+pic c4_hip_down
+mouse 0.5 0.5
+wait 5
+mouse 0.5 0.44
+wait 40
+pic c5_hip_far
+rightdown
+wait 40
+pic c6_sights_far
+rightup
+wait 30
+key R 2
+wait 40
+pic c7_reload
+wait 120
+state

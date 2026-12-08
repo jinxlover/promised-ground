@@ -81,7 +81,7 @@ public static class ShadowCascades
         if (seen is { } s)
             (dNear, dFar) = s;
         dNear = MathF.Max(dNear, lensNear);
-        if (float.IsFinite(cam.Far)) { dFar = MathF.Min(dFar, cam.Far); dNear = MathF.Min(dNear, cam.Far * 0.5f); }
+        var reach = MathF.Min(cam.Far, cam.ShadowFar); if (float.IsFinite(reach)) { dFar = MathF.Min(dFar, reach); dNear = MathF.Min(dNear, reach * 0.5f); }
         dFar = MathF.Max(dFar, dNear + 1f);
 
         var lightView = LightRotation(sun.Direction);

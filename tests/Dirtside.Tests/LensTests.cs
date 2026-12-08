@@ -59,8 +59,10 @@ public class LensTests
     {
         var camera = OrbitCamera.Preset("medium");
         var steer = BattleData.Load().Steer;
-        camera.Lens = Lens.Direct(steer.Fov, steer.FarClamp);
-        Assert.Equal((70f, Lens.DirectNear, 1200f), (camera.FovDeg, camera.Near, camera.Far));
+        camera.Lens = Lens.Direct(steer.Fov, steer.FarClamp, steer.ShadowFar);
+        Assert.Equal((70f, Lens.DirectNear, steer.FarClamp), (camera.FovDeg, camera.Near, camera.Far));
+        // v0.1.5 (fp; Build 5 note 5: things past 1200 m vanished): a driven view sees to the far side of the largest planet.
+        var most = BattleData.Load().Planet.Sizes.Max(z => z.Across) * MathF.Sqrt(2); Assert.True(camera.Far >= most, $"a driven view draws {camera.Far:0} m, the largest planet is {most:0} m corner to corner");
 
         var eye = new Vector3(10, 1.65f, -4); var forward = Vector3.Normalize(new Vector3(1, -0.2f, 2));
         camera.SetEye(eye, forward * 3);
@@ -85,15 +87,15 @@ public class LensTests
             Assert.False(float.IsNaN(m.M11 + m.M22 + m.M33 + m.M43 + m.M41 + m.M42));
         }
 
-        // The far limit: things past 1200 m are left out, things inside are kept.
+        // The far limit (steer.json farClamp): things past it are left out, things inside are kept.
         camera.SetEye(eye, forward);
         var info = new FrameInfo(camera.ViewProj(Wide), eye, 0, 0, new CascadeSet([], [], [], 16), 1080, Far: camera.Far, Forward: camera.Forward, FovDeg: camera.FovDeg);
         Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(info.ViewProj, planes); info.ClampFar(planes);
-        Assert.True(MeshPass.SphereVisible(planes, eye + forward * 1100, 5));
-        Assert.False(MeshPass.SphereVisible(planes, eye + forward * 1300, 5));
-        Assert.True(info.Beyond(eye + forward * 1300, 5) && !info.Beyond(eye + forward * 1100, 5));
+        Assert.True(MeshPass.SphereVisible(planes, eye + forward * camera.Far * 0.9f, 5));
+        Assert.False(MeshPass.SphereVisible(planes, eye + forward * camera.Far * 1.1f, 5));
+        Assert.True(info.Beyond(eye + forward * camera.Far * 1.1f, 5) && !info.Beyond(eye + forward * camera.Far * 0.9f, 5));
 
-        // Shadow cascades fitted to the driven lens stop at the far limit (the sun is the planet's, read from planet.json "look").
+        // Shadow cascades fitted to the driven lens stop at its shadow reach (steer.json shadowFar; the sun is the planet's, read from planet.json "look").
         var sun = SunLight.From(Dirtside.Sim.Battle.BattleData.Load().Look);
         var fit = ShadowCascades.FitDetailed(camera, Wide, sun, 4, 2048, (2f, 8000f));
         Assert.All(fit.Radius, r => Assert.True(float.IsFinite(r) && r > 0));

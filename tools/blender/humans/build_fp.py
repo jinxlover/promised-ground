@@ -65,8 +65,8 @@ def boxes(A, tris, ibm, rifle, pick):
             tris += [[base, base + 1, base + 2], [base, base + 2, base + 3]]
 
 
-def cut(kind, models, keep, name, sights=False, joints_kept=None):
-    """The triangles of <kind>'s best level whose part `keep` says yes to, with every hole the cut made closed by a fan."""
+def cut(kind, models, keep, name, sights=False, joints_kept=None, below=None):
+    """The triangles of <kind>'s best level whose part `keep` says yes to, with every hole the cut made closed by a fan. `below`: and only those wholly below this height (bind, m)."""
     import numpy as np
     js, binary = E.read_glb(os.path.join(models, kind + ".glb")); body = json.load(open(os.path.join(models, kind + ".body.json")))
     joints = [js["nodes"][j]["name"] for j in js["skins"][0]["joints"]]; part_names = [p["name"] for p in body["parts"]]
@@ -77,6 +77,7 @@ def cut(kind, models, keep, name, sights=False, joints_kept=None):
     A = {k: read(js, binary, v) for k, v in at.items()}; idx = read(js, binary, prim["indices"]).reshape(-1, 3).astype(np.int64)
     part = part_of_joint[A["JOINTS_0"][np.arange(len(A["WEIGHTS_0"])), np.argmax(A["WEIGHTS_0"], 1)]]
     tri_part = np.array([seam_part(*part[t]) for t in idx]); kept = idx[np.array([keep(part_names[p] if p != 255 else "body") for p in tri_part])]
+    if below is not None: kept = kept[(A["POSITION"][kept][:, :, 1] <= below).all(1)]
     if joints_kept is not None:  # and of those, only triangles with two or more corners on these joints (the cut runs on the far side of them)
         on = np.isin(A["JOINTS_0"][np.arange(len(A["WEIGHTS_0"])), np.argmax(A["WEIGHTS_0"], 1)], [joints.index(j) for j in joints_kept]); kept = kept[on[kept].sum(1) >= 2]
     # The holes the cut made: edges (by place, as seams split vertices) that two triangles shared before and one shares now.
@@ -153,6 +154,9 @@ FP = {"soldier_rifle": ("soldier_rifle", "weapon_laser_rifle_fp"), "soldier_gunn
       "soldier_sergeant": ("soldier_sergeant", "weapon_laser_pistol"), "soldier_officer": ("soldier_officer", "weapon_laser_pistol"), "soldier_marksman": ("soldier_rifle", "weapon_laser_marksman"),
       "soldier_shortgun": ("soldier_rifle", "weapon_laser_shortgun"), "soldier_launcher": ("soldier_rifle", "held_tube")}
 LEGS = ["soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer"]
+# v0.1.5 (v015-fp): his body below the eye ends at the top of his helmet (bind height, m): the sergeant's number board stands above it on its staff and, when he leans
+# to reload or out of a window, came over his head into the eye's view (V015FirstPersonTests). The staff stays on his back.
+LEGS_TOP = 1.9
 TUBE_BACK, TUBE_LIFT = 0.2, 0.09  # CrowdPart TubeBack, TubeLift
 
 
@@ -193,7 +197,7 @@ def build(kinds, models_in, out_dir):
                                            f"keep it the same as {src}.body.json.")
         json.dump(b, open(os.path.join(out_dir, f"{kind}.fp.body.json"), "w"), indent=1); print("wrote", path, len(prims), "parts")
         if kind in LEGS:
-            write(models_in, out_dir, kind, ".legs", *cut(kind, models_in, lambda p: p not in ("head",), kind + ".legs"))
+            write(models_in, out_dir, kind, ".legs", *cut(kind, models_in, lambda p: p not in ("head",), kind + ".legs", below=LEGS_TOP))
 
 
 # ---------------------------------------------------------------------------------------------------------------- stills

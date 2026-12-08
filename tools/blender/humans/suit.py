@@ -479,10 +479,10 @@ def build(model, shell_parts, head, src, root, gunmat):
         add("mapcase", "pouch", lump(coll, model + ".mapcase", lambda g: (g.box((-.11, .225, z_b - .27), (.12, .262, z_b - .045), S.SET), g.box((-.115, .222, z_b - .10), (.125, .266, z_b - .045), S.SET)), src, anchor=hipL))
         add("holster", "pouch", lump(coll, model + ".holster", lambda g: (g.box((.01, -.262, z_b - .25), (.085, -.222, z_b - .035), S.SET), g.box((.005, -.266, z_b - .085), (.09, -.218, z_b - .035), S.SET)), src, anchor=hipR))
     if job == "sergeant":  # the number board on its staff, the cleaver at his hip
-        sx, sy = bx0 - .03, .17; add("staff", "gun", lump(coll, model + ".staff", lambda g: (g.cyl((sx, sy, 1.14), (sx, sy, 2.02), .011, S.SET, n=6), g.box((sx - .02, sy - .03, 1.20), (bx0 + .004, sy + .03, 1.24), S.SET), g.box((sx - .02, sy - .03, 1.38), (bx0 + .004, sy + .03, 1.42), S.SET)), src, anchor=hi_)); b = common.MeshBuilder()
+        sx, sy = bx0 - .03, .17; add("staff", "gun", lump(coll, model + ".staff", lambda g: (g.cyl((sx, sy, 1.14), (sx, sy, 2.02), .011, S.SET, n=6), g.box((sx - .02, sy - .03, 1.20), (bx0 + .004, sy + .03, 1.24), S.SET), g.box((sx - .02, sy - .03, 1.38), (bx0 + .004, sy + .03, 1.42), S.SET)), src, bone="Spine2")); b = common.MeshBuilder()  # v0.1.5: stiff on his back (fix_staff.py), not swung by the neck
         for n in (-1, 1):
             slab(b, [V((sx - .012, sy + y, z)) for y, z in ((-.15, 2.0), (.15, 2.0), (.15, 2.20), (.13, 2.22), (-.13, 2.22), (-.15, 2.20))], (n, 0, 0), .010, .003, "board")
-        near("board", "accent", b, lambda o: S.weights_rigid(o, src, hi_)); hip = (0, .16, z_b - .04)
+        near("board", "accent", b, on("Spine2")); hip = (0, .16, z_b - .04)
         add("cleaver", "steel", lump(coll, model + ".cleaver", lambda g: g.rings([[V((x, .272 + e, z)) for x, z in ((-.045, .60), (.05, .60), (.055, .86), (-.02, .88))] for e in (0, .006)], S.SET), src, anchor=hip)); add("cleaverwood", "wood", lump(coll, model + ".cleaverwood", lambda g: g.cyl((.015, .275, .865), (.02, .275, .995), .014, S.SET, n=6), src, anchor=hip))
     for key, look, fn in (GUNS[job] + (("sleeve", "sleeve", sleeve(model)),) if not worker else ()):  # the worker carries no weapon
         o = lump(coll, f"{model}.{key}", fn, src, bone="Rifle"); at = o.data.attributes.new("loc", "FLOAT_VECTOR", "POINT")
