@@ -98,6 +98,10 @@ public sealed class HeldView : IHeldPass
 
     /// <summary>Whether the arms were held last frame (the crowd hides the arms of his body only then).</summary>
     public bool Holding { get; private set; }
+    /// <summary>v0.1.2 (humans W5, B16 4.2): where the held weapon's front sight was drawn last (picture place): the driven man's bolts leave from there (EffectsPart), not from the
+    /// rules' muzzle. The held view of the running picture, or null.</summary>
+    public Vector3 Sight { get; private set; }
+    public static HeldView? Current { get; private set; }
 
     /// <param name="fpOf">By kind: its first-person arms' kind (assets/models/&lt;kind&gt;.fp.glb), or -1.</param>
     /// <param name="driven">The driven body's kind, look and lost parts, as the crowd draws it.</param>
@@ -122,7 +126,7 @@ public sealed class HeldView : IHeldPass
         if (hands.Body != _body) { _feel = default; _body = hands.Body; }
         var h = _numbers(); var forward = frame.Forward.LengthSquared() > 0.5f ? Vector3.Normalize(frame.Forward) : DirectForward(hands.Yaw, hands.Pitch);
         var dt = float.IsFinite(_lastTime) && _feel.Started ? Math.Clamp(frame.Time - _lastTime, 0, 0.1f) : 0; _lastTime = frame.Time;
-        if (!Pose(_kinds[held], _rigs[held]!, h, hands, ref _feel, frame.CameraPosition, forward, dt, out var body, out _)) return;
+        if (!Pose(_kinds[held], _rigs[held]!, h, hands, ref _feel, frame.CameraPosition, forward, dt, out var body, out var sight)) return; Sight = sight; Current = this;
         body.Look = held == kind ? look : (uint)_kinds[held].FirstLook | look & 0xFFFF0000u; body.Lost = lost; body.OldPlace.W = 0.5f;
         var aspect = frame.ScreenWidth / (float)Math.Max(1, frame.ScreenHeight); var vp = Lens(frame.CameraPosition, forward, aspect, h);
         Holding = _pass.Hold(held, whole, body, Jittered(vp, frame), Sliver);
