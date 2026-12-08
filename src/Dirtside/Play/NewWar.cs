@@ -129,7 +129,7 @@ public sealed class NewWar(PlayApp app)
     {
         if (ui.Panel("page planet", "", at, new Vector2(side + 24, side + 84), false))
         {
-            var o = at + new Vector2(12); var cell = side / Grid; ui.Space(side + 26); ui.Toggle("Show everything", ref _all); ui.SameLine(); ui.Text(Words(), _made is { Trouble: not "" } ? Ui.Glow : Ui.Dim, 14); if (_made is { } d) foreach (var s in d.Land) ui.Box(o + new Vector2(s.X, s.Y) * cell, new Vector2(s.W, 1) * cell, s.Colour);
+            var o = at + new Vector2(12); var cell = side / Grid; ui.Space(side + 26); ui.Toggle("Show everything", ref _all); ui.SameLine(); ui.Text(Words(), _made is { Trouble: not "" } ? Ui.Glow : Ui.Dim, 14); if (_made is { } d) foreach (var s in d.Land) Land(ui, o, cell, s);
             if (_made is { Map: { } m } made)
             {
                 foreach (var r in made.Ores) { if (!r.Known && !_all) continue; var q = o + r.At * side; Dot(ui, q, r.Size + 1.2f, Dark); Dot(ui, q, r.Size, r.Colour); }
@@ -143,6 +143,11 @@ public sealed class NewWar(PlayApp app)
     private string Words()
     {
         if (_made is not { } d) return "Making the planet..."; if (d.Trouble != "") return d.Trouble; var m = d.Map!; if (d.Key != _wanted) return "Making the planet..."; var hidden = d.Ores.Count(r => !r.Known); return FormattableString.Invariant($"{m.Apart / 1000:0.0} km apart, {m.Walk / 1000:0} km to walk. {hidden} fields to find.");
+    }
+    // Each strip reaches half a screen pixel into the next: an edge landing on a half pixel could round the wrong way and leave a one-pixel seam across the map.
+    private static void Land(Ui ui, Vector2 o, float cell, Strip s)
+    {
+        var over = 0.5f / MathF.Max(0.01f, ui.Scale); ui.Box(o + new Vector2(s.X, s.Y) * cell, new Vector2(s.W, 1) * cell + new Vector2(over), s.Colour);
     }
     private static void Dot(Ui ui, Vector2 at, float r, Vector4 colour) => ui.Box(at - new Vector2(r), new Vector2(2 * r), colour, r);
     private static void Flag(Ui ui, Vector2 at, string words, Vector4 colour, Vector2 o, float side)
