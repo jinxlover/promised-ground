@@ -24,6 +24,7 @@ const string Usage =
     "       Dirtside --audio-mix <out.wav> [--from S] [--to S] [--view NAME | --focus X,Z,WIDTH[,YAW]] [--events NAME] [--volume PERCENT]\n" +
     "                                                            (offline sound of the scene for that time range; nothing is played)\n" +
     "       Dirtside --build-sounds <staging folder>            (rebuild assets/audio: tools/audio/README.md)\n" +
+    "       Dirtside --showcase [--bench | --stills] [--out film.mp4]  (the battle film, hidden and silent: Live/ShowcaseRun.cs has the rest)\n" +
     "       Dirtside --inspect <model.glb> [--state intact|damaged|burnt] [--view close|game] [--out FOLDER]\n" +
     "                  [--width N] [--height N] [--quality NAME]  (one model on the snow field: 4 close turns or the game camera; docs/asset-conventions.md)\n" +
     "       any mode + --validate (or DIRTSIDE_VALIDATE=1)      (Vulkan validation layer on, if installed; off by default)";
@@ -80,6 +81,20 @@ if (args.Length >= 1 && args[0] == "--live")
     try
     {
         return Dirtside.Live.LiveRun.Run(args);
+    }
+    catch (Exception e) when (e is ArgumentException or AssetException or FileNotFoundException or DirectoryNotFoundException)
+    {
+        Console.Error.WriteLine(e.Message);
+        return 2;
+    }
+}
+
+// The battle film (Live/ShowcaseRun.cs): hidden, silent, frames to ffmpeg.
+if (args.Contains("--showcase"))
+{
+    try
+    {
+        return Dirtside.Live.ShowcaseRun.Run(args);
     }
     catch (Exception e) when (e is ArgumentException or AssetException or FileNotFoundException or DirectoryNotFoundException)
     {
