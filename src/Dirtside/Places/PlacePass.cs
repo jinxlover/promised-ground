@@ -42,6 +42,10 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
     private sealed class Kind
     {
         public required PlaceModel Model; public required Level[] Levels; public int FirstPart; public Vector3 Centre; public float Radius; public bool Moves;
+        /// <summary>v0.1.3 (perf, playtest 13): the whole model moves (a turning spotlight head, a carried crate): all of it is drawn with the moving parts, none with the kept shadows.</summary>
+        public bool AllMoving;
+        /// <summary>Where the still part of a level's indices ends for this kind (0 when all of it moves).</summary>
+        public int StillOf(Level level) => AllMoving ? 0 : level.Still;
         public PlaceInstance[] Items = new PlaceInstance[16]; public Vector3[] Points = new Vector3[16]; public byte[] Lod = new byte[16]; public int Count; public float Reach = 1;
         public int[] First = new int[3], Number = new int[3]; // the camera's own instance runs, shared by its passes
     }
@@ -95,6 +99,13 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
         _kinds.Add(new Kind { Model = model, Levels = levels, FirstPart = _parts.Count, Centre = (model.Min + model.Max) / 2, Radius = Vector3.Distance(model.Min, model.Max) / 2 + 0.5f, Moves = model.Parts.Count > 0 });
         _parts.AddRange(model.Parts.Select(p => new GpuPart { Pivot = new Vector4(p.Pivot, (float)p.Type), Axis = new Vector4(p.Axis, 0), How = new Vector4(p.Rate, p.Amp, 0, 0) })); _partsChanged = true;
         return _kinds.Count - 1;
+    }
+
+    /// <summary>v0.1.3 (perf, playtest 13): a second kind with the same model and buffers, all of it drawn as moving: for copies that turn or travel every frame (spotlight
+    /// heads, crates in their carriers' hands), so they never make the kept shadows of everything else be drawn again.</summary>
+    public int AddMovingTwin(int kind)
+    {
+        var k = _kinds[kind]; _kinds.Add(new Kind { Model = k.Model, Levels = k.Levels, FirstPart = k.FirstPart, Centre = k.Centre, Radius = k.Radius, Moves = true, AllMoving = true }); return _kinds.Count - 1;
     }
 
     /// <summary>Replaces what is drawn of a kind. <paramref name="stillChanged"/>: a place came, went, or changed its still shape, so kept shadows are wrong.</summary>
@@ -152,7 +163,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
         if (LastDrawn == 0) return;
         commands.BindPipeline(VkPipelineBindPoint.Graphics, pipeline); commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _depthLayout, 0, [_set[0]], []);
         commands.PushConstants(_depthLayout, Stages, ByteSize.Zero, new Push { ViewProj = frame.ViewProj, Misc = new Vector4(frame.Time, moving ? frame.ScreenWidth : 0, frame.ScreenHeight, 1) }); // w 1: cut away (cutaway W3)
-        foreach (var k in _kinds) for (var l = 0; l < 3; l++) { var level = k.Levels[l]; if (moving) Run(commands, k, l, k.First[l], k.Number[l], level.Still, level.Count - level.Still); else Run(commands, k, l, k.First[l], k.Number[l], 0, level.Still); }
+        foreach (var k in _kinds) for (var l = 0; l < 3; l++) { var level = k.Levels[l]; var still = k.StillOf(level); if (moving) Run(commands, k, l, k.First[l], k.Number[l], still, level.Count - still); else Run(commands, k, l, k.First[l], k.Number[l], 0, still); }
     }
 
     private void Shadows(CommandBuffer commands, Matrix4x4 viewProj, bool moving)
@@ -161,7 +172,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
         var width = 2f / MathF.Max(new Vector3(viewProj.M11, viewProj.M21, viewProj.M31).Length(), 1e-6f); var l = width < 45f ? 0 : width < 260f ? 1 : 2; Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(viewProj, planes); var data = (PlaceInstance*)_instances.Data; var bound = false;
         foreach (var k in _kinds)
         {
-            var level = k.Levels[l]; var (from, count) = moving ? (level.Still, level.Count - level.Still) : (0, level.Still); if (count == 0 || k.Count == 0 || k.Radius * 2 < width / 1200f) continue;
+            var level = k.Levels[l]; var still = k.StillOf(level); var (from, count) = moving ? (still, level.Count - still) : (0, still); if (count == 0 || k.Count == 0 || k.Radius * 2 < width / 1200f) continue;
             var first = _cursor; for (var i = 0; i < k.Count && _cursor < _capacity; i++) if (MeshPass.SphereVisible(planes, k.Points[i], k.Radius * k.Reach)) data[_cursor++] = k.Items[i];
             if (_cursor == first) continue;
             if (!bound)
@@ -181,7 +192,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, IDisposable
 
     public void Dispose()
     {
-        foreach (var l in _kinds.SelectMany(k => k.Levels)) { l.Vertices.Dispose(); l.Indices.Dispose(); }
+        foreach (var l in _kinds.SelectMany(k => k.Levels).Distinct()) { l.Vertices.Dispose(); l.Indices.Dispose(); } // a moving twin shares its kind's buffers
         _kinds.Clear(); foreach (var p in new[] { _velocity, _prepass, _shadow, _colour }) if (!p.IsNull()) _gpu.Device.DestroyPipeline(p, null);
         _gpu.Device.DestroyPipelineLayout(_depthLayout, null); _gpu.Device.DestroyPipelineLayout(_colourLayout, null); _set.Dispose(); _instances.Dispose(); _partBuffer.Dispose(); Textures.Dispose();
     }

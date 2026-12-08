@@ -327,6 +327,7 @@ public sealed class FrameRenderer : IDisposable
         foreach (var lights in Lights)
             lights.AddLights(time, ref constants);
         Volumes?.Prepare(info, ref constants);
+        PointLightTiles.Bin(ref constants, jittered); // v0.1.3 (perf, playtest 13): only lights that light what is seen, each asked only where it reaches
         _frame.Update(constants);
 
         Terrain?.PrepareMarks(time);

@@ -21,6 +21,8 @@
 #define LIGHT_Y 64
 #define LIGHT_Z 48
 #define SUN_TILE 7.0
+// v0.1.3 (perf, playtest 13): FrameLighting.PointTiles must match: the point lights' squares of the ground (pointLightsAt).
+#define POINT_TILES 32
 #define PI 3.14159265
 
 // The planet's look colours (planet.json "look", PlanetLook.ColourNames: the names and order must match, tested). LOOK(LOOK_ASH) is the rgb.
@@ -94,6 +96,9 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 screen;              // w, h, 1/w, 1/h
     vec4 jitter;              // xy jitter (px), z frame index, w point light count
     vec4 pointLights[MAX_POINT_LIGHTS * 2]; // xyz pos, w radius; rgb colour*intensity
+    // v0.1.3 (perf, playtest 13; Render/PointLightTiles): the ground round the lights' reach in POINT_TILES x POINT_TILES squares, a bit per light that may reach each.
+    vec4 pointGrid;           // xy the corner's picture place, z metres a square, w 1 in use
+    uvec4 pointTiles[POINT_TILES * POINT_TILES / 4];
     // Seen from the sun the world is cut into 32 x 32 squares of SUN_TILE metres, over and over; each lists the volumes that can
     // shade anything in it (a bit each), so a lit point only asks those (VolumePass.FinishPrepare).
     uvec4 sunTiles[256];
@@ -142,6 +147,22 @@ layout(set = 0, binding = 3) uniform sampler2D ambientOcclusionMap;
 // Per volume slot light grid: r transmittance to the sun, g sky visibility, b fire glow, a blurred optical depth to the
 // sun for the multiple-scattering fill (FrameLighting.VolumeLight).
 layout(set = 0, binding = 4) uniform sampler3D volumeLight;
+
+// v0.1.3 (perf, playtest 13): the bits of the point lights that may reach p (lowest first, as the lights are numbered): only those are asked. Outside the grid none reaches.
+uint pointLightsAt(vec3 p)
+{
+    int lights = clamp(int(frame.jitter.w), 0, MAX_POINT_LIGHTS);
+    if (lights == 0)
+        return 0u;
+    uint all = lights >= 32 ? 0xFFFFFFFFu : (1u << uint(lights)) - 1u;
+    if (frame.pointGrid.w <= 0.0)
+        return all;
+    ivec2 t = ivec2(floor((p.xz - frame.pointGrid.xy) / frame.pointGrid.z));
+    if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, ivec2(POINT_TILES))))
+        return 0u;
+    uint at = uint(t.y * POINT_TILES + t.x);
+    return frame.pointTiles[at >> 2][at & 3u] & all;
+}
 
 // v0.1.2 (lasers W2, B16 3.2): the bolts' own lights (Render/BoltLights.cs; a test holds the struct, the head and BOLT_CELLS to the C# twins). Line lights from 'from' to 'to'
 // (from.w their reach, m), binned into a grid of BOLT_CELLS squares of the ground round the camera: boltCells[cell] = first | count << 24 into the lists after the grid.
@@ -514,8 +535,9 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
 
     // Point lights (no shadows): inverse square with a smooth cut at the radius.
     int lights = int(frame.jitter.w);
-    for (int i = 0; i < lights && i < MAX_POINT_LIGHTS; i++)
+    for (uint lightBits = pointLightsAt(p); lightBits != 0u; lightBits &= lightBits - 1u) // v0.1.3 (perf): only the lights that may reach p
     {
+        int i = findLSB(lightBits);
         vec4 lp = frame.pointLights[i * 2];
         vec3 lc = frame.pointLights[i * 2 + 1].rgb;
         vec3 d = lp.xyz - p;

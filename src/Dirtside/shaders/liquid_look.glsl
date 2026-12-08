@@ -73,8 +73,9 @@ vec3 shadeFluid(vec3 n, vec3 geo, vec3 p, vec3 albedo, vec3 through, float rough
     c += (diffuse + through * 0.25) * irradiance * ao;
     c += fluidSky(reflect(-v, n)) * environmentBrdf(f0, rough, nv) * ao * mix(0.55, 1.0, shadow) * max(gloss, metal * 0.6);
     int lights = int(frame.jitter.w);
-    for (int i = 0; i < lights && i < MAX_POINT_LIGHTS; i++)
+    for (uint lightBits = pointLightsAt(p); lightBits != 0u; lightBits &= lightBits - 1u) // v0.1.3 (perf): only the lights that may reach p
     {
+        int i = findLSB(lightBits);
         vec4 lp = frame.pointLights[i * 2]; vec3 d = lp.xyz - p; float d2 = dot(d, d);
         if (d2 > lp.w * lp.w) continue;
         vec3 pl = d * inversesqrt(max(d2, 1e-4)); float w = 1.0 - (d2 * d2) / (lp.w * lp.w * lp.w * lp.w), pnl = max(dot(n, pl), 0.0);

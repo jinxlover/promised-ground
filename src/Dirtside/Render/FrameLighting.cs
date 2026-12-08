@@ -27,6 +27,9 @@ public struct LookColourArray { private Vector4 _e; }
 [InlineArray(FrameLighting.SunTiles * FrameLighting.SunTiles)]
 public struct SunTileArray { private uint _e; }
 
+[InlineArray(FrameLighting.PointTiles * FrameLighting.PointTiles)]
+public struct PointTileArray { private uint _e; }
+
 /// <summary>
 /// Per-frame constants, std140, mirrored by <c>FrameUniforms</c> in shaders/lighting.glsl (set 0, binding 0).
 /// Matrices are System.Numerics row-vector matrices uploaded as-is (GLSL computes <c>m * vec4(p, 1)</c>).
@@ -62,6 +65,11 @@ public struct FrameConstants
     public Vector4 Jitter;
     /// <summary>Per light: xyz position + w radius (m), then rgb colour * intensity + w unused.</summary>
     public PointLightArray PointLights;
+    /// <summary>v0.1.3 (perf, playtest 13): the point lights' squares of the ground: xy the picture place of the grid's corner, z metres a square, w 1 when in use
+    /// (<see cref="PointLightTiles"/>; lighting.glsl pointLightsAt).</summary>
+    public Vector4 PointGrid;
+    /// <summary>Per square of <see cref="PointGrid"/>: a bit per point light that may reach anything over it. Outside the grid no light reaches.</summary>
+    public PointTileArray PointTiles;
     /// <summary>Per square of the world as the sun sees it: a bit per volume that may shade it (lighting.glsl sunTiles).</summary>
     public SunTileArray SunTiles;
     /// <summary>x 1 + the highest volume slot in use, y (its bits as a uint) one bit per slot in use, zw unused.</summary>
@@ -142,6 +150,8 @@ public sealed unsafe class FrameLighting : IDisposable
 {
     /// <summary>Point lights a frame (v0.1.2, night W1: 32, so lamps, fires and the battle share the night). MAX_POINT_LIGHTS in shaders/lighting.glsl must match (tested).</summary>
     public const int MaxPointLights = 32;
+    /// <summary>v0.1.3 (perf, playtest 13): squares a side of the point lights' grid (POINT_TILES in shaders/lighting.glsl must match).</summary>
+    public const int PointTiles = 32;
     public const int MaxVolumes = 32;
     /// <summary>Squares a side of the repeating sun grid, and their size in metres (lighting.glsl SUN_TILE).</summary>
     public const int SunTiles = 32;
@@ -260,5 +270,58 @@ public sealed unsafe class FrameLighting : IDisposable
         if (!_rawSampler.IsNull()) _gpu.Device.DestroySampler(_rawSampler, null);
         if (!_linearSampler.IsNull()) _gpu.Device.DestroySampler(_linearSampler, null);
         _gpu.Allocator.DestroyBuffer(_buffer, _allocation);
+    }
+}
+
+/// <summary>
+/// v0.1.3 (perf, playtest 13: night ran at a third of day's frame rate). At night our lamps, headlamps and spotlight pools fill most of the 32 point lights, and every lit
+/// pixel, grass blade corner, particle and drop of blood asked all of them. Each frame, once every part has given its lights: those that light nothing the camera sees
+/// are dropped, and the rest are binned into <see cref="FrameLighting.PointTiles"/> x <see cref="FrameLighting.PointTiles"/> squares of the ground fitted round what
+/// they reach, a bit per light, so a point asks only the lights that can reach it (lighting.glsl pointLightsAt). The light that falls anywhere is exactly as before.
+/// Allocates nothing.
+/// </summary>
+public static class PointLightTiles
+{
+    /// <summary>Culls and bins this frame's point lights in <paramref name="c"/> (picture place) for the view <paramref name="viewProj"/>.</summary>
+    public static void Bin(ref FrameConstants c, in Matrix4x4 viewProj)
+    {
+        Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(viewProj, planes);
+        var n = Math.Clamp((int)c.Jitter.W, 0, FrameLighting.MaxPointLights); var kept = 0;
+        for (var i = 0; i < n; i++)
+        {
+            var at = c.PointLights[i * 2]; if (!(at.W > 0) || !MeshPass.SphereVisible(planes, new Vector3(at.X, at.Y, at.Z), at.W + 2)) continue; // 2 m more: a grass blade lit at a corner just outside the view
+            if (kept != i) { c.PointLights[kept * 2] = at; c.PointLights[kept * 2 + 1] = c.PointLights[i * 2 + 1]; }
+            kept++;
+        }
+        c.Jitter.W = kept; Tiles(ref c, kept);
+    }
+
+    /// <summary>The grid round the kept lights' reach and each square's bits (also for the checks).</summary>
+    public static void Tiles(ref FrameConstants c, int lights)
+    {
+        Span<uint> tiles = c.PointTiles; tiles.Clear(); const int side = FrameLighting.PointTiles;
+        if (lights <= 0) { c.PointGrid = new Vector4(0, 0, 1, 1); return; }
+        float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue;
+        for (var i = 0; i < lights; i++) { var l = c.PointLights[i * 2]; x0 = MathF.Min(x0, l.X - l.W); x1 = MathF.Max(x1, l.X + l.W); z0 = MathF.Min(z0, l.Z - l.W); z1 = MathF.Max(z1, l.Z + l.W); }
+        var size = MathF.Max(MathF.Max(x1 - x0, z1 - z0) / side * 1.0001f, 0.5f); c.PointGrid = new Vector4(x0, z0, size, 1);
+        for (var i = 0; i < lights; i++)
+        {
+            var l = c.PointLights[i * 2]; var bit = 1u << i;
+            int a0 = Cell(l.X - l.W, x0, size), a1 = Cell(l.X + l.W, x0, size), b0 = Cell(l.Z - l.W, z0, size), b1 = Cell(l.Z + l.W, z0, size);
+            for (var b = b0; b <= b1; b++) for (var a = a0; a <= a1; a++)
+            {
+                // only squares the light's disc touches: the nearest point of the square within its reach
+                float nx = Math.Clamp(l.X, x0 + a * size, x0 + (a + 1) * size), nz = Math.Clamp(l.Z, z0 + b * size, z0 + (b + 1) * size), dx = nx - l.X, dz = nz - l.Z;
+                if (dx * dx + dz * dz <= l.W * l.W) tiles[b * side + a] |= bit;
+            }
+        }
+        static int Cell(float v, float o, float size) => Math.Clamp((int)MathF.Floor((v - o) / size), 0, side - 1);
+    }
+
+    /// <summary>The bits of the lights that may reach <paramref name="p"/> (picture place): lighting.glsl pointLightsAt, in C# for the checks.</summary>
+    public static uint At(in FrameConstants c, Vector3 p)
+    {
+        var g = c.PointGrid; if (g.W <= 0) return uint.MaxValue; int x = (int)MathF.Floor((p.X - g.X) / g.Z), z = (int)MathF.Floor((p.Z - g.Y) / g.Z);
+        if (x < 0 || z < 0 || x >= FrameLighting.PointTiles || z >= FrameLighting.PointTiles) return 0; ReadOnlySpan<uint> tiles = c.PointTiles; return tiles[z * FrameLighting.PointTiles + x];
     }
 }
