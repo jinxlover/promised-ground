@@ -58,7 +58,7 @@ public class V012CrashTests(ITestOutputHelper log)
         var watch = System.Diagnostics.Stopwatch.StartNew(); var lap = 0.0; void Lap(string what) { log.WriteLine($"{what}: {watch.Elapsed.TotalSeconds - lap:F1} s"); lap = watch.Elapsed.TotalSeconds; }
         using var s = BattleSim.NewWar(5, new WarSetup(Half: 1500, Apart: 1200, Squads: 2, Bugs: 600), BattleNumbers.Own(0, 0).Make(new Dictionary<string, float>
         {
-            ["planet.look.day.start"] = 0, ["war.start.engineers"] = 1, ["war.start.workers"] = 6, ["war.population.shipBeds"] = 400, ["war.steady.landed"] = 0,
+            ["planet.look.day.start"] = 0, ["war.start.engineers"] = 1, ["war.start.workers"] = 16, /* v0.1.3 final: 16, not 6 (#14: works now take the ship's goods, so the first labourers feed them before any carry the mine's ore) */ ["war.population.shipBeds"] = 400, ["war.steady.landed"] = 0,
             ["hive.hive.tunnel.speed"] = 20, ["hive.hive.delay"] = 0, ["hive.hive.tunnel.warn"] = 1, ["hive.hive.tunnel.underChance"] = 0, ["hive.hive.messenger.most"] = 0,
         }));
         Steps(s, 40); var w = F<WarState>(s, "_w"); var b = F<Body[]>(s, "_b"); var squads = F<Squad[]>(s, "_squads"); var ship = w.Ship; Lap("landing");

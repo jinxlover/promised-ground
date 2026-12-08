@@ -177,7 +177,7 @@ public sealed partial class Commands : IPlayPart
     /// <summary>v0.1.3 (orders, playtest #3): a transport's sign clicked takes the transport as a click on it would (twice: follows it); a sign of several takes them all. False: no transport there.</summary>
     private bool TruckSign(PlayContext c, IMarks marks, PlayInput input)
     {
-        _signTrucks.Clear(); if (marks.TrucksUnder(input.Mouse, _signTrucks) == 0) return false; var n = 0; foreach (var id in _signTrucks) if (IsCargo(c, id)) _signTrucks[n++] = id; _signTrucks.RemoveRange(n, _signTrucks.Count - n); if (n == 0) return false;
+        _signTrucks.Clear(); if (marks.TrucksUnder(input.Mouse, _signTrucks) == 0) return false; var n = 0; for (var k = 0; k < _signTrucks.Count; k++) if (IsCargo(c, _signTrucks[k])) _signTrucks[n++] = _signTrucks[k]; // v0.1.3 final: a for, not a foreach (writing the list while a foreach walks it threw on every sign click) _signTrucks.RemoveRange(n, _signTrucks.Count - n); if (n == 0) return false;
         c.ChosenBuilding = -1; if (n == 1 || input.Ctrl) { ClickTruck(c, _signTrucks[0], input); return true; }
         var first = _signTrucks[0]; var twice = first == _clickedMan && _now - _lastClick < DoubleClick; _clickedMan = first; _clicked = -1; _lastClick = _now;
         if (!input.Shift || twice) ClearAll(); foreach (var id in _signTrucks) AddTruck(id); if (twice) { _followBody = first; _followGroup = -1; StartFollow(c, "Following: transport (Esc)"); }
