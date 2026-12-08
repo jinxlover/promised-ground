@@ -9,7 +9,7 @@ Worktree `E:/Dirtside-data/wt/render-perf`, branch `track/render-perf` from `mai
    come from last frame's smoke, followed by depth and held inside what the new rays round it show (`volume_composite.comp`,
    `VolumePass.cs`). The old switch to half resolution when smoke filled the screen is gone (no more jump). High marches every pixel and
    still averages over frames.
-2. **Cheaper march.** Thin stretches lengthen the step up to 3x; the march stops at 2% showing through (was 1.2%); far smoke reads
+2. **Cheaper march.** (Longer steps through thin smoke were tried and taken out: in the comparison stills they smeared and blotched the clouds.) The march stops at 2% showing through (was 1.2%); far smoke reads
    density from coarser mips; the spray read is skipped for bursts and fires; the fine noise is read once; laser light in smoke is
    read again only every 60 cm (`volume.comp`).
 3. **Particles tell TAA how they move.** Solid lumps, grains and earth ribbons are made again for the last frame's moment (`fx.comp`)
@@ -47,3 +47,12 @@ None changed. `FrameConstants` gained two vec4 at the end (`OutputSize`, `Fog`),
 Run the game and play a heavy barrage. Bench, once at full size and once rebuilt from 0.77:
 `Dirtside --live gate --bugs 3400 --men 200 --from 14 --focus -62,0,150,0,42 --bench`
 `Dirtside --live gate --bugs 3400 --men 200 --from 14 --focus -62,0,150,0,42 --bench --scale 0.77`
+
+## Comparison run (8 December 2026, the owner asked for it)
+Same scene (`--live gate --bugs 3400 --men 200 --from 14 --focus -62,0,150,0,42`), RTX 3060, 1920x1080 normal, headless through run.py --gpu.
+- v0.1.2 play copy: card 18.88 ms (volumes 2.59, ssao 0.79).
+- New at scale 1: card 18.47 ms (volumes 2.65, ssao 0.25, fog 0.15). At 0.77: 13.35 ms.
+- Whole-frame fps swings run to run here: the processor (gore, crowd ticks) sets it, not the card.
+- Stills (`E:/Dirtside-data/render-perf-shots`): the first new build's smoke was blotchy and grainy. Bisected to the longer steps through thin
+  smoke; removed. The final stills match v0.1.2's smoke; 0.77 is slightly softer, the bugs stay crisp.
+Merged as v0.1.3.
