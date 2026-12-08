@@ -12,6 +12,7 @@ public sealed partial class BattleSim
     private void Move(int i, ref Body b, float wx, float wz, bool face)
     {
         if (_w is not null && b.Role == Role.Driver && IsVehicle(i)) { DriveMove(i, ref b, wx, wz); return; } // v0.1.2 (drive W3): vehicles move only through the drive model
+        if (Resting(i) && !Steered(i)) { wx = wz = 0; } // v0.1.2 (squads W4): a body that gave up on a way stands until its rest is over
         var k = _d.Kinds[b.Kind]; float want = MathF.Sqrt(wx * wx + wz * wz), px = 0, pz = 0, side = 0, slow = 1; var half = _g.Half; var reach = k.Radius + 1.7f;
         float ux = want > 0.01f ? wx / want : 0, uz = want > 0.01f ? wz / want : 0; int x0 = HashAxis(b.X - reach, half), x1 = HashAxis(b.X + reach, half), z0 = HashAxis(b.Z - reach, half), z1 = HashAxis(b.Z + reach, half); var over = b.Over > 0; if (over) b.Over -= Dt;
         if (!over) for (var cz = z0; cz <= z1; cz++)
@@ -31,8 +32,8 @@ public sealed partial class BattleSim
         float nx = b.X + (b.VX + px) * Dt, nz = b.Z + (b.VZ + pz) * Dt; var edge = half - 2;
         if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Stuck(nx, nz) && !_g.Stuck(b.X, b.Z)) { if (!_g.Stuck(nx, b.Z)) nz = b.Z; else if (!_g.Stuck(b.X, nz)) nx = b.X; else { nx = b.X; nz = b.Z; } }
         b.X = Math.Clamp(nx, -edge, edge); b.Z = Math.Clamp(nz, -edge, edge); if (face && b.VX * b.VX + b.VZ * b.VZ > 0.09f) { b.Yaw = Turn(b.Yaw, MathF.Atan2(b.VX, b.VZ), k.Turn * Dt); if (b.Side == Side.Bugs) b.AimYaw = b.Yaw; }
-        // Nobody stays stuck: too little way for two seconds, and he tries another way round for a moment.
-        if (want > 0.6f) { b.SinceMoved += Dt; b.Held += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; } else if (b.SinceMoved > 2) { b.Stuck = 1.1f; b.Side2 = b.Dice.Chance(0.5f) ? 1.25f : -1.25f; b.SinceMoved = 0.6f; } } else { b.SinceMoved = b.Held = 0; b.LastX = b.X; b.LastZ = b.Z; }
+        // Nobody stays stuck: too little way for a while, and he goes round on the freer side (v0.1.2, squads W4: no longer a coin; walkers to a place are watched by GoTo, the rest here).
+        if (want > 0.6f) { b.SinceMoved += Dt; b.Held += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; } else if (b.SinceMoved > _d.Squads.StallAfter) { b.SinceMoved = 0.6f; if (!Watched(i) && !Steered(i)) HeldUp(i, ref b, ux, uz); /* review: never the man the player drives */ } } else { b.SinceMoved = b.Held = 0; b.LastX = b.X; b.LastZ = b.Z; }
     }
 
     /// <summary>Build 5: the share of speed liquid up to the hips takes. Men by the cell's mix of blood (liquid.wadeBlood) and bug juice (wadeJuice); vehicles times liquid.vehicleWade; bugs one number.</summary>
@@ -47,7 +48,8 @@ public sealed partial class BattleSim
         var d = MathF.Sqrt(d2); if (d < 0.02f) { px += first ? 1 : -1; pz += 0.3f; return; } var share = mass / (mass + k.Mass); if (d < reach) { var p = (reach - d) / reach * 7 * share; if (b.InTrench) p *= want > 0.3f ? 0.25f : 0.5f; px += dx / d * p; pz += dz / d * p; }
         if (want < 0.3f || b.InTrench) return; var ahead = -(dx * ux + dz * uz); if (ahead <= 0.1f) return; var across = -dx * -uz + -dz * ux; var gap = MathF.Abs(across) - reach * 0.85f; if (gap > 0) return; var theirs = vx * ux + vz * uz; if (theirs > want * 0.85f) return;
         // Somebody slower is ahead: lean to the side he is not on, and ease off when close.
-        var near = 1 - Math.Clamp((d - reach) / 1.6f, 0, 1); side += (across > 0.05f ? -1 : across < -0.05f ? 1 : first ? 1 : -1) * near * 0.9f * share * 1.6f; slow = MathF.Min(slow, 1 - MathF.Min(0.92f, (theirs < want * 0.4f ? 1.7f : 0.8f) * share) * near);
+        // v0.1.2 (squads W4): one coming the other way: both keep to the same hand (each his own right), so two streams flow past each other instead of meeting head on.
+        var near = 1 - Math.Clamp((d - reach) / 1.6f, 0, 1); var lean = theirs < -0.3f && MathF.Abs(across) < reach * 0.6f ? 1 : across > 0.05f ? -1 : across < -0.05f ? 1 : first ? 1 : -1; side += lean * near * 0.9f * share * 1.6f; slow = MathF.Min(slow, 1 - MathF.Min(0.92f, (theirs < want * 0.4f ? 1.7f : 0.8f) * share) * near);
     }
 
     private void KeepInTrench(ref Body b, ref float x, ref float z)
@@ -63,8 +65,9 @@ public sealed partial class BattleSim
     /// <summary>One step of a person's way to a place: along the trench where it helps, over the open where it doesn't, round what stands. True when there.</summary>
     private bool GoTo(int i, ref Body b, float x, float z, int node, float speed, float near, bool openOk = true)
     {
-        float tx = x, tz = z, dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < near && (node < 0 || b.InTrench)) { Move(i, ref b, 0, 0, false); return true; }
+        float tx = x, tz = z, dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < near && (node < 0 || b.InTrench)) { Arrived(i, ref b, x, z); Move(i, ref b, 0, 0, false); return true; }
         if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return false; }
+        if (Headway(i, ref b, x, z, node, d)) { Move(i, ref b, 0, 0, false); return true; } // v0.1.2 (squads W4): he tried every way round and holds where he is (Job Stuck), or he is close enough in a crowd
         if (b.InTrench)
         {
             var goal = node >= 0 ? node : _g.NodeOn(x, z) is var q && q != Footing.Nowhere ? q : -1; if (goal < 0 && openOk) { Leave(ref b); }
@@ -76,7 +79,7 @@ public sealed partial class BattleSim
             }
         }
         else if (node >= 0) { var here = _g.NodeOn(b.X, b.Z); if (here != Footing.Nowhere && _g.PathLength(here, node) is var way && (way < 14 + d * 1.6f || way < 1e5f && way < 14 + Over(ref b, x, z) * 1.6f)) Enter(ref b, here); }
-        if (!b.InTrench && Over(ref b, x, z) < 1e8f) { tx = b.WayX; tz = b.WayZ; }
+        if (!b.InTrench && Over(ref b, x, z) < 1e8f) { tx = b.WayX; tz = b.WayZ; if (_w is not null && b.Side == Side.Humans && d > 60) Lane(i, ref b, ref tx, ref tz); }
         dx = tx - b.X; dz = tz - b.Z; d = MathF.Sqrt(dx * dx + dz * dz); if (d < 1e-3f) { Move(i, ref b, 0, 0, false); return false; } var s = MathF.Min(speed, d * 4 + (tx == x && tz == z ? 0 : 2)); float ux = dx / d, uz = dz / d; if (!b.InTrench) Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * s, uz * s, true); return false;
     }
 
@@ -103,5 +106,134 @@ public sealed partial class BattleSim
         if (b.Stuck > 0) { b.Stuck -= Dt; float c = MathF.Cos(b.Side2), s = MathF.Sin(b.Side2), x = ux * c - uz * s; uz = ux * s + uz * c; ux = x; return; }
         if (!_g.Stuck(b.X + ux * 1.6f, b.Z + uz * 1.6f)) return;
         for (var a = 0.5f; a < 2.2f; a += 0.45f) for (var k = -1; k <= 1; k += 2) { float c = MathF.Cos(a * k), s = MathF.Sin(a * k), x = ux * c - uz * s, z = ux * s + uz * c; if (_g.Stuck(b.X + x * 1.6f, b.Z + z * 1.6f)) continue; ux = x; uz = z; return; }
+    }
+
+    // ---- v0.1.2 (squads W4): never stuck, never looping. ANALYSIS issue 5: a man with no headway for 2 s turned 72 degrees to a coin's side for a second and tried again, never
+    // asking for a new way; in a crowd of a hundred many could never come within 1.4 m of their place, so they walked to and fro for ever, and fast time skipped the count.
+    // Now: headway is measured towards the place (the way's length, not any step), counted by the tick (fast time too); a stall asks for a new way and goes round on the freer side,
+    // more each try; held up near his place in a crowd he is close enough; after tactics squads.stallTries tries he holds where he is (Job Stuck) until he is sent somewhere else.
+    // Bugs and others not walking to a place: the same tries by their steps; then a small bug climbs over the others, and at the end it rests (squads.stallRest) and tries again.
+
+    /// <summary>One body's way to its place: the place (GX, GZ), the least way left so far (Best) and the tick it was last bettered (Since), the tick GoTo last looked (Last), the tries,
+    /// how near counts as there in its crowd (Near), and Flags: <see cref="GaveUp"/>, <see cref="NearStall"/>.</summary>
+    private struct Trek { public int Since, Last, Rest; public float GX, GZ, Best, Near, TriedAt; public byte Tries, Flags; }
+    private const byte GaveUp = 1, NearStall = 2;
+    /// <summary>Each body's <see cref="Trek"/>, by its place in the list. Saved: it remembers how often he has tried.</summary>
+    private Trek[] _walk = [];
+    /// <summary>Held up (a stall) so far: our people and bugs, and how many gave up (stood still for good, or a bug's rest). Counted on every tick, fast time too.</summary>
+    private int _stallsMen, _stallsBugs, _gaveUpMen, _gaveUpBugs;
+    public int StallsMen => _stallsMen; public int StallsBugs => _stallsBugs; public int GaveUpMen => _gaveUpMen; public int GaveUpBugs => _gaveUpBugs;
+
+    /// <summary>The record of body i, made once for the whole list (any thread: one array wins, the rest are never used).</summary>
+    private ref Trek WalkOf(int i)
+    {
+        var w = _walk; if (w.Length < _b.Length) { Interlocked.CompareExchange(ref _walk, new Trek[_b.Length], w); w = _walk; } return ref w[i];
+    }
+
+    /// <summary>For the way maps (WayMaps.cs): how far a smoothed way looks down, and what a trench adds to an 8 m square.</summary>
+    internal int WayLookAhead => _d.Squads.LookAhead; internal byte WayTrenchCost => (byte)Math.Clamp(_d.Squads.TrenchCost, 0, 120);
+
+    /// <summary>GoTo watches this body's headway this tick or the last few (so Move's own stall leaves it alone).</summary>
+    private bool Watched(int i) => (uint)i < (uint)_walk.Length && _tick - _walk[i].Last <= 4 && _walk[i].Last > 0;
+
+    /// <summary>A body that gave up on its way and rests (bugs and others not walking to a place).</summary>
+    private bool Resting(int i) => (uint)i < (uint)_walk.Length && _walk[i].Rest > _tick;
+
+    /// <summary>There: the next way starts afresh.</summary>
+    private void Arrived(int i, ref Body b, float x, float z)
+    {
+        if (IsVehicle(i)) return; ref var w = ref WalkOf(i); if (w.Tries == 0 && w.Flags == 0) return; if ((w.Flags & GaveUp) != 0 && b.Job == BodyJob.Stuck) b.Job = BodyJob.None; w = new Trek { GX = x, GZ = z, Best = 0, Since = _tick, Last = _tick };
+    }
+
+    /// <summary>Headway towards a place, watched on every look. True: he stays where he is, because he gave up on it (Job Stuck) or is close enough in a crowd.</summary>
+    private bool Headway(int i, ref Body b, float x, float z, int node, float d)
+    {
+        if (IsVehicle(i) || b.Role == Role.Driver) return false; ref var w = ref WalkOf(i); var s = _d.Squads;
+        if (w.Last == 0 || (x - w.GX) * (x - w.GX) + (z - w.GZ) * (z - w.GZ) > 4) { if ((w.Flags & GaveUp) != 0 && b.Job == BodyJob.Stuck) b.Job = BodyJob.None; w = new Trek { GX = x, GZ = z, Best = Left(ref b, x, z, node, d), Since = _tick, Last = _tick }; return false; } // a new place: a new count
+        if ((w.Flags & GaveUp) != 0) { w.Last = _tick; b.Job = BodyJob.Stuck; return true; }
+        if (w.Rest > _tick) { w.Last = _tick; w.Since = w.Rest; return false; } // he stands a while (Move holds him), then tries again
+        if (w.Rest > 0) { w.Rest = 0; if (b.Job == BodyJob.Stuck) b.Job = BodyJob.None; } // rested: on again
+        var left = Left(ref b, x, z, node, d);
+        if (_tick - w.Last > 12) { w.Since = Math.Max(w.Since, _tick); w.Best = left; } // stopped a while (to shoot, to climb): the clock starts again from here
+        w.Last = _tick;
+        if ((w.Flags & NearStall) != 0 && d < w.Near) return true; // close enough: GoTo says he is there
+        if (left < w.Best - 0.5f) { w.Best = left; w.Since = Math.Max(w.Since, _tick); if (w.Tries > 0 && left < w.TriedAt - s.StallClear) w.Tries = 0; return false; } // real headway since the last stall (review): a long march through several crowds starts its tries again (Best only falls, so this can't loop)
+        if (_tick < w.Since || (_tick - w.Since) * Dt < s.StallAfter) return false;
+        // Held up. Close to his place in a crowd: that is as good as there.
+        w.Best = left; w.TriedAt = left; w.Near = s.CloseEnough + s.CloseCrowd * Math.Clamp(CrowdOf(b) / (float)Math.Max(1, s.Most), 0, 1); Count(i, b, false);
+        // Only a man walking to his post in the squad stops short of it: a man on an errand (a load, a crate, a building) must really get there, so he only stands a while.
+        var post = AtPost(i, b, x, z); if (post && d < w.Near) { w.Flags |= NearStall; return true; }
+        // Further off: a new way round what stands, and round the crowd on its freer side, further each try. After the last try he stays where he is.
+        if (++w.Tries > s.StallTries)
+        {
+            Count(i, b, true); if (post) { w.Flags |= GaveUp; b.Job = BodyJob.Stuck; return true; }
+            w.Tries = 0; w.Rest = _tick + (int)(s.StallRest / Dt); w.Since = w.Rest; b.Job = BodyJob.Stuck; return false;
+        }
+        float ux = (x - b.X) / MathF.Max(0.1f, d), uz = (z - b.Z) / MathF.Max(0.1f, d); GoRound(i, ref b, ux, uz, w.Tries); b.WayAt = 0; /* Over and the long way are worked out again */ w.Since = _tick + (int)(b.Stuck / Dt); return false;
+    }
+
+    /// <summary>How far he still has to go: along the trench, round what stands, or straight.</summary>
+    private float Left(ref Body b, float x, float z, int node, float d)
+    {
+        if (b.InTrench && node >= 0 && b.Node >= 0) { var way = _g.PathLength(b.Node, node); if (way < 1e5f) return way; }
+        return !b.InTrench && b.WayAt > 0 && _tick - b.WayAt < 40 && b.WayLong < 1e8f && b.WayLong > d && MathF.Abs(b.WayGX - x) + MathF.Abs(b.WayGZ - z) < 2 ? b.WayLong : d;
+    }
+
+    /// <summary>Whether x, z is this man's post in his squad (the place an order gave him), so close enough there is as good as there.</summary>
+    private bool AtPost(int i, in Body b, float x, float z)
+    {
+        if (b.Side != Side.Humans || (uint)b.Group >= (uint)Infantry || b.Role == Role.Hand) return false; var q = _squads[b.Group]; var k = i - q.First; if ((uint)k >= (uint)q.Count) return false;
+        float dx = q.PostX[k] - x, dz = q.PostZ[k] - z; return dx * dx + dz * dz < 4;
+    }
+
+    /// <summary>Men in his squad (or band) able to walk: a full squad is crowded.</summary>
+    private int CrowdOf(in Body b)
+    {
+        if (b.Side != Side.Humans || (uint)b.Group >= (uint)Infantry) return 0; var q = _squads[b.Group]; return q.Band < 0 ? q.Able : BandAble(q);
+    }
+
+    private void Count(int i, in Body b, bool gaveUp)
+    {
+        if (b.Side == Side.Bugs) Interlocked.Increment(ref gaveUp ? ref _gaveUpBugs : ref _stallsBugs); else Interlocked.Increment(ref gaveUp ? ref _gaveUpMen : ref _stallsMen);
+        if (gaveUp) return; Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Interlocked.Increment(ref Tally.StuckBugs); Interlocked.Increment(ref Tally.StuckBy[(int)_task[i].Duty & 15]); } else Interlocked.Increment(ref Tally.StuckMen); // the war's log reads these
+    }
+
+    /// <summary>Move's own stall, for bodies GoTo doesn't watch (bugs and their errands): round on the freer side; after the tries a small bug climbs over the others for a while,
+    /// and after that the body rests (squads.stallRest) and starts counting again. A body that got well away from where it began stalling starts again too.</summary>
+    private void HeldUp(int i, ref Body b, float ux, float uz)
+    {
+        if (IsVehicle(i)) return; ref var w = ref WalkOf(i); var s = _d.Squads;
+        if (w.Tries == 0 || (b.X - w.GX) * (b.X - w.GX) + (b.Z - w.GZ) * (b.Z - w.GZ) > 36) { w.Tries = 0; w.Flags = 0; w.GX = b.X; w.GZ = b.Z; }
+        Count(i, b, false); w.Tries++;
+        if (w.Tries <= s.StallTries) { GoRound(i, ref b, ux, uz, w.Tries); return; }
+        if (w.Tries == s.StallTries + 1 && b.Side == Side.Bugs && _d.Kinds[b.Kind].Radius < 1 && b.Over <= 0) { b.Over = 3; return; } // a small bug: over the others (the owner likes it)
+        Count(i, b, true); w.Rest = _tick + (int)(s.StallRest / Dt); w.Tries = 0; b.Stuck = 0; b.SinceMoved = 0;
+    }
+
+    /// <summary>A turn round the crowd for a moment, to the side with fewer bodies and no wall, further and longer each try.</summary>
+    private void GoRound(int i, ref Body b, float ux, float uz, int tries)
+    {
+        var a = _d.Squads.StallTurn * (1 + 0.25f * (tries - 1)); var side = FreerSide(i, b, ux, uz, a); b.Side2 = MathF.Min(1.5f, a) * side; b.Stuck = 0.8f + 0.4f * Math.Min(tries, 4);
+    }
+
+    /// <summary>+1 or -1: the side (as Round2 turns) with fewer bodies close ahead and no wall. Reads the hash only.</summary>
+    private float FreerSide(int i, in Body b, float ux, float uz, float a)
+    {
+        const float r = 3.5f; var half = _g.Half; float plus = 0, minus = 0; int x0 = HashAxis(b.X - r, half), x1 = HashAxis(b.X + r, half), z0 = HashAxis(b.Z - r, half), z1 = HashAxis(b.Z + r, half);
+        for (var cz = z0; cz <= z1; cz++) for (var cx = x0; cx <= x1;)
+        {
+            var from = Along(cz, ref cx, x1, out var to);
+            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I == i) continue; float dx = n.X - b.X, dz = n.Z - b.Z; if (dx * dx + dz * dz > r * r || dx * ux + dz * uz < -0.5f) continue; var across = -dx * uz + dz * ux; if (across > 0.1f) plus += 1 + n.R; else if (across < -0.1f) minus += 1 + n.R; }
+        }
+        float c = MathF.Cos(a), s = MathF.Sin(a);
+        if (_g.Stuck(b.X + (ux * c - uz * s) * 1.8f, b.Z + (ux * s + uz * c) * 1.8f)) plus += 50; if (_g.Stuck(b.X + (ux * c + uz * s) * 1.8f, b.Z + (-ux * s + uz * c) * 1.8f)) minus += 50;
+        return plus < minus ? 1 : minus < plus ? -1 : (b.Id & 1) == 0 ? 1 : -1;
+    }
+
+    /// <summary>Far from his place in a war, each man keeps his own lane beside the long way (by his place in the squad), so a squad doesn't file into one line and push through one gap.
+    /// Only where the lane is open and dry.</summary>
+    private void Lane(int i, ref Body b, ref float tx, ref float tz)
+    {
+        float dx = tx - b.X, dz = tz - b.Z, l = MathF.Sqrt(dx * dx + dz * dz); if (l < 4) return; var lane = ((b.Slot % 9) - 4) * 1.5f; float lx = tx - dz / l * lane, lz = tz + dx / l * lane; if (_g.Clear(b.X, b.Z, lx, lz)) { tx = lx; tz = lz; }
     }
 }

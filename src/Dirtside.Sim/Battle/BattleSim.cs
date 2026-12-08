@@ -138,7 +138,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
             if (b.Role == Role.Driver && _w is not null) DriveView(i, ref v); // v0.1.2 (drive W3): the front wheels' angle or the tracks' difference, and wheel spin (War/BattleSim.War.Drive.cs)
             v.Rockets = v.Legs = 0; if (b.Shell == SowerShell && b.Role == Role.Driver && _w is not null) SowerView(i, ref v); // Build 5: the Sower's rack and legs (BattleSim.War.Armed.cs)
             if (dead == 2) { v.X = _deadX[i]; v.Z = _deadZ[i]; v.Carrier = -1; v.Velocity = default; v.Lift = 0; } else if (Rises(b)) v.Lift -= Below(b); // Build 5: where it was last seen; coming up out of a hole
-            if (b.Act == Act.Dead) continue; if (b.Held >= 5 && b.Held - Dt < 5) { Tally.LastStuck = b.Id; if (b.Side == Side.Bugs) { Tally.StuckBugs++; Tally.StuckBy[(int)_task[i].Duty]++; } else Tally.StuckMen++; } if (b.Side == Side.Bugs) { bugs++; if (OnlyKnown && !Known(b) || _w is not null && (Hidden(b) || b.Where == WhereIs.Room && !ShowAll && !RoomSeen(i))) n--; /* v0.1.2 (rooms W4): nobody sees through walls */ } else if (b.Down) down++; else men++;
+            if (b.Act == Act.Dead) continue; /* v0.1.2 (squads W4): stalls are counted where they happen, on every tick, fast time too (BattleSim.Move.cs Count) */ if (b.Side == Side.Bugs) { bugs++; if (OnlyKnown && !Known(b) || _w is not null && (Hidden(b) || b.Where == WhereIs.Room && !ShowAll && !RoomSeen(i))) n--; /* v0.1.2 (rooms W4): nobody sees through walls */ } else if (b.Down) down++; else men++;
         }
         if (_w is not null) ShowWar(); _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down; Tally.Inside = inside;
     }

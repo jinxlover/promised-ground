@@ -105,7 +105,7 @@ public sealed partial class BattleSim
 
     private (Squad[], Tube[], Household[], Body[]) MusterWar(BattleSetup setup)
     {
-        var bodies = new List<Body>(); var squads = new List<Squad>(); var tubes = new List<Tube>(); var id = 0; var size = _d.Squads.Size; var crew = _d.Squads.Crew; var p = _w!.Planet;
+        var bodies = new List<Body>(); var squads = new List<Squad>(); var tubes = new List<Tube>(); var id = 0; var size = Math.Clamp(_d.Squads.Size, 1, Math.Max(1, _d.Squads.Most)); /* v0.1.2 (squads W4): never more than squads.most */ var crew = _d.Squads.Crew; var p = _w!.Planet;
         Squad Group(int count, Order order, Trade trade)
         {
             var q = new Squad(count) { I = squads.Count, First = bodies.Count, Count = count, Leader = bodies.Count, OldLeader = bodies.Count, Order = order, Nerve = 1, Spare = true, Trade = trade, Player = true, RearX = p.ShipX, RearZ = p.ShipZ, X = p.ShipX, Z = p.ShipZ }; squads.Add(q);
@@ -345,7 +345,7 @@ public sealed partial class BattleSim
     private float LongWay(ref Body b, float x, float z)
     {
         float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 60) return 0; float gx = x - b.WayGX, gz = z - b.WayGZ, wx = b.WayX - b.X, wz = b.WayZ - b.Z; if (b.WayAt > 0 && _tick - b.WayAt < 10 && gx * gx + gz * gz < 1 && wx * wx + wz * wz > 4) return b.WayLong;
-        if (!_w!.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ)) { b.WayX = x; b.WayZ = z; } else if (!_g.Clear(b.X, b.Z, b.WayX, b.WayZ)) _w.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ, 2); b.WayAt = _tick; b.WayGX = x; b.WayGZ = z; return b.WayLong = d;
+        if (!_w!.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ, smooth: true)) { b.WayX = x; b.WayZ = z; } /* v0.1.2 (squads W4): smoothed, looking ahead */ else if (!_g.Clear(b.X, b.Z, b.WayX, b.WayZ)) _w.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ, 2); b.WayAt = _tick; b.WayGX = x; b.WayGZ = z; return b.WayLong = d;
     }
 
     /// <summary>The same for a bug: down its household's map, until it is near. Round the Hive they know every stone.</summary>
@@ -358,7 +358,7 @@ public sealed partial class BattleSim
 
     private bool WayDown(ref Body b, Household h, float tx, float tz, float d, out float ox, out float oz)
     {
-        ox = oz = 0; if (d < 60 || h.Way == 0 || HomeGround(tx, tz) && HomeGround(b.X, b.Z) || !_w!.Ways.Next(h.Way - 1, b.X, b.Z, out var nx, out var nz)) return false;
+        ox = oz = 0; if (d < 60 || h.Way == 0 || HomeGround(tx, tz) && HomeGround(b.X, b.Z) || !_w!.Ways.Next(h.Way - 1, b.X, b.Z, out var nx, out var nz, smooth: true)) return false; // v0.1.2 (squads W4): smoothed, looking ahead
         ox = nx - b.X; oz = nz - b.Z; var l = MathF.Max(0.1f, MathF.Sqrt(ox * ox + oz * oz)); var lane = (((uint)b.Id * 2654435761u >> 24) / 255f - 0.5f) * 26; float ux = ox / l, uz = oz / l; ox -= uz * lane; oz += ux * lane; if (_g.Clear(b.X, b.Z, b.X + ox, b.Z + oz)) return true;
         // Something stands there: straight down the map, and round a corner step by step.
         if (!_g.Clear(b.X, b.Z, nx, nz) && _w.Ways.Next(h.Way - 1, b.X, b.Z, out var mx, out var mz, 2)) { nx = mx; nz = mz; } ox = nx - b.X; oz = nz - b.Z; return true;

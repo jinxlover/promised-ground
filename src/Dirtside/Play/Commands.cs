@@ -221,7 +221,13 @@ public sealed partial class Commands : IPlayPart
     /// <summary>One order for each of <see cref="_walkers"/>: side by side across the way they go, in rows when they are many. Changes nothing else and makes no garbage.</summary>
     private int Spread(Span<Order> into, OrderKind kind, Vector2 to, bool then)
     {
-        var many = _walkers.Count; if (many == 0) return 0; var mid = Vector2.Zero; foreach (var i in _walkers) mid += new Vector2(_g[i].X, _g[i].Z); mid /= many;
+        var many = _walkers.Count; if (many == 0) return 0;
+        if (many > 1 && many <= 128 && _fc?.Battle is { } rules) // v0.1.2 (squads W4): the rules lay several squads side by side, facing the way they go (BattleSim.Bands.cs LineUp)
+        {
+            Span<int> nums = stackalloc int[many]; var whole = true; for (var k = 0; k < many; k++) { nums[k] = _g[_walkers[k]].Number; whole &= !Partial(nums[k]) && _g[_walkers[k]].Side == Side.Humans; }
+            if (whole && rules.LineUp(nums, new Order(kind, -1, to.X, to.Y, Shape: ShapeNow, Then: then, Force: _force), into) is > 0 and var laid) return laid;
+        }
+        var mid = Vector2.Zero; foreach (var i in _walkers) mid += new Vector2(_g[i].X, _g[i].Z); mid /= many;
         var way = to - mid; var side = way.Length() < 8 ? new Vector2(0, 1) : Vector2.Normalize(new Vector2(-way.Y, way.X)); var all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_walkers); _sortDir = side; _sortBack = false; all.Sort(_byDir);
         var on = way.Length() < 8 ? new Vector2(-1, 0) : Vector2.Normalize(way); var rows = many <= 4 ? 1 : (int)MathF.Ceiling(many / MathF.Ceiling(MathF.Sqrt(many * 1.25f))); var wide = (many + rows - 1) / rows;
         _sortDir = on; _sortBack = true; for (var n = 0; n < many; n += rows) all.Slice(n, Math.Min(rows, many - n)).Sort(_byDir);

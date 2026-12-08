@@ -1966,8 +1966,19 @@
       "cooldown": {"name": "Seconds between charges", "means": "", "range": [0, 300]},
       "knockSpeed": {"name": "Men knocked by a charge: speed (m/s)", "means": "", "range": [0, 20]},
       "knockUp": {"name": "Men knocked by a charge: angle (degrees)", "means": "", "range": [0, 90], "more": true} } },
-    {"tab": "Battle size", "group": "How many", "at": "tactics.squads", "track": "squads", "numbers": {
-      "most": {"name": "Most squads of ours", "means": "", "step": 1, "acts": "new", "range": [0, 300]} } },
+    {"tab": "How they behave", "group": "Squads on the move", "at": "tactics.squads", "track": "squads", "numbers": {
+      "most": {"name": "Most men in a squad", "means": "", "step": 1, "range": [1, 200]},
+      "postGap": {"name": "Least room between men (m)", "means": "", "range": [0.8, 6]},
+      "lineGap": {"name": "Room between squads sent together (m)", "means": "", "range": [0, 40]},
+      "closeEnough": {"name": "Close enough when held up (m)", "means": "", "range": [0, 20]},
+      "closeCrowd": {"name": "Close enough, more for a full squad (m)", "means": "", "range": [0, 20]},
+      "stallAfter": {"name": "Seconds held up before another way", "means": "", "range": [0.5, 10]},
+      "stallTries": {"name": "Other ways tried before giving up", "means": "", "step": 1, "range": [1, 20]},
+      "stallTurn": {"name": "Turn round a crowd (radians)", "means": "", "range": [0.2, 1.6], "more": true},
+      "stallRest": {"name": "Bugs that gave up try again after (s)", "means": "", "range": [1, 120]},
+      "stallClear": {"name": "Tries start again after this much headway (m)", "means": "", "range": [1, 100], "more": true},
+      "lookAhead": {"name": "Long ways: squares looked ahead", "means": "", "step": 1, "range": [2, 16], "more": true},
+      "trenchCost": {"name": "Long ways: cost of crossing a trench", "means": "", "step": 1, "range": [0, 120], "more": true} } },
     {"tab": "Soldiers", "group": "Kit", "at": "items.items", "track": "sergeant", "numbers": {
       "inventory.slots": {"name": "Pack slots", "means": "", "step": 1, "range": [0, 40]},
       "inventory.reach": {"name": "Men give and take within (m)", "means": "", "range": [0, 10]},

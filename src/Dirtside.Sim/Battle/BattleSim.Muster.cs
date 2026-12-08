@@ -45,7 +45,7 @@ public sealed partial class BattleSim
     private (Squad[], Tube[], Household[], Body[]) Muster(BattleSetup setup)
     {
         var q = _d.Squads; var bodies = new List<Body>(); var squads = new List<Squad>(); var tubes = new List<Tube>(); var id = 0; var half = _field.SectorHalf;
-        var big = setup.Men >= 120 ? q.Howitzers : setup.Men >= 60 ? 1 : 0; var tubeCount = big + (setup.Men >= 120 ? q.Mortars : big); var inSquads = setup.Men - tubeCount * q.Crew; var many = Math.Max(1, (int)MathF.Round(inSquads / (float)q.Size)); var outposts = many >= 8 ? q.Outposts : 0;
+        var big = setup.Men >= 120 ? q.Howitzers : setup.Men >= 60 ? 1 : 0; var tubeCount = big + (setup.Men >= 120 ? q.Mortars : big); var inSquads = setup.Men - tubeCount * q.Crew; var many = Math.Max(Math.Max(1, (int)MathF.Round(inSquads / (float)q.Size)), (inSquads + Math.Max(1, q.Most) - 1) / Math.Max(1, q.Most)); /* v0.1.2 (squads W4): no squad over squads.most */ var outposts = many >= 8 ? q.Outposts : 0;
         var reserve = many >= 5 ? Math.Max(1, (int)MathF.Round(many * q.ReserveShare)) : 0; var front = many - outposts - reserve; var second = HasSecondLine; var back = FrontX(0) + (second ? 105 : 85);
         for (var s = 0; s < many; s++)
         {

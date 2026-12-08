@@ -68,10 +68,12 @@ public sealed partial class BattleSim
     /// <summary>Men of one trade into new squads of at most size, joined as a band when more than one. The new squads go into <see cref="_made"/> (a band once, by its head).</summary>
     private void Muster(ReadOnlySpan<int> men, int size)
     {
-        var head = -1; for (var from = 0; from < men.Length;)
+        // v0.1.2 (squads W4): a band never passes squads.most men; past it the next squad heads a band of its own.
+        var head = -1; var inBand = 0; for (var from = 0; from < men.Length;)
         {
-            var k = FreeSquad(); if (k < 0) return; var q = _squads[k]; var take = men.Slice(from, Math.Min(Math.Min(size, q.Count), men.Length - from)); from += take.Length; NewSquad(q, _squads[_b[take[0]].Group], take);
-            if (head < 0) { head = k; if (_madeN < _made.Length) _made[_madeN++] = k; } else { q.Band = head; _squads[head].Band = head; }
+            var k = FreeSquad(); if (k < 0) return; var q = _squads[k]; var take = men.Slice(from, Math.Min(Math.Min(Math.Min(size, q.Count), MostInSquad), men.Length - from)); from += take.Length; NewSquad(q, _squads[_b[take[0]].Group], take);
+            if (head >= 0 && inBand + take.Length > MostInSquad) head = -1;
+            if (head < 0) { head = k; inBand = take.Length; if (_madeN < _made.Length) _made[_madeN++] = k; } else { q.Band = head; _squads[head].Band = head; inBand += take.Length; }
         }
     }
 
