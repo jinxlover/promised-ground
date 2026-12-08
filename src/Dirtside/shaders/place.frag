@@ -100,6 +100,6 @@ void main()
     }
     result += albedo * mix(LAMP, FIRE, light.y * 0.6) * colour.r * max(lampOn, fireOn) * 7.0 * flicker * d.b;
     // v0.1.3 (look, playtest #8/#32): our buildings stay readable at night (not the bug works).
-    if (!isGrown) result += oursAtNight(s.albedo, n, worldPosition, frame.oursNight.z, frame.oursNight.y * 0.35);
+    if (!isGrown) result += oursAtNight(s.albedo, n, worldPosition, frame.nightSeen.z, frame.nightSeen.y * 0.35);
     outColour = vec4(result, 1.0);
 }

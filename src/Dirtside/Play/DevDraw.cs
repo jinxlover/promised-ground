@@ -15,14 +15,14 @@ public sealed partial class DevPart
     {
         ui.Text("Shown on the ground", Bone, 15); ui.Toggle("What each group does, and why", ref _groups); ui.SameLine(); ui.Toggle("Where they are going", ref _going); ui.Toggle("Paths", ref _paths); ui.SameLine(); ui.Toggle("Targets and lines of fire", ref _targets); ui.SameLine(); ui.Toggle("Hit circles", ref _circles);
         ui.Toggle("What the chosen squads see", ref _sight); ui.SameLine(); ui.Toggle("Cover and danger for the bugs", ref _danger); ui.Toggle("Trench net", ref _net); ui.SameLine(); ui.Toggle("Psybugs and their bugs", ref _links); ui.SameLine(); ui.Toggle("Where shells will land", ref _shells);
-        if (_sight) ui.Text(c.Chosen.Count == 0 && _body < 0 ? "Blue: select a squad, or click a soldier." : "Blue: what they see now.", Dim, 13); if (_danger) ui.Text("Green: no lookout sees it. Redder: more do. Violet cross: many died there lately and they remember.", Dim, 13); if (_net) ui.Text("White: front line. Blue: second line. Grey: the rest.", Dim, 13);
+        if (_sight) ui.Text(c.Chosen.Count == 0 && _body < 0 ? "Blue: select a squad, or click a soldier." : "Blue: what they see now. Ring: how far now; dashed: by day.", Dim, 13); if (_danger) ui.Text("Green: no lookout sees it. Redder: more do. Violet cross: many died there lately and they remember.", Dim, 13); if (_net) ui.Text("White: front line. Blue: second line. Grey: the rest.", Dim, 13);
         ui.Space(); ui.Toggle("Click a body to read about it", ref _pick); if (_body < 0) return; ui.SameLine(); ui.Toggle("Follow it", ref _follow); ui.SameLine(); if (ui.Button("Let go")) { _body = -1; _follow = false; return; }
         _sim!.Tell(_body, _tell); foreach (var l in _tell) ui.Text(l, null, 14); var n = 0; ui.Space(4); ui.Text("Its last choices", Dim, 14); for (var i = 0; i < _feed!.Kept && n < 5; i++) { ref readonly var e = ref _feed.Back(i); if (e.Event || e.D.Group || e.D.Who != _body) continue; ui.Text(FormattableString.Invariant($"{e.Tick / 20.0:0.0}  {_feed.Words(e)}"), null, 13); n++; } if (n == 0) ui.Text("None written down lately.", Dim, 13);
     }
 
     private void Ground(PlayContext c, IUi ui)
     {
-        var s = _sim!; var f = new Vector2((float)(c.Camera.Focus.X + c.Live.OriginX), (float)(c.Camera.Focus.Z + c.Live.OriginZ)); var r = Math.Clamp(c.Camera.ViewWidthMetres * 0.6f, 12, 120); if (_danger) Danger(s, ui, f, MathF.Min(r, 70)); if (_sight) Sight(c, s, ui, f, MathF.Min(r, 90)); if (_net) Net(s, ui, f, r);
+        var s = _sim!; var f = new Vector2((float)(c.Camera.Focus.X + c.Live.OriginX), (float)(c.Camera.Focus.Z + c.Live.OriginZ)); var r = Math.Clamp(c.Camera.ViewWidthMetres * 0.6f, 12, 120); if (_danger) Danger(s, ui, f, MathF.Min(r, 70)); if (_sight) Sight(c, s, ui, f, r); if (_net) Net(s, ui, f, r);
         if (_targets || _circles || _links || _body >= 0 && _tab == 1)
         {
             var n = s.CopyMinds(f.X, f.Y, r, _minds); for (var i = 0; i < n; i++)
@@ -57,10 +57,23 @@ public sealed partial class DevPart
         }
     }
 
+    /// <summary>What the chosen squads see now, square by square, over the whole of their day's reach (v0.1.3, playtest #47: the night's cut shows plainly), with a ring at how far
+    /// each sees now and a dashed one at how far it sees by day.</summary>
     private void Sight(PlayContext c, BattleSim s, IUi ui, Vector2 f, float r)
     {
         var own = _body >= 0 ? s.GroupOf(_body) : -1; if (c.Chosen.Count == 0 && own < 0) return; const float q = BattleSim.SquareSize;
-        for (var z = MathF.Floor((f.Y - r) / q) * q + q / 2; z < f.Y + r; z += q) for (var x = MathF.Floor((f.X - r) / q) * q + q / 2; x < f.X + r; x += q)
+        // The squares round the squads' reach (at most 400 m across), else round the middle of the view.
+        float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue; var any = false;
+        void Reach(int g)
+        {
+            if (!s.SightOf(g, out var gx, out var gz, out var now, out var day)) return; any = true; var reach = day + 8; x0 = MathF.Min(x0, gx - reach); z0 = MathF.Min(z0, gz - reach); x1 = MathF.Max(x1, gx + reach); z1 = MathF.Max(z1, gz + reach);
+            var at = new Vector2(gx, gz); ui.Ring(at, now, Blue, 2.5f);
+            if (now < day - 1) for (var k = 0; k < 48; k += 2) { float a = k * MathF.Tau / 48, b = (k + 1) * MathF.Tau / 48; ui.Line(at + new Vector2(MathF.Cos(a), MathF.Sin(a)) * day, at + new Vector2(MathF.Cos(b), MathF.Sin(b)) * day, Pale, 1.5f); }
+        }
+        if (own >= 0) Reach(own); foreach (var g in c.Chosen) Reach(g);
+        if (!any) { x0 = f.X - r; x1 = f.X + r; z0 = f.Y - r; z1 = f.Y + r; }
+        var mx = (x0 + x1) / 2; var mz = (z0 + z1) / 2; x0 = MathF.Max(x0, mx - 200); x1 = MathF.Min(x1, mx + 200); z0 = MathF.Max(z0, mz - 200); z1 = MathF.Min(z1, mz + 200);
+        for (var z = MathF.Floor(z0 / q) * q + q / 2; z < z1; z += q) for (var x = MathF.Floor(x0 / q) * q + q / 2; x < x1; x += q)
         {
             if (MathF.Abs(x) > s.HalfSize - 2 || MathF.Abs(z) > s.HalfSize - 2) continue; var sees = own >= 0 && s.Sees(own, x, z); if (!sees) foreach (var g in c.Chosen) if (s.Sees(g, x, z)) { sees = true; break; } if (sees) ui.Line(new(x, z - 0.9f), new(x, z + 0.9f), Blue with { W = 0.6f }, 4);
         }

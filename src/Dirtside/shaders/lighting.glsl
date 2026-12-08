@@ -134,7 +134,7 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 starsColour;         // rgb the stars, w our lamps now (1 by day, look.day.ourLamps at full night)
     vec4 plantGlow;           // rgb the plants' glow (soft blue-lilac), w how much thicker they stand on wet ground (look.day.plantWet)
     vec4 bugGlow;             // rgb the bugs' glow (pale yellow-green), w seconds a dead bug's glow fades
-    vec4 oursNight;           // v0.1.3 (look): x soft light on our men and vehicles, y their pale edge, z soft light on our buildings (all x the night; 0 by day)
+    vec4 nightSeen;           // v0.1.3 (look): x soft light on our men and vehicles, y their pale edge, z soft light on our buildings, w the moon's sheen on lakes (all x the night; 0 by day)
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;
@@ -329,7 +329,7 @@ vec3 hazed(vec3 colour, vec3 p)
 
 // v0.1.3 (look, playtest #8/#32): night cuts what our soldiers see, not what the player sees of his own side. Our men, labourers, vehicles and buildings take a soft, cool
 // light from about where the player looks from (fill: a share of their colour) and a pale edge round them (rim), so they read on dark ground; the ground and the bugs stay dark.
-// Both are 0 by day (frame.oursNight is scaled by the night).
+// Both are 0 by day (frame.nightSeen is scaled by the night).
 vec3 oursAtNight(vec3 albedo, vec3 n, vec3 p, float fill, float rim)
 {
     vec3 eye = normalize(frame.camera.xyz - p);

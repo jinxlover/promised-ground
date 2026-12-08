@@ -171,7 +171,7 @@ void main()
     // ---- From very far the patterns above would repeat, and rivers fall between the grid's points: there the land takes its colour from its own map, and slopes are drawn steeper than they are.
     float away = pc.misc.x > 0.0 ? smoothstep(0.9, 5.0, footprint) : 0.0, seen = 1.0, beyond = 0.0; vec2 onMap = whole * pc.misc.x + 0.5;
     if (pc.misc.x > 0.0) { lie *= 1.0 + 1.6 * smoothstep(0.4, 2.5, footprint) * (1.0 - away); if (pc.misc.y > 0.0) { vec2 over = max(abs(onMap - 0.5) - 0.5, 0.0) / pc.misc.x; seen = texture(landSeen, onMap).r; beyond = smoothstep(0.0, 250.0, max(over.x, over.y)); seen *= 1.0 - beyond; } }
-    if (away > 0.0) { vec3 far = mix(pow(texture(landMap, onMap).rgb, vec3(2.2)) * LOOK(LOOK_FAR_LAND), vec3(0.03), beyond); s.albedo = mix(s.albedo, far, away); lie *= 1.0 - away; s.bend *= 1.0 - away; s.rough = mix(s.rough, 0.95, away); s.ao = mix(s.ao, 1.0, away); puddle *= 1.0 - away; }
+    if (away > 0.0) { vec3 far = mix(pow(texture(landMap, onMap).rgb, vec3(2.2)) * LOOK(LOOK_FAR_LAND), vec3(0.03), beyond); s.albedo = mix(s.albedo, far, away); lie *= 1.0 - away; s.bend *= 1.0 - away; s.rough = mix(s.rough, 0.95, away); s.ao = mix(s.ao, 1.0, away); /* v0.1.3 (look, #44): from far, lakes stay water (the land's own shore), rivers come from the map's colour */ float lake = smoothstep(0.5, 3.0, shore); puddle = mix(puddle, lake, away); deep = mix(deep, max(deep, lake), away); }
 
     // ---- cracks (item 32). Glowing: thin, sparse, dull deep red lines in the few volcanic districts the land map marks (its alpha; Ground/GlowField.cs), never within
     // startClear of a start nor inside our influence (the map leaves those out), never on living ground, dug ground or ground torn by tunnels (only districts glow).
@@ -205,7 +205,7 @@ void main()
         vec2 wave = (vec2(textureLod(NOISE, (wrapped + t * 3.0) / 16.0, 1.0).b, textureLod(NOISE, (wrapped.yx - t * 2.0) / 16.0, 1.0).b) - 0.5) * 0.16 * smoothstep(0.5, 4.0, shore) * smoothstep(1.2, 0.1, footprint);
         vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.11 + 0.05 * step(0.0, shore)) * calm;
         // Shallow water is the mud seen through it, deep water is brown; how much sky it shows is up to the angle it is seen at.
-        lit.albedo = mix(lit.albedo, mix(lit.albedo * LOOK(LOOK_SHALLOW_WATER), frame.lookWater.rgb, smoothstep(0.15, 0.9, deep)), puddle); lit.metallic = puddle * frame.lookWater.w; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = puddle > 0.5 ? 0.08 : max(lit.roughness, 0.60); lit.occlusion = mix(lit.occlusion, 0.62, puddle); lit.translucency *= 1.0 - puddle;
+        lit.albedo = mix(lit.albedo, mix(lit.albedo * LOOK(LOOK_SHALLOW_WATER), frame.lookWater.rgb, smoothstep(0.15, 0.9, deep)), puddle); lit.metallic = 0.0; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = puddle > 0.5 ? mix(0.08, 0.3, away) : max(lit.roughness, 0.60); // v0.1.3 (look, #44): the mirror is drawn below lit.occlusion = mix(lit.occlusion, 0.62, puddle); lit.translucency *= 1.0 - puddle;
         // Where blood or juice ran into a river or lake: a short coloured plume at the inflow, leaning out from the bank, drawn in streaks downstream and fading (liquid-look W3).
         int plumes = int(lp.plumes.x); float plumeK = 0.0, plumeJuice = 0.0;
         for (int k = 0; k < plumes && k < 64; k++)
@@ -229,6 +229,17 @@ void main()
         lit.occlusion *= 1.0 - 0.72 * rim * puddle;
     }
     vec3 colour = shade(lit, worldPosition);
+    if (puddle > 0.0)
+    {
+        // v0.1.3 (look, playtest #44): water is water, near or far, by day and by night. It mirrors the sky (at least look waterMirror of it, more at a grazing look) and at night
+        // the moon: a soft sheen over all of it and a brighter path towards the moon (look.day.lakeMoon x the night, frame.nightSeen.w), so a lake reads as moonlit water, not a pit.
+        vec3 v = normalize(frame.camera.xyz - worldPosition), nw = normalize(lit.normal), r = reflect(-v, nw);
+        float fres = 0.02 + 0.98 * pow(1.0 - max(dot(nw, v), 0.0), 5.0);
+        vec3 mirror = skyRadiance(normalize(vec3(r.x, max(r.y, 0.02), r.z))) * max(fres, frame.lookWater.w) * lit.occlusion;
+        float toMoon = max(dot(r, frame.moonDirection.xyz), 0.0);
+        vec3 moon = frame.moonColour.rgb * frame.moonColour.w * frame.nightSeen.w * (0.4 + 0.6 * pow(toMoon, 8.0) + 2.0 * pow(toMoon, 64.0));
+        colour += (hazed(mirror + moon, worldPosition) - hazed(vec3(0.0), worldPosition)) * puddle;
+    }
     if (crack > 0.0) colour += hazed(LOOK(LOOK_GLOW_CRACK) * crack * (1.0 - puddle), worldPosition) - hazed(vec3(0.0), worldPosition); // the glow, through the haze
     // Sunlight from the far wall of a hole, which no shadow map knows: without it every crater is a black disc.
     float down = smoothstep(-0.05, -0.9, sunk); if (down > 0.0) colour += lit.albedo * (1.0 - 0.8 * puddle) * s.ao * frame.sunColour.rgb * LOOK(LOOK_WALL_LIGHT) * 0.085 * down;

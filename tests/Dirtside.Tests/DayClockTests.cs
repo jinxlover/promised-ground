@@ -72,7 +72,7 @@ public sealed class DayClockTests
         Assert.Equal(DayTime.Night(TickAt(look, 0), look.Day!), day.Night, 3); // the picture's night is the rules' night
     }
 
-    /// <summary>B4 R11: the point lights' count is the same in C# and GLSL (a mismatch moves every field after them), the night block (v0.1.3: then oursNight) closes the frame block on both sides,
+    /// <summary>B4 R11: the point lights' count is the same in C# and GLSL (a mismatch moves every field after them), the night block (v0.1.3: then nightSeen) closes the frame block on both sides,
     /// and the shipped lampSlots fits. Break: set MAX_POINT_LIGHTS to 16 in lighting.glsl.</summary>
     [Fact]
     public void The_light_counts_and_the_night_block_match_the_shaders()
@@ -80,7 +80,7 @@ public sealed class DayClockTests
         var glsl = File.ReadAllText(Path.Combine(Repo(), "src", "Dirtside", "shaders", "lighting.glsl"));
         Assert.Equal(Dirtside.Render.FrameLighting.MaxPointLights, int.Parse(Regex.Match(glsl, @"#define MAX_POINT_LIGHTS (\d+)").Groups[1].Value));
         Assert.Equal(32, Dirtside.Render.FrameLighting.MaxPointLights);
-        Assert.Matches(@"vec4 night;[^\n]*\n\s*vec4 moonDirection;[^\n]*\n\s*vec4 moonColour;[^\n]*\n\s*vec4 starsColour;[^\n]*\n\s*vec4 plantGlow;[^\n]*\n\s*vec4 bugGlow;[^\n]*\n\s*vec4 oursNight;[^\n]*\n\} frame;", glsl);
+        Assert.Matches(@"vec4 night;[^\n]*\n\s*vec4 moonDirection;[^\n]*\n\s*vec4 moonColour;[^\n]*\n\s*vec4 starsColour;[^\n]*\n\s*vec4 plantGlow;[^\n]*\n\s*vec4 bugGlow;[^\n]*\n\s*vec4 nightSeen;[^\n]*\n\} frame;", glsl);
         var size = System.Runtime.CompilerServices.Unsafe.SizeOf<Dirtside.Render.FrameConstants>(); Assert.Equal(0, size % 16);
         Assert.Equal(size - 7 * 16, (int)System.Runtime.InteropServices.Marshal.OffsetOf<Dirtside.Render.FrameConstants>(nameof(Dirtside.Render.FrameConstants.Night)));
         var slots = BattleData.Load().Look.Day!.LampSlots; Assert.InRange(slots, 0, Dirtside.Render.FrameLighting.MaxPointLights);
