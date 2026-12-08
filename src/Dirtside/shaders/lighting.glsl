@@ -151,6 +151,7 @@ layout(set = 0, binding = 3) uniform sampler2D ambientOcclusionMap;
 // Per volume slot light grid: r transmittance to the sun, g sky visibility, b fire glow, a blurred optical depth to the
 // sun for the multiple-scattering fill (FrameLighting.VolumeLight).
 layout(set = 0, binding = 4) uniform sampler3D volumeLight;
+#include "rt.glsl"
 
 // v0.1.3 (perf, playtest 13): the bits of the point lights that may reach p (lowest first, as the lights are numbered): only those are asked. Outside the grid none reaches.
 uint pointLightsAt(vec3 p)

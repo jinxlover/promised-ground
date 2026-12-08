@@ -43,15 +43,17 @@ public static unsafe partial class ShaderLoader
         };
 
         var source = Preprocess(path, stageDefine);
-
-        // Compiling takes far longer than the rest of loading, so what was compiled is kept, by what it was compiled from.
-        key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes($"{typeof(ShaderC).Assembly.FullName} {kind} {source}")))[..40];
+        key = Key(kind.ToString(), source);
         if (Kept(key) is { } ready)
             return ready;
+        // Compiling takes far longer than the rest of loading, so what was compiled is kept, by what it was compiled from.
 
         using var compiler = ShaderC.CreateCompiler();
         using var options = ShaderC.CreateCompilerOptions();
         options.SetOptimizationLevel(OptimizationLevel.Performance);
+        // RT: ray queries need Vulkan 1.2 or newer as the target; the game asks for 1.3 anyway.
+        options.SetTargetEnv(TargetEnv.Vulkan, (uint)EnvVersion.Vulkan_1_3);
+        options.SetTargetSpirv(SpirvVersion._1_6);
         CompilationResult spirv;
         try
         {
@@ -69,6 +71,14 @@ public static unsafe partial class ShaderLoader
             return bytes;
         }
     }
+
+    /// <summary>RT: what the shaders are compiled for. Part of the key, because the folder of kept shaders is shared with the plain game.</summary>
+    public const string Target = "vk1.3 spv1.6 rt";
+
+    /// <summary>The name a compiled shader is kept under: by what it was compiled from, with what, for what. Public for the checks.</summary>
+    public static string Key(string kind, string source, string target = Target) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(target.Length == 0
+            ? $"{typeof(ShaderC).Assembly.FullName} {kind} {source}" : $"{typeof(ShaderC).Assembly.FullName} {target} {kind} {source}")))[..40];
 
     private static VkShaderModule Module(GpuContext gpu, byte[] spirv, string fileName)
     {
@@ -137,6 +147,9 @@ public static unsafe partial class ShaderLoader
         var body = Expand(path, included, 0);
         var lines = body.Split('\n').ToList();
         var versionLine = lines.FindIndex(l => l.TrimStart().StartsWith("#version", StringComparison.Ordinal));
+        // RT: every shader may trace (lighting.glsl includes rt.glsl), so every one is GLSL 4.60 with the ray query extension. No file's own line is edited.
+        if (versionLine < 0) throw new InvalidOperationException($"Shader {path} has no #version line.");
+        lines[versionLine] = "#version 460"; lines.Insert(++versionLine, "#extension GL_EXT_ray_query : require");
         lines.Insert(versionLine + 1, $"#define {stageDefine} 1"); lines.Insert(versionLine + 2, FormattableString.Invariant($"#define GRAVITY {Dirtside.Sim.Planet.Gravity:0.0###}"));
         return string.Join('\n', lines);
     }

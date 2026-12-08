@@ -137,6 +137,9 @@ public sealed class FrameRenderer : IDisposable
     private readonly FrameLighting _frame;
     private readonly ShadowPass _shadow;
     private readonly SsaoPass _ssao;
+    private readonly Rt.RayScene _rays; // RT
+    /// <summary>RT: everything rays can hit this frame. Parts add to it in their Prepare.</summary>
+    public Rt.RayScene Rays => _rays;
     private readonly PostPass _post;
     private readonly GpuTimer _timer;
     private Matrix4x4? _previousViewProj;
@@ -213,7 +216,8 @@ public sealed class FrameRenderer : IDisposable
             _frame = new FrameLighting(gpu);
             _shadow = new ShadowPass(gpu, quality.ShadowResolution);
             _ssao = new SsaoPass(gpu, _frame, Scene) { Samples = quality.SsaoSamples };
-            _frame.Bind(_shadow.Map, _ssao.Output);
+            _rays = new Rt.RayScene(gpu); // RT
+            _frame.Bind(_shadow.Map, _ssao.Output, _rays, _rays.NoBounce, VkImageLayout.ShaderReadOnlyOptimal);
             if (earth is not null)
             {
                 Ground = new Dirtside.Ground.GroundPass(gpu, _frame, earth);
@@ -339,6 +343,7 @@ public sealed class FrameRenderer : IDisposable
         Fog?.Prepare(info, ref constants);
         _frame.Update(constants);
 
+        _rays.Begin(info.CameraPosition); // RT: before any part's Prepare adds to the scene
         Terrain?.PrepareMarks(time);
         if (Ground is { } plants && Look.Day is { } dayLook) { plants.PlantsMost = dayLook.Plants; plants.PlantsNear = dayLook.PlantNear; } // v0.1.2 (night W1): the glowing plants' numbers
         Ground?.Prepare(info);
@@ -350,6 +355,8 @@ public sealed class FrameRenderer : IDisposable
         _gpu.SubmitAndWait(commands =>
         {
             _timer.Begin(commands);
+            _rays.Record(commands); // RT: the scene's tree, before anything traces
+            _timer.Mark(commands, "rt build");
             Terrain?.RecordMarks(commands);
             Ground?.Record(commands);
             _shadow.Record(commands, cascades, Casters);
@@ -466,6 +473,7 @@ public sealed class FrameRenderer : IDisposable
         Ground?.Dispose();
         Terrain?.Dispose();
         _ssao?.Dispose();
+        _rays?.Dispose(); // RT
         _shadow?.Dispose();
         _frame?.Dispose();
         Scene?.Dispose();
