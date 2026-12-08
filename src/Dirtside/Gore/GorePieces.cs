@@ -93,7 +93,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
     private (GpuBuffer, GpuBuffer) Upload()
     {
         _counts = new int[Shapes.All.Count * 3]; _ranges = new (int, int)[_counts.Length];
-        (_rays ??= new Dirtside.Render.Rt.RtGore(_g.Gpu)).Build(Shapes); // RT: the new shapes' ray meshes, where their triangles are uploaded
+        if (_g.Gpu.HasRays) (_rays ??= new Dirtside.Render.Rt.RtGore(_g.Gpu)).Build(Shapes); // RT: the new shapes' ray meshes, where their triangles are uploaded (none without rays)
         return (GpuBuffer.CreateStatic<MeshVertex>(_g.Gpu, CollectionsMarshal.AsSpan(Shapes.Vertices), VkBufferUsageFlags.VertexBufferBit), GpuBuffer.CreateStatic<uint>(_g.Gpu, CollectionsMarshal.AsSpan(Shapes.Indices), VkBufferUsageFlags.IndexBufferBit));
     }
 

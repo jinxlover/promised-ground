@@ -96,7 +96,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
         _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _maskOf = new int[kinds.Length]; _trackRow = new int[kinds.Length]; _levels = new Level[kinds.Length][]; _heldRuns = new Run[]?[kinds.Length];
         try
         {
-            _rt = new Dirtside.Render.Rt.RtCrowd(gpu, kinds, say); // RT: before Room, which sizes its lists
+            _rt = gpu.HasRays ? new Dirtside.Render.Rt.RtCrowd(gpu, kinds, say) : null; // RT: before Room, which sizes its lists; none on a card without rays
             var points = new List<CrowdPoint>(); var skins = new List<CrowdSkin>(); var indices = new List<uint>(); var rows = new List<Vector4>(); var looks = new List<Vector4>();
             for (var k = 0; k < kinds.Length; k++)
             {

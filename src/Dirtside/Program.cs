@@ -331,7 +331,7 @@ namespace Dirtside
                     $"Animated soldiers: {world.Skinned.InstanceCount} ({world.Skinned.LastTriangles} triangles drawn); still shadow cascades {(renderer.LastStaticShadowKept ? "kept" : "redrawn")} on the last frame"));
                 // rt-prove review: this look test's soldiers, vehicles and ground are not in the ray scene, so they cast no ray shadow here.
                 // The game's own path (--live, --play) has them. Said on every run so no one compares these shadowless units with the plain copy.
-                Console.WriteLine("Ray scene: still scenery only; soldiers and vehicles here cast no shadow (the game's --live and --play views have them)");
+                if (renderer.Rays is not null) Console.WriteLine("Ray scene: still scenery only; soldiers and vehicles here cast no shadow (the game's --live and --play views have them)");
                 Console.WriteLine(world.Meshes.TextureSummary);
                 Console.WriteLine(FormattableString.Invariant(
                     $"Ground: {renderer.Terrain.TriangleCount} triangles; scenery {world.Meshes.InstanceCount} instances, {world.Meshes.LastTriangles} mesh triangles drawn. GPU frame time {frameMs:F2} ms = {1000.0 / frameMs:F0} fps at {capture.Width}x{capture.Height} ({string.Join(", ", sums.Select(p => $"{p.Key} {p.Value:F2}"))})"));

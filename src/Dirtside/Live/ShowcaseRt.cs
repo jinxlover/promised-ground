@@ -36,7 +36,8 @@ public static class ShowcaseRt
     /// <summary>After every measured frame: the governor's numbers go to the renderer for the next one; the film's frames are counted.</summary>
     public static void Frame(LiveContext c, int filmFrame)
     {
-        var rays = c.Renderer.Rays; if (_rays is { } g && !ReferenceEquals(rays.Budget, g.Budget)) rays.Budget = g.Budget;
+        if (c.Renderer.Rays is not { } rays) return; // a card without rays: nothing of this copy's to count (the film is then plain lighting under this copy's name)
+        if (_rays is { } g && !ReferenceEquals(rays.Budget, g.Budget)) rays.Budget = g.Budget;
         if (filmFrame < 0) return;
         _frames++; _instances += rays.Count; _sceneDropped += rays.Dropped; if (_rays is { } r && r.Budget != r.Start) _scaled++;
         var shot = ShowcaseShots.Where(filmFrame / (double)ShowcaseShots.Fps).Shot; _shotFrames[shot]++;

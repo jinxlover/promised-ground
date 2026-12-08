@@ -140,6 +140,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
 
     private void RayMeshFor(Kind k)
     {
+        if (!_gpu.HasRays) return; // a card without rays has no scene
         var level = k.Model.Levels[Math.Min(1, k.Model.Levels.Count - 1)];
         if (RayMesh(level, k.AllMoving ? level.Indices.Length : level.StillIndices, k.Model.Grown) is { } m) { k.RaySource = new BlasSource(m.Positions, m.Indices); k.RayTone = RayTone(level.Vertices, k.Model.Grown); _rayDue.Add(k); }
     }

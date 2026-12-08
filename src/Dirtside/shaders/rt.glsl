@@ -1,5 +1,7 @@
 // RT: what every shader needs to trace rays (included by lighting.glsl; Render/Rt/RayScene.cs fills the bindings).
-// The loader makes every shader GLSL 4.60 with GL_EXT_ray_query (Gfx/ShaderLoader.cs Preprocess).
+// On a card with rays the loader makes every shader GLSL 4.60 with GL_EXT_ray_query and defines RT (Gfx/ShaderLoader.cs Preprocess).
+// v0.1.5: on a card without, RT is not defined: nothing here traces and set 0 has no bindings past 6. A surface may still set rtBias and rtSkip
+// (they change nothing then); the files that use the rest pick v0.1.4's lines with #ifdef RT / #else.
 #ifndef RT_GLSL
 #define RT_GLSL
 
@@ -11,6 +13,12 @@
 #define RT_CUTAWAY 16u   // what the cut-away view hides
 #define RT_ALL (RT_STATIC | RT_RIGID | RT_PROXY | RT_HERO)
 
+#ifndef RT
+// The plain lighting: what a surface may set before it is lit, read by nothing.
+float rtBias = 0.03;
+bool rtSkip = false;
+float rtGroundBias(vec3 p) { return 0.0; }
+#else
 layout(set = 0, binding = 7) uniform accelerationStructureEXT sceneTlas;
 // Bounce light of this frame's ambient pass (rt_ambient.comp): rgb the light that reaches the pixel's surface from all round it, a how far it is to be
 // believed (0 where nothing was traced: the sky, the held view, far from where the camera looks).
@@ -178,4 +186,5 @@ vec3 rtLightsBack(vec3 p, vec3 n)
     return back;
 }
 
+#endif // RT
 #endif

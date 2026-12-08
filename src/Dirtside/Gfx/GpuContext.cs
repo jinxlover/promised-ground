@@ -72,10 +72,13 @@ public sealed unsafe class GpuContext : IDisposable
     /// <summary>Creates a context that can also present to <paramref name="window"/> (GLFW must be initialised).</summary>
     public static GpuContext CreateForWindow(GlfwWindow window) => new(window);
 
-    /// <summary>For tests of what the player is told: "novulkan", "old", "feature", "noray" (Play/PlaySmoke.cs, --pretend).</summary>
+    /// <summary>For tests of what the player is told: "novulkan", "old", "feature"; "noray": a card that cannot trace rays, lit plainly (Play/PlaySmoke.cs, --pretend).</summary>
     public static string Pretend { get; set; } = "";
     /// <summary>The card shares the PC's memory (a processor's own graphics).</summary>
     public bool Shared { get; }
+    /// <summary>v0.1.5: the card can trace rays (ray queries and acceleration structures), so the game lights with rays; without, it lights as v0.1.4 did
+    /// (shadow cascades, SSAO, the two-colour sky). Picked once, by the card, when the context is made; <see cref="Pretend"/> "noray" says it cannot.</summary>
+    public bool HasRays { get; }
     /// <summary>RT: what the start of an acceleration structure's scratch space must be rounded up to (bytes).</summary>
     public ulong ScratchAlignment { get; } = 128;
     /// <summary>The longest side a 3D image may have. NVIDIA's newer cards: 16384, others 2048 to 8192.</summary>
@@ -192,7 +195,7 @@ public sealed unsafe class GpuContext : IDisposable
             Surface = new VkSurfaceKHR((nint)surfaceHandle);
         }
 
-        try { (PhysicalDevice, QueueFamily, DeviceName) = PickDevice(Instance, Surface); }
+        try { (PhysicalDevice, QueueFamily, DeviceName, HasRays) = PickDevice(Instance, Surface); }
         catch (Exception e) when (_messenger.IsNull()) { throw Refuse(Instance, Surface, e); }
         var about = PhysicalDevice.GetProperties(); Shared = about.DeviceType != VkPhysicalDeviceType.DiscreteGpu; Longest3D = about.Limits.MaxImageDimension3D;
         if (int.TryParse(Environment.GetEnvironmentVariable("DIRTSIDE_3D_LIMIT"), out var less)) Longest3D = Math.Min(Longest3D, less); // as another card would have it
@@ -201,14 +204,16 @@ public sealed unsafe class GpuContext : IDisposable
         if (window is not null)
             VulkanHelpers.AddSwapchainExtensions(deviceExtensions);
         VulkanHelpers.AddMandatoryIfSupportedDeviceExtensions(deviceExtensions, PhysicalDevice);
-        // RT: this copy is ray traced only. PickDevice has already refused a card without these.
-        deviceExtensions.Add(VK.KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
-        deviceExtensions.Add(VK.KHR_RAY_QUERY_EXTENSION_NAME);
-        deviceExtensions.Add(VK.KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
-        var accelProperties = new VkPhysicalDeviceAccelerationStructurePropertiesKHR();
-        var properties2 = new VkPhysicalDeviceProperties2 { Next = &accelProperties };
-        PhysicalDevice.GetProperties2(ref properties2);
-        ScratchAlignment = Math.Max(1u, (ulong)accelProperties.MinAccelerationStructureScratchOffsetAlignment);
+        // RT: the ray extensions only on a card that has them (HasRays); a card without is made as v0.1.4 made it.
+        foreach (var name in DeviceExtensionsFor(HasRays))
+            deviceExtensions.Add(name);
+        if (HasRays)
+        {
+            var accelProperties = new VkPhysicalDeviceAccelerationStructurePropertiesKHR();
+            var properties2 = new VkPhysicalDeviceProperties2 { Next = &accelProperties };
+            PhysicalDevice.GetProperties2(ref properties2);
+            ScratchAlignment = Math.Max(1u, (ulong)accelProperties.MinAccelerationStructureScratchOffsetAlignment);
+        }
 
         var priority = 1.0f;
         // RT: structs made with `new T { }` so BRUTAL sets sType. 13 -> 12 (buffer addresses) -> acceleration structures -> ray queries.
@@ -216,7 +221,9 @@ public sealed unsafe class GpuContext : IDisposable
         var rayQuery = new VkPhysicalDeviceRayQueryFeaturesKHR { RayQuery = true };
         var accel = new VkPhysicalDeviceAccelerationStructureFeaturesKHR { AccelerationStructure = true, Next = &rayQuery };
         var features12 = new VkPhysicalDeviceVulkan12Features { BufferDeviceAddress = true, Next = &accel };
-        var features13 = new VkPhysicalDeviceVulkan13Features { DynamicRendering = true, ShaderTerminateInvocation = true, ShaderDemoteToHelperInvocation = true, Next = &features12 };
+        // Without rays: only dynamic rendering, as v0.1.4 (its shaders are SPIR-V 1.0, where discard is a plain kill).
+        var features13 = HasRays ? new VkPhysicalDeviceVulkan13Features { DynamicRendering = true, ShaderTerminateInvocation = true, ShaderDemoteToHelperInvocation = true, Next = &features12 }
+            : new VkPhysicalDeviceVulkan13Features { DynamicRendering = true };
         // Anisotropic filtering keeps ground textures sharp at the camera's grazing angles.
         // Fragment stores: the particles write what TAA should know about each pixel (SceneTargets.Particles).
         var features = new VkPhysicalDeviceFeatures { SamplerAnisotropy = true, FragmentStoresAndAtomics = true };
@@ -246,7 +253,7 @@ public sealed unsafe class GpuContext : IDisposable
                 PhysicalDevice = PhysicalDevice,
                 Device = Device,
                 VulkanApiVersion = (uint)ApiVersion,
-                Flags = VmaAllocatorCreateFlags.BufferDeviceAddressBit, // RT: acceleration structure inputs are found by address
+                Flags = HasRays ? VmaAllocatorCreateFlags.BufferDeviceAddressBit : VmaAllocatorCreateFlags.None, // RT: acceleration structure inputs are found by address
             }
         );
 
@@ -263,7 +270,7 @@ public sealed unsafe class GpuContext : IDisposable
         );
         _fence = Device.CreateFence(VkFenceCreateFlags.None, null);
 
-        var memory = Memory(); Console.WriteLine(FormattableString.Invariant($"GPU: {DeviceName}{(Shared ? " (shares the PC's memory)" : "")}, Vulkan {Version((uint)about.ApiVersion)}, driver {about.DriverVersion:X}, {memory.Has >> 20} MB, free for us now {memory.Allowed - memory.Held >> 20} MB, 3D images up to {Longest3D}, ray queries on"));
+        var memory = Memory(); Console.WriteLine(FormattableString.Invariant($"GPU: {DeviceName}{(Shared ? " (shares the PC's memory)" : "")}, Vulkan {Version((uint)about.ApiVersion)}, driver {about.DriverVersion:X}, {memory.Has >> 20} MB, free for us now {memory.Allowed - memory.Held >> 20} MB, 3D images up to {Longest3D}, ray queries {(HasRays ? "on" : "off: plain lighting")}"));
         Console.WriteLine(ValidationEnabled
             ? $"Vulkan validation: on (synchronization validation {(ShaderAccessSyncValidation ? "on, including shader accesses" : SyncValidationEnabled ? "on, WITHOUT shader accesses" : "NOT available")})"
             : ValidationRequested
@@ -335,10 +342,11 @@ public sealed unsafe class GpuContext : IDisposable
 
     private static string Version(uint v) => $"{v >> 22 & 0x7F}.{v >> 12 & 0x3FF}.{v & 0xFFF}";
 
-    /// <summary>The best card that can do all the game needs: a card of its own before the processor's graphics, then the one with more memory. Says in the log what was found and what was missing.</summary>
-    private static (PhysicalDevice, int, string) PickDevice(Instance instance, VkSurfaceKHR surface)
+    /// <summary>The best card that can do all the game needs: a card of its own before the processor's graphics, then the one with more memory. Says in the log what was found and what was missing.
+    /// v0.1.5: whether it can trace rays is not something it must have: a card without is lit as v0.1.4 lit. Of two cards of the same kind, the one with rays first.</summary>
+    private static (PhysicalDevice, int, string, bool) PickDevice(Instance instance, VkSurfaceKHR surface)
     {
-        (PhysicalDevice, int, string)? best = null; (int, long) worth = default; var found = new List<string>(); var lacking = false; var otherLack = false; var names = new List<string>();
+        (PhysicalDevice, int, string, bool)? best = null; (int, int, long) worth = default; var found = new List<string>(); var lacking = false; var names = new List<string>();
         foreach (var candidate in instance.PhysicalDevices)
         {
             var properties = candidate.GetProperties(); var name = Utf8.GetString(properties.DeviceName); var family = candidate.FindQueueFamily(VkQueueFlags.GraphicsBit); var missing = new List<string>();
@@ -349,31 +357,28 @@ public sealed unsafe class GpuContext : IDisposable
             {
                 var f13 = new VkPhysicalDeviceVulkan13Features(); var f = new VkPhysicalDeviceFeatures2 { Next = &f13 }; candidate.GetFeatures2(ref f);
                 if (!f13.DynamicRendering) missing.Add("dynamicRendering"); if (!f.Features.SamplerAnisotropy || Pretend == "feature") missing.Add("samplerAnisotropy"); if (!f.Features.FragmentStoresAndAtomics) missing.Add("fragmentStoresAndAtomics");
-                if (LacksRays(candidate)) missing.Add(Rays); // RT
                 if (family < 0) missing.Add("a graphics queue"); else if (!surface.IsNull() && (!candidate.SupportsExtension("VK_KHR_swapchain"u8) || !candidate.GetSurfaceSupportKHR(family, surface))) missing.Add("showing pictures in a window");
             }
-            found.Add($"{name} ({properties.DeviceType}): {Verdict(acted, missing)}"); if (!acted && missing.Count > 0 && !(missing.Count == 1 && missing[0] == Rays)) otherLack = true; Console.WriteLine("Card found: " + found[^1]);
+            var rays = !acted && missing.Count == 0 && !LacksRays(candidate);
+            found.Add($"{name} ({properties.DeviceType}): {Verdict(acted, missing, rays)}"); Console.WriteLine("Card found: " + found[^1]);
             if (acted) continue; names.Add(name); if (missing.Count > 0) { lacking |= (uint)properties.ApiVersion >= (uint)ApiVersion && Pretend != "old"; continue; }
-            var now = (properties.DeviceType == VkPhysicalDeviceType.DiscreteGpu ? 2 : 1, MemoryOf(candidate, false).Has); if (best is null || now.CompareTo(worth) > 0) (best, worth) = ((candidate, family, name), now);
+            var now = (properties.DeviceType == VkPhysicalDeviceType.DiscreteGpu ? 2 : 1, rays ? 1 : 0, MemoryOf(candidate, false).Has); if (best is null || now.CompareTo(worth) > 0) (best, worth) = ((candidate, family, name, rays), now);
         }
         if (best is { } b) return b; var list = string.Join(" and ", names.Distinct()); var detail = found.Count == 0 ? "Vulkan found no cards" : string.Join("; ", found);
         throw new PlainTrouble(names.Count == 0 ? "The game found no graphics card it can use.\n\n" + PlainTrouble.Driver
-            : lacking && !otherLack ? NoRays(list)
             : lacking ? $"The graphics card in this PC ({list}) cannot do something the game needs. The log says what.\n\n" + PlainTrouble.Driver
             : $"The graphics card in this PC ({list}), or its driver, is too old for the game. It needs Vulkan 1.3.\n\n" + PlainTrouble.Driver + "\n\nIf it still says this with the newest driver, the card is too old.", detail);
     }
 
-    // RT: this copy draws with ray queries only. A card without them is refused with a plain message (no other picture exists here).
-    public const string Rays = "ray queries";
+    /// <summary>What the log says about one card: whether it traces rays or is lit plainly. Public for the checks.</summary>
+    public static string Verdict(bool acted, IReadOnlyList<string> missing, bool rays) => acted ? "not a real card" : missing.Count == 0 ? rays ? "good, ray queries" : "good, no ray queries (plain lighting)" : "lacks " + string.Join(", ", missing);
 
-    /// <summary>What the log says about one card. Public for the checks.</summary>
-    public static string Verdict(bool acted, IReadOnlyList<string> missing) => acted ? "not a real card" : missing.Count == 0 ? "good" : "lacks " + string.Join(", ", missing);
-
-    /// <summary>A card needs the three extensions and the three features; <see cref="Pretend"/> "noray" says it has none. Public for the checks.</summary>
+    /// <summary>To trace rays a card needs the three extensions and the three features; <see cref="Pretend"/> "noray" says it has none. Public for the checks.</summary>
     public static bool LacksRays(bool extensions, bool features) => !extensions || !features || Pretend == "noray";
 
-    /// <summary>What the player is told when the only thing a card can't do is trace rays.</summary>
-    public static string NoRays(string cards) => $"The graphics card in this PC ({cards}) cannot do ray tracing, which this ray-traced copy of the game needs.\n\n" + PlainTrouble.Driver + "\n\nIf it still says this with the newest driver, the card cannot run this copy.";
+    /// <summary>The device extensions asked for beyond the swapchain and BRUTAL's own: the three ray ones on a card that traces, none on one that does not. Public for the checks.</summary>
+    public static string[] DeviceExtensionsFor(bool rays) => rays
+        ? [VK.KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME, VK.KHR_RAY_QUERY_EXTENSION_NAME, VK.KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME] : [];
 
     private static bool LacksRays(PhysicalDevice card)
     {

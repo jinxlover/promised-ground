@@ -402,8 +402,8 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
             Centre = centre,
             Radius = Vector3.Distance(centre, model.BoundsMax),
         };
-        // RT: its ray mesh is built with the others that are new, when the scene is next filled.
-        if (RayMesh(model) is { } rays) { entry.RaySource = new BlasSource(rays.Positions, rays.Indices); entry.RayColour = rays.Colour; _rayDue.Add(entry); }
+        // RT: its ray mesh is built with the others that are new, when the scene is next filled (a card without rays has no scene).
+        if (_gpu.HasRays && RayMesh(model) is { } rays) { entry.RaySource = new BlasSource(rays.Positions, rays.Indices); entry.RayColour = rays.Colour; _rayDue.Add(entry); }
         return entry;
     }
 

@@ -211,7 +211,7 @@ public sealed unsafe class FrameLighting : IDisposable
         _compareSampler = Sync.CreateSampler(gpu, VkFilter.Linear, compare: true);
         _rawSampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
         _linearSampler = Sync.CreateSampler(gpu, VkFilter.Linear);
-        _sets = new DescriptorSets(gpu, Bindings);
+        _sets = new DescriptorSets(gpu, BindingsFor(gpu.HasRays));
         _sets.WriteUniform(0, 0, _buffer, new ByteSize64((ulong)(long)size));
         Bolts = new BoltLights(gpu);
         _sets.WriteBuffer(0, 5, VkDescriptorType.StorageBuffer, Bolts.LightsBuffer, new ByteSize64((ulong)BoltLights.LightsBytes));
@@ -241,7 +241,7 @@ public sealed unsafe class FrameLighting : IDisposable
         }
     }
 
-    /// <summary>What set 0 holds, in binding order (shaders/lighting.glsl and rt.glsl declare the same). Public for the checks.</summary>
+    /// <summary>What set 0 holds on a card with rays, in binding order (shaders/lighting.glsl and rt.glsl declare the same). Public for the checks.</summary>
     public static readonly Binding[] Bindings =
     [
         new Binding(VkDescriptorType.UniformBuffer),
@@ -257,6 +257,19 @@ public sealed unsafe class FrameLighting : IDisposable
         new Binding(VkDescriptorType.UniformBuffer),
         new Binding(VkDescriptorType.StorageBuffer),
     ];
+
+    /// <summary>v0.1.5: set 0 for the card: with rays all of <see cref="Bindings"/>; without, the first seven, as v0.1.4 (no acceleration structure, which such a card has no type for). Public for the checks.</summary>
+    public static Binding[] BindingsFor(bool rays) => rays ? Bindings : Bindings[..PlainBindings];
+    /// <summary>How many bindings set 0 has on a card without rays.</summary>
+    public const int PlainBindings = 7;
+
+    /// <summary>Points the set at the shadow cascades (read-only depth) and the AO image (General layout): a card without rays (v0.1.4).</summary>
+    public void Bind(GpuImage shadowMap, GpuImage ambientOcclusion)
+    {
+        _sets.WriteSampled(0, 1, shadowMap.View, _compareSampler, VkImageLayout.DepthStencilReadOnlyOptimal);
+        _sets.WriteSampled(0, 2, shadowMap.View, _rawSampler, VkImageLayout.DepthStencilReadOnlyOptimal);
+        _sets.WriteSampled(0, 3, ambientOcclusion.View, _linearSampler, VkImageLayout.General);
+    }
 
     /// <summary>Points the set at the shadow cascades (read-only depth), the AO image (General layout), and (RT) the ray scene with the picture of its bounce light.</summary>
     public void Bind(GpuImage shadowMap, GpuImage ambientOcclusion, Rt.RayScene rays, GpuImage bounce, VkImageLayout bounceLayout)
