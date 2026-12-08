@@ -28,6 +28,8 @@ public enum Act : byte
     Drag,
     /// <summary>rooms: a small bug climbing a wall; bugs: the Tunnel bug burrowing; kills: the Tunnel bug's charge.</summary>
     Climb, Burrow, Charge,
+    /// <summary>sergeant W5: kneeling at a dead man or a pile, taking his things (or laying them down).</summary>
+    Loot,
 }
 
 /// <summary>v0.1.2 (C0): what a body is doing, for the hover's job label (rts-ui W4 draws it; data/interface.json "jobs" holds the words). Every track sets

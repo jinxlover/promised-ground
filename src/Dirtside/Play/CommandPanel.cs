@@ -246,13 +246,15 @@ public sealed partial class Commands
         _cardPer = Math.Max(1, (int)((PanelWide - 8 + gap) / (_cardSize.X + gap))); var rows = (_cardN + (_cardAll > _cardN ? 1 : 0) + _cardPer - 1) / _cardPer;
         var fit = (int)((room - 8 + gap) / (_cardSize.Y + gap)); if (fit < 1) { _cardN = 0; return Vector2.Zero; } // v0.1.1b (note 10): only as many rows as there is room for above the panel; the rest is "+n"
         if (rows > fit) { rows = fit; _cardN = Math.Max(0, Math.Min(_cardN, fit * _cardPer - 1)); }
-        return new Vector2(PanelWide, rows * (_cardSize.Y + gap) + 8 - gap);
+        _totalsShown = c.War is not null && _kind is PanelKind.Squad or PanelKind.Engineers && room - (rows * (_cardSize.Y + gap) + 8 - gap) > TotalsTall + 4; // v0.1.2 (sergeant W5): the squad's kit, added up
+        return new Vector2(PanelWide, rows * (_cardSize.Y + gap) + 8 - gap + (_totalsShown ? TotalsTall : 0));
     }
     private Vector2 CardAt(int k) => _cardAt + new Vector2(4 + k % _cardPer * (_cardSize.X + Look.Profile.Gap), 4 + k / _cardPer * (_cardSize.Y + Look.Profile.Gap));
 
     private void DrawCards(PlayContext c, IUi ui, Vector2 at)
     {
-        _cardAt = at; var h = (_cardN + (_cardAll > _cardN ? 1 : 0) + _cardPer - 1) / _cardPer * (_cardSize.Y + Look.Profile.Gap) + 8 - Look.Profile.Gap; ui.Box(at, new Vector2(PanelWide, h), Dark, 4); ui.Call("profile.cards", at, new Vector2(PanelWide, h));
+        _cardAt = at; var h = (_cardN + (_cardAll > _cardN ? 1 : 0) + _cardPer - 1) / _cardPer * (_cardSize.Y + Look.Profile.Gap) + 8 - Look.Profile.Gap; ui.Box(at, new Vector2(PanelWide, h + (_totalsShown ? TotalsTall : 0)), Dark, 4); ui.Call("profile.cards", at, new Vector2(PanelWide, h));
+        if (_totalsShown) DrawTotals(c, ui, at + new Vector2(4, h - 2));
         if (c.War is { } w && _now - _kitsAt > 1) { _kitsAt = _now; _kitN = w.CopyKits(_kits); for (var k = 0; k < _kitN; k++) _kitLetters[k] = _kits[k].Shown.Length > 0 ? _kits[k].Shown[..1].ToUpperInvariant() : "?"; }
         for (var k = 0; k < _cardN; k++)
         {
@@ -292,13 +294,48 @@ public sealed partial class Commands
         return _cardWords = $"{(m.Officer ? "Officer" : m.Role < Jobs.Length ? Jobs[m.Role] : "Soldier")}, {rank}{kit}. Health {(int)(m.Health * 100)}%, shots {m.Rounds}, {m.Mags} {(m.Role == 17 ? "refills" : "cartridges")}, {m.Grenades} grenades. {squad}{(m.Broken ? ". RUNNING" : "")}";
     }
 
+    // ---- v0.1.2 (sergeant W5; B18 3.4): the squad totals strip under the men's cards: what the squads in hand carry, added up (an icon and a count an item, the most first);
+    // a click on one shares it out evenly among their men (one Share order a squad). Asked twice a second into fixed arrays.
+
+    private const float TotalsTall = 26, ChipWide = 58; private bool _totalsShown; private float _totalsAt = -9; private readonly int[] _total = new int[64]; private readonly int[] _totalOrder = new int[8]; private int _totalN;
+    private readonly KitSlot[] _kitScratch = new KitSlot[32]; private string[] _itemIcons = [], _itemShown = []; private readonly Vector2[] _chipAt = new Vector2[8]; private readonly string[] _chipWords = new string[8]; private readonly int[] _chipWas = new int[8];
+    private void Totals(PlayContext c)
+    {
+        if (_now - _totalsAt < 0.5f || c.War is not { } w) return; _totalsAt = _now; Array.Clear(_total);
+        if (_itemIcons.Length == 0 && c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d }) { var l = d.Items.List ?? []; _itemIcons = new string[l.Length + 1]; _itemShown = new string[l.Length + 1]; _itemIcons[0] = _itemShown[0] = ""; for (var k = 0; k < l.Length; k++) { _itemIcons[k + 1] = KitPanel.Icon(l[k].Name); _itemShown[k + 1] = l[k].Shown; } }
+        foreach (ref readonly var b in c.Battle.Bodies)
+        {
+            if (b.Side != Side.Humans || b.Act is Act.Dead || c.Battle.GroupOf(b.Id) is not (>= 0 and var g) || !_chosen.Contains(g)) continue; var n = w.CopyKit(b.Id, _kitScratch);
+            for (var k = 0; k < n; k++) if (_kitScratch[k].Item < _total.Length) _total[_kitScratch[k].Item] += _kitScratch[k].Count;
+        }
+        _totalN = 0; for (var item = 1; item < _total.Length && _totalN < _totalOrder.Length; item++) if (_total[item] > 0) _totalOrder[_totalN++] = item;
+        var room = (int)((PanelWide - 8) / ChipWide); if (_totalN > room) _totalN = room;
+    }
+    private void DrawTotals(PlayContext c, IUi ui, Vector2 at)
+    {
+        Totals(c); for (var k = 0; k < _totalN; k++)
+        {
+            var item = _totalOrder[k]; var p = at + new Vector2(k * ChipWide, 2); _chipAt[k] = p; var over = Vector2.Clamp(_mouse, p, p + new Vector2(ChipWide - 4, TotalsTall - 6)) == _mouse;
+            ui.Box(p, new Vector2(ChipWide - 4, TotalsTall - 6), over ? new Vector4(0.2f, 0.18f, 0.14f, 0.95f) : new Vector4(0.09f, 0.09f, 0.085f, 0.9f), 3); if (ui is Ui u) u.Icon(item < _itemIcons.Length ? _itemIcons[item] : "", p + new Vector2(2, 1), TotalsTall - 8);
+            if (_chipWas[k] != _total[item] * 64 + item) { _chipWas[k] = _total[item] * 64 + item; _chipWords[k] = _total[item].ToString(System.Globalization.CultureInfo.InvariantCulture); } ui.TextAt(p + new Vector2(TotalsTall - 4, 2), _chipWords[k], Ui.Bone, 13);
+            if (over) ui.Hint(p, new Vector2(ChipWide - 4, TotalsTall - 6), item < _itemShown.Length ? _itemShown[item] : "");
+        }
+    }
+    /// <summary>A click on a total: each squad in hand shares that item out among its men.</summary>
+    private bool TotalsClick(PlayContext c, PlayInput input)
+    {
+        if (!_totalsShown || !input.LeftPressed || input.OverPanel) return false; var m = input.Mouse;
+        for (var k = 0; k < _totalN; k++) { var p = _chipAt[k]; if (m.X < p.X || m.Y < p.Y || m.X > p.X + ChipWide - 4 || m.Y > p.Y + TotalsTall - 6) continue; var item = _totalOrder[k]; foreach (var g in _chosen) c.Battle.Give(new Order(OrderKind.Share, g, What: item)); c.Deeds.Did("kit share"); _totalsAt = -9; Take(input); return true; }
+        return false;
+    }
+
     /// <summary>The mouse on the cards (last frame's places): a click takes only him, Shift+click takes him out. True when it was used up there.</summary>
     private bool Cards(PlayContext c, PlayInput input)
     {
-        _cardOver = -1; if (!_panelShown || _cardN == 0 || input.OverPanel) return false; var m = input.Mouse;
+        _cardOver = -1; if (!_panelShown || _cardN == 0 || input.OverPanel) return false; if (TotalsClick(c, input)) return true; var m = input.Mouse;
         if (m.X < _cardAt.X || m.Y < _cardAt.Y || m.X > _cardAt.X + PanelWide || m.Y > _cardAt.Y + (_cardN + _cardPer) / _cardPer * (_cardSize.Y + Look.Profile.Gap) + 4) return false;
         for (var k = 0; k < _cardN; k++) { var p = CardAt(k); if (m.X >= p.X && m.Y >= p.Y && m.X < p.X + _cardSize.X && m.Y < p.Y + _cardSize.Y) { _cardOver = k; break; } }
-        if (input.LeftPressed && _cardOver >= 0 && input.Ctrl) { Narrow(c, _cardIds[_cardOver], input.Shift); } /* v0.1.2 (rtsui, gap 29): Ctrl keeps his job, Ctrl+Shift drops it */ else if (input.LeftPressed && _cardOver >= 0) { var id = _cardIds[_cardOver]; var g = c.Battle.GroupOf(id); if (input.Shift) { ToMen(c); if (ManAt(id) is >= 0 and var at) RemoveManAt(at); } else { ClearAll(); AddMan(id, g); _clickedMan = id; } c.Deeds.Did("select card"); }
+        if (input.LeftPressed && _cardOver >= 0 && input.Ctrl) { Narrow(c, _cardIds[_cardOver], input.Shift); } /* v0.1.2 (rtsui, gap 29): Ctrl keeps his job, Ctrl+Shift drops it */ else if (input.LeftPressed && _cardOver >= 0) { var id = _cardIds[_cardOver]; var g = c.Battle.GroupOf(id); if (input.Shift) { ToMen(c); if (ManAt(id) is >= 0 and var at) RemoveManAt(at); } else { ClearAll(); AddMan(id, g); _clickedMan = id; KitPanel.Opened = true; /* v0.1.2 (sergeant W5): his kit, bottom right (KitPanel.cs) */ } c.Deeds.Did("select card"); }
         _at = null; Take(input); return true;
     }
 }

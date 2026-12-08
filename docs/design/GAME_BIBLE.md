@@ -916,6 +916,21 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Ox, wreck** | The Ox burnt black and rust, turret slewed and gun dipped to the ground, skirts gone, a track thrown, the deck rail flattened | As above | As above |
 | **Running gear that moves** | The trucks' and the Sower's wheels as their own pieces that turn and steer; the tracks' links painted on a strip that runs; every wheel and bogie on its own spring | A machine that floats over the ground reads as a toy; one that rocks, dips and throws dirt reads as heavy and real against the bugs (the owner, 6 December: "realistic and grounding") | Nothing in the rules: the picture only |
 
+### 8.24 v0.1.2 (sergeant): a soldier's kit, written before anything is modelled (7 December 2026)
+*Problem, shape, price, as in 8.13. Every soldier carries his own things, shown in the kit panel and lying where men drop them or fall (the owner, 6 December). Weapons are the job's and are never picked up. The laser cartridge is 8.20's; the rest are new. Models: tools/blender/items/build_items.py; pictures: tools/icons/v012/sergeant.py.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Laser cartridge, each weapon's** | 8.20's charge pack; the machine gun's larger, the marksman's longer, the short gun's squat, the pistol's small; the window in the bolts' colour | A man must see at a glance which packs fit his weapon, in his kit and on a body | Packs that don't fit are dead weight in a pack and worth nothing to him |
+| **Fuel tank** | A dented steel bottle with a caged valve and a carry strap | The flamer's refill, changed in the field | Heavy and it bursts when shot |
+| **Rocket** | One iron tube, four fins, an orange nose | The launcher man reloads from his own back | Two take a slot |
+| **Grenade** | A ribbed iron egg, a spoon lever down the side, a pull ring, an orange band | Thrown into a crowd of bugs with none of ours near | Four to a slot; a thrown one is gone |
+| **Smoke tin** | A tall plain can with a pale band and a bone cap | A wall the bugs can't see through while the squad falls back or crosses open ground | It blinds our own men too |
+| **Charge** | A canvas-wrapped block in two straps, an orange detonator box | A burrow, a wall to breach, the Hive's heart | Two at most; the engineer must reach it |
+| **Med kit** | A flat canvas pouch with a flap and a pale band (no cross: our own mark) | A man binds himself, or a mate, at a medic's speed | Used up with each bandage |
+| **Entrenching tool** | The folding spade, blade folded back along the handle | Every rifleman carries one: a lone man digs his foxhole | It takes a slot |
+| **Engineer's tools** | A rolled canvas wrap, a hammer head and a wrench out of its ends | What an engineer builds and mends with | One slot, the engineer's only |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 

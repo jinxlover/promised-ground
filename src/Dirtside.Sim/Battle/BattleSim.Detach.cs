@@ -88,7 +88,7 @@ public sealed partial class BattleSim
         float x = 0, z = 0; for (var j = 0; j < men.Length; j++)
         {
             var src = men[j]; var dst = q.First + j; var old = _squads[_b[src].Group]; ref var b = ref _b[dst];
-            b = _b[src]; b.Id = NewId(dst); b.Group = q.I; b.Slot = j; b.Target = -1; b.GoX = b.X; b.GoZ = b.Z; _s[dst] = _s[src]; _s[dst].Group = q.I; _aside[dst] = _aside[src];
+            b = _b[src]; b.Id = NewId(dst); InvMoved(src, dst); /* v0.1.2 (sergeant W5): his kit goes with him */ b.Group = q.I; b.Slot = j; b.Target = -1; b.GoX = b.X; b.GoZ = b.Z; _s[dst] = _s[src]; _s[dst].Group = q.I; _aside[dst] = _aside[src];
             _task[dst] = new Task { Duty = Duty.Hold, X = b.X, Z = b.Z, Node = -1, Other = -1 }; var node = b.InTrench ? _g.NodeOn(b.X, b.Z) : Footing.Nowhere;
             q.PostX[j] = b.X; q.PostZ[j] = b.Z; q.PostNode[j] = node == Footing.Nowhere ? -1 : node; q.PostYaw[j] = b.Yaw; x += b.X; z += b.Z;
             if (old.Officer == src) { q.Officer = dst; q.OfficerId = b.Id; old.Officer = -1; } // the officer goes with his men
@@ -97,7 +97,7 @@ public sealed partial class BattleSim
             _b[src] = Nobody(_b[src].Id, old.I, _b[src].Slot, Side.Humans); _s[src].Alive = false; _s[src].Gone = true; _hashCell[src] = -1; _aside[src] = 0; _task[src] = new Task { Node = -1, Other = -1 };
             if (old.Leader == src || old.OldLeader == src) { var lead = old.First; for (var i = old.First; i < old.First + old.Count; i++) if (_b[i].Able) { lead = i; break; } old.Leader = old.OldLeader = lead; }
         }
-        q.X = q.GoX = x / men.Length; q.Z = q.GoZ = z / men.Length; q.Leader = q.OldLeader = q.First;
+        q.X = q.GoX = x / men.Length; q.Z = q.GoZ = z / men.Length; q.Leader = q.OldLeader = q.First; SergeantOrder(q, q.X, q.Z, false); // v0.1.2 (sergeant W5): a new squad, a new plan
     }
 
     /// <summary>One man as his profile card shows him (item 24), by body Id.</summary>

@@ -1,0 +1,14 @@
+# v0.1.2 sergeant (wave 5): the items lying on the ground (Places/GroundItemsDraw.cs), from tools/blender/items/build_items.py; data/battle/items.json is with the data. The item pictures are on the icon sheet (assets/ui/icons, made again at the join).
+assets/places/item_cartridges_gun.place
+assets/places/item_cartridges_marksman.place
+assets/places/item_cartridges_pistol.place
+assets/places/item_cartridges_rifle.place
+assets/places/item_cartridges_short.place
+assets/places/item_charge.place
+assets/places/item_fuel_tank.place
+assets/places/item_grenade.place
+assets/places/item_med_kit.place
+assets/places/item_rocket.place
+assets/places/item_shovel.place
+assets/places/item_smoke_tin.place
+assets/places/item_tools.place

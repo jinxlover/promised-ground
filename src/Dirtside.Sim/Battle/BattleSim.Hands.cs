@@ -75,11 +75,12 @@ public sealed partial class BattleSim
     private void Obey(Squad q, in Told o, float x, float z)
     {
         DigLeave(q, o); // v0.1.2 (entrench W2): digging in, told something else: they leave it (BattleSim.War.DigIn.cs)
+        if (o.Kind is not (OrderKind.Face or OrderKind.Build)) { var still = o.Kind is OrderKind.Hold or OrderKind.Stop or OrderKind.Entrench; SergeantOrder(q, o.Kind == OrderKind.Back ? float.NaN : still ? q.X : x, o.Kind == OrderKind.Back ? float.NaN : still ? q.Z : z, o.Kind == OrderKind.Attack && o.What <= -10); } // v0.1.2 (sergeant W5): any order clears his plan
         if (o.Kind is not (OrderKind.Face or OrderKind.Entrench or OrderKind.Build)) { NotFellBack(q); q.Holds = o.Kind == OrderKind.Hold; q.Forced = o.Force && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol; } // told Hold (H): they never go looking for cover by themselves (BattleSim.War.Cover.cs). Forced (double right-click, Build 5): nothing stops them until they arrive
         switch (o.Kind)
         {
             case OrderKind.Move: Send(q, Order.Reinforce, x, z, o); q.Suspended = false; Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, x, z, -1); break;
-            case OrderKind.Attack: Send(q, Order.Counter, x, z, o); q.Suspended = false; /* v0.1.2 (the owner): Hold fire lasts through moves, an attack-move too, until switched off */ Log(q.I, true, Side.Humans, Choice.CounterAttack, Why.Ordered, x, z, -1); break;
+            case OrderKind.Attack: if (o.What <= -10 && _w is not null && Engage(q, o.What, o.Force)) break; /* v0.1.2 (sergeant W5): a right click on a bug: they engage it from cover in reach (War/BattleSim.War.Sergeant.cs) */ Send(q, Order.Counter, x, z, o); q.Suspended = false; /* v0.1.2 (the owner): Hold fire lasts through moves, an attack-move too, until switched off */ Log(q.I, true, Side.Humans, Choice.CounterAttack, Why.Ordered, x, z, -1); break;
             case OrderKind.Hold: Send(q, Order.Hold, q.X, q.Z); DigPostsAgain(q); q.Suspended = false; Log(q.I, true, Side.Humans, Choice.Hold, Why.Ordered, q.X, q.Z, -1); break;
             case OrderKind.Back: { var to = Behind(q); Send(q, Order.FallBack, to.X, to.Y); q.Suspended = false; Log(q.I, true, Side.Humans, Choice.FallBack, Why.Ordered, to.X, to.Y, -1); break; }
             case OrderKind.Stop: Halt(q); Log(q.I, true, Side.Humans, Choice.Hold, Why.Ordered, q.X, q.Z, -1); break;

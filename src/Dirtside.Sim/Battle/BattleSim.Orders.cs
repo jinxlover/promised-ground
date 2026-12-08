@@ -11,6 +11,7 @@ public sealed partial class BattleSim
 
     public void Give(in Told order)
     {
+        if (order.Kind is OrderKind.Give or OrderKind.Share) { KitOrder(order); return; } // v0.1.2 (sergeant W5): kit handed over or shared out (War/BattleSim.War.Inventory.cs)
         if (order.Kind == OrderKind.Waypoint) { EditQueue(order); return; } // v0.1.2 (rtsui; B13 gap 17): a queued order moved or struck out (BattleSim.Hands.cs)
         if (_w is not null && order.Kind == OrderKind.Move && float.IsFinite(order.X + order.Z) && GunMoveOrder(order)) return; // v0.1.2 (artillery W2): a battery's packed guns dragged, or a vehicle sent onto a packed gun tows it (War/BattleSim.War.Tow.cs)
         if (_w is not null && VehicleOrder(order)) return; // v0.1.2 (drive W3): Reverse, a vehicle's Face, a transport's Unload, boarding a squad too big; new orders to vehicles (War/BattleSim.War.TruckOrders.cs)
@@ -25,6 +26,15 @@ public sealed partial class BattleSim
         var q = _squads[o.Group]; if (_steerI >= 0 && _steerMode == SteerMode.Man && (o.Group == _steerGroup || q.Band >= 0 && q.Band == _squads[_steerGroup].Band)) _steerStay = true; // the driven man's squad sent away (steer-look): it stops following him
         if (q.Band >= 0) { if (o.Kind == OrderKind.Post) PostBand(q.Band, o); else GiveToBand(_squads[q.Band], o); return; } // a band: every member takes it (BattleSim.Bands.cs)
         GiveSquad(q, o);
+    }
+
+    /// <summary>v0.1.2 (sergeant W5): Give (Group: the man's body Id; What: the item; Man: the other side, KitPlace; X: how many, less than 0 taken) and Share (Group: the squad;
+    /// What: the item). Only in a war; through the door and into the battle's number like every order.</summary>
+    private void KitOrder(in Told o)
+    {
+        if (_w is null || !float.IsFinite(o.X + o.Z) || Door is { } door && !door.Pass(_tick, o)) return;
+        _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(uint)o.Group); _told = Dice.Mix(_told ^ (ulong)(uint)o.Man ^ (ulong)BitConverter.SingleToUInt32Bits(o.X) << 32);
+        if (o.Kind == OrderKind.Give) GiveKit(o); else ShareKit(o);
     }
 
     /// <summary>One squad's order, after <see cref="Give"/> has asked the door and mixed it into the battle's number.</summary>
@@ -192,6 +202,7 @@ public sealed partial class BattleSim
         if (q.I != o.Group && !(q.Band >= 0 && q.Band == o.Group)) return true; // not a man of that group: nothing
         if (q.Trade is not (Trade.Soldiers or Trade.Engineers) || o.Kind is not (OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire or OrderKind.Entrench)) return false; // v0.1.2: Entrench too (his foxhole)
         if (!b.Able || b.Broken || b.Within >= 0 || b.Riding) return true; // the fallen and the running take no order; in a bunker or on a truck he stays with his squad
+        KitStop(i); // v0.1.2 (sergeant W5): what he was handing over is over
         if (_alone.Length < _b.Length) Array.Resize(ref _alone, _b.Length); ref var a = ref _alone[i]; if (a.Id != b.Id) a = new Alone { Id = b.Id, Node = -1, Yaw = float.NaN };
         var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (o.Kind is not (OrderKind.HoldFire or OrderKind.Face)) { a.Patrol = false; a.Follow = 0; a.Dig = false; }
         switch (o.Kind)
