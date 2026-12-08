@@ -433,7 +433,8 @@ public sealed partial class CrowdKind
         return kind;
     }
 
-    private static Vector3 Posed(Vector4[] rows, int joints, int frame, int joint, Vector3 p)
+    /// <summary>Where a point carried wholly by one joint is at a baked frame, in the body's own frame. RT: public, so the ray meshes' skinning is checked against it (Render/Rt/RtCrowd.cs).</summary>
+    public static Vector3 Posed(Vector4[] rows, int joints, int frame, int joint, Vector3 p)
     {
         var o = (frame * joints + joint) * 3; var v = new Vector4(p, 1); return new Vector3(Vector4.Dot(v, rows[o]), Vector4.Dot(v, rows[o + 1]), Vector4.Dot(v, rows[o + 2]));
     }

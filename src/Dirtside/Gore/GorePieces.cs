@@ -22,7 +22,7 @@ public struct Flying
 /// Broken-off parts. They fly as rigid bodies that touch the real ground with their outermost points, then lie still: the same record in
 /// the same ring, no longer written. Every view (camera, each shadow cascade) picks what it sees by one pass over plain arrays.
 /// </summary>
-public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
+public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Render.Rt.IRayCaster, IDisposable
 {
     public const int Max = 65536, MaxFlying = 4096; private const int MaxIndex = Max * 5; private const float Dt = 1f / 20f; private const int Steps = 3;
     private readonly GoreGpu _g; private readonly GoreHeights _ground; private readonly MeshPass _meshes; public readonly PieceShapes Shapes = new();
@@ -33,6 +33,44 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
     private Vector2 _origin; private (int First, int Count)[] _ranges = []; private Roll _roll = new(5);
     /// <summary>Called when a piece drips in flight (place, speed) and when it strikes the ground (place, speed, size, meat, human).</summary>
     public Action<Vector3, Vector3, bool>? Drip; public Action<Vector3, Vector3, float, bool, bool>? Struck;
+
+    // RT: each piece's place, turn, size, birth and chance on this side (what the card holds in _gpu is never read back for rays), this frame's time, and the list for the scene.
+    private struct RayPiece { public Vector3 At; public float Size; public Quaternion Turn; public float Birth, Chance; }
+    private readonly RayPiece[] _ray = new RayPiece[Max]; private readonly int[] _rayList = new int[Dirtside.Render.Rt.RtGore.Most]; private float _now; private Dirtside.Render.Rt.RtGore? _rays;
+    /// <summary>RT: the pieces' ray meshes and last frame's counts.</summary>
+    public Dirtside.Render.Rt.RtGore? Rays => _rays;
+
+    /// <summary>RT: the pieces in the air, and the bigger ones lying near the camera, into the scene as they are drawn this frame (gore_piece.vert).</summary>
+    public void AddRays(Dirtside.Render.Rt.RayScene scene, in FrameInfo frame)
+    {
+        if (_rays is not { } rays) return; rays.Last = 0; rays.LastDropped = 0; if (!HasContent) return;
+        var eye = frame.CameraPosition + new Vector3(_origin.X, 0, _origin.Y); // in map metres, as the pieces are kept
+        var lanes = Vector<float>.Count; var ex = new Vector<float>(eye.X); var ey = new Vector<float>(eye.Y); var ez = new Vector<float>(eye.Z); var far = new Vector<float>(Dirtside.Render.Rt.RtGore.Range * Dirtside.Render.Rt.RtGore.Range); var n = 0;
+        for (var i = 0; i < _used; i += lanes)
+        {
+            var dx = new Vector<float>(_x, i) - ex; var dy = new Vector<float>(_y, i) - ey; var dz = new Vector<float>(_z, i) - ez;
+            var ok = Vector.GreaterThan(new Vector<float>(_r, i), Vector<float>.Zero) & Vector.LessThan(dx * dx + dy * dy + dz * dz, far);
+            if (Vector.EqualsAll(ok, Vector<int>.Zero)) continue;
+            for (var k = 0; k < lanes && i + k < _used; k++)
+            {
+                if (ok[k] == 0) continue; var s = i + k;
+                if (_flyer[s] < 0 && _r[s] < Dirtside.Render.Rt.RtGore.SmallestLying || rays.Of(_shape[s]) == 0) continue;
+                if (n == _rayList.Length) { rays.LastDropped++; continue; }
+                _rayList[n++] = s;
+            }
+        }
+        if (n == 0) return;
+        var slots = scene.Reserve(n, out var first); if (slots.IsEmpty) { rays.LastDropped += n; return; }
+        var colours = scene.Colours(first, n); var origin = new Vector3(_origin.X, 0, _origin.Y);
+        for (var j = 0; j < n; j++)
+        {
+            var s = _rayList[j]; ref readonly var p = ref _ray[s]; var sunk = Dirtside.Render.Rt.RtGore.Sunk(_now - p.Birth, p.Chance); var ground = 0f;
+            if (sunk > 0) { ground = _ground.At(p.At.X, p.At.Z); if (!(ground > -1e8f && p.At.Y < ground + 2.5f)) sunk = 0; }
+            slots[j] = Dirtside.Render.Rt.RtInstance.Make(rays.Of(_shape[s]), Dirtside.Render.Rt.RtGore.PieceMatrix(p.At - origin, p.Turn, p.Size, sunk, ground), Dirtside.Render.Rt.RayScene.Rigid, first + j);
+            colours[j] = Dirtside.Render.Rt.RtGore.Tone;
+        }
+        rays.Last = n;
+    }
 
     public int Lying => _used - _flying; public int Aloft => _flying; public int LastDrawn { get; private set; } public long LastTriangles { get; private set; }
 
@@ -53,6 +91,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
     private (GpuBuffer, GpuBuffer) Upload()
     {
         _counts = new int[Shapes.All.Count * 3]; _ranges = new (int, int)[_counts.Length];
+        (_rays ??= new Dirtside.Render.Rt.RtGore(_g.Gpu)).Build(Shapes); // RT: the new shapes' ray meshes, where their triangles are uploaded
         return (GpuBuffer.CreateStatic<MeshVertex>(_g.Gpu, CollectionsMarshal.AsSpan(Shapes.Vertices), VkBufferUsageFlags.VertexBufferBit), GpuBuffer.CreateStatic<uint>(_g.Gpu, CollectionsMarshal.AsSpan(Shapes.Indices), VkBufferUsageFlags.IndexBufferBit));
     }
 
@@ -75,7 +114,8 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
         var s = Shapes.All[shape]; at.Y = MathF.Max(at.Y, _ground.At(at.X, at.Z) + 0.05f);
         _fly[_flying] = new Flying { At = at, Was = at, Turn = turn, TurnWas = turn, Speed = speed, Spin = spin, Size = size, Slot = slot, Shape = (short)shape, Human = human ? (byte)1 : (byte)0, Bleed = bleed, NextDrip = 0.02f }; _flyer[slot] = _flying++;
         _shape[slot] = (short)shape; _x[slot] = at.X; _y[slot] = at.Y; _z[slot] = at.Z; _r[slot] = s.Radius * size;
-        _gpu.Data[slot] = new PieceGpu { At = at, Size = size, Turn = turn, Before = at, Human = human ? 1 : 0, TurnBefore = turn, Chance = _roll.Unit(), Shell = shell, Wet = wet, Birth = birth };
+        var chance = _roll.Unit(); _ray[slot] = new RayPiece { At = at, Size = size, Turn = turn, Birth = birth, Chance = chance }; // RT
+        _gpu.Data[slot] = new PieceGpu { At = at, Size = size, Turn = turn, Before = at, Human = human ? 1 : 0, TurnBefore = turn, Chance = chance, Shell = shell, Wet = wet, Birth = birth };
         return slot;
     }
 
@@ -98,6 +138,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
     private void Land(int i)
     {
         ref var f = ref _fly[i]; var p = _gpu.Data + f.Slot; p->At = p->Before = f.At; p->Turn = p->TurnBefore = f.Turn; _x[f.Slot] = f.At.X; _y[f.Slot] = f.At.Y; _z[f.Slot] = f.At.Z; _flyer[f.Slot] = -1;
+        _ray[f.Slot].At = f.At; _ray[f.Slot].Turn = f.Turn; // RT
         _flying--; if (i != _flying) { f = _fly[_flying]; _flyer[f.Slot] = i; }
     }
 
@@ -173,11 +214,11 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
 
     public void Frame(double time, double before, double tickTime, float blend, Vector2 origin)
     {
-        _origin = origin; _cursor = 0; LastDrawn = 0; LastTriangles = 0; foreach (var s in _settled) { _gpu.Data[s].Before = _gpu.Data[s].At; _gpu.Data[s].TurnBefore = _gpu.Data[s].Turn; } _settled.Clear();
+        _now = (float)time; /* RT */ _origin = origin; _cursor = 0; LastDrawn = 0; LastTriangles = 0; foreach (var s in _settled) { _gpu.Data[s].Before = _gpu.Data[s].At; _gpu.Data[s].TurnBefore = _gpu.Data[s].Turn; } _settled.Clear();
         var dt = (float)(time - before); var ticks = dt * 20f;
         for (var i = 0; i < _flying; i++)
         {
-            ref var f = ref _fly[i]; var p = _gpu.Data + f.Slot; var at = Vector3.Lerp(f.Was, f.At, blend); var turn = Quaternion.Slerp(f.TurnWas, f.Turn, blend); p->At = at; p->Turn = turn;
+            ref var f = ref _fly[i]; var p = _gpu.Data + f.Slot; var at = Vector3.Lerp(f.Was, f.At, blend); var turn = Quaternion.Slerp(f.TurnWas, f.Turn, blend); p->At = at; p->Turn = turn; _ray[f.Slot].At = at; _ray[f.Slot].Turn = turn; /* RT */
             p->Before = at - (f.At - f.Was) * ticks; p->TurnBefore = ticks > 0 ? Quaternion.Slerp(f.TurnWas, f.Turn, blend - ticks) : turn;
         }
         if (_flying > 0 || _moved) _version++; _moved = _flying > 0;
@@ -246,5 +287,5 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, IDisposable
         (_ranges, _camera) = (_camera, _ranges); Put(commands, new GorePush { ViewProj = frame.ViewProj, Eye = new Vector4(frame.CameraPosition, 1) }, _colour, _colourOwn, true); (_ranges, _camera) = (_camera, _ranges);
     }
 
-    public void Dispose() { _gpu.Dispose(); _visible.Dispose(); _vertices.Dispose(); _indices.Dispose(); }
+    public void Dispose() { _rays?.Dispose(); /* RT */ _gpu.Dispose(); _visible.Dispose(); _vertices.Dispose(); _indices.Dispose(); }
 }

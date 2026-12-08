@@ -243,6 +243,7 @@ void main()
     s.translucency = 0.35 * wet * (1.0 - old);
     // Build 5 (fp W1): the held view (material bit 32) skips the screen's ambient occlusion, which was worked out for the world's lens, not the hands'.
     rtSkip = (flags & 32) != 0; // RT: the held view traces nothing
+    if (pc.kind.y > 1) rtBias = 0.07; // RT: a skinned body's ray mesh is a nearby pose at the far level: it and the drawn skin differ by centimetres
     vec3 lit = (flags & 32) != 0 ? shadeWithAo(s, worldPosition, 1.0, lightingNoise(gl_FragCoord.xy)) : shade(s, worldPosition);
     // A thin bright edge of sunlight round the living.
     if (lookAge.y == 0u)

@@ -16,7 +16,7 @@ namespace Dirtside.Crowd;
 /// <see cref="Body"/> per body and, for the camera and each shadow cascade, a list of who is seen at which level of detail.
 /// <see cref="Place"/> is called from many threads, then <see cref="Finish"/> makes the lists; each pass is a handful of instanced draws.
 /// </summary>
-public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
+public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render.Rt.IRayCaster, IDisposable
 {
     /// <summary>One body this frame (crowd_common.glsl's CrowdBody).</summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -68,6 +68,15 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     /// <summary>The material bit (crowd.frag, crowd_velocity.vert) of the held view: no ambient occlusion, and it moves with the camera.</summary>
     public const int HeldBit = 32;
 
+    // RT: what rays can hit of the crowd. By body: what was placed (a copy on this side: the card's own memory is never read back) and its kind * 3 + the level the camera drew, or RtCrowd.None.
+    private readonly Dirtside.Render.Rt.RtCrowd? _rt; private Body[] _rayBody = []; private ushort[] _rayKey = []; private float _rayNear, _raySeen;
+    /// <summary>RT: the scene the crowd is put into (its numbers say how far round the camera bodies still cast). Null: none of it is traced.</summary>
+    public Dirtside.Render.Rt.RayScene? Rays { get; set; }
+    /// <summary>RT: the crowd's ray meshes and last frame's counts (posed, rigid, skinned exactly, left out).</summary>
+    public Dirtside.Render.Rt.RtCrowd? RayCrowd => _rt;
+    /// <summary>RT: this frame's bodies into the scene, after <see cref="Finish"/> (FrameRenderer asks every caster).</summary>
+    public void AddRays(Dirtside.Render.Rt.RayScene scene, in FrameInfo frame) { if (_rt is not null && Rays is not null) _rt.Emit(scene, _rayBody, _rayKey, Math.Min(_count, _rayKey.Length)); }
+
     public long ShadowVersion { get; set; }
     /// <summary>v0.1.2 bugart: the bugs' night glow dots this frame (crowd.frag): rgb the glow (planet.json look bugGlow x day.bugGlow x the night), w the seconds a dead
     /// bug's dots take to fade (day.bugFade). Zero: no dots. Set each frame by the crowd (Crowd/BugGlow.cs).</summary>
@@ -87,6 +96,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
         _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _maskOf = new int[kinds.Length]; _trackRow = new int[kinds.Length]; _levels = new Level[kinds.Length][]; _heldRuns = new Run[]?[kinds.Length];
         try
         {
+            _rt = new Dirtside.Render.Rt.RtCrowd(gpu, kinds, say); // RT: before Room, which sizes its lists
             var points = new List<CrowdPoint>(); var skins = new List<CrowdSkin>(); var indices = new List<uint>(); var rows = new List<Vector4>(); var looks = new List<Vector4>();
             for (var k = 0; k < kinds.Length; k++)
             {
@@ -173,6 +183,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
     {
         if (bodies <= _room) return;
         _room = (int)BitOperations.RoundUpToPowerOf2((uint)bodies); _bodies.Ensure((long)_room * sizeof(Body)); _visible.Ensure((long)_room * Views * 4); _seen = new ushort[_room * Views];
+        _rayBody = new Body[_room]; _rayKey = new ushort[_room]; Array.Fill(_rayKey, Dirtside.Render.Rt.RtCrowd.None); _rt?.Room(_room); // RT
         _set!.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _bodies.Buffer, new ByteSize64((ulong)_bodies.Capacity)); _set.WriteBuffer(0, 1, VkDescriptorType.StorageBuffer, _visible.Buffer, new ByteSize64((ulong)_visible.Capacity));
     }
 
@@ -194,6 +205,9 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
             _seen[seen + v] = (ushort)(kind * MaxLods + lod); any = true;
         }
         if (any) ((Body*)_bodies.Data)[i] = body;
+        // RT: in the scene when it is near the camera, seen or not (what stands behind the camera still shades what it sees), or seen a little further out.
+        var cameraLevel = _seen[seen]; var cast = _rayNear > 0 && Dirtside.Render.Rt.RtCrowd.InReach(centre, radius, _eye, cameraLevel != ushort.MaxValue, _rayNear, _raySeen);
+        _rayKey[i] = cast ? cameraLevel != ushort.MaxValue ? cameraLevel : (ushort)(kind * MaxLods + last) : Dirtside.Render.Rt.RtCrowd.None; if (cast) _rayBody[i] = body;
         return any;
     }
 
@@ -205,7 +219,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
         return Math.Abs(p.X) + r < edge && Math.Abs(p.Y) + r < edge && p.Z - (radius * 5 + 4) / _cascades.DepthRange[c] > 0 && p.Z + radius / _cascades.DepthRange[c] < 1;
     }
 
-    public void Skip(int i) => _seen.AsSpan(i * Views, Views).Fill(ushort.MaxValue);
+    public void Skip(int i) { _seen.AsSpan(i * Views, Views).Fill(ushort.MaxValue); _rayKey[i] = Dirtside.Render.Rt.RtCrowd.None; /* RT */ }
 
     public void Prepare(in FrameInfo frame)
     {
@@ -217,6 +231,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
             if (v > 0) _texel[v - 1] = frame.Cascades.TexelSize(v - 1);
         }
         _cascades = frame.Cascades; _viewProj = frame.ViewProj; _eye = frame.CameraPosition; _pixelsPerRadian = frame.PixelsPerRadian; _heldKind = -1;
+        _rayNear = Rays?.Budget.CrowdRange ?? 0; _raySeen = Rays?.Budget.SunStillBeyond ?? 0; // RT
         Fill?.Invoke(frame);
         *(FrameData*)_uniform.Data = new FrameData { ViewProjNoJitter = frame.ViewProjNoJitter, PrevViewProj = frame.PrevViewProj, Screen = new Vector4(frame.ScreenWidth, frame.ScreenHeight, 1f / frame.ScreenWidth, 1f / frame.ScreenHeight), BugGlow = BugGlow }; _uniform.Flush(sizeof(FrameData));
     }
@@ -345,6 +360,6 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, IDisposable
         foreach (var p in new[] { _shadow, _velocityTwoSided, _velocity, _colourTwoSided, _colour }) if (!p.IsNull()) _gpu.Device.DestroyPipeline(p, null);
         if (!_depthLayout.IsNull()) _gpu.Device.DestroyPipelineLayout(_depthLayout, null);
         if (!_colourLayout.IsNull()) _gpu.Device.DestroyPipelineLayout(_colourLayout, null);
-        _set?.Dispose(); _bodies.Dispose(); _visible.Dispose(); _uniform.Dispose(); foreach (var b in new[] { _points, _skins, _indices, _rows, _looks, _paint }) b?.Dispose(); _masks?.Dispose();
+        _rt?.Dispose(); /* RT */ _set?.Dispose(); _bodies.Dispose(); _visible.Dispose(); _uniform.Dispose(); foreach (var b in new[] { _points, _skins, _indices, _rows, _looks, _paint }) b?.Dispose(); _masks?.Dispose();
     }
 }
