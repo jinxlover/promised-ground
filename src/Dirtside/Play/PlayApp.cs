@@ -219,7 +219,7 @@ public sealed partial class PlayApp : IKeysHost
                 if ((!_swapchain.IsUsable || _swapchain.Width != size.X || _swapchain.Height != size.Y) && !_swapchain.Rebuild(size.X, size.Y)) { Glfw.WaitEventsTimeout(0.05); continue; }
                 Work(); _script?.After(); if (_script is null) Limit(watch);
             }
-            LeaveWar(); return _script?.Result(_gpu) ?? (_gpu.ValidationErrorCount > 0 ? 1 : 0);
+            Wait(); LeaveWar(); return _script?.Result(_gpu) ?? (_gpu.ValidationErrorCount > 0 ? 1 : 0);
         }
         finally { Settings.Save(_settingsFile); Wait(quiet: true); TearDown(); _edge.Dispose(); _sound?.Dispose(); _pass.Dispose(); _swapchain.Dispose(); _gpu.Dispose(); _window.Dispose(); }
     }
@@ -376,7 +376,7 @@ public sealed partial class PlayApp : IKeysHost
     {
         var to = _time + _dt * _effective; if (_effective == 0 && _watch.Steps > 0 && !_menu.Open) { _watch.Steps--; to = (_told + 1) * Tick - 1e-5; } var began = Stopwatch.GetTimestamp(); var stepped = false;
         if (_effective >= Fast && _sim is IWar { AtWar: true } war && _tape!.From is null) { Run(c, war, to); return; }
-        if (_fastDone > 0 && _sim!.Tick != _told) TakeBatch(c, out _); // a fast batch, and then a slower speed or a pause: shown now, not replayed tick by tick
+        if (_fastDone > 0 && _sim!.Tick != _told) { TakeBatch(c, out _); _time = Math.Max(_time, _told * Tick - 1e-5); to = Math.Max(to, _time); } // a fast batch, and then a slower speed or a pause: shown now, not replayed tick by tick; the clock comes up to it, so the battle doesn't stand still while time catches up
         while (_told < Need(to))
         {
             if (_sim!.Tick == _told) { if (stepped && Stopwatch.GetElapsedTime(began).TotalMilliseconds > Budget) break; StepOnce(); stepped = true; } // v0.1.2 (app): the frame's budget (data/interface.json app.frameBudgetMs)

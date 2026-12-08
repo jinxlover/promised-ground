@@ -50,3 +50,10 @@ visible window; how full the fight sounds. A visible-window run is also the only
 ## Questions for the owner
 - At 64x, when the rules can't keep up, should the frame rate stay (now: the speed drops, "Real speed" shows) or the speed?
 - Sounds far away merge over a wider spot (8% of the distance: two shells 150 m apart, 2 km off, are heard as one). Fine?
+
+## Review (8 Dec 2026)
+Checked each item against the playtest evidence and the code. Holds up: the low readings for #10 (4x), #11, #12 and #13 do follow a `pic` line in the consoles (economy console line 323-326); 64x at 18-19 fps was real and is the one the fast-time change targets. Point-light squares: every shader that reads the lights cuts at the radius, so dropping lights outside a square changes no light; the blasts' lights are added before the binning; the frame block stays under 16 KB. Spotlight heads and carried crates as moving twins share buffers (Dispose frees once). Mixer: merge and rarity apply only to the live game's one-shots; loops untouched. No player text added, no on/off switches, nothing on the leave-alone list touched, `View.cs` unchanged.
+Fixed:
+- **Fast time, then slower:** a batch stepped beside the card for 64x, shown after the player drops to 1x or pauses, left the clock up to a second of battle behind the rules, so the battle stood still until it caught up. The clock now comes up to the batch (`PlayApp.Advance`).
+- **Closing the window in fast time:** the battle was left (`LeaveWar`) while a batch of up to a frame's length could still be stepping beside it. It now waits for the batch first.
+Built: 0 errors. No headless check reaches these two lines (they need the running game); the owner's play covers them.
