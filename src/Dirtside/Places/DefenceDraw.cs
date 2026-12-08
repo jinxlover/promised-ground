@@ -11,7 +11,7 @@ namespace Dirtside.Places;
 // - Spotlights (IWar.CopyLights, each frame): the tower is the place model (PlacesPart); its yoke turns to the beam's bearing at the head's yokeAt, the drum lamp sits on it at lampAt (its
 //   tilt is a few degrees at these distances and is not drawn), its slatted shutters over the glass while they are shut. A shining one lights its pool with a point light (light.slots of
 //   the point lights, nearest the camera) and draws its beam through the night air (Effects/FxBeams.cs). Blinded or by day: dark, no beam.
-// Nothing is made per frame after the first; pieces are asked only twice a second.
+// Nothing is made per frame after the first; pieces are asked only twice a second. v0.1.3 (perf): the heads are drawn as moving pieces, so turning them redraws no kept shadow.
 public sealed partial class PlacesPart
 {
     private Effects.FxBeams? _beams; private int _spotSlots;
@@ -26,7 +26,8 @@ public sealed partial class PlacesPart
     {
         _defLoaded = true; KindDraw? Own(string n) => PlaceModel.Exists(n) ? Load(n) : null;
         _wireWhole = Own("barbed_wire_whole"); _wireSag = Own("barbed_wire_sagging") ?? _wireWhole; _wireCut = Own("barbed_wire_cut"); _wireFlat = Own("barbed_wire_flat") ?? _wireCut; _wirePicket = Own("barbed_wire_picket");
-        _trapUp = Own("tank_traps_standing"); _trapDown = Own("tank_traps_thrown") ?? _trapUp; _yoke = Own("spotlight_yoke"); _lamp = Own("spotlight_lamp"); _shutters = Own("spotlight_shutters");
+        _trapUp = Own("tank_traps_standing"); _trapDown = Own("tank_traps_thrown") ?? _trapUp; _yoke = Moving(Own("spotlight_yoke")); _lamp = Moving(Own("spotlight_lamp")); _shutters = Moving(Own("spotlight_shutters"));
+        KindDraw? Moving(KindDraw? k) => k is null ? null : Twin(k); // v0.1.3 (perf, playtest 13): the heads turn all night: drawn as moving, so the kept shadows stay kept
         try // the head's joints, as the art wrote them in spotlight.place's head (yokeAt; lampAt in the yoke's frame)
         {
             if (!PlaceModel.Exists("spotlight")) return; using var f = File.OpenRead(PlaceModel.PathOf("spotlight")); var four = new byte[8]; if (f.Read(four, 0, 8) < 8) return; var n = BitConverter.ToInt32(four, 4); if (n <= 0 || n > 1 << 20) return;
@@ -60,16 +61,15 @@ public sealed partial class PlacesPart
             else if (p.Kind == 2) { var k = p.State == 5 ? _trapDown : _trapUp; if (k is not null) Add(k, Piece(at, p.Yaw + seed * 0.8f - 0.4f, seed)); }
         }
         // Spotlights: the head on each standing tower; a shining one's pool and beam.
-        var n = _war.CopyLights(_lightsNow); var beam = light?.Beam ?? 1; var moved = false;
+        var n = _war.CopyLights(_lightsNow); var beam = light?.Beam ?? 1;
         for (var i = 0; i < n; i++)
         {
             ref readonly var l = ref _lightsNow[i]; var foot = new Vector3((float)(l.X - c.OriginX), c.Sim.Ground(l.X, l.Z), (float)(l.Z - c.OriginZ)); var bearing = MathF.Atan2(l.PoolX - l.X, l.PoolZ - l.Z); var yoke = foot + _yokeAt; var lamp = yoke + _lampAt;
             var glow = l.On ? 1f : 0f; var item = new PlaceInstance { Place = new Vector4(yoke, bearing), State = new Vector4(1, 1, 0, 0), Move = new Vector4(0, 0, 0.5f, 0), Tint = Vector4.Zero, Light = new Vector4(glow, glow, 1, 0) };
-            if (_yoke is not null) Add(_yoke, item); if (_lamp is not null) Add(_lamp, item with { Place = new Vector4(lamp, bearing) }); if (_shutters is not null && l.Shutters > 0.5f) Add(_shutters, item with { Place = new Vector4(lamp, bearing) }); moved = true;
+            if (_yoke is not null) Add(_yoke, item); if (_lamp is not null) Add(_lamp, item with { Place = new Vector4(lamp, bearing) }); if (_shutters is not null && l.Shutters > 0.5f) Add(_shutters, item with { Place = new Vector4(lamp, bearing) });
             if (!l.On) continue; var pool = new Vector3((float)(l.PoolX - c.OriginX), c.Sim.Ground(l.PoolX, l.PoolZ), (float)(l.PoolZ - c.OriginZ));
             _lights.Add((pool + Vector3.UnitY * MathF.Max(4, l.Radius * 0.7f), dark, l.Radius, LightSpot)); _beams?.Set(lamp, 0.7f, pool, l.Radius, SpotColour, beam, 0.35f, dark);
         }
-        if (moved) { Changed(_yoke); Changed(_lamp); Changed(_shutters); } // the heads turn: their shadows follow
     }
 
     private static void Changed(KindDraw? k) { if (k is not null) k.StillChanged = true; }

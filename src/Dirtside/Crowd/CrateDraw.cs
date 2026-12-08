@@ -10,7 +10,7 @@ namespace Dirtside.Places;
 // a crate carried by its team comes from IWar.CopyLifts, at the height of their hands, turned along their walk. Nothing is made per crate or per frame after the first.
 public sealed partial class PlacesPart
 {
-    private KindDraw? _crateBox; private readonly KindDraw?[] _crateBays = new KindDraw?[3]; private int _crateSim = -2, _crateHash; private bool _crateLifts;
+    private KindDraw? _crateBox, _crateBoxHeld; private readonly KindDraw?[] _crateBays = new KindDraw?[3], _crateBaysHeld = new KindDraw?[3]; private int _crateSim = -2, _crateHash;
     private readonly Dictionary<int, Vector3> _crateFill = []; private readonly StoreNow[] _crateStore = new StoreNow[16]; private readonly LiftNow[] _lifts = new LiftNow[64];
     private int _crateFillAt = -100;
     private static readonly string[] BayFiles = ["crate_cartridges", "crate_shells", "crate_rockets"];
@@ -20,7 +20,8 @@ public sealed partial class PlacesPart
     {
         if (_crateSim != -2) return _crateSim; _crateSim = -1; if (_war is null || !PlaceModel.Exists("crate_box")) return -1; foreach (var f in BayFiles) if (!PlaceModel.Exists(f)) return -1;
         for (var i = 0; i < c.Sim.Kinds.Count; i++) if (c.Sim.Kinds[i].IsPlace && c.Sim.Kinds[i].Name == "crate") { _crateSim = i; break; }
-        if (_crateSim < 0) return -1; _crateBox = Load("crate_box"); for (var b = 0; b < 3; b++) _crateBays[b] = Load(BayFiles[b]); return _crateSim;
+        if (_crateSim < 0) return -1; _crateBox = Load("crate_box"); for (var b = 0; b < 3; b++) _crateBays[b] = Load(BayFiles[b]);
+        _crateBoxHeld = Twin(_crateBox); for (var b = 0; b < 3; b++) _crateBaysHeld[b] = Twin(_crateBays[b]!); return _crateSim; // v0.1.3 (perf, playtest 13): carried crates are drawn as moving pieces
     }
 
     /// <summary>Twice a second: how full each standing crate's bays are (its store, by kind, of what a crate holds of that kind).</summary>
@@ -45,17 +46,18 @@ public sealed partial class PlacesPart
     /// <summary>The crates being carried (or lifted, or lowered) now, in their carriers' hands.</summary>
     private void CarriedCrates(LiveContext c)
     {
-        if (_war is null || CrateSim(c) < 0 || _crateBox is null) return; var n = _war.CopyLifts(_lifts); var hash = n;
-        for (var i = 0; i < n; i++) { ref readonly var l = ref _lifts[i]; Crate(new Vector3((float)(l.X - c.OriginX), l.Y, (float)(l.Z - c.OriginZ)), l.Yaw, 1, (uint)l.Crate * 2654435761u / 4294967296f, new Vector3(l.Cartridges, l.Shells, l.Rockets)); }
-        // the shadows of the crate pieces are made again while anything is carried, and when the crates on the ground change
+        if (_war is null || CrateSim(c) < 0 || _crateBox is null) return; var n = _war.CopyLifts(_lifts); var hash = _crateBox.Count;
+        for (var i = 0; i < n; i++) { ref readonly var l = ref _lifts[i]; Crate(new Vector3((float)(l.X - c.OriginX), l.Y, (float)(l.Z - c.OriginZ)), l.Yaw, 1, (uint)l.Crate * 2654435761u / 4294967296f, new Vector3(l.Cartridges, l.Shells, l.Rockets), held: true); }
+        // v0.1.3 (perf, playtest 13): carried crates are moving pieces (their shadows follow them every frame by themselves); the kept shadows of the crates on the ground are
+        // made again only when those change (before, every frame anything was carried redrew every kept shadow)
         for (var b = 0; b < 3; b++) if (_crateBays[b] is { } k) for (var j = 0; j < k.Count; j++) hash = hash * 31 + (int)(k.Items[j].Place.X * 8) * 7 + (int)(k.Items[j].Place.Z * 8) + (int)(k.Items[j].State.W * 40) * 3 + (int)(k.Items[j].Place.W * 16);
-        var moving = n > 0; if (moving || _crateLifts || hash != _crateHash) { _crateBox.StillChanged = true; foreach (var k in _crateBays) if (k is not null) k.StillChanged = true; } _crateHash = hash; _crateLifts = moving;
+        if (hash != _crateHash) { _crateBox.StillChanged = true; foreach (var k in _crateBays) if (k is not null) k.StillChanged = true; } _crateHash = hash;
     }
 
     /// <summary>One crate: the open box, and each bay with its own share (a STACK part that empties from the top).</summary>
-    private void Crate(Vector3 at, float yaw, float health, float seed, Vector3 fill)
+    private void Crate(Vector3 at, float yaw, float health, float seed, Vector3 fill, bool held = false)
     {
         var item = new PlaceInstance { Place = new Vector4(at, yaw), State = new Vector4(1, health, 0, 0), Move = new Vector4(0, 0, seed, 0), Tint = Vector4.Zero, Light = new Vector4(0.5f, 0, 1, 0) };
-        Add(_crateBox!, item); for (var b = 0; b < 3; b++) if (_crateBays[b] is { } k) Add(k, item with { State = new Vector4(1, health, 0, b == 0 ? fill.X : b == 1 ? fill.Y : fill.Z) });
+        var bays = held ? _crateBaysHeld : _crateBays; Add((held ? _crateBoxHeld : _crateBox)!, item); for (var b = 0; b < 3; b++) if (bays[b] is { } k) Add(k, item with { State = new Vector4(1, health, 0, b == 0 ? fill.X : b == 1 ? fill.Y : fill.Z) });
     }
 }

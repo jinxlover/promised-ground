@@ -31,9 +31,10 @@ void light(vec3 p, vec3 n, vec3 albedo, float open)
     vec3 l = frame.sunDirection.xyz; float sun = sunAt(p) * volumeSunTransmittance(p) * cloudShade(p);
     float through = max((dot(n, l) + 0.27) / 1.27, 0.0); vec3 d = p - frame.camera.xyz; float far = length(d);
     sunlit = albedo * through * sun * frame.sunColour.rgb; skylit = vec4(albedo * open * mix(frame.groundColour.rgb, frame.skyColour.rgb, n.y * 0.5 + 0.5), 1.0);
-    for (int i = 0; i < int(frame.jitter.w) && i < MAX_POINT_LIGHTS; i++)
+    for (uint lightBits = pointLightsAt(p); lightBits != 0u; lightBits &= lightBits - 1u) // v0.1.3 (perf, playtest 13): only the lights that may reach p, and none past its reach
     {
-        vec4 lp = frame.pointLights[i * 2]; vec3 to = lp.xyz - p; float d2 = dot(to, to); float window = clamp(1.0 - pow(d2 / (lp.w * lp.w), 2.0), 0.0, 1.0);
+        int i = findLSB(lightBits);
+        vec4 lp = frame.pointLights[i * 2]; vec3 to = lp.xyz - p; float d2 = dot(to, to); if (d2 >= lp.w * lp.w) continue; float window = clamp(1.0 - pow(d2 / (lp.w * lp.w), 2.0), 0.0, 1.0);
         sunlit += albedo * (0.4 + 0.6 * max(dot(n, to * inversesqrt(max(d2, 1e-4))), 0.0)) * frame.pointLights[i * 2 + 1].rgb * window * window / (d2 + 1.0);
     }
     air = hazed(vec3(0.0), p); skylit.w = clamp(dot(hazed(vec3(1.0), p) - air, vec3(1.0 / 3.0)), 0.0, 1.0);

@@ -1,7 +1,7 @@
 {
   "_": "How the interface looks and answers: times in seconds, sizes in points (pixels at scale 1), colours linear [r, g, b, a]. Read once by src/Dirtside/Play/InterfaceData.cs; a missing file or key keeps the defaults written there.",
-  "app": {"_": "v0.1.2 (app): frameBudgetMs: how long one frame may spend on the rules before it draws (fast time then runs slower instead of stuttering); realSpeedBelow: the top bar says the real speed when it is below this share of the speed chosen; fieldBookName: the field book page's name on the menu ('Field book' until the owner names it); fieldBook: the words on its cards by body kind or vehicle (name, what it does)",
-    "frameBudgetMs": 28, "realSpeedBelow": 0.9, "fieldBookName": "Field book",
+  "app": {"_": "v0.1.2 (app): frameBudgetMs: how long one frame may spend on the rules before it draws (fast time then runs slower instead of stuttering); fastFps (v0.1.3): at 16x and 64x the rules step while the card draws, as many ticks as leave the frame this rate (the speed drops before the frame rate does); realSpeedBelow: the top bar says the real speed when it is below this share of the speed chosen; fieldBookName: the field book page's name on the menu ('Field book' until the owner names it); fieldBook: the words on its cards by body kind or vehicle (name, what it does)",
+    "frameBudgetMs": 28, "fastFps": 60, "realSpeedBelow": 0.9, "fieldBookName": "Field book",
     "fieldBook": {
       "bug_hurrier": {"name": "Blade bug", "does": "Fast. Cuts up close."},
       "bug_shoveller": {"name": "Shield bug", "does": "Shield in front. Charges."},

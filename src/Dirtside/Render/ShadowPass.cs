@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Brutal.Numerics;
 using Brutal.VulkanApi;
 using Brutal.VulkanApi.Abstractions;
@@ -51,8 +52,11 @@ public sealed class ShadowCache
             same = _versions[i] == versions[i];
         if (same)
             return false;
-        _matrices = matrices.ToArray();
-        _versions = versions.ToArray();
+        // v0.1.3 (perf, playtest 11): kept in the same arrays when the counts hold (the moving casters change every frame): no garbage a frame.
+        if (_matrices is null || _matrices.Length != matrices.Count) _matrices = new Matrix4x4[matrices.Count];
+        if (_versions.Length != versions.Count) _versions = new long[versions.Count];
+        for (var i = 0; i < matrices.Count; i++) _matrices[i] = matrices[i];
+        for (var i = 0; i < versions.Count; i++) _versions[i] = versions[i];
         return true;
     }
 
@@ -85,6 +89,8 @@ public sealed unsafe class ShadowPass : IDisposable
     }
 
     private readonly ShadowCache _cache = new();
+    private readonly List<IDepthCaster> _statics = [], _moving = []; private readonly List<long> _staticVersions = [], _movingVersions = [];
+    private static List<long> Versions(List<IDepthCaster> casters, List<long> into) { into.Clear(); foreach (var c in casters) into.Add(c.ShadowVersion); return into; }
     private readonly Matrix4x4[] _stillMatrix = new Matrix4x4[CascadeCount]; private readonly long[]?[] _stillVersions = new long[]?[CascadeCount]; private int _turn;
     /// <summary>How many of the still casters' cascades the last <see cref="Record"/> drew again.</summary>
     public int LastStillDrawn { get; private set; }
@@ -108,8 +114,9 @@ public sealed unsafe class ShadowPass : IDisposable
     /// </summary>
     public void Record(CommandBuffer commands, CascadeSet cascades, IReadOnlyList<IDepthCaster> casters)
     {
-        var statics = casters.Where(c => c is not IMovingPass).ToList();
-        var moving = casters.OfType<IMovingPass>().Where(m => m.HasContent).Cast<IDepthCaster>().ToList();
+        // v0.1.3 (perf, playtest 11): the frame's lists are kept, not made anew each frame.
+        var statics = _statics; var moving = _moving; statics.Clear(); moving.Clear();
+        foreach (var c in casters) if (c is not IMovingPass) statics.Add(c); else if (c is IMovingPass { HasContent: true }) moving.Add(c);
         if (moving.Count == 0)
         {
             // The scene's shadow casters are static: with the camera still, the fitted cascades and the casters' content
@@ -117,8 +124,7 @@ public sealed unsafe class ShadowPass : IDisposable
             if (_mapHasMoving)
                 _cache.Invalidate(); // last frame's map holds soldiers that are gone
             _mapHasMoving = false;
-            var versions = statics.Select(c => c.ShadowVersion).ToArray();
-            if (!_cache.NeedsRedraw(cascades.ViewProj, versions))
+            if (!_cache.NeedsRedraw(cascades.ViewProj, Versions(statics, _staticVersions)))
             {
                 LastKept = LastStaticKept = true;
                 return;
@@ -138,14 +144,14 @@ public sealed unsafe class ShadowPass : IDisposable
                 VkImageUsageFlags.DepthStencilAttachmentBit | VkImageUsageFlags.TransferSrcBit, layers: CascadeCount, arrayView: true);
         // Each cascade's still map is kept for itself. One that moved is drawn now; one whose casters changed (a new shell hole, a tree's other level of detail)
         // now if it is one of the two near ones, else when its turn comes: one far cascade a frame.
-        var still = statics.Select(c => c.ShadowVersion).ToArray(); var draw = 0; _turn++;
+        var still = Versions(statics, _staticVersions); var draw = 0; _turn++;
         for (var c = 0; c < CascadeCount; c++)
         {
-            var moved = _stillVersions[c] is null || !_stillMatrix[c].Equals(cascades.ViewProj[c]); var changed = moved || !_stillVersions[c]!.AsSpan().SequenceEqual(still);
-            if (moved || changed && (c < 2 || _turn % 2 == c - 2)) { draw |= 1 << c; _stillMatrix[c] = cascades.ViewProj[c]; _stillVersions[c] = still; }
+            var moved = _stillVersions[c] is null || !_stillMatrix[c].Equals(cascades.ViewProj[c]); var changed = moved || !_stillVersions[c]!.AsSpan().SequenceEqual(CollectionsMarshal.AsSpan(still));
+            if (moved || changed && (c < 2 || _turn % 2 == c - 2)) { draw |= 1 << c; _stillMatrix[c] = cascades.ViewProj[c]; var kept = _stillVersions[c]; if (kept is null || kept.Length != still.Count) _stillVersions[c] = kept = new long[still.Count]; still.CopyTo(kept); }
         }
         var staticRedraw = draw != 0; LastStillDrawn = BitOperations.PopCount((uint)draw);
-        var movingRedraw = _movingCache.NeedsRedraw(cascades.ViewProj, moving.Select(c => c.ShadowVersion).ToArray());
+        var movingRedraw = _movingCache.NeedsRedraw(cascades.ViewProj, Versions(moving, _movingVersions));
         LastStaticKept = !staticRedraw;
         LastKept = !staticRedraw && !movingRedraw && _mapHasMoving;
         if (LastKept)

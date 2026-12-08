@@ -109,6 +109,9 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     private readonly Dictionary<string, float?> _tops = [];
     /// <summary>A kind's own model, or null (no stand-in, nothing written to the missing list): the line pieces (poles, pipe lengths, fence posts).</summary>
     private KindDraw? Own(string name) => PlaceModel.Exists(name) ? Load(name) : null;
+    /// <summary>v0.1.3 (perf, playtest 13): the same model as a kind drawn wholly as moving (PlacePass.AddMovingTwin): for copies that turn or travel every frame.</summary>
+    private KindDraw Twin(KindDraw k) { if (_twins.TryGetValue(k, out var t)) return t; t = new KindDraw { Model = k.Model, Index = _pass.AddMovingTwin(k.Index), Idle = k.Idle }; _kinds.Add(t); return _twins[k] = t; }
+    private readonly Dictionary<KindDraw, KindDraw> _twins = [];
     private readonly Dictionary<string, string?> _fileOf = []; private readonly Dictionary<string, KindDraw> _files = [];
     /// <summary>Build 5 (buildings-wire W4), by the rules' kind: its own hand-made ruin (&lt;kind&gt;_ruin.place) and its roof as a piece of its own (the bunker's), or null.</summary>
     private readonly List<KindDraw?> _ruinOf = [], _roofOf = [];
