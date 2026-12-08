@@ -253,6 +253,8 @@ void main()
     // Fire inside shows through the soft, sunken places.
     if (mood.w > 0.0)
         lit += pc.glow.rgb * mood.w * (1.0 - shell) * mix(1.0, 0.15, colour.b) * (0.6 + 0.8 * broad);
+    // v0.1.3 (look, playtest #8/#32): our living men, labourers and vehicles stay readable at night (mixed, not branched).
+    lit += oursAtNight(albedo, n, worldPosition, frame.oursNight.x, frame.oursNight.y) * man * (1.0 - dead);
     lit += bugDots(size);
     lit += ember; // light of its own: the burns' ember cracks
     // v0.1.2 (humans W5, B16): a laser's cartridge window and sleeve holes (material flag 64) glow in their own paint, the bolt's colour: dimly with what is left, bright while he fires

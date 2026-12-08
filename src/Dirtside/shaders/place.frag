@@ -99,5 +99,7 @@ void main()
         result += mix(FIRE * 0.6, vec3(1.0, 0.62, 0.26), smoothstep(0.35, 1.0, c.a)) * c.a * (0.5 + burn) * (0.08 + 3.6 * fireOn);
     }
     result += albedo * mix(LAMP, FIRE, light.y * 0.6) * colour.r * max(lampOn, fireOn) * 7.0 * flicker * d.b;
+    // v0.1.3 (look, playtest #8/#32): our buildings stay readable at night (not the bug works).
+    if (!isGrown) result += oursAtNight(s.albedo, n, worldPosition, frame.oursNight.z, frame.oursNight.y * 0.35);
     outColour = vec4(result, 1.0);
 }
