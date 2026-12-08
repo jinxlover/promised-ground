@@ -135,8 +135,8 @@ public class V012CrashTests(ITestOutputHelper log)
         for (var t = 0; t < 20 * 150; t++)
         {
             s.Step(); climbNest.Awake = true; bolts = Math.Max(bolts, s.BoltsInFlight); climbed |= Enumerable.Range(climbNest.First, climbNest.Used).Any(i => b[i].Act == Act.Climb || b[i].Where == WhereIs.Room);
-            var aboard = (int)Call(s, "Aboard", cx)!; boarded |= aboard >= Math.Min(seats, 11) && w.Rides[cx - P<int>(s, "FirstTruck")].Lift == BattleSim.Lift.Driving;
-            if (boarded && !revAsked) { revAsked = true; s.Give(new Order(OrderKind.Reverse, -1, b[cx].X, b[cx].Z - 30, Man: b[cx].Id)); }
+            var aboard = (int)Call(s, "Aboard", cx)!; boarded |= aboard >= Math.Min(seats, 11); // Reverse is told while the last men still climb in: it waits for them, then backs
+            if (aboard > 0 && !revAsked) { revAsked = true; s.Give(new Order(OrderKind.Reverse, -1, b[cx].X, b[cx].Z - 30, Man: b[cx].Id)); }
             if (revAsked && !unloadAsked) { var d = F<BattleSim.DriveState[]>(s, "_drive")[cx - P<int>(s, "FirstTruck")]; reversed |= d.V < -0.3f; minV = MathF.Min(minV, d.V); if (reversed || t > 20 * 100) { unloadAsked = true; s.Give(new Order(OrderKind.Unload, -1, b[cx].X, b[cx].Z, Man: b[cx].Id)); } }
             if (unloadAsked && aboard == 0) unloaded = true;
             var lift = LiftOf(); if (lift >= 0 && F<CrateLift[]>(s, "_lifts")[lift].Stage == BattleSim.LiftCarrying) fetched = true;

@@ -33,7 +33,7 @@ public sealed partial class BattleSim : ITruckHands
         if (_w is null || o.Group != -1 || o.Man < 0 || o.Kind is not (OrderKind.Move or OrderKind.Stop or OrderKind.Hold)) return false;
         var i = SlotOf(o.Man); var t = i - FirstTruck; if (i < 0 || (uint)t >= TruckSlots || !float.IsFinite(o.X + o.Z)) return true; ref var b = ref _b[i];
         if (!b.Able || b.Side != Side.Humans || !Hauler(b) || Steered(i)) return true; // one driven by hand keeps its own
-        ref readonly var r = ref _w.Rides[t]; if (r.Lift != Lift.None && !(r.Holds >= 0 && r.Lift == Lift.Driving)) return true; // v0.1.2 (drive W3): with a squad aboard the player drives it too (Ferry waits on him)
+        ref readonly var r = ref _w.Rides[t]; if (r.Lift != Lift.None && !(r.Holds >= 0 && r.Lift is Lift.Driving or Lift.Boarding)) return true; // v0.1.2 (drive W3): with a squad aboard the player drives it too (Ferry waits on him); told while they still climb in, it goes once all are aboard (final pass: the order was lost)
         _truckHeld[t] = b.Id + 1; var edge = _g.Half - 6; float x = b.X, z = b.Z;
         if (o.Kind == OrderKind.Move) { x = Math.Clamp(o.X, -edge, edge); z = Math.Clamp(o.Z, -edge, edge); }
         float dx = x - b.X, dz = z - b.Z; _task[i] = new Task { Duty = Duty.Go, X = x, Z = z, Node = -1, Other = -1, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + _w.Ways.Ask(x, z, _tick, b.X, b.Z) };
