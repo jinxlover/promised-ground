@@ -47,7 +47,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, IDisposable
     /// unique UV unwrap.</summary>
     public const string OwnPrefix = "own.";
     /// <summary>Own sets one MeshPass can hold (descriptor sets are made up front, after the library's).</summary>
-    public const int MaxOwnSets = 96; // v0.1.2 (humans W5): the officer's body and the lasers held in first person
+    public const int MaxOwnSets = 160; // v0.1.2 (humans W5): the officer's body and the lasers held in first person (92 sets shipped at the humans review; room for the other tracks)
 
     public static bool IsOwn(string material) => material.StartsWith(OwnPrefix, StringComparison.Ordinal);
 

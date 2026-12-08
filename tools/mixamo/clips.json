@@ -423,7 +423,11 @@
    "mode": "stowed",
    "loop": false,
    "travel": "none",
-   "ground": "body"
+   "ground": "body",
+   "frames": [
+    57,
+    192
+   ]
   },
   "up_from_stomach": {
    "seq": 324,
@@ -431,7 +435,11 @@
    "mode": "stowed",
    "loop": false,
    "travel": "none",
-   "ground": "body"
+   "ground": "body",
+   "frames": [
+    44,
+    179
+   ]
   },
   "kneel_body": {
    "seq": 618,
@@ -648,19 +656,27 @@
   },
   "up_from_back": {
    "seq": 323,
-   "name": "Getting Up From Back (v0.1.2 humans)",
+   "name": "Getting Up From Back (v0.1.2 humans; cut to the rise: the rules hold him knock.lie s lying, then knock.getUp s)",
    "mode": "free",
    "loop": false,
    "travel": "none",
-   "ground": "body"
+   "ground": "body",
+   "frames": [
+    57,
+    192
+   ]
   },
   "up_from_stomach": {
    "seq": 324,
-   "name": "Getting Up From Stomach (v0.1.2 humans)",
+   "name": "Getting Up From Stomach (v0.1.2 humans; cut to the rise: the rules hold him knock.lie s lying, then knock.getUp s)",
    "mode": "free",
    "loop": false,
    "travel": "none",
-   "ground": "body"
+   "ground": "body",
+   "frames": [
+    44,
+    179
+   ]
   }
  }
 }

@@ -119,7 +119,7 @@ public sealed partial class BattleData
         bool Lifts = false, string Tear = "", float TearAt = 0, string Tear2 = "", float Tear2At = 0, float ThrowAt = 0, float ThrowSpeed = 0, float ThrowUp = 0, float ThrowWay = 0,
         float Ahead = 1, float Aside = 0, float Lift = 0, int Sweep = 0, string Mark = "");
     /// <summary>kills W3: Lie: seconds a knocked man lies; By: by bug kind, the chance a blow that doesn't kill knocks a man down, and how fast and steeply he flies.</summary>
-    public sealed record KnockData(float Lie = 1.6f, KnockBy[]? By = null);
+    public sealed record KnockData(float Lie = 1.6f, KnockBy[]? By = null, float GetUp = 4.5f); // v0.1.2 (humans W5): GetUp, seconds he takes to stand after lying (the get-up clips are cut to it)
     public sealed record KnockBy(string Name, float Share = 0.5f, float Speed = 5, float Up = 30);
     /// <summary>kills W3 (board q27): the Tunnel bug's charge. Least: men bunched in its path before it charges; Look: how far ahead it looks (m); Length: how far it runs (m); Wide: the path,
     /// either side of its body (m); Speed: m/s; Cooldown: seconds before the next; KnockSpeed, KnockUp: how the men it doesn't kill fly. Men in trenches are never counted or struck.</summary>

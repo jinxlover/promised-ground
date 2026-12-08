@@ -1,5 +1,5 @@
 {
-  "_": "Kill moves (v0.1.2, kills W3; B7 2.4, board q25-q27). most: at once; share: of a bug's kills done by a move; mostThrow: top speed of a throw (m/s); furrowMost: men the Furrow's blade sweeps; tugReach: m; ring: bugs at one man at once, ringGap: m further out the rest wait. Each move: its bug (\"\" for a death by fire), the victim (stand, trench, lying, any, fire), weight, busy (s), length (s; the clips are made to it), saveWindow (the kill beat, s: until then he is held alive and badly wounded, and killing the bug saves him), needs (arms, partner), lifts (out of a trench), tear/tear2 (arm, arm_l, arm_r, leg, leg_l, leg_r, head, halves) at tearAt/tear2At s, a throw (throwAt s, throwSpeed m/s, throwUp and throwWay degrees, way + to the bug's right), where he is held (ahead, aside, lift m), sweep (men in front knocked), mark (resin, paste, char). knock: seconds a knocked man lies; by bug kind: chance, speed, angle. charge: the Tunnel bug's (least men in its path, look m, length m, wide m either side, speed m/s, cooldown s, knockSpeed m/s, knockUp degrees).",
+  "_": "Kill moves (v0.1.2, kills W3; B7 2.4, board q25-q27). most: at once; share: of a bug's kills done by a move; mostThrow: top speed of a throw (m/s); furrowMost: men the Furrow's blade sweeps; tugReach: m; ring: bugs at one man at once, ringGap: m further out the rest wait. Each move: its bug (\"\" for a death by fire), the victim (stand, trench, lying, any, fire), weight, busy (s), length (s; the clips are made to it), saveWindow (the kill beat, s: until then he is held alive and badly wounded, and killing the bug saves him), needs (arms, partner), lifts (out of a trench), tear/tear2 (arm, arm_l, arm_r, leg, leg_l, leg_r, head, halves) at tearAt/tear2At s, a throw (throwAt s, throwSpeed m/s, throwUp and throwWay degrees, way + to the bug's right), where he is held (ahead, aside, lift m), sweep (men in front knocked), mark (resin, paste, char). knock: seconds a knocked man lies (lie), then takes to stand up (getUp: he can't act meanwhile; the get-up clips are cut to it); by bug kind: chance, speed, angle. charge: the Tunnel bug's (least men in its path, look m, length m, wide m either side, speed m/s, cooldown s, knockSpeed m/s, knockUp degrees).",
   "kills": {
     "most": 256,
     "share": 1.0,
@@ -520,6 +520,7 @@
     ],
     "knock": {
       "lie": 1.6,
+      "getUp": 4.5,
       "by": [
         {
           "name": "bug_shoveller",

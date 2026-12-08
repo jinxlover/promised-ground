@@ -80,3 +80,15 @@ Every other list (economy, crates, artillery, drive, kills, rooms, armour) was c
 1. Every squad leader is now drawn in the sergeant's own body, with the tall number board on its staff (before, sergeants looked like riflemen). Keep the board on every leader?
 2. The officer is the squad's own man made officer (as the rules have it); he is drawn in the officer's body while he is its officer. Right?
 3. Mixamo has no hand-over move; the sergeant's hand over is a short one-hand toss to the mate. Fine, or should a hand-over be made in Blender?
+
+## Review (wave 5, adversarial pass)
+Checked against the brief, B4 section 4 (items 4, 8, 9, 10, 12, 14), B7 2.5 B-C and 2.6, B11, B16 4.2 and q62: every named clip list (economy, crates, artillery, drive, rooms, armour, kills, lasers) has its files on every man's body; death falls are capped at 1 m by the Mixamo converter (CAP, mixamo track); kill clips, gore pieces, stumps, lasers, officer, held items, tool, kit, tube and every first person are in and listed in `release_needs.d/humans.txt`.
+
+Fixed:
+- **Getting up was out of step with the rules.** The rules let a knocked man go the moment his lying ended, while the picture then played an 8.5 s Mixamo get-up (2.3 s more lying at its start, 2.4 s standing still at its end). He slid across the ground lying down while the rules ran and fired. Now: the get-ups are cut to the rise itself (frames 57-192 and 44-179, 4.5 s each, re-converted, all checks pass) and the rules hold him `knock.getUp` s (4.5, kills.json) still and doing nothing, then free him. The picture starts the get-up the moment the rules stand him up, and never for a man left lying wounded.
+- **Own texture sets near the limit.** 92 distinct own sets ship already against `MeshPass.MaxOwnSets` 96: the next track's models would have thrown "more than 96 own texture sets". Raised to 160 (descriptor room only).
+
+Left as noted above: the officer's chest binoculars show while he holds the pair up (a model change to fix: the strap pair is part of his body mesh).
+
+`View.cs`: no change in this review. `knock.getUp` has no settings line: it must match the get-up clips' length, so it isn't a balance number.
+Checks (each `run.py --max 3`): V012KillTests knock check now also needs the slow get-up (broken once: the get-up phase switched off, it failed); ShippedClipTests man clips pass. Release build: 0 errors.

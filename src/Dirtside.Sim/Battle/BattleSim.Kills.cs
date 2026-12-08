@@ -8,7 +8,7 @@ namespace Dirtside.Sim.Battle;
 //   except the owner's save window (q25): until the move's kill beat (saveWindow) he is held alive and badly wounded, and if the bug dies first he drops alive and wounded
 //   (medics can take him). After the beat he is dead. Tears, the throw and the drop come on their own beats, in step with the clips (made to the same times).
 // - Never taken: men riding, in a vehicle or the transport, inside a bunker or building, being carried, in the air, or gone. A full table gives today's plain death (KillsLost).
-// - Heavy bugs (kills.json knock.by) knock a living man off his feet with a blow that doesn't kill: he flies, lands, lies knock.lie seconds and gets up. A man dug in or in a
+// - Heavy bugs (kills.json knock.by) knock a living man off his feet with a blow that doesn't kill: he flies, lands, lies knock.lie seconds and gets up (knock.getUp seconds, humans W5). A man dug in or in a
 //   trench is never knocked (the owner: men dug in are safe from throws), and the NoStun cheat stops it; the jaw moves ("lifts") still drag men out of trenches.
 // - Bugs don't pile onto a man: a bug in a move holds its place (Bug's gate), at most kills.ring bugs strike one man and the rest wait kills.ringGap further out or take another.
 // - The Tunnel bug charges (kills.json charge) when enough men stand bunched in the open in its path: head down in a straight line, every man it meets in the open struck by
@@ -170,8 +170,15 @@ public sealed partial class BattleSim
         }
         for (var n = 0; n < _knockedN;)
         {
-            ref var b = ref _b[_knocked[n]]; var done = b.Gone || b.Killer != 0 || b.Move < KnockBase || b.KnockUntil == 0 || b.Act == Act.Dead || b.KnockUntil != int.MaxValue && b.KnockUntil <= now;
+            ref var b = ref _b[_knocked[n]];
+            // v0.1.2 (humans W5): getting up. His lying done, he stands up for knock.getUp seconds (Move 0, KnockUntil still ahead: he doesn't think, steer or fire; the picture plays
+            // the get-up clip from the moment Move turns 0), then he is free.
+            if (b.Move == 0 && b.Killer == 0 && b.KnockUntil > now && b.KnockUntil != int.MaxValue && !b.Gone && b.Act != Act.Dead) { b.VX = b.VZ = 0; n++; continue; }
+            var done = b.Gone || b.Killer != 0 || b.Move < KnockBase || b.KnockUntil == 0 || b.Act == Act.Dead || b.KnockUntil != int.MaxValue && b.KnockUntil <= now;
             if (!done) { n++; continue; }
+            var up = (int)((_d.Kills.Knock?.GetUp ?? 0) * ISimView.TicksPerSecond);
+            if (up > 0 && b.Killer == 0 && b.Move >= KnockBase && b.KnockUntil != 0 && b.KnockUntil != int.MaxValue && !b.Gone && b.Act != Act.Dead && !b.Down)
+            { b.Move = 0; b.KnockUntil = now + up; b.VX = b.VZ = 0; Do(ref b, Act.Idle); n++; continue; }
             if (b.Killer == 0 && b.Move >= KnockBase) b.Move = 0; if (b.Killer == 0) b.KnockUntil = 0; if (b.Act != Act.Dead && !b.Down && b.Killer == 0) { b.LastDeed = now; Do(ref b, Act.Idle); }
             _knocked[n] = _knocked[--_knockedN];
         }
