@@ -45,6 +45,15 @@
     <Delete Files="@(_StaleShader)" />
   </Target>
 
+  <!-- v0.1.4 (the owner, 8 December 2026: "make sure it doesnt build without it"): fire lights its own smoke from inside.
+       The build stops if the shadowed fire-light gather (volume_light.comp) or its colour and flicker (volume.comp) is gone. -->
+  <Target Name="NeedsFireLitSmoke" BeforeTargets="Build">
+    <Error Condition="!$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/shaders/volume_light.comp').Contains('gather += glow * exp(-tau)'))"
+           Text="Fire-lit smoke is missing: shaders/volume_light.comp must gather the flames' light, dimmed by the smoke between (v0.1.4)." />
+    <Error Condition="!$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/shaders/volume.comp').Contains('vec3 fire = fireColour * fireLit'))"
+           Text="Fire-lit smoke is missing: shaders/volume.comp must colour the fire light by strength and flicker it (v0.1.4)." />
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Ahwoo.Brutal.Core" Version="[2026.10.4]" />
     <PackageReference Include="Ahwoo.Brutal.Glfw" Version="[2026.10.5]" />

@@ -178,7 +178,13 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     // White smoke: the sky lights its open top and outer lumps; deep inside and underneath it is darker (lg.g, the sky seen from there, and its height in the cloud).
     vec3 amb = frame.skyColour.rgb * mix(volumeCarved(i) ? 0.4 + 0.9 * lg.g : 0.2 + 0.8 * lg.g, (0.12 + 0.88 * lg.g * lg.g) * mix(0.55, 1.0, smoothstep(0.05, 0.6, u.y)), whiteSmoke) * mix(0.6, 1.0, fill)
              + frame.groundColour.rgb * mix(0.7, 0.2, up) * (0.3 + 0.7 * t) * mix(0.6, 1.0, fill);
-    vec3 fire = blackbody(2100.0) * lg.b * 48.0 * V.look.z * V.tint.w;
+    // Fire light from inside (v0.1.4): the grid's light (volume_light.comp) is shadowed by the smoke between, so its
+    // strength says how much smoke it came through. Strong light near the flames is orange-yellow, weak light deep in
+    // the cloud deep red. Each part of the cloud flickers on its own (noise drifting up through it), not all at once.
+    float fireLit = lg.b;
+    vec3 fireColour = blackbody(mix(1250.0, 2350.0, smoothstep(0.015, 0.4, fireLit)));
+    float flick = 0.65 + 0.7 * textureLod(detailNoise, u * V.box.xyz / V.params.w / 2.2 + vec3(0.0, -frame.camera.w * 1.6, frame.camera.w * 0.7), 0.0).r;
+    vec3 fire = fireColour * fireLit * 48.0 * flick * mix(1.0, V.look.z, 0.5) * V.tint.w;
     vec3 scatter = max(albedo * (sunL + amb + fire), frame.skyColour.rgb * 0.016); // grey-brown inside, never black
 
     // Emission: white-yellow core, orange, dull red, bright enough to bloom.
