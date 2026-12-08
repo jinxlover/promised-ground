@@ -125,7 +125,7 @@ public interface IFrameLights
 
 /// <summary>
 /// One frame, one submit: sun shadow cascades -> volume light grids -> depth prepass (still casters, then moving ones
-/// with the velocity target) -> SSAO -> terrain ->
+/// with the velocity target) -> ambient occlusion by rays (RT: Rt.RtAmbientPass, where SSAO ran) -> terrain ->
 /// <see cref="Opaque"/> meshes -> <see cref="Volumes"/> (compute, composited into the HDR colour) -> <see cref="Particles"/>
 /// (a reopened scene scope) -> TAA -> depth of field -> bloom -> grade into <see cref="Output"/>.
 /// </summary>
@@ -136,7 +136,7 @@ public sealed class FrameRenderer : IDisposable
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
     private readonly ShadowPass _shadow;
-    private readonly SsaoPass _ssao;
+    private readonly Rt.RtAmbientPass _ambient; // RT: in the place of SsaoPass (which stays on disk, unused)
     private readonly Rt.RayScene _rays; // RT
     private bool _shadowEmptied; // RT
     /// <summary>RT: everything rays can hit this frame. Parts add to it in their Prepare.</summary>
@@ -216,9 +216,9 @@ public sealed class FrameRenderer : IDisposable
             Output = new OffscreenTarget(gpu, Scene.OutputWidth, Scene.OutputHeight);
             _frame = new FrameLighting(gpu);
             _shadow = new ShadowPass(gpu, 16); // RT: the sun's shadows are traced; the cascade map is kept tiny and empty so bindings 1 and 2 stay valid
-            _ssao = new SsaoPass(gpu, _frame, Scene) { Samples = quality.SsaoSamples };
+            _ambient = new Rt.RtAmbientPass(gpu, _frame, Scene); // RT: quality.SsaoSamples is an unused number now (the rays are counted in RayBudget)
             _rays = new Rt.RayScene(gpu); // RT
-            _frame.Bind(_shadow.Map, _ssao.Output, _rays, _rays.NoBounce, VkImageLayout.ShaderReadOnlyOptimal);
+            _frame.Bind(_shadow.Map, _ambient.Output, _rays, _ambient.Bounce, VkImageLayout.General); // RT: binding 8 is the pass's bounce picture (black until T5)
             if (earth is not null)
             {
                 Ground = new Dirtside.Ground.GroundPass(gpu, _frame, earth) { Rays = _rays }; // RT: the land goes into the scene
@@ -387,8 +387,8 @@ public sealed class FrameRenderer : IDisposable
             Scene.ClearVolumeDepth(commands);
             _timer.Mark(commands, "prepass");
 
-            _ssao.Record(commands, enabled: true);
-            _timer.Mark(commands, "ssao");
+            _ambient.Record(commands, info, _post.NextSlot); // RT
+            _timer.Mark(commands, "rt ambient");
 
             foreach (var before in BeforeGround)
                 before(commands, info);
@@ -476,7 +476,7 @@ public sealed class FrameRenderer : IDisposable
         _post?.Dispose();
         Ground?.Dispose();
         Terrain?.Dispose();
-        _ssao?.Dispose();
+        _ambient?.Dispose();
         _rays?.Dispose(); // RT
         _shadow?.Dispose();
         _frame?.Dispose();
