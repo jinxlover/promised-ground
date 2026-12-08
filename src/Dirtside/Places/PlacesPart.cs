@@ -83,6 +83,23 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         return _goodsShown[kind] = Find(kind) is { Model: { } m } && _fileOf.GetValueOrDefault(kind) == kind && m.Parts.Any(p => p.Type is PartMotion.Stack or PartMotion.Heap);
     }
     private readonly Dictionary<string, bool> _goodsShown = [];
+    /// <summary>v0.1.3 (look, playtest #24): a building of ours whose model does not show what it holds has it lying beside it, on its right, as that good's own pile model
+    /// (pile_&lt;good&gt;.place, filling as the building fills; the plain pile for a good with none). It was a row of plain boxes (a black slab of coal beside the mine).</summary>
+    private void GoodsBeside(LiveContext c, in PlaceView v, Vector3 at, float full, float seed, IReadOnlyList<string> items)
+    {
+        if (v.Side != Side.Humans || v.Built < 1 || v.Health <= 0.001f || !v.Holds.Any || c.Sim is not IWar { AtWar: true } || v.Kind >= _infoOf.Length || _infoOf[v.Kind] is not { } k) return;
+        if (k.Does is Purpose.Pile or Purpose.Crate || ShowsGoods(k.Name) || PileOf(v.Holds.Item) is not { Model: not null } pile) return;
+        var off = MathF.Max(1, k.HalfWide) + 2.2f; var (s, co) = MathF.SinCos(v.Yaw); double x = v.X + off * co, z = v.Z - off * s;
+        Add(pile, new PlaceInstance { Place = new Vector4((float)(x - c.OriginX), c.Sim.Ground(x, z), (float)(z - c.OriginZ), v.Yaw), State = new Vector4(1, 1, 0, Math.Clamp(full, 0.08f, 1)), Move = new Vector4(0, 0, seed + 0.37f, 0),
+            Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4(0, 0, 1, 0) });
+    }
+    private KindDraw?[]? _pileOf;
+    /// <summary>The pile model of a good (by its number), found once: pile_&lt;good&gt;, else the plain pile, else null.</summary>
+    private KindDraw? PileOf(int good)
+    {
+        _pileOf ??= new KindDraw?[64]; if ((uint)good >= (uint)_pileOf.Length) return null; if (_pileOf[good] is { } known) return known;
+        var name = (Good)good switch { Good.IronOre => "iron_ore", var g => g.ToString().ToLowerInvariant() }; return _pileOf[good] = Find("pile_" + name) ?? Find("pile");
+    }
     /// <summary>Build 5 (buildings-wire W4), for WarYard: the top of the kind's own roof (its roof piece's, else its model's), or null when it has no model of its own.</summary>
     public float? TopOf(string kind)
     {
@@ -162,7 +179,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
             if (StandingCrate(c, ref h, v)) continue; // v0.1.2 (crates W2): an ammo crate, bay by bay (Crowd/CrateDraw.cs) // v0.1.1 (bugwire W1, W4): a bug work grows, mists and glows; no scaffold, rubble, lamps or smoke
             var busy = float.Lerp(h.OldBusy, h.Busy, c.Blend); var phase = float.Lerp(h.OldPhase, h.Phase, c.Blend); var works = v.Built >= 1 && v.Health > 0.25f ? 1f : 0f; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
             if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
-            _kindItem = new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Blend)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0), Cut = cut }; Add(k, _kindItem); RoomPiecesDraw(cutAt, v, at, h.Seed, ref piecesHash);
+            _kindItem = new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Blend)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0), Cut = cut with { W = v.Side == Side.Humans ? 0 : 1 } }; Add(k, _kindItem); /* v0.1.3 (look, #8/#32): Cut.W 1, theirs: no night light for our side (place.frag) */ RoomPiecesDraw(cutAt, v, at, h.Seed, ref piecesHash); GoodsBeside(c, v, at, float.Lerp(h.OldFull, h.Full, c.Blend), h.Seed, items);
             h.DrawnPhase = phase; var (s, co) = MathF.SinCos(v.Yaw); Vector3 World(Vector3 p) { p *= size; return at + new Vector3(p.X * co + p.Z * s, p.Y, -p.X * s + p.Z * co); }
             if (works > 0) for (var j = 0; j < m.Smokes.Count; j++) { var q = m.Smokes[j]; if (busy > 0.02f) Ask(World(q.At), q.Radius, q.Strength * busy, h.Seed + j * 0.31f, 0.9f, v.Id); }
             if (v.Built >= 1 && v.Health is > 0.02f and < 0.5f && m.Max.Y > 3 && v.Side != Side.Bugs) Ask(World((m.Min + m.Max) * 0.5f + Vector3.UnitY * m.Max.Y * 0.05f), 0.9f, 0.9f - v.Health, h.Seed + 0.77f, 1f, v.Id);
@@ -170,7 +187,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
                 else if (q.Always >= 0.05f && lampsLit > 0.01f && v.Side != Side.Bugs) _lights.Add((World(q.At), q.Strength * MathF.Max(q.Always, busy) * lampsLit, q.Radius, LightLamp)); // v0.1.2 (night W1): our lamps at night
             if (_extrasChanged) Extras(m, v, at);
             // Build 5 (buildings-wire W4): a roof made as its own piece (the bunker's) is on from afar and off near the camera, where the men show at their ports (interface.json bunker.roofFrom).
-            if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } bi ? bi.Height : m.Max.Y)) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0), Cut = default }); roofs = roofs * 31 + v.Id + 1; }
+            if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } bi ? bi.Height : m.Max.Y)) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0), Cut = new Vector4(0, 0, 0, _kindItem.Cut.W) }); /* v0.1.3 review: the roof keeps whose it is (no night light on theirs) */ roofs = roofs * 31 + v.Id + 1; }
         }
         CarriedCrates(c); // v0.1.2 (crates W2): the crates in their carriers' hands (Crowd/CrateDraw.cs)
         PiecesSettle(piecesHash); // v0.1.2 (cutaway W3): eggs, flags and hearts redraw their kept shadows only when they change
@@ -256,7 +273,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         var own = (v.Id & 1) == 1 && v.Kind < _twoRuinOf.Count && _twoRuinOf[v.Kind] is { Model: not null } tr ? tr : v.Kind < _ruinOf.Count ? _ruinOf[v.Kind] : null; var draw = own?.Model is not null ? own : k; /* v0.1.2 (warrenart): a second Warren's own ruin */ var look = PlaceFiles.Ruin(v.RuinAge, own?.Model is not null, draw.Model!.Max.Y); if (look.Gone) return;
         var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y - look.Sink, (float)(v.Z - c.OriginZ));
         if (draw.Model.Grown || m.Grown) { Add(draw, GrownLook.Fallen(at, v.Yaw, v.RuinAge, own?.Model is not null, h.Seed, size)); return; } // v0.1.1 (bugwire W1): a bug work's ruin loses its growth in reverse, no rubble
-        Add(draw, new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, look.Health, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0) });
+        Add(draw, new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, look.Health, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0), Cut = new Vector4(0, 0, 0, v.Side == Side.Humans ? 0 : 1) });
         if (_extrasChanged) Extras(m, v, new Vector3(at.X, h.Y, at.Z));
     }
 
@@ -265,7 +282,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     private void Filled(LiveContext c, KindDraw shut, PlaceModel fm, in Held h, in PlaceView v)
     {
         var look = PlaceFiles.Ruin(v.RuinAge, true, fm.Max.Y); if (look.Gone) return; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y - look.Sink, (float)(v.Z - c.OriginZ));
-        Add(shut, fm.Grown ? GrownLook.Standing(at, v.Yaw, 1, 1, h.Seed, size, 0) : new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, 1, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0) });
+        Add(shut, fm.Grown ? GrownLook.Standing(at, v.Yaw, 1, 1, h.Seed, size, 0) : new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, 1, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0), Cut = new Vector4(0, 0, 0, v.Side == Side.Humans ? 0 : 1) }); // v0.1.3 review: a filled bug hole gets no night light for our side
     }
 
     private static void Add(KindDraw k, in PlaceInstance item) { if (k.Count == k.Items.Length) Array.Resize(ref k.Items, k.Count * 2); k.Items[k.Count++] = item; }

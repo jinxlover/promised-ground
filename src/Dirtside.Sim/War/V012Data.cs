@@ -79,9 +79,12 @@ public sealed partial class BattleData
     /// (0 midnight, 0.5 noon); NoonHeight: the sun's height at noon (degrees); Step: the light moves in steps of this (degrees); OurLamps: our lamps' glow at night; LampSlots: point lights;
     /// PlantGlow, BugGlow: how bright plants and bugs glow at night; BugFade: seconds a bug's glow takes to fade when it dies. Moon: its strength, height and size; Keys: colours through the day
     /// (picture only; their colours have no slider). The rules read Length, Night, Start and NoonHeight (<see cref="DayTime"/>). Plants: most glowing plants in each 8 m square of living
-    /// ground; PlantNear: drawn within so many metres of the camera; PlantWet: how much thicker they stand on banks and wet ground; Headlamps: how bright a vehicle's two lamps are at night.</summary>
+    /// ground; PlantNear: drawn within so many metres of the camera; PlantWet: how much thicker they stand on banks and wet ground; Headlamps: how bright a vehicle's two lamps are at night.
+    /// v0.1.3 (look, playtest #8/#32): night cuts what our soldiers see, not what the player sees of his own side. OursFill: a soft cool light on our men, labourers and vehicles
+    /// at full night (a share of their colour); OursRim: the pale edge round them; OursPlaces: the same soft light on our buildings. LakeMoon (playtest #44): the moon's sheen on lakes and rivers at night. The picture only.</summary>
     public sealed record DayLook(float Length = 1440, float Night = 0.3f, float Start = 0.28f, float NoonHeight = 30, float Step = 0.25f, float OurLamps = 2.5f, int LampSlots = 20, float PlantGlow = 0.5f,
-        float BugGlow = 0.35f, float BugFade = 6, MoonLook? Moon = null, DayKey[]? Keys = null, int Plants = 24, float PlantNear = 260, float PlantWet = 0.6f, float Headlamps = 1);
+        float BugGlow = 0.35f, float BugFade = 6, MoonLook? Moon = null, DayKey[]? Keys = null, int Plants = 24, float PlantNear = 260, float PlantWet = 0.6f, float Headlamps = 1,
+        float OursFill = 0.12f, float OursRim = 0.3f, float OursPlaces = 0.07f, float LakeMoon = 0.08f);
     /// <summary>night W1: the moon's light (a share of the sun's), its height (degrees) and its disc (degrees across).</summary>
     public sealed record MoonLook(float Strength = 0.025f, float Height = 28, float Size = 1.6f);
     /// <summary>night W1: one moment of the day (At: share of the day) and its colours (linear rgb) and exposure.</summary>
@@ -92,10 +95,13 @@ public sealed partial class BattleData
     /// BurnCool: seconds a burn takes to cool; Scorch, Smoulder: how dark a burn and how long it smoulders; Empties: spent cartridges kept, EmptiesFade: seconds they lie.
     /// Light: how bright a bolt's light; Reach: how far each weapon's bolt lights (m); Cell: metres a square of the light grid; PerCell: most bolt lights a square; InAir: the nearest
     /// bolts that glow in clear air; InVolume: bolt lights a step through smoke takes; Smoke: how much of a bolt behind thick smoke still shows; Flash: seconds a strike's flash lasts;
-    /// Muzzle: seconds the emitter's bloom lasts; SleeveHeat: seconds of a long burst before the sleeve glows; ScorchSize: a missed bolt's black mark on the ground (m).</summary>
+    /// Muzzle: seconds the emitter's bloom lasts; SleeveHeat: seconds of a long burst before the sleeve glows; ScorchSize: a missed bolt's black mark on the ground (m).
+    /// v0.1.3 (look, playtest #25/#27): OnSurfaces: the share of a bolt's light that falls on the ground, men and bugs (its light in smoke and air is Light); Soft: within so many metres
+    /// of the bolt its light grows no stronger, so a man firing is lit, never bleached.</summary>
     public sealed record BoltsLook(BoltColours? ByWeapon = null, float Core = 4, float Sheath = 1.5f, float Halo = 0.6f, int Most = 8192, int DrawnMost = 4096, int LightsMost = 24, float Air = 0.4f,
         float NightAir = 1, float BurnCool = 3, float Scorch = 0.6f, float Smoulder = 4, int Empties = 512, float EmptiesFade = 60, float Light = 40, BoltReach? Reach = null, float Cell = 8,
-        int PerCell = 24, int InAir = 16, int InVolume = 8, float Smoke = 0.25f, float Flash = 0.08f, float Muzzle = 0.05f, float SleeveHeat = 6, float ScorchSize = 0.25f);
+        int PerCell = 24, int InAir = 16, int InVolume = 8, float Smoke = 0.25f, float Flash = 0.08f, float Muzzle = 0.05f, float SleeveHeat = 6, float ScorchSize = 0.25f,
+        float OnSurfaces = 0.4f, float Soft = 1.5f);
     /// <summary>lasers W2: how far each weapon's bolt lights (m).</summary>
     public sealed record BoltReach(float Rifle = 6, float Gun = 8, float Marksman = 5, float Shortgun = 4, float Pistol = 6);
     public sealed record BoltColours(float[]? Rifle = null, float[]? Pistol = null, float[]? Gun = null, float[]? Marksman = null, float[]? Shortgun = null);

@@ -149,7 +149,7 @@ public sealed partial class Commands : IPlayPart
             if (who >= 0 && body >= 0 && c.Battle.GroupOf(body) == who && ManKind(who)) { ClickBody(c, body, who, input); c.ChosenBuilding = -1; return; } // a man: him only (item 24)
             if (input.Ctrl && who >= 0) { KindOnScreen(c, who, input.Shift); c.ChosenBuilding = -1; return; } // a gun, crew, truck or Plough: every one of that kind on screen
             if (input.Ctrl && who < 0 && _at is { } there && House(c, there) is >= 0 and var house) { ClearAll(); SameBuildings(c, house); return; } // v0.1.2 (rtsui, gap 25): every building of that kind on the window
-            Click(c, who, input.Shift, false); if (!input.Shift || who >= 0) c.ChosenBuilding = who < 0 && _at is { } at ? House(c, at) : -1; return;
+            Click(c, who, input.Shift, false); if (!input.Shift || who >= 0) c.ChosenBuilding = who < 0 && _at is { } at ? (House(c, at) is >= 0 and var ours ? ours : Warren(c, at)) : -1; return; // v0.1.3 (look, #7): a Warren is chosen too
         }
         if (c.Marks is { } marks) { _marked.Clear(); marks.Within(_press, input.Mouse, _marked); }
         if (!input.Shift) ClearAll(); c.ChosenBuilding = -1; foreach (var g in _marked) Whole(g); Span<Vector2> q = stackalloc Vector2[4]; if (!Corners(c, _press, input.Mouse, q)) return;
@@ -190,6 +190,20 @@ public sealed partial class Commands : IPlayPart
         if (c.Sight is not { } s) return -1; foreach (ref readonly var b in s.Buildings)
         {
             if (b.Side != Side.Humans || b.Ruin || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw); if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b.Number;
+        }
+        return -1;
+    }
+
+    /// <summary>v0.1.3 (look, playtest #7): the Warren (or any bug work with floors: the Hive) on this spot that the player knows of, or -1. Chosen, it shows its panel and
+    /// Floor up / Floor down step through its floors in the cutaway (Places/CutAway.cs). Never given orders as ours are: only our buildings take them.</summary>
+    public static int Warren(PlayContext c, Vector2 at) => c.Sight is { } s ? Warren(s.Buildings, s.Kinds, at) : -1;
+    /// <summary>The same from a list of buildings the player knows of and their kinds (the checks call it).</summary>
+    public static int Warren(ReadOnlySpan<BuildingNow> buildings, IReadOnlyList<BuildingInfo> kinds, Vector2 at)
+    {
+        foreach (ref readonly var b in buildings)
+        {
+            if (b.Side == Side.Humans || b.Ruin || !b.Known || b.Floors <= 0 || b.Kind >= kinds.Count) continue; var k = kinds[b.Kind]; float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw);
+            if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b.Number;
         }
         return -1;
     }

@@ -133,12 +133,12 @@ public sealed class WarYard : ILivePart
         if (_hurt > 0.5f) for (var i = 0; i < 4; i++) Put(_d.Range(-1.1f, 1.1f) * w, 0, d * _d.Range(1.05f, 1.2f), _d.Range(0.4f, 1.1f), _d.Range(0.2f, 0.7f), _d.Range(0.3f, 0.8f), main * 0.6f, 0, 1, _d.Range(0, 3));
     }
 
-    /// <summary>Build 5 (buildings-wire W4): beside a kind's own model, what the model does not show: its goods piled (unless the model stacks them itself), and on a bunker's roof one
+    /// <summary>Build 5 (buildings-wire W4): beside a kind's own model, what the model does not show: on a bunker's roof one
     /// orange pip for each man inside (the roof piece is on from afar). The rails, door, path and boxes are gone: the model and the ghost show them.</summary>
     private void Beside(BoxLot lot, in PlaceView p, in BuildingInfo k, float w, float d, float h, int full)
     {
         lot.Big = 0; if (p.Built < 1 || p.Health <= 0.001f || p.Side == Side.Bugs) return; // v0.1.1 (bugwire): a grown bug work shows what it holds itself (its broken ore, its pods): no boxes beside it
-        if (full > 0 && p.Holds.Any && !(PlacesPart.Current?.ShowsGoods(k.Name) ?? false)) { var good = WarLook.Of((Good)p.Holds.Item); for (var i = 0; i < full; i++) Put(w + 1.2f, 0.12f, (i - 3.5f) * MathF.Min(1.7f, d * 0.22f), 0.75f, 0.9f + 0.5f * _d.Unit(), 0.65f, good * _d.Range(0.8f, 1.2f), 0, 1, _d.Range(-0.1f, 0.1f)); }
+        // v0.1.3 (look, playtest #24): what a modelled building holds and its model does not show lies beside it as the good's own pile model (PlacesPart.GoodsBeside), no boxes.
         if (k.Does == Purpose.Bunker && _roof) for (var i = 0; i < _inside; i++) Put((i % 6 - 2.5f) * 0.75f, PlacesPart.Current?.TopOf(k.Name) ?? h, -d * 0.2f + i / 6 * 0.8f, 0.17f, 0.22f, 0.17f, WarLook.Ours, 0.4f, 0);
         lot.Big = lot.Boxes.Count;
     }

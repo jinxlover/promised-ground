@@ -16,7 +16,7 @@ layout(location = 6) flat in vec4 state;
 layout(location = 7) flat in vec4 tint;
 layout(location = 8) flat in vec4 light;
 layout(location = 9) flat in uvec2 grown; // x 0 ours, 1 grown, 2 a vent's glow; y the face's code (place_common.glsl grownOf)
-layout(location = 10) flat in vec4 cut;   // v0.1.2 (cutaway W3): place_common.glsl placeCutAway
+layout(location = 10) flat in vec4 cut;   // v0.1.2 (cutaway W3): place_common.glsl placeCutAway; v0.1.3 (look): w 1 theirs (no night light for our side)
 layout(location = 0) out vec4 outColour;
 
 const vec3 LAMP = vec3(1.0, 0.52, 0.17);  // about 2000 K
@@ -99,5 +99,7 @@ void main()
         result += mix(FIRE * 0.6, vec3(1.0, 0.62, 0.26), smoothstep(0.35, 1.0, c.a)) * c.a * (0.5 + burn) * (0.08 + 3.6 * fireOn);
     }
     result += albedo * mix(LAMP, FIRE, light.y * 0.6) * colour.r * max(lampOn, fireOn) * 7.0 * flicker * d.b;
+    // v0.1.3 (look, playtest #8/#32): our buildings stay readable at night (not the bug works).
+    if (!isGrown && cut.w < 0.5) result += oursAtNight(s.albedo, n, worldPosition, frame.nightSeen.z, frame.nightSeen.y * 0.35); // cut.w 1: theirs (PlacesPart)
     outColour = vec4(result, 1.0);
 }

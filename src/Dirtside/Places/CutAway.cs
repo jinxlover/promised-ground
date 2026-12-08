@@ -89,6 +89,14 @@ public static class CutAway
     /// <summary>The building drawn cut away now (<see cref="BuildingNow.Number"/>), for anyone who asks (the labels, the hover). Main thread.</summary>
     public static bool IsCut(int number) { var t = Table; var i = t.Find(number); return i >= 0 && t.Items[i].Cut < t.Items[i].Top - 0.002f; }
 
+    /// <summary>v0.1.3 (look, playtest #7): the floor a building is cut at now (0 the ground floor) and how many floors it has; false when it is drawn whole (not cut, or not drawn).
+    /// For the chosen Warren's panel. Main thread.</summary>
+    public static bool FloorShown(int number, out int floor, out int floors)
+    {
+        var t = Table; var i = t.Find(number); floor = 0; floors = 0; if (i < 0) return false; ref readonly var e = ref t.Items[i]; floors = e.Floors?.Length ?? 0;
+        if (floors == 0 || !(e.Cut < e.Top - 0.002f)) return false; floor = LevelOf(e.Floors, e.Cut - 0.3f); return true;
+    }
+
     /// <summary>The enterable building whose footprint is under a map point, or -1 (for Alt and the mouse).</summary>
     public static int At(float x, float z)
     {
@@ -145,6 +153,8 @@ public sealed class CutAwayKeys : IPlayPart
         if (c.ChosenBuilding < 0 || c.BarOpen) return;
         if (input.Take(c.Map["floorup"])) CutAway.Steps++;
         if (input.Take(c.Map["floordown"])) CutAway.Steps--;
+        // v0.1.3 (look, #7): a building not cut just now (far, or in fog) still keeps the steps within its floors, so the first look in starts where the player left it.
+        if (c.War is { } w && w.Building(c.ChosenBuilding, out var b) && b.Floors > 0) CutAway.Steps = Math.Clamp(CutAway.Steps, -b.Floors, b.Floors);
     }
 
     public void Draw(PlayContext c, IUi ui) { }

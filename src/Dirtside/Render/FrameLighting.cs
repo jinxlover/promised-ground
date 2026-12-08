@@ -132,6 +132,9 @@ public struct FrameConstants
     public Vector4 PlantGlow;
     /// <summary>rgb the bugs' glow, pale yellow-green (look bugGlow; bugart W1 draws it), w seconds a dead bug's glow takes to fade (look.day.bugFade).</summary>
     public Vector4 BugGlow;
+    /// <summary>v0.1.3 (look, playtest #8/#32): our own side stays readable at night. x the soft light on our men, labourers and vehicles (look.day.oursFill x the night), y the pale
+    /// edge round them (oursRim x the night), z the soft light on our buildings (oursPlaces x the night), w the moon's sheen on lakes and rivers (look.day.lakeMoon x the night). All 0 by day.</summary>
+    public Vector4 NightSeen;
 }
 
 /// <summary>
