@@ -399,13 +399,13 @@ public sealed partial class PlayApp : IKeysHost
         var want = (int)Math.Min(Need(to) - _told, 400); if (want <= 0) { _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5)); return; }
         // v0.1.2 (app; 3-hour run issue 11): in pieces, until the frame's budget is spent: the speed drops, the frame rate doesn't. Each piece is shown to the picture,
         // the sound and the parts (a piece's happenings are kept until then).
-        var began = Stopwatch.GetTimestamp(); var done = 0; var why = ""; var stopped = false; var piece = FastPiece(want);
+        var began = Stopwatch.GetTimestamp(); var done = 0; var why = ""; var stopped = false; var budget = AheadMs; var piece = FastPiece(want, budget); // v0.1.3: the first frame of fast time keeps the same share
         while (done < want)
         {
             var ask = Math.Min(piece, want - done); var t = Stopwatch.GetTimestamp(); _tape!.Feed(); var n = war.Run(ask, out why); _tape.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _stepMs += ms; done += n; _told = _sim.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick;
             _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
             if (n > 0) _msPerTick = _msPerTick <= 0 ? ms / n : _msPerTick * 0.7 + ms / n * 0.3; if (n < ask || why != "") { stopped = true; break; }
-            var left = Budget - Stopwatch.GetElapsedTime(began).TotalMilliseconds; if (left <= 0) break; piece = FastPiece(want - done, left);
+            var left = budget - Stopwatch.GetElapsedTime(began).TotalMilliseconds; if (left <= 0) break; piece = FastPiece(want - done, left);
         }
         Ticked(c);
         if (stopped) { Stop(c, why); return; }
