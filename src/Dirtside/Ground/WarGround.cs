@@ -194,17 +194,7 @@ public sealed class WarGround : ILivePart
             var lie = t.Model is Stump or < Stump ? Matrix4x4.Identity : new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, ahead.X, ahead.Y, ahead.Z, 0, 0, 0, 0, 1);
             _at[t.Model].Add(t.Turn * lie * Matrix4x4.CreateTranslation((float)(t.X - c.OriginX), y - 0.03f, (float)(t.Z - c.OriginZ)));
         }
-        // The fire step: boards along the enemy's side of the front trench, a man's hip above its floor, with their front boarded up.
-        foreach (var p in _earth.Trenches)
-        {
-            if (Math.Abs(p.X0) > 7 || Math.Abs(p.X1) > 7) continue; double dx = p.X1 - p.X0, dz = p.Z1 - p.Z0, l = Math.Sqrt(dx * dx + dz * dz); if (l < 0.5) continue; dx /= l; dz /= l; double ox = dz, oz = -dx; if (ox > 0) { ox = -ox; oz = -oz; } var yaw = (float)Math.Atan2(-dz, dx);
-            for (var s = 0.45; s < l; s += 0.96)
-            {
-                double x = p.X0 + dx * s + ox * 0.40, z = p.Z0 + dz * s + oz * 0.40; _earth.Look(x, z, out var rise, out _); if (rise < -0.4f) continue; var y = _earth.Base(x, z) - _earth.TrenchDepth + 0.74f; float px = (float)(x - c.OriginX), pz = (float)(z - c.OriginZ);
-                _at[Board].Add(Matrix4x4.CreateScale(0.98f, 1.3f, 0.70f) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(px, y, pz));
-                _at[Board].Add(Matrix4x4.CreateScale(0.98f, 1f, 1.22f) * Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(px - (float)ox * 0.20f, y - 0.36f, pz - (float)oz * 0.20f));
-            }
-        }
+        // v0.1.4 (note 8, review): no fire step. Men in a trench stand on its floor (the trench is shallow enough to fire over), so no tread is drawn for their legs to pass through.
         for (var i = 0; i < _models.Length; i++) c.Meshes.Draw(_models[i], CollectionsMarshal.AsSpan(_at[i]), fadeNearCamera: i < Stump);
     }
 

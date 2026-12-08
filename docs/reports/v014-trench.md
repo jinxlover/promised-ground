@@ -31,3 +31,12 @@ Branch `track/v014-trench`, worktree `E:/Dirtside-data/wt/v014-trench`, cut from
 
 ## Left alone
 - `src/Dirtside/Scene/Terrain.cs` and its TrenchMesh/TrenchDressing keep their own 1.7 m: that is the old look-test scene, not the war or the battle.
+
+## Review (v0.1.4, adversarial pass)
+- Checked against the owner's words: no lift anywhere (rules Lift 0, CrowdPart step, direct-control eye step and war.json `digIn.step` all gone); depth one number (`digIn.depth` 1.45) read by Earth, Footing, cover/shot heights, TrenchWorks walls and timber, the trench shader, the Plough's scoop and the ghost; ghost only over uncut earth; 99% until done (every label and panel). Heap 0.46 -> `digIn.heap` 0.12 is a needed knock-on (the old heap blocked the standing man's sight), noted for the owner.
+- Fixed: the old fire-step treads (WarGround, boards 0.74 m up on the enemy side of a front trench near x = 0) were still drawn after the step was removed; men now stand on the floor, so their legs went through them. Removed: no step, no tread.
+- Fixed: a driven man crouched or prone in a trench still fired (and aimed rockets) from over the lip while he was drawn, and counted by the rules (Up false), under it. Now standing fires over the lip, crouched/prone from his own height over the floor (BattleSim.Steer.cs InTrenchAt).
+- Fixed: the rules' trench eye was clamped to 5 cm over the lip, so a depth set deeper than his eyes (settings allow up to 2.5 m) let a man see and fire out of a trench he is drawn hidden in. The clamp is gone.
+- Comment in CrowdPlough no longer says 1.7 m.
+- Left as is: idle men in a trench still pick standing or crouched poses from the picture's mix while the rules decide Up on their own (already a question for the owner above).
+- Build: 0 errors, no warnings in changed files. V014TrenchTests and V014TrenchLookTests run once after the fixes: pass.

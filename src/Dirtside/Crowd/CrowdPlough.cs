@@ -124,7 +124,7 @@ public sealed partial class CrowdKind
     public static readonly Link[] StandInChain = [new(-1, new(0, 1.13f, 0), true), new(0, new(0.9f, 0.95f, 0.55f), false), new(1, new(5.8f, 0, 0), false), new(2, new(3.0f, 0, 0), false), new(-1, new(-2.35f, 0.55f, 0), false)];
 
     /// <summary>The stand-in's arm (the model's sidecar gives its own, read by <see cref="ReadPlough"/>; these are its keys): the scoop's teeth 1.05 m out and 0.8 m down from its pin;
-    /// a 1.7 m trench (Earth's depth). The cycle as the rules run it: out over the cut, the bite (teeth down), the scoop curled shut, the lift, the slew to the spoil side, the dump
+    /// a trench as deep as war.json digIn.depth (DigTo). The cycle as the rules run it: out over the cut, the bite (teeth down), the scoop curled shut, the lift, the slew to the spoil side, the dump
     /// (opened), back. Every key's reach is from the cut's end the rules give; the bite's and the scoop's heights are from the trench floor, the rest from the ground; the curl is the
     /// scoop's from the stick (degrees). Stowed: boom a little up, stick tucked under, scoop ahead of the tracks.</summary>
     public static readonly ArmLook StandInArm = ArmLook.Make(StandInChain, 0, 1, 2, 3, 4, new Vector2(1.05f, -0.8f), 1.7f, [0.22f, -1.97f, 2.35f], 0.14f, -0.2f,

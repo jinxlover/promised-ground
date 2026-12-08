@@ -118,7 +118,7 @@ public sealed partial class BattleSim
     private const float NoHurt = 400;
 
     /// <summary>v0.1.4 (note 8): how far over the lip a man standing on a trench's floor has his eyes (steer.json eye less war.json digIn.depth): where he looks and fires from.</summary>
-    private float TrenchEye => MathF.Max(0.05f, _d.Steer.Eye - _field.TrenchDepth);
+    private float TrenchEye => _d.Steer.Eye - _field.TrenchDepth; // deeper than his eyes (the settings allow it): under the lip, and he sees and fires at nothing, as drawn
     /// <summary>v0.1.4 (note 8): his muzzle, just under his eye, over the lip.</summary>
     private float TrenchMuzzle => TrenchEye - 0.02f;
     private float EyeOf(in Body b) => _g.Walk(b.X, b.Z) + (b.InTrench ? TrenchEye : b.Riding ? _d.Steady.Eye : 1.05f); // riding: only the gunner of a gun truck looks, from up on it
