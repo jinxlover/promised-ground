@@ -223,7 +223,7 @@ public sealed partial class Commands
             }
             c.Labels.Keep(l, new Vector2(r.X + ArrowWide - l.X, _cell.Y));
         }
-        var line = new Vector2(_ui.X / 2, MathF.Min(y, TabAt.Y) - 26); var words = _now < _saidUntil ? _said : Help(); var wide = words.Length * 7.4f + 24; ui.Box(line - new Vector2(wide / 2, 3), new Vector2(wide, 24), Dark, 4); c.Labels.Keep(line - new Vector2(wide / 2, 3), new Vector2(wide, 24)); ui.TextAt(line, words, _now < _saidUntil ? Orange : White, 15, true);
+        var line = new Vector2(_ui.X / 2, MathF.Min(y, TabAt.Y) - 26); var words = _now < _saidUntil ? _said : Help(); if (words == "") return; var wide = words.Length * 7.4f + 24; ui.Box(line - new Vector2(wide / 2, 3), new Vector2(wide, 24), Dark, 4); c.Labels.Keep(line - new Vector2(wide / 2, 3), new Vector2(wide, 24)); ui.TextAt(line, words, _now < _saidUntil ? Orange : White, 15, true);
     }
 
     /// <summary>Where the k-th card of the strip is drawn when the strip stands at y (window points).</summary>
@@ -283,7 +283,7 @@ public sealed partial class Commands
         if (_hand == Hand.Right) return _faceMode ? "Drag the way they face, then let go" : "Drag: the line they stand on. Let go: they go. Left click: cancel";
         if (_hand == Hand.Armed) return "Drag a line, or let go";
         if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_workers) return "Labourers: Build, Deconstruct";
-        if (_chosen.Count == 0) return _over >= 0 ? (ManKind(_over) ? "Click: this man.  His squad's card: the whole squad.  Double click: follow" : "Click: select.  Ctrl+click: all of that kind.  Double click: follow") : "Click or drag a box to select";
+        if (_chosen.Count == 0 && _menN == 0 && _truckN == 0) return _fc?.HoverJob ?? ""; // v0.1.2 (rtsui; 3-hour run issue 16, the owner's hover note): what the man under the mouse is doing, not how to select
         // v0.1.1b (tutorial-run note 7, the owner: keys belong on the Keys page and the buttons, not in a hint line): only what the mouse does.
         if (_menN > 0) { if (_menHelpN != _menN) { _menHelpN = _menN; _menHelp = _menN == 1 ? "One man.  Right click: go there" : $"{_menN} men.  Right click: go there"; } return _menHelp; }
         if (!HasWalkers() && Waiting()) return "Guns ready.  Right click: a short fire mission there"; return HasWalkers() ? HelpWalk : HelpGuns;

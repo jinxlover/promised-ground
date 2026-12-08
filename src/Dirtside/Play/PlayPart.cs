@@ -102,6 +102,8 @@ public sealed class PlayContext
     public Action<PlaySettings>? Remember { get; set; }
     /// <summary>The player's hand on the camera (PlayApp sets it): Reset view from the compass, the camera spots' turn. Null in the checks.</summary>
     public PlayCamera? Hand { get; set; }
+    /// <summary>What the man under the mouse is doing, in a few words (HoverLabel); "" when the mouse is on none of ours. The hint line shows it.</summary>
+    public string HoverJob { get; set; } = "";
 }
 
 /// <summary>The signs on the land that can be clicked and boxed like what they stand for.</summary>
