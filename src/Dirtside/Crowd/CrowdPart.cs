@@ -537,7 +537,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>Build 4 (critic 3.5): what a body has put away now: what its kind always has (the worker's rifle place), and the rifle while he digs (the shovel is in his hands).
     /// Never a wound: it is kept apart from Lost, which is what Sag, Shreds and Fallen read.</summary>
-    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act is Act.Dig or Act.Work or Act.Lift or Act.Carry or Act.Wounded or Act.Emerge or Act.CrateLift or Act.CrateCarry or Act.CrateLower or Act.SetDown or Act.Drag or Act.Board && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); // v0.1.2 (B11): his hands are busy in those Mixamo moves (treating, lifting, carrying, lying hurt, climbing out)
+    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act is Act.Dig or Act.Work or Act.Lift or Act.Carry or Act.Wounded or Act.Emerge or Act.CrateLift or Act.CrateCarry or Act.CrateLower or Act.SetDown or Act.Drag or Act.Board or Act.Loot && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); // v0.1.2 (B11): his hands are busy in those Mixamo moves (treating, lifting, carrying, lying hurt, climbing out)
 
     /// <summary>A digger whose stroke passed the drive or the throw this tick, near enough to the camera: a stroke for the dirt puffs, where his blade is then (work.json).</summary>
     private void Stroke(ref Slot s, float length)

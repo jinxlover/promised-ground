@@ -77,6 +77,12 @@
    "clip": "ramp",
    "speed": 1.939
   },
+  "Hand": {
+   "clip": "hand_over"
+  },
+  "Loot": {
+   "clip": "kneel_body"
+  },
   "Emerge": {
    "clip": "emerge"
   },

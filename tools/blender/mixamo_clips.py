@@ -432,7 +432,8 @@ ACTS = {  # clip -> act in body.json (others are extras the picture loads by nam
     "work": "Work", "lift": "Lift", "carry": "Carry", "feed": "Feed", "set_down": "SetDown", "team_carry": "TeamCarry",
     "crate_lift": "CrateLift", "crate_carry": "CrateCarry", "crate_lower": "CrateLower", "drag": "Drag",   # v0.1.2 (Wave 2 join): crates' and artillery's named moves
     "board_climb": "Board",   # v0.1.2 (Wave 3 join): drive's climb in over the tailgate
-    "stack_door": "Stack", "enter_room": "EnterRoom", "window_aim": "WindowAim", "ramp": "Ramp"}   # v0.1.2 (Wave 4 join): rooms' moves
+    "stack_door": "Stack", "enter_room": "EnterRoom", "window_aim": "WindowAim", "ramp": "Ramp",   # v0.1.2 (Wave 4 join): rooms' moves
+    "hand_over": "Hand", "kneel_body": "Loot"}   # v0.1.2 (Wave 5 join): the sergeant's Give and taking from the dead, on the humans track's clips
 
 
 def body_acts(who, kind, speeds):
@@ -447,7 +448,7 @@ def body_acts(who, kind, speeds):
     if "carry_box" in cfg: acts["Carry"] = {"clip": "carry_box", "speed": speeds["carry_box"], "others": ["carry"]}   # v0.1.2 (economy): Carry a box at the chest, Carry2 a sack on the shoulder (CrowdPart picks)
     if kind == "soldier_gunner": acts["Fire"] = {"clip": "burst"}
     if "flinch_b" in cfg: acts["Flinch2"] = {"clip": "flinch_b"}
-    order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "CrateLift", "CrateCarry", "CrateLower", "Drag", "Board", "Stack", "EnterRoom", "WindowAim", "Ramp", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
+    order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "CrateLift", "CrateCarry", "CrateLower", "Drag", "Board", "Stack", "EnterRoom", "WindowAim", "Ramp", "Hand", "Loot", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
     return {k: acts[k] for k in order if k in acts}
 
 
