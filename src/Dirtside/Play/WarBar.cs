@@ -239,6 +239,10 @@ public sealed class WarBar : IPlayPart
 
     /// <summary>v0.1.3 (#35): a trench's card says what it takes to dig the piece being drawn (its time is for each metre); before the first click no time at all (one metre's would
     /// read as the whole trench's).</summary>
+    /// <summary>v0.1.4 (note 6, the owner: "the price and time is already displayed with an icon doesnt ALSO need text"): a line's price is for each builders.lineStep metres and its time
+    /// for each metre; the card says so small beside the icons, not in its words. A trench being drawn shows its whole time (TrenchSeconds), so no "/m" then.</summary>
+    private string PricePer(in BuildingInfo k) => k.Does.IsLine() ? CostCard.PerStep(_step) : "";
+    private static string TimePer(in BuildingInfo k, bool held) => k.Does.IsLine() && !(held && k.Does == Purpose.Trench) ? CostCard.PerMetre : "";
     private float TrenchSeconds(in BuildingInfo k) => k.Does != Purpose.Trench ? k.Seconds : _from is { } f && _at is { } t && Vector2.Distance(f, t) is var m && float.IsFinite(m) && m >= 1 ? k.Seconds * m : 0;
 
     /// <summary>A piece of line from "from" to "to", its joints lengthened so the dug floors overlap at the corner. Done: the next piece starts at its end.</summary>
@@ -329,9 +333,9 @@ public sealed class WarBar : IPlayPart
                 if (ui is not Ui t) { if (ui.Tile(picture, k.Shown, tile)) Pick(c, k); continue; }
                 if (t.Tile(picture, k.Shown, tile, null, k.Cost, _have.Have)) Pick(c, k);
                 var spot = t.LastTile; var letter = LetterOf(i); if (letter != "") ui.TextAt(spot.At + new Vector2(5, 3), letter, Ui.Glow, 12); // v0.1.2 (board q50): the letters of the page shown
-                if (t.LastHover) { t.Card(picture, k.Shown, k.Means, k.Cost, k.Does == Purpose.Trench ? 0 : k.Seconds /* v0.1.3 (#35): a trench's time is for each metre */, _have.Have, 0, null, null, true); hovered = true; } // v0.1.1b (note 11): on top of the menu, not over the middle
+                if (t.LastHover) { t.Card(picture, k.Shown, k.Means, k.Cost, k.Does == Purpose.Trench ? 0 : k.Seconds /* v0.1.3 (#35): a trench's time is for each metre */, _have.Have, 0, null, null, true, PricePer(k), TimePer(k, false)); hovered = true; } // v0.1.1b (note 11): on top of the menu, not over the middle
             }
-            if (!hovered && Planned(c) is { } held && ui is Ui panel) panel.Card(CostCard.BuildingPicture(held.Name), held.Shown, held.Means, held.Cost, TrenchSeconds(held) /* v0.1.3 (#35) */, _have.Have, 0, null, null, true); // v0.1.3 (playtest #23): the card of what is in hand stays on the build panel, never over the field
+            if (!hovered && Planned(c) is { } held && ui is Ui panel) panel.Card(CostCard.BuildingPicture(held.Name), held.Shown, held.Means, held.Cost, TrenchSeconds(held) /* v0.1.3 (#35) */, _have.Have, 0, null, null, true, PricePer(held), TimePer(held, true)); // v0.1.3 (playtest #23): the card of what is in hand stays on the build panel, never over the field
             if (Pages > 1) { ui.Call("build.page"); if (ui.Button(PageWords(), 176)) _page = (_page + 1) % Pages; } // v0.1.2 (board q50): Tab, or this, flips the letters to the next twelve
             ui.Space(2);
             if (_for == "engineers" && c.Planning >= 0 && Planned(c) is { } dug && dug.Does.IsDug()) { ui.Call("build.diggers"); if (ui.Button(_byHands ? "Dug by: labourers" : "Dug by: Engineers", 176)) { _byHands = !_byHands; Say(_byHands ? "Labourers dig it" : "Engineers dig it"); } }

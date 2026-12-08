@@ -202,10 +202,17 @@ public static class CostCard
 
     /// <summary>Draws a card with its top left at <paramref name="at"/>; returns its size.</summary>
     /// <param name="pictureSize">v0.1.2 (ui-build W4): the picture's size; 0: cards.cardPicture (the card that follows the pointer is smaller).</param>
-    public static Vector2 CardFace(IUi ui, Vector2 at, string picture, string title, string means, in Cost cost, float seconds, Func<Good, int>? have = null, int crew = 0, string? reason = null, Func<string, float, float>? measure = null, Func<string, bool>? has = null, float pictureSize = 0) =>
-        Card(ui, at, picture, title, means, cost, seconds, have, crew, reason, measure, has, pictureSize);
+    /// <param name="pricePer">v0.1.4 (note 6, the owner: the price and time are shown by icons, the words needn't say it again): small, beside the price, what it is for ("/10 m"); "": nothing.</param>
+    /// <param name="timePer">The same beside the time ("/m").</param>
+    public static Vector2 CardFace(IUi ui, Vector2 at, string picture, string title, string means, in Cost cost, float seconds, Func<Good, int>? have = null, int crew = 0, string? reason = null, Func<string, float, float>? measure = null, Func<string, bool>? has = null, float pictureSize = 0, string pricePer = "", string timePer = "") =>
+        Card(ui, at, picture, title, means, cost, seconds, have, crew, reason, measure, has, pictureSize, pricePer, timePer);
 
-    private static Vector2 Card(IUi? ui, Vector2 at, string picture, string title, string means, in Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, Func<string, float, float>? measure, Func<string, bool>? has, float pictureSize = 0)
+    /// <summary>v0.1.4 (note 6): what a line's price and time are for, beside their icons: the price is for each lineStep metres, the time for each metre. Kept once made.</summary>
+    public static string PerStep(float step) { var m = (int)MathF.Round(MathF.Max(1, step)); lock (_per) { if (_per.TryGetValue(m, out var w)) return w; return _per[m] = m == 1 ? PerMetre : $"/{m} m"; } }
+    public const string PerMetre = "/m";
+    private static readonly Dictionary<int, string> _per = [];
+
+    private static Vector2 Card(IUi? ui, Vector2 at, string picture, string title, string means, in Cost cost, float seconds, Func<Good, int>? have, int crew, string? reason, Func<string, float, float>? measure, Func<string, bool>? has, float pictureSize = 0, string pricePer = "", string timePer = "")
     {
         measure ??= GuessFn; const float pad = 10; var wide = UiStyle.CardWide; var room = wide - 2 * pad; var big = pictureSize > 0 ? pictureSize : UiStyle.CardPicture; var tall = CardTall(picture, title, means, cost, seconds, crew, reason, measure, has, room, big);
         if (ui is null) return new Vector2(wide, tall);
@@ -213,8 +220,8 @@ public static class CostCard
         var y = at.Y + pad;
         if (has?.Invoke(picture) == true) { var pic = MathF.Min(big, room); ui.Icon(picture, new Vector2(at.X + (wide - pic) / 2, y), pic); y += pic + 6; }
         foreach (var line in Wrap(title, room, 16, measure)) { ui.TextAt(new Vector2(at.X + pad, y), line, Ui.Bone, 16); y += 16 * 1.3f; }
-        y += 2; var rs = UiStyle.RowIcon; Row(ui, new Vector2(at.X + pad, y), cost, rs, have, 0, 0, measure, has); y += rs + 4;
-        if (seconds > 0 || crew > 0) { var w = Marks(ui, new Vector2(at.X + pad, y), rs, seconds, crew, measure, has); y += rs + 4; }
+        y += 2; var rs = UiStyle.RowIcon; var per = rs * 0.62f; var perY = (rs - per * 1.2f) / 2; var pw = Row(ui, new Vector2(at.X + pad, y), cost, rs, have, 0, 0, measure, has); if (pricePer != "" && !Free(cost)) ui.TextAt(new Vector2(at.X + pad + pw + 3, y + perY), pricePer, Ui.Dim, per); y += rs + 4;
+        if (seconds > 0 || crew > 0) { var w = Marks(ui, new Vector2(at.X + pad, y), rs, seconds, crew, measure, has); if (timePer != "" && seconds > 0 && crew <= 0) ui.TextAt(new Vector2(at.X + pad + w + 3, y + perY), timePer, Ui.Dim, per); y += rs + 4; }
         y += 2;
         if (means != "") foreach (var line in Wrap(means, room, 13, measure)) { ui.TextAt(new Vector2(at.X + pad, y), line, Ui.Dim, 13); y += 13 * 1.3f; }
         if (!string.IsNullOrEmpty(reason)) foreach (var line in Wrap(reason, room, 13, measure)) { ui.TextAt(new Vector2(at.X + pad, y), line, UiStyle.Short, 13); y += 13 * 1.3f; }
