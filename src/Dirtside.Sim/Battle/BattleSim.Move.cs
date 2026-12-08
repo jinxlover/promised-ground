@@ -130,6 +130,9 @@ public sealed partial class BattleSim
         var w = _walk; if (w.Length < _b.Length) { Interlocked.CompareExchange(ref _walk, new Trek[_b.Length], w); w = _walk; } return ref w[i];
     }
 
+    /// <summary>For the way maps (WayMaps.cs): how far a smoothed way looks down, and what a trench adds to an 8 m square.</summary>
+    internal int WayLookAhead => _d.Squads.LookAhead; internal byte WayTrenchCost => (byte)Math.Clamp(_d.Squads.TrenchCost, 0, 120);
+
     /// <summary>GoTo watches this body's headway this tick or the last few (so Move's own stall leaves it alone).</summary>
     private bool Watched(int i) => (uint)i < (uint)_walk.Length && _tick - _walk[i].Last <= 4 && _walk[i].Last > 0;
 

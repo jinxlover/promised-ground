@@ -143,7 +143,7 @@ public sealed partial class BattleSim
             case Formation.Column: { var head = f.Line ? f.B : f.At; var on = f.Line ? f.Along : f.Face; SetFrame(q, Formation.Column, head, on, on, (men - 1) / 2 * c.Space, men, first); break; }
             default:
             {
-                float least = f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
+                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, _d.Squads.PostGap), /* v0.1.2 (squads W4): never closer than squads.postGap */ most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
                 var gap = row > 1 ? MathF.Min(f.Len / (row - 1), most) : 0; SetFrame(q, f.Shape, f.Mid, f.Along, f.Face, (row - 1) * gap, men, first); break; // as PlaceOf lays it
             }
         }
@@ -181,7 +181,7 @@ public sealed partial class BattleSim
             default:
             {
                 // A drag is the shape (item 29): men spread evenly over the whole dragged line, in rows only when they would stand closer than steady.tight. A click: the formation's own widths.
-                float least = f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
+                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, _d.Squads.PostGap), /* v0.1.2 (squads W4): never closer than squads.postGap */ most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
                 var rows = (men + row - 1) / row; var gap = row > 1 ? MathF.Min(f.Len / (row - 1), most) : 0; var r = k / row; var inRow = r == rows - 1 ? men - r * row : row; p = f.Mid + f.Along * ((k % row - (inRow - 1) / 2f) * gap) - f.Face * (r * MathF.Max(2.5f, gap * 0.8f)); break;
             }
         }
@@ -221,8 +221,9 @@ public sealed partial class BattleSim
         {
             var a = k * 0.785398f; var t = k == 0 ? p : p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (k <= 8 ? c.Cover * 0.5f : c.Cover); t = Vector2.Clamp(t, new Vector2(-edge), new Vector2(edge)); if (_g.Stuck(t.X, t.Y) || _g.Lip(t.X, t.Y)) continue; // v0.1.1 item 18: never on a trench's lip
             var score = Score(t.X, t.Y, face) - 0.14f * Vector2.Distance(t, p); // the one cover score (BattleSim.Score.cs), as PostsInCover
-            for (var o = 0; o < i; o++) if (own && !_b[q.First + o].Able) continue; else if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < 1.7f) score -= 1.5f;
-            for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], t) < 1.7f) score -= 1.5f; if (score > bs) { bs = score; best = t; }
+            // v0.1.2 (squads W4): a place nearer a mate's than squads.postGap is as good as taken (big squads crowded into the same holes and could never all arrive)
+            var gap = _d.Squads.PostGap * _d.Squads.PostGap; for (var o = 0; o < i; o++) if (own && !_b[q.First + o].Able) continue; else if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < gap) score -= 6;
+            for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], t) < gap) score -= 6; if (score > bs) { bs = score; best = t; }
         }
         return best;
     }
@@ -239,8 +240,8 @@ public sealed partial class BattleSim
             {
                 var a = k * MathF.Tau / many + ring * 0.29f; var t = p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(t.X) > edge || MathF.Abs(t.Y) > edge || _g.Stuck(t.X, t.Y) || _g.Lip(t.X, t.Y)) continue; // v0.1.1 item 18: never on a trench's lip
                 var score = Score(t.X, t.Y, face); if (score < low || IsFlooded(t.X, t.Y)) continue; var held = false;
-                for (var o = 0; o < i && !held; o++) if ((!own || _b[q.First + o].Able) && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < 1.44f) held = true;
-                for (var o = 0; o < _takenN && !held; o++) if (Vector2.DistanceSquared(_taken[o], t) < 1.44f) held = true;
+                var gap = _d.Squads.PostGap * _d.Squads.PostGap; /* v0.1.2 (squads W4): squads.postGap, not 1.2 m */ for (var o = 0; o < i && !held; o++) if ((!own || _b[q.First + o].Able) && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < gap) held = true;
+                for (var o = 0; o < _takenN && !held; o++) if (Vector2.DistanceSquared(_taken[o], t) < gap) held = true;
                 if (!held && score > bs) { bs = score; best = t; }
             }
             if (bs > float.MinValue) return best;

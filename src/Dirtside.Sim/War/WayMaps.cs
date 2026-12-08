@@ -89,6 +89,7 @@ internal sealed partial class WayMaps : ILoaded
             {
                 var i = z * (In + 1) + x; float a = h[i], b = h[i + 1], c = h[i + In + 1], d = h[i + In + 2], gx = (b + d - a - c) / 16, gz = (c + d - a - b) / 16; _land.Sample(x0 + x * Cell + 4, z0 + z * Cell + 4, out var kind); var w = Footing.Depth(kind); s[z * In + x] = w == 255 ? Deep : (byte)MathF.Min(200, Flat * Steep(MathF.Sqrt(gx * gx + gz * gz)) / (1 - 0.65f * w / 255));
                 if (w != 255) { var extra = ExtraCost(x0 + x * Cell + 4, z0 + z * Cell + 4); if (extra > 0) s[z * In + x] = (byte)Math.Min(200, s[z * In + x] + extra); } // v0.1.2 (C0 hook): wire (defences W3, WayMaps.Extra.cs)
+                if (w != 255 && TrenchIn(x0 + x * Cell + 4, z0 + z * Cell + 4) is > 0 and var dug) s[z * In + x] = (byte)Math.Min(200, s[z * In + x] + dug); // v0.1.2 (squads W4): men and bugs may cross a trench, but it costs the climb
             }
             _g.Shut(x0, z0, In, Cell, s); Volatile.Write(ref r, s); return s;
         }
@@ -149,15 +150,20 @@ internal sealed partial class WayMaps : ILoaded
     }
 
     /// <summary>Where to walk to first on the way from here. False: near enough to walk straight, or there is no map yet. Any thread. Looking: for a picture, so nothing is asked for.</summary>
-    public bool Next(int handle, float x, float z, out float nx, out float nz, int ahead = 5, bool looking = false)
+    /// <remarks>v0.1.2 (squads W4): smooth: the way is looked down further (squads.lookAhead squares) and he walks straight to the furthest of those he can reach in a straight line
+    /// that stays open, dry and on the way down the map, instead of square to square (zigzags on the 8 m grid, and everybody funnelled through the same middles).</remarks>
+    public bool Next(int handle, float x, float z, out float nx, out float nz, int ahead = 5, bool looking = false, bool smooth = false)
     {
         nx = nz = 0; if (Held(handle, out var map) is not { } m || !m.Made || MathF.Abs(x) >= _half || MathF.Abs(z) >= _half) return false; var goal = Middle(m.Goal); if ((goal.X - x) * (goal.X - x) + (goal.Y - z) * (goal.Y - z) < 64 * 64) return false; int tx = Tiled(x), tz = Tiled(z), tile = tz * _t + tx;
         if (Volatile.Read(ref m.At[tile]) is { } f)
         {
-            if (!looking && f.Used != _tick) f.Used = _tick; var d = f.Cost.At; int cx = (int)((x + _half) / Cell) - tx * In + In / 2, cz = (int)((z + _half) / Cell) - tz * In + In / 2, at = cz * Wide + cx, c = at; for (var step = 0; step < ahead; step++)
+            if (!looking && f.Used != _tick) f.Used = _tick; var d = f.Cost.At; int cx = (int)((x + _half) / Cell) - tx * In + In / 2, cz = (int)((z + _half) / Cell) - tz * In + In / 2, at = cz * Wide + cx, c = at;
+            if (smooth) ahead = Math.Clamp(LookAhead, ahead, 16); Span<int> down = stackalloc int[16]; var downs = 0;
+            for (var step = 0; step < ahead; step++)
             {
-                var best = c; for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { int qx = c % Wide + ox, qz = c / Wide + oz; if ((uint)qx < Wide && (uint)qz < Wide && d[qz * Wide + qx] < d[best]) best = qz * Wide + qx; } if (best == c) break; c = best;
+                var best = c; for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { int qx = c % Wide + ox, qz = c / Wide + oz; if ((uint)qx < Wide && (uint)qz < Wide && d[qz * Wide + qx] < d[best]) best = qz * Wide + qx; } if (best == c) break; c = best; if (downs < down.Length) down[downs++] = c;
             }
+            if (smooth && downs > 1 && d[at] < None) c = Furthest(d, at, down[..downs], tx, tz, x, z);
             // Pushed off the way, onto a square nobody gets through (the edge of a river): back to the cheapest one beside it.
             if (d[at] >= None) { var best = at; for (var oz = -2; oz <= 2; oz++) for (var ox = -2; ox <= 2; ox++) { int qx = at % Wide + ox, qz = at / Wide + oz; if ((uint)qx < Wide && (uint)qz < Wide && d[qz * Wide + qx] < d[best]) best = qz * Wide + qx; } if (best != at) { nx = (best % Wide + 0.5f - In / 2) * Cell + tx * Tile - _half; nz = (best / Wide + 0.5f - In / 2) * Cell + tz * Tile - _half; return true; } }
             if (c != at && d[at] < None) { nx = (c % Wide + 0.5f - In / 2) * Cell + tx * Tile - _half; nz = (c / Wide + 0.5f - In / 2) * Cell + tz * Tile - _half; return true; }
@@ -165,6 +171,31 @@ internal sealed partial class WayMaps : ILoaded
         else if (!looking && m.Asked[tile] != _tick) { m.Asked[tile] = _tick; var n = Interlocked.Increment(ref _wantN) - 1; if (n < _want.Length) _want[n] = map << 16 | tile; }
         var costs = m.Cost!.At; var b = BigAt(x, z); var b0 = b; for (var step = 0; step < 2; step++) { var best = b; for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { int qx = b % _c + ox, qz = b / _c + oz; if ((uint)qx < _c && (uint)qz < _c && costs[qz * _c + qx] < costs[best]) best = qz * _c + qx; } if (best == b) break; b = best; }
         if (b == b0) return false; var p = Middle(b); nx = p.X; nz = p.Y; return true;
+    }
+
+    /// <summary>The furthest square of the way down (in order) that he can walk to straight from x, z: open and dry (Footing.Clear), every square crossed still on the way
+    /// (its cost no more than a little above where he stands, so no shortcut through wire, a trench line or a bog the map went round). The first square when none is.</summary>
+    private int Furthest(int[] d, int at, ReadOnlySpan<int> down, int tx, int tz, float x, float z)
+    {
+        var top = d[at] + 2 * Flat;
+        for (var k = down.Length - 1; k > 0; k--)
+        {
+            int c = down[k]; float px = (c % Wide + 0.5f - In / 2) * Cell + tx * Tile - _half, pz = (c / Wide + 0.5f - In / 2) * Cell + tz * Tile - _half; var ok = true;
+            float dx = px - x, dz = pz - z; var n = (int)(MathF.Sqrt(dx * dx + dz * dz) / (Cell * 0.5f)) + 1;
+            for (var i = 1; i < n && ok; i++) { int qx = (int)((x + dx * i / n + _half) / Cell) - tx * In + In / 2, qz = (int)((z + dz * i / n + _half) / Cell) - tz * In + In / 2; if ((uint)qx >= Wide || (uint)qz >= Wide || d[qz * Wide + qx] > top) ok = false; }
+            if (ok && _g.Clear(x, z, px, pz)) return c;
+        }
+        return down[0];
+    }
+
+    /// <summary>v0.1.2 (squads W4): how many squares a smoothed way looks down (tactics squads.lookAhead), and what crossing a trench adds to a square (squads.trenchCost), from the war's data.</summary>
+    private int LookAhead => Wire?.WayLookAhead ?? 10;
+    private byte TrenchCost => Wire?.WayTrenchCost ?? 6;
+
+    /// <summary>What a trench in the 8 m square round x, z adds to crossing it (its floor at the middle or a corner). Any thread: reads the Earth.</summary>
+    private byte TrenchIn(float x, float z)
+    {
+        if (TrenchCost == 0) return 0; for (var k = 0; k < 5; k++) { float ox = k == 0 ? 0 : (k & 1) == 0 ? 2.5f : -2.5f, oz = k == 0 ? 0 : k < 3 ? 2.5f : -2.5f; if (_g.Dug(x + ox, z + oz)) return TrenchCost; } return 0;
     }
 
     /// <summary>Metres to go from here, about; a very large number when there is no way or no map yet.</summary>
