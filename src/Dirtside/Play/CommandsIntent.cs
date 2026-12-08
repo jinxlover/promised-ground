@@ -199,7 +199,8 @@ public sealed partial class Commands
             if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind; if (k is not (GroupKind.Squad or GroupKind.Engineers) || _g[i].Side != Side.Humans) return "Only rifle squads and Engineers join";
             if (n++ == 0) kind = k; else if (k != kind) mixed = true;
         }
-        return n < 2 ? "Select two or more squads of one kind" : mixed ? "Only squads of one kind join" : null;
+        if (n < 2) return "Select two or more squads of one kind"; if (mixed) return "Only squads of one kind join";
+        Span<int> asked = stackalloc int[Math.Min(n, 64)]; var m = 0; for (var i = 0; i < _n && m < asked.Length; i++) if (_chosen.Contains(_g[i].Number)) asked[m++] = _g[i].Number; return _fc?.Battle.JoinRefused(asked[..m]); // v0.1.2 (squads W4): squads.most men at most
     }
 
     private void JoinChosen(PlayContext c)
