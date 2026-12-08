@@ -30,5 +30,8 @@
       "aim": { "stand": 1, "crouch": 0.8, "prone": 0.65 }, "hide": { "stand": 1, "crouch": 0.75, "prone": 0.5 },
       "pace": { "stand": 1, "crouch": 0.45, "prone": 0.18 } },
   "selfCare": { "_": "Soldiers care for their own lives (Build 5, AB 26). Seconds and metres",
-      "lead": 2, "clear": 3, "lane": 1.5, "reach": 8, "every": 3, "squadReach": 12, "crouch": 0.2, "prone": 0.5, "overrun": 2.5, "spent": 0.4, "rest": 30, "rescueSafe": 15, "dangers": 128 }
+      "lead": 2, "clear": 3, "lane": 1.5, "reach": 8, "every": 3, "squadReach": 12, "crouch": 0.2, "prone": 0.5, "overrun": 2.5, "spent": 0.4, "rest": 30, "rescueSafe": 15, "dangers": 128 },
+  "sergeant": { "_": "v0.1.2 (sergeant W5): the squad's sergeant runs the fight where it was sent. Metres, seconds, degrees; War/BattleSim.War.Sergeant.cs says each",
+      "area": 35, "reSettle": 60, "settle": 12, "settleEach": 12, "rearWatch": 1, "perTarget": 3, "suppressMen": 2, "suppressFor": 6, "reloadShare": 0.34, "grenadeCrowd": 4,
+      "leaderless": 3, "handOver": 20, "officer": 0.5, "quiet": 40, "quietFor": 10, "scavenge": 25, "smokeEvery": 20, "engageAt": 0.8, "shareEvery": 10, "hurt": 0.6 }
 }

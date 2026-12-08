@@ -140,6 +140,7 @@ public sealed partial class BattleSim
     /// not Engineers at work, nobody on a truck, in a bunker or asleep. A band looks only when every member is idle (<see cref="BandIdleCover"/>).</summary>
     private bool IdleNow(Squad q)
     {
+        if (SergeantRuns(q)) return false; // v0.1.2 (sergeant W5): his squads settle into cover where they were sent (War/BattleSim.War.Sergeant.cs)
         if (q.Order != Order.Hold || q.Holds || q.Aide != 0 || q.Enter >= 0 || q.SeenN > 0 || q.Near + q.Inside > 0 || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Spare && q.Used == 0) return false;
         if (Site(q) is not null || q.Site >= RepairBase || HasFox(q.I) || (q.Trade == Trade.Engineers ? q.Hand == 2 : q.Trade != Trade.Soldiers)) return false; // at work on a site: Engineers, or a squad's own engineer helping dig field works near it (Squadwork)
         for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Alive && (b.Riding || b.Within >= 0 || b.Asleep)) return false; }

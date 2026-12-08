@@ -1,0 +1,377 @@
+using System.Numerics;
+
+namespace Dirtside.Sim.Battle;
+
+public sealed partial class BattleData
+{
+    /// <summary>sergeant W5 (B18 section 1, tactics.json "sergeant"): how a squad's sergeant runs the fight in the area it was sent to. Area: metres round the spot it was sent to;
+    /// ReSettle: degrees the danger must swing before he settles again; Settle: metres a man's place may move into cover; SettleEach: men settled a second; RearWatch: men kept
+    /// facing back once a fight has started; PerTarget: most men on one small bug; SuppressMen: riflemen beside the machine gun firing where a crowd went out of sight, for SuppressFor
+    /// seconds; ReloadShare: most of the able men reloading at once with bugs near; GrenadeCrowd: bugs together before a grenade goes in; Leaderless: seconds between his looks with
+    /// no sergeant, for HandOver seconds, then the next man takes the lead; Officer: seconds between looks with an officer near; Quiet: metres with no bug, for QuietFor seconds,
+    /// before men take things from our dead within Scavenge metres; SmokeEvery: seconds between smoke tins thrown when crossing open ground under fire; EngageAt: share of the
+    /// opening range at which a squad told onto a bug takes its places; ShareEvery: seconds between evening out cartridges; Hurt: share of health below which a man goes to the rear rank.</summary>
+    public sealed record SergeantData(float Area = 35, float ReSettle = 60, float Settle = 12, int SettleEach = 12, int RearWatch = 1, int PerTarget = 3, int SuppressMen = 2, float SuppressFor = 6,
+        float ReloadShare = 0.34f, int GrenadeCrowd = 4, float Leaderless = 3, float HandOver = 20, float Officer = 0.5f, float Quiet = 40, float QuietFor = 10, float Scavenge = 25,
+        float SmokeEvery = 20, float EngageAt = 0.8f, float ShareEvery = 10, float Hurt = 0.6f);
+    public SergeantData Sergeant = new();
+}
+
+// v0.1.2 (sergeant W5; B18 section 1 and the owner's words: "you order troops to an area; when they get there they act on their own, intelligently: their sergeant gives them
+// orders and they try to stay alive"). OWNER: the sergeant track.
+// Once a second for each of the player's rifle squads and Engineer teams (not the AI commander's, not crews, not while forced, in a building, on a truck or driven by hand), the
+// squad's sergeant: settles his men into the best cover of the area it was sent to (never under Hold), gives each man a side to watch (one kept on the rear once a fight starts),
+// hands out targets so no more than sergeant.perTarget shoot one small bug (the marksman the Psybug, the machine gun the thickest crowd, the bug the player right-clicked first),
+// keeps the gun and two rifles firing where a crowd went out of sight (never under Hold fire), lets only a share reload at once, sends the hurt to the rear rank, throws smoke when
+// they cross open ground under fire, and when it is quiet sends one man to take small things from our dead near by. With no sergeant the squad thinks slowly until the next man
+// takes the lead. He writes only his own squad and its men (the squads think on many threads); what touches another body or a store is a Give carried out on one thread.
+// Any order from the player clears his plan (Obey); he starts again once they are there.
+public sealed partial class BattleSim
+{
+    private float[] _sgAreaX = [], _sgAreaZ = [], _sgSettleYaw = [], _sgSuppX = [], _sgSuppZ = [], _sgSuppVX = [], _sgSuppVZ = [], _sgSelf = [];
+    private ulong[] _sgSettled = [];
+    private int[] _sgEngage = [], _sgEngageId = [], _sgNext = [], _sgSuppAt = [], _sgLeadGone = [], _sgSmokeAt = [], _sgSmokeBy = [], _sgShareAt = [], _sgQuietAt = [], _sgHurtFor = [], _sgEngageAt = [];
+
+    private BattleData.SergeantData Sg => _d.Sergeant;
+
+    /// <summary>Tables sized once (one thread, from SelfCareTick).</summary>
+    private void SergeantSize()
+    {
+        var n = Infantry; if (_sgNext.Length != n)
+        {
+            _sgAreaX = new float[n]; _sgAreaZ = new float[n]; Array.Fill(_sgAreaX, float.NaN); Array.Fill(_sgAreaZ, float.NaN); _sgSettleYaw = new float[n]; _sgSuppX = new float[n]; _sgSuppZ = new float[n]; _sgSuppVX = new float[n]; _sgSuppVZ = new float[n];
+            _sgEngage = new int[n]; Array.Fill(_sgEngage, -1); _sgEngageId = new int[n]; _sgNext = new int[n]; _sgSettled = new ulong[n]; _sgSuppAt = new int[n]; Array.Fill(_sgSuppAt, -100000); _sgLeadGone = new int[n]; Array.Fill(_sgLeadGone, -1);
+            _sgSmokeAt = new int[n]; Array.Fill(_sgSmokeAt, -100000); _sgSmokeBy = new int[n]; Array.Fill(_sgSmokeBy, -1); _sgShareAt = new int[n]; _sgQuietAt = new int[n]; _sgEngageAt = new int[n];
+        }
+        var m = FirstBug; if (_sgHurtFor.Length != m) { _sgHurtFor = new int[m]; Array.Fill(_sgHurtFor, int.MinValue); _sgSelf = new float[m]; }
+    }
+
+    /// <summary>Whether the sergeant runs this squad now (see the file's head). Any thread.</summary>
+    private bool SergeantRuns(Squad q)
+    {
+        if (_w is null || (uint)q.I >= (uint)_sgNext.Length || !q.Player || q.Aide != 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Able == 0 || q.Enter >= 0 || q.Truck >= 0) return false;
+        if (q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack) return false; if (q.Spare && q.Used == 0) return false;
+        if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return false;
+        return true;
+    }
+    /// <summary>The squad has come to where it was sent (or was told to stay).</summary>
+    private static bool There(Squad q) => q.Order is Order.Hold or Order.Outpost or Order.Reserve;
+
+    /// <summary>The player gave the squad an order (Obey): his plan is cleared and the area is where they were sent. Engage keeps the bug told onto (Attack on a bug).</summary>
+    private void SergeantOrder(Squad q, float x, float z, bool engage)
+    {
+        if ((uint)q.I >= (uint)_sgNext.Length) return; var k = q.I; q.PlanSettled = false; Array.Clear(q.PlanSector); Array.Fill(q.PlanTarget, -1); _sgAreaX[k] = x; _sgAreaZ[k] = z; _sgSettled[k] = 0;
+        _sgSuppAt[k] = -100000; _sgSmokeBy[k] = -1; _sgNext[k] = 0; if (!engage) _sgEngage[k] = -1; KitStop(q);
+        for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Job is BodyJob.CoveringLeft or BodyJob.CoveringRight or BodyJob.WatchingRear or BodyJob.TakingFromDead) _b[i].Job = BodyJob.None;
+    }
+
+    // ---- the right click on a bug: engage
+
+    /// <summary>The player right-clicked a bug (Attack with What = -10 - its body Id): the squad takes places in reach of it, in cover, inside its area, and the sergeant puts it
+    /// first. Already in reach: they stay where they are and turn to it. False: no such bug (a plain attack then). One thread.</summary>
+    private bool Engage(Squad q, int what, bool force)
+    {
+        var t = SlotOf(-10 - what); if (t < FirstBug || t >= _b.Length || !_b[t].Alive || _b[t].Gone || (uint)q.I >= (uint)_sgNext.Length) return false;
+        _sgEngage[q.I] = t; _sgEngageId[q.I] = _b[t].Id; _sgEngageAt[q.I] = (int)_tick; EngageMove(q, t, force, true); return true;
+    }
+    /// <summary>How far from a bug the squad takes its places: sergeant.engageAt of its opening range, no further than the rifle reaches.</summary>
+    private float EngageReach(Squad q) => MathF.Max(15, MathF.Min(_d.Rifle.Most * 0.9f, OpensFrom(q) * Math.Clamp(Sg.EngageAt, 0.2f, 1)));
+    private void EngageMove(Squad q, int t, bool force, bool first)
+    {
+        ref var v = ref _b[t]; var r = EngageReach(q); float dx = q.X - v.X, dz = q.Z - v.Z, d = MathF.Sqrt(dx * dx + dz * dz); var face = MathF.Atan2(v.X - q.X, v.Z - q.Z);
+        if (d <= r) // in reach: they stay, turn to it and settle where they are
+        {
+            if (!first) return; Halt(q); q.Face = face; q.Arc = face; Array.Fill(q.PostYaw, float.NaN); _sgAreaX[q.I] = q.X; _sgAreaZ[q.I] = q.Z; q.PlanSettled = false; _sgSettled[q.I] = 0;
+            Log(q.I, true, Side.Humans, Choice.OpenFire, Why.Ordered, v.X, v.Z, v.Id); return;
+        }
+        var to = new Vector2(v.X, v.Z) + new Vector2(dx, dz) / MathF.Max(0.1f, d) * r * 0.9f; var edge = _g.Half - 6; to = Vector2.Clamp(to, new Vector2(-edge), new Vector2(edge));
+        _faceAs = Vector2.Normalize(new Vector2(v.X - to.X, v.Z - to.Y) + new Vector2(1e-4f, 0)); try { Send(q, Order.Reinforce, to.X, to.Y); } finally { _faceAs = default; }
+        q.Suspended = false; q.Forced = force; q.Face = face; _sgAreaX[q.I] = to.X; _sgAreaZ[q.I] = to.Y; q.PlanSettled = false; _sgSettled[q.I] = 0; Log(q.I, true, Side.Humans, Choice.CounterAttack, Why.Ordered, v.X, v.Z, v.Id);
+    }
+
+    // ---- once a tick, one thread (from SelfCareTick)
+
+    /// <summary>The kit (InvTick), squads told onto a bug that moved out of reach follow it, a squad inside the Hive with charges puts them on its heart.</summary>
+    private void SergeantTick()
+    {
+        if (_w is null) return; SergeantSize(); InvTick();
+        if (_tick % ISimView.TicksPerSecond != 13) return;
+        for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; if (_sgEngage[k] >= 0)
+            {
+                var t = _sgEngage[k]; if (!_b[t].Alive || _b[t].Gone || _b[t].Id != _sgEngageId[k] || q.Able == 0 || !q.Player) { _sgEngage[k] = -1; continue; }
+                if (There(q) && !q.Holds && !float.IsNaN(_sgAreaX[k]) && Vector2.Distance(new(_sgAreaX[k], _sgAreaZ[k]), new(_b[t].X, _b[t].Z)) > EngageReach(q) + Sg.Area * 0.5f && _tick - _sgEngageAt[k] > 5 * ISimView.TicksPerSecond) { _sgEngageAt[k] = (int)_tick; EngageMove(q, t, false, false); }
+            }
+            if (q.Enter >= 0 && q.Able > 0 && q.Player) HeartCharges(q);
+        }
+    }
+
+    /// <summary>A squad clearing the Hive with charges: put them on its heart (as a click on it would; Clear.cs throws them once the heart's chamber is seen).</summary>
+    private void HeartCharges(Squad q)
+    {
+        if ((uint)q.I >= (uint)_cHeart.Length || _cHeart[q.I] || SquadCharges(q) < 0 || Find(q.Enter) is not { } s || s.Side != Side.Bugs) return; var rn = RoomsOf(s); var p = rn is null ? null : PlanOf(rn);
+        if (p?.F.Heart is null || p.HeartRoom < 0) return; _cHeart[q.I] = true;
+    }
+
+    // ---- the sergeant's look (from ThinkSquad, many threads: his own squad only)
+
+    private void Sergeant(Squad q, FxList fx)
+    {
+        if (!SergeantRuns(q)) return; var k = q.I; if (_tick < _sgNext[k]) return; var s = Sg; var tps = ISimView.TicksPerSecond;
+        // Who leads: the man with the chevron. Gone: slow until the next man takes the lead.
+        var lead = -1; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Role == Role.Leader) { lead = i; break; }
+        if (lead < 0)
+        {
+            if (_sgLeadGone[k] < 0) _sgLeadGone[k] = (int)_tick;
+            if (_tick - _sgLeadGone[k] >= s.HandOver * tps && Promote(q, fx)) _sgLeadGone[k] = -1;
+            else { _sgNext[k] = (int)_tick + Math.Max(5, (int)(s.Leaderless * tps)); Think(q, fx, false); return; }
+        }
+        else _sgLeadGone[k] = -1;
+        _sgNext[k] = (int)_tick + Math.Max(5, (int)((q.Led ? s.Officer : 1) * tps)); Think(q, fx, true);
+    }
+
+    /// <summary>The next man takes the lead: the first able rifleman (else a gunner's mate), who keeps his rifle.</summary>
+    private bool Promote(Squad q, FxList fx)
+    {
+        for (var pass = 0; pass < 2; pass++) for (var i = q.First; i < q.First + q.Count; i++)
+        {
+            ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role != (pass == 0 ? Role.Rifleman : Role.Assistant)) continue; b.Role = Role.Leader; fx.Decide(q.I, true, Choice.TakeLead, Why.LeaderDown, b.X, b.Z, b.Id); return true;
+        }
+        return false;
+    }
+
+    private void Think(Squad q, FxList fx, bool led)
+    {
+        var k = q.I; var s = Sg; var fight = q.SeenN > 0 || q.Heard > 0 || q.Near + q.Inside > 0; if (q.Near + q.Inside > 0 || q.SeenN > 0 && q.SeenAt[0] < s.Quiet) _sgQuietAt[k] = (int)_tick;
+        Faces(q, fight); Targets(q); Suppress(q);
+        if (led && There(q) && !q.Holds && q.QueueN == 0 && !HasFox(q.I) && q.Site < 0) Settle(q);
+        if (There(q) && !q.Holds) Hurt(q);
+        Smoke(q);
+        if (led && There(q) && !fight && _tick - _sgQuietAt[k] >= s.QuietFor * ISimView.TicksPerSecond) { Loot(q); if (_tick - _sgShareAt[k] >= s.ShareEvery * ISimView.TicksPerSecond) { _sgShareAt[k] = (int)_tick; Even(q); } }
+    }
+
+    // ---- sides to watch
+
+    /// <summary>The way a man looks: the squad's arc, turned to his side (front, left, right, rear) when the sergeant gave him one.</summary>
+    private float SectorArc(Squad q, int slot) => (uint)slot < (uint)q.PlanSector.Length ? q.PlanSector[slot] switch { 1 => q.Arc + MathF.PI / 2, 2 => q.Arc - MathF.PI / 2, 3 => q.Arc + MathF.PI, _ => q.Arc } : q.Arc;
+
+    /// <summary>Bugs seen on more than one side: men shared between the sides by the danger from each; once a fight has started sergeant.rearWatch men always face back.
+    /// Each man takes the side nearest where he stands.</summary>
+    private void Faces(Squad q, bool fight)
+    {
+        Span<float> w = stackalloc float[4]; Span<int> want = stackalloc int[4];
+        for (var n = 0; n < q.SeenN; n++) { ref var t = ref _s[q.Seen[n]]; if (!t.Alive) continue; float dx = t.X - q.X, dz = t.Z - q.Z; var side = SideOf(Angle(q.Arc, MathF.Atan2(dx, dz))); w[side] += 1 / (q.SeenAt[n] + 5); }
+        var able = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && !_b[i].Broken) able++; if (able == 0) return;
+        var total = w[0] + w[1] + w[2] + w[3]; if (total <= 0) { want[0] = able; want[1] = want[2] = want[3] = 0; } else { var left = able; for (var d = 1; d < 4; d++) { want[d] = w[d] > 0 ? Math.Max(1, (int)MathF.Round(able * w[d] / total)) : 0; left -= want[d]; } want[0] = Math.Max(0, left); }
+        if (fight && able > 2 && want[3] < Math.Max(0, Sg.RearWatch)) { var need = Math.Max(0, Sg.RearWatch) - want[3]; want[3] += need; want[0] = Math.Max(0, want[0] - need); }
+        var sum = want[0] + want[1] + want[2] + want[3]; while (sum > able) { var big = 0; for (var d = 1; d < 4; d++) if (want[d] > want[big]) big = d; want[big]--; sum--; }
+        for (var i = q.First; i < q.First + q.Count; i++)
+        {
+            ref var b = ref _b[i]; var slot = i - q.First; if (!b.Able || b.Broken) { q.PlanSector[slot] = 0; continue; }
+            var mine = b.Role is Role.Gunner or Role.Marksman or Role.Launcher ? 0 : SideOf(Angle(q.Arc, MathF.Atan2(b.X - q.X, b.Z - q.Z))); // the heavy weapons face the front
+            if (want[mine] <= 0) { var best = -1; for (var d = 0; d < 4; d++) if (want[d] > 0 && (best < 0 || Gap(d, mine) < Gap(best, mine))) best = d; mine = best < 0 ? 0 : best; }
+            if (want[mine] > 0) want[mine]--; q.PlanSector[slot] = (byte)mine;
+            var job = mine switch { 1 => BodyJob.CoveringLeft, 2 => BodyJob.CoveringRight, 3 => BodyJob.WatchingRear, _ => BodyJob.None };
+            if (b.Job is BodyJob.None or BodyJob.CoveringLeft or BodyJob.CoveringRight or BodyJob.WatchingRear or BodyJob.Fighting or BodyJob.Idle) b.Job = job;
+        }
+        static int Gap(int a, int b) => a == b ? 0 : a + b == 3 ? 2 : 1; // front and rear are opposite, so are left and right
+    }
+    /// <summary>The side of a bearing off the arc: 0 front, 1 left, 2 right, 3 rear.</summary>
+    private static int SideOf(float off) { var a = MathF.Abs(off); return a <= MathF.PI / 4 ? 0 : a >= MathF.PI * 3 / 4 ? 3 : off > 0 ? 1 : 2; }
+
+    // ---- targets
+
+    /// <summary>The bugs the squad sees, by danger (near, closing, Psybugs first, the bug the player told them onto before all); then at most sergeant.perTarget men a small bug
+    /// (twice that a Shield or Tunnel bug), the marksman on the Psybug, the machine gun on the thickest crowd. PlanTarget holds the bug's place in the list (-1 none).</summary>
+    private void Targets(Squad q)
+    {
+        var n = Math.Min(q.SeenN, 64); Span<int> who = stackalloc int[64]; Span<float> danger = stackalloc float[64]; Span<byte> took = stackalloc byte[64]; var m = 0; var told = (uint)q.I < (uint)_sgEngage.Length ? _sgEngage[q.I] : -1;
+        for (var j = 0; j < n; j++)
+        {
+            var t = q.Seen[j]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - q.X, dz = s.Z - q.Z, d = MathF.Max(1, q.SeenAt[j]); var closing = -(s.VX * dx + s.VZ * dz) / d;
+            var score = d - closing * 4 - (s.Kind == BeadleKind ? 45 : s.Kind is Shoveller or BierKind ? 10 : 0) - (t == told ? 1000 : 0); var at = m++; while (at > 0 && danger[at - 1] > score) { danger[at] = danger[at - 1]; who[at] = who[at - 1]; at--; } danger[at] = score; who[at] = t;
+        }
+        for (var i = 0; i < q.Count; i++) q.PlanTarget[i] = -1; if (m == 0) return; took[..m].Clear();
+        var per = Math.Max(1, Sg.PerTarget); var men = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && !_b[i].Broken) men++;
+        var full = m * per < men; // more men than places: the cap is lifted, the nearest first
+        // The marksman on the Psybug (else the most dangerous beyond 40 m), the machine gun on the thickest crowd.
+        var beadle = -1; for (var j = 0; j < m; j++) if (_s[who[j]].Kind == BeadleKind) { beadle = j; break; }
+        var crowd = 0; var most = -1; for (var j = 0; j < Math.Min(m, 16); j++) { var c = CountNear(_s[who[j]].X, _s[who[j]].Z, 6, Side.Bugs); if (c > most) { most = c; crowd = j; } }
+        for (var i = q.First; i < q.First + q.Count; i++)
+        {
+            ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role == Role.Launcher) continue; var slot = i - q.First;
+            if (b.Role == Role.Marksman) { var j = beadle; if (j < 0) { j = 0; for (var f = 0; f < m; f++) if (danger[f] > 40) { j = f; break; } } q.PlanTarget[slot] = who[j]; took[j]++; continue; }
+            if (b.Role == Role.Gunner) { q.PlanTarget[slot] = who[crowd]; took[crowd]++; continue; }
+        }
+        for (var i = q.First; i < q.First + q.Count; i++)
+        {
+            ref var b = ref _b[i]; var slot = i - q.First; if (!b.Able || b.Broken || b.Role is Role.Launcher or Role.Marksman or Role.Gunner) continue;
+            var pick = -1; for (var j = 0; j < m; j++) { var cap = (who[j] == told ? Math.Max(per, men / 2) : per) * (_s[who[j]].Kind is Shoveller or BierKind ? 2 : 1); if (took[j] < cap || full) { if (pick < 0 || full && took[j] < took[pick]) pick = j; if (!full) break; } }
+            if (pick < 0) continue; q.PlanTarget[slot] = who[pick]; took[pick]++;
+        }
+    }
+
+    /// <summary>His given target pulls his own choice (Look) this hard (metres of score).</summary>
+    private const float Given = 60;
+
+    // ---- suppressing
+
+    /// <summary>Where the squad's crowd was last seen, and where it was going; with nothing seen for a moment, the machine gun and sergeant.suppressMen riflemen keep firing there
+    /// for sergeant.suppressFor seconds. Never under Hold fire.</summary>
+    private void Suppress(Squad q)
+    {
+        var k = q.I; if (q.SeenN > 0)
+        {
+            float x = 0, z = 0, vx = 0, vz = 0; var n = 0; for (var j = 0; j < q.SeenN; j++) { ref var t = ref _s[q.Seen[j]]; if (!t.Alive) continue; x += t.X; z += t.Z; vx += t.VX; vz += t.VZ; n++; }
+            if (n >= 3) { _sgSuppX[k] = x / n; _sgSuppZ[k] = z / n; _sgSuppVX[k] = vx / n; _sgSuppVZ[k] = vz / n; _sgSuppAt[k] = (int)_tick; } return;
+        }
+        if (HoldsFire(q) || !Suppressing(q)) return; var men = Math.Max(0, Sg.SuppressMen);
+        for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken) continue; var slot = i - q.First; if (b.Role == Role.Gunner) q.PlanTarget[slot] = Suppressed; else if (men > 0 && b.Role is Role.Rifleman or Role.Leader) { q.PlanTarget[slot] = Suppressed; men--; } }
+    }
+    /// <summary>A PlanTarget that means: fire where the crowd went out of sight.</summary>
+    private const int Suppressed = -2;
+    private bool Suppressing(Squad q) => (uint)q.I < (uint)_sgSuppAt.Length && q.SeenN == 0 && _tick - _sgSuppAt[q.I] < Sg.SuppressFor * ISimView.TicksPerSecond && _tick - _sgSuppAt[q.I] > 10;
+    /// <summary>Where suppressing fire goes now: the last seen place, carried on the way it was going (no further than 25 m).</summary>
+    private Vector2 SuppressAt(Squad q) { var k = q.I; var t = (_tick - _sgSuppAt[k]) * Dt; var go = new Vector2(_sgSuppVX[k], _sgSuppVZ[k]) * t; if (go.Length() > 25) go = go / go.Length() * 25; return new Vector2(_sgSuppX[k], _sgSuppZ[k]) + go; }
+
+    // ---- settling into cover
+
+    /// <summary>Once they are there: each man's place moved to the best cover within sergeant.settle of it, facing the danger, inside the area, no two men in one place (a dug trench
+    /// counts most). sergeant.settleEach men a second, front rank first. Again when the danger swings more than sergeant.reSettle degrees.</summary>
+    private void Settle(Squad q)
+    {
+        var k = q.I; var s = Sg; var face = q.Arc;
+        if (q.PlanSettled) { if (MathF.Abs(Angle(_sgSettleYaw[k], face)) * 180 / MathF.PI > s.ReSettle) { q.PlanSettled = false; _sgSettled[k] = 0; } else return; }
+        if (_sgSettled[k] == 0) _sgSettleYaw[k] = face; var ax = float.IsNaN(_sgAreaX[k]) ? q.X : _sgAreaX[k]; var az = float.IsNaN(_sgAreaZ[k]) ? q.Z : _sgAreaZ[k]; var area = MathF.Max(5, s.Area);
+        var dir = new Vector2(MathF.Sin(face), MathF.Cos(face)); var left = Math.Max(1, s.SettleEach);
+        // Front rank first: the next men by how far forward their places stand.
+        while (left > 0)
+        {
+            var best = -1; var bf = float.MinValue; for (var m = 0; m < Math.Min(q.Count, 64); m++) { var i = q.First + m; if ((_sgSettled[k] >> m & 1) != 0 || !_b[i].Able || _b[i].Broken || IsAlone(i)) continue; var f = Vector2.Dot(new Vector2(q.PostX[m] - ax, q.PostZ[m] - az), dir); if (f > bf) { bf = f; best = m; } }
+            if (best < 0) { q.PlanSettled = true; _sgSettleYaw[k] = face; _sgSettled[k] = 0; return; }
+            SettleMan(q, best, face, ax, az, area); _sgSettled[k] |= 1UL << best; left--;
+        }
+    }
+    private void SettleMan(Squad q, int m, float face, float ax, float az, float area)
+    {
+        var i = q.First + m; var post = new Vector2(q.PostX[m], q.PostZ[m]); var dir = new Vector2(MathF.Sin(face), MathF.Cos(face)); var here = Score(post.X, post.Y, dir); var best = post; var bs = here + 0.3f; var edge = _g.Half - 5; var far = MathF.Max(1, Sg.Settle);
+        for (var ring = 1; ring <= 5; ring++)
+        {
+            var r = far * ring / 5; var many = Math.Clamp((int)(r * 1.4f), 6, 20);
+            for (var n = 0; n < many; n++)
+            {
+                var a = n * MathF.Tau / many + ring * 0.41f; var p = post + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(p.X) > edge || MathF.Abs(p.Y) > edge || (p.X - ax) * (p.X - ax) + (p.Y - az) * (p.Y - az) > area * area) continue;
+                if (_g.Stuck(p.X, p.Y) || _g.Lip(p.X, p.Y) || IsDug(p.X, p.Y) && IsFlooded(p.X, p.Y) || InDanger(p.X, p.Y) || Taken(q, i, p)) continue;
+                var score = Score(p.X, p.Y, dir) - 0.05f * r; if (score > bs) { bs = score; best = p; }
+            }
+        }
+        if (best == post) return; q.PostX[m] = best.X; q.PostZ[m] = best.Y; var node = _g.NodeOn(best.X, best.Y); q.PostNode[m] = node == Footing.Nowhere ? -1 : node; q.PostYaw[m] = float.NaN;
+        if ((uint)i < (uint)_careKind.Length) _careKind[i] = CareNone; // his own cover spot was for the old place
+        if (_task[i].Duty == Duty.Hold) { _task[i].X = best.X; _task[i].Z = best.Y; _task[i].Node = q.PostNode[m]; }
+    }
+
+    // ---- the hurt to the rear rank
+
+    /// <summary>A man below sergeant.hurt of his health changes places with the man furthest back, once an order.</summary>
+    private void Hurt(Squad q)
+    {
+        var dir = new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)); var limit = Math.Clamp(Sg.Hurt, 0, 1);
+        for (var i = q.First; i < q.First + q.Count; i++)
+        {
+            ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Hp >= b.Full * limit || (uint)i >= (uint)_sgHurtFor.Length || _sgHurtFor[i] == q.Since || IsAlone(i) || _task[i].Duty != Duty.Hold) continue; _sgHurtFor[i] = q.Since;
+            var m = i - q.First; var mine = Vector2.Dot(new Vector2(q.PostX[m] - q.X, q.PostZ[m] - q.Z), dir); var back = -1; var bf = mine - 2;
+            for (var o = q.First; o < q.First + q.Count; o++) { ref var c = ref _b[o]; if (o == i || !c.Able || c.Broken || c.Hp < c.Full * limit || IsAlone(o) || _task[o].Duty != Duty.Hold) continue; var f = Vector2.Dot(new Vector2(q.PostX[o - q.First] - q.X, q.PostZ[o - q.First] - q.Z), dir); if (f < bf) { bf = f; back = o; } }
+            if (back < 0) continue; var n = back - q.First;
+            (q.PostX[m], q.PostX[n]) = (q.PostX[n], q.PostX[m]); (q.PostZ[m], q.PostZ[n]) = (q.PostZ[n], q.PostZ[m]); (q.PostNode[m], q.PostNode[n]) = (q.PostNode[n], q.PostNode[m]); (q.PostYaw[m], q.PostYaw[n]) = (q.PostYaw[n], q.PostYaw[m]);
+            foreach (var w in (ReadOnlySpan<int>)[i, back]) { if ((uint)w < (uint)_careKind.Length) _careKind[w] = CareNone; var wm = w - q.First; _task[w].X = q.PostX[wm]; _task[w].Z = q.PostZ[wm]; _task[w].Node = q.PostNode[wm]; }
+        }
+    }
+
+    // ---- smoke when crossing open ground under fire
+
+    /// <summary>On the move with bugs shooting or near and men in the open: one man with a smoke tin throws it between the squad and the bugs, once in sergeant.smokeEvery seconds.</summary>
+    private void Smoke(Squad q)
+    {
+        var k = q.I; _sgSmokeBy[k] = -1; if (_itSmoke <= 0 || q.Order is not (Order.Reinforce or Order.Counter) || q.Near + q.Crowd == 0 || HoldsFire(q) || q.SeenN == 0 || _tick - _sgSmokeAt[k] < Sg.SmokeEvery * ISimView.TicksPerSecond) return;
+        var open = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && OutOfCover(_b[i])) open++; if (open * 2 < q.Able) return;
+        for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Grenade > 0 || Count(i, _itSmoke) <= 0) continue; _sgSmokeBy[k] = i; _sgSmokeAt[k] = (int)_tick; return; }
+    }
+
+    // ---- quiet: take from our dead, even out cartridges
+
+    /// <summary>Quiet for sergeant.quietFor seconds: one man at a time goes to the nearest dead man of ours within sergeant.scavenge who carries small things the men can use
+    /// (cartridges that fit, grenades, smoke tins, med kits, rockets or charges for those who use them), and takes them. Never a medic; never a weapon.</summary>
+    private void Loot(Squad q)
+    {
+        if (_invState.Length == 0 || !ReferenceEquals(_d.Items, _itemsOf)) return; for (var i = q.First; i < q.First + q.Count; i++) if (_kgStage.Length > i && _kgStage[i] != 0) return; // one at a time
+        var reach = MathF.Max(0, Sg.Scavenge); var dead = -1; var bd = reach * reach; var r2 = bd;
+        for (var j = 0; j < _invState.Length; j++)
+        {
+            if (_invState[j] != InvDead || !Kitted(j) || _b[j].Gone || _b[j].Act != Act.Dead || _b[j].Carrier >= 0) continue; float dx = _b[j].X - q.X, dz = _b[j].Z - q.Z, d = dx * dx + dz * dz; if (d > r2 || d >= bd) continue;
+            if (Useful(q, j)) { bd = d; dead = j; }
+        }
+        if (dead < 0) return; var go = -1; var gd = float.MaxValue;
+        for (var i = q.First; i < q.First + q.Count; i++)
+        {
+            ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Riding || b.Within >= 0 || b.Role is Role.Medic or Role.Leader || i == q.Fetcher || b.Carries >= 0 || b.Load != 0 || _task[i].Duty != Duty.Hold || IsAlone(i) || !Kitted(i)) continue;
+            if (!UsefulTo(i, dead)) continue; var d = (b.X - _b[dead].X) * (b.X - _b[dead].X) + (b.Z - _b[dead].Z) * (b.Z - _b[dead].Z); if (d < gd) { gd = d; go = i; }
+        }
+        if (go < 0) return; _kgOther[go] = KitPlace.Body(_b[dead].Id); _kgItem[go] = 0; _kgCount[go] = -1; _kgStage[go] = 1; _kgTime[go] = 0; _b[go].Job = BodyJob.TakingFromDead;
+    }
+    private bool Useful(Squad q, int dead) { for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && Kitted(i) && UsefulTo(i, dead)) return true; return false; }
+    private bool UsefulTo(int i, int dead)
+    {
+        ref readonly var b = ref _b[i]; var ammo = AmmoItemOf(b); var mi = MoundItemOf(b);
+        return ammo > 0 && Count(dead, ammo) > 0 && RoomFor(i, ammo) > 0 || _itGrenade > 0 && Count(dead, _itGrenade) > 0 && RoomFor(i, _itGrenade) > 0 || _itMed > 0 && Count(dead, _itMed) > 0 && RoomFor(i, _itMed) > 0
+            || _itSmoke > 0 && Count(dead, _itSmoke) > 0 && RoomFor(i, _itSmoke) > 0 || mi > 0 && Count(dead, mi) > 0 && RoomFor(i, mi) > 0;
+    }
+
+    /// <summary>A man with no cartridges left gets some from the mate of his weapon who has the most (half of the difference), in his own squad.</summary>
+    private void Even(Squad q)
+    {
+        if (!ReferenceEquals(_d.Items, _itemsOf) || _invId.Length == 0) return;
+        for (var i = q.First; i < q.First + q.Count; i++)
+        {
+            ref var b = ref _b[i]; if (!b.Able || !Kitted(i) || b.Mags > 0 || b.Riding) continue; var ammo = AmmoItemOf(b); if (ammo <= 0) continue; var rich = -1; var most = 2;
+            for (var o = q.First; o < q.First + q.Count; o++) { if (o == i || !_b[o].Able || !Kitted(o) || AmmoItemOf(_b[o]) != ammo || _b[o].Riding) continue; if (_b[o].Mags > most) { most = _b[o].Mags; rich = o; } }
+            if (rich < 0) continue; Fold(rich); Fold(i); var give = Math.Min(Count(rich, ammo) / 2, RoomFor(i, ammo)); if (give <= 0) continue; var got = TakeFrom(rich, ammo, give); var put = AddTo(i, ammo, got); if (put < got) AddTo(rich, ammo, got - put); Restow(rich); Restow(i);
+        }
+    }
+
+    // ---- what the men do with it (Men.cs; many threads: each man writes only himself and deeds)
+
+    /// <summary>With bugs near, a man low on his magazine tops up only in his turn (a third of the places each half second) and while fewer than sergeant.reloadShare of the able
+    /// men are reloading. An empty one always reloads (Men.cs).</summary>
+    private bool MyTurnToReload(int i, Squad q)
+    {
+        if (!SergeantRuns(q)) return false; var share = Math.Clamp(Sg.ReloadShare, 0.01f, 1); var turns = Math.Max(1, (int)MathF.Ceiling(1 / share)); if ((_tick / 10 + _b[i].Slot) % turns != 0) return false;
+        var now = 0; for (var o = q.First; o < q.First + q.Count; o++) if (_b[o].Able && _b[o].Reload > 0) now++; return now < Math.Max(1, (int)(q.Able * share));
+    }
+
+    /// <summary>He is one the sergeant told to fire where the crowd went out of sight, and it is still the time for it.</summary>
+    private bool SuppressesNow(int i, Squad q) => (uint)_b[i].Slot < (uint)q.PlanTarget.Length && q.PlanTarget[_b[i].Slot] == Suppressed && SergeantRuns(q) && Suppressing(q) && !HoldsFire(q) && QuietOf(i) != 1;
+
+    /// <summary>Bolts at the ground where the crowd went: aimed a little above it, wide, held while one of ours is on the line. Uses his cartridges as any shot does.</summary>
+    private void SuppressFire(int i, ref Body b, BattleData.Weapon w, Squad q, FxList fx)
+    {
+        var at = SuppressAt(q); float dx = at.X - b.X, dz = at.Y - b.Z, d = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); var to = MathF.Atan2(dx, dz); b.AimYaw = b.Yaw = Turn(b.Yaw, to, 6 * Dt); b.Alert = 1;
+        if (d > w.Most) { Do(ref b, Act.Aim); return; } if (b.InTrench && !b.Up) { b.Up = true; b.Cool = MathF.Max(b.Cool, 0.3f); }
+        if (b.Cool > 0 || MathF.Abs(Angle(b.Yaw, to)) > 0.1f) { if (b.Act != Act.Fire || b.ActTime > 0.35f) Do(ref b, Act.Aim); return; }
+        var y = _g.Walk(b.X, b.Z) + (b.InTrench ? 0.36f : 1.0f); var ty = _g.Walk(at.X, at.Y) + 0.6f; var spread = w.Spread * 0.001f / b.Skill * (1 + 1.3f * b.Press) * 1.6f; var yaw0 = to; var pitch0 = MathF.Atan2(ty - y, d);
+        if (FriendInWay(i, b.X, y, b.Z, yaw0, pitch0, d, w)) { b.Cool = 0.5f; return; }
+        var yaw = yaw0 + Bell(ref b.Dice) * spread; var pitch = pitch0 + Bell(ref b.Dice) * spread * 0.8f; var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
+        var speed = BoltSpeed(w); var most = _g.Strike(b.X, y, b.Z, dir, w.Most * 1.4f); var far = most; var hit = Meets(i, b.X, y, b.Z, dir, most, ref far, -1, speed: speed); hit = InsideShot(i, -1, hit);
+        if (hit >= 0 && _s[hit].Side == Side.Humans) { b.Cool = 0.5f; return; }
+        b.Act = Act.Fire; b.ActTime = 0; Rounds(i, ref b, w, b.Dice.Unit(), fx, b.X, b.Z, y, dir, most, far, hit, false, false);
+        b.Cool = w.Burst == 1 ? (1 / MathF.Max(0.1f, w.Shots) + w.Pause) * b.Dice.Range(1.2f, 1.8f) : 2.5f / MathF.Max(1, w.Shots);
+    }
+
+    /// <summary>A man down, bleeding, with a med kit and no bug within selfCare.rescueSafe: he binds himself (people.treat seconds), and the kit is used up.</summary>
+    private bool SelfBandage(int i, ref Body b, FxList fx)
+    {
+        if ((uint)i >= (uint)_sgSelf.Length || b.Stable || b.Carrier >= 0 || b.Killer != 0 || b.Asleep || _itMed <= 0 || Count(i, _itMed) <= 0) return false;
+        if (CountNear(b.X, b.Z, _d.SelfCare?.RescueSafe ?? 15, Side.Bugs) > 0) { _sgSelf[i] = 0; return false; }
+        Do(ref b, Act.Wounded); _sgSelf[i] += Dt; if (_sgSelf[i] < _d.People.Treat) return true; _sgSelf[i] = 0; TakeFrom(i, _itMed, 1); Restow(i); fx.Add(FxKind.Heal, i, i); return true;
+    }
+}

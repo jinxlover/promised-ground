@@ -101,6 +101,7 @@ public sealed partial class BattleData
             BoltsMost = Or<int>(w, "weapons.json", "boltsMost"), BoltPierceAt = Or<float>(w, "weapons.json", "boltPierceAt"), BoltFriendClear = Or<float>(w, "weapons.json", "boltFriendClear"),
             Kills = Get<KillsData>(read("kills.json"), "kills"), Drive = Get<DriveData>(read("drive.json"), "drive"), Stacks = Get<StacksData>(read("stacks.json"), "stacks"), Items = Get<ItemsData>(read("items.json"), "items"),
             Armour = Get<ArmourData>(read("armour.json"), "armour"),
+            Sergeant = Or<SergeantData>(t, "tactics.json", "sergeant"), // v0.1.2 (sergeant W5, War/BattleSim.War.Sergeant.cs)
         };
     }
 }

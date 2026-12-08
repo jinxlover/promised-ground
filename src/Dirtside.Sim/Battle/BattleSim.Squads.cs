@@ -22,7 +22,7 @@ public sealed partial class BattleSim
             case Order.Hold when !q.Player: if (_secondLine is false && HasSecondLine && q.Inside >= s.Breach && q.Able < q.Count * s.FallShare) { fx.Decide(q.I, true, Choice.FallBack, Why.Losses, q.X, q.Z); Give(q, Order.FallBack, NodeNear(1, 60, q.Z)); } break;
             case Order.FallBack or Order.Counter or Order.Reinforce: Bounds(q, fx); break;
         }
-        Assign(q, fx);
+        Assign(q, fx); if (_w is not null) Sergeant(q, fx); // v0.1.2 (sergeant W5): he runs the fight where they were sent (War/BattleSim.War.Sergeant.cs)
     }
 
     /// <summary>Every able man of a squad that was told into a building is inside it.</summary>

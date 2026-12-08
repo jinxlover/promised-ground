@@ -1,5 +1,5 @@
 {
-  "_": "What men carry (v0.1.2, C0; sergeant W5, B18 3.2; no weapons as items, no rations, no weight). list: each item, the most in one slot and the weapon it fits; inventory: pack slots, the reach (m) for giving and taking, seconds to hand a thing over; ground: the most things lying at once; loadouts: what each job lands with, item:count",
+  "_": "What men carry (v0.1.2, sergeant W5, B18 3.2; no weapons as items, no rations, no weight). list: each item, the most in one slot and the weapon it fits; inventory: pack slots, the reach (m) for giving and taking, seconds to hand a thing over; ground: the most things lying at once; loadouts: what each job lands with, item:count (the cartridges, grenades and rockets as weapons.json gives today)",
   "items": {
     "list": [
       {
@@ -100,23 +100,32 @@
       {
         "name": "rifleman",
         "take": [
-          "item_cartridges_rifle:8",
+          "item_cartridges_rifle:4",
           "item_grenade:2",
           "item_med_kit:1",
           "item_shovel:1"
         ]
       },
       {
+        "name": "assistant",
+        "take": [
+          "item_cartridges_rifle:4",
+          "item_grenade:2",
+          "item_med_kit:1"
+        ]
+      },
+      {
         "name": "gunner",
         "take": [
-          "item_cartridges_gun:4",
+          "item_cartridges_gun:3",
+          "item_grenade:2",
           "item_med_kit:1"
         ]
       },
       {
         "name": "sergeant",
         "take": [
-          "item_cartridges_rifle:6",
+          "item_cartridges_rifle:4",
           "item_grenade:2",
           "item_med_kit:1",
           "item_smoke_tin:1"
@@ -126,13 +135,15 @@
         "name": "medic",
         "take": [
           "item_cartridges_rifle:4",
+          "item_grenade:2",
           "item_med_kit:6"
         ]
       },
       {
         "name": "engineer",
         "take": [
-          "item_cartridges_rifle:6",
+          "item_cartridges_rifle:4",
+          "item_grenade:2",
           "item_tools:1",
           "item_shovel:1"
         ]
@@ -141,7 +152,29 @@
         "name": "launcher",
         "take": [
           "item_cartridges_rifle:4",
-          "item_rocket:2"
+          "item_grenade:2",
+          "item_rocket:4"
+        ]
+      },
+      {
+        "name": "flamer",
+        "take": [
+          "item_fuel_tank:1",
+          "item_grenade:2"
+        ]
+      },
+      {
+        "name": "shortgun",
+        "take": [
+          "item_cartridges_short:8",
+          "item_grenade:2"
+        ]
+      },
+      {
+        "name": "marksman",
+        "take": [
+          "item_cartridges_marksman:8",
+          "item_grenade:2"
         ]
       }
     ]
