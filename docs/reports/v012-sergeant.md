@@ -73,3 +73,9 @@ Also run once: V012ContractsTests settings lines and "no Rounds" (pass).
 6. After a fight, wait: a man walks to our dead and kneels to take cartridges and grenades.
 7. Drive a man (T), walk to a body, press N, then N again.
 8. Hold (H) a squad: it doesn't settle. Hold fire: no grenades, no fire where bugs went out of sight.
+
+## Review (wave 5 review)
+- Fixed: in Men.cs (the wounded man), the line comment after the self-bandage call had swallowed the next rule, so a wounded man being carried, lying in a trench or inside a building crawled again instead of lying still. The comment is now a block comment and the rule runs again.
+- Fixed: a right click on a bug that had already gone kept the squad's old bug as its target (the plain attack went on with the old bug first). It is now cleared.
+- Checked and found sound: Hold (no settling, no swapping the hurt) and Hold fire (no suppressing, no grenades) respected; grenades only into a crowd of 4 or more with none of ours near; no weapon pick-up, no weight, no rations; quiet-time taking takes small things only; player text is item names and counts; real item models and icons are in.
+- Built (Release, no errors). Sergeant checks run once after the fixes: 4 of 4 pass.

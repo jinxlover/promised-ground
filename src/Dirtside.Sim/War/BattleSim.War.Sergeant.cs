@@ -71,7 +71,7 @@ public sealed partial class BattleSim
     /// first. Already in reach: they stay where they are and turn to it. False: no such bug (a plain attack then). One thread.</summary>
     private bool Engage(Squad q, int what, bool force)
     {
-        var t = SlotOf(-10 - what); if (t < FirstBug || t >= _b.Length || !_b[t].Alive || _b[t].Gone || (uint)q.I >= (uint)_sgNext.Length) return false;
+        if ((uint)q.I >= (uint)_sgNext.Length) return false; var t = SlotOf(-10 - what); if (t < FirstBug || t >= _b.Length || !_b[t].Alive || _b[t].Gone) { _sgEngage[q.I] = -1; return false; } // gone: no old bug kept
         _sgEngage[q.I] = t; _sgEngageId[q.I] = _b[t].Id; _sgEngageAt[q.I] = (int)_tick; EngageMove(q, t, force, true); return true;
     }
     /// <summary>How far from a bug the squad takes its places: sergeant.engageAt of its opening range, no further than the rifle reaches.</summary>
