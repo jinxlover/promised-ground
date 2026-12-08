@@ -25,6 +25,8 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class WarBar : IPlayPart
 {
+    /// <summary>v0.1.4 (note 8): the share built as a whole percent, rounded down, so a line still being dug never shows 100% until it is done.</summary>
+    public static int Done(float built) => built >= 1 ? 100 : Math.Clamp((int)(built * 100), 0, 99);
     /// <summary>The bar's letters, in the order of the kinds. None of W A S D, Q, E, Y (the view and Stop work always), B is the bar itself.</summary>
     public static readonly string[] Letters = ["R", "T", "F", "G", "H", "J", "Z", "X", "C", "V", "N", "M"];
     private const float TurnStep = MathF.PI / 2, DragPixels = 9; // Build 5 (owner): R turns a ghost 90 degrees, Shift+R back
@@ -467,7 +469,7 @@ public sealed class WarBar : IPlayPart
             if (mouse is { } m && hovered < 0 && b.Long > 0 && Over(b, k, m)) hovered = i; // v0.1.1 (A3 note 16): one label per outline: buildings have their own (WarLabels); only lines, which have none, are told here
         }
         if (hovered < 0) return; ref var h = ref _mine[hovered]; var kind = _every[h.Kind]; var shortNow = h.Waiting && h.Short != Good.None;
-        var words = h.Built > 0 ? $"Being built, {h.Built * 100:0}%" : h.Why != "" ? h.Why : "Waiting for Engineers"; // the rules' own words: "Waiting for iron", "Waiting for Engineers"
+        var words = h.Built > 0 ? $"Being built, {Done(h.Built)}%" : h.Why != "" ? h.Why : "Waiting for Engineers"; // the rules' own words: "Waiting for iron", "Waiting for Engineers"
         c.Labels.Say(ui, "waits", new Vector2(h.X, h.Z), MathF.Max(2, kind.Height) + 1, Labels.Chosen, words, shortNow ? Waits : Ui.Bone, 14);
     }
 

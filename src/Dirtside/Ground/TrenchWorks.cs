@@ -105,10 +105,10 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
         var along = new Vector2(-down.Y, down.X); Span<Vertex> v = stackalloc Vertex[p.Length];
         for (var i = 0; i < p.Length; i++)
         {
-            var x = k.X * 16.0 + p[i].X; var z = k.Z * 16.0 + p[i].Y; var low = earth.Base(x, z); var cut = earth.TrenchBase(x, z); earth.Look(x, z, out var rise, out _); var top = low + rise; var y = Earth.TrenchHeight(cut, top, p[i].Z) - Math.Clamp((p[i].Z - Earth.TopHalf) * 0.5f, 0, 0.1f); var depth = Math.Max(0, top - Math.Min(top, cut - Earth.TrenchDepth));
+            var x = k.X * 16.0 + p[i].X; var z = k.Z * 16.0 + p[i].Y; var low = earth.Base(x, z); var cut = earth.TrenchBase(x, z); earth.Look(x, z, out var rise, out _); var top = low + rise; var y = earth.TrenchHeight(cut, top, p[i].Z) - Math.Clamp((p[i].Z - Earth.TopHalf) * 0.5f, 0, 0.1f); var depth = Math.Max(0, top - Math.Min(top, cut - earth.TrenchDepth));
             v[i] = new Vertex { Position = new Vector3((float)(x - _ox), y, (float)(z - _oz)), Normal = Vector3.UnitY, Along = new Vector4(wall ? (float)(x * along.X % 512 + z * along.Y % 512) : 0, top - y, depth, wall ? 1 : 0) };
         }
-        if (wall) { var lean = Vector3.Normalize(new Vector3(down.X, (Earth.TopHalf - Earth.FloorHalf) / Earth.TrenchDepth, down.Y)); for (var i = 0; i < v.Length; i++) v[i].Normal = lean; }
+        if (wall) { var lean = Vector3.Normalize(new Vector3(down.X, (Earth.TopHalf - Earth.FloorHalf) / earth.TrenchDepth, down.Y)); for (var i = 0; i < v.Length; i++) v[i].Normal = lean; }
         for (var i = 1; i + 1 < v.Length; i++) { _v.Add(v[0]); _v.Add(v[i]); _v.Add(v[i + 1]); }
     }
 
@@ -122,6 +122,9 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
             commands.BindVertexBuffers(0, [s.Buffer], [new ByteSize64(0)]); commands.Draw(s.Count, 1, 0, 0);
         }
     }
+
+    /// <summary>The revetment models' height from floor to lip (m), as modelled (tools/blender): squeezed to the trench's own depth when planted.</summary>
+    private const float ModuleLip = 1.7f;
 
     /// <summary>Where timber stands now: one matrix for each metre of wall that is still whole, and for the boards on the floor.</summary>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] public void Timber(List<Matrix4x4>[] walls, List<Matrix4x4> boards)
@@ -139,9 +142,10 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
                     double lx = mx + right.X * Earth.TopHalf, lz = mz + right.Y * Earth.TopHalf; var whole = true;
                     for (var e = -1; e <= 1 && whole; e++) { earth.Look(lx + d.X * e * each * 0.45, lz + d.Y * e * each * 0.45, out _, out var q); whole = MathF.Abs(q - Earth.TopHalf) < 0.07f; }
                     if (!whole) continue;
-                    earth.Look(lx, lz, out var rise, out _); var floor = earth.TrenchBase(mx, mz) - Earth.TrenchDepth; var high = earth.Base(lx, lz) + rise - floor; if (high < 0.9f) continue;
-                    // Module: x along the wall, y up from the floor (1.7 = lip), z from the earth into the trench.
-                    var walk = d * side; var scale = Math.Min(high, 1.95f) / 1.7f; var foot = new Vector3((float)(mx - _ox) + right.X * Earth.FloorHalf - walk.X * each / 2, floor, (float)(mz - _oz) + right.Y * Earth.FloorHalf - walk.Y * each / 2); var lean = (Earth.TopHalf - Earth.FloorHalf) / 1.7f;
+                    earth.Look(lx, lz, out var rise, out _); var floor = earth.TrenchBase(mx, mz) - earth.TrenchDepth; var high = earth.Base(lx, lz) + rise - floor; if (high < 0.9f) continue;
+                    // Module: x along the wall, y up from the floor (the model's 1.7 = lip), z from the earth into the trench. v0.1.4 (note 8): squeezed to the trench's own depth, and
+                    // leaning as its wall does (TopHalf - FloorHalf out over the depth), so the boards stand on the floor and meet the lip at any depth.
+                    var walk = d * side; var scale = Math.Min(high, earth.TrenchDepth + 0.25f) / ModuleLip; var foot = new Vector3((float)(mx - _ox) + right.X * Earth.FloorHalf - walk.X * each / 2, floor, (float)(mz - _oz) + right.Y * Earth.FloorHalf - walk.Y * each / 2); var lean = (Earth.TopHalf - Earth.FloorHalf) / earth.TrenchDepth * scale;
                     walls[(int)(pick >> 20 & 0xFFFF) % walls.Length].Add(new Matrix4x4(walk.X * each, 0, walk.Y * each, 0, right.X * lean, scale, right.Y * lean, 0, -right.X, 0, -right.Y, 0, foot.X - right.X * 0.006f, foot.Y, foot.Z - right.Y * 0.006f, 1));
                 }
                 if ((pick & 7) < 5) { earth.Look(mx, mz, out var r, out var q); if (q < 0.15f && r > -0.5f) { var y = earth.Height(mx, mz) - 0.01f - (pick >> 40 & 7) * 0.004f; boards.Add(new Matrix4x4(d.X, 0, d.Y, 0, 0, 1, 0, 0, -d.Y, 0, d.X, 0, (float)(mx - _ox) - d.X * 0.5f, y, (float)(mz - _oz) - d.Y * 0.5f, 1)); } }

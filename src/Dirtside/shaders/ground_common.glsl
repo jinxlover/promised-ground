@@ -30,10 +30,9 @@ layout(set = 1, binding = 7) uniform sampler2D landSeen;
 #define BASE_BORDER 3
 #define BASE_TEXELS 72.0
 #define CHANGE_TEXELS 264.0
-// Earth.cs: FloorHalf, TopHalf, TrenchDepth
+// Earth.cs: FloorHalf, TopHalf (the depth is war.json digIn.depth: the trench mesh carries it, along.z)
 #define TRENCH_FLOOR 0.62
 #define TRENCH_TOP 0.86
-#define TRENCH_DEPTH 1.7
 
 float baseAt(Patch p, ivec2 v) { return texelFetch(baseHeights, ivec3(v + ivec2(p.layers.zw) + BASE_BORDER, int(p.layers.x)), 0).r; }
 

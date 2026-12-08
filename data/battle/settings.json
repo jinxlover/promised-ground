@@ -599,7 +599,8 @@
       "foxhole": {"name": "Length of a foxhole (m)", "means": "", "range": [1, 10]},
       "most": {"name": "Most dug-in trench pieces at once", "means": "", "range": [0, 3000], "step": 1},
       "joinNear": {"name": "A trench reaches a trench end within (m)", "means": "", "range": [0, 20]},
-      "step": {"name": "Men in a trench stand below its rim by (m)", "means": "0: on the floor.", "range": [0, 2]}
+      "depth": {"name": "Trench depth (m)", "means": "", "range": [1, 2.5], "acts": "new"},
+      "heap": {"name": "Earth heaped beside a trench (m)", "means": "", "range": [0, 1], "acts": "new"}
     } },
     { "tab": "War", "group": "Deconstruct", "at": "war.deconstruct", "numbers": {
       "perThing": {"name": "Seconds to take each thing down", "means": "", "range": [0.5, 120]},

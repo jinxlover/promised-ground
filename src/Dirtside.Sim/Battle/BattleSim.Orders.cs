@@ -101,7 +101,7 @@ public sealed partial class BattleSim
     {
         for (var n = 0; n < Infantry; n++)
         {
-            _lookTurn = (_lookTurn + 1) % Infantry; var q = _squads[_lookTurn]; if (!q.Away || q.Able == 0 || q.Own is null) continue; var y = _g.Walk(q.X, q.Z) + (_b[q.Leader].InTrench ? 0.5f : 1.4f);
+            _lookTurn = (_lookTurn + 1) % Infantry; var q = _squads[_lookTurn]; if (!q.Away || q.Able == 0 || q.Own is null) continue; var y = _g.Walk(q.X, q.Z) + (_b[q.Leader].InTrench ? TrenchEye : 1.4f);
             for (var c = 0; c < q.Own.Length; c++) { var m = _g.CellMiddle(c); float dx = m.X - q.X, dz = m.Y - q.Z; q.Own[c] = dx * dx + dz * dz < 150 * 150 && _g.Clear(q.X, y, q.Z, m.X, _g.Walk(m.X, m.Y) + 0.9f, m.Y, 2.5f); }
             q.OwnAt = _tick; return;
         }

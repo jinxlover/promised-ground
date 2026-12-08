@@ -24,7 +24,7 @@ public class B5GhostTests
             batch.Clear();
             for (var i = 0; i < ghosts; i++)
             {
-                if (i % 50 == 0) { shaper.Shape(sim, new PlaceView { Kind = 0, Side = Side.Humans, X = i, Z = 3, Yaw = 0.3f, Built = 1, Health = 1 }, depot, lot); batch.AddLot(lot, 0, 0, tint, 0, 0.5f); LineDraw.Ghost(Purpose.Trench, 0, 1, new Vector2(i, 0), new Vector2(i + 30, 5), new Vector2(0, -200), ground, new LineDraw.LineLook(), line); batch.AddLot(line, 0, 0, tint, 0.4f, 0.2f); }
+                if (i % 50 == 0) { shaper.Shape(sim, new PlaceView { Kind = 0, Side = Side.Humans, X = i, Z = 3, Yaw = 0.3f, Built = 1, Health = 1 }, depot, lot); batch.AddLot(lot, 0, 0, tint, 0, 0.5f); LineDraw.Ghost(Purpose.Trench, 0, 1, new Vector2(i, 0), new Vector2(i + 30, 5), new Vector2(0, -200), ground, new LineDraw.LineLook(), line, 1.45f); batch.AddLot(line, 0, 0, tint, 0.4f, 0.2f); }
                 batch.Add(new GhostBox { At = new Vector4(i, 0, 0, 0), Half = Vector4.One, Tint = tint }); batch.Add(i % 2 == 0 ? a : b, new GhostModelItem { Place = new Vector4(i, 0, 0, 0), Tint = tint, Info = new Vector4(0, 5, 0.3f, 1) });
             }
         }
@@ -43,7 +43,7 @@ public class B5GhostTests
         foreach (var p in Enum.GetValues<Purpose>())
         {
             var k = Kind(p);
-            if (p.IsLine()) LineDraw.Ghost(p, p == Purpose.Trench ? 0 : 3, 0.6f, new Vector2(0, 0), new Vector2(20, 0), new Vector2(0, -100), sim.Ground, new LineDraw.LineLook(), lot);
+            if (p.IsLine()) LineDraw.Ghost(p, p == Purpose.Trench ? 0 : 3, 0.6f, new Vector2(0, 0), new Vector2(20, 0), new Vector2(0, -100), sim.Ground, new LineDraw.LineLook(), lot, 1.45f);
             else shaper.Shape(sim, new PlaceView { Kind = 0, Side = Side.Humans, X = 0, Z = 0, Built = 1, Health = 1 }, k, lot);
             var top = 0f; foreach (var box in lot.Boxes) top = MathF.Max(top, box.At.Y + box.Half.Y); // something stands above the ground, not only a foundation
             Assert.True(lot.Boxes.Count > 0 && top > 0.3f, $"{p} has no ghost ({lot.Boxes.Count} boxes, top {top:0.00} m)");
@@ -53,7 +53,7 @@ public class B5GhostTests
     [Fact]
     public void TheTrenchGhostHeapsItsSpoilTowardTheBase()
     {
-        var lot = new BoxLot(); var look = new LineDraw.LineLook(); LineDraw.Ghost(Purpose.Trench, 0, 1, new Vector2(-10, 0), new Vector2(10, 0), new Vector2(0, -300), (_, _) => 0, look, lot);
+        var lot = new BoxLot(); var look = new LineDraw.LineLook(); LineDraw.Ghost(Purpose.Trench, 0, 1, new Vector2(-10, 0), new Vector2(10, 0), new Vector2(0, -300), (_, _) => 0, look, lot, 1.45f);
         var heaps = 0; foreach (var b in lot.Boxes) if (b.At.Y >= 0) { heaps++; Assert.True(b.At.Z < 0, "the spoil lies on the side toward the base"); } // the base is at -z
         Assert.True(heaps > 0);
     }
