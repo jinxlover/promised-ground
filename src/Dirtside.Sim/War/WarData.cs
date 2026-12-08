@@ -39,8 +39,7 @@ public sealed partial class BattleData
     /// <param name="CutFor">Seconds a walk is drawn red after a man carrying on it was lost (v0.1.2, economy W1: trucks carry no goods; labourers carry on foot, war.json carry).</param>
     /// <param name="DigRich">Ore left in a field at which a mine digs at its rate; richer faster (up to DigMost times), poorer slower (down to a quarter).</param>
     /// <param name="ScorchEvery">Seconds of work after which a mine or works burns a little more of its ground.</param>
-    /// <param name="ShipKeeps">Of each ore and food, what the headquarters keeps for building and people: works are brought only what lies above it.</param>
-    public sealed record SupplyData(float Fetch, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, float DigRich, float DigMost, float ScorchEvery, int ShipKeeps = 100,
+    public sealed record SupplyData(float Fetch, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, float DigRich, float DigMost, float ScorchEvery,
         int CrateCartridges = 240, int CrateShells = 400, int CrateRockets = 120, float CrateLow = 0.5f, float CrateReach = 60, int RunnerRounds = 1, int RunnerShells = 4, int RunnerRockets = 2,
         float CarryPace = 0.75f, int GunStack = 10, float GunStackFrom = 250, int CrateTeam = 4, float CratePace = 0.55f, float CrateLift = 1.6f, float[]? CrateCorners = null, float CrateSetFrom = 8, float CrateStuck = 10, float CrateHigh = 0.35f); // v0.1.1 (A2, supply W1); v0.1.2 (C0; crates W2): a crate holds 10x inside, the same outside; a team of CrateTeam carries it at CratePace of a walk, lifting in CrateLift s, hands at CrateCorners [along, across] m from its middle; it is set down within CrateSetFrom m, or where a team stood CrateStuck s; carried, its floor is CrateHigh m off the ground (crates W2): ammo crates, runners, hands, gun stacks
 

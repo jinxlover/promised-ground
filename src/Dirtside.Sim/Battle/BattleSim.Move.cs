@@ -162,11 +162,11 @@ public sealed partial class BattleSim
         // Held up. Close to his place in a crowd: that is as good as there.
         w.Best = left; w.TriedAt = left; w.Near = s.CloseEnough + s.CloseCrowd * Math.Clamp(CrowdOf(b) / (float)Math.Max(1, s.Most), 0, 1); Count(i, b, false);
         // Only a man walking to his post in the squad stops short of it: a man on an errand (a load, a crate, a building) must really get there, so he only stands a while.
-        var post = AtPost(i, b, x, z); if (post && d < w.Near) { w.Flags |= NearStall; return true; }
+        var post = AtPost(i, b, x, z); if (post && d < w.Near) { if (IntoTrench(i, ref b, x, z)) { w = default; return false; } w.Flags |= NearStall; return true; } // v0.1.3 (orders, #34): held up on a trench's rim, he steps down into it
         // Further off: a new way round what stands, and round the crowd on its freer side, further each try. After the last try he stays where he is.
         if (++w.Tries > s.StallTries)
         {
-            Count(i, b, true); if (post) { w.Flags |= GaveUp; b.Job = BodyJob.Stuck; return true; }
+            Count(i, b, true); if (post) { if (IntoTrench(i, ref b, x, z)) { w = default; return false; } w.Flags |= GaveUp; b.Job = BodyJob.Stuck; return true; }
             w.Tries = 0; w.Rest = _tick + (int)(s.StallRest / Dt); w.Since = w.Rest; b.Job = BodyJob.Stuck; return false;
         }
         float ux = (x - b.X) / MathF.Max(0.1f, d), uz = (z - b.Z) / MathF.Max(0.1f, d); GoRound(i, ref b, ux, uz, w.Tries); b.WayAt = 0; /* Over and the long way are worked out again */ w.Since = _tick + (int)(b.Stuck / Dt); return false;
@@ -184,6 +184,26 @@ public sealed partial class BattleSim
     {
         if (b.Side != Side.Humans || (uint)b.Group >= (uint)Infantry || b.Role == Role.Hand) return false; var q = _squads[b.Group]; var k = i - q.First; if ((uint)k >= (uint)q.Count) return false;
         float dx = q.PostX[k] - x, dz = q.PostZ[k] - z; return dx * dx + dz * dz < 4;
+    }
+
+    /// <summary>v0.1.3 (orders, playtest #34; the owner: every man holding a trench stands in it): a man held up short of his post in a dug trench, still out of it (on its rim or bank),
+    /// takes the nearest free place on the trench's floor within commands.formSnap of where he stands, clear of his mates' places, as his post. False: he is in it already, his post
+    /// isn't in a trench, or there is no room. Only his own post and task change (Move runs men side by side).</summary>
+    private bool IntoTrench(int i, ref Body b, float x, float z)
+    {
+        if (_w is null || b.InTrench || _g.Dug(b.X, b.Z) || !_g.Dug(x, z)) return false; var q = _squads[b.Group]; var k = i - q.First; if ((uint)k >= (uint)q.Count) return false;
+        var reach = MathF.Max(3, _d.Commands.FormSnap); var edge = _g.Half - 5; var best = new Vector2(float.NaN); var bd = float.MaxValue; const float apart = 0.9f * 0.9f;
+        for (var r = 0.5f; r <= reach && float.IsNaN(best.X); r += 0.5f)
+        {
+            var many = Math.Clamp((int)(r * MathF.Tau / 0.5f), 8, 64);
+            for (var n = 0; n < many; n++)
+            {
+                var a = n * MathF.Tau / many; var t = new Vector2(b.X + MathF.Cos(a) * r, b.Z + MathF.Sin(a) * r); if (MathF.Abs(t.X) > edge || MathF.Abs(t.Y) > edge || !_g.Dug(t.X, t.Y) || _g.Flooded(t.X, t.Y)) continue;
+                var free = true; for (var o = 0; o < q.Count && free; o++) if (o != k && _b[q.First + o].Able && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < apart) free = false;
+                var dd = Vector2.DistanceSquared(t, new Vector2(x, z)); if (free && dd < bd) { bd = dd; best = t; } // on this ring, the one nearest the place he was given
+            }
+        }
+        if (float.IsNaN(best.X)) return false; q.PostX[k] = best.X; q.PostZ[k] = best.Y; q.PostNode[k] = -1; ref var task = ref _task[i]; if (task.X == x && task.Z == z) { task.X = best.X; task.Z = best.Y; task.Node = -1; } return true;
     }
 
     /// <summary>Men in his squad (or band) able to walk: a full squad is crowded.</summary>
