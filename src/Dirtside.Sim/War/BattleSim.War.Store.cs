@@ -64,6 +64,12 @@ public sealed partial class BattleSim
         _formedNet = _influenceVersion;
     }
 
+    /// <summary>A linked store is about to fall (Wreck clears what it held): its pooled goods go into the ship first, so the network loses nothing; only the room drops. One thread.</summary>
+    private void NetFell(Structure s)
+    {
+        if (_w is not { } w || !NetStore(s) || s == w.Ship || !w.Ship.Stands) return; for (var g = 1; g < WarState.Goods; g++) if (Pooled((Good)g) && s.Has[g] > 0) { w.Ship.Has[g] += s.Has[g]; s.Has[g] = 0; } w.Ship.Version++;
+    }
+
     /// <summary>What the network holds of a good, less what is promised out (Has - Going over the linked stores). Any thread.</summary>
     private int NetStock(Good g)
     {

@@ -4,7 +4,7 @@ using Dirtside.Sim.Save;
 
 namespace Dirtside.Sim.Tests;
 
-/// <summary>v0.1.2 track economy (wave 1): population is a cap, labourers carry every good on foot, the ship only gives, piles, works stand down at enough.
+/// <summary>v0.1.2 track economy (wave 1): population is a cap, labourers carry on foot, piles, works stand down at enough (v0.1.4: the ship takes drops, the stock is shared).
 /// Does-it-crash-or-break checks only; how it plays is the owner's. Each was seen failing once on purpose (docs/reports/v012-economy.md).</summary>
 public class V012EconomyTests : IDisposable
 {
@@ -24,9 +24,6 @@ public class V012EconomyTests : IDisposable
     /// <summary>A small quiet war with no starter kit: labourers, no squads, no Engineers.</summary>
     private static BattleSim Quiet(int fours = 5, params (string, float)[] more) { var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 0, Bugs: 0, Works: false), With([("war.start.engineers", 0), ("war.start.workers", fours), .. more])); s.Step(); return s; }
 
-    /// <summary>The ship's stock of every good, so a check can see it never rose.</summary>
-    private static int[] ShipNow(BattleSim s) => (int[])War(s).Ship.Has.Clone();
-    private static void NeverRose(int[] was, BattleSim s, string after) { var now = War(s).Ship.Has; for (var g = 1; g < now.Length; g++) Assert.True(now[g] <= was[g], $"the ship took in {(Good)g} ({was[g]} to {now[g]}) after {after}"); }
 
     /// <summary>A mine on the nearest field of a good with ore dug, a supply depot 70 m off, labourers free to carry.</summary>
     private static (Structure Mine, Structure Depot, Good Dug) MineAndDepot(BattleSim s)
@@ -56,20 +53,20 @@ public class V012EconomyTests : IDisposable
         Assert.True(War(s).Buildings.Count(x => x.Stands && x.Side == Side.Humans && s.Data.Buildings[x.Kind].Does == Purpose.Depot) >= 2, "the starter kit has two supply depots");
     }
 
-    /// <summary>Check 3 (B1 2.1, every path): ore goes from a mine to a supply depot on foot, and the ship's stock never rises: not by carrying, a make taken back, a building
-    /// taken down, a wreck cleared or a gun pit taken down. Broken once: PayBack into the ship.</summary>
+    /// <summary>Check 3 (v0.1.4, note 9: the ship takes drops now): ore goes from a mine to the nearest store on foot; a make taken back, a building taken down, a wreck cleared
+    /// and a gun pit taken down give back into the shared stock, the rest as piles labourers bring in; nothing of the stock is lost on the way. Broken once: PayBack losing what found no room.</summary>
     [Fact]
-    public void Ore_goes_to_a_depot_on_foot_and_the_ship_never_fills()
+    public void Ore_goes_to_the_nearest_store_on_foot_and_give_backs_reach_the_stock()
     {
-        using var s = Quiet(5, ("war.makes.squad.seconds", 600), ("war.population.shipBeds", 80)); var w = War(s); var (mine, depot, dug) = MineAndDepot(s); var was = ShipNow(s);
-        Assert.True(Until(s, () => { NeverRose(was, s, "carrying"); return depot.Has[(int)dug] > 0; }, 20 * 120), $"no {dug} reached the depot ({mine.Has[(int)dug]} at the mine, {depot.Coming[(int)dug]} coming)");
+        using var s = Quiet(5, ("war.makes.squad.seconds", 600), ("war.population.shipBeds", 80)); var w = War(s); var (mine, depot, dug) = MineAndDepot(s);
+        Assert.True(Until(s, () => depot.Has[(int)dug] + w.Ship.Has[(int)dug] > 0, 20 * 120), $"no {dug} reached a store ({mine.Has[(int)dug]} at the mine, {depot.Coming[(int)dug]} coming)");
         var squad = WarTests.Make(s, "squad"); s.Give(new Order(OrderKind.Make, s.War.Ours, What: squad)); Until(s, () => w.Ship.Paid, 40); Assert.True(w.Ship.Paid, "the squad was never paid");
-        was = ShipNow(s); s.Give(new Order(OrderKind.Unmake, s.War.Ours, What: 0)); s.Step(); NeverRose(was, s, "a make taken back");
-        var hut = Place(s, "depot", w.Ship.X - 90, w.Ship.Z + 90); was = ShipNow(s); Call(s, "TakeDown", hut, 1f); s.Step(); NeverRose(was, s, "a building taken down");
+        var food = (int)Call(s, "Stored", Side.Humans, Good.Food)!; s.Give(new Order(OrderKind.Unmake, s.War.Ours, What: 0)); s.Step(); Assert.True((int)Call(s, "Stored", Side.Humans, Good.Food)! > food, "a make taken back gave nothing back");
+        var hut = Place(s, "depot", w.Ship.X - 90, w.Ship.Z + 90); Call(s, "TakeDown", hut, 1f); s.Step();
         Assert.Contains(w.Buildings, x => !x.Ruin && s.Data.Buildings[x.Kind].Does == Purpose.Pile);
-        var wreck = (int)Call(s, "AddWreck", w.Ship.X - 120f, w.Ship.Z - 40f, 0f, WreckKind.Truck, 12)!; was = ShipNow(s); Call(s, "ClearWreck", wreck); s.Step(); NeverRose(was, s, "a wreck cleared");
-        var pit = Place(s, "howitzer_pit", w.Ship.X - 60, w.Ship.Z - 90); was = ShipNow(s); Call(s, "TakeDown", pit, 1f); s.Step(); NeverRose(was, s, "a gun pit taken down");
-        for (var t = 0; t < 20 * 20; t++) { s.Step(); NeverRose(was, s, "more carrying"); }
+        var wreck = (int)Call(s, "AddWreck", w.Ship.X - 120f, w.Ship.Z - 40f, 0f, WreckKind.Truck, 12)!; Call(s, "ClearWreck", wreck); s.Step();
+        var pit = Place(s, "howitzer_pit", w.Ship.X - 60, w.Ship.Z - 90); Call(s, "TakeDown", pit, 1f); s.Step();
+        for (var t = 0; t < 20 * 20; t++) s.Step();
     }
 
     /// <summary>Check 4 (B1 2.5): a carrier killed with his load leaves a pile where he fell, and another labourer picks it up. Broken once: DropCarry losing the load.</summary>

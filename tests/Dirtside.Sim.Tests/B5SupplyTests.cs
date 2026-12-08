@@ -71,7 +71,7 @@ public class B5SupplyTests
         using var s = NewWar(); var w = War(s); w.Known.Add("rocketry"); var depot = Place(s, "depot", w.Ship.X - 80, w.Ship.Z - 80);
         foreach (var g in new[] { Good.Cartridges, Good.Shells, Good.Rockets }) depot.Has[(int)g] = (int)Call(s, "MostOf", depot, g)!;
         Assert.True(depot.Has[(int)Good.Rockets] > 0, "a third of the supply depot is for rockets after Rocketry");
-        Assert.Equal(s.Data.Buildings[Kind(s, "depot")].GoodsRoom, (int)Call(s, "MostOf", depot, Good.Iron)!);
+        Assert.True((int)Call(s, "MostOf", depot, Good.Iron)! > 0, "v0.1.4 (note 9): each pooled good has its own room, apart from the ammunition");
     }
 
     private static float Dist(in Body b, Structure s) => MathF.Sqrt((b.X - s.X) * (b.X - s.X) + (b.Z - s.Z) * (b.Z - s.Z));

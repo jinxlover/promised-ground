@@ -394,13 +394,14 @@ public sealed partial class BattleSim
     private Vector2 CarrySpot(Structure s, int u, float fromX, float fromZ)
     {
         var d = KindOf(s); float gap = MathF.Max(0, _d.Carry.EdgeGap), spread = MathF.Max(0, _d.Carry.EdgeSpread), c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = fromX - s.X, dz = fromZ - s.Z;
-        float lu = dx * c - dz * n, lv = dx * n + dz * c, hw = MathF.Max(0.3f, d.HalfWide), hd = MathF.Max(0.3f, d.HalfDeep), k = u * 7 % 9 - 4, pu, pv;
+        float lu = dx * c - dz * n, lv = dx * n + dz * c, hw = MathF.Max(0.3f, d.HalfWide), hd = MathF.Max(0.3f, d.HalfDeep), k = u * 7 % 13 - 6, pu, pv;
         if (MathF.Abs(lu) / hw >= MathF.Abs(lv) / hd) { pu = lu < 0 ? -hw - gap : hw + gap; pv = Math.Clamp(lv + k * spread, -hd, hd); }
         else { pv = lv < 0 ? -hd - gap : hd + gap; pu = Math.Clamp(lu + k * spread, -hw, hw); }
         return new(s.X + pu * c + pv * n, s.Z - pu * n + pv * c);
     }
-    /// <summary>v0.1.4 (note 4): he stands by the store: within reach of its real outline (carry.edgeGap and a step; a man of a team further, by his place). Any thread.</summary>
-    private bool ByStore(Structure s, float x, float z, int place = 0) => Edge(s, x, z, out _) <= MathF.Max(0, _d.Carry.EdgeGap) + 1.2f + place * 1.2f;
+    /// <summary>v0.1.4 (note 4): he stands by the store: within reach of its real outline (carry.edgeGap and a couple of steps; a man of a team further, by his place), or nearly there
+    /// and pressed in a crowd at it (as the bug workers: in a crowd, nearly there is there). Any thread.</summary>
+    private bool ByStore(Structure s, in Body b, int place = 0) { var e = Edge(s, b.X, b.Z, out _); var gap = MathF.Max(0, _d.Carry.EdgeGap); return e <= gap + 2.5f + place * 1.2f || e <= gap + 8 && b.Held > 0.8f; }
 
     // ---- v0.1.4 (note 4): stuck carriers. The leader (or a man alone) on his way to a store is watched every tick; no headway of carry.stuckGain on its wall for carry.stuckAfter
     // seconds (a team's leader: the furthest of his team, while they gather) and he gives the job up: bookings freed, a load set down as a pile, the walk shunned for carry.shunFor
@@ -458,7 +459,7 @@ public sealed partial class BattleSim
             else if (c.Stage is 1 or 3 && _tick - c.AskedAt >= 100) HeadCarry(u, c.Stage == 1 ? from! : to);
             if (c.Stage is 1 or 3 && (uint)u < (uint)h.Best.Length && (uint)u < (uint)h.BestAt.Length) // v0.1.4 (note 4): the watch
             {
-                var at = c.Stage == 1 ? from! : to; var far = c.Stage == 1 && c.Team > 1 ? TeamFar(u, at) : Edge(at, b.X, b.Z, out _);
+                float ax = c.AimX - b.X, az = c.AimZ - b.Z; var far = c.Stage == 1 && c.Team > 1 ? TeamFar(u, from!) : Left(ref b, c.AimX, c.AimZ, -1, MathF.Sqrt(ax * ax + az * az)); // the way still to walk: a detour round something is headway, back and forth is not
                 if (far < h.Best[u] - MathF.Max(0, _d.Carry.StuckGain)) { h.Best[u] = far; h.BestAt[u] = _tick; } else if (_tick - h.BestAt[u] > StuckTicks) GiveUp(u);
             }
         }
@@ -501,7 +502,7 @@ public sealed partial class BattleSim
             case 1:
             {
                 if ((uint)c.FromSlot >= (uint)w.Buildings.Count) return false; var s = w.Buildings[c.FromSlot];
-                if (!ByStore(s, b.X, b.Z, c.Place) && !GoTo(i, ref b, c.AimX, c.AimZ, -1, run, 1f)) { Do(ref b, Act.Run); return true; } // v0.1.4 (note 4): to his spot; there by the outline
+                if (!ByStore(s, b, c.Place) && !GoTo(i, ref b, c.AimX, c.AimZ, -1, run, 1f)) { Do(ref b, Act.Run); return true; } // v0.1.4 (note 4): to his spot; there by the outline
                 Move(i, ref b, 0, 0, false); if (mate || c.Team > 1 && !TeamThere(u, s)) { Do(ref b, Act.Idle); return true; } // a team lifts together
                 Do(ref b, Act.Lift); ref var f = ref fx.Add(FxKind.Goods, i, c.FromSlot); f.V = CarryMark; f.W = TakeIt; return true;
             }
@@ -514,7 +515,7 @@ public sealed partial class BattleSim
                     if (GoTo(i, ref b, x, z, -1, run * 1.2f, 0.3f)) { Move(i, ref b, 0, 0, false); b.Yaw = lead.Yaw; } Do(ref b, Act.TeamCarry); return true;
                 }
                 if ((uint)c.ToSlot >= (uint)w.Buildings.Count) return false; var s = w.Buildings[c.ToSlot]; var pace = run * CarryPace * (c.Team > 1 ? Math.Clamp(_d.Supply.CratePace / CarryPace, 0.3f, 1) : 1);
-                if (!ByStore(s, b.X, b.Z) && !GoTo(i, ref b, c.AimX, c.AimZ, -1, pace, 1f)) { Do(ref b, c.Team > 1 ? Act.TeamCarry : Act.Carry); return true; }
+                if (!ByStore(s, b) && !GoTo(i, ref b, c.AimX, c.AimZ, -1, pace, 1f)) { Do(ref b, c.Team > 1 ? Act.TeamCarry : Act.Carry); return true; }
                 Move(i, ref b, 0, 0, false); Do(ref b, c.Feed ? Act.Feed : Act.SetDown); ref var f = ref fx.Add(FxKind.Goods, i, c.ToSlot); f.V = CarryMark; f.W = PutIt; return true;
             }
             default: Move(i, ref b, 0, 0, false); Do(ref b, c.Feed ? Act.Feed : Act.SetDown); return true;
@@ -527,7 +528,7 @@ public sealed partial class BattleSim
     /// <summary>Every man of the leader u's team stands by the store, by its outline (any thread: reads only).</summary>
     private bool TeamThere(int u, Structure s)
     {
-        var h = _haul; var key = u + 1; for (var m = 0; m < h.Hands.Length; m++) { if (m == u || h.Hands[m].Stage == 0 || h.Hands[m].Lead != key) continue; ref readonly var b = ref _b[FirstWorker + m]; if (!ByStore(s, b.X, b.Z, h.Hands[m].Place + 3)) return false; } return true;
+        var h = _haul; var key = u + 1; for (var m = 0; m < h.Hands.Length; m++) { if (m == u || h.Hands[m].Stage == 0 || h.Hands[m].Lead != key) continue; ref readonly var b = ref _b[FirstWorker + m]; if (!ByStore(s, b, h.Hands[m].Place + 3)) return false; } return true;
     }
 
     /// <summary>A runner's or a gun crew's man's walk (many threads: writes only himself and a deed). Speed: his running pace; loaded, supply.carryPace of it.</summary>
