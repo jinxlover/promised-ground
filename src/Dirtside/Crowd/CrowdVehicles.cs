@@ -57,7 +57,7 @@ public sealed partial class CrowdPart
         }
         Smoke(WreckKind.Truck, truck >= 0 ? _kindOf[truck] : -1, truck); Smoke(WreckKind.Sower, _sower, _sowerOf); Smoke(WreckKind.Plough, plough >= 0 ? _kindOf[plough] : -1, plough);
         _sowerDamaged = _sower >= 0 ? _damagedOf[_sower] : -1;
-        Array.Resize(ref _damagedOf, kinds.Count); Array.Resize(ref _wreckOf, kinds.Count); _isWreck = new bool[kinds.Count]; foreach (var w in _wreckKind) if (w >= 0) _isWreck[w] = true;
+        Array.Resize(ref _damagedOf, kinds.Count); Array.Resize(ref _wreckOf, kinds.Count); _isWreck = new bool[kinds.Count]; foreach (var w in _wreckKind) if (w >= 0) _isWreck[w] = true; foreach (var (_, at) in wrecks) _isWreck[at] = true; // v0.1.2 (vehiclelook): the Ox's and the howitzer tank's wrecks too (drawn for their dead bodies)
         var was = pieceOf.Length; Array.Resize(ref pieceOf, kinds.Count); for (var k = was; k < pieceOf.Length; k++) pieceOf[k] = -1; foreach (var (of, at) in damaged) pieceOf[at] = pieceOf[of];
         if (first < kinds.Count) Console.WriteLine($"crowd: {kinds.Count - first} vehicle looks (damaged, wrecks, rockets, legs)");
     }
@@ -123,6 +123,11 @@ public sealed partial class CrowdPart
     {
         at = default; turn = Quaternion.Identity; if (kind.Seats.Length == 0) return false;
         Vector3 place; float face;
+        if (kind.SeatsOnTurret && s.Seat < kind.Seats.Length) // v0.1.2 (vehiclelook): the howitzer tank's crew stand in its open turret and turn with it
+        {
+            var turret = Quaternion.Normalize((on.SteadyWas.LengthSquared() > 0.5f ? on.SteadyWas : on.WasTurn) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, on.WasRel));
+            at = on.WasAt + Vector3.Transform(kind.TurretAt * on.Size, on.WasTurn) + Vector3.Transform(kind.Seats[s.Seat].At * on.Size, turret); turn = Quaternion.Normalize(turret * Quaternion.CreateFromAxisAngle(Vector3.UnitY, kind.Seats[s.Seat].Turn)); return true;
+        }
         if (s.Seat < kind.Seats.Length) { place = kind.Seats[s.Seat].At; face = kind.Seats[s.Seat].Turn; }
         else { var extra = s.Seat - kind.Seats.Length; place = new Vector3(kind.BedAt.X + kind.BedHalf.X * 0.8f - extra % 6 * 0.6f, kind.HasBed ? kind.BedAt.Y : kind.Seats[0].At.Y, 0); face = extra % 2 == 0 ? MathF.PI / 2 : -MathF.PI / 2; } // more men than seats: standing between the benches
         at = on.WasAt + Vector3.Transform(place * on.Size, on.WasTurn); turn = Quaternion.Normalize(on.WasTurn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, face)); return true;

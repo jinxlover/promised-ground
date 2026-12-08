@@ -15,8 +15,9 @@ namespace Dirtside.Crowd;
 /// </summary>
 public sealed partial class CrowdPart
 {
-    /// <summary>The most pieces one kind carries (the Plough: deck, boom, stick, scoop, blade and one spare).</summary>
-    public const int MostPieces = 6;
+    /// <summary>The most pieces one kind carries (the Plough: deck, boom, stick, scoop, blade and one spare; v0.1.2, plan B12 2.8: room for a hull's chain beside its wheels, which
+    /// CrowdRiding.cs draws as pieces of their own).</summary>
+    public const int MostPieces = 10;
     /// <summary>Seconds the Plough's arm takes to fold away when it stops digging (or to come out again).</summary>
     public const float StowSeconds = 1.5f;
 
@@ -89,7 +90,10 @@ public sealed partial class CrowdPart
         if (!s.Drawn || _still) { s.WasRel = rel; s.WasPitch = pitch; }
         Span<float> ang = stackalloc float[MostPieces], old = stackalloc float[MostPieces]; Angles(hull, rel, pitch, stow, ang); Angles(hull, s.WasRel, s.WasPitch, stow, old);
         Span<Vector3> at = stackalloc Vector3[MostPieces], oldAt = stackalloc Vector3[MostPieces]; Span<Quaternion> turn = stackalloc Quaternion[MostPieces], oldTurn = stackalloc Quaternion[MostPieces];
-        Pose(links.AsSpan(0, n), new Vector3(on.Place.X, on.Place.Y, on.Place.Z), on.Turn, ang, size, at, turn); Pose(links.AsSpan(0, n), new Vector3(on.OldPlace.X, on.OldPlace.Y, on.OldPlace.Z), on.OldTurn, old, size, oldAt, oldTurn);
+        // v0.1.2 (vehiclelook): a gun is laid from the ground's plane under the hull, not the bouncing hull, so it stays at the rules' aim (a digger's arm rides its hull).
+        var steady = arm is null ? Steady(in s, on.Turn) : on.Turn; var oldSteady = s.Drawn && !_still && s.SteadyWas.LengthSquared() > 0.5f ? s.SteadyWas : steady; if (Quaternion.Dot(oldSteady, steady) < 0) oldSteady = -oldSteady;
+        Pose(links.AsSpan(0, n), new Vector3(on.Place.X, on.Place.Y, on.Place.Z), on.Turn, steady, ang, size, at, turn); Pose(links.AsSpan(0, n), new Vector3(on.OldPlace.X, on.OldPlace.Y, on.OldPlace.Z), on.OldTurn, oldSteady, old, size, oldAt, oldTurn);
+        s.SteadyWas = steady;
         for (var k = 0; k < n; k++) Piece(first + k, at[k], turn[k], oldAt[k], oldTurn[k], size, in on, s.Own); // the pieces have no belt: plain glow
         s.WasRel = rel; s.WasPitch = pitch;
     }
@@ -103,21 +107,28 @@ public sealed partial class CrowdPart
 
     /// <summary>Where each piece of a chain is for a hull at <paramref name="at"/> turned <paramref name="turn"/>, with each link at its angle (about up, or about its own Z: models face
     /// +X, so a positive pitch lifts its +X end). A piece hangs at its pivot in its parent's frame, scaled with the hull. Allocates nothing.</summary>
-    public static void Pose(ReadOnlySpan<CrowdKind.Link> links, Vector3 at, Quaternion turn, ReadOnlySpan<float> ang, float size, Span<Vector3> places, Span<Quaternion> turns)
+    public static void Pose(ReadOnlySpan<CrowdKind.Link> links, Vector3 at, Quaternion turn, ReadOnlySpan<float> ang, float size, Span<Vector3> places, Span<Quaternion> turns) => Pose(links, at, turn, turn, ang, size, places, turns);
+
+    /// <summary>The same, with the first links (those on the hull) turned from <paramref name="steady"/> while they stand where the hull puts them (v0.1.2, vehiclelook: a gun laid
+    /// from the ground's plane rides the sprung hull without bouncing).</summary>
+    public static void Pose(ReadOnlySpan<CrowdKind.Link> links, Vector3 at, Quaternion turn, Quaternion steady, ReadOnlySpan<float> ang, float size, Span<Vector3> places, Span<Quaternion> turns)
     {
         for (var k = 0; k < links.Length; k++)
         {
-            var l = links[k]; var (from, by) = l.Parent < 0 ? (at, turn) : (places[l.Parent], turns[l.Parent]);
-            places[k] = from + Vector3.Transform(l.At * size, by); turns[k] = Quaternion.Normalize(by * Quaternion.CreateFromAxisAngle(l.Yaw ? Vector3.UnitY : Vector3.UnitZ, ang[k]));
+            var l = links[k]; var (from, by, laid) = l.Parent < 0 ? (at, turn, steady) : (places[l.Parent], turns[l.Parent], turns[l.Parent]);
+            places[k] = from + Vector3.Transform(l.At * size, by); turns[k] = Quaternion.Normalize(laid * Quaternion.CreateFromAxisAngle(l.Yaw ? Vector3.UnitY : Vector3.UnitZ, ang[k]));
         }
     }
 
     /// <summary>Where the turret and gun are for a hull at <paramref name="at"/> turned <paramref name="turn"/>: the turret turned <paramref name="rel"/> about the hull's up, the gun
     /// pitched about its own Z (models face +X, so a positive pitch lifts the muzzle). The first two links of the one chain (<see cref="Pose"/>).</summary>
-    public static (Vector3 TurretAt, Quaternion TurretTurn, Vector3 GunAt, Quaternion GunTurn) Lay(CrowdKind hull, Vector3 at, Quaternion turn, float rel, float pitch, float size)
+    public static (Vector3 TurretAt, Quaternion TurretTurn, Vector3 GunAt, Quaternion GunTurn) Lay(CrowdKind hull, Vector3 at, Quaternion turn, float rel, float pitch, float size) => Lay(hull, at, turn, turn, rel, pitch, size);
+
+    /// <summary>The same with the turret laid from <paramref name="steady"/> (v0.1.2: the ground's plane under a riding hull).</summary>
+    public static (Vector3 TurretAt, Quaternion TurretTurn, Vector3 GunAt, Quaternion GunTurn) Lay(CrowdKind hull, Vector3 at, Quaternion turn, Quaternion steady, float rel, float pitch, float size)
     {
         Span<float> ang = [rel, pitch]; Span<Vector3> places = stackalloc Vector3[2]; Span<Quaternion> turns = stackalloc Quaternion[2];
-        ReadOnlySpan<CrowdKind.Link> two = [new(-1, hull.TurretAt, true), new(0, hull.GunAt, false)]; Pose(two, at, turn, ang, size, places, turns); return (places[0], turns[0], places[1], turns[1]);
+        ReadOnlySpan<CrowdKind.Link> two = [new(-1, hull.TurretAt, true), new(0, hull.GunAt, false)]; Pose(two, at, turn, steady, ang, size, places, turns); return (places[0], turns[0], places[1], turns[1]);
     }
 
     private void Piece(int kind, Vector3 at, Quaternion turn, Vector3 oldAt, Quaternion oldTurn, float size, in CrowdPass.Body on, float own)

@@ -115,6 +115,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             }
         }
         Digging(c); Crumbs(c, bodies); Wedge(c, bodies); VehicleSmoke(c, bodies, war); _bolts.Night = war?.Night ?? 0;
+        VehicleKicks.Emit(c, _particles, ref _d); // v0.1.2 (vehiclelook): dust, mud, splash, spray and exhaust from our vehicles
     }
 
     // ---- v0.1.2 (lasers W2, plan B16 3): the bolts

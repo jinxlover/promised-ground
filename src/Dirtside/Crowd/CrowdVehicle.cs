@@ -43,6 +43,37 @@ public sealed partial class CrowdKind
     /// <summary>Build 5 (W 7.8, the gaps track): where its smoke rises, the sidecar's "smoke.at" (this kind's frame): over the engine. NaN: none given (the stand-in's own point is used).</summary>
     public Vector3 SmokeAt { get; private set; } = new(float.NaN);
 
+    // ---- v0.1.2 (vehiclelook, plan B12 2.8): the running gear as the picture draws it (CrowdRide.cs, CrowdRiding.cs) ----
+
+    /// <summary>A wheel drawn as its own piece: its hub at rest (this kind's frame), on the right (the left model turned half round), steered by BodyView.Steer, flat (the
+    /// flat model, lower, not turning its flat spot round), and which spring point it rides.</summary>
+    public readonly record struct WheelPiece(Vector3 At, bool Right, bool Steered, bool Flat, int Point);
+    /// <summary>The wheels drawn as pieces (the truck's and the Sower's six); empty for tracks (their wheels are in the hull, their links run on its strips).</summary>
+    public WheelPiece[] WheelPieces { get; private set; } = [];
+    /// <summary>The wheel's model and the flat one's (null when its files are missing: said once), and their radii (m).</summary>
+    public CrowdKind? WheelModel { get; private set; }
+    public CrowdKind? FlatWheelModel { get; private set; }
+    public float WheelRadius { get; private set; } = 0.5f;
+    public float FlatRadius { get; private set; } = 0.4f;
+    /// <summary>Where each spring asks the ground (x forward, y the kind's right, m): each wheel, or each road wheel of each track. Empty: not a vehicle that rides.</summary>
+    public Vector2[] RidePoints { get; private set; } = [];
+    /// <summary>On tracks (else wheels); half the distance between its two sides (m).</summary>
+    public bool Tracked { get; private set; }
+    public float HalfTrack { get; private set; } = 1;
+    /// <summary>The springs' feel (the sidecar's "springs"; plain ones when it gives none, said once).</summary>
+    public RideMaths.Spec Springs { get; private set; } = RideMaths.Spec.Plain;
+    /// <summary>The tracks' strips in the hull's texture (the sidecar's "track_uv"): the left's u from X to Y, the right's from Z to W; a link's length in v (0: no running
+    /// tracks) and in metres. crowd.vert slides each strip by the share of a link its track has run (CrowdPass's track rows, the body's Age bits 18-31).</summary>
+    public Vector4 TrackStrips { get; private set; }
+    public float TrackPeriod { get; private set; }
+    public float TrackLink { get; private set; } = 0.16f;
+    /// <summary>The seats are in the turret's frame and turn with it (the howitzer tank's open-backed turret: "seats_on": "turret").</summary>
+    public bool SeatsOnTurret { get; private set; }
+    /// <summary>Exhaust pipes' mouths and the way their smoke leaves (this kind's frame), and its two headlamps; empty when the sidecar gives none.</summary>
+    public Vector3[] Exhausts { get; private set; } = [];
+    public Vector3 ExhaustDir { get; private set; } = Vector3.UnitY;
+    public Vector3[] Lamps { get; private set; } = [];
+
     /// <summary>Reads the sidecar of a kind drawn from files, if it has one. A broken sidecar leaves the kind without what it lists, said. One thread per kind.</summary>
     private static void Vehicle(CrowdKind kind, KindInfo info, Action<string> say, string assets)
     {
@@ -53,6 +84,7 @@ public sealed partial class CrowdKind
             using var doc = JsonDocument.Parse(File.ReadAllText(spec), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }); var r = doc.RootElement;
             var pieces = r.TryGetProperty("pieces"u8, out var p) && p.ValueKind == JsonValueKind.Object ? p : default;
             if (hull && pieces.ValueKind == JsonValueKind.Object && !r.TryGetProperty("chain"u8, out _) && !Riders(kind, info, say, assets, r, pieces)) return; // the turret and gun (the Ox's way); a chain's pieces are the Plough loader's
+            Running(kind, info, say, assets, r, family); // v0.1.2 (vehiclelook): wheels, springs, tracks, exhausts, lamps
             if (!r.TryGetProperty("variants"u8, out var variants) || variants.ValueKind != JsonValueKind.Object) return; // a Build 4 sidecar: nothing more
             kind.IsVehicle = true;
             // The variants: each its own model, with the hull's riding pieces (the damaged Sower keeps its rack).
@@ -79,7 +111,7 @@ public sealed partial class CrowdKind
                     var at = V(s.GetProperty("at"u8)); var face = s.TryGetProperty("face"u8, out var f) ? V(f) : new Vector3(0, 0, at.Z > 0 ? -1 : 1);
                     list.Add(new SeatPlace(at with { Y = float.IsFinite(floor) ? floor : at.Y - 0.45f }, MathF.Atan2(-face.Z, face.X))); // turned about up: +X goes to (cos, 0, -sin)
                 }
-                kind.Seats = [.. list]; kind.Damaged?.Share(kind);
+                kind.Seats = [.. list]; kind.SeatsOnTurret = r.TryGetProperty("seats_on"u8, out var on) && on.ValueKind == JsonValueKind.String && on.GetString() == "turret"; kind.Damaged?.Share(kind);
             }
             // The Sower's rockets and legs.
             if (pieces.ValueKind == JsonValueKind.Object && pieces.TryGetProperty("Rocket"u8, out var rk) && r.TryGetProperty("rockets"u8, out var rockets))
@@ -94,6 +126,11 @@ public sealed partial class CrowdKind
                 else { kind.Legs = leg; kind.LegsAt = V(legs.GetProperty("at"u8)); kind.LegsAxis = Vector3.Normalize(V(legs.GetProperty("axis"u8))); kind.LegsUp = legs.GetProperty("up"u8).GetSingle() * (MathF.PI / 180); }
             }
             kind.Damaged?.Share(kind);
+            if (kind.Damaged is { } hurt && r.TryGetProperty("wheel_pieces"u8, out var wp) && wp.TryGetProperty("flat_in"u8, out var fi) && fi.TryGetProperty("damaged"u8, out var flats) && flats.ValueKind == JsonValueKind.Array)
+            {
+                var names = flats.EnumerateArray().Select(f => f.GetString()).ToHashSet(); var at = wp.GetProperty("at"u8); var order = at.EnumerateObject().Select(o => o.Name).ToArray(); // the same order Running read them in
+                hurt.WheelPieces = [.. hurt.WheelPieces.Select((w, i) => i < order.Length && names.Contains(order[i]) ? w with { Flat = true } : w)];
+            }
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException or AssetException)
         {
@@ -127,6 +164,59 @@ public sealed partial class CrowdKind
     {
         Pieces = hull.Pieces; TurretAt = hull.TurretAt; GunAt = hull.GunAt; Belt = hull.Belt; Seats = hull.Seats; BedAt = hull.BedAt; BedHalf = hull.BedHalf; HasBed = hull.HasBed;
         Rocket = hull.Rocket; RocketSlots = hull.RocketSlots; Legs = hull.Legs; LegsAt = hull.LegsAt; LegsAxis = hull.LegsAxis; LegsUp = hull.LegsUp; IsVehicle = hull.IsVehicle;
+        WheelPieces = hull.WheelPieces; WheelModel = hull.WheelModel; FlatWheelModel = hull.FlatWheelModel; WheelRadius = hull.WheelRadius; FlatRadius = hull.FlatRadius; RidePoints = hull.RidePoints; Tracked = hull.Tracked;
+        HalfTrack = hull.HalfTrack; Springs = hull.Springs; TrackStrips = hull.TrackStrips; TrackPeriod = hull.TrackPeriod; TrackLink = hull.TrackLink; SeatsOnTurret = hull.SeatsOnTurret; Exhausts = hull.Exhausts;
+        ExhaustDir = hull.ExhaustDir; Lamps = hull.Lamps; SmokeAt = hull.SmokeAt;
+    }
+
+    /// <summary>v0.1.2 (vehiclelook): the running gear from the sidecar. Each part missing from it is said once (when the kind is made) and drawn without: no wheel pieces, plain
+    /// springs on the contacts, still tracks. Never throws for a missing entry; a broken one is the caller's BROKEN FILE.</summary>
+    private static void Running(CrowdKind kind, KindInfo info, Action<string> say, string assets, JsonElement r, string family)
+    {
+        static Vector3 V(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());
+        static bool Has(JsonElement r, ReadOnlySpan<byte> name, JsonValueKind of, out JsonElement e) => r.TryGetProperty(name, out e) && e.ValueKind == of;
+        var file = family + ".vehicle.json"; kind.Tracked = Has(r, "kind"u8, JsonValueKind.String, out var k) && k.GetString() == "tracked";
+        var points = new List<Vector2>(); var wheels = new List<WheelPiece>();
+        // Wheels as pieces (the truck, the Sower).
+        if (Has(r, "wheel_pieces"u8, JsonValueKind.Object, out var wp))
+        {
+            var whole = Piece(info, wp.GetProperty("whole"u8).GetString()!, say, assets, out var why); if (whole is null) say($"BROKEN FILE for {info.Name}'s wheels ({file}): drawn without them ({why})");
+            var flat = wp.TryGetProperty("flat"u8, out var fl) ? Piece(info, fl.GetString()!, say, assets, out var whyFlat) : null; kind.WheelModel = whole; kind.FlatWheelModel = flat ?? whole;
+            kind.WheelRadius = Math.Clamp(wp.TryGetProperty("radius"u8, out var rr) ? rr.GetSingle() : 0.5f, 0.05f, 3); kind.FlatRadius = Math.Clamp(wp.TryGetProperty("flat_radius"u8, out var fr) ? fr.GetSingle() : kind.WheelRadius, 0.05f, kind.WheelRadius);
+            var steered = wp.TryGetProperty("steered"u8, out var st) && st.ValueKind == JsonValueKind.Array ? st.EnumerateArray().Select(e => e.GetString()).ToHashSet() : [];
+            foreach (var w in wp.GetProperty("at"u8).EnumerateObject())
+            {
+                var at = V(w.Value); if (points.Count >= RideMaths.Most || !float.IsFinite(at.X + at.Y + at.Z)) continue;
+                wheels.Add(new WheelPiece(at, at.Z > 0, steered.Contains(w.Name), false, points.Count)); points.Add(new Vector2(at.X, at.Z));
+            }
+        }
+        else if (!kind.Tracked) say($"{file} has no wheel_pieces: the {info.Name}'s wheels are drawn as part of its body");
+        // Springs: the road wheels of each track, or the wheels; else the contacts.
+        if (Has(r, "springs"u8, JsonValueKind.Object, out var sp))
+        {
+            float N(ReadOnlySpan<byte> name, float or) => sp.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.Number ? e.GetSingle() : or;
+            var plain = RideMaths.Spec.Plain; kind.Springs = new RideMaths.Spec(N("travel"u8, plain.Travel), N("springHz"u8, plain.Hz), N("damping"u8, plain.Damping), N("pitchPerAccel"u8, plain.PitchPerAccel), N("rollPerSide"u8, plain.RollPerSide), N("jolt"u8, plain.Jolt));
+            if (kind.Tracked && sp.TryGetProperty("bogies"u8, out var bogies) && bogies.ValueKind == JsonValueKind.Array)
+            {
+                var y = N("track_y"u8, r.TryGetProperty("track_y"u8, out var ty) ? ty.GetSingle() : 1.3f);
+                foreach (var side in (ReadOnlySpan<float>)[-1f, 1f]) foreach (var b in bogies.EnumerateArray()) if (points.Count < RideMaths.Most) points.Add(new Vector2(b.GetSingle(), side * y));
+            }
+        }
+        else say($"{file} has no springs: the {info.Name} rides on plain ones");
+        if (points.Count == 0 && Has(r, "contacts"u8, JsonValueKind.Array, out var contacts)) foreach (var c in contacts.EnumerateArray()) if (points.Count < RideMaths.Most) { var at = V(c); points.Add(new Vector2(at.X, at.Z)); }
+        kind.RidePoints = [.. points.Where(p => float.IsFinite(p.X + p.Y))]; kind.WheelPieces = [.. wheels]; kind.HalfTrack = kind.RidePoints.Length > 0 ? MathF.Max(0.5f, kind.RidePoints.Max(p => MathF.Abs(p.Y))) : 1;
+        // Tracks that run.
+        if (Has(r, "track_uv"u8, JsonValueKind.Object, out var tu))
+        {
+            var left = tu.GetProperty("left"u8); var right = tu.GetProperty("right"u8); var period = tu.GetProperty("period_v"u8).GetSingle(); var link = tu.TryGetProperty("link"u8, out var l) ? l.GetSingle() : 0.16f;
+            if (period > 0 && period < 0.5f && link > 0.01f && float.IsFinite(period + link)) { kind.TrackStrips = new Vector4(left[0].GetSingle(), left[2].GetSingle(), right[0].GetSingle(), right[2].GetSingle()); kind.TrackPeriod = period; kind.TrackLink = link; }
+            else say($"BROKEN FILE for {file}: its track_uv's period or link is out of range; the tracks stand still");
+        }
+        else if (kind.Tracked) say($"{file} has no track_uv: the {info.Name}'s tracks stand still");
+        // Exhausts and lamps (for the dust and smoke, and the headlamps on the sprung hull).
+        if (Has(r, "exhaust"u8, JsonValueKind.Array, out var ex)) kind.Exhausts = [.. ex.EnumerateArray().Take(4).Select(V).Where(p => float.IsFinite(p.X + p.Y + p.Z))];
+        if (Has(r, "exhaust_dir"u8, JsonValueKind.Array, out var ed) && V(ed) is var dir && dir.LengthSquared() > 1e-4f && float.IsFinite(dir.X + dir.Y + dir.Z)) kind.ExhaustDir = Vector3.Normalize(dir);
+        if (Has(r, "headlamps"u8, JsonValueKind.Array, out var hl)) kind.Lamps = [.. hl.EnumerateArray().Take(2).Select(V).Where(p => float.IsFinite(p.X + p.Y + p.Z))];
     }
 
     /// <summary>Which model a living vehicle shows at this share of its health (0..1): the damaged one below <paramref name="damagedBelow"/>, else itself. Dead: its wreck (null: stand-in boxes).</summary>

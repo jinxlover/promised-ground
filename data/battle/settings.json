@@ -1795,6 +1795,15 @@
       "muzzle": {"name": "Seconds the emitter glows", "means": "", "range": [0, 1]},
       "sleeveHeat": {"name": "Seconds of firing before the sleeve glows", "means": "A machine gun's sleeve glows orange and steams.", "range": [0, 60]},
       "scorchSize": {"name": "Scorch a bolt leaves on the ground (m)", "means": "", "range": [0, 2]} } },
+    {"tab": "Planet", "group": "Vehicle dust and smoke", "at": "planet.look.kicks", "track": "vehiclelook", "numbers": {
+      "most": {"name": "Vehicle puffs a moment", "means": "Dust, mud, splash and smoke all vehicles start at once; the oldest go first.", "step": 1, "more": true, "range": [0, 400]},
+      "near": {"name": "Vehicle dust drawn within (m)", "means": "", "more": true, "range": [0, 2000]},
+      "dust": {"name": "Dust behind vehicles", "means": "On dry ground, more the faster they go.", "unit": "%", "range": [0, 4]},
+      "mud": {"name": "Mud thrown by vehicles", "means": "On soft ground, more when the wheels spin.", "unit": "%", "range": [0, 4]},
+      "splash": {"name": "Splash through blood and juice", "means": "", "unit": "%", "range": [0, 4]},
+      "spray": {"name": "Spray through water", "means": "", "unit": "%", "range": [0, 4]},
+      "exhaust": {"name": "Exhaust smoke", "means": "Thicker when they pull hard.", "unit": "%", "range": [0, 4]},
+      "life": {"name": "Seconds vehicle dust hangs", "means": "", "range": [0, 10]} } },
     {"tab": "Planet", "group": "Day and night", "at": "planet.look.day", "track": "night", "numbers": {
       "length": {"name": "Length of a day (s)", "means": "0: no night.", "range": [0, 14400]},
       "night": {"name": "Share of the day that is night", "means": "", "unit": "%", "range": [0, 1]},
