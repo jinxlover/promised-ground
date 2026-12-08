@@ -1,15 +1,15 @@
 {NAME}
-A test copy, {DAY}. A war against the Hive on a whole planet. Not finished: new things are plain shapes with a label.
+A test copy, {DAY}. A war against the Hive on a whole planet. Not finished.
 
 START
 1. Unpack the whole zip into a folder. The game can't run from inside the zip.
 2. Double-click "{NAME}.exe". Nothing has to be installed.
 Windows may say it doesn't know the program, because it isn't signed. Choose "More info", then "Run anyway".
-The first start asks which keys move the view, and offers a tutorial. Play the tutorial the first time. It is in the menu later too.
+The first start asks which keys move the view. Then choose New Game.
 
 THE GOAL
 Find the Hive and destroy it. Keep your ship standing.
-Engineers build, mines and farms feed the works, trucks and workers carry it, the ship makes new squads and does research.
+Engineers build, labourers work the mines, farms and works and carry every good, homes raise your population, the ship makes new squads and does research.
 The bugs guard their colonies and watch you. The Hive comes when you go for it.
 
 IT NEEDS
@@ -20,7 +20,7 @@ IT NEEDS
 The game chooses Low or Normal graphics at the first start. You can change it in the menu under Graphics.
 
 KEYS
-Every key you can change is in the menu under "Keys". The tutorial shows the ones you need.
+Every key you can change is in the menu under "Keys".
   Space            pause
   Esc              menu
   Ctrl+S, F9       quick save, load the quick save
