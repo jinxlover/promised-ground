@@ -15,13 +15,13 @@ namespace Dirtside.Play;
 public sealed class HudStrip
 {
     /// <summary>What the player asked for with a click.</summary>
-    public enum Ask { None, Pause, Speed, Menu, Supply }
+    public enum Ask { None, Pause, Speed, Menu, Supply, Count }
     /// <summary>One count at the right: its word, its number, and whether it is the bugs' (orange).</summary>
     /// <summary>One count at the right. Text (v0.1.2, economy W1): drawn in place of the number ("41 / 66", the population and its cap); Icon: a picture before the word;
     /// Tip: lines shown when the mouse rests on it.</summary>
-    public readonly record struct Count(string Label, string Short, int Number, bool Glow = false, string? Text = null, string Icon = "", string Tip = "", bool Warn = false);
+    public readonly record struct Count(string Label, string Short, int Number, bool Glow = false, string? Text = null, string Icon = "", string Tip = "", bool Warn = false, string Call = ""); // v0.1.2 (ui-build W4): Call: the count is a button (Ask.Count, chosen its index)
 
-    private sealed class Cell { public Good Good; public string Name = "", Amount = "", Rate = "", Tip = "", Call = "", Icon = ""; public Vector4 Square, RateInk; public float Fill; public int Ready = -1, Most = -1; public float In = float.NaN, Out = float.NaN; }
+    private sealed class Cell { public Good Good; public string Name = "", Amount = "", Rate = "", Tip = "", Call = "", Icon = ""; public Vector4 Square, RateInk; public float Fill; public int Ready = -1, Most = -1; public float In = float.NaN, Out = float.NaN; public bool Low; }
     private static Vector4 Green => Palette.Good; private static Vector4 Amber => Palette.Warn; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
     private const float Gap = 7, CountGap = 12, PauseWide = 52, SpeedWide = 34, MenuWide = 48; // Gap: what the interface leaves between things on one line
     private readonly Cell[] _cells = new Cell[10]; private int _cellsN; private readonly StockNow[] _stock = new StockNow[16]; private long _asked = -1000;
@@ -84,6 +84,7 @@ public sealed class HudStrip
                 ui.TextAt(new Vector2(x + UiStyle.AmountSlot - M(c.Amount, strip), ink), c.Amount, Ui.Bone, strip); x += UiStyle.AmountSlot + 2; // right-aligned in its slot, so it doesn't jiggle
                 if (level < 1 && c.Rate != "") ui.TextAt(new Vector2(x, inkSmall), c.Rate, c.RateInk, small);
                 if (c.Fill > 0) ui.Box(new Vector2(at.X, bar - UiStyle.Edge - UiStyle.FillLine), new Vector2(cellW * MathF.Min(1, c.Fill), UiStyle.FillLine), c.Fill >= UiStyle.FullAt ? Ui.Orange : Ui.Bone with { W = UiStyle.FillAlpha });
+                if (c.Low) { var beat = MathF.Max(0.2f, InterfaceData.Now.LowStock.Pulse); var glow = 0.5f + 0.5f * MathF.Cos((float)(time % beat) / beat * MathF.Tau); ui.Box(new Vector2(at.X, 1), new Vector2(cellW, bar - 2), Amber with { W = 0.12f + 0.28f * glow }, 3); } // v0.1.2 (ui-build W4; B13 gap 52): falling, under five minutes left: it pulses (no sound)
             }
             // The counts, right-aligned: the clock, the people, fps.
             var cx = left - pad - clockW - countsW - fpsW + CountGap; if (dialW > 0) { var d = MathF.Max(8, bar - 2); DayDial.Slot = new Vector4(cx, (bar - d) / 2, d, d); }
@@ -91,6 +92,7 @@ public sealed class HudStrip
             for (var i = 0; i < countsShown; i++)
             {
                 var n = counts[i]; var word = level >= 2 ? n.Short : n.Label; var from = cx;
+                if (n.Call != "") { var room = new Vector2(CountsWide(counts.Slice(i, 1), 1, level >= 2, numberSlot), bar); ui.Call(n.Call, new Vector2(cx, 0), room); if (ui is Ui hit && hit.Area(n.Call, new Vector2(cx, 0), room).Clicked) { ask = Ask.Count; chosen = i; } } // v0.1.2 (ui-build W4): a count that is a button (idle buildings)
                 if (n.Icon != "" && ui is Ui hasIcon && hasIcon.HasIcon(n.Icon)) { var icon = MathF.Min(UiStyle.TopIcon, bar - 2) * 0.8f; ui.Icon(n.Icon, new Vector2(cx, (bar - icon) / 2), icon, new Vector4(UiStyle.TopBright, UiStyle.TopBright, UiStyle.TopBright, 1)); cx += icon + 3; } // v0.1.2: the population's picture
                 ui.TextAt(new Vector2(cx, inkSmall), word, Ui.Dim, small); cx += M(word, small) + 3; var text = n.Text ?? Num(n.Number); ui.TextAt(new Vector2(cx, ink), text, n.Warn ? Ui.Orange : n.Glow ? Ui.Glow : Ui.Bone, strip); cx += (n.Text is null ? numberSlot : MathF.Max(numberSlot, M(text, strip))) + CountGap;
                 if (n.Tip != "") ui.Hint(new Vector2(from, 0), new Vector2(cx - from, bar), n.Tip);
@@ -136,7 +138,7 @@ public sealed class HudStrip
         if (c.Good != s.Good || c.Name == "") { c.Good = s.Good; c.Name = war.NameOf(s.Good); var look = WarLook.Of(s.Good); c.Square = new Vector4(look, 1); c.Call = "strip." + c.Name.ToLowerInvariant(); c.Icon = CostCard.SmallIconOf(s.Good); }
         c.Ready = ready; c.Most = s.Most; c.In = s.In; c.Out = s.Out; c.Amount = Num(ready); c.Fill = s.Most > 0 ? ready / (float)s.Most : 0;
         var net = s.In - s.Out; c.Rate = s.In == 0 && s.Out == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{(net >= 0 ? "+" : "")}{net:0.#}");
-        c.RateInk = net >= 0 ? Green : ready < -net * 5 ? Amber : Ui.Dim; // amber: it falls, and less than five minutes are left
+        c.Low = net < 0 && ready < -net * MathF.Max(0, InterfaceData.Now.LowStock.Minutes); c.RateInk = net >= 0 ? Green : c.Low ? Amber : Ui.Dim; // amber: it falls, and less than five minutes are left (interface.json lowStock.minutes)
         var other = Math.Max(0, s.Has - ready);
         c.Tip = string.Create(CultureInfo.InvariantCulture, $"{c.Name}\n{ready:N0} / {s.Most:N0}{(other > 0 ? $", {other:N0} more at mines, farms and works" : "")}\n{s.In:0.#} in, {s.Out:0.#} out a minute"); // v0.1.1b (note 28): the name alone on its first line
     }

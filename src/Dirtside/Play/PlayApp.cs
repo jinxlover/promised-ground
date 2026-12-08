@@ -432,6 +432,7 @@ public sealed partial class PlayApp : IKeysHost
             case HudStrip.Ask.Pause: Pause(c); break; case HudStrip.Ask.Menu: _menu.Show(); break;
             case HudStrip.Ask.Speed: c.Speed = speeds[chosen]; if (speeds[chosen] >= Fast) c.Deeds.Did("time fast"); break;
             case HudStrip.Ask.Supply: foreach (var p in _parts) if (p is WarPanels w) w.ShowSupply(c); break;
+            case HudStrip.Ask.Count when chosen >= 0 && _counts[chosen].Call == IdleCall: foreach (var p in _parts) if (p is WarPanels w) w.NextIdle(c); break; // v0.1.2 (ui-build W4; B13 gap 49): the idle count, clicked
         }
         var notice = UiStyle.NoticeY + 12; // under the top bar
         if (_tape!.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, notice + 48), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0) ui.TextAt(new Vector2(ui.Size.X / 2, notice), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true); else if (_time < _stoppedUntil && Stopped != "") ui.TextAt(new Vector2(ui.Size.X / 2, notice), Stopped, Ui.Glow, 18, middle: true);
@@ -458,8 +459,12 @@ public sealed partial class PlayApp : IKeysHost
             _popText = string.Create(CultureInfo.InvariantCulture, $"{w.Population} / {w.PopulationCap}"); _popTip = string.Create(CultureInfo.InvariantCulture, $"Population\nLabourers {w.Labourers}\nSoldiers {w.Soldiers + w.Engineers}\nRoom {Math.Max(0, w.PopulationCap - w.Population)}");
         }
         _counts[0] = new("Population", "Pop", w.Population, Text: _popText, Icon: "population", Tip: _popTip, Warn: w.Population >= w.PopulationCap); // v0.1.2 (economy W1): used / cap, the hover says who and how much room
-        _counts[1] = new("Soldiers", "Sol", w.Soldiers); _counts[2] = new("Engineers", "Eng", w.Engineers); _counts[3] = new("Labourers", "Lab", w.Labourers); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true); return 5;
+        _counts[1] = new("Soldiers", "Sol", w.Soldiers); _counts[2] = new("Engineers", "Eng", w.Engineers); _counts[3] = new("Labourers", "Lab", w.Labourers); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true);
+        if (war.Tick - _idleAt >= 40 || war.Tick < _idleAt) { _idleAt = war.Tick; _idle = WarPanels.IdleCount(war); } // v0.1.2 (ui-build W4; B13 gap 49): idle buildings, every two seconds; a click (or its key) shows the next
+        if (_idle <= 0) return 5; if (_idleKey != c.Map["idle.building"]) { _idleKey = c.Map["idle.building"]; _idleTip = "Idle buildings\nNext: " + KeyMap.Shown(_idleKey); }
+        _counts[5] = new("Idle", "Idle", _idle, Tip: _idleTip, Warn: true, Call: IdleCall); return 6;
     }
+    private const string IdleCall = "top.idle"; private int _idle; private long _idleAt = -100; private string _idleKey = "", _idleTip = "";
     private int _popUsed = -1, _popCap = -1, _popLab = -1, _popSol = -1; private string _popText = "", _popTip = "";
 
     private void Loading(PlayInput input, Vector2 window, string typed)
