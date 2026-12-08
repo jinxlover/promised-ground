@@ -643,7 +643,11 @@
       "spent": {"name": "Squad hopeless below", "means": "Share of its men, with bugs near.", "range": [0, 1], "unit": "%", "more": true},
       "rest": {"name": "Seconds before a hopeless squad tries again", "means": "", "range": [0, 300], "more": true},
       "rescueSafe": {"name": "Mates go to a wounded man when no bug is within (m)", "means": "", "range": [0, 200]},
-      "dangers": {"name": "Most danger places at once", "means": "", "range": [8, 1024], "step": 1, "more": true}
+      "dangers": {"name": "Most danger places at once", "means": "", "range": [8, 1024], "step": 1, "more": true},
+      "defendReach": {"name": "Idle squads go for bugs in the base within (m)", "means": "", "range": [0, 2000]},
+      "defendNear": {"name": "They stop short of the bugs by (m)", "means": "", "range": [5, 150], "more": true},
+      "defendBack": {"name": "Seconds quiet before they walk back", "means": "", "range": [1, 600], "more": true},
+      "defendAlarm": {"name": "Seconds a bug's blow on our people calls them", "means": "", "range": [1, 120], "more": true}
     } },
     { "tab": "Artillery", "group": "The Sower's rockets", "at": "weapons.salvo", "numbers": {
       "kg": {"name": "Explosive in a rocket (kg)", "means": "", "range": [0.1, 30]},

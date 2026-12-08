@@ -76,7 +76,7 @@ public sealed partial class BattleSim
     {
         DigLeave(q, o); // v0.1.2 (entrench W2): digging in, told something else: they leave it (BattleSim.War.DigIn.cs)
         if (o.Kind is not (OrderKind.Face or OrderKind.Build)) { var still = o.Kind is OrderKind.Hold or OrderKind.Stop or OrderKind.Entrench; SergeantOrder(q, o.Kind == OrderKind.Back ? float.NaN : still ? q.X : x, o.Kind == OrderKind.Back ? float.NaN : still ? q.Z : z, o.Kind == OrderKind.Attack && o.What <= -10); } // v0.1.2 (sergeant W5): any order clears his plan
-        if (o.Kind is not (OrderKind.Face or OrderKind.Entrench or OrderKind.Build)) { NotFellBack(q); q.Holds = o.Kind == OrderKind.Hold; q.Forced = o.Force && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol; } // told Hold (H): they never go looking for cover by themselves (BattleSim.War.Cover.cs). Forced (double right-click, Build 5): nothing stops them until they arrive
+        if (o.Kind is not (OrderKind.Face or OrderKind.Entrench or OrderKind.Build)) { NotFellBack(q); q.Defending = false; /* v0.1.3 (orders, #9): an order ends going to the base's defence by itself */ q.Holds = o.Kind == OrderKind.Hold; q.Forced = o.Force && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol; } // told Hold (H): they never go looking for cover by themselves (BattleSim.War.Cover.cs). Forced (double right-click, Build 5): nothing stops them until they arrive
         switch (o.Kind)
         {
             case OrderKind.Move: Send(q, Order.Reinforce, x, z, o); q.Suspended = false; Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, x, z, -1); break;
