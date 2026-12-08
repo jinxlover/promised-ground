@@ -41,5 +41,14 @@ Done. Release solution builds, 0 errors, no warning in any file this track touch
 ## Questions for the owner
 1. **The field book's name:** the menu says "Field book"; rename it if you like.
 2. **The sound branch:** your 22:35 note says it merges straight in with no board; the brief says it waits for your yes. Reading: it merges at the final join (PLAN.md says so).
-3. **"Chewer bug" or "Biter":** the field book uses the dull human name, the numbers page "Biter".
+3. **"Biter":** your word for the wire-cutter, now used everywhere (the field book said "Chewer bug" until the review).
 4. All 82 questions: `docs/BUILD012_TRY.md`.
+
+## Review (wave 6 review, 7 Dec)
+Read the whole diff against `v012`. The fold of `release_needs.d` into `release_needs.txt` is complete (every old line present, none lost); the text test and the publish check are sound. Fixed:
+- **Field book:** the wire-cutter's card said "Chewer bug"; the owner's word (board answers) is **Biter**, as the numbers page and patch notes say. Now "Biter"; try sheet question 67 reworded.
+- **Patch notes:** "Mixamo" named twice in public text (the track's own text test bans it in player words): now "new moves".
+- **GAME_BIBLE register:** five rows still tagged stand-in though their models ship: Bunker, Hospital, Bug hole, entrenching tool, Engineers' kit. Tags now name the models.
+- **PLAN.md:** rations, the mess hall, the ship's interior and picking up weapons were listed as "put off"; the owner scrapped them. Split into "Put off" and "Scrapped".
+- **V012_TRY line 21:** said "squads of 60 or more" while squads are capped at 60; reworded.
+- Data and docs only, no code changed, so no checks rerun; `interface.json` still parses.

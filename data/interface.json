@@ -11,7 +11,7 @@
       "bug_porter": {"name": "Basket bug", "does": "Carries the dead."},
       "bug_taper": {"name": "Flame bug", "does": "Throws fire."},
       "bug_mason": {"name": "Builder bug", "does": "Raises bug buildings."},
-      "bug_biter": {"name": "Chewer bug", "does": "Cuts wire."},
+      "bug_biter": {"name": "Biter", "does": "Cuts wire."},
       "bug_guard": {"name": "Hive guard", "does": "Guards the Hive."},
       "gun_truck": {"name": "", "does": "Fires rockets in salvos."},
       "ox": {"name": "", "does": "Battle tank."},

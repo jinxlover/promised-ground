@@ -22,7 +22,7 @@ Everything that changed since v0.1.1. The main menu now says **v0.1.2**.
 - **The Hive knows only what its bugs see.** Psybugs carry news and orders: hunt them.
 - **Vehicles drive for real:** wheels steer in arcs, tracks turn on the spot, springs, mud, ruts, reverse, parts that break.
 - **Guns:** the aim mark is a circle that holds every shell. Gun pits can be packed up, dragged and towed.
-- **Mixamo moves for every soldier** on a better skeleton, and each kind of soldier in his own body.
+- **New moves for every soldier** on a better skeleton, and each kind of soldier in his own body.
 - **The howitzer tank has its real model.** Every stand-in has been replaced.
 - **No tutorial in this version.** "New war" is now **New Game**; "New battle" and "Play this battle" are gone. No news lines, no alarms.
 
@@ -55,7 +55,7 @@ Everything that changed since v0.1.1. The main menu now says **v0.1.2**.
 - **Several squads, one right click:** they line up side by side, facing the way they go.
 - **Hover a man:** a few words say what he is doing ("Hauling iron", "Crew: Ore Mine", "Covering left").
 - **Soldiers never shoot through each other.**
-- **Every soldier on the new skeleton with Mixamo moves.** The officer, the sergeant and the flamer each have their own body; every man holds his own laser; first person for every soldier.
+- **Every soldier on the new skeleton with new moves.** The officer, the sergeant and the flamer each have their own body; every man holds his own laser; first person for every soldier.
 - **Deaths:** falls capped at about a metre; men's own torn limbs, with raw stumps.
 
 ## Buildings you enter

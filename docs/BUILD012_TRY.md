@@ -230,7 +230,7 @@
 64. A Tunnel bug's dig costs 30 food per 100 m. Different?
 65. The Biter cuts wire with its "Work" move. Right?
 66. Should the Flame bug's size in the rules (1.6 m) grow to its model's (1.9 m)?
-67. The Biter's field book card says "Chewer bug" (our dull name for it); the numbers page says "Biter". Which?
+67. The wire-cutter is called "Biter" everywhere (your word), the field book too. Keep it?
 68. Charge: 4 m/s, 3 men in its path, 32 m, then 25 s. Change in F1 if wanted.
 69. At most three bugs at one man; the rest wait 1.2 m out. Right?
 70. A heavy blow that doesn't knock a man still stuns him briefly. Right?

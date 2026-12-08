@@ -23,7 +23,7 @@
 18. **Guns:** the aim mark is a circle that holds every shell. Pack up, drag, Tow (End), Set up.
 19. **Placing:** hold left, drag to turn, let go. Copy, Undo, Same building (Backspace), Improve.
 20. **Hover a man:** what he is doing. Alt: health bars and paths. Several squads, one right click: a line.
-21. **Squads of 60 or more** no longer get men stuck walking to and fro.
+21. **Big squads** (60 at most) no longer get men stuck walking to and fro.
 22. **The howitzer tank** has its real model; every stand-in is gone.
 23. **Fast time** stays smooth and slows only when a bug is really seen. No phantom bug signs.
 24. **Words:** say where any line still explains too much.
