@@ -3,7 +3,7 @@
 Branch `track/v012-humans`, worktree `E:/Dirtside-data/wt/v012-humans`, cut from `v012` at 6bd5d18 (W4 join; track/v012-mixamo merged).
 
 ## Status
-Models, picture code and clips in; checks being written (see "Not done yet").
+**Done.** Release build: 0 errors, 55 warnings before and after (no new ones). My crash checks pass; each seen failing once.
 
 ## Done
 - **Officer's own body** `soldier_officer.glb` (suit.py job "officer", build_soldiers.py): our plate and coat, a raised comb on the helmet's crown,
@@ -34,8 +34,28 @@ Models, picture code and clips in; checks being written (see "Not done yet").
 - `crowd.frag`, `gore_piece_own.frag`, `CrowdMesh.cs` (stump caps), `GorePart.cs` (men's pieces), `check_assets.py` (`@` sets, same-body names),
   `mixamo_clips.py` (acts copied to kinds that play another's clips).
 
-## Not done yet
-- Checks (NoStandInsTests, ShippedClipTests, HeldViewTests), release list, final build.
+- **Cards**: make.squad and make.officer rendered from their own bodies with their lasers (render_cards.py `armed`). The icon sheet is made at the join.
+- **Bolts in first person** leave the held laser (HeldView.Sight, EffectsPart), not the rules' muzzle (the lasers track's note).
+- **Kill clips**: tools/killbake --holds run again on the new models: every clip and every hold came out the same.
+- Release list: `tools/release_needs.d/humans.txt` (81 files). GAME_BIBLE 8.24 rows written first.
+
+## Checks (each run with `run.py --max 3`, each seen failing once)
+| Check | Broken on purpose |
+|---|---|
+| `NoStandInsTests`: no body in bodies.json, nor the Sower, nor any kind of soldier, his first person or legs is a model made in code or said broken | soldier_officer.glb taken away |
+| `NoStandInsTests`: every held thing, the opened tool and every kit model is its own model | held_tube.glb taken away |
+| `NoStandInsTests`: each man's body has its gore file with six pieces, each cut closed, stump caps on levels 0 and 1; no man's piece built in code | soldier_officer.gore.glb taken away (also found a missing head cap on level 1, fixed) |
+| `ShippedClipTests`: every kind of man (and his first person) loads every clip, every listed extra and every kill clip; 48 joints at most; clip numbers in a byte; moving acts travel | soldier_rifle_kneel_body.wlanim taken away |
+| `HeldViewTests`: first person for all eight kinds loads, holds a laser or tube, its own sets have textures; every kit piece below the head | soldier_marksman.fp.glb taken away |
+Also run once, all pass: B11SkeletonTests, B11ClipTests, V012KillPictureTests, B4GoreLookTests (now checks the gore files), B4WorkerLookTests, SkinnedLoadTests, HeldWeaponTests, V012BoltWindowTests (78).
+Asset rules (`check_assets.py`): held_, kit_, the gore files and the first-person files pass. Every soldier body still fails the 512 px/m texel floor (440-470 px/m), as all of them did before this track; the officer is the same (464).
+
+## Not done, and why
+- The sergeant's acts for hand over and kneel at a body are the sergeant track's (same wave): the clips are ready as extras (`hand_over`, `kneel_body`) on every soldier.
+- Mixamo has no hand-over move: `hand_over` is its one-hand toss with the rifle kept up (0150).
+- The officer's chest binoculars stay on his chest while he raises the held pair to look (both show for those seconds).
+- The game-wide estimate of model texture memory was already over check_assets' 0.8 GB note (2.08 GB); the officer adds 64 MB.
+- Docs (BODIES.md, CONTRACTS) are the text-and-docs track's (W6).
 
 ## Clips converted (this track)
 | Clip | Act / use | Mixamo |
@@ -48,5 +68,15 @@ Models, picture code and clips in; checks being written (see "Not done yet").
 Every other list (economy, crates, artillery, drive, kills, rooms, armour) was converted at the joins (W1-W4 join reports); kill clips baked at W3.
 
 ## Please try (owner)
+1. Start a New Game and zoom in on a squad: every man holds a laser (blue rifles; the gunner's red; the marksman's and short gun's green). While they fire, the window and the sleeve's holes light up.
+2. Find the squad leader: he is in the sergeant's own body (the number board on its staff, the pistol). Make an officer at the ship: he shows the orange comb on his helmet, bars on his orange shoulder and binoculars on his chest.
+3. Let a flamer squad fight: the flamer wears his own body with the bottle on his back.
+4. Drive a gunner, a flamer, a sergeant, the officer, a marksman, a short-gun man and a launcher (fire a rocket) in first person: each holds his own weapon; the bolts leave its muzzle.
+5. Dig with an Engineer team: the folding tool in their hands, pick, cutters and sandbags on their packs.
+6. Let bugs tear men apart (gore on Full): torn arms, legs, heads and lower halves are the men's own pieces, with raw ends; the bodies show raw stumps. A Tunnel bug's tear: the upper half ends at the waist.
+7. Let a Shield bug knock a man down: he gets up (from his back or his front) instead of popping up.
 
 ## Questions for the owner
+1. Every squad leader is now drawn in the sergeant's own body, with the tall number board on its staff (before, sergeants looked like riflemen). Keep the board on every leader?
+2. The officer is the squad's own man made officer (as the rules have it); he is drawn in the officer's body while he is its officer. Right?
+3. Mixamo has no hand-over move; the sergeant's hand over is a short one-hand toss to the mate. Fine, or should a hand-over be made in Blender?
