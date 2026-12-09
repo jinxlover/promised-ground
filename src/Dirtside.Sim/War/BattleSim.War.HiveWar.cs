@@ -260,7 +260,7 @@ public sealed partial class BattleSim
     private void HiveGuards()
     {
         var w = _w!; if (w.Hive is not { } hive || !HasRooms(hive) || RoomsOf(hive) is not { } rn || PlanOf(rn) is not { } p) return; var n = Math.Min(St.HiveGuards, p.Slots); var kind = GuardKind; if (n <= 0 || kind < 0) return;
-        var got = RaiseHouse(n, 0, hive.X, hive.Z); if (got < 0) return; var h = _houses[got]; if ((uint)got < (uint)_hive.PlaceOf.Length) _hive.PlaceOf[got] = -1; // not the Hive's to send: they keep the Hive
+        var got = RaiseHouse(n, 0, hive.X, hive.Z, guards: true); if (got < 0) return; var h = _houses[got]; if ((uint)got < (uint)_hive.PlaceOf.Length) _hive.PlaceOf[got] = -1; // not the Hive's to send: they keep the Hive
         if (_keeper.Length != _houses.Length) Array.Resize(ref _keeper, _houses.Length); _keeper[got] = true; var k = _d.Kinds[kind];
         // the throats first (door slots of the rooms with a gate), then the guard rooms, then the rooms round the heart
         uint gates = 0; foreach (var o in p.Outer) gates |= 1u << p.F.Doors[o].A; var placed = 0;

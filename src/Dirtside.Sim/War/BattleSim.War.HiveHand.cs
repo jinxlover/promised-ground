@@ -29,11 +29,11 @@ public sealed partial class BattleSim
     /// <summary>Every tick: the orders that are due land, as many as the hand allows. Each is checked again: the nest still lives, is still the Hive's, and hasn't gone wild. F12 (the player commands the bugs) forgets them all.</summary>
     private void FlushHand()
     {
-        var seat = _hive.Seat; if (seat.Count == 0) return; if (On(CheatKind.CommandBugs)) { seat.Clear(); return; } SeatFromData(seat);
+        var seat = _hive.Seat; if (seat.Count == 0) return; if (On(CheatKind.CommandBugs) && !BugWar) { seat.Clear(); return; } SeatFromData(seat); // v0.2.1: in a war played as the bugs the swarm's own reflexes still land, each straight (no messenger)
         while (seat.Next(_tick, out var p))
         {
             if ((uint)p.Group >= (uint)_houses.Length) continue; var h = _houses[p.Group]; if (h.Used == 0 || h.Able == 0 || Wild(h) || _hive.PlaceOf.Length <= h.I || _hive.PlaceOf[h.I] < 0) continue;
-            if (!p.Here && _hive.Mail.Length > 0 && NeedsMail(h)) { Post(h, p.Order); continue; } GiveNest(h, p.Order); // v0.1.2 (bugs W1): out of its circle the Hive's order waits for a Psybug
+            if (!BugWar && !p.Here && _hive.Mail.Length > 0 && NeedsMail(h)) { Post(h, p.Order); continue; } GiveNest(h, p.Order); // v0.1.2 (bugs W1): out of its circle the Hive's order waits for a Psybug
         }
     }
 
@@ -52,7 +52,7 @@ public sealed partial class BattleSim
         if (_eyeR.Length != _houses.Length) { _eyeR = new float[_houses.Length]; _eyeRanged = new bool[_houses.Length]; } var m = _hive;
         foreach (var h in _houses)
         {
-            var r = 0f; var ranged = false; if (h.Used > 0 && h.Able > 0 && !m.Wild[h.I] && m.PlaceOf[h.I] >= 0) { r = 1; for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (!b.Able || Errand(i) is ErrandRun or ErrandDig) continue; /* v0.1.2: a messenger or a Tunnel bug away is not the nest's eyes */ ranged |= b.Role is Role.Censer or Role.Taper; var d = (b.X - h.X) * (b.X - h.X) + (b.Z - h.Z) * (b.Z - h.Z); if (d > r * r) r = MathF.Sqrt(d); } }
+            var r = 0f; var ranged = false; if (h.Used > 0 && h.Able > 0 && !m.Wild[h.I] && m.PlaceOf[h.I] >= 0) { r = 1; for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (!b.Able || Errand(i) is ErrandRun or ErrandDig or ErrandJoin) continue; /* v0.1.2: a messenger or a Tunnel bug away is not the nest's eyes (v0.2.1: nor a Psybug walking to join it) */ ranged |= b.Role is Role.Censer or Role.Taper; var d = (b.X - h.X) * (b.X - h.X) + (b.Z - h.Z) * (b.Z - h.Z); if (d > r * r) r = MathF.Sqrt(d); } }
             _eyeR[h.I] = r; _eyeRanged[h.I] = ranged;
         }
     }

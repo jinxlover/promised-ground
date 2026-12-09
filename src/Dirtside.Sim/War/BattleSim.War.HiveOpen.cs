@@ -146,7 +146,8 @@ public sealed partial class BattleSim
     /// us sorted into sectors (so its first probe after the turn goes where it is least sure). After the turn only the watchers come home.</summary>
     private void Opening()
     {
-        var w = _w!; var m = _hive; var op = Op; if (m.PlaceOf.Length == 0 || m.Places.Count == 0) return; if (!On(CheatKind.CommandBugs)) ColonyScouts();
+        var w = _w!; var m = _hive; var op = Op; if (m.PlaceOf.Length == 0 || m.Places.Count == 0) return; if (!HivePlayed) ColonyScouts();
+        if (BugWar) { OpeningPlayed(); return; } // v0.2.1: a war played as the bugs is on from the landing: no watchers, no turn; places only wake when our men come near (War/BattleSim.War.BugHand.cs)
         if (w.WokenAt >= 0) { foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && m.Doing[h.I] == HiveMind.Watching) GoHome(h, true); return; }
         var hive = m.Places[0];
         // 1. We go for the fortress: our men seen within opening.hiveNear of it, and nearer to it than to where the ship came down (on the small proving ground the two stand close).
@@ -160,7 +161,7 @@ public sealed partial class BattleSim
             if (p.AwakeAt < 0) { if (MenNear(k, p.X, p.Z, op.Near, Fresh, out var cx, out var cz) > 0 && Vector2.DistanceSquared(new(cx, cz), new(p.X, p.Z)) < Vector2.DistanceSquared(new(cx, cz), new(w.Planet.ShipX, w.Planet.ShipZ))) WakePlace(k, cx, cz); continue; }
             if ((_tick - p.AwakeAt) * Dt < op.WakeLocal) continue; foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && !h.Awake && m.PlaceOf[h.I] == k && m.Doing[h.I] != HiveMind.Watching) { h.Awake = true; h.AbleThen = h.Fighters; m.Deep[h.I] = false; }
         }
-        if (!On(CheatKind.CommandBugs)) { Defend(awakeOnly: true); Watchers(); }
+        if (!HivePlayed) { Defend(awakeOnly: true); Watchers(); }
         if (_tick % (2 * ISimView.TicksPerSecond) < ISimView.TicksPerSecond) KnowSectors(FreeStrength());
     }
 
@@ -174,13 +175,13 @@ public sealed partial class BattleSim
     /// <summary>One colony wakes: the nests nearest the trouble at once, the rest within opening.wakeLocal seconds; it defends itself. The Hive's own place turns the whole Hive instead.</summary>
     private void WakePlace(int k, float x, float z)
     {
-        var m = _hive; if ((uint)k >= (uint)m.Places.Count) return; if (k == 0) { Turn(1, x, z); return; } var p = m.Places[k]; if (p.AwakeAt >= 0 || p.State != HivePlace.Standing || _w!.WokenAt >= 0) return;
-        p.AwakeAt = _tick; p.ThreatAt = _tick; p.ThreatX = x; p.ThreatZ = z; Lost(); Think("A colony is woken: it fights alone", p.X, p.Z);
+        var m = _hive; if ((uint)k >= (uint)m.Places.Count) return; if (BugWar) { WakePlayed(k, x, z); return; } /* v0.2.1 (War/BattleSim.War.BugHand.cs) */ if (k == 0) { Turn(1, x, z); return; } var p = m.Places[k]; if (p.AwakeAt >= 0 || p.State != HivePlace.Standing || _w!.WokenAt >= 0) return;
+        p.AwakeAt = _tick; p.ThreatAt = _tick; p.ThreatX = x; p.ThreatZ = z; Lost(); BugsLost(); Think("A colony is woken: it fights alone", p.X, p.Z);
         foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && m.PlaceOf[h.I] == k && m.Doing[h.I] != HiveMind.Watching && (h.X - x) * (h.X - x) + (h.Z - z) * (h.Z - z) < 250 * 250) { h.Awake = true; h.AbleThen = h.Fighters; m.Deep[h.I] = false; }
     }
 
     /// <summary>Whether a nest's place is awake: a colony woken, or the Hive turned.</summary>
-    private bool PlaceAwake(int house) { var m = _hive; if (_w!.WokenAt >= 0) return true; var k = (uint)house < (uint)m.PlaceOf.Length ? m.PlaceOf[house] : -1; return (uint)k < (uint)m.Places.Count && k > 0 && m.Places[k].AwakeAt >= 0; }
+    private bool PlaceAwake(int house) { var m = _hive; if (_w!.WokenAt >= 0 && !BugWar) return true; /* v0.2.1: a war played as the bugs: only a woken place */ var k = (uint)house < (uint)m.PlaceOf.Length ? m.PlaceOf[house] : -1; return (uint)k < (uint)m.Places.Count && k > 0 && m.Places[k].AwakeAt >= 0; }
 
     /// <summary>One of ours hurt a bug work (BattleSim.War.Build.cs HurtWall): its place wakes; at the Hive's own place, the Hive turns. A bug hole or a work with no place: the Hive turns.</summary>
     private void WorkHurt(Structure s)

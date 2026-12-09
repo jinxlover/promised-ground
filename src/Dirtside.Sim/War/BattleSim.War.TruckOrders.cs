@@ -60,7 +60,7 @@ public sealed partial class BattleSim : ITruckHands
             case OrderKind.Reverse:
             {
                 var at = v >= 0 ? v : RiddenBy(o); if (at < 0) return true; ref var d = ref _drive[at - FirstTruck]; var edge = _g.Half - 6; d.Ordered = true; d.RevX = Math.Clamp(o.X, -edge, edge); d.RevZ = Math.Clamp(o.Z, -edge, edge); if (!o.Then) d.HasGoal = false; // queued: it backs there when that move's turn comes
-                _reversing = true; try { Give(o with { Kind = OrderKind.Move, X = d.RevX, Z = d.RevZ, What = 0 }); } finally { _reversing = false; } return true;
+                _reversing = true; try { GiveAny(o with { Kind = OrderKind.Move, X = d.RevX, Z = d.RevZ, What = 0 }); } finally { _reversing = false; } return true;
             }
             case OrderKind.Face when v >= 0:
             {

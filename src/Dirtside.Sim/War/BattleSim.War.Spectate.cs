@@ -41,7 +41,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The script's own order or cheat, through its own door.</summary>
-    private void Say(in Told order) { var st = _stage!; st.Speaking = true; try { Give(order); } finally { st.Speaking = false; } }
+    private void Say(in Told order) { var st = _stage!; st.Speaking = true; try { GiveAny(order); } finally { st.Speaking = false; } }
     private string Say(in Cheat cheat) { var st = _stage!; st.Speaking = true; try { return Do(cheat); } finally { st.Speaking = false; } }
 
     /// <summary>Lays the battle out. Once, before the first step, on a war made for it (SpectatePlan.Make).</summary>

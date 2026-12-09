@@ -9,12 +9,12 @@
     "delay": 2.5, "orders": 22, "ordersPer": 5, "eyes": 350,
     "soakShare": 0.4, "breachAt": 60, "soakSpent": 0.35, "mainWait": 120, "fireNests": 0.3,
     "lessons": [
-      { "name": "smoke", "shown": "Smoke grenades" },
-      { "name": "soak",  "shown": "Soak waves",   "after": "smoke", "meleeLost": 400, "bill": 12, "settle": 120 },
-      { "name": "flame", "shown": "Flame bugs",   "after": "soak",  "meleeLost": 900, "settle": 300 },
-      { "name": "gas",   "shown": "Gas grenades", "after": "smoke", "humansHome": 8, "settle": 180 },
-      { "name": "he",    "shown": "HE grenades",  "after": "gas",   "meleeLost": 2000, "humansHome": 25, "settle": 180 },
-      { "name": "beneath", "shown": "Coming up beneath", "breachLost": 300, "settle": 240 }
+      { "name": "smoke", "shown": "Smoke grenades", "points": 0 },
+      { "name": "soak",  "shown": "Soak waves",   "after": "smoke", "meleeLost": 400, "bill": 12, "settle": 120, "points": 40 },
+      { "name": "flame", "shown": "Flame bugs",   "after": "soak",  "meleeLost": 900, "settle": 300, "points": 80 },
+      { "name": "gas",   "shown": "Gas grenades", "after": "smoke", "humansHome": 8, "settle": 180, "points": 60 },
+      { "name": "he",    "shown": "HE grenades",  "after": "gas",   "meleeLost": 2000, "humansHome": 25, "settle": 180, "points": 120 },
+      { "name": "beneath", "shown": "Coming up beneath", "breachLost": 300, "settle": 240, "points": 60 }
     ],
     "carry": { "markReach": 30, "quietReach": 120, "calm": 20 },
     "tunnel": { "_": "Tunnels and bug holes (Build 4; v0.1.2 bugs W1: a Tunnel bug burrows from one hole and comes up at the other, within reach m; the two stay joined: bugs go through in through s, at most inside at once, if it saves saves of the walk; at most pairs pairs, most dug at once; digFood food each 100 m). Before any hit it keeps out of the longest small-arms reach in weapons.json (the marksman's most)", "most": 24, "speed": 1.5, "outside": 30, "underChance": 0.35, "feel": 40, "openWithin": 8, "warn": 4, "pour": 6, "crushed": 0.5, "tremor": 80, "tremorBlur": 25, "postHears": 600, "postBlur": 5, "share": 0.34, "hole": 3.5, "lasts": 180, "rise": 0.8, "heaveSize": 6, "walkOut": 3, "reach": 900, "through": 5, "inside": 120, "saves": 0.25, "pairs": 24, "digFood": 30 },
@@ -30,5 +30,7 @@
     "burrowHeap": { "_": "The heap round a burrow's mouth (was in code, BattleSim.Muster.cs HeapBurrow): ground worn wear m round a point wearAhead m ahead, by worn; mounds ahead/aside of the burrow (m), radius and height; craters at the mouth and behind it", "wearAhead": 3, "wear": 13, "worn": 0, "mouth": 3.2, "behind": 1.2, "behindCrater": 2.2,
       "mounds": [ { "name": "heap_back", "ahead": -0.5, "aside": 0, "r": 6.2, "height": 2.3 }, { "name": "heap_left", "ahead": 1.8, "aside": -4.2, "r": 3.4, "height": 1.5 }, { "name": "heap_right", "ahead": 1.8, "aside": 4.2, "r": 3.4, "height": 1.6 }, { "name": "heap_spoil", "ahead": -4, "aside": 2.5, "r": 3.6, "height": 0.9 }, { "name": "heap_spoil2", "ahead": -3.2, "aside": -3.2, "r": 3.2, "height": 0.8 } ] }, "places": 128,
     "messenger": { "_": "v0.1.2 (C0; bugs W1, B3): Psybug messengers: keep Psybugs a nest keeps at home, every seconds between messengers from one place, most out at once", "keep": 1, "every": 120, "most": 12 }
-  }
+  },
+  "bugPlayer": { "_": "v0.2.1: the Hive when a person plays it. nestPsybugs: Psybugs a new nest is born with; psybugsMost: room for Psybugs in a nest; psybug: the price of one, grown at the nearest place; joinReach: m from its nest's middle at which a walking Psybug has joined; growReach: m from a nest carrying a Psybug in which bug buildings may be grown outside every circle; pointsBug, pointsHuman: lesson points for each body carried home; queueMost: nests waiting at one place (16 at most); placeReach: m from a place within which a bug building grown by the person belongs to it (its dig, gardens, burrow, tower); hiveMouths: m from the Hive within which its burrows' mouths are where a Psybug is grown at the Hive; fieldPick: m from a field's edge a found order still picks it; psybugsAtOnce: most Psybugs one order grows",
+    "nestPsybugs": 0, "psybugsMost": 6, "psybug": { "iron": 0, "copper": 10, "coal": 0, "food": 30 }, "joinReach": 40, "growReach": 150, "pointsBug": 1, "pointsHuman": 5, "queueMost": 8, "placeReach": 600, "hiveMouths": 200, "fieldPick": 40, "psybugsAtOnce": 16 }
 }

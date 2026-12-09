@@ -26,6 +26,9 @@ internal sealed class HivePlace
     /// <summary>v0.1.2 (bugs W1, B3 3): news its bugs saw since its last messenger left, and when that one left (-1: none yet). LostHeard: the Hive has heard it is lost.
     /// Falling: its last Psybug ran with the word that it falls. Scouts: scout groups it has raised (the first opening.scouts are free); ScoutAt: when it last sent one.</summary>
     public int News, NewsSent = -1, Scouts, ScoutAt = -100000; public bool LostHeard, Falling;
+    /// <summary>v0.2.1 (playable bugs): nests the person asked this place to raise, first first: each the shell's number + 1 (0: mixed), plus 1000 for a fire nest. At most
+    /// hive.json bugPlayer.queueMost (never more than the 16 places here).</summary>
+    public readonly int[] Queue = new int[16]; public int QueueN;
 }
 
 /// <summary>v0.1.2 (bugs W1, B3 3): what bodies of the Hive have seen of us, square by square (256 m) and building by building. Two of these: what any of its bodies saw, each sighting
@@ -135,6 +138,9 @@ internal sealed class HiveMind
     public const int RouteMost = 6;
     public int[] Route = [], RouteN = [], RouteK = [], RouteAt = [], InTunnel = [], CameOut = []; public Dirtside.Sim.Order[] RouteTo = [];
     public readonly SectorBook Sectors = new();
+    /// <summary>v0.2.1 (playable bugs): by nest, the person's last order stands (the swarm's own reflexes leave it be; the link and going wild do not). Sized in SizeMind.
+    /// Points: lesson points (bodies carried home). Learning: the lesson being learnt (its place in hive.json "lessons"), -1 none.</summary>
+    public bool[] Held = []; public int Points, Learning = -1;
 }
 
 /// <summary>What the Hive can learn, in order: smoke, soaking up fire, flame, gas, blasts (hive.json "lessons").</summary>

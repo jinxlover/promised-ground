@@ -32,6 +32,7 @@ public sealed partial class BattleSim
         foreach (var s in w.Buildings) { if (s.Side != Side.Bugs || s.Ruin || Vector2.Distance(new(s.X, s.Z), new(w.Hive.X, w.Hive.Z)) > 400) continue; var d = KindOf(s).Does; if (d == Purpose.Mine && home.Pit is null) { home.Pit = s; home.Field = s.Patch; } else if (d == Purpose.Farm) { if (home.Garden is null) home.Garden = s; else home.Garden2 ??= s; } }
         foreach (var h in _houses) if (h.Used > 0 && Vector2.Distance(new(h.X, h.Z), new(w.Hive.X, w.Hive.Z)) < _d.Hive.Link) { m.PlaceOf[h.I] = 0; /* those put down elsewhere by a cheat are not the Hive's */ for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Act != Act.Dead) m.Grown[_b[i].Shell]++; }
         m.LastSpread = _tick; m.NextScout = 0; Think($"Landed beside us: {CountBugs()} bugs at home, room for {_d.Hive.Home}", w.Hive.X, w.Hive.Z);
+        if (BugWar) { w.WokenAt = 0; m.Known |= 1UL << (int)Lesson.Smoke; m.Learning = -1; Think("A person plays the Hive: the war is on from the landing", w.Hive.X, w.Hive.Z); } // v0.2.1: no sleeping Hive waiting to be stung (no Lost(): nothing of ours happened); smoke is known
     }
 
     private int CountBugs() { var n = 0; foreach (var h in _houses) if (h.Used > 0) n += h.Able; return n; }
@@ -43,9 +44,9 @@ public sealed partial class BattleSim
         foreach (var h in _houses)
         {
             var i = h.I; m.Deep[i] = false; if (h.Able == 0 && h.Used > 0 && Held(i)) { if (m.PlaceOf[i] >= 0) { var hp = m.Places[m.PlaceOf[i]]; hp.Bugs += BelowIn(i); hp.Nests++; } continue; } // Build 4: underground in a tunnel, away, not dead
-            if (h.Used == 0 || h.Able == 0) { if (m.PlaceOf[i] >= 0 && h.Used == 0 || h.Able == 0 && Empty(h.First, h.Count)) { LeaveAttack(i); m.PlaceOf[i] = -1; m.Doing[i] = HiveMind.Home; m.Wild[i] = false; m.Cut[i] = -1; } continue; }
+            if (h.Used == 0 || h.Able == 0) { if (m.PlaceOf[i] >= 0 && h.Used == 0 || h.Able == 0 && Empty(h.First, h.Count)) { LeaveAttack(i); m.PlaceOf[i] = -1; m.Doing[i] = HiveMind.Home; m.Wild[i] = false; m.Cut[i] = -1; if (i < m.Held.Length) m.Held[i] = false; } continue; }
             // A nest without a place was put down by a cheat: it isn't the Hive's to command. One whose place was lost goes to the nearest other.
-            if (m.PlaceOf[i] >= 0 && m.Places[m.PlaceOf[i]].State == HivePlace.Lost) { m.PlaceOf[i] = NearestPlace(h.X, h.Z); if (m.Doing[i] == HiveMind.Home && m.PlaceOf[i] >= 0 && !On(CheatKind.CommandBugs)) GoHome(h, true); }
+            if (m.PlaceOf[i] >= 0 && m.Places[m.PlaceOf[i]].State == HivePlace.Lost) { m.PlaceOf[i] = NearestPlace(h.X, h.Z); if (m.Doing[i] == HiveMind.Home && m.PlaceOf[i] >= 0 && !SwarmLeaves(h)) GoHome(h, true); }
             if (m.PlaceOf[i] >= 0) { var p = m.Places[m.PlaceOf[i]]; p.Bugs += h.Able; if (m.Doing[i] != HiveMind.Watching) p.Nests++; } // v0.1.1: its watchers out on the hills don't hold a place
             m.Deep[i] = !h.Awake && h.Plan == Plan.Mass && MessengersOf(i) == 0 && m.InTunnel[i] == 0 /* v0.1.2: one of it is out running, or in a tunnel */ && !m.Wild[i] && (_tick - h.Since) * Dt > 30 && _tick - h.StungAt > 600 && (h.X - h.MassX) * (h.X - h.MassX) + (h.Z - h.MassZ) * (h.Z - h.MassZ) < 40 * 40 && m.Doing[i] == HiveMind.Home && !OursWithin(h.X, h.Z, 3);
         }
@@ -77,8 +78,9 @@ public sealed partial class BattleSim
     {
         var w = _w!; var m = _hive; if (w.Hive.Ruin) return; var hd = _d.Hive; var size = _d.Household.Size; var nest = NestMake(); if (nest is null) return;
         for (var k = 1; k < m.Places.Count; k++) { var p = m.Places[k]; if (p.State == HivePlace.Going) Found(p, k); else if (p.State == HivePlace.Standing) Mend(p, k); }
-        if (_tick % 12000 == 9) Lean();
+        if (_tick % 12000 == 9 && !BugWar) Lean(); // v0.2.1: the person picks shells
         var total = 0; foreach (var p in m.Places) if (p.State == HivePlace.Standing) total += p.Bugs;
+        if (BugWar) { RaiseQueued(total, size, nest); return; } // v0.2.1: only what the person asked for, at once (War/BattleSim.War.BugHand.cs); no spreading of its own
         // One nest a second at most, the places in turn; a new place only once its burrow stands. Each raise is a decision: it waits hive.delay once it could be made.
         var n = m.Places.Count; var from = (int)(_tick / 20 % n); for (var j = 0; j < n; j++)
         {
@@ -139,11 +141,14 @@ public sealed partial class BattleSim
         if ((h.X - p.PartyX) * (h.X - p.PartyX) + (h.Z - p.PartyZ) * (h.Z - p.PartyZ) > 30 * 30 || p.PartyAt == 0) { p.PartyX = h.X; p.PartyZ = h.Z; p.PartyAt = _tick; }
         var far = Vector2.Distance(new(h.X, h.Z), new(p.X, p.Z)); var still = (_tick - p.PartyAt) * Dt > 120;
         if (far > 90 && !(still && far < 400)) { Noticed(FoundClock + index, false); if (still && (_tick - p.PartyAt) * Dt > 600 || (_tick - p.Founded) * Dt > 3 * 3600) { p.State = HivePlace.Lost; _hive.Refused.Add(p.Field); GoHome(h, true); Think("The nest sent to a new field could not get there: it comes home", h.X, h.Z); } return; }
-        int burrowKind = BuildingKind("bug_burrow"), pitKind = BuildingKind("hive_pit"); if (burrowKind < 0 || pitKind < 0) return; var bc = _d.Buildings[burrowKind].Cost; var pc = _d.Buildings[pitKind].Cost; if (!Noticed(FoundClock + index, CanPay(Side.Bugs, new Cost(bc.Iron + pc.Iron, bc.Copper + pc.Copper, bc.Coal + pc.Coal, bc.Food + pc.Food)))) return; // there and able to pay: it decides, after hive.delay
+        int burrowKind = BuildingKind("bug_burrow"), pitKind = BuildingKind("hive_pit"); if (burrowKind < 0 || pitKind < 0) return; var bc = _d.Buildings[burrowKind].Cost; var pc = _d.Buildings[pitKind].Cost;
+        if (BugWar) { var tk = BuildingKind("psy_tower"); var tc = tk >= 0 ? _d.Buildings[tk].Cost : default; if (!CanPay(Side.Bugs, new Cost(bc.Iron + tc.Iron, bc.Copper + tc.Copper, bc.Coal + tc.Coal, bc.Food + tc.Food))) return; } // v0.2.1: the person's founding: at once, its burrow and psy tower paid together; it waits while they can't be
+        else if (!Noticed(FoundClock + index, CanPay(Side.Bugs, new Cost(bc.Iron + pc.Iron, bc.Copper + pc.Copper, bc.Coal + pc.Coal, bc.Food + pc.Food)))) return; // there and able to pay: it decides, after hive.delay
         var o = w.Planet.Patches[p.Field]; var parent = m.Places[NearestPlace(o.X, o.Z) is >= 0 and var q ? q : 0]; var back = MathF.Atan2(parent.X - o.X, parent.Z - o.Z);
         if (!Spot(burrowKind, o.X, o.Z, back, 45, 110, out var bx, out var bz) && !Spot(burrowKind, h.X, h.Z, back, 10, 80, out bx, out bz)) { p.State = HivePlace.Lost; _hive.Refused.Add(p.Field); GoHome(h, true); Think("No room to dig a burrow at the new field", o.X, o.Z); return; }
         Pay(Side.Bugs, bc); var yaw = MathF.Atan2(bx - o.X, bz - o.Z); var burrow = DigDen(bx, bz, yaw, out var den); if (burrow < 0) { PayBack(Side.Bugs, bc); return; } m.PaidPlaces++;
         p.Burrow = burrow; p.Den = den; p.X = bx; p.Z = bz; p.State = HivePlace.Standing; p.Founded = _tick; p.LastRaise = _tick; m.ColoniesMade++; /* v0.1.1: a colony too */ Mend(p, index);
+        if (BugWar) { p.Tower = Raise("psy_tower", p.X, p.Z, 25, 60) ?? p.Tower; if (h.I < m.Held.Length) m.Held[h.I] = false; } // v0.2.1: its link rises with it (pits and gardens are the person's); the party is the colony's now
         h.Burrow = burrow; h.HomeX = _burrows[burrow].MouthX; h.HomeZ = _burrows[burrow].MouthZ; m.PlaceOf[h.I] = index; GoHome(h, true);
         Think($"A new place on the {NameOf(o.Good).ToLowerInvariant()} field: its burrow, dig, psy tower and gardens rising. Nests once the burrow stands", bx, bz);
     }
@@ -152,6 +157,7 @@ public sealed partial class BattleSim
     private void Mend(HivePlace p, int k)
     {
         var w = _w!; var o = p.Field >= 0 ? w.Planet.Patches[p.Field] : null; var hive = p == _hive.Places[0];
+        if (BugWar) { if (!hive && p.Warren is null && p.Den is { Stands: true }) p.Warren = RaiseWarren(p); return; } // v0.2.1: the person grows pits, gardens and towers; a colony's home grows by itself, once
         var lacks = (p.Pit is null || p.Pit.Ruin) && o is { Left: > 0 } || !hive && (p.Tower is null || p.Tower.Ruin) || p.Garden is null || p.Garden.Ruin || !hive && (p.Garden2 is null || p.Garden2.Ruin);
         if (!Noticed(MendClock + k, lacks)) return; if ((_tick / 20) % 10 != 0 && p.Pit is not null && p.Tower is not null) return;
         if ((p.Pit is null || p.Pit.Ruin) && o is { Left: > 0 }) p.Pit = Raise("hive_pit", o.X, o.Z, 0, MathF.Min(o.Radius, 40)) ?? p.Pit;
@@ -181,7 +187,7 @@ public sealed partial class BattleSim
     {
         for (var r = near; r <= far; r += MathF.Max(8, (far - near) / 4)) for (var n = 0; n < 12; n++)
         {
-            var b = a + (n % 2 == 0 ? 1 : -1) * (n + 1) / 2 * 0.52f; px = x + r * MathF.Sin(b); pz = z + r * MathF.Cos(b); if (CanBuild(new Told(OrderKind.Build, -1, px, pz, px + MathF.Sin(b), pz + MathF.Cos(b), What: kind)).Can) return true;
+            var b = a + (n % 2 == 0 ? 1 : -1) * (n + 1) / 2 * 0.52f; px = x + r * MathF.Sin(b); pz = z + r * MathF.Cos(b); if (CanBuild(new Told(OrderKind.Build, -1, px, pz, px + MathF.Sin(b), pz + MathF.Cos(b), What: kind), -1).Can) return true; // v0.2.1: the inner rules: the Hive's own growing never meets the person's
         }
         px = pz = 0; return false;
     }
@@ -273,6 +279,7 @@ public sealed partial class BattleSim
         var w = _w!; var m = _hive; ref var v = ref _b[body]; var r = _d.Hive.Returns; if (v.Side == Side.Bugs) { if (NestMake() is { } nest) { var each = r / MathF.Max(1, _d.Household.Size); for (var g = 1; g < WarState.Goods; g++) m.Owed[g] += nest.Cost[(Good)g] * each; } }
         else { m.Owed[(int)Good.Food] += 2 * r; m.Owed[(int)Good.Iron] += r; Taken(ref v); }
         for (var g = 1; g < WarState.Goods; g++) { var whole = (int)m.Owed[g]; if (whole <= 0) continue; m.Owed[g] -= whole; if (!w.Hive.Ruin) { w.Hive.Has[g] += whole; w.In[(int)Side.Bugs, g] += whole; m.Returned += whole; } }
+        m.Points += v.Side == Side.Bugs ? Math.Max(0, Bp.PointsBug) : Math.Max(0, Bp.PointsHuman); // v0.2.1: lesson points for the person who plays the bugs (only a count in any other war)
         ref var t = ref _task[bearer]; t.Duty = Duty.Rest; t.Other = -1;
     }
 

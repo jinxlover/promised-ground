@@ -155,7 +155,7 @@ public sealed partial class BattleData
         MessengerData? Messenger = null, int Places = 128); // v0.1.1 (V011Data.cs); DigCut: track bugrules. v0.1.2 (C0; bugs W1): Messenger (Psybug runners), Places: the most places the Hive keeps in mind
 
     /// <summary>One thing the Hive can learn (<see cref="Lesson"/>), once After is known and MeleeLost, Bill (its melee dead for each of ours) or HumansHome are reached; Settle: seconds until it uses it.</summary>
-    public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0, int BreachLost = 0);
+    public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0, int BreachLost = 0, int Points = 0);
     /// <summary>Bugs mark bodies in a fight and carry them off after. MarkReach: how near a bug marks one; QuietReach: no fight this near; Calm: for so many seconds.</summary>
     public sealed record CarryData(float MarkReach = 30, float QuietReach = 120, float Calm = 20);
 }

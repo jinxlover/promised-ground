@@ -71,7 +71,7 @@ public sealed partial class BattleSim : IWar
 
     public int CopyQueue(int building, Span<QueueNow> into)
     {
-        if (_w is null || Find(building) is not { } s) return 0; if (KindOf(s).Does == Purpose.Fitting) return CopyKitQueue(s, into); /* a fitting hall: Make is the kit (BattleSim.War.Kit.cs) */ var n = 0; foreach (var m in s.Queue)
+        if (_w is null || Find(building) is not { } s) return 0; if (KindOf(s).Does == Purpose.Fitting) return CopyKitQueue(s, into); /* a fitting hall: Make is the kit (BattleSim.War.Kit.cs) */ if (s.Side == Side.Bugs) return CopyNestQueue(s, into); /* v0.2.1: the Hive's or a colony burrow's nests waiting (War/BattleSim.War.BugView.cs) */ var n = 0; foreach (var m in s.Queue)
         {
             // build: two lines, research and the rest; the first of each goes on.
             if (n == into.Length) break; var research = _d.Makes[m].Made == Made.Research; var head = n == Head(s, research); var paid = head && (research ? s.RPaid : s.Paid); into[n] = new QueueNow(m, head ? research ? s.RPart : s.Part : 0, paid, head && !paid ? WhyNot(m) : "", s.Repeats.Contains(m)); /* v0.1.2 (ui-build W4): the loop mark */ n++;

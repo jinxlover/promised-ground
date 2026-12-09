@@ -14,12 +14,13 @@ public sealed partial class BattleSim
     private void Stung(Household h, int by)
     {
         // v0.1.1 (A6): a watcher shot at runs home and wakes nothing; a colony's nest wakes its colony only; the Hive's own (or one no place owns) turns the Hive to war.
-        var m = _hive; var k = (uint)h.I < (uint)m.PlaceOf.Length ? m.PlaceOf[h.I] : -1; if (k >= 0 && m.Doing[h.I] == HiveMind.Watching && _w!.WokenAt < 0) { h.StungAt = _tick; if (!On(CheatKind.CommandBugs)) GoHome(h, true); return; }
-        if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } h.StungAt = _tick; if (h.I < m.Deep.Length) m.Deep[h.I] = false; if (k > 0 && (uint)k < (uint)m.Places.Count) WakePlace(k, h.X, h.Z); else Turn(1, h.X, h.Z); if ((uint)by >= (uint)_b.Length || m.PlaceOf.Length == 0) return;
+        var m = _hive; var k = (uint)h.I < (uint)m.PlaceOf.Length ? m.PlaceOf[h.I] : -1; if (k >= 0 && m.Doing[h.I] == HiveMind.Watching && _w!.WokenAt < 0) { h.StungAt = _tick; if (!SwarmLeaves(h)) GoHome(h, true); return; }
+        if (_tick - h.StungAt > 30 * ISimView.TicksPerSecond) BugsLost(); // v0.2.1: in a war played as the bugs, fast time stops when a nest is stung (once in half a minute)
+        if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } h.StungAt = _tick; if (h.I < m.Deep.Length) m.Deep[h.I] = false; if ((k > 0 || BugWar && k == 0) && (uint)k < (uint)m.Places.Count) WakePlace(k, h.X, h.Z); else Turn(1, h.X, h.Z); if ((uint)by >= (uint)_b.Length || m.PlaceOf.Length == 0) return;
         // Where that came from: one who hurt it from within hive.hear is found there; from further off it knows only the way it came (a mark hive.hear metres along it), as a player sees an alert.
         ref var o = ref _b[by]; var hear = _d.Hive.Hear; float dx = o.X - h.X, dz = o.Z - h.Z, d = MathF.Sqrt(dx * dx + dz * dz); var near = d < hear; float ax = o.X, az = o.Z; if (!near && d > 0) { ax = h.X + dx / d * hear; az = h.Z + dz / d * hear; }
         var p = HomePlace(h); if (p is not null && (ax - p.X) * (ax - p.X) + (az - p.Z) * (az - p.Z) < _d.Hive.Guard * _d.Hive.Guard) { p.ThreatAt = _tick; p.ThreatX = ax; p.ThreatZ = az; } Spotted(ax, az, 1, false, StampOf(h)); if (o.Role != Role.Crew) RecordReach(ax, az, d); // how far our firing line reaches from there (Build 4: where its tunnels come up). Not the guns' crews: shells from kilometres back would leave no ground "outside our reach"
-        if (near && _hive.Doing[h.I] is HiveMind.Home or HiveMind.Scouting && h.Plan != Plan.Attack && !_hive.Wild[h.I] && !On(CheatKind.CommandBugs)) DecideHere(h, new Told(OrderKind.Attack, 0, o.X, o.Z)); // its answer waits hive.delay (v0.1.2: its own, no messenger)
+        if (near && _hive.Doing[h.I] is HiveMind.Home or HiveMind.Scouting && h.Plan != Plan.Attack && !_hive.Wild[h.I] && !SwarmLeaves(h)) DecideHere(h, new Told(OrderKind.Attack, 0, o.X, o.Z)); // its answer waits hive.delay (v0.1.2: its own, no messenger)
     }
 
     /// <summary>The Hive turns to war (v0.1.1: by the three rules of the opening, BattleSim.War.HiveOpen.cs). From here on it is war for good.</summary>
@@ -36,12 +37,12 @@ public sealed partial class BattleSim
         else if (second == 17) WildHive();
         else if (second == 11) { MarkBodies(); if (_tick % 100 == 11) Lessons(); } // the owner's rule on bodies, and what it learns (BattleSim.War.HiveLearn.cs)
         else if (second == 5) StepTunnels(); // its tunnels and bug holes (BattleSim.War.HiveDig.cs)
-        else if (second == 7) StepMessengers(); // v0.1.2 (bugs W1): Psybugs carry news and orders (BattleSim.War.HiveMail.cs)
+        else if (second == 7) { StepMessengers(); StepJoins(); } // v0.1.2 (bugs W1): Psybugs carry news and orders (BattleSim.War.HiveMail.cs); v0.2.1: new Psybugs walk to their nests (BattleSim.War.BugHand.cs)
         if (_tick % 40 == 13) { NestSpread(); HiveEyes(); HiveFinds(); }
         FlushHand(); StepPairs(); Listen(); // v0.1.1: the Listening Posts' red dots (BattleSim.War.Listen.cs)
-        if (w.WokenAt >= 0 && _hive.AwakeAll < 0 && (_tick - w.WokenAt) * Dt >= _d.Hive.Wake) { _hive.AwakeAll = _tick; Think("All of it is awake now, for good", w.Hive.X, w.Hive.Z); }
+        if (w.WokenAt >= 0 && !BugWar && _hive.AwakeAll < 0 && (_tick - w.WokenAt) * Dt >= _d.Hive.Wake) /* v0.2.1: never in a war played as the bugs: each nest sleeps at home until it is used */ { _hive.AwakeAll = _tick; Think("All of it is awake now, for good", w.Hive.X, w.Hive.Z); }
         if (_hive.AwakeAll >= 0 && second == 3) foreach (var h in _houses) if (h.Used > 0 && h.Able > 0) h.Awake = true; // and nests born later are awake too
-        if (w.WokenAt >= 0 && !On(CheatKind.CommandBugs) && _tick >= _hive.ThinkAt) { _hive.ThinkAt = _tick + (int)(MathF.Max(1, _d.Hive.Think) * ISimView.TicksPerSecond); MakeWar(); }
+        if (w.WokenAt >= 0 && !HivePlayed && _tick >= _hive.ThinkAt) { _hive.ThinkAt = _tick + (int)(MathF.Max(1, _d.Hive.Think) * ISimView.TicksPerSecond); MakeWar(); }
     }
 
     // ---- The link. Inside any circle a bug is linked to the whole hive: 2 km round the Hive, a psy tower's reach, a little round a Psybug. Outside every circle: they waver, turn back, and go wild.
@@ -64,7 +65,7 @@ public sealed partial class BattleSim
         {
             if (h.Used == 0 || h.Able == 0 || _hive.PlaceOf[h.I] < 0) continue; var i = h.I; if (Linked(h)) { if (_hive.Wild[i]) { _hive.Wild[i] = false; Think("A wild nest is linked again and calms", h.X, h.Z); GoHome(h, true); } _hive.Cut[i] = -1; continue; }
             if (_hive.Wild[i]) continue; if (_hive.Cut[i] < 0) { _hive.Cut[i] = _tick; if (!fallen && !(_hive.Now?.Nests.Contains(i) ?? false)) { var (x, z) = NearestCircle(h.X, h.Z); DecideHere(h, new Told(OrderKind.Move, 0, x, z)); } } // v0.1.2 (the owner): a party whose Psybugs are dead keeps its last order, then goes wild
-            if (fallen || (_tick - _hive.Cut[i]) * Dt >= _d.Hive.Waver) { _hive.Wild[i] = true; h.Awake = true; LeaveAttack(h.I); _hive.Doing[i] = HiveMind.Home; if (!fallen) Think("A nest lost every link and has gone wild", h.X, h.Z); }
+            if (fallen || (_tick - _hive.Cut[i]) * Dt >= _d.Hive.Waver) { _hive.Wild[i] = true; if (i < _hive.Held.Length) _hive.Held[i] = false; h.Awake = true; LeaveAttack(h.I); _hive.Doing[i] = HiveMind.Home; if (!fallen) Think("A nest lost every link and has gone wild", h.X, h.Z); }
         }
         if (fallen && !_hive.FallSaid) { _hive.FallSaid = true; Think("The Hive has fallen. Every link is gone: what is left runs wild", w.Hive.X, w.Hive.Z); }
     }
@@ -95,7 +96,7 @@ public sealed partial class BattleSim
     private void Think(string words, float x, float z) { var m = _hive; m.Thoughts[m.ThoughtN++ % m.Thoughts.Length] = new Thought(_tick, words, x, z); }
     public int CopyThoughts(Span<Thought> into) { var m = _hive; var n = Math.Min(Math.Min(m.ThoughtN, m.Thoughts.Length), into.Length); for (var k = 0; k < n; k++) into[k] = m.Thoughts[(m.ThoughtN - 1 - k) % m.Thoughts.Length]; return n; }
 
-    public int CopyLinks(Span<LinkNow> into) { if (_w is not { } w) return 0; var n = 0; foreach (var s in w.Buildings) { if (n == into.Length) break; if (s.Side != Side.Bugs || !StandsSeen(s) || !s.Known && !ShowAll) continue; /* Build 5 (fog): as last seen */ var d = KindOf(s); if (d.Does is Purpose.Headquarters or Purpose.Tower) into[n++] = new LinkNow(s.Number, s.X, s.Z, d.Does == Purpose.Tower ? d.Reach : _d.Hive.Link); } return n; }
+    public int CopyLinks(Span<LinkNow> into) { if (_w is not { } w) return 0; var n = 0; foreach (var s in w.Buildings) { if (n == into.Length) break; if (s.Side != Side.Bugs || (Viewer == Side.Bugs ? !s.Stands : !StandsSeen(s) || !s.Known && !ShowAllNow)) continue; /* Build 5 (fog): as last seen; v0.2.1: the bugs' own player knows its own circles as they are */ var d = KindOf(s); if (d.Does is Purpose.Headquarters or Purpose.Tower) into[n++] = new LinkNow(s.Number, s.X, s.Z, d.Does == Purpose.Tower ? d.Reach : _d.Hive.Link); } return n; }
 
     /// <summary>Which way a waiting household looks: away from its home, the way trouble comes from.</summary>
     private Vector3 Facing(Household h) { if (WatchFacing(h, out var at)) return at; /* v0.1.1: a watcher looks at us */ var p = HomePlace(h); var w = _w!; float x = p?.X ?? w.Hive.X, z = p?.Z ?? w.Hive.Z, dx = h.X - x, dz = h.Z - z; if (dx * dx + dz * dz < 1) dx = 1; return new(h.X + dx * 4, 0, h.Z + dz * 4); }

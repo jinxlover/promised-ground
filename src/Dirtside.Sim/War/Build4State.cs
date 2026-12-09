@@ -17,6 +17,8 @@ internal struct Tunnel
 {
     public byte State; public int Bier, BierId, Nest, HoleA, SlotA, Hole, SlotB, Since, Due, Ways, Way, MarkAt, Paid; public float X, Z, StartX, StartZ, AimX, AimZ, HoleX, HoleZ, Dug, MarkX, MarkZ, MarkR;
     public bool Under, Felt, Told, Post, Ordered, Blocked;
+    /// <summary>v0.2.1: ordered by the person (a war played as the bugs): it goes under and opens without the Hive's seat.</summary>
+    public bool Player;
 }
 
 /// <summary>A group of what the Hive knows of us (owned by the probes track; R section 6; War/BattleSim.War.HiveProbe.cs): what it saw there and when, its probes and what they found.

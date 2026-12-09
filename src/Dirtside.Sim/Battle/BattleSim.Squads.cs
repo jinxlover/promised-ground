@@ -195,7 +195,7 @@ public sealed partial class BattleSim
     {
         if (_w is null || (uint)group >= (uint)Infantry) return false; var head = _squads[group].Band; var any = false;
         for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (k != group && (head < 0 || q.Band != head) || q.Trade != Trade.Soldiers || q.Truck >= 0 || EngineerOf(q) < 0) continue; q.Site = s.Number; q.SiteAt = s.Slot; any = true; }
-        if (!any) return false; s.Why = "Waiting for the squad's engineer"; Give(new Dirtside.Sim.Order(OrderKind.Move, group, s.X, s.Z)); return true;
+        if (!any) return false; s.Why = "Waiting for the squad's engineer"; GiveAny(new Dirtside.Sim.Order(OrderKind.Move, group, s.X, s.Z)); return true;
     }
 
     /// <summary>v0.1.6 (item 4, the owner: "It should intelligently distribute targets among other artillery guns within range of it this way on average shots are spread more"):
