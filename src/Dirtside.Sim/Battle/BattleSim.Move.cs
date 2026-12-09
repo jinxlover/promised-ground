@@ -49,7 +49,7 @@ public sealed partial class BattleSim
     {
         var d0 = RoomOf(i, in b); if (d0 < 0) return; ref readonly var m = ref _s[d0];
         float dx = b.X - m.X, dz = b.Z - m.Z, d = MathF.Sqrt(dx * dx + dz * dz), room = RoomAt(in m, dx, dz, d);
-        if (!b.InTrench && InLane(i, dx, dz, out var sx, out var sz) is > 0 and var deep) { var w = deep / _d.Steer.LaneWide * 4; px += sx * w; pz += sz * w; } // v0.1.8: out of his line of fire, sideways
+        if (!b.InTrench && _task[i].Node < 0 && InLane(i, dx, dz, out var sx, out var sz) is > 0 and var deep) { var w = deep / _d.Steer.LaneWide * 4; px += sx * w; pz += sz * w; } // v0.1.8: out of his line of fire, sideways (not a man bound for a trench post: he must reach it)
         if (d >= room) return;
         if (d < 0.02f) { dx = (i & 1) == 0 ? 1 : -1; dz = 0.3f; d = MathF.Sqrt(dx * dx + dz * dz); }
         var p = (room - d) / room * 7; px += dx / d * p; pz += dz / d * p;
