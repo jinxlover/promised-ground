@@ -128,6 +128,8 @@ public sealed record PlaySetup(ulong Seed = 7, int Bugs = 3000, int Men = 300, s
     public WarSetup? War { get; init; }
     /// <summary>A save to go on with instead of a new war. The running war's own setup doesn't have it: "Again" means from the beginning.</summary>
     public string? Save { get; init; }
+    /// <summary>v0.1.5: the menu's Spectate battle (data/spectate.json) instead: nobody plays it; Seed, Bugs, Men and Data above don't count.</summary>
+    public bool Spectate { get; init; }
 }
 
 /// <summary>This frame's hands. Whoever uses something clears it, so the next part doesn't use it too. Keys by name: "G", "Space", "F1", "1".</summary>

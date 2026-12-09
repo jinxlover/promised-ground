@@ -44,7 +44,7 @@ public sealed class ProblemReport
     /// <summary>The PC and the game in a few lines, for a comment on the game's page. A crash brings its own first lines.</summary>
     public static string Short(Exception? e)
     {
-        var b = new StringBuilder(Homes.Name + " "); b.Append(BattleTape.GameVersion).Append("\r\n").Append(About).Append("\r\n"); if (BattleTape.Current is { } t) b.Append(CultureInfo.InvariantCulture, $"Battle {t.Setup.Seed}, {t.Setup.Bugs} bugs, {t.Setup.Men} people, tick {GameLog.Tick}\r\n");
+        var b = new StringBuilder(Homes.Name + " "); b.Append(BattleTape.GameVersion).Append("\r\n").Append(About).Append("\r\n"); if (BattleTape.Current is { Setup.Spectate: true }) b.Append(CultureInfo.InvariantCulture, $"Spectate battle, tick {GameLog.Tick}\r\n"); /* v0.1.5 */ else if (BattleTape.Current is { } t) b.Append(CultureInfo.InvariantCulture, $"Battle {t.Setup.Seed}, {t.Setup.Bugs} bugs, {t.Setup.Men} people, tick {GameLog.Tick}\r\n");
         if (e is not null) foreach (var l in e.ToString().Split('\n').Take(9)) b.Append(Homes.Hide(l.TrimEnd('\r'))).Append("\r\n"); return b.ToString();
     }
     /// <summary>Windows, processor, card, graphics: set when the game starts.</summary>

@@ -25,7 +25,7 @@ public sealed partial class PlayApp : IKeysHost
     public const string Usage = "usage: Dirtside --play [--war [--half METRES] [--apart METRES]] [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash|lost|start|low|panels: that part; --script FILE: what the file says, see PlaySmoke.Script.cs; --pretend novulkan|old|feature|noray|full|small: as on a PC like that)";
     private const double Tick = 1.0 / ISimView.TicksPerSecond; private static readonly float[] BattleSpeeds = [0.25f, 0.5f, 1, 2, 4], WarSpeeds = [0.25f, 0.5f, 1, 2, 4, 16, 64];
     /// <summary>A war has fast time too: 16x and 64x, which run through IWar.Run and stop by themselves when something happens.</summary>
-    private float[] Speeds => _sim is { AtWar: true } ? WarSpeeds : BattleSpeeds;
+    private float[] Speeds => _sim is { AtWar: true, Spectated: false } ? WarSpeeds : BattleSpeeds; // v0.1.5: a spectate battle is a war, watched at the battle's speeds
     /// <summary>Why fast time stopped by itself, and until when it is said.</summary>
     public string Stopped { get; private set; } = ""; private double _stoppedUntil;
     /// <summary>From this speed on, the rules run many ticks at once while all is quiet.</summary>
@@ -68,7 +68,7 @@ public sealed partial class PlayApp : IKeysHost
 
     public static int Start(string[] args)
     {
-        var smoke = args[0] == "--play-smoke"; var minutes = 0.0; string? folder = null, data = null, quality = null, replay = null, only = null, script = null; var check = false; WarSetup? war = null; ulong seed = 7; int? bugs = null, men = null;
+        var smoke = args[0] == "--play-smoke"; var minutes = 0.0; string? folder = null, data = null, quality = null, replay = null, only = null, script = null; bool check = false, spectate = false; WarSetup? war = null; ulong seed = 7; int? bugs = null, men = null;
         try
         {
             for (var i = 0; i < args.Length; i++)
@@ -88,12 +88,12 @@ public sealed partial class PlayApp : IKeysHost
         {
             if (war is not null && bugs is { } many) war = war with { Bugs = many }; if (war is not null && men is { } people) war = war with { Squads = people / 11 }; if (smoke) { SettingsState.Usual = Path.Combine(folder!, "balance"); SettingsClipboard.Copy = _ => true; if (Directory.Exists(SettingsState.Usual)) Directory.Delete(SettingsState.Usual, true); }
             if (smoke) { Directory.CreateDirectory(folder!); File.Delete(Path.Combine(folder!, "play.json")); GameLog.Start(Path.Combine(SettingsState.Usual, "logs"), Machine(args)); if (minutes > 0) { Console.SetOut(new GameLog.Printed(false)); Console.SetError(new GameLog.Printed(true)); } }
-            if (replay is not null) { var r = ProblemReport.Open(replay); seed = r.Setup.Seed; bugs = r.Setup.Bugs; men = r.Setup.Men; data = r.Setup.Data; war = r.Setup.War; GameLog.Say(Area.Game, $"Playing back {replay}: {r.Events.Count} things in {r.End / 20.0:0.0} s, recorded by version {r.Version}"); }
+            if (replay is not null) { var r = ProblemReport.Open(replay); seed = r.Setup.Seed; bugs = r.Setup.Bugs; men = r.Setup.Men; data = r.Setup.Data; war = r.Setup.War; spectate = r.Setup.Spectate; GameLog.Say(Area.Game, $"Playing back {replay}: {r.Events.Count} things in {r.End / 20.0:0.0} s, recorded by version {r.Version}"); }
             var file = smoke ? Path.Combine(folder!, "play.json") : PlaySettings.Usual; var settings = PlaySettings.Load(file); _mark = Path.Combine(Path.GetDirectoryName(file)!, "starting.txt"); var note = Before(ref settings); if (quality is not null) settings = settings with { Quality = quality, First = false };
             var last = SettingsState.LastUsed(new PlaySetup(seed, settings.Bugs, settings.Men)); settings = settings with { Bugs = last.Bugs, Men = last.Men };
             DisableProcessWindowsGhosting(); if (!Glfw.Init()) { var code = Glfw.GetError(out var message); throw new PlainTrouble("Windows could not open a window for the game.\n\n" + PlainTrouble.Driver, $"GLFW: {code} {message}"); }
             try { if (GpuContext.Pretend != "novulkan") _ = Vulkan.GetInstanceProcAddr; } catch (Exception e) { Glfw.Terminate(); throw new PlainTrouble("This PC has no Vulkan, which the game draws with.\n\n" + PlainTrouble.Driver, "Vulkan could not be loaded", e); } // loads Vulkan, which Glfw can't find by itself
-            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, replay is null ? data ?? last.Data : data) { Replay = replay, War = war is null || bugs is null || replay is not null ? war : war with { Bugs = bugs.Value } }, smoke ? new PlaySmoke(folder!, minutes) { Only = only, Script = script } : null, note).Run(); } finally { Glfw.Terminate(); }
+            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, replay is null ? data ?? last.Data : data) { Replay = replay, Spectate = spectate, War = war is null || bugs is null || replay is not null ? war : war with { Bugs = bugs.Value } }, smoke ? new PlaySmoke(folder!, minutes) { Only = only, Script = script } : null, note).Run(); } finally { Glfw.Terminate(); }
         }
         catch (NotNow) { GameLog.Say(Area.Game, "The player chose not to start."); return 0; } catch (Exception e) { Trouble(e, smoke); return 1; } finally { GameLog.End(); }
     }
@@ -232,11 +232,18 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>v0.1.3 (look, playtest #22): in a war north is up the window (PlayCamera.NorthYaw), as on the New Game map and the minimap; the ship sits below the middle.</summary>
     private void Start(bool now)
     {
+        if (_sim is { } watched && watched.Watching(out var at, out var ahead, out var width)) { var yaw = MathF.Atan2(-ahead.X, -ahead.Y) * 180 / MathF.PI; if (_camera is { } c) c.StartYaw = yaw; _camera?.GoTo(at, width, yaw, now); return; } // v0.1.5: behind the line, the bugs up the window
         var war = _sim is { AtWar: true }; if (_camera is { } cam) cam.StartYaw = war ? PlayCamera.NorthYaw : PlayCamera.LineYaw;
         if (war && _sim!.Building(_sim.War.Ours, out var ship)) _camera?.GoTo(new Vector2(ship.X, ship.Z - 60), 220, PlayCamera.NorthYaw, now); else _camera?.GoTo(Line, now && _menu.Front ? 125 : LineWidth, war ? PlayCamera.NorthYaw : PlayCamera.LineYaw, now);
     }
     /// <summary>The trench in the lower half of the window, the ground the bugs come over above it.</summary>
     private static readonly Vector2 Line = new(-28, 0); private const float LineWidth = 115;
+    /// <summary>v0.1.5: the menu's Spectate battle (data/spectate.json): nobody plays it.</summary>
+    public void Spectate() => Begin(new PlaySetup(0, 0, 0) { Spectate = true });
+    /// <summary>v0.1.5: the parts a spectate battle has: those that only show (what is known of the land, the signs when the view is wide). None that commands, builds or cheats.</summary>
+    public static readonly Type[] Watching = [typeof(WarSight), typeof(WarMarks)];
+    /// <summary>The parts a battle of this setup is made with, by type: all there are, or in a spectate battle only <see cref="Watching"/>.</summary>
+    public static IEnumerable<Type> PartsFor(PlaySetup setup) => Assembly.GetExecutingAssembly().GetTypes().Where(t => !t.IsAbstract && typeof(IPlayPart).IsAssignableFrom(t) && t.GetConstructor([typeof(PlayContext)]) is not null && (!setup.Spectate || Watching.Contains(t))).OrderBy(t => t.FullName, StringComparer.Ordinal);
     /// <summary>The same setup again plays the same recording again; any other is a battle of the player's own.</summary>
     public void Begin(PlaySetup setup) => _want = setup == Setup ? setup : setup with { Replay = null };
     /// <summary>Plays a problem report back.</summary>
@@ -262,6 +269,7 @@ public sealed partial class PlayApp : IKeysHost
 
     private static BattleSim Make(PlaySetup s, int spareMen, int spareBugs, bool noCaps = false)
     {
+        if (s.Spectate) return SpectatePlan.Load().Make(); // v0.1.5: the one fixed battle
         if (s.Save is { } file) { var saved = WarSave.Load(file); WarSave.Prepare(saved); return saved; } if (s.War is { } war) { var begun = BattleSim.NewWar(s.Seed, war, s.Data is { } own ? BattleData.Load(own) : null); WarSave.Prepare(begun); return begun; }
         var earth = new Earth(new Land(s.Seed)); return new BattleSim(new BattleSetup(s.Seed, s.Bugs, s.Men, BattleField.Country(earth, s.Seed, s.Men)) { Gathered = true, SpareMen = spareMen, SpareBugs = spareBugs, NoCaps = noCaps, Data = s.Data is { } d ? BattleData.Load(d) : null });
     }
@@ -282,7 +290,7 @@ public sealed partial class PlayApp : IKeysHost
             Ground = at => _ui.Busy || _menu.Open || at.X < 0 || at.Y < 0 || at.X > _ui.Size.X || at.Y > _ui.Size.Y ? null : view.Under(at), Pick = Pick,
         };
         view.Set(_ui.Size, _picture.Aspect, hand.OriginX, hand.OriginZ); _ui.Project = view.Project; _sound ??= new PlaySound(_bank, camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
-        foreach (var t in Assembly.GetExecutingAssembly().GetTypes().Where(t => !t.IsAbstract && typeof(IPlayPart).IsAssignableFrom(t) && t.GetConstructor([typeof(PlayContext)]) is not null).OrderBy(t => t.FullName, StringComparer.Ordinal)) _parts.Add((IPlayPart)t.GetConstructor([typeof(PlayContext)])!.Invoke([c]));
+        foreach (var t in PartsFor(Setup)) _parts.Add((IPlayPart)t.GetConstructor([typeof(PlayContext)])!.Invoke([c]));
         _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++; Arrived(c, from); foreach (var p in _parts) if (p is DirectPart d) { _direct = d; d.Hand = hand; } else if (p is Commands k) k.CameraHand = hand; c.Hand = hand; /* v0.1.2 (rtsui) */ // Build 5 (item 31): a double click follows
         GC.Collect(2, GCCollectionMode.Aggressive, true, true); // what was read to make the picture, gigabytes of it, goes back to Windows now, not in the middle of the battle
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; // v0.1.3 (perf, playtest 11): from here on, no full blocking tidy-up while the battle runs
@@ -333,7 +341,7 @@ public sealed partial class PlayApp : IKeysHost
         // Direct control first, with the real hands: its keys win over the hidden interface, the build bar, the commands and the menu (KeyMap.DirectKeys). It sends the hands to the rules
         // now, between steps, so they are latched before the next tick is stepped ahead.
         _watch.Lap("window"); if (!_menu.Open) { _direct?.Steer(c, input); _watch.Lap("Direct control"); } _hands.Want(_direct is { WantsCursor: true } && !_menu.Open);
-        var hands = _bare.Step(input, _menu.Open, _sim!.End != BattleEnd.None, c.Map["hide"]); if (!_menu.Open) SaveKeys(input); if (!_menu.Open) foreach (var p in _parts) { if (ReferenceEquals(p, _direct)) continue; p.Update(c, hands); _watch.Lap(p.Name); } Keys(c, input);
+        var hands = _bare.Step(input, _menu.Open, _sim!.End != BattleEnd.None, c.Map["hide"]); if (!_menu.Open && !Setup.Spectate) SaveKeys(input); if (!_menu.Open) foreach (var p in _parts) { if (ReferenceEquals(p, _direct)) continue; p.Update(c, hands); _watch.Lap(p.Name); } Keys(c, input);
         if (c.Direct != DirectView.None && c.Speed > 0) { c.Speed = 1; _was = 1; } // driving by hand: 1x, pause still works
         SlowDown(c); // v0.1.1 (A3 note 22): the tutorial asked for 1x
         _camera!.Letters = c.Map.Wasd; _camera.PanSpeed = Settings.PanSpeed / 100; // W A S D move the view only in that layout (CONTROLS.md 2); the menu's panning speed
@@ -341,7 +349,7 @@ public sealed partial class PlayApp : IKeysHost
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); _direct?.Place(c, (float)Math.Clamp((_time - c.Live.TickTime) * ISimView.TicksPerSecond, 0, 1), _dt); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape!.From is not null && !_tape.Playing && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ);
         _sound!.Volume = Settings.Volume * (_menu.Open ? AudioData.Current.MenuDuck : 1); var master = Master(); _sound.Audio.Levels(master, Settings.InterfaceVolume, Settings.AmbienceVolume); _sound.Music(Fighting(), _menu.Front, Settings.MusicVolume * master); /* v0.1.2 (app): master, interface, ambience, quiet behind */ _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
-        if (_menu.Open) _menu.Draw(ui); else if (_bare.On) { c.Labels.Skip(); BareNote(ui); } else { ui.Deeds = c.Deeds; foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } c.Labels.Draw(ui, input.Mouse); _watch.Lap("Labels"); _script?.Draw(ui); TopLine(c, ui); RealSpeedLine(c, ui); Ending(ui); } SaveWords(ui); ui.End(); _watch.Lap("window");
+        if (_menu.Open) _menu.Draw(ui); else if (_bare.On) { c.Labels.Skip(); BareNote(ui); } else { ui.Deeds = c.Deeds; foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } c.Labels.Draw(ui, input.Mouse); _watch.Lap("Labels"); _script?.Draw(ui); TopLine(c, ui); RealSpeedLine(c, ui); if (!Setup.Spectate) Ending(ui); } SaveWords(ui); ui.End(); _watch.Lap("window");
         if (!_swapchain.TryAcquire(out var image, out var poor)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
         _watch.Lap("waiting for the screen"); if (_wantReport) { _wantReport = false; _photo = true; _swapchain.RequestCapture(); } AskShot(); var (wrote, waited) = (_gpu.RecordMs, _gpu.WaitMs); _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; } TookShot();
         _drawn = _time; _watch.Add("writing for the card", _gpu.RecordMs - wrote); _watch.Add("the card", _gpu.WaitMs - waited); _watch.Skip(); if (!_swapchain.Present(image) || poor) _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); _watch.Lap("waiting for the screen"); if (_photo) Photographed(c); Measured();
@@ -431,7 +439,7 @@ public sealed partial class PlayApp : IKeysHost
     {
         if (input.Ctrl && input.Take("F12")) _wantReport = true; if (input.Take("F11")) SetFullScreen(!Settings.FullScreen);
         if (input.Take("Escape")) { if (!_menu.Open) _menu.Show(); else if (_menu.Shown != PlayMenu.Page.None) _menu.Shown = PlayMenu.Page.None; else if (!_menu.Front) Continue(); }
-        if (_menu.Open) return; if (input.Take("Pause") || c.Direct != DirectView.None && input.Take("P")) Pause(c); if (input.Take("Space")) Pause(c); if (input.Take("Equal") || input.Take("KpAdd")) Faster(c, 1); if (input.Take("Minus") || input.Take("KpSubtract")) Faster(c, -1); if (_sim is not { AtWar: true } && input.Take("Home")) GoHome(); // v0.1.3 (playtest #1): in a war Home is the Headquarters key only (CommandsCamera.cs), never the battle's look at the fighting
+        if (_menu.Open) return; if (input.Take("Pause") || c.Direct != DirectView.None && input.Take("P")) Pause(c); if (input.Take("Space")) Pause(c); if (input.Take("Equal") || input.Take("KpAdd")) Faster(c, 1); if (input.Take("Minus") || input.Take("KpSubtract")) Faster(c, -1); if ((_sim is not { AtWar: true } || Setup.Spectate) && input.Take("Home")) GoHome(); /* v0.1.5: in a spectate battle, back behind the line */ // v0.1.3 (playtest #1): in a war Home is the Headquarters key only (CommandsCamera.cs), never the battle's look at the fighting
     }
     /// <summary>v0.1.1 (A3 note 22): the tutorial asked for 1x: above 1x the speed, and the speed a pause comes back to, become 1x.</summary>
     private void SlowDown(PlayContext c) { if (!c.SlowDown) return; c.SlowDown = false; if (c.Speed > 1) c.Speed = 1; if (_was > 1) _was = 1; }
@@ -440,6 +448,7 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>The line, or where most has happened in the last seconds.</summary>
     private void GoHome()
     {
+        if (Setup.Spectate) { Start(now: false); return; }
         var k = 0; for (var i = 1; i < _heat.Length; i++) if (_heat[i] > _heat[k]) k = i; if (_heat[k] < 4) { _camera?.GoTo(Line, LineWidth, _camera.StartYaw); return; } var sum = Vector3.Zero;
         for (var z = -1; z <= 1; z++) for (var x = -1; x <= 1; x++) if (k % Side + x is >= 0 and < Side and var i && k / Side + z is >= 0 and < Side and var j) { var w = _heat[j * Side + i]; sum += new Vector3((i + 0.5f - Side / 2) * Cell, (j + 0.5f - Side / 2) * Cell, 1) * w; }
         _camera?.GoTo(new Vector2(sum.X, sum.Y) / sum.Z, 95, _camera.StartYaw);
@@ -465,8 +474,9 @@ public sealed partial class PlayApp : IKeysHost
     private void TopLine(PlayContext c, Ui ui)
     {
         DevPart? dev = null; foreach (var p in _parts) if (p is DevPart d) dev = d; var speeds = Speeds; // fps only while the developer panel is open
-        var ask = _strip.Draw(ui, c.War, _time, c.Speed, speeds, _counts.AsSpan(0, Counts(c)), dev is { Open: true } ? Fps : -1, out var chosen);
-        DayDial.Draw(ui, c.War); // v0.1.2 (C0 hook): the sun and moon dial on the top bar (night W1)
+        var watch = Setup.Spectate; // v0.1.5: a spectate battle's bar: the clock, ours and the bugs, the frame rate, pause, speeds and the menu; Restart under it
+        var ask = _strip.Draw(ui, watch ? null : c.War, _time, c.Speed, speeds, _counts.AsSpan(0, watch ? Watched() : Counts(c)), dev is { Open: true } || watch ? Fps : -1, out var chosen);
+        if (watch) Restart(ui); else DayDial.Draw(ui, c.War); // v0.1.2 (C0 hook): the sun and moon dial on the top bar (night W1)
         switch (ask)
         {
             case HudStrip.Ask.Pause: Pause(c); break; case HudStrip.Ask.Menu: _menu.Show(); break;
@@ -503,12 +513,23 @@ public sealed partial class PlayApp : IKeysHost
         _counts[1] = new("Soldiers", "Sol", w.Soldiers); _counts[2] = new("Engineers", "Eng", w.Engineers); _counts[3] = new("Labourers", "Lab", w.Labourers, Text: _labText, Tip: LabTip, Warn: w.LabourersIdle <= 0); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true);
         return 5; // v0.1.4 (note 7, the owner): no idle-buildings count here; its key still shows the next idle building (WarPanels)
     }
+    /// <summary>v0.1.5: a spectate battle's counts, everybody alive on each side as the rules count them (the battle's tally, not the bodies drawn): people standing, people down, bugs.</summary>
+    private int Watched()
+    {
+        var t = _sim!.Tally; var n = 0; _counts[n++] = new("People", "Ppl", t.Men); if (t.Down > 0) _counts[n++] = new("Down", "Dn", t.Down); _counts[n++] = new("Bugs", "Bugs", t.Bugs, true); return n;
+    }
+    /// <summary>v0.1.5: Restart, under the right of the top bar: the same spectate battle from its beginning.</summary>
+    private void Restart(Ui ui)
+    {
+        const float wide = 120; var r = _strip.Right; if (ui.Panel("restart", "", new Vector2(MathF.Max(0, r.Z - wide - UiStyle.Pad), r.W + 4), new Vector2(wide, 0), movable: false) && ui.Button("Restart", wide - 24)) Begin(Setup);
+        ui.EndPanel();
+    }
     private const string IdleCall = "top.idle", LabTip = "Labourers free / owned"; private int _labFree = -1, _labAll = -1; private string _labText = "";
     private int _popUsed = -1, _popCap = -1, _popLab = -1, _popSol = -1; private string _popText = "", _popTip = "";
 
     private void Loading(PlayInput input, Vector2 window, string typed)
     {
-        Blank(input, window, typed, $"Making the land and the battle: {Setup.Bugs} bugs, {Setup.Men} people..."); if (_making is not { IsCompleted: true } made) return; _making = null;
+        Blank(input, window, typed, Setup.Spectate ? "Making the battle..." : $"Making the land and the battle: {Setup.Bugs} bugs, {Setup.Men} people..."); if (_making is not { IsCompleted: true } made) return; _making = null;
         try { var sim = made.GetAwaiter().GetResult(); if (Battles > 0 && !_keepMenu) _menu.Close(); _keepMenu = false; Show(sim); }
         catch (Exception e) when (Setup.Save is not null)
         {

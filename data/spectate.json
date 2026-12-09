@@ -1,0 +1,27 @@
+{
+  "_": "v0.1.5: the one battle of the main menu's Spectate battle (src/Dirtside.Sim/Spectate.cs). Nobody plays it; it is the same every time, so effects can be compared between builds. Distances in metres, times in seconds of battle. These are first numbers: change them freely. numbers: battle-file numbers changed for this battle only (keys as in the settings): it starts at dusk and runs into the night, with a longer day than a war has so the night lasts past the last wave (dark from about 90 s to about 11 minutes); nobody lands at the ship. tankShells: seconds between the tanks' shells being filled up (no trucks come). switches: cheat switches it runs with.",
+  "seed": 8,
+  "war": { "_": "a small planet: half: half its size; apart: ship to Hive; hiveBugs: bugs at home round the Hive; out: the front line stands this far from the ship towards the Hive, moved on in steps of step (either way) until its ground is dry and free", "half": 1600, "apart": 2400, "hiveBugs": 500, "out": 650, "step": 25 },
+  "trenches": [
+    { "_": "the front line: back 0, long, squads of soldiers in it", "back": 0, "long": 440, "squads": 40 },
+    { "_": "the second line", "back": 45, "long": 280, "squads": 14 }
+  ],
+  "guns": { "_": "pits in rows behind the front line, back metres, gap metres apart; full of shells", "howitzers": 12, "howitzersBack": 170, "mortars": 12, "mortarsBack": 85, "gap": 16 },
+  "tanks": { "_": "rows behind the front line, gap metres apart (war.json battleTank.most and gunTank.most are the most there can be)", "ox": 6, "oxBack": 22, "howitzerTanks": 4, "howitzerTanksBack": 120, "gap": 65 },
+  "waves": [
+    { "_": "at: second it is put down; nests of size bugs, fire of them fire nests; out metres in front of the line, across wide metres; sent at the line. The first two come close and many at once, so they reach the trench in the first minutes and the line has to fight for it", "at": 1, "nests": 10, "size": 125, "fire": 2, "out": 150, "wide": 320 },
+    { "at": 40, "nests": 10, "size": 125, "fire": 2, "out": 250, "wide": 380 },
+    { "at": 110, "nests": 6, "size": 125, "fire": 1, "out": 320, "wide": 420 },
+    { "at": 180, "nests": 6, "size": 125, "fire": 2, "out": 340, "wide": 420 },
+    { "at": 250, "nests": 7, "size": 125, "fire": 2, "out": 360, "wide": 460 },
+    { "at": 330, "nests": 7, "size": 125, "fire": 2, "out": 360, "wide": 460 },
+    { "at": 420, "nests": 8, "size": 125, "fire": 3, "out": 380, "wide": 480 },
+    { "at": 510, "nests": 8, "size": 125, "fire": 3, "out": 380, "wide": 500 }
+  ],
+  "barrage": { "_": "every so many seconds the pits and the howitzer tanks fire at the thickest bugs between from and to metres in front of the line, counted in squares of cell metres (at most 64 by 64 squares); each fires at a strip wide metres across; with no bugs in reach they look again after retry seconds", "every": 20, "from": 60, "to": 650, "retry": 3, "wide": 40, "cell": 25 },
+  "advance": { "_": "at that second the Ox tanks drive out metres in front of the line and hold there", "at": 330, "out": 70 },
+  "tankShells": 30,
+  "switches": [ "EndlessAmmo", "NoPanic" ],
+  "look": { "_": "the camera starts back metres behind the middle of the front line, the view width metres wide, looking at the bugs", "back": 60, "width": 260 },
+  "numbers": { "planet.look.day.start": 0.84, "planet.look.day.length": 2600, "war.start.engineers": 0, "war.start.workers": 0, "war.start.transports": 0 }
+}

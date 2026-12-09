@@ -1,0 +1,48 @@
+# v0.1.5: Spectate battle (data/spectate.json), started from the main menu as a player would. Pictures at set moments, frame times measured (the "measure" and "clock"
+# lines print mean, worst and the slowest frames into the log), then Restart and a picture of the same battle from its start. The owner runs it (agents don't run the game):
+# python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/out/spectate-smoke --script tools/spectate.smoke.txt
+# Pictures and the log go to E:/Dirtside-data/out/spectate-smoke. Battle time: about 6 minutes, mostly at 4x. In the rules-only check a few bugs reach the front trench from about 55 s; the real fight in it (20 or more bugs) starts at about 116 s, after the second wave.
+wait 30
+click Arrows
+click Spectate battle
+until 2
+pic s002_start
+measure 300 the start: the line from behind, dusk
+speed 4
+until 25
+speed 1
+pic s025_first_wave
+measure 300 the first wave coming in under the barrage
+speed 4
+until 125
+speed 1
+pic s125_trench_fight
+measure 300 the trench fight, night falling
+speed 4
+until 170
+speed 1
+pic s170_night
+measure 300 the night fight
+mouse 0.5 0.5
+wheel -6
+wait 60
+pic s175_wide
+measure 300 the whole line from far off
+key Home
+wait 60
+speed 4
+clock on
+until 335
+clock off 170 to 335 s of battle at 4x
+speed 1
+pic s335_ox_out
+measure 300 the Ox tanks drive out
+key Space
+wait 30
+pic s336_paused
+key Space
+click Restart
+wait 120
+until 3
+pic restart_003
+state

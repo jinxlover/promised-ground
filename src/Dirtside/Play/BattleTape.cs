@@ -34,7 +34,7 @@ public sealed class BattleTape : IDoor
     /// <param name="file">Where the recording is kept while the game runs, or null.</param>
     public BattleTape(BattleSim sim, PlaySetup setup, int spareMen, int spareBugs, BattleNumbers numbers, Recording? from = null, string? file = null)
     {
-        _sim = sim; Setup = setup; _numbers = numbers; _from = from; _file = file; _head.Append(CultureInfo.InvariantCulture, $"Battle recording 1\nversion {GameVersion}\nseed {setup.Seed}\nbugs {setup.Bugs}\nmen {setup.Men}{(setup.War is { } w ? FormattableString.Invariant($"\nwar {w.Half} {w.Apart} {w.Squads} {w.Bugs} {w.Stock} {(w.Works ? 1 : 0)} {w.Common} {w.Rich} {w.Pool}") : "")}{(setup.Save is null ? "" : $"\nsave from tick {sim.Tick}")}\nspare {spareMen} {spareBugs}\nnumbers {(setup.Data is null ? "own" : "battle folder")}\nbegan {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n---");
+        _sim = sim; Setup = setup; _numbers = numbers; _from = from; _file = file; _head.Append(CultureInfo.InvariantCulture, $"Battle recording 1\nversion {GameVersion}\nseed {setup.Seed}\nbugs {setup.Bugs}\nmen {setup.Men}{(setup.War is { } w ? FormattableString.Invariant($"\nwar {w.Half} {w.Apart} {w.Squads} {w.Bugs} {w.Stock} {(w.Works ? 1 : 0)} {w.Common} {w.Rich} {w.Pool}") : "")}{(setup.Spectate ? "\nspectate" : "")}{(setup.Save is null ? "" : $"\nsave from tick {sim.Tick}")}\nspare {spareMen} {spareBugs}\nnumbers {(setup.Data is null ? "own" : "battle folder")}\nbegan {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n---");
         if (setup.Data is { } folder && Directory.Exists(folder)) Battle = Directory.GetFiles(folder, "*.json").ToDictionary(f => Path.GetFileName(f), File.ReadAllBytes);
         if (_file is not null) GameLog.Beside(_file, _head.ToString()); sim.Door = this;
     }
@@ -44,7 +44,8 @@ public sealed class BattleTape : IDoor
 
     private static string N(float v) => v.ToString("R", CultureInfo.InvariantCulture);
     private void Note(long tick, string what, string rest) { var e = new Event(tick, what, rest); _events.Add(e); if (_file is not null) GameLog.Beside(_file, e.ToString()); }
-    private bool Shut(string what) { if (_feeding || !Playing) return false; if (_turnedAway++ < 20) GameLog.Say(Area.Orders, $"Turned away while the recording plays: {what}"); return true; }
+    // v0.1.5: a spectate battle's own script gives its orders while its recording plays (only they reach this door: BattleSim.Spectated); they are let through, not fed
+    private bool Shut(string what) { if (_feeding || !Playing || _sim.Spectated) return false; if (_turnedAway++ < 20) GameLog.Say(Area.Orders, $"Turned away while the recording plays: {what}"); return true; }
 
     // ---- The door
 
@@ -96,6 +97,7 @@ public sealed class BattleTape : IDoor
             while (Playing && _from!.Events[_next] is var e && e.Tick <= _sim.Tick)
             {
                 _next++; var p = e.Rest.Split(' ', StringSplitOptions.RemoveEmptyEntries); float F(int i) => float.Parse(p[i], CultureInfo.InvariantCulture); int I(int i) => int.Parse(p[i], CultureInfo.InvariantCulture);
+                if (_sim.Spectated && e.What != "check") continue; // v0.1.5: a spectate battle's script gives its orders again by itself; only the checks are played
                 switch (e.What)
                 {
                     case "order": _sim.Give(new Order(Enum.Parse<OrderKind>(p[0]), I(1), F(2), F(3), F(4), F(5), I(6), p.Length > 7 ? Enum.Parse<Formation>(p[7]) : Formation.Line, p.Length > 8 && p[8] == "1")); break;
@@ -121,7 +123,7 @@ public sealed class BattleTape : IDoor
     public static Recording Read(string text, string? battle, string? save = null)
     {
         var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); if (lines.Length == 0 || lines[0] is not ("Battle recording 1" or "Dirtside recording 1")) throw new InvalidDataException("This is no recording of a battle."); var setup = new PlaySetup(); int men = 0, bugs = 0, i = 1; var version = "";
-        for (; i < lines.Length && lines[i] != "---"; i++) { var (k, v) = lines[i].IndexOf(' ') is > 0 and var s ? (lines[i][..s], lines[i][(s + 1)..]) : (lines[i], ""); switch (k) { case "seed": setup = setup with { Seed = ulong.Parse(v, CultureInfo.InvariantCulture) }; break; case "bugs": setup = setup with { Bugs = int.Parse(v, CultureInfo.InvariantCulture) }; break; case "men": setup = setup with { Men = int.Parse(v, CultureInfo.InvariantCulture) }; break; case "war": { var w = v.Split(' ').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray(); setup = setup with { War = new WarSetup(w[0], w[1], (int)w[2], (int)w[3], w[4], w[5] != 0) { Common = w.Length > 6 ? w[6] : 1, Rich = w.Length > 7 ? w[7] : 1, Pool = w.Length > 8 ? w[8] : 1 } }; break; } case "save": setup = setup with { Save = save ?? throw new InvalidDataException("The save this recording begins from is missing.") }; break; case "spare": { var w = v.Split(' '); men = int.Parse(w[0], CultureInfo.InvariantCulture); bugs = int.Parse(w[1], CultureInfo.InvariantCulture); break; } case "numbers": if (v != "own") setup = setup with { Data = battle ?? throw new InvalidDataException("The battle files of this recording are missing.") }; break; case "version": version = v; break; } }
+        for (; i < lines.Length && lines[i] != "---"; i++) { var (k, v) = lines[i].IndexOf(' ') is > 0 and var s ? (lines[i][..s], lines[i][(s + 1)..]) : (lines[i], ""); switch (k) { case "seed": setup = setup with { Seed = ulong.Parse(v, CultureInfo.InvariantCulture) }; break; case "bugs": setup = setup with { Bugs = int.Parse(v, CultureInfo.InvariantCulture) }; break; case "men": setup = setup with { Men = int.Parse(v, CultureInfo.InvariantCulture) }; break; case "war": { var w = v.Split(' ').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray(); setup = setup with { War = new WarSetup(w[0], w[1], (int)w[2], (int)w[3], w[4], w[5] != 0) { Common = w.Length > 6 ? w[6] : 1, Rich = w.Length > 7 ? w[7] : 1, Pool = w.Length > 8 ? w[8] : 1 } }; break; } case "spectate": setup = setup with { Spectate = true }; break; case "save": setup = setup with { Save = save ?? throw new InvalidDataException("The save this recording begins from is missing.") }; break; case "spare": { var w = v.Split(' '); men = int.Parse(w[0], CultureInfo.InvariantCulture); bugs = int.Parse(w[1], CultureInfo.InvariantCulture); break; } case "numbers": if (v != "own") setup = setup with { Data = battle ?? throw new InvalidDataException("The battle files of this recording are missing.") }; break; case "version": version = v; break; } }
         var events = new List<Event>(); for (i++; i < lines.Length; i++) { var p = lines[i].Split(' ', 3); if (p.Length < 2 || !long.TryParse(p[0], CultureInfo.InvariantCulture, out var t)) break; events.Add(new Event(t, p[1], p.Length > 2 ? p[2] : "")); } // a line cut short by a crash ends it
         return new Recording(setup, men, bugs, version, events);
     }

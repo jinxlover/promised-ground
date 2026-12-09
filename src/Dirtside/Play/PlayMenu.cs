@@ -4,7 +4,7 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 /// <summary>The menu over the dimmed battle: new game, load and save, graphics, sound, the keys, and leaving. Outlives battles. v0.1.2 (C0): no tutorial, no new battle;
-/// the trench fight behind the menu is a picture only (nobody plays it).</summary>
+/// the trench fight behind the menu is a picture only (nobody plays it). v0.1.5: Spectate battle, under New Game.</summary>
 public sealed class PlayMenu(PlayApp app)
 {
     public enum Page { None, NewWar, Load, Save, Graphics, Sound, Keys, Credits, Book }
@@ -33,12 +33,12 @@ public sealed class PlayMenu(PlayApp app)
         ui.TextAt(new Vector2(left, top), Homes.Name.ToUpperInvariant(), Ui.Bone, 70); ui.Box(new Vector2(left + 3, top + 84), new Vector2(64, 4), Ui.Orange); ui.TextAt(new Vector2(left + 3, top + 92), Dirtside.GameVersion.Shown, Ui.Dim, 14); top += 112; // Build 5: "v0.1" small under the orange bar
         if (ui.Panel("menu", "", new Vector2(left, top), new Vector2(236, 0), movable: false))
         {
-            const float w = 212; if (!Front && ui.Button("Continue", w)) app.Continue(); if (ui.Button("New Game", w)) Turn(Page.NewWar); if (ui.Button("Load", w)) Turn(Page.Load); if (app.CanSave && ui.Button("Save", w)) Turn(Page.Save); ui.Space(6);
+            const float w = 212; if (!Front && ui.Button("Continue", w)) app.Continue(); if (ui.Button("New Game", w)) Turn(Page.NewWar); if (ui.Button("Spectate battle", w)) app.Spectate(); if (ui.Button("Load", w)) Turn(Page.Load); if (app.CanSave && ui.Button("Save", w)) Turn(Page.Save); ui.Space(6);
             if (ui.Button("Graphics", w)) Turn(Page.Graphics); if (ui.Button("Sound", w)) Turn(Page.Sound); if (ui.Button("Keys", w)) Turn(Page.Keys); if (ui.Button(FieldBook.Title, w)) Turn(Page.Book); if (ui.Button("Credits", w)) Turn(Page.Credits); ui.Space(6); if (ui.Button("Quit", w)) app.Quit();
         }
         ui.EndPanel();
         if (Front && Shown == Page.None) KeysPage.Ask(ui, app, new Vector2(left + 252, top));
-        if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, top + (app.CanSave ? 366 : 334) - (Front ? 32 : 0)), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); } // v0.1.2 (app): one more button above it
+        if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, top + (app.CanSave ? 398 : 366) - (Front ? 32 : 0)), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); } // v0.1.2 (app), v0.1.5 (Spectate battle): one more button above it each
         if (Shown == Page.None) return; var at = new Vector2(left + 252, top); if (Shown == Page.NewWar) { War.Draw(ui, at); return; } if (Shown is Page.Load or Page.Save) { if (Shown == Page.Save && !app.CanSave) Shown = Page.None; else _saves.Draw(ui, at, Shown == Page.Save); return; } if (Shown == Page.Book) { _book.Draw(ui, at, app); return; } var wide = MathF.Min(Shown is Page.Keys or Page.Credits ? 720 : 520, ui.Size.X - at.X - 16);
         if (ui.Panel("page " + Shown, "", at, new Vector2(wide, ui.Size.Y - at.Y - 16), false))
             switch (Shown)

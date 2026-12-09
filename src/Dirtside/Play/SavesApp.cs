@@ -14,7 +14,7 @@ public sealed partial class PlayApp
     private Asked? _asked; private bool _wantShot, _shooting; private byte[]? _shot; private Task<string>? _writing; private Asked? _written; private double _sinceSave, _played, _tellFor; private long _savedAt, _savingAt; private string _warId = "", _tell = ""; private bool _tellBad;
 
     /// <summary>A war is being played, not only shown behind the first menu or played back.</summary>
-    public bool CanSave => _sim is { AtWar: true } && _c is not null && !_menu.Front && _tape is { Playing: false };
+    public bool CanSave => _sim is { AtWar: true, Spectated: false } && _c is not null && !_menu.Front && _tape is { Playing: false };
     /// <summary>Grows whenever the saves on the disk have changed.</summary>
     public int SavesVersion { get; private set; }
     /// <summary>How long the game stood still for the last save, in milliseconds.</summary>
