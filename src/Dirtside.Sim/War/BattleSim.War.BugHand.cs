@@ -68,7 +68,14 @@ public sealed partial class BattleSim
     private Household? NestOrder(in Told o, bool point)
     {
         if (NestOf(o.Group) is not { } h || h.Able == 0) return null; if (Wild(h)) { _bugWhy = "wild"; return null; }
-        if (!Reaches(h, o.X, o.Z, point)) { _bugWhy = "reach"; return null; } Take(h); return h;
+        if (!Reaches(h, o.X, o.Z, point)) { _bugWhy = "reach"; return null; } Take(h); if (_hive.Doing[h.I] == HiveMind.Founding) CallOffFounding(h); return h;
+    }
+
+    /// <summary>A nest sent to found a colony is given another order: the colony is not founded (its place is given up, as one that could not be reached).</summary>
+    private void CallOffFounding(Household h)
+    {
+        foreach (var p in _hive.Places) if (p.State == HivePlace.Going && p.Party == h.I) { p.State = HivePlace.Lost; Think("The nest sent to found a colony was called off", p.X, p.Z); }
+        SetDoing(h.I, HiveMind.Home);
     }
 
     /// <summary>The Psybug rule: a nest with one takes orders anywhere; one without only inside range (its middle, and the order's point when it has one).</summary>
