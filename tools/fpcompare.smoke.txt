@@ -2,7 +2,8 @@
 # python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/v015-fp/shots/roundN --script tools/fpcompare.smoke.txt
 # A rifleman (the 4th man of squad 1): r1_hip, r2_sights, r3_walk, r9_sprint, r10_fire, r4_down, r5_far, r6_far_sights, r7_reload (and r7b, r7c through it), r8_left. Then the sergeant (s1..s3),
 # kit soldiers put beside squad 1 (none stand at the start of a war): a flamer (f1_hip, f2_fire), a marksman (m1_hip, m2_sights), a short gun (g1_hip), a launcher (l1_hip, l2_sights).
-# Then the commander's view close to each kind that carries a laser since v0.1.5 (c_sergeant, c_flamer, c_marksman, c_shortgun, c_launcher).
+# Then the officer (o1_hip, o2_sights), and the commander's view close to each kind that carries a laser since v0.1.5 (c_sergeant, c_flamer, c_marksman, c_shortgun, c_launcher, c_officer).
+# Round 12: the flamer's and the launcher's first-person reload (f3_reload, l3_reload).
 size 1920 1080
 wait 30
 click Arrows
@@ -102,6 +103,10 @@ lefthold 20
 wait 4
 pic f2_fire
 wait 30
+key R 2
+wait 30
+pic f3_reload
+wait 120
 leave
 wait 60
 seerole 19 60
@@ -147,6 +152,25 @@ wait 40
 pic l2_sights
 rightup
 wait 30
+key R 2
+wait 30
+pic l3_reload
+wait 120
+leave
+wait 60
+seeofficer 60
+wait 10
+key T
+wait 60
+driving
+mouse 0.5 0.5
+wait 60
+pic o1_hip
+rightdown
+wait 40
+pic o2_sights
+rightup
+wait 30
 leave
 wait 60
 seerole 1 9
@@ -164,4 +188,7 @@ pic c_shortgun
 seerole 5 9
 wait 90
 pic c_launcher
+seeofficer 9
+wait 90
+pic c_officer
 state
