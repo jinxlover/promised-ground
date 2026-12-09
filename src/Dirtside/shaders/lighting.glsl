@@ -390,7 +390,7 @@ struct Surface
 float lightingSunShadow = 1.0;
 // v0.1.6 (fp, round 13): set by a surface held a hand's length from the eye (the first-person arms and weapon). The open-air cut of rough specular below is for ground and
 // cloth seen along the ground into a low sun; a held weapon is looked at square on, and with its sheen cut 78 % (paint at roughness 0.5) its iron read as flat dark boxes and
-// the hands as flat skin. Held surfaces keep their full specular, sun and sky.
+// the hands as flat skin. Held iron and skin keep their full specular; held cloth is still cut (review of round 14).
 bool lightingHeld = false;
 
 // Interleaved gradient noise, moved each frame so TAA averages it away.
@@ -547,7 +547,9 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     vec3 f = fresnelSchlick(f0, max(dot(v, h), 0.0));
     vec3 specular = distributionGgx(nh, a) * visibilitySmith(nv, max(nl, 1e-3), a) * f * PI;
     // In open air the sun is looked into: rough ground and cloth, all tiny shadows, must not glare like a wet road at a low angle.
-    float sheen = frame.horizon.w > 0.0 && !lightingHeld ? 1.0 - 0.97 * smoothstep(0.30, 0.58, roughness) : 1.0;
+    // v0.1.6 (review of round 14): held surfaces keep the full sheen of painted iron and skin, but cloth and the roughest grips (0.65 and up) are still cut: sleeves looked
+    // into a low sun must not glare either.
+    float sheen = frame.horizon.w > 0.0 ? 1.0 - 0.97 * (lightingHeld ? smoothstep(0.62, 0.85, roughness) : smoothstep(0.30, 0.58, roughness)) : 1.0;
     vec3 colour = (diffuseColour * (1.0 - f * sheen) * diffuse + specular * nl * sheen) * frame.sunColour.rgb * shadow;
 
     // Sky above, snow bounce below; ambient occlusion from the material and from SSAO.
