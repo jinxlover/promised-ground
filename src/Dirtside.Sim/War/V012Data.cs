@@ -42,9 +42,10 @@ public sealed partial class BattleData
     /// <summary>defences W3 (B10 3 and 7, no power): the spotlight. Arc: degrees either side of its front it sweeps; On: the share of night from which it shines; Pool: metres across its pool;
     /// Reach: metres out it reaches; Height: its lamp above the ground (m); Sweep: degrees a second; Hold: seconds it holds on bugs it found; Shut: a burst this near (m) shuts the shutters,
     /// ShutFor seconds, and the shutters stop ShutBlast of the blast (it takes that share); Resin: resin landing this near (m) blinds it; Clean: team-seconds of Engineers' work to wipe it;
-    /// Worth: what a shining one is worth to the Hive at night; Rushers: Blade bugs a led party sends at it first; Slots: pools of light drawn; SweepAt: the share of its reach it sweeps at; Beam: how bright its beam shows in the night air (picture).</summary>
+    /// Worth: what a shining one is worth to the Hive at night; Rushers: Blade bugs a led party sends at it first; Slots: pools of light drawn; SweepAt: the share of its reach it sweeps at; Beam: how bright its beam shows in the night air (picture);
+    /// InSmoke (v0.1.7 fixes): the share of its pool's light that falls on smoke and haze (picture; the beam already shows its light in the air).</summary>
     public sealed record LightData(float Arc = 100, float On = 0.4f, float Pool = 22, float Reach = 300, float Height = 7, float Sweep = 6, float Hold = 8, float Shut = 12, float ShutFor = 2,
-        float ShutBlast = 0.3f, float Resin = 4, float Clean = 10, float Worth = 3, int Rushers = 6, int Slots = 6, float SweepAt = 0.5f, float Beam = 1);
+        float ShutBlast = 0.3f, float Resin = 4, float Clean = 10, float Worth = 3, int Rushers = 6, int Slots = 6, float SweepAt = 0.5f, float Beam = 1, float InSmoke = 0.15f);
 
     /// <summary>defences W3 (B10 4 and 7): barbed wire: a piece every Every m, a band Half m either side; small bugs pass at Slow of their pace and lose Hurt health a second; our men pass at
     /// MenSlow; each crossing of a big body does Crush to the piece; a Biter's or Shield bug's bite counts Bite times against wire; a bug dying in the band presses BodyPress into it; blasts

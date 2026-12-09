@@ -127,7 +127,10 @@ void main()
         if (d2 >= lp.w * lp.w)
             continue;
         float window = clamp(1.0 - pow(d2 / (lp.w * lp.w), 2.0), 0.0, 1.0);
-        quick += frame.pointLights[i * 2 + 1].rgb * window * window / (d2 + 1.0);
+        // v0.1.7 fixes: w is the share of the light kept off smoke. A spotlight's pool is lit by a point light hung metres above the ground; in the smoke it shone
+        // as a white ball and lit a pale veil all round it. Its light in the air is the beam (FxBeams); here only war.light.inSmoke of it.
+        vec4 lc = frame.pointLights[i * 2 + 1];
+        quick += lc.rgb * (1.0 - clamp(lc.w, 0.0, 1.0)) * window * window / (d2 + 1.0);
     }
     if (boltInfo.x > 0u)
         quick += boltInVolume(p, dir) * 0.8;

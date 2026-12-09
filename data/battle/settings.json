@@ -1792,7 +1792,8 @@
       "rushers": {"name": "Bugs sent at a spotlight", "means": "", "step": 1, "range": [0, 30]},
       "slots": {"name": "Lit pools drawn", "means": "", "step": 1, "more": true, "range": [0, 30]},
       "sweepAt": {"name": "Spotlight sweeps at this share of its reach", "means": "", "unit": "%", "range": [0.05, 1]},
-      "beam": {"name": "Spotlight beam brightness", "means": "", "more": true, "range": [0, 5]} } },
+      "beam": {"name": "Spotlight beam brightness", "means": "", "more": true, "range": [0, 5]},
+      "inSmoke": {"name": "Spotlight pool's light on smoke", "means": "", "unit": "%", "more": true, "range": [0, 1]} } },
     {"tab": "War", "group": "Barbed wire", "at": "war.wire", "track": "defences", "numbers": {
       "every": {"name": "Wire: a picket every (m)", "means": "", "range": [0, 15]},
       "half": {"name": "Wire band either side (m)", "means": "", "range": [0, 6]},

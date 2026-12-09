@@ -358,7 +358,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
             if (best < 0) return; var l = _lights[best]; _lights.RemoveAt(best); var slot = (int)constants.Jitter.W; if (slot >= FrameLighting.MaxPointLights || l.Strength < 0.1f) return;
             var flicker = l.Kind == LightHead ? 1f : 0.88f + 0.12f * MathF.Sin(time * 11f + best) * MathF.Sin(time * 7.3f); if (l.Kind == LightFire) fires++;
             var colour = l.Kind switch { LightFire => new Vector3(1f, 0.36f, 0.08f) * 26f, LightLamp => new Vector3(1f, 0.52f, 0.17f) * 14f, LightSpot => SpotColour * 40f, _ => new Vector3(1f, 0.9f, 0.74f) * 30f };
-            constants.PointLights[slot * 2] = new Vector4(l.At, l.Radius * (l.Kind == LightHead ? 1 : 2.4f)); constants.PointLights[slot * 2 + 1] = new Vector4(colour * l.Strength * flicker, 0); constants.Jitter.W = slot + 1;
+            constants.PointLights[slot * 2] = new Vector4(l.At, l.Radius * (l.Kind == LightHead ? 1 : 2.4f)); constants.PointLights[slot * 2 + 1] = new Vector4(colour * l.Strength * flicker, l.Kind == LightSpot ? 1 - _spotInSmoke : 0); constants.Jitter.W = slot + 1; // w: the share kept off smoke (fog_inject.comp)
         }
         float Score((Vector3 At, float Strength, float Radius, byte Kind) l) => l.Strength / (1 + Vector3.DistanceSquared(l.At, eye));
     }

@@ -14,7 +14,7 @@ namespace Dirtside.Places;
 // Nothing is made per frame after the first; pieces are asked only twice a second. v0.1.3 (perf): the heads are drawn as moving pieces, so turning them redraws no kept shadow.
 public sealed partial class PlacesPart
 {
-    private Effects.FxBeams? _beams; private int _spotSlots;
+    private Effects.FxBeams? _beams; private int _spotSlots; private float _spotInSmoke = 0.15f;
     private KindDraw? _wireWhole, _wireSag, _wireCut, _wireFlat, _wirePicket, _trapUp, _trapDown, _yoke, _lamp, _shutters; private bool _defLoaded;
     private Vector3 _yokeAt = new(0, 6.12f, 0), _lampAt = new(0, 0.86f, 0);
     private PieceView[] _piecesNow = new PieceView[1024]; private int _piecesN, _piecesHash; private long _piecesAt = -100;
@@ -43,6 +43,7 @@ public sealed partial class PlacesPart
     {
         _beams?.Clear(); if (_war is null) return; if (!_defLoaded) LoadDefences();
         var light = (c.Sim as Dirtside.Sim.Battle.IChanging)?.Data.Light; _spotSlots = Math.Clamp(light?.Slots ?? 6, 0, Render.FrameLighting.MaxPointLights);
+        _spotInSmoke = light?.InSmoke is { } inSmoke && float.IsFinite(inSmoke) ? Math.Clamp(inSmoke, 0f, 1f) : 0.15f; // v0.1.7 fixes: the share of a pool's light that falls on the smoke round it
         if (c.Sim.Tick - _piecesAt >= 10 || c.Sim.Tick < _piecesAt)
         {
             _piecesAt = c.Sim.Tick; _piecesN = _war.CopyPieces(_piecesNow); if (_piecesN == _piecesNow.Length && _piecesNow.Length < 1 << 15) { Array.Resize(ref _piecesNow, _piecesNow.Length * 2); _piecesN = _war.CopyPieces(_piecesNow); }
