@@ -104,7 +104,7 @@ public sealed partial class Commands
     /// <summary>For the checks: the idle counts shown, squads and Engineers.</summary>
     public (int Squads, int Engineers) IdleCounts => (_idleCount[0], _idleCount[1]);
 
-    private static bool IsIdle(in GroupInfo g, bool engineers) => g.Side == Side.Humans && g.Able > 0 && (engineers ? g.Kind == GroupKind.Engineers : g.Kind is GroupKind.Squad or GroupKind.Vehicle) && g.Doing is "Holding" or "Ready" && g.Queued == 0;
+    private static bool IsIdle(in GroupInfo g, bool engineers) => g.Side == _me && g.Able > 0 && (engineers ? g.Kind == GroupKind.Engineers : g.Kind is GroupKind.Squad or GroupKind.Vehicle) && g.Doing is "Holding" or "Ready" && g.Queued == 0;
     private void CountIdle() { _idleCount[0] = _idleCount[1] = 0; for (var i = 0; i < _n; i++) { if (IsIdle(_g[i], false)) _idleCount[0]++; else if (IsIdle(_g[i], true)) _idleCount[1]++; } }
 
     private bool IdleClick(PlayContext c, PlayInput input)

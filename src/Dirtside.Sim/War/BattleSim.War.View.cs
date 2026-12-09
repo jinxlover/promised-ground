@@ -101,7 +101,7 @@ public sealed partial class BattleSim : IWar
     /// <summary>The list of places for the picture: the guns that are there, and every building.</summary>
     private void ShowWar()
     {
-        var w = _w!; var n = 0; for (var k = 0; k < _tubes.Length && k < _places.Length; k++) if (!_tubes[k].Missing) { _places[k].Full = Math.Clamp(_tubes[k].Rounds / (float)Math.Max(1, _tubes[k].Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds), 0, 1); w.Shown[n++] = _places[k]; }
+        var w = _w!; var n = 0; for (var k = 0; k < _tubes.Length && k < _places.Length; k++) if (!_tubes[k].Missing && (!BugEyes || ShowAllNow || w.BugSight.Watched(_tubes[k].X, _tubes[k].Z))) { /* v0.2.1: seen by the bugs, our guns only where a bug watches */ _places[k].Full = Math.Clamp(_tubes[k].Rounds / (float)Math.Max(1, _tubes[k].Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds), 0, 1); w.Shown[n++] = _places[k]; }
         foreach (var s in w.Buildings)
         {
             if (!KnownToViewer(s) && !ShowAllNow || RuinSeen(s) && RuinGone(s) || !s.Ruin && Lifted(s)) continue; /* v0.1.2 (crates W2): a carried crate is drawn in its carriers' hands (CopyLifts) */ /* Build 5 (buildings-wire W4): a ruin that has faded is gone; theirs only once seen fallen (fog) */ var d = KindOf(s); var seen = AsSeen(s); var built = BuiltSeen(s); var health = RuinSeen(s) ? 0 : HealthSeen(s); var most = 0; var good = 0; var full = 0; if (!seen) for (var g = 1; g < WarState.Goods; g++) { full += s.Has[g]; if (s.Has[g] > most) { most = s.Has[g]; good = g; } } // Build 5 (item 14): theirs as last seen, nothing of what is inside
