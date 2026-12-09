@@ -31,6 +31,8 @@ public sealed class LiveVolumes : VolumePass.IFeed
         public bool Mirror;
         public Vector3 At;
         public double Start;
+        /// <summary>v0.1.7 (item 6, review): how far the air had gone when it was born (<see cref="WindNow.Travelled"/>); it drifts the way the air has gone since.</summary>
+        public Vector2 Air;
         /// <summary>Share of its thickness that is drawn, and how much it is stretched upwards.</summary>
         public float Thin, Tall;
         /// <summary>v0.1.6 (item 7): its smoke leaves nothing to linger (a smoke grenade's cloud shows all of it).</summary>
@@ -118,7 +120,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
     /// <summary>A charge went off. False: no slot was worth giving it (draw it as puffs).</summary>
     public bool Blast(Vector3 at, float kg, Vector3 from, float lift, double start, ref Sim.Dice d, Vector3 earth)
     {
-        var k = SizeOf(kg); var s = new Slot { Used = true, At = at, Start = start, Yaw = d.Range(0, MathF.Tau), Mirror = d.Chance(0.5f), Seed = d.Range(1, 4000), Glow = 1, Light = 1, Lit = -1, Owner = -1, Thin = 1, Tall = 1 };
+        var k = SizeOf(kg); var s = new Slot { Used = true, At = at, Start = start, Air = WindNow.Travelled, Yaw = d.Range(0, MathF.Tau), Mirror = d.Chance(0.5f), Seed = d.Range(1, 4000), Glow = 1, Light = 1, Lit = -1, Owner = -1, Thin = 1, Tall = 1 };
         // The file's browns are for winter soil; each burst takes a little of the ground it tore up.
         s.Tint = (Vector3.One + (earth / new Vector3(0.21f, 0.145f, 0.092f) - Vector3.One) * 0.25f) * d.Range(0.5f, 1.08f);
         if (kg < 2.6f)
@@ -176,7 +178,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
         }
         var s = new Slot
         {
-            Used = true, Asset = (byte)asset, Play = Play.Loop, At = at, Start = start, Life = seconds, Rate = rate, Scale = scale, Yaw = asset == _white ? MathF.Atan2(-Wind.Z, Wind.X) + d.Range(-0.25f, 0.25f) : d.Range(0, MathF.Tau), // the white file was drawn drifting along +X
+            Used = true, Asset = (byte)asset, Play = Play.Loop, At = at, Start = start, Air = WindNow.Travelled, Life = seconds, Rate = rate, Scale = scale, Yaw = asset == _white ? MathF.Atan2(-Wind.Z, Wind.X) + d.Range(-0.25f, 0.25f) : d.Range(0, MathF.Tau), // the white file was drawn drifting along +X
             Seed = d.Range(1, 4000), Kind = kind, Glow = glow, Light = light, Lean = lean, Tint = tint * d.Range(0.9f, 1.1f), Lit = -1, Owner = owner, Thin = 1, Tall = tall, NoHaze = !haze,
         };
         return Take(s, false);
@@ -250,7 +252,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
             // As the marched cloud starts to fade, its smoke is handed to the fog grid, which fades in as it fades out and hangs on after.
             if (!s.Handed && (s.Play == Play.Loop ? t > s.Life - 3f : share > 0.5f)) { s.Handed = true; Hang(s, Now, 1); }
             // Wind: the cloud travels and its top runs ahead of its foot.
-            var along = s.Moved + Shoved(s, Now) + Wind * (s.Drift * (t - 1.5f * (1 - MathF.Exp(-t / 1.5f)))); var lean = s.Play == Play.Loop ? s.Lean : MathF.Min(s.Lean * 0.028f * t, 0.5f);
+            var along = s.Moved + Shoved(s, Now) + WindNow.Along(Wind, s.Air) * (s.Drift * (t - 1.5f * (1 - MathF.Exp(-t / 1.5f)))); var lean = s.Play == Play.Loop ? s.Lean : MathF.Min(s.Lean * 0.028f * t, 0.5f);
             fade *= s.Thin; var size = asset.BoxMetres * s.Scale * new Vector3(1, s.Tall, 1);
             var world = Matrix4x4.CreateTranslation(-(s.At + along)) * Shear(Wind.X * lean, Wind.Z * lean) * Matrix4x4.CreateRotationY(-s.Yaw)
                 * Matrix4x4.CreateScale((s.Mirror ? -1f : 1f) / size.X, 1f / size.Y, 1f / size.Z) * Matrix4x4.CreateTranslation(0.5f, 0f, 0.5f);
@@ -298,7 +300,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
         if (Fog is null || strength <= 0.05f || s.NoHaze) return;
         var linger = Sim.Battle.BattleData.GameLook.Linger ?? new Sim.Battle.BattleData.LingerLook();
         var asset = _pass.Assets[s.Asset]; var t = (float)(now - s.Start);
-        var along = s.Moved + Shoved(s, now) + Wind * (s.Drift * MathF.Max(0, t - 1.5f * (1 - MathF.Exp(-t / 1.5f))));
+        var along = s.Moved + Shoved(s, now) + WindNow.Along(Wind, s.Air) * (s.Drift * MathF.Max(0, t - 1.5f * (1 - MathF.Exp(-t / 1.5f))));
         var size = asset.BoxMetres * s.Scale * new Vector3(1, s.Tall, 1);
         var white = s.Asset == _white; var dust = s.Thin < 1;
         var albedo = white ? new Vector3(0.62f, 0.62f, 0.6f) * s.Tint : new Vector3(0.2f, 0.18f, 0.16f) * s.Tint;

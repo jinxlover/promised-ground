@@ -44,5 +44,15 @@ public static class WindNow
         if (MathF.Abs(_travelled.X) > 1e5f || MathF.Abs(_travelled.Y) > 1e5f) _travelled = Vector2.Zero; // past a day of air: start again (once, rather than lose the noise's detail)
     }
 
+    /// <summary><paramref name="wind"/> turned to the mean way the air has gone since <paramref name="since"/> (<see cref="Travelled"/> then), so smoke carried since
+    /// then keeps the path it was blown along instead of swinging round its source as the way turns. Today's way when too little air has gone to tell.</summary>
+    public static Vector3 Along(Vector3 wind, Vector2 since)
+    {
+        var gone = _travelled - since; var length = gone.Length();
+        if (!(length is > 0.05f and < 1e4f)) return wind; // just born, or the count started again
+        var speed = new Vector2(wind.X, wind.Z).Length(); gone /= length;
+        return new Vector3(gone.X * speed, wind.Y, gone.Y * speed);
+    }
+
     private static Vector2 Start(double degrees) { var (s, c) = Math.SinCos(degrees * Math.PI / 180); return new Vector2((float)c, (float)s); }
 }

@@ -306,7 +306,7 @@ public sealed unsafe class PlaceSmokePass : IOpaquePass, IDisposable
         var eye = frame.CameraPosition; for (var i = 0; i < Count; i++) _far[i] = -Vector3.DistanceSquared(eye, new Vector3(_stacks[i].At.X, _stacks[i].At.Y, _stacks[i].At.Z));
         Array.Sort(_far, _stacks, 0, Count); var bytes = 16 + Math.Max(1, Count) * (long)sizeof(Stack);
         if (_buffer.Ensure(bytes)) _set.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _buffer.Buffer, new ByteSize64((ulong)_buffer.Capacity));
-        *(Vector4*)_buffer.Data = new Vector4(WindNow.High, Puffs); // v0.1.7 (item 6): the one wind, up where chimneys' smoke rises _stacks.AsSpan(0, Count).CopyTo(new Span<Stack>(_buffer.Data + 16, Count)); _buffer.Flush(bytes);
+        *(Vector4*)_buffer.Data = new Vector4(WindNow.High, Puffs); _stacks.AsSpan(0, Count).CopyTo(new Span<Stack>(_buffer.Data + 16, Count)); _buffer.Flush(bytes); // v0.1.7 (item 6): the one wind, up where chimneys' smoke rises
     }
 
     public void Draw(CommandBuffer commands, in FrameInfo frame)

@@ -37,7 +37,10 @@ void main()
     // The meniscus: within a centimetre or two of the edge the surface curls up against the ground, its normal leaning toward the deep side, so the rim catches the light.
     vec2 slopeOnScreen = vec2(dFdx(depth), dFdy(depth)); mat2 j = mat2(mapX, mapY);
     vec2 deeper = abs(determinant(j)) > 1e-12 ? inverse(transpose(j)) * slopeOnScreen : vec2(0.0); // the depth's slope over the map
-    float rim = 1.0 - smoothstep(0.0, 0.018, depth);
+    // The depth is spread linearly over a whole cell (25 cm, more far off), so the rim is measured as metres to the edge (depth over its slope), not as depth, and it fades
+    // out where a pixel is wider than a few centimetres (it is too small to see there; drawn wider it would ring far pools with a bright halo).
+    float slope = length(deeper), toEdge = slope > 1e-4 ? depth / slope : 1e3;
+    float rim = (1.0 - smoothstep(0.0, max(0.02, pixel), toEdge)) * (1.0 - smoothstep(0.03, 0.12, pixel));
     if (dot(deeper, deeper) > 1e-8) { vec2 way = normalize(deeper); n = normalize(n + vec3(way.x, 0.0, way.y) * rim * 0.55); }
     float nv = max(dot(n, v), 1e-3);
 

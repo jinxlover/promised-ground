@@ -35,6 +35,7 @@ public sealed unsafe class FogGrid : IDisposable
     {
         public bool Used;
         public double Start;
+        public Vector2 Air; // v0.1.7 (item 6, review): how far the air had gone when it was hung; it drifts the way the air has gone since
         public float Life, Radius, Grow, Density, Rise, Seed, Ragged;
         public Vector3 At, Albedo;
     }
@@ -130,7 +131,7 @@ public sealed unsafe class FogGrid : IDisposable
             var ends = _puffs[i].Start + _puffs[i].Life; if (ends < oldest) { oldest = ends; slot = i; }
         }
         _next = (slot + 1) % MostPuffs;
-        _puffs[slot] = new Puff { Used = true, Start = start, Life = life, Radius = radius, Grow = MathF.Max(grow, 1), Density = density, Rise = rise, Seed = seed, Ragged = Math.Clamp(ragged, 0, 1), At = at, Albedo = albedo };
+        _puffs[slot] = new Puff { Used = true, Start = start, Air = WindNow.Travelled, Life = life, Radius = radius, Grow = MathF.Max(grow, 1), Density = density, Rise = rise, Seed = seed, Ragged = Math.Clamp(ragged, 0, 1), At = at, Albedo = albedo };
     }
 
     /// <summary>The picture's zero point moved: everything that stood at p stands at p + by now.</summary>
@@ -149,7 +150,7 @@ public sealed unsafe class FogGrid : IDisposable
             var spread = 1 + (p.Grow - 1) * (1 - MathF.Exp(-3 * share)) / (1 - MathF.Exp(-3));
             var radius = p.Radius * spread;
             var density = p.Density / (spread * spread) * Smooth(0, fadeIn, t) * (1 - Smooth(0.66f, 1, share)) /* fades in (look.linger.fadeIn) as the marched cloud fades out */;
-            var at = p.At + Wind * t * 0.85f + new Vector3(0, p.Rise * t, 0);
+            var at = p.At + WindNow.Along(Wind, p.Air) * t * 0.85f + new Vector3(0, p.Rise * t, 0);
             if (density < 1e-4f || frame.Beyond(at, radius)) continue;
             _drawn[_count++] = new PuffGpu { At = new Vector4(at, radius), Look = new Vector4(p.Albedo, density), More = new Vector4(p.Seed, p.Ragged, 0, 0) };
         }
