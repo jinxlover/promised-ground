@@ -42,9 +42,10 @@ public sealed partial class BattleData
     /// <summary>defences W3 (B10 3 and 7, no power): the spotlight. Arc: degrees either side of its front it sweeps; On: the share of night from which it shines; Pool: metres across its pool;
     /// Reach: metres out it reaches; Height: its lamp above the ground (m); Sweep: degrees a second; Hold: seconds it holds on bugs it found; Shut: a burst this near (m) shuts the shutters,
     /// ShutFor seconds, and the shutters stop ShutBlast of the blast (it takes that share); Resin: resin landing this near (m) blinds it; Clean: team-seconds of Engineers' work to wipe it;
-    /// Worth: what a shining one is worth to the Hive at night; Rushers: Blade bugs a led party sends at it first; Slots: pools of light drawn; SweepAt: the share of its reach it sweeps at; Beam: how bright its beam shows in the night air (picture).</summary>
+    /// Worth: what a shining one is worth to the Hive at night; Rushers: Blade bugs a led party sends at it first; Slots: pools of light drawn; SweepAt: the share of its reach it sweeps at; Beam: how bright its beam shows in the night air (picture);
+    /// InSmoke (v0.1.7 fixes): the share of its pool's light that falls on smoke and haze (picture; the beam already shows its light in the air).</summary>
     public sealed record LightData(float Arc = 100, float On = 0.4f, float Pool = 22, float Reach = 300, float Height = 7, float Sweep = 6, float Hold = 8, float Shut = 12, float ShutFor = 2,
-        float ShutBlast = 0.3f, float Resin = 4, float Clean = 10, float Worth = 3, int Rushers = 6, int Slots = 6, float SweepAt = 0.5f, float Beam = 1);
+        float ShutBlast = 0.3f, float Resin = 4, float Clean = 10, float Worth = 3, int Rushers = 6, int Slots = 6, float SweepAt = 0.5f, float Beam = 1, float InSmoke = 0.15f);
 
     /// <summary>defences W3 (B10 4 and 7): barbed wire: a piece every Every m, a band Half m either side; small bugs pass at Slow of their pace and lose Hurt health a second; our men pass at
     /// MenSlow; each crossing of a big body does Crush to the piece; a Biter's or Shield bug's bite counts Bite times against wire; a bug dying in the band presses BodyPress into it; blasts
@@ -83,8 +84,8 @@ public sealed partial class BattleData
     /// ground; PlantNear: drawn within so many metres of the camera; PlantWet: how much thicker they stand on banks and wet ground; Headlamps: how bright a vehicle's two lamps are at night.
     /// v0.1.3 (look, playtest #8/#32): night cuts what our soldiers see, not what the player sees of his own side. OursFill: a soft cool light on our men, labourers and vehicles
     /// at full night (a share of their colour); OursRim: the pale edge round them; OursPlaces: the same soft light on our buildings. LakeMoon (playtest #44): the moon's sheen on lakes and rivers at night. The picture only.</summary>
-    public sealed record DayLook(float Length = 1440, float Night = 0.3f, float Start = 0.28f, float NoonHeight = 30, float Step = 0.25f, float OurLamps = 2.5f, int LampSlots = 20, float PlantGlow = 0.5f,
-        float BugGlow = 0.35f, float BugFade = 6, MoonLook? Moon = null, DayKey[]? Keys = null, int Plants = 24, float PlantNear = 260, float PlantWet = 0.6f, float Headlamps = 1,
+    public sealed record DayLook(float Length = 1440, float Night = 0.3f, float Start = 0.28f, float NoonHeight = 30, float Step = 0.25f, float OurLamps = 2.5f, int LampSlots = 20, float PlantGlow = 0.2f,
+        float BugGlow = 0.35f, float BugFade = 6, MoonLook? Moon = null, DayKey[]? Keys = null, int Plants = 16, float PlantNear = 260, float PlantWet = 0.6f, float Headlamps = 1,
         float OursFill = 0.12f, float OursRim = 0.3f, float OursPlaces = 0.07f, float LakeMoon = 0.08f);
     /// <summary>night W1: the moon's light (a share of the sun's), its height (degrees) and its disc (degrees across).</summary>
     public sealed record MoonLook(float Strength = 0.025f, float Height = 28, float Size = 1.6f);
@@ -102,11 +103,12 @@ public sealed partial class BattleData
     /// v0.1.6 (item 5): HeatHits, HeatFade: a body's burns glow in the bolt's colour only once this many hits have come close together; each hit adds one, and what has
     /// gathered falls to a third in HeatFade seconds. Fewer, slower hits leave only the black scorch.
     /// v0.1.7 (item 5): InSmoke, the share of a bolt's light that falls on smoke, dust and gas (OnSurfaces is its share on the ground, men and bugs); Marks, how bright
-    /// a laser's muzzle bloom and the sparks and glowing pit of its strike are (1 = as in v0.1.6).</summary>
+    /// a laser's muzzle bloom and the sparks and glowing pit of its strike are (1 = as in v0.1.6).
+    /// v0.1.7 fixes: AirWidth, NightAirWidth: how wide a bolt's glow in the air spreads by day and at night, in its reaches (at night it used to spread over the whole picture).</summary>
     public sealed record BoltsLook(BoltColours? ByWeapon = null, float Core = 4, float Sheath = 1.5f, float Halo = 0.6f, int Most = 8192, int DrawnMost = 4096, int LightsMost = 24, float Air = 0.4f,
         float NightAir = 1, float BurnCool = 3, float Scorch = 0.6f, float Smoulder = 4, int Empties = 512, float EmptiesFade = 60, float Light = 40, BoltReach? Reach = null, float Cell = 8,
         int PerCell = 24, int InAir = 16, int InVolume = 8, float Smoke = 0.25f, float Flash = 0.08f, float Muzzle = 0.05f, float SleeveHeat = 6, float ScorchSize = 0.25f,
-        float OnSurfaces = 0.4f, float Soft = 1.5f, float HeatHits = 6, float HeatFade = 1, float InSmoke = 1, float Marks = 1);
+        float OnSurfaces = 0.4f, float Soft = 1.5f, float HeatHits = 6, float HeatFade = 1, float InSmoke = 1, float Marks = 1, float AirWidth = 1.5f, float NightAirWidth = 2);
     /// <summary>lasers W2: how far each weapon's bolt lights (m).</summary>
     public sealed record BoltReach(float Rifle = 6, float Gun = 8, float Marksman = 5, float Shortgun = 4, float Pistol = 6);
     public sealed record BoltColours(float[]? Rifle = null, float[]? Pistol = null, float[]? Gun = null, float[]? Marksman = null, float[]? Shortgun = null);
