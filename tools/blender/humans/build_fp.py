@@ -204,6 +204,14 @@ def hand_of_cell(clip_body, names, ibm):
     return np.linalg.inv(ibm[hand]) @ np.linalg.inv(Gw[hand]) @ Gw[rifle] @ ibm[rifle]
 
 
+def compact(attr, idx):
+    """Only the points <idx> uses, and <idx> renumbered onto them (v0.1.8 review: a split primitive's pieces each carried every point of the whole, and CrowdLod.Pack packs
+    every point it is given, so the fp models grew nearly threefold)."""
+    import numpy as np
+    idx = np.asarray(idx, np.int64); used, new = np.unique(idx, return_inverse=True)
+    return {k: np.asarray(v)[used] for k, v in attr.items()}, new.reshape(-1).astype(np.int64)
+
+
 def held(models, name, A, tris, ibm, rifle, cell_hand=None):
     """The weapon's primitives on the Rifle joint, in the body's bind space: [(attributes, triangles, material dict, "" / "cell" / "hand")]. v0.1.8: a laser's cell (CELLS) is its own
     primitive ("cell"), and with <cell_hand> (hand_of_cell) a copy of it on the RightHand joint ("hand")."""
@@ -221,13 +229,13 @@ def held(models, name, A, tris, ibm, rifle, cell_hand=None):
                 "COLOR_0": np.tile([0, 0, 1, 1.0], (n, 1)), "JOINTS_0": np.tile(np.array([rifle, 0, 0, 0], np.uint8), (n, 1)), "WEIGHTS_0": np.tile([1, 0, 0, 0.0], (n, 1)).astype(np.float32)}
         if name not in CELLS: out.append((attr, p["idx"], mat, "")); continue
         mask = cell_mask(np.asarray(a["POSITION"], float), np.asarray(p["idx"]), CELLS[name]); t = np.asarray(p["idx"]).reshape(-1, 3)
-        if (~mask).any(): out.append((attr, t[~mask].reshape(-1), mat, ""))
+        if (~mask).any(): out.append((*compact(attr, t[~mask]), mat, ""))
         if not mask.any(): continue
-        out.append((attr, t[mask].reshape(-1), copy.deepcopy(mat), "cell"))
+        out.append((*compact(attr, t[mask]), copy.deepcopy(mat), "cell"))
         if cell_hand is not None:  # the fresh cell in his right hand: the same triangles, laid on the hand as it holds the cell at the strike
             M, hand_joint = cell_hand; ha = dict(attr); ha["POSITION"] = ((M[:3, :3] @ attr["POSITION"].T.astype(float)).T + M[:3, 3]).astype(np.float32)
             ha["NORMAL"] = (M[:3, :3] @ attr["NORMAL"].T.astype(float)).T.astype(np.float32); ha["TANGENT"] = np.c_[(M[:3, :3] @ attr["TANGENT"][:, :3].T.astype(float)).T, attr["TANGENT"][:, 3]].astype(np.float32)
-            ha["JOINTS_0"] = np.tile(np.array([hand_joint, 0, 0, 0], np.uint8), (n, 1)); out.append((ha, t[mask].reshape(-1), copy.deepcopy(mat), "hand"))
+            ha["JOINTS_0"] = np.tile(np.array([hand_joint, 0, 0, 0], np.uint8), (n, 1)); out.append((*compact(ha, t[mask]), copy.deepcopy(mat), "hand"))
     return out
 
 
