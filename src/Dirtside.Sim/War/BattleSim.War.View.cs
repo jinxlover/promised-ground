@@ -32,7 +32,7 @@ public sealed partial class BattleSim : IWar
     {
         get
         {
-            if (_w is not { } w) return default; int soldiers = 0, engineers = 0, workers = 0, free = 0, carrying = 0, bugs = 0, left = 0; for (var i = 0; i < _b.Length; i++)
+            if (_w is not { } w) return default; if (BugEyes) return BugWarNow(w); /* v0.2.1: seen by the bugs (below) */ int soldiers = 0, engineers = 0, workers = 0, free = 0, carrying = 0, bugs = 0, left = 0; for (var i = 0; i < _b.Length; i++)
             {
                 ref var b = ref _b[i]; if (b.Act == Act.Dead) continue; if (b.Side == Side.Bugs) { bugs++; continue; }
                 switch (_squads[b.Group].Trade) { case Trade.Engineers: engineers++; break; case Trade.Trucks: break; case Trade.Workers: workers++; if (HandCarries(i - FirstWorker)) carrying++; else if (FreeHand(i - FirstWorker)) free++; break; default: soldiers++; break; }
@@ -43,17 +43,24 @@ public sealed partial class BattleSim : IWar
         }
     }
     private float HealthOf(Structure s) => Math.Clamp(s.Hp / MathF.Max(1, KindOf(s).Health), 0, 1);
+    /// <summary>v0.2.1: the war as the bugs see it. Ours: the Hive; Theirs: the ship, as the bugs last saw it; the guess circle round the ship until they have seen it (ShipGuess);
+    /// Bugs: their able bugs. Every part that only means something to the humans is 0.</summary>
+    private WarNow BugWarNow(WarState w)
+    {
+        var bugs = 0; for (var i = FirstBug; i < _b.Length; i++) if (_b[i].Side == Side.Bugs && _b[i].Able) bugs++;
+        var (gx, gz, gr) = ShipGuess(); return new WarNow(w.Hive.Number, HealthOf(w.Hive), w.Ship.Number, HealthSeen(w.Ship), true, 0, 0, 0, 0, bugs, 0, _d.Hive.Link, gx, gz, gr, w.Ship.BugKnown);
+    }
 
     private BuildingNow Now(Structure s)
     {
-        var d = KindOf(s); if (!AsSeen(s)) return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.Ruin, s.RallyX, s.RallyZ, s.Why, s.Known || ShowAll, s.Long, s.RallyOn, s.Teams, s.GainNow, s.Held, d.Room, Waiting: s.Waiting, Doomed: s.Doomed, Dug: s.Dug, Flooded: FloodedWork(s), Short: s.Waiting ? s.Short : Good.None, Closed: HoleShut(s, d, s.Ruin), Beds: d.Does == Purpose.Home ? d.Beds : s == _w!.Ship ? _d.Population.ShipBeds : 0, Enough: s.Enough, Pair: s.Pair).WithRooms(this, s); /* v0.1.2 (rooms W4): Secured, rooms cleared, floors, eggs, flag */ // Build 5: Flooded is liquid-sim's; v0.1.2 (economy W1): Beds, Enough; (bugs W1): Pair, a bug hole's other end
+        var d = KindOf(s); if (!AsSeen(s)) return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.Built, s.Hp, d.Health, s.Busy, s.Crew, d.Crew, s.Recipe, s.Ruin, s.RallyX, s.RallyZ, s.Why, KnownToViewer(s) || ShowAllNow /* v0.2.1: the viewer's side has seen it */, s.Long, s.RallyOn, s.Teams, s.GainNow, s.Held, d.Room, Waiting: s.Waiting, Doomed: s.Doomed, Dug: s.Dug, Flooded: FloodedWork(s), Short: s.Waiting ? s.Short : Good.None, Closed: HoleShut(s, d, s.Ruin), Beds: d.Does == Purpose.Home ? d.Beds : s == _w!.Ship ? _d.Population.ShipBeds : 0, Enough: s.Enough, Pair: s.Pair).WithRooms(this, s); /* v0.1.2 (rooms W4): Secured, rooms cleared, floors, eggs, flag */ // Build 5: Flooded is liquid-sim's; v0.1.2 (economy W1): Beds, Enough; (bugs W1): Pair, a bug hole's other end
         // Build 5 (item 14, fog): a bug building as our side last saw it; what goes on inside it isn't seen at all. LastSeen: nobody watches it now.
-        var now = _w!.Sight.Watched(s.X, s.Z); return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, s.SeenBuilt, s.SeenRuin ? 0 : s.SeenHp, d.Health, 0, 0, d.Crew, -1, s.SeenRuin, s.X, s.Z, "", s.Known, s.Long, -1, 0, 0, 0, d.Room, Flooded: now && FloodedWork(s), LastSeen: !now, Closed: HoleShut(s, d, s.SeenRuin)).WithRooms(this, s); // liquid in a work nobody watches now is not seen either
+        var now = ViewSight.Watched(s.X, s.Z); var ruin = RuinSeen(s); /* v0.2.1: as the viewer's side last saw it */ return new BuildingNow(s.Number, s.Kind, s.Side, s.X, s.Z, s.Yaw, BuiltSeen(s), ruin ? 0 : BugEyes ? s.BugSeenHp : s.SeenHp, d.Health, 0, 0, d.Crew, -1, ruin, s.X, s.Z, "", KnownToViewer(s), s.Long, -1, 0, 0, 0, d.Room, Flooded: now && FloodedWork(s), LastSeen: !now, Closed: HoleShut(s, d, ruin)).WithRooms(this, s); // liquid in a work nobody watches now is not seen either
     }
     /// <summary>owed-rules review: how a bug hole closed (shovelled shut or blown in), for its picture and its label; Open for anything standing or not a hole.</summary>
     private static HoleClosed HoleShut(Structure s, BattleData.BuildingData d, bool ruin) => d.Does == Purpose.BugHole && ruin ? s.Shut ? HoleClosed.Filled : HoleClosed.BlownIn : HoleClosed.Open;
     /// <summary>Every building of ours, and those of theirs our side has found (Build 5, item 14: one never seen isn't in the list at all).</summary>
-    public int CopyBuildings(Span<BuildingNow> into) { if (_w is null) return 0; var n = 0; foreach (var s in _w.Buildings) { if (n == into.Length) break; if (s.Side == Side.Bugs && !s.Known && !ShowAll) continue; into[n++] = Now(s); } return n; }
+    public int CopyBuildings(Span<BuildingNow> into) { if (_w is null) return 0; var n = 0; foreach (var s in _w.Buildings) { if (n == into.Length) break; if (Unfound(s) && !ShowAllNow) continue; /* v0.2.1: the other side's, never seen by the viewer's */ into[n++] = Now(s); } return n; }
     public bool Building(int number, out BuildingNow now) { if (_w is not null && Find(number) is { } s) { now = Now(s); return true; } now = default; return false; }
 
     public int CopyStore(int building, Span<StoreNow> into)
@@ -88,7 +95,7 @@ public sealed partial class BattleSim : IWar
     }
 
     public int CopyRoads(Span<Vector2> into) => _w?.Ways.CopyRoads(into) ?? 0;
-    public int CopyPatches(Span<PatchNow> into) { if (_w is null) return 0; var p = _w.Planet.Patches; var n = Math.Min(p.Length, into.Length); for (var i = 0; i < n; i++) into[i] = new PatchNow(i, p[i].Good, p[i].X, p[i].Z, p[i].Radius, p[i].Left, p[i].Full, p[i].Found); return n; }
+    public int CopyPatches(Span<PatchNow> into) { if (_w is null) return 0; var p = _w.Planet.Patches; var n = Math.Min(p.Length, into.Length); for (var i = 0; i < n; i++) into[i] = new PatchNow(i, p[i].Good, p[i].X, p[i].Z, p[i].Radius, p[i].Left, p[i].Full, BugEyes ? p[i].FoundBugs : p[i].Found); /* v0.2.1: found by the viewer's side */ return n; }
     public PlanetMap? Map => _w?.Planet.Map;
 
     /// <summary>The list of places for the picture: the guns that are there, and every building.</summary>
@@ -97,7 +104,7 @@ public sealed partial class BattleSim : IWar
         var w = _w!; var n = 0; for (var k = 0; k < _tubes.Length && k < _places.Length; k++) if (!_tubes[k].Missing) { _places[k].Full = Math.Clamp(_tubes[k].Rounds / (float)Math.Max(1, _tubes[k].Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds), 0, 1); w.Shown[n++] = _places[k]; }
         foreach (var s in w.Buildings)
         {
-            if (!s.Known && !ShowAll || RuinSeen(s) && RuinGone(s) || !s.Ruin && Lifted(s)) continue; /* v0.1.2 (crates W2): a carried crate is drawn in its carriers' hands (CopyLifts) */ /* Build 5 (buildings-wire W4): a ruin that has faded is gone; theirs only once seen fallen (fog) */ var d = KindOf(s); var seen = AsSeen(s); var built = BuiltSeen(s); var health = RuinSeen(s) ? 0 : HealthSeen(s); var most = 0; var good = 0; var full = 0; if (!seen) for (var g = 1; g < WarState.Goods; g++) { full += s.Has[g]; if (s.Has[g] > most) { most = s.Has[g]; good = g; } } // Build 5 (item 14): theirs as last seen, nothing of what is inside
+            if (!KnownToViewer(s) && !ShowAllNow || RuinSeen(s) && RuinGone(s) || !s.Ruin && Lifted(s)) continue; /* v0.1.2 (crates W2): a carried crate is drawn in its carriers' hands (CopyLifts) */ /* Build 5 (buildings-wire W4): a ruin that has faded is gone; theirs only once seen fallen (fog) */ var d = KindOf(s); var seen = AsSeen(s); var built = BuiltSeen(s); var health = RuinSeen(s) ? 0 : HealthSeen(s); var most = 0; var good = 0; var full = 0; if (!seen) for (var g = 1; g < WarState.Goods; g++) { full += s.Has[g]; if (s.Has[g] > most) { most = s.Has[g]; good = g; } } // Build 5 (item 14): theirs as last seen, nothing of what is inside
             var room = d.Holds; if (d.Does is Purpose.Crate or Purpose.Gun && !seen) { room = 0; foreach (var g in AmmoGoods) room += MostOf(s, g); if (d.Does == Purpose.Crate) good = 0; } // v0.1.1 (A2): an ammo crate full by what it holds (no piles beside it: it is the box); a gun's stack of shells piled by it
             // The version changes when the shape does: in twentieths, so the shadows aren't drawn again for every scratch.
             w.Shown[n++] = new PlaceView

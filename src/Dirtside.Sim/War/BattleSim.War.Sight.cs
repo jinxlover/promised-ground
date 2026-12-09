@@ -70,7 +70,7 @@ public sealed partial class BattleSim
             if (h.Used > 0 && h.Able > 0) for (var j = h.First; j < h.First + h.Used; j++) { ref var b = ref _b[j]; if (!b.Able || b.Gone || !s.Watched(b.X, b.Z)) continue; seen++; sx += b.X; sz += b.Z; }
             if (seen > 0) kb = new KnownBugs(FirstHousehold + i, seen, sx / seen, sz / seen, _tick, true); else if (kb.Able > 0) { kb = kb with { Now = false }; if (s.Watched(kb.X, kb.Z) || h.Able == 0) kb = default; } // dead or seen gone: forgotten
         }
-        LayTreads(s);
+        LayTreads(s); if (BugWar) StepBugSight(); // v0.2.1: the bugs' own eyes, only in a war played as the bugs (BattleSim.War.SideSight.cs)
     }
 
     /// <summary>Something of ours (a squad that can see, a standing building) within so far of x, z. One thread.</summary>
@@ -80,16 +80,17 @@ public sealed partial class BattleSim
         foreach (var b in _w!.Buildings) if (b.Side == Side.Humans && b.Stands && (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z) <= f2) return true; return false;
     }
 
-    private bool Hidden(in Body b) => !ShowAll && !_w!.Sight.Watched(b.X, b.Z);
+    private bool Hidden(in Body b) => !ShowAllNow && !ViewSight.Watched(b.X, b.Z); // v0.2.1: by the viewer's eyes
 
     // ---- Build 5 (item 14, fog W2): only what our side has seen is drawn.
 
     private void Saw(Structure b) { b.SeenAt = _tick; b.SeenX = b.X; b.SeenZ = b.Z; b.SeenBuilt = b.Built; b.SeenHp = b.Hp; b.SeenRuin = b.Ruin; }
     /// <summary>Drawn from the seen copy: a bug building, unless the window's "show all" is on. A found one stays as it was seen; a fallen one stands until it is seen fallen.</summary>
-    private bool AsSeen(Structure s) => s.Side == Side.Bugs && !ShowAll && s.SeenAt >= 0;
-    private float BuiltSeen(Structure s) => AsSeen(s) ? s.SeenBuilt : s.Built;
-    private bool RuinSeen(Structure s) => AsSeen(s) ? s.SeenRuin : s.Ruin;
-    private float HealthSeen(Structure s) => AsSeen(s) ? s.SeenRuin ? 0 : Math.Clamp(s.SeenHp / MathF.Max(1, KindOf(s).Health), 0, 1) : HealthOf(s);
+    /// <summary>v0.2.1: by the viewer's side: seen by the bugs, a building of ours is drawn from the bugs' copy (Structure.BugSeen...).</summary>
+    private bool AsSeen(Structure s) => BugEyes ? s.Side == Side.Humans && !ShowAllNow && s.BugSeenAt >= 0 : s.Side == Side.Bugs && !ShowAllNow && s.SeenAt >= 0;
+    private float BuiltSeen(Structure s) => AsSeen(s) ? BugEyes ? s.BugSeenBuilt : s.SeenBuilt : s.Built;
+    private bool RuinSeen(Structure s) => AsSeen(s) ? BugEyes ? s.BugSeenRuin : s.SeenRuin : s.Ruin;
+    private float HealthSeen(Structure s) => AsSeen(s) ? (BugEyes ? s.BugSeenRuin : s.SeenRuin) ? 0 : Math.Clamp((BugEyes ? s.BugSeenHp : s.SeenHp) / MathF.Max(1, KindOf(s).Health), 0, 1) : HealthOf(s);
     private bool StandsSeen(Structure s) => BuiltSeen(s) >= 1 && !RuinSeen(s);
 
     /// <summary>Bugs walking where nobody watches leave their wear here (x, z, radius), laid on the ground when somebody next watches the place: the ground never shows a path we didn't see.
@@ -104,7 +105,7 @@ public sealed partial class BattleSim
     private void LayTreads(Sight s)
     {
         if (_field.Land is not { } e) return; e.Now = _tick;
-        for (var k = 0; k < _treadN; k++) { if (!s.Watched(_treadX[k], _treadZ[k])) continue; e.Trample(_treadX[k], _treadZ[k], _treadR[k], 0.4f); _treadN--; _treadX[k] = _treadX[_treadN]; _treadZ[k] = _treadZ[_treadN]; _treadR[k] = _treadR[_treadN]; k--; }
+        for (var k = 0; k < _treadN; k++) { if (!BugWar && !s.Watched(_treadX[k], _treadZ[k])) continue; /* v0.2.1: in a war played as the bugs their paths are their own, laid at once */ e.Trample(_treadX[k], _treadZ[k], _treadR[k], 0.4f); _treadN--; _treadX[k] = _treadX[_treadN]; _treadZ[k] = _treadZ[_treadN]; _treadR[k] = _treadR[_treadN]; k--; }
     }
     internal int TreadsWaiting => _treadN;
 
@@ -113,7 +114,13 @@ public sealed partial class BattleSim
 
     public bool Hides(in Happening h)
     {
-        if (_w is null || ShowAll || _w.Sight.Watched((float)h.X, (float)h.Z)) return false;
+        if (_w is null || ShowAllNow || ViewSight.Watched((float)h.X, (float)h.Z)) return false;
+        if (BugEyes) return h.Kind switch // v0.2.1: seen by the bugs, what our men do where no bug watches is hidden; the bugs' own never
+        {
+            HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted or HappeningKind.Ground => false,
+            HappeningKind.Built or HappeningKind.Wrecked => h.What < _d.Buildings.Length && _d.Buildings[h.What].Whose == Side.Humans,
+            _ => ManBody(h.Body) || ManBody(h.Other),
+        };
         switch (h.Kind)
         {
             case HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted: return true; // only bugs make these
@@ -123,16 +130,18 @@ public sealed partial class BattleSim
         }
     }
 
-    ReadOnlySpan<byte> IWar.Watched => _w is { } w ? w.Sight.Eyes : default;
-    public int WatchedSide => _w?.Sight.EyesSide ?? 0;
+    // v0.2.1: all told from the viewer's eyes (ViewSight): ours, or the bugs' own in a war played as the bugs.
+    ReadOnlySpan<byte> IWar.Watched => _w is not null ? ViewSight.Eyes : default;
+    public int WatchedSide => _w is not null ? ViewSight.EyesSide : 0;
     public float WatchedSquare => Sight.Square;
-    public int WatchedVersion => _w?.Sight.Looked ?? 0;
+    public int WatchedVersion => _w is not null ? ViewSight.Looked : 0;
 
-    public ReadOnlySpan<byte> Seen => _w is { } w ? w.Sight.Seen : default;
-    public int SeenVersion => _w?.Sight.Version ?? 0;
-    public bool SeenAt(float x, float z) => _w is null || ShowAll || _w.Sight.SeenAt(x, z);
-    public bool WatchedAt(float x, float z) => _w is null || ShowAll || _w.Sight.Watched(x, z);
-    public int CopyKnownBugs(Span<KnownBugs> into) { if (_w is null) return 0; var n = 0; foreach (ref readonly var b in _w.Sight.Bugs.AsSpan()) if (b.Able > 0 && n < into.Length) into[n++] = b; return n; }
+    public ReadOnlySpan<byte> Seen => _w is not null ? ViewSight.Seen : default;
+    public int SeenVersion => _w is not null ? ViewSight.Version : 0;
+    public bool SeenAt(float x, float z) => _w is null || ShowAllNow || ViewSight.SeenAt(x, z);
+    public bool WatchedAt(float x, float z) => _w is null || ShowAllNow || ViewSight.Watched(x, z);
+    /// <summary>The enemy groups the viewer's side knows: nests for us (Group: FirstHousehold + nest), squads of men for the bugs (Group: the squad's number). Able: how many are seen.</summary>
+    public int CopyKnownBugs(Span<KnownBugs> into) { if (_w is null) return 0; var n = 0; foreach (ref readonly var b in ViewSight.Bugs.AsSpan()) if (b.Able > 0 && n < into.Length) into[n++] = b; return n; }
 
     // ---- Build 4 (tunnels): what our side feels of the bugs' tunnels. Not where the head is: a rough mark near it, put again every so often. Fair both ways.
 
@@ -160,7 +169,7 @@ public sealed partial class BattleSim
         if (_w is null) return 0; var n = 0; foreach (ref readonly var t in _hive.Tunnels.AsSpan())
         {
             if (n == into.Length) break; if (t.State is not (TunnelDigging or TunnelWaiting)) continue;
-            if (ShowAll) into[n++] = new TremorView(t.X, t.Z, 2, 1); else if (t.Felt) into[n++] = new TremorView(t.MarkX, t.MarkZ, t.MarkR, t.Post ? 1 : 0.6f);
+            if (ShowAllNow || BugEyes) into[n++] = new TremorView(t.X, t.Z, 2, 1); /* v0.2.1: the bugs know their own tunnels truly */ else if (t.Felt) into[n++] = new TremorView(t.MarkX, t.MarkZ, t.MarkR, t.Post ? 1 : 0.6f);
         }
         return n;
     }

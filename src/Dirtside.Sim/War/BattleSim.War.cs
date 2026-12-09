@@ -58,13 +58,16 @@ internal sealed class Structure
     public readonly List<int> Repeats = new(8);
     /// <summary>ui-build W4 (B13 gap 47): an outline built over one of ours in place (Improve): that building's Number, taken down when this one is finished; -1 none.</summary>
     [Save.Starts(-1)] public int Improves = -1;
+    /// <summary>v0.2.1 (track v021-side): the bugs' memory of a building of ours, the mirror of Known and Seen...: BugKnown once a bug has seen it; when (tick; -1 never), how far built,
+    /// its health and whether it was a ruin, as the bugs last saw it. Read only in a war played as the bugs (BattleSim.War.SideSight.cs).</summary>
+    public bool BugKnown; [Save.Starts(-1)] public int BugSeenAt = -1; public float BugSeenBuilt, BugSeenHp; public bool BugSeenRuin;
     public bool Stands => Built >= 1 && !Ruin;
 }
 
 /// <summary>Everything a war has beyond a battle. Only the thread that steps touches it, except that bodies may read it while they move.</summary>
 internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand land)
 {
-    public const int Goods = 12, Most = IWar.MostBuildings; /* Build 5: Good.Rockets; v0.1.1: Good.Steel; v0.1.2 (C0): Most from IWar.MostBuildings */ public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map is { } m && m.Half == g.Half ? m.Overview : null); public readonly Squares Squares = new(g.Half); public Sight Sight = null!;
+    public const int Goods = 12, Most = IWar.MostBuildings; /* Build 5: Good.Rockets; v0.1.1: Good.Steel; v0.1.2 (C0): Most from IWar.MostBuildings */ public readonly WarSetup Setup = setup; public readonly Planet Planet = planet; public readonly WayMaps Ways = new(g, land, planet.Map is { } m && m.Half == g.Half ? m.Overview : null); public readonly Squares Squares = new(g.Half); public Sight Sight = null!; /* v0.2.1 (v021-side): the bugs' own eyes, made with Sight in every war, fed only in a war played as the bugs */ public Sight BugSight = null!;
     public readonly List<Structure> Buildings = new(Most); public int NextNumber = 1000; public Structure Ship = null!, Hive = null!;
     public readonly HashSet<string> Known = [];
     public readonly PlaceView[] Shown = new PlaceView[Most + 64]; public int ShownN; /* who looks about in the next tick, and round whom the ground is made ready */ public int Look0 = -1, Look1 = -1, Look2 = -1; public readonly int[] Looked = new int[BattleSim.MostEyes]; public readonly BattleSim.Ride[] Rides = BattleSim.Ride.Many(BattleSim.TruckSlots);
@@ -221,7 +224,7 @@ public sealed partial class BattleSim
         if (_flaming && !quiet) s.Burnt = true; // v0.1.1 (A1 W7, W10): flame brought it down (BattleSim.War.BugRules.cs)
         if (stood && !quiet && (s.Side == Side.Bugs ? s.Burnt : d.HalfWide > 0)) _field.Land?.Scorch(s.X, s.Z, s.Side == Side.Bugs ? MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep)) : MathF.Max(d.HalfWide, d.HalfDeep)); // Build 5 (buildings-wire W4): the soil under it is burnt, and stays so when the ruin has faded; v0.1.1: under a bug work only if flame killed it
         if (d.Does == Purpose.BugHole && !quiet) BlownIn(s); // v0.1.1 (A1.10): explosives closed it (BattleSim.War.BugRules.cs)
-        _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans && !quiet) Lost();
+        _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); if (s.Side == Side.Humans && !quiet) Lost(); if (s.Side == Side.Bugs && !quiet) BugsLost(); // v0.2.1: fast time stops on the Hive's losses in a war played as the bugs
     }
 
     /// <summary>A pit gets its gun and its crew: the first place of that kind nobody has.</summary>
@@ -243,7 +246,7 @@ public sealed partial class BattleSim
     /// <summary>The ship has landed, the Hive has always been there. Everybody goes to his place.</summary>
     private void SettleWar()
     {
-        var w = _w!; w.Sight = new Sight(_g.Half, _houses.Length); w.Sight.See(w.Planet.ShipX, w.Planet.ShipZ, _d.Sight.Landed); var p = w.Planet; var s = _d.Start; var hv = _d.Hive; float sx = p.ShipX, sz = p.ShipZ; Structure Put(string name, float x, float z, float yaw = -MathF.PI / 2) => Place(BuildingKind(name), x, z, yaw, 1) ?? throw new InvalidDataException($"war.json has no {name}");
+        var w = _w!; w.Sight = new Sight(_g.Half, _houses.Length); w.BugSight = new Sight(_g.Half, Infantry); /* v0.2.1: the bugs' eyes, its Bugs by squad */ w.Sight.See(w.Planet.ShipX, w.Planet.ShipZ, _d.Sight.Landed); var p = w.Planet; var s = _d.Start; var hv = _d.Hive; float sx = p.ShipX, sz = p.ShipZ; Structure Put(string name, float x, float z, float yaw = -MathF.PI / 2) => Place(BuildingKind(name), x, z, yaw, 1) ?? throw new InvalidDataException($"war.json has no {name}");
         w.Ship = Put("ship", sx, sz); w.Ship.RallyX = sx - 55; void Stock(Structure b, Good g, float n) { b.Has[(int)g] = (int)MathF.Round(n); } var k = MathF.Max(0, w.Setup.Stock);
         Stock(w.Ship, Good.Iron, s.Iron * k); Stock(w.Ship, Good.Copper, s.Copper * k); Stock(w.Ship, Good.Coal, s.Coal * k); Stock(w.Ship, Good.Food, s.Food * k); Stock(w.Ship, Good.Cartridges, s.Cartridges * k); Stock(w.Ship, Good.Shells, s.Shells * k); Stock(w.Ship, Good.IronOre, _d.Works.StartIronOre * k); /* Build 4: ore beside the ship, so the first hand furnace has something on day one */
         for (var g = 0; g < s.Howitzers + s.Mortars; g++) { var mortar = g >= s.Howitzers; var b = Put(mortar ? "mortar_pit" : "howitzer_pit", sx - (mortar ? 85 : 60), sz + (g - (s.Howitzers + s.Mortars - 1) / 2f) * 14 + 30); if (b.Tube >= 0) { var t = _tubes[b.Tube]; t.Rounds = (mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds) / 2; } }

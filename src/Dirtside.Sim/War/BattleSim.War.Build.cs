@@ -598,7 +598,7 @@ public sealed partial class BattleSim
     private void HurtWall(int slot, float damage, float x, float z, float pen, int from, float at)
     {
         var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var d = KindOf(s); var mine = from >= 0 ? _b[from].Side : Side.Nobody; if (mine == s.Side) return; if (damage >= _d.Stacks.BreachHit) Breached(s, damage, x, z, at); /* v0.1.2 (rooms W4): explosives open a wall */ var hurt = damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1); s.Hp -= hurt;
-        if (_tick - s.HurtAt > 600 && s.Side == Side.Humans) Lost(); s.HurtAt = _tick; Fought(x, z); _w!.Squares.Heat(x, z, _tick + 200); if (s.Side == Side.Bugs && mine == Side.Humans) WorkHurt(s); /* v0.1.1: its place wakes (BattleSim.War.HiveOpen.cs) */ if (s.Hp <= 0) Wreck(s);
+        if (_tick - s.HurtAt > 600 && s.Side == Side.Humans) Lost(); if (_tick - s.HurtAt > 600 && s.Side == Side.Bugs) BugsLost(); /* v0.2.1 */ s.HurtAt = _tick; Fought(x, z); _w!.Squares.Heat(x, z, _tick + 200); if (s.Side == Side.Bugs && mine == Side.Humans) WorkHurt(s); /* v0.1.1: its place wakes (BattleSim.War.HiveOpen.cs) */ if (s.Hp <= 0) Wreck(s);
     }
 
     /// <summary>A round met something hard there: perhaps an enemy wall. Any thread: only a deed.</summary>

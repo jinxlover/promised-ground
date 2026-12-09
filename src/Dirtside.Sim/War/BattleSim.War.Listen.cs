@@ -12,7 +12,7 @@ public sealed partial class BattleSim
     private static readonly BattleData.ListenData NoListen = new();
 
     /// <summary>The red dots heard now, for the small map (<see cref="ISimView.CopyHeard"/>).</summary>
-    public int CopyHeard(Span<HeardDot> into) { var n = Math.Min(_heardN, into.Length); _heard.AsSpan(0, n).CopyTo(into); return n; }
+    public int CopyHeard(Span<HeardDot> into) { if (BugEyes) return 0; /* v0.2.1: what our posts hear is the humans' own, never the bugs' */ var n = Math.Min(_heardN, into.Length); _heard.AsSpan(0, n).CopyTo(into); return n; }
     internal int HeardCount => _heardN;
 
     /// <summary>Every tick (it does nothing between listenings): every listen.every seconds, what the posts hear.</summary>
