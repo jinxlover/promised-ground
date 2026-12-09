@@ -48,11 +48,15 @@ public sealed partial class PlaySmoke
             case "seeman": Do(1, () => { if (Someone(Soldiers(N(1)).Number, N(2)) is { } b) See(new((float)b.X, (float)b.Z), F(3), C.Camera.YawDeg); }); Mouse(() => Someone(Soldiers(N(1)).Number, N(2)) is { } b ? Seen(new((float)b.X, (float)b.Z), b.Lift + 0.9f) : new Vector2(5), 3); return true; // v0.1.5 (fp): the nth man of a squad (0: its first), for T
             case "seesquad": Do(1, () => { if (Someone(Soldiers(N(1)).Number) is { } b) See(new((float)b.X, (float)b.Z), F(2), C.Camera.YawDeg); }); Mouse(() => Someone(Soldiers(N(1)).Number) is { } b ? Seen(new((float)b.X, (float)b.Z), b.Lift + 0.9f) : new Vector2(5), 3); return true;
             case "seerole": Do(1, () => { if (OfRole(N(1)) is { } b) See(new((float)b.X, (float)b.Z), F(2), C.Camera.YawDeg); else Console.WriteLine($"  no living man of role {w[1]}"); }); Mouse(() => OfRole(N(1)) is { } b ? Seen(new((float)b.X, (float)b.Z), b.Lift + 0.9f) : new Vector2(5), 3); return true; // v0.1.5 (fp): the first living soldier of a role (Battle/State.cs numbers: 5 launcher, 17 flamer, 19 marksman), for T
+            case "putmen": Do(2, () => { var g = Soldiers(1); if (C.Battle is not ICheatable k) { Console.WriteLine("  no cheats in this battle"); return; } var what = -1; for (var i = 0; i < k.Puttable.Count; i++) if (k.Puttable[i].Name == w[1].Replace('_', ' ')) what = i; Check(what >= 0, $"nobody is called {w[1]}"); if (what >= 0) Console.WriteLine("  " + k.Do(new Cheat(CheatKind.Put, what, N(2), g.X + F(3), g.Z + F(4)))); }); return true; // v0.1.5 (fp): kit soldiers beside the first squad, for T
+            case "leave": Do(2, () => { _leaving = C.Direct != DirectView.None; if (_leaving) _app.Hands.Key("Escape", true); else Console.WriteLine("  not driving: nothing to leave"); }); Do(2, () => { if (_leaving) _app.Hands.Key("Escape", false); }); return true; // v0.1.5 (fp): Esc only while driving (else it opens the menu and every later T is lost)
+            case "driving": Do(2, () => { var s = C.Battle.Steering(); Console.WriteLine($"  driving: body {s.Body}, view {C.Direct}{(s.Why.Length > 0 ? ", why: " + s.Why : "")}"); Check(s.Body >= 0, $"nobody is driven ({s.Why})"); }); return true;
             default: return false;
         }
     }
 
-    private BodyView? OfRole(int role) { foreach (ref readonly var b in C.Battle.Bodies) if (b.Side == Side.Humans && b.Act is not (Act.Dead or Act.Wounded) && b.Role == role) return b; return null; }
+    private bool _leaving;
+    private BodyView? OfRole(int role) { foreach (ref readonly var b in C.Battle.Bodies) if (b.Side == Side.Humans && b.Act is not (Act.Dead or Act.Wounded) && b.Role == role && b.Within < 0 && b.Carrier < 0) return b; return null; }
 
     private static readonly string[] Known = ["order move", "order attack", "order stop", "order hold", "order holdfire", "order patrol", "order back", "order face", "order follow", "ghosts", "formation line", "formation loose", "formation column", "formation ring", "formation auto",
         "group save", "group pick", "group add", "select squad", "select army", "idle squad", "idle engineers", "next kind", "press order.stop", "press formation.line", "press keys.wasd"];
