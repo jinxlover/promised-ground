@@ -125,6 +125,20 @@ public class V015FirstPersonTests
         Assert.Contains(model.Lods[0].Parts, p => p.Material == skin && p.Indices.Length > 300);
     }
 
+    /// <summary>The hands on the weapon are shaded where the weapon and the other fingers shut off the sky (fp_grip.contact_shade, in colour.b, which crowd.frag reads as
+    /// occlusion: the held view traces no light), and nowhere worn to grey (colour.a 1). Round 10 had none (all 1).</summary>
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_flame"), InlineData("soldier_launcher")]
+    public void The_held_hands_are_shaded_where_they_touch(string name)
+    {
+        var kind = Load(name + ".fp"); var model = kind.Source.Model; var names = kind.Source.Model.Skeleton!.Names; var hand = Enumerable.Range(0, names.Length).Where(j => names[j].StartsWith("LeftHand") || names[j].StartsWith("RightHand")).ToHashSet();
+        var b = new List<float>(); var a = new List<float>();
+        foreach (var part in model.Lods[0].Parts) { if (part.Skin is null) continue; foreach (var i in part.Indices.Distinct()) if (hand.Contains(part.Skin[i].Joint0)) { b.Add(part.Vertices[i].Color.Z); a.Add(part.Vertices[i].Color.W); } }
+        b.Sort(); Assert.True(b.Count > 200, $"{name}: {b.Count} hand points");
+        float At(float q) => b[(int)(q * (b.Count - 1))];
+        Assert.True(At(0.1f) < 0.75f && At(0.5f) > 0.45f && At(0.95f) > 0.95f, $"{name}: the hands' occlusion runs {At(0.1f):0.00} / {At(0.5f):0.00} / {At(0.95f):0.00} (10th, middle, 95th)");
+        Assert.True(a.Min() > 0.99f, $"{name}: a hand point is worn ({a.Min():0.00})");
+    }
+
     /// <summary>At the hip the aim clip plays (its idle moves stay); only down the sights is it eased onto the frame the weapon is lined up by.</summary>
     [Fact]
     public void At_the_hip_the_aim_clip_plays()

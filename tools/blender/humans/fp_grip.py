@@ -152,9 +152,31 @@ def sleeve(m, elbow, wrist, side, J, sleeve_from=0.06):
             tile=TILES["wrist"], back_of=lambda c: np.array([0, 0, 1.0]))
 
 
-def build(names, ibm, G, rifle, grip_key, shift=(0, 0, 0)):
+def surface_samples(p, tris, n=6000, seed=5):
+    """Points spread over triangles by their area, each with its normal and the area it stands for."""
+    p = np.asarray(p, float); t = np.asarray(tris, np.int64); a, b, c = p[t[:, 0]], p[t[:, 1]], p[t[:, 2]]; cr = np.cross(b - a, c - a); area = np.linalg.norm(cr, axis=1) / 2
+    ok = area > 1e-10; a, b, c, cr, area = a[ok], b[ok], c[ok], cr[ok], area[ok]; rng = np.random.default_rng(seed); pick = rng.choice(len(area), n, p=area / area.sum())
+    r1, r2 = rng.random(n), rng.random(n); s1 = np.sqrt(r1); q = a[pick] * (1 - s1)[:, None] + b[pick] * (s1 * (1 - r2))[:, None] + c[pick] * (s1 * r2)[:, None]
+    return q, cr[pick] / (2 * area[pick])[:, None], np.full(n, area.sum() / n)
+
+
+def contact_shade(points, normals, samples, reach=0.04):
+    """v0.1.5 (fp): how open each point is to the sky, 0..1, from the surfaces near it (the weapon, the other fingers, the palm): the held view traces no light (its lens is not the
+    world's), so without this a finger in the crease of the grip was lit like the back of the hand. Each nearby piece of surface in front of the point shuts off about the share of
+    the sky it covers (a disc's solid angle over the half sphere's)."""
+    q, qn, qa = samples; out = np.ones(len(points))
+    for i, (x, nx) in enumerate(zip(points, normals)):
+        d = q - x; dist = np.linalg.norm(d, axis=1); near = (dist < reach) & (dist > 0.003)
+        if not near.any(): continue
+        dd = d[near] / dist[near, None]; facing = np.clip(dd @ nx, 0, 1) * np.clip(-(qn[near] * dd).sum(1), 0.15, 1)
+        shut = (facing * qa[near] / (np.pi * dist[near] ** 2 + qa[near])).sum() * 0.6; out[i] = max(0.4, 1 - shut)
+    return out
+
+
+def build(names, ibm, G, rifle, grip_key, shift=(0, 0, 0), weapon=None):
     """Both hands on the weapon and both sleeves, in his bind space: (points, joints (N,2), weights (N,2), triangles, kinds). G: each joint's model-space matrix in the aim
-    clip's first frame; rifle: the Rifle joint; shift: where the weapon sits off its joint (the launcher's lifted tube)."""
+    clip's first frame; rifle: the Rifle joint; shift: where the weapon sits off its joint (the launcher's lifted tube); weapon: its points and triangles on the joint (the
+    weapon's own frame), for the hands' contact shading."""
     J = lambda n: names.index(n); g = dict(GRIPS[grip_key]); m = Mesh()  # noqa: E731
     sh = np.asarray(shift, float); g.update(top=tuple(np.add(g["top"], sh)), bottom=tuple(np.add(g["bottom"], sh)), trigger=tuple(np.add(g["trigger"], sh)))
     y0, y1, zc, hw, hh = g["fore"]; g["fore"] = (y0 + sh[1], y1 + sh[1], zc + sh[2], hw, hh)
@@ -162,13 +184,15 @@ def build(names, ibm, G, rifle, grip_key, shift=(0, 0, 0)):
     wr = right_hand(m, g, J); sleeve(m, local("RightForeArm"), wr, "Right", J)
     wl = left_hand(m, g, J); sleeve(m, local("LeftForeArm"), wl, "Left", J)
     nrm = m.orient(); p = np.array(m.p, float); posed = (R @ np.c_[p, np.ones(len(p))].T).T[:, :3]; posed_n = (R[:3, :3] @ nrm.T).T
+    hs = surface_samples(p, m.tri, 5000, 3); ws = surface_samples(*weapon, 7000, 4) if weapon is not None else (np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0))
+    shade = contact_shade(p, nrm, (np.vstack([hs[0], ws[0]]), np.vstack([hs[1], ws[1]]), np.concatenate([hs[2], ws[2]])))
     # Back into the bind pose through each point's own joints (exact in the reference frame, whatever the blend).
     js = np.array([jw[0] for jw in m.j], np.int64); ws = np.array([jw[1] for jw in m.j], float); bind = np.zeros_like(posed); bn = np.zeros_like(posed)
     S = {k: G[k] @ ibm[k] for k in set(js.reshape(-1).tolist())}
     for i in range(len(posed)):
         M = S[js[i, 0]] * ws[i, 0] + (S[js[i, 1]] * ws[i, 1] if ws[i, 1] > 0 else 0); Mi = np.linalg.inv(M); bind[i] = (Mi @ np.append(posed[i], 1))[:3]; bn[i] = _u(Mi[:3, :3] @ posed_n[i])
     tex = np.array([t if t is not None else (-1, 0.0, 0.0) for t in m.tex], np.float32)
-    return bind.astype(np.float32), bn.astype(np.float32), js, ws.astype(np.float32), np.array(m.tri, np.int64), np.array(m.kind), tex
+    return bind.astype(np.float32), bn.astype(np.float32), js, ws.astype(np.float32), np.array(m.tri, np.int64), np.array(m.kind), tex, shade.astype(np.float32)
 
 
 def aim_pose(m, clip_path):

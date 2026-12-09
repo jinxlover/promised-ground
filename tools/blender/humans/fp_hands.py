@@ -174,8 +174,9 @@ def arms(src_attr, src_tris, names, ibm, held=None, sheet=True):
         p, n, j, w, t, k, tex = np.concatenate(P), np.concatenate(N), np.concatenate(Jn), np.concatenate(W), np.concatenate(T), np.concatenate(K), np.concatenate(X)
         # Every triangle faces out, as its points' normals do.
         fn = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]); flip = (fn * (n[t[:, 0]] + n[t[:, 1]] + n[t[:, 2]])).sum(1) < 0; t[flip] = t[flip][:, [0, 2, 1]]
+        shade = np.ones(len(p))
     else:
-        p, n, j, w, t, k, tex = held
+        p, n, j, w, t, k, tex, shade = held
     left = np.isin(j[:, 0], [names.index("Left" + b) for b in ("ForeArm", "ForeArmTwist", "Hand", "HandThumb1", "HandThumb2", "HandIndex1", "HandIndex2", "HandMiddle1", "HandMiddle2")])
     # His own model: which of its triangles are sleeve and which hand, by the joint most of their points hang on.
     sp, suv, sj, sw = src_attr["POSITION"], src_attr["TEXCOORD_0"], src_attr["JOINTS_0"], src_attr["WEIGHTS_0"]; main = sj[np.arange(len(sj)), np.argmax(sw, 1)]
@@ -207,13 +208,14 @@ def arms(src_attr, src_tris, names, ibm, held=None, sheet=True):
                 for c in range(3):
                     v = t[ti, c]
                     if r[c] < 0.5:
-                        p = np.vstack([p, p[v]]); n = np.vstack([n, n[v]]); j = np.vstack([j, j[v]]); w = np.vstack([w, w[v]]); k = np.append(k, k[v]); left = np.append(left, left[v])
+                        p = np.vstack([p, p[v]]); n = np.vstack([n, n[v]]); j = np.vstack([j, j[v]]); w = np.vstack([w, w[v]]); k = np.append(k, k[v]); left = np.append(left, left[v]); shade = np.append(shade, shade[v])
                         tex = np.vstack([tex, [tex[v, 0], 1.0, tex[v, 2]]]); uv = np.vstack([uv, sheet_place(tex[-1:])]).astype(np.float32); skin = np.append(skin, True); rr = tex[:, 1]; t[ti, c] = len(p) - 1
     col = np.zeros((len(p), 4)); scol = src_attr.get("COLOR_0")
     for kind in ("sleeve", "hand"):
         pts = np.unique(src_tris[kind_of == kind]); sel = np.where(k == kind)[0]
         if scol is None or len(pts) == 0: continue
         d = ((p[sel][:, None, :] - sp[pts][None, :, :]) ** 2).sum(2); col[sel] = scol[pts[np.argmin(d, 1)]]
+    col[:, 2] *= shade  # v0.1.5 (fp): the contact shading (fp_grip.contact_shade) in the occlusion the crowd's shader reads (colour.b)
     joints = np.zeros((len(p), 4), np.uint8); joints[:, :2] = j; weights = np.zeros((len(p), 4), np.float32); weights[:, :2] = w
     attr = {"POSITION": p.astype(np.float32), "NORMAL": n.astype(np.float32), "TEXCOORD_0": uv, "TANGENT": _tangents(p.astype(np.float64), n.astype(np.float64), uv.astype(np.float64), t),
             "COLOR_0": col, "JOINTS_0": joints, "WEIGHTS_0": weights}

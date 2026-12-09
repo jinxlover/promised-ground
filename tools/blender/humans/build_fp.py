@@ -197,10 +197,20 @@ def build(kinds, models_in, out_dir):
         if grip:  # v0.1.5 (fp): hands made round this weapon's grip and fore-end in the aim clip's first frame
             clip_body = {"soldier_officer": "soldier_sergeant"}.get(src, src); clip = json.load(open(os.path.join(models_in, src + ".body.json")))["acts"]["Aim"]["clip"]
             shift = m["ibm"][rifle][:3, :3] @ np.array([0, TUBE_LIFT, 0]) if grip == "tube" else np.zeros(3)  # held(): the tube is lifted in his bind space
-            held_hands = GR.build(names, m["ibm"], GR.aim_pose(m, os.path.join(ROOT, "assets", "anim", f"{clip_body}_{clip}.wlanim")), rifle, grip, shift)
+            if weapon:  # the weapon in its own frame on the Rifle joint, as held() places it, for the hands' contact shading
+                wg = G.load(os.path.join(models_in, weapon + ".glb")); sh0 = np.array([0, -TUBE_BACK, 0.018]) + shift if weapon == "held_tube" else np.zeros(3); wp, wt = [], []
+                for q in wg["lods"][0]: wt.append(q["idx"].reshape(-1, 3).astype(np.int64) + sum(len(x) for x in wp)); wp.append(q["attr"]["POSITION"] + sh0)
+                wgeo = (np.vstack(wp), np.vstack(wt))
+            else:  # the flamer's flamer: his own triangles on the Rifle joint
+                own = A["JOINTS_0"][np.arange(len(A["JOINTS_0"])), np.argmax(A["WEIGHTS_0"], 1)] == rifle; tt = tris.astype(np.int64).reshape(-1, 3); tt = tt[own[tt].all(1)]
+                wgeo = ((m["ibm"][rifle][:3, :3] @ A["POSITION"].T).T + m["ibm"][rifle][:3, 3], tt)
+            held_hands = GR.build(names, m["ibm"], GR.aim_pose(m, os.path.join(ROOT, "assets", "anim", f"{clip_body}_{clip}.wlanim")), rifle, grip, shift, wgeo)
         src_prim = m["lods"][0][0]; new_attr, new_tris, skin_tris = H.arms(src_prim["attr"], src_prim["idx"].astype(np.int64), names, m["ibm"], held_hands, sheet=kind != "soldier_flame")  # the flamer wears gloves (suit.py): his own sheet
-        new = {k: np.asarray(new_attr[k]).astype(A[k].dtype) for k in A}
-        prims = [{"attr": {k: v for k, v in A.items()}, "idx": tris.astype(np.int64)[keep], "material": 0}, {"attr": new, "idx": new_tris, "material": 0}]
+        # v0.1.5 (fp): COLOR_0 stays 0..1 (cast to the cut body's whole numbers, any share below 1 became 0: a shaded point would have lost its occlusion and wear).
+        # menglb.save scales a normalized attribute from 0..1 itself: COLOR_0 goes in as 0..1 (the cut body's whole numbers divided down).
+        unit = lambda k, v: np.asarray(v, float) / np.iinfo(A[k].dtype).max if k == "COLOR_0" and np.issubdtype(np.asarray(v).dtype, np.integer) else v  # noqa: E731
+        new = {k: np.clip(np.asarray(new_attr[k], float), 0, 1) if k == "COLOR_0" else np.asarray(new_attr[k]).astype(A[k].dtype) for k in A}
+        prims = [{"attr": {k: unit(k, v) for k, v in A.items()}, "idx": tris.astype(np.int64)[keep], "material": 0}, {"attr": new, "idx": new_tris, "material": 0}]
         m["materials"] = [copy.deepcopy(m["materials"][0])]
         if len(skin_tris):  # v0.1.5 (fp): the bare hands' own skin sheet (fp_skin.py), assets/textures/models/fp_hands/skin
             skin_mat = copy.deepcopy(m["materials"][0]); skin_mat["name"] = "own.skin@fp_hands"; m["materials"].append(skin_mat); prims.append({"attr": new, "idx": skin_tris, "material": len(m["materials"]) - 1})
@@ -265,7 +275,10 @@ def render(models, out):
         m = bpy.data.materials.new("tex." + name); m.use_nodes = True; nt = m.node_tree; bsdf = nt.nodes["Principled BSDF"]
         def img(f, colour):
             t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(os.path.join(folder, f)); t.image.colorspace_settings.name = "sRGB" if colour else "Non-Color"; return t
-        d = img("Diffuse.png", True); nt.links.new(d.outputs["Color"], bsdf.inputs["Base Color"]); a = img("arm.png", False); sp = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(a.outputs["Color"], sp.inputs[0])
+        d = img("Diffuse.png", True); occ = nt.nodes.new("ShaderNodeVertexColor"); sc = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(occ.outputs["Color"], sc.inputs[0])
+        mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"; mix.inputs[0].default_value = 0.85; nt.links.new(d.outputs["Color"], mix.inputs[6])
+        gc = nt.nodes.new("ShaderNodeCombineColor"); [nt.links.new(sc.outputs[2], gc.inputs[i]) for i in range(3)]; nt.links.new(gc.outputs[0], mix.inputs[7]); nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])  # the occlusion (colour.b), roughly as the game lays it
+        a = img("arm.png", False); sp = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(a.outputs["Color"], sp.inputs[0])
         nt.links.new(sp.outputs[1], bsdf.inputs["Roughness"]); nt.links.new(sp.outputs[2], bsdf.inputs["Metallic"]); n = img("nor_gl.png", False); nm = nt.nodes.new("ShaderNodeNormalMap"); nt.links.new(n.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs[0], bsdf.inputs["Normal"])
         return m
 
