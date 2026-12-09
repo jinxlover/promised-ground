@@ -331,6 +331,7 @@ public sealed class FrameRenderer : IDisposable
         Matrix4x4.Invert(jittered, out var inverse);
         Matrix4x4.Invert(viewProj, out var inverseNoJitter);
 
+        WindNow.Step(time); // v0.1.7 (item 6): the air's travel this frame
         var constants = new FrameConstants
         {
             ViewProj = jittered,
@@ -350,6 +351,7 @@ public sealed class FrameRenderer : IDisposable
             Screen = new Vector4(width, height, 1f / width, 1f / height),
             OutputSize = new Vector4(Output.Width, Output.Height, 1f / Output.Width, 1f / Output.Height),
             Jitter = new Vector4(jitter, frameIndex, 0f),
+            Wind = new Vector4(WindNow.Way, WindNow.Travelled.X, WindNow.Travelled.Y), // v0.1.7 (item 6): the one wind
         };
         LookConstants(ref constants, Look, Day);
         for (var c = 0; c < ShadowPass.CascadeCount; c++)

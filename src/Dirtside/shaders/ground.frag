@@ -197,11 +197,13 @@ void main()
         lit.albedo = mix(lit.albedo, a, farPool); lit.roughness = mix(lit.roughness, fluidRough(0.0, smoothstep(lp.rules.x, lp.rules.y, wetNow.z), 1.0 - farJuice), farPool);
         lit.metallic = mix(lit.metallic, fluidMetal(0.0, 1.0 - farJuice), farPool); lit.normal = normalize(mix(lit.normal, lit.geometricNormal, farPool)); lit.translucency *= 1.0 - farPool;
     }
+    // v0.1.7 (item 4): under the card's own pools the floor is seen through the liquid, tinted and darker with depth, without a shine of its own (liquid_common.glsl).
+    { float under_; lit.albedo *= poolSwallows(worldPosition, whole, under_); lit.roughness = mix(lit.roughness, 1.0, under_); lit.metallic *= 1.0 - under_; }
     lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.95, smoothstep(-0.2, -1.3, sunk));
     if (puddle > 0.0)
     {
         // Water: muddy, level, with a breath of wind on it; most of its light is the sky's (the metal share stands in for a strong mirror).
-        vec2 t = vec2(0.31, 0.17) * frame.camera.w; float calm = smoothstep(0.35, 0.02, footprint);
+        vec2 t = frame.wind.zw * 0.354; float calm = smoothstep(0.35, 0.02, footprint);
         vec2 wave = (vec2(textureLod(NOISE, (wrapped + t * 3.0) / 16.0, 1.0).b, textureLod(NOISE, (wrapped.yx - t * 2.0) / 16.0, 1.0).b) - 0.5) * 0.16 * smoothstep(0.5, 4.0, shore) * smoothstep(1.2, 0.1, footprint);
         vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.11 + 0.05 * step(0.0, shore)) * calm;
         // Shallow water is the mud seen through it, deep water is brown; how much sky it shows is up to the angle it is seen at.

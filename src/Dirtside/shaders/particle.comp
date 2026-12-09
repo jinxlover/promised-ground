@@ -76,7 +76,7 @@ void main()
         float fall = 0.75 + 0.6 * h.w;
         vec3 sway = vec3(0.22 * sin(t * (0.6 + 0.7 * h2.x) + 6.2832 * h2.y), 0.0,
                          0.22 * cos(t * (0.5 + 0.6 * h2.z) + 6.2832 * h2.w));
-        vec3 raw = h.xyz * tile + vec3(0.35 * t, -fall * t, 0.12 * t) + sway;
+        vec3 raw = h.xyz * tile + vec3(frame.wind.z * 0.37, -fall * t, frame.wind.w * 0.37) + sway; // v0.1.7 (item 6): drifting with the one wind
         vec3 rel = mod(raw - a.xyz + 0.5 * tile, tile) - 0.5 * tile;
         vec3 p = a.xyz + rel;
         vec3 edge = abs(rel) / (0.5 * tile);

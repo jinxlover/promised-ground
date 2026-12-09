@@ -14,4 +14,9 @@ public sealed partial class BattleData
     /// Keep: share of the last frame's puffs kept each frame, so cells and steps blend (0..0.97). Smoke grenades leave none: their own cloud shows all of it.</summary>
     public sealed record LingerLook(float Thick = 0.015f, float ThickWhite = 0.027f, float ThickDust = 0.009f, float Blast = 14, float Lasting = 9, float Dust = 7, float Width = 0.152f,
         float WidthDust = 0.12f, float FadeIn = 3, float Keep = 0.9f);
+
+    /// <summary>v0.1.7 (item 6): the one wind over the field (planet.json look "wind"; Render/WindNow.cs), the picture only. Turn: seconds of war for its way to come full circle
+    /// (the owner: 4 hours); From: the way it blows at the war's start (degrees, 0 toward +x, 90 toward +z); Differs: how far that start differs from map to map (degrees,
+    /// from the map's seed); Speed: m/s near the ground (smoke, haze, fire, dust, gas); High: m/s up where chimneys' smoke rises.</summary>
+    public sealed record WindLook(float Turn = 14400, float From = 26.6f, float Differs = 360, float Speed = 1.68f, float High = 2.33f);
 }

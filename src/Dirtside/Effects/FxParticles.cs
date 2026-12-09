@@ -235,10 +235,11 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     }
 
     /// <summary><paramref name="what"/>: 0 shot, 1 shot with a tracer, 2 earth struck, 3 metal struck, 4 shell struck (5 back-blast wedge, 6 motes: <see cref="Motes"/>).</summary>
-    public void Small(int what, Vector3 at, Vector3 dir, float size, float life, float far, Vector3 tint, double start, ref Sim.Dice d)
+    /// v0.1.7: <paramref name="bright"/> (tint.w) how bright a laser's marks glow (look.bolts.marks; what 7 only reads it).
+    public void Small(int what, Vector3 at, Vector3 dir, float size, float life, float far, Vector3 tint, double start, ref Sim.Dice d, float bright = 1)
     {
         var i = MaxBlasts + MaxFires + _nextSmall; _nextSmall = (_nextSmall + 1) % MaxSmall;
-        Store(i, start, new Event { At = new Vector4(at, 0), Dir = new Vector4(dir, size), More = new Vector4(what, d.Range(1, 900), life, far), Tint = new Vector4(tint, 1) });
+        Store(i, start, new Event { At = new Vector4(at, 0), Dir = new Vector4(dir, size), More = new Vector4(what, d.Range(1, 900), life, far), Tint = new Vector4(tint, bright) });
     }
 
     /// <summary>Build 4 (item 5): a rocket left the tube at <paramref name="from"/> along <paramref name="dir"/> (already raised) at <paramref name="start"/>; it flies on

@@ -488,7 +488,10 @@
       "filmScale": {"name": "Shimmer bands", "means": "More gives more bands of colour. The picture only.", "range": [0.2, 10], "acts": "new", "more": true},
       "soakDarken": {"name": "How dark soaked soil gets", "means": "The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
       "soakTint": {"name": "How much soaked soil takes the colour", "means": "The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
-      "plumeStrength": {"name": "Plume where blood runs into a river", "means": "How strongly it colours the water. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true}
+      "plumeStrength": {"name": "Plume where blood runs into a river", "means": "How strongly it colours the water. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "bloodMurk": {"name": "Blood that hides the floor (m)", "means": "Deeper than this, a pool of blood hides what lies under it.", "range": [0.01, 1], "acts": "new", "more": true},
+      "juiceMurk": {"name": "Bug juice that hides the floor (m)", "means": "Deeper than this, a pool of bug juice hides what lies under it.", "range": [0.01, 1], "acts": "new", "more": true},
+      "ripple": {"name": "Ripples on pools", "means": "The small ripples the wind raises on blood and bug juice.", "range": [0, 0.5], "acts": "new", "more": true}
     } },
     { "tab": "Planet", "group": "How the ground varies", "at": "planet.look.ground", "numbers": {
       "alive": {"name": "Living ground at landing", "means": "Share of the land alive with fungus; the rest is ash and basalt. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
@@ -1917,6 +1920,8 @@
       "emptiesFade": {"name": "Seconds spent cartridges lie", "means": "Seconds a spent cartridge lies before it goes.", "range": [0, 300]},
       "light": {"name": "How brightly a bolt lights", "means": "Its light on the ground, men, bugs and smoke.", "range": [0, 200]},
       "onSurfaces": {"name": "Bolt light on the ground and men", "means": "", "unit": "%", "range": [0, 2]},
+      "inSmoke": {"name": "Bolt light in smoke", "means": "", "unit": "%", "range": [0, 2]},
+      "marks": {"name": "Laser flash and spark brightness", "means": "", "unit": "%", "range": [0, 2]},
       "soft": {"name": "Bolt light grows no stronger within (m)", "means": "", "range": [0.1, 5]},
       "reach.rifle": {"name": "Laser rifle bolt lights within (m)", "means": "", "range": [0, 30]},
       "reach.gun": {"name": "Laser machine gun bolt lights within (m)", "means": "", "range": [0, 30]},
@@ -1946,6 +1951,12 @@
       "spinShell": {"name": "Shell spin (turns a second)", "means": "", "range": [0, 20]},
       "spinBomb": {"name": "Mortar bomb spin (turns a second)", "means": "", "range": [0, 20]},
       "spinPod": {"name": "Pod spin (turns a second)", "means": "", "range": [0, 20]} } },
+    {"tab": "Planet", "group": "Wind", "at": "planet.look.wind", "track": "v017-fx", "numbers": {
+      "turn": {"name": "Seconds for the wind to come round", "means": "Seconds of war for the wind's way to turn full circle.", "range": [60, 86400]},
+      "from": {"name": "Wind's way at the start (degrees)", "means": "", "range": [0, 360]},
+      "differs": {"name": "Wind differs by map (degrees)", "means": "", "range": [0, 360]},
+      "speed": {"name": "Wind near the ground (m/s)", "means": "", "range": [0, 10]},
+      "high": {"name": "Wind over the chimneys (m/s)", "means": "", "range": [0, 10]} } },
     {"tab": "Planet", "group": "Lingering smoke", "at": "planet.look.linger", "track": "v016-fx", "numbers": {
       "thick": {"name": "Smoke after a blast or fire", "means": "How thick the smoke left behind is.", "range": [0, 0.2]},
       "thickWhite": {"name": "Smoke after white smoke", "means": "", "range": [0, 0.2]},

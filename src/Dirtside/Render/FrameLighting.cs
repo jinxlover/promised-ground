@@ -148,6 +148,10 @@ public struct FrameConstants
     public Vector4 OutputSize;
     /// <summary>The fog grid for far and old smoke (Render/FogGrid.cs): x slices, y depth of the farthest slice (m), z 1 = in use, w its strength.</summary>
     public Vector4 Fog;
+    /// <summary>v0.1.7 (item 6): the one wind (Render/WindNow.cs): xy the way it blows (unit, x and z), zw how far a 1 m/s wind has carried the air (m).</summary>
+    public Vector4 Wind;
+    /// <summary>v0.1.7 (item 4): a pool of blood, then of bug juice: rgb how much of each colour a metre of it swallows (look.liquid bloodAbsorb, juiceAbsorb), w metres of it whose cloud hides the floor (bloodMurk, juiceMurk).</summary>
+    public Vector4 LookPoolBlood, LookPoolJuice;
 }
 
 /// <summary>

@@ -47,7 +47,9 @@ public sealed partial class BattleData
         // v0.1.6 (shells): how the artillery rounds in the air look: <see cref="RoundsLook"/>
         RoundsLook? Rounds = null,
         // v0.1.6 (items 3, 6, 7): the smoke that lingers after a cloud: <see cref="LingerLook"/>
-        LingerLook? Linger = null)
+        LingerLook? Linger = null,
+        // v0.1.7 (item 6): the one wind, turning slowly: <see cref="WindLook"/>
+        WindLook? Wind = null)
     {
         /// <summary>The shaders' colour slots, in order: slot i is the LOOK_* define with value i in shaders/lighting.glsl (a test holds them together). Up to <see cref="Slots"/>.</summary>
         public static readonly string[] ColourNames = ["skyGlow", "cloudsSeen", "hazeTint", "gradeCool", "gradeWarm", "gradeToe", "cloudShade", "wallLight", "grassDamp", "grassMid", "grassStraw", "farGrassDark",
