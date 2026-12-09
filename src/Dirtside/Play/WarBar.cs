@@ -473,7 +473,7 @@ public sealed class WarBar : IPlayPart
             if (mouse is { } m && hovered < 0 && b.Long > 0 && Over(b, k, m)) hovered = i; // v0.1.1 (A3 note 16): one label per outline: buildings have their own (WarLabels); only lines, which have none, are told here
         }
         if (hovered < 0) return; ref var h = ref _mine[hovered]; var kind = _every[h.Kind]; var shortNow = h.Waiting && h.Short != Good.None;
-        var words = h.Built > 0 ? $"Being built, {Done(h.Built)}%" : h.Why != "" ? h.Why : "Waiting for Engineers"; // the rules' own words: "Waiting for iron", "Waiting for Engineers"
+        var words = h.Built > 0 ? kind.Does.IsDug() ? $"Digging in, {Done(h.Built)}%" : $"Being built, {Done(h.Built)}%" : h.Why != "" ? h.Why : "Waiting for Engineers"; // v0.1.8 (ui, item 7): a trench or foxhole being dug says it once, with how far // the rules' own words: "Waiting for iron", "Waiting for Engineers"
         c.Labels.Say(ui, "waits", new Vector2(h.X, h.Z), MathF.Max(2, kind.Height) + 1, Labels.Chosen, words, shortNow ? Waits : Ui.Bone, 14);
     }
 

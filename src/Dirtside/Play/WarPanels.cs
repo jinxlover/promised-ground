@@ -261,14 +261,14 @@ public sealed class WarPanels : IPlayPart
 
     private void Home(IUi ui, in BuildingNow b)
     {
-        var w = _war!.War; ui.Text($"Beds {b.Beds}", Ui.Bone, 14); ui.Text($"Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Dim, 14);
+        var w = _war!.War; ui.Text($"Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Bone, 14); ui.Text($"Its beds add {b.Beds} to the limit", Ui.Dim, 13); // v0.1.8 (ui, lead's note 2): which number limits what
     }
 
     /// <summary>The ship: two lines, one for research and one for people, vehicles and officers. Several wait in each; the first goes on. v0.1.2: its bunks count toward the cap;
     /// each make's tile says how many of it wait (3-hour run issue 15).</summary>
     private void Headquarters(PlayContext c, IUi ui, in BuildingNow b)
     {
-        var w = _war!.War; ui.Text($"Bunks {b.Beds}    Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Bone, 14);
+        var w = _war!.War; ui.Text($"Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Bone, 14); ui.Text($"Its bunks add {b.Beds} to the limit; homes add the rest", Ui.Dim, 13); // v0.1.8 (ui, lead's note 2): the bunks are part of the limit, not a second count
         ui.Space(4); ui.Text("Make", Ui.Bone, 15); var queued = _war.CopyQueue(b.Number, _queue);
         var n = 0; var tiles = Tiles(ui); foreach (var m in _makes)
         {
@@ -326,7 +326,8 @@ public sealed class WarPanels : IPlayPart
     /// <summary>A works: what it makes, chosen from its own recipes. The gun works has the guns and the armed truck.</summary>
     private void Works(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
     {
-        ui.Space(4); ui.Text(b.Recipe >= 0 && b.Recipe < _recipes.Count ? $"Makes {_recipes[b.Recipe].Shown.ToLowerInvariant()}{(b.Busy > 0 ? $": {b.Busy * 100:0}%" : "")}" : "Choose what to make:", b.Recipe >= 0 ? Green : Amber, 15);
+        ui.Space(4); if (b.Enough && b.Recipe >= 0 && b.Recipe < _recipes.Count) ui.Text($"Starts again when {_recipes[b.Recipe].Shown.ToLowerInvariant()} run low", Ui.Dim, 14); // v0.1.8 (ui, item 3): stood down, so no green "Makes" under the amber reason
+        else ui.Text(b.Recipe >= 0 && b.Recipe < _recipes.Count ? $"Makes {_recipes[b.Recipe].Shown.ToLowerInvariant()}{(b.Busy > 0 ? $": {b.Busy * 100:0}%" : "")}" : "Choose what to make:", b.Recipe >= 0 ? Green : Amber, 15);
         var n = 0; var tiles = Tiles(ui); foreach (var r in _recipes)
         {
             if (r.Building != k.Name) continue; ui.Call("recipe." + WarBar.Key(r.Shown)); // the one making now is underlined
@@ -338,7 +339,7 @@ public sealed class WarPanels : IPlayPart
     private void Store(IUi ui, in BuildingNow b)
     {
         var n = _war!.CopyStore(b.Number, _store); if (n == 0) return; var s = ""; for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Has == 0 && g.Coming == 0) continue; s += $"{(s == "" ? "" : "   ")}{_war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 ? $" (+{g.Coming})" : "")}"; }
-        ui.Text(s == "" ? "Holds nothing." : "Holds: " + s, Ui.Bone, 14);
+        if (s != "") ui.Text("Holds: " + s, Ui.Bone, 14); // v0.1.8 (ui, item 29): no "Holds nothing." line beside a label that lists the goods at 0
     }
 
     /// <summary>v0.1.1 (A2, the owner): a supply depot or an ammo crate: its name (the panel's title), health, what it holds and the most it holds ("Laser cartridges 120 / 200"),
@@ -396,7 +397,7 @@ public sealed class WarPanels : IPlayPart
             // v0.1.2 (3-hour run issue 9): buildings held up for hands, each kind of want kept apart: no crew, waiting for carriers, waiting for diggers.
             var shown = 0; for (var i = 0; i < _allN && shown < 10; i++)
             {
-                ref var b = ref _all[i]; if (b.Side != Side.Humans || b.Ruin || KindOf(b) is not { } k || !(b.Why.StartsWith("No crew", StringComparison.Ordinal) || b.Why is "Waiting for carriers" or "Waiting for diggers" or "Waiting for a supply depot")) continue;
+                ref var b = ref _all[i]; if (b.Side != Side.Humans || b.Ruin || KindOf(b) is not { } k || !(b.Enough || b.Why.StartsWith("No crew", StringComparison.Ordinal) || b.Why is "Waiting for carriers" or "Waiting for diggers" or "Waiting for a supply depot")) continue; // v0.1.8 (ui, item 3): and the ones stood down, so idle labourers have a reason
                 ui.Text($"{k.Shown}: {b.Why}", Amber, 14); shown++;
             }
         }

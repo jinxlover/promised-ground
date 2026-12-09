@@ -91,7 +91,7 @@ public sealed partial class Commands
     private string Grade(in GroupInfo g) => !_atWar || g.Kind is not (GroupKind.Squad or GroupKind.Engineers or GroupKind.Vehicle) || g.Side != Side.Humans ? "" : (g.Skill >= 0.67f ? ", veterans" : g.Skill >= 0.34f ? ", seasoned" : ", green") + (g.Officer ? ", officer" : "");
     /// <summary>With many in hand the labels would lie over each other: only the number and what they do. The strip has the rest.</summary>
     /// v0.1.3 (#18, #39; the owner: no text for what the player sees at a glance): no count of men in any tag; the men are there to see, the card's bar says how many still stand.
-    private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Number != g.Number) l = (g.Doing, g.Number, Guns(g) || g.Kind is GroupKind.Household or GroupKind.Engineers ? $"{NameOf(g)}: {g.Doing}" : $"{g.Number + 1}: {g.Doing}"); return l.Text; }
+    private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Number != g.Number) l = (g.Doing, g.Number, $"{NameOf(g)}: {g.Doing}"); /* v0.1.8 (ui, item 2): "Squad 1: Firing", not a bare "1:" */ return l.Text; }
     private readonly (string Doing, int Number, string Text)[] _shorts = new (string, int, string)[512];
     private string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", GroupKind.Vehicle => $"Vehicle {g.Number + 1}", GroupKind.Plough => Pick(PloughNames, g.Number), GroupKind.Engineers => g.Team is > 0 and var t ? Pick(TeamNames, t - 1) : "Engineer team", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
 
@@ -300,7 +300,7 @@ public sealed partial class Commands
         if (_hand == Hand.Right) return _faceMode ? "Drag the way they face, then let go" : "Drag: the line they stand on. Let go: they go. Left click: cancel";
         if (_hand == Hand.Armed) return "Drag a line, or let go";
         if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_workers) return "Labourers: Build, Deconstruct";
-        if (_chosen.Count == 0 && _menN == 0 && _truckN == 0) return _fc?.HoverJob ?? ""; // v0.1.2 (rtsui; 3-hour run issue 16, the owner's hover note): what the man under the mouse is doing, not how to select
+        if (_chosen.Count == 0 && _menN == 0 && _truckN == 0) return ""; // v0.1.8 (ui, item 2): the hover over the man says what he is doing; the hint line no longer says it a second time
         // v0.1.1b (tutorial-run note 7, the owner: keys belong on the Keys page and the buttons, not in a hint line): only what the mouse does.
         if (_menN > 0) { if (_menHelpN != _menN) { _menHelpN = _menN; _menHelp = _menN == 1 ? "One man.  Right click: go there" : $"{_menN} men.  Right click: go there"; } return _menHelp; }
         if (!HasWalkers() && Waiting()) return "Guns ready.  Right click: a short fire mission there"; return HasWalkers() ? HelpWalk : HelpGuns;

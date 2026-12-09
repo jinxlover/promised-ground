@@ -98,8 +98,8 @@ public sealed partial class BattleSim
 
     /// <summary>v0.1.1 (note 29): the goods in "Waiting for X", by <see cref="Good"/>.</summary>
     private static readonly string[] GoodWords = ["", "laser cartridges", "shells", "iron", "copper", "coal", "food", "howitzers", "mortars", "iron ore", "rockets", "steel"];
-    /// <summary>v0.1.3 (playtest #16): "Enough coal", made once.</summary>
-    private static readonly string[] EnoughWords = [.. GoodWords.Select(w => w == "" ? "" : "Enough " + w)];
+    /// <summary>v0.1.3 (playtest #16): "Enough coal", made once. v0.1.8 (ui, lead's note 3): "Stopped, enough coal in store": an idle mine or works says it stopped and why.</summary>
+    private static readonly string[] EnoughWords = [.. GoodWords.Select(w => w == "" ? "" : "Stopped, enough " + w + " in store")];
     /// <summary>Words for every set of short goods, made once each (nothing made per tick after the first): "Waiting for iron", "Waiting for iron and copper", "Waiting for iron, copper and coal".</summary>
     private static readonly string?[] s_waitingWords = new string?[1 << WarState.Goods];
     internal static string WaitingWords(int goods)
