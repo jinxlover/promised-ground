@@ -20,8 +20,23 @@ public sealed unsafe class GpuContext : IDisposable
 
     private readonly VkDebugUtilsMessengerEXT _messenger;
     private readonly VkCommandPool _commandPool;
-    private readonly CommandBuffer _commandBuffer;
+    private readonly CommandBuffer _commandBuffer; // one-off work (loading, read-backs): SubmitAndWait
+    private readonly CommandBuffer _commandUploads; // its buffers' uploads
     private readonly VkFence _fence;
+    // v0.2 (frames): two frames in flight. Frame N records into slot N % 2 and, before that, waits for the slot's last frame (N - 2).
+    /// <summary>Frames the card may be working on while the processor prepares the next.</summary>
+    public const int FramesInFlight = 2;
+    private readonly CommandBuffer[] _frameCommands = new CommandBuffer[FramesInFlight], _frameUploads = new CommandBuffer[FramesInFlight];
+    private readonly VkFence[] _frameFences = new VkFence[FramesInFlight];
+    private readonly bool[] _inFlight = new bool[FramesInFlight];
+    private bool _begun;
+    private readonly Uploads _uploads;
+    // Frames handed to the card so far, the frame number each slot last took, and the last frame known finished (frames finish in order).
+    private long _frames, _done; private readonly long[] _slotFrame = new long[FramesInFlight];
+    private readonly Queue<(long After, Action Free)> _later = new();
+    /// <summary>Times the processor had to wait for the card outside the frame's own turn (Settle with a frame on the card): each costs
+    /// the overlap of that frame. A few at loading and when buffers grow are expected; one every frame is not.</summary>
+    public int MidFrameWaits { get; private set; }
     private bool _disposed;
 
     public Instance Instance { get; }
@@ -268,7 +283,15 @@ public sealed unsafe class GpuContext : IDisposable
         _commandBuffer = Device.AllocateCommandBuffer(
             new VkCommandBufferAllocateInfo { CommandPool = _commandPool, Level = VkCommandBufferLevel.Primary }
         );
+        _commandUploads = Device.AllocateCommandBuffer(new VkCommandBufferAllocateInfo { CommandPool = _commandPool, Level = VkCommandBufferLevel.Primary });
         _fence = Device.CreateFence(VkFenceCreateFlags.None, null);
+        for (var i = 0; i < FramesInFlight; i++)
+        {
+            _frameCommands[i] = Device.AllocateCommandBuffer(new VkCommandBufferAllocateInfo { CommandPool = _commandPool, Level = VkCommandBufferLevel.Primary });
+            _frameUploads[i] = Device.AllocateCommandBuffer(new VkCommandBufferAllocateInfo { CommandPool = _commandPool, Level = VkCommandBufferLevel.Primary });
+            _frameFences[i] = Device.CreateFence(VkFenceCreateFlags.None, null);
+        }
+        _uploads = new Uploads(this);
 
         var memory = Memory(); Console.WriteLine(FormattableString.Invariant($"GPU: {DeviceName}{(Shared ? " (shares the PC's memory)" : "")}, Vulkan {Version((uint)about.ApiVersion)}, driver {about.DriverVersion:X}, {memory.Has >> 20} MB, free for us now {memory.Allowed - memory.Held >> 20} MB, 3D images up to {Longest3D}, ray queries {(HasRays ? "on" : "off: plain lighting")}"));
         Console.WriteLine(ValidationEnabled
@@ -278,36 +301,117 @@ public sealed unsafe class GpuContext : IDisposable
                 : "Vulkan validation: off (turn on with --validate or DIRTSIDE_VALIDATE=1)");
     }
 
-    /// <summary>Records commands, submits them and blocks until the GPU has finished them.</summary>
-    /// <summary>Called when the card has been given its work and the processor would only wait: the moment to step the simulation.</summary>
+    /// <summary>Called right after a frame is handed to the card (<see cref="SubmitFrame"/>): the moment to step the simulation beside it.</summary>
     public Action? WhileWaiting { get; set; }
-    /// <summary>Milliseconds spent so far writing commands, and waiting for the card to finish them.</summary>
+    /// <summary>Milliseconds spent so far writing commands, and waiting for the card (for a frame slot to come free, or for one-off work).</summary>
     public double RecordMs { get; private set; }
     public double WaitMs { get; private set; }
+    /// <summary>v0.2 (frames): the frame slot (0 or 1) the next frame records into. Per-frame copies (the timer's queries, the swapchain's
+    /// acquire semaphores, the upload space) are picked by it.</summary>
+    public int Slot { get; private set; }
+    /// <summary>The slot's last frame has finished on the card (its results may be read) since <see cref="BeginFrame"/> came free.</summary>
+    public bool SlotHadFrame { get; private set; }
+    /// <summary>Buffers the processor writes (<see cref="UploadBuffer"/>) whose new contents go to the card at the next submit.</summary>
+    internal Uploads Pending => _uploads;
 
+    /// <summary>
+    /// v0.2 (frames): readies the next frame's slot: waits until the card has finished the frame that last used it (frame N - 2), so its
+    /// command buffers, its upload space and its queries are free. Called by <see cref="SubmitFrame"/> if nobody did earlier; the
+    /// swapchain calls it before acquiring (its semaphore is the slot's). Does nothing the second time in a frame.
+    /// </summary>
+    public void BeginFrame()
+    {
+        if (_begun) return;
+        var began = System.Diagnostics.Stopwatch.GetTimestamp();
+        SlotHadFrame = _inFlight[Slot];
+        WaitSlot(Slot);
+        _begun = true;
+        WaitMs += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+    }
+
+    private void WaitSlot(int slot)
+    {
+        if (!_inFlight[slot]) return;
+        var result = Device.WaitForFence(_frameFences[slot], checked((nint)SubmitTimeoutNanoseconds));
+        if (result != VkResult.Success)
+            throw new InvalidOperationException($"The GPU did not finish the submitted work: {result}");
+        _inFlight[slot] = false; _done = Math.Max(_done, _slotFrame[slot]);
+        while (_later.Count > 0 && _later.Peek().After <= _done) _later.Dequeue().Free();
+    }
+
+    private bool AnyInFlight { get { foreach (var f in _inFlight) if (f) return true; return false; } }
+
+    /// <summary>v0.2 (frames): runs <paramref name="free"/> (destroying something the card may still read) once every frame handed to the card
+    /// so far has finished, without waiting for it now.</summary>
+    public void Later(Action free)
+    {
+        if (!AnyInFlight) { free(); return; }
+        _later.Enqueue((_frames, free));
+    }
+
+    /// <summary>v0.2 (frames): waits until the card has finished every frame handed to it. Needed before anything a frame may still use is
+    /// destroyed or re-pointed (descriptor writes, buffers that grow, teardown) and before the processor reads what a frame wrote.</summary>
+    public void Settle()
+    {
+        if (AnyInFlight) MidFrameWaits++;
+        for (var i = 0; i < FramesInFlight; i++)
+            WaitSlot(i);
+    }
+
+    /// <summary>
+    /// v0.2 (frames): records one frame into the slot's command buffer and hands it to the card without waiting. The buffers the processor
+    /// wrote for it (<see cref="UploadBuffer"/>) are copied to the card first, in the same submit, behind a barrier that also keeps this
+    /// frame's work from starting before the last frame's is done. <paramref name="sync"/> ties the submit to a swapchain image.
+    /// </summary>
+    public void SubmitFrame(Action<CommandBuffer> record, PresentSync? sync)
+    {
+        BeginFrame();
+        var began = System.Diagnostics.Stopwatch.GetTimestamp();
+        var commands = _frameCommands[Slot];
+        commands.Reset();
+        commands.Begin(VkCommandBufferUsageFlags.OneTimeSubmitBit);
+        record(commands);
+        commands.End();
+        var uploads = _frameUploads[Slot];
+        _uploads.Record(uploads, Slot);
+
+        Device.ResetFences([_frameFences[Slot]]);
+        if (sync is { } s)
+            Queue.Submit([s.Wait], [s.WaitStage], [uploads, commands], [s.Signal], _frameFences[Slot]);
+        else
+            Queue.Submit([], [], [uploads, commands], [], _frameFences[Slot]);
+        _inFlight[Slot] = true; _slotFrame[Slot] = ++_frames;
+        Slot = (Slot + 1) % FramesInFlight;
+        _begun = false;
+        RecordMs += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+        WhileWaiting?.Invoke();
+    }
+
+    /// <summary>Records one-off commands (loading, uploads, read-backs), submits them and blocks until the GPU has finished them. Every
+    /// frame still on the card is finished first, so the work may touch anything a frame uses.</summary>
     public void SubmitAndWait(Action<CommandBuffer> record) => SubmitAndWait(record, null);
 
     /// <summary>
     /// Same as <see cref="SubmitAndWait(Action{CommandBuffer})"/>, but the submit also waits for
     /// <see cref="PresentSync.Wait"/> (a swapchain image being ready) and signals <see cref="PresentSync.Signal"/>
-    /// (the image may be presented). One frame in flight: this still blocks until the GPU is done, so buffers the CPU
-    /// writes every frame are never in use by the GPU.
+    /// (the image may be presented).
     /// </summary>
     public void SubmitAndWait(Action<CommandBuffer> record, PresentSync? sync)
     {
         var began = System.Diagnostics.Stopwatch.GetTimestamp();
+        Settle(); // v0.2 (frames): one-off work never runs beside a frame, and its upload space is the current slot's (free once settled)
         _commandBuffer.Reset();
         _commandBuffer.Begin(VkCommandBufferUsageFlags.OneTimeSubmitBit);
         record(_commandBuffer);
         _commandBuffer.End();
+        _uploads.Record(_commandUploads, Slot);
 
         Device.ResetFences([_fence]);
         if (sync is { } s)
-            Queue.Submit([s.Wait], [s.WaitStage], [_commandBuffer], [s.Signal], _fence);
+            Queue.Submit([s.Wait], [s.WaitStage], [_commandUploads, _commandBuffer], [s.Signal], _fence);
         else
-            Queue.Submit([], [], [_commandBuffer], [], _fence);
+            Queue.Submit([], [], [_commandUploads, _commandBuffer], [], _fence);
         RecordMs += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds; began = System.Diagnostics.Stopwatch.GetTimestamp();
-        WhileWaiting?.Invoke();
         var result = Device.WaitForFence(_fence, checked((nint)SubmitTimeoutNanoseconds));
         if (result != VkResult.Success)
             throw new InvalidOperationException($"The GPU did not finish the submitted work: {result}");
@@ -329,7 +433,10 @@ public sealed unsafe class GpuContext : IDisposable
             // A lost device: keep tearing down so the error that caused it is the one reported.
             Console.Error.WriteLine($"GPU teardown: {e.Message}");
         }
+        while (_later.Count > 0) _later.Dequeue().Free();
+        _uploads.Dispose();
         Device.DestroyFence(_fence, null);
+        foreach (var f in _frameFences) if (!f.IsNull()) Device.DestroyFence(f, null);
         Device.DestroyCommandPool(_commandPool, null);
         Device.DestroyVmaAllocator(Allocator);
         Device.Dispose();

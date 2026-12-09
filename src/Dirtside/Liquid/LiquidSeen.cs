@@ -118,6 +118,8 @@ public sealed class LiquidSeen
             coarse[k] = H(snap.Volume[i]) | (ulong)H(snap.Share[i]) << 16 | (ulong)H(snap.Age[i]) << 32;
             soil[k] = snap.Soaked[i] | (uint)snap.Stain[i] << 8 | (uint)snap.StainShare[i] << 16 | 255u << 24; n++;
         }
+        // v0.2 (frames): the tile's rows go to the card at the submit (a tile is 32-aligned, so a row of it never wraps)
+        if (n > 0) for (var z = 0; z < Side; z++) { var at = LiquidGpu.CoarseIndex(x0, z0 + z); gpu.Coarse.Flush(at, Side); gpu.Soil.Flush(at, Side); }
         return n;
     }
 

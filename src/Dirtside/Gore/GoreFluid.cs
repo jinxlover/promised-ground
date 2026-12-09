@@ -38,7 +38,7 @@ public sealed unsafe class Ring<T>(GoreGpu g, int binding, int size) : IDisposab
     public bool Add(in T item, float end)
     {
         if (Room == 0) return false;
-        var i = (int)(_next % size); _b.Data[i] = item; _end[i] = end; _next++; return true;
+        var i = (int)(_next % size); _b.Data[i] = item; _b.Flush(i, 1); _end[i] = end; _next++; return true;
     }
     public void Forget(double time) { while (_first < _next && _end[_first % size] < time) _first++; }
     public void Draw(CommandBuffer c, int vertices)

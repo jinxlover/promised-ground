@@ -212,7 +212,7 @@ public sealed unsafe class FxRounds : IMovingPass, IOpaquePass, IDisposable
             ref var o = ref _ones[i]; var far = _levels[o.Model].Length > 1 && _radius[o.Model] / MathF.Max(0.1f, Vector3.Distance(eye, o.At)) * ppr < NearPixels;
             _gpuList.Data[next[o.Model * 2 + (far ? 1 : 0)]++] = new Gpu { Place = new Vector4(o.At, 1), Turn = o.Turn, Before = new Vector4(o.Was, 0), TurnBefore = o.TurnWas, Tint = o.Tint, Glow = o.Glow };
         }
-        _gpuList.Flush();
+        _gpuList.Flush(0, _n);
     }
 
     private void Record(CommandBuffer c, VkPipeline pipeline, Matrix4x4 viewProj, bool sets)
@@ -276,7 +276,7 @@ public sealed unsafe class FxRoundTrails : IParticleEffect, IDisposable
         if (_n < _list.Length && light.W > 0 && _more.W > 0) _list.Data[_n++] = new Gpu { From = new Vector4(from, flight), To = new Vector4(to, age), Colour = light };
     }
 
-    public void Prepare(in FrameInfo frame) { _more.X = frame.PixelsPerRadian; if (_n > 0) _list.Flush(); }
+    public void Prepare(in FrameInfo frame) { _more.X = frame.PixelsPerRadian; if (_n > 0) _list.Flush(0, _n); }
     public void RecordCompute(CommandBuffer commands, in FrameInfo frame) { }
 
     public void Draw(CommandBuffer commands, in FrameInfo frame)

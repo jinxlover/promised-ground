@@ -54,6 +54,7 @@ public sealed unsafe class DescriptorSets : IDisposable
         VkSampler sampler = default, int arrayElement = 0)
     {
         var info = new VkDescriptorImageInfo { Sampler = sampler, ImageView = view, ImageLayout = layout };
+        _gpu.Settle(); // v0.2 (frames): never re-point a set a frame on the card may still use
         _gpu.Device.UpdateDescriptorSets(
         [
             new VkWriteDescriptorSet
@@ -77,6 +78,7 @@ public sealed unsafe class DescriptorSets : IDisposable
     public void WriteAccelerationStructure(int set, int binding, VkAccelerationStructureKHR accel)
     {
         var info = new VkWriteDescriptorSetAccelerationStructureKHR { AccelerationStructureCount = 1, AccelerationStructures = &accel };
+        _gpu.Settle(); // v0.2 (frames): never re-point a set a frame on the card may still use
         _gpu.Device.UpdateDescriptorSets(
         [
             new VkWriteDescriptorSet
@@ -90,6 +92,7 @@ public sealed unsafe class DescriptorSets : IDisposable
     public void WriteBuffer(int set, int binding, VkDescriptorType type, VkBuffer buffer, ByteSize64 size)
     {
         var info = new VkDescriptorBufferInfo { Buffer = buffer, Offset = new ByteSize64(0), Range = size };
+        _gpu.Settle(); // v0.2 (frames): never re-point a set a frame on the card may still use
         _gpu.Device.UpdateDescriptorSets(
         [
             new VkWriteDescriptorSet
@@ -102,6 +105,7 @@ public sealed unsafe class DescriptorSets : IDisposable
 
     public void Dispose()
     {
+        _gpu.Settle(); // v0.2 (frames): a frame on the card may still use the sets
         _gpu.Device.DestroyDescriptorPool(Pool, null);
         _gpu.Device.DestroyDescriptorSetLayout(Layout, null);
     }

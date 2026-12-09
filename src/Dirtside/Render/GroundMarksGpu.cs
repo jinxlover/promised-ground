@@ -21,9 +21,8 @@ public sealed unsafe class GroundMarksGpu : IDisposable
     private readonly GpuContext _gpu;
     private readonly GpuImage _height, _mask;
     private readonly VkSampler _nearest, _linear;
-    private readonly VkBuffer _staging;
-    private readonly VmaAllocation _stagingAllocation;
-    private readonly nint _mapped;
+    private readonly UploadBuffer _staging = null!; // v0.2 (frames): copied to the card at the submit
+    private nint _mapped => (nint)_staging.Data;
     private readonly ulong _maskOffset;
     private readonly DescriptorSets _sets;
     private GroundCanvas? _canvas;
@@ -50,19 +49,7 @@ public sealed unsafe class GroundMarksGpu : IDisposable
         var heightBytes = (ulong)(Hg.Width * Hg.Height * 4);
         _maskOffset = heightBytes;
         var size = new ByteSize64((ulong)(heightBytes + (ulong)(Mg.Width * Mg.Height * 4)));
-        var result = gpu.Allocator.CreateBuffer(
-            new VkBufferCreateInfo { Size = size, Usage = VkBufferUsageFlags.TransferSrcBit },
-            new VmaAllocationCreateInfo
-            {
-                Usage = VmaMemoryUsage.Auto,
-                Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
-            },
-            out var buffer, out var allocation, out var info);
-        if (result != VkResult.Success)
-            throw new InvalidOperationException($"Could not create the ground marks staging buffer: {result}");
-        _staging = buffer;
-        _stagingAllocation = allocation;
-        _mapped = (nint)info.PMappedData;
+        _staging = new UploadBuffer(gpu, (long)size.Value, VkBufferUsageFlags.TransferSrcBit, mostRanges: 256);
 
         var stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
         _sets = new DescriptorSets(gpu,
@@ -128,8 +115,7 @@ public sealed unsafe class GroundMarksGpu : IDisposable
         fixed (uint* m = canvas.Mask)
             foreach (var r in canvas.DirtyMask)
                 CopyRows(r, (byte*)m, _maskOffset, Mg.Width);
-        if (_heightChanged || _maskChanged)
-            _gpu.Allocator.FlushAllocation(_stagingAllocation, ByteSize.Zero, (ByteSize)(int)(_maskOffset + (ulong)(Mg.Width * Mg.Height * 4)));
+
     }
 
     private void CopyRows(GroundRect r, byte* source, ulong offset, int width)
@@ -139,6 +125,7 @@ public sealed unsafe class GroundMarksGpu : IDisposable
         {
             var at = (ulong)((j * width + r.X0) * 4);
             Buffer.MemoryCopy(source + at, (byte*)_mapped + offset + at, rowBytes, rowBytes);
+            _staging.Flush((long)(offset + at), rowBytes);
         }
         LastUploadTexels += r.Area;
     }
@@ -168,7 +155,7 @@ public sealed unsafe class GroundMarksGpu : IDisposable
             ImageOffset = new VkOffset3D { X = r.X0, Y = r.Z0, Z = 0 },
             ImageExtent = new VkExtent3D { Width = r.X1 - r.X0, Height = r.Z1 - r.Z0, Depth = 1 },
         }).ToArray();
-        commands.CopyBufferToImage(_staging, image.Image, VkImageLayout.TransferDstOptimal, regions);
+        commands.CopyBufferToImage(_staging.Buffer, image.Image, VkImageLayout.TransferDstOptimal, regions);
         image.Transition(commands, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TransferBit, readers,
             VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit);
     }
@@ -176,8 +163,7 @@ public sealed unsafe class GroundMarksGpu : IDisposable
     public void Dispose()
     {
         _sets?.Dispose();
-        if (!_staging.IsNull())
-            _gpu.Allocator.DestroyBuffer(_staging, _stagingAllocation);
+        _staging?.Dispose();
         if (!_linear.IsNull()) _gpu.Device.DestroySampler(_linear, null);
         if (!_nearest.IsNull()) _gpu.Device.DestroySampler(_nearest, null);
         _mask?.Dispose();

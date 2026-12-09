@@ -499,7 +499,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         {
             Origin = new Vector4((float)c.OriginX, (float)c.OriginZ, (float)c.Time, (float)c.PreviousTime), Layer0 = _stains.Window(0), Layer1 = _stains.Window(1), Layer2 = _stains.Window(2), Heights = _ground.Window,
             View = new Vector4(c.Height * 0.5f / MathF.Tan(c.Camera.FovDeg * MathF.PI / 360f), 0, 0, 0),
-        };
+        }; _g.Params.Flush();
         _pieces.Frame(c.Time, c.PreviousTime, c.TickTime, c.Blend, new Vector2((float)c.OriginX, (float)c.OriginZ)); _fluid.Frame(c.Renderer.Sun.Direction);
     }
 

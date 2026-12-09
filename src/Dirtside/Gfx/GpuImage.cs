@@ -115,6 +115,7 @@ public sealed unsafe class GpuImage : IDisposable
 
     public void Dispose()
     {
+        _gpu.Settle(); // v0.2 (frames): a frame on the card may still use it
         foreach (var v in MipViews) _gpu.Device.DestroyImageView(v, null);
         foreach (var v in LayerViews) _gpu.Device.DestroyImageView(v, null);
         _gpu.Device.DestroyImageView(View, null);

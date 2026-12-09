@@ -21,7 +21,7 @@ public sealed unsafe class Swapchain : IDisposable
     private VkImage[] _images = [];
     private VkImageView[] _views = [];
     private VkSemaphore[] _renderFinished = [];
-    private readonly VkSemaphore _imageAvailable;
+    private readonly VkSemaphore[] _imageAvailable = new VkSemaphore[GpuContext.FramesInFlight]; // v0.2 (frames): one per frame slot (GpuContext.Slot)
 
     public VkFormat Format { get; private set; }
     public int Width { get; private set; }
@@ -39,7 +39,7 @@ public sealed unsafe class Swapchain : IDisposable
         if (gpu.Surface.IsNull())
             throw new InvalidOperationException("A swapchain needs a GPU context made for a window.");
         _gpu = gpu;
-        _imageAvailable = gpu.Device.CreateSemaphore(new VkSemaphoreCreateInfo(), null);
+        for (var i = 0; i < _imageAvailable.Length; i++) _imageAvailable[i] = gpu.Device.CreateSemaphore(new VkSemaphoreCreateInfo(), null);
         Rebuild(width, height);
     }
 
@@ -49,8 +49,8 @@ public sealed unsafe class Swapchain : IDisposable
     /// </summary>
     public bool Rebuild(int width, int height)
     {
-        // One frame in flight: the GPU is idle after each frame already; this also covers a present still queued.
-        _gpu.Device.WaitIdle();
+        // v0.2 (frames): the frames still on the card, and a present still queued, finish first.
+        _gpu.Settle(); _gpu.Device.WaitIdle();
         var physical = _gpu.PhysicalDevice;
         var surface = _gpu.Surface;
         var capabilities = physical.GetSurfaceCapabilitiesKHR(surface);
@@ -140,9 +140,10 @@ public sealed unsafe class Swapchain : IDisposable
         suboptimal = false;
         if (!IsUsable)
             return false;
+        _gpu.BeginFrame(); // v0.2 (frames): the slot's semaphore is free once the slot's last frame has finished
         try
         {
-            var result = _gpu.Device.AcquireNextImageKHR(_swapchain, unchecked((nint)5_000_000_000L), _imageAvailable,
+            var result = _gpu.Device.AcquireNextImageKHR(_swapchain, unchecked((nint)5_000_000_000L), _imageAvailable[_gpu.Slot],
                 VkFence.NullHandle, out imageIndex);
             if (result == VkResult.Timeout || result == VkResult.NotReady)
                 return false;
@@ -157,7 +158,7 @@ public sealed unsafe class Swapchain : IDisposable
 
     /// <summary>Semaphores for the frame that draws into <paramref name="imageIndex"/>.</summary>
     public PresentSync SyncFor(int imageIndex) =>
-        new(_imageAvailable, VkPipelineStageFlags.TransferBit, _renderFinished[imageIndex]);
+        new(_imageAvailable[_gpu.Slot], VkPipelineStageFlags.TransferBit, _renderFinished[imageIndex]);
 
     /// <summary>Shows the image. False when the swapchain needs a rebuild.</summary>
     public bool Present(int imageIndex)
@@ -309,6 +310,7 @@ public sealed unsafe class Swapchain : IDisposable
     {
         if (_captureBuffer.IsNull() || _captureSize.W == 0)
             throw new InvalidOperationException("No window capture was recorded.");
+        _gpu.Settle(); // v0.2 (frames): the frame that copied it has finished
         var (w, h) = _captureSize;
         var bytes = new byte[w * h * 4];
         _gpu.Allocator.InvalidateAllocation(_captureAllocation, ByteSize.Zero, (ByteSize)bytes.Length);
@@ -329,6 +331,7 @@ public sealed unsafe class Swapchain : IDisposable
             ReleaseCapture();
             return null;
         }
+        _gpu.Settle(); // v0.2 (frames): the frame that copied it has finished
         _gpu.Allocator.InvalidateAllocation(_captureAllocation, ByteSize.Zero, (ByteSize)((long)w * h * 4));
         var from = new ReadOnlySpan<byte>((void*)_captureInfo.PMappedData, w * h * 4);
         var small = new byte[width * height * 3];
@@ -358,7 +361,10 @@ public sealed unsafe class Swapchain : IDisposable
     private void ReleaseCapture()
     {
         if (!_captureBuffer.IsNull())
+        {
+            _gpu.Settle(); // a frame may still copy into it
             _gpu.Allocator.DestroyBuffer(_captureBuffer, _captureAllocation);
+        }
         _captureBuffer = VkBuffer.NullHandle;
         _captureSize = (0, 0);
     }
@@ -408,6 +414,6 @@ public sealed unsafe class Swapchain : IDisposable
         }
         ReleaseCapture();
         DestroySwapchain(_swapchain);
-        _gpu.Device.DestroySemaphore(_imageAvailable, null);
+        foreach (var s in _imageAvailable) _gpu.Device.DestroySemaphore(s, null);
     }
 }

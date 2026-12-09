@@ -50,7 +50,7 @@ public sealed unsafe class GroundTiles : IDisposable
     private readonly Stack<int> _freeBase = new(Enumerable.Range(0, BaseLayers).Reverse()), _freeChange = new(Enumerable.Range(0, ChangeLayers).Reverse());
     private readonly List<BaseTile> _newBase = []; private readonly List<Node> _nodes = []; private readonly Stack<Node> _pool = new();
     private readonly List<(int X, int Z, int Level, BaseTile Tile)> _missing = [];
-    private readonly VkBuffer _staging; private readonly VmaAllocation _stagingAllocation; private readonly byte* _mapped; private long _cursor;
+    private readonly UploadBuffer _staging; private readonly byte* _mapped; private long _cursor; // v0.2 (frames): copied to the card at the submit, ahead of the frame's copies into the images
     private readonly List<VkBufferImageCopy> _heightCopies = [], _kindCopies = [], _shapeCopies = [], _soilCopies = [];
     private int _seen; private long _frame;
 
@@ -71,16 +71,12 @@ public sealed unsafe class GroundTiles : IDisposable
         Kinds = new GpuImage(gpu, BaseTexels, BaseTexels, VkFormat.R8G8B8A8UNorm, usage, layers: BaseLayers, arrayView: true);
         Shape = new GpuImage(gpu, ChangeTexels, ChangeTexels, VkFormat.R16G16SFloat, usage, layers: ChangeLayers, arrayView: true);
         Soil = new GpuImage(gpu, ChangeTexels, ChangeTexels, VkFormat.R8G8B8A8UNorm, usage, layers: ChangeLayers, arrayView: true);
-        (_staging, _stagingAllocation, var at) = HostBuffer(gpu, StagingBytes, VkBufferUsageFlags.TransferSrcBit); _mapped = (byte*)at;
+        _staging = HostBuffer(gpu, StagingBytes, VkBufferUsageFlags.TransferSrcBit); _mapped = _staging.Data;
         gpu.SubmitAndWait(c => { foreach (var i in new[] { Heights, Kinds, Shape, Soil }) i.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.AllCommandsBit, VkAccessFlags.None, VkAccessFlags.ShaderReadBit, discard: true); });
     }
 
-    internal static (VkBuffer Buffer, VmaAllocation Allocation, nint At) HostBuffer(GpuContext gpu, long bytes, VkBufferUsageFlags usage)
-    {
-        var r = gpu.Allocator.CreateBuffer(new VkBufferCreateInfo { Size = (ByteSize)(int)bytes, Usage = usage },
-            new VmaAllocationCreateInfo { Usage = VmaMemoryUsage.Auto, Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit }, out var b, out var a, out var info);
-        return r == VkResult.Success ? (b, a, (nint)info.PMappedData) : throw new InvalidOperationException($"Could not create a ground buffer of {bytes} bytes: {r}");
-    }
+    /// <summary>v0.2 (frames): a buffer the processor writes (UploadBuffer: its changes reach the card at the submit).</summary>
+    internal static UploadBuffer HostBuffer(GpuContext gpu, long bytes, VkBufferUsageFlags usage) => new(gpu, bytes, usage);
 
     /// <summary>The map point that is (0, 0) in the picture.</summary>
     public void SetOrigin(double x, double z) { if (x != OriginX || z != OriginZ) HeightVersion++; OriginX = x; OriginZ = z; }
@@ -121,7 +117,7 @@ public sealed unsafe class GroundTiles : IDisposable
             if (t.SX1 >= t.SX0 && (_frame + t.Layer) % 16 == 0) { Grow(ref t.X0, ref t.Z0, ref t.X1, ref t.Z1, t.SX0, t.SZ0, t.SX1, t.SZ1); t.SX0 = t.SZ0 = 0; t.SX1 = t.SZ1 = -1; }
             if (t.X1 >= t.X0) PutChange(t);
         }
-        if (_cursor > 0) _gpu.Allocator.FlushAllocation(_stagingAllocation, ByteSize.Zero, (ByteSize)(int)_cursor);
+        if (_cursor > 0) _staging.Flush(_cursor);
         LastUploadBytes = _cursor; LastMs = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
 
@@ -273,7 +269,7 @@ public sealed unsafe class GroundTiles : IDisposable
     {
         if (copies.Count == 0) return; var readers = VkPipelineStageFlags.VertexShaderBit | VkPipelineStageFlags.FragmentShaderBit;
         image.Transition(commands, VkImageLayout.TransferDstOptimal, readers, VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
-        commands.CopyBufferToImage(_staging, image.Image, VkImageLayout.TransferDstOptimal, CollectionsMarshal.AsSpan(copies));
+        commands.CopyBufferToImage(_staging.Buffer, image.Image, VkImageLayout.TransferDstOptimal, CollectionsMarshal.AsSpan(copies));
         image.Transition(commands, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TransferBit, readers, VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit);
     }
 
@@ -285,7 +281,7 @@ public sealed unsafe class GroundTiles : IDisposable
 
     public void Dispose()
     {
-        if (!_staging.IsNull()) _gpu.Allocator.DestroyBuffer(_staging, _stagingAllocation);
+        _staging?.Dispose();
         Heights?.Dispose(); Kinds?.Dispose(); Shape?.Dispose(); Soil?.Dispose();
     }
 }

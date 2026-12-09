@@ -38,26 +38,9 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     private sealed record Run(int First, int Count, int Set, bool DoubleSided, Vector4 Material, Vector4 Tint);
     private sealed record Level(int Vertex, int First, int SingleSided, int Count, int Triangles, Run[] Runs);
 
-    /// <summary>A buffer the processor writes every frame, in the card's own memory where the card lets us.</summary>
-    private sealed class Mapped(GpuContext gpu, VkBufferUsageFlags usage) : IDisposable
-    {
-        public VkBuffer Buffer; private VmaAllocation _allocation; public byte* Data; public long Capacity;
-        public bool Ensure(long bytes)
-        {
-            if (bytes <= Capacity && Data != null) return false;
-            Dispose(); var size = Math.Max(4096L, (long)BitOperations.RoundUpToPowerOf2((ulong)bytes));
-            var result = gpu.Allocator.CreateBuffer(new VkBufferCreateInfo { Size = (ByteSize)size, Usage = usage },
-                new VmaAllocationCreateInfo { Usage = VmaMemoryUsage.AutoPreferDevice, Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit }, out Buffer, out _allocation, out var info);
-            if (result != VkResult.Success) throw new InvalidOperationException($"Could not create a crowd buffer of {size} bytes: {result}");
-            Data = (byte*)info.PMappedData; Capacity = size; return true;
-        }
-        public void Flush(long bytes) { if (bytes > 0) gpu.Allocator.FlushAllocation(_allocation, ByteSize.Zero, (ByteSize)bytes); }
-        public void Dispose() { if (Data == null) return; gpu.Allocator.DestroyBuffer(Buffer, _allocation); Data = null; Capacity = 0; }
-    }
-
     private const int Views = 1 + ShadowPass.CascadeCount, MaxLods = 3;
     private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly MeshPass _materials; private readonly CrowdKind[] _kinds; private readonly Level[][] _levels;
-    private readonly GpuBuffer? _points, _skins, _indices, _rows, _looks, _paint; private readonly PaintMasks? _masks; private readonly int[] _maskOf; private readonly int[] _trackRow; private readonly Mapped _bodies, _visible, _uniform; private readonly DescriptorSets? _set;
+    private readonly GpuBuffer? _points, _skins, _indices, _rows, _looks, _paint; private readonly PaintMasks? _masks; private readonly int[] _maskOf; private readonly int[] _trackRow; private readonly UploadBuffer _bodies, _visible, _uniform; /* v0.2 (frames): written here, copied to the card at the submit */ private readonly DescriptorSets? _set;
     private readonly VkPipelineLayout _colourLayout, _depthLayout; private readonly VkPipeline _colour, _colourTwoSided, _shadow, _velocity, _velocityTwoSided;
 
     // This frame. _seen[i * Views + v] = key of body i in view v (kind * 3 + level), 0xFFFF unseen.
@@ -92,7 +75,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     public CrowdPass(GpuContext gpu, FrameLighting frame, MeshPass materials, CrowdKind[] kinds, Quality quality, Action<string> say)
     {
         _gpu = gpu; _frame = frame; _materials = materials; _kinds = kinds; Detail = quality.Name switch { "high" => 0.7f, "low" => 0.22f, _ => 0.30f };
-        _bodies = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _visible = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _uniform = new Mapped(gpu, VkBufferUsageFlags.UniformBufferBit);
+        _bodies = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit); _visible = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit); _uniform = new UploadBuffer(gpu, VkBufferUsageFlags.UniformBufferBit);
         _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _maskOf = new int[kinds.Length]; _trackRow = new int[kinds.Length]; _levels = new Level[kinds.Length][]; _heldRuns = new Run[]?[kinds.Length];
         try
         {

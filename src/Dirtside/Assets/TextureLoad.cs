@@ -40,6 +40,7 @@ public sealed class Texture : IDisposable
 
     public void Dispose()
     {
+        _gpu.Settle(); // v0.2 (frames): a frame on the card may still use it
         _gpu.Device.DestroySampler(Sampler, null);
         _gpu.Device.DestroyImageView(View, null);
         _gpu.Allocator.DestroyImage(Image, _allocation);

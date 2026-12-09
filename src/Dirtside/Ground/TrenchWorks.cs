@@ -21,7 +21,7 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
     [StructLayout(LayoutKind.Sequential)]
     public struct Vertex { public Vector3 Position, Normal; public Vector4 Along; }
 
-    private sealed class Square { public VkBuffer Buffer; public VmaAllocation Allocation; public nint At; public int Capacity, Count; public Vector3 Min, Max; }
+    private sealed class Square { public UploadBuffer? Up; public VkBuffer Buffer; public nint At; public int Capacity, Count; public Vector3 Min, Max; } // v0.2 (frames): copied to the card at the submit
 
     private const float Step = 0.5f;
     private const int RemakesAFrame = 2;
@@ -60,14 +60,14 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
             var a = new Vector3(i * Step, j * Step, d[j * (n + 1) + i]); var b = new Vector3(i * Step, (j + 1) * Step, d[(j + 1) * (n + 1) + i]); var c = new Vector3((i + 1) * Step, (j + 1) * Step, d[(j + 1) * (n + 1) + i + 1]); var e = new Vector3((i + 1) * Step, j * Step, d[j * (n + 1) + i + 1]);
             Triangle(k, a, b, c); Triangle(k, a, c, e);
         }
-        if (_v.Count == 0) { if (_squares.Remove(k, out var gone)) gpu.Allocator.DestroyBuffer(gone.Buffer, gone.Allocation); return; }
+        if (_v.Count == 0) { if (_squares.Remove(k, out var gone)) gone.Up?.Dispose(); return; }
         if (!_squares.TryGetValue(k, out var s)) _squares[k] = s = new Square();
         if (s.Capacity < _v.Count)
         {
-            if (s.Capacity > 0) gpu.Allocator.DestroyBuffer(s.Buffer, s.Allocation);                 // earlier frames are finished: each is waited for
-            s.Capacity = _v.Count * 5 / 4 + 64; (s.Buffer, s.Allocation, s.At) = GroundTiles.HostBuffer(gpu, (long)s.Capacity * sizeof(Vertex), VkBufferUsageFlags.VertexBufferBit);
+            s.Up?.Dispose();                 // v0.2 (frames): goes once the frames that may draw it have finished
+            s.Capacity = _v.Count * 5 / 4 + 64; s.Up = GroundTiles.HostBuffer(gpu, (long)s.Capacity * sizeof(Vertex), VkBufferUsageFlags.VertexBufferBit); (s.Buffer, s.At) = (s.Up.Buffer, (nint)s.Up.Data);
         }
-        CollectionsMarshal.AsSpan(_v).CopyTo(new Span<Vertex>((void*)s.At, s.Capacity)); gpu.Allocator.FlushAllocation(s.Allocation, ByteSize.Zero, (ByteSize)(_v.Count * sizeof(Vertex)));
+        CollectionsMarshal.AsSpan(_v).CopyTo(new Span<Vertex>((void*)s.At, s.Capacity)); s.Up!.Flush((long)_v.Count * sizeof(Vertex));
         s.Count = _v.Count; s.Min = new Vector3(float.MaxValue); s.Max = new Vector3(float.MinValue); foreach (var v in _v) { s.Min = Vector3.Min(s.Min, v.Position); s.Max = Vector3.Max(s.Max, v.Position); }
     }
 
@@ -212,7 +212,7 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
         }
     }
 
-    public void Dispose() { foreach (var s in _squares.Values) gpu.Allocator.DestroyBuffer(s.Buffer, s.Allocation); _squares.Clear(); }
+    public void Dispose() { foreach (var s in _squares.Values) s.Up?.Dispose(); _squares.Clear(); }
 }
 
 /// <summary>The still things that belong to the land: trench timber and dead trees, through the ordinary mesh pass.</summary>

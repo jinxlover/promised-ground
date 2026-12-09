@@ -384,9 +384,11 @@ public sealed class FrameRenderer : IDisposable
                 if (caster is Rt.IRayCaster rays)
                     rays.AddRays(_rays, info);
         var settings = reset ? post with { TaaReset = true } : post;
-        _gpu.SubmitAndWait(commands =>
+        // v0.2 (frames): the slot this frame records into is free once the frame two before it has finished; its times are read then.
+        _gpu.BeginFrame(); var slot = _gpu.Slot; if (_gpu.SlotHadFrame) LastTimings = _timer.Read(slot);
+        _gpu.SubmitFrame(commands =>
         {
-            _timer.Begin(commands);
+            _timer.Begin(commands, slot);
             if (_rays is not null)
             {
                 _rays.Record(commands); // RT: the scene's tree, before anything traces
@@ -475,7 +477,6 @@ public sealed class FrameRenderer : IDisposable
                 _timer.Mark(commands, "overlay");
             afterPost?.Invoke(commands);
         }, sync);
-        LastTimings = _timer.Read();
     }
 
     /// <summary>The look block of the frame constants, from planet.json "look" (today's values by default).</summary>
@@ -516,6 +517,7 @@ public sealed class FrameRenderer : IDisposable
     /// <summary>Safe after a failed constructor: disposes only what exists, newest first.</summary>
     public void Dispose()
     {
+        _gpu?.Settle(); // v0.2 (frames): nothing a frame still uses goes while the card draws it
         _timer?.Dispose();
         _post?.Dispose();
         Ground?.Dispose();
