@@ -148,6 +148,7 @@ public sealed class WarPanels : IPlayPart
         if (ui.Panel("war buttons", "", new Vector2(ui.Size.X - 156, ui.Size.Y - 280), new Vector2(148, 0), false))
         {
             var lessons = BugUi.Word("panel.lessons", "Lessons"); var swarm = BugUi.Word("panel.swarm", "The swarm");
+            ui.Call("panel.grow"); if (ui.Button(BugUi.Word("bar.title", "Grow") + "  (" + KeyMap.Shown(c.Map["build"]) + ")", 124)) c.PanelAsks = "build"; // the build bar's own key, B
             ui.Call("panel.research"); if (ui.Button(_lessons.Open ? lessons + "  (open)" : lessons, 124)) { _lessons.Open = !_lessons.Open; if (_lessons.Open) c.Deeds.Did("open lessons"); }
             ui.Call("panel.supply"); if (ui.Button(_supply ? swarm + "  (open)" : swarm, 124)) { _supply = !_supply; c.Deeds.Did("open supply"); }
             ui.Call("panel.records"); if (ui.Button(Records.Open ? "Records  (open)" : "Records", 124)) Records.Open = !Records.Open;
