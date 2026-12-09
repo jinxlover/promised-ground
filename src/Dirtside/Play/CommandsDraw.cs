@@ -40,7 +40,10 @@ public sealed partial class Commands
     /// lowest point on the window (Y: NaN when it isn't drawn), so a health bar can stand under the rings.</summary>
     private Vector2 Halo(PlayContext c, IUi ui, in BodyView b, float radius, Vector4 colour, float width)
     {
-        var at = Where(c, b); var foot = c.Live.Place(at.X, at.Y, b.Lift + 0.08f); Vector2 last = default; const int sides = 10; float sx = 0, low = float.MinValue;
+        var at = Where(c, b); var foot = c.Live.Place(at.X, at.Y, b.Lift + 0.08f); Vector2 last = default;
+        // v0.1.8 (item 8): a man down in a trench or foxhole has his ring at the lip round him, not on the floor: drawn over everything, a ring at his hidden feet showed on the
+        // near rim beside the hole, empty, as if he stood somewhere else.
+        if (b.Where != 6 && c.Live.Sim is IEarthed { Earth: var earth } && earth.Roofed(at.X, at.Y) is var lip && lip > foot.Y + 0.3f) foot.Y = lip + 0.08f; const int sides = 10; float sx = 0, low = float.MinValue;
         for (var k = 0; k <= sides; k++) { var a = k * MathF.Tau / sides; var v = Vector4.Transform(foot + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * radius, _eye); if (v.W < 0.3f) return new(0, float.NaN); var p = (new Vector2(v.X, v.Y) / v.W / _share + Vector2.One) / 2 * _ui; if (k > 0) { ui.Line2(last, p, colour, width); sx += p.X; low = MathF.Max(low, p.Y); } else if (p.X < -20 || p.Y < -20 || p.X > _ui.X + 20 || p.Y > _ui.Y + 20) return new(0, float.NaN); last = p; }
         return new(sx / sides, low);
     }
