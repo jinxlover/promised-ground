@@ -33,7 +33,7 @@ public sealed class ResearchTree
     private readonly CostCard.Stock _stock = new(); private Ui? _ui; private Func<string, float, float>? _measure; private Func<string, bool>? _has;
     private MakeInfo[] _techs = []; private string[][] _names = []; private int[][] _needs = []; private (int Col, int Row)[] _at = []; private readonly Dictionary<int, int> _byMake = [];
     private readonly Dictionary<int, string> _unlocks = []; private readonly QueueNow[] _q = new QueueNow[64]; private readonly int[] _queue = new int[64]; private int _queueN;
-    private Vector2 _pan = new(Margin, Margin); private float _zoom = 0.75f, _dragged; private int _chosen = -1, _shipNumber = -1;
+    private Vector2 _pan = new(Margin, Margin); private float _zoom = 0.75f, _dragged; private int _chosen = -1, _shipNumber = -1, _hoverCard = -1; /* v0.1.8 round 2 (item 5): the card under the mouse last frame, whose links are lit */
 
     /// <summary>The war's makes, asked again now and then by the panels: the cards are laid out once, their state (known, why not) is kept fresh.</summary>
     public void Set(IReadOnlyList<MakeInfo> makes, Func<string, float, float> measure)
@@ -136,12 +136,19 @@ public sealed class ResearchTree
         var origin = area + _pan; float cw = ResearchLayout.CardW * _zoom, ch = ResearchLayout.CardH * _zoom;
         Vector2 Corner(int t) => origin + ResearchLayout.Place(_at[t]) * _zoom;
 
-        // lines first, under the cards: right side of the prerequisite straight to the left side of the card. v0.1.8 (ui, item 13): one line a link, no shared trunk, so what opens what can be read
-        for (var t = 0; t < _techs.Length; t++) foreach (var p in _needs[t])
+        // lines first, under the cards: from the right side of the prerequisite to the left side of the card. v0.1.8 (round 2, item 5): at right angles, in the gaps between the
+        // cards (out into the gap after the prerequisite, along the gap above the card's row, down the gap before it), never behind a card nor crossing in an X; the links of the
+        // card under the mouse (or chosen) lit, the rest dimmed while one is under the mouse. Lit ones last, so they lie on top.
+        var gapX = (ResearchLayout.StepX - ResearchLayout.CardW) * _zoom; var gapY = (ResearchLayout.StepY - ResearchLayout.CardH) * _zoom; var focus = _hoverCard >= 0 ? _hoverCard : _chosen;
+        for (var pass = 0; pass < 2; pass++) for (var t = 0; t < _techs.Length; t++) foreach (var p in _needs[t])
         {
-            var lit = t == _chosen || p == _chosen; var ink = lit ? Bar : IsKnown(p) ? Known with { W = 0.8f } : Line; var width = (lit ? 3f : 2f) * MathF.Max(0.6f, _zoom);
-            ui.Line2(Corner(p) + new Vector2(cw, ch / 2), Corner(t) + new Vector2(0, ch / 2), ink, width);
+            var lit = t == focus || p == focus; if (lit != (pass == 1)) continue; var ink = lit ? Bar : IsKnown(p) ? Known with { W = 0.8f } : Line; if (!lit && _hoverCard >= 0) ink.W *= 0.3f;
+            var width = (lit ? 3f : 2f) * MathF.Max(0.6f, _zoom); Vector2 a = Corner(p) + new Vector2(cw, ch / 2), f = Corner(t) + new Vector2(0, ch / 2), b = a + new Vector2(gapX / 2, 0), e = f - new Vector2(gapX / 2, 0);
+            ui.Line2(a, b, ink, width); ui.Line2(e, f, ink, width);
+            if (MathF.Abs(e.X - b.X) < 1) { ui.Line2(b, e, ink, width); continue; } // the next column: one step down the gap between them
+            var row = Corner(t).Y - gapY / 2; Vector2 c1 = new(b.X, row), d1 = new(e.X, row); ui.Line2(b, c1, ink, width); ui.Line2(c1, d1, ink, width); ui.Line2(d1, e, ink, width);
         }
+        _hoverCard = -1;
 
         var pressedOn = -1; var anyHeld = false;
         for (var t = 0; t < _techs.Length; t++)
@@ -150,7 +157,7 @@ public sealed class ResearchTree
             // only the part of the card inside the tree takes the mouse: a card under the queue strip must not steal the strip's clicks
             var lo = Vector2.Max(p, area); var hi = Vector2.Min(p + new Vector2(cw, ch), area + areaSize); var (hover, held, clicked) = (false, false, false);
             if (u is not null && hi.X > lo.X && hi.Y > lo.Y) { u.Call("research." + _techs[t].Name); /* the tutorial and the panels script find a card by this name */ (hover, held, clicked) = u.Area("card." + _techs[t].Name, lo, hi - lo); }
-            anyHeld |= held; if (clicked && _dragged < 6 && u is not null && Inside(u.Mouse, area, areaSize)) pressedOn = t;
+            if (hover) _hoverCard = t; anyHeld |= held; if (clicked && _dragged < 6 && u is not null && Inside(u.Mouse, area, areaSize)) pressedOn = t;
             var hit = _find.Trim() != "" && t < _hit.Length && _hit[t]; if (hit) ui.Box(p - Vector2.One * 5 * _zoom, new Vector2(cw, ch) + Vector2.One * 10 * _zoom, Can, 8 * _zoom); // a match: an amber edge
             DrawCard(ui, u, t, p, cw, ch, hover, head);
             if (_find.Trim() != "" && !hit && t != _chosen) ui.Box(p, new Vector2(cw, ch), Dimmed, 5 * _zoom); // not a match: dimmed
@@ -186,7 +193,7 @@ public sealed class ResearchTree
         var known = IsKnown(t); var ready = Ready(t); var frame = known ? Known : ready ? Can : Locked; var fill = known ? KnownFill : ready ? CanFill : LockedFill; var z = _zoom;
         if (t == _chosen) ui.Box(p - Vector2.One * 3 * z, new Vector2(cw, ch) + Vector2.One * 6 * z, Ui.Glow, 7 * z);
         ui.Box(p, new Vector2(cw, ch), hover ? frame with { W = 1 } : frame with { W = 0.85f }, 5 * z); ui.Box(p + Vector2.One * 3 * z, new Vector2(cw, ch) - Vector2.One * 6 * z, fill, 4 * z);
-        var icon = 76 * z; var ip = p + new Vector2((cw - icon) / 2, 8 * z); ui.Box(ip - Vector2.One * 2 * z, new Vector2(icon, icon) + Vector2.One * 4 * z, new Vector4(0, 0, 0, 0.35f), 4 * z);
+        var icon = (!known && z >= 0.7f && CostCard.RowWide(_techs[t].Cost, 13 * z, 0, 0, _measure, _has) > cw - 16 * z ? 60 : 76) * z; var ip = p + new Vector2((cw - icon) / 2, 8 * z); ui.Box(ip - Vector2.One * 2 * z, new Vector2(icon, icon) + Vector2.One * 4 * z, new Vector4(0, 0, 0, 0.35f), 4 * z);
         if (u is null || !u.Icon(ip, new Vector2(icon, icon), _techs[t].Icon, known || ready ? 0 : 0.8f, known || ready ? 1 : 0.7f)) ui.TextAt(ip + new Vector2(icon / 2, icon / 2), Initials(_techs[t].Shown), Ui.Bone, 26 * z, middle: true);
         var queued = Place(t); if (queued >= 0)
         {
@@ -197,9 +204,12 @@ public sealed class ResearchTree
         var names = _names[t]; var y = ip.Y + icon + 4 * z; foreach (var line in names) { ui.TextAt(new Vector2(p.X + cw / 2, y + 8 * z), line, known ? Ui.Bone : ready ? Ui.Bone : Ui.Bone with { W = 0.6f }, 13 * z, middle: true); y += 15 * z; }
         if (z < 0.7f || known) return;
         // the price on the card (v0.1.1, A4): an icon and a number for every good in it, then the time; red where the stores hold less
-        var cy = p.Y + ch - 17 * z; var rs = 13 * z; var room = cw - 16 * z; var rw = CostCard.RowWide(_techs[t].Cost, rs, _techs[t].Seconds, 0, _measure, _has);
-        if (rw > room && rw > 0) { rs *= room / rw; cy += (13 * z - rs) / 2; } // three goods and the clock: smaller, so the row stays on its card
-        CostCard.Row(ui, new Vector2(p.X + 8 * z, cy), _techs[t].Cost, rs, _stock.Have, _techs[t].Seconds, 0, _measure, _has);
+        // v0.1.8 (round 2, item 4): never shrunk to fit (four goods and the clock came to 5 points). Too wide with the clock: without it (the details card has the time);
+        // still too wide: the goods in two lines, the card's picture smaller to make room for them.
+        var cost = _techs[t].Cost; var rs = 13 * z; var room = cw - 16 * z; var secs = _techs[t].Seconds;
+        if (CostCard.RowWide(cost, rs, secs, 0, _measure, _has) > room) secs = 0;
+        if (CostCard.RowWide(cost, rs, 0, 0, _measure, _has) <= room) { CostCard.Row(ui, new Vector2(p.X + 8 * z, p.Y + ch - 17 * z), cost, rs, _stock.Have, secs, 0, _measure, _has); return; }
+        var (first, rest) = CostCard.Halves(cost); CostCard.Row(ui, new Vector2(p.X + 8 * z, p.Y + ch - 33 * z), first, rs, _stock.Have, 0, 0, _measure, _has); CostCard.Row(ui, new Vector2(p.X + 8 * z, p.Y + ch - 17 * z), rest, rs, _stock.Have, 0, 0, _measure, _has);
     }
 
     // ---- The chosen card's details and the queue's buttons

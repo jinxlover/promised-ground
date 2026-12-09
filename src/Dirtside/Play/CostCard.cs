@@ -104,6 +104,14 @@ public static class CostCard
     {
         measure ??= GuessFn; var text = size * 0.86f; var icon = has?.Invoke(IconOf(g)) == true ? size + 2 : WordOf(g) != "" ? measure(WordOf(g), text) + text * 0.3f : 0; return icon + measure(Times(n), text);
     }
+    /// <summary>v0.1.8 (round 2, item 4): a price in two, for two lines: the first half of its goods (rounded up), and the rest.</summary>
+    public static (Cost First, Cost Second) Halves(in Cost cost)
+    {
+        var half = (Count(cost) + 1) / 2; var i = 0; Cost a = default, b = default;
+        foreach (var g in Goods) { var n = cost[g]; if (n <= 0) continue; var one = OneOf(g, n); if (i++ < half) a = Plus(a, one); else b = Plus(b, one); }
+        return (a, b);
+    }
+    private static Cost Plus(in Cost a, in Cost b) => new(a.Iron + b.Iron, a.Copper + b.Copper, a.Coal + b.Coal, a.Food + b.Food, a.Howitzer + b.Howitzer, a.Mortar + b.Mortar, a.IronOre + b.IronOre, a.Rockets + b.Rockets, a.Steel + b.Steel);
     /// <summary>One good alone as a price, to draw one item of a tile's row.</summary>
     private static Cost OneOf(Good g, int n) => g switch
     {
