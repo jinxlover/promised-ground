@@ -68,7 +68,7 @@ public sealed partial class PlayApp : IKeysHost
 
     public static int Start(string[] args)
     {
-        var smoke = args[0] == "--play-smoke"; var minutes = 0.0; string? folder = null, data = null, quality = null, replay = null, only = null, script = null; bool check = false, spectate = false; WarSetup? war = null; ulong seed = 7; int? bugs = null, men = null;
+        var smoke = args[0] == "--play-smoke"; var minutes = 0.0; string? folder = null, data = null, quality = null, replay = null, only = null, script = null; bool check = false, spectate = false; float? scale = null; WarSetup? war = null; ulong seed = 7; int? bugs = null, men = null;
         try
         {
             for (var i = 0; i < args.Length; i++)
@@ -77,7 +77,7 @@ public sealed partial class PlayApp : IKeysHost
                 switch (flag)
                 {
                     case "--play-smoke": folder = Path.GetFullPath(v); break; case "--minutes": minutes = double.Parse(v, CultureInfo.InvariantCulture); break; case "--bugs": bugs = Math.Max(1, N()); break; case "--men": men = Math.Max(1, N()); break; case "--seed": seed = ulong.Parse(v, CultureInfo.InvariantCulture); break;
-                    case "--half": war = (war ?? WarSetup.Standard) with { Half = float.Parse(v, CultureInfo.InvariantCulture) }; break; case "--apart": war = (war ?? WarSetup.Standard) with { Apart = float.Parse(v, CultureInfo.InvariantCulture) }; break; case "--data": data = v; break; case "--replay": replay = Path.GetFullPath(v); break; case "--only": only = v; break; case "--script": script = Path.GetFullPath(v); break; case "--pretend": GpuContext.Pretend = v; break; case "--quality": Quality.Parse(v); quality = v; break; default: throw new ArgumentException($"Unknown option {flag}.");
+                    case "--scale": scale = float.Parse(v, CultureInfo.InvariantCulture); break; /* v0.2: smoke runs at a chosen picture size (their play.json is new each run) */ case "--half": war = (war ?? WarSetup.Standard) with { Half = float.Parse(v, CultureInfo.InvariantCulture) }; break; case "--apart": war = (war ?? WarSetup.Standard) with { Apart = float.Parse(v, CultureInfo.InvariantCulture) }; break; case "--data": data = v; break; case "--replay": replay = Path.GetFullPath(v); break; case "--only": only = v; break; case "--script": script = Path.GetFullPath(v); break; case "--pretend": GpuContext.Pretend = v; break; case "--quality": Quality.Parse(v); quality = v; break; default: throw new ArgumentException($"Unknown option {flag}.");
                 }
             }
         }
@@ -89,7 +89,7 @@ public sealed partial class PlayApp : IKeysHost
             if (war is not null && bugs is { } many) war = war with { Bugs = many }; if (war is not null && men is { } people) war = war with { Squads = people / 11 }; if (smoke) { SettingsState.Usual = Path.Combine(folder!, "balance"); SettingsClipboard.Copy = _ => true; if (Directory.Exists(SettingsState.Usual)) Directory.Delete(SettingsState.Usual, true); }
             if (smoke) { Directory.CreateDirectory(folder!); File.Delete(Path.Combine(folder!, "play.json")); GameLog.Start(Path.Combine(SettingsState.Usual, "logs"), Machine(args)); if (minutes > 0) { Console.SetOut(new GameLog.Printed(false)); Console.SetError(new GameLog.Printed(true)); } }
             if (replay is not null) { var r = ProblemReport.Open(replay); seed = r.Setup.Seed; bugs = r.Setup.Bugs; men = r.Setup.Men; data = r.Setup.Data; war = r.Setup.War; spectate = r.Setup.Spectate; GameLog.Say(Area.Game, $"Playing back {replay}: {r.Events.Count} things in {r.End / 20.0:0.0} s, recorded by version {r.Version}"); }
-            var file = smoke ? Path.Combine(folder!, "play.json") : PlaySettings.Usual; var settings = PlaySettings.Load(file); _mark = Path.Combine(Path.GetDirectoryName(file)!, "starting.txt"); var note = Before(ref settings); if (quality is not null) settings = settings with { Quality = quality, First = false };
+            var file = smoke ? Path.Combine(folder!, "play.json") : PlaySettings.Usual; var settings = PlaySettings.Load(file); _mark = Path.Combine(Path.GetDirectoryName(file)!, "starting.txt"); var note = Before(ref settings); if (quality is not null) settings = settings with { Quality = quality, First = false }; if (scale is { } sc) settings = settings with { RenderScale = sc, First = false };
             var last = SettingsState.LastUsed(new PlaySetup(seed, settings.Bugs, settings.Men)); settings = settings with { Bugs = last.Bugs, Men = last.Men };
             DisableProcessWindowsGhosting(); if (!Glfw.Init()) { var code = Glfw.GetError(out var message); throw new PlainTrouble("Windows could not open a window for the game.\n\n" + PlainTrouble.Driver, $"GLFW: {code} {message}"); }
             try { if (GpuContext.Pretend != "novulkan") _ = Vulkan.GetInstanceProcAddr; } catch (Exception e) { Glfw.Terminate(); throw new PlainTrouble("This PC has no Vulkan, which the game draws with.\n\n" + PlainTrouble.Driver, "Vulkan could not be loaded", e); } // loads Vulkan, which Glfw can't find by itself
