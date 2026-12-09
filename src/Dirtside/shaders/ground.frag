@@ -28,10 +28,12 @@ void main()
         vec2 shape = textureLod(changeShape, changeAt, 0.0).rg; rise = shape.r; trench = shape.g;
         if (trench < TRENCH_TOP - 0.01) discard;
         // What was trodden or thrown has no straight edge: where it is looked up wanders by up to a metre.
-        // v0.2 (performance, Step 2c): in a trench's floor (trench 1 m or less) it doesn't wander, so the four reads are skipped there.
+        // v0.2 (performance, Step 2c): in a trench's floor (trench 1 m or less) it doesn't wander, so the four reads are skipped there. Nor where a pixel is 1.6 m wide
+        // or more: the wander is a pixel or two by then, and it fades out from 0.8 m so nothing jumps.
         vec2 stray = vec2(0.0);
-        if (trench > 1.0) stray = vec2(textureGrad(NOISE, whole / 6.7, gradX / 6.7, gradY / 6.7).g, textureGrad(NOISE, whole.yx / 6.7 + 0.37, gradX / 6.7, gradY / 6.7).b) - 0.5 + 0.45 * (vec2(textureGrad(NOISE, whole.yx / 1.9, gradX / 1.9, gradY / 1.9).b, textureGrad(NOISE, whole / 1.9 + 0.6, gradX / 1.9, gradY / 1.9).g) - 0.5);
-        soil = textureLod(changeSoil, changeAt + vec3(stray * 2.6 * smoothstep(1.0, 3.2, trench) * changeScale / CHANGE_TEXELS, 0.0), 0.0);
+        float strayBy = 2.6 * smoothstep(1.0, 3.2, trench) * (1.0 - smoothstep(0.8, 1.6, footprint));
+        if (strayBy > 0.0) stray = vec2(textureGrad(NOISE, whole / 6.7, gradX / 6.7, gradY / 6.7).g, textureGrad(NOISE, whole.yx / 6.7 + 0.37, gradX / 6.7, gradY / 6.7).b) - 0.5 + 0.45 * (vec2(textureGrad(NOISE, whole.yx / 1.9, gradX / 1.9, gradY / 1.9).b, textureGrad(NOISE, whole / 1.9 + 0.6, gradX / 1.9, gradY / 1.9).g) - 0.5);
+        soil = textureLod(changeSoil, changeAt + vec3(stray * strayBy * changeScale / CHANGE_TEXELS, 0.0), 0.0);
         float e = 0.75 / CHANGE_TEXELS; float k = changeScale / 1.5;
         bend = vec2(textureLod(changeShape, changeAt + vec3(e, 0.0, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(e, 0.0, 0.0), 0.0).r,
                     textureLod(changeShape, changeAt + vec3(0.0, e, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(0.0, e, 0.0), 0.0).r) * k;
