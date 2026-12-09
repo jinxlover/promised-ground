@@ -42,7 +42,9 @@ public sealed partial class PlaySmoke(string folder, double minutes = 0)
     private bool _panel; private int _tab; private bool _on = true; private string _words = "hello"; private readonly float[] _numbers = [.. Enumerable.Range(0, 24).Select(i => i * 4f)]; private Vector2 _ring;
     public void Draw(Ui ui)
     {
-        if (Script is not null) { var m = _app.Hands.At / ui.Scale; ui.Line2(m - new Vector2(9, 0), m + new Vector2(9, 0), new Vector4(0, 1, 1, 1), 2); ui.Line2(m - new Vector2(0, 9), m + new Vector2(0, 9), new Vector4(0, 1, 1, 1), 2); }
+        // The script's own mark where its mouse is (the real cursor is never in a capture). v0.1.8 (fp, round 15): not while direct control has caught the cursor; the game hides
+        // it then, and the mark beside the crosshair read as a second cursor in every first-person picture.
+        if (Script is not null && !_app.Hands.Caught) { var m = _app.Hands.At / ui.Scale; ui.Line2(m - new Vector2(9, 0), m + new Vector2(9, 0), new Vector4(0, 1, 1, 1), 2); ui.Line2(m - new Vector2(0, 9), m + new Vector2(0, 9), new Vector4(0, 1, 1, 1), 2); }
         if (!_panel) return; ui.Ring(_ring, 14, Ui.Glow, 3); ui.Ring(_ring, 11, Ui.Bone, 3, 0.4f); ui.Line(_ring + new Vector2(-25, -30), _ring + new Vector2(-25, 30), Ui.Glow, 3); ui.Word(_ring, 3, "a word over the ground", Ui.Bone); ui.Line2(new Vector2(300, 700), new Vector2(420, 760), Ui.Bone, 1.5f);
         if (ui.Panel("test", "Numbers", new Vector2(1180, 120), new Vector2(430, 420)))
         {
