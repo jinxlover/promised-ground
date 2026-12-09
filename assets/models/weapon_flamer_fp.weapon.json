@@ -1,0 +1,60 @@
+{
+ "id": "flamer_fp",
+ "model": "weapon_flamer_fp.glb",
+ "kind": "flamer",
+ "attach": "Rifle",
+ "points": {
+  "muzzle": [
+   0.0,
+   0.82,
+   0.018
+  ],
+  "muzzle_dir": [
+   0.0,
+   1.0,
+   0.0
+  ]
+ },
+ "ragdoll_box": {
+  "centre": [
+   -0.02232,
+   0.2828,
+   -0.1223
+  ],
+  "half_extents": [
+   0.05132,
+   0.55448,
+   0.1843
+  ],
+  "note": "box in the model frame (before the hold offset)"
+ },
+ "dimensions": {
+  "length_m": 1.109,
+  "bounds_min": [
+   -0.07364,
+   -0.27167,
+   -0.30661
+  ],
+  "bounds_max": [
+   0.029,
+   0.83728,
+   0.062
+  ]
+ },
+ "triangles": 4424,
+ "own_sets": {
+  "gun": {
+   "size": 1024
+  },
+  "rubber": {
+   "size": 512
+  },
+  "steel": {
+   "size": 1024
+  },
+  "wood": {
+   "size": 512
+  }
+ },
+ "for": "the first-person view only (tools/blender/humans/build_fp.py); the crowd keeps its own"
+}

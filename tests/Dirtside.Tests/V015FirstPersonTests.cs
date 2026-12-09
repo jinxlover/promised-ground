@@ -139,6 +139,22 @@ public class V015FirstPersonTests
     /// <summary>Where the left hand holds each weapon (fp_grip.GRIPS fore), on the Rifle joint.</summary>
     private static Vector3 Fore(string name) => name switch { "soldier_flame" => new Vector3(0, 0.345f, 0), "soldier_launcher" => new Vector3(0, 0.285f, -0.047f), "soldier_sergeant" => new Vector3(0, 0.18f, -0.03f), _ => new Vector3(0, 0.29f, -0.03f) };
 
+    /// <summary>Round 12: every weapon held in first person wears its own baked sets (own.&lt;set&gt;@&lt;weapon&gt;, every map there), never a plain library paint nor his body's sheet:
+    /// the launcher's tube wore five plain paints and the flamer's flamer his body sheet's black iron.</summary>
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_flame"), InlineData("soldier_sergeant"), InlineData("soldier_officer"), InlineData("soldier_marksman"), InlineData("soldier_shortgun"), InlineData("soldier_launcher")]
+    public void The_held_weapon_wears_its_own_sheets(string name)
+    {
+        var kind = Load(name + ".fp"); var model = kind.Source.Model; var rifle = Array.IndexOf(model.Skeleton!.Names, "Rifle"); var seen = 0;
+        foreach (var part in model.Lods[0].Parts)
+        {
+            if (part.Skin is null || part.Indices.Length == 0 || part.Skin[part.Indices[0]].Joint0 != rifle) continue;
+            var mat = model.Materials[part.Material].Name; var set = Dirtside.Render.MeshPass.OwnSetName(mat); seen++;
+            Assert.True(set is not null && set.Contains('@'), $"{name}: the held weapon's part wears '{mat}', not its own sheet");
+            var folder = Dirtside.Render.MeshPass.OwnSetFolder(model, set!); foreach (var map in Dirtside.Render.MeshPass.Maps) Assert.True(File.Exists(Path.Combine(folder, map + ".png")), $"{folder}: no {map}.png");
+        }
+        Assert.True(seen > 0, $"{name}: no part of his held weapon found");
+    }
+
     /// <summary>Bare hands wear their own skin sheet (own.skin@fp_hands: tools/blender/humans/fp_skin.py), with all three of its maps, on the hand's joints only; the flamer's gloves keep his own.</summary>
     [Theory, InlineData("soldier_rifle", true), InlineData("soldier_gunner", true), InlineData("soldier_sergeant", true), InlineData("soldier_officer", true), InlineData("soldier_launcher", true), InlineData("soldier_flame", false)]
     public void Bare_hands_wear_their_own_skin(string name, bool bare)

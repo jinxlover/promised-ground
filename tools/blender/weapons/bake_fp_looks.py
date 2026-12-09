@@ -16,8 +16,10 @@ import common  # noqa: E402
 import build_soldier_1944 as S  # noqa: E402
 import suit_paint as P  # noqa: E402
 
-WEAPONS = ["rifle_fp", "gun_fp", "marksman_fp", "shortgun_fp", "pistol_fp"]
-LOOK_OF = {"gun": "gun", "steel": "steel", "wood": "wood", "cloth": "web"}  # set -> suit_paint look (pressed iron, bright steel, the stock, the sight's cloth)
+WEAPONS = ["rifle_fp", "gun_fp", "marksman_fp", "shortgun_fp", "pistol_fp", "tube_fp", "flamer_fp"]
+MODEL = {"tube_fp": "weapon_tube_fp", "flamer_fp": "weapon_flamer_fp"}  # v0.1.5 (fp, round 12): the launcher's tube and the flamer's flamer (build_lasers.py OTHER); the rest weapon_laser_<key>
+# set -> suit_paint look (pressed iron, bright steel, the stock, the sight's cloth; the warhead, the orange band, the hose)
+LOOK_OF = {"gun": "gun", "steel": "steel", "wood": "wood", "cloth": "web", "olive": "olive", "signal": "signal", "rubber": "rubber"}
 
 
 def bake(model):
@@ -57,7 +59,7 @@ def bake(model):
 
 def main():
     args = common.script_args(); keys = [a for a in args if a in WEAPONS] or WEAPONS
-    for k in keys: bake("weapon_laser_" + ("rifle_fp" if k == "rifle_fp" else k))
+    for k in keys: bake(MODEL.get(k, "weapon_laser_" + k))
     sys.stdout.flush(); os._exit(0)
 
 

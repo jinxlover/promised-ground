@@ -1,0 +1,63 @@
+{
+ "id": "tube_fp",
+ "model": "weapon_tube_fp.glb",
+ "kind": "tube",
+ "attach": "Rifle",
+ "points": {
+  "muzzle": [
+   0.0,
+   0.75,
+   0.0
+  ],
+  "muzzle_dir": [
+   0.0,
+   1.0,
+   0.0
+  ]
+ },
+ "ragdoll_box": {
+  "centre": [
+   0.0,
+   0.096,
+   -0.01264
+  ],
+  "half_extents": [
+   0.068,
+   0.696,
+   0.10864
+  ],
+  "note": "box in the model frame (before the hold offset)"
+ },
+ "dimensions": {
+  "length_m": 1.392,
+  "bounds_min": [
+   -0.068,
+   -0.6,
+   -0.12129
+  ],
+  "bounds_max": [
+   0.068,
+   0.792,
+   0.096
+  ]
+ },
+ "triangles": 6820,
+ "own_sets": {
+  "gun": {
+   "size": 1024
+  },
+  "olive": {
+   "size": 512
+  },
+  "signal": {
+   "size": 512
+  },
+  "steel": {
+   "size": 512
+  },
+  "wood": {
+   "size": 256
+  }
+ },
+ "for": "the first-person view only (tools/blender/humans/build_fp.py); the crowd keeps its own"
+}

@@ -2,7 +2,8 @@
 
 Run headless, one job at a time, through the cutoff:
     python tools/run.py --max 20 -- E:/Blender/4.2/blender.exe -b --factory-startup --python tools/blender/weapons/build_lasers.py [-- name ...]
-    names: rifle gun marksman shortgun pistol fp (the rifle's first person) gun_fp marksman_fp shortgun_fp pistol_fp cartridge (default all)
+    names: rifle gun marksman shortgun pistol fp (the rifle's first person) gun_fp marksman_fp shortgun_fp pistol_fp tube_fp flamer_fp (v0.1.5: the launcher's
+    tube and the flamer's flamer in first person) cartridge (default all)
 
 Writes assets/models/weapon_laser_<name>.glb with its sidecar weapon_laser_<name>.weapon.json (Scene/HeldWeapon.cs reads it:
 points, ragdoll box, the bolt's weapon and colour), flat own sets for each part's look (gun iron, stock wood, bright steel,
@@ -47,7 +48,12 @@ COLOUR = {"rifle": "rifle", "gun": "gun", "marksman": "marksman", "shortgun": "s
 for _k in ("gun", "marksman", "shortgun", "pistol"):  # v0.1.5 (fp): every laser's first-person variant, weapon_laser_<name>_fp
     MUZZLE[_k + "_fp"], COLOUR[_k + "_fp"] = MUZZLE[_k], COLOUR[_k]
 LOOKS = {"gun": ((46, 47, 49), 0.55, 0.85), "wood": ((104, 70, 40), 0.7, 0.0), "steel": ((150, 152, 156), 0.35, 1.0),
-         "glow": ((215, 230, 255), 0.3, 0.0), "cloth": ((92, 86, 70), 0.9, 0.0)}
+         "glow": ((215, 230, 255), 0.3, 0.0), "cloth": ((92, 86, 70), 0.9, 0.0),
+         "olive": ((74, 76, 58), 0.6, 0.0), "signal": ((170, 84, 34), 0.6, 0.0), "rubber": ((38, 36, 34), 0.85, 0.0)}  # v0.1.5 (fp): the launcher's warhead and band, the flamer's hose
+# v0.1.5 (fp, round 12): the two weapons held in first person that are not lasers, finer, with their own sets (they had none: the launcher's tube wore five plain library
+# paints, the flamer's flamer was part of his body sheet). Frames: the tube's is held_tube's (origin in its middle, +Y along it; build_fp shifts it as CrowdPart does), the
+# flamer's is his Rifle joint's, the same numbers as his crowd flamer (humans/suit.py flamer, flamer_wood) so the clips and grips made for it still fit.
+OTHER = {"tube_fp": ("weapon_tube_fp", 0.75, 0.0), "flamer_fp": ("weapon_flamer_fp", 0.82, 0.018)}  # (the flamer: his body.json muzzle) key: (model, muzzle along +Y, its height)
 
 
 # ------------------------------------------------------------------------------------------------ parts
@@ -297,6 +303,64 @@ def build_cartridge():
     print(f"[lasers] spent_cartridge: {common.triangle_count(obj)} tris"); return path
 
 
+def build_tube(fine=True):
+    """The launcher's tube, as held_tube (humans/build_held.py) but made to be seen at the eye: a 1.1 m tube in a dark coat with two steel clamp bands, the olive
+    warhead in front, the orange band and an open venturi at the back, a frame sight, the trigger grip and the front grip in wood, a trigger in its guard."""
+    g = Geo(["gun", "olive", "signal", "steel", "wood"]); n = 28; L = 1.1
+    g.lathe([(0.0, 0.0), (0.036, 0.0), (0.036, 0.05), (0.057, 0.05), (0.057, 0.066), (0.046, 0.10), (0.045, 0.104), (0.045, L - 0.02), (0.044, L - 0.016), (0.0, L - 0.016)],
+            (0, -L / 2 - 0.05, 0), (0, 1, 0), "gun", n=n)                                                     # the tube, its back opening into the venturi
+    g.cyl((0, -L / 2 - 0.045, 0), (0, -L / 2 - 0.04, 0), 0.0362, "steel", n=n)                                # the venturi's throat, bare steel in the dark
+    g.ring_band((0, -0.48, 0), (0, 1, 0), 0.0449, 0.0472, 0.07, "signal", n=n)                                 # the orange band: the back blast's end
+    g.lathe([(0.0, 0.0), (0.044, 0.0), (0.047, 0.004), (0.066, 0.05), (0.068, 0.15), (0.060, 0.20), (0.032, 0.245), (0.012, 0.258), (0.0, 0.262)],
+            (0, L / 2 - 0.02, 0), (0, 1, 0), "olive", n=n)                                                     # the warhead
+    g.ring_band((0, L / 2 - 0.01, 0), (0, 1, 0), 0.0445, 0.0485, 0.016, "steel", n=n)                         # its seat
+    for y in (-0.22, 0.20):                                                                                     # clamp bands holding the grips, a bolt either side
+        g.ring_band((0, y, 0), (0, 1, 0), 0.0448, 0.0488, 0.034, "steel", n=n)
+        for x in (-1, 1): g.cyl((x * 0.0485, y, 0), (x * 0.0525, y, 0), 0.006, "steel", n=8)
+    g.box((-0.010, -0.235, -0.12), (0.010, -0.205, -0.042), "wood", rot=Matrix.Rotation(deg(-12), 3, "X"), pivot=V((0, -0.22, -0.045)))  # the trigger grip
+    g.box((-0.010, 0.185, -0.098), (0.010, 0.215, -0.042), "wood")                                             # the front grip (fp_grip GRIPS tube, shifted)
+    g.pipe([(0, -0.185, -0.046), (0, -0.165, -0.07), (0, -0.172, -0.088), (0, -0.20, -0.090)], 0.0028, "steel", n=6)  # the trigger guard
+    g.box((-0.003, -0.192, -0.074), (0.003, -0.184, -0.048), "steel", rot=Matrix.Rotation(deg(14), 3, "X"), pivot=V((0, -0.188, -0.048)))  # the trigger
+    g.box((-0.013, 0.08, 0.043), (0.013, 0.16, 0.050), "steel")                                                # the sight's foot on the tube
+    for x in (-1, 1): g.box((x * 0.0105, 0.11, 0.050), (x * 0.0135, 0.122, 0.096), "gun")                    # its frame: two posts
+    g.box((-0.0135, 0.11, 0.092), (0.0135, 0.122, 0.096), "gun"); g.box((-0.0012, 0.112, 0.074), (0.0012, 0.120, 0.092), "steel")  # the bar and its post
+    for y in (0.09, 0.15): g.cyl((0, y, 0.050), (0, y, 0.053), 0.003, "steel", n=6)
+    return fine_finish(g, {})
+
+
+def build_flamer(fine=True):
+    """The flamer's flamer as the eye sees it: his crowd flamer's shapes and numbers (humans/suit.py), rounder and with its parts told apart (iron in a dark coat, bright
+    steel igniter line and nozzle, wooden grip and fore-end, the rubber hose to his bottle)."""
+    g = Geo(["gun", "steel", "wood", "rubber"]); n = 24
+    g.box((-0.026, -0.10, -0.030), (0.026, 0.16, 0.046), "gun"); g.box((-0.018, -0.06, 0.046), (0.018, 0.10, 0.062), "gun")      # the valve body and its top
+    g.lathe([(0, 0), (0.020, 0), (0.020, 0.18), (0.015, 0.19), (0.015, 0.48), (0, 0.48)], (0, 0.155, 0.012), (0, 1, 0), "gun", n=n)  # the barrel
+    g.lathe([(0.0, 0.0), (0.0155, 0.0), (0.0155, 0.16), (0.024, 0.18), (0.028, 0.20), (0.020, 0.20), (0.0, 0.19)], (0, 0.615, 0.012), (0, 1, 0), "steel", n=n)  # the nozzle on its end
+    g.pipe([(0.0, 0.20, -0.022), (0.0, 0.50, -0.030), (0, 0.80, -0.030), (0, 0.835, -0.012)], 0.006, "steel", n=8)            # the igniter line
+    g.pipe([(0, -0.09, -0.02), (-0.05, -0.18, -0.16), (-0.06, -0.26, -0.30)], 0.014, "rubber", n=10)                           # the hose to the bottle
+    for y in (-0.03, 0.03, 0.09): g.cyl((0.026, y, 0.03), (0.029, y, 0.03), 0.004, "steel", n=6)                               # bolts down the valve body
+    for y in (0.17, 0.33, 0.52): g.ring_band((0, y, 0.012), (0, 1, 0), 0.0195 if y < 0.3 else 0.0148, 0.0225 if y < 0.3 else 0.0178, 0.012, "steel", n=n)  # barrel bands
+    g.loft_z([(-0.028, -0.012, 0.018, 0.028, 4), (-0.115, -0.048, 0.018, 0.026, 4)], "wood", n=12)                            # the grip
+    g.loft_y([(0.17, -0.034, 0.0, 0.026, 5), (0.29, -0.034, 0.0, 0.026, 5)], "wood", n=12)                                    # the fore-end
+    g.pipe([(0, 0.012, -0.03), (0, 0.045, -0.06), (0, 0.035, -0.085), (0, 0.0, -0.085)], 0.003, "steel", n=6)                 # the trigger guard
+    return fine_finish(g, {})
+
+
+def build_other(key):
+    """weapon_tube_fp, weapon_flamer_fp: own sets (flat, for bake_fp_looks.py) and a sidecar with the muzzle; no laser's points to keep."""
+    model, muzzle, mz = OTHER[key]; common.reset_scene(); obj, _ = {"tube_fp": build_tube, "flamer_fp": build_flamer}[key]()
+    w44.masks(obj, V((0, 0, 1))); sizes = w44.choose_sizes(obj, model); common.unwrap_own([obj], margin_px=8, size=max(sizes.values()))
+    for st, size in sizes.items():
+        alb, rough, metal = LOOKS[st]; common.write_flat_set(model, st, size, alb, rough, metal, overwrite=True)
+    lo, hi = w44.bounds(obj); tris = common.triangle_count(obj); obj.matrix_world = w44.TO_BLENDER
+    common.export_glb([obj], os.path.join(common.MODELS, model + ".glb"), max_tris=30000)
+    data = {"id": key, "model": model + ".glb", "kind": key[:-3], "attach": "Rifle", "points": {"muzzle": [0.0, muzzle, mz], "muzzle_dir": [0.0, 1.0, 0.0]},
+            "ragdoll_box": {"centre": w44.r5((lo + hi) / 2), "half_extents": w44.r5((hi - lo) / 2), "note": "box in the model frame (before the hold offset)"},
+            "dimensions": {"length_m": round(float(max(hi - lo)), 4), "bounds_min": w44.r5(lo), "bounds_max": w44.r5(hi)}, "triangles": tris,
+            "own_sets": {st: {"size": sizes[st]} for st in sorted(sizes)}, "for": "the first-person view only (tools/blender/humans/build_fp.py); the crowd keeps its own"}
+    common.write_json(model + ".weapon.json", data); print(f"[lasers] {model}: {tris} tris, sets {sizes}, length {data['dimensions']['length_m']} m")
+    return data
+
+
 BUILDS = {"rifle": build_rifle, "gun": build_gun, "marksman": build_marksman, "shortgun": build_shortgun, "pistol": build_pistol, "fp": lambda: build_rifle(fine=True),
           "gun_fp": lambda: build_gun(fine=True), "marksman_fp": lambda: build_marksman(fine=True), "shortgun_fp": lambda: build_shortgun(fine=True), "pistol_fp": lambda: build_pistol(fine=True)}
 
@@ -345,9 +409,9 @@ def build(key):
 
 def main():
     args = common.script_args()
-    keys = [a for a in args if a in BUILDS or a == "cartridge"] or list(BUILDS) + ["cartridge"]
+    keys = [a for a in args if a in BUILDS or a in OTHER or a == "cartridge"] or list(BUILDS) + list(OTHER) + ["cartridge"]
     for k in keys:
-        build_cartridge() if k == "cartridge" else build(k)
+        build_cartridge() if k == "cartridge" else build_other(k) if k in OTHER else build(k)
 
 
 if __name__ == "__main__":

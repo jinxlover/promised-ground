@@ -151,14 +151,17 @@ def write(models_in, out_dir, kind, ending, js, binary, prim, A, tris, body):
 # Lasers keep their own textures (own.<set>@<weapon>, MeshPass.OwnSetFolder); the flamer's flamer is on his body already; the launcher shoulders his tube (held_tube, placed as
 # CrowdPart places it: TubeBack behind the rifle's place, TubeLift above). Workers can't be driven (BattleSim.Steer CanSteer), so they have none.
 # v0.1.5 (fp): every laser held in first person is its first-person variant (build_lasers.py <name>_fp: iron sights on one line, rounded edges).
-FP = {"soldier_rifle": ("soldier_rifle", "weapon_laser_rifle_fp"), "soldier_gunner": ("soldier_gunner", "weapon_laser_gun_fp"), "soldier_flame": ("soldier_flame", None),
+# v0.1.5 (fp, round 12): the flamer holds his own first-person flamer and the launcher his first-person tube (build_lasers.py tube_fp, flamer_fp), each in its own baked sets:
+# the tube wore plain library paints and the flamer's flamer his body sheet's black iron. The flamer's crowd flamer is cut from his first-person arms.
+FP = {"soldier_rifle": ("soldier_rifle", "weapon_laser_rifle_fp"), "soldier_gunner": ("soldier_gunner", "weapon_laser_gun_fp"), "soldier_flame": ("soldier_flame", "weapon_flamer_fp"),
       "soldier_sergeant": ("soldier_sergeant", "weapon_laser_pistol_fp"), "soldier_officer": ("soldier_officer", "weapon_laser_pistol_fp"), "soldier_marksman": ("soldier_rifle", "weapon_laser_marksman_fp"),
-      "soldier_shortgun": ("soldier_rifle", "weapon_laser_shortgun_fp"), "soldier_launcher": ("soldier_rifle", "held_tube")}
+      "soldier_shortgun": ("soldier_rifle", "weapon_laser_shortgun_fp"), "soldier_launcher": ("soldier_rifle", "weapon_tube_fp")}
 LEGS = ["soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer"]
 # v0.1.5 (v015-fp): his body below the eye ends at the top of his helmet (bind height, m): the sergeant's number board stands above it on its staff and, when he leans
 # to reload or out of a window, came over his head into the eye's view (V015FirstPersonTests). The staff stays on his back.
 LEGS_TOP = 1.9
 TUBE_BACK, TUBE_LIFT = 0.2, 0.09  # CrowdPart TubeBack, TubeLift
+TUBES = ("held_tube", "weapon_tube_fp")  # placed as CrowdPart places the launcher's tube
 
 
 def held(models, name, A, tris, ibm, rifle):
@@ -167,7 +170,7 @@ def held(models, name, A, tris, ibm, rifle):
     sys.path.insert(0, HERE); import menglb as G
     w = G.load(os.path.join(models, name + ".glb")); B = np.linalg.inv(ibm[rifle]); out = []
     lift = np.zeros(3); shift = np.zeros(3)
-    if name == "held_tube": shift = np.array([0, -TUBE_BACK, 0.018]); lift = np.array([0, TUBE_LIFT, 0])
+    if name in TUBES: shift = np.array([0, -TUBE_BACK, 0.018]); lift = np.array([0, TUBE_LIFT, 0])
     for p in w["lods"][0]:
         a = p["attr"]; n = len(a["POSITION"]); pos = (B[:3, :3] @ (a["POSITION"] + shift).T).T + B[:3, 3] + lift
         nor = (B[:3, :3] @ a["NORMAL"].T).T; tan = a.get("TANGENT"); tan = np.c_[(B[:3, :3] @ tan[:, :3].T).T, tan[:, 3]] if tan is not None else np.tile([1, 0, 0, 1.0], (n, 1))
@@ -191,6 +194,7 @@ def build(kinds, models_in, out_dir):
         import fp_hands as H
         names = m["names"]; main = A["JOINTS_0"][np.arange(len(A["JOINTS_0"])), np.argmax(A["WEIGHTS_0"], 1)]; old_arm = np.isin(main, [names.index(n) for n in H.ARM_JOINTS])
         keep &= ~old_arm[tris.astype(np.int64)].any(1)
+        if weapon: keep &= ~(main == m["names"].index("Rifle"))[tris.astype(np.int64)].any(1)  # v0.1.5 (fp, round 12): his own crowd weapon goes (the flamer's): he holds the first-person one
         import fp_grip as GR
         held_hands = None
         grip = GR.GRIP_OF.get(weapon) or {"soldier_flame": "flamer", "soldier_launcher": "tube"}.get(kind)  # v0.1.5 (fp): the flamer's and the launcher's hands on their own grips too
@@ -198,7 +202,7 @@ def build(kinds, models_in, out_dir):
             clip_body = {"soldier_officer": "soldier_sergeant"}.get(src, src); clip = json.load(open(os.path.join(models_in, src + ".body.json")))["acts"]["Aim"]["clip"]
             shift = m["ibm"][rifle][:3, :3] @ np.array([0, TUBE_LIFT, 0]) if grip == "tube" else np.zeros(3)  # held(): the tube is lifted in his bind space
             if weapon:  # the weapon in its own frame on the Rifle joint, as held() places it, for the hands' contact shading
-                wg = G.load(os.path.join(models_in, weapon + ".glb")); sh0 = np.array([0, -TUBE_BACK, 0.018]) + shift if weapon == "held_tube" else np.zeros(3); wp, wt = [], []
+                wg = G.load(os.path.join(models_in, weapon + ".glb")); sh0 = np.array([0, -TUBE_BACK, 0.018]) + shift if weapon in TUBES else np.zeros(3); wp, wt = [], []
                 for q in wg["lods"][0]: wt.append(q["idx"].reshape(-1, 3).astype(np.int64) + sum(len(x) for x in wp)); wp.append(q["attr"]["POSITION"] + sh0)
                 wgeo = (np.vstack(wp), np.vstack(wt))
             else:  # the flamer's flamer: his own triangles on the Rifle joint
@@ -219,7 +223,7 @@ def build(kinds, models_in, out_dir):
                 m["materials"].append(mat); prims.append({"attr": attr, "idx": idx, "material": len(m["materials"]) - 1})
             spec = os.path.join(models_in, weapon + ".weapon.json")
             if os.path.exists(spec):
-                pts = json.load(open(spec))["points"]; body = copy.deepcopy(body); body["muzzle"] = pts["muzzle"]
+                pts = json.load(open(spec))["points"]; body = copy.deepcopy(body); body["muzzle"] = pts["muzzle"] if weapon not in TUBES else [pts["muzzle"][0], pts["muzzle"][1] - TUBE_BACK, pts["muzzle"][2] + 0.018]
                 for k in ("sight", "sight_front"):  # v0.1.5 (fp): its own iron sights, which HeldView lines up with the eye
                     if k in pts: body[k] = pts[k]; body.setdefault("sockets", {})[k] = "Rifle"
             elif weapon == "held_tube": body = copy.deepcopy(body); body["muzzle"] = [0, 0.75 - TUBE_BACK, 0.018]
@@ -271,7 +275,8 @@ def render(models, out):
         rig.name = tag; rig["meshes"] = [o.name for o in meshes if not o.hide_render]; return rig
 
     def textured(name, model):
-        set_ = name[4:].split(".")[0] if name.startswith("own.") else "body"; folder = os.path.join(ROOT, "assets", "textures", "models", *(reversed(set_.split("@")) if "@" in set_ else (model, set_)))
+        if not name.startswith("own."): return bpy.data.materials[name]  # v0.1.5 (fp, round 12): a library paint keeps its own colour (it took the body's sheet: the tube looked wrong)
+        set_ = name[4:].split(".")[0]; folder = os.path.join(ROOT, "assets", "textures", "models", *(reversed(set_.split("@")) if "@" in set_ else (model, set_)))
         m = bpy.data.materials.new("tex." + name); m.use_nodes = True; nt = m.node_tree; bsdf = nt.nodes["Principled BSDF"]
         def img(f, colour):
             t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(os.path.join(folder, f)); t.image.colorspace_settings.name = "sRGB" if colour else "Non-Color"; return t

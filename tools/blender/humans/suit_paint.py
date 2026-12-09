@@ -20,7 +20,10 @@ LOOK = {
     "boots": ("leather", (60, 46, 37), 0), "sole": ("leather", (34, 29, 25), 0), "pouch": ("leather", (92, 71, 52), 0), "gloves": ("leather", (72, 58, 46), 0), "hide": ("leather", (104, 82, 62), 0),
     "skin": ("skin", (190, 142, 114), 0), "eyes": ("eyes", (206, 198, 186), 0), "gun": ("steel", (66, 65, 66), 0), "sleeve": ("steel", (72, 71, 72), 0), "steel": ("steel", (112, 109, 104), 0), "wood": ("wood", (112, 72, 44), 0), "brass": ("steel", (176, 130, 62), 0),
     # Build 4, the worker: his pale canvas smock is zone 5 (the mask's band channel), which his kind colours with its own colour (worker.body.json "paint" "own"), not the army's band.
-    "smock": ("cloth", G, 5), "knit": ("cloth", (40, 38, 36), 0)}
+    "smock": ("cloth", G, 5), "knit": ("cloth", (40, 38, 36), 0),
+    # v0.1.5 (fp, round 12): the launcher's warhead (olive) and back band (orange) in first person, coated iron as the gun is; the flamer's hose.
+    "olive": ("steel", (74, 76, 58), 0), "signal": ("steel", (170, 84, 34), 0), "rubber": ("leather", (38, 36, 34), 0)}
+COATED = ("gun", "olive", "signal")  # iron under a coat of paint (not metal) that wears through to bright steel at the edges
 
 
 def lin(c):
@@ -99,7 +102,7 @@ def material(key, look, riv, model):
         height = M("ADD", M("ADD", height, M("MULTIPLY", puff, .0075)), M("ADD", M("MULTIPLY", folds, .009), M("MULTIPLY", noise(420, 1), .0007))); tone = M("ADD", M("ADD", .42, M("MULTIPLY", puff, .17)), M("MULTIPLY", M("SUBTRACT", folds, .5), .25)); col = grey(M("ADD", M("ADD", tone, M("MULTIPLY", M("SUBTRACT", mid, .5), .22)), M("MULTIPLY", edge, .08))); rough = M("ADD", .84, M("MULTIPLY", mid, .10))
     elif kind == "steel":
         bare = ramp(M("ADD", mid, M("MULTIPLY", edge, .5)), .66, .80); col = mix(ramp(big, .35, .7), tint(.72, .72, .74), base)
-        if look == "gun":  # v0.1.5 (fp): pressed iron under a dark coat (blued, painted): the coat is not metal (a metal that dark reflects almost nothing and reads black);
+        if look in COATED:  # v0.1.5 (fp): pressed iron under a dark coat (blued, painted): the coat is not metal (a metal that dark reflects almost nothing and reads black);
             # where it is worn through at the edges the steel shows, bright and metal. Measured: a dark gun finish is about sRGB 60-70 and rough; bare steel about sRGB 150-170.
             col = mix(bare, col, lin((158, 156, 152))); col = mix(M("MULTIPLY", cav, .5), col, lin((30, 24, 20))); metal = M("MULTIPLY", bare, .95); rough = M("SUBTRACT", M("ADD", .40, M("MULTIPLY", mid, .18)), M("MULTIPLY", bare, .12))
         else:  # bare metal (steel, brass): the colour is what it reflects; v0.1.5 (fp): steel this side of sRGB 112 read as wet slate, so at least sRGB 165
