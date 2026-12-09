@@ -63,6 +63,7 @@ public sealed class WarLabels : IPlayPart
     /// grey "II" stopped on purpose (it holds enough); amber "!" anything else (goods, a depot, a link). The hover's words say the rest.</summary>
     private static void Pip(IUi ui, Vector2 at, float fade, in BuildingNow b)
     {
+        if (at.Y - 14 < UiStyle.PanelsY) return; // v0.1.8 round 2 (item 11): nothing in the top bar or the strip under it
         var a = fade; var hurt = b.HealthFull > 0 && b.Health / b.HealthFull < Damaged; var hands = !hurt && (b.Why.StartsWith("No crew", StringComparison.Ordinal) || b.Why is "Waiting for carriers" or "Waiting for diggers");
         var back = hurt ? Red : b.Enough ? Dim : Amber; var size = hands ? new Vector2(15, 15) : new Vector2(10, 13); ui.Box(at + new Vector2(-size.X / 2, -12), size, back with { W = a }, 2);
         if (hands && ui is Ui u && u.HasIcon(HandsIcon)) { u.Icon(HandsIcon, at + new Vector2(-6.5f, -11), 13, new Vector4(0, 0, 0, a)); return; }

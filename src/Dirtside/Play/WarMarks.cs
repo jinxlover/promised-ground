@@ -131,7 +131,7 @@ public sealed class WarMarks : IPlayPart, IMarks
 
     private readonly List<Vector4> _panels = new(32);
     /// <summary>v0.1.8 (ui, item 12): the sign's box touches a panel drawn now (the top bar, the ship's panel, the corner map...).</summary>
-    private bool UnderPanel(in Mark q) { var h = Half(q) + new Vector2(2); foreach (var p in _panels) if (q.At.X + h.X > p.X && q.At.X - h.X < p.Z && q.At.Y + h.Y > p.Y && q.At.Y - h.Y < p.W) return true; return false; }
+    private bool UnderPanel(in Mark q) { var h = Half(q) + new Vector2(2); if (q.At.Y - h.Y < UiStyle.PanelsY) return true; /* v0.1.8 round 2 (item 11): the strip between the top bar and the panels under it too */ foreach (var p in _panels) if (q.At.X + h.X > p.X && q.At.X - h.X < p.Z && q.At.Y + h.Y > p.Y && q.At.Y - h.Y < p.W) return true; return false; }
     private static Vector2 Half(in Mark q) => q.Sign switch { Sign.Ship or Sign.Hive => new(24, 13), Sign.Truck => new(q.Count > 1 ? 15 : 9, 7), Sign.Building => new(10, 10), Sign.Base => new(15, 11), Sign.Bugs => new(13, 11), _ => new(q.Count > 1 ? 18 : 13, 11) };
 
     public void Draw(PlayContext c, IUi ui)
