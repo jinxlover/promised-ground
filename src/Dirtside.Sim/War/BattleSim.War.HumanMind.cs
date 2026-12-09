@@ -21,7 +21,7 @@ public sealed partial class BattleSim
 
     /// <summary>Keys of its economy decisions in its seat (a squad's own orders use the squad's number).</summary>
     private const int KeyHome = 10000, KeyLabour = 10001, KeyEngineers = 10002, KeyDepot = 10003, KeyResearch = 10004, KeySquad = 10005, KeyAttack = 10006, KeyKit = 10007, KeyUnkit = 10008,
-        KeyWorks = 10010, KeyMine = 10020, KeyMake = 10040, KeyGun = 10060, KeyDefence = 10080, KeySwitch = 11000;
+        KeyWorks = 10100, KeyMine = 10200, KeyMake = 10300, KeyGun = 10400, KeyDefence = 10500, KeySwitch = 11000; // list keys: the entry's place added (lists under 100 long); KeySwitch: the works' slot
 
     /// <summary>The ship's computer player has its turn: every tick its due orders land; every war.humanAi.think seconds it thinks, through our side's eyes. From StepWar, only in a bug war.</summary>
     private void StepHumanMind()
