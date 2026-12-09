@@ -678,10 +678,10 @@ public sealed partial class BattleSim
 
     public int CopyLines(Span<LineNow> into)
     {
-        if (_w is null) return 0; var h = _haul; var n = Math.Min(h.LinesN, into.Length); for (var k = 0; k < n; k++)
+        if (_w is null) return 0; var h = _haul; var n = 0; for (var k = 0; k < h.LinesN && n < into.Length; k++)
         {
-            ref readonly var l = ref h.Lines[k]; var why = l.State switch { LineState.Cut => "A labourer was lost here", LineState.Moving => "", _ => l.Why == Haulage.NoHands ? "Waiting for carriers" : l.Why == Haulage.Empty ? "Nothing there to bring" : "" };
-            into[k] = new LineNow(l.From, l.To, l.State, l.Trucks, l.X, l.Z, why, true);
+            ref readonly var l = ref h.Lines[k]; if (BugEyes && !ShowAllNow && (Find(l.From) is not { } a || !KnownToViewer(a) || Find(l.To) is not { } b || !KnownToViewer(b))) continue; /* v0.2.1: seen by the bugs, a line only between works they have found */ var why = l.State switch { LineState.Cut => "A labourer was lost here", LineState.Moving => "", _ => l.Why == Haulage.NoHands ? "Waiting for carriers" : l.Why == Haulage.Empty ? "Nothing there to bring" : "" };
+            into[n++] = new LineNow(l.From, l.To, l.State, l.Trucks, l.X, l.Z, why, true);
         }
         return n;
     }

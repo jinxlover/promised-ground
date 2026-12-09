@@ -45,7 +45,7 @@ public sealed class CopyTool
     /// <summary>One frame. team: the Engineers (or Construction Vehicle) in hand, or -1. False: the tool ends (right click or Esc with nothing begun).</summary>
     public bool Update(PlayContext c, PlayInput input, IReadOnlyList<BuildingInfo> kinds, int team, float grid, UndoRing undo, Action<string> say)
     {
-        if (c.War is not { } war) { End(); return false; }
+        if (c.War is not { } war || c.BugsPlayed) { End(); return false; } // v0.2.1: the humans' tool
         if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (_from is not null) { _from = null; return true; } End(); return false; }
         var ground = input.OverPanel ? null : c.Ground(input.Mouse);
         if (Boxing)

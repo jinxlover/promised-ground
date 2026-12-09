@@ -24,10 +24,10 @@ public sealed partial class PlacesPart
     {
         if (!_ordered || _cutStale) CutBuild(c);
         if (_cut.Count == 0) return;
-        for (var i = 0; i < _cut.Count; i++) _cut.Items[i].OursLevel = -1;
+        for (var i = 0; i < _cut.Count; i++) _cut.Items[i].OursLevel = -1; var me = (_war as ISideWar)?.PlayerSide ?? Side.Humans; // v0.2.1: "ours" is the player's side
         foreach (ref readonly var b in c.Sim.Bodies)
         {
-            if (b.Side != Side.Humans || b.Where != 6 || b.Within < 0 || b.Act == Act.Dead) continue; var i = _cut.Find(b.Within); if (i < 0) continue;
+            if (b.Side != me || b.Where != 6 || b.Within < 0 || b.Act == Act.Dead) continue; var i = _cut.Find(b.Within); if (i < 0) continue;
             ref var e = ref _cut.Items[i]; e.OursLevel = Math.Max(e.OursLevel, CutAway.LevelOf(e.Floors, b.Lift / e.Size));
         }
         if (_war is null || !CutAway.CopyDue(c.Sim.Tick, _cutCopied)) return; // review: was `Tick - _cutCopied < 5`, which wrapped on long.MinValue (copy now): the rules' flag, eggs and fog were never copied
@@ -35,7 +35,7 @@ public sealed partial class PlacesPart
         for (var j = 0; j < n; j++)
         {
             ref readonly var b = ref _cutNow[j]; var i = _cut.Find(b.Number); if (i < 0) continue; ref var e = ref _cut.Items[i];
-            e.Ours = b.Side == Side.Humans && b.Inside > 0; e.Flag = b.Flag; e.EggsGone = b.EggsGone; e.Watched = b.Known && !b.LastSeen;
+            e.Ours = b.Side == me && b.Inside > 0; /* v0.2.1: the player's side */ e.Flag = b.Flag; e.EggsGone = b.EggsGone; e.Watched = b.Known && !b.LastSeen;
         }
     }
 

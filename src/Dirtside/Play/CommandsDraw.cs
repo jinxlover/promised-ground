@@ -57,7 +57,7 @@ public sealed partial class Commands
         if (!signs && (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0)) foreach (ref readonly var b in c.Battle.Bodies)
         {
             // Item 24: a whole group's men, or only the men in hand; broken men have no circle (they can't be ordered until they steady).
-            if (b.Side != Side.Humans && !_bugs || b.Act == Act.Dead || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g) && (!Partial(g) || ManAt(b.Id) >= 0); if (!mine && g != _over && g != _stripOver) continue; var ring = Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
+            if (b.Side != _me && !_bugs || b.Act == Act.Dead || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g) && (!Partial(g) || ManAt(b.Id) >= 0); if (!mine && g != _over && g != _stripOver) continue; var ring = Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
             if (mine && (uint)g < (uint)_footN.Length && float.IsFinite(ring.Y)) { _footN[g]++; _footX[g] += ring.X; _footY[g] = MathF.Max(_footY[g], ring.Y); } // v0.1.4 (note 3): the health bar stands under the rings
             if (mine && (uint)g < (uint)_headN.Length && Head(c, b) is { } head) { _headN[g]++; _headX[g] += head.X; _headY[g] = MathF.Min(_headY[g], head.Y); } // v0.1.1b (note 37): the label stands over the heads
         }
@@ -160,7 +160,7 @@ public sealed partial class Commands
     }
 
     /// <summary>A red halo at the feet of each of ours the mark (grown by the burst's reach) holds: the rules' own count, so the two never disagree.</summary>
-    private void Ours(PlayContext c, IUi ui, in FireGuess g) { foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || b.Act == Act.Dead) continue; if (g.Mark.Holds(new Vector2((float)b.X, (float)b.Z), g.Danger)) Halo(c, ui, b, 0.7f, Red, 2); } }
+    private void Ours(PlayContext c, IUi ui, in FireGuess g) { foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != _me || b.Act == Act.Dead) continue; if (g.Mark.Holds(new Vector2((float)b.X, (float)b.Z), g.Danger)) Halo(c, ui, b, 0.7f, Red, 2); } }
 
     /// <summary>The Fire mission hand (howitzer tanks and Sowers in hand): each one's mark at the cursor, or along the line being drawn, with its tag; red halos on ours inside.</summary>
     private void MissionMarks(PlayContext c, IUi ui)
@@ -188,7 +188,7 @@ public sealed partial class Commands
 
     private void Layout()
     {
-        _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (_g[i].Side == Side.Humans && _g[i].Able > 0) { var at = _cells++; for (; at > 0 && Rank(_cellOf[at - 1]) > Rank(i); at--) _cellOf[at] = _cellOf[at - 1]; _cellOf[at] = i; } // the dead have no card
+        _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (_g[i].Side == _me && _g[i].Able > 0) { var at = _cells++; /* v0.2.1: the player's own: the bug player's nests */ for (; at > 0 && Rank(_cellOf[at - 1]) > Rank(i); at--) _cellOf[at] = _cellOf[at - 1]; _cellOf[at] = i; } // the dead have no card
         var st = Look.Strip; _cell = new Vector2(st.CellWide, st.CellHigh); var right = _panelShown ? _blockAt.X - 12 : _ui.X - 20; var room = MathF.Max(_cell.X, 2 * (right - _ui.X / 2) - 2 * (ArrowWide + 4)); _fit = Math.Max(1, (int)(room / _cell.X)); _cols = Math.Max(1, Math.Min(_cells, _fit)); _rows = 1; // clear of the command panel at the bottom right
         if (_seek && _chosen.Count > 0) { _seek = false; for (var k = 0; k < _cells; k++) if (_chosen.Contains(_g[_cellOf[k]].Number)) { if (k < _first) _first = k; else if (k >= _first + _fit) _first = k - _fit + 1; break; } }
         _first = Math.Clamp(_first, 0, Math.Max(0, _cells - _fit)); _stripAt = new Vector2((_ui.X - _cell.X * _cols) / 2, _ui.Y - _cell.Y - 8);
@@ -259,9 +259,9 @@ public sealed partial class Commands
     private void Card(IUi ui, in GroupInfo g, Vector2 at, Vector2 size, string picture = "")
     {
         var mine = _chosen.Contains(g.Number); if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), Partial(g.Number) ? Quiet : White, 4); /* men of it in hand: a faint frame */ ui.Box(at, size, mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
-        ui.Box(at, new Vector2(size.X, 3), State(g)); var name = Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? Pick(GtNames, g.Number) : g.Kind == GroupKind.Plough ? Pick(PlNames, g.Number) : g.Kind == GroupKind.Engineers && g.Team > 0 ? Pick(TeamShort, g.Team - 1) : Num(g.Number + 1);
+        ui.Box(at, new Vector2(size.X, 3), State(g)); var name = Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? Pick(GtNames, g.Number) : g.Kind == GroupKind.Plough ? Pick(PlNames, g.Number) : g.Kind == GroupKind.Engineers && g.Team > 0 ? Pick(TeamShort, g.Team - 1) : g.Kind == GroupKind.Household ? Num(g.Number - _firstNest + 1) /* v0.2.1: a nest's own count from 1 */ : Num(g.Number + 1);
         var real = ui as Ui; var x = 4f; if (real is not null && picture != "" && real.HasIcon(picture)) { real.Icon(picture, at + new Vector2(2, 3), 16); x = 20; }
-        ui.TextAt(at + new Vector2(x, 4), name, g.Player ? Orange : White, 13); var count = Num(g.Able); var countAt = size.X - 4 - (real?.Measure(count, 13) ?? count.Length * 7.5f); ui.TextAt(at + new Vector2(countAt, 4), count, White, 13);
+        ui.TextAt(at + new Vector2(x, 4), name, g.Player && _me == Side.Humans ? Orange : White, 13); /* v0.2.1: every nest of a war is the cheat's "Player"; the bug player's are simply theirs */ var count = Num(g.Able); var countAt = size.X - 4 - (real?.Measure(count, 13) ?? count.Length * 7.5f); ui.TextAt(at + new Vector2(countAt, 4), count, White, 13);
         // v011b note 38: the number key it is on (Ctrl+1 makes "Squad 14", on key 1), in amber between its name and its count, where it fits.
         if (KeyOf(g.Number) is >= 0 and var key) { var keyAt = countAt - 4 - (real?.Measure(KeyNames[key], 11) ?? 7); if (keyAt > x + (real?.Measure(name, 13) ?? name.Length * 7.5f) + 2) ui.TextAt(at + new Vector2(keyAt, 6), KeyNames[key], Amber, 11); }
         for (var k = 0; k < Math.Clamp(g.Level, 0, 3); k++) ui.Box(at + new Vector2(size.X - 9 - k * 6, 21), new Vector2(4, 2.5f), Amber, 0); // veterancy: earned in battle, never bought
@@ -276,7 +276,7 @@ public sealed partial class Commands
     /// <summary>v0.1.1b (note 3): a group's picture on the icon sheet: the rifleman for a rifle squad (the owner: one rifleman), the Engineers, the Construction Vehicle, each vehicle its own, a gun.</summary>
     private string KindPicture(PlayContext c, in GroupInfo g) => g.Kind switch
     {
-        GroupKind.Squad => "card.make.squad", GroupKind.Engineers => "card.make.engineers", GroupKind.Plough => "card.make.plough", GroupKind.Howitzers => "good.howitzer", GroupKind.Mortars => "good.mortar",
+        GroupKind.Squad => "card.make.squad", GroupKind.Household => "card.bug.hurrier" /* v0.2.1: the bug player's nests */, GroupKind.Engineers => "card.make.engineers", GroupKind.Plough => "card.make.plough", GroupKind.Howitzers => "good.howitzer", GroupKind.Mortars => "good.mortar",
         GroupKind.Vehicle => VehicleOf(c, g.Number) switch { 1 => "card.recipe.gun_truck", 2 => "card.recipe.gun_tank", 3 => "card.recipe.ox", _ => "card.make.transport" }, _ => "",
     };
     private static readonly string[] GtNames = Enumerable.Range(1, 256).Select(n => $"GT{n}").ToArray(), PlNames = Enumerable.Range(1, 256).Select(n => $"CV{n}").ToArray(), Times = Enumerable.Range(0, 129).Select(n => $"x{n}").ToArray(), PloughNames = Enumerable.Range(1, 256).Select(n => $"Construction Vehicle {n}").ToArray();

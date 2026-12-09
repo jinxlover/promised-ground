@@ -26,7 +26,7 @@ public sealed class Records : IPlayPart
 
     public Records(PlayContext c) { }
 
-    public void Update(PlayContext c, PlayInput input) { if (c.War is null) Open = false; }
+    public void Update(PlayContext c, PlayInput input) { if (c.War is null || c.BugsPlayed) Open = false; } // v0.2.1: the records are the humans' own (goods, people, buildings)
 
     public void OnTick(PlayContext c) { if (Open && c.War is { } w && (w.Tick - _copiedAt >= ISimView.TicksPerSecond || w.Tick < _copiedAt)) Copy(c, w); }
 

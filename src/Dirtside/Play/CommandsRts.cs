@@ -19,7 +19,7 @@ public sealed partial class Commands
     private readonly int[] _rideG = new int[128], _rideId = new int[128]; private int _rideN;
     private readonly Vector2[] _barAt = new Vector2[512]; private readonly float[] _barShare = new float[512]; private readonly int[] _barOrder = new int[512];
 
-    private static bool Barred(in GroupInfo g) => g.Side == Side.Humans && g.Able > 0 && g.Kind is GroupKind.Squad or GroupKind.Engineers or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars or GroupKind.Plough;
+    private static bool Barred(in GroupInfo g) => g.Side == _me && g.Able > 0 && (g.Kind is GroupKind.Squad or GroupKind.Engineers or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars or GroupKind.Plough || g.Kind == GroupKind.Household && _me == Side.Bugs); // v0.2.1: the bug player's nests too
     /// <summary>v0.1.4 (note 3): a group's health bar shows only while Alt is held and only when the group is in hand.</summary>
     public static bool BarShows(bool alt, bool inHand, in GroupInfo g) => alt && inHand && Barred(g);
 
@@ -104,7 +104,7 @@ public sealed partial class Commands
     /// <summary>For the checks: the idle counts shown, squads and Engineers.</summary>
     public (int Squads, int Engineers) IdleCounts => (_idleCount[0], _idleCount[1]);
 
-    private static bool IsIdle(in GroupInfo g, bool engineers) => g.Side == Side.Humans && g.Able > 0 && (engineers ? g.Kind == GroupKind.Engineers : g.Kind is GroupKind.Squad or GroupKind.Vehicle) && g.Doing is "Holding" or "Ready" && g.Queued == 0;
+    private static bool IsIdle(in GroupInfo g, bool engineers) => g.Side == _me && g.Able > 0 && (engineers ? g.Kind == GroupKind.Engineers : g.Kind is GroupKind.Squad or GroupKind.Vehicle) && g.Doing is "Holding" or "Ready" && g.Queued == 0;
     private void CountIdle() { _idleCount[0] = _idleCount[1] = 0; for (var i = 0; i < _n; i++) { if (IsIdle(_g[i], false)) _idleCount[0]++; else if (IsIdle(_g[i], true)) _idleCount[1]++; } }
 
     private bool IdleClick(PlayContext c, PlayInput input)
@@ -162,7 +162,7 @@ public sealed partial class Commands
     private void SameBuildings(PlayContext c, int house)
     {
         c.ChosenBuildings.Clear(); c.ChosenBuilding = house; if (c.Sight is not { } s || c.War is not { } w || !w.Building(house, out var h)) return; c.ChosenBuildings.Add(house);
-        foreach (ref readonly var b in s.Buildings) if (b.Number != house && b.Side == Side.Humans && b.Kind == h.Kind && !b.Ruin && Seen(c, b.X, b.Z, 2)) c.ChosenBuildings.Add(b.Number);
+        foreach (ref readonly var b in s.Buildings) if (b.Number != house && b.Side == _me && b.Kind == h.Kind && !b.Ruin && Seen(c, b.X, b.Z, 2)) c.ChosenBuildings.Add(b.Number);
         if (c.ChosenBuildings.Count == 1) c.ChosenBuildings.Clear(); else Say($"{c.ChosenBuildings.Count} selected"); c.Deeds.Did("select buildings");
     }
     /// <summary>The several buildings stand only beside the chosen one: when the panel closes or another is chosen they go.</summary>

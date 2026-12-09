@@ -32,6 +32,12 @@ public sealed class PlayContext
     public required ICommanded Battle { get; init; }
     /// <summary>The war, or null in a plain battle. A part that is only for wars does nothing when this is null.</summary>
     public IWar? War => Battle is IWar { AtWar: true } w ? w : null;
+    /// <summary>v0.2.1: the side the person plays ("mine" everywhere on the screen): the bugs in a war played as the bugs, else the humans. Read each time; it costs nothing.</summary>
+    public Side Me => Battle is ISideWar s ? s.PlayerSide : Side.Humans;
+    /// <summary>v0.2.1: a war the person plays as the bugs. The humans' own parts (trucks, crates, kits, direct control...) stand down in it.</summary>
+    public bool BugsPlayed => War is not null && Me == Side.Bugs;
+    /// <summary>v0.2.1: the Hive's choices are the person's (a war played as the bugs, or the developer's "Command the bugs too").</summary>
+    public bool HivePlayed => Battle is ISideWar { HivePlayed: true };
     public required OrbitCamera Camera { get; init; }
     /// <summary>0 = paused, otherwise how fast: 0.25, 0.5, 1, 2, 4.</summary>
     public float Speed { get; set; } = 1;

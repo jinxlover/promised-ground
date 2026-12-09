@@ -159,10 +159,11 @@ public enum LineState : byte { Quiet, Moving, Waiting, Cut }
 /// <summary>The line of supply to a depot or a works. X, Z: where it was cut. Men (v0.1.1, A2): men carry it on foot; Trucks then counts the men on it.</summary>
 public readonly record struct LineNow(int From, int To, LineState State, int Trucks, float X, float Z, string Why, bool Men = false);
 
-/// <summary>Ore in the ground. Found: the player may know of it.</summary>
+/// <summary>Ore in the ground. Found: the player may know of it (v0.2.1: found by the viewer's side; the bugs' finds in a war played as the bugs).</summary>
 public readonly record struct PatchNow(int Number, Good Good, float X, float Z, float Radius, int Left, int Full, bool Found);
 
-/// <summary>A nest of bugs as our side knows it: where it was last seen, how many, when (tick), and whether somebody sees it now.</summary>
+/// <summary>A nest of bugs as our side knows it: where it was last seen, how many, when (tick), and whether somebody sees it now. Group: the known enemy group's GroupInfo.Number.
+/// v0.2.1: told from the viewer's side: in a war played as the bugs it is a squad of men as the bugs know it (Group: the squad's number; Able: men seen). Never index households with it.</summary>
 public readonly record struct KnownBugs(int Group, int Able, float X, float Z, int Tick, bool Now);
 
 /// <summary>Whether a building may be put there. Why: what is wrong, or "" ; Patch: the ore it would dig, or -1. Seconds: building time for one team, the way there not counted.
@@ -247,11 +248,12 @@ public interface IWar : ICommanded
     int CopyPatches(Span<PatchNow> into);
     /// <summary>The planet as it was made: headquarters, every field (the hidden ones too), the ground and its coarse overview. Null: the war is on a small proving ground.</summary>
     PlanetMap? Map => null;
-    // What our side knows of the planet. The rules keep it, so it is saved with the war.
+    // What our side knows of the planet. The rules keep it, so it is saved with the war. v0.2.1: "our side" is the viewer's (ISideWar.Viewer), the bugs' in a war played as the bugs.
     const int SeenSide = 256;
     /// <summary>The whole map in <see cref="SeenSide"/> squared squares, rows from the lowest z: 0 nobody has been near .. 255 seen. Version: grows when it changed.</summary>
     ReadOnlySpan<byte> Seen { get; } int SeenVersion { get; }
-    /// <summary>Somebody has been near once; somebody of ours watches the place now. Bugs where nobody watches aren't in <see cref="ISimView.Bodies"/>.</summary>
+    /// <summary>Somebody has been near once; somebody of ours watches the place now. Bugs where nobody watches aren't in <see cref="ISimView.Bodies"/>.
+    /// v0.2.1: "ours" is the viewer's side (ISideWar.Viewer): in a war played as the bugs, the bugs' own eyes, and the men they don't watch are hidden.</summary>
     bool SeenAt(float x, float z); bool WatchedAt(float x, float z);
     int CopyKnownBugs(Span<KnownBugs> into);
 
@@ -383,6 +385,8 @@ public sealed record WarSetup(float Half = 1200, float Apart = 1600, int Squads 
     public float Common { get; init; } = 1; public float Rich { get; init; } = 1; public float Pool { get; init; } = 1;
     /// <summary>v0.1.1 (A6.2, opening W1; tests only): bug colonies at the landing. -1: as the map's rules give them; 0: none; more: at most that many (on the small proving ground: on its far fields).</summary>
     public int Colonies { get; init; } = -1;
+    /// <summary>v0.2.1: the side the person plays; the other side is played by the computer. Saved with the war; never part of the planet (the seed only makes the map).</summary>
+    public Side Player { get; init; } = Side.Humans;
     /// <summary>The ordinary war: a planet of 32 km, the headquarters 15 to 22 km apart, the ship with its people, its crates and the starter kit (v0.1.1, item 14).</summary>
     public static WarSetup Standard => new(16000, 0);
 }

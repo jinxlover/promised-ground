@@ -37,7 +37,7 @@ public sealed class KitPanel : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _shift = input.Shift; _ctrl = input.Ctrl; if (c.War is null) { Opened = false; return; } Names(c);
+        _now += input.Dt; _shift = input.Shift; _ctrl = input.Ctrl; if (c.War is null || c.BugsPlayed) { Opened = false; return; } /* v0.2.1: kits are the humans' */ Names(c);
         var key = c.Map["inventory"]; var pressed = key is not null && input.Take(key); _direct = c.Direct != DirectView.None;
         var man = ManOf(c); if (man != _man) { _man = man; _other = KitPlace.Drop; _askedAt = -9; if (_direct && Opened) Opened = false; }
         if (man < 0) { Opened = false; return; }

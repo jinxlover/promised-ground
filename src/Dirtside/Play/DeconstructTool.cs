@@ -28,7 +28,7 @@ public sealed class DeconstructTool
     /// <summary>One frame of the tool. False: it ends (right click or Esc with no square begun).</summary>
     public bool Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; if (c.War is not { } war) return false;
+        _now += input.Dt; if (c.War is not { } war || c.BugsPlayed) return false; // v0.2.1: the humans' tool
         if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (_from is not null) { _from = null; return true; } _here = null; return false; }
         var at = input.OverPanel ? null : c.Ground(input.Mouse); _here = at ?? (_from is not null ? _here : null);
         if (input.LeftPressed && at is { } a) { input.LeftPressed = false; _from = a; }
@@ -62,7 +62,7 @@ public sealed class DeconstructTool
     /// <summary>A red cross on everything marked for Deconstruct (STAND-IN for the picture's own doomed look), tool open or not. From far away: none.</summary>
     public void Marks(PlayContext c, IUi ui)
     {
-        if (c.War is not { } war || c.Camera.ViewWidthMetres > 900) return; var n = war.CopyDoomed(_doomed);
+        if (c.War is not { } war || c.BugsPlayed || c.Camera.ViewWidthMetres > 900) return; var n = war.CopyDoomed(_doomed);
         for (var i = 0; i < n; i++) { var d = _doomed[i]; Cross(ui, new Vector2(d.X, d.Y), Math.Clamp(d.Z, 0.8f, 10), Doomed, 2.5f); }
     }
 

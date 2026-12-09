@@ -97,6 +97,10 @@ public sealed partial class PlayApp
 
     // ---- The end of a war (B13 gaps 56, 57)
 
+    /// <summary>v0.2.1: whether the person won: the Hive fell and they play the humans, or the ship fell and they play the bugs. The rules' Won and Lost stay the humans' (the tools read them).</summary>
+    public static bool PlayerWon(BattleEnd end, Dirtside.Sim.Side player) => player == Dirtside.Sim.Side.Bugs ? end == BattleEnd.Lost : end is BattleEnd.Won or BattleEnd.SaidWon;
+    /// <summary>v0.2.1: by the side the person plays; the humans' words are as before.</summary>
+    public static string EndWords(BattleEnd end, Dirtside.Sim.Side player) => player == Dirtside.Sim.Side.Bugs && end is BattleEnd.Won or BattleEnd.Lost ? EndWords(end) + (PlayerWon(end, player) ? ". You have won" : ". You have lost") : EndWords(end);
     /// <summary>The end's words: the real ends of a war ("The Hive has fallen", "The ship has fallen"), a battle's, and the cheats' own.</summary>
     public static string EndWords(BattleEnd end) => end switch
     {
@@ -124,7 +128,7 @@ public sealed partial class PlayApp
     /// <summary>The end's words and numbers, made once when it ends.</summary>
     private void Ended(BattleEnd end)
     {
-        var s = _sim!; var t = s.Tally; _endTitle = EndWords(end);
+        var s = _sim!; var t = s.Tally; _endTitle = EndWords(end, s.PlayerSide);
         if (s.AtWar) { _endLine = string.Create(CultureInfo.InvariantCulture, $"War time {Saves.Hours(s.Tick / (double)ISimView.TicksPerSecond)}. {t.MenLost:N0} people and {t.BugsLost:N0} bugs died."); _numbers = Numbers(s); return; }
         _endLine = $"{(end == BattleEnd.NoPeople ? "Nobody is left who can fight. " : end == BattleEnd.BugsGoHome ? "Every nest has given up. " : "")}{(int)_time / 60} min {(int)_time % 60} s. {t.MenLost} people and {t.BugsLost} bugs died."; _numbers = [];
     }

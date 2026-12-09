@@ -36,7 +36,7 @@ public sealed partial class BattleSim
     {
         if (_tick % 10 != 1) return; var w = _w!; var s = w.Squares; s.Begin(); for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (b.Act != Act.Dead && !b.Gone) s.Add(b.X, b.Z, Squares.Ours); }
         foreach (var h in _houses) { if (h.Used == 0 || h.Able == 0) continue; var who = (byte)(Squares.Bugs | (h.Awake && h.Plan is not (Plan.Leave or Plan.Back) ? Squares.Awake : 0)); for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Act != Act.Dead && !b.Gone) s.Add(b.X, b.Z, who); } }
-        foreach (var b in w.Buildings) if (b.Side == Side.Humans && !b.Ruin) s.Add(b.X, b.Z, Squares.Ours); s.End(out _); w.Clash = BugSeenNow(); // v0.1.2 (defences W3; 3-hour run issue 4): only a bug really seen
+        foreach (var b in w.Buildings) if (b.Side == Side.Humans && !b.Ruin) s.Add(b.X, b.Z, Squares.Ours); s.End(out _); w.Clash = BugSeenNow(); _bugClash = BugWar && BugClashNow(); /* v0.2.1: men near the Hive's own, in a war played as the bugs (BattleSim.War.SideSight.cs) */ // v0.1.2 (defences W3; 3-hour run issue 4): only a bug really seen
     }
 
     /// <summary>v0.1.2 (defences W3; the owner, 6 Dec: "the slow-down should only happen when a bug is actually seen ... not by cheating distance"; 3-hour run issue 4): an awake bug (not on
@@ -94,11 +94,11 @@ public sealed partial class BattleSim
 
     /// <summary>A shot, a bite, a burst or a blow at a wall, now.</summary>
     private void Fought(float x, float z) { if (_w is not { } w) return; w.FoughtAt = _tick; }
-    private void Lost() { if (_w is not { } w) return; w.LostAt = _tick; } // v0.1.2 (C0): no words (news is gone); fast time still stops
+    private void Lost() { if (_w is not { } w || BugWar) return; w.LostAt = _tick; } // v0.2.1: the humans' losses; in a war played as the bugs it is the Hive's that stop fast time (BugsLost) // v0.1.2 (C0): no words (news is gone); fast time still stops
 
     public bool Quiet(out string why)
     {
-        why = ""; if (_w is not { } w) { why = "Only in a war"; return false; } if (End != BattleEnd.None) why = "The war is over"; else if (w.LostAt == _tick) why = ""; else if (w.Clash) why = "Bugs in sight"; /* v0.1.2 (defences W3): Clash is a bug really seen now */ else if (_flyN > 0 || _rocketN > 0 || _aloftN > 0 || _tick - w.FoughtAt < 100) why = "There is fighting"; /* shells, rockets or thrown bodies in the air (Build 4) */ return why == "" && w.LostAt != _tick; // v0.1.2 (C0): something of ours lost stops it with no reason
+        why = ""; if (_w is not { } w) { why = "Only in a war"; return false; } if (End != BattleEnd.None) why = "The war is over"; else if (w.LostAt == _tick) why = ""; else if (BugWar ? _bugClash : w.Clash) why = BugWar ? "Men nearby" : "Bugs in sight"; /* v0.2.1: in a war played as the bugs, men near an awake nest or a bug building */ /* v0.1.2 (defences W3): Clash is a bug really seen now */ else if (_flyN > 0 || _rocketN > 0 || _aloftN > 0 || _tick - w.FoughtAt < 100) why = "There is fighting"; /* shells, rockets or thrown bodies in the air (Build 4) */ return why == "" && w.LostAt != _tick; // v0.1.2 (C0): something of ours lost stops it with no reason
     }
 
     public int Run(int ticks, out string why)

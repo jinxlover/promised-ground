@@ -412,7 +412,7 @@ public sealed partial class BattleSim
         if (_w is null || _def is not { } bk) return 0; var n = 0; var all = _w.Buildings;
         for (var p = 0; p < bk.N && n < into.Length; p++)
         {
-            var k = bk.Line[p]; if (k < 0 || bk.State[p] == DefenceBook.Unlaid || (uint)k >= (uint)all.Count || all[k].Number != bk.Owner[k]) continue; var s = all[k]; if (!s.Known && !ShowAll) continue;
+            var k = bk.Line[p]; if (k < 0 || bk.State[p] == DefenceBook.Unlaid || (uint)k >= (uint)all.Count || all[k].Number != bk.Owner[k]) continue; var s = all[k]; if (!KnownToViewer(s) && !ShowAllNow) continue; /* v0.2.1: what the viewer's side has seen */
             into[n++] = new PieceView(s.Number, bk.Kind[p], bk.X[p] + bk.OffX[p], bk.Z[p] + bk.OffZ[p], MathF.Atan2(bk.DX[p], bk.DZ[p]), s.Ruin && Standing(bk, p) ? DefenceBook.Cut : bk.State[p]);
         }
         return n;
