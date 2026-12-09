@@ -43,7 +43,9 @@ public sealed partial class BattleData
         // which are full at 50): plants' and bugs' glow, the moon and the stars
         DayLook? Day = null, BoltsLook? Bolts = null, float[]? PlantGlow = null, float[]? BugGlow = null, float[]? Moon = null, float[]? Stars = null,
         // v0.1.2 (vehiclelook): what vehicles throw up (dust, mud, splash, spray, exhaust): <see cref="KicksLook"/>
-        KicksLook? Kicks = null)
+        KicksLook? Kicks = null,
+        // v0.1.6 (shells): how the artillery rounds in the air look: <see cref="RoundsLook"/>
+        RoundsLook? Rounds = null)
     {
         /// <summary>The shaders' colour slots, in order: slot i is the LOOK_* define with value i in shaders/lighting.glsl (a test holds them together). Up to <see cref="Slots"/>.</summary>
         public static readonly string[] ColourNames = ["skyGlow", "cloudsSeen", "hazeTint", "gradeCool", "gradeWarm", "gradeToe", "cloudShade", "wallLight", "grassDamp", "grassMid", "grassStraw", "farGrassDark",

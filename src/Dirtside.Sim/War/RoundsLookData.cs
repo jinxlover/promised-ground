@@ -1,0 +1,14 @@
+namespace Dirtside.Sim.Battle;
+
+public sealed partial class BattleData
+{
+    /// <summary>v0.1.6 (shells): how the artillery rounds in the air look (planet.json look "rounds"; the rules never read it; Effects/FxRounds.cs draws them). Most: rounds drawn
+    /// at once (the oldest left out first). The models are drawn at their true size; so the arc reads from the commander's height each round also draws a faint streak of its
+    /// own light behind it, along the path it really flew: TrailSeconds of its flight, TrailWidth metres wide but never thinner than TrailPixels on the screen, as bright as
+    /// TrailOurs (our tracers) or TrailBugs (a pod's glow). Tracer: how bright the tracer in our rounds' base burns; PodGlow: how bright a pod's curing skin glows. Spin: turns a
+    /// second about its own axis (the shell's driving band, the bomb's canted fins, the pod's threads). Colours, linear rgb, no slider: the tracer's light and the pod's, and
+    /// the pods' contents as their skins show them (smoke, gas, crude for a blast, resin).</summary>
+    public sealed record RoundsLook(int Most = 1024, float TrailSeconds = 1.2f, float TrailWidth = 0.12f, float TrailPixels = 1.5f, float TrailOurs = 2.5f, float TrailBugs = 1.2f,
+        float Tracer = 14, float PodGlow = 2.5f, float SpinShell = 4, float SpinBomb = 1.5f, float SpinPod = 0.6f, float[]? TracerColour = null, float[]? PodColour = null,
+        float[]? Smoke = null, float[]? Gas = null, float[]? Crude = null, float[]? Resin = null);
+}
