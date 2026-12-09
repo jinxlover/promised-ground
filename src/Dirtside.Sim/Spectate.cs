@@ -29,6 +29,8 @@ public sealed record SpectatePlan
     public float TankShells { get; init; } = 30;
     /// <summary>Cheat switches the battle runs with (names of <see cref="CheatKind"/>, switches only).</summary>
     public string[] Switches { get; init; } = [];
+    /// <summary>v0.1.7 (the owner: "Let spectate bugs start with max research"): lessons of hive.json the Hive knows from the start of this battle, by name (data/spectate.json hiveKnows).</summary>
+    public string[] HiveKnows { get; init; } = [];
     public LookPart Look { get; init; } = new();
     /// <summary>v0.1.6 (item 10a): how the waves keep pressing the attack once they reach the line, on to the ship.</summary>
     public PressPart Press { get; init; } = new();

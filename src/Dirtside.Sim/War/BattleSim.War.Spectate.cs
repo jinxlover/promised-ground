@@ -73,6 +73,9 @@ public sealed partial class BattleSim
         Vehicles("ox", p.Tanks.Ox, p.Tanks.OxBack, p.Tanks.Gap); Vehicles("howitzer_tank", p.Tanks.HowitzerTanks, p.Tanks.HowitzerTanksBack, p.Tanks.Gap);
         foreach (var r in _w.Rides) if (r.Lift != Lift.None) { if (r.BattleTank) st.Ox.Add(r.Squad); else if (r.GunTank) st.Howitzers.Add(r.Squad); }
         foreach (var name in p.Switches) Say(new Cheat(Enum.Parse<CheatKind>(name), 1));
+        // v0.1.7: the Hive starts this battle knowing what spectate.json hiveKnows names (every lesson in hive.json: all it can learn), as if each were learnt now. Only here; a war learns them from its losses.
+        var lessons = _d.Hive.Lessons ?? []; var of = LessonOf();
+        foreach (var name in p.HiveKnows) { var k = Array.FindIndex(lessons, l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase)); if (k < 0 || of[k] < 0) throw new InvalidDataException($"spectate.json hiveKnows: \"{name}\" is not a lesson in hive.json"); Learnt((Lesson)of[k], lessons[k].Shown); }
         st.NextBarrage = Ticks(p.Barrage.Every); st.NextShells = Ticks(p.TankShells); st.NextPress = Ticks(p.Press.Every); st.NextReplace = Ticks(p.Economy.Replace.From);
     }
 
