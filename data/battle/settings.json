@@ -1168,6 +1168,9 @@
       "chaseBack": {"name": "Vehicle chase camera: behind the hull (m)", "means": "", "range": [3, 30]},
       "chaseUp": {"name": "Vehicle chase camera: above the ground (m)", "means": "", "range": [1, 15]},
       "room": {"name": "Room his mates leave him (m)", "means": "The others keep this far from the man you drive.", "range": [0.5, 3]},
+      "roomAhead": {"name": "Room his mates leave in front of him (m)", "means": "Where he looks, the others keep this far.", "range": [0.5, 6]},
+      "roomCone": {"name": "In front of him: within (degrees)", "means": "Either side of where he looks.", "range": [10, 90]},
+      "roomTurn": {"name": "In front of him: follows his look (degrees a second)", "means": "How fast the room in front turns when he turns.", "range": [20, 720]},
       "truck.traverse": {"name": "Trucks by hand: a gun turns (rad/s)", "means": "", "range": [0.1, 10]},
       "truck.scopeFov": {"name": "Trucks by hand: the sight (degrees)", "means": "", "range": [5, 60]} } },
     { "tab": "War", "group": "Howitzer tanks", "at": "war.gunTank", "numbers": {

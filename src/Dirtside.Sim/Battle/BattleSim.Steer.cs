@@ -33,6 +33,9 @@ public sealed partial class BattleSim
     /// <summary>The player sent the driven man's squad somewhere (the middle button, steer-look): it stays there instead of following him, until he comes back within steer.squadFollow of it.</summary>
     [Save.Made("the player's hands: held state")] private bool _steerStay;
     [Save.Made("the player's hands: held state")] private float _steerReloadOf = 1;
+    /// <summary>v0.1.7b (review): the way the driven man's room ahead faces (radians, as Body.Yaw); it follows his look at steer.roomTurn degrees a second, so a flick of the view
+    /// doesn't throw the mates beside him at once. NaN: not yet set (the room is round until it is).</summary>
+    [Save.Made("the player's hands: held state")] private float _steerRoomYaw = float.NaN;
     [Save.Made("the player's hands: held state")] private string _steerWhy = "", _steerWord = "";
     [Save.Made("filled and emptied within one step")] private readonly FxList _steerFx = new();
     /// <summary>Build 5 (fp W1, the AAA feel): recoil moves the aim the rules fire along (radians up and to his left), and comes back to where the hands aim at held.recover a second.</summary>
@@ -81,13 +84,20 @@ public sealed partial class BattleSim
     private void Take(int id)
     {
         var why = CanSteer(SlotOf(id), out var mode, out var at, out var group); if (why.Length > 0) { LetGo(why); return; }
-        _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerStay = false; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0;
+        _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerStay = false; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN;
         _steer = new Sim.Steer(_steerId, Vector2.Zero, _b[at].Yaw, 0, SteerKeys.None, _b[at].X, _b[at].Z, 1);
         if (mode == SteerMode.Man) { ref var b = ref _b[at]; b.Broken = false; b.Target = -1; b.Burst = 0; }
         if (_w is not null && (uint)group < (uint)Infantry) { TakeBack(group); if (mode is SteerMode.GunTank or SteerMode.Truck && _squads[group].Truck >= 0) { ref var r = ref _w.Rides[_squads[group].Truck - FirstTruck]; if (r.Armed) { r.Mission = r.Rippling = false; r.Shells = 0; } } } // only the Sower: Shells is its own count there; a howitzer tank keeps its shells (gaps)
     }
 
-    private void LetGo(string why) { _steerI = _steerId = _steerGroup = -1; _steerMode = SteerMode.None; _steerWhy = why; _steerWord = ""; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; }
+    private void LetGo(string why) { _steerI = _steerId = _steerGroup = -1; _steerMode = SteerMode.None; _steerWhy = why; _steerWord = ""; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; }
+
+    /// <summary>v0.1.7b (review): the room ahead turns toward the driven man's look at steer.roomTurn degrees a second (BattleSim.Move.cs RoomAt).</summary>
+    private void RoomYaw()
+    {
+        var y = _b[_steerI].Yaw; if (!float.IsFinite(y)) return; if (!float.IsFinite(_steerRoomYaw)) { _steerRoomYaw = y; return; }
+        var most = _d.Steer.RoomTurn * MathF.PI / 180 * Dt; _steerRoomYaw = MathF.IEEERemainder(_steerRoomYaw + Math.Clamp(MathF.IEEERemainder(y - _steerRoomYaw, MathF.Tau), -most, most), MathF.Tau);
+    }
 
     /// <summary>"" and how body i would be driven (the body actually driven, and its squad), or why it can't be.</summary>
     private string CanSteer(int i, out SteerMode mode, out int at, out int group)
@@ -128,7 +138,7 @@ public sealed partial class BattleSim
         if (_steerMode == SteerMode.Man)
         {
             if (b.Id != _steerId || !b.Able || b.Asleep || b.Riding || b.Within >= 0) { NextMan(); if (_steerI < 0) return; }
-            ManHands(_steerI); if (_tick % 10 == 0) Follow(_steerI);
+            ManHands(_steerI); RoomYaw(); if (_tick % 10 == 0) Follow(_steerI);
         }
         else
         {
@@ -143,7 +153,7 @@ public sealed partial class BattleSim
     {
         var q = _squads[_steerGroup]; var next = NextAble(q); if (next < 0 && q.Band >= 0) for (var k = 0; k < Infantry && next < 0; k++) if (k != q.I && _squads[k].Band == q.Band) next = NextAble(_squads[k]);
         if (next < 0) { LetGo(SteerNoneLeft); return; }
-        _steerI = next; _steerId = _b[next].Id; _steerGroup = _b[next].Group; _steerWhy = ""; _steerTube = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; ref var b = ref _b[next]; b.Broken = false; b.Target = -1; b.Burst = 0;
+        _steerI = next; _steerId = _b[next].Id; _steerGroup = _b[next].Group; _steerWhy = ""; _steerTube = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; ref var b = ref _b[next]; b.Broken = false; b.Target = -1; b.Burst = 0;
         if (_w is not null) TakeBack(_steerGroup); // Build 5 (item 30): the hand passed to another squad of the band: that squad is the player's too, never the commander's while driven
     }
     private int NextAble(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (m.Able && !m.Asleep && !m.Riding && m.Within < 0 && m.Role is not (Role.Crew or Role.Hand or Role.Driver)) return i; } return -1; }

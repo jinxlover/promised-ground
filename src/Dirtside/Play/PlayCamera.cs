@@ -12,7 +12,7 @@ namespace Dirtside.Play;
 public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> ground, double half)
 {
     public const float Least = 12, OldMost = 1100; private const double Grid = 1024; // the ground's patterns repeat every 512 m: whole steps keep them in place
-    private float _width = camera.ViewWidthMetres, _tilt; private bool _deaf, _zooming; private Vector2? _grabbed, _hold, _go; private Vector2 _holdMouse; private float _goWidth, _goYaw; private Vector3 _set;
+    private float _width = camera.ViewWidthMetres, _tilt, _open, _openTo; private bool _deaf, _zooming; private Vector2? _grabbed, _hold, _go; private Vector2 _holdMouse; private float _goWidth, _goYaw; private Vector3 _set;
     public OrbitCamera Camera => camera;
     /// <summary>The map point under a place on the window, through this camera as it stands now, panels or not.</summary>
     public required Func<Vector2, Vector2?> Under { get; init; }
@@ -37,10 +37,12 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
     /// edge, Alt and middle drag) or a jump (<see cref="GoTo"/>: the small map, Home, the number keys) ends it; zooming and turning keep it. The commands set it; Esc clears it there.</summary>
     public Func<Vector2?>? Following { get; set; }
 
-    public void GoTo(Vector2 place, float width, float yaw, bool now = false)
+    /// <param name="pitch">v0.1.7b (spectate): degrees under the horizon to arrive at (eased in with the place; the player's own tilt is cleared). It holds only at that view: the wheel eases
+    /// it back to the usual pitch for each width, the middle button takes it over as the player's own tilt, Reset view clears it. Null keeps the pitch as it is.</param>
+    public void GoTo(Vector2 place, float width, float yaw, bool now = false, float? pitch = null)
     {
-        Following = null; _hold = null; if (!now) { (_go, _goWidth, _goYaw) = (place, Math.Clamp(width, Least, Most), yaw); _deaf = true; return; } // a cursor resting on the edge doesn't push the view away again
-        _go = null; _width = camera.ViewWidthMetres = Math.Clamp(width, Least, Most); camera.YawDeg = yaw; camera.PitchDeg = PitchFor(_width) + _tilt; (X, Z) = (place.X, place.Y); Keep(); Origin(0); Put(ground(X, Z));
+        Following = null; _hold = null; if (pitch is { } p) { _tilt = 0; _openTo = Math.Clamp(p - PitchFor(Math.Clamp(width, Least, Most)), -40, 40); if (now) _open = _openTo; } if (!now) { (_go, _goWidth, _goYaw) = (place, Math.Clamp(width, Least, Most), yaw); _deaf = true; return; } // a cursor resting on the edge doesn't push the view away again
+        _go = null; _width = camera.ViewWidthMetres = Math.Clamp(width, Least, Most); camera.YawDeg = yaw; camera.PitchDeg = PitchFor(_width) + _tilt + _open; (X, Z) = (place.X, place.Y); Keep(); Origin(0); Put(ground(X, Z));
     }
 
     /// <summary>Build 4, the howitzer tank's aim view: the right button held drags the ground along, as Alt and the middle button do (direct control sets it each frame).</summary>
@@ -78,7 +80,7 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
     public const float NorthYaw = 0, LineYaw = 90;
     /// <summary>The turn the view starts with (PlayApp sets it: <see cref="NorthYaw"/> in a war) and the usual tilt; place and zoom are kept. Gap 39: the Reset view key and the compass.</summary>
     public float StartYaw { get; set; } = NorthYaw;
-    public void ResetView() { _tilt = 0; _go = new Vector2((float)X, (float)Z); _goWidth = _width; _goYaw = StartYaw; }
+    public void ResetView() { _tilt = 0; _openTo = 0; _go = new Vector2((float)X, (float)Z); _goWidth = _width; _goYaw = StartYaw; }
     /// <summary>The view's turn now, degrees (the compass draws it).</summary>
     public float Yaw => camera.YawDeg;
     /// <summary>The view's width now, metres (camera spots keep it).</summary>
@@ -109,9 +111,10 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         if (pan != Vector2.Zero) { if (pan.Length() > 1) pan = Vector2.Normalize(pan); Shift(pan * camera.ViewWidthMetres * (input.Shift ? _panFast : _pan) * PanSpeed * dt); _hold = null; }
         // The middle button turns and tilts; with Alt the ground comes along.
         if (drag) { _hold = null; _grabbed ??= Under(input.Mouse); if (_grabbed is { } g && Under(input.Mouse) is { } now) Move(g - now); }
-        else { _grabbed = null; if (input.MiddleDown && input.MouseMoved != Vector2.Zero) { _hold = null; camera.YawDeg = (camera.YawDeg - input.MouseMoved.X * 0.25f * LookSpeed + 360) % 360; _tilt = Math.Clamp(_tilt + input.MouseMoved.Y * 0.15f * LookSpeed * (InvertLook ? -1 : 1), -34, 34); /* v0.1.2 (rtsui, gap 43): look speed and invert */ } }
+        else { _grabbed = null; if (input.MiddleDown && input.MouseMoved != Vector2.Zero) { _hold = null; camera.YawDeg = (camera.YawDeg - input.MouseMoved.X * 0.25f * LookSpeed + 360) % 360; _tilt = Math.Clamp(_tilt + _open + input.MouseMoved.Y * 0.15f * LookSpeed * (InvertLook ? -1 : 1), -34, 34); _open = _openTo = 0; /* v0.1.2 (rtsui, gap 43): look speed and invert; v0.1.7b: the spectate opening's pitch becomes his own tilt */ } }
         if (input.Wheel != 0)
         {
+            _openTo = 0; // v0.1.7b (review): zooming leaves the spectate opening's pitch; the view eases back to the usual pitch for its width
             // Small steps near the ground, larger ones far out: some thirty notches from a soldier to the planet.
             for (var left = input.Wheel; left != 0;) { var one = Math.Clamp(left, -1, 1); left -= one; _width = Math.Clamp(_width * MathF.Pow(_width < 100 ? 1.18f : _width < 1000 ? 1.25f : 1.34f, -one * ZoomSpeed), Least, Most); } _zooming = true; // v0.1.2 (rtsui, gap 43): the zoom speed
         }
@@ -124,13 +127,13 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
             Follow(dt); if (_zooming && _hold is { } h) for (var pass = 0; pass < 2; pass++) { Put(camera.Focus.Y); if (Under(_holdMouse) is { } n) { var d = h - n; var most = camera.ViewWidthMetres * 0.25f; if (d.Length() > most) d *= most / d.Length(); Move(d); } }
         }
         else { _zooming = false; _hold = null; }
-        Tilt(); Keep();
+        _open += (_openTo - _open) * (1 - MathF.Exp(-dt * 4)); Tilt(); Keep();
         // The height it looks at follows the ground softly, so trenches and craters don't shake the picture.
         Origin(MathF.Max(1200, camera.ViewWidthMetres * 0.4f)); if (!_zooming) Follow(dt); Put(camera.Focus.Y);
     }
     private void Follow(float dt) => Put(camera.Focus.Y + (ground(X, Z) - camera.Focus.Y) * (1 - MathF.Exp(-dt * 7)));
 
-    private void Tilt() => camera.PitchDeg = PitchFor(camera.ViewWidthMetres) + _tilt;
+    private void Tilt() => camera.PitchDeg = PitchFor(camera.ViewWidthMetres) + _tilt + _open;
     private void Put(float y) => camera.Focus = _set = new Vector3((float)(X - OriginX), y, (float)(Z - OriginZ));
     private void Shift(Vector2 screen) { var r = camera.Right; var b = camera.Backward; var up = Vector2.Normalize(new Vector2(-b.X, -b.Z)); Move(new Vector2(r.X, r.Z) * screen.X + up * screen.Y); }
     private void Move(Vector2 by) { X += by.X; Z += by.Y; Keep(); Put(camera.Focus.Y); }

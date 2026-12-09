@@ -42,6 +42,6 @@
   "tankShells": 30,
   "switches": [ "EndlessAmmo", "NoPanic" ],
   "hiveKnows": [ "smoke", "soak", "flame", "gas", "he", "beneath" ],
-  "look": { "_": "the camera starts back metres behind the middle of the front line, the view width metres wide, looking at the bugs", "back": 60, "width": 260 },
+  "look": { "_": "the camera starts back metres behind the middle of the front line (less than 0: in front of it), the view width metres wide there, looking at the bugs; v0.1.7b: pitch degrees under the horizon (12 to 75; the game's camera at this width looks about 52 down, near a map), so it opens low behind our line, the trench across the lower part of the window and the waves coming over the ground above it", "back": -80, "width": 300, "pitch": 24 },
   "numbers": { "planet.look.day.start": 0.84, "planet.look.day.length": 2600, "war.start.engineers": 0, "war.start.workers": 0, "war.start.transports": 0, "war.population.shipBeds": 1000, "war.start.iron": 600, "war.start.copper": 100, "war.start.food": 800, "war.storage.ship.iron": 800, "war.storage.ship.food": 1000 }
 }

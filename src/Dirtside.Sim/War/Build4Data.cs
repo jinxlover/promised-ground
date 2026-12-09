@@ -12,10 +12,11 @@ public sealed partial class BattleData
     /// Shoulder*: the over-the-shoulder camera's place from the head (m). FarClamp: the farthest a driven view draws (m; v0.1.5: past the largest planet). Truck: the gun truck in hand.
     /// MoveSpread: times the spread while the driven man moves. SquadFollow: metres from their places beyond which his squad is placed round the driven man again (steer-rules).
     /// ChaseBack, ChaseUp: a driven vehicle's chase camera, metres behind and above the hull (steer-look). Room (v0.1.6, fp round 13): metres between the driven man's middle and any other
-    /// man's that the others keep, standing or walking (their own push apart is for men side by side; in first person a mate that close filled the corner of the picture).</summary>
+    /// man's that the others keep, standing or walking (their own push apart is for men side by side; in first person a mate that close filled the corner of the picture).
+    /// RoomAhead, RoomCone (v0.1.7b, fp round 15): in front of his look, within RoomCone degrees of it, the room is RoomAhead metres (a kneeling mate 1.6 m in front still filled the corner); RoomTurn: degrees a second the room ahead follows his look.</summary>
     public sealed record SteerData(float CrouchSpeed = 0.6f, float ProneSpeed = 0.35f, float Eye = 1.65f, float CrouchEye = 1.1f, float ProneEye = 0.5f, float Fov = 70, float AdsFov = 40, float ScopeFov = 15,
         float Mouse = 0.12f, float FollowFrom = 15, float AdsSpread = 0.6f, float HipSpread = 1.3f, float PredictEase = 10, float ShoulderRight = 0.6f, float ShoulderBack = 2.2f, float ShoulderUp = 0.4f,
-        float FarClamp = 1200, SteerTruckData? Truck = null, float MoveSpread = 1.6f, float SquadFollow = 15, float ChaseBack = 9, float ChaseUp = 4.5f, HeldData? Held = null, SteerRocketData? RocketTruck = null, float Room = 1.6f);
+        float FarClamp = 1200, SteerTruckData? Truck = null, float MoveSpread = 1.6f, float SquadFollow = 15, float ChaseBack = 9, float ChaseUp = 4.5f, HeldData? Held = null, SteerRocketData? RocketTruck = null, float Room = 1.6f, float RoomAhead = 3.2f, float RoomCone = 55, float RoomTurn = 120);
     /// <summary>Build 5 (V 5c and the owner's AAA feel; fp W1): the first-person arms, legs and rifle. ViewFov and Near: the held view's own lens (degrees, m); WorldNear: the world's near plane
     /// while driven (m, moved out of code); Hip and Sights: where the rifle sits (m: right, up, forward; arrays); AdsTime: seconds to the sights; bob, breath and lag of the arms; kick of the
     /// picture (KickBack m, KickUp degrees, KickBackSights m, Settle s, ViewShake degrees); recoil that moves the real aim (KickPitch, KickYaw degrees a shot; Recover degrees a second back);
