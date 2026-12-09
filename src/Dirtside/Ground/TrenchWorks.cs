@@ -130,13 +130,12 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] public void Timber(List<Matrix4x4>[] walls, List<Matrix4x4> boards)
     {
         foreach (var w in walls) w.Clear(); boards.Clear();
-        var all = earth.Trenches;
-        for (var i = 0; i < all.Count;)
+        var all = earth.Trenches; var n = Runs(all);
+        for (var i = 0; i < n; i++)
         {
-            // v0.1.8 (items 7, 10): the pieces a line was cut in one after another (end to start, the same way) are timbered as one straight run, so short pieces of a foxhole
-            // dug bit by bit get whole planks, not squeezed ones.
-            var t = all[i++]; double x0 = t.X0, z0 = t.Z0, x1 = t.X1, z1 = t.Z1;
-            while (i < all.Count && Continues(x0, z0, x1, z1, all[i])) { x1 = all[i].X1; z1 = all[i].Z1; i++; }
+            // v0.1.8 (items 7, 10): the pieces of one straight line, laid in any order (dug from either end, several men at once, mixed with other lines' pieces), are timbered as
+            // one run wherever they touch, so a foxhole dug bit by bit gets whole planks, not squeezed ones.
+            ref var run = ref _run[i]; double nx = -run.Uz, nz = run.Ux, x0 = run.Ux * run.S0 + nx * run.O, z0 = run.Uz * run.S0 + nz * run.O, x1 = run.Ux * run.S1 + nx * run.O, z1 = run.Uz * run.S1 + nz * run.O;
             var d = new Vector2((float)(x1 - x0), (float)(z1 - z0)); var length = d.Length(); if (length < 0.4f) continue; d /= length; var slots = Math.Max(1, (int)MathF.Round(length)); var each = length / slots;
             for (var s = 0; s < slots; s++)
             {
@@ -155,12 +154,32 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
         }
     }
 
-    /// <summary>Piece u starts where the run ends and goes on the same way.</summary>
-    private static bool Continues(double x0, double z0, double x1, double z1, TrenchPiece u)
+    /// <summary>A stretch of one straight line: its way (bucketed by angle and offset, so pieces of the same line share them), and metres S0 to S1 along it.</summary>
+    private struct Run { public long KA, KO; public double Ux, Uz, O, S0, S1; }
+    private struct RunOrder : IComparer<Run> { public readonly int Compare(Run a, Run b) => a.KA != b.KA ? a.KA.CompareTo(b.KA) : a.KO != b.KO ? a.KO.CompareTo(b.KO) : a.S0.CompareTo(b.S0); }
+    /// <summary>Scratch of Timber (render thread only): the pieces, then the runs they join into.</summary>
+    private Run[] _run = new Run[256];
+
+    /// <summary>v0.1.8: the trench pieces joined into runs: pieces on the same line (angle within a hundredth of a radian, offset within 10 cm) that touch or overlap become one.
+    /// The count of runs, in _run.</summary>
+    private int Runs(IReadOnlyList<TrenchPiece> all)
     {
-        if (Math.Abs(u.X0 - x1) > 0.01 || Math.Abs(u.Z0 - z1) > 0.01) return false;
-        var a = new Vector2((float)(x1 - x0), (float)(z1 - z0)); var b = new Vector2((float)(u.X1 - u.X0), (float)(u.Z1 - u.Z0)); var la = a.Length(); var lb = b.Length();
-        return la > 1e-3f && lb > 1e-3f && Vector2.Dot(a, b) / (la * lb) > 0.999f;
+        if (_run.Length < all.Count) _run = new Run[Math.Max(all.Count, _run.Length * 2)]; var m = 0; const double Step = 0.01, Off = 0.1; var turn = (long)Math.Round(Math.PI / Step);
+        for (var i = 0; i < all.Count; i++)
+        {
+            var t = all[i]; double dx = t.X1 - t.X0, dz = t.Z1 - t.Z0, l = Math.Sqrt(dx * dx + dz * dz); if (l < 1e-4) continue; dx /= l; dz /= l;
+            var a = Math.Atan2(dz, dx); if (a < 0) { a += Math.PI; dx = -dx; dz = -dz; } var ka = (long)Math.Round(a / Step); if (ka >= turn) { ka = 0; dx = -dx; dz = -dz; } // half a turn round is the same line
+            double o = -t.X0 * dz + t.Z0 * dx, s0 = t.X0 * dx + t.Z0 * dz, s1 = t.X1 * dx + t.Z1 * dz;
+            _run[m++] = new Run { KA = ka, KO = (long)Math.Round(o / Off), Ux = dx, Uz = dz, O = o, S0 = Math.Min(s0, s1), S1 = Math.Max(s0, s1) };
+        }
+        _run.AsSpan(0, m).Sort(new RunOrder()); var n = 0;
+        for (var i = 0; i < m; i++)
+        {
+            ref var r = ref _run[i];
+            if (n > 0 && _run[n - 1].KA == r.KA && _run[n - 1].KO == r.KO && r.S0 <= _run[n - 1].S1 + 0.01) { _run[n - 1].S1 = Math.Max(_run[n - 1].S1, r.S1); continue; }
+            _run[n++] = r;
+        }
+        return n;
     }
 
     /// <summary>One plank wall each wide, standing on the floor at the trench's middle line point mx, mz and leaning against the wall on its right (outwards), if the wall there is
@@ -177,14 +196,15 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
         walls[(int)(pick >> 20 & 0xFFFF) % walls.Length].Add(new Matrix4x4(walk.X * each, 0, walk.Y * each, 0, right.X * lean, scale, right.Y * lean, 0, -right.X, 0, -right.Y, 0, foot.X - right.X * 0.006f, foot.Y, foot.Z - right.Y * 0.006f, 1));
     }
 
-    /// <summary>Planks to cover a half circle at an end of the hole.</summary>
-    private const int EndPlanks = 4;
+    /// <summary>Planks to cover a half circle at an end of the hole (six: flat boards against a round wall, so each is narrow enough to sit close to it).</summary>
+    private const int EndPlanks = 6;
 
     /// <summary>v0.1.8 (item 10): the rounded end of a run at ex, ez (out: the way the run leaves there) lined plank by plank round its half circle, unless the trench goes on there.</summary>
     private void End(List<Matrix4x4>[] walls, double ex, double ez, Vector2 out1, ulong pick)
     {
         var past = Earth.TopHalf + 0.3f; earth.Look(ex + out1.X * past, ez + out1.Y * past, out _, out var beyond); if (beyond < Earth.TopHalf - 0.07f) return; // dug on past the end
-        var step = MathF.PI / EndPlanks; var each = 2 * Earth.TopHalf * MathF.Sin(step / 2); var side = new Vector2(out1.Y, -out1.X);
+        var step = MathF.PI / EndPlanks; var each = (Earth.FloorHalf + Earth.TopHalf) * MathF.Tan(step / 2); // a side of the many-sided ring halfway up the wall: neighbours meet there, overlap a little below and part a little above
+        var side = new Vector2(out1.Y, -out1.X);
         for (var p = 0; p < EndPlanks; p++)
         {
             if ((pick >> (p * 4 + 24) & 15) == 0) continue; // a gap here and there, as along the sides
