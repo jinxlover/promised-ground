@@ -109,6 +109,7 @@ public sealed partial class BattleSim
     private Cost LineCost(BattleData.BuildingData d, float length) { var n = Math.Max(1, (int)MathF.Ceiling(length / MathF.Max(1, _d.Builders.LineStep) - 0.001f)); return new Cost(d.Iron * n, d.Copper * n, d.Coal * n, d.Food * n); }
     private Squad? TeamOf(int group) => (uint)group < (uint)Infantry && _squads[group] is { Trade: Trade.Engineers or Trade.Plough, Able: > 0 } q ? q : null; // a Plough takes Build and Mend as Engineers do
 
+    private const string OnOreWords = "Not on ore";
     public BuildGuess CanBuild(in Told o) => o.Force ? CanImprove(o) : CanBuild(o, -1);
     /// <summary>ignore: one building (its Number) left out of the "too near" test: an outline being turned (Turn) or the one an improved kind replaces; -1: none.</summary>
     private BuildGuess CanBuild(in Told o, int ignore, bool over = false)
@@ -133,7 +134,21 @@ public sealed partial class BattleSim
             if (d.Gap > 0 && s.Kind == o.What && d2 < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them", s.Number);
         }
         if (d.Does == Purpose.Gun) { var mortar = d.Mortar > 0; var used = 0; foreach (var t in _tubes) if (t.Mortar == mortar && !(t.Missing && Empty(t.First, t.Count))) used++; if (used >= _tubes.Length / 2) return No($"Most {(mortar ? "mortars" : "howitzers")}: {used} of {_tubes.Length / 2}"); }
+        if (!over && d.Does == Purpose.Home && d.Whose == Side.Humans && FootOnOre(d, px, pz, Faces(o))) return No(OnOreWords); // v0.1.8 (item 15): homes keep off the ore, so the fields stay free for mines (the starter kit asks here too)
         var patch = -1; if (d.Does is Purpose.Mine) { patch = PatchAt(px, pz, d.Whose == Side.Humans ? 0 : d.Reach); if (patch < 0) return No("No ore here"); } return new BuildGuess(true, "", patch, d.Seconds, pay); // v0.1.1 (item 12, the owner): our mine stands on its ore (its middle inside the field's ring), never beside it; the Hive's digs keep their reach
+    }
+
+    /// <summary>v0.1.8 (item 15): some of d's footprint, put at x, z turned to yaw, lies on an ore field still holding ore (the nearest point of the whole rectangle to the field's
+    /// middle is inside its ring; corners and long ends count).</summary>
+    private bool FootOnOre(BattleData.BuildingData d, float x, float z, float yaw)
+    {
+        float c = MathF.Cos(yaw), n = MathF.Sin(yaw);
+        foreach (var p in _w!.Planet.Patches)
+        {
+            if (p.Left <= 0) continue; float dx = p.X - x, dz = p.Z - z; float across = Math.Clamp(dx * c - dz * n, -d.HalfWide, d.HalfWide), along = Math.Clamp(dx * n + dz * c, -d.HalfDeep, d.HalfDeep);
+            float ex = dx * c - dz * n - across, ez = dx * n + dz * c - along; if (ex * ex + ez * ez <= p.Radius * p.Radius) return true;
+        }
+        return false;
     }
 
     /// <summary>Build 5 (join W3): the nearest standing building whose room overlaps d put at x, z, or -1 (the ground's refusal doesn't say whose it is; ghosts outline it).</summary>

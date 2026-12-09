@@ -392,6 +392,8 @@
       "handsPerGang": {"name": "Labourers in a gang", "means": "", "range": [1, 12], "step": 1, "more": true},
       "manGap": {"name": "Between men digging (m)", "means": "", "range": [0.5, 6], "more": true},
       "digSide": {"name": "Diggers stand aside (m)", "means": "From the middle of the trench.", "range": [0, 5], "more": true},
+      "piece": {"name": "Trench cut into the ground at a time (m)", "means": "As it is dug.", "range": [0.25, 10], "more": true},
+      "piecesLeast": {"name": "A trench is cut in at least so many pieces", "means": "So a short foxhole grows as it is dug.", "range": [1, 16], "step": 1, "more": true},
       "near": {"name": "Engineers work from this near (m)", "means": "To the wall.", "range": [1, 20], "more": true},
       "mend": {"name": "Health mended a second", "means": "By one team.", "range": [0, 5000]},
       "mendIron": {"name": "Iron for ten seconds of mending", "means": "0: free.", "range": [0, 20]},
@@ -1321,6 +1323,9 @@
       "handFurnace.seconds": {"name": "Hand furnace: seconds each time", "means": "", "range": [0.5, 120]},
       "coalKj": {"name": "Energy in a piece of coal (kJ)", "means": "", "range": [100, 100000]},
       "idleLeave": {"name": "Seconds before an idle labourer goes to wait by a home or supply depot", "means": "", "range": [0, 3600]},
+      "idleShare": {"name": "Idle labourers share homes and depots this much further than the nearest (m)", "means": "So they spread out instead of crowding one.", "range": [0, 1000]},
+      "idleYard": {"name": "Idle labourers wait this far from the walls (m)", "means": "", "range": [1, 30]},
+      "idleGap": {"name": "Room between idle labourers waiting (m)", "means": "", "range": [1, 10]},
       "startIronOre": {"name": "Iron ore beside the ship at the start", "means": "", "range": [0, 2000]},
       "mateShare": {"name": "Each rifleman beside his engineer digs", "means": "Share of an engineer's rate.", "range": [0, 2], "unit": "%"} } },
     { "tab": "War", "group": "Ammo crates and carrying", "at": "war.supply", "numbers": {

@@ -200,13 +200,13 @@ public sealed partial class BattleSim
     /// A finished stretch sets its bit in Structure.Dug. Laid: the metres laid in all.</summary>
     private void Lay(Structure s)
     {
-        Pieces(s); var n = StretchCount(s); var all = s.Built >= 1; var laid = 0f;
+        Pieces(s); var n = StretchCount(s); var all = s.Built >= 1; var laid = 0f; var bd = _d.Builders; var piece = MathF.Max(0.25f, MathF.Min(bd.Piece, s.Long / Math.Max(1, bd.PiecesLeast))); // v0.1.8 (item 7): a foxhole's hole grows as it is dug, not all at the end
         for (var k = 0; k < n; k++)
         {
             var (a, b) = StretchSpan(s, k); var len = b - a; if (all) s.Got![k] = len; var to = s.Got![k]; var end = FromEnd(s, k);
-            while (s.Put![k] < len - 1e-4f && (s.Put[k] + 2 <= to + 1e-4f || to >= len - 1e-3f))
+            while (s.Put![k] < len - 1e-4f && (s.Put[k] + piece <= to + 1e-4f || to >= len - 1e-3f))
             {
-                var from = s.Put[k]; var upto = MathF.Min(len, from + 2); s.Put[k] = upto; if (end) LayPiece(s, b - from, b - upto); else LayPiece(s, a + from, a + upto);
+                var from = s.Put[k]; var upto = MathF.Min(len, from + piece); s.Put[k] = upto; if (end) LayPiece(s, b - from, b - upto); else LayPiece(s, a + from, a + upto);
             }
             if (s.Put[k] >= len - 1e-3f) s.Dug |= 1UL << k; laid += s.Put[k];
         }

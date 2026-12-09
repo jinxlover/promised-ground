@@ -67,7 +67,7 @@ public sealed partial class BattleData
     /// <summary>Smelting (data/battle/works.json "works"). The hand furnace and the advanced furnace (v0.1.2: coal-fired, crewed by labourers; belts, inserters, yards and power are gone);
     /// coal's energy (kJ); seconds an idle labourer waits before he walks home; iron ore beside the ship at the start; the share of an engineer's digging
     /// rate each rifleman beside him adds.</summary>
-    public sealed record WorksData(MachineData HandFurnace, float CoalKj = 4000, float IdleLeave = 180, int StartIronOre = 40, float MateShare = 0.25f, MachineData? AdvancedFurnace = null, EnoughData? Enough = null); // v0.1.2 (C0; economy W1): Enough
+    public sealed record WorksData(MachineData HandFurnace, float CoalKj = 4000, float IdleLeave = 180, int StartIronOre = 40, float MateShare = 0.25f, MachineData? AdvancedFurnace = null, EnoughData? Enough = null, float IdleShare = 120, float IdleYard = 3, float IdleGap = 2.5f); // v0.1.2 (C0; economy W1): Enough
     /// <summary>A furnace: how many ore (and coal) go in and come out each time and in how many seconds.</summary>
     public sealed record MachineData(int Ore = 0, int Coal = 0, int Makes = 0, float Seconds = 0);
 
