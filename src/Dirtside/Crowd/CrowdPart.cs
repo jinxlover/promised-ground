@@ -808,7 +808,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         var i = Find(id); if (i < 0) return (false, -1, 0, 0); ref var s = ref _slots[i]; if (s.Kind == ushort.MaxValue || s.Seen == 0 || s.Act == Act.Dead) return (false, -1, 0, 0); var kind = _kinds[s.Kind];
         var held = s.Kind == _roleKind[RoleLauncher] && !s.TubeUp && _rifleKind >= 0 ? _rifleKind : s.Kind; // v0.1.2 (humans W5): the launcher holds his rifle until he shoulders the tube
-        return (true, held, (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), (ushort)(s.Lost | s.Stowed));
+        // v0.1.6 (fp, round 13): with the tube up his rifle is slung (Stowed's rifle bit), but in his first-person model the part named "rifle" IS the tube (it rides the Rifle
+        // joint): passing that bit on hid the tube, and his hands held nothing. The tube's own part is shown; nothing else of his rifle is in that model.
+        var stowed = s.TubeUp && kind.RifleBit is >= 0 and < 16 ? (ushort)(s.Stowed & ~(1 << kind.RifleBit)) : s.Stowed;
+        return (true, held, (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Id) << 16), (ushort)(s.Lost | stowed));
     }
 
     /// <summary>Build 5 (fp W1; the owner: arms AND legs): the driven man's own body as the eye sees it. Turned with the look, and set so his head is held.eyeForward behind and
