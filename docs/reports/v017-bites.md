@@ -17,6 +17,10 @@ Branch `track/v017-bites`. The owner: "Let spectate bugs start with max research
 - Same middle-distance fault found for big bugs as targets (a wild nest's bugs fighting another nest's 4 m Truck bug): bite reach now counts the target's radius (a man's 0.4 m as before), as Struck and Closest already did.
 - Checked: buildings and wire are gnawed at their footprint edge already (OwnerAt, Edge); charges don't hit vehicles. No other place used the middle.
 
+## Review (code read only)
+- No defects found; nothing changed in code after it.
+- Noted, kept as is: a bug in a trench under a tank bites it from below (it is under the hull, not in it); a trench bug leaves the trench for a tank by its distance to the hull now; at the start of the Spectate battle the six "Has learnt" lines and the gas and blast notices show at once (true: the Hive does know them).
+
 ## Build and proof
 - Build: Release build of Dirtside.sln passes, 0 errors (23 old warnings).
 - Not proven: no tests were run (owner's rule). Not seen in game.
