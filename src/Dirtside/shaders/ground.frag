@@ -28,7 +28,9 @@ void main()
         vec2 shape = textureLod(changeShape, changeAt, 0.0).rg; rise = shape.r; trench = shape.g;
         if (trench < TRENCH_TOP - 0.01) discard;
         // What was trodden or thrown has no straight edge: where it is looked up wanders by up to a metre.
-        vec2 stray = vec2(textureGrad(NOISE, whole / 6.7, gradX / 6.7, gradY / 6.7).g, textureGrad(NOISE, whole.yx / 6.7 + 0.37, gradX / 6.7, gradY / 6.7).b) - 0.5 + 0.45 * (vec2(textureGrad(NOISE, whole.yx / 1.9, gradX / 1.9, gradY / 1.9).b, textureGrad(NOISE, whole / 1.9 + 0.6, gradX / 1.9, gradY / 1.9).g) - 0.5);
+        // v0.2 (performance, Step 2c): in a trench's floor (trench 1 m or less) it doesn't wander, so the four reads are skipped there.
+        vec2 stray = vec2(0.0);
+        if (trench > 1.0) stray = vec2(textureGrad(NOISE, whole / 6.7, gradX / 6.7, gradY / 6.7).g, textureGrad(NOISE, whole.yx / 6.7 + 0.37, gradX / 6.7, gradY / 6.7).b) - 0.5 + 0.45 * (vec2(textureGrad(NOISE, whole.yx / 1.9, gradX / 1.9, gradY / 1.9).b, textureGrad(NOISE, whole / 1.9 + 0.6, gradX / 1.9, gradY / 1.9).g) - 0.5);
         soil = textureLod(changeSoil, changeAt + vec3(stray * 2.6 * smoothstep(1.0, 3.2, trench) * changeScale / CHANGE_TEXELS, 0.0), 0.0);
         float e = 0.75 / CHANGE_TEXELS; float k = changeScale / 1.5;
         bend = vec2(textureLod(changeShape, changeAt + vec3(e, 0.0, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(e, 0.0, 0.0), 0.0).r,
@@ -40,10 +42,11 @@ void main()
         sunk = rise - min(around, 0.0);
     }
     vec2 lie = slope + bend; float steep = length(lie);
-    vec4 wide = noiseAt(wrapped, 128.0), mid = noiseAt(wrapped.yx, 16.0), fine = noiseAt(wrapped, 4.0);
-    mid = mix(mid, vec4(0.5), smoothstep(0.10, 0.45, footprint)); // seen from far off, a pattern 16 m wide would show as a grid
+    // v0.2 (performance, Step 2c): mid and fine are read only where they are not all faded to 0.5 (the same values; the reads take the gradients, so a branch is safe).
+    vec4 wide = noiseAt(wrapped, 128.0), mid = vec4(0.5), fine = vec4(0.5);
+    if (footprint < 0.45) mid = mix(noiseAt(wrapped.yx, 16.0), vec4(0.5), smoothstep(0.10, 0.45, footprint)); // seen from far off, a pattern 16 m wide would show as a grid
     float patches_ = texture(NOISE, whole.yx / 83.0).g * 0.75 + texture(NOISE, whole / 37.0).g * 0.25; // wets and drys, without a pattern that repeats in the wide view
-    fine = mix(fine, vec4(0.5), smoothstep(0.04, 0.2, footprint));
+    if (footprint < 0.2) fine = mix(noiseAt(wrapped, 4.0), vec4(0.5), smoothstep(0.04, 0.2, footprint));
     float road = (1.0 - kind.r) * 8.0, shore = (kind.g - 0.5) * 32.0 + (mid.g - 0.5) * 2.0 + (fine.g - 0.5) * 0.5, wet = kind.b;
 
     float blurred = clamp(footprint * 1.2, 0.0, 0.9); // what is under a pixel can only be mixed
@@ -74,7 +77,9 @@ void main()
         float grey = dot(s.albedo, vec3(0.3, 0.6, 0.1)); s.albedo = mix(vec3(grey), s.albedo, 0.58) * tone * 0.92;
         // Tussocks: light and dark lumps a step across, which the blades near the camera stand on.
         vec2 e = vec2(0.22 / 16.0, 0.0); float lump = mid.b;
-        s.bend += vec2(textureGrad(NOISE, wrapped.yx / 16.0 + e.yx, gradX / 16.0, gradY / 16.0).b - lump, textureGrad(NOISE, wrapped.yx / 16.0 + e.xy, gradX / 16.0, gradY / 16.0).b - lump) * 1.7;
+        // v0.2 (Step 2c): not where the land's map has the whole say (pc.misc.x, footprint 5 m and more: the bend is dropped there below).
+        if (pc.misc.x <= 0.0 || footprint < 5.0)
+            s.bend += vec2(textureGrad(NOISE, wrapped.yx / 16.0 + e.yx, gradX / 16.0, gradY / 16.0).b - lump, textureGrad(NOISE, wrapped.yx / 16.0 + e.xy, gradX / 16.0, gradY / 16.0).b - lump) * 1.7;
         s.albedo *= 0.62 + 0.72 * lump;
         s.albedo = mix(s.albedo, s.albedo * LOOK(LOOK_PRESSED_GRASS), soil.g * 0.6); // pressed grass shows its pale stems
         s.height = s.height * 0.8 + 0.2 * mid.b;
@@ -82,8 +87,15 @@ void main()
         float off = smoothstep(0.014, 0.05, footprint);
         if (off > 0.0)
         {
-            float a = texture(NOISE, whole / 5.3).g, b = texture(NOISE, whole.yx / 11.9 + 0.4).b, c = texture(NOISE, (whole + whole.yx * vec2(0.6, -0.6)) / 23.0).r;
-            float stay = 1.0 - smoothstep(0.06, 0.22, footprint); float still = 1.0 - smoothstep(0.45, 1.3, footprint); a = mix(0.5, a, stay); b = mix(0.5, b, (0.25 + 0.75 * stay) * still); c = mix(0.5, c, (0.35 + 0.65 * stay) * still);
+            // v0.2 (performance, Step 2c): each read only where it isn't faded to 0.5 (a beyond 0.22 m a pixel, b and c beyond 1.3 m), with the gradients (inside a branch).
+            float stay = 1.0 - smoothstep(0.06, 0.22, footprint); float still = 1.0 - smoothstep(0.45, 1.3, footprint), a = 0.5, b = 0.5, c = 0.5;
+            if (footprint < 0.22) a = mix(0.5, textureGrad(NOISE, whole / 5.3, gradX / 5.3, gradY / 5.3).g, stay);
+            if (footprint < 1.3)
+            {
+                vec2 cx = (gradX + gradX.yx * vec2(0.6, -0.6)) / 23.0, cy = (gradY + gradY.yx * vec2(0.6, -0.6)) / 23.0;
+                b = mix(0.5, textureGrad(NOISE, whole.yx / 11.9 + 0.4, gradX.yx / 11.9, gradY.yx / 11.9).b, (0.25 + 0.75 * stay) * still);
+                c = mix(0.5, textureGrad(NOISE, (whole + whole.yx * vec2(0.6, -0.6)) / 23.0, cx, cy).r, (0.35 + 0.65 * stay) * still);
+            }
             vec3 flat_ = mix(LOOK(LOOK_FAR_GRASS_DARK), LOOK(LOOK_FAR_GRASS_LIGHT), smoothstep(0.40, 0.64, c * 0.55 + b * 0.45)) * tone * max(0.30, 0.95 + 1.5 * (a - 0.5) + 1.1 * (b - 0.5)); s.albedo = mix(s.albedo, flat_, off * mix(0.72, 1.0, smoothstep(0.12, 0.45, footprint))); s.bend *= 1.0 - 0.6 * off; s.ao = mix(s.ao, 0.9, off * 0.7);
         }
         s.albedo *= groundTint;
@@ -223,12 +235,14 @@ void main()
         plumeK = clamp(plumeK * frame.lookSoakJuice.w, 0.0, 1.0) * puddle;
         if (plumeK > 0.0) { lit.albedo = mix(lit.albedo, mix(frame.lookBlood.rgb, frame.lookJuice.rgb, plumeJuice) * 0.6, plumeK); lit.metallic = max(lit.metallic, plumeK * plumeJuice * frame.lookJuice.w * 0.5); }
     }
-    if (puddle > 0.0 && changeAt.z >= 0.0)
+    // v0.2 (performance, Step 2c): only near the camera. It fades out as a pixel grows from the search's first step (0.35 m) to twice it, where its steps fall within a pixel or two.
+    float mirrorNear = 1.0 - smoothstep(0.35, 0.7, footprint);
+    if (puddle > 0.0 && changeAt.z >= 0.0 && mirrorNear > 0.0)
     {
         // What stands round a shell hole is mirrored in its water: feel along the mirrored ray for the rim.
         vec3 r = reflect(normalize(worldPosition - frame.camera.xyz), vec3(0.0, 1.0, 0.0)); vec2 way = r.xz / max(length(r.xz), 1e-3); float climb = r.y / max(length(r.xz), 1e-3), rim = 0.0;
         for (int i = 0; i < 5; i++) { float d = 0.35 * exp2(float(i) * 0.8); rim = max(rim, smoothstep(-0.08, 0.10, textureLod(changeShape, changeAt + vec3(way * d * changeScale / CHANGE_TEXELS, 0.0), 0.0).r - rise - climb * d)); }
-        lit.occlusion *= 1.0 - 0.72 * rim * puddle;
+        lit.occlusion *= 1.0 - 0.72 * rim * puddle * mirrorNear;
     }
     rtBias = rtGroundBias(worldPosition); // RT
     vec3 colour = shade(lit, worldPosition);
