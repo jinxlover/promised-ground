@@ -28,30 +28,36 @@ def _u(v):
 class Mesh:
     def __init__(self):
         self.p, self.j, self.kind, self.tri, self.away = [], [], [], [], []  # away: a point each triangle faces away from (set right in orient())
+        self.tex = []  # v0.1.5 (fp): each point's place on the hands' own skin sheet (fp_skin.py): (tile, round, along), or None (the sleeve wears his jacket)
 
-    def add(self, pts, joints, kind):
-        first = len(self.p); self.p += list(pts); self.j += [joints] * len(pts); self.kind += [kind] * len(pts); return first
+    def add(self, pts, joints, kind, tex=None):
+        first = len(self.p); self.p += list(pts); self.j += [joints] * len(pts); self.kind += [kind] * len(pts); self.tex += list(tex) if tex is not None else [None] * len(pts); return first
 
-    def sweep(self, path, radii, joints_of, kind, k=10, flat=0.85, cap0=True, cap1=True, up=(0, 0, 1)):
-        """A tube along `path` (N,3) with `radii` (N); joints_of(i) gives each ring's joints ((j1, j2), (w1, w2)). Rounded ends."""
+    def sweep(self, path, radii, joints_of, kind, k=10, flat=0.85, cap0=True, cap1=True, up=(0, 0, 1), tile=None, back_of=None):
+        """A tube along `path` (N,3) with `radii` (N); joints_of(i) gives each ring's joints ((j1, j2), (w1, w2)). Rounded ends. tile: its place on the skin sheet, round it
+        from back_of(centre) (the back of the finger, where the nail is: the middle of the tile) and along it from the first ring to the last."""
         path = np.asarray(path, float); n = len(path); T = [_u(path[min(i + 1, n - 1)] - path[max(i - 1, 0)]) for i in range(n)]
         ref = _u(np.cross(T[0], up) if abs(np.dot(T[0], _u(up))) < 0.95 else np.cross(T[0], (1, 0, 0))); rings = []
         for i in range(n):
             side = _u(ref - T[i] * np.dot(ref, T[i])); ref = side; top = np.cross(T[i], side)
             pts = [path[i] + (side * np.cos(a) + top * np.sin(a) * flat) * radii[i] for a in np.linspace(0, 2 * np.pi, k, endpoint=False)]
-            rings.append(self.add(pts, joints_of(i), kind))
+            tex = None if tile is None else [(tile, round_of(q, path[i], T[i], back_of(path[i])), i / (n - 1)) for q in pts]
+            rings.append(self.add(pts, joints_of(i), kind, tex))
         for ri, (r0, r1) in enumerate(zip(rings, rings[1:])):
             mid = (path[ri] + path[ri + 1]) / 2
             for i in range(k):
                 a, b, c, d = r0 + i, r0 + (i + 1) % k, r1 + i, r1 + (i + 1) % k; self.tri += [[a, b, c], [b, d, c]]; self.away += [mid, mid]
         for end, ring, out in ((cap0, rings[0], -T[0]), (cap1, rings[-1], T[-1])):
             if not end: continue
-            i = 0 if ring == rings[0] else n - 1; c = self.add([path[i] + out * radii[i] * 0.75], joints_of(i), kind)
+            i = 0 if ring == rings[0] else n - 1; c = self.add([path[i] + out * radii[i] * 0.75], joints_of(i), kind, None if tile is None else [(tile, 0.5, float(i > 0))])
             for q in range(k): self.tri.append([ring + q, ring + (q + 1) % k, c]); self.away.append(path[i] - out * radii[i])
 
-    def slab(self, grid_out, grid_in, joints, kind):
-        """A thick curved plate between an outer and an inner grid of points (rows, cols, 3), closed round its rim."""
-        R, C = grid_out.shape[:2]; o = self.add(grid_out.reshape(-1, 3), joints, kind); i_ = self.add(grid_in.reshape(-1, 3), joints, kind)
+    def slab(self, grid_out, grid_in, joints, kind, tile=None):
+        """A thick curved plate between an outer and an inner grid of points (rows, cols, 3), closed round its rim. tile: on the skin sheet, the outer face (the back of
+        the hand) in the middle half of the tile, the inner face (the palm) in the outer quarters."""
+        R, C = grid_out.shape[:2]; rc = [(r, c) for r in range(R) for c in range(C)]
+        to = None if tile is None else [(tile, 0.27 + 0.46 * c / (C - 1), 0.04 + 0.92 * r / (R - 1)) for r, c in rc]; ti = None if tile is None else [(tile, 0.97 - 0.2 * c / (C - 1), 0.04 + 0.92 * r / (R - 1)) for r, c in rc]
+        o = self.add(grid_out.reshape(-1, 3), joints, kind, to); i_ = self.add(grid_in.reshape(-1, 3), joints, kind, ti)
         at = lambda base, r, c: base + r * C + c  # noqa: E731
         middle = (grid_out.reshape(-1, 3).mean(0) + grid_in.reshape(-1, 3).mean(0)) / 2
         for r in range(R - 1):
@@ -72,12 +78,21 @@ class Mesh:
         self.tri = t; return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
 
+def round_of(q, centre, axis, back):
+    """Where a point is round a limb, 0..1, the back (back: a direction from the limb's middle) at 0.5 and the seam on the far side."""
+    axis = _u(axis); d = np.asarray(q, float) - centre; d = d - axis * np.dot(d, axis); b = np.asarray(back, float) - axis * np.dot(back, axis)
+    return float(0.5 + np.arctan2(np.dot(np.cross(b, d), axis), np.dot(b, d)) / (2 * np.pi))
+
+
+TILES = {"wrist": 0, "palm": 1, "thumb": 2, "index": 3, "middle": 4, "ring": 5, "little": 6}  # the skin sheet's tiles (fp_skin.py)
+
+
 def _finger_joints(J, side, which):
     f = {"index": "Index", "middle": "Middle", "ring": "Middle", "little": "Middle", "thumb": "Thumb"}[which]
     return J(side + "Hand" + f + "1"), J(side + "Hand" + f + "2")
 
 
-def _finger(m, pts, r0, r1, J, side, which, k=10):
+def _finger(m, pts, r0, r1, J, side, which, back_of, k=10):
     """A finger along pts (knuckle, middle joint, last joint, tip): its first bone on <finger>1, the rest on <finger>2, blended at the middle joint."""
     pts = np.asarray(pts, float); path = []
     for a, b in zip(pts, pts[1:]): path += [a + (b - a) * t for t in (0, 0.33, 0.66)]
@@ -88,7 +103,7 @@ def _finger(m, pts, r0, r1, J, side, which, k=10):
         if t < 0.40: return ((j1, j2), (0.5, 0.5))
         return ((j2, 0), (1.0, 0.0))
     radii = [r0 + (r1 - r0) * i / (n - 1) for i in range(n)]; radii[0] *= 1.05
-    m.sweep(path, radii, jw, "hand", k=k, flat=0.88)
+    m.sweep(path, radii, jw, "hand", k=k, flat=0.88, tile=TILES[which], back_of=back_of)
 
 
 def right_hand(m, g, J):
@@ -97,14 +112,14 @@ def right_hand(m, g, J):
     hw, hd, L = g["hw"], g["hd"], np.linalg.norm(B - T)
     def on(s, th, off):  # a point on the grip's skin, s along it (0 top), th round it (0 right, 90 front, 180 left, 270 back), off outwards
         c = T + a * L * s; d = x * np.cos(np.radians(th)) * hw + f * np.sin(np.radians(th)) * hd; return c + d + _u(d) * off
-    hand = (J("RightHand"), 0), (1.0, 0.0)
+    hand = (J("RightHand"), 0), (1.0, 0.0); back = lambda c: (c - T) - a * np.dot(c - T, a)  # noqa: E731  # out from the grip's middle
     th = np.linspace(-88, 12, 7); s = np.linspace(0.06, 0.88, 6)
-    m.slab(np.array([[on(si, t, 0.0115) for t in th] for si in s]), np.array([[on(si, t, 0.0015) for t in th] for si in s]), hand, "hand")
+    m.slab(np.array([[on(si, t, 0.0115) for t in th] for si in s]), np.array([[on(si, t, 0.0015) for t in th] for si in s]), hand, "hand", tile=TILES["palm"])
     for which, si, r in (("middle", 0.27, 0.0094), ("ring", 0.50, 0.0089), ("little", 0.73, 0.0079)):
-        _finger(m, [on(si, 8, 0.0095), on(si, 72, 0.0092), on(si + 0.02, 128, 0.0090), on(si + 0.03, 168, 0.0085)], r, r * 0.84, J, "Right", which)
+        _finger(m, [on(si, 8, 0.0095), on(si, 72, 0.0092), on(si + 0.02, 128, 0.0090), on(si + 0.03, 168, 0.0085)], r, r * 0.84, J, "Right", which, back)
     knuckle = on(0.04, 12, 0.010); _finger(m, [knuckle, knuckle + np.array([-0.004, 0.026, -0.004]), np.array(g["trigger"]) + np.array([0.008, 0.004, 0.006]), np.array(g["trigger"]) + np.array([0.0, -0.002, -0.006])],
-                                           0.0092, 0.0078, J, "Right", "index")
-    _finger(m, [on(-0.02, -70, 0.013), on(-0.06, -128, 0.011), on(-0.02, -175, 0.0105), on(0.08, 150, 0.0095)], 0.0118, 0.0095, J, "Right", "thumb")
+                                           0.0092, 0.0078, J, "Right", "index", back)
+    _finger(m, [on(-0.02, -70, 0.013), on(-0.06, -128, 0.011), on(-0.02, -175, 0.0105), on(0.08, 150, 0.0095)], 0.0118, 0.0095, J, "Right", "thumb", back)
     return on(0.62, -62, 0.004)  # the heel of the hand: the wrist runs into it
 
 
@@ -113,12 +128,12 @@ def left_hand(m, g, J):
     y0, y1, zc, hw, hh = g["fore"]
     def on(y, ph, off):  # ph round the fore-end: 0 right, 90 up, 180 left, 270 under
         d = np.array([np.cos(np.radians(ph)) * hw, 0, np.sin(np.radians(ph)) * hh]); return np.array([0, y, zc]) + d + _u(d) * off
-    hand = (J("LeftHand"), 0), (1.0, 0.0); ys = np.linspace(y0 + 0.004, y1 - 0.004, 6); ph = np.linspace(196, 302, 7)
-    m.slab(np.array([[on(y, p, 0.0115) for p in ph] for y in ys]), np.array([[on(y, p, 0.0015) for p in ph] for y in ys]), hand, "hand")
+    hand = (J("LeftHand"), 0), (1.0, 0.0); ys = np.linspace(y0 + 0.004, y1 - 0.004, 6); ph = np.linspace(196, 302, 7); back = lambda c: np.array([c[0], 0, c[2] - zc])  # noqa: E731
+    m.slab(np.array([[on(y, p, 0.0115) for p in ph] for y in ys]), np.array([[on(y, p, 0.0015) for p in ph] for y in ys]), hand, "hand", tile=TILES["palm"])
     span = y1 - y0
     for which, t, r in (("index", 0.88, 0.0090), ("middle", 0.64, 0.0094), ("ring", 0.40, 0.0089), ("little", 0.17, 0.0079)):
-        y = y0 + span * t; _finger(m, [on(y, 300, 0.0095), on(y + 0.002, 338, 0.0092), on(y + 0.004, 12, 0.0090), on(y + 0.006, 44, 0.0085)], r, r * 0.84, J, "Left", which)
-    _finger(m, [on(y0 + 0.004, 226, 0.013), on(y0 + span * 0.35, 206, 0.011), on(y0 + span * 0.7, 196, 0.0105), on(y0 + span * 1.0, 190, 0.0095)], 0.0118, 0.0095, J, "Left", "thumb")  # along the near side, pointing ahead
+        y = y0 + span * t; _finger(m, [on(y, 300, 0.0095), on(y + 0.002, 338, 0.0092), on(y + 0.004, 12, 0.0090), on(y + 0.006, 44, 0.0085)], r, r * 0.84, J, "Left", which, back)
+    _finger(m, [on(y0 + 0.004, 226, 0.013), on(y0 + span * 0.35, 206, 0.011), on(y0 + span * 0.7, 196, 0.0105), on(y0 + span * 1.0, 190, 0.0095)], 0.0118, 0.0095, J, "Left", "thumb", back)  # along the near side, pointing ahead
     return on(y0 + 0.006, 236, 0.004)  # the heel of the hand
 
 
@@ -129,7 +144,8 @@ def sleeve(m, elbow, wrist, side, J, sleeve_from=0.06):
     path = [elbow + ax * L * t for t in ts]; wob = [1 + 0.05 * np.sin(t * 21) for t in ts]
     jw = lambda i: ((fa, 0), (1.0, 0.0)) if ts[i] < 0.3 else ((fa, tw), (0.5, 0.5)) if ts[i] < 0.5 else ((tw, 0), (1.0, 0.0)) if ts[i] < 0.8 else ((tw, hd), (0.7, 0.3))  # noqa: E731
     m.sweep(path, [r * w for r, w in zip(rs, wob)], jw, "sleeve", k=16, flat=0.9, cap1=False)
-    m.sweep([elbow + ax * L * 0.74, elbow + ax * L * 0.90, wrist], [0.029, 0.026, 0.022], lambda i: ((tw, hd), (0.5, 0.5)) if i == 0 else ((hd, 0), (1.0, 0.0)), "hand", k=12, flat=0.72)
+    m.sweep([elbow + ax * L * 0.74, elbow + ax * L * 0.90, wrist], [0.029, 0.026, 0.022], lambda i: ((tw, hd), (0.5, 0.5)) if i == 0 else ((hd, 0), (1.0, 0.0)), "hand", k=12, flat=0.72,
+            tile=TILES["wrist"], back_of=lambda c: np.array([0, 0, 1.0]))
 
 
 def build(names, ibm, G, rifle, grip_key):
@@ -145,7 +161,8 @@ def build(names, ibm, G, rifle, grip_key):
     S = {k: G[k] @ ibm[k] for k in set(js.reshape(-1).tolist())}
     for i in range(len(posed)):
         M = S[js[i, 0]] * ws[i, 0] + (S[js[i, 1]] * ws[i, 1] if ws[i, 1] > 0 else 0); Mi = np.linalg.inv(M); bind[i] = (Mi @ np.append(posed[i], 1))[:3]; bn[i] = _u(Mi[:3, :3] @ posed_n[i])
-    return bind.astype(np.float32), bn.astype(np.float32), js, ws.astype(np.float32), np.array(m.tri, np.int64), np.array(m.kind)
+    tex = np.array([t if t is not None else (-1, 0.0, 0.0) for t in m.tex], np.float32)
+    return bind.astype(np.float32), bn.astype(np.float32), js, ws.astype(np.float32), np.array(m.tri, np.int64), np.array(m.kind), tex
 
 
 def aim_pose(m, clip_path):

@@ -19,14 +19,15 @@ class Mesh:
     """Points with their joints and weights (up to two joints each) and triangles."""
     def __init__(self):
         self.p, self.n, self.j, self.w, self.tri, self.kind = [], [], [], [], [], []
+        self.tex = []  # v0.1.5 (fp): each point's place on the hands' own skin sheet (fp_skin.py): (tile, round, along), or None
 
-    def ring(self, centre, axis, side, up, rx, ry, joints, weights, kind, k=12):
-        """A ring of k points round `axis` (an ellipse rx along `side`, ry along `up`); returns the first index."""
-        first = len(self.p)
+    def ring(self, centre, axis, side, up, rx, ry, joints, weights, kind, k=12, tex=None):
+        """A ring of k points round `axis` (an ellipse rx along `side`, ry along `up`); returns the first index. tex: (tile, along, the back's direction) on the skin sheet."""
+        first = len(self.p); ax = np.cross(side, up)
         for i in range(k):
             a = 2 * np.pi * i / k; d = side * np.cos(a) * rx + up * np.sin(a) * ry
             self.p.append(centre + d); self.n.append(_unit(side * np.cos(a) / max(rx, 1e-6) + up * np.sin(a) / max(ry, 1e-6)))
-            self.j.append(joints); self.w.append(weights); self.kind.append(kind)
+            self.j.append(joints); self.w.append(weights); self.kind.append(kind); self.tex.append(None if tex is None else (tex[0], round_of(centre + d, centre, ax, tex[2]), tex[1]))
         return first
 
     def tube(self, rings, k=12):
@@ -35,8 +36,8 @@ class Mesh:
                 a, b = r0 + i, r0 + (i + 1) % k; c, d = r1 + i, r1 + (i + 1) % k
                 self.tri += [[a, c, b], [b, c, d]]
 
-    def cap(self, ring, tip, normal, joints, weights, kind, k=12, inward=False):
-        c = len(self.p); self.p.append(tip); self.n.append(_unit(normal)); self.j.append(joints); self.w.append(weights); self.kind.append(kind)
+    def cap(self, ring, tip, normal, joints, weights, kind, k=12, inward=False, tex=None):
+        c = len(self.p); self.p.append(tip); self.n.append(_unit(normal)); self.j.append(joints); self.w.append(weights); self.kind.append(kind); self.tex.append(tex)
         for i in range(k):
             a, b = ring + i, ring + (i + 1) % k
             self.tri.append([a, b, c] if not inward else [b, a, c])
@@ -47,16 +48,17 @@ def _frame(axis, lateral):
     axis = _unit(axis); side = _unit(lateral - axis * np.dot(lateral, axis)); return side, _unit(np.cross(axis, side))
 
 
-def _finger(m, start, d1, len1, d2, len2, r0, r1, side_hint, j1, j2, k=10):
-    """A finger from its knuckle: a segment of len1 along d1 bending at the next joint into a segment of len2 along d2, a rounded tip. j1, j2: its two joints."""
+def _finger(m, start, d1, len1, d2, len2, r0, r1, side_hint, j1, j2, k=10, tile=None, back=None):
+    """A finger from its knuckle: a segment of len1 along d1 bending at the next joint into a segment of len2 along d2, a rounded tip. j1, j2: its two joints.
+    tile, back: its place on the skin sheet and where its back (the nail) faces; the bend sits a third of the way along (fp_skin.py's creases)."""
     s1, u1 = _frame(d1, side_hint); mid = start + d1 * len1; s2, u2 = _frame(d2, side_hint); tip = mid + d2 * len2
     rings = []
     for t, (c, s, u, r, jw) in enumerate([(start - d1 * 0.004, s1, u1, r0 * 1.08, ((j1, 0), (1.0, 0.0))), (start + d1 * len1 * 0.5, s1, u1, r0 * 0.97, ((j1, 0), (1.0, 0.0))),
                                           (mid, _unit(s1 + s2), _unit(u1 + u2), (r0 + r1) / 2 * 1.06, ((j1, j2), (0.5, 0.5))), (mid + d2 * len2 * 0.55, s2, u2, r1, ((j2, 0), (1.0, 0.0))),
                                           (tip - d2 * r1 * 0.55, s2, u2, r1 * 0.92, ((j2, 0), (1.0, 0.0)))]):
-        rings.append(m.ring(c, None, s, u, r, r * 0.86, jw[0], jw[1], "hand", k))
-    m.tube(rings, k); m.cap(rings[-1], tip, d2, (j2, 0), (1.0, 0.0), "hand", k)
-    m.cap(rings[0], start - d1 * 0.010, -d1, (j1, 0), (1.0, 0.0), "hand", k, inward=True)  # closed inside the palm
+        rings.append(m.ring(c, None, s, u, r, r * 0.86, jw[0], jw[1], "hand", k, None if tile is None else (tile, (0.0, 1 / 6, 1 / 3, 1 / 3 + 0.55 * 2 / 3, 0.93)[t], back)))
+    m.tube(rings, k); m.cap(rings[-1], tip, d2, (j2, 0), (1.0, 0.0), "hand", k, tex=None if tile is None else (tile, 0.5, 1.0))
+    m.cap(rings[0], start - d1 * 0.010, -d1, (j1, 0), (1.0, 0.0), "hand", k, inward=True, tex=None if tile is None else (tile, 0.5, 0.0))  # closed inside the palm
 
 
 def build(names, ibm, side, sleeve_from=0.08):
@@ -77,24 +79,31 @@ def build(names, ibm, side, sleeve_from=0.08):
         rings.append(m.ring(c, None, s, u, r * wob, r * 0.9 * wob, jw[0], jw[1], "sleeve", 14))
     m.tube(rings, 14); m.cap(rings[0], elbow + arm * (sleeve_from - 0.01), -arm, (J("ForeArm"), 0), (1.0, 0.0), "sleeve", 14, inward=True)
     # Inside the cuff, the cuff's lining: the wrist, bare, from inside the sleeve to the heel of the hand.
-    ws, wu = _frame(fwd, lateral); wr = [m.ring(wrist - fwd * 0.045, None, ws, wu, 0.031, 0.024, (J("ForeArmTwist"), J("Hand")), (0.5, 0.5), "hand", 12),
-                                          m.ring(wrist - fwd * 0.005, None, ws, wu, 0.030, 0.022, (J("Hand"), 0), (1.0, 0.0), "hand", 12)]
+    ws, wu = _frame(fwd, lateral); wr = [m.ring(wrist - fwd * 0.045, None, ws, wu, 0.031, 0.024, (J("ForeArmTwist"), J("Hand")), (0.5, 0.5), "hand", 12, (1, 0.0, -palm)),
+                                          m.ring(wrist - fwd * 0.005, None, ws, wu, 0.030, 0.022, (J("Hand"), 0), (1.0, 0.0), "hand", 12, (1, 0.06, -palm))]
     # The palm: from the wrist to the knuckles, broad and flat, a heel under the thumb.
     knuckles = (i1 + m1) / 2 - lateral * 0.011 + fwd * 0.004
     for t, wid, th in [(0.2, 0.060, 0.030), (0.55, 0.080, 0.030), (0.85, 0.087, 0.026), (1.0, 0.086, 0.022)]:
         c = wrist + (knuckles - wrist) * t + palm * (0.002 if t < 0.9 else 0.0)
-        wr.append(m.ring(c, None, ws, wu, wid / 2, th / 2, (J("Hand"), 0), (1.0, 0.0), "hand", 12))
-    m.tube(wr, 12); m.cap(wr[-1], knuckles + fwd * 0.006, fwd, (J("Hand"), 0), (1.0, 0.0), "hand", 12); m.cap(wr[0], wrist - fwd * 0.05, -fwd, (J("ForeArmTwist"), 0), (1.0, 0.0), "hand", 12, inward=True)
+        wr.append(m.ring(c, None, ws, wu, wid / 2, th / 2, (J("Hand"), 0), (1.0, 0.0), "hand", 12, (1, 0.1 + 0.85 * t, -palm)))
+    m.tube(wr, 12); m.cap(wr[-1], knuckles + fwd * 0.006, fwd, (J("Hand"), 0), (1.0, 0.0), "hand", 12, tex=(1, 0.5, 1.0)); m.cap(wr[0], wrist - fwd * 0.05, -fwd, (J("ForeArmTwist"), 0), (1.0, 0.0), "hand", 12, inward=True, tex=(1, 0.5, 0.0))
     # The fingers: the index and middle on their own joints; the ring and little fingers beside the middle, bending with it.
     di1, di2 = _unit(i2 - i1), fwd; dm1, dm2 = _unit(m2 - m1), fwd
     li, lm = np.linalg.norm(i2 - i1), np.linalg.norm(m2 - m1)
-    _finger(m, i1, di1, li, di2, 0.040, 0.0090, 0.0078, lateral, J("HandIndex1"), J("HandIndex2"))
-    _finger(m, m1, dm1, lm, dm2, 0.043, 0.0094, 0.0080, lateral, J("HandMiddle1"), J("HandMiddle2"))
-    _finger(m, m1 - lateral * 0.0195 - fwd * 0.002, dm1, lm * 0.95, dm2, 0.040, 0.0088, 0.0076, lateral, J("HandMiddle1"), J("HandMiddle2"))
-    _finger(m, m1 - lateral * 0.037 - fwd * 0.010, dm1, lm * 0.80, dm2, 0.032, 0.0078, 0.0068, lateral, J("HandMiddle1"), J("HandMiddle2"))
-    # The thumb: from its root in the heel of the hand, on its own two joints.
-    dt1 = _unit(t2 - t1); _finger(m, t1 - dt1 * 0.012, dt1, np.linalg.norm(t2 - t1) + 0.012, dt1, 0.034, 0.0115, 0.0092, palm, J("HandThumb1"), J("HandThumb2"))
-    return (np.array(m.p, np.float32), np.array(m.n, np.float32), np.array(m.j, np.int64), np.array(m.w, np.float32), np.array(m.tri, np.int64), np.array(m.kind))
+    _finger(m, i1, di1, li, di2, 0.040, 0.0090, 0.0078, lateral, J("HandIndex1"), J("HandIndex2"), tile=3, back=-palm)
+    _finger(m, m1, dm1, lm, dm2, 0.043, 0.0094, 0.0080, lateral, J("HandMiddle1"), J("HandMiddle2"), tile=4, back=-palm)
+    _finger(m, m1 - lateral * 0.0195 - fwd * 0.002, dm1, lm * 0.95, dm2, 0.040, 0.0088, 0.0076, lateral, J("HandMiddle1"), J("HandMiddle2"), tile=5, back=-palm)
+    _finger(m, m1 - lateral * 0.037 - fwd * 0.010, dm1, lm * 0.80, dm2, 0.032, 0.0078, 0.0068, lateral, J("HandMiddle1"), J("HandMiddle2"), tile=6, back=-palm)
+    # The thumb: from its root in the heel of the hand, on its own two joints. Its nail faces out past the index finger, away from the palm.
+    dt1 = _unit(t2 - t1); _finger(m, t1 - dt1 * 0.012, dt1, np.linalg.norm(t2 - t1) + 0.012, dt1, 0.034, 0.0115, 0.0092, palm, J("HandThumb1"), J("HandThumb2"), tile=2, back=_unit(lateral * 0.85 - palm * 0.5))
+    tex = np.array([t if t is not None else (-1, 0.0, 0.0) for t in m.tex], np.float32)
+    return (np.array(m.p, np.float32), np.array(m.n, np.float32), np.array(m.j, np.int64), np.array(m.w, np.float32), np.array(m.tri, np.int64), np.array(m.kind), tex)
+
+
+def round_of(q, centre, axis, back):
+    """Where a point is round a limb, 0..1: the back (back: a direction) at 0.5, the seam on the far side (the palm's, out of the eye's way)."""
+    axis = _unit(axis); d = np.asarray(q, float) - centre; d = d - axis * np.dot(d, axis); b = np.asarray(back, float) - axis * np.dot(back, axis)
+    return float(0.5 + np.arctan2(np.dot(np.cross(b, d), axis), np.dot(b, d)) / (2 * np.pi))
 
 
 def texture_places(points, kinds, src_pos, src_uv, src_tris, src_kind_of_tri):
@@ -155,18 +164,18 @@ def _tangents(pos, nor, uv, tris):
     w = np.where((np.cross(nor, t) * b).sum(1) < 0, -1.0, 1.0); return np.c_[t, w].astype(np.float32)
 
 
-def arms(src_attr, src_tris, names, ibm, held=None):
+def arms(src_attr, src_tris, names, ibm, held=None, sheet=True):
     """Both forearms and hands as one set of glTF attributes in his bind space, wearing his own texture places: (attributes, triangles). held: hands already made
     round a weapon (fp_grip.build: points, normals, joints, weights, triangles, kinds); else hands on his own joints, as his clip holds them."""
     if held is None:
-        P, N, Jn, W, T, K = [], [], [], [], [], []; base = 0
+        P, N, Jn, W, T, K, X = [], [], [], [], [], [], []; base = 0
         for side in SIDES:
-            p, n, j, w, t, k = build(names, ibm, side); P.append(p); N.append(n); Jn.append(j); W.append(w); T.append(t + base); K.append(k); base += len(p)
-        p, n, j, w, t, k = np.concatenate(P), np.concatenate(N), np.concatenate(Jn), np.concatenate(W), np.concatenate(T), np.concatenate(K)
+            p, n, j, w, t, k, x = build(names, ibm, side); P.append(p); N.append(n); Jn.append(j); W.append(w); T.append(t + base); K.append(k); X.append(x); base += len(p)
+        p, n, j, w, t, k, tex = np.concatenate(P), np.concatenate(N), np.concatenate(Jn), np.concatenate(W), np.concatenate(T), np.concatenate(K), np.concatenate(X)
         # Every triangle faces out, as its points' normals do.
         fn = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]); flip = (fn * (n[t[:, 0]] + n[t[:, 1]] + n[t[:, 2]])).sum(1) < 0; t[flip] = t[flip][:, [0, 2, 1]]
     else:
-        p, n, j, w, t, k = held
+        p, n, j, w, t, k, tex = held
     left = np.isin(j[:, 0], [names.index("Left" + b) for b in ("ForeArm", "ForeArmTwist", "Hand", "HandThumb1", "HandThumb2", "HandIndex1", "HandIndex2", "HandMiddle1", "HandMiddle2")])
     # His own model: which of its triangles are sleeve and which hand, by the joint most of their points hang on.
     sp, suv, sj, sw = src_attr["POSITION"], src_attr["TEXCOORD_0"], src_attr["JOINTS_0"], src_attr["WEIGHTS_0"]; main = sj[np.arange(len(sj)), np.argmax(sw, 1)]
@@ -185,6 +194,21 @@ def arms(src_attr, src_tris, names, ibm, held=None):
             r = q - ax * np.dot(q, ax); ref = np.cross(ax, [0, 1, 0]); ref = ref / (np.linalg.norm(ref) or 1); ang = (np.arctan2(np.dot(np.cross(ref, r), ax), np.dot(ref, r)) / (2 * np.pi)) % 1
             uv[i] = (u0 + (u1 - u0) * ang, v0 + (v1 - v0) * along)
     uv = uv.astype(np.float32)
+    # v0.1.5 (fp): the bare hands wear their own skin sheet (fp_skin.py: knuckles, creases, nails, the back of the hand and the palm told apart), not a corner of his
+    # body's sheet stretched over them (one flat tone). Each hand point's (tile, round, along) is placed on it; a triangle across the seam (round 1 -> 0, on the
+    # palm's side) has its points past the seam held at the tile's edge.
+    skin = (tex[:, 0] >= 0) & sheet
+    if skin.any():
+        uv[skin] = sheet_place(tex[skin])
+        hand_tris = skin[t].all(1); rr = tex[:, 1]
+        for ti in np.where(hand_tris)[0]:
+            r = rr[t[ti]]
+            if r.max() - r.min() > 0.5:  # across the seam: points near 0 are given a copy at 1
+                for c in range(3):
+                    v = t[ti, c]
+                    if r[c] < 0.5:
+                        p = np.vstack([p, p[v]]); n = np.vstack([n, n[v]]); j = np.vstack([j, j[v]]); w = np.vstack([w, w[v]]); k = np.append(k, k[v]); left = np.append(left, left[v])
+                        tex = np.vstack([tex, [tex[v, 0], 1.0, tex[v, 2]]]); uv = np.vstack([uv, sheet_place(tex[-1:])]).astype(np.float32); skin = np.append(skin, True); rr = tex[:, 1]; t[ti, c] = len(p) - 1
     col = np.zeros((len(p), 4)); scol = src_attr.get("COLOR_0")
     for kind in ("sleeve", "hand"):
         pts = np.unique(src_tris[kind_of == kind]); sel = np.where(k == kind)[0]
@@ -193,4 +217,14 @@ def arms(src_attr, src_tris, names, ibm, held=None):
     joints = np.zeros((len(p), 4), np.uint8); joints[:, :2] = j; weights = np.zeros((len(p), 4), np.float32); weights[:, :2] = w
     attr = {"POSITION": p.astype(np.float32), "NORMAL": n.astype(np.float32), "TEXCOORD_0": uv, "TANGENT": _tangents(p.astype(np.float64), n.astype(np.float64), uv.astype(np.float64), t),
             "COLOR_0": col, "JOINTS_0": joints, "WEIGHTS_0": weights}
-    return attr, t
+    on_skin = skin[t].all(1)
+    return attr, t[~on_skin], t[on_skin]
+
+
+SHEET = (4, 2)  # the skin sheet's tiles across and down (fp_skin.py paints the same layout)
+
+
+def sheet_place(tex):
+    """(tile, round, along) -> the place on the skin sheet (u right, v down)."""
+    tile, r, a = tex[:, 0].astype(int), np.clip(tex[:, 1], 0, 1), np.clip(tex[:, 2], 0, 1)
+    return np.c_[(tile % SHEET[0] + 0.03 + 0.94 * r) / SHEET[0], (tile // SHEET[0] + 0.03 + 0.94 * a) / SHEET[1]].astype(np.float32)

@@ -98,6 +98,31 @@ public class V015FirstPersonTests
         Assert.True(right < 0.02f && left < 0.035f, $"{name}: the right hand is {right * 100:0.0} cm from the grip, the left {left * 100:0.0} cm from the fore-end");
     }
 
+    /// <summary>Through his whole first-person reload the left hand's fingers stay closed as they hold the fore-end (each within 8 degrees of its hold at every frame): round 10's reload opened
+    /// them flat in the air beside it (tools/blender/humans/fp_clips.py).</summary>
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_sergeant")]
+    public void Reloading_the_left_hand_stays_closed_on_the_weapon(string name)
+    {
+        var kind = Load(name + ".fp"); var rig = HeldRig.Of(kind); var names = kind.Source.Model.Skeleton!.Names; var clip = kind.Clips[rig.Reload.Clip]; var hand = Array.IndexOf(names, "LeftHand");
+        Quaternion Curl(float f, int j) => Quaternion.Normalize(Quaternion.Conjugate(kind.TurnOf(f, hand)) * kind.TurnOf(f, j));
+        foreach (var finger in new[] { "LeftHandIndex2", "LeftHandMiddle2", "LeftHandThumb2" })
+        {
+            var j = Array.IndexOf(names, finger); var held = Curl(rig.Frame, j); var worst = 0f; var at = 0;
+            for (var f = clip.First; f < clip.First + clip.Frames; f++) { var d = Quaternion.Dot(held, Curl(f, j)); var angle = 2 * MathF.Acos(Math.Clamp(MathF.Abs(d), 0, 1)) * 180 / MathF.PI; if (angle > worst) { worst = angle; at = f - clip.First; } }
+            Assert.True(worst < 8, $"{name}: reloading, his {finger} opens {worst:0} degrees from its hold at frame {at} of {clip.Frames}");
+        }
+    }
+
+    /// <summary>Bare hands wear their own skin sheet (own.skin@fp_hands: tools/blender/humans/fp_skin.py), with all three of its maps, on the hand's joints only; the flamer's gloves keep his own.</summary>
+    [Theory, InlineData("soldier_rifle", true), InlineData("soldier_gunner", true), InlineData("soldier_sergeant", true), InlineData("soldier_officer", true), InlineData("soldier_launcher", true), InlineData("soldier_flame", false)]
+    public void Bare_hands_wear_their_own_skin(string name, bool bare)
+    {
+        var kind = Load(name + ".fp"); var model = kind.Source.Model; var skin = model.Materials.ToList().FindIndex(m => m.Name == "own.skin@fp_hands");
+        Assert.Equal(bare, skin >= 0); if (!bare) return;
+        var folder = Dirtside.Render.MeshPass.OwnSetFolder(model, "skin@fp_hands"); foreach (var map in Dirtside.Render.MeshPass.Maps) Assert.True(File.Exists(Path.Combine(folder, map + ".png")), $"{folder}: no {map}.png");
+        Assert.Contains(model.Lods[0].Parts, p => p.Material == skin && p.Indices.Length > 300);
+    }
+
     /// <summary>At the hip the aim clip plays (its idle moves stay); only down the sights is it eased onto the frame the weapon is lined up by.</summary>
     [Fact]
     public void At_the_hip_the_aim_clip_plays()

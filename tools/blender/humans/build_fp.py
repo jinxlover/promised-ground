@@ -196,9 +196,12 @@ def build(kinds, models_in, out_dir):
         if weapon in GR.GRIP_OF:  # v0.1.5 (fp): hands made round this weapon's grip and fore-end in the aim clip's first frame
             clip_body = {"soldier_officer": "soldier_sergeant"}.get(src, src); clip = json.load(open(os.path.join(models_in, src + ".body.json")))["acts"]["Aim"]["clip"]
             held_hands = GR.build(names, m["ibm"], GR.aim_pose(m, os.path.join(ROOT, "assets", "anim", f"{clip_body}_{clip}.wlanim")), rifle, GR.GRIP_OF[weapon])
-        src_prim = m["lods"][0][0]; new_attr, new_tris = H.arms(src_prim["attr"], src_prim["idx"].astype(np.int64), names, m["ibm"], held_hands)
-        prims = [{"attr": {k: v for k, v in A.items()}, "idx": tris.astype(np.int64)[keep], "material": 0}, {"attr": {k: np.asarray(new_attr[k]).astype(A[k].dtype) for k in A}, "idx": new_tris, "material": 0}]
+        src_prim = m["lods"][0][0]; new_attr, new_tris, skin_tris = H.arms(src_prim["attr"], src_prim["idx"].astype(np.int64), names, m["ibm"], held_hands, sheet=kind != "soldier_flame")  # the flamer wears gloves (suit.py): his own sheet
+        new = {k: np.asarray(new_attr[k]).astype(A[k].dtype) for k in A}
+        prims = [{"attr": {k: v for k, v in A.items()}, "idx": tris.astype(np.int64)[keep], "material": 0}, {"attr": new, "idx": new_tris, "material": 0}]
         m["materials"] = [copy.deepcopy(m["materials"][0])]
+        if len(skin_tris):  # v0.1.5 (fp): the bare hands' own skin sheet (fp_skin.py), assets/textures/models/fp_hands/skin
+            skin_mat = copy.deepcopy(m["materials"][0]); skin_mat["name"] = "own.skin@fp_hands"; m["materials"].append(skin_mat); prims.append({"attr": new, "idx": skin_tris, "material": len(m["materials"]) - 1})
         if weapon:
             for attr, idx, mat in held(models_in, weapon, A, tris, m["ibm"], rifle):
                 m["materials"].append(mat); prims.append({"attr": attr, "idx": idx, "material": len(m["materials"]) - 1})
@@ -208,6 +211,9 @@ def build(kinds, models_in, out_dir):
                 for k in ("sight", "sight_front"):  # v0.1.5 (fp): its own iron sights, which HeldView lines up with the eye
                     if k in pts: body[k] = pts[k]; body.setdefault("sockets", {})[k] = "Rifle"
             elif weapon == "held_tube": body = copy.deepcopy(body); body["muzzle"] = [0, 0.75 - TUBE_BACK, 0.018]
+        clips_of = {"soldier_officer": "soldier_sergeant"}.get(src, src)
+        if weapon in GR.GRIP_OF and os.path.exists(os.path.join(ROOT, "assets", "anim", f"{clips_of}_fp_reload.wlanim")):  # v0.1.5 (fp): his reload as the eye sees it (fp_clips.py)
+            body = copy.deepcopy(body); body["acts"]["Reload"] = dict(body["acts"]["Reload"], clip="fp_reload")
         m["lods"] = [prims for _ in m["lods"]]; path = os.path.join(out_dir, kind + ".fp.glb"); G.save(m, path, "Dirtside build_fp.py")
         b = copy.deepcopy(body); b["_"] = (f"{kind}'s arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from {src}. It plays {src}'s clips and wears its textures (CrowdKind.ViewOf); "
                                            f"keep it the same as {src}.body.json.")
@@ -289,6 +295,11 @@ def render(models, out):
         cam.data.sensor_fit = "VERTICAL"; cam.data.angle_y = math.radians(fov); cam.data.clip_start = 0.02; cam.data.clip_end = 400; sc.render.filepath = os.path.join(out, name); bpy.ops.render.render(write_still=True); S.log("render", name)
 
     os.makedirs(out, exist_ok=True); eye = np.array([0, st["eye"], 0.0]); level = look(0, -0.03)
+    if "--clips" in sys.argv:  # v0.1.5 (fp): the arms alone at shares of clips, e.g. --clips reload:0.4,fp_reload:0.4
+        for o in [bpy.data.objects[n] for n in legs["meshes"]]: o.hide_render = True
+        for c in sys.argv[sys.argv.index("--clips") + 1].split(","):
+            name, frac = c.split(":"); place_arms(eye, level, 0, name, float(frac)); shoot(f"clip_{name}_{frac}.png", eye, level, h["viewFov"])
+        sys.stdout.flush(); os._exit(0)
     place_legs(eye, 0, "aim", 0.0); place_arms(eye, level, 0, "aim", 0.0); shoot("fp_1_hip.png", eye, level, h["viewFov"])
     place_arms(eye, level, 1, "aim", 0.0); shoot("fp_2_sights.png", eye, level, h["viewFov"])
     place_arms(eye, level, 0, "reload", 0.4); shoot("fp_3_reload.png", eye, level, h["viewFov"])

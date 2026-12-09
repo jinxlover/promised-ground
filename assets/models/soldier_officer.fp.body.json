@@ -27,7 +27,7 @@
    "clip": "fire"
   },
   "Reload": {
-   "clip": "reload"
+   "clip": "fp_reload"
   },
   "Throw": {
    "clip": "throw"

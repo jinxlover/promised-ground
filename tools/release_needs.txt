@@ -1046,6 +1046,9 @@ assets/anim/bug_hurrier_climb.wlanim
 assets/anim/bug_mason_climb.wlanim
 assets/anim/bug_porter_climb.wlanim
 assets/anim/bug_taper_climb.wlanim
+assets/anim/soldier_gunner_fp_reload.wlanim
+assets/anim/soldier_rifle_fp_reload.wlanim
+assets/anim/soldier_sergeant_fp_reload.wlanim
 
 # v0.1.2 rtsui (wave 4): the idle buttons' icons (also on the sheet, assets/ui/icons/atlas.png)
 assets/ui/icons/idle.squad.png
@@ -1235,3 +1238,6 @@ assets/textures/models/weapon_laser_pistol_fp/steel/nor_gl.png
 assets/textures/models/weapon_laser_pistol_fp/glow/Diffuse.png
 assets/textures/models/weapon_laser_pistol_fp/glow/arm.png
 assets/textures/models/weapon_laser_pistol_fp/glow/nor_gl.png
+assets/textures/models/fp_hands/skin/Diffuse.png
+assets/textures/models/fp_hands/skin/arm.png
+assets/textures/models/fp_hands/skin/nor_gl.png
