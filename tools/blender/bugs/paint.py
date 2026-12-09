@@ -116,6 +116,10 @@ def colour(kind, P, at, m, S, cv, ao):
         c = lerp(c, lerp(EARTH * one[..., None], DUST * one[..., None], ss(-.2, .5, m["crust"]) * .6), mud * .85); r = mix(.46 + .1 * n2 + .12 * m["fib"], .93, mud); r = mix(r, .55, tip)
         if "paste" in m: c, r = pasted(c, r, m, n2)
         if "soot" in at: c, r = sooted(c, r, at["soot"], q, at)
+        if "steel" in at:                                      # v0.1.6 (GAME_BIBLE 8.26): iron fed into a cutting edge: black-red, rust in the grooves, scraped bright where it cuts
+            k = np.clip(at["steel"] * ss(-.5, .05, n + m["fib"] * .4 + at["steel"] * .5), 0, 1); iron = lerp(C(.050, .026, .022) * one[..., None], C(.16, .060, .030) * one[..., None], np.clip(pit_ * .8 + m["pit"] * .6 + occ * .5, 0, 1))
+            c = lerp(c, iron * (1 + .35 * m["fib"])[..., None], k * .85); bright = k * np.clip(ss(.15, .7, wear) * .7 + m["scr"] * .8 + ss(.5, .95, at["steel"]) * .45, 0, 1) * (1 - mud * .7)
+            c = lerp(c, C(.36, .345, .32) * (1 + .3 * n2)[..., None], bright); r = mix(r, .36, k); r = mix(r, .24, bright)
         return c, r, np.clip((1 - tip * .7) * (1 - mud * .3) * (1 - np.clip(red * .5, 0, 1)), 0, 1)
     if kind == "bone":
         n = fbm(q * 11, 4, 51); t = np.clip(at.get("pale", at["t"]) + n * .20 + m["fib"] * .06, 0, 1); c = lerp(HORN2 * .8 * one[..., None], HORN * one[..., None], ss(.0, .45, t)); c = lerp(c, BONE2 * one[..., None], ss(.42, .8, t)); c = lerp(c, BONE * one[..., None], ss(.75, 1.05, t))

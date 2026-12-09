@@ -1,6 +1,7 @@
 """Bier (Tunnel bug): drives tunnels for a whole household. Giant burying beetle, tortoise and mole cricket: a hill of slabs on four pillar legs, bony
-chimneys, hooked claws; v0.1.2 (GAME_BIBLE 8.17): a broad wedge blade grown from the head shield, its edge iron-fed and scraped bright, two cheek
-plates behind it that turn the earth aside, back plates ridged and shut (it carries no riders now)."""
+chimneys, hooked claws; back plates ridged and shut (it carries no riders now; v0.1.2, GAME_BIBLE 8.17). v0.1.6 (GAME_BIBLE 8.26): no blade stuck on
+the face any more; the head itself grows out into a broad spade of a shield, a scarab's head on a lorry: lip notched for the jaws, iron-fed and worn
+pale, cheek lobes swept back over the eyes to pack the earth into the walls."""
 from anatomy import *
 import finish, heavy
 
@@ -46,29 +47,50 @@ def build():
             B.add(nm + seg + "_guard", guard(cd, ax, n2, R * 1.02, R * wd * 1.0, 1.15, .075), "plate", nm + jn, [((0, .2, .42, .54, .6, .68, 1), 9), ((0, .3, .6, 1), 5), None], both=True, part=nm, dens=.8)
     sickle(B, (2.15, 1.05, 2.05), (2.70, 1.72, 1.72), (3.75, 2.15, 2.62), [(-.22, 0, .14), (.32, .08, .28), (1.02, .06, -.06), (1.46, -.10, -.85), (1.42, -.36, -1.65), (1.00, -.62, -2.35)], .42, .34, .24, .40, teeth=7, tooth=1.25, tv=(.26, .74), hook=.85)
     head(B, [(2.72, 0, 2.82), (3.55, 0, 2.72), (4.18, 0, 2.18), (4.48, 0, 1.50)], curve([0, .12, .3, .5, .7, .88, 1], A(.70, .90, .93, .87, .70, .48, .31)), curve([0, .12, .3, .5, .7, .88, 1], A(.54, .72, .70, .60, .48, .35, .24)),
-         [(.130, .62, .105), (.185, .52, .085), (.197, .70, .074)], dict(len=.60, r=.22, gap=.32), dict(len=2.2, r=.042, u=.075, v=.80, dirs=[(.65, .35, .65), (.80, .45, -.1), (.6, .25, -.75)]), crest=.16)
+         EYES, dict(len=.60, r=.22, gap=.32), dict(len=2.2, r=.042, u=FEEL[0], v=FEEL[1], dirs=[(.65, .35, .65), (.80, .45, -.1), (.6, .25, -.75)]), crest=.16, grow=spade(),
+         lods=((0, .04, .09, .14, .20, .26, .32, .38, .44, .50, .56, .62, .68, .74, .80, .85, .89, .93, .96, .985, 1), 22), low=(((0, .12, .25, .38, .50, .62, .74, .84, .92, .97, 1), 14), ((0, .4, .75, 1), 8)))
     fl = B.by("flesh").surf; rn = np.random.default_rng(3); h0 = hairs(B, fl, "abd_b", None, [(.5 + x, v, rn.uniform(.6, 1.2)) for x in (.24, -.24, .30, -.30, .36, -.36) for v in (.88, .91, .94, .97)], .60, .014, name="ha", lean=.6)
     hairs(B, B.by("head").surf, "head", "head", [(.5 + x, v, rn.uniform(.6, 1.1)) for x in (.30, -.30, .34, -.34, .38, -.38) for v in (.55, .68, .80, .92)], .38, .011, name="hh", share=h0, lean=.35)
-    plough(B)
     finish.gore(B); B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, ACTS, 6.3, 4.5, {"load": "plate_3", "mouth": "head", "smoke_1": "plate_2", "smoke_2": "plate_3"}); return B
 
-def plough(B):
-    """The wedge: two curved mouldboards grown from the head shield, meeting in a point low in front; the cutting edge iron-fed and scraped bright,
-    the rest horn, black-red. Behind it on each side a cheek plate turns the earth aside into the tunnel's walls."""
-    E0, E1 = A(5.55, 0, .40), A(4.45, 2.05, .62); T0, T1 = A(4.70, 0, 2.55), A(3.75, 1.95, 2.45); TH = .18
-    def f(U, V):
-        o = V <= .5; a = np.where(o, V * 2, (1 - V) * 2); u = U                                 # u from the middle out, a from the edge up; front face, then the back
-        bot = E0 + (E1 - E0) * u[..., None]; top = T0 + (T1 - T0) * u[..., None]; P = bot + (top - bot) * a[..., None]
-        nrm = unit(np.cross(top - bot, E1 - E0)); nrm = np.where((nrm[..., :1] > 0), nrm, -nrm)          # facing forward
-        cup = -.38 * np.sin(np.pi * a) * (1 - .3 * u) + .14 * ss(.85, 1, a)                                       # hollow like a mouldboard, the top curling over
-        edge = 1 - .55 * ss(.25, 0, a) * (1 - o)                                                                   # thin at the cutting edge
-        P = P + nrm * (cup + np.where(o, 0, -TH * edge))[..., None]
-        return P, dict(t=a, u=U, fu=u * 1.6, fv=a * 2.0, pale=.04 + .08 * u, steel=ss(.16, .02, a) * np.where(o, 1., .6), bloody=-.6, ground=False)
-    B.add("plough_l", Surf(f, False), "bone", "head", [((0, .03, .08, .18, .32, .48, .5, .52, .62, .8, .95, 1), 9), ((0, .12, .35, .5, .65, .9, 1), 5), ((0, .3, .5, .7, 1), 3)], both=True, part="head", dens=.9)
-    for i, (x0, x1) in enumerate(((3.85, 3.05),)):                    # the cheeks: shells standing out from the sides of the head, behind the wedge's corners
-        q0, q1 = A(x0, 1.55, 1.55), A(x1, 1.75, 2.0); ax = unit(q1 - q0); nn = unit(A(.15, 1, .35)); R = .62
-        cd = lambda t, q0=q0, q1=q1, nn=nn, R=R: q0 + (q1 - q0) * t[..., None] - nn * R * .72
-        B.add("cheek_l", guard(cd, ax, nn, R, R * .95, 1.25, .09), "plate", "head", [((0, .2, .42, .54, .6, .68, 1), 9), ((0, .3, .6, 1), 5), None], both=True, part="head", dens=.8)
+EYES = [(.215, .40, .100), (.250, .47, .085), (.288, .37, .074)]     # at the back corners of the shield: two above the cheek ridge, one under it
+FEEL = (.270, .52)                                                 # the feelers come out from under the cheek lobes
+
+def spade():
+    """The head shield (GAME_BIBLE 8.26): the head capsule itself, blended from the round crown (under the first back plate) into a broad lens of
+    shell: a spade in front whose lip shears the earth, notched in the middle so the jaws reach through, its back corners swept out and back
+    as cheek lobes that pack the earth into the tunnel walls. One surface with the head: no seam, no plate on top.
+    t: 0 crown .. 1 lip. e: 0 middle .. 1 the rim, across. The section is a lens: the top and the underside meet at the rim and at the lip."""
+    V0, V1 = .16, .46
+    W = curve([0, .18, .40, .55, .72, .86, .95, 1], A(.95, 1.30, 1.88, 1.96, 1.74, 1.60, 1.54, 1.48))         # half width: cheek lobes widest
+    Zc = curve([0, .25, .50, .70, .86, 1], A(2.80, 2.55, 2.02, 1.52, 1.10, .76))                                  # middle of the lens, along (the lip clear of the ground when it walks)
+    Hc = curve([0, .25, .50, .70, .86, .95, 1], A(.70, .52, .34, .24, .15, .09, .04))                             # half its thickness
+    X0, X1 = 3.18, 5.30
+    def f(U, V, Q, a):
+        w = ss(V0, V1, V)[..., None]; t = np.clip((V - V0) / (1 - V0), 0, 1); th = (U - .5) * 2 * np.pi; s, c = np.sin(th), np.cos(th); e = np.abs(s); top = c > 0
+        y = -np.sign(s) * e * W(t); ym = np.abs(y)
+        ny = np.exp(-(ym / .62) ** 4)                                            # across: the notch is square-shouldered, as wide as a man
+        notch = ny * ss(.60, 1., t)                                              # the middle of the lip is cut back ...
+        arch = ny * ss(.45, .95, t)                                              # ... and arched high over the jaws: what they hold is lifted up into it, clear of the shell
+        lobe = np.exp(-((ym - .85) / .40) ** 2) * ss(.70, 1., t)                # the two cutting lobes either side of the notch, lowest and furthest out
+        x = X0 + (X1 - X0) * t ** .92 - .60 * e ** 2.6 * ss(.35, 1., t) - .55 * notch + .12 * lobe
+        x = x - .30 * e ** 3 * ss(.30, .55, t) * ss(.80, .58, t)                 # the cheek lobes' back edge sweeps back over the eyes
+        zm = Zc(t) - (.18 + .30 * ss(.15, .55, t) * (1 - ss(.80, 1, t))) * e ** 2 + .90 * arch - .10 * lobe + .16 * e ** 4 * ss(.75, 1, t)
+        cap = np.sqrt(np.maximum(1 - (1 - np.clip((1 - t) / .10, 0, 1)) ** 2, 0)); h = Hc(t) * cap * (1 - .35 * arch)
+        bulge = np.where(top, 1.0, .55 + .45 * ss(.4, .0, t))                    # the underside is flatter than the top: it slides on the floor of the cut
+        lens = np.sign(c) * np.abs(c) ** 1.6 * h * bulge
+        ridge = .085 * np.exp(-((e - .80) / .07) ** 2) * ss(.18, .40, t) * ss(.78, .55, t) * top        # the cheek ridge (a scarab's canthus), the eyes either side of it
+        brow = .10 * np.exp(-(ym / .28) ** 2) * np.exp(-((t - .40) / .16) ** 2) * top                   # a low boss in the middle of the brow, the bracing of the slope
+        z = zm + lens + ridge + brow
+        P = np.stack([x, y, z], -1); Q = Q + (P - Q) * w; w = w[..., 0]
+        lip = ss(.86, .985, t) * (1 - .3 * notch); rim = ss(.80, .98, e) * ss(.25, .55, t)
+        a["pale"] = mix(a["pale"], np.clip(.85 * lip + .50 * rim + .45 * ridge / .085, 0, 1), w)                          # worn pale where it cuts and rubs
+        a["steel"] = w * np.clip(ss(.66, .84, t) * (1 - .5 * notch) * ss(1., .75, e) * (1 - lip) + .3 * rim * ss(.7, .9, t) * (1 - lip), 0, 1)    # iron fed in behind the edge
+        bands = .30 * np.abs(np.sin((t + .04 * e ** 2) * 46)) ** 10 * ss(.62, .80, t) * ss(.97, .90, t) * top                 # wear bands behind the lip, where the earth scours it
+        a["suture"] = mix(a["suture"], bands, w)
+        a["fu"] = mix(a["fu"], (U - .5) * 4.2 * W(t), w); a["fv"] = mix(a["fv"], t * 2.6 + .4, w)
+        return Q, a
+    return f
 
 def guard(cd, ax, nn, r, hw, phi, thick):
     """A small shell over a limb."""
@@ -106,15 +128,16 @@ def burrow(an):
     an.clip("burrow", n, f, False)
 
 def charge(an):
-    """v0.1.2: head down, the wedge forward, at a heavy run: it ploughs through what is in front of it. Long strides, the body low at the front."""
+    """v0.1.2: head down, the wedge forward, at a heavy run: it ploughs through what is in front of it. Long strides, the body low at the front.
+    v0.1.6: the shield's lip skims the ground (it went a metre into it)."""
     from anim import Pose, feelers, jaws, mouth, plates, gait, check_planted, A
     S = an.S; c = heavy.BIER; speed = 3.2; T = 1.40; duty = .55; lift = .11; n = round(T * 30) + 1; T = (n - 1) / 30; ph = dict(leg_l1=.0, leg_r2=.10, leg_r1=.5, leg_l2=.60)
     drop = lambda u, p: (lambda x: np.exp(-5 * x) * np.sin(min(x * 2.2, 1) * np.pi))(((u + p) % .5) / .5)
     def f(t, u):
         P = Pose(an); w = lambda k, p=0.: np.sin(2 * np.pi * (k * u + p)); gait(an, P, u, speed, T, duty, ph, lift * S); d = drop(u, .02) - .15
-        P.pos = P.pos + A(.012 * w(2, .1), -.025 * w(1, .05), -c["bob"] * 3.2 * d - .07) * S; P.rot = A(-.035 * w(1, .05), .14 + .035 * d, .025 * w(1, .05))
+        P.pos = P.pos + A(.012 * w(2, .1), -.025 * w(1, .05), -c["bob"] * 3.2 * d - .02) * S; P.rot = A(-.035 * w(1, .05), .07 + .035 * d, .025 * w(1, .05))
         P.add("abd_a", (0, -.10 - .05 * d, -.04 * w(1, -.04))); P.add("abd_b", (0, -.12 - .09 * (drop(u, -.12) - .15), -.05 * w(1, -.12))); plates(P, lambda i: .5 + 2.2 * drop(u, -.03 - .035 * i), .05)
-        P.add("neck", (0, .14, 0)); P.add("head", (0, .16 + .04 * d, -.02 * w(1))); jaws(P, .05); mouth(P, t, T, .5); feelers(P, t, T, .4); P.both("feel_l_a", (0, -.8, 0))
+        P.add("neck", (0, .0, 0)); P.add("head", (0, .01 + .04 * d, -.02 * w(1))); jaws(P, .05); mouth(P, t, T, .5); feelers(P, t, T, .4); P.both("feel_l_a", (0, -.8, 0))
         for sd, q in (("l", .0), ("r", .5)): m = 1 if sd == "l" else -1; P.add(f"arm_{sd}_a", (0, -.05, m * .10)); P.add(f"arm_{sd}_b", (0, -.25 + .06 * w(1, q), m * .12)); P.add(f"arm_{sd}_c", (0, .30 + .06 * w(1, q + .2), 0))   # tucked back behind the wedge
         return P
     ft = an.clip("charge", n, f, True); check_planted(an, ft, speed, duty, ph, n)
