@@ -16,7 +16,7 @@ volumes/*
 CREDITS.md
 brand/README.md
 """.split()
-DATA = ["battle", "paint", "credits.txt"]
+DATA = ["battle", "paint", "credits.txt", "bug_names.json"]  # v0.2.1: the bugs' own words
 
 def run(*a): subprocess.run(a, check=True)
 def text(path, s): os.makedirs(os.path.dirname(path), exist_ok=True); open(path, "w", encoding="utf-8", newline="\r\n").write(s)
