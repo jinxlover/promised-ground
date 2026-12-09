@@ -24,3 +24,12 @@ The sim, View.cs, WarView.cs, Orders.cs (only the contract hunk), SideView.cs (o
 - Raise queue entries show "Household" only: `QueueNow` doesn't carry the shell.
 - Choices: Found goes to the first chosen household; Dig uses the first chosen household with a free Tunnel bug, else -1; a click within 8 m of a lone bug hole of ours digs from that hole.
 - Refusal words are told after any deed starting "order ", "place ", "make ", or "unmake", "learn", "remove".
+
+## Review fixes (all six findings taken)
+1. Small map in a bug war: the men's commander lines and supply lines are no longer copied (`WarMap.Ask`), so neither they nor their mouse-over words show through the fog. Worn roads stay (filtered by what was seen).
+2. "Take back" only on buildings the player grows (`k.CanBuild`: Seam, Gardens, Burrow, Comb); warrens no longer offer it.
+3. `bug_names.json` now has v021-side's top-bar keys (`count.*.short`, `count.psybugs` = Beadles, `sign.nest(s)`, `say.swarm`); `count.coming` is "Coming" (bugui lower-cases it inside "Beadles 2, 3 coming").
+4. The Hive's word on the small map is "Great Comb" (`map.home`).
+5. Every `map.*` and `book.*` word is in the file now.
+6. Add a Beadle / Back to the swarm for several households: each refusal is read, the first is told with how many, e.g. "Not enough (2)".
+Build: Release, 0 errors.

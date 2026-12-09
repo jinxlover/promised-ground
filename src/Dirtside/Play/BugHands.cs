@@ -165,6 +165,8 @@ public sealed class BugHands : IPlayPart
 
     /// <summary>Says why the last bug order was refused, if it was.</summary>
     public static void Told(PlayContext c) { if (_now is { } me && c.Battle is IBugWar b && b.BugWhy is { Length: > 0 } key) me.Say(BugUi.Why(key)); }
+    /// <summary>A refusal key told for several households at once: "Not enough (2)" when more than one was refused.</summary>
+    public static void Tell(string key, int many) { if (_now is { } me) me.Say(many > 1 ? $"{BugUi.Why(key)} ({many})" : BugUi.Why(key)); }
     private void Say(string words) { _said = words; _saidUntil = _clock + 3.5f; }
 
     public void Draw(PlayContext c, IUi ui)

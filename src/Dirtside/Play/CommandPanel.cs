@@ -202,9 +202,9 @@ public sealed partial class Commands
             case "order.packup": PackUpChosen(c); break; case "order.setup": SetUpChosen(c); break; // v0.1.2 (artillery W2, CommandsGuns.cs)
             case "order.tow": TowArm(c); break; case "order.sweep": GiveChosen(c, OrderKind.Sweep, 0, "order sweep"); break;
             // v0.2.1 (v021-bugui): a household's own orders. The rules answer each at once or say why not (IBugWar.BugWhy, told by BugHands).
-            case "order.psybug": GiveChosen(c, OrderKind.Psybug, 1, "order psybug"); BugHands.Told(c); break;
+            case "order.psybug": GiveEachTold(c, OrderKind.Psybug, 1, "order psybug"); break;
             case "order.found": BugHands.ArmFound(c, _chosen); break; case "order.dig": BugHands.ArmDig(c, _chosen); break;
-            case "order.swarm": GiveChosen(c, OrderKind.Auto, 0, "order swarm"); BugHands.Told(c); break;
+            case "order.swarm": GiveEachTold(c, OrderKind.Auto, 0, "order swarm"); break;
         }
     }
     // ---- v0.2.1 (v021-bugui): the household panel's own parts.
@@ -229,6 +229,12 @@ public sealed partial class Commands
     private int _takes = 7;
     /// <summary>v0.1.2 (C0): a contract order to every chosen group, at once (What as given).</summary>
     private void GiveChosen(PlayContext c, OrderKind kind, int what, string deed) { if (_truckN > 0) { for (var k = 0; k < _truckN; k++) Give(c, new Order(kind, -1, What: what, Man: _trucks[k])); c.Deeds.Did(deed); return; } /* v0.1.2 (drive W3): the transports in hand (Unload) */ for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) Give(c, new Order(kind, _g[i].Number, What: what)); c.Deeds.Did(deed); }
+    /// <summary>v0.2.1 (v021-bugui): a household order to each chosen household; the first refusal among them is told, with how many were refused when more than one.</summary>
+    private void GiveEachTold(PlayContext c, OrderKind kind, int what, string deed)
+    {
+        string? why = null; var no = 0; for (var i = 0; i < _n; i++) { if (!_chosen.Contains(_g[i].Number)) continue; Give(c, new Order(kind, _g[i].Number, What: what)); if (c.Battle is IBugWar b && b.BugWhy is { Length: > 0 } key) { why ??= key; no++; } }
+        c.Deeds.Did(deed); if (why is not null) BugHands.Tell(why, no);
+    }
     /// <summary>v0.1.2 (C0): a contract order that wants a place: the next click gives it (as Move does).</summary>
     private void Arm(PlayContext c, OrderKind kind, string deed) { _hand = Hand.Move; _armedKind = kind; _then = false; _saidUntil = 0; c.Deeds.Did(deed); }
 

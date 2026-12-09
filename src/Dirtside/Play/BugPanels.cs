@@ -26,7 +26,7 @@ public sealed class BugPanels
         lock (_beadles)
         {
             if (_beadles.TryGetValue((with, coming), out var s)) return s; var word = BugUi.Word("count.beadles", "Beadles");
-            return _beadles[(with, coming)] = coming > 0 ? $"{word} {with}, {coming} {BugUi.Word("count.coming", "coming")}" : $"{word} {with}";
+            return _beadles[(with, coming)] = coming > 0 ? $"{word} {with}, {coming} {BugUi.Word("count.coming", "Coming").ToLowerInvariant()}" : $"{word} {with}";
         }
     }
 
@@ -53,7 +53,7 @@ public sealed class BugPanels
         if (b.HealthFull > 0) ui.Text(Health(b), Ui.Bone, 14);
         var place = -1; for (var i = 0; i < _placesN; i++) if (_places[i].Building == b.Number) place = i;
         if (place >= 0 && !b.Ruin && b.Built >= 1) Place(c, ui, w, b, _places[place]);
-        if (k.Does is not (Purpose.Headquarters or Purpose.BugHole))
+        if (k.CanBuild && k.Does is not (Purpose.Headquarters or Purpose.BugHole)) // only what the player grows (warrens are the land's, not taken back)
         {
             ui.Space(4); ui.Call("building.remove");
             if (ui.Button(BugUi.Word("button.remove", "Take back"), 140)) { c.Battle.Give(new Order(OrderKind.Remove, b.Number)); c.Deeds.Did("remove"); BugHands.Told(c); if (b.Built < 1) c.ChosenBuilding = -1; }

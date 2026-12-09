@@ -114,7 +114,7 @@ public sealed class WarMap : IPlayPart
 
     private void Ask(IWar war)
     {
-        _asked = war.Tick; _tremorsN = war.CopyTremors(_tremors); _aideN = war.CopyAideLines(_aide); _patchesN = war.CopyPatches(_patches); _roadsN = war.CopyRoads(_roads); _linksN = war.CopyLinks(_links); _heardN = war is ISimView heard ? heard.CopyHeard(_heard) : 0; _linesN = war.CopyLines(_lines); _nestsN = Bugs && war is IBugWar bw ? bw.CopyNests(_nests) : 0; _ways.Clear(); for (var i = 0; i < _linesN; i++) { var n = war.CopyLineWay(_lines[i], _way); if (n < 2 && war.Building(_lines[i].From, out var f) && war.Building(_lines[i].To, out var t)) { _way[0] = new(f.X, f.Z); _way[1] = new(t.X, t.Z); n = 2; } if (n >= 2) _ways.Add((_way[..n], _lines[i])); }
+        _asked = war.Tick; _tremorsN = war.CopyTremors(_tremors); _aideN = Bugs ? 0 : war.CopyAideLines(_aide); /* v0.2.1: the men's commander lines and supply lines are theirs, never on the bug player's map */ _patchesN = war.CopyPatches(_patches); _roadsN = war.CopyRoads(_roads); _linksN = war.CopyLinks(_links); _heardN = war is ISimView heard ? heard.CopyHeard(_heard) : 0; _linesN = Bugs ? 0 : war.CopyLines(_lines); _nestsN = Bugs && war is IBugWar bw ? bw.CopyNests(_nests) : 0; _ways.Clear(); for (var i = 0; i < _linesN; i++) { var n = war.CopyLineWay(_lines[i], _way); if (n < 2 && war.Building(_lines[i].From, out var f) && war.Building(_lines[i].To, out var t)) { _way[0] = new(f.X, f.Z); _way[1] = new(t.X, t.Z); n = 2; } if (n >= 2) _ways.Add((_way[..n], _lines[i])); }
     }
 
     private static Vector4 Ink(LineState s) => s switch { LineState.Moving => Green with { X = 0.45f, Y = 0.75f }, LineState.Waiting => Amber, LineState.Cut => Red, _ => Dim };
@@ -185,7 +185,7 @@ public sealed class WarMap : IPlayPart
             if (b.Side != _me || b.Ruin || b.Kind >= s.Kinds.Count || s.Kinds[b.Kind].Does != Purpose.Headquarters) continue; var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 2)) return; var r = Look.Ship * k;
             var rim = Look.ShipRim; var ri = rim.Length >= 4 ? new Vector4(rim[0], rim[1], rim[2], rim[3]) : Bone; ui.Box(q - new Vector2(r + 2.6f), new Vector2(2 * r + 5.2f), ri, 3);
             ui.Box(q - new Vector2(r + 1.2f), new Vector2(2 * r + 2.4f), b.Number == c.ChosenBuilding ? Bone : new Vector4(0, 0, 0, 0.9f), 1); ui.Box(q - new Vector2(r), new Vector2(2 * r), new Vector4(0.95f, 0.24f, 0.02f, 1), 2);
-            var name = Bugs ? BugUi.Word("map.home", "Comb") : "Ship"; var wide = Bugs && ui is Ui mu ? mu.Measure(name, 12) : 28; // v0.2.1: the player's own headquarters
+            var name = Bugs ? BugUi.Word("map.home", "Great Comb") : "Ship"; var wide = Bugs && ui is Ui mu ? mu.Measure(name, 12) : 28; // v0.2.1: the player's own headquarters
             var word = new Vector2(q.X + r + 5, q.Y - 7); if (word.X + wide + 2 > _at.X + _size.X) word.X = q.X - r - 5 - wide; if (word.Y < _at.Y + 2) word.Y = q.Y + r + 3;
             if (OnCompass(word)) word = new Vector2(word.X < q.X ? q.X + r + 5 : word.X, word.Y); if (OnCompass(word)) word.Y = q.Y + r + 3; ui.TextAt(word, name, Bone, 12); return; // v0.1.3 (playtest #26): never on the compass either
         }
