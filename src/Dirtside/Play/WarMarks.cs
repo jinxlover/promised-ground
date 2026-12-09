@@ -129,6 +129,9 @@ public sealed class WarMarks : IPlayPart, IMarks
         var lo = Vector2.Min(a, b); var hi = Vector2.Max(a, b); for (var m = 0; m < _marksN; m++) { ref var q = ref _marks[m]; if (!q.Ours || Show(q.Sign) < 0.5f || q.At.X < lo.X || q.At.Y < lo.Y || q.At.X > hi.X || q.At.Y > hi.Y) continue; for (var i = q.First; i >= 0; i = _next[i]) if (_things[i].Group >= 0) groups.Add(_things[i].Group); }
     }
 
+    private readonly List<Vector4> _panels = new(32);
+    /// <summary>v0.1.8 (ui, item 12): the sign's box touches a panel drawn now (the top bar, the ship's panel, the corner map...).</summary>
+    private bool UnderPanel(in Mark q) { var h = Half(q) + new Vector2(2); foreach (var p in _panels) if (q.At.X + h.X > p.X && q.At.X - h.X < p.Z && q.At.Y + h.Y > p.Y && q.At.Y - h.Y < p.W) return true; return false; }
     private static Vector2 Half(in Mark q) => q.Sign switch { Sign.Ship or Sign.Hive => new(24, 13), Sign.Truck => new(q.Count > 1 ? 15 : 9, 7), Sign.Building => new(10, 10), Sign.Base => new(15, 11), Sign.Bugs => new(13, 11), _ => new(q.Count > 1 ? 18 : 13, 11) };
 
     public void Draw(PlayContext c, IUi ui)
@@ -136,10 +139,10 @@ public sealed class WarMarks : IPlayPart, IMarks
         AideLines(c, ui); Rally(c, ui); Gather(c); _size = ui.Size; if (_marksN == 0) return; var now = c.Battle.Tick / (float)ISimView.TicksPerSecond; var project = (ui as Ui)?.Project; if (project is null) return;
         // Order on the window: fights, buildings, trucks, bugs, our people on top.
         for (var m = 0; m < _marksN; m++) { ref var q = ref _marks[m]; q.At = project(new Vector2(q.X, q.Z), 1, out var at) ? at : new Vector2(-9999); }
-        Apart();
+        Apart(); _panels.Clear(); (ui as Ui)?.Panels(_panels); // v0.1.8 (ui, item 12): a sign under a panel or the top bar is not drawn through it
         for (var layer = 0; layer < 4; layer++) for (var m = 0; m < _marksN; m++)
         {
-            ref var q = ref _marks[m]; if (Layer(q.Sign) != layer || q.At.X < -40 || q.At.Y < -40 || q.At.X > _size.X + 40 || q.At.Y > _size.Y + 40) continue; var a = Show(q.Sign); if (a <= 0) continue; One(ui, q, a, now); if (q.Sign != Sign.Fight) { var h = Half(q); c.Labels.Keep(q.At - h - new Vector2(2), h * 2 + new Vector2(4)); } /* v0.1.2 (rtsui; issue 13): a sign keeps its place clear of labels */ if (q.Ours && q.Count == 1 && c.KeyOf is { } keyOf && _things[q.First].Group >= 0 && keyOf(_things[q.First].Group) is >= 0 and var key) { var h = Half(q); ui.TextAt(q.At + new Vector2(h.X + 2, -h.Y - 4), Numbers[key], Amber with { W = a }, 12); } // gap 32: the number key it is on
+            ref var q = ref _marks[m]; if (Layer(q.Sign) != layer || q.At.X < -40 || q.At.Y < -40 || q.At.X > _size.X + 40 || q.At.Y > _size.Y + 40 || UnderPanel(q)) continue; var a = Show(q.Sign); if (a <= 0) continue; One(ui, q, a, now); if (q.Sign != Sign.Fight) { var h = Half(q); c.Labels.Keep(q.At - h - new Vector2(2), h * 2 + new Vector2(4)); } /* v0.1.2 (rtsui; issue 13): a sign keeps its place clear of labels */ if (q.Ours && q.Count == 1 && c.KeyOf is { } keyOf && _things[q.First].Group >= 0 && keyOf(_things[q.First].Group) is >= 0 and var key) { var h = Half(q); ui.TextAt(q.At + new Vector2(h.X + 2, -h.Y - 4), Numbers[key], Amber with { W = a }, 12); } // gap 32: the number key it is on
         }
         _over = At(_mouse); if (_over >= 0) Tell(c, ui, _marks[_over]);
     }

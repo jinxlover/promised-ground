@@ -115,6 +115,7 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         if (input.Wheel != 0)
         {
             _openTo = 0; // v0.1.7b (review): zooming leaves the spectate opening's pitch; the view eases back to the usual pitch for its width
+            _outward = input.Wheel < 0; if (_outward) _hold = null; // v0.1.8 (ui, item 12): out about the middle of the screen, so a wide look stays over what was in view; in toward the cursor
             // Small steps near the ground, larger ones far out: some thirty notches from a soldier to the planet.
             for (var left = input.Wheel; left != 0;) { var one = Math.Clamp(left, -1, 1); left -= one; _width = Math.Clamp(_width * MathF.Pow(_width < 100 ? 1.18f : _width < 1000 ? 1.25f : 1.34f, -one * ZoomSpeed), Least, Most); } _zooming = true; // v0.1.2 (rtsui, gap 43): the zoom speed
         }
@@ -122,7 +123,7 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         if (_hold is not null && Vector2.Distance(_holdMouse, input.Mouse) > 1.5f) _hold = null;
         if (MathF.Abs(MathF.Log(_width / camera.ViewWidthMetres)) > 0.002f)
         {
-            if (_zooming && _go is null && _hold is null && Following is null) { _hold = Under(input.Mouse); _holdMouse = input.Mouse; } // following: the zoom keeps what is followed in the middle
+            if (_zooming && !_outward && _go is null && _hold is null && Following is null) { _hold = Under(input.Mouse); _holdMouse = input.Mouse; } // following: the zoom keeps what is followed in the middle
             camera.ViewWidthMetres *= MathF.Exp(MathF.Log(_width / camera.ViewWidthMetres) * (1 - MathF.Exp(-dt * 12))); Tilt(); Keep();
             Follow(dt); if (_zooming && _hold is { } h) for (var pass = 0; pass < 2; pass++) { Put(camera.Focus.Y); if (Under(_holdMouse) is { } n) { var d = h - n; var most = camera.ViewWidthMetres * 0.25f; if (d.Length() > most) d *= most / d.Length(); Move(d); } }
         }
@@ -131,6 +132,7 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
         // The height it looks at follows the ground softly, so trenches and craters don't shake the picture.
         Origin(MathF.Max(1200, camera.ViewWidthMetres * 0.4f)); if (!_zooming) Follow(dt); Put(camera.Focus.Y);
     }
+    private bool _outward;
     private void Follow(float dt) => Put(camera.Focus.Y + (ground(X, Z) - camera.Focus.Y) * (1 - MathF.Exp(-dt * 7)));
 
     private void Tilt() => camera.PitchDeg = PitchFor(camera.ViewWidthMetres) + _tilt + _open;
