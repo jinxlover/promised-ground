@@ -197,6 +197,8 @@ void main()
         lit.albedo = mix(lit.albedo, a, farPool); lit.roughness = mix(lit.roughness, fluidRough(0.0, smoothstep(lp.rules.x, lp.rules.y, wetNow.z), 1.0 - farJuice), farPool);
         lit.metallic = mix(lit.metallic, fluidMetal(0.0, 1.0 - farJuice), farPool); lit.normal = normalize(mix(lit.normal, lit.geometricNormal, farPool)); lit.translucency *= 1.0 - farPool;
     }
+    // v0.1.7 (item 4): under the card's own pools the floor is seen through the liquid, tinted and darker with depth, without a shine of its own (liquid_common.glsl).
+    { float under_; lit.albedo *= poolSwallows(worldPosition, whole, under_); lit.roughness = mix(lit.roughness, 1.0, under_); lit.metallic *= 1.0 - under_; }
     lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.95, smoothstep(-0.2, -1.3, sunk));
     if (puddle > 0.0)
     {

@@ -7,10 +7,11 @@ namespace Dirtside.Liquid;
 /// <summary>
 /// How blood and bug juice look, from planet.json "look" (blood, juice, juiceMetal) and its "liquid" block (Build 5, liquid-look W3). The colours live in the data file
 /// only: every key is needed, and a missing one stops the picture with its name. Human blood is red; bug juice is purple, shimmering and metallic. The frame block carries
-/// them to every gore, crowd, ground and liquid shader (lighting.glsl look*).
+/// them to every gore, crowd, ground and liquid shader (lighting.glsl look*). v0.1.7 (item 4): how a pool lets the floor show through (absorb, a metre; murk, metres of
+/// cloud that hide the floor) and its small wind ripples.
 /// </summary>
 public readonly record struct LiquidColours(Vector4 Blood, Vector4 Juice, Vector4 BloodDeep, Vector4 BloodDry, Vector4 BloodThrough, Vector4 JuiceDeep, Vector4 JuiceDry, Vector4 JuiceThrough,
-    Vector4 SoakBlood, Vector4 SoakJuice, Vector4 Film)
+    Vector4 SoakBlood, Vector4 SoakJuice, Vector4 Film, Vector4 PoolBlood, Vector4 PoolJuice)
 {
     private static BattleData.PlanetLook? _last; private static LiquidColours _cached; private static readonly object Gate = new();
     private static readonly Lazy<BattleData.PlanetLook> Game = new(() => BattleData.Load().Look);
@@ -29,7 +30,8 @@ public readonly record struct LiquidColours(Vector4 Blood, Vector4 Juice, Vector
             new Vector4(C(l.BloodThrough, "bloodThrough"), N(l.SoakDarken, "soakDarken")), new Vector4(C(l.JuiceDeep, "juiceDeep"), N(l.JuiceRough, "juiceRough")),
             new Vector4(C(l.JuiceDry, "juiceDry"), N(l.JuiceDryMetal, "juiceDryMetal")), new Vector4(C(l.JuiceThrough, "juiceThrough"), N(l.JuiceSetRough, "juiceSetRough")),
             new Vector4(C(l.SoakBlood, "soakBlood"), N(l.SoakTint, "soakTint")), new Vector4(C(l.SoakJuice, "soakJuice"), N(l.PlumeStrength, "plumeStrength")),
-            new Vector4(N(l.Shimmer, "shimmer"), N(l.ShimmerSet, "shimmerSet"), N(l.FilmScale, "filmScale"), 0));
+            new Vector4(N(l.Shimmer, "shimmer"), N(l.ShimmerSet, "shimmerSet"), N(l.FilmScale, "filmScale"), N(l.Ripple, "ripple")),
+            new Vector4(C(l.BloodAbsorb, "bloodAbsorb"), N(l.BloodMurk, "bloodMurk")), new Vector4(C(l.JuiceAbsorb, "juiceAbsorb"), N(l.JuiceMurk, "juiceMurk"))); // v0.1.7 (item 4)
     }
 
     private static InvalidDataException Missing(string key) => new($"planet.json \"look\" \"liquid\": the key \"{key}\" is missing or not a number (or an [r, g, b] colour). Blood and bug juice take their colours from there only.");
@@ -40,6 +42,6 @@ public readonly record struct LiquidColours(Vector4 Blood, Vector4 Juice, Vector
         LiquidColours v;
         lock (Gate) { if (!ReferenceEquals(k, _last)) { _cached = From(k); _last = k; } v = _cached; }
         c.LookBlood = v.Blood; c.LookJuice = v.Juice; c.LookBloodDeep = v.BloodDeep; c.LookBloodDry = v.BloodDry; c.LookBloodThrough = v.BloodThrough;
-        c.LookJuiceDeep = v.JuiceDeep; c.LookJuiceDry = v.JuiceDry; c.LookJuiceThrough = v.JuiceThrough; c.LookSoakBlood = v.SoakBlood; c.LookSoakJuice = v.SoakJuice; c.LookFilm = v.Film;
+        c.LookJuiceDeep = v.JuiceDeep; c.LookJuiceDry = v.JuiceDry; c.LookJuiceThrough = v.JuiceThrough; c.LookSoakBlood = v.SoakBlood; c.LookSoakJuice = v.SoakJuice; c.LookFilm = v.Film; c.LookPoolBlood = v.PoolBlood; c.LookPoolJuice = v.PoolJuice;
     }
 }

@@ -79,5 +79,6 @@ public sealed partial class BattleData
     /// and stops with the missing one's name (Dirtside.Liquid.LiquidColours). No defaults in code: the colours live in the data file only.</summary>
     public sealed record LiquidLook(float[]? BloodDeep = null, float[]? BloodDry = null, float[]? BloodThrough = null, float[]? JuiceDeep = null, float[]? JuiceDry = null, float[]? JuiceThrough = null,
         float[]? SoakBlood = null, float[]? SoakJuice = null, float? BloodRough = null, float? BloodDryRough = null, float? JuiceRough = null, float? JuiceSetRough = null, float? JuiceDryMetal = null,
-        float? Shimmer = null, float? ShimmerSet = null, float? FilmScale = null, float? SoakDarken = null, float? SoakTint = null, float? PlumeStrength = null);
+        float? Shimmer = null, float? ShimmerSet = null, float? FilmScale = null, float? SoakDarken = null, float? SoakTint = null, float? PlumeStrength = null,
+        float[]? BloodAbsorb = null, float[]? JuiceAbsorb = null, float? BloodMurk = null, float? JuiceMurk = null, float? Ripple = null); // v0.1.7 (item 4): pools read as liquid (Liquid/LiquidColours.cs)
 }

@@ -81,4 +81,40 @@ bool inFine(vec2 map)
     vec2 cell = map / FINE_CELL;
     return all(greaterThanEqual(cell, lp.fine.xy)) && all(lessThan(cell, lp.fine.zw));
 }
+// v0.1.7 (item 4): the card's own pool over a point (map metres), between the four nearest fine cells: its top (m), the juice share and how much of the four are wet
+// (0..1, bilinear). False where none of them is wet. The ground uses it to show the floor through the liquid.
+bool fineTop(vec2 map, out float top, out float juice, out float wet)
+{
+    vec2 g = map / FINE_CELL - 0.5; ivec2 i = ivec2(floor(g)); vec2 f = g - vec2(i);
+    top = 0.0; juice = 0.0; wet = 0.0; float w = 0.0;
+    for (int k = 0; k < 4; k++)
+    {
+        ivec2 c = i + ivec2(k & 1, k >> 1); float b = ((k & 1) == 1 ? f.x : 1.0 - f.x) * ((k >> 1) == 1 ? f.y : 1.0 - f.y);
+        if (fineState(c) == 0) continue;
+        int n = fineIndex(c); vec4 v = fineCells[n];
+        if (v.x <= 0.0015) continue;
+        top += (fineGround[n] + v.x) * b; juice += v.y * b; w += b;
+    }
+    if (w <= 1e-4) return false;
+    top /= w; juice /= w; wet = w; return true;
+}
+#ifndef LIQUID_WRITES // the flow has no frame block
+// v0.1.7 (item 4, the owner: full pools read as empty or painted holes): the floor at p (picture place; map its map metres) as seen through the card's pool over it: what
+// it keeps of each colour (multiply its albedo by it) and how much it lies under liquid (0..1; under liquid the floor has no shine of its own, the surface has it). The light
+// goes down through the liquid and back up to the eye (bent steeper as it enters, index ~1.33), and each metre swallows some of each colour (look.liquid bloodAbsorb,
+// juiceAbsorb): at the edge and in the shallows the floor shows, tinted red or violet; where it is deep it goes dark. Needs lighting.glsl's frame block.
+vec3 poolSwallows(vec3 p, vec2 map, out float under)
+{
+    under = 0.0; float top, juice, wet;
+    if (lp.coarse.z <= 0.0 || !inFine(map) || !fineTop(map, top, juice, wet)) return vec3(1.0);
+    float d = max(top - p.y, 0.0) * smoothstep(0.25, 0.75, wet);
+    if (d <= 0.0) return vec3(1.0);
+    vec3 v = normalize(frame.camera.xyz - p); float sy = frame.sunDirection.y;
+    float cosEye = sqrt(max(1.0 - (1.0 - v.y * v.y) / 1.77, 0.0)), cosSun = sqrt(max(1.0 - (1.0 - sy * sy) / 1.77, 0.0));
+    float path = d * (1.0 / max(cosEye, 0.3) + 1.0 / max(cosSun, 0.3));
+    vec3 absorb = mix(frame.lookPoolBlood.rgb, frame.lookPoolJuice.rgb, clamp(juice, 0.0, 1.0));
+    under = smoothstep(0.0, 0.006, d);
+    return mix(vec3(1.0), exp(-absorb * path), under);
+}
+#endif
 #endif

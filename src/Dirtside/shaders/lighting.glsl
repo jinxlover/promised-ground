@@ -126,7 +126,7 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 lookJuiceThrough;    // rgb light through thin juice, w roughness once set
     vec4 lookSoakBlood;       // rgb soil soaked with blood, w how much soil takes the colour
     vec4 lookSoakJuice;       // rgb soil soaked with juice, w plume strength
-    vec4 lookFilm;            // x shimmer, y shimmer left once set, z bands
+    vec4 lookFilm;            // x shimmer, y shimmer left once set, z bands, w (v0.1.7) small ripples the wind raises on a pool
     vec4 lookColour[LOOK_SLOTS]; // the look's colours, slot by slot (LOOK_* below), rgb
     // How the ground varies over the planet (look-wire W4, planet.json "look" "ground"; Ground/GroundNumbers.cs fills them).
     vec4 lookGround;          // x share alive, y fleshy patches, z pale caps, w pale ash drifts
@@ -144,6 +144,8 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 outputSize;          // the picture TAA rebuilds (the window's): w, h, 1/w, 1/h; screen is the render's, which may be smaller
     vec4 fog;                 // the fog grid for far and old smoke (Render/FogGrid.cs): x slices, y farthest slice (m), z 1 = in use, w strength
     vec4 wind;                // v0.1.7 (item 6; Render/WindNow.cs): xy the way the wind blows (unit, x and z), zw how far a 1 m/s wind has carried the air (m)
+    vec4 lookPoolBlood;       // v0.1.7 (item 4): a pool of blood: rgb what a metre of it swallows of each colour, w metres of it whose cloud hides the floor
+    vec4 lookPoolJuice;       // the same for bug juice
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;

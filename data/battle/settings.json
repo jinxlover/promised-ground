@@ -488,7 +488,10 @@
       "filmScale": {"name": "Shimmer bands", "means": "More gives more bands of colour. The picture only.", "range": [0.2, 10], "acts": "new", "more": true},
       "soakDarken": {"name": "How dark soaked soil gets", "means": "The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
       "soakTint": {"name": "How much soaked soil takes the colour", "means": "The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
-      "plumeStrength": {"name": "Plume where blood runs into a river", "means": "How strongly it colours the water. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true}
+      "plumeStrength": {"name": "Plume where blood runs into a river", "means": "How strongly it colours the water. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},
+      "bloodMurk": {"name": "Blood that hides the floor (m)", "means": "Deeper than this, a pool of blood hides what lies under it.", "range": [0.01, 1], "acts": "new", "more": true},
+      "juiceMurk": {"name": "Bug juice that hides the floor (m)", "means": "Deeper than this, a pool of bug juice hides what lies under it.", "range": [0.01, 1], "acts": "new", "more": true},
+      "ripple": {"name": "Ripples on pools", "means": "The small ripples the wind raises on blood and bug juice.", "range": [0, 0.5], "acts": "new", "more": true}
     } },
     { "tab": "Planet", "group": "How the ground varies", "at": "planet.look.ground", "numbers": {
       "alive": {"name": "Living ground at landing", "means": "Share of the land alive with fungus; the rest is ash and basalt. The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true},

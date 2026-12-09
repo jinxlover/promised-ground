@@ -1,6 +1,8 @@
 #version 450
 // Inside the trench: wet trodden floor with standing water, walls of cut earth, chalk below, spade marks running down them.
 #include "ground_surface.glsl"
+#define LIQUID_SET 2
+#include "liquid_common.glsl"
 layout(location = 0) in vec3 worldPosition;
 layout(location = 1) in vec3 worldNormal;
 layout(location = 2) in vec4 along;
@@ -27,6 +29,8 @@ void main()
         vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), n)); s.bend.x += (fine.g - 0.5) * 0.5;
         lit.albedo = s.albedo; lit.roughness = s.rough; lit.normal = normalize(n - t * s.bend.x + cross(n, t) * s.bend.y); lit.occlusion = s.ao * mix(1.0, 0.8, clamp(uv.y / depth, 0.0, 1.0)); lit.albedo *= 1.25;
     }
+    // v0.1.7 (item 4): blood or juice standing in the trench: its floor and the foot of its walls are seen through the liquid (liquid_common.glsl).
+    { float under_; lit.albedo *= poolSwallows(worldPosition, worldPosition.xz + pc.origin.zw, under_); lit.roughness = mix(lit.roughness, 1.0, under_); lit.metallic *= 1.0 - under_; }
     // Sunlight thrown back by the wall across, which no shadow map knows.
     rtBias = rtGroundBias(worldPosition); // RT
     outColour = vec4(shade(lit, worldPosition) + lit.albedo * frame.sunColour.rgb * vec3(1.0, 0.88, 0.70) * 0.075, 1.0);
