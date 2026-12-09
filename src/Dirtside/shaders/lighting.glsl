@@ -173,7 +173,7 @@ uint pointLightsAt(vec3 p)
 }
 
 // v0.1.2 (lasers W2, B16 3.2): the bolts' own lights (Render/BoltLights.cs; a test holds the struct, the head and BOLT_CELLS to the C# twins). Line lights from 'from' to 'to'
-// (from.w their reach, m), binned into a grid of BOLT_CELLS squares of the ground round the camera: boltCells[cell] = first | count << 24 into the lists after the grid.
+// (from.w their reach, m; v0.1.8 round 2: to.w their reach on surfaces, m), binned into a grid of BOLT_CELLS squares of the ground round the camera: boltCells[cell] = first | count << 24 into the lists after the grid.
 #define BOLT_CELLS 128
 struct BoltLight { vec4 from; vec4 to; vec4 colour; };
 layout(std430, set = 0, binding = 5) readonly buffer BoltLightBuffer
@@ -628,11 +628,13 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     {
         BoltLight l = boltLights[boltCells[boltFirst + k]];
         vec3 d = boltNearest(l, p) - p;
-        float dist2 = dot(d, d), r2 = l.from.w * l.from.w;
+        // v0.1.8 (round 2, item 8): on surfaces a bolt lights within its ground reach (to.w: look.bolts.groundReach of its reach), fading out softly over all of it (smoothstep
+        // on the distance, then squared), so no pool tens of metres wide with a hard rim. Smoke and the air keep the whole reach (from.w).
+        float rs = l.to.w > 0.0 ? l.to.w : l.from.w, dist2 = dot(d, d), r2 = rs * rs;
         if (dist2 >= r2)
             continue;
         vec3 pl = d * inversesqrt(max(dist2, 1e-4));
-        float window = clamp(1.0 - pow(dist2 / r2, 2.0), 0.0, 1.0);
+        float x = sqrt(dist2 / r2), window = 1.0 - x * x * (3.0 - 2.0 * x);
         // v0.1.3 (look, playtest #27): a share of the light falls on surfaces, and within boltAir.w metres it grows no stronger: men by a bolt are lit, never bleached.
         float atten = window * window / (dist2 + max(boltAir.w * boltAir.w, 0.01)) * boltAir.z;
         float pnl = max(dot(n, pl), 0.0) * 0.85 + 0.15 * float(s.translucency > 0.0);

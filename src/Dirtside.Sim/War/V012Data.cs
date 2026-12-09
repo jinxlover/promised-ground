@@ -111,7 +111,7 @@ public sealed partial class BattleData
         float NightAir = 1, float BurnCool = 3, float Scorch = 0.6f, float Smoulder = 4, int Empties = 512, float EmptiesFade = 60, float Light = 40, BoltReach? Reach = null, float Cell = 8,
         int PerCell = 24, int InAir = 16, int InVolume = 8, float Smoke = 0.25f, float Flash = 0.08f, float Muzzle = 0.05f, float SleeveHeat = 6, float ScorchSize = 0.25f,
         float OnSurfaces = 0.4f, float Soft = 1.5f, float HeatHits = 6, float HeatFade = 1, float InSmoke = 1, float Marks = 1, float AirWidth = 1.5f, float NightAirWidth = 2,
-        float AirMost = 0.25f, float SmokeMost = 2);
+        float AirMost = 0.25f, float SmokeMost = 2, float GroundReach = 0.5f); // v0.1.8 (round 2, item 8): GroundReach, the share of its reach within which a bolt lights the ground, men and bugs, fading softly to nothing at its edge
     /// <summary>lasers W2: how far each weapon's bolt lights (m).</summary>
     public sealed record BoltReach(float Rifle = 6, float Gun = 8, float Marksman = 5, float Shortgun = 4, float Pistol = 6);
     public sealed record BoltColours(float[]? Rifle = null, float[]? Pistol = null, float[]? Gun = null, float[]? Marksman = null, float[]? Shortgun = null);

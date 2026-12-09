@@ -84,10 +84,11 @@ public sealed unsafe class BoltLights : IDisposable
     /// <summary>A new frame: no lights yet.</summary>
     public void Begin() => _n = 0;
 
-    /// <summary>A line light from a to b (picture place), lighting within <paramref name="reach"/> metres, <paramref name="colour"/> times brightness. Give the nearest first. False: full.</summary>
-    public bool Add(Vector3 a, Vector3 b, float reach, Vector3 colour)
+    /// <summary>A line light from a to b (picture place), lighting within <paramref name="reach"/> metres, <paramref name="colour"/> times brightness. Give the nearest first. False: full.
+    /// <paramref name="ground"/> (v0.1.8 round 2): how far it lights surfaces (0: its whole reach).</summary>
+    public bool Add(Vector3 a, Vector3 b, float reach, Vector3 colour, float ground = 0)
     {
-        if (_n >= MaxLights || reach <= 0) return false; _list[_n++] = new BoltLight { From = new Vector4(a, reach), To = new Vector4(b, 0), Colour = new Vector4(colour, 0) }; return true;
+        if (_n >= MaxLights || reach <= 0) return false; _list[_n++] = new BoltLight { From = new Vector4(a, reach), To = new Vector4(b, ground > 0 ? MathF.Min(ground, reach) : reach), Colour = new Vector4(colour, 0) }; return true; // v0.1.8 (round 2, item 8): To.W, its reach on surfaces
     }
 
     /// <summary>Bins this frame's lights round <paramref name="centre"/> (the camera) and writes them for the card. perCell: most lights a square; inAir, inVolume: lights the air's

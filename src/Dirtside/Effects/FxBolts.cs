@@ -143,12 +143,12 @@ public sealed unsafe class FxBolts : IParticleEffect, IPostBolts, IDisposable
         for (var k = 0; k < n && lights.Count < most; k++)
         {
             ref var o = ref _all[_order[k]]; var t = (float)(Now - o.Start); var head = MathF.Min(t * o.Speed, o.End); var tail = MathF.Max(0.35f, t * o.Speed - o.Length);
-            lights.Add(o.From + o.Dir * tail, o.From + o.Dir * head, ReachOf(o.Weapon, look), _colour[o.Weapon] * bright);
+            lights.Add(o.From + o.Dir * tail, o.From + o.Dir * head, ReachOf(o.Weapon, look), _colour[o.Weapon] * bright, ReachOf(o.Weapon, look) * look.GroundReach); // v0.1.8 round 2 (item 8): a smaller pool on the ground
         }
         for (var f = 0; f < MaxFlashes && lights.Count < most; f++)
         {
             ref var g = ref _flashes[f]; var t = (float)(Now - g.Start); if (g.Life <= 0 || t < 0 || t > g.Life) continue; var left = 1 - t / g.Life;
-            lights.Add(g.At, g.At + new Vector3(0, 0.05f, 0), ReachOf(g.Weapon, look) * 0.8f, _colour[g.Weapon] * (bright * g.Strength * left));
+            lights.Add(g.At, g.At + new Vector3(0, 0.05f, 0), ReachOf(g.Weapon, look) * 0.8f, _colour[g.Weapon] * (bright * g.Strength * left), ReachOf(g.Weapon, look) * 0.8f * look.GroundReach);
         }
         lights.End(eye, look.Cell, look.PerCell, look.InAir, look.InVolume, look.Air + look.NightAir * Night);
 
