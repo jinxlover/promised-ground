@@ -232,6 +232,10 @@ def build(kinds, models_in, out_dir):
         clips_of = {"soldier_officer": "soldier_sergeant"}.get(src, src)
         if grip and grip != "tube" and os.path.exists(os.path.join(ROOT, "assets", "anim", f"{clips_of}_fp_reload.wlanim")):  # v0.1.5 (fp): his reload as the eye sees it (fp_clips.py)
             body = copy.deepcopy(body); body["acts"]["Reload"] = dict(body["acts"]["Reload"], clip="fp_reload")
+        if grip == "pistol":  # v0.1.8 (fp, round 15 s4/o4_sprint): the sergeant's run clip pumps his free left arm and swings the gun in one hand, so in the eye the left hand's
+            # closed grip hung open in the air (a finger bent back) and the gun's grip ran through the right hand. Sprinting, he keeps both hands where the aim has them; the held
+            # view's sprint turn and tilt (steer.json held.sprintTurn, sprintTilt) carry the gun low and across. The officer plays the sergeant's clips.
+            body = copy.deepcopy(body); body["acts"]["Run"] = dict(body["acts"]["Run"], clip=body["acts"]["Aim"]["clip"])
         m["lods"] = [prims for _ in m["lods"]]; path = os.path.join(out_dir, kind + ".fp.glb"); G.save(m, path, "Dirtside build_fp.py")
         b = copy.deepcopy(body); b["_"] = (f"{kind}'s arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from {src}. It plays {src}'s clips and wears its textures (CrowdKind.ViewOf); "
                                            f"keep it the same as {src}.body.json.")
