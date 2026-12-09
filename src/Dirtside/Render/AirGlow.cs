@@ -8,15 +8,18 @@ namespace Dirtside.Render;
 /// <summary>
 /// v0.2 (performance, Step 2b of docs/PERFORMANCE_FIXES.md): the bolts' glow in the air, worked out once a frame. Every lit pixel of the ground, men, bugs and buildings
 /// looped over up to look.bolts.inAir bolts in lighting.glsl hazed (two arc tangents and a square root each), twice where the haze was asked twice. Now one small compute
-/// pass (shaders/air_glow.comp) fills a grid over the picture, the fog grid's shape (<see cref="FogGrid"/>: <see cref="Across"/> x <see cref="Down"/> cells,
-/// <see cref="Slices"/> slices spaced evenly in log distance), with the glow gathered from the camera to each cell's far side along its middle ray, and hazed reads that.
+/// pass (shaders/air_glow.comp) fills a grid over the picture (<see cref="Across"/> x <see cref="Down"/> cells, <see cref="Slices"/> slices spaced evenly in log distance
+/// from 2 m to <see cref="FogGrid.Far"/>), and hazed reads that. Each slice of each cell holds two texels: the glow gathered from the camera to the slice's near side, and
+/// what the slice itself adds with where along the ray it rises and how sharply, so a pixel inside a slice gets the rise where the bolt is, not spread over the slice
+/// (review of v02-ground: a man in front of a bolt took half its glow). Twice the fog grid's cells across, so a far bolt's narrow core keeps its brightness.
 /// It runs first thing in the frame, after the bolts are written and before anything lit is drawn. The grid lives in set 0 (<see cref="FrameLighting.AirGlowGrid"/>).
 /// Nothing is allocated per frame.
 /// </summary>
 public sealed unsafe class AirGlow : IDisposable
 {
-    /// <summary>The grid's cells across and down and its slices; lighting.glsl AIR_X, AIR_Y, AIR_SLICES must match (and AIR_NEAR, AIR_FAR the fog grid's 2 m and <see cref="FogGrid.Far"/>).</summary>
-    public const int Across = FogGrid.Across, Down = FogGrid.Down, Slices = FogGrid.Slices;
+    /// <summary>The grid's cells across and down and its slices; lighting.glsl AIR_X, AIR_Y, AIR_SLICES must match (and AIR_NEAR, AIR_FAR 2 m and <see cref="FogGrid.Far"/>).
+    /// The volume is <see cref="Depth"/> deep: two texels a slice.</summary>
+    public const int Across = 256, Down = 144, Slices = 48, Depth = Slices * 2;
 
     private readonly GpuContext _gpu;
     private readonly DescriptorSets _sets = null!;

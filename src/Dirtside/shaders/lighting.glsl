@@ -355,6 +355,18 @@ vec3 hazeKeep(vec3 p)
 }
 
 // v0.1.2 (lasers W2): each near bolt's light scattered by the haze on the way (a point light in even fog, from the middle of its line): a faint glow round a bolt even in clear air.
+// v0.2: a bolt seen along the ray d: t0 how far along its middle is nearest, h how far it is from the ray then, near how much of its glow reaches the ray.
+void boltAlong(BoltLight l, vec3 d, out float t0, out float h, out float near)
+{
+    vec3 m = 0.5 * (l.from.xyz + l.to.xyz) - frame.camera.xyz;
+    // v0.1.8 (night): nearer the ray than look.bolts.soft metres the glow grows no stronger (it was 0.2 m: the line's glow rose 7 times over and bloomed; the bolt itself is drawn).
+    t0 = dot(m, d); h = sqrt(max(dot(m, m) - t0 * t0, max(boltAir.w * boltAir.w, 0.04)));
+    // v0.1.3 (look, playtest #25): by day the glow stays near the beam (a few of its reaches). v0.1.7 fixes: at night too (boltMore.y reaches, look.bolts.nightAirWidth).
+    // Before, at night every pixel took every near bolt's glow falling only as 1 / its distance from the ray, so a few machine guns washed the whole picture red and
+    // rifles and guns together lilac.
+    float r = max(l.from.w, 0.5) * max(boltMore.y, 0.1); near = exp(-h * h / (r * r));
+}
+
 // v0.2 (performance, Step 2b): the glow from the camera along d to 'far' metres, before the cap; the air glow grid (air_glow.comp) holds it worked out once a frame.
 vec3 boltGlowAlong(vec3 d, float far)
 {
@@ -362,28 +374,23 @@ vec3 boltGlowAlong(vec3 d, float far)
     for (uint k = 0u; k < boltInfo.z; k++)
     {
         BoltLight l = boltLights[k];
-        vec3 m = 0.5 * (l.from.xyz + l.to.xyz) - frame.camera.xyz;
-        // v0.1.8 (night): nearer the ray than look.bolts.soft metres the glow grows no stronger (it was 0.2 m: the line's glow rose 7 times over and bloomed; the bolt itself is drawn).
-        float t0 = dot(m, d), h = sqrt(max(dot(m, m) - t0 * t0, max(boltAir.w * boltAir.w, 0.04)));
-        // v0.1.3 (look, playtest #25): by day the glow stays near the beam (a few of its reaches). v0.1.7 fixes: at night too (boltMore.y reaches, look.bolts.nightAirWidth).
-        // Before, at night every pixel took every near bolt's glow falling only as 1 / its distance from the ray, so a few machine guns washed the whole picture red and
-        // rifles and guns together lilac.
-        float r = max(l.from.w, 0.5) * max(boltMore.y, 0.1), near = exp(-h * h / (r * r));
+        float t0, h, near; boltAlong(l, d, t0, h, near);
         glow += l.colour.rgb * (atan((far - t0) / h) + atan(t0 / h)) / h * near;
     }
     return glow * (boltAir.x * 0.02);
 }
 
 // v0.2 (performance, Step 2b; docs/PERFORMANCE_FIXES.md 2.2): every lit pixel of the ground, men, bugs and buildings looped over every bolt for its glow in the air, twice over
-// where the haze was asked twice. Now the glow is worked out once a frame on a grid over the picture (Render/AirGlow.cs, shaders/air_glow.comp), the same shape as the fog
-// grid (FogGrid: 128 x 72 cells, 64 slices spaced evenly in log distance from 2 m to 3000 m), each cell holding the glow gathered from the camera to its far side along its
-// middle ray, exactly as the loop gave it there. A pixel reads it through the same smooth filter across as the fog (fog_apply.comp) and linearly along the ray. A point the
-// picture doesn't show (a ray's hit off screen) still asks the bolts one by one.
-#define AIR_X 128
-#define AIR_Y 72
-#define AIR_SLICES 64
+// where the haze was asked twice. Now the glow is worked out once a frame on a grid over the picture (Render/AirGlow.cs, shaders/air_glow.comp): 256 x 144 cells, 48 slices
+// spaced evenly in log distance from 2 m to 3000 m (the first from the camera). Each slice holds the glow up to its near side and what it adds, with where along the ray
+// that rises and how sharply, so inside a slice the rise is put back where the bolt is, as the loop had it (exact for one bolt a slice; a glow-weighted mean for more).
+// A pixel reads it through the same smooth filter across as the fog (fog_apply.comp). A point the picture doesn't show (a ray's hit off screen) still asks the bolts one by one.
+#define AIR_X 256
+#define AIR_Y 144
+#define AIR_SLICES 48
 #define AIR_NEAR 2.0
 #define AIR_FAR 3000.0
+#define AIR_REACH 64.0 // where and how sharply, in slices, are kept within this (beyond it the rise is as good as even across the slice)
 // FrameLighting.AirGlowBinding must match: after the ray bindings on a card with rays, after the bolts' grid on one without.
 #ifdef RT
 #define AIR_GLOW_BINDING 11
@@ -394,6 +401,18 @@ layout(set = 0, binding = AIR_GLOW_BINDING) uniform sampler3D airGlowGrid;
 
 float airDistance(float s) { return AIR_NEAR * pow(AIR_FAR / AIR_NEAR, s / float(AIR_SLICES)); }
 float airSlice(float d) { return log(max(d, 1e-3) / AIR_NEAR) / log(AIR_FAR / AIR_NEAR) * float(AIR_SLICES); }
+float airSliceStart(float s) { return s < 0.5 ? 0.0 : airDistance(s); } // the first slice starts at the camera
+
+// The grid across at uv in texel layer 'layer' (two a slice): a B-spline from four linear taps, as fog_apply.comp reads the fog, so the cells never show as squares.
+vec4 airGlowAt(vec2 uv, float layer)
+{
+    float z = (layer + 0.5) / float(2 * AIR_SLICES); // a layer's middle: nothing from the next layer mixes in
+    vec2 size = vec2(AIR_X, AIR_Y), t = uv * size - 0.5, i = floor(t), f = t - i, f2 = f * f, f3 = f2 * f;
+    vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0, w3 = f3 / 6.0;
+    vec2 g0 = w0 + w1, g1 = w2 + w3, h0 = (i - 0.5 + w1 / g0) / size, h1 = (i + 1.5 + w3 / g1) / size;
+    return g0.x * g0.y * textureLod(airGlowGrid, vec3(h0.x, h0.y, z), 0.0) + g1.x * g0.y * textureLod(airGlowGrid, vec3(h1.x, h0.y, z), 0.0)
+         + g0.x * g1.y * textureLod(airGlowGrid, vec3(h0.x, h1.y, z), 0.0) + g1.x * g1.y * textureLod(airGlowGrid, vec3(h1.x, h1.y, z), 0.0);
+}
 
 // The bolts' glow on the way from the camera to p (direction d, 'far' metres), before the cap.
 vec3 boltGlowTo(vec3 p, vec3 d, float far)
@@ -406,15 +425,17 @@ vec3 boltGlowTo(vec3 p, vec3 d, float far)
         vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
         if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))))
         {
-            // Across: a B-spline (four linear taps), as fog_apply.comp reads the fog, so the cells never show as squares. Along the ray: linear between the cells' far sides.
-            float s = airSlice(far), z = clamp((s - 0.5) / float(AIR_SLICES), 0.0, 1.0);
-            vec2 size = vec2(AIR_X, AIR_Y), t = uv * size - 0.5, i = floor(t), f = t - i, f2 = f * f, f3 = f2 * f;
-            vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0, w3 = f3 / 6.0;
-            vec2 g0 = w0 + w1, g1 = w2 + w3, h0 = (i - 0.5 + w1 / g0) / size, h1 = (i + 1.5 + w3 / g1) / size;
-            vec3 glow = g0.x * g0.y * textureLod(airGlowGrid, vec3(h0.x, h0.y, z), 0.0).rgb + g1.x * g0.y * textureLod(airGlowGrid, vec3(h1.x, h0.y, z), 0.0).rgb
-                      + g0.x * g1.y * textureLod(airGlowGrid, vec3(h0.x, h1.y, z), 0.0).rgb + g1.x * g1.y * textureLod(airGlowGrid, vec3(h1.x, h1.y, z), 0.0).rgb;
-            // Nearer than the first cell's far side: a share of it, by distance.
-            return s < 1.0 ? glow * clamp(far / airDistance(1.0), 0.0, 1.0) : glow;
+            float z = clamp(floor(airSlice(far)), 0.0, float(AIR_SLICES - 1));
+            vec4 before = airGlowAt(uv, 2.0 * z), adds = airGlowAt(uv, 2.0 * z + 1.0);
+            float ts = airSliceStart(z), te = airDistance(z + 1.0), span = te - ts, x = clamp(far, ts, te);
+            float w = adds.r + adds.g + adds.b, share = (x - ts) / span; // with no glow worth the name, evenly
+            if (w > 1e-6)
+            {
+                // The slice's rise put back where the bolt is: the arc tangent the loop summed, between the slice's sides.
+                float t0 = ts + span * before.a / w, h = max(span * adds.a / w, 1e-3), a = atan((ts - t0) / h);
+                share = (atan((x - t0) / h) - a) / max(atan((te - t0) / h) - a, 1e-7);
+            }
+            return before.rgb + adds.rgb * clamp(share, 0.0, 1.0);
         }
     }
     return boltGlowAlong(d, far);

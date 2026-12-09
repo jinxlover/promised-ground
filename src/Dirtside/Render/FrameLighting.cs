@@ -180,7 +180,7 @@ public sealed unsafe class FrameLighting : IDisposable
     /// </summary>
     public GpuVolume VolumeLight { get; } = null!;
     /// <summary>v0.2 (performance, Step 2b): the bolts' glow in the air, worked out once a frame (<see cref="AirGlow"/>, shaders/air_glow.comp), read by lighting.glsl hazed.
-    /// RGBA16F, <see cref="AirGlow.Across"/> x <see cref="AirGlow.Down"/> x <see cref="AirGlow.Slices"/>, kept in General layout.</summary>
+    /// RGBA16F, <see cref="AirGlow.Across"/> x <see cref="AirGlow.Down"/> x <see cref="AirGlow.Depth"/> (two texels a slice), kept in General layout.</summary>
     public GpuVolume AirGlowGrid { get; } = null!;
     private readonly VkBuffer _buffer;
     private readonly VmaAllocation _allocation;
@@ -242,7 +242,7 @@ public sealed unsafe class FrameLighting : IDisposable
         _sets.WriteSampled(0, 4, VolumeLight.View, _volumeSampler, VkImageLayout.General);
 
         // v0.2 (Step 2b): the air glow grid, cleared to no glow, left in General (air_glow.comp writes it before anything reads it each frame).
-        AirGlowGrid = new GpuVolume(gpu, AirGlow.Across, AirGlow.Down, AirGlow.Slices, VkFormat.R16G16B16A16SFloat,
+        AirGlowGrid = new GpuVolume(gpu, AirGlow.Across, AirGlow.Down, AirGlow.Depth, VkFormat.R16G16B16A16SFloat,
             VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
         gpu.SubmitAndWait(commands =>
         {
