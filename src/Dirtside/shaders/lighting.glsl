@@ -182,10 +182,17 @@ layout(std430, set = 0, binding = 5) readonly buffer BoltLightBuffer
     uvec4 boltInfo; // x lights, y most a square, z lights that glow in clear air, w lights a volume step takes
     vec4 boltAir;   // x glow in clear air now, y how dark a burn chars a body, z (v0.1.3) the share of their light on surfaces, w metres within which it grows no stronger
     vec4 boltColour[5]; // each weapon's bolt colour: rifle, machine gun, marksman's, short gun, pistol (the burns on bodies glow in it)
-    vec4 boltMore;      // v0.1.7: x the share of their light that falls on smoke, dust and gas (look.bolts.inSmoke); y (v0.1.7 fixes) how wide a bolt's glow in the air spreads now, in reaches (look.bolts.airWidth by day, nightAirWidth at night); zw unused
+    vec4 boltMore;      // v0.1.7: x the share of their light that falls on smoke, dust and gas (look.bolts.inSmoke); y (v0.1.7 fixes) how wide a bolt's glow in the air spreads now, in reaches (look.bolts.airWidth by day, nightAirWidth at night); v0.1.8 (night): z the most their glow in the air adds to a pixel, w the most their light gives smoke, as shares of the picture's white (look.bolts.airMost, smokeMost)
     BoltLight boltLights[];
 };
 layout(std430, set = 0, binding = 6) readonly buffer BoltCellBuffer { uint boltCells[]; };
+
+// v0.1.8 (night): bolt light held under 'most' shares of the picture's white at this exposure (frame.lookFog.z), eased in so faint light keeps its strength.
+vec3 boltCap(vec3 light, float most)
+{
+    float top = max(light.r, max(light.g, light.b)), cap = max(most, 1e-4) / max(frame.lookFog.z, 0.01);
+    return top > 1e-6 ? light * (cap * tanh(min(top / cap, 10.0)) / top) : light;
+}
 
 // The nearest point of a bolt light's line to p.
 vec3 boltNearest(BoltLight l, vec3 p)
@@ -224,9 +231,13 @@ vec3 boltInVolume(vec3 p, vec3 dir)
         float window = clamp(1.0 - (d2 / r2) * (d2 / r2), 0.0, 1.0);
         float c = dot(dir, -d * inversesqrt(max(d2, 1e-4)));
         float g = 0.5, phase = (1.0 - g * g) / (4.0 * PI * pow(max(1.0 + g * g - 2.0 * g * c, 1e-4), 1.5));
-        sum += l.colour.rgb * window * window / (d2 + 1.0) * phase * 4.0 * PI;
+        // v0.1.8 (night): within look.bolts.soft metres it grows no stronger, as on surfaces (it was 1 m here).
+        sum += l.colour.rgb * window * window / (d2 + max(boltAir.w * boltAir.w, 1.0)) * phase * 4.0 * PI;
     }
-    return sum * boltMore.x; // v0.1.7 (item 5): the share of their light on smoke, dust and gas
+    sum *= boltMore.x; // v0.1.7 (item 5): the share of their light on smoke, dust and gas
+    // v0.1.8 (night, items 1 and 11): never more than look.bolts.smokeMost of the picture's white at this exposure. At night (exposure 3) a firing line lit the thin
+    // smoke round it 50 times brighter than the moon did: a pale veil over the riflemen. Eased in (tanh), so a faint light keeps its strength and only a strong one is held.
+    return boltCap(sum, boltMore.w);
 }
 
 // Atlas coordinate of unit box point u in volume slot i (z kept inside the slot so slots never bleed).
@@ -348,14 +359,17 @@ vec3 hazed(vec3 colour, vec3 p)
     {
         BoltLight l = boltLights[k];
         vec3 m = 0.5 * (l.from.xyz + l.to.xyz) - frame.camera.xyz;
-        float t0 = dot(m, d), h = sqrt(max(dot(m, m) - t0 * t0, 0.04));
+        // v0.1.8 (night): nearer the ray than look.bolts.soft metres the glow grows no stronger (it was 0.2 m: the line's glow rose 7 times over and bloomed; the bolt itself is drawn).
+        float t0 = dot(m, d), h = sqrt(max(dot(m, m) - t0 * t0, max(boltAir.w * boltAir.w, 0.04)));
         // v0.1.3 (look, playtest #25): by day the glow stays near the beam (a few of its reaches). v0.1.7 fixes: at night too (boltMore.y reaches, look.bolts.nightAirWidth).
         // Before, at night every pixel took every near bolt's glow falling only as 1 / its distance from the ray, so a few machine guns washed the whole picture red and
         // rifles and guns together lilac.
         float r = max(l.from.w, 0.5) * max(boltMore.y, 0.1), near = exp(-h * h / (r * r));
         glow += l.colour.rgb * (atan((far - t0) / h) + atan(t0 / h)) / h * near;
     }
-    return colour * clear + skyRadiance(normalize(vec3(d.x, max(d.y, 0.02), d.z))) * (1.0 - clear) + glow * (boltAir.x * 0.02);
+    // v0.1.8 (night, item 1): all bolts' glow together adds at most look.bolts.airMost of the picture's white at this exposure. At night the exposure is 3 (0.68 by day) and
+    // the glow 3.5 times the day's (nightAir), so one bolt near the camera lit a ball half the screen wide past white, red or blue.
+    return colour * clear + skyRadiance(normalize(vec3(d.x, max(d.y, 0.02), d.z))) * (1.0 - clear) + boltCap(glow * (boltAir.x * 0.02), boltMore.z);
 }
 
 // v0.1.3 (look, playtest #8/#32): night cuts what our soldiers see, not what the player sees of his own side. Our men, labourers, vehicles and buildings take a soft, cool

@@ -104,11 +104,14 @@ public sealed partial class BattleData
     /// gathered falls to a third in HeatFade seconds. Fewer, slower hits leave only the black scorch.
     /// v0.1.7 (item 5): InSmoke, the share of a bolt's light that falls on smoke, dust and gas (OnSurfaces is its share on the ground, men and bugs); Marks, how bright
     /// a laser's muzzle bloom and the sparks and glowing pit of its strike are (1 = as in v0.1.6).
-    /// v0.1.7 fixes: AirWidth, NightAirWidth: how wide a bolt's glow in the air spreads by day and at night, in its reaches (at night it used to spread over the whole picture).</summary>
+    /// v0.1.7 fixes: AirWidth, NightAirWidth: how wide a bolt's glow in the air spreads by day and at night, in its reaches (at night it used to spread over the whole picture).
+    /// v0.1.8 (night): AirMost, the most all bolts' glow in the air may add to a pixel, and SmokeMost, the most their light may give smoke, dust and gas, both as shares of
+    /// the picture's white at its exposure, so the cap holds the same by day and night (at night the exposure is four times the day's and the glow flooded the view).</summary>
     public sealed record BoltsLook(BoltColours? ByWeapon = null, float Core = 4, float Sheath = 1.5f, float Halo = 0.6f, int Most = 8192, int DrawnMost = 4096, int LightsMost = 24, float Air = 0.4f,
         float NightAir = 1, float BurnCool = 3, float Scorch = 0.6f, float Smoulder = 4, int Empties = 512, float EmptiesFade = 60, float Light = 40, BoltReach? Reach = null, float Cell = 8,
         int PerCell = 24, int InAir = 16, int InVolume = 8, float Smoke = 0.25f, float Flash = 0.08f, float Muzzle = 0.05f, float SleeveHeat = 6, float ScorchSize = 0.25f,
-        float OnSurfaces = 0.4f, float Soft = 1.5f, float HeatHits = 6, float HeatFade = 1, float InSmoke = 1, float Marks = 1, float AirWidth = 1.5f, float NightAirWidth = 2);
+        float OnSurfaces = 0.4f, float Soft = 1.5f, float HeatHits = 6, float HeatFade = 1, float InSmoke = 1, float Marks = 1, float AirWidth = 1.5f, float NightAirWidth = 2,
+        float AirMost = 0.25f, float SmokeMost = 2);
     /// <summary>lasers W2: how far each weapon's bolt lights (m).</summary>
     public sealed record BoltReach(float Rifle = 6, float Gun = 8, float Marksman = 5, float Shortgun = 4, float Pistol = 6);
     public sealed record BoltColours(float[]? Rifle = null, float[]? Pistol = null, float[]? Gun = null, float[]? Marksman = null, float[]? Shortgun = null);

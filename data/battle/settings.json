@@ -1919,6 +1919,8 @@
       "nightAir": {"name": "Bolt glow in the air at night", "means": "How much more they glow in the air at night.", "range": [0, 5]},
       "airWidth": {"name": "Bolt glow in the air spreads by day", "means": "How far round a bolt its glow in the air spreads, in its light's reach.", "range": [0.1, 10]},
       "nightAirWidth": {"name": "Bolt glow in the air spreads at night", "means": "How far round a bolt its glow in the air spreads at night, in its light's reach.", "range": [0.1, 10]},
+      "airMost": {"name": "Most bolt glow in the air", "means": "The most all bolts' glow in the air adds to a spot, as a share of white.", "range": [0.01, 2]},
+      "smokeMost": {"name": "Most bolt light on smoke", "means": "The most bolts light smoke, dust and gas, as a share of white.", "range": [0.01, 20]},
       "burnCool": {"name": "Seconds a burn takes to cool", "means": "Seconds a burn on a body glows before it is black.", "range": [0, 15]},
       "scorch": {"name": "How dark a burn", "means": "How black a burn on a body is.", "unit": "%", "range": [0, 1]},
       "smoulder": {"name": "Seconds a burn smoulders", "means": "Seconds a body a bolt killed smoulders.", "range": [0, 20]},
