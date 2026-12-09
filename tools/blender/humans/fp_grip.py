@@ -17,6 +17,10 @@ GRIPS = {
     "rifle": dict(top=(0, -0.012, -0.030), bottom=(0, -0.052, -0.118), hw=0.0175, hd=0.024, trigger=(0.0, 0.031, -0.047), fore=(0.245, 0.335, -0.012, 0.030, 0.034)),
     "gun": dict(top=(0, -0.012, -0.036), bottom=(0, -0.052, -0.118), hw=0.019, hd=0.025, trigger=(0.0, 0.031, -0.055), fore=(0.250, 0.340, -0.018, 0.034, 0.040)),
     "pistol": dict(top=(0, -0.012, -0.032), bottom=(0, -0.048, -0.113), hw=0.0175, hd=0.023, trigger=(0.0, 0.031, -0.045), fore=(0.150, 0.205, 0.009, 0.027, 0.042)),
+    # v0.1.5 (fp): the flamer's flamer (on his body, suit.py): its slanted grip, and the left hand round the barrel and the fuel line under it.
+    "flamer": dict(top=(0, 0.010, -0.030), bottom=(0, -0.066, -0.112), hw=0.017, hd=0.022, trigger=(0.0, 0.040, -0.045), fore=(0.300, 0.390, 0.0, 0.022, 0.028)),
+    # The launcher's tube (held_tube, as build_fp.held places it: TUBE_BACK behind, TUBE_LIFT above; build_fp adds the lift): the right hand on its front grip, the left under the tube.
+    "tube": dict(top=(0, 0.006, -0.040), bottom=(0, -0.012, -0.105), hw=0.016, hd=0.020, trigger=(0.0, 0.035, -0.052), fore=(0.240, 0.330, 0.0, 0.047, 0.047)),
 }
 GRIP_OF = {"weapon_laser_rifle_fp": "rifle", "weapon_laser_marksman_fp": "rifle", "weapon_laser_shortgun_fp": "rifle", "weapon_laser_gun_fp": "gun", "weapon_laser_pistol_fp": "pistol"}
 
@@ -148,10 +152,12 @@ def sleeve(m, elbow, wrist, side, J, sleeve_from=0.06):
             tile=TILES["wrist"], back_of=lambda c: np.array([0, 0, 1.0]))
 
 
-def build(names, ibm, G, rifle, grip_key):
+def build(names, ibm, G, rifle, grip_key, shift=(0, 0, 0)):
     """Both hands on the weapon and both sleeves, in his bind space: (points, joints (N,2), weights (N,2), triangles, kinds). G: each joint's model-space matrix in the aim
-    clip's first frame; rifle: the Rifle joint."""
-    J = lambda n: names.index(n); g = GRIPS[grip_key]; m = Mesh()  # noqa: E731
+    clip's first frame; rifle: the Rifle joint; shift: where the weapon sits off its joint (the launcher's lifted tube)."""
+    J = lambda n: names.index(n); g = dict(GRIPS[grip_key]); m = Mesh()  # noqa: E731
+    sh = np.asarray(shift, float); g.update(top=tuple(np.add(g["top"], sh)), bottom=tuple(np.add(g["bottom"], sh)), trigger=tuple(np.add(g["trigger"], sh)))
+    y0, y1, zc, hw, hh = g["fore"]; g["fore"] = (y0 + sh[1], y1 + sh[1], zc + sh[2], hw, hh)
     R = G[rifle]; Ri = np.linalg.inv(R); local = lambda n: (Ri @ G[J(n)][:, 3])[:3]  # noqa: E731
     wr = right_hand(m, g, J); sleeve(m, local("RightForeArm"), wr, "Right", J)
     wl = left_hand(m, g, J); sleeve(m, local("LeftForeArm"), wl, "Left", J)

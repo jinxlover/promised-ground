@@ -82,12 +82,14 @@ public class V015FirstPersonTests
     }
 
     /// <summary>In the aim clip's first frame (the frame the held view lines the weapon up by), as the game poses his first-person model: the right hand is round the pistol grip and
-    /// the left on the fore-end (each within 2 cm of the weapon's own grip points), not near them (tools/blender/humans/fp_grip.py).</summary>
-    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_sergeant")]
+    /// the left on the fore-end (each within 2 cm of the weapon's own grip points), not near them (tools/blender/humans/fp_grip.py); v0.1.5 round 11: the flamer and the launcher too.</summary>
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_sergeant"), InlineData("soldier_flame"), InlineData("soldier_launcher")]
     public void The_hands_hold_the_weapon(string name)
     {
-        var kind = Load(name + ".fp"); var rig = HeldRig.Of(kind); var names = kind.Source.Model.Skeleton!.Names; var rifle = rig.Joint; var frame = rig.Frame;
-        Matrix4x4.Invert(kind.Bind[rifle], out var toBind); var bind = kind.Bind[rifle]; var grip = kind.At(frame, rifle, Vector3.Transform(new Vector3(0, 0, -0.05f), bind)); var fore = kind.At(frame, rifle, Vector3.Transform(new Vector3(0, name == "soldier_sergeant" ? 0.18f : 0.29f, -0.03f), bind));
+        var kind = Load(name + ".fp"); var rig = HeldRig.Of(kind); var names = kind.Source.Model.Skeleton!.Names; var rifle = rig.Joint; var frame = rig.Frame; var bind = kind.Bind[rifle];
+        // On the weapon's own grip and fore-end (fp_grip.GRIPS): the flamer's slanted grip and its barrel; the launcher's front grip and the tube, lifted as build_fp.held lifts it.
+        var (g, f) = name switch { "soldier_flame" => (new Vector3(0, -0.03f, -0.07f), new Vector3(0, 0.345f, 0)), "soldier_launcher" => (new Vector3(0, 0, -0.072f), new Vector3(0, 0.285f, -0.047f)), "soldier_sergeant" => (new Vector3(0, 0, -0.05f), new Vector3(0, 0.18f, -0.03f)), _ => (new Vector3(0, 0, -0.05f), new Vector3(0, 0.29f, -0.03f)) };
+        var lift = name == "soldier_launcher" ? new Vector3(0, 0.09f, 0) : Vector3.Zero; var grip = kind.At(frame, rifle, Vector3.Transform(g, bind) + lift); var fore = kind.At(frame, rifle, Vector3.Transform(f, bind) + lift);
         float Nearest(string side, Vector3 to)
         {
             var joints = new[] { "Hand", "HandIndex1", "HandIndex2", "HandMiddle1", "HandMiddle2", "HandThumb1", "HandThumb2" }.Select(j => Array.IndexOf(names, side + j)).ToHashSet(); var best = float.MaxValue;

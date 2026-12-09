@@ -1,6 +1,8 @@
 # v0.1.5 (v015-fp): the calm first-person views, compared round by round with calm views from big first-person games. Hidden and muted.
 # python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/v015-fp/shots/roundN --script tools/fpcompare.smoke.txt
-# A rifleman (the 4th man of squad 1): r1_hip, r2_sights, r3_walk, r9_sprint, r10_fire, r4_down, r5_far, r6_far_sights, r7_reload, r8_left. Then the sergeant (s1..s3), a flamer (f1_hip, f2_fire), a launcher (l1_hip, l2_sights), a marksman (m1_hip, m2_sights).
+# A rifleman (the 4th man of squad 1): r1_hip, r2_sights, r3_walk, r9_sprint, r10_fire, r4_down, r5_far, r6_far_sights, r7_reload (and r7b, r7c through it), r8_left. Then the sergeant (s1..s3),
+# kit soldiers put beside squad 1 (none stand at the start of a war): a flamer (f1_hip, f2_fire), a marksman (m1_hip, m2_sights), a short gun (g1_hip), a launcher (l1_hip, l2_sights).
+# Then the commander's view close to each kind that carries a laser since v0.1.5 (c_sergeant, c_flamer, c_marksman, c_shortgun, c_launcher).
 size 1920 1080
 wait 30
 click Arrows
@@ -52,20 +54,25 @@ pic r6_far_sights
 rightup
 wait 30
 key R 2
-wait 40
+wait 25
 pic r7_reload
+wait 15
+pic r7b_reload
+wait 15
+pic r7c_reload
 wait 120
 mouse 0.5 0.5
 wait 5
 mouse 0.2 0.5
 wait 40
 pic r8_left
-key Escape
+leave
 wait 60
 seesquad 1 60
 wait 10
 key T
 wait 60
+driving
 mouse 0.5 0.5
 wait 60
 pic s1_hip
@@ -77,12 +84,17 @@ wait 30
 mouse 0.5 0.62
 wait 40
 pic s3_down
-key Escape
-wait 60
+leave
+wait 30
+putmen Flamers 2 14 4
+putmen Marksmen 2 14 -4
+putmen Short_guns 2 16 0
+wait 90
 seerole 17 60
 wait 10
 key T
 wait 60
+driving
 mouse 0.5 0.5
 wait 60
 pic f1_hip
@@ -90,26 +102,13 @@ lefthold 20
 wait 4
 pic f2_fire
 wait 30
-key Escape
-wait 60
-seerole 5 60
-wait 10
-key T
-wait 60
-mouse 0.5 0.5
-wait 60
-pic l1_hip
-rightdown
-wait 40
-pic l2_sights
-rightup
-wait 30
-key Escape
+leave
 wait 60
 seerole 19 60
 wait 10
 key T
 wait 60
+driving
 mouse 0.5 0.5
 wait 60
 pic m1_hip
@@ -118,4 +117,51 @@ wait 40
 pic m2_sights
 rightup
 wait 30
+leave
+wait 60
+seerole 18 60
+wait 10
+key T
+wait 60
+driving
+mouse 0.5 0.5
+wait 60
+pic g1_hip
+rightdown
+wait 40
+pic g2_sights
+rightup
+wait 30
+leave
+wait 60
+seerole 5 60
+wait 10
+key T
+wait 60
+driving
+mouse 0.5 0.5
+wait 60
+pic l1_hip
+rightdown
+wait 40
+pic l2_sights
+rightup
+wait 30
+leave
+wait 60
+seerole 1 9
+wait 90
+pic c_sergeant
+seerole 17 9
+wait 90
+pic c_flamer
+seerole 19 9
+wait 90
+pic c_marksman
+seerole 18 9
+wait 90
+pic c_shortgun
+seerole 5 9
+wait 90
+pic c_launcher
 state
