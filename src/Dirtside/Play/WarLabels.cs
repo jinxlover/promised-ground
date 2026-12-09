@@ -15,7 +15,7 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class WarLabels : IPlayPart
 {
-    private sealed class Words { public string Name = "", Doing = "", Store = "", Extra = ""; public Vector4 Ink; public long Made = -1000; public BuildingNow Was; public float Fill = -1; }
+    private sealed class Words { public string Name = "", Doing = "", Store = "", Shared = "", Extra = ""; public Vector4 Ink; public long Made = -1000; public BuildingNow Was; public float Fill = -1; }
     private const float Near = 420, Far = 950, SignsFrom = 300; private const int PatchBase = 1 << 24;
     private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.55f, 0.53f, 0.48f, 1); private static Vector4 Amber => Palette.Warn; private static Vector4 Green => Palette.Good; private static Vector4 Red => Palette.Bad; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
     private static readonly IComparer<(float Far, int At, Vector2 Where)> Nearest = Comparer<(float Far, int At, Vector2 Where)>.Create(static (x, y) => x.Far.CompareTo(y.Far));
@@ -75,13 +75,13 @@ public sealed class WarLabels : IPlayPart
         var k = s.Kinds[b.Kind]; var chosen = b.Number == c.ChosenBuilding; var rested = b.Number == shown; if (!_words.TryGetValue(b.Number, out var t)) _words[b.Number] = t = new Words(); if (war.Tick - t.Made >= 10) Say(war, s, t, b, k); var part = b.HealthFull > 0 ? Math.Clamp(b.Health / b.HealthFull, 0, 1) : 1; var hurt = !b.Ruin && part < Damaged && b.Built >= 1;
         // Called up (rested on, or chosen): everything. With Alt as before: near, everything; further off, the name, and what is wrong.
         var full = chosen || rested || alt && (w < Near || Vector2.Distance(_mouse, at) < _nearLabel); var small = k.Does is Purpose.Burrow or Purpose.Gun or Purpose.Tower; if (alt && small && !chosen && !rested && w > 260 && !hurt && b.Built >= 1) return; var lack = b.Why != "" && !b.Ruin;
-        var ink = b.Ruin ? Dim : Bone; _lines.Clear(); _lines.Add(new LabelLine(t.Name, ink, 15)); if (hurt && part < Damaged) _lines.Add(new LabelLine("Damaged", Amber, 13)); /* v0.1.2 (rtsui; 3-hour run issue 14) */ if (t.Doing != "" && (full || lack)) _lines.Add(new LabelLine(t.Doing, t.Ink, 13)); if (full && t.Extra != "") _lines.Add(new LabelLine(t.Extra, Bone, 13)); if (full && t.Store != "") _lines.Add(new LabelLine(t.Store, Dim, 12));
+        var ink = b.Ruin ? Dim : Bone; _lines.Clear(); _lines.Add(new LabelLine(t.Name, ink, 15)); if (hurt && part < Damaged) _lines.Add(new LabelLine("Damaged", Amber, 13)); /* v0.1.2 (rtsui; 3-hour run issue 14) */ if (t.Doing != "" && (full || lack)) _lines.Add(new LabelLine(t.Doing, t.Ink, 13)); if (full && t.Extra != "") _lines.Add(new LabelLine(t.Extra, Bone, 13)); if (full && t.Shared != "") _lines.Add(new LabelLine(t.Shared, Dim, 12)); if (full && t.Store != "") _lines.Add(new LabelLine(t.Store, Dim, 12)); /* v0.1.8 round 2 (item 6): the linked stores and its own goods on lines of their own */
         c.Labels.Say(Labels.Building(b.Number), at, chosen ? Labels.Chosen : lack && b.Side == Side.Humans || hurt ? Labels.Trouble : k.Does == Purpose.Headquarters ? Labels.Mission : Labels.Plain, CollectionsMarshal.AsSpan(_lines), new Vector4(b.Side == Side.Humans ? WarLook.Ours : WarLook.Theirs, 1), hurt ? part : t.Fill, fade); // v0.1.1 (A2): an ammo crate's bar is how full it is
     }
 
     private void Say(IWar war, WarSight s, Words t, in BuildingNow b, in BuildingInfo k)
     {
-        t.Made = war.Tick; t.Was = b; var mine = b.Side == Side.Humans; t.Name = k.Shown; t.Store = ""; t.Extra = mine ? Extra(b, k) : ""; t.Ink = Dim; t.Fill = -1;
+        t.Made = war.Tick; t.Was = b; var mine = b.Side == Side.Humans; t.Name = k.Shown; t.Store = ""; t.Shared = ""; t.Extra = mine ? Extra(b, k) : ""; t.Ink = Dim; t.Fill = -1;
         if (b.Ruin) { t.Name = k.Shown + (b.Closed == HoleClosed.Filled ? ", filled" : ", in ruins"); /* owed-rules review: a hole our Engineers shovelled shut */ t.Doing = mine ? "Engineers can mend it" : ""; return; } if (b.Built < 1) { t.Doing = b.Built <= 0 ? b.Why != "" ? b.Why : "Waiting for Engineers" : $"Being built, {WarBar.Done(b.Built)}%{(b.Why != "" ? ". " + b.Why : "")}"; t.Ink = Amber; return; }
         if (k.Does == Purpose.Pile) { var held = 0; var m = war.CopyStore(b.Number, _store); for (var i = 0; i < m; i++) held += _store[i].Has; t.Name = $"{k.Shown} {held}"; t.Doing = ""; return; } // v0.1.2 (economy W1, B1 2.5): goods on the ground, "Iron 10"
         if (!mine) { t.Doing = ""; return; } // what theirs are doing nobody can read from outside
@@ -97,9 +97,9 @@ public sealed class WarLabels : IPlayPart
         var n = war.CopyStore(b.Number, _store);
         if (k.Does == Purpose.Depot && b.Why == "") { var has = 0; for (var i = 0; i < n; i++) has += _store[i].Has; if (has == 0) { t.Doing = "Empty"; t.Ink = Red; } } // v0.1.1b (note 21): no "Open"
         if (k.Does == Purpose.Crate) { int has = 0, most = 0; for (var i = 0; i < n; i++) { has += _store[i].Has; most += _store[i].Most; } t.Fill = most > 0 ? Math.Clamp(has / (float)most, 0, 1) : 0; if (has == 0 && b.Why == "") { t.Doing = "Empty"; t.Ink = Red; } } // v0.1.1 (A2): its fill bar, red words when empty
-        var shared = ""; for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var holder = k.Does is Purpose.Depot or Purpose.Crate; if (g.Has == 0 && (holder || g.Coming == 0 && k.Does is not Purpose.Works)) continue; if (k.Does == Purpose.Headquarters && g.Has == 0) continue; var one = $"{war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 && !holder ? $" +{g.Coming}" : "")}"; if (g.Shared) shared += (shared == "" ? "" : "   ") + one; else t.Store += (t.Store == "" ? "" : "   ") + one; } // v0.1.1b (note 21): a supply depot or crate lists only what it holds, no "+N" on the way
+        var shared = ""; for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var holder = k.Does is Purpose.Depot or Purpose.Crate; if (g.Has == 0 && (holder || g.Coming == 0 && k.Does is not Purpose.Works)) continue; if (k.Does == Purpose.Headquarters && g.Has == 0) continue; var one = $"{war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 && !holder ? $" ({g.Coming} coming)" : "")}"; /* v0.1.8 round 2 (item 6): not a bare "+58" */ if (g.Shared) shared += (shared == "" ? "" : "   ") + one; else t.Store += (t.Store == "" ? "" : "   ") + one; } // v0.1.1b (note 21): a supply depot or crate lists only what it holds, no "+N" on the way
         if (t.Store != "") t.Store = "Holds: " + t.Store; // v0.1.3 (playtest #16): this building's own goods, plainly not the top bar's count
-        if (shared != "") t.Store = "All linked stores: " + shared + (t.Store == "" ? "" : "   " + t.Store); // v0.1.8 (ui, item 23): pooled goods are every linked store's together, and the label says so
+        if (shared != "") t.Shared = "All linked stores: " + shared; // v0.1.8 (ui, item 23): pooled goods are every linked store's together, and the label says so; round 2 (item 6): on its own line, not joined to "Holds:"
     }
 
     /// <summary>

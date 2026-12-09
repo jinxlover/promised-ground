@@ -339,7 +339,7 @@ public sealed class WarPanels : IPlayPart
 
     private void Store(IUi ui, in BuildingNow b)
     {
-        var n = _war!.CopyStore(b.Number, _store); if (n == 0) return; string s = "", shared = ""; for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Has == 0 && g.Coming == 0) continue; var one = $"{_war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 ? $" (+{g.Coming})" : "")}"; if (g.Shared) shared += (shared == "" ? "" : "   ") + one; else s += (s == "" ? "" : "   ") + one; }
+        var n = _war!.CopyStore(b.Number, _store); if (n == 0) return; string s = "", shared = ""; for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Has == 0 && g.Coming == 0) continue; var one = $"{_war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 ? $" ({g.Coming} coming)" : "")}"; /* v0.1.8 round 2 (item 6): as the hover says it */ if (g.Shared) shared += (shared == "" ? "" : "   ") + one; else s += (s == "" ? "" : "   ") + one; }
         if (shared != "") ui.Text("All linked stores: " + shared, Ui.Bone, 14); // v0.1.8 (ui, item 23): the ship's pooled goods are every linked store's together
         if (s != "") ui.Text("Holds: " + s, Ui.Bone, 14); // v0.1.8 (ui, item 29): no "Holds nothing." line beside a label that lists the goods at 0
     }
