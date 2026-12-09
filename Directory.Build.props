@@ -1,5 +1,5 @@
 <Project>
-  <!-- v0.1.6 (in work; was 0.1.5): the one version of the game, read by every project. The game shows it as "v0.1.6" (GameVersion.Shown); logs, tapes, saves and problem
+  <!-- v0.1.6 (8 December 2026; was 0.1.5): the one version of the game, read by every project. The game shows it as "v0.1.6" (GameVersion.Shown); logs, tapes, saves and problem
        reports keep the full "0.1.4+<commit> <date>". Fixes bump only this line (0.1.2, 0.1.3 ...); only the owner calls 0.2. tools/publish_play.py reads it (version.txt). -->
   <PropertyGroup>
     <Version>0.1.6</Version>
