@@ -1145,6 +1145,8 @@
       "held.bodyDown": {"name": "Body drawn below the eye (m)", "means": "", "range": [0, 2], "more": true},
       "held.eyeRelief": {"name": "Eye behind the rear sight (m)", "means": "", "range": [0.05, 0.4], "step": 0.005, "more": true},
       "held.eyepiece": {"name": "Scope window (share of screen height)", "means": "The round window through the marksman's scope.", "range": [0.2, 0.5], "step": 0.01, "more": true},
+      "held.cellOut": {"name": "Reloading: the cell comes out at (share)", "means": "How far through a reload his hand pulls the cell.", "range": [0, 1], "step": 0.005, "more": true},
+      "held.cellIn": {"name": "Reloading: the fresh cell goes in at (share)", "means": "How far through a reload his hand strikes the fresh cell home.", "range": [0, 1], "step": 0.005, "more": true},
       "rocketTruck.scopeFov": {"name": "Sower by hand: sight (degrees)", "means": "", "range": [5, 90]},
       "crouchSpeed": {"name": "Driven by hand: crouched speed", "means": "Share of his walk.", "range": [0.1, 1], "unit": "%"},
       "proneSpeed": {"name": "Driven by hand: crawling speed", "means": "Share of his walk.", "range": [0.05, 1], "unit": "%"},

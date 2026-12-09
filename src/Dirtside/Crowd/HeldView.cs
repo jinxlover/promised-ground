@@ -123,6 +123,8 @@ public sealed class HeldView : IHeldPass
 
     private readonly CrowdPass _pass; private readonly CrowdKind[] _kinds; private readonly HeldRig?[] _rigs; private readonly int[] _fpOf; private readonly Func<int, (bool Ok, int Kind, uint Look, ushort Lost)> _driven;
     private readonly Func<BattleData.HeldData> _numbers; private HeldFeel _feel; private int _body = -1; private float _lastTime = float.NaN;
+    /// <summary>v0.1.8 (fp): by kind, the bit of its "cell" part (the weapon's cell, CrowdSource.PartMaterials), 0 when it has none.</summary>
+    private readonly ushort[] _cellBit;
     /// <summary>The held view's depth is squeezed into this much of the nearest end (reversed depth: 1 is the near plane), in front of the whole world.</summary>
     public const float Sliver = 0.995f; // RT: the ambient rays skip this stretch of depth (Render/Rt/RtAmbientPass.cs)
 
@@ -139,7 +141,12 @@ public sealed class HeldView : IHeldPass
     {
         _pass = pass; _kinds = kinds; _fpOf = fpOf; _driven = driven; _numbers = numbers; _rigs = new HeldRig?[kinds.Length];
         for (var k = 0; k < kinds.Length; k++) if (kinds[k].Human && (Array.IndexOf(fpOf, k) >= 0 || CrowdPass.HeldParts(kinds[k]) != 0)) { var r = HeldRig.Of(kinds[k]); if (r.Ok) _rigs[k] = r; }
+        _cellBit = new ushort[kinds.Length]; for (var k = 0; k < kinds.Length; k++) if (Array.IndexOf(kinds[k].PartNames, "cell") is var b and >= 0 and < 16) _cellBit[k] = (ushort)(1 << b);
     }
+
+    /// <summary>v0.1.8 (fp, round 15: the rifle's reload showed no cell change): between held.cellOut and held.cellIn of the reload the cell is out of the weapon and in his right hand
+    /// (its part is taken off the weapon; the hand's cell shows only while it is off). The first-person reload clip pulls it and strikes the fresh one home at those shares.</summary>
+    public static ushort CellOut(ushort bit, float reload, BattleData.HeldData h) => bit != 0 && reload > 0 && reload >= h.CellOut && reload < h.CellIn ? bit : (ushort)0;
 
     /// <summary>The kind drawn in the held view for a man of this kind, and whether all of it is drawn (the first-person model) or its arms and rifle alone; -1 none.</summary>
     public int HeldKind(int kind, out bool whole)
@@ -157,7 +164,7 @@ public sealed class HeldView : IHeldPass
         var h = _numbers(); var forward = frame.Forward.LengthSquared() > 0.5f ? Vector3.Normalize(frame.Forward) : DirectForward(hands.Yaw, hands.Pitch);
         var dt = float.IsFinite(_lastTime) && _feel.Started ? Math.Clamp(frame.Time - _lastTime, 0, 0.1f) : 0; _lastTime = frame.Time;
         if (!Pose(_kinds[held], _rigs[held]!, h, hands, ref _feel, frame.CameraPosition, forward, dt, out var body, out var sight)) return; Sight = sight; Current = this;
-        body.Look = held == kind ? look : (uint)_kinds[held].FirstLook | look & 0xFFFF0000u; body.Lost = lost; body.OldPlace.W = 0.5f;
+        body.Look = held == kind ? look : (uint)_kinds[held].FirstLook | look & 0xFFFF0000u; body.Lost = (ushort)(lost | CellOut(_cellBit[held], hands.Reload, h)); body.OldPlace.W = 0.5f;
         var aspect = frame.ScreenWidth / (float)Math.Max(1, frame.ScreenHeight); var vp = Lens(frame.CameraPosition, forward, aspect, h);
         Holding = _pass.Hold(held, whole, body, Jittered(vp, frame), Sliver);
     }

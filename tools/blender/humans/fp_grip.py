@@ -167,6 +167,15 @@ def sleeve(m, elbow, wrist, side, J, sleeve_from=0.06):
     """The padded sleeve from just past his elbow to a cuff short of the wrist, and the bare wrist into the palm's heel."""
     ax = wrist - elbow; L = np.linalg.norm(ax); ax = ax / L; fa, tw, hd = J(side + "ForeArm"), J(side + "ForeArmTwist"), J(side + "Hand")
     ts = [sleeve_from / L, 0.3, 0.5, 0.64, 0.74, 0.79, 0.80]; rs = [0.050, 0.049, 0.047, 0.044, 0.046, 0.047, 0.036]
+    # v0.1.8 (fp, round 15 r6_reload: reaching for the cell, his forearm stood up the middle of the view as a plain grey pipe): quilted as his jacket is, in padded bands,
+    # each swelling between two stitched seams where the cloth is drawn in, so its outline and its light break up along it as cloth does. The cuff keeps its own rings.
+    bands, t0, t1 = 3, ts[0], 0.70; q_ts, q_rs = [], []
+    for b in range(bands):
+        a0, a1 = t0 + (t1 - t0) * b / bands, t0 + (t1 - t0) * (b + 1) / bands
+        for share, swell in ((0.0, 0.93), (0.3, 1.04), (0.7, 1.04)):
+            if b == 0 and share == 0.0: continue  # the cut end stays as it was
+            t = a0 + (a1 - a0) * share; q_ts.append(t); q_rs.append(float(np.interp(t, ts[:4], rs[:4])) * swell)
+    ts, rs = [ts[0]] + q_ts + [t1, 0.74, 0.79, 0.80], [rs[0]] + q_rs + [float(np.interp(t1, ts[:4], rs[:4])) * 0.93, 0.046, 0.047, 0.036]
     path = [elbow + ax * L * t for t in ts]; wob = [1 + 0.05 * np.sin(t * 21) for t in ts]
     jw = lambda i: ((fa, 0), (1.0, 0.0)) if ts[i] < 0.3 else ((fa, tw), (0.5, 0.5)) if ts[i] < 0.5 else ((tw, 0), (1.0, 0.0)) if ts[i] < 0.8 else ((tw, hd), (0.7, 0.3))  # noqa: E731
     m.sweep(path, [r * w for r, w in zip(rs, wob)], jw, "sleeve", k=16, flat=0.9, cap1=False)

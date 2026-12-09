@@ -165,8 +165,48 @@ TUBE_HELD = {"Aim": "tube_aim", "Fire": "tube_fire", "Reload": "tube_reload", "R
 TUBES = ("held_tube", "weapon_tube_fp")  # placed as CrowdPart places the launcher's tube
 
 
-def held(models, name, A, tris, ibm, rifle):
-    """The weapon's primitives on the Rifle joint, in the body's bind space: [(attributes, triangles, material dict)]."""
+# v0.1.8 (fp, round 15 r6_reload: "rifle reload has no magazine change"): each first-person laser's cell, as build_lasers.py's cartridge() lays it under the box (y0, y1, depth,
+# half, tilt; keep in step with its calls there). held() parts its triangles from the weapon's: a part of their own ("cell", hidden while it is out) and a copy in the right
+# hand (seen only while it is out), so the reload shows the hand pulling the cell, carrying it down to the belt and striking a fresh one home (Crowd/HeldView.cs CellOut).
+CELLS = {"weapon_laser_rifle_fp": (0.062, 0.156, 0.150, 0.021, 12.0), "weapon_laser_gun_fp": (0.040, 0.170, 0.150, 0.030, 12.0), "weapon_laser_marksman_fp": (0.062, 0.156, 0.110, 0.021, 12.0),
+         "weapon_laser_shortgun_fp": (0.050, 0.150, 0.120, 0.025, 12.0), "weapon_laser_pistol_fp": (0.075, 0.125, 0.110, 0.018, 0.0)}
+CELL_STRIKE = 0.645  # share of the reload clip where the hand strikes the cell home (fp_clips.HAND; steer.json held.cellIn): the hand's cell is laid as it sits then
+
+
+def cell_mask(pos, idx, spec):
+    """Which triangles of one primitive are the cell: whole islands (points welded by place) lying inside the cell's tilted box, in the weapon's own frame."""
+    import numpy as np
+    y0, y1, depth, half, tilt = spec; t = idx.reshape(-1, 3).astype(np.int64)
+    key = np.round(pos / 1e-5).astype(np.int64); _, weld = np.unique(key, axis=0, return_inverse=True); weld = weld.reshape(-1)
+    root = np.arange(weld.max() + 1)
+    def find(a):
+        while root[a] != a: root[a] = root[root[a]]; a = root[a]
+        return a
+    for a, b, c in weld[t]:
+        ra, rb, rc = find(a), find(b), find(c); root[rb] = ra; root[find(rc)] = ra
+    island = np.array([find(i) for i in range(len(root))])[weld]
+    a = math.radians(tilt); pivot = np.array([0, (y0 + y1) / 2, -0.03]); q = pos - pivot; c_, s_ = math.cos(a), math.sin(a)
+    q = np.c_[q[:, 0], c_ * q[:, 1] + s_ * q[:, 2], -s_ * q[:, 1] + c_ * q[:, 2]] + pivot  # undo the tilt about X
+    inside = (np.abs(q[:, 0]) <= half + 0.0045) & (q[:, 1] >= y0 - 0.012) & (q[:, 1] <= y1 + 0.012) & (q[:, 2] >= -0.03 - depth - 0.0075) & (q[:, 2] <= -0.026)
+    bad = np.unique(island[~inside]); return ~np.isin(island[t[:, 0]], bad)
+
+
+def hand_of_cell(clip_body, names, ibm):
+    """The 4x4 that takes a point on the Rifle joint (its bind space) to the same place on the RightHand joint (its bind space) as the hand holds the cell when it strikes it
+    home in the first-person reload clip; None when the body has no such clip."""
+    import numpy as np
+    import fp_clips as FC
+    path = os.path.join(ROOT, "assets", "anim", f"{clip_body}_fp_reload.wlanim")
+    if not os.path.exists(path): return None
+    _, cn, frames = FC.read(path); sk, parent, rest = FC.skeleton(clip_body); f = frames[int(round(CELL_STRIKE * (len(frames) - 1)))]
+    R = [FC.q2m(f[3 + 4 * cn.index(n):7 + 4 * cn.index(n)]) for n in sk]; Gw = FC.fk(sk, parent, rest, f[:3].astype(float), R)
+    rifle, hand = sk.index("Rifle"), sk.index("RightHand"); assert sk == list(names), clip_body
+    return np.linalg.inv(ibm[hand]) @ np.linalg.inv(Gw[hand]) @ Gw[rifle] @ ibm[rifle]
+
+
+def held(models, name, A, tris, ibm, rifle, cell_hand=None):
+    """The weapon's primitives on the Rifle joint, in the body's bind space: [(attributes, triangles, material dict, "" / "cell" / "hand")]. v0.1.8: a laser's cell (CELLS) is its own
+    primitive ("cell"), and with <cell_hand> (hand_of_cell) a copy of it on the RightHand joint ("hand")."""
     import numpy as np
     sys.path.insert(0, HERE); import menglb as G
     w = G.load(os.path.join(models, name + ".glb")); B = np.linalg.inv(ibm[rifle]); out = []
@@ -179,7 +219,15 @@ def held(models, name, A, tris, ibm, rifle):
         if nm.startswith("own."): mat["name"] = f"{nm}@{name}"
         attr = {"POSITION": pos.astype(np.float32), "NORMAL": nor.astype(np.float32), "TEXCOORD_0": uv.astype(np.float32), "TANGENT": tan.astype(np.float32),
                 "COLOR_0": np.tile([0, 0, 1, 1.0], (n, 1)), "JOINTS_0": np.tile(np.array([rifle, 0, 0, 0], np.uint8), (n, 1)), "WEIGHTS_0": np.tile([1, 0, 0, 0.0], (n, 1)).astype(np.float32)}
-        out.append((attr, p["idx"], mat))
+        if name not in CELLS: out.append((attr, p["idx"], mat, "")); continue
+        mask = cell_mask(np.asarray(a["POSITION"], float), np.asarray(p["idx"]), CELLS[name]); t = np.asarray(p["idx"]).reshape(-1, 3)
+        if (~mask).any(): out.append((attr, t[~mask].reshape(-1), mat, ""))
+        if not mask.any(): continue
+        out.append((attr, t[mask].reshape(-1), copy.deepcopy(mat), "cell"))
+        if cell_hand is not None:  # the fresh cell in his right hand: the same triangles, laid on the hand as it holds the cell at the strike
+            M, hand_joint = cell_hand; ha = dict(attr); ha["POSITION"] = ((M[:3, :3] @ attr["POSITION"].T.astype(float)).T + M[:3, 3]).astype(np.float32)
+            ha["NORMAL"] = (M[:3, :3] @ attr["NORMAL"].T.astype(float)).T.astype(np.float32); ha["TANGENT"] = np.c_[(M[:3, :3] @ attr["TANGENT"][:, :3].T.astype(float)).T, attr["TANGENT"][:, 3]].astype(np.float32)
+            ha["JOINTS_0"] = np.tile(np.array([hand_joint, 0, 0, 0], np.uint8), (n, 1)); out.append((ha, t[mask].reshape(-1), copy.deepcopy(mat), "hand"))
     return out
 
 
@@ -219,8 +267,12 @@ def build(kinds, models_in, out_dir):
         if len(skin_tris):  # v0.1.5 (fp): the bare hands' own skin sheet (fp_skin.py), assets/textures/models/fp_hands/skin
             skin_mat = copy.deepcopy(m["materials"][0]); skin_mat["name"] = "own.skin@fp_hands"; m["materials"].append(skin_mat); prims.append({"attr": new, "idx": skin_tris, "material": len(m["materials"]) - 1})
         if weapon:
-            for attr, idx, mat in held(models_in, weapon, A, tris, m["ibm"], rifle):
+            cell_hand = hand_of_cell({"soldier_officer": "soldier_sergeant"}.get(src, src), names, m["ibm"]) if weapon in CELLS else None; cells = {"cell": [], "hand": []}
+            for attr, idx, mat, piece in held(models_in, weapon, A, tris, m["ibm"], rifle, None if cell_hand is None else (cell_hand, names.index("RightHand"))):
                 m["materials"].append(mat); prims.append({"attr": attr, "idx": idx, "material": len(m["materials"]) - 1})
+                if piece: cells[piece].append(len(m["materials"]) - 1)
+            if cells["cell"]:  # v0.1.8 (fp): the cell's own part, by material (CrowdSource.PartMaterials): hidden while out of the weapon; the hand's copy seen only then
+                body = copy.deepcopy(body); body["parts"] = list(body["parts"]) + [{"name": "cell", "joints": [], "materials": cells["cell"], "shows": cells["hand"]}]
             spec = os.path.join(models_in, weapon + ".weapon.json")
             if os.path.exists(spec):
                 pts = json.load(open(spec))["points"]; body = copy.deepcopy(body); back = TUBE_BACK if weapon in TUBES else 0.0  # the tube's points on the Rifle joint

@@ -200,6 +200,20 @@
    "joints": [
     "Hips"
    ]
+  },
+  {
+   "name": "cell",
+   "joints": [],
+   "materials": [
+    3,
+    7,
+    10
+   ],
+   "shows": [
+    4,
+    8,
+    11
+   ]
   }
  ],
  "sockets": {
