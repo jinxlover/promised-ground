@@ -14,7 +14,7 @@ public sealed partial class BattleSim
     {
         var p = _d.People; var q = _squads[b.Group]; ref var t = ref _task[i]; if (b.Job is BodyJob.Runner && t.Duty != Duty.Fetch || b.Job == BodyJob.PullingBack && t.Duty != Duty.Help || b.Job == BodyJob.Reloading && b.Reload <= 0) b.Job = BodyJob.None; /* v0.1.2 (sergeant W5): the hover's words follow what he does */ b.Press = MathF.Max(0, b.Press - p.PressFade * Dt); b.Hurt = MathF.Max(0, b.Hurt - Dt); b.Grenade -= Dt; b.Wait -= Dt;
         if (i == _steerI && b.Able) { if (_steerMode == SteerMode.Man && !b.Riding && b.Within < 0) { Steered(i, ref b, q, fx); return; } if (_steerMode != SteerMode.Man) { Driven(i, ref b); return; } } // driven by hand (BattleSim.Steer.cs)
-        if (b.Riding) { if (b.Role == Role.Gunner && q.Trade is Trade.Armed or Trade.Tank) Mans(i, ref b, q, fx); else if (BenchShooter(i, b, q)) BenchFire(i, ref b, q, fx); else RidesAlong(ref b); return; } // the Ox's gunner works its rail gun (BattleSim.War.Tank.cs); v0.1.2 (armour W4): the men by the transport's flap shoot
+        if (b.Riding) { if (b.Role == Role.Gunner && q.Trade is Trade.Armed or Trade.Tank) Mans(i, ref b, q, fx); else if (BenchShooter(i, b, q)) BenchFire(i, ref b, q, fx); else if (q.Trade == Trade.GunTank && _w is not null) GunTankCrew(ref b); /* v0.1.6 (crews) */ else RidesAlong(ref b); return; } // the Ox's gunner works its rail gun (BattleSim.War.Tank.cs); v0.1.2 (armour W4): the men by the transport's flap shoot
         if (b.Where == 4) { b.Where = 0; b.Within = -1; } /* off a truck by any way (BattleSim.War.Garrison.cs keeps Where 4 only while he rides) */
         if (b.Within >= 0 && InBuilding(b) && q.Enter == b.Within && _w is not null) { Garrisoned(i, ref b, q, fx); return; } // inside a bunker: at his port (BattleSim.War.Garrison.cs)
         if (b.Down) { Wounded(i, ref b, q, fx); return; }
@@ -300,7 +300,7 @@ public sealed partial class BattleSim
     {
         if (_w is not null && (uint)q.I < (uint)_haul.Runs.Length && _haul.Runs[q.I] is { Stage: not 0 } run && run.Man == i) { RunWalk(i, ref b, run, _d.Kinds[b.Kind].Run * b.Pace, fx); return; } // v0.1.1 (A2): shells for the stack by the gun
         if (_w is not null && GunCrewMoves(i, ref b, q)) return; // v0.1.2 (artillery W2): packing up, dragging, following a towed gun, setting up (War/BattleSim.War.Tow.cs)
-        var t = _tubes[q.I - Infantry]; /* gun crews stand at Infantry + k; in a war the gangs of workers and trucks come after them */ if (!GoTo(i, ref b, q.PostX[b.Slot], q.PostZ[b.Slot], -1, _d.Kinds[b.Kind].Walk, 0.8f)) { Do(ref b, Act.Walk); return; } Do(ref b, t.Busy ? Act.Work : Act.Idle); b.Yaw = Turn(b.Yaw, MathF.Atan2(t.X - b.X, t.Z - b.Z), 3 * Dt);
+        CrewWork(i, ref b, q, _tubes[q.I - Infantry]); /* gun crews stand at Infantry + k; in a war the gangs of workers and trucks come after them. v0.1.6 (crews): posts and work, BattleSim.GunCrew.cs */
     }
     // ---- v0.1.2 (armour W4; board q43, the owner: "men on the transport's benches shoot, worse while moving, only those nearest the exit flap")
 

@@ -452,6 +452,68 @@
    "name": "Toss Grenade (hands or tosses a cartridge, grenade or med kit to a mate, rifle kept up; v0.1.2 sergeant: Mixamo has no hand-over)",
    "mode": "L",
    "loop": false
+  },
+  "crew_idle": {
+   "seq": 717,
+   "name": "Idle (a gun's crew at his post, rifle slung; v0.1.6 crews)",
+   "mode": "stowed",
+   "loop": true,
+   "cut": 120
+  },
+  "crew_lay": {
+   "seq": 924,
+   "name": "Button Pushing (the layer at the sight and the hand wheels; v0.1.6 crews)",
+   "mode": "stowed",
+   "loop": true
+  },
+  "crew_load": {
+   "seq": 923,
+   "name": "Push (the loader rams a shell into the breech, or holds a bomb at a mortar's muzzle; v0.1.6 crews)",
+   "mode": "stowed",
+   "loop": true
+  },
+  "crew_ears": {
+   "seq": 944,
+   "name": "Ducking (the crew duck from the gun's blast; v0.1.6 crews)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "none"
+  },
+  "crew_pull": {
+   "seq": 931,
+   "name": "Pulling A Rope (first pull: the layer takes the lanyard and pulls; the stroke ends at frame 86, 1 s in, when the round leaves (gunCrew.ready); v0.1.6 crews)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "keep",
+   "frames": [
+    56,
+    100
+   ]
+  },
+  "crew_swab": {
+   "seq": 930,
+   "name": "Pulling Lever (the loader opens the breech by its lever and clears it; v0.1.6 crews)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "none",
+   "frames": [
+    30,
+    140
+   ]
+  },
+  "crew_lay_seat": {
+   "seq": 775,
+   "name": "Sitting Gun Motion (the howitzer tank's layer on his seat, hands on the sight and its wheels, rifle slung; v0.1.6 crews)",
+   "mode": "stowed",
+   "loop": true,
+   "ground": "seat"
+  },
+  "crew_spot": {
+   "seq": 864,
+   "name": "Pointing Forward (the gun's commander points out the target; v0.1.6 crews)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "none"
   }
  },
  "worker": {

@@ -961,6 +961,16 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Glue bug pod** | A tapered amber gall 0.34 m long, ribbed with veins, a hard dimpled nose, and a crown of dry resin threads at the back. Smoke pods pale, gas pods faintly green, blast pods dark with crude, resin pods clear amber | Grown in the same gland that makes the resin. At home it is the seal the Glue bug spits into a cracked wall. The threads at the back are the strings that clog its nozzles (8.10): it saves them and they keep the pod nose first, so it bursts on its nose | Slow and lobbed: men can see it coming and step aside |
 | **The pod's glow** | The skin glows a faint cold amber while it cures in the air | Fresh resin glows until it sets, so a worker at home can see which seals are still soft | It shows our lookouts where it was thrown from |
 
+### 8.27 v0.1.6 (crews): gun crews at their posts (8 December 2026)
+*Problem, shape, price, as in 8.13. No new model: places and moves for the men already built. The owner: "Artillery crews need full animations and to be in the correct spots around the gun".*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **A gun's crew posts** | Four men in fixed places round each gun, turning with it: the layer at the sight, the loader at the breech (a mortar's beside the muzzle), the ammo carrier at the shell stack, the commander a step apart; numbers in war.json gunCrew | A gun is worked by hands, each at one place: who stands where says what the gun is doing, from above | When one falls the next man moves up to the layer's or loader's place, and the gun works slower |
+| **The crew's work** | Heads down and the lanyard pulled a moment before the round leaves (a mortar's loader lets the bomb go), then the breech swabbed, a shell carried from the stack and handed over, rammed home, the commander pointing; rifles slung | The shot reads as work done by men, not a gun firing itself | While they serve the gun none of them can fire a rifle |
+| **Howitzer tank crew** | Commander standing at the open back, layer seated under the sight hood laying and firing from his seat (no standing room under the roof), loader by the breech, carrier at the ready shells | The open turret shows the crew working its gun | They stand in the open: splinters from above |
+| **The Ox's crew inside** | Nobody on its hull; only the rail gunner kneels on the back deck, hands on his gun's grips (kneeling aim, its kick when it fires) | A tank is crewed from inside, behind its plate; its hatches are shut | The rail gunner is the one man in the open |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 

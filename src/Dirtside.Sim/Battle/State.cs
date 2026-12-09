@@ -201,6 +201,10 @@ internal struct Flying { public float Due, X, Z; public byte What; public int By
 internal sealed class Tube
 {
     public bool Mortar; public float X, Z, Yaw, Cool; public int Rounds, Owed, First, Count; public float Error = -1; /* not there (yet): a place for a gun built later */ public bool Missing; public float SpotX, SpotZ, AimX, AimZ, OffX, OffZ; public int Left, Ranged; public bool Busy;
+    /// <summary>v0.1.6 (crews): the tick of its last shot (the crew's work runs from it: BattleSim.GunCrew.cs).</summary>
+    public int ShotAt = -100000;
+    /// <summary>v0.1.6 (crews): seconds the crew have been making ready for the next shot (the layer's pull on the lanyard, all duck); the round leaves at gunCrew.ready. 0: not now.</summary>
+    public float Hold;
 }
 
 /// <summary>All the howitzers, or all the mortars: what the player gives fire orders to.</summary>

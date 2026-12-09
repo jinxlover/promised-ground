@@ -1250,6 +1250,8 @@ def write_sidecars(loop, belt_len, step=0.155):
         "deck": {"centre": game((-2.85, 0.0, DECK)), "half": [0.7, 0.0, 1.65], "seats": deck_seats},
         "door": {"at": game((-3.62, 0.0, 0.95)), "out": [-1.0, 0.0, 0.0]},
         "exits": [game((-4.3, 0.9, 0.0)), game((-4.3, -0.9, 0.0))],
+        "crew": {"inside": True, "gunner": {"at": game((-3.235 + 0.455, 0.0, DECK)), "face": [-1.0, 0.0, 0.0]},
+                 "_": "v0.1.6 (crews): the crew ride inside, out of sight (its hatches are shut). Only the rail gunner (the crew's machine gunner) is drawn: kneeling on the back deck at his gun's grips (at: his feet, hull frame; face: the way he looks)."},
         "collision": [
             {"node": "Hull", "centre": game((0.0, 0.0, 0.98)), "half": [3.6, 0.56, 1.8], "rotation": [0, 0, 0, 1]},
             {"node": "Hull", "centre": game((0.0, 0.0, 0.45)), "half": [3.5, 0.45, 1.85], "rotation": [0, 0, 0, 1]},

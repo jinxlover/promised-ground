@@ -38,7 +38,7 @@ public sealed partial class BattleSim
         if (GunTankWhyNot() is { Length: > 0 } why) { Back(why); return; }
         var (x, z) = ExitOf(s, KindOf(s).HalfDeep + 10); var t = NextTruck(); var k = RaiseSquad(Trade.GunTank, Math.Clamp(g.Crew, 1, _d.Squads.Size), x, z);
         if (k < 0 || t < 0 || !RaiseHand(Trade.Trucks, x, z, "howitzer_tank")) { Back("No room for another howitzer tank"); return; } // GunTankWhyNot saw room for both: not expected
-        var truck = FirstTruck + t; ref var b = ref _b[truck]; b.Hp = b.Full = g.Health; b.Yaw = b.AimYaw = s.Yaw; var q = _squads[k]; q.Truck = truck;
+        var truck = FirstTruck + t; ref var b = ref _b[truck]; b.Hp = b.Full = g.Health; b.Yaw = b.AimYaw = s.Yaw; var q = _squads[k]; q.Truck = truck; GunTankRoles(q); // v0.1.6 (crews): no rocket tube in a gun's crew
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, GunTank = true, CrateAt = _tick, Shells = g.Shells, StillSince = _tick, TurnTo = s.Yaw, LastX = float.NaN, LastZ = float.NaN };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; m.Grenades = 0; m.Yaw = m.AimYaw = s.Yaw; } // they get on in the next half second (GunTank)
@@ -87,13 +87,13 @@ public sealed partial class BattleSim
     {
         var w = _w!; var first = FirstTruck; var g = _d.GunTank; for (var t = 0; t < TruckSlots; t++)
         {
-            ref var r = ref w.Rides[t]; if (!r.GunTank || r.Lift == Lift.None) continue; var i = first + t; ref var b = ref _b[i]; if (!b.Able) continue;
+            ref var r = ref w.Rides[t]; if (!r.GunTank || r.Lift == Lift.None) continue; var held = r.Hold; r.Hold = 0; /* v0.1.6 (crews): kept only while the crew go on making ready */ var i = first + t; ref var b = ref _b[i]; if (!b.Able) continue;
             if (b.VX * b.VX + b.VZ * b.VZ > 0.04f) r.StillSince = _tick; r.Cool = MathF.Max(0, r.Cool - Dt);
             var steered = Steered(i); if (!steered && !r.Mission) continue; float ax = r.AimX, az = r.AimZ; if (!float.IsFinite(ax + az)) continue;
             float dx = ax - b.X, dz = az - b.Z; if (dx * dx + dz * dz > 1) r.TurnTo = MathF.Atan2(dx, dz); var most = TankTraverse(r, g.Traverse, g.Crew) * ArmourTurn(t) * Dt; /* v0.1.2 (B1 2.9, q4): slower short of crew; armour W4: its turret ring and gunner */ b.AimYaw += Math.Clamp(Angle(b.AimYaw, r.TurnTo), -most, most);
             b.AimPitch = Math.Clamp(LaunchPitch(b.X, b.Z, ax, az, _d.Howitzer.Arc), 0, 1.2f); // shown only: v0.1.6 (shells) the barrel laid at the angle its shell really leaves (RoundPath)
             if (steered) continue; var why = GunTankWhy(i, ax, az);
-            if (why.Length == 0) { if (FireGunTank(i, ref r, ax, az) && --r.Left <= 0) r.Mission = false; }
+            if (why.Length == 0) { var ready = _d.GunCrew.Ready; if (ready > 0 && (r.Hold = held + Dt) < ready) continue; r.Hold = 0; /* v0.1.6 (crews): a mission's shell: the crew make ready (the layer fires it from his seat, the rest duck), then it goes */ if (FireGunTank(i, ref r, ax, az)) { r.Cool = MathF.Max(0, r.Cool - ready); if (--r.Left <= 0) r.Mission = false; } }
             else if (ReferenceEquals(why, TankTooNear) || ReferenceEquals(why, TankTooFar) || ReferenceEquals(why, TankNoShells) || ReferenceEquals(why, TankNoCrew) || ReferenceEquals(why, TankGunOut)) r.Mission = false; // it can't: the order is over
         }
     }
@@ -123,7 +123,7 @@ public sealed partial class BattleSim
         ref var b = ref _b[i]; var h = _d.Howitzer; float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var loose = GunTankLoose(i - FirstTruck, r, x, z, d); var seen = Watched(x, z);
         var same = float.IsFinite(r.LastX) && (x - r.LastX) * (x - r.LastX) + (z - r.LastZ) * (z - r.LastZ) < 30 * 30; r.Ranged = seen ? same ? r.Ranged + 1 : 1 : same ? r.Ranged : 0; r.LastX = x; r.LastZ = z;
         var edge = _g.Half - 2; var off = Scatter(ref _dice, loose, ShellSure * loose); /* v0.1.2 (B8, q31): never outside the mark's edge */ var lx = Math.Clamp(x + off.X, -edge, edge); var lz = Math.Clamp(z + off.Y, -edge, edge);
-        r.Shells--; r.Cool = _d.GunTank.Reload * ArmourReload(i - FirstTruck); /* v0.1.2 (armour W4): no loader, a hit breech */ var dir = Vector3.Normalize(new Vector3(dx, 0.8f * d, dz));
+        r.Shells--; r.ShotAt = _tick; /* v0.1.6 (crews) */ r.Cool = _d.GunTank.Reload * ArmourReload(i - FirstTruck); /* v0.1.2 (armour W4): no loader, a hit breech */ var dir = Vector3.Normalize(new Vector3(dx, 0.8f * d, dz));
         _h.Add(new Happening(HappeningKind.Shot, _dice.Unit(), b.Id, -1, 3, b.X + dir.X * 3, b.Z + dir.Z * 3, 2.6f, dir, h.Calibre)); Tally.Shots++;
         Launch(Howitzer, lx, lz, MathF.Max(0.5f, h.Arc * MathF.Sqrt(d)), i, 0, Muzzle(Howitzer)); Log(b.Id, false, Side.Humans, Choice.FireForEffect, Steered(i) ? Why.Ordered : r.Left > 1 ? Why.Ordered : Why.Nearest, x, z, 1); return true;
     }

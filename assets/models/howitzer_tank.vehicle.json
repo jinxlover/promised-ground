@@ -1,5 +1,5 @@
 {
- "_": "The howitzer tank (v0.1.2 vehiclelook; tools/blender/build_howitzer_tank.py; GAME_BIBLE 8.13, 8.23). Three bodies like the Ox: the hull (origin on the ground under its middle), the turret riding it at turret_at (hull frame, game axes: X front, Y up, Z right) and the gun at gun_at in the turret's frame, pitching about its Z: down to gun_pitch.down degrees, up to gun_pitch.up. muzzle is in the gun's frame. The crew's four seats are in the TURRET's frame (seats_on): the turret is open at the back and they turn with it.",
+ "_": "The howitzer tank (v0.1.2 vehiclelook; tools/blender/build_howitzer_tank.py; GAME_BIBLE 8.13, 8.23). Three bodies like the Ox: the hull (origin on the ground under its middle), the turret riding it at turret_at (hull frame, game axes: X front, Y up, Z right) and the gun at gun_at in the turret's frame, pitching about its Z: down to gun_pitch.down degrees, up to gun_pitch.up. muzzle is in the gun's frame. The crew's four places are in the TURRET's frame (seats_on), in the crew's order (commander, layer, loader, ammo carrier: the rules' BattleSim.GunCrew.cs); y is the floor + 0.45: the turret is open at the back and they turn with it.",
  "kind": "tracked",
  "sink": 0.03,
  "pieces": {
@@ -31,8 +31,21 @@
  "seats": [
   {
    "at": [
+    -0.9,
+    0.57,
+    -0.55
+   ],
+   "face": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "_": "the commander, standing at the open back on the left, watching where the shells fall (v0.1.6 crews: place 0 of the crew)"
+  },
+  {
+   "at": [
     0.3,
-    0.53,
+    0.57,
     -0.6
    ],
    "face": [
@@ -40,46 +53,33 @@
     0.0,
     0.0
    ],
-   "_": "the commander (front left)"
+   "_": "the layer, on the left folding seat under the sight hood"
   },
   {
    "at": [
-    0.3,
-    0.53,
-    0.6
+    -0.45,
+    0.57,
+    0.45
    ],
    "face": [
-    1.0,
+    0.4856,
     0.0,
-    0.0
+    -0.8742
    ],
-   "_": "the layer (front right, at the sight's wheels)"
+   "_": "the loader, standing right of the breech, turned to it"
   },
   {
    "at": [
-    -0.75,
-    0.55,
-    -0.5
+    -0.95,
+    0.57,
+    0.55
    ],
    "face": [
-    0.3714,
+    0.8321,
     0.0,
-    0.9285
+    0.5547
    ],
-   "_": "a loader, at the open back, turned to the breech"
-  },
-  {
-   "at": [
-    -0.75,
-    0.55,
-    0.5
-   ],
-   "face": [
-    0.3714,
-    0.0,
-    -0.9285
-   ],
-   "_": "a loader"
+   "_": "the ammo carrier, at the back right, turned to the ready shells in the right wall"
   }
  ],
  "seats_on": "turret",

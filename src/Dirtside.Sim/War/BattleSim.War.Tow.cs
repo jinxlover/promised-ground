@@ -139,8 +139,7 @@ public sealed partial class BattleSim
     /// <summary>The crew's places round a gun in its pit (as SetGun lays them).</summary>
     private void CrewPosts(int k, float x, float z)
     {
-        var t = _tubes[k]; var q = _squads[Infantry + k]; var mortar = t.Mortar;
-        for (var m = 0; m < q.Count; m++) { var a = m * 1.7f; q.PostX[m] = x + 1.2f + (mortar ? 0.8f : 1.8f) * MathF.Cos(a); q.PostZ[m] = z + (mortar ? 1.1f : 2.4f) * MathF.Sin(a); q.PostNode[m] = -1; }
+        var t = _tubes[k]; t.X = x; t.Z = z; GunPosts(t, _squads[Infantry + k]); // v0.1.6 (crews): their posts round the gun (BattleSim.GunCrew.cs)
     }
 
     /// <summary>Every tick, one thread: packing up and setting up run their time, dragged guns crawl, towed guns follow their hitch, and the crew's places go with the gun.</summary>
@@ -243,7 +242,7 @@ public sealed partial class BattleSim
                 Do(ref b, Act.Drag); b.Job = BodyJob.Dragging; if (on && pull.LengthSquared() > 0.01f) b.Yaw = Turn(b.Yaw, MathF.Atan2(pull.X, pull.Y), 3 * Dt); return true;
             }
             case 4: { var far = (b.X - px) * (b.X - px) + (b.Z - pz) * (b.Z - pz) > 9; if (!GoTo(i, ref b, px, pz, -1, far ? _d.Kinds[b.Kind].Run : _d.Kinds[b.Kind].Walk, 0.8f)) { Do(ref b, far ? Act.Run : Act.Walk); } else Do(ref b, Act.Idle); b.Job = BodyJob.Towing; return true; }
-            default: if (!GoTo(i, ref b, px, pz, -1, _d.Kinds[b.Kind].Walk, 0.8f)) Do(ref b, Act.Walk); else { Do(ref b, Act.Idle); b.Yaw = Turn(b.Yaw, MathF.Atan2(t.X - b.X, t.Z - b.Z), 3 * Dt); } b.Job = BodyJob.Crew; return true;
+            default: if (!GoTo(i, ref b, px, pz, -1, _d.Kinds[b.Kind].Walk, 0.8f)) Do(ref b, Act.Walk); else { Do(ref b, Act.AtPost); /* v0.1.6 (crews): by the packed gun, rifle slung */ b.Yaw = Turn(b.Yaw, MathF.Atan2(t.X - b.X, t.Z - b.Z), 3 * Dt); } b.Job = BodyJob.Crew; return true;
         }
     }
 

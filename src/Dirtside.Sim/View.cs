@@ -30,6 +30,10 @@ public enum Act : byte
     Climb, Burrow, Charge,
     /// <summary>sergeant W5: kneeling at a dead man or a pile, taking his things (or laying them down).</summary>
     Loot,
+    /// <summary>v0.1.6 (crews): a gun's crew at work, rifles slung. Lay: the layer at the sight and the hand wheels; Load: ramming a shell home (a mortar's loader holds the bomb at
+    /// the muzzle); Ears: ducking from the blast; Pull: the layer's pull on the lanyard; Swab: the loader opening and swabbing the breech; Spot: the commander pointing out the target;
+    /// AtPost: standing at his post, waiting.</summary>
+    Lay, Load, Ears, Pull, Swab, Spot, AtPost,
 }
 
 /// <summary>v0.1.2 (C0): what a body is doing, for the hover's job label (rts-ui W4 draws it; data/interface.json "jobs" holds the words). Every track sets

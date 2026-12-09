@@ -372,10 +372,11 @@ def spec(loop, step, tris):
     bottom = sorted(x for (x, z), _ in loop if z < 0.05)
     xs = np.linspace(bottom[0] + 0.1, bottom[-1] - 0.1, 7)
     seat_face = lambda y: [1.0, 0.0, 0.0]  # noqa: E731
-    seats = [{"at": game((0.3, 0.6, 0.53)), "face": seat_face(0.6), "_": "the commander (front left)"},
-             {"at": game((0.3, -0.6, 0.53)), "face": seat_face(-0.6), "_": "the layer (front right, at the sight's wheels)"},
-             {"at": game((-0.75, 0.5, 0.55)), "face": game((0.4, -1.0, 0.0)), "_": "a loader, at the open back, turned to the breech"},
-             {"at": game((-0.75, -0.5, 0.55)), "face": game((0.4, 1.0, 0.0)), "_": "a loader"}]
+    # v0.1.6 (crews): the crew's order (BattleSim.GunCrew.cs): commander, layer, loader, ammo carrier; at the floor + 0.45 (the game takes 0.45 off)
+    seats = [{"at": game((-0.9, 0.55, 0.57)), "face": seat_face(0.55), "_": "the commander, standing at the open back on the left, watching where the shells fall (v0.1.6 crews: place 0 of the crew)"},
+             {"at": game((0.3, 0.6, 0.57)), "face": seat_face(0.6), "_": "the layer, on the left folding seat under the sight hood"},
+             {"at": game((-0.45, -0.45, 0.57)), "face": game((0.25, 0.45, 0.0)), "_": "the loader, standing right of the breech, turned to it"},
+             {"at": game((-0.95, -0.55, 0.57)), "face": game((0.6, -0.4, 0.0)), "_": "the ammo carrier, at the back right, turned to the ready shells in the right wall"}]
     for s in seats:
         f = Vector(s["face"]).normalized()
         s["face"] = [round(f.x, 4), round(f.y, 4), round(f.z, 4)]

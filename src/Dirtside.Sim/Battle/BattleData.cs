@@ -103,6 +103,7 @@ public sealed partial class BattleData
             Armour = Get<ArmourData>(read("armour.json"), "armour"),
             Storage = Or<StorageData>(r, "war.json", "storage"), // v0.1.4 (note 9, War/StoreData.cs)
             Sergeant = Or<SergeantData>(t, "tactics.json", "sergeant"), // v0.1.2 (sergeant W5, War/BattleSim.War.Sergeant.cs)
+            GunCrew = Or<GunCrewData>(r, "war.json", "gunCrew"), // v0.1.6 (crews, War/V016CrewData.cs)
         };
     }
 }

@@ -83,6 +83,27 @@
   "Loot": {
    "clip": "kneel_body"
   },
+  "Lay": {
+   "clip": "crew_lay"
+  },
+  "Load": {
+   "clip": "crew_load"
+  },
+  "Ears": {
+   "clip": "crew_ears"
+  },
+  "Pull": {
+   "clip": "crew_pull"
+  },
+  "Swab": {
+   "clip": "crew_swab"
+  },
+  "Spot": {
+   "clip": "crew_spot"
+  },
+  "AtPost": {
+   "clip": "crew_idle"
+  },
   "Emerge": {
    "clip": "emerge"
   },
@@ -247,7 +268,8 @@
   "up_from_back",
   "up_from_stomach",
   "kneel_body",
-  "hand_over"
+  "hand_over",
+  "crew_lay_seat"
  ],
  "_": "Build 5 (fp W1): soldier_rifle's body below the eye, without its head, cut by tools/blender/humans/build_fp.py. It plays soldier_rifle's clips and wears soldier_rifle's textures (CrowdKind.ViewOf); keep it the same as soldier_rifle.body.json."
 }
