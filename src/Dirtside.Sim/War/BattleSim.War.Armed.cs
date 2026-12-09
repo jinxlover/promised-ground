@@ -120,21 +120,22 @@ public sealed partial class BattleSim
         float dx = x - b.X, dz = z - b.Z; _task[truck] = new Task { Duty = Duty.Go, X = x, Z = z, Node = -1, Other = -1, Way = dx * dx + dz * dz < 60 * 60 ? 0 : 1 + _w!.Ways.Ask(x, z, _tick, b.X, b.Z) };
     }
 
-    /// <summary>Left alone and holding: the biggest crowd any squad has reported within its reach, with none of ours near where its oval would fall, gets one full salvo.</summary>
+    /// <summary>Left alone and holding: the biggest crowd any squad has reported within its reach, with none of ours near where its oval would fall, gets one full salvo. v0.1.6 (item 4): the biggest once our guns already on it are counted (Shared).</summary>
     private void SowerChooses(int truck, ref Ride r)
     {
-        ref var b = ref _b[truck]; var a = _d.RocketTruck; var best = 0; float bx = 0, bz = 0; var held = _squads[r.Squad].Holds; // Hold means hold: it fires only where the rack already looks, never turning the truck
+        ref var b = ref _b[truck]; var a = _d.RocketTruck; var best = 0f; var crowd = 0; float bx = 0, bz = 0; var held = _squads[r.Squad].Holds; var self = truck - FirstTruck; // Hold means hold: it fires only where the rack already looks, never turning the truck
         for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; for (var n = 0; n < q.ToldN; n++)
             {
                 var s = q.Told[n]; if (s.Bodies <= best || s.Bodies < a.AiCrowd) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < a.Least || d > a.Reach) continue;
                 if (held && MathF.Abs(Angle(b.Yaw, MathF.Atan2(dx, dz))) > a.TraverseMost) continue;
-                if (CountNear(s.X, s.Z, a.DangerClose + a.SpreadLong * d, Side.Humans) > 0) continue; best = s.Bodies; bx = s.X; bz = s.Z;
+                var worth = Shared(s.Bodies, s.X, s.Z, null, null, self); if (worth <= best) continue; // v0.1.6 (item 4): shared out with our other guns
+                if (CountNear(s.X, s.Z, a.DangerClose + a.SpreadLong * d, Side.Humans) > 0) continue; best = worth; crowd = s.Bodies; bx = s.X; bz = s.Z;
             }
         }
-        if (best == 0) return; r.Mission = true; r.AimX = r.LastX = bx; r.AimZ = r.LastZ = bz; r.Left = Math.Max(1, a.Rockets); r.Ranged = 0; r.Shells = 0;
-        Log(b.Id, false, Side.Humans, Choice.FireForEffect, Why.Nearest, bx, bz, best);
+        if (best <= 0) return; r.Mission = true; r.AimX = r.LastX = bx; r.AimZ = r.LastZ = bz; r.Left = Math.Max(1, a.Rockets); r.Ranged = 0; r.Shells = 0;
+        Log(b.Id, false, Side.Humans, Choice.FireForEffect, Why.Nearest, bx, bz, crowd);
     }
 
     /// <summary>Where the salvo aims now: along the line from LastX, LastZ to AimX, AimZ, by the share of the mission's rockets already fired (a spot: both ends are the same).</summary>

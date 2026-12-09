@@ -116,7 +116,7 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>Both batteries and the howitzer tanks are told to fire at the thickest living bugs in front of the line that each can reach. True: somebody was told.</summary>
+    /// <summary>Both batteries and the howitzer tanks are told to fire at the thickest living bugs in front of the line that each can reach, shared out (v0.1.6, item 4). True: somebody was told.</summary>
     private bool Barrage()
     {
         var st = _stage!; var b = st.Plan.Barrage; var Cell = b.Cell; var deep = Math.Clamp((int)MathF.Ceiling((b.To - b.From) / Cell), 1, 64); var wide = Math.Clamp((int)MathF.Ceiling((st.Long + 200) / Cell), 1, 64);
@@ -128,17 +128,19 @@ public sealed partial class BattleSim
         }
         if (!any) return false; var told = false;
         Vector2 Spot(int c) => st.Mid + st.Ahead * (b.From + (c / wide + 0.5f) * Cell) + st.Across * ((c % wide + 0.5f) * Cell - wide * Cell / 2);
-        bool Fire(int group, Vector2 from, float least, float reach)
+        // v0.1.6 (item 4): each is told in turn, and each takes the square worth most once the guns already shelling near it (those told before it in this barrage too) are counted
+        // (BattleSim.Squads.cs Shared): the shells spread over the thickest crowds instead of every gun on the one thickest.
+        bool Fire(int group, Vector2 from, float least, float reach, Battery? self, int ride)
         {
-            var best = -1; for (var c = 0; c < deep * wide; c++) { if (all[c] == 0 || best >= 0 && all[c] <= all[best]) continue; var r = Vector2.Distance(Spot(c), from); if (r > least + 10 && r < reach - 10) best = c; }
+            var best = -1; var bw = 0f; for (var c = 0; c < deep * wide; c++) { if (all[c] == 0 || all[c] <= bw) continue; var spot = Spot(c); var r = Vector2.Distance(spot, from); if (r <= least + 10 || r >= reach - 10) continue; var worth = Shared(all[c], spot.X, spot.Y, null, self, ride); if (worth > bw) { bw = worth; best = c; } }
             if (best < 0) return false; var at = Spot(best); var half = st.Across * (b.Wide / 2); Say(new Told(OrderKind.Fire, group, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, (int)FireSize.Full)); return true;
         }
         for (var k = 0; k < _batteries.Length; k++)
         {
             var y = _batteries[k]; var mid = Vector2.Zero; var guns = 0; for (var i = y.First; i < y.First + y.Count; i++) if (!_tubes[i].Missing) { mid += new Vector2(_tubes[i].X, _tubes[i].Z); guns++; }
-            if (guns > 0) told |= Fire(Infantry + k, mid / guns, KindOf(y).Least, KindOf(y).Reach);
+            if (guns > 0) told |= Fire(Infantry + k, mid / guns, KindOf(y).Least, KindOf(y).Reach, y, -1);
         }
-        foreach (var k in st.Howitzers) { var q = _squads[k]; if (Standing(q) > 0) told |= Fire(k, new Vector2(q.X, q.Z), _d.GunTank.Least, _d.GunTank.Reach); }
+        foreach (var k in st.Howitzers) { var q = _squads[k]; if (Standing(q) > 0) told |= Fire(k, new Vector2(q.X, q.Z), _d.GunTank.Least, _d.GunTank.Reach, null, q.Truck - FirstTruck); }
         return told;
     }
 }

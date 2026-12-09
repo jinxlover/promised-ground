@@ -17,7 +17,7 @@ public sealed partial class BattleData
     public sealed record GrenadeData(float Calibre, float Kg, float Reach, float Fly, float Fuse, int Each, float Pen, float Damage, float VsBuildings = 1);
     public sealed record Tube(float Calibre, float Kg, float Fly, float Reload, int Rounds, float Error, float Settled, float Pen, float Damage, float Least, float Clear,
         float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger, float Reach, float VsBuildings = 1, float PerKm = 0); // v0.1.2 (C0; artillery W2): PerKm: drift (m) for each km of range
-    public sealed record FireData(float Lay, float Answer, int Short, int Full, float Within, float Shape, float Click, float SnapFull, float SnapNone, float Resupply, float Sure = 2.5f); // v0.1.2 (C0; artillery W2): Sure: the mark's edge at so many sigma of drift holds every shell
+    public sealed record FireData(float Lay, float Answer, int Short, int Full, float Within, float Shape, float Click, float SnapFull, float SnapNone, float Resupply, float Sure = 2.5f, float ShareNear = 35, float ShareWeight = 1); // v0.1.2 (C0; artillery W2): Sure: the mark's edge at so many sigma of drift holds every shell. v0.1.6 (item 4): ShareNear, ShareWeight: guns choosing their own targets share them out
     public sealed record SmokeData(float Seconds, float Thickens, float Again, float SeeThrough);
     /// <param name="TrenchSpace">Metres between men along a trench. TrenchShare: share of a squad that must fit in a trench before they take it.</param>
     /// <param name="HighCover">Cover from which a place counts as high cover; LowCover: as low cover (<see cref="CoverLevel"/>).</param>
