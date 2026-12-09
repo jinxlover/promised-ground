@@ -42,7 +42,7 @@ Claude made this update on its own: it played v0.1.7, wrote down what looked wro
 - **Trench line cards say how to lay one:** "Click where it begins, then click each piece. Right click: end."
 
 ## The field
-- **A foxhole is dug downward:** a shallow scoop that gets deeper as the digger works, and its planks go in when it's finished. No pale box stands beside it while it's dug. A man down in a hole has his selection ring at the lip, around him.
+- **A foxhole is dug downward:** a shallow scoop that gets deeper as the digger works, and its planks go in when it's finished. It counts as cover once it's a quarter deep, as before. No pale box stands beside it while it's dug. A man down in a hole has his selection ring at the lip, around him.
 - **Foxhole and trench ends are planked round,** with no bare crescents.
 - **Idle labourers spread out** round several homes and depots instead of standing in one knot, and each keeps his own spot.
 

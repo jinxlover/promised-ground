@@ -147,7 +147,38 @@ internal sealed partial class Footing : Save.ILoaded
     public int TakeLowered(Span<Vector2> into) { var n = Math.Min(_loweredN, into.Length); _lowered.AsSpan(0, n).CopyTo(into); _loweredN = 0; return n; }
 
     /// <summary>In a war: true where a trench line (or a foxhole) has been dug, on its floor, whether flooded or not. The builders' IsDug may ask this one.</summary>
-    public bool Dug(float x, float z) => _war && _f.Land is { } e && e.Look(x, z, out _, out var t) && t < Earth.FloorHalf + 0.25f;
+    public bool Dug(float x, float z) => _war && Mark(x, z) < Earth.FloorHalf + 0.25f;
+
+    /// <summary>In a war: how far x, z is from the middle of a dug line: a cut trench (Earth's trench mark) or a foxhole being dug whose scoop is deep enough to be cover
+    /// (v0.1.8 round 2 fix, <see cref="Scoop"/>). Earth.NoTrench where neither is near. Any thread.</summary>
+    private float Mark(float x, float z) => MathF.Min(_f.Land is { } e && e.Look(x, z, out _, out var t) ? t : Earth.NoTrench, ScoopDistance(x, z));
+
+    /// <summary>v0.1.8 (round 2 fix): foxholes being dug whose scoop has reached digIn.scoopCover of full depth: their lines, so <see cref="Dug"/>, <see cref="DugIn"/> and
+    /// <see cref="Lip"/> find their floor as they find a cut trench's (a scoop has no trench mark). Few at once; the arrays grow only when full, never each tick.</summary>
+    private Vector2[] _scoopA = new Vector2[16], _scoopB = new Vector2[16]; private int _scoopN;
+
+    private float ScoopDistance(float x, float z)
+    {
+        var n = _scoopN; if (n == 0 || _scoopA is not { } sa || _scoopB is not { } sb) return Earth.NoTrench; var p = new Vector2(x, z); var best = Earth.NoTrench;
+        for (var i = 0; i < n && i < sa.Length && i < sb.Length; i++)
+        {
+            var a = sa[i]; var ab = sb[i] - a; var l2 = ab.LengthSquared(); var t = l2 > 1e-6f ? Math.Clamp(Vector2.Dot(p - a, ab) / l2, 0, 1) : 0;
+            var d = Vector2.Distance(p, a + ab * t); if (d < best) best = d;
+        }
+        return best;
+    }
+
+    /// <summary>The scoop from a to b counts as dug (cover) or no longer does. One thread.</summary>
+    private void ScoopCovers(Vector2 a, Vector2 b, bool cover)
+    {
+        _scoopA ??= new Vector2[16]; _scoopB ??= new Vector2[16]; var at = -1; for (var i = 0; i < _scoopN; i++) if (_scoopA[i] == a && _scoopB[i] == b) { at = i; break; }
+        if (cover)
+        {
+            if (at >= 0) return; if (_scoopN == _scoopA.Length) { Array.Resize(ref _scoopA, _scoopN * 2); Array.Resize(ref _scoopB, _scoopN * 2); }
+            _scoopA[_scoopN] = a; _scoopB[_scoopN] = b; _scoopN++; return;
+        }
+        if (at < 0) return; _scoopN--; _scoopA[at] = _scoopA[_scoopN]; _scoopB[at] = _scoopB[_scoopN];
+    }
 
     /// <summary>In a war: true where a trench line has been dug (on its floor) and it isn't <see cref="Flooded"/>. The war's trenches have no net of points like the old battle's; who stands here is still protected (BattleSim.Fight.cs).
     /// Build 5: a flooded trench is no cover, so hits, flame and blasts, posts, cover scores and the bugs' choices all treat it as open ground.</summary>
@@ -156,14 +187,14 @@ internal sealed partial class Footing : Save.ILoaded
     /// <summary>v0.1.1 (item 18): how far from a trench's middle its lip and heaped earth reach (Earth's parapet ends there).</summary>
     public const float LipOut = 3.1f;
     /// <summary>In a war: true on a trench's lip: off its floor but within <see cref="LipOut"/> of it, on the edge and the heaped earth. Nobody is posted here (v0.1.1, item 18). Any thread.</summary>
-    public bool Lip(float x, float z) => _war && _f.Land is { } e && e.Look(x, z, out _, out var t) && t >= Earth.FloorHalf + 0.25f && t < LipOut;
+    public bool Lip(float x, float z) { if (!_war) return false; var t = Mark(x, z); return t >= Earth.FloorHalf + 0.25f && t < LipOut; }
 
     /// <summary>A piece of trench dug along a straight line, in a war (the old battle's trenches are dug when the field is made). Only on the shared Earth; elsewhere nothing.</summary>
     public void Trench(float x0, float z0, float x1, float z1) { if (_f.Land is not { } e) return; e.Dig(x0, z0, x1, z1); var reach = MathF.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 2 + 4; Resample((x0 + x1) / 2, (z0 + z1) / 2, reach); e.Liquid.Reground((x0 + x1) / 2, (z0 + z1) / 2, reach); }
 
     /// <summary>v0.1.8 (round 2, item 2): a foxhole being dug, deepened by a share <paramref name="by"/> of the trench's depth along a straight line (negative: taken back when
-    /// its cut goes in). Only on the shared Earth; elsewhere nothing.</summary>
-    public void Scoop(float x0, float z0, float x1, float z1, float by) { if (_f.Land is not { } e || by == 0) return; e.Scoop(x0, z0, x1, z1, by); var reach = MathF.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 2 + 4; Resample((x0 + x1) / 2, (z0 + z1) / 2, reach); e.Liquid.Reground((x0 + x1) / 2, (z0 + z1) / 2, reach); }
+    /// its cut goes in). Only on the shared Earth; elsewhere nothing. Cover: the scoop is now deep enough to count as dug (digIn.scoopCover), its floor found by <see cref="Dug"/>.</summary>
+    public void Scoop(float x0, float z0, float x1, float z1, float by, bool cover) { if (_f.Land is not { } e) return; if (_war) ScoopCovers(new Vector2(x0, z0), new Vector2(x1, z1), cover); if (by == 0) return; e.Scoop(x0, z0, x1, z1, by); var reach = MathF.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 2 + 4; Resample((x0 + x1) / 2, (z0 + z1) / 2, reach); e.Liquid.Reground((x0 + x1) / 2, (z0 + z1) / 2, reach); }
 
     /// <summary>A pushed-up bank of earth.</summary>
     /// <remarks>Build 5: a bank stands in liquid by its height, so a spoil bank dams it.</remarks>

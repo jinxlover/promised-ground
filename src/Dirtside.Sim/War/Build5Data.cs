@@ -48,7 +48,8 @@ public sealed partial class BattleData
     /// A man standing on the floor (eyes 1.65 m up) looks and fires over the lip; crouching he is hidden. No man is ever raised off the drawn floor.
     /// Heap (v0.1.4): how high (m) the earth thrown out stands beside a trench (was 0.46 m, over the eyes of a man on the floor of a 1.45 m trench).</summary>
     public sealed record DigInData(float Foxhole = 2, int Most = 300, float JoinNear = 6, float Depth = 1.45f, float Heap = 0.12f,
-        float ManMetre = 38, float RingSide = 5, float JoinTurn = 30); // v0.1.2 (entrench W2, B6 data keys): ManMetre: seconds a man digs a metre; RingSide: longest straight piece of a ring trench; JoinTurn: degrees an end bends to join
+        float ManMetre = 38, float RingSide = 5, float JoinTurn = 30, // v0.1.2 (entrench W2, B6 data keys): ManMetre: seconds a man digs a metre; RingSide: longest straight piece of a ring trench; JoinTurn: degrees an end bends to join
+        float ScoopCover = 0.25f); // v0.1.8 (round 2 fix): a foxhole being dug is cover once its scoop is this share of full depth (1: only when finished)
     /// <summary>Smart Deconstruct (item 11; place-rules W3): seconds of work for each thing taken down, and the share of its price that comes back.</summary>
     public sealed record DeconstructData(float PerThing = 4, float Share = 0.25f);
     /// <summary>Vehicle models by health (W; vehicles-wire W4): the damaged model below DamagedBelow of full health, the wreck at WreckAt and under.</summary>

@@ -1755,7 +1755,8 @@
     {"tab": "War", "group": "Digging in", "at": "war.digIn", "track": "entrench", "numbers": {
       "manMetre": {"name": "Seconds for one man to dig a metre of trench", "means": "", "range": [0, 190]},
       "ringSide": {"name": "Longest straight piece of a ring trench (m)", "means": "", "range": [0, 25]},
-      "joinTurn": {"name": "A trench end bends at most (degrees) to join", "means": "", "range": [0, 150]} } },
+      "joinTurn": {"name": "A trench end bends at most (degrees) to join", "means": "", "range": [0, 150]},
+      "scoopCover": {"name": "A foxhole being dug is cover from", "means": "Share of its full depth.", "unit": "%", "range": [0, 1]} } },
     {"tab": "War", "group": "Guns", "at": "war.guns", "track": "artillery", "numbers": {
       "turn": {"name": "A gun turns, full crew (rad/s)", "means": "", "range": [0, 3]},
       "turnLeast": {"name": "A gun turns at least, short of crew", "means": "Share of its full-crew speed.", "unit": "%", "range": [0, 1]},

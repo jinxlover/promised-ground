@@ -35,8 +35,8 @@ public sealed partial class BattleSim
     /// <summary>For the picture and the panels (BuildingNow.Flooded): a dug work of ours (trench, bank's ditch, foxhole) with any of its dug length flooded, looked at every 2 m.</summary>
     private bool FloodedWork(Structure s)
     {
-        if (_field.Land is not { } e || !e.Liquid.Any || s.Laid <= 0 || !KindOf(s).Does.IsDug()) return false; var a = LineStart(s); var dir = Along(s);
-        for (var t = 0f; t <= s.Laid; t += 2) { var p = a + dir * t; if (_g.Flooded(p.X, p.Y)) return true; } return false;
+        if (_field.Land is not { } e || !e.Liquid.Any || !Covers(s) || !KindOf(s).Does.IsDug()) return false; var a = LineStart(s); var dir = Along(s); var far = s.Laid > 0 ? s.Laid : s.Long; // round 2 fix: a foxhole being dug, its scoop
+        for (var t = 0f; t <= far; t += 2) { var p = a + dir * t; if (_g.Flooded(p.X, p.Y)) return true; } return false;
     }
 
     /// <summary>A wound spills at once: liquid.hitLitres for a hit that takes a man's whole health, bigger bodies in proportion to the litres they hold.</summary>

@@ -53,7 +53,7 @@ public sealed partial class BattleSim
         var all = _w!.Buildings; _trenchAllN = 0;
         for (var k = 0; k < all.Count; k++)
         {
-            var s = all[k]; if (s.Side != Side.Humans || s.Ruin || s.Laid <= 0 || s.Long <= 0 || KindOf(s).Does != Purpose.Trench) continue;
+            var s = all[k]; if (s.Side != Side.Humans || s.Ruin || !Covers(s) || s.Long <= 0 || KindOf(s).Does != Purpose.Trench) continue;
             if (_trenchAllN == _trenchAll.Length) Array.Resize(ref _trenchAll, _trenchAllN * 2); _trenchAll[_trenchAllN++] = k;
         }
     }
@@ -61,7 +61,7 @@ public sealed partial class BattleSim
     /// <summary>How far p is from the dug part of line s, and the metre of it nearest p. MaxValue: nothing of it is dug.</summary>
     private float LineOff(Structure s, Vector2 p, out float t)
     {
-        var a = LineStart(s); var dir = Along(s); if (!NearestLaid(s, Math.Clamp(Vector2.Dot(p - a, dir), 0, s.Long), out t)) return float.MaxValue; return Vector2.Distance(a + dir * t, p);
+        var a = LineStart(s); var dir = Along(s); if (!NearestCover(s, Math.Clamp(Vector2.Dot(p - a, dir), 0, s.Long), out t)) return float.MaxValue; return Vector2.Distance(a + dir * t, p);
     }
 
     /// <summary>The trench lines joined to the one nearest p (within reach), nearest along the trench first (a shortest-way search over the joins): into net. face: the side the
@@ -84,8 +84,8 @@ public sealed partial class BattleSim
                 for (var e = 0; e < 4; e++)
                 {
                     float pm, cm, gap;
-                    if (e < 2) { var end = e == 0 ? av : ev; gap = LineOff(su, end, out pm); if (gap > near || !NearestLaid(sv, e == 0 ? 0 : sv.Long, out cm)) continue; }
-                    else { var end = e == 2 ? au : eu; gap = LineOff(sv, end, out cm); if (gap > near || !NearestLaid(su, e == 2 ? 0 : su.Long, out pm)) continue; }
+                    if (e < 2) { var end = e == 0 ? av : ev; gap = LineOff(su, end, out pm); if (gap > near || !NearestCover(sv, e == 0 ? 0 : sv.Long, out cm)) continue; }
+                    else { var end = e == 2 ? au : eu; gap = LineOff(sv, end, out cm); if (gap > near || !NearestCover(su, e == 2 ? 0 : su.Long, out pm)) continue; }
                     var cost = net.Cost[u] + MathF.Abs(pm - net.Entry[u]) + gap; if (cost < best) { best = cost; from = pm; entry = cm; }
                 }
                 if (best == float.MaxValue || at >= 0 && net.Cost[at] <= best) continue;
@@ -123,7 +123,7 @@ public sealed partial class BattleSim
             {
                 for (var half = 0; half < (squeeze ? 2 : 1); half++)
                 {
-                    if (j < 0 && half == 0) continue; var t = p0 + (j + half * 0.5f) * sp; if (half == 1 && (t < 0.4f || t > s.Long - 0.4f)) continue; var p = at + dir * t; if (!LaidAt(s, t) || IsFlooded(p.X, p.Y)) continue;
+                    if (j < 0 && half == 0) continue; var t = p0 + (j + half * 0.5f) * sp; if (half == 1 && (t < 0.4f || t > s.Long - 0.4f)) continue; var p = at + dir * t; if (!CoversAt(s, t) || IsFlooded(p.X, p.Y)) continue;
                     var da = NetDistance(_netA, k, t); float key, sAt; Vector2 grow;
                     if (drag && kb >= 0) { var db = NetDistance(_netB, kb, t); key = MathF.Max(da, db) - span / 2; sAt = MathF.Sign(da - db) * key; grow = da >= db ? (t >= _netA.Entry[k] ? dir : -dir) : -(t >= _netB.Entry[kb] ? dir : -dir); }
                     else { key = da; sAt = _netA.Sign[k] == 0 ? t - _netA.Entry[k] : _netA.Sign[k] * da; grow = _netA.Sign[k] == 0 ? dir : _netA.Sign[k] * (t >= _netA.Entry[k] ? dir : -dir); }

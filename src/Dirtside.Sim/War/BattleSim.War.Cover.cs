@@ -17,8 +17,8 @@ public sealed partial class BattleSim
         var all = _w!.Buildings; var best = -1; along = 0; off = reach; var p = new Vector2(x, z);
         for (var k = 0; k < all.Count; k++)
         {
-            var s = all[k]; if (s.Side != Side.Humans || s.Ruin || s.Laid <= 0 || KindOf(s).Does != Purpose.Trench || skip.Contains(k)) continue; var mid = new Vector2(s.X, s.Z); if (Vector2.Distance(mid, p) > s.Long / 2 + reach) continue;
-            var a = LineStart(s); var dir = Along(s); if (!NearestLaid(s, Math.Clamp(Vector2.Dot(p - a, dir), 0, s.Long), out var t)) continue; var d = Vector2.Distance(a + dir * t, p); // Build 5: the dug pieces, in any order
+            var s = all[k]; if (s.Side != Side.Humans || s.Ruin || !Covers(s) || KindOf(s).Does != Purpose.Trench || skip.Contains(k)) continue; var mid = new Vector2(s.X, s.Z); if (Vector2.Distance(mid, p) > s.Long / 2 + reach) continue;
+            var a = LineStart(s); var dir = Along(s); if (!NearestCover(s, Math.Clamp(Vector2.Dot(p - a, dir), 0, s.Long), out var t)) continue; var d = Vector2.Distance(a + dir * t, p); // Build 5: the dug pieces, in any order
             if (d <= off && !IsFlooded(a.X + dir.X * t, a.Y + dir.Y * t)) { off = d; along = t; best = k; } // flooded: not cover
         }
         return best;
@@ -128,7 +128,7 @@ public sealed partial class BattleSim
                 if (s.Side != Side.Humans || s.Ruin) continue; var d = KindOf(s); Vector2 p;
                 if (s.Long > 0)
                 {
-                    if (s.Laid <= 0 || !d.Does.IsDug() || !NearestLaid(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; p = LinePoint(s, t, 0); if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
+                    if (!Covers(s) || !d.Does.IsDug() || !NearestCover(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; p = LinePoint(s, t, 0); if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
                     if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
                 }
                 else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building
@@ -164,7 +164,7 @@ public sealed partial class BattleSim
                 if (s.Side != Side.Humans || s.Ruin) continue; var d = KindOf(s); Vector2 p;
                 if (s.Long > 0)
                 {
-                    if (s.Laid <= 0 || !d.Does.IsDug() || !NearestLaid(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; p = LinePoint(s, t, 0); if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
+                    if (!Covers(s) || !d.Does.IsDug() || !NearestCover(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; p = LinePoint(s, t, 0); if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
                     if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
                 }
                 else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building
@@ -264,8 +264,8 @@ public sealed partial class BattleSim
         at = default; if (_w is null) return false; var best = reach; var p = new Vector2(x, z); var found = false;
         foreach (var s in _w.Buildings)
         {
-            if (s.Side != Side.Humans || s.Ruin || s.Long <= 0 || s.Laid <= 0) continue; var d = KindOf(s); if (!d.Does.IsDug() || JobDistance(s, p) > reach + 2) continue;
-            if (!NearestLaid(s, Metre(s, x, z), out var t)) continue; var c = LinePoint(s, t, 0); if (d.Does == Purpose.Bank) c -= face * 1.5f; else if (IsFlooded(c.X, c.Y)) continue;
+            if (s.Side != Side.Humans || s.Ruin || s.Long <= 0 || !Covers(s)) continue; var d = KindOf(s); if (!d.Does.IsDug() || JobDistance(s, p) > reach + 2) continue;
+            if (!NearestCover(s, Metre(s, x, z), out var t)) continue; var c = LinePoint(s, t, 0); if (d.Does == Purpose.Bank) c -= face * 1.5f; else if (IsFlooded(c.X, c.Y)) continue;
             var e = Vector2.Distance(c, p); if (e <= best) { best = e; at = c; found = true; }
         }
         return found;

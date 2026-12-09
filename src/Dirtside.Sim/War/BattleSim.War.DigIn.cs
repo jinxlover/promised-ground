@@ -406,11 +406,11 @@ public sealed partial class BattleSim
         var g = q.I; if ((uint)g >= (uint)_digState.Length || _digState[g] != 1 || q.Truck >= 0 || q.Near > 0 || q.Order != Order.Hold) return false;
         var m = g * _foxSize + b.Slot; if ((uint)m >= (uint)_foxPiece.Length) return false; var j = _foxPiece[m]; if (j < 0 || Hole(g, j) is not { } h || h.Built >= 1) return false;
         var at = _foxAt[m]; Vector2 spot;
-        if (LaidAt(h, at)) spot = LinePoint(h, at, 0);
+        if (CoversAt(h, at)) spot = LinePoint(h, at, 0); // round 2 fix: in a foxhole scooped deep enough he digs on from his place in it, as from a laid piece
         else
         {
             var k = StretchOfMetre(h, at); var rank = 0; var count = 0;
-            for (var o = 0; o < q.Count; o++) { var mo = g * _foxSize + o; if (_foxPiece[mo] != j || !_b[q.First + o].Able || StretchOfMetre(h, _foxAt[mo]) != k || LaidAt(h, _foxAt[mo])) continue; if (o < b.Slot) rank++; count++; }
+            for (var o = 0; o < q.Count; o++) { var mo = g * _foxSize + o; if (_foxPiece[mo] != j || !_b[q.First + o].Able || StretchOfMetre(h, _foxAt[mo]) != k || CoversAt(h, _foxAt[mo])) continue; if (o < b.Slot) rank++; count++; }
             var side = MathF.Max(0.5f, _d.Builders.DigSide); spot = LinePoint(h, ManMetre(h, k, rank, Math.Max(1, count), false), (rank & 1) == 0 ? side : -side);
         }
         if (Vector2.DistanceSquared(spot, new Vector2(b.X, b.Z)) > 90 * 90) return false;

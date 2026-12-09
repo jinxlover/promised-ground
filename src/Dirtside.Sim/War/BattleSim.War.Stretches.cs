@@ -221,6 +221,23 @@ public sealed partial class BattleSim
     private void Deepen(Structure s, float built)
     {
         var want = built <= 0 ? 0 : Math.Clamp(MathF.Floor(built * 20) / 20, 0, 0.95f); if (MathF.Abs(want - s.Scoop) < 1e-4f) return;
-        var a = LineStart(s); var dir = Along(s); var q = a + dir * s.Long; _g.Scoop(a.X, a.Y, q.X, q.Y, want - s.Scoop); s.Scoop = want;
+        var was = ScoopCovers(s); var a = LineStart(s); var dir = Along(s); var q = a + dir * s.Long; var by = want - s.Scoop; s.Scoop = want; var now = ScoopCovers(s);
+        _g.Scoop(a.X, a.Y, q.X, q.Y, by, now); if (now != was) _w!.CoverVersion++; // round 2 fix: idle squads look again when it becomes cover
     }
+
+    /// <summary>v0.1.8 (round 2 fix): a foxhole being dug whose scoop is at least digIn.scoopCover of full depth: cover as a dug hole is, before its cut goes in (the player sees a
+    /// hole that deep, so the men in it count as dug in; v0.1.7's first cut piece gave cover at about a quarter). Any thread.</summary>
+    private bool ScoopCovers(Structure s) => s.Scoop > 0 && s.Scoop + 1e-4f >= _d.DigIn.ScoopCover;
+
+    /// <summary>Line s gives cover somewhere: something of it is laid, or it is a foxhole scooped deep enough (<see cref="ScoopCovers"/>). Every cover check asks this. Any thread.</summary>
+    private bool Covers(Structure s) => s.Laid > 0 || ScoopCovers(s);
+
+    /// <summary>The metre of line s nearest t that gives cover: the nearest laid metre, else (a foxhole scooped deep enough, its whole length) t itself. False: none. Any thread.</summary>
+    private bool NearestCover(Structure s, float t, out float at)
+    {
+        if (NearestLaid(s, t, out at)) return true; if (!ScoopCovers(s)) return false; at = Math.Clamp(t, 0, s.Long); return true;
+    }
+
+    /// <summary>Metre t of line s gives cover: laid, or on a foxhole scooped deep enough. Any thread.</summary>
+    private bool CoversAt(Structure s, float t) => LaidAt(s, t) || ScoopCovers(s) && t >= -0.01f && t <= s.Long + 0.01f;
 }
