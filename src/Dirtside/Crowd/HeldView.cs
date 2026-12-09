@@ -26,6 +26,9 @@ public struct HeldHands
     public float Speed, Slide, Reload;
     /// <summary>Rounds he has fired since the hand was taken (the picture counts the rules' shots): each new one kicks the rifle.</summary>
     public int Shots;
+    /// <summary>v0.1.6 (fp, review of round 14): the eye is at a scope's eyepiece (the marksman's tube sight, fully up): what he sees is the lens's picture, the world drawn
+    /// closer (steer.scopeFov) inside the eyepiece's round edge (the HUD's), and nothing of the rifle, which is behind the eyepiece. The held view is not drawn.</summary>
+    public bool Eyepiece;
 }
 
 /// <summary>Where a held kind's rifle is in its reference pose (the first frame of its aim clip): what the held view lines up with the eye. Made once a kind, never a frame.</summary>
@@ -148,7 +151,7 @@ public sealed class HeldView : IHeldPass
 
     public void Prepare(in FrameInfo frame)
     {
-        Holding = false; var hands = Hands; if (!hands.On) { _body = -1; return; }
+        Holding = false; var hands = Hands; if (!hands.On) { _body = -1; return; } if (hands.Eyepiece) return; // at the scope's eyepiece: the lens's picture, not the tube (HeldHands.Eyepiece)
         var (ok, kind, look, lost) = _driven(hands.Body); if (!ok) return; var held = HeldKind(kind, out var whole); if (held < 0) return;
         if (hands.Body != _body) { _feel = default; _body = hands.Body; }
         var h = _numbers(); var forward = frame.Forward.LengthSquared() > 0.5f ? Vector3.Normalize(frame.Forward) : DirectForward(hands.Yaw, hands.Pitch);

@@ -26,7 +26,7 @@ public sealed partial class BattleData
     public sealed record HeldData(float ViewFov = 55, float Near = 0.02f, float WorldNear = 0.08f, float[]? Hip = null, float[]? Sights = null, float AdsTime = 0.18f, float BobHeight = 0.012f,
         float BobSide = 0.008f, float Breath = 0.003f, float Lag = 0.06f, float KickBack = 0.035f, float KickUp = 1.2f, float KickBackSights = 0.02f, float Settle = 0.12f, float ViewShake = 0.3f,
         float KickPitch = 0.6f, float KickYaw = 0.25f, float Recover = 6, float SprintDrop = 0.12f, float SprintTilt = 25, float Slide = 0.8f, float SlideSpeed = 1.3f, float HitMark = 0.15f,
-        float KillMark = 0.5f, float EyeForward = 0.12f, float BodyDown = 1.2f, float EyeRelief = 0.15f, float[]? HipTurn = null, float[]? SprintTurn = null, float[]? TubeHip = null);
+        float KillMark = 0.5f, float EyeForward = 0.12f, float BodyDown = 1.2f, float EyeRelief = 0.15f, float[]? HipTurn = null, float[]? SprintTurn = null, float[]? TubeHip = null, float Eyepiece = 0.44f);
     /// <summary>Build 5: the Sower driven by hand (sower W3): its aim view's field of view (degrees).</summary>
     public sealed record SteerRocketData(float ScopeFov = 20);
     /// <summary>The gun truck driven by hand: gun traverse (rad/s), the gunner's sight (degrees), how its steering falls with speed.</summary>

@@ -45,10 +45,12 @@ public sealed class DirectHud
     /// <summary>The crosshair's gap in points for a spread in radians, never shut and never off the screen.</summary>
     public static float Gap(float spread, float height, float fovDeg) => Math.Clamp((float.IsFinite(spread) ? spread : 0) * PerRadian(height, fovDeg), 3, height / 3);
 
-    /// <summary>A man driven by hand. <paramref name="men"/>: his squad's men in slot order (health 0..1; NaN: none in that box), <paramref name="lit"/> the driven one's box.</summary>
-    public void Man(IUi ui, in SteerNow now, float fovDeg, bool first, bool sights, float health, ReadOnlySpan<float> men, int lit, float hit, float kill = 0)
+    /// <summary>A man driven by hand. <paramref name="men"/>: his squad's men in slot order (health 0..1; NaN: none in that box), <paramref name="lit"/> the driven one's box.
+    /// v0.1.6 (fp, review of round 14): <paramref name="eyepiece"/>, 0..1: how far the marksman's eye is at his scope's eyepiece; its round window has a radius of <paramref name="eyepieceSize"/> times the
+    /// screen's height (steer.json held.eyepiece), and its black edge closes in as the eye comes.</summary>
+    public void Man(IUi ui, in SteerNow now, float fovDeg, bool first, bool sights, float health, ReadOnlySpan<float> men, int lit, float hit, float kill = 0, float eyepiece = 0, float eyepieceSize = 0.44f)
     {
-        var size = ui.Size; var mid = size / 2;
+        var size = ui.Size; var mid = size / 2; if (first && eyepiece > 0) Eyepiece(ui, size, eyepiece, eyepieceSize);
         if (first && sights) Marks(ui, mid, hit, kill); else Cross(ui, mid, Gap(now.Spread, size.Y, fovDeg), hit, kill); // down the sights the rifle's own sights aim
         // Bottom left: rounds / magazines, the reload bar, the stance, health.
         var at = new Vector2(24, size.Y - 112); ui.Box(at, new Vector2(250, 92), Back, 4);
@@ -173,6 +175,22 @@ public sealed class DirectHud
         ui.Box(Vector2.Zero, new Vector2(size.X, a.Y), Black); ui.Box(new Vector2(0, a.Y + side), new Vector2(size.X, size.Y - a.Y - side), Black);
         ui.Box(new Vector2(0, a.Y), new Vector2(a.X, side), Black); ui.Box(new Vector2(a.X + side, a.Y), new Vector2(size.X - a.X - side, side), Black);
         var mid = size / 2; ui.Line2(mid - new Vector2(side / 2, 0), mid - new Vector2(16, 0), Black, 2); ui.Line2(mid + new Vector2(16, 0), mid + new Vector2(side / 2, 0), Black, 2); ui.Line2(mid + new Vector2(0, 16), mid + new Vector2(0, side / 2), Black, 2);
+    }
+
+    /// <summary>v0.1.6 (fp, review of round 14): a scope's eyepiece seen with the eye at it: black outside a round window (<paramref name="radius"/> of the screen's height), a fine
+    /// cross that stops short of the middle. <paramref name="share"/>: how far the eye has come to it (the edge darkens in from half way).</summary>
+    private static void Eyepiece(IUi ui, Vector2 size, float share, float radius)
+    {
+        var t = Math.Clamp((share - 0.5f) / 0.4f, 0, 1); t = t * t * (3 - 2 * t); if (t <= 0) return; var dark = Black with { W = t };
+        var r = size.Y * Math.Clamp(radius, 0.1f, 0.5f); var mid = size / 2; var a = mid - new Vector2(r);
+        ui.Box(Vector2.Zero, new Vector2(size.X, a.Y), dark); ui.Box(new Vector2(0, a.Y + 2 * r), new Vector2(size.X, size.Y - a.Y - 2 * r), dark);
+        ui.Box(new Vector2(0, a.Y), new Vector2(a.X, 2 * r), dark); ui.Box(new Vector2(a.X + 2 * r, a.Y), new Vector2(size.X - a.X - 2 * r, 2 * r), dark);
+        // Between the round window and its square: a ring of strokes from r out past the corners (r times 1.42), each overlapping the next so no slivers show at the joins.
+        const int N = 72; var step = MathF.Tau / N; var rc = r * 1.23f; var w = r * 0.48f;
+        for (var k = 0; k < N; k++) { float a0 = k * step - step * 0.35f, a1 = (k + 1) * step + step * 0.35f; ui.Line2(mid + rc * new Vector2(MathF.Cos(a0), MathF.Sin(a0)), mid + rc * new Vector2(MathF.Cos(a1), MathF.Sin(a1)), dark, w); }
+        var fine = Black with { W = 0.85f * t }; const float Gap = 14;
+        ui.Line2(mid - new Vector2(r, 0), mid - new Vector2(Gap, 0), fine, 1.5f); ui.Line2(mid + new Vector2(Gap, 0), mid + new Vector2(r, 0), fine, 1.5f);
+        ui.Line2(mid + new Vector2(0, Gap), mid + new Vector2(0, r), fine, 1.5f); ui.Line2(mid - new Vector2(0, r), mid - new Vector2(0, Gap), fine, 1.5f); ui.Box(mid - Vector2.One, new Vector2(2, 2), fine);
     }
 
     /// <summary>The hull (long box line) and the turret (short line) as seen from the camera: up is where the camera looks.</summary>

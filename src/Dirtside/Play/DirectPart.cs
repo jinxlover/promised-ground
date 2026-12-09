@@ -42,7 +42,7 @@ public sealed class DirectPart : IPlayPart
     private float _tremble, _shakeYaw, _shakePitch; private bool _oursNear, _behind; private uint _wobble = 1;
     // Build 5 (fp W1, the AAA feel): the recoil the rules put on his aim as the picture shows it (eased), the view's shake on a shot, the eye's height (eased between stances),
     // his shots so far (each kicks the held rifle), the kill mark, the bugs his rounds struck this tick (a kill mark when one of them died), Shift as it was, the keys sent last.
-    private Vector2 _kick, _shake; private float _eyeH = float.NaN, _kill; private int _shots, _struckN; private readonly int[] _struck = new int[32]; private bool _shiftWas; private SteerKeys _sent; private Dice _dice = new(0x5EED);
+    private Vector2 _kick, _shake; private float _eyeH = float.NaN, _kill, _eyepiece; private int _shots, _struckN; private readonly int[] _struck = new int[32]; private bool _shiftWas; private SteerKeys _sent; private Dice _dice = new(0x5EED);
     /// <summary>v0.1.1 (item 10): direct control's keys as the player set them (KeyMap.Direct), read once a frame.</summary>
     private string _kForward = "W", _kBack = "S", _kLeft = "A", _kRight = "D", _kSprint = "Shift", _kCrouch = "C", _kProne = "Z", _kReload = "R", _kGrenade = "G", _kVault = "Space", _kTube = "Q";
 
@@ -137,7 +137,7 @@ public sealed class DirectPart : IPlayPart
     /// <summary>After the rules have stepped this frame: the camera at the body (predicted, eased), the lens, his own body hidden in first person. Blend: how far the picture is between the last two ticks.</summary>
     public void Place(PlayContext c, float blend, float dt)
     {
-        var hand = Hand; Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; if (hand is null) return;
+        var hand = Hand; Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; _eyepiece = 0; if (hand is null) return;
         if (_view == DirectView.None || _body < 0) { if (_placed) { hand.LetGo(); _placed = false; } return; }
         var st = Data(c); dt = Math.Clamp(dt, 0, 0.1f);
         if (_taken >= 0 && TakenView(c, hand, blend, dt)) return; // v0.1.2 (kills W3)
@@ -173,11 +173,15 @@ public sealed class DirectPart : IPlayPart
             case (Ride.Man, DirectView.First):
             {
                 // Build 5 (fp W1): not hidden: his body is drawn below the eye (head hidden) and his arms and rifle in the held view (Crowd/HeldView.cs). The eye eases between stances.
-                // v0.1.6 (fp, round 13): the marksman's tube sight magnifies (steer.scopeFov, there since Build 4 and never used); the held view keeps its own lens, so the tube
-                // stays its size and the world through it is drawn closer, as a scope is. The rest of the kinds aim down iron sights (steer.adsFov).
-                Ease(scope ? b.Role == RoleMarksman ? st.ScopeFov : st.AdsFov : st.Fov, dt); var e = EyeHeight(st, dt);
+                // v0.1.6 (fp, round 13): the marksman's tube sight magnifies (steer.scopeFov, there since Build 4 and never used). The rest of the kinds aim down iron sights (steer.adsFov).
+                // Review of round 14: an open pipe seen from 15 cm is a 60-pixel pinhole; a scope is seen through its lenses, which show the world closer across the whole
+                // eyepiece and hide the tube's inside. So once the world has narrowed past the iron sights' lens his eye is at the eyepiece: the HUD draws its round edge and the
+                // held tube is not drawn (it is behind the eyepiece). Not while he reloads: the eye comes off the scope.
+                var eyepiece = scope && b.Role == RoleMarksman && _now.Reload <= 0;
+                Ease(eyepiece ? st.ScopeFov : scope ? st.AdsFov : st.Fov, dt); var e = EyeHeight(st, dt);
+                _eyepiece = eyepiece ? Math.Clamp((st.AdsFov - _fov) / MathF.Max(0.1f, st.AdsFov - st.ScopeFov), 0, 1) : 0;
                 Crowd.HeldView.Hands = new Crowd.HeldHands { On = true, Body = _body, EyeX = _eye.X, EyeY = eyeY + e, EyeZ = _eye.Y, Yaw = MathF.Atan2(fwd.X, fwd.Z), Pitch = MathF.Asin(Math.Clamp(fwd.Y, -1, 1)),
-                    Ads = scope, Sprint = (_sent & SteerKeys.Sprint) != 0, Speed = b.Velocity.Length(), Slide = _now.Slide, Reload = _now.Reload, Shots = _shots };
+                    Ads = scope, Sprint = (_sent & SteerKeys.Sprint) != 0, Speed = b.Velocity.Length(), Slide = _now.Slide, Reload = _now.Reload, Shots = _shots, Eyepiece = _eyepiece >= 0.9f };
                 Hold(c, hand, new Vector3(_eye.X, eyeY + e, _eye.Y), fwd, LensOf(st)); break;
             }
             case (Ride.Man, _):
@@ -242,7 +246,7 @@ public sealed class DirectPart : IPlayPart
                 for (var k = 0; k < _ghostN; k++) ui.Figure(new Vector2(_ghosts[k].X, _ghosts[k].Z), _ghosts[k].Yaw, 1.75f, new Vector4(0.9f, 0.9f, 0.9f, 0.45f));
                 if (_ordering) ui.Ring(_order, 1.5f, new Vector4(1, 1, 1, 0.8f), 2);
                 Span<float> men = stackalloc float[9]; men.Fill(float.NaN); for (var k = 0; k < _menN; k++) men[k] = _health[k];
-                _hud.Man(ui, _now, _fov, _view == DirectView.First, Scoped, _health1, men[.._menN], _lit, _hit, _kill); break;
+                _hud.Man(ui, _now, _fov, _view == DirectView.First, Scoped, _health1, men[.._menN], _lit, _hit, _kill, _eyepiece, (Data(c).Held ?? Held0).Eyepiece); break;
             case Ride.GunTank when _view == DirectView.Aim: DirectAim.Draw(ui, _now, _eye, _cursor, _mouse, _words); _hud.GunTank(ui, _now); break;
             case Ride.Truck: // Build 5: the Sower
             {
@@ -338,7 +342,7 @@ public sealed class DirectPart : IPlayPart
     private void Leave(PlayContext c, string why)
     {
         Unshake(); _tremble = 0; if (_body >= 0 || _view != DirectView.None) c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 0));
-        _view = DirectView.None; _body = _index = _group = _gunner = _thrown = _taken = -1; _menN = _ghostN = 0; _ordering = _crouch = _prone = false; Scoped = false; _at = default; _fov = Data(c).Fov; _edge = SteerKeys.None; _now = SteerNow.Nobody;
+        _view = DirectView.None; _body = _index = _group = _gunner = _thrown = _taken = -1; _menN = _ghostN = 0; _ordering = _crouch = _prone = false; Scoped = false; _eyepiece = 0; _at = default; _fov = Data(c).Fov; _edge = SteerKeys.None; _now = SteerNow.Nobody;
         c.Direct = DirectView.None; c.DirectBody = -1; Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; _kick = _shake = default; _eyeH = float.NaN; _kill = 0; if (why.Length > 0) Say(why);
     }
 
