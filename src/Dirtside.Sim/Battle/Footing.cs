@@ -182,7 +182,10 @@ internal sealed partial class Footing : Save.ILoaded
 
     /// <summary>In a war: true where a trench line has been dug (on its floor) and it isn't <see cref="Flooded"/>. The war's trenches have no net of points like the old battle's; who stands here is still protected (BattleSim.Fight.cs).
     /// Build 5: a flooded trench is no cover, so hits, flame and blasts, posts, cover scores and the bugs' choices all treat it as open ground.</summary>
-    public bool DugIn(float x, float z) => Dug(x, z) && !_f.Land!.Liquid.Flooded(x, z);
+    public bool DugIn(float x, float z) => Dug(x, z) && !Wet(x, z);
+
+    /// <summary>Liquid stands over liquid.flooded metres at x, z (dug or not). v0.1.8 (round 2 review): the floor test is the caller's (<see cref="Dug"/>), so a foxhole's scoop, which has no trench mark, floods too. Any thread.</summary>
+    private bool Wet(float x, float z) => _f.Land is { } e && e.Liquid.Any && e.Liquid.Depth(x, z) > e.Liquid.Rules.Flooded;
 
     /// <summary>v0.1.1 (item 18): how far from a trench's middle its lip and heaped earth reach (Earth's parapet ends there).</summary>
     public const float LipOut = 3.1f;
@@ -279,5 +282,5 @@ internal sealed partial class Footing : Save.ILoaded
 
     /// <summary>Build 5 (C3): a dug place (trench or foxhole floor) standing under war.json liquid.flooded metres of blood or bug juice (Earth/Liquid.cs). Flooded: not cover (<see cref="DugIn"/> is false
     /// there), posts skip it, nobody digs in there. Men leave it by self-care (men W2), so under Hold they stay. The ground's own dug test; the war only.</summary>
-    public bool Flooded(float x, float z) => _war && _f.Land is { } e && e.Liquid.Flooded(x, z);
+    public bool Flooded(float x, float z) => _war && Wet(x, z) && Dug(x, z); // v0.1.8 (round 2 review): Dug, so a scoop deep enough to be cover floods as a trench does
 }
