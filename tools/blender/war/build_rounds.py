@@ -176,8 +176,9 @@ def finish(m, name, sharp_deg=35):
     mesh.materials.append(common.own_material("body"))
     obj = bpy.data.objects.new(name, mesh); bpy.context.scene.collection.objects.link(obj); obj.matrix_world = TO_BLENDER
     col = mesh.color_attributes.get("Col")
-    if col is not None:
+    if col is not None:                                                                  # the exporter writes the render colour, not the active one
         mesh.color_attributes.active_color = col
+        mesh.color_attributes.render_color_index = list(mesh.color_attributes).index(col)
     return obj
 
 

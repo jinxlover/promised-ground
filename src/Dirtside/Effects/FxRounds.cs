@@ -131,7 +131,7 @@ public sealed unsafe class FxRounds : IMovingPass, IOpaquePass, IDisposable
     private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly MeshPass _meshes;
     private readonly Level[][] _levels; private readonly float[] _radius, _nose, _length;
     private readonly VkPipelineLayout _layout; private readonly VkPipeline _colour, _velocity, _shadow;
-    private readonly LiveBuffer<Gpu> _gpuList; private readonly One[] _ones; private int _n;
+    private readonly LiveBuffer<Gpu> _gpuList; private readonly One[] _ones; private int _n; private bool _hadAny;
     private readonly int[] _first, _count; private long _version;
 
     public FxRounds(GpuContext gpu, FrameLighting frame, MeshPass meshes, int most)
@@ -202,7 +202,7 @@ public sealed unsafe class FxRounds : IMovingPass, IOpaquePass, IDisposable
     /// <summary>Each round's level by its size on the screen, and the card's list sorted by model and level.</summary>
     public void Prepare(in FrameInfo frame)
     {
-        Array.Clear(_count); if (_n == 0) return; _version++;
+        Array.Clear(_count); if (_n == 0) { if (_hadAny) { _hadAny = false; _version++; } return; } _hadAny = true; _version++;   // once more on the frame the last one lands, so the shadow redraws without it
         var eye = frame.CameraPosition; var ppr = frame.PixelsPerRadian;
         for (var i = 0; i < _n; i++) { ref var o = ref _ones[i]; var far = _levels[o.Model].Length > 1 && _radius[o.Model] / MathF.Max(0.1f, Vector3.Distance(eye, o.At)) * ppr < NearPixels; _count[o.Model * 2 + (far ? 1 : 0)]++; }
         var at = 0; for (var g = 0; g < _count.Length; g++) { _first[g] = at; at += _count[g]; }

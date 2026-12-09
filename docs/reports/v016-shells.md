@@ -14,6 +14,12 @@ Owner: "add fully modeled round to the artillery units that you can follow the a
 - **Numbers** in `planet.json` look.rounds, with settings lines (Planet tab, "Rounds in the air").
 - **Icon**: Shells redrawn to match the new shell.
 
+## Review fixes
+- **Vertex colours were missing from the five models** (Blender's exporter writes the *render* colour layer, and only the active one was set). Without them every pod was tinted all over and the cavity shading was gone. Fixed in `build_rounds.py`, models rebuilt; all five GLBs now carry COLOR_0 (pod skin marked, cavity 0.8-1.0). Textures came out unchanged.
+- **Shadow after the last round lands:** the shadow version now bumps once more when the count drops to zero.
+- **Rejected:** "frame set bound in the shadow pass". MeshPass and GroundPass already bind the same frame set in their shadow passes; round.vert reads only the frame block (binding 0), never the shadow map, so the binding is legal.
+- **For the lead:** own texture folders now 125 of 160 (this track adds five). Watch the total after joining.
+
 ## View.cs (line for the lead)
 - Added `RoundKind`, `RoundView` and `ISimView.CopyRounds` (default: none). Nothing existing changed.
 
