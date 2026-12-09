@@ -70,7 +70,7 @@ public sealed record PlaySettings(string Quality = "normal", float RenderScale =
     /// <summary>v0.2.1 (window): an old play.json's "FullScreen": true. Nothing writes it again.</summary>
     private static bool OldFull(string text)
     {
-        try { using var d = JsonDocument.Parse(text); return d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("FullScreen", out var f) && f.ValueKind == JsonValueKind.True; }
+        try { using var d = JsonDocument.Parse(text); return d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("FullScreen"u8, out var f) && f.ValueKind == JsonValueKind.True; }
         catch (JsonException) { return false; }
     }
 

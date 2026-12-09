@@ -11,6 +11,6 @@ F11 swaps between windowed and the full-screen kind last chosen (Borderless or F
 - `PlayMenu.cs`: Graphics page only. `docs/CONTROLS.md`: the F11 line. `KeysPage.cs`: one comment's wording.
 - No sim files, no View.cs/WarView.cs/SideView.cs/Orders.cs, no data, no shaders, no icons (nothing makeable), no sounds.
 
-**Build:** `dotnet build Dirtside.sln -c Release` succeeds, no new warnings. No tests written or run, the game not run (testing rule).
+**Build:** `dotnet build Dirtside.sln -c Release` succeeds; a full rebuild shows no new warnings (review fix: `OldFull` reads "FullScreen"u8, clearing BRUTALCORE0011; the CS8602 at PlayApp.cs:487 was already on main-dirtside). No tests written or run, the game not run (testing rule).
 **For the owner to try:** each of the three modes from the Graphics page, F11 from each, quitting in Borderless and starting again.
 **Joiner:** PlayApp.cs hunks are at `Before`/`GoodStart` (~139-152), the window made (~178), `SetWindow`/`GoWindow` (~259-283) and F11 (~460); v021-side's lines are untouched.
