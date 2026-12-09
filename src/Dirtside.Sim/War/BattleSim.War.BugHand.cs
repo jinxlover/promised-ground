@@ -5,8 +5,8 @@ namespace Dirtside.Sim.Battle;
 // v0.2.1 (playable bugs; E:/Dirtside-data/v021-prep/00-design.md, track v021-bugsim): the bug player's hand. In a war played as the bugs every order the person gives comes here
 // (BattleSim.Orders.cs Give): the Hive's choices are the person's, its work stays automatic. Orders land at once (no seat, no messenger, no Noticed wait).
 // - A nest with a Psybug with it takes orders anywhere; one without refuses them out of range: its middle, or the order's point, outside every circle (InNestRange: the standing Hive's
-//   link, any standing psy tower's reach). Psybug and Learn are never refused for range. A wild nest refuses everything.
-// - Every order to a nest wakes it and holds it (HiveMind.Held: the swarm's own reflexes leave it be); Auto gives it back to the swarm.
+//   link, any standing psy tower's reach). Psybug, Learn and Auto are never refused for range. A wild nest refuses everything.
+// - Every order to a nest but Auto wakes it and holds it (HiveMind.Held: the swarm's own reflexes leave it be); Auto gives it back to the swarm and wakes nothing.
 // - Refusals are keys (BugWhy), worded by the window through data/bug_names.json: reach, wild, room, pay, place, field, far, kind, flame, known, busy, full.
 // One thread (orders come between steps; StepJoins, RaiseQueued, OpeningPlayed run in the war's step). Joins: a body's own step, any thread, writes only itself.
 // Nothing here allocates while the war runs.
@@ -44,8 +44,8 @@ public sealed partial class BattleSim
             case OrderKind.Move or OrderKind.Attack: { if (NestOrder(o, true) is { } h) { if (o.Kind == OrderKind.Attack) SetDoing(h.I, HiveMind.Attacking); GiveNest(h, new Told(o.Kind, 0, o.X, o.Z)); } break; }
             case OrderKind.Hold or OrderKind.Stop: { if (NestOrder(o, false) is { } h) GiveNest(h, new Told(OrderKind.Hold, 0, h.X, h.Z)); break; }
             case OrderKind.Back: { if (NestOrder(o, false) is { } h) { var (x, z) = HomeSpot(h); SetDoing(h.I, HiveMind.Home); GiveNest(h, new Told(OrderKind.Move, 0, x, z)); } break; }
-            case OrderKind.Auto: { if (NestOrder(o, false) is { } h) BackToSwarm(h); break; }
-            case OrderKind.Psybug: { if (NestOf(o.Group) is not { } h) { _bugWhy = "kind"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, 16); for (var n = 0; n < many; n++) if (!GrowPsybug(h)) break; break; }
+            case OrderKind.Auto: { if (NestOf(o.Group) is not { } h) { _bugWhy = "kind"; break; } if (h.Able == 0) { _bugWhy = "busy"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } BackToSwarm(h); break; } // never refused for range and wakes nothing: the swarm takes it back
+            case OrderKind.Psybug: { if (NestOf(o.Group) is not { } h) { _bugWhy = "kind"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.PsybugsAtOnce)); for (var n = 0; n < many; n++) if (!GrowPsybug(h)) break; break; }
             case OrderKind.Found: BugFound(o); break;
             case OrderKind.Dig: BugDig(o); break;
             case OrderKind.Build: BugBuild(o); break;
@@ -67,7 +67,7 @@ public sealed partial class BattleSim
     /// <summary>The nest an order is for, if it takes it: not wild, and with a Psybug or inside range (its middle, and with a point, the point). Taken: it wakes and is held. Null: refused.</summary>
     private Household? NestOrder(in Told o, bool point)
     {
-        if (NestOf(o.Group) is not { } h || h.Able == 0) return null; if (Wild(h)) { _bugWhy = "wild"; return null; }
+        if (NestOf(o.Group) is not { } h) { _bugWhy = "kind"; return null; } if (h.Able == 0) { _bugWhy = "busy"; return null; } /* all of it underground */ if (Wild(h)) { _bugWhy = "wild"; return null; }
         if (!Reaches(h, o.X, o.Z, point)) { _bugWhy = "reach"; return null; } Take(h); if (_hive.Doing[h.I] == HiveMind.Founding) CallOffFounding(h); return h;
     }
 
@@ -112,7 +112,7 @@ public sealed partial class BattleSim
     private (float, float) PsybugBirth(int place, float tx, float tz)
     {
         var w = _w!; var p = _hive.Places[place]; if (place > 0 && (uint)p.Burrow < (uint)_burrows.Length) return (_burrows[p.Burrow].MouthX, _burrows[p.Burrow].MouthZ);
-        float bx = w.Hive.X, bz = w.Hive.Z; var bd = float.MaxValue; foreach (var b in _burrows) { float hx = b.MouthX - w.Hive.X, hz = b.MouthZ - w.Hive.Z; if (hx * hx + hz * hz > 200 * 200) continue; var d = (b.MouthX - tx) * (b.MouthX - tx) + (b.MouthZ - tz) * (b.MouthZ - tz); if (d < bd) { bd = d; bx = b.MouthX; bz = b.MouthZ; } }
+        float bx = w.Hive.X, bz = w.Hive.Z; var bd = float.MaxValue; var mouths = MathF.Max(0, Bp.HiveMouths); foreach (var b in _burrows) { float hx = b.MouthX - w.Hive.X, hz = b.MouthZ - w.Hive.Z; if (hx * hx + hz * hz > mouths * mouths) continue; var d = (b.MouthX - tx) * (b.MouthX - tx) + (b.MouthZ - tz) * (b.MouthZ - tz); if (d < bd) { bd = d; bx = b.MouthX; bz = b.MouthZ; } }
         return (bx, bz);
     }
 
@@ -139,9 +139,9 @@ public sealed partial class BattleSim
     /// <summary>A nest walks to a field the bugs have found and founds a colony there (its burrow and psy tower rise when it arrives: BattleSim.War.HiveGrow.cs Found).</summary>
     private void BugFound(in Told o)
     {
-        var w = _w!; var m = _hive; if (NestOf(o.Group) is not { } h || h.Able == 0) { _bugWhy = "kind"; return; } if (Wild(h)) { _bugWhy = "wild"; return; } if (!Reaches(h, o.X, o.Z, true)) { _bugWhy = "reach"; return; }
+        var w = _w!; var m = _hive; if (NestOf(o.Group) is not { } h) { _bugWhy = "kind"; return; } if (h.Able == 0) { _bugWhy = "busy"; return; } if (Wild(h)) { _bugWhy = "wild"; return; } if (!Reaches(h, o.X, o.Z, true)) { _bugWhy = "reach"; return; }
         if (m.Doing[h.I] == HiveMind.Founding) { _bugWhy = "busy"; return; }
-        var f = -1; var fd = 40f; var ps = w.Planet.Patches; for (var k = 0; k < ps.Length; k++) { var d = MathF.Sqrt((ps[k].X - o.X) * (ps[k].X - o.X) + (ps[k].Z - o.Z) * (ps[k].Z - o.Z)) - ps[k].Radius; if (d < fd) { fd = d; f = k; } }
+        var f = -1; var fd = MathF.Max(0, Bp.FieldPick); var ps = w.Planet.Patches; for (var k = 0; k < ps.Length; k++) { var d = MathF.Sqrt((ps[k].X - o.X) * (ps[k].X - o.X) + (ps[k].Z - o.Z) * (ps[k].Z - o.Z)) - ps[k].Radius; if (d < fd) { fd = d; f = k; } }
         if (f < 0 || !ps[f].FoundBugs || ps[f].Left <= 0) { _bugWhy = "field"; return; } var field = ps[f];
         foreach (var p in m.Places) if (p.State != HivePlace.Lost && (p.Field == f || (p.X - field.X) * (p.X - field.X) + (p.Z - field.Z) * (p.Z - field.Z) < 600 * 600)) { _bugWhy = "far"; return; }
         if (m.Places.Count >= PlacesOpen) { _bugWhy = "room"; return; }
@@ -158,7 +158,7 @@ public sealed partial class BattleSim
         int bier; Household h;
         if (o.Group >= 0)
         {
-            if (NestOf(o.Group) is not { } n || n.Able == 0) { _bugWhy = "kind"; return; } h = n; if (Wild(h)) { _bugWhy = "wild"; return; } if (!Reaches(h, sx, sz, true)) { _bugWhy = "reach"; return; }
+            if (NestOf(o.Group) is not { } n) { _bugWhy = "kind"; return; } if (n.Able == 0) { _bugWhy = "busy"; return; } h = n; if (Wild(h)) { _bugWhy = "wild"; return; } if (!Reaches(h, sx, sz, true)) { _bugWhy = "reach"; return; }
             bier = -1; for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (b.Role == Role.Bier && b.Able && !b.Riding && Errand(i) == ErrandNone && !BierBusy(i)) { bier = i; break; } } if (bier < 0) { _bugWhy = "busy"; return; }
         }
         else
@@ -238,7 +238,7 @@ public sealed partial class BattleSim
     /// <summary>A bug building taken back: unfinished, its price comes back; finished, half. Never the Hive or a bug hole.</summary>
     private void BugRemove(in Told o)
     {
-        var w = _w!; if (Find(o.Group) is not { } s || s.Side != Side.Bugs || s.Ruin) return; if (s == w.Hive || KindOf(s).Does is Purpose.BugHole or Purpose.Headquarters) { _bugWhy = "kind"; return; }
+        var w = _w!; if (Find(o.Group) is not { } s || s.Side != Side.Bugs || s.Ruin) { _bugWhy = "kind"; return; } if (s == w.Hive || KindOf(s).Does is Purpose.BugHole or Purpose.Headquarters) { _bugWhy = "kind"; return; }
         PayBack(Side.Bugs, KindOf(s).Cost, s.Built < 1 ? 1 : 0.5f); Wreck(s, quiet: true); w.CoverVersion++;
     }
 
@@ -259,7 +259,7 @@ public sealed partial class BattleSim
     /// <summary>A nest waiting at a place is struck out (nothing was paid yet: nothing comes back).</summary>
     private void BugUnmake(in Told o)
     {
-        var m = _hive; if (Find(o.Group) is not { } s) return; var k = PlaceOfNests(s); if (k < 0) return; var p = m.Places[k]; if ((uint)o.What >= (uint)p.QueueN) return;
+        var m = _hive; if (Find(o.Group) is not { } s || s.Side != Side.Bugs) { _bugWhy = "place"; return; } var k = PlaceOfNests(s); if (k < 0) { _bugWhy = "place"; return; } var p = m.Places[k]; if ((uint)o.What >= (uint)p.QueueN) { _bugWhy = "kind"; return; }
         for (var j = o.What; j < p.QueueN - 1; j++) p.Queue[j] = p.Queue[j + 1]; p.QueueN--;
     }
 

@@ -2057,7 +2057,10 @@
       "pointsBug": {"name": "Lesson points for a bug carried home", "means": "", "step": 1, "range": [0, 50]},
       "pointsHuman": {"name": "Lesson points for one of theirs carried home", "means": "", "step": 1, "range": [0, 100]},
       "queueMost": {"name": "Nests waiting at one place", "means": "", "step": 1, "range": [1, 16]},
-      "placeReach": {"name": "A bug building belongs to a place within (m)", "means": "", "range": [50, 3000]} } },
+      "placeReach": {"name": "A bug building belongs to a place within (m)", "means": "", "range": [50, 3000]},
+      "hiveMouths": {"name": "Psybugs grown at the Hive come out of burrows within (m)", "means": "", "range": [20, 1000]},
+      "fieldPick": {"name": "Founding picks a field within (m) of its edge", "means": "", "range": [0, 300]},
+      "psybugsAtOnce": {"name": "Most Psybugs one order grows", "means": "", "step": 1, "range": [1, 20]} } },
     {"tab": "The Hive", "group": "Scouts", "at": "hive.hive.opening", "track": "bugs", "numbers": {
       "scouts": {"name": "Scout groups out from a colony at once", "means": "", "step": 1, "range": [0, 10]},
       "scoutSize": {"name": "Bugs in a scout group", "means": "", "step": 1, "range": [0, 30]},
