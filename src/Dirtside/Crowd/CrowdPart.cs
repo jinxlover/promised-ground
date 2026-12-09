@@ -25,6 +25,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// <summary>v0.1.2 (lasers W2, B16 3.4): the parts (0..11) laser bolts have burnt, when the last burn was made and by which weapon (FxBolts: its colour), and whether a bolt killed
         /// it (the burns go black and it smoulders). Picture only.</summary>
         public ushort Burnt; public double BurnAt; public byte BurnWeapon; public bool Charred;
+        /// <summary>v0.1.6 (item 5): burns the rules have made but the drawn bolt has not reached yet: the parts, the moment the first of them lands (the bolt's own sub-tick time,
+        /// as the bolt is drawn), whether one is a hot hit (look.bolts.heatHits close together) and whether it kills. Merged when the picture's clock gets there.
+        /// Heat: hits gathered (each adds one, falling to a third every look.bolts.heatFade seconds), as of HeatAt.</summary>
+        public ushort PendBurnt; public double PendAt; public bool PendHot, PendCharred; public byte PendWeapon; public float Heat; public double HeatAt;
         /// <summary>v0.1.2 (kills W3): the slot of the bug that holds him (-1 none); the kill move or knock he (or it) is in as last seen, and seconds since it began (picture-kept).</summary>
         public int Holder; public byte MoveWas; public float MoveT;
         /// <summary>v0.1.2 (cutaway W3): in a room of a building (BodyView.Where 6): which (its Number) and his Lift. Drawn on its floor; not drawn above its cut (Places/CutAway.cs).</summary>
@@ -309,8 +313,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         foreach (ref readonly var h in c.Sim.Happenings)
         {
             if (h.Kind == HappeningKind.Shot && h.What == 2) { if (Find(h.Body) is >= 0 and var r) _slots[r].RocketAt = c.TickTime; continue; } // Build 4: a rocket left his tube
-            if (h.Kind == HappeningKind.Death && Find(h.Body) is >= 0 and var d) { _slots[d].TornBy = h.Size; if (h.What == Sim.Battle.BattleSim.ByBolt) _slots[d].Charred = true; } // Build 4: how torn, so how many limbs a dead bug sheds; v0.1.2: a bolt's dead are charred
-            if (h.Kind == HappeningKind.Bolt && (h.What & Sim.Battle.BattleSim.BoltLanded) != 0 && Find(h.Body) is >= 0 and var bt) Burn(ref _slots[bt], h, c.TickTime); // v0.1.2 (lasers W2): a burn where it struck
+            if (h.Kind == HappeningKind.Death && Find(h.Body) is >= 0 and var d) { _slots[d].TornBy = h.Size; if (h.What == Sim.Battle.BattleSim.ByBolt) Pend(ref _slots[d], c.TickTime + h.At / ISimView.TicksPerSecond).PendCharred = true; } // v0.1.6: charred when the bolt is seen to land // Build 4: how torn, so how many limbs a dead bug sheds; v0.1.2: a bolt's dead are charred
+            if (h.Kind == HappeningKind.Bolt && (h.What & Sim.Battle.BattleSim.BoltLanded) != 0 && Find(h.Body) is >= 0 and var bt) Burn(ref _slots[bt], h, c.TickTime + h.At / ISimView.TicksPerSecond); // v0.1.2 (lasers W2): a burn where it struck; v0.1.6 (item 5): at the moment the drawn bolt gets there
             if (h.Kind == HappeningKind.Ground) { if (_stirredCount < _stirred.Length) _stirred[_stirredCount++] = (h.X, h.Z, h.Size * 2 + 1); }
             else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s && Bug(s)) _slots[s].Torn = true; // a man torn by a blast loses limbs (the rules' PartsLost), he is never taken away
             else if (h.Kind == HappeningKind.Thrown && Find(h.Body) is >= 0 and var t) Landed(ref _slots[t], h);
@@ -803,6 +807,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             // No death clip: it rolls over and lies on its back or face.
             var t = Math.Clamp((s.DeadFor + (b - 1) * Dt) / 0.5f, 0, 1); t *= t; var over = kind.Centre.Y * s.Size; turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(kind.Joints > 1 && kind.Source.Parts.Count == 0 ? Vector3.UnitZ : Vector3.UnitX, -t * (kind.Source.Parts.Count == 0 ? MathF.PI / 2 : 2.9f))); at.Y += t * over * (kind.Source.Parts.Count == 0 ? 0.15f : 1);
         }
+        Landed(ref s); // v0.1.6 (item 5): burns whose drawn bolt has now arrived
         if (!s.Drawn || _still) { s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; } else s.WasAt += _originStep;
         if (Quaternion.Dot(s.WasTurn, turn) < 0) s.WasTurn = -s.WasTurn;
         var hurt = kind.Source.Parts.Count > 0 && !kind.Human ? 1 - s.Health : (1 - s.Health) * 0.45f; var work = s.Act is Act.Work or Act.Strike or Act.Fire ? 1f : s.Act == Act.Dead ? Math.Max(0, 0.5f - s.DeadFor * 0.1f) : 0.4f;
@@ -1004,11 +1009,24 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     private void Enter(int slot) { var h = Home(_slots[slot].Id); while (_table[h] >= 0) h = h + 1 & _tableMask; _table[h] = slot; }
 
-    /// <summary>v0.1.2 (lasers W2, B16 3.4): a bolt struck this body: the part it struck is burnt (a man's hit names no part: his chest), and the burn starts to cool now.</summary>
-    private void Burn(ref Slot s, in Happening h, double now)
+    /// <summary>v0.1.2 (lasers W2, B16 3.4): a bolt struck this body: the part it struck is burnt (a man's hit names no part: his chest). v0.1.6 (item 5): it shows from
+    /// <paramref name="lands"/>, the moment the drawn bolt reaches it (the rules decide the hit in the tick it lands in; before, the burn showed from that tick's start, ahead of the
+    /// bolt). It glows in the bolt's colour only as a hot hit: when look.bolts.heatHits hits have come close together (Heat); fewer leave the black scorch alone.</summary>
+    private void Burn(ref Slot s, in Happening h, double lands)
     {
         var part = h.Size < 12 ? (int)h.Size : BurnPart(s.Kind); if (part < 0 || part >= 12) return;
-        s.Burnt |= (ushort)(1 << part); s.BurnAt = now; s.BurnWeapon = (byte)Effects.FxBolts.WeaponOf(h.What);
+        var look = Sim.Battle.BattleData.GameLook.Bolts ?? new Sim.Battle.BattleData.BoltsLook();
+        s.Heat = s.Heat * MathF.Exp(-MathF.Max(0, (float)(lands - s.HeatAt)) * 1.0986123f / MathF.Max(0.05f, look.HeatFade)) + 1; s.HeatAt = Math.Max(s.HeatAt, lands);
+        ref var p = ref Pend(ref s, lands); var hot = s.Heat >= look.HeatHits; if (hot || !p.PendHot) p.PendWeapon = (byte)Effects.FxBolts.WeaponOf(h.What); p.PendBurnt |= (ushort)(1 << part); if (hot) p.PendHot = true;
+    }
+    /// <summary>v0.1.6: the slot's pending burns, landing no later than <paramref name="lands"/>.</summary>
+    private static ref Slot Pend(ref Slot s, double lands) { if (s.PendBurnt == 0 && !s.PendCharred || lands < s.PendAt) s.PendAt = lands; return ref s; }
+    /// <summary>v0.1.6 (item 5): the pending burns go on once the picture's clock has reached the moment their bolt lands.</summary>
+    private void Landed(ref Slot s)
+    {
+        if (s.PendBurnt == 0 && !s.PendCharred || _c.Time < s.PendAt) return;
+        if (s.PendHot || s.Burnt == 0 && s.PendBurnt != 0) s.BurnWeapon = s.PendWeapon; s.Burnt |= s.PendBurnt; if (s.PendHot) s.BurnAt = s.PendAt; // the glow keeps the colour of the weapon that made it hot: a cold hit doesn't recolour it if (s.PendCharred) s.Charred = true;
+        s.PendBurnt = 0; s.PendHot = s.PendCharred = false;
     }
     private int[] _burnPart = [];
     /// <summary>The part a burn on a man goes on when the rules don't say: his chest or body, by the model's part names.</summary>
@@ -1022,7 +1040,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// 17 charred (a bolt killed it).</summary>
     private uint BurnLook(in Slot s)
     {
-        if (s.Burnt == 0) return 0; var cool = Sim.Battle.BattleData.GameLook.Bolts?.BurnCool ?? 3; var c = (uint)Math.Clamp((int)((_tickTime - s.BurnAt) / MathF.Max(0.1f, cool) * 63), 0, 63);
+        if (s.Burnt == 0) return 0; var cool = Sim.Battle.BattleData.GameLook.Bolts?.BurnCool ?? 3; var c = (uint)Math.Clamp((_c.Time - s.BurnAt) / MathF.Max(0.1f, cool) * 63, 0, 63); // v0.1.6: the picture's clock; never hot: cold
         return (uint)(s.BurnWeapon & 7) << 8 | c << 11 | (s.Charred ? 1u << 17 : 0);
     }
 
@@ -1038,7 +1056,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
                 Array.Resize(ref _slots, _slots.Length * 2); Array.Resize(ref _free, _slots.Length); _table = new int[_slots.Length * 4]; _tableMask = _table.Length - 1; Array.Fill(_table, -1); for (var i = 0; i < s; i++) if (_slots[i].Seen != 0) Enter(i);
             }
         }
-        _slots[s] = new Slot { Id = id, Fresh = true, Carrier = -1, Seat = 255, Up1 = Vector3.UnitY, RocketAt = double.NegativeInfinity, ThrownClip = 255 }; Enter(s); return s;
+        _slots[s] = new Slot { Id = id, Fresh = true, Carrier = -1, Seat = 255, Up1 = Vector3.UnitY, RocketAt = double.NegativeInfinity, ThrownClip = 255, BurnAt = double.NegativeInfinity, HeatAt = double.NegativeInfinity }; Enter(s); return s;
     }
 
     private void Remove(int slot)
