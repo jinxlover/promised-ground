@@ -334,7 +334,7 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 - **Numbers** are always groups.
 - **Shift** on a click or order means *next*, on a number *add*. It also speeds up the camera keys, which disturbs nothing.
 - **Space** stays pause (exists; CoH3). In direct control Space vaults and P pauses. In SC2, WC3, AoE4 and RA2 it goes to the last alert. Ours is Home.
-- **F1** balance, **hold F2** compare, **F11** full screen, **F12** developer panel, **Ctrl+F12** report: all stay. So idle Engineers and the army are not on F1 and F2 as in SC2.
+- **F1** balance, **hold F2** compare, **F11** windowed and back to the full-screen kind chosen on the Graphics page (Borderless or Full screen), **F12** developer panel, **Ctrl+F12** report: all stay. So idle Engineers and the army are not on F1 and F2 as in SC2.
 - **Ctrl or Alt held:** plain letters do nothing. Only Ctrl+A, Ctrl+U and Ctrl+S (quick save) are used. Ctrl+number: on whole squads a group, on loose men a new squad (1d).
 - **Esc** goes back one step: aim, bar, menu. **- and +** stay the speed.
 

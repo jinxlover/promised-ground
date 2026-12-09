@@ -42,7 +42,7 @@ public static class KeysPage
         return null;
     }
 
-    /// <summary>The same with the whole map, for either list. Direct control's deeds may not take Esc, pause, saving, full screen (<see cref="KeyMap.DirectFixed"/>), nor the keys that
+    /// <summary>The same with the whole map, for either list. Direct control's deeds may not take Esc, pause, saving, the window key F11 (<see cref="KeyMap.DirectFixed"/>), nor the keys that
     /// still act while driving: "direct" (it cycles the views) and "hide". Those two may not take a key a direct-control deed has.</summary>
     public static string? Refused(KeyMap map, string deed, string key)
     {
