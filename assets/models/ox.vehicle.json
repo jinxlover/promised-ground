@@ -285,6 +285,22 @@
    0.9
   ]
  ],
+ "crew": {
+  "inside": true,
+  "gunner": {
+   "at": [
+    -2.78,
+    1.55,
+    0.0
+   ],
+   "face": [
+    -1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "_": "v0.1.6 (crews): the crew ride inside, out of sight (its hatches are shut). Only the rail gunner (the crew's machine gunner) is drawn: kneeling on the back deck at his gun's grips (at: his feet, hull frame; face: the way he looks)."
+ },
  "collision": [
   {
    "node": "Hull",

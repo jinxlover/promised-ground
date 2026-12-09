@@ -475,6 +475,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         s.Lost = (ushort)((dead && _goreLevel == 0 ? 0 : b.PartsLost) | (dead && !human ? Broken(_goreLevel, s.Torn, Shreds(b.Id, kind.PartNames.Length), Shed(b.Id, info, s.TornBy), s.Extra, _plates[k]) : 0)); // the men's torn pieces are the gore part's
         if (human) s.Lost = Halves(k, s.Lost); // v0.1.2 (kills W3): torn in two, his legs go with the lower half (CrowdKills.cs)
         s.Stowed = StowedFor(kind, b.Act);
+        var crewing = human && !dead && s.Carrier >= 0 && Inside(s.Carrier); if (crewing && kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit); // v0.1.6 (crews): the Ox's gunner works its rail gun, his rifle slung
         // Build 4 (item 5): a launcher who just fired (or whom the player drives with the tube raised) holds the tube on his shoulder and his rifle is stowed; else it is slung.
         s.TubeUp = human && !dead && b.Role == RoleLauncher && b.Act != Act.Dig && (_tickTime - s.RocketAt < TubeHold || b.Id == _tubeId);
         if (s.TubeUp && kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit);
@@ -486,6 +487,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var pace = gone * (dx * MathF.Sin(s.Yaw1) + dz * MathF.Cos(s.Yaw1) < -0.3f * gone ? -1 : 1) / Dt; s.Pace = fresh ? pace : s.Pace + (pace - s.Pace) * 0.4f;
         // One who stands at the parapet without a target ducks now and then, or fills his magazine: no two men do it together.
         var act = b.Act; if (s.TubeUp && act == Act.Fire) act = Act.Aim; // fired from the shoulder: he holds the aim, no rifle's kick
+        if (crewing) act = act is Act.Aim or Act.Fire or Act.Reload ? Act.Work : Act.AtPost; // v0.1.6 (crews): at the Ox's rail gun, kneeling with his hands on its grips (it stands at hip height on the deck)
         if (human && !kept && !s.TubeUp && act == Act.Aim && b.ActTime > 0.9f) { var turn = Hash(b.Id * 31 + (int)((_c.Sim.Tick + b.Id * 17) / 47), 13); if (turn < 0.26f) act = Act.TakeCover; else if (turn < 0.36f) act = Act.Reload; }
         var plays = kind.Acts[(int)act]; CrowdKind.Play play;
         if (pose >= 0) play = kind.Poses![pose];
@@ -540,7 +542,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>Build 4 (critic 3.5): what a body has put away now: what its kind always has (the worker's rifle place), and the rifle while he digs (the shovel is in his hands).
     /// Never a wound: it is kept apart from Lost, which is what Sag, Shreds and Fallen read.</summary>
-    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act is Act.Dig or Act.Work or Act.Lift or Act.Carry or Act.Wounded or Act.Emerge or Act.CrateLift or Act.CrateCarry or Act.CrateLower or Act.SetDown or Act.Drag or Act.Board or Act.Loot && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); // v0.1.2 (B11): his hands are busy in those Mixamo moves (treating, lifting, carrying, lying hurt, climbing out)
+    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act is Act.Dig or Act.Work or Act.Lift or Act.Carry or Act.Wounded or Act.Emerge or Act.CrateLift or Act.CrateCarry or Act.CrateLower or Act.SetDown or Act.Drag or Act.Board or Act.Loot or Act.Lay or Act.Load or Act.Ears or Act.Pull or Act.Swab or Act.Spot or Act.AtPost && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); // v0.1.2 (B11): his hands are busy in those Mixamo moves (treating, lifting, carrying, lying hurt, climbing out)
 
     /// <summary>A digger whose stroke passed the drive or the throw this tick, near enough to the camera: a stroke for the dirt puffs, where his blade is then (work.json).</summary>
     private void Stroke(ref Slot s, float length)
@@ -792,7 +794,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         ref var s = ref _slots[i]; var legs = HeldView.Hands.On && s.Id == HeldView.Hands.Body && s.Act != Act.Dead;
         if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Id == HiddenBody && !legs || HidesTorn(s.Torn, s.Act == Act.Dead, s.Carrier >= 0, _goreLevel)
-            || s.InRoom && Dirtside.Places.CutAway.Room(s.RoomOf, s.RoomLift, out _, out var aboveCut) && aboveCut) { _pass.Skip(i); return; } // v0.1.2 (cutaway W3): above a building's cut, not drawn
+            || s.InRoom && Dirtside.Places.CutAway.Room(s.RoomOf, s.RoomLift, out _, out var aboveCut) && aboveCut || s.Carrier >= 0 && Inside(s.Carrier) && !(s.Role == RoleGunner && _kinds[_slots[s.Carrier].Kind].HasGunner)) { _pass.Skip(i); return; } // v0.1.6 (crews): inside the Ox, out of sight // v0.1.2 (cutaway W3): above a building's cut, not drawn
         if ((s.Carrier >= 0 || s.Holder >= 0) && !riders) return; // after those they ride (v0.1.2: or the bug that holds him)
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
@@ -868,11 +870,15 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (c.Frames < 2) return c.First; var f = t * c.Fps; var last = c.Frames - 1; if (hold) return c.First + Math.Clamp(f, 0, last); f -= MathF.Floor(f / last) * last; return c.First + Math.Clamp(f, 0, last - 0.001f);
     }
 
+    /// <summary>v0.1.6 (crews): whether the body in slot <paramref name="carrier"/> keeps its crew inside, out of sight (the Ox).</summary>
+    private bool Inside(int carrier) { var k = _slots[carrier].Kind; return k != ushort.MaxValue && k < _kinds.Length && _kinds[k].CrewInside; }
+
     /// <summary>On the carrier's "load" socket, in rows behind each other, going with its back.</summary>
     private (Vector3, Quaternion) Riding(ref Slot s, Quaternion own)
     {
         ref var on = ref _slots[s.Carrier]; if (on.Kind == ushort.MaxValue || on.Seen == 0) return Where(ref s);
         var kind = _kinds[on.Kind]; if (OnBench(ref s, ref on, kind, out var benchAt, out var benchTurn)) return (benchAt, benchTurn); // Build 5: on the truck's benches (CrowdVehicles.cs)
+        if (kind.CrewInside && kind.HasGunner) return (on.WasAt + Vector3.Transform(kind.GunnerAt * on.Size, on.WasTurn), Quaternion.Normalize(on.WasTurn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, kind.GunnerTurn))); // v0.1.6 (crews): the Ox's gunner behind his gun (the rest are not drawn)
         var place = SeatAt(on.Kind, s.Seat, out var joint); var at = on.WasAt + Vector3.Transform(kind.At(on.WasPose.X, joint, place) * on.Size, on.WasTurn);
         return (at, Quaternion.Normalize(on.WasTurn * kind.TurnOf(on.WasPose.X, joint) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Id, 6) - 0.5f) * 0.9f)));
     }

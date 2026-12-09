@@ -72,6 +72,12 @@ public sealed partial class CrowdKind
     public float TrackLink { get; private set; } = 0.16f;
     /// <summary>The seats are in the turret's frame and turn with it (the howitzer tank's open-backed turret: "seats_on": "turret").</summary>
     public bool SeatsOnTurret { get; private set; }
+    /// <summary>v0.1.6 (crews): its crew ride inside, out of sight (the Ox: the sidecar's "crew"), but for its machine gunner, who stands at GunnerAt (feet, hull frame) turned GunnerTurn
+    /// about up, working the gun on the deck.</summary>
+    public bool CrewInside { get; private set; }
+    public bool HasGunner { get; private set; }
+    public Vector3 GunnerAt { get; private set; }
+    public float GunnerTurn { get; private set; }
     /// <summary>Exhaust pipes' mouths and the way their smoke leaves (this kind's frame), and its two headlamps; empty when the sidecar gives none.</summary>
     public Vector3[] Exhausts { get; private set; } = [];
     public Vector3 ExhaustDir { get; private set; } = Vector3.UnitY;
@@ -115,6 +121,14 @@ public sealed partial class CrowdKind
                     list.Add(new SeatPlace(at with { Y = float.IsFinite(floor) ? floor : at.Y - 0.45f }, MathF.Atan2(-face.Z, face.X))); // turned about up: +X goes to (cos, 0, -sin)
                 }
                 kind.Seats = [.. list]; kind.SeatsOnTurret = r.TryGetProperty("seats_on"u8, out var on) && on.ValueKind == JsonValueKind.String && on.GetString() == "turret"; kind.Damaged?.Share(kind);
+            }
+            if (r.TryGetProperty("crew"u8, out var crew) && crew.ValueKind == JsonValueKind.Object) // v0.1.6 (crews): the Ox's crew inside, its machine gunner at his gun
+            {
+                kind.CrewInside = crew.TryGetProperty("inside"u8, out var inside) && inside.ValueKind == JsonValueKind.True;
+                if (crew.TryGetProperty("gunner"u8, out var gn) && gn.ValueKind == JsonValueKind.Object)
+                {
+                    var f = gn.TryGetProperty("face"u8, out var gf) ? V(gf) : new Vector3(-1, 0, 0); kind.GunnerAt = V(gn.GetProperty("at"u8)); kind.GunnerTurn = MathF.Atan2(-f.Z, f.X); kind.HasGunner = true;
+                }
             }
             // The Sower's rockets and legs.
             if (pieces.ValueKind == JsonValueKind.Object && pieces.TryGetProperty("Rocket"u8, out var rk) && r.TryGetProperty("rockets"u8, out var rockets))
@@ -169,6 +183,7 @@ public sealed partial class CrowdKind
         Rocket = hull.Rocket; RocketSlots = hull.RocketSlots; Legs = hull.Legs; LegsAt = hull.LegsAt; LegsAxis = hull.LegsAxis; LegsUp = hull.LegsUp; IsVehicle = hull.IsVehicle;
         WheelPieces = hull.WheelPieces; WheelModel = hull.WheelModel; FlatWheelModel = hull.FlatWheelModel; WheelRadius = hull.WheelRadius; FlatRadius = hull.FlatRadius; RidePoints = hull.RidePoints; Tracked = hull.Tracked;
         HalfTrack = hull.HalfTrack; Springs = hull.Springs; TrackStrips = hull.TrackStrips; TrackStripsV = hull.TrackStripsV; TrackPeriod = hull.TrackPeriod; TrackLink = hull.TrackLink; SeatsOnTurret = hull.SeatsOnTurret; Exhausts = hull.Exhausts;
+        CrewInside = hull.CrewInside; HasGunner = hull.HasGunner; GunnerAt = hull.GunnerAt; GunnerTurn = hull.GunnerTurn; // v0.1.6 (crews)
         ExhaustDir = hull.ExhaustDir; Lamps = hull.Lamps; SmokeAt = hull.SmokeAt;
     }
 
