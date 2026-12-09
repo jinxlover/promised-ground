@@ -1,5 +1,5 @@
 {
- "_": "B11 step 2: every human clip the game plays, from which Mixamo file (E:/Mixamo/incoming/NNNN__Name.fbx, number = seq in E:/Mixamo/log_partial.json) and how it is fitted. Read by tools/blender/mixamo_clips.py. mode: R = the rifle turns with Mixamo's right hand (its grip calibrated once), L = with the left (throws), stowed = rifle put away (hidden by the picture), free = the worker's empty hands, hips / chest = the rifle held still against that joint (ride, slide). travel: walk = in-place loop, forward speed put back from the planted foot; keep = the clip's own travel, capped at 1 m; none = no net travel (the sway stays); still = drawn on the spot. frames: Mixamo frames used [first, last]; cut: a loop of that many frames is searched for inside them. lift: the clip ends standing on the ground (emerge climbs up out of a trench). Kept = not Mixamo, why given. mirror: the move is mirrored left for right before fitting (one Mixamo file serves both sides).",
+ "_": "B11 step 2: every human clip the game plays, from which Mixamo file (E:/Mixamo/incoming/NNNN__Name.fbx, number = seq in E:/Mixamo/log_partial.json) and how it is fitted. Read by tools/blender/mixamo_clips.py. mode: R = the rifle turns with Mixamo's right hand (its grip calibrated once), L = with the left (throws), stowed = rifle put away (hidden by the picture), free = the worker's empty hands, hips / chest = the rifle held still against that joint (ride, slide). travel: walk = in-place loop, forward speed put back from the planted foot; keep = the clip's own travel, capped at 1 m; none = no net travel (the sway stays); still = drawn on the spot. frames: Mixamo frames used [first, last]; cut: a loop of that many frames is searched for inside them. lift: the clip ends standing on the ground (emerge climbs up out of a trench). Kept = not Mixamo, why given. mirror: the move is mirrored left for right before fitting (one Mixamo file serves both sides). T (v0.1.6 fp) = the launcher's tube on his right shoulder (mixamo_clips.tube_place): tube aim = along Mixamo's rifle line, carry = along his chest's forward raised by pitch degrees; reload: the right hand to the tube's back and the tube dipping by dip degrees; only: the kinds it is written for.",
  "soldier": {
   "idle": {
    "seq": 12,
@@ -452,6 +452,127 @@
    "name": "Toss Grenade (hands or tosses a cartridge, grenade or med kit to a mate, rifle kept up; v0.1.2 sergeant: Mixamo has no hand-over)",
    "mode": "L",
    "loop": false
+  },
+  "tube_idle": {
+   "seq": 12,
+   "name": "Rifle Idle, the launcher's tube on his right shoulder (v0.1.6 fp)",
+   "mode": "T",
+   "tube": "ahead",
+   "pitch": 3,
+   "loop": true,
+   "cut": 120,
+   "only": [
+    "soldier_rifle"
+   ],
+   "square": -6
+  },
+  "tube_walk": {
+   "seq": 23,
+   "name": "Walk With Rifle, the tube on his shoulder, both hands on it (v0.1.6 fp)",
+   "mode": "T",
+   "tube": "carry",
+   "pitch": 4,
+   "loop": true,
+   "travel": "walk",
+   "only": [
+    "soldier_rifle"
+   ]
+  },
+  "tube_run": {
+   "seq": 19,
+   "name": "Rifle Run, the tube on his shoulder (v0.1.6 fp)",
+   "mode": "T",
+   "tube": "carry",
+   "pitch": 6,
+   "loop": true,
+   "travel": "walk",
+   "only": [
+    "soldier_rifle"
+   ],
+   "upright": true
+  },
+  "tube_crouch_walk": {
+   "seq": 144,
+   "name": "Crouched Walking, the tube on his shoulder (v0.1.6 fp)",
+   "mode": "T",
+   "tube": "ahead",
+   "pitch": 0,
+   "loop": true,
+   "travel": "walk",
+   "level": true,
+   "only": [
+    "soldier_rifle"
+   ],
+   "square": -6
+  },
+  "tube_aim": {
+   "seq": 40,
+   "name": "Rifle Aiming Idle, the tube aimed from his shoulder (v0.1.6 fp)",
+   "mode": "T",
+   "tube": "aim",
+   "loop": true,
+   "only": [
+    "soldier_rifle"
+   ],
+   "square": -8
+  },
+  "tube_fire": {
+   "seq": 2,
+   "name": "Firing Rifle (one shot): the rocket leaves, the body takes the jolt, tube on the shoulder (v0.1.6 fp)",
+   "mode": "T",
+   "tube": "aim",
+   "loop": false,
+   "only": [
+    "soldier_rifle"
+   ],
+   "square": -8
+  },
+  "tube_reload": {
+   "seq": 176,
+   "name": "Reloading (standing): the tube dips on his shoulder, his right hand fetches a rocket to the back of it (v0.1.6 fp)",
+   "mode": "T",
+   "tube": "ahead",
+   "pitch": 0,
+   "dip": 14,
+   "reload": true,
+   "loop": false,
+   "only": [
+    "soldier_rifle"
+   ],
+   "square": -6
+  },
+  "tube_kneel_aim": {
+   "seq": 92,
+   "name": "Idle Crouching Aiming (kneeling), the tube aimed from his shoulder (v0.1.6 fp)",
+   "mode": "T",
+   "tube": "aim",
+   "loop": true,
+   "only": [
+    "soldier_rifle"
+   ],
+   "square": -8
+  },
+  "tube_kneel_fire": {
+   "seq": 49,
+   "name": "Fire Rifle While Crouched, the tube on his shoulder (v0.1.6 fp)",
+   "mode": "T",
+   "tube": "aim",
+   "loop": true,
+   "only": [
+    "soldier_rifle"
+   ],
+   "square": -8
+  },
+  "tube_prone_aim": {
+   "seq": 148,
+   "name": "Prone Idle, the tube aimed from his shoulder (v0.1.6 fp)",
+   "mode": "T",
+   "tube": "aim",
+   "loop": true,
+   "ground": "body",
+   "only": [
+    "soldier_rifle"
+   ]
   }
  },
  "worker": {

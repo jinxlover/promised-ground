@@ -249,7 +249,17 @@
   "up_from_back",
   "up_from_stomach",
   "kneel_body",
-  "hand_over"
+  "hand_over",
+  "tube_idle",
+  "tube_walk",
+  "tube_run",
+  "tube_aim",
+  "tube_fire",
+  "tube_reload",
+  "tube_kneel_aim",
+  "tube_kneel_fire",
+  "tube_crouch_walk",
+  "tube_prone_aim"
  ],
  "sight": [
   0.0,

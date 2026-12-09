@@ -99,9 +99,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// <summary>Props are drawn only this near the camera: zoomed out, no bars.</summary>
     private const float PropsNear = 70;
     /// <summary>Build 4 (item 5; v0.1.2 humans W5: the tube's model, held_tube.glb): seconds the tube stays on his shoulder after a rocket (the rules show its reload for
-    /// launcher.rocket.reloadShown, 3 s, plus his fumbling); how long the kick back lasts; how far it sits back from the rifle's place and above it (tools/blender/humans/build_fp.py
-    /// places the first-person tube the same); how far off a shouldered tube is still drawn.</summary>
-    private const float TubeHold = 4.5f, Kick = 0.15f, TubeBack = 0.2f, TubeLift = 0.09f, TubeFar = 220;
+    /// launcher.rocket.reloadShown, 3 s, plus his fumbling); how far off a shouldered tube is still drawn. v0.1.6 (fp, owner: "needs to be held over the shoulder not under the arm
+    /// like a rifle"): his tube clips (tools/blender/mixamo_clips.py mode T: soldier_rifle_tube_*) lay the Rifle joint where his left hand holds the tube on his shoulder; the tube's
+    /// own middle is TubeBack behind that joint along its bore (mixamo_clips.TUBE_BACK, build_fp.TUBE_BACK). The rifle's kick and the old lift are gone: the clips' fire jolts him.</summary>
+    private const float TubeHold = 4.5f, TubeBack = 0.08f, TubeFar = 220;
     /// <summary>The launcher's tube slung across his back, warhead over the left shoulder (held_tube.glb's size), as a piece of kit on Spine2: v0.1.5 (fp) names it so the first-person
     /// check (V015FirstPersonTests: nothing of his own in the eye's view) covers it too.</summary>
     public static readonly KitPiece SlungTube = new("tube", "Spine2", new(0.108f, 1.11f, 0.108f), new(-0.2f, 1.2f, 0), new(-0.6f * 180 / MathF.PI, 0, 0), "held_tube");
@@ -129,6 +130,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private readonly int[][] _thrownClip;
     /// <summary>Build 5 (gaps; item 5, his legs moving with every move): by kind, its slide clip (feet first), or -1. Played by the driven man while the rules say he slides.</summary>
     private readonly int[] _slideClip;
+    /// <summary>v0.1.6 (fp): by kind and clip, the clip played instead while he holds the launcher's tube on his shoulder (his tube clips), or -1: none (the tube is slung then).</summary>
+    private readonly int[][] _tubeOf;
     /// <summary>By kind: which of its parts are shell plates (bits), kept on a torn body at Less gore.</summary>
     private readonly int[] _plates;
     /// <summary>STAND-IN look numbers (item 6): how fast a thrown man tumbles (rad/s, least and most), and a bug of half a metre's radius (smaller ones faster);
@@ -217,6 +220,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         for (var k = 0; k < _kinds.Length; k++) _thrownClip[k] = [.. ThrownClips.Names.Select(n => _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue(n, out var c) ? c : -1)];
         KillTables(); // v0.1.2 (kills W3): each kind's kill, knocked and torn clips (CrowdKills.cs)
         _slideClip = new int[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) _slideClip[k] = _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue("slide", out var sc) ? sc : -1; // Build 5 (gaps)
+        _tubeOf = new int[_kinds.Length][]; for (var k = 0; k < _kinds.Length; k++) _tubeOf[k] = TubeClips(_kinds[k]); // v0.1.6 (fp)
         (_jHead, _jArm, _jBack, _jGun) = (JointOf(_kinds, "Head"), JointOf(_kinds, "LeftArm"), JointOf(_kinds, "Spine2"), JointOf(_kinds, "Rifle"));
         for (var k = 0; k < _kinds.Length; k++) { _digClip[k] = (k < _heap || _kinds[k].Human) && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
         _fpOf = [.. fpOf, .. Enumerable.Repeat(-1, _kinds.Length - fpOf.Length)]; _legsOf = [.. legsOf, .. Enumerable.Repeat(-1, _kinds.Length - legsOf.Length)];
@@ -485,7 +489,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         // What it plays. Walks run on the ground covered, not the clock, so planted feet stay planted.
         var pace = gone * (dx * MathF.Sin(s.Yaw1) + dz * MathF.Cos(s.Yaw1) < -0.3f * gone ? -1 : 1) / Dt; s.Pace = fresh ? pace : s.Pace + (pace - s.Pace) * 0.4f;
         // One who stands at the parapet without a target ducks now and then, or fills his magazine: no two men do it together.
-        var act = b.Act; if (s.TubeUp && act == Act.Fire) act = Act.Aim; // fired from the shoulder: he holds the aim, no rifle's kick
+        var act = b.Act; // v0.1.6 (fp): fired from the shoulder he plays his tube's fire (the clip's jolt), then holds the aim
         if (human && !kept && !s.TubeUp && act == Act.Aim && b.ActTime > 0.9f) { var turn = Hash(b.Id * 31 + (int)((_c.Sim.Tick + b.Id * 17) / 47), 13); if (turn < 0.26f) act = Act.TakeCover; else if (turn < 0.36f) act = Act.Reload; }
         var plays = kind.Acts[(int)act]; CrowdKind.Play play;
         if (pose >= 0) play = kind.Poses![pose];
@@ -520,6 +524,12 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var killing = KillPlay(ref s, in b, k, dead, ref play); if (killing) { pose = -1; between = false; } // v0.1.2 (kills W3): a kill move's or a knock's clip (CrowdKills.cs)
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
         if (play.Speed > 0 && Math.Abs(s.Pace) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = human && b.Pose == BodyPose.Crouch && kind.Poses is { } still ? still[(int)IdlePose.Crouch] : kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
+        if (s.TubeUp) // v0.1.6 (fp): the tube on his shoulder, carried and fired: each clip's tube twin; a move with none (a throw, a knock, a get-up) and the tube is slung, the rifle out
+        {
+            var tube = play.Clip < _tubeOf[k].Length ? _tubeOf[k][play.Clip] : -1;
+            if (tube >= 0) play = play with { Clip = (byte)tube };
+            else { s.TubeUp = false; s.Stowed = (ushort)(StowedFor(kind, b.Act) | (s.UpLeft > 0 && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); }
+        }
         ref readonly var clip = ref kind.Clips[play.Clip]; var length = Math.Max(clip.Length, 1e-3f); s.T0 = s.T1; s.Old0 = s.Old1; s.Mix0 = s.Mix1;
         var again = !killing && !between && pose < 0 && play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * Dt;
         if (fresh || play.Clip != s.Clip || again)
@@ -749,6 +759,21 @@ public sealed unsafe partial class CrowdPart : ILivePart
         foreach (var side in (ReadOnlySpan<float>)[-1f, 1f]) { var leg = new Vector3(-info.Radius * 1.55f, y, side * info.Radius * 0.62f) * size; Piece(_leg, at + Vector3.Transform(leg, body.Turn), body.Turn, old + Vector3.Transform(leg, body.OldTurn), body.OldTurn, size, in body, s.Own); }
     }
 
+    /// <summary>v0.1.6 (fp): a kind's tube clips (its body file's extras "tube_*", tools/blender/mixamo_clips.py mode T) by the clip each stands in for, or all -1: the launcher's tube on his
+    /// shoulder while he stands, walks, runs, aims, fires and reloads, kneels, crouches and lies prone. Public for the checks.</summary>
+    public static int[] TubeClips(CrowdKind kind)
+    {
+        var of = new int[kind.Clips.Length]; Array.Fill(of, -1); if (!kind.Human) return of; var src = kind.Source;
+        void Map(int from, string tube) { if ((uint)from < (uint)of.Length && src.Extra.TryGetValue(tube, out var to) && (uint)to < (uint)of.Length) of[from] = to; }
+        void Act(string act, string tube) { if (src.Acts.TryGetValue(act, out var a)) Map(a.Clip, tube); }
+        void Extra(string name, string tube) { if (src.Extra.TryGetValue(name, out var e)) Map(e, tube); }
+        Act("Idle", "tube_idle"); Act("Walk", "tube_walk"); Act("Run", "tube_run"); Act("Aim", "tube_aim"); Act("Fire", "tube_fire"); Act("Reload", "tube_reload"); Act("TakeCover", "tube_kneel_aim");
+        Extra("kneel_aim", "tube_kneel_aim"); Extra("kneel_fire", "tube_kneel_fire"); Extra("kneel_reload", "tube_kneel_aim"); Extra("crouch_idle", "tube_kneel_aim"); Extra("crouch_walk", "tube_crouch_walk");
+        Extra("prone_aim", "tube_prone_aim"); Extra("prone_fire", "tube_prone_aim"); Extra("prone_reload", "tube_prone_aim");
+        foreach (var t in (ReadOnlySpan<string>)["tube_idle", "tube_walk", "tube_run", "tube_aim", "tube_fire", "tube_reload", "tube_kneel_aim", "tube_kneel_fire", "tube_crouch_walk", "tube_prone_aim"]) Extra(t, t); // already his tube's
+        return of;
+    }
+
     /// <summary>v0.1.5 (fp): a joint of every kind of man (-1 for anything else), the kinds of soldier loaded after the heap too: theirs were -1 since v0.1.2, so in first person the
     /// sergeant's, gunner's, flamer's, launcher's, marksman's and short gun's body stood under the eye instead of behind it (his neck and shoulder caps and the sergeant's staff in the
     /// eye's view), and their binoculars, rank bars, slung tubes and folding tools were never drawn.</summary>
@@ -925,16 +950,16 @@ public sealed unsafe partial class CrowdPart : ILivePart
             var piece = _work.Kit[p]; var j = _kitJoint[k][p]; if (j < 0 || _kit[p] < 0 || s.Act == Act.Dig && piece.Name.StartsWith("tool", StringComparison.Ordinal)) continue;
             Prop(_kit[p], kind, j, piece.At, piece.Turn, in on, s);
         }
-        // Build 4 (item 5): the launcher's tube. Fired from the shoulder: along the aim where the rifle was, lifted onto the shoulder and set back so its end is behind him
-        // (the back-blast's way), kicked back a little as the rocket leaves. Otherwise slung across his back, warhead up over the left shoulder.
+        // Build 4 (item 5): the launcher's tube. v0.1.6 (fp): on his right shoulder, where his tube clips hold it (its end behind him, the back-blast's way). Otherwise slung
+        // across his back, warhead up over the left shoulder.
         if (s.Role == RoleLauncher && s.Act != Act.Dig && _tube >= 0)
         {
             if (s.TubeUp) // v0.1.5 (fp): the driven man's shouldered tube is the held view's (his first-person launcher), not drawn a second time at his eye
             {
                 if (!driven && _jGun[k] >= 0)
                 {
-                    var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind); var kick = Math.Clamp(1 - (float)(_c.Time - s.RocketAt) / Kick, 0, 1) * 0.08f;
-                    Prop(_tube, kind, j, Vector3.Transform(new Vector3(0, -TubeBack - kick, 0.018f), bind) + new Vector3(0, TubeLift, 0), along, in on, s);
+                    var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind);
+                    Prop(_tube, kind, j, Vector3.Transform(new Vector3(0, -TubeBack, 0), bind), along, in on, s);
                 }
             }
             else if (near && _jBack[k] >= 0) Prop(_tube, kind, _jBack[k], SlungTube.At, SlungTube.Turn, in on, s);
