@@ -110,7 +110,7 @@ public sealed partial class BattleSim
     private Squad? TeamOf(int group) => (uint)group < (uint)Infantry && _squads[group] is { Trade: Trade.Engineers or Trade.Plough, Able: > 0 } q ? q : null; // a Plough takes Build and Mend as Engineers do
 
     private const string OnOreWords = "Not on ore";
-    public BuildGuess CanBuild(in Told o) => o.Force ? CanImprove(o) : CanBuild(o, -1);
+    public BuildGuess CanBuild(in Told o) => o.Force ? CanImprove(o) : BugWar && GrowKind(o.What) ? CanGrow(o) : CanBuild(o, -1); // v0.2.1: in a war played as the bugs their kinds follow the bug player's rules (War/BattleSim.War.BugHand.cs)
     /// <summary>ignore: one building (its Number) left out of the "too near" test: an outline being turned (Turn) or the one an improved kind replaces; -1: none.</summary>
     private BuildGuess CanBuild(in Told o, int ignore, bool over = false)
     {

@@ -16,9 +16,10 @@ public sealed partial class BattleSim
     private BattleData.MessengerData Msd => _d.Hive.Messenger ?? NoMessenger;
 
     /// <summary>What a body of the Hive is doing on its own, away from its nest's thinking: 0 nothing, 1 a running messenger, 2 a Tunnel bug sent to dig, 3 out of a tunnel and waiting
-    /// for the rest of its nest, 4 inside a tunnel, 5 walking into the hole of its nest's way through. By body. Written in the war's one-thread step only; read by the body's own step.</summary>
+    /// for the rest of its nest, 4 inside a tunnel, 5 walking into the hole of its nest's way through, 6 (v0.2.1) a new Psybug walking from where it was grown to join its nest.
+    /// By body. Written in the war's one-thread step only; read by the body's own step.</summary>
     private byte[] _errand = [];
-    private const byte ErrandNone = 0, ErrandRun = 1, ErrandDig = 2, ErrandWait = 3, ErrandInside = 4, ErrandIn = 5;
+    private const byte ErrandNone = 0, ErrandRun = 1, ErrandDig = 2, ErrandWait = 3, ErrandInside = 4, ErrandIn = 5, ErrandJoin = 6;
     private byte Errand(int i) => (uint)i < (uint)_errand.Length ? _errand[i] : ErrandNone;
 
     /// <summary>The most places the Hive keeps in mind (hive.json places; B9 critic 4: its caps, clocks and mailboxes follow it).</summary>
@@ -36,15 +37,15 @@ public sealed partial class BattleSim
         m.Seat.Size(3 * places); _placeUse = new int[places]; _placeMost = new int[places];
         m.Inside = Math.Clamp((int)MathF.Round(Td.Inside), 1, HiveMind.InsideMost); m.InBody = new int[HiveMind.TunnelsMost * m.Inside]; m.InDue = new int[m.InBody.Length]; m.InOut = new byte[m.InBody.Length];
         m.Route = new int[n * HiveMind.RouteMost]; m.RouteN = new int[n]; m.RouteK = new int[n]; m.RouteAt = new int[n]; m.RouteTo = new Told[n]; m.InTunnel = new int[n]; m.CameOut = new int[n]; Array.Fill(m.CameOut, -100000);
-        _errand = new byte[_b.Length];
+        _errand = new byte[_b.Length]; _joinWay = new int[_b.Length]; m.Held = new bool[n]; // v0.2.1 (playable bugs): a joining Psybug's way, the person's held nests
     }
 
     // ---- Who may go.
 
     /// <summary>The messengers out of a nest now.</summary>
     private int MessengersOf(int nest) { var n = 0; foreach (ref readonly var g in _hive.Messengers.AsSpan()) if (g.Kind != Messenger.None && g.Nest == nest) n++; return n; }
-    /// <summary>The Psybugs a nest has with it (not those out running): what links it (BattleSim.War.Hive.cs Linked) and who may run.</summary>
-    private int HomeBeadles(Household h) { var n = 0; for (var i = h.First; i < h.First + h.Used; i++) { ref readonly var b = ref _b[i]; if (b.Role == Role.Beadle && b.Able && Errand(i) != ErrandRun) n++; } return n; }
+    /// <summary>The Psybugs a nest has with it (not those out running, v0.2.1: nor one still walking to join it): what links it (BattleSim.War.Hive.cs Linked) and who may run.</summary>
+    private int HomeBeadles(Household h) { var n = 0; for (var i = h.First; i < h.First + h.Used; i++) { ref readonly var b = ref _b[i]; if (b.Role == Role.Beadle && b.Able && Errand(i) is not (ErrandRun or ErrandJoin)) n++; } return n; }
     private int MessengersOut() { var n = 0; foreach (ref readonly var g in _hive.Messengers.AsSpan()) if (g.Kind != Messenger.None) n++; return n; }
 
     /// <summary>A Psybug of the nest that may run (the nest keeps messenger.keep; <paramref name="last"/>: its last one may go, a colony that falls). -1: none.</summary>
@@ -151,9 +152,9 @@ public sealed partial class BattleSim
     /// <summary>New messengers, as many as may be out (messenger.most): orders waiting in a mailbox, news of colonies, of nests in the field and of the attack, and colonies that fall.</summary>
     private void SendMessengers()
     {
-        var m = _hive; var md = Msd; var most = Math.Min(Math.Max(0, md.Most), HiveMind.MessengersMost); var w = _w!; if (MessengersOut() >= most) return; var every = (int)(MathF.Max(0, md.Every) * ISimView.TicksPerSecond);
+        if (BugWar) return; /* v0.2.1: in a war played as the bugs no Psybug runs with orders or news (it would leave its group); the person sees with the bugs' own eyes */ var m = _hive; var md = Msd; var most = Math.Min(Math.Max(0, md.Most), HiveMind.MessengersMost); var w = _w!; if (MessengersOut() >= most) return; var every = (int)(MathF.Max(0, md.Every) * ISimView.TicksPerSecond);
         // Orders: one messenger a place, from a nest at the Hive's own place.
-        if (!w.Hive.Ruin && !On(CheatKind.CommandBugs)) for (var k = 0; k < m.Places.Count && MessengersOut() < most; k++)
+        if (!w.Hive.Ruin && !HivePlayed) for (var k = 0; k < m.Places.Count && MessengersOut() < most; k++)
         {
             if (Letters(k, false) == 0 || OrdersOut(k)) continue; var sender = -1; var nest = -1; foreach (var h in _houses) { if (m.PlaceOf.Length <= h.I || m.PlaceOf[h.I] != 0 || CircleAt(h.X, h.Z) != 0) continue; var r = Runner(h); if (r >= 0) { sender = r; nest = h.I; break; } } if (sender < 0) break;
             var at = k * HiveMind.MailEach; float tx = w.Hive.X, tz = w.Hive.Z; for (var j = at; j < at + HiveMind.MailEach; j++) if (m.Mail[j].Nest >= 0 && !m.Mail[j].Taken) { m.Mail[j].Taken = true; var h = _houses[m.Mail[j].Nest]; tx = h.X; tz = h.Z; }
@@ -193,6 +194,7 @@ public sealed partial class BattleSim
             case ErrandDig: return Digger(i, ref b, k, pace);
             case ErrandWait: { if (b.Climb > 0) return false; Move(i, ref b, 0, 0, false); if (b.Act != Act.Idle) Do(ref b, Act.Idle); return true; }
             case ErrandIn: return IntoHole(i, ref b, k, pace);
+            case ErrandJoin: return Joins(i, ref b, k, pace); // v0.2.1: a new Psybug walking to its nest (War/BattleSim.War.BugHand.cs)
             default: return false;
         }
     }
@@ -214,7 +216,7 @@ public sealed partial class BattleSim
     /// <summary>A bug (by its Id) as far as our side may know it: only while somebody of ours watches where it is (the window's "show all": always). Default: nothing to say.</summary>
     public BugInfo InspectBug(int body)
     {
-        if (_w is null) return default; var i = SlotOf(body); if (i < 0) return default; ref readonly var b = ref _b[i]; if (b.Side != Side.Bugs || b.Act == Act.Dead || b.Gone || !ShowAll && !_w.Sight.Watched(b.X, b.Z)) return default;
+        if (_w is null) return default; var i = SlotOf(body); if (i < 0) return default; ref readonly var b = ref _b[i]; if (b.Side != Side.Bugs || b.Act == Act.Dead || b.Gone || Viewer != Side.Bugs && !ShowAllNow && !_w.Sight.Watched(b.X, b.Z)) return default; /* v0.2.1: the bugs' own player knows every bug of theirs */
         var t = _task[i].Duty; var h = (uint)b.Group < (uint)_houses.Length ? _houses[b.Group] : null; var e = Errand(i);
         // v0.1.3 review: at a man or striking is fighting whatever its job; only hit (no man of ours at hand), a carrier still carries and one falling back still falls back.
         var fights = b.Threat >= 0 || b.Target >= 0 || b.Act is Act.Strike or Act.Fire or Act.Throw; var hit = b.Hurt > 0;

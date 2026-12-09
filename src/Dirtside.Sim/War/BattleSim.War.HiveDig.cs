@@ -101,7 +101,7 @@ public sealed partial class BattleSim
         int slotA = -1; if (from >= 0) foreach (var s in _w!.Buildings) if (s.Number == from && LoneHole(s)) { slotA = s.Slot; sx = s.X; sz = s.Z; break; }
         m.Tunnels[k] = new Tunnel { State = TunnelGoing, Bier = bier, BierId = b.Id, Nest = b.Group, HoleA = slotA >= 0 ? from : -1, SlotA = slotA, Hole = -1, SlotB = -1, Since = _tick, StartX = sx, StartZ = sz, X = sx, Z = sz, AimX = ax, AimZ = az, Under = under, Paid = food };
         // The order to dig: at once within the Hive's circle, else a Psybug carries it to the Tunnel bug's nest.
-        if (CircleAt(b.X, b.Z) == 0 || !Post(h, new Told(OrderKind.Move, 0, sx, sz), k)) m.Tunnels[k].Ordered = true;
+        if (HivePlayed || CircleAt(b.X, b.Z) == 0 || !Post(h, new Told(OrderKind.Move, 0, sx, sz), k)) m.Tunnels[k].Ordered = true; // v0.2.1: the person's word needs no messenger
         Think($"A Tunnel bug is sent to dig {length:F0} m from here{(under ? ", to come up beneath their men" : ", to come up outside their reach")} ({food} food)", sx, sz); return true;
     }
 
@@ -160,7 +160,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The heaves our side sees now: only over ground somebody of ours watches (the window's "show all": every one). Unwatched, a tunnel is at most a tremor mark.</summary>
-    public int CopyHeaves(Span<HeaveView> into) { var n = 0; for (var k = 0; k < _heavesN && n < into.Length; k++) if (_heaveWatched[k] || ShowAll) into[n++] = _heaves[k]; return n; }
+    public int CopyHeaves(Span<HeaveView> into) { var n = 0; for (var k = 0; k < _heavesN && n < into.Length; k++) if (_heaveWatched[k] || ShowAllNow || Viewer == Side.Bugs) into[n++] = _heaves[k]; return n; } // v0.2.1: the bugs' own player sees its own heaves
 
     /// <summary>Its bodies alive, above or below.</summary>
     private int AliveIn(int nest) { if ((uint)nest >= (uint)_houses.Length) return 0; var h = _houses[nest]; var n = 0; for (var i = h.First; i < h.First + h.Count; i++) if (_b[i].Act != Act.Dead) n++; return n; }
@@ -181,9 +181,9 @@ public sealed partial class BattleSim
         ref var b = ref _b[t.Bier]; if (_errand[t.Bier] == ErrandNone) { _errand[t.Bier] = ErrandDig; _task[t.Bier] = new Task { Duty = Duty.Scout, X = t.StartX, Z = t.StartZ, Node = -1, Other = -1 }; t.Since = _tick; t.Due = 0; }
         t.Way = 1 + _w!.Ways.Ask(t.StartX, t.StartZ, _tick, b.X, b.Z);
         if (b.Act == Act.Burrow) { if (b.Climb <= 0) TunnelDown(ref t, k); return; }
-        var close = (b.X - t.StartX) * (b.X - t.StartX) + (b.Z - t.StartZ) * (b.Z - t.StartZ) < 6 * 6; var there = close || (_tick - t.Since) * Dt > 900; if (!there || On(CheatKind.CommandBugs)) return;
+        var close = (b.X - t.StartX) * (b.X - t.StartX) + (b.Z - t.StartZ) * (b.Z - t.StartZ) < 6 * 6; var there = close || (_tick - t.Since) * Dt > 900; if (!there || On(CheatKind.CommandBugs) && !t.Player) return;
         if (!close && t.Due == 0 && t.SlotA < 0) { t.StartX = b.X; t.StartZ = b.Z; } // it never got there: it goes under where it stands
-        if (t.Due == 0) { t.Due = _tick + DelayTicks; return; } if (_tick < t.Due || !SeatLand()) return;
+        if (t.Due == 0) { t.Due = _tick + (t.Player ? 1 : DelayTicks); return; } if (_tick < t.Due || !t.Player && !SeatLand()) return; // v0.2.1: the person's tunnel needs no seat
         if (t.Paid > 0 && !Pay(Side.Bugs, new Cost(0, 0, 0, t.Paid))) { EndTunnel(ref t, "not food enough for the tunnel"); return; }
         // It burrows: hole A at its feet (or the lone hole it came to).
         var a = HoleAt(t.SlotA, t.HoleA); if (a is null || !IsOpenHole(a)) { var r = Td.Hole * 0.8f; _g.Crater(t.StartX, t.StartZ, r); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, t.StartX, t.StartZ, 0, default, r)); a = Place(BuildingKind("bug_hole"), t.StartX, t.StartZ, MathF.Atan2(t.AimX - t.StartX, t.AimZ - t.StartZ), 1); t.HoleA = a?.Number ?? -1; t.SlotA = a?.Slot ?? -1; }
@@ -244,7 +244,7 @@ public sealed partial class BattleSim
     /// <summary>The head stops here: hole B stands at once (it can be shot and shelled while the ground heaves), and the opening waits hive.delay and tunnel.warn.</summary>
     private void Arrives(ref Tunnel t, string why)
     {
-        t.State = TunnelWaiting; t.Since = _tick; t.HoleX = t.X; t.HoleZ = t.Z; t.Due = _tick + Math.Max(DelayTicks, (int)MathF.Round(MathF.Max(0, Td.Warn) * ISimView.TicksPerSecond));
+        t.State = TunnelWaiting; t.Since = _tick; t.HoleX = t.X; t.HoleZ = t.Z; t.Due = _tick + Math.Max(t.Player ? 0 : DelayTicks, (int)MathF.Round(MathF.Max(0, Td.Warn) * ISimView.TicksPerSecond));
         var hole = Place(BuildingKind("bug_hole"), t.HoleX, t.HoleZ, MathF.Atan2(t.AimX - t.HoleX, t.AimZ - t.HoleZ), 1); t.Hole = hole?.Number ?? -1; t.SlotB = hole?.Slot ?? -1; Think(why, t.HoleX, t.HoleZ);
         if (hole is null) BackUp(ref t, "no room for its hole");
     }
@@ -258,7 +258,7 @@ public sealed partial class BattleSim
         if (HoleOf(t) is not { } hole || hole.Ruin) { FallsIn(ref t, HoleOf(t) is not { Shut: true }); return; } if (!BierLives(t)) { EndTunnel(ref t, "the Tunnel bug died underground"); return; }
         var td = Td; var r = MathF.Max(0.5f, td.Hole); var left = Math.Max(0, (t.Due - _tick) / ISimView.TicksPerSecond);
         _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, (ushort)left, t.HoleX, t.HoleZ, 0, default, r));
-        if (_tick < t.Due || On(CheatKind.CommandBugs) || !SeatLand()) return; OpenHole(ref t);
+        if (_tick < t.Due || !t.Player && (On(CheatKind.CommandBugs) || !SeatLand())) return; OpenHole(ref t);
     }
 
     /// <summary>Hole B breaks open (a crater: it obeys the ground's floor) and the Tunnel bug climbs out: the two holes are a pair for good.</summary>

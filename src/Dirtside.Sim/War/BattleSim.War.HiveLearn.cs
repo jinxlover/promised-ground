@@ -34,6 +34,7 @@ public sealed partial class BattleSim
     private void Lessons()
     {
         var m = _hive; var all = _d.Hive.Lessons; if (all is null) return; var of = LessonOf();
+        if (BugWar) { LearnPicked(all, of); return; } // v0.2.1: a war played as the bugs learns only what the person picked, with points (War/BattleSim.War.BugHand.cs)
         for (var k = 0; k < all.Length; k++)
         {
             var l = of[k]; if (l < 0 || l >= m.LearnAt.Length || (m.Known & 1UL << l) != 0) continue; var d = all[k];
@@ -48,6 +49,7 @@ public sealed partial class BattleSim
     private void Learnt(Lesson l, string shown)
     {
         var m = _hive; m.Known |= 1UL << (int)l; if (m.LearnAt[(int)l] < 0) m.LearnAt[(int)l] = _tick; Think($"Has learnt: {shown}", _w!.Hive.X, _w.Hive.Z);
+        if ((uint)m.Learning < (uint)LessonOf().Length && LessonOf()[m.Learning] == (int)l) m.Learning = -1; // v0.2.1: the lesson the person picked is known now (or was taught)
         // Gas and HE are first used by its Glue bugs, wherever they are: the player is told now (soak waves and Flame bugs are told when they are first seen).
         if (l is Lesson.Gas or Lesson.He) Used(l, l == Lesson.Gas ? "The Glue bugs have something new to throw: gas" : "The Glue bugs have something new to throw: blasts", _w.Hive.X, _w.Hive.Z);
     }
@@ -72,10 +74,10 @@ public sealed partial class BattleSim
 
     // ---- Fire nests (Flame bugs): once flame is known, a new nest is a fire nest with chance hive.fireNests; it holds tactics.json "fireHousehold".
 
-    /// <summary>A new nest of the Hive, a fire nest or not. Its number, or -1: no room.</summary>
-    private int RaiseNest(int size, int seam, float x, float z, int burrow)
+    /// <summary>A new nest of the Hive, a fire nest or not (asked: the person's choice; null: by chance once flame is known). Its number, or -1: no room.</summary>
+    private int RaiseNest(int size, int seam, float x, float z, int burrow, bool? asked = null)
     {
-        var fire = Knows(Lesson.Flame) && _d.Hive.FireNests > 0 && _dice.Chance(_d.Hive.FireNests); var at = RaiseHouse(size, seam, x, z, burrow, fire); if (at < 0 || !fire) return at;
+        var fire = asked ?? (Knows(Lesson.Flame) && _d.Hive.FireNests > 0 && _dice.Chance(_d.Hive.FireNests)); /* v0.2.1: the person asks for a fire nest or not */ var at = RaiseHouse(size, seam, x, z, burrow, fire); if (at < 0 || !fire) return at;
         Think($"A fire nest: {Count(_houses[at], Role.Taper)} Flame bugs among {_houses[at].Used}", x, z); return at;
     }
 

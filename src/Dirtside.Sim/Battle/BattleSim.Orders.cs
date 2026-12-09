@@ -9,7 +9,12 @@ public sealed partial class BattleSim
 {
     private ulong _told; private int _lookTurn;
 
-    public void Give(in Told order)
+    /// <summary>The person's hand (IWar's door). v0.2.1 (playable bugs): in a war played as the bugs every order goes to the bug player's hand (War/BattleSim.War.BugHand.cs).
+    /// The rules' own orders never come here: they call <see cref="GiveAny"/>.</summary>
+    public void Give(in Told order) { if (BugWar) { BugGive(order); return; } GiveAny(order); }
+
+    /// <summary>Any order, as the person's hand gave it before v0.2.1: the rules' own callers (a squad's engineer sent to dig, a vehicle reversing, Spectate) come straight here.</summary>
+    private void GiveAny(in Told order)
     {
         if (order.Kind == OrderKind.Fetch) _fetchWhy = "Can't fetch"; // v0.1.3 (orders review, #15): a Get crate stopped before FetchOrder never reads as sent, nor keeps the last one's words
         if (order.Kind is OrderKind.Give or OrderKind.Share) { KitOrder(order); return; } // v0.1.2 (sergeant W5): kit handed over or shared out (War/BattleSim.War.Inventory.cs)
@@ -19,7 +24,7 @@ public sealed partial class BattleSim
         if (order.Man >= 0 && order.Group == -1 && TruckOrder(order)) return; // v0.1.1 (owed-window): one cargo truck on the player's word (War/BattleSim.War.TruckOrders.cs)
         if (order.Kind == OrderKind.Detach) { DetachOrder(order); return; } // Build 5: loose men split off (BattleSim.Detach.cs), in battles and wars alike
         if (order.Kind is OrderKind.Join or OrderKind.Part) { if (order.Group >= 0 && float.IsFinite(order.X + order.Z)) { if (_w is not null) TakeBack(order); GiveBand(order); } return; } // bands: before the war-only orders (BattleSim.Bands.cs)
-        var o = order; var ofWar = o.Kind >= OrderKind.Build && o.Kind is not (OrderKind.Entrench or OrderKind.Stance); /* v0.1.2 (entrench W2, B6b critic): Entrench and Stance are squad orders, past Build in the list */ if (o.Kind == OrderKind.Entrench && _w is null) return; /* dug in only in a war */ if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || (ofWar ? _w is null || o.Group < -1 : o.Group < 0) || Door is { } door && !door.Pass(_tick, o)) return; if (_w is not null) TakeBack(o); /* any order from outside takes its squad back from the AI commander (War/BattleSim.War.Aide.cs) */ if (_w is not null && CrateHeard(o)) return; /* v0.1.2 (crates W2): Get crate, Unload, a crate's switches; Stop or an order to a carrier alone sets a crate down (War/BattleSim.War.Crates.cs) */ var bugs = Infantry + _batteries.Length; if (!ofWar && o.Group >= bugs && (o.Group >= bugs + _houses.Length || !On(CheatKind.CommandBugs))) return;
+        var o = order; var ofWar = o.Kind >= OrderKind.Build && o.Kind is not (OrderKind.Entrench or OrderKind.Stance); /* v0.1.2 (entrench W2, B6b critic): Entrench and Stance are squad orders, past Build in the list */ if (o.Kind == OrderKind.Entrench && _w is null) return; /* dug in only in a war */ if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || (ofWar ? _w is null || o.Group < -1 : o.Group < 0) || Door is { } door && !door.Pass(_tick, o)) return; if (_w is not null) TakeBack(o); /* any order from outside takes its squad back from the AI commander (War/BattleSim.War.Aide.cs) */ if (_w is not null && CrateHeard(o)) return; /* v0.1.2 (crates W2): Get crate, Unload, a crate's switches; Stop or an order to a carrier alone sets a crate down (War/BattleSim.War.Crates.cs) */ var bugs = Infantry + _batteries.Length; if (!ofWar && o.Group >= bugs && (o.Group >= bugs + _houses.Length || !HivePlayed)) return;
         _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(o.Group + 1)); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.X) ^ (ulong)BitConverter.SingleToUInt32Bits(o.Z) << 32); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.ToX) ^ (ulong)BitConverter.SingleToUInt32Bits(o.ToZ) << 32);
         if (o.Shape != Formation.Line || o.Then) _told = Dice.Mix(_told ^ (ulong)o.Shape << 8 ^ (o.Then ? 1UL : 0)); if (ofWar) { GiveWarBand(o); return; }
         if (o.Man >= 0 && o.Group < Infantry && GiveMan(o)) return; // v0.1.1 (A3.1): one man takes it alone and stays in his squad
@@ -138,7 +143,7 @@ public sealed partial class BattleSim
             if (guns == 0 && _w is not null) continue; x /= guns; z /= guns; var most = guns * (y.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds);
             into[n++] = new GroupInfo(Infantry + k, Side.Humans, y.Mortar ? GroupKind.Mortars : GroupKind.Howitzers, x, z, y.Firing ? y.Plan.Mid.X : x, y.Firing ? y.Plan.Mid.Y : z, men, full, Math.Clamp(rounds / (float)Math.Max(1, most), 0, 1), men == 0 ? 0 : Math.Clamp(nerve / men / _d.People.Nerve, 0, 1), y.Player, Doing(y, men, rounds)) { Packed = _w is null ? 0 : PackedOf(y) }; // v0.1.2 (artillery W2)
         }
-        var told = On(CheatKind.CommandBugs); foreach (var h in _houses) { if (n == into.Length) break; if (h.Spare && h.Used == 0) continue; into[n++] = new GroupInfo(Infantry + _batteries.Length + h.I, Side.Bugs, GroupKind.Household, h.X, h.Z, told ? h.GoX : h.X, told ? h.GoZ : h.Z, h.Able, h.Spare ? h.Used : h.Count, 1, 1, h.Player, told ? Doing(h) : "?"); }
+        var told = HivePlayed; foreach (var h in _houses) { if (n == into.Length) break; if (h.Spare && h.Used == 0) continue; into[n++] = new GroupInfo(Infantry + _batteries.Length + h.I, Side.Bugs, GroupKind.Household, h.X, h.Z, told ? h.GoX : h.X, told ? h.GoZ : h.Z, h.Able, h.Spare ? h.Used : h.Count, 1, 1, h.Player, told ? Doing(h) : "?"); }
         return n;
     }
 
