@@ -86,13 +86,13 @@ public sealed partial class BattleSim
     /// <summary>
     /// v0.1.7b (fp, round 15: a kneeling mate's helmet filled the flamer's lower left, 1.5 m off, on the room's edge): the room the driven man <paramref name="m"/> is left at a place
     /// (<paramref name="dx"/>, <paramref name="dz"/>) from his middle, <paramref name="d"/> metres off. steer.room all round; in front of his look, within steer.roomCone degrees of it,
-    /// steer.roomAhead, eased in over the cone's outer half so nobody is thrown when he turns. The room was a circle: a mate kept 1.6 m off in front, kneeling below the eye, still
+    /// steer.roomAhead, eased in over the cone's outer half, and its way follows his look at steer.roomTurn degrees a second, so nobody is thrown when he turns, slowly or fast. The room was a circle: a mate kept 1.6 m off in front, kneeling below the eye, still
     /// sat in the lower corner of a 70 degree view; one beside or behind him is out of sight at that distance.
     /// </summary>
     private float RoomAt(in Snap m, float dx, float dz, float d)
     {
-        var st = _d.Steer; if (st.RoomAhead <= st.Room || d < 1e-3f || !float.IsFinite(m.Yaw)) return st.Room;
-        const float Deg = MathF.PI / 180; float c = (dx * MathF.Sin(m.Yaw) + dz * MathF.Cos(m.Yaw)) / d, c0 = MathF.Cos(st.RoomCone * Deg), c1 = MathF.Cos(st.RoomCone * 0.5f * Deg);
+        var st = _d.Steer; var yaw = _steerRoomYaw; if (st.RoomAhead <= st.Room || d < 1e-3f || !float.IsFinite(yaw)) return st.Room; // review: the way his look faced, turned at steer.roomTurn a second (StepSteer)
+        const float Deg = MathF.PI / 180; float c = (dx * MathF.Sin(yaw) + dz * MathF.Cos(yaw)) / d, c0 = MathF.Cos(st.RoomCone * Deg), c1 = MathF.Cos(st.RoomCone * 0.5f * Deg);
         var t = Math.Clamp((c - c0) / MathF.Max(1e-3f, c1 - c0), 0, 1); return st.Room + (st.RoomAhead - st.Room) * t * t * (3 - 2 * t);
     }
 
