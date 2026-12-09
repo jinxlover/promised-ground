@@ -197,7 +197,7 @@ public sealed class HeldView : IHeldPass
         if (!feel.Started) { feel.Started = true; feel.LastYaw = yaw; feel.LastPitch = pitch; feel.Shots = hands.Shots; feel.Clip = rig.Aim.Clip; feel.OldClip = rig.Aim.Clip; }
 
         // The easing: the sights (held.adsTime, never while sprinting or sliding), the sprint, the kick of new shots settling over held.settle.
-        var sprinting = hands.Sprint && hands.Speed > 0.5f && hands.Slide <= 0 && hands.Reload <= 0; var adsWant = hands.Ads && !sprinting && hands.Slide <= 0 ? 1f : 0f;
+        var sprinting = hands.Sprint && hands.Speed > 0.5f && hands.Slide <= 0 && hands.Reload <= 0; var adsWant = hands.Ads && !sprinting && hands.Slide <= 0 && hands.Reload <= 0 ? 1f : 0f; /* v0.1.7 review: off the sights while reloading, so the reload's lift and turn never sweep the stock through the eye */
         feel.Ads = Toward(feel.Ads, adsWant, dt / MathF.Max(0.01f, h.AdsTime)); feel.Sprint = Toward(feel.Sprint, sprinting ? 1 : 0, dt / 0.2f);
         if (hands.Shots != feel.Shots) { if (hands.Shots > feel.Shots) { feel.Kick = 1; feel.FireFor = 0.3f; } feel.Shots = hands.Shots; }
         feel.Kick *= MathF.Exp(-dt / MathF.Max(0.01f, h.Settle)); feel.FireFor = MathF.Max(0, feel.FireFor - dt);
@@ -219,7 +219,7 @@ public sealed class HeldView : IHeldPass
 
         // The offset from the eye (right, up, ahead): the hip or the sights, the bob and breath, the kick back, the sprint's drop.
         // Down the sights: the weapon's own rear sight held.eyeRelief in front of the eye, on its line (else the one held.sights for all).
-        var hip = rig.Own && h.TubeHip is { Length: >= 3 } ? V(h.TubeHip, new Vector3(0.17f, -0.07f, 0.1f)) : V(h.Hip, new Vector3(0.18f, -0.2f, 0.35f)); /* v0.1.6 (fp): the tube on his shoulder */ var sights = rig.HasSight ? new Vector3(-rig.SightRight, -rig.SightUp, h.EyeRelief - rig.SightAhead) : V(h.Sights, new Vector3(0, -0.08f, 0.25f)); var o = Vector3.Lerp(hip, sights, ads);
+        var hip = rig.Own && h.TubeHip is { Length: >= 3 } ? V(h.TubeHip, new Vector3(0.23f, -0.05f, 0.08f)) : V(h.Hip, new Vector3(0.18f, -0.2f, 0.35f)); /* v0.1.6 (fp): the tube on his shoulder */ var sights = rig.HasSight ? new Vector3(-rig.SightRight, -rig.SightUp, h.EyeRelief - rig.SightAhead) : V(h.Sights, new Vector3(0, -0.08f, 0.25f)); var o = Vector3.Lerp(hip, sights, ads);
         var pace = Math.Clamp(hands.Speed / 1.7f, 0, 1.6f); feel.Bob += dt * MathF.Tau * hands.Speed / 1.6f; feel.Bob = MathF.IEEERemainder(feel.Bob, MathF.Tau * 64);
         o.X += h.BobSide * MathF.Sin(feel.Bob) * pace * still * (1 - ads * 0.5f); o.Y += h.BobHeight * MathF.Cos(feel.Bob * 2) * pace * still * (1 - ads * 0.5f);
         feel.Time += dt; var breath = h.Breath * (1 - Math.Clamp(pace, 0, 1)) * (1 - ads * 0.5f); o.Y += breath * MathF.Sin(feel.Time * 1.4f); o.X += breath * 0.5f * MathF.Sin(feel.Time * 0.9f + 1);

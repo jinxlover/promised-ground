@@ -94,23 +94,23 @@
    0.098
   ]
  },
- "triangles": 12122,
+ "triangles": 19322,
  "own_sets": {
   "glow": {
    "size": 256,
-   "px_per_m": 2505
+   "px_per_m": 2760
   },
   "gun": {
-   "size": 1024,
-   "px_per_m": 1640
+   "size": 2048,
+   "px_per_m": 3646
   },
   "steel": {
-   "size": 512,
-   "px_per_m": 1616
+   "size": 1024,
+   "px_per_m": 3789
   },
   "wood": {
-   "size": 256,
-   "px_per_m": 1505
+   "size": 512,
+   "px_per_m": 3103
   }
  },
  "bolt": {

@@ -78,7 +78,8 @@ def material(key, look, riv, model):
         if stretch:
             mp = node("ShaderNodeMapping"); L.new(tc, mp.inputs[0]); mp.inputs["Scale"].default_value = stretch; v = mp.outputs[0]
         L.new(v, n.inputs["Vector"]); return n.outputs["Fac"]
-    base = lin(colour); geo = node("ShaderNodeNewGeometry"); bev = node("ShaderNodeBevel", samples=6); bev.inputs["Radius"].default_value = {"shell": .004, "steel": .0025, "quilt": .004, "wood": .004}.get(kind, .003)
+    fp = str(model).endswith("_fp")  # v0.1.7 (fp, round 14): a first-person weapon's own finer look (bake_fp_looks.py); the men's sheets are unchanged
+    base = lin(colour); geo = node("ShaderNodeNewGeometry"); bev = node("ShaderNodeBevel", samples=8 if fp else 6); bev.inputs["Radius"].default_value = .004 if fp else {"shell": .004, "steel": .0025, "quilt": .004, "wood": .004}.get(kind, .003)
     dot = node("ShaderNodeVectorMath", operation="DOT_PRODUCT"); L.new(bev.outputs[0], dot.inputs[0]); L.new(geo.outputs["Normal"], dot.inputs[1]); edge = ramp(M("SUBTRACT", 1.0, dot.outputs["Value"]), .004, .10)
     ao = node("ShaderNodeAmbientOcclusion", samples=12); ao.inputs["Distance"].default_value = .10; A = ao.outputs["AO"]; cav = ramp(A, .95, .25); big, mid, fine = noise(5, 4), noise(22, 6), noise(140, 3)
     P3 = split(tc); height = M("MULTIPLY", fine, .0005); metal = M("ADD", 0.0, 0.0); order = M("ADD", 1.0, 0.0); dome = None
@@ -102,7 +103,17 @@ def material(key, look, riv, model):
         height = M("ADD", M("ADD", height, M("MULTIPLY", puff, .0075)), M("ADD", M("MULTIPLY", folds, .009), M("MULTIPLY", noise(420, 1), .0007))); tone = M("ADD", M("ADD", .42, M("MULTIPLY", puff, .17)), M("MULTIPLY", M("SUBTRACT", folds, .5), .25)); col = grey(M("ADD", M("ADD", tone, M("MULTIPLY", M("SUBTRACT", mid, .5), .22)), M("MULTIPLY", edge, .08))); rough = M("ADD", .84, M("MULTIPLY", mid, .10))
     elif kind == "steel":
         bare = ramp(M("ADD", mid, M("MULTIPLY", edge, .5)), .66, .80); col = mix(ramp(big, .35, .7), tint(.72, .72, .74), base)
-        if look in COATED:  # v0.1.5 (fp): pressed iron under a dark coat (blued, painted): the coat is not metal (a metal that dark reflects almost nothing and reads black);
+        if look in COATED and fp:  # v0.1.7 (fp, round 14: "flat, matte, blocky"): the coat a hand's length from the eye, in layers as a worn service finish is:
+            # a satin coat (roughness about 0.3, not 0.5: a sheen that shows the shape of every face), mottled warmer and cooler; rubbed thin and paler where edges and hands
+            # wear it; fine scratches through it; worn through to bright steel only in narrow lines on the sharpest edges; grime packed in the corners, rough and dark.
+            scr = M("MAXIMUM", ramp(noise(9, 3, .7, (42, 42, 3)), .73, .775), ramp(noise(9, 3, .7, (3, 42, 42)), .745, .785)); fine2 = noise(260, 2)
+            rub = ramp(M("ADD", M("MULTIPLY", mid, .55), M("MULTIPLY", edge, .75)), .50, .74); bare = ramp(M("ADD", M("MULTIPLY", mid, .45), M("MULTIPLY", edge, .9)), .80, .92)
+            col = mix(ramp(big, .3, .75), tint(.84, .85, .88), tint(1.10, 1.08, 1.04)); col = mix(M("MULTIPLY", ramp(fine2, .35, .75), .12), col, tint(1.25, 1.24, 1.22))
+            col = mix(M("MULTIPLY", rub, .6), col, lin((104, 103, 100))); col = mix(M("MULTIPLY", scr, .55), col, lin((128, 127, 124))); col = mix(bare, col, lin((176, 174, 170)))
+            col = mix(M("MULTIPLY", cav, .62), col, lin((26, 21, 17))); metal = M("MAXIMUM", M("MULTIPLY", bare, .95), M("MULTIPLY", scr, .55))
+            rough = M("ADD", M("SUBTRACT", M("SUBTRACT", M("SUBTRACT", M("ADD", .29, M("MULTIPLY", mid, .12)), M("MULTIPLY", rub, .06)), M("MULTIPLY", bare, .09)), M("MULTIPLY", scr, .05)), M("MULTIPLY", cav, .20))
+            height = M("SUBTRACT", M("ADD", height, M("MULTIPLY", fine2, .00022)), M("MULTIPLY", scr, .00016))
+        elif look in COATED:  # v0.1.5 (fp): pressed iron under a dark coat (blued, painted): the coat is not metal (a metal that dark reflects almost nothing and reads black);
             # where it is worn through at the edges the steel shows, bright and metal. Measured: a dark gun finish is about sRGB 60-70 and rough; bare steel about sRGB 150-170.
             col = mix(bare, col, lin((158, 156, 152))); col = mix(M("MULTIPLY", cav, .5), col, lin((30, 24, 20))); metal = M("MULTIPLY", bare, .95); rough = M("SUBTRACT", M("ADD", .40, M("MULTIPLY", mid, .18)), M("MULTIPLY", bare, .12))
         else:  # bare metal (steel, brass): the colour is what it reflects; v0.1.5 (fp): steel this side of sRGB 112 read as wet slate, so at least sRGB 165
@@ -120,6 +131,11 @@ def material(key, look, riv, model):
             fy = M("ABSOLUTE", M("SUBTRACT", M("ABSOLUTE", P3[1]), M("ADD", .186, M("MULTIPLY", P3[0], .12)))); bars = M("MULTIPLY", ramp(M("SINE", M("MULTIPLY", M("ADD", P3[0], M("MULTIPLY", P3[2], -1.0)), 330.0)), .2, .7), M("MULTIPLY", ramp(fy, .024, .019), M("MULTIPLY", ramp(P3[0], .075, .065), ramp(P3[2], .060, .075)))); col = mix(M("MULTIPLY", bars, .8), col, lin((30, 24, 20))); height = M("ADD", height, M("MULTIPLY", bars, .004))
         if look == "hide":
             col = mix(M("MULTIPLY", ramp(M("ADD", big, M("MULTIPLY", M("SUBTRACT", 1.0, P3[2]), .12)), .50, .68), .75), col, lin((34, 26, 20)))
+    elif kind == "wood" and fp:  # v0.1.7 (fp, round 14: the stock read as a flat orange block): oiled hardwood seen close: dark and light grain in two sizes along the
+        # length, darker and smoother where hands have oiled it, paler on the worn edges, dirt in the corners; a satin oil finish (rougher in the open grain).
+        g = noise(14, 5, .6, (9, 9, 1.2)); g2 = noise(70, 3, .5, (34, 34, 1.6)); grain = ramp(M("ADD", M("MULTIPLY", g, .65), M("MULTIPLY", g2, .35)), .36, .66)
+        col = mix(grain, lin((70, 43, 26)), lin((132, 88, 52))); col = mix(M("MULTIPLY", ramp(big, .55, .8), .35), col, lin((58, 36, 22))); col = mix(M("MULTIPLY", edge, .55), col, lin((158, 112, 70)))
+        col = mix(M("MULTIPLY", cav, .6), col, lin((28, 19, 12))); rough = M("ADD", M("ADD", .34, M("MULTIPLY", M("SUBTRACT", 1.0, grain), .20)), M("MULTIPLY", cav, .15)); height = M("ADD", height, M("MULTIPLY", g2, .0004))
     elif kind == "wood":
         g = noise(14, 5, .6, (9, 9, 1.2)); col = mix(g, tint(.62, .58, .55), tint(1.35, 1.35, 1.3)); col = mix(M("MULTIPLY", edge, .4), col, tint(1.9, 1.7, 1.5)); rough = M("ADD", .42, M("MULTIPLY", g, .25))
     elif kind == "skin":

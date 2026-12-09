@@ -990,6 +990,18 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Rubber shoulder pad** *(on the first-person tube)* | A flat black rubber block under the tube where it lies on his shoulder, just behind the grip | Bare iron on the collarbone slips and bruises; the pad marks where it rests | None |
 | **Rear sight ring** *(on the first-person tube)* | A small folding iron ring on top of the tube, a hand's width behind the frame sight | With only the front frame a man can't tell if he holds the tube level: the ring and the frame's post in line is a straight shot | A sight that folds can be knocked flat |
 
+### 8.30 v0.1.7 (fp): register lines, written before anything is modelled (8 December 2026)
+*The owner (8 December 2026): "MORE changes to the FP visuals in 0.1.7". Round 14's captures: the rifle reads flat and blocky; the launcher's left hand lies flat and open under the bare tube. First-person models only (the crowd's are unchanged); 8.4 and 8.20's shape language kept.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Swage down the receiver's sides** *(first-person lasers)* | A long low rib pressed out of each side of the box between the bolt rows, a fine bead above it | A flat sheet of pressed iron that long flexes and rings; the rib stiffens it without more metal | One more press stroke; mud packs along the rib |
+| **Top cover's hinge pin and latch** | A steel pin across the back of the top cover, a small steel latch at its front | The cover opens to clear a jammed cell; the pin is what it turns on | A pin that works loose lets the cover rattle |
+| **Ribs across the top cover** | Fine ribs pressed across the cover either side of the sight rail | A flat top shines into the eye in low sun; ribs break the glare | They catch grit and must be brushed out |
+| **Cartridge catch and selector, on the left** | A pressed button over the back of the cartridge, a round boss with a short lever over the grip | Thumb reaches: the catch drops the spent cell, the lever picks single or burst | The lever can be knocked to the wrong place in a trench |
+| **Sling loops and the fore-end's steel nose** | Two wire loops under the weapon; a steel cap on the front of the wooden fore-end | The sling carries it on the march; the cap keeps the wood from splitting where it is set down | Wire that catches on wire |
+| **Launcher's front grip** *(first-person tube)* | A wooden grip under the tube on its own steel clamp band, a hand's width ahead of the trigger grip, leaning back as that one does | The left hand needs something to close round to steady a 1.1 m tube on the shoulder; a smooth tube slips in a wet glove | One more clamp to work loose |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 
