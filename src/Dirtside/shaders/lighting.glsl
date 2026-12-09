@@ -182,7 +182,7 @@ layout(std430, set = 0, binding = 5) readonly buffer BoltLightBuffer
     uvec4 boltInfo; // x lights, y most a square, z lights that glow in clear air, w lights a volume step takes
     vec4 boltAir;   // x glow in clear air now, y how dark a burn chars a body, z (v0.1.3) the share of their light on surfaces, w metres within which it grows no stronger
     vec4 boltColour[5]; // each weapon's bolt colour: rifle, machine gun, marksman's, short gun, pistol (the burns on bodies glow in it)
-    vec4 boltMore;      // v0.1.7: x the share of their light that falls on smoke, dust and gas (look.bolts.inSmoke), yzw unused
+    vec4 boltMore;      // v0.1.7: x the share of their light that falls on smoke, dust and gas (look.bolts.inSmoke); y (v0.1.7 fixes) how wide a bolt's glow in the air spreads now, in reaches (look.bolts.airWidth by day, nightAirWidth at night); zw unused
     BoltLight boltLights[];
 };
 layout(std430, set = 0, binding = 6) readonly buffer BoltCellBuffer { uint boltCells[]; };
@@ -349,8 +349,10 @@ vec3 hazed(vec3 colour, vec3 p)
         BoltLight l = boltLights[k];
         vec3 m = 0.5 * (l.from.xyz + l.to.xyz) - frame.camera.xyz;
         float t0 = dot(m, d), h = sqrt(max(dot(m, m) - t0 * t0, 0.04));
-        // v0.1.3 (look, playtest #25): by day the glow stays near the beam (a few of its reaches); at full night it is as it was (#5, the owner's to judge: left alone).
-        float r = max(l.from.w, 0.5) * 1.5, near = mix(exp(-h * h / (r * r)), 1.0, clamp(frame.night.x, 0.0, 1.0));
+        // v0.1.3 (look, playtest #25): by day the glow stays near the beam (a few of its reaches). v0.1.7 fixes: at night too (boltMore.y reaches, look.bolts.nightAirWidth).
+        // Before, at night every pixel took every near bolt's glow falling only as 1 / its distance from the ray, so a few machine guns washed the whole picture red and
+        // rifles and guns together lilac.
+        float r = max(l.from.w, 0.5) * max(boltMore.y, 0.1), near = exp(-h * h / (r * r));
         glow += l.colour.rgb * (atan((far - t0) / h) + atan(t0 / h)) / h * near;
     }
     return colour * clear + skyRadiance(normalize(vec3(d.x, max(d.y, 0.02), d.z))) * (1.0 - clear) + glow * (boltAir.x * 0.02);
