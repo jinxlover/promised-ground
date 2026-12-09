@@ -55,12 +55,14 @@ public sealed class LandMap
     public void Keep(IWar war)
     {
         Current = this; if (!_making.IsCompleted || !war.AtWar) return; var now = war.War;
-        if (!_shipKnown && war.Building(now.Ours, out var ship)) { _starts[0] = new GlowField.Start(ship.X, ship.Z, 0); _shipKnown = true; }
+        // v0.2.1: the glow starts at the ship's landing whoever plays: War.Ours is the player's headquarters (the Hive in a war played as the bugs), so the ship is the humans' one of the two.
+        var bugView = war.Building(now.Ours, out var first) && first.Side == Dirtside.Sim.Side.Bugs; var shipNumber = bugView ? now.Theirs : now.Ours;
+        if (!_shipKnown && war.Building(shipNumber, out var ship)) { _starts[0] = new GlowField.Start(ship.X, ship.Z, 0); _shipKnown = true; }
         if (!_shipKnown) return;
         var g = GroundNumbers.Of(Dirtside.Sim.Battle.BattleData.GameLook);
         if (_districtsN < 0)
         {
-            if (now.GuessR > 0) _starts[1] = new GlowField.Start(now.GuessX, now.GuessZ, now.GuessR); else if (war.Building(now.Theirs, out var hive)) _starts[1] = new GlowField.Start(hive.X, hive.Z, 0); else _starts[1] = _starts[0];
+            if (bugView) _starts[1] = new GlowField.Start(first.X, first.Z, 0); /* v0.2.1: the guess circle is round the ship then; the Hive is known */ else if (now.GuessR > 0) _starts[1] = new GlowField.Start(now.GuessX, now.GuessZ, now.GuessR); else if (war.Building(now.Theirs, out var hive)) _starts[1] = new GlowField.Start(hive.X, hive.Z, 0); else _starts[1] = _starts[0];
             _districtsN = GlowField.Districts(_land, Half, g, _starts, _districts);
         }
         if (war.InfluenceVersion == _influence) return; _influence = war.InfluenceVersion;

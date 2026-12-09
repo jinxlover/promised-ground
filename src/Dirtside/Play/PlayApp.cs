@@ -504,6 +504,7 @@ public sealed partial class PlayApp : IKeysHost
     private int Counts(PlayContext c)
     {
         if (c.War is not { } war) { var t = _sim!.Tally; var n = 0; _counts[n++] = new("People", "Ppl", t.Men); if (t.Down > 0) _counts[n++] = new("Down", "Dn", t.Down); _counts[n++] = new("Bugs", "Bugs", t.Bugs, true); return n; }
+        if (c.BugsPlayed) return BugCounts(c, war); // v0.2.1: a war played as the bugs counts the Hive (below)
         if (war.Tick - _countsAt >= 10 || war.Tick < _countsAt) { _countsAt = war.Tick; _warNow = war.War; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) if (b.Now) _knownBugs += b.Able; } // v0.1.2 (defences W3; 3-hour run issue 3): only bugs seen now
         var w = _warNow; if (w.Population != _popUsed || w.PopulationCap != _popCap || w.Labourers != _popLab || w.Soldiers * 4096 + w.Engineers != _popSol)
         {
@@ -515,6 +516,17 @@ public sealed partial class PlayApp : IKeysHost
         _counts[1] = new("Soldiers", "Sol", w.Soldiers); _counts[2] = new("Engineers", "Eng", w.Engineers); _counts[3] = new("Labourers", "Lab", w.Labourers, Text: _labText, Tip: LabTip, Warn: w.LabourersIdle <= 0); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true);
         return 5; // v0.1.4 (note 7, the owner): no idle-buildings count here; its key still shows the next idle building (WarPanels)
     }
+    /// <summary>v0.2.1: the top bar in a war played as the bugs: nests, bugs, Psybugs (those still walking to their nest in the tip), lesson points, and the men the bugs see now
+    /// (KnownBugs holds the squads they see then). Asked every 10 ticks; the words are the bugs' own (data/bug_names.json "count.*"); the tip made again only when its number changes.</summary>
+    private int BugCounts(PlayContext c, IWar war)
+    {
+        if (war.Tick - _countsAt >= 10 || war.Tick < _countsAt) { _countsAt = war.Tick; _bugNow = c.Battle is IBugWar bw ? bw.BugSummary : default; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) if (b.Now) _knownBugs += b.Able; }
+        var n = _bugNow; if (n.Coming != _bugComing) { _bugComing = n.Coming; _bugComingTip = string.Create(CultureInfo.InvariantCulture, $"{BugNames.Shown("count.coming", "Coming")} {n.Coming}"); }
+        _counts[0] = new(BugNames.Shown("count.nests", "Nests"), BugNames.Shown("count.nests.short", "Nests"), n.Nests); _counts[1] = new(BugNames.Shown("count.bugs", "Bugs"), BugNames.Shown("count.bugs.short", "Bugs"), n.Bugs);
+        _counts[2] = new(BugNames.Shown("count.psybugs", "Psybugs"), BugNames.Shown("count.psybugs.short", "Psy"), n.Psybugs, Tip: _bugComingTip); _counts[3] = new(BugNames.Shown("count.points", "Points"), BugNames.Shown("count.points.short", "Pts"), n.Points);
+        _counts[4] = new(BugNames.Shown("count.men", "Men seen"), BugNames.Shown("count.men.short", "Men"), _knownBugs, true); return 5;
+    }
+    private BugNow _bugNow; private int _bugComing = -1; private string _bugComingTip = "";
     /// <summary>v0.1.5: a spectate battle's counts, everybody alive on each side as the rules count them (the battle's tally, not the bodies drawn): people standing, people down, bugs.</summary>
     private int Watched()
     {

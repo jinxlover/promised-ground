@@ -51,7 +51,7 @@ public sealed class HoverLabel : IPlayPart
         if (ui is not Ui real || real.Project is not { } project) return; var shown = _rest.Step(_under, _dt);
         if (_under >= 0 && Find(c, _under, out var b))
         {
-            if (b.Side == Side.Humans && b.Act != Act.Dead) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words != "" && !(group >= 0 && (c.Chosen.Contains(group) || c.Tagged?.Invoke(group) == true) || words == DiggingIn && c.DigLabel) && project(Where(b), b.Lift + 2.3f, out var at)) Say(c, "hover job", at, words, Bone, Labels.Chosen + 10); } // v0.1.8 (ui, item 2): a man of a group in hand says nothing more: its tag says what they do
+            if (b.Side == Side.Humans && b.Act != Act.Dead && c.Me == Side.Humans /* v0.2.1: what a man is doing is read only by his own side */) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words != "" && !(group >= 0 && (c.Chosen.Contains(group) || c.Tagged?.Invoke(group) == true) || words == DiggingIn && c.DigLabel) && project(Where(b), b.Lift + 2.3f, out var at)) Say(c, "hover job", at, words, Bone, Labels.Chosen + 10); } // v0.1.8 (ui, item 2): a man of a group in hand says nothing more: its tag says what they do
             else if (b.Side == Side.Bugs && shown == _under && _under != _pinned) Bug(c, project, b, false);
         }
         if (_pinned >= 0) { if (Find(c, _pinned, out var p) && p.Act != Act.Dead && Bug(c, project, p, true)) { } else _pinned = -1; }
