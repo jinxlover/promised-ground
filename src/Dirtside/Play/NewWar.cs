@@ -37,10 +37,10 @@ public sealed class NewWar(PlayApp app)
     public void Draw(Ui ui, Vector2 at)
     {
         var state = State; var bold = state.Numbers.Find("hive.hive.boldness")!; if (_bold < 0) _bold = state[bold] * 100; var delay = state.Numbers.Find(BugsPlayed ? "war.humanAi.delay" : "hive.hive.delay"); /* v0.2.1: the difficulty is the computer side's quickness: the ship's when the person plays the bugs */
-        if (_quick < 0) { var now = delay is null ? 2.5f : state[delay]; _quick = 2; for (var k = 0; k < QuickDelay.Length; k++) if (MathF.Abs(QuickDelay[k] - now) < MathF.Abs(QuickDelay[_quick] - now)) _quick = k; } var tall = ui.Size.Y - at.Y - 16; const float wide = 430;
+        if (_quick < 0) PickQuick(state, delay); var tall = ui.Size.Y - at.Y - 16; const float wide = 430;
         if (ui.Panel("page new war", "", at, new Vector2(wide, tall), false))
         {
-            ui.Text("New Game", null, 22); ui.Space(); ui.Text("Play as"); if (ui.Tabs("side", ref _side, "Humans", "Bugs")) { _quick = -1; _quickTouched = false; /* read again from the number that side uses */ } ui.Space(); ui.Text("Planet (a name or a number)"); ui.TextBox("planet", ref _name, 210); ui.SameLine(); if (ui.Button("Surprise me")) _name = Random.Shared.Next(1, 1000000).ToString(CultureInfo.InvariantCulture); ui.Text("The same name and settings give the same planet.", Ui.Dim, 14); ui.Space();
+            ui.Text("New Game", null, 22); ui.Space(); ui.Text("Play as"); if (ui.Tabs("side", ref _side, "Humans", "Bugs")) { _quickTouched = false; delay = state.Numbers.Find(BugsPlayed ? "war.humanAi.delay" : "hive.hive.delay"); PickQuick(state, delay); /* read again at once from the number that side uses (the tabs below read _quick this same frame) */ } ui.Space(); ui.Text("Planet (a name or a number)"); ui.TextBox("planet", ref _name, 210); ui.SameLine(); if (ui.Button("Surprise me")) _name = Random.Shared.Next(1, 1000000).ToString(CultureInfo.InvariantCulture); ui.Text("The same name and settings give the same planet.", Ui.Dim, 14); ui.Space();
             ui.Text("Size"); ui.Tabs("size", ref _size, Names); var size = Sizes[_size]; ui.Text($"{size.Across / 1000:0} km across", Ui.Dim, 14); ui.Space(4); ui.Toggle($"Any distance between {(BugsPlayed ? "the ship" : "us")} and the Hive, {size.Near / 1000:0.#} to {size.Far / 1000:0.#} km", ref _asItComes);
             if (!_asItComes) { _apart = Math.Clamp(_apart, size.Near / 1000, size.Far / 1000); ui.Slider("apart", "Distance (km)", ref _apart, size.Near / 1000, size.Far / 1000, "0.0"); } ui.Space();
             // v0.1.8 (ui, lead's note 1): every slider with a usual value has it in the middle, marked, as on the F1 numbers page, so no bar reads as "full" at the game's own number
@@ -53,6 +53,9 @@ public sealed class NewWar(PlayApp app)
         }
         ui.EndPanel(); Keep(state); var side = MathF.Max(200, MathF.Min(tall - 84, ui.Size.X - at.X - wide - 12 - 16 - 24)); Preview(ui, new Vector2(at.X + wide + 12, at.Y), side);
     }
+
+    /// <summary>The quickness tab nearest the computer side's own delay number.</summary>
+    private void PickQuick(SettingsState state, BattleNumber? delay) { var now = delay is null ? 2.5f : state[delay]; _quick = 2; for (var k = 0; k < QuickDelay.Length; k++) if (MathF.Abs(QuickDelay[k] - now) < MathF.Abs(QuickDelay[_quick] - now)) _quick = k; }
 
     /// <summary>The colony slider, and how many fit when more are asked for than the planet's fields allow. Never where they are.</summary>
     private void Colonies(Ui ui)

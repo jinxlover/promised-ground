@@ -97,11 +97,11 @@ public sealed partial class PlayApp
 
     // ---- The end of a war (B13 gaps 56, 57)
 
-    /// <summary>The end's words: the real ends of a war ("The Hive has fallen", "The ship has fallen"), a battle's, and the cheats' own.</summary>
     /// <summary>v0.2.1: whether the person won: the Hive fell and they play the humans, or the ship fell and they play the bugs. The rules' Won and Lost stay the humans' (the tools read them).</summary>
     public static bool PlayerWon(BattleEnd end, Dirtside.Sim.Side player) => player == Dirtside.Sim.Side.Bugs ? end == BattleEnd.Lost : end is BattleEnd.Won or BattleEnd.SaidWon;
     /// <summary>v0.2.1: by the side the person plays; the humans' words are as before.</summary>
-    public static string EndWords(BattleEnd end, Dirtside.Sim.Side player) => player == Dirtside.Sim.Side.Bugs && end is BattleEnd.Won or BattleEnd.Lost ? end == BattleEnd.Lost ? "The ship has fallen. You have won" : "The Hive has fallen. You have lost" : EndWords(end);
+    public static string EndWords(BattleEnd end, Dirtside.Sim.Side player) => player == Dirtside.Sim.Side.Bugs && end is BattleEnd.Won or BattleEnd.Lost ? EndWords(end) + (PlayerWon(end, player) ? ". You have won" : ". You have lost") : EndWords(end);
+    /// <summary>The end's words: the real ends of a war ("The Hive has fallen", "The ship has fallen"), a battle's, and the cheats' own.</summary>
     public static string EndWords(BattleEnd end) => end switch
     {
         BattleEnd.Won => "The Hive has fallen", BattleEnd.Lost => "The ship has fallen", BattleEnd.SaidWon => "You have won (you said so)", BattleEnd.SaidLost => "You have lost (you said so)",

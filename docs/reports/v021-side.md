@@ -26,3 +26,11 @@ Brief: E:/Dirtside-data/v021-prep/track-v021-side.md. Worktree E:/Dirtside-data/
 - CommandsCrates/Guns/Machines act only on chosen human groups, which a bug player cannot choose; no change needed.
 - War.Ours/Theirs audit: PlayApp Start and CommandsCamera Home = the player's headquarters (Hive in a bug war, wanted); ResearchTree:116 and WarMap = v021-bugui's; LandMap = the ship (fixed).
 - bug_names.json keys this track asks for (v021-bugui writes them): why.*, count.nests/.short, count.bugs/.short, count.psybugs/.short, count.coming, count.points/.short, count.men/.short, sign.nest, sign.nests, say.swarm. All have English fallbacks.
+
+## Review fixes (after dcd3bee8)
+- Crash fixed: changing "Play as" on New Game re-picks the quickness tab at once (`NewWar.PickQuick`), so it is never -1 when the tabs below read it the same frame.
+- Fog: wire and trap pieces (`CopyPieces`) use `KnownToViewer`/`ShowAllNow`; supply lines (`CopyLines`) between works the bugs have not found, and roads (`CopyRoads`) where no bug has looked, are not shown to a bug viewer. Human war unchanged.
+- LandMap glow: in a bug war the ship's start is the circle the bugs guess it in (as the Hive's is for the humans); the ship's true spot only when there is no guess. Left: glow never shows inside the humans' influence (EdgeDepth); districts sit far from starts, so this reads only once the humans have spread far. Lead's call.
+- `EndWords` now uses `PlayerWon`; no victory/defeat music exists to drive with it. Records stays closed in a bug war (it has no win/loss rows).
+- A bug building not yet started reads "Waiting for builder bugs" (key `label.waiting` in bug_names.json for v021-bugui, English fallback). The Engineers line never shows for bug works (their Teams stay 0).
+- Joiner: `CopyRoads` is also read by the human Commander (`Commander.Base.cs:178`) through the same view; in a bug war it gets only the roads the bugs have seen. If v021-humanai runs that Commander in a bug war, give it unfogged roads.

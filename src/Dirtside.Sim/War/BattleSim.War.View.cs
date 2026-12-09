@@ -94,7 +94,11 @@ public sealed partial class BattleSim : IWar
         return n;
     }
 
-    public int CopyRoads(Span<Vector2> into) => _w?.Ways.CopyRoads(into) ?? 0;
+    public int CopyRoads(Span<Vector2> into)
+    {
+        var n = _w?.Ways.CopyRoads(into) ?? 0; if (!BugEyes || ShowAllNow) return n; var m = 0; /* v0.2.1: seen by the bugs, only the roads where a bug has looked */
+        for (var k = 0; k < n; k++) if (ViewSight.SeenAt(into[k].X, into[k].Y)) into[m++] = into[k]; return m;
+    }
     public int CopyPatches(Span<PatchNow> into) { if (_w is null) return 0; var p = _w.Planet.Patches; var n = Math.Min(p.Length, into.Length); for (var i = 0; i < n; i++) into[i] = new PatchNow(i, p[i].Good, p[i].X, p[i].Z, p[i].Radius, p[i].Left, p[i].Full, BugEyes ? p[i].FoundBugs : p[i].Found); /* v0.2.1: found by the viewer's side */ return n; }
     public PlanetMap? Map => _w?.Planet.Map;
 
