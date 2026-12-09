@@ -124,7 +124,7 @@ public sealed partial class BattleSim
         var edge = _g.Half - 2; var off = Scatter(ref _dice, loose, ShellSure * loose); /* v0.1.2 (B8, q31): never outside the mark's edge */ var lx = Math.Clamp(x + off.X, -edge, edge); var lz = Math.Clamp(z + off.Y, -edge, edge);
         r.Shells--; r.Cool = _d.GunTank.Reload * ArmourReload(i - FirstTruck); /* v0.1.2 (armour W4): no loader, a hit breech */ var dir = Vector3.Normalize(new Vector3(dx, 0.8f * d, dz));
         _h.Add(new Happening(HappeningKind.Shot, _dice.Unit(), b.Id, -1, 3, b.X + dir.X * 3, b.Z + dir.Z * 3, 2.6f, dir, h.Calibre)); Tally.Shots++;
-        Launch(Howitzer, lx, lz, MathF.Max(0.5f, h.Arc * MathF.Sqrt(d)), i); Log(b.Id, false, Side.Humans, Choice.FireForEffect, Steered(i) ? Why.Ordered : r.Left > 1 ? Why.Ordered : Why.Nearest, x, z, 1); return true;
+        Launch(Howitzer, lx, lz, MathF.Max(0.5f, h.Arc * MathF.Sqrt(d)), i, 0, Muzzle(Howitzer)); Log(b.Id, false, Side.Humans, Choice.FireForEffect, Steered(i) ? Why.Ordered : r.Left > 1 ? Why.Ordered : Why.Nearest, x, z, 1); return true;
     }
 
     /// <summary>The howitzer tank's panel and aim marks: where the shell would land now (the aim point, held to the reach), its flight, the spread, shells, loading, the word.</summary>

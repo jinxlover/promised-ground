@@ -227,7 +227,18 @@ public interface ISimView
     ulong Seed { get; }
     /// <summary>v0.1.1 (A6.5): the red dots our Listening Posts hear now (<see cref="HeardDot"/>), for the small map. Default: none (opening W1 fills it, War/BattleSim.War.Listen.cs).</summary>
     int CopyHeard(Span<HeardDot> into) => 0;
+    /// <summary>v0.1.6 (shells): the artillery rounds in the air now (<see cref="RoundView"/>), oldest first; returns how many. Default: none.</summary>
+    int CopyRounds(Span<RoundView> into) => 0;
 }
+
+/// <summary>v0.1.6 (shells): what an artillery round in the air is, for its model: our howitzer's shell and the mortar's bomb (each also as smoke), and the Glue bug's grown pod
+/// (smoke, gas, crude for a blast, resin thrown at a spotlight). None: not a round anyone sees in flight (a hand grenade, a bug bursting, a cheat).</summary>
+public enum RoundKind : byte { None, Shell, ShellSmoke, Bomb, BombSmoke, Pod, PodGas, PodCrude, PodResin }
+
+/// <summary>v0.1.6 (shells): one artillery round in the air (<see cref="ISimView.CopyRounds"/>). It left the muzzle at From (Y: metres above sea level, as the ground) at Left
+/// (seconds of battle: a happening's moment, tick - 1 plus its At, over 20) and bursts at To at Lands, the moment and place of its Blast, puff or splash. Between, it flies
+/// <see cref="RoundPath"/>: a plain fall under the planet's gravity, the rules' own flight. Serial: never reused in one game. Side: whose it is (the bugs' only where watched).</summary>
+public readonly record struct RoundView(int Serial, RoundKind Kind, Side Side, double FromX, float FromY, double FromZ, double ToX, float ToY, double ToZ, float Left, float Lands);
 
 /// <summary>A game that can be stepped: the real one, and small stand-ins that the picture is built against.</summary>
 public interface ISim : ISimView

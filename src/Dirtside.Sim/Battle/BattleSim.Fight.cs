@@ -18,7 +18,7 @@ public sealed partial class BattleSim
                 case FxKind.Round: if (_flyA == f.A) Fly(f); else Round(f); break; // v0.1.2: a bolt's round lands when the bolt gets there (BattleSim.Bolts.cs)
                 case FxKind.Bolt: BoltOut(f); break;
                 case FxKind.Strike: Struck(f); Fought(f.X, f.Z); break;
-                case FxKind.Throw: Launch(f.W, f.X, f.Z, f.P, f.A, f.Q); break; // Q: a smoke tin's width (BattleSim.War.Kit.cs), 0 for a grenade
+                case FxKind.Throw: Launch(f.W, f.X, f.Z, f.P, f.A, f.Q, f.W == Resin ? Mouth(f.A, f.X, f.Z, f.At) : default); break; // Q: a smoke tin's width (BattleSim.War.Kit.cs), 0 for a grenade
                 case FxKind.Burst: Blast(f.X, f.Z, f.Y, Rocket, f.A, f.B, f.At); break;
                 case FxKind.Spray: Lob(f); break;
                 case FxKind.Flame: Gout(f); break;
@@ -137,9 +137,11 @@ public sealed partial class BattleSim
         var shell = _d.Shells[b.Shell]; if (shell.Burst > 0) Launch(CrudeBurst, b.X, b.Z, 0.15f + b.Dice.Unit() * 0.3f, i, shell.Burst * (b.Kind == Hurrier ? 0.5f : b.Kind == BierKind ? 6 : 1.6f)); else if (shell.Fire > 0 && b.Dice.Chance(0.3f)) _h.Add(new Happening(HappeningKind.Fire, at, b.Id, -1, 0, b.X, b.Z, 0, default, shell.Fire * _d.Kinds[b.Kind].Radius));
     }
 
-    private void Launch(int what, float x, float z, float after, int by, float size = 0)
+    /// <summary>v0.1.6 (shells): <paramref name="from"/>, where and when an artillery round left its muzzle (<see cref="Muzzle"/>, <see cref="Mouth"/>); default: not drawn in flight.</summary>
+    private void Launch(int what, float x, float z, float after, int by, float size = 0, RoundFrom from = default)
     {
         if (_flyN == _fly.Length) { ShellsLost++; return; } _fly[_flyN++] = new Flying { Due = _tick * Dt + after, X = x, Z = z, What = (byte)what, By = by, At = size };
+        if (from.Kind != RoundKind.None) Flies(ref _fly[_flyN - 1], from); // BattleSim.Rounds.cs
     }
 
     /// <summary>Everything whose time has come bursts.</summary>
@@ -157,7 +159,7 @@ public sealed partial class BattleSim
     {
         ref var b = ref _b[f.A]; var s = _d.Spray; float dx = f.X - b.X, dz = f.Z - b.Z, d = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); var dir = Vector3.Normalize(new Vector3(dx / d, 0.8f, dz / d));
         _h.Add(new Happening(HappeningKind.Shot, f.At, b.Id, -1, 5, b.X + dir.X * 0.8f, b.Z + dir.Z * 0.8f, 1.2f, dir, 30));
-        var what = f.W switch { 1 => BugGas, 2 => BugHe, _ => BugSmoke }; Launch(what, f.X, f.Z, s.Fly, f.A, what == BugGas ? s.GasWide : what == BugHe ? s.HeKg : s.SmokeWide);
+        var what = f.W switch { 1 => BugGas, 2 => BugHe, _ => BugSmoke }; Launch(what, f.X, f.Z, s.Fly, f.A, what == BugGas ? s.GasWide : what == BugHe ? s.HeKg : s.SmokeWide, Muzzle(what));
     }
 
     /// <summary>A Flame bug's gout: a Shot from its mouth, and fire where it lands (P: how hot its shell burns).</summary>
