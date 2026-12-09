@@ -1,0 +1,15 @@
+namespace Dirtside.Sim.Battle;
+
+/// <summary>v0.2.1 (playable bugs; track v021-bugsim): the Hive when a person plays it (hive.json "bugPlayer"). Every number has a line in data/battle/settings.json ("When a person plays it").</summary>
+public sealed partial class BattleData
+{
+    public required BugPlayerData BugPlayer;
+
+    /// <summary>A price in the four goods the Hive keeps.</summary>
+    public sealed record PriceData(int Iron = 0, int Copper = 0, int Coal = 0, int Food = 0) { public Cost Cost => new(Iron, Copper, Coal, Food); }
+
+    /// <summary>NestPsybugs: Psybugs a new nest is born with; PsybugsMost: room for Psybugs in a nest; Psybug: the price of one, grown at the nearest place of the Hive; JoinReach: m from its
+    /// nest's middle at which a walking Psybug has joined; GrowReach: m from a nest carrying a Psybug in which bug buildings may be grown outside every circle; PointsBug, PointsHuman: lesson
+    /// points for each body carried home; QueueMost: nests waiting at one place (16 at most: the queue's fixed size).</summary>
+    public sealed record BugPlayerData(int NestPsybugs, int PsybugsMost, PriceData Psybug, float JoinReach, float GrowReach, int PointsBug, int PointsHuman, int QueueMost);
+}
