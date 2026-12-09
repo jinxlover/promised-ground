@@ -16,17 +16,17 @@ public sealed partial class BattleSim
         // a. homes, when the room left under the cap is short (and the cap can still grow)
         if (PopUsed() + PopReserved() + h.PopSpare > PopCap() && PopCap() < _d.Population.Most && !PendingOf(Purpose.Home))
             foreach (var k in n.Homes) { if (k < 0 || !Unlocked(_d.Buildings[k].Needs) || !CanPay(Side.Humans, _d.Buildings[k].Cost)) continue; HumanPlaceNear(KeyHome, k); break; }
-        // b. labourers and Engineers; the ship's people line holds at most two of its makes at once, so research and the rest are never starved behind them
-        var people = 0; foreach (var m in ship.Queue) if (_d.Makes[m].Made != Made.Research) people++;
-        if (people < 2 && IdleWorkers() < h.IdleLabourers && HumanMake(KeyLabour, n.LabourMake)) people++;
-        if (people < 2 && EngineerTeams() < h.Engineers && HumanMake(KeyEngineers, n.EngineerMake)) people++;
+        // b. labourers and Engineers; the ship's people line holds at most war.humanAi.makingAtOnce of its makes at once, so research and the rest are never starved behind them
+        var people = 0; var most = h.MakingAtOnce; foreach (var m in ship.Queue) if (_d.Makes[m].Made != Made.Research) people++;
+        if (people < most && IdleWorkers() < h.IdleLabourers && HumanMake(KeyLabour, n.LabourMake)) people++;
+        if (people < most && EngineerTeams() < h.Engineers && HumanMake(KeyEngineers, n.EngineerMake)) people++;
         HumanMines(n); // c.
         HumanWorks(n); // d.
         HumanRecipes(n); // e.
         HumanResearch(n); // f.
         // g. rifle squads while food is spare, then each make of its list until so many stand
-        if (people < 2 && n.SquadMake >= 0 && Stored(Side.Humans, Good.Food) > h.FoodKeep + _d.Makes[n.SquadMake].Food && RifleSquads() < h.SquadsMost && HumanMake(KeySquad, n.SquadMake)) people++;
-        for (var i = 0; i < n.Makes.Length && people < 2; i++) { var m = n.Makes[i]; if (m < 0 || Standing(n, _d.Makes[m].Made) >= n.MakesMany[i]) continue; if (HumanMake(KeyMake + i, m)) people++; }
+        if (people < most && n.SquadMake >= 0 && Stored(Side.Humans, Good.Food) > h.FoodKeep + _d.Makes[n.SquadMake].Food && RifleSquads() < h.SquadsMost && HumanMake(KeySquad, n.SquadMake)) people++;
+        for (var i = 0; i < n.Makes.Length && people < most; i++) { var m = n.Makes[i]; if (m < 0 || Standing(n, _d.Makes[m].Made) >= n.MakesMany[i]) continue; if (HumanMake(KeyMake + i, m)) people++; }
         HumanGuns(n); // h.
         HumanDefences(n);
     }
@@ -181,14 +181,14 @@ public sealed partial class BattleSim
 
     // ---- Guns and defences, on the side the bugs come from
 
-    /// <summary>Gun pits of the list, once their gun is in store (CanPay takes in its howitzer or mortar price), halfway out to the influence edge on the bugs' side.</summary>
+    /// <summary>Gun pits of the list, once their gun is in store (CanPay takes in its howitzer or mortar price), war.humanAi.gunsOut of the way out to the influence edge on the bugs' side.</summary>
     private void HumanGuns(HumanNameTable n)
     {
         for (var i = 0; i < n.Guns.Length; i++)
         {
             var k = n.Guns[i]; if (k < 0) continue; var d = _d.Buildings[k]; var have = Ours(k, out var pending); if (!Unlocked(d.Needs) || have >= n.GunsMany[i] || pending > 0 || !CanPay(Side.Humans, d.Cost)) continue;
             if (d.Does == Purpose.Gun && GunsUsed(d.Mortar > 0) >= _tubes.Length / 2) continue; // all of that kind's gun places are taken (CanBuild's "Most howitzers")
-            HumanPlaceOut(KeyGun + i, k, have, 0.45f, 0); return;
+            HumanPlaceOut(KeyGun + i, k, have, _d.HumanAi.GunsOut, 0); return;
         }
     }
 
@@ -200,7 +200,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < n.Defences.Length; i++)
         {
             var k = n.Defences[i]; if (k < 0) continue; var d = _d.Buildings[k]; var have = Ours(k, out var pending); if (!Unlocked(d.Needs) || have >= n.DefencesMany[i] || pending > 0) continue;
-            var outside = !NeedsInfluence(d); if (HumanPlaceOut(KeyDefence + i, k, have, 1, outside ? 20 : -12)) return;
+            var outside = !NeedsInfluence(d); var h = _d.HumanAi; if (HumanPlaceOut(KeyDefence + i, k, have, 1, outside ? h.DefenceOut : -h.DefenceIn)) return;
         }
     }
 
@@ -208,13 +208,13 @@ public sealed partial class BattleSim
     /// (the n-th one alternates sides). A line (wire) is laid across the way. True: decided.</summary>
     private bool HumanPlaceOut(int key, int kind, int nth, float share, float beyond)
     {
-        var w = _w!; var ship = new Vector2(w.Ship.X, w.Ship.Z); var dir = HumanThreatDir(); var edge = InfluenceEdge(MathF.Atan2(dir.X, dir.Y)); if (edge <= 0) edge = 100;
-        var across = new Vector2(-dir.Y, dir.X); var side = (nth + 1) / 2 * 45f * (nth % 2 == 0 ? 1 : -1); var c = ship + dir * (edge * share + beyond) + across * side; var d = _d.Buildings[kind];
+        var w = _w!; var h = _d.HumanAi; var ship = new Vector2(w.Ship.X, w.Ship.Z); var dir = HumanThreatDir(); var edge = InfluenceEdge(MathF.Atan2(dir.X, dir.Y)); if (edge <= 0) edge = 100;
+        var across = new Vector2(-dir.Y, dir.X); var side = (nth + 1) / 2 * h.Spacing * (nth % 2 == 0 ? 1 : -1); var c = ship + dir * (edge * share + beyond) + across * side; var d = _d.Buildings[kind];
         if (!Lined(d)) return HumanPlace(key, kind, c, 0, MathF.Max(d.HalfWide, d.HalfDeep) * 2 + 4, c + dir * 20);
-        var half = across * MathF.Min(20, MathF.Max(2, _d.Builders.Longest / 2)); var tries = Math.Max(1, _d.HumanAi.Spiral);
+        var half = across * MathF.Min(MathF.Max(2, h.WireHalf), MathF.Max(2, _d.Builders.Longest / 2)); var tries = Math.Max(1, h.Spiral);
         for (var t = 0; t < tries; t++)
         {
-            var at = c + dir * ((t + 1) / 2 * 6f * (t % 2 == 0 ? -1 : 1)); var o = new Told(OrderKind.Build, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: kind);
+            var at = c + dir * ((t + 1) / 2 * h.WireStep * (t % 2 == 0 ? -1 : 1)); var o = new Told(OrderKind.Build, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: kind);
             if (!HumanOnMap(at, 30)) continue; var g = CanBuild(o); if (!g.Can || !g.CanPay) continue; HumanDecide(key, o); return true;
         }
         return false;
@@ -237,8 +237,8 @@ public sealed partial class BattleSim
     /// <summary>A building near the ship: the spiral starts farther out the more we have built, its front towards the ship.</summary>
     private void HumanPlaceNear(int key, int kind)
     {
-        var w = _w!; var many = 0; foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && !Lined(KindOf(s))) many++; var d = _d.Buildings[kind]; var ship = new Vector2(w.Ship.X, w.Ship.Z);
-        HumanPlace(key, kind, ship, 40 + 2.5f * many, MathF.Max(d.HalfWide, d.HalfDeep) * 2 + 6, ship);
+        var w = _w!; var h = _d.HumanAi; var many = 0; foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && !Lined(KindOf(s))) many++; var d = _d.Buildings[kind]; var ship = new Vector2(w.Ship.X, w.Ship.Z);
+        HumanPlace(key, kind, ship, h.HomeFrom + h.HomePer * many, MathF.Max(d.HalfWide, d.HalfDeep) * 2 + h.HomeStep, ship);
     }
 
     /// <summary>The first spot of a spiral round c (from r0 out, step apart, war.humanAi.spiral spots) where the rules would build it now and it can be paid; its front towards face.

@@ -10,10 +10,21 @@ public sealed partial class BattleData
     /// which a mine gets a supply depot beside it; FoodKeep: food kept back when it makes people; SquadsMost: rifle squads at most; AttackAt, HoldAt: able squads under the commander
     /// to attack with, and to fall back at; CrateFar: metres from every store with ammunition beyond which the front needs a crate; CrateBehind: metres behind the front it is set down;
     /// ScoutEvery: seconds between scouts while no bug building is known; RideFrom: metres beyond which a scout rides a transport; Spiral: spots tried round a place before it gives up.
+    /// AimMoved: metres the attack's goal moves before it is aimed again. FetchWait, FetchMost: seconds a crate fetch waits once refused, and at most; CarryMost: seconds a crate is carried
+    /// before it is set down where it is; SetDownMost: seconds setting it down. ScoutThere: metres from its goal a scout has arrived; ScoutMost: seconds a scout lasts at most; BoardWait:
+    /// seconds it waits for a ride; AlightWait: seconds getting out. ScoutRing: metres between the rings of ground a scout may be sent to; ScoutReach: the rings go out to this many times
+    /// the map's half-width; ScoutBearings: spots on each ring. FitMost: seconds a fitting lasts at most; FitWait: seconds after its seat's delay a fitting waits for the kit to be ordered;
+    /// FitResend: seconds between sending the squad to the hall again. MakingAtOnce: people it makes at the ship at once. GunsOut: share of the way to the influence edge the gun pits go;
+    /// DefenceOut, DefenceIn: metres outside the edge (defences that need no influence) or inside it (the rest); Spacing: metres between them sideways; WireHalf: metres a wire line runs
+    /// each way at most; WireStep: metres between the spots tried for a line. HomeFrom, HomePer: metres from the ship buildings start, and more for each building; HomeStep: metres
+    /// added to the building's width between the spots tried.
     /// The lists, each in order: Homes (the first it may build and pay for), Mines (ore and how many), Works (buildings and how many), Recipes (goods kept in store, or vehicles
     /// standing), Makes (people and vehicles made at the ship, how many standing), Guns, Defences (how many), Kits (squads fitted with each), Research (what it learns).</summary>
     public sealed record HumanAiData(float Delay = 2.5f, int Orders = 22, float OrdersPer = 5, float Think = 2, int IdleLabourers = 4, int PopSpare = 6, int Engineers = 3, float DepotFrom = 600,
         int FoodKeep = 60, int SquadsMost = 30, int AttackAt = 14, int HoldAt = 7, float CrateFar = 250, float CrateBehind = 120, float ScoutEvery = 300, float RideFrom = 800, int Spiral = 24,
+        float AimMoved = 150, float FetchWait = 30, float FetchMost = 300, float CarryMost = 400, float SetDownMost = 60, float ScoutThere = 80, float ScoutMost = 900, float BoardWait = 90,
+        float AlightWait = 60, float ScoutRing = 200, float ScoutReach = 3, int ScoutBearings = 24, float FitMost = 300, float FitWait = 20, float FitResend = 30, int MakingAtOnce = 2,
+        float GunsOut = 0.45f, float DefenceOut = 20, float DefenceIn = 12, float Spacing = 45, float WireHalf = 20, float WireStep = 6, float HomeFrom = 40, float HomePer = 2.5f, float HomeStep = 6,
         HumanAiPick[]? Homes = null, HumanAiPick[]? Mines = null, HumanAiPick[]? Works = null, HumanAiPick[]? Recipes = null, HumanAiPick[]? Makes = null, HumanAiPick[]? Guns = null,
         HumanAiPick[]? Defences = null, HumanAiPick[]? Kits = null, string[]? Research = null);
 

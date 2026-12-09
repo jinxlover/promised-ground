@@ -31,3 +31,9 @@ View.cs, WarView.cs: not touched. SideView.cs and Orders.cs: the contract text o
 - Trial merges with track/v021-side and track/v021-bugsim (as they stood) are clean.
 - New saved state: `BattleSim._humans` (`HumanMindState`, plain fields and a Seat). `_humanNames` is `[Save.Made]`.
 - Needs v021-side's `PlayerSideIs` to ever run; before that `BugWar` is false and nothing here runs.
+
+## Review fixes (second pass)
+- Its fixed numbers moved to `war.json` humanAi with a settings line each (25 more: goal re-aim, crate, scout and fitting waits, scouting rings, people made at once, where guns, defences, wire and buildings go). No numbers about the AI left in its code.
+- The squad told Advance is never one an errand has just taken (`!OnErrand`), so a crate runner or kit squad is not handed back mid-errand.
+- Kit fitting can no longer stall: the give-up wait is the seat's delay plus `fitWait`; a kit order still in the seat is dropped on give-up (`Seat.Forget`); with no fitting going on, any kit left waiting at the hall is taken off before a new one starts.
+- Settings tab: the group carries `"oneTab": true`, and `Battle/BattleNumbers.cs` (one line) keeps every line of such a group on the group's tab, so the whole group is on "War", not partly "Prices". Other groups unchanged.

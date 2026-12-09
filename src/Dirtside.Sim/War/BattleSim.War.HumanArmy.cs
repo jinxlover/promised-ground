@@ -50,14 +50,14 @@ public sealed partial class BattleSim
     /// <summary>Advance once attackAt squads are under the commander and something is known to attack (a new goal when what it knows moves); Defend again at holdAt.</summary>
     private void HumanAttack()
     {
-        var m = _humans; var h = _d.HumanAi; var many = UnderCommander(); var one = -1; for (var k = 0; k < Infantry && one < 0; k++) if (_squads[k] is { Used: > 0, Aide: > 0 } q && Fights(q) && Standing(q) > 0) one = k;
+        var m = _humans; var h = _d.HumanAi; var many = UnderCommander(); var one = -1; for (var k = 0; k < Infantry && one < 0; k++) if (_squads[k] is { Used: > 0, Aide: > 0 } q && Fights(q) && Standing(q) > 0 && !OnErrand(k)) one = k; // never a squad an errand has just taken (its Aide clears when that order lands)
         if (one < 0) return;
         if (!m.Attacking)
         {
             if (many < h.AttackAt || !HumanTarget(out var t)) return; m.Attacking = true; m.AttackX = t.X; m.AttackZ = t.Y; HumanDecide(KeyAttack, new Told(OrderKind.Auto, one, t.X, t.Y, What: 2)); return;
         }
         if (many <= h.HoldAt) { m.Attacking = false; HumanDecide(KeyAttack, new Told(OrderKind.Auto, one, What: 1)); return; }
-        if (HumanTarget(out var to) && Vector2.DistanceSquared(to, new(m.AttackX, m.AttackZ)) > 150 * 150) { m.AttackX = to.X; m.AttackZ = to.Y; HumanDecide(KeyAttack, new Told(OrderKind.Auto, one, to.X, to.Y, What: 2)); }
+        if (HumanTarget(out var to) && Vector2.DistanceSquared(to, new(m.AttackX, m.AttackZ)) > h.AimMoved * h.AimMoved) { m.AttackX = to.X; m.AttackZ = to.Y; HumanDecide(KeyAttack, new Told(OrderKind.Auto, one, to.X, to.Y, What: 2)); }
         else if (_w!.Aide.Mode != 2) HumanDecide(KeyAttack, new Told(OrderKind.Auto, one, m.AttackX, m.AttackZ, What: 2)); // the commander forgot it (it had nobody for a while): told again
     }
 
@@ -65,7 +65,7 @@ public sealed partial class BattleSim
 
     private void HumanCrate()
     {
-        var w = _w!; var m = _humans; var h = _d.HumanAi; var a = w.Aide; var now = _tick;
+        var w = _w!; var m = _humans; var h = _d.HumanAi; var a = w.Aide; var now = _tick; const float T = ISimView.TicksPerSecond;
         if (m.Crate >= 0)
         {
             var k = m.Crate; var lift = LiftOfSquad(k); var stage = lift >= 0 ? _lifts[lift].Stage : LiftNone; var waited = now - m.CrateSince;
@@ -73,12 +73,12 @@ public sealed partial class BattleSim
             {
                 case 1: // fetching: once the crate is carried, down behind the front
                     if (stage == LiftCarrying) { m.CrateStage = 2; m.CrateSince = now; HumanDecide(k, new Told(OrderKind.Unload, k, m.CrateX, m.CrateZ)); }
-                    else if (stage == LiftNone && waited > 30 * ISimView.TicksPerSecond || waited > 300 * ISimView.TicksPerSecond) EndCrate(); // refused, or it never came
+                    else if (stage == LiftNone && waited > h.FetchWait * T || waited > h.FetchMost * T) EndCrate(); // refused, or it never came
                     return;
                 case 2: // carrying: set down where it was told, then back to the commander
-                    if (stage == LiftNone) EndCrate(); else if (waited > 400 * ISimView.TicksPerSecond) { m.CrateStage = 3; m.CrateSince = now; HumanDecide(k, new Told(OrderKind.Stop, k)); } // too long: set down where it is
+                    if (stage == LiftNone) EndCrate(); else if (waited > h.CarryMost * T) { m.CrateStage = 3; m.CrateSince = now; HumanDecide(k, new Told(OrderKind.Stop, k)); } // too long: set down where it is
                     return;
-                default: if (stage == LiftNone || waited > 60 * ISimView.TicksPerSecond) EndCrate(); return;
+                default: if (stage == LiftNone || waited > h.SetDownMost * T) EndCrate(); return;
             }
         }
         if (a.Mode != 2 || !m.Attacking || (uint)a.Front >= (uint)a.LineN || CrateKind < 0) return; var front = new Vector2((a.AX[a.Front] + a.BX[a.Front]) / 2, (a.AZ[a.Front] + a.BZ[a.Front]) / 2);
@@ -107,23 +107,23 @@ public sealed partial class BattleSim
 
     private void HumanScout()
     {
-        var w = _w!; var m = _humans; var h = _d.HumanAi; var now = _tick;
+        var w = _w!; var m = _humans; var h = _d.HumanAi; var now = _tick; const float T = ISimView.TicksPerSecond;
         if (m.Scout >= 0)
         {
-            var k = m.Scout; var q = _squads[k]; var at = new Vector2(q.X, q.Z); var goal = new Vector2(m.ScoutX, m.ScoutZ); var arrived = Vector2.DistanceSquared(at, goal) < 80 * 80 || HumansSaw(m.ScoutX, m.ScoutZ) || q.SeenN > 0;
+            var k = m.Scout; var q = _squads[k]; var at = new Vector2(q.X, q.Z); var goal = new Vector2(m.ScoutX, m.ScoutZ); var arrived = Vector2.DistanceSquared(at, goal) < h.ScoutThere * h.ScoutThere || HumansSaw(m.ScoutX, m.ScoutZ) || q.SeenN > 0;
             var riding = q.Truck >= 0 && IsVehicle(q.Truck); var waited = now - m.ScoutSince;
-            if (waited > 900 * ISimView.TicksPerSecond) { EndScout(riding); return; }
+            if (waited > h.ScoutMost * T) { EndScout(riding); return; }
             switch (m.ScoutStage)
             {
                 case 1: // boarding: once aboard and driving, the transport takes them there (Ferry)
                     if (riding && w.Rides[q.Truck - FirstTruck].Lift == Lift.Driving) { m.ScoutStage = 2; m.ScoutSince = now; HumanDecide(k, new Told(OrderKind.Move, k, m.ScoutX, m.ScoutZ)); }
-                    else if (waited > 90 * ISimView.TicksPerSecond) { m.ScoutStage = 3; m.ScoutSince = now; HumanDecide(k, new Told(OrderKind.Move, k, m.ScoutX, m.ScoutZ)); } // no ride came: on foot
+                    else if (waited > h.BoardWait * T) { m.ScoutStage = 3; m.ScoutSince = now; HumanDecide(k, new Told(OrderKind.Move, k, m.ScoutX, m.ScoutZ)); } // no ride came: on foot
                     return;
                 case 2: // riding: out where it is going, or where bugs are met
                     if (!riding) { m.ScoutStage = 3; if (!arrived) HumanDecide(k, new Told(OrderKind.Move, k, m.ScoutX, m.ScoutZ)); }
                     else if (arrived) { m.ScoutStage = 4; m.ScoutSince = now; HumanDecide(k, new Told(OrderKind.Unload, k)); }
                     return;
-                case 4: if (!riding || waited > 60 * ISimView.TicksPerSecond) EndScout(riding); return; // getting out
+                case 4: if (!riding || waited > h.AlightWait * T) EndScout(riding); return; // getting out
                 default: if (arrived) EndScout(riding); return; // walking
             }
         }
@@ -146,16 +146,16 @@ public sealed partial class BattleSim
         HandBack(k); m.Scout = -1; m.ScoutStage = 0;
     }
 
-    /// <summary>The nearest ground our side has never seen beyond the influence edge: rings of 200 m round the ship, the spot of the nearest ring that lies nearest the way to the bugs.</summary>
+    /// <summary>The nearest ground our side has never seen beyond the influence edge: rings round the ship (war.humanAi scoutRing apart, out to scoutReach times the half-width, scoutBearings spots each), the spot of the nearest ring that lies nearest the way to the bugs.</summary>
     private bool ScoutGoal(out Vector2 to)
     {
-        var w = _w!; var ship = new Vector2(w.Ship.X, w.Ship.Z); var dir = HumanThreatDir(); to = default;
-        for (var r = 200f; r < _g.Half * 3; r += 200)
+        var w = _w!; var h = _d.HumanAi; var ship = new Vector2(w.Ship.X, w.Ship.Z); var dir = HumanThreatDir(); to = default; var ring = MathF.Max(10, h.ScoutRing); var n = Math.Max(1, h.ScoutBearings);
+        for (var r = ring; r < _g.Half * h.ScoutReach; r += ring)
         {
             var best = -2f;
-            for (var b = 0; b < 24; b++)
+            for (var b = 0; b < n; b++)
             {
-                var a = b * MathF.Tau / 24 + r * 0.001f; var v = new Vector2(MathF.Sin(a), MathF.Cos(a)); var p = ship + v * r; if (!HumanOnMap(p, 60) || HumansSaw(p.X, p.Y) || InInfluence(p.X, p.Y)) continue;
+                var a = b * MathF.Tau / n + r * 0.001f; var v = new Vector2(MathF.Sin(a), MathF.Cos(a)); var p = ship + v * r; if (!HumanOnMap(p, 60) || HumansSaw(p.X, p.Y) || InInfluence(p.X, p.Y)) continue;
                 var lean = Vector2.Dot(v, dir); if (lean > best) { best = lean; to = p; }
             }
             if (best > -2) return true;
@@ -181,21 +181,22 @@ public sealed partial class BattleSim
     /// taken back, walked to the hall, the kit ordered for it (Make at the hall, X = its number + 1), and handed back once it carries it.</summary>
     private void HumanKits(HumanNameTable n)
     {
-        var w = _w!; var m = _humans; var now = _tick;
+        var w = _w!; var m = _humans; var h = _d.HumanAi; var now = _tick; const float T = ISimView.TicksPerSecond;
         if (m.Fit >= 0)
         {
             var q = _squads[m.Fit]; var hall = Find(m.FitHall); var bit = 1 << m.FitKit;
             if ((KitsOf(q) & bit) != 0) { HandBack(m.Fit); m.Fit = -1; m.FitKit = -1; return; } // fitted
-            if (hall is not { Ruin: false } || now - m.FitSince > 300 * ISimView.TicksPerSecond || (KitsWaiting(m.Fit) & bit) == 0 && now - m.FitSince > 20 * ISimView.TicksPerSecond)
+            if (hall is not { Ruin: false } || now - m.FitSince > h.FitMost * T || (KitsWaiting(m.Fit) & bit) == 0 && now - m.FitSince > (MathF.Max(0, m.Seat.Delay) + h.FitWait) * T)
             {
                 if (hall is { Ruin: false }) for (var i = 0; i < hall.Queue.Count && i < hall.For.Count; i++) if (hall.For[i] == m.Fit && hall.Queue[i] == m.FitKit) { HumanDecide(KeyUnkit, new Told(OrderKind.Unmake, hall.Number, What: i)); break; }
-                HandBack(m.Fit); m.Fit = -1; m.FitKit = -1; return; // the hall fell, it was refused, or it never came: given up
+                m.Seat.Forget(KeyKit); HandBack(m.Fit); m.Fit = -1; m.FitKit = -1; return; // the hall fell, it was refused, or it never came: given up (a kit order still in its seat never lands)
             }
-            if (!AtHall(hall!, q) && now - m.FitSent > 30 * ISimView.TicksPerSecond) { m.FitSent = now; HumanDecide(m.Fit, new Told(OrderKind.Move, m.Fit, hall!.X, hall.Z)); }
+            if (!AtHall(hall!, q) && now - m.FitSent > h.FitResend * T) { m.FitSent = now; HumanDecide(m.Fit, new Told(OrderKind.Move, m.Fit, hall!.X, hall.Z)); }
             return;
         }
         Structure? at = null; var ad = float.MaxValue; foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does != Purpose.Fitting) continue; var d = (s.X - w.Ship.X) * (s.X - w.Ship.X) + (s.Z - w.Ship.Z) * (s.Z - w.Ship.Z); if (d < ad) { ad = d; at = s; } }
-        if (at is null || at.Queue.Count > 0) return;
+        if (at is null || HumanPending(KeyUnkit)) return;
+        if (at.Queue.Count > 0) { HumanDecide(KeyUnkit, new Told(OrderKind.Unmake, at.Number, What: 0)); return; } // no fitting is going on, so a kit waiting there is one given up: taken off
         for (var e = 0; e < n.Kits.Length; e++)
         {
             var kit = n.Kits[e]; if (kit < 0 || !Unlocked(_d.Kits[kit].Needs) || !CanPay(Side.Humans, _d.Kits[kit].Cost)) continue; var bit = 1 << kit; var have = 0; var pick = -1; var pd = float.MaxValue;
@@ -209,6 +210,9 @@ public sealed partial class BattleSim
             HumanDecide(pick, new Told(OrderKind.Move, pick, at.X, at.Z)); HumanDecide(KeyKit, new Told(OrderKind.Make, at.Number, pick + 1, What: kit)); return;
         }
     }
+
+    /// <summary>A decision under this key is still waiting in its seat.</summary>
+    private bool HumanPending(int key) { var seat = _humans.Seat; for (var k = 0; k < seat.Count; k++) if (seat.Pending[(seat.Head + k) % Seat.Ring].Group == key) return true; return false; }
 
     /// <summary>KitWhyNot's test without its words: soldiers, the kit not carried nor waiting, a free slot, riflemen enough for a swap, an engineer for charges.</summary>
     private bool KitFits(Squad q, int kit)
