@@ -29,8 +29,10 @@ REACH = {"rifle": (0.006, 0.112, -0.074), "gun": (0.008, 0.118, -0.076), "pistol
 
 # Keys (share of the clip): the weapon's turn in the left hand (roll about the bore, + turns its top to the right; pitch, + lifts the muzzle), degrees.
 # + rolls the top away to the right, so the underside and the cartridge swing towards the eye (above and to the left of the weapon).
-TURN = [(0.00, 0, 0), (0.14, 24, 7), (0.60, 24, 7), (0.645, 21, 10), (0.70, 24, 7), (0.84, 6, 2), (0.94, 0, 0), (1.00, 0, 0)]
-TURN_FLAMER = [(0.00, 0, 0), (0.16, 10, 4), (0.74, 10, 4), (0.90, 0, 0), (1.00, 0, 0)]
+# The third number: how far the left arm brings it up and in towards the eye (share of LIFT), so the cartridge and the right hand's work are in sight, not under the frame.
+TURN = [(0.00, 0, 0, 0), (0.14, 34, 9, 1), (0.60, 34, 9, 1), (0.645, 31, 12, 1.06), (0.70, 34, 9, 1), (0.84, 8, 2, 0.25), (0.94, 0, 0, 0), (1.00, 0, 0, 0)]
+TURN_FLAMER = [(0.00, 0, 0, 0), (0.16, 10, 4, 0.6), (0.74, 10, 4, 0.6), (0.90, 0, 0, 0), (1.00, 0, 0, 0)]
+LIFT = (-0.07, -0.01, 0.15)  # m in the weapon's frame at the aim pose (left, back, up)
 # The right hand: (share, place as "grip" or "reach" plus an offset in the weapon's frame (m), its turn about the weapon's x axis, degrees (+ tips the fingers up)).
 HAND = [(0.00, "grip", (0, 0, 0), 0), (0.08, "grip", (0, 0, 0), 0), (0.20, "reach", (0, -0.010, 0.0), -10), (0.27, "reach", (0, 0, 0.006), -10),
         (0.34, "reach", (0.010, -0.012, -0.040), -18), (0.44, "grip", (0.12, 0.0, -0.21), -35), (0.51, "grip", (0.13, 0.01, -0.23), -40),
@@ -124,7 +126,7 @@ def make(body):
     sk_names, parent, rest = skeleton(body); assert set(names) <= set(sk_names), body
     J = sk_names.index; q0 = {n: aim[0, 3 + 4 * an.index(n):7 + 4 * an.index(n)] for n in an}; root0 = aim[0, :3].astype(float)
     R0 = [q2m(q0[n]) if n in q0 else np.eye(3) for n in sk_names]; G0 = fk(sk_names, parent, rest, root0, R0)
-    rifle, lhand, lfore = J("Rifle"), J("LeftHand"), J("LeftForeArm"); rsh, rarm, rfore, rhand = J("RightShoulder"), J("RightArm"), J("RightForeArm"), J("RightHand")
+    rifle, lhand, lfore, larm, lsh = J("Rifle"), J("LeftHand"), J("LeftForeArm"), J("LeftArm"), J("LeftShoulder"); rsh, rarm, rfore, rhand = J("RightShoulder"), J("RightArm"), J("RightForeArm"), J("RightHand")
     assert parent[rifle] == lhand and parent[rhand] == rfore and parent[rfore] == rarm and parent[rarm] == rsh, body
     Gr0 = G0[rifle]; rifle_local = np.linalg.inv(G0[lhand]) @ Gr0; L = (np.linalg.inv(Gr0) @ G0[lhand][:, 3])[:3]  # the left hand in the weapon's frame: the turn's pivot
     H0 = np.linalg.inv(Gr0) @ G0[rhand]; P0 = H0[:3, 3]  # the right hand against the weapon at the grip
@@ -132,12 +134,13 @@ def make(body):
     place_keys = [(u, *((P0 if at == "grip" else reach) + np.array(off)), deg) for u, at, off, deg in hand_keys]
     out = rel.copy(); most = 0.0
     for t in range(N):
-        u = t / (N - 1); roll, pitch = track(turn_keys, u); Rw = rot((1, 0, 0), pitch) @ rot((0, 1, 0), roll)
-        Gr = Gr0 @ T(None, L) @ T(Rw) @ T(None, -L); Gl = Gr @ np.linalg.inv(rifle_local)  # the left hand turned about itself, the weapon with it
+        u = t / (N - 1); roll, pitch, lift = track(turn_keys, u); Rw = rot((1, 0, 0), pitch) @ rot((0, 1, 0), roll)
+        Gr = Gr0 @ T(None, L + np.array(LIFT) * lift) @ T(Rw) @ T(None, -L); Gl = Gr @ np.linalg.inv(rifle_local)  # the left hand turned about itself and brought up, the weapon with it
+        Larm, Lfore, Lhand = reach_arm(G0, larm, lfore, lhand, Gl[:3, 3], Gl[:3, :3]); Gr = Lhand @ rifle_local  # the weapon where the left hand really got to
         k = track(place_keys, u); p, deg = k[:3], k[3]; Rh = rot((0, 1, 0), deg) if flamer else rot((1, 0, 0), deg)
         Ht = Gr @ T(H0[:3, :3] @ Rh, p)  # the hand's wanted place and turn, against the weapon as it is now
         Garm, Gfore, Ghand = reach_arm(G0, rarm, rfore, rhand, Ht[:3, 3], Ht[:3, :3]); most = max(most, float(np.linalg.norm(Ghand[:3, 3] - Ht[:3, 3])))
-        local = {lhand: G0[lfore][:3, :3].T @ Gl[:3, :3], rarm: G0[rsh][:3, :3].T @ Garm[:3, :3], rfore: Garm[:3, :3].T @ Gfore[:3, :3], rhand: Gfore[:3, :3].T @ Ghand[:3, :3]}
+        local = {larm: G0[lsh][:3, :3].T @ Larm[:3, :3], lfore: Larm[:3, :3].T @ Lfore[:3, :3], lhand: Lfore[:3, :3].T @ Lhand[:3, :3], rarm: G0[rsh][:3, :3].T @ Garm[:3, :3], rfore: Garm[:3, :3].T @ Gfore[:3, :3], rhand: Gfore[:3, :3].T @ Ghand[:3, :3]}
         out[t, :3] = root0
         for kk, n in enumerate(names):
             j = sk_names.index(n); out[t, 3 + 4 * kk:7 + 4 * kk] = m2q(local[j]) if j in local else q0.get(n, out[t, 3 + 4 * kk:7 + 4 * kk])
