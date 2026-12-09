@@ -1,9 +1,9 @@
-# v0.1.5 (v015-fp): the calm first-person views, compared round by round with calm views from big first-person games. Hidden and muted.
-# python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/v015-fp/shots/roundN --script tools/fpcompare.smoke.txt
-# A rifleman (the 4th man of squad 1): r1_hip, r2_sights, r3_walk, r9_sprint, r10_fire, r4_down, r5_far, r6_far_sights, r7_reload (and r7b, r7c through it), r8_left. Then the sergeant (s1..s3),
-# kit soldiers put beside squad 1 (none stand at the start of a war): a flamer (f1_hip, f2_fire), a marksman (m1_hip, m2_sights), a short gun (g1_hip), a launcher (l1_hip, l2_sights).
-# Then the officer (o1_hip, o2_sights), and the commander's view close to each kind that carries a laser since v0.1.5 (c_sergeant, c_flamer, c_marksman, c_shortgun, c_launcher, c_officer).
-# Round 12: the flamer's and the launcher's first-person reload (f3_reload, l3_reload).
+# v0.1.6 (v016-fp): every kind's calm first-person views, and the commander's view close to each kind, for the side-by-side with calm views from big first-person games.
+# Hidden and muted. Run by the lead (agents may not run the game):
+# python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/v016-fp/shots/round13 --script tools/fpcompare.smoke.txt
+# Per kind (prefix r rifleman, s sergeant, u gunner, f flamer, m marksman, g short gun, l launcher, o officer): _1hip, _2sights, _3walk, _4sprint, _5fire, _6reload (and _6b later in it).
+# r also: r7_down, r8_far, r9_far_sights. The launcher raises his tube first (Q; before v0.1.6 the script never did, so l1/l2 showed his rifle).
+# Commander's view: c_<kind> close to each; c_launcher_tube right after he has fired a rocket (his tube on his shoulder for 4.5 s).
 size 1920 1080
 wait 30
 click Arrows
@@ -16,10 +16,15 @@ click Begin
 inwar
 until 30
 state
+putmen Flamers 2 14 4
+putmen Marksmen 2 14 -4
+putmen Short_guns 2 16 0
+wait 90
 seeman 1 3 60
 wait 10
 key T
 wait 60
+driving
 mouse 0.5 0.5
 wait 60
 pic r1_hip
@@ -33,43 +38,38 @@ wait 40
 pic r3_walk
 down Shift
 wait 40
-pic r9_sprint
+pic r4_sprint
 up Shift
 up W
 wait 40
-lefthold 20
-wait 4
-pic r10_fire
-wait 60
 mouse 0.5 0.62
 wait 40
-pic r4_down
+pic r7_down
 mouse 0.5 0.5
 wait 5
 mouse 0.5 0.44
 wait 40
-pic r5_far
+pic r8_far
 rightdown
 wait 40
-pic r6_far_sights
+pic r9_far_sights
 rightup
 wait 30
+mouse 0.5 0.5
+wait 20
+lefthold 20
+wait 4
+pic r5_fire
+wait 60
 key R 2
 wait 25
-pic r7_reload
-wait 15
-pic r7b_reload
-wait 15
-pic r7c_reload
+pic r6_reload
+wait 20
+pic r6b_reload
 wait 120
-mouse 0.5 0.5
-wait 5
-mouse 0.2 0.5
-wait 40
-pic r8_left
 leave
 wait 60
-seesquad 1 60
+seerole 1 60
 wait 10
 key T
 wait 60
@@ -82,15 +82,61 @@ wait 40
 pic s2_sights
 rightup
 wait 30
-mouse 0.5 0.62
+down W
 wait 40
-pic s3_down
+pic s3_walk
+down Shift
+wait 40
+pic s4_sprint
+up Shift
+up W
+wait 40
+lefthold 20
+wait 4
+pic s5_fire
+wait 60
+key R 2
+wait 25
+pic s6_reload
+wait 20
+pic s6b_reload
+wait 120
 leave
+wait 60
+seerole 3 60
+wait 10
+key T
+wait 60
+driving
+mouse 0.5 0.5
+wait 60
+pic u1_hip
+rightdown
+wait 40
+pic u2_sights
+rightup
 wait 30
-putmen Flamers 2 14 4
-putmen Marksmen 2 14 -4
-putmen Short_guns 2 16 0
-wait 90
+down W
+wait 40
+pic u3_walk
+down Shift
+wait 40
+pic u4_sprint
+up Shift
+up W
+wait 40
+lefthold 20
+wait 4
+pic u5_fire
+wait 60
+key R 2
+wait 25
+pic u6_reload
+wait 20
+pic u6b_reload
+wait 120
+leave
+wait 60
 seerole 17 60
 wait 10
 key T
@@ -99,13 +145,29 @@ driving
 mouse 0.5 0.5
 wait 60
 pic f1_hip
+rightdown
+wait 40
+pic f2_sights
+rightup
+wait 30
+down W
+wait 40
+pic f3_walk
+down Shift
+wait 40
+pic f4_sprint
+up Shift
+up W
+wait 40
 lefthold 20
 wait 4
-pic f2_fire
-wait 30
+pic f5_fire
+wait 60
 key R 2
-wait 30
-pic f3_reload
+wait 25
+pic f6_reload
+wait 20
+pic f6b_reload
 wait 120
 leave
 wait 60
@@ -122,6 +184,25 @@ wait 40
 pic m2_sights
 rightup
 wait 30
+down W
+wait 40
+pic m3_walk
+down Shift
+wait 40
+pic m4_sprint
+up Shift
+up W
+wait 40
+lefthold 20
+wait 4
+pic m5_fire
+wait 60
+key R 2
+wait 25
+pic m6_reload
+wait 20
+pic m6b_reload
+wait 120
 leave
 wait 60
 seerole 18 60
@@ -137,6 +218,25 @@ wait 40
 pic g2_sights
 rightup
 wait 30
+down W
+wait 40
+pic g3_walk
+down Shift
+wait 40
+pic g4_sprint
+up Shift
+up W
+wait 40
+lefthold 20
+wait 4
+pic g5_fire
+wait 60
+key R 2
+wait 25
+pic g6_reload
+wait 20
+pic g6b_reload
+wait 120
 leave
 wait 60
 seerole 5 60
@@ -144,6 +244,8 @@ wait 10
 key T
 wait 60
 driving
+key Q 2
+wait 40
 mouse 0.5 0.5
 wait 60
 pic l1_hip
@@ -152,9 +254,24 @@ wait 40
 pic l2_sights
 rightup
 wait 30
+down W
+wait 40
+pic l3_walk
+down Shift
+wait 40
+pic l4_sprint
+up Shift
+up W
+wait 40
+lefthold 20
+wait 4
+pic l5_fire
+wait 60
 key R 2
-wait 30
-pic l3_reload
+wait 25
+pic l6_reload
+wait 20
+pic l6b_reload
 wait 120
 leave
 wait 60
@@ -171,11 +288,49 @@ wait 40
 pic o2_sights
 rightup
 wait 30
+down W
+wait 40
+pic o3_walk
+down Shift
+wait 40
+pic o4_sprint
+up Shift
+up W
+wait 40
+lefthold 20
+wait 4
+pic o5_fire
+wait 60
+key R 2
+wait 25
+pic o6_reload
+wait 20
+pic o6b_reload
+wait 120
 leave
 wait 60
+seerole 5 60
+wait 10
+key T
+wait 60
+driving
+key Q 2
+wait 40
+mouse 0.5 0.5
+wait 20
+lefthold 20
+wait 2
+leave
+seerole 5 6
+wait 12
+pic c_launcher_tube
+wait 120
 seerole 1 9
 wait 90
 pic c_sergeant
+seerole 3 9
+wait 90
+pic c_gunner
 seerole 17 9
 wait 90
 pic c_flamer
