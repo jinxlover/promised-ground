@@ -11,9 +11,16 @@ layout(location = 0) out vec3 worldPosition;
 layout(location = 1) out vec3 sunlit;    // light that the sky's shade (SSAO) does not touch
 layout(location = 2) out vec4 skylit;    // w haze: share of the blade's own light that arrives
 layout(location = 3) out vec3 air;       // light the air adds
+#ifdef RT
+layout(location = 4) out vec3 sunOnly;   // RT: the sun's own share, before its shadow: the pixel traces that (ground_grass.frag)
+#endif
 
 float hash(uint n) { n ^= n >> 16; n *= 0x7feb352du; n ^= n >> 15; n *= 0x846ca68bu; n ^= n >> 16; return float(n >> 8) / 16777216.0; }
 
+#ifdef RT
+// Grass covers most of the screen with slivers: it is lit at its corners, the pixels only mix.
+// RT: the sun's shadow is not looked up here any more (never a ray a corner): the pixel traces one ray and dims the sun's share (ground_grass.frag).
+#else
 // Grass covers most of the screen with slivers: it is lit at its corners, the pixels only mix. One soft look into the nearest shadow map.
 float sunAt(vec3 p)
 {
@@ -25,12 +32,19 @@ float sunAt(vec3 p)
     }
     return 1.0;
 }
+#endif
 
 void light(vec3 p, vec3 n, vec3 albedo, float open)
 {
+#ifdef RT
+    vec3 l = frame.sunDirection.xyz; float sun = volumeSunTransmittance(p) * cloudShade(p);
+    float through = max((dot(n, l) + 0.27) / 1.27, 0.0); vec3 d = p - frame.camera.xyz; float far = length(d);
+    sunOnly = albedo * through * sun * frame.sunColour.rgb; sunlit = vec3(0.0); skylit = vec4(albedo * open * mix(frame.groundColour.rgb, frame.skyColour.rgb, n.y * 0.5 + 0.5), 1.0);
+#else
     vec3 l = frame.sunDirection.xyz; float sun = sunAt(p) * volumeSunTransmittance(p) * cloudShade(p);
     float through = max((dot(n, l) + 0.27) / 1.27, 0.0); vec3 d = p - frame.camera.xyz; float far = length(d);
     sunlit = albedo * through * sun * frame.sunColour.rgb; skylit = vec4(albedo * open * mix(frame.groundColour.rgb, frame.skyColour.rgb, n.y * 0.5 + 0.5), 1.0);
+#endif
     for (uint lightBits = pointLightsAt(p); lightBits != 0u; lightBits &= lightBits - 1u) // v0.1.3 (perf, playtest 13): only the lights that may reach p, and none past its reach
     {
         int i = findLSB(lightBits);
@@ -46,7 +60,11 @@ void main()
     Patch p = patches[cell]; float want = p.place.w;
     uvec2 at = uvec2(ivec2(floor((p.place.xy + pc.origin.xy) / 8.0 + 0.5)) + 4096); uint seed = at.x * 73856093u ^ at.y * 19349663u;
     vec2 r = fract(vec2(0.7548776662, 0.5698402910) * float(i + 1) + vec2(hash(seed), hash(seed + 1u))); r = fract(r + 0.11 * (vec2(hash(seed + uint(i) * 97u), hash(seed + uint(i) * 89u + 7u)) - 0.5)); uint me = seed + uint(i) * 2654435761u;
+#ifdef RT
+    vec2 m = r * p.place.z; gl_Position = vec4(0.0, 0.0, -1.0, 1.0); worldPosition = sunlit = sunOnly = air = vec3(0.0); skylit = vec4(0.0);
+#else
     vec2 m = r * p.place.z; gl_Position = vec4(0.0, 0.0, -1.0, 1.0); worldPosition = sunlit = air = vec3(0.0); skylit = vec4(0.0);
+#endif
 
     vec4 kind = textureLod(baseKinds, kindUv(p, m), 0.0), soil = vec4(0.0); float y = baseBetween(p, m);
     vec2 wrapped = p.place.xy + m + pc.origin.xy, whole = p.place.xy + m + pc.origin.zw; vec4 mid = textureLod(NOISE, wrapped.yx / 16.0, 0.0);

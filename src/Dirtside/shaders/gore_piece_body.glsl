@@ -23,6 +23,7 @@ vec3 finish(vec3 n, vec3 geo, vec3 albedo, float rough, float metal, float raw, 
     vec3 grey = vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))); albedo = mix(albedo, mix(grey * vec3(0.62, 0.54, 0.46), vec3(0.060, 0.042, 0.027), 0.35 + 0.3 * blotch.x), dust * mix(0.88, 0.5, raw)); rough = mix(rough, 0.92, dust * 0.9); metal *= 1.0 - dust;
     coat *= 1.0 - 0.6 * dry;
     float noise = lightingNoise(gl_FragCoord.xy);
+    rtBias = 0.04; // RT: a piece's ray mesh is its second level, and squashed whole where the drawn one sinks
     vec3 dryLit = vec3(0.0), wetLit = vec3(0.0);
     float human = p.prevPos.w;
     if (coat > 0.01) wetLit = shadeFluid(n, geo, world, wet, through * 0.2, mix(fluidRough(0.0, 0.0, human) + 0.06, 0.5, dry), mix(0.85, 0.2, dry), ao, noise, fluidMetal(dry, human), fluidFilm(dry, 0.0, human), blotch.x * 2.0 + spat.x);

@@ -17,18 +17,34 @@ public static unsafe partial class ShaderLoader
     /// <c>STAGE_FRAGMENT</c> or <c>STAGE_COMPUTE</c> is defined, so shared code such as lighting.glsl can tell
     /// which stage it is compiled into.
     /// </summary>
-    public static VkShaderModule Load(GpuContext gpu, string fileName) => Module(gpu, Spirv(fileName, out _), fileName);
+    /// v0.1.5: in the variant the card can run: with rays (<see cref="GpuContext.HasRays"/>) or plain, as v0.1.4 compiled it.
+    public static VkShaderModule Load(GpuContext gpu, string fileName) => Module(gpu, Variant(fileName, gpu.HasRays, out _), fileName);
 
-    /// <summary>Every shader there is, compiled into a folder by the names <see cref="Kept"/> looks for. Needs no graphics card (tools/publish_itch.py).</summary>
-    public static int CompileAll(string to)
+    /// <summary>v0.1.5: shaders that only a card with rays runs (they trace and nothing else); the plain variant has none of them.</summary>
+    public static readonly string[] RaysOnly = ["rt_ambient.comp"];
+
+    /// <summary>Every shader there is, compiled into a folder by the names <see cref="Kept"/> looks for. Needs no graphics card (tools/publish_itch.py).
+    /// v0.1.5: both variants (null), or only the one with rays (true) or the plain one (false). The answer is how many were compiled.
+    /// <paramref name="fresh"/>: compiled now, neither taken from nor added to the kept ones (the checks: a kept file proves nothing about today's source).</summary>
+    public static int CompileAll(string to, bool? rays = null, bool fresh = false)
     {
         Directory.CreateDirectory(to);
-        var all = Directory.EnumerateFiles(Folder).Where(f => Path.GetExtension(f) is ".vert" or ".frag" or ".comp").Select(f => Path.GetFileName(f)!).ToList();
-        Parallel.ForEach(all, f => { var bytes = Spirv(f, out var key); File.WriteAllBytes(Path.Combine(to, key + ".spv"), bytes); });
+        var files = Directory.EnumerateFiles(Folder).Where(f => Path.GetExtension(f) is ".vert" or ".frag" or ".comp").Select(f => Path.GetFileName(f)!).ToList();
+        var all = new List<(string File, bool Rays)>();
+        foreach (var variant in rays is { } only ? [only] : new[] { true, false })
+            all.AddRange(files.Where(f => variant || !RaysOnly.Contains(f)).Select(f => (f, variant)));
+        Parallel.ForEach(all, f => { var bytes = Variant(f.File, f.Rays, out var key, fresh); File.WriteAllBytes(Path.Combine(to, key + ".spv"), bytes); });
         return all.Count;
     }
 
+    /// <summary>The checks' way in (by reflection, in many test files): the variant with rays, after the plain one has compiled too (when there is one).</summary>
     private static byte[] Spirv(string fileName, out string key)
+    {
+        if (!RaysOnly.Contains(fileName)) Variant(fileName, false, out _);
+        return Variant(fileName, true, out key);
+    }
+
+    private static byte[] Variant(string fileName, bool rays, out string key, bool fresh = false)
     {
         var path = Path.Combine(Folder, fileName);
         if (!File.Exists(path))
@@ -42,16 +58,21 @@ public static unsafe partial class ShaderLoader
             var other => throw new ArgumentException($"Unknown shader stage for '{fileName}' ({other}).", nameof(fileName)),
         };
 
-        var source = Preprocess(path, stageDefine);
-
-        // Compiling takes far longer than the rest of loading, so what was compiled is kept, by what it was compiled from.
-        key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes($"{typeof(ShaderC).Assembly.FullName} {kind} {source}")))[..40];
-        if (Kept(key) is { } ready)
+        var source = Preprocess(path, stageDefine, rays);
+        key = Key(kind.ToString(), source, rays ? Target : "");
+        if (!fresh && Kept(key) is { } ready)
             return ready;
+        // Compiling takes far longer than the rest of loading, so what was compiled is kept, by what it was compiled from.
 
         using var compiler = ShaderC.CreateCompiler();
         using var options = ShaderC.CreateCompilerOptions();
         options.SetOptimizationLevel(OptimizationLevel.Performance);
+        // RT: ray queries need Vulkan 1.2 or newer as the target; the game asks for 1.3 anyway. The plain variant keeps v0.1.4's target (the compiler's own).
+        if (rays)
+        {
+            options.SetTargetEnv(TargetEnv.Vulkan, (uint)EnvVersion.Vulkan_1_3);
+            options.SetTargetSpirv(SpirvVersion._1_6);
+        }
         CompilationResult spirv;
         try
         {
@@ -65,10 +86,18 @@ public static unsafe partial class ShaderLoader
         using (spirv)
         {
             var bytes = new ReadOnlySpan<byte>(spirv.GetBytes(), (int)spirv.GetLength()).ToArray();
-            Keep(key, bytes);
+            if (!fresh) Keep(key, bytes);
             return bytes;
         }
     }
+
+    /// <summary>RT: what the shaders with rays are compiled for. Part of their key, because the folder of kept shaders also holds the plain variant (key as v0.1.4 made it).</summary>
+    public const string Target = "vk1.3 spv1.6 rt";
+
+    /// <summary>The name a compiled shader is kept under: by what it was compiled from, with what, for what. Public for the checks.</summary>
+    public static string Key(string kind, string source, string target = Target) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(target.Length == 0
+            ? $"{typeof(ShaderC).Assembly.FullName} {kind} {source}" : $"{typeof(ShaderC).Assembly.FullName} {target} {kind} {source}")))[..40];
 
     private static VkShaderModule Module(GpuContext gpu, byte[] spirv, string fileName)
     {
@@ -130,13 +159,17 @@ public static unsafe partial class ShaderLoader
         }
     }
 
-    /// <summary>Expands includes and adds the stage define and the planet's GRAVITY after the #version line. Public for tests.</summary>
-    public static string Preprocess(string path, string stageDefine)
+    /// <summary>Expands includes and adds the stage define and the planet's GRAVITY after the #version line. Public for tests.
+    /// v0.1.5: with <paramref name="rays"/> also RT (rt.glsl traces; the files' #ifdef RT lines are the ray-traced ones); without, the source is as v0.1.4 made it.</summary>
+    public static string Preprocess(string path, string stageDefine, bool rays = true)
     {
         var included = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var body = Expand(path, included, 0);
         var lines = body.Split('\n').ToList();
         var versionLine = lines.FindIndex(l => l.TrimStart().StartsWith("#version", StringComparison.Ordinal));
+        // RT: every shader may trace (lighting.glsl includes rt.glsl), so every one is GLSL 4.60 with the ray query extension. No file's own line is edited.
+        if (versionLine < 0) throw new InvalidOperationException($"Shader {path} has no #version line.");
+        if (rays) { lines[versionLine] = "#version 460"; lines.Insert(++versionLine, "#extension GL_EXT_ray_query : require"); lines.Insert(++versionLine, "#define RT 1"); }
         lines.Insert(versionLine + 1, $"#define {stageDefine} 1"); lines.Insert(versionLine + 2, FormattableString.Invariant($"#define GRAVITY {Dirtside.Sim.Planet.Gravity:0.0###}"));
         return string.Join('\n', lines);
     }

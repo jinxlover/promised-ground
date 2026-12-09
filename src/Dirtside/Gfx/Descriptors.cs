@@ -73,6 +73,20 @@ public sealed unsafe class DescriptorSets : IDisposable
     public void WriteUniform(int set, int binding, VkBuffer buffer, ByteSize64 size) =>
         WriteBuffer(set, binding, VkDescriptorType.UniformBuffer, buffer, size);
 
+    /// <summary>RT: binds a top-level acceleration structure (for ray queries).</summary>
+    public void WriteAccelerationStructure(int set, int binding, VkAccelerationStructureKHR accel)
+    {
+        var info = new VkWriteDescriptorSetAccelerationStructureKHR { AccelerationStructureCount = 1, AccelerationStructures = &accel };
+        _gpu.Device.UpdateDescriptorSets(
+        [
+            new VkWriteDescriptorSet
+            {
+                Next = &info, DstSet = Sets[set], DstBinding = binding, DescriptorCount = 1,
+                DescriptorType = VkDescriptorType.AccelerationStructureKHR,
+            },
+        ], []);
+    }
+
     public void WriteBuffer(int set, int binding, VkDescriptorType type, VkBuffer buffer, ByteSize64 size)
     {
         var info = new VkDescriptorBufferInfo { Buffer = buffer, Offset = new ByteSize64(0), Range = size };

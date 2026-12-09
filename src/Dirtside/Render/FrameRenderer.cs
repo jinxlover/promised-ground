@@ -123,11 +123,23 @@ public interface IFrameLights
     void AddLights(float time, ref FrameConstants constants);
 }
 
+/// <summary>v0.1.5: the lighting a card gets, picked once by whether it can trace rays. No setting changes it.</summary>
+/// <param name="Rays">Ray-traced sun, lights and ambient light (the ray scene, Rt.RtAmbientPass).</param>
+/// <param name="DrawsCascades">The sun's shadow cascades are drawn every frame (without rays).</param>
+/// <param name="Ssao">The screen's ambient occlusion (SsaoPass) runs (without rays).</param>
+/// <param name="ShadowMapResolution">The cascade map's side: the quality's with cascades; a tiny empty one with rays, so set 0's bindings 1 and 2 stay valid.</param>
+public readonly record struct LightingPlan(bool Rays, bool DrawsCascades, bool Ssao, int ShadowMapResolution)
+{
+    public static LightingPlan For(bool rays, Quality quality) => rays ? new(true, false, false, 16) : new(false, true, true, quality.ShadowResolution);
+}
+
 /// <summary>
 /// One frame, one submit: sun shadow cascades -> volume light grids -> depth prepass (still casters, then moving ones
-/// with the velocity target) -> SSAO -> terrain ->
+/// with the velocity target) -> SSAO, or on a card with rays the ambient occlusion and bounce by rays (Rt.RtAmbientPass) -> terrain ->
 /// <see cref="Opaque"/> meshes -> <see cref="Volumes"/> (compute, composited into the HDR colour) -> <see cref="Particles"/>
 /// (a reopened scene scope) -> TAA -> depth of field -> bloom -> grade into <see cref="Output"/>.
+/// v0.1.5: the card picks the lighting once, at start (<see cref="LightingPlan"/>): with rays, the ray scene is built first and the sun's shadows,
+/// the lights' shadows and the ambient light are traced (no cascades drawn, no SSAO); without, the cascades and SSAO as in v0.1.4, and no ray scene at all.
 /// </summary>
 public sealed class FrameRenderer : IDisposable
 {
@@ -136,7 +148,14 @@ public sealed class FrameRenderer : IDisposable
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
     private readonly ShadowPass _shadow;
-    private readonly SsaoPass _ssao;
+    private readonly SsaoPass? _ssao; // a card without rays
+    private readonly Rt.RtAmbientPass? _ambient; // RT: in the place of SsaoPass
+    private readonly Rt.RayScene? _rays; // RT
+    private bool _shadowEmptied; // RT
+    /// <summary>RT: everything rays can hit this frame. Parts add to it in their Prepare. Null on a card without rays.</summary>
+    public Rt.RayScene? Rays => _rays;
+    /// <summary>v0.1.5: the lighting this renderer was made with.</summary>
+    public LightingPlan Plan { get; }
     private readonly PostPass _post;
     private readonly GpuTimer _timer;
     private Matrix4x4? _previousViewProj;
@@ -211,12 +230,22 @@ public sealed class FrameRenderer : IDisposable
             Scene = new SceneTargets(gpu, width, height, outputWidth, outputHeight);
             Output = new OffscreenTarget(gpu, Scene.OutputWidth, Scene.OutputHeight);
             _frame = new FrameLighting(gpu);
-            _shadow = new ShadowPass(gpu, quality.ShadowResolution);
-            _ssao = new SsaoPass(gpu, _frame, Scene) { Samples = quality.SsaoSamples };
-            _frame.Bind(_shadow.Map, _ssao.Output);
+            Plan = LightingPlan.For(gpu.HasRays, quality);
+            _shadow = new ShadowPass(gpu, Plan.ShadowMapResolution); // RT: the sun's shadows are traced; the cascade map is kept tiny and empty so bindings 1 and 2 stay valid
+            if (Plan.Rays)
+            {
+                _ambient = new Rt.RtAmbientPass(gpu, _frame, Scene); // RT: quality.SsaoSamples is unused here (the rays are counted in RayBudget)
+                _rays = new Rt.RayScene(gpu);
+                _frame.Bind(_shadow.Map, _ambient.Output, _rays, _ambient.Bounce, VkImageLayout.General); // RT: binding 8 is the pass's bounce picture
+            }
+            if (Plan.Ssao)
+            {
+                _ssao = new SsaoPass(gpu, _frame, Scene) { Samples = quality.SsaoSamples };
+                _frame.Bind(_shadow.Map, _ssao.Output);
+            }
             if (earth is not null)
             {
-                Ground = new Dirtside.Ground.GroundPass(gpu, _frame, earth);
+                Ground = new Dirtside.Ground.GroundPass(gpu, _frame, earth) { Rays = _rays }; // RT: the land goes into the scene
                 Sun = SunLight.From(Look);
                 Air = OpenAir.From(Look);
             }
@@ -339,6 +368,8 @@ public sealed class FrameRenderer : IDisposable
         Fog?.Prepare(info, ref constants);
         _frame.Update(constants);
 
+        _rays?.Begin(info.CameraPosition); // RT: before any part's Prepare adds to the scene
+        if (Ground is not null && _rays is not null) _rays.Ground = new Vector3(Look.Bounce[0], Look.Bounce[1], Look.Bounce[2]); // RT T5: the land bounces light in the look's own ground colour
         Terrain?.PrepareMarks(time);
         if (Ground is { } plants && Look.Day is { } dayLook) { plants.PlantsMost = dayLook.Plants; plants.PlantsNear = dayLook.PlantNear; } // v0.1.2 (night W1): the glowing plants' numbers
         Ground?.Prepare(info);
@@ -346,14 +377,28 @@ public sealed class FrameRenderer : IDisposable
             pass.Prepare(info);
         Particles?.Prepare(info);
         Held?.Prepare(info);
+        if (_rays is not null)
+            foreach (var caster in Casters) // RT: what casts a shadow is what rays can hit
+                if (caster is Rt.IRayCaster rays)
+                    rays.AddRays(_rays, info);
         var settings = reset ? post with { TaaReset = true } : post;
         _gpu.SubmitAndWait(commands =>
         {
             _timer.Begin(commands);
+            if (_rays is not null)
+            {
+                _rays.Record(commands); // RT: the scene's tree, before anything traces
+                _timer.Mark(commands, "rt build");
+            }
             Terrain?.RecordMarks(commands);
             Ground?.Record(commands);
-            _shadow.Record(commands, cascades, Casters);
-            _timer.Mark(commands, "shadows");
+            if (Plan.DrawsCascades)
+            {
+                _shadow.Record(commands, cascades, Casters);
+                _timer.Mark(commands, "shadows");
+            }
+            // RT: the cascades are not drawn (shaders/rt.glsl rtSunShadow). The map is cleared once to "nothing in the way" for the shaders that still read it.
+            else if (!_shadowEmptied) { _shadow.RecordEmpty(commands, cascades); _shadowEmptied = true; }
             foreach (var before in Before)
                 before(commands, info);
             if (Before.Count > 0)
@@ -376,8 +421,16 @@ public sealed class FrameRenderer : IDisposable
             Scene.ClearVolumeDepth(commands);
             _timer.Mark(commands, "prepass");
 
-            _ssao.Record(commands, enabled: true);
-            _timer.Mark(commands, "ssao");
+            if (Plan.Ssao)
+            {
+                _ssao!.Record(commands, enabled: true);
+                _timer.Mark(commands, "ssao");
+            }
+            else
+            {
+                _ambient!.Record(commands, info, _post.NextSlot, settings.TaaReset); // RT: forgets when TAA does
+                _timer.Mark(commands, "rt ambient");
+            }
 
             foreach (var before in BeforeGround)
                 before(commands, info);
@@ -465,7 +518,9 @@ public sealed class FrameRenderer : IDisposable
         _post?.Dispose();
         Ground?.Dispose();
         Terrain?.Dispose();
+        _ambient?.Dispose();
         _ssao?.Dispose();
+        _rays?.Dispose(); // RT
         _shadow?.Dispose();
         _frame?.Dispose();
         Scene?.Dispose();

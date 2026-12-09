@@ -178,6 +178,65 @@ public sealed unsafe class OffscreenTarget : IDisposable
         return pixels;
     }
 
+    // The film's readback (Live/ShowcaseRun.cs): one buffer kept for the life of the target, so 2,700 frames make no garbage and no new card memory.
+    private VkBuffer _staging; private VmaAllocation _stagingAllocation; private nint _stagingAt; private bool _hasStaging;
+
+    /// <summary>The last rendered frame as tightly packed RGBA bytes, top row first, into <paramref name="pixels"/> (at least Width x Height x 4). The same picture
+    /// as <see cref="ReadRgba8()"/>, through one staging buffer that is made on the first call and reused.</summary>
+    public void ReadRgba8(Span<byte> pixels)
+    {
+        if (!_rendered)
+            throw new InvalidOperationException("Nothing has been rendered into this target yet.");
+        var bytes = checked(Width * Height * 4);
+        if (pixels.Length < bytes)
+            throw new ArgumentException($"The frame needs {bytes} bytes; {pixels.Length} were given.");
+        var size = ByteSize.Of<byte>() * bytes;
+        if (!_hasStaging)
+        {
+            var result = _gpu.Allocator.CreateBuffer(
+                new VkBufferCreateInfo { Size = size, Usage = VkBufferUsageFlags.TransferDstBit },
+                new VmaAllocationCreateInfo
+                {
+                    Usage = VmaMemoryUsage.Auto,
+                    Flags = VmaAllocationCreateFlags.HostAccessRandomBit | VmaAllocationCreateFlags.MappedBit,
+                },
+                out _staging,
+                out _stagingAllocation,
+                out var info
+            );
+            if (result != VkResult.Success)
+                throw new InvalidOperationException($"Could not create the readback buffer: {result}");
+            _stagingAt = (nint)info.PMappedData; _hasStaging = true;
+        }
+        var buffer = _staging;
+        _gpu.SubmitAndWait(commands =>
+        {
+            commands.CopyImageToBuffer(Image, VkImageLayout.TransferSrcOptimal, buffer,
+            [
+                new VkBufferImageCopy
+                {
+                    ImageSubresource = ColorRange.ToLayers(),
+                    ImageExtent = new VkExtent3D { Width = Width, Height = Height, Depth = 1 },
+                },
+            ]);
+            // Makes the copied bytes visible to the CPU.
+            commands.PipelineBarrier(
+                VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.HostBit, VkDependencyFlags.None,
+                [
+                    new VkMemoryBarrier
+                    {
+                        SrcAccessMask = VkAccessFlags.TransferWriteBit,
+                        DstAccessMask = VkAccessFlags.HostReadBit,
+                    },
+                ],
+                [], []);
+        });
+        var invalidated = _gpu.Allocator.InvalidateAllocation(_stagingAllocation, ByteSize.Zero, size);
+        if (invalidated != VkResult.Success)
+            throw new InvalidOperationException($"Could not read the GPU's pixels: {invalidated}");
+        new ReadOnlySpan<byte>((void*)_stagingAt, bytes).CopyTo(pixels);
+    }
+
     private void Transition(
         CommandBuffer commands,
         VkImageLayout from,
@@ -206,6 +265,7 @@ public sealed unsafe class OffscreenTarget : IDisposable
 
     public void Dispose()
     {
+        if (_hasStaging) _gpu.Allocator.DestroyBuffer(_staging, _stagingAllocation);
         _gpu.Device.DestroyImageView(View, null);
         _gpu.Allocator.DestroyImage(Image, _allocation);
     }

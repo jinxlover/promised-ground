@@ -511,6 +511,8 @@ public sealed class GorePart : ILivePart, IOpaquePass
         _pieces.Draw(commands, frame); _stains.Draw(commands, frame); _fluid.Draw(commands, frame); _fluid.DrawMist(commands, frame);
     }
 
+    /// <summary>RT: the pieces' ray meshes and last frame's counts (for the showcase's numbers).</summary>
+    public Dirtside.Render.Rt.RtGore? Rays => _pieces.Rays;
     public string? Summary => FormattableString.Invariant($"{_deaths} deaths, {_tickMs / Math.Max(1, _ticks):F2} ms a tick (worst {_worstTick:F2}), {_stains.Kept} stains remembered, {_pieces.Lying} pieces lying, {_pieces.Aloft} in the air, {_fluid.Drops.Live} drops, {_fluid.Strings.Live} strings, {_fluid.Sheets.Live} sheets, {_pieces.LastTriangles} piece triangles in the last frame{(_pieces.Shapes.Real ? "" : "; pieces are stand-ins")}");
 
     public void Dispose()

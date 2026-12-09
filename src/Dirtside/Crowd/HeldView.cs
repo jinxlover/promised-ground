@@ -94,7 +94,7 @@ public sealed class HeldView : IHeldPass
     private readonly CrowdPass _pass; private readonly CrowdKind[] _kinds; private readonly HeldRig?[] _rigs; private readonly int[] _fpOf; private readonly Func<int, (bool Ok, int Kind, uint Look, ushort Lost)> _driven;
     private readonly Func<BattleData.HeldData> _numbers; private HeldFeel _feel; private int _body = -1; private float _lastTime = float.NaN;
     /// <summary>The held view's depth is squeezed into this much of the nearest end (reversed depth: 1 is the near plane), in front of the whole world.</summary>
-    private const float Sliver = 0.995f;
+    public const float Sliver = 0.995f; // RT: the ambient rays skip this stretch of depth (Render/Rt/RtAmbientPass.cs)
 
     /// <summary>Whether the arms were held last frame (the crowd hides the arms of his body only then).</summary>
     public bool Holding { get; private set; }

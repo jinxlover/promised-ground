@@ -193,6 +193,19 @@ public sealed unsafe class ShadowPass : IDisposable
         _cache.Invalidate(); // the still-only path must redraw if the moving casters go away
     }
 
+    /// <summary>RT: every cascade cleared with nothing drawn into it (nothing between any point and the sun) and left readable, once. The sun's shadows are
+    /// traced; this keeps the map valid for the bindings and harmless for a shader that still reads it.</summary>
+    public void RecordEmpty(CommandBuffer commands, CascadeSet cascades)
+    {
+        DrawCascades(commands, Map, cascades, [], clear: true,
+            VkPipelineStageFlags.VertexShaderBit | VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit);
+        Map.Transition(commands, VkImageLayout.DepthStencilReadOnlyOptimal,
+            VkPipelineStageFlags.LateFragmentTestsBit,
+            VkPipelineStageFlags.VertexShaderBit | VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
+            VkAccessFlags.DepthStencilAttachmentWriteBit, VkAccessFlags.ShaderReadBit);
+        LastKept = LastStaticKept = true;
+    }
+
     /// <summary>Draws <paramref name="casters"/> into every cascade of <paramref name="target"/>. With
     /// <paramref name="clear"/> the image is first made an attachment (contents discarded; <paramref name="lastReaders"/>
     /// are the stages that read it before); without, it must already be an attachment and is loaded.</summary>

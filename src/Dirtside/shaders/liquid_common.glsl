@@ -7,6 +7,13 @@
 #ifndef LIQUID_SET
 #define LIQUID_SET 1
 #endif
+// Only the flow (liquid_flow.comp, which defines LIQUID_WRITES) writes the fine cells and their flux; every other stage only reads them. Validation, 2026-12-08: a vertex
+// stage may not have a writable storage buffer without vertexPipelineStoresAndAtomics, which this game does not turn on.
+#ifdef LIQUID_WRITES
+#define LIQUID_FINE_ACCESS
+#else
+#define LIQUID_FINE_ACCESS readonly
+#endif
 
 #define FINE_SIDE 1024
 #define FINE_CELL 0.25
@@ -25,8 +32,8 @@ layout(set = LIQUID_SET, binding = 0, std430) readonly buffer LiquidParams
 } lp;
 layout(set = LIQUID_SET, binding = 1, std430) readonly buffer LiquidCoarse { uvec2 coarseCells[]; };   // packHalf2x16(volume m3, juice share), packHalf2x16(age minutes, 0)
 layout(set = LIQUID_SET, binding = 2, std430) readonly buffer LiquidSoil { uint soilCells[]; };       // unorm: soaked share, stain share of full, juice share of the stain, seen
-layout(set = LIQUID_SET, binding = 3, std430) buffer LiquidFine { vec4 fineCells[]; };                // depth (m), juice share, age (minutes), speed (m/s)
-layout(set = LIQUID_SET, binding = 4, std430) buffer LiquidFlux { vec4 fluxCells[]; };                // outflow m3/s to +x, -x, +z, -z
+layout(set = LIQUID_SET, binding = 3, std430) LIQUID_FINE_ACCESS buffer LiquidFine { vec4 fineCells[]; };                // depth (m), juice share, age (minutes), speed (m/s)
+layout(set = LIQUID_SET, binding = 4, std430) LIQUID_FINE_ACCESS buffer LiquidFlux { vec4 fluxCells[]; };                // outflow m3/s to +x, -x, +z, -z
 layout(set = LIQUID_SET, binding = 5, std430) readonly buffer LiquidGround { float fineGround[]; };    // ground height of each fine cell (m)
 layout(set = LIQUID_SET, binding = 6, std430) readonly buffer LiquidSlots { ivec4 slots[]; };         // per block slot: block x, z, state (0 empty, 1 flowing, 2 held as last seen), ground ready
 layout(set = LIQUID_SET, binding = 7, std430) readonly buffer LiquidRun { ivec4 runBlocks[]; };       // blocks that flow this frame: slot, block x, z, 1 when new

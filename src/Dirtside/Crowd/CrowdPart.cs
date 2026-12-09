@@ -222,7 +222,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             var names = _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _kitJoint[k] = [.. w.Kit.Select(p => Array.IndexOf(names, p.Joint))];
             var head = Array.IndexOf(_kinds[k].PartNames, "head"); _headBits[k] = head is >= 0 and < 16 ? 1 << head : 0; _armBits[k] = CrowdPass.HeldParts(_kinds[k]);
         }
-        _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) if (k < _heap || _kinds[k].IsVehicle) SeatAt(k, 0, out _); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say) { Fill = Fill }; _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
+        _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) if (k < _heap || _kinds[k].IsVehicle) SeatAt(k, 0, out _); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say) { Fill = Fill, Rays = c.Renderer.Rays /* RT */ }; _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
         _heldView = new HeldView(_pass, _kinds, _fpOf, Driven, () => c.Sim is Dirtside.Sim.Battle.IChanging { Data.Steer.Held: { } h } ? h : HeldNone);
         c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); c.Renderer.Held = _heldView; Current = this;
     }
@@ -234,13 +234,16 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>Bodies the camera saw in the last frame.</summary>
     public int InView => _pass.Drawn[0].Bodies;
+    /// <summary>RT: the crowd's ray meshes and last frame's counts (for the showcase's numbers; BuildAll makes every kind's posed meshes at once).</summary>
+    public Dirtside.Render.Rt.RtCrowd? RayCrowd => _pass.RayCrowd;
 
     public string? Summary
     {
         get
         {
             var d = _pass.Drawn; return FormattableString.Invariant($"{_used - _freeCount} bodies; tick {_tickMs / Math.Max(1, _ticks):F2} ms, frame: bodies {_fillMs / Math.Max(1, _frames):F2} ms, lists {_listMs / Math.Max(1, _frames):F2} ms; ")
-                + $"camera {d[0].Bodies} bodies {d[0].Triangles / 1000}k triangles, shadows {string.Join(" / ", d.Skip(1).Select(x => $"{x.Bodies} {x.Triangles / 1000}k"))}";
+                + $"camera {d[0].Bodies} bodies {d[0].Triangles / 1000}k triangles, shadows {string.Join(" / ", d.Skip(1).Select(x => $"{x.Bodies} {x.Triangles / 1000}k"))}"
+                + (_pass.RayCrowd is { } r ? FormattableString.Invariant($"; rays: {r.LastProxies} posed, {r.LastRigid} rigid, {r.LastHeroes} exact ({r.LastHeroTriangles / 1000}k triangles), {r.LastDropped} left out, {r.LastMs:F2} ms, {r.PoseMeshes} posed meshes kept") : ""); // RT
         }
     }
 

@@ -28,7 +28,11 @@ void lightAt(vec3 p, out vec3 sun, out vec3 ambient)
 {
     // Debris has no fixed normal: the sun's visibility at the point (cascades x smoke), sky and snow bounce as a
     // sphere would average them, and the blast lights without a facing term.
+#ifdef RT
+    float vis = rtSunPlain(p, RT_STATIC | RT_RIGID) * volumeSunTransmittance(p);
+#else
     float vis = cascadeSunShadow(p, vec3(0.0, 1.0, 0.0), 0.5) * volumeSunTransmittance(p);
+#endif
     sun = frame.sunColour.rgb * vis;
     ambient = mix(frame.groundColour.rgb, frame.skyColour.rgb, 0.62);
     // Blast lights: a quarter of the facing-term average, capped, since a flake of earth right by the fireball
