@@ -1272,3 +1272,25 @@ assets/textures/models/weapon_laser_pistol_fp/glow/nor_gl.png
 assets/textures/models/fp_hands/skin/Diffuse.png
 assets/textures/models/fp_hands/skin/arm.png
 assets/textures/models/fp_hands/skin/nor_gl.png
+
+# v0.1.6 shells: the artillery rounds in the air (Effects/FxRounds.cs; tools/blender/war/build_rounds.py)
+assets/models/round_shell.glb
+assets/textures/models/round_shell/body/Diffuse.png
+assets/textures/models/round_shell/body/arm.png
+assets/textures/models/round_shell/body/nor_gl.png
+assets/models/round_shell_smoke.glb
+assets/textures/models/round_shell_smoke/body/Diffuse.png
+assets/textures/models/round_shell_smoke/body/arm.png
+assets/textures/models/round_shell_smoke/body/nor_gl.png
+assets/models/round_bomb.glb
+assets/textures/models/round_bomb/body/Diffuse.png
+assets/textures/models/round_bomb/body/arm.png
+assets/textures/models/round_bomb/body/nor_gl.png
+assets/models/round_bomb_smoke.glb
+assets/textures/models/round_bomb_smoke/body/Diffuse.png
+assets/textures/models/round_bomb_smoke/body/arm.png
+assets/textures/models/round_bomb_smoke/body/nor_gl.png
+assets/models/round_pod.glb
+assets/textures/models/round_pod/body/Diffuse.png
+assets/textures/models/round_pod/body/arm.png
+assets/textures/models/round_pod/body/nor_gl.png

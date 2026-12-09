@@ -1921,6 +1921,18 @@
       "muzzle": {"name": "Seconds the emitter glows", "means": "", "range": [0, 1]},
       "sleeveHeat": {"name": "Seconds of firing before the sleeve glows", "means": "A machine gun's sleeve glows orange and steams.", "range": [0, 60]},
       "scorchSize": {"name": "Scorch a bolt leaves on the ground (m)", "means": "", "range": [0, 2]} } },
+    {"tab": "Planet", "group": "Rounds in the air", "at": "planet.look.rounds", "track": "shells", "numbers": {
+      "most": {"name": "Rounds drawn in the air", "means": "Shells, bombs and pods drawn at once; the oldest are left out.", "step": 1, "more": true, "range": [0, 4096]},
+      "trailSeconds": {"name": "Seconds of flight a round's streak shows", "means": "The faint streak of light behind a round, along the path it flew.", "range": [0, 6]},
+      "trailWidth": {"name": "Width of a round's streak (m)", "means": "", "range": [0, 1]},
+      "trailPixels": {"name": "Thinnest a streak is drawn (pixels)", "means": "So the arc reads from high up.", "range": [0, 6]},
+      "trailOurs": {"name": "Brightness of our rounds' streaks", "means": "", "range": [0, 20]},
+      "trailBugs": {"name": "Brightness of the bugs' pods' streaks", "means": "", "range": [0, 20]},
+      "tracer": {"name": "Brightness of our rounds' tracers", "means": "The pellet burning in the base of a shell or bomb.", "range": [0, 60]},
+      "podGlow": {"name": "Brightness of a pod's glow", "means": "A Glue bug's pod glows as its skin cures.", "range": [0, 20]},
+      "spinShell": {"name": "Shell spin (turns a second)", "means": "", "range": [0, 20]},
+      "spinBomb": {"name": "Mortar bomb spin (turns a second)", "means": "", "range": [0, 20]},
+      "spinPod": {"name": "Pod spin (turns a second)", "means": "", "range": [0, 20]} } },
     {"tab": "Planet", "group": "Vehicle dust and smoke", "at": "planet.look.kicks", "track": "vehiclelook", "numbers": {
       "most": {"name": "Vehicle puffs a moment", "means": "Dust, mud, splash and smoke all vehicles start at once; the oldest go first.", "step": 1, "more": true, "range": [0, 400]},
       "near": {"name": "Vehicle dust drawn within (m)", "means": "", "more": true, "range": [0, 2000]},

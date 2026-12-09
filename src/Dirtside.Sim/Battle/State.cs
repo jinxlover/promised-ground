@@ -193,7 +193,9 @@ internal sealed class Household
 }
 
 /// <summary>Something on its way: a shell, a grenade, a gob of resin.</summary>
-internal struct Flying { public float Due, X, Z; public byte What; public int By; public float At; }
+/// <summary>Something thrown or fired that bursts at X, Z at Due. v0.1.6 (shells): an artillery round also keeps its muzzle (FromX, FromY above sea level, FromZ), the moment it
+/// left (Left), the height it bursts at (ToY), what it looks like (Round; None: not drawn in flight) and its Serial; it flies RoundPath between them (BattleSim.Rounds.cs).</summary>
+internal struct Flying { public float Due, X, Z; public byte What; public int By; public float At; public RoundKind Round; public int Serial; public float FromX, FromY, FromZ, Left, ToY; }
 
 /// <summary>A gun or mortar with its crew.</summary>
 internal sealed class Tube

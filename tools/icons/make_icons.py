@@ -320,9 +320,11 @@ def good_cartridges(p):
 
 
 def good_shells(p):
-    """One artillery shell standing: a brass case, a drab body with a copper band, a pointed nose."""
-    p.box(42, 84, 86, 118, BRASS, r=3); p.box(46, 44, 82, 88, SHELL, r=2); p.box(44, 78, 84, 86, COPPER, r=1)
-    p.poly([(46, 46), (64, 8), (82, 46)], SHELL); p.poly([(58, 20), (64, 8), (70, 20)], YELLOW, lit=False)
+    """v0.1.6 (shells): one Drum shell standing, as the round seen in flight (GAME_BIBLE 8.26, tools/blender/war/build_rounds.py): a black iron body, the copper driving
+    band near its base, the orange band at the shoulder, a blunt ogive and the steel nose fuze."""
+    body = (48, 50, 54)
+    p.box(44, 44, 84, 118, body, r=3); p.box(42, 98, 86, 107, COPPER, r=1); p.box(44, 52, 84, 60, ORANGE, r=1)
+    p.poly([(44, 46), (47, 32), (54, 22), (60, 19), (68, 19), (74, 22), (81, 32), (84, 46)], body); p.poly([(58, 21), (60, 9), (68, 9), (70, 21)], STEEL)
 
 
 def good_rockets(p):

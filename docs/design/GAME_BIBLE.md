@@ -948,6 +948,19 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Stumps** | A raw cap where a limb or the trunk was torn off, shown only when that part is gone | A man without his arm must not show a hollow sleeve | A few faces on every man, drawn only when a part is lost |
 | **Lasers on the men** | The five laser small arms of 8.20 held on the Rifle joint, the rifle's grips and muzzle where they were | The men carry what they fire | As 8.20 |
 
+### 8.26 v0.1.6 (shells): rounds in the air, written before anything is modelled (8 December 2026)
+*Problem, shape, price, as in 8.13. The owner: "add fully modeled round to the artillery units that you can follow the arc of through the sky for both bugs and humans". Each round flies the rules' own arc, at 8.83.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Drum shell,** 155 mm | A fat iron round 0.7 m long, black, a blunt ogive to a steel nose fuze, a copper driving band near the base, one orange band at the shoulder, two pressed lifting grooves | Cast and pressed, not turned: the colony press makes fat, plain shapes. The copper band bites the rifling and makes it spin, so it flies nose first. Orange at the shoulder says "burst" to a loader in the dark, by eye and by the groove under his thumb | Heavy: two men carry one |
+| **Drum smoke shell** | The same round with a pale grey band in place of the orange | The loader must not mix them up. Grey reads at a glance beside orange | Nothing else tells them apart |
+| **Pestle bomb,** 81 mm | A short black teardrop, a thin tail tube with eight flat fins, rings of charge round the tail, one orange band | Fins, not spin: a smooth tube is cheap to press, and the fins keep it nose first. The charge rings slide on and off to set the range | It drifts in wind more than the shell |
+| **Pestle smoke bomb** | The same with a pale grey band | As the shell | As the shell |
+| **Tracer in the base** (both) | A small pellet in the base that burns orange through the flight | The watcher must follow his gun's round onto its spot to call the next one (the lookout correction the guns already use). By night it is the only way | It draws a line in the sky back to the gun. Bugs can follow it too |
+| **Glue bug pod** | A tapered amber gall 0.34 m long, ribbed with veins, a hard dimpled nose, and a crown of dry resin threads at the back. Smoke pods pale, gas pods faintly green, blast pods dark with crude, resin pods clear amber | Grown in the same gland that makes the resin. At home it is the seal the Glue bug spits into a cracked wall. The threads at the back are the strings that clog its nozzles (8.10): it saves them and they keep the pod nose first, so it bursts on its nose | Slow and lobbed: men can see it coming and step aside |
+| **The pod's glow** | The skin glows a faint cold amber while it cures in the air | Fresh resin glows until it sets, so a worker at home can see which seals are still soft | It shows our lookouts where it was thrown from |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 
