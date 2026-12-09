@@ -36,7 +36,7 @@ public class V015SpectateTests
     {
         var make = typeof(PlayApp).GetMethod("Make", BindingFlags.NonPublic | BindingFlags.Static)!;
         using var sim = (BattleSim)make.Invoke(null, [Watch, 0, 0, false])!; var tape = new BattleTape(sim, Watch, 0, 0, SettingsState.Known);
-        for (var t = 0; t < 25 * 20; t++) { tape.Feed(); sim.Step(); tape.Stepped(); }
+        for (var t = 0; t < 25 * 20 && !(t >= 5 * 20 && tape.Events.Any(e => e.What == "order")); t++) { tape.Feed(); sim.Step(); tape.Stepped(); } // v0.1.5: from 5 s on, stops at the first order (it recorded 25 s)
         var orders = tape.Events.Count(e => e.What == "order"); Assert.True(orders > 0, "the script gave no order in 25 s"); Assert.Contains("\nspectate\n", tape.Text());
         var from = BattleTape.Read(tape.Text(), null); Assert.True(from.Setup.Spectate, "the recording forgot it is a spectate battle");
         using var again = (BattleSim)make.Invoke(null, [from.Setup, 0, 0, false])!; Assert.True(again.Spectated);

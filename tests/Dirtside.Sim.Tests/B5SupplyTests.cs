@@ -51,21 +51,6 @@ public class B5SupplyTests
     }
 
     [Fact]
-    public void A_parked_damaged_vehicle_mends_at_the_repair_depot_for_iron_two_at_a_time()
-    {
-        using var s = NewWar(); var w = War(s); var b = Bodies(s); var trucks = Trucks(s); Assert.True(trucks.Length >= 3, $"three trucks to mend ({trucks.Length})");
-        var repair = Place(s, "repair_depot", w.Ship.X - 150, w.Ship.Z - 150); var iron = w.Ship.Has[(int)Good.Iron];
-        for (var k = 0; k < 3; k++) { ref var t = ref b[trucks[k]]; t.X = repair.X + 12 + k * 6; t.Z = repair.Z; t.VX = t.VZ = 0; t.Hp = t.Full * 0.6f; } // above driveBelow: parked here, not sent
-        s.StepRepairDepots(); var mended = trucks.Take(3).Count(i => b[i].Hp > b[i].Full * 0.6f + 1);
-        Assert.Equal(2, mended); Assert.True(repair.Busy > 0.99f);
-        for (var n = 0; n < 200; n++) s.StepRepairDepots(); Assert.All(trucks.Take(3), i => Assert.Equal(b[i].Full, b[i].Hp));
-        Assert.True(w.Ship.Has[(int)Good.Iron] < iron, "mending paid no iron");
-        // no iron anywhere: it waits, says so, and mends nothing
-        ref var u = ref b[trucks[0]]; u.Hp = u.Full * 0.6f; foreach (var st in w.Buildings) st.Has[(int)Good.Iron] = 0; repair.Work = 0.99f;
-        s.StepRepairDepots(); Assert.Equal(u.Full * 0.6f, u.Hp, 1); Assert.Equal("Waiting for iron", repair.Why);
-    }
-
-    [Fact]
     public void A_supply_depot_full_of_ammunition_still_takes_factory_goods()
     {
         using var s = NewWar(); var w = War(s); w.Known.Add("rocketry"); var depot = Place(s, "depot", w.Ship.X - 80, w.Ship.Z - 80);

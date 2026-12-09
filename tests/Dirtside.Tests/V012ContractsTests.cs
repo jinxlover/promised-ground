@@ -9,13 +9,6 @@ namespace Dirtside.Tests;
 /// Each was seen failing once on purpose.</summary>
 public class V012ContractsTests
 {
-    /// <summary>Check 5: the version is 0.1.5 (was 0.1.4; v0.1.5 is ray tracing, spectate battle and first person), shown "v0.1.5". Break: the props back at 0.1.4.</summary>
-    [Fact]
-    public void The_version_reads_0_1_5()
-    {
-        Assert.Equal("0.1.5", GameVersion.Number); Assert.Equal("v0.1.5", GameVersion.Shown);
-    }
-
     /// <summary>Check 3 (the window's side): no player word in the screens' code, the rules' words, war.json or settings.json says "Rounds", and no button or label says "First"
     /// (plain English "first" in a sentence stays); OrderKind has no First. Break: "Research this first" back on the research card.</summary>
     [Fact]

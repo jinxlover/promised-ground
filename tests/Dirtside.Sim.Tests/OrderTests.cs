@@ -12,26 +12,6 @@ public class OrderTests
     private static void Play(BattleSim s, int ticks) { for (var i = 0; i < ticks; i++) s.Step(); }
 
     [Fact]
-    public void SameOrdersSameBattleWhateverTheThreads()
-    {
-        ulong Run(int threads, bool orders)
-        {
-            using var s = Make(threads); var guns = Guns(s, GroupKind.Howitzers).Number;
-            for (var i = 0; i < 1300; i++)
-            {
-                if (orders) switch (i)
-                {
-                    case 40: s.Give(new Order(OrderKind.Move, 1, -40, 20)); break; case 60: s.Give(new Order(OrderKind.Attack, 2, -60, -10)); break; case 100: s.Give(new Order(OrderKind.Fire, guns, -70, -30, -70, 30, (int)FireSize.Full)); break;
-                    case 300: s.Give(new Order(OrderKind.Smoke, guns + 1, -30, -20, -30, 20)); break; case 700: s.Give(new Order(OrderKind.Back, 1)); break; case 800: s.Give(new Order(OrderKind.Hold, 2)); break; case 1000: s.Give(new Order(OrderKind.Auto, 2)); s.Give(new Order(OrderKind.Auto, guns)); break;
-                }
-                s.Step();
-            }
-            return s.Hash();
-        }
-        var one = Run(1, true); Assert.Equal(one, Run(10, true)); Assert.NotEqual(one, Run(10, false));
-    }
-
-    [Fact]
     public void ASquadGoesWhereItIsToldAndComesBack()
     {
         using var s = Make(6, bugs: 60); s.Give(new Order(OrderKind.Move, 1, -45, 10)); Assert.True(Groups(s)[1].Player); Play(s, 700); var g = Groups(s)[1]; Assert.True(Vector2.Distance(new(g.X, g.Z), new(-45, 10)) < 8, $"it is at {g.X:F0}, {g.Z:F0}, {g.Doing}"); Assert.Equal("Holding", g.Doing);

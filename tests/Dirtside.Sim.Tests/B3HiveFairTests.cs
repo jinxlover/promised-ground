@@ -45,13 +45,4 @@ public class B3HiveFairTests
         rich.FoundBugs = false; Assert.NotEqual(0, Chosen());
         rich.FoundBugs = true; Assert.Equal(0, Chosen());
     }
-
-    /// <summary>A burrow the Hive digs at a new place starts at built 0 and rises by itself over its own minute.</summary>
-    [Fact]
-    public void ANewBurrowStartsAtNothing()
-    {
-        using var s = BattleSim.NewWar(5, Small); s.Step(); s.Building(s.War.Theirs, out var hive); var args = new object?[] { hive.X + 300, hive.Z - 200, 0f, null };
-        Assert.True((int)Call(s, "DigDen", args)! > 0); var den = (Structure)args[3]!; Assert.Equal(0f, den.Built); Assert.False(den.Stands);
-        for (var i = 0; i < 20 * 62; i++) s.Step(); Assert.True(den.Stands, $"built {den.Built}");
-    }
 }

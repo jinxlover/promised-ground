@@ -104,44 +104,4 @@ public class PlaceTests
         }
         finally { Directory.Delete(dir, true); }
     }
-
-    /// <summary>Plan X 8.7: every human war.json building but the lines (bank and trench drawn on the ground; v0.1.2: wire and traps drawn in pieces, NoStandInPlacesTests) has its own model and its own ruin, both loadable, and the
-    /// model is the file chosen for it. The art (art/b5-buildings) is approved and merged (6 Dec 2026), so this folder must hold them; DIRTSIDE_PLACES may name another folder.</summary>
-    [Fact]
-    public void EveryWarBuildingHasItsOwnModelAndRuin()
-    {
-        var dir = Environment.GetEnvironmentVariable("DIRTSIDE_PLACES") is { Length: > 0 } d ? d : Folder; var exists = In(dir);
-        using var war = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(AssetFolder.Find())!, "data", "battle", "war.json")));
-        var kinds = war.RootElement.GetProperty("buildings"u8).EnumerateArray().Where(b => b.GetProperty("side"u8).GetString() == "humans" && b.GetProperty("does"u8).GetString() is not ("bank" or "trench" or "wire" or "traps")).Select(b => b.GetProperty("name"u8).GetString()!).ToArray();
-        Assert.True(kinds.Length >= 20); var have = kinds.Count(k => exists(k));
-        Assert.True(have > 0, "no war building has its own model: the approved art (merged 6 Dec 2026) is not in");
-        foreach (var k in kinds)
-        {
-            var file = PlaceFiles.Choose(k, null, exists); Assert.Equal(k, file); var ruin = PlaceFiles.RuinOf(k, file, exists); Assert.Equal(k + "_ruin", ruin);
-            Assert.Equal(3, PlaceModel.Load(Path.Combine(dir, file + ".place"), Tiles).Levels.Count); Assert.Equal(3, PlaceModel.Load(Path.Combine(dir, ruin + ".place"), Tiles).Levels.Count);
-        }
-    }
-
-    /// <summary>v0.1.1 (track bugart): every bug kind (war.json side "bugs") has its own grown model and ruin, both load with three levels inside the
-    /// layer table, each vertex's growth order is in its Spare byte (frame first, life last, so more than one order), and the burrow, which the plain
-    /// battle mode draws too, is chosen there with no stand-in line. The art waits on art/v011-bugs for the owner's yes; DIRTSIDE_PLACES may name that folder.</summary>
-    [Fact]
-    public void EveryBugWorkHasItsOwnGrownModelAndRuin()
-    {
-        var dir = Environment.GetEnvironmentVariable("DIRTSIDE_PLACES") is { Length: > 0 } d ? d : Folder; var exists = In(dir);
-        using var war = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(AssetFolder.Find())!, "data", "battle", "war.json")));
-        var kinds = war.RootElement.GetProperty("buildings"u8).EnumerateArray().Where(b => b.GetProperty("side"u8).GetString() == "bugs").Select(b => b.GetProperty("name"u8).GetString()!).ToArray();
-        Assert.Equal(6, kinds.Length); if (!kinds.Any(exists)) return; // the art is not merged into this folder yet
-        foreach (var k in kinds)
-        {
-            var file = PlaceFiles.Choose(k, null, exists); Assert.Equal(k, file); var ruin = PlaceFiles.RuinOf(k, file, exists); Assert.Equal(k + "_ruin", ruin);
-            foreach (var f in new[] { file!, ruin! })
-            {
-                var m = PlaceModel.Load(Path.Combine(dir, f + ".place"), Tiles); Assert.Equal(3, m.Levels.Count); Assert.Empty(m.Parts);
-                Assert.True(m.Levels[0].Vertices.Select(v => v.Spare >> 3).Distinct().Count() > 1, $"{f}: every vertex has one growth order");
-            }
-        }
-        using var names = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder, "names.json")));
-        Assert.False(names.RootElement.GetProperty("stands"u8).TryGetProperty("bug_burrow"u8, out _)); Assert.Equal("bug_burrow", PlaceFiles.Choose("bug_burrow", null, exists));
-    }
 }

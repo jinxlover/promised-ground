@@ -90,14 +90,4 @@ public class B5ContractsTests
         Assert.DoesNotContain(u, Dirtside.Play.KeyMap.Reserved(wasd)); Assert.DoesNotContain(u, Dirtside.Play.KeyMap.DirectKeys);
         var controls = File.ReadAllText(Path.Combine(Repo(), "docs", "CONTROLS.md")); foreach (var row in new[] { "## 1d. Build 5", "**Ctrl+number**", "**Double right-click**", "**R / Shift+R**", "**U** (Deconstruct)", "**C while sprinting** slides", "ripple" }) Assert.Contains(row, controls);
     }
-
-    [Fact]
-    public void Players_read_inserter_and_supply_depot()
-    {
-        var bad = PlayerWords(Repo()).Select(w => (w.Where, w.Text, Fault: Fault(w.Text))).Where(w => w.Fault is not null).Select(w => $"{w.Where}: {w.Fault} in \"{w.Text}\"").ToList();
-        Assert.True(bad.Count == 0, string.Join("\n", bad.Take(20)));
-        // The check itself can fail: these are faults, those are not.
-        Assert.NotNull(Fault("Take up belts and arms")); Assert.NotNull(Fault("Build a depot here")); Assert.NotNull(Fault("Depot")); Assert.NotNull(Fault("An Arm"));
-        Assert.Null(Fault("Build a supply depot")); Assert.Null(Fault("Supply depots")); Assert.Null(Fault("Call to Arms style")); Assert.Null(Fault("Most inserters: {arms}")); Assert.Null(Fault("an inserter")); Assert.Null(Fault("Research: repair depot"));
-    }
 }

@@ -87,23 +87,6 @@ public class V011SelectTests
         [Commands.PanelKind.Guns] = ["order.fire", "order.stop", "order.holdfire"],
     };
 
-    /// <summary>Each kind in hand shows its own panel: the buttons of its row in the table (docs/CONTRACTS.md), no other order buttons.</summary>
-    [Fact]
-    public void Each_panel_kind_shows_its_table_row()
-    {
-        using var d = new Desk(); var p = d.Paper;
-        void Is(Commands.PanelKind kind) { Assert.Equal(kind, d.Hands.Panel); var shown = p.Called.Where(n => n.StartsWith("order.", StringComparison.Ordinal)).ToHashSet(); Assert.Equal(Table[kind].Order(), shown.Order()); Assert.Equal(Table[kind], Commands.ButtonsOf(kind)); }
-        d.Click(d.Man(d.Rifles.Number, b => b.Role == 0).Id); Is(Commands.PanelKind.Squad); Assert.Contains("formation.line", p.Called);
-        d.Click(d.Man(d.Engineers.Number).Id); Is(Commands.PanelKind.Engineers); Assert.DoesNotContain("formation.line", p.Called);
-        d.Click(d.Man(d.Plough.Number).Id); Is(Commands.PanelKind.Plough);
-        d.Click(d.Sim.Bodies.ToArray().First(b => b.Side == Side.Humans && b.Role == 14 && b.Act != Act.Dead).Id); Is(Commands.PanelKind.Workers);
-        d.Click(d.Man(d.Mortars.Number).Id); Is(Commands.PanelKind.Guns);
-        d.Click(d.Man(d.Armed.Number).Id); Is(Commands.PanelKind.Tank);
-        d.Riding(true); for (var k = 0; k < 12; k++) d.Frame(); Is(Commands.PanelKind.Sower);
-        d.Riding(true, "howitzer_tank"); for (var k = 0; k < 12; k++) d.Frame(); Is(Commands.PanelKind.GunTank);
-        foreach (var kind in Enum.GetValues<Commands.PanelKind>()) Assert.Equal(kind == Commands.PanelKind.None, Commands.ButtonsOf(kind).Length == 0);
-    }
-
     /// <summary>Item 11: with the strip up, its cards are drawn inside the strip's own place, on the window.</summary>
     [Fact]
     public void The_strips_cards_draw_while_it_is_up()

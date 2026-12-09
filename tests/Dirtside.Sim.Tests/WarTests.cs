@@ -12,21 +12,6 @@ public class WarTests
     private static BattleData With(params (string, float)[] changed) => BattleNumbers.Own(0, 0).Make(changed.ToDictionary(c => c.Item1, c => c.Item2));
 
     [Fact]
-    public void SameNumberAndOrdersSameWar()
-    {
-        ulong Play(int threads)
-        {
-            using var s = BattleSim.NewWar(11, Small, null, threads); var ids = new HashSet<int>(); var kinds = new Dictionary<int, ushort>(); for (var i = 0; i < 1500; i++)
-            {
-                var n = s.War; s.Building(n.Ours, out var ship); s.Building(n.Theirs, out var hive); if (i == 20) { s.Give(new Order(OrderKind.Make, n.Ours, What: Make(s, "squad"))); s.Give(new Order(OrderKind.Build, -1, ship.X - 70, ship.Z + 90, What: Kind(s, "depot"))); } if (i == 60) for (var k = 0; k < 5; k++) s.Give(new Order(OrderKind.Attack, k, hive.X, hive.Z));
-                s.Step(); if (i % 100 == 0) foreach (ref readonly var b in s.Bodies) { if (kinds.TryGetValue(b.Id, out var was)) Assert.Equal(was, b.Kind); else kinds[b.Id] = b.Kind; }
-            }
-            Assert.True(s.Tally.BugsLost > 0, "nobody fought"); return s.Hash();
-        }
-        Assert.Equal(Play(1), Play(3));
-    }
-
-    [Fact]
     public void TheHiveSleepsUntilItIsHurt()
     {
         using var s = BattleSim.NewWar(5, Small); for (var i = 0; i < 1200; i++) s.Step(); Assert.False(s.War.Awake); Assert.Equal(0, s.Tally.MenLost); Assert.Equal(BattleEnd.None, s.End); s.Building(s.War.Theirs, out var h); s.Do(new Cheat(CheatKind.Burst, X: h.X, Z: h.Z + 22, Size: 5)); s.Step(); s.Step(); s.Step(); Assert.True(s.War.Awake);

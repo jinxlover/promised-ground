@@ -66,7 +66,7 @@ public sealed class SettingsTests : IDisposable
     [Fact]
     public void CountsAddUp()
     {
-        using var s = new BattleSim(new BattleSetup(5, 900, 120, BattleField.Barrows(5), 4) { Gathered = true }); var k = new SettingsCounts(); for (var i = 0; i < 2400; i++) { s.Step(); k.Tick(s); }
+        using var s = new BattleSim(new BattleSetup(5, 900, 120, BattleField.Barrows(5), 4) { Gathered = true }); var k = new SettingsCounts(); for (var i = 0; i < 2400 && !(i >= 600 && s.Tally.ByRounds > 80); i++) { s.Step(); k.Tick(s); } // v0.1.5: stops once enough have fallen to count (it ran 2,400 ticks)
         Assert.Equal(s.Tally.BugsLost, k.Bugs.Sum()); Assert.Equal(s.Tally.MenLost, k.Men.Sum()); Assert.Equal(s.Tally.BugsLost + s.Tally.MenLost, k.Lost.Sum()); var rounds = k.Bugs[(int)SettingsCounts.Cause.Rifles] + k.Bugs[(int)SettingsCounts.Cause.MachineGuns] + k.Bugs[(int)SettingsCounts.Cause.Bled];
         Assert.True(rounds > 50 && Math.Abs(rounds - s.Tally.ByRounds) <= 2 + s.Tally.ByRounds / 50, $"{rounds} by rounds, the rules say {s.Tally.ByRounds}"); Assert.True(Math.Abs(k.Bugs[(int)SettingsCounts.Cause.CloseUp] - s.Tally.ByBlade) <= 3 + s.Tally.ByBlade / 10, $"{k.Bugs[(int)SettingsCounts.Cause.CloseUp]} close up, the rules say {s.Tally.ByBlade}"); Assert.True(k.Shells > 0 && k.Bombs > 0);
     }

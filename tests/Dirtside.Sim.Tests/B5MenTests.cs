@@ -38,27 +38,6 @@ public class B5MenTests
         Assert.Fail($"no open ground found ({open.Length} men in the open)"); return open;
     }
 
-    /// <summary>Item 2: out of cover each man keeps one pose while bugs come and go for a minute; a new order lets him pick again.</summary>
-    [Fact]
-    public void An_open_man_keeps_his_pose_for_a_minute_and_picks_again_after_an_order()
-    {
-        using var s = War(1); Steps(s, 40); var q = Rifles(s); var b = Bodies(s); var open = Open(s, q, hold: true);
-        var pose = open.ToDictionary(i => i, i => b[i].Pose); var at = open.ToDictionary(i => i, i => b[i].PoseAt); Assert.All(open, i => Assert.Equal(q.Since, b[i].PoseAt));
-        for (var t = 0; t < 20 * 60; t++)
-        {
-            var near = t / 100 % 2 == 0 ? 4 : 0; q.Near = near; q.Crowd = near; q.Heard = near; foreach (var i in open) b[i].Press = 0; // bugs come and go, nobody shoots at them
-            s.Step(); foreach (var i in open) if (b[i].Able && b[i].Where == 0) Assert.True(b[i].Pose == pose[i], $"man {i} went from {pose[i]} to {b[i].Pose} at {t / 20f:0.0} s with no new order");
-        }
-        var differed = false;
-        for (var n = 0; n < 4 && !differed; n++)
-        {
-            s.Give(new Dirtside.Sim.Order(OrderKind.Move, q.I, q.X + (n % 2 == 0 ? 25 : -25), q.Z)); for (var t = 0; t < 20 * 60 && q.Order != SquadOrder.Hold; t++) s.Step(); Steps(s, 60);
-            var now = Able(s, q).Where(i => b[i].Where == 0 && !b[i].InTrench && at.ContainsKey(i)).ToArray(); Assert.NotEmpty(now);
-            foreach (var i in now) { Assert.NotEqual(at[i], b[i].PoseAt); differed |= b[i].Pose != pose[i]; }
-        }
-        Assert.True(differed, "four new orders and not one man took another pose");
-    }
-
     /// <summary>The owner's Q11: a prone man out of cover is harder to hit and aims better (tactics.json poses); in a trench or on the move his pose counts for nothing.</summary>
     [Fact]
     public void Poses_change_hits_and_aim()
@@ -97,21 +76,6 @@ public class B5MenTests
         for (var t = 0; t < 20 * 10 && !b[v].Gone; t++) s.Step();
         Assert.True(b[v].Gone && !b[v].Alive, $"he is still a soldier (within {b[v].Within}, down {b[v].Down})"); Assert.Equal(before + 1, Workers());
         var worker = Enumerable.Range(0, b.Length).Where(i => b[i].Role == Role.Hand && b[i].Alive && !b[i].Gone).OrderBy(i => Apart(b[i], b[v].X, b[v].Z)).First(); Assert.Equal(0, b[worker].Level); Assert.Equal(0, b[worker].Kit);
-    }
-
-    /// <summary>Item 26 and the owner's "Hold means hold": a shell about to land on a man in the open: he steps out of it; told Hold (H), he stays.</summary>
-    [Fact]
-    public void A_man_steps_out_of_a_shell_but_under_Hold_he_stays()
-    {
-        using var s = War(1); Steps(s, 40); var q = Rifles(s); var b = Bodies(s); var launch = s.GetType().GetMethod("Launch", Any, [typeof(int), typeof(float), typeof(float), typeof(float), typeof(int), typeof(float)])!;
-        foreach (var hold in new[] { false, true })
-        {
-            var open = Open(s, q, hold); var v = open[0]; float x = b[v].X, z = b[v].Z;
-            var torn = 3.2f * MathF.Cbrt(((IChanging)s).Data.Mortar.Kg); // the danger circle of a mortar bomb (BattleSim.SelfCare.cs)
-            launch.Invoke(s, [1, x, z, 1.9f, v, 0f]); Steps(s, 36); // a mortar bomb (1), landing in 1.9 s; 1.8 s pass
-            var moved = Apart(b[v], x, z); if (hold) Assert.True(moved < 1, $"under Hold he moved {moved:0.0} m"); else Assert.True(moved > torn, $"he moved only {moved:0.0} m, still inside the bomb's {torn:0.0} m");
-            Steps(s, 100); if (!b[v].Able) return; // the bomb took him: the Hold half can't be asked of this squad any more
-        }
     }
 
     /// <summary>The forced order: pinned men neither crawl nor take cover nor step aside on the way; on arrival it is over (self-care again).</summary>

@@ -74,7 +74,7 @@ public class V012TrenchTests
         s.Give(new Order(OrderKind.Entrench, q.I, Man: id)); Play(s, 3);
         var fox = War(s).Buildings.Where(x => x.FoxMan == id && !x.Ruin).ToArray(); Assert.Single(fox); Assert.True(MathF.Abs(s.Data.DigIn.Foxhole - fox[0].Long) < 0.01f, $"foxhole {fox[0].Long} m"); Assert.Empty(Dug(s, q));
         // No engineer: refused, nothing laid.
-        var eng = Enumerable.Range(q.First, q.Count).First(i => b[i].Able && b[i].Role == Role.Engineer); Call(s, "Kill", eng, Vector3.UnitY, 0f, 0f); s.Step();
+        var eng = Enumerable.Range(q.First, q.Count).First(i => b[i].Able && b[i].Role == Role.Engineer); Call(s, "Kill", eng, Vector3.UnitY, 0f, 0f, (ushort)0); s.Step();
         var (can, why) = s.CanEntrench(new Order(OrderKind.Entrench, q.I)); Assert.False(can); Assert.Equal("Needs the squad's engineer", why);
         s.Give(new Order(OrderKind.Entrench, q.I)); s.Step(); Assert.Empty(Dug(s, q));
     }

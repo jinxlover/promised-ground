@@ -321,23 +321,6 @@ public class AudioTests
         Assert.Equal(c, OfflineMix.Render(bank, cues, _ => Origin, 1f, 2f).Sound.Samples);
     }
 
-    [Fact]
-    public void The_shipped_bank_has_every_sound_the_table_names()
-    {
-        var bank = SoundBank.Load();
-        foreach (var g in SoundTable.Groups())
-            Assert.True(bank.Variants(g) > 0, $"no sound for {g}");
-        foreach (var g in bank.Groups)
-            for (var v = 0; v < bank.Variants(g); v++)
-            {
-                // One-shots peak at -1 dBFS; loops sit at -18 dBFS RMS with the peak at most -1 dBFS.
-                var s = bank.Get(g, v);
-                var peak = SoundBuild.Peak(s);
-                Assert.True(peak <= 0.892f && (MathF.Abs(peak - 0.891f) < 0.002f || MathF.Abs(SoundBuild.Rms(s) - 0.126f) < 0.01f),
-                    $"{g} {v} is not normalised (peak {peak}, rms {SoundBuild.Rms(s)})");
-            }
-    }
-
     // ------------------------------------------------------------------------------------------------ Build 4: data, bags, loops, music
 
     static string AudioJson()

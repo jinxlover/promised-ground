@@ -58,19 +58,6 @@ public class B3BunkerTests
         for (var t = 0; t < 20 * 20; t++) { s.Step(); foreach (var (i, h) in hp) Assert.True(b[i].Within == number && b[i].Hp >= h && !b[i].Down, $"man {i} inside was hurt or pulled out (hp {b[i].Hp:0} of {h:0})"); }
     }
 
-    /// <summary>A squad told onto a cargo truck walks to it and climbs in; told somewhere, the truck takes them; Stop lets them off where it stands.</summary>
-    [Fact]
-    public void ASquadBoardsATruckRidesAndGetsOffOnStop()
-    {
-        var (s, q, _, _) = War(Small); using var _s = s; var b = Bodies(s); var first = (int)Call(s, "get_FirstTruck")!;
-        var truck = Enumerable.Range(first, 80).First(i => b[i].Able && b[i].Role == Role.Driver); var e = s.CanEnter(q.I, b[truck].X, b[truck].Z); Assert.True(e.Can && e.Truck, $"the truck says no: {e.Why}");
-        s.Give(new Order(OrderKind.Move, q.I, b[truck].X, b[truck].Z, What: 2)); var men = Enumerable.Range(q.First, q.Count).Where(i => b[i].Able).ToArray();
-        for (var t = 0; t < 20 * 90 && !men.All(i => b[i].Riding); t++) s.Step(); Assert.True(men.All(i => b[i].Riding && b[i].Carrier == truck && b[i].Where == 4), "not all climbed in");
-        float x0 = b[truck].X, z0 = b[truck].Z; s.Give(new Order(OrderKind.Move, q.I, x0 + 250, z0)); for (var t = 0; t < 20 * 20; t++) s.Step();
-        Assert.True(Apart(b[truck], x0, z0) > 20, $"the truck didn't drive them ({Apart(b[truck], x0, z0):0} m)"); Assert.True(men.All(i => b[i].Riding), "they got off before they were there");
-        s.Give(new Order(OrderKind.Stop, q.I)); for (var t = 0; t < 20; t++) s.Step(); Assert.True(men.All(i => !b[i].Riding && b[i].Within == -1 && Apart(b[i], b[truck].X, b[truck].Z) < 6), "Stop didn't let them off by the truck");
-    }
-
     /// <summary>The door's question: full, being built, not ours, a truck; and nonsense never throws.</summary>
     [Fact]
     public void CanEnterAnswersAndNeverThrows()

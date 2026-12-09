@@ -48,6 +48,7 @@ public class V015SpectateTests(ITestOutputHelper said)
                 said.WriteLine($"{t / 20,3} s: ours {Count(s, b => b.Side == Side.Humans)}, bugs {Count(s, b => b.Side == Side.Bugs)}, nearest bug {near:0} m out, blasts {blasts}, night {s.Night:0.00}");
             }
             if (s.Night > 0.5f) dark++;
+            if (t >= 30 * ISimView.TicksPerSecond && blasts > 20 && dark > 0) break; // v0.1.5: stops once all is seen (it ran 90 s)
         }
         said.WriteLine($"in a trench at 30 s: {dug}; bugs out front at 3 s: {firstBugs}");
         Assert.True(firstBugs >= p.Waves[0].Nests * p.Waves[0].Size / 2, "the first wave didn't come"); Assert.True(blasts > 20, $"only {blasts} blasts in 90 s"); Assert.True(dark > 0, "it never got dark");
@@ -79,6 +80,8 @@ public class V015SpectateTests(ITestOutputHelper said)
             if (t % ISimView.TicksPerSecond != 0) continue; var here = 0;
             foreach (ref readonly var v in bodies.AsSpan()) { if (v.Side != Side.Bugs || !v.Able) continue; var d = new Vector2(v.X, v.Z) - mid; var fwd = Vector2.Dot(d, ahead); if (fwd is > -8 and < 4 && MathF.Abs(Vector2.Dot(d, across)) < half + 5) here++; }
             atTrench = Math.Max(atTrench, here); if (here > 0 && firstAt < 0) firstAt = t / ISimView.TicksPerSecond; if (here >= 20 && fightAt < 0) fightAt = t / ISimView.TicksPerSecond;
+            // v0.1.5: stops once everything below has been seen (it ran the whole 150 s).
+            if (atTrench >= 20 && ox > 0 && guns > 0 && blasts > 100 && among >= blasts / 2 && mortars > 30 && mortarsAmong >= mortars / 2 && s.Night > 0.5f && ours - Count(s, b => b.Side == Side.Humans && b.Able) >= 60) break;
         }
         var lost = ours - Count(s, b => b.Side == Side.Humans && b.Able);
         said.WriteLine($"bugs in the front trench: first at {firstAt} s, 20 or more from {fightAt} s, most at once {atTrench}; ours lost or down {lost} of {ours}; Ox shells {ox}, howitzer tank shells {guns}; " +

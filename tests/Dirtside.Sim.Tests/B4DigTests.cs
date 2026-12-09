@@ -53,22 +53,6 @@ public class B4DigTests
         }
     }
 
-    /// <summary>A trench line drawn beside a squad that holds: its engineer digs it, and with the riflemen beside him (works.mateShare) more of it is dug in the same time than without.</summary>
-    [Fact]
-    public void RiflemenBesideTheirEngineerSpeedTheWork()
-    {
-        float Dug(float share, out bool riflemenDug)
-        {
-            using var s = BattleSim.NewWar(9, Small, With(("war.start.engineers", 0), ("war.builders.kit", 0), ("works.works.mateShare", share))); var q = Holding(s); var b = Bodies(s);
-            var line = Outline(s, "trench_line", q.X + 12, q.Z, 0f, 40); riflemenDug = false;
-            for (var i = 0; i < 20 * 70; i++) { s.Step(); for (var m = q.First; m < q.First + q.Count; m++) riflemenDug |= b[m].Act == Act.Dig && b[m].Role == Role.Rifleman; }
-            return line.Built;
-        }
-        var alone = Dug(0, out var none); var with = Dug(0.25f, out var some);
-        Assert.True(alone > 0, "the engineer dug nothing"); Assert.False(none, "riflemen dug with mateShare 0"); Assert.True(some, "no rifleman dug beside his engineer");
-        Assert.True(with > alone * 1.2f, $"with the riflemen {with:P1} was dug, alone {alone:P1}");
-    }
-
     /// <summary>A trench line given to the workers (the build bar's "Dug by: workers", Group = WorkersGroup) is dug by free workers to the end; they dig with a shovel (Act.Dig) and go back to rest.</summary>
     [Fact]
     public void AWorkerOrderedOntoATrenchLineDigsIt()

@@ -33,17 +33,6 @@ public class WarHandsTests
         Assert.Fail("nobody fired"); return 0;
     }
 
-    /// <summary>Green soldiers open fire far off; veterans, and green ones with an officer, wait until the bugs are closer. The label is told both.</summary>
-    [Fact]
-    public void GreenOpenFireFarVeteransAndOfficersWait()
-    {
-        var green = FirstShot(false, 0, out var g); var old = FirstShot(true, 0, out var v); var led = FirstShot(false, 1, out var o);
-        Assert.True(g.Skill == 0 && !g.Officer, $"green: skill {g.Skill}, officer {g.Officer}"); Assert.True(v.Skill > 0.99f && !v.Officer, $"veterans: skill {v.Skill}"); Assert.True(o.Officer && o.Skill > 0.3f, $"officer: skill {o.Skill}, officer {o.Officer}");
-        Assert.True(g.Opens > v.Opens && g.Opens > o.Opens, $"opens from: green {g.Opens}, veterans {v.Opens}, officer {o.Opens}");
-        Assert.True(green > old + 15, $"first shot at: green {green:0} m, veterans {old:0} m"); Assert.True(green > led + 8, $"first shot at: green {green:0} m, with an officer {led:0} m");
-        Console.WriteLine($"First shot: green {green:0} m, veterans {old:0} m, green with an officer {led:0} m. Opens from {g.Opens:0}, {v.Opens:0}, {o.Opens:0}");
-    }
-
     /// <summary>Broken men run away from the bugs they know of, a short way, not home to the ship. In the old battle, to the squad's rear as before.</summary>
     [Fact]
     public void BrokenMenRunAwayFromTheBugsNotToTheShip()

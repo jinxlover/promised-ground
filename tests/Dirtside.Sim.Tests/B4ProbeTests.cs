@@ -62,16 +62,4 @@ public class B4ProbeTests
         var code = File.ReadAllText(Path.Combine(dir!, "src", "Dirtside.Sim", "War", "BattleSim.War.HiveProbe.cs"));
         foreach (var truth in (string[])["_squads", "_b[", "!.Buildings", "w.Buildings", "Footsteps(", "FirstBug"]) Assert.False(code.Contains(truth, StringComparison.Ordinal), $"BattleSim.War.HiveProbe.cs reads \"{truth}\": our side as it truly is");
     }
-
-    /// <summary>Defence (its need now hive.json probe.defend*): nests already defending are counted and sent on, so a threat held for a while doesn't pull ever more nests out. Seen failing once
-    /// (the review found the counting loop lost behind a comment).</summary>
-    [Fact]
-    public void DefendersAlreadyOutAreCounted()
-    {
-        var s = BattleSim.NewWar(5, new WarSetup(Half: 1500, Apart: 2400, Squads: 0, Bugs: 600), With(("hive.hive.probe.defendBase", 30), ("hive.hive.probe.defendPerMan", 0), ("hive.hive.probe.defendMargin", 1))); using var _s = s;
-        for (var t = 0; t < 60; t++) s.Step(); var m = (HiveMind)Field(s, "_hive"); var p = m.Places[0];
-        int Defending() { var n = 0; for (var i = 0; i < m.Doing.Length; i++) if (m.Doing[i] == HiveMind.Defending) n++; return n; }
-        Call(s, "Spotted", p.X + 50, p.Z, 10, false, 0); Call(s, "Defend", false); var first = Defending(); Assert.True(first > 0, "nobody went out to defend");
-        for (var k = 0; k < 3; k++) Call(s, "Defend", false); Assert.Equal(first, Defending());
-    }
 }

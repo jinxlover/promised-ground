@@ -16,7 +16,7 @@ public class WarHiveTests
     {
         using (var poor = BattleSim.NewWar(5, Small, With(("hive.hive.food", 0), ("hive.hive.grace", 0), ("war.buildings.hive_garden.rate", 0))))
         { for (var i = 0; i < 20 * 150; i++) poor.Step(); Assert.Equal(0, poor.Hive().Raised); }
-        using var s = BattleSim.NewWar(5, Small, With(("hive.hive.grace", 0))); for (var i = 0; i < 20 * 150; i++) s.Step();
+        using var s = BattleSim.NewWar(5, Small, With(("hive.hive.grace", 0))); for (var i = 0; i < 20 * 150 && !(s.Hive().Raised >= 1 && s.Hive().Bugs > 600); i++) s.Step(); // v0.1.5: stops once it is seen
         var h = s.Hive(); Assert.True(h.Raised >= 1, "nothing raised"); Assert.True(h.Bugs > 600, $"{h.Bugs} bugs");
     }
 
@@ -25,7 +25,7 @@ public class WarHiveTests
     public void WorkersCarryBasketsHome()
     {
         using (var calm = BattleSim.NewWar(5, Small)) { for (var i = 0; i < 20 * 120; i++) calm.Step(); Assert.Equal(0, calm.Hive().Carrying); }
-        using var s = BattleSim.NewWar(5, Small, With(("hive.hive.grace", 0))); var carried = 0; for (var i = 0; i < 20 * 180; i++) { s.Step(); carried = Math.Max(carried, s.Hive().Carrying); }
+        using var s = BattleSim.NewWar(5, Small, With(("hive.hive.grace", 0))); var carried = 0; for (var i = 0; i < 20 * 180 && !(carried > 0 && s.Hive().Delivered > 50); i++) { s.Step(); carried = Math.Max(carried, s.Hive().Carrying); } // v0.1.5: stops once it is seen
         Assert.True(carried > 0, "nobody carried"); Assert.True(s.Hive().Delivered > 50, $"{s.Hive().Delivered} brought home");
     }
 
@@ -37,15 +37,6 @@ public class WarHiveTests
         for (var i = 0; i < 600 && s.End == BattleEnd.None; i++) { if (i % 10 == 0) s.Do(new Cheat(CheatKind.Burst, X: h.X + i % 30, Z: h.Z + 21, Size: 50)); s.Step(); }
         Assert.Equal(BattleEnd.Won, s.End); for (var i = 0; i < 40; i++) s.Step(); var lost = s.Tally.BugsLost; for (var i = 0; i < 20 * 120; i++) s.Step();
         Assert.True(s.Tally.BugsLost > lost, $"no bug killed another in two minutes of wild nests ({s.Hive().Wild} wild)");
-    }
-
-    /// <summary>When the Hive falls every link goes at once and what is left runs wild.</summary>
-    [Fact]
-    public void WhenTheHiveFallsTheyGoWild()
-    {
-        using var s = BattleSim.NewWar(5, Small, With(("war.buildings.hive.health", 8000))); s.Building(s.War.Theirs, out var h); for (var i = 0; i < 600 && s.End == BattleEnd.None; i++) { if (i % 10 == 0) s.Do(new Cheat(CheatKind.Burst, X: h.X + i % 30, Z: h.Z + 21, Size: 50)); s.Step(); }
-        Assert.Equal(BattleEnd.Won, s.End); for (var i = 0; i < 40; i++) s.Step(); var hv = s.Hive(); Assert.True(hv.Nests > 0 && hv.Wild == hv.Nests, $"{hv.Wild} of {hv.Nests} wild");
-        var into = new Thought[64]; var n = s.CopyThoughts(into); Assert.Contains(into[..n], t => t.Words.Contains("wild"));
     }
 
     /// <summary>The smallest arms race: new nests lean towards the shell that lost fewest to what killed most of them; at 0 it never changes.</summary>

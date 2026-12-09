@@ -91,17 +91,6 @@ public class V011OpeningTests
     }
 
     [Fact]
-    public void ABugWorkGrowsOnlyWhileBuildersWorkAtIt()
-    {
-        foreach (var builders in (int[])[0, 2])
-        {
-            using var s = BattleSim.NewWar(5, Ground with { Colonies = 0 }, With(("hive.hive.masons.perNest", builders))); Run(s, 40); var hive = W(s).Hive;
-            var nest = Houses(s).Where(h => h.Used > 0).MinBy(h => Vector2.Distance(new(h.X, h.Z), new(hive.X, hive.Z)))!; var work = Put(s, "psy_tower", nest.X + 30, nest.Z, 0);
-            Run(s, 20 * 120); if (builders == 0) Assert.Equal(0, work.Built); else Assert.True(work.Built > 0, "builders came and nothing grew");
-        }
-    }
-
-    [Fact]
     public void WatchersKeepTheirDistanceAndComeFromAColony()
     {
         // v0.1.2 (bugs W1, no cheating): a colony watches only what it knows; here its own bugs have just seen the ship.

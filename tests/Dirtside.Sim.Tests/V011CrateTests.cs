@@ -140,6 +140,6 @@ public class V011CrateTests
             var before = GC.GetAllocatedBytesForCurrentThread(); step(); if (t % 20 == 7) plan(); foreach (var q in squads) { draw(q.X, q.Z, 250, Good.Cartridges); s.WhyShort(q.I, out _); s.RoundsNear(q.X, q.Z, 60); } made += GC.GetAllocatedBytesForCurrentThread() - before;
             foreach (var r in Haul(s).Runs) if (r.Stage != 0) runs++;
         }
-        Assert.True(runs > 0, "no runner filled a crate"); Assert.True(made == 0, $"2,000 ticks of 30 squads drawing allocated {made} bytes in the carrying's own work");
+        Assert.True(runs > 0, "no runner filled a crate"); Assert.True(made == 0, $"800 ticks of 30 squads drawing allocated {made} bytes in the carrying's own work");
     }
 }

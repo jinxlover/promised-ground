@@ -43,6 +43,7 @@ public class B5GhostTests
         foreach (var p in Enum.GetValues<Purpose>())
         {
             var k = Kind(p);
+            if (!p.IsLine() && WarYard.Modelled(k.Name)) continue; // v0.1.5: a kind with its own model (the mine since v0.1.4) has that model as its ghost (GhostPass.Add), no boxes
             if (p.IsLine()) LineDraw.Ghost(p, p == Purpose.Trench ? 0 : 3, 0.6f, new Vector2(0, 0), new Vector2(20, 0), new Vector2(0, -100), sim.Ground, new LineDraw.LineLook(), lot, 1.45f);
             else shaper.Shape(sim, new PlaceView { Kind = 0, Side = Side.Humans, X = 0, Z = 0, Built = 1, Health = 1 }, k, lot);
             var top = 0f; foreach (var box in lot.Boxes) top = MathF.Max(top, box.At.Y + box.Half.Y); // something stands above the ground, not only a foundation

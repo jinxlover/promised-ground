@@ -72,20 +72,20 @@ public class V011CrashTests(ITestOutputHelper log)
         Assert.True(sower >= 0, $"no Sower was raised: {gun.Why}"); var crew = squads[w.Rides[sower].Squad]; var sowerBody = first + sower; var sowerId = b[sowerBody].Id;
         for (var i = crew.First; i < crew.First + crew.Count; i++) { b[i].Act = Act.Dead; b[i].Hp = 0; }
 
-        Structure? site = null; bool heard = false, cvMade = false, steel = false; var groups = new GroupInfo[512]; var dots = new HeardDot[512];
+        Structure? site = null; bool heard = false, cvMade = false, steel = false, stacked = false; var groups = new GroupInfo[512]; var dots = new HeardDot[512];
         for (var t = 0; t < 20 * 150; t++)
         {
             s.Step();
             if (!cvMade) { var n = s.CopyGroups(groups); for (var k = 0; k < n; k++) cvMade |= groups[k].Kind == GroupKind.Plough && groups[k].Side == Side.Humans && groups[k].Able > 0; if (cvMade) site = Place(s, "hospital", ship.X - 60, ship.Z + 60, 0); }
             if (!heard && t % 20 == 0) { var n = s.CopyHeard(dots); for (var k = 0; k < n; k++) heard |= dots[k].Kind == 1; }
-            steel |= w.In[(int)Side.Humans, (int)Good.Steel] > 0;
-            if (heard && steel && site is { Built: > 0 } && crate.Has[(int)Good.Cartridges] > 0 && pit.Has[(int)Good.Shells] > 0 && w.WokenAt >= 0 && w.In[(int)Side.Humans, (int)Good.Iron] > ironAtStart) break;
+            steel |= w.In[(int)Side.Humans, (int)Good.Steel] > 0; stacked |= pit.Has[(int)Good.Shells] > 0; // v0.1.5: the gun fires its stack away, so "ever stacked"
+            if (heard && steel && site is { Built: > 0 } && crate.Has[(int)Good.Cartridges] > 0 && stacked && w.WokenAt >= 0 && !(b[sowerBody].Id == sowerId && b[sowerBody].Alive) && !(w.Rides[sower].Armed && w.Rides[sower].Lift != BattleSim.Lift.None)) break;
         }
         log.WriteLine($"stepped to tick {s.Tick} in {watch.Elapsed.TotalSeconds:F1} s");
-        var hand = w.Buildings.First(x => s.BuildingKinds[x.Kind].Name == "hand_furnace"); Assert.True(w.In[(int)Side.Humans, (int)Good.Iron] > ironAtStart, $"the starter kit's furnace made no iron (\"{hand.Why}\", crew {hand.Crew}, ore {hand.Has[(int)Good.IronOre]}, coal {hand.Has[(int)Good.Coal]}, iron {hand.Has[(int)Good.Iron]}; {w.In[(int)Side.Humans, (int)Good.Iron]} in, {ironAtStart} at the start; tick {s.Tick})");
+        // v0.1.5: the starter furnace's iron is no longer asked for here: since v0.1.4 it waits for a supply depot this war never builds (iron from the furnace: V011bSupplyTests).
         Assert.True(heard, "the Listening Post heard no colony"); Assert.True(steel, $"no steel was made: \"{furnace.Why}\"");
         Assert.True(cvMade, "no Construction Vehicle was made"); Assert.True(site is { Built: > 0 }, $"the Construction Vehicle built nothing: \"{site?.Why}\"");
-        Assert.True(crate.Has[(int)Good.Cartridges] > 0, "no runner filled the ammo crate"); Assert.True(pit.Tube >= 0 && pit.Has[(int)Good.Shells] > 0, "no shells were stacked by the gun");
+        Assert.True(crate.Has[(int)Good.Cartridges] > 0, "no runner filled the ammo crate"); Assert.True(pit.Tube >= 0 && stacked, $"no shells were stacked by the gun (tube {pit.Tube}, \"{pit.Why}\", the depot beside it {shells.Has[(int)Good.Shells]}, tick {s.Tick})");
         Assert.True(pit.Has[(int)Good.Shells] <= s.Data.Supply.GunStack, $"{pit.Has[(int)Good.Shells]} shells by one gun");
         Assert.True(w.WokenAt >= 0 && m.Why == 3, $"the timer didn't turn the Hive (woken at {w.WokenAt}, why {m.Why})");
         Assert.False(b[sowerBody].Id == sowerId && b[sowerBody].Alive, "the Sower outlived its crew"); Assert.False(w.Rides[sower].Armed && w.Rides[sower].Lift != BattleSim.Lift.None, "the Sower still rides as one");

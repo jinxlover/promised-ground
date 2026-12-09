@@ -92,6 +92,8 @@ public class B3CrashTests
                 if (plough < 0) { plough = g[k].Number; s.Give(new Order(OrderKind.Mend, plough, What: lineNumber)); }
                 digging |= g[k].Doing.StartsWith("Digging");
             }
+            // v0.1.5: stop as soon as everything below has been seen (it ran the whole three minutes).
+            if (t > 600 && mostOnSite >= 2 && inTrench > 0 && inBunker > 0 && riding > 0 && plough >= 0 && digging && kitDone) { var seen = false; foreach (ref readonly var x in b.AsSpan()) seen |= x.Side == Side.Humans && x.Xp > 0; if (seen) break; }
         }
         Assert.True(mostOnSite >= 2, $"at most {mostOnSite} Engineer squads were on one site");
         Assert.True(inTrench > 0 && inBunker > 0 && riding > 0, $"in a trench {inTrench}, in the bunker {inBunker}, riding {riding} (man-samples)");

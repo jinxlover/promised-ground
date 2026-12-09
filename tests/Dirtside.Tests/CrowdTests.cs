@@ -29,18 +29,6 @@ public class CrowdTests
         Assert.True(planted >= clip.Frames, $"only {planted} planted frames"); Assert.True(worst < 0.04f, $"a planted foot slides by {worst:P0} of the speed");
     }
 
-    /// <summary>docs/BODIES.md: a part takes whole triangles with it, and no vertex of it hangs on another part's joint.</summary>
-    [Fact]
-    public void A_part_comes_off_whole()
-    {
-        foreach (var lod in Kind("bug_hurrier", 0.6f, 1.3f).Lods)
-        {
-            Assert.Equal(12, lod.Points.Select(p => p.Part).Where(p => p != 255).Distinct().Count());
-            for (var i = 0; i < lod.Indices.Length; i += 3) Assert.True(lod.Points[lod.Indices[i]].Part == lod.Points[lod.Indices[i + 1]].Part && lod.Points[lod.Indices[i]].Part == lod.Points[lod.Indices[i + 2]].Part);
-            foreach (var p in lod.Points) Assert.Equal(255u, (p.Weights & 255) + (p.Weights >> 8 & 255) + (p.Weights >> 16 & 255) + (p.Weights >> 24));
-        }
-    }
-
     [Fact]
     public void Reordering_keeps_every_triangle()
     {

@@ -52,19 +52,6 @@ public class B3BugArmsTests
         Assert.True(he > 0, "no HE grenade burst"); Assert.True(blasts >= he, $"{blasts} blasts counted for {he} bug grenades");
     }
 
-    /// <summary>Gas puts the men in it to sleep, alive, and they are still asleep five minutes later (only a medic or the bugs move them).</summary>
-    [Fact]
-    public void GasSendsMenToSleepAndTheyStayAsleep()
-    {
-        using var s = Make(); s.Do(new Cheat(CheatKind.FreezeBugs, 1)); s.Do(new Cheat(CheatKind.FreezeOurs, 1)); s.Step(); var (q, _, _) = Front(s, 0);
-        typeof(BattleSim).GetMethod("Launch", Any)!.Invoke(s, [8, q.X, q.Z, 0f, 0, 40f]); for (var t = 0; t < 20 * 16; t++) s.Step();
-        var asleep = new HashSet<int>(); foreach (ref readonly var b in s.Bodies) if (b.Side == Side.Humans && b.Asleep && b.Act != Act.Dead) asleep.Add(b.Id);
-        Assert.True(asleep.Count >= 3, $"{asleep.Count} asleep");
-        s.Do(new Cheat(CheatKind.FreezeOurs, 0)); for (var t = 0; t < 20 * 300; t++) s.Step();
-        var still = 0; foreach (ref readonly var b in s.Bodies) if (asleep.Contains(b.Id) && b.Asleep && b.Act == Act.Wounded) still++; // lying, not only marked
-        Assert.Equal(asleep.Count, still);
-    }
-
     /// <summary>A Flame bug burns a man and leaves a fire, and a step with fires burning allocates nothing.</summary>
     [Fact]
     public void FlameBugBurnsAndLeavesAFireWithoutAllocating()

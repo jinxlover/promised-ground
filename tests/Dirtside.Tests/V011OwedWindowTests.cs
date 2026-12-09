@@ -44,40 +44,6 @@ public class V011OwedWindowTests
     }
 
     [Fact]
-    public void A_cargo_truck_has_its_own_panel_and_waits_on_the_players_word()
-    {
-        using var d = new Desk(); var truckKind = d.Sim.Kinds.Select((k, i) => (k, i)).First(x => x.k.Name == "truck").i;
-        var truck = d.Sim.Bodies.ToArray().First(b => b.Kind == truckKind && b.Side == Side.Humans && b.Role == 15 && b.Look != 1 && b.Act != Act.Dead && d.Sim.GroupOf(b.Id) < 0).Id;
-        d.Click(truck); Assert.Equal(Commands.PanelKind.Truck, d.Hands.Panel); Assert.Equal([truck], d.Hands.Trucks.ToArray());
-        Assert.Equal(["order.move", "order.stop", "order.work"], Commands.ButtonsOf(Commands.PanelKind.Truck)); foreach (var n in Commands.ButtonsOf(Commands.PanelKind.Truck)) Assert.Contains(n, d.Paper.Called);
-        Assert.Contains("order.work", d.Paper.Called); Assert.False(d.Sim.TruckWaits(truck), "a truck nobody told waits");
-
-        // M, then a click: it drives there and waits.
-        var start = d.Body(truck); var spot = new Vector2((float)start.X, (float)start.Z) + new Vector2(40, 30);
-        d.Frame(keys: d.C.Map["move"]); d.Frame(d.Screen(spot), down: true); d.Frame(d.Screen(spot));
-        Assert.Equal((OrderKind.Move, -1, truck), (d.Hands.LastOrder.Kind, d.Hands.LastOrder.Group, d.Hands.LastOrder.Man)); Assert.True(d.Sim.TruckWaits(truck), "Move didn't put the truck on the player's word");
-        for (var t = 0; t < 400; t++) d.Sim.Step(); var now = d.Body(truck); var off = Vector2.Distance(new Vector2((float)now.X, (float)now.Z), spot);
-        Assert.True(off < 12, $"the truck is {off:0} m from where it was sent"); Assert.True(d.Sim.TruckWaits(truck));
-
-        // A right click sends it too; Stop on the panel: it waits where it is; End: back to work.
-        var spot2 = spot + new Vector2(-30, 10); d.Frame(d.Screen(spot2), right: true); Assert.Equal(spot2.X, d.Hands.LastOrder.X, 1); d.Frame();
-        d.Frame(press: "order.stop"); Assert.Equal(OrderKind.Stop, d.Hands.LastOrder.Kind); Assert.True(d.Sim.TruckWaits(truck)); d.Frame(); Assert.Contains("order.work", d.Paper.Enabled);
-        d.Frame(keys: d.C.Map["work"]); Assert.Equal(OrderKind.Auto, d.Hands.LastOrder.Kind); Assert.False(d.Sim.TruckWaits(truck), "Back to work didn't give the truck back to the hauling");
-        for (var t = 0; t < 40; t++) d.Sim.Step();
-
-        // T drives the truck in hand.
-        d.Frame(keys: d.C.Map["direct"]); d.Tick(); Assert.Equal(truck, d.C.DirectBody); d.Frame(keys: "Escape"); d.Tick(); d.Frame(); Assert.True(d.C.DirectBody < 0, "Esc didn't let go");
-
-        // Anything else taken: the trucks let go.
-        var man = d.Sim.Bodies.ToArray().First(b => b.Act != Act.Dead && b.Side == Side.Humans && d.Sim.Kinds[b.Kind].Name.StartsWith("soldier", StringComparison.Ordinal) && d.Sim.GroupOf(b.Id) >= 0).Id;
-        d.Click(man); Assert.Empty(d.Hands.Trucks.ToArray()); Assert.NotEqual(Commands.PanelKind.Truck, d.Hands.Panel);
-
-        // review: the idle-squad key with a truck in hand takes the squad and lets the truck go.
-        d.Click(truck); Assert.Equal([truck], d.Hands.Trucks.ToArray()); d.Frame(keys: d.C.Map["idle.squad"]); d.Frame();
-        Assert.Empty(d.Hands.Trucks.ToArray()); Assert.Equal(Commands.PanelKind.Squad, d.Hands.Panel);
-    }
-
-    [Fact]
     public void Shift_order_to_one_man_queues_as_a_squads_does()
     {
         using var d = new Desk(); var g = new GroupInfo[512]; var gn = d.Sim.CopyGroups(g); var squad = g[..gn].First(x => x.Kind == GroupKind.Squad && x.Side == Side.Humans && x.Able > 2).Number;

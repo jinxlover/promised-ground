@@ -71,10 +71,10 @@ public class SteerTests
         s.Give(new Order(OrderKind.Auto, q.I, What: 1)); Assert.True(q.Aide > 0, "the commander didn't take the squad");
         var first = Enumerable.Range(q.First, q.Count).First(m => b[m].Able && !b[m].Riding && b[m].Within < 0); s.Steer(new Steer(b[first].Id, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 1));
         Assert.Equal(b[first].Id, s.Steering().Body); Assert.Equal(0, q.Aide); s.Give(new Order(OrderKind.Auto, q.I, What: 1)); Assert.Equal(0, q.Aide);
-        s.Step(); Call(s, "Kill", first, Vector3.Zero, 0f, 0f); s.Steer(new Steer(b[first].Id, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 1)); s.Step(); s.Step();
+        s.Step(); Call(s, "Kill", first, Vector3.Zero, 0f, 0f, (ushort)0); s.Steer(new Steer(b[first].Id, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 1)); s.Step(); s.Step();
         var now = s.Steering(); Assert.True(now.Body >= 0 && now.Body != b[first].Id && now.Able, $"the hand didn't move on: {now}");
         Assert.Contains(now.Body, Enumerable.Range(q.First, q.Count).Select(m => b[m].Id));
-        for (var m = q.First; m < q.First + q.Count; m++) if (b[m].Able) Call(s, "Kill", m, Vector3.Zero, 0f, 0f);
+        for (var m = q.First; m < q.First + q.Count; m++) if (b[m].Able) Call(s, "Kill", m, Vector3.Zero, 0f, 0f, (ushort)0);
         for (var t = 0; t < 3; t++) { s.Steer(new Steer(b[first].Id, Vector2.Zero, 0, 0, SteerKeys.Fire, 0, 0, 1)); s.Step(); }
         Assert.Equal(-1, s.Steering().Body); Assert.Equal("Nobody left to drive", s.Steering().Why);
 
@@ -100,7 +100,7 @@ public class SteerTests
         s.Steer(Aim(50, Vector2.Zero, SteerKeys.Fire)); s.Step(); Assert.StartsWith("Too near", s.Steering().Word);
         s.Steer(Aim(900, Vector2.Zero, SteerKeys.Fire)); s.Step(); Assert.StartsWith("Too far", s.Steering().Word);
         var shells = rides[t0].Shells; Assert.True(shells > 0);
-        for (var t = 0; t < 30; t++) { s.Steer(Aim(300, new Vector2(0, 1), SteerKeys.Fire)); s.Step(); } Assert.StartsWith("Moving", s.Steering().Word); Assert.Equal(shells, rides[t0].Shells);
+        for (var t = 0; t < 30; t++) { s.Steer(Aim(300, new Vector2(0, 1), SteerKeys.Fire)); s.Step(); } Assert.StartsWith("Stop to fire", s.Steering().Word); /* v0.1.5: the words since v0.1.4 */ Assert.Equal(shells, rides[t0].Shells);
         hx = b[hull].X; hz = b[hull].Z; var fired = -1; var words = new HashSet<string>();
         for (var t = 0; t < 600 && fired < 0; t++) { s.Steer(Aim(300, Vector2.Zero, SteerKeys.Fire)); s.Step(); words.Add(s.Steering().Word); if (rides[t0].Shells < shells) fired = t; }
         Assert.True(fired >= 0, $"stopped, aimed 300 m away, it never fired: {string.Join(", ", words)}"); Assert.Contains("Settling", words);

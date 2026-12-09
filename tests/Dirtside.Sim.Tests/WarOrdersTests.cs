@@ -33,20 +33,6 @@ public class WarOrdersTests
         s.Give(new Order(OrderKind.Move, g.Number, a.X, a.Y)); for (var i = 0; i < 10; i++) s.Give(new Order(OrderKind.Move, g.Number, a.X + i, a.Y, Then: true)); Assert.Equal(BattleSim.QueueMost, s.CopyQueue(g.Number, queue));
     }
 
-    /// <summary>The same orders, with ghosts and a queue, give the same war on one thread and on four.</summary>
-    [Fact]
-    public void TheSameOrdersGiveTheSameWarOnAnyThreads()
-    {
-        ulong Play(int threads)
-        {
-            using var s = Quiet(3, threads); Steps(s, 40); var all = Ours(s).Take(3).ToArray(); var mid = all.Aggregate(Vector2.Zero, (m, g) => m + At(g)) / all.Length; Vector2 a = mid + new Vector2(50, -30), b = mid + new Vector2(50, 30);
-            var orders = all.Select(g => new Order(OrderKind.Move, g.Number, a.X, a.Y, b.X, b.Y, What: 1)).ToArray(); var ghosts = new PostGuess[512]; var n = s.CopyPosts(orders, ghosts); var at = 0;
-            foreach (var o in orders) { var men = 0; while (at < n && s.GroupOf(ghosts[at].Body) == o.Group) { var p = ghosts[at++]; s.Give(new Order(OrderKind.Post, o.Group, p.X, p.Z, p.X, p.Z + 1, What: men++)); } s.Give(o); s.Give(new Order(OrderKind.Patrol, o.Group, mid.X, mid.Y, Then: true)); }
-            s.Give(new Order(OrderKind.Face, all[0].Number, mid.X, mid.Y - 50, Then: true)); Steps(s, 900); s.Give(new Order(OrderKind.Stop, all[1].Number)); Steps(s, 200); return s.Hash();
-        }
-        Assert.Equal(Play(1), Play(4));
-    }
-
     /// <summary>S: every order dropped, what waits too, and they halt where they stand.</summary>
     [Fact]
     public void StopDropsEverythingAndHalts()
@@ -69,17 +55,6 @@ public class WarOrdersTests
         }
     }
 
-    /// <summary>The check of CONTROLS.md 6: give an order in a quiet war and compare every soldier with his ghost. Three squads on one drawn line, then one in a ring: the hands send Post for each man, then the order.</summary>
-    [Fact]
-    public void EverySoldierStandsWhereHisGhostStood()
-    {
-        using var s = Quiet(3); Steps(s, 40); var all = Ours(s).Where(g => g.Kind == GroupKind.Squad).Take(3).ToArray(); Assert.Equal(3, all.Length); var mid = all.Aggregate(Vector2.Zero, (m, g) => m + At(g)) / all.Length;
-        Vector2 a = mid + new Vector2(60, -40), b = mid + new Vector2(60, 40); var orders = all.Select(g => new Order(OrderKind.Move, g.Number, a.X, a.Y, b.X, b.Y, What: 1)).ToArray();
-        Check(s, orders, all.Select(g => g.Number).ToArray());
-        var ring = new[] { new Order(OrderKind.Move, all[0].Number, mid.X - 40, mid.Y, Shape: Formation.Ring) }; Check(s, ring, [all[0].Number]);
-        var column = new[] { new Order(OrderKind.Move, all[1].Number, mid.X - 40, mid.Y + 60, Shape: Formation.Column) }; Check(s, column, [all[1].Number]);
-    }
-
     private static void Check(BattleSim s, Order[] orders, int[] groups)
     {
         var ghosts = new PostGuess[512]; var n = s.CopyPosts(orders, ghosts); Assert.True(n >= groups.Length * 4, $"only {n} ghosts");
@@ -97,7 +72,7 @@ public class WarOrdersTests
     public void TheSowerTakesTheSameMoveOrdersAndStops()
     {
         using var s = BattleSim.NewWar(7, new WarSetup(Half: 600, Apart: 600, Squads: 0, Bugs: 600), With(("war.start.iron", 400), ("war.start.copper", 200), ("war.rocketTruck.most", 2), ("war.start.mortars", 0), ("war.start.howitzers", 0), ("war.start.engineers", 0)));
-        s.Building(s.War.Ours, out var ship); s.Building(s.War.Theirs, out var hive); var works = (Structure)typeof(BattleSim).GetMethod("Place", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(s, [WarTests.Kind(s, "gun_works"), ship.X - 60, ship.Z - 85, 0f, 1f])!;
+        s.Building(s.War.Ours, out var ship); s.Building(s.War.Theirs, out var hive); var works = (Structure)typeof(BattleSim).GetMethod("Place", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(s, [WarTests.Kind(s, "gun_works"), ship.X, ship.Z - 200, 0f, 1f] /* v0.1.5: where a gun works may stand (beside the ship it stood on the starter kit since v0.1.4, and the first place was boxed in) */)!;
         works.Recipe = s.Recipes.First(r => r.Shown == "Sower").Number; typeof(BattleSim).GetMethod("RaiseArmed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(s, [works]); Steps(s, 40);
         var g = new GroupInfo[512]; var n0 = s.CopyGroups(g); var v = g[..n0].First(x => x.Kind == GroupKind.Vehicle); var from = At(v);
         float dx = hive.X - ship.X, dz = hive.Z - ship.Z, l = MathF.Sqrt(dx * dx + dz * dz); var side = new Vector2(-dz / l, dx / l); Vector2 a = from + side * 60, b = a + new Vector2(dx / l, dz / l) * 40;

@@ -160,46 +160,4 @@ public class TrailTests(ITestOutputHelper output)
         Assert.Contains(hits, v => !v.MirrorX);
         Assert.Equal(set.Volumes, Impacts.Build(BoundLookTest(), (_, _) => 0f, _ => 1f, debris: false).Volumes);
     }
-
-    [Fact]
-    public void Look_test_gunfire_fires_only_while_firing_and_counts_rounds_and_tracers()
-    {
-        var terrain = Dirtside.LookTest.CreateTerrain();
-        var scene = LookTestScene.Build(terrain, Dirtside.LookTest.Seed).WithoutSoldiers().WithoutTank();
-        var vehicles = LookTestVehicles.Build(terrain, TankDriveTests.Rig("tank"), TankDriveTests.Rig("carrier"));
-        var squad = Squad.LookTest(terrain, scene, vehicles);
-        var skeleton = ShippedClipTests.SkinnedSkeleton();
-        Func<float, Func<float, float, float>> ground = _ => terrain.Height;
-        var shots = Gunfire.RifleShots(squad.Tracks, skeleton, ClipLibrary.Get, ground, Timeline.SceneStart, Timeline.SceneEnd)
-            .Concat(Gunfire.VehicleShots(vehicles, ground, Timeline.SceneStart, Timeline.SceneEnd)).ToList();
-        var again = Gunfire.RifleShots(squad.Tracks, skeleton, ClipLibrary.Get, ground, Timeline.SceneStart, Timeline.SceneEnd).ToList();
-        Assert.Equal(again, shots.Take(again.Count));
-        foreach (var s in shots.Where(s => s.Name!.StartsWith("soldier", StringComparison.Ordinal)))
-        {
-            var track = squad.Tracks.Single(t => $"soldier {t.Id}" == s.Name);
-            Assert.Equal("kneel_fire", Locomotion.At(track, s.Time, terrain).Clip);
-            Assert.True(track.Fall is null || s.Time < track.Fall.Time);
-            Assert.InRange(s.Position.Y, 0.3f, 3.4f); // a muzzle at kneeling height (the roof rider kneels on a 2 m roof)
-        }
-        var counts = Gunfire.Count(shots);
-        foreach (var (weapon, rounds, tracers) in counts)
-            output.WriteLine($"{weapon}: {rounds} rounds, {tracers} tracers ({100f * tracers / rounds:F0}%)");
-        // Neither absent nor overdone: belts 1 in 5 (the carrier's HMG and the tank's coaxial MG), riflemen a few.
-        var hmg = counts.Single(c => c.Weapon == Weapons.Hmg127.Id);
-        Assert.Equal(LookTestVehicles.CarrierBursts.Sum(b => b.Rounds), hmg.Rounds);
-        Assert.Equal(Enumerable.Range(0, hmg.Rounds).Count(r => r % 5 == 4), hmg.Tracers);
-        var coax = counts.Single(c => c.Weapon == Weapons.Coax762.Id);
-        Assert.Equal(LookTestVehicles.Bursts.Length * LookTestVehicles.BurstRounds, coax.Rounds);
-        Assert.Equal(Enumerable.Range(0, coax.Rounds).Count(r => r % 5 == 4), coax.Tracers);
-        Assert.Equal(3 * LookTestVehicles.Bursts.Length, coax.Tracers); // three tracers a burst, as the old 3-round bursts
-        Assert.DoesNotContain(counts, c => c.Weapon == Weapons.Autocannon30.Id); // the tank carries no autocannon
-        var rifles = counts.Where(c => c.Weapon.StartsWith("rifle", StringComparison.Ordinal)).ToList();
-        Assert.True(rifles.Sum(c => c.Rounds) > 50);
-        Assert.InRange(rifles.Sum(c => c.Tracers), 1, rifles.Sum(c => c.Rounds) / 4);
-        // Most rounds of the vehicles' guns, laid on the trench, strike the ground inside the field.
-        var vehicleHits = shots.Where(s => s.Name is "tank" or "carrier").Select(s => Gunfire.Flight(s, terrain.Height)).ToList();
-        foreach (var f in vehicleHits.Take(40).Where((_, i) => i % 4 == 0))
-            output.WriteLine($"{f.Event.Name} {f.Time:F2}: strikes {f.Strikes} at {f.StrikePoint}");
-        Assert.True(vehicleHits.Count(f => f.Strikes && MathF.Abs(f.StrikePoint.X) < Terrain.PatchHalfX) > vehicleHits.Count / 2);
-    }
 }

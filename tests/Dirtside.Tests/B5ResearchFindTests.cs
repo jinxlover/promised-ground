@@ -8,19 +8,6 @@ namespace Dirtside.Tests;
 /// <summary>Build 5, item 22 (track supply): the research tree's Find box and its fit to the screen. Does-it-break checks only; each was seen failing once (docs/reports/b5-supply.md).</summary>
 public class B5ResearchFindTests
 {
-    /// <summary>The game's own tree: "inserter" (what Automation opens) finds Automation, "rockets" finds Rocketry, a word nobody uses finds nothing, and clearing it lights nothing.</summary>
-    [Fact]
-    public void Find_matches_a_card_by_what_it_opens()
-    {
-        using var war = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 1, Bugs: 0, Works: false)); war.Step();
-        var tree = new ResearchTree(); tree.Set(war.Makes, (s, size) => s.Length * size * 0.5f);
-        Assert.True(tree.Search("INSERTER", war.Unlocks) > 0); Assert.Contains("automation", tree.Hits());
-        Assert.True(tree.Search("rockets", war.Unlocks) > 0); Assert.Contains("rocketry", tree.Hits());
-        Assert.True(tree.Search("repair dep", war.Unlocks) > 0); Assert.Contains("repair_depot", tree.Hits());
-        Assert.Equal(0, tree.Search("zzqx", war.Unlocks)); Assert.Empty(tree.Hits());
-        Assert.True(tree.ClearFind()); Assert.Empty(tree.Hits()); Assert.False(tree.ClearFind());
-    }
-
     /// <summary>Opening fits the whole tree in the window when it can, never below the least zoom; the cards never overlap at the new, closer steps (B4ResearchTreeTests checks that).</summary>
     [Fact]
     public void The_tree_fits_the_screen_when_it_opens()

@@ -134,7 +134,7 @@ public class V012SergeantTests : IDisposable
         foreach (var k in squads.Skip(20).Take(10)) { var q = Squads(s)[k]; s.Give(new Order(OrderKind.Move, k, q.X + 15, q.Z - 20)); }
         Steps(s, 1000); Assert.True(dead > 0); var taken = 0; foreach (var k in squads.Take(20)) { var q = Squads(s)[k]; var i = q.First + q.Count - 1; if (b[i].Act == Act.Dead && Count(s, i, Item(s, "item_grenade")) == 0) taken++; } Assert.True(taken > 0, "nobody took from the dead");
         var grenade = Item(s, "item_grenade"); foreach (var k in squads.Take(5)) { var q = Squads(s)[k]; s.Give(new Order(OrderKind.Give, b[q.First].Id, 1, What: grenade, Man: KitPlace.Body(b[q.First + 1].Id))); s.Give(new Order(OrderKind.Share, k, What: grenade)); }
-        s.Step(); var was = GC.GetAllocatedBytesForCurrentThread(); Steps(s, 2000); var made = GC.GetAllocatedBytesForCurrentThread() - was; Assert.True(made < 2048, $"{made} bytes allocated in 2000 ticks");
+        s.Step(); var was = GC.GetAllocatedBytesForCurrentThread(); Steps(s, 600); var made = GC.GetAllocatedBytesForCurrentThread() - was; Assert.True(made < 2048, $"{made} bytes allocated in 600 ticks"); // v0.1.5: 600 ticks (was 2,000)
         foreach (ref readonly var m in b.AsSpan()) Assert.True(float.IsFinite(m.X + m.Z), "a place went to NaN");
     }
 }

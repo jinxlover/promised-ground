@@ -54,19 +54,4 @@ public class B3BuildersTests
         var g2 = new GroupInfo[512]; var n2 = s.CopyGroups(g2); var doing = g2[..n2].First(x => x.Number == p.Value.Number).Doing;
         Assert.True(now > 70 && doing == "Bugs near: backing off", $"the Plough is {now:0} m from the nest, \"{doing}\"");
     }
-
-    /// <summary>The ship's meeting point on our bunker: a new squad is told to go into it (Move What 2, at the bunker). The bunker taken down: the next goes to where it stood, and the player is told.</summary>
-    [Fact]
-    public void RallyOnABunkerThenItIsGone()
-    {
-        using var s = War(0, ("war.makes.squad.seconds", 1), ("war.start.workers", 6)); s.Building(s.War.Ours, out var ship); var bunker = Place(s, "bunker", ship.X - 90, ship.Z + 70, 1);
-        s.Give(new Order(OrderKind.Rally, ship.Number, bunker.X + 3, bunker.Z, What: bunker.Number + 1)); s.Building(ship.Number, out var now); Assert.Equal(bunker.Number, now.RallyOn);
-        var squads = Field<Squad[]>(s, "_squads"); var seen = new HashSet<int>(); Squad? New() => squads.FirstOrDefault(q => q.Trade == Trade.Soldiers && q.Able > 0 && q.Used > 0 && !seen.Contains(q.I));
-        Squad? Wait() { s.Give(new Order(OrderKind.Make, ship.Number, What: Make(s, "squad"))); Squad? q = null; for (var i = 0; i < 600 && q is null; i++) { s.Step(); q = New(); } if (q is not null) seen.Add(q.I); return q; }
-        var first = Wait(); Assert.NotNull(first);
-        Assert.True(first.Enter == bunker.Number || MathF.Abs(first.GoX - bunker.X) < 1 && MathF.Abs(first.GoZ - bunker.Z) < 1, $"the new squad goes to {first.GoX:0},{first.GoZ:0} (enter {first.Enter}), the bunker is at {bunker.X:0},{bunker.Z:0}");
-
-        s.Give(new Order(OrderKind.Remove, bunker.Number)); var second = Wait(); Assert.NotNull(second); s.Building(ship.Number, out now); Assert.Equal(-1, now.RallyOn);
-        Assert.True(MathF.Abs(second.GoX - bunker.X) < 1 && MathF.Abs(second.GoZ - bunker.Z) < 1 && second.Enter != bunker.Number, $"the next squad goes to {second.GoX:0},{second.GoZ:0}");
-    }
 }

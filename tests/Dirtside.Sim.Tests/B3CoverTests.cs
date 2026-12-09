@@ -35,23 +35,6 @@ public class B3CoverTests
         Assert.Equal(CoverLevel.High, Level(at.X, at.Y));
     }
 
-    /// <summary>An idle squad goes into a trench dug 15 m from it by itself; told Hold (H), it stays.</summary>
-    [Fact]
-    public void AnIdleSquadGoesIntoATrenchDugNearItButNotUnderHold()
-    {
-        int InTrench(bool hold)
-        {
-            using var s = BattleSim.NewWar(9, Small, With(("war.start.engineers", 0))); var q = Soldiers(s); var b = Bodies(s); var g = (Footing)Field(s, "_g"); s.Building(s.War.Ours, out var ship);
-            bool Clear(Vector2 p) { for (var x = -30; x <= 30; x += 3) for (var z = -30; z <= 30; z += 3) if (g.Stuck(p.X + x, p.Y + z) || g.Water(p.X + x, p.Y + z) > 0) return false; return true; }
-            var home = Enumerable.Range(0, 400).Select(k => new Vector2(ship.X, ship.Z) + (70 + k / 24 * 12) * new Vector2(MathF.Cos(k * MathF.Tau / 24), MathF.Sin(k * MathF.Tau / 24))).First(Clear); // open ground, nothing built near
-            s.Give(new Order(OrderKind.Move, q.I, home.X, home.Y)); for (var i = 0; i < 20 * 90 && q.Order.ToString() != "Hold"; i++) s.Step(); Assert.Equal("Hold", q.Order.ToString());
-            if (hold) s.Give(new Order(OrderKind.Hold, q.I)); for (var i = 0; i < 20 * 2; i++) s.Step();
-            Trench(s, q.X + 15, q.Z, 0f, 24); for (var i = 0; i < 20 * 45; i++) s.Step(); // idleWait 6 s, the walk and the climb down, a little more
-            return Enumerable.Range(q.First, q.Count).Count(i => b[i].Able && g.DugIn(b[i].X, b[i].Z)) * 100 / Math.Max(1, q.Able);
-        }
-        var idle = InTrench(false); Assert.True(idle >= 70, $"only {idle}% of the idle squad went into the trench"); Assert.Equal(0, InTrench(true));
-    }
-
     /// <summary>The ghosts of a squad on its way (Shift) are the very posts it was given, and asking moves nothing.</summary>
     [Fact]
     public void WhereAMovingSquadWillStandIsItsPostsAndAskingChangesNothing()

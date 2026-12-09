@@ -84,7 +84,7 @@ public class B5FogTests
         Assert.False(sight(hive.X, hive.Z), "the Hive is watched at the start"); Assert.False(InView(hive.Number), "the Hive is in the view before anybody saw it"); Assert.DoesNotContain(s.Places.ToArray(), p => p.Id == hive.Number && p.Side == Side.Bugs);
 
         // A bug killed out of sight.
-        var bodies = (Body[])Field(s, "_b"); var k = Array.FindIndex(bodies, b => b.Side == Side.Bugs && b.Able && !sight(b.X, b.Z)); var id = bodies[k].Id; Call(s, "Kill", k, Vector3.Zero, 0f, 0f); s.Step();
+        var bodies = (Body[])Field(s, "_b"); var k = Array.FindIndex(bodies, b => b.Side == Side.Bugs && b.Able && !sight(b.X, b.Z)); var id = bodies[k].Id; Call(s, "Kill", k, Vector3.Zero, 0f, 0f, (ushort)0); s.Step();
         Assert.DoesNotContain(s.Bodies.ToArray(), v => v.Id == id);
         Assert.True(s.Hides(new Happening(HappeningKind.Hit, 0, id, -1, 255, bodies[k].X, bodies[k].Z, 0, default, 0.5f)), "a hit on a bug nobody watches was not hidden");
         Assert.True(s.Hides(new Happening(HappeningKind.Heave, 0, -1, -1, 0, hive.X, hive.Z, 0, default, 3)), "a heave nobody watches was not hidden");

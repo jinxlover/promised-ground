@@ -10,7 +10,7 @@ public sealed class HeadroomTests
     public void Nearly_full_memory_refuses_in_plain_words()
     {
         var no = Headroom.Refuse(10, Headroom.MostLoad, 8UL << 30);
-        Assert.NotNull(no); Assert.Contains("memory", no); Assert.Contains("90%", no);
+        Assert.NotNull(no); Assert.Contains("memory", no, StringComparison.OrdinalIgnoreCase); Assert.Contains("90%", no);
     }
 
     [Fact]
@@ -23,7 +23,7 @@ public sealed class HeadroomTests
     public void Running_out_anyway_is_told_not_silent()
     {
         var words = Headroom.Words(new AggregateException(new OutOfMemoryException()));
-        Assert.Contains("ran out of memory", words); Assert.Equal("boom", Headroom.Words(new InvalidOperationException("boom")));
+        Assert.Contains("out of memory", words, StringComparison.OrdinalIgnoreCase); Assert.Equal("boom", Headroom.Words(new InvalidOperationException("boom")));
     }
 
     [Fact]

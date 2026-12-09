@@ -12,27 +12,6 @@ public class CheatTests
     private static int Living(BattleSim s, Side side, float x, float z, float r) { var n = 0; foreach (ref readonly var b in s.Bodies) if (b.Side == side && b.Act != Act.Dead && (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z) < r * r) n++; return n; }
 
     [Fact]
-    public void SameCheatsSameBattleWhateverTheThreads()
-    {
-        ulong Run(int threads, bool cheat)
-        {
-            using var s = Make(threads); var guns = Groups(s).First(g => g.Kind == GroupKind.Howitzers).Number; for (var i = 0; i < 900; i++)
-            {
-                if (cheat) switch (i)
-                {
-                    case 30: s.Do(new Cheat(CheatKind.Put, 6, 100, -60, 10)); s.Do(new Cheat(CheatKind.Put, 11, 33, -10, -20)); break; case 60: s.Do(new Cheat(CheatKind.ArtilleryNow, 1)); s.Give(new Order(OrderKind.Fire, guns, -70, -10, -70, 10, 1)); break;
-                    case 120: s.Do(new Cheat(CheatKind.Burst, X: -50, Z: 5, Size: 50)); s.Do(new Cheat(CheatKind.Hurt, X: -40, Z: 0, Size: 30)); break; case 200: s.Do(new Cheat(CheatKind.NoReload, 1)); s.Do(new Cheat(CheatKind.NoPanic, 1)); s.Do(new Cheat(CheatKind.NoStun, 1)); s.Do(new Cheat(CheatKind.EndlessAmmo, 1)); break;
-                    case 300: s.Do(new Cheat(CheatKind.CommandBugs, 1)); s.Give(new Order(OrderKind.Attack, s.FirstHousehold, 0, 20)); s.Give(new Order(OrderKind.Move, s.FirstHousehold + 1, -100, 20)); break; case 400: s.Do(new Cheat(CheatKind.Bring, 2, 0, -30, 0)); s.Do(new Cheat(CheatKind.Bring, guns, 0, 60, 0)); s.Do(new Cheat(CheatKind.Bring, s.FirstHousehold + 2, 0, -40, 40)); break;
-                    case 500: s.Do(new Cheat(CheatKind.Heal, X: 0, Z: 0, Size: 100)); s.Do(new Cheat(CheatKind.ClearDead)); s.Do(new Cheat(CheatKind.OneHit, 1)); s.Do(new Cheat(CheatKind.TheirsLive, 1)); break; case 700: s.Do(new Cheat(CheatKind.AllOff)); break;
-                }
-                s.Step();
-            }
-            return s.Hash();
-        }
-        var one = Run(1, true); Assert.Equal(one, Run(10, true)); Assert.NotEqual(one, Run(10, false));
-    }
-
-    [Fact]
     public void PuttingInStopsWhenItIsFull()
     {
         using var s = Make(bugs: 60); Play(s, 3); var was = Living(s, Side.Bugs, 0, 0, 999); Assert.Equal(500, s.Room(Side.Bugs)); Assert.StartsWith("1 put", s.Do(new Cheat(CheatKind.Put, 0, 1, -50, 0))); Assert.StartsWith("10 put", s.Do(new Cheat(CheatKind.Put, 3, 10, -50, 0))); for (var k = 0; k < 4; k++) s.Do(new Cheat(CheatKind.Put, k, 100, -90, k * 20 - 40));

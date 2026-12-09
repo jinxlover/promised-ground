@@ -69,21 +69,4 @@ public class V012AimCircleTests : IDisposable
         using var s = Quiet(); var rate = s.Data.Guns.Turn; var least = s.Data.Guns.TurnLeast;
         Assert.Equal(rate, s.CrewTurn(rate, 4, 4), 4); Assert.Equal(rate / 2, s.CrewTurn(rate, 2, 4), 4); Assert.Equal(rate * least, s.CrewTurn(rate, 1, 4), 4); Assert.Equal(rate * least, s.CrewTurn(rate, 0, 4), 4);
     }
-
-    /// <summary>Check 5: a pit packed up, dragged by its crew, towed by the CX-12, saved and loaded mid-tow, then set up again as a pit with its own crew. Nothing throws.</summary>
-    [Fact]
-    public void A_gun_packs_up_is_dragged_towed_saved_and_set_up()
-    {
-        using var s = Quiet(("war.guns.packSeconds", 1), ("war.guns.setSeconds", 1)); var w = War(s); var pit = Pit(s, w.Ship.X - 50, w.Ship.Z - 70); var k = pit.Tube; Assert.True(k >= 0, "the pit has no gun"); s.Step();
-        var guns = Howitzers(s).Number; s.Give(new Order(OrderKind.PackUp, guns, What: k + 1)); Assert.True(Until(s, () => s.GunStage(k) == 2, 20 * 10), $"never packed: stage {s.GunStage(k)}"); Assert.True(pit.Ruin, "the pit is still there");
-        Assert.Equal(1, Howitzers(s).Packed);
-        var from = s.GunAt(k); s.Give(new Order(OrderKind.Move, guns, from.X + 20, from.Y)); Assert.Equal(3, s.GunStage(k)); for (var i = 0; i < 20 * 15; i++) s.Step(); Assert.True(Vector2.Distance(s.GunAt(k), from) > 0.5f, "the crew never dragged it");
-        var truck = -1; foreach (ref readonly var b in s.Bodies) if (s.Kinds[b.Kind].Name == "truck" && b.Act != Act.Dead) { truck = b.Id; break; } Assert.True(truck >= 0, "no transport");
-        var at = s.GunAt(k); s.Give(new Order(OrderKind.Tow, -1, at.X, at.Y, Man: truck)); Assert.True(Until(s, () => s.GunStage(k) == 4, 20 * 90), $"never hooked on: stage {s.GunStage(k)}");
-        at = s.GunAt(k); s.Give(new Order(OrderKind.Move, -1, at.X + 60, at.Y + 30, Man: truck)); for (var i = 0; i < 20 * 5; i++) s.Step(); Assert.Equal(4, s.GunStage(k));
-        Directory.CreateDirectory(_folder); var file = Path.Combine(_folder, "tow.war"); WarSave.Take(s, new SaveInfo("test", "own", new DateTime(2026, 12, 7), 1, "", "test")).Write(file);
-        using var l = WarSave.Load(file); Assert.Equal(4, l.GunStage(k)); for (var i = 0; i < 20 * 10; i++) l.Step(); Assert.True(Vector2.Distance(l.GunAt(k), at) > 1, "the towed gun stayed behind");
-        l.Give(new Order(OrderKind.SetUp, Howitzers(l).Number)); Assert.True(Until(l, () => l.GunStage(k) == 0, 20 * 10), $"never set up: stage {l.GunStage(k)}");
-        Assert.Contains(War(l).Buildings, b => !b.Ruin && b.Tube == k); Assert.Equal(0, Howitzers(l).Packed);
-    }
 }

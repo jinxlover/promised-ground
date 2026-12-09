@@ -26,7 +26,7 @@ public class B4OreFurnaceTests
             using var s = BattleSim.NewWar(5, new WarSetup(Half: 600, Apart: 600, Squads: 1, Bugs: 200)); var f = Furnace(s);
             f.Has[(int)Good.IronOre] = 50; f.Has[(int)Good.Coal] = 10; f.Has[(int)Good.Iron] = 0; var b = (Body[])Field(s, "_b");
             if (!crew) for (var u = 0; u < Workers(s); u++) { ref var x = ref b[FirstWorker(s) + u]; x.Act = Act.Dead; x.Gone = true; }
-            var w = (WarState)Field(s, "_w"); var before = w.In[1, (int)Good.Iron]; for (var i = 0; i < 20 * 120; i++) s.Step(); var made = w.In[1, (int)Good.Iron] - before; // only furnaces make iron now
+            var w = (WarState)Field(s, "_w"); var before = w.In[1, (int)Good.Iron]; for (var i = 0; i < 20 * (crew ? 120 : 30); i++) { s.Step(); if (w.In[1, (int)Good.Iron] > before) break; } /* v0.1.5: stops at the first iron; 30 s without crew */ var made = w.In[1, (int)Good.Iron] - before; // only furnaces make iron now
             if (crew) Assert.True(made > 0 && made % s.Data.Works.HandFurnace.Makes == 0 && f.Crew > 0, $"a crewed hand furnace made no iron in two minutes (crew {f.Crew}, why \"{f.Why}\")");
             else { Assert.Equal(0L, made); Assert.StartsWith("No crew", f.Why); }
         }
