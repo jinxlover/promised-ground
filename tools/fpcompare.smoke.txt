@@ -1,6 +1,6 @@
 # v0.1.5 (v015-fp): the calm first-person views, compared round by round with calm views from big first-person games. Hidden and muted.
 # python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/v015-fp/shots/roundN --script tools/fpcompare.smoke.txt
-# A rifleman (the 4th man of squad 1): r1_hip, r2_sights, r3_walk, r4_down, r5_far, r6_far_sights, r7_reload, r8_left. Then the squad's sergeant: s1_hip, s2_sights, s3_down.
+# A rifleman (the 4th man of squad 1): r1_hip, r2_sights, r3_walk, r9_sprint, r10_fire, r4_down, r5_far, r6_far_sights, r7_reload, r8_left. Then the sergeant (s1..s3), a flamer (f1_hip, f2_fire), a launcher (l1_hip, l2_sights), a marksman (m1_hip, m2_sights).
 size 1920 1080
 wait 30
 click Arrows
@@ -28,7 +28,15 @@ wait 30
 down W
 wait 40
 pic r3_walk
+down Shift
+wait 40
+pic r9_sprint
+up Shift
 up W
+wait 40
+lefthold 20
+wait 4
+pic r10_fire
 wait 60
 mouse 0.5 0.62
 wait 40
@@ -69,4 +77,45 @@ wait 30
 mouse 0.5 0.62
 wait 40
 pic s3_down
+key Escape
+wait 60
+seerole 17 60
+wait 10
+key T
+wait 60
+mouse 0.5 0.5
+wait 60
+pic f1_hip
+lefthold 20
+wait 4
+pic f2_fire
+wait 30
+key Escape
+wait 60
+seerole 5 60
+wait 10
+key T
+wait 60
+mouse 0.5 0.5
+wait 60
+pic l1_hip
+rightdown
+wait 40
+pic l2_sights
+rightup
+wait 30
+key Escape
+wait 60
+seerole 19 60
+wait 10
+key T
+wait 60
+mouse 0.5 0.5
+wait 60
+pic m1_hip
+rightdown
+wait 40
+pic m2_sights
+rightup
+wait 30
 state

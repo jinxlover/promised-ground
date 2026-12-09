@@ -110,6 +110,20 @@ public class V015FirstPersonTests
         Assert.Equal((rig.Frame, 1f), (body.Pose.Y, body.Pose.Z));
     }
 
+    /// <summary>Sprinting, the weapon is carried low and across (its run clip's carry, held.sprintTurn): the muzzle points below the look, the grip is in the lower half of the
+    /// picture. Before, turned by the aim's turn, the rifle he carries across him running pointed across the eye and filled the screen (round 9, r9_sprint).</summary>
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_sergeant")]
+    public void Sprinting_the_weapon_is_carried_low(string name)
+    {
+        var kind = Load(name + ".fp"); var rig = HeldRig.Of(kind); var h = BattleData.Load().Steer.Held ?? new BattleData.HeldData(); var feel = new HeldFeel(); var eye = new Vector3(0, 1.65f, 0);
+        var hands = new HeldHands { On = true, Sprint = true, Speed = 5 }; CrowdPass.Body body = default;
+        for (var f = 0; f < 60; f++) HeldView.Pose(kind, rig, h, hands, ref feel, eye, Vector3.UnitZ, 1 / 60f, out body, out _);
+        var muzzle = Vector3.Transform(rig.RunForward, body.Turn); var grip = new Vector3(body.Place.X, body.Place.Y, body.Place.Z) + Vector3.Transform(rig.RunGrip, body.Turn);
+        var clip = Vector4.Transform(new Vector4(grip, 1), HeldView.Lens(eye, Vector3.UnitZ, 16 / 9f, h));
+        Assert.True(muzzle.Y < -0.1f, $"{name}: sprinting the muzzle points {muzzle.Y:+0.00;-0.00} up");
+        Assert.True(clip.W > 0 && clip.Y / clip.W > 0, $"{name}: sprinting the grip is {-clip.Y / clip.W:+0.00;-0.00} of the way up the picture"); // Vulkan clip space: y down
+    }
+
     /// <summary>The key hint's glyphs are under the squad's boxes, not through them, and still on the screen. Measured where the glyphs really start:
     /// a middle line is lifted by Ui.MiddleLift (the reviewer's round: the old check compared the line's middle only and passed while the text cut into the boxes).</summary>
     [Fact]

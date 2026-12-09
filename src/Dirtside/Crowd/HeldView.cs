@@ -45,6 +45,11 @@ public sealed class HeldRig
     /// <summary>The grip in the run clip's first frame: sprinting, his body keeps the aim's turn but is lifted so the run clip's grip comes to the hip spot (else the rifle he carries
     /// low across him running would hang out of sight): the sprint pose of the arms.</summary>
     public Vector3 RunGrip { get; private init; }
+    /// <summary>v0.1.5: the weapon's way, up and right in the run clip's first frame. Sprinting, the weapon is turned by its carry in the run clip (then held.sprintTurn on the look),
+    /// not by the aim's: turned by the aim's, the rifle he carries across him running pointed across the eye and filled the screen.</summary>
+    public Vector3 RunForward { get; private init; }
+    public Vector3 RunUp { get; private init; }
+    public Vector3 RunRight { get; private init; }
     /// <summary>v0.1.5 (fp): the weapon's own sights, when its first-person model says where they are (body.json "sight", the middle of the rear sight, and "sight_front", the tip of
     /// the front post, on the Rifle joint): how far the rear sight is ahead of the grip, above it and to its right, and how far the front post is ahead. Down the sights the eye is put
     /// on that line, so each weapon lines up by its own iron, not by one number for all.</summary>
@@ -83,7 +88,7 @@ public sealed class HeldRig
         sight &= float.IsFinite(o.X + o.Y + o.Z + fo.X + fo.Y + fo.Z) && Vector3.Dot(fo - o, a.Forward) > 0.05f;
         var sf = sight ? Vector3.Normalize(fo - o) : a.Forward; var sr = Vector3.Cross(sf, Vector3.UnitY); sr = sr.LengthSquared() > 1e-6f ? Vector3.Normalize(sr) : a.Right; var su = Vector3.Cross(sr, sf);
         return new HeldRig { Joint = joint, Frame = frame, Grip = a.Grip, Forward = a.Forward, Up = a.Up, Right = a.Right, Muzzle = a.Length, Aim = aim, Fire = First(Act.Fire, aim), Reload = First(Act.Reload, aim), Run = run,
-            RunGrip = r.Grip, HasSight = sight, SightAhead = sight ? Vector3.Dot(o, sf) : 0, SightUp = sight ? Vector3.Dot(o, su) : 0, SightRight = sight ? Vector3.Dot(o, sr) : 0,
+            RunGrip = r.Grip, RunForward = r.Forward, RunUp = r.Up, RunRight = r.Right, HasSight = sight, SightAhead = sight ? Vector3.Dot(o, sf) : 0, SightUp = sight ? Vector3.Dot(o, su) : 0, SightRight = sight ? Vector3.Dot(o, sr) : 0,
             FrontAt = a.Grip + fo, SightForward = sf, SightUp3 = su, SightRight3 = sr };
     }
 }
@@ -218,9 +223,14 @@ public sealed class HeldView : IHeldPass
         var deg = MathF.PI / 180; var lift = h.KickUp * deg * feel.Kick - feel.LagPitch; /* sprinting, the run clip carries the rifle low by itself */ var aside = feel.LagYaw; var roll = (h.SprintTilt * sprint + h.SprintTilt * 0.4f * slide) * deg;
         var hipTurn = V(h.HipTurn, Vector3.Zero) * deg * (1 - ads); lift += hipTurn.Y; aside += hipTurn.X; roll += hipTurn.Z; // at the hip the rifle points a little in and is canted (held.hipTurn)
         var local = Turn(lift, aside, roll);
+        var sprintTurn = V(h.SprintTurn, Vector3.Zero) * deg; var sprintLocal = Turn(lift + sprintTurn.Y, aside + sprintTurn.X, roll + sprintTurn.Z); // held.sprintTurn: the carry low and across
         var v = new Matrix4x4(f.X, f.Y, f.Z, 0, up.X, up.Y, up.Z, 0, right.X, right.Y, right.Z, 0, 0, 0, 0, 1); // (ahead, up, right) -> world
         static Matrix4x4 Body(Vector3 fw, Vector3 u, Vector3 r) => new(fw.X, u.X, r.X, 0, fw.Y, u.Y, r.Y, 0, fw.Z, u.Z, r.Z, 0, 0, 0, 0, 1); // body -> (ahead, up, right)
         var turn = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Body(rig.Forward, rig.Up, rig.Right) * local * v));
+        if (sprint > 0) // sprinting the weapon is turned by its carry in the run clip, so it comes down and across, not into the eye
+        {
+            var run = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Body(rig.RunForward, rig.RunUp, rig.RunRight) * sprintLocal * v)); turn = Quaternion.Normalize(Quaternion.Slerp(turn, run, sprint));
+        }
         if (rig.HasSight && ads > 0) // toward the sights the weapon turns onto its own sight line
         {
             var onSights = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Body(rig.SightForward, rig.SightUp3, rig.SightRight3) * local * v)); turn = Quaternion.Normalize(Quaternion.Slerp(turn, onSights, ads));
