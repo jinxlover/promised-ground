@@ -71,8 +71,12 @@ public sealed partial class BattleSim
     /// <summary>At somebody's throat, or on the way there: over the lip, down into the trench and along it.</summary>
     private bool Fights(int i, ref Body b, BattleData.KindData k, float pace, FxList fx)
     {
-        ref var s = ref _s[b.Threat]; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz)); var arm = k.Radius + 0.4f + k.Reach; var to = MathF.Atan2(dx, dz); var level = b.InTrench == s.InTrench || d < arm * 0.9f || !s.InTrench; if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return true; }
-        if (d < arm + _d.Kills.RingGap + 1 && level && Crowded(i, b, b.Threat, arm)) // v0.1.2 (kills W3, board q26): no piling onto a man: another holds him, or enough are at him already
+        // v0.1.7 (the owner: "fix the bite reach so they can bite the tanks outside"): at a vehicle the bug goes for the nearest point of its hull box, from any side, nose and tail
+        // too, and reach is measured to that outside (BoxGap), not to the vehicle's middle; the box still keeps it out (BoxBeside), so it stands against the hull. Any other body is
+        // reached at its edge (its radius, a man's 0.4 m at least), as Struck and Closest measure it: a wild nest's small bugs can bite a Truck bug (4 m) too.
+        ref var s = ref _s[b.Threat]; var hull = HullPoint(b.Threat, b.X, b.Z, out var hx, out var hz, out var inside); float ax = hull ? hx : s.X, az = hull ? hz : s.Z;
+        float dx = ax - b.X, dz = az - b.Z, d = inside ? 0.01f : MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz)); var arm = k.Radius + (hull ? 0.4f : MathF.Max(0.4f, _d.Kinds[s.Kind].Radius)) + k.Reach; var to = MathF.Atan2(dx, dz); var level = b.InTrench == s.InTrench || d < arm * 0.9f || !s.InTrench; if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return true; }
+        if (!hull && d < arm + _d.Kills.RingGap + 1 && level && Crowded(i, b, b.Threat, arm)) // v0.1.2 (kills W3, board q26): no piling onto a man: another holds him, or enough are at him already
         {
             var other = Closest(b.X, b.Z, 6, Side.Humans, true, not: b.Threat); if (other >= 0 && !Crowded(i, b, other, arm)) { b.Threat = other; return true; }
             if (d < arm + _d.Kills.RingGap) { Move(i, ref b, -dx / d * 0.6f, -dz / d * 0.6f, false); b.Yaw = b.AimYaw = Turn(b.Yaw, to, k.Turn * Dt); } else Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return true;
@@ -82,7 +86,7 @@ public sealed partial class BattleSim
             Move(i, ref b, 0, 0, false); b.Yaw = b.AimYaw = Turn(b.Yaw, to, k.Turn * 1.4f * Dt); if (b.Cool > 0 || MathF.Abs(Angle(b.Yaw, to)) > 0.6f) { if (b.Act != Act.Strike || b.ActTime > 0.8f) Do(ref b, Act.Idle); return true; }
             b.Cool = k.Pause * b.Dice.Range(0.8f, 1.3f); b.Act = Act.Strike; b.ActTime = 0; var arms = BitOperations.PopCount((uint)(b.PartsLost & 0x30)); ref var f = ref fx.Add(FxKind.Strike, i, b.Threat); f.P = k.Strike * (1 - arms * 0.38f); f.Q = k.Reach; f.At = 0.4f; if (k.Leap && !b.InTrench && s.InTrench && b.Dice.Chance(0.5f)) DropIn(i, ref b, fx); return true;
         }
-        var run = k.Run * pace; float tx = s.X, tz = s.Z;
+        var run = k.Run * pace; float tx = ax, tz = az;
         if (b.InTrench)
         {
             if (!s.InTrench) { if (d < 9) { Leave(ref b); fx.Decide(i, false, Choice.ClimbOut, Why.TargetNear, b.X, b.Z); } return true; } var way = _g.PathLength(b.Node, s.Node); if (way > 40) { if (d < 8) { Leave(ref b); return true; } b.Threat = -1; return false; } if (way > 2) (tx, tz) = AlongTrench(ref b, s.Node);
