@@ -63,18 +63,20 @@ def spade():
     t: 0 crown .. 1 lip. e: 0 middle .. 1 the rim, across. The section is a lens: the top and the underside meet at the rim and at the lip."""
     V0, V1 = .16, .46
     W = curve([0, .18, .40, .55, .72, .86, .95, 1], A(.95, 1.30, 1.88, 1.96, 1.74, 1.60, 1.54, 1.48))         # half width: cheek lobes widest
-    Zc = curve([0, .25, .50, .70, .86, 1], A(2.80, 2.55, 2.00, 1.45, .95, .55))                                  # middle of the lens, along
+    Zc = curve([0, .25, .50, .70, .86, 1], A(2.80, 2.55, 2.02, 1.52, 1.10, .76))                                  # middle of the lens, along (the lip clear of the ground when it walks)
     Hc = curve([0, .25, .50, .70, .86, .95, 1], A(.70, .52, .34, .24, .15, .09, .04))                             # half its thickness
     X0, X1 = 3.18, 5.30
     def f(U, V, Q, a):
         w = ss(V0, V1, V)[..., None]; t = np.clip((V - V0) / (1 - V0), 0, 1); th = (U - .5) * 2 * np.pi; s, c = np.sin(th), np.cos(th); e = np.abs(s); top = c > 0
         y = -np.sign(s) * e * W(t); ym = np.abs(y)
-        notch = np.exp(-(ym / .55) ** 2) * ss(.60, 1., t)                       # the middle of the lip is cut back and up: the jaws reach through here
+        ny = np.exp(-(ym / .62) ** 4)                                            # across: the notch is square-shouldered, as wide as a man
+        notch = ny * ss(.60, 1., t)                                              # the middle of the lip is cut back ...
+        arch = ny * ss(.45, .95, t)                                              # ... and arched high over the jaws: what they hold is lifted up into it, clear of the shell
         lobe = np.exp(-((ym - .85) / .40) ** 2) * ss(.70, 1., t)                # the two cutting lobes either side of the notch, lowest and furthest out
         x = X0 + (X1 - X0) * t ** .92 - .60 * e ** 2.6 * ss(.35, 1., t) - .55 * notch + .12 * lobe
         x = x - .30 * e ** 3 * ss(.30, .55, t) * ss(.80, .58, t)                 # the cheek lobes' back edge sweeps back over the eyes
-        zm = Zc(t) - (.18 + .30 * ss(.15, .55, t) * (1 - ss(.80, 1, t))) * e ** 2 + .85 * notch - .10 * lobe + .16 * e ** 4 * ss(.75, 1, t)
-        cap = np.sqrt(np.maximum(1 - (1 - np.clip((1 - t) / .10, 0, 1)) ** 2, 0)); h = Hc(t) * cap * (1 - .35 * notch)
+        zm = Zc(t) - (.18 + .30 * ss(.15, .55, t) * (1 - ss(.80, 1, t))) * e ** 2 + .90 * arch - .10 * lobe + .16 * e ** 4 * ss(.75, 1, t)
+        cap = np.sqrt(np.maximum(1 - (1 - np.clip((1 - t) / .10, 0, 1)) ** 2, 0)); h = Hc(t) * cap * (1 - .35 * arch)
         bulge = np.where(top, 1.0, .55 + .45 * ss(.4, .0, t))                    # the underside is flatter than the top: it slides on the floor of the cut
         lens = np.sign(c) * np.abs(c) ** 1.6 * h * bulge
         ridge = .085 * np.exp(-((e - .80) / .07) ** 2) * ss(.18, .40, t) * ss(.78, .55, t) * top        # the cheek ridge (a scarab's canthus), the eyes either side of it
@@ -84,9 +86,8 @@ def spade():
         lip = ss(.86, .985, t) * (1 - .3 * notch); rim = ss(.80, .98, e) * ss(.25, .55, t)
         a["pale"] = mix(a["pale"], np.clip(.85 * lip + .50 * rim + .45 * ridge / .085, 0, 1), w)                          # worn pale where it cuts and rubs
         a["steel"] = w * np.clip(ss(.66, .84, t) * (1 - .5 * notch) * ss(1., .75, e) * (1 - lip) + .3 * rim * ss(.7, .9, t) * (1 - lip), 0, 1)    # iron fed in behind the edge
-        sut = np.exp(-((t - .56 + .10 * e ** 2) / .010) ** 2) * ss(.80, .55, e) * top                    # the seam between brow and lip plate, as on a beetle
         bands = .30 * np.abs(np.sin((t + .04 * e ** 2) * 46)) ** 10 * ss(.62, .80, t) * ss(.97, .90, t) * top                 # wear bands behind the lip, where the earth scours it
-        a["suture"] = mix(a["suture"], sut + bands, w)
+        a["suture"] = mix(a["suture"], bands, w)
         a["fu"] = mix(a["fu"], (U - .5) * 4.2 * W(t), w); a["fv"] = mix(a["fv"], t * 2.6 + .4, w)
         return Q, a
     return f
@@ -127,15 +128,16 @@ def burrow(an):
     an.clip("burrow", n, f, False)
 
 def charge(an):
-    """v0.1.2: head down, the wedge forward, at a heavy run: it ploughs through what is in front of it. Long strides, the body low at the front."""
+    """v0.1.2: head down, the wedge forward, at a heavy run: it ploughs through what is in front of it. Long strides, the body low at the front.
+    v0.1.6: the shield's lip skims the ground (it went a metre into it)."""
     from anim import Pose, feelers, jaws, mouth, plates, gait, check_planted, A
     S = an.S; c = heavy.BIER; speed = 3.2; T = 1.40; duty = .55; lift = .11; n = round(T * 30) + 1; T = (n - 1) / 30; ph = dict(leg_l1=.0, leg_r2=.10, leg_r1=.5, leg_l2=.60)
     drop = lambda u, p: (lambda x: np.exp(-5 * x) * np.sin(min(x * 2.2, 1) * np.pi))(((u + p) % .5) / .5)
     def f(t, u):
         P = Pose(an); w = lambda k, p=0.: np.sin(2 * np.pi * (k * u + p)); gait(an, P, u, speed, T, duty, ph, lift * S); d = drop(u, .02) - .15
-        P.pos = P.pos + A(.012 * w(2, .1), -.025 * w(1, .05), -c["bob"] * 3.2 * d - .07) * S; P.rot = A(-.035 * w(1, .05), .14 + .035 * d, .025 * w(1, .05))
+        P.pos = P.pos + A(.012 * w(2, .1), -.025 * w(1, .05), -c["bob"] * 3.2 * d - .02) * S; P.rot = A(-.035 * w(1, .05), .07 + .035 * d, .025 * w(1, .05))
         P.add("abd_a", (0, -.10 - .05 * d, -.04 * w(1, -.04))); P.add("abd_b", (0, -.12 - .09 * (drop(u, -.12) - .15), -.05 * w(1, -.12))); plates(P, lambda i: .5 + 2.2 * drop(u, -.03 - .035 * i), .05)
-        P.add("neck", (0, .14, 0)); P.add("head", (0, .16 + .04 * d, -.02 * w(1))); jaws(P, .05); mouth(P, t, T, .5); feelers(P, t, T, .4); P.both("feel_l_a", (0, -.8, 0))
+        P.add("neck", (0, .0, 0)); P.add("head", (0, .01 + .04 * d, -.02 * w(1))); jaws(P, .05); mouth(P, t, T, .5); feelers(P, t, T, .4); P.both("feel_l_a", (0, -.8, 0))
         for sd, q in (("l", .0), ("r", .5)): m = 1 if sd == "l" else -1; P.add(f"arm_{sd}_a", (0, -.05, m * .10)); P.add(f"arm_{sd}_b", (0, -.25 + .06 * w(1, q), m * .12)); P.add(f"arm_{sd}_c", (0, .30 + .06 * w(1, q + .2), 0))   # tucked back behind the wedge
         return P
     ft = an.clip("charge", n, f, True); check_planted(an, ft, speed, duty, ph, n)
