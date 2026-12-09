@@ -141,8 +141,9 @@ public readonly record struct BuildingNow(int Number, int Kind, Side Side, float
     int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0, bool Flooded = false, bool LastSeen = false, ulong Dug = 0, bool Waiting = false, bool Doomed = false, Good Short = Good.None, HoleClosed Closed = HoleClosed.Open,
     byte Takes = 7, int Pair = -1, int Beds = 0, bool Enough = false, int Secured = -1, int RoomsCleared = 0, int RoomsAll = 0, int Floors = 0, bool Cut = false, uint EggsGone = 0, bool Flag = false); /* v0.1.2 (C0): see BuildingNow's summary */ // Build 5 (gaps): Short: what a Waiting ghost is short of now (None: the goods are there; it waits for builders). Closed (owed-rules review): how a bug hole closed, as PlaceView.Closed
 
-/// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.</summary>
-public readonly record struct StoreNow(Good Good, int Has, int Coming, int Most);
+/// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.
+/// Shared (v0.1.8 ui, item 23): Has and Most are every linked store's together (the ship and linked depots pool goods), not this building's own.</summary>
+public readonly record struct StoreNow(Good Good, int Has, int Coming, int Most, bool Shared = false);
 
 /// <summary>One kind of goods over a whole side. In, Out: each minute, over the last two. Ready: what can be used now; Most: room for it in all stores (0: not counted).</summary>
 public readonly record struct StockNow(Good Good, int Has, float In, float Out, int Ready = 0, int Most = 0);

@@ -327,7 +327,7 @@ public sealed class WarPanels : IPlayPart
     /// <summary>A works: what it makes, chosen from its own recipes. The gun works has the guns and the armed truck.</summary>
     private void Works(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
     {
-        ui.Space(4); if (b.Enough && b.Recipe >= 0 && b.Recipe < _recipes.Count) ui.Text($"Starts again when {_recipes[b.Recipe].Shown.ToLowerInvariant()} run low", Ui.Dim, 14); // v0.1.8 (ui, item 3): stood down, so no green "Makes" under the amber reason
+        ui.Space(4); if (b.Enough && b.Recipe >= 0 && b.Recipe < _recipes.Count) ui.Text("Starts again when stock runs low", Ui.Dim, 14); // v0.1.8 (ui, item 3): stood down, so no green "Makes" under the amber reason (which names the goods)
         else ui.Text(b.Recipe >= 0 && b.Recipe < _recipes.Count ? $"Makes {_recipes[b.Recipe].Shown.ToLowerInvariant()}{(b.Busy > 0 ? $": {b.Busy * 100:0}%" : "")}" : "Choose what to make:", b.Recipe >= 0 ? Green : Amber, 15);
         var n = 0; var tiles = Tiles(ui); foreach (var r in _recipes)
         {
@@ -339,7 +339,8 @@ public sealed class WarPanels : IPlayPart
 
     private void Store(IUi ui, in BuildingNow b)
     {
-        var n = _war!.CopyStore(b.Number, _store); if (n == 0) return; var s = ""; for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Has == 0 && g.Coming == 0) continue; s += $"{(s == "" ? "" : "   ")}{_war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 ? $" (+{g.Coming})" : "")}"; }
+        var n = _war!.CopyStore(b.Number, _store); if (n == 0) return; string s = "", shared = ""; for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Has == 0 && g.Coming == 0) continue; var one = $"{_war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 ? $" (+{g.Coming})" : "")}"; if (g.Shared) shared += (shared == "" ? "" : "   ") + one; else s += (s == "" ? "" : "   ") + one; }
+        if (shared != "") ui.Text("All linked stores: " + shared, Ui.Bone, 14); // v0.1.8 (ui, item 23): the ship's pooled goods are every linked store's together
         if (s != "") ui.Text("Holds: " + s, Ui.Bone, 14); // v0.1.8 (ui, item 29): no "Holds nothing." line beside a label that lists the goods at 0
     }
 
@@ -352,7 +353,14 @@ public sealed class WarPanels : IPlayPart
         if (b.HealthFull > 0) ui.Text($"Health {b.Health / b.HealthFull * 100:0}%", Ui.Bone, 14);
         if (b.Ruin || b.Built < 1) return; var n = _war!.CopyStore(b.Number, _store);
         if (k.Does == Purpose.Crate) { Crate(c, ui, b, n); return; }
-        for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var ammo = g.Good is Good.Cartridges or Good.Shells or Good.Rockets; if (!ammo && g.Has == 0 || g.Most <= 0 && g.Has == 0) continue; var ink = ammo && g.Has == 0 ? Red : Ui.Bone; if (ui is Ui u) u.Holding(g.Good, g.Has, Math.Max(g.Most, g.Has), ink, name: _war.NameOf(g.Good)); else ui.Text($"{_war.NameOf(g.Good)} {g.Has} / {Math.Max(g.Most, g.Has)}", ink, 14); }
+        // v0.1.8 (ui, item 23): a linked depot's pooled goods are every linked store's together ("Iron 135 / 700" was the network's, not this depot's), so they stand under their own heading
+        var any = false; for (var i = 0; i < n; i++) if (_store[i].Shared && _store[i].Has > 0) any = true; if (any) { ui.Text("All linked stores", Ui.Dim, 13); HolderLines(ui, n, true); ui.Text("This depot", Ui.Dim, 13); }
+        HolderLines(ui, n, false);
+    }
+
+    private void HolderLines(IUi ui, int n, bool shared)
+    {
+        for (var i = 0; i < n; i++) { ref var g = ref _store[i]; if (g.Shared != shared) continue; var ammo = g.Good is Good.Cartridges or Good.Shells or Good.Rockets; if (!ammo && g.Has == 0 || g.Most <= 0 && g.Has == 0) continue; var ink = ammo && g.Has == 0 ? Red : Ui.Bone; if (ui is Ui u) u.Holding(g.Good, g.Has, Math.Max(g.Most, g.Has), ink, name: _war!.NameOf(g.Good)); else ui.Text($"{_war!.NameOf(g.Good)} {g.Has} / {Math.Max(g.Most, g.Has)}", ink, 14); }
     }
 
     private static readonly Good[] CrateGoods = [Good.Cartridges, Good.Shells, Good.Rockets];
@@ -396,11 +404,13 @@ public sealed class WarPanels : IPlayPart
             if (low != "") ui.Text("Running low: " + low, Amber, 14);
             for (var i = 0; i < _linesN; i++) if (Stuck(_lines[i])) Line(ui, _lines[i]);
             // v0.1.2 (3-hour run issue 9): buildings held up for hands, each kind of want kept apart: no crew, waiting for carriers, waiting for diggers.
-            var shown = 0; for (var i = 0; i < _allN && shown < 10; i++)
+            var shown = 0; var stopped = 0; for (var i = 0; i < _allN; i++)
             {
-                ref var b = ref _all[i]; if (b.Side != Side.Humans || b.Ruin || KindOf(b) is not { } k || !(b.Enough || b.Why.StartsWith("No crew", StringComparison.Ordinal) || b.Why is "Waiting for carriers" or "Waiting for diggers" or "Waiting for a supply depot")) continue; // v0.1.8 (ui, item 3): and the ones stood down, so idle labourers have a reason
+                ref var b = ref _all[i]; if (b.Side != Side.Humans || b.Ruin || KindOf(b) is not { } k) continue; if (b.Enough) { stopped++; continue; } // v0.1.8 (ui, item 3): stood down on purpose: counted, below, never in place of a real want
+                if (shown >= 10 || !(b.Why.StartsWith("No crew", StringComparison.Ordinal) || b.Why is "Waiting for carriers" or "Waiting for diggers" or "Waiting for a supply depot")) continue;
                 ui.Text($"{k.Shown}: {b.Why}", Amber, 14); shown++;
             }
+            if (stopped > 0) ui.Text(stopped == 1 ? "1 building stopped, enough in store" : $"{stopped} buildings stopped, enough in store", Ui.Dim, 14); // grey, as its "II" mark: nothing to do
         }
         ui.EndPanel();
     }

@@ -15,7 +15,7 @@ public sealed class HoverLabel : IPlayPart
     private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.62f, 0.60f, 0.55f, 1);
     private static Vector4 Red => Palette.Bad;
     private readonly HoverRest _rest = new(InterfaceData.Now.Hover); private readonly Dictionary<int, string> _said = []; private readonly List<LabelLine> _lines = new(4);
-    /// <summary>v0.1.8 (ui, item 7): the group's word while it digs; the hole's own label says it with how far ("Digging in, 26%"), so the man under it says nothing.</summary>
+    /// <summary>v0.1.8 (ui, item 7): the group's word while it digs; while the hole's own label shows under the mouse ("Digging in, 26%"), the man there says nothing; beside his hole he still says it.</summary>
     private const string DiggingIn = "Digging in";
     private Vector2 _mouse; private bool _over; private float _dt; private int _under = -1, _pinned = -1;
 
@@ -51,7 +51,7 @@ public sealed class HoverLabel : IPlayPart
         if (ui is not Ui real || real.Project is not { } project) return; var shown = _rest.Step(_under, _dt);
         if (_under >= 0 && Find(c, _under, out var b))
         {
-            if (b.Side == Side.Humans && b.Act != Act.Dead) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words != "" && !(group >= 0 && (c.Chosen.Contains(group) || words == DiggingIn)) && project(Where(b), b.Lift + 2.3f, out var at)) Say(c, "hover job", at, words, Bone, Labels.Chosen + 10); } // v0.1.8 (ui, item 2): a man of a group in hand says nothing more: its tag says what they do
+            if (b.Side == Side.Humans && b.Act != Act.Dead) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words != "" && !(group >= 0 && (c.Chosen.Contains(group) || words == DiggingIn && c.DigLabel)) && project(Where(b), b.Lift + 2.3f, out var at)) Say(c, "hover job", at, words, Bone, Labels.Chosen + 10); } // v0.1.8 (ui, item 2): a man of a group in hand says nothing more: its tag says what they do
             else if (b.Side == Side.Bugs && shown == _under && _under != _pinned) Bug(c, project, b, false);
         }
         if (_pinned >= 0) { if (Find(c, _pinned, out var p) && p.Act != Act.Dead && Bug(c, project, p, true)) { } else _pinned = -1; }

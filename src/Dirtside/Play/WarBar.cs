@@ -158,7 +158,7 @@ public sealed class WarBar : IPlayPart
     /// <summary>The take-up tool (U, or the panel's Deconstruct), on or off.</summary>
     private void Deconstruct(PlayContext c) { if (c.Planning >= 0) Drop(c); _takeUp = !_takeUp; if (_takeUp) { _open = true; Say("Deconstruct"); } }
     /// <summary>A rifle squad's Trench: the trench line in hand at once; their own engineer digs what is drawn.</summary>
-    /// <summary>v0.1.8 (ui, lead's note 8): a line's card says how it is laid (a drag does nothing); made once a kind.</summary>
+    /// <summary>v0.1.8 (ui, lead's note 8): a line's card, before it is picked, says how it is laid (a drag does nothing); made once a kind. Once in hand, the panel's help line says it.</summary>
     private const string LineHow = "Click where it begins, then click each piece. Right click: end.";
     private readonly Dictionary<int, string> _cardMeans = [];
     private string CardMeans(in BuildingInfo k) { if (!k.Does.IsLine()) return k.Means; if (!_cardMeans.TryGetValue(k.Number, out var s)) _cardMeans[k.Number] = s = k.Means == "" ? LineHow : k.Means + " " + LineHow; return s; }
@@ -308,6 +308,7 @@ public sealed class WarBar : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         Places.GhostHand.Clear(); var dt = Math.Clamp(_now - _drawnAt, 0, 0.25f); _drawnAt = _now;
+        c.DigLabel = false; // v0.1.8 (ui, item 7): set again below while a hole's "Digging in" label shows
         if (_war is null || c.War is null || c.MapOpen || c.Direct != DirectView.None) return; // Build 5 (owner): hidden in first person, back on T
         if (_open || c.Planning >= 0) _have.Refresh(_war); // v0.1.1 (cards, A4.4): what is in store, for the red numbers on the tiles, the card and the placing label
         Waiting(c, ui); // Build 5: ordered ghosts that wait (a flashing icon) and what each waits for under the mouse
@@ -341,7 +342,7 @@ public sealed class WarBar : IPlayPart
                 var spot = t.LastTile; var letter = LetterOf(i); if (letter != "") ui.TextAt(spot.At + new Vector2(5, 3), letter, Ui.Glow, 12); // v0.1.2 (board q50): the letters of the page shown
                 if (t.LastHover) { t.Card(picture, k.Shown, CardMeans(k), k.Cost, k.Does == Purpose.Trench ? 0 : k.Seconds /* v0.1.3 (#35): a trench's time is for each metre */, _have.Have, 0, null, null, true, PricePer(k), TimePer(k, false)); hovered = true; } // v0.1.1b (note 11): on top of the menu, not over the middle
             }
-            if (!hovered && Planned(c) is { } held && ui is Ui panel) panel.Card(CostCard.BuildingPicture(held.Name), held.Shown, CardMeans(held), held.Cost, TrenchSeconds(held) /* v0.1.3 (#35) */, _have.Have, 0, null, null, true, PricePer(held), TimePer(held, true)); // v0.1.3 (playtest #23): the card of what is in hand stays on the build panel, never over the field
+            if (!hovered && Planned(c) is { } held && ui is Ui panel) panel.Card(CostCard.BuildingPicture(held.Name), held.Shown, held.Means /* v0.1.8 (ui): in hand, the help line above says how to lay it */, held.Cost, TrenchSeconds(held) /* v0.1.3 (#35) */, _have.Have, 0, null, null, true, PricePer(held), TimePer(held, true)); // v0.1.3 (playtest #23): the card of what is in hand stays on the build panel, never over the field
             if (Pages > 1) { ui.Call("build.page"); if (ui.Button(PageWords(), 176)) _page = (_page + 1) % Pages; } // v0.1.2 (board q50): Tab, or this, flips the letters to the next twelve
             ui.Space(2);
             if (_for == "engineers" && c.Planning >= 0 && Planned(c) is { } dug && dug.Does.IsDug()) { ui.Call("build.diggers"); if (ui.Button(_byHands ? "Dug by: labourers" : "Dug by: Engineers", 176)) { _byHands = !_byHands; Say(_byHands ? "Labourers dig it" : "Engineers dig it"); } }
@@ -479,6 +480,7 @@ public sealed class WarBar : IPlayPart
         if (hovered < 0) return; ref var h = ref _mine[hovered]; var kind = _every[h.Kind]; var shortNow = h.Waiting && h.Short != Good.None;
         var words = h.Built > 0 ? kind.Does.IsDug() ? $"Digging in, {Done(h.Built)}%" : $"Being built, {Done(h.Built)}%" : h.Why != "" ? h.Why : "Waiting for Engineers"; // v0.1.8 (ui, item 7): a trench or foxhole being dug says it once, with how far // the rules' own words: "Waiting for iron", "Waiting for Engineers"
         c.Labels.Say(ui, "waits", new Vector2(h.X, h.Z), MathF.Max(2, kind.Height) + 1, Labels.Chosen, words, shortNow ? Waits : Ui.Bone, 14);
+        c.DigLabel = h.Built > 0 && kind.Does.IsDug();
     }
 
     /// <summary>The mouse is over an ordered building's footprint, or near an ordered line.</summary>

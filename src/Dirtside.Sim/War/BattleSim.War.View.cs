@@ -59,7 +59,7 @@ public sealed partial class BattleSim : IWar
     public int CopyStore(int building, Span<StoreNow> into)
     {
         if (_w is null || Find(building) is not { } s) return 0; var n = 0; var net = NetStore(s); // v0.1.4 (note 9): a linked store shows the network's stock of each pooled good
-        for (var g = 1; g < WarState.Goods && n < into.Length; g++) { var most = Maker(s) && s.Side == Side.Humans && Pooled((Good)g) ? 0 : net && Pooled((Good)g) ? NetCap((Good)g) : MostOf(s, (Good)g); /* a works keeps no bulk goods: it draws from the network. v0.1.8 (ui, item 23): a linked store's "has" is the network's, so its "most" is the network's room too, never one depot's 700 */ var has = net && Pooled((Good)g) ? NetStock((Good)g) : s.Has[g]; if (most > 0 || has > 0) into[n++] = new StoreNow((Good)g, has, s.Coming[g], most); } return n;
+        for (var g = 1; g < WarState.Goods && n < into.Length; g++) { var most = Maker(s) && s.Side == Side.Humans && Pooled((Good)g) ? 0 : MostOf(s, (Good)g); /* a works keeps no bulk goods: it draws from the network */ var has = net && Pooled((Good)g) ? NetStock((Good)g) : s.Has[g]; if (most > 0 || has > 0) into[n++] = new StoreNow((Good)g, has, s.Coming[g], most, net && Pooled((Good)g)); /* v0.1.8 (ui, item 23): Shared: these are every linked store's numbers, so the card can say so */ } return n;
     }
 
     public int CopyQueue(int building, Span<QueueNow> into)

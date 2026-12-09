@@ -85,7 +85,7 @@ public sealed class WarLabels : IPlayPart
         if (b.Ruin) { t.Name = k.Shown + (b.Closed == HoleClosed.Filled ? ", filled" : ", in ruins"); /* owed-rules review: a hole our Engineers shovelled shut */ t.Doing = mine ? "Engineers can mend it" : ""; return; } if (b.Built < 1) { t.Doing = b.Built <= 0 ? b.Why != "" ? b.Why : "Waiting for Engineers" : $"Being built, {WarBar.Done(b.Built)}%{(b.Why != "" ? ". " + b.Why : "")}"; t.Ink = Amber; return; }
         if (k.Does == Purpose.Pile) { var held = 0; var m = war.CopyStore(b.Number, _store); for (var i = 0; i < m; i++) held += _store[i].Has; t.Name = $"{k.Shown} {held}"; t.Doing = ""; return; } // v0.1.2 (economy W1, B1 2.5): goods on the ground, "Iron 10"
         if (!mine) { t.Doing = ""; return; } // what theirs are doing nobody can read from outside
-        if (b.Why != "") { t.Doing = b.Why; t.Ink = Amber; }
+        if (b.Why != "") { t.Doing = b.Why; t.Ink = b.Enough ? Dim : Amber; /* v0.1.8 (ui): stopped on purpose is grey, as its "II" mark */ }
         else
         {
             t.Ink = Green; t.Doing = k.Does switch
@@ -97,8 +97,9 @@ public sealed class WarLabels : IPlayPart
         var n = war.CopyStore(b.Number, _store);
         if (k.Does == Purpose.Depot && b.Why == "") { var has = 0; for (var i = 0; i < n; i++) has += _store[i].Has; if (has == 0) { t.Doing = "Empty"; t.Ink = Red; } } // v0.1.1b (note 21): no "Open"
         if (k.Does == Purpose.Crate) { int has = 0, most = 0; for (var i = 0; i < n; i++) { has += _store[i].Has; most += _store[i].Most; } t.Fill = most > 0 ? Math.Clamp(has / (float)most, 0, 1) : 0; if (has == 0 && b.Why == "") { t.Doing = "Empty"; t.Ink = Red; } } // v0.1.1 (A2): its fill bar, red words when empty
-        for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var holder = k.Does is Purpose.Depot or Purpose.Crate; if (g.Has == 0 && (holder || g.Coming == 0 && k.Does is not Purpose.Works)) continue; if (k.Does == Purpose.Headquarters && g.Has == 0) continue; t.Store += $"{(t.Store == "" ? "" : "   ")}{war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 && !holder ? $" +{g.Coming}" : "")}"; } // v0.1.1b (note 21): a supply depot or crate lists only what it holds, no "+N" on the way
+        var shared = ""; for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var holder = k.Does is Purpose.Depot or Purpose.Crate; if (g.Has == 0 && (holder || g.Coming == 0 && k.Does is not Purpose.Works)) continue; if (k.Does == Purpose.Headquarters && g.Has == 0) continue; var one = $"{war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 && !holder ? $" +{g.Coming}" : "")}"; if (g.Shared) shared += (shared == "" ? "" : "   ") + one; else t.Store += (t.Store == "" ? "" : "   ") + one; } // v0.1.1b (note 21): a supply depot or crate lists only what it holds, no "+N" on the way
         if (t.Store != "") t.Store = "Holds: " + t.Store; // v0.1.3 (playtest #16): this building's own goods, plainly not the top bar's count
+        if (shared != "") t.Store = "All linked stores: " + shared + (t.Store == "" ? "" : "   " + t.Store); // v0.1.8 (ui, item 23): pooled goods are every linked store's together, and the label says so
     }
 
     /// <summary>
