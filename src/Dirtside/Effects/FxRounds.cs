@@ -73,12 +73,16 @@ public sealed class RoundsPart : ILivePart
             var at = RoundPath.At(from, to, flight, t); var pod = k.Kind >= RoundKind.Pod;
             if (pod && war is not null && !war.WatchedAt((float)(at.X + c.OriginX), (float)(at.Z + c.OriginZ))) continue; // nothing of the bugs' where nobody of ours watches
             var spin = (k.Kind is RoundKind.Shell or RoundKind.ShellSmoke ? look.SpinShell : k.Kind is RoundKind.Bomb or RoundKind.BombSmoke ? look.SpinBomb : look.SpinPod) * MathF.Tau;
-            var turn = Turn(RoundPath.Way(from, to, flight, t), k.Seed + spin * t); var was = RoundPath.At(from, to, flight, tb); var turnWas = Turn(RoundPath.Way(from, to, flight, tb), k.Seed + spin * tb);
+            // The arc is its nose's (the fuze strikes the burst's point at the burst's moment, and the round leaves the muzzle nose first): the model's middle trails the nose by its length.
+            var model = FxRounds.ModelOf(k.Kind); var nose = _pass.Nose(model); var way = RoundPath.Way(from, to, flight, t); var wayWas = RoundPath.Way(from, to, flight, tb);
+            var turn = Turn(way, k.Seed + spin * t); var turnWas = Turn(wayWas, k.Seed + spin * tb);
+            var was = RoundPath.At(from, to, flight, tb) - Vector3.Transform(new Vector3(0, 0, nose), turnWas); at -= Vector3.Transform(new Vector3(0, 0, nose), turn);
             var tint = pod ? new Vector4(k.Kind switch { RoundKind.PodGas => Colour(look.Gas, new Vector3(0.62f, 0.80f, 0.48f)), RoundKind.PodCrude => Colour(look.Crude, new Vector3(0.20f, 0.13f, 0.06f)),
                 RoundKind.PodResin => Colour(look.Resin, new Vector3(0.95f, 0.60f, 0.16f)), _ => Colour(look.Smoke, new Vector3(0.80f, 0.78f, 0.70f)) }, 1) : Vector4.Zero;
             var glow = pod ? new Vector4(podLight, look.PodGlow) : new Vector4(tracer, look.Tracer);
-            _pass.Add(FxRounds.ModelOf(k.Kind), at, turn, was, turnWas, tint, glow);
-            _trails.Add(from, to, flight, t, pod ? new Vector4(podLight, look.TrailBugs) : new Vector4(tracer, look.TrailOurs));
+            _pass.Add(model, at, turn, was, turnWas, tint, glow);
+            // The streak is the light left behind its base (the tracer's place): along the same arc, the round's length behind its nose.
+            _trails.Add(from, to, flight, t - _pass.Length(model) / MathF.Max(1, way.Length()), pod ? new Vector4(podLight, look.TrailBugs) : new Vector4(tracer, look.TrailOurs));
         }
         _keptN = keep; Drawn = _pass.Count;
     }
@@ -125,7 +129,7 @@ public sealed unsafe class FxRounds : IMovingPass, IOpaquePass, IDisposable
     private sealed class Level(GpuBuffer vertices, GpuBuffer indices, Piece[] pieces) { public readonly GpuBuffer Vertices = vertices, Indices = indices; public readonly Piece[] Pieces = pieces; }
 
     private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly MeshPass _meshes;
-    private readonly Level[][] _levels; private readonly float[] _radius;
+    private readonly Level[][] _levels; private readonly float[] _radius, _nose, _length;
     private readonly VkPipelineLayout _layout; private readonly VkPipeline _colour, _velocity, _shadow;
     private readonly LiveBuffer<Gpu> _gpuList; private readonly One[] _ones; private int _n;
     private readonly int[] _first, _count; private long _version;
@@ -133,13 +137,13 @@ public sealed unsafe class FxRounds : IMovingPass, IOpaquePass, IDisposable
     public FxRounds(GpuContext gpu, FrameLighting frame, MeshPass meshes, int most)
     {
         _gpu = gpu; _frame = frame; _meshes = meshes; _ones = new One[most]; _gpuList = new LiveBuffer<Gpu>(gpu, most, VkBufferUsageFlags.VertexBufferBit);
-        var folder = Path.Combine(AssetFolder.Find(), "models"); _levels = new Level[Models.Length][]; _radius = new float[Models.Length];
+        var folder = Path.Combine(AssetFolder.Find(), "models"); _levels = new Level[Models.Length][]; _radius = new float[Models.Length]; _nose = new float[Models.Length]; _length = new float[Models.Length];
         _first = new int[Models.Length * 2]; _count = new int[Models.Length * 2];
         try
         {
             for (var m = 0; m < Models.Length; m++)
             {
-                var model = GlbLoader.Load(Path.Combine(folder, Models[m] + ".glb")); _radius[m] = model.Radius; _levels[m] = new Level[Math.Min(2, model.Lods.Count)];
+                var model = GlbLoader.Load(Path.Combine(folder, Models[m] + ".glb")); _radius[m] = model.Radius; _nose[m] = MathF.Max(0, model.BoundsMax.Z); _length[m] = MathF.Max(0, model.BoundsMax.Z - model.BoundsMin.Z); _levels[m] = new Level[Math.Min(2, model.Lods.Count)];
                 for (var l = 0; l < _levels[m].Length; l++) _levels[m][l] = Upload(model, model.Lods[l]);
             }
             var stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
@@ -176,6 +180,11 @@ public sealed unsafe class FxRounds : IMovingPass, IOpaquePass, IDisposable
         for (var k = 0; k < 6; k++) input = input.AddAttribute(5 + k, 1, VkFormat.R32G32B32A32SFloat, (ByteSize)(k * 16));
         return input;
     }
+
+    /// <summary>How far the model's nose is ahead of its middle (m).</summary>
+    public float Nose(int model) => _nose[model];
+    /// <summary>The model's length, nose to tail (m).</summary>
+    public float Length(int model) => _length[model];
 
     /// <summary>Rounds put in this frame.</summary>
     public int Count => _n;
