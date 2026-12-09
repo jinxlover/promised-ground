@@ -18,7 +18,7 @@ Branch `track/v017-bites`. The owner: "Let spectate bugs start with max research
 - Checked: buildings and wire are gnawed at their footprint edge already (OwnerAt, Edge); charges don't hit vehicles. No other place used the middle.
 
 ## Build and proof
-- Build: see the final note below.
+- Build: Release build of Dirtside.sln passes, 0 errors (23 old warnings).
 - Not proven: no tests were run (owner's rule). Not seen in game.
 
 ## For the lead to look at in the game
