@@ -1748,8 +1748,9 @@
       "pick": {"name": "A tow order finds a gun within (m)", "means": "", "range": [1, 30]},
       "towWait": {"name": "A tow gives up after standing still (s)", "means": "", "range": [1, 60]} } },
     {"tab": "Artillery", "group": "Gun crews", "at": "war.gunCrew", "track": "crews", "numbers": {
-      "ears": {"name": "Crew duck from the blast for (s)", "means": "Seconds after each shot.", "range": [0, 5]},
-      "pull": {"name": "Layer pulls the lanyard for (s)", "means": "", "range": [0, 5]},
+      "ready": {"name": "Crew make ready before each shot (s)", "means": "Lanyard pulled, heads down. Part of the reload.", "range": [0, 3]},
+      "ears": {"name": "Crew stay ducked after the blast (s)", "means": "", "range": [0, 5]},
+      "pull": {"name": "Layer holds the lanyard after the shot (s)", "means": "", "range": [0, 5]},
       "swab": {"name": "Loader swabs the breech for (s)", "means": "Howitzers only.", "range": [0, 10]},
       "lift": {"name": "Carrier takes a shell from the stack (s)", "means": "", "range": [0, 10]},
       "carry": {"name": "Carrier brings the shell over (s)", "means": "", "range": [0, 10]},

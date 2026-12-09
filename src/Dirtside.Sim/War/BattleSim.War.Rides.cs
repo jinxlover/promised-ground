@@ -18,6 +18,8 @@ public sealed partial class BattleSim
         /// <summary>The howitzer tank (BattleSim.War.GunTank.cs): shells aboard; seconds until loaded; the tick since which the hull has stood still; a fire mission (Mission) at AimX, AimZ
         /// with Left salvos still to come (int.MaxValue: until told); the last spot it fired at and how many of its shells somebody watched land there (Ranged); TurnTo: the bearing the turret wants.</summary>
         public int Shells; public float Cool; public int StillSince; public bool Mission; public float AimX, AimZ; public int Left; public float LastX, LastZ; public int Ranged; public float TurnTo;
+        /// <summary>v0.1.6 (crews): the howitzer tank's crew: seconds they have been making ready for a fire mission's next shell (Hold; it leaves at gunCrew.ready) and the tick of its last shot.</summary>
+        public float Hold; [Dirtside.Sim.Save.Starts(-100000)] public int ShotAt = -100000;
         /// <summary>The Ox (BattleSim.War.Tank.cs): the bug its gun is laid on (a place in the body list), or -1. Shells, Cool, CrateAt and TurnTo serve it as they serve the howitzer tank.</summary>
         [Dirtside.Sim.Save.Starts(-1)] public int Target = -1;
         /// <summary>v0.1.2 (armour W4, B13 gap 7): the Ox's own bug from an attack order on it (a place in the body list), its target while its crew see it; -1: none. The Ox's fire at a

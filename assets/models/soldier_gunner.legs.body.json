@@ -268,7 +268,8 @@
   "up_from_back",
   "up_from_stomach",
   "kneel_body",
-  "hand_over"
+  "hand_over",
+  "crew_lay_seat"
  ],
  "_": "Build 5 (fp W1): soldier_gunner's body below the eye, without its head, cut by tools/blender/humans/build_fp.py. It plays soldier_gunner's clips and wears soldier_gunner's textures (CrowdKind.ViewOf); keep it the same as soldier_gunner.body.json."
 }

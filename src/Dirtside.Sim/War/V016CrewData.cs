@@ -6,9 +6,10 @@ public sealed partial class BattleData
     public required GunCrewData GunCrew;
 
     /// <summary>Posts in the gun's own frame, turning with it: [left, ahead, turn] (m to the gun's left, m ahead of its axle, degrees he faces to the left of the barrel), in job
-    /// order (<see cref="GunCrewData.Layer"/> ..): layer, loader, ammo carrier, commander, and the hand-over spot. Seconds after a shot: Ears (all duck), Pull (the layer's lanyard),
+    /// order (<see cref="GunCrewData.Layer"/> ..): layer, loader, ammo carrier, commander, and the hand-over spot. Ready: seconds the crew make ready before each shot leaves (the layer
+    /// pulls the lanyard, a mortar's loader lets the bomb go, the rest duck), counted out of the reload. Seconds after a shot: Ears (all stay ducked), Pull (the layer's follow-through),
     /// Swab (the loader at the breech), Lift (the carrier takes a shell), Carry (he brings it over), Load (the loader rams it home), Spot (the commander points).</summary>
-    public sealed record GunCrewData(float[][]? Howitzer = null, float[][]? Mortar = null, float Ears = 1.4f, float Pull = 1.5f, float Swab = 3.6f, float Lift = 2.0f, float Carry = 2.4f,
+    public sealed record GunCrewData(float[][]? Howitzer = null, float[][]? Mortar = null, float Ready = 1.0f, float Ears = 0.6f, float Pull = 0.5f, float Swab = 3.6f, float Lift = 2.0f, float Carry = 2.4f,
         float Load = 1.8f, float Spot = 3.0f)
     {
         public const int Layer = 0, Loader = 1, Ammo = 2, Commander = 3, HandOver = 4, Jobs = 4;

@@ -299,7 +299,6 @@ public sealed partial class BattleSim
     private void Served(int i, ref Body b, Squad q, FxList fx)
     {
         if (_w is not null && (uint)q.I < (uint)_haul.Runs.Length && _haul.Runs[q.I] is { Stage: not 0 } run && run.Man == i) { RunWalk(i, ref b, run, _d.Kinds[b.Kind].Run * b.Pace, fx); return; } // v0.1.1 (A2): shells for the stack by the gun
-        if (_w is not null && b.Load == (byte)Good.Shells) { b.Load = 0; b.Many = 0; } // v0.1.6 (crews): the shell he held out is the loader's now (CrewWork gives him the next)
         if (_w is not null && GunCrewMoves(i, ref b, q)) return; // v0.1.2 (artillery W2): packing up, dragging, following a towed gun, setting up (War/BattleSim.War.Tow.cs)
         CrewWork(i, ref b, q, _tubes[q.I - Infantry]); /* gun crews stand at Infantry + k; in a war the gangs of workers and trucks come after them. v0.1.6 (crews): posts and work, BattleSim.GunCrew.cs */
     }

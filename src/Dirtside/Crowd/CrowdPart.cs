@@ -487,7 +487,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var pace = gone * (dx * MathF.Sin(s.Yaw1) + dz * MathF.Cos(s.Yaw1) < -0.3f * gone ? -1 : 1) / Dt; s.Pace = fresh ? pace : s.Pace + (pace - s.Pace) * 0.4f;
         // One who stands at the parapet without a target ducks now and then, or fills his magazine: no two men do it together.
         var act = b.Act; if (s.TubeUp && act == Act.Fire) act = Act.Aim; // fired from the shoulder: he holds the aim, no rifle's kick
-        if (crewing) act = act is Act.Aim or Act.Fire or Act.Reload ? Act.Work : Act.AtPost; // v0.1.6 (crews): at the Ox's rail gun, kneeling with his hands on its grips (it stands at hip height on the deck)
+        if (crewing) act = Act.AtPost; // v0.1.6 (crews): at the Ox's rail gun; what he plays there is chosen below (kneeling at its grips), never the rifleman's random duck
         if (human && !kept && !s.TubeUp && act == Act.Aim && b.ActTime > 0.9f) { var turn = Hash(b.Id * 31 + (int)((_c.Sim.Tick + b.Id * 17) / 47), 13); if (turn < 0.26f) act = Act.TakeCover; else if (turn < 0.36f) act = Act.Reload; }
         var plays = kind.Acts[(int)act]; CrowdKind.Play play;
         if (pose >= 0) play = kind.Poses![pose];
@@ -503,6 +503,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             if (pose < 0 && act == Act.Carry && !fresh && MathF.Abs(s.Pace) < 0.05f && (OnShoulder(b.Load.Item) ? kind.CarryIdleSack : kind.CarryIdle) is { } holding) play = holding; // v0.1.2 (economy clips): stopped with his load, he stands holding it (a walk held still froze mid-step)
             if (pose < 0 && act == Act.CrateCarry && !fresh && MathF.Abs(s.Pace) < 0.05f && kind.CrateCarryIdle is { } holdingCrate) play = holdingCrate; // v0.1.2 (Wave 2 join): a crate team stopped stands holding it
             if (b.Carrier >= 0 && act is Act.Aim or Act.Fire && (act == Act.Aim ? kind.RideAim : kind.RideFire) is { } seated) { play = seated; pose = -1; } // v0.1.2 (Wave 4 join): aiming and firing from a transport's bench (armour)
+            if (b.Carrier >= 0 && act is Act.Lay or Act.Pull && kind.SeatLay is { } laying) { play = laying; pose = -1; } // v0.1.6 (crews): the howitzer tank's layer lays and fires it from his seat at the sight
             if (act == Act.Idle && b.Job == (byte)BodyJob.Boarding && b.Pose == BodyPose.Stand && kind.BoardWait is { } waiting) { play = waiting; pose = -1; s.Glasses = false; } // v0.1.2 (Wave 3 join): waiting his turn at the tailgate
             if (kept && act is Act.Fire or Act.Reload && b.Pose is BodyPose.Crouch or BodyPose.Prone && (b.Pose == BodyPose.Crouch ? act == Act.Fire ? kind.KneelFire : kind.KneelReload : act == Act.Fire ? kind.ProneFire : kind.ProneReload) is { } low) { play = low; pose = -1; }
             if (kept && !fresh && b.Pose != (BodyPose)s.PoseWas && IdleTable.Between((BodyPose)s.PoseWas, b.Pose) is var way and >= 0 && kind.Between[way] >= 0)
@@ -513,6 +514,12 @@ public sealed unsafe partial class CrowdPart : ILivePart
             if (!kept) { s.BetweenLeft = 0; s.BetweenNext = 0; }
             if (s.BetweenLeft <= 0 && s.BetweenNext > 0) { s.BetweenClip = (byte)(s.BetweenNext - 1); s.BetweenNext = 0; s.BetweenLeft = s.BetweenClip < kind.Clips.Length ? kind.Clips[s.BetweenClip].Length : 0; }
             if (s.BetweenLeft > 0 && s.BetweenClip < kind.Clips.Length) { play = new CrowdKind.Play(s.BetweenClip, 0, true); pose = -1; between = true; s.BetweenLeft -= Dt; } else s.BetweenLeft = 0;
+        }
+        // v0.1.6 (crews): the Ox's rail gunner kneels on the back deck with his hands on its grips (they stand 0.74 m over the deck, in front of him): the kneeling aim with the
+        // rifle put away, its kick while the gun fires and the kneeling reload while it is reloaded.
+        if (crewing && kind.Poses is { } kneels && (b.Act == Act.Fire ? kind.KneelFire : b.Act == Act.Reload ? kind.KneelReload : null) is var working)
+        {
+            if (working is { } w) { play = w; pose = -1; } else { play = kneels[(int)IdlePose.KneelAim]; pose = (int)IdlePose.KneelAim; }
         }
         s.PoseWas = (byte)b.Pose;
         // v0.1.2 (humans W5): a man a heavy blow knocked down gets up when the rules stand him up (Mixamo's get-ups, the rifle slung meanwhile; the rules hold him knock.getUp s,

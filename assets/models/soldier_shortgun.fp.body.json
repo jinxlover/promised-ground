@@ -270,7 +270,8 @@
   "up_from_back",
   "up_from_stomach",
   "kneel_body",
-  "hand_over"
+  "hand_over",
+  "crew_lay_seat"
  ],
  "sight": [
   0.0,

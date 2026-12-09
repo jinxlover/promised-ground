@@ -152,18 +152,20 @@ public sealed partial class BattleSim
     {
         for (var k = 0; k < _tubes.Length; k++)
         {
-            var t = _tubes[k]; if (_batteries[t.Mortar ? 1 : 0].Player || GunPacked(k)) continue; /* v0.1.2 (artillery W2): a gun packed for the road doesn't fire */ var crew = 0; var gunner = -1; for (var i = t.First; i < t.First + t.Count; i++) if (_b[i].Able) { crew++; if (gunner < 0) gunner = i; }
+            var t = _tubes[k]; var held = t.Hold; t.Hold = 0; /* v0.1.6 (crews): kept only while the crew go on making ready */ if (_batteries[t.Mortar ? 1 : 0].Player || GunPacked(k)) continue; /* v0.1.2 (artillery W2): a gun packed for the road doesn't fire */ var crew = 0; var gunner = -1; for (var i = t.First; i < t.First + t.Count; i++) if (_b[i].Able) { crew++; if (gunner < 0) gunner = i; }
             // v0.1.2 (B1 2.9, the owner q4): the rules' own guns no longer snap round: laid on a target, they turn at the crew's rate and fire once on the bearing.
             if (t.Busy && crew >= 2 && t.Left > 0) { var want = MathF.Atan2(t.AimX + t.OffX - t.X, t.AimZ + t.OffZ - t.Z); t.Yaw = Turn(t.Yaw, want, GunTurn(crew, t.Count) * Dt); _places[k].Yaw = t.Yaw; }
             t.Cool -= Dt; if (t.Cool > 0 || t.Rounds <= 0) { if (t.Rounds <= 0) t.Busy = false; continue; } if (crew < 2) { t.Busy = false; continue; }
             var d = t.Mortar ? _d.Mortar : _d.Howitzer; if (!t.Busy || t.Left <= 0) { t.Busy = false; if ((_tick + k * 7) % 30 != 0) continue; if (!Aim(t, d, gunner)) continue; }
             if (!Safe(t.AimX, t.AimZ, d.Clear * (t.Left > 0 && t.Ranged >= 2 ? 0.85f : 1) + MathF.Abs(t.OffX) * 0.4f)) { Log(_b[gunner].Id, false, Side.Humans, Choice.CheckFire, Why.FriendsTooNear, t.AimX, t.AimZ, -1); t.Busy = false; t.Cool = 2; continue; }
             if (MathF.Abs(Angle(t.Yaw, MathF.Atan2(t.AimX + t.OffX - t.X, t.AimZ + t.OffZ - t.Z))) > OnBearing) { t.Cool = 0; continue; } // still turning onto it
+            var ready = _d.GunCrew.Ready; if (ready > 0 && (t.Hold = held + Dt) < ready) continue; t.Hold = 0; // v0.1.6 (crews): the crew make ready (the lanyard pulled, heads down), then it fires
             // v0.1.2 (B8, the owner q29/q31): settled plus the drift of the range, never past fire.sure of it.
             float ax = t.AimX + t.OffX, az = t.AimZ + t.OffZ, sigma = Drift(d.Settled, d.PerKm, MathF.Sqrt((ax - t.X) * (ax - t.X) + (az - t.Z) * (az - t.Z))); var off = Scatter(ref _dice, sigma, ShellSure * sigma);
             var x = ax + off.X; var z = az + off.Y; t.Rounds--; t.Left--; t.ShotAt = _tick; /* v0.1.6 (crews) */ _places[k].Busy = 1; _places[k].Full = t.Rounds / (float)d.Rounds; var up = t.Mortar ? 1.3f : 0.8f; var dir = Vector3.Normalize(new Vector3(x - t.X, up * MathF.Sqrt((x - t.X) * (x - t.X) + (z - t.Z) * (z - t.Z)), z - t.Z));
             _h.Add(new Happening(HappeningKind.Shot, 0.5f, _b[gunner].Id, -1, (ushort)(t.Mortar ? 4 : 3), t.X + dir.X, t.Z + dir.Z, 1.6f, dir, d.Calibre)); Launch(t.Mortar ? Mortar : Howitzer, x, z, d.Fly * _dice.Range(0.95f, 1.05f), gunner);
             if (t.Ranged < 2) { t.Ranged++; t.Cool = d.Reload * 1.2f; if ((_g.Seen(x, z) & Eyes()) != 0) { t.OffX *= 0.35f; t.OffZ *= 0.35f; if (t.Ranged == 2) { t.SpotX = t.AimX; t.SpotZ = t.AimZ; t.Error = d.Settled; Log(_b[gunner].Id, false, Side.Humans, Choice.FireForEffect, Why.OnTarget, t.AimX, t.AimZ, t.Left); } } } else t.Cool = d.Reload * _dice.Range(0.85f, 1.2f);
+            t.Cool = MathF.Max(0, t.Cool - ready); // v0.1.6 (crews): the making ready is part of the reload
         }
         Tally.ShellsLeft = 0; foreach (var t in _tubes) Tally.ShellsLeft += t.Rounds;
     }

@@ -189,8 +189,8 @@ def gore(kinds):
 BETWEEN = ["stand_to_kneel", "kneel_to_stand", "kneel_to_prone", "prone_to_kneel"]
 EXTRA = ["kneel_aim", "prone_aim", "slide", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle",
          "board_wait", "ride_aim", "ride_fire", *BETWEEN, "thrown_back", "thrown_forward", "thrown_left", "thrown_right", "thrown_spin", "thrown_skid",
-         "up_from_back", "up_from_stomach", "kneel_body", "hand_over"]  # v0.1.2 humans: getting up after a knock; the sergeant's kneel at a body and hand over
-OWN_ONLY = {"up_from_back", "up_from_stomach", "kneel_body", "hand_over", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", *BETWEEN}
+         "up_from_back", "up_from_stomach", "kneel_body", "hand_over", "crew_lay_seat"]  # v0.1.6 crews: the tank layer's seated work; v0.1.2 humans: getting up after a knock; the sergeant's kneel at a body and hand over
+OWN_ONLY = {"up_from_back", "up_from_stomach", "kneel_body", "hand_over", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", "crew_lay_seat", *BETWEEN}
 CLIPS_OF = {"soldier_officer": "soldier_sergeant", "soldier_marksman": "soldier_rifle", "soldier_shortgun": "soldier_rifle", "soldier_launcher": "soldier_rifle"}
 
 

@@ -1301,3 +1301,7 @@ assets/anim/soldier_sergeant_crew_ears.wlanim
 assets/anim/soldier_sergeant_crew_pull.wlanim
 assets/anim/soldier_sergeant_crew_swab.wlanim
 assets/anim/soldier_sergeant_crew_spot.wlanim
+assets/anim/soldier_flame_crew_lay_seat.wlanim
+assets/anim/soldier_gunner_crew_lay_seat.wlanim
+assets/anim/soldier_rifle_crew_lay_seat.wlanim
+assets/anim/soldier_sergeant_crew_lay_seat.wlanim

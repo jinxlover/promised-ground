@@ -113,20 +113,21 @@ public sealed partial class BattleSim
     {
         StepSteer(); // Build 4: the player's hands, before anybody moves (BattleSim.Steer.cs)
         StepGunMoves(); // v0.1.2 (artillery W2): guns packed up, dragged, towed and set up (War/BattleSim.War.Tow.cs)
-        var now = _tick * Dt; var f = _d.Fire; var atOnce = On(CheatKind.ArtilleryNow); foreach (var y in _batteries)
+        var now = _tick * Dt; var f = _d.Fire; var atOnce = On(CheatKind.ArtilleryNow); var ready = atOnce ? 0 : _d.GunCrew.Ready; /* v0.1.6 (crews): the crew make ready before each shot */ foreach (var y in _batteries)
         {
             if (!y.Player) continue; var d = KindOf(y); var done = y.Firing && y.Salvo >= y.Salvos; if (done && now >= y.Down) { y.Firing = done = false; } var waiting = false; var slot = 0; var rounds = 0;
             for (var n = 0; n < y.Count; n++)
             {
-                var t = _tubes[y.First + n]; ref var place = ref _places[y.First + n]; t.Cool = MathF.Max(0, t.Cool - Dt); if (f.Resupply > 0 && _w is null && t.Rounds < d.Rounds && (y.Supply[n] += Dt) >= f.Resupply) { y.Supply[n] = 0; t.Rounds++; place.Full = t.Rounds / (float)d.Rounds; }
+                var t = _tubes[y.First + n]; ref var place = ref _places[y.First + n]; var held = t.Hold; t.Hold = 0; t.Cool = MathF.Max(0, t.Cool - Dt); if (f.Resupply > 0 && _w is null && t.Rounds < d.Rounds && (y.Supply[n] += Dt) >= f.Resupply) { y.Supply[n] = 0; t.Rounds++; place.Full = t.Rounds / (float)d.Rounds; }
                 var crew = Crewed(t, out var gunner); t.Busy = y.Firing && crew >= 2 && !GunPacked(y.First + n); place.Busy = t.Busy ? 1 : 0; if (!t.Busy) continue; rounds += t.Rounds; if (done) continue; var stake = y.Stake[slot++ % y.Plan.Guns]; if (y.Fired[n]) continue;
                 float dx = stake.X - t.X, dz = stake.Y - t.Z, far = MathF.Sqrt(dx * dx + dz * dz), flight = atOnce ? 0.5f : d.Arc * MathF.Sqrt(far); var bearing = MathF.Atan2(dx, dz); place.Yaw = t.Yaw = Turn(t.Yaw, bearing, GunTurn(crew, t.Count) * Dt); // v0.1.2 (B1 2.9): slower short of crew
-                if (now + flight < y.Land || t.Cool > 0.1f || !atOnce && MathF.Abs(Angle(t.Yaw, bearing)) > OnBearing) { waiting = true; continue; } // v0.1.2: it fires only once it is on the bearing
+                if (now + flight + ready < y.Land || t.Cool > 0.1f || !atOnce && MathF.Abs(Angle(t.Yaw, bearing)) > OnBearing) { waiting = true; continue; } // v0.1.2: it fires only once it is on the bearing
+                if (t.Rounds > 0 && ready > 0 && (t.Hold = held + Dt) < ready) { waiting = true; continue; } t.Hold = 0; // v0.1.6 (crews): the crew make ready (the lanyard pulled, heads down), then it fires; begun that much sooner, so the shell still lands on time
                 y.Fired[n] = true; if (t.Rounds <= 0) continue; if (!y.Shot) { y.Shot = true; y.Seen = PatchSeen(y.Plan); } var loose = GunLoose(y, y.Smoke, y.Seen, y.Watched); _salvoLoose[y.Mortar ? 1 : 0] = loose;
                 // v0.1.2 (B8, the owner q29/q31): the miss grows with the range the shell flies (real drift), and never passes the mark's edge (fire.sure sigma of it).
                 var sigma = Drift(loose, d.PerKm, far); var off = Scatter(ref _dice, sigma, ShellSure * sigma); var edge = _g.Half - 2; var x = Math.Clamp(stake.X + off.X, -edge, edge); var z = Math.Clamp(stake.Y + off.Y, -edge, edge);
                 if (!GunMark(y, y.Plan, loose).Holds(new Vector2(x, z), 0.01f)) MarkMisses++; // for the checks: a shell outside the mark the player sees would be a lie
-                t.Rounds--; t.Cool = d.Reload; t.ShotAt = _tick; /* v0.1.6 (crews) */ place.Full = t.Rounds / (float)d.Rounds; var dir = Vector3.Normalize(new Vector3(dx, (y.Mortar ? 1.3f : 0.8f) * far, dz)); _h.Add(new Happening(HappeningKind.Shot, _dice.Unit(), _b[gunner].Id, -1, (ushort)(y.Mortar ? 4 : 3), t.X + dir.X, t.Z + dir.Z, 1.6f, dir, d.Calibre));
+                t.Rounds--; t.Cool = MathF.Max(0, d.Reload - ready); /* v0.1.6 (crews): the making ready is part of the reload */ t.ShotAt = _tick; /* v0.1.6 (crews) */ place.Full = t.Rounds / (float)d.Rounds; var dir = Vector3.Normalize(new Vector3(dx, (y.Mortar ? 1.3f : 0.8f) * far, dz)); _h.Add(new Happening(HappeningKind.Shot, _dice.Unit(), _b[gunner].Id, -1, (ushort)(y.Mortar ? 4 : 3), t.X + dir.X, t.Z + dir.Z, 1.6f, dir, d.Calibre));
                 Launch(y.Smoke ? SmokeShell : y.Mortar ? Mortar : Howitzer, x, z, MathF.Max(0.5f, MathF.Max(y.Land - now, flight * 0.9f) + _dice.Range(-0.5f, 0.5f) * f.Within), gunner, y.Smoke ? d.SmokeWall : 0);
             }
             if (!y.Firing || waiting || done) continue; if (slot == 0 || rounds == 0 && (f.Resupply <= 0 || _w is not null)) { y.Salvo = y.Salvos; if (!y.Shot) y.Down = now; else { y.Down = y.Land; y.DownFrom = y.From; _airLoose[y.Mortar ? 1 : 0] = _salvoLoose[y.Mortar ? 1 : 0]; } continue; }

@@ -481,13 +481,13 @@
   },
   "crew_pull": {
    "seq": 931,
-   "name": "Pulling A Rope (first pull: the layer fires the howitzer by its lanyard; v0.1.6 crews)",
+   "name": "Pulling A Rope (first pull: the layer takes the lanyard and pulls; the stroke ends at frame 86, 1 s in, when the round leaves (gunCrew.ready); v0.1.6 crews)",
    "mode": "stowed",
    "loop": false,
    "travel": "keep",
    "frames": [
-    30,
-    75
+    56,
+    100
    ]
   },
   "crew_swab": {
@@ -500,6 +500,13 @@
     30,
     140
    ]
+  },
+  "crew_lay_seat": {
+   "seq": 775,
+   "name": "Sitting Gun Motion (the howitzer tank's layer on his seat, hands on the sight and its wheels, rifle slung; v0.1.6 crews)",
+   "mode": "stowed",
+   "loop": true,
+   "ground": "seat"
   },
   "crew_spot": {
    "seq": 864,
