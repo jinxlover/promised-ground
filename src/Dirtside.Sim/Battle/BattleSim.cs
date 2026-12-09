@@ -42,10 +42,14 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     /// <summary>Counts of what happened so far, for curves and checks.</summary>
     public readonly BattleTally Tally = new();
 
+    /// <summary>v0.1.5: the most threads one war takes. The game never lowers it; the sim tests run many small wars side by side and keep each to a couple (a war's threads
+    /// spin while they wait, so a dozen wars of ten threads each took turns for minutes).</summary>
+    [Save.Made("the test runner's limit, never the war's")] internal static int MostThreads = int.MaxValue;
+
     public BattleSim(BattleSetup setup)
     {
         Seed = setup.Seed; _d = setup.Data ?? BattleData.Load(); _field = setup.Field; Deepen(setup.Field, _d); _dice = new Dice(setup.Seed ^ 0x5EED); _g = new Footing(setup.Field); HashSide = setup.War is null ? (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(256, (int)(2 * setup.Field.HalfSize / HashCell) + 2)) : 512; if (setup.War is null) setup.Field.Land?.Reserve(setup.Field.HalfSize); else BeginWar(setup);
-        _crew = new Crew(setup.Threads > 0 ? setup.Threads : Math.Clamp(Environment.ProcessorCount - 2, 1, 10)); _snap = SnapBodies; _prepare = Prepare; _groups = GroupPiece; _bodies = BodyPiece; _look = LookPiece;
+        _crew = new Crew(Math.Min(setup.Threads > 0 ? setup.Threads : Math.Clamp(Environment.ProcessorCount - 2, 1, 10), MostThreads)); _snap = SnapBodies; _prepare = Prepare; _groups = GroupPiece; _bodies = BodyPiece; _look = LookPiece;
         _kinds = MakeKinds();
         (_squads, _tubes, _houses, _b) = _w is null ? Muster(setup) : MusterWar(setup); var n = _b.Length; _aside = new float[n]; _aloft = new int[Math.Max(0, _d.Thrown.Aloft)]; _s = new Snap[n]; _task = new Task[n]; _out = new BodyView[n]; for (var i = 0; i < n; i++) { _task[i].Node = -1; _task[i].Other = -1; }
         (_dumpX, _dumpZ) = DumpSpot(); _dumpNode = NodeNear(-1, _dumpX, _dumpZ); _dump = _d.Squads.DumpLoads; _places = []; _batteries = MakeBatteries();

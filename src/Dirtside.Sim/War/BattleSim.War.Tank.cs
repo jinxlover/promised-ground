@@ -35,7 +35,7 @@ public sealed partial class BattleSim
         var w = _w!; var o = _d.BattleTank; var r = _d.Recipes[s.Recipe];
         void Back(string why) { for (var k = 1; k < WarState.Goods; k++) { s.Has[k] += r.Cost[(Good)k]; w.Out[(int)s.Side, k] -= r.Cost[(Good)k]; } s.Why = why; }
         if (OxWhyNot() is { Length: > 0 } why) { Back(why); return; }
-        var off = KindOf(s).HalfDeep + 10; float x = s.X + MathF.Sin(s.Yaw) * off, z = s.Z + MathF.Cos(s.Yaw) * off; var t = NextTruck(); var k = RaiseSquad(Trade.Tank, Math.Clamp(o.Crew, 1, _d.Squads.Size), x, z);
+        var (x, z) = ExitOf(s, KindOf(s).HalfDeep + 10); var t = NextTruck(); var k = RaiseSquad(Trade.Tank, Math.Clamp(o.Crew, 1, _d.Squads.Size), x, z);
         if (k < 0 || t < 0 || !RaiseHand(Trade.Trucks, x, z, "battle_tank")) { Back("No room for another battle tank"); return; } // OxWhyNot saw room for both: not expected
         var truck = FirstTruck + t; ref var b = ref _b[truck]; b.Hp = b.Full = o.Health; b.Yaw = b.AimYaw = s.Yaw; b.AimPitch = 0; var q = _squads[k]; q.Truck = truck;
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, BattleTank = true, CrateAt = _tick, Shells = o.Shells, TurnTo = s.Yaw, Target = -1, Chosen = -1, LastX = float.NaN, LastZ = float.NaN };

@@ -38,6 +38,20 @@ public sealed partial class BattleSim
     /// object, not its body, so a wreck never keeps a place; an Ox or howitzer tank lying dead gives its place up too (RaiseHand takes the body away).</summary>
     private int FreeTruck() => NextTruck();
 
+    /// <summary>v0.1.5: where a vehicle made at a works comes out: <paramref name="off"/> metres in front of it, or beside that spot, a vehicle's width at a time, while one of ours
+    /// still stands there (one made before that has not moved off yet). Before, the next one came out on top of the last, and the two were locked together for good.</summary>
+    private (float X, float Z) ExitOf(Structure s, float off)
+    {
+        const float apart = 7; float fx = MathF.Sin(s.Yaw), fz = MathF.Cos(s.Yaw), x0 = s.X + fx * off, z0 = s.Z + fz * off; var first = FirstTruck;
+        for (var k = 0; k < 9; k++)
+        {
+            var side = (k + 1) / 2 * (k % 2 == 1 ? apart : -apart); float x = x0 + fz * side, z = z0 - fx * side; var free = true;
+            for (var t = 0; t < TruckSlots && free; t++) { ref readonly var v = ref _b[first + t]; free = v.Act == Act.Dead || (v.X - x) * (v.X - x) + (v.Z - z) * (v.Z - z) >= (apart - 1) * (apart - 1); }
+            if (free) return (x, z);
+        }
+        return (x0, z0); // a works ringed with vehicles: as before
+    }
+
     /// <summary>"" or why the gun works can't begin another Sower: the limit (rocketTruck.most), the squads, the trucks. One thread.</summary>
     private string ArmedWhyNot()
     {
@@ -54,7 +68,7 @@ public sealed partial class BattleSim
         void Back(string why) { for (var g = 1; g < WarState.Goods; g++) { s.Has[g] += r.Cost[(Good)g]; w.Out[(int)s.Side, g] -= r.Cost[(Good)g]; } s.Why = why; }
         if (ArmedWhyNot() is { Length: > 0 } why) { Back(why); return; }
         if (!TakePeople(crew, out var few)) { Back(few); return; } // v0.1.2 (economy W1): its crew needs room under the population cap (Crews.cs)
-        var off = KindOf(s).HalfDeep + 9; float x = s.X + MathF.Sin(s.Yaw) * off, z = s.Z + MathF.Cos(s.Yaw) * off; var t = FreeTruck(); var k = RaiseSquad(Trade.Armed, Math.Clamp(a.Crew, 1, _d.Squads.Size), x, z);
+        var (x, z) = ExitOf(s, KindOf(s).HalfDeep + 9); var t = FreeTruck(); var k = RaiseSquad(Trade.Armed, Math.Clamp(a.Crew, 1, _d.Squads.Size), x, z);
         if (k < 0 || t < 0 || !RaiseHand(Trade.Trucks, x, z)) { Back("No room for another Sower"); return; } // ArmedWhyNot saw room for both: not expected
         var truck = FirstTruck + t; ref var b = ref _b[truck]; b.Hp = b.Full = a.Health; b.Yaw = b.AimYaw = s.Yaw; b.AimPitch = a.FireLeast; b.Shell = SowerShell; var q = _squads[k]; q.Truck = truck;
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, Armed = true, CrateAt = _tick, StillSince = _tick, RocketsLeft = Math.Max(0, a.Rockets), AimYaw = 0, AimPitch = a.FireLeast, LastX = float.NaN, LastZ = float.NaN };

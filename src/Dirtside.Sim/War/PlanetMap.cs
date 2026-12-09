@@ -81,14 +81,20 @@ public sealed class PlanetMap
 
     public static PlanetMap Make(ulong seed, WarSetup war, BattleData? data = null)
     {
-        var all = data ?? BattleData.Load(); var d = all.Planet; var colonies = all.Hive.Colonies ?? new BattleData.ColoniesData(); var size = SizeFor(d, war.Half); var refused = new Dictionary<string, int>(); void No(string why) => refused[why] = refused.GetValueOrDefault(why) + 1;
+        var all = data ?? BattleData.Load(); var d = all.Planet; var colonies = all.Hive.Colonies ?? new BattleData.ColoniesData(); var size = SizeFor(d, war.Half); var refused = new Dictionary<string, int>(); var layouts = 0; void No(string why) => refused[why] = refused.GetValueOrDefault(why) + 1;
         for (var k = 0; ; k++)
         {
             // After many layouts the rules give way little by little, so that odd settings have a planet too.
             var give = MathF.Pow(1.1f, MathF.Max(0, k - d.Fair.Patience) / 50f); var m = Attempt(seed, k, size, war, d, colonies); if (m is null) { No("no room for both sides"); if (k < 20000) continue; throw new InvalidOperationException("No planet can be made with these numbers (planet.json)."); }
+            // v0.1.5: whole layouts are slow, and two refusals ("no way between the two sides", "ore that nobody can reach") never give way, so the layouts have an end too.
+            // Without it numbers the Planet tab allows (ore chances near 1.5 on a small district) spun for ever on the New War page and at the start of the war.
+            if (++layouts > MostLayouts) throw new InvalidOperationException("No planet can be made with these numbers (planet.json).");
             if (m.Judge(give) is { } why) { No(why); continue; } m.Overview = new Overview(m.Land); if (m.Reach(give) is { } far) { No(far); continue; } m.Tries = k + 1; m.Refused = refused; return m;
         }
     }
+
+    /// <summary>v0.1.5: the most whole layouts judged before the map maker gives up and says so. By then every refusal that can give way has given way many times over.</summary>
+    public const int MostLayouts = 3000;
 
     internal static BattleData.PlanetSize SizeFor(BattleData.PlanetData d, float half) => d.Sizes.MinBy(s => MathF.Abs(s.Across / 2 - half)) ?? throw new InvalidDataException("planet.json has no sizes");
 
@@ -199,7 +205,10 @@ public sealed class PlanetMap
             foreach (var g in land.Ridges) for (var i = 0; i < g.Points.Length; i += 2) if (Vector2.DistanceSquared(g.Points[i], p) < 380 * 380) return false; // the passes stay open
             float lo = 1e9f, hi = -1e9f; for (var i = 0; i < 7; i++) { var a = i * 1.0472f; var q = i == 6 ? p : p + r * 0.8f * new Vector2(MathF.Cos(a), MathF.Sin(a)); var h = land.Height(q.X, q.Y); lo = MathF.Min(lo, h); hi = MathF.Max(hi, h); } return hi - lo < steep * 1.6f * r;
         }
-        bool Put(int ore, Vector2 p, float amount, bool start, float gap, float steep) { if (fields.Count >= MostFields) return false; var r = Radius(amount); if (!Free(p, r, gap, steep)) return false; fields.Add(new OreField(ore, d.Ores[ore].Good, p.X, p.Y, r, (int)amount, start)); return true; }
+        // v0.1.5: the starter kit's small fields beside our ship come last, so the most fields keep room for them. When the ore numbers filled the planet to the most, they never fitted,
+        // every layout was thrown away, and the New War page spun for about half an hour. With room kept, a planet that is not full is laid out exactly as before.
+        var kept = 0; foreach (var ore in d.Ores) if (ore.Used && ore.Near > 0) kept++;
+        bool Put(int ore, Vector2 p, float amount, bool start, float gap, float steep) { if (fields.Count >= MostFields - (start ? 0 : kept)) return false; var r = Radius(amount); if (!Free(p, r, gap, steep)) return false; fields.Add(new OreField(ore, d.Ores[ore].Good, p.X, p.Y, r, (int)amount, start)); return true; }
         // Beside each headquarters the same, so that the first mines and works stand as the rules expect: ore to both sides, what isn't needed at once further off.
         foreach (var (home, way) in (ReadOnlySpan<(Vector2, int)>)[(land.Ship, -1), (land.Hive, 1)])
         {
