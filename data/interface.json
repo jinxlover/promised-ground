@@ -31,8 +31,8 @@
   "going": { "_": "Ghosts of where a moving squad will stand: their alpha, and shown only while the squad is this far from them (m)", "alpha": 0.7, "awayMetres": 3 },
   "bare": { "_": "The interface hidden (F10): seconds the note says how to bring it back", "noteSeconds": 2 },
   "style": {
-    "_": "The one style set (plan H, item 20). New column of its table",
-    "glass": [0.010, 0.010, 0.011, 0.62], "glassStrip": [0.010, 0.010, 0.011, 0.50],
+    "_": "The one style set (plan H, item 20). New column of its table. glass: the panels' see-through back (v0.1.8 round 2: alpha 0.85, was 0.62: grey words on it vanished over busy ground)",
+    "glass": [0.010, 0.010, 0.011, 0.85], "glassStrip": [0.010, 0.010, 0.011, 0.50],
     "titleHairline": 0.12, "edge": 1, "edgeAlpha": 0.10, "plate": 0.55, "tip": 0.85, "round": 3,
     "pad": 8, "row": 22, "stripRow": 20, "gap": 4, "titleBar": 22,
     "textBody": 14, "textSmall": 12, "textStrip": 13, "textTitle": 13,
