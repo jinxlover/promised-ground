@@ -103,8 +103,9 @@ P0 = ((0, .12, .28, .42, .535, .60, .64, .78, 1), 13); P1 = ((.0, .25, .50, .6, 
 def hood(B, n, joint, part, axis, s0, s1, W, H, lods=(P0, P1, P2), kind="plate", attr={}, **k):
     p = plate(axis, s0, s1, W, H, **k); B.add(n, p, kind, joint, list(lods), part=part, **attr); return p
 
-def head(B, P, rs, ru, eyes, jaw, feel, lods=((0, .05, .12, .19, .30, .42, .50, .58, .66, .74, .84, .94, 1), 15), cowl=.16, crest=.10):
-    """P: back, middle, snout. Wedge with brow ridges, six eyes, jaws, layered mouthparts, feelers."""
+def head(B, P, rs, ru, eyes, jaw, feel, lods=((0, .05, .12, .19, .30, .42, .50, .58, .66, .74, .84, .94, 1), 15), cowl=.16, crest=.10, grow=None, low=((7, 9), (4, 5))):
+    """P: back, middle, snout. Wedge with brow ridges, six eyes, jaws, layered mouthparts, feelers.
+    grow(U, V, P, attrs) -> (P, attrs): reshapes the head capsule itself (v0.1.6: the Tunnel bug's head shield, bier.py); eyes sit on the result. low: LOD1, LOD2."""
     P = [A(*p) for p in P]; L = sum(np.linalg.norm(P[i + 1] - P[i]) for i in range(len(P) - 1)); wr = float(rs(.5) + ru(.5)) / 2
     def shape(U, V):
         ab = np.abs(U - .5); k = 1 + crest * np.exp(-(ab / .028) ** 2) * ss(.05, .3, V) * ss(1., .75, V)
@@ -118,8 +119,9 @@ def head(B, P, rs, ru, eyes, jaw, feel, lods=((0, .05, .12, .19, .30, .42, .50, 
     raw = loft(P, rs, ru, caps=(.04, .05), power=2.1, shape=shape)
     def marked(U, V):
         Q, a = raw.f(U, V); ab = np.abs(U - .5); a["pale"] = ss(.055, .02, np.abs(V - .115)) * ss(.42, .30, ab) * .9 + .35 * ss(.90, 1., V)
-        a["suture"] = np.exp(-((ab - .035 - .05 * ss(.25, .7, V)) / .004) ** 2) * ss(.2, .28, V) * ss(.9, .8, V) + np.exp(-((V - .22 - .25 * (ab / .3) ** 2) / .006) ** 2) * ss(.40, .34, ab); return Q, a
-    hd = Surf(marked); B.add("head", hd, "head", "head", [lods, (7, 9), (4, 5)], part="head", dens=1.5, ground=False)
+        a["suture"] = np.exp(-((ab - .035 - .05 * ss(.25, .7, V)) / .004) ** 2) * ss(.2, .28, V) * ss(.9, .8, V) + np.exp(-((V - .22 - .25 * (ab / .3) ** 2) / .006) ** 2) * ss(.40, .34, ab)
+        return grow(U, V, Q, a) if grow else (Q, a)
+    hd = Surf(marked); B.add("head", hd, "head", "head", [lods, *low], part="head", dens=1.5, ground=False)
     for i, (du, v0, r) in enumerate(eyes):
         p, nn, dv, _ = on(hd, .5 - du, v0); B.add(f"eye_l{i}", ball(p + nn * r * .10, (r, r, r * .85), frame(dv, nn)), "eye", "head", [(5, 8), (4, 5) if i == 0 else None, None], both=True, part="head", share="eye_l0" if i else None, dens=2.2)
     sn = P[-1]; fw = unit(P[-1] - P[-2]); dn = unit(A(0, 0, -1) + fw * fw[2]); lat = A(0, 1, 0); hh = float(ru(.95))
