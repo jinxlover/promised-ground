@@ -76,16 +76,16 @@ def sleeve(g, y0, y1, r, rows=4, holes=7, n=14):
             g.lathe([(0, 0), (hr, 0), (hr, 0.0008), (0, 0.0008)], c - out * 0.0012, out, "glow", n=8)
 
 
-def emitter(g, y0, y1, r, flare=1.0):
+def emitter(g, y0, y1, r, flare=1.0, n=14):
     """The emitter head in front of the sleeve: a ribbed focusing ring, a short throat and the lens (the glow look) at the
-    muzzle; flare widens the mouth (the short gun)."""
+    muzzle; flare widens the mouth (the short gun). n: segments round (v0.1.7: finer in first person)."""
     L = y1 - y0
     g.lathe([(0, 0), (r * 0.9, 0), (r * 0.9, L * 0.18), (r * 1.05, L * 0.22), (r * 1.05, L * 0.38), (r * 0.85, L * 0.42),
              (r * 0.85, L * 0.55), (r * 1.0 * flare, L * 0.92), (r * 1.0 * flare, L), (r * 0.7 * flare, L), (r * 0.6 * flare, L * 0.97)],
-            (0, y0, BZ), (0, 1, 0), "gun", n=14)
-    g.lathe([(0, 0), (r * 0.6 * flare, 0), (r * 0.6 * flare, 0.002), (0, 0.004)], (0, y0 + L * 0.97, BZ), (0, 1, 0), "glow", n=14)
+            (0, y0, BZ), (0, 1, 0), "gun", n=n)
+    g.lathe([(0, 0), (r * 0.6 * flare, 0), (r * 0.6 * flare, 0.002), (0, 0.004)], (0, y0 + L * 0.97, BZ), (0, 1, 0), "glow", n=n)
     for k in range(3):  # the ribs that hold the focusing ring
-        g.ring_band((0, y0 + L * (0.24 + 0.05 * k), BZ), (0, 1, 0), r * 1.0, r * 1.12, 0.004, "steel", n=14)
+        g.ring_band((0, y0 + L * (0.24 + 0.05 * k), BZ), (0, 1, 0), r * 1.0, r * 1.12, 0.004, "steel", n=n)
 
 
 def cartridge(g, y0, y1, depth, half, tilt=12.0, window=True, cross=True, look="gun"):
@@ -123,16 +123,42 @@ def rifle_box(g, front=0.205, back=-0.085, wide=0.027, top=0.050, bottom=-0.034)
     bolts_row(g, back + 0.02, front - 0.02, bottom + 0.012, 5, x=wide)
 
 
-def rifle_stock(g, butt=-0.375, drop=1.0):
-    """The wooden stock and pistol grip of today's rifle (suit.py rifle_wood), the butt plate in steel."""
-    g.loft_y([(butt, -0.090 * drop, 0.044, 0.021, 5), (butt + 0.025, -0.092 * drop, 0.045, 0.024, 5), (-0.18, -0.052, 0.036, 0.022, 5), (-0.085, -0.034, 0.040, 0.024, 5)], "wood", n=10)
-    g.loft_z([(-0.028, -0.012, 0.018, 0.028, 4), (-0.075, -0.034, 0.017, 0.024, 4), (-0.120, -0.052, 0.018, 0.026, 4)], "wood", n=10)
-    g.loft_y([(butt - 0.004, -0.092 * drop, 0.046, 0.022, 5), (butt + 0.004, -0.093 * drop, 0.047, 0.023, 5)], "steel", n=10)
+def rifle_stock(g, butt=-0.375, drop=1.0, n=10):
+    """The wooden stock and pistol grip of today's rifle (suit.py rifle_wood), the butt plate in steel. n: segments round (v0.1.7: finer in first person)."""
+    g.loft_y([(butt, -0.090 * drop, 0.044, 0.021, 5), (butt + 0.025, -0.092 * drop, 0.045, 0.024, 5), (-0.18, -0.052, 0.036, 0.022, 5), (-0.085, -0.034, 0.040, 0.024, 5)], "wood", n=n)
+    g.loft_z([(-0.028, -0.012, 0.018, 0.028, 4), (-0.075, -0.034, 0.017, 0.024, 4), (-0.120, -0.052, 0.018, 0.026, 4)], "wood", n=n)
+    g.loft_y([(butt - 0.004, -0.092 * drop, 0.046, 0.022, 5), (butt + 0.004, -0.093 * drop, 0.047, 0.023, 5)], "steel", n=n)
 
 
-def foregrip(g, y0=0.185, y1=0.36):
+def foregrip(g, y0=0.185, y1=0.36, n=10):
     """The wooden fore-end under the sleeve where the left hand lies (y 0.22)."""
-    g.loft_y([(y0, -0.040, 0.004, 0.029, 5), (y0 + 0.17, -0.036, 0.000, 0.027, 5), (y1 + 0.015, -0.030, -0.004, 0.020, 5)], "wood", n=10)
+    g.loft_y([(y0, -0.040, 0.004, 0.029, 5), (y0 + 0.17, -0.036, 0.000, 0.027, 5), (y1 + 0.015, -0.030, -0.004, 0.020, 5)], "wood", n=n)
+
+
+def fine_box(g, front=0.205, back=-0.085, wide=0.027, top=0.050, bottom=-0.034, fore=None):
+    """v0.1.7 (fp, round 14: "flat, matte and blocky"; GAME_BIBLE 8.30): what a pressed receiver shows a hand's length from the eye, in its own shape language (8.4, 8.20):
+    a stiffening swage pressed along each side, the top cover's hinge pin and its latch, ribs pressed across the cover either side of the rail (they stop glare off the top
+    and catch every highlight), the cartridge catch and the selector on the left (the side the eye sees), sling loops, a steel cap on the fore-end's nose. Every part
+    is a separate pressed or turned piece set onto the box, so the bevels catch the light on each. fore: the fore-end's last section (y, z bottom, z top, half width), or None."""
+    mid = (top + bottom) / 2 + 0.004; L0, L1 = back + 0.026, front - 0.030
+    for x in (-1, 1):  # the swage: a long low rib pressed out of each side, between the bolt rows
+        g.box((x * wide - 0.0011 if x < 0 else wide, L0, mid - 0.0045), (-wide if x < 0 else wide + 0.0011, L1, mid + 0.0045), "gun")
+        g.box((x * wide - 0.0006 if x < 0 else wide, L0 + 0.004, mid + 0.0085), (-wide if x < 0 else wide + 0.0006, L1 - 0.004, mid + 0.0105), "gun")   # and a fine bead above it
+    cw = wide - 0.008; c0, c1 = back + 0.015, front - 0.055   # the top cover (rifle_box): its hinge pin across the back, its latch at the front
+    g.cyl((-cw - 0.002, c0 + 0.004, top + 0.006), (cw + 0.002, c0 + 0.004, top + 0.006), 0.0042, "steel", n=12)
+    g.box((-0.009, c1 - 0.002, top + 0.004), (0.009, c1 + 0.008, top + 0.013), "steel")
+    for k in range(9):  # the anti-glare ribs across the cover, either side of the rail
+        y = c0 + 0.016 + (c1 - c0 - 0.03) * k / 8
+        for x0, x1 in ((-cw + 0.002, -0.0065), (0.0065, cw - 0.002)):
+            g.box((x0, y - 0.0011, top + 0.016), (x1, y + 0.0011, top + 0.0172), "gun")
+    g.box((-wide - 0.0022, 0.040, bottom + 0.004), (-wide, 0.056, bottom + 0.014), "steel")   # the cartridge catch, a pressed button on the left over the cartridge's back
+    g.cyl((-wide, -0.030, mid - 0.002), (-wide - 0.0025, -0.030, mid - 0.002), 0.0068, "steel", n=14)   # the selector's boss on the left over the grip
+    g.box((-wide - 0.0040, -0.058, mid - 0.0055), (-wide - 0.0022, -0.030, mid + 0.0015), "steel", rot=Matrix.Rotation(deg(-20), 3, "X"), pivot=V((-wide - 0.003, -0.030, mid - 0.002)))  # its lever, back and down
+    g.pipe([(-0.006, back + 0.004, bottom + 0.001), (-0.006, back - 0.006, bottom - 0.010), (0.006, back - 0.006, bottom - 0.010), (0.006, back + 0.004, bottom + 0.001)], 0.0018, "steel", n=6)  # rear sling loop
+    if fore is not None:
+        fy, zb, zt, hw = fore
+        g.loft_y([(fy - 0.009, zb - 0.0015, zt + 0.001, hw + 0.0015, 5), (fy + 0.002, zb + 0.001, zt, hw + 0.0005, 5)], "steel", n=18)   # the fore-end's steel nose cap
+        g.pipe([(-0.005, fy - 0.004, zb - 0.001), (-0.005, fy - 0.004, zb - 0.012), (0.005, fy - 0.004, zb - 0.012), (0.005, fy - 0.004, zb - 0.001)], 0.0018, "steel", n=6)  # front sling loop
 
 
 def lead(g, a, b, c, r=0.0045):
@@ -160,9 +186,13 @@ def irons(g, rear_y, rear_base, front_y, front_base, sleeve_r, z=None, front_ban
     return {"sight": [0.0, rear_y, z], "sight_front": [0.0, front_y, z]}
 
 
+BEVEL = 0.0017  # v0.1.7 (fp, round 14: blocky): the round on every hard edge (was 0.9 mm: a hair at a hand's length, the faces met as sharp as cardboard)
+
+
 def fine_finish(g, points):
-    """v0.1.5 (fp): a first-person weapon, seen a hand's length from the eye: every hard edge rounded a little so it catches the light as made iron does, then triangles."""
-    obj = g.finish("LOD0"); bev = obj.modifiers.new("edges", "BEVEL"); bev.width = 0.0009; bev.segments = 2; bev.limit_method = "ANGLE"; bev.angle_limit = deg(40)
+    """v0.1.5 (fp): a first-person weapon, seen a hand's length from the eye: every hard edge rounded so it catches the light as made iron does, then triangles.
+    v0.1.7: 1.7 mm in three steps (pressed iron's edges are rolled by the die and worn by hands); clamped where parts are thinner."""
+    obj = g.finish("LOD0"); bev = obj.modifiers.new("edges", "BEVEL"); bev.width = BEVEL; bev.segments = 3; bev.limit_method = "ANGLE"; bev.angle_limit = deg(40); bev.use_clamp_overlap = True
     bev.harden_normals = True; tri = obj.modifiers.new("tris", "TRIANGULATE"); bpy.context.view_layer.objects.active = obj
     for m in (bev, tri): bpy.ops.object.modifier_apply(modifier=m.name)
     return obj, points
@@ -171,10 +201,11 @@ def fine_finish(g, points):
 # ------------------------------------------------------------------------------------------------ the weapons
 
 def build_rifle(fine=False):
-    g = Geo(["gun", "wood", "steel", "glow"]); n = 22 if fine else 14
-    rifle_box(g); rifle_stock(g); foregrip(g)
+    g = Geo(["gun", "wood", "steel", "glow"]); n = 22 if fine else 14; r = 18 if fine else 10
+    rifle_box(g); rifle_stock(g, n=r); foregrip(g, n=r)
+    if fine: fine_box(g, fore=(0.375, -0.030, -0.004, 0.020))
     sleeve(g, 0.205, 0.54, 0.027, rows=4 if not fine else 5, holes=7 if not fine else 9, n=n)
-    emitter(g, 0.54, 0.66, 0.022)
+    emitter(g, 0.54, 0.66, 0.022, n=24 if fine else 14)
     cartridge(g, 0.062, 0.156, 0.150, 0.021)
     lead(g, (0.012, 0.150, -0.032), (0.016, 0.190, -0.018), (0.014, 0.215, 0.000))
     if not fine:
@@ -193,6 +224,7 @@ def build_rifle(fine=False):
 def build_gun(fine=False):
     g = Geo(["gun", "wood", "steel", "glow"])
     rifle_box(g, front=0.245, back=-0.16, wide=0.040, top=0.064, bottom=-0.042)
+    if fine: fine_box(g, front=0.245, back=-0.16, wide=0.040, top=0.064, bottom=-0.042, fore=(0.36, -0.046, -0.004, 0.031))
     g.box((-0.034, -0.08, 0.064), (0.034, 0.17, 0.086), "gun"); g.box((-0.052, 0.03, 0.006), (0.052, 0.13, 0.052), "gun")
     g.loft_y([(-0.375, -0.080, 0.050, 0.022, 5), (-0.34, -0.082, 0.050, 0.026, 5), (-0.16, -0.036, 0.040, 0.026, 5)], "wood", n=10)
     g.loft_z([(-0.034, -0.012, 0.019, 0.028, 4), (-0.120, -0.052, 0.019, 0.027, 4)], "wood", n=10)
@@ -213,10 +245,11 @@ def build_gun(fine=False):
 
 
 def build_marksman(fine=False):
-    g = Geo(["gun", "wood", "steel", "glow", "cloth"])
-    rifle_box(g); rifle_stock(g); foregrip(g)
-    sleeve(g, 0.205, 0.56, 0.031, rows=5, holes=9)
-    emitter(g, 0.56, 0.66, 0.024)
+    g = Geo(["gun", "wood", "steel", "glow", "cloth"]); r = 18 if fine else 10
+    rifle_box(g); rifle_stock(g, n=r); foregrip(g, n=r)
+    if fine: fine_box(g, fore=(0.375, -0.030, -0.004, 0.020))
+    sleeve(g, 0.205, 0.56, 0.031, rows=5, holes=9, n=22 if fine else 14)
+    emitter(g, 0.56, 0.66, 0.024, n=24 if fine else 14)
     cartridge(g, 0.062, 0.156, 0.110, 0.021)
     lead(g, (0.012, 0.150, -0.032), (0.018, 0.190, -0.016), (0.016, 0.215, 0.000))
     # The tube sight in its cloth sleeve, on two rings over the box.
@@ -239,11 +272,12 @@ def build_marksman(fine=False):
 
 def build_shortgun(fine=False):
     g = Geo(["gun", "wood", "steel", "glow"])
-    rifle_box(g, front=0.18, back=-0.10, wide=0.030)
-    rifle_stock(g, butt=-0.37)
-    g.loft_y([(0.19, -0.040, 0.004, 0.031, 5), (0.33, -0.036, 0.000, 0.029, 5)], "wood", n=10)
-    sleeve(g, 0.18, 0.40, 0.032, rows=4, holes=5)
-    emitter(g, 0.40, 0.66, 0.030, flare=1.9)   # the fat flared mouth that throws the fan
+    rifle_box(g, front=0.18, back=-0.10, wide=0.030); r = 18 if fine else 10
+    rifle_stock(g, butt=-0.37, n=r)
+    g.loft_y([(0.19, -0.040, 0.004, 0.031, 5), (0.33, -0.036, 0.000, 0.029, 5)], "wood", n=r)
+    if fine: fine_box(g, front=0.18, back=-0.10, wide=0.030, fore=(0.33, -0.036, 0.000, 0.029))
+    sleeve(g, 0.18, 0.40, 0.032, rows=4, holes=5, n=22 if fine else 14)
+    emitter(g, 0.40, 0.66, 0.030, flare=1.9, n=24 if fine else 14)   # the fat flared mouth that throws the fan
     cartridge(g, 0.050, 0.150, 0.120, 0.025)
     lead(g, (0.014, 0.144, -0.032), (0.02, 0.170, -0.018), (0.018, 0.19, 0.000))
     for k in range(4):  # ribs along the flare, at the four corners
@@ -310,7 +344,8 @@ def build_cartridge():
     print(f"[lasers] spent_cartridge: {common.triangle_count(obj)} tris"); return path
 
 
-TUBE_SIGHT = (0.0, -0.16, 0.074)  # v0.1.6 (fp): the rear ring's middle; the frame's post tip is (0, 0.116, 0.074): the sight line, parallel to the bore
+TUBE_SIGHT = (0.0, -0.16, 0.074)
+TUBE_FRONT = 0.33  # v0.1.7 (fp): the front grip's place along the tube (its own frame)  # v0.1.6 (fp): the rear ring's middle; the frame's post tip is (0, 0.116, 0.074): the sight line, parallel to the bore
 
 
 def build_tube(fine=True):
@@ -337,6 +372,13 @@ def build_tube(fine=True):
     for x in (-1, 1): g.box((x * 0.0105, 0.11, 0.050), (x * 0.0135, 0.122, 0.096), "gun")                    # its frame: two posts
     g.box((-0.0135, 0.11, 0.092), (0.0135, 0.122, 0.096), "gun"); g.box((-0.0012, 0.112, 0.074), (0.0012, 0.120, 0.092), "steel")  # the bar and its post
     for y in (0.09, 0.15): g.cyl((0, y, 0.050), (0, y, 0.053), 0.003, "steel", n=6)
+    # v0.1.7 (fp, round 14: his left hand lay flat and open under the bare tube; GAME_BIBLE 8.30): a wooden front grip on its own clamp band, a hand's width ahead of the
+    # trigger grip, leaning back as that one does; his left hand closes round it (fp_grip GRIPS tube "front": these numbers less the 0.10 the tube sits back on the joint).
+    g.ring_band((0, TUBE_FRONT, 0), (0, 1, 0), 0.0448, 0.0488, 0.030, "steel", n=n)
+    for x in (-1, 1): g.cyl((x * 0.0485, TUBE_FRONT, 0), (x * 0.0525, TUBE_FRONT, 0), 0.006, "steel", n=8)
+    g.box((-0.011, TUBE_FRONT - 0.017, -0.058), (0.011, TUBE_FRONT + 0.017, -0.044), "steel")                     # the band's foot
+    g.loft_z([(-0.054, TUBE_FRONT, 0.0145, 0.0185, 4), (-0.095, TUBE_FRONT - 0.010, 0.0140, 0.0180, 4), (-0.134, TUBE_FRONT - 0.020, 0.0150, 0.0190, 4)], "wood", n=18)
+    g.loft_z([(-0.134, TUBE_FRONT - 0.020, 0.0155, 0.0195, 4), (-0.140, TUBE_FRONT - 0.021, 0.0155, 0.0195, 4)], "steel", n=18)  # its steel heel
     # v0.1.6 (fp; GAME_BIBLE 8.26): the rear sight ring a hand's width behind the frame, its middle on the post's tip's line (TUBE_SIGHT), on a stem from its own foot
     g.box((-0.010, -0.178, 0.043), (0.010, -0.142, 0.050), "steel")
     g.box((-0.0022, -0.1615, 0.050), (0.0022, -0.1585, 0.0655), "gun")
@@ -361,14 +403,20 @@ def build_flamer(fine=True):
     return fine_finish(g, {})
 
 
+def fp_sizes(sizes):
+    """v0.1.7 (fp, round 14: the rifle read soft and flat at 1362 px a metre, about one texel to two screen pixels at the hip): every first-person set at twice its size, at
+    most 2048 (the bugs' sheets are 2048 already); the glow set stays (it is lit, not looked at)."""
+    return {s: n if s == "glow" else min(2048, n * 2) for s, n in sizes.items()}
+
+
 def build_other(key):
     """weapon_tube_fp, weapon_flamer_fp: own sets (flat, for bake_fp_looks.py) and a sidecar with the muzzle; no laser's points to keep."""
     model, muzzle, mz = OTHER[key]; common.reset_scene(); obj, _ = {"tube_fp": build_tube, "flamer_fp": build_flamer}[key]()
-    w44.masks(obj, V((0, 0, 1))); sizes = w44.choose_sizes(obj, model); common.unwrap_own([obj], margin_px=8, size=max(sizes.values()))
+    w44.masks(obj, V((0, 0, 1))); sizes = fp_sizes(w44.choose_sizes(obj, model)); common.unwrap_own([obj], margin_px=8, size=max(sizes.values()))
     for st, size in sizes.items():
         alb, rough, metal = LOOKS[st]; common.write_flat_set(model, st, size, alb, rough, metal, overwrite=True)
     lo, hi = w44.bounds(obj); tris = common.triangle_count(obj); obj.matrix_world = w44.TO_BLENDER
-    common.export_glb([obj], os.path.join(common.MODELS, model + ".glb"), max_tris=30000)
+    common.export_glb([obj], os.path.join(common.MODELS, model + ".glb"), max_tris=60000)
     points = {"muzzle": [0.0, muzzle, mz], "muzzle_dir": [0.0, 1.0, 0.0]}
     if key == "tube_fp": points.update(sight=list(TUBE_SIGHT), sight_front=[0.0, 0.116, TUBE_SIGHT[2]])  # v0.1.6 (fp): the rear ring and the frame's post, which HeldView lines up with the eye
     data = {"id": key, "model": model + ".glb", "kind": key[:-3], "attach": "Rifle", "points": points,
@@ -389,6 +437,7 @@ def build(key):
     obj, own_points = BUILDS[key]()
     w44.masks(obj, V((0, 0, 1)))
     sizes = w44.choose_sizes(obj, model)
+    if key.endswith("fp"): sizes = fp_sizes(sizes)
     common.unwrap_own([obj], margin_px=8, size=max(sizes.values()))
     for s, size in sizes.items():
         alb, rough, metal = LOOKS[s]
@@ -406,7 +455,7 @@ def build(key):
         raise ValueError(f"{model}: the muzzle end is at y {hi.y:.3f}, the socket at {MUZZLE[key]}")
     obj.matrix_world = w44.TO_BLENDER
     path = os.path.join(common.MODELS, model + ".glb")
-    common.export_glb([obj], path, max_tris=30000 if key.endswith("fp") else 6000)  # a first-person weapon is only ever one, at the eye
+    common.export_glb([obj], path, max_tris=60000 if key.endswith("fp") else 6000)  # a first-person weapon is only ever one, at the eye
     centre, half = (lo + hi) / 2, (hi - lo) / 2
     data = {
         "id": "laser_" + key, "model": model + ".glb", "kind": "laser", "frame": w44.FRAMES["rifle"], "attach": "Rifle",

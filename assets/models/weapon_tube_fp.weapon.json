@@ -29,12 +29,12 @@
   "centre": [
    0.0,
    0.096,
-   -0.01496
+   -0.022
   ],
   "half_extents": [
    0.068,
    0.696,
-   0.11096
+   0.118
   ],
   "note": "box in the model frame (before the hold offset)"
  },
@@ -43,7 +43,7 @@
   "bounds_min": [
    -0.068,
    -0.6,
-   -0.12592
+   -0.14
   ],
   "bounds_max": [
    0.068,
@@ -51,25 +51,25 @@
    0.096
   ]
  },
- "triangles": 7500,
+ "triangles": 13340,
  "own_sets": {
   "gun": {
-   "size": 1024
+   "size": 2048
   },
   "olive": {
-   "size": 512
+   "size": 1024
   },
   "rubber": {
-   "size": 256
+   "size": 512
   },
   "signal": {
-   "size": 512
+   "size": 1024
   },
   "steel": {
-   "size": 512
+   "size": 2048
   },
   "wood": {
-   "size": 256
+   "size": 512
   }
  },
  "for": "the first-person view only (tools/blender/humans/build_fp.py); the crowd keeps its own"

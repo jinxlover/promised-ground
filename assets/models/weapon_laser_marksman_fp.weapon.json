@@ -72,12 +72,12 @@
   "centre": [
    0.009,
    0.141,
-   -0.01753
+   -0.01755
   ],
   "half_extents": [
    0.043,
    0.52,
-   0.13603
+   0.13605
   ],
   "note": "box in the model frame (before the hold offset)"
  },
@@ -86,7 +86,7 @@
   "bounds_min": [
    -0.034,
    -0.379,
-   -0.15357
+   -0.15359
   ],
   "bounds_max": [
    0.052,
@@ -94,27 +94,27 @@
    0.1185
   ]
  },
- "triangles": 22474,
+ "triangles": 45158,
  "own_sets": {
   "cloth": {
-   "size": 512,
-   "px_per_m": 1727
+   "size": 1024,
+   "px_per_m": 3690
   },
   "glow": {
    "size": 512,
-   "px_per_m": 1742
+   "px_per_m": 2662
   },
   "gun": {
-   "size": 1024,
-   "px_per_m": 1492
+   "size": 2048,
+   "px_per_m": 2992
   },
   "steel": {
-   "size": 1024,
-   "px_per_m": 1839
+   "size": 2048,
+   "px_per_m": 4215
   },
   "wood": {
-   "size": 1024,
-   "px_per_m": 2168
+   "size": 2048,
+   "px_per_m": 4614
   }
  },
  "bolt": {
