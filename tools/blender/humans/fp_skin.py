@@ -18,6 +18,9 @@ COLS, ROWS, TW, TH = 4, 2, 256, 512  # fp_hands.SHEET; a tile is round x along
 # Per tile: (round, along) in centimetres, for noise and folds of the same size everywhere; a finger's joints (share of along); its nail (from, to, half width round).
 SIZE = {0: (15, 7), 1: (17, 9), 2: (6.4, 7), 3: (5.6, 9), 4: (5.9, 9.6), 5: (5.6, 9), 6: (4.9, 7.2)}
 FINGERS = (2, 3, 4, 5, 6)
+# v0.1.6 (fp, round 13): millimetres of relief a unit of the painted height. It was 0.1: a crease 0.06 mm deep and a nail 0.03 mm proud, so the normal map was flat
+# (its spread 0.003) and the hands read in the game as flat pale skin. Skin is about this: a finger's crease 0.3 mm deep, a nail's edge 0.15 mm, pores a hundredth.
+RELIEF = 0.5
 
 
 def _hash(ix, iy, seed):
@@ -103,7 +106,7 @@ def paint():
         dirt = srgb((84, 66, 50)); gr = np.clip(grime, 0, 0.85)
         c = c + (dirt - c) * gr[..., None] * 0.55; r = r + 0.18 * gr; o = o * (1 - 0.15 * gr)
         tx, ty = tile % COLS, tile // COLS
-        col[ty * TH:(ty + 1) * TH, tx * TW:(tx + 1) * TW] = c; height[ty * TH:(ty + 1) * TH, tx * TW:(tx + 1) * TW] = h * 0.1  # mm
+        col[ty * TH:(ty + 1) * TH, tx * TW:(tx + 1) * TW] = c; height[ty * TH:(ty + 1) * TH, tx * TW:(tx + 1) * TW] = h * RELIEF  # mm
         rough[ty * TH:(ty + 1) * TH, tx * TW:(tx + 1) * TW] = np.clip(r, 0.25, 0.85); occ[ty * TH:(ty + 1) * TH, tx * TW:(tx + 1) * TW] = np.clip(o, 0.2, 1)
     # Normals from the relief: mm over each tile's own pixel size (taken from the middle finger's; the hand's are a little larger).
     mm_x, mm_y = SIZE[4][0] * 10 / (TW * 0.94), SIZE[4][1] * 10 / (TH * 0.94)
