@@ -167,7 +167,7 @@ public sealed partial class BattleSim
         if (_steerStay) { if (near) _steerStay = false; return; } if (near) return; // sent away by the player: they stay until he rejoins them
         // v0.1.8 (fp, round 15: placed round him, half of them stood in front and walked single file down his line of fire): a line across his look, steer.squadBack metres behind him,
         // facing where he looks (a drawn line: they face left of it as one looks along it, BattleSim.Hands.cs FrameOf).
-        var yaw = float.IsFinite(_steerRoomYaw) ? _steerRoomYaw : b.Yaw; float fx = MathF.Sin(yaw), fz = MathF.Cos(yaw), back = _d.Steer.SquadBack, half = MathF.Max(0.5f, (n - 1) * _d.Commands.Space / 2);
+        var yaw = float.IsFinite(_steerRoomYaw) ? _steerRoomYaw : b.Yaw; float fx = MathF.Sin(yaw), fz = MathF.Cos(yaw), back = _d.Steer.SquadBack, half = MathF.Max(1, n - 1) * _d.Commands.Space / 2; // one man: still a line, a space long
         float cx = b.X - fx * back, cz = b.Z - fz * back; // along the line: (fz, -fx), so its left is his look
         var o = new Told(OrderKind.Move, q.I, cx - fz * half, cz + fx * half, cx + fz * half, cz - fx * half, What: 1); if (q.Band >= 0) GiveToBand(_squads[q.Band], o); else GiveSquad(q, o);
     }
