@@ -71,7 +71,7 @@ public sealed class WarBar : IPlayPart
     private void Look()
     {
         _kinds.Clear(); if (_war is null) return; _asked = _war.Tick;
-        _every = _war.BuildingKinds; foreach (var k in _every) if (k.Side == Side.Humans && k.CanBuild) _kinds.Add(k);
+        _every = _war.BuildingKinds; foreach (var k in _every) if (k.Side == _side && k.CanBuild) _kinds.Add(k); // v0.2.1 (v021-bugui): the side the person plays
         if (!_open || Available() != _shown.Count) Shown();
     }
     private int Available() { var n = 0; foreach (var k in _kinds) if (k.Locked == "" && k.By(_for)) n++; return n; }
@@ -86,27 +86,31 @@ public sealed class WarBar : IPlayPart
     /// <summary>Build 5 (item 4): whose menu it is, from the command panel (PlayContext.Builder): "engineers" (also with nothing in hand), "plough" (the Construction Vehicle: the same list),
     /// "workers" or "squad" (a rifle squad: no menu, its Trench button takes the trench line). Each list is the kinds whose war.json "builtBy" names that builder.</summary>
     private string _for = "engineers"; private float _barH;
+    /// <summary>v0.2.1 (v021-bugui): the side the person plays. In a war played as the bugs the bar holds the bugs' own buildings (war.json builtBy empty: the "engineers" list), each
+    /// grown where the rules allow (<see cref="IWar.CanBuild"/> answers for the Hive), with no Deconstruct, copy or undo (a bug building is taken back from its own panel).</summary>
+    private Side _side = Side.Humans; private bool Bugs => _side == Side.Bugs;
+    private string Shown(in BuildingInfo k) => Bugs ? BugUi.Building(k.Name, k.Shown) : k.Shown;
     private BuildingInfo? Planned(PlayContext c) { foreach (var k in _kinds) if (k.Number == c.Planning) return k; return null; }
     private void Say(string words) { _said = words; _saidUntil = _now + 3.5f; }
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _mouse = input.Mouse; _overPanel = input.OverPanel; c.DigLabel = false; if (c.Planning < 0 || c.MapOpen || c.Direct != DirectView.None) Places.GhostHand.Clear(); if (_war is null || c.War is null) return; if (_kinds.Count == 0 || _war.Tick - _asked >= (_open ? 10 : 40) || _war.Tick < _asked) Look();
+        _now += input.Dt; _mouse = input.Mouse; _overPanel = input.OverPanel; c.DigLabel = false; var side = BugUi.Me(c); if (side != _side) { _side = side; _asked = -100; _kinds.Clear(); _open = false; } if (c.Planning < 0 || c.MapOpen || c.Direct != DirectView.None) Places.GhostHand.Clear(); if (_war is null || c.War is null) return; if (_kinds.Count == 0 || _war.Tick - _asked >= (_open ? 10 : 40) || _war.Tick < _asked) Look();
         c.DigLabel = !c.MapOpen && c.Direct == DirectView.None && HoleUnder(c); // v0.1.8 (round 2, item 3): in Update, so the man's own line never depends on which part draws first
         if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } data }) _undo.Most = data.Builders.UndoMost;
-        if (input.Ctrl && !input.Alt && c.Direct == DirectView.None) Keys(c, input); // v0.1.2 (ui-build W4): Ctrl+C copy, Ctrl+V paste again, Ctrl+Z undo
+        if (input.Ctrl && !input.Alt && c.Direct == DirectView.None && !Bugs) Keys(c, input); // v0.1.2 (ui-build W4): Ctrl+C copy, Ctrl+V paste again, Ctrl+Z undo
         if (_copy.Active) { if (c.Planning >= 0) Drop(c); _takeUp = false; if (!_copy.Update(c, input, _every, Team(c), Drawing(c).Grid, _undo, Say)) _copy.End(); c.BarOpen = false; return; }
         var bar = c.Map["build"]; var lineHand = c.Planning >= 0 && Planned(c)?.Does.IsLine() == true; if (input.Alt || input.Ctrl && !lineHand) { c.BarOpen = _open && c.Planning < 0; return; } // Ctrl while drawing a line: no snapping
         // The bar closes by itself when the selection changes.
         var count = c.Chosen.Count; if (_open && c.Planning < 0 && (c.ChosenBuilding != _chosenWas || count != _countWas) && (count > 0 || c.ChosenBuilding >= 0)) _open = false; _chosenWas = c.ChosenBuilding; _countWas = count;
-        var builder = c.Builder is "plough" or "workers" or "squad" ? c.Builder : "engineers"; if (builder != _for) { _for = builder; _barH = 0; if (c.Planning < 0) _open = false; Shown(); }
+        var builder = !Bugs && c.Builder is "plough" or "workers" or "squad" ? c.Builder : "engineers"; if (builder != _for) { _for = builder; _barH = 0; if (c.Planning < 0) _open = false; Shown(); }
         var asks = c.PanelAsks; c.PanelAsks = ""; // the command panel's Build, Trench and Deconstruct buttons (CommandPanel.cs)
         if (asks == "trench") Trench(c); else if (asks == "build") /* v0.1.8 (ui, item 5): a squad's Build opens its own list (trench line, barbed wire); its Trench button and B are the trench */ { if (c.Planning >= 0) Drop(c); if (_open) _open = false; else OpenMenu(c); } else if (asks == "deconstruct") Deconstruct(c);
         if (!input.Ctrl && input.Take(bar)) { if (c.Planning >= 0) Drop(c); else if (_for == "squad") Trench(c); else if (_open) _open = false; else OpenMenu(c); } // v0.1.1 (A3 note 12): B with nothing in hand opens the menu; the Build button is the panel's own
-        if (!input.Ctrl && c.Planning < 0 && c.Direct == DirectView.None && !(_open && Letters.Contains(c.Map["deconstruct"])) && input.Take(c.Map["deconstruct"])) // Build 5: the take-up tool's key opens Deconstruct (the place-rules track makes it smart)
+        if (!Bugs && !input.Ctrl && c.Planning < 0 && c.Direct == DirectView.None && !(_open && Letters.Contains(c.Map["deconstruct"])) && input.Take(c.Map["deconstruct"])) // Build 5: the take-up tool's key opens Deconstruct (the place-rules track makes it smart)
             Deconstruct(c);
         if (c.Planning < 0 && !_takeUp && c.Direct == DirectView.None && input.Pressed.Contains(c.Map["pipette"])) Pipette(c, input); // v0.1.2 (ui-build W4): Same building
-        if (c.Planning < 0 && !_open && !_takeUp && c.Direct == DirectView.None && c.Chosen.Count == 0 && c.ChosenMan < 0 && input.Pressed.Contains("R")) TurnOutline(c, input); // R over an outline not yet begun
+        if (!Bugs && c.Planning < 0 && !_open && !_takeUp && c.Direct == DirectView.None && c.Chosen.Count == 0 && c.ChosenMan < 0 && input.Pressed.Contains("R")) TurnOutline(c, input); // R over an outline not yet begun
         if (c.Planning >= 0) Place(c, input);
         else if (_takeUp) TakeUp(c, input);
         else if (_open)
@@ -138,7 +142,7 @@ public sealed class WarBar : IPlayPart
     private int Hovered(PlayContext c, PlayInput input)
     {
         if (_war is null || input.OverPanel || c.Ground(input.Mouse) is not { } m) return -1; if (_war.Tick - _mineAt >= 10 || _war.Tick < _mineAt) { _mineAt = _war.Tick; _mineN = _war.CopyBuildings(_mine); }
-        for (var i = 0; i < _mineN; i++) { ref var b = ref _mine[i]; if (b.Side != Side.Humans || b.Ruin || (uint)b.Kind >= (uint)_every.Count || _every[b.Kind].Does == Purpose.Headquarters) continue; if (Over(b, _every[b.Kind], m)) return i; }
+        for (var i = 0; i < _mineN; i++) { ref var b = ref _mine[i]; if (b.Side != _side || b.Ruin || (uint)b.Kind >= (uint)_every.Count || _every[b.Kind].Does == Purpose.Headquarters) continue; if (Over(b, _every[b.Kind], m)) return i; }
         return -1;
     }
 
@@ -214,7 +218,7 @@ public sealed class WarBar : IPlayPart
         _over = -1; if (_war is null || _at is not { } at || Improves(k) is not { } from) return; if (_war.Tick - _mineAt >= 10 || _war.Tick < _mineAt) { _mineAt = _war.Tick; _mineN = _war.CopyBuildings(_mine); }
         for (var i = 0; i < _mineN; i++)
         {
-            ref var b = ref _mine[i]; if (b.Side != Side.Humans || b.Ruin || b.Built < 1 || b.Doomed || (uint)b.Kind >= (uint)_every.Count || _every[b.Kind].Name != from || !Over(b, _every[b.Kind], at)) continue;
+            ref var b = ref _mine[i]; if (b.Side != _side || b.Ruin || b.Built < 1 || b.Doomed || (uint)b.Kind >= (uint)_every.Count || _every[b.Kind].Name != from || !Over(b, _every[b.Kind], at)) continue;
             _over = b.Number; _at = new Vector2(b.X, b.Z); _yaw = b.Yaw; return;
         }
     }
@@ -279,13 +283,13 @@ public sealed class WarBar : IPlayPart
     /// <summary>v0.1.1 (A3 note 29): "Waiting for iron", or "Waiting for iron and copper", for the goods of a price we don't hold enough of now ("Waiting for goods" when the store counts it as held).</summary>
     private string WaitingFor(Cost cost, int times = 1)
     {
-        if (_war!.Tick - _stocksAt >= 10 || _war.Tick < _stocksAt) { _stocksAt = _war.Tick; _stocksN = _war.CopyStocks(Side.Humans, _stocks); }
+        if (_war!.Tick - _stocksAt >= 10 || _war.Tick < _stocksAt) { _stocksAt = _war.Tick; _stocksN = _war.CopyStocks(_side, _stocks); }
         Span<Good> shortOf = stackalloc Good[8]; var n = 0;
         foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal, Good.Food, Good.Howitzer, Good.Mortar, Good.Steel])
         {
             var need = cost[g] * times; if (need <= 0) continue; var has = 0; for (var i = 0; i < _stocksN; i++) if (_stocks[i].Good == g) has += _stocks[i].Has; if (has < need && n < shortOf.Length) shortOf[n++] = g;
         }
-        if (n == 0) return "Waiting for goods"; var s = "Waiting for "; for (var i = 0; i < n; i++) s += (i == 0 ? "" : i == n - 1 ? " and " : ", ") + _war.NameOf(shortOf[i]).ToLowerInvariant(); return s;
+        if (n == 0) return "Waiting for goods"; var s = "Waiting for "; for (var i = 0; i < n; i++) s += (i == 0 ? "" : i == n - 1 ? " and " : ", ") + (Bugs ? BugUi.Good(_war, shortOf[i]) : _war.NameOf(shortOf[i])).ToLowerInvariant(); return s;
     }
     /// <summary>Build 4 (the owner: workers dig too): a bank or trench line goes to the workers when "Workers dig it" is chosen, else to the chosen Engineers or whoever is free.</summary>
     private bool _byHands;
@@ -310,7 +314,7 @@ public sealed class WarBar : IPlayPart
     {
         Places.GhostHand.Clear(); var dt = Math.Clamp(_now - _drawnAt, 0, 0.25f); _drawnAt = _now;
         if (_war is null || c.War is null || c.MapOpen || c.Direct != DirectView.None) return; // Build 5 (owner): hidden in first person, back on T
-        if (_open || c.Planning >= 0) _have.Refresh(_war); // v0.1.1 (cards, A4.4): what is in store, for the red numbers on the tiles, the card and the placing label
+        if (_open || c.Planning >= 0) _have.Refresh(_war, _side); // v0.1.1 (cards, A4.4): what is in store, for the red numbers on the tiles, the card and the placing label
         Waiting(c, ui); // Build 5: ordered ghosts that wait (a flashing icon) and what each waits for under the mouse
         var inHand = Planned(c); Places.OreYard.Placing = inHand is { Does: Purpose.Mine }; Places.OreYard.PlacingPatch = Places.OreYard.Placing && _guess.Can ? _guess.Patch : -1; // v0.1.2 (ui-build W4): bright field edges with an Ore Mine in hand
         if (inHand is { } k) Ghost(c, ui, k); if (_takeUp) TakeUpGhost(c, ui); _decon.Marks(c, ui); Lines(ui); Edge(c, ui, dt); if (_copy.Active) _copy.Draw(c, ui, _every);
@@ -324,11 +328,11 @@ public sealed class WarBar : IPlayPart
         if (_for == "squad") return; var wide = 4 * 92f + 22; var bottom = new Vector2(ui.Size.X - 164 - wide, ui.Size.Y - 8);
         if (ui is Ui u) { if (u.Where("orders.block", out var block)) { wide = block.Size.X; bottom = block.At - new Vector2(0, 6); } if (_barH <= 0 && u.Where("panel build", out var was)) _barH = was.Size.Y; }
         var room = MathF.Max(160, bottom.Y - 60); var tall = _barH > 0 ? MathF.Min(_barH, room) : 380; var at = new Vector2(bottom.X, bottom.Y - tall);
-        if (ui.Panel("build", _for switch { "plough" => "Build: Construction Vehicle", "workers" => "Build: labourers", _ => "Build" }, at, new Vector2(wide, _barH > room ? room : 0), false))
+        if (ui.Panel("build", Bugs ? BugUi.Word("bar.title", "Grow") : _for switch { "plough" => "Build: Construction Vehicle", "workers" => "Build: labourers", _ => "Build" }, at, new Vector2(wide, _barH > room ? room : 0), false))
         {
             // v0.1.1 (item 19, A3 note 13, the owner): one list, no tabs, nothing locked shown, no Make list (units are made at the ship, recipes at each works).
-            if (_for is "engineers" or "plough" or "workers") { ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 176)) Deconstruct(c); } // Build 5 (item 11, the owner): one Deconstruct for everything
-            if (_for is "engineers" or "plough") Tools(c, ui); // v0.1.2 (ui-build W4): Copy, Undo, the pages, saved layouts
+            if (!Bugs && _for is "engineers" or "plough" or "workers") { ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 176)) Deconstruct(c); } // Build 5 (item 11, the owner): one Deconstruct for everything
+            if (!Bugs && _for is "engineers" or "plough") Tools(c, ui); // v0.1.2 (ui-build W4): Copy, Undo, the pages, saved layouts
             ui.Text(Help(c), Ui.Dim, 14);
             // v0.1.1 (cards, A4 note 26, the owner): picture tiles, each with its name and price in icons (red where short) and its letter in the corner; resting the mouse on one shows its card
             // beside the bar, and the card of what is in hand stays there while placing.
@@ -337,12 +341,12 @@ public sealed class WarBar : IPlayPart
             for (var i = first; i < end; i++)
             {
                 var k = _shown[i]; if ((i - first) % across != 0) ui.SameLine(); ui.Call("build." + k.Name); var picture = CostCard.BuildingPicture(k.Name);
-                if (ui is not Ui t) { if (ui.Tile(picture, k.Shown, tile)) Pick(c, k); continue; }
-                if (t.Tile(picture, k.Shown, tile, null, k.Cost, _have.Have)) Pick(c, k);
+                if (ui is not Ui t) { if (ui.Tile(picture, Shown(k), tile)) Pick(c, k); continue; }
+                if (t.Tile(picture, Shown(k), tile, null, k.Cost, _have.Have)) Pick(c, k);
                 var spot = t.LastTile; var letter = LetterOf(i); if (letter != "") ui.TextAt(spot.At + new Vector2(5, 3), letter, Ui.Glow, 12); // v0.1.2 (board q50): the letters of the page shown
-                if (t.LastHover) { t.Card(picture, k.Shown, CardMeans(k), k.Cost, k.Does == Purpose.Trench ? 0 : k.Seconds /* v0.1.3 (#35): a trench's time is for each metre */, _have.Have, 0, null, null, true, PricePer(k), TimePer(k, false)); hovered = true; } // v0.1.1b (note 11): on top of the menu, not over the middle
+                if (t.LastHover) { t.Card(picture, Shown(k), CardMeans(k), k.Cost, k.Does == Purpose.Trench ? 0 : k.Seconds /* v0.1.3 (#35): a trench's time is for each metre */, _have.Have, 0, null, null, true, PricePer(k), TimePer(k, false)); hovered = true; } // v0.1.1b (note 11): on top of the menu, not over the middle
             }
-            if (!hovered && Planned(c) is { } held && ui is Ui panel) panel.Card(CostCard.BuildingPicture(held.Name), held.Shown, held.Means /* v0.1.8 (ui): in hand, the help line above says how to lay it */, held.Cost, TrenchSeconds(held) /* v0.1.3 (#35) */, _have.Have, 0, null, null, true, PricePer(held), TimePer(held, true)); // v0.1.3 (playtest #23): the card of what is in hand stays on the build panel, never over the field
+            if (!hovered && Planned(c) is { } held && ui is Ui panel) panel.Card(CostCard.BuildingPicture(held.Name), Shown(held), held.Means /* v0.1.8 (ui): in hand, the help line above says how to lay it */, held.Cost, TrenchSeconds(held) /* v0.1.3 (#35) */, _have.Have, 0, null, null, true, PricePer(held), TimePer(held, true)); // v0.1.3 (playtest #23): the card of what is in hand stays on the build panel, never over the field
             if (Pages > 1) { ui.Call("build.page"); if (ui.Button(PageWords(), 176)) _page = (_page + 1) % Pages; } // v0.1.2 (board q50): Tab, or this, flips the letters to the next twelve
             ui.Space(2);
             if (_for == "engineers" && c.Planning >= 0 && Planned(c) is { } dug && dug.Does.IsDug()) { ui.Call("build.diggers"); if (ui.Button(_byHands ? "Dug by: labourers" : "Dug by: Engineers", 176)) { _byHands = !_byHands; Say(_byHands ? "Labourers dig it" : "Engineers dig it"); } }
@@ -385,7 +389,7 @@ public sealed class WarBar : IPlayPart
     {
         var n = _war!.CopyBuildings(_all); for (var i = 0; i < n; i++)
         {
-            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans) continue; var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var e = a + dir * b.Long;
+            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != _side) continue; var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var e = a + dir * b.Long;
             ui.Line(a, e, Can with { W = 0.45f }, 2); var n2 = Dirtside.Sim.Battle.LineStretches.Count(b.Long, _step, _least); // Build 5 (item 6): each finished stretch solid (any order: BuildingNow.Dug)
             for (var k = 0; k < n2; k++) { if ((b.Dug >> k & 1) == 0) continue; var (s0, s1) = Dirtside.Sim.Battle.LineStretches.Span(b.Long, _step, _least, k); ui.Line(a + dir * s0, a + dir * s1, Can, 4); }
         }
@@ -470,7 +474,7 @@ public sealed class WarBar : IPlayPart
         var flash = MathF.Max(0.1f, InterfaceData.Now.Ghost.Flash); var on = 0.55f + 0.45f * MathF.Cos(_now * MathF.Tau / flash); var mouse = c.Planning < 0 && !_overPanel ? c.Ground(_mouse) : null; var hovered = -1;
         for (var i = 0; i < _mineN; i++)
         {
-            ref var b = ref _mine[i]; if (b.Side != Side.Humans || b.Ruin || b.Built >= 1 && !b.Waiting || (uint)b.Kind >= (uint)_every.Count) continue; var k = _every[b.Kind];
+            ref var b = ref _mine[i]; if (b.Side != _side || b.Ruin || b.Built >= 1 && !b.Waiting || (uint)b.Kind >= (uint)_every.Count) continue; var k = _every[b.Kind];
             if (b.Waiting && b.Short != Good.None && ui is Ui u && u.Project is { } project && project(new Vector2(b.X, b.Z), MathF.Max(2, k.Height) + 2.5f, out var at) && at.X > -30 && at.Y > -30 && at.X < ui.Size.X + 30 && at.Y < ui.Size.Y + 30)
             {
                 var box = new Vector2(22, 22); ui.Box(at - box / 2, box, Waits with { W = 0.85f * on }, 5); ui.TextAt(at, "!", Dark with { W = on }, 17, true); // the flashing icon: goods are short (Build 5 gaps: only while they are)
@@ -488,7 +492,7 @@ public sealed class WarBar : IPlayPart
         if (c.Planning >= 0 || _overPanel || c.Ground(_mouse) is not { } m) return false; if (_war!.Tick - _mineAt >= 10 || _war.Tick < _mineAt) { _mineAt = _war.Tick; _mineN = _war.CopyBuildings(_mine); }
         for (var i = 0; i < _mineN; i++)
         {
-            ref var b = ref _mine[i]; if (b.Side != Side.Humans || b.Ruin || b.Built >= 1 && !b.Waiting || (uint)b.Kind >= (uint)_every.Count || b.Long <= 0) continue; var k = _every[b.Kind];
+            ref var b = ref _mine[i]; if (b.Side != _side || b.Ruin || b.Built >= 1 && !b.Waiting || (uint)b.Kind >= (uint)_every.Count || b.Long <= 0) continue; var k = _every[b.Kind];
             if (Over(b, k, m)) return b.Built > 0 && k.Does.IsDug();
         }
         return false;
@@ -507,7 +511,7 @@ public sealed class WarBar : IPlayPart
     private void Words(in BuildingInfo k, Vector2 a, Vector2 here, bool line)
     {
         _say2 = _say3 = ""; if (!_guess.Can) { Say1(_guess.Why); return; } var free = CostCard.Free(k.Cost); var seconds = _byHands && k.Does.IsDug() ? 0 : _guess.Seconds; // v0.1.1 (cards): the price as icons after the words
-        if (!line) Say1(_over >= 0 ? "Improve" : k.Shown, free && seconds <= 0 ? null : k.Cost, seconds); else if (_from is null) Say1(k.Shown); // v0.1.3 (playtest #23): no card over the field; one small line by the ghost, its name and price
+        if (!line) Say1(_over >= 0 ? "Improve" : Shown(k), free && seconds <= 0 ? null : k.Cost, seconds); else if (_from is null) Say1(Shown(k)); // v0.1.3 (playtest #23): no card over the field; one small line by the ghost, its name and price
         else Say1($"{k.Shown}: {Vector2.Distance(a, here):0} m{(free ? "" : $", each {_step:0} m")}", free && seconds <= 0 ? null : k.Cost, seconds);
         if (k.Does is Purpose.Mine && _guess.Patch >= 0)
         {

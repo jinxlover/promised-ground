@@ -565,6 +565,8 @@ data/battle/weapons.json
 data/battle/bodies.json
 data/battle/tactics.json
 data/battle/bastion.json
+# v0.2.1 (v021-bugui): the bugs' own words for a war played as the bugs (src/Dirtside/Play/BugNames.cs); missing, the screen shows the usual words
+data/bug_names.json
 # What names.json stands in with (PlacesPart.Find), and what the war's ground and trench dressing load.
 assets/places/house.place
 assets/places/machine_arm.place

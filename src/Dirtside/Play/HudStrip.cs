@@ -124,18 +124,23 @@ public sealed class HudStrip
     /// <summary>Every 10 ticks: the side's stocks, and new words only where a number changed.</summary>
     private void Refresh(IWar war)
     {
-        if (war.Tick - _asked < 10 && war.Tick >= _asked) return; _asked = war.Tick; var n = war.CopyStocks(Side.Humans, _stock); _cellsN = 0;
+        if (war.Tick - _asked < 10 && war.Tick >= _asked) return; _asked = war.Tick;
+        var side = BugUi.Playing(war) ? Side.Bugs : Side.Humans; if (side != _side) { _side = side; foreach (var c in _cells) c.Name = ""; } // v0.2.1 (v021-bugui): the side the person plays; its words anew
+        var n = war.CopyStocks(side, _stock); _cellsN = 0;
+        if (side == Side.Bugs) { foreach (var g in BugGoods) Put(war, Find(n, g)); return; } // the Hive's stores: iron, copper, coal and sap
         foreach (var g in UiStyle.Goods) Put(war, Find(n, g));
         if (Array.IndexOf(UiStyle.Goods, Good.Rockets) < 0 && Find(n, Good.Rockets) is { } r && (r.Most > 0 || r.Has > 0)) Put(war, r); // Build 5: rockets, once Rocketry gives them room (or some are held)
         if (Array.IndexOf(UiStyle.Goods, Good.Steel) < 0 && Find(n, Good.Steel) is { Has: > 0 } st) Put(war, st); // v0.1.1 (A5): steel, once some is held
         foreach (var g in (ReadOnlySpan<Good>)[Good.Howitzer, Good.Mortar]) if (Array.IndexOf(UiStyle.Goods, g) < 0 && Find(n, g) is { Ready: > 0 } s) Put(war, s); // only while there are some
     }
+    /// <summary>v0.2.1 (v021-bugui): what the Hive keeps, in a war played as the bugs.</summary>
+    private static readonly Good[] BugGoods = [Good.Iron, Good.Copper, Good.Coal, Good.Food]; private Side _side = Side.Humans;
     private StockNow Find(int n, Good g) { for (var i = 0; i < n; i++) if (_stock[i].Good == g) return _stock[i]; return new StockNow(g, 0, 0, 0); }
 
     private void Put(IWar war, in StockNow s)
     {
         if (_cellsN == _cells.Length) return; var c = _cells[_cellsN++]; var ready = Math.Max(0, s.Ready); if (c.Good == s.Good && c.Ready == ready && c.Most == s.Most && c.In == s.In && c.Out == s.Out && c.Name != "") return;
-        if (c.Good != s.Good || c.Name == "") { c.Good = s.Good; c.Name = war.NameOf(s.Good); var look = WarLook.Of(s.Good); c.Square = new Vector4(look, 1); c.Call = "strip." + c.Name.ToLowerInvariant(); c.Icon = CostCard.SmallIconOf(s.Good); }
+        if (c.Good != s.Good || c.Name == "") { c.Good = s.Good; c.Name = _side == Side.Bugs ? BugUi.Good(war, s.Good) : war.NameOf(s.Good); var look = WarLook.Of(s.Good); c.Square = new Vector4(look, 1); c.Call = "strip." + c.Name.ToLowerInvariant(); c.Icon = CostCard.SmallIconOf(s.Good); }
         c.Ready = ready; c.Most = s.Most; c.In = s.In; c.Out = s.Out; c.Amount = Num(ready); c.Fill = s.Most > 0 ? ready / (float)s.Most : 0;
         var net = s.In - s.Out; c.Rate = s.In == 0 && s.Out == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{(net >= 0 ? "+" : "")}{net:0.#}");
         c.Low = net < 0 && ready < -net * MathF.Max(0, InterfaceData.Now.LowStock.Minutes); c.RateInk = net >= 0 ? Green : c.Low ? Amber : Ui.Dim; // amber: it falls, and less than five minutes are left (interface.json lowStock.minutes)
