@@ -101,7 +101,7 @@ public sealed class NewWar(PlayApp app)
 
     private void Begin(SettingsState state, BattleNumber bold, BattleNumber? delay)
     {
-        state.Set(bold, _bold / 100); if (delay is not null && _quickTouched) state.Set(delay, QuickDelay[_quick]); PutSides(state); if (state.SaveLast() is { } e) app.Menu.Trouble = e; var war = Setup(); app.Remember(app.Settings with { War = war, Planet = _name }); app.Begin(app.Setup with { Seed = NumberOf(_name), War = war, Data = state.MakeBattleFiles() });
+        state.Set(bold, _bold / 100); if (delay is not null && _quickTouched) state.Set(delay, QuickDelay[_quick]); PutSides(state); if (state.SaveLast() is { } e) app.Menu.Trouble = e; var war = Setup(); app.Remember(app.Settings with { War = war, Planet = _name }); app.Begin(app.Setup with { Seed = NumberOf(_name), War = war, Data = state.MakeBattleFiles(), Spectate = false }); // v0.1.5 fix: New Game is always a war, even after a Spectate battle
     }
 
     /// <summary>A third of a second after the last change the planet is made anew; never two at once.</summary>

@@ -59,7 +59,7 @@ public sealed class SettingsPart : IPlayPart
 
     private void Again(PlayContext c)
     {
-        Remember(); try { c.Begin(c.Setup with { Bugs = (int)State[Bugs], Men = (int)State[Men], Data = State.MakeBattleFiles() }); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Say("The battle files could not be written: " + e.Message, true); }
+        Remember(); try { c.Begin(c.Setup with { Bugs = (int)State[Bugs], Men = (int)State[Men], Data = State.MakeBattleFiles(), Spectate = false }); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Say("The battle files could not be written: " + e.Message, true); }
     }
 
     public void OnTick(PlayContext c) => Counts.Tick(c.Battle);
