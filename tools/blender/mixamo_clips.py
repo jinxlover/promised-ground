@@ -236,12 +236,13 @@ def retarget(name, c, who):
         target[s] = out
     # rifle grip on Mixamo's hands
     hold = {"R": "R", "L": "L"}.get(mode); one_hand = False
+    tube = c.get("tube") if mode == "T" else None   # v0.1.6 (fp): the launcher's tube on his right shoulder (tube_place)
     # review: how much both hands hold the rifle, per frame, eased over about a third of a second. Taken frame by frame, a hand
     # leaving the rifle (a reload, a flinch) swung it 20-30 degrees in two frames (a snap of up to 500 deg/s).
     W2 = np.ones(N)
-    if hold:
+    if hold or tube == "aim":
         for t in range(N):
-            if hold == "R": m_ = np.linalg.norm(ta[t, ix["RightHand"]] + orthonorm(Ra[t, ix["RightHand"]]) @ G["mix_right"] @ G["mix_left_at"] - ta[t, ix["LeftHand"]]) * sc
+            if hold in ("R", None): m_ = np.linalg.norm(ta[t, ix["RightHand"]] + orthonorm(Ra[t, ix["RightHand"]]) @ G["mix_right"] @ G["mix_left_at"] - ta[t, ix["LeftHand"]]) * sc
             else: m_ = np.linalg.norm(ta[t, ix["LeftHand"]] + orthonorm(Ra[t, ix["LeftHand"]]) @ G["mix_left"] @ G["mix_right_at"] - ta[t, ix["RightHand"]]) * sc
             W2[t] = 1.0 - smoothstep(0.12, 0.22, m_)
         k = 5; box = np.ones(2 * k + 1) / (2 * k + 1)
@@ -291,7 +292,9 @@ def retarget(name, c, who):
             if mode == "chest":
                 cur = G["aim_R"][:, 1].copy(); cur[1] = 0; Rifle = rot_min(norm(cur), np.array([1.0, 0, 0])) @ G["aim_R"]
             wt = {"Right": 1.0, "Left": 1.0}
-        if Rifle is not None:
+        if tube:
+            misses.append(tube_place(name, c, tube, t, Rw, root, P, Ra, ta, ix, G, W2, N))
+        elif Rifle is not None:
             # our hands onto our rifle. Where our left arm can't reach the rifle where Mixamo holds it, the rifle moves toward
             # the left hand (it hangs from it in the game), and the right hand follows: a few rounds settle both.
             for _ in range(4):
@@ -319,6 +322,125 @@ def retarget(name, c, who):
             at_ = IX[f"{s}ArmTwist"]; a_ = IX[f"{s}Arm"]; Rw[at_] = Rw[a_] @ BR[a_].T @ BR[at_]
         Rw_all[t] = Rw; root_all[t] = root
     return dict(Rw=Rw_all, root=root_all, closing=closing, speed=speed, scale=sc, source=src, frames=[a, b], planted=planted, misses=misses, loops=loops, travel=travel, mode=mode)
+
+
+# ---------------------------------------------------------------------------------------------------------------- the launcher's tube
+# v0.1.6 (fp, owner 8 Dec 2026: "needs to be held over the shoulder not under the arm like a rifle"). Mode T: the tube rests on his right shoulder, carried and fired.
+# The Rifle joint keeps its meaning for the left hand (the rifle's left grip, so the skeleton, which hangs the Rifle joint from the left hand, is unchanged); the tube's
+# own frame sits TUBE_BACK behind it along the bore (CrowdPart.TubeBack, build_fp.TUBE_BACK). Per frame: the bore (aim: the rise of Mixamo's rifle line, turned onto his aim;
+# ahead: his aim, level; carry: his chest's forward; each raised by "pitch" degrees; "square": the rifle's bladed chest turned to face the aim first), the tube laid on the top of his right shoulder (started at SHOULDER on the collarbone, then let down until it rests on his skin and pushed
+# out of his neck, head and shoulder), then both hands put on its grips by IK: the left on the tube where the rifle's handguard would be, the right round the trigger grip.
+# "reload": his right hand goes to the back of the tube (a fresh rocket) and back while the tube dips by "dip" degrees.
+TUBE_BACK = 0.10                        # the tube's own origin, behind the Rifle joint along the bore (m): his left hand 0.39 m along it, the right on the grip at 0.21
+TUBE_REST = -0.15                       # where along the tube (its own y) it rests on the shoulder: the rubber pad (build_lasers.build_tube), 0.36 m behind the grip
+TUBE_R = 0.05                           # the tube's radius with its clamp bands
+TUBE_SPAN = (-0.62, 0.55)               # the tube's length, its own y
+SHOULDER = np.array([-0.005, 1.545, 0.17])   # start: above his right collarbone (bind, m; +X forward, +Z right)
+GRIP_R = np.array([0.0, 0.206 - TUBE_BACK + 0.012, -0.058 + 0.030])  # the tube's trigger grip (its own y 0.206, z -0.058) against the rifle's pistol grip (-0.012, -0.030), Rifle joint frame
+REAR = np.array([0.075, -0.55, -0.02])   # reloading, his right hand at the back of the tube (tube's own frame)
+SHOULDER_JOINTS = ("Spine1", "Spine2", "Neck", "RightShoulder", "RightArm", "RightArmTwist")   # what the tube rests on
+HEAD_JOINTS = ("Head",)                                                                # what leans aside from it
+_TUBE_SKIN = {}
+
+
+def tube_skin(Rw, P, which):
+    """His chest and right shoulder ("rest"), or his neck and head ("head"), as posed: the points the tube rests on, or must never pass through."""
+    if which not in _TUBE_SKIN:
+        g = model("soldier_rifle"); sub = np.nonzero(np.isin(g.dom, [IX[n] for n in (SHOULDER_JOINTS if which == "rest" else HEAD_JOINTS)]))[0]
+        _TUBE_SKIN[which] = (g, sub, np.c_[g.pos[sub], np.ones(len(sub))])
+    g, sub, vh = _TUBE_SKIN[which]
+    G4 = np.zeros((J, 4, 4)); G4[:, :3, :3] = Rw; G4[:, :3, 3] = P; G4[:, 3, 3] = 1; Sm = G4 @ g.IBM; v = np.zeros((len(sub), 3))
+    for k in range(4): v += g.weights[sub, k:k + 1] * np.einsum("vab,vb->va", Sm[g.joints[sub, k]][:, :3, :], vh)
+    return v
+
+
+def tube_pen(O, bore, V):
+    """How far the deepest point of V is inside the tube (m; <= 0: none), and the push square to the bore that takes the tube off it."""
+    d = V - O; s = d @ bore; m = (s > TUBE_SPAN[0]) & (s < TUBE_SPAN[1])
+    if not m.any(): return 0.0, np.zeros(3)
+    rp = d[m] - np.outer(s[m], bore); dist = np.linalg.norm(rp, axis=1) + 1e-9; pen = TUBE_R - dist; k = int(np.argmax(pen))
+    return float(pen[k]), -rp[k] / dist[k] * (pen[k] + 0.0005)
+
+
+def tube_rest(A, bore, up, V):
+    """The tube's axis point: let down from well above A (along up) until it touches V, then out of whatever it touches, square to the bore."""
+    O = A + up * 0.12
+    for _ in range(60):
+        pen, push = tube_pen(O - up * 0.004, bore, V)
+        if pen > 0: break
+        O = O - up * 0.004
+    for _ in range(20):
+        pen, push = tube_pen(O, bore, V)
+        if pen <= 0.0005: break
+        O = O + push
+    return O
+
+
+def tube_place(name, c, tube, t, Rw, root, P, Ra, ta, ix, G, W2, N):
+    """Mode T for frame t: the tube on his right shoulder and his hands on it (Rw changed in place). Returns how far a hand is off its grip (m)."""
+    S2, RS = IX["Spine2"], IX["RightShoulder"]; u = t / max(1, N - 1); Y = np.array([0.0, 1, 0])
+    if c.get("square") is not None:   # the rifle's bladed stance squared up to the aim ("square": the chest's turn left of the aim, degrees), his head kept looking where it looked
+        f = (Rw[S2] @ BR[S2].T) @ np.array([1.0, 0, 0]); delta = math.radians(c["square"]) - math.atan2(-f[2], f[0])
+        for j, share in (("Spine", 0.3), ("Spine1", 0.3), ("Spine2", 0.4)):
+            D = axis_turn(Y, share * delta)
+            for k in RIG.below(IX[j]): Rw[k] = D @ Rw[k]
+        D = axis_turn(Y, -delta)
+        for k in RIG.below(IX["Neck"]): Rw[k] = D @ Rw[k]
+        P = RIG.positions(Rw, root)
+    C = Rw[S2] @ BR[S2].T
+    bump = float(smoothstep(0.15, 0.35, u) * (1 - smoothstep(0.7, 0.9, u))) if c.get("reload") else 0.0
+    if tube == "aim":   # along the line Mixamo's hands hold the rifle on (its pitch kept, the roll levelled)
+        mR = orthonorm(Ra[t, ix["RightHand"]]); Rm = mR @ G["mix_right"]; other = ta[t, ix["LeftHand"]] - ta[t, ix["RightHand"]]
+        Rm = slerp_m(Rm, rot_min(Rm @ G["mix_left_at"], other) @ Rm, float(W2[t])); b = norm(Rm[:, 1].copy())
+        bore = np.array([math.sqrt(max(0.0, 1 - b[1] * b[1])), b[1], 0.0])   # its rise kept, turned onto his aim (the clip's forward: the rules aim along the body's turn)
+    elif tube == "ahead":   # along his aim (the clip's forward), level before "pitch"
+        bore = np.array([1.0, 0, 0])
+    else:   # carry: along his chest's forward
+        f = C @ np.array([1.0, 0, 0]); f[1] = 0; bore = norm(f)
+    pitch = math.radians(c.get("pitch", 0.0) - c.get("dip", 0.0) * bump)
+    flat = np.array([bore[0], 0.0, bore[2]]); flat = norm(flat) if np.linalg.norm(flat) > 1e-6 else np.array([1.0, 0, 0]); side = norm(np.cross(flat, np.array([0.0, 1, 0])))
+    bore = axis_turn(side, pitch) @ bore
+    right = norm(np.cross(bore, np.array([0.0, 1, 0]))); up = np.cross(right, bore); Tm = np.stack([right, bore, up], 1)
+    Cs = Rw[RS] @ BR[RS].T; A = P[RS] + Cs @ (SHOULDER - BIND[RS][:3, 3])
+    O = tube_rest(A, bore, up, tube_skin(Rw, P, "rest")) - bore * TUBE_REST
+    # His head leans left, off the tube (the rifle's aim had his cheek down on the stock where the tube now is): turned at the neck about the bore, a little more each
+    # step, until no point of his head or neck is inside it.
+    lean = 0.0
+    if c.get("upright", c.get("square") is not None):   # his head up off the rifle's stock, looking along the tube (it lay down on the stock, where the tube now lies)
+        H = IX["Head"]; Hr = Rw[H] @ BR[H].T; hf, hu = Hr @ np.array([1.0, 0, 0]), Hr @ Y
+        want_f = norm(np.array([bore[0], 0.0, bore[2]])); src = np.stack([hf, hu, np.cross(hf, hu)], 1); src = orthonorm(src)
+        dst = orthonorm(np.stack([want_f, Y, np.cross(want_f, Y)], 1)); D = dst @ src.T; nk = IX["Neck"]
+        for k in RIG.below(nk): Rw[k] = D @ Rw[k]
+    nk = IX["Neck"]; base = {k: Rw[k].copy() for k in RIG.below(nk)}
+    def leaned(a):   # his neck and head turned a degrees to the left about the bore; how far the tube is then inside his head
+        D = axis_turn(bore, -math.radians(a))
+        for k, R0 in base.items(): Rw[k] = D @ R0
+        return tube_pen(O, bore, tube_skin(Rw, RIG.positions(Rw, root), "head"))[0]
+    if leaned(0.0) > 0.002:   # the least lean that clears (in steps, then halved twice), so it eases from frame to frame
+        hi = 3.0
+        while hi < 48 and leaned(hi) > 0.002: hi += 3.0
+        lo = hi - 3.0
+        for _ in range(3):
+            mid = 0.5 * (lo + hi)
+            if leaned(mid) > 0.002: lo = mid
+            else: hi = mid
+        leaned(hi); lean = hi
+    Q = O + Tm @ np.array([0.0, TUBE_BACK, 0.0])   # the Rifle joint
+    for _ in range(3):
+        for s, at, R_, t_ in (("Left", Q, G["left_R"], G["left_t"]), ("Right", Q + Tm @ GRIP_R, G["right_R"], G["right_t"])):
+            handR = Tm @ R_.T; handP = at - handR @ t_
+            if s == "Right" and bump > 0: handP = handP + bump * ((O + Tm @ REAR) - handP)
+            two_bone(Rw, root, IX[f"{s}Arm"], IX[f"{s}ForeArm"], IX[f"{s}Hand"], handP, False)
+            D = handR @ Rw[IX[f"{s}Hand"]].T
+            for k in RIG.below(IX[f"{s}Hand"]): Rw[k] = D @ Rw[k]
+        Rw[IX["Rifle"]] = Tm
+    P2 = RIG.positions(Rw, root); miss_l = float(np.linalg.norm(P2[IX["Rifle"]] - Q))
+    right_at = (Q + Tm @ GRIP_R) - (Tm @ G["right_R"].T) @ G["right_t"]; miss_r = float(np.linalg.norm(P2[IX["RightHand"]] - right_at)) if bump < 0.01 else 0.0
+    TUBE_LOG.append((name, t, O.tolist(), miss_l, miss_r, lean))
+    return max(miss_l, miss_r)
+
+
+TUBE_LOG = []
 
 
 def finish(name, c, r, kind):
@@ -487,6 +609,7 @@ def main():
             rep.update({"seq": c["seq"], "mixamo": r["source"], "mode": c["mode"]})
             written = []
             for kind in kinds:
+                if c.get("only") and kind not in c["only"]: continue   # v0.1.6 (fp): the launcher's tube clips are the rifleman's only (he wears the rifleman)
                 if (name == "burst") != (kind == "soldier_gunner") and name in ("burst", "fire"): continue   # the gunner fires bursts only
                 path = os.path.join(ANIM, f"{kind}_{name}.wlanim"); write_clip(path, NAMES, PARENTS, FPS, 1 if r["loops"] else 0, root.copy(), q.copy()); written.append(path)
             err = decoded_matches(written[0], root, q); rep["decode_mm"] = round(err * 1000, 2)

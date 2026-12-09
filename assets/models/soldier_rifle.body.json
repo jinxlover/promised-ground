@@ -269,6 +269,23 @@
   "up_from_stomach",
   "kneel_body",
   "hand_over",
-  "crew_lay_seat"
+  "crew_lay_seat",
+  "tube_idle",
+  "tube_walk",
+  "tube_run",
+  "tube_aim",
+  "tube_fire",
+  "tube_reload",
+  "tube_kneel_aim",
+  "tube_kneel_fire",
+  "tube_crouch_walk",
+  "tube_prone_aim",
+  "tube_kneel_reload",
+  "tube_prone_fire",
+  "tube_prone_reload",
+  "tube_stand_to_kneel",
+  "tube_kneel_to_stand",
+  "tube_kneel_to_prone",
+  "tube_prone_to_kneel"
  ]
 }

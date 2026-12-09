@@ -981,6 +981,15 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **The cheek lobes** | The shield's back corners swept out and back over the sides of the head, one piece with it, each with a ridge that splits the eyes above and below | They push the loosened earth sideways and pack it into the tunnel walls (a mole cricket's way), so little has to be carried out. The ridge keeps grit out of the eyes in the cut (a dung beetle's canthus) | The eyes are pushed far apart and back: little sight straight ahead |
 | **The mouth under the shield** | Jaws, lip and palps tucked under the spade, showing in the arch of the notch | Under cover while it digs; the earth it cuts passes over, not into, the mouth | The joint between head shield and neck is soft and open from below (8.17's price stays) |
 
+### 8.29 v0.1.6 (fp): register lines, written before anything is modelled (8 December 2026)
+*The owner (8 December 2026): the launcher "needs to be held over the shoulder not under the arm like a rifle".*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Launcher's tube on the shoulder** | The tube lies on top of his right shoulder, its back end behind him, right hand on the trigger grip under it, left hand under the tube ahead of it, his head leaning left beside it | The back-blast must go out behind him, over the men beside him, never into his own legs; the tube is too long and heavy to point from the hip | He can't see to his right while it is up; his head is beside the flame |
+| **Rubber shoulder pad** *(on the first-person tube)* | A flat black rubber block under the tube where it lies on his shoulder, just behind the grip | Bare iron on the collarbone slips and bruises; the pad marks where it rests | None |
+| **Rear sight ring** *(on the first-person tube)* | A small folding iron ring on top of the tube, a hand's width behind the frame sight | With only the front frame a man can't tell if he holds the tube level: the ring and the frame's post in line is a straight shot | A sight that folds can be knocked flat |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 

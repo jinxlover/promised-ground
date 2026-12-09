@@ -32,6 +32,9 @@ public sealed record CrowdSource(Model Model, AnimClip[] Clips, Dictionary<strin
     public Dictionary<string, int> Extra { get; init; } = [];
     /// <summary>Parts always put away (body.json "stowed": the worker's rifle). Never a wound.</summary>
     public string[] Stowed { get; init; } = [];
+    /// <summary>v0.1.6 (fp): a first-person model's own clips for the held view, by act (body.json "held": {"Aim": "tube_aim", ...}, each one of its extras): the launcher's
+    /// arms hold the tube on his shoulder, not where the rifleman's clips hold a rifle. Empty: the held view plays the acts' clips.</summary>
+    public Dictionary<string, int> Held { get; init; } = [];
 }
 
 /// <summary>One kind ready to draw: packed levels of detail, every clip baked to rows of joint matrices, acts by number.</summary>
@@ -225,7 +228,10 @@ public sealed partial class CrowdKind
                 { Own = pa.TryGetProperty("own"u8, out var own) ? new Vector4(Colour(own), 1) : default, Machine = pa.GetProperty("zones"u8).GetString() == "machine" }; // Build 4: the worker's smock, its own zone (default pale)
             }
             string[] stowed = root.TryGetProperty("stowed"u8, out var st) ? [.. st.EnumerateArray().Select(j => j.GetString()!)] : [];
-            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra, Stowed = stowed };
+            var held = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            if (root.TryGetProperty("held"u8, out var he)) foreach (var h in he.EnumerateObject()) // v0.1.6 (fp): a listed clip that isn't one of his extras is a load error naming the file
+                    held[h.Name] = extra.TryGetValue(h.Value.GetString()!, out var hc) ? hc : throw new AssetException(json, $"the held clip '{h.Value.GetString()}' is not one of its extras");
+            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra, Stowed = stowed, Held = held };
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException)
         {
@@ -471,7 +477,10 @@ public sealed class IdleTable
     /// <summary>Clips a soldier loads for no act, for his poses.</summary>
     public static readonly string[] ExtraClips = ["kneel_aim", "prone_aim", "slide", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", "crew_lay_seat", .. BetweenClips]; // Build 5 (gaps): "slide", feet first, for the driven man (CrowdPart plays it while the rules say he slides). v0.1.2 (B11): the rest, Mixamo moves
     /// <summary>v0.1.2 (B11): extras a man loads only from his own files (no shared WinterLine clip stands in for them).</summary>
-    public static readonly string[] OwnOnly = ["up_from_back", "up_from_stomach", "kneel_body", "hand_over", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", "crew_lay_seat", .. BetweenClips]; // v0.1.6 (crews): the howitzer tank's layer at the sight from his seat
+    /// <summary>v0.1.6 (fp): the launcher's tube on his shoulder (tools/blender/mixamo_clips.py mode T; build_gore.TUBE, same order): his own files only (CrowdPart.TubeClips).</summary>
+    public static readonly string[] TubeClips = ["tube_idle", "tube_walk", "tube_run", "tube_aim", "tube_fire", "tube_reload", "tube_kneel_aim", "tube_kneel_fire", "tube_crouch_walk", "tube_prone_aim",
+        "tube_kneel_reload", "tube_prone_fire", "tube_prone_reload", "tube_stand_to_kneel", "tube_kneel_to_stand", "tube_kneel_to_prone", "tube_prone_to_kneel"];
+    public static readonly string[] OwnOnly = ["up_from_back", "up_from_stomach", "kneel_body", "hand_over", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", "crew_lay_seat", .. BetweenClips, .. TubeClips];
     /// <summary>Which of <see cref="BetweenClips"/> plays going from one pose to another, or -1.</summary>
     public static int Between(BodyPose from, BodyPose to) => (from, to) switch
     {
