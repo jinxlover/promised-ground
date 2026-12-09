@@ -88,7 +88,7 @@ public class V015FirstPersonTests
     {
         var kind = Load(name + ".fp"); var rig = HeldRig.Of(kind); var names = kind.Source.Model.Skeleton!.Names; var rifle = rig.Joint; var frame = rig.Frame; var bind = kind.Bind[rifle];
         // On the weapon's own grip and fore-end (fp_grip.GRIPS): the flamer's slanted grip and its barrel; the launcher's front grip and the tube, lifted as build_fp.held lifts it.
-        var (g, f) = name switch { "soldier_flame" => (new Vector3(0, -0.03f, -0.07f), new Vector3(0, 0.345f, 0)), "soldier_launcher" => (new Vector3(0, 0, -0.072f), new Vector3(0, 0.285f, -0.047f)), "soldier_sergeant" => (new Vector3(0, 0, -0.05f), new Vector3(0, 0.18f, -0.03f)), _ => (new Vector3(0, 0, -0.05f), new Vector3(0, 0.29f, -0.03f)) };
+        var (g, f) = name switch { "soldier_flame" => (new Vector3(0, -0.03f, -0.07f), new Vector3(0, 0.345f, 0)), "soldier_launcher" => (new Vector3(0, 0, -0.072f), new Vector3(0, 0.285f, -0.029f)), "soldier_sergeant" => (new Vector3(0, 0, -0.05f), new Vector3(0, 0.18f, -0.03f)), _ => (new Vector3(0, 0, -0.05f), new Vector3(0, 0.29f, -0.03f)) };
         var lift = name == "soldier_launcher" ? new Vector3(0, 0.09f, 0) : Vector3.Zero; var grip = kind.At(frame, rifle, Vector3.Transform(g, bind) + lift); var fore = kind.At(frame, rifle, Vector3.Transform(f, bind) + lift);
         float Nearest(string side, Vector3 to)
         {
@@ -115,6 +115,37 @@ public class V015FirstPersonTests
         }
     }
 
+    /// <summary>Round 12: each hand lies on the weapon, not beside it. Half of each hand's points (palm and fingers, in the aim's frame) are within 2 cm of the weapon's own surface
+    /// (sampled every centimetre): the launcher's left hand was made round a tube 6.7 cm to the side of where the tube is drawn (fp_grip.build dropped the lift's sideways part),
+    /// which the nearest-point check above let through.</summary>
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_sergeant"), InlineData("soldier_flame"), InlineData("soldier_launcher"), InlineData("soldier_marksman"), InlineData("soldier_shortgun"), InlineData("soldier_officer")]
+    public void The_hands_lie_on_the_weapon(string name)
+    {
+        var kind = Load(name + ".fp"); var rig = HeldRig.Of(kind); var model = kind.Source.Model; var names = model.Skeleton!.Names; var rifle = rig.Joint; var frame = rig.Frame;
+        var surface = new List<Vector3>();
+        foreach (var part in model.Lods[0].Parts)
+        {
+            if (part.Skin is null || part.Indices.Length == 0 || part.Skin[part.Indices[0]].Joint0 != rifle) continue;
+            for (var t = 0; t + 2 < part.Indices.Length; t += 3)
+            {
+                var a = kind.At(frame, rifle, part.Vertices[part.Indices[t]].Position); var b = kind.At(frame, rifle, part.Vertices[part.Indices[t + 1]].Position); var c = kind.At(frame, rifle, part.Vertices[part.Indices[t + 2]].Position);
+                var n = Math.Clamp((int)MathF.Ceiling(MathF.Max(Vector3.Distance(a, b), MathF.Max(Vector3.Distance(b, c), Vector3.Distance(c, a))) / 0.01f), 1, 200);
+                for (var i = 0; i <= n; i++) for (var j = 0; i + j <= n; j++) surface.Add(a + (b - a) * (i / (float)n) + (c - a) * (j / (float)n));
+            }
+        }
+        Assert.True(surface.Count > 100, $"{name}: no weapon surface");
+        var cells = surface.GroupBy(p => (Cell(p.X), Cell(p.Y), Cell(p.Z))).ToDictionary(g => g.Key, g => g.ToArray());
+        static int Cell(float v) => (int)MathF.Floor(v / 0.02f);
+        float Near(Vector3 p) { var best = float.MaxValue; for (var x = -1; x <= 1; x++) for (var y = -1; y <= 1; y++) for (var z = -1; z <= 1; z++) if (cells.TryGetValue((Cell(p.X) + x, Cell(p.Y) + y, Cell(p.Z) + z), out var q)) foreach (var s in q) best = MathF.Min(best, Vector3.Distance(s, p)); return best; }
+        foreach (var side in new[] { "Left", "Right" })
+        {
+            var hand = new[] { "Hand", "HandIndex1", "HandIndex2", "HandMiddle1", "HandMiddle2", "HandThumb1", "HandThumb2" }.Select(j => Array.IndexOf(names, side + j)).ToHashSet();
+            var d = kind.Lods[0].Points.Where(p => hand.Contains((int)(p.Joints & 255))).Select(p => Near(kind.At(frame, (int)(p.Joints & 255), p.Position))).OrderBy(v => v).ToArray();
+            var on = d.Count(v => v < 0.02f) / (float)d.Length;
+            Assert.True(on >= 0.5f, $"{name}: only {on:P0} of his {side.ToLowerInvariant()} hand lies within 2 cm of the weapon (middle {(d[d.Length / 2] > 1 ? "over 4" : (d[d.Length / 2] * 100).ToString("0.0"))} cm)");
+        }
+    }
+
     /// <summary>Round 10's complaint itself: reloading, the weapon tipped up and to the left and the left hand left the fore-end. Through every frame of his first-person reload the
     /// weapon's barrel stays within 20 degrees of its way in the aim's frame (the frame the held view lines it up by), and his left hand stays within 5 cm of the fore-end it holds
     /// (the same places as <see cref="The_hands_hold_the_weapon"/>). The finger check above passes by construction once fp_clips.py made the clip; this one measures the hold.</summary>
@@ -137,7 +168,7 @@ public class V015FirstPersonTests
     }
 
     /// <summary>Where the left hand holds each weapon (fp_grip.GRIPS fore), on the Rifle joint.</summary>
-    private static Vector3 Fore(string name) => name switch { "soldier_flame" => new Vector3(0, 0.345f, 0), "soldier_launcher" => new Vector3(0, 0.285f, -0.047f), "soldier_sergeant" => new Vector3(0, 0.18f, -0.03f), _ => new Vector3(0, 0.29f, -0.03f) };
+    private static Vector3 Fore(string name) => name switch { "soldier_flame" => new Vector3(0, 0.345f, 0), "soldier_launcher" => new Vector3(0, 0.285f, -0.029f), "soldier_sergeant" => new Vector3(0, 0.18f, -0.03f), _ => new Vector3(0, 0.29f, -0.03f) };
 
     /// <summary>Round 12: every weapon held in first person wears its own baked sets (own.&lt;set&gt;@&lt;weapon&gt;, every map there), never a plain library paint nor his body's sheet:
     /// the launcher's tube wore five plain paints and the flamer's flamer his body sheet's black iron.</summary>

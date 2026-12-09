@@ -305,8 +305,8 @@ def build_cartridge():
 
 def build_tube(fine=True):
     """The launcher's tube, as held_tube (humans/build_held.py) but made to be seen at the eye: a 1.1 m tube in a dark coat with two steel clamp bands, the olive
-    warhead in front, the orange band and an open venturi at the back, a frame sight, the trigger grip and the front grip in wood, a trigger in its guard."""
-    g = Geo(["gun", "olive", "signal", "steel", "wood"]); n = 28; L = 1.1
+    warhead in front, the orange band and an open venturi at the back, a frame sight, the wooden trigger grip (his right hand's) with its trigger in a guard, a rubber shoulder pad."""
+    g = Geo(["gun", "olive", "signal", "steel", "wood", "rubber"]); n = 28; L = 1.1
     g.lathe([(0.0, 0.0), (0.036, 0.0), (0.036, 0.05), (0.057, 0.05), (0.057, 0.066), (0.046, 0.10), (0.045, 0.104), (0.045, L - 0.02), (0.044, L - 0.016), (0.0, L - 0.016)],
             (0, -L / 2 - 0.05, 0), (0, 1, 0), "gun", n=n)                                                     # the tube, its back opening into the venturi
     g.cyl((0, -L / 2 - 0.045, 0), (0, -L / 2 - 0.04, 0), 0.0362, "steel", n=n)                                # the venturi's throat, bare steel in the dark
@@ -314,13 +314,14 @@ def build_tube(fine=True):
     g.lathe([(0.0, 0.0), (0.044, 0.0), (0.047, 0.004), (0.066, 0.05), (0.068, 0.15), (0.060, 0.20), (0.032, 0.245), (0.012, 0.258), (0.0, 0.262)],
             (0, L / 2 - 0.02, 0), (0, 1, 0), "olive", n=n)                                                     # the warhead
     g.ring_band((0, L / 2 - 0.01, 0), (0, 1, 0), 0.0445, 0.0485, 0.016, "steel", n=n)                         # its seat
-    for y in (-0.22, 0.20):                                                                                     # clamp bands holding the grips, a bolt either side
+    for y in (-0.22, 0.20):                                                                                     # clamp bands: the shoulder's and the grip's, a bolt either side
         g.ring_band((0, y, 0), (0, 1, 0), 0.0448, 0.0488, 0.034, "steel", n=n)
         for x in (-1, 1): g.cyl((x * 0.0485, y, 0), (x * 0.0525, y, 0), 0.006, "steel", n=8)
-    g.box((-0.010, -0.235, -0.12), (0.010, -0.205, -0.042), "wood", rot=Matrix.Rotation(deg(-12), 3, "X"), pivot=V((0, -0.22, -0.045)))  # the trigger grip
-    g.box((-0.010, 0.185, -0.098), (0.010, 0.215, -0.042), "wood")                                             # the front grip (fp_grip GRIPS tube, shifted)
-    g.pipe([(0, -0.185, -0.046), (0, -0.165, -0.07), (0, -0.172, -0.088), (0, -0.20, -0.090)], 0.0028, "steel", n=6)  # the trigger guard
-    g.box((-0.003, -0.192, -0.074), (0.003, -0.184, -0.048), "steel", rot=Matrix.Rotation(deg(14), 3, "X"), pivot=V((0, -0.188, -0.048)))  # the trigger
+    # The trigger grip, where his right hand holds it (fp_grip GRIPS tube, less the shift: top (0, 0.206, -0.058), bottom (0, 0.188, -0.123)), its foot leaning back; trigger and guard ahead of it.
+    g.box((-0.010, 0.185, -0.125), (0.010, 0.215, -0.040), "wood", rot=Matrix.Rotation(deg(-15), 3, "X"), pivot=V((0, 0.2, -0.045)))
+    g.pipe([(0, 0.222, -0.046), (0, 0.262, -0.068), (0, 0.256, -0.090), (0, 0.205, -0.094)], 0.0028, "steel", n=6)  # the trigger guard
+    g.box((-0.003, 0.231, -0.080), (0.003, 0.239, -0.050), "steel", rot=Matrix.Rotation(deg(14), 3, "X"), pivot=V((0, 0.235, -0.050)))  # the trigger
+    g.box((-0.022, -0.30, -0.062), (0.022, -0.14, -0.040), "rubber")                                           # the shoulder pad under the tube, on his shoulder
     g.box((-0.013, 0.08, 0.043), (0.013, 0.16, 0.050), "steel")                                                # the sight's foot on the tube
     for x in (-1, 1): g.box((x * 0.0105, 0.11, 0.050), (x * 0.0135, 0.122, 0.096), "gun")                    # its frame: two posts
     g.box((-0.0135, 0.11, 0.092), (0.0135, 0.122, 0.096), "gun"); g.box((-0.0012, 0.112, 0.074), (0.0012, 0.120, 0.092), "steel")  # the bar and its post

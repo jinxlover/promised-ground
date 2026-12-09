@@ -1254,6 +1254,9 @@ assets/textures/models/weapon_tube_fp/steel/nor_gl.png
 assets/textures/models/weapon_tube_fp/wood/Diffuse.png
 assets/textures/models/weapon_tube_fp/wood/arm.png
 assets/textures/models/weapon_tube_fp/wood/nor_gl.png
+assets/textures/models/weapon_tube_fp/rubber/Diffuse.png
+assets/textures/models/weapon_tube_fp/rubber/arm.png
+assets/textures/models/weapon_tube_fp/rubber/nor_gl.png
 assets/textures/models/weapon_laser_pistol_fp/gun/Diffuse.png
 assets/textures/models/weapon_laser_pistol_fp/gun/arm.png
 assets/textures/models/weapon_laser_pistol_fp/gun/nor_gl.png

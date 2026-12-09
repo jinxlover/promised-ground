@@ -20,7 +20,7 @@ GRIPS = {
     # v0.1.5 (fp): the flamer's flamer (on his body, suit.py): its slanted grip, and the left hand round the barrel and the fuel line under it.
     "flamer": dict(top=(0, 0.010, -0.030), bottom=(0, -0.066, -0.112), hw=0.017, hd=0.022, trigger=(0.0, 0.040, -0.045), fore=(0.300, 0.390, 0.0, 0.022, 0.028)),
     # The launcher's tube (held_tube, as build_fp.held places it: TUBE_BACK behind, TUBE_LIFT above; build_fp adds the lift): the right hand on its front grip, the left under the tube.
-    "tube": dict(top=(0, 0.006, -0.040), bottom=(0, -0.012, -0.105), hw=0.016, hd=0.020, trigger=(0.0, 0.035, -0.052), fore=(0.240, 0.330, 0.0, 0.047, 0.047)),
+    "tube": dict(top=(0, 0.006, -0.040), bottom=(0, -0.012, -0.105), hw=0.016, hd=0.020, trigger=(0.0, 0.035, -0.052), fore=(0.240, 0.330, 0.018, 0.047, 0.047)),  # round 12: round the tube's own axis (0.018 up), not 1.8 cm under it
 }
 GRIP_OF = {"weapon_laser_rifle_fp": "rifle", "weapon_laser_marksman_fp": "rifle", "weapon_laser_shortgun_fp": "rifle", "weapon_laser_gun_fp": "gun", "weapon_laser_pistol_fp": "pistol"}
 
@@ -129,10 +129,10 @@ def right_hand(m, g, J):
 
 def left_hand(m, g, J):
     """Under the fore-end: palm under it and up its near side, four fingers up its far side, thumb along its near side pointing ahead."""
-    y0, y1, zc, hw, hh = g["fore"]
+    y0, y1, zc, hw, hh = g["fore"]; xc = g.get("fore_x", 0.0)  # v0.1.5 (fp, round 12): the fore-end's middle across, where the weapon is shifted sideways (the launcher's tube)
     def on(y, ph, off):  # ph round the fore-end: 0 right, 90 up, 180 left, 270 under
-        d = np.array([np.cos(np.radians(ph)) * hw, 0, np.sin(np.radians(ph)) * hh]); return np.array([0, y, zc]) + d + _u(d) * off
-    hand = (J("LeftHand"), 0), (1.0, 0.0); ys = np.linspace(y0 + 0.004, y1 - 0.004, 6); ph = np.linspace(196, 302, 7); back = lambda c: np.array([c[0], 0, c[2] - zc])  # noqa: E731
+        d = np.array([np.cos(np.radians(ph)) * hw, 0, np.sin(np.radians(ph)) * hh]); return np.array([xc, y, zc]) + d + _u(d) * off
+    hand = (J("LeftHand"), 0), (1.0, 0.0); ys = np.linspace(y0 + 0.004, y1 - 0.004, 6); ph = np.linspace(196, 302, 7); back = lambda c: np.array([c[0] - xc, 0, c[2] - zc])  # noqa: E731
     m.slab(np.array([[on(y, p, 0.0115) for p in ph] for y in ys]), np.array([[on(y, p, 0.0015) for p in ph] for y in ys]), hand, "hand", tile=TILES["palm"])
     span = y1 - y0
     for which, t, r in (("index", 0.88, 0.0090), ("middle", 0.64, 0.0094), ("ring", 0.40, 0.0089), ("little", 0.17, 0.0079)):
@@ -179,7 +179,7 @@ def build(names, ibm, G, rifle, grip_key, shift=(0, 0, 0), weapon=None):
     weapon's own frame), for the hands' contact shading."""
     J = lambda n: names.index(n); g = dict(GRIPS[grip_key]); m = Mesh()  # noqa: E731
     sh = np.asarray(shift, float); g.update(top=tuple(np.add(g["top"], sh)), bottom=tuple(np.add(g["bottom"], sh)), trigger=tuple(np.add(g["trigger"], sh)))
-    y0, y1, zc, hw, hh = g["fore"]; g["fore"] = (y0 + sh[1], y1 + sh[1], zc + sh[2], hw, hh)
+    y0, y1, zc, hw, hh = g["fore"]; g["fore"] = (y0 + sh[1], y1 + sh[1], zc + sh[2], hw, hh); g["fore_x"] = sh[0]  # round 12: the shift's sideways part too (the tube's lift is 6.7 cm across)
     R = G[rifle]; Ri = np.linalg.inv(R); local = lambda n: (Ri @ G[J(n)][:, 3])[:3]  # noqa: E731
     wr = right_hand(m, g, J); sleeve(m, local("RightForeArm"), wr, "Right", J)
     wl = left_hand(m, g, J); sleeve(m, local("LeftForeArm"), wl, "Left", J)

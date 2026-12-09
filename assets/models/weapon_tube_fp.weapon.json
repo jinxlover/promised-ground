@@ -19,12 +19,12 @@
   "centre": [
    0.0,
    0.096,
-   -0.01264
+   -0.01496
   ],
   "half_extents": [
    0.068,
    0.696,
-   0.10864
+   0.11096
   ],
   "note": "box in the model frame (before the hold offset)"
  },
@@ -33,7 +33,7 @@
   "bounds_min": [
    -0.068,
    -0.6,
-   -0.12129
+   -0.12592
   ],
   "bounds_max": [
    0.068,
@@ -41,13 +41,16 @@
    0.096
   ]
  },
- "triangles": 6820,
+ "triangles": 6900,
  "own_sets": {
   "gun": {
    "size": 1024
   },
   "olive": {
    "size": 512
+  },
+  "rubber": {
+   "size": 256
   },
   "signal": {
    "size": 512
