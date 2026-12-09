@@ -1,0 +1,57 @@
+namespace Dirtside.Sim;
+
+// v0.2.1 (playable bugs): what the window may ask about sides, and the bug player's view. The contract of E:/Dirtside-data/v021-prep/00-design.md, byte-identical in every
+// v0.2.1 track. BattleSim implements both interfaces (War/BattleSim.War.Side.cs); the track named answers each member, and until it does the default answers.
+// The rules never build player words here: refusals and reasons are keys and codes, worded by the window through data/bug_names.json (Play/BugNames.cs).
+
+/// <summary>Which side the person plays, and whose eyes the view is told from (v021-side answers).</summary>
+public interface ISideWar
+{
+    /// <summary>The side the person plays in this war: WarSetup.Player (Humans outside a war).</summary>
+    Side PlayerSide => Side.Humans;
+    /// <summary>The Hive's choices are the person's: a war played as the bugs, or the developer's "Command the bugs too".</summary>
+    bool HivePlayed => false;
+    /// <summary>The side whose eyes IWar's fog, known buildings and WarNow's Ours and Theirs are told from. Between steps (the window) it is always PlayerSide.</summary>
+    Side Viewer => Side.Humans;
+}
+
+/// <summary>The bug player's war at a glance (v021-bugsim answers). Nests: the Hive's living nests; Bugs: their able bugs; Psybugs: Psybugs with their nests; Coming: Psybugs walking to
+/// their nest; Cut: nests cut off from every link, wavering; Wild: nests gone wild; Bare: nests outside every circle with no Psybug (the early warning); Places: the Hive and its standing
+/// colonies; Towers: standing psy towers; Points: lesson points; Learning: the lesson being learnt (its place in hive.json "lessons"), -1 none; Part: how far, 0..1;
+/// ShipKnown: the bugs have seen the ship; HiveFound: the humans have seen the Hive.</summary>
+public readonly record struct BugNow(int Nests, int Bugs, int Psybugs, int Coming, int Cut, int Wild, int Bare, int Places, int Towers, int Points, int Learning, float Part, bool ShipKnown, bool HiveFound);
+
+/// <summary>One nest of the Hive. Group: its group number (as GroupInfo.Number). Psybugs: with it; Coming: walking to it. InRange: its middle is inside a circle. Cut: wavering. Wild.
+/// Held: the player's last order stands (the swarm's own reflexes leave it be). Place: the building number of its place (the Hive, or a colony's burrow), -1 none. Doing: what it does for the
+/// Hive (0 home, 1 attacking, 2 defending, 3 founding, 4 scouting, 5 watching, 6 looking). TunnelBugs: its free Tunnel bugs. Shell: its shell (a ShellPick.Number).</summary>
+public readonly record struct NestNow(int Group, float X, float Z, int Able, int Psybugs, int Coming, bool InRange, bool Cut, bool Wild, bool Held, int Place, byte Doing, int TunnelBugs, int Shell);
+
+/// <summary>A place of the Hive. Building: the Hive's number, or the colony's burrow (-1 while its party walks there). State: 0 going, 1 standing, 2 lost. Bugs, Room, Nests.
+/// Field: the ore field it digs (PatchNow.Number), -1 none. Pit, Tower, Garden, Garden2, Warren: its buildings' numbers, -1 none. Queued: nests waiting to be raised. Awake.</summary>
+public readonly record struct PlaceNow(int Building, float X, float Z, byte State, int Bugs, int Room, int Nests, int Field, int Pit, int Tower, int Garden, int Garden2, int Warren, int Queued, bool Awake);
+
+/// <summary>One lesson (hive.json "lessons"; Index: its place there). Name: as in the data (the window words it: bug_names.json "lesson.Name", else Shown). Points: its price.
+/// After: the lesson it needs first (-1 none). Known. Learning now, Part 0..1. Why: 0 it may be picked now, 1 known, 2 being learnt, 3 its After is not known yet,
+/// 4 not enough points (Short: how many more), 5 another lesson is being learnt.</summary>
+public readonly record struct LessonNow(int Index, string Name, string Shown, int Points, int After, bool Known, bool Learning, float Part, byte Why, int Short);
+
+/// <summary>A shell a new nest may be raised in. Number: its place in bodies.json "shells" (what a raise order's X - 1 names). Name: as in the data (the window words it:
+/// bug_names.json "shell.Name", else Shown). Shown: the data's name with a capital.</summary>
+public readonly record struct ShellPick(int Number, string Name, string Shown);
+
+/// <summary>The bug player's hand (v021-bugsim answers, v021-bugui draws). Read between steps, like IWar.</summary>
+public interface IBugWar
+{
+    BugNow BugSummary => default;
+    int CopyNests(Span<NestNow> into) => 0;
+    int CopyPlaces(Span<PlaceNow> into) => 0;
+    int CopyLessons(Span<LessonNow> into) => 0;
+    int CopyNestShells(Span<ShellPick> into) => 0;
+    /// <summary>Inside a circle: within the Hive's link of the standing Hive, or within the reach of a standing psy tower. Where a nest with no Psybug takes orders.</summary>
+    bool InNestRange(float x, float z) => true;
+    /// <summary>Why the last bug order was refused, as a key ("": it was taken). Keys: reach, wild, room, pay, place, field, far, kind, flame, known, busy, full.
+    /// The window words it through bug_names.json "why.key" (Play/BugNames.cs).</summary>
+    string BugWhy => "";
+    /// <summary>What one Psybug costs (hive.json bugPlayer.psybug).</summary>
+    Cost PsybugCost => default;
+}
