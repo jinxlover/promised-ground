@@ -33,6 +33,8 @@ public sealed class LiveVolumes : VolumePass.IFeed
         public double Start;
         /// <summary>Share of its thickness that is drawn, and how much it is stretched upwards.</summary>
         public float Thin, Tall;
+        /// <summary>v0.1.6 (item 7): its smoke leaves nothing to linger (a smoke grenade's cloud shows all of it).</summary>
+        public bool NoHaze;
         public float Life, Rate, Scale, Yaw, Seed, Kind, Glow, Light, Drift, Lean, Weight;
         public Vector3 Tint;
         /// <summary>A later blast has shoved it: where it had got to, and the shove since (it dies away).</summary>
@@ -155,16 +157,17 @@ public sealed class LiveVolumes : VolumePass.IFeed
         return Lasting(_blaze, at - new Vector3(0, 0.15f, 0), scale, d.Range(0.9f, 1.15f), seconds, start, owner, new Vector3(0.6f), 1, 0.28f, 0.25f, 0.17f, ref d);
     }
 
-    /// <summary>Smoke that lasts: white screen smoke, or black from something that smoulders.</summary>
-    public bool Smoke(Vector3 at, float size, float seconds, bool black, double start, int owner, ref Sim.Dice d) =>
+    /// <summary>Smoke that lasts: white screen smoke, or black from something that smoulders. <paramref name="haze"/> false: nothing lingers after it (v0.1.6 item 7: a smoke
+    /// grenade's own cloud already shows all of its smoke).</summary>
+    public bool Smoke(Vector3 at, float size, float seconds, bool black, double start, int owner, ref Sim.Dice d, bool haze = true) =>
         Lasting(black ? _blaze : _white, at - new Vector3(0, 0.2f, 0), black ? Math.Clamp(size / 4f, 0.25f, 3f) : Math.Clamp(size / 6f, 0.4f, 2.5f), d.Range(0.85f, 1.15f), seconds, start, owner,
-            black ? new Vector3(0.9f) : Vector3.One, black ? 0 : 1, black ? 0.28f : 0.22f, 0, black ? 0.17f : 0.25f, ref d);
+            black ? new Vector3(0.9f) : Vector3.One, black ? 0 : 1, black ? 0.28f : 0.22f, 0, black ? 0.17f : 0.25f, ref d, haze: haze);
 
     /// <summary>Gas that lasts: the white smoke, pale straw, flattened and low.</summary>
     public bool Gas(Vector3 at, float size, float seconds, double start, int owner, ref Sim.Dice d) =>
         Lasting(_white, at - new Vector3(0, 0.45f, 0), Math.Clamp(size / 6f, 0.4f, 2.5f), d.Range(0.7f, 0.9f), seconds, start, owner, new Vector3(0.95f, 0.92f, 0.72f), 1, 0.22f, 0, 0.25f, ref d, tall: 0.45f);
 
-    private bool Lasting(int asset, Vector3 at, float scale, float rate, float seconds, double start, int owner, Vector3 tint, float glow, float kind, float light, float lean, ref Sim.Dice d, float tall = 1)
+    private bool Lasting(int asset, Vector3 at, float scale, float rate, float seconds, double start, int owner, Vector3 tint, float glow, float kind, float light, float lean, ref Sim.Dice d, float tall = 1, bool haze = true)
     {
         for (var i = 0; i < _slots.Length; i++)
         {
@@ -174,7 +177,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
         var s = new Slot
         {
             Used = true, Asset = (byte)asset, Play = Play.Loop, At = at, Start = start, Life = seconds, Rate = rate, Scale = scale, Yaw = asset == _white ? MathF.Atan2(-Wind.Z, Wind.X) + d.Range(-0.25f, 0.25f) : d.Range(0, MathF.Tau), // the white file was drawn drifting along +X
-            Seed = d.Range(1, 4000), Kind = kind, Glow = glow, Light = light, Lean = lean, Tint = tint * d.Range(0.9f, 1.1f), Lit = -1, Owner = owner, Thin = 1, Tall = tall,
+            Seed = d.Range(1, 4000), Kind = kind, Glow = glow, Light = light, Lean = lean, Tint = tint * d.Range(0.9f, 1.1f), Lit = -1, Owner = owner, Thin = 1, Tall = tall, NoHaze = !haze,
         };
         return Take(s, false);
     }
@@ -287,19 +290,21 @@ public sealed class LiveVolumes : VolumePass.IFeed
     }
 
     /// <summary>The smoke of <paramref name="s"/> as it will hang: a puff in the fog grid where its cloud is at <paramref name="now"/> (centred a third of the
-    /// way up), as wide as the cloud, thin, darker for blasts and fires and pale for white smoke, lasting about half a minute (dust less).
+    /// way up), a share of the cloud's width, thin, darker for blasts and fires and pale for white smoke. v0.1.6 (items 3, 7): how thick, how long and how wide are
+    /// planet.json look.linger (the owner: build-up cut by 70%, gone twice as fast, 60% smaller); a smoke grenade's cloud leaves none.
     /// <paramref name="strength"/>: how much of it is left (0..1); <paramref name="delay"/>: seconds before it shows (a blast's own puffs first).</summary>
     private void Hang(in Slot s, double now, float strength, float delay = 0)
     {
-        if (Fog is null || strength <= 0.05f) return;
+        if (Fog is null || strength <= 0.05f || s.NoHaze) return;
+        var linger = Sim.Battle.BattleData.GameLook.Linger ?? new Sim.Battle.BattleData.LingerLook();
         var asset = _pass.Assets[s.Asset]; var t = (float)(now - s.Start);
         var along = s.Moved + Shoved(s, now) + Wind * (s.Drift * MathF.Max(0, t - 1.5f * (1 - MathF.Exp(-t / 1.5f))));
         var size = asset.BoxMetres * s.Scale * new Vector3(1, s.Tall, 1);
         var white = s.Asset == _white; var dust = s.Thin < 1;
         var albedo = white ? new Vector3(0.62f, 0.62f, 0.6f) * s.Tint : new Vector3(0.2f, 0.18f, 0.16f) * s.Tint;
-        var density = (white ? 0.09f : dust ? 0.03f : 0.05f) * strength * MathF.Max(s.Thin, 0.35f);
-        var radius = MathF.Max(size.X, size.Z) * (dust ? 0.3f : 0.38f);
-        var life = (dust ? 14f : s.Play == Play.Loop ? 18f : 28f) * (0.85f + 0.3f * (s.Seed % 1000) / 1000f);
+        var density = (white ? linger.ThickWhite : dust ? linger.ThickDust : linger.Thick) * strength * MathF.Max(s.Thin, 0.35f);
+        var radius = MathF.Max(size.X, size.Z) * (dust ? linger.WidthDust : linger.Width);
+        var life = (dust ? linger.Dust : s.Play == Play.Loop ? linger.Lasting : linger.Blast) * (0.85f + 0.3f * (s.Seed % 1000) / 1000f);
         Fog.Add(s.At + along + new Vector3(0, size.Y * 0.3f, 0), radius, density, albedo, life, now + delay, grow: dust ? 1.5f : 2f, rise: white ? 0.15f : 0.35f, ragged: 0.85f, seed: s.Seed);
     }
 
