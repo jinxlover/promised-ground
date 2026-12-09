@@ -18,9 +18,38 @@ public sealed class FieldBook
     /// <summary>One card. Kind: the body kind's place in bodies.json (bugs only, for "seen"); -1 otherwise.</summary>
     public sealed record Entry(Shelf Shelf, string Name, string Picture, string Title, string Means, Cost Cost, float Seconds, int Crew, int Kind);
 
-    private int _shelf, _chosen = -1;
+    private int _shelf, _chosen = -1; private bool _bugs;
     private static readonly Lazy<Entry[]> All = new(() => Make(BattleData.Load(), InterfaceData.Now.App.FieldBook));
     public static IReadOnlyList<Entry> Entries => All.Value;
+    /// <summary>v0.2.1 (v021-bugui): in a war played as the bugs the book is the Hive's own, in the bugs' words: the household and every bug kind, the places the Hive grows,
+    /// the lessons in their order, and the shells a household may be raised in.</summary>
+    private static readonly Lazy<Entry[]> Bug = new(() => MakeBugs(BattleData.Load()));
+    public static IReadOnlyList<Entry> BugEntries => Bug.Value;
+    private static readonly string[] BugShelves = [BugUi.Word("book.bugs", "Bugs"), BugUi.Word("book.places", "Places"), BugUi.Word("book.lessons", "Lessons"), BugUi.Word("book.shells", "Shells")];
+
+    /// <summary>The bug player's cards: shelf 0 the household and the bug kinds, 1 the places (the Great Comb and what may be grown), 2 the lessons, 3 the shells.</summary>
+    public static Entry[] MakeBugs(BattleData d)
+    {
+        var l = new List<Entry>();
+        foreach (var m in d.Makes) if (m.Made == Made.Nest) l.Add(new Entry((Shelf)0, m.Name, CostCard.MakePicture(m.Name), BugUi.Word("place.nest", "Household"), m.Means, m.Cost, m.Seconds, 0, -1));
+        for (var k = 0; k < d.Kinds.Length; k++)
+        {
+            var b = d.Kinds[k]; if (b.Side != "bugs") continue; var short_ = b.Name.StartsWith("bug_", StringComparison.Ordinal) ? b.Name[4..] : b.Name;
+            l.Add(new Entry((Shelf)0, b.Name, "card.bug." + short_, BugUi.Kind(b.Name), string.Create(CultureInfo.InvariantCulture, $"Health {b.Health:0}. Speed {b.Run:0.#} m/s. Sight {b.Sight:0} m."), default, 0, 0, -1));
+        }
+        foreach (var b in d.Buildings) if (b.Whose == Side.Bugs && (b.CanBuild || b.Does == Purpose.Headquarters)) l.Add(new Entry((Shelf)1, b.Name, CostCard.BuildingPicture(b.Name), BugUi.Building(b.Name, b.Shown), b.Means, b.Cost, b.Seconds, b.Crew, -1));
+        foreach (var x in d.Hive.Lessons ?? [])
+        {
+            var after = x.After is { Length: > 0 } a ? BugUi.Lesson(a, a) : ""; foreach (var y in d.Hive.Lessons ?? []) if (y.Name == x.After) after = BugUi.Lesson(y.Name, y.Shown);
+            l.Add(new Entry((Shelf)2, x.Name, "lesson." + x.Name, BugUi.Lesson(x.Name, x.Shown), after == "" ? "" : $"{BugUi.Word("book.after", "After")}: {after}", default, x.Settle, 0, -1));
+        }
+        foreach (var s in d.Shells)
+        {
+            var shown = s.Name.Length > 0 ? char.ToUpperInvariant(s.Name[0]) + s.Name[1..] : s.Name;
+            l.Add(new Entry((Shelf)3, s.Name, "shell." + s.Name, BugUi.Shell(s.Name, shown), string.Create(CultureInfo.InvariantCulture, $"Armour {s.Armour * 100:0}%, health {s.Health * 100:0}%, speed {s.Speed * 100:0}%, flame {s.Flame * 100:0}%"), default, 0, 0, -1));
+        }
+        return [.. l];
+    }
 
     /// <summary>Every card, from the game's data: what the ship makes (troops and vehicles), what we build, and every bug kind.</summary>
     public static Entry[] Make(BattleData d, IReadOnlyDictionary<string, BookWords> words)
@@ -47,16 +76,17 @@ public sealed class FieldBook
         var wide = MathF.Min(720, ui.Size.X - at.X - 16); var war = app.Context?.Live?.Sim as BattleSim;
         if (ui.Panel("page book", "", at, new Vector2(wide, ui.Size.Y - at.Y - 16), false))
         {
-            ui.Text(Title, null, 22); ui.Space(); if (ui.Tabs("book shelf", ref _shelf, "Units", "Buildings", "Bugs")) _chosen = -1; ui.Space();
-            const float tile = 96; var across = Math.Max(1, (int)((wide - 24) / (tile + UiStyle.Gap))); var n = 0; var entries = Entries; var top = 0f;
+            var bugs = BugUi.Playing(war); if (bugs != _bugs) { _bugs = bugs; _shelf = 0; _chosen = -1; } // v0.2.1 (v021-bugui): a war played as the bugs has the Hive's own book
+            ui.Text(Title, null, 22); ui.Space(); if (bugs ? ui.Tabs("book shelf", ref _shelf, BugShelves) : ui.Tabs("book shelf", ref _shelf, "Units", "Buildings", "Bugs")) _chosen = -1; ui.Space();
+            const float tile = 96; var across = Math.Max(1, (int)((wide - 24) / (tile + UiStyle.Gap))); var n = 0; var entries = bugs ? BugEntries : Entries; var top = 0f;
             for (var i = 0; i < entries.Count; i++)
             {
-                var e = entries[i]; if ((int)e.Shelf != _shelf) continue; if (n++ % across != 0) ui.SameLine(); var seen = Seen(e, war);
+                var e = entries[i]; if ((int)e.Shelf != _shelf) continue; if (n++ % across != 0) ui.SameLine(); var seen = bugs || Seen(e, war);
                 if (ui.Tile(seen ? e.Picture : "", seen ? e.Title : "Not seen", tile)) _chosen = i; if (i == _chosen) top = ui.LastTile.At.Y;
             }
             if (_chosen >= 0 && _chosen < entries.Count && (int)entries[_chosen].Shelf == _shelf)
             {
-                var e = entries[_chosen]; if (Seen(e, war)) ui.Card(e.Picture, e.Title, e.Means, e.Cost, e.Seconds, null, e.Crew, null, top); else ui.Card("", "Not seen", "", default, 0, null, 0, null, top);
+                var e = entries[_chosen]; if (bugs || Seen(e, war)) ui.Card(e.Picture, e.Title, e.Means, e.Cost, e.Seconds, null, e.Crew, null, top); else ui.Card("", "Not seen", "", default, 0, null, 0, null, top);
             }
         }
         ui.EndPanel();
