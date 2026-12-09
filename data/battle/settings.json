@@ -392,6 +392,8 @@
       "handsPerGang": {"name": "Labourers in a gang", "means": "", "range": [1, 12], "step": 1, "more": true},
       "manGap": {"name": "Between men digging (m)", "means": "", "range": [0.5, 6], "more": true},
       "digSide": {"name": "Diggers stand aside (m)", "means": "From the middle of the trench.", "range": [0, 5], "more": true},
+      "piece": {"name": "Trench cut into the ground at a time (m)", "means": "As it is dug.", "range": [0.25, 10], "more": true},
+      "piecesLeast": {"name": "A trench is cut in at least so many pieces", "means": "So a short foxhole grows as it is dug.", "range": [1, 16], "step": 1, "more": true},
       "near": {"name": "Engineers work from this near (m)", "means": "To the wall.", "range": [1, 20], "more": true},
       "mend": {"name": "Health mended a second", "means": "By one team.", "range": [0, 5000]},
       "mendIron": {"name": "Iron for ten seconds of mending", "means": "0: free.", "range": [0, 20]},
