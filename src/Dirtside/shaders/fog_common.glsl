@@ -24,11 +24,13 @@ layout(set = 1, binding = 3) uniform sampler3D summed;                // the sam
 layout(set = 1, binding = 4) uniform sampler3D fogNoise;              // the volumes' tiling detail noise
 layout(set = 1, binding = 5) uniform sampler2D sceneDepthFog;
 layout(set = 1, binding = 6, rgba16f) uniform image2D sceneColourFog;
+layout(set = 1, binding = 7) uniform sampler3D lastScatter;           // v0.1.6 (item 6): last frame's scatter grid, filtered (fog_inject keeps a share of it)
 
 layout(push_constant) uniform FogPush
 {
-    vec4 params; // x puffs, y seconds (noise drift), zw unused
+    vec4 params; // x puffs, y seconds (noise drift), z share of last frame's grid kept (0: none), w unused
     vec4 wind;   // xyz wind (m/s)
+    vec4 eye;    // xyz last frame's camera (picture place)
 } fogPush;
 
 float fogSlices() { return frame.fog.x; }

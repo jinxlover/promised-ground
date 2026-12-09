@@ -16,6 +16,11 @@ namespace Dirtside.Render;
 /// shaders/fog_*.comp), every cell is lit (the sun through the shadow cascades, so walls, wrecks and soldiers cast shafts through the smoke;
 /// the sky; fires; laser bolts), summed along each ray and laid over the picture by depth, before the marched clouds go over it.
 /// The puffs drift with the wind, rise a little, spread and thin out. Nothing is allocated after it is made.
+/// v0.1.6 (item 6, the owner: a fresh puff looked "very harsh", square blotches and a hard-edged block): each cell was sampled at one fixed point, the same every frame,
+/// so a puff smaller than a cell's depth (slices are 12% of their distance deep) showed in steps, and its 15-pixel cells showed through the plain linear filter. Now each
+/// frame samples a different point inside every cell (a low-discrepancy walk) and keeps look.linger.keep of the last frame's grid, reprojected, so over a few frames every
+/// cell holds the average over its whole volume; the picture reads the grid through a smooth (B-spline) filter across, so no cell edge shows. Up to all the puffs
+/// reach a group of cells (before, past 128 the rest were dropped in that 8 x 8 block).
 /// </summary>
 public sealed unsafe class FogGrid : IDisposable
 {
@@ -24,7 +29,7 @@ public sealed unsafe class FogGrid : IDisposable
     public const float Far = 3000f;
 
     [StructLayout(LayoutKind.Sequential)] private struct PuffGpu { public Vector4 At, Look, More; }
-    [StructLayout(LayoutKind.Sequential)] private struct Push { public Vector4 Params, Wind; }
+    [StructLayout(LayoutKind.Sequential)] private struct Push { public Vector4 Params, Wind, Eye; }
 
     private struct Puff
     {
@@ -37,7 +42,9 @@ public sealed unsafe class FogGrid : IDisposable
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
     private readonly SceneTargets _scene;
-    private readonly GpuVolume _scatter = null!, _summed = null!;
+    /// <summary>Two scatter grids, this frame's and last frame's (kept and reprojected), taking turns.</summary>
+    private readonly GpuVolume[] _scatter = new GpuVolume[2];
+    private readonly GpuVolume _summed = null!;
     private readonly VkBuffer _buffer;
     private readonly VmaAllocation _memory;
     private readonly nint _mapped;
@@ -47,8 +54,10 @@ public sealed unsafe class FogGrid : IDisposable
     private readonly VkPipeline _inject, _integrate, _apply;
     private readonly Puff[] _puffs = new Puff[MostPuffs];
     private readonly PuffGpu[] _drawn = new PuffGpu[MostPuffs];
-    private int _next, _count;
+    private int _next, _count, _turn;
     private Push _push;
+    /// <summary>Last frame's unjittered view-projection and eye, for the grid kept from it; false when there is nothing worth keeping (none drawn, a cut, the zero point moved).</summary>
+    private Matrix4x4 _lastViewProj; private Vector3 _lastEye; private bool _kept;
 
     /// <summary>The live battle's clock (s) and wind (m/s), set by the effects each frame.</summary>
     public double Now { get; set; }
@@ -63,11 +72,12 @@ public sealed unsafe class FogGrid : IDisposable
         try
         {
             var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit;
-            _scatter = new GpuVolume(gpu, Across, Down, Slices, VkFormat.R16G16B16A16SFloat, usage);
+            _scatter[0] = new GpuVolume(gpu, Across, Down, Slices, VkFormat.R16G16B16A16SFloat, usage);
+            _scatter[1] = new GpuVolume(gpu, Across, Down, Slices, VkFormat.R16G16B16A16SFloat, usage);
             _summed = new GpuVolume(gpu, Across, Down, Slices, VkFormat.R16G16B16A16SFloat, usage);
             gpu.SubmitAndWait(c =>
             {
-                foreach (var v in new[] { _scatter, _summed })
+                foreach (var v in new[] { _scatter[0], _scatter[1], _summed })
                     v.Transition(c, VkImageLayout.General, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.ComputeShaderBit,
                         VkAccessFlags.None, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
             });
@@ -83,15 +93,19 @@ public sealed unsafe class FogGrid : IDisposable
             [
                 new Binding(VkDescriptorType.StorageBuffer), new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.StorageImage),
                 new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
-                new Binding(VkDescriptorType.StorageImage),
-            ]);
-            _sets.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _buffer, new ByteSize64((ulong)(MostPuffs * sizeof(PuffGpu))));
-            _sets.WriteStorage(0, 1, _scatter.View);
-            _sets.WriteStorage(0, 2, _summed.View);
-            _sets.WriteSampled(0, 3, _summed.View, _linear, VkImageLayout.General);
-            _sets.WriteSampled(0, 4, volumes.Noise.View, volumes.NoiseSampler, VkImageLayout.ShaderReadOnlyOptimal);
-            _sets.WriteSampled(0, 5, scene.DepthView, _nearest, SceneTargets.DepthReadLayout);
-            _sets.WriteStorage(0, 6, scene.ColorView);
+                new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.CombinedImageSampler),
+            ], 2);
+            for (var k = 0; k < 2; k++) // set k writes scatter grid k and reads the other as last frame's
+            {
+                _sets.WriteBuffer(k, 0, VkDescriptorType.StorageBuffer, _buffer, new ByteSize64((ulong)(MostPuffs * sizeof(PuffGpu))));
+                _sets.WriteStorage(k, 1, _scatter[k].View);
+                _sets.WriteStorage(k, 2, _summed.View);
+                _sets.WriteSampled(k, 3, _summed.View, _linear, VkImageLayout.General);
+                _sets.WriteSampled(k, 4, volumes.Noise.View, volumes.NoiseSampler, VkImageLayout.ShaderReadOnlyOptimal);
+                _sets.WriteSampled(k, 5, scene.DepthView, _nearest, SceneTargets.DepthReadLayout);
+                _sets.WriteStorage(k, 6, scene.ColorView);
+                _sets.WriteSampled(k, 7, _scatter[1 - k].View, _linear, VkImageLayout.General);
+            }
             var push = new VkPushConstantRange { StageFlags = VkShaderStageFlags.ComputeBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() };
             _layout = device.CreatePipelineLayout([frame.Layout, _sets.Layout], [push], null);
             _inject = Pipelines.CreateCompute(gpu, _layout, "fog_inject.comp");
@@ -120,12 +134,12 @@ public sealed unsafe class FogGrid : IDisposable
     }
 
     /// <summary>The picture's zero point moved: everything that stood at p stands at p + by now.</summary>
-    public void Shift(Vector3 by) { for (var i = 0; i < MostPuffs; i++) _puffs[i].At += by; }
+    public void Shift(Vector3 by) { for (var i = 0; i < MostPuffs; i++) _puffs[i].At += by; if (by != Vector3.Zero) _kept = false; }
 
     /// <summary>Before the frame constants go up: the puffs as they are now, and the grid's numbers (FrameConstants.Fog).</summary>
     public void Prepare(in FrameInfo frame, ref FrameConstants constants)
     {
-        _count = 0;
+        _count = 0; var linger = Sim.Battle.BattleData.GameLook.Linger ?? new Sim.Battle.BattleData.LingerLook(); var fadeIn = MathF.Max(0.01f, linger.FadeIn);
         for (var i = 0; i < MostPuffs; i++)
         {
             ref var p = ref _puffs[i]; if (!p.Used) continue;
@@ -134,17 +148,22 @@ public sealed unsafe class FogGrid : IDisposable
             // It spreads (fast at first), drifts with the wind and rises a little; spreading thins it, and it fades in its last third.
             var spread = 1 + (p.Grow - 1) * (1 - MathF.Exp(-3 * share)) / (1 - MathF.Exp(-3));
             var radius = p.Radius * spread;
-            var density = p.Density / (spread * spread) * MathF.Min(1, t / 3f) * (1 - Smooth(0.66f, 1, share)) /* fades in over 3 s as the marched cloud fades out */;
+            var density = p.Density / (spread * spread) * Smooth(0, fadeIn, t) * (1 - Smooth(0.66f, 1, share)) /* fades in (look.linger.fadeIn) as the marched cloud fades out */;
             var at = p.At + Wind * t * 0.85f + new Vector3(0, p.Rise * t, 0);
             if (density < 1e-4f || frame.Beyond(at, radius)) continue;
             _drawn[_count++] = new PuffGpu { At = new Vector4(at, radius), Look = new Vector4(p.Albedo, density), More = new Vector4(p.Seed, p.Ragged, 0, 0) };
         }
         Most = Math.Max(Most, _count);
         constants.Fog = new Vector4(Slices, Far, _count > 0 ? 1 : 0, 1);
+        // Last frame's grid is kept only if it was drawn and the view it was drawn from is the one the frame says came before (no cut, no skipped frame).
+        var eye = new Vector3(constants.Camera.X, constants.Camera.Y, constants.Camera.Z);
+        var keep = _kept && constants.PrevViewProj == _lastViewProj ? Math.Clamp(linger.Keep, 0f, 0.97f) : 0f;
+        var lastEye = _lastEye; _lastViewProj = constants.ViewProjNoJitter; _lastEye = eye; _kept = _count > 0;
         if (_count == 0) return;
         _drawn.AsSpan(0, _count).CopyTo(new Span<PuffGpu>((void*)_mapped, MostPuffs));
         _gpu.Allocator.FlushAllocation(_memory, ByteSize.Zero, (ByteSize)(_count * sizeof(PuffGpu)));
-        _push = new Push { Params = new Vector4(_count, (float)(Now % 1000), 0, 0), Wind = new Vector4(Wind, 0) };
+        _turn ^= 1;
+        _push = new Push { Params = new Vector4(_count, (float)(Now % 1000), keep, 0), Wind = new Vector4(Wind, 0), Eye = new Vector4(lastEye, 0) };
     }
 
     private static float Smooth(float a, float b, float x) { var t = Math.Clamp((x - a) / (b - a), 0f, 1f); return t * t * (3 - 2 * t); }
@@ -157,7 +176,7 @@ public sealed unsafe class FogGrid : IDisposable
         // Last frame's reads of the grid are done before it is filled again.
         Sync.Memory(commands, VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.ComputeShaderBit,
             VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
-        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frame.Set, _sets[0]], []);
+        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frame.Set, _sets[_turn]], []);
         commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero, _push);
         commands.BindPipeline(VkPipelineBindPoint.Compute, _inject);
         commands.Dispatch(Across / 8, Down / 8, Slices);
@@ -180,7 +199,7 @@ public sealed unsafe class FogGrid : IDisposable
         _sets?.Dispose();
         foreach (var s in new[] { _linear, _nearest }) if (!s.IsNull()) device.DestroySampler(s, null);
         if (!_buffer.IsNull()) _gpu.Allocator.DestroyBuffer(_buffer, _memory);
-        _scatter?.Dispose();
+        foreach (var v in _scatter) v?.Dispose();
         _summed?.Dispose();
     }
 }

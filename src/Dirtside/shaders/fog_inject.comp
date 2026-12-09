@@ -7,7 +7,7 @@
 
 layout(local_size_x = 8, local_size_y = 8) in;
 
-#define MOST_SHARED 128
+#define MOST_SHARED 256 // every puff there can be (FogGrid.MostPuffs): past 128 a crowded 8 x 8 block once dropped the rest and showed as a square
 shared vec4 groupSphere;
 shared uint groupCount;
 shared uint groupList[MOST_SHARED];
@@ -57,9 +57,28 @@ void main()
     if (any(greaterThanEqual(cell.xy, ivec2(FOG_X, FOG_Y))))
         return;
 
-    vec2 uv = (vec2(cell.xy) + 0.5) / vec2(FOG_X, FOG_Y);
+    // v0.1.6 (item 6): each frame a different point inside the cell (a low-discrepancy walk, offset per cell), so over the frames kept below the cell holds the
+    // average over all of it, not one fixed point: a puff smaller than a cell no longer shows in steps or blocks.
+    float frameNo = mod(frame.jitter.z, 1024.0);
+    vec3 scramble = fract(vec3(52.9829189, 31.4159265, 17.7245385) * fract(dot(vec3(cell), vec3(0.06711056, 0.00583715, 0.1271347))));
+    vec3 o = fract(vec3(0.5) + scramble + frameNo * vec3(0.8191725, 0.6710436, 0.5497005));
+    vec2 uv = (vec2(cell.xy) + o.xy) / vec2(FOG_X, FOG_Y);
     vec3 dir = fogRay(uv);
-    vec3 p = eye + dir * fogDistance(float(cell.z) + 0.5);
+    vec3 p = eye + dir * fogDistance(float(cell.z) + o.z);
+
+    // Where the cell's middle was in last frame's grid, and the share of that kept.
+    vec3 mid = eye + fogRay((vec2(cell.xy) + 0.5) / vec2(FOG_X, FOG_Y)) * fogDistance(float(cell.z) + 0.5);
+    vec4 last = vec4(0.0);
+    float keep = fogPush.params.z;
+    if (keep > 0.0)
+    {
+        vec4 clip = frame.prevViewProj * vec4(mid, 1.0);
+        vec3 was = vec3(clip.xy / max(clip.w, 1e-6) * 0.5 + 0.5, fogSlice(length(mid - fogPush.eye.xyz)) / fogSlices());
+        if (clip.w > 0.0 && all(greaterThanEqual(was, vec3(0.0))) && all(lessThanEqual(was, vec3(1.0))))
+            last = textureLod(lastScatter, was, 0.0);
+        else
+            keep = 0.0;
+    }
     float sigma = 0.0;
     vec3 albedo = vec3(0.0);
     uint n = min(groupCount, uint(MOST_SHARED));
@@ -80,7 +99,7 @@ void main()
     }
     if (sigma <= 1e-6)
     {
-        imageStore(scatterGrid, cell, vec4(0.0));
+        imageStore(scatterGrid, cell, mix(vec4(0.0), last, keep));
         return;
     }
     albedo /= sigma;
@@ -89,7 +108,7 @@ void main()
     // ground's bounce, the fires (point lights) and the bolts.
     shadowBlockers = 3;
     shadowTaps = 3;
-    float noise = fract(dot(vec2(cell.xy), vec2(0.06711056, 0.00583715)) * 52.9829189);
+    float noise = fract(scramble.x + frameNo * 0.6180340); // the shadow taps' turn, new each frame so the kept frames average it (a fixed one showed per cell)
 #ifdef RT
     float sun = rtSunPlain(p, RT_STATIC) * volumeSunTransmittance(p) * cloudShade(p); // RT: one ray a cell, still things only (590,000 cells)
 #else
@@ -111,5 +130,5 @@ void main()
     }
     if (boltInfo.x > 0u)
         light += boltInVolume(p, dir) * 0.8;
-    imageStore(scatterGrid, cell, vec4(albedo * light * sigma, sigma));
+    imageStore(scatterGrid, cell, mix(vec4(albedo * light * sigma, sigma), last, keep));
 }
