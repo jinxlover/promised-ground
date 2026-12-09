@@ -11,8 +11,8 @@ using Dirtside.Scene;
 namespace Dirtside;
 
 /// <summary>
-/// The live window: the look-test scene in real time with the player camera. One frame in flight (each frame waits
-/// for the GPU before the CPU writes the next frame's buffers), vsync, the 1920x1080 render scaled into the window.
+/// The live window: the look-test scene in real time with the player camera. v0.2: two frames in flight (the processor
+/// prepares the next frame while the card draws; its buffers reach the card at the submit), vsync, the 1920x1080 render scaled into the window.
 /// <para>--smoke-test runs the same loop in a window that is never shown, never focused and takes no real input: a
 /// script drives keys, wheel, edge pan, resizes, a zero-size (minimised) phase and a lost focus, checks the results and
 /// exits 0 when they are all as expected.</para>

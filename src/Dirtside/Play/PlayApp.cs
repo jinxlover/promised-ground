@@ -276,7 +276,7 @@ public sealed partial class PlayApp : IKeysHost
 
     private void TearDown()
     {
-        if (_c is not null) Console.WriteLine($"Frames in flight: the processor waited for the card outside a frame's turn {_gpu.MidFrameWaits} times so far (loading, buffers that grew; many during play would be a fault)");
+        if (_c is not null) Console.WriteLine(FormattableString.Invariant($"Frames in flight: the processor waited for the card outside a frame's turn {_gpu.MidFrameWaits} times so far (loading, buffers that grew; many during play would be a fault); {_gpu.UploadedBytes / Math.Max(1.0, _gpu.Frames) / 1048576:F2} MB a frame sent to the card"));
         _gpu.Settle(); // v0.2 (frames): nothing a frame on the card still uses is destroyed under it
         for (var i = _parts.Count - 1; i >= 0; i--) _parts[i].Dispose(); _parts = []; _c = null; _direct = null; _hands.Want(false); _edge.Free(); _picture?.Dispose(); _picture = null; _sim?.Dispose(); _sim = null;
     }

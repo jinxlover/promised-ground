@@ -89,7 +89,7 @@ public sealed unsafe class GroundMarksGpu : IDisposable
     private bool _pendingFull;
 
     /// <summary>Brings the marks to <paramref name="time"/> on the CPU and writes what changed into the staging
-    /// buffer (before the frame is recorded; frames are submitted and waited one at a time).</summary>
+    /// buffer (before the frame is recorded; v0.2: an UploadBuffer, so the frame still on the card is not disturbed).</summary>
     public void Prepare(float time)
     {
         _heightChanged = _maskChanged = false;

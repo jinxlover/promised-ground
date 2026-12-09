@@ -31,8 +31,8 @@ public readonly record struct SkinnedInstance(Matrix4x4 Model, Matrix4x4 PrevMod
 /// GPU-skinned meshes (the soldiers): an opaque pass (shaded by skinned.frag, i.e. mesh_surface.glsl with the scenery's materials, shared with
 /// <see cref="MeshPass"/>), a sun shadow caster whose <see cref="ShadowVersion"/> changes with every new set of poses,
 /// and a moving pass whose camera prepass also writes the velocity target. Instances and the bone palette are given
-/// each frame on the CPU before rendering (host-visible buffers: one frame in flight, so the GPU has finished with
-/// last frame's when they are rewritten). Each pass draws only the instances inside its own frustum.
+/// each frame on the CPU before rendering (v0.2: UploadBuffers, copied to the card at the submit, so the frame still on the card keeps
+/// last frame's while they are rewritten). Each pass draws only the instances inside its own frustum.
 /// </summary>
 public sealed unsafe class SkinnedMeshPass : IOpaquePass, IMovingPass, IDisposable
 {

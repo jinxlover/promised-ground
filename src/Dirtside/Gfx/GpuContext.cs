@@ -37,6 +37,9 @@ public sealed unsafe class GpuContext : IDisposable
     /// <summary>Times the processor had to wait for the card outside the frame's own turn (Settle with a frame on the card): each costs
     /// the overlap of that frame. A few at loading and when buffers grow are expected; one every frame is not.</summary>
     public int MidFrameWaits { get; private set; }
+    /// <summary>Frames handed to the card, and the bytes the processor's buffers sent to it at their submits (UploadBuffer), since the start.</summary>
+    public long Frames => _frames;
+    public long UploadedBytes { get; private set; }
     private bool _disposed;
 
     public Instance Instance { get; }
@@ -309,7 +312,7 @@ public sealed unsafe class GpuContext : IDisposable
     /// <summary>v0.2 (frames): the frame slot (0 or 1) the next frame records into. Per-frame copies (the timer's queries, the swapchain's
     /// acquire semaphores, the upload space) are picked by it.</summary>
     public int Slot { get; private set; }
-    /// <summary>The slot's last frame has finished on the card (its results may be read) since <see cref="BeginFrame"/> came free.</summary>
+    /// <summary>After <see cref="BeginFrame"/>: the slot has held a frame before, which has finished on the card (its results may be read).</summary>
     public bool SlotHadFrame { get; private set; }
     /// <summary>Buffers the processor writes (<see cref="UploadBuffer"/>) whose new contents go to the card at the next submit.</summary>
     internal Uploads Pending => _uploads;
@@ -323,7 +326,7 @@ public sealed unsafe class GpuContext : IDisposable
     {
         if (_begun) return;
         var began = System.Diagnostics.Stopwatch.GetTimestamp();
-        SlotHadFrame = _inFlight[Slot];
+        SlotHadFrame = _slotFrame[Slot] > 0;
         WaitSlot(Slot);
         _begun = true;
         WaitMs += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
@@ -342,11 +345,11 @@ public sealed unsafe class GpuContext : IDisposable
     private bool AnyInFlight { get { foreach (var f in _inFlight) if (f) return true; return false; } }
 
     /// <summary>v0.2 (frames): runs <paramref name="free"/> (destroying something the card may still read) once every frame handed to the card
-    /// so far has finished, without waiting for it now.</summary>
+    /// so far has finished, and the frame being prepared too if one is (it may have recorded a use already), without waiting for it now.</summary>
     public void Later(Action free)
     {
-        if (!AnyInFlight) { free(); return; }
-        _later.Enqueue((_frames, free));
+        if (!_begun && !AnyInFlight) { free(); return; }
+        _later.Enqueue((_begun ? _frames + 1 : _frames, free));
     }
 
     /// <summary>v0.2 (frames): waits until the card has finished every frame handed to it. Needed before anything a frame may still use is
@@ -373,7 +376,7 @@ public sealed unsafe class GpuContext : IDisposable
         record(commands);
         commands.End();
         var uploads = _frameUploads[Slot];
-        _uploads.Record(uploads, Slot);
+        _uploads.Record(uploads, Slot); UploadedBytes += _uploads.LastBytes;
 
         Device.ResetFences([_frameFences[Slot]]);
         if (sync is { } s)
