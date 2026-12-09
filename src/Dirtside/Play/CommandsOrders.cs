@@ -284,7 +284,7 @@ public sealed partial class Commands
         _planN = _ghostN = 0; _points = false;
     }
 
-    private static int BugAt(PlayContext c, Vector2 mouse) { var body = c.Pick(mouse, 16); if (body < 0) return -1; foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return b.Side == Side.Bugs && b.Act != Act.Dead ? body : -1; return -1; }
+    private static int BugAt(PlayContext c, Vector2 mouse) { var body = c.Pick(mouse, 16); if (body < 0) return -1; foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return b.Side != _me && b.Side != Side.Nobody && b.Act != Act.Dead ? body : -1; return -1; } // v0.2.1: the player's foe (men, in a war played as the bugs)
     private static Vector2? BodyAt(PlayContext c, int id) { foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == id) return new Vector2((float)b.X, (float)b.Z); return null; }
 
     // ---- What they show

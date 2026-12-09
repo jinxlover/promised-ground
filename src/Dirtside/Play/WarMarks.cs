@@ -15,7 +15,7 @@ public sealed class WarMarks : IPlayPart, IMarks
     private struct Thing { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Hurt, Work, Moving; public float X, Z, Share, Age; public int Group, Building, Many, Body; public string Text; public Vector3 Colour; } // Body: a transport's (v0.1.3, #3), else 0
 
     private static readonly Vector4 Dark = new(0.010f, 0.010f, 0.012f, 0.88f), Bone = new(0.85f, 0.83f, 0.76f, 1); private static Vector4 Red => Palette.Bad; private static Vector4 Amber => Palette.Warn; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
-    private Thing[] _things = new Thing[1024]; private int _n, _marksN, _over = -1; private readonly Mark[] _marks = new Mark[512]; private int[] _groups = new int[1024], _next = new int[1024], _last = new int[512]; private float _width; private readonly List<int> _found = []; private Vector2 _mouse; private int _truck = -2; private Vector2 _size;
+    private Thing[] _things = new Thing[1024]; private int _n, _marksN, _over = -1; private readonly Mark[] _marks = new Mark[512]; private int[] _groups = new int[1024], _next = new int[1024], _last = new int[512]; private float _width; /* v0.2.1: a war played as the bugs (the signs' words) */ private bool _bugsPlayed; private readonly List<int> _found = []; private Vector2 _mouse; private int _truck = -2; private Vector2 _size;
 
     public string Name => "Signs";
     public int Order => 50;
@@ -33,13 +33,14 @@ public sealed class WarMarks : IPlayPart, IMarks
     internal static Vector2 Drawn(in BodyView b, float blend) => new((float)b.X - b.Velocity.X * (1 - blend) / ISimView.TicksPerSecond, (float)b.Z - b.Velocity.Y * (1 - blend) / ISimView.TicksPerSecond);
 
     /// <summary>Each of our groups: where its men are drawn, on the mean of them, and how fast they go together; and which trucks carry men (their own sign is the riders').</summary>
-    private void Men(PlayContext c) => MenOf(c.Battle, c.Live.Blend);
-    internal void MenOf(ICommanded battle, float blend)
+    private void Men(PlayContext c) => MenOf(c.Battle, c.Live.Blend, c.Me);
+    /// <summary>v0.2.1: Me: the side the person plays; its groups are "ours" (the bug player's nests in a war played as the bugs).</summary>
+    internal void MenOf(ICommanded battle, float blend, Side me = Side.Humans)
     {
         Array.Clear(_gn); Array.Clear(_gx); Array.Clear(_gz); Array.Clear(_gvx); Array.Clear(_gvz); _carriedN = 0; // review: last frame's means must not be summed in again
         foreach (ref readonly var b in battle.Bodies)
         {
-            if (b.Side != Side.Humans || b.Act == Act.Dead) continue; var g = battle.GroupOf(b.Id); if (g < 0) continue; if (g >= _gn.Length) Grow(g);
+            if (b.Side != me || b.Act == Act.Dead) continue; var g = battle.GroupOf(b.Id); if (g < 0) continue; if (g >= _gn.Length) Grow(g);
             var at = Drawn(b, blend); _gx[g] += at.X; _gz[g] += at.Y; _gvx[g] += b.Velocity.X; _gvz[g] += b.Velocity.Y; _gn[g]++;
             if (b.Carrier >= 0 && b.Lift > 0.5f && _carriedN < _carried.Length && (_carriedN == 0 || _carried[_carriedN - 1] != b.Carrier)) _carried[_carriedN++] = b.Carrier;
         }
@@ -56,9 +57,9 @@ public sealed class WarMarks : IPlayPart, IMarks
     private void Gather(PlayContext c)
     {
         _n = _marksN = 0; _width = c.Camera.ViewWidthMetres; if (c.MapOpen || c.War is not { } war || c.Sight is not { } s || _width < 300) return; if (_truck == -2) { _truck = -1; for (var i = 0; i < war.Kinds.Count; i++) if (war.Kinds[i].Name == "truck") _truck = i; }
-        Men(c);
+        Men(c); var me = c.Me; _bugsPlayed = c.BugsPlayed;
         foreach (ref readonly var g in s.Groups)
-            if (g.Side == Side.Humans && g.Able > 0)
+            if (g.Side == me && g.Able > 0)
             {
                 var kind = g.Kind switch { GroupKind.Engineers => Sign.Engineers, GroupKind.Howitzers or GroupKind.Mortars => Sign.Guns, GroupKind.Vehicle => Sign.Armed, GroupKind.Plough => Sign.Plough, _ => Sign.Squad }; var drawn = (uint)g.Number < (uint)_gn.Length && _gn[g.Number] > 0;
                 Add(new Thing { Sign = kind, Ours = true, Now = true, X = drawn ? _gx[g.Number] : g.X, Z = drawn ? _gz[g.Number] : g.Z, Moving = drawn && Moves(_gvx[g.Number], _gvz[g.Number]), Group = g.Number, Building = -1, Many = g.Able, Share = g.Able / (float)Math.Max(1, g.Full), Short = g.Ammo < 0.25f && kind is not (Sign.Engineers or Sign.Plough), Hurt = g.Nerve < 0.5f, Text = g.Doing, Aide = g.Aide > 0 });
@@ -67,8 +68,8 @@ public sealed class WarMarks : IPlayPart, IMarks
         if (_truck >= 0 && Show(Sign.Truck) > 0) foreach (ref readonly var b in war.Bodies) if (b.Kind == _truck && b.Act != Act.Dead && !Carried(b.Id)) { var at = Drawn(b, c.Live.Blend); Add(new Thing { Sign = Sign.Truck, Ours = true, Now = true, X = at.X, Z = at.Y, Moving = Moves(b.Velocity.X, b.Velocity.Y), Group = c.Battle.GroupOf(b.Id), Body = b.Id, Building = -1, Many = 1, Share = b.Health, Text = "", Colour = b.Load.Any ? WarLook.Of((Good)b.Load.Item) : default }); } // a truck with men on it: their sign
         if (Show(Sign.Ship) > 0 || Show(Sign.Building) > 0) foreach (ref readonly var b in s.Buildings)
         {
-            if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var k = s.Kinds[b.Kind]; if (k.Does.IsLine()) continue; var ours = b.Side == Side.Humans; if (!b.Known) continue;
-            Add(new Thing { Sign = k.Does == Purpose.Headquarters ? ours ? Sign.Ship : Sign.Hive : Sign.Building, Ours = ours, Now = true, X = b.X, Z = b.Z, Group = -1, Building = b.Number, Many = 1, Share = b.HealthFull > 0 ? b.Health / b.HealthFull : 1, Work = b.Built < 1, Short = b.Why != "" && b.Built >= 1, Text = WarLook.Letter(k), Colour = WarLook.Of(k.Name, k.Does, k.Side) });
+            if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var k = s.Kinds[b.Kind]; if (k.Does.IsLine()) continue; var ours = b.Side == me; if (!b.Known) continue;
+            Add(new Thing { Sign = k.Does == Purpose.Headquarters ? b.Side == Side.Humans ? Sign.Ship : Sign.Hive : Sign.Building, /* v0.2.1: ours is the player's side; the ship stays the ship */ Ours = ours, Now = true, X = b.X, Z = b.Z, Group = -1, Building = b.Number, Many = 1, Share = b.HealthFull > 0 ? b.Health / b.HealthFull : 1, Work = b.Built < 1, Short = b.Why != "" && b.Built >= 1, Text = WarLook.Letter(k), Colour = WarLook.Of(k.Name, k.Does, k.Side) });
         }
         foreach (ref readonly var f in s.Fights) if (f.Heat > 8) Add(new Thing { Sign = Sign.Fight, Now = true, X = f.X, Z = f.Z, Group = -1, Building = -1, Many = (int)f.Heat, Share = 1, Text = "" });
         Join(MathF.Pow(1.25f, MathF.Round(MathF.Log(_width) / MathF.Log(1.25f))) / MathF.Max(1, c.Live.Aspect * 900), c.Chosen, c.ChosenBuilding);
@@ -227,6 +228,8 @@ public sealed class WarMarks : IPlayPart, IMarks
         var words = q.Sign switch
         {
             Sign.Ship => "The ship" /* v0.1.8 (ui, item 29): one name, as its building card */, Sign.Hive => "The Hive", Sign.Truck => q.Count == 1 ? "A transport" : "Transports", /* v0.1.4 (note 6): the bar shows the health, the sign the count */ Sign.Guns => $"Guns, {q.Many} people. {q.Text}", Sign.Plough => q.Count == 1 ? $"Construction Vehicle, {q.Many} crew. {q.Text}" : $"{q.Count} Construction Vehicles, {q.Many} crew", Sign.Armed => q.Count == 1 ? $"Vehicle, {q.Many} crew. {q.Text}" : $"{q.Count} vehicles, {q.Many} crew", Sign.Engineers => q.Count == 1 ? $"Engineers, {q.Many} people. {q.Text}" : $"{q.Count} teams of Engineers, {q.Many} people",
+            Sign.Bugs when _bugsPlayed => q.Now ? (q.Count == 1 ? $"Men, {q.Many}" : $"{q.Count} groups of men, {q.Many}") : $"{q.Many} men were here {(q.Age < 90 ? $"{q.Age:0} s" : $"{q.Age / 60:0} min")} ago", // v0.2.1: seen by the bugs, the enemy is men
+            _ when _bugsPlayed && q.Sign == Sign.Squad => q.Count == 1 ? $"{BugNames.Shown("sign.nest", "Nest")}, {q.Many} bugs" : $"{q.Count} {BugNames.Shown("sign.nests", "nests")}, {q.Many} bugs", // v0.2.1: the bug player's own nests
             Sign.Bugs => q.Now ? (q.Count == 1 ? "A household" : $"{q.Count} households") /* v0.1.4 (note 6): the sign shows how many bugs */ : $"{q.Many} bugs were here {(q.Age < 90 ? $"{q.Age:0} s" : $"{q.Age / 60:0} min")} ago", Sign.Building or Sign.Base => Houses(c, q), _ => q.Count == 1 ? $"Squad {_things[q.First].Group + 1}, {q.Many} people. {q.Text}" : $"{q.Count} squads, {q.Many} people",
         };
         if (q.Short) words += q.Sign is Sign.Building or Sign.Base ? "" : "  Low on ammo"; var w = words.Length * 7.2f + 18; var at = q.At + new Vector2(-w / 2, -44); at = new Vector2(Math.Clamp(at.X, 4, MathF.Max(4, _size.X - w - 4)), MathF.Max(36, at.Y)); ui.Box(at, new Vector2(w, 23), Dark with { W = 0.95f }, 3); ui.TextAt(at + new Vector2(9, 3), words, Bone, 14);

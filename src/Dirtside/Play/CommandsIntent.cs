@@ -40,8 +40,16 @@ public sealed partial class Commands
     private void Give(PlayContext c, in Order o)
     {
         if (o.Man < 0 && Partial(o.Group)) { if (o.Kind == OrderKind.Post) return; if (ManOrder(o.Kind)) { GiveMen(c, o); return; } }
-        EndRoute(o); /* v0.1.2 (rtsui, gap 18): a player's order ends a patrol loop */ c.Battle.Give(o); if (o.Kind != OrderKind.Post) LastOrder = o; if (o.Man < 0 && o.Kind is not (OrderKind.Post or OrderKind.HoldFire)) DropQueuesOf(o.Group); // v0.1.1 (owed-window): the whole squad's order takes its men told alone back (CommandsQueue.cs)
+        EndRoute(o); /* v0.1.2 (rtsui, gap 18): a player's order ends a patrol loop */ c.Battle.Give(o); if (_me == Side.Bugs) BugRefused(c); /* v0.2.1: the bugs' words for a refused order */ if (o.Kind != OrderKind.Post) LastOrder = o; if (o.Man < 0 && o.Kind is not (OrderKind.Post or OrderKind.HoldFire)) DropQueuesOf(o.Group); // v0.1.1 (owed-window): the whole squad's order takes its men told alone back (CommandsQueue.cs)
     }
+    /// <summary>v0.2.1: right after an order in a war played as the bugs: why the rules refused it (IBugWar.BugWhy, a key), in the bugs' words (data/bug_names.json "why.key").</summary>
+    private void BugRefused(PlayContext c) { if (c.Battle is IBugWar bw && bw.BugWhy is { Length: > 0 } why) Say(BugNames.Shown("why." + why, WhyUsual(why))); }
+    /// <summary>v0.2.1: the words every refusal key falls back to (the contract's list, 00-design.md 1.5).</summary>
+    internal static string WhyUsual(string key) => key switch
+    {
+        "reach" => "Out of reach", "wild" => "Gone wild", "room" => "No room", "pay" => "Not enough", "place" => "No place to grow it", "field" => "Not a found field", "far" => "Too near another place",
+        "kind" => "Can't be grown", "flame" => "Needs flame first", "known" => "Known already", "busy" => "Busy", "full" => "Queue full", _ => key,
+    };
     private static bool ManOrder(OrderKind k) => k is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire or OrderKind.Entrench; // v0.1.2: a man picked alone digs a foxhole
 
     /// <summary>One order a man in hand of that group, each to his own spot (<see cref="ManSpot"/>).</summary>
@@ -77,7 +85,7 @@ public sealed partial class Commands
         var walkers = Walkers(_hoverPlan.Length); if (walkers == 0) { _door = default; _hoverSel = int.MinValue; } else if (at is { } p) Ask(c, p, force);
         if (walkers > 0 && at is not null && _door.Can) { _want = Want.Enter; return; }
         if (_wantUnder >= 0 && _chosen.Contains(_wantUnder)) { _want = Want.Face; return; }
-        if (_wantUnder >= 0 && Find(_wantUnder) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Vehicle or GroupKind.Engineers && _g[i].Side == Side.Humans) { _want = Want.Follow; return; }
+        if (_wantUnder >= 0 && Find(_wantUnder) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Vehicle or GroupKind.Engineers && _g[i].Side == _me) { _want = Want.Follow; return; }
         if (at is not { } q) return;
         if ((InHand(GroupKind.Engineers) || InHand(GroupKind.Plough)) && BuildWant(c, q)) return; // Build 5 (C5, item 34): the hammer
         if ((InHand(GroupKind.Vehicle) || InHand(GroupKind.Plough)) && RepairDepotAt(c, q) is >= 0 and var dep) { _want = Want.Wrench; _wantHouse = dep; _wantAt = q; _wantWords = "Repair here"; return; } // the wrench
@@ -85,7 +93,7 @@ public sealed partial class Commands
     }
 
     /// <summary>A group of this kind of ours is in hand.</summary>
-    private bool InHand(GroupKind kind) { for (var i = 0; i < _n; i++) if (_g[i].Kind == kind && _g[i].Side == Side.Humans && _chosen.Contains(_g[i].Number)) return true; return false; }
+    private bool InHand(GroupKind kind) { for (var i = 0; i < _n; i++) if (_g[i].Kind == kind && _g[i].Side == _me && _chosen.Contains(_g[i].Number)) return true; return false; }
 
     /// <summary>Builders in hand over work they can do: an outline or ghost of ours (Build this), a hurt building of ours (Mend this), a ghost of a belt or inserter, broken ones too
     /// (Engineers only). True: the hammer.</summary>
@@ -112,7 +120,7 @@ public sealed partial class Commands
         if (c.Sight is not { } s) return null; BuildingNow? line = null;
         foreach (ref readonly var b in s.Buildings)
         {
-            if (b.Side != Side.Humans || b.Ruin || b.Doomed || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (dug && !k.Does.IsDug()) continue; float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw);
+            if (b.Side != _me || b.Ruin || b.Doomed || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (dug && !k.Does.IsDug()) continue; float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw);
             if (b.Long > 0) { var along = dx * sin + dz * cos; var across = MathF.Abs(dx * cos - dz * sin); if (line is null && MathF.Abs(along) <= b.Long / 2 + 1 && across <= MathF.Max(1.5f, k.HalfWide) + 0.5f) line = b; continue; }
             if (dug) continue; if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b;
         }
@@ -152,7 +160,7 @@ public sealed partial class Commands
     /// <summary>The ship and the gun works send out who they make: they have a meeting point.</summary>
     public static bool SendsTroops(PlayContext c, int building)
     {
-        if (c.War is not { } w || !w.Building(building, out var b) || b.Side != Side.Humans || b.Ruin || b.Kind >= w.BuildingKinds.Count) return false; var k = w.BuildingKinds[b.Kind]; if (k.Does == Purpose.Headquarters) return true;
+        if (c.War is not { } w || !w.Building(building, out var b) || b.Side != c.Me || b.Ruin || b.Kind >= w.BuildingKinds.Count) return false; var k = w.BuildingKinds[b.Kind]; if (k.Does == Purpose.Headquarters) return true;
         for (var i = 0; i < w.Recipes.Count; i++) if (w.Recipes[i].Building == k.Name && w.Recipes[i].Makes == Good.None) return true; return false; // a recipe that makes no goods raises people (the gun truck)
     }
 

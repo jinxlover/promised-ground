@@ -57,7 +57,7 @@ public sealed partial class Commands
         if (!signs && (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0)) foreach (ref readonly var b in c.Battle.Bodies)
         {
             // Item 24: a whole group's men, or only the men in hand; broken men have no circle (they can't be ordered until they steady).
-            if (b.Side != Side.Humans && !_bugs || b.Act == Act.Dead || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g) && (!Partial(g) || ManAt(b.Id) >= 0); if (!mine && g != _over && g != _stripOver) continue; var ring = Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
+            if (b.Side != _me && !_bugs || b.Act == Act.Dead || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g) && (!Partial(g) || ManAt(b.Id) >= 0); if (!mine && g != _over && g != _stripOver) continue; var ring = Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
             if (mine && (uint)g < (uint)_footN.Length && float.IsFinite(ring.Y)) { _footN[g]++; _footX[g] += ring.X; _footY[g] = MathF.Max(_footY[g], ring.Y); } // v0.1.4 (note 3): the health bar stands under the rings
             if (mine && (uint)g < (uint)_headN.Length && Head(c, b) is { } head) { _headN[g]++; _headX[g] += head.X; _headY[g] = MathF.Min(_headY[g], head.Y); } // v0.1.1b (note 37): the label stands over the heads
         }
@@ -160,7 +160,7 @@ public sealed partial class Commands
     }
 
     /// <summary>A red halo at the feet of each of ours the mark (grown by the burst's reach) holds: the rules' own count, so the two never disagree.</summary>
-    private void Ours(PlayContext c, IUi ui, in FireGuess g) { foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || b.Act == Act.Dead) continue; if (g.Mark.Holds(new Vector2((float)b.X, (float)b.Z), g.Danger)) Halo(c, ui, b, 0.7f, Red, 2); } }
+    private void Ours(PlayContext c, IUi ui, in FireGuess g) { foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != _me || b.Act == Act.Dead) continue; if (g.Mark.Holds(new Vector2((float)b.X, (float)b.Z), g.Danger)) Halo(c, ui, b, 0.7f, Red, 2); } }
 
     /// <summary>The Fire mission hand (howitzer tanks and Sowers in hand): each one's mark at the cursor, or along the line being drawn, with its tag; red halos on ours inside.</summary>
     private void MissionMarks(PlayContext c, IUi ui)
@@ -188,7 +188,7 @@ public sealed partial class Commands
 
     private void Layout()
     {
-        _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (_g[i].Side == Side.Humans && _g[i].Able > 0) { var at = _cells++; for (; at > 0 && Rank(_cellOf[at - 1]) > Rank(i); at--) _cellOf[at] = _cellOf[at - 1]; _cellOf[at] = i; } // the dead have no card
+        _cells = 0; for (var i = 0; i < _n && _cells < _cellOf.Length; i++) if (_g[i].Side == _me && _g[i].Able > 0) { var at = _cells++; /* v0.2.1: the player's own: the bug player's nests */ for (; at > 0 && Rank(_cellOf[at - 1]) > Rank(i); at--) _cellOf[at] = _cellOf[at - 1]; _cellOf[at] = i; } // the dead have no card
         var st = Look.Strip; _cell = new Vector2(st.CellWide, st.CellHigh); var right = _panelShown ? _blockAt.X - 12 : _ui.X - 20; var room = MathF.Max(_cell.X, 2 * (right - _ui.X / 2) - 2 * (ArrowWide + 4)); _fit = Math.Max(1, (int)(room / _cell.X)); _cols = Math.Max(1, Math.Min(_cells, _fit)); _rows = 1; // clear of the command panel at the bottom right
         if (_seek && _chosen.Count > 0) { _seek = false; for (var k = 0; k < _cells; k++) if (_chosen.Contains(_g[_cellOf[k]].Number)) { if (k < _first) _first = k; else if (k >= _first + _fit) _first = k - _fit + 1; break; } }
         _first = Math.Clamp(_first, 0, Math.Max(0, _cells - _fit)); _stripAt = new Vector2((_ui.X - _cell.X * _cols) / 2, _ui.Y - _cell.Y - 8);

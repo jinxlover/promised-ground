@@ -40,14 +40,16 @@ public sealed partial class Commands : IPlayPart
 
     /// <summary>The developer panel can give the player the bugs too.</summary>
     private static bool _bugs;
-    private static bool Mine(in GroupInfo g) => g.Side == Side.Humans || _bugs;
+    /// <summary>v0.2.1: the side the person plays (PlayContext.Me), read each frame: "mine" in every test here. The developer's cheat works only in a war played as the humans.</summary>
+    private static Side _me = Side.Humans;
+    private static bool Mine(in GroupInfo g) => g.Side == _me || _bugs;
     private static bool Guns(in GroupInfo g) => g.Kind is GroupKind.Howitzers or GroupKind.Mortars;
     private int Find(int number) { for (var i = 0; i < _n; i++) if (_g[i].Number == number) return i; return -1; }
     private void Say(string words) { _said = words; _saidUntil = _now + 3.5f; }
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _bugs = c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); TruckTick(c); ManQueueTick(c); c.ChosenMan = ChosenMan(); /* the man T takes: the one clicked (v0.1.1), kept up to date each frame */ Builder(c); _fc = c; Return(c);
+        _now += input.Dt; _me = c.Me; _bugs = _me == Side.Humans && c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); TruckTick(c); ManQueueTick(c); c.ChosenMan = ChosenMan(); /* the man T takes: the one clicked (v0.1.1), kept up to date each frame */ Builder(c); _fc = c; Return(c);
         if (c.Direct != DirectView.None) { StopFollow(); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; _over = -1; _want = Want.None; return; } // driving a body by hand: the commander's hands stand down (DirectPart.cs)
         if (_hand != Hand.Right) _force = false; // only the right button's order, released this frame, is forced
         _mouse = input.Mouse; _shift = input.Shift; _alt = input.Alt; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c); StripTick(input);
@@ -95,7 +97,7 @@ public sealed partial class Commands : IPlayPart
         if (input.Pressed.Contains("Escape") && (_chosen.Count > 0 || _menN > 0 || _truckN > 0 || _workers || c.ChosenBuilding >= 0)) { input.Take("Escape"); ClearAll(); c.ChosenBuilding = -1; _aideOpen = false; return; } // v0.1.1b (note 20): Esc first lets go of what is in hand and closes its panel; only then the menu
         for (var n = 1; n <= 10; n++) { var k = n % 10; var name = NumberNames[k]; if (!input.Pressed.Contains(name)) continue; input.Take(name); NumberKey(c, input, k); } // v0.1.2 (rtsui): 0 too; buildings on numbers, Alt steals (CommandsCamera.cs)
         CameraDeeds(c, input, m); // v0.1.2 (rtsui): Look at selected, Follow, camera spots, Headquarters (CommandsCamera.cs)
-        if (input.Ctrl && input.Take("A")) { _hand = Hand.Free; ClearAll(); for (var i = 0; i < _n; i++) if (_g[i] is { Side: Side.Humans, Kind: GroupKind.Squad or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars, Able: > 0 }) _chosen.Add(_g[i].Number); _seek = true; c.Deeds.Did("select army"); }
+        if (input.Ctrl && input.Take("A")) { _hand = Hand.Free; ClearAll(); for (var i = 0; i < _n; i++) if (_me == Side.Bugs ? _g[i] is { Side: Side.Bugs, Kind: GroupKind.Household, Able: > 0 } /* v0.2.1: own nests */ : _g[i] is { Side: Side.Humans, Kind: GroupKind.Squad or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars, Able: > 0 }) _chosen.Add(_g[i].Number); _seek = true; c.Deeds.Did("select army"); }
         if (input.Ctrl && input.Take("U") && Loose(c)) AideKey(c); // in a war: the AI commander's strip (CommandsAide.cs); in a battle: back to the computer
         if (input.Ctrl && !input.Alt && !c.BarOpen) { if (input.Take(m["idle.squad"])) AllIdle(c, false); if (input.Take(m["idle.engineers"])) AllIdle(c, true); } // v0.1.2 (rtsui, gap 31): Ctrl+idle key: all of them
         if (!input.Ctrl && !input.Alt && !c.BarOpen && input.Take(m["waypoint.drop"])) DropLastWaypoint(c); // v0.1.2 (rtsui, gap 17)
@@ -124,7 +126,7 @@ public sealed partial class Commands : IPlayPart
     {
         if (Ours(c, mouse) is >= 0 and var own) { body = own; return c.Battle.GroupOf(own); } body = c.Pick(mouse, 16); if (body >= 0 && c.Battle.GroupOf(body) is >= 0 and var g && Find(g) is >= 0 and var i && Mine(_g[i])) return g; if (c.Ground(mouse) is not { } at) return -1;
         // A gun is as good as its crew.
-        foreach (ref readonly var p in c.Battle.Places) { if (p.Side != Side.Humans || (p.X - at.X) * (p.X - at.X) + (p.Z - at.Y) * (p.Z - at.Y) > 9) continue; var kind = GunKind(c, p); if (kind is { } k) for (var n = 0; n < _n; n++) if (_g[n].Kind == k && _g[n].Able > 0) return _g[n].Number; }
+        foreach (ref readonly var p in c.Battle.Places) { if (p.Side != _me || (p.X - at.X) * (p.X - at.X) + (p.Z - at.Y) * (p.Z - at.Y) > 9) continue; var kind = GunKind(c, p); if (kind is { } k) for (var n = 0; n < _n; n++) if (_g[n].Kind == k && _g[n].Able > 0) return _g[n].Number; }
         return -1;
     }
     /// <summary>Our own body nearest the mouse: in a crush a bug is often nearer, and nobody clicks to select that.</summary>
@@ -132,7 +134,7 @@ public sealed partial class Commands : IPlayPart
     {
         if (_eye == default || _bugs) return -1; var best = -1; var least = 16f * 16; foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans || b.Act is Act.Dead or Act.Wounded || c.Battle.GroupOf(b.Id) < 0) continue; var at = Where(c, b); var v = Vector4.Transform(c.Live.Place(at.X, at.Y, b.Lift + 0.9f), _eye); if (v.W < 0.3f) continue;
+            if (b.Side != _me || b.Act is Act.Dead or Act.Wounded || c.Battle.GroupOf(b.Id) < 0) continue; var at = Where(c, b); var v = Vector4.Transform(c.Live.Place(at.X, at.Y, b.Lift + 0.9f), _eye); if (v.W < 0.3f) continue;
             var d = Vector2.DistanceSquared((new Vector2(v.X, v.Y) / v.W / _share + Vector2.One) / 2 * _ui, mouse); if (d < least) { least = d; best = b.Id; }
         }
         return best;
@@ -156,7 +158,7 @@ public sealed partial class Commands : IPlayPart
         // Item 24: a box over men takes those men; a squad whose every man is inside is taken whole. Guns, crews, trucks, workers, Ploughs and tanks are always whole.
         _boxN = 0; foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans && !_bugs || b.Act is Act.Dead or Act.Wounded || !Within(q, new Vector2((float)b.X, (float)b.Z)) || c.Battle.GroupOf(b.Id) is not (>= 0 and var g)) continue;
+            if (b.Side != _me && !_bugs || b.Act is Act.Dead or Act.Wounded || !Within(q, new Vector2((float)b.X, (float)b.Z)) || c.Battle.GroupOf(b.Id) is not (>= 0 and var g)) continue;
             if (!ManKind(g)) { Whole(g); continue; } if (b.Broken) continue; if (_boxN < _box.Length) _box[_boxN++] = b.Id;
         }
         TakeMen(c, _box.AsSpan(0, _boxN)); if (_chosen.Count == 0 && !_workers) BoxTrucks(c, q); // v0.1.1 (owed-window): a box over cargo trucks only takes them
@@ -189,7 +191,7 @@ public sealed partial class Commands : IPlayPart
     {
         if (c.Sight is not { } s) return -1; foreach (ref readonly var b in s.Buildings)
         {
-            if (b.Side != Side.Humans || b.Ruin || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw); if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b.Number;
+            if (b.Side != _me || b.Ruin || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw); if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b.Number;
         }
         return -1;
     }
@@ -234,7 +236,7 @@ public sealed partial class Commands : IPlayPart
     /// <summary>Squads in the chosen formation across the way they go (the rules' LineUp), each on its own side. Guns stay.</summary>
     private void Go(PlayContext c, OrderKind kind, Vector2 to, int bug = -1, bool then = false, bool send = true)
     {
-        if (Walkers(int.MaxValue) == 0) return; if (kind == OrderKind.Move && _g[_walkers[0]].Side == Side.Bugs) kind = OrderKind.Attack; // bugs in hand (a cheat): a nest only knows attacking
+        if (Walkers(int.MaxValue) == 0) return; if (kind == OrderKind.Move && _g[_walkers[0]].Side == Side.Bugs && _me != Side.Bugs) kind = OrderKind.Attack; // bugs in hand (a cheat): a nest only knows attacking; v0.2.1: the bug player's nests take Move
         if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d }) { _spaceM = d.Commands.Space; _looseM = d.Steady.Loose; _ringM = d.Steady.Ring; }
         _planN = Spread(_plan, kind, to, then); for (var p = 0; p < _planN; p++) { var k = _plan[p].Group; _chase.Remove(k); if (bug >= 0) _chase[k] = (bug, new Vector2(_plan[p].X, _plan[p].Z) - to); }
         if (!send) return; Ghosts(c); SendPlan(c); _sent = to; _sentAt = _now; _sentWar = kind == OrderKind.Attack;
@@ -520,7 +522,7 @@ public sealed partial class Commands : IPlayPart
         foreach (ref readonly var b in c.Battle.Bodies)
         {
             if (_followBody >= 0) { if (b.Id != _followBody) continue; return b.Act == Act.Dead ? null : Where(c, b); }
-            if (b.Act == Act.Dead || b.Side != Side.Humans && !_bugs || c.Battle.GroupOf(b.Id) != _followGroup) continue; sum += Where(c, b); n++;
+            if (b.Act == Act.Dead || b.Side != _me && !_bugs || c.Battle.GroupOf(b.Id) != _followGroup) continue; sum += Where(c, b); n++;
         }
         return n > 0 ? sum / n : null;
     }

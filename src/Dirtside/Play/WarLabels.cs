@@ -37,7 +37,7 @@ public sealed class WarLabels : IPlayPart
         var middle = c.At; var reach = w * 1.1f; _seen.Clear(); if (war.Tick % 20 == 0 || _patchesN == 0) _patchesN = war.CopyPatches(_patches);
         // What the mouse is on: a building's footprint first, else the nearest place its label would stand, else a field of ore we found.
         var under = -1; var underFar = _nearLabel * _nearLabel; var onFoot = false;
-        var all = s.Buildings; for (var i = 0; i < all.Length; i++)
+        _me = c.Me; /* v0.2.1: "ours" is the player's side */ var all = s.Buildings; for (var i = 0; i < all.Length; i++)
         {
             ref readonly var b = ref all[i]; if (b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (!b.Known || k.Does.IsLine() || Vector2.DistanceSquared(new(b.X, b.Z), middle) > reach * reach) continue;
             var foot = !onFoot && _ground is { } g && Footprint.Holds(b, k, g, 0.5f); if (foot) { under = b.Number; onFoot = true; }
@@ -52,7 +52,7 @@ public sealed class WarLabels : IPlayPart
         else for (var n = 0; n < _seen.Count; n++)
         {
             ref readonly var b = ref all[_seen[n].At]; var label = b.Number == c.ChosenBuilding || b.Number == shown; if (label) { One(c, ui, war, s, b, _seen[n].Where, w, fade, shown, false); continue; }
-            if (w < SignsFrom && b.Side == Side.Humans && b.Built >= 1 && !b.Ruin && (b.Why != "" || b.HealthFull > 0 && b.Health / b.HealthFull < Damaged)) Pip(ui, _seen[n].Where, fade, b); // v0.1.2 (rtsui; issue 14): a damaged one too // our finished building with a problem: "!" and no words
+            if (w < SignsFrom && b.Side == _me && b.Built >= 1 && !b.Ruin && (b.Why != "" || b.HealthFull > 0 && b.Health / b.HealthFull < Damaged)) Pip(ui, _seen[n].Where, fade, b); // v0.1.2 (rtsui; issue 14): a damaged one too // our finished building with a problem: "!" and no words
         }
         if (shown >= PatchBase) Patch(c, ui, war, shown - PatchBase, fade);
     }
@@ -77,13 +77,14 @@ public sealed class WarLabels : IPlayPart
         // Called up (rested on, or chosen): everything. With Alt as before: near, everything; further off, the name, and what is wrong.
         var full = chosen || rested || alt && (w < Near || Vector2.Distance(_mouse, at) < _nearLabel); var small = k.Does is Purpose.Burrow or Purpose.Gun or Purpose.Tower; if (alt && small && !chosen && !rested && w > 260 && !hurt && b.Built >= 1) return; var lack = b.Why != "" && !b.Ruin;
         var ink = b.Ruin ? Dim : Bone; _lines.Clear(); _lines.Add(new LabelLine(t.Name, ink, 15)); if (hurt && part < Damaged) _lines.Add(new LabelLine("Damaged", Amber, 13)); /* v0.1.2 (rtsui; 3-hour run issue 14) */ if (t.Doing != "" && (full || lack)) _lines.Add(new LabelLine(t.Doing, t.Ink, 13)); if (full && t.Extra != "") _lines.Add(new LabelLine(t.Extra, Bone, 13)); if (full && t.Shared != "") _lines.Add(new LabelLine(t.Shared, Dim, 12)); if (full && t.Store != "") _lines.Add(new LabelLine(t.Store, Dim, 12)); /* v0.1.8 round 2 (item 6): the linked stores and its own goods on lines of their own */
-        c.Labels.Say(Labels.Building(b.Number), at, chosen ? Labels.Chosen : lack && b.Side == Side.Humans || hurt ? Labels.Trouble : k.Does == Purpose.Headquarters ? Labels.Mission : Labels.Plain, CollectionsMarshal.AsSpan(_lines), new Vector4(b.Side == Side.Humans ? WarLook.Ours : WarLook.Theirs, 1), hurt ? part : t.Fill, fade); // v0.1.1 (A2): an ammo crate's bar is how full it is
+        c.Labels.Say(Labels.Building(b.Number), at, chosen ? Labels.Chosen : lack && b.Side == _me || hurt ? Labels.Trouble : k.Does == Purpose.Headquarters ? Labels.Mission : Labels.Plain, CollectionsMarshal.AsSpan(_lines), new Vector4(b.Side == _me ? WarLook.Ours : WarLook.Theirs, 1), hurt ? part : t.Fill, fade); // v0.1.1 (A2): an ammo crate's bar is how full it is
     }
 
+    private Side _me = Side.Humans;
     private void Say(IWar war, WarSight s, Words t, in BuildingNow b, in BuildingInfo k)
     {
-        t.Made = war.Tick; t.Was = b; var mine = b.Side == Side.Humans; t.Name = k.Shown; t.Store = ""; t.Shared = ""; t.Extra = mine ? Extra(b, k) : ""; t.Ink = Dim; t.Fill = -1;
-        if (b.Ruin) { t.Name = k.Shown + (b.Closed == HoleClosed.Filled ? ", filled" : ", in ruins"); /* owed-rules review: a hole our Engineers shovelled shut */ t.Doing = mine ? "Engineers can mend it" : ""; return; } if (b.Built < 1) { t.Doing = b.Built <= 0 ? b.Why != "" ? b.Why : "Waiting for Engineers" : $"Being built, {WarBar.Done(b.Built)}%{(b.Why != "" ? ". " + b.Why : "")}"; t.Ink = Amber; return; }
+        t.Made = war.Tick; t.Was = b; var mine = b.Side == _me; t.Name = k.Shown; t.Store = ""; t.Shared = ""; t.Extra = mine ? Extra(b, k) : ""; t.Ink = Dim; t.Fill = -1;
+        if (b.Ruin) { t.Name = k.Shown + (b.Closed == HoleClosed.Filled ? ", filled" : ", in ruins"); /* owed-rules review: a hole our Engineers shovelled shut */ t.Doing = mine && _me == Side.Humans ? "Engineers can mend it" : ""; return; } if (b.Built < 1) { t.Doing = b.Built <= 0 ? b.Why != "" ? b.Why : "Waiting for Engineers" : $"Being built, {WarBar.Done(b.Built)}%{(b.Why != "" ? ". " + b.Why : "")}"; t.Ink = Amber; return; }
         if (k.Does == Purpose.Pile) { var held = 0; var m = war.CopyStore(b.Number, _store); for (var i = 0; i < m; i++) held += _store[i].Has; t.Name = $"{k.Shown} {held}"; t.Doing = ""; return; } // v0.1.2 (economy W1, B1 2.5): goods on the ground, "Iron 10"
         if (!mine) { t.Doing = ""; return; } // what theirs are doing nobody can read from outside
         if (b.Why != "") { t.Doing = b.Why; t.Ink = b.Enough ? Dim : Amber; /* v0.1.8 (ui): stopped on purpose is grey, as its "II" mark */ }
