@@ -1163,6 +1163,7 @@
       "farClamp": {"name": "Farthest drawn while driving by hand (m)", "means": "", "range": [200, 100000], "more": true},
       "chaseBack": {"name": "Vehicle chase camera: behind the hull (m)", "means": "", "range": [3, 30]},
       "chaseUp": {"name": "Vehicle chase camera: above the ground (m)", "means": "", "range": [1, 15]},
+      "room": {"name": "Room his mates leave him (m)", "means": "The others keep this far from the man you drive.", "range": [0.5, 3]},
       "truck.traverse": {"name": "Trucks by hand: a gun turns (rad/s)", "means": "", "range": [0.1, 10]},
       "truck.scopeFov": {"name": "Trucks by hand: the sight (degrees)", "means": "", "range": [5, 60]} } },
     { "tab": "War", "group": "Howitzer tanks", "at": "war.gunTank", "numbers": {

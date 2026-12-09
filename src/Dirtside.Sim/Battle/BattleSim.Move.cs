@@ -14,11 +14,13 @@ public sealed partial class BattleSim
         if (_w is not null && b.Role == Role.Driver && IsVehicle(i)) { DriveMove(i, ref b, wx, wz); return; } // v0.1.2 (drive W3): vehicles move only through the drive model
         if (Resting(i) && !Steered(i)) { wx = wz = 0; } // v0.1.2 (squads W4): a body that gave up on a way stands until its rest is over
         var k = _d.Kinds[b.Kind]; float want = MathF.Sqrt(wx * wx + wz * wz), px = 0, pz = 0, side = 0, slow = 1; var half = _g.Half; var reach = k.Radius + 1.7f;
+        // v0.1.6 (fp, round 13): the man the player drives is given room (steer.room, between middles): the others count him that much wider, so no mate stands in his face.
+        var driven = _steerI >= 0 && _steerI != i && b.Side == Side.Humans ? _steerI : -1; var roomR = MathF.Max(0, _d.Steer.Room - k.Radius); if (driven >= 0) reach = MathF.Max(reach, k.Radius + roomR + 1.7f);
         float ux = want > 0.01f ? wx / want : 0, uz = want > 0.01f ? wz / want : 0; int x0 = HashAxis(b.X - reach, half), x1 = HashAxis(b.X + reach, half), z0 = HashAxis(b.Z - reach, half), z1 = HashAxis(b.Z + reach, half); var over = b.Over > 0; if (over) b.Over -= Dt;
         if (!over) for (var cz = z0; cz <= z1; cz++)
         {
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to);
-            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I != i && n.R <= 2 && !(_w is not null && IsVehicle(n.I))) Beside(ref b, k, n.X, n.Z, n.VX, n.VZ, n.R, n.Mass, n.Down, n.InTrench, i < n.I, ux, uz, want, ref px, ref pz, ref side, ref slow); } }
+            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I != i && n.R <= 2 && !(_w is not null && IsVehicle(n.I))) Beside(ref b, k, n.X, n.Z, n.VX, n.VZ, n.I == driven ? MathF.Max(n.R, roomR) : n.R, n.Mass, n.Down, n.InTrench, i < n.I, ux, uz, want, ref px, ref pz, ref side, ref slow); } }
         }
         if (!over && _w is not null) for (var m = 0; m < _vliveN; m++) { var j = _vlive[m]; if (j != i && MathF.Abs(_vbox[j - FirstTruck].X - b.X) < reach + 5 && MathF.Abs(_vbox[j - FirstTruck].Z - b.Z) < reach + 5) BoxBeside(ref b, k, j, ref px, ref pz); } // v0.1.2 (drive W3): vehicles are boxes
         if (!over) for (var m = 0; m < _bigN; m++) { var j = _big[m]; if (j == i || _w is not null && IsVehicle(j)) continue; ref var s = ref _s[j]; var big = _d.Kinds[s.Kind]; if (MathF.Abs(s.X - b.X) < reach + big.Radius && MathF.Abs(s.Z - b.Z) < reach + big.Radius) Beside(ref b, k, s.X, s.Z, s.VX, s.VZ, big.Radius, big.Mass, false, false, i < j, ux, uz, want, ref px, ref pz, ref side, ref slow); }
