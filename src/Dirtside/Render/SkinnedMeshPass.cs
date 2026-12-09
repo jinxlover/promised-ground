@@ -76,53 +76,7 @@ public sealed unsafe class SkinnedMeshPass : IOpaquePass, IMovingPass, IDisposab
         }
     }
 
-    /// <summary>A host-visible, persistently mapped storage or uniform buffer that grows (only between frames).</summary>
-    private sealed class MappedBuffer(GpuContext gpu, VkBufferUsageFlags usage) : IDisposable
-    {
-        public VkBuffer Buffer;
-        public VmaAllocation Allocation;
-        public byte* Data;
-        public long Capacity;
-
-        /// <summary>True when the buffer was (re)made and descriptors must be written again.</summary>
-        public bool Ensure(long bytes)
-        {
-            if (bytes <= Capacity && Data != null)
-                return false;
-            Dispose();
-            var size = Math.Max(4096L, (long)BitOperations.RoundUpToPowerOf2((ulong)Math.Max(bytes, 1)));
-            var result = gpu.Allocator.CreateBuffer(
-                new VkBufferCreateInfo { Size = (ByteSize)size, Usage = usage },
-                new VmaAllocationCreateInfo
-                {
-                    Usage = VmaMemoryUsage.Auto,
-                    Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
-                },
-                out var buffer, out var allocation, out var info);
-            if (result != VkResult.Success)
-                throw new InvalidOperationException($"Could not create a skinning buffer of {size} bytes: {result}");
-            Buffer = buffer;
-            Allocation = allocation;
-            Data = (byte*)info.PMappedData;
-            Capacity = size;
-            return true;
-        }
-
-        public void Flush(long bytes)
-        {
-            if (bytes > 0)
-                gpu.Allocator.FlushAllocation(Allocation, ByteSize.Zero, (ByteSize)bytes);
-        }
-
-        public void Dispose()
-        {
-            if (Data == null)
-                return;
-            gpu.Allocator.DestroyBuffer(Buffer, Allocation);
-            Data = null;
-            Capacity = 0;
-        }
-    }
+    // v0.2 (frames): the buffers the processor writes are UploadBuffers (Gfx/UploadBuffer.cs): its own copy, sent at the submit.
 
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
@@ -130,7 +84,7 @@ public sealed unsafe class SkinnedMeshPass : IOpaquePass, IMovingPass, IDisposab
     private readonly DescriptorSets? _skinSet;
     private readonly VkPipelineLayout _colourLayout, _depthLayout;
     private readonly VkPipeline _colour, _colourTwoSided, _shadow, _velocity, _velocityTwoSided;
-    private readonly MappedBuffer _instances, _palette, _frameUniform;
+    private readonly UploadBuffer _instances, _palette, _frameUniform;
     private readonly Dictionary<Model, Entry> _entries = [];
     private int _instanceCursor, _instanceCapacity;
 
@@ -147,9 +101,9 @@ public sealed unsafe class SkinnedMeshPass : IOpaquePass, IMovingPass, IDisposab
         _gpu = gpu;
         _frame = frame;
         _materials = materials;
-        _instances = new MappedBuffer(gpu, VkBufferUsageFlags.StorageBufferBit);
-        _palette = new MappedBuffer(gpu, VkBufferUsageFlags.StorageBufferBit);
-        _frameUniform = new MappedBuffer(gpu, VkBufferUsageFlags.UniformBufferBit);
+        _instances = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit);
+        _palette = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit);
+        _frameUniform = new UploadBuffer(gpu, VkBufferUsageFlags.UniformBufferBit);
         var device = gpu.Device;
         try
         {

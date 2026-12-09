@@ -159,7 +159,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     public void Prepare(in FrameInfo info)
     {
         _cursor = 0; _eye = info.CameraPosition; _pixel = 2 * MathF.Tan(info.FovDeg * MathF.PI / 360f) / info.ScreenHeight; LastTriangles = 0;
-        var cascades = info.Cascades.ViewProj; Span<Vector4> planes = stackalloc Vector4[6 * (1 + cascades.Length)]; MeshPass.FrustumPlanes(info.ViewProj, planes[..6]);
+        var cascades = info.Cascaded ? info.Cascades.ViewProj : []; Span<Vector4> planes /* v0.2: with rays no square is kept for the cascades alone */ = stackalloc Vector4[6 * (1 + cascades.Length)]; MeshPass.FrustumPlanes(info.ViewProj, planes[..6]);
         for (var c = 0; c < cascades.Length; c++) MeshPass.FrustumPlanes(cascades[c], planes.Slice(6 * (c + 1), 6));
         var down = Math.Clamp(info.ViewProjNoJitter.M24 == 0 ? 1 : -new Vector3(info.ViewProjNoJitter.M14, info.ViewProjNoJitter.M24, info.ViewProjNoJitter.M34).Y, 0.1f, 1); Tiles.StepPixels = 4.5f / Math.Clamp(MathF.Sqrt(down), 0.33f, 1); _down = down; Tiles.Prepare(_eye, _pixel, planes); var t = Stopwatch.GetTimestamp(); Trenches.Prepare(Tiles.OriginX, Tiles.OriginZ); if (Rays is { } rays) (_rtGround ??= new Dirtside.Render.Rt.RtGround(_gpu, Earth)).Update(rays, info, Tiles.OriginX, Tiles.OriginZ); /* RT */ var u = Stopwatch.GetTimestamp(); Scatter(planes[..6]);
         Spent = new Vector3((float)Tiles.LastMs, (float)Stopwatch.GetElapsedTime(t, u).TotalMilliseconds, (float)Stopwatch.GetElapsedTime(u).TotalMilliseconds);

@@ -197,6 +197,9 @@ internal sealed unsafe class Uploads : IDisposable
         _spaceData[slot] = (byte*)info.PMappedData; _spaceBytes[slot] = size;
     }
 
+    /// <summary>After one-off work (loading): a slot's upload space grown past 16 MB goes back (the card no longer reads it).</summary>
+    public void Trim(int slot) { if (_spaceBytes[slot] > 16L << 20) Free(slot); }
+
     private void Free(int slot)
     {
         if (_spaceBytes[slot] == 0) return;

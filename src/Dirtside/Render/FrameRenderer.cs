@@ -40,9 +40,12 @@ public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples,
 /// <param name="Far">Farthest anything is drawn (m); infinity for the commander's view.</param>
 /// <param name="Forward">Unit vector the camera looks along (for <see cref="ClampFar"/>).</param>
 /// <param name="Cut">No last frame to build on (the first frame, or a cut): passes that keep their own history start it afresh.</param>
+/// <param name="Cascaded">v0.2: the sun's shadow cascades are drawn this frame (a card without rays). False with rays: <see cref="Cascades"/> is one
+/// fixed set kept for the shaders that still read the (empty) map, and passes skip their cascade views.</param>
 public readonly record struct FrameInfo(Matrix4x4 ViewProj, Vector3 CameraPosition, float Time, int FrameIndex, CascadeSet Cascades,
     int ScreenHeight = 1080, Matrix4x4 ViewProjNoJitter = default, Matrix4x4 PrevViewProj = default, int ScreenWidth = 1920,
-    float FovDeg = OrbitCamera.VerticalFovDeg, float Near = OrbitCamera.NearPlane, float Far = float.PositiveInfinity, Vector3 Forward = default, bool Cut = false)
+    float FovDeg = OrbitCamera.VerticalFovDeg, float Near = OrbitCamera.NearPlane, float Far = float.PositiveInfinity, Vector3 Forward = default, bool Cut = false,
+    bool Cascaded = true)
 {
     /// <summary>Screen pixels per radian at the centre of the picture, through this frame's lens.</summary>
     public float PixelsPerRadian => ScreenHeight / 2f / MathF.Tan(FovDeg * MathF.PI / 360f);
@@ -152,6 +155,7 @@ public sealed class FrameRenderer : IDisposable
     private readonly Rt.RtAmbientPass? _ambient; // RT: in the place of SsaoPass
     private readonly Rt.RayScene? _rays; // RT
     private bool _shadowEmptied; // RT
+    private CascadeSet? _fixedCascades; // v0.2: with rays, the one set the shaders read
     /// <summary>RT: everything rays can hit this frame. Parts add to it in their Prepare. Null on a card without rays.</summary>
     public Rt.RayScene? Rays => _rays;
     /// <summary>v0.1.5: the lighting this renderer was made with.</summary>
@@ -162,6 +166,8 @@ public sealed class FrameRenderer : IDisposable
     private int _cut; private OrbitCamera? _cutCamera;
 
     public OffscreenTarget Output { get; }
+    /// <summary>The context it draws with.</summary>
+    public GpuContext Gpu => _gpu;
     public SceneTargets Scene { get; }
     /// <summary>The old snow patch (null when the planet's <see cref="Ground"/> is drawn).</summary>
     public TerrainPass Terrain { get; } = null!;
@@ -325,7 +331,10 @@ public sealed class FrameRenderer : IDisposable
         var previous = _previousViewProj ?? viewProj;
         _previousViewProj = viewProj;
 
-        var cascades = ShadowCascades.FitDetailed(camera, aspect, Sun, ShadowPass.CascadeCount, Quality.ShadowResolution, Ground?.Seen(camera, aspect));
+        // v0.2: with rays the cascades are never drawn and their map stays empty ("nothing in the way"): one set, fitted once, serves the shaders that
+        // still read it (fog_inject, fx, particle), whose answer is "lit" wherever it lies. Without rays they are fitted every frame as before.
+        var cascades = Plan.DrawsCascades || _fixedCascades is null ? ShadowCascades.FitDetailed(camera, aspect, Sun, ShadowPass.CascadeCount, Quality.ShadowResolution, Ground?.Seen(camera, aspect)) : _fixedCascades;
+        if (!Plan.DrawsCascades) _fixedCascades = cascades;
         LastCascades = cascades;
         var eye = camera.Position(aspect);
         Matrix4x4.Invert(jittered, out var inverse);
@@ -359,7 +368,7 @@ public sealed class FrameRenderer : IDisposable
             constants.Cascades[c] = cascades.ViewProj[c];
             constants.CascadeInfo[c] = new Vector4(cascades.TexelSize(c), cascades.DepthRange[c], cascades.Radius[c], 0f);
         }
-        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height, viewProj, previous, width, camera.FovDeg, camera.Near, camera.Far, camera.Forward, reset);
+        var info = new FrameInfo(jittered, eye, time, frameIndex, cascades, height, viewProj, previous, width, camera.FovDeg, camera.Near, camera.Far, camera.Forward, reset, Plan.DrawsCascades);
         LastVelocitySlot = _post.NextSlot;
         LastViewProj = viewProj;
         LastJitteredViewProj = jittered;

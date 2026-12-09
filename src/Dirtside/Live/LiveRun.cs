@@ -66,7 +66,7 @@ public static class LiveRun
             var dressing = new GroundDressing(meshes, renderer.Ground);
             var parts = Make(c, o.Parts);
             try { Play(o, c, parts, earth, dressing); }
-            finally { for (var i = parts.Count - 1; i >= 0; i--) parts[i].Dispose(); }
+            finally { Console.WriteLine($"Frames in flight: the processor waited for the card outside a frame's turn {gpu.MidFrameWaits} times"); gpu.Settle(); for (var i = parts.Count - 1; i >= 0; i--) parts[i].Dispose(); } // v0.2 (frames): the frames on the card finish first
         }
         finally { gpu.Dispose(); (sim as IDisposable)?.Dispose(); }
         if (gpu.ValidationErrorCount > 0) { Console.Error.WriteLine($"{gpu.ValidationErrorCount} Vulkan validation error(s)."); return 1; }

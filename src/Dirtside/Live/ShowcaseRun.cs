@@ -172,6 +172,7 @@ public static class ShowcaseRun
         public void Dispose()
         {
             _gpu.WhileWaiting = null; try { _ahead?.GetAwaiter().GetResult(); } catch (Exception) { /* the run is over either way */ }
+            _gpu.Settle(); // v0.2 (frames): the frames on the card finish first
             for (var i = _parts.Count - 1; i >= 0; i--) _parts[i].Dispose(); _parts.Clear(); _meshes?.Dispose(); _renderer?.Dispose(); _sim.Dispose();
         }
 

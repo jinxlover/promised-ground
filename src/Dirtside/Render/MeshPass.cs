@@ -185,7 +185,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
     private readonly VkPipeline _colour, _colourTwoSided, _shadow, _prepass, _prepassTwoSided;
     private readonly Dictionary<Model, Entry> _entries = [];
     private VkBuffer _instanceBuffer;
-    private VmaAllocation _instanceAllocation;
+    private UploadBuffer? _instances; // v0.2 (frames): copied to the card at the submit
     private Instance* _instanceData;
     private int _instanceCapacity;
     private int _instanceCursor;
@@ -636,7 +636,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
             }
         }
         if (_instanceCursor > 0)
-            _gpu.Allocator.FlushAllocation(_instanceAllocation, ByteSize.Zero, (ByteSize)(_instanceCursor * sizeof(Instance)));
+            _instances!.Flush((long)_instanceCursor * sizeof(Instance));
         return triangles;
     }
 
@@ -696,21 +696,11 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
         if (count <= _instanceCapacity && _instanceData != null)
             return;
         var capacity = Math.Max(4096, (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(count, 1)));
-        // The previous frame has finished (SubmitAndWait), so the old buffer can go now.
+        // v0.2 (frames): the old buffer goes once the frames that may draw from it have finished (UploadBuffer.Dispose).
         FreeInstanceBuffer();
-        var result = _gpu.Allocator.CreateBuffer(
-            new VkBufferCreateInfo { Size = (ByteSize)(capacity * sizeof(Instance)), Usage = VkBufferUsageFlags.VertexBufferBit },
-            new VmaAllocationCreateInfo
-            {
-                Usage = VmaMemoryUsage.Auto,
-                Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
-            },
-            out var buffer, out var allocation, out var info);
-        if (result != VkResult.Success)
-            throw new InvalidOperationException($"Could not create the instance buffer: {result}");
-        _instanceBuffer = buffer;
-        _instanceAllocation = allocation;
-        _instanceData = (Instance*)info.PMappedData;
+        _instances = new UploadBuffer(_gpu, (long)capacity * sizeof(Instance), VkBufferUsageFlags.VertexBufferBit);
+        _instanceBuffer = _instances.Buffer;
+        _instanceData = (Instance*)_instances.Data;
         _instanceCapacity = capacity;
     }
 
@@ -718,7 +708,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
     {
         if (_instanceData == null)
             return;
-        _gpu.Allocator.DestroyBuffer(_instanceBuffer, _instanceAllocation);
+        _instances?.Dispose(); _instances = null;
         _instanceData = null;
         _instanceCapacity = 0;
     }

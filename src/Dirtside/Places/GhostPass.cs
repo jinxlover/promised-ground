@@ -72,7 +72,7 @@ public sealed unsafe class GhostPass : IDisposable
     private sealed class Model(GpuBuffer vertices, GpuBuffer indices, int count, float height) { public readonly GpuBuffer Vertices = vertices, Indices = indices; public readonly int Count = count; public readonly float Height = height; }
 
     private readonly GpuContext _gpu; private readonly FrameRenderer _renderer; private readonly DescriptorSets _set; private readonly VkSampler _sampler; private readonly VkPipelineLayout _layout;
-    private readonly VkPipeline _modelDepth, _modelColour, _boxDepth, _boxColour; private readonly MappedBuffer _instances; private readonly List<Model> _models = [];
+    private readonly VkPipeline _modelDepth, _modelColour, _boxDepth, _boxColour; private readonly UploadBuffer _instances; private readonly List<Model> _models = [];
     private GpuImage? _depth;
 
     public GhostBatch Batch { get; } = new();
@@ -83,7 +83,7 @@ public sealed unsafe class GhostPass : IDisposable
 
     public GhostPass(GpuContext gpu, FrameRenderer renderer)
     {
-        _gpu = gpu; _renderer = renderer; _instances = new MappedBuffer(gpu, VkBufferUsageFlags.VertexBufferBit); _sampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
+        _gpu = gpu; _renderer = renderer; _instances = new UploadBuffer(gpu, VkBufferUsageFlags.VertexBufferBit); _sampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
         _set = new DescriptorSets(gpu, [new Binding(VkDescriptorType.CombinedImageSampler, 1, VkShaderStageFlags.FragmentBit)]); _set.WriteSampled(0, 0, renderer.Scene.DepthView, _sampler, SceneTargets.DepthReadLayout);
         var push = new VkPushConstantRange { StageFlags = Stages, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() }; _layout = gpu.Device.CreatePipelineLayout([_set.Layout], [push], null);
         var model = new VertexInput(2, 9).AddBinding(0, ByteSize.Of<PlaceVertex>(), VkVertexInputRate.Vertex).AddBinding(1, ByteSize.Of<GhostModelItem>(), VkVertexInputRate.Instance)

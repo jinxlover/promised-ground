@@ -42,7 +42,7 @@ public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, Dirtside.Render.
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct Push { public Matrix4x4 ViewProj; }
-    private const VkShaderStageFlags Stages = VkShaderStageFlags.VertexBit; private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly VkPipelineLayout _layout, _depthLayout; private readonly VkPipeline _colour, _prepass, _shadow; private readonly MappedBuffer _boxes; private int _cursor, _room, _first, _count; private double _ox, _oz; private readonly int _vertices;
+    private const VkShaderStageFlags Stages = VkShaderStageFlags.VertexBit; private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly VkPipelineLayout _layout, _depthLayout; private readonly VkPipeline _colour, _prepass, _shadow; private readonly UploadBuffer _boxes; private int _cursor, _room, _first, _count; private double _ox, _oz; private readonly int _vertices;
     public List<BoxLot> Lots { get; } = [];
     /// <summary>Build 4 yards: boxes their owner places afresh each frame (picture coordinates, already culled), drawn after the lots: <see cref="LooseCount"/> of <see cref="Loose"/>.</summary>
     public Box[] Loose { get; set; } = [];
@@ -58,7 +58,7 @@ public sealed unsafe class BoxPass : IDepthCaster, IOpaquePass, Dirtside.Render.
     public BoxPass(GpuContext gpu, FrameLighting frame, BoxShape shape = BoxShape.Box)
     {
         var lumps = shape == BoxShape.Lump; _lumps = lumps; /* RT */ _vertices = lumps ? 240 : 36; string vert = lumps ? "ore_lump.vert" : "box.vert", frag = lumps ? "ore_lump.frag" : "box.frag", depth = lumps ? "ore_lump_depth.vert" : "box_depth.vert";
-        _gpu = gpu; _frame = frame; _boxes = new MappedBuffer(gpu, VkBufferUsageFlags.VertexBufferBit); var push = new VkPushConstantRange { StageFlags = Stages, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() };
+        _gpu = gpu; _frame = frame; _boxes = new UploadBuffer(gpu, VkBufferUsageFlags.VertexBufferBit); var push = new VkPushConstantRange { StageFlags = Stages, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() };
         _layout = gpu.Device.CreatePipelineLayout([frame.Layout], [push], null); _depthLayout = gpu.Device.CreatePipelineLayout([], [push], null);
         var input = new VertexInput(1, 3).AddBinding(0, ByteSize.Of<Box>(), VkVertexInputRate.Instance); for (var i = 0; i < 3; i++) input = input.AddAttribute(i, 0, VkFormat.R32G32B32A32SFloat, (ByteSize)(i * 16));
         _colour = Pipelines.CreateGraphics(gpu, _layout, vert, frag, input, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.None, GraphicsOptions.TestOnly);

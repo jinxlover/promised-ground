@@ -56,9 +56,9 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
     private const int Tile = 16;
     private readonly int _tilesX, _tilesY;
     private readonly uint[] _tiles = [];
-    private readonly VkBuffer _tileBuffer;
-    private readonly VmaAllocation _tileAllocation;
-    private readonly nint _tileMapped;
+    private readonly UploadBuffer _tileUp = null!; // v0.2 (frames): copied to the card at the submit
+    private VkBuffer _tileBuffer => _tileUp.Buffer;
+    private nint _tileMapped => (nint)_tileUp.Data;
     private VolumeGpuArray _staging;
     private uint _inUse, _relight;
 
@@ -77,9 +77,9 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
     private readonly GpuImage[] _history = new GpuImage[2], _historyDepth = new GpuImage[2];
     private int _turn, _lastComposite = int.MinValue;
     private readonly VkSampler _assetSampler, _noiseSampler, _depthSampler, _historySampler;
-    private readonly VkBuffer _table;
-    private readonly VmaAllocation _tableAllocation;
-    private readonly nint _tableMapped;
+    private readonly UploadBuffer _tableUp = null!; // v0.2 (frames): copied to the card at the submit
+    private VkBuffer _table => _tableUp.Buffer;
+    private nint _tableMapped => (nint)_tableUp.Data;
     private readonly DescriptorSets _sets = null!;
     private readonly VkPipelineLayout _layout;
     private readonly VkPipeline _light, _march, _composite;
@@ -168,19 +168,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
             _historySampler = Sync.CreateSampler(gpu, VkFilter.Linear);
 
             var tableSize = ByteSize.Of<VolumeGpuArray>();
-            var result = gpu.Allocator.CreateBuffer(
-                new VkBufferCreateInfo { Size = tableSize, Usage = VkBufferUsageFlags.UniformBufferBit },
-                new VmaAllocationCreateInfo
-                {
-                    Usage = VmaMemoryUsage.Auto,
-                    Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
-                },
-                out var table, out var tableAllocation, out var tableInfo);
-            if (result != VkResult.Success)
-                throw new InvalidOperationException($"Could not create the volume table buffer: {result}");
-            _table = table;
-            _tableAllocation = tableAllocation;
-            _tableMapped = (nint)tableInfo.PMappedData;
+            _tableUp = new UploadBuffer(gpu, (long)tableSize, VkBufferUsageFlags.UniformBufferBit);
 
             _sets = new DescriptorSets(gpu,
             [
@@ -199,15 +187,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
                 new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.StorageImage),
             ], 2);
             var tileBytes = (ByteSize)(_tiles.Length * 4);
-            if (gpu.Allocator.CreateBuffer(new VkBufferCreateInfo { Size = tileBytes, Usage = VkBufferUsageFlags.StorageBufferBit },
-                    new VmaAllocationCreateInfo
-                    {
-                        Usage = VmaMemoryUsage.Auto,
-                        Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
-                    },
-                    out var tiles, out var tileAllocation, out var tileInfo) != VkResult.Success)
-                throw new InvalidOperationException("Could not create the volume tile buffer.");
-            (_tileBuffer, _tileAllocation, _tileMapped) = (tiles, tileAllocation, (nint)tileInfo.PMappedData);
+            _tileUp = new UploadBuffer(gpu, (long)tileBytes, VkBufferUsageFlags.StorageBufferBit);
             // Set t writes history t and reads history 1 - t; everything else is the same in both.
             for (var t = 0; t < 2; t++)
             {
@@ -420,11 +400,9 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
                 _tiles[y * _tilesX + x] |= 1u << i;
         }
         _tiles.CopyTo(new Span<uint>((void*)_tileMapped, _tiles.Length));
-        _gpu.Allocator.FlushAllocation(_tileAllocation, ByteSize.Zero, (ByteSize)(_tiles.Length * 4));
+        _tileUp.Flush(_tiles.Length * 4L);
         Unsafe.Write((void*)_tableMapped, _staging);
-        var flushed = _gpu.Allocator.FlushAllocation(_tableAllocation, ByteSize.Zero, ByteSize.Of<VolumeGpuArray>());
-        if (flushed != VkResult.Success)
-            throw new InvalidOperationException($"Could not flush the volume table: {flushed}");
+        _tableUp.Flush(sizeof(VolumeGpuArray));
     }
 
     /// <summary>Point lights the last <see cref="Prepare"/> added.</summary>
@@ -488,8 +466,8 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
             if (!p.IsNull()) device.DestroyPipeline(p, null);
         if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
         _sets?.Dispose();
-        if (!_tileBuffer.IsNull()) _gpu.Allocator.DestroyBuffer(_tileBuffer, _tileAllocation);
-        if (!_table.IsNull()) _gpu.Allocator.DestroyBuffer(_table, _tableAllocation);
+        _tileUp?.Dispose();
+        _tableUp?.Dispose();
         foreach (var s in new[] { _assetSampler, _noiseSampler, _depthSampler, _historySampler })
             if (!s.IsNull()) device.DestroySampler(s, null);
         _marchColour?.Dispose();

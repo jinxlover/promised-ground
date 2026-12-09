@@ -415,6 +415,7 @@ public sealed unsafe class GpuContext : IDisposable
         var result = Device.WaitForFence(_fence, checked((nint)SubmitTimeoutNanoseconds));
         if (result != VkResult.Success)
             throw new InvalidOperationException($"The GPU did not finish the submitted work: {result}");
+        _uploads.Trim(Slot); // a big load-time upload does not keep its space
         WaitMs += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
     }
 

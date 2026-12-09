@@ -62,7 +62,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
     }
 
     private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly List<Kind> _kinds = []; private readonly List<GpuPart> _parts = []; private bool _partsChanged = true;
-    private readonly DescriptorSets _set; private readonly VkPipelineLayout _colourLayout, _depthLayout; private readonly VkPipeline _colour, _shadow, _prepass, _velocity; private readonly MappedBuffer _instances, _partBuffer;
+    private readonly DescriptorSets _set; private readonly VkPipelineLayout _colourLayout, _depthLayout; private readonly VkPipeline _colour, _shadow, _prepass, _velocity; private readonly UploadBuffer _instances, _partBuffer;
     private int _cursor, _capacity; private bool _anyMoving; private FrameInfo _info;
 
     public LayerTextures Textures { get; }
@@ -77,7 +77,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
 
     public PlacePass(GpuContext gpu, FrameLighting frame, LayerTextures textures)
     {
-        _gpu = gpu; _frame = frame; Textures = textures; Moving = new MovingParts(this); _instances = new MappedBuffer(gpu, VkBufferUsageFlags.VertexBufferBit); _partBuffer = new MappedBuffer(gpu, VkBufferUsageFlags.StorageBufferBit);
+        _gpu = gpu; _frame = frame; Textures = textures; Moving = new MovingParts(this); _instances = new UploadBuffer(gpu, VkBufferUsageFlags.VertexBufferBit); _partBuffer = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit);
         _set = new DescriptorSets(gpu, [new Binding(VkDescriptorType.CombinedImageSampler, 1, VkShaderStageFlags.FragmentBit), new Binding(VkDescriptorType.CombinedImageSampler, 1, VkShaderStageFlags.FragmentBit), new Binding(VkDescriptorType.StorageBuffer, 1, VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit)]);
         _set.WriteSampled(0, 0, textures.Colour, textures.Sampler, Assets.Texture.Layout); _set.WriteSampled(0, 1, textures.Detail, textures.Sampler, Assets.Texture.Layout);
         var push = new VkPushConstantRange { StageFlags = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() };
@@ -284,13 +284,13 @@ public sealed unsafe class PlaceSmokePass : IOpaquePass, IDisposable
 {
     public const int Puffs = 56;
     [StructLayout(LayoutKind.Sequential)] public struct Stack { public Vector4 At, How; }
-    private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly DescriptorSets _set; private readonly VkPipelineLayout _layout; private readonly VkPipeline _pipeline; private readonly MappedBuffer _buffer; private Stack[] _stacks = new Stack[64]; private float[] _far = new float[64];
+    private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly DescriptorSets _set; private readonly VkPipelineLayout _layout; private readonly VkPipeline _pipeline; private readonly UploadBuffer _buffer; private Stack[] _stacks = new Stack[64]; private float[] _far = new float[64];
     public int Count { get; private set; }
     public bool On { get; set; } = true;
 
     public PlaceSmokePass(GpuContext gpu, FrameLighting frame)
     {
-        _gpu = gpu; _frame = frame; _buffer = new MappedBuffer(gpu, VkBufferUsageFlags.StorageBufferBit); _set = new DescriptorSets(gpu, [new Binding(VkDescriptorType.StorageBuffer, 1, VkShaderStageFlags.VertexBit)]);
+        _gpu = gpu; _frame = frame; _buffer = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit); _set = new DescriptorSets(gpu, [new Binding(VkDescriptorType.StorageBuffer, 1, VkShaderStageFlags.VertexBit)]);
         _layout = gpu.Device.CreatePipelineLayout([frame.Layout, _set.Layout], [], null); _pipeline = Pipelines.CreateGraphics(gpu, _layout, "place_smoke.vert", "place_smoke.frag", null, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.None, GraphicsOptions.Particles);
     }
 

@@ -46,9 +46,9 @@ public sealed unsafe class FogGrid : IDisposable
     /// <summary>Two scatter grids, this frame's and last frame's (kept and reprojected), taking turns.</summary>
     private readonly GpuVolume[] _scatter = new GpuVolume[2];
     private readonly GpuVolume _summed = null!;
-    private readonly VkBuffer _buffer;
-    private readonly VmaAllocation _memory;
-    private readonly nint _mapped;
+    private readonly UploadBuffer _up = null!; // v0.2 (frames): copied to the card at the submit
+    private VkBuffer _buffer => _up.Buffer;
+    private nint _mapped => (nint)_up.Data;
     private readonly VkSampler _linear, _nearest;
     private readonly DescriptorSets _sets = null!;
     private readonly VkPipelineLayout _layout;
@@ -83,11 +83,7 @@ public sealed unsafe class FogGrid : IDisposable
                         VkAccessFlags.None, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
             });
             var bytes = (ByteSize)(MostPuffs * sizeof(PuffGpu));
-            if (gpu.Allocator.CreateBuffer(new VkBufferCreateInfo { Size = bytes, Usage = VkBufferUsageFlags.StorageBufferBit },
-                    new VmaAllocationCreateInfo { Usage = VmaMemoryUsage.Auto, Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit },
-                    out var buffer, out var memory, out VmaAllocationInfo info) != VkResult.Success)
-                throw new InvalidOperationException("Could not create the fog grid's puff buffer.");
-            (_buffer, _memory, _mapped) = (buffer, memory, (nint)info.PMappedData);
+            _up = new UploadBuffer(gpu, (long)bytes, VkBufferUsageFlags.StorageBufferBit);
             _linear = Sync.CreateSampler(gpu, VkFilter.Linear);
             _nearest = Sync.CreateSampler(gpu, VkFilter.Nearest);
             _sets = new DescriptorSets(gpu,
@@ -165,7 +161,7 @@ public sealed unsafe class FogGrid : IDisposable
         var lastEye = _lastEye; _lastViewProj = constants.ViewProjNoJitter; _lastEye = eye; _kept = _count > 0;
         if (_count == 0) return;
         _drawn.AsSpan(0, _count).CopyTo(new Span<PuffGpu>((void*)_mapped, MostPuffs));
-        _gpu.Allocator.FlushAllocation(_memory, ByteSize.Zero, (ByteSize)(_count * sizeof(PuffGpu)));
+        _up.Flush((long)_count * sizeof(PuffGpu));
         _turn ^= 1;
         _push = new Push { Params = new Vector4(_count, (float)(Now % 1000), keep, 0), Wind = new Vector4(Wind, 0), Eye = new Vector4(lastEye, 0) };
     }
@@ -202,7 +198,7 @@ public sealed unsafe class FogGrid : IDisposable
         if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
         _sets?.Dispose();
         foreach (var s in new[] { _linear, _nearest }) if (!s.IsNull()) device.DestroySampler(s, null);
-        if (!_buffer.IsNull()) _gpu.Allocator.DestroyBuffer(_buffer, _memory);
+        _up?.Dispose();
         foreach (var v in _scatter) v?.Dispose();
         _summed?.Dispose();
     }

@@ -479,6 +479,7 @@ public sealed class LookTestWorld : IDisposable
 
     public void Dispose()
     {
+        Renderer?.Gpu.Settle(); // v0.2 (frames): the frames on the card finish first
         Particles?.Dispose();
         Skinned?.Dispose();
         Meshes?.Dispose();
