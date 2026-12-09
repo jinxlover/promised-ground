@@ -103,6 +103,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// like a rifle"): his tube clips (tools/blender/mixamo_clips.py mode T: soldier_rifle_tube_*) lay the Rifle joint where his left hand holds the tube on his shoulder; the tube's
     /// own middle is TubeBack behind that joint along its bore (mixamo_clips.TUBE_BACK, build_fp.TUBE_BACK). The rifle's kick and the old lift are gone: the clips' fire jolts him.</summary>
     private const float TubeHold = 4.5f, TubeBack = 0.10f, TubeFar = 220;
+    /// <summary>Review (v0.1.6 fp): how much later than his Fire act's start the rocket's happening may arrive and still be that Fire's (s; a tick and a half).</summary>
+    private const float RocketSlack = 0.075f;
     /// <summary>The launcher's tube slung across his back, warhead over the left shoulder (held_tube.glb's size), as a piece of kit on Spine2: v0.1.5 (fp) names it so the first-person
     /// check (V015FirstPersonTests: nothing of his own in the eye's view) covers it too.</summary>
     public static readonly KitPiece SlungTube = new("tube", "Spine2", new(0.108f, 1.11f, 0.108f), new(-0.2f, 1.2f, 0), new(-0.6f * 180 / MathF.PI, 0, 0), "held_tube");
@@ -480,6 +482,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (human) s.Lost = Halves(k, s.Lost); // v0.1.2 (kills W3): torn in two, his legs go with the lower half (CrowdKills.cs)
         s.Stowed = StowedFor(kind, b.Act);
         // Build 4 (item 5): a launcher who just fired (or whom the player drives with the tube raised) holds the tube on his shoulder and his rifle is stowed; else it is slung.
+        // Review: the rules give him back his rifle before TubeHold is out (its reload is shown for 3 s): a Fire that began after his rocket is his rifle's, so the tube is slung
+        // then and stays slung (it jolted on his shoulder for every rifle burst). His rocket's own Fire starts with the rocket (ActTime 0, BattleSim.Men.cs); the driven man fires only the tube while it is up.
+        if (human && b.Role == RoleLauncher && b.Id != _tubeId && b.Act == Act.Fire && _tickTime - s.RocketAt > b.ActTime + RocketSlack) s.RocketAt = double.NegativeInfinity;
         s.TubeUp = human && !dead && b.Role == RoleLauncher && b.Act != Act.Dig && (_tickTime - s.RocketAt < TubeHold || b.Id == _tubeId);
         if (s.TubeUp && kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit);
 
@@ -528,7 +533,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         {
             var tube = play.Clip < _tubeOf[k].Length ? _tubeOf[k][play.Clip] : -1;
             if (tube >= 0) play = play with { Clip = (byte)tube };
-            else { s.TubeUp = false; s.Stowed = (ushort)(StowedFor(kind, b.Act) | (s.UpLeft > 0 && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); }
+            else { s.TubeUp = false; s.RocketAt = double.NegativeInfinity; s.Stowed = (ushort)(StowedFor(kind, b.Act) | (s.UpLeft > 0 && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); } // review: slung, it stays slung till his next rocket (no shoulder, back, shoulder)
         }
         ref readonly var clip = ref kind.Clips[play.Clip]; var length = Math.Max(clip.Length, 1e-3f); s.T0 = s.T1; s.Old0 = s.Old1; s.Mix0 = s.Mix1;
         var again = !killing && !between && pose < 0 && play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * Dt;
@@ -768,9 +773,11 @@ public sealed unsafe partial class CrowdPart : ILivePart
         void Act(string act, string tube) { if (src.Acts.TryGetValue(act, out var a)) Map(a.Clip, tube); }
         void Extra(string name, string tube) { if (src.Extra.TryGetValue(name, out var e)) Map(e, tube); }
         Act("Idle", "tube_idle"); Act("Walk", "tube_walk"); Act("Run", "tube_run"); Act("Aim", "tube_aim"); Act("Fire", "tube_fire"); Act("Reload", "tube_reload"); Act("TakeCover", "tube_kneel_aim");
-        Extra("kneel_aim", "tube_kneel_aim"); Extra("kneel_fire", "tube_kneel_fire"); Extra("kneel_reload", "tube_kneel_aim"); Extra("crouch_idle", "tube_kneel_aim"); Extra("crouch_walk", "tube_crouch_walk");
-        Extra("prone_aim", "tube_prone_aim"); Extra("prone_fire", "tube_prone_aim"); Extra("prone_reload", "tube_prone_aim");
-        foreach (var t in (ReadOnlySpan<string>)["tube_idle", "tube_walk", "tube_run", "tube_aim", "tube_fire", "tube_reload", "tube_kneel_aim", "tube_kneel_fire", "tube_crouch_walk", "tube_prone_aim"]) Extra(t, t); // already his tube's
+        Act("Flinch", "tube_aim"); Act("Flinch2", "tube_aim"); // review: a flinch with the tube up keeps it on his shoulder (it slung and came back within half a second)
+        Extra("kneel_aim", "tube_kneel_aim"); Extra("kneel_fire", "tube_kneel_fire"); Extra("kneel_reload", "tube_kneel_reload"); Extra("crouch_idle", "tube_kneel_aim"); Extra("crouch_walk", "tube_crouch_walk");
+        Extra("prone_aim", "tube_prone_aim"); Extra("prone_fire", "tube_prone_fire"); Extra("prone_reload", "tube_prone_reload");
+        foreach (var b in IdleTable.BetweenClips) Extra(b, "tube_" + b); // review: his stance changes with the tube kept on his shoulder (it went to his back and came out again)
+        foreach (var t in IdleTable.TubeClips) Extra(t, t); // already his tube's
         return of;
     }
 

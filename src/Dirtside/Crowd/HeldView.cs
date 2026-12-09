@@ -224,7 +224,7 @@ public sealed class HeldView : IHeldPass
         var slide = Math.Clamp(hands.Slide, 0, 1); o.Y -= 0.4f * h.SprintDrop * slide;
 
         // The turn: the rig's reference rifle onto the look, then (in the look's own axes: ahead, up, right) the kick up, the lag, the sprint's and the slide's tilt.
-        var deg = MathF.PI / 180; var lift = h.KickUp * deg * feel.Kick - feel.LagPitch; /* sprinting, the run clip carries the rifle low by itself */ var aside = feel.LagYaw; var roll = (h.SprintTilt * sprint + h.SprintTilt * 0.4f * slide) * deg;
+        var deg = MathF.PI / 180; var lift = h.KickUp * deg * feel.Kick - feel.LagPitch; /* sprinting, the run clip carries the rifle low by itself */ var aside = feel.LagYaw; var roll = rig.Own ? 0 : (h.SprintTilt * sprint + h.SprintTilt * 0.4f * slide) * deg; /* review: the tube on his shoulder is not canted running or sliding */
         var hipTurn = (rig.Own ? Vector3.Zero : V(h.HipTurn, Vector3.Zero)) * deg * (1 - ads); lift += hipTurn.Y; aside += hipTurn.X; roll += hipTurn.Z; // at the hip the rifle points a little in and is canted (held.hipTurn)
         var local = Turn(lift, aside, roll);
         var sprintTurn = (rig.Own ? Vector3.Zero : V(h.SprintTurn, Vector3.Zero)) * deg; /* v0.1.6 (fp): the tube stays on his shoulder running */ var sprintLocal = Turn(lift + sprintTurn.Y, aside + sprintTurn.X, roll + sprintTurn.Z); // held.sprintTurn: the carry low and across

@@ -573,6 +573,94 @@
    "only": [
     "soldier_rifle"
    ]
+  },
+  "tube_kneel_reload": {
+   "seq": 181,
+   "name": "Reload (Rifle While In Crouch Position): kneeling, the tube dips on his shoulder, his right hand fetches a rocket to the back of it (v0.1.6 fp review)",
+   "mode": "T",
+   "tube": "ahead",
+   "pitch": 0,
+   "dip": 14,
+   "reload": true,
+   "loop": false,
+   "only": [
+    "soldier_rifle"
+   ],
+   "square": -6
+  },
+  "tube_prone_fire": {
+   "seq": 29,
+   "name": "Prone Firing Rifle: the rocket leaves, lying down, the tube on his shoulder (v0.1.6 fp review)",
+   "mode": "T",
+   "tube": "aim",
+   "loop": true,
+   "ground": "body",
+   "only": [
+    "soldier_rifle"
+   ]
+  },
+  "tube_prone_reload": {
+   "seq": 148,
+   "name": "Prone Idle with the tube's reload: lying still, the tube dips, his right hand fetches a rocket to the back of it (v0.1.6 fp review; Mixamo's Prone Reloading rolls him onto his side, too far for his left hand to stay on the tube)",
+   "mode": "T",
+   "tube": "aim",
+   "dip": 8,
+   "reload": true,
+   "loop": false,
+   "ground": "body",
+   "only": [
+    "soldier_rifle"
+   ],
+   "frames": [
+    0,
+    99
+   ]
+  },
+  "tube_stand_to_kneel": {
+   "seq": 5,
+   "name": "Rifle Stand To Kneel, the tube kept on his shoulder (v0.1.6 fp review)",
+   "mode": "T",
+   "tube": "aim",
+   "loop": false,
+   "only": [
+    "soldier_rifle"
+   ],
+   "square": -15
+  },
+  "tube_kneel_to_stand": {
+   "seq": 36,
+   "name": "Rifle Kneel To Stand, the tube kept on his shoulder (v0.1.6 fp review)",
+   "mode": "T",
+   "tube": "aim",
+   "loop": false,
+   "only": [
+    "soldier_rifle"
+   ],
+   "square": -15
+  },
+  "tube_kneel_to_prone": {
+   "seq": 67,
+   "name": "Rifle Kneel To Prone, the tube kept on his shoulder (v0.1.6 fp review)",
+   "mode": "T",
+   "tube": "aim",
+   "loop": false,
+   "ground": "body",
+   "travel": "none",
+   "only": [
+    "soldier_rifle"
+   ]
+  },
+  "tube_prone_to_kneel": {
+   "seq": 66,
+   "name": "Rifle Prone To Kneel, the tube kept on his shoulder (v0.1.6 fp review)",
+   "mode": "T",
+   "tube": "aim",
+   "loop": false,
+   "ground": "body",
+   "travel": "none",
+   "only": [
+    "soldier_rifle"
+   ]
   }
  },
  "worker": {

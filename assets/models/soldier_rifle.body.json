@@ -257,6 +257,13 @@
   "tube_kneel_aim",
   "tube_kneel_fire",
   "tube_crouch_walk",
-  "tube_prone_aim"
+  "tube_prone_aim",
+  "tube_kneel_reload",
+  "tube_prone_fire",
+  "tube_prone_reload",
+  "tube_stand_to_kneel",
+  "tube_kneel_to_stand",
+  "tube_kneel_to_prone",
+  "tube_prone_to_kneel"
  ]
 }

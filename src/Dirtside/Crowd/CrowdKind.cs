@@ -475,7 +475,10 @@ public sealed class IdleTable
     /// <summary>Clips a soldier loads for no act, for his poses.</summary>
     public static readonly string[] ExtraClips = ["kneel_aim", "prone_aim", "slide", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", .. BetweenClips]; // Build 5 (gaps): "slide", feet first, for the driven man (CrowdPart plays it while the rules say he slides). v0.1.2 (B11): the rest, Mixamo moves
     /// <summary>v0.1.2 (B11): extras a man loads only from his own files (no shared WinterLine clip stands in for them).</summary>
-    public static readonly string[] OwnOnly = ["up_from_back", "up_from_stomach", "kneel_body", "hand_over", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", .. BetweenClips];
+    /// <summary>v0.1.6 (fp): the launcher's tube on his shoulder (tools/blender/mixamo_clips.py mode T; build_gore.TUBE, same order): his own files only (CrowdPart.TubeClips).</summary>
+    public static readonly string[] TubeClips = ["tube_idle", "tube_walk", "tube_run", "tube_aim", "tube_fire", "tube_reload", "tube_kneel_aim", "tube_kneel_fire", "tube_crouch_walk", "tube_prone_aim",
+        "tube_kneel_reload", "tube_prone_fire", "tube_prone_reload", "tube_stand_to_kneel", "tube_kneel_to_stand", "tube_kneel_to_prone", "tube_prone_to_kneel"];
+    public static readonly string[] OwnOnly = ["up_from_back", "up_from_stomach", "kneel_body", "hand_over", "crouch_walk", "crouch_idle", "kneel_fire", "kneel_reload", "prone_fire", "prone_reload", "carry_idle", "carry_idle_sack", "crate_carry_idle", "board_wait", "ride_aim", "ride_fire", .. BetweenClips, .. TubeClips];
     /// <summary>Which of <see cref="BetweenClips"/> plays going from one pose to another, or -1.</summary>
     public static int Between(BodyPose from, BodyPose to) => (from, to) switch
     {
