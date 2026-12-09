@@ -179,6 +179,9 @@ public sealed unsafe class FrameLighting : IDisposable
     /// General layout. Written by the volume pass before opaque shading; sunShadow() reads it so smoke shades the ground.
     /// </summary>
     public GpuVolume VolumeLight { get; } = null!;
+    /// <summary>v0.2 (performance, Step 2b): the bolts' glow in the air, worked out once a frame (<see cref="AirGlow"/>, shaders/air_glow.comp), read by lighting.glsl hazed.
+    /// RGBA16F, <see cref="AirGlow.Across"/> x <see cref="AirGlow.Down"/> x <see cref="AirGlow.Slices"/>, kept in General layout.</summary>
+    public GpuVolume AirGlowGrid { get; } = null!;
     private readonly VkBuffer _buffer;
     private readonly VmaAllocation _allocation;
     private readonly nint _mapped;
@@ -237,6 +240,20 @@ public sealed unsafe class FrameLighting : IDisposable
                 VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
         });
         _sets.WriteSampled(0, 4, VolumeLight.View, _volumeSampler, VkImageLayout.General);
+
+        // v0.2 (Step 2b): the air glow grid, cleared to no glow, left in General (air_glow.comp writes it before anything reads it each frame).
+        AirGlowGrid = new GpuVolume(gpu, AirGlow.Across, AirGlow.Down, AirGlow.Slices, VkFormat.R16G16B16A16SFloat,
+            VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
+        gpu.SubmitAndWait(commands =>
+        {
+            AirGlowGrid.Transition(commands, VkImageLayout.General, VkPipelineStageFlags.TopOfPipeBit,
+                VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
+            var clear = new VkClearColorValue { Float32 = new Brutal.Numerics.float4(0f, 0f, 0f, 0f) };
+            commands.ClearColorImage(AirGlowGrid.Image, VkImageLayout.General, &clear, [GpuVolume.Range(0, 1)]);
+            Sync.Memory(commands, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.AllCommandsBit,
+                VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
+        });
+        _sets.WriteSampled(0, AirGlowBinding(gpu.HasRays), AirGlowGrid.View, _linearSampler, VkImageLayout.General);
         }
         catch
         {
@@ -260,12 +277,17 @@ public sealed unsafe class FrameLighting : IDisposable
         new Binding(VkDescriptorType.CombinedImageSampler),
         new Binding(VkDescriptorType.UniformBuffer),
         new Binding(VkDescriptorType.StorageBuffer),
+        new Binding(VkDescriptorType.CombinedImageSampler), // v0.2 (Step 2b): 11 the bolts' glow in the air (7 on a card without rays)
     ];
 
-    /// <summary>v0.1.5: set 0 for the card: with rays all of <see cref="Bindings"/>; without, the first seven, as v0.1.4 (no acceleration structure, which such a card has no type for). Public for the checks.</summary>
-    public static Binding[] BindingsFor(bool rays) => rays ? Bindings : Bindings[..PlainBindings];
+    /// <summary>v0.1.5: set 0 for the card: with rays all of <see cref="Bindings"/>; without, the first seven, as v0.1.4 (no acceleration structure, which such a card has no type for),
+    /// then (v0.2) the air glow grid as binding 7. Public for the checks.</summary>
+    public static Binding[] BindingsFor(bool rays) => rays ? Bindings : [.. Bindings[..(PlainBindings - 1)], Bindings[RaysAirGlowBinding]];
     /// <summary>How many bindings set 0 has on a card without rays.</summary>
-    public const int PlainBindings = 7;
+    public const int PlainBindings = 8;
+    /// <summary>v0.2 (Step 2b): where the air glow grid is bound (lighting.glsl AIR_GLOW_BINDING must match): after the ray bindings, or after the bolts' grid on a card without rays.</summary>
+    public const int RaysAirGlowBinding = 11;
+    public static int AirGlowBinding(bool rays) => rays ? RaysAirGlowBinding : PlainBindings - 1;
 
     /// <summary>Points the set at the shadow cascades (read-only depth) and the AO image (General layout): a card without rays (v0.1.4).</summary>
     public void Bind(GpuImage shadowMap, GpuImage ambientOcclusion)
@@ -302,6 +324,7 @@ public sealed unsafe class FrameLighting : IDisposable
         _sets?.Dispose();
         Bolts?.Dispose();
         VolumeLight?.Dispose();
+        AirGlowGrid?.Dispose();
         if (!_volumeSampler.IsNull()) _gpu.Device.DestroySampler(_volumeSampler, null);
         if (!_compareSampler.IsNull()) _gpu.Device.DestroySampler(_compareSampler, null);
         if (!_rawSampler.IsNull()) _gpu.Device.DestroySampler(_rawSampler, null);

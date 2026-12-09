@@ -343,18 +343,22 @@ vec3 skyRadiance(vec3 d)
     return c + frame.sunColour.rgb * (g.x * glow + g.y * pow(toSun, g.z)) * (1.0 - 0.6 * up);
 }
 
-// What the air between the camera and p does to a colour: far things fade towards the sky behind them, blue first.
-vec3 hazed(vec3 colour, vec3 p)
+// v0.2 (performance, Step 2a): what of a colour at p still shows through the air to the camera (1 with no haze). hazed(x, p) - hazed(0, p) is x * hazeKeep(p):
+// the sky and the bolts' glow cancel, so a light seen through the haze (a puddle's mirror, a crack's glow, a plant's glow) asks for this alone.
+vec3 hazeKeep(vec3 p)
 {
     if (frame.horizon.w <= 0.0)
-        return colour;
-    vec3 to = p - frame.camera.xyz;
-    float far = length(to), h = frame.zenith.w, a = max(frame.camera.y, -50.0) / h, b = max(p.y, -50.0) / h;
+        return vec3(1.0);
+    float far = length(p - frame.camera.xyz), h = frame.zenith.w, a = max(frame.camera.y, -50.0) / h, b = max(p.y, -50.0) / h;
     float mean = abs(a - b) > 0.01 ? (exp(-b) - exp(-a)) / (a - b) : exp(-a);
-    vec3 clear = exp(-frame.horizon.w * far * mean * LOOK(LOOK_HAZE_TINT));
-    vec3 d = to / max(far, 1e-3);
+    return exp(-frame.horizon.w * far * mean * LOOK(LOOK_HAZE_TINT));
+}
+
+// v0.1.2 (lasers W2): each near bolt's light scattered by the haze on the way (a point light in even fog, from the middle of its line): a faint glow round a bolt even in clear air.
+// v0.2 (performance, Step 2b): the glow from the camera along d to 'far' metres, before the cap; the air glow grid (air_glow.comp) holds it worked out once a frame.
+vec3 boltGlowAlong(vec3 d, float far)
+{
     vec3 glow = vec3(0.0);
-    // v0.1.2 (lasers W2): each near bolt's light scattered by the haze on the way (a point light in even fog, from the middle of its line): a faint glow round a bolt even in clear air.
     for (uint k = 0u; k < boltInfo.z; k++)
     {
         BoltLight l = boltLights[k];
@@ -367,9 +371,67 @@ vec3 hazed(vec3 colour, vec3 p)
         float r = max(l.from.w, 0.5) * max(boltMore.y, 0.1), near = exp(-h * h / (r * r));
         glow += l.colour.rgb * (atan((far - t0) / h) + atan(t0 / h)) / h * near;
     }
+    return glow * (boltAir.x * 0.02);
+}
+
+// v0.2 (performance, Step 2b; docs/PERFORMANCE_FIXES.md 2.2): every lit pixel of the ground, men, bugs and buildings looped over every bolt for its glow in the air, twice over
+// where the haze was asked twice. Now the glow is worked out once a frame on a grid over the picture (Render/AirGlow.cs, shaders/air_glow.comp), the same shape as the fog
+// grid (FogGrid: 128 x 72 cells, 64 slices spaced evenly in log distance from 2 m to 3000 m), each cell holding the glow gathered from the camera to its far side along its
+// middle ray, exactly as the loop gave it there. A pixel reads it through the same smooth filter across as the fog (fog_apply.comp) and linearly along the ray. A point the
+// picture doesn't show (a ray's hit off screen) still asks the bolts one by one.
+#define AIR_X 128
+#define AIR_Y 72
+#define AIR_SLICES 64
+#define AIR_NEAR 2.0
+#define AIR_FAR 3000.0
+// FrameLighting.AirGlowBinding must match: after the ray bindings on a card with rays, after the bolts' grid on one without.
+#ifdef RT
+#define AIR_GLOW_BINDING 11
+#else
+#define AIR_GLOW_BINDING 7
+#endif
+layout(set = 0, binding = AIR_GLOW_BINDING) uniform sampler3D airGlowGrid;
+
+float airDistance(float s) { return AIR_NEAR * pow(AIR_FAR / AIR_NEAR, s / float(AIR_SLICES)); }
+float airSlice(float d) { return log(max(d, 1e-3) / AIR_NEAR) / log(AIR_FAR / AIR_NEAR) * float(AIR_SLICES); }
+
+// The bolts' glow on the way from the camera to p (direction d, 'far' metres), before the cap.
+vec3 boltGlowTo(vec3 p, vec3 d, float far)
+{
+    if (boltInfo.z == 0u)
+        return vec3(0.0);
+    vec4 clip = frame.viewProjNoJitter * vec4(p, 1.0);
+    if (clip.w > 1e-4)
+    {
+        vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+        if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))))
+        {
+            // Across: a B-spline (four linear taps), as fog_apply.comp reads the fog, so the cells never show as squares. Along the ray: linear between the cells' far sides.
+            float s = airSlice(far), z = clamp((s - 0.5) / float(AIR_SLICES), 0.0, 1.0);
+            vec2 size = vec2(AIR_X, AIR_Y), t = uv * size - 0.5, i = floor(t), f = t - i, f2 = f * f, f3 = f2 * f;
+            vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0, w3 = f3 / 6.0;
+            vec2 g0 = w0 + w1, g1 = w2 + w3, h0 = (i - 0.5 + w1 / g0) / size, h1 = (i + 1.5 + w3 / g1) / size;
+            vec3 glow = g0.x * g0.y * textureLod(airGlowGrid, vec3(h0.x, h0.y, z), 0.0).rgb + g1.x * g0.y * textureLod(airGlowGrid, vec3(h1.x, h0.y, z), 0.0).rgb
+                      + g0.x * g1.y * textureLod(airGlowGrid, vec3(h0.x, h1.y, z), 0.0).rgb + g1.x * g1.y * textureLod(airGlowGrid, vec3(h1.x, h1.y, z), 0.0).rgb;
+            // Nearer than the first cell's far side: a share of it, by distance.
+            return s < 1.0 ? glow * clamp(far / airDistance(1.0), 0.0, 1.0) : glow;
+        }
+    }
+    return boltGlowAlong(d, far);
+}
+
+// What the air between the camera and p does to a colour: far things fade towards the sky behind them, blue first.
+vec3 hazed(vec3 colour, vec3 p)
+{
+    if (frame.horizon.w <= 0.0)
+        return colour;
+    vec3 to = p - frame.camera.xyz;
+    float far = length(to);
+    vec3 clear = hazeKeep(p);
+    vec3 d = to / max(far, 1e-3);
     // v0.1.8 (night, item 1): all bolts' glow together adds at most look.bolts.airMost of the picture's white at this exposure. At night the exposure is 3 (0.68 by day) and
     // the glow 3.5 times the day's (nightAir), so one bolt near the camera lit a ball half the screen wide past white, red or blue.
-    return colour * clear + skyRadiance(normalize(vec3(d.x, max(d.y, 0.02), d.z))) * (1.0 - clear) + boltCap(glow * (boltAir.x * 0.02), boltMore.z);
+    return colour * clear + skyRadiance(normalize(vec3(d.x, max(d.y, 0.02), d.z))) * (1.0 - clear) + boltCap(boltGlowTo(p, d, far), boltMore.z);
 }
 
 // v0.1.3 (look, playtest #8/#32): night cuts what our soldiers see, not what the player sees of his own side. Our men, labourers, vehicles and buildings take a soft, cool

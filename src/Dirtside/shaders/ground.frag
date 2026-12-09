@@ -241,9 +241,9 @@ void main()
         vec3 mirror = skyRadiance(normalize(vec3(r.x, max(r.y, 0.02), r.z))) * max(fres, frame.lookWater.w) * lit.occlusion;
         float toMoon = max(dot(r, frame.moonDirection.xyz), 0.0);
         vec3 moon = frame.moonColour.rgb * frame.moonColour.w * frame.nightSeen.w * (0.4 + 0.6 * pow(toMoon, 8.0) + 2.0 * pow(toMoon, 64.0));
-        colour += (hazed(mirror + moon, worldPosition) - hazed(vec3(0.0), worldPosition)) * puddle;
+        colour += (mirror + moon) * hazeKeep(worldPosition) * puddle; // v0.2 (Step 2a): through the haze (was hazed(x) - hazed(0), the same)
     }
-    if (crack > 0.0) colour += hazed(LOOK(LOOK_GLOW_CRACK) * crack * (1.0 - puddle), worldPosition) - hazed(vec3(0.0), worldPosition); // the glow, through the haze
+    if (crack > 0.0) colour += LOOK(LOOK_GLOW_CRACK) * crack * (1.0 - puddle) * hazeKeep(worldPosition); // the glow, through the haze (v0.2, Step 2a: was hazed(x) - hazed(0), the same)
     // Sunlight from the far wall of a hole, which no shadow map knows: without it every crater is a black disc.
     float down = smoothstep(-0.05, -0.9, sunk); if (down > 0.0) colour += lit.albedo * (1.0 - 0.8 * puddle) * s.ao * frame.sunColour.rgb * LOOK(LOOK_WALL_LIGHT) * 0.085 * down;
     if (seen < 1.0) colour = mix(colour, dot(colour, vec3(0.3, 0.6, 0.1)) * LOOK(LOOK_UNSEEN) * (1.0 - 0.8 * beyond), (1.0 - seen) * mix(pc.misc.y, smoothstep(0.0, 0.3, pc.misc.y), beyond));

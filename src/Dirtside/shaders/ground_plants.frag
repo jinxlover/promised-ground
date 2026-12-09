@@ -23,7 +23,7 @@ void main()
     float breath = 0.72 + 0.28 * sin(frame.camera.w * (0.35 + 0.2 * tone) + colour.w), glow = colour.z * frame.night.x * frame.night.z * breath;
     if (glow > 0.0001)
     {
-        float through = clamp(dot(hazed(vec3(1.0), worldPosition) - hazed(vec3(0.0), worldPosition), vec3(0.3333)), 0.0, 1.0);
+        float through = clamp(dot(hazeKeep(worldPosition), vec3(0.3333)), 0.0, 1.0); // v0.2 (Step 2a): was hazed(1) - hazed(0), the same
         lit += frame.plantGlow.rgb * glow * 0.9 * through;
     }
     outColour = vec4(lit, 1.0);

@@ -147,6 +147,7 @@ public sealed class FrameRenderer : IDisposable
 
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
+    private readonly AirGlow _airGlow = null!; // v0.2 (Step 2b): the bolts' glow in the air, once a frame
     private readonly ShadowPass _shadow;
     private readonly SsaoPass? _ssao; // a card without rays
     private readonly Rt.RtAmbientPass? _ambient; // RT: in the place of SsaoPass
@@ -230,6 +231,7 @@ public sealed class FrameRenderer : IDisposable
             Scene = new SceneTargets(gpu, width, height, outputWidth, outputHeight);
             Output = new OffscreenTarget(gpu, Scene.OutputWidth, Scene.OutputHeight);
             _frame = new FrameLighting(gpu);
+            _airGlow = new AirGlow(gpu, _frame);
             Plan = LightingPlan.For(gpu.HasRays, quality);
             _shadow = new ShadowPass(gpu, Plan.ShadowMapResolution); // RT: the sun's shadows are traced; the cascade map is kept tiny and empty so bindings 1 and 2 stay valid
             if (Plan.Rays)
@@ -387,6 +389,8 @@ public sealed class FrameRenderer : IDisposable
         _gpu.SubmitAndWait(commands =>
         {
             _timer.Begin(commands);
+            _airGlow.Record(commands); // v0.2 (Step 2b): before anything lit reads it
+            _timer.Mark(commands, "air glow");
             if (_rays is not null)
             {
                 _rays.Record(commands); // RT: the scene's tree, before anything traces
@@ -524,6 +528,7 @@ public sealed class FrameRenderer : IDisposable
         _ssao?.Dispose();
         _rays?.Dispose(); // RT
         _shadow?.Dispose();
+        _airGlow?.Dispose();
         _frame?.Dispose();
         Scene?.Dispose();
         Output?.Dispose();
