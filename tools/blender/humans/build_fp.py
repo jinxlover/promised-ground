@@ -224,7 +224,7 @@ def build(kinds, models_in, out_dir):
                     if k in pts: body[k] = pts[k]; body.setdefault("sockets", {})[k] = "Rifle"
             elif weapon == "held_tube": body = copy.deepcopy(body); body["muzzle"] = [0, 0.75 - TUBE_BACK, 0.018]
         clips_of = {"soldier_officer": "soldier_sergeant"}.get(src, src)
-        if weapon in GR.GRIP_OF and os.path.exists(os.path.join(ROOT, "assets", "anim", f"{clips_of}_fp_reload.wlanim")):  # v0.1.5 (fp): his reload as the eye sees it (fp_clips.py)
+        if grip and os.path.exists(os.path.join(ROOT, "assets", "anim", f"{clips_of}_fp_reload.wlanim")):  # v0.1.5 (fp): his reload as the eye sees it (fp_clips.py)
             body = copy.deepcopy(body); body["acts"]["Reload"] = dict(body["acts"]["Reload"], clip="fp_reload")
         m["lods"] = [prims for _ in m["lods"]]; path = os.path.join(out_dir, kind + ".fp.glb"); G.save(m, path, "Dirtside build_fp.py")
         b = copy.deepcopy(body); b["_"] = (f"{kind}'s arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from {src}. It plays {src}'s clips and wears its textures (CrowdKind.ViewOf); "

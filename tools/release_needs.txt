@@ -1046,6 +1046,7 @@ assets/anim/bug_hurrier_climb.wlanim
 assets/anim/bug_mason_climb.wlanim
 assets/anim/bug_porter_climb.wlanim
 assets/anim/bug_taper_climb.wlanim
+assets/anim/soldier_flame_fp_reload.wlanim
 assets/anim/soldier_gunner_fp_reload.wlanim
 assets/anim/soldier_rifle_fp_reload.wlanim
 assets/anim/soldier_sergeant_fp_reload.wlanim

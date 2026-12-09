@@ -102,7 +102,7 @@ public class V015FirstPersonTests
 
     /// <summary>Through his whole first-person reload the left hand's fingers stay closed as they hold the fore-end (each within 8 degrees of its hold at every frame): round 10's reload opened
     /// them flat in the air beside it (tools/blender/humans/fp_clips.py).</summary>
-    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_sergeant")]
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_sergeant"), InlineData("soldier_flame"), InlineData("soldier_launcher")]
     public void Reloading_the_left_hand_stays_closed_on_the_weapon(string name)
     {
         var kind = Load(name + ".fp"); var rig = HeldRig.Of(kind); var names = kind.Source.Model.Skeleton!.Names; var clip = kind.Clips[rig.Reload.Clip]; var hand = Array.IndexOf(names, "LeftHand");
@@ -114,6 +114,30 @@ public class V015FirstPersonTests
             Assert.True(worst < 8, $"{name}: reloading, his {finger} opens {worst:0} degrees from its hold at frame {at} of {clip.Frames}");
         }
     }
+
+    /// <summary>Round 10's complaint itself: reloading, the weapon tipped up and to the left and the left hand left the fore-end. Through every frame of his first-person reload the
+    /// weapon's barrel stays within 20 degrees of its way in the aim's frame (the frame the held view lines it up by), and his left hand stays within 5 cm of the fore-end it holds
+    /// (the same places as <see cref="The_hands_hold_the_weapon"/>). The finger check above passes by construction once fp_clips.py made the clip; this one measures the hold.</summary>
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_sergeant"), InlineData("soldier_flame"), InlineData("soldier_launcher")]
+    public void Reloading_the_weapon_stays_in_his_hands(string name)
+    {
+        var kind = Load(name + ".fp"); var rig = HeldRig.Of(kind); var names = kind.Source.Model.Skeleton!.Names; var rifle = rig.Joint; var bind = kind.Bind[rifle]; var clip = kind.Clips[rig.Reload.Clip];
+        Assert.EndsWith("fp_reload", kind.Source.Clips[rig.Reload.Clip].Name);
+        var f = Fore(name); var lift = name == "soldier_launcher" ? new Vector3(0, 0.09f, 0) : Vector3.Zero; var fore = Vector3.Transform(f, bind) + lift; var grip = Vector3.Transform(Vector3.Zero, bind) + lift; var ahead = Vector3.Transform(new Vector3(0, 0.5f, 0), bind) + lift;
+        var left = new[] { "Hand", "HandIndex1", "HandIndex2", "HandMiddle1", "HandMiddle2", "HandThumb1", "HandThumb2" }.Select(j => Array.IndexOf(names, "Left" + j)).ToHashSet();
+        var points = kind.Lods[0].Points.Where(p => left.Contains((int)(p.Joints & 255))).ToArray();
+        Vector3 Way(float at) => Vector3.Normalize(kind.At(at, rifle, ahead) - kind.At(at, rifle, grip));
+        var aim = Way(rig.Frame); float worstTurn = 0, worstGap = 0; int turnAt = 0, gapAt = 0;
+        for (var fr = clip.First; fr < clip.First + clip.Frames; fr++)
+        {
+            var turn = MathF.Acos(Math.Clamp(Vector3.Dot(aim, Way(fr)), -1, 1)) * 180 / MathF.PI; if (turn > worstTurn) { worstTurn = turn; turnAt = fr - clip.First; }
+            var at = kind.At(fr, rifle, fore); var gap = points.Min(p => Vector3.Distance(kind.At(fr, (int)(p.Joints & 255), p.Position), at)); if (gap > worstGap) { worstGap = gap; gapAt = fr - clip.First; }
+        }
+        Assert.True(worstTurn < 20 && worstGap < 0.05f, $"{name}: reloading, the barrel turns {worstTurn:0} degrees from the aim's way (frame {turnAt} of {clip.Frames}) and the left hand comes {worstGap * 100:0.0} cm off the fore-end (frame {gapAt})");
+    }
+
+    /// <summary>Where the left hand holds each weapon (fp_grip.GRIPS fore), on the Rifle joint.</summary>
+    private static Vector3 Fore(string name) => name switch { "soldier_flame" => new Vector3(0, 0.345f, 0), "soldier_launcher" => new Vector3(0, 0.285f, -0.047f), "soldier_sergeant" => new Vector3(0, 0.18f, -0.03f), _ => new Vector3(0, 0.29f, -0.03f) };
 
     /// <summary>Bare hands wear their own skin sheet (own.skin@fp_hands: tools/blender/humans/fp_skin.py), with all three of its maps, on the hand's joints only; the flamer's gloves keep his own.</summary>
     [Theory, InlineData("soldier_rifle", true), InlineData("soldier_gunner", true), InlineData("soldier_sergeant", true), InlineData("soldier_officer", true), InlineData("soldier_launcher", true), InlineData("soldier_flame", false)]

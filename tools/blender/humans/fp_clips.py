@@ -12,8 +12,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 ANIM = os.path.join(ROOT, "assets", "anim")
-BODIES = ("soldier_rifle", "soldier_gunner", "soldier_sergeant")  # the clip bodies of every man whose hands hold a laser in first person (fp_grip.GRIP_OF)
-KEEP = 0.45  # how much of the reload's own motion is kept (0: the aim's first frame throughout, 1: his reload as it is)
+BODIES = ("soldier_rifle", "soldier_gunner", "soldier_sergeant", "soldier_flame")  # the clip bodies of every man whose hands hold a weapon in first person (fp_grip.GRIPS; the launcher plays the rifleman's)
+KEEP = 0.3  # (round 12: 0.45 still turned the barrel 25 degrees, up and to the left) how much of the reload's own motion is kept (0: the aim's first frame throughout, 1: his reload as it is)
 CLOSED = tuple(f"LeftHand{f}{k}" for f in ("Thumb", "Index", "Middle") for k in (1, 2))
 
 
