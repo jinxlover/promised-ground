@@ -18,7 +18,7 @@ namespace Dirtside.Render;
 /// The puffs drift with the wind, rise a little, spread and thin out. Nothing is allocated after it is made.
 /// v0.1.6 (item 6, the owner: a fresh puff looked "very harsh", square blotches and a hard-edged block): each cell was sampled at one fixed point, the same every frame,
 /// so a puff smaller than a cell's depth (slices are 12% of their distance deep) showed in steps, and its 15-pixel cells showed through the plain linear filter. Now each
-/// frame samples a different point inside every cell (a low-discrepancy walk) and keeps look.linger.keep of the last frame's grid, reprojected, so over a few frames every
+/// frame samples a different point inside every cell (a low-discrepancy walk) and keeps look.linger.keep (per sixtieth of a second) of the last frame's grid, reprojected, so over a few frames every
 /// cell holds the average over its whole volume; the picture reads the grid through a smooth (B-spline) filter across, so no cell edge shows. Up to all the puffs
 /// reach a group of cells (before, past 128 the rest were dropped in that 8 x 8 block).
 /// </summary>
@@ -57,7 +57,7 @@ public sealed unsafe class FogGrid : IDisposable
     private int _next, _count, _turn;
     private Push _push;
     /// <summary>Last frame's unjittered view-projection and eye, for the grid kept from it; false when there is nothing worth keeping (none drawn, a cut, the zero point moved).</summary>
-    private Matrix4x4 _lastViewProj; private Vector3 _lastEye; private bool _kept;
+    private Matrix4x4 _lastViewProj; private Vector3 _lastEye; private bool _kept; private long _lastTick;
 
     /// <summary>The live battle's clock (s) and wind (m/s), set by the effects each frame.</summary>
     public double Now { get; set; }
@@ -157,7 +157,10 @@ public sealed unsafe class FogGrid : IDisposable
         constants.Fog = new Vector4(Slices, Far, _count > 0 ? 1 : 0, 1);
         // Last frame's grid is kept only if it was drawn and the view it was drawn from is the one the frame says came before (no cut, no skipped frame).
         var eye = new Vector3(constants.Camera.X, constants.Camera.Y, constants.Camera.Z);
-        var keep = _kept && constants.PrevViewProj == _lastViewProj ? Math.Clamp(linger.Keep, 0f, 0.97f) : 0f;
+        // look.linger.keep is the share kept per sixtieth of a second, so the puffs settle in the same time at any frame rate (a share per frame settled
+        // three times slower at 20 frames a second than at 60).
+        var tick = System.Diagnostics.Stopwatch.GetTimestamp(); var dt = _lastTick == 0 ? 1 / 60.0 : Math.Clamp((tick - _lastTick) / (double)System.Diagnostics.Stopwatch.Frequency, 0, 0.25); _lastTick = tick;
+        var keep = _kept && constants.PrevViewProj == _lastViewProj ? Math.Clamp(MathF.Pow(Math.Clamp(linger.Keep, 0f, 0.97f), (float)(dt * 60)), 0f, 0.97f) : 0f;
         var lastEye = _lastEye; _lastViewProj = constants.ViewProjNoJitter; _lastEye = eye; _kept = _count > 0;
         if (_count == 0) return;
         _drawn.AsSpan(0, _count).CopyTo(new Span<PuffGpu>((void*)_mapped, MostPuffs));

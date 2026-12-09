@@ -109,7 +109,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                 }
                 case HappeningKind.Smoke:
                 {
-                    var black = h.Lift < 0; _volumes.Smoke(c.Place(h.X, h.Z, MathF.Abs(h.Lift)), h.Size > 0 ? h.Size : 6, h.What > 0 ? h.What : 20, black, at, h.Body, ref _d, haze: black); break; // v0.1.6 (item 7): white screen smoke (smoke grenades and shells) leaves no lingering puff
+                    var black = h.Lift < 0; _volumes.Smoke(c.Place(h.X, h.Z, MathF.Abs(h.Lift)), h.Size > 0 ? h.Size : 6, h.What > 0 ? h.What : 20, black, at, h.Body, ref _d, haze: black || h.Body >= 0); break; // v0.1.6 (item 7): white screen smoke (smoke grenades and shells: no body, Other = the thrower) leaves no lingering puff; a furnace's work smoke (Body = the worker) still does
                 }
                 case HappeningKind.Gas: // Size = radius: a low pale haze, no neon (DOCTRINE 3d)
                     _volumes.Gas(c.Place(h.X, h.Z, h.Lift), h.Size > 0 ? h.Size * 2 : 9, h.What > 0 ? h.What : 30, at, h.Body, ref _d); break;

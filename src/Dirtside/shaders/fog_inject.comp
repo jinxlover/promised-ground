@@ -97,12 +97,12 @@ void main()
         sigma += s;
         albedo += f.look.rgb * s;
     }
-    if (sigma <= 1e-6)
+    if (sigma <= 1e-6 && last.a <= 1e-6)
     {
         imageStore(scatterGrid, cell, mix(vec4(0.0), last, keep));
         return;
     }
-    albedo /= sigma;
+    albedo /= max(sigma, 1e-6);
 
     // Light: the sun through the shadow cascades (cheap taps; the cell is large) and what the marched clouds let through, the sky and the
     // ground's bounce, the fires (point lights) and the bolts.
@@ -115,8 +115,9 @@ void main()
     float sun = sunShadow(p, frame.sunDirection.xyz, noise);
 #endif
     float c = dot(dir, frame.sunDirection.xyz);
-    vec3 light = frame.sunColour.rgb * sun * mix(hg(c, 0.55), hg(c, -0.2), 0.35) * 0.5;
-    light += frame.skyColour.rgb * 0.75 + frame.groundColour.rgb * 0.35;
+    vec3 sunFull = frame.sunColour.rgb * mix(hg(c, 0.55), hg(c, -0.2), 0.35) * 0.5;
+    vec3 ambient = frame.skyColour.rgb * 0.75 + frame.groundColour.rgb * 0.35;
+    vec3 quick = vec3(0.0); // the fires' and blasts' lights and the bolts: they come and go within a few frames
     int lights = int(frame.jitter.w);
     for (int i = 0; i < lights && i < MAX_POINT_LIGHTS; i++)
     {
@@ -126,9 +127,16 @@ void main()
         if (d2 >= lp.w * lp.w)
             continue;
         float window = clamp(1.0 - pow(d2 / (lp.w * lp.w), 2.0), 0.0, 1.0);
-        light += frame.pointLights[i * 2 + 1].rgb * window * window / (d2 + 1.0);
+        quick += frame.pointLights[i * 2 + 1].rgb * window * window / (d2 + 1.0);
     }
     if (boltInfo.x > 0u)
-        light += boltInVolume(p, dir) * 0.8;
+        quick += boltInVolume(p, dir) * 0.8;
+    // v0.1.6: the kept grid's light is held between what this cell could get now: no sun at all and the full sun, plus the quick lights as they are now.
+    // So a blast's flash or a bolt passing shows at once and is gone at once (before, the kept frames smeared it over a few frames), while the sun's
+    // shadow taps, turned each frame, still average out.
+    vec3 tint = sigma > 1e-6 ? albedo : vec3(1.0);
+    vec3 lo = (sigma > 1e-6 ? albedo : vec3(0.0)) * (ambient + quick), hi = tint * (ambient + sunFull + quick);
+    last.rgb = clamp(last.rgb, lo * last.a, hi * last.a);
+    vec3 light = sunFull * sun + ambient + quick;
     imageStore(scatterGrid, cell, mix(vec4(albedo * light * sigma, sigma), last, keep));
 }

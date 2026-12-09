@@ -1931,7 +1931,7 @@
       "width": {"name": "Smoke left behind: size", "means": "Share of its cloud's width.", "unit": "%", "range": [0, 1]},
       "widthDust": {"name": "Dust left behind: size", "means": "Share of its cloud's width.", "unit": "%", "range": [0, 1]},
       "fadeIn": {"name": "Seconds smoke left behind takes to come in", "means": "", "range": [0, 10]},
-      "keep": {"name": "Smoke smoothing", "means": "Share of the last picture kept each picture.", "unit": "%", "range": [0, 0.97]} } },
+      "keep": {"name": "Smoke smoothing", "means": "Share of the last pictures kept per sixtieth of a second.", "unit": "%", "range": [0, 0.97]} } },
     {"tab": "Planet", "group": "Vehicle dust and smoke", "at": "planet.look.kicks", "track": "vehiclelook", "numbers": {
       "most": {"name": "Vehicle puffs a moment", "means": "Dust, mud, splash and smoke all vehicles start at once; the oldest go first.", "step": 1, "more": true, "range": [0, 400]},
       "near": {"name": "Vehicle dust drawn within (m)", "means": "", "more": true, "range": [0, 2000]},

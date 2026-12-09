@@ -1017,7 +1017,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var part = h.Size < 12 ? (int)h.Size : BurnPart(s.Kind); if (part < 0 || part >= 12) return;
         var look = Sim.Battle.BattleData.GameLook.Bolts ?? new Sim.Battle.BattleData.BoltsLook();
         s.Heat = s.Heat * MathF.Exp(-MathF.Max(0, (float)(lands - s.HeatAt)) * 1.0986123f / MathF.Max(0.05f, look.HeatFade)) + 1; s.HeatAt = Math.Max(s.HeatAt, lands);
-        ref var p = ref Pend(ref s, lands); p.PendBurnt |= (ushort)(1 << part); p.PendWeapon = (byte)Effects.FxBolts.WeaponOf(h.What); if (s.Heat >= look.HeatHits) p.PendHot = true;
+        ref var p = ref Pend(ref s, lands); var hot = s.Heat >= look.HeatHits; if (hot || !p.PendHot) p.PendWeapon = (byte)Effects.FxBolts.WeaponOf(h.What); p.PendBurnt |= (ushort)(1 << part); if (hot) p.PendHot = true;
     }
     /// <summary>v0.1.6: the slot's pending burns, landing no later than <paramref name="lands"/>.</summary>
     private static ref Slot Pend(ref Slot s, double lands) { if (s.PendBurnt == 0 && !s.PendCharred || lands < s.PendAt) s.PendAt = lands; return ref s; }
@@ -1025,7 +1025,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private void Landed(ref Slot s)
     {
         if (s.PendBurnt == 0 && !s.PendCharred || _c.Time < s.PendAt) return;
-        s.Burnt |= s.PendBurnt; if (s.PendBurnt != 0) s.BurnWeapon = s.PendWeapon; if (s.PendHot) s.BurnAt = s.PendAt; if (s.PendCharred) s.Charred = true;
+        if (s.PendHot || s.Burnt == 0 && s.PendBurnt != 0) s.BurnWeapon = s.PendWeapon; s.Burnt |= s.PendBurnt; if (s.PendHot) s.BurnAt = s.PendAt; // the glow keeps the colour of the weapon that made it hot: a cold hit doesn't recolour it if (s.PendCharred) s.Charred = true;
         s.PendBurnt = 0; s.PendHot = s.PendCharred = false;
     }
     private int[] _burnPart = [];
