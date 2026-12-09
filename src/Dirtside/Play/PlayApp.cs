@@ -136,8 +136,8 @@ public sealed partial class PlayApp : IKeysHost
     {
         var silent = why is not null && why.StartsWith("start", StringComparison.Ordinal) ? (int.TryParse(why.AsSpan(Math.Min(why.Length, 5)).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 1) : 0;
         Mark(silent > 0 ? string.Create(CultureInfo.InvariantCulture, $"start {silent + 1}") : "start"); if (why != "card" && silent < 2) { if (why is not null) GameLog.Say(Area.Game, $"The last start ended early ({why}), not by the graphics card: graphics kept"); return null; }
-        var fails = s.CardFails + 1; var earlier = fails >= 2 ? null : s.Earlier ?? new GraphicsWas(s.Quality, s.RenderScale, s.FullScreen);
-        s = s with { Quality = "low", RenderScale = MathF.Min(s.RenderScale, 0.75f), FullScreen = false, First = false, Earlier = earlier, CardFails = fails };
+        var fails = s.CardFails + 1; var earlier = fails >= 2 ? null : s.Earlier ?? new GraphicsWas(s.Quality, s.RenderScale, s.Window != "windowed") { Window = s.Window };
+        s = s with { Quality = "low", RenderScale = MathF.Min(s.RenderScale, 0.75f), Window = "windowed", First = false, Earlier = earlier, CardFails = fails };
         GameLog.Say(Area.Game, $"The last start ended early ({why}): low graphics now{(earlier is null ? ", and kept" : $", {earlier.Quality} again after the first war tick")}"); return earlier is null ? "Graphics kept on Low: the card failed twice" : "Graphics on Low: the card failed last time";
     }
     private static string? Before(ref PlaySettings s) { string? why = null; try { if (File.Exists(_mark)) why = File.ReadAllText(_mark).Trim(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } return Before(ref s, why); }
@@ -148,8 +148,8 @@ public sealed partial class PlayApp : IKeysHost
     {
         _warTicked = true; if (Settings.Earlier is { } e && Settings.CardFails < 2)
         {
-            GameLog.Say(Area.Graphics, FormattableString.Invariant($"The war has begun: the player's graphics are back ({e.Quality} at {e.Scale:0.00}{(e.Full ? ", full screen" : "")})")); Remember(Settings with { Quality = e.Quality, RenderScale = e.Scale, FullScreen = e.Full, Earlier = null });
-            _menu.Graphics(); _remake = true; if (_script is null) GoFull(e.Full); if (_menu.Trouble?.StartsWith("Graphics on Low", StringComparison.Ordinal) == true) _menu.Trouble = null; return;
+            GameLog.Say(Area.Graphics, FormattableString.Invariant($"The war has begun: the player's graphics are back ({e.Quality} at {e.Scale:0.00}{(e.Mode != "windowed" ? $", {e.Mode}" : "")})")); Remember(Settings with { Quality = e.Quality, RenderScale = e.Scale, Window = e.Mode, FullKind = e.Mode == "windowed" ? Settings.FullKind : e.Mode, Earlier = null });
+            _menu.Graphics(); _remake = true; if (_script is null) GoWindow(e.Mode); if (_menu.Trouble?.StartsWith("Graphics on Low", StringComparison.Ordinal) == true) _menu.Trouble = null; return;
         }
         if (Settings.Earlier is null && Settings.CardFails > 0 && Settings.Quality != "low") Remember(Settings with { CardFails = 0 }); // a good start at the player's own graphics
     }
@@ -175,7 +175,7 @@ public sealed partial class PlayApp : IKeysHost
         Settings = settings; Gore.GorePart.Level = settings.Gore; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; _step = StepOnce; _fastStep = FastAhead; _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API); Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE); Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE); Glfw.WindowHint(GlfwWindowHint.Focused, shown); Glfw.WindowHint(GlfwWindowHint.FocusOnShow, shown);
         _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = Homes.Name, Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); Fitted(script is not null); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); Apply(Settings, first: true); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _strip = new HudStrip(_ui.Measure); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close(); _menu.Trouble = note;
-        Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); if (Settings.FullScreen) GoFull(true); _window.Visible = true;
+        Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); GoWindow(Settings.Window); _window.Visible = true;
     }
 
     /// <summary>The first start on this PC: graphics by the card. Any start with too little memory: the player is asked.</summary>
@@ -256,11 +256,29 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>The gore level (0 Off, 1 Less, 2 Full): remembered and used at once.</summary>
     public void SetGore(int level) { Remember(Settings with { Gore = Math.Clamp(level, 0, 2) }); Gore.GorePart.Level = Settings.Gore; }
     public void SetGraphics(string quality, float scale) { Remember(Settings with { Quality = quality, RenderScale = scale }); _remake = true; }
-    public void SetFullScreen(bool full) { Remember(Settings with { FullScreen = full }); if (_script is null) GoFull(full); }
-    private void GoFull(bool full)
+    /// <summary>v0.2.1 (window): the window's mode, "windowed", "borderless" or "full": remembered and shown at once. A full-screen kind chosen is the one F11 goes to.</summary>
+    public void SetWindow(string mode)
     {
-        if (full == _window.IsFullscreen) return; var m = Glfw.PrimaryMonitor; if (full) { _window.SetFullscreen(m, m.Size, m.VideoMode.RefreshRate); return; }
-        m.GetMonitorWorkArea(out var at, out var room); _window.SetWindowed(new int2(at.X + room.X / 10, at.Y + room.Y / 10), new int2(room.X * 8 / 10, room.Y * 8 / 10)); _window.Maximize();
+        if (!PlaySettings.IsWindow(mode)) return; Remember(Settings with { Window = mode, FullKind = mode == "windowed" ? Settings.FullKind : mode }); if (_script is null) GoWindow(mode);
+    }
+    /// <summary>The mode the window is shown in now (it is made windowed).</summary>
+    private string _shown = "windowed";
+    /// <summary>Windowed: edges, 80% of the work area, then maximized. Borderless: no edges, the whole primary monitor (the taskbar too), not maximized. Full: full screen.</summary>
+    private void GoWindow(string mode)
+    {
+        if (mode == _shown || !PlaySettings.IsWindow(mode)) return; _shown = mode; var m = Glfw.PrimaryMonitor;
+        switch (mode)
+        {
+            case "full":
+                _window.SetFullscreen(m, m.Size, m.VideoMode.RefreshRate); _window.SetAttribute(GlfwWindowAttribute.Decorated, Glfw.Constants.GLFW_TRUE); return; // kept while full, shown on leaving it
+            case "borderless":
+                _window.SetAttribute(GlfwWindowAttribute.Decorated, Glfw.Constants.GLFW_FALSE); if (_window.IsFullscreen) _window.SetWindowed(m.Position, m.Size);
+                _window.Restore(); _window.SetWindowed(m.Position, m.Size); return; // a maximized window keeps its maximized size: restored first
+            default:
+                m.GetMonitorWorkArea(out var at, out var room); var place = new int2(at.X + room.X / 10, at.Y + room.Y / 10); var size = new int2(room.X * 8 / 10, room.Y * 8 / 10);
+                _window.SetAttribute(GlfwWindowAttribute.Decorated, Glfw.Constants.GLFW_TRUE); if (_window.IsFullscreen) _window.SetWindowed(place, size);
+                _window.Restore(); _window.SetWindowed(place, size); _window.Maximize(); return;
+        }
     }
 
     // ---- A battle's beginning and end
@@ -439,7 +457,7 @@ public sealed partial class PlayApp : IKeysHost
 
     private void Keys(PlayContext c, PlayInput input)
     {
-        if (input.Ctrl && input.Take("F12")) _wantReport = true; if (input.Take("F11")) SetFullScreen(!Settings.FullScreen);
+        if (input.Ctrl && input.Take("F12")) _wantReport = true; if (input.Take("F11")) SetWindow(Settings.Window == "windowed" ? Settings.FullKind : "windowed");
         if (input.Take("Escape")) { if (!_menu.Open) _menu.Show(); else if (_menu.Shown != PlayMenu.Page.None) _menu.Shown = PlayMenu.Page.None; else if (!_menu.Front) Continue(); }
         if (_menu.Open) return; if (input.Take("Pause") || c.Direct != DirectView.None && input.Take("P")) Pause(c); if (input.Take("Space")) Pause(c); if (input.Take("Equal") || input.Take("KpAdd")) Faster(c, 1); if (input.Take("Minus") || input.Take("KpSubtract")) Faster(c, -1); if ((_sim is not { AtWar: true } || Setup.Spectate) && input.Take("Home")) GoHome(); /* v0.1.5: in a spectate battle, back behind the line */ // v0.1.3 (playtest #1): in a war Home is the Headquarters key only (CommandsCamera.cs), never the battle's look at the fighting
     }

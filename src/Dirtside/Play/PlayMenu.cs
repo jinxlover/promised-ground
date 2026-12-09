@@ -9,6 +9,8 @@ public sealed class PlayMenu(PlayApp app)
 {
     public enum Page { None, NewWar, Load, Save, Graphics, Sound, Keys, Credits, Book }
     private static readonly string[] Qualities = ["low", "normal", "high"];
+    /// <summary>v0.2.1 (window): the Window tabs, in order, as PlaySettings.Window says them.</summary>
+    private static readonly string[] Windows = ["windowed", "borderless", "full"];
     private float _scale = app.Settings.RenderScale; private int _quality = Array.IndexOf(Qualities, app.Settings.Quality);
 
     private readonly SavesPage _saves = new(app);
@@ -44,7 +46,7 @@ public sealed class PlayMenu(PlayApp app)
             switch (Shown)
             {
                 case Page.Graphics:
-                    ui.Text("Graphics", null, 22); ui.Space(); ui.Text("Quality"); ui.Tabs("quality", ref _quality, "Low", "Normal", "High"); ui.Space(); var full = app.Settings.FullScreen; if (ui.Toggle("Full screen (F11)", ref full)) app.SetFullScreen(full); ui.Space();
+                    ui.Text("Graphics", null, 22); ui.Space(); ui.Text("Quality"); ui.Tabs("quality", ref _quality, "Low", "Normal", "High"); ui.Space(); ui.Text("Window"); var window = Array.IndexOf(Windows, app.Settings.Window); if (ui.Tabs("window", ref window, "Windowed", "Borderless", "Full screen")) app.SetWindow(Windows[Math.Max(0, window)]); ui.Text("F11: windowed and back", Ui.Dim, 14); ui.Space(); // v0.2.1 (window)
                     ui.Text("Gore"); var gore = app.Settings.Gore; if (ui.Tabs("gore", ref gore, "Off", "Less", "Full")) app.SetGore(gore); ui.Space();
                     ui.Slider("scale", "Sharpness", ref _scale, 0.5f, 1, "0.00", "Lower is faster and softer"); ui.Space();
                     if (_quality == Array.IndexOf(Qualities, app.Settings.Quality) && _scale == app.Settings.RenderScale && !app.PictureIsOld) { ui.Text("In use now.", Ui.Dim, 14); ui.Text(app.CardWords, Ui.Dim, 14); }

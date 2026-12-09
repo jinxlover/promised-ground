@@ -4,8 +4,13 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 /// <summary>What the player chose, remembered in %LOCALAPPDATA%\Promised Ground\play.json.</summary>
-public sealed record PlaySettings(string Quality = "normal", bool FullScreen = false, float RenderScale = 1, float Volume = 0.5f, int Bugs = 3000, int Men = 300, string Planet = "1", WarSetup? War = null)
+public sealed record PlaySettings(string Quality = "normal", float RenderScale = 1, float Volume = 0.5f, int Bugs = 3000, int Men = 300, string Planet = "1", WarSetup? War = null)
 {
+    /// <summary>v0.2.1 (window): how the window is shown: "windowed", "borderless" (a window without edges over the whole screen) or "full" (full screen); FullKind: the
+    /// full-screen kind F11 goes to from windowed ("borderless" or "full"), the last one chosen. An old play.json's FullScreen is read once by <see cref="Load"/>.</summary>
+    public string Window { get; init; } = "windowed"; public string FullKind { get; init; } = "full";
+    public static bool IsWindow(string? mode) => mode is "windowed" or "borderless" or "full";
+
     /// <summary>The second key layout (W A S D move the view), and keys the player changed: deed and key (<see cref="KeyMap"/>). Asked: the first question has been answered.</summary>
     public bool Wasd { get; init; } public Dictionary<string, string>? Keys { get; init; } public bool KeysAsked { get; init; }
 
@@ -52,13 +57,21 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
     {
         try
         {
-            var s = JsonSerializer.Deserialize<PlaySettings>(File.ReadAllText(path), Json) ?? new();
-            return s with { Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600), Autosave = float.IsFinite(s.Autosave) ? Math.Clamp(s.Autosave, 0, 60) : 5, Keys = Dropped(s.Keys), Planet = s.Planet ?? "1", Gore = Math.Clamp(s.Gore, 0, 2), MusicVolume = float.IsFinite(s.MusicVolume) ? Math.Clamp(s.MusicVolume, 0, 1) : 0.6f, PanSpeed = float.IsFinite(s.PanSpeed) ? Math.Clamp(s.PanSpeed, PanLeast, PanMost) : PanStart,
+            var text = File.ReadAllText(path); var s = JsonSerializer.Deserialize<PlaySettings>(text, Json) ?? new();
+            var window = IsWindow(s.Window) ? s.Window : OldFull(text) ? "full" : "windowed"; // v0.2.1 (window): a play.json from before has FullScreen, read once
+            return s with { Window = window, FullKind = s.FullKind is "borderless" or "full" ? s.FullKind : "full", Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600), Autosave = float.IsFinite(s.Autosave) ? Math.Clamp(s.Autosave, 0, 60) : 5, Keys = Dropped(s.Keys), Planet = s.Planet ?? "1", Gore = Math.Clamp(s.Gore, 0, 2), MusicVolume = float.IsFinite(s.MusicVolume) ? Math.Clamp(s.MusicVolume, 0, 1) : 0.6f, PanSpeed = float.IsFinite(s.PanSpeed) ? Math.Clamp(s.PanSpeed, PanLeast, PanMost) : PanStart,
                 UiSize = Fin(s.UiSize, 1, UiLeast, UiMost), Brightness = Fin(s.Brightness, 1, BrightLeast, BrightMost), FrameLimit = Array.IndexOf(Limits, s.FrameLimit) >= 0 ? s.FrameLimit : 0, MasterVolume = Fin(s.MasterVolume, 1, 0, 1), InterfaceVolume = Fin(s.InterfaceVolume, 1, 0, 1),
                 AmbienceVolume = Fin(s.AmbienceVolume, 1, 0, 1), Colours = s.Colours is "usual" or "redGreen" ? s.Colours : "usual", Earlier = s.Earlier is { Quality: "low" or "normal" or "high" } e ? e with { Scale = Fin(e.Scale, 1, 0.5f, 1) } : null, CardFails = Math.Clamp(s.CardFails, 0, 9),
                 LookSpeed = Fin(s.LookSpeed, 100, LookLeast, LookMost), ZoomSpeed = Fin(s.ZoomSpeed, 100, ZoomLeast, ZoomMost), SmallMap = s.SmallMap is "small" or "usual" or "large" ? s.SmallMap : "usual", MapLayers = s.MapLayers & MapLayer.All }; // v0.1.2 (app); v0.1.2 (rtsui)
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new() { First = true }; }
+    }
+
+    /// <summary>v0.2.1 (window): an old play.json's "FullScreen": true. Nothing writes it again.</summary>
+    private static bool OldFull(string text)
+    {
+        try { using var d = JsonDocument.Parse(text); return d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("FullScreen"u8, out var f) && f.ValueKind == JsonValueKind.True; }
+        catch (JsonException) { return false; }
     }
 
     private static float Fin(float v, float usual, float least, float most) => float.IsFinite(v) ? Math.Clamp(v, least, most) : usual;
@@ -77,5 +90,10 @@ public sealed record PlaySettings(string Quality = "normal", bool FullScreen = f
 /// <summary>v0.1.2 (rtsui; B13 gap 41): the big map's layers, a bit each.</summary>
 public static class MapLayer { public const int Ore = 1, Lines = 2, Ours = 4, Bugs = 8, All = 15; }
 
-/// <summary>v0.1.2 (app): the graphics a player had chosen: quality, sharpness (render scale), full screen.</summary>
-public sealed record GraphicsWas(string Quality, float Scale, bool Full);
+/// <summary>v0.1.2 (app): the graphics a player had chosen: quality, sharpness (render scale), full screen. v0.2.1 (window): Window, the window's mode ("windowed",
+/// "borderless", "full"); an older play.json has only Full (<see cref="Mode"/>).</summary>
+public sealed record GraphicsWas(string Quality, float Scale, bool Full)
+{
+    public string? Window { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public string Mode => PlaySettings.IsWindow(Window) ? Window! : Full ? "full" : "windowed";
+}
