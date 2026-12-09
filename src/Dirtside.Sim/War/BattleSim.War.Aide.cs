@@ -5,7 +5,7 @@ namespace Dirtside.Sim.Battle;
 
 // The AI troop commander's hand (Build 3, item 21). TRACK "aide" OWNS THIS FILE. The brain is Commander.cs; its state is WarState.Aide, saved with the war.
 // Handing over: in a war OrderKind.Auto gives a squad to the commander (What 1 Defend, 2 Advance, 0 Defend; X, Z its goal, 0, 0 its own choice). Any other order the player gives a squad takes it back.
-// Its orders go through its own Seat at the Hive's delay and hand limit, then through a gate that refuses everything that costs: it may move (lone squads also into a bunker of ours), hold, fall back, face, hold fire,
+// Its orders go through its own Seat at the Hive's delay and hand limit (v0.2.1: in a war played as the bugs, at the ship's computer player's, war.humanAi), then through a gate that refuses everything that costs: it may move (lone squads also into a bunker of ours), hold, fall back, face, hold fire,
 // build trench lines and banks that are free, and send Engineers to unfinished outlines of those. Never Make, Unmake, Switch, Rally, Want, Remove, a priced Build, or mending.
 // Its orders skip the Door and the battle's order number (a recording replays the player's orders; the commander thinks again). One thread.
 public sealed partial class BattleSim
@@ -67,16 +67,24 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The commander decides: the order waits in its seat (the Hive's delay and hand limit).</summary>
-    private void AideDecide(int key, in Told o) { var seat = _w!.Aide.Seat; SeatFromData(seat); seat.Decide(key, o, _tick); }
+    private void AideDecide(int key, in Told o) { var seat = _w!.Aide.Seat; AideSeat(seat); seat.Decide(key, o, _tick); }
+
+    /// <summary>v0.2.1 (humanai): the commander's seat numbers: the Hive's (as always), but in a war played as the bugs the ship's computer player's (war.humanAi), whose side it fights for.</summary>
+    private void AideSeat(Seat seat) { if (BugWar) HumanSeatFromData(seat); else SeatFromData(seat); }
 
     /// <summary>Every tick, one thread, after the building: its due orders land, its Engineers keep to its work, and every few seconds it thinks. With nobody left it forgets everything.</summary>
     private void StepAide()
     {
-        var a = _w!.Aide; if (a.Mode == 0) return; var seat = a.Seat; SeatFromData(seat); while (seat.Next(_tick, out var p)) GiveAide(p.Order);
-        GuardAide(); var think = Math.Max(1, (int)(_d.Commander.Think * ISimView.TicksPerSecond)); if (_tick % think != 0) return;
-        var any = false; for (var k = 0; k < Infantry && !any; k++) any = _squads[k].Aide > 0 && Standing(_squads[k]) > 0;
-        if (!any) { a.Reset(); for (var k = 0; k < Infantry; k++) _squads[k].Aide = 0; return; }
-        Brain().Think();
+        var a = _w!.Aide; if (a.Mode == 0) return; var seat = a.Seat; AideSeat(seat); while (seat.Next(_tick, out var p)) GiveAide(p.Order);
+        var ours = BugWar; if (ours) ViewAs(Side.Humans); // v0.2.1 (humanai): in a war played as the bugs it thinks through our side's eyes, never the person's (contract B)
+        try
+        {
+            GuardAide(); var think = Math.Max(1, (int)(_d.Commander.Think * ISimView.TicksPerSecond)); if (_tick % think != 0) return;
+            var any = false; for (var k = 0; k < Infantry && !any; k++) any = _squads[k].Aide > 0 && Standing(_squads[k]) > 0;
+            if (!any) { a.Reset(); for (var k = 0; k < Infantry; k++) _squads[k].Aide = 0; return; }
+            Brain().Think();
+        }
+        finally { if (ours) ViewAs(Side.Nobody); }
     }
 
     /// <summary>The brain, made again when missing (after a load) or when the numbers changed.</summary>

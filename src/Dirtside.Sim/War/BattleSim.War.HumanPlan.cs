@@ -1,0 +1,271 @@
+using System.Numerics;
+using Told = Dirtside.Sim.Order;
+
+namespace Dirtside.Sim.Battle;
+
+// v0.2.1 (playable bugs; track v021-humanai): the ship's computer player's economy, each thought in this order, at most one new decision for each need (00-design.md 2.4 step 5):
+// homes, labourers and Engineers, mines (and supply depots towards far ore and beside far mines), works, what the works make, research, people, guns and defences. Every building is
+// placed through CanBuild, the spots tried in a spiral (war.humanAi.spiral of them) round where it wants it, as the spectate script nudges a refused spot. It builds only what it can pay
+// for now, and one outline of a kind at a time, so its ghosts never stand waiting for goods in front of each other. Mending is already the rules' own (idle Engineers, the repair depot).
+// It reads only what HumanMind.cs allows. Nothing made per tick: loops over the buildings and fixed numbers.
+public sealed partial class BattleSim
+{
+    private void HumanPlan(HumanNameTable n)
+    {
+        var w = _w!; var h = _d.HumanAi; var ship = w.Ship; if (ship.Ruin) return;
+        // a. homes, when the room left under the cap is short (and the cap can still grow)
+        if (PopUsed() + PopReserved() + h.PopSpare > PopCap() && PopCap() < _d.Population.Most && !PendingOf(Purpose.Home))
+            foreach (var k in n.Homes) { if (k < 0 || !Unlocked(_d.Buildings[k].Needs) || !CanPay(Side.Humans, _d.Buildings[k].Cost)) continue; HumanPlaceNear(KeyHome, k); break; }
+        // b. labourers and Engineers; the ship's people line holds at most war.humanAi.makingAtOnce of its makes at once, so research and the rest are never starved behind them
+        var people = 0; var most = h.MakingAtOnce; foreach (var m in ship.Queue) if (_d.Makes[m].Made != Made.Research) people++;
+        if (people < most && IdleWorkers() < h.IdleLabourers && HumanMake(KeyLabour, n.LabourMake)) people++;
+        if (people < most && EngineerTeams() < h.Engineers && HumanMake(KeyEngineers, n.EngineerMake)) people++;
+        HumanMines(n); // c.
+        HumanWorks(n); // d.
+        HumanRecipes(n); // e.
+        HumanResearch(n); // f.
+        // g. rifle squads while food is spare, then each make of its list until so many stand
+        if (people < most && n.SquadMake >= 0 && Stored(Side.Humans, Good.Food) > h.FoodKeep + _d.Makes[n.SquadMake].Food && RifleSquads() < h.SquadsMost && HumanMake(KeySquad, n.SquadMake)) people++;
+        for (var i = 0; i < n.Makes.Length && people < most; i++) { var m = n.Makes[i]; if (m < 0 || Standing(n, _d.Makes[m].Made) >= n.MakesMany[i]) continue; if (HumanMake(KeyMake + i, m)) people++; }
+        HumanGuns(n); // h.
+        HumanDefences(n);
+    }
+
+    // ---- Makes at the ship
+
+    /// <summary>Make one at the ship, if it may be made and paid now and none of it waits there already. True: decided.</summary>
+    private bool HumanMake(int key, int make)
+    {
+        var ship = _w!.Ship; if (make < 0 || ship.Ruin || ship.Queue.Contains(make) || WhyNot(make) != "") return false; HumanDecide(key, new Told(OrderKind.Make, ship.Number, What: make)); return true;
+    }
+
+    /// <summary>How many of what a make gives stand now: officers with their squads, Clearing squads, transports, Ploughs, rifle squads, Engineers teams, labourers.</summary>
+    private int Standing(HumanNameTable n, Made made)
+    {
+        var w = _w!; var c = 0;
+        switch (made)
+        {
+            case Made.Officer: for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Used > 0 && q.Able > 0 && q.Trade == Trade.Soldiers && HasOfficer(q)) c++; } return c;
+            case Made.ClearingSquad: for (var k = 0; k < Infantry; k++) if (Clearing(n, _squads[k])) c++; return c;
+            case Made.Transport: for (var t = 0; t < TruckSlots; t++) { ref readonly var b = ref _b[FirstTruck + t]; if (b.Able && b.Side == Side.Humans && Hauler(b)) c++; } return c;
+            case Made.Plough: for (var t = 0; t < TruckSlots; t++) if (w.Rides[t] is { Lift: not Lift.None, Plough: true } && _b[FirstTruck + t].Able) c++; return c;
+            case Made.Squad: return RifleSquads();
+            case Made.Engineers: return EngineerTeams();
+            case Made.Labourers: return HandsAlive();
+            default: return int.MaxValue; // nothing it knows how to count: never made from the list
+        }
+    }
+
+    /// <summary>A Clearing squad: soldiers with at least as many short guns as the Clearing squad's makeup gives (war.json makes "clearing").</summary>
+    private bool Clearing(HumanNameTable n, Squad q)
+    {
+        if (n.ClearingShort <= 0 || q.Used == 0 || q.Able == 0 || q.Trade != Trade.Soldiers) return false; var s = 0;
+        for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Act != Act.Dead && _b[i].Role == Role.Shortgun) s++; return s >= n.ClearingShort;
+    }
+
+    /// <summary>Our soldier squads with somebody able.</summary>
+    private int RifleSquads() { var c = 0; for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Used > 0 && q.Able > 0 && q.Trade == Trade.Soldiers) c++; } return c; }
+    /// <summary>Our Engineers teams with somebody able.</summary>
+    private int EngineerTeams() { var c = 0; for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Used > 0 && q.Able > 0 && q.Trade == Trade.Engineers) c++; } return c; }
+
+    // ---- Research
+
+    private void HumanResearch(HumanNameTable n)
+    {
+        var w = _w!; var ship = w.Ship; if (Head(ship, true) >= 0) return;
+        foreach (var r in n.Research) { if (r < 0 || w.Known.Contains(_d.Makes[r].Name)) continue; HumanDecide(KeyResearch, new Told(OrderKind.Research, -1, What: r)); return; } // ResearchOrder queues what it needs first
+    }
+
+    // ---- What the works make
+
+    /// <summary>Each works of ours that takes recipes makes the first entry of the list made there that is unlocked and short of its many (goods in store, or vehicles standing),
+    /// preferring one no other works makes already; none short: it stops (Switch -1). One switch a thought.</summary>
+    private void HumanRecipes(HumanNameTable n)
+    {
+        var w = _w!;
+        foreach (var s in w.Buildings)
+        {
+            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does != Purpose.Works) continue; var at = KindOf(s).Name; int pick = -1, first = -1;
+            for (var i = 0; i < n.Recipes.Length; i++)
+            {
+                var r = n.Recipes[i]; if (r < 0) continue; var rd = _d.Recipes[r]; if (rd.At != at || !Unlocked(rd.Needs) || Have(rd) >= n.RecipesMany[i]) continue;
+                if (first < 0) first = r; if (!OtherMakes(s, r)) { pick = r; break; }
+            }
+            if (pick < 0) pick = first; if (s.Recipe == pick) continue;
+            HumanDecide(KeySwitch + s.Slot, new Told(OrderKind.Switch, s.Number, What: pick)); return;
+        }
+    }
+
+    /// <summary>Another works of ours makes this recipe now.</summary>
+    private bool OtherMakes(Structure s, int recipe) { foreach (var o in _w!.Buildings) if (o != s && o.Side == Side.Humans && o.Stands && o.Recipe == recipe) return true; return false; }
+
+    /// <summary>What we have of a recipe's thing: its vehicles standing (as RaiseVehicle names them), or its good in our stores.</summary>
+    private int Have(BattleData.RecipeData r)
+    {
+        if (r.Raises is not { } raise) return Stored(Side.Humans, r.Makes); var w = _w!; var c = 0;
+        for (var t = 0; t < TruckSlots; t++) { ref readonly var ride = ref w.Rides[t]; if (ride.Lift == Lift.None || !_b[FirstTruck + t].Able) continue; if (raise switch { "howitzer_tank" => ride.GunTank, "ox" => ride.BattleTank, _ => ride.Armed }) c++; }
+        return c;
+    }
+
+    // ---- Works
+
+    /// <summary>The first works of the list that is unlocked, has its inputs coming in, and stands fewer than its many, near the ship; one outline of a kind at a time. Short of goods for
+    /// it: nothing later in the list is built first (the goods are kept for it).</summary>
+    private void HumanWorks(HumanNameTable n)
+    {
+        for (var i = 0; i < n.Works.Length; i++)
+        {
+            var k = n.Works[i]; if (k < 0) continue; var d = _d.Buildings[k]; if (!Unlocked(d.Needs) || !InputsDug(d.Does) || Ours(k, out var pending) >= n.WorksMany[i] || pending > 0) continue;
+            if (!CanPay(Side.Humans, d.Cost)) return; HumanPlaceNear(KeyWorks, k); return;
+        }
+    }
+
+    /// <summary>A furnace once iron ore comes in; an advanced furnace once iron and coal do. The rest need nothing dug first.</summary>
+    private bool InputsDug(Purpose does)
+    {
+        var w = _w!; const int us = (int)Side.Humans;
+        return does switch { Purpose.HandFurnace => w.In[us, (int)Good.IronOre] > 0, Purpose.AdvancedFurnace => w.In[us, (int)Good.Iron] > 0 && w.In[us, (int)Good.Coal] > 0, _ => true };
+    }
+
+    // ---- Mines and supply depots
+
+    /// <summary>For each ore of the list with fewer mines than its many: a mine on the nearest found field of it with ore left, inside our influence. A field outside it: a supply depot at
+    /// the influence edge towards it. And a depot beside any mine farther than depotFrom from every store of ours. One mine and one depot outline at a time.</summary>
+    private void HumanMines(HumanNameTable n)
+    {
+        var w = _w!; var h = _d.HumanAi; var patches = w.Planet.Patches; var depotPending = n.DepotKind < 0 || Rising(n.DepotKind);
+        // a far mine gets a depot beside it
+        if (!depotPending) foreach (var s in w.Buildings)
+        {
+            if (s.Side != Side.Humans || s.Ruin || KindOf(s).Does != Purpose.Mine || StoreWithin(s.X, s.Z, h.DepotFrom)) continue;
+            var r = MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + MathF.Max(_d.Buildings[n.DepotKind].HalfWide, _d.Buildings[n.DepotKind].HalfDeep) + 4;
+            if (CanPay(Side.Humans, _d.Buildings[n.DepotKind].Cost) && HumanPlace(KeyDepot, n.DepotKind, new Vector2(s.X, s.Z), r, 6, new Vector2(w.Ship.X, w.Ship.Z))) { depotPending = true; break; }
+        }
+        if (n.MineKind < 0 || Rising(n.MineKind) || !CanPay(Side.Humans, _d.Buildings[n.MineKind].Cost)) return;
+        var ship = new Vector2(w.Ship.X, w.Ship.Z); Span<bool> tried = patches.Length <= 1024 ? stackalloc bool[patches.Length] : new bool[patches.Length];
+        for (var i = 0; i < n.MineGood.Length; i++)
+        {
+            var g = n.MineGood[i]; if (g == Good.None || MinesOn(g) >= n.MinesMany[i]) continue; var far = -1; tried.Clear();
+            for (var pass = 0; pass < patches.Length; pass++)
+            {
+                var best = -1; var bd = float.MaxValue;
+                for (var p = 0; p < patches.Length; p++) { var f = patches[p]; if (tried[p] || !f.Found || f.Good != g || f.Left <= 0) continue; var d = Vector2.DistanceSquared(ship, new(f.X, f.Z)); if (d < bd) { bd = d; best = p; } }
+                if (best < 0) break; tried[best] = true; var field = patches[best];
+                if (EdgeDepth(field.X, field.Z) < -field.Radius) { if (far < 0) far = best; continue; } // outside our influence: a depot towards it, if nothing nearer will do
+                if (HumanPlace(KeyMine + i, n.MineKind, new Vector2(field.X, field.Z), 0, MathF.Max(2, field.Radius / 3), ship)) return;
+            }
+            if (far >= 0 && !depotPending && CanPay(Side.Humans, _d.Buildings[n.DepotKind].Cost)) { HumanDepotToward(n.DepotKind, patches[far]); return; }
+        }
+    }
+
+    /// <summary>Our mines (standing or rising) on fields of this ore.</summary>
+    private int MinesOn(Good g)
+    {
+        var w = _w!; var c = 0; foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && KindOf(s).Does == Purpose.Mine && (uint)s.Patch < (uint)w.Planet.Patches.Length && w.Planet.Patches[s.Patch].Good == g) c++; return c;
+    }
+
+    /// <summary>A store of ours (the ship or a supply depot, built or rising) within so far of x, z.</summary>
+    private bool StoreWithin(float x, float z, float far)
+    {
+        foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || s.Ruin || KindOf(s).Does is not (Purpose.Headquarters or Purpose.Depot)) continue; if ((s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) <= far * far) return true; } return false;
+    }
+
+    /// <summary>A supply depot just inside the influence edge on the way from the ship to a field outside it: it widens the influence towards the field.</summary>
+    private void HumanDepotToward(int depot, Patch field)
+    {
+        var w = _w!; var from = new Vector2(w.Ship.X, w.Ship.Z); var to = new Vector2(field.X, field.Z); var l = Vector2.Distance(from, to); if (l < 1) return; var dir = (to - from) / l;
+        var d = _d.Buildings[depot]; var whole = MathF.Sqrt(d.HalfWide * d.HalfWide + d.HalfDeep * d.HalfDeep) + 2; var at = from;
+        for (var r = 0f; r < l; r += 10) { var p = from + dir * r; if (EdgeDepth(p.X, p.Y) < whole) break; at = p; }
+        HumanPlace(KeyDepot, depot, at, 0, 6, from);
+    }
+
+    // ---- Guns and defences, on the side the bugs come from
+
+    /// <summary>Gun pits of the list, once their gun is in store (CanPay takes in its howitzer or mortar price), war.humanAi.gunsOut of the way out to the influence edge on the bugs' side.</summary>
+    private void HumanGuns(HumanNameTable n)
+    {
+        for (var i = 0; i < n.Guns.Length; i++)
+        {
+            var k = n.Guns[i]; if (k < 0) continue; var d = _d.Buildings[k]; var have = Ours(k, out var pending); if (!Unlocked(d.Needs) || have >= n.GunsMany[i] || pending > 0 || !CanPay(Side.Humans, d.Cost)) continue;
+            if (d.Does == Purpose.Gun && GunsUsed(d.Mortar > 0) >= _tubes.Length / 2) continue; // all of that kind's gun places are taken (CanBuild's "Most howitzers")
+            HumanPlaceOut(KeyGun + i, k, have, _d.HumanAi.GunsOut, 0); return;
+        }
+    }
+
+    private int GunsUsed(bool mortar) { var used = 0; foreach (var t in _tubes) if (t.Mortar == mortar && !(t.Missing && Empty(t.First, t.Count))) used++; return used; }
+
+    /// <summary>Defences of the list, one a thought, on the bugs' side: listening posts and spotlights just inside the influence edge, bunkers and wire just outside it.</summary>
+    private void HumanDefences(HumanNameTable n)
+    {
+        for (var i = 0; i < n.Defences.Length; i++)
+        {
+            var k = n.Defences[i]; if (k < 0) continue; var d = _d.Buildings[k]; var have = Ours(k, out var pending); if (!Unlocked(d.Needs) || have >= n.DefencesMany[i] || pending > 0) continue;
+            var outside = !NeedsInfluence(d); var h = _d.HumanAi; if (HumanPlaceOut(KeyDefence + i, k, have, 1, outside ? h.DefenceOut : -h.DefenceIn)) return;
+        }
+    }
+
+    /// <summary>Places a building of ours out towards the bugs: at share of the way from the ship to the influence edge, plus beyond metres, set aside from the ones before it
+    /// (the n-th one alternates sides). A line (wire) is laid across the way. True: decided.</summary>
+    private bool HumanPlaceOut(int key, int kind, int nth, float share, float beyond)
+    {
+        var w = _w!; var h = _d.HumanAi; var ship = new Vector2(w.Ship.X, w.Ship.Z); var dir = HumanThreatDir(); var edge = InfluenceEdge(MathF.Atan2(dir.X, dir.Y)); if (edge <= 0) edge = 100;
+        var across = new Vector2(-dir.Y, dir.X); var side = (nth + 1) / 2 * h.Spacing * (nth % 2 == 0 ? 1 : -1); var c = ship + dir * (edge * share + beyond) + across * side; var d = _d.Buildings[kind];
+        if (!Lined(d)) return HumanPlace(key, kind, c, 0, MathF.Max(d.HalfWide, d.HalfDeep) * 2 + 4, c + dir * 20);
+        var half = across * MathF.Min(MathF.Max(2, h.WireHalf), MathF.Max(2, _d.Builders.Longest / 2)); var tries = Math.Max(1, h.Spiral);
+        for (var t = 0; t < tries; t++)
+        {
+            var at = c + dir * ((t + 1) / 2 * h.WireStep * (t % 2 == 0 ? -1 : 1)); var o = new Told(OrderKind.Build, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: kind);
+            if (!HumanOnMap(at, 30)) continue; var g = CanBuild(o); if (!g.Can || !g.CanPay) continue; HumanDecide(key, o); return true;
+        }
+        return false;
+    }
+
+    // ---- Placing
+
+    /// <summary>Our buildings of a kind that are not ruins; pending: how many of them are outlines still rising.</summary>
+    private int Ours(int kind, out int pending)
+    {
+        var c = 0; pending = 0; foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || s.Ruin || s.Kind != kind) continue; c++; if (s.Built < 1) pending++; } return c;
+    }
+
+    /// <summary>An outline of ours of this kind is still rising.</summary>
+    private bool Rising(int kind) { Ours(kind, out var pending); return pending > 0; }
+
+    /// <summary>An outline of ours of this purpose is still rising.</summary>
+    private bool PendingOf(Purpose does) { foreach (var s in _w!.Buildings) if (s.Side == Side.Humans && !s.Ruin && s.Built < 1 && KindOf(s).Does == does) return true; return false; }
+
+    /// <summary>A building near the ship: the spiral starts farther out the more we have built, its front towards the ship.</summary>
+    private void HumanPlaceNear(int key, int kind)
+    {
+        var w = _w!; var h = _d.HumanAi; var many = 0; foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && !Lined(KindOf(s))) many++; var d = _d.Buildings[kind]; var ship = new Vector2(w.Ship.X, w.Ship.Z);
+        HumanPlace(key, kind, ship, h.HomeFrom + h.HomePer * many, MathF.Max(d.HalfWide, d.HalfDeep) * 2 + h.HomeStep, ship);
+    }
+
+    /// <summary>The first spot of a spiral round c (from r0 out, step apart, war.humanAi.spiral spots) where the rules would build it now and it can be paid; its front towards face.
+    /// Spots the rules would refuse for want of room or influence are passed over before CanBuild is asked (its refusals make words). True: decided.</summary>
+    private bool HumanPlace(int key, int kind, Vector2 c, float r0, float step, Vector2 face)
+    {
+        var d = _d.Buildings[kind]; var tries = Math.Max(1, _d.HumanAi.Spiral); var whole = MathF.Sqrt(d.HalfWide * d.HalfWide + d.HalfDeep * d.HalfDeep); var turn = kind * 1.7f + _w!.Buildings.Count * 0.61f;
+        for (var t = 0; t < tries; t++)
+        {
+            var r = r0 + step * MathF.Sqrt(t); var a = turn + t * 2.39996f; var p = c + new Vector2(MathF.Sin(a), MathF.Cos(a)) * r;
+            if (!HumanOnMap(p, whole + 20) || NeedsInfluence(d) && EdgeDepth(p.X, p.Y) < whole || !HumanRoom(d, kind, p)) continue;
+            var f = face - p; var l = f.Length(); var to = l < 1 ? p + new Vector2(0, 10) : p + f / l * 10; var o = new Told(OrderKind.Build, -1, p.X, p.Y, to.X, to.Y, What: kind);
+            var g = CanBuild(o); if (!g.Can || !g.CanPay) continue; HumanDecide(key, o); return true;
+        }
+        return false;
+    }
+
+    private bool HumanOnMap(Vector2 p, float margin) => MathF.Abs(p.X) < _g.Half - margin && MathF.Abs(p.Y) < _g.Half - margin;
+
+    /// <summary>CanBuild's own room test (another building too near, the kind's own gap), asked first without words.</summary>
+    private bool HumanRoom(BattleData.BuildingData d, int kind, Vector2 p)
+    {
+        foreach (var s in _w!.Buildings)
+        {
+            if (s.Ruin) continue; var k = KindOf(s); if (Lined(k) || k.Does == Purpose.Pile) continue; var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - p.X) * (s.X - p.X) + (s.Z - p.Y) * (s.Z - p.Y);
+            if (d2 < r * r || d.Gap > 0 && s.Kind == kind && d2 < d.Gap * d.Gap) return false;
+        }
+        return true;
+    }
+}
