@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Dirtside.Sim.Battle;
 
 /// <summary>v0.1.6 (shells): where and when an artillery round left its muzzle, and what it looks like. Kind None: not drawn in flight.</summary>
@@ -32,10 +34,21 @@ public sealed partial class BattleSim
         return new RoundFrom(mx, _g.Drawn(mx, mz) + 1.2f, mz, (_tick - 1 + at) * Dt, RoundKind.PodResin);
     }
 
-    /// <summary>The round just booked flies from <paramref name="from"/>: it bursts 0.1 m above the ground at its spot (as Blast does), at its Due.</summary>
+    /// <summary>The round just booked flies from <paramref name="from"/>: it bursts 0.1 m above the ground at its spot (as Blast does), at its Due. The gun's Shot (its flash and
+    /// smoke) is turned to the way the round really leaves, so the flash points along its flight.</summary>
     private void Flies(ref Flying f, in RoundFrom from)
     {
         f.Round = from.Kind; f.Serial = ++_roundsUp; f.FromX = from.X; f.FromY = from.Y; f.FromZ = from.Z; f.Left = MathF.Min(from.Left, f.Due - 0.05f); f.ToY = _g.Drawn(f.X, f.Z) + 0.1f;
+        if (_h.Count > 0 && _h[^1] is { Kind: HappeningKind.Shot } shot && (float)shot.X == from.X && (float)shot.Z == from.Z)
+            _h[^1] = shot with { From = Vector3.Normalize(RoundPath.Way(new Vector3(f.FromX, f.FromY, f.FromZ), new Vector3(f.X, f.ToY, f.Z), f.Due - f.Left, 0)) };
+    }
+
+    /// <summary>The angle above level (radians) a round leaves at from X, Z to burst at ToX, ToZ when it flies arc times the root of the range in seconds (the guns' own sum):
+    /// what the howitzer tank's barrel is shown laid at.</summary>
+    private float LaunchPitch(float x, float z, float toX, float toZ, float arc)
+    {
+        float dx = toX - x, dz = toZ - z, d = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)), flight = MathF.Max(0.5f, arc * MathF.Sqrt(d)), rise = _g.Drawn(toX, toZ) - _g.Drawn(x, z);
+        return MathF.Atan2(rise + 0.5f * global::Dirtside.Sim.Planet.Gravity * flight * flight, d);
     }
 
     /// <summary>The artillery rounds in the air now, oldest first (<see cref="ISimView.CopyRounds"/>).</summary>

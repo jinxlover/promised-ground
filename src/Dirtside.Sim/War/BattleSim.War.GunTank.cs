@@ -90,7 +90,7 @@ public sealed partial class BattleSim
             if (b.VX * b.VX + b.VZ * b.VZ > 0.04f) r.StillSince = _tick; r.Cool = MathF.Max(0, r.Cool - Dt);
             var steered = Steered(i); if (!steered && !r.Mission) continue; float ax = r.AimX, az = r.AimZ; if (!float.IsFinite(ax + az)) continue;
             float dx = ax - b.X, dz = az - b.Z; if (dx * dx + dz * dz > 1) r.TurnTo = MathF.Atan2(dx, dz); var most = TankTraverse(r, g.Traverse, g.Crew) * ArmourTurn(t) * Dt; /* v0.1.2 (B1 2.9, q4): slower short of crew; armour W4: its turret ring and gunner */ b.AimYaw += Math.Clamp(Angle(b.AimYaw, r.TurnTo), -most, most);
-            b.AimPitch = Math.Clamp(0.25f + 0.55f * MathF.Sqrt(dx * dx + dz * dz) / MathF.Max(1, g.Reach), 0, 0.8f); // shown only: the barrel rises with the range
+            b.AimPitch = Math.Clamp(LaunchPitch(b.X, b.Z, ax, az, _d.Howitzer.Arc), 0, 1.2f); // shown only: v0.1.6 (shells) the barrel laid at the angle its shell really leaves (RoundPath)
             if (steered) continue; var why = GunTankWhy(i, ax, az);
             if (why.Length == 0) { if (FireGunTank(i, ref r, ax, az) && --r.Left <= 0) r.Mission = false; }
             else if (ReferenceEquals(why, TankTooNear) || ReferenceEquals(why, TankTooFar) || ReferenceEquals(why, TankNoShells) || ReferenceEquals(why, TankNoCrew) || ReferenceEquals(why, TankGunOut)) r.Mission = false; // it can't: the order is over
