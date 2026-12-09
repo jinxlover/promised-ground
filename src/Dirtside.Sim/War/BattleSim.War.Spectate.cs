@@ -5,7 +5,7 @@ namespace Dirtside.Sim.Battle;
 
 // v0.1.5 (spectate): the staged battle of the main menu's "Spectate battle" (Spectate.cs, data/spectate.json). Stage lays it out once, at tick 0, with the war's own parts: trench
 // lines (Place + Lay, dug at once), squads raised on them and sent into them, howitzer and mortar pits (built, crewed, full of shells), Ox tanks and howitzer tanks raised as a gun works
-// raises them. Each step, before anything else (Staged): the waves of nests are put down and sent at the line, the batteries and the howitzer tanks fire at the thickest bugs in
+// raises them. Each step, before anything else (Staged): the waves of nests are put down and sent at the line, the howitzer tanks fire at the thickest bugs (the pits choose their own, v0.1.6) in
 // front of the line every so often, the Ox tanks drive out once, and the tanks' shells are filled up (no trucks come to this battle). The script is the only voice: the door
 // (SpectateStage) lets no order, cheat or changed number in from outside, so a watcher's hands never reach the battle. One thread, like everything between steps.
 public sealed partial class BattleSim
@@ -88,7 +88,8 @@ public sealed partial class BattleSim
             else { var name = t.Build ?? t.Switch!; st.What[k] = BuildingKind(name); if (st.What[k] >= 0 && _d.Buildings[st.What[k]].Whose != Side.Humans) st.What[k] = -1; if (t.Switch is not null && st.What[k] >= 0) st.Recipe[k] = Array.FindIndex(_d.Recipes, x => x.Name == t.Recipe && x.At == name); }
             if (st.What[k] < 0 || t.Switch is not null && st.Recipe[k] < 0) throw new InvalidDataException($"spectate.json: the economy step at {t.At} s names something the game doesn't know ({t.Research ?? t.Make ?? t.Build ?? $"{t.Switch} making {t.Recipe}"})");
             if (t.Build is not null && Lined(_d.Buildings[st.What[k]]) != t.Long > 0) throw new InvalidDataException($"spectate.json: the economy step at {t.At} s: {t.Build} {(t.Long > 0 ? "is not a line: no long" : "is a line: give it long")}");
-            if (t.Squads > 0 && _d.Buildings[st.What[k]].Does != Purpose.Trench) throw new InvalidDataException($"spectate.json: the economy step at {t.At} s: posts only on a trench line");
+            if (t.Squads > 0 && _d.Buildings[st.What[k]].Does is not (Purpose.Trench or Purpose.Bunker)) throw new InvalidDataException($"spectate.json: the economy step at {t.At} s: posts only on a trench line or a bunker");
+            if (t.Squads > 1 && _d.Buildings[st.What[k]].Does == Purpose.Bunker) throw new InvalidDataException($"spectate.json: the economy step at {t.At} s: a bunker holds one squad");
         }
         st.SquadMake = MakeOf(e.Replace.Make, false); if (st.SquadMake < 0) throw new InvalidDataException($"spectate.json: economy.replace makes {e.Replace.Make}, which the ship doesn't make");
     }
@@ -132,7 +133,7 @@ public sealed partial class BattleSim
         if (_tick >= st.NextShells) { st.NextShells = _tick + Ticks(p.TankShells); for (var i = 0; i < _w!.Rides.Length; i++) { ref var r = ref _w.Rides[i]; if (r.Lift == Lift.None) continue; if (r.BattleTank) r.Shells = Math.Max(r.Shells, _d.BattleTank.Shells); else if (r.GunTank) r.Shells = Math.Max(r.Shells, _d.GunTank.Shells); } }
         if (_tick >= st.NextBarrage) st.NextBarrage = _tick + Ticks(Barrage() ? p.Barrage.Every : p.Barrage.Retry);
         if (_tick >= st.NextPress) { st.NextPress = _tick + Ticks(p.Press.Every); Press(); } // v0.1.6 (item 10a)
-        if (_tick >= st.NextStep) { st.NextStep = _tick + ISimView.TicksPerSecond; Steps(now); } // v0.1.6 (item 10b)
+        if (_tick >= st.NextStep) { st.NextStep = _tick + Math.Max(1, Ticks(p.Economy.Every)); Steps(now); } // v0.1.6 (item 10b)
         if (_tick >= st.NextReplace) { st.NextReplace = _tick + Ticks(p.Economy.Replace.Every); Replace(); }
     }
 
@@ -151,7 +152,10 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>Both batteries and the howitzer tanks are told to fire at the thickest living bugs in front of the line that each can reach, shared out (v0.1.6, item 4). True: somebody was told.</summary>
+    /// <summary>The howitzer tanks are told to fire at the thickest living bugs in front of the line that each can reach, shared out (v0.1.6, item 4). True: somebody was told.
+    /// v0.1.6 (item 4, review): the pits are no longer told. A battery takes one order for all its pits (12 howitzers, or 12 mortars) and puts every shell on one strip, so an
+    /// order here made all twelve fire at one crowd. Left to themselves, as a player leaves them, each pit chooses its own target from what our squads report, shared out with the
+    /// other guns (BattleSim.Squads.cs Aim, Shared), so the shells spread pit by pit.</summary>
     private bool Barrage()
     {
         var st = _stage!; var b = st.Plan.Barrage; var Cell = b.Cell; var deep = Math.Clamp((int)MathF.Ceiling((b.To - b.From) / Cell), 1, 64); var wide = Math.Clamp((int)MathF.Ceiling((st.Long + 200) / Cell), 1, 64);
@@ -163,19 +167,14 @@ public sealed partial class BattleSim
         }
         if (!any) return false; var told = false;
         Vector2 Spot(int c) => st.Mid + st.Ahead * (b.From + (c / wide + 0.5f) * Cell) + st.Across * ((c % wide + 0.5f) * Cell - wide * Cell / 2);
-        // v0.1.6 (item 4): each is told in turn, and each takes the square worth most once the guns already shelling near it (those told before it in this barrage too) are counted
-        // (BattleSim.Squads.cs Shared): the shells spread over the thickest crowds instead of every gun on the one thickest.
-        bool Fire(int group, Vector2 from, float least, float reach, Battery? self, int ride)
+        // v0.1.6 (item 4): each is told in turn, and each takes the square worth most once the guns already shelling near it (the pits on their own targets, and the tanks told
+        // before it in this barrage) are counted (BattleSim.Squads.cs Shared): the shells spread over the thickest crowds instead of every gun on the one thickest.
+        bool Fire(int group, Vector2 from, float least, float reach, int ride)
         {
-            var best = -1; var bw = 0f; for (var c = 0; c < deep * wide; c++) { if (all[c] == 0 || all[c] <= bw) continue; var spot = Spot(c); var r = Vector2.Distance(spot, from); if (r <= least + 10 || r >= reach - 10) continue; var worth = Shared(all[c], spot.X, spot.Y, null, self, ride); if (worth > bw) { bw = worth; best = c; } }
+            var best = -1; var bw = 0f; for (var c = 0; c < deep * wide; c++) { if (all[c] == 0 || all[c] <= bw) continue; var spot = Spot(c); var r = Vector2.Distance(spot, from); if (r <= least + 10 || r >= reach - 10) continue; var worth = Shared(all[c], spot.X, spot.Y, null, null, ride); if (worth > bw) { bw = worth; best = c; } }
             if (best < 0) return false; var at = Spot(best); var half = st.Across * (b.Wide / 2); Say(new Told(OrderKind.Fire, group, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, (int)FireSize.Full)); return true;
         }
-        for (var k = 0; k < _batteries.Length; k++)
-        {
-            var y = _batteries[k]; var mid = Vector2.Zero; var guns = 0; for (var i = y.First; i < y.First + y.Count; i++) if (!_tubes[i].Missing) { mid += new Vector2(_tubes[i].X, _tubes[i].Z); guns++; }
-            if (guns > 0) told |= Fire(Infantry + k, mid / guns, KindOf(y).Least, KindOf(y).Reach, y, -1);
-        }
-        foreach (var k in st.Howitzers) { var q = _squads[k]; if (Standing(q) > 0) told |= Fire(k, new Vector2(q.X, q.Z), _d.GunTank.Least, _d.GunTank.Reach, null, q.Truck - FirstTruck); }
+        foreach (var k in st.Howitzers) { var q = _squads[k]; if (Standing(q) > 0) told |= Fire(k, new Vector2(q.X, q.Z), _d.GunTank.Least, _d.GunTank.Reach, q.Truck - FirstTruck); }
         return told;
     }
 
@@ -230,32 +229,33 @@ public sealed partial class BattleSim
         for (var n = 0; n < e.Steps.Length; n++)
         {
             var t = e.Steps[n]; if (st.Given[n] >= t.Many || now < t.At) continue;
-            if (now > t.At + e.Patience) { st.Given[n] = t.Many; continue; } // the rules never took it: given up, as a player gives up
+            if (t.Switch is null && now > t.At + e.Patience) { st.Given[n] = t.Many; continue; } // the rules never took it: given up, as a player gives up
             var what = st.What[n];
             if (t.Research is not null) { if (ship.Ruin) continue; if (!w.Known.Contains(_d.Makes[what].Name)) Say(new Told(OrderKind.Research, -1, 0, 0, What: what)); if (w.Known.Contains(_d.Makes[what].Name) || ship.Queue.Contains(what)) st.Given[n] = t.Many; }
             else if (t.Make is not null) { while (!ship.Ruin && st.Given[n] < t.Many) { var was = ship.Queue.Count; Say(new Told(OrderKind.Make, ship.Number, What: what)); if (ship.Queue.Count == was) break; st.Given[n]++; } }
-            else if (t.Switch is not null) { var any = false; foreach (var s in w.Buildings) { if (s.Kind != what || s.Side != Side.Humans || !s.Stands) continue; if (s.Recipe != st.Recipe[n]) Say(new Told(OrderKind.Switch, s.Number, What: st.Recipe[n])); any = true; } if (any) st.Given[n] = t.Many; }
+            else if (t.Switch is not null) { foreach (var s in w.Buildings) if (s.Kind == what && s.Side == Side.Humans && s.Stands && s.Recipe != st.Recipe[n]) Say(new Told(OrderKind.Switch, s.Number, What: st.Recipe[n])); } // v0.1.6 (review): kept all battle, so a works finished late, or a new one, is switched once it stands
             else while (st.Given[n] < t.Many && BuildStep(st, n, t, st.Given[n])) st.Given[n]++;
         }
     }
 
-    /// <summary>The i-th building of a build step, at its spot or, refused there, nudged a few metres at a time as a player moves a refused click (thirteen tries). True: placed.</summary>
+    /// <summary>The i-th building of a build step, at its spot or, refused there, nudged economy.nudge metres at a time as a player moves a refused click (economy.tries tries). True: placed.</summary>
     private bool BuildStep(SpectateStage st, int n, SpectatePlan.StepPart t, int i)
     {
         var w = _w!; var kind = st.What[n]; var line = Lined(_d.Buildings[kind]); var from = t.From == "ship" ? new Vector2(w.Ship.X, w.Ship.Z) : st.Mid;
         var c = from + st.Ahead * t.Ahead + st.Across * (t.Across + (i - (t.Many - 1) / 2f) * t.Gap); var half = st.Across * (t.Long / 2);
-        for (var k = 0; k < 13; k++)
+        var e = st.Plan.Economy;
+        for (var k = 0; k < e.Tries; k++)
         {
-            var step = (k + 1) / 2 * 6f * (k % 2 == 0 ? -1 : 1); var at = c + (line ? st.Ahead * step : st.Across * step); // a line moves back and forth, a building sideways
-            var o = line ? new Told(OrderKind.Build, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: kind) : new Told(OrderKind.Build, -1, at.X, at.Y, at.X + st.Ahead.X * 10, at.Y + st.Ahead.Y * 10, What: kind);
+            var step = (k + 1) / 2 * e.Nudge * (k % 2 == 0 ? -1 : 1); var at = c + (line ? st.Ahead * step : st.Across * step); // a line moves back and forth, a building sideways
+            var o = line ? new Told(OrderKind.Build, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: kind) : new Told(OrderKind.Build, -1, at.X, at.Y, at.X + st.Ahead.X * 10, at.Y + st.Ahead.Y * 10, What: kind) /* the second point only says which way it faces: the bugs */;
             if (!CanBuild(o).Can) continue; var number = w.NextNumber; Say(o); if (w.NextNumber == number) continue;
             for (var p = 0; p < t.Squads; p++) Post(st, at + st.Across * (-t.Long / 2 + (p + 0.5f) * t.Long / t.Squads), -1, number); return true;
         }
         return false;
     }
 
-    /// <summary>Every economy.replace.every seconds: a post whose squad is spent is empty; a free rifle squad goes to each empty post whose line is dug (front line first), and the ship is
-    /// told to make a squad for each post still empty, at most economy.replace.queue waiting at once.</summary>
+    /// <summary>Every economy.replace.every seconds: a post whose squad is spent is empty; a free rifle squad goes to each empty post whose line is dug or whose bunker is finished
+    /// (front line first; into a bunker as a player sends a squad onto it), and the ship is told to make a squad for each post still empty, at most economy.replace.queue waiting at once.</summary>
     private void Replace()
     {
         var st = _stage!; var r = st.Plan.Economy.Replace; var w = _w!; var empty = 0;
@@ -263,7 +263,8 @@ public sealed partial class BattleSim
         for (var p = 0; p < st.Posts; p++)
         {
             if (st.PostSquad[p] >= 0 || st.PostLine[p] >= 0 && Find(st.PostLine[p]) is not { Stands: true }) continue; var k = FreeRifles(st, r.Least); if (k < 0) { empty++; continue; }
-            st.PostSquad[p] = k; st.PostId[p] = _b[_squads[k].First].Id; Say(new Told(OrderKind.Move, k, st.PostX[p], st.PostZ[p]));
+            var into = st.PostLine[p] >= 0 && Find(st.PostLine[p]) is { } on && KindOf(on).Does == Purpose.Bunker ? 2 : 0; // v0.1.6 (review): a bunker's post: the squad goes in (BattleSim.War.Garrison.cs Enter)
+            st.PostSquad[p] = k; st.PostId[p] = _b[_squads[k].First].Id; Say(new Told(OrderKind.Move, k, st.PostX[p], st.PostZ[p], What: into));
         }
         if (empty == 0 || w.Ship.Ruin) return; var waiting = 0; foreach (var m in w.Ship.Queue) if (m == st.SquadMake) waiting++;
         for (; waiting < Math.Min(empty, r.Queue); waiting++) { var was = w.Ship.Queue.Count; Say(new Told(OrderKind.Make, w.Ship.Number, What: st.SquadMake)); if (w.Ship.Queue.Count == was) break; }

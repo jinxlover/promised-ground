@@ -70,17 +70,19 @@ public sealed record SpectatePlan
     /// (within Arrive metres), or whose mark is dead or gone, is sent on: at the nearest of our men within Near metres of it, else the nearest building of ours within Near, else the ship.</summary>
     public sealed record PressPart { [JsonPropertyName("_")] public string? Note { get; init; } public float Every { get; init; } = 3; public float Arrive { get; init; } = 30; public float Near { get; init; } = 150; }
     /// <summary>v0.1.6 (item 10b, the owner chose a scripted plan): our side's build order. Steps are given at their second, through the game's own orders (research, make at the ship,
-    /// build, switch a works), as a player gives them; one the rules can't take yet is tried again every second for Patience seconds. Replace keeps the trench posts manned.</summary>
+    /// build, switch a works), as a player gives them; one the rules can't take yet is tried again every Every seconds for Patience seconds (a switch: all battle, so a works finished late is switched). Replace keeps the trench posts manned.</summary>
     public sealed record EconomyPart
     {
         [JsonPropertyName("_")] public string? Note { get; init; }
         public StepPart[] Steps { get; init; } = [];
         public float Patience { get; init; } = 240;
+        /// <summary>v0.1.6 (review): seconds between looks at the steps; a refused building is moved Nudge metres at a time, Tries tries in all (both ways in turn).</summary>
+        public float Every { get; init; } = 1; public int Tries { get; init; } = 13; public float Nudge { get; init; } = 6;
         public ReplacePart Replace { get; init; } = new();
     }
     /// <summary>One step at second At, exactly one of: Research a research's name; Make so Many of a make at the ship (squad, engineers, labourers ...); Build a building's name, Many of
     /// them in a row Gap metres apart, at Ahead metres towards the bugs and Across metres to the side of From ("line": the middle of the front line; "ship"), a line (trench, wire, bank,
-    /// traps) Long metres across, a trench line with Squads posts that Replace mans once it is dug; Switch: every finished building of that name makes Recipe from then on.</summary>
+    /// traps) Long metres across, a trench line with Squads posts that Replace mans once it is dug, a bunker with one (Squads 1) that Replace sends a squad into once it is finished; Switch: every finished building of that name makes Recipe from then on.</summary>
     public sealed record StepPart
     {
         [JsonPropertyName("_")] public string? Note { get; init; }
@@ -120,7 +122,7 @@ public sealed record SpectatePlan
         if (p.Barrage.Every <= 0 || p.Barrage.Retry <= 0 || p.Barrage.Wide < 0 || p.Barrage.Cell < 5 || p.Barrage.To <= p.Barrage.From || p.TankShells <= 0) No("barrage or shells out of reason");
         foreach (var s in p.Switches) if (!Enum.TryParse<CheatKind>(s, out var k) || k >= CheatKind.AllOff) No($"\"{s}\" is not a cheat switch");
         if (p.Press.Every <= 0 || p.Press.Arrive < 1 || p.Press.Near < 0) No("press out of reason");
-        var e = p.Economy; if (e.Patience < 0 || e.Replace.Every <= 0 || e.Replace.Least < 1 || e.Replace.Queue < 0) No("economy out of reason");
+        var e = p.Economy; if (e.Patience < 0 || e.Every <= 0 || e.Tries < 1 || e.Tries > 100 || e.Nudge < 0 || e.Replace.Every <= 0 || e.Replace.Least < 1 || e.Replace.Queue < 0) No("economy out of reason");
         foreach (var t in e.Steps)
         {
             var acts = (t.Research is null ? 0 : 1) + (t.Make is null ? 0 : 1) + (t.Build is null ? 0 : 1) + (t.Switch is null ? 0 : 1);

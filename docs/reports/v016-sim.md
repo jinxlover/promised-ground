@@ -25,6 +25,18 @@ Plan items 4 and 10 (E:/Dirtside-data/v016-prep/00-plan.md). Built clean (whole 
   To make this possible the Spectate war now starts with the starter kit (like every war), and the ship beds 1000
   in this battle only (spectate numbers), since the laid-out army is far over the normal cap.
 
+## Review fixes
+- **Mortar step could never happen.** The works' switch now keeps looking all battle (not 240 s from 330 s), so a works
+  finished late is switched to mortars. The battle lands with more goods so the plan can be paid without mines: iron
+  600, copper 100, food 800 (ship room iron 800, food 1000), spectate only. Two more labourers at 185 s to crew the works.
+- **Barrage put 12 pits on one strip.** A battery takes one order for all its pits. The script no longer orders the
+  pits: they choose targets pit by pit, as in a war, under the new sharing rule. The script still aims the 4 howitzer
+  tanks, shared the same way. Pits now only fire at crowds our squads report (as in a war), not anywhere in range.
+- **Bunkers stood empty.** A bunker step can have one post (`squads: 1`); replace sends a free squad into it once it is
+  finished, the way a player sends a squad onto a bunker. Both end bunkers now have one.
+- **Numbers in code.** Step check interval, tries and nudge are now economy.every / tries / nudge in spectate.json.
+  Rejected: the 10 m in the bunker build order. It only sets which way the building faces, not a distance in the game.
+
 ## Not proven
 Nothing was run. Whether the economy steps actually go through (enough iron/copper/food in time; spots free) is
 untested. View.cs not touched.
@@ -33,4 +45,6 @@ untested. View.cs not touched.
 1. Shells from the pits/tanks land on several crowds, not all on one.
 2. Bugs that beat a part of the line move on to the second line, guns, base and the ship; no heaps sitting at the ends.
 3. Engineers walk out and put up wire at the line ends, two bunkers, a third line; new squads walk up to fill gaps.
-4. Around 3-7 minutes: gun works by the ship, then new mortar pits (may wait for iron/copper: say if they never come).
+4. Around 3-7 minutes: gun works by the ship, it makes mortars, then 4 new mortar pits fill (say if they never come).
+5. Both end bunkers get a squad inside once built.
+6. The pits still fire often enough now they pick their own targets (they need squads to report the bugs).
