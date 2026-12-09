@@ -81,7 +81,7 @@ public sealed partial class BattleSim
             var mortar = t >= big; var k = mortar ? t - big : t; var per = mortar ? tubeCount - big : big; var z = mortar ? (k - (per - 1) / 2f) * 9 + 30 : (k - (per - 1) / 2f) * 15 - 25;
             var tube = new Tube { Mortar = mortar, X = FrontX(0) + (mortar ? 118 : 165), Z = z, Yaw = -MathF.PI / 2, Rounds = mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds, First = bodies.Count, Count = q.Crew }; tubes.Add(tube);
             var sq = new Squad(q.Crew) { I = squads.Count, First = bodies.Count, Count = q.Crew, Leader = bodies.Count, OldLeader = bodies.Count, Order = Order.Guns, Nerve = 1 }; squads.Add(sq);
-            for (var m = 0; m < q.Crew; m++) { bodies.Add(Person(id++, sq.I, m, Role.Crew, 1)); var a = m * 1.7f; sq.PostX[m] = tube.X + 1.2f + (mortar ? 0.8f : 1.8f) * MathF.Cos(a); sq.PostZ[m] = z + (mortar ? 1.1f : 2.4f) * MathF.Sin(a); sq.PostNode[m] = -1; }
+            for (var m = 0; m < q.Crew; m++) bodies.Add(Person(id++, sq.I, m, Role.Crew, 1)); GunPosts(tube, sq); // v0.1.6 (crews): at their posts round the gun (BattleSim.GunCrew.cs)
             sq.RearX = tube.X + 60; sq.RearZ = z;
         }
         var men = bodies.Count; var houses = Houses(setup, bodies, ref id); var all = bodies.ToArray();

@@ -139,8 +139,7 @@ public sealed partial class BattleSim
     /// <summary>The crew's places round a gun in its pit (as SetGun lays them).</summary>
     private void CrewPosts(int k, float x, float z)
     {
-        var t = _tubes[k]; var q = _squads[Infantry + k]; var mortar = t.Mortar;
-        for (var m = 0; m < q.Count; m++) { var a = m * 1.7f; q.PostX[m] = x + 1.2f + (mortar ? 0.8f : 1.8f) * MathF.Cos(a); q.PostZ[m] = z + (mortar ? 1.1f : 2.4f) * MathF.Sin(a); q.PostNode[m] = -1; }
+        var t = _tubes[k]; t.X = x; t.Z = z; GunPosts(t, _squads[Infantry + k]); // v0.1.6 (crews): their posts round the gun (BattleSim.GunCrew.cs)
     }
 
     /// <summary>Every tick, one thread: packing up and setting up run their time, dragged guns crawl, towed guns follow their hitch, and the crew's places go with the gun.</summary>

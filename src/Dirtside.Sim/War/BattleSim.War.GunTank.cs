@@ -38,7 +38,7 @@ public sealed partial class BattleSim
         if (GunTankWhyNot() is { Length: > 0 } why) { Back(why); return; }
         var (x, z) = ExitOf(s, KindOf(s).HalfDeep + 10); var t = NextTruck(); var k = RaiseSquad(Trade.GunTank, Math.Clamp(g.Crew, 1, _d.Squads.Size), x, z);
         if (k < 0 || t < 0 || !RaiseHand(Trade.Trucks, x, z, "howitzer_tank")) { Back("No room for another howitzer tank"); return; } // GunTankWhyNot saw room for both: not expected
-        var truck = FirstTruck + t; ref var b = ref _b[truck]; b.Hp = b.Full = g.Health; b.Yaw = b.AimYaw = s.Yaw; var q = _squads[k]; q.Truck = truck;
+        var truck = FirstTruck + t; ref var b = ref _b[truck]; b.Hp = b.Full = g.Health; b.Yaw = b.AimYaw = s.Yaw; var q = _squads[k]; q.Truck = truck; GunTankRoles(q); // v0.1.6 (crews): no rocket tube in a gun's crew
         w.Rides[t] = new Ride { Lift = Lift.Driving, Squad = k, Since = _tick, GunTank = true, CrateAt = _tick, Shells = g.Shells, StillSince = _tick, TurnTo = s.Yaw, LastX = float.NaN, LastZ = float.NaN };
         _task[truck] = new Task { Duty = Duty.Hold, X = x, Z = z, Node = -1, Other = -1 };
         for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; m.Grenades = 0; m.Yaw = m.AimYaw = s.Yaw; } // they get on in the next half second (GunTank)

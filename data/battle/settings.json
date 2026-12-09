@@ -1747,6 +1747,14 @@
       "trail": {"name": "A towed gun trails its hitch by (m)", "means": "", "range": [0.5, 8]},
       "pick": {"name": "A tow order finds a gun within (m)", "means": "", "range": [1, 30]},
       "towWait": {"name": "A tow gives up after standing still (s)", "means": "", "range": [1, 60]} } },
+    {"tab": "Artillery", "group": "Gun crews", "at": "war.gunCrew", "track": "crews", "numbers": {
+      "ears": {"name": "Crew duck from the blast for (s)", "means": "Seconds after each shot.", "range": [0, 5]},
+      "pull": {"name": "Layer pulls the lanyard for (s)", "means": "", "range": [0, 5]},
+      "swab": {"name": "Loader swabs the breech for (s)", "means": "Howitzers only.", "range": [0, 10]},
+      "lift": {"name": "Carrier takes a shell from the stack (s)", "means": "", "range": [0, 10]},
+      "carry": {"name": "Carrier brings the shell over (s)", "means": "", "range": [0, 10]},
+      "load": {"name": "Loader rams the shell home (s)", "means": "", "range": [0, 10]},
+      "spot": {"name": "Commander points out the target (s)", "means": "", "range": [0, 10]} } },
     {"tab": "Artillery", "group": "Drift", "at": "weapons", "track": "artillery", "numbers": {
       "howitzer.perKm": {"name": "Howitzer drift for each km (m)", "means": "Misses grow with range.", "range": [0, 30]},
       "mortar.perKm": {"name": "Mortar drift for each km (m)", "means": "Misses grow with range.", "range": [0, 50]},
