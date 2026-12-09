@@ -91,7 +91,7 @@ void main()
             continue;
         float shape = (1.0 - r2) * (1.0 - r2);
         // Torn by the volumes' billow noise, drifting with the wind, so a veil is never a smooth ball.
-        vec3 np = (p - fogPush.wind.xyz * fogPush.params.y * 0.6) / (4.0 + 0.15 * f.at.w) + f.more.x * 0.37;
+        vec3 np = (p - vec3(frame.wind.z, 0.0, frame.wind.w) * length(fogPush.wind.xyz) * 0.6) / (4.0 + 0.15 * f.at.w) + f.more.x * 0.37; // v0.1.7 (item 6): the air's travel, so a turning wind never jumps
         float billow = textureLod(fogNoise, np, 0.0).g * 0.65 + textureLod(fogNoise, np * 2.7 + 0.5, 0.0).a * 0.35;
         float s = f.look.w * shape * mix(1.0, smoothstep(0.15, 0.85, billow) * 1.6, f.more.y);
         sigma += s;

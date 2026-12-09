@@ -28,7 +28,7 @@ layout(set = 1, binding = 7) uniform sampler3D lastScatter;           // v0.1.6 
 
 layout(push_constant) uniform FogPush
 {
-    vec4 params; // x puffs, y seconds (noise drift), z share of last frame's grid kept (0: none), w unused
+    vec4 params; // x puffs, y seconds (unused since v0.1.7: the noise drifts by frame.wind's travel), z share of last frame's grid kept (0: none), w unused
     vec4 wind;   // xyz wind (m/s)
     vec4 eye;    // xyz last frame's camera (picture place)
 } fogPush;

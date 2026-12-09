@@ -143,6 +143,7 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     // track/render-perf (8 December 2026).
     vec4 outputSize;          // the picture TAA rebuilds (the window's): w, h, 1/w, 1/h; screen is the render's, which may be smaller
     vec4 fog;                 // the fog grid for far and old smoke (Render/FogGrid.cs): x slices, y farthest slice (m), z 1 = in use, w strength
+    vec4 wind;                // v0.1.7 (item 6; Render/WindNow.cs): xy the way the wind blows (unit, x and z), zw how far a 1 m/s wind has carried the air (m)
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;

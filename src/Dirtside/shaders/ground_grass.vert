@@ -87,8 +87,9 @@ void main()
     vec2 out_ = vec2(cos(turn), sin(turn)); float spread = 0.10 + 0.10 * hash(b + 1u);
     vec3 foot = root + vec3(hash(b + 2u) - 0.5, 0.0, hash(b + 3u) - 0.5).xyz * vec3(0.30, 0.0, 0.30); foot.y -= 0.015;
     // Gusts walk over the field; each blade also trembles by itself.
-    float gust = textureLod(NOISE, (wrapped - vec2(5.2, 2.6) * frame.camera.w) / 64.0, 0.0).g; gust = gust * gust * 1.5;
-    vec2 wind = vec2(0.89, 0.45) * (0.10 + 0.75 * gust) + out_.yx * 0.10 * sin(frame.camera.w * (3.0 + 2.0 * hash(b + 4u)) + turn * 5.0) * (0.3 + gust);
+    // v0.1.7 (item 6): the one wind (frame.wind: its way, and how far the air has gone), so gusts walk the way the smoke drifts and turn with it.
+    float gust = textureLod(NOISE, (wrapped - frame.wind.zw * 5.8) / 64.0, 0.0).g; gust = gust * gust * 1.5;
+    vec2 wind = frame.wind.xy * (0.10 + 0.75 * gust) + out_.yx * 0.10 * sin(frame.camera.w * (3.0 + 2.0 * hash(b + 4u)) + turn * 5.0) * (0.3 + gust);
     float high = size * (0.65 + 0.7 * hash(b + 5u)), lean = 0.30 + 0.55 * hash(b + 6u) + 1.1 * laid;
     vec2 over = (out_ * lean + wind * (1.0 - 0.75 * laid)) * high; float drop = 1.0 / sqrt(1.0 + dot(over, over) / (high * high) * 0.9);
     vec2 bendAt = over * t * t * (1.0 + 1.6 * frame.lookTufts.w); vec3 q = foot + vec3(bendAt.x, high * t * mix(1.0, drop, t) * (1.0 - 0.45 * frame.lookTufts.w * t * t), bendAt.y); // curl: fungal fronds fold over at the tip

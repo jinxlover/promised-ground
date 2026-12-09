@@ -201,7 +201,7 @@ void main()
     if (puddle > 0.0)
     {
         // Water: muddy, level, with a breath of wind on it; most of its light is the sky's (the metal share stands in for a strong mirror).
-        vec2 t = vec2(0.31, 0.17) * frame.camera.w; float calm = smoothstep(0.35, 0.02, footprint);
+        vec2 t = frame.wind.zw * 0.354; float calm = smoothstep(0.35, 0.02, footprint);
         vec2 wave = (vec2(textureLod(NOISE, (wrapped + t * 3.0) / 16.0, 1.0).b, textureLod(NOISE, (wrapped.yx - t * 2.0) / 16.0, 1.0).b) - 0.5) * 0.16 * smoothstep(0.5, 4.0, shore) * smoothstep(1.2, 0.1, footprint);
         vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.11 + 0.05 * step(0.0, shore)) * calm;
         // Shallow water is the mud seen through it, deep water is brown; how much sky it shows is up to the angle it is seen at.

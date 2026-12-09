@@ -1948,6 +1948,12 @@
       "spinShell": {"name": "Shell spin (turns a second)", "means": "", "range": [0, 20]},
       "spinBomb": {"name": "Mortar bomb spin (turns a second)", "means": "", "range": [0, 20]},
       "spinPod": {"name": "Pod spin (turns a second)", "means": "", "range": [0, 20]} } },
+    {"tab": "Planet", "group": "Wind", "at": "planet.look.wind", "track": "v017-fx", "numbers": {
+      "turn": {"name": "Seconds for the wind to come round", "means": "Seconds of war for the wind's way to turn full circle.", "range": [60, 86400]},
+      "from": {"name": "Wind's way at the start (degrees)", "means": "", "range": [0, 360]},
+      "differs": {"name": "Wind differs by map (degrees)", "means": "", "range": [0, 360]},
+      "speed": {"name": "Wind near the ground (m/s)", "means": "", "range": [0, 10]},
+      "high": {"name": "Wind over the chimneys (m/s)", "means": "", "range": [0, 10]} } },
     {"tab": "Planet", "group": "Lingering smoke", "at": "planet.look.linger", "track": "v016-fx", "numbers": {
       "thick": {"name": "Smoke after a blast or fire", "means": "How thick the smoke left behind is.", "range": [0, 0.2]},
       "thickWhite": {"name": "Smoke after white smoke", "means": "", "range": [0, 0.2]},

@@ -29,8 +29,8 @@ namespace Dirtside.Effects;
 public sealed class EffectsPart : ILivePart, IFrameLights
 {
     private const int MaxFlashes = 256, FlashLights = 5;
-    /// <summary>The wind over the whole field (m/s). W2: from the weather.</summary>
-    public static readonly Vector3 Wind = new(1.5f, 0, 0.75f);
+    /// <summary>The wind over the whole field (m/s). v0.1.7 (item 6): the one wind, turning slowly (Render/WindNow.cs, look.wind).</summary>
+    public static Vector3 Wind => WindNow.Low;
     private static readonly Vector3 Earth = FxParticles.LookDust(); // Build 5 (look-wire): the planet's own dust, planet.json look "dust"
     /// <summary>Freshly dug earth: pale clay (ART.md: "holes, stumps, pale clay"); Build 5 (look-wire): pale dug tephra, times look tephra over stoneChalk as the ground draws it.</summary>
     private static readonly Vector3 Clay = new Vector3(0.30f, 0.24f, 0.17f) * Tephra();
@@ -439,7 +439,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         for (var i = 0; i < MaxFlashes; i++) _flashes[i].Place += by;
     }
 
-    public void Frame(LiveContext c) { Follow(c); _volumes.Now = _particles.Now = c.Time; _bolts.Now = c.Time; _fog.Now = c.Time; }
+    public void Frame(LiveContext c) { Follow(c); _volumes.Now = _particles.Now = c.Time; _bolts.Now = c.Time; _fog.Now = c.Time; _volumes.Wind = _particles.Wind = _fog.Wind = Wind; } // v0.1.7 (item 6): the wind turns
 
     /// <summary>Muzzle light for the few best-seen guns (Build 4: rockets' motors first, two at most, and the flashes of bursts and launches among the guns); explosions and
     /// fires come after and take the rest.</summary>
