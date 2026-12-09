@@ -159,10 +159,11 @@ public enum LineState : byte { Quiet, Moving, Waiting, Cut }
 /// <summary>The line of supply to a depot or a works. X, Z: where it was cut. Men (v0.1.1, A2): men carry it on foot; Trucks then counts the men on it.</summary>
 public readonly record struct LineNow(int From, int To, LineState State, int Trucks, float X, float Z, string Why, bool Men = false);
 
-/// <summary>Ore in the ground. Found: the player may know of it.</summary>
+/// <summary>Ore in the ground. Found: the player may know of it (v0.2.1: found by the viewer's side; the bugs' finds in a war played as the bugs).</summary>
 public readonly record struct PatchNow(int Number, Good Good, float X, float Z, float Radius, int Left, int Full, bool Found);
 
-/// <summary>A nest of bugs as our side knows it: where it was last seen, how many, when (tick), and whether somebody sees it now.</summary>
+/// <summary>A nest of bugs as our side knows it: where it was last seen, how many, when (tick), and whether somebody sees it now. Group: the known enemy group's GroupInfo.Number.
+/// v0.2.1: told from the viewer's side: in a war played as the bugs it is a squad of men as the bugs know it (Group: the squad's number; Able: men seen). Never index households with it.</summary>
 public readonly record struct KnownBugs(int Group, int Able, float X, float Z, int Tick, bool Now);
 
 /// <summary>Whether a building may be put there. Why: what is wrong, or "" ; Patch: the ore it would dig, or -1. Seconds: building time for one team, the way there not counted.
