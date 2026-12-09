@@ -344,8 +344,8 @@ def build_cartridge():
     print(f"[lasers] spent_cartridge: {common.triangle_count(obj)} tris"); return path
 
 
-TUBE_SIGHT = (0.0, -0.16, 0.074)
-TUBE_FRONT = 0.33  # v0.1.7 (fp): the front grip's place along the tube (its own frame)  # v0.1.6 (fp): the rear ring's middle; the frame's post tip is (0, 0.116, 0.074): the sight line, parallel to the bore
+TUBE_SIGHT = (0.0, -0.16, 0.074)  # v0.1.6 (fp): the rear ring's middle; the frame's post tip is (0, 0.116, 0.074): the sight line, parallel to the bore
+TUBE_FRONT = 0.33  # v0.1.7 (fp): the front grip's place along the tube (its own frame)
 
 
 def build_tube(fine=True):

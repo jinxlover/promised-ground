@@ -197,7 +197,7 @@ public sealed class HeldView : IHeldPass
         if (!feel.Started) { feel.Started = true; feel.LastYaw = yaw; feel.LastPitch = pitch; feel.Shots = hands.Shots; feel.Clip = rig.Aim.Clip; feel.OldClip = rig.Aim.Clip; }
 
         // The easing: the sights (held.adsTime, never while sprinting or sliding), the sprint, the kick of new shots settling over held.settle.
-        var sprinting = hands.Sprint && hands.Speed > 0.5f && hands.Slide <= 0 && hands.Reload <= 0; var adsWant = hands.Ads && !sprinting && hands.Slide <= 0 ? 1f : 0f;
+        var sprinting = hands.Sprint && hands.Speed > 0.5f && hands.Slide <= 0 && hands.Reload <= 0; var adsWant = hands.Ads && !sprinting && hands.Slide <= 0 && hands.Reload <= 0 ? 1f : 0f; /* v0.1.7 review: off the sights while reloading, so the reload's lift and turn never sweep the stock through the eye */
         feel.Ads = Toward(feel.Ads, adsWant, dt / MathF.Max(0.01f, h.AdsTime)); feel.Sprint = Toward(feel.Sprint, sprinting ? 1 : 0, dt / 0.2f);
         if (hands.Shots != feel.Shots) { if (hands.Shots > feel.Shots) { feel.Kick = 1; feel.FireFor = 0.3f; } feel.Shots = hands.Shots; }
         feel.Kick *= MathF.Exp(-dt / MathF.Max(0.01f, h.Settle)); feel.FireFor = MathF.Max(0, feel.FireFor - dt);

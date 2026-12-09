@@ -178,10 +178,10 @@ public sealed class DirectPart : IPlayPart
                 // eyepiece and hide the tube's inside. So once the world has narrowed past the iron sights' lens his eye is at the eyepiece: the HUD draws its round edge and the
                 // held tube is not drawn (it is behind the eyepiece). Not while he reloads: the eye comes off the scope.
                 var eyepiece = scope && b.Role == RoleMarksman && _now.Reload <= 0;
-                Ease(eyepiece ? st.ScopeFov : scope ? st.AdsFov : st.Fov, dt); var e = EyeHeight(st, dt);
+                Ease(eyepiece ? st.ScopeFov : scope && _now.Reload <= 0 ? st.AdsFov : st.Fov, dt); /* v0.1.7 review: the view widens back while he reloads, as the weapon leaves the sights */ var e = EyeHeight(st, dt);
                 _eyepiece = eyepiece ? Math.Clamp((st.AdsFov - _fov) / MathF.Max(0.1f, st.AdsFov - st.ScopeFov), 0, 1) : 0;
                 Crowd.HeldView.Hands = new Crowd.HeldHands { On = true, Body = _body, EyeX = _eye.X, EyeY = eyeY + e, EyeZ = _eye.Y, Yaw = MathF.Atan2(fwd.X, fwd.Z), Pitch = MathF.Asin(Math.Clamp(fwd.Y, -1, 1)),
-                    Ads = scope, Sprint = (_sent & SteerKeys.Sprint) != 0, Speed = b.Velocity.Length(), Slide = _now.Slide, Reload = _now.Reload, Shots = _shots, Eyepiece = _eyepiece >= 0.9f };
+                    Ads = scope && _now.Reload <= 0, Sprint = (_sent & SteerKeys.Sprint) != 0, Speed = b.Velocity.Length(), Slide = _now.Slide, Reload = _now.Reload, Shots = _shots, Eyepiece = _eyepiece >= 0.9f };
                 Hold(c, hand, new Vector3(_eye.X, eyeY + e, _eye.Y), fwd, LensOf(st)); break;
             }
             case (Ride.Man, _):
