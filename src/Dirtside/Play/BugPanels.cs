@@ -1,0 +1,132 @@
+using System.Globalization;
+using System.Numerics;
+using Dirtside.Sim;
+
+namespace Dirtside.Play;
+
+/// <summary>
+/// v0.2.1 (track v021-bugui): the bug player's panels, drawn by <see cref="WarPanels"/> in a war played as the bugs.
+/// The place panel: the Great Comb or a colony's Burrow chosen: its bugs and room, its households and buildings, the households waiting to be raised (a click takes one back; nothing was
+/// paid yet), and a tile for each shell a new household may be raised in, with a "Mixed" tile and, once Tapers are known, the Taper household switch; each tile is the household's
+/// card with its price. Any other building of ours: its health, how far it has grown, and Take back. The swarm panel (where Supply is for the humans): the Hive at a glance
+/// (<see cref="IBugWar.BugSummary"/>), the stores, and every place with a button that looks at it.
+/// Everything shown is asked of <see cref="IWar"/> and <see cref="IBugWar"/>; every button gives an <see cref="Order"/>; the rules say why not (<see cref="IBugWar.BugWhy"/>, told by BugHands).
+/// </summary>
+public sealed class BugPanels
+{
+    private const float Wide = 400;
+    private readonly PlaceNow[] _places = new PlaceNow[256]; private readonly ShellPick[] _shells = new ShellPick[32]; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly LessonNow[] _lessons = new LessonNow[32];
+    private readonly StockNow[] _stock = new StockNow[16]; private int _placesN, _shellsN, _lessonsN; private long _asked = -100; private bool _fire;
+    private readonly CostCard.Stock _have = new();
+    private static readonly Dictionary<(int, int), string> _beadles = []; private readonly Dictionary<string, string> _lines = [];
+
+    /// <summary>"Beadles 2, 1 coming" (the bugs' words), made once for each pair.</summary>
+    public static string Beadles(int with, int coming)
+    {
+        lock (_beadles)
+        {
+            if (_beadles.TryGetValue((with, coming), out var s)) return s; var word = BugUi.Word("count.beadles", "Beadles");
+            return _beadles[(with, coming)] = coming > 0 ? $"{word} {with}, {coming} {BugUi.Word("count.coming", "coming")}" : $"{word} {with}";
+        }
+    }
+
+    private void Ask(IWar w)
+    {
+        if (w.Tick - _asked < 10 && w.Tick >= _asked) return; _asked = w.Tick; _have.Refresh(w, Side.Bugs);
+        if (w is not IBugWar b) { _placesN = _shellsN = _lessonsN = 0; return; }
+        _placesN = b.CopyPlaces(_places); _shellsN = b.CopyNestShells(_shells); _lessonsN = b.CopyLessons(_lessons);
+    }
+
+    /// <summary>The make that raises a household (war.json makes "nest"), or null.</summary>
+    public static MakeInfo? NestMake(IWar w) { foreach (var m in w.Makes) if (m.Side == Side.Bugs && m.Made == Made.Nest) return m; return null; }
+    /// <summary>Tapers (the lesson "flame") are known: a household may be raised to carry flame.</summary>
+    private bool FlameKnown() { for (var i = 0; i < _lessonsN; i++) if (_lessons[i].Name == "flame") return _lessons[i].Known; return false; }
+
+    /// <summary>A building of the Hive's in hand. True when it drew a panel.</summary>
+    public void Building(PlayContext c, IUi ui, Vector2 at, IWar w, in BuildingNow b, in BuildingInfo k)
+    {
+        Ask(w); var title = BugUi.Building(k.Name, k.Shown);
+        if (!ui.Panel("building", title, at, new Vector2(Wide, MathF.Max(160, ui.Size.Y - 290 - at.Y)), false)) { ui.EndPanel(); return; }
+        if (b.Ruin) ui.Text(Line("ruin", "In ruins"), Palette.Warn, 14);
+        else if (b.Built < 1) ui.Text($"{Line("growing", "Growing")}: {WarBar.Done(b.Built)}%{(b.Why != "" ? ". " + b.Why : "")}", Palette.Warn, 14);
+        else if (b.Why != "") ui.Text(b.Why, Palette.Warn, 14);
+        if (b.HealthFull > 0) ui.Text(Health(b), Ui.Bone, 14);
+        var place = -1; for (var i = 0; i < _placesN; i++) if (_places[i].Building == b.Number) place = i;
+        if (place >= 0 && !b.Ruin && b.Built >= 1) Place(c, ui, w, b, _places[place]);
+        if (k.Does is not (Purpose.Headquarters or Purpose.BugHole))
+        {
+            ui.Space(4); ui.Call("building.remove");
+            if (ui.Button(BugUi.Word("button.remove", "Take back"), 140)) { c.Battle.Give(new Order(OrderKind.Remove, b.Number)); c.Deeds.Did("remove"); BugHands.Told(c); if (b.Built < 1) c.ChosenBuilding = -1; }
+            ui.Text(b.Built < 1 ? Line("refund.all", "Not grown yet: all back") : Line("refund.half", "Grown: half back"), Ui.Dim, 13);
+        }
+        ui.EndPanel();
+    }
+
+    private string Health(in BuildingNow b) => $"{Line("health", "Health")} {b.Health / b.HealthFull * 100:0}%";
+    /// <summary>One of the panel's own words (bug_names.json "panel.x"), kept once read.</summary>
+    private string Line(string key, string usual) { if (!_lines.TryGetValue(key, out var s)) _lines[key] = s = BugUi.Word("panel." + key, usual); return s; }
+
+    /// <summary>The Great Comb or a colony: its bugs and room, households, buildings, the raise queue and the shells.</summary>
+    private void Place(PlayContext c, IUi ui, IWar w, in BuildingNow b, in PlaceNow p)
+    {
+        ui.Text($"{BugUi.Word("count.bugs", "Bugs")} {p.Bugs} / {p.Room}    {BugUi.Word("count.nests", "Households")} {p.Nests}", p.Bugs >= p.Room && p.Room > 0 ? Palette.Warn : Ui.Bone, 14);
+        var has = ""; void Add(int number, string kind) { if (number >= 0 && w.Building(number, out var one) && (uint)one.Kind < (uint)w.BuildingKinds.Count) has += (has == "" ? "" : ", ") + BugUi.Building(kind, w.BuildingKinds[one.Kind].Shown); }
+        Add(p.Pit, "hive_pit"); Add(p.Tower, "psy_tower"); Add(p.Garden, "hive_garden"); Add(p.Garden2, "hive_garden"); if (has != "") ui.Text(has, Ui.Dim, 13);
+        if (!p.Awake) ui.Text(Line("asleep", "Asleep"), Ui.Dim, 13);
+        if (NestMake(w) is not { } nest) return;
+        ui.Space(4); ui.Text(Line("raise", "Raise a household"), Ui.Bone, 15);
+        var room = ui is Ui u0 ? u0.Room : Wide - 20; var across = Math.Max(1, (int)((room + 7) / (UiStyle.Tile + 7))); var tile = MathF.Max(UiStyle.Tile, (room - (across - 1) * 7) / across);
+        var off = nest.Why != "" ? nest.Why : null; var n = 0; var means = nest.Means;
+        bool Tile(string picture, string label, int x)
+        {
+            if (n++ % across != 0) ui.SameLine(); ui.Call(x == 0 ? "raise.mixed" : "raise." + label.ToLowerInvariant().Replace(' ', '_'));
+            if (ui is not Ui u) return ui.Tile(picture, label, tile, off);
+            var clicked = u.Tile(picture, label, tile, off, nest.Cost, _have.Have); if (u.LastHover) u.Card(picture, label, means, nest.Cost, nest.Seconds, _have.Have, 0, off); return clicked;
+        }
+        if (Tile(CostCard.MakePicture(nest.Name), BugUi.Word("button.mixed", "Mixed"), 0)) Raise(c, b.Number, nest, 0);
+        for (var i = 0; i < _shellsN; i++) { var s = _shells[i]; if (Tile("shell." + s.Name, BugUi.Shell(s.Name, s.Shown), s.Number + 1)) Raise(c, b.Number, nest, s.Number + 1); }
+        if (FlameKnown()) { ui.Call("raise.fire"); ui.Toggle(BugUi.Word("button.fire", "Taper household"), ref _fire); } else _fire = false;
+        var q = w.CopyQueue(b.Number, _queue); var shown = 0; var word = BugUi.Word("place.nest", "Household");
+        for (var i = 0; i < q; i++)
+        {
+            var e = _queue[i]; ui.Call($"queue.nest.{shown++}");
+            if (ui.Button($"{word}{(e.Part > 0 ? $"  {e.Part * 100:0}%" : "")}{(e.Why != "" ? "  (" + e.Why + ")" : "")}   x", Wide - 28)) { c.Battle.Give(new Order(OrderKind.Unmake, b.Number, What: i)); c.Deeds.Did("unmake"); BugHands.Told(c); }
+        }
+    }
+
+    private void Raise(PlayContext c, int place, in MakeInfo nest, int shell)
+    {
+        c.Battle.Give(new Order(OrderKind.Make, place, shell, 0, _fire ? 1 : 0, 0, nest.Number)); c.Deeds.Did("make nest"); BugHands.Told(c);
+    }
+
+    /// <summary>The swarm panel: the Hive at a glance, the stores, the lesson being learnt, and every place (a click looks at it and takes it in hand).</summary>
+    public void Swarm(PlayContext c, IUi ui, Vector2 at, IWar w)
+    {
+        Ask(w); if (w is not IBugWar b) return;
+        if (ui.Panel("supply", BugUi.Word("panel.swarm", "The swarm"), at, new Vector2(Wide, MathF.Max(160, ui.Size.Y - 290 - at.Y)), false))
+        {
+            var s = b.BugSummary;
+            ui.Text($"{BugUi.Word("count.nests", "Households")} {s.Nests}    {BugUi.Word("count.bugs", "Bugs")} {s.Bugs}", Ui.Bone, 14);
+            ui.Text(Beadles(s.Psybugs, s.Coming), Ui.Bone, 14);
+            if (s.Bare > 0) ui.Text($"{BugUi.Word("count.bare", "Out of reach")} {s.Bare}", Palette.Bad, 14);
+            if (s.Cut > 0) ui.Text($"{BugUi.Word("count.cut", "Cut off")} {s.Cut}", Palette.Bad, 14);
+            if (s.Wild > 0) ui.Text($"{BugUi.Word("count.wild", "Gone wild")} {s.Wild}", Palette.Warn, 14);
+            ui.Text($"{BugUi.Word("count.places", "Places")} {s.Places}    {BugUi.Word("count.towers", "Combs")} {s.Towers}", Ui.Bone, 14);
+            ui.Text($"{BugUi.Word("count.points", "Points")} {s.Points}", Ui.Glow, 14);
+            if (s.Learning >= 0) for (var i = 0; i < _lessonsN; i++) if (_lessons[i].Index == s.Learning) ui.Text($"{BugUi.Word("lessonwhy.2", "Learning")}: {BugUi.Lesson(_lessons[i].Name, _lessons[i].Shown)} {s.Part * 100:0}%", Ui.Bone, 14);
+            if (!s.ShipKnown) ui.Text(Line("ship.unknown", "The ship has not been seen"), Ui.Dim, 13);
+            if (s.HiveFound) ui.Text(Line("hive.found", "The men have found the Great Comb"), Palette.Warn, 13);
+            ui.Space(4); var n = w.CopyStocks(Side.Bugs, _stock); var line = "";
+            for (var i = 0; i < n; i++) { ref var g = ref _stock[i]; if (g.Has <= 0 && g.Ready <= 0) continue; line += (line == "" ? "" : "   ") + $"{BugUi.Good(w, g.Good)} {Math.Max(g.Ready, g.Has).ToString(CultureInfo.InvariantCulture)}"; }
+            if (line != "") ui.Text(line, Ui.Bone, 14);
+            ui.Space(4); var kinds = w.BuildingKinds;
+            for (var i = 0; i < _placesN; i++)
+            {
+                ref var p = ref _places[i]; if (p.State == 2) continue; var name = p.Building >= 0 && w.Building(p.Building, out var pb) && (uint)pb.Kind < (uint)kinds.Count ? BugUi.Building(kinds[pb.Kind].Name, kinds[pb.Kind].Shown) : Line("place.going", "A colony on its way");
+                ui.Call($"swarm.place.{i}");
+                if (ui.Button($"{name}: {p.Bugs} / {p.Room}", Wide - 28)) { c.Jump(new Vector2(p.X, p.Z), 0); if (p.Building >= 0) c.ChosenBuilding = p.Building; c.Deeds.Did("swarm place"); }
+            }
+        }
+        ui.EndPanel();
+    }
+}

@@ -21,6 +21,11 @@ public sealed class WarPanels : IPlayPart
     private readonly int[] _group = new int[256]; private int _groupN, _groupOf = -1; private Vector2 _window = new(1920, 1080); private int _idleTurn = -1;
     /// <summary>Build 4: the research tree (Play/ResearchTree.cs), opened with I and the Research buttons. It replaced the Research list.</summary>
     private readonly ResearchTree _tree = new();
+    /// <summary>v0.2.1 (v021-bugui): in a war played as the bugs, the lessons page takes the research tree's key and button, the swarm panel takes Supply's, and the bugs' own buildings
+    /// have their own panels (BugPanels.cs, LessonsPage.cs).</summary>
+    private readonly LessonsPage _lessons = new(); private readonly BugPanels _bug = new(); private bool _bugs;
+    /// <summary>The research tree, or in a bug war the lessons page, is open.</summary>
+    private bool TreeOpen { get => _bugs ? _lessons.Open : _tree.Open; set { if (_bugs) _lessons.Open = value; else _tree.Open = value; } }
 
     public string Name => "Panels";
     public int Order => 55;
@@ -33,15 +38,15 @@ public sealed class WarPanels : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; if (_war is null) return; if (_war.Tick - _asked >= 20 || _kinds.Count == 0) Ask();
+        _now += input.Dt; if (_war is null) return; _bugs = BugUi.Playing(c); if (_war.Tick - _asked >= 20 || _kinds.Count == 0) Ask();
         if (_groupOf != c.ChosenBuilding) { _groupN = 0; _groupOf = -1; } // the building in hand changed: the group is let go
         if (_groupOf != c.ChosenBuilding && c.ChosenBuilding >= 0 && c.ChosenBuildings.Count > 1 && c.ChosenBuildings.Contains(c.ChosenBuilding)) { _groupN = 0; foreach (var h in c.ChosenBuildings) if (_groupN < _group.Length) _group[_groupN++] = h; _groupOf = c.ChosenBuilding; } // Wave 4 join: a group the commands chose (a building number key, rtsui) is the panel's group too
         if (input.Ctrl && !input.Alt && input.LeftPressed && !input.OverPanel && c.Planning < 0 && !c.BarOpen && c.Direct == DirectView.None && !c.MapOpen) ManyOfKind(c, input); // Ctrl+click: every one of a kind
-        if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["idle.building"])) NextIdle(c); // B13 gap 49
-        if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["research"])) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
-        if (_tree.Open && input.Take("Escape") && !_tree.ClearFind()) _tree.Open = false; // Build 5 (item 22): Esc clears the research search first
-        c.ResearchOpen = _tree.Open; // v0.1.8 (ui, item 13)
-        if (_supply && !_tree.Open && input.Take("Escape")) _supply = false; // v0.1.1b (tutorial-run note 20): Esc closes an open panel before it opens the menu
+        if (!_bugs && !input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["idle.building"])) NextIdle(c); // B13 gap 49 (v0.2.1: the humans' works only)
+        if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["research"])) { TreeOpen = !TreeOpen; if (TreeOpen) c.Deeds.Did(_bugs ? "open lessons" : "open research"); }
+        if (TreeOpen && input.Take("Escape") && (_bugs || !_tree.ClearFind())) TreeOpen = false; // Build 5 (item 22): Esc clears the research search first
+        c.ResearchOpen = TreeOpen; // v0.1.8 (ui, item 13)
+        if (_supply && !TreeOpen && input.Take("Escape")) _supply = false; // v0.1.1b (tutorial-run note 20): Esc closes an open panel before it opens the menu
         if (_point) { if (c.ChosenBuilding < 0 || input.Take("Escape") || input.RightPressed && !input.OverPanel) { _point = false; input.RightPressed = false; return; } if (input.LeftPressed && !input.OverPanel && c.Ground(input.Mouse) is { } spot) { input.LeftPressed = input.LeftDown = input.LeftReleased = false; c.Battle.Give(new Order(OrderKind.Point, c.ChosenBuilding, spot.X, spot.Y)); c.Deeds.Did("order point"); _point = false; } return; } // v0.1.2 (defences W3)
         if (!_rally && !input.Ctrl && input.LeftPressed && !input.OverPanel) { _groupN = 0; _groupOf = -1; c.ChosenBuildings.Clear(); } // a plain click lets the group go
         if (!_rally) return; if (c.ChosenBuilding < 0 || input.Take("Escape") || input.RightPressed && !input.OverPanel) { _rally = false; input.RightPressed = false; return; }
@@ -126,13 +131,34 @@ public sealed class WarPanels : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         if (c.Direct != DirectView.None) return; // Build 5 (owner): first person hides the commander's side panels; T back to commanding brings them back
-        if (_war is not { } w || c.MapOpen) return; var at = new Vector2(ui.Size.X - Wide - 8, UiStyle.PanelsY); _have.Refresh(w); _window = ui.Size;
+        if (_war is not { } w || c.MapOpen) return; var at = new Vector2(ui.Size.X - Wide - 8, UiStyle.PanelsY); _bugs = BugUi.Playing(c); _have.Refresh(w, _bugs ? Side.Bugs : Side.Humans); _window = ui.Size;
+        if (_bugs) { Bugs(c, ui, w, at); return; } // v0.2.1 (v021-bugui): the bug player's own panels
         if (_supply) Flow(ui); // v0.1.2 (ui-build W4; B13 gap 53): where goods go, on the ground
         Corner(c, ui);
         if (_tree.Open) { if (_treeAsked != _asked) { _treeAsked = _asked; _tree.Set(_makes, (s, size) => ui is Ui u ? u.Measure(s, size) : s.Length * size * 0.5f); } _tree.Draw(c, ui, w); return; } // the tree covers the rest
         if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && b.Side == Side.Humans && KindOf(b) is { } k) { Building(c, ui, at, b, k); at.X -= Wide + 8; }
         else if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var wb) && wb.Side != Side.Humans && KindOf(wb) is { } wk) { Warren(ui, at, wb, wk); at.X -= Wide + 8; } // v0.1.3 (look, #7)
         if (_supply) Supply(c, ui, at);
+    }
+
+    /// <summary>v0.2.1 (v021-bugui): a war played as the bugs: the corner's buttons (Lessons, The swarm, Records), the lessons page over the rest while open, the building in hand
+    /// (the Hive's own: BugPanels; one of ours as far as the bugs know it: the read-only card) and the swarm panel.</summary>
+    private void Bugs(PlayContext c, IUi ui, IWar w, Vector2 at)
+    {
+        if (ui.Panel("war buttons", "", new Vector2(ui.Size.X - 156, ui.Size.Y - 280), new Vector2(148, 0), false))
+        {
+            var lessons = BugUi.Word("panel.lessons", "Lessons"); var swarm = BugUi.Word("panel.swarm", "The swarm");
+            ui.Call("panel.research"); if (ui.Button(_lessons.Open ? lessons + "  (open)" : lessons, 124)) { _lessons.Open = !_lessons.Open; if (_lessons.Open) c.Deeds.Did("open lessons"); }
+            ui.Call("panel.supply"); if (ui.Button(_supply ? swarm + "  (open)" : swarm, 124)) { _supply = !_supply; c.Deeds.Did("open supply"); }
+            ui.Call("panel.records"); if (ui.Button(Records.Open ? "Records  (open)" : "Records", 124)) Records.Open = !Records.Open;
+        }
+        ui.EndPanel();
+        if (_lessons.Open) { _lessons.Draw(c, ui, w); return; } // the page covers the rest
+        if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && KindOf(b) is { } k)
+        {
+            if (b.Side == Side.Bugs) _bug.Building(c, ui, at, w, b, k); else Warren(ui, at, b, k); at.X -= Wide + 8;
+        }
+        if (_supply) _bug.Swarm(c, ui, at, w);
     }
 
     /// <summary>The right-hand panels end above the corner's buttons, and scroll (nothing lies over anything else).</summary>
