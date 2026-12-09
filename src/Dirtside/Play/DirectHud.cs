@@ -37,6 +37,7 @@ public sealed class DirectHud
         _sowerChaseHint = $"Hold left: ripple at the crosshair  {legs}: legs  {move} drive with the legs up  mouse looks  {t} back to command  Esc leave";
         _driveHint = $"{move} drive  mouse looks  {t} view  Esc leave";
     }
+    private int _rk = -1; private string _rocketWords = "";
     private int _r = -1, _m = -1, _speed = -1, _shells = -1, _elevation = int.MinValue; private string _rounds = "", _speedWords = "", _shellWords = "", _elevationWords = "";
 
     /// <summary>Pixels (points) a radian at the middle of the picture, for a lens of this field of view.</summary>
@@ -54,8 +55,9 @@ public sealed class DirectHud
         if (first && sights) Marks(ui, mid, hit, kill); else Cross(ui, mid, Gap(now.Spread, size.Y, fovDeg), hit, kill); // down the sights the rifle's own sights aim
         // Bottom left: rounds / magazines, the reload bar, the stance, health.
         var at = new Vector2(24, size.Y - 112); ui.Box(at, new Vector2(250, 92), Back, 4);
-        if (now.Rounds != _r || now.Magazines != _m) { (_r, _m) = (now.Rounds, now.Magazines); _rounds = string.Create(CultureInfo.InvariantCulture, $"{_r} / {_m}"); }
-        ui.TextAt(at + new Vector2(12, 8), _rounds, now.Rounds == 0 ? Red : Bone, 22); ui.TextAt(at + new Vector2(120, 12), now.Word, Bone, 15);
+        if (now.Tube) { if (now.Rounds != _rk) { _rk = now.Rounds; _rocketWords = string.Create(CultureInfo.InvariantCulture, $"Rockets {_rk}"); } } // v0.1.8 (ui, item 18): the tube's rockets, not "3 / 0"
+        else if (now.Rounds != _r || now.Magazines != _m) { (_r, _m) = (now.Rounds, now.Magazines); _rounds = string.Create(CultureInfo.InvariantCulture, $"{_r} / {_m}"); }
+        ui.TextAt(at + new Vector2(12, 8), now.Tube ? _rocketWords : _rounds, now.Rounds == 0 ? Red : Bone, 22); ui.TextAt(at + new Vector2(now.Tube ? 140 : 120, 12), now.Word, Bone, 15);
         if (now.Reload > 0) { ui.Box(at + new Vector2(12, 42), new Vector2(226, 8), Dim); ui.Box(at + new Vector2(12, 42), new Vector2(226 * Math.Clamp(now.Reload, 0, 1), 8), Orange); ui.TextAt(at + new Vector2(12, 52), "Reloading", Bone, 13); }
         ui.Box(at + new Vector2(12, 72), new Vector2(226, 8), Dim); ui.Box(at + new Vector2(12, 72), new Vector2(226 * Math.Clamp(health, 0, 1), 8), health < 0.35f ? Red : Bone);
         // His squad: a box each (health), the driven one lit. v0.1.1 (item 10): no numbers.
@@ -142,7 +144,13 @@ public sealed class DirectHud
     private string Shells(int n) { if (n != _shells) { _shells = n; _shellWords = string.Create(CultureInfo.InvariantCulture, $"{n} shells"); } return _shellWords; }
 
     /// <summary>The key hint, on the bottom row under the squad's boxes (v0.1.5: it ran through them).</summary>
-    private static void Hint(IUi ui, Vector2 size, string words) => ui.TextAt(new Vector2(size.X / 2, size.Y - HintDown), words, Dim, HintSize, middle: true);
+    /// v0.1.8 (ui, item 21): on a dark strip as wide as its words, in bright letters, so it reads on any ground.
+    private static void Hint(IUi ui, Vector2 size, string words)
+    {
+        if (words.Length == 0) return; var wide = ui is Ui u ? u.Measure(words, HintSize) : words.Length * HintSize * 0.5f; var tall = HintSize + 6;
+        ui.Box(new Vector2(size.X / 2 - wide / 2 - 8, size.Y - HintDown - tall / 2), new Vector2(wide + 16, tall), HintBack, 3); ui.TextAt(new Vector2(size.X / 2, size.Y - HintDown), words, Bone, HintSize, middle: true);
+    }
+    private static readonly Vector4 HintBack = new(0.03f, 0.03f, 0.03f, 0.72f);
     /// <summary>The hint's middle, up from the bottom, and its size; the squad's boxes end <see cref="BoxesEnd"/> up.</summary>
     public const float HintDown = 11, HintSize = 13, BoxesEnd = 24;
     /// <summary>How far up from the bottom the hint's glyphs start (the same lift <see cref="Ui.TextAt"/> gives a middle line).</summary>

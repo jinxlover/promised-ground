@@ -52,14 +52,23 @@ public sealed class WarLabels : IPlayPart
         else for (var n = 0; n < _seen.Count; n++)
         {
             ref readonly var b = ref all[_seen[n].At]; var label = b.Number == c.ChosenBuilding || b.Number == shown; if (label) { One(c, ui, war, s, b, _seen[n].Where, w, fade, shown, false); continue; }
-            if (w < SignsFrom && b.Side == Side.Humans && b.Built >= 1 && !b.Ruin && (b.Why != "" || b.HealthFull > 0 && b.Health / b.HealthFull < Damaged)) Pip(ui, _seen[n].Where, fade); // v0.1.2 (rtsui; issue 14): a damaged one too // our finished building with a problem: "!" and no words
+            if (w < SignsFrom && b.Side == Side.Humans && b.Built >= 1 && !b.Ruin && (b.Why != "" || b.HealthFull > 0 && b.Health / b.HealthFull < Damaged)) Pip(ui, _seen[n].Where, fade, b); // v0.1.2 (rtsui; issue 14): a damaged one too // our finished building with a problem: "!" and no words
         }
         if (shown >= PatchBase) Patch(c, ui, war, shown - PatchBase, fade);
     }
 
     /// <summary>The small amber "!" the far signs use, over a building, with no words.</summary>
     private static float Damaged => InterfaceData.Now.Rts.Damaged;
-    private static void Pip(IUi ui, Vector2 at, float fade) { var a = fade; ui.Box(at + new Vector2(-5, -12), new Vector2(10, 13), Amber with { W = a }, 2); ui.TextAt(at + new Vector2(0, -6), "!", new Vector4(0, 0, 0, a), 12, true); }
+    /// <summary>v0.1.8 (ui, lead's note 5): the mark says which kind of trouble at a glance: red "!" damaged; amber with a labourer, it wants hands (no crew, no carriers, no diggers);
+    /// grey "II" stopped on purpose (it holds enough); amber "!" anything else (goods, a depot, a link). The hover's words say the rest.</summary>
+    private static void Pip(IUi ui, Vector2 at, float fade, in BuildingNow b)
+    {
+        var a = fade; var hurt = b.HealthFull > 0 && b.Health / b.HealthFull < Damaged; var hands = !hurt && (b.Why.StartsWith("No crew", StringComparison.Ordinal) || b.Why is "Waiting for carriers" or "Waiting for diggers");
+        var back = hurt ? Red : b.Enough ? Dim : Amber; var size = hands ? new Vector2(15, 15) : new Vector2(10, 13); ui.Box(at + new Vector2(-size.X / 2, -12), size, back with { W = a }, 2);
+        if (hands && ui is Ui u && u.HasIcon(HandsIcon)) { u.Icon(HandsIcon, at + new Vector2(-6.5f, -11), 13, new Vector4(0, 0, 0, a)); return; }
+        ui.TextAt(at + new Vector2(0, -6), b.Enough && !hurt ? "II" : "!", new Vector4(0, 0, 0, a), b.Enough && !hurt ? 10 : 12, true);
+    }
+    private const string HandsIcon = "card.make.labourers";
 
     private void One(PlayContext c, IUi ui, IWar war, WarSight s, in BuildingNow b, Vector2 at, float w, float fade, int shown, bool alt)
     {
@@ -76,7 +85,7 @@ public sealed class WarLabels : IPlayPart
         if (b.Ruin) { t.Name = k.Shown + (b.Closed == HoleClosed.Filled ? ", filled" : ", in ruins"); /* owed-rules review: a hole our Engineers shovelled shut */ t.Doing = mine ? "Engineers can mend it" : ""; return; } if (b.Built < 1) { t.Doing = b.Built <= 0 ? b.Why != "" ? b.Why : "Waiting for Engineers" : $"Being built, {WarBar.Done(b.Built)}%{(b.Why != "" ? ". " + b.Why : "")}"; t.Ink = Amber; return; }
         if (k.Does == Purpose.Pile) { var held = 0; var m = war.CopyStore(b.Number, _store); for (var i = 0; i < m; i++) held += _store[i].Has; t.Name = $"{k.Shown} {held}"; t.Doing = ""; return; } // v0.1.2 (economy W1, B1 2.5): goods on the ground, "Iron 10"
         if (!mine) { t.Doing = ""; return; } // what theirs are doing nobody can read from outside
-        if (b.Why != "") { t.Doing = b.Why; t.Ink = Amber; }
+        if (b.Why != "") { t.Doing = b.Why; t.Ink = b.Enough ? Dim : Amber; /* v0.1.8 (ui): stopped on purpose is grey, as its "II" mark */ }
         else
         {
             t.Ink = Green; t.Doing = k.Does switch
@@ -84,12 +93,13 @@ public sealed class WarLabels : IPlayPart
                 Purpose.Mine => Ore(b) is { } p ? $"Digs {war.NameOf(p.Good).ToLowerInvariant()}, {Count(p.Left)} left" : "Digs", Purpose.Farm => "Grows food", Purpose.Works => b.Recipe >= 0 && b.Recipe < s.Recipes.Count ? $"Makes {s.Recipes[b.Recipe].Shown.ToLowerInvariant()}" : "Stopped", Purpose.Gun => b.CrewFull > 0 ? $"Crew {b.Crew} of {b.CrewFull}" : "", Purpose.Post => $"Hears {war.PostHears / 1000:0.#} km", _ => "",
             }; if (b.Recipe < 0 && k.Does == Purpose.Works) t.Ink = Amber;
         }
-        if (k.Does is Purpose.Mine or Purpose.Farm or Purpose.Works && b.CrewFull > 0 && b.Crew < b.CrewFull) t.Doing += $"  ({b.Crew} of {b.CrewFull} labourers)";
+        if (k.Does is Purpose.Mine or Purpose.Farm or Purpose.Works && b.Why == "" && !b.Enough && b.CrewFull > 0 && b.Crew < b.CrewFull) t.Doing += $"  ({b.Crew} of {b.CrewFull} labourers)"; // v0.1.8 (ui, items 3, 4): only beside a working line; a reason ("No crew (0 of 4)", "Stopped, ...") says it already or needs no count
         var n = war.CopyStore(b.Number, _store);
         if (k.Does == Purpose.Depot && b.Why == "") { var has = 0; for (var i = 0; i < n; i++) has += _store[i].Has; if (has == 0) { t.Doing = "Empty"; t.Ink = Red; } } // v0.1.1b (note 21): no "Open"
         if (k.Does == Purpose.Crate) { int has = 0, most = 0; for (var i = 0; i < n; i++) { has += _store[i].Has; most += _store[i].Most; } t.Fill = most > 0 ? Math.Clamp(has / (float)most, 0, 1) : 0; if (has == 0 && b.Why == "") { t.Doing = "Empty"; t.Ink = Red; } } // v0.1.1 (A2): its fill bar, red words when empty
-        for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var holder = k.Does is Purpose.Depot or Purpose.Crate; if (g.Has == 0 && (holder || g.Coming == 0 && k.Does is not Purpose.Works)) continue; if (k.Does == Purpose.Headquarters && g.Has == 0) continue; t.Store += $"{(t.Store == "" ? "" : "   ")}{war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 && !holder ? $" +{g.Coming}" : "")}"; } // v0.1.1b (note 21): a supply depot or crate lists only what it holds, no "+N" on the way
+        var shared = ""; for (var i = 0; i < n; i++) { ref var g = ref _store[i]; var holder = k.Does is Purpose.Depot or Purpose.Crate; if (g.Has == 0 && (holder || g.Coming == 0 && k.Does is not Purpose.Works)) continue; if (k.Does == Purpose.Headquarters && g.Has == 0) continue; var one = $"{war.NameOf(g.Good)} {g.Has}{(g.Coming > 0 && !holder ? $" +{g.Coming}" : "")}"; if (g.Shared) shared += (shared == "" ? "" : "   ") + one; else t.Store += (t.Store == "" ? "" : "   ") + one; } // v0.1.1b (note 21): a supply depot or crate lists only what it holds, no "+N" on the way
         if (t.Store != "") t.Store = "Holds: " + t.Store; // v0.1.3 (playtest #16): this building's own goods, plainly not the top bar's count
+        if (shared != "") t.Store = "All linked stores: " + shared + (t.Store == "" ? "" : "   " + t.Store); // v0.1.8 (ui, item 23): pooled goods are every linked store's together, and the label says so
     }
 
     /// <summary>

@@ -11,7 +11,7 @@ public sealed class NewWar(PlayApp app)
     private const int Grid = 200; private static readonly Vector4 Ours = new(0.95f, 0.93f, 0.88f, 1), Theirs = new(0.62f, 0.02f, 0.42f, 1), Dark = new(0.004f, 0.004f, 0.004f, 0.9f);
     private readonly record struct Strip(short X, short Y, short W, Vector4 Colour); private sealed record Made(string Key, PlanetMap? Map, Strip[] Land, OreMark[] Ores, string Trouble); private readonly record struct OreMark(Vector2 At, float Size, Vector4 Colour, bool Known);
     private string _name = app.Settings.Planet; private int _size = app.Settings.War is { } w ? Math.Clamp(Array.FindIndex(Sizes, s => s.Across / 2 == w.Half), 0, Sizes.Length - 1) : 1; private bool _asItComes = app.Settings.War is not { Apart: > 0 }, _all;
-    private float _apart = (app.Settings.War?.Apart ?? 0) / 1000, _common = (app.Settings.War?.Common ?? 1) * 100, _rich = (app.Settings.War?.Rich ?? 1) * 100, _pool = (app.Settings.War?.Pool ?? 1) * 100, _stock = (app.Settings.War?.Stock ?? 1) * 100, _bugs = app.Settings.War?.Bugs ?? 4000, _squads = app.Settings.War?.Squads ?? 10, _bold = -1;
+    private float _apart = (app.Settings.War?.Apart ?? 0) / 1000, _common = (app.Settings.War?.Common ?? 1) * 100, _rich = (app.Settings.War?.Rich ?? 1) * 100, _pool = (app.Settings.War?.Pool ?? 1) * 100, _stock = (app.Settings.War?.Stock ?? 1) * 100, _bugs = app.Settings.War?.Bugs ?? OwnBugs, _squads = app.Settings.War?.Squads ?? OwnSquads, _bold = -1;
     /// <summary>The Hive's quickness (Build 3, item 4): the only difficulty is how long it takes to decide. -1: not read yet. Touched: the player chose one on this page.</summary>
     private int _quick = -1; private bool _quickTouched; private static readonly string[] Quick = ["Recruit", "Easy", "Normal", "Hard", "Expert"]; private static readonly float[] QuickDelay = [10, 5, 2.5f, 0.7f, 0];
     /// <summary>v0.1.2 (maps W2, B3 4): bug colonies at the landing. Each time the page opens it starts at the planet's own count (the owner: the slider starts there) and the war takes the
@@ -40,10 +40,11 @@ public sealed class NewWar(PlayApp app)
             ui.Text("New Game", null, 22); ui.Space(); ui.Text("Planet (a name or a number)"); ui.TextBox("planet", ref _name, 210); ui.SameLine(); if (ui.Button("Surprise me")) _name = Random.Shared.Next(1, 1000000).ToString(CultureInfo.InvariantCulture); ui.Text("The same name and settings give the same planet.", Ui.Dim, 14); ui.Space();
             ui.Text("Size"); ui.Tabs("size", ref _size, Names); var size = Sizes[_size]; ui.Text($"{size.Across / 1000:0} km across", Ui.Dim, 14); ui.Space(4); ui.Toggle($"Any distance between us and the Hive, {size.Near / 1000:0.#} to {size.Far / 1000:0.#} km", ref _asItComes);
             if (!_asItComes) { _apart = Math.Clamp(_apart, size.Near / 1000, size.Far / 1000); ui.Slider("apart", "Distance (km)", ref _apart, size.Near / 1000, size.Far / 1000, "0.0"); } ui.Space();
-            ui.Text("In the ground", Ui.Dim, 14); ui.Slider("common", "How many fields (%)", ref _common, 40, 250, "0", "Ore fields across the planet"); ui.Slider("rich", "How rich they are (%)", ref _rich, 20, 500, "0", "Ore in each field"); ui.Slider("pool", "Ore beside each start (%)", ref _pool, 20, 500, "0", "The same for both sides."); ui.Space();
-            ui.Text("At the start", Ui.Dim, 14); ui.Slider("stock", "What you land with (%)", ref _stock, 0, 1000, "0"); ui.Slider("squads", "Rifle squads", ref _squads, 0, 50, "0"); ui.Slider("bugs", "Bugs of the Hive", ref _bugs, 0, 10000, "0"); Colonies(ui); ui.Slider("bold", "How bold the Hive is (%)", ref _bold, 0, 100, "0", "How often and how hard it attacks"); ui.Space();
+            // v0.1.8 (ui, lead's note 1): every slider with a usual value has it in the middle, marked, as on the F1 numbers page, so no bar reads as "full" at the game's own number
+            ui.Text("In the ground", Ui.Dim, 14); ui.SliderOwn("common", "How many fields (%)", ref _common, 100, 40, 250, "0", "Ore fields across the planet"); ui.SliderOwn("rich", "How rich they are (%)", ref _rich, 100, 20, 500, "0", "Ore in each field"); ui.SliderOwn("pool", "Ore beside each start (%)", ref _pool, 100, 20, 500, "0", "The same for both sides."); ui.Space();
+            ui.Text("At the start", Ui.Dim, 14); ui.SliderOwn("stock", "Goods we land with (%)", ref _stock, 100, 0, 1000, "0", "Ore, metal, food and ammunition at the ship"); ui.SliderOwn("squads", "Rifle squads", ref _squads, OwnSquads, 0, 50, "0"); ui.SliderOwn("bugs", "Bugs of the Hive", ref _bugs, OwnBugs, 0, 10000, "0"); Colonies(ui); ui.SliderOwn("bold", "How bold the Hive is (%)", ref _bold, bold.Own * 100, 0, 100, "0", "How often and how hard it attacks"); ui.Space();
             ui.Text("Hive's quickness (the difficulty)"); ui.Call("newwar.quickness"); if (ui.Tabs("quick", ref _quick, Quick)) _quickTouched = true;
-            ui.Text(FormattableString.Invariant($"{QuickDelay[_quick]:0.#} s to decide each order, at most {Orders(state)} orders in {Per(state)} s"), Ui.Dim, 14); ui.Space();
+            ui.Text(QuickDelay[_quick] <= 0 ? "The Hive answers what it sees at once" : FormattableString.Invariant($"The Hive takes {QuickDelay[_quick]:0.#} s to answer what it sees"), Ui.Dim, 14); ui.Space(); // v0.1.8 (ui, lead's note 1): plain words; the order limits stay on the F1 page
             Sides(ui, state); ui.Space();
             if (ui.Button("Begin", 160)) Begin(state, bold, delay);
         }
@@ -54,7 +55,7 @@ public sealed class NewWar(PlayApp app)
     private void Colonies(Ui ui)
     {
         var most = PlanetMap.MostColonies(_data?.Hive.Colonies ?? new BattleData.ColoniesData()); if (!_coloniesTouched && Ready) _colonies = _made!.Map!.OwnColonies; var c = Math.Clamp(_colonies, 0, most);
-        if (ui.Slider("colonies", "Bug colonies", ref c, 0, most, "0")) { _colonies = c; _coloniesTouched = true; }
+        if (ui.SliderOwn("colonies", "Bug colonies", ref c, Ready ? _made!.Map!.OwnColonies : c, 0, most, "0")) { _colonies = c; _coloniesTouched = true; }
         if (Ready && _made!.Map is { } m && m.Asked > m.Colonies.Count) ui.Text(FormattableString.Invariant($"Bug colonies: {m.Colonies.Count} of {m.Asked} fit"), Ui.Dim, 14);
     }
 
@@ -70,10 +71,10 @@ public sealed class NewWar(PlayApp app)
         new("ship armour", "Ship's armour", "0 to 10. Rifles hardly scratch 7.", ["war.buildings.ship.armour"], false, 0, 10),
         new("hive health", "Hive's health (%)", "Their headquarters. If it falls, the war is won.", ["war.buildings.hive.health"], true, 5, 500),
         new("hive armour", "Hive's armour", "0 to 10.", ["war.buildings.hive.armour"], false, 0, 10),
-        new("people price", "Price of people (%)", "Squads, Engineers, labourers and officers.", [.. People.SelectMany(p => new[] { $"war.makes.{p}.food", $"war.makes.{p}.iron" })], true, 10, 500),
-        new("link", "Hive's link (m)", "How far the Hive's link reaches", ["hive.hive.link"], false, 200, 3000),
-        new("spread", "Hive spreads (%)", "How fast the Hive spreads", ["hive.hive.spread"], true, 10, 500, Inverse: true),
-        new("change", "Hive changes (%)", "How fast the bugs adapt. 0: never", ["hive.hive.change"], true, 0, 500),
+        new("people price", "Cost of new people (%)", "Squads, Engineers, labourers and officers.", [.. People.SelectMany(p => new[] { $"war.makes.{p}.food", $"war.makes.{p}.iron" })], true, 10, 500),
+        new("link", "Reach of the Hive's call (m)", "Bugs further out lose heart", ["hive.hive.link"], false, 200, 3000), // v0.1.8 (ui, lead's note 1): what each does, in plain words
+        new("spread", "How fast the Hive grows (%)", "New nests, towers and digs", ["hive.hive.spread"], true, 10, 500, Inverse: true),
+        new("change", "How fast bugs adapt (%)", "New nests copy the shell that did best against us. 0: never", ["hive.hive.change"], true, 0, 500),
     ];
 
     private void Sides(Ui ui, SettingsState state)
@@ -83,7 +84,7 @@ public sealed class NewWar(PlayApp app)
         {
             var first = state.Numbers.Find(d.Keys[0]); if (first is null) { ui.Text(d.Says.Split(" (")[0] + ": not in this version yet", Ui.Dim, 13); continue; }
             if (float.IsNaN(d.Value)) d.Value = d.Times ? (first.Own == 0 ? state[first] * 100 : (d.Inverse ? first.Own / MathF.Max(1e-3f, state[first]) : state[first] / first.Own) * 100) : state[first];
-            ui.Call("newwar." + d.Id.Replace(' ', '.')); ui.Slider(d.Id, d.Says, ref d.Value, d.Least, d.Most, "0", d.Tip);
+            ui.Call("newwar." + d.Id.Replace(' ', '.')); ui.SliderOwn(d.Id, d.Says, ref d.Value, d.Times ? 100 : first.Own, d.Least, d.Most, "0", d.Tip); // v0.1.8 (ui, lead's note 1): the game's own number in the middle
         }
     }
 
@@ -96,8 +97,8 @@ public sealed class NewWar(PlayApp app)
         }
     }
 
-    private static string Orders(SettingsState state) => state.Numbers.Find("hive.hive.orders") is { } n ? state[n].ToString("0", CultureInfo.InvariantCulture) : "22";
-    private static string Per(SettingsState state) => state.Numbers.Find("hive.hive.ordersPer") is { } n ? state[n].ToString("0.#", CultureInfo.InvariantCulture) : "5";
+    /// <summary>The rifle squads and bugs a war has when the player sets nothing (as the page's own start).</summary>
+    private const float OwnSquads = 10, OwnBugs = 4000;
 
     private void Begin(SettingsState state, BattleNumber bold, BattleNumber? delay)
     {
@@ -115,12 +116,18 @@ public sealed class NewWar(PlayApp app)
     {
         try
         {
-            var m = PlanetMap.Make(seed, war, data); var p = PlanetPicture.Draw(m.Overview, Grid); var land = new List<Strip>(Grid * Grid); for (var y = 0; y < Grid; y++) for (var x = 0; x < Grid;) { var c = At(p, x, y); var w = 1; while (x + w < Grid && At(p, x + w, y) == c) w++; land.Add(new Strip((short)x, (short)y, (short)w, Linear(c.R, c.G, c.B))); x += w; }
+            var m = PlanetMap.Make(seed, war, data); var (ground, share) = Ground(); var p = PlanetPicture.Draw(m.Overview, Grid, ground, share); /* v0.1.8 (ui, item 26): the land in the planet's own colour */ var land = new List<Strip>(Grid * Grid); for (var y = 0; y < Grid; y++) for (var x = 0; x < Grid;) { var c = At(p, x, y); var w = 1; while (x + w < Grid && At(p, x + w, y) == c) w++; land.Add(new Strip((short)x, (short)y, (short)w, Linear(c.R, c.G, c.B))); x += w; }
             var ores = m.Fields.OrderByDescending(f => f.Amount).Select(f => { var c = Convert.ToInt32(data.Planet.Ores[f.Ore].Colour[1..], 16); return new OreMark(Share(m, new Vector2(f.X, f.Z)), 2.6f + MathF.Sqrt(f.Amount) / 110, Linear(c >> 16, c >> 8 & 255, c & 255), f.Start); }).ToArray(); return new Made(key, m, [.. land], ores, "");
         }
         catch (Exception e) when (e is InvalidOperationException or InvalidDataException) { return new Made(key, null, [], [], e.Message); }
         // Neighbours that look alike become one strip.
         static (int R, int G, int B) At(byte[] p, int x, int y) { var i = (y * Grid + x) * 4; return (p[i] / 5 * 5 + 2, p[i + 1] / 5 * 5 + 2, p[i + 2] / 5 * 5 + 2); }
+    }
+    /// <summary>v0.1.8 (ui, item 26): the planet's ground colour and how far dry land turns toward it (interface.json smallMap.previewGround, previewGroundShare); 0: as before.</summary>
+    private static (Vector3 Ground, float Share) Ground()
+    {
+        var look = InterfaceData.Now.SmallMap; if (look.PreviewGround is not { Length: 7 } hex || !int.TryParse(hex[1..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var c)) return (default, 0);
+        return (new Vector3(c >> 16 & 255, c >> 8 & 255, c & 255), Math.Clamp(look.PreviewGroundShare, 0, 1));
     }
     private static Vector2 Share(PlanetMap m, Vector2 p) => (p + new Vector2(m.Half)) / (2 * m.Half);
     private static Vector4 Linear(int r, int g, int b) { static float L(int v) { var f = v / 255f; return f <= 0.04045f ? f / 12.92f : MathF.Pow((f + 0.055f) / 1.055f, 2.4f); } return new Vector4(L(r), L(g), L(b), 1); }
@@ -132,9 +139,10 @@ public sealed class NewWar(PlayApp app)
             var o = at + new Vector2(12); var cell = side / Grid; ui.Space(side + 26); ui.Toggle("Show everything", ref _all); ui.SameLine(); ui.Text(Words(), _made is { Trouble: not "" } ? Ui.Glow : Ui.Dim, 14); if (_made is { } d) foreach (var s in d.Land) Land(ui, o, cell, s);
             if (_made is { Map: { } m } made)
             {
-                foreach (var r in made.Ores) { if (!r.Known && !_all) continue; var q = o + r.At * side; Dot(ui, q, r.Size + 1.2f, Dark); Dot(ui, q, r.Size, r.Colour); }
-                Flag(ui, o + Share(m, m.Ship) * side, "Our ship", Ours, o, side); Flag(ui, o + Share(m, m.Hive) * side, "The Hive", Theirs, o, side); var five = 5000 / (2 * m.Half) * side; var b = o + new Vector2(14, side - 16); ui.Box(b - new Vector2(1), new Vector2(five + 2, 6), Dark); ui.Box(b, new Vector2(five, 4), Ours); ui.TextAt(b + new Vector2(0, -20), "5 km", Ours, 13);
-                var x = o.X + 2; foreach (var ore in _data!.Planet.Ores) { if (!ore.Used) continue; var c = Convert.ToInt32(ore.Colour[1..], 16); Dot(ui, new Vector2(x + 6, o.Y + side + 14), 5, Linear(c >> 16, c >> 8 & 255, c & 255)); ui.TextAt(new Vector2(x + 16, o.Y + side + 5), ore.Shown, Ui.Bone, 14); x += 28 + ui.Measure(ore.Shown, 14); }
+                var rim = InterfaceData.Now.SmallMap.OreRim is { Length: >= 4 } k ? new Vector4(k[0], k[1], k[2], k[3]) : Ui.Bone; // v0.1.8 (ui, item 26): a light ring, so iron shows on water and coal on dark ground
+                foreach (var r in made.Ores) { if (!r.Known && !_all) continue; var q = o + r.At * side; Dot(ui, q, r.Size + 2.4f, Dark); Dot(ui, q, r.Size + 1.2f, rim); Dot(ui, q, r.Size, r.Colour); }
+                Flag(ui, o + Share(m, m.Ship) * side, "The ship", Ours, o, side); Flag(ui, o + Share(m, m.Hive) * side, "The Hive", Theirs, o, side); var five = 5000 / (2 * m.Half) * side; var b = o + new Vector2(14, side - 16); ui.Box(b - new Vector2(1), new Vector2(five + 2, 6), Dark); ui.Box(b, new Vector2(five, 4), Ours); ui.TextAt(b + new Vector2(0, -20), "5 km", Ours, 13);
+                var x = o.X + 2; foreach (var ore in _data!.Planet.Ores) { if (!ore.Used) continue; var c = Convert.ToInt32(ore.Colour[1..], 16); Dot(ui, new Vector2(x + 6, o.Y + side + 14), 6.2f, rim); Dot(ui, new Vector2(x + 6, o.Y + side + 14), 5, Linear(c >> 16, c >> 8 & 255, c & 255)); ui.TextAt(new Vector2(x + 16, o.Y + side + 5), ore.Shown, Ui.Bone, 14); x += 28 + ui.Measure(ore.Shown, 14); }
             }
         }
         ui.EndPanel();

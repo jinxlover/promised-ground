@@ -15,6 +15,8 @@ public sealed class HoverLabel : IPlayPart
     private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.62f, 0.60f, 0.55f, 1);
     private static Vector4 Red => Palette.Bad;
     private readonly HoverRest _rest = new(InterfaceData.Now.Hover); private readonly Dictionary<int, string> _said = []; private readonly List<LabelLine> _lines = new(4);
+    /// <summary>v0.1.8 (ui, item 7): the group's word while it digs; while the hole's own label shows under the mouse ("Digging in, 26%"), the man there says nothing; beside his hole he still says it.</summary>
+    private const string DiggingIn = "Digging in";
     private Vector2 _mouse; private bool _over; private float _dt; private int _under = -1, _pinned = -1;
 
     public string Name => "Hover";
@@ -49,7 +51,7 @@ public sealed class HoverLabel : IPlayPart
         if (ui is not Ui real || real.Project is not { } project) return; var shown = _rest.Step(_under, _dt);
         if (_under >= 0 && Find(c, _under, out var b))
         {
-            if (b.Side == Side.Humans && b.Act != Act.Dead) { var words = JobOf(c, b); c.HoverJob = words; if (words != "" && project(Where(b), b.Lift + 2.3f, out var at)) Say(c, "hover job", at, words, Bone, Labels.Chosen + 10); }
+            if (b.Side == Side.Humans && b.Act != Act.Dead) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words != "" && !(group >= 0 && (c.Chosen.Contains(group) || words == DiggingIn && c.DigLabel)) && project(Where(b), b.Lift + 2.3f, out var at)) Say(c, "hover job", at, words, Bone, Labels.Chosen + 10); } // v0.1.8 (ui, item 2): a man of a group in hand says nothing more: its tag says what they do
             else if (b.Side == Side.Bugs && shown == _under && _under != _pinned) Bug(c, project, b, false);
         }
         if (_pinned >= 0) { if (Find(c, _pinned, out var p) && p.Act != Act.Dead && Bug(c, project, p, true)) { } else _pinned = -1; }
@@ -73,15 +75,15 @@ public sealed class HoverLabel : IPlayPart
     }
 
     /// <summary>A man's job in a few words: the rules' job, or with none, what his group does now, or how he moves.</summary>
-    private string JobOf(PlayContext c, in BodyView b)
+    private string JobOf(PlayContext c, in BodyView b, out int group)
     {
-        var job = b.Job; var words = Words.Value;
+        group = -1; var job = b.Job; var words = Words.Value;
         if (job != 0 && job < words.Length && words[job] != "")
         {
             var key = job << 16 | b.JobOf; if (_said.TryGetValue(key, out var s)) return s; var good = c.War is { } w && Enum.IsDefined((Good)b.JobOf) ? w.NameOf((Good)b.JobOf) : "goods";
             var building = c.Sight is { } sight && b.JobOf < sight.Kinds.Count ? sight.Kinds[b.JobOf].Shown : "a building"; return _said[key] = Fill(words[job], good, building);
         }
-        if (c.Sight is { } st && c.Battle.GroupOf(b.Id) is >= 0 and var g) foreach (ref readonly var x in st.Groups) if (x.Number == g && x.Side == Side.Humans) return x.Doing;
+        if (c.Sight is { } st && c.Battle.GroupOf(b.Id) is >= 0 and var g) foreach (ref readonly var x in st.Groups) if (x.Number == g && x.Side == Side.Humans) { group = g; return x.Doing; }
         var act = b.Act switch { Act.Walk => BodyJob.Walking, Act.Run or Act.Crawl => BodyJob.Running, Act.Aim or Act.Fire or Act.Throw or Act.Strike => BodyJob.Fighting, Act.Reload => BodyJob.Reloading, Act.Ride => BodyJob.Riding, Act.Dig => BodyJob.Digging, _ => BodyJob.Idle };
         return words[(int)act];
     }

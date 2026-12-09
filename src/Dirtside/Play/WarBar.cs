@@ -100,7 +100,7 @@ public sealed class WarBar : IPlayPart
         var count = c.Chosen.Count; if (_open && c.Planning < 0 && (c.ChosenBuilding != _chosenWas || count != _countWas) && (count > 0 || c.ChosenBuilding >= 0)) _open = false; _chosenWas = c.ChosenBuilding; _countWas = count;
         var builder = c.Builder is "plough" or "workers" or "squad" ? c.Builder : "engineers"; if (builder != _for) { _for = builder; _barH = 0; if (c.Planning < 0) _open = false; Shown(); }
         var asks = c.PanelAsks; c.PanelAsks = ""; // the command panel's Build, Trench and Deconstruct buttons (CommandPanel.cs)
-        if (asks == "trench" || asks == "build" && _for == "squad") Trench(c); else if (asks == "build") { if (c.Planning >= 0) Drop(c); if (_open) _open = false; else OpenMenu(c); } else if (asks == "deconstruct") Deconstruct(c);
+        if (asks == "trench") Trench(c); else if (asks == "build") /* v0.1.8 (ui, item 5): a squad's Build opens its own list (trench line, barbed wire); its Trench button and B are the trench */ { if (c.Planning >= 0) Drop(c); if (_open) _open = false; else OpenMenu(c); } else if (asks == "deconstruct") Deconstruct(c);
         if (!input.Ctrl && input.Take(bar)) { if (c.Planning >= 0) Drop(c); else if (_for == "squad") Trench(c); else if (_open) _open = false; else OpenMenu(c); } // v0.1.1 (A3 note 12): B with nothing in hand opens the menu; the Build button is the panel's own
         if (!input.Ctrl && c.Planning < 0 && c.Direct == DirectView.None && !(_open && Letters.Contains(c.Map["deconstruct"])) && input.Take(c.Map["deconstruct"])) // Build 5: the take-up tool's key opens Deconstruct (the place-rules track makes it smart)
             Deconstruct(c);
@@ -158,6 +158,10 @@ public sealed class WarBar : IPlayPart
     /// <summary>The take-up tool (U, or the panel's Deconstruct), on or off.</summary>
     private void Deconstruct(PlayContext c) { if (c.Planning >= 0) Drop(c); _takeUp = !_takeUp; if (_takeUp) { _open = true; Say("Deconstruct"); } }
     /// <summary>A rifle squad's Trench: the trench line in hand at once; their own engineer digs what is drawn.</summary>
+    /// <summary>v0.1.8 (ui, lead's note 8): a line's card, before it is picked, says how it is laid (a drag does nothing); made once a kind. Once in hand, the panel's help line says it.</summary>
+    private const string LineHow = "Click where it begins, then click each piece. Right click: end.";
+    private readonly Dictionary<int, string> _cardMeans = [];
+    private string CardMeans(in BuildingInfo k) { if (!k.Does.IsLine()) return k.Means; if (!_cardMeans.TryGetValue(k.Number, out var s)) _cardMeans[k.Number] = s = k.Means == "" ? LineHow : k.Means + " " + LineHow; return s; }
     private void Trench(PlayContext c) { foreach (var k in _kinds) if (k.Does == Purpose.Trench && k.By("squad")) { Pick(c, k); Say("Click where the trench begins, then each piece"); return; } }
 
     private void Pick(PlayContext c, in BuildingInfo k)
@@ -262,7 +266,7 @@ public sealed class WarBar : IPlayPart
     /// <summary>Gives the order if the rules allow it; true when given. A chosen group of Engineers, or a Plough, builds it themselves (Group), else whoever is free (-1).</summary>
     private bool Put(PlayContext c, in BuildingInfo k, in Order o, bool more)
     {
-        var line = k.Does.IsLine(); var g = _war!.CanBuild(o); _guess = g; if (!g.Can) { Say(g.Why); if (g.Outside) _edge.Flash(InterfaceData.Now.Influence.Flash); if (!line) _from = null; return false; }
+        var line = k.Does.IsLine(); var g = _war!.CanBuild(o); _guess = g; if (!g.Can) { /* v0.1.8 (ui, item 14): the reason shows once, on the ghost at the cursor (_guess is this click's answer), not again at the bottom */ if (g.Outside) _edge.Flash(InterfaceData.Now.Influence.Flash); if (!line) _from = null; return false; }
         // Build 5 (the owner): no refusal for want of goods: it is ordered and waits for them, like Factorio's blueprints.
         c.Battle.Give(o with { Group = Diggers(c, k), Then = line ? _pieces++ > 0 : more }); /* v0.1.2: Shift+click (and a line's next pieces) go after what the team does, first to last */ c.Deeds.Did("place " + k.Name);
         _one[0] = new UndoRing.Spot(k.Number, o.Force ? Centre(o).X : (o.X + (line ? o.ToX : o.X)) / 2, o.Force ? Centre(o).Y : (o.Z + (line ? o.ToZ : o.Z)) / 2, line); _undo.Placed(_one); /* v0.1.2 (ui-build W4): one step for Ctrl+Z */ if (!g.CanPay) Say(WaitingFor(k.Cost)); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
@@ -304,6 +308,7 @@ public sealed class WarBar : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         Places.GhostHand.Clear(); var dt = Math.Clamp(_now - _drawnAt, 0, 0.25f); _drawnAt = _now;
+        c.DigLabel = false; // v0.1.8 (ui, item 7): set again below while a hole's "Digging in" label shows
         if (_war is null || c.War is null || c.MapOpen || c.Direct != DirectView.None) return; // Build 5 (owner): hidden in first person, back on T
         if (_open || c.Planning >= 0) _have.Refresh(_war); // v0.1.1 (cards, A4.4): what is in store, for the red numbers on the tiles, the card and the placing label
         Waiting(c, ui); // Build 5: ordered ghosts that wait (a flashing icon) and what each waits for under the mouse
@@ -335,9 +340,9 @@ public sealed class WarBar : IPlayPart
                 if (ui is not Ui t) { if (ui.Tile(picture, k.Shown, tile)) Pick(c, k); continue; }
                 if (t.Tile(picture, k.Shown, tile, null, k.Cost, _have.Have)) Pick(c, k);
                 var spot = t.LastTile; var letter = LetterOf(i); if (letter != "") ui.TextAt(spot.At + new Vector2(5, 3), letter, Ui.Glow, 12); // v0.1.2 (board q50): the letters of the page shown
-                if (t.LastHover) { t.Card(picture, k.Shown, k.Means, k.Cost, k.Does == Purpose.Trench ? 0 : k.Seconds /* v0.1.3 (#35): a trench's time is for each metre */, _have.Have, 0, null, null, true, PricePer(k), TimePer(k, false)); hovered = true; } // v0.1.1b (note 11): on top of the menu, not over the middle
+                if (t.LastHover) { t.Card(picture, k.Shown, CardMeans(k), k.Cost, k.Does == Purpose.Trench ? 0 : k.Seconds /* v0.1.3 (#35): a trench's time is for each metre */, _have.Have, 0, null, null, true, PricePer(k), TimePer(k, false)); hovered = true; } // v0.1.1b (note 11): on top of the menu, not over the middle
             }
-            if (!hovered && Planned(c) is { } held && ui is Ui panel) panel.Card(CostCard.BuildingPicture(held.Name), held.Shown, held.Means, held.Cost, TrenchSeconds(held) /* v0.1.3 (#35) */, _have.Have, 0, null, null, true, PricePer(held), TimePer(held, true)); // v0.1.3 (playtest #23): the card of what is in hand stays on the build panel, never over the field
+            if (!hovered && Planned(c) is { } held && ui is Ui panel) panel.Card(CostCard.BuildingPicture(held.Name), held.Shown, held.Means /* v0.1.8 (ui): in hand, the help line above says how to lay it */, held.Cost, TrenchSeconds(held) /* v0.1.3 (#35) */, _have.Have, 0, null, null, true, PricePer(held), TimePer(held, true)); // v0.1.3 (playtest #23): the card of what is in hand stays on the build panel, never over the field
             if (Pages > 1) { ui.Call("build.page"); if (ui.Button(PageWords(), 176)) _page = (_page + 1) % Pages; } // v0.1.2 (board q50): Tab, or this, flips the letters to the next twelve
             ui.Space(2);
             if (_for == "engineers" && c.Planning >= 0 && Planned(c) is { } dug && dug.Does.IsDug()) { ui.Call("build.diggers"); if (ui.Button(_byHands ? "Dug by: labourers" : "Dug by: Engineers", 176)) { _byHands = !_byHands; Say(_byHands ? "Labourers dig it" : "Engineers dig it"); } }
@@ -346,9 +351,9 @@ public sealed class WarBar : IPlayPart
     }
 
     /// <summary>The menu's help line, short (A3 added point 12, note 29): what the mouse does with what is in hand.</summary>
-    private string Help(PlayContext c) => _copy.Holding ? "Click: place. R: turn. Right click: put back" : Planned(c) is not { } k ? _for == "workers" ? "Pick a line" : "Pick a building"
+    private string Help(PlayContext c) => _copy.Holding ? "Click: place. R: turn. Right click: cancel" : Planned(c) is not { } k ? _for == "workers" ? "Pick a line" : "Pick a building"
         : k.Does.IsLine() ? "Click where it begins, then each piece. Shift: straight. Ctrl: no snap. Right click: end"
-        : "Hold and drag: turn. Shift: place more. Right click: put back"; // v0.1.2 (ui-build W4): the left button aims
+        : "Hold and drag: turn. Shift: place more. Right click: cancel"; // v0.1.2 (ui-build W4): the left button aims. v0.1.8 (ui, item 29): "cancel", as everywhere else
 
     private string _pageWords = ""; private int _pageKey = -1;
     /// <summary>"Page 2 of 2 (Tab)", made again only when the page or their number changes.</summary>
@@ -473,8 +478,9 @@ public sealed class WarBar : IPlayPart
             if (mouse is { } m && hovered < 0 && b.Long > 0 && Over(b, k, m)) hovered = i; // v0.1.1 (A3 note 16): one label per outline: buildings have their own (WarLabels); only lines, which have none, are told here
         }
         if (hovered < 0) return; ref var h = ref _mine[hovered]; var kind = _every[h.Kind]; var shortNow = h.Waiting && h.Short != Good.None;
-        var words = h.Built > 0 ? $"Being built, {Done(h.Built)}%" : h.Why != "" ? h.Why : "Waiting for Engineers"; // the rules' own words: "Waiting for iron", "Waiting for Engineers"
+        var words = h.Built > 0 ? kind.Does.IsDug() ? $"Digging in, {Done(h.Built)}%" : $"Being built, {Done(h.Built)}%" : h.Why != "" ? h.Why : "Waiting for Engineers"; // v0.1.8 (ui, item 7): a trench or foxhole being dug says it once, with how far // the rules' own words: "Waiting for iron", "Waiting for Engineers"
         c.Labels.Say(ui, "waits", new Vector2(h.X, h.Z), MathF.Max(2, kind.Height) + 1, Labels.Chosen, words, shortNow ? Waits : Ui.Bone, 14);
+        c.DigLabel = h.Built > 0 && kind.Does.IsDug();
     }
 
     /// <summary>The mouse is over an ordered building's footprint, or near an ordered line.</summary>

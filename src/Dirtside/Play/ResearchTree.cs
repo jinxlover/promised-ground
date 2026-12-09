@@ -128,7 +128,7 @@ public sealed class ResearchTree
         if (!ui.Panel("research tree", "Research  (I closes)", at, size, false)) { ui.EndPanel(); return; }
         ui.Space(size.Y - UiStyle.TitleBar - 2 * UiStyle.Pad + UiStyle.Gap - 1); // a point short, so it never scrolls
         var area = at + new Vector2(0, UiStyle.TitleBar + QueueTall); var areaSize = size - new Vector2(0, UiStyle.TitleBar + QueueTall); _areaSize = areaSize;
-        if (!_fitted && _at.Length > 0) { (_zoom, _pan) = Fit(_at, areaSize); _fitted = true; } // item 22: the whole tree on screen when it opens
+        if (!_fitted && _at.Length > 0) { _at = ResearchLayout.LayToFit(_needs, areaSize - new Vector2(2 * Margin)); (_zoom, _pan) = Fit(_at, areaSize); _fitted = true; } // item 22: the whole tree on screen when it opens. v0.1.8 (ui, item 13): a tall column folds into several, so the cards stay big enough to read
         if (u is not null && u.Over("research tree") && u.Wheel != 0 && Inside(u.Mouse, area, areaSize))
         {
             var was = _zoom; _zoom = Math.Clamp(_zoom * MathF.Pow(1.15f, u.Wheel), 0.3f, 1.6f); var world = (u.Mouse - area - _pan) / was; _pan = u.Mouse - area - world * _zoom;
@@ -136,12 +136,11 @@ public sealed class ResearchTree
         var origin = area + _pan; float cw = ResearchLayout.CardW * _zoom, ch = ResearchLayout.CardH * _zoom;
         Vector2 Corner(int t) => origin + ResearchLayout.Place(_at[t]) * _zoom;
 
-        // lines first, under the cards: right side of the prerequisite to left side of the card, with an elbow halfway between the columns
+        // lines first, under the cards: right side of the prerequisite straight to the left side of the card. v0.1.8 (ui, item 13): one line a link, no shared trunk, so what opens what can be read
         for (var t = 0; t < _techs.Length; t++) foreach (var p in _needs[t])
         {
             var lit = t == _chosen || p == _chosen; var ink = lit ? Bar : IsKnown(p) ? Known with { W = 0.8f } : Line; var width = (lit ? 3f : 2f) * MathF.Max(0.6f, _zoom);
-            var a = Corner(p) + new Vector2(cw, ch / 2); var b = Corner(t) + new Vector2(0, ch / 2); var mx = b.X - (ResearchLayout.StepX - ResearchLayout.CardW) * _zoom / 2;
-            ui.Line2(a, new Vector2(mx, a.Y), ink, width); ui.Line2(new Vector2(mx, a.Y), new Vector2(mx, b.Y), ink, width); ui.Line2(new Vector2(mx, b.Y), b, ink, width);
+            ui.Line2(Corner(p) + new Vector2(cw, ch / 2), Corner(t) + new Vector2(0, ch / 2), ink, width);
         }
 
         var pressedOn = -1; var anyHeld = false;
@@ -261,11 +260,23 @@ public static class ResearchLayout
 {
     public const float CardW = 128, CardH = 140, StepX = 150, StepY = 160; // Build 5 (item 22): closer (was 152 tall on steps of 196 x 172)
 
+    /// <summary>v0.1.8 (ui, item 13): the layout that shows the cards biggest in an area of this size: <see cref="Lay"/> with each depth's column folded at the best number of rows.</summary>
+    public static (int Col, int Row)[] LayToFit(IReadOnlyList<int[]> needs, Vector2 room)
+    {
+        var best = Lay(needs); var bestZoom = Zoom(best, room); for (var most = needs.Count; most >= 1; most--) { var at = Lay(needs, most); var z = Zoom(at, room); if (z > bestZoom + 0.001f) { best = at; bestZoom = z; } }
+        return best;
+    }
+    private static float Zoom((int Col, int Row)[] at, Vector2 room)
+    {
+        if (at.Length == 0) return 1; int cols = 0, rows = 0; foreach (var (c, r) in at) { cols = Math.Max(cols, c); rows = Math.Max(rows, r); }
+        var whole = Place((cols, rows)) + new Vector2(CardW, CardH); return MathF.Min(1, MathF.Min(room.X / whole.X, room.Y / whole.Y));
+    }
+
     /// <summary>The top left corner of a card at this place, at zoom 1.</summary>
     public static Vector2 Place((int Col, int Row) at) => new(at.Col * StepX, at.Row * StepY);
 
     /// <param name="needs">For each card, the cards it needs (their indices in the same list). Loops and wrong numbers are skipped.</param>
-    public static (int Col, int Row)[] Lay(IReadOnlyList<int[]> needs)
+    public static (int Col, int Row)[] Lay(IReadOnlyList<int[]> needs, int mostRows = int.MaxValue)
     {
         var n = needs.Count; var depth = new int[n]; var state = new byte[n]; for (var i = 0; i < n; i++) Depth(i, needs, depth, state);
         var children = new List<int>[n]; for (var i = 0; i < n; i++) children[i] = []; for (var i = 0; i < n; i++) foreach (var p in needs[i]) if ((uint)p < (uint)n && p != i) children[p].Add(i);
@@ -275,7 +286,11 @@ public static class ResearchLayout
         for (var c = 0; c < cols; c++) Pack(inCol[c], row, i => c == 0 ? inCol[0].IndexOf(i) : Middle(needs[i], row, n, row[i]));
         // then, right to left: what others need moves near the middle of those
         for (var c = cols - 2; c >= 0; c--) Pack(inCol[c], row, i => children[i].Count == 0 ? row[i] : Middle([.. children[i]], row, n, row[i]));
-        var at = new (int, int)[n]; for (var i = 0; i < n; i++) at[i] = (depth[i], (int)row[i]); return at;
+        var at = new (int, int)[n]; var tallest = 0f; for (var i = 0; i < n; i++) tallest = MathF.Max(tallest, row[i] + 1);
+        if (tallest <= mostRows) { for (var i = 0; i < n; i++) at[i] = (depth[i], (int)row[i]); return at; }
+        // v0.1.8 (ui, item 13): too tall: each depth's cards, in their order, fill columns of mostRows from the top; the next depth starts right of them
+        var first = 0; for (var c = 0; c < cols; c++) { var order = inCol[c].OrderBy(i => row[i]).ThenBy(i => i).ToArray(); for (var k = 0; k < order.Length; k++) at[order[k]] = (first + k / mostRows, k % mostRows); first += Math.Max(1, (order.Length + mostRows - 1) / mostRows); }
+        return at;
     }
 
     private static int Depth(int i, IReadOnlyList<int[]> needs, int[] depth, byte[] state)

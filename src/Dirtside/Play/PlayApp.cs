@@ -503,10 +503,10 @@ public sealed partial class PlayApp : IKeysHost
     {
         if (c.War is not { } war) { var t = _sim!.Tally; var n = 0; _counts[n++] = new("People", "Ppl", t.Men); if (t.Down > 0) _counts[n++] = new("Down", "Dn", t.Down); _counts[n++] = new("Bugs", "Bugs", t.Bugs, true); return n; }
         if (war.Tick - _countsAt >= 10 || war.Tick < _countsAt) { _countsAt = war.Tick; _warNow = war.War; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) if (b.Now) _knownBugs += b.Able; } // v0.1.2 (defences W3; 3-hour run issue 3): only bugs seen now
-        var w = _warNow; if (w.Population != _popUsed || w.PopulationCap != _popCap || w.Labourers != _popLab || w.Soldiers + w.Engineers != _popSol)
+        var w = _warNow; if (w.Population != _popUsed || w.PopulationCap != _popCap || w.Labourers != _popLab || w.Soldiers * 4096 + w.Engineers != _popSol)
         {
-            _popUsed = w.Population; _popCap = w.PopulationCap; _popLab = w.Labourers; _popSol = w.Soldiers + w.Engineers; // v0.1.2 (economy W1): words made again only when a number changes
-            _popText = string.Create(CultureInfo.InvariantCulture, $"{w.Population} / {w.PopulationCap}"); _popTip = string.Create(CultureInfo.InvariantCulture, $"Population\nLabourers {w.Labourers}\nSoldiers {w.Soldiers + w.Engineers}\nRoom {Math.Max(0, w.PopulationCap - w.Population)}");
+            _popUsed = w.Population; _popCap = w.PopulationCap; _popLab = w.Labourers; _popSol = w.Soldiers * 4096 + w.Engineers; // v0.1.2 (economy W1): words made again only when a number changes
+            _popText = string.Create(CultureInfo.InvariantCulture, $"{w.Population} / {w.PopulationCap}"); _popTip = string.Create(CultureInfo.InvariantCulture, $"Population\nLabourers {w.Labourers}\nSoldiers {w.Soldiers}\nEngineers {w.Engineers}{(w.Population - w.Labourers - w.Soldiers - w.Engineers is > 0 and var drivers ? $"\nDrivers {drivers}" : "")}\nRoom {Math.Max(0, w.PopulationCap - w.Population)}"); // v0.1.8 (ui, item 24): each kind once, as the bar names them; the rest of the count are the vehicles' drivers
         }
         _counts[0] = new("Population", "Pop", w.Population, Text: _popText, Icon: "population", Tip: _popTip, Warn: w.Population >= w.PopulationCap); // v0.1.2 (economy W1): used / cap, the hover says who and how much room
         if (w.LabourersIdle != _labFree || w.Labourers != _labAll) { _labFree = w.LabourersIdle; _labAll = w.Labourers; _labText = string.Create(CultureInfo.InvariantCulture, $"{Math.Max(0, w.LabourersIdle)} / {w.Labourers}"); } // v0.1.4 (note 7): free / owned, made again only when a number changes
