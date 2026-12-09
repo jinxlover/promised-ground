@@ -35,6 +35,10 @@ public sealed record CrowdSource(Model Model, AnimClip[] Clips, Dictionary<strin
     /// <summary>v0.1.6 (fp): a first-person model's own clips for the held view, by act (body.json "held": {"Aim": "tube_aim", ...}, each one of its extras): the launcher's
     /// arms hold the tube on his shoulder, not where the rifleman's clips hold a rifle. Empty: the held view plays the acts' clips.</summary>
     public Dictionary<string, int> Held { get; init; } = [];
+    /// <summary>v0.1.8 (fp, round 15: the rifle's reload showed no cell change): parts made of whole materials, not joints (body.json parts: {"name": "cell", "materials": [3],
+    /// "shows": [4]}): the triangles of each material in "materials" are that part's (hidden when it is lost); those in "shows" are seen only while it is lost. The first-person
+    /// rifle's cell in the weapon is one, the fresh cell in his right hand the other; HeldView takes the part off while the hand has the cell out. By material number.</summary>
+    public Dictionary<int, (string Part, bool Shows)> PartMaterials { get; init; } = [];
 }
 
 /// <summary>One kind ready to draw: packed levels of detail, every clip baked to rows of joint matrices, acts by number.</summary>
@@ -211,7 +215,12 @@ public sealed partial class CrowdKind
                     var loaded = AnimClip.Load(path); man.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded);
                 }
             var parts = new List<(string, string[])>();
-            if (root.TryGetProperty("parts"u8, out var list)) foreach (var p in list.EnumerateArray()) parts.Add((p.GetProperty("name"u8).GetString()!, [.. p.GetProperty("joints"u8).EnumerateArray().Select(j => j.GetString()!)]));
+            var partMaterials = new Dictionary<int, (string, bool)>();
+            if (root.TryGetProperty("parts"u8, out var list)) foreach (var p in list.EnumerateArray())
+                {
+                    var partName = p.GetProperty("name"u8).GetString()!; parts.Add((partName, p.TryGetProperty("joints"u8, out var pj) ? [.. pj.EnumerateArray().Select(j => j.GetString()!)] : []));
+                    foreach (var (key, shows) in new[] { ("materials", false), ("shows", true) }) if (p.TryGetProperty(key, out var pm)) foreach (var m in pm.EnumerateArray()) partMaterials[m.GetInt32()] = (partName, shows); // v0.1.8 (fp)
+                }
             var sockets = new Dictionary<string, string>(); if (root.TryGetProperty("sockets"u8, out var so)) foreach (var s in so.EnumerateObject()) sockets[s.Name] = s.Value.GetString()!;
             var looks = new Dictionary<string, CrowdLook>();
             if (root.TryGetProperty("looks"u8, out var lo)) foreach (var l in lo.EnumerateObject().Where(l => l.Value.TryGetProperty("shell"u8, out _))) // a look without a shell colour leaves the textures as they are
@@ -231,7 +240,7 @@ public sealed partial class CrowdKind
             var held = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             if (root.TryGetProperty("held"u8, out var he)) foreach (var h in he.EnumerateObject()) // v0.1.6 (fp): a listed clip that isn't one of his extras is a load error naming the file
                     held[h.Name] = extra.TryGetValue(h.Value.GetString()!, out var hc) ? hc : throw new AssetException(json, $"the held clip '{h.Value.GetString()}' is not one of its extras");
-            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra, Stowed = stowed, Held = held };
+            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra, Stowed = stowed, Held = held, PartMaterials = partMaterials };
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException)
         {
@@ -369,12 +378,16 @@ public sealed partial class CrowdKind
         int Joint(string name) { var j = Array.IndexOf(bones.Names, name); return j >= 0 ? j : throw new AssetException(model.Path, $"there is no joint called '{name}'"); }
         // The simulation's part order decides the bits; a file that names other parts is wrong.
         var partOf = Enumerable.Repeat((byte)255, n).ToArray(); var partNames = info.Parts.Count > 0 ? info.Parts.ToArray() : [.. source.Parts.Select(p => p.Name)]; var partJoint = new int[partNames.Length]; Array.Fill(partJoint, -1);
+        // v0.1.8 (fp): a part made of materials alone (the first-person cell) is the picture's own, never the simulation's: it takes the next bit after the simulation's parts.
+        foreach (var (name, joints) in source.Parts) if (joints.Length == 0 && Array.IndexOf(partNames, name) < 0) { partNames = [.. partNames, name]; partJoint = [.. partJoint, -1]; }
         foreach (var (name, joints) in source.Parts)
         {
             var bit = Array.IndexOf(partNames, name); if (bit < 0) { say($"{info.Name}: the simulation knows no part '{name}', so it never comes off"); continue; }
-            if (bit > 15) throw new AssetException(model.Path, "more than 16 breakable parts"); foreach (var j in joints) partOf[Joint(j)] = (byte)bit; partJoint[bit] = Joint(joints[0]);
+            if (bit > 15) throw new AssetException(model.Path, "more than 16 breakable parts"); if (joints.Length == 0) continue; foreach (var j in joints) partOf[Joint(j)] = (byte)bit; partJoint[bit] = Joint(joints[0]);
         }
-        foreach (var (name, i) in partNames.Select((p, i) => (p, i))) if (partJoint[i] < 0 && source.Parts.Count > 0) say($"{info.Name}: part '{name}' is missing from its files");
+        var partOfMaterial = new Dictionary<int, uint>(); // v0.1.8 (fp): CrowdLod.Pack's part of a material's every point (16 + bit: seen only while that part is lost)
+        foreach (var (m, (name, shows)) in source.PartMaterials) if (Array.IndexOf(partNames, name) is var mb and >= 0 and < 16) partOfMaterial[m] = (shows ? 16u : 0u) + (uint)mb; else say($"{info.Name}: material {m}'s part '{name}' is not one of its parts");
+        foreach (var (name, i) in partNames.Select((p, i) => (p, i))) if (partJoint[i] < 0 && source.Parts.Count > 0 && !source.PartMaterials.Values.Any(v => v.Part == name)) say($"{info.Name}: part '{name}' is missing from its files");
         var clips = new Baked[source.Clips.Length + 1]; var frames = 1 + source.Clips.Sum(c => c.FrameCount); var rows = new Vector4[frames * n * 3]; var pose = new Pose(n); var palette = new Matrix4x4[n]; var at = 0;
         void Keep() { for (var j = 0; j < n; j++) { ref var m = ref palette[j]; var o = (at * n + j) * 3; rows[o] = new(m.M11, m.M21, m.M31, m.M41); rows[o + 1] = new(m.M12, m.M22, m.M32, m.M42); rows[o + 2] = new(m.M13, m.M23, m.M33, m.M43); } at++; }
         for (var c = 0; c < source.Clips.Length; c++)
@@ -421,7 +434,7 @@ public sealed partial class CrowdKind
         var lods = new List<CrowdLod>(); var given = model.Lods.Select(l => l.Parts).ToList(); var first = given[0].Sum(p => p.Indices.Length / 3);
         if (given.Count < 2 && first > 2500) { given.Add(Simpler(given[0], Math.Max(1800, first / 8))); }
         if (given.Count < 3 && first > 600) { given.Add(Simpler(given[^1], Math.Max(300, first / 60))); }
-        foreach (var parts in given.Take(3)) lods.Add(CrowdLod.Pack(model, parts, partOf));
+        foreach (var parts in given.Take(3)) lods.Add(CrowdLod.Pack(model, parts, partOf, partOfMaterial));
         static IReadOnlyList<ModelPart> Simpler(IReadOnlyList<ModelPart> p, int t) => CrowdLod.Coarser(p, t);
 
         // A sphere round everything the body does in any clip, from its simplest level.

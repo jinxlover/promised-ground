@@ -10,7 +10,7 @@
    "speed": 1.165
   },
   "Run": {
-   "clip": "run",
+   "clip": "aim",
    "speed": 3.28
   },
   "Crawl": {
@@ -199,6 +199,20 @@
    "name": "halves",
    "joints": [
     "Hips"
+   ]
+  },
+  {
+   "name": "cell",
+   "joints": [],
+   "materials": [
+    3,
+    7,
+    10
+   ],
+   "shows": [
+    4,
+    8,
+    11
    ]
   }
  ],

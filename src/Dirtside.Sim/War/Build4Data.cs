@@ -13,21 +13,28 @@ public sealed partial class BattleData
     /// MoveSpread: times the spread while the driven man moves. SquadFollow: metres from their places beyond which his squad is placed round the driven man again (steer-rules).
     /// ChaseBack, ChaseUp: a driven vehicle's chase camera, metres behind and above the hull (steer-look). Room (v0.1.6, fp round 13): metres between the driven man's middle and any other
     /// man's that the others keep, standing or walking (their own push apart is for men side by side; in first person a mate that close filled the corner of the picture).
-    /// RoomAhead, RoomCone (v0.1.7b, fp round 15): in front of his look, within RoomCone degrees of it, the room is RoomAhead metres (a kneeling mate 1.6 m in front still filled the corner); RoomTurn: degrees a second the room ahead follows his look.</summary>
+    /// RoomAhead, RoomCone (v0.1.7b, fp round 15): in front of his look, within RoomCone degrees of it, the room is RoomAhead metres (a kneeling mate 1.6 m in front still filled the corner); RoomTurn: degrees a second the room ahead follows his look.
+    /// SquadBack (v0.1.8, fp): his squad follows him in a line this many metres behind him, across his look. Lane, LaneWide (v0.1.8): his line of fire, Lane metres ahead and LaneWide
+    /// metres either side of it, that men in the open walking down it or standing in it step out of (they walked single file down it and a rocket killed three). LanePush: m/s of that
+    /// step at the lane's middle (less towards its edge). LanePass (degrees): a man whose way is more than this off the lane's is crossing it and passes. LaneAlong, LaneSlack (m): a post
+    /// inside the lane counts as reached beside it, within LaneAlong metres along the lane and LaneSlack metres outside its edge.</summary>
     public sealed record SteerData(float CrouchSpeed = 0.6f, float ProneSpeed = 0.35f, float Eye = 1.65f, float CrouchEye = 1.1f, float ProneEye = 0.5f, float Fov = 70, float AdsFov = 40, float ScopeFov = 15,
         float Mouse = 0.12f, float FollowFrom = 15, float AdsSpread = 0.6f, float HipSpread = 1.3f, float PredictEase = 10, float ShoulderRight = 0.6f, float ShoulderBack = 2.2f, float ShoulderUp = 0.4f,
-        float FarClamp = 1200, SteerTruckData? Truck = null, float MoveSpread = 1.6f, float SquadFollow = 15, float ChaseBack = 9, float ChaseUp = 4.5f, HeldData? Held = null, SteerRocketData? RocketTruck = null, float Room = 1.6f, float RoomAhead = 3.2f, float RoomCone = 55, float RoomTurn = 120);
+        float FarClamp = 1200, SteerTruckData? Truck = null, float MoveSpread = 1.6f, float SquadFollow = 15, float ChaseBack = 9, float ChaseUp = 4.5f, HeldData? Held = null, SteerRocketData? RocketTruck = null, float Room = 1.6f, float RoomAhead = 3.2f, float RoomCone = 55, float RoomTurn = 120,
+        float SquadBack = 5, float Lane = 40, float LaneWide = 1.5f, float LanePush = 4, float LanePass = 50, float LaneAlong = 1, float LaneSlack = 0.5f);
     /// <summary>Build 5 (V 5c and the owner's AAA feel; fp W1): the first-person arms, legs and rifle. ViewFov and Near: the held view's own lens (degrees, m); WorldNear: the world's near plane
     /// while driven (m, moved out of code); Hip and Sights: where the rifle sits (m: right, up, forward; arrays); AdsTime: seconds to the sights; bob, breath and lag of the arms; kick of the
     /// picture (KickBack m, KickUp degrees, KickBackSights m, Settle s, ViewShake degrees); recoil that moves the real aim (KickPitch, KickYaw degrees a shot; Recover degrees a second back);
     /// SprintDrop (m) and SprintTilt (degrees): the arms while sprinting; Slide: seconds of a slide, SlideSpeed: share of the run speed; HitMark, KillMark: seconds the marks show;
     /// the legs view: EyeForward (m the eye sits ahead of the body's middle) and BodyDown (m of body drawn below the eye). v0.1.5: EyeRelief (m from the eye to a weapon's own rear sight
     /// down the sights, when its first-person model has sights); HipTurn (degrees at the hip: muzzle right, muzzle up, cant); SprintTurn (degrees sprinting, the same way round, on the run clip's own carry).
-    /// v0.1.6 (fp): TubeHip (m right, up, ahead of the eye): where the launcher's tube joint sits off the sights, on his shoulder (his own held clips; no hip turn, no sprint turn).</summary>
+    /// v0.1.6 (fp): TubeHip (m right, up, ahead of the eye): where the launcher's tube joint sits off the sights, on his shoulder (his own held clips; no hip turn, no sprint turn).
+    /// v0.1.8 (fp): CellOut, CellIn: shares of the reload between which the weapon's cell is out of it and in his right hand (the first-person reload clip: the hand pulls it at CellOut and strikes the fresh one home at CellIn).</summary>
     public sealed record HeldData(float ViewFov = 55, float Near = 0.02f, float WorldNear = 0.08f, float[]? Hip = null, float[]? Sights = null, float AdsTime = 0.18f, float BobHeight = 0.012f,
         float BobSide = 0.008f, float Breath = 0.003f, float Lag = 0.06f, float KickBack = 0.035f, float KickUp = 1.2f, float KickBackSights = 0.02f, float Settle = 0.12f, float ViewShake = 0.3f,
         float KickPitch = 0.6f, float KickYaw = 0.25f, float Recover = 6, float SprintDrop = 0.12f, float SprintTilt = 25, float Slide = 0.8f, float SlideSpeed = 1.3f, float HitMark = 0.15f,
-        float KillMark = 0.5f, float EyeForward = 0.12f, float BodyDown = 1.2f, float EyeRelief = 0.15f, float[]? HipTurn = null, float[]? SprintTurn = null, float[]? TubeHip = null, float Eyepiece = 0.44f);
+        float KillMark = 0.5f, float EyeForward = 0.12f, float BodyDown = 1.2f, float EyeRelief = 0.15f, float[]? HipTurn = null, float[]? SprintTurn = null, float[]? TubeHip = null, float Eyepiece = 0.44f,
+        float CellOut = 0.27f, float CellIn = 0.645f);
     /// <summary>Build 5: the Sower driven by hand (sower W3): its aim view's field of view (degrees).</summary>
     public sealed record SteerRocketData(float ScopeFov = 20);
     /// <summary>The gun truck driven by hand: gun traverse (rad/s), the gunner's sight (degrees), how its steering falls with speed.</summary>

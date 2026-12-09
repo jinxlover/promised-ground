@@ -621,22 +621,24 @@ Lit rocket(Event e, uint what, uint j)
         o.amb.w = 0.05;
         return o;
     }
-    if (j < 30u)
+    if (j < 14u)
     {
-        // Launch smoke: the charge's grey puff round the mouth, some of it carried a little way after the missile.
-        float life = 2.5 + 2.0 * r.x, s = t / life;
+        // Launch smoke at the mouth. v0.1.8 (fp, round 15 l5_fire: a white cloud 1-3 m in front of the shooter filled his whole view): the tube is recoilless, so its charge
+        // leaves by the back (puffs 14-29 join the back-blast below); the mouth gives only a thin grey wisp, carried fast down the missile's first metres and soon gone.
+        float life = 1.2 + 1.2 * r.x, s = t / life;
         if (s >= 1.0)
             return none();
-        vec3 v = normalize(d * (0.4 + 1.2 * r.y) + (side * (r.z - 0.5) + up * (r2.x - 0.4)) * 1.2) * (2.0 + 6.0 * r2.y);
-        vec3 p = from + v * ((1.0 - exp(-3.0 * t)) / 3.0) + pc.b.xyz * 0.6 * t + vec3(0.0, 0.3 * t, 0.0);
-        return puff(p, (0.25 + 0.2 * r.w) * (1.0 + 2.5 * (1.0 - exp(-t / 0.8))), vec3(0.52, 0.51, 0.49), 0.55 * smoothstep(0.0, 0.04, t) * pow(1.0 - s, 1.3), r2.z, s);
+        vec3 v = normalize(d * (1.0 + 2.0 * r.y) + (side * (r.z - 0.5) + up * (r2.x - 0.4)) * 0.35) * (5.0 + 10.0 * r2.y);
+        vec3 p = from + d * 0.4 + v * ((1.0 - exp(-2.0 * t)) / 2.0) + pc.b.xyz * 0.6 * t + vec3(0.0, 0.3 * t, 0.0);
+        return puff(p, (0.1 + 0.08 * r.w) * (1.0 + 1.5 * (1.0 - exp(-t / 0.8))), vec3(0.52, 0.51, 0.49), 0.18 * smoothstep(0.0, 0.04, t) * pow(1.0 - s, 1.5), r2.z, s);
     }
-    // The back-blast: dust and smoke thrown out of the back of the tube in a cone, kicked up from the ground behind him (TrailEmitter.BackblastAt).
+    // The back-blast: dust and smoke thrown out of the back of the tube in a cone, kicked up from the ground behind him (TrailEmitter.BackblastAt). v0.1.8: with the charge's
+    // smoke (puffs 14-29), and born half a metre out of the tube's back, so its first puffs never sit on the shooter's own eye beside it.
     float life = 3.5 * (0.55 + 0.45 * r.x);
     if (t >= life)
         return none();
     vec3 dir = normalize(-d + side * (r.y - 0.5) * 1.1 + vec3(0.0, (r.z - 0.25) * 0.5, 0.0));
-    vec3 p = back + dir * (6.0 + 22.0 * r.w) * ((1.0 - exp(-3.2 * t)) / 3.2) + (pc.b.xyz * 0.8 + vec3(0.0, 0.25, 0.0)) * t;
+    vec3 p = back + dir * (0.5 + (6.0 + 22.0 * r.w) * ((1.0 - exp(-3.2 * t)) / 3.2)) + (pc.b.xyz * 0.8 + vec3(0.0, 0.25, 0.0)) * t;
     p.y = max(p.y, back.y - 1.1);
     float radius = (0.35 + 0.3 * r2.x) * (1.0 + 3.2 * (1.0 - exp(-t / 0.9)));
     return puff(p, radius, mix(LOOK(LOOK_DUST) * 1.6, vec3(0.40, 0.38, 0.35), r2.y * 0.6), 0.75 * clamp(t / 0.03, 0.0, 1.0) * pow(1.0 - t / life, 1.3), r2.z, t / life);

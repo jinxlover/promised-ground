@@ -165,7 +165,11 @@ public sealed partial class BattleSim
         for (var m = 0; m < q.Count; m++) { var j = q.First + m; if (j == i || !_b[j].Able) continue; x += q.PostX[m]; z += q.PostZ[m]; n++; }
         if (n == 0) return; x /= n; z /= n; var from = _d.Steer.SquadFollow; var near = (x - b.X) * (x - b.X) + (z - b.Z) * (z - b.Z) < from * from;
         if (_steerStay) { if (near) _steerStay = false; return; } if (near) return; // sent away by the player: they stay until he rejoins them
-        var o = new Told(OrderKind.Move, q.I, b.X, b.Z); if (q.Band >= 0) GiveToBand(_squads[q.Band], o); else GiveSquad(q, o);
+        // v0.1.8 (fp, round 15: placed round him, half of them stood in front and walked single file down his line of fire): a line across his look, steer.squadBack metres behind him,
+        // facing where he looks (a drawn line: they face left of it as one looks along it, BattleSim.Hands.cs FrameOf).
+        var yaw = float.IsFinite(_steerRoomYaw) ? _steerRoomYaw : b.Yaw; float fx = MathF.Sin(yaw), fz = MathF.Cos(yaw), back = _d.Steer.SquadBack, half = MathF.Max(1, n - 1) * _d.Commands.Space / 2; // one man: still a line, a space long
+        float cx = b.X - fx * back, cz = b.Z - fz * back; // along the line: (fz, -fx), so its left is his look
+        var o = new Told(OrderKind.Move, q.I, cx - fz * half, cz + fx * half, cx + fz * half, cz - fx * half, What: 1); if (q.Band >= 0) GiveToBand(_squads[q.Band], o); else GiveSquad(q, o);
     }
 
     /// <summary>The driven man's hands: weapon swap (a launcher's tube), reload, grenade, fire. One thread.</summary>

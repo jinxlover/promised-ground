@@ -123,6 +123,8 @@ public sealed class HeldView : IHeldPass
 
     private readonly CrowdPass _pass; private readonly CrowdKind[] _kinds; private readonly HeldRig?[] _rigs; private readonly int[] _fpOf; private readonly Func<int, (bool Ok, int Kind, uint Look, ushort Lost)> _driven;
     private readonly Func<BattleData.HeldData> _numbers; private HeldFeel _feel; private int _body = -1; private float _lastTime = float.NaN;
+    /// <summary>v0.1.8 (fp): by kind, the bit of its "cell" part (the weapon's cell, CrowdSource.PartMaterials), 0 when it has none.</summary>
+    private readonly ushort[] _cellBit;
     /// <summary>The held view's depth is squeezed into this much of the nearest end (reversed depth: 1 is the near plane), in front of the whole world.</summary>
     public const float Sliver = 0.995f; // RT: the ambient rays skip this stretch of depth (Render/Rt/RtAmbientPass.cs)
 
@@ -139,7 +141,12 @@ public sealed class HeldView : IHeldPass
     {
         _pass = pass; _kinds = kinds; _fpOf = fpOf; _driven = driven; _numbers = numbers; _rigs = new HeldRig?[kinds.Length];
         for (var k = 0; k < kinds.Length; k++) if (kinds[k].Human && (Array.IndexOf(fpOf, k) >= 0 || CrowdPass.HeldParts(kinds[k]) != 0)) { var r = HeldRig.Of(kinds[k]); if (r.Ok) _rigs[k] = r; }
+        _cellBit = new ushort[kinds.Length]; for (var k = 0; k < kinds.Length; k++) if (Array.IndexOf(kinds[k].PartNames, "cell") is var b and >= 0 and < 16) _cellBit[k] = (ushort)(1 << b);
     }
+
+    /// <summary>v0.1.8 (fp, round 15: the rifle's reload showed no cell change): between held.cellOut and held.cellIn of the reload the cell is out of the weapon and in his right hand
+    /// (its part is taken off the weapon; the hand's cell shows only while it is off). The first-person reload clip pulls it and strikes the fresh one home at those shares.</summary>
+    public static ushort CellOut(ushort bit, float reload, BattleData.HeldData h) => bit != 0 && reload > 0 && reload >= h.CellOut && reload < h.CellIn ? bit : (ushort)0;
 
     /// <summary>The kind drawn in the held view for a man of this kind, and whether all of it is drawn (the first-person model) or its arms and rifle alone; -1 none.</summary>
     public int HeldKind(int kind, out bool whole)
@@ -157,7 +164,7 @@ public sealed class HeldView : IHeldPass
         var h = _numbers(); var forward = frame.Forward.LengthSquared() > 0.5f ? Vector3.Normalize(frame.Forward) : DirectForward(hands.Yaw, hands.Pitch);
         var dt = float.IsFinite(_lastTime) && _feel.Started ? Math.Clamp(frame.Time - _lastTime, 0, 0.1f) : 0; _lastTime = frame.Time;
         if (!Pose(_kinds[held], _rigs[held]!, h, hands, ref _feel, frame.CameraPosition, forward, dt, out var body, out var sight)) return; Sight = sight; Current = this;
-        body.Look = held == kind ? look : (uint)_kinds[held].FirstLook | look & 0xFFFF0000u; body.Lost = lost; body.OldPlace.W = 0.5f;
+        body.Look = held == kind ? look : (uint)_kinds[held].FirstLook | look & 0xFFFF0000u; body.Lost = (ushort)(lost | CellOut(_cellBit[held], hands.Reload, h)); body.OldPlace.W = 0.5f;
         var aspect = frame.ScreenWidth / (float)Math.Max(1, frame.ScreenHeight); var vp = Lens(frame.CameraPosition, forward, aspect, h);
         Holding = _pass.Hold(held, whole, body, Jittered(vp, frame), Sliver);
     }
@@ -209,10 +216,10 @@ public sealed class HeldView : IHeldPass
         var still = 1 - ads * 0.6f;
 
         // The clip: reload (its progress), a shot, the run while sprinting, else the aim held.
-        var play = hands.Reload > 0 ? rig.Reload : feel.FireFor > 0 ? rig.Fire : sprint > 0.5f ? rig.Run : rig.Aim;
+        var running = hands.Reload <= 0 && feel.FireFor <= 0 && sprint > 0.5f; var play = hands.Reload > 0 ? rig.Reload : feel.FireFor > 0 ? rig.Fire : running ? rig.Run : rig.Aim; /* v0.1.8 review: the run's pace by this, not by its clip (the sergeant's run is his aim clip) */
         if (play.Clip != feel.Clip) { feel.OldClip = feel.Clip; feel.OldT = feel.ClipT; feel.Mix = 1; feel.Clip = play.Clip; feel.ClipT = 0; }
         ref readonly var clip = ref kind.Clips[Math.Min(play.Clip, kind.Clips.Length - 1)];
-        feel.ClipT = hands.Reload > 0 ? hands.Reload * clip.Length : feel.ClipT + dt * (play.Clip == rig.Run.Clip && play.Speed > 0 ? Math.Clamp(hands.Speed / play.Speed, 0.5f, 2) : 1);
+        feel.ClipT = hands.Reload > 0 ? hands.Reload * clip.Length : feel.ClipT + dt * (running && play.Speed > 0 ? Math.Clamp(hands.Speed / play.Speed, 0.5f, 2) : 1);
         feel.Mix = MathF.Max(0, feel.Mix - dt / 0.15f); var oldClip = kind.Clips[Math.Min(feel.OldClip, kind.Clips.Length - 1)];
         var now = FrameOf(clip, feel.ClipT, play.Hold || hands.Reload > 0 || play.Clip == rig.Fire.Clip && play.Clip != rig.Aim.Clip);
         var old = feel.OldClip == rig.Aim.Clip && ads > 0.5f ? rig.Frame : FrameOf(oldClip, feel.OldT, false);

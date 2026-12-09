@@ -28,11 +28,11 @@ public sealed partial class BattleSim
             var rise = _g.Walk(b.X + ux * 1.2f, b.Z + uz * 1.2f) - _g.Walk(b.X, b.Z); var hill = b.InTrench ? 1 : 1 / (1 + 1.4f * Math.Clamp(rise, -0.2f, 1.6f)); var go = want * hill * slow; if (_w is not null && _g.Water(b.X, b.Z) is > 0 and var deep) go *= 1 - _d.March.Wading * deep; if (_field.Land is { } soaked && soaked.Liquid.Wade(b.X, b.Z, out var blood, out var juice)) go *= 1 - Wading(b, juice) * MathF.Min(1, blood / 1.2f); /* Build 5: blood and bug juice slow the feet (juice more: thick and sticky) */ go *= GroundSlow(i) * StancePace(i); /* v0.1.2 (C0 hooks): wire and traps (defences W3), the stance (entrench W2) */ side = Math.Clamp(side, -1, 1) * want * 0.75f; wx = ux * go - uz * side; wz = uz * go + ux * side;
         }
         var push = MathF.Sqrt(px * px + pz * pz); if (want < 0.05f && push < 0.35f) { px = pz = 0; }
-        if (!over) Room(i, ref b, ref px, ref pz); // after the standing threshold: the room is kept by a man standing still too
+        if (!over) Room(i, ref b, ref px, ref pz, ux, uz, want); // after the standing threshold: the room is kept by a man standing still too
         push = MathF.Sqrt(px * px + pz * pz); { var most = k.Radius > 1 ? 3.6f : 2.4f; if (push > most) { px *= most / push; pz *= most / push; } }
         var a = MathF.Min(1, k.Accel * Dt / MathF.Max(0.5f, want) + 0.08f); b.VX += (wx - b.VX) * a; b.VZ += (wz - b.VZ) * a; if (want < 0.05f && MathF.Abs(b.VX) + MathF.Abs(b.VZ) < 0.05f) b.VX = b.VZ = 0;
         float nx = b.X + (b.VX + px) * Dt, nz = b.Z + (b.VZ + pz) * Dt; var edge = half - 2;
-        if (!over && !b.InTrench && _task[i].Node < 0) RoomEdge(i, in b, ref nx, ref nz); // v0.1.7 (fp): in the open nobody steps into the driven man's room; the push alone let a man walking to a post inside it stand 0.6 m from his face. v0.1.7 review: not for a man bound for a trench post, who must reach the trench line to drop in
+        if (!over && !b.InTrench && _task[i].Node < 0) RoomEdge(i, in b, ref nx, ref nz, ux, uz, want); // v0.1.7 (fp): in the open nobody steps into the driven man's room; the push alone let a man walking to a post inside it stand 0.6 m from his face. v0.1.7 review: not for a man bound for a trench post, who must reach the trench line to drop in
         if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Stuck(nx, nz) && !_g.Stuck(b.X, b.Z)) { if (!_g.Stuck(nx, b.Z)) nz = b.Z; else if (!_g.Stuck(b.X, nz)) nx = b.X; else { nx = b.X; nz = b.Z; } }
         b.X = Math.Clamp(nx, -edge, edge); b.Z = Math.Clamp(nz, -edge, edge); if (face && b.VX * b.VX + b.VZ * b.VZ > 0.09f) { b.Yaw = Turn(b.Yaw, MathF.Atan2(b.VX, b.VZ), k.Turn * Dt); if (b.Side == Side.Bugs) b.AimYaw = b.Yaw; }
         // Nobody stays stuck: too little way for a while, and he goes round on the freer side (v0.1.2, squads W4: no longer a coin; walkers to a place are watched by GoTo, the rest here).
@@ -45,10 +45,12 @@ public sealed partial class BattleSim
     /// about 0.5 m in a trench). Not for a man working a fixed place (a gun's crew at its post, a vehicle's driver or hand): his post is where the work is, and he would walk in place.
     /// Only the driven man is looked at, so the others' neighbour reach is not widened.
     /// </summary>
-    private void Room(int i, ref Body b, ref float px, ref float pz)
+    private void Room(int i, ref Body b, ref float px, ref float pz, float ux, float uz, float want)
     {
         var d0 = RoomOf(i, in b); if (d0 < 0) return; ref readonly var m = ref _s[d0];
-        float dx = b.X - m.X, dz = b.Z - m.Z, d = MathF.Sqrt(dx * dx + dz * dz), room = RoomAt(in m, dx, dz, d); if (d >= room) return;
+        float dx = b.X - m.X, dz = b.Z - m.Z, d = MathF.Sqrt(dx * dx + dz * dz), room = RoomAt(in m, dx, dz, d);
+        if (!b.InTrench && _task[i].Node < 0 && !Crossing(ux, uz, want) && InLane(i, dx, dz, out var sx, out var sz) is > 0 and var deep) { var w = deep / _d.Steer.LaneWide * _d.Steer.LanePush; px += sx * w; pz += sz * w; } // v0.1.8: out of his line of fire, sideways (not a man bound for a trench post: he must reach it; not a man crossing it: he would be held on its edge)
+        if (d >= room) return;
         if (d < 0.02f) { dx = (i & 1) == 0 ? 1 : -1; dz = 0.3f; d = MathF.Sqrt(dx * dx + dz * dz); }
         var p = (room - d) / room * 7; px += dx / d * p; pz += dz / d * p;
     }
@@ -65,22 +67,52 @@ public sealed partial class BattleSim
     /// man than the room (or, for a man already inside, closer than he was) is put back on that circle along the line from the driven man, so he slides round it instead of in.
     /// The push (Room) still carries a man who is inside out of it. Not in a trench: there a mate must be able to pass him. Not for a man walking to a trench post either (Move skips it).
     /// </summary>
-    private void RoomEdge(int i, in Body b, ref float nx, ref float nz)
+    private void RoomEdge(int i, in Body b, ref float nx, ref float nz, float ux, float uz, float want)
     {
         var d0 = RoomOf(i, in b); if (d0 < 0) return; ref readonly var m = ref _s[d0];
         float ox = b.X - m.X, oz = b.Z - m.Z, was = MathF.Sqrt(ox * ox + oz * oz); if (MathF.Min(_d.Steer.Room, was) < 0.05f) return; // on top of him: the push sorts it out
         float dx = nx - m.X, dz = nz - m.Z, d = MathF.Sqrt(dx * dx + dz * dz);
         if (d < 1e-3f) { dx = ox; dz = oz; d = was; }
-        var floor = MathF.Min(RoomAt(in m, dx, dz, d), was); if (d >= floor) return; // v0.1.7b: the room where he would step (wider in front of the driven man's look)
-        float tx = m.X + dx / d * floor, tz = m.Z + dz / d * floor; if (_g.Stuck(tx, tz)) return; nx = tx; nz = tz;
+        var floor = MathF.Min(RoomAt(in m, dx, dz, d), was); // v0.1.7b: the room where he would step (wider in front of the driven man's look)
+        if (d < floor) { float tx = m.X + dx / d * floor, tz = m.Z + dz / d * floor; if (!_g.Stuck(tx, tz)) { nx = tx; nz = tz; } }
+        // v0.1.8 (fp, round 15: his squad walked single file down his line of fire): no step takes a mate deeper into the lane ahead of the driven man than he was; the push carries him out.
+        // v0.1.8 review: not for a man crossing the lane (another squad moving up, a mate going to a post on the far side): held on its edge he walked in place until the player looked away.
+        if (Crossing(ux, uz, want)) return; var deep = InLane(i, nx - m.X, nz - m.Z, out var sx, out var sz); if (deep <= 0) return; var had = MathF.Max(0, InLane(i, ox, oz, out _, out _)); if (deep <= had + 1e-3f) return;
+        float lx = nx + sx * (deep - had), lz = nz + sz * (deep - had); if (!_g.Stuck(lx, lz)) { nx = lx; nz = lz; }
+    }
+
+    /// <summary>
+    /// v0.1.8 (fp, round 15: the driven man's squad walked single file straight down his line of fire, and his rocket killed three of them): how far (m) a place
+    /// (<paramref name="dx"/>, <paramref name="dz"/>) from the driven man lies inside his lane, steer.lane metres ahead along the way his room faces and steer.laneWide metres either side;
+    /// 0 or less outside it. (<paramref name="sx"/>, <paramref name="sz"/>): the nearer way out, sideways. Changes nothing; no garbage.
+    /// </summary>
+    private float InLane(int i, float dx, float dz, out float sx, out float sz)
+    {
+        var st = _d.Steer; sx = sz = 0; var yaw = _steerRoomYaw; if (st.Lane <= 0 || st.LaneWide <= 0 || !float.IsFinite(yaw)) return 0;
+        float fx = MathF.Sin(yaw), fz = MathF.Cos(yaw), ahead = dx * fx + dz * fz; if (ahead <= 0 || ahead > st.Lane) return 0;
+        var side = dx * fz - dz * fx; var deep = st.LaneWide - MathF.Abs(side); if (deep <= 0) return 0; // side: metres to the right of his look
+        var s = MathF.Abs(side) < 0.05f ? ((i & 1) == 0 ? 1f : -1f) : MathF.Sign(side); sx = fz * s; sz = -fx * s; return deep;
+    }
+
+    /// <summary>
+    /// v0.1.8 review: a man walking (<paramref name="want"/> m/s) the way (<paramref name="ux"/>, <paramref name="uz"/>) crosses the driven man's lane rather than walks down it: his way is
+    /// more than steer.lanePass degrees off the lane's. He passes through; only men walking along it, or standing in it, are kept out (the single file the lane is for).
+    /// </summary>
+    private bool Crossing(float ux, float uz, float want)
+    {
+        var yaw = _steerRoomYaw; if (want < 0.05f || !float.IsFinite(yaw)) return false; // the standing threshold of Move
+        return MathF.Abs(ux * MathF.Sin(yaw) + uz * MathF.Cos(yaw)) < MathF.Cos(_d.Steer.LanePass * (MathF.PI / 180));
     }
 
     /// <summary>v0.1.7 (fp): his post lies inside the driven man's room and he stands at its edge: he is there, or he would walk in place against it.</summary>
     private bool AtRoomEdge(int i, in Body b, float tx, float tz)
     {
         var d0 = RoomOf(i, in b); if (d0 < 0) return false; ref readonly var m = ref _s[d0];
-        float px = tx - m.X, pz = tz - m.Z, pd = MathF.Sqrt(px * px + pz * pz); if (pd >= RoomAt(in m, px, pz, pd)) return false;
-        float dx = b.X - m.X, dz = b.Z - m.Z, d = MathF.Sqrt(dx * dx + dz * dz); return d < RoomAt(in m, dx, dz, d) + 0.5f;
+        float px = tx - m.X, pz = tz - m.Z, pd = MathF.Sqrt(px * px + pz * pz), dx = b.X - m.X, dz = b.Z - m.Z, d = MathF.Sqrt(dx * dx + dz * dz);
+        if (pd < RoomAt(in m, px, pz, pd) && d < RoomAt(in m, dx, dz, d) + 0.5f) return true;
+        // v0.1.8: a post in the open inside his line of fire: he is there at the lane's edge, beside it (else he would walk in place against the push).
+        if (b.InTrench || InLane(i, px, pz, out _, out _) <= 0) return false; var st = _d.Steer; float fx = MathF.Sin(_steerRoomYaw), fz = MathF.Cos(_steerRoomYaw);
+        return MathF.Abs((dx - px) * fx + (dz - pz) * fz) < st.LaneAlong && MathF.Abs(dx * fz - dz * fx) < st.LaneWide + st.LaneSlack;
     }
 
     /// <summary>
