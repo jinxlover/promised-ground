@@ -73,7 +73,7 @@ public sealed class DirectPart : IPlayPart
         if (Hand is { } hand) hand.Grabbing = false; var key = c.Map["direct"];
         if (_view == DirectView.None)
         {
-            if (!input.Ctrl && !input.Alt && !c.BarOpen && input.Pressed.Contains(key)) { input.Take(key); Enter(c, input); }
+            if (!c.BugsPlayed /* v0.2.1: no direct control of bugs */ && !input.Ctrl && !input.Alt && !c.BarOpen && input.Pressed.Contains(key)) { input.Take(key); Enter(c, input); }
             if (_view == DirectView.None) return;
         }
         _now = c.Battle.Steering();

@@ -15,6 +15,7 @@ public sealed partial class Commands
     private void AideKey(PlayContext c)
     {
         if (!_inWar) { if (_chosen.Count == 0) Say("Nobody selected"); else { All(c, OrderKind.Auto); Say("Back to the computer"); } return; }
+        if (_me == Side.Bugs) { if (_chosen.Count == 0) Say("Nobody selected"); else { All(c, OrderKind.Auto); Say(BugNames.Shown("say.swarm", "Back to the swarm")); } return; } // v0.2.1: the bug player's nests go back to the swarm (Auto); there is no commander
         if (_aideOpen && _chosen.Count > 0) { AideChoose(c, _aideLast); return; }
         _aideOpen = true; Say(_chosen.Count == 0 ? "Select squads for the commander" : _aideLast == 2 ? "Commander: Advance or Defend. Ctrl+U again: Advance" : "Commander: Advance or Defend. Ctrl+U again: Defend");
     }
@@ -55,7 +56,7 @@ public sealed partial class Commands
     /// <summary>The goal ring while Advance waits for its click, the strip with its buttons, and one line that says what the commander does and what it waits for.</summary>
     private void DrawAide(PlayContext c, IUi ui)
     {
-        if (!_atWar || c.War is not { } war || c.MapOpen) return;
+        if (!_atWar || c.War is not { } war || c.MapOpen || _me == Side.Bugs) return; // v0.2.1: the commander is the humans'
         if (_hand == Hand.AideGoal && _at is { } m) { var r = MathF.Max(3, c.Camera.ViewWidthMetres / 60); ui.Ring(m, r, Teal, 2.5f); ui.Word(m, 3, "Advance towards here", Teal, 15); }
         int squads = 0, engineers = 0; for (var i = 0; i < _n; i++) if (_g[i].Side == Side.Humans && _g[i].Aide > 0 && _g[i].Able > 0) { if (_g[i].Kind == GroupKind.Engineers) engineers++; else squads += Math.Max(1, _g[i].Squads); }
         if (_now - _aideAsked > 0.25f) { _aideAsked = _now; _aideNow = war.War; }

@@ -41,7 +41,7 @@ public sealed partial class Commands : IPlayPart
     /// <summary>The developer panel can give the player the bugs too.</summary>
     private static bool _bugs;
     /// <summary>v0.2.1: the side the person plays (PlayContext.Me), read each frame: "mine" in every test here. The developer's cheat works only in a war played as the humans.</summary>
-    private static Side _me = Side.Humans;
+    private static Side _me = Side.Humans; private static int _firstNest; /* v0.2.1: the first nest's group number (a nest's card counts from it) */
     private static bool Mine(in GroupInfo g) => g.Side == _me || _bugs;
     private static bool Guns(in GroupInfo g) => g.Kind is GroupKind.Howitzers or GroupKind.Mortars;
     private int Find(int number) { for (var i = 0; i < _n; i++) if (_g[i].Number == number) return i; return -1; }
@@ -49,7 +49,7 @@ public sealed partial class Commands : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _me = c.Me; _bugs = _me == Side.Humans && c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); TruckTick(c); ManQueueTick(c); c.ChosenMan = ChosenMan(); /* the man T takes: the one clicked (v0.1.1), kept up to date each frame */ Builder(c); _fc = c; Return(c);
+        _now += input.Dt; _me = c.Me; _firstNest = c.Battle is Dirtside.Sim.Battle.BattleSim bs ? bs.FirstHousehold : 0; _bugs = _me == Side.Humans && c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); TruckTick(c); ManQueueTick(c); c.ChosenMan = ChosenMan(); /* the man T takes: the one clicked (v0.1.1), kept up to date each frame */ Builder(c); _fc = c; Return(c);
         if (c.Direct != DirectView.None) { StopFollow(); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; _over = -1; _want = Want.None; return; } // driving a body by hand: the commander's hands stand down (DirectPart.cs)
         if (_hand != Hand.Right) _force = false; // only the right button's order, released this frame, is forced
         _mouse = input.Mouse; _shift = input.Shift; _alt = input.Alt; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c); StripTick(input);
@@ -377,7 +377,7 @@ public sealed partial class Commands : IPlayPart
     private int ManAt(int id) => Array.BinarySearch(_men, 0, _menN, id);
     /// <summary>Riflemen and Engineers are taken man by man, in a war (a plain battle has no free squad slots to split them into).</summary>
     private bool ManKind(int g) => _inWar && Find(g) is >= 0 and var i && _g[i].Side == Side.Humans && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers;
-    private static bool IsWorker(PlayContext c, int body) { foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return b.Side == Side.Humans && b.Role == RoleHand && b.Act != Act.Dead; return false; }
+    private static bool IsWorker(PlayContext c, int body) { foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return b.Side == Side.Humans && _me == Side.Humans /* v0.2.1 */ && b.Role == RoleHand && b.Act != Act.Dead; return false; }
 
     private void ClearAll() { _chosen.Clear(); _menN = _partialN = 0; _workers = false; _truckN = 0; }
     private void PickWorkers(bool add) { if (!add) ClearAll(); _truckN = 0; _workers = !add || !_workers; if (_workers) { _chosen.Clear(); _menN = _partialN = 0; } }

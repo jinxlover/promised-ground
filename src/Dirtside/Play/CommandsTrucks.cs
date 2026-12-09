@@ -20,7 +20,7 @@ public sealed partial class Commands
     private bool Cargo(PlayContext c, in BodyView b)
     {
         if (_cargoKind == -2) { _cargoKind = -1; for (var k = 0; k < c.Battle.Kinds.Count; k++) if (c.Battle.Kinds[k].Name == "truck") { _cargoKind = k; break; } }
-        return b.Kind == _cargoKind && b.Side == Side.Humans && b.Role == RoleDriver && b.Look != 1 && b.Act != Act.Dead && b.Health > 0 && c.Battle.GroupOf(b.Id) < 0;
+        return b.Kind == _cargoKind && b.Side == Side.Humans && _me == Side.Humans /* v0.2.1: never the enemy's, in a war played as the bugs */ && b.Role == RoleDriver && b.Look != 1 && b.Act != Act.Dead && b.Health > 0 && c.Battle.GroupOf(b.Id) < 0;
     }
     private bool IsCargo(PlayContext c, int body) { foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return Cargo(c, b); return false; }
     private int TruckAt(int id) => Array.IndexOf(_trucks, id, 0, _truckN);
