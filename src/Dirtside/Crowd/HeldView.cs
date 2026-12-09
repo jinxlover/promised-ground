@@ -216,10 +216,10 @@ public sealed class HeldView : IHeldPass
         var still = 1 - ads * 0.6f;
 
         // The clip: reload (its progress), a shot, the run while sprinting, else the aim held.
-        var play = hands.Reload > 0 ? rig.Reload : feel.FireFor > 0 ? rig.Fire : sprint > 0.5f ? rig.Run : rig.Aim;
+        var running = hands.Reload <= 0 && feel.FireFor <= 0 && sprint > 0.5f; var play = hands.Reload > 0 ? rig.Reload : feel.FireFor > 0 ? rig.Fire : running ? rig.Run : rig.Aim; /* v0.1.8 review: the run's pace by this, not by its clip (the sergeant's run is his aim clip) */
         if (play.Clip != feel.Clip) { feel.OldClip = feel.Clip; feel.OldT = feel.ClipT; feel.Mix = 1; feel.Clip = play.Clip; feel.ClipT = 0; }
         ref readonly var clip = ref kind.Clips[Math.Min(play.Clip, kind.Clips.Length - 1)];
-        feel.ClipT = hands.Reload > 0 ? hands.Reload * clip.Length : feel.ClipT + dt * (play.Clip == rig.Run.Clip && play.Speed > 0 ? Math.Clamp(hands.Speed / play.Speed, 0.5f, 2) : 1);
+        feel.ClipT = hands.Reload > 0 ? hands.Reload * clip.Length : feel.ClipT + dt * (running && play.Speed > 0 ? Math.Clamp(hands.Speed / play.Speed, 0.5f, 2) : 1);
         feel.Mix = MathF.Max(0, feel.Mix - dt / 0.15f); var oldClip = kind.Clips[Math.Min(feel.OldClip, kind.Clips.Length - 1)];
         var now = FrameOf(clip, feel.ClipT, play.Hold || hands.Reload > 0 || play.Clip == rig.Fire.Clip && play.Clip != rig.Aim.Clip);
         var old = feel.OldClip == rig.Aim.Clip && ads > 0.5f ? rig.Frame : FrameOf(oldClip, feel.OldT, false);
