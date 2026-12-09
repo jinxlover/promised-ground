@@ -72,12 +72,12 @@
   "centre": [
    0.009,
    0.141,
-   -0.01778
+   -0.01753
   ],
   "half_extents": [
    0.043,
    0.52,
-   0.13578
+   0.13603
   ],
   "note": "box in the model frame (before the hold offset)"
  },
@@ -91,14 +91,14 @@
   "bounds_max": [
    0.052,
    0.661,
-   0.118
+   0.1185
   ]
  },
- "triangles": 20742,
+ "triangles": 22474,
  "own_sets": {
   "cloth": {
    "size": 512,
-   "px_per_m": 1873
+   "px_per_m": 1727
   },
   "glow": {
    "size": 512,
@@ -109,8 +109,8 @@
    "px_per_m": 1492
   },
   "steel": {
-   "size": 512,
-   "px_per_m": 1311
+   "size": 1024,
+   "px_per_m": 1839
   },
   "wood": {
    "size": 1024,

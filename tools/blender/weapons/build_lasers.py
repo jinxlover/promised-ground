@@ -222,10 +222,17 @@ def build_marksman(fine=False):
     # The tube sight in its cloth sleeve, on two rings over the box.
     for y in (0.02, 0.15):
         g.box((-0.006, y - 0.006, 0.066), (0.006, y + 0.006, 0.084), "steel"); g.ring_band((0, y, 0.098), (0, 1, 0), 0.016, 0.020, 0.012, "steel", n=12)
-    g.lathe([(0.014, 0), (0.019, 0.004), (0.019, 0.26), (0.014, 0.264)], (0, -0.07, 0.098), (0, 1, 0), "cloth", n=12)
     if fine:  # the eye looks down the tube: its glint is a ring round the far end, not a disc across it
+        # v0.1.6 (fp, round 13): open at both ends. The lathe closes its ends, so down the sights the eye met a disc of cloth (round 13, m2_sights). Now the cloth
+        # sleeve is a band round a steel tube with a bore the eye looks through, a steel eyecup at the back and a collar at the front.
+        # Lengths along the bore (y): eyecup -0.070..-0.054, tube and sleeve -0.054..0.182, collar 0.182..0.194; they meet end to end, never overlapping faces.
+        g.ring_band((0, 0.064, 0.098), (0, 1, 0), 0.0177, 0.019, 0.236, "cloth", n=20)
+        g.ring_band((0, 0.064, 0.098), (0, 1, 0), 0.0125, 0.0175, 0.236, "steel", n=20)
+        g.ring_band((0, -0.062, 0.098), (0, 1, 0), 0.0125, 0.0205, 0.016, "steel", n=20)
+        g.ring_band((0, 0.188, 0.098), (0, 1, 0), 0.0125, 0.0200, 0.012, "steel", n=20)
         g.ring_band((0, 0.188, 0.098), (0, 1, 0), 0.0115, 0.0140, 0.004, "glow", n=20)
         return fine_finish(g, {"sight": [0.0, -0.066, 0.098], "sight_front": [0.0, 0.188, 0.098]})
+    g.lathe([(0.014, 0), (0.019, 0.004), (0.019, 0.26), (0.014, 0.264)], (0, -0.07, 0.098), (0, 1, 0), "cloth", n=12)
     g.lathe([(0, 0), (0.012, 0), (0.012, 0.004), (0, 0.004)], (0, 0.193, 0.098), (0, 1, 0), "glow", n=12)  # the lens's glint
     return g.finish("LOD0"), {}
 

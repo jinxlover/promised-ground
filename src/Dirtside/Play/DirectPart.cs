@@ -173,7 +173,9 @@ public sealed class DirectPart : IPlayPart
             case (Ride.Man, DirectView.First):
             {
                 // Build 5 (fp W1): not hidden: his body is drawn below the eye (head hidden) and his arms and rifle in the held view (Crowd/HeldView.cs). The eye eases between stances.
-                Ease(scope ? st.AdsFov : st.Fov, dt); var e = EyeHeight(st, dt);
+                // v0.1.6 (fp, round 13): the marksman's tube sight magnifies (steer.scopeFov, there since Build 4 and never used); the held view keeps its own lens, so the tube
+                // stays its size and the world through it is drawn closer, as a scope is. The rest of the kinds aim down iron sights (steer.adsFov).
+                Ease(scope ? b.Role == RoleMarksman ? st.ScopeFov : st.AdsFov : st.Fov, dt); var e = EyeHeight(st, dt);
                 Crowd.HeldView.Hands = new Crowd.HeldHands { On = true, Body = _body, EyeX = _eye.X, EyeY = eyeY + e, EyeZ = _eye.Y, Yaw = MathF.Atan2(fwd.X, fwd.Z), Pitch = MathF.Asin(Math.Clamp(fwd.Y, -1, 1)),
                     Ads = scope, Sprint = (_sent & SteerKeys.Sprint) != 0, Speed = b.Velocity.Length(), Slide = _now.Slide, Reload = _now.Reload, Shots = _shots };
                 Hold(c, hand, new Vector3(_eye.X, eyeY + e, _eye.Y), fwd, LensOf(st)); break;
@@ -228,6 +230,8 @@ public sealed class DirectPart : IPlayPart
 
     /// <summary>Right held: aiming down the sights (a man) or the scope (a vehicle).</summary>
     public bool Scoped { get; private set; }
+    /// <summary>Battle/State.cs Role.Marksman: aiming down his tube sight is a scope (steer.scopeFov).</summary>
+    private const byte RoleMarksman = 19;
 
     public void Draw(PlayContext c, IUi ui)
     {
