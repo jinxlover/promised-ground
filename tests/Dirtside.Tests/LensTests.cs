@@ -59,7 +59,7 @@ public class LensTests
     {
         var camera = OrbitCamera.Preset("medium");
         var steer = BattleData.Load().Steer;
-        camera.Lens = Lens.Direct(steer.Fov, steer.FarClamp, steer.ShadowFar);
+        camera.Lens = Lens.Direct(steer.Fov, steer.FarClamp);
         Assert.Equal((70f, Lens.DirectNear, steer.FarClamp), (camera.FovDeg, camera.Near, camera.Far));
         // v0.1.5 (fp; Build 5 note 5: things past 1200 m vanished): a driven view sees to the far side of the largest planet.
         var most = BattleData.Load().Planet.Sizes.Max(z => z.Across) * MathF.Sqrt(2); Assert.True(camera.Far >= most, $"a driven view draws {camera.Far:0} m, the largest planet is {most:0} m corner to corner");
@@ -95,7 +95,9 @@ public class LensTests
         Assert.False(MeshPass.SphereVisible(planes, eye + forward * camera.Far * 1.1f, 5));
         Assert.True(info.Beyond(eye + forward * camera.Far * 1.1f, 5) && !info.Beyond(eye + forward * camera.Far * 0.9f, 5));
 
-        // Shadow cascades fitted to the driven lens stop at its shadow reach (steer.json shadowFar; the sun is the planet's, read from planet.json "look").
+        // Shadow cascades fitted to a driven lens stop at its far limit (the sun is the planet's, read from planet.json "look"). The ray-traced
+        // build traces the sun instead and no longer draws the cascades (FrameRenderer); the fit is still made, so it is still checked.
+        camera.Lens = Lens.Direct(70, 1200);
         var sun = SunLight.From(Dirtside.Sim.Battle.BattleData.Load().Look);
         var fit = ShadowCascades.FitDetailed(camera, Wide, sun, 4, 2048, (2f, 8000f));
         Assert.All(fit.Radius, r => Assert.True(float.IsFinite(r) && r > 0));

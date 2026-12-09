@@ -18,7 +18,7 @@ public class V015FirstPersonTests
     /// <summary>In the legs view (his own body below the eye, CrowdPart.LegsPlace; the head and, when the held view has them, the arms and rifle hidden) every point of every man's
     /// first-person body, and the launcher's slung tube, stays out of the view looking straight ahead in every frame of the clips he plays in first person: looking ahead, nothing
     /// of his own is in front of his face.</summary>
-    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_flame"), InlineData("soldier_sergeant"), InlineData("soldier_officer")]
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_flame"), InlineData("soldier_sergeant"), InlineData("soldier_officer"), InlineData("soldier_marksman"), InlineData("soldier_shortgun"), InlineData("soldier_launcher")]
     public void Nothing_of_his_own_is_in_front_of_his_eye(string name)
     {
         var kind = Load(name); var legs = Load(name + ".legs"); var names = kind.Source.Model.Skeleton!.Names; var head = Array.IndexOf(names, "Head"); var back = Array.IndexOf(names, "Spine2");
@@ -65,7 +65,7 @@ public class V015FirstPersonTests
 
     /// <summary>Down the sights each weapon lines up by its own iron (the first-person model's "sight" and "sight_front", HeldRig): through the held lens both the middle of the rear
     /// ring and the tip of the front post are on the middle of a 1920 x 1080 picture, whatever the look.</summary>
-    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_sergeant"), InlineData("soldier_marksman"), InlineData("soldier_shortgun")]
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_sergeant"), InlineData("soldier_marksman"), InlineData("soldier_shortgun"), InlineData("soldier_officer")]
     public void Down_the_sights_the_weapon_lines_up_by_its_own_iron(string name)
     {
         var kind = Load(name + ".fp"); var rig = HeldRig.Of(kind); Assert.True(rig.HasSight, $"{name}.fp has no sights in its body file"); var h = new BattleData.HeldData(Breath: 0, Lag: 0); var feel = new HeldFeel();
@@ -74,7 +74,8 @@ public class V015FirstPersonTests
         var bind = kind.Bind[rig.Joint]; var lens = HeldView.Lens(eye, fwd, 16 / 9f, h);
         foreach (var point in new[] { "sight", "sight_front" })
         {
-            var at = new Vector3(body.Place.X, body.Place.Y, body.Place.Z) + Vector3.Transform(kind.At(body.Pose.X, rig.Joint, Vector3.Transform(kind.Source.Points[point], bind)), body.Turn);
+            var local = Vector3.Transform(kind.Source.Points[point], bind); var posed = Vector3.Lerp(kind.At(body.Pose.X, rig.Joint, local), kind.At(body.Pose.Y, rig.Joint, local), body.Pose.Z); // as the shader blends the two frames
+            var at = new Vector3(body.Place.X, body.Place.Y, body.Place.Z) + Vector3.Transform(posed, body.Turn);
             var clip = Vector4.Transform(new Vector4(at, 1), lens); var px = new Vector2(clip.X / clip.W * 960, clip.Y / clip.W * 540);
             Assert.True(clip.W > 0 && px.Length() <= 1.5f, $"{name}: the {point} is {px.X:0.0}, {px.Y:0.0} pixels from the middle");
         }
@@ -97,7 +98,25 @@ public class V015FirstPersonTests
         Assert.True(right < 0.02f && left < 0.035f, $"{name}: the right hand is {right * 100:0.0} cm from the grip, the left {left * 100:0.0} cm from the fore-end");
     }
 
-    /// <summary>The key hint's line is under the squad's boxes, not through them.</summary>
+    /// <summary>At the hip the aim clip plays (its idle moves stay); only down the sights is it eased onto the frame the weapon is lined up by.</summary>
     [Fact]
-    public void The_key_hint_runs_under_the_squad_boxes() => Assert.True(Dirtside.Play.DirectHud.HintDown <= Dirtside.Play.DirectHud.BoxesEnd, "the hint's line starts above the bottom of the squad's boxes");
+    public void At_the_hip_the_aim_clip_plays()
+    {
+        var kind = Load("soldier_rifle.fp"); var rig = HeldRig.Of(kind); var h = new BattleData.HeldData(); var feel = new HeldFeel(); var eye = new Vector3(0, 1.65f, 0);
+        var hands = new HeldHands { On = true }; var seen = new HashSet<float>(); CrowdPass.Body body = default;
+        for (var f = 0; f < 120; f++) { HeldView.Pose(kind, rig, h, hands, ref feel, eye, Vector3.UnitZ, 1 / 30f, out body, out _); seen.Add(body.Pose.X); Assert.Equal(0, body.Pose.Z); }
+        Assert.True(seen.Count > 10, $"at the hip the aim clip shows {seen.Count} frames in 4 s");
+        hands.Ads = true; for (var f = 0; f < 60; f++) HeldView.Pose(kind, rig, h, hands, ref feel, eye, Vector3.UnitZ, 1 / 60f, out body, out _);
+        Assert.Equal((rig.Frame, 1f), (body.Pose.Y, body.Pose.Z));
+    }
+
+    /// <summary>The key hint's glyphs are under the squad's boxes, not through them, and still on the screen. Measured where the glyphs really start:
+    /// a middle line is lifted by Ui.MiddleLift (the reviewer's round: the old check compared the line's middle only and passed while the text cut into the boxes).</summary>
+    [Fact]
+    public void The_key_hint_runs_under_the_squad_boxes()
+    {
+        var top = Dirtside.Play.DirectHud.HintTop; var bottom = top - Dirtside.Play.DirectHud.HintSize * 1.2f; // with room for g, p and y
+        Assert.True(top + 2 <= Dirtside.Play.DirectHud.BoxesEnd, $"the hint's glyphs start {top:0.0} pt up, the squad's boxes end {Dirtside.Play.DirectHud.BoxesEnd} pt up");
+        Assert.True(bottom >= 0, $"the hint's glyphs run {-bottom:0.0} pt off the bottom of the screen");
+    }
 }

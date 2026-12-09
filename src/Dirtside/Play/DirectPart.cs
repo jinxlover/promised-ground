@@ -147,7 +147,7 @@ public sealed class DirectPart : IPlayPart
             _thrownFor -= dt; if (Find(c, _thrown, out var tb) && _thrownFor > 0 && (tb.Lift > 0.15f || tb.Velocity.LengthSquared() > 1 || _thrownFor > Thrown - 0.6f))
             {
                 var tp = Drawn(tb, blend); var head = new Vector3(tp.X, c.Battle.Ground(tp.X, tp.Y) + tb.Lift + 1, tp.Y); var f = Ahead3(_yaw, -0.25f);
-                Hold(c, hand, head - f * 5 + Vector3.UnitY * 1.5f, f, Lens.Direct(st.Fov, st.FarClamp, st.ShadowFar)); return;
+                Hold(c, hand, head - f * 5 + Vector3.UnitY * 1.5f, f, Lens.Direct(st.Fov, st.FarClamp)); return;
             }
             _thrown = -1; _eye = default;
         }
@@ -182,27 +182,27 @@ public sealed class DirectPart : IPlayPart
             {
                 Ease(scope ? st.AdsFov : st.Fov, dt); var e = EyeHeight(st, dt); var head = new Vector3(_eye.X, eyeY + e, _eye.Y);
                 var right = new Vector3(-MathF.Cos(_yaw), 0, MathF.Sin(_yaw)); var want = head + right * st.ShoulderRight - fwd * st.ShoulderBack + Vector3.UnitY * st.ShoulderUp;
-                Hold(c, hand, PullIn(c, head, want), fwd, Lens.Direct(_fov, st.FarClamp, st.ShadowFar)); break;
+                Hold(c, hand, PullIn(c, head, want), fwd, Lens.Direct(_fov, st.FarClamp)); break;
             }
             case (_, DirectView.Aim):
                 // The howitzer tank and the Sower: the commander's own top-down picture; the marks are drawn on the ground. The Sower's launches shake it a little.
                 if (_placed && hand.Held) hand.LetGo(); _placed = false; _fov = OrbitCamera.VerticalFovDeg; Shake(hand.Camera, dt); return;
             case (Ride.Tank, DirectView.First):
                 // The Ox's gunner's sight: at the turret, looking where the gun points now (it follows the mouse at its own traverse); right is the scope. The tank itself isn't drawn here.
-                Ease(scope ? Ox(c).ScopeFov : st.Fov, dt); Crowd.CrowdPart.HiddenBody = _body; Hold(c, hand, OxSight(c, b, _eye), Ahead3(b.AimYaw, b.AimPitch), Lens.Direct(_fov, st.FarClamp, st.ShadowFar)); break;
+                Ease(scope ? Ox(c).ScopeFov : st.Fov, dt); Crowd.CrowdPart.HiddenBody = _body; Hold(c, hand, OxSight(c, b, _eye), Ahead3(b.AimYaw, b.AimPitch), Lens.Direct(_fov, st.FarClamp)); break;
             case (_, DirectView.First):
             {
                 // The gunner's sight: at the gun, looking where the hands aim; the scope narrows it.
                 var gun = new Vector3(_eye.X, eyeY + 2.2f, _eye.Y); if (_gunner >= 0 && Find(c, _gunner, out var g)) { var gp = Drawn(g, blend); gun = new Vector3(gp.X, c.Battle.Ground(gp.X, gp.Y) + g.Lift + 1.5f, gp.Y); Crowd.CrowdPart.HiddenBody = _gunner; }
-                Ease(scope ? _ride == Ride.Tank ? (c.Battle is IChanging { Data.BattleTank: { } t } ? t.ScopeFov : 12) : st.Truck?.ScopeFov ?? 20 : st.Fov, dt); Hold(c, hand, gun, fwd, Lens.Direct(_fov, st.FarClamp, st.ShadowFar)); break;
+                Ease(scope ? _ride == Ride.Tank ? (c.Battle is IChanging { Data.BattleTank: { } t } ? t.ScopeFov : 12) : st.Truck?.ScopeFov ?? 20 : st.Fov, dt); Hold(c, hand, gun, fwd, Lens.Direct(_fov, st.FarClamp)); break;
             }
             default:
             {
                 // The chase camera: behind and above the hull, turned by the mouse; right goes to the gunner's sight for as long as it is held.
                 var flat = Ahead3(_yaw, 0); var eye = new Vector3(_eye.X, eyeY, _eye.Y) - flat * st.ChaseBack + Vector3.UnitY * st.ChaseUp; Ease(scope && _ride != Ride.GunTank ? st.Truck?.ScopeFov ?? 20 : st.Fov, dt);
-                if (scope && _ride == Ride.Tank) { Ease(Ox(c).ScopeFov, dt); Crowd.CrowdPart.HiddenBody = _body; Hold(c, hand, OxSight(c, b, _eye), Ahead3(b.AimYaw, b.AimPitch), Lens.Direct(_fov, st.FarClamp, st.ShadowFar)); break; } // the Ox: its gunner's scope
-                if (scope && _ride != Ride.GunTank) { eye = new Vector3(_eye.X, eyeY + 2.6f, _eye.Y); Hold(c, hand, eye, fwd, Lens.Direct(_fov, st.FarClamp, st.ShadowFar)); break; }
-                Hold(c, hand, PullIn(c, new Vector3(_eye.X, eyeY + 2.5f, _eye.Y), eye), Ahead3(_yaw, _pitch - 0.22f), Lens.Direct(_fov, st.FarClamp, st.ShadowFar)); break;
+                if (scope && _ride == Ride.Tank) { Ease(Ox(c).ScopeFov, dt); Crowd.CrowdPart.HiddenBody = _body; Hold(c, hand, OxSight(c, b, _eye), Ahead3(b.AimYaw, b.AimPitch), Lens.Direct(_fov, st.FarClamp)); break; } // the Ox: its gunner's scope
+                if (scope && _ride != Ride.GunTank) { eye = new Vector3(_eye.X, eyeY + 2.6f, _eye.Y); Hold(c, hand, eye, fwd, Lens.Direct(_fov, st.FarClamp)); break; }
+                Hold(c, hand, PullIn(c, new Vector3(_eye.X, eyeY + 2.5f, _eye.Y), eye), Ahead3(_yaw, _pitch - 0.22f), Lens.Direct(_fov, st.FarClamp)); break;
             }
         }
     }
@@ -217,7 +217,7 @@ public sealed class DirectPart : IPlayPart
     }
 
     /// <summary>Build 5 (fp W1): a man's lens: the world's near plane from steer.json held.worldNear (the held view has its own, held.near).</summary>
-    private Lens LensOf(BattleData.SteerData st) => Lens.Direct(_fov, st.FarClamp, st.ShadowFar) with { Near = Math.Clamp((st.Held ?? Held0).WorldNear, 0.01f, 1f) };
+    private Lens LensOf(BattleData.SteerData st) => Lens.Direct(_fov, st.FarClamp) with { Near = Math.Clamp((st.Held ?? Held0).WorldNear, 0.01f, 1f) };
 
     /// <summary>The Ox's gunner's eye: above the muzzle's height on the turret, a little ahead of the turret ring along the gun (the ring is 0.3 m behind the hull's middle).</summary>
     private static Vector3 OxSight(PlayContext c, in BodyView b, Vector2 at)
@@ -344,7 +344,7 @@ public sealed class DirectPart : IPlayPart
     {
         _takenFor -= dt; if (!Find(c, _taken, out var tb) || _takenFor <= 0 || tb.Killer < 0 && _takenFor < Taken - 2.2f) { _taken = -1; _eye = default; return false; }
         var st = Data(c); var tp = Drawn(tb, blend); var yaw = tb.Yaw; var f = Ahead3(yaw, -0.2f); var right = new Vector3(-MathF.Cos(yaw), 0, MathF.Sin(yaw));
-        var head = new Vector3(tp.X, c.Battle.Ground(tp.X, tp.Y) + tb.Lift + 1.6f, tp.Y); Hold(c, hand, head - f * 2.8f + right * 0.7f + Vector3.UnitY * 0.8f, f, Lens.Direct(st.Fov, st.FarClamp, st.ShadowFar)); return true;
+        var head = new Vector3(tp.X, c.Battle.Ground(tp.X, tp.Y) + tb.Lift + 1.6f, tp.Y); Hold(c, hand, head - f * 2.8f + right * 0.7f + Vector3.UnitY * 0.8f, f, Lens.Direct(st.Fov, st.FarClamp)); return true;
     }
 
     /// <summary>The hand is on this body now (taken, jumped to, or moved on by the rules). A man thrown into the air is followed first.</summary>

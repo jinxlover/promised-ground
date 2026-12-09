@@ -202,8 +202,8 @@ public sealed class HeldView : IHeldPass
         ref readonly var clip = ref kind.Clips[Math.Min(play.Clip, kind.Clips.Length - 1)];
         feel.ClipT = hands.Reload > 0 ? hands.Reload * clip.Length : feel.ClipT + dt * (play.Clip == rig.Run.Clip && play.Speed > 0 ? Math.Clamp(hands.Speed / play.Speed, 0.5f, 2) : 1);
         feel.Mix = MathF.Max(0, feel.Mix - dt / 0.15f); var oldClip = kind.Clips[Math.Min(feel.OldClip, kind.Clips.Length - 1)];
-        var now = play.Clip == rig.Aim.Clip ? rig.Frame : FrameOf(clip, feel.ClipT, play.Hold || hands.Reload > 0 || play.Clip == rig.Fire.Clip && play.Clip != rig.Aim.Clip); // v0.1.5: held still in the frame the weapon is lined up by (the clip's sway threw the sights 2 cm off); the breath and the bob move it
-        var old = feel.OldClip == rig.Aim.Clip ? rig.Frame : FrameOf(oldClip, feel.OldT, false);
+        var now = FrameOf(clip, feel.ClipT, play.Hold || hands.Reload > 0 || play.Clip == rig.Fire.Clip && play.Clip != rig.Aim.Clip);
+        var old = feel.OldClip == rig.Aim.Clip && ads > 0.5f ? rig.Frame : FrameOf(oldClip, feel.OldT, false);
 
         // The offset from the eye (right, up, ahead): the hip or the sights, the bob and breath, the kick back, the sprint's drop.
         // Down the sights: the weapon's own rear sight held.eyeRelief in front of the eye, on its line (else the one held.sights for all).
@@ -229,7 +229,9 @@ public sealed class HeldView : IHeldPass
         frontSight = rig.HasSight ? at + Vector3.Transform(rig.FrontAt, turn) // the front post where the model has it
             : eye + f * (o.Z + rig.Muzzle) + up * (o.Y - sights.Y * ads) + right * o.X; // on the sights, the front sight is on the eye's line (sights.Y below it is the barrel)
         if (!float.IsFinite(at.X + at.Y + at.Z) || !float.IsFinite(turn.X + turn.Y + turn.Z + turn.W)) return false;
-        var pose = new Vector3(now, feel.Mix > 0.002f ? old : 0, feel.Mix > 0.002f ? feel.Mix * feel.Mix * (3 - 2 * feel.Mix) : 0);
+        // v0.1.5: down the sights the aim clip eases onto the frame the weapon is lined up by (its sway threw the sights 2 cm off); at the hip it plays, so the
+        // idle moves stay, and so does every act that borrows the aim clip. The breath and the bob still move the sights.
+        var pose = feel.Mix > 0.002f ? new Vector3(now, old, feel.Mix * feel.Mix * (3 - 2 * feel.Mix)) : play.Clip == rig.Aim.Clip && ads > 0 ? new Vector3(now, rig.Frame, ads) : new Vector3(now, 0, 0);
         body = new CrowdPass.Body { Place = new Vector4(at, 1), Turn = turn, OldPlace = new Vector4(at, 0.5f), OldTurn = turn, Pose = new Vector4(pose, 0), OldPose = new Vector4(pose, 0) };
         return true;
     }

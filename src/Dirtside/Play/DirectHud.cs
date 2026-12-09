@@ -140,9 +140,11 @@ public sealed class DirectHud
     private string Shells(int n) { if (n != _shells) { _shells = n; _shellWords = string.Create(CultureInfo.InvariantCulture, $"{n} shells"); } return _shellWords; }
 
     /// <summary>The key hint, on the bottom row under the squad's boxes (v0.1.5: it ran through them).</summary>
-    private static void Hint(IUi ui, Vector2 size, string words) => ui.TextAt(new Vector2(size.X / 2, size.Y - HintDown), words, Dim, 13, middle: true);
-    /// <summary>How far up from the bottom the hint's line starts; the squad's boxes end <see cref="BoxesEnd"/> up.</summary>
-    public const float HintDown = 18, BoxesEnd = 20;
+    private static void Hint(IUi ui, Vector2 size, string words) => ui.TextAt(new Vector2(size.X / 2, size.Y - HintDown), words, Dim, HintSize, middle: true);
+    /// <summary>The hint's middle, up from the bottom, and its size; the squad's boxes end <see cref="BoxesEnd"/> up.</summary>
+    public const float HintDown = 11, HintSize = 13, BoxesEnd = 24;
+    /// <summary>How far up from the bottom the hint's glyphs start (the same lift <see cref="Ui.TextAt"/> gives a middle line).</summary>
+    public static float HintTop => HintDown + Ui.MiddleLift(HintSize);
 
     private static void Cross(IUi ui, Vector2 mid, float gap, float hit, float kill = 0)
     {

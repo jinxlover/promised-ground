@@ -6,10 +6,9 @@ namespace Dirtside.Scene;
 /// A camera's lens (Build 4, direct control): the vertical field of view in degrees, the near plane in metres, and the farthest
 /// anything is drawn in metres (infinity: no limit, the RTS picture). Depth stays reversed with an infinite far plane whatever the lens,
 /// so every shader that reads depth as near / d keeps working; <see cref="Far"/> only tells the passes what to leave out and how far
-/// the shadow cascades reach; <see cref="ShadowFar"/> (v0.1.5) stops the cascades sooner, so a driven view that sees to the horizon keeps
-/// its shadows sharp near the eye.
+/// the shadow cascades reach.
 /// </summary>
-public readonly record struct Lens(float FovDeg, float Near, float Far, float ShadowFar = float.PositiveInfinity)
+public readonly record struct Lens(float FovDeg, float Near, float Far)
 {
     /// <summary>The commander's lens: 18 degrees, 0.5 m, no far limit. Exactly the matrices of Build 3.</summary>
     public static readonly Lens Orbit = new(OrbitCamera.VerticalFovDeg, OrbitCamera.NearPlane, float.PositiveInfinity);
@@ -17,13 +16,9 @@ public readonly record struct Lens(float FovDeg, float Near, float Far, float Sh
     public const float DirectNear = 0.08f;
 
     /// <summary>The lens of a driven view: <paramref name="fovDeg"/> from data (steer.json fov 70, a scope 12 to 20), drawn out to
-    /// <paramref name="far"/> metres (steer.json farClamp), its shadows out to <paramref name="shadowFar"/> metres (steer.json shadowFar; never past the far).
-    /// Values out of reason are held in reason, never thrown.</summary>
-    public static Lens Direct(float fovDeg, float far, float shadowFar = float.PositiveInfinity)
-    {
-        var f = float.IsNaN(far) ? 1200f : Math.Max(far, 10f);
-        return new(float.IsFinite(fovDeg) ? Math.Clamp(fovDeg, 1f, 150f) : 70f, DirectNear, f, float.IsNaN(shadowFar) ? f : Math.Clamp(shadowFar, 10f, f));
-    }
+    /// <paramref name="far"/> metres (steer.json farClamp). Values out of reason are held in reason, never thrown.</summary>
+    public static Lens Direct(float fovDeg, float far) =>
+        new(float.IsFinite(fovDeg) ? Math.Clamp(fovDeg, 1f, 150f) : 70f, DirectNear, float.IsNaN(far) ? 1200f : Math.Max(far, 10f));
 
     /// <summary>Whether this is the commander's lens.</summary>
     public bool IsOrbit => this == Orbit;
@@ -121,8 +116,6 @@ public sealed class OrbitCamera
     public float Near => _lens.Near;
     /// <summary>Farthest anything is drawn in metres (infinity for the commander's view).</summary>
     public float Far => _lens.Far;
-    /// <summary>How far the shadow cascades reach (infinity: as far as is drawn and seen).</summary>
-    public float ShadowFar => _lens.ShadowFar;
 
     /// <summary>Counts every switch of lens or eye: the renderer starts its frame history afresh when it changes, so a switch is clean from one frame to the next.</summary>
     public int Cut { get; private set; }

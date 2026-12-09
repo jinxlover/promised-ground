@@ -1,7 +1,7 @@
 {
   "_": "Direct control (Build 4, L-direct-control.md 3.6): the player drives one man or vehicle by hand. Speeds are shares of the body's own walk and run; eyes in metres; fields of view in degrees; mouse in degrees a screen point. First guesses; balance is the owner's. Every number needs a line in settings.json",
   "steer": { "crouchSpeed": 0.6, "proneSpeed": 0.35, "eye": 1.65, "crouchEye": 1.1, "proneEye": 0.5, "fov": 70, "adsFov": 40, "scopeFov": 15, "mouse": 0.12, "followFrom": 15,
-             "adsSpread": 0.6, "hipSpread": 1.3, "predictEase": 10, "moveSpread": 1.6, "squadFollow": 15, "shoulderRight": 0.6, "shoulderBack": 2.2, "shoulderUp": 0.4, "farClamp": 70000, "shadowFar": 1200, "chaseBack": 9, "chaseUp": 4.5,
+             "adsSpread": 0.6, "hipSpread": 1.3, "predictEase": 10, "moveSpread": 1.6, "squadFollow": 15, "shoulderRight": 0.6, "shoulderBack": 2.2, "shoulderUp": 0.4, "farClamp": 70000, "chaseBack": 9, "chaseUp": 4.5,
              "truck": { "traverse": 2.5, "scopeFov": 20 },
              "held": { "viewFov": 55, "near": 0.02, "worldNear": 0.08, "hip": [0.115, -0.155, 0.36], "hipTurn": [-3, 1, -7], "eyeRelief": 0.15, "sights": [0, -0.093, 0.25], "adsTime": 0.18, "bobHeight": 0.012, "bobSide": 0.008, "breath": 0.003, "lag": 0.06,
                        "kickBack": 0.035, "kickUp": 1.2, "kickBackSights": 0.02, "settle": 0.12, "viewShake": 0.3, "kickPitch": 0.6, "kickYaw": 0.25, "recover": 6, "sprintDrop": 0.0, "sprintTilt": 25,

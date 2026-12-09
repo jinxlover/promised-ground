@@ -1161,7 +1161,6 @@
       "shoulderBack": {"name": "Over the shoulder: behind him (m)", "means": "", "range": [0.5, 8]},
       "shoulderUp": {"name": "Over the shoulder: above his head (m)", "means": "", "range": [-1, 3]},
       "farClamp": {"name": "Farthest drawn while driving by hand (m)", "means": "", "range": [200, 100000], "more": true},
-      "shadowFar": {"name": "Farthest shadows while driving by hand (m)", "means": "", "range": [100, 5000], "more": true},
       "chaseBack": {"name": "Vehicle chase camera: behind the hull (m)", "means": "", "range": [3, 30]},
       "chaseUp": {"name": "Vehicle chase camera: above the ground (m)", "means": "", "range": [1, 15]},
       "truck.traverse": {"name": "Trucks by hand: a gun turns (rad/s)", "means": "", "range": [0.1, 10]},
