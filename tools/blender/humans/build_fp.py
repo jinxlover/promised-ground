@@ -150,9 +150,10 @@ def write(models_in, out_dir, kind, ending, js, binary, prim, A, tris, body):
 # v0.1.2 humans (B4 stand-in 12, B16 4.2): first person for every kind of soldier that can be driven. Name: (the body his arms are cut from, what he holds on the Rifle joint).
 # Lasers keep their own textures (own.<set>@<weapon>, MeshPass.OwnSetFolder); the flamer's flamer is on his body already; the launcher shoulders his tube (held_tube, placed as
 # CrowdPart places it: TubeBack behind the rifle's place, TubeLift above). Workers can't be driven (BattleSim.Steer CanSteer), so they have none.
-FP = {"soldier_rifle": ("soldier_rifle", "weapon_laser_rifle_fp"), "soldier_gunner": ("soldier_gunner", "weapon_laser_gun"), "soldier_flame": ("soldier_flame", None),
-      "soldier_sergeant": ("soldier_sergeant", "weapon_laser_pistol"), "soldier_officer": ("soldier_officer", "weapon_laser_pistol"), "soldier_marksman": ("soldier_rifle", "weapon_laser_marksman"),
-      "soldier_shortgun": ("soldier_rifle", "weapon_laser_shortgun"), "soldier_launcher": ("soldier_rifle", "held_tube")}
+# v0.1.5 (fp): every laser held in first person is its first-person variant (build_lasers.py <name>_fp: iron sights on one line, rounded edges).
+FP = {"soldier_rifle": ("soldier_rifle", "weapon_laser_rifle_fp"), "soldier_gunner": ("soldier_gunner", "weapon_laser_gun_fp"), "soldier_flame": ("soldier_flame", None),
+      "soldier_sergeant": ("soldier_sergeant", "weapon_laser_pistol_fp"), "soldier_officer": ("soldier_officer", "weapon_laser_pistol_fp"), "soldier_marksman": ("soldier_rifle", "weapon_laser_marksman_fp"),
+      "soldier_shortgun": ("soldier_rifle", "weapon_laser_shortgun_fp"), "soldier_launcher": ("soldier_rifle", "held_tube")}
 LEGS = ["soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer"]
 # v0.1.5 (v015-fp): his body below the eye ends at the top of his helmet (bind height, m): the sergeant's number board stands above it on its staff and, when he leans
 # to reload or out of a window, came over his head into the eye's view (V015FirstPersonTests). The staff stays on his back.
@@ -185,12 +186,27 @@ def build(kinds, models_in, out_dir):
     for kind in kinds:
         src, weapon = FP.get(kind, (kind, None)); js, binary, prim, A, tris, body = cut(src, models_in, lambda p: p in ARMS, kind + ".fp", sights=weapon is None and kind != "soldier_flame", joints_kept=HANDS)
         m = G.load(os.path.join(models_in, src + ".glb")); rifle = m["names"].index("Rifle"); keep = ~(A["TEXCOORD_0"][tris.astype(np.int64)][:, :, 0] < -.5).any(1)  # no stump caps
-        prims = [{"attr": {k: v for k, v in A.items()}, "idx": tris.astype(np.int64)[keep], "material": 0}]; m["materials"] = [copy.deepcopy(m["materials"][0])]
+        # v0.1.5 (fp): his crowd forearms and mitten hands go; the first-person ones (fp_hands.py: a padded sleeve and cuff, a palm, a thumb and four fingers on his own finger
+        # joints) take their place, in his own textures. What else was cut stays (a flamer's flamer, the plain sights of a man with no laser).
+        import fp_hands as H
+        names = m["names"]; main = A["JOINTS_0"][np.arange(len(A["JOINTS_0"])), np.argmax(A["WEIGHTS_0"], 1)]; old_arm = np.isin(main, [names.index(n) for n in H.ARM_JOINTS])
+        keep &= ~old_arm[tris.astype(np.int64)].any(1)
+        import fp_grip as GR
+        held_hands = None
+        if weapon in GR.GRIP_OF:  # v0.1.5 (fp): hands made round this weapon's grip and fore-end in the aim clip's first frame
+            clip_body = {"soldier_officer": "soldier_sergeant"}.get(src, src); clip = json.load(open(os.path.join(models_in, src + ".body.json")))["acts"]["Aim"]["clip"]
+            held_hands = GR.build(names, m["ibm"], GR.aim_pose(m, os.path.join(ROOT, "assets", "anim", f"{clip_body}_{clip}.wlanim")), rifle, GR.GRIP_OF[weapon])
+        src_prim = m["lods"][0][0]; new_attr, new_tris = H.arms(src_prim["attr"], src_prim["idx"].astype(np.int64), names, m["ibm"], held_hands)
+        prims = [{"attr": {k: v for k, v in A.items()}, "idx": tris.astype(np.int64)[keep], "material": 0}, {"attr": {k: np.asarray(new_attr[k]).astype(A[k].dtype) for k in A}, "idx": new_tris, "material": 0}]
+        m["materials"] = [copy.deepcopy(m["materials"][0])]
         if weapon:
             for attr, idx, mat in held(models_in, weapon, A, tris, m["ibm"], rifle):
                 m["materials"].append(mat); prims.append({"attr": attr, "idx": idx, "material": len(m["materials"]) - 1})
             spec = os.path.join(models_in, weapon + ".weapon.json")
-            if os.path.exists(spec): body = copy.deepcopy(body); body["muzzle"] = json.load(open(spec))["points"]["muzzle"]
+            if os.path.exists(spec):
+                pts = json.load(open(spec))["points"]; body = copy.deepcopy(body); body["muzzle"] = pts["muzzle"]
+                for k in ("sight", "sight_front"):  # v0.1.5 (fp): its own iron sights, which HeldView lines up with the eye
+                    if k in pts: body[k] = pts[k]; body.setdefault("sockets", {})[k] = "Rifle"
             elif weapon == "held_tube": body = copy.deepcopy(body); body["muzzle"] = [0, 0.75 - TUBE_BACK, 0.018]
         m["lods"] = [prims for _ in m["lods"]]; path = os.path.join(out_dir, kind + ".fp.glb"); G.save(m, path, "Dirtside build_fp.py")
         b = copy.deepcopy(body); b["_"] = (f"{kind}'s arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from {src}. It plays {src}'s clips and wears its textures (CrowdKind.ViewOf); "

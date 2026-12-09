@@ -184,7 +184,9 @@
  "sockets": {
   "muzzle": "Rifle",
   "load": "Spine2",
-  "head": "Head"
+  "head": "Head",
+  "sight": "Rifle",
+  "sight_front": "Rifle"
  },
  "muzzle": [
   0.0,
@@ -248,6 +250,16 @@
   "up_from_stomach",
   "kneel_body",
   "hand_over"
+ ],
+ "sight": [
+  0.0,
+  -0.066,
+  0.098
+ ],
+ "sight_front": [
+  0.0,
+  0.188,
+  0.098
  ],
  "_": "soldier_marksman's arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from soldier_rifle. It plays soldier_rifle's clips and wears its textures (CrowdKind.ViewOf); keep it the same as soldier_rifle.body.json."
 }

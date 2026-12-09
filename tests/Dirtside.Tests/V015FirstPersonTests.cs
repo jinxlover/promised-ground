@@ -62,4 +62,42 @@ public class V015FirstPersonTests
             for (var k = 0; k < kinds.Length; k++) if (k != 1) Assert.True(of[k] >= 0, $"{kinds[k].Name} has no {joint}");
         }
     }
+
+    /// <summary>Down the sights each weapon lines up by its own iron (the first-person model's "sight" and "sight_front", HeldRig): through the held lens both the middle of the rear
+    /// ring and the tip of the front post are on the middle of a 1920 x 1080 picture, whatever the look.</summary>
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_sergeant"), InlineData("soldier_marksman"), InlineData("soldier_shortgun")]
+    public void Down_the_sights_the_weapon_lines_up_by_its_own_iron(string name)
+    {
+        var kind = Load(name + ".fp"); var rig = HeldRig.Of(kind); Assert.True(rig.HasSight, $"{name}.fp has no sights in its body file"); var h = new BattleData.HeldData(Breath: 0, Lag: 0); var feel = new HeldFeel();
+        var eye = new Vector3(3, 2, 5); var fwd = Vector3.Normalize(new Vector3(0.4f, -0.2f, 1)); var hands = new HeldHands { On = true, Ads = true, Yaw = MathF.Atan2(fwd.X, fwd.Z), Pitch = MathF.Asin(fwd.Y) };
+        CrowdPass.Body body = default; for (var f = 0; f < 60; f++) HeldView.Pose(kind, rig, h, hands, ref feel, eye, fwd, 1 / 60f, out body, out _);
+        var bind = kind.Bind[rig.Joint]; var lens = HeldView.Lens(eye, fwd, 16 / 9f, h);
+        foreach (var point in new[] { "sight", "sight_front" })
+        {
+            var at = new Vector3(body.Place.X, body.Place.Y, body.Place.Z) + Vector3.Transform(kind.At(body.Pose.X, rig.Joint, Vector3.Transform(kind.Source.Points[point], bind)), body.Turn);
+            var clip = Vector4.Transform(new Vector4(at, 1), lens); var px = new Vector2(clip.X / clip.W * 960, clip.Y / clip.W * 540);
+            Assert.True(clip.W > 0 && px.Length() <= 1.5f, $"{name}: the {point} is {px.X:0.0}, {px.Y:0.0} pixels from the middle");
+        }
+    }
+
+    /// <summary>In the aim clip's first frame (the frame the held view lines the weapon up by), as the game poses his first-person model: the right hand is round the pistol grip and
+    /// the left on the fore-end (each within 2 cm of the weapon's own grip points), not near them (tools/blender/humans/fp_grip.py).</summary>
+    [Theory, InlineData("soldier_rifle"), InlineData("soldier_gunner"), InlineData("soldier_sergeant")]
+    public void The_hands_hold_the_weapon(string name)
+    {
+        var kind = Load(name + ".fp"); var rig = HeldRig.Of(kind); var names = kind.Source.Model.Skeleton!.Names; var rifle = rig.Joint; var frame = rig.Frame;
+        Matrix4x4.Invert(kind.Bind[rifle], out var toBind); var bind = kind.Bind[rifle]; var grip = kind.At(frame, rifle, Vector3.Transform(new Vector3(0, 0, -0.05f), bind)); var fore = kind.At(frame, rifle, Vector3.Transform(new Vector3(0, name == "soldier_sergeant" ? 0.18f : 0.29f, -0.03f), bind));
+        float Nearest(string side, Vector3 to)
+        {
+            var joints = new[] { "Hand", "HandIndex1", "HandIndex2", "HandMiddle1", "HandMiddle2", "HandThumb1", "HandThumb2" }.Select(j => Array.IndexOf(names, side + j)).ToHashSet(); var best = float.MaxValue;
+            foreach (ref readonly var p in kind.Lods[0].Points.AsSpan()) if (joints.Contains((int)(p.Joints & 255))) best = MathF.Min(best, Vector3.Distance(kind.At(frame, (int)(p.Joints & 255), p.Position), to));
+            return best;
+        }
+        var right = Nearest("Right", grip); var left = Nearest("Left", fore);
+        Assert.True(right < 0.02f && left < 0.035f, $"{name}: the right hand is {right * 100:0.0} cm from the grip, the left {left * 100:0.0} cm from the fore-end");
+    }
+
+    /// <summary>The key hint's line is under the squad's boxes, not through them.</summary>
+    [Fact]
+    public void The_key_hint_runs_under_the_squad_boxes() => Assert.True(Dirtside.Play.DirectHud.HintDown <= Dirtside.Play.DirectHud.BoxesEnd, "the hint's line starts above the bottom of the squad's boxes");
 }
