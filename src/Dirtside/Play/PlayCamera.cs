@@ -37,9 +37,10 @@ public sealed class PlayCamera(OrbitCamera camera, Func<double, double, float> g
     /// edge, Alt and middle drag) or a jump (<see cref="GoTo"/>: the small map, Home, the number keys) ends it; zooming and turning keep it. The commands set it; Esc clears it there.</summary>
     public Func<Vector2?>? Following { get; set; }
 
-    public void GoTo(Vector2 place, float width, float yaw, bool now = false)
+    /// <param name="pitch">v0.1.7b (spectate): degrees under the horizon to arrive at, as a middle-button tilt the player may change or reset; null keeps the tilt as it is.</param>
+    public void GoTo(Vector2 place, float width, float yaw, bool now = false, float? pitch = null)
     {
-        Following = null; _hold = null; if (!now) { (_go, _goWidth, _goYaw) = (place, Math.Clamp(width, Least, Most), yaw); _deaf = true; return; } // a cursor resting on the edge doesn't push the view away again
+        Following = null; _hold = null; if (pitch is { } p) _tilt = Math.Clamp(p - PitchFor(Math.Clamp(width, Least, Most)), -34, 34); if (!now) { (_go, _goWidth, _goYaw) = (place, Math.Clamp(width, Least, Most), yaw); _deaf = true; return; } // a cursor resting on the edge doesn't push the view away again
         _go = null; _width = camera.ViewWidthMetres = Math.Clamp(width, Least, Most); camera.YawDeg = yaw; camera.PitchDeg = PitchFor(_width) + _tilt; (X, Z) = (place.X, place.Y); Keep(); Origin(0); Put(ground(X, Z));
     }
 

@@ -232,7 +232,7 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>v0.1.3 (look, playtest #22): in a war north is up the window (PlayCamera.NorthYaw), as on the New Game map and the minimap; the ship sits below the middle.</summary>
     private void Start(bool now)
     {
-        if (_sim is { } watched && watched.Watching(out var at, out var ahead, out var width)) { var yaw = MathF.Atan2(-ahead.X, -ahead.Y) * 180 / MathF.PI; if (_camera is { } c) c.StartYaw = yaw; _camera?.GoTo(at, width, yaw, now); return; } // v0.1.5: behind the line, the bugs up the window
+        if (_sim is { } watched && watched.Watching(out var at, out var ahead, out var width, out var pitch)) { var yaw = MathF.Atan2(-ahead.X, -ahead.Y) * 180 / MathF.PI; if (_camera is { } c) c.StartYaw = yaw; _camera?.GoTo(at, width, yaw, now, pitch); return; } // v0.1.5: behind the line, the bugs up the window; v0.1.7b: pitched low over the trench at the waves (spectate.json look.pitch)
         var war = _sim is { AtWar: true }; if (_camera is { } cam) cam.StartYaw = war ? PlayCamera.NorthYaw : PlayCamera.LineYaw;
         if (war && _sim!.Building(_sim.War.Ours, out var ship)) _camera?.GoTo(new Vector2(ship.X, ship.Z - 60), 220, PlayCamera.NorthYaw, now); else _camera?.GoTo(Line, now && _menu.Front ? 125 : LineWidth, war ? PlayCamera.NorthYaw : PlayCamera.LineYaw, now);
     }

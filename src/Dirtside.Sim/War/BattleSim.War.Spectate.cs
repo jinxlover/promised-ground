@@ -15,11 +15,11 @@ public sealed partial class BattleSim
     /// <summary>A spectate battle: only its own script gives orders.</summary>
     public bool Spectated => _stage is not null;
 
-    /// <summary>Where a watcher's camera starts in a spectate battle: a point behind the middle of the front line, the way to the bugs (a unit vector) and the view's width. False: not one.</summary>
-    public bool Watching(out Vector2 at, out Vector2 ahead, out float width)
+    /// <summary>Where a watcher's camera starts in a spectate battle: a point near the middle of the front line, the way to the bugs (a unit vector), the view's width and its pitch (degrees under the horizon). False: not one.</summary>
+    public bool Watching(out Vector2 at, out Vector2 ahead, out float width, out float pitch)
     {
-        if (_stage is not { } st) { at = ahead = default; width = 0; return false; }
-        at = st.Mid - st.Ahead * st.Plan.Look.Back; ahead = st.Ahead; width = st.Plan.Look.Width; return true;
+        if (_stage is not { } st) { at = ahead = default; width = pitch = 0; return false; }
+        at = st.Mid - st.Ahead * st.Plan.Look.Back; ahead = st.Ahead; width = st.Plan.Look.Width; pitch = st.Plan.Look.Pitch; return true;
     }
 
     /// <summary>The script, and the door every order, cheat and changed number from outside must pass: only the script's own pass.</summary>

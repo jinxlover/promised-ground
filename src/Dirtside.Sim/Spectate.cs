@@ -95,8 +95,8 @@ public sealed record SpectatePlan
     /// <summary>From second From, every Every seconds: a post whose squad is down to fewer than Least able men is empty; a free rifle squad goes to each empty post (front line first),
     /// and the ship is told to make one (the make named Make) for each post still empty, at most Queue waiting at once.</summary>
     public sealed record ReplacePart { [JsonPropertyName("_")] public string? Note { get; init; } public string Make { get; init; } = "squad"; public float From { get; init; } = 30; public float Every { get; init; } = 10; public int Least { get; init; } = 3; public int Queue { get; init; } = 3; }
-    /// <summary>Where the camera starts: Back metres behind the front line, the view Width metres wide.</summary>
-    public sealed record LookPart { [JsonPropertyName("_")] public string? Note { get; init; } public float Back { get; init; } = 40; public float Width { get; init; } = 220; }
+    /// <summary>Where the camera starts: Back metres behind the front line (less than 0: in front of it), the view Width metres wide, Pitch degrees under the horizon (v0.1.7b: the game's camera, tilted down to the trench and the waves coming).</summary>
+    public sealed record LookPart { [JsonPropertyName("_")] public string? Note { get; init; } public float Back { get; init; } = 40; public float Width { get; init; } = 220; public float Pitch { get; init; } = 24; }
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
@@ -118,7 +118,7 @@ public sealed record SpectatePlan
     {
         void No(string why) => throw new InvalidDataException("spectate.json: " + why);
         if (p.War.Half < 400 || p.War.Apart < 600 || p.War.Apart > p.War.Half * 1.8f) No("the war's half size or distance is out of reason");
-        if (p.Trenches.Length == 0) No("no trench line"); foreach (var t in p.Trenches) if (t.Long < 10 || t.Back < 0 || t.Squads < 0) No("a trench line is out of reason");
+        if (p.Look.Pitch is < 12 or > 75 || p.Look.Width is < 12 or > 4000) No("look is out of reason"); if (p.Trenches.Length == 0) No("no trench line"); foreach (var t in p.Trenches) if (t.Long < 10 || t.Back < 0 || t.Squads < 0) No("a trench line is out of reason");
         if (p.Guns.Howitzers < 0 || p.Guns.Mortars < 0 || p.Tanks.Ox < 0 || p.Tanks.HowitzerTanks < 0) No("a count below 0");
         foreach (var w in p.Waves) if (w.At < 0 || w.Nests < 1 || w.Size < 20 || w.Fire < 0 || w.Fire > w.Nests || w.Out < 30 || w.Wide < 0) No($"the wave at {w.At} s is out of reason");
         if (p.Barrage.Every <= 0 || p.Barrage.Retry <= 0 || p.Barrage.Wide < 0 || p.Barrage.Cell < 5 || p.Barrage.To <= p.Barrage.From || p.TankShells <= 0) No("barrage or shells out of reason");
