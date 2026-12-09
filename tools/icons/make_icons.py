@@ -565,6 +565,19 @@ def wanted(war):
     for g in goods_in_code(): want["good." + g] = f"good {g}"
     for k in MARKS: want["mark." + k] = f"mark {k}"
     for o in orders_in_use(): want[o] = f"button {o}"
+    # v0.2.1 (v021-bugui): the bug player's screen. The bugs' buildings that may be grown (and the Great Comb, for the field book), the household make, every lesson of
+    # hive.json and every shell of bodies.json (the household's seams among them; tactics.json household.seams).
+    for b in war["buildings"]:
+        if b.get("side") == "bugs" and (b.get("canBuild") or b.get("does") == "headquarters"): want["card.building." + b["name"]] = f"bug building {b['name']}"
+    for m in war["makes"]:
+        if m.get("made") == "nest": want["card.make." + m["name"]] = f"bug make {m['name']}"
+    data = os.path.join(ROOT, "data", "battle")
+    try:
+        for l in json.load(open(os.path.join(data, "hive.json"), encoding="utf-8"))["hive"].get("lessons", []): want["lesson." + l["name"]] = f"lesson {l['name']}"
+        shells = {s["name"] for s in json.load(open(os.path.join(data, "bodies.json"), encoding="utf-8")).get("shells", [])}
+        shells |= set(json.load(open(os.path.join(data, "tactics.json"), encoding="utf-8"))["household"].get("seams", []))
+        for s in sorted(shells): want["shell." + s] = f"shell {s}"
+    except (OSError, KeyError, ValueError) as e: sys.exit(f"make_icons: can't read the bug data for the bug player's icons: {e}")
     return want
 
 
