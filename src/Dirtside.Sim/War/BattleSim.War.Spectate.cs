@@ -27,6 +27,12 @@ public sealed partial class BattleSim
     {
         public readonly SpectatePlan Plan = plan; public Vector2 Mid, Ahead, Across; public float Long; public int Wave; public long NextBarrage, NextShells; public bool Advanced;
         public readonly List<int> Ox = [], Howitzers = []; public bool Speaking; public IDoor? Inner;
+        /// <summary>v0.1.6 (item 10a): the waves' nests (house numbers; -1 gone) and what each is sent at: Aim 0 its spot on the line, 1 a man (Ref: his body), 2 a building (Ref: its number), 3 the ship.</summary>
+        public int[] Nest = [], Ref = []; public byte[] Aim = []; public int Nests; public long NextPress;
+        /// <summary>v0.1.6 (item 10b): by economy step, how many of it were given and what it names (a make, a research, a building kind) and the recipe a switch sets; the trench posts
+        /// (where, the squad holding it or -1, the line it stands on or -1 for one laid out at the start) and the make that replaces losses.</summary>
+        public int[] Given = [], What = [], Recipe = []; public long NextStep, NextReplace; public int SquadMake = -1;
+        public float[] PostX = [], PostZ = []; public int[] PostSquad = [], PostId = [], PostLine = []; public int Posts;
         /// <summary>Living bugs by square (spectate.json barrage.cell) in front of the line, for the barrage (made once; at most 64 by 64 squares).</summary>
         public readonly int[] Count = new int[64 * 64];
         public bool Pass(long tick, in Told order) => Speaking && (Inner?.Pass(tick, order) ?? true);
@@ -49,11 +55,14 @@ public sealed partial class BattleSim
         _stage = st; Door = Door; // whatever door there was stands behind the script's
         ShowAll = true; // a watcher sees the whole battle: every wave from where it is put down, at night too (the fog is the player's, and nobody plays here)
         float yawAhead = MathF.Atan2(ahead.X, ahead.Y), yawAcross = MathF.Atan2(across.X, across.Y);
+        var posts = 0; foreach (var t in p.Trenches) posts += t.Squads; foreach (var e in p.Economy.Steps) posts += e.Squads * e.Many;
+        st.PostX = new float[posts]; st.PostZ = new float[posts]; st.PostSquad = new int[posts]; st.PostId = new int[posts]; st.PostLine = new int[posts]; var nests = 0; foreach (var wv in p.Waves) nests += wv.Nests;
+        st.Nest = new int[nests]; st.Ref = new int[nests]; st.Aim = new byte[nests]; Economy(st);
         foreach (var t in p.Trenches)
         {
             var c = st.Mid - ahead * t.Back; var line = Place(TrenchKind(), c.X, c.Y, yawAcross, 0f) ?? throw new InvalidOperationException("No room for a trench line"); line.Long = t.Long; line.Built = 1; Lay(line);
             var gap = t.Long / Math.Max(1, t.Squads);
-            for (var i = 0; i < t.Squads; i++) { var at = c + across * (-t.Long / 2 + (i + 0.5f) * gap); var k = RaiseSquad(Trade.Soldiers, _d.Squads.Size, at.X, at.Y); if (k < 0) throw new InvalidOperationException("No room for another squad"); Say(new Told(OrderKind.Move, k, at.X, at.Y)); }
+            for (var i = 0; i < t.Squads; i++) { var at = c + across * (-t.Long / 2 + (i + 0.5f) * gap); var k = RaiseSquad(Trade.Soldiers, _d.Squads.Size, at.X, at.Y); if (k < 0) throw new InvalidOperationException("No room for another squad"); Say(new Told(OrderKind.Move, k, at.X, at.Y)); Post(st, at, k, -1); }
         }
         void Row(string kind, int many, float back, float gap, Action<Structure> each)
         {
@@ -64,8 +73,29 @@ public sealed partial class BattleSim
         Vehicles("ox", p.Tanks.Ox, p.Tanks.OxBack, p.Tanks.Gap); Vehicles("howitzer_tank", p.Tanks.HowitzerTanks, p.Tanks.HowitzerTanksBack, p.Tanks.Gap);
         foreach (var r in _w.Rides) if (r.Lift != Lift.None) { if (r.BattleTank) st.Ox.Add(r.Squad); else if (r.GunTank) st.Howitzers.Add(r.Squad); }
         foreach (var name in p.Switches) Say(new Cheat(Enum.Parse<CheatKind>(name), 1));
-        st.NextBarrage = Ticks(p.Barrage.Every); st.NextShells = Ticks(p.TankShells);
+        st.NextBarrage = Ticks(p.Barrage.Every); st.NextShells = Ticks(p.TankShells); st.NextPress = Ticks(p.Press.Every); st.NextReplace = Ticks(p.Economy.Replace.From);
     }
+
+    /// <summary>v0.1.6 (item 10b): what each economy step names, found once (a name the rules don't know is an error that says which).</summary>
+    private void Economy(SpectateStage st)
+    {
+        var e = st.Plan.Economy; var n = e.Steps.Length; st.Given = new int[n]; st.What = new int[n]; st.Recipe = new int[n]; var ship = KindOf(_w!.Ship).Name;
+        int MakeOf(string name, bool research) => Array.FindIndex(_d.Makes, m => m.Name == name && m.At == ship && (m.Made == Made.Research) == research);
+        for (var k = 0; k < n; k++)
+        {
+            var t = e.Steps[k]; st.Recipe[k] = -1;
+            if (t.Research is { } r) st.What[k] = MakeOf(r, true); else if (t.Make is { } m) st.What[k] = MakeOf(m, false);
+            else { var name = t.Build ?? t.Switch!; st.What[k] = BuildingKind(name); if (st.What[k] >= 0 && _d.Buildings[st.What[k]].Whose != Side.Humans) st.What[k] = -1; if (t.Switch is not null && st.What[k] >= 0) st.Recipe[k] = Array.FindIndex(_d.Recipes, x => x.Name == t.Recipe && x.At == name); }
+            if (st.What[k] < 0 || t.Switch is not null && st.Recipe[k] < 0) throw new InvalidDataException($"spectate.json: the economy step at {t.At} s names something the game doesn't know ({t.Research ?? t.Make ?? t.Build ?? $"{t.Switch} making {t.Recipe}"})");
+            if (t.Build is not null && Lined(_d.Buildings[st.What[k]]) != t.Long > 0) throw new InvalidDataException($"spectate.json: the economy step at {t.At} s: {t.Build} {(t.Long > 0 ? "is not a line: no long" : "is a line: give it long")}");
+            if (t.Squads > 0 && _d.Buildings[st.What[k]].Does != Purpose.Trench) throw new InvalidDataException($"spectate.json: the economy step at {t.At} s: posts only on a trench line");
+        }
+        st.SquadMake = MakeOf(e.Replace.Make, false); if (st.SquadMake < 0) throw new InvalidDataException($"spectate.json: economy.replace makes {e.Replace.Make}, which the ship doesn't make");
+    }
+
+    /// <summary>A trench post: where a squad stands in a line, held by squad k (-1: nobody yet; its first man's Id kept, as a dead squad's place is given to the next one made),
+    /// on the line numbered line (-1: laid out at the start).</summary>
+    private void Post(SpectateStage st, Vector2 at, int k, int line) { if (st.Posts >= st.PostX.Length) return; st.PostX[st.Posts] = at.X; st.PostZ[st.Posts] = at.Y; st.PostSquad[st.Posts] = k; st.PostId[st.Posts] = k >= 0 ? _b[_squads[k].First].Id : -1; st.PostLine[st.Posts] = line; st.Posts++; }
 
     private static long Ticks(float seconds) => (long)MathF.Round(seconds * ISimView.TicksPerSecond);
 
@@ -101,6 +131,9 @@ public sealed partial class BattleSim
         if (!st.Advanced && now >= p.Advance.At) { st.Advanced = true; foreach (var k in st.Ox) { var q = _squads[k]; var to = new Vector2(q.X, q.Z) + st.Ahead * (p.Tanks.OxBack + p.Advance.Out); Say(new Told(OrderKind.Move, k, to.X, to.Y)); } }
         if (_tick >= st.NextShells) { st.NextShells = _tick + Ticks(p.TankShells); for (var i = 0; i < _w!.Rides.Length; i++) { ref var r = ref _w.Rides[i]; if (r.Lift == Lift.None) continue; if (r.BattleTank) r.Shells = Math.Max(r.Shells, _d.BattleTank.Shells); else if (r.GunTank) r.Shells = Math.Max(r.Shells, _d.GunTank.Shells); } }
         if (_tick >= st.NextBarrage) st.NextBarrage = _tick + Ticks(Barrage() ? p.Barrage.Every : p.Barrage.Retry);
+        if (_tick >= st.NextPress) { st.NextPress = _tick + Ticks(p.Press.Every); Press(); } // v0.1.6 (item 10a)
+        if (_tick >= st.NextStep) { st.NextStep = _tick + ISimView.TicksPerSecond; Steps(now); } // v0.1.6 (item 10b)
+        if (_tick >= st.NextReplace) { st.NextReplace = _tick + Ticks(p.Economy.Replace.Every); Replace(); }
     }
 
     /// <summary>A wave's nests stand across the way in front of the line and are sent at the part of the line before them.</summary>
@@ -113,6 +146,8 @@ public sealed partial class BattleSim
             var fire = fires > 0 && n % every == every / 2; if (fire) fires--;
             var k = RaiseHouse(w.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, fire); if (k < 0) return; // the war is full of bugs: the rest of the wave stays away
             var to = st.Mid + st.Across * Math.Clamp(side, -st.Long / 2, st.Long / 2); GiveHouse(_houses[k], new Told(OrderKind.Attack, 0, to.X, to.Y));
+            for (var o = 0; o < st.Nests; o++) if (st.Nest[o] == k) st.Nest[o] = -1; // its house was a nest of an earlier wave, now dead
+            if (st.Nests < st.Nest.Length) { st.Nest[st.Nests] = k; st.Aim[st.Nests] = 0; st.Ref[st.Nests] = -1; st.Nests++; } // v0.1.6 (item 10a): pressed on from here (Press)
         }
     }
 
@@ -142,5 +177,105 @@ public sealed partial class BattleSim
         }
         foreach (var k in st.Howitzers) { var q = _squads[k]; if (Standing(q) > 0) told |= Fire(k, new Vector2(q.X, q.Z), _d.GunTank.Least, _d.GunTank.Reach, null, q.Truck - FirstTruck); }
         return told;
+    }
+
+    // ---- v0.1.6 (item 10a, the owner: "the bugs seem to clump up in the sides And stop attacking even after they've basically beat us, they should continue pressing the attack to destroy
+    // the ship"). The cause was the waves' order: each nest was sent once, at its own spot on the front line, and nothing more. A nest under an attack order goes to that spot and fights
+    // only what comes within reach of its bugs (9 to 15 m); once its part of the line was beaten it stood there, and the nests that came in at the ends, where the line's fire is thinnest,
+    // lived to stand there in heaps. Now the script presses them on, as the Hive presses its own parties on in a war (BattleSim.War.HiveWar.cs RunAttack): spectate nests are not the
+    // Hive's to command (put down by the script), so nothing else did. A normal war's nests are the Hive's and were never left like this.
+
+    /// <summary>Every press.every seconds: each living nest of the waves that reached where it was sent, or whose mark is dead, gone or moved off, is sent on: at the nearest of our people
+    /// within press.near metres, else the nearest building of ours within press.near, else the ship (nearest of our people anywhere once the ship is gone).</summary>
+    private void Press()
+    {
+        var st = _stage!; var pr = st.Plan.Press; var arrive = pr.Arrive * pr.Arrive;
+        for (var n = 0; n < st.Nests; n++)
+        {
+            var k = st.Nest[n]; if (k < 0) continue; var h = _houses[k]; if (h.Used == 0 || h.Able == 0 || (uint)k < (uint)_hive.PlaceOf.Length && _hive.PlaceOf[k] >= 0) { st.Nest[n] = -1; continue; } // dead, or its place now a nest of the Hive's own
+            float gx = h.GoX - h.X, gz = h.GoZ - h.Z; var reached = gx * gx + gz * gz < arrive; bool again;
+            switch (st.Aim[n])
+            {
+                case 1: { ref readonly var b = ref _b[st.Ref[n]]; float mx = b.X - h.GoX, mz = b.Z - h.GoZ; again = !b.Able || b.Gone || b.Side != Side.Humans || mx * mx + mz * mz > arrive; break; } // dead, or gone off: after whoever is nearest now
+                case 2: again = Find(st.Ref[n]) is not { Stands: true, Side: Side.Humans }; break; // fallen: on to the next
+                case 3: again = _w!.Ship.Ruin; break; // at the ship: it stays at the ship
+                default: again = reached; break; // its spot on the line taken
+            }
+            if (again) PressOn(st, n, h);
+        }
+    }
+
+    private void PressOn(SpectateStage st, int n, Household h)
+    {
+        var pr = st.Plan.Press; var w = _w!; var near = pr.Near * pr.Near; var man = -1; var md = near;
+        for (var i = 0; i < FirstBug; i++) { ref readonly var b = ref _b[i]; if (b.Side != Side.Humans || !b.Able || b.Gone) continue; float dx = b.X - h.X, dz = b.Z - h.Z, d = dx * dx + dz * dz; if (d < md) { md = d; man = i; } }
+        if (man < 0)
+        {
+            Structure? best = null; var bd = near; foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !s.Stands || Lined(KindOf(s))) continue; float dx = s.X - h.X, dz = s.Z - h.Z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = s; } }
+            if (best is not null) { st.Aim[n] = 2; st.Ref[n] = best.Number; GiveHouse(h, new Told(OrderKind.Attack, 0, best.X, best.Z)); return; }
+            if (!w.Ship.Ruin) { st.Aim[n] = 3; st.Ref[n] = w.Ship.Number; GiveHouse(h, new Told(OrderKind.Attack, 0, w.Ship.X, w.Ship.Z)); return; }
+            md = float.MaxValue; for (var i = 0; i < FirstBug; i++) { ref readonly var b = ref _b[i]; if (b.Side != Side.Humans || !b.Able || b.Gone) continue; float dx = b.X - h.X, dz = b.Z - h.Z, d = dx * dx + dz * dz; if (d < md) { md = d; man = i; } }
+            if (man < 0) return; // nobody of ours is left
+        }
+        st.Aim[n] = 1; st.Ref[n] = man; GiveHouse(h, new Told(OrderKind.Attack, 0, _b[man].X, _b[man].Z));
+    }
+
+    // ---- v0.1.6 (item 10b, the owner: "a human economy should be setup recruiting troops, making new defeneses etc, showing the player how a game could go"; the owner chose a scripted
+    // plan). The steps of data/spectate.json economy are given at their second through the orders a player gives (Research, Make at the ship, Build, Switch), so the game's own rules
+    // decide: what it costs, who builds it, how long it takes, and whether it can be done at all. One the rules refuse now is tried again each second for economy.patience seconds.
+
+    private void Steps(float now)
+    {
+        var st = _stage!; var e = st.Plan.Economy; var w = _w!; var ship = w.Ship;
+        for (var n = 0; n < e.Steps.Length; n++)
+        {
+            var t = e.Steps[n]; if (st.Given[n] >= t.Many || now < t.At) continue;
+            if (now > t.At + e.Patience) { st.Given[n] = t.Many; continue; } // the rules never took it: given up, as a player gives up
+            var what = st.What[n];
+            if (t.Research is not null) { if (ship.Ruin) continue; if (!w.Known.Contains(_d.Makes[what].Name)) Say(new Told(OrderKind.Research, -1, 0, 0, What: what)); if (w.Known.Contains(_d.Makes[what].Name) || ship.Queue.Contains(what)) st.Given[n] = t.Many; }
+            else if (t.Make is not null) { while (!ship.Ruin && st.Given[n] < t.Many) { var was = ship.Queue.Count; Say(new Told(OrderKind.Make, ship.Number, What: what)); if (ship.Queue.Count == was) break; st.Given[n]++; } }
+            else if (t.Switch is not null) { var any = false; foreach (var s in w.Buildings) { if (s.Kind != what || s.Side != Side.Humans || !s.Stands) continue; if (s.Recipe != st.Recipe[n]) Say(new Told(OrderKind.Switch, s.Number, What: st.Recipe[n])); any = true; } if (any) st.Given[n] = t.Many; }
+            else while (st.Given[n] < t.Many && BuildStep(st, n, t, st.Given[n])) st.Given[n]++;
+        }
+    }
+
+    /// <summary>The i-th building of a build step, at its spot or, refused there, nudged a few metres at a time as a player moves a refused click (thirteen tries). True: placed.</summary>
+    private bool BuildStep(SpectateStage st, int n, SpectatePlan.StepPart t, int i)
+    {
+        var w = _w!; var kind = st.What[n]; var line = Lined(_d.Buildings[kind]); var from = t.From == "ship" ? new Vector2(w.Ship.X, w.Ship.Z) : st.Mid;
+        var c = from + st.Ahead * t.Ahead + st.Across * (t.Across + (i - (t.Many - 1) / 2f) * t.Gap); var half = st.Across * (t.Long / 2);
+        for (var k = 0; k < 13; k++)
+        {
+            var step = (k + 1) / 2 * 6f * (k % 2 == 0 ? -1 : 1); var at = c + (line ? st.Ahead * step : st.Across * step); // a line moves back and forth, a building sideways
+            var o = line ? new Told(OrderKind.Build, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: kind) : new Told(OrderKind.Build, -1, at.X, at.Y, at.X + st.Ahead.X * 10, at.Y + st.Ahead.Y * 10, What: kind);
+            if (!CanBuild(o).Can) continue; var number = w.NextNumber; Say(o); if (w.NextNumber == number) continue;
+            for (var p = 0; p < t.Squads; p++) Post(st, at + st.Across * (-t.Long / 2 + (p + 0.5f) * t.Long / t.Squads), -1, number); return true;
+        }
+        return false;
+    }
+
+    /// <summary>Every economy.replace.every seconds: a post whose squad is spent is empty; a free rifle squad goes to each empty post whose line is dug (front line first), and the ship is
+    /// told to make a squad for each post still empty, at most economy.replace.queue waiting at once.</summary>
+    private void Replace()
+    {
+        var st = _stage!; var r = st.Plan.Economy.Replace; var w = _w!; var empty = 0;
+        for (var p = 0; p < st.Posts; p++) if (st.PostSquad[p] >= 0 && _squads[st.PostSquad[p]] is var q && (q.Used == 0 || q.Trade != Trade.Soldiers || q.Truck >= 0 || q.Able < r.Least || _b[q.First].Id != st.PostId[p])) st.PostSquad[p] = -1; // spent, or its place given to a new squad
+        for (var p = 0; p < st.Posts; p++)
+        {
+            if (st.PostSquad[p] >= 0 || st.PostLine[p] >= 0 && Find(st.PostLine[p]) is not { Stands: true }) continue; var k = FreeRifles(st, r.Least); if (k < 0) { empty++; continue; }
+            st.PostSquad[p] = k; st.PostId[p] = _b[_squads[k].First].Id; Say(new Told(OrderKind.Move, k, st.PostX[p], st.PostZ[p]));
+        }
+        if (empty == 0 || w.Ship.Ruin) return; var waiting = 0; foreach (var m in w.Ship.Queue) if (m == st.SquadMake) waiting++;
+        for (; waiting < Math.Min(empty, r.Queue); waiting++) { var was = w.Ship.Queue.Count; Say(new Told(OrderKind.Make, w.Ship.Number, What: st.SquadMake)); if (w.Ship.Queue.Count == was) break; }
+    }
+
+    /// <summary>A rifle squad nobody's post holds, with at least least men able (one made at the ship and come to its meeting point, or one whose post fell). -1: none.</summary>
+    private int FreeRifles(SpectateStage st, int least)
+    {
+        for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; if (q.Used == 0 || q.Trade != Trade.Soldiers || q.Truck >= 0 || q.Able < least) continue; var held = false; for (var p = 0; p < st.Posts && !held; p++) held = st.PostSquad[p] == k && st.PostId[p] == _b[q.First].Id; if (!held) return k;
+        }
+        return -1;
     }
 }

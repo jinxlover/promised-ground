@@ -1,11 +1,36 @@
 # v016-sim: artillery shares targets; spectate bugs press on; scripted economy in spectate
 
-Plan items 4 and 10 (E:/Dirtside-data/v016-prep/00-plan.md).
+Plan items 4 and 10 (E:/Dirtside-data/v016-prep/00-plan.md). Built clean (whole solution). No tests or game runs (owner's rule).
 
-## Status
-- [ ] 4: guns choosing their own targets share them out
-- [ ] 10a: spectate bugs keep pressing on to the ship
-- [ ] 10b: spectate scripted economy (data/spectate.json)
+## Done
+- **4, guns share targets.** Pits, howitzer tanks and Sowers that pick their own target now count our guns already
+  shelling near each crowd: a crowd is worth its size / (1 + shareWeight x guns on it within shareNear m). So each
+  prefers a crowd nobody is on; a big crowd can still draw a second gun. Guns the player gave a target never choose,
+  so they keep it (their shells still count for the others). The pits' old weaker rule (x0.75 per gun within 20 m)
+  is replaced by this. The Spectate barrage uses the same rule: batteries and howitzer tanks are told one by one,
+  each seeing who was told before it. Numbers: weapons.json fire.shareNear 35, fire.shareWeight 1 (in settings).
+- **10a, bugs press on.** Cause: the Spectate script sent each wave nest once, at its spot on the front line. A nest
+  under an attack order fights only what comes within 9-15 m of its bugs, so once its bit of line was beaten it
+  stood there; nests at the line's ends, where its fire is thinnest, survived and heaped up there. Spectate nests
+  are not the Hive's, so nothing moved them on. Fix in the script's bug orders: every 3 s a nest that reached its
+  spot, or whose mark died/moved, goes at the nearest of our people within 150 m, else our nearest building within
+  150 m, else the ship. Normal wars: not affected; there the Hive moves its own parties on (RunAttack).
+  The ship: the Spectate battle already has one (every war lands it); nothing to add.
+- **10b, scripted economy.** spectate.json `economy`: steps at set seconds, given as player orders (Research, Make
+  at the ship, Build with whoever is free, Switch a works), so the game's rules decide cost, builders and time;
+  a refused step is retried every second for 240 s. First plan: research artillery; 3 engineers, 2 labourers; wire
+  in front of both line ends; a bunker at each end; a third trench line behind the howitzers (8 posts); 2 more
+  engineers; gun works by the ship; it makes mortars; 4 new mortar pits. `replace`: every 10 s, posts whose squad
+  is down to under 3 men are empty; a free rifle squad goes there, and the ship makes squads (at most 3 waiting).
+  To make this possible the Spectate war now starts with the starter kit (like every war), and the ship beds 1000
+  in this battle only (spectate numbers), since the laid-out army is far over the normal cap.
 
-## Notes
-Started. No tests or game runs (owner's rule); building only.
+## Not proven
+Nothing was run. Whether the economy steps actually go through (enough iron/copper/food in time; spots free) is
+untested. View.cs not touched.
+
+## Owner should look at (Spectate battle)
+1. Shells from the pits/tanks land on several crowds, not all on one.
+2. Bugs that beat a part of the line move on to the second line, guns, base and the ship; no heaps sitting at the ends.
+3. Engineers walk out and put up wire at the line ends, two bunkers, a third line; new squads walk up to fill gaps.
+4. Around 3-7 minutes: gun works by the ship, then new mortar pits (may wait for iron/copper: say if they never come).
