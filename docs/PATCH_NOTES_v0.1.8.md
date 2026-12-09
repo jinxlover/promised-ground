@@ -49,7 +49,7 @@ Claude made this update on its own: it played v0.1.7, wrote down what looked wro
 ## Night
 - **No more giant glow balls round laser bolts.** Each bolt keeps a small halo in its colour, and men and ground beside a firing line stay readable.
 - **No pale veil over a firing line.** Bolt light on smoke is held to a sensible brightness.
-- **Bolt light on the ground makes small, soft pools** instead of wide ones with hard edges. It is as bright as before.
+- **Bolt light on the ground makes small, soft pools** instead of wide ones with hard edges. It is as bright as before right beside the bolt, and fades out within a few metres.
 - **Black smoke has a lit side and dark creases** instead of reading as flat ink.
 
 ## Camera and screens
