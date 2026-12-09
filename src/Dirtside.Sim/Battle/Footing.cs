@@ -161,6 +161,10 @@ internal sealed partial class Footing : Save.ILoaded
     /// <summary>A piece of trench dug along a straight line, in a war (the old battle's trenches are dug when the field is made). Only on the shared Earth; elsewhere nothing.</summary>
     public void Trench(float x0, float z0, float x1, float z1) { if (_f.Land is not { } e) return; e.Dig(x0, z0, x1, z1); var reach = MathF.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 2 + 4; Resample((x0 + x1) / 2, (z0 + z1) / 2, reach); e.Liquid.Reground((x0 + x1) / 2, (z0 + z1) / 2, reach); }
 
+    /// <summary>v0.1.8 (round 2, item 2): a foxhole being dug, deepened by a share <paramref name="by"/> of the trench's depth along a straight line (negative: taken back when
+    /// its cut goes in). Only on the shared Earth; elsewhere nothing.</summary>
+    public void Scoop(float x0, float z0, float x1, float z1, float by) { if (_f.Land is not { } e || by == 0) return; e.Scoop(x0, z0, x1, z1, by); var reach = MathF.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 2 + 4; Resample((x0 + x1) / 2, (z0 + z1) / 2, reach); e.Liquid.Reground((x0 + x1) / 2, (z0 + z1) / 2, reach); }
+
     /// <summary>A pushed-up bank of earth.</summary>
     /// <remarks>Build 5: a bank stands in liquid by its height, so a spoil bank dams it.</remarks>
     public void Mound(float x, float z, float r, float height) { if (_f.Land is { } e) { e.Mound(x, z, r, height); Resample(x, z, r * 1.5f); e.Liquid.Reground(x, z, r * 1.5f + 0.5f); } else Stamp(x, z, r, r, height); }

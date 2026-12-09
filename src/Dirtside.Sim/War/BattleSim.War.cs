@@ -36,6 +36,9 @@ internal sealed class Structure
     /// <summary>Build 5 (builders W2, items 3 and 34). Asked: placed by the player's own hand, so a team beyond builders.reach may still take it (the AI commander's are not).
     /// Fox: a foxhole of that squad (its group; -1: not a foxhole), dug only by its own men (item 33). Undo: gang-seconds of workers taking it down (Doomed).</summary>
     public bool Asked; public int Fox = -1; public float Undo;
+    /// <summary>v0.1.8 (round 2, item 2): a foxhole being dug goes down, not along: how deep it is scooped so far, as a share of digIn.depth (in steps of a twentieth). Its
+    /// cut, timber and all, goes in when it is finished, and the scoop is taken back then (BattleSim.War.Stretches.cs Deepen).</summary>
+    public float Scoop;
     /// <summary>Build 5 (C0; fog W2): a bug building as our side last saw it: when (tick; -1 never), where, how far grown, its health, and whether it was a ruin. Drawn instead of what stands now.</summary>
     public int SeenAt = -1; public float SeenX, SeenZ, SeenBuilt, SeenHp; public bool SeenRuin;
     /// <summary>v0.1.1 (track bugrules). Burnt: it fell to flame (only a burnt bug work leaves char). Shut: a bug hole Engineers filled (gone; its tunnel, if any, falls in without a crater).</summary>

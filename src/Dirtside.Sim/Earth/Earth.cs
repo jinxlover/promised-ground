@@ -377,6 +377,27 @@ public sealed class Earth : ILoaded
         Each((x0 + x1) / 2, (z0 + z1) / 2, Math.Abs(half.X) + NoTrench, Math.Abs(half.Y) + NoTrench, true, true, new Dug(half, len2, _heap));
     }
 
+    /// <summary>v0.1.8 (round 2, item 2): a hole being dug, lowered by a share <paramref name="by"/> of <see cref="TrenchDepth"/> in the trench's own shape (floor to FloorHalf, wall
+    /// to TopHalf) with that share of its heap, as plain rise (no cut, so nothing timbers it yet). Negative takes it back: the finished hole is cut by <see cref="Dig"/>, which
+    /// gives the same shape at full depth.</summary>
+    public void Scoop(double x0, double z0, double x1, double z1, float by)
+    {
+        var half = new Vector2((float)(x1 - x0) / 2, (float)(z1 - z0) / 2); var len2 = Math.Max(1e-6f, half.LengthSquared());
+        Each((x0 + x1) / 2, (z0 + z1) / 2, Math.Abs(half.X) + 3.2f, Math.Abs(half.Y) + 3.2f, false, true, new Scooped(half, len2, by * _depth, by * _heap, by > 0));
+    }
+
+    private readonly struct Scooped(Vector2 half, float len2, float deep, float heap, bool bare) : ITouch
+    {
+        public void At(ref uint shape, ref uint soil, float dx, float dz, int ix, int iz)
+        {
+            var p = new Vector2(dx, dz); var d = Vector2.Distance(p, half * Math.Clamp(Vector2.Dot(p, half) / len2, -1, 1)); if (d >= 3.1f) return;
+            float slow = Slow(ix, iz, 3), fine = Fine(ix, iz); var down = 1 - Math.Clamp((d - FloorHalf) / (TopHalf - FloorHalf), 0, 1);
+            var up = Ramp(TopHalf - 0.1f, 1.45f, d) * 0.9f + 0.1f; var heaped = d > TopHalf ? heap * up * (1 - Ramp(1.6f, 3.1f, d)) * (1 + 0.5f * slow) : 0;
+            shape = PackShape(Rise(shape) - deep * down + heaped, Trench(shape));
+            if (bare) soil = Most(soil, 1 - Ramp(2.2f, 3.2f, d + fine * 0.9f + slow * 0.6f), 1 - Ramp(2.6f, 3.9f, d), 0, 0);
+        }
+    }
+
     private static float Parapet(float d, float slow, float fine, float heap)
     {
         if (d >= 3.1f) return 0; var up = Ramp(TopHalf - 0.1f, 1.45f, d) * 0.9f + 0.1f; var down = 1 - Ramp(1.6f, 3.1f, d);

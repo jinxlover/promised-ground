@@ -248,10 +248,11 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
             if (v.Kind < _ofSim.Count && _ofSim[v.Kind] is { Model: not null }) _queuedModels.Add((v.Id, v.Kind, (float)v.X, (float)v.Z, v.Yaw, v.Built, seed, v.Waiting));
         }
         // Lines ordered and not finished: each stretch not yet dug or built, as its ghost (Build 5 item 6: stretches go in any order).
-        if (_war is null) return; var n = _war.CopyBuildings(_all); var step = 10f; var least = 6f; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } d2 }) { step = MathF.Max(1, d2.Builders.LineStep); least = d2.Builders.StretchLeast; }
+        if (_war is null) return; var n = _war.CopyBuildings(_all); var step = 10f; var least = 6f; var fox = 2f; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } d2 }) { step = MathF.Max(1, d2.Builders.LineStep); least = d2.Builders.StretchLeast; fox = MathF.Max(0.5f, d2.DigIn.Foxhole); }
         for (var i = 0; i < n; i++)
         {
             ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans || (uint)b.Kind >= (uint)_buildings.Length) continue; var k = _buildings[b.Kind]; if (!k.Does.IsLine()) continue;
+            if (k.Does == Purpose.Trench && b.Built > 0 && b.Long <= fox + 0.01f) continue; // v0.1.8 (round 2, item 10): a foxhole being dug shows as its own hole going down (BattleSim Deepen); its ghost stood beside it, outlined
             var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var stretches = Dirtside.Sim.Battle.LineStretches.Count(b.Long, step, least);
             if (stretches <= 0) { Uncut(k, b, a, dir, 0, b.Long); continue; }
             for (var s = 0; s < stretches && s < 64; s++)

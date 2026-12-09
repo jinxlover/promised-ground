@@ -200,7 +200,8 @@ public sealed partial class BattleSim
     /// A finished stretch sets its bit in Structure.Dug. Laid: the metres laid in all.</summary>
     private void Lay(Structure s)
     {
-        Pieces(s); var n = StretchCount(s); var all = s.Built >= 1; var laid = 0f; var bd = _d.Builders; var piece = MathF.Max(0.25f, MathF.Min(bd.Piece, s.Long / Math.Max(1, bd.PiecesLeast))); // v0.1.8 (item 7): a foxhole's hole grows as it is dug, not all at the end
+        Pieces(s); var n = StretchCount(s); var all = s.Built >= 1; var laid = 0f; var bd = _d.Builders; var piece = MathF.Max(0.25f, MathF.Min(bd.Piece, s.Long / Math.Max(1, bd.PiecesLeast))); // v0.1.8 (item 7): a line is cut in as it is dug, not all at the end
+        var hole = Hole(s); if (hole) piece = MathF.Max(piece, s.Long + 1); // v0.1.8 (round 2, item 2): a foxhole goes down, not along: scooped deeper as it is dug (Deepen), its cut and timber when it is done
         for (var k = 0; k < n; k++)
         {
             var (a, b) = StretchSpan(s, k); var len = b - a; if (all) s.Got![k] = len; var to = s.Got![k]; var end = FromEnd(s, k);
@@ -210,6 +211,16 @@ public sealed partial class BattleSim
             }
             if (s.Put[k] >= len - 1e-3f) s.Dug |= 1UL << k; laid += s.Put[k];
         }
-        s.Laid = laid;
+        s.Laid = laid; if (hole) Deepen(s, laid >= s.Long - 1e-3f ? 0 : s.Built);
+    }
+
+    /// <summary>v0.1.8 (round 2, item 2): a dug line no longer than digIn.foxhole (a foxhole): dug down, not along.</summary>
+    private bool Hole(Structure s) => KindOf(s) is { Does: Purpose.Trench } d && Dug(d) && s.Long <= MathF.Max(0.5f, _d.DigIn.Foxhole) + 0.01f;
+
+    /// <summary>v0.1.8 (round 2, item 2): a foxhole's scoop follows how far it is dug, a twentieth at a time (each step reshapes the ground, so not every tick); 0 once its cut is in.</summary>
+    private void Deepen(Structure s, float built)
+    {
+        var want = built <= 0 ? 0 : Math.Clamp(MathF.Floor(built * 20) / 20, 0, 0.95f); if (MathF.Abs(want - s.Scoop) < 1e-4f) return;
+        var a = LineStart(s); var dir = Along(s); var q = a + dir * s.Long; _g.Scoop(a.X, a.Y, q.X, q.Y, want - s.Scoop); s.Scoop = want;
     }
 }
