@@ -20,7 +20,10 @@ LOOK = {
     "boots": ("leather", (60, 46, 37), 0), "sole": ("leather", (34, 29, 25), 0), "pouch": ("leather", (92, 71, 52), 0), "gloves": ("leather", (72, 58, 46), 0), "hide": ("leather", (104, 82, 62), 0),
     "skin": ("skin", (190, 142, 114), 0), "eyes": ("eyes", (206, 198, 186), 0), "gun": ("steel", (66, 65, 66), 0), "sleeve": ("steel", (72, 71, 72), 0), "steel": ("steel", (112, 109, 104), 0), "wood": ("wood", (112, 72, 44), 0), "brass": ("steel", (176, 130, 62), 0),
     # Build 4, the worker: his pale canvas smock is zone 5 (the mask's band channel), which his kind colours with its own colour (worker.body.json "paint" "own"), not the army's band.
-    "smock": ("cloth", G, 5), "knit": ("cloth", (40, 38, 36), 0)}
+    "smock": ("cloth", G, 5), "knit": ("cloth", (40, 38, 36), 0),
+    # v0.1.5 (fp, round 12): the launcher's warhead (olive) and back band (orange) in first person, coated iron as the gun is; the flamer's hose.
+    "olive": ("steel", (74, 76, 58), 0), "signal": ("steel", (170, 84, 34), 0), "rubber": ("leather", (38, 36, 34), 0)}
+COATED = ("gun", "olive", "signal")  # iron under a coat of paint (not metal) that wears through to bright steel at the edges
 
 
 def lin(c):
@@ -98,7 +101,13 @@ def material(key, look, riv, model):
         warp = M("MULTIPLY", M("SUBTRACT", noise(16, 2), .5), .12); seam = M("MAXIMUM", line(M("ADD", M("ADD", ang, al), warp)), line(M("SUBTRACT", M("SUBTRACT", ang, al), warp))); puff = M("SQRT", M("MAXIMUM", M("SUBTRACT", 1.0, M("MULTIPLY", seam, 2.0)), 0.0)); folds = noise(6, 3, .5, (1.6, 1.6, .6))
         height = M("ADD", M("ADD", height, M("MULTIPLY", puff, .0075)), M("ADD", M("MULTIPLY", folds, .009), M("MULTIPLY", noise(420, 1), .0007))); tone = M("ADD", M("ADD", .42, M("MULTIPLY", puff, .17)), M("MULTIPLY", M("SUBTRACT", folds, .5), .25)); col = grey(M("ADD", M("ADD", tone, M("MULTIPLY", M("SUBTRACT", mid, .5), .22)), M("MULTIPLY", edge, .08))); rough = M("ADD", .84, M("MULTIPLY", mid, .10))
     elif kind == "steel":
-        bare = ramp(M("ADD", mid, M("MULTIPLY", edge, .5)), .66, .80); col = mix(ramp(big, .35, .7), tint(.72, .72, .74), base); col = mix(bare, col, tint(2.0, 2.0, 1.95)); col = mix(M("MULTIPLY", cav, .5), col, lin((30, 24, 20))); metal = M("ADD", .80, 0.0); rough = M("SUBTRACT", M("ADD", .42, M("MULTIPLY", mid, .22)), M("MULTIPLY", bare, .14))
+        bare = ramp(M("ADD", mid, M("MULTIPLY", edge, .5)), .66, .80); col = mix(ramp(big, .35, .7), tint(.72, .72, .74), base)
+        if look in COATED:  # v0.1.5 (fp): pressed iron under a dark coat (blued, painted): the coat is not metal (a metal that dark reflects almost nothing and reads black);
+            # where it is worn through at the edges the steel shows, bright and metal. Measured: a dark gun finish is about sRGB 60-70 and rough; bare steel about sRGB 150-170.
+            col = mix(bare, col, lin((158, 156, 152))); col = mix(M("MULTIPLY", cav, .5), col, lin((30, 24, 20))); metal = M("MULTIPLY", bare, .95); rough = M("SUBTRACT", M("ADD", .40, M("MULTIPLY", mid, .18)), M("MULTIPLY", bare, .12))
+        else:  # bare metal (steel, brass): the colour is what it reflects; v0.1.5 (fp): steel this side of sRGB 112 read as wet slate, so at least sRGB 165
+            if look == "steel": col = mix(ramp(big, .35, .7), lin((128, 126, 122)), lin((176, 173, 168)))
+            col = mix(bare, col, tint(2.0, 2.0, 1.95) if look != "steel" else lin((196, 194, 190))); col = mix(M("MULTIPLY", cav, .5), col, lin((30, 24, 20))); metal = M("ADD", .80 if look != "steel" else .92, 0.0); rough = M("SUBTRACT", M("ADD", .42, M("MULTIPLY", mid, .22)), M("MULTIPLY", bare, .14))
         if key == "sleeve":  # the holes: six round, every other row turned by half
             y0, y1, rad, zc = SLEEVE[model]; q = split(attr("loc")); pitch = .030 if rad > .03 else .026; n = round((y1 - y0 - .03) / pitch); row = M("DIVIDE", M("SUBTRACT", q[1], y0 + .015), pitch); ar = M("ADD", M("MULTIPLY", M("DIVIDE", M("ARCTAN2", q[0], M("SUBTRACT", q[2], zc)), 2 * math.pi), 6.0), M("FRACT", M("MULTIPLY", M("FLOOR", row), .5)))
             dy = M("MULTIPLY", M("SUBTRACT", M("FRACT", row), .5), pitch); da = M("MULTIPLY", M("SUBTRACT", M("FRACT", ar), .5), 2 * math.pi * rad / 6); dd = M("SQRT", M("ADD", M("MULTIPLY", dy, dy), M("MULTIPLY", da, da))); inside = M("MULTIPLY", M("GREATER_THAN", row, 0.0), M("LESS_THAN", row, float(n)))
@@ -112,7 +121,7 @@ def material(key, look, riv, model):
         if look == "hide":
             col = mix(M("MULTIPLY", ramp(M("ADD", big, M("MULTIPLY", M("SUBTRACT", 1.0, P3[2]), .12)), .50, .68), .75), col, lin((34, 26, 20)))
     elif kind == "wood":
-        g = noise(14, 5, .6, (9, 9, 1.2)); col = mix(g, tint(.45, .42, .4), tint(1.35, 1.35, 1.3)); col = mix(M("MULTIPLY", edge, .4), col, tint(1.9, 1.7, 1.5)); rough = M("ADD", .42, M("MULTIPLY", g, .25))
+        g = noise(14, 5, .6, (9, 9, 1.2)); col = mix(g, tint(.62, .58, .55), tint(1.35, 1.35, 1.3)); col = mix(M("MULTIPLY", edge, .4), col, tint(1.9, 1.7, 1.5)); rough = M("ADD", .42, M("MULTIPLY", g, .25))
     elif kind == "skin":
         col = mix(M("MULTIPLY", ramp(mid, .4, .75), .35), base, lin((150, 92, 74))); rough = M("ADD", .52, 0.0)
         if key == "face":  # a tired face: brows, shadow round the eyes, lips, stubble, grime

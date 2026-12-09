@@ -15,8 +15,9 @@ public sealed partial class BattleSim : ICheatable
         ("Flame bugs", "bug_taper", Side.Bugs), // last, so the numbers above (and saved recordings) keep their meaning
         ("Flame bugs, crude-fed", "bug_taper", Side.Bugs), // the hotter fire (shell "crude"), so the owner can compare the two from F12
         ("Biters", "bug_biter", Side.Bugs), // v0.1.2 (defences W3, B10 6): the wire-cutters
+        ("Flamers", "soldier_flame", Side.Humans), ("Marksmen", "soldier_marksman", Side.Humans), ("Short guns", "soldier_shortgun", Side.Humans), // v0.1.5 (fp): the kit soldiers, so each can be put and looked at; none stand at the start of a war
     ];
-    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
+    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter, Role.Flamer, Role.Marksman, Role.Shortgun]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
 
     /// <summary>Asked before anything from outside is let in.</summary>
     public IDoor? Door { get => _door; set => _door = _stage is { } st ? Behind(st, value) : value; }

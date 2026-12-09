@@ -65,8 +65,8 @@ def boxes(A, tris, ibm, rifle, pick):
             tris += [[base, base + 1, base + 2], [base, base + 2, base + 3]]
 
 
-def cut(kind, models, keep, name, sights=False, joints_kept=None):
-    """The triangles of <kind>'s best level whose part `keep` says yes to, with every hole the cut made closed by a fan."""
+def cut(kind, models, keep, name, sights=False, joints_kept=None, below=None):
+    """The triangles of <kind>'s best level whose part `keep` says yes to, with every hole the cut made closed by a fan. `below`: and only those wholly below this height (bind, m)."""
     import numpy as np
     js, binary = E.read_glb(os.path.join(models, kind + ".glb")); body = json.load(open(os.path.join(models, kind + ".body.json")))
     joints = [js["nodes"][j]["name"] for j in js["skins"][0]["joints"]]; part_names = [p["name"] for p in body["parts"]]
@@ -77,6 +77,7 @@ def cut(kind, models, keep, name, sights=False, joints_kept=None):
     A = {k: read(js, binary, v) for k, v in at.items()}; idx = read(js, binary, prim["indices"]).reshape(-1, 3).astype(np.int64)
     part = part_of_joint[A["JOINTS_0"][np.arange(len(A["WEIGHTS_0"])), np.argmax(A["WEIGHTS_0"], 1)]]
     tri_part = np.array([seam_part(*part[t]) for t in idx]); kept = idx[np.array([keep(part_names[p] if p != 255 else "body") for p in tri_part])]
+    if below is not None: kept = kept[(A["POSITION"][kept][:, :, 1] <= below).all(1)]
     if joints_kept is not None:  # and of those, only triangles with two or more corners on these joints (the cut runs on the far side of them)
         on = np.isin(A["JOINTS_0"][np.arange(len(A["WEIGHTS_0"])), np.argmax(A["WEIGHTS_0"], 1)], [joints.index(j) for j in joints_kept]); kept = kept[on[kept].sum(1) >= 2]
     # The holes the cut made: edges (by place, as seams split vertices) that two triangles shared before and one shares now.
@@ -149,11 +150,18 @@ def write(models_in, out_dir, kind, ending, js, binary, prim, A, tris, body):
 # v0.1.2 humans (B4 stand-in 12, B16 4.2): first person for every kind of soldier that can be driven. Name: (the body his arms are cut from, what he holds on the Rifle joint).
 # Lasers keep their own textures (own.<set>@<weapon>, MeshPass.OwnSetFolder); the flamer's flamer is on his body already; the launcher shoulders his tube (held_tube, placed as
 # CrowdPart places it: TubeBack behind the rifle's place, TubeLift above). Workers can't be driven (BattleSim.Steer CanSteer), so they have none.
-FP = {"soldier_rifle": ("soldier_rifle", "weapon_laser_rifle_fp"), "soldier_gunner": ("soldier_gunner", "weapon_laser_gun"), "soldier_flame": ("soldier_flame", None),
-      "soldier_sergeant": ("soldier_sergeant", "weapon_laser_pistol"), "soldier_officer": ("soldier_officer", "weapon_laser_pistol"), "soldier_marksman": ("soldier_rifle", "weapon_laser_marksman"),
-      "soldier_shortgun": ("soldier_rifle", "weapon_laser_shortgun"), "soldier_launcher": ("soldier_rifle", "held_tube")}
+# v0.1.5 (fp): every laser held in first person is its first-person variant (build_lasers.py <name>_fp: iron sights on one line, rounded edges).
+# v0.1.5 (fp, round 12): the flamer holds his own first-person flamer and the launcher his first-person tube (build_lasers.py tube_fp, flamer_fp), each in its own baked sets:
+# the tube wore plain library paints and the flamer's flamer his body sheet's black iron. The flamer's crowd flamer is cut from his first-person arms.
+FP = {"soldier_rifle": ("soldier_rifle", "weapon_laser_rifle_fp"), "soldier_gunner": ("soldier_gunner", "weapon_laser_gun_fp"), "soldier_flame": ("soldier_flame", "weapon_flamer_fp"),
+      "soldier_sergeant": ("soldier_sergeant", "weapon_laser_pistol_fp"), "soldier_officer": ("soldier_officer", "weapon_laser_pistol_fp"), "soldier_marksman": ("soldier_rifle", "weapon_laser_marksman_fp"),
+      "soldier_shortgun": ("soldier_rifle", "weapon_laser_shortgun_fp"), "soldier_launcher": ("soldier_rifle", "weapon_tube_fp")}
 LEGS = ["soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer"]
+# v0.1.5 (v015-fp): his body below the eye ends at the top of his helmet (bind height, m): the sergeant's number board stands above it on its staff and, when he leans
+# to reload or out of a window, came over his head into the eye's view (V015FirstPersonTests). The staff stays on his back.
+LEGS_TOP = 1.9
 TUBE_BACK, TUBE_LIFT = 0.2, 0.09  # CrowdPart TubeBack, TubeLift
+TUBES = ("held_tube", "weapon_tube_fp")  # placed as CrowdPart places the launcher's tube
 
 
 def held(models, name, A, tris, ibm, rifle):
@@ -162,7 +170,7 @@ def held(models, name, A, tris, ibm, rifle):
     sys.path.insert(0, HERE); import menglb as G
     w = G.load(os.path.join(models, name + ".glb")); B = np.linalg.inv(ibm[rifle]); out = []
     lift = np.zeros(3); shift = np.zeros(3)
-    if name == "held_tube": shift = np.array([0, -TUBE_BACK, 0.018]); lift = np.array([0, TUBE_LIFT, 0])
+    if name in TUBES: shift = np.array([0, -TUBE_BACK, 0.018]); lift = np.array([0, TUBE_LIFT, 0])
     for p in w["lods"][0]:
         a = p["attr"]; n = len(a["POSITION"]); pos = (B[:3, :3] @ (a["POSITION"] + shift).T).T + B[:3, 3] + lift
         nor = (B[:3, :3] @ a["NORMAL"].T).T; tan = a.get("TANGENT"); tan = np.c_[(B[:3, :3] @ tan[:, :3].T).T, tan[:, 3]] if tan is not None else np.tile([1, 0, 0, 1.0], (n, 1))
@@ -181,25 +189,63 @@ def build(kinds, models_in, out_dir):
     for kind in kinds:
         src, weapon = FP.get(kind, (kind, None)); js, binary, prim, A, tris, body = cut(src, models_in, lambda p: p in ARMS, kind + ".fp", sights=weapon is None and kind != "soldier_flame", joints_kept=HANDS)
         m = G.load(os.path.join(models_in, src + ".glb")); rifle = m["names"].index("Rifle"); keep = ~(A["TEXCOORD_0"][tris.astype(np.int64)][:, :, 0] < -.5).any(1)  # no stump caps
-        prims = [{"attr": {k: v for k, v in A.items()}, "idx": tris.astype(np.int64)[keep], "material": 0}]; m["materials"] = [copy.deepcopy(m["materials"][0])]
+        # v0.1.5 (fp): his crowd forearms and mitten hands go; the first-person ones (fp_hands.py: a padded sleeve and cuff, a palm, a thumb and four fingers on his own finger
+        # joints) take their place, in his own textures. What else was cut stays (a flamer's flamer, the plain sights of a man with no laser).
+        import fp_hands as H
+        names = m["names"]; main = A["JOINTS_0"][np.arange(len(A["JOINTS_0"])), np.argmax(A["WEIGHTS_0"], 1)]; old_arm = np.isin(main, [names.index(n) for n in H.ARM_JOINTS])
+        keep &= ~old_arm[tris.astype(np.int64)].any(1)
+        if weapon: keep &= ~(main == m["names"].index("Rifle"))[tris.astype(np.int64)].any(1)  # v0.1.5 (fp, round 12): his own crowd weapon goes (the flamer's): he holds the first-person one
+        import fp_grip as GR
+        held_hands = None
+        grip = GR.GRIP_OF.get(weapon) or {"soldier_flame": "flamer", "soldier_launcher": "tube"}.get(kind)  # v0.1.5 (fp): the flamer's and the launcher's hands on their own grips too
+        if grip:  # v0.1.5 (fp): hands made round this weapon's grip and fore-end in the aim clip's first frame
+            clip_body = {"soldier_officer": "soldier_sergeant"}.get(src, src); clip = json.load(open(os.path.join(models_in, src + ".body.json")))["acts"]["Aim"]["clip"]
+            shift = m["ibm"][rifle][:3, :3] @ np.array([0, TUBE_LIFT, 0]) if grip == "tube" else np.zeros(3)  # held(): the tube is lifted in his bind space
+            if weapon:  # the weapon in its own frame on the Rifle joint, as held() places it, for the hands' contact shading
+                wg = G.load(os.path.join(models_in, weapon + ".glb")); sh0 = np.array([0, -TUBE_BACK, 0.018]) + shift if weapon in TUBES else np.zeros(3); wp, wt = [], []
+                for q in wg["lods"][0]: wt.append(q["idx"].reshape(-1, 3).astype(np.int64) + sum(len(x) for x in wp)); wp.append(q["attr"]["POSITION"] + sh0)
+                wgeo = (np.vstack(wp), np.vstack(wt))
+            else:  # the flamer's flamer: his own triangles on the Rifle joint
+                own = A["JOINTS_0"][np.arange(len(A["JOINTS_0"])), np.argmax(A["WEIGHTS_0"], 1)] == rifle; tt = tris.astype(np.int64).reshape(-1, 3); tt = tt[own[tt].all(1)]
+                wgeo = ((m["ibm"][rifle][:3, :3] @ A["POSITION"].T).T + m["ibm"][rifle][:3, 3], tt)
+            held_hands = GR.build(names, m["ibm"], GR.aim_pose(m, os.path.join(ROOT, "assets", "anim", f"{clip_body}_{clip}.wlanim")), rifle, grip, shift, wgeo)
+        src_prim = m["lods"][0][0]; new_attr, new_tris, skin_tris = H.arms(src_prim["attr"], src_prim["idx"].astype(np.int64), names, m["ibm"], held_hands, sheet=kind != "soldier_flame")  # the flamer wears gloves (suit.py): his own sheet
+        # v0.1.5 (fp): COLOR_0 stays 0..1 (cast to the cut body's whole numbers, any share below 1 became 0: a shaded point would have lost its occlusion and wear).
+        # menglb.save scales a normalized attribute from 0..1 itself: COLOR_0 goes in as 0..1 (the cut body's whole numbers divided down).
+        unit = lambda k, v: np.asarray(v, float) / np.iinfo(A[k].dtype).max if k == "COLOR_0" and np.issubdtype(np.asarray(v).dtype, np.integer) else v  # noqa: E731
+        new = {k: np.clip(np.asarray(new_attr[k], float), 0, 1) if k == "COLOR_0" else np.asarray(new_attr[k]).astype(A[k].dtype) for k in A}
+        prims = [{"attr": {k: unit(k, v) for k, v in A.items()}, "idx": tris.astype(np.int64)[keep], "material": 0}, {"attr": new, "idx": new_tris, "material": 0}]
+        m["materials"] = [copy.deepcopy(m["materials"][0])]
+        if len(skin_tris):  # v0.1.5 (fp): the bare hands' own skin sheet (fp_skin.py), assets/textures/models/fp_hands/skin
+            skin_mat = copy.deepcopy(m["materials"][0]); skin_mat["name"] = "own.skin@fp_hands"; m["materials"].append(skin_mat); prims.append({"attr": new, "idx": skin_tris, "material": len(m["materials"]) - 1})
         if weapon:
             for attr, idx, mat in held(models_in, weapon, A, tris, m["ibm"], rifle):
                 m["materials"].append(mat); prims.append({"attr": attr, "idx": idx, "material": len(m["materials"]) - 1})
             spec = os.path.join(models_in, weapon + ".weapon.json")
-            if os.path.exists(spec): body = copy.deepcopy(body); body["muzzle"] = json.load(open(spec))["points"]["muzzle"]
+            if os.path.exists(spec):
+                pts = json.load(open(spec))["points"]; body = copy.deepcopy(body); body["muzzle"] = pts["muzzle"] if weapon not in TUBES else [pts["muzzle"][0], pts["muzzle"][1] - TUBE_BACK, pts["muzzle"][2] + 0.018]
+                for k in ("sight", "sight_front"):  # v0.1.5 (fp): its own iron sights, which HeldView lines up with the eye
+                    if k in pts: body[k] = pts[k]; body.setdefault("sockets", {})[k] = "Rifle"
             elif weapon == "held_tube": body = copy.deepcopy(body); body["muzzle"] = [0, 0.75 - TUBE_BACK, 0.018]
+        clips_of = {"soldier_officer": "soldier_sergeant"}.get(src, src)
+        if grip and os.path.exists(os.path.join(ROOT, "assets", "anim", f"{clips_of}_fp_reload.wlanim")):  # v0.1.5 (fp): his reload as the eye sees it (fp_clips.py)
+            body = copy.deepcopy(body); body["acts"]["Reload"] = dict(body["acts"]["Reload"], clip="fp_reload")
         m["lods"] = [prims for _ in m["lods"]]; path = os.path.join(out_dir, kind + ".fp.glb"); G.save(m, path, "Dirtside build_fp.py")
         b = copy.deepcopy(body); b["_"] = (f"{kind}'s arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from {src}. It plays {src}'s clips and wears its textures (CrowdKind.ViewOf); "
                                            f"keep it the same as {src}.body.json.")
         json.dump(b, open(os.path.join(out_dir, f"{kind}.fp.body.json"), "w"), indent=1); print("wrote", path, len(prims), "parts")
         if kind in LEGS:
-            write(models_in, out_dir, kind, ".legs", *cut(kind, models_in, lambda p: p not in ("head",), kind + ".legs"))
+            write(models_in, out_dir, kind, ".legs", *cut(kind, models_in, lambda p: p not in ("head",), kind + ".legs", below=LEGS_TOP))
 
 
 # ---------------------------------------------------------------------------------------------------------------- stills
 
 def steer():
     h = json.load(open(os.path.join(ROOT, "data", "battle", "steer.json")))["steer"]; return h, h["held"]
+
+
+def get_arg(f, d):
+    return sys.argv[sys.argv.index(f) + 1] if f in sys.argv else d
 
 
 def render(models, out):
@@ -221,8 +267,25 @@ def render(models, out):
         before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path, bone_heuristic="TEMPERANCE"); made = [o for o in bpy.data.objects if o not in before]
         rig = next(o for o in made if o.type == "ARMATURE"); meshes = [o for o in made if o.type == "MESH"]; mat = S_review_mat()
         for o in meshes:
-            o.data.materials.clear(); o.data.materials.append(mat); o.hide_render = o.name.split(".")[0] != "LOD0"
+            if "--textured" in sys.argv:  # v0.1.5 (fp): each set in its own textures as the game reads them (no army paint, no game light): to judge the sheets' layout
+                for slot in o.material_slots: slot.material = textured(slot.material.name, FP.get(os.path.basename(path).split(".")[0], (os.path.basename(path).split(".")[0],))[0])
+            else:
+                o.data.materials.clear(); o.data.materials.append(mat)
+            o.hide_render = o.name.split(".")[0] != "LOD0"
         rig.name = tag; rig["meshes"] = [o.name for o in meshes if not o.hide_render]; return rig
+
+    def textured(name, model):
+        if not name.startswith("own."): return bpy.data.materials[name]  # v0.1.5 (fp, round 12): a library paint keeps its own colour (it took the body's sheet: the tube looked wrong)
+        set_ = name[4:].split(".")[0]; folder = os.path.join(ROOT, "assets", "textures", "models", *(reversed(set_.split("@")) if "@" in set_ else (model, set_)))
+        m = bpy.data.materials.new("tex." + name); m.use_nodes = True; nt = m.node_tree; bsdf = nt.nodes["Principled BSDF"]
+        def img(f, colour):
+            t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(os.path.join(folder, f)); t.image.colorspace_settings.name = "sRGB" if colour else "Non-Color"; return t
+        d = img("Diffuse.png", True); occ = nt.nodes.new("ShaderNodeVertexColor"); sc = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(occ.outputs["Color"], sc.inputs[0])
+        mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"; mix.inputs[0].default_value = 0.85; nt.links.new(d.outputs["Color"], mix.inputs[6])
+        gc = nt.nodes.new("ShaderNodeCombineColor"); [nt.links.new(sc.outputs[2], gc.inputs[i]) for i in range(3)]; nt.links.new(gc.outputs[0], mix.inputs[7]); nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])  # the occlusion (colour.b), roughly as the game lays it
+        a = img("arm.png", False); sp = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(a.outputs["Color"], sp.inputs[0])
+        nt.links.new(sp.outputs[1], bsdf.inputs["Roughness"]); nt.links.new(sp.outputs[2], bsdf.inputs["Metallic"]); n = img("nor_gl.png", False); nm = nt.nodes.new("ShaderNodeNormalMap"); nt.links.new(n.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs[0], bsdf.inputs["Normal"])
+        return m
 
     def S_review_mat():
         import suit_paint
@@ -236,12 +299,13 @@ def render(models, out):
             q = quats[t, cn.index(name)] if name in cn else np.array([0, 0, 0, 1.0]); m = np.eye(4); m[:3, :3] = S.quat_to_mat(q); p = parents[k]; m[:3, 3] = root[t] if p < 0 else rest_t[k]
             G[k] = m if p < 0 else G[p] @ m
         return G
-    body = json.load(open(os.path.join(models, "soldier_rifle.body.json"))); rifle = names.index("Rifle"); head = names.index("Head")
+    KIND = get_arg("--kind", "soldier_rifle"); CB = {"soldier_officer": "soldier_sergeant"}.get(FP.get(KIND, (KIND,))[0], FP.get(KIND, (KIND,))[0])  # v0.1.5 (fp): any kind's arms, in its own clips
+    body = json.load(open(os.path.join(models, f"{KIND}.fp.body.json"))); rifle = names.index("Rifle"); head = names.index("Head")
     def rig(clip):
         ref = game_pose(clip, 0.0); grip = ref[rifle][:3, 3]; muzzle = (ref[rifle] @ np.array(body["muzzle"] + [1.0]))[:3]; fwd_m = (muzzle - grip) / np.linalg.norm(muzzle - grip)
         right_m = np.cross(fwd_m, [0, 1, 0]); right_m /= np.linalg.norm(right_m); return grip, fwd_m, np.cross(right_m, fwd_m), right_m
-    rigs = {"aim": rig("soldier_rifle_aim"), "run": rig("soldier_rifle_run")}
-    arms, legs = load(os.path.join(models, "soldier_rifle.fp.glb"), "arms"), load(os.path.join(models, "soldier_rifle.legs.glb"), "legs")
+    rigs = {"aim": rig(CB + "_aim"), "run": rig(CB + "_run")}
+    arms, legs = load(os.path.join(models, f"{KIND}.fp.glb"), "arms"), load(os.path.join(models, "soldier_rifle.legs.glb"), "legs")
     import bmesh
     hide = {j for p in body["parts"] if p["name"] in ARMS for j in p["joints"]}
     for o in [bpy.data.objects[n] for n in legs["meshes"]]:  # in first person the game hides his body's arms and rifle (the held view has them)
@@ -257,7 +321,7 @@ def render(models, out):
         if clip == "run":  # the sprint's tilt and lowered muzzle (held.sprintTilt; HeldView's 0.25 rad)
             t, l = math.radians(h["sprintTilt"]), 0.0; L = np.array([[math.cos(l), math.sin(l), 0], [-math.sin(l), math.cos(l), 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, math.cos(t), math.sin(t)], [0, -math.sin(t), math.cos(t)]]); R = A.T @ L @ V
         M = np.eye(4); M[:3, :3] = R.T; M[:3, 3] = eye + f * o[2] + u * o[1] + r * o[0] - R.T @ grip
-        S.pose_rig(arms, S.clip_skin_matrices("soldier_rifle_" + clip, frac)); arms.matrix_world = Matrix((BL @ M @ S.GAME_FROM_BL).tolist())
+        S.pose_rig(arms, S.clip_skin_matrices(CB + "_" + clip, frac)); arms.matrix_world = Matrix((BL @ M @ S.GAME_FROM_BL).tolist())
     def place_legs(eye, yaw, clip, frac):
         """CrowdPart.LegsPlace: turned with the look, his head held.eyeForward behind and below the eye."""
         G = game_pose("soldier_rifle_" + clip, frac); a = yaw - math.pi / 2; T = np.eye(4); T[:3, :3] = [[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]]
@@ -269,6 +333,13 @@ def render(models, out):
         cam.data.sensor_fit = "VERTICAL"; cam.data.angle_y = math.radians(fov); cam.data.clip_start = 0.02; cam.data.clip_end = 400; sc.render.filepath = os.path.join(out, name); bpy.ops.render.render(write_still=True); S.log("render", name)
 
     os.makedirs(out, exist_ok=True); eye = np.array([0, st["eye"], 0.0]); level = look(0, -0.03)
+    if "--clips" in sys.argv:  # v0.1.5 (fp): the arms alone at shares of clips, e.g. --clips reload:0.4,fp_reload:0.4
+        for o in [bpy.data.objects[n] for n in legs["meshes"]]: o.hide_render = True
+        for c in sys.argv[sys.argv.index("--clips") + 1].split(","):
+            name, frac = c.split(":"); place_arms(eye, level, 0, name, float(frac)); shoot(f"clip_{name}_{frac}.png", eye, level, h["viewFov"])
+            if "--from-side" in sys.argv:  # and from his right, a little ahead, looking back at his hands
+                side = eye + np.array([0.55, -0.25, 0.45]); at = eye + np.array([0.0, -0.25, 0.35]); shoot(f"side_{name}_{frac}.png", side, (at - side) / np.linalg.norm(at - side), 50)
+        sys.stdout.flush(); os._exit(0)
     place_legs(eye, 0, "aim", 0.0); place_arms(eye, level, 0, "aim", 0.0); shoot("fp_1_hip.png", eye, level, h["viewFov"])
     place_arms(eye, level, 1, "aim", 0.0); shoot("fp_2_sights.png", eye, level, h["viewFov"])
     place_arms(eye, level, 0, "reload", 0.4); shoot("fp_3_reload.png", eye, level, h["viewFov"])

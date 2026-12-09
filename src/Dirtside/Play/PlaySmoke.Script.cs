@@ -41,7 +41,7 @@ public sealed partial class PlaySmoke
         Do(1, () => { if (_app.Menu.Open && _app.Menu.Shown != PlayMenu.Page.None) _app.Menu.Shown = PlayMenu.Page.None; }); Do(2, () => _app.Quit());
     }
 
-    private BodyView? Someone(int squad) { foreach (ref readonly var b in C.Battle.Bodies) if (b.Side == Side.Humans && b.Act is not (Act.Dead or Act.Wounded) && C.Battle.GroupOf(b.Id) == squad) return b; return null; }
+    private BodyView? Someone(int squad, int nth = 0) { foreach (ref readonly var b in C.Battle.Bodies) if (b.Side == Side.Humans && b.Act is not (Act.Dead or Act.Wounded) && C.Battle.GroupOf(b.Id) == squad && nth-- == 0) return b; return null; }
 
     private void State()
     {

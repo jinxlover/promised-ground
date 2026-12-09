@@ -102,6 +102,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// launcher.rocket.reloadShown, 3 s, plus his fumbling); how long the kick back lasts; how far it sits back from the rifle's place and above it (tools/blender/humans/build_fp.py
     /// places the first-person tube the same); how far off a shouldered tube is still drawn.</summary>
     private const float TubeHold = 4.5f, Kick = 0.15f, TubeBack = 0.2f, TubeLift = 0.09f, TubeFar = 220;
+    /// <summary>The launcher's tube slung across his back, warhead over the left shoulder (held_tube.glb's size), as a piece of kit on Spine2: v0.1.5 (fp) names it so the first-person
+    /// check (V015FirstPersonTests: nothing of his own in the eye's view) covers it too.</summary>
+    public static readonly KitPiece SlungTube = new("tube", "Spine2", new(0.108f, 1.11f, 0.108f), new(-0.2f, 1.2f, 0), new(-0.6f * 180 / MathF.PI, 0, 0), "held_tube");
     private readonly int _tube; private double _tickTime; private int _tubeId = -1;
     private readonly IdleTable _idles; private int[]? _rowOf; private int[] _lead0 = new int[64], _lead1 = new int[64], _groups = new int[64]; private long[] _lead0At = new long[64], _lead1At = new long[64]; private int _groupCount;
     /// <summary>The prop kinds (v0.1.2 humans W5: real models, tools/blender/humans/build_held.py): binoculars, rank bar, the flamer's bottle; -1 when the file is missing (said).</summary>
@@ -208,13 +211,14 @@ public sealed unsafe partial class CrowdPart : ILivePart
         }
         var fpOf = View(".fp"); var legsOf = View(".legs");
         foreach (var (k, name) in extraMen) if (legsOf[k] < 0 && CrowdKind.SameBody.TryGetValue(name, out var body) && body == "soldier_rifle" && _rifleKind >= 0) legsOf[k] = legsOf[_rifleKind]; // riflemen with another weapon: the rifleman's legs
-        _kinds = [.. kinds]; if (c.Sim is IEarthed { Earth: var dug }) foreach (var k in _kinds) k.DigTo(dug.TrenchDepth); /* v0.1.4 (note 8): the Plough's scoop bites the trench's own floor */ _jHead = new int[_kinds.Length]; _jArm = new int[_kinds.Length]; _jBack = new int[_kinds.Length]; _jGun = new int[_kinds.Length];
+        _kinds = [.. kinds]; if (c.Sim is IEarthed { Earth: var dug }) foreach (var k in _kinds) k.DigTo(dug.TrenchDepth); /* v0.1.4 (note 8): the Plough's scoop bites the trench's own floor */
         _digClip = new int[_kinds.Length]; _thrownClip = new int[_kinds.Length][]; _plates = new int[_kinds.Length];
         for (var k = 0; k < _kinds.Length; k++) for (var p = 0; p < Math.Min(16, _kinds[k].PartNames.Length); p++) if (_kinds[k].PartNames[p].StartsWith("plate", StringComparison.Ordinal)) _plates[k] |= 1 << p;
-        for (var k = 0; k < _kinds.Length; k++) _thrownClip[k] = [.. ThrownClips.Names.Select(n => k < _heap && _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue(n, out var c) ? c : -1)];
+        for (var k = 0; k < _kinds.Length; k++) _thrownClip[k] = [.. ThrownClips.Names.Select(n => _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue(n, out var c) ? c : -1)];
         KillTables(); // v0.1.2 (kills W3): each kind's kill, knocked and torn clips (CrowdKills.cs)
-        _slideClip = new int[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) _slideClip[k] = k < _heap && _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue("slide", out var sc) ? sc : -1; // Build 5 (gaps)
-        for (var k = 0; k < _kinds.Length; k++) { var names = k < _heap && _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _jHead[k] = Array.IndexOf(names, "Head"); _jArm[k] = Array.IndexOf(names, "LeftArm"); _jBack[k] = Array.IndexOf(names, "Spine2"); _jGun[k] = Array.IndexOf(names, "Rifle"); _digClip[k] = k < _heap && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
+        _slideClip = new int[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) _slideClip[k] = _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue("slide", out var sc) ? sc : -1; // Build 5 (gaps)
+        (_jHead, _jArm, _jBack, _jGun) = (JointOf(_kinds, "Head"), JointOf(_kinds, "LeftArm"), JointOf(_kinds, "Spine2"), JointOf(_kinds, "Rifle"));
+        for (var k = 0; k < _kinds.Length; k++) { _digClip[k] = (k < _heap || _kinds[k].Human) && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
         _fpOf = [.. fpOf, .. Enumerable.Repeat(-1, _kinds.Length - fpOf.Length)]; _legsOf = [.. legsOf, .. Enumerable.Repeat(-1, _kinds.Length - legsOf.Length)];
         _kitJoint = new int[_kinds.Length][]; _headBits = new int[_kinds.Length]; _armBits = new int[_kinds.Length];
         for (var k = 0; k < _kinds.Length; k++)
@@ -745,6 +749,11 @@ public sealed unsafe partial class CrowdPart : ILivePart
         foreach (var side in (ReadOnlySpan<float>)[-1f, 1f]) { var leg = new Vector3(-info.Radius * 1.55f, y, side * info.Radius * 0.62f) * size; Piece(_leg, at + Vector3.Transform(leg, body.Turn), body.Turn, old + Vector3.Transform(leg, body.OldTurn), body.OldTurn, size, in body, s.Own); }
     }
 
+    /// <summary>v0.1.5 (fp): a joint of every kind of man (-1 for anything else), the kinds of soldier loaded after the heap too: theirs were -1 since v0.1.2, so in first person the
+    /// sergeant's, gunner's, flamer's, launcher's, marksman's and short gun's body stood under the eye instead of behind it (his neck and shoulder caps and the sergeant's staff in the
+    /// eye's view), and their binoculars, rank bars, slung tubes and folding tools were never drawn.</summary>
+    public static int[] JointOf(IReadOnlyList<CrowdKind> kinds, string joint) => [.. kinds.Select(k => k.Human ? Array.IndexOf(k.Source.Model.Skeleton?.Names ?? [], joint) : -1)];
+
     /// <summary>Build 4, direct control (Play/DirectPart.cs): a body not drawn (a vehicle's gunner whose sight the player looks through), or -1. Build 5: a man driven in first person
     /// is drawn (his legs and body below the eye, head hidden: <see cref="HeldView.Hands"/>), never hidden.</summary>
     public static int HiddenBody { get; set; } = -1;
@@ -920,15 +929,15 @@ public sealed unsafe partial class CrowdPart : ILivePart
         // (the back-blast's way), kicked back a little as the rocket leaves. Otherwise slung across his back, warhead up over the left shoulder.
         if (s.Role == RoleLauncher && s.Act != Act.Dig && _tube >= 0)
         {
-            if (s.TubeUp && _jGun[k] >= 0)
+            if (s.TubeUp) // v0.1.5 (fp): the driven man's shouldered tube is the held view's (his first-person launcher), not drawn a second time at his eye
             {
-                var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind); var kick = Math.Clamp(1 - (float)(_c.Time - s.RocketAt) / Kick, 0, 1) * 0.08f;
-                Prop(_tube, kind, j, Vector3.Transform(new Vector3(0, -TubeBack - kick, 0.018f), bind) + new Vector3(0, TubeLift, 0), along, in on, s);
+                if (!driven && _jGun[k] >= 0)
+                {
+                    var j = _jGun[k]; var bind = kind.Bind[j]; var along = Quaternion.CreateFromRotationMatrix(bind); var kick = Math.Clamp(1 - (float)(_c.Time - s.RocketAt) / Kick, 0, 1) * 0.08f;
+                    Prop(_tube, kind, j, Vector3.Transform(new Vector3(0, -TubeBack - kick, 0.018f), bind) + new Vector3(0, TubeLift, 0), along, in on, s);
+                }
             }
-            else if (near && _jBack[k] >= 0)
-            {
-                var tilt = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -0.6f); Prop(_tube, kind, _jBack[k], new Vector3(-0.2f, 1.2f, 0), tilt, in on, s);
-            }
+            else if (near && _jBack[k] >= 0) Prop(_tube, kind, _jBack[k], SlungTube.At, SlungTube.Turn, in on, s);
         }
         if (!near) return;
         // The driven man's head is the eye and his arms are the held view's: no binoculars or bars floating where they would be. His bottle on the back is gear: it stays.

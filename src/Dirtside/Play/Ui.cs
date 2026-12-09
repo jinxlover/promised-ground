@@ -276,9 +276,12 @@ public sealed class Ui(UiPass pass) : IUi
 
     // ---- Loose on the window
 
+    /// <summary>How far above the given point a line drawn with middle set starts (its glyphs run <paramref name="size"/> down from there).</summary>
+    public static float MiddleLift(float size) => size * 0.6f;
+
     public void TextAt(Vector2 at, string text, Vector4 colour, float size = 15, bool middle = false)
     {
-        if (middle) at -= new Vector2(Measure(text, size) / 2, size * 0.6f); var o = MathF.Max(1, MathF.Round(Scale)) / Scale; var dark = new Vector4(0, 0, 0, 0.75f * colour.W); Glyphs(at + new Vector2(o, o), text, dark, size); Glyphs(at + new Vector2(-o, 0), text, dark with { W = dark.W * 0.5f }, size); Seen?[text] = at + new Vector2(4, size * 0.6f); Glyphs(at, text, colour, size);
+        if (middle) at -= new Vector2(Measure(text, size) / 2, MiddleLift(size)); var o = MathF.Max(1, MathF.Round(Scale)) / Scale; var dark = new Vector4(0, 0, 0, 0.75f * colour.W); Glyphs(at + new Vector2(o, o), text, dark, size); Glyphs(at + new Vector2(-o, 0), text, dark with { W = dark.W * 0.5f }, size); Seen?[text] = at + new Vector2(4, size * 0.6f); Glyphs(at, text, colour, size);
     }
     public void Box(Vector2 at, Vector2 size, Vector4 colour, float round = 0) => Rect(at, size, colour, round);
     public void SetLand(Ground.LandMap? map, byte[]? seen) { pass.Map.Set(map); if (seen is not null) pass.Map.SetSeen(seen); }

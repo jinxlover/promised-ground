@@ -39,7 +39,7 @@ public sealed partial class CrowdPart
         var moves = KillClips.Moves; _killClip = new int[_kinds.Length][]; _knockClip = new int[_kinds.Length][]; _legBits = new int[_kinds.Length];
         for (var k = 0; k < _kinds.Length; k++)
         {
-            var extra = k < _heap ? _kinds[k].Source.Extra : null; var human = _kinds[k].Human;
+            var human = _kinds[k].Human; var extra = k < _heap || human ? _kinds[k].Source.Extra : null; // v0.1.5: the kinds of soldier loaded after the heap play their kill clips too
             _killClip[k] = [.. moves.Select(m => extra is not null && extra.TryGetValue((human ? "killed_" : "kill_") + m.Name, out var c) ? c : -1)];
             _knockClip[k] = [.. KillClips.Knocked.Select((n, w) => extra is not null && human && extra.TryGetValue(n, out var c) ? c : human && w < _thrownClip[k].Length ? _thrownClip[k][w] : -1)]; // until the humans track's knocked clips: the baked thrown fall the same way
             var names = _kinds[k].PartNames; for (var p = 0; p < Math.Min(16, names.Length); p++) if (names[p] is "leg_l" or "leg_r") _legBits[k] |= 1 << p;

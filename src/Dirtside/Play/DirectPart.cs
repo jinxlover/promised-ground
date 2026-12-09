@@ -217,7 +217,7 @@ public sealed class DirectPart : IPlayPart
     }
 
     /// <summary>Build 5 (fp W1): a man's lens: the world's near plane from steer.json held.worldNear (the held view has its own, held.near).</summary>
-    private Lens LensOf(BattleData.SteerData st) => new(Lens.Direct(_fov, st.FarClamp).FovDeg, Math.Clamp((st.Held ?? Held0).WorldNear, 0.01f, 1f), Lens.Direct(_fov, st.FarClamp).Far);
+    private Lens LensOf(BattleData.SteerData st) => Lens.Direct(_fov, st.FarClamp) with { Near = Math.Clamp((st.Held ?? Held0).WorldNear, 0.01f, 1f) };
 
     /// <summary>The Ox's gunner's eye: above the muzzle's height on the turret, a little ahead of the turret ring along the gun (the ring is 0.3 m behind the hull's middle).</summary>
     private static Vector3 OxSight(PlayContext c, in BodyView b, Vector2 at)

@@ -42,6 +42,16 @@
    -0.37,
    0.02
   ],
+  "sight": [
+   0.0,
+   -0.012,
+   0.094
+  ],
+  "sight_front": [
+   0.0,
+   0.508,
+   0.094
+  ],
   "eject": [
    0.03,
    0.11,
@@ -60,47 +70,47 @@
  },
  "ragdoll_box": {
   "centre": [
-   0.011,
+   0.0105,
    0.1407,
-   -0.05639
+   -0.04335
   ],
   "half_extents": [
-   0.041,
+   0.0415,
    0.5197,
-   0.13639
+   0.14935
   ],
   "note": "box in the model frame (before the hold offset)"
  },
  "dimensions": {
   "length_m": 1.0394,
   "bounds_min": [
-   -0.03,
+   -0.031,
    -0.379,
-   -0.19278
+   -0.1927
   ],
   "bounds_max": [
    0.052,
    0.6604,
-   0.08
+   0.106
   ]
  },
- "triangles": 3716,
+ "triangles": 22440,
  "own_sets": {
   "glow": {
-   "size": 256,
-   "px_per_m": 1185
+   "size": 512,
+   "px_per_m": 1776
   },
   "gun": {
    "size": 1024,
-   "px_per_m": 1438
+   "px_per_m": 1362
   },
   "steel": {
    "size": 512,
-   "px_per_m": 1459
+   "px_per_m": 1378
   },
   "wood": {
    "size": 1024,
-   "px_per_m": 2194
+   "px_per_m": 2168
   }
  },
  "bolt": {

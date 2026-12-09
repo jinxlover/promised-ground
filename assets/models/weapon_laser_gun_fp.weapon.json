@@ -1,0 +1,128 @@
+{
+ "id": "laser_gun_fp",
+ "model": "weapon_laser_gun_fp.glb",
+ "kind": "laser",
+ "frame": "Rifle joint local (glTF) of soldier_skinned.glb: metres, bore +Y, top +Z, right +X",
+ "attach": "Rifle",
+ "hold_offset": {
+  "translation": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "rotation_xyz_deg": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "points": {
+  "muzzle": [
+   0.0,
+   0.81,
+   0.018
+  ],
+  "muzzle_dir": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "grip_right": [
+   0.0,
+   0.0,
+   -0.05
+  ],
+  "grip_left": [
+   0.0,
+   0.22,
+   -0.012
+  ],
+  "stock_end": [
+   0.0,
+   -0.37,
+   0.02
+  ],
+  "sight": [
+   0.0,
+   -0.012,
+   0.15
+  ],
+  "sight_front": [
+   0.0,
+   0.64,
+   0.15
+  ],
+  "eject": [
+   0.03,
+   0.11,
+   -0.1
+  ],
+  "eject_dir": [
+   0.6,
+   0.0,
+   -0.8
+  ],
+  "window": [
+   0.024,
+   0.13,
+   -0.1
+  ]
+ },
+ "ragdoll_box": {
+  "centre": [
+   0.0065,
+   0.21755,
+   -0.01722
+  ],
+  "half_extents": [
+   0.0585,
+   0.59255,
+   0.17922
+  ],
+  "note": "box in the model frame (before the hold offset)"
+ },
+ "dimensions": {
+  "length_m": 1.1851,
+  "bounds_min": [
+   -0.052,
+   -0.375,
+   -0.19644
+  ],
+  "bounds_max": [
+   0.065,
+   0.8101,
+   0.162
+  ]
+ },
+ "triangles": 21738,
+ "own_sets": {
+  "glow": {
+   "size": 512,
+   "px_per_m": 1873
+  },
+  "gun": {
+   "size": 1024,
+   "px_per_m": 940
+  },
+  "steel": {
+   "size": 1024,
+   "px_per_m": 1661
+  },
+  "wood": {
+   "size": 512,
+   "px_per_m": 1154
+  }
+ },
+ "bolt": {
+  "weapon": "gun",
+  "note": "the bolt's colour is planet.json look.bolts.byWeapon of this weapon"
+ },
+ "looks": {
+  "gun": "pressed iron",
+  "wood": "the stock",
+  "steel": "bolts, plates, the lead",
+  "glow": "the cartridge window and the sleeve's holes, lit in the bolt's colour",
+  "cloth": "the sight's sleeve"
+ },
+ "for": "the humans track (W5) binds it to the Mixamo skeleton's Rifle bone; standalone until then"
+}

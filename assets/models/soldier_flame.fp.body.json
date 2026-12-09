@@ -27,7 +27,7 @@
    "clip": "fire"
   },
   "Reload": {
-   "clip": "reload"
+   "clip": "fp_reload"
   },
   "Throw": {
    "clip": "throw"
@@ -187,7 +187,7 @@
   "head": "Head"
  },
  "muzzle": [
-  0,
+  0.0,
   0.82,
   0.018
  ],
