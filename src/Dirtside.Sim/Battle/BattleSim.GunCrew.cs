@@ -44,11 +44,11 @@ public sealed partial class BattleSim
             default: // an ammo carrier
                 if (ears) act = Act.Ears;
                 else if (working && since < c.Ears + c.Lift) act = Act.Lift;
-                else if (working && since < handAt + c.Load && job == GunCrewData.Ammo) { at = GunCrewData.HandOver; carries = true; act = Act.Carry; } // he brings it to the loader and holds it out
+                else if (_w is not null && working && since < handAt + c.Load && job == GunCrewData.Ammo) { at = GunCrewData.HandOver; carries = true; act = Act.Carry; } // he brings it to the loader and holds it out (war: the battle has no shell to draw, so there he stays at the stack)
                 break;
         }
         var (px, pz, face) = GunPost(t, at); if ((uint)b.Slot < (uint)q.PostX.Length) { q.PostX[b.Slot] = px; q.PostZ[b.Slot] = pz; q.PostNode[b.Slot] = -1; }
-        if (carries && _w is not null) { b.Load = (byte)Good.Shells; b.Many = 1; } // war: a shell in his arms (the battle has no shell to draw)
+        if (carries) { b.Load = (byte)Good.Shells; b.Many = 1; } // a shell in his arms
         b.Job = BodyJob.Crew; var far = (b.X - px) * (b.X - px) + (b.Z - pz) * (b.Z - pz) > 16; var kind = _d.Kinds[b.Kind];
         if (!GoTo(i, ref b, px, pz, -1, (far ? kind.Run : kind.Walk) * b.Pace, 0.25f)) { Do(ref b, carries ? Act.Carry : far ? Act.Run : Act.Walk); return; }
         b.VX = b.VZ = 0; Do(ref b, act); b.Yaw = b.AimYaw = Turn(b.Yaw, face, 6 * Dt);

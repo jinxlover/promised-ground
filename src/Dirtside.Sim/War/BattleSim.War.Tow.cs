@@ -242,7 +242,7 @@ public sealed partial class BattleSim
                 Do(ref b, Act.Drag); b.Job = BodyJob.Dragging; if (on && pull.LengthSquared() > 0.01f) b.Yaw = Turn(b.Yaw, MathF.Atan2(pull.X, pull.Y), 3 * Dt); return true;
             }
             case 4: { var far = (b.X - px) * (b.X - px) + (b.Z - pz) * (b.Z - pz) > 9; if (!GoTo(i, ref b, px, pz, -1, far ? _d.Kinds[b.Kind].Run : _d.Kinds[b.Kind].Walk, 0.8f)) { Do(ref b, far ? Act.Run : Act.Walk); } else Do(ref b, Act.Idle); b.Job = BodyJob.Towing; return true; }
-            default: if (!GoTo(i, ref b, px, pz, -1, _d.Kinds[b.Kind].Walk, 0.8f)) Do(ref b, Act.Walk); else { Do(ref b, Act.Idle); b.Yaw = Turn(b.Yaw, MathF.Atan2(t.X - b.X, t.Z - b.Z), 3 * Dt); } b.Job = BodyJob.Crew; return true;
+            default: if (!GoTo(i, ref b, px, pz, -1, _d.Kinds[b.Kind].Walk, 0.8f)) Do(ref b, Act.Walk); else { Do(ref b, Act.AtPost); /* v0.1.6 (crews): by the packed gun, rifle slung */ b.Yaw = Turn(b.Yaw, MathF.Atan2(t.X - b.X, t.Z - b.Z), 3 * Dt); } b.Job = BodyJob.Crew; return true;
         }
     }
 

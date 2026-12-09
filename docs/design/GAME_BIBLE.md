@@ -948,6 +948,16 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Stumps** | A raw cap where a limb or the trunk was torn off, shown only when that part is gone | A man without his arm must not show a hollow sleeve | A few faces on every man, drawn only when a part is lost |
 | **Lasers on the men** | The five laser small arms of 8.20 held on the Rifle joint, the rifle's grips and muzzle where they were | The men carry what they fire | As 8.20 |
 
+### 8.26 v0.1.6 (crews): gun crews at their posts (8 December 2026)
+*Problem, shape, price, as in 8.13. No new model: places and moves for the men already built. The owner: "Artillery crews need full animations and to be in the correct spots around the gun".*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **A gun's crew posts** | Four men in fixed places round each gun, turning with it: the layer at the sight, the loader at the breech (a mortar's beside the muzzle), the ammo carrier at the shell stack, the commander a step apart; numbers in war.json gunCrew | A gun is worked by hands, each at one place: who stands where says what the gun is doing, from above | When one falls the next man moves up to the layer's or loader's place, and the gun works slower |
+| **The crew's work** | Duck at the blast, the lanyard pull, the breech swabbed, a shell carried from the stack and handed over, rammed home, the commander pointing; rifles slung | The shot reads as work done by men, not a gun firing itself | While they serve the gun none of them can fire a rifle |
+| **Howitzer tank crew** | Commander standing at the open back, layer on the seat under the sight hood, loader by the breech, carrier at the ready shells | The open turret shows the crew working its gun | They stand in the open: splinters from above |
+| **The Ox's crew inside** | Nobody on its hull; only the rail gunner kneels on the back deck at his gun | A tank is crewed from inside, behind its plate; its hatches are shut | The rail gunner is the one man in the open |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 
