@@ -8,7 +8,7 @@ namespace Dirtside;
 /// <summary>
 /// --bench: offscreen runs of N frames (300 by default) at the render size (1920x1080), each with real-time TAA and the
 /// scene clock moving at 60 fps, as a player would see it. Prints the mean and worst 1% frame time of the GPU work
-/// (timestamps) and of the whole frame on the CPU clock (one frame in flight, no vsync), plus the per-pass mean.
+/// (timestamps) and of the whole frame on the CPU clock (v0.2: two frames in flight, so the CPU clock is the processor's side; no vsync), plus the per-pass mean.
 /// </summary>
 public static class Bench
 {

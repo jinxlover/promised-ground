@@ -88,5 +88,5 @@ public sealed unsafe class GpuBuffer : IDisposable
             throw new InvalidOperationException($"Could not create the {what}: {result}");
     }
 
-    public void Dispose() => _gpu.Allocator.DestroyBuffer(Buffer, _allocation);
+    public void Dispose() { _gpu.Settle(); _gpu.Allocator.DestroyBuffer(Buffer, _allocation); } // v0.2 (frames): a frame on the card may still use it
 }

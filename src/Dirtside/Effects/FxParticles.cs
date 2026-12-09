@@ -146,6 +146,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     private readonly VkBuffer[] _buffers = new VkBuffer[5];
     private readonly VmaAllocation[] _memory = new VmaAllocation[5];
     private readonly nint[] _mapped = new nint[5];
+    private readonly UploadBuffer?[] _up = new UploadBuffer?[5]; // v0.2 (frames): the ones the processor writes, copied to the card at the submit
     private readonly VkSampler _sampler;
     private readonly DescriptorSets _sets = null!;
     private readonly VkPipelineLayout _layout;
@@ -191,6 +192,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
             for (var i = 0; i < 5; i++)
             {
                 var host = i != 3;
+                if (host) { _up[i] = new UploadBuffer(gpu, sizes[i], VkBufferUsageFlags.StorageBufferBit); (_buffers[i], _mapped[i]) = (_up[i]!.Buffer, (nint)_up[i]!.Data); _up[i]!.FlushAll(); continue; }
                 if (gpu.Allocator.CreateBuffer(new VkBufferCreateInfo { Size = (ByteSize)sizes[i], Usage = VkBufferUsageFlags.StorageBufferBit },
                         new VmaAllocationCreateInfo { Usage = host ? VmaMemoryUsage.Auto : VmaMemoryUsage.AutoPreferDevice, Flags = host ? VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit : default },
                         out var buffer, out var memory, out VmaAllocationInfo info) != VkResult.Success) throw new InvalidOperationException("Could not create a live particle buffer.");
@@ -364,7 +366,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         if (_count == MaxBlocks) Skipped++;
         MostBlocks = Math.Max(MostBlocks, _count); MostRocketBlocks = Math.Max(MostRocketBlocks, RocketBlocks);
         _blocks.AsSpan(0, _count).CopyTo(new Span<Block>((void*)_mapped[1], MaxBlocks)); _list.AsSpan(0, drawn).CopyTo(new Span<uint>((void*)_mapped[4], MaxSmallDrawn));
-        foreach (var i in (ReadOnlySpan<int>)[0, 1, 2, 4]) _gpu.Allocator.FlushAllocation(_memory[i], ByteSize.Zero, VkWhole);
+        _up[0]!.FlushAll(); _up[1]!.Flush(_count * 16L); _up[2]!.FlushAll(); _up[4]!.Flush(drawn * 4L); // v0.2 (frames): the events and ground kept whole; this frame's lists
         // B.w: seconds since the last frame, so fx.comp can place every solid particle where it was then too (its motion for TAA); 0 after a cut.
         var since = frame.Cut || double.IsNaN(_lastNow) ? 0 : Math.Clamp(Now - _lastNow, 0, 0.25); _lastNow = Now;
         _push = new Push { A = new Vector4((float)(Now - _epoch), _count, pixels, 0.55f), B = new Vector4(Wind, (float)since) };
@@ -399,6 +401,6 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
         _sets?.Dispose();
         if (!_sampler.IsNull()) device.DestroySampler(_sampler, null);
-        for (var i = 0; i < 5; i++) if (!_buffers[i].IsNull()) _gpu.Allocator.DestroyBuffer(_buffers[i], _memory[i]);
+        for (var i = 0; i < 5; i++) if (_up[i] is { } up) up.Dispose(); else if (!_buffers[i].IsNull()) _gpu.Allocator.DestroyBuffer(_buffers[i], _memory[i]);
     }
 }

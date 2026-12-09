@@ -35,7 +35,7 @@ public sealed unsafe class FxBolts : IParticleEffect, IPostBolts, IDisposable
     private readonly One[] _all; private int _next; private readonly Flash[] _flashes = new Flash[MaxFlashes]; private int _nextFlash;
     private readonly float[] _key; private readonly int[] _order; private readonly Gpu[] _drawn; private readonly Vector3[] _colour = new Vector3[Weapons];
     private readonly int _tilesX, _tilesY; private readonly uint[] _tileCount, _tileStart, _index = new uint[MaxIndices];
-    private readonly VkBuffer _list, _tiles; private readonly VmaAllocation _listMemory, _tilesMemory; private readonly nint _listMapped, _tilesMapped;
+    private readonly UploadBuffer _list = null!, _tiles = null!; private nint _listMapped => (nint)_list.Data; private nint _tilesMapped => (nint)_tiles.Data; // v0.2 (frames): copied to the card at the submit
     private readonly DescriptorSets _sets = null!; private readonly VkPipelineLayout _layout; private readonly VkPipeline _pipeline; private readonly VkSampler _nearest;
     private int _drawnN; private Push _push; private bool _bound;
 
@@ -55,9 +55,9 @@ public sealed unsafe class FxBolts : IParticleEffect, IPostBolts, IDisposable
         _tilesX = (scene.OutputWidth + Tile - 1) / Tile; _tilesY = (scene.OutputHeight + Tile - 1) / Tile; _tileCount = new uint[_tilesX * _tilesY]; _tileStart = new uint[_tilesX * _tilesY];
         try
         {
-            (_list, _listMemory, _listMapped) = Make((long)MaxDrawnCap * sizeof(Gpu));
-            (_tiles, _tilesMemory, _tilesMapped) = Make((_tileCount.Length + (long)MaxIndices) * 4);
-            new Span<uint>((void*)_tilesMapped, _tileCount.Length).Clear();
+            _list = new UploadBuffer(gpu, (long)MaxDrawnCap * sizeof(Gpu), VkBufferUsageFlags.StorageBufferBit);
+            _tiles = new UploadBuffer(gpu, (_tileCount.Length + (long)MaxIndices) * 4, VkBufferUsageFlags.StorageBufferBit);
+            _tiles.Flush(_tileCount.Length * 4L); // cleared
             _nearest = Sync.CreateSampler(gpu, VkFilter.Nearest);
             _sets = new DescriptorSets(gpu,
             [
@@ -71,13 +71,6 @@ public sealed unsafe class FxBolts : IParticleEffect, IPostBolts, IDisposable
         catch { Dispose(); throw; }
     }
 
-    private (VkBuffer, VmaAllocation, nint) Make(long bytes)
-    {
-        if (_gpu.Allocator.CreateBuffer(new VkBufferCreateInfo { Size = (ByteSize)bytes, Usage = VkBufferUsageFlags.StorageBufferBit },
-                new VmaAllocationCreateInfo { Usage = VmaMemoryUsage.Auto, Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit },
-                out var buffer, out var memory, out VmaAllocationInfo info) != VkResult.Success) throw new InvalidOperationException("Could not create a bolt buffer.");
-        return (buffer, memory, (nint)info.PMappedData);
-    }
 
     /// <summary>The post pass's three pictures the bolts may be drawn from: the two TAA histories and the depth of field's; they are drawn into the last.</summary>
     public void Bind(GpuImage history0, GpuImage history1, GpuImage dof)
@@ -89,8 +82,8 @@ public sealed unsafe class FxBolts : IParticleEffect, IPostBolts, IDisposable
             _sets.WriteSampled(i, 1, _scene.VolumeDepth.View, _nearest, VkImageLayout.General);
             _sets.WriteSampled(i, 2, sources[i].View, _nearest, VkImageLayout.General);
             _sets.WriteStorage(i, 3, dof.View);
-            _sets.WriteBuffer(i, 4, VkDescriptorType.StorageBuffer, _list, new ByteSize64((ulong)(MaxDrawnCap * sizeof(Gpu))));
-            _sets.WriteBuffer(i, 5, VkDescriptorType.StorageBuffer, _tiles, new ByteSize64((ulong)((_tileCount.Length + MaxIndices) * 4L)));
+            _sets.WriteBuffer(i, 4, VkDescriptorType.StorageBuffer, _list.Buffer, new ByteSize64((ulong)(MaxDrawnCap * sizeof(Gpu))));
+            _sets.WriteBuffer(i, 5, VkDescriptorType.StorageBuffer, _tiles.Buffer, new ByteSize64((ulong)((_tileCount.Length + MaxIndices) * 4L)));
         }
         _bound = true;
     }
@@ -174,7 +167,7 @@ public sealed unsafe class FxBolts : IParticleEffect, IPostBolts, IDisposable
         var tiles = new Span<uint>((void*)_tilesMapped, _tileCount.Length + MaxIndices); uint used = 0;
         for (var c = 0; c < _tileCount.Length; c++) { tiles[c] = _tileStart[c] | Math.Min(_tileCount[c], 255u) << 24; used = Math.Max(used, _tileStart[c] + _tileCount[c]); }
         _index.AsSpan(0, (int)used).CopyTo(tiles[_tileCount.Length..]); _drawn.AsSpan(0, _drawnN).CopyTo(new Span<Gpu>((void*)_listMapped, MaxDrawnCap));
-        _gpu.Allocator.FlushAllocation(_listMemory, ByteSize.Zero, VkWhole); _gpu.Allocator.FlushAllocation(_tilesMemory, ByteSize.Zero, VkWhole);
+        _list.Flush((long)_drawnN * sizeof(Gpu)); _tiles.Flush((_tileCount.Length + (long)used) * 4); // v0.2 (frames): only what was written
         _push = new Push { Params = new Vector4(_tilesX, 0, look.Halo, look.Sheath), More = new Vector4(look.Core, _tilesY, look.Smoke, 0) };
     }
 
@@ -214,7 +207,7 @@ public sealed unsafe class FxBolts : IParticleEffect, IPostBolts, IDisposable
     {
         var device = _gpu.Device; if (!_pipeline.IsNull()) device.DestroyPipeline(_pipeline, null); if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null); _sets?.Dispose();
         if (!_nearest.IsNull()) device.DestroySampler(_nearest, null);
-        if (!_list.IsNull()) _gpu.Allocator.DestroyBuffer(_list, _listMemory); if (!_tiles.IsNull()) _gpu.Allocator.DestroyBuffer(_tiles, _tilesMemory);
+        _list?.Dispose(); _tiles?.Dispose();
         _frame.Bolts.Begin(); _frame.Bolts.End(Vector3.Zero, 8, 1, 0, 0, 0); // no bolt light left behind
     }
 }

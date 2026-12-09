@@ -119,12 +119,12 @@ public sealed unsafe class UiPass : IDisposable
     {
         Map.Record(c); if (_dirtyTo > _dirtyFrom)
         {
-            _letters.AsSpan(_dirtyFrom * Sheet, (_dirtyTo - _dirtyFrom) * Sheet).CopyTo(_staging.Span[(_dirtyFrom * Sheet)..]); _staging.Flush();
+            _letters.AsSpan(_dirtyFrom * Sheet, (_dirtyTo - _dirtyFrom) * Sheet).CopyTo(_staging.Span[(_dirtyFrom * Sheet)..]); _staging.Flush(_dirtyFrom * Sheet, (_dirtyTo - _dirtyFrom) * Sheet);
             _sheet.Transition(c, VkImageLayout.TransferDstOptimal, VkPipelineStageFlags.FragmentShaderBit, VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
             c.CopyBufferToImage(_staging.Buffer, _sheet.Image, VkImageLayout.TransferDstOptimal, [new VkBufferImageCopy { BufferOffset = new ByteSize64((ulong)(_dirtyFrom * Sheet)), ImageSubresource = _sheet.FullRange.ToLayers(), ImageOffset = new VkOffset3D { Y = _dirtyFrom }, ImageExtent = new VkExtent3D { Width = Sheet, Height = _dirtyTo - _dirtyFrom, Depth = 1 } }]);
             _sheet.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.FragmentShaderBit, VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit); _dirtyFrom = int.MaxValue; _dirtyTo = 0;
         }
-        if (_count == 0) return; _pieces.Flush(); var extent = new VkExtent2D(width, height);
+        if (_count == 0) return; _pieces.Flush(0, _count); var extent = new VkExtent2D(width, height);
         var attachment = new VkRenderingAttachmentInfo { ImageView = window, ImageLayout = VkImageLayout.ColorAttachmentOptimal, LoadOp = VkAttachmentLoadOp.Load, StoreOp = VkAttachmentStoreOp.Store };
         c.BeginRendering(new VkRenderingInfo { RenderArea = new VkRect2D(extent), LayerCount = 1, ColorAttachmentCount = 1, ColorAttachments = &attachment });
         c.BindPipeline(VkPipelineBindPoint.Graphics, _pipeline); c.SetViewport(0, [new VkViewport { Width = width, Height = height, MaxDepth = 1 }]); c.SetScissor(0, [new VkRect2D(extent)]);

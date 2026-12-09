@@ -85,7 +85,7 @@ public sealed class LiquidPart : ILivePart, IOpaquePass
             ref readonly var p = ref _plumes[i]; if (_seconds - p.Seconds > _rules.PlumeSeconds) continue;
             plumes[shown * 2] = new Vector4(p.X, p.Z, p.Strength, p.Juice); plumes[shown * 2 + 1] = new Vector4((float)p.Seconds, p.DirX, p.DirZ, 0); shown++;
         }
-        _gpu.Rules(_rules, true, _seconds, shown);
+        _gpu.Plumes.Flush(0, shown * 2); _gpu.Rules(_rules, true, _seconds, shown);
         // The card's budget (U 5): two small steps a frame, one while the flow took more than a millisecond of the last frame.
         foreach (var (name, ms) in c.Renderer.LastTimings) if (name == "before the ground") _gpu.StepsAFrame = ms > 1.0 ? 1 : 2;
         var eye = c.Camera.Position(c.Aspect) + new Vector3((float)c.OriginX, 0, (float)c.OriginZ);

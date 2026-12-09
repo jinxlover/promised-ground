@@ -11,7 +11,6 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class BattleTape : IDoor
 {
-    public const int CheckEvery = 100;
     public sealed record Event(long Tick, string What, string Rest) { public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Tick} {What}{(Rest == "" ? "" : " " + Rest)}"); }
     public sealed record Recording(PlaySetup Setup, int SpareMen, int SpareBugs, string Version, List<Event> Events) { public long End => Events.Count == 0 ? 0 : Events[^1].Tick; }
 
@@ -111,8 +110,9 @@ public sealed class BattleTape : IDoor
         if (!Playing) GameLog.Say(Area.Rules, $"The recording is over at tick {_sim.Tick}: {Agreed} checks agreed, {(FirstWrong < 0 ? "none was wrong" : $"wrong from tick {FirstWrong}")}");
     }
 
-    /// <summary>Right after a step, before anything comes in: now and then the battle's number.</summary>
-    public void Stepped() { Flush(); if (_sim.Tick % CheckEvery == 0) Check(); }
+    /// <summary>Right after a step, before anything comes in. v0.2: no battle number every 100 ticks any more (the war need not come out the same
+    /// twice, the owner's rule of 5 December 2026); <see cref="Check"/> still writes one when a problem report is saved.</summary>
+    public void Stepped() => Flush();
     public ulong Check() { var h = _sim.Hash(); if (_events.Count == 0 || _events[^1].What != "check" || _events[^1].Tick != _sim.Tick) Note(_sim.Tick, "check", h.ToString("X16", CultureInfo.InvariantCulture)); return h; }
 
     /// <summary>The whole recording as it is kept.</summary>

@@ -38,9 +38,9 @@ public sealed unsafe class BoltLights : IDisposable
     public const int MaxIndices = 65536;
 
     private readonly GpuContext _gpu;
-    private readonly VkBuffer _lights, _cells;
-    private readonly VmaAllocation _lightsMemory, _cellsMemory;
-    private readonly nint _lightsMapped, _cellsMapped;
+    private readonly UploadBuffer _lights, _cells; // v0.2 (frames): copied to the card at the submit
+    private nint _lightsMapped => (nint)_lights.Data;
+    private nint _cellsMapped => (nint)_cells.Data;
     private readonly BoltLight[] _list = new BoltLight[MaxLights];
     private readonly uint[] _count = new uint[Cells * Cells], _start = new uint[Cells * Cells], _index = new uint[MaxIndices];
     private int _n; private Vector4 _rifle, _gun, _marksman, _shortgun, _pistol; private float _scorch = 0.6f, _surfaces = 0.4f, _soft = 1.5f, _inSmoke = 1, _airWidth = 1.5f, _airMost = 0.25f, _smokeMost = 2;
@@ -58,8 +58,8 @@ public sealed unsafe class BoltLights : IDisposable
 
     public static long LightsBytes => sizeof(BoltLightHead) + (long)MaxLights * sizeof(BoltLight);
     public static long CellsBytes => (Cells * Cells + MaxIndices) * 4L;
-    public VkBuffer LightsBuffer => _lights;
-    public VkBuffer CellsBuffer => _cells;
+    public VkBuffer LightsBuffer => _lights.Buffer;
+    public VkBuffer CellsBuffer => _cells.Buffer;
     /// <summary>Lights given this frame (after <see cref="Begin"/>).</summary>
     public int Count => _n;
     /// <summary>Entries left out last frame because a square or the lists were full.</summary>
@@ -68,17 +68,9 @@ public sealed unsafe class BoltLights : IDisposable
     public BoltLights(GpuContext gpu)
     {
         _gpu = gpu;
-        (_lights, _lightsMemory, _lightsMapped) = Make(LightsBytes, "bolt lights");
-        try { (_cells, _cellsMemory, _cellsMapped) = Make(CellsBytes, "bolt light cells"); } catch { _gpu.Allocator.DestroyBuffer(_lights, _lightsMemory); throw; }
-        new Span<byte>((void*)_lightsMapped, (int)LightsBytes).Clear(); new Span<byte>((void*)_cellsMapped, (int)CellsBytes).Clear(); Flush();
-    }
-
-    private (VkBuffer, VmaAllocation, nint) Make(long bytes, string what)
-    {
-        if (_gpu.Allocator.CreateBuffer(new VkBufferCreateInfo { Size = (ByteSize)bytes, Usage = VkBufferUsageFlags.StorageBufferBit },
-                new VmaAllocationCreateInfo { Usage = VmaMemoryUsage.Auto, Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit },
-                out var buffer, out var memory, out VmaAllocationInfo info) != VkResult.Success) throw new InvalidOperationException($"Could not create the {what} buffer.");
-        return (buffer, memory, (nint)info.PMappedData);
+        _lights = new UploadBuffer(gpu, LightsBytes, VkBufferUsageFlags.StorageBufferBit);
+        try { _cells = new UploadBuffer(gpu, CellsBytes, VkBufferUsageFlags.StorageBufferBit); } catch { _lights.Dispose(); throw; }
+        _lights.FlushAll(); _cells.FlushAll(); // cleared
     }
 
     /// <summary>A new frame: no lights yet.</summary>
@@ -100,7 +92,7 @@ public sealed unsafe class BoltLights : IDisposable
         var head = new BoltLightHead { Grid = new Vector4(ox, oz, cellMetres, Cells), Count = (uint)_n, PerCell = (uint)perCell, InAir = (uint)Math.Min(inAir, _n), InVolume = (uint)inVolume, Air = new Vector4(air, _scorch, _surfaces, _soft),
             Rifle = _rifle, Gun = _gun, Marksman = _marksman, Shortgun = _shortgun, Pistol = _pistol, More = new Vector4(_inSmoke, _airWidth, _airMost, _smokeMost) };
         *(BoltLightHead*)_lightsMapped = head;
-        if (_n == 0) { Flush(); return; } // the shaders read nothing past the count (the head still carries the colours the burns use)
+        if (_n == 0) { _lights.Flush(sizeof(BoltLightHead)); return; } // the shaders read nothing past the count (the head still carries the colours the burns use)
         new Span<BoltLight>(_list, 0, _n).CopyTo(new Span<BoltLight>((byte*)_lightsMapped + sizeof(BoltLightHead), MaxLights));
         Array.Clear(_count);
         // Twice over the lights: first how many each square takes, then where its list starts, then the lists (nearest first, as given).
@@ -126,16 +118,13 @@ public sealed unsafe class BoltLights : IDisposable
         var cells = new Span<uint>((void*)_cellsMapped, Cells * Cells + MaxIndices); uint used = 0;
         for (var c = 0; c < Cells * Cells; c++) { cells[c] = _start[c] | Math.Min(_count[c], 255u) << 24; used = Math.Max(used, _start[c] + _count[c]); }
         _index.AsSpan(0, (int)used).CopyTo(cells[(Cells * Cells)..]);
-        Flush();
+        _lights.Flush(sizeof(BoltLightHead) + (long)_n * sizeof(BoltLight)); _cells.Flush((Cells * Cells + used) * 4L); // v0.2 (frames): only what was written goes to the card
         int Cell(float v, float o) => (int)MathF.Floor((v - o) / cellMetres);
     }
 
-    private static readonly ByteSize VkWhole = new(unchecked((nuint)ulong.MaxValue));
-    private void Flush() { _gpu.Allocator.FlushAllocation(_lightsMemory, ByteSize.Zero, VkWhole); _gpu.Allocator.FlushAllocation(_cellsMemory, ByteSize.Zero, VkWhole); }
-
     public void Dispose()
     {
-        if (!_lights.IsNull()) _gpu.Allocator.DestroyBuffer(_lights, _lightsMemory);
-        if (!_cells.IsNull()) _gpu.Allocator.DestroyBuffer(_cells, _cellsMemory);
+        _lights?.Dispose();
+        _cells?.Dispose();
     }
 }

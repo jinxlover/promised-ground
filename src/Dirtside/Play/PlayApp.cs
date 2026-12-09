@@ -276,6 +276,8 @@ public sealed partial class PlayApp : IKeysHost
 
     private void TearDown()
     {
+        if (_c is not null) Console.WriteLine(FormattableString.Invariant($"Frames in flight: the processor waited for the card outside a frame's turn {_gpu.MidFrameWaits} times so far (loading, buffers that grew; many during play would be a fault); {_gpu.UploadedBytes / Math.Max(1.0, _gpu.Frames) / 1048576:F2} MB a frame sent to the card"));
+        _gpu.Settle(); // v0.2 (frames): nothing a frame on the card still uses is destroyed under it
         for (var i = _parts.Count - 1; i >= 0; i--) _parts[i].Dispose(); _parts = []; _c = null; _direct = null; _hands.Want(false); _edge.Free(); _picture?.Dispose(); _picture = null; _sim?.Dispose(); _sim = null;
     }
 
@@ -300,7 +302,7 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>The same battle, drawn another way.</summary>
     private void Remake(PlayContext c)
     {
-        var watch = Stopwatch.StartNew(); _picture!.Dispose(); _picture = null; _picture = Paint(_sim!, c.Camera, "Making the picture again"); var (w, h) = (_picture.Width, _picture.Height); _picture.SetOrigin(_camera!.OriginX, _camera.OriginZ); c.Live = _picture.Live;
+        var watch = Stopwatch.StartNew(); _gpu.Settle(); _picture!.Dispose(); _picture = null; _picture = Paint(_sim!, c.Camera, "Making the picture again"); var (w, h) = (_picture.Width, _picture.Height); _picture.SetOrigin(_camera!.OriginX, _camera.OriginZ); c.Live = _picture.Live;
         _told = _sim!.Tick; c.Live.TickTime = Math.Max(0, _told - 1) * Tick; _time = Math.Max(_time, _told * Tick - 1e-4); if (_told > 0) _picture.Tick(); c.Sight?.Again();
         Console.WriteLine(FormattableString.Invariant($"Picture made again: {w}x{h} {Settings.Quality} in {watch.Elapsed.TotalSeconds:F1} s"));
     }
@@ -332,7 +334,7 @@ public sealed partial class PlayApp : IKeysHost
 
     private void Work()
     {
-        _watch.Begin(); Wait(); _watch.Lap("waiting for the rules"); _workAt = Stopwatch.GetTimestamp(); var window = new Vector2(_swapchain.Width, _swapchain.Height); var scale = Ui.ScaleFor(window.X, window.Y); var input = _hands.Take(_dt, scale, out var typed); if (_hands.Caught) input.Mouse = window / scale / 2; // a caught cursor is the middle of the picture
+        _watch.Begin(); _gpu.BeginFrame(); _watch.Lap("the card"); /* v0.2 (frames): this frame's slot comes free (the frame two back is done) while the rules tick beside it */ Wait(); _watch.Lap("waiting for the rules"); _workAt = Stopwatch.GetTimestamp(); var window = new Vector2(_swapchain.Width, _swapchain.Height); var scale = Ui.ScaleFor(window.X, window.Y); var input = _hands.Take(_dt, scale, out var typed); if (_hands.Caught) input.Mouse = window / scale / 2; // a caught cursor is the middle of the picture
         if (_want is { } want && _making is null) { LeaveWar(); TearDown(); Setup = want; _want = null; _recording = null; (_spareMen, _spareBugs) = Unbounded ?? (220, 3000); if (want.Replay is { } file) { _recording = ProblemReport.Open(file); (_spareMen, _spareBugs) = (_recording.SpareMen, _recording.SpareBugs); Setup = want = want with { Save = _recording.Setup.Save }; } var (men, bugs) = (_spareMen, _spareBugs); var free = Unbounded is not null && want.Replay is null; _making = Task.Run(() => Make(want, men, bugs, free)); }
         SaveWork(); if (_c is not { } c) { Loading(input, window, typed); return; } if (LogoUp) { Blank(input, window, typed, ""); return; } if (GameLog.On(Area.Input)) Typed(input);
         if (_remake) { _remake = false; Remake(c); }

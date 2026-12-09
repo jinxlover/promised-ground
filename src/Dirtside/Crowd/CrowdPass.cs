@@ -38,26 +38,11 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     private sealed record Run(int First, int Count, int Set, bool DoubleSided, Vector4 Material, Vector4 Tint);
     private sealed record Level(int Vertex, int First, int SingleSided, int Count, int Triangles, Run[] Runs);
 
-    /// <summary>A buffer the processor writes every frame, in the card's own memory where the card lets us.</summary>
-    private sealed class Mapped(GpuContext gpu, VkBufferUsageFlags usage) : IDisposable
-    {
-        public VkBuffer Buffer; private VmaAllocation _allocation; public byte* Data; public long Capacity;
-        public bool Ensure(long bytes)
-        {
-            if (bytes <= Capacity && Data != null) return false;
-            Dispose(); var size = Math.Max(4096L, (long)BitOperations.RoundUpToPowerOf2((ulong)bytes));
-            var result = gpu.Allocator.CreateBuffer(new VkBufferCreateInfo { Size = (ByteSize)size, Usage = usage },
-                new VmaAllocationCreateInfo { Usage = VmaMemoryUsage.AutoPreferDevice, Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit }, out Buffer, out _allocation, out var info);
-            if (result != VkResult.Success) throw new InvalidOperationException($"Could not create a crowd buffer of {size} bytes: {result}");
-            Data = (byte*)info.PMappedData; Capacity = size; return true;
-        }
-        public void Flush(long bytes) { if (bytes > 0) gpu.Allocator.FlushAllocation(_allocation, ByteSize.Zero, (ByteSize)bytes); }
-        public void Dispose() { if (Data == null) return; gpu.Allocator.DestroyBuffer(Buffer, _allocation); Data = null; Capacity = 0; }
-    }
-
     private const int Views = 1 + ShadowPass.CascadeCount, MaxLods = 3;
+    /// <summary>v0.2: views listed this frame: all of them when the cascades are drawn, the camera's alone with rays (FrameInfo.Cascaded).</summary>
+    private int _views = Views;
     private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly MeshPass _materials; private readonly CrowdKind[] _kinds; private readonly Level[][] _levels;
-    private readonly GpuBuffer? _points, _skins, _indices, _rows, _looks, _paint; private readonly PaintMasks? _masks; private readonly int[] _maskOf; private readonly int[] _trackRow; private readonly Mapped _bodies, _visible, _uniform; private readonly DescriptorSets? _set;
+    private readonly GpuBuffer? _points, _skins, _indices, _rows, _looks, _paint; private readonly PaintMasks? _masks; private readonly int[] _maskOf; private readonly int[] _trackRow; private readonly UploadBuffer _bodies, _visible, _uniform; /* v0.2 (frames): written here, copied to the card at the submit */ private readonly DescriptorSets? _set;
     private readonly VkPipelineLayout _colourLayout, _depthLayout; private readonly VkPipeline _colour, _colourTwoSided, _shadow, _velocity, _velocityTwoSided;
 
     // This frame. _seen[i * Views + v] = key of body i in view v (kind * 3 + level), 0xFFFF unseen.
@@ -92,7 +77,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     public CrowdPass(GpuContext gpu, FrameLighting frame, MeshPass materials, CrowdKind[] kinds, Quality quality, Action<string> say)
     {
         _gpu = gpu; _frame = frame; _materials = materials; _kinds = kinds; Detail = quality.Name switch { "high" => 0.7f, "low" => 0.22f, _ => 0.30f };
-        _bodies = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _visible = new Mapped(gpu, VkBufferUsageFlags.StorageBufferBit); _uniform = new Mapped(gpu, VkBufferUsageFlags.UniformBufferBit);
+        _bodies = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit); _visible = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit); _uniform = new UploadBuffer(gpu, VkBufferUsageFlags.UniformBufferBit);
         _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _maskOf = new int[kinds.Length]; _trackRow = new int[kinds.Length]; _levels = new Level[kinds.Length][]; _heldRuns = new Run[]?[kinds.Length];
         try
         {
@@ -187,11 +172,12 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
         _set!.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _bodies.Buffer, new ByteSize64((ulong)_bodies.Capacity)); _set.WriteBuffer(0, 1, VkDescriptorType.StorageBuffer, _visible.Buffer, new ByteSize64((ulong)_visible.Capacity));
     }
 
-    /// <summary>Puts body <paramref name="i"/> of a kind in this frame if any view sees it (the answer). Safe from many threads for different i.</summary>
+    /// <summary>Puts body <paramref name="i"/> of a kind in this frame if any view sees it, or (with rays) the ray scene holds it (the answer).
+    /// Safe from many threads for different i.</summary>
     public bool Place(int i, int kind, in Body body, bool airborne = false)
     {
         var k = _kinds[kind]; var centre = Vector3.Transform(k.Centre * body.Place.W, body.Turn) + new Vector3(body.Place.X, body.Place.Y, body.Place.Z); var radius = k.Radius * body.Place.W; var any = false; var c = new Vector4(centre, 1); var last = k.Lods.Length - 1; var seen = i * Views;
-        for (var v = 0; v < Views; v++)
+        for (var v = 0; v < _views; v++)
         {
             _seen[seen + v] = ushort.MaxValue; var inside = true; ref var plane = ref _planes[v * 6];
             for (var p = 0; p < 6 && inside; p++) inside = Vector4.Dot(System.Runtime.CompilerServices.Unsafe.Add(ref plane, p), c) >= -radius;
@@ -210,7 +196,9 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
         if (_rt is null) return any;
         var cameraLevel = _seen[seen]; var cast = _rayNear > 0 && Dirtside.Render.Rt.RtCrowd.InReach(centre, radius, new Vector3(_rayFrom.X, centre.Y, _rayFrom.Y), cameraLevel != ushort.MaxValue, _rayNear, _raySeen);
         _rayKey[i] = cast ? cameraLevel != ushort.MaxValue ? cameraLevel : (ushort)(kind * MaxLods + last) : Dirtside.Render.Rt.RtCrowd.None; if (cast) _rayBody[i] = body;
-        return any;
+        // v0.2 (frames, review): with rays only the camera's view is listed, so a body in the ray scene but off screen counts as shown too:
+        // his rifle and props then go into the ray scene with him (his shadow keeps them), as when the cascades still counted.
+        return any || cast;
     }
 
     /// <summary>Whether cascade <paramref name="c"/> alone serves everything a body standing on the ground can shade: well inside its square (clear of
@@ -225,7 +213,8 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
 
     public void Prepare(in FrameInfo frame)
     {
-        for (var v = 0; v < Views; v++)
+        _views = frame.Cascaded ? Views : 1; // v0.2: with rays the cascades are not drawn, so no body is checked or listed for them
+        for (var v = 0; v < _views; v++)
         {
             var planes = _planes.AsSpan(v * 6, 6); MeshPass.FrustumPlanes(v == 0 ? frame.ViewProj : frame.Cascades.ViewProj[v - 1], planes);
             for (var p = 0; p < 6; p++) { var length = new Vector3(planes[p].X, planes[p].Y, planes[p].Z).Length(); planes[p] = length > 1e-9f ? planes[p] / length : new Vector4(0, 0, 0, 1e9f); } // the far plane at infinity has no direction: always inside
@@ -241,7 +230,8 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     /// <summary>Sorts who is seen into one run per kind and level for each view. Bodies 0 .. count-1 have been placed or skipped.</summary>
     public void Finish(int count)
     {
-        _count = count; Parallel.For(0, Views, _list); _bodies.Flush((long)count * sizeof(Body)); _visible.Flush((long)_room * Views * 4); HasContent = Drawn.Any(d => d.Bodies > 0);
+        _count = count; if (_views == 1) List(0); else Parallel.For(0, _views, _list); for (var v = _views; v < Views; v++) Drawn[v] = default;
+        _bodies.Flush((long)count * sizeof(Body)); _visible.Flush((long)_room * _views * 4); HasContent = Drawn.Any(d => d.Bodies > 0);
     }
 
     private void List(int v)
@@ -300,7 +290,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     {
         _heldKind = -1; if (!CanHold(kind, whole) || _count >= _room || _room < 2) return false;
         _heldAt = (uint)(_room - 1); ((Body*)_bodies.Data)[_count] = body; ((uint*)_visible.Data)[_heldAt] = (uint)_count; // view 0's list never reaches its last place: it holds at most count < room
-        _bodies.Flush((long)(_count + 1) * sizeof(Body)); _visible.Flush((long)_room * Views * 4);
+        _bodies.Flush((long)(_count + 1) * sizeof(Body)); _visible.Flush((long)_room * _views * 4);
         _heldKind = kind; _heldWhole = whole; _heldViewProj = viewProj; _heldDepth = Math.Clamp(float.IsFinite(depthLeast) ? depthLeast : 0.995f, 0.5f, 0.9999f); return true;
     }
 

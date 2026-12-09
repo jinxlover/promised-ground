@@ -83,7 +83,8 @@ public sealed unsafe class LayerTextures : IDisposable
     }
 }
 
-/// <summary>A host-visible, mapped buffer that grows (only between frames).</summary>
+/// <summary>A host-visible, mapped buffer that grows. v0.2 (frames): only for one-off uploads (LayerTextures.Upload, waited for); what the
+/// processor writes every frame is an UploadBuffer.</summary>
 internal sealed unsafe class MappedBuffer(GpuContext gpu, VkBufferUsageFlags usage) : IDisposable
 {
     public VkBuffer Buffer; private VmaAllocation _memory; public byte* Data; public long Capacity;

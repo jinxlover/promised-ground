@@ -16,13 +16,13 @@ public sealed unsafe class GoreHeights : IDisposable
     public LiveBuffer<float> Buffer { get; }
     public Vector4 Window => new(_x0 * Cell, _z0 * Cell, Cell, N);
 
-    public GoreHeights(Gfx.GpuContext gpu, ISimView sim) { _sim = sim; Buffer = new LiveBuffer<float>(gpu, N * N); Array.Fill(_h, Unknown); Buffer.Span.Fill(Unknown); }
+    public GoreHeights(Gfx.GpuContext gpu, ISimView sim) { _sim = sim; Buffer = new LiveBuffer<float>(gpu, N * N); Array.Fill(_h, Unknown); Buffer.Span.Fill(Unknown); Buffer.Flush(); }
 
     public void Centre(double x, double z)
     {
         var nx = (int)Math.Floor(x / Cell) - N / 2 & ~15; var nz = (int)Math.Floor(z / Cell) - N / 2 & ~15;
         if (_placed && nx == _x0 && nz == _z0) return;
-        if (!_placed || Math.Abs(nx - _x0) >= N || Math.Abs(nz - _z0) >= N) { Array.Fill(_h, Unknown); Buffer.Span.Fill(Unknown); }
+        if (!_placed || Math.Abs(nx - _x0) >= N || Math.Abs(nz - _z0) >= N) { Array.Fill(_h, Unknown); Buffer.Span.Fill(Unknown); Buffer.Flush(); }
         else
         {
             for (var ix = Math.Min(nx, _x0); ix < Math.Max(nx, _x0); ix++) for (var i = 0; i < N; i++) Set(ix & N - 1, i, Unknown);
@@ -44,13 +44,13 @@ public sealed unsafe class GoreHeights : IDisposable
         }
     }
 
-    private void Set(int cx, int cz, float v) { _h[cz * N + cx] = v; Buffer.Data[cz * N + cx] = v; }
+    private void Set(int cx, int cz, float v) { _h[cz * N + cx] = v; Buffer.Data[cz * N + cx] = v; Buffer.Flush(cz * N + cx, 1); }
 
     private float Point(int ix, int iz)
     {
         if ((uint)(ix - _x0) >= N || (uint)(iz - _z0) >= N) return _sim.Ground(ix * (double)Cell, iz * (double)Cell);
         var at = (iz & N - 1) * N + (ix & N - 1); var v = _h[at]; if (v != Unknown) return v;
-        v = _sim.Ground(ix * (double)Cell, iz * (double)Cell); _h[at] = v; Buffer.Data[at] = v; return v;
+        v = _sim.Ground(ix * (double)Cell, iz * (double)Cell); _h[at] = v; Buffer.Data[at] = v; Buffer.Flush(at, 1); return v;
     }
 
     public float At(float x, float z)

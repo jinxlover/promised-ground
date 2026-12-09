@@ -55,7 +55,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     public int PlantsMost { get; set; } = 24; public float PlantsNear { get; set; } = 260;
     public int LastPlants { get; private set; }
     private readonly GpuBuffer _grid, _grassIndex, _stoneIndex; private readonly (int First, int Count)[] _strides = new (int, int)[3];
-    private readonly VkBuffer _patches; private readonly VmaAllocation _patchesAllocation; private readonly GroundPatch* _patch; private int _cursor;
+    private readonly UploadBuffer _patches = null!; private readonly GroundPatch* _patch; private int _cursor; // v0.2 (frames): copied to the card at the submit
 
     /// <param name="Near">Close enough for all seven blades, or for worn lumps instead of rough ones.</param>
     private readonly record struct Batch(int First, int Cells, int Count, bool Near);
@@ -91,7 +91,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             // Ten look-ups a pixel under a low camera: sixteen times anisotropic would cost more than the rest of the ground together.
             VkSampler Tiling(float anisotropy) => device.CreateSampler(new VkSamplerCreateInfo { MagFilter = VkFilter.Linear, MinFilter = VkFilter.Linear, MipmapMode = VkSamplerMipmapMode.Linear, AnisotropyEnable = anisotropy > 1, MaxAnisotropy = anisotropy, MaxLod = 16f }, null);
             _tileSampler = Tiling(4); _noiseSampler = Tiling(1);
-            (_patches, _patchesAllocation, var at) = GroundTiles.HostBuffer(gpu, (long)MaxPatches * sizeof(GroundPatch), VkBufferUsageFlags.StorageBufferBit); _patch = (GroundPatch*)at;
+            _patches = GroundTiles.HostBuffer(gpu, (long)MaxPatches * sizeof(GroundPatch), VkBufferUsageFlags.StorageBufferBit); _patch = (GroundPatch*)_patches.Data;
             _set = new DescriptorSets(gpu,
             [
                 new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages),
@@ -100,7 +100,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             ]);
             const VkImageLayout read = VkImageLayout.ShaderReadOnlyOptimal;
             _set.WriteSampled(0, 0, Tiles.Heights.View, _nearest, read); _set.WriteSampled(0, 1, Tiles.Kinds.View, _linear, read); _set.WriteSampled(0, 2, Tiles.Shape.View, _linear, read); _set.WriteSampled(0, 3, Tiles.Soil.View, _linear, read);
-            _set.WriteBuffer(0, 4, VkDescriptorType.StorageBuffer, _patches, new ByteSize64((ulong)MaxPatches * (ulong)sizeof(GroundPatch)));
+            _set.WriteBuffer(0, 4, VkDescriptorType.StorageBuffer, _patches.Buffer, new ByteSize64((ulong)MaxPatches * (ulong)sizeof(GroundPatch)));
             for (var i = 0; i < _textures.Count; i++) _set.WriteImage(0, 5, VkDescriptorType.CombinedImageSampler, _textures[i].View, Texture.Layout, i == _textures.Count - 1 ? _noiseSampler : _tileSampler, i);
             _set.WriteSampled(0, 6, Map.Land.View, _linear, read); _set.WriteSampled(0, 7, Map.Seen.View, _linear, read);
             _layout = device.CreatePipelineLayout([frame.Layout, _set.Layout, Liquid.SetLayout], [new VkPushConstantRange { StageFlags = Stages, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() }], null);
@@ -159,7 +159,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     public void Prepare(in FrameInfo info)
     {
         _cursor = 0; _eye = info.CameraPosition; _pixel = 2 * MathF.Tan(info.FovDeg * MathF.PI / 360f) / info.ScreenHeight; LastTriangles = 0;
-        var cascades = info.Cascades.ViewProj; Span<Vector4> planes = stackalloc Vector4[6 * (1 + cascades.Length)]; MeshPass.FrustumPlanes(info.ViewProj, planes[..6]);
+        var cascades = info.Cascaded ? info.Cascades.ViewProj : []; Span<Vector4> planes /* v0.2: with rays no square is kept for the cascades alone */ = stackalloc Vector4[6 * (1 + cascades.Length)]; MeshPass.FrustumPlanes(info.ViewProj, planes[..6]);
         for (var c = 0; c < cascades.Length; c++) MeshPass.FrustumPlanes(cascades[c], planes.Slice(6 * (c + 1), 6));
         var down = Math.Clamp(info.ViewProjNoJitter.M24 == 0 ? 1 : -new Vector3(info.ViewProjNoJitter.M14, info.ViewProjNoJitter.M24, info.ViewProjNoJitter.M34).Y, 0.1f, 1); Tiles.StepPixels = 4.5f / Math.Clamp(MathF.Sqrt(down), 0.33f, 1); _down = down; Tiles.Prepare(_eye, _pixel, planes); var t = Stopwatch.GetTimestamp(); Trenches.Prepare(Tiles.OriginX, Tiles.OriginZ); if (Rays is { } rays) (_rtGround ??= new Dirtside.Render.Rt.RtGround(_gpu, Earth)).Update(rays, info, Tiles.OriginX, Tiles.OriginZ); /* RT */ var u = Stopwatch.GetTimestamp(); Scatter(planes[..6]);
         Spent = new Vector3((float)Tiles.LastMs, (float)Stopwatch.GetElapsedTime(t, u).TotalMilliseconds, (float)Stopwatch.GetElapsedTime(u).TotalMilliseconds);
@@ -275,7 +275,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         Land(commands, planes, _colour, _colour, 0); Trenches.Draw(commands, planes, _trench);
         Things(commands, _stones, _stoneIndex, 0, _stoneBatches, push); Things(commands, _grass, _grassIndex, GrassVertices / 5 * 9, _grassBatches, push); Plants(commands, _plants, push);
         commands.BindPipeline(VkPipelineBindPoint.Graphics, _sky); commands.Draw(3, 1, 0, 0);
-        _gpu.Allocator.FlushAllocation(_patchesAllocation, ByteSize.Zero, (ByteSize)(_cursor * sizeof(GroundPatch)));
+        _patches.Flush((long)_cursor * sizeof(GroundPatch));
     }
 
     /// <summary>Draws the squares this matrix sees. In a shadow map whose texels are coarser than the grid, with fewer triangles.</summary>
@@ -308,7 +308,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     {
         var device = _gpu.Device; foreach (var p in _pipelines) device.DestroyPipeline(p, null);
         _pipelines.Clear(); if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
-        _grid?.Dispose(); _grassIndex?.Dispose(); _stoneIndex?.Dispose(); _plantMeshes?.Dispose(); _set?.Dispose(); if (_patch != null) _gpu.Allocator.DestroyBuffer(_patches, _patchesAllocation);
+        _grid?.Dispose(); _grassIndex?.Dispose(); _stoneIndex?.Dispose(); _plantMeshes?.Dispose(); _set?.Dispose(); _patches?.Dispose();
         if (!_nearest.IsNull()) device.DestroySampler(_nearest, null); if (!_linear.IsNull()) device.DestroySampler(_linear, null); if (!_tileSampler.IsNull()) device.DestroySampler(_tileSampler, null); if (!_noiseSampler.IsNull()) device.DestroySampler(_noiseSampler, null);
         _rtGround?.Dispose(); // RT
         foreach (var t in _textures) t.Dispose(); _textures.Clear(); Map?.Dispose(); Trenches?.Dispose(); Tiles?.Dispose(); Liquid?.Dispose();

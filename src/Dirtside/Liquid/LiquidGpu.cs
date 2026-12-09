@@ -65,10 +65,10 @@ public sealed unsafe class LiquidGpu : IDisposable
         _gpu = gpu; _frame = frame; _earth = earth; var device = gpu.Device;
         try
         {
-            Params = new LiveBuffer<LiquidParams>(gpu, 1); Coarse = new LiveBuffer<ulong>(gpu, CoarseSide * CoarseSide); Soil = new LiveBuffer<uint>(gpu, CoarseSide * CoarseSide);
+            Params = new LiveBuffer<LiquidParams>(gpu, 1); Coarse = new LiveBuffer<ulong>(gpu, CoarseSide * CoarseSide, mostRanges: 4096); Soil = new LiveBuffer<uint>(gpu, CoarseSide * CoarseSide, mostRanges: 4096); // v0.2 (frames): a tile's rows each go on their own
             Ground = new LiveBuffer<float>(gpu, FineSide * FineSide); _slots = new LiveBuffer<LiquidBlock>(gpu, Slots); _run = new LiveBuffer<LiquidBlock>(gpu, Slots); _draw = new LiveBuffer<LiquidBlock>(gpu, MostDrawn);
             Plumes = new LiveBuffer<Vector4>(gpu, MostPlumes * 2);
-            for (var i = 0; i < Slots; i++) _slots.Data[i] = new LiquidBlock { Slot = int.MinValue, X = int.MinValue, Z = 0, W = 0 };
+            for (var i = 0; i < Slots; i++) _slots.Data[i] = new LiquidBlock { Slot = int.MinValue, X = int.MinValue, Z = 0, W = 0 }; _slots.Flush();
             _fine = DeviceBuffer((long)FineSide * FineSide * 16); _flux = DeviceBuffer((long)FineSide * FineSide * 16);
             var b = new Binding(VkDescriptorType.StorageBuffer, 1, Stages);
             _set = new DescriptorSets(gpu, [b, b, b, b, b, b, b, b, b, b]);
@@ -84,7 +84,7 @@ public sealed unsafe class LiquidGpu : IDisposable
             _surface = Pipelines.CreateGraphics(gpu, _surfaceLayout, "liquid_surface.vert", "liquid_surface.frag", null, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.None, GraphicsOptions.Particles);
             var near = Lattice(1); var far = Lattice(2); _nearIndices = near.Length; _farIndices = far.Length;
             _near = GpuBuffer.CreateStatic<uint>(gpu, near, VkBufferUsageFlags.IndexBufferBit); _far = GpuBuffer.CreateStatic<uint>(gpu, far, VkBufferUsageFlags.IndexBufferBit);
-            Params.Span[0] = new LiquidParams { Coarse = new Vector4(CoarseX, CoarseZ, 0, 30), Rules = new Vector4(3, 15, 0.15f, 0.002f) };
+            Params.Span[0] = new LiquidParams { Coarse = new Vector4(CoarseX, CoarseZ, 0, 30), Rules = new Vector4(3, 15, 0.15f, 0.002f) }; Params.Flush();
         }
         catch { Dispose(); throw; }
     }
@@ -107,7 +107,7 @@ public sealed unsafe class LiquidGpu : IDisposable
     // ------------------------------------------------------------------------------------------------ the windows
 
     /// <summary>Moves the coarse window so its lowest cell is here (map metres). The caller writes the cells again.</summary>
-    public void PlaceCoarse(int x, int z) { CoarseX = x; CoarseZ = z; Coarse.Span.Clear(); Soil.Span.Clear(); }
+    public void PlaceCoarse(int x, int z) { CoarseX = x; CoarseZ = z; Coarse.Span.Clear(); Soil.Span.Clear(); Coarse.Flush(); Soil.Flush(); }
     public bool InCoarse(int x, int z) => (uint)(x - CoarseX) < CoarseSide && (uint)(z - CoarseZ) < CoarseSide;
     public static int CoarseIndex(int x, int z) => (z & CoarseSide - 1) * CoarseSide + (x & CoarseSide - 1);
 
@@ -159,6 +159,7 @@ public sealed unsafe class LiquidGpu : IDisposable
         var r = Params.Data[0]; var step = Math.Clamp(dt, 0, 1 / 30f) / Math.Max(1, StepsAFrame);
         r.Step = r.Step with { X = step }; r.Origin = new Vector4((float)originX, (float)originZ, time, StepsAFrame);
         r.Fine = new Vector4(FineX * BlockCells, FineZ * BlockCells, (FineX + SlotsSide) * BlockCells, (FineZ + SlotsSide) * BlockCells); r.Plumes.W = Drawn; Params.Data[0] = r;
+        Params.Flush(); _slots.Flush(); _run.Flush(0, _runN + _freshN); _draw.Flush(0, _nearN + _farN); // v0.2 (frames): what this frame wrote goes to the card at the submit
     }
     private readonly int[] _fresh = new int[Slots];
     private void Empty(int k) { _slot[k] = default; _slots.Data[k] = new LiquidBlock { Slot = int.MinValue, X = int.MinValue }; }
@@ -169,7 +170,7 @@ public sealed unsafe class LiquidGpu : IDisposable
         var r = Params.Data[0];
         r.Coarse = new Vector4(CoarseX, CoarseZ, any ? 1 : 0, MathF.Max(d.SoakHolds, 1));
         r.Step = new Vector4(r.Step.X, 8.83f * d.Pipe, d.Loss, (float)seconds); r.Rules = new Vector4(d.SetsFrom, d.SetsAfter, d.SetFlow, d.Film / 1000f);
-        r.Plumes = new Vector4(plumes, d.PlumeSeconds, d.PlumeLong, r.Plumes.W); Params.Data[0] = r;
+        r.Plumes = new Vector4(plumes, d.PlumeSeconds, d.PlumeLong, r.Plumes.W); Params.Data[0] = r; Params.Flush();
     }
 
     /// <summary>Heights of the fine cells of a few queued blocks (the ground with trenches cut in, from the Earth).</summary>
@@ -178,9 +179,13 @@ public sealed unsafe class LiquidGpu : IDisposable
         for (var n = 0; n < most && _queued > 0; n++)
         {
             var k = _groundQueue[0]; _groundQueue[0] = _groundQueue[--_queued]; ref var s = ref _slot[k]; if (!s.Placed) continue;
-            for (var j = 0; j < BlockCells; j++) for (var i = 0; i < BlockCells; i++)
+            for (var j = 0; j < BlockCells; j++)
             {
-                int cx = s.X * BlockCells + i, cz = s.Z * BlockCells + j; Ground.Data[(cz & FineSide - 1) * FineSide + (cx & FineSide - 1)] = _earth.Height((cx + 0.5) * Cell, (cz + 0.5) * Cell);
+                for (var i = 0; i < BlockCells; i++)
+                {
+                    int cx = s.X * BlockCells + i, cz = s.Z * BlockCells + j; Ground.Data[(cz & FineSide - 1) * FineSide + (cx & FineSide - 1)] = _earth.Height((cx + 0.5) * Cell, (cz + 0.5) * Cell);
+                }
+                Ground.Flush((s.Z * BlockCells + j & FineSide - 1) * FineSide, FineSide); // the whole row: rows next to each other go as one copy
             }
             s.Ground = true; GroundFilled++;
         }

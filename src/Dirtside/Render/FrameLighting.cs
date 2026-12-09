@@ -179,9 +179,7 @@ public sealed unsafe class FrameLighting : IDisposable
     /// General layout. Written by the volume pass before opaque shading; sunShadow() reads it so smoke shades the ground.
     /// </summary>
     public GpuVolume VolumeLight { get; } = null!;
-    private readonly VkBuffer _buffer;
-    private readonly VmaAllocation _allocation;
-    private readonly nint _mapped;
+    private readonly UploadBuffer _constants; // v0.2 (frames): copied to the card at the submit, so the last frame's stay whole while it draws
     private readonly VkSampler _compareSampler;
     private readonly VkSampler _rawSampler;
     private readonly VkSampler _linearSampler;
@@ -196,19 +194,7 @@ public sealed unsafe class FrameLighting : IDisposable
     {
         _gpu = gpu;
         var size = ByteSize.Of<FrameConstants>();
-        var result = gpu.Allocator.CreateBuffer(
-            new VkBufferCreateInfo { Size = size, Usage = VkBufferUsageFlags.UniformBufferBit },
-            new VmaAllocationCreateInfo
-            {
-                Usage = VmaMemoryUsage.Auto,
-                Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
-            },
-            out var buffer, out var allocation, out var info);
-        if (result != VkResult.Success)
-            throw new InvalidOperationException($"Could not create the frame constants buffer: {result}");
-        _buffer = buffer;
-        _allocation = allocation;
-        _mapped = (nint)info.PMappedData;
+        _constants = new UploadBuffer(gpu, (long)size, VkBufferUsageFlags.UniformBufferBit);
 
         try
         {
@@ -216,7 +202,7 @@ public sealed unsafe class FrameLighting : IDisposable
         _rawSampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
         _linearSampler = Sync.CreateSampler(gpu, VkFilter.Linear);
         _sets = new DescriptorSets(gpu, BindingsFor(gpu.HasRays));
-        _sets.WriteUniform(0, 0, _buffer, new ByteSize64((ulong)(long)size));
+        _sets.WriteUniform(0, 0, _constants.Buffer, new ByteSize64((ulong)(long)size));
         Bolts = new BoltLights(gpu);
         _sets.WriteBuffer(0, 5, VkDescriptorType.StorageBuffer, Bolts.LightsBuffer, new ByteSize64((ulong)BoltLights.LightsBytes));
         _sets.WriteBuffer(0, 6, VkDescriptorType.StorageBuffer, Bolts.CellsBuffer, new ByteSize64((ulong)BoltLights.CellsBytes));
@@ -287,13 +273,11 @@ public sealed unsafe class FrameLighting : IDisposable
         _sets.WriteSampled(0, 3, ambientOcclusion.View, _linearSampler, VkImageLayout.General);
     }
 
-    /// <summary>Writes this frame's constants. Frames are submitted and waited one at a time, so this is safe.</summary>
+    /// <summary>Writes this frame's constants (they reach the card at the frame's submit: UploadBuffer).</summary>
     public void Update(in FrameConstants constants)
     {
-        Unsafe.Write((void*)_mapped, constants);
-        var flushed = _gpu.Allocator.FlushAllocation(_allocation, ByteSize.Zero, ByteSize.Of<FrameConstants>());
-        if (flushed != VkResult.Success)
-            throw new InvalidOperationException($"Could not flush the frame constants: {flushed}");
+        Unsafe.Write(_constants.Data, constants);
+        _constants.Flush(sizeof(FrameConstants));
     }
 
     public void Dispose()
@@ -306,7 +290,7 @@ public sealed unsafe class FrameLighting : IDisposable
         if (!_compareSampler.IsNull()) _gpu.Device.DestroySampler(_compareSampler, null);
         if (!_rawSampler.IsNull()) _gpu.Device.DestroySampler(_rawSampler, null);
         if (!_linearSampler.IsNull()) _gpu.Device.DestroySampler(_linearSampler, null);
-        _gpu.Allocator.DestroyBuffer(_buffer, _allocation);
+        _constants?.Dispose();
     }
 }
 

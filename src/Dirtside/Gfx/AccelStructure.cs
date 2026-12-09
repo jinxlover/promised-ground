@@ -13,11 +13,14 @@ namespace Dirtside.Gfx;
 // New here and NOT yet proven on this PC (no card run in T1): many builds in one submit, rebuild and refit inside the
 // frame's command buffer, a TLAS built with fewer instances than it was sized for.
 
-/// <summary>A plain buffer on the card for ray tracing data: mapped for the processor to write every frame, or filled once.</summary>
+/// <summary>A plain buffer on the card for ray tracing data: written by the processor every frame, or filled on the card.
+/// v0.2 (frames): a processor-written one is an UploadBuffer (its own copy in the PC's memory, the changes copied at the submit), so the
+/// frame still on the card never reads what the processor writes for the next.</summary>
 public sealed unsafe class RtBuffer : IDisposable
 {
     private readonly GpuContext _gpu;
     private readonly VmaAllocation _allocation;
+    private readonly UploadBuffer? _up;
 
     public VkBuffer Buffer { get; }
     public ulong Size { get; }
@@ -26,15 +29,20 @@ public sealed unsafe class RtBuffer : IDisposable
     /// <summary>Where the card finds it (asked once).</summary>
     public VkDeviceAddress Address { get; }
 
-    private RtBuffer(GpuContext gpu, VkBuffer buffer, VmaAllocation allocation, ulong size, nint mapped, bool addressed)
+    private RtBuffer(GpuContext gpu, VkBuffer buffer, VmaAllocation allocation, ulong size, nint mapped, bool addressed, UploadBuffer? up = null)
     {
-        _gpu = gpu; Buffer = buffer; _allocation = allocation; Size = size; Mapped = mapped;
+        _gpu = gpu; Buffer = buffer; _allocation = allocation; Size = size; Mapped = mapped; _up = up;
         if (addressed) Address = gpu.Device.GetBufferDeviceAddress(new VkBufferDeviceAddressInfo { Buffer = buffer });
     }
 
     public static RtBuffer Create(GpuContext gpu, ulong size, VkBufferUsageFlags usage, bool mapped)
     {
         size = Math.Max(size, 16);
+        if (mapped)
+        {
+            var up = new UploadBuffer(gpu, (long)size, usage);
+            return new RtBuffer(gpu, up.Buffer, default, size, (nint)up.Data, (usage & VkBufferUsageFlags.ShaderDeviceAddressBit) != 0, up);
+        }
         var how = new VmaAllocationCreateInfo
         {
             Usage = mapped ? VmaMemoryUsage.Auto : VmaMemoryUsage.AutoPreferDevice,
@@ -50,14 +58,19 @@ public sealed unsafe class RtBuffer : IDisposable
     public Span<T> As<T>() where T : unmanaged =>
         Mapped != 0 ? new Span<T>((void*)Mapped, (int)(Size / (ulong)sizeof(T))) : throw new InvalidOperationException("This buffer is not mapped.");
 
-    /// <summary>What the processor wrote in the first <paramref name="bytes"/> reaches the card (a mapped buffer).</summary>
+    /// <summary>What the processor wrote in the first <paramref name="bytes"/> reaches the card at the next submit (a processor-written buffer).</summary>
     public void Flush(ulong bytes)
     {
-        var result = _gpu.Allocator.FlushAllocation(_allocation, ByteSize.Zero, new ByteSize((nuint)Math.Min(bytes, Size)));
-        if (result != VkResult.Success) throw new InvalidOperationException($"Could not flush a ray tracing buffer: {result}");
+        if (_up is null) throw new InvalidOperationException("This buffer is not written by the processor.");
+        _up.Flush((long)Math.Min(bytes, Size));
     }
 
-    public void Dispose() => _gpu.Allocator.DestroyBuffer(Buffer, _allocation);
+    /// <summary>v0.2 (frames): goes once the frames that may still use it have finished.</summary>
+    public void Dispose()
+    {
+        if (_up is not null) { _up.Dispose(); return; }
+        var (gpu, buffer, allocation) = (_gpu, Buffer, _allocation); _gpu.Later(() => gpu.Allocator.DestroyBuffer(buffer, allocation));
+    }
 }
 
 /// <summary>One triangle mesh to build a <see cref="Blas"/> from: x, y, z per vertex and three indices per triangle.</summary>
@@ -338,7 +351,7 @@ public sealed unsafe class Blas : IDisposable
 
     public void Dispose()
     {
-        _gpu.Device.DestroyAccelerationStructureKHR(Handle, null);
+        var (gpu, handle) = (_gpu, Handle); _gpu.Later(() => gpu.Device.DestroyAccelerationStructureKHR(handle, null)); // v0.2 (frames): a frame on the card may still trace it
         if (_geometry != null) NativeMemory.Free(_geometry);
         if (_range != null) NativeMemory.Free(_range);
         _geometry = null; _range = null;
@@ -379,7 +392,8 @@ public sealed unsafe class Tlas : IDisposable
     }
 
     /// <summary>Records the build from the first <paramref name="liveCount"/> instances written (none is allowed: every ray then misses).
-    /// Before any pass that traces. The frame's submit finishes before the next frame writes instances (SubmitAndWait does).</summary>
+    /// Before any pass that traces. v0.2 (frames): the instances are the processor's copy, sent at the submit (UploadBuffer), so the next frame may
+    /// write them while this one is on the card; the submit's first barrier keeps this build from starting before the last frame's traces are done.</summary>
     public void Record(CommandBuffer commands, int liveCount)
     {
         _range->PrimitiveCount = Math.Clamp(liveCount, 0, Capacity); _instances.Flush((ulong)_range->PrimitiveCount * 64);
@@ -390,7 +404,7 @@ public sealed unsafe class Tlas : IDisposable
 
     public void Dispose()
     {
-        _gpu.Device.DestroyAccelerationStructureKHR(Handle, null);
+        var (gpu, handle) = (_gpu, Handle); _gpu.Later(() => gpu.Device.DestroyAccelerationStructureKHR(handle, null)); // v0.2 (frames)
         NativeMemory.Free(_geometry); NativeMemory.Free(_range);
         _instances.Dispose(); _scratch.Dispose(); _storage.Dispose();
     }

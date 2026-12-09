@@ -9,29 +9,29 @@ using Dirtside.Render;
 
 namespace Dirtside.Gore;
 
-/// <summary>A buffer the processor writes in place and the card reads (in card memory where the PC allows it).
-/// One frame is in flight at a time, so writing between frames is safe.</summary>
+/// <summary>A buffer the processor writes in place and the card reads. v0.2 (frames): the processor writes its own copy (<see cref="Data"/>)
+/// and says what changed with <see cref="Flush()"/> or <see cref="Flush(int, int)"/>; that goes to the card at the next submit
+/// (Gfx/UploadBuffer.cs), so the frame still on the card never sees half-written data. Unflushed writes never reach the card.</summary>
 public sealed unsafe class LiveBuffer<T> : IDisposable where T : unmanaged
 {
-    private readonly GpuContext _gpu; private readonly VmaAllocation _allocation;
-    public VkBuffer Buffer { get; }
+    private readonly UploadBuffer _up;
+    public VkBuffer Buffer => _up.Buffer;
     public int Length { get; }
-    public T* Data { get; }
+    public T* Data => (T*)_up.Data;
     public Span<T> Span => new(Data, Length);
     public ByteSize64 Bytes => new((ulong)Length * (ulong)sizeof(T));
 
-    public LiveBuffer(GpuContext gpu, int length, VkBufferUsageFlags usage = VkBufferUsageFlags.StorageBufferBit)
+    /// <param name="mostRanges">See UploadBuffer: how many separate changed ranges are kept before they merge.</param>
+    public LiveBuffer(GpuContext gpu, int length, VkBufferUsageFlags usage = VkBufferUsageFlags.StorageBufferBit, int mostRanges = 32)
     {
-        _gpu = gpu; Length = length;
-        var result = gpu.Allocator.CreateBuffer(new VkBufferCreateInfo { Size = (ByteSize)((long)length * sizeof(T)), Usage = usage },
-            new VmaAllocationCreateInfo { Usage = VmaMemoryUsage.AutoPreferDevice, Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit },
-            out var buffer, out var allocation, out var info);
-        if (result != VkResult.Success) throw new InvalidOperationException($"Could not create a gore buffer: {result}");
-        Buffer = buffer; _allocation = allocation; Data = (T*)info.PMappedData; Span.Clear();
+        Length = length; _up = new UploadBuffer(gpu, (long)length * sizeof(T), usage, mostRanges); _up.FlushAll(); // cleared
     }
 
-    public void Flush() => _gpu.Allocator.FlushAllocation(_allocation, ByteSize.Zero, (ByteSize)((long)Length * sizeof(T)));
-    public void Dispose() => _gpu.Allocator.DestroyBuffer(Buffer, _allocation);
+    /// <summary>All of it changed.</summary>
+    public void Flush() => _up.Flush((long)Length * sizeof(T));
+    /// <summary><paramref name="count"/> elements from <paramref name="first"/> changed.</summary>
+    public void Flush(int first, int count) { if (count > 0) _up.Flush((long)first * sizeof(T), (long)count * sizeof(T)); }
+    public void Dispose() => _up.Dispose();
 }
 
 /// <summary>Mirrors GoreParams in shaders/gore_common.glsl.</summary>

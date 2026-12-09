@@ -67,9 +67,10 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
     private readonly SceneTargets _scene;
-    private readonly VkBuffer _input, _output;
-    private readonly VmaAllocation _inputAllocation, _outputAllocation;
-    private readonly nint _inputMapped;
+    private readonly VkBuffer _output;
+    private readonly VmaAllocation _outputAllocation;
+    private readonly UploadBuffer _input = null!; // v0.2 (frames): copied to the card at the submit
+    private nint _inputMapped => (nint)_input.Data;
     private readonly VkSampler _depthSampler;
     private readonly DescriptorSets _sets = null!;
     private readonly VkPipelineLayout _layout;
@@ -107,17 +108,7 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
         {
             var inSize = (ulong)(MaxDebris * Marshal.SizeOf<DebrisGpu>());
             var outSize = (ulong)((MaxDebris + MaxSnow) * OutStride);
-            Check(gpu.Allocator.CreateBuffer(
-                new VkBufferCreateInfo { Size = (ByteSize)(long)inSize, Usage = VkBufferUsageFlags.StorageBufferBit },
-                new VmaAllocationCreateInfo
-                {
-                    Usage = VmaMemoryUsage.Auto,
-                    Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
-                },
-                out var input, out var inputAllocation, out var inputInfo), "particle input buffer");
-            _input = input;
-            _inputAllocation = inputAllocation;
-            _inputMapped = (nint)inputInfo.PMappedData;
+            _input = new UploadBuffer(gpu, (long)inSize, VkBufferUsageFlags.StorageBufferBit);
             Check(gpu.Allocator.CreateBuffer(
                 new VkBufferCreateInfo { Size = (ByteSize)(long)outSize, Usage = VkBufferUsageFlags.StorageBufferBit },
                 new VmaAllocationCreateInfo { Usage = VmaMemoryUsage.AutoPreferDevice },
@@ -134,7 +125,7 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
                 new Binding(VkDescriptorType.CombinedImageSampler),
                 new Binding(VkDescriptorType.CombinedImageSampler),
             ]);
-            _sets.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _input, new ByteSize64(inSize));
+            _sets.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _input.Buffer, new ByteSize64(inSize));
             _sets.WriteBuffer(0, 1, VkDescriptorType.StorageBuffer, _output, new ByteSize64(outSize));
             _sets.WriteSampled(0, 2, scene.DepthView, _depthSampler, SceneTargets.DepthReadLayout);
             _sets.WriteSampled(0, 3, scene.VolumeDepth.View, _depthSampler, VkImageLayout.General);
@@ -295,11 +286,7 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
         for (var i = 0; i < n; i++)
             dst[i] = _staging[order[i]];
         if (n > 0)
-        {
-            var flushed = _gpu.Allocator.FlushAllocation(_inputAllocation, ByteSize.Zero, (ByteSize)(n * Marshal.SizeOf<DebrisGpu>()));
-            if (flushed != VkResult.Success)
-                throw new InvalidOperationException($"Could not flush the particle buffer: {flushed}");
-        }
+            _input.Flush((long)n * Marshal.SizeOf<DebrisGpu>());
         _debris = n;
 
         // Snow: three world-periodic tiles of flakes round the view. Far: always, over the whole field; mid and near:
@@ -369,7 +356,7 @@ public sealed unsafe class ParticlePass : IParticleEffect, IDisposable
         if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
         _sets?.Dispose();
         if (!_depthSampler.IsNull()) device.DestroySampler(_depthSampler, null);
-        if (!_input.IsNull()) _gpu.Allocator.DestroyBuffer(_input, _inputAllocation);
+        _input?.Dispose();
         if (!_output.IsNull()) _gpu.Allocator.DestroyBuffer(_output, _outputAllocation);
     }
 }

@@ -117,7 +117,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
         _fly[_flying] = new Flying { At = at, Was = at, Turn = turn, TurnWas = turn, Speed = speed, Spin = spin, Size = size, Slot = slot, Shape = (short)shape, Human = human ? (byte)1 : (byte)0, Bleed = bleed, NextDrip = 0.02f }; _flyer[slot] = _flying++;
         _shape[slot] = (short)shape; _x[slot] = at.X; _y[slot] = at.Y; _z[slot] = at.Z; _r[slot] = s.Radius * size;
         var chance = _roll.Unit(); _ray[slot] = new RayPiece { At = at, Size = size, Turn = turn, Birth = birth, Chance = chance }; // RT
-        _gpu.Data[slot] = new PieceGpu { At = at, Size = size, Turn = turn, Before = at, Human = human ? 1 : 0, TurnBefore = turn, Chance = chance, Shell = shell, Wet = wet, Birth = birth };
+        _gpu.Data[slot] = new PieceGpu { At = at, Size = size, Turn = turn, Before = at, Human = human ? 1 : 0, TurnBefore = turn, Chance = chance, Shell = shell, Wet = wet, Birth = birth }; _gpu.Flush(slot, 1);
         return slot;
     }
 
@@ -139,7 +139,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
 
     private void Land(int i)
     {
-        ref var f = ref _fly[i]; var p = _gpu.Data + f.Slot; p->At = p->Before = f.At; p->Turn = p->TurnBefore = f.Turn; _x[f.Slot] = f.At.X; _y[f.Slot] = f.At.Y; _z[f.Slot] = f.At.Z; _flyer[f.Slot] = -1;
+        ref var f = ref _fly[i]; var p = _gpu.Data + f.Slot; p->At = p->Before = f.At; p->Turn = p->TurnBefore = f.Turn; _gpu.Flush(f.Slot, 1); _x[f.Slot] = f.At.X; _y[f.Slot] = f.At.Y; _z[f.Slot] = f.At.Z; _flyer[f.Slot] = -1;
         _ray[f.Slot].At = f.At; _ray[f.Slot].Turn = f.Turn; // RT
         _flying--; if (i != _flying) { f = _fly[_flying]; _flyer[f.Slot] = i; }
     }
@@ -216,12 +216,12 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
 
     public void Frame(double time, double before, double tickTime, float blend, Vector2 origin)
     {
-        _now = (float)time; /* RT */ _origin = origin; _cursor = 0; LastDrawn = 0; LastTriangles = 0; foreach (var s in _settled) { _gpu.Data[s].Before = _gpu.Data[s].At; _gpu.Data[s].TurnBefore = _gpu.Data[s].Turn; } _settled.Clear();
+        _now = (float)time; /* RT */ _origin = origin; _cursor = 0; LastDrawn = 0; LastTriangles = 0; foreach (var s in _settled) { _gpu.Data[s].Before = _gpu.Data[s].At; _gpu.Data[s].TurnBefore = _gpu.Data[s].Turn; _gpu.Flush(s, 1); } _settled.Clear();
         var dt = (float)(time - before); var ticks = dt * 20f;
         for (var i = 0; i < _flying; i++)
         {
             ref var f = ref _fly[i]; var p = _gpu.Data + f.Slot; var at = Vector3.Lerp(f.Was, f.At, blend); var turn = Quaternion.Slerp(f.TurnWas, f.Turn, blend); p->At = at; p->Turn = turn; _ray[f.Slot].At = at; _ray[f.Slot].Turn = turn; /* RT */
-            p->Before = at - (f.At - f.Was) * ticks; p->TurnBefore = ticks > 0 ? Quaternion.Slerp(f.TurnWas, f.Turn, blend - ticks) : turn;
+            p->Before = at - (f.At - f.Was) * ticks; p->TurnBefore = ticks > 0 ? Quaternion.Slerp(f.TurnWas, f.Turn, blend - ticks) : turn; _gpu.Flush(f.Slot, 1);
         }
         if (_flying > 0 || _moved) _version++; _moved = _flying > 0;
     }
@@ -253,7 +253,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
         if (_cursor + n > MaxIndex) { Array.Clear(_counts); Array.Clear(_ranges); return; }
         var at = _cursor; for (var b = 0; b < _counts.Length; b++) { _ranges[b] = (at, _counts[b]); at += _counts[b]; _counts[b] = _ranges[b].First; }
         for (var i = 0; i < n; i++) _visible.Data[_counts[_shape[_seen[i]] * 3 + _level[i]]++] = (uint)_seen[i];
-        _cursor = at;
+        _visible.Flush(_cursor, at - _cursor); _cursor = at;
     }
 
     private void Put(CommandBuffer c, in GorePush push, VkPipeline plain, VkPipeline own, bool sets)

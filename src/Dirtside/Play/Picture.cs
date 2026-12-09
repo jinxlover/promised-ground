@@ -74,5 +74,5 @@ public sealed class Picture : IDisposable
         _renderer.Render(c.Camera, (float)c.Time, index, post, after, sync);
     }
 
-    public void Dispose() { for (var i = _parts.Count - 1; i >= 0; i--) _parts[i].Dispose(); _meshes?.Dispose(); _renderer.Dispose(); }
+    public void Dispose() { Live?.Gpu?.Settle(); /* v0.2 (frames) */ for (var i = _parts.Count - 1; i >= 0; i--) _parts[i].Dispose(); _meshes?.Dispose(); _renderer.Dispose(); }
 }

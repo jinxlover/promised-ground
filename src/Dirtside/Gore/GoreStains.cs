@@ -115,7 +115,7 @@ public sealed unsafe class GoreStains : IOpaquePass, IDisposable
             l.Count = 0; c.EndRendering();
             l.Image.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.ColorAttachmentOutputBit, VkPipelineStageFlags.FragmentShaderBit, VkAccessFlags.ColorAttachmentWriteBit, VkAccessFlags.ShaderReadBit);
         }
-        LastDrawn = at; _newCount = 0;
+        _drawn.Flush(0, at); LastDrawn = at; _newCount = 0;
     }
 
     /// <summary>Draws into one map rectangle of a layer. The image wraps, so it may be up to four pieces of it.</summary>
