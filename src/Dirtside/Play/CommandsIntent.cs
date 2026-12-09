@@ -42,14 +42,9 @@ public sealed partial class Commands
         if (o.Man < 0 && Partial(o.Group)) { if (o.Kind == OrderKind.Post) return; if (ManOrder(o.Kind)) { GiveMen(c, o); return; } }
         EndRoute(o); /* v0.1.2 (rtsui, gap 18): a player's order ends a patrol loop */ c.Battle.Give(o); if (_me == Side.Bugs) BugRefused(c); /* v0.2.1: the bugs' words for a refused order */ if (o.Kind != OrderKind.Post) LastOrder = o; if (o.Man < 0 && o.Kind is not (OrderKind.Post or OrderKind.HoldFire)) DropQueuesOf(o.Group); // v0.1.1 (owed-window): the whole squad's order takes its men told alone back (CommandsQueue.cs)
     }
-    /// <summary>v0.2.1: right after an order in a war played as the bugs: why the rules refused it (IBugWar.BugWhy, a key), in the bugs' words (data/bug_names.json "why.key").</summary>
-    private void BugRefused(PlayContext c) { if (c.Battle is IBugWar bw && bw.BugWhy is { Length: > 0 } why) Say(BugNames.Shown("why." + why, WhyUsual(why))); }
-    /// <summary>v0.2.1: the words every refusal key falls back to (the contract's list, 00-design.md 1.5).</summary>
-    internal static string WhyUsual(string key) => key switch
-    {
-        "reach" => "Out of reach", "wild" => "Gone wild", "room" => "No room", "pay" => "Not enough", "place" => "No place to grow it", "field" => "Not a found field", "far" => "Too near another place",
-        "kind" => "Can't be grown", "flame" => "Needs flame first", "known" => "Known already", "busy" => "Busy", "full" => "Queue full", _ => key,
-    };
+    /// <summary>v0.2.1: right after an order in a war played as the bugs: why the rules refused it (IBugWar.BugWhy, a key), in the bugs' words, on the bug screen's one refusal line
+    /// (BugHands.Told; v0.2.1 join review: told there only, not a second time on the commands' line).</summary>
+    private static void BugRefused(PlayContext c) => BugHands.Told(c);
     private static bool ManOrder(OrderKind k) => k is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Follow or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Face or OrderKind.HoldFire or OrderKind.Entrench; // v0.1.2: a man picked alone digs a foxhole
 
     /// <summary>One order a man in hand of that group, each to his own spot (<see cref="ManSpot"/>).</summary>
