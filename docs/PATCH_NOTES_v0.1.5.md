@@ -31,3 +31,5 @@ Everything that changed since v0.1.4. The main menu now says **v0.1.5**.
 
 ## Fixes
 - Blood and bug juice pools flow correctly. They read the wrong data before.
+- With very high ore sliders the New War page could spin forever. It now says no planet can be made with those numbers.
+- Vehicles built one after another at a works no longer come out on top of each other and lock together.
