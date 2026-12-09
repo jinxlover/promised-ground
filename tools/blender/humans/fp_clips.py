@@ -28,11 +28,12 @@ GRIP = {"soldier_rifle": "rifle", "soldier_gunner": "gun", "soldier_sergeant": "
 REACH = {"rifle": (0.006, 0.112, -0.074), "gun": (0.008, 0.118, -0.076), "pistol": (0.006, 0.118, -0.052), "flamer": (0.040, 0.058, 0.066)}
 
 # Keys (share of the clip): the weapon's turn in the left hand (roll about the bore, + turns its top to the right; pitch, + lifts the muzzle), degrees.
-TURN = [(0.00, 0, 0), (0.14, -24, 7), (0.60, -24, 7), (0.645, -21, 10), (0.70, -24, 7), (0.84, -6, 2), (0.94, 0, 0), (1.00, 0, 0)]
-TURN_FLAMER = [(0.00, 0, 0), (0.16, -10, 4), (0.74, -10, 4), (0.90, 0, 0), (1.00, 0, 0)]
+# + rolls the top away to the right, so the underside and the cartridge swing towards the eye (above and to the left of the weapon).
+TURN = [(0.00, 0, 0), (0.14, 24, 7), (0.60, 24, 7), (0.645, 21, 10), (0.70, 24, 7), (0.84, 6, 2), (0.94, 0, 0), (1.00, 0, 0)]
+TURN_FLAMER = [(0.00, 0, 0), (0.16, 10, 4), (0.74, 10, 4), (0.90, 0, 0), (1.00, 0, 0)]
 # The right hand: (share, place as "grip" or "reach" plus an offset in the weapon's frame (m), its turn about the weapon's x axis, degrees (+ tips the fingers up)).
 HAND = [(0.00, "grip", (0, 0, 0), 0), (0.08, "grip", (0, 0, 0), 0), (0.20, "reach", (0, -0.010, 0.0), -10), (0.27, "reach", (0, 0, 0.006), -10),
-        (0.34, "reach", (0.010, -0.012, -0.040), -18), (0.44, "grip", (0.10, 0.02, -0.30), -35), (0.51, "grip", (0.11, 0.035, -0.32), -40),
+        (0.34, "reach", (0.010, -0.012, -0.040), -18), (0.44, "grip", (0.12, 0.0, -0.21), -35), (0.51, "grip", (0.13, 0.01, -0.23), -40),
         (0.585, "reach", (0, 0, -0.035), -12), (0.645, "reach", (0, 0, 0.004), -8), (0.70, "reach", (0, 0, -0.010), -8), (0.80, "grip", (0.010, -0.010, -0.030), 0),
         (0.88, "grip", (0, 0, 0), 0), (1.00, "grip", (0, 0, 0), 0)]
 # The flamer works the valve: two turns of the wrist there (the hand's turn about the weapon's y axis instead), then back.
