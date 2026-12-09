@@ -48,8 +48,8 @@ public sealed partial class BattleSim
     private void Room(int i, ref Body b, ref float px, ref float pz)
     {
         var d0 = RoomOf(i, in b); if (d0 < 0) return; ref readonly var m = ref _s[d0];
-        var room = _d.Steer.Room; float dx = b.X - m.X, dz = b.Z - m.Z, d2 = dx * dx + dz * dz; if (d2 >= room * room) return;
-        var d = MathF.Sqrt(d2); if (d < 0.02f) { dx = (i & 1) == 0 ? 1 : -1; dz = 0.3f; d = MathF.Sqrt(dx * dx + dz * dz); }
+        float dx = b.X - m.X, dz = b.Z - m.Z, d = MathF.Sqrt(dx * dx + dz * dz), room = RoomAt(in m, dx, dz, d); if (d >= room) return;
+        if (d < 0.02f) { dx = (i & 1) == 0 ? 1 : -1; dz = 0.3f; d = MathF.Sqrt(dx * dx + dz * dz); }
         var p = (room - d) / room * 7; px += dx / d * p; pz += dz / d * p;
     }
 
@@ -67,19 +67,33 @@ public sealed partial class BattleSim
     /// </summary>
     private void RoomEdge(int i, in Body b, ref float nx, ref float nz)
     {
-        var d0 = RoomOf(i, in b); if (d0 < 0) return; ref readonly var m = ref _s[d0]; var room = _d.Steer.Room;
-        float ox = b.X - m.X, oz = b.Z - m.Z, was = MathF.Sqrt(ox * ox + oz * oz), floor = MathF.Min(room, was); if (floor < 0.05f) return; // on top of him: the push sorts it out
-        float dx = nx - m.X, dz = nz - m.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d >= floor) return;
+        var d0 = RoomOf(i, in b); if (d0 < 0) return; ref readonly var m = ref _s[d0];
+        float ox = b.X - m.X, oz = b.Z - m.Z, was = MathF.Sqrt(ox * ox + oz * oz); if (MathF.Min(_d.Steer.Room, was) < 0.05f) return; // on top of him: the push sorts it out
+        float dx = nx - m.X, dz = nz - m.Z, d = MathF.Sqrt(dx * dx + dz * dz);
         if (d < 1e-3f) { dx = ox; dz = oz; d = was; }
+        var floor = MathF.Min(RoomAt(in m, dx, dz, d), was); if (d >= floor) return; // v0.1.7b: the room where he would step (wider in front of the driven man's look)
         float tx = m.X + dx / d * floor, tz = m.Z + dz / d * floor; if (_g.Stuck(tx, tz)) return; nx = tx; nz = tz;
     }
 
     /// <summary>v0.1.7 (fp): his post lies inside the driven man's room and he stands at its edge: he is there, or he would walk in place against it.</summary>
     private bool AtRoomEdge(int i, in Body b, float tx, float tz)
     {
-        var d0 = RoomOf(i, in b); if (d0 < 0) return false; ref readonly var m = ref _s[d0]; var room = _d.Steer.Room;
-        float px = tx - m.X, pz = tz - m.Z; if (px * px + pz * pz >= room * room) return false;
-        float dx = b.X - m.X, dz = b.Z - m.Z, r = room + 0.5f; return dx * dx + dz * dz < r * r;
+        var d0 = RoomOf(i, in b); if (d0 < 0) return false; ref readonly var m = ref _s[d0];
+        float px = tx - m.X, pz = tz - m.Z, pd = MathF.Sqrt(px * px + pz * pz); if (pd >= RoomAt(in m, px, pz, pd)) return false;
+        float dx = b.X - m.X, dz = b.Z - m.Z, d = MathF.Sqrt(dx * dx + dz * dz); return d < RoomAt(in m, dx, dz, d) + 0.5f;
+    }
+
+    /// <summary>
+    /// v0.1.7b (fp, round 15: a kneeling mate's helmet filled the flamer's lower left, 1.5 m off, on the room's edge): the room the driven man <paramref name="m"/> is left at a place
+    /// (<paramref name="dx"/>, <paramref name="dz"/>) from his middle, <paramref name="d"/> metres off. steer.room all round; in front of his look, within steer.roomCone degrees of it,
+    /// steer.roomAhead, eased in over the cone's outer half so nobody is thrown when he turns. The room was a circle: a mate kept 1.6 m off in front, kneeling below the eye, still
+    /// sat in the lower corner of a 70 degree view; one beside or behind him is out of sight at that distance.
+    /// </summary>
+    private float RoomAt(in Snap m, float dx, float dz, float d)
+    {
+        var st = _d.Steer; if (st.RoomAhead <= st.Room || d < 1e-3f || !float.IsFinite(m.Yaw)) return st.Room;
+        const float Deg = MathF.PI / 180; float c = (dx * MathF.Sin(m.Yaw) + dz * MathF.Cos(m.Yaw)) / d, c0 = MathF.Cos(st.RoomCone * Deg), c1 = MathF.Cos(st.RoomCone * 0.5f * Deg);
+        var t = Math.Clamp((c - c0) / MathF.Max(1e-3f, c1 - c0), 0, 1); return st.Room + (st.RoomAhead - st.Room) * t * t * (3 - 2 * t);
     }
 
     /// <summary>Build 5: the share of speed liquid up to the hips takes. Men by the cell's mix of blood (liquid.wadeBlood) and bug juice (wadeJuice); vehicles times liquid.vehicleWade; bugs one number.</summary>
