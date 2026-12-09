@@ -30,6 +30,10 @@ public sealed record SpectatePlan
     /// <summary>Cheat switches the battle runs with (names of <see cref="CheatKind"/>, switches only).</summary>
     public string[] Switches { get; init; } = [];
     public LookPart Look { get; init; } = new();
+    /// <summary>v0.1.6 (item 10a): how the waves keep pressing the attack once they reach the line, on to the ship.</summary>
+    public PressPart Press { get; init; } = new();
+    /// <summary>v0.1.6 (item 10b): our side's fixed build order, given as a player gives orders.</summary>
+    public EconomyPart Economy { get; init; } = new();
     /// <summary>Numbers of the battle files changed for this battle only, by their settings key ("planet.look.day.start").</summary>
     public Dictionary<string, float> Numbers { get; init; } = [];
 
@@ -62,6 +66,33 @@ public sealed record SpectatePlan
     }
     /// <summary>At that second the Ox tanks drive Out metres in front of the line, and hold there.</summary>
     public sealed record AdvancePart { [JsonPropertyName("_")] public string? Note { get; init; } public float At { get; init; } = 300; public float Out { get; init; } = 60; }
+    /// <summary>v0.1.6 (item 10a, the owner: "they should continue pressing the attack to destroy the ship"): every Every seconds each nest of the waves that has reached where it was sent
+    /// (within Arrive metres), or whose mark is dead or gone, is sent on: at the nearest of our men within Near metres of it, else the nearest building of ours within Near, else the ship.</summary>
+    public sealed record PressPart { [JsonPropertyName("_")] public string? Note { get; init; } public float Every { get; init; } = 3; public float Arrive { get; init; } = 30; public float Near { get; init; } = 150; }
+    /// <summary>v0.1.6 (item 10b, the owner chose a scripted plan): our side's build order. Steps are given at their second, through the game's own orders (research, make at the ship,
+    /// build, switch a works), as a player gives them; one the rules can't take yet is tried again every Every seconds for Patience seconds (a switch: all battle, so a works finished late is switched). Replace keeps the trench posts manned.</summary>
+    public sealed record EconomyPart
+    {
+        [JsonPropertyName("_")] public string? Note { get; init; }
+        public StepPart[] Steps { get; init; } = [];
+        public float Patience { get; init; } = 240;
+        /// <summary>v0.1.6 (review): seconds between looks at the steps; a refused building is moved Nudge metres at a time, Tries tries in all (both ways in turn).</summary>
+        public float Every { get; init; } = 1; public int Tries { get; init; } = 13; public float Nudge { get; init; } = 6;
+        public ReplacePart Replace { get; init; } = new();
+    }
+    /// <summary>One step at second At, exactly one of: Research a research's name; Make so Many of a make at the ship (squad, engineers, labourers ...); Build a building's name, Many of
+    /// them in a row Gap metres apart, at Ahead metres towards the bugs and Across metres to the side of From ("line": the middle of the front line; "ship"), a line (trench, wire, bank,
+    /// traps) Long metres across, a trench line with Squads posts that Replace mans once it is dug, a bunker with one (Squads 1) that Replace sends a squad into once it is finished; Switch: every finished building of that name makes Recipe from then on.</summary>
+    public sealed record StepPart
+    {
+        [JsonPropertyName("_")] public string? Note { get; init; }
+        public float At { get; init; }
+        public string? Research { get; init; } public string? Make { get; init; } public string? Build { get; init; } public string? Switch { get; init; } public string? Recipe { get; init; }
+        public int Many { get; init; } = 1; public string From { get; init; } = "line"; public float Ahead { get; init; } public float Across { get; init; } public float Long { get; init; } public float Gap { get; init; } = 20; public int Squads { get; init; }
+    }
+    /// <summary>From second From, every Every seconds: a post whose squad is down to fewer than Least able men is empty; a free rifle squad goes to each empty post (front line first),
+    /// and the ship is told to make one (the make named Make) for each post still empty, at most Queue waiting at once.</summary>
+    public sealed record ReplacePart { [JsonPropertyName("_")] public string? Note { get; init; } public string Make { get; init; } = "squad"; public float From { get; init; } = 30; public float Every { get; init; } = 10; public int Least { get; init; } = 3; public int Queue { get; init; } = 3; }
     /// <summary>Where the camera starts: Back metres behind the front line, the view Width metres wide.</summary>
     public sealed record LookPart { [JsonPropertyName("_")] public string? Note { get; init; } public float Back { get; init; } = 40; public float Width { get; init; } = 220; }
 
@@ -90,6 +121,16 @@ public sealed record SpectatePlan
         foreach (var w in p.Waves) if (w.At < 0 || w.Nests < 1 || w.Size < 20 || w.Fire < 0 || w.Fire > w.Nests || w.Out < 30 || w.Wide < 0) No($"the wave at {w.At} s is out of reason");
         if (p.Barrage.Every <= 0 || p.Barrage.Retry <= 0 || p.Barrage.Wide < 0 || p.Barrage.Cell < 5 || p.Barrage.To <= p.Barrage.From || p.TankShells <= 0) No("barrage or shells out of reason");
         foreach (var s in p.Switches) if (!Enum.TryParse<CheatKind>(s, out var k) || k >= CheatKind.AllOff) No($"\"{s}\" is not a cheat switch");
+        if (p.Press.Every <= 0 || p.Press.Arrive < 1 || p.Press.Near < 0) No("press out of reason");
+        var e = p.Economy; if (e.Patience < 0 || e.Every <= 0 || e.Tries < 1 || e.Tries > 100 || e.Nudge < 0 || e.Replace.Every <= 0 || e.Replace.Least < 1 || e.Replace.Queue < 0) No("economy out of reason");
+        foreach (var t in e.Steps)
+        {
+            var acts = (t.Research is null ? 0 : 1) + (t.Make is null ? 0 : 1) + (t.Build is null ? 0 : 1) + (t.Switch is null ? 0 : 1);
+            if (acts != 1) No($"the economy step at {t.At} s must do exactly one of research, make, build, switch");
+            if (t.At < 0 || t.Many < 1 || t.Many > 40 || t.Squads < 0 || t.Squads > 40 || t.Long < 0 || t.Gap < 0 || t.From is not ("line" or "ship")) No($"the economy step at {t.At} s is out of reason");
+            if (t.Switch is not null && t.Recipe is null) No($"the economy step at {t.At} s switches without a recipe");
+            if (t.Squads > 0 && t.Build is null) No($"the economy step at {t.At} s has squads but builds nothing");
+        }
         return p;
     }
 
@@ -104,7 +145,7 @@ public sealed record SpectatePlan
     /// <summary>The battle, built and staged, at tick 0. Threads: 0 for as many as suit the machine.</summary>
     public BattleSim Make(int threads = 0)
     {
-        var sim = BattleSim.NewWar(Seed, new WarSetup(Half: War.Half, Apart: War.Apart, Squads: 0, Bugs: War.HiveBugs, Stock: 1, Works: false) { Colonies = 0 }, Data(), threads);
+        var sim = BattleSim.NewWar(Seed, new WarSetup(Half: War.Half, Apart: War.Apart, Squads: 0, Bugs: War.HiveBugs, Stock: 1, Works: true) { Colonies = 0 }, Data(), threads); // v0.1.6 (item 10b): with the starter kit, as every war, so there is an economy to run
         try { sim.Stage(this); return sim; } catch { sim.Dispose(); throw; }
     }
 }

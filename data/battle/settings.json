@@ -1750,7 +1750,9 @@
     {"tab": "Artillery", "group": "Drift", "at": "weapons", "track": "artillery", "numbers": {
       "howitzer.perKm": {"name": "Howitzer drift for each km (m)", "means": "Misses grow with range.", "range": [0, 30]},
       "mortar.perKm": {"name": "Mortar drift for each km (m)", "means": "Misses grow with range.", "range": [0, 50]},
-      "fire.sure": {"name": "Shells land within this many times the miss", "means": "The edge of the aim circle.", "range": [1, 5]} } },
+      "fire.sure": {"name": "Shells land within this many times the miss", "means": "The edge of the aim circle.", "range": [1, 5]},
+      "fire.shareNear": {"name": "Guns share targets within (m)", "means": "Guns that pick their own targets avoid crowds other guns are shelling this near.", "range": [0, 150]},
+      "fire.shareWeight": {"name": "How much guns avoid a shared target", "means": "0: every gun picks the biggest crowd.", "range": [0, 4]} } },
     {"tab": "War", "group": "Night", "at": "war.night", "track": "defences", "numbers": {
       "sight": {"name": "At night men see", "means": "Share of their day sight.", "unit": "%", "range": [0, 1]},
       "land": {"name": "At night men see the land", "means": "Share of their day sight.", "unit": "%", "range": [0, 1]},

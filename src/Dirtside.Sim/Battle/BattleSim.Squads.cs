@@ -180,7 +180,7 @@ public sealed partial class BattleSim
             var q = _squads[k]; for (var n = 0; n < q.ToldN; n++)
             {
                 var r = q.Told[n]; if (r.Count < (t.Mortar ? 5 : 8)) continue; float dx = r.X - t.X, dz = r.Z - t.Z; if (dx * dx + dz * dz < d.Least * d.Least || _w is not null && dx * dx + dz * dz > d.Reach * d.Reach) continue; var score = (float)r.Count; var (ax, az) = Ahead(r, d); if (!Safe(ax, az, d.Clear)) continue;
-                var shift = MathF.Sqrt((ax - t.SpotX) * (ax - t.SpotX) + (az - t.SpotZ) * (az - t.SpotZ)); score *= t.Error >= 0 && shift < 45 ? 1.3f : 1; foreach (var o in _tubes) if (o != t && o.Busy && (o.AimX - ax) * (o.AimX - ax) + (o.AimZ - az) * (o.AimZ - az) < 400) score *= 0.75f; if (score > best) { best = score; spot = r; }
+                var shift = MathF.Sqrt((ax - t.SpotX) * (ax - t.SpotX) + (az - t.SpotZ) * (az - t.SpotZ)); score *= t.Error >= 0 && shift < 45 ? 1.3f : 1; score = Shared(score, ax, az, t, null, -1); /* v0.1.6 (item 4): shared out with our other guns */ if (score > best) { best = score; spot = r; }
             }
         }
         if (best <= 0) return false; var (x, z) = Ahead(spot, d); var from = MathF.Sqrt((x - t.SpotX) * (x - t.SpotX) + (z - t.SpotZ) * (z - t.SpotZ)); var known = t.Error >= 0 && from < 70; var error = known ? d.Settled * 0.6f + from * 0.14f : Drift(d.Error, d.PerKm, MathF.Sqrt((x - t.X) * (x - t.X) + (z - t.Z) * (z - t.Z))); /* v0.1.2 (B8, q29): the computer's guns drift with range too */ t.AimX = x; t.AimZ = z; t.OffX = Bell(ref _dice) * error; t.OffZ = Bell(ref _dice) * error; t.Ranged = known ? 2 : 0; t.Left = t.Mortar ? 6 : 4; t.Busy = true;
@@ -194,6 +194,24 @@ public sealed partial class BattleSim
         if (_w is null || (uint)group >= (uint)Infantry) return false; var head = _squads[group].Band; var any = false;
         for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (k != group && (head < 0 || q.Band != head) || q.Trade != Trade.Soldiers || q.Truck >= 0 || EngineerOf(q) < 0) continue; q.Site = s.Number; q.SiteAt = s.Slot; any = true; }
         if (!any) return false; s.Why = "Waiting for the squad's engineer"; Give(new Dirtside.Sim.Order(OrderKind.Move, group, s.X, s.Z)); return true;
+    }
+
+    /// <summary>v0.1.6 (item 4, the owner: "It should intelligently distribute targets among other artillery guns within range of it this way on average shots are spread more"):
+    /// what a crowd is worth to a gun that chooses its own target, once our guns already shelling near it are counted: its worth over (1 + fire.shareWeight x those guns within
+    /// fire.shareNear metres). So each gun prefers a crowd the others are not on, and a big crowd still draws a second gun before a small one gets the first. A gun the player
+    /// gave a target keeps it (it never chooses); its shells still count here. Self: the gun asking (a pit, a battery, or a vehicle's ride), never counted.</summary>
+    private float Shared(float worth, float x, float z, Tube? self, Battery? selfBattery, int selfRide) => worth / (1 + MathF.Max(0, _d.Fire.ShareWeight) * Shelling(x, z, self, selfBattery, selfRide));
+
+    /// <summary>v0.1.6 (item 4): our guns shelling within fire.shareNear metres of x, z now: pits laid on a target of their own, a player's battery block (each of its guns), and howitzer
+    /// tanks and Sowers on a fire mission. Reads only; nothing allocated.</summary>
+    private float Shelling(float x, float z, Tube? self, Battery? selfBattery, int selfRide)
+    {
+        var near = _d.Fire.ShareNear; if (near <= 0) return 0; var r2 = near * near; var n = 0f;
+        foreach (var o in _tubes) if (o != self && !o.Missing && o.Busy && o.Left > 0 && (o.AimX - x) * (o.AimX - x) + (o.AimZ - z) * (o.AimZ - z) < r2) n++;
+        foreach (var y in _batteries) if (y != selfBattery && y.Player && y.Firing && (y.Plan.Mid.X - x) * (y.Plan.Mid.X - x) + (y.Plan.Mid.Y - z) * (y.Plan.Mid.Y - z) < r2) n += y.Plan.Guns;
+        if (_w is not { } w) return n;
+        for (var k = 0; k < w.Rides.Length; k++) { ref readonly var r = ref w.Rides[k]; if (k == selfRide || r.Lift == Lift.None || !r.Mission || !(r.GunTank || r.Armed) || !float.IsFinite(r.AimX + r.AimZ)) continue; if ((r.AimX - x) * (r.AimX - x) + (r.AimZ - z) * (r.AimZ - z) < r2) n++; }
+        return n;
     }
 
     /// <summary>Where a reported crowd will be when the shell arrives.</summary>

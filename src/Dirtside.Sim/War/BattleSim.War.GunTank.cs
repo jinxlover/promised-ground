@@ -66,19 +66,20 @@ public sealed partial class BattleSim
         _task[truck] = new Task { Duty = Duty.Go, X = q.GoX, Z = q.GoZ, Node = -1, Other = -1, Way = left < 60 ? 0 : 1 + w.Ways.Ask(q.GoX, q.GoZ, _tick, b.X, b.Z) };
     }
 
-    /// <summary>Left alone and holding: the biggest crowd any squad has reported within its reach, with none of ours near it, gets one shell.</summary>
+    /// <summary>Left alone and holding: the biggest crowd any squad has reported within its reach, with none of ours near it, gets one shell. v0.1.6 (item 4): the biggest once our guns already on it are counted (Shared).</summary>
     private void Chooses(int truck, ref Ride r)
     {
-        ref var b = ref _b[truck]; var g = _d.GunTank; var h = _d.Howitzer; var best = 0; float bx = 0, bz = 0;
+        ref var b = ref _b[truck]; var g = _d.GunTank; var h = _d.Howitzer; var best = 0f; float bx = 0, bz = 0; var self = truck - FirstTruck;
         for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; for (var n = 0; n < q.ToldN; n++)
             {
                 var s = q.Told[n]; if (s.Bodies <= best || s.Bodies < h.SnapCrowd) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < g.Least || d > g.Reach) continue;
-                if (CountNear(s.X, s.Z, h.Danger + ShellSure * GunTankLoose(truck - FirstTruck, r, s.X, s.Z, d), Side.Humans) > 0) continue; /* v0.1.2 (B8): none of ours within the mark's edge and the burst's reach */ best = s.Bodies; bx = s.X; bz = s.Z;
+                var worth = Shared(s.Bodies, s.X, s.Z, null, null, self); if (worth <= best) continue; // v0.1.6 (item 4): shared out with our other guns
+                if (CountNear(s.X, s.Z, h.Danger + ShellSure * GunTankLoose(self, r, s.X, s.Z, d), Side.Humans) > 0) continue; /* v0.1.2 (B8): none of ours within the mark's edge and the burst's reach */ best = worth; bx = s.X; bz = s.Z;
             }
         }
-        if (best == 0) return; r.Mission = true; r.AimX = bx; r.AimZ = bz; r.Left = 1;
+        if (best <= 0) return; r.Mission = true; r.AimX = bx; r.AimZ = bz; r.Left = 1;
     }
 
     /// <summary>Every tick, one thread (from <see cref="StepRides"/>, before anybody moves): stillness, the turret, loading, and the fire mission's shells.</summary>
