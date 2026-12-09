@@ -23,7 +23,7 @@ public sealed partial class Commands
     /// <summary>One grid button: its tutorial name, its words, the deed of its key (for the corner), or a fixed key.</summary>
     private readonly record struct Cell(string Name, string Says, string Key);
     private static readonly Cell CMove = new("order.move", "Move", "move"), CAttack = new("order.attack", "Attack move", "attack"), CStop = new("order.stop", "Stop", "stop"), CHoldIt = new("order.hold", "Hold", "hold"),
-        CBuildIt = new("order.build", "Build", "build"), CTrench = new("order.trench", "Trench", "build"), CFire = new("order.firemission", "Fire mission", "artillery"), CBack = new("order.back", "Fall back", "back"),
+        CBuildIt = new("order.build", "Build", "build"), CTrench = new("order.trench", "Trench", "build") /* v0.1.8 (ui, item 5): with a squad, B is the trench; the squad's Build button opens its list (trench line, barbed wire) and shows no key */, CFire = new("order.firemission", "Fire mission", "artillery"), CBack = new("order.back", "Fall back", "back"),
         CHoldFire = new("order.holdfire", "Hold fire", "holdfire"), CPatrol = new("order.patrol", "Patrol", "patrol"), CJoin = new("order.join", "Join", "join"), CSplit = new("order.part", "Split", "part"),
         CAide = new("order.commander", "Commander", ""), CUndo = new("order.deconstruct", "Deconstruct", "deconstruct"), CShells = new("order.fire", "Fire", "artillery");
     // v0.1.2 (C0): each sends its contract order (Orders.cs); the rules refuse it silently until the track named lands. Key "-": none (a panel button only).
@@ -100,6 +100,7 @@ public sealed partial class Commands
         var key = _workers ? -7 : _chosenWas * 31 + _menN; if (key == _headerKey) return _header; _headerKey = key;
         if (_workers) return _header = "Labourers"; var first = -1; var many = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (first < 0) first = i; many++; }
         if (first < 0) return _header = ""; var name = _g[first].Kind switch { GroupKind.Vehicle => VehicleName(c, _g[first]), _ => NameOf(_g[first]) }; // Engineers: "Engineer team N" (note 10)
+        if (_menN > 0 && many == 1) return _header = _menN == 1 ? $"One man of {name}" : $"{_menN} men of {name}"; // v0.1.8 (ui, item 9): part of a squad in hand
         return _header = many > 1 ? $"{name} and {many - 1} more" : name;
     }
 
@@ -161,7 +162,7 @@ public sealed partial class Commands
     /// <summary>Why a button of the panel can't be pressed now, or null.</summary>
     private string? Off(PlayContext c, in Cell cell) => cell.Name switch
     {
-        "order.trench" or "order.build" when _kind == PanelKind.Squad => _engineerIn ? null : "Needs the squad's engineer",
+        "order.trench" or "order.build" when _kind == PanelKind.Squad => _engineerIn ? null : _menN > 0 ? "Needs the squad's engineer: select the whole squad" : "Needs the squad's engineer", // v0.1.8 (ui, item 9): part of a squad in hand says how to get it
         "order.build" or "order.deconstruct" => c.War is null ? "Only in a war" : null,
         "order.entrench" => EntrenchWhy(c), // v0.1.2 (entrench W2): the rules say first (IWar.CanEntrench)
         "order.join" => JoinWhy(), "order.part" => PartWhy(), "order.commander" => !_atWar ? "Only in a war" : null,
@@ -173,7 +174,9 @@ public sealed partial class Commands
     /// <summary>One square-ish grid button; its key is drawn in its corner afterwards. Four to a row.</summary>
     private void Grid(PlayContext c, IUi ui, in Cell cell, string? off, bool same, bool lit = false)
     {
-        if (same) ui.SameLine(); ui.Call(cell.Name); if (!(ui is Ui u ? u.IconButton(cell.Name, cell.Says, CellWide, off, lit) : ui.Button(cell.Says, CellWide, off))) return; // v0.1.1b (note 6): Hold fire lit while it is on // v0.1.1 (cards, A4.2, the owner): the icon beside the word; the word stays
+        if (same) ui.SameLine(); ui.Call(cell.Name); var pressed = ui is Ui u ? u.IconButton(cell.Name, cell.Says, CellWide, off, lit) : ui.Button(cell.Says, CellWide, off);
+        if (cell.Key == "" && off is null && ui is Ui hu && hu.Where(cell.Name, out var spot)) ui.Hint(spot.At, spot.Size, AideKeyTip); // v0.1.8 (ui, item 6): Ctrl+U in the hover; written in the corner it ran into "Commander"
+        if (!pressed) return; // v0.1.1b (note 6): Hold fire lit while it is on // v0.1.1 (cards, A4.2, the owner): the icon beside the word; the word stays
         switch (cell.Name)
         {
             case "order.move": Do(c, "move", false); break; case "order.attack": Do(c, "attack", false); break; case "order.stop": Do(c, "stop", false); break; case "order.hold": Do(c, "hold", false); break;
@@ -204,10 +207,11 @@ public sealed partial class Commands
     /// <summary>Each grid button's key, small in its top right corner.</summary>
     private void Corners(PlayContext c, IUi ui, Ui u)
     {
-        if (_now - _keysAt > 1) { _keysAt = _now; for (var k = 0; k < Cells.Length; k++) _keys[k] = Cells[k].Key == "" ? "Ctrl+U" : Cells[k].Key == "-" ? "" : KeyMap.Shown(c.Map[Cells[k].Key]); } // the keys can be changed in the menu; "-": a panel button only
-        for (var k = 0; k < Cells.Length; k++) { if (!u.Where(Cells[k].Name, out var p)) continue; var key = _keys[k]; ui.TextAt(p.At + new Vector2(p.Size.X - key.Length * 6.2f - 3, -1), key, Ui.Dim, 11); }
+        if (_now - _keysAt > 1) { _keysAt = _now; for (var k = 0; k < Cells.Length; k++) _keys[k] = Cells[k].Key is "" or "-" ? "" : KeyMap.Shown(c.Map[Cells[k].Key]); } // the keys can be changed in the menu; "-": a panel button only
+        for (var k = 0; k < Cells.Length; k++) { if (_keys[k] == "" || _kind == PanelKind.Squad && ReferenceEquals(Cells[k].Name, CBuildIt.Name) || !u.Where(Cells[k].Name, out var p)) continue; var key = _keys[k]; ui.TextAt(p.At + new Vector2(p.Size.X - key.Length * 6.2f - 3, -1), key, Ui.Dim, 11); }
     }
 
+    private const string AideKeyTip = "Key: Ctrl+U";
     private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells,
         CEntrench, CStand, CCrouch, CProne, CGetCrate, CUnload, CTakeAmmo, CTakeShells, CTakeRockets, CReverse, CFace, CPackUp, CSetUp, CTow, CPoint, CSweep]; private readonly string[] _keys = new string[32];
 

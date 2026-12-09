@@ -11,7 +11,7 @@ public sealed class KeyMap
     [
         // v0.1.1 (item 8): plain names. Deed ids unchanged; Home is the Headquarters (A3.2), Backspace is free.
         ("move", "Move", "M", "M"), ("attack", "Attack-move", "A", "R"), ("stop", "Stop", "S", "Y"), ("hold", "Hold", "H", "H"), ("holdfire", "Hold fire", "F", "F"), ("patrol", "Patrol", "P", "P"), ("back", "Fall back", "O", "O"),
-        ("artillery", "Artillery", "G", "G"), ("build", "Build", "B", "B"), ("line", "Formation: line", "Z", "Z"), ("loose", "Formation: loose", "X", "X"), ("column", "Formation: column", "C", "C"), ("ring", "Formation: ring", "V", "V"),
+        ("artillery", "Artillery", "G", "G"), ("build", "Build (a squad: trench)", "B", "B") /* v0.1.8 (ui, item 5): the Keys page says what B does with a squad */, ("line", "Formation: line", "Z", "Z"), ("loose", "Formation: loose", "X", "X"), ("column", "Formation: column", "C", "C"), ("ring", "Formation: ring", "V", "V"),
         ("idle.engineers", "Next idle Engineers", "Period", "Period"), ("idle.squad", "Next idle squad", "Comma", "Comma"), ("next", "Next in selection", "Tab", "Tab"), ("map", "Map", "L", "L"), ("ship", "Headquarters", "Home", "Home"),
         ("join", "Merge squads", "J", "J"), ("part", "Split squad", "K", "K"),
         // Build 4 (the owner, 5 December 2026): T cycles direct control (first person, over the shoulder, back to commanding); I opens the research tree; F10 hides the interface.
