@@ -133,7 +133,7 @@ public sealed class NewWar(PlayApp app)
             if (_made is { Map: { } m } made)
             {
                 foreach (var r in made.Ores) { if (!r.Known && !_all) continue; var q = o + r.At * side; Dot(ui, q, r.Size + 1.2f, Dark); Dot(ui, q, r.Size, r.Colour); }
-                Flag(ui, o + Share(m, m.Ship) * side, "Our ship", Ours, o, side); Flag(ui, o + Share(m, m.Hive) * side, "The Hive", Theirs, o, side); var five = 5000 / (2 * m.Half) * side; var b = o + new Vector2(14, side - 16); ui.Box(b - new Vector2(1), new Vector2(five + 2, 6), Dark); ui.Box(b, new Vector2(five, 4), Ours); ui.TextAt(b + new Vector2(0, -20), "5 km", Ours, 13);
+                Flag(ui, o + Share(m, m.Ship) * side, "The ship", Ours, o, side); Flag(ui, o + Share(m, m.Hive) * side, "The Hive", Theirs, o, side); var five = 5000 / (2 * m.Half) * side; var b = o + new Vector2(14, side - 16); ui.Box(b - new Vector2(1), new Vector2(five + 2, 6), Dark); ui.Box(b, new Vector2(five, 4), Ours); ui.TextAt(b + new Vector2(0, -20), "5 km", Ours, 13);
                 var x = o.X + 2; foreach (var ore in _data!.Planet.Ores) { if (!ore.Used) continue; var c = Convert.ToInt32(ore.Colour[1..], 16); Dot(ui, new Vector2(x + 6, o.Y + side + 14), 5, Linear(c >> 16, c >> 8 & 255, c & 255)); ui.TextAt(new Vector2(x + 16, o.Y + side + 5), ore.Shown, Ui.Bone, 14); x += 28 + ui.Measure(ore.Shown, 14); }
             }
         }

@@ -159,7 +159,7 @@ public sealed class WarBar : IPlayPart
     private void Deconstruct(PlayContext c) { if (c.Planning >= 0) Drop(c); _takeUp = !_takeUp; if (_takeUp) { _open = true; Say("Deconstruct"); } }
     /// <summary>A rifle squad's Trench: the trench line in hand at once; their own engineer digs what is drawn.</summary>
     /// <summary>v0.1.8 (ui, lead's note 8): a line's card says how it is laid (a drag does nothing); made once a kind.</summary>
-    private const string LineHow = "Click where it begins, then click each piece. Right click: done.";
+    private const string LineHow = "Click where it begins, then click each piece. Right click: end.";
     private readonly Dictionary<int, string> _cardMeans = [];
     private string CardMeans(in BuildingInfo k) { if (!k.Does.IsLine()) return k.Means; if (!_cardMeans.TryGetValue(k.Number, out var s)) _cardMeans[k.Number] = s = k.Means == "" ? LineHow : k.Means + " " + LineHow; return s; }
     private void Trench(PlayContext c) { foreach (var k in _kinds) if (k.Does == Purpose.Trench && k.By("squad")) { Pick(c, k); Say("Click where the trench begins, then each piece"); return; } }
@@ -350,9 +350,9 @@ public sealed class WarBar : IPlayPart
     }
 
     /// <summary>The menu's help line, short (A3 added point 12, note 29): what the mouse does with what is in hand.</summary>
-    private string Help(PlayContext c) => _copy.Holding ? "Click: place. R: turn. Right click: put back" : Planned(c) is not { } k ? _for == "workers" ? "Pick a line" : "Pick a building"
+    private string Help(PlayContext c) => _copy.Holding ? "Click: place. R: turn. Right click: cancel" : Planned(c) is not { } k ? _for == "workers" ? "Pick a line" : "Pick a building"
         : k.Does.IsLine() ? "Click where it begins, then each piece. Shift: straight. Ctrl: no snap. Right click: end"
-        : "Hold and drag: turn. Shift: place more. Right click: put back"; // v0.1.2 (ui-build W4): the left button aims
+        : "Hold and drag: turn. Shift: place more. Right click: cancel"; // v0.1.2 (ui-build W4): the left button aims. v0.1.8 (ui, item 29): "cancel", as everywhere else
 
     private string _pageWords = ""; private int _pageKey = -1;
     /// <summary>"Page 2 of 2 (Tab)", made again only when the page or their number changes.</summary>

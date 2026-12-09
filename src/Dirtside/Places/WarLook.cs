@@ -45,5 +45,6 @@ public static class WarLook
     };
 
     /// <summary>One or two letters for a sign that stands for such a building.</summary>
-    public static string Letter(in BuildingInfo k) => k.Does switch { Purpose.Headquarters => k.Side == Side.Humans ? "SHIP" : "HIVE", Purpose.Mine => "M", Purpose.Farm => "F", Purpose.Works => k.Name.StartsWith("gun", StringComparison.Ordinal) ? "G" : "A", Purpose.Depot => "D", Purpose.Crate => "C", Purpose.RepairDepot => "R", Purpose.Gun => k.Name.StartsWith("how", StringComparison.Ordinal) ? "H" : "m", Purpose.Burrow => "o", Purpose.Tower => "T", _ => "" };
+    public static string Letter(in BuildingInfo k) => k.Does switch { Purpose.Headquarters => k.Side == Side.Humans ? "SHIP" : "HIVE", Purpose.Mine => "M", Purpose.Farm => "F", Purpose.Works => k.Name.StartsWith("gun", StringComparison.Ordinal) ? "G" : "A", Purpose.Depot => "D", Purpose.Crate => "C", Purpose.RepairDepot => "R", Purpose.Gun => k.Name.StartsWith("how", StringComparison.Ordinal) ? "H" : "m", Purpose.Burrow => "o", Purpose.Tower => "T",
+        Purpose.Home => "Ho", Purpose.HandFurnace or Purpose.AdvancedFurnace => "Fu", Purpose.Bunker => "B", Purpose.Hospital => "+", Purpose.Fitting => "Fi", Purpose.Post => "L", _ => "" }; // v0.1.8 (ui, item 25): no blank squares on the map for homes, furnaces and the rest
 }
