@@ -32,6 +32,7 @@ public sealed partial class BattleSim
         push = MathF.Sqrt(px * px + pz * pz); { var most = k.Radius > 1 ? 3.6f : 2.4f; if (push > most) { px *= most / push; pz *= most / push; } }
         var a = MathF.Min(1, k.Accel * Dt / MathF.Max(0.5f, want) + 0.08f); b.VX += (wx - b.VX) * a; b.VZ += (wz - b.VZ) * a; if (want < 0.05f && MathF.Abs(b.VX) + MathF.Abs(b.VZ) < 0.05f) b.VX = b.VZ = 0;
         float nx = b.X + (b.VX + px) * Dt, nz = b.Z + (b.VZ + pz) * Dt; var edge = half - 2;
+        if (!over && !b.InTrench) RoomEdge(i, in b, ref nx, ref nz); // v0.1.7 (fp): in the open nobody steps into the driven man's room; the push alone let a man walking to a post inside it stand 0.6 m from his face
         if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Stuck(nx, nz) && !_g.Stuck(b.X, b.Z)) { if (!_g.Stuck(nx, b.Z)) nz = b.Z; else if (!_g.Stuck(b.X, nz)) nx = b.X; else { nx = b.X; nz = b.Z; } }
         b.X = Math.Clamp(nx, -edge, edge); b.Z = Math.Clamp(nz, -edge, edge); if (face && b.VX * b.VX + b.VZ * b.VZ > 0.09f) { b.Yaw = Turn(b.Yaw, MathF.Atan2(b.VX, b.VZ), k.Turn * Dt); if (b.Side == Side.Bugs) b.AimYaw = b.Yaw; }
         // Nobody stays stuck: too little way for a while, and he goes round on the freer side (v0.1.2, squads W4: no longer a coin; walkers to a place are watched by GoTo, the rest here).
@@ -46,11 +47,39 @@ public sealed partial class BattleSim
     /// </summary>
     private void Room(int i, ref Body b, ref float px, ref float pz)
     {
-        var d0 = _steerI; if (d0 < 0 || d0 == i || _steerMode != SteerMode.Man || b.Side != Side.Humans || b.Job == BodyJob.Crew || b.Role is Role.Crew or Role.Hand or Role.Driver || b.Riding) return;
-        ref readonly var m = ref _s[d0]; if (!m.Alive || m.Gone || m.Riding) return; // the tick's snapshot, as Beside reads its neighbours (Move runs on many threads)
+        var d0 = RoomOf(i, in b); if (d0 < 0) return; ref readonly var m = ref _s[d0];
         var room = _d.Steer.Room; float dx = b.X - m.X, dz = b.Z - m.Z, d2 = dx * dx + dz * dz; if (d2 >= room * room) return;
         var d = MathF.Sqrt(d2); if (d < 0.02f) { dx = (i & 1) == 0 ? 1 : -1; dz = 0.3f; d = MathF.Sqrt(dx * dx + dz * dz); }
         var p = (room - d) / room * 7; px += dx / d * p; pz += dz / d * p;
+    }
+
+    /// <summary>v0.1.6 (fp): the driven man whose room body <paramref name="i"/> keeps, or -1 (not driven on foot, not a mate on foot, or a man at a fixed post).</summary>
+    private int RoomOf(int i, in Body b)
+    {
+        var d0 = _steerI; if (d0 < 0 || d0 == i || _steerMode != SteerMode.Man || b.Side != Side.Humans || b.Job == BodyJob.Crew || b.Role is Role.Crew or Role.Hand or Role.Driver || b.Riding) return -1;
+        ref readonly var m = ref _s[d0]; return !m.Alive || m.Gone || m.Riding ? -1 : d0; // the tick's snapshot, as Beside reads its neighbours (Move runs on many threads)
+    }
+
+    /// <summary>
+    /// v0.1.7 (fp, round 14: a mate's helmet under the flamer's eye, another 0.6 m from the marksman's): the room's edge holds in the open. A step that would end closer to the driven
+    /// man than the room (or, for a man already inside, closer than he was) is put back on that circle along the line from the driven man, so he slides round it instead of in.
+    /// The push (Room) still carries a man who is inside out of it. Not in a trench: there a mate must be able to pass him.
+    /// </summary>
+    private void RoomEdge(int i, in Body b, ref float nx, ref float nz)
+    {
+        var d0 = RoomOf(i, in b); if (d0 < 0) return; ref readonly var m = ref _s[d0]; var room = _d.Steer.Room;
+        float ox = b.X - m.X, oz = b.Z - m.Z, was = MathF.Sqrt(ox * ox + oz * oz), floor = MathF.Min(room, was); if (floor < 0.05f) return; // on top of him: the push sorts it out
+        float dx = nx - m.X, dz = nz - m.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d >= floor) return;
+        if (d < 1e-3f) { dx = ox; dz = oz; d = was; }
+        float tx = m.X + dx / d * floor, tz = m.Z + dz / d * floor; if (_g.Stuck(tx, tz)) return; nx = tx; nz = tz;
+    }
+
+    /// <summary>v0.1.7 (fp): his post lies inside the driven man's room and he stands at its edge: he is there, or he would walk in place against it.</summary>
+    private bool AtRoomEdge(int i, in Body b, float tx, float tz)
+    {
+        var d0 = RoomOf(i, in b); if (d0 < 0) return false; ref readonly var m = ref _s[d0]; var room = _d.Steer.Room;
+        float px = tx - m.X, pz = tz - m.Z; if (px * px + pz * pz >= room * room) return false;
+        float dx = b.X - m.X, dz = b.Z - m.Z, r = room + 0.5f; return dx * dx + dz * dz < r * r;
     }
 
     /// <summary>Build 5: the share of speed liquid up to the hips takes. Men by the cell's mix of blood (liquid.wadeBlood) and bug juice (wadeJuice); vehicles times liquid.vehicleWade; bugs one number.</summary>
