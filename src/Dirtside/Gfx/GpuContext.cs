@@ -30,6 +30,9 @@ public sealed unsafe class GpuContext : IDisposable
     private readonly VkFence[] _frameFences = new VkFence[FramesInFlight];
     private readonly bool[] _inFlight = new bool[FramesInFlight];
     private bool _begun;
+    // v0.2 (frames, review): commands are being written: a frame's (SubmitFrame) or one-off work's (SubmitAndWait). Only then can something
+    // being freed (Later) already have a use recorded that no submit has taken yet. A frame merely begun (BeginFrame) has recorded nothing.
+    private bool _recordingFrame, _recordingOneOff;
     private readonly Uploads _uploads;
     // Frames handed to the card so far, the frame number each slot last took, and the last frame known finished (frames finish in order).
     private long _frames, _done; private readonly long[] _slotFrame = new long[FramesInFlight];
@@ -345,11 +348,20 @@ public sealed unsafe class GpuContext : IDisposable
     private bool AnyInFlight { get { foreach (var f in _inFlight) if (f) return true; return false; } }
 
     /// <summary>v0.2 (frames): runs <paramref name="free"/> (destroying something the card may still read) once every frame handed to the card
-    /// so far has finished, and the frame being prepared too if one is (it may have recorded a use already), without waiting for it now.</summary>
+    /// so far has finished, and the commands being written now too if any are (they may hold a use already), without waiting for it now.
+    /// With nothing on the card and nothing being written it runs at once (a battle torn down frees its card memory before the next loads).</summary>
     public void Later(Action free)
     {
-        if (!_begun && !AnyInFlight) { free(); return; }
-        _later.Enqueue((_begun ? _frames + 1 : _frames, free));
+        if (_recordingFrame || _recordingOneOff) { _later.Enqueue((_frames + 1, free)); return; }
+        if (!AnyInFlight) { free(); return; }
+        _later.Enqueue((_frames, free));
+    }
+
+    /// <summary>v0.2 (frames, review): with nothing on the card and no commands being written, nothing queued by <see cref="Later"/> can be in use.</summary>
+    private void FreeAllLater()
+    {
+        if (_recordingFrame || _recordingOneOff || AnyInFlight) return;
+        while (_later.Count > 0) _later.Dequeue().Free();
     }
 
     /// <summary>v0.2 (frames): waits until the card has finished every frame handed to it. Needed before anything a frame may still use is
@@ -359,6 +371,7 @@ public sealed unsafe class GpuContext : IDisposable
         if (AnyInFlight) MidFrameWaits++;
         for (var i = 0; i < FramesInFlight; i++)
             WaitSlot(i);
+        FreeAllLater();
     }
 
     /// <summary>
@@ -373,6 +386,7 @@ public sealed unsafe class GpuContext : IDisposable
         var commands = _frameCommands[Slot];
         commands.Reset();
         commands.Begin(VkCommandBufferUsageFlags.OneTimeSubmitBit);
+        _recordingFrame = true;
         record(commands);
         commands.End();
         var uploads = _frameUploads[Slot];
@@ -380,10 +394,19 @@ public sealed unsafe class GpuContext : IDisposable
 
         Device.ResetFences([_frameFences[Slot]]);
         if (sync is { } s)
-            Queue.Submit([s.Wait], [s.WaitStage], [uploads, commands], [s.Signal], _frameFences[Slot]);
+        {
+            // v0.2 (frames, review): the uploads are a batch of their own with no wait, so the copies (Transfer work, and the barrier after
+            // them) do not wait for a swapchain image; only the frame's own commands do. One vkQueueSubmit, in order.
+            var uploadHandle = uploads.Handle; var commandHandle = commands.Handle; var wait = s.Wait; var stage = s.WaitStage; var signal = s.Signal;
+            var batches = stackalloc VkSubmitInfo[2];
+            batches[0] = new VkSubmitInfo { CommandBufferCount = 1, CommandBuffers = &uploadHandle };
+            batches[1] = new VkSubmitInfo { WaitSemaphoreCount = 1, WaitSemaphores = &wait, WaitDstStageMask = &stage, CommandBufferCount = 1, CommandBuffers = &commandHandle, SignalSemaphoreCount = 1, SignalSemaphores = &signal };
+            Queue.Submit(new Span<VkSubmitInfo>(batches, 2), _frameFences[Slot]);
+        }
         else
             Queue.Submit([], [], [uploads, commands], [], _frameFences[Slot]);
         _inFlight[Slot] = true; _slotFrame[Slot] = ++_frames;
+        _recordingFrame = false;
         Slot = (Slot + 1) % FramesInFlight;
         _begun = false;
         RecordMs += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
@@ -405,6 +428,7 @@ public sealed unsafe class GpuContext : IDisposable
         Settle(); // v0.2 (frames): one-off work never runs beside a frame, and its upload space is the current slot's (free once settled)
         _commandBuffer.Reset();
         _commandBuffer.Begin(VkCommandBufferUsageFlags.OneTimeSubmitBit);
+        _recordingOneOff = true;
         record(_commandBuffer);
         _commandBuffer.End();
         _uploads.Record(_commandUploads, Slot);
@@ -419,6 +443,7 @@ public sealed unsafe class GpuContext : IDisposable
         if (result != VkResult.Success)
             throw new InvalidOperationException($"The GPU did not finish the submitted work: {result}");
         _uploads.Trim(Slot); // a big load-time upload does not keep its space
+        _recordingOneOff = false; FreeAllLater(); // the one-off work is done and nothing else is on the card (settled above)
         WaitMs += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
     }
 

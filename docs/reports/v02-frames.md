@@ -22,6 +22,15 @@ Status: done, builds (0 errors). No tests written or run; the game was not run. 
   lit); the crowd lists only the camera's view; the ground keeps no square for the cascades alone.
 - **Battle hash every 100 ticks removed** (`BattleTape.Stepped`); `Check()` still runs when a problem report is saved.
 
+## Review fixes
+- **Card memory between battles.** Freeing "later" now waits only for commands actually being written, not for a frame merely begun.
+  A battle torn down (or a save error back to the menu) frees its card memory at once, so loading the next battle no longer holds two
+  battles' worth. Waiting for the card (`Settle`) and one-off work also free anything left queued once nothing is on the card.
+- **Rays: props off screen.** A man in the ray scene but off screen counts as shown again, so his rifle and props cast their shadow with him
+  (as before v0.2).
+- **Uploads no longer wait for a swapchain image.** The frame's copies go in a batch of their own ahead of the frame's commands (same
+  submit); only the commands wait for the image.
+
 ## Look
 Should be the same picture. Possible small differences: with rays, on a very fast pan a ground square at the screen edge may show as
 its coarser parent for a frame (the cascades used to load those squares early). One more frame (about 17 ms) between a click and the picture.

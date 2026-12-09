@@ -172,7 +172,8 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
         _set!.WriteBuffer(0, 0, VkDescriptorType.StorageBuffer, _bodies.Buffer, new ByteSize64((ulong)_bodies.Capacity)); _set.WriteBuffer(0, 1, VkDescriptorType.StorageBuffer, _visible.Buffer, new ByteSize64((ulong)_visible.Capacity));
     }
 
-    /// <summary>Puts body <paramref name="i"/> of a kind in this frame if any view sees it (the answer). Safe from many threads for different i.</summary>
+    /// <summary>Puts body <paramref name="i"/> of a kind in this frame if any view sees it, or (with rays) the ray scene holds it (the answer).
+    /// Safe from many threads for different i.</summary>
     public bool Place(int i, int kind, in Body body, bool airborne = false)
     {
         var k = _kinds[kind]; var centre = Vector3.Transform(k.Centre * body.Place.W, body.Turn) + new Vector3(body.Place.X, body.Place.Y, body.Place.Z); var radius = k.Radius * body.Place.W; var any = false; var c = new Vector4(centre, 1); var last = k.Lods.Length - 1; var seen = i * Views;
@@ -195,7 +196,9 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
         if (_rt is null) return any;
         var cameraLevel = _seen[seen]; var cast = _rayNear > 0 && Dirtside.Render.Rt.RtCrowd.InReach(centre, radius, new Vector3(_rayFrom.X, centre.Y, _rayFrom.Y), cameraLevel != ushort.MaxValue, _rayNear, _raySeen);
         _rayKey[i] = cast ? cameraLevel != ushort.MaxValue ? cameraLevel : (ushort)(kind * MaxLods + last) : Dirtside.Render.Rt.RtCrowd.None; if (cast) _rayBody[i] = body;
-        return any;
+        // v0.2 (frames, review): with rays only the camera's view is listed, so a body in the ray scene but off screen counts as shown too:
+        // his rifle and props then go into the ray scene with him (his shadow keeps them), as when the cascades still counted.
+        return any || cast;
     }
 
     /// <summary>Whether cascade <paramref name="c"/> alone serves everything a body standing on the ground can shade: well inside its square (clear of
