@@ -13,6 +13,13 @@ Items 7, 8, 10, 15, 28 of E:/Dirtside-data/v018-prep/01-verified.md. All done; b
 New numbers (data + settings.json lines): war.json builders.piece, builders.piecesLeast; works.json idleShare, idleYard, idleGap.
 View.cs: not changed.
 
+## After review
+- Idle men no longer wander home to home every 3 minutes: each keeps the home or depot he waits by while it stands (Haulage.WaitAt).
+- A spot that lands on another building is passed over for the next angle. A man who can't reach his spot within works.idleLeave tries another; after three he waits where he is.
+- Homes on ore: the whole footprint (corners and long ends) is now tested against each ore ring, not a small circle in its middle.
+- Foxhole planks: pieces of the same straight line are joined however they were laid (from the far end, several men at once, mixed with other lines), so short holes get whole planks.
+- End planks: six round each end, each the width that fits halfway up the wall, so they sit close to the round wall instead of sticking into it.
+
 ## For the lead, in the game
 - Order a lone man (or a squad of one) to Entrench: the hole should open in steps while he digs, and he stands in it; when picked, his ring is round him at the hole's lip.
 - Finished foxhole: planks run round both rounded ends; no bare crescents. Look at a long trench's dead ends too (they get the same end planks).
