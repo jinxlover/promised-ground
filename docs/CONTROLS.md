@@ -308,6 +308,26 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 
 **Gone:** Ctrl+right click for reverse, "Back to work" (End) for trucks, the alarm keys, the tutorial.
 
+## 1g. v0.2.1: playing the bugs
+**Built (v0.2.1; never run by an agent):** a war chosen as the bugs on the New Game page. The words on screen are the bugs' own (data/bug_names.json; the owner may change any of them). Every bug order lands at once.
+
+| Where | What | What it does |
+|---|---|---|
+| A household in hand | Move, Attack, Stop, Hold, Fall back | As for a squad. With no Beadle it takes orders only inside the circles; outside it says "Out of reach: no Beadle" |
+| | Add a Beadle | One is grown at the nearest place and walks to the household (its price beside the buttons). With one, the household takes orders anywhere |
+| | Found here | Then a click on a field the bugs have found: the household goes there and founds a colony (its Burrow and its Comb) |
+| | Dig | Then a click where it goes under (on a lone bug hole: that hole) and a click where it comes up |
+| | Back to the swarm | It goes home and looks after itself again |
+| B, or Grow in the corner | The grow bar | Seam, Gardens, Burrow, Comb. Placing as for our buildings (hold and drag to turn, Shift places more) |
+| The Great Comb or a Burrow in hand | Raise a household | A tile for each shell, Mixed, and once Tapers are known the Taper household switch. Click a waiting household to take it back |
+| Another bug building in hand | Take back | Not grown yet: all back; grown: half back |
+| I, or Lessons in the corner | The lessons page | Points from bodies carried home. Learn under each card, lit when it can be learnt; one at a time |
+| The swarm (corner) | The Hive at a glance | Households, bugs, Beadles, cut off, out of reach, places, Combs, points, stores; a click on a place looks at it |
+| The red line under the top bar | Households out of reach | A click looks at the first |
+| Esc or right click | | Puts Found here or Dig away |
+
+**On the ground:** the link's circles (purple), each household's Beadle circle (amber), a dim ring over a chosen household with no Beadle, and a red cross under the mouse where an order would be out of reach.
+
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.
 
