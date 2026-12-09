@@ -1,9 +1,11 @@
 # v0.1.6 (v016-fp): every kind's calm first-person views, and the commander's view close to each kind, for the side-by-side with calm views from big first-person games.
 # Hidden and muted. Run by the lead (agents may not run the game):
-# python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/v016-fp/shots/round13 --script tools/fpcompare.smoke.txt
+# python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/v016-fp/shots/round14 --script tools/fpcompare.smoke.txt
 # Per kind (prefix r rifleman, s sergeant, u gunner, f flamer, m marksman, g short gun, l launcher, o officer): _1hip, _2sights, _3walk, _4sprint, _5fire, _6reload (and _6b later in it).
 # r also: r7_down, r8_far, r9_far_sights. The launcher raises his tube first (Q; before v0.1.6 the script never did, so l1/l2 showed his rifle).
 # Commander's view: c_<kind> close to each; c_launcher_tube right after he has fired a rocket (his tube on his shoulder for 4.5 s).
+# Round 14 (v0.1.6 fp): r is the first rifleman (seerole 0; seeman 1 3 was the launcher with his rifle). Every _5fire aims 5 degrees up (the launcher's rocket 13) so the shot
+# clears the men ahead of him in the file (round 13: his rocket blew up three of his own squad in l5, l6 and c_launcher_tube); the look comes level again after the picture.
 size 1920 1080
 wait 30
 click Arrows
@@ -20,7 +22,7 @@ putmen Flamers 2 14 4
 putmen Marksmen 2 14 -4
 putmen Short_guns 2 16 0
 wait 90
-seeman 1 3 60
+seerole 0 60
 wait 10
 key T
 wait 60
@@ -55,11 +57,12 @@ wait 40
 pic r9_far_sights
 rightup
 wait 30
-mouse 0.5 0.5
+mouse 0.5 0.46
 wait 20
 lefthold 20
 wait 4
 pic r5_fire
+mouse 0.5 0.5
 wait 60
 key R 2
 wait 25
@@ -91,9 +94,12 @@ pic s4_sprint
 up Shift
 up W
 wait 40
+mouse 0.5 0.46
+wait 20
 lefthold 20
 wait 4
 pic s5_fire
+mouse 0.5 0.5
 wait 60
 key R 2
 wait 25
@@ -125,9 +131,12 @@ pic u4_sprint
 up Shift
 up W
 wait 40
+mouse 0.5 0.46
+wait 20
 lefthold 20
 wait 4
 pic u5_fire
+mouse 0.5 0.5
 wait 60
 key R 2
 wait 25
@@ -159,9 +168,12 @@ pic f4_sprint
 up Shift
 up W
 wait 40
+mouse 0.5 0.46
+wait 20
 lefthold 20
 wait 4
 pic f5_fire
+mouse 0.5 0.5
 wait 60
 key R 2
 wait 25
@@ -193,9 +205,12 @@ pic m4_sprint
 up Shift
 up W
 wait 40
+mouse 0.5 0.46
+wait 20
 lefthold 20
 wait 4
 pic m5_fire
+mouse 0.5 0.5
 wait 60
 key R 2
 wait 25
@@ -227,9 +242,12 @@ pic g4_sprint
 up Shift
 up W
 wait 40
+mouse 0.5 0.46
+wait 20
 lefthold 20
 wait 4
 pic g5_fire
+mouse 0.5 0.5
 wait 60
 key R 2
 wait 25
@@ -263,9 +281,12 @@ pic l4_sprint
 up Shift
 up W
 wait 40
+mouse 0.5 0.4
+wait 20
 lefthold 20
 wait 4
 pic l5_fire
+mouse 0.5 0.5
 wait 60
 key R 2
 wait 25
@@ -297,9 +318,12 @@ pic o4_sprint
 up Shift
 up W
 wait 40
+mouse 0.5 0.46
+wait 20
 lefthold 20
 wait 4
 pic o5_fire
+mouse 0.5 0.5
 wait 60
 key R 2
 wait 25
@@ -316,7 +340,7 @@ wait 60
 driving
 key Q 2
 wait 40
-mouse 0.5 0.5
+mouse 0.5 0.4
 wait 20
 lefthold 20
 wait 2
