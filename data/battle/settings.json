@@ -1171,6 +1171,9 @@
       "roomAhead": {"name": "Room his mates leave in front of him (m)", "means": "Where he looks, the others keep this far.", "range": [0.5, 6]},
       "roomCone": {"name": "In front of him: within (degrees)", "means": "Either side of where he looks.", "range": [10, 90]},
       "roomTurn": {"name": "In front of him: follows his look (degrees a second)", "means": "How fast the room in front turns when he turns.", "range": [20, 720]},
+      "squadBack": {"name": "His squad follows behind him (m)", "means": "They line up this far behind the man you drive.", "range": [0, 20]},
+      "lane": {"name": "His line of fire: how far ahead (m)", "means": "His mates in the open step out of it.", "range": [0, 150]},
+      "laneWide": {"name": "His line of fire: either side (m)", "means": "", "range": [0, 5]},
       "truck.traverse": {"name": "Trucks by hand: a gun turns (rad/s)", "means": "", "range": [0.1, 10]},
       "truck.scopeFov": {"name": "Trucks by hand: the sight (degrees)", "means": "", "range": [5, 60]} } },
     { "tab": "War", "group": "Howitzer tanks", "at": "war.gunTank", "numbers": {

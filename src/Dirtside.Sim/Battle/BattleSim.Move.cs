@@ -48,7 +48,9 @@ public sealed partial class BattleSim
     private void Room(int i, ref Body b, ref float px, ref float pz)
     {
         var d0 = RoomOf(i, in b); if (d0 < 0) return; ref readonly var m = ref _s[d0];
-        float dx = b.X - m.X, dz = b.Z - m.Z, d = MathF.Sqrt(dx * dx + dz * dz), room = RoomAt(in m, dx, dz, d); if (d >= room) return;
+        float dx = b.X - m.X, dz = b.Z - m.Z, d = MathF.Sqrt(dx * dx + dz * dz), room = RoomAt(in m, dx, dz, d);
+        if (!b.InTrench && InLane(i, dx, dz, out var sx, out var sz) is > 0 and var deep) { var w = deep / _d.Steer.LaneWide * 4; px += sx * w; pz += sz * w; } // v0.1.8: out of his line of fire, sideways
+        if (d >= room) return;
         if (d < 0.02f) { dx = (i & 1) == 0 ? 1 : -1; dz = 0.3f; d = MathF.Sqrt(dx * dx + dz * dz); }
         var p = (room - d) / room * 7; px += dx / d * p; pz += dz / d * p;
     }
@@ -71,16 +73,35 @@ public sealed partial class BattleSim
         float ox = b.X - m.X, oz = b.Z - m.Z, was = MathF.Sqrt(ox * ox + oz * oz); if (MathF.Min(_d.Steer.Room, was) < 0.05f) return; // on top of him: the push sorts it out
         float dx = nx - m.X, dz = nz - m.Z, d = MathF.Sqrt(dx * dx + dz * dz);
         if (d < 1e-3f) { dx = ox; dz = oz; d = was; }
-        var floor = MathF.Min(RoomAt(in m, dx, dz, d), was); if (d >= floor) return; // v0.1.7b: the room where he would step (wider in front of the driven man's look)
-        float tx = m.X + dx / d * floor, tz = m.Z + dz / d * floor; if (_g.Stuck(tx, tz)) return; nx = tx; nz = tz;
+        var floor = MathF.Min(RoomAt(in m, dx, dz, d), was); // v0.1.7b: the room where he would step (wider in front of the driven man's look)
+        if (d < floor) { float tx = m.X + dx / d * floor, tz = m.Z + dz / d * floor; if (!_g.Stuck(tx, tz)) { nx = tx; nz = tz; } }
+        // v0.1.8 (fp, round 15: his squad walked single file down his line of fire): no step takes a mate deeper into the lane ahead of the driven man than he was; the push carries him out.
+        var deep = InLane(i, nx - m.X, nz - m.Z, out var sx, out var sz); if (deep <= 0) return; var had = MathF.Max(0, InLane(i, ox, oz, out _, out _)); if (deep <= had + 1e-3f) return;
+        float lx = nx + sx * (deep - had), lz = nz + sz * (deep - had); if (!_g.Stuck(lx, lz)) { nx = lx; nz = lz; }
+    }
+
+    /// <summary>
+    /// v0.1.8 (fp, round 15: the driven man's squad walked single file straight down his line of fire, and his rocket killed three of them): how far (m) a place
+    /// (<paramref name="dx"/>, <paramref name="dz"/>) from the driven man lies inside his lane, steer.lane metres ahead along the way his room faces and steer.laneWide metres either side;
+    /// 0 or less outside it. (<paramref name="sx"/>, <paramref name="sz"/>): the nearer way out, sideways. Changes nothing; no garbage.
+    /// </summary>
+    private float InLane(int i, float dx, float dz, out float sx, out float sz)
+    {
+        var st = _d.Steer; sx = sz = 0; var yaw = _steerRoomYaw; if (st.Lane <= 0 || st.LaneWide <= 0 || !float.IsFinite(yaw)) return 0;
+        float fx = MathF.Sin(yaw), fz = MathF.Cos(yaw), ahead = dx * fx + dz * fz; if (ahead <= 0 || ahead > st.Lane) return 0;
+        var side = dx * fz - dz * fx; var deep = st.LaneWide - MathF.Abs(side); if (deep <= 0) return 0; // side: metres to the right of his look
+        var s = MathF.Abs(side) < 0.05f ? ((i & 1) == 0 ? 1f : -1f) : MathF.Sign(side); sx = fz * s; sz = -fx * s; return deep;
     }
 
     /// <summary>v0.1.7 (fp): his post lies inside the driven man's room and he stands at its edge: he is there, or he would walk in place against it.</summary>
     private bool AtRoomEdge(int i, in Body b, float tx, float tz)
     {
         var d0 = RoomOf(i, in b); if (d0 < 0) return false; ref readonly var m = ref _s[d0];
-        float px = tx - m.X, pz = tz - m.Z, pd = MathF.Sqrt(px * px + pz * pz); if (pd >= RoomAt(in m, px, pz, pd)) return false;
-        float dx = b.X - m.X, dz = b.Z - m.Z, d = MathF.Sqrt(dx * dx + dz * dz); return d < RoomAt(in m, dx, dz, d) + 0.5f;
+        float px = tx - m.X, pz = tz - m.Z, pd = MathF.Sqrt(px * px + pz * pz), dx = b.X - m.X, dz = b.Z - m.Z, d = MathF.Sqrt(dx * dx + dz * dz);
+        if (pd < RoomAt(in m, px, pz, pd) && d < RoomAt(in m, dx, dz, d) + 0.5f) return true;
+        // v0.1.8: a post in the open inside his line of fire: he is there at the lane's edge, beside it (else he would walk in place against the push).
+        if (b.InTrench || InLane(i, px, pz, out _, out _) <= 0) return false; var st = _d.Steer; float fx = MathF.Sin(_steerRoomYaw), fz = MathF.Cos(_steerRoomYaw);
+        return MathF.Abs((dx - px) * fx + (dz - pz) * fz) < 1 && MathF.Abs(dx * fz - dz * fx) < st.LaneWide + 0.5f;
     }
 
     /// <summary>
