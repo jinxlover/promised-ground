@@ -8,7 +8,7 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="Dirtside.Sim.Tests" />
+    <InternalsVisibleTo Include="Dirtside.Tests" />
     <!-- The numbers of the battle travel inside the rules, so every program that uses them has them. -->
     <EmbeddedResource Include="..\..\data\battle\*.json" LogicalName="battle.%(Filename)%(Extension)" />
     <!-- v0.1.5 (spectate): the one battle the menu's Spectate battle plays (Spectate.cs). -->
