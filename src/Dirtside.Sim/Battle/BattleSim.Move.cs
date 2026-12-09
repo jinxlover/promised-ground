@@ -14,13 +14,11 @@ public sealed partial class BattleSim
         if (_w is not null && b.Role == Role.Driver && IsVehicle(i)) { DriveMove(i, ref b, wx, wz); return; } // v0.1.2 (drive W3): vehicles move only through the drive model
         if (Resting(i) && !Steered(i)) { wx = wz = 0; } // v0.1.2 (squads W4): a body that gave up on a way stands until its rest is over
         var k = _d.Kinds[b.Kind]; float want = MathF.Sqrt(wx * wx + wz * wz), px = 0, pz = 0, side = 0, slow = 1; var half = _g.Half; var reach = k.Radius + 1.7f;
-        // v0.1.6 (fp, round 13): the man the player drives is given room (steer.room, between middles): the others count him that much wider, so no mate stands in his face.
-        var driven = _steerI >= 0 && _steerI != i && b.Side == Side.Humans ? _steerI : -1; var roomR = MathF.Max(0, _d.Steer.Room - k.Radius); if (driven >= 0) reach = MathF.Max(reach, k.Radius + roomR + 1.7f);
         float ux = want > 0.01f ? wx / want : 0, uz = want > 0.01f ? wz / want : 0; int x0 = HashAxis(b.X - reach, half), x1 = HashAxis(b.X + reach, half), z0 = HashAxis(b.Z - reach, half), z1 = HashAxis(b.Z + reach, half); var over = b.Over > 0; if (over) b.Over -= Dt;
         if (!over) for (var cz = z0; cz <= z1; cz++)
         {
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to);
-            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I != i && n.R <= 2 && !(_w is not null && IsVehicle(n.I))) Beside(ref b, k, n.X, n.Z, n.VX, n.VZ, n.I == driven ? MathF.Max(n.R, roomR) : n.R, n.Mass, n.Down, n.InTrench, i < n.I, ux, uz, want, ref px, ref pz, ref side, ref slow); } }
+            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I != i && n.R <= 2 && !(_w is not null && IsVehicle(n.I))) Beside(ref b, k, n.X, n.Z, n.VX, n.VZ, n.R, n.Mass, n.Down, n.InTrench, i < n.I, ux, uz, want, ref px, ref pz, ref side, ref slow); } }
         }
         if (!over && _w is not null) for (var m = 0; m < _vliveN; m++) { var j = _vlive[m]; if (j != i && MathF.Abs(_vbox[j - FirstTruck].X - b.X) < reach + 5 && MathF.Abs(_vbox[j - FirstTruck].Z - b.Z) < reach + 5) BoxBeside(ref b, k, j, ref px, ref pz); } // v0.1.2 (drive W3): vehicles are boxes
         if (!over) for (var m = 0; m < _bigN; m++) { var j = _big[m]; if (j == i || _w is not null && IsVehicle(j)) continue; ref var s = ref _s[j]; var big = _d.Kinds[s.Kind]; if (MathF.Abs(s.X - b.X) < reach + big.Radius && MathF.Abs(s.Z - b.Z) < reach + big.Radius) Beside(ref b, k, s.X, s.Z, s.VX, s.VZ, big.Radius, big.Mass, false, false, i < j, ux, uz, want, ref px, ref pz, ref side, ref slow); }
@@ -29,13 +27,30 @@ public sealed partial class BattleSim
             // Uphill is slow; a bank or a hole's rim is climbed, not flown over.
             var rise = _g.Walk(b.X + ux * 1.2f, b.Z + uz * 1.2f) - _g.Walk(b.X, b.Z); var hill = b.InTrench ? 1 : 1 / (1 + 1.4f * Math.Clamp(rise, -0.2f, 1.6f)); var go = want * hill * slow; if (_w is not null && _g.Water(b.X, b.Z) is > 0 and var deep) go *= 1 - _d.March.Wading * deep; if (_field.Land is { } soaked && soaked.Liquid.Wade(b.X, b.Z, out var blood, out var juice)) go *= 1 - Wading(b, juice) * MathF.Min(1, blood / 1.2f); /* Build 5: blood and bug juice slow the feet (juice more: thick and sticky) */ go *= GroundSlow(i) * StancePace(i); /* v0.1.2 (C0 hooks): wire and traps (defences W3), the stance (entrench W2) */ side = Math.Clamp(side, -1, 1) * want * 0.75f; wx = ux * go - uz * side; wz = uz * go + ux * side;
         }
-        var push = MathF.Sqrt(px * px + pz * pz); if (want < 0.05f && push < 0.35f) { px = pz = 0; } else { var most = k.Radius > 1 ? 3.6f : 2.4f; if (push > most) { px *= most / push; pz *= most / push; } }
+        var push = MathF.Sqrt(px * px + pz * pz); if (want < 0.05f && push < 0.35f) { px = pz = 0; }
+        if (!over) Room(i, ref b, ref px, ref pz); // after the standing threshold: the room is kept by a man standing still too
+        push = MathF.Sqrt(px * px + pz * pz); { var most = k.Radius > 1 ? 3.6f : 2.4f; if (push > most) { px *= most / push; pz *= most / push; } }
         var a = MathF.Min(1, k.Accel * Dt / MathF.Max(0.5f, want) + 0.08f); b.VX += (wx - b.VX) * a; b.VZ += (wz - b.VZ) * a; if (want < 0.05f && MathF.Abs(b.VX) + MathF.Abs(b.VZ) < 0.05f) b.VX = b.VZ = 0;
         float nx = b.X + (b.VX + px) * Dt, nz = b.Z + (b.VZ + pz) * Dt; var edge = half - 2;
         if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Stuck(nx, nz) && !_g.Stuck(b.X, b.Z)) { if (!_g.Stuck(nx, b.Z)) nz = b.Z; else if (!_g.Stuck(b.X, nz)) nx = b.X; else { nx = b.X; nz = b.Z; } }
         b.X = Math.Clamp(nx, -edge, edge); b.Z = Math.Clamp(nz, -edge, edge); if (face && b.VX * b.VX + b.VZ * b.VZ > 0.09f) { b.Yaw = Turn(b.Yaw, MathF.Atan2(b.VX, b.VZ), k.Turn * Dt); if (b.Side == Side.Bugs) b.AimYaw = b.Yaw; }
         // Nobody stays stuck: too little way for a while, and he goes round on the freer side (v0.1.2, squads W4: no longer a coin; walkers to a place are watched by GoTo, the rest here).
         if (want > 0.6f) { b.SinceMoved += Dt; b.Held += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; } else if (b.SinceMoved > _d.Squads.StallAfter) { b.SinceMoved = 0.6f; if (!Watched(i) && !Steered(i)) HeldUp(i, ref b, ux, uz); /* review: never the man the player drives */ } } else { b.SinceMoved = b.Held = 0; b.LastX = b.X; b.LastZ = b.Z; }
+    }
+
+    /// <summary>
+    /// v0.1.6 (fp, round 13; review of round 14): the man the player drives on foot is given room: his mates keep steer.room metres (middle to middle) from him, so no helmeted head
+    /// stands in the corner of the first-person view. Its own push, outside Beside, so the trench's narrower reach and the standing threshold don't shrink it (they took 1.2 m to
+    /// about 0.5 m in a trench). Not for a man working a fixed place (a gun's crew at its post, a vehicle's driver or hand): his post is where the work is, and he would walk in place.
+    /// Only the driven man is looked at, so the others' neighbour reach is not widened.
+    /// </summary>
+    private void Room(int i, ref Body b, ref float px, ref float pz)
+    {
+        var d0 = _steerI; if (d0 < 0 || d0 == i || _steerMode != SteerMode.Man || b.Side != Side.Humans || b.Job == BodyJob.Crew || b.Role is Role.Crew or Role.Hand or Role.Driver || b.Riding) return;
+        ref readonly var m = ref _s[d0]; if (!m.Alive || m.Gone || m.Riding) return; // the tick's snapshot, as Beside reads its neighbours (Move runs on many threads)
+        var room = _d.Steer.Room; float dx = b.X - m.X, dz = b.Z - m.Z, d2 = dx * dx + dz * dz; if (d2 >= room * room) return;
+        var d = MathF.Sqrt(d2); if (d < 0.02f) { dx = (i & 1) == 0 ? 1 : -1; dz = 0.3f; d = MathF.Sqrt(dx * dx + dz * dz); }
+        var p = (room - d) / room * 7; px += dx / d * p; pz += dz / d * p;
     }
 
     /// <summary>Build 5: the share of speed liquid up to the hips takes. Men by the cell's mix of blood (liquid.wadeBlood) and bug juice (wadeJuice); vehicles times liquid.vehicleWade; bugs one number.</summary>
