@@ -173,17 +173,32 @@ public sealed partial class BattleSim
             var i = FirstWorker + u; ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Role != Role.Hand || h.WorksAt[u] >= 0 || HandCarries(u) || _handDigs[u] != -1) { h.Idle[u] = 0; continue; }
             if (t.Duty == Duty.Leave) { float lx = t.X - b.X, lz = t.Z - b.Z; if (lx * lx + lz * lz < 16) t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; continue; } // there: he waits
             if (t.Duty is not (Duty.Hold or Duty.Rest) || b.Act != Act.Idle || b.Load != 0) { h.Idle[u] = 0; continue; }
-            h.Idle[u] += 1; if (h.Idle[u] < wait) continue; h.Idle[u] = 0; if (WaitBy(b.X, b.Z) is not { } by) continue; var k = KindOf(by);
-            var across = (u % 7 - 3) * 1.6f; var off = k.HalfDeep + 3 + u / 7 % 3 * 1.5f; float x = by.X + MathF.Sin(by.Yaw) * off + MathF.Cos(by.Yaw) * across, z = by.Z + MathF.Cos(by.Yaw) * off - MathF.Sin(by.Yaw) * across;
-            float dx = x - b.X, dz = z - b.Z; if (dx * dx + dz * dz < 25 * 25) continue; // already by it
+            h.Idle[u] += 1; if (h.Idle[u] < wait) continue; h.Idle[u] = 0; if (WaitBy(b.X, b.Z, u) is not { } by) continue; var (x, z) = WaitSpot(by, u);
+            float dx = x - b.X, dz = z - b.Z; if (dx * dx + dz * dz < 6 * 6) continue; // already at his spot (v0.1.8, item 28: was 25 m, so men who stopped work together stayed in a knot)
             t = new Task { Duty = Duty.Leave, X = x, Z = z, Node = -1, Other = by.Number, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + WayAsk(x, z, _tick, b.X, b.Z) };
         }
     }
 
-    /// <summary>The nearest standing home or supply depot of ours, or null.</summary>
-    private Structure? WaitBy(float x, float z)
+    /// <summary>Where labourer u waits: v0.1.8 (item 28) one of the standing homes and supply depots of ours no more than works.idleShare metres further than the nearest, chosen by
+    /// u, so the idle spread over the base instead of crowding the one nearest; null: none.</summary>
+    private Structure? WaitBy(float x, float z, int u)
     {
-        Structure? best = null; var bd = float.MaxValue; foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Home or Purpose.Depot)) continue; float dx = s.X - x, dz = s.Z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = s; } } return best;
+        var bd = float.MaxValue; foreach (var s in _w!.Buildings) { if (!WaitsBy(s)) continue; float dx = s.X - x, dz = s.Z - z; bd = MathF.Min(bd, MathF.Sqrt(dx * dx + dz * dz)); }
+        if (bd == float.MaxValue) return null; var reach = bd + MathF.Max(0, _d.Works.IdleShare); var n = 0;
+        foreach (var s in _w.Buildings) { if (!WaitsBy(s)) continue; float dx = s.X - x, dz = s.Z - z; if (dx * dx + dz * dz <= reach * reach) n++; }
+        var pick = u % Math.Max(1, n); foreach (var s in _w.Buildings) { if (!WaitsBy(s)) continue; float dx = s.X - x, dz = s.Z - z; if (dx * dx + dz * dz <= reach * reach && pick-- == 0) return s; }
+        return null;
+    }
+    private bool WaitsBy(Structure s) => s.Side == Side.Humans && s.Stands && !s.Doomed && KindOf(s).Does is Purpose.Home or Purpose.Depot;
+
+    /// <summary>v0.1.8 (item 28): labourer u's own spot round building s: all the way round it, works.idleYard metres off its walls, each man at his own angle (the golden angle
+    /// apart, so any few of them spread out) and in one of three rows works.idleGap apart. Never all in one block before the door.</summary>
+    private (float X, float Z) WaitSpot(Structure s, int u)
+    {
+        var k = KindOf(s); var a = u * 2.3999632f; float dx = MathF.Sin(a), dz = MathF.Cos(a); float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw);
+        float across = dx * c - dz * n, along = dx * n + dz * c; // the way out in the building's own frame (across its front, and out of it)
+        var wall = MathF.Min(k.HalfWide / MathF.Max(1e-3f, MathF.Abs(across)), k.HalfDeep / MathF.Max(1e-3f, MathF.Abs(along))); // how far out its wall is that way
+        var r = wall + MathF.Max(1, _d.Works.IdleYard) + u / 5 % 3 * MathF.Max(1, _d.Works.IdleGap); return (s.X + dx * r, s.Z + dz * r);
     }
 
     private void Toward(int i, float x, float z) { ref var b = ref _b[i]; float dx = x - b.X, dz = z - b.Z; _task[i] = new Task { Duty = Duty.Go, X = x, Z = z, Node = -1, Other = -1, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + WayAsk(x, z, _tick, b.X, b.Z) }; }

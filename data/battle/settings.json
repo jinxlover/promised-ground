@@ -1321,6 +1321,9 @@
       "handFurnace.seconds": {"name": "Hand furnace: seconds each time", "means": "", "range": [0.5, 120]},
       "coalKj": {"name": "Energy in a piece of coal (kJ)", "means": "", "range": [100, 100000]},
       "idleLeave": {"name": "Seconds before an idle labourer goes to wait by a home or supply depot", "means": "", "range": [0, 3600]},
+      "idleShare": {"name": "Idle labourers share homes and depots this much further than the nearest (m)", "means": "So they spread out instead of crowding one.", "range": [0, 1000]},
+      "idleYard": {"name": "Idle labourers wait this far from the walls (m)", "means": "", "range": [1, 30]},
+      "idleGap": {"name": "Room between idle labourers waiting (m)", "means": "", "range": [1, 10]},
       "startIronOre": {"name": "Iron ore beside the ship at the start", "means": "", "range": [0, 2000]},
       "mateShare": {"name": "Each rifleman beside his engineer digs", "means": "Share of an engineer's rate.", "range": [0, 2], "unit": "%"} } },
     { "tab": "War", "group": "Ammo crates and carrying", "at": "war.supply", "numbers": {

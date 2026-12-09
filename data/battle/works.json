@@ -4,6 +4,6 @@
     "handFurnace":     { "_": "Smelting only: the furnace itself (size, price, labourers, build time) is war.json hand_furnace", "ore": 5, "coal": 1, "makes": 5, "seconds": 16 },
     "advancedFurnace": { "_": "Steel, coal-fired and crewed by labourers (v0.1.2). ore: iron in each time; coal; makes: steel out. Its size, price, crew and build time are war.json advanced_furnace", "ore": 5, "coal": 1, "makes": 1, "seconds": 16 },
     "enough": { "_": "v0.1.2 (C0; economy W1): a works stands down while our side holds this much of what it makes", "cartridges": 400, "shells": 400, "iron": 400, "copper": 300, "coal": 300, "food": 600, "howitzer": 4, "mortar": 4, "ironOre": 400, "rockets": 100, "steel": 100 },
-    "coalKj": 4000, "idleLeave": 180, "startIronOre": 40, "mateShare": 0.25
+    "coalKj": 4000, "idleLeave": 180, "idleShare": 120, "idleYard": 3, "idleGap": 2.5, "startIronOre": 40, "mateShare": 0.25
   }
 }
