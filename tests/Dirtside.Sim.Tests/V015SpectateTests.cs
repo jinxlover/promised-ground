@@ -54,6 +54,37 @@ public class V015SpectateTests(ITestOutputHelper said)
         Assert.True(dug >= men * 0.6f, $"only {dug} of {men} men in the trenches after 30 s");
     }
 
+    /// <summary>The owner asked for a trench line defence: within the first minutes the bugs get to the front trench and fight in it, men of ours fall, the Ox tanks and the
+    /// howitzer tanks fire, and most barrage shells land among bugs. It is a staged show, so this checks the show happens, not who should win.</summary>
+    [Fact]
+    public void TheBugsReachTheTrenchAndTheLineFightsForIt()
+    {
+        var p = SpectatePlan.Load(); using var s = p.Make(4); s.Watching(out var at, out var ahead, out _); var mid = at + ahead * p.Look.Back; var across = new Vector2(-ahead.Y, ahead.X);
+        var half = p.Trenches[0].Long / 2; var ours = Count(s, b => b.Side == Side.Humans); var w = F<object>(s, "_w"); var rides = w.GetType().GetField("Rides", Any)!;
+        var before = new Dictionary<int, int>(); int ox = 0, guns = 0, blasts = 0, among = 0, atTrench = 0, firstAt = -1;
+        for (var t = 1; t <= 150 * ISimView.TicksPerSecond; t++)
+        {
+            s.Step(); var bodies = Bodies(s);
+            foreach (var h in s.Happenings)
+            {
+                if (h.Kind != HappeningKind.Blast) continue; var to = new Vector2((float)h.X, (float)h.Z); if (Vector2.Dot(to - mid, ahead) < 40) continue; blasts++; // out in front: the barrage and the tanks
+                foreach (ref readonly var v in bodies.AsSpan()) if (v.Side == Side.Bugs && v.Able && Vector2.DistanceSquared(new(v.X, v.Z), to) < 15 * 15) { among++; break; }
+            }
+            var all = (Array)rides.GetValue(w)!; // shells used: what a tank had after the last step less what it has now (the script fills them up now and then)
+            for (var i = 0; i < all.Length; i++) { var r = all.GetValue(i)!; bool gun = F<bool>(r, "GunTank"), oxen = F<bool>(r, "BattleTank"); if (!gun && !oxen) continue; var n = F<int>(r, "Shells"); if (before.TryGetValue(i, out var was) && n < was) { if (gun) guns += was - n; else ox += was - n; } before[i] = n; }
+            if (t % ISimView.TicksPerSecond != 0) continue; var here = 0;
+            foreach (ref readonly var v in bodies.AsSpan()) { if (v.Side != Side.Bugs || !v.Able) continue; var d = new Vector2(v.X, v.Z) - mid; var fwd = Vector2.Dot(d, ahead); if (fwd is > -8 and < 4 && MathF.Abs(Vector2.Dot(d, across)) < half + 5) here++; }
+            atTrench = Math.Max(atTrench, here); if (here > 0 && firstAt < 0) firstAt = t / ISimView.TicksPerSecond;
+        }
+        var lost = ours - Count(s, b => b.Side == Side.Humans && b.Able);
+        said.WriteLine($"bugs in the front trench: first at {firstAt} s, most at once {atTrench}; ours lost or down {lost} of {ours}; Ox shells {ox}, howitzer tank shells {guns}; blasts out front {blasts}, {among} among bugs; night {s.Night:0.00}");
+        Assert.True(atTrench >= 5, $"the bugs never got into the front trench in 150 s (most at once: {atTrench})");
+        Assert.True(lost >= 20, $"only {lost} of ours fell or went down in 150 s");
+        Assert.True(ox > 0, "the Ox tanks never fired"); Assert.True(guns > 0, "the howitzer tanks never fired");
+        Assert.True(blasts > 100 && among >= blasts / 2, $"{among} of {blasts} blasts out front fell among bugs");
+        Assert.True(s.Night > 0.5f, "it isn't night yet");
+    }
+
     [Fact]
     public void MadeAgainItIsTheSameBattle()
     {

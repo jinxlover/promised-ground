@@ -9,14 +9,14 @@
   "guns": { "_": "pits in rows behind the front line, back metres, gap metres apart; full of shells", "howitzers": 12, "howitzersBack": 170, "mortars": 12, "mortarsBack": 85, "gap": 16 },
   "tanks": { "_": "rows behind the front line, gap metres apart (war.json battleTank.most and gunTank.most are the most there can be)", "ox": 6, "oxBack": 22, "howitzerTanks": 4, "howitzerTanksBack": 120, "gap": 65 },
   "waves": [
-    { "_": "at: second it is put down; nests of size bugs, fire of them fire nests; out metres in front of the line, across wide metres; sent at the line", "at": 1, "nests": 4, "size": 125, "fire": 0, "out": 230, "wide": 300 },
-    { "at": 35, "nests": 5, "size": 125, "fire": 1, "out": 380, "wide": 380 },
-    { "at": 90, "nests": 6, "size": 125, "fire": 1, "out": 420, "wide": 420 },
-    { "at": 150, "nests": 6, "size": 125, "fire": 2, "out": 400, "wide": 400 },
-    { "at": 220, "nests": 7, "size": 125, "fire": 2, "out": 450, "wide": 460 },
-    { "at": 300, "nests": 8, "size": 125, "fire": 2, "out": 450, "wide": 460 },
-    { "at": 400, "nests": 8, "size": 125, "fire": 3, "out": 480, "wide": 480 },
-    { "at": 500, "nests": 10, "size": 125, "fire": 3, "out": 500, "wide": 500 }
+    { "_": "at: second it is put down; nests of size bugs, fire of them fire nests; out metres in front of the line, across wide metres; sent at the line. The first two come close and many at once, so they reach the trench in the first minutes and the line has to fight for it", "at": 1, "nests": 10, "size": 125, "fire": 2, "out": 150, "wide": 320 },
+    { "at": 40, "nests": 10, "size": 125, "fire": 2, "out": 250, "wide": 380 },
+    { "at": 110, "nests": 6, "size": 125, "fire": 1, "out": 320, "wide": 420 },
+    { "at": 180, "nests": 6, "size": 125, "fire": 2, "out": 340, "wide": 420 },
+    { "at": 250, "nests": 7, "size": 125, "fire": 2, "out": 360, "wide": 460 },
+    { "at": 330, "nests": 7, "size": 125, "fire": 2, "out": 360, "wide": 460 },
+    { "at": 420, "nests": 8, "size": 125, "fire": 3, "out": 380, "wide": 480 },
+    { "at": 510, "nests": 8, "size": 125, "fire": 3, "out": 380, "wide": 500 }
   ],
   "barrage": { "_": "every so many seconds the pits and the howitzer tanks fire at the thickest bugs between from and to metres in front of the line, counted in squares of cell metres (at most 64 by 64 squares); each fires at a strip wide metres across; with no bugs in reach they look again after retry seconds", "every": 20, "from": 60, "to": 650, "retry": 3, "wide": 40, "cell": 25 },
   "advance": { "_": "at that second the Ox tanks drive out metres in front of the line and hold there", "at": 330, "out": 70 },
