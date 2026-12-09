@@ -104,8 +104,11 @@ public sealed class PlayContext
     public PlayCamera? Hand { get; set; }
     /// <summary>What the man under the mouse is doing, in a few words (HoverLabel); "" when the mouse is on none of ours. The hint line shows it.</summary>
     public string HoverJob { get; set; } = "";
-    /// <summary>v0.1.8 (ui, item 7): a hole's "Digging in, N%" label shows under the mouse (WarBar sets it each frame), so the digger under it says nothing more.</summary>
+    /// <summary>v0.1.8 (ui, item 7): a hole's "Digging in, N%" label shows under the mouse (WarBar sets it in each Update), so the digger under it says nothing more.</summary>
     public bool DigLabel { get; set; }
+    /// <summary>v0.1.8 (round 2, item 3): whether a group's tag is drawn this frame (in hand, or under the mouse or the strip's card); the commands give it. A man of that
+    /// group under the mouse says nothing more: its tag says what they do.</summary>
+    public Func<int, bool>? Tagged { get; set; }
     /// <summary>v0.1.8 (ui, item 13): the research tree is open (WarPanels sets it); the small map stays out of its way.</summary>
     public bool ResearchOpen { get; set; }
     /// <summary>B13 gap 32: the number key a group is saved on (1-9, 0), or -1; the commands give it, the map's signs write it.</summary>

@@ -33,7 +33,7 @@ public sealed partial class Commands : IPlayPart
 
     public Commands(PlayContext c)
     {
-        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.ChosenMan = -1; c.Send = (to, input) => SendFromMap(c, to, input); /* v0.1.2 (rtsui, gap 16): the small map's orders go the ground's way (CommandsRts.cs) */ Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true }; c.KeyOf = KeyOf; /* v0.1.2 (rtsui, gap 32) */
+        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.ChosenMan = -1; c.Send = (to, input) => SendFromMap(c, to, input); /* v0.1.2 (rtsui, gap 16): the small map's orders go the ground's way (CommandsRts.cs) */ Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true }; c.KeyOf = KeyOf; /* v0.1.2 (rtsui, gap 32) */ c.Tagged = g => Tagged(c, g); /* v0.1.8 round 2 (item 3) */
         // The strip stands as the squads do when one looks at the bugs: the front from left to right, then who is out in front, then the reserve.
         for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Squad or GroupKind.Vehicle) _rank[_g[i].Number] = c.War is not null ? _g[i].Number : (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z; // in a war: by number, there is no "west"
     }

@@ -69,10 +69,15 @@ public sealed partial class Commands
         if (e.Key != k || !ReferenceEquals(e.From, words)) e = (k, words, $"[{k}] {words}"); return e.Text;
     }
 
+    /// <summary>v0.1.8 (round 2, item 3): the group whose hover tag is drawn (under the mouse or the strip's card, not in hand, the view not too wide), or -1.</summary>
+    private int HoverTag(PlayContext c) { var over = _over >= 0 ? _over : _stripOver; return over < 0 || _chosen.Contains(over) || c.Camera.ViewWidthMetres > 480 ? -1 : over; }
+    /// <summary>v0.1.8 (round 2, item 3): whether group g's tag is drawn this frame: in hand (whole), or its hover tag. HoverLabel asks, so a man of it says nothing twice.</summary>
+    private bool Tagged(PlayContext c, int g) => g >= 0 && (_chosen.Contains(g) || g == HoverTag(c));
+
     /// <summary>The label of the group under the mouse or the strip's card when it isn't in hand: its number key and what it does.</summary>
     private void HoveredLabel(PlayContext c, IUi ui)
     {
-        var over = _over >= 0 ? _over : _stripOver; if (over < 0 || _chosen.Contains(over) || Find(over) is not (>= 0 and var i) || c.Camera.ViewWidthMetres > 480) return; ref var g = ref _g[i];
+        var over = HoverTag(c); if (over < 0 || Find(over) is not (>= 0 and var i)) return; ref var g = ref _g[i];
         c.Labels.Say(ui, Labels.Group(g.Number), new Vector2(g.X, g.Z), Guns(g) ? 4 : 3, Labels.Plain, Keyed(g, Short(i)), Quiet with { W = 0.9f }, 14);
     }
 

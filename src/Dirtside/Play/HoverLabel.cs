@@ -51,7 +51,7 @@ public sealed class HoverLabel : IPlayPart
         if (ui is not Ui real || real.Project is not { } project) return; var shown = _rest.Step(_under, _dt);
         if (_under >= 0 && Find(c, _under, out var b))
         {
-            if (b.Side == Side.Humans && b.Act != Act.Dead) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words != "" && !(group >= 0 && (c.Chosen.Contains(group) || words == DiggingIn && c.DigLabel)) && project(Where(b), b.Lift + 2.3f, out var at)) Say(c, "hover job", at, words, Bone, Labels.Chosen + 10); } // v0.1.8 (ui, item 2): a man of a group in hand says nothing more: its tag says what they do
+            if (b.Side == Side.Humans && b.Act != Act.Dead) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words != "" && !(group >= 0 && (c.Chosen.Contains(group) || c.Tagged?.Invoke(group) == true) || words == DiggingIn && c.DigLabel) && project(Where(b), b.Lift + 2.3f, out var at)) Say(c, "hover job", at, words, Bone, Labels.Chosen + 10); } // v0.1.8 (ui, item 2): a man of a group in hand says nothing more: its tag says what they do
             else if (b.Side == Side.Bugs && shown == _under && _under != _pinned) Bug(c, project, b, false);
         }
         if (_pinned >= 0) { if (Find(c, _pinned, out var p) && p.Act != Act.Dead && Bug(c, project, p, true)) { } else _pinned = -1; }
@@ -74,16 +74,19 @@ public sealed class HoverLabel : IPlayPart
         s = InterfaceData.Now.App.FieldBook.GetValueOrDefault(name)?.Name is { Length: > 0 } n ? n : name.StartsWith("bug_", StringComparison.Ordinal) ? char.ToUpperInvariant(name[4]) + name[5..] : name; _said[-1 - kind] = s; return s;
     }
 
-    /// <summary>A man's job in a few words: the rules' job, or with none, what his group does now, or how he moves.</summary>
+    /// <summary>A man's job in a few words: the rules' job, or with none, what his group does now, or how he moves. group: his group when the words are what its tag says
+    /// (its Doing), else -1: only then may the tag stand for them.</summary>
     private string JobOf(PlayContext c, in BodyView b, out int group)
     {
-        group = -1; var job = b.Job; var words = Words.Value;
+        group = -1; var job = b.Job; var words = Words.Value; var g = c.Battle.GroupOf(b.Id); var doing = "";
+        if (c.Sight is { } st && g >= 0) foreach (ref readonly var x in st.Groups) if (x.Number == g && x.Side == Side.Humans) { doing = x.Doing; break; }
         if (job != 0 && job < words.Length && words[job] != "")
         {
-            var key = job << 16 | b.JobOf; if (_said.TryGetValue(key, out var s)) return s; var good = c.War is { } w && Enum.IsDefined((Good)b.JobOf) ? w.NameOf((Good)b.JobOf) : "goods";
-            var building = c.Sight is { } sight && b.JobOf < sight.Kinds.Count ? sight.Kinds[b.JobOf].Shown : "a building"; return _said[key] = Fill(words[job], good, building);
+            var key = job << 16 | b.JobOf; if (!_said.TryGetValue(key, out var s)) { var good = c.War is { } w && Enum.IsDefined((Good)b.JobOf) ? w.NameOf((Good)b.JobOf) : "goods";
+            var building = c.Sight is { } sight && b.JobOf < sight.Kinds.Count ? sight.Kinds[b.JobOf].Shown : "a building"; s = _said[key] = Fill(words[job], good, building); }
+            if (s == doing) group = g; return s; // v0.1.8 (round 2, item 3): "Digging in" as his job and as his squad's doing is said once
         }
-        if (c.Sight is { } st && c.Battle.GroupOf(b.Id) is >= 0 and var g) foreach (ref readonly var x in st.Groups) if (x.Number == g && x.Side == Side.Humans) { group = g; return x.Doing; }
+        if (doing != "") { group = g; return doing; }
         var act = b.Act switch { Act.Walk => BodyJob.Walking, Act.Run or Act.Crawl => BodyJob.Running, Act.Aim or Act.Fire or Act.Throw or Act.Strike => BodyJob.Fighting, Act.Reload => BodyJob.Reloading, Act.Ride => BodyJob.Riding, Act.Dig => BodyJob.Digging, _ => BodyJob.Idle };
         return words[(int)act];
     }

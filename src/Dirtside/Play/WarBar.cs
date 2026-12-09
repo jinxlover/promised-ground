@@ -91,7 +91,8 @@ public sealed class WarBar : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _mouse = input.Mouse; _overPanel = input.OverPanel; if (c.Planning < 0 || c.MapOpen || c.Direct != DirectView.None) Places.GhostHand.Clear(); if (_war is null || c.War is null) return; if (_kinds.Count == 0 || _war.Tick - _asked >= (_open ? 10 : 40) || _war.Tick < _asked) Look();
+        _now += input.Dt; _mouse = input.Mouse; _overPanel = input.OverPanel; c.DigLabel = false; if (c.Planning < 0 || c.MapOpen || c.Direct != DirectView.None) Places.GhostHand.Clear(); if (_war is null || c.War is null) return; if (_kinds.Count == 0 || _war.Tick - _asked >= (_open ? 10 : 40) || _war.Tick < _asked) Look();
+        c.DigLabel = !c.MapOpen && c.Direct == DirectView.None && HoleUnder(c); // v0.1.8 (round 2, item 3): in Update, so the man's own line never depends on which part draws first
         if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } data }) _undo.Most = data.Builders.UndoMost;
         if (input.Ctrl && !input.Alt && c.Direct == DirectView.None) Keys(c, input); // v0.1.2 (ui-build W4): Ctrl+C copy, Ctrl+V paste again, Ctrl+Z undo
         if (_copy.Active) { if (c.Planning >= 0) Drop(c); _takeUp = false; if (!_copy.Update(c, input, _every, Team(c), Drawing(c).Grid, _undo, Say)) _copy.End(); c.BarOpen = false; return; }
@@ -308,7 +309,6 @@ public sealed class WarBar : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         Places.GhostHand.Clear(); var dt = Math.Clamp(_now - _drawnAt, 0, 0.25f); _drawnAt = _now;
-        c.DigLabel = false; // v0.1.8 (ui, item 7): set again below while a hole's "Digging in" label shows
         if (_war is null || c.War is null || c.MapOpen || c.Direct != DirectView.None) return; // Build 5 (owner): hidden in first person, back on T
         if (_open || c.Planning >= 0) _have.Refresh(_war); // v0.1.1 (cards, A4.4): what is in store, for the red numbers on the tiles, the card and the placing label
         Waiting(c, ui); // Build 5: ordered ghosts that wait (a flashing icon) and what each waits for under the mouse
@@ -480,7 +480,18 @@ public sealed class WarBar : IPlayPart
         if (hovered < 0) return; ref var h = ref _mine[hovered]; var kind = _every[h.Kind]; var shortNow = h.Waiting && h.Short != Good.None;
         var words = h.Built > 0 ? kind.Does.IsDug() ? $"Digging in, {Done(h.Built)}%" : $"Being built, {Done(h.Built)}%" : h.Why != "" ? h.Why : "Waiting for Engineers"; // v0.1.8 (ui, item 7): a trench or foxhole being dug says it once, with how far // the rules' own words: "Waiting for iron", "Waiting for Engineers"
         c.Labels.Say(ui, "waits", new Vector2(h.X, h.Z), MathF.Max(2, kind.Height) + 1, Labels.Chosen, words, shortNow ? Waits : Ui.Bone, 14);
-        c.DigLabel = h.Built > 0 && kind.Does.IsDug();
+    }
+
+    /// <summary>v0.1.8 (round 2, item 3): the line under the mouse (as <see cref="Waiting"/> finds it) is a trench or foxhole being dug, so its "Digging in, N%" label shows.</summary>
+    private bool HoleUnder(PlayContext c)
+    {
+        if (c.Planning >= 0 || _overPanel || c.Ground(_mouse) is not { } m) return false; if (_war!.Tick - _mineAt >= 10 || _war.Tick < _mineAt) { _mineAt = _war.Tick; _mineN = _war.CopyBuildings(_mine); }
+        for (var i = 0; i < _mineN; i++)
+        {
+            ref var b = ref _mine[i]; if (b.Side != Side.Humans || b.Ruin || b.Built >= 1 && !b.Waiting || (uint)b.Kind >= (uint)_every.Count || b.Long <= 0) continue; var k = _every[b.Kind];
+            if (Over(b, k, m)) return b.Built > 0 && k.Does.IsDug();
+        }
+        return false;
     }
 
     /// <summary>The mouse is over an ordered building's footprint, or near an ordered line.</summary>
