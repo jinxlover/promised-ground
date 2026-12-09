@@ -39,6 +39,9 @@ public sealed record CrowdSource(Model Model, AnimClip[] Clips, Dictionary<strin
     /// "shows": [4]}): the triangles of each material in "materials" are that part's (hidden when it is lost); those in "shows" are seen only while it is lost. The first-person
     /// rifle's cell in the weapon is one, the fresh cell in his right hand the other; HeldView takes the part off while the hand has the cell out. By material number.</summary>
     public Dictionary<int, (string Part, bool Shows)> PartMaterials { get; init; } = [];
+    /// <summary>v0.1.8 (round 2, item 1): a first-person model whose held view sprints on its aim clip (body.json "sprintOnAim": true; the pistol's sergeant and officer: his run
+    /// clip swings the gun in one hand). Its acts keep the run clip, so its clips stay its man's (CrowdPart.View refuses a file whose clips differ).</summary>
+    public bool SprintOnAim { get; init; }
 }
 
 /// <summary>One kind ready to draw: packed levels of detail, every clip baked to rows of joint matrices, acts by number.</summary>
@@ -240,7 +243,8 @@ public sealed partial class CrowdKind
             var held = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             if (root.TryGetProperty("held"u8, out var he)) foreach (var h in he.EnumerateObject()) // v0.1.6 (fp): a listed clip that isn't one of his extras is a load error naming the file
                     held[h.Name] = extra.TryGetValue(h.Value.GetString()!, out var hc) ? hc : throw new AssetException(json, $"the held clip '{h.Value.GetString()}' is not one of its extras");
-            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra, Stowed = stowed, Held = held, PartMaterials = partMaterials };
+            var sprintOnAim = root.TryGetProperty("sprintOnAim"u8, out var soa) && soa.ValueKind == JsonValueKind.True;
+            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra, Stowed = stowed, Held = held, PartMaterials = partMaterials, SprintOnAim = sprintOnAim };
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException)
         {

@@ -79,7 +79,7 @@ public sealed class HeldRig
         if (joint < 0 || !kind.Human) return new HeldRig();
         CrowdKind.Play First(Act a, CrowdKind.Play or) => kind.Source.Held.TryGetValue(a.ToString(), out var own) && (uint)own < (uint)kind.Clips.Length ? new CrowdKind.Play((byte)own, kind.Acts[(int)a] is { Length: > 0 } same ? same[0].Speed : 0, !kind.Clips[own].Loops) // v0.1.6 (fp): his own held clips (the launcher's tube), at the act's pace
             : kind.Acts[(int)a] is { Length: > 0 } p ? p[0] : or;
-        var aim = First(Act.Aim, First(Act.Idle, default)); var run = First(Act.Run, aim); var frame = (float)kind.Clips[aim.Clip].First;
+        var aim = First(Act.Aim, First(Act.Idle, default)); var run = First(Act.Run, aim); if (kind.Source.SprintOnAim) run = aim with { Speed = run.Speed }; /* v0.1.8 round 2: the pistol sprints with both hands where the aim has them */ var frame = (float)kind.Clips[aim.Clip].First;
         // The barrel runs along the joint's own Y (the muzzle socket, when there is one, is further along it).
         var bind = kind.Bind[joint]; var along = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, bind)); var muzzleAt = kind.JointAt[joint] + along * 0.66f;
         if (kind.Source.Points.TryGetValue("muzzle", out var m)) muzzleAt = Vector3.Transform(m, bind);

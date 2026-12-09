@@ -10,7 +10,7 @@
    "speed": 1.165
   },
   "Run": {
-   "clip": "aim",
+   "clip": "run",
    "speed": 3.28
   },
   "Crawl": {
@@ -297,5 +297,6 @@
   0.338,
   0.086
  ],
- "_": "soldier_officer's arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from soldier_officer. It plays soldier_officer's clips and wears its textures (CrowdKind.ViewOf); keep it the same as soldier_officer.body.json."
+ "_": "soldier_officer's arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from soldier_officer. It plays soldier_officer's clips and wears its textures (CrowdKind.ViewOf); keep it the same as soldier_officer.body.json.",
+ "sprintOnAim": true
 }
