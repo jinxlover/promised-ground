@@ -1,6 +1,6 @@
 # v0.1.6 (v016-fp): every kind's calm first-person views, and the commander's view close to each kind, for the side-by-side with calm views from big first-person games.
 # Hidden and muted. Run by the lead (agents may not run the game):
-# python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/v016-fp/shots/round14 --script tools/fpcompare.smoke.txt
+# python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/v016-fp/shots/round15 --script tools/fpcompare.smoke.txt
 # Per kind (prefix r rifleman, s sergeant, u gunner, f flamer, m marksman, g short gun, l launcher, o officer): _1hip, _2sights, _3walk, _4sprint, _5fire, _6reload (and _6b later in it).
 # r also: r7_down, r8_far, r9_far_sights. The launcher raises his tube first (Q; before v0.1.6 the script never did, so l1/l2 showed his rifle).
 # Commander's view: c_<kind> close to each; c_launcher_tube right after he has fired a rocket (his tube on his shoulder for 4.5 s).

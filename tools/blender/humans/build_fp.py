@@ -306,7 +306,9 @@ def render(models, out):
     def rig(clip):
         ref = game_pose(clip, 0.0); grip = ref[rifle][:3, 3]; muzzle = (ref[rifle] @ np.array(body["muzzle"] + [1.0]))[:3]; fwd_m = (muzzle - grip) / np.linalg.norm(muzzle - grip)
         right_m = np.cross(fwd_m, [0, 1, 0]); right_m /= np.linalg.norm(right_m); return grip, fwd_m, np.cross(right_m, fwd_m), right_m
-    rigs = {"aim": rig(CB + "_aim"), "run": rig(CB + "_run")}
+    TUBE = KIND == "soldier_launcher"  # v0.1.7 (fp): the launcher's arms play his tube clips and sit at held.tubeHip (HeldView: rig.Own)
+    CL = lambda c: "tube_" + c if TUBE and c in ("aim", "run", "reload", "fire") else c  # noqa: E731
+    rigs = {"aim": rig(CB + "_" + CL("aim")), "run": rig(CB + "_" + CL("run"))}
     arms, legs = load(os.path.join(models, f"{KIND}.fp.glb"), "arms"), load(os.path.join(models, "soldier_rifle.legs.glb"), "legs")
     import bmesh
     hide = {j for p in body["parts"] if p["name"] in ARMS for j in p["joints"]}
@@ -317,13 +319,13 @@ def render(models, out):
     def look(yaw, pitch): return np.array([math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch)])
     def place_arms(eye, f, ads, clip, frac, drop=0.0):
         """HeldView.Pose without the feel's motion: the reference rifle onto the look, its grip at the hip or the sights."""
-        r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); u = np.cross(r, f); hip, sights = np.array(h["hip"]), np.array(h["sights"]); o = hip + (sights - hip) * ads; o[1] -= drop
+        r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); u = np.cross(r, f); hip, sights = np.array(h["tubeHip"] if TUBE else h["hip"]), np.array(h["sights"]); o = hip + (sights - hip) * ads; o[1] -= drop
         grip, fwd_m, up_m, right_m = rigs["aim"]; grip = rigs["run"][0] if clip == "run" else grip  # sprinting: the aim's turn, the run clip's grip at the hip spot (HeldView)
         A = np.stack([fwd_m, up_m, right_m]); V = np.stack([f, u, r]); R = A.T @ V  # row vectors: body -> (ahead, up, right) -> world
-        if clip == "run":  # the sprint's tilt and lowered muzzle (held.sprintTilt; HeldView's 0.25 rad)
+        if clip == "run" and not TUBE:  # the sprint's tilt and lowered muzzle (held.sprintTilt; HeldView's 0.25 rad)
             t, l = math.radians(h["sprintTilt"]), 0.0; L = np.array([[math.cos(l), math.sin(l), 0], [-math.sin(l), math.cos(l), 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, math.cos(t), math.sin(t)], [0, -math.sin(t), math.cos(t)]]); R = A.T @ L @ V
         M = np.eye(4); M[:3, :3] = R.T; M[:3, 3] = eye + f * o[2] + u * o[1] + r * o[0] - R.T @ grip
-        S.pose_rig(arms, S.clip_skin_matrices(CB + "_" + clip, frac)); arms.matrix_world = Matrix((BL @ M @ S.GAME_FROM_BL).tolist())
+        S.pose_rig(arms, S.clip_skin_matrices(CB + "_" + CL(clip), frac)); arms.matrix_world = Matrix((BL @ M @ S.GAME_FROM_BL).tolist())
     def place_legs(eye, yaw, clip, frac):
         """CrowdPart.LegsPlace: turned with the look, his head held.eyeForward behind and below the eye."""
         G = game_pose("soldier_rifle_" + clip, frac); a = yaw - math.pi / 2; T = np.eye(4); T[:3, :3] = [[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]]
