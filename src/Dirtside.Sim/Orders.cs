@@ -107,6 +107,16 @@ public enum OrderKind : byte
     /// <summary>v0.1.2 (rtsui; B13 gap 17): Group = a squad (a band: each member): its queued order What (0 the first waiting, -1 the last) is moved to X, Z, or with X NaN struck
     /// out. A drawn line moves as a whole. Not part of the battle's number (orders on the queue change no rule).</summary>
     Waypoint,
+
+    // ---- v0.2.1 (playable bugs; E:/Dirtside-data/v021-prep/00-design.md). Only in a war played as the bugs; v021-bugsim answers them, anything else ignores them.
+    /// <summary>Group = a nest: grow What Psybugs for it (1 when What is 0) at the nearest standing place of the Hive; each walks to the nest and joins it there.</summary>
+    Psybug,
+    /// <summary>Group = a nest: it walks to the ore field at X, Z (one the bugs have found) and founds a colony there: its burrow and its psy tower rise when it arrives.</summary>
+    Found,
+    /// <summary>Group = a nest with a free Tunnel bug, or -1: the free Tunnel bug nearest X, Z. It goes under at X, Z (or at the lone bug hole What, its Number; -1 none) and comes up towards ToX, ToZ.</summary>
+    Dig,
+    /// <summary>The lesson What (its place in hive.json "lessons") is picked: its points are paid now and it is learnt its settle seconds later. Group is not used (-1).</summary>
+    Learn,
 }
 
 public enum FireSize { Short, Full, UntilTold }
