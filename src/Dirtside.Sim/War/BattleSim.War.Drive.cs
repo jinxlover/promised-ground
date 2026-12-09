@@ -630,6 +630,16 @@ public sealed partial class BattleSim
         return MathF.Sqrt(MathF.Max(0, u) * MathF.Max(0, u) + MathF.Max(0, w) * MathF.Max(0, w));
     }
 
+    /// <summary>v0.1.7: the nearest point of vehicle i's hull box (oriented length and width from its data) to x, z, for a bug going to bite it. False if i isn't a live vehicle.
+    /// Inside the box: the middle, and <paramref name="inside"/> is set (it is as close as it gets). Reads only.</summary>
+    private bool HullPoint(int i, float x, float z, out float px, out float pz, out bool inside)
+    {
+        px = pz = 0; inside = false; if (!IsVehicle(i)) return false; ref readonly var v = ref _vbox[i - FirstTruck]; if (!v.Live) return false;
+        float dx = x - v.X, dz = z - v.Z, u = dx * -v.C + dz * v.S, w = dx * v.S + dz * v.C, cu = Math.Clamp(u, -v.HW, v.HW), cw = Math.Clamp(w, -v.HL, v.HL);
+        if (cu == u && cw == w) { inside = true; px = v.X; pz = v.Z; return true; }
+        px = v.X - cu * v.C + cw * v.S; pz = v.Z + cu * v.S + cw * v.C; return true;
+    }
+
     // ---- For the picture and the panels
 
     /// <summary>View.cs (BodyView Steer and Slip, drive W3): the front wheels' angle (wheels; above 0 the nose swings as the yaw grows) or the right track's speed less the left's

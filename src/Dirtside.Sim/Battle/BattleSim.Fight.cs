@@ -91,7 +91,7 @@ public sealed partial class BattleSim
 
     private void Struck(in Fx f)
     {
-        ref var a = ref _b[f.A]; ref var v = ref _b[f.B]; if (!a.Able || v.Act == Act.Dead || v.Gone) return; float dx = v.X - a.X, dz = v.Z - a.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > _d.Kinds[a.Kind].Radius + _d.Kinds[v.Kind].Radius + f.Q + 0.5f) return; var dir = new Vector3(dx, 0.3f, dz) / MathF.Max(0.1f, d);
+        ref var a = ref _b[f.A]; ref var v = ref _b[f.B]; if (!a.Able || v.Act == Act.Dead || v.Gone) return; float dx = v.X - a.X, dz = v.Z - a.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (IsVehicle(f.B) && _vbox[f.B - FirstTruck].Live ? BoxGap(f.B, a.X, a.Z) > _d.Kinds[a.Kind].Radius + 0.4f + f.Q + 0.5f : d > _d.Kinds[a.Kind].Radius + _d.Kinds[v.Kind].Radius + f.Q + 0.5f) return; /* v0.1.7: a blow on a vehicle reaches its hull box, not its middle */ var dir = new Vector3(dx, 0.3f, dz) / MathF.Max(0.1f, d);
         if (v.Side == Side.Humans && IsVehicle(f.B)) { ArmourBlow(f.A, f.B, f.P, f.At); return; } // v0.1.2 (armour W4): a blow on a vehicle meets the plate on that side and goes on into its parts
         if (v.Side == Side.Humans)
         {
