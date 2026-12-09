@@ -40,6 +40,7 @@ public sealed class WarPanels : IPlayPart
         if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["idle.building"])) NextIdle(c); // B13 gap 49
         if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["research"])) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
         if (_tree.Open && input.Take("Escape") && !_tree.ClearFind()) _tree.Open = false; // Build 5 (item 22): Esc clears the research search first
+        c.ResearchOpen = _tree.Open; // v0.1.8 (ui, item 13)
         if (_supply && !_tree.Open && input.Take("Escape")) _supply = false; // v0.1.1b (tutorial-run note 20): Esc closes an open panel before it opens the menu
         if (_point) { if (c.ChosenBuilding < 0 || input.Take("Escape") || input.RightPressed && !input.OverPanel) { _point = false; input.RightPressed = false; return; } if (input.LeftPressed && !input.OverPanel && c.Ground(input.Mouse) is { } spot) { input.LeftPressed = input.LeftDown = input.LeftReleased = false; c.Battle.Give(new Order(OrderKind.Point, c.ChosenBuilding, spot.X, spot.Y)); c.Deeds.Did("order point"); _point = false; } return; } // v0.1.2 (defences W3)
         if (!_rally && !input.Ctrl && input.LeftPressed && !input.OverPanel) { _groupN = 0; _groupOf = -1; c.ChosenBuildings.Clear(); } // a plain click lets the group go

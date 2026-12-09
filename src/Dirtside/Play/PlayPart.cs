@@ -104,6 +104,8 @@ public sealed class PlayContext
     public PlayCamera? Hand { get; set; }
     /// <summary>What the man under the mouse is doing, in a few words (HoverLabel); "" when the mouse is on none of ours. The hint line shows it.</summary>
     public string HoverJob { get; set; } = "";
+    /// <summary>v0.1.8 (ui, item 13): the research tree is open (WarPanels sets it); the small map stays out of its way.</summary>
+    public bool ResearchOpen { get; set; }
     /// <summary>B13 gap 32: the number key a group is saved on (1-9, 0), or -1; the commands give it, the map's signs write it.</summary>
     public Func<int, int>? KeyOf { get; set; }
 }
