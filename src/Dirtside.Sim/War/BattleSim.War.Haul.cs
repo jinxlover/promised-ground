@@ -33,7 +33,11 @@ internal sealed class Haulage : ILoaded
     public readonly Shun[] Shuns = new Shun[MostShuns];
     public int[] WorksAt = [], WorksSlot = [];
     /// <summary>By labourer: seconds he has stood with nothing to do; after works.idleLeave he walks to wait by the nearest home or supply depot (v0.1.2: never into the ship).</summary>
-    public float[] Idle = []; public readonly SupplyLine[] Lines = new SupplyLine[MostLines]; public int LinesN;
+    public float[] Idle = [];
+    /// <summary>v0.1.8 (item 28), by labourer: the home or depot he waits by (its number, -1: none), kept while it stands so he settles there; and how many of his spots round it
+    /// he could not reach (the next is tried; after three he waits where he stands).</summary>
+    public int[] WaitAt = [], WaitTry = [];
+    public readonly SupplyLine[] Lines = new SupplyLine[MostLines]; public int LinesN;
     /// <summary>By building place: seconds of work since its ground was last burnt, and how often it was.</summary>
     public readonly float[] Burnt = new float[WarState.Most]; public readonly int[] Scorched = new int[WarState.Most];
     /// <summary>v0.1.2 (3-hour run issue 1), by building place: seconds it has stood stalled (full, nothing to make, enough, or waiting for goods nobody brings). At crews.freeAfter its
@@ -56,6 +60,7 @@ internal sealed class Haulage : ILoaded
         if (Idle.Length != WorksAt.Length) Idle = new float[WorksAt.Length]; Order = new int[WarState.Most]; Planned = new int[WarState.Most * WarState.Goods]; Crew = new int[WarState.Most]; StallNow = new bool[WarState.Most];
         if (Hands.Length != WorksAt.Length) Hands = new Carry[WorksAt.Length]; FreeHands = new int[WorksAt.Length]; EnoughSaid = new int[WarState.Most]; Array.Fill(EnoughSaid, -1);
         if (Best.Length != WorksAt.Length) { Best = new float[WorksAt.Length]; Array.Fill(Best, float.MaxValue); } if (BestAt.Length != WorksAt.Length) BestAt = new int[WorksAt.Length];
+        if (WaitAt.Length != WorksAt.Length) { WaitAt = new int[WorksAt.Length]; Array.Fill(WaitAt, -1); } if (WaitTry.Length != WorksAt.Length) WaitTry = new int[WorksAt.Length];
     }
 }
 
@@ -167,13 +172,21 @@ public sealed partial class BattleSim
 
     private void IdleWait()
     {
-        var h = _haul; if (h.Idle.Length != h.WorksAt.Length) return; var wait = MathF.Max(0, _d.Works.IdleLeave);
+        var h = _haul; if (h.Idle.Length != h.WorksAt.Length || h.WaitAt.Length != h.WorksAt.Length) return; var wait = MathF.Max(0, _d.Works.IdleLeave);
         for (var u = 0; u < h.WorksAt.Length; u++)
         {
-            var i = FirstWorker + u; ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Role != Role.Hand || h.WorksAt[u] >= 0 || HandCarries(u) || _handDigs[u] != -1) { h.Idle[u] = 0; continue; }
-            if (t.Duty == Duty.Leave) { float lx = t.X - b.X, lz = t.Z - b.Z; if (lx * lx + lz * lz < 16) t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; continue; } // there: he waits
-            if (t.Duty is not (Duty.Hold or Duty.Rest) || b.Act != Act.Idle || b.Load != 0) { h.Idle[u] = 0; continue; }
-            h.Idle[u] += 1; if (h.Idle[u] < wait) continue; h.Idle[u] = 0; if (WaitBy(b.X, b.Z, u) is not { } by) continue; var (x, z) = WaitSpot(by, u);
+            var i = FirstWorker + u; ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Role != Role.Hand || h.WorksAt[u] >= 0 || HandCarries(u) || _handDigs[u] != -1) { h.Idle[u] = 0; h.WaitAt[u] = -1; h.WaitTry[u] = 0; continue; }
+            if (t.Duty == Duty.Leave)
+            {
+                float lx = t.X - b.X, lz = t.Z - b.Z; if (lx * lx + lz * lz < 16) { h.Idle[u] = 0; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; continue; } // there: he waits
+                h.Idle[u] += 1; if (h.Idle[u] < wait) continue; h.Idle[u] = 0; h.WaitTry[u]++; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; // v0.1.8: he could not get there; his next spot
+            }
+            else if (t.Duty is not (Duty.Hold or Duty.Rest) || b.Act != Act.Idle || b.Load != 0) { h.Idle[u] = 0; h.WaitAt[u] = -1; h.WaitTry[u] = 0; continue; }
+            else { h.Idle[u] += 1; if (h.Idle[u] < wait) continue; h.Idle[u] = 0; }
+            // v0.1.8 (item 28): the building he waits by is kept while it stands, so he settles; only a new man, or one whose building fell, chooses again
+            var by = h.WaitAt[u] >= 0 && Find(h.WaitAt[u]) is { } was && WaitsBy(was) ? was : WaitBy(b.X, b.Z, u); if (by is null) { h.WaitAt[u] = -1; continue; }
+            if (by.Number != h.WaitAt[u]) { h.WaitAt[u] = by.Number; h.WaitTry[u] = 0; } if (h.WaitTry[u] >= 3) continue; // three spots he could not reach: he waits where he is
+            var (x, z) = WaitSpot(by, u, h.WaitTry[u]);
             float dx = x - b.X, dz = z - b.Z; if (dx * dx + dz * dz < 6 * 6) continue; // already at his spot (v0.1.8, item 28: was 25 m, so men who stopped work together stayed in a knot)
             t = new Task { Duty = Duty.Leave, X = x, Z = z, Node = -1, Other = by.Number, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + WayAsk(x, z, _tick, b.X, b.Z) };
         }
@@ -192,14 +205,21 @@ public sealed partial class BattleSim
     private bool WaitsBy(Structure s) => s.Side == Side.Humans && s.Stands && !s.Doomed && KindOf(s).Does is Purpose.Home or Purpose.Depot;
 
     /// <summary>v0.1.8 (item 28): labourer u's own spot round building s: all the way round it, works.idleYard metres off its walls, each man at his own angle (the golden angle
-    /// apart, so any few of them spread out) and in one of three rows works.idleGap apart. Never all in one block before the door.</summary>
-    private (float X, float Z) WaitSpot(Structure s, int u)
+    /// apart, so any few of them spread out) and in one of three rows works.idleGap apart. Never all in one block before the door. A spot on another building is passed over for
+    /// the next angle; try moves him on to a later angle after a spot he could not reach.</summary>
+    private (float X, float Z) WaitSpot(Structure s, int u, int tries)
     {
-        var k = KindOf(s); var a = u * 2.3999632f; float dx = MathF.Sin(a), dz = MathF.Cos(a); float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw);
-        float across = dx * c - dz * n, along = dx * n + dz * c; // the way out in the building's own frame (across its front, and out of it)
-        var wall = MathF.Min(k.HalfWide / MathF.Max(1e-3f, MathF.Abs(across)), k.HalfDeep / MathF.Max(1e-3f, MathF.Abs(along))); // how far out its wall is that way
-        var r = wall + MathF.Max(1, _d.Works.IdleYard) + u / 5 % 3 * MathF.Max(1, _d.Works.IdleGap); return (s.X + dx * r, s.Z + dz * r);
+        var k = KindOf(s); float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw); var row = u / 5 % 3 * MathF.Max(1, _d.Works.IdleGap) + MathF.Max(1, _d.Works.IdleYard); (float X, float Z) spot = (s.X, s.Z);
+        for (var step = 0; step < 8; step++)
+        {
+            var a = (u + tries * 3 + step) * 2.3999632f; float dx = MathF.Sin(a), dz = MathF.Cos(a);
+            float across = dx * c - dz * n, along = dx * n + dz * c; // the way out in the building's own frame (across its front, and out of it)
+            var wall = MathF.Min(k.HalfWide / MathF.Max(1e-3f, MathF.Abs(across)), k.HalfDeep / MathF.Max(1e-3f, MathF.Abs(along))); // how far out its wall is that way
+            var r = wall + row; spot = (s.X + dx * r, s.Z + dz * r); if (!OnABuilding(spot.X, spot.Z, s)) return spot;
+        }
+        return spot;
     }
+    private bool OnABuilding(float x, float z, Structure but) { foreach (var o in _w!.Buildings) if (o != but && !o.Ruin && Over(o, x, z)) return true; return false; }
 
     private void Toward(int i, float x, float z) { ref var b = ref _b[i]; float dx = x - b.X, dz = z - b.Z; _task[i] = new Task { Duty = Duty.Go, X = x, Z = z, Node = -1, Other = -1, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + WayAsk(x, z, _tick, b.X, b.Z) }; }
     private void Unwork(int u) { _haul.WorksAt[u] = -1; ref var t = ref _task[FirstWorker + u]; ref var b = ref _b[FirstWorker + u]; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; }
