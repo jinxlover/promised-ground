@@ -225,6 +225,7 @@ Lit small(Event e, uint j)
         // for the whole life), 5 a hot sleeve steams. d = the way the bolt flew (or the muzzle's way; its length less one is how hot the sleeve is), size = how big.
         int mode = int(e.more.w + 0.5);
         vec3 c = e.tint.rgb;
+        float bright = max(e.tint.w, 0.0); // v0.1.7 (item 5): look.bolts.marks, how bright the bloom, sparks and pit glow
         float sleeve = clamp(length(d) - 1.0, 0.0, 1.0);
         d = normalize(d + vec3(1e-5));
         if (mode == 0)
@@ -233,7 +234,7 @@ Lit small(Event e, uint j)
             if (j > 1u || t >= life)
                 return none();
             vec3 hot = mix(c, vec3(1.0, 0.36, 0.08), sleeve * 0.7);
-            return glow(at + d * (0.06 + 0.22 * size * (j == 0u ? 1.0 : 0.5)), at - d * 0.03, (j == 0u ? 0.05 : 0.11) * (0.6 + size), hot, (j == 0u ? 26.0 : 8.0) * (1.0 - t / life), 1.0);
+            return glow(at + d * (0.06 + 0.22 * size * (j == 0u ? 1.0 : 0.5)), at - d * 0.03, (j == 0u ? 0.05 : 0.11) * (0.6 + size), hot, (j == 0u ? 26.0 : 8.0) * (1.0 - t / life) * bright, 1.0);
         }
         vec3 back = normalize(reflect(normalize(d + vec3(1e-4)), vec3(0.0, 1.0, 0.0)) * vec3(0.5, 1.0, 0.5) + vec3(0.0, 0.5, 0.0));
         if (mode == 4 || mode == 5)
@@ -254,7 +255,7 @@ Lit small(Event e, uint j)
                 return none();
             vec3 v = normalize(back + (r.yzw - 0.5) * (mode == 1 ? 1.0 : 1.5)) * (mode == 2 ? 10.0 + 14.0 * r2.x : 5.0 + 8.0 * r2.x);
             float heat = 1.0 - t / life;
-            return glow(at + fly(v, 2.2, vec3(0.0), t), at + fly(v, 2.2, vec3(0.0), max(t - 0.02, 0.0)), 0.016 + 0.01 * size, mix(c, vec3(1.0), 0.35 * heat), (mode == 2 ? 30.0 : 18.0) * heat, 1.0);
+            return glow(at + fly(v, 2.2, vec3(0.0), t), at + fly(v, 2.2, vec3(0.0), max(t - 0.02, 0.0)), 0.016 + 0.01 * size, mix(c, vec3(1.0), 0.35 * heat), (mode == 2 ? 30.0 : 18.0) * heat * bright, 1.0);
         }
         if (j == 7u && mode != 1 || j == 6u && mode == 1)
         {
@@ -263,7 +264,7 @@ Lit small(Event e, uint j)
             if (t >= life)
                 return none();
             float cool = t / life;
-            return glow(at + d * 0.01, at - d * 0.01, 0.03 + 0.03 * size, mix(c, vec3(1.0, 0.3, 0.05), smoothstep(0.0, 0.4, cool)), 10.0 * (1.0 - cool) * (1.0 - cool), 1.0);
+            return glow(at + d * 0.01, at - d * 0.01, 0.03 + 0.03 * size, mix(c, vec3(1.0, 0.3, 0.05), smoothstep(0.0, 0.4, cool)), 10.0 * (1.0 - cool) * (1.0 - cool) * bright, 1.0);
         }
         if (j == 5u && mode != 2 || j == 7u && mode == 1)
         {

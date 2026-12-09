@@ -128,7 +128,7 @@ public sealed unsafe class FxBolts : IParticleEffect, IPostBolts, IDisposable
 
     public void Prepare(in FrameInfo frame)
     {
-        var look = Look.GameLook.Bolts ?? new Look.BoltsLook(); for (var k = 0; k < Weapons; k++) _colour[k] = ColourOf(k, look); _frame.Bolts.Look(_colour, look.Scorch, look.OnSurfaces, look.Soft);
+        var look = Look.GameLook.Bolts ?? new Look.BoltsLook(); for (var k = 0; k < Weapons; k++) _colour[k] = ColourOf(k, look); _frame.Bolts.Look(_colour, look.Scorch, look.OnSurfaces, look.Soft, look.InSmoke);
         var eye = frame.CameraPosition; var n = 0;
         for (var i = 0; i < _all.Length; i++)
         {

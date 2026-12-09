@@ -1917,6 +1917,8 @@
       "emptiesFade": {"name": "Seconds spent cartridges lie", "means": "Seconds a spent cartridge lies before it goes.", "range": [0, 300]},
       "light": {"name": "How brightly a bolt lights", "means": "Its light on the ground, men, bugs and smoke.", "range": [0, 200]},
       "onSurfaces": {"name": "Bolt light on the ground and men", "means": "", "unit": "%", "range": [0, 2]},
+      "inSmoke": {"name": "Bolt light in smoke", "means": "", "unit": "%", "range": [0, 2]},
+      "marks": {"name": "Laser flash and spark brightness", "means": "", "unit": "%", "range": [0, 2]},
       "soft": {"name": "Bolt light grows no stronger within (m)", "means": "", "range": [0.1, 5]},
       "reach.rifle": {"name": "Laser rifle bolt lights within (m)", "means": "", "range": [0, 30]},
       "reach.gun": {"name": "Laser machine gun bolt lights within (m)", "means": "", "range": [0, 30]},

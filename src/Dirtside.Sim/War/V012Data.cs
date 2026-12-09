@@ -100,11 +100,13 @@ public sealed partial class BattleData
     /// v0.1.3 (look, playtest #25/#27): OnSurfaces: the share of a bolt's light that falls on the ground, men and bugs (its light in smoke and air is Light); Soft: within so many metres
     /// of the bolt its light grows no stronger, so a man firing is lit, never bleached.
     /// v0.1.6 (item 5): HeatHits, HeatFade: a body's burns glow in the bolt's colour only once this many hits have come close together; each hit adds one, and what has
-    /// gathered falls to a third in HeatFade seconds. Fewer, slower hits leave only the black scorch.</summary>
+    /// gathered falls to a third in HeatFade seconds. Fewer, slower hits leave only the black scorch.
+    /// v0.1.7 (item 5): InSmoke, the share of a bolt's light that falls on smoke, dust and gas (OnSurfaces is its share on the ground, men and bugs); Marks, how bright
+    /// a laser's muzzle bloom and the sparks and glowing pit of its strike are (1 = as in v0.1.6).</summary>
     public sealed record BoltsLook(BoltColours? ByWeapon = null, float Core = 4, float Sheath = 1.5f, float Halo = 0.6f, int Most = 8192, int DrawnMost = 4096, int LightsMost = 24, float Air = 0.4f,
         float NightAir = 1, float BurnCool = 3, float Scorch = 0.6f, float Smoulder = 4, int Empties = 512, float EmptiesFade = 60, float Light = 40, BoltReach? Reach = null, float Cell = 8,
         int PerCell = 24, int InAir = 16, int InVolume = 8, float Smoke = 0.25f, float Flash = 0.08f, float Muzzle = 0.05f, float SleeveHeat = 6, float ScorchSize = 0.25f,
-        float OnSurfaces = 0.4f, float Soft = 1.5f, float HeatHits = 6, float HeatFade = 1);
+        float OnSurfaces = 0.4f, float Soft = 1.5f, float HeatHits = 6, float HeatFade = 1, float InSmoke = 1, float Marks = 1);
     /// <summary>lasers W2: how far each weapon's bolt lights (m).</summary>
     public sealed record BoltReach(float Rifle = 6, float Gun = 8, float Marksman = 5, float Shortgun = 4, float Pistol = 6);
     public sealed record BoltColours(float[]? Rifle = null, float[]? Pistol = null, float[]? Gun = null, float[]? Marksman = null, float[]? Shortgun = null);

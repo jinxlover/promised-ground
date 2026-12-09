@@ -179,6 +179,7 @@ layout(std430, set = 0, binding = 5) readonly buffer BoltLightBuffer
     uvec4 boltInfo; // x lights, y most a square, z lights that glow in clear air, w lights a volume step takes
     vec4 boltAir;   // x glow in clear air now, y how dark a burn chars a body, z (v0.1.3) the share of their light on surfaces, w metres within which it grows no stronger
     vec4 boltColour[5]; // each weapon's bolt colour: rifle, machine gun, marksman's, short gun, pistol (the burns on bodies glow in it)
+    vec4 boltMore;      // v0.1.7: x the share of their light that falls on smoke, dust and gas (look.bolts.inSmoke), yzw unused
     BoltLight boltLights[];
 };
 layout(std430, set = 0, binding = 6) readonly buffer BoltCellBuffer { uint boltCells[]; };
@@ -222,7 +223,7 @@ vec3 boltInVolume(vec3 p, vec3 dir)
         float g = 0.5, phase = (1.0 - g * g) / (4.0 * PI * pow(max(1.0 + g * g - 2.0 * g * c, 1e-4), 1.5));
         sum += l.colour.rgb * window * window / (d2 + 1.0) * phase * 4.0 * PI;
     }
-    return sum;
+    return sum * boltMore.x; // v0.1.7 (item 5): the share of their light on smoke, dust and gas
 }
 
 // Atlas coordinate of unit box point u in volume slot i (z kept inside the slot so slots never bleed).

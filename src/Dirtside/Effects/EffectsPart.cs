@@ -145,7 +145,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         _shots++; if (h.From.LengthSquared() < 1e-4f) return; var look = BoltLook; var weapon = FxBolts.WeaponOf(h.What); var way = Vector3.Normalize(h.From); var muzzle = c.Place(h.X, h.Z, h.Lift) + way * 0.25f;
         var gun = c.Sim is IChanging { Data: var d } ? weapon == FxBolts.Gun ? d.Gun : d.Rifle : null; var perShot = gun is null ? 0.02f : 1f / MathF.Max(1, gun.Shots * MathF.Max(0.5f, look.SleeveHeat));
         var heat = Heat(h.Body, at, perShot); var colour = FxBolts.ColourOf(weapon, look);
-        _particles.Small(7, muzzle, way * (1 + MathF.Max(0, heat - 0.5f) * 2), weapon == FxBolts.Gun ? 0.8f : 0.5f, look.Muzzle + 0.02f, 0, colour, at, ref _d);
+        _particles.Small(7, muzzle, way * (1 + MathF.Max(0, heat - 0.5f) * 2), weapon == FxBolts.Gun ? 0.8f : 0.5f, look.Muzzle + 0.02f, 0, colour, at, ref _d, look.Marks);
         _bolts.Glow(muzzle + way * 0.2f, weapon, at, MathF.Max(0.01f, look.Muzzle), 1.2f);
         if (heat > 0.85f && _d.Chance(0.15f)) _particles.Small(7, muzzle, Vector3.UnitY, 0.6f, 1.2f, 5, colour, at, ref _d); // the hot sleeve steams
     }
@@ -159,7 +159,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             var i = Find(h.Body, bodies); var metal = false; var size = 0.6f;
             if (i >= 0) { ref readonly var b = ref bodies[i]; var kind = c.Sim.Kinds[b.Kind]; var shell = b.Look < kind.Looks.Count ? kind.Looks[b.Look] : ""; metal = b.Side == Side.Bugs && shell is "iron" or "copper" or "heavy" || kind.Radius >= 1.5f && b.Side == Side.Humans; size = Math.Clamp(kind.Radius, 0.4f, 1.2f); }
             var p = c.Place(h.X, h.Z, MathF.Max(0.1f, h.Lift)) - way * 0.05f;
-            _particles.Small(7, p, way, size, metal ? 1.1f : 0.9f, metal ? 2 : 1, colour, at, ref _d); _bolts.Glow(p, weapon, at, look.Flash, metal ? 1.8f : 1.3f); _hits++; return;
+            _particles.Small(7, p, way, size, metal ? 1.1f : 0.9f, metal ? 2 : 1, colour, at, ref _d, look.Marks); _bolts.Glow(p, weapon, at, look.Flash, metal ? 1.8f : 1.3f); _hits++; return;
         }
         var bolt = BoltData(c, weapon); var from = c.Place(h.X, h.Z, h.Lift); var ground = h.From.Length(); var end = MathF.Max(0.5f, h.Size);
         if (Crowd.HeldView.Current is { Holding: true } held && Crowd.HeldView.Hands.On && Crowd.HeldView.Hands.Body == h.Body && Vector3.DistanceSquared(from, held.Sight) < 9) { var near = held.Sight + way * 0.08f; end = MathF.Max(0.5f, end + Vector3.Dot(from - near, way)); from = near; } // v0.1.2 (humans W5): the driven man's bolt leaves his held laser
@@ -167,7 +167,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         if (h.Other >= 0) return; // it ends in a body: that body's landed Bolt strikes it
         var arrive = at + end / MathF.Max(1, bolt.Speed); var q = from + way * end; var wall = end < ground - 0.75f; if (!wall) q.Y = MathF.Max(q.Y, _ground(q.X, q.Z) + 0.02f);
         if (Vector3.DistanceSquared(q, _c.Camera.Focus) > 400 * 400) return;
-        _particles.Small(7, q, way, 0.5f, wall ? 1.1f : 1.0f, wall ? 2 : 3, colour, arrive, ref _d); _bolts.Glow(q + new Vector3(0, 0.15f, 0), weapon, arrive, look.Flash, 1.2f);
+        _particles.Small(7, q, way, 0.5f, wall ? 1.1f : 1.0f, wall ? 2 : 3, colour, arrive, ref _d, look.Marks); _bolts.Glow(q + new Vector3(0, 0.15f, 0), weapon, arrive, look.Flash, 1.2f);
     }
 
     /// <summary>A body killed by a bolt smoulders: a thin smoke for look.bolts.smoulder seconds (its burns go black: the crowd draws them).</summary>
