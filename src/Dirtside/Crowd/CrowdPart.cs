@@ -315,7 +315,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         for (var s = 0; s < _used; s++) if (_slots[s].Seen != 0 && _slots[s].Seen != c.Sim.Tick) Remove(s);
         Rides(bodies); // v0.1.2 (vehiclelook): every living vehicle on its springs (CrowdRiding.cs)
         WrecksNow(c); // Build 5: the band that picks a damaged model, and the wrecks (CrowdVehicles.cs)
-        _tickTime = c.TickTime; _tubeId = c.Sim is ICommanded steered && steered.Steering() is { Body: >= 0, Word: "Rocket tube" } held ? held.Body : -1; // the driven launcher raised his tube (BattleSim.Steer.cs StanceTube)
+        _tickTime = c.TickTime; _tubeId = c.Sim is ICommanded steered && steered.Steering() is { Body: >= 0, Tube: true } held ? held.Body : -1; // the driven launcher raised his tube (BattleSim.Steer.cs StanceTube)
         foreach (ref readonly var h in c.Sim.Happenings)
         {
             if (h.Kind == HappeningKind.Shot && h.What == 2) { if (Find(h.Body) is >= 0 and var r) _slots[r].RocketAt = c.TickTime; continue; } // Build 4: a rocket left his tube

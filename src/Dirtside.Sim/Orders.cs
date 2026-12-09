@@ -214,12 +214,12 @@ public enum SteerKeys : ushort { None = 0, Fire = 1, Scope = 2, Sprint = 4, Crou
 /// <param name="Rockets">Build 5, the Sower (sower W3): rockets left in the rack; Legs 0 up, 1 going down, 2 down, 3 going up; RackPitch: the rack's elevation (radians); SpreadLong, SpreadWide:
 /// the landing ellipse's half-axes (m) along and across the flight; Rippling: a salvo is leaving now. Its word ("Settling", "Ready", "Turning", "Loading") is <paramref name="Word"/>.</param>
 /// <param name="KickPitch">Build 5 (fp W1): the recoil on the driven man's aim now (radians up; KickYaw to his left): the rules fire along the hands' aim plus this, and it comes back.
-/// Slide: the share of a slide still to go (0 none).</param>
+/// Slide: the share of a slide still to go (0 none). Tube (v0.1.8 ui, item 18): the driven launcher has his tube up; Rounds is then his rockets and Word stays his stance.</param>
 public readonly record struct SteerNow(int Body = -1, bool Able = false, string Why = "", int Rounds = 0, int Magazines = 0, float Reload = 0, float Spread = 0,
     float HullYaw = 0, float TurretYaw = 0, float TurretPitch = 0, float Speed = 0, int Shells = 0, bool Settled = false,
     float Least = 0, float Reach = 0, float LandX = 0, float LandZ = 0, float Flight = 0, bool OnBearing = false, string Word = "",
     int Rockets = 0, byte Legs = 0, float RackPitch = 0, float SpreadLong = 0, float SpreadWide = 0, bool Rippling = false,
-    float KickPitch = 0, float KickYaw = 0, float Slide = 0)
+    float KickPitch = 0, float KickYaw = 0, float Slide = 0, bool Tube = false)
 {
     public static SteerNow Nobody => new(-1);
 }

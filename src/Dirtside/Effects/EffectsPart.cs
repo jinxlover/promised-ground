@@ -280,7 +280,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     /// red strokes mark the cone on the ground (as wide as backCone: it rides in the small event's far), renewed each tick. The rules hurt that man if he fires (BattleSim.Rockets.cs BackBlast).</summary>
     private void Wedge(LiveContext c, ReadOnlySpan<BodyView> bodies)
     {
-        if (c.Sim is not ICommanded cmd) return; var now = cmd.Steering(); if (now.Body < 0 || now.Word != TubeWord) return;
+        if (c.Sim is not ICommanded cmd) return; var now = cmd.Steering(); if (now.Body < 0 || !now.Tube) return; // v0.1.8 (ui, item 18): the tube is SteerNow.Tube, no longer a stance word
         var i = Find(now.Body, bodies); if (i < 0) return; ref readonly var me = ref bodies[i];
         var r = c.Sim is IChanging { Data.Launcher.Rocket: { } rd } ? rd : null; var reach = r?.BackHurt ?? 3; var coneDeg = r?.BackCone ?? 60; var cone = MathF.Cos(coneDeg * 0.5f * MathF.PI / 180); if (reach <= 0) return;
         float bx = -MathF.Sin(me.AimYaw), bz = -MathF.Cos(me.AimYaw); var near = false;
@@ -291,8 +291,6 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         }
         if (near) _particles.Small(5, c.Place(me.X, me.Z, 0.15f), new Vector3(bx, 0, bz), reach, 0.1f, coneDeg, new Vector3(1, 0.1f, 0.05f), c.TickTime, ref _d);
     }
-    /// <summary>The stance word the rules give a driven launcher with his tube up (BattleSim.Steer.cs StanceTube).</summary>
-    private const string TubeWord = "Rocket tube";
 
     private void AddFlash(Vector3 place, float size, float life, double at) { _flashes[_nextFlash] = new Flash { At = at, Place = place, Size = size, Life = life }; _nextFlash = (_nextFlash + 1) % MaxFlashes; }
 

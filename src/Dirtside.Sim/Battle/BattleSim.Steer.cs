@@ -23,7 +23,7 @@ public sealed partial class BattleSim
     private const string SteerNobody = "Nobody there", SteerBug = "Only our own can be driven", SteerDown = "He is down", SteerInside = "Inside: leave it first", SteerOnTruck = "Aboard: get off first",
         SteerPlough = "Construction Vehicles build by themselves", SteerPloughDriven = "Scoop stowed", SteerCargo = "It can't be driven", SteerWorker = "Labourers work by themselves", SteerCrew = "Gun crews serve their gun",
         SteerNoneLeft = "Nobody left to drive", SteerLost = "The vehicle is lost", SteerNoGunner = "Nobody at the gun",
-        StanceStanding = "Standing", StanceCrouching = "Crouching", StanceProne = "Prone", StanceTrench = "In a trench", StanceTube = "Rocket tube", StanceSliding = "Sliding";
+        StanceStanding = "Standing", StanceCrouching = "Crouching", StanceProne = "Prone", StanceTrench = "In a trench", StanceSliding = "Sliding", StanceSprinting = "Sprinting"; // v0.1.8 (ui, items 18, 20): the tube is no stance (SteerNow.Tube says it); sprinting has its word
 
     [Save.Made("the player's hands: held state, not an order; a loaded war starts with nobody driven")] private Sim.Steer _steer;
     [Save.Made("the player's hands: held state")] private int _steerI = -1, _steerId = -1, _steerAsked = -1, _steerGroup = -1;
@@ -69,9 +69,9 @@ public sealed partial class BattleSim
         {
             case SteerMode.Man:
             {
-                var tube = Tube(b); var w = WeaponOf(b); var word = tube ? StanceTube : _steerSlide > 0 ? StanceSliding : b.InTrench ? StanceTrench : (_steerHeld & SteerKeys.Prone) != 0 ? StanceProne : (_steerHeld & SteerKeys.Crouch) != 0 ? StanceCrouching : StanceStanding;
+                var tube = Tube(b); var w = WeaponOf(b); var word = _steerSlide > 0 ? StanceSliding : b.InTrench ? StanceTrench : (_steerHeld & SteerKeys.Prone) != 0 ? StanceProne : (_steerHeld & SteerKeys.Crouch) != 0 ? StanceCrouching : (_steerHeld & SteerKeys.Sprint) != 0 && b.Act == Act.Run ? StanceSprinting : StanceStanding;
                 return new SteerNow(b.Id, true, "", tube ? b.Mounds : b.Rounds, tube ? 0 : b.Mags, (tube ? b.Wait : b.Reload) is var left && left > 0 ? Math.Clamp(1 - left / MathF.Max(0.01f, _steerReloadOf), 0, 1) : 0, HandSpread(_steerI, w), Word: word,
-                    KickPitch: _steerKickPitch, KickYaw: _steerKickYaw, Slide: SteerKick.Slide);
+                    KickPitch: _steerKickPitch, KickYaw: _steerKickYaw, Slide: SteerKick.Slide, Tube: tube);
             }
             case SteerMode.Truck: return SowerNow(_steerI, _steerWord); // Build 5: every armed truck is a Sower now (BattleSim.War.Armed.cs)
             case SteerMode.GunTank: return GunTankNow(_steerI, _steerWord);
