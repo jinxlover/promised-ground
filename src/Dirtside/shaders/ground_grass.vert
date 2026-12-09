@@ -51,7 +51,7 @@ void light(vec3 p, vec3 n, vec3 albedo, float open)
         vec4 lp = frame.pointLights[i * 2]; vec3 to = lp.xyz - p; float d2 = dot(to, to); if (d2 >= lp.w * lp.w) continue; float window = clamp(1.0 - pow(d2 / (lp.w * lp.w), 2.0), 0.0, 1.0);
         sunlit += albedo * (0.4 + 0.6 * max(dot(n, to * inversesqrt(max(d2, 1e-4))), 0.0)) * frame.pointLights[i * 2 + 1].rgb * window * window / (d2 + 1.0);
     }
-    air = hazed(vec3(0.0), p); skylit.w = clamp(dot(hazed(vec3(1.0), p) - air, vec3(1.0 / 3.0)), 0.0, 1.0);
+    air = hazed(vec3(0.0), p); skylit.w = clamp(dot(hazeKeep(p), vec3(1.0 / 3.0)), 0.0, 1.0); // v0.2 (Step 2a): was hazed(1) - air, the same
 }
 
 void main()
