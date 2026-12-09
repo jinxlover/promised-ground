@@ -148,8 +148,8 @@ def write(models_in, out_dir, kind, ending, js, binary, prim, A, tris, body):
 
 
 # v0.1.2 humans (B4 stand-in 12, B16 4.2): first person for every kind of soldier that can be driven. Name: (the body his arms are cut from, what he holds on the Rifle joint).
-# Lasers keep their own textures (own.<set>@<weapon>, MeshPass.OwnSetFolder); the flamer's flamer is on his body already; the launcher shoulders his tube (held_tube, placed as
-# CrowdPart places it: TubeBack behind the rifle's place, TubeLift above). Workers can't be driven (BattleSim.Steer CanSteer), so they have none.
+# Lasers keep their own textures (own.<set>@<weapon>, MeshPass.OwnSetFolder); the flamer's flamer is on his body already; the launcher shoulders his tube (placed as
+# CrowdPart places it: TubeBack behind the Rifle joint; v0.1.6: his tube clips lay it on his shoulder). Workers can't be driven (BattleSim.Steer CanSteer), so they have none.
 # v0.1.5 (fp): every laser held in first person is its first-person variant (build_lasers.py <name>_fp: iron sights on one line, rounded edges).
 # v0.1.5 (fp, round 12): the flamer holds his own first-person flamer and the launcher his first-person tube (build_lasers.py tube_fp, flamer_fp), each in its own baked sets:
 # the tube wore plain library paints and the flamer's flamer his body sheet's black iron. The flamer's crowd flamer is cut from his first-person arms.
@@ -160,7 +160,8 @@ LEGS = ["soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", 
 # v0.1.5 (v015-fp): his body below the eye ends at the top of his helmet (bind height, m): the sergeant's number board stands above it on its staff and, when he leans
 # to reload or out of a window, came over his head into the eye's view (V015FirstPersonTests). The staff stays on his back.
 LEGS_TOP = 1.9
-TUBE_BACK, TUBE_LIFT = 0.2, 0.09  # CrowdPart TubeBack, TubeLift
+TUBE_BACK = 0.10  # CrowdPart TubeBack, mixamo_clips.TUBE_BACK (v0.1.6 fp: the tube clips lay it on his shoulder; the old lift is gone)
+TUBE_HELD = {"Aim": "tube_aim", "Fire": "tube_fire", "Reload": "tube_reload", "Run": "tube_run"}  # v0.1.6 (fp): the launcher's held view plays his tube clips (CrowdSource.Held)
 TUBES = ("held_tube", "weapon_tube_fp")  # placed as CrowdPart places the launcher's tube
 
 
@@ -169,10 +170,9 @@ def held(models, name, A, tris, ibm, rifle):
     import numpy as np
     sys.path.insert(0, HERE); import menglb as G
     w = G.load(os.path.join(models, name + ".glb")); B = np.linalg.inv(ibm[rifle]); out = []
-    lift = np.zeros(3); shift = np.zeros(3)
-    if name in TUBES: shift = np.array([0, -TUBE_BACK, 0.018]); lift = np.array([0, TUBE_LIFT, 0])
+    shift = np.array([0, -TUBE_BACK, 0.0]) if name in TUBES else np.zeros(3)
     for p in w["lods"][0]:
-        a = p["attr"]; n = len(a["POSITION"]); pos = (B[:3, :3] @ (a["POSITION"] + shift).T).T + B[:3, 3] + lift
+        a = p["attr"]; n = len(a["POSITION"]); pos = (B[:3, :3] @ (a["POSITION"] + shift).T).T + B[:3, 3]
         nor = (B[:3, :3] @ a["NORMAL"].T).T; tan = a.get("TANGENT"); tan = np.c_[(B[:3, :3] @ tan[:, :3].T).T, tan[:, 3]] if tan is not None else np.tile([1, 0, 0, 1.0], (n, 1))
         uv = a.get("TEXCOORD_0", np.zeros((n, 2)))
         mat = copy.deepcopy(w["materials"][p["material"]]); nm = mat.get("name", "")
@@ -199,10 +199,10 @@ def build(kinds, models_in, out_dir):
         held_hands = None
         grip = GR.GRIP_OF.get(weapon) or {"soldier_flame": "flamer", "soldier_launcher": "tube"}.get(kind)  # v0.1.5 (fp): the flamer's and the launcher's hands on their own grips too
         if grip:  # v0.1.5 (fp): hands made round this weapon's grip and fore-end in the aim clip's first frame
-            clip_body = {"soldier_officer": "soldier_sergeant"}.get(src, src); clip = json.load(open(os.path.join(models_in, src + ".body.json")))["acts"]["Aim"]["clip"]
-            shift = m["ibm"][rifle][:3, :3] @ np.array([0, TUBE_LIFT, 0]) if grip == "tube" else np.zeros(3)  # held(): the tube is lifted in his bind space
+            clip_body = {"soldier_officer": "soldier_sergeant"}.get(src, src); clip = TUBE_HELD["Aim"] if grip == "tube" else json.load(open(os.path.join(models_in, src + ".body.json")))["acts"]["Aim"]["clip"]
+            shift = np.zeros(3)  # v0.1.6 (fp): fp_grip's tube grips are in the Rifle joint's frame already (the old bind-space lift is gone)
             if weapon:  # the weapon in its own frame on the Rifle joint, as held() places it, for the hands' contact shading
-                wg = G.load(os.path.join(models_in, weapon + ".glb")); sh0 = np.array([0, -TUBE_BACK, 0.018]) + shift if weapon in TUBES else np.zeros(3); wp, wt = [], []
+                wg = G.load(os.path.join(models_in, weapon + ".glb")); sh0 = np.array([0, -TUBE_BACK, 0.0]) if weapon in TUBES else np.zeros(3); wp, wt = [], []
                 for q in wg["lods"][0]: wt.append(q["idx"].reshape(-1, 3).astype(np.int64) + sum(len(x) for x in wp)); wp.append(q["attr"]["POSITION"] + sh0)
                 wgeo = (np.vstack(wp), np.vstack(wt))
             else:  # the flamer's flamer: his own triangles on the Rifle joint
@@ -223,12 +223,14 @@ def build(kinds, models_in, out_dir):
                 m["materials"].append(mat); prims.append({"attr": attr, "idx": idx, "material": len(m["materials"]) - 1})
             spec = os.path.join(models_in, weapon + ".weapon.json")
             if os.path.exists(spec):
-                pts = json.load(open(spec))["points"]; body = copy.deepcopy(body); body["muzzle"] = pts["muzzle"] if weapon not in TUBES else [pts["muzzle"][0], pts["muzzle"][1] - TUBE_BACK, pts["muzzle"][2] + 0.018]
+                pts = json.load(open(spec))["points"]; body = copy.deepcopy(body); back = TUBE_BACK if weapon in TUBES else 0.0  # the tube's points on the Rifle joint
+                body["muzzle"] = [pts["muzzle"][0], pts["muzzle"][1] - back, pts["muzzle"][2]]
                 for k in ("sight", "sight_front"):  # v0.1.5 (fp): its own iron sights, which HeldView lines up with the eye
-                    if k in pts: body[k] = pts[k]; body.setdefault("sockets", {})[k] = "Rifle"
-            elif weapon == "held_tube": body = copy.deepcopy(body); body["muzzle"] = [0, 0.75 - TUBE_BACK, 0.018]
+                    if k in pts: body[k] = [pts[k][0], pts[k][1] - back, pts[k][2]]; body.setdefault("sockets", {})[k] = "Rifle"
+            elif weapon == "held_tube": body = copy.deepcopy(body); body["muzzle"] = [0, 0.75 - TUBE_BACK, 0.0]
+            if grip == "tube": body = copy.deepcopy(body); body["held"] = dict(TUBE_HELD)  # v0.1.6 (fp): the tube on his shoulder in the held view too
         clips_of = {"soldier_officer": "soldier_sergeant"}.get(src, src)
-        if grip and os.path.exists(os.path.join(ROOT, "assets", "anim", f"{clips_of}_fp_reload.wlanim")):  # v0.1.5 (fp): his reload as the eye sees it (fp_clips.py)
+        if grip and grip != "tube" and os.path.exists(os.path.join(ROOT, "assets", "anim", f"{clips_of}_fp_reload.wlanim")):  # v0.1.5 (fp): his reload as the eye sees it (fp_clips.py)
             body = copy.deepcopy(body); body["acts"]["Reload"] = dict(body["acts"]["Reload"], clip="fp_reload")
         m["lods"] = [prims for _ in m["lods"]]; path = os.path.join(out_dir, kind + ".fp.glb"); G.save(m, path, "Dirtside build_fp.py")
         b = copy.deepcopy(body); b["_"] = (f"{kind}'s arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from {src}. It plays {src}'s clips and wears its textures (CrowdKind.ViewOf); "

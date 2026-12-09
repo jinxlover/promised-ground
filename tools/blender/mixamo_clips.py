@@ -331,8 +331,8 @@ def retarget(name, c, who):
 # ahead: his aim, level; carry: his chest's forward; each raised by "pitch" degrees; "square": the rifle's bladed chest turned to face the aim first), the tube laid on the top of his right shoulder (started at SHOULDER on the collarbone, then let down until it rests on his skin and pushed
 # out of his neck, head and shoulder), then both hands put on its grips by IK: the left on the tube where the rifle's handguard would be, the right round the trigger grip.
 # "reload": his right hand goes to the back of the tube (a fresh rocket) and back while the tube dips by "dip" degrees.
-TUBE_BACK = 0.08                        # the tube's own origin, behind the Rifle joint along the bore (m): his left hand 0.37 m along it, the right on the grip at 0.21
-TUBE_REST = -0.05                       # where along the tube (its own y) it rests on the shoulder: the rubber pad (build_lasers.build_tube), just behind the grip
+TUBE_BACK = 0.10                        # the tube's own origin, behind the Rifle joint along the bore (m): his left hand 0.39 m along it, the right on the grip at 0.21
+TUBE_REST = -0.15                       # where along the tube (its own y) it rests on the shoulder: the rubber pad (build_lasers.build_tube), 0.36 m behind the grip
 TUBE_R = 0.05                           # the tube's radius with its clamp bands
 TUBE_SPAN = (-0.62, 0.55)               # the tube's length, its own y
 SHOULDER = np.array([-0.005, 1.545, 0.17])   # start: above his right collarbone (bind, m; +X forward, +Z right)

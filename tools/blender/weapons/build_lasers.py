@@ -303,6 +303,9 @@ def build_cartridge():
     print(f"[lasers] spent_cartridge: {common.triangle_count(obj)} tris"); return path
 
 
+TUBE_SIGHT = (0.0, -0.16, 0.074)  # v0.1.6 (fp): the rear ring's middle; the frame's post tip is (0, 0.116, 0.074): the sight line, parallel to the bore
+
+
 def build_tube(fine=True):
     """The launcher's tube, as held_tube (humans/build_held.py) but made to be seen at the eye: a 1.1 m tube in a dark coat with two steel clamp bands, the olive
     warhead in front, the orange band and an open venturi at the back, a frame sight, the wooden trigger grip (his right hand's) with its trigger in a guard, a rubber shoulder pad."""
@@ -321,11 +324,16 @@ def build_tube(fine=True):
     g.box((-0.010, 0.185, -0.125), (0.010, 0.215, -0.040), "wood", rot=Matrix.Rotation(deg(-15), 3, "X"), pivot=V((0, 0.2, -0.045)))
     g.pipe([(0, 0.222, -0.046), (0, 0.262, -0.068), (0, 0.256, -0.090), (0, 0.205, -0.094)], 0.0028, "steel", n=6)  # the trigger guard
     g.box((-0.003, 0.231, -0.080), (0.003, 0.239, -0.050), "steel", rot=Matrix.Rotation(deg(14), 3, "X"), pivot=V((0, 0.235, -0.050)))  # the trigger
-    g.box((-0.022, -0.30, -0.062), (0.022, -0.14, -0.040), "rubber")                                           # the shoulder pad under the tube, on his shoulder
+    g.box((-0.022, -0.24, -0.062), (0.022, -0.06, -0.040), "rubber")                                           # the shoulder pad under the tube, on his shoulder (v0.1.6: where the
+                                                                                                                # tube clips rest it, mixamo_clips.TUBE_REST -0.15)
     g.box((-0.013, 0.08, 0.043), (0.013, 0.16, 0.050), "steel")                                                # the sight's foot on the tube
     for x in (-1, 1): g.box((x * 0.0105, 0.11, 0.050), (x * 0.0135, 0.122, 0.096), "gun")                    # its frame: two posts
     g.box((-0.0135, 0.11, 0.092), (0.0135, 0.122, 0.096), "gun"); g.box((-0.0012, 0.112, 0.074), (0.0012, 0.120, 0.092), "steel")  # the bar and its post
     for y in (0.09, 0.15): g.cyl((0, y, 0.050), (0, y, 0.053), 0.003, "steel", n=6)
+    # v0.1.6 (fp; GAME_BIBLE 8.26): the rear sight ring a hand's width behind the frame, its middle on the post's tip's line (TUBE_SIGHT), on a stem from its own foot
+    g.box((-0.010, -0.178, 0.043), (0.010, -0.142, 0.050), "steel")
+    g.box((-0.0022, -0.1615, 0.050), (0.0022, -0.1585, 0.0655), "gun")
+    g.ring_band((0, -0.16, TUBE_SIGHT[2]), (0, 1, 0), 0.0045, 0.0095, 0.003, "gun", n=16)
     return fine_finish(g, {})
 
 
@@ -354,7 +362,9 @@ def build_other(key):
         alb, rough, metal = LOOKS[st]; common.write_flat_set(model, st, size, alb, rough, metal, overwrite=True)
     lo, hi = w44.bounds(obj); tris = common.triangle_count(obj); obj.matrix_world = w44.TO_BLENDER
     common.export_glb([obj], os.path.join(common.MODELS, model + ".glb"), max_tris=30000)
-    data = {"id": key, "model": model + ".glb", "kind": key[:-3], "attach": "Rifle", "points": {"muzzle": [0.0, muzzle, mz], "muzzle_dir": [0.0, 1.0, 0.0]},
+    points = {"muzzle": [0.0, muzzle, mz], "muzzle_dir": [0.0, 1.0, 0.0]}
+    if key == "tube_fp": points.update(sight=list(TUBE_SIGHT), sight_front=[0.0, 0.116, TUBE_SIGHT[2]])  # v0.1.6 (fp): the rear ring and the frame's post, which HeldView lines up with the eye
+    data = {"id": key, "model": model + ".glb", "kind": key[:-3], "attach": "Rifle", "points": points,
             "ragdoll_box": {"centre": w44.r5((lo + hi) / 2), "half_extents": w44.r5((hi - lo) / 2), "note": "box in the model frame (before the hold offset)"},
             "dimensions": {"length_m": round(float(max(hi - lo)), 4), "bounds_min": w44.r5(lo), "bounds_max": w44.r5(hi)}, "triangles": tris,
             "own_sets": {st: {"size": sizes[st]} for st in sorted(sizes)}, "for": "the first-person view only (tools/blender/humans/build_fp.py); the crowd keeps its own"}

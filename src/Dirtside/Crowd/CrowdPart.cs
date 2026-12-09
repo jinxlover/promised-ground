@@ -102,7 +102,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// launcher.rocket.reloadShown, 3 s, plus his fumbling); how far off a shouldered tube is still drawn. v0.1.6 (fp, owner: "needs to be held over the shoulder not under the arm
     /// like a rifle"): his tube clips (tools/blender/mixamo_clips.py mode T: soldier_rifle_tube_*) lay the Rifle joint where his left hand holds the tube on his shoulder; the tube's
     /// own middle is TubeBack behind that joint along its bore (mixamo_clips.TUBE_BACK, build_fp.TUBE_BACK). The rifle's kick and the old lift are gone: the clips' fire jolts him.</summary>
-    private const float TubeHold = 4.5f, TubeBack = 0.08f, TubeFar = 220;
+    private const float TubeHold = 4.5f, TubeBack = 0.10f, TubeFar = 220;
     /// <summary>The launcher's tube slung across his back, warhead over the left shoulder (held_tube.glb's size), as a piece of kit on Spine2: v0.1.5 (fp) names it so the first-person
     /// check (V015FirstPersonTests: nothing of his own in the eye's view) covers it too.</summary>
     public static readonly KitPiece SlungTube = new("tube", "Spine2", new(0.108f, 1.11f, 0.108f), new(-0.2f, 1.2f, 0), new(-0.6f * 180 / MathF.PI, 0, 0), "held_tube");

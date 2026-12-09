@@ -19,8 +19,9 @@ GRIPS = {
     "pistol": dict(top=(0, -0.012, -0.032), bottom=(0, -0.048, -0.113), hw=0.0175, hd=0.023, trigger=(0.0, 0.031, -0.045), fore=(0.150, 0.205, 0.009, 0.027, 0.042)),
     # v0.1.5 (fp): the flamer's flamer (on his body, suit.py): its slanted grip, and the left hand round the barrel and the fuel line under it.
     "flamer": dict(top=(0, 0.010, -0.030), bottom=(0, -0.066, -0.112), hw=0.017, hd=0.022, trigger=(0.0, 0.040, -0.045), fore=(0.300, 0.390, 0.0, 0.022, 0.028)),
-    # The launcher's tube (held_tube, as build_fp.held places it: TUBE_BACK behind, TUBE_LIFT above; build_fp adds the lift): the right hand on its front grip, the left under the tube.
-    "tube": dict(top=(0, 0.006, -0.040), bottom=(0, -0.012, -0.105), hw=0.016, hd=0.020, trigger=(0.0, 0.035, -0.052), fore=(0.240, 0.330, 0.018, 0.047, 0.047)),  # round 12: round the tube's own axis (0.018 up), not 1.8 cm under it
+    # The launcher's tube (weapon_tube_fp, as build_fp.held places it: TUBE_BACK 0.10 behind the Rifle joint, its axis at z 0; v0.1.6: on his shoulder in his tube clips): the right
+    # hand round its trigger grip (the tube's own y 0.206 top, 0.188 bottom), the left under the tube where the rifle's handguard would be (mixamo_clips.tube_place puts it there).
+    "tube": dict(top=(0, 0.106, -0.058), bottom=(0, 0.088, -0.123), hw=0.016, hd=0.020, trigger=(0.0, 0.135, -0.070), fore=(0.245, 0.335, 0.0, 0.047, 0.047)),
 }
 GRIP_OF = {"weapon_laser_rifle_fp": "rifle", "weapon_laser_marksman_fp": "rifle", "weapon_laser_shortgun_fp": "rifle", "weapon_laser_gun_fp": "gun", "weapon_laser_pistol_fp": "pistol"}
 

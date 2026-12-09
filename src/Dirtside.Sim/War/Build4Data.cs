@@ -20,11 +20,12 @@ public sealed partial class BattleData
     /// picture (KickBack m, KickUp degrees, KickBackSights m, Settle s, ViewShake degrees); recoil that moves the real aim (KickPitch, KickYaw degrees a shot; Recover degrees a second back);
     /// SprintDrop (m) and SprintTilt (degrees): the arms while sprinting; Slide: seconds of a slide, SlideSpeed: share of the run speed; HitMark, KillMark: seconds the marks show;
     /// the legs view: EyeForward (m the eye sits ahead of the body's middle) and BodyDown (m of body drawn below the eye). v0.1.5: EyeRelief (m from the eye to a weapon's own rear sight
-    /// down the sights, when its first-person model has sights); HipTurn (degrees at the hip: muzzle right, muzzle up, cant); SprintTurn (degrees sprinting, the same way round, on the run clip's own carry).</summary>
+    /// down the sights, when its first-person model has sights); HipTurn (degrees at the hip: muzzle right, muzzle up, cant); SprintTurn (degrees sprinting, the same way round, on the run clip's own carry).
+    /// v0.1.6 (fp): TubeHip (m right, up, ahead of the eye): where the launcher's tube joint sits off the sights, on his shoulder (his own held clips; no hip turn, no sprint turn).</summary>
     public sealed record HeldData(float ViewFov = 55, float Near = 0.02f, float WorldNear = 0.08f, float[]? Hip = null, float[]? Sights = null, float AdsTime = 0.18f, float BobHeight = 0.012f,
         float BobSide = 0.008f, float Breath = 0.003f, float Lag = 0.06f, float KickBack = 0.035f, float KickUp = 1.2f, float KickBackSights = 0.02f, float Settle = 0.12f, float ViewShake = 0.3f,
         float KickPitch = 0.6f, float KickYaw = 0.25f, float Recover = 6, float SprintDrop = 0.12f, float SprintTilt = 25, float Slide = 0.8f, float SlideSpeed = 1.3f, float HitMark = 0.15f,
-        float KillMark = 0.5f, float EyeForward = 0.12f, float BodyDown = 1.2f, float EyeRelief = 0.15f, float[]? HipTurn = null, float[]? SprintTurn = null);
+        float KillMark = 0.5f, float EyeForward = 0.12f, float BodyDown = 1.2f, float EyeRelief = 0.15f, float[]? HipTurn = null, float[]? SprintTurn = null, float[]? TubeHip = null);
     /// <summary>Build 5: the Sower driven by hand (sower W3): its aim view's field of view (degrees).</summary>
     public sealed record SteerRocketData(float ScopeFov = 20);
     /// <summary>The gun truck driven by hand: gun traverse (rad/s), the gunner's sight (degrees), how its steering falls with speed.</summary>

@@ -13,7 +13,7 @@ import build_soldier_1944 as S  # noqa: E402
 import suit_paint  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-TUBE_BACK = 0.08  # CrowdPart.TubeBack, mixamo_clips.TUBE_BACK
+TUBE_BACK = 0.10  # CrowdPart.TubeBack, mixamo_clips.TUBE_BACK
 
 
 def rifle_world(clip, frac):

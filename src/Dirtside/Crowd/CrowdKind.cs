@@ -32,6 +32,9 @@ public sealed record CrowdSource(Model Model, AnimClip[] Clips, Dictionary<strin
     public Dictionary<string, int> Extra { get; init; } = [];
     /// <summary>Parts always put away (body.json "stowed": the worker's rifle). Never a wound.</summary>
     public string[] Stowed { get; init; } = [];
+    /// <summary>v0.1.6 (fp): a first-person model's own clips for the held view, by act (body.json "held": {"Aim": "tube_aim", ...}, each one of its extras): the launcher's
+    /// arms hold the tube on his shoulder, not where the rifleman's clips hold a rifle. Empty: the held view plays the acts' clips.</summary>
+    public Dictionary<string, int> Held { get; init; } = [];
 }
 
 /// <summary>One kind ready to draw: packed levels of detail, every clip baked to rows of joint matrices, acts by number.</summary>
@@ -223,7 +226,10 @@ public sealed partial class CrowdKind
                 { Own = pa.TryGetProperty("own"u8, out var own) ? new Vector4(Colour(own), 1) : default, Machine = pa.GetProperty("zones"u8).GetString() == "machine" }; // Build 4: the worker's smock, its own zone (default pale)
             }
             string[] stowed = root.TryGetProperty("stowed"u8, out var st) ? [.. st.EnumerateArray().Select(j => j.GetString()!)] : [];
-            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra, Stowed = stowed };
+            var held = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            if (root.TryGetProperty("held"u8, out var he)) foreach (var h in he.EnumerateObject()) // v0.1.6 (fp): a listed clip that isn't one of his extras is a load error naming the file
+                    held[h.Name] = extra.TryGetValue(h.Value.GetString()!, out var hc) ? hc : throw new AssetException(json, $"the held clip '{h.Value.GetString()}' is not one of its extras");
+            return new CrowdSource(model, [.. clips], acts, parts, sockets, looks, glow, false) { Points = points, Coat = coat, Extra = extra, Stowed = stowed, Held = held };
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IOException or IndexOutOfRangeException or ArgumentException)
         {

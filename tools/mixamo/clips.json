@@ -482,14 +482,14 @@
    "seq": 19,
    "name": "Rifle Run, the tube on his shoulder (v0.1.6 fp)",
    "mode": "T",
-   "tube": "carry",
-   "pitch": 6,
+   "tube": "ahead",
+   "pitch": 4,
    "loop": true,
    "travel": "walk",
    "only": [
     "soldier_rifle"
    ],
-   "upright": true
+   "square": -25
   },
   "tube_crouch_walk": {
    "seq": 144,
@@ -514,7 +514,7 @@
    "only": [
     "soldier_rifle"
    ],
-   "square": -8
+   "square": -15
   },
   "tube_fire": {
    "seq": 2,
@@ -525,7 +525,7 @@
    "only": [
     "soldier_rifle"
    ],
-   "square": -8
+   "square": -15
   },
   "tube_reload": {
    "seq": 176,
@@ -550,7 +550,7 @@
    "only": [
     "soldier_rifle"
    ],
-   "square": -8
+   "square": -15
   },
   "tube_kneel_fire": {
    "seq": 49,
@@ -561,7 +561,7 @@
    "only": [
     "soldier_rifle"
    ],
-   "square": -8
+   "square": -15
   },
   "tube_prone_aim": {
    "seq": 148,

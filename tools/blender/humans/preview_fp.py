@@ -43,9 +43,11 @@ def main():
     pb = rig.pose.bones.get("Rifle"); grip = rig.matrix_world @ pb.head if pb else Vector((0.3, 0, 1.3))
     # From the eye, as HeldView puts the weapon (steer.json held: hip, eyeRelief, viewFov; the hip turn left out): the weapon's frame is its Rifle bone's.
     import json
-    h = json.load(open(os.path.join(ROOT, "data", "battle", "steer.json")))["steer"]["held"]; hip = h["hip"]; Rw = rig.matrix_world @ pb.matrix if pb else Matrix.Identity(4)
+    h = json.load(open(os.path.join(ROOT, "data", "battle", "steer.json")))["steer"]["held"]; Rw = rig.matrix_world @ pb.matrix if pb else Matrix.Identity(4)
+    fb = json.load(open(os.path.join(ROOT, "assets", "models", kind + ".fp.body.json"))); own = "held" in fb  # v0.1.6 (fp): the launcher's tube: held.tubeHip, its own sights
+    hip = h["tubeHip"] if own else h["hip"]; rear = fb.get("sight", [0, -0.012, 0.094])
     G2B = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))  # the weapon frame's axes in Blender (x right, y along the bore, z up) are the bone's own
-    for name, local in (("y_eye_hip", Vector((-hip[0], -hip[2], -hip[1]))), ("z_eye_sights", Vector((0, -0.012 - h["eyeRelief"], 0.094)))):
+    for name, local in (("y_eye_hip", Vector((-hip[0], -hip[2], -hip[1]))), ("z_eye_sights", Vector((rear[0], rear[1] - h["eyeRelief"], rear[2])))):
         cam.location = Rw @ local; fwd = (Rw.to_3x3() @ Vector((0, 1, 0))).normalized(); up = (Rw.to_3x3() @ Vector((0, 0, 1))).normalized()
         cam.rotation_euler = fwd.to_track_quat("-Z", "Y").to_euler(); cam.data.sensor_fit = "VERTICAL"; cam.data.angle_y = math.radians(h["viewFov"]); cam.data.clip_start = 0.01
         sc.render.resolution_x, sc.render.resolution_y = 1280, 720; sc.render.filepath = os.path.join(out, f"{kind}_{clip}_{name}.png"); bpy.ops.render.render(write_still=True)
