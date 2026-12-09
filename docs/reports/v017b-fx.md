@@ -17,6 +17,9 @@ From the lead's night spectate run (E:/Dirtside-data/v017-play). Builds clean. N
 - Fix: look.day.plantGlow 0.5 -> 0.2, look.day.plants 24 -> 16 a square of 8 m.
 - Lilac wash over the ground (d): mostly the same bolt glow in the air as item 1 (red machine-gun bolts and blue rifle bolts together make lilac). The fix in item 1 should take most of it away. Proposed only, not changed: if the lead still sees a lilac wash, try look.bolts.nightAir 0.64 -> 0.45, then night exposure (look.day.keys "night") 3.0 -> 2.4.
 
+- Review fix: the code defaults (V012Data.cs DayLook) now match the data too: PlantGlow 0.2, Plants 16, so a missing or partial look.day can't bring the bright, dense plants back.
+- Not settled: the reviewer saw that in (c) and (d) some pale flakes are flat, angular and a metre or so across, bunched round bursts and craters, where plants die (burnt or pressed soil). Those may not be plants. I checked the likely ones in code: lying gore pieces (gore_piece*.frag) are lit like everything else and have no glow; blast clods and snow puffs are short-lived particles. Bug-juice stains (gore_stain.frag via shadeFluid) are metallic and glossy, and a point light near them (blasts, spotlight pools) gives a mirror highlight of up to 40x; that is the strongest suspect, but I could not prove it without running the game, so nothing was changed for it. Lead: in a view like (d), check whether pale shards are still left near the bursts after this build, and whether they sit on purple juice stains.
+
 ## View.cs
 Not touched.
 
