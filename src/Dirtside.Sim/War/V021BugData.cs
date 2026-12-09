@@ -10,6 +10,7 @@ public sealed partial class BattleData
 
     /// <summary>NestPsybugs: Psybugs a new nest is born with; PsybugsMost: room for Psybugs in a nest; Psybug: the price of one, grown at the nearest place of the Hive; JoinReach: m from its
     /// nest's middle at which a walking Psybug has joined; GrowReach: m from a nest carrying a Psybug in which bug buildings may be grown outside every circle; PointsBug, PointsHuman: lesson
-    /// points for each body carried home; QueueMost: nests waiting at one place (16 at most: the queue's fixed size).</summary>
-    public sealed record BugPlayerData(int NestPsybugs, int PsybugsMost, PriceData Psybug, float JoinReach, float GrowReach, int PointsBug, int PointsHuman, int QueueMost);
+    /// points for each body carried home; QueueMost: nests waiting at one place (16 at most: the queue's fixed size).
+    /// PlaceReach: m from a place within which a bug building the person grows belongs to it (v021-bugsim's own number: hive.place counts bugs, not metres).</summary>
+    public sealed record BugPlayerData(int NestPsybugs, int PsybugsMost, PriceData Psybug, float JoinReach, float GrowReach, int PointsBug, int PointsHuman, int QueueMost, float PlaceReach);
 }

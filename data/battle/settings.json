@@ -2056,7 +2056,8 @@
       "growReach": {"name": "Bug buildings grow within this of a nest with a Psybug (m)", "means": "Outside every circle.", "range": [0, 1000]},
       "pointsBug": {"name": "Lesson points for a bug carried home", "means": "", "step": 1, "range": [0, 50]},
       "pointsHuman": {"name": "Lesson points for one of theirs carried home", "means": "", "step": 1, "range": [0, 100]},
-      "queueMost": {"name": "Nests waiting at one place", "means": "", "step": 1, "range": [1, 16]} } },
+      "queueMost": {"name": "Nests waiting at one place", "means": "", "step": 1, "range": [1, 16]},
+      "placeReach": {"name": "A bug building belongs to a place within (m)", "means": "", "range": [50, 3000]} } },
     {"tab": "The Hive", "group": "Scouts", "at": "hive.hive.opening", "track": "bugs", "numbers": {
       "scouts": {"name": "Scout groups out from a colony at once", "means": "", "step": 1, "range": [0, 10]},
       "scoutSize": {"name": "Bugs in a scout group", "means": "", "step": 1, "range": [0, 30]},
