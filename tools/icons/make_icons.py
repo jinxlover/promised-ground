@@ -294,8 +294,13 @@ def _lump(p, x, y, r, c, k=0):
 
 
 def good_coal(p):
-    for x, y, r, k in ((40, 86, 26, 0), (86, 88, 24, 1.3), (62, 56, 26, 2.1)): _lump(p, x, y, r, (44, 42, 46), k)
-    for x, y in ((34, 76), (80, 80), (56, 46)): p.line([(x, y), (x + 9, y - 3)], (120, 120, 130), 3, ink=False)
+    # v0.1.8 round 2 (item 9): near black on the dark panels it vanished: a pale rim round the heap, the lumps a shade lighter and their glints brighter.
+    lumps = ((40, 86, 26, 0), (86, 88, 24, 1.3), (62, 56, 26, 2.1))
+    for x, y, r, k in lumps:
+        pts = [(x + math.cos(a) * (r + 5) * (0.75 + 0.25 * math.sin(a * 3 + k)), y + math.sin(a) * (r + 5) * (0.7 + 0.3 * math.cos(a * 2 + k))) for a in [i * math.tau / 7 for i in range(7)]]
+        p.d.polygon(p.p(pts), fill=(176, 172, 164, 255))
+    for x, y, r, k in lumps: _lump(p, x, y, r, (66, 64, 72), k)
+    for x, y in ((34, 76), (80, 80), (56, 46)): p.line([(x, y), (x + 9, y - 3)], (190, 190, 204), 3, ink=False)
 
 
 def good_food(p):
