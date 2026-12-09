@@ -52,14 +52,23 @@ public sealed class WarLabels : IPlayPart
         else for (var n = 0; n < _seen.Count; n++)
         {
             ref readonly var b = ref all[_seen[n].At]; var label = b.Number == c.ChosenBuilding || b.Number == shown; if (label) { One(c, ui, war, s, b, _seen[n].Where, w, fade, shown, false); continue; }
-            if (w < SignsFrom && b.Side == Side.Humans && b.Built >= 1 && !b.Ruin && (b.Why != "" || b.HealthFull > 0 && b.Health / b.HealthFull < Damaged)) Pip(ui, _seen[n].Where, fade); // v0.1.2 (rtsui; issue 14): a damaged one too // our finished building with a problem: "!" and no words
+            if (w < SignsFrom && b.Side == Side.Humans && b.Built >= 1 && !b.Ruin && (b.Why != "" || b.HealthFull > 0 && b.Health / b.HealthFull < Damaged)) Pip(ui, _seen[n].Where, fade, b); // v0.1.2 (rtsui; issue 14): a damaged one too // our finished building with a problem: "!" and no words
         }
         if (shown >= PatchBase) Patch(c, ui, war, shown - PatchBase, fade);
     }
 
     /// <summary>The small amber "!" the far signs use, over a building, with no words.</summary>
     private static float Damaged => InterfaceData.Now.Rts.Damaged;
-    private static void Pip(IUi ui, Vector2 at, float fade) { var a = fade; ui.Box(at + new Vector2(-5, -12), new Vector2(10, 13), Amber with { W = a }, 2); ui.TextAt(at + new Vector2(0, -6), "!", new Vector4(0, 0, 0, a), 12, true); }
+    /// <summary>v0.1.8 (ui, lead's note 5): the mark says which kind of trouble at a glance: red "!" damaged; amber with a labourer, it wants hands (no crew, no carriers, no diggers);
+    /// grey "II" stopped on purpose (it holds enough); amber "!" anything else (goods, a depot, a link). The hover's words say the rest.</summary>
+    private static void Pip(IUi ui, Vector2 at, float fade, in BuildingNow b)
+    {
+        var a = fade; var hurt = b.HealthFull > 0 && b.Health / b.HealthFull < Damaged; var hands = !hurt && (b.Why.StartsWith("No crew", StringComparison.Ordinal) || b.Why is "Waiting for carriers" or "Waiting for diggers");
+        var back = hurt ? Red : b.Enough ? Dim : Amber; var size = hands ? new Vector2(15, 15) : new Vector2(10, 13); ui.Box(at + new Vector2(-size.X / 2, -12), size, back with { W = a }, 2);
+        if (hands && ui is Ui u && u.HasIcon(HandsIcon)) { u.Icon(HandsIcon, at + new Vector2(-6.5f, -11), 13, new Vector4(0, 0, 0, a)); return; }
+        ui.TextAt(at + new Vector2(0, -6), b.Enough && !hurt ? "II" : "!", new Vector4(0, 0, 0, a), b.Enough && !hurt ? 10 : 12, true);
+    }
+    private const string HandsIcon = "card.make.labourers";
 
     private void One(PlayContext c, IUi ui, IWar war, WarSight s, in BuildingNow b, Vector2 at, float w, float fade, int shown, bool alt)
     {
