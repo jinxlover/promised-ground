@@ -248,7 +248,7 @@ public sealed partial class BattleSim
     private void FillStretch(Structure s, int st)
     {
         Pieces(s); if (!LaidSpan(s, st, out var lo, out var hi)) return; var trench = KindOf(s).Does == Purpose.Trench; var r = trench ? 1.8f : MathF.Max(1.5f, _d.Builders.BankRadius);
-        for (var t = lo; t <= hi + 0.01f; t += 2) { var p = LinePoint(s, MathF.Min(t, hi), 0); _g.Fill(p.X, p.Y, r); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, p.X, p.Y, 0, default, r)); }
+        for (var t = lo; t <= hi + 0.01f; t += 2) { var p = LinePoint(s, MathF.Min(t, hi), 0); GroundFill(p.X, p.Y, r, s.Side); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, p.X, p.Y, 0, default, r)); }
         s.Got![st] = 0; s.Put![st] = 0; s.Dug &= ~(1UL << st); s.FromEnd &= ~(1UL << st); var got = 0f; var n = StretchCount(s); var laid = 0f; for (var j = 0; j < n; j++) { got += s.Got[j]; laid += s.Put[j]; } s.Laid = laid;
         s.Built = s.Long <= 0 ? 0 : MathF.Min(0.9999f, got / s.Long); s.Why = "Waiting for Engineers"; s.Version++; var w = _w!; w.CoverVersion++; var mid = LinePoint(s, (lo + hi) / 2, 0); w.Ways.Changed(mid.X, mid.Y, (hi - lo) / 2 + 4);
     }

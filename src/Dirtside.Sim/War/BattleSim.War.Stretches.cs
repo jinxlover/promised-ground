@@ -156,8 +156,8 @@ public sealed partial class BattleSim
     private void LayPiece(Structure s, float t0, float t1)
     {
         var d = KindOf(s); var bd = _d.Builders; var a = LineStart(s); var dir = Along(s); var p = a + dir * MathF.Min(t0, t1); var q = a + dir * MathF.Max(t0, t1); _w!.CoverVersion++;
-        if (!Dug(d)) return; if (d.Does == Purpose.Trench) { _g.Trench(p.X, p.Y, q.X, q.Y); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Trench, p.X, p.Y, 0, new Vector3(q.X - p.X, 0, q.Y - p.Y), 0.6f)); }
-        else { var m = (p + q) / 2; _g.Mound(m.X, m.Y, bd.BankRadius, bd.BankHeight); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, m.X, m.Y, bd.BankHeight, default, bd.BankRadius)); }
+        if (!Dug(d)) return; if (d.Does == Purpose.Trench) { GroundTrench(p.X, p.Y, q.X, q.Y, Side.Humans); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Trench, p.X, p.Y, 0, new Vector3(q.X - p.X, 0, q.Y - p.Y), 0.6f)); }
+        else { var m = (p + q) / 2; GroundMound(m.X, m.Y, bd.BankRadius, bd.BankHeight, Side.Humans); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, m.X, m.Y, bd.BankHeight, default, bd.BankRadius)); }
     }
 
     /// <summary>The stretch k of team q's men: where the man with index i (of count) works, metres from the line's start. They stand builders.manGap apart from the dig front onwards;
@@ -222,7 +222,7 @@ public sealed partial class BattleSim
     {
         var want = built <= 0 ? 0 : Math.Clamp(MathF.Floor(built * 20) / 20, 0, 0.95f); if (MathF.Abs(want - s.Scoop) < 1e-4f) return;
         var was = ScoopCovers(s); var a = LineStart(s); var dir = Along(s); var q = a + dir * s.Long; var by = want - s.Scoop; s.Scoop = want; var now = ScoopCovers(s);
-        _g.Scoop(a.X, a.Y, q.X, q.Y, by, now); if (now != was) _w!.CoverVersion++; // round 2 fix: idle squads look again when it becomes cover
+        GroundScoop(a.X, a.Y, q.X, q.Y, by, now, Side.Humans); if (now != was) _w!.CoverVersion++; // round 2 fix: idle squads look again when it becomes cover
     }
 
     /// <summary>v0.1.8 (round 2 fix): a foxhole being dug whose scoop is at least digIn.scoopCover of full depth: cover as a dug hole is, before its cut goes in (the player sees a

@@ -16,7 +16,7 @@ public sealed partial class BattleSim : IChanging
 
     public void Change(BattleData to)
     {
-        var was = _d; if (ReferenceEquals(was, to)) return; if (to.Kinds.Length != was.Kinds.Length || to.Shells.Length != was.Shells.Length || to.Buildings.Length != was.Buildings.Length || to.Makes.Length != was.Makes.Length || to.Recipes.Length != was.Recipes.Length) throw new ArgumentException("Changed numbers must be for the same kinds and shells."); if (Door is { } door && !door.Pass(_tick, to)) return; _d = to;
+        var was = _d; if (ReferenceEquals(was, to) || _online is not null) return; /* v0.3: an online war goes by the numbers both games were started with */ if (to.Kinds.Length != was.Kinds.Length || to.Shells.Length != was.Shells.Length || to.Buildings.Length != was.Buildings.Length || to.Makes.Length != was.Makes.Length || to.Recipes.Length != was.Recipes.Length) throw new ArgumentException("Changed numbers must be for the same kinds and shells."); if (Door is { } door && !door.Pass(_tick, to)) return; _d = to;
         for (var i = 0; i < _b.Length; i++)
         {
             ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone && b.Under <= 0) continue; // Those in a burrow come out again.

@@ -254,7 +254,7 @@ public sealed partial class BattleSim
         {
             at = new Vector2(r.LastX, r.LastZ); var other = LinePoint(line, r.Cool, -SpoilSide(line) * SpoilOut()); // the same place on the other side, where no spoil goes: the ground as it was, parapet and all
             var up = Math.Clamp(_d.Plough.SpoilBank - (_g.Walk(at.X, at.Y) - _g.Walk(other.X, other.Y)), 0, high); // heaps on the same place pile up to plough.spoilBank, no higher
-            if (up > 0.02f) { _g.Mound(at.X, at.Y, radius, up); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, at.X, at.Y, up, new Vector3(0, up, 0), radius)); /* Earth.Apply reads the height from From.Y */ }
+            if (up > 0.02f) { GroundMound(at.X, at.Y, radius, up, b.Side); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, at.X, at.Y, up, new Vector3(0, up, 0), radius)); /* Earth.Apply reads the height from From.Y */ }
             SpoilBank(line, r.Cool); earth = true;
         }
         else if (r.Shells == 2 && Find(r.Left) is { Ruin: false, Long: > 0, Built: < 1 } bank)

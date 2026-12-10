@@ -29,7 +29,7 @@ public sealed partial class BattleSim : ICheatable
 
     public string Do(in Cheat cheat)
     {
-        var c = cheat; if (!float.IsFinite(c.X + c.Z + c.Size)) return "Nowhere"; if (Door is { } d && !d.Pass(_tick, c)) return "Not now: a recording is playing";
+        var c = cheat; if (_online is not null) return "Not in an online war"; /* v0.3: refused at the door */ if (!float.IsFinite(c.X + c.Z + c.Size)) return "Nowhere"; if (Door is { } d && !d.Pass(_tick, c)) return "Not now: a recording is playing";
         _told = Dice.Mix(_told ^ 0xC4EA7UL << 40 ^ (ulong)_tick << 8 ^ (ulong)c.Kind); _told = Dice.Mix(_told ^ (ulong)(uint)c.What << 32 ^ (uint)c.Many); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(c.X) ^ (ulong)BitConverter.SingleToUInt32Bits(c.Z) << 32); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(c.Size));
         if (c.Kind < CheatKind.AllOff) { var bit = 1u << (int)c.Kind; if (c.What != 0) _on |= bit; else { _on &= ~bit; if (c.Kind == CheatKind.CommandBugs) LetGo(); } return c.What != 0 ? "On" : "Off"; }
         var edge = _g.Half - 4; c = c with { X = Math.Clamp(c.X, -edge, edge), Z = Math.Clamp(c.Z, -edge, edge), Size = MathF.Max(0, c.Size) };

@@ -211,9 +211,9 @@ public sealed partial class BattleSim
     {
         {
             var h = _d.Hive.BurrowHeap ?? BattleData.BurrowHeapData.Own; // v0.1.1: the heap's numbers are hive.json burrowHeap
-            float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw); _field.Land?.Wear(b.X + s * h.WearAhead, b.Z + c * h.WearAhead, h.Wear, h.Worn);
-            foreach (var m in h.Mounds ?? BattleData.BurrowHeapData.Own.Mounds!) _g.Mound(b.X + s * m.Ahead + c * m.Aside, b.Z + c * m.Ahead - s * m.Aside, m.R, m.Height);
-            _g.Crater(b.MouthX, b.MouthZ, h.Mouth); _g.Crater(b.MouthX - s * h.Behind, b.MouthZ - c * h.Behind, h.BehindCrater);
+            float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw); if (_field.Land is { } land) GroundWear(land, b.X + s * h.WearAhead, b.Z + c * h.WearAhead, h.Wear, h.Worn, false, Side.Bugs);
+            foreach (var m in h.Mounds ?? BattleData.BurrowHeapData.Own.Mounds!) GroundMound(b.X + s * m.Ahead + c * m.Aside, b.Z + c * m.Ahead - s * m.Aside, m.R, m.Height, Side.Bugs);
+            GroundCrater(b.MouthX, b.MouthZ, h.Mouth, Side.Bugs); GroundCrater(b.MouthX - s * h.Behind, b.MouthZ - c * h.Behind, h.BehindCrater, Side.Bugs);
         }
     }
 

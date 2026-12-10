@@ -90,7 +90,7 @@ public sealed partial class BattleSim
     private void BlownIn(Structure s)
     {
         foreach (ref readonly var t in _hive.Tunnels.AsSpan()) if (t.Hole == s.Number && t.State is TunnelWaiting or TunnelOpen) return;
-        var r = HoleRadius * 1.6f; _g.Crater(s.X, s.Z, r); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, s.X, s.Z, 0, default, r));
+        var r = HoleRadius * 1.6f; GroundCrater(s.X, s.Z, r, Side.Bugs); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, s.X, s.Z, 0, default, r));
     }
 
     /// <summary>A bug hole is marked: Engineers will fill it.</summary>
@@ -106,7 +106,7 @@ public sealed partial class BattleSim
     private void ShutHole(Structure s)
     {
         s.Shut = true; s.Doomed = false; var m = _hive.Tunnels; for (var k = 0; k < m.Length; k++) if (m[k].Hole == s.Number && m[k].State is TunnelWaiting or TunnelOpen) FallsIn(ref m[k], crater: false);
-        var r = HoleRadius * 2.2f; _g.Fill(s.X, s.Z, r); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, s.X, s.Z, 0, default, r)); Wreck(s, quiet: true);
+        var r = HoleRadius * 2.2f; GroundFill(s.X, s.Z, r, Side.Humans); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, s.X, s.Z, 0, default, r)); Wreck(s, quiet: true);
         s.RuinAt = _tick; // owed-rules: the shovelled-shut scar stays and fades like any ruin (war.json ruins.fade), drawn as the art's filled hole (PlaceView.Closed)
     }
 
@@ -132,6 +132,6 @@ public sealed partial class BattleSim
     /// <summary>A dig is placed: the ground is cut (hive.json digCut), in its own frame, so the model of the dig and the rules' ground are one shape.</summary>
     private void CutDig(Structure s)
     {
-        var c = Dc; var d = KindOf(s); if (c.Depth <= 0) return; _g.Spiral(s.X, s.Z, s.Yaw, MathF.Max(1, d.HalfWide * c.Edge), c.Depth, c.Turns, c.Steps, MathF.Max(0, c.Under));
+        var c = Dc; var d = KindOf(s); if (c.Depth <= 0) return; GroundSpiral(s.X, s.Z, s.Yaw, MathF.Max(1, d.HalfWide * c.Edge), c.Depth, c.Turns, c.Steps, MathF.Max(0, c.Under), Side.Bugs);
     }
 }

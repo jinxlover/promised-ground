@@ -97,6 +97,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     private bool Treads(Earth e, int i)
     {
         ref var b = ref _b[i]; if (b.Gone || b.Riding || b.InTrench || b.VX * b.VX + b.VZ * b.VZ <= 0.1f) return false; var r = Math.Clamp(_d.Kinds[b.Kind].Radius, 0.35f, 1.6f);
+        NoteTrample(b.X, b.Z, r, 0.4f, b.Side); // v0.3: the far player's ground gets the feet too (BattleSim.Ground.cs)
         if (_w is not null && b.Side == Side.Bugs && !_w.Sight.Watched(b.X, b.Z)) { Pend(b.X, b.Z, r); return true; } // Build 5 (item 14): their paths show only once we look there
         e.Trample(b.X, b.Z, r, 0.4f); return true;
     }
@@ -126,12 +127,20 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
 
     private void Show()
     {
-        var n = 0; var bugs = 0; var men = 0; var down = 0; var inside = 0;
+        var n = ShowBodies(_out, ref _deadX, ref _deadZ, ref _deadSeen, true, out var bugs, out var men, out var down, out var inside); /* v0.3: the far side's own view (ShowFor) makes the same list into its own buffers */
+        if (_w is not null) _w.ShownN = ShowWar(_w.Shown, true); _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down; Tally.Inside = inside;
+    }
+
+    /// <summary>The bodies as the viewer's side sees them (<see cref="Viewer"/>), into outs; the dead as that side last saw them in deadX, deadZ, deadSeen (made on first use).
+    /// here: this PC's own view (the developer's "only known" applies); false: the far side's (v0.3, ShowFor). Returns how many. Nothing is made but those arrays, once.</summary>
+    private int ShowBodies(BodyView[] outs, ref float[] deadX, ref float[] deadZ, ref bool[] deadSeen, bool here, out int bugs, out int men, out int down, out int inside)
+    {
+        var n = 0; bugs = 0; men = 0; down = 0; inside = 0;
         for (var i = 0; i < _b.Length; i++)
         {
             if (_w is not null && NobodyYet(ref i, _b.Length)) continue; ref var b = ref _b[i]; var dead = 1;
-            if (_w is not null && b.Act == Act.Dead) { dead = DeadView(i, b); if (dead == 0) continue; } else if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } else if (i < _deadSeen.Length) _deadSeen[i] = false; // Build 5 (item 14): the dead as last seen
-            ref var v = ref _out[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.AimPitch = b.AimPitch; v.Velocity = new Vector2(b.VX, b.VZ);
+            if (_w is not null && b.Act == Act.Dead) { dead = DeadView(i, b, ref deadX, ref deadZ, ref deadSeen); if (dead == 0) continue; } else if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } else if (i < deadSeen.Length) deadSeen[i] = false; // Build 5 (item 14): the dead as last seen
+            if (n == outs.Length) break; ref var v = ref outs[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.AimPitch = b.AimPitch; v.Velocity = new Vector2(b.VX, b.VZ);
             v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : -1; v.Load = b.Load != 0 ? new Cargo(b.Load, Math.Max((ushort)1, b.Many)) : _w is not null && b.Job == BodyJob.Crew && b.Act == Act.Carry ? new Cargo((byte)Good.Shells, 1) : default; /* v0.1.6 (crews): a gun's ammo carrier bringing the loader a shell from the stack is drawn with it; the rules give him none to hold (the stack's count is the gun's) */
             v.Within = b.Within < 0 ? -1 : b.Where == 4 ? (uint)b.Within < (uint)_b.Length ? _b[b.Within].Id : -1 : b.Within; v.Where = b.Where; v.By = b.By; v.Level = b.Level; v.Asleep = b.Asleep; v.Slot = (byte)Math.Min(255, b.Slot); v.Role = (byte)b.Role; v.Pose = b.Pose; v.Broken = b.Broken && b.Act != Act.Dead; /* Build 5 (C0) */
             // Lift is above the drawn ground, which has the trench cut in: people in a trench stand on its floor (v0.1.4, note 8: never lifted), big bodies and those who cross stay on top.
@@ -142,22 +151,22 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
             if (b.Side == Side.Humans) { v.Officer = b.Group >= 0 && b.Group < _squads.Length && _squads[b.Group].Officer == i && _squads[b.Group].OfficerId == b.Id; var mag = WeaponFor(b.Role).Magazine; v.Charge = (byte)(mag > 0 ? Math.Clamp(b.Rounds * 255 / mag, 0, 255) : 255); } else { v.Officer = false; v.Charge = 0; } /* v0.1.2 (humans W5): the officer's own body; the cartridge window */
             if (b.Role == Role.Driver && _w is not null) DriveView(i, ref v); // v0.1.2 (drive W3): the front wheels' angle or the tracks' difference, and wheel spin (War/BattleSim.War.Drive.cs)
             v.Rockets = v.Legs = 0; if (b.Shell == SowerShell && b.Role == Role.Driver && _w is not null) SowerView(i, ref v); // Build 5: the Sower's rack and legs (BattleSim.War.Armed.cs)
-            if (dead == 2) { v.X = _deadX[i]; v.Z = _deadZ[i]; v.Carrier = -1; v.Velocity = default; v.Lift = 0; } else if (Rises(b)) v.Lift -= Below(b); // Build 5: where it was last seen; coming up out of a hole
-            if (b.Act == Act.Dead) continue; /* v0.1.2 (squads W4): stalls are counted where they happen, on every tick, fast time too (BattleSim.Move.cs Count) */ if (b.Side == Side.Bugs) { bugs++; if (OnlyKnown && !Known(b) || _w is not null && !BugEyes && (Hidden(b) || b.Where == WhereIs.Room && !ShowAllNow && !RoomSeen(i))) n--; /* v0.1.2 (rooms W4): nobody sees through walls */ } else { if (BugEyes && Hidden(b)) n--; /* v0.2.1: seen by the bugs, men where no bug watches are hidden */ if (b.Down) down++; else men++; }
+            if (dead == 2) { v.X = deadX[i]; v.Z = deadZ[i]; v.Carrier = -1; v.Velocity = default; v.Lift = 0; } else if (Rises(b)) v.Lift -= Below(b); // Build 5: where it was last seen; coming up out of a hole
+            if (b.Act == Act.Dead) continue; /* v0.1.2 (squads W4): stalls are counted where they happen, on every tick, fast time too (BattleSim.Move.cs Count) */ if (b.Side == Side.Bugs) { bugs++; if (here && OnlyKnown && !Known(b) || _w is not null && !BugEyes && (Hidden(b) || b.Where == WhereIs.Room && !ShowAllNow && !RoomSeen(i))) n--; /* v0.1.2 (rooms W4): nobody sees through walls */ } else { if (BugEyes && Hidden(b)) n--; /* v0.2.1: seen by the bugs, men where no bug watches are hidden */ if (b.Down) down++; else men++; }
         }
-        if (_w is not null) ShowWar(); _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down; Tally.Inside = inside;
+        return n;
     }
 
     /// <summary>Build 5 (item 14, fog W2): where each dead body was when our side last saw it, and whether it has been seen dead there. Saved: it is what our side remembers.</summary>
     private float[] _deadX = [], _deadZ = []; private bool[] _deadSeen = [];
     /// <summary>A dead body in a war: 1 shown where it is (somebody watches it), 2 shown where it was last seen (nobody watches it now; it may have been carried off or eaten), 0 not shown
     /// (never seen dead, or we looked where it lay and it was gone). The window's "show all" shows every one where it is.</summary>
-    private int DeadView(int i, in Body b)
+    private int DeadView(int i, in Body b, ref float[] deadX, ref float[] deadZ, ref bool[] deadSeen)
     {
-        if (_deadSeen.Length != _b.Length) { _deadX = new float[_b.Length]; _deadZ = new float[_b.Length]; _deadSeen = new bool[_b.Length]; }
+        if (deadSeen.Length != _b.Length) { deadX = new float[_b.Length]; deadZ = new float[_b.Length]; deadSeen = new bool[_b.Length]; }
         if (BugEyes && b.Side == Side.Bugs) return b.Gone ? 0 : 1; // v0.2.1: seen by the bugs, their own dead are where they lie
-        var s = ViewSight; int view; if (!b.Gone && s.Watched(b.X, b.Z)) { _deadSeen[i] = true; _deadX[i] = b.X; _deadZ[i] = b.Z; view = 1; }
-        else if (!_deadSeen[i]) view = 0; else if (s.Watched(_deadX[i], _deadZ[i])) { _deadSeen[i] = false; view = 0; } else view = 2;
+        var s = ViewSight; int view; if (!b.Gone && s.Watched(b.X, b.Z)) { deadSeen[i] = true; deadX[i] = b.X; deadZ[i] = b.Z; view = 1; }
+        else if (!deadSeen[i]) view = 0; else if (s.Watched(deadX[i], deadZ[i])) { deadSeen[i] = false; view = 0; } else view = 2;
         return ShowAllNow ? b.Gone ? 0 : 1 : view;
     }
 

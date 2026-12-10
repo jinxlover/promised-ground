@@ -270,7 +270,9 @@ public sealed partial class Earth : ILoaded
 
     /// <summary>A shell hole: steep bowl with a sharp lip, a heaped rim, clods and rays of thrown earth, grass pressed outwards.</summary>
     /// <param name="age">0 fresh .. 1 weeks old: half filled, the lip washed round, no soot, grass coming back.</param>
-    public void Crater(double x, double z, float radius, float age = 0)
+    public void Crater(double x, double z, float radius, float age = 0) => Crater(x, z, radius, age, 0);
+    /// <param name="slump">0: as always (now, or waiting when the tick's slumps are spent); 1: now (v0.3, an online guest doing what the host did); 2: none here (the host's waited: a Settle op does it).</param>
+    private void Crater(double x, double z, float radius, float age, int slump)
     {
         Land.Sample(x, z, out var kind); if (kind.Water > 0.5f || radius <= 0) return; var g = _rules;
         var deep = MathF.Max(1e-3f, g.DeepPer * MathF.Pow(radius, g.DeepPow) * (1 - 0.48f * age)); Look(x, z, out var was, out _); var lowered = Lowered(x, z);
@@ -282,7 +284,7 @@ public sealed partial class Earth : ILoaded
         var seed = (int)(Dice.Mix((ulong)BitConverter.DoubleToInt64Bits(x) ^ (ulong)BitConverter.DoubleToInt64Bits(z) * 31) & 255); EnsureLow();
         // The square reported as changed takes in where earth may slide, so one crater is one change.
         Each(x, z, reach + SlumpMargin, reach + SlumpMargin, false, true, new Cratered(reach, radius, deep, heap, seed, age, this, -g.MaxDepth, sink, bare));
-        Slump(x, z, reach + SlumpMargin);
+        if (slump == 0) Slump(x, z, reach + SlumpMargin); else if (slump == 1 && _rules.SlumpRounds > 0) SlumpNow(x, z, reach + SlumpMargin, false);
     }
 
     // ------------------------------------------------------------------------------------------------ slump

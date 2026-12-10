@@ -70,7 +70,7 @@ public sealed partial class BattleSim
             if (h.Used > 0 && h.Able > 0) for (var j = h.First; j < h.First + h.Used; j++) { ref var b = ref _b[j]; if (!b.Able || b.Gone || !s.Watched(b.X, b.Z)) continue; seen++; sx += b.X; sz += b.Z; }
             if (seen > 0) kb = new KnownBugs(FirstHousehold + i, seen, sx / seen, sz / seen, _tick, true); else if (kb.Able > 0) { kb = kb with { Now = false }; if (s.Watched(kb.X, kb.Z) || h.Able == 0) kb = default; } // dead or seen gone: forgotten
         }
-        LayTreads(s); if (BugWar) StepBugSight(); // v0.2.1: the bugs' own eyes, only in a war played as the bugs (BattleSim.War.SideSight.cs)
+        LayTreads(s); if (BugsSeated) StepBugSight(); /* v0.3: whenever a person plays the bugs, here or on another PC */ ReleaseGround(); // v0.3: held ground changes the far side now watches (BattleSim.Ground.cs) // v0.2.1: the bugs' own eyes, only in a war played as the bugs (BattleSim.War.SideSight.cs)
     }
 
     /// <summary>Something of ours (a squad that can see, a standing building) within so far of x, z. One thread.</summary>
