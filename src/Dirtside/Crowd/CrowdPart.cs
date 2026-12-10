@@ -45,6 +45,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// <summary>v0.3.1 (v031-melee, plan 07 D.2): his live ragdoll slot + 1 (0 none), his still + 1, the seconds left of blending out of his last live pose (Out of OutAll, the held frame
         /// OutFrame), the live frame last written; his velocity, rise (m/s) and lift as the rules give them (a start's push).</summary>
         public short Live, Still; public float Out, OutAll; public int OutFrame, LiveFrame; public Vector2 Vel; public float Rise, LiftNow;
+        /// <summary>v0.3.1 (v031-melee, review): seconds since a dead body last left the ground (a maul's toss, a blast): a live ragdoll may start then, as at the death.</summary>
+        public float AloftFor;
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
         /// <summary>Seconds into the clip and into the one being left, and how much is left of that one, at the tick's two ends.</summary>
         public float T0, T1, Old0, Old1, Mix0, Mix1;
@@ -690,7 +692,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
                 var r = Hash(b.Id, 32 + s.Landings); var hard = Math.Clamp(speed / 6f, 0.35f, 1f);
                 s.SpinRate = hard * (human && info.Radius < 1 ? SpinManLeast + (SpinManMost - SpinManLeast) * r : Math.Clamp((SpinBugLeast + (SpinBugMost - SpinBugLeast) * r) * MathF.Sqrt(0.5f / MathF.Max(0.15f, info.Radius)), SpinBugLeast, SpinBugMost));
                 if (!s.Thrown && s.DeadFor < 0.5f) { s.Thrown = true; var clip = ThrownWay(_thrownClip[k], h, b.Yaw, speed, Hash(b.Id, 33), b.Lift); if (clip >= 0) s.ThrownClip = (byte)clip; }
+                s.AloftFor = 0;
             }
+            else s.AloftFor += Dt;
             s.Aloft = true; s.Moved += Dt; s.Spin1 += s.SpinRate * Dt; if (s.Spin1 > MathF.Tau) { s.Spin0 -= MathF.Tau; s.Spin1 -= MathF.Tau; }
             return;
         }

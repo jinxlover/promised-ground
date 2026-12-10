@@ -75,10 +75,10 @@ public sealed partial class BattleSim
                 ref var m = ref _b[j]; if (!m.Riding || m.Carrier != truck || m.Act == Act.Dead) continue; var place = Bench(m.Slot);
                 m.Riding = false; m.Carrier = -1; if (m.Where == 4) { m.Where = 0; m.Within = -1; } // off by hand, as Down does, without placing him (Knock refuses riders)
                 m.X = m.LastX = v.X + n * place.X - c * place.Y; m.Z = m.LastZ = v.Z + c * place.X + n * place.Y; m.Charged = d.TipStart;
-                float ox = d.ShoveX + rx * w * seat, oz = d.ShoveZ + rz * w * seat; var speed = MathF.Max(1.5f, MathF.Sqrt(ox * ox + oz * oz)); if (speed < 1e-3f) { ox = rx; oz = rz; }
+                float ox = d.ShoveX + rx * w * seat, oz = d.ShoveZ + rz * w * seat; var speed = MathF.Max(cd?.TipThrowLeast ?? 1.5f, MathF.Sqrt(ox * ox + oz * oz)); if (speed < 1e-3f) { ox = rx; oz = rz; }
                 _h.Add(new Happening(HappeningKind.Hit, 0.3f, m.Id, v.Id, 255, m.X, m.Z, seat, new Vector3(ox, 2, oz), MathF.Min(1, (cd?.TipHurt ?? 30) / MathF.Max(1, m.Full))));
                 HurtPerson(j, (cd?.TipHurt ?? 30) * m.Dice.Range(0.6f, 1.3f), new Vector3(ox, 2, oz), 0.1f, 0.3f, _d.People.DownBlast);
-                if (m.Act == Act.Dead) Fly(j, ox, oz, speed, 30, seat); else Knock(j, by, speed, 30, cd?.Lie ?? 3, ox, oz, -1, seat);
+                var up = cd?.TipThrowUp ?? 30; if (m.Act == Act.Dead) Fly(j, ox, oz, speed, up, seat); else Knock(j, by, speed, up, cd?.Lie ?? 3, ox, oz, -1, seat);
             }
         }
         if (!r.Armed && !r.Plough && !r.GunTank && !r.BattleTank) { for (var q = 0; q < Infantry; q++) if (_squads[q].Truck == truck) _squads[q].Truck = -1; r = new Ride(); } // a plain transport: free (a gun truck or Sower keeps its ride and its crew)
@@ -92,7 +92,7 @@ public sealed partial class BattleSim
         var harm = Math.Clamp(k.TipHarm, 0, 1) * v.Full; d.Lies = 1; d.Tip = s * MathF.PI / 2; d.TipRate = 0; CrushBand(truck, v, k, s, d.TipStart); TipLoads(t, truck, v);
         // On over onto its roof? The roll's turn left after the landing (x rockDamp) against lifting its middle over the roof's edge.
         var hw = k.Wide * 0.5f; var arm = MathF.Sqrt(hw * hw + MathF.Pow(MathF.Max(0.1f, SideHigh(k) - k.CgHigh), 2)); var left = w * Math.Clamp(k.RockDamp, 0, 1); var inertia = k.Gyre * k.Gyre + arm * arm;
-        if (0.5f * inertia * left * left > Gravity * MathF.Max(0, arm - hw)) { d.Lies = 2; d.Tip = s * MathF.PI; harm *= 2; }
+        if (0.5f * inertia * left * left > Gravity * MathF.Max(0, arm - hw)) { d.Lies = 2; d.Tip = s * MathF.PI; harm *= MathF.Max(0, _d.Kills.Charge?.RoofHarm ?? 2); }
         HurtVehicle(truck, harm, new Vector3(-MathF.Cos(v.Yaw) * s, -1, MathF.Sin(v.Yaw) * s));
     }
 
@@ -107,7 +107,7 @@ public sealed partial class BattleSim
                 ref var m = ref _hashAt[e]; if (m.Side != Side.Humans || m.InTrench || m.Inside || m.R >= 1 || m.I == truck) continue; ref var b = ref _b[m.I]; if (b.Riding || b.Act == Act.Dead || b.Charged >= start && start > 0) continue;
                 float dx = b.X - v.X, dz = b.Z - v.Z, across = dx * rx + dz * rz, along = dx * fx + dz * fz; if (across < p - m.R || across > p + h + m.R || MathF.Abs(along) > hl + m.R) continue;
                 b.Charged = start > 0 ? start : _tick; var push = new Vector3(rx, -1, rz); _h.Add(new Happening(HappeningKind.Hit, 0.5f, b.Id, v.Id, 255, b.X, b.Z, 0.8f, push * 4, MathF.Min(1, cd.TipCrush / MathF.Max(1, b.Full))));
-                HurtPerson(m.I, cd.TipCrush * b.Dice.Range(0.6f, 1.3f), push * 4, 0.3f, 0.5f, _d.People.DownBlast); if (b.Act != Act.Dead) Knock(m.I, v, 0.5f, 5, cd.Lie, rx, rz, 4);
+                HurtPerson(m.I, cd.TipCrush * b.Dice.Range(0.6f, 1.3f), push * 4, 0.3f, 0.5f, _d.People.DownBlast); if (b.Act != Act.Dead) Knock(m.I, v, cd.CrushKnock, cd.CrushUp, cd.Lie, rx, rz, 4);
             } }
     }
 

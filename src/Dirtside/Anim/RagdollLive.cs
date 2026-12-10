@@ -67,8 +67,10 @@ public static class LiveRows
 /// v0.3.1, v031-melee (plan 07 D.2): live Jolt ragdolls for men near the camera. The rules decide every outcome (who is thrown, how fast, where he lands, what tears, when); this only
 /// animates it with real physics, and nothing it does goes back into the rules or online.
 /// - One physics world for the war's picture, made once: <see cref="Most"/> slots, each the bake's rig (Ragdoll.Bodies, the shared builder RagdollBake.BuildBody/BuildJoint) made in the
-///   skeleton's rest pose (so its joint limits mean the same for every man), a ground under it, kept out of the world until used. Pooled boxes for vehicles near and capsules for
-///   standing bodies near (the bow wave's men bounce off the flank). Nothing is made while the war runs.
+///   skeleton's rest pose (so its joint limits mean the same for every man), a ground under it, kept out of the world until used. Pooled obstacles: boxes for vehicles and buildings
+///   near, and shapes for standing bodies near (the bow wave's men bounce off the flank). Each is given the true size of what it stands for: the shapes of every size the war has (a
+///   box per vehicle and building kind, a capsule per body kind) are made once with the world, and a pooled obstacle takes the one it needs (BodyInterface.SetShape). Nothing is made
+///   while the war runs.
 /// - A start places the bodies on the man's drawn pose, moving as the drawn motion and the rules' throw. His pelvis is pulled to where the rules say he is (follow, followDamp), so he
 ///   lands where the rules land him; his limbs are free. A tear turns its joint off (never at gore Off). Gravity is the planet's 8.83 m/s2.
 /// - The rifle is a body of its own only for the dead (it falls away); a living man's rides his hand.
@@ -90,11 +92,11 @@ public sealed class RagdollLive : IDisposable
         public Slot(int bones) { StartLocal = new Quaternion[bones]; Q = new Quaternion[bones]; P = new Vector3[bones]; }
     }
 
-    private readonly Skeleton _skeleton; private readonly Sim.Battle.BattleData.RagdollData _n; private readonly int[] _bodyBone; private readonly Slot[] _slots;
+    private readonly Skeleton _skeleton; private Sim.Battle.BattleData.RagdollData _n; private readonly int[] _bodyBone; private readonly Slot[] _slots;
     private readonly List<IDisposable> _keep = []; private readonly J.TempAllocatorImpl _temp; private readonly J.JobSystemThreadPool _jobs; private readonly J.BroadPhaseLayerInterfaceTable _layers;
     private readonly J.ObjectLayerPairFilterTable _pairs; private readonly J.ObjectVsBroadPhaseLayerFilterTable _layerFilter; private readonly J.PhysicsSystem _system; private readonly J.BodyInterface _bodies;
     private readonly List<J.Constraint> _constraints = []; private readonly List<uint> _ids = [];
-    private readonly uint[] _boxes, _capsules; private readonly bool[] _boxOn, _capsuleOn; private readonly Quaternion[] _q, _qp; private readonly Vector3[] _p, _pp, _restP; private readonly Quaternion[] _restQ;
+    private readonly uint[] _boxes, _capsules; private readonly bool[] _boxOn, _capsuleOn; private readonly int[] _boxShape, _capsuleShape; private readonly J.Shape[] _boxShapes, _capsuleShapes; private readonly Quaternion[] _q, _qp; private readonly Vector3[] _p, _pp, _restP; private readonly Quaternion[] _restQ;
     private readonly Pose _work; private float _owed; private bool _disposed;
 
     /// <summary>Slots there are (planet.json ragdoll.most).</summary>
@@ -102,14 +104,16 @@ public sealed class RagdollLive : IDisposable
     /// <summary>Slots in use now.</summary>
     public int InUse { get; private set; }
 
+    /// <param name="boxSizes">The half sizes of every box an obstacle may be (a vehicle's or a building's kind): Obstacles names them by place in this list.</param>
+    /// <param name="capsuleSizes">Every body shape an obstacle may be: a capsule's radius (X) and the half length of its middle (Y), along its own up.</param>
     /// <exception cref="RagdollUnavailableException">Jolt can't be loaded.</exception>
-    public RagdollLive(Skeleton skeleton, Sim.Battle.BattleData.RagdollData numbers)
+    public RagdollLive(Skeleton skeleton, Sim.Battle.BattleData.RagdollData numbers, ReadOnlySpan<Vector3> boxSizes, ReadOnlySpan<Vector2> capsuleSizes)
     {
         JoltRuntime.Ensure(); _skeleton = skeleton; _n = numbers; var most = Math.Clamp(numbers.Most, 0, 256); var n = skeleton.Names.Length;
         int Bone(string name) => Array.IndexOf(skeleton.Names, name) is var i and >= 0 ? i : throw new ArgumentException($"the skeleton has no bone {name}");
         _bodyBone = [.. Ragdoll.Bodies.Select(d => Bone(d.Bone))]; _q = new Quaternion[n]; _qp = new Quaternion[n]; _p = new Vector3[n]; _pp = new Vector3[n]; _restQ = new Quaternion[n]; _restP = new Vector3[n]; _work = new Pose(n);
         Ragdoll.WorldJoints(skeleton, skeleton.RestPose(), _restQ, _restP);
-        var boxes = Math.Clamp(numbers.Boxes, 0, 128); var others = Math.Clamp(numbers.Others, 0, 256); var maxBodies = (uint)(most * (Bodies + 1) + boxes + others + 16);
+        var boxes = Math.Clamp(numbers.Boxes, 0, 256); var others = Math.Clamp(numbers.Others, 0, 512); var maxBodies = (uint)(most * (Bodies + 1) + boxes + others + boxSizes.Length + capsuleSizes.Length + 18); // the slots and their grounds, the pooled obstacles, a holder for each shape size
         _temp = J.TempAllocatorImpl.Create(16 * 1024 * 1024); _keep.Add(_temp); _jobs = J.JobSystemThreadPool.Create(2048, 8, Math.Clamp(numbers.Threads, 1, 8)); _keep.Add(_jobs); // ragdoll.threads
         _layers = J.BroadPhaseLayerInterfaceTable.Create(3, 3); _keep.Add(_layers); _layers.MapObjectToBroadPhaseLayer(RagdollBake.StaticLayer, 0); _layers.MapObjectToBroadPhaseLayer(RagdollBake.MovingLayer, 1); _layers.MapObjectToBroadPhaseLayer(RagdollBake.ObstacleLayer, 2);
         _pairs = J.ObjectLayerPairFilterTable.Create(3); _keep.Add(_pairs); _pairs.EnableCollision(RagdollBake.StaticLayer, RagdollBake.MovingLayer); _pairs.EnableCollision(RagdollBake.MovingLayer, RagdollBake.MovingLayer); _pairs.EnableCollision(RagdollBake.ObstacleLayer, RagdollBake.MovingLayer);
@@ -131,10 +135,31 @@ public sealed class RagdollLive : IDisposable
                 var c = RagdollBake.BuildJoint(def, _bodyBone[def.Parent], _bodyBone[b], _restP, _restQ, _restQ, _restP, Bone(Ragdoll.Tip[def.Bone]), slot.Body[def.Parent], slot.Body[b], motor, _keep, out _);
                 c.SetEnabled(false); _system.AddConstraint(c); _constraints.Add(c); slot.Joint[b] = c;
             }
-            var patch = Math.Clamp(numbers.Patch * numbers.PatchSpacing * 0.5f, 1, 20); slot.Ground = Kinematic(new Vector3(patch, 0.25f, patch), false); // under him (ragdoll.patch x patchSpacing across): its top is the ground there, tilted to it
+            var patch = Math.Clamp(numbers.GroundBox * 0.5f, 1, 20); slot.Ground = Kinematic(new Vector3(patch, 0.25f, patch), false); // under him (ragdoll.groundBox across): its top is the ground there, tilted to it
         }
-        _boxes = new uint[boxes]; _boxOn = new bool[boxes]; for (var i = 0; i < boxes; i++) _boxes[i] = Kinematic(new Vector3(1, 1, 1), false);
-        _capsules = new uint[others]; _capsuleOn = new bool[others]; for (var i = 0; i < others; i++) _capsules[i] = Kinematic(new Vector3(0.5f, 1, 0), true);
+        _boxShapes = new J.Shape[Math.Max(1, boxSizes.Length)]; _capsuleShapes = new J.Shape[Math.Max(1, capsuleSizes.Length)];
+        for (var i = 0; i < _boxShapes.Length; i++) { var h = i < boxSizes.Length ? Vector3.Max(boxSizes[i], new Vector3(0.1f)) : Vector3.One; _boxShapes[i] = Holder(new Vector3(h.X, h.Y, h.Z), false); }
+        for (var i = 0; i < _capsuleShapes.Length; i++) { var c = i < capsuleSizes.Length ? capsuleSizes[i] : new Vector2(0.4f, 0.5f); _capsuleShapes[i] = Holder(new Vector3(MathF.Max(0.1f, c.X), MathF.Max(0.05f, c.Y), 0), true); }
+        _boxes = new uint[boxes]; _boxOn = new bool[boxes]; _boxShape = new int[boxes]; for (var i = 0; i < boxes; i++) _boxes[i] = Kinematic(_boxShapes[0]);
+        _capsules = new uint[others]; _capsuleOn = new bool[others]; _capsuleShape = new int[others]; for (var i = 0; i < others; i++) _capsules[i] = Kinematic(_capsuleShapes[0]);
+    }
+
+    /// <summary>The numbers now (settings changed in the game reach the stepping at once; ragdoll.most, threads, stills, groundBox, boxes, others and living only at the next load).</summary>
+    public void Tune(Sim.Battle.BattleData.RagdollData numbers) => _n = numbers;
+
+    /// <summary>A shape of the war's obstacle sizes, held by a body of its own parked for good far below the world (never met): Jolt counts a shape's users, so the shape lives as long as the
+    /// world whichever pooled obstacles take it and let it go. A box of these half sizes, or a capsule of radius X and half length Y.</summary>
+    private J.Shape Holder(Vector3 size, bool capsule)
+    {
+        var id = Kinematic(capsule ? new Vector3(size.X, size.Y, 0) : size, capsule); _bodies.SetPositionAndRotation(id, new JVec(0, -6000f - _ids.Count, 0), JQuat.Identity, J.Activation.DontActivate);
+        return _bodies.GetShape(id);
+    }
+
+    /// <summary>A pooled kinematic obstacle of a shape made with the world, parked far below it until used.</summary>
+    private uint Kinematic(J.Shape shape)
+    {
+        using var settings = J.BodyCreationSettings.Create(shape, new JVec(0, -2000f - _ids.Count, 0), JQuat.Identity, J.MotionType.Kinematic, RagdollBake.ObstacleLayer);
+        settings.SetFriction(0.9f); settings.SetRestitution(0f); var id = _bodies.CreateAndAddBody(settings, J.Activation.DontActivate); _ids.Add(id); return id;
     }
 
     /// <summary>A pooled kinematic obstacle, parked far below the world until used (a box of these half sizes, or a capsule of half height Y and radius X).</summary>
@@ -222,19 +247,25 @@ public sealed class RagdollLive : IDisposable
     /// <summary>The bake's motor torque for a bone (RagdollBake.Motor), N m.</summary>
     private static float MotorTorque(string bone) => bone switch { "Spine" or "Spine2" => 140f, "LeftUpLeg" or "RightUpLeg" or "LeftLeg" or "RightLeg" => 160f, "Neck" => 40f, _ => 70f };
 
-    /// <summary>The pooled obstacles this step: boxes (vehicles near: centre, half sizes, turn) and capsules (standing men and bugs near: middle, radius, half height). The rest are parked.</summary>
-    public void Obstacles(ReadOnlySpan<(Vector3 At, Vector3 Half, Quaternion Turn)> boxes, ReadOnlySpan<(Vector3 At, float Radius)> capsules, float seconds)
+    /// <summary>The pooled obstacles this step: boxes (vehicles and buildings near: centre, which box size, turn) and capsules (standing men and bugs near: middle, which capsule, turn).
+    /// An obstacle that stands for something else than last step takes that one's shape, and is placed, not swept. The rest are parked.</summary>
+    public void Obstacles(ReadOnlySpan<(Vector3 At, int Shape, Quaternion Turn)> boxes, ReadOnlySpan<(Vector3 At, int Shape, Quaternion Turn)> capsules, float seconds)
     {
         if (_disposed) return; var step = MathF.Max(1e-3f, seconds);
-        for (var i = 0; i < _boxes.Length; i++)
+        Place(_boxes, _boxOn, _boxShape, _boxShapes, boxes, step, -2000f); Place(_capsules, _capsuleOn, _capsuleShape, _capsuleShapes, capsules, step, -3000f);
+    }
+
+    private void Place(uint[] ids, bool[] on, int[] shapeOf, J.Shape[] shapes, ReadOnlySpan<(Vector3 At, int Shape, Quaternion Turn)> want, float step, float park)
+    {
+        for (var i = 0; i < ids.Length; i++)
         {
-            if (i < boxes.Length) { var (at, half, turn) = boxes[i]; if (!_boxOn[i]) { _bodies.SetPositionAndRotation(_boxes[i], V(at), Q(turn), J.Activation.Activate); _boxOn[i] = true; } else _bodies.MoveKinematic(_boxes[i], V(at), Q(turn), step); }
-            else if (_boxOn[i]) { _bodies.SetPositionAndRotation(_boxes[i], new JVec(0, -2000f - i, 0), JQuat.Identity, J.Activation.DontActivate); _boxOn[i] = false; }
-        }
-        for (var i = 0; i < _capsules.Length; i++)
-        {
-            if (i < capsules.Length) { var at = capsules[i].At; if (!_capsuleOn[i]) { _bodies.SetPositionAndRotation(_capsules[i], V(at), JQuat.Identity, J.Activation.Activate); _capsuleOn[i] = true; } else _bodies.MoveKinematic(_capsules[i], V(at), JQuat.Identity, step); }
-            else if (_capsuleOn[i]) { _bodies.SetPositionAndRotation(_capsules[i], new JVec(0, -3000f - i, 0), JQuat.Identity, J.Activation.DontActivate); _capsuleOn[i] = false; }
+            if (i < want.Length)
+            {
+                var (at, shape, turn) = want[i]; shape = Math.Clamp(shape, 0, shapes.Length - 1);
+                if (shape != shapeOf[i]) { _bodies.SetShape(ids[i], shapes[shape], false, J.Activation.DontActivate); shapeOf[i] = shape; on[i] = false; } // a different thing: placed where it is, not swept from the last one
+                if (!on[i]) { _bodies.SetPositionAndRotation(ids[i], V(at), Q(turn), J.Activation.Activate); on[i] = true; } else _bodies.MoveKinematic(ids[i], V(at), Q(turn), step);
+            }
+            else if (on[i]) { _bodies.SetPositionAndRotation(ids[i], new JVec(0, park - i, 0), JQuat.Identity, J.Activation.DontActivate); on[i] = false; }
         }
     }
 

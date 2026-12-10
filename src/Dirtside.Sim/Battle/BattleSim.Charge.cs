@@ -301,10 +301,10 @@ public sealed partial class BattleSim
             {
                 ref var m = ref _hashAt[e]; if (m.Side != Side.Humans || m.Down || m.InTrench || m.Inside || m.R >= 1) continue; var j = m.I; ref var v = ref _b[j]; if (!Open(v)) continue;
                 float dx = v.X - a.X, dz = v.Z - a.Z, along = dx * ux + dz * uz, aside = dx * uz - dz * ux; if (along <= 0 || along >= length || MathF.Abs(aside) >= wide) continue;
-                if (MathF.Abs(Angle(v.Yaw, MathF.Atan2(a.X - v.X, a.Z - v.Z))) > MathF.PI / 3 || v.Press > p.Pinned || v.Broken || v.Carries >= 0 || v.Role == Role.Crew || v.Load != 0) continue; // he must see it, and be free to go
+                if (MathF.Abs(Angle(v.Yaw, MathF.Atan2(a.X - v.X, a.Z - v.Z))) > cd.DiveSight * MathF.PI / 180 || v.Press > p.Pinned || v.Broken || v.Carries >= 0 || v.Role == Role.Crew || v.Load != 0) continue; // he must see it, and be free to go
                 if (!v.Dice.Chance(cd.Dive * Math.Clamp(v.Nerve / 100f, 0, 1))) continue;
                 var s = aside >= 0 ? 1 : -1; float wx = uz * s, wz = -ux * s; var right = -wx * MathF.Cos(v.Yaw) + wz * MathF.Sin(v.Yaw);
-                Knock(j, a, cd.DiveSpeed, 15, cd.DiveLie, wx, wz, right < 0 ? 5 : 6);
+                Knock(j, a, cd.DiveSpeed, cd.DiveUp, cd.DiveLie, wx, wz, right < 0 ? 5 : 6);
             } }
     }
 

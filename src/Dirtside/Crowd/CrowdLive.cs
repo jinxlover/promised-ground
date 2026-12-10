@@ -9,10 +9,12 @@ namespace Dirtside.Crowd;
 /// <summary>
 /// v0.3.1, v031-melee (E:/Dirtside-data/v031-prep/07-bug-melee.md D.2): which men are live ragdolls, and drawing them. Picture only: the rules decide every throw, landing and tear;
 /// nothing here goes back to them or online, and nothing is saved (after a load men in the air play the baked falls).
-/// - Who gets one: a man near the camera's focus (planet.json ragdoll.near) as he dies, or as a blow, a charge, a dive or a truck going over knocks him off his feet; on screen before off,
-///   nearest first, as many as there are slots (ragdoll.most). Past that, or far away, he plays the baked falls as before (a number, never a switch). Not a man a bug holds (the kill
-///   clips are physics bakes of exactly that hold), not one carried, riding, inside or driven by the player.
-/// - Each frame: the pelvis is pulled to where the rules have him, the ground is put under him, vehicles and standing bodies near are boxes and capsules he meets; the world steps;
+/// - Who gets one: a man near the camera's focus (planet.json ragdoll.near) as he dies, as a dead man is thrown (a maul's toss, a blast), or as a blow, a charge or a truck going over
+///   knocks him off his feet; on screen before off, nearest first, as many as there are slots (ragdoll.most). Past that, or far away, he plays the baked falls as before (a number, never
+///   a switch). Not a man a bug holds (the kill clips are physics bakes of exactly that hold; he becomes live when it throws him), not one diving clear (the dives are clips), carried,
+///   riding, inside or driven by the player.
+/// - Each frame: the pelvis is pulled to where the rules have him, the ground is put under him, vehicles and buildings near are boxes and standing bodies near are capsules, each its
+///   true size (a big bug lies along its heading), that he meets; the world steps;
 ///   his pose is written into the live rows in his own frame (where the rules place him), so the clip rows, props and rays read it as they read a clip.
 /// - A dead man come to rest is frozen into a still (ragdoll.stills) and keeps that pose until he is carried; a living man stays live until the rules stand him up, then blends into
 ///   his get-up (ragdoll.blend). Tears turn joints off (never at gore Off).
@@ -24,7 +26,10 @@ public sealed partial class CrowdPart
     private int _liveMost, _liveStills; private int[] _liveOf = []; private float[] _liveFree = []; private Pose[] _livePoses = []; private Matrix4x4[][] _livePalettes = [];
     private int[] _stillOf = []; private long[] _stillAt = []; private long _stillsMade;
     private int _parity; private double _liveTime = double.NaN; private long _liveTick = -1; private Vector2 _liveFocus;
-    private readonly (Vector3, Vector3, Quaternion)[] _liveBoxes = new (Vector3, Vector3, Quaternion)[128]; private readonly (Vector3, float)[] _liveCaps = new (Vector3, float)[256];
+    private readonly (Vector3, int, Quaternion)[] _liveBoxes = new (Vector3, int, Quaternion)[256]; private readonly (Vector3, int, Quaternion)[] _liveCaps = new (Vector3, int, Quaternion)[512];
+    /// <summary>By sim kind: its box in the live world's sizes (a vehicle's hull, a building's walls; -1 none), its capsule (a body's; -1 none), whether that capsule lies along its heading.</summary>
+    private int[] _liveBoxOf = [], _liveCapOf = []; private bool[] _liveCapLies = [];
+    private static readonly Quaternion LaidAlong = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 2); // a capsule's up turned to its body's ahead (+X)
     private readonly (int Id, int Part)[] _liveTears = new (int, int)[256]; private int _liveTearN;
     private int[] _liveCand = []; private float[] _liveScore = []; private Pose? _liveStart, _livePrev;
 
@@ -41,7 +46,21 @@ public sealed partial class CrowdPart
     {
         if (_liveTried) return; _liveTried = true; var n = RagdollNumbers(_c);
         if (_rifleKind < 0 || _kinds[_rifleKind].Source.Model.Skeleton is not { } skin || skin.Names.Length > LiveRows.Joints || n.Most <= 0) return;
-        try { _live = new RagdollLive(skin, n); }
+        // Every obstacle size the war has: a box per vehicle kind (its hull) and per building kind of some height (its walls), a capsule per body kind (upright when it stands taller
+        // than it is wide, else lying along its heading: a Tunnel bug is long and low).
+        var boxSizes = new List<Vector3>(); var capSizes = new List<Vector2>(); _liveBoxOf = new int[_infos.Length]; _liveCapOf = new int[_infos.Length]; _liveCapLies = new bool[_infos.Length];
+        for (var k = 0; k < _infos.Length; k++)
+        {
+            var info = _infos[k]; _liveBoxOf[k] = _liveCapOf[k] = -1;
+            if (DriveOf(k) is { } dk) { var high = dk.OnSide > 0 ? dk.OnSide : 2.6f; _liveBoxOf[k] = boxSizes.Count; boxSizes.Add(new Vector3(dk.Long * 0.5f, high * 0.5f, dk.Wide * 0.5f)); }
+            else if (info.IsPlace) { if (info.Height >= 1) { _liveBoxOf[k] = boxSizes.Count; boxSizes.Add(new Vector3(info.HalfDeep > 0 ? info.HalfDeep : info.Radius, info.Height * 0.5f, info.HalfWide > 0 ? info.HalfWide : info.Radius)); } }
+            else if (info.Radius > 0)
+            {
+                var half = MathF.Max(0.1f, info.Height * 0.5f); _liveCapOf[k] = capSizes.Count; _liveCapLies[k] = half < info.Radius;
+                capSizes.Add(_liveCapLies[k] ? new Vector2(half, info.Radius - half) : new Vector2(info.Radius, half - info.Radius));
+            }
+        }
+        try { _live = new RagdollLive(skin, n, [.. boxSizes], [.. capSizes]); }
         catch (Exception e) when (e is RagdollUnavailableException or DllNotFoundException or InvalidOperationException or ArgumentException) { Console.WriteLine($"crowd: no live ragdolls ({e.Message}); men fall with the baked falls"); _live = null; return; }
         _liveSkin = skin; _liveRoot = Array.IndexOf(skin.Parents, -1); _liveMost = _live.Most; _liveStills = Math.Max(0, LiveRows.Frames - _liveMost * 3);
         _liveKind = [.. _kinds.Select(k => k.Human && k.Source.Model.Skeleton is { } s && s.Names.SequenceEqual(skin.Names) && s.Parents.SequenceEqual(skin.Parents) && k.Joints <= LiveRows.Joints)];
@@ -61,7 +80,7 @@ public sealed partial class CrowdPart
     /// <summary>Each frame, first in Fill (one thread): who starts and stops, the world's step, and the obstacles.</summary>
     private void LiveFrame()
     {
-        LiveMake(); if (_live is not { } live) return; _parity ^= 1; var now = _c.Time; var dt = double.IsNaN(_liveTime) ? 0 : (float)Math.Clamp(now - _liveTime, 0, 0.1); _liveTime = now; _liveDt = dt;
+        LiveMake(); if (_live is not { } live) return; live.Tune(RagdollNumbers(_c)); _parity ^= 1; var now = _c.Time; var dt = double.IsNaN(_liveTime) ? 0 : (float)Math.Clamp(now - _liveTime, 0, 0.1); _liveTime = now; _liveDt = dt;
         for (var r = 0; r < _liveMost; r++) if (_liveFree[r] > 0) _liveFree[r] -= dt;
         for (var t = 0; t < _liveTearN; t++) { var i = Find(_liveTears[t].Id); if (i >= 0 && _slots[i].Live > 0) live.Tear(_slots[i].Live - 1, _liveTears[t].Part); } _liveTearN = 0;
         if (_c.Sim.Tick != _liveTick) { _liveTick = _c.Sim.Tick; LiveDecide(live); }
@@ -77,16 +96,23 @@ public sealed partial class CrowdPart
         int nb = 0, nc = 0; const float reach = 3f;
         for (var i = 0; i < _used; i++)
         {
-            ref readonly var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Live > 0) continue; float x = (float)s.X1, z = (float)s.Z1; var kind = _kinds[s.Kind]; var big = kind.IsVehicle ? 6f : 1f;
-            if (x < x0 - reach - big || x > x1 + reach + big || z < z0 - reach - big || z > z1 + reach + big) continue;
-            if (kind.IsVehicle && s.Act != Act.Dead && DriveOf(s.SimKind) is { } dk && nb < _liveBoxes.Length)
+            ref readonly var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Live > 0 || (uint)s.SimKind >= (uint)_infos.Length) continue; float x = (float)s.X1, z = (float)s.Z1; var kind = _kinds[s.Kind];
+            var big = kind.IsVehicle ? 6f : _infos[s.SimKind].Radius; if (x < x0 - reach - big || x > x1 + reach + big || z < z0 - reach - big || z > z1 + reach + big) continue;
+            if (kind.IsVehicle && s.Act != Act.Dead && DriveOf(s.SimKind) is { } dk && _liveBoxOf[s.SimKind] >= 0 && nb < _liveBoxes.Length)
             {
                 var high = dk.OnSide > 0 ? dk.OnSide : 2.6f; var hull = Tilt(s.Up1) * Facing(s.Yaw1); var rot = hull; var centre = new Vector3(0, high * 0.5f, 0); // a hull as the picture turns it, on its side or roof too
                 if (s.Tip1 != 0) { var (off, roll) = TipPose(s.Tip1, dk); centre = Vector3.Transform(centre, roll) + off; rot = Quaternion.Normalize(hull * roll); }
-                _liveBoxes[nb++] = (new Vector3(x, s.Y1, z) + Vector3.Transform(centre, hull), new Vector3(dk.Long * 0.5f, high * 0.5f, dk.Wide * 0.5f), rot); continue;
+                _liveBoxes[nb++] = (new Vector3(x, s.Y1, z) + Vector3.Transform(centre, hull), _liveBoxOf[s.SimKind], rot); continue;
             }
-            if (s.Act == Act.Dead || kind.IsVehicle || nc >= _liveCaps.Length || (uint)s.SimKind >= (uint)_infos.Length) continue; var info = _infos[s.SimKind]; if (info.IsPlace) continue;
-            _liveCaps[nc++] = (new Vector3(x, s.Y1 + MathF.Max(info.Height * 0.5f, info.Radius), z), MathF.Max(0.2f, MathF.Min(info.Radius, 4)));
+            if (s.Act == Act.Dead || kind.IsVehicle || nc >= _liveCaps.Length || _liveCapOf[s.SimKind] < 0) continue; var info = _infos[s.SimKind]; var lies = _liveCapLies[s.SimKind];
+            _liveCaps[nc++] = (new Vector3(x, s.Y1 + MathF.Max(0.1f, info.Height * 0.5f), z), _liveCapOf[s.SimKind], lies ? Quaternion.Normalize(Facing(s.Yaw1) * LaidAlong) : Quaternion.Identity);
+        }
+        // Buildings near (plan D.2: their walls are boxes): finished places of some height, as their footprint and height say.
+        foreach (ref readonly var p in _c.Sim.Places)
+        {
+            if (nb >= _liveBoxes.Length) break; if (p.Built < 0.5f || p.Kind >= _liveBoxOf.Length || _liveBoxOf[p.Kind] < 0) continue; var info = _infos[p.Kind];
+            float x = (float)p.X, z = (float)p.Z, big = MathF.Max(info.Radius, MathF.Max(info.HalfWide, info.HalfDeep)); if (x < x0 - reach - big || x > x1 + reach + big || z < z0 - reach - big || z > z1 + reach + big) continue;
+            _liveBoxes[nb++] = (new Vector3(x, _c.Sim.Ground(x, z) + info.Height * 0.5f, z), _liveBoxOf[p.Kind], Facing(p.Yaw));
         }
         live.Obstacles(_liveBoxes.AsSpan(0, nb), _liveCaps.AsSpan(0, nc), dt); live.Step(dt);
     }
@@ -107,11 +133,11 @@ public sealed partial class CrowdPart
             if (dead) { var still = TakeStill(i); if (still >= 0) { LiveRows.CopyFrame(s.LiveFrame, _liveMost * 3 + still); _pass.LiveUpload(_liveMost * 3 + still, 1); s.Still = (short)(still + 1); } LiveStop(r, ref s, 0); }
             else if (live.Age(r) >= RagdollNumbers(_c).Longest) LiveStop(r, ref s, blend);
         }
-        // The stills: a corpse carried off, thrown again, or gone gives its still back.
+        // The stills: a corpse carried off, seized, thrown again, or gone gives its still back.
         for (var k = 0; k < _liveStills; k++)
         {
             var i = _stillOf[k]; if (i < 0) continue; ref var s = ref _slots[i];
-            if (s.Still != k + 1 || s.Seen == 0 || s.Kind == ushort.MaxValue || s.Act != Act.Dead || s.Carrier >= 0 || s.Aloft) { if (s.Still == k + 1) s.Still = 0; _stillOf[k] = -1; }
+            if (s.Still != k + 1 || s.Seen == 0 || s.Kind == ushort.MaxValue || s.Act != Act.Dead || s.Carrier >= 0 || s.Holder >= 0 || s.Aloft) { if (s.Still == k + 1) s.Still = 0; _stillOf[k] = -1; } // carried, seized by a wild bug, or thrown: the clips again
         }
         // Who starts: men near the focus going down now.
         var n = 0; var most = _liveCand.Length; var driven = HeldView.Hands.On ? HeldView.Hands.Body : -1;
@@ -119,7 +145,7 @@ public sealed partial class CrowdPart
         {
             ref readonly var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Live > 0 || (uint)s.Kind >= (uint)_liveKind.Length || !_liveKind[s.Kind]) continue;
             if (s.Carrier >= 0 || s.Holder >= 0 || s.InRoom || s.Id == driven || s.Still > 0) continue; var dead = s.Act == Act.Dead;
-            var going = dead ? s.DeadFor < 0.3f : s.MoveWas >= KillClips.KnockBase && s.MoveT < 0.4f; if (!going) continue;
+            var going = dead ? s.DeadFor < 0.3f || s.Aloft && s.AloftFor < 0.3f /* a maul's toss, a blast */ : s.MoveWas >= KillClips.KnockBase && !KillClips.Dive(s.MoveWas - KillClips.KnockBase) /* the dives are clips (plan D.2) */ && s.MoveT < 0.4f; if (!going) continue;
             float dx = (float)s.X1 - _liveFocus.X, dz = (float)s.Z1 - _liveFocus.Y, d = dx * dx + dz * dz; if (d > near * near) continue;
             var score = d + (s.Shown ? 0 : 1e7f); if (n < most) { _liveCand[n] = i; _liveScore[n++] = score; continue; }
             var worst = 0; for (var k = 1; k < n; k++) if (_liveScore[k] > _liveScore[worst]) worst = k; if (score < _liveScore[worst]) { _liveCand[worst] = i; _liveScore[worst] = score; }
@@ -183,12 +209,16 @@ public sealed partial class CrowdPart
             var r = s.Live - 1; var p = live.Current(r, _livePoses[r]); var origin = new Vector3((float)_c.OriginX, 0, (float)_c.OriginZ); var back = Quaternion.Conjugate(turn); var size = MathF.Max(0.5f, s.Size);
             if ((uint)_liveRoot < (uint)p.Local.Length) { p.Root = Vector3.Transform(p.Root - origin - at, back) / size; p.Local[_liveRoot] = Quaternion.Normalize(back * p.Local[_liveRoot]); }
             if (!float.IsFinite(p.Root.X + p.Root.Y + p.Root.Z)) return pose;
-            Dirtside.Anim.Pose.SkinMatrices(skin, p, _livePalettes[r]); var frame = r * 3 + _parity; LiveRows.Write(frame, _livePalettes[r]); s.LiveFrame = frame; var f = LiveRows.Encode(frame); return new Vector3(f, f, 0);
+            Dirtside.Anim.Pose.SkinMatrices(skin, p, _livePalettes[r]); var frame = r * 3 + _parity; LiveRows.Write(frame, _livePalettes[r]); s.LiveFrame = frame; return new Vector3(LiveRows.Encode(frame), ClipFrame(pose), 0);
         }
-        if (s.Still > 0) { var f = LiveRows.Encode(_liveMost * 3 + s.Still - 1); return new Vector3(f, f, 0); }
+        if (s.Still > 0) return new Vector3(LiveRows.Encode(_liveMost * 3 + s.Still - 1), ClipFrame(pose), 0);
         if (s.Out > 0 && s.OutAll > 0) { var k = Math.Clamp(s.Out / s.OutAll, 0, 1); s.Out = MathF.Max(0, s.Out - _liveDt); k = k * k * (3 - 2 * k); return new Vector3(pose.X, LiveRows.Encode(s.OutFrame), k); } // his clip comes in over his last live pose
         return pose;
     }
+
+    /// <summary>A live or still pose carries, in Y, the clip frame he would be drawn in without it (the shaders and props read only X while Z is 0): the ray tracer's far bodies,
+    /// whose meshes are made from clip frames only, cast the shadow of that pose, his fall or death, instead of the clip's first frame (RtCrowd.Fill).</summary>
+    private static float ClipFrame(Vector3 pose) { var f = pose.Z > 0.5f ? pose.Y : pose.X; return f >= 0 ? f : MathF.Max(0, pose.X); }
 
     /// <summary>After the bodies are placed: this frame's live rows go to the card.</summary>
     private void LiveUpload() { if (_live is null) return; for (var r = 0; r < _liveMost; r++) if (_liveOf[r] >= 0) _pass.LiveUpload(r * 3 + _parity, 1); }

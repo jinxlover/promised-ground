@@ -405,7 +405,8 @@ public sealed unsafe class RtCrowd : IDisposable
             else
             {
                 // The nearest kept frame of the clip it is in (the one it is leaving while most of that is left, as the far level is drawn).
-                var of = _poseOf[k]!; var frame = Math.Clamp((int)((pose.Z > 0.5f ? pose.Y : pose.X) + 0.5f), 0, of.Length - 1);
+                var of = _poseOf[k]!; var at = pose.Z > 0.5f ? pose.Y : pose.X; if (at < -0.5f) at = pose.Z > 0.5f ? pose.X : pose.Y; // v0.3.1 (v031-melee): a live or still pose has no mesh: the clip frame it carries (CrowdLive.ClipFrame), or the clip it blends into
+                var frame = Math.Clamp((int)(at + 0.5f), 0, of.Length - 1);
                 _slots[j] = RtInstance.Make(_poses[k]![of[frame]], m, RayScene.Proxy, _first + j);
             }
             _colours[j] = _tone[k];
@@ -417,7 +418,7 @@ public sealed unsafe class RtCrowd : IDisposable
     private void Skin(int h)
     {
         var i = _heroBody[h]; ref readonly var body = ref _bodies![i]; var key = _bodyKeys![i]; var kind = _kinds[key / Lods]; var level = Math.Min(key % Lods, kind.Lods.Length - 1); var lod = kind.Lods[level];
-        Span<Vector4> palette = stackalloc Vector4[kind.Joints * 3]; if (body.Pose.X < -0.5f) Dirtside.Anim.LiveRows.Copy(Dirtside.Anim.LiveRows.Decode(body.Pose.X), kind.Joints, palette); else Palette(kind.Rows, kind.Joints, new Vector3(body.Pose.X, body.Pose.Y, body.Pose.Z), level < 2, palette); // v0.3.1 (v031-melee): a live ragdoll's pose
+        Span<Vector4> palette = stackalloc Vector4[kind.Joints * 3]; LivePalette(kind, new Vector3(body.Pose.X, body.Pose.Y, body.Pose.Z), level < 2, palette);
         var place = new Vector3(body.Place.X, body.Place.Y, body.Place.Z) - _origin; var size = body.Place.W; var turn = body.Turn; Sink(body.Glow, out var sunk, out var low); var lost = body.Lost;
         var to = _heroPoints + _heroPoint[h] * 3; var from = lod.Points;
         for (var v = 0; v < from.Length; v++, to += 3)
@@ -433,6 +434,18 @@ public sealed unsafe class RtCrowd : IDisposable
         }
         var index = _heroIndices + _heroIndex[h]; var offset = (uint)_heroPoint[h]; var indices = lod.Indices;
         for (var t = 0; t < indices.Length; t++) index[t] = indices[t] + offset;
+    }
+
+    /// <summary>v0.3.1 (v031-melee): a hero's palette as crowd_common.glsl crowdPose reads it, live rows included: a live ragdoll or a still (X below 0: its frame), or the blend out of
+    /// one (Y below 0, Z its share: the live pose fading under the clip coming in). Else the clip rows (<see cref="Palette"/>).</summary>
+    private static void LivePalette(CrowdKind kind, Vector3 pose, bool between, Span<Vector4> palette)
+    {
+        if (pose.X < -0.5f) { Dirtside.Anim.LiveRows.Copy(Dirtside.Anim.LiveRows.Decode(pose.X), kind.Joints, palette); return; }
+        if (!(pose.Y < -0.5f && pose.Z > 0)) { Palette(kind.Rows, kind.Joints, pose, between, palette); return; }
+        var many = kind.Joints * 3; Span<Vector4> live = stackalloc Vector4[many]; Dirtside.Anim.LiveRows.Copy(Dirtside.Anim.LiveRows.Decode(pose.Y), kind.Joints, live);
+        Palette(kind.Rows, kind.Joints, new Vector3(pose.X, 0, 0), between, palette); var k = Math.Clamp(pose.Z, 0, 1);
+        if (!between) { if (k > 0.5f) live[..many].CopyTo(palette); return; } // the far level draws the nearer of the two, as the shader does
+        for (var o = 0; o < many; o++) palette[o] = palette[o] * (1 - k) + live[o] * k;
     }
 
     public void Dispose() { foreach (var b in _all) b?.Dispose(); _all.Clear(); }

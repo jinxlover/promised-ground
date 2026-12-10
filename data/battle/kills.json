@@ -715,7 +715,7 @@
       ]
     },
     "charge": {
-      "_": "v0.3.1 (plan 07 A): big bugs' charges. lie: s a charge's knock lies; pressLeast: men in its lane on a charge order; throwAside: degrees from its heading men fly; dive: chance (times nerve) a man who sees the brace dives clear, diveSpeed m/s, diveLie s; maulFor: s it comes back for men; ruts: trampled strokes a pass; bounce, shoveStill: a shoved vehicle; tipHurt, tipCrush: men thrown off or under a tipping vehicle. by kind: its charge.",
+      "_": "v0.3.1 (plan 07 A): big bugs' charges. lie: s a charge's knock lies; pressLeast: men in its lane on a charge order; throwAside: degrees from its heading men fly; dive: chance (times nerve) a man who sees the brace dives clear, diveSpeed m/s, diveLie s; maulFor: s it comes back for men; ruts: trampled strokes a pass; bounce, shoveStill: a shoved vehicle; tipHurt, tipCrush: men thrown off or under a tipping vehicle; tipThrowUp: degrees up riders are thrown off a tipping vehicle, tipThrowLeast m/s at least; roofHarm: times the harm when it lands on its roof; crushKnock m/s, crushUp degrees: a man under the falling side is knocked; diveSight: degrees from his look he sees a brace within; diveUp: degrees up a dive goes. by kind: its charge.",
       "lie": 3.0,
       "pressLeast": 1,
       "throwAside": 70,
@@ -728,6 +728,13 @@
       "shoveStill": 0.5,
       "tipHurt": 30,
       "tipCrush": 90,
+      "tipThrowUp": 30,
+      "tipThrowLeast": 1.5,
+      "roofHarm": 2,
+      "crushKnock": 0.5,
+      "crushUp": 5,
+      "diveSight": 60,
+      "diveUp": 15,
       "by": [
         {
           "name": "bug_bier",
@@ -798,10 +805,12 @@
       ]
     },
     "wound": {
-      "_": "v0.3.1 (plan 07 B): small bugs' own weapons. tornBleed: times faster a man missing a limb bleeds; packWeight: pack moves' weight when two or more strike one man; reArm: seconds kneeling to re-arm; by kind: the cocked strike (s), the stagger (s), the chance a blow tears the aimed limb off a man under below health, and where blows land",
+      "_": "v0.3.1 (plan 07 B): small bugs' own weapons. tornBleed: times faster a man missing a limb bleeds; packWeight: pack moves' weight when two or more strike one man; reArm: seconds kneeling to re-arm; bigStagger: seconds a big bug's blow staggers a man; staggerPush: metres a stagger moves him; by kind: the cocked strike (s), the stagger (s), the chance a blow tears the aimed limb off a man under below health, and where blows land",
       "tornBleed": 2.5,
       "packWeight": 3,
       "reArm": 3,
+      "bigStagger": 0.8,
+      "staggerPush": 0.3,
       "by": [
         {
           "name": "bug_hurrier",

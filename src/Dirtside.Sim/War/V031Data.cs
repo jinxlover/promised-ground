@@ -76,15 +76,15 @@ public sealed partial class BattleData
         float ShoveMost = 120, float HitHigh = 1.8f);
     /// <summary>A bite of a maul move before (or after) its kill beat (A.7): at seconds, the part torn ("arm", "leg", "head", "halves"), flung at m/s along way (radians from the bug's heading).</summary>
     public sealed record KillBite(float At = 0, string Tear = "", float Fling = 0, float Way = 0);
-    /// <summary>kills.wound (B): TornBleed, PackWeight, ReArm, and each small kind's strike.</summary>
-    public sealed record WoundData(float TornBleed = 2.5f, float PackWeight = 3, float ReArm = 3, WoundKind[]? By = null);
+    /// <summary>kills.wound (B): TornBleed, PackWeight, ReArm, and each small kind's strike; BigStagger: seconds a big bug's blow staggers a man; StaggerPush: metres a stagger moves him.</summary>
+    public sealed record WoundData(float TornBleed = 2.5f, float PackWeight = 3, float ReArm = 3, WoundKind[]? By = null, float BigStagger = 0.8f, float StaggerPush = 0.3f);
     public sealed record WoundKind(string Name, float Cock = 0.2f, float Stagger = 0.3f, float Tear = 0, float Below = 40, WoundAim? Aim = null, WoundAim? TrenchAim = null);
     /// <summary>Where a blow lands, shares that add to 1.</summary>
     public sealed record WoundAim(float Arm = 0, float Leg = 0, float Body = 0, float Head = 0, float Rifle = 0);
 
     // ---- planet.json ragdoll (plan 07 D.2): the picture only.
     public sealed record RagdollData(int Most = 48, float Near = 150, float Rate = 60, int Threads = 2, float Follow = 40, float FollowDamp = 8, float Settle = 0.15f, float SettleFor = 0.6f,
-        float Longest = 8, int Stills = 2048, float Blend = 0.35f, float Effort = 0.35f, float Living = 0.2f, int Patch = 64, float PatchSpacing = 0.16f, int Boxes = 32, int Others = 64, int Pieces = 1024);
+        float Longest = 8, int Stills = 2048, float Blend = 0.35f, float Effort = 0.35f, float Living = 0.2f, float GroundBox = 10, int Boxes = 32, int Others = 64);
 
     /// <summary>bodies.json backs: a bug kind's back point (metres ahead of its middle, up from the ground) where a Medbug clings; rules, table and picture all use it.</summary>
     public sealed record BackPoint(string Name, float Ahead = 0, float Up = 0);

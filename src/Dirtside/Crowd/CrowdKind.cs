@@ -736,6 +736,8 @@ public static class KillClips
     public static readonly string[] Knocked = ["knocked_back", "knocked_forward", "knocked_left", "knocked_right", /* v0.3.1 (v031-melee, plan 07 A.3-A.4): under a charge's feet; diving clear to his left, to his right */ "knocked_under", "dive_left", "dive_right"];
     /// <summary>v0.3.1 (v031-melee): the knock ways that leave him on his face (he gets up from his stomach): forward, under, both dives.</summary>
     public static bool OnFace(int way) => way is 1 or 4 or 5 or 6;
+    /// <summary>v0.3.1 (v031-melee): a dive clear of a charge (the dive clips play; never a live ragdoll).</summary>
+    public static bool Dive(int way) => way is 5 or 6;
     /// <summary>Every man's clip by name: one for each move, the four knocks, and the lower half.</summary>
     public static readonly string[] Men = [.. Moves.Select(m => "killed_" + m.Name), .. Knocked, "torn_lower"];
     /// <summary>A bug kind's own kill clips ("kill_&lt;move&gt;"), in kills.json order.</summary>

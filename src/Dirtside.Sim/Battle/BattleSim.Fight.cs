@@ -112,7 +112,7 @@ public sealed partial class BattleSim
             if (v.Act == Act.Dead) return;
             if (wk is not null && aim == 3 && (v.PartsLost & 1) == 0 && v.Dice.Chance(wk.Tear)) Snapped(f.B, ref v, a, f.At); // v031-melee (plan 07 B.3, Q8): a Biter snaps his weapon
             else if (wk is not null && part is >= ManArmL and <= ManLegR && (v.Down || v.Hp < wk.Below) && (v.PartsLost & 1 << part) == 0 && v.Dice.Chance(wk.Tear)) { Tear(ref v, a, part switch { ManArmL => "arm_l", ManArmR => "arm_r", ManLegL => "leg_l", _ => "leg_r" }, v.Dice.Range(-120, 120), 3); TornDown(f.B, ref v); return; } // torn while he lives: down (B.6)
-            if (!v.Down && (wk is not null || a.Kind is Shoveller or BierKind && !dug && !On(CheatKind.NoStun))) Stagger(ref v, dir, wk?.Stagger ?? 0.8f); // v031-melee (plan 07 B.3): a stagger, not Climb (which plays the trench climb-out on a man)
+            if (!v.Down && (wk is not null || a.Kind is Shoveller or BierKind && !dug && !On(CheatKind.NoStun))) Stagger(ref v, dir, wk?.Stagger ?? _d.Kills.Wound?.BigStagger ?? 0.8f); // v031-melee (plan 07 B.3): a stagger, not Climb (which plays the trench climb-out on a man)
         }
         else { var part = PartHit(ref v, Angle(v.Yaw, MathF.Atan2(-dir.X, -dir.Z)), false, ref v.Dice); var dmg = f.P * Math.Clamp(1.3f - 0.25f * _d.Kinds[v.Kind].Front * _d.Shells[v.Shell].Armour, 0.1f, 1); _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, (ushort)part, v.X, v.Z, 0.8f, dir * 3, MathF.Min(1, dmg / v.Full))); Spilled(v, dmg); v.Hp -= Mighty(dmg, v.Hp); if (v.Hp <= 0 && !Spared(ref v)) { Tally.ByBlade++; Earned(f.A, v.Kind); Kill(f.B, dir * 3, 0, f.At); } }
     }
@@ -147,7 +147,7 @@ public sealed partial class BattleSim
     private void Stagger(ref Body v, Vector3 dir, float seconds)
     {
         if (seconds <= 0 || v.Move != 0 || v.Killer != 0 || v.KnockUntil != 0 || v.Riding || v.Within >= 0) return; var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
-        if (flat > 1e-3f && !v.InTrench) { float nx = v.X + dir.X / flat * 0.3f, nz = v.Z + dir.Z / flat * 0.3f; if (!_g.Stuck(nx, nz) && MathF.Abs(nx) < _g.Half - 2 && MathF.Abs(nz) < _g.Half - 2) { v.X = v.LastX = nx; v.Z = v.LastZ = nz; } }
+        if (flat > 1e-3f && !v.InTrench) { var push = _d.Kills.Wound?.StaggerPush ?? 0.3f; float nx = v.X + dir.X / flat * push, nz = v.Z + dir.Z / flat * push; if (!_g.Stuck(nx, nz) && MathF.Abs(nx) < _g.Half - 2 && MathF.Abs(nz) < _g.Half - 2) { v.X = v.LastX = nx; v.Z = v.LastZ = nz; } }
         v.MoveAt = _tick + Math.Max(1, (int)(seconds * ISimView.TicksPerSecond)); v.Cool = MathF.Max(v.Cool, seconds); v.VX = v.VZ = 0; v.Act = Act.Flinch; v.ActTime = 0;
     }
 
