@@ -6,7 +6,8 @@ The one description of everything that travels between a game and the server, an
 
 **Protocol number: 1** (`Wire.Protocol`). Any change to a message, frame, field, limit or word below raises it, here first.
 
-Every number of online play is in `data/online.json` (also built into the program, and built into the server). Names below in
+Every number of online play is in `data/online.json` (also built into the program, and built into the server: `server/src` imports
+`../../data/online.json` with `resolveJsonModule`, so a deploy carries the numbers of the commit it was made from). Names below in
 `code` like `match.rejoinSeconds` are its keys.
 
 ---
@@ -16,10 +17,13 @@ Every number of online play is in `data/online.json` (also built into the progra
 - A game's build is `GameVersion.Build`: the full informational version, number and commit (`0.3.0+<commit>`). Not
   `GameVersion.Full`, which adds a local file date.
 - **Only exactly the same build plays together.** Each build has its own lobby. The server keeps a short list of builds it
-  accepts (`vars.GAME_BUILDS` in `server/wrangler.jsonc`), so the old and the new release both work for a while after a release.
+  accepts (`vars.GAME_BUILDS` in `server/wrangler.jsonc`: a JSON array of build strings, newest first), so the old and the new
+  release both work for a while after a release. `need` in a refusal is the newest's number as a player reads it (`v0.3`: the part
+  before `+`, a trailing `.0` dropped, as `GameVersion.ShownOf`).
 - A game also sends `Wire.DataHash()`: SHA-256 (lowercase hex) of `data/battle/**`, `data/paint/**` and `data/bug_names.json`,
   every file in ordinal order of its path (`/` between folders), each as its path in UTF-8, a 0 byte, its length (8 bytes,
-  little-endian) and its bytes. Two games of one build with different hashes have changed files: refused `files`.
+  little-endian) and its bytes. Two games of one build with different hashes have changed files: the lobby never pairs them (a
+  challenge between them gets `error {why:"files"}`), and the match's Hello check ends such a war at once with no loss.
 - An online war uses the game's own numbers only: the setup is built fresh (`OnlineStart.Setup()`, `Data = null`), and both
   games check that no changed numbers were loaded (`BattleData.Changed` empty) before the war is made.
 - Wrong build: the player reads "Online needs v0.x.y." (`need`, the newest accepted build as a player reads it).
@@ -104,7 +108,7 @@ waiting in the queue as each. wars: wars of this build begun and not ended.
 
 ### Queue and challenges
 
-- Pairing order: oldest first. A `humans` and a `bugs` pair; `either` pairs with whichever side is waiting, or with another
+- Pairing order: oldest first, only players with the same data hash. A `humans` and a `bugs` pair; `either` pairs with whichever side is waiting, or with another
   `either` (the older of the two plays the Humans).
 - A challenge expires after `lobby.challengeSeconds`. Sending one, or accepting one, leaves the queue. A player at war or
   matched can't be challenged (`error {why:"busy"}`).
@@ -116,10 +120,10 @@ waiting in the queue as each. wars: wars of this build begun and not ended.
 **`error`** (the connection stays): `busy` (they're at war, matched, or have a challenge open), `gone` (no such player),
 `one` (one challenge at a time), `fast` (too many messages; a second time is `refused`), `name` (the name is in use),
 `badname` (the name breaks the rules), `resume` (a Resume challenge to someone who isn't that war's other player), `queued`
-(not while queued), `self` (yourself), `notyou` (an answer to a challenge that wasn't yours).
+(not while queued), `self` (yourself), `notyou` (an answer to a challenge that wasn't yours), `files` (their game files differ
+from yours: another data hash).
 
-**`refused`** (then closed): `update` (another build; `need` says which one to get), `proto`, `banned`, `files` (data hash
-differs from the build's first player's), `fast`, `name`, `badname`, `full` (more than 1,000 sockets), `hello` (no hello in
+**`refused`** (then closed): `update` (another build; `need` says which one to get), `proto`, `banned`, `fast`, `name`, `badname`, `full` (more than 1,000 sockets), `hello` (no hello in
 time, or a first message that isn't one), `replaced` (the same private id connected again).
 
 Player words (the game's, mp-lobby): `update` "Online needs v0.x.y.", `name` "That name is in use.", `badname` "Names are 3 to

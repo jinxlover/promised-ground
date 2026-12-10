@@ -98,8 +98,8 @@ public static class LobbyT
 /// <summary>Where a player is: "lobby", "queue", "matched" (counting down to a war), "war".</summary>
 public static class LobbyState { public const string Lobby = "lobby", Queue = "queue", Matched = "matched", War = "war"; }
 
-/// <summary>Why words (docs/ONLINE.md "Why words"). Error (the connection stays): busy, gone, one, fast, name, badname, resume, queued, self, notyou.
-/// Refused (then closed): update, proto, banned, files, fast, name, badname, full, hello, replaced.</summary>
+/// <summary>Why words (docs/ONLINE.md section 4). Error (the connection stays): busy, gone, one, fast, name, badname, resume, queued, self, notyou, files.
+/// Refused (then closed): update, proto, banned, fast, name, badname, full, hello, replaced.</summary>
 public static class LobbyWhy
 {
     public const string Busy = "busy", Gone = "gone", One = "one", Fast = "fast", Name = "name", BadName = "badname", Resume = "resume", Queued = "queued", Self = "self", NotYou = "notyou";
