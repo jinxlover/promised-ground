@@ -10,9 +10,18 @@ public sealed partial class WarMap
     private readonly CallNow[] _callsOnMap = new CallNow[16];
     private static readonly Vector4 CallInk = new(1f, 0.45f, 0.12f, 0.95f);
 
+    /// <summary>The big map's key gains one line under its box: an orange ring, "Calls from orbit" (the bugs: "Fire from above").</summary>
+    private void CallKey(IUi ui)
+    {
+        var at = _at + new Vector2(12, 12 + (Bugs ? 330 : 402) + 8); var size = new Vector2(262, 30); ui.Box(at, size, Frame, UiStyle.Round); Edges(ui, at, size);
+        Circle(ui, at + new Vector2(20, 15), 6, CallInk, 2); ui.TextAt(at + new Vector2(37, 6), Bugs ? BugUi.Word("map.sky", "Fire from above") : CallKeyWords, Bone, 14);
+    }
+    private const string CallKeyWords = "Calls from orbit";
+
     partial void CallRings(PlayContext c, IUi ui, IWar war, float k)
     {
         if (k <= 1) { var aim = CallAim.Of(c); aim.MapAt = _at; aim.MapSize = _size; aim.MapFrame = (int)(_now * 60); }
+        else CallKey(ui); // the big map: its key's line for the calls, under the key's box
         var n = war.CopyCalls(_callsOnMap); for (var i = 0; i < n; i++)
         {
             ref readonly var call = ref _callsOnMap[i]; if (call.Stage == CallStage.Off || call.Stage == CallStage.Landing && call.Until <= 0) continue; var ink = CallInk with { W = call.Stage == CallStage.Marking ? 0.5f : 0.7f + 0.3f * MathF.Sin(_now * 5) };

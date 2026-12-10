@@ -1036,6 +1036,14 @@ The humans mend their men to send them back; the bugs heal what can be healed, a
 
 | What | Striking shape | Why (the problem it solves) | Price |
 |---|---|---|---|
+| **Orbital shell** | Long iron slug, three hoops, four short fins, a blunt ground-down nose, one orange plate, the back half black | The ship's gun deck can only reach the ground from orbit; hoops strengthen a thin tube, fins keep it nose down through the air | Can't be steered once it falls; lands on whoever is there |
+| **Marker canister** | Squat iron can, an orange band, a ring of vents at the back trailing orange smoke | The gun deck never sees the ground; it aims on orange smoke a man asked for | Everyone sees where it will land, the bugs too |
+| **Signaller** (any soldier or Engineer) | Stands up and points at the spot | The ship needs a man who sees the ground to mark it | He is standing in the open while he points; kill him and the next man starts again |
+| **Bombing craft** (working name Flail; the owner names it) | The ship's blunt eight-sided hull made small (9 m), short swept fins, the engine pod on its back, the belly bay open, heat-black belly, orange block on the tail | Comes down from orbit and back: a blunt hull takes the heat where straight wings can't (8.12 row 8); no airfield needed; engine on top, away from dust | One pass, twelve bombs, burns coal, can't turn or hover |
+| **Flight bomb** | Stubby finned iron bomb, two hoops, a nose fuze | Dropped level from low height | Falls forward with the craft's speed: it must be let go far before the target |
+| **Ammunition drop** | The ammo crate's three bays in a ribbed black iron cradle on a thick blunt eight-sided base with crush skids, orange block on top | The front runs dry far from a depot; it is the crate the men know, so teams carry it and runners fill it | No chute: it crushes whoever is under it, ours too |
+| **Weapon drop** | Squat eight-sided rack on the same base, guns, launcher tubes and burners strapped upright round a post | Kit fitted at the front without walking back to the fitting hall | Same crush; the empty iron frame stays where it fell, nothing is taken back from it |
+| **Orange smoke** | A tall orange column | One meaning: something is coming from orbit (ARTILLERY.md) | Fair warning to everyone |
 
 ### 8.36 v0.3.2 (bugs): the summons, the answer from below, the patrol, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*

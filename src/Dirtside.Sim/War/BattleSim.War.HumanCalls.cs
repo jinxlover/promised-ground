@@ -29,25 +29,31 @@ public sealed partial class BattleSim
 
     private static Told CallAt(int n, float x, float z, float toX, float toZ) => new() { Kind = OrderKind.Call, Group = -1, Man = -1, What = n, X = x, Z = z, ToX = toX, ToZ = toZ };
 
-    /// <summary>The largest crowd our squads report of at least <paramref name="least"/> bugs that the call can reach with none of ours inside: on it (a run: through it along its way).</summary>
+    /// <summary>The largest crowd our squads report of at least <paramref name="least"/> bugs that the call can reach with none of ours inside: on it (a run: through it along its way).
+    /// Only the few largest are asked about (each ask walks every body), largest first.</summary>
     private Told? HumanCrowdCall(int n, BattleData.CallData r, int least)
     {
-        Told? best = null; var most = least - 1;
+        const int Most = 6; Span<int> bodies = stackalloc int[Most], squad = stackalloc int[Most], spot = stackalloc int[Most]; var found = 0;
         for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; for (var t = 0; t < q.ToldN; t++)
             {
-                var s = q.Told[t]; if (s.Bodies <= most) continue; Told o;
-                if (r.Kind == CallKind.Bombing)
-                {
-                    var way = new Vector2(s.VX, s.VZ); if (way.LengthSquared() < 0.25f) { way = new Vector2(s.X - _w!.Ship.X, s.Z - _w.Ship.Z); } if (way.LengthSquared() < 0.01f) way = new Vector2(0, 1); way = Vector2.Normalize(way);
-                    var len = MathF.Max(10, r.Length); var start = new Vector2(s.X, s.Z) - way * (len * 0.5f); var end = start + way * len; o = CallAt(n, start.X, start.Y, end.X, end.Y);
-                }
-                else o = CallAt(n, s.X, s.Z, s.X, s.Z);
-                var g = GuessCall(o); if (!g.Can || g.Ours > 0) continue; most = s.Bodies; best = o;
+                var b = q.Told[t].Bodies; if (b < least || found == Most && b <= bodies[Most - 1]) continue; var at = Math.Min(found, Most - 1); while (at > 0 && bodies[at - 1] < b) { if (at < Most) { bodies[at] = bodies[at - 1]; squad[at] = squad[at - 1]; spot[at] = spot[at - 1]; } at--; }
+                bodies[at] = b; squad[at] = k; spot[at] = t; if (found < Most) found++;
             }
         }
-        return best;
+        for (var i = 0; i < found; i++)
+        {
+            var s = _squads[squad[i]].Told[spot[i]]; Told o;
+            if (r.Kind == CallKind.Bombing)
+            {
+                var way = new Vector2(s.VX, s.VZ); if (way.LengthSquared() < 0.25f) way = new Vector2(s.X - _w!.Ship.X, s.Z - _w.Ship.Z); if (way.LengthSquared() < 0.01f) way = new Vector2(0, 1); way = Vector2.Normalize(way);
+                var len = MathF.Max(10, r.Length); var start = new Vector2(s.X, s.Z) - way * (len * 0.5f); var end = start + way * len; o = CallAt(n, start.X, start.Y, end.X, end.Y);
+            }
+            else o = CallAt(n, s.X, s.Z, s.X, s.Z);
+            var g = GuessCall(o); if (g.Can && g.Ours == 0) return o;
+        }
+        return null;
     }
 
     /// <summary>A squad of ours with no ammunition near (no crate, depot or ship within supply.fetch): a crate 10 m behind it, towards the ship.</summary>

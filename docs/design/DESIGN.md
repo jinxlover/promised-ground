@@ -437,6 +437,8 @@ Extra ammunition; extra injectors; stronger limbs; less tiredness; easier rough 
 ## 14. Overhead
 [P1 five calls, P2 about 20, P3 most, P4 all]
 
+**Built in v0.3.2 (G01):** four calls from the ship: Orbital shelling (a 30 m circle, 30 s of orange smoke, 20 minutes between), Bombing run (three craft along a drawn line), Ammunition drop and Weapon drop (crates that crush what they land on). The nearest of our men who sees the spot points it out; paid from the colony's stock; numbers in war.json `overhead` and `calls`. No drop pods for men.
+
 **Everyday fire belongs to the guns your factory feeds (18.1).** Orbital shelling is the biggest strike there is, and rare: one or two a battle, with bells and 30 to 45 seconds of orange smoke on the spot. It uses the same shapes on the ground as the guns. The cooldowns and delays below are older than this and will be set again *(proposal, [ARTILLERY.md](ARTILLERY.md) 5)*.
 
 ### 14.1 Making a call

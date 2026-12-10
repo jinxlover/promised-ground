@@ -227,6 +227,8 @@ A player who doesn't care presses *drag, Space, Space, Space.* Left alone, the h
 **A psy tower is a battle of its own.** **Eight good hits** from Stamps. *(The Hive, their headquarters, is far tougher ✔, and how tough is a setting. First guess, 24: a quarter of an hour for two Stamps, and more shells than they hold, so it needs a road behind it.)* Two Stamps make one every 34 s: about **4½ minutes** if nobody mends it. Masons (Cement bugs) mend one hit in 90 s, only while one is alive at the break, and then it takes 7. Pestles and a Field keep them off. You see two stages: the ribs open, then it leans. A Drum hit counts a tenth. A sensible household has Psybugs to spare, so **hardly anybody goes wild.** You have won ground, not a switch.
 
 **Orbit is the biggest strike, and rare:** one or two a battle, the same shapes, **bells and 30 to 45 seconds of orange smoke on the spot.** The enemy stops it by killing the Marker, or gets under a roof. Everyday fire belongs to the guns your factory feeds.
+
+**Built in v0.3.2 (G01):** orbital shelling and a bombing run, each marked by a man who sees the spot and an orange smoke canister from the ship; kill the man before the canister falls and the next one must start again, or it is called off. The shapes are a circle (a click) and a line (a drag), fixed in size.
 ## 6. Second by second
 | A human Full, seen, 280 m | Near | From the high camera |
 |---|---|---|
