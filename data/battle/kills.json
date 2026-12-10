@@ -1,5 +1,5 @@
 {
-  "_": "Kill moves (v0.1.2, kills W3; B7 2.4, board q25-q27). most: at once; share: of a bug's kills done by a move; mostThrow: top speed of a throw (m/s); furrowMost: men the Furrow's blade sweeps; tugReach: m; ring: bugs at one man at once, ringGap: m further out the rest wait. Each move: its bug (\"\" for a death by fire), the victim (stand, trench, lying, any, fire), weight, busy (s), length (s; the clips are made to it), saveWindow (the kill beat, s: until then he is held alive and badly wounded, and killing the bug saves him), needs (arms, partner), lifts (out of a trench), tear/tear2 (arm, arm_l, arm_r, leg, leg_l, leg_r, head, halves) at tearAt/tear2At s, a throw (throwAt s, throwSpeed m/s, throwUp and throwWay degrees, way + to the bug's right), where he is held (ahead, aside, lift m), sweep (men in front knocked), mark (resin, paste, char). knock: seconds a knocked man lies (lie), then takes to stand up (getUp: he can't act meanwhile; the get-up clips are cut to it); by bug kind: chance, speed, angle. charge: the Tunnel bug's (least men in its path, look m, length m, wide m either side, speed m/s, cooldown s, knockSpeed m/s, knockUp degrees).",
+  "_": "Kill moves (v0.1.2, kills W3; B7 2.4, board q25-q27). most: at once; share: of a bug's kills done by a move; mostThrow: top speed of a throw (m/s); furrowMost: men the Furrow's blade sweeps; tugReach: m; ring: bugs at one man at once, ringGap: m further out the rest wait. Each move: its bug (\"\" for a death by fire), the victim (stand, trench, lying, any, fire), weight, busy (s), length (s; the clips are made to it), saveWindow (the kill beat, s: until then he is held alive and badly wounded, and killing the bug saves him), needs (arms, partner), lifts (out of a trench), tear/tear2 (arm, arm_l, arm_r, leg, leg_l, leg_r, head, halves) at tearAt/tear2At s, a throw (throwAt s, throwSpeed m/s, throwUp and throwWay degrees, way + to the bug's right), where he is held (ahead, aside, lift m), sweep (men in front knocked), mark (resin, paste, char). knock: seconds a knocked man lies (lie), then takes to stand up (getUp: he can't act meanwhile; the get-up clips are cut to it); by bug kind: chance, speed, angle. charge: big bugs' charges (v0.3.1: by kind, see charge._).",
   "kills": {
     "most": 256,
     "share": 1.0,
@@ -72,7 +72,9 @@
         "tear2At": 1.0,
         "ahead": 1.71,
         "aside": -0.83,
-        "lift": 0
+        "lift": 0,
+        "partnerAhead": 3.2,
+        "partnerAside": -0.8
       },
       {
         "name": "blade_pin",
@@ -516,7 +518,26 @@
         "ahead": 2.34,
         "aside": -0.94,
         "lift": 0
-      }
+      },
+      {"_": "v0.3.1 (plan 07 A.7): a Tunnel bug back at a man its charge knocked down. bites: a part torn at a time (s), flung m/s, way radians from its heading (+ its right), before the kill beat too. letGo: hurt by this share of its health inside the window, it drops him.",
+        "name": "tunnel_maul", "bug": "bug_bier", "victim": "maul", "weight": 1, "busy": 3.4, "length": 3.4, "saveWindow": 2.2, "letGo": 0.06,
+        "bites": [{"at": 1.0, "tear": "leg", "fling": 4, "way": 0.6}, {"at": 2.2, "tear": "halves", "fling": 6, "way": -1.5708}],
+        "throwAt": 2.8, "throwSpeed": 8, "throwUp": 40, "throwWay": 90, "ahead": 4.2, "aside": 0.4, "lift": 1.3},
+      {"name": "tunnel_rend", "bug": "bug_bier", "victim": "maul", "weight": 1, "busy": 3.0, "length": 3.0, "saveWindow": 2.0, "letGo": 0.06,
+        "bites": [{"at": 0.8, "tear": "arm", "fling": 4, "way": 1.2}, {"at": 1.4, "tear": "leg", "fling": 4, "way": -1.2}],
+        "tear": "head", "tearAt": 2.0, "throwAt": 2.5, "throwSpeed": 9, "throwUp": 50, "throwWay": 0, "ahead": 3.6, "aside": 0.2, "lift": 0.4},
+      {"name": "shield_maul", "bug": "bug_shoveller", "victim": "maul", "weight": 1, "busy": 2.6, "length": 2.6, "saveWindow": 1.6, "letGo": 0.12,
+        "bites": [{"at": 0.8, "tear": "arm", "fling": 3, "way": 1.0}],
+        "tear": "leg", "tearAt": 1.6, "throwAt": 2.1, "throwSpeed": 7, "throwUp": 55, "throwWay": 150, "ahead": 2.3, "aside": 0, "lift": 0.5},
+      {"name": "guard_maul", "bug": "bug_guard", "victim": "maul", "weight": 1, "busy": 2.4, "length": 2.4, "saveWindow": 1.4, "letGo": 0.12,
+        "bites": [{"at": 0.7, "tear": "leg", "fling": 3, "way": -0.9}],
+        "tear": "halves", "tearAt": 1.4, "throwAt": 1.9, "throwSpeed": 6, "throwUp": 35, "throwWay": 90, "ahead": 2.3, "aside": -0.6, "lift": 0.6},
+      {"_": "v0.3.1 (plan 07 B.4): three Blade bugs pull a man apart; partners stand at partnerAhead/Aside (partner2Ahead/Aside) from the main bug, as the clips.",
+        "name": "blade_pack", "bug": "bug_hurrier", "victim": "any", "weight": 1, "busy": 1.8, "length": 1.8, "saveWindow": 0.8, "needs": "pack",
+        "tear": "arm_l", "tearAt": 0.8, "tear2": "arm_r", "tear2At": 0.9, "ahead": 1.5, "aside": 0, "lift": 0.2,
+        "partnerAhead": 3.0, "partnerAside": 0, "partner2Ahead": 1.5, "partner2Aside": 1.5},
+      {"name": "biter_pair", "bug": "bug_biter", "victim": "any", "weight": 1, "busy": 1.6, "length": 1.6, "saveWindow": 0.8, "needs": "partner",
+        "tear": "halves", "tearAt": 0.8, "ahead": 1.3, "aside": 0, "lift": 0, "partnerAhead": 2.6, "partnerAside": 0}
     ],
     "knock": {
       "lie": 1.6,
@@ -554,15 +575,8 @@
         }
       ]
     },
-    "charge": {
-      "least": 3,
-      "look": 25,
-      "length": 32,
-      "wide": 1.2,
-      "speed": 4,
-      "cooldown": 25,
-      "knockSpeed": 9,
-      "knockUp": 40, "lie": 3.0, "pressLeast": 1, "throwAside": 70, "dive": 0.5, "diveSpeed": 3.5, "diveLie": 0.8, "maulFor": 20, "ruts": 8, "bounce": 0.2, "shoveStill": 0.5, "tipHurt": 30, "tipCrush": 90, "by": [
+    "charge": { "_": "v0.3.1 (plan 07 A): big bugs' charges. lie: s a charge's knock lies; pressLeast: men in its lane on a charge order; throwAside: degrees from its heading men fly; dive: chance (times nerve) a man who sees the brace dives clear, diveSpeed m/s, diveLie s; maulFor: s it comes back for men; ruts: trampled strokes a pass; bounce, shoveStill: a shoved vehicle; tipHurt, tipCrush: men thrown off or under a tipping vehicle. by kind: its charge.",
+      "lie": 3.0, "pressLeast": 1, "throwAside": 70, "dive": 0.5, "diveSpeed": 3.5, "diveLie": 0.8, "maulFor": 20, "ruts": 8, "bounce": 0.2, "shoveStill": 0.5, "tipHurt": 30, "tipCrush": 90, "by": [
       {"name": "bug_bier", "least": 3, "look": 25, "length": 32, "wide": 1.2, "speed": 4.5, "windUp": 1.2, "overshoot": 6, "skid": 4, "wheelTurn": 1.6, "cooldown": 25, "knockSpeed": 9, "knockUp": 40, "under": 0.6, "underStrike": 0.5, "stumble": 2.0, "ramShare": 1.0, "maulReach": 20, "shoveMost": 120, "hitHigh": 1.8},
       {"name": "bug_shoveller", "least": 2, "look": 14, "length": 16, "wide": 0.6, "speed": 5.5, "windUp": 0.7, "overshoot": 3, "skid": 2, "wheelTurn": 3.0, "cooldown": 15, "knockSpeed": 6, "knockUp": 30, "under": 0.3, "underStrike": 0.4, "stumble": 1.2, "ramShare": 0.6, "maulReach": 12, "shoveMost": 70, "hitHigh": 1.0},
       {"name": "bug_guard", "least": 1, "look": 10, "length": 10, "wide": 0.5, "speed": 5.0, "windUp": 0.5, "overshoot": 2, "skid": 1.5, "wheelTurn": 3.5, "cooldown": 10, "knockSpeed": 6, "knockUp": 35, "under": 0.3, "underStrike": 0.4, "stumble": 1.0, "ramShare": 0.6, "maulReach": 10, "shoveMost": 70, "hitHigh": 1.1} ]

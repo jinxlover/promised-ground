@@ -50,7 +50,17 @@
       "steerMost": 0.56,
       "steerRate": 0.9,
       "steerBack": 1.5,
-      "craterDeep": 0.8, "cgHigh": 1.2, "track": 2.0, "gyre": 0.9, "onSide": 3.05, "tipHarm": 0.12, "rockDamp": 0.5, "seatHigh": 1.4, "rightSeconds": 20, "rightTeams": 2, "rightRoll": 2
+      "craterDeep": 0.8,
+      "cgHigh": 1.2,
+      "track": 2.0,
+      "gyre": 0.9,
+      "onSide": 3.05,
+      "tipHarm": 0.12,
+      "rockDamp": 0.5,
+      "seatHigh": 1.4,
+      "rightSeconds": 20,
+      "rightTeams": 2,
+      "rightRoll": 2
     },
     "plough": {
       "long": 7.5,
@@ -91,7 +101,17 @@
       "pivotRate": 0.5,
       "pivotSoft": 0.5,
       "turnDrag": 0.4,
-      "churn": 0.5
+      "churn": 0.5,
+      "cgHigh": 1.6,
+      "track": 2.4,
+      "gyre": 1.1,
+      "onSide": 3.4,
+      "tipHarm": 0.1,
+      "rockDamp": 0.4,
+      "seatHigh": 2.0,
+      "rightSeconds": 40,
+      "rightTeams": 3,
+      "rightRoll": 3
     },
     "howitzer_tank": {
       "long": 7.2,
@@ -132,7 +152,17 @@
       "pivotRate": 0.45,
       "pivotSoft": 0.5,
       "turnDrag": 0.4,
-      "churn": 0.5
+      "churn": 0.5,
+      "cgHigh": 1.3,
+      "track": 2.6,
+      "gyre": 1.1,
+      "onSide": 3.0,
+      "tipHarm": 0.08,
+      "rockDamp": 0.4,
+      "seatHigh": 2.2,
+      "rightSeconds": 50,
+      "rightTeams": 3,
+      "rightRoll": 3
     },
     "battle_tank": {
       "long": 7.6,
@@ -173,7 +203,17 @@
       "pivotRate": 0.4,
       "pivotSoft": 0.5,
       "turnDrag": 0.4,
-      "churn": 0.5
+      "churn": 0.5,
+      "cgHigh": 1.2,
+      "track": 2.9,
+      "gyre": 1.2,
+      "onSide": 2.8,
+      "tipHarm": 0.06,
+      "rockDamp": 0.4,
+      "seatHigh": 2.4,
+      "rightSeconds": 60,
+      "rightTeams": 4,
+      "rightRoll": 3
     }
   }
 }
