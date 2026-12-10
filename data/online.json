@@ -27,6 +27,6 @@
   "_pause": "perPlayer: pauses each player has in one war; seconds: the longest one lasts, then the war goes on by itself. Either player may go on sooner.",
   "pause": { "perPlayer": 3, "seconds": 60 },
 
-  "_war": "startLineSeconds: how long the start line (who plays what) shows. leaveLineSeconds: how long a leave, drop or rejoin line shows.",
-  "war": { "startLineSeconds": 8, "leaveLineSeconds": 6 }
+  "_war": "startLineSeconds: how long the start line (who plays what) shows. leaveLineSeconds: how long a leave, drop or rejoin line shows. saveSeconds: how often the host's game writes its one automatic save of the war (for Resume); it also writes it when the game closes.",
+  "war": { "startLineSeconds": 8, "leaveLineSeconds": 6, "saveSeconds": 120 }
 }
