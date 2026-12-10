@@ -28,7 +28,7 @@ public static class KeysPage
 
     /// <summary>Review (keys W1): keys that type nothing but a deed may still want: direct control's Shift and Space can be given back after a change, and Ctrl, Tab, Home and the
     /// like can be chosen. The commander's deeds refuse the modifiers and the arrows (<see cref="KeyMap.Reserved"/>).</summary>
-    private static readonly string[] Named = ["Space", "Shift", "Ctrl", "Alt", "Tab", "Backspace", "Home", "End", "Insert", "Delete", "PageUp", "PageDown", "Up", "Down", "Left", "Right", "Enter", "KpDecimal"];
+    private static readonly string[] Named = ["Space", "Shift", "Ctrl", "Alt", "Tab", "Backspace", "Home", "End", "Insert", "Delete", "PageUp", "PageDown", "Up", "Down", "Left", "Right", "Enter", "KpDecimal", /* v0.3.2 (contract): calls from orbit in W A S D */ "CapsLock"];
     /// <summary>A function key or one of <see cref="Named"/> pressed this frame, or null.</summary>
     public static string? PressedKey(IReadOnlyList<string> pressed) { if (FunctionKey(pressed) is { } f) return f; for (var i = 0; i < pressed.Count; i++) if (Array.IndexOf(Named, pressed[i]) >= 0) return pressed[i]; return null; }
 

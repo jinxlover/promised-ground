@@ -136,5 +136,14 @@
   "hint.charge": "Double right-click: they charge straight in",
   "say.regroup": "A household joins another",
   "why.gone": "Joined another",
-  "button.chrism": "Add a Chrism"
+  "button.chrism": "Add a Chrism",
+
+  "slowed.near": "Slowed: men near",
+  "slowed.fight": "Slowed: fighting",
+  "slowed.loss": "Slowed: losses",
+  "sky.ring": "Fire falls here",
+  "map.sky": "Fire from above",
+  "button.summon": "Summon",
+  "why.nobeadle": "No Beadle free",
+  "why.soon": "Summoned lately"
 }

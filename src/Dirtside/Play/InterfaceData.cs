@@ -29,6 +29,8 @@ public sealed class InterfaceData
     public LowStockLook LowStock { get; init; } = new(); public FlowLook Flow { get; init; } = new();
     // v0.1.2 (rtsui W4): seen before against in sight now (WarSight), health bars, labels, the hover, the compass, the many-squad line.
     public SightLook Sight { get; init; } = new(); public RtsLook Rts { get; init; } = new();
+    // v0.3.2 (contract): the call bar (v032-orbit).
+    public CallsLook Calls { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -122,7 +124,10 @@ public sealed class CameraLook { public float PanWidthsPerSecond { get; init; } 
 public sealed class SmallMapLook { public float Size { get; init; } = 264; public float Ship { get; init; } = 9; public float Building { get; init; } = 3; public float Ore { get; init; } = 3; public float[] ShipRim { get; init; } = [1, 1, 1, 0.9f];
     /// <summary>v0.1.8 (ui, item 26): the New Game picture's dry land is turned toward the colour of the planet's ground (sRGB hex) by this share; water keeps its blue. OreRim: the light ring
     /// round each ore dot there (linear rgba), so a blue iron field shows on a river and black coal on dark ground.</summary>
-    public string PreviewGround { get; init; } = "#6e5064"; public float PreviewGroundShare { get; init; } = 0.6f; public float[] OreRim { get; init; } = [0.85f, 0.83f, 0.76f, 1]; }
+    public string PreviewGround { get; init; } = "#6e5064"; public float PreviewGroundShare { get; init; } = 0.6f; public float[] OreRim { get; init; } = [0.85f, 0.83f, 0.76f, 1];
+    /// <summary>v0.3.2 (contract; v032-playtest, item 3): least half-sizes (points) of our units, our vehicles and known nests on the small map; the view box's two line widths (dark edge, white
+    /// line); FightHalf: seconds of war in which a fight mark halves (item 7e).</summary>
+    public float Unit { get; init; } = 2.6f; public float Vehicle { get; init; } = 3.4f; public float Nest { get; init; } = 4; public float[] View { get; init; } = [4.6f, 2.4f]; public float FightHalf { get; init; } = 20; }
 
 /// <summary>v0.1.1 (owed-window): cargo trucks sent together stand Gap metres apart, side by side across the way.</summary>
 public sealed class TrucksLook { public float Gap { get; init; } = 9; }
@@ -138,6 +143,8 @@ public sealed class CardsLook
     /// <summary>v0.1.2 (ui-build W4): the card of what is in hand follows the pointer: Follow, points from the pointer to its corner (it flips to the other side at the window's edge);
     /// FollowPicture: its picture, smaller than a hover card's so it covers less ground.</summary>
     public float[] Follow { get; init; } = [22, 22]; public float FollowPicture { get; init; } = 128;
+    /// <summary>v0.3.2 (contract; v032-playtest, item 5): past this view width (m) a building in hand also shows its tile picture at the cursor, GhostIcon points across.</summary>
+    public float GhostIconFrom { get; init; } = 600; public float GhostIcon { get; init; } = 28;
 }
 
 
@@ -164,4 +171,10 @@ public sealed class RtsLook
 {
     public float[] Bar { get; init; } = [34, 4]; public float BarGap { get; init; } = 3; public float Damaged { get; init; } = 0.97f; public float LabelStep { get; init; } = 20; public float LeaderDot { get; init; } = 4;
     public float LineGap { get; init; } = 6; public float Compass { get; init; } = 26; public float LeadReach { get; init; } = 0.45f; public float LabelReach { get; init; } = 40;
+    /// <summary>v0.3.2 (contract): CompassGap: points between the small map's frame and the compass above it (v032-playtest, item 1); IdleEvery: seconds between the idle counts and the
+    /// labourers' loads (v032-workers, G03).</summary>
+    public float CompassGap { get; init; } = 6; public float IdleEvery { get; init; } = 0.25f;
 }
+
+/// <summary>v0.3.2 (contract; v032-orbit, G01): the call bar by the small map: a tile's side and the gap between tiles (points).</summary>
+public sealed class CallsLook { public float Tile { get; init; } = 52; public float Gap { get; init; } = 6; }

@@ -34,6 +34,10 @@ public sealed class KeyMap
         // v0.3 (online war): the chat box opens on its own key. Every letter is taken in W A S D, and Enter drops a waypoint, so F2: in an online war the balance panel's F2
         // (hold to compare) is off, and this key acts only there (OnlineWarPart). F2 is one of the game's own keys, so only this deed may take it (MayTakeOwn), and back again.
         ("chat", "Chat (online war)", "F2", "F2"),
+        // v0.3.2 (contract, E:/Dirtside-data/v032-prep/contract.md section 7). Calls from orbit (v032-orbit): Y is the one free letter in Classic; every letter is taken in W A S D, so Caps Lock.
+        // The aim's shape while artillery is aimed (v032-guns): Z field, C walk, V hold line; they share the formation keys on purpose (SharedByDesign): they act only while aiming.
+        // Until the track named lands, each key does nothing.
+        ("calls", "Calls from orbit", "Y", "CapsLock"), ("aim.field", "Aim: field", "Z", "Z"), ("aim.walk", "Aim: walk", "C", "C"), ("aim.hold", "Aim: hold line", "V", "V"),
     ];
     /// <summary>v0.1.2 (C0; rts-ui W4 reads them, PlayCamera): the camera's own deeds, moved out of hard-coding. They act only on the view, so camera.right may share E with entrench
     /// (<see cref="SharedByDesign"/>: E entrenches with a squad selected and turns the view with nothing selected); no other two share a key, and none takes a key of <see cref="All"/> but that.</summary>
@@ -43,7 +47,7 @@ public sealed class KeyMap
         ("camera.follow", "Follow", "F4", "F4"), ("camera.spot1", "Camera spot 1", "F5", "F5"), ("camera.spot2", "Camera spot 2", "F6", "F6"), ("camera.spot3", "Camera spot 3", "F7", "F7"), ("camera.spot4", "Camera spot 4", "F8", "F8"),
     ];
     /// <summary>v0.1.2 (C0): pairs of deeds that share a key on purpose because they never act at the same moment.</summary>
-    public static readonly (string A, string B)[] SharedByDesign = [("entrench", "camera.right")];
+    public static readonly (string A, string B)[] SharedByDesign = [("entrench", "camera.right"), /* v0.3.2 (contract; v032-guns): the aim's shapes act only while aiming */ ("aim.field", "line"), ("aim.walk", "column"), ("aim.hold", "ring")];
     /// <summary>v0.3 (review 4): a key of <see cref="Reserved"/> that one deed may still take, because the two never act at the same moment: chat acts only in an online war, where
     /// F2's balance compare is off.</summary>
     public static bool MayTakeOwn(string deed, string key) => deed == "chat" && key == "F2";
@@ -95,7 +99,7 @@ public sealed class KeyMap
     /// <summary>The partner a deed shares its key with on purpose, or null.</summary>
     public static string? SharedWith(string deed) { foreach (var (x, y) in SharedByDesign) { if (x == deed) return y; if (y == deed) return x; } return null; }
     /// <summary>How a key is written for the player: "." for Period.</summary>
-    public static string Shown(string key) => key switch { "Period" => ".", "Comma" => ",", "Semicolon" => ";", "Slash" => "/", "Apostrophe" => "'", "LeftBracket" => "[", "RightBracket" => "]", "Backslash" => "\\", "GraveAccent" => "`", "KpDecimal" => "Num .", _ => key };
+    public static string Shown(string key) => key switch { "CapsLock" => "Caps Lock" /* v0.3.2 (contract) */, "Period" => ".", "Comma" => ",", "Semicolon" => ";", "Slash" => "/", "Apostrophe" => "'", "LeftBracket" => "[", "RightBracket" => "]", "Backslash" => "\\", "GraveAccent" => "`", "KpDecimal" => "Num .", _ => key };
     /// <summary>The key's name from a typed letter, or null.</summary>
     public static string? FromTyped(string typed) { if (typed.Length != 1) return null; var c = char.ToUpperInvariant(typed[0]); if (c is >= 'A' and <= 'Z' or >= '0' and <= '9') return c.ToString(); return c switch { '.' => "Period", ',' => "Comma", ';' => "Semicolon", '/' => "Slash", '\'' => "Apostrophe", '[' => "LeftBracket", ']' => "RightBracket", '`' => "GraveAccent", _ => null }; }
 }

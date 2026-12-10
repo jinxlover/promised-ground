@@ -250,7 +250,10 @@ public sealed partial class Commands
 
     private const string AideKeyTip = "Key: Ctrl+U";
     private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells,
-        CEntrench, CStand, CCrouch, CProne, CGetCrate, CUnload, CTakeAmmo, CTakeShells, CTakeRockets, CReverse, CFace, CPackUp, CSetUp, CTow, CPoint, CSweep]; private readonly string[] _keys = new string[32];
+        CEntrench, CStand, CCrouch, CProne, CGetCrate, CUnload, CTakeAmmo, CTakeShells, CTakeRockets, CReverse, CFace, CPackUp, CSetUp, CTow,
+        CPoint, CSweep, // v0.3.2 (contract): v032-playtest takes this line out with the spotlight row (G28)
+        // v0.3.2 (contract): cells with a key go on their own line here, one line per track (v032-guns: CWalk, CHoldLine)
+        ]; private readonly string[] _keys = new string[64]; // v0.3.2 (contract): room for the new cells
 
     /// <summary>Guns told Hold fire: they finish what they were told and start no shoot by themselves (the rules' Hold for guns, BattleSim.Fires.cs).</summary>
     private void GunsHold(PlayContext c) { var n = 0; for (var i = 0; i < _n; i++) if (Guns(_g[i]) && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Hold, _g[i].Number)); n++; } if (n > 0) { Say("Hold fire"); c.Deeds.Did("order holdfire"); } } private float _keysAt = -9;

@@ -119,6 +119,12 @@ public sealed class PlayContext
     public bool ResearchOpen { get; set; }
     /// <summary>B13 gap 32: the number key a group is saved on (1-9, 0), or -1; the commands give it, the map's signs write it.</summary>
     public Func<int, int>? KeyOf { get; set; }
+    // ---- v0.3.2 (contract, E:/Dirtside-data/v032-prep/contract.md). Each set by the track named; until then nothing reads them.
+    /// <summary>v032-playtest (item 2): a tool that takes a left click on the small map (the building panel's armed Meeting point): WarMap gives it the map point; true: used. Null: none armed.</summary>
+    public Func<Vector2, bool>? MapPoint { get; set; }
+    /// <summary>v032-workers (G02): the labourers in hand (body Ids, the first HandsN), copied by the commands each frame they change.</summary>
+    public int[] Hands { get; } = new int[240];
+    public int HandsN { get; set; }
 }
 
 /// <summary>The signs on the land that can be clicked and boxed like what they stand for.</summary>

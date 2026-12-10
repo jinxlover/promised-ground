@@ -17,7 +17,14 @@ public sealed partial class Commands : IPlayPart
         /// <summary>Handing squads to the AI commander in Advance: one click for its goal (CommandsAide.cs).</summary>
         AideGoal,
         /// <summary>v0.1.2 (rtsui): the right button is down on a queued waypoint: let go strikes it out, a drag moves it (CommandsRts.cs).</summary>
-        Waypoint }
+        Waypoint,
+        // ---- v0.3.2 (contract; CommandsV032.cs hooks). Each set only by the track named.
+        /// <summary>v032-guns (G04): a Walk's front is drawn; the next click is where it ends.</summary>
+        WalkEnd,
+        /// <summary>v032-workers (G24): the Mend box is open: drag a square over hurt buildings.</summary>
+        MendBox,
+        /// <summary>v032-orbit (G01): a call from orbit in hand: a click (or a drag for a bombing run) calls it.</summary>
+        Call }
     private const float ClickPixels = 7, DoubleClick = 0.35f, HoldSeconds = 1;
 
     private readonly GroupInfo[] _g = new GroupInfo[512]; private int _n; private readonly SortedSet<int> _chosen = []; [Kept] private readonly int[][] _saved = new int[10][]; private readonly Dictionary<int, (int Body, Vector2 At, bool Force)> _chase = []; /* v0.3.1 (v031-medbug, plan 06 B.5): Force: sent with a double right-click, so every re-send keeps the charge */ private readonly List<int> _drop = [], _walkers = [];
@@ -64,6 +71,9 @@ public sealed partial class Commands : IPlayPart
             case Hand.Right: RightHeld(c, input); break;
             case Hand.AideGoal: AideGoal(c, input); break;
             case Hand.Waypoint: WaypointHeld(c, input); break; // v0.1.2 (rtsui, gap 17)
+            case Hand.WalkEnd: WalkEndHand(c, input); break; // v0.3.2 (contract; v032-guns)
+            case Hand.MendBox: MendBoxHand(c, input); break; // v0.3.2 (contract; v032-workers)
+            case Hand.Call: CallHand(c, input); break; // v0.3.2 (contract; v032-orbit)
             case Hand.Box: if (!input.LeftDown || input.LeftReleased) { Choose(c, input); _hand = Hand.Free; Take(input); } break;
             default:
                 if (!input.OverPanel) { _over = _wantUnder; if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && (_chosen.Count > 0 || _menN > 0) && WaypointAt(c) is >= 0 and var wp) { _wpHeld = _wps[wp]; _wpPress = input.Mouse; _hand = Hand.Waypoint; input.RightPressed = false; } /* v0.1.2 (rtsui, gap 17): a queued waypoint */ else if (input.RightPressed && _truckN > 0) { if (_at is { } to) TrucksTo(c, to); input.RightPressed = false; } /* v0.1.1 (owed-window): cargo trucks in hand drive there */ else if (input.RightPressed && (_chosen.Count > 0 || _workers)) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed && _want == Want.Rally) { Rally(c); input.RightPressed = false; } else if (input.RightPressed) Say(c.ChosenBuilding >= 0 ? "No meeting point here" : "Nobody selected"); } break;
@@ -95,6 +105,7 @@ public sealed partial class Commands : IPlayPart
         if (_hand != Hand.Free && input.Pressed.Contains("Escape")) { input.Take("Escape"); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; return; }
         if (Following && input.Take("Escape")) { StopFollow(); Say("Stopped following"); } // item 31: Esc ends following
         if (input.Pressed.Contains("Escape") && (_chosen.Count > 0 || _menN > 0 || _truckN > 0 || _workers || c.ChosenBuilding >= 0)) { input.Take("Escape"); ClearAll(); c.ChosenBuilding = -1; _aideOpen = false; return; } // v0.1.1b (note 20): Esc first lets go of what is in hand and closes its panel; only then the menu
+        CallKeys(c, input); // v0.3.2 (contract; v032-orbit): the call bar's key, and 1 to 4 while it is lit (before the group keys)
         for (var n = 1; n <= 10; n++) { var k = n % 10; var name = NumberNames[k]; if (!input.Pressed.Contains(name)) continue; input.Take(name); NumberKey(c, input, k); } // v0.1.2 (rtsui): 0 too; buildings on numbers, Alt steals (CommandsCamera.cs)
         CameraDeeds(c, input, m); // v0.1.2 (rtsui): Look at selected, Follow, camera spots, Headquarters (CommandsCamera.cs)
         if (input.Ctrl && input.Take("A")) { _hand = Hand.Free; ClearAll(); for (var i = 0; i < _n; i++) if (_me == Side.Bugs ? _g[i] is { Side: Side.Bugs, Kind: GroupKind.Household, Able: > 0 } /* v0.2.1: own nests */ : _g[i] is { Side: Side.Humans, Kind: GroupKind.Squad or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars, Able: > 0 }) _chosen.Add(_g[i].Number); _seek = true; c.Deeds.Did("select army"); }
@@ -105,6 +116,7 @@ public sealed partial class Commands : IPlayPart
         if (input.Take(m["packup"])) PackUpChosen(c); if (input.Take(m["tow"])) TowArm(c); // v0.1.2 (artillery W2, CommandsGuns.cs)
         if (input.Take(m["idle.squad"])) Idle(c, false); if (input.Take(m["idle.engineers"])) Idle(c, true); if (input.Take(m["next"])) NextKind(c);
         if (input.Take(m["join"]) && Loose(c)) JoinChosen(c); if (input.Take(m["part"]) && Loose(c)) PartChosen(c); // J and K: squads of one kind fight as one, and apart again (CommandsIntent.cs)
+        AimShapeKeys(c, input); // v0.3.2 (contract; v032-guns): Z, C, V pick the aim's shape while aiming (before the formation keys, which share them)
         foreach (var (deed, shape) in Shapes) if (input.Take(m[deed])) Form(c, shape);
         foreach (var deed in OrderDeeds) { var key = m[deed]; if (!input.Pressed.Contains(key)) continue; if (Tapped(m, deed)) { input.Take(key); _tapDeed = deed; _tapKey = key; _tapAt = _now; continue; } input.Take(key); Do(c, deed, input.Shift); }
         DigDeeds(c, input, m); // v0.1.2 (entrench W2): Entrench and the stances (CommandsOrders.cs)

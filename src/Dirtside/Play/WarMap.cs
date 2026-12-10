@@ -8,7 +8,7 @@ namespace Dirtside.Play;
 /// The minimap in the corner, and the whole map on L: the land, water, ore that was found, what is ours, the lines of supply and how they stand, bugs where they were last seen, and fights. v0.1.2 (C0): no alarm rings (no alarms at all).
 /// Left click looks there, right click sends who is chosen there. North is up, always. What nobody has seen is dark.
 /// </summary>
-public sealed class WarMap : IPlayPart
+public sealed partial class WarMap : IPlayPart
 {
     private const float Edge = 10, OverStrip = 92; private float Little = 264; /* v0.1.2 (rtsui, gap 41): interface.json smallMap.size times the size choice */ private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.50f, 0.48f, 0.43f, 1), Blue = new(0.10f, 0.34f, 0.62f, 1); private static Vector4 Red => Palette.Bad; private static Vector4 Amber => Palette.Warn; private static Vector4 Green => Palette.Good; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
     private readonly LineNow[] _lines = new LineNow[128]; private readonly Vector2[] _way = new Vector2[256]; private readonly PatchNow[] _patches = new PatchNow[Sim.PlanetMap.MostFields]; private int _linesN, _patchesN; private long _asked = -1000; private readonly List<(Vector2[] Way, LineNow Line)> _ways = []; private readonly Vector2[] _corners = new Vector2[4];
@@ -156,6 +156,7 @@ public sealed class WarMap : IPlayPart
         // Build 4 (tunnels): where the ground shakes over a tunnel the bugs dig, as roughly as our side feels it: a shaking ring as wide as the mark is rough.
         for (var i = 0; i < (Shows(MapLayer.Bugs) ? _tremorsN : 0); i++) { ref readonly var t = ref _tremors[i]; var q = OnWindow(new(t.X, t.Z)); if (!Inside(q, 6)) continue; var r = MathF.Max(big ? 6 : 4, t.Radius / _scale); Tremble(ui, q, r, Shake with { W = 0.55f + 0.4f * t.Strength }, big ? 2.2f : 1.5f); }
         AideLines(ui, k); // the AI commander's lines, under our people
+        FireLines(c, ui, war, k); CallRings(c, ui, war, k); // v0.3.2 (contract; WarMapV032.cs): v032-guns' fire marks, v032-orbit's calls on their way
         foreach (ref readonly var g in s.Groups)
         {
             if (g.Side != _me || g.Able == 0 || !Shows(MapLayer.Ours)) continue; var q = OnWindow(new(g.X, g.Z)); if (!Inside(q, 4)) continue; var mine = chosen.Contains(g.Number); if (mine && Vector2.Distance(new(g.X, g.Z), new(g.ToX, g.ToZ)) > 20) Stroke(ui, q, OnWindow(new(g.ToX, g.ToZ)), Bone with { W = 0.7f }, 1.2f); var r = 1.9f * k; ui.Box(q - new Vector2(r + 1), new Vector2(2 * r + 2), new Vector4(0, 0, 0, 0.85f), 0); ui.Box(q - new Vector2(r), new Vector2(2 * r), mine ? Bone : g.Kind == GroupKind.Engineers ? Amber : Blue with { X = 0.25f, Y = 0.55f, Z = 0.9f }, 0);

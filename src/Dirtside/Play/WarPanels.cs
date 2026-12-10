@@ -11,7 +11,7 @@ namespace Dirtside.Play;
 /// tile says how many wait and a right click takes the last back; Improve where research gave a better kind; the next idle building on its key; while Supply is open, faint lines
 /// from each building to where its goods go, amber where they wait, red where cut.
 /// </summary>
-public sealed class WarPanels : IPlayPart
+public sealed partial class WarPanels : IPlayPart
 {
     private const float Wide = 400; private static Vector4 Green => Palette.Good; private static Vector4 Amber => Palette.Warn; private static Vector4 Red => Palette.Bad; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
     private readonly IWar? _war; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly StoreNow[] _store = new StoreNow[16]; private readonly StockNow[] _stock = new StockNow[16]; private readonly LineNow[] _lines = new LineNow[256]; private readonly BuildingNow[] _all = new BuildingNow[IWar.MostBuildings + 64]; private readonly KitInfo[] _kits = new KitInfo[16]; private int _kitN;
@@ -210,6 +210,7 @@ public sealed class WarPanels : IPlayPart
                 case Purpose.Home: Home(ui, b); break; // v0.1.2 (economy W1)
                 case Purpose.Light: Spotlight(c, ui, b); break; // v0.1.2 (defences W3)
             }
+        if (!b.Ruin && b.Built >= 1) { CrewRow(c, ui, b, k); FlagRow(c, ui, b, k); KitRows(c, ui, b, k); } // v0.3.2 (contract; WarPanelsV032.cs): v032-workers, v032-field, v032-orbit
         if (k.Does is not (Purpose.Headquarters or Purpose.Home)) Store(ui, b);
         ui.Space(4); if (k.Does != Purpose.Headquarters)
         {
@@ -378,7 +379,7 @@ public sealed class WarPanels : IPlayPart
     {
         if (b.Ruin) ui.Text("In ruins", Amber, 14); else if (b.Built < 1) ui.Text($"Being built: {WarBar.Done(b.Built)}%", Amber, 14);
         if (b.HealthFull > 0) ui.Text($"Health {b.Health / b.HealthFull * 100:0}%", Ui.Bone, 14);
-        if (b.Ruin || b.Built < 1) return; var n = _war!.CopyStore(b.Number, _store);
+        if (b.Ruin || b.Built < 1) return; DepotRows(c, ui, b, k); /* v0.3.2 (contract; v032-field): "Running short", the fall-back flag */ var n = _war!.CopyStore(b.Number, _store);
         if (k.Does == Purpose.Crate) { Crate(c, ui, b, n); return; }
         // v0.1.8 (ui, item 23): a linked depot's pooled goods are every linked store's together ("Iron 135 / 700" was the network's, not this depot's), so they stand under their own heading
         var any = false; for (var i = 0; i < n; i++) if (_store[i].Shared && _store[i].Has > 0) any = true; if (any) { ui.Text("All linked stores", Ui.Dim, 13); HolderLines(ui, n, true); ui.Text("This depot", Ui.Dim, 13); }
