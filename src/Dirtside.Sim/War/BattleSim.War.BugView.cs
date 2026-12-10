@@ -7,6 +7,11 @@ public sealed partial class BattleSim
     public string BugWhy => _bugWhy;
 
     public Cost PsybugCost => _d.BugPlayer.Psybug.Cost;
+    /// <summary>v0.3.1 (contract): one Medbug (hive.json bugPlayer.chrism).</summary>
+    public Cost ChrismCost => _d.BugPlayer.Chrism?.Cost ?? default;
+    /// <summary>v0.3.1 (contract): bugs of a weak nest walking in to join h (v031-regroup); Medbugs with h and walking to it (v031-medbug).</summary>
+    partial void JoiningCount(Household h, ref int joining);
+    partial void ChrismCount(Household h, ref int with, ref int coming);
 
     /// <summary>Inside a circle: within the Hive's link of the standing Hive, or within the reach of any standing psy tower (as the link itself counts them, once a second).</summary>
     public bool InNestRange(float x, float z)
@@ -32,7 +37,9 @@ public sealed partial class BattleSim
             foreach (var p in m.Places) if (p.State == HivePlace.Standing) places++;
             foreach (var s in w.Buildings) if (s.Side == Side.Bugs && s.Stands && KindOf(s).Does == Purpose.Tower) towers++;
             var all = _d.Hive.Lessons ?? []; var k = m.Learning; var part = (uint)k < (uint)all.Length ? LessonPart(k) : 0; var ship = false; ShipSeenByBugs(ref ship);
-            return new BugNow(nests, bugs, psy, coming, cut, wild, bare, places, towers, m.Points, (uint)k < (uint)all.Length ? k : -1, part, ship, w.Hive.Known);
+            var g0 = Infantry + _batteries.Length; // v0.3.1 (contract; v031-regroup): the last regroup, as group numbers
+            return new BugNow(nests, bugs, psy, coming, cut, wild, bare, places, towers, m.Points, (uint)k < (uint)all.Length ? k : -1, part, ship, w.Hive.Known,
+                m.Regroups, m.RegroupFrom >= 0 ? g0 + m.RegroupFrom : -1, m.RegroupTo1 >= 0 ? g0 + m.RegroupTo1 : -1, m.RegroupX, m.RegroupZ);
         }
     }
 
@@ -43,7 +50,9 @@ public sealed partial class BattleSim
         {
             if (n == into.Length) break; if (!HiveNest(h)) continue; var i = h.I; var k = m.PlaceOf[i]; var place = k == 0 ? w.Hive.Number : (uint)k < (uint)m.Places.Count && m.Places[k].Den is { } den ? den.Number : -1;
             var tunnel = 0; for (var b = h.First; b < h.First + h.Used; b++) { ref readonly var x = ref _b[b]; if (x.Role == Role.Bier && x.Able && !x.Riding && Errand(b) == ErrandNone && !BierBusy(b)) tunnel++; }
-            into[n++] = new NestNow(first + i, h.X, h.Z, h.Able, PsybugsWith(h), ComingTo(h), InNestRange(h.X, h.Z), m.Cut[i] >= 0 && !m.Wild[i], m.Wild[i], HeldByPlayer(i), place, m.Doing[i], tunnel, h.Seam);
+            int joining = 0, chrisms = 0, chrismsComing = 0; JoiningCount(h, ref joining); ChrismCount(h, ref chrisms, ref chrismsComing); // v0.3.1 (contract): v031-regroup, v031-medbug
+            into[n++] = new NestNow(first + i, h.X, h.Z, h.Able, PsybugsWith(h), ComingTo(h), InNestRange(h.X, h.Z), m.Cut[i] >= 0 && !m.Wild[i], m.Wild[i], HeldByPlayer(i), place, m.Doing[i], tunnel, h.Seam,
+                joining, chrisms, chrismsComing);
         }
         return n;
     }

@@ -15,4 +15,10 @@ public sealed partial class BattleSim
     partial void KilledChrism(int i, ref Body b) { }
     /// <summary>In BlastBody: a clinging Medbug the blast reaches is knocked off (plan 06 A.3).</summary>
     partial void BlastedChrism(int i, ref Body b) { }
+
+    /// <summary>The nest's label word while charging ("Charging", plan 06 B.3); null: nothing to say. (The charge's own file may hold it instead; one body only.)</summary>
+    partial void ChargeWord(Household h, ref string? word) { }
+
+    /// <summary>The nest panel's Medbug counts (plan 06 A.9).</summary>
+    partial void ChrismCount(Household h, ref int with, ref int coming) { }
 }

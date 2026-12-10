@@ -210,5 +210,11 @@ public sealed partial class BattleSim : ICheatable
         }
     }
 
-    private static string Doing(Household h) => h.Able == 0 ? "Lost" : h.Plan switch { Plan.Rest => "Resting", Plan.Scout => "Scouting", Plan.Agree => "Making up their minds", Plan.Mass => "Gathering", Plan.Probe => "Trying the line", Plan.Attack => "Attacking", Plan.Back => "Falling back", Plan.Regroup => "Gathering again", _ => "Going home" };
+    /// <summary>A nest's label word. v0.3.1 (contract): an instance method, in this order: "Lost", then v031-regroup's "Regrouping", v031-medbug's "Charging", v031-bugmove's mood word
+    /// (each hook leaves the word null when it has nothing to say), then the plan.</summary>
+    private string Doing(Household h) { if (h.Able == 0) return "Lost"; string? word = null; RegroupWord(h, ref word); if (word is null) ChargeWord(h, ref word); if (word is null) MoodWord(h, ref word); return word ?? PlanWord(h); }
+    partial void RegroupWord(Household h, ref string? word);
+    partial void ChargeWord(Household h, ref string? word);
+    partial void MoodWord(Household h, ref string? word);
+    private static string PlanWord(Household h) => h.Able == 0 ? "Lost" : h.Plan switch { Plan.Rest => "Resting", Plan.Scout => "Scouting", Plan.Agree => "Making up their minds", Plan.Mass => "Gathering", Plan.Probe => "Trying the line", Plan.Attack => "Attacking", Plan.Back => "Falling back", Plan.Regroup => "Gathering again", _ => "Going home" };
 }

@@ -8,4 +8,7 @@ public sealed partial class BattleSim
 
     /// <summary>In Kill: the danger maps and Body.DiedAt (plan 03 B.1). The track may move this to War/BattleSim.War.Danger.cs.</summary>
     partial void KilledDanger(int i, ref Body b) { }
+
+    /// <summary>The nest's mood word (plan 03 Q8: "Attacking" for Press, "Holding", "Falling back"); null: nothing to say.</summary>
+    partial void MoodWord(Household h, ref string? word) { }
 }
