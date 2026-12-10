@@ -23,12 +23,15 @@ public enum BlendMode
 /// <param name="DepthBiasConstant">Depth bias in depth-format units (0 = off). Negative pushes away from the viewer
 /// in reversed Z (used by the shadow pass so surfaces do not shadow themselves).</param>
 /// <param name="DepthBiasSlope">Slope-scaled depth bias (0 = off).</param>
+/// <param name="RateImage">v0.3.3 (v033-perf 2d): shaded at the rate the scope's rate image gives (Gfx/SceneTargets.Begin with a rate image): only on a card with
+/// <see cref="GpuContext.RateTexel"/>, and only such pipelines may be bound in that scope.</param>
 public sealed record GraphicsOptions(
     bool DepthWrite = true,
     VkCompareOp DepthCompare = VkCompareOp.GreaterOrEqual,
     float DepthBiasConstant = 0f,
     float DepthBiasSlope = 0f,
-    BlendMode Blend = BlendMode.None)
+    BlendMode Blend = BlendMode.None,
+    bool RateImage = false)
 {
     public static readonly GraphicsOptions Default = new();
     /// <summary>Main colour pass after the depth prepass: test against it, do not write.</summary>
@@ -105,6 +108,10 @@ public static unsafe class Pipelines
             DepthAttachmentFormat = depthFormat,
         };
         var noBlend = new VkPipelineColorBlendStateCreateInfo { AttachmentCount = 0 };
+        // v0.3.3 (v033-perf 2d): the pipeline's own rate 1x1, kept; the rate image's replaces it.
+        var rate = new VkPipelineFragmentShadingRateStateCreateInfoKHR { FragmentSize = new VkExtent2D { Width = 1, Height = 1 } };
+        rate.CombinerOps[0] = VkFragmentShadingRateCombinerOpKHR.KeepKHR; rate.CombinerOps[1] = VkFragmentShadingRateCombinerOpKHR.ReplaceKHR;
+        if (options.RateImage) rendering.Next = &rate;
 
         var info = new VkGraphicsPipelineCreateInfo
         {
@@ -118,6 +125,7 @@ public static unsafe class Pipelines
             DepthStencilState = &depth,
             DynamicState = &dynamic,
             Layout = layout,
+            Flags = options.RateImage ? VkPipelineCreateFlags.RenderingFragmentShadingRateAttachmentBitKHR : default,
         };
         var premultiplied = new VkPipelineColorBlendAttachmentState
         {

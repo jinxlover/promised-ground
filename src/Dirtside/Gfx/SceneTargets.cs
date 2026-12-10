@@ -225,7 +225,14 @@ public sealed unsafe class SceneTargets : IDisposable
     /// Clears colour and opens the shading scope with the prepass depth attached read-only (pipelines test with
     /// GreaterOrEqual and do not write depth). Viewport and scissor are set.
     /// </summary>
-    public void Begin(CommandBuffer commands, float4 clearColor)
+    public void Begin(CommandBuffer commands, float4 clearColor) => Begin(commands, clearColor, default, 0);
+
+    /// <summary>
+    /// v0.3.3 (v033-perf 2d): the shading scope with a rate image (<paramref name="rateView"/>, one texel per <paramref name="texel"/> pixels a side, in
+    /// FragmentShadingRateAttachmentOptimalKHR): only pipelines made with GraphicsOptions.RateImage may draw in it (the land). <see cref="Again"/> then reopens the scope
+    /// without it for everything else. A null view: the plain scope, as before.
+    /// </summary>
+    public void Begin(CommandBuffer commands, float4 clearColor, VkImageView rateView, int texel)
     {
         // Undefined discards last frame's contents; the source stages make this frame wait for any earlier
         // pass that sampled the colour image.
@@ -242,6 +249,49 @@ public sealed unsafe class SceneTargets : IDisposable
             LoadOp = VkAttachmentLoadOp.Clear,
             StoreOp = VkAttachmentStoreOp.Store,
             ClearValue = new VkClearColorValue { Float32 = clearColor },
+        };
+        var depthAttachment = new VkRenderingAttachmentInfo
+        {
+            ImageView = DepthView,
+            ImageLayout = DepthReadLayout,
+            LoadOp = VkAttachmentLoadOp.Load,
+            StoreOp = VkAttachmentStoreOp.None,
+        };
+        var rate = new VkRenderingFragmentShadingRateAttachmentInfoKHR
+        {
+            ImageView = rateView,
+            ImageLayout = VkImageLayout.FragmentShadingRateAttachmentOptimalKHR,
+            ShadingRateAttachmentTexelSize = new VkExtent2D { Width = Math.Max(1, texel), Height = Math.Max(1, texel) },
+        };
+        commands.BeginRendering(new VkRenderingInfo
+        {
+            Next = rateView.IsNull() ? null : &rate,
+            RenderArea = new VkRect2D(Extent),
+            LayerCount = 1,
+            ColorAttachmentCount = 1,
+            ColorAttachments = &colorAttachment,
+            DepthAttachment = &depthAttachment,
+        });
+        SetViewport(commands);
+    }
+
+    /// <summary>
+    /// v0.3.3 (v033-perf 2d): closes the shading scope begun with a rate image and opens it again without one (colour kept, depth read-only), after the land: the rest of
+    /// the scene draws here as before. Close it with <see cref="End"/>.
+    /// </summary>
+    public void Again(CommandBuffer commands)
+    {
+        commands.EndRendering();
+        Barrier(commands, Color, ColorRange,
+            VkImageLayout.ColorAttachmentOptimal, VkImageLayout.ColorAttachmentOptimal,
+            VkPipelineStageFlags.ColorAttachmentOutputBit, VkPipelineStageFlags.ColorAttachmentOutputBit,
+            VkAccessFlags.ColorAttachmentWriteBit, VkAccessFlags.ColorAttachmentWriteBit | VkAccessFlags.ColorAttachmentReadBit);
+        var colorAttachment = new VkRenderingAttachmentInfo
+        {
+            ImageView = ColorView,
+            ImageLayout = VkImageLayout.ColorAttachmentOptimal,
+            LoadOp = VkAttachmentLoadOp.Load,
+            StoreOp = VkAttachmentStoreOp.Store,
         };
         var depthAttachment = new VkRenderingAttachmentInfo
         {
