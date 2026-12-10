@@ -119,23 +119,46 @@ public sealed partial class BattleSim
             var p = _foundMines[j]; if (bk.Claim[p] == 0) continue; var by = SlotOf(bk.Claim[p] - 1); if (by < 0 || Errand(by) != ErrandSalvage || _salvage[by] != p + 1) bk.Claim[p] = 0;
         }
         var reach = MathF.Max(0, Mnd.FetchReach); if (reach <= 0) return;
+        // v0.3.3 (v033-perf C2): the same Biters sent as before, with far fewer looks. The mines that want one (found, unclaimed, no man near) are listed first; then one pass over
+        // the households keeps the free Biters that could reach any of them, in household then body order; then each mine looks only through that short list (the household's own
+        // box test kept per mine, nearest strictly first, so the same Biter wins as before). A Biter sent leaves the list.
+        var wanted = 0; float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
         for (var j = 0; j < _foundN; j++)
         {
             var p = _foundMines[j]; if (bk.Claim[p] != 0) continue; var spot = MineSpot(bk, p); if (calm > 0 && CountNear(spot.X, spot.Y, calm, Side.Humans) > 0) continue;
-            var best = -1; var bd = reach * reach;
-            for (var n = 0; n < _houses.Length; n++)
+            _wantMines[wanted++] = p; x0 = MathF.Min(x0, spot.X); x1 = MathF.Max(x1, spot.X); z0 = MathF.Min(z0, spot.Y); z1 = MathF.Max(z1, spot.Y);
+        }
+        if (wanted == 0) return;
+        if (_freeBiters.Length < _b.Length) { _freeBiters = new int[_b.Length]; _freeHouse = new int[_b.Length]; }
+        var free = 0; float bx0 = x0 - reach, bx1 = x1 + reach, bz0 = z0 - reach, bz1 = z1 + reach;
+        for (var n = 0; n < _houses.Length; n++)
+        {
+            var h = _houses[n]; if (h.Used == 0 || h.Able == 0 || SalvageBarred(h)) continue;
+            if ((uint)n < (uint)_box.Length) { ref readonly var r = ref _box[n]; if (r.X1 + reach < x0 || r.X0 - reach > x1 || r.Z1 + reach < z0 || r.Z0 - reach > z1) continue; } // far from every wanted mine
+            for (var i = h.First; i < h.First + h.Used; i++)
             {
-                var h = _houses[n]; if (h.Used == 0 || h.Able == 0 || (uint)n < (uint)_box.Length && _box[n].Far(spot.X, spot.Y, reach) || SalvageBarred(h)) continue;
-                for (var i = h.First; i < h.First + h.Used; i++)
-                {
-                    ref readonly var b = ref _b[i]; if (b.Role != Role.Biter || !b.Able || b.Gone || b.Riding || InRoom(b) || b.Load != 0 || b.Carries >= 0 || b.Threat >= 0 || b.Target >= 0 || Errand(i) != ErrandNone) continue;
-                    var d = (b.X - spot.X) * (b.X - spot.X) + (b.Z - spot.Y) * (b.Z - spot.Y); if (d < bd) { bd = d; best = i; }
-                }
+                ref readonly var b = ref _b[i]; if (b.Role != Role.Biter || !b.Able || b.Gone || b.Riding || InRoom(b) || b.Load != 0 || b.Carries >= 0 || b.Threat >= 0 || b.Target >= 0 || Errand(i) != ErrandNone) continue;
+                if (b.X <= bx0 || b.X >= bx1 || b.Z <= bz0 || b.Z >= bz1) continue; // farther than the reach from every wanted mine
+                _freeBiters[free] = i; _freeHouse[free++] = n;
             }
-            if (best < 0) continue; ref var c = ref _b[best]; _errand[best] = ErrandSalvage; _salvage[best] = p + 1; bk.Claim[p] = c.Id + 1; c.Job = BodyJob.Salvaging; c.Wait = 0; if (c.InTrench) { c.InTrench = false; c.Node = -1; }
+        }
+        if (free == 0) return;
+        for (var j = 0; j < wanted; j++)
+        {
+            var p = _wantMines[j]; var spot = MineSpot(bk, p); var best = -1; var at = -1; var bd = reach * reach;
+            for (var k = 0; k < free; k++)
+            {
+                var i = _freeBiters[k]; if (i < 0) continue; var n = _freeHouse[k]; if ((uint)n < (uint)_box.Length && _box[n].Far(spot.X, spot.Y, reach)) continue;
+                ref readonly var b = ref _b[i]; var d = (b.X - spot.X) * (b.X - spot.X) + (b.Z - spot.Y) * (b.Z - spot.Y); if (d < bd) { bd = d; best = i; at = k; }
+            }
+            if (best < 0) continue; _freeBiters[at] = -1; ref var c = ref _b[best]; _errand[best] = ErrandSalvage; _salvage[best] = p + 1; bk.Claim[p] = c.Id + 1; c.Job = BodyJob.Salvaging; c.Wait = 0; if (c.InTrench) { c.InTrench = false; c.Node = -1; }
             _task[best] = new Task { Duty = Duty.Scout, X = spot.X, Z = spot.Y, Node = -1, Other = -1 }; Think("A Biter is sent to dig out a mine", spot.X, spot.Y);
         }
     }
+
+    /// <summary>v0.3.3 (v033-perf C2): scratch of one MineErrands: the mines wanting a Biter, the free Biters that could reach one and their households.</summary>
+    [Save.Made("scratch of one MineErrands")] private readonly int[] _wantMines = new int[512];
+    [Save.Made("scratch of one MineErrands")] private int[] _freeBiters = [], _freeHouse = [];
 
     /// <summary>A household whose Biters are not sent for mines: wild, striking or on the attack, walking a patrol or answering a summons (HiveMind 8, 9: they keep their round).</summary>
     private bool SalvageBarred(Household h)
