@@ -36,7 +36,7 @@ public sealed partial class Commands
     // v0.3.2 (v032-guns, G04, G21): the guns' Walk and Hold line (their keys work while aiming: Z C V), the Sower's and the howitzer tank's Hold line, the Ox's three shell kinds (switches, lit
     // while its crew load that kind; the lit one again: back to the crew's choice). Not orders to men: the guns' and the Ox's own settings, as the crate switches are.
     private static readonly Cell CWalk = new("order.walk", "Walk", "aim.walk"), CHoldLine = new("order.holdline", "Hold line", "aim.hold"),
-        CShellPierce = new("order.shell.pierce", "Piercing", "-"), CShellBlast = new("order.shell.blast", "Blast", "-"), CShellSmoke = new("order.shell.smoke", "Smoke", "-");
+        CShellPierce = new("order.shell_pierce", "Piercing", "-"), CShellBlast = new("order.shell_blast", "Blast", "-"), CShellSmoke = new("order.shell_smoke", "Smoke", "-");
     // v0.2.1 (v021-bugui): a household's own orders in a war played as the bugs (contract C): grow a Beadle for it, found a colony on a found field, dig a tunnel, back to the swarm.
     // Their words are the bugs' (bug_names.json "button.psybug"...), the words here behind them. Panel buttons only.
     private static readonly Cell CPsybug = new("order.psybug", "Add a Beadle", "-"), CFound = new("order.found", "Found here", "-"), CDig = new("order.dig", "Dig", "-"), CSwarm = new("order.swarm", "Back to the swarm", "-"), CChrism = new("order.chrism", "Add a Medbug", "-"); // v0.3.1 (v031-medbug): the bugs' word is "Add a Chrism"
@@ -199,7 +199,7 @@ public sealed partial class Commands
             // v0.3.2 (v032-guns, G04, G21): BattleSim.War.Guns032.cs makes the rules; CommandsWalk.cs the hands
             case "order.walk": OpenAim(c, AimShape.Walk, "order walk"); break;
             case "order.holdline": if (_kind == PanelKind.Guns) OpenAim(c, AimShape.Hold, "order holdline"); else { FireMission(c); _holdArmed = true; c.Deeds.Did("order holdline"); } break; // the Sower, the howitzer tank: their fire click armed as a Hold
-            case "order.shell.pierce": ShellClick(c, 1); break; case "order.shell.blast": ShellClick(c, 2); break; case "order.shell.smoke": ShellClick(c, 3); break;
+            case "order.shell_pierce": ShellClick(c, 1); break; case "order.shell_blast": ShellClick(c, 2); break; case "order.shell_smoke": ShellClick(c, 3); break;
             // v0.1.2 (C0): the contract orders; the track named makes the rules (until then they are refused silently) and may change how each button asks.
             case "order.entrench": Do(c, "entrench", false); break; // v0.1.2 (entrench W2): as the key: single men a foxhole each, squads one trench
             case "order.stand": Do(c, "stance.stand", false); break; case "order.crouch": Do(c, "stance.crouch", false); break; case "order.prone": Do(c, "stance.prone", false); break;

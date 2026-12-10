@@ -113,6 +113,9 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | Fire (the Sower) | `order.firemission` | `artillery` |
 | Fire (howitzer tank, guns) | `order.fire` (new) | `artillery` |
 | Line, Loose, Column, Ring | `formation.line`, `.loose`, `.column`, `.ring` | `line`, `loose`, `column`, `ring` |
+| Walk (guns; v0.3.2 v032-guns) | `order.walk` | `aim.walk` (while aiming) |
+| Hold line (guns, Sower, howitzer tank; v0.3.2) | `order.holdline` | `aim.hold` (while aiming, or with the fire click armed) |
+| Piercing, Blast, Smoke (the Ox's shells; v0.3.2) | `order.shell_pierce`, `order.shell_blast`, `order.shell_smoke` | none (panel switches) |
 
 **Added by the waves (v0.1.1, from their reports).** Each was added at the end, with a default.
 | File | Member | Track |

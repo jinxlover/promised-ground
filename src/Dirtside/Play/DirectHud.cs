@@ -108,7 +108,7 @@ public sealed class DirectHud
         var d = (int)MathF.Round(pitch * 180 / MathF.PI); if (d != _elevation) { _elevation = d; _elevationWords = string.Create(CultureInfo.InvariantCulture, $"gun {d:+0;-0;0} deg"); } return _elevationWords;
     }
 
-    private static readonly string[] ShellKinds = ["Crew's choice", "Piercing", "Blast", "Smoke"], ShellIcons = ["order.fire", "order.shell.pierce", "order.shell.blast", "order.shell.smoke"];
+    private static readonly string[] ShellKinds = ["Crew's choice", "Piercing", "Blast", "Smoke"], ShellIcons = ["order.fire", "order.shell_pierce", "order.shell_blast", "order.shell_smoke"];
 
     /// <summary>v0.3.2 (v032-guns, G06): a gun pit by hand: its word (Ready, Turning, Laying, Loading, No shells, Too near, Too far), shells at the gun, plain or smoke, the reload; its marks are
     /// on the ground (<see cref="DirectAim"/>) in the aim view. <paramref name="back"/>: the view low behind the gun (a crosshair along the barrel).</summary>

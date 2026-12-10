@@ -104,9 +104,9 @@ public sealed partial class Commands
         {
             case "order.walk": return _kind == PanelKind.Guns && aiming && _aimShape == AimShape.Walk;
             case "order.holdline": return _kind == PanelKind.Guns ? aiming && _aimShape == AimShape.Hold : _hand is Hand.Move or Hand.Armed && _armedKind == OrderKind.FireMission && _holdArmed;
-            case "order.shell.pierce": return _kind == PanelKind.Tank && OxWant(c) == 1;
-            case "order.shell.blast": return _kind == PanelKind.Tank && OxWant(c) == 2;
-            case "order.shell.smoke": return _kind == PanelKind.Tank && OxWant(c) == 3;
+            case "order.shell_pierce": return _kind == PanelKind.Tank && OxWant(c) == 1;
+            case "order.shell_blast": return _kind == PanelKind.Tank && OxWant(c) == 2;
+            case "order.shell_smoke": return _kind == PanelKind.Tank && OxWant(c) == 3;
             default: return false;
         }
     }
