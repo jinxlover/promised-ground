@@ -23,7 +23,7 @@ layout(location = 8) flat in vec3 shift;
 layout(location = 9) flat in int scheme;
 layout(location = 10) in vec4 glowDots; // v0.1.2 bugart: weight, spacing, share, seed
 layout(location = 11) in float burnt;   // v0.1.2 (lasers W2): on a part a bolt burnt
-layout(location = 12) flat in uint burnLook; // weapon (bits 0-2), how cooled 0..63 (3-8), charred (9)
+layout(location = 12) flat in uint burnLook; // weapon (bits 0-2), how cooled 0..63 (3-8), charred (9); v0.3.1: the salve on a bug (10-17)
 
 layout(location = 0) out vec4 outColour;
 
@@ -206,6 +206,18 @@ void main()
         metallic = mix(metallic, mix(mix(frame.lookJuice.w, frame.lookJuiceDry.w, old), 0.0, humanBlood), blood);
         wet = max(wet, blood); juiceWound = blood * (1.0 - humanBlood);
     }
+    // v0.3.1 (v031-medbug, plan 06 A.4): where a Medbug spat, salve over the wound (the same run of noise as the juice): neon green leaning yellow (look.salve), shimmering, with its own
+    // light; the light goes out over look.salveFade seconds, then a clear wet gloss dries off over as long again. Bugs only, never a kind with tracks (those bits are its tracks' run).
+    float salveAge = (flags & 8) == 0 && pc.glow.w < 0.5 ? float(burnLook >> 10 & 255u) : 0.0, fade = max(frame.lookSalve.w, 0.1); vec3 salveLight = vec3(0.0); // half seconds + 1, 0 none (CrowdMedbug.cs)
+    float salve = salveAge > 0.5 ? clamp(1.0 - (salveAge - 1.0) * 0.5 / (2.0 * fade), 0.0, 1.0) : 0.0;
+    if (salve > 0.0)
+    {
+        float run = noise3(at * vec3(3.2, 1.8, 3.2) + 71.0) * 0.42 + noise3(at * vec3(11.0, 5.0, 11.0) + 29.0) * 0.36 + fine * 0.22;
+        float line = 0.80 - max(mood.z, 0.4) * 0.27, coat = smoothstep(line - 0.08, line + 0.05, run) * mix(1.0, 0.55, shell), shine = clamp(salve * 2.0 - 1.0, 0.0, 1.0);
+        float shimmer = 0.65 + 0.35 * sin(dot(at, vec3(17.0, 23.0, 13.0)) + frame.camera.w * 2.6 + broad * 6.0);
+        albedo = mix(albedo, frame.lookSalve.rgb * 0.32, coat * mix(0.25, 0.85, shine)); roughness = mix(roughness, 0.07, coat * salve); metallic *= 1.0 - coat * salve; wet = max(wet, coat * salve);
+        salveLight = frame.lookSalve.rgb * coat * shine * shimmer * 1.4;
+    }
     // v0.1.2 (lasers W2, B16 3.4): where a bolt struck, the part is charred black (look.bolts.scorch; all black on a body a bolt killed) with ember cracks that glow in the
     // bolt's colour, then orange, then go out over look.bolts.burnCool.
     vec3 ember = vec3(0.0);
@@ -260,6 +272,8 @@ void main()
     lit += oursAtNight(albedo, n, worldPosition, frame.nightSeen.x, frame.nightSeen.y) * man * (1.0 - dead);
     lit += bugDots(size);
     lit += ember; // light of its own: the burns' ember cracks
+    lit += salveLight; // v0.3.1: the salve's own light
+    lit += pc.glow.rgb * mood.w * colour.r * 1.8 * (0.7 + 0.6 * broad) * (painted ? 0.0 : 1.0); // v0.3.1 (v031-medbug): the Medbug's crop (vertex colour r) glows with its salve, by how full it is (CrowdPart)
     // v0.1.2 (humans W5, B16): a laser's cartridge window and sleeve holes (material flag 64) glow in their own paint, the bolt's colour: dimly with what is left, bright while he fires
     // (CrowdPart.Weapon puts how much in the body's glow byte).
     lit += albedo * mood.w * 18.0 * float((flags & 64) != 0);

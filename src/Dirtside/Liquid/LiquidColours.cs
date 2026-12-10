@@ -43,5 +43,6 @@ public readonly record struct LiquidColours(Vector4 Blood, Vector4 Juice, Vector
         lock (Gate) { if (!ReferenceEquals(k, _last)) { _cached = From(k); _last = k; } v = _cached; }
         c.LookBlood = v.Blood; c.LookJuice = v.Juice; c.LookBloodDeep = v.BloodDeep; c.LookBloodDry = v.BloodDry; c.LookBloodThrough = v.BloodThrough;
         c.LookJuiceDeep = v.JuiceDeep; c.LookJuiceDry = v.JuiceDry; c.LookJuiceThrough = v.JuiceThrough; c.LookSoakBlood = v.SoakBlood; c.LookSoakJuice = v.SoakJuice; c.LookFilm = v.Film; c.LookPoolBlood = v.PoolBlood; c.LookPoolJuice = v.PoolJuice;
+        var salve = k.Salve ?? Game.Value.Salve; c.LookSalve = salve is { Length: 3 } ? new Vector4(salve[0], salve[1], salve[2], MathF.Max(0.1f, k.Salve is null ? Game.Value.SalveFade : k.SalveFade)) : new Vector4(0.55f, 1f, 0.06f, 8); // v0.3.1 (v031-medbug): the salve (planet.json look.salve, salveFade)
     }
 }
