@@ -72,6 +72,8 @@ internal sealed class HiveAttack
     /// <summary>v0.3.1 (contract; v031-bugmove, plan 03 B.5 and 2.C): Closing: the phase between Gathering and Striking (households at their own hold points). Called: the attack was called back;
     /// Bearing: the bearing it came in by (radians). HoldX, HoldZ: each household's hold point, by its place in Nests (at most hive.most1).</summary>
     public const byte Closing = 3; public bool Called; public float Bearing; public readonly float[] HoldX = new float[24], HoldZ = new float[24];
+    /// <summary>v031-bugmove (plan 03 B.5, appended by the track): the tick its households were sent to their hold points (the Closing phase began).</summary>
+    public int ClosedAt = -1;
 }
 
 internal sealed class HiveMind

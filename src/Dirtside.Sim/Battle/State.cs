@@ -89,6 +89,10 @@ internal struct Body
     public float Sac;
     /// <summary>v031-medbug (plan 06 round 2): the part a Medbug is growing back (its PartsLost bit + 1, 0 none) and how far it has grown (0 .. 1). The picture scales the part in by Grow.</summary>
     public byte GrowPart; public float Grow;
+    // ---- v031-bugmove (plan 03 A.3, appended by the track: the contract had no place for these). Saved.
+    /// <summary>v031-bugmove: the stride clock's flags (BattleSim.Stride.cs: on the clock, promised dashes, cover at each dash end, the side of the lean), the beat it last began
+    /// (its number's low byte), why it holds where it stands (0 none, see BattleSim.Stride.cs), and the lean of this dash (radians, signed).</summary>
+    public byte Stride, Beat, HoldWhy; public float Lean;
     public readonly bool Alive => Act != Act.Dead; public readonly bool Able => Act != Act.Dead && !Down && !Gone;
 }
 
@@ -240,6 +244,10 @@ internal sealed class Household
     /// <summary>v031-bugmove (plan 03 B.4): the household's will (starts at 1; the bands press, hold, fall back, go home in tactics.json bugs.will.bands), its band now (<see cref="BattleSim.WillBand"/>),
     /// when it began holding (tick), how often it fell back in this attack, the rally point and the bearing it came in by (radians), and its losses in each of the last 20 seconds (a ring by second).</summary>
     public float Will = 1; public byte Band; public int HoldSince, Tries; public float RallyX, RallyZ, CameBy; public readonly int[] Lost20 = new int[20];
+    // ---- v031-bugmove (plan 03 B.4, appended by the track). Saved.
+    /// <summary>v031-bugmove: the order (its Since) the will counts for; the second Lost20 was last rolled to and the last second the will was stepped; the leg of a fall back
+    /// (0 none, 1 going back to the rally point, 2 gathering there, 3 coming round to ViaX, ViaZ); the hold has run out (it doesn't hold again until it presses).</summary>
+    public int WillFor = -1, LostSec, WillSec; public byte Leg; public float ViaX, ViaZ; public bool HoldSpent;
 }
 
 /// <summary>Something on its way: a shell, a grenade, a gob of resin.</summary>
