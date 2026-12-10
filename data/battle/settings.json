@@ -121,6 +121,7 @@
     "pile_steel": {"many": "piles of steel", "one": "pile of steel", "tab": "Prices"},
     "spotlight": {"many": "spotlights", "one": "spotlight", "tab": "Prices"},
     "barbed_wire": {"many": "barbed wire", "one": "barbed wire", "tab": "Prices"},
+    "drop_crate": {"many": "ammunition drops", "one": "ammunition drop", "tab": "Prices"}, "kit_crate": {"many": "weapon drops", "one": "weapon drop", "tab": "Prices"},
     "tank_traps": {"many": "tank traps", "one": "tank trap", "tab": "Prices"},
     "clearing": {"many": "Clearing squads", "one": "Clearing squad", "tab": "Prices"},
     "warren_low": {"many": "low warrens", "one": "low warren", "tab": "The Hive"},

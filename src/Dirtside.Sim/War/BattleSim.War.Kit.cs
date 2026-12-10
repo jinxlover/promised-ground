@@ -107,6 +107,17 @@ public sealed partial class BattleSim
 
     // ---- Ordering kit at a fitting hall
 
+    /// <summary>v0.3.2 (v032-orbit): KitWhyNot's tests with no words (a weapon drop asks every 5 ticks: KitWhyNot would make a sentence each time it refuses). Waiting at a hall counts as had.</summary>
+    private bool KitMay(Squad q, int kit)
+    {
+        if ((uint)kit >= (uint)_d.Kits.Length || kit >= 16 || q.Able == 0 || q.Trade != Trade.Soldiers || q.Spare && q.Used == 0) return false;
+        var has = KitsOf(q); var bit = (ushort)(1 << kit); var waiting = KitsWaiting(q.I); if (((has | waiting) & bit) != 0) return false;
+        if (BitOperations.PopCount((uint)(has | waiting)) >= Math.Max(0, _d.Kit.Slots)) return false;
+        var d = _d.Kits[kit]; if (d.Swap is not null) { var riflemen = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Act != Act.Dead && _b[i].Role == Role.Rifleman) riflemen++; if (riflemen < Math.Max(1, d.Many)) return false; }
+        if (d.Charges > 0) { var engineer = false; for (var i = q.First; i < q.First + q.Count; i++) engineer |= _b[i].Act != Act.Dead && _b[i].Role == Role.Engineer; if (!engineer) return false; }
+        return true;
+    }
+
     /// <summary>Why this squad can't be given this kit, or "". The words are made only when an order is refused.</summary>
     private string KitWhyNot(Squad q, int kit)
     {

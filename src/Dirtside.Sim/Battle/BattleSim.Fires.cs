@@ -185,12 +185,15 @@ public sealed partial class BattleSim
 
     /// <summary>Build 5: the fire one of the Sower's rockets leaves where it burst (weapons.json salvo fireR, fireSeconds, fireHot). It burns bugs and our men alike, and the dead bugs
     /// lying in it are ashed: nothing is left for the carriers (BattleSim.Flame.cs Ash). The picture's fire is the Fire happening. One thread.</summary>
-    private void SalvoFire(float x, float z, int by, float at)
+    private void SalvoFire(float x, float z, int by, float at) { var sv = _d.Salvo; if (sv is not null) LeaveFire(x, z, by, at, sv.FireR, sv.FireSeconds, sv.FireHot); }
+
+    /// <summary>v0.3.2 (v032-orbit): SalvoFire's fire with its numbers given (r m, seconds, how hot a second): the Sower's rockets and the shells and bombs from orbit. One thread.</summary>
+    private void LeaveFire(float x, float z, int by, float at, float r, float seconds, float hot)
     {
-        var sv = _d.Salvo; if (sv is null || sv.FireR <= 0 || sv.FireSeconds <= 0) return; var now = _tick * Dt; Air(now);
-        var fire = new Blaze { X = x, Z = z, R = sv.FireR, Until = now + sv.FireSeconds, Hot = sv.FireHot, All = true, By = by };
+        if (r <= 0 || seconds <= 0) return; var now = _tick * Dt; Air(now);
+        var fire = new Blaze { X = x, Z = z, R = r, Until = now + seconds, Hot = hot, All = true, By = by };
         if (_fireN < _fires.Length) _fires[_fireN++] = fire; else { var soonest = 0; for (var i = 1; i < _fireN; i++) if (_fires[i].Until < _fires[soonest].Until) soonest = i; _fires[soonest] = fire; FiresLost++; }
-        _h.Add(new Happening(HappeningKind.Fire, at, -1, (uint)by < (uint)_b.Length ? _b[by].Id : -1, (ushort)Math.Clamp(sv.FireSeconds, 1, 600), x, z, 0, default, sv.FireR * 2));
+        _h.Add(new Happening(HappeningKind.Fire, at, -1, (uint)by < (uint)_b.Length ? _b[by].Id : -1, (ushort)Math.Clamp(seconds, 1, 600), x, z, 0, default, r * 2));
     }
 
     /// <summary>Men standing in a fire burn, and want out; so do our wounded lying in it. Build 5: a Sower's fire (All) burns bugs too, and ashes the dead bugs lying in it.</summary>
