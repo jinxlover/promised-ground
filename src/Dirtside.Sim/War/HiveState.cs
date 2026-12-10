@@ -43,7 +43,10 @@ internal sealed class Knowledge
     /// <summary>By square (the stamped sightings only): who holds what was seen there: a place (0 the Hive, a colony), <see cref="HiveMind.Party"/>, or -2 - a nest that carries it.</summary>
     public int[] By = [];
     public readonly List<HiveKnows> Buildings = new(256);
-    public void Size(int squares, bool stamped) { At = new int[squares]; Men = new ushort[squares]; Wheels = new bool[squares]; X = new float[squares]; Z = new float[squares]; if (stamped) { By = new int[squares]; Array.Fill(By, int.MinValue); } }
+    /// <summary>v0.3.3 (contract; v033-pit): by square, how many separate times our men or wheels were seen there (a fresh sighting each; at most 65535). Sized here for a new war; an old save
+    /// lacks it: read through a length check, sized by the track at first use.</summary>
+    public ushort[] Uses = [];
+    public void Size(int squares, bool stamped) { At = new int[squares]; Men = new ushort[squares]; Wheels = new bool[squares]; X = new float[squares]; Z = new float[squares]; Uses = new ushort[squares]; if (stamped) { By = new int[squares]; Array.Fill(By, int.MinValue); } }
 }
 
 /// <summary>v0.1.2 (bugs W1, B3 3): a Psybug running alone. Body, Id: who (the Id tells a body put in its place later). Nest: its own nest. Kind: News (to the Hive, carrying what <see cref="From"/>
@@ -67,6 +70,18 @@ internal struct Summon
     public byte State; public bool Player, Under, Ordered;
     public int Caller, CallerId, Nest, Answer, AnswerId, Place, Since, Due, FirstUnder, Travel, Hole, HoleSlot, Paid, NextOut, HeardAt;
     public float X, Z, MenX, MenZ, FromX, FromZ, CallerX, CallerZ;
+}
+
+/// <summary>v0.3.3 (contract; v033-pit, H06): one Lych of the Hive with a job (BattleSim.War.Lych.cs). State: <see cref="Free"/> .. <see cref="Spent"/>. Player: sent by the person.
+/// Felt, Post: its digging is felt by a squad, heard by a listening post (the tremor mark stands); Seen: our side has seen its ring. Body, BodyId: who (the Id tells a body put in its place
+/// later); Nest: its household; Since: when this state began; Due: when the next step is due; MarkAt: when its mark was last stamped; Struck: when it struck (-1 not yet).
+/// X, Z: its spot; FromX, FromZ: where it went under; HeadX, HeadZ: where it is under ground now; MarkX, MarkZ, MarkR: the felt mark (blurred).</summary>
+internal struct Lych
+{
+    public const byte Free = 0, Going = 1, Digging = 2, Under = 3, Waiting = 4, Striking = 5, Spent = 6;
+    public byte State; public bool Player, Felt, Post, Seen;
+    public int Body, BodyId, Nest, Since, Due, MarkAt, Struck;
+    public float X, Z, FromX, FromZ, HeadX, HeadZ, MarkX, MarkZ, MarkR;
 }
 
 /// <summary>v0.1.2 (bugs W1, B3 3): an order of the Hive waiting in a place's mailbox for a messenger. Nest: for which nest (-1: empty). Dig: a tunnel the Tunnel bug of that nest is to dig
@@ -145,8 +160,9 @@ internal sealed class HiveMind
     public int BreachLost;
     /// <summary>Build 4 (tunnels): for every 256 m square, the longest range its bugs were hurt from there (0: none yet). Where a tunnel comes up keeps out of it (BattleSim.War.HiveDig.cs).</summary>
     public float[] ReachAt = [];
-    /// <summary>By lesson: the tick its need was first met (it is learnt hive "settle" seconds later), -1 not met. Used: a bit for each lesson the player has been told of.</summary>
-    public readonly int[] LearnAt = [-1, -1, -1, -1, -1, -1, -1, -1]; public ulong Used = 1;
+    /// <summary>By lesson: the tick its need was first met (it is learnt hive "settle" seconds later), -1 not met. Used: a bit for each lesson the player has been told of.
+    /// v0.3.3 (contract): 16 slots (v0.3.2 had 8): the lessons pits, hill and sky are 6, 7, 8. An old save's 8 can't be filled into 16: it does not open (a clean SaveTrouble).</summary>
+    public readonly int[] LearnAt = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]; public ulong Used = 1;
     /// <summary>Where bugs fought lately (a bug hurt, or at somebody's throat), merged within 25 m, and when: carriers keep away from these (hive "carry"). A ring; Fights: the next to reuse.</summary>
     public readonly float[] FightX = new float[256], FightZ = new float[256]; public readonly int[] FightAt = new int[256]; public int Fights, FightLast;
     /// <summary>Its seat at the table (Build 3, item 4): every order it gives waits hive.delay seconds and passes the hand limit. Clocks: see <see cref="BattleSim"/> HiveHand.</summary>
@@ -178,9 +194,29 @@ internal sealed class HiveMind
     /// SawMen and SawX, SawZ: how many and their middle. SummonedAt: when one of its Psybugs last began a summons.</summary>
     public const int PatrolPoints = 6;
     public int[] PatrolN = [], PatrolK = [], PatrolAt = [], PatrolHere = [], PatrolOrd = [], PatrolId = [], SawAt = [], SawMen = [], SummonedAt = []; public float[] PatrolX = [], PatrolZ = [], SawX = [], SawZ = []; public byte[] PatrolDo = [];
+
+    // ---- v0.3.3 (contract, E:/Dirtside-data/v033-prep/contract.md). Each owned by the track named; until it fills them they stay as set here and change nothing. Saved with the war.
+    /// <summary>v033-pit (H06): the Lychs with a job (<see cref="LychsMost"/>), and the stops of our vehicles felt in the ground: a ring of <see cref="StoodMost"/> 8 m cells (StoodKey: the
+    /// cell, -1 empty; StoodN: separate stops there; StoodAt: the last), and by truck slot (BattleSim.TruckSlots) the cell it stands on now and since when (-1: moving).</summary>
+    public const int LychsMost = 64, StoodMost = 256; public readonly Lych[] Lychs = new Lych[LychsMost];
+    public readonly int[] StoodKey = NewFilled(StoodMost), StoodN = new int[StoodMost], StoodAt = new int[StoodMost], StoodCell = NewFilled(BattleSim.TruckSlots), StoodSince = NewFilled(BattleSim.TruckSlots); public readonly bool[] StoodCounted = new bool[BattleSim.TruckSlots];
+    /// <summary>v033-hill (H01): its bugs killed by men of ours firing from a trench or dug in (the need of the lesson "hill"); when it last grew a Verger household; the hill raid's household
+    /// (nest number, -1 none), the trench or bank line it goes for (its building Number, -1 none) and when that raid began.</summary>
+    public int TrenchLost; [Save.Starts(-100000)] public int LastVerger = -100000; [Save.Starts(-1)] public int HillNest = -1; [Save.Starts(-1)] public int HillLine = -1; [Save.Starts(-1)] public int HillAt = -1;
+    /// <summary>v033-bomber (H08): its bugs killed by bursts fired from further than mourner.farFrom (the need of the lesson "sky"); the far stings it remembers (a ring of 16: where the mark is,
+    /// the way the shot came, when; SkyLeadN: the next to reuse); by nest, raised as a flight of Mourners (sized lazily: an old save lacks it).</summary>
+    public int FarLost; public readonly float[] SkyLeadX = new float[16], SkyLeadZ = new float[16], SkyLeadYaw = new float[16]; public readonly int[] SkyLeadAt = new int[16]; public int SkyLeadN; public bool[] Flight = [];
+    /// <summary>v033-ages (H02): the Hive's works that have stood (WorksGrown, 0..3: its growth is 1 + WorksGrown; Grown above is the bugs raised by shell), the bodies carried home this war (either side), the outline growing now (its building
+    /// Number, -1 none), when a growing one was last brought down, and by row the Number of the work that stood (-1 none; an old save: read through a length check).</summary>
+    public int WorksGrown, BodiesHome; [Save.Starts(-1)] public int Growing = -1; [Save.Starts(-100000)] public int GrowLostAt = -100000; public int[] GrowthWork = [-1, -1, -1];
+
+    private static int[] NewFilled(int n) { var a = new int[n]; Array.Fill(a, -1); return a; }
 }
 
 /// <summary>What the Hive can learn, in order: smoke, soaking up fire, flame, gas, blasts (hive.json "lessons").</summary>
 internal enum Lesson : byte { Smoke, Soak, Flame, Gas, He,
     /// <summary>Build 4: coming up from a tunnel beneath our troops (hive.json lesson "beneath").</summary>
-    Beneath }
+    Beneath,
+    /// <summary>v0.3.3 (contract): v033-pit the Lych under worn ground (hive.json lesson "pits"); v033-hill the Verger that fills trench lines ("hill"); v033-bomber the Mourners' stones
+    /// ("sky"). <see cref="HiveMind.LearnAt"/> has 16 slots.</summary>
+    Pits, Hill, Sky }

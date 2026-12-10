@@ -25,6 +25,11 @@ public enum CheatKind : byte
     ClearDead, Win, Lose,
     /// <summary>The Hive learns lesson What at once (its place in hive.json "lessons"), and those it needs first (Build 3, item 2). Last, so the numbers above keep their meaning.</summary>
     Teach,
+    // ---- v0.3.3 (contract; v033-ages, H02). Appended. Until the track fills them they say "Not built yet".
+    /// <summary>The colony's next age step is known now (out of the queue, nothing paid back) and its section falls.</summary>
+    AgeUp,
+    /// <summary>The Hive's next growth work stands now, finished and unpaid, in its ring, and counts at once.</summary>
+    HiveGrows,
 }
 
 public readonly record struct Cheat(CheatKind Kind, int What = 0, int Many = 0, float X = 0, float Z = 0, float Size = 0);

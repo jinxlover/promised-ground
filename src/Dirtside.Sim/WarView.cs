@@ -77,6 +77,10 @@ public enum Purpose : byte
     Mines,
     /// <summary>v032-orbit (G01): a weapon drop from orbit: kits strapped round a post; squads beside it are fitted by the fitting hall's rules; empty, it stays as an iron frame.</summary>
     KitCrate,
+    // ---- v0.3.3 (contract, E:/Dirtside-data/v033-prep/contract.md). Until the track named fills it, no building of that purpose exists.
+    /// <summary>v033-ages (H02): one of the Hive's grown works (the Turning place, the Hearth, the Moulting hall; our soldiers' Meat pile, Smoke hole, Hatchery): raised by Masons as an
+    /// outline beside the Great Comb, it counts as a growth once it stands. Not a home, no rooms, never taken back.</summary>
+    Growth,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
@@ -133,6 +137,8 @@ public readonly record struct MakeInfo(int Number, string Name, string Shown, st
     public string Icon { get; init; } = "";
     /// <summary>v0.1.1 (cards): the idle workers it takes as a crew (0: none), for its cost card.</summary>
     public int Crew { get; init; }
+    /// <summary>v0.3.3 (contract; v033-ages): the age a research belongs to (war.json makes "age"; 0 for anything else, read as 1 on the research tree).</summary>
+    public int Age { get; init; }
 }
 
 /// <summary>A building as it stands. Number: what orders call it, never used again in one war. Why: why it doesn't work, "" when it does. Crew: who is there, of how many. Known: our side has seen it; what isn't known is not to be shown or named.
@@ -160,7 +166,7 @@ public readonly record struct StoreNow(Good Good, int Has, int Coming, int Most,
 public readonly record struct StockNow(Good Good, int Has, float In, float Out, int Ready = 0, int Most = 0);
 
 /// <summary>Something waiting to be made. Part: 0..1 done (only the first goes on). Paid: the price has been taken.</summary>
-public readonly record struct QueueNow(int Make, float Part, bool Paid, string Why, bool Repeat = false); // v0.1.2 (ui-build W4): Repeat: this make goes round again when made (the loop mark)
+public readonly record struct QueueNow(int Make, float Part, bool Paid, string Why, bool Repeat = false, byte Nest = 0); /* v0.3.3 (contract): Nest: at a place of the Hive, the household asked for: 0 mixed, 1 fire, 2 a Verger household (v033-hill), 3 a flight of Mourners (v033-bomber); Make is then that make's number */ // v0.1.2 (ui-build W4): Repeat: this make goes round again when made (the loop mark)
 
 /// <summary>A circle in which the Hive's link reaches every bug: its own, a psy tower's. Only those our side knows of.</summary>
 public readonly record struct LinkNow(int Building, float X, float Z, float Reach);
@@ -364,7 +370,24 @@ public interface IWar : ICommanded
     int CopyCrateKits(int building, Span<KitLeftNow> into) => 0;
     /// <summary>v032-field (G16): the flares in the sky now (everyone sees a flare: no fog).</summary>
     int CopyFlares(Span<FlareView> into) => 0;
+
+    // ---- v0.3.3 (contract, E:/Dirtside-data/v033-prep/contract.md). Each answered by the track named, as a public member on BattleSim; until then the default.
+    /// <summary>v033-pit (H06): the cracked rings over settled Lychs that the viewer's eyes see now (in the world only, never on the map): X, Z, Radius = lych.crack, Strength = lych.crackFaint.
+    /// Its own side's (the bugs' eyes, "show all") always.</summary>
+    int CopyCracks(Span<TremorView> into) => 0;
+    /// <summary>v033-ages (H02): the colony's age and the section coming down (<see cref="AgeNow"/>). Through the bugs' eyes: Age 0, Next -1, and only a section already falling.</summary>
+    AgeNow Ages => default;
+    /// <summary>v033-perf (H04, 4a): steps this many ticks; every happening of them stays in the list for the picture (as <see cref="Run"/> keeps them), and it never stops early.
+    /// Returns how many. Same war as single steps.</summary>
+    int Batch(int ticks) => Run(1, out _);
 }
+
+// ---- v0.3.3 views (contract). Each is answered by the track named.
+
+/// <summary>v033-ages (H02): the colony's age now (1..4; 0 through the bugs' eyes) and the next step's make number (-1: none left, or the bugs' eyes). Stage: 0 nothing coming, 1 a step is being
+/// researched and its landing spot is kept (an amber ghost; nothing may be built there), 2 its section falls. Kind: the section's building kind (-1 none); X, Z, Yaw: where it stands;
+/// Lands: seconds until it touches down (stage 2); Fall, Height, Slant: war.json ages.fall, .height, .slant (the guest has no data), for drawing the fall.</summary>
+public readonly record struct AgeNow(byte Age, int Next, byte Stage, int Kind, float X, float Z, float Yaw, float Lands, float Fall, float Height, float Slant);
 
 // ---- v0.3.2 views (contract). Each is answered by the track named; until then the Copy calls return nothing.
 

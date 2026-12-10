@@ -29,6 +29,7 @@ public sealed partial class BattleSim
         }
         if (_w is not null && Base(i, ref b, q, ref t, think, fx)) return; // v0.3.1 (plan 05 2.1): out of the blast, down under fire, fighting back: every man on foot, before his job (BattleSim.FootBase.cs)
         if (_w is not null) { var points = false; Signalling(i, ref b, q, ref points); if (points) return; } // v0.3.2 (contract; v032-orbit): he points out a call from orbit (BattleSim.V032.cs)
+        if (_w is not null) { var hauls = false; Hauls(i, ref b, q, ref hauls); if (hauls) return; } // v0.3.3 (contract; v033-pit): he hauls a mate out of a Lych's pit (BattleSim.V033.cs)
         if (b.Role is Role.Hand or Role.Driver) { Hand(i, ref b, q, fx); return; } // not ">= Hand": kit roles come after Driver
         if (_w is not null && Carrier(i, ref b, fx)) return; // v0.1.2 (crates W2): one of a team carrying an ammo crate (War/BattleSim.War.Crates.cs)
         var forced = q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; // a double right-click: nothing stops them until they arrive (Build 5; broken men still run, above)

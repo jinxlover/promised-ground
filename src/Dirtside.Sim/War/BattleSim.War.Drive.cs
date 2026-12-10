@@ -235,7 +235,7 @@ public sealed partial class BattleSim
             var from = Along(cz, ref cx, x1, out var to);
             for (var e = from; e < to; e++)
             {
-                ref readonly var n = ref _hashAt[e]; if (n.Mass < k.CrushMass || IsVehicle(n.I) || n.Inside || n.InTrench) continue; float dx = n.X - x, dz = n.Z - z, u = dx * rx + dz * rz, w = dx * hx + dz * hz;
+                ref readonly var n = ref _hashAt[e]; if (n.Mass < k.CrushMass || IsVehicle(n.I) || n.Inside || n.InTrench || n.Up /* v0.3.3 (contract; v033-bomber): a flyer is never in the way */) continue; float dx = n.X - x, dz = n.Z - z, u = dx * rx + dz * rz, w = dx * hx + dz * hz;
                 if (MathF.Abs(u) < hw + n.R * 0.8f && MathF.Abs(w) < hl + n.R * 0.8f && w * way > hl * 0.3f) { other = n.I; kind = 2; return true; } // in front of it, the way it goes
             }
         }
@@ -268,7 +268,7 @@ public sealed partial class BattleSim
             var from = Along(cz, ref cx, x1, out var to);
             for (var e = from; e < to; e++)
             {
-                ref readonly var n = ref _hashAt[e]; if (n.Mass >= k.CrushMass || n.Inside || n.InTrench || n.OnBack /* v0.3.1 (v031-medbug): it goes with its patient */ || IsVehicle(n.I) || n.I == i) continue; if (n.Side == Side.Humans && (!byHand || DugIn(_b[n.I]))) continue;
+                ref readonly var n = ref _hashAt[e]; if (n.Mass >= k.CrushMass || n.Inside || n.InTrench || n.OnBack /* v0.3.1 (v031-medbug): it goes with its patient */ || n.Up /* v0.3.3 (contract; v033-bomber): never crushed in the air */ || IsVehicle(n.I) || n.I == i) continue; if (n.Side == Side.Humans && (!byHand || DugIn(_b[n.I]))) continue;
                 float dx = n.X - b.X, dz = n.Z - b.Z, u = dx * rx + dz * rz, w = (dx * hx + dz * hz) * way; if (MathF.Abs(u) > hw + n.R || w < hl * 0.3f || w > hl + n.R + 0.3f) continue;
                 if (RecentlyHit(t, n.I)) continue; AddDriveHit(t, 1, n.I, MathF.Abs(d.V), b.X, b.Z);
             }

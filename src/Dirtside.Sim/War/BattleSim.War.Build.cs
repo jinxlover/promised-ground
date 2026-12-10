@@ -142,6 +142,7 @@ public sealed partial class BattleSim
             if (s.Ruin || s.Number == ignore) continue; var k = KindOf(s); if (Lined(k) || k.Does == Purpose.Pile) continue; /* v0.1.2 (B1 2.5): a pile never blocks a building */ var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No("Too near to another building", s.Number);
             if (d.Gap > 0 && s.Kind == o.What && d2 < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them", s.Number);
         }
+        { var kept = false; AgeSpot(d, o.X, o.Z, Faces(o), ref kept); if (kept) return No(LandingHere); } // v0.3.3 (contract; v033-ages): a section's landing spot is kept
         if (d.Does == Purpose.Gun) { var mortar = d.Mortar > 0; var used = 0; foreach (var t in _tubes) if (t.Mortar == mortar && !(t.Missing && Empty(t.First, t.Count))) used++; if (used >= _tubes.Length / 2) return No($"Most {(mortar ? "mortars" : "howitzers")}: {used} of {_tubes.Length / 2}"); }
         if (!over && d.Does == Purpose.Home && d.Whose == Side.Humans && FootOnOre(d, px, pz, Faces(o))) return No(OnOreWords); // v0.1.8 (item 15): homes keep off the ore, so the fields stay free for mines (the starter kit asks here too)
         var patch = -1; if (d.Does is Purpose.Mine) { patch = PatchAt(px, pz, d.Whose == Side.Humans ? 0 : d.Reach); if (patch < 0) return No("No ore here"); } return new BuildGuess(true, "", patch, d.Seconds, pay); // v0.1.1 (item 12, the owner): our mine stands on its ore (its middle inside the field's ring), never beside it; the Hive's digs keep their reach
@@ -577,7 +578,7 @@ public sealed partial class BattleSim
     {
         var at = Head(s, research); if (at < 0) return; var make = s.Queue[at]; var m = _d.Makes[make]; if (research) ResearchSized(); var w = _w!; // v0.3.2 (v032-workers, G20): each research keeps its own progress (Research.cs)
         ref var paid = ref research ? ref w.ResearchPaid[make] : ref s.Paid; ref var part = ref research ? ref w.ResearchPart[make] : ref s.Part;
-        if (!paid) { if (_tick % 10 != 0 || WhyNot(make) != "" || !Pay(s.Side, m.Cost)) return; paid = true; part = 0; } // v0.1.2: its population room is held from now (PopReserved)
+        if (!paid) { if (_tick % 10 != 0 || WhyNot(make) != "" || !Pay(s.Side, m.Cost)) return; paid = true; part = 0; if (research && m.Wing is { Length: > 0 }) AgePaid(make); /* v0.3.3 (contract; v033-ages): an age step's landing spot is kept */ } // v0.1.2: its population room is held from now (PopReserved)
         part += Dt / MathF.Max(0.1f, m.Seconds); if (part < 1) return; s.Queue.RemoveAt(at); if (at < s.For.Count) s.For.RemoveAt(at); paid = false; part = 0; float x = s.X - 30, z = s.Z;
         if (!research && s.Repeats.Contains(make) && s.Queue.Count < MostQueued) { s.Queue.Add(make); s.For.Add(-1); } // v0.1.2 (ui-build W4; B13 gap 45): it goes round again, and waits at the head while goods are short
         switch (m.Made)
@@ -593,7 +594,7 @@ public sealed partial class BattleSim
                 break;
             case Made.Officer: Commission(x, z); break;
             case Made.Transport: RaiseHand(Trade.Trucks, x, z + 10); break;
-            case Made.Research: _w!.Known.Add(m.Name); break;
+            case Made.Research: _w!.Known.Add(m.Name); if (m.Wing is { Length: > 0 }) AgeLearnt(make); break; // v0.3.3 (contract; v033-ages): its section falls
             case Made.Plough: RaisePlough(s); break; // BattleSim.War.Plough.cs
             case Made.Kit: break; // kit is not made at the ship: a fitting hall fits it (BattleSim.War.Kit.cs)
         }

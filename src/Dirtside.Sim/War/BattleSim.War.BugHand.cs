@@ -40,6 +40,8 @@ public sealed partial class BattleSim
         _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(o.Group + 1)); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.X) ^ (ulong)BitConverter.SingleToUInt32Bits(o.Z) << 32); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.ToX) ^ (ulong)BitConverter.SingleToUInt32Bits(o.ToZ) << 32);
         if (o.Shape != Formation.Line || o.Then) _told = Dice.Mix(_told ^ (ulong)o.Shape << 8 ^ (o.Then ? 1UL : 0));
         if (_hive.PlaceOf.Length == 0) return;
+        if (o.Group >= 0 && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Auto or OrderKind.Psybug or OrderKind.Chrism or OrderKind.Summon or OrderKind.Found or OrderKind.Dig or OrderKind.Patrol or OrderKind.Lych or OrderKind.Pit
+            && NestOf(o.Group) is { } fl && FlightHouse(fl)) { var refused = false; FlightOrder(fl, o, ref refused); if (refused) { if (_bugWhy.Length == 0) _bugWhy = "kind"; return; } } // v0.3.3 (contract; v033-bomber): a flight takes only what it can do
         switch (o.Kind)
         {
             case OrderKind.Move or OrderKind.Attack: { if (NestOrder(o, true) is { } h) { if (o.Kind == OrderKind.Attack) SetDoing(h.I, HiveMind.Attacking); GiveNest(h, new Told(o.Kind, 0, o.X, o.Z, Force: o.Force)); } break; } // v0.3.1 (v031-medbug, plan 06 B.2): a double right-click carries its Force: a charge
@@ -57,6 +59,8 @@ public sealed partial class BattleSim
             case OrderKind.Learn: BugLearn(o.What); break;
             case OrderKind.Summon: BugSummon(o); break; // v0.3.2 (v032-bugs, G05): a Psybug of the nest summons (BattleSim.War.Patrol.cs)
             case OrderKind.Patrol: { if (NestOrder(o, true) is { } h) BugPatrol(h, o); break; } // v0.3.2 (v032-bugs, G08): to and fro, fighting what it meets
+            case OrderKind.Lych or OrderKind.Pit: LychOrder(o); break; // v0.3.3 (contract; v033-pit, H06): grow a Lych; send one to lie in wait (BattleSim.V033.cs)
+            case OrderKind.Grow: GrowOrder(o); break; // v0.3.3 (contract; v033-ages, H02): the Hive's next work (BattleSim.V033.cs)
             default: break; // anything else (our squads, buildings, crates, vehicles, Fire, Steer...) is not the bugs' to give
         }
     }
@@ -108,17 +112,19 @@ public sealed partial class BattleSim
     private int FreePlaces(Household h) { var n = h.Count - h.Used; for (var s = 0; s < h.Used; s++) { ref readonly var d = ref _b[h.First + s]; if (d.Act == Act.Dead && d.Gone) n++; } return n; }
 
     /// <summary>One new Psybug (role Beadle) or Medbug (role Chrism) for this nest: paid, put at the nearest standing place of the Hive, and on its way. False (BugWhy says why): room, pay,
-    /// place. v0.3.1 (v031-medbug, plan 06 A.9): each role's room is counted against its own most, and the places the other role may still fill are kept for it.</summary>
+    /// place. v0.3.1 (v031-medbug, plan 06 A.9): each role's room is counted against its own most, and the places the other role may still fill are kept for it.
+    /// v0.3.3 (contract; v033-pit): a third role, the Lych (role Lych): the same rules; the places of the other two roles are kept; a Lych is no fighter.</summary>
     private bool GrowOne(Household h, Role role, Cost cost, int most)
     {
-        var w = _w!; var medbug = role == Role.Chrism; var with = medbug ? ChrismsWith(h) : PsybugsWith(h); if (with + ComingTo(h, role) >= most) { _bugWhy = "room"; return false; }
-        var other = medbug ? Math.Max(0, Bp.PsybugsMost - PsybugsWith(h) - ComingTo(h, Role.Beadle)) : ChrismKind < 0 ? 0 : Math.Max(0, Bp.ChrismsMost - ChrismsWith(h) - ComingTo(h, Role.Chrism)); if (FreePlaces(h) - other <= 0) { _bugWhy = "room"; return false; }
+        var w = _w!; var medbug = role == Role.Chrism; var lych = role == Role.Lych; var with = medbug ? ChrismsWith(h) : lych ? LychsWith(h) : PsybugsWith(h); if (with + ComingTo(h, role) >= most) { _bugWhy = "room"; return false; }
+        var other = (role != Role.Beadle ? Math.Max(0, Bp.PsybugsMost - PsybugsWith(h) - ComingTo(h, Role.Beadle)) : 0) + (role != Role.Chrism && ChrismKind >= 0 ? Math.Max(0, Bp.ChrismsMost - ChrismsWith(h) - ComingTo(h, Role.Chrism)) : 0)
+            + (role != Role.Lych && LychPlaces(true) > 0 ? Math.Max(0, Bp.LychsMost - LychsWith(h) - ComingTo(h, Role.Lych)) : 0); if (FreePlaces(h) - other <= 0) { _bugWhy = "room"; return false; }
         var slot = h.Used < h.Count ? h.Used : -1; if (slot < 0) for (var s = 0; s < h.Used; s++) { ref readonly var d = ref _b[h.First + s]; if (d.Act == Act.Dead && d.Gone) { slot = s; break; } } if (slot < 0) { _bugWhy = "room"; return false; }
         var k = NearestPlace(h.X, h.Z); if (k < 0 || k == 0 && w.Hive.Ruin) { _bugWhy = "place"; return false; } if (!CanPay(Side.Bugs, cost)) { _bugWhy = "pay"; return false; }
         var (px, pz) = PsybugBirth(k, h.X, h.Z); Pay(Side.Bugs, cost); var i = h.First + slot; if (slot >= h.Used) h.Used = slot + 1; h.Start++;
-        _b[i] = Insect(NewId(i), h, slot, role, medbug ? 0 : 2, 0, 0); (px, pz) = FreeSpot(px, pz); Stand(ref _b[i], px, pz, -1); _task[i] = new Task { Duty = Duty.Rest, X = px, Z = pz, Node = -1, Other = -1 }; if ((uint)i < (uint)_tends.Length) _tends[i] = -1; if ((uint)i < (uint)_fill.Length) _fill[i] = -1;
-        h.Able++; if (!medbug) { h.Fighters++; _hive.Grown[2]++; } if ((uint)i < (uint)_errand.Length) _errand[i] = ErrandJoin; if ((uint)i < (uint)_joinWay.Length) _joinWay[i] = 1 + w.Ways.Ask(h.X, h.Z, _tick, px, pz); // Medbugs aren't fighters (plan 06 A.2)
-        Think(medbug ? "A Medbug is grown and walks to its nest" : "A Psybug is grown and walks to its nest", px, pz); return true;
+        _b[i] = Insect(NewId(i), h, slot, role, role == Role.Beadle ? 2 : 0, 0, 0); (px, pz) = FreeSpot(px, pz); Stand(ref _b[i], px, pz, -1); _task[i] = new Task { Duty = Duty.Rest, X = px, Z = pz, Node = -1, Other = -1 }; if ((uint)i < (uint)_tends.Length) _tends[i] = -1; if ((uint)i < (uint)_fill.Length) _fill[i] = -1;
+        h.Able++; if (!medbug && !lych) { h.Fighters++; _hive.Grown[2]++; } if ((uint)i < (uint)_errand.Length) _errand[i] = ErrandJoin; if ((uint)i < (uint)_joinWay.Length) _joinWay[i] = 1 + w.Ways.Ask(h.X, h.Z, _tick, px, pz); // Medbugs aren't fighters (plan 06 A.2)
+        Think(medbug ? "A Medbug is grown and walks to its nest" : lych ? "A Lych is grown and walks to its nest" : "A Psybug is grown and walks to its nest", px, pz); return true;
     }
 
     /// <summary>Where a new Psybug stands at first: at a colony, its burrow's mouth; at the Hive, the mouth of the Hive's burrow nearest the nest.</summary>
@@ -203,7 +209,9 @@ public sealed partial class BattleSim
     private static string WhyWords(string key) => key switch
     {
         "reach" => "Out of reach", "wild" => "Gone wild", "room" => "No room", "pay" => "Not enough", "place" => "No place to grow it", "field" => "Not a found field", "far" => "Too near another place",
-        "kind" => "Can't be grown", "flame" => "Needs flame first", "known" => "Known already", "busy" => "Busy", "full" => "Queue full", "gone" => "Joined another", _ => "",
+        "kind" => "Can't be grown", "flame" => "Needs flame first", "known" => "Known already", "busy" => "Busy", "full" => "Queue full", "gone" => "Joined another",
+        /* v0.3.3 (contract): v033-pit, v033-hill, v033-bomber, v033-ages */ "pits" => "Not learnt yet", "nolych" => "No Lych free", "ground" => "Not there", "hill" => "Needs Vergers first", "sky" => "Needs Mourners first",
+        "growth" => "Grow the one before first", "dead" => "Not enough dead home", "growing" => "Growing already", "ring" => "Too far from the Great Comb", _ => "",
     };
 
     /// <summary>The bug player's rules for growing this kind here ("" it may be grown): inside range or near a nest carrying a Psybug, and a free slot of the nearest standing place within
@@ -254,7 +262,7 @@ public sealed partial class BattleSim
     /// <summary>A bug building taken back: unfinished, its price comes back; finished, half. Never the Hive or a bug hole.</summary>
     private void BugRemove(in Told o)
     {
-        var w = _w!; if (Find(o.Group) is not { } s || s.Side != Side.Bugs || s.Ruin) { _bugWhy = "kind"; return; } if (s == w.Hive || KindOf(s).Does is Purpose.BugHole or Purpose.Headquarters) { _bugWhy = "kind"; return; }
+        var w = _w!; if (Find(o.Group) is not { } s || s.Side != Side.Bugs || s.Ruin) { _bugWhy = "kind"; return; } if (s == w.Hive || KindOf(s).Does is Purpose.BugHole or Purpose.Headquarters or Purpose.Growth /* v0.3.3 (contract; v033-ages): a grown work is never taken back */) { _bugWhy = "kind"; return; }
         PayBack(Side.Bugs, KindOf(s).Cost, s.Built < 1 ? 1 : 0.5f); Wreck(s, quiet: true); w.CoverVersion++;
     }
 
@@ -263,13 +271,18 @@ public sealed partial class BattleSim
     /// <summary>The place a building raises nests for: the Hive (0), or the colony whose burrow it is. -1: none.</summary>
     private int PlaceOfNests(Structure s) { if (s == _w!.Hive) return 0; var m = _hive; for (var k = 1; k < m.Places.Count; k++) if (m.Places[k].Den == s) return k; return -1; }
 
-    /// <summary>A nest is asked for at the Hive or a colony's burrow: X = its shell's number + 1 (0: mixed), ToX = 1 a fire nest (once flame is known), What the nest make.</summary>
+    /// <summary>A nest is asked for at the Hive or a colony's burrow: X = its shell's number + 1 (0: mixed), ToX = 1 a fire nest (once flame is known), What the nest make.
+    /// v0.3.3 (contract): ToX is the nest kind (<see cref="NestMixed"/> 0, <see cref="NestFire"/> 1, <see cref="NestHill"/> 2: What the make "verger", once "hill" is known (v033-hill);
+    /// <see cref="NestFlight"/> 3: What the make "flight", once "sky" is known (v033-bomber)). The queue entry is shell + 1000 x kind.</summary>
     private void BugMake(in Told o)
     {
         var m = _hive; if (Find(o.Group) is not { } s || s.Side != Side.Bugs || s.Ruin) { _bugWhy = "place"; return; } var k = PlaceOfNests(s); if (k < 0 || m.Places[k].State != HivePlace.Standing) { _bugWhy = "place"; return; }
         if ((uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].Made != Made.Nest) { _bugWhy = "kind"; return; }
-        var shell = (int)MathF.Round(o.X); if (shell < 0 || shell > 0 && !ShellAsked(shell - 1)) { _bugWhy = "kind"; return; } var fire = o.ToX >= 0.5f; if (fire && !Knows(Lesson.Flame)) { _bugWhy = "flame"; return; }
-        var p = m.Places[k]; if (p.QueueN >= Math.Clamp(Bp.QueueMost, 1, p.Queue.Length)) { _bugWhy = "full"; return; } p.Queue[p.QueueN++] = shell + (fire ? 1000 : 0);
+        var shell = (int)MathF.Round(o.X); if (shell < 0 || shell > 0 && !ShellAsked(shell - 1)) { _bugWhy = "kind"; return; } var kind = (byte)Math.Clamp((int)MathF.Round(o.ToX), NestMixed, NestFlight); if (kind == NestFire && !Knows(Lesson.Flame)) { _bugWhy = "flame"; return; }
+        var named = _d.Makes[o.What].Name; if (kind >= NestHill ? named != NestMakeName(kind) : named is "verger" or "flight") { _bugWhy = "kind"; return; }
+        if (kind == NestHill) { if (!Knows(Lesson.Hill)) { _bugWhy = "hill"; return; } var why = ""; HillMakeWhy(k, ref why); if (why.Length > 0) { _bugWhy = why; return; } } // v0.3.3 (contract; v033-hill): at the Great Comb only, at most hive.verger.most
+        if (kind == NestFlight) { if (!Knows(Lesson.Sky)) { _bugWhy = "sky"; return; } var why = ""; FlightMakeWhy(k, ref why); if (why.Length > 0) { _bugWhy = why; return; } } // v0.3.3 (contract; v033-bomber): at a place whose dig stands
+        var p = m.Places[k]; if (p.QueueN >= Math.Clamp(Bp.QueueMost, 1, p.Queue.Length)) { _bugWhy = "full"; return; } p.Queue[p.QueueN++] = shell + 1000 * kind;
     }
 
     /// <summary>A nest waiting at a place is struck out (nothing was paid yet: nothing comes back).</summary>
@@ -290,10 +303,11 @@ public sealed partial class BattleSim
         for (var j = 0; j < n; j++)
         {
             var k = (from + j) % n; var p = m.Places[k]; if (p.QueueN == 0) continue;
-            var can = p.State == HivePlace.Standing && (k == 0 ? !w.Hive.Ruin : p.Den is { Stands: true } && p.Tower is { Stands: true }) && p.Bugs + size <= p.Room && total + size <= hd.Most && (_tick - p.LastRaise) * Dt >= nest.Seconds && CanPay(Side.Bugs, nest.Cost);
+            var entry = p.Queue[0]; var kind = (byte)Math.Clamp(entry / 1000, NestMixed, NestFlight); var make = NestMakeOf(kind) ?? nest; var sz = kind == NestFlight ? Math.Max(1, Mo.FlightSize) : size; // v0.3.3 (contract): the entry's kind, its make, its size
+            var can = p.State == HivePlace.Standing && (k == 0 ? !w.Hive.Ruin : p.Den is { Stands: true } && p.Tower is { Stands: true }) && p.Bugs + sz <= p.Room && total + sz <= hd.Most && (_tick - p.LastRaise) * Dt >= make.Seconds && CanPay(Side.Bugs, make.Cost);
             if (!can) continue;
-            var entry = p.Queue[0]; var fire = entry >= 1000; var shell = entry % 1000; var at = FreeHouse(); if (at < 0) break; var spot = SpotFor(k, at); Pay(Side.Bugs, nest.Cost); var seam = shell == 0 ? SeamFor() : shell - 1;
-            var got = RaiseNest(size, seam, spot.X, spot.Y, k == 0 ? -1 : p.Burrow, fire && Knows(Lesson.Flame)); if (got < 0) { PayBack(Side.Bugs, nest.Cost); break; }
+            var shell = entry % 1000; var at = FreeHouse(); if (at < 0) break; var spot = SpotFor(k, at); Pay(Side.Bugs, make.Cost); var seam = shell == 0 ? SeamFor() : shell - 1;
+            var got = RaiseNest(sz, seam, spot.X, spot.Y, k == 0 ? -1 : p.Burrow, kind == NestFire && !Knows(Lesson.Flame) ? NestMixed : kind); if (got < 0) { PayBack(Side.Bugs, make.Cost); break; }
             for (var q = 0; q < p.QueueN - 1; q++) p.Queue[q] = p.Queue[q + 1]; p.QueueN--;
             var h = _houses[got]; m.Seat.Forget(got); m.PlaceOf[got] = k; SetDoing(got, HiveMind.Home); m.Wild[got] = false; m.Cut[got] = -1; if (PlaceAwake(got)) h.Awake = true;
             p.LastRaise = _tick; p.Bugs += h.Able; p.Nests++; m.Raised++; m.PaidNests++; for (var i = h.First; i < h.First + h.Used; i++) m.Grown[_b[i].Shell]++; break;
@@ -306,15 +320,17 @@ public sealed partial class BattleSim
     private void BugLearn(int k)
     {
         var m = _hive; var all = _d.Hive.Lessons ?? []; var of = LessonOf(); if ((uint)k >= (uint)all.Length || of[k] < 0) { _bugWhy = "kind"; return; } var why = LessonWhy(k, out _);
-        switch (why) { case 1: _bugWhy = "known"; return; case 2 or 5: _bugWhy = "busy"; return; case 3: _bugWhy = "place"; return; case 4: _bugWhy = "pay"; return; }
-        m.Points -= Math.Max(0, all[k].Points); m.Learning = k; m.LearnAt[of[k]] = _tick; Think($"Learning {all[k].Shown.ToLowerInvariant()} for {all[k].Points} points. It knows in {all[k].Settle:F0} s", _w!.Hive.X, _w.Hive.Z);
+        switch (why) { case 1: _bugWhy = "known"; return; case 2 or 5: _bugWhy = "busy"; return; case 3: _bugWhy = "place"; return; case 4: _bugWhy = "pay"; return; case 6: _bugWhy = "growth"; return; /* v0.3.3 (contract; v033-ages) */ }
+        if ((uint)of[k] >= (uint)m.LearnAt.Length) { _bugWhy = "kind"; return; } m.Points -= Math.Max(0, all[k].Points); m.Learning = k; m.LearnAt[of[k]] = _tick; Think($"Learning {all[k].Shown.ToLowerInvariant()} for {all[k].Points} points. It knows in {all[k].Settle:F0} s", _w!.Hive.X, _w.Hive.Z);
     }
 
-    /// <summary>Whether lesson k may be picked now (LessonNow.Why): 0 yes, 1 known, 2 being learnt, 3 its After is not known yet, 4 not enough points (Short: how many more), 5 another is being learnt.</summary>
+    /// <summary>Whether lesson k may be picked now (LessonNow.Why): 0 yes, 1 known, 2 being learnt, 3 its After is not known yet, 4 not enough points (Short: how many more), 5 another is being learnt,
+    /// v0.3.3 (contract; v033-ages): 6 the Hive has not grown enough for it (Short: the growth it needs).</summary>
     private byte LessonWhy(int k, out int short_)
     {
         short_ = 0; var m = _hive; var all = _d.Hive.Lessons ?? []; var of = LessonOf(); if ((uint)k >= (uint)all.Length || of[k] < 0) return 3; var l = of[k];
         if ((m.Known & 1UL << l) != 0) return 1; if (m.Learning == k) return 2; var after = AfterOf(k); if (after >= 0 && of[after] >= 0 && (m.Known & 1UL << of[after]) == 0) return 3;
+        if (all[k].Growth > GrowthNow) { short_ = all[k].Growth; return 6; } // v0.3.3 (contract; v033-ages)
         if (m.Learning >= 0) return 5; var price = Math.Max(0, all[k].Points); if (m.Points < price) { short_ = price - m.Points; return 4; } return 0;
     }
 
@@ -324,7 +340,7 @@ public sealed partial class BattleSim
     /// <summary>Every five seconds in a war played as the bugs: the picked lesson is learnt once its settle seconds have passed. Nothing else is learnt by itself.</summary>
     private void LearnPicked(BattleData.LessonData[] all, ReadOnlySpan<int> of)
     {
-        var m = _hive; var k = m.Learning; if ((uint)k >= (uint)all.Length || of[k] < 0) { m.Learning = -1; return; } var l = of[k]; if ((m.Known & 1UL << l) != 0) { m.Learning = -1; return; }
+        var m = _hive; var k = m.Learning; if ((uint)k >= (uint)all.Length || (uint)of[k] >= (uint)m.LearnAt.Length) { m.Learning = -1; return; } var l = of[k]; if ((m.Known & 1UL << l) != 0) { m.Learning = -1; return; }
         if (m.LearnAt[l] < 0) m.LearnAt[l] = _tick; if ((_tick - m.LearnAt[l]) * Dt < all[k].Settle) return; Learnt((Lesson)l, all[k].Shown); m.Learning = -1;
     }
 

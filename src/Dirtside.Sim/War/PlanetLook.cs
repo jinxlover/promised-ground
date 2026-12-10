@@ -49,7 +49,8 @@ public sealed partial class BattleData
         // v0.1.6 (items 3, 6, 7): the smoke that lingers after a cloud: <see cref="LingerLook"/>
         LingerLook? Linger = null,
         // v0.1.7 (item 6): the one wind, turning slowly: <see cref="WindLook"/>
-        WindLook? Wind = null, /* v0.3.1 (contract) */ float[]? Salve = null, float SalveFade = 8, /* v031-melee (review): pools at gore Off */ float[]? PlainWet = null, /* v0.3.2 (contract; v032-orbit): the marker's orange smoke (linear rgb) */ float[]? MarkerSmoke = null)
+        WindLook? Wind = null, /* v0.3.1 (contract) */ float[]? Salve = null, float SalveFade = 8, /* v031-melee (review): pools at gore Off */ float[]? PlainWet = null, /* v0.3.2 (contract; v032-orbit): the marker's orange smoke (linear rgb) */ float[]? MarkerSmoke = null,
+        /* v0.3.3 (contract): v033-ages the falling sections' engine fire (LandingLook), v033-perf the frame rate's numbers (FramesLook) */ LandingLook? Landing = null, FramesLook? Frames = null)
     {
         /// <summary>The shaders' colour slots, in order: slot i is the LOOK_* define with value i in shaders/lighting.glsl (a test holds them together). Up to <see cref="Slots"/>.</summary>
         public static readonly string[] ColourNames = ["skyGlow", "cloudsSeen", "hazeTint", "gradeCool", "gradeWarm", "gradeToe", "cloudShade", "wallLight", "grassDamp", "grassMid", "grassStraw", "farGrassDark",
@@ -72,6 +73,13 @@ public sealed partial class BattleData
             return slots;
         }
     }
+
+    /// <summary>v0.3.3 (contract; v033-ages, H02): a falling section's look (planet.json look.landing). Engines: by section (its building name), its nozzles in the model's metres
+    /// (x right, y up, z forward); Flame: the back-blast's size; Light: one warm point light's strength; Smoke: the exhaust's colour (linear rgb); DustFrom: m above the ground dust is thrown.</summary>
+    public sealed record LandingLook(Dictionary<string, float[][]>? Engines = null, float Flame = 2.5f, float Light = 60, float[]? Smoke = null, float DustFrom = 40);
+    /// <summary>v0.3.3 (contract; v033-perf, H04): Relight: smoke light grids redone a frame; RelightNew: new clouds lit at once on top; GroundCoarse: from how many metres of ground a pixel the
+    /// far ground is shaded once per 2x2 pixels (planet.json look.frames).</summary>
+    public sealed record FramesLook(int Relight = 4, int RelightNew = 2, float GroundCoarse = 0.2f);
 
     /// <summary>How the ground varies over the planet (planet.json "look" "ground"; item 32, look-wire W4). The picture only: the rules never read it. Every key is needed:
     /// Dirtside.Ground.GroundNumbers checks them and stops with the missing one's name. Colours stay in the colour slots; these are amounts.

@@ -120,7 +120,7 @@ public sealed partial class BattleSim
     private float Fits(int m, int bug, int man, byte cls, byte last, ref int partner, ref int partner2)
     {
         var mv = Moves[m]; ref readonly var a = ref _b[bug]; if (mv.Weight <= 0 || last == m + 1) return 0;
-        var fits = cls == MaulClass ? mv.Victim == "maul" : mv.Victim switch { "any" => true, "stand" => cls == 0, "trench" => cls == 1, "lying" => cls == 2, _ => false }; if (!fits) return 0; // v031-melee: a maul takes only maul moves, and only a maul takes them
+        var fits = cls == LychGrab ? mv.Victim == "pit" : cls == MaulClass ? mv.Victim == "maul" : mv.Victim switch /* v0.3.3 (contract; v033-pit): only a Lych's strike takes pit moves; "pit" fits no other class */ { "any" => true, "stand" => cls == 0, "trench" => cls == 1, "lying" => cls == 2, _ => false }; if (!fits) return 0; // v031-melee: a maul takes only maul moves, and only a maul takes them
         if (mv.Needs == "arms" && (a.PartsLost & 0x30) == 0x30) return 0; if (_b[man].Where == WhereIs.Room && (mv.ThrowSpeed > 0 || mv.Lift > 0.3f)) return 0; // v0.1.2 (rooms W4): in a room, only moves that keep him on the floor (no throws through walls)
         var weight = mv.Weight;
         if (mv.Needs is "partner" or "pack")
@@ -187,15 +187,16 @@ public sealed partial class BattleSim
             var broken = !a.Able || a.Gone || mv.Needs == "arms" && (a.PartsLost & 0x30) == 0x30;
             if (broken && held) { Release(n, mv); continue; } // the bug died, or lost what it grips with: he falls where he is
             if (held && (k.Beats & 1) == 0 && mv.LetGo > 0 && a.Hp < k.HpAt - mv.LetGo * a.Full) { var bug = k.Bug; Release(n, mv); LetGoOf(bug); continue; } // v031-melee (plan 07 A.7): hurt badly in the window, it lets go
+            if (held && (k.Beats & 1) == 0 && mv.Victim == "pit") { var free = false; PitPulled(n, ref free); if (free) { var bug = k.Bug; Release(n, mv); LetGoOf(bug); continue; } } // v0.3.3 (contract; v033-pit): two mates haul him out
             if (held) { Hold(ref v, a, mv); RoomHeld(k.Man); } // v0.1.2 (rooms W4): a man held in a room stays on its floor
             if (held) { Spot(k.Partner, a, mv.PartnerAhead, mv.PartnerAside, v); Spot(k.Partner2, a, mv.Partner2Ahead, mv.Partner2Aside, v); } // v031-melee (plan 07 B.4): partners stand where the clip says
             if (mv.Bites is { } bites) for (var q = 0; q < bites.Length && q < 4; q++) { var bit = (byte)(16 << q); if ((k.Beats & bit) == 0 && t >= bites[q].At) { k.Beats |= bit; Tear(ref v, a, bites[q].Tear, bites[q].Way * 180 / MathF.PI, bites[q].Fling); } } // v031-melee (plan 07 A.7): bites, before the kill beat too
-            if ((k.Beats & 1) == 0 && t >= mv.SaveWindow) { k.Beats |= 1; if (v.Act != Act.Dead) { if (mv.Victim == "maul") _hive.MeleeWon++; /* v031-melee: a maul's kill isn't made by Struck */ var g = _grabBy; _grabBy = -1; v.Down = false; HarmIs(k.Man, LossCause.Bites); /* v0.3.2 (playtest, item 7) */ Kill(k.Man, Way(a, mv.ThrowWay) * 2 + Vector3.UnitY, 0.6f, 0.5f); _grabBy = g; v.Move = (byte)(k.Move + 1); v.Killer = held ? k.Bug + 1 : 0; } }
+            if ((k.Beats & 1) == 0 && t >= mv.SaveWindow) { k.Beats |= 1; if (v.Act != Act.Dead) { if (mv.Victim is "maul" or "pit") _hive.MeleeWon++; /* v031-melee: a maul's kill isn't made by Struck; v0.3.3 (contract; v033-pit): nor a Lych's */ var g = _grabBy; _grabBy = -1; v.Down = false; HarmIs(k.Man, LossCause.Bites); /* v0.3.2 (playtest, item 7) */ Kill(k.Man, Way(a, mv.ThrowWay) * 2 + Vector3.UnitY, 0.6f, 0.5f); _grabBy = g; v.Move = (byte)(k.Move + 1); v.Killer = held ? k.Bug + 1 : 0; } }
             if (mv.Tear.Length > 0 && (k.Beats & 2) == 0 && t >= mv.TearAt && (k.Beats & 1) != 0) { k.Beats |= 2; Tear(ref v, a, mv.Tear, mv.ThrowWay); }
             if (mv.Tear2.Length > 0 && (k.Beats & 4) == 0 && t >= mv.Tear2At && (k.Beats & 1) != 0) { k.Beats |= 4; Tear(ref v, a, mv.Tear2, mv.ThrowWay + 180); }
             if (held && mv.ThrowSpeed > 0 && t >= mv.ThrowAt && (k.Beats & 1) != 0) { k.Beats |= 8; v.Killer = 0; var w = Way(a, mv.ThrowWay); Fly(k.Man, w.X, w.Z, MathF.Min(mv.ThrowSpeed, _d.Kills.MostThrow), mv.ThrowUp, mv.Lift); }
             if (held && t >= mv.Length) { k.Beats |= 8; v.Killer = 0; if (mv.Lift > 0.3f) Fly(k.Man, 0, 0, 0, 90, mv.Lift); }
-            if (t >= MathF.Max(mv.Busy, mv.Length)) { EndMove(n, true); continue; }
+            if (t >= MathF.Max(mv.Busy, mv.Length)) { if (mv.Takes) TakenUnder(k.Bug, k.Man); EndMove(n, true); continue; } // v0.3.3 (contract; v033-pit): a move that takes him: pulled under, carried home through the ground
             n++;
         }
         if (_tick % 10 == 5) ChargeRuts(); // v031-melee (plan 07 A.4): the charges' trampled strip (BattleSim.Charge.cs)
@@ -244,6 +245,7 @@ public sealed partial class BattleSim
         ref var k = ref _killing[n]; ref var v = ref _b[k.Man]; v.Killer = 0; v.Move = 0;
         if (v.Act != Act.Dead) { MenSaved++; v.Down = true; v.Heavy = true; v.Stable = false; v.Bleed = _d.People.Bleed * v.Dice.Range(0.7f, 1.3f) / ((v.PartsLost & LimbBits) != 0 ? MathF.Max(1, _d.Kills.Wound?.TornBleed ?? 1) : 1); Do(ref v, Act.Wounded); } // v031-melee (plan 07 B.6): missing a limb, he bleeds tornBleed times as fast
         if (mv.Lift > 0.3f) Fly(k.Man, 0, 0, 0, 90, mv.Lift); else if (v.Act != Act.Dead) v.KnockUntil = 0;
+        PitReleased(k.Man, mv); // v0.3.3 (contract; v033-pit): a man let out of a pit climbs out (knock way 7)
         k.Beats |= 8; EndMove(n, true);
     }
 
@@ -269,9 +271,10 @@ public sealed partial class BattleSim
     /// <param name="lie">v031-melee (plan 07 A.4): seconds he lies once he lands (below 0: knock.lie).</param>
     /// <param name="wx">v031-melee: the flat way he flies (NaN: away from the bug); <paramref name="way"/>: the picture's way (below 0: from the flight: 0 back, 1 forward, 2 left, 3 right;
     /// 4 under its feet, 5 a dive to his left, 6 to his right); <paramref name="height"/>: where he starts (a rider thrown from a truck's bed).</param>
-    private bool Knock(int i, in Body a, float speed, float up, float lie = -1, float wx = float.NaN, float wz = 0, int way = -1, float height = 0.05f)
+    /// <param name="fromTrench">v0.3.3 (contract; v033-hill): a Hill bug's blade throws him out of his trench or hole (the trench and dug-in refusals don't hold).</param>
+    private bool Knock(int i, in Body a, float speed, float up, float lie = -1, float wx = float.NaN, float wz = 0, int way = -1, float height = 0.05f, bool fromTrench = false)
     {
-        ref var b = ref _b[i]; if (speed <= 0 || b.Act == Act.Dead || !Takeable(b) || b.Where == WhereIs.Room /* rooms W4: never knocked flying inside walls */ || b.InTrench || DugIn(b) || On(CheatKind.NoStun) || b.KnockUntil != 0) return false;
+        ref var b = ref _b[i]; if (speed <= 0 || b.Act == Act.Dead || !Takeable(b) || b.Where == WhereIs.Room /* rooms W4: never knocked flying inside walls */ || !fromTrench && (b.InTrench || DugIn(b)) || On(CheatKind.NoStun) || b.KnockUntil != 0) return false;
         KillTables(); if (_knockedN >= _knocked.Length) return false;
         float dx, dz; if (float.IsFinite(wx)) { var l = MathF.Max(1e-3f, MathF.Sqrt(wx * wx + wz * wz)); dx = wx / l; dz = wz / l; } else { dx = b.X - a.X; dz = b.Z - a.Z; var d = MathF.Sqrt(dx * dx + dz * dz); if (d < 1e-3f) { dx = MathF.Sin(a.Yaw); dz = MathF.Cos(a.Yaw); d = 1; } dx /= d; dz /= d; }
         if (!Fly(i, dx, dz, speed, up, height)) return false;
@@ -325,7 +328,7 @@ public sealed partial class BattleSim
         for (var cz = z0; cz <= z1; cz++)
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
             {
-                ref var n = ref _hashAt[e]; if (n.I == i || n.Side != Side.Bugs || n.Down || n.OnBack /* v0.3.1 (v031-medbug): a Medbug on a back is not one more at him */ || n.R > 1.5f) continue; float dx = v.X - n.X, dz = v.Z - n.Z, d2 = dx * dx + dz * dz; var near = n.R + 1.2f;
+                ref var n = ref _hashAt[e]; if (n.I == i || n.Side != Side.Bugs || n.Down || n.OnBack /* v0.3.1 (v031-medbug): a Medbug on a back is not one more at him */ || n.Up /* v0.3.3 (contract; v033-bomber): nor a flyer overhead */ || n.R > 1.5f) continue; float dx = v.X - n.X, dz = v.Z - n.Z, d2 = dx * dx + dz * dz; var near = n.R + 1.2f;
                 if (d2 < near * near && d2 < mine) at++;
             } }
         return at >= most;

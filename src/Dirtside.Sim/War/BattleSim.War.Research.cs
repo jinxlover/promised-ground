@@ -39,7 +39,7 @@ public sealed partial class BattleSim
     /// <summary>v0.3.2 (v032-workers, G20): a research leaves the queue unfinished: what was paid for it comes back (into the supply depots, as before), and its progress is lost.</summary>
     private void ForgetResearch(int make)
     {
-        if ((uint)make >= (uint)_d.Makes.Length) return; ResearchSized(); var w = _w!; if (w.ResearchPaid[make]) PayBack(Side.Humans, _d.Makes[make].Cost); w.ResearchPaid[make] = false; w.ResearchPart[make] = 0;
+        if ((uint)make >= (uint)_d.Makes.Length) return; ResearchSized(); var w = _w!; if (w.ResearchPaid[make]) PayBack(Side.Humans, _d.Makes[make].Cost); w.ResearchPaid[make] = false; w.ResearchPart[make] = 0; AgeForgot(make); // v0.3.3 (contract; v033-ages): its kept spot goes
     }
 
     /// <summary>v0.3.2 (v032-workers, G20): how far a research is (0..1) and whether its price was paid; for the view.</summary>

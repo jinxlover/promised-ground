@@ -10,6 +10,9 @@ public sealed partial class BattleSim
 {
     /// <summary>The seat's clocks: raising a nest at place k, mending place k, founding place k. v0.1.2 (bugs W1, B9 critic 4): a block of hive.json places each, so they never meet.</summary>
     private int RaiseClock => 0; private int MendClock => PlacesMost; private int FoundClock => 2 * PlacesMost;
+    /// <summary>v0.3.3 (contract): GrowClock (one clock: the computer Hive putting down its next work, v033-ages); FlightClock + k (raising a flight at place k, v033-bomber). The seat has
+    /// 5 x places clocks (SizeMind); an old save's 3 x places: Noticed answers "holds" for a clock past the end (Seat.Noticed), so a loaded war decides those at once.</summary>
+    private int GrowClock => 3 * PlacesMost; private int FlightClock => 4 * PlacesMost;
 
     /// <summary>The Hive decides an order for one nest. It lands hive.delay seconds from now (at once on Expert), when the hand allows. v0.1.2 (bugs W1): out of the Hive's own circle it then waits
     /// in the mailbox of the nest's place until a Psybug brings it (BattleSim.War.HiveMail.cs).</summary>

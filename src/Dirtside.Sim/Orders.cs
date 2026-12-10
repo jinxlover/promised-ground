@@ -146,6 +146,16 @@ public enum OrderKind : byte
     /// <summary>v032-bugs (G05): Group = a nest: one of its Psybugs summons where it stands; the nearest household at rest within reach comes up through the ground beside it.
     /// The bugs' order only (refused for the ship's side).</summary>
     Summon,
+
+    // ---- v0.3.3 (contract, E:/Dirtside-data/v033-prep/contract.md). Appended in this order; until the track named fills each, the rules ignore it (nothing happens).
+    /// <summary>v033-pit (H06): Group = a nest: grow What Lychs (1 when What is 0, at most hive.json bugPlayer.lychsAtOnce) for it at the nearest standing place of the Hive; each walks
+    /// to the nest's burrow mouth. The bugs' order only (refused for the ship's side).</summary>
+    Lych,
+    /// <summary>v033-pit (H06): Group = a nest: its nearest free Lych goes to lie in wait under X, Z. The bugs' order only.</summary>
+    Pit,
+    /// <summary>v033-ages (H02): the bug player grows the Hive's next work (Turning place, Hearth, Moulting hall). Group -1, Man -1; What = the work's building kind
+    /// (<see cref="BuildingInfo.Number"/>); X, Z, ToX, ToZ as a Build (ToX, ToZ: a point it faces). The bugs' order only.</summary>
+    Grow,
 }
 
 public enum FireSize { Short, Full, UntilTold }
@@ -179,7 +189,8 @@ public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers,
 public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, float X, float Z, float ToX, float ToZ, int Able, int Full, float Ammo, float Nerve, bool Player, string Doing, float Skill = 0, bool Officer = false, bool HoldsFire = false, float Opens = 0, bool Suspended = false, int Queued = 0,
     int Squads = 1, int Level = 0, float ToNext = 0, uint Kits = 0, byte Aide = 0, int Asleep = 0, int Team = 0,
     bool Carrying = false, byte Stance = 0, bool HoldFire = false, // v0.1.2 (C0)
-    int Packed = 0); // v0.1.2 (artillery W2): guns of a battery out of their pits (packed up, dragged, towed): a Move to the battery drags them
+    int Packed = 0, // v0.1.2 (artillery W2): guns of a battery out of their pits (packed up, dragged, towed): a Move to the battery drags them
+    bool Flight = false); // v0.3.3 (contract; v033-bomber): a household of the Hive raised as a flight of Mourners (its panel is the Flight panel)
 
 /// <summary>How well a place hides a man: in the open, behind low cover, behind high cover.</summary>
 public enum CoverLevel : byte { Open, Low, High }

@@ -34,23 +34,23 @@ public sealed partial class BattleData
     /// Burn: seconds the fire stays; Hot: damage a second to men in it.</summary>
     public sealed record FlameData(float Reach = 25, float Least = 4, float Pause = 3, float Spread = 1.5f, float Wide = 2.5f, float Damage = 45, float Press = 0.8f, float Nerve = 6, float DugIn = 1.2f, float Burn = 6, float Hot = 8);
     /// <summary>A fire nest's mix (the Hive's lesson "flame"): shares of each kind; the rest are Blade bugs.</summary>
-    public sealed record FireHouseholdData(float Tapers = 0.3f, float Censers = 0.08f, float Shovellers = 0.1f, float Beadles = 0.03f, float Porters = 0.05f, float Biers = 0, /* v0.3.1 (contract) */ float Chrisms = 0);
+    public sealed record FireHouseholdData(float Tapers = 0.3f, float Censers = 0.08f, float Shovellers = 0.1f, float Beadles = 0.03f, float Porters = 0.05f, float Biers = 0, /* v0.3.1 (contract) */ float Chrisms = 0, /* v0.3.3 (contract; v033-pit) */ float Lychs = 0);
     public sealed record BayonetData(float Damage, float Pause, float Reach, float VsBuildings = 1);
     public sealed record KindData(string Name, string Side, float Radius, float Height, float Mass, float Health, float Front, float BySide, float Rear, float Top, float Walk, float Run, float Accel, float Turn,
-        float Strike, float Pause, float Reach, float Sight, bool Leap, int Shield, float Litres = 0, string Juice = "none", /* v0.3.1 (contract) */ float Skitter = 0)
+        float Strike, float Pause, float Reach, float Sight, bool Leap, int Shield, float Litres = 0, string Juice = "none", /* v0.3.1 (contract) */ float Skitter = 0, /* v0.3.3 (contract; v033-bomber): a flyer's cruise height (m), 0 a walker */ float Flies = 0)
     {
         /// <summary>What it bleeds as a liquid kind (Earth/Liquid.cs): 0 blood, 1 bug juice, -1 nothing (vehicles).</summary>
         public int Fluid() => Juice switch { "blood" => 0, "bug" => 1, _ => -1 };
     } // Build 5 (U 6): litres of blood or bug juice in the body, and which ("blood", "bug", "none")
     /// <param name="Flame">A Flame bug of this shell: times its reach and damage.</param>
     public sealed record Shell(string Name, float Armour, float Health, float Speed, float Signal, float Fire, float Burst, float Flame = 1);
-    public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, int Burrows, float SeamShare, string[] Seams, float Biters = 0, /* v0.3.1 (contract) */ float Chrisms = 0); // v0.1.2 (defences W3): Biters, the wire-cutters (tactics.json household.biters)
+    public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, int Burrows, float SeamShare, string[] Seams, float Biters = 0, /* v0.3.1 (contract) */ float Chrisms = 0, /* v0.3.3 (contract; v033-pit): Lychs, once the Hive knows "pits" */ float Lychs = 0); // v0.1.2 (defences W3): Biters, the wire-cutters (tactics.json household.biters)
     public sealed record BugTactics(float ScoutPatience, float ScoutNear, float ReportReach, float Signal, float AccordRise, float AccordForAttack, float AccordLost, int Partners, float MassLeast, float MassMost, float ReadyShare,
         float ReadyPatience, float ProbeShare, float ProbeFrom, float Rush, float NerveLeast, float NerveMost, float Regroup, float SecondFrom, float Spent, int ShelledMove, float ExposedCost, float HeatCost, float FlankOffset, float BreachCall,
         float Mound, float MoundRadius, float MoundPause, int MoundsEach, float GunFade, float CostFade, float CarryQuiet, float Shock, float NoReturn, /* v0.3.1 (contract) */ StrideData? Stride = null, FrontData? Front = null, float SprayPace = 3.6f, MarchLeastData? March = null, CrowdCoverData? Crowd = null, HurtBackData? Hurt = null, CoverWeightData? Cover = null, PickData? Pick = null, WillData? Will = null);
     public sealed record SquadTactics(int Size, float FrontShare, int Outposts, float ReserveShare, int Howitzers, int Mortars, int Crew, float Spacing, float OutpostAhead, float OutpostLeave, int OutpostCrowd, float FireFrom, float HoldFire,
         float ReportDelay, float Hear, int GrenadeCrowd, float GrenadeSafe, float Arc, float LowAmmo, int BoxRounds, int DumpLoads, int Breach, float Pressed, float FallShare, float Quiet, float Retake, int Most = 60,
-        float PostGap = 1.8f, float LineGap = 6, float CloseEnough = 3, float CloseCrowd = 3, float StallAfter = 2.5f, int StallTries = 4, float StallTurn = 1, float StallRest = 12, int LookAhead = 10, int TrenchCost = 6, float StallClear = 10, /* v0.3.1 (contract) */ int[]? TeamA = null, int[]? TeamB = null, float RushMost = 20, float BoundCover = 6, float BoundEvery = 4, int MergeBelow = 2, float MergeReach = 40, float TravelGap = 3, float PickChrism = -20, float PickChrismMarksman = -250, /* v0.3.1 (infantry review) */ float FileAt = 15); // v0.1.2 (squads W4): Most: the most men in one squad (a band counts as one); the rest: BattleSim.Move.cs, BattleSim.Bands.cs
+        float PostGap = 1.8f, float LineGap = 6, float CloseEnough = 3, float CloseCrowd = 3, float StallAfter = 2.5f, int StallTries = 4, float StallTurn = 1, float StallRest = 12, int LookAhead = 10, int TrenchCost = 6, float StallClear = 10, /* v0.3.1 (contract) */ int[]? TeamA = null, int[]? TeamB = null, float RushMost = 20, float BoundCover = 6, float BoundEvery = 4, int MergeBelow = 2, float MergeReach = 40, float TravelGap = 3, float PickChrism = -20, float PickChrismMarksman = -250, /* v0.3.1 (infantry review) */ float FileAt = 15, /* v0.3.3 (contract; v033-bomber): m added to a man's choice of a Mourner, a gunner's, a marksman's */ float PickMourner = 0, float PickMournerGun = -25, float PickMournerMarksman = 10); // v0.1.2 (squads W4): Most: the most men in one squad (a band counts as one); the rest: BattleSim.Move.cs, BattleSim.Bands.cs
     public sealed record PeopleData(float Nerve, float Shaken, float Broken, float Mend, float NerveBack, float LeaderBack, float MateDown, float LeaderDown, float Near, float ShellNear, float PressFade, float Pinned, float Down, float DownBlast,
         float Bleed, float Treat, float TreatMedic, float Back, float BackHealth, float Drag, float RescueReach, float Climb, float Drop, float SkillLeast, float SkillMost, /* v0.3.1 (contract) */ float DragTo = 15, float RescueRetry = 20, float CrowdFear = 0.4f, float FriendsBack = 0.3f, float LedFade = 0.4f);
 
@@ -112,6 +112,8 @@ public sealed partial class BattleData
             // ---- v0.3.2 (contract, War/V032Data.cs)
             Overhead = Or<OverheadData>(r, "war.json", "overhead"), Calls = Or<CallData[]>(r, "war.json", "calls"), Mines = Or<MinesData>(r, "war.json", "mines"), Flares = Or<FlaresData>(r, "war.json", "flares"),
             Hold = Or<HoldData>(w, "weapons.json", "hold"), Walk = Or<WalkData>(w, "weapons.json", "walk"), OxShells = Or<OxShellsData>(read("armour.json"), "armour.json", "oxShells"),
+            // ---- v0.3.3 (contract, War/V033Data.cs)
+            Verger = Or<VergerData>(t, "tactics.json", "verger"), Mourner = Or<MournerData>(t, "tactics.json", "mourner"), Ages = Or<AgesData>(r, "war.json", "ages"), Growths = Or<GrowthsData>(v, "hive.json", "growths"),
         };
     }
 }

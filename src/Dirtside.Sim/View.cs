@@ -42,6 +42,11 @@ public enum Act : byte
     /// <summary>v032-field (G16): a man raising a signal tube and firing a flare up over the bugs. v032-bugs (G05): a Psybug summoning its colony: reared up, comb fanned,
     /// feelers raised and quivering.</summary>
     Flare, Summon,
+    // ---- v0.3.3 (contract, E:/Dirtside-data/v033-prep/contract.md). Appended; the rules never set them until the track named fills its part. Chains for kinds with no clip:
+    // Haul > Drag > Idle; Land > Fly > Idle; Fall > Flinch > Idle.
+    /// <summary>v033-pit (H06): a man of ours at the rim of a Lych's pit hauling a caught mate out. v033-bomber (H08): a Mourner touching down from a glide, legs thrown forward;
+    /// a Mourner falling out of the sky with a wing shot off.</summary>
+    Haul, Land, Fall,
 }
 
 /// <summary>v0.1.2 (C0): what a body is doing, for the hover's job label (rts-ui W4 draws it; data/interface.json "jobs" holds the words). Every track sets
@@ -54,6 +59,8 @@ public enum BodyJob : byte
     ReArming,
     // ---- v0.3.2 (contract), appended. v032-field (G10): a Biter digging out one of our land mines and carrying it home in its jaws (data/interface.json jobs "salvaging").
     Salvaging,
+    // ---- v0.3.3 (contract), appended. v033-bomber (H08): a Mourner on a raid with a stone in its cradle (data/interface.json jobs "bombing").
+    Bombing,
 }
 
 /// <summary>Build 5 (item 2): the pose a man keeps out of cover until his next order. In cover the cover decides. Poses change how well he aims and how hard he is to hit (men track).</summary>
@@ -220,7 +227,8 @@ public enum GroundShape : byte
     Crater,
     /// <summary>A straight piece from (X, Z) to (X + From.X, Z + From.Z). Pieces that touch become one trench.</summary>
     Trench,
-    /// <summary>Size = radius levelled.</summary>
+    /// <summary>Size = radius levelled. v0.3.3 (contract; v033-hill): From.Y above 0: laid back as untouched ground (a Hill bug's blade or trail; the ground op's Flags bit 0),
+    /// From.X, From.Z its way.</summary>
     Fill,
     /// <summary>Size = radius, From.Y = height (0: half the radius).</summary>
     Mound,
@@ -276,7 +284,7 @@ public readonly record struct Moved(int Was, int Now);
 /// (smoke, gas, crude for a blast, resin thrown at a spotlight). None: not a round anyone sees in flight (a hand grenade, a bug bursting, a cheat).
 /// v0.3.2 (contract; v032-orbit, G01), appended after the bugs' pods (Pod..PodResin are the bugs' and only those): OrbitShell, the ship's shell from orbit; FlightBomb, a bombing craft's
 /// bomb; Marker, the orange marker canister; DropCrate and KitCrate, an ammunition drop and a weapon drop falling.</summary>
-public enum RoundKind : byte { None, Shell, ShellSmoke, Bomb, BombSmoke, Pod, PodGas, PodCrude, PodResin, OrbitShell, FlightBomb, Marker, DropCrate, KitCrate }
+public enum RoundKind : byte { None, Shell, ShellSmoke, Bomb, BombSmoke, Pod, PodGas, PodCrude, PodResin, OrbitShell, FlightBomb, Marker, DropCrate, KitCrate, /* v0.3.3 (contract; v033-bomber): a Mourner's stone falling */ Stone }
 
 /// <summary>v0.1.6 (shells): one artillery round in the air (<see cref="ISimView.CopyRounds"/>). It left the muzzle at From (Y: metres above sea level, as the ground) at Left
 /// (seconds of battle: a happening's moment, tick - 1 plus its At, over 20) and bursts at To at Lands, the moment and place of its Blast, puff or splash. Between, it flies

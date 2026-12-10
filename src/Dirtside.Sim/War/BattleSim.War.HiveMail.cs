@@ -18,7 +18,8 @@ public sealed partial class BattleSim
     /// <summary>What a body of the Hive is doing on its own, away from its nest's thinking: 0 nothing, 1 a running messenger, 2 a Tunnel bug sent to dig, 3 out of a tunnel and waiting
     /// for the rest of its nest, 4 inside a tunnel, 5 walking into the hole of its nest's way through, 6 (v0.2.1) a new Psybug walking from where it was grown to join its nest,
     /// 7 (v0.3.1, v031-regroup) a bug of a weak household running to the household it has joined (BattleSim.War.Regroup.cs); v0.3.2 (contract, BattleSim.V032.cs): 8 a Biter fetching one of
-    /// our mines (v032-field), 9 a Psybug summoning, 10 a body of the answer running into its burrow, 11 one underground on its way (v032-bugs).
+    /// our mines (v032-field), 9 a Psybug summoning, 10 a body of the answer running into its burrow, 11 one underground on its way (v032-bugs); v0.3.3 (contract, BattleSim.V033.cs):
+    /// 12 a Lych going to dig in, 13 a Lych under ground (travelling or waiting), 14 a spent Lych walking home (v033-pit).
     /// By body. Written in the war's one-thread step only; read by the body's own step.</summary>
     private byte[] _errand = [];
     private const byte ErrandNone = 0, ErrandRun = 1, ErrandDig = 2, ErrandWait = 3, ErrandInside = 4, ErrandIn = 5, ErrandJoin = 6, ErrandRegroup = 7;
@@ -36,7 +37,7 @@ public sealed partial class BattleSim
         m.Saw.Size(sq, true); m.Mind.Size(sq, false);
         m.NestNews = new int[n]; m.NestSent = new int[n]; m.NestDelivered = new int[n]; m.HandedTo = new int[n]; m.HandedAt = new int[n]; m.Holding = new bool[n]; Array.Fill(m.NestSent, -1); Array.Fill(m.NestDelivered, -1); Array.Fill(m.HandedTo, -1); Array.Fill(m.HandedAt, -1);
         m.HeardFrom = new int[places]; Array.Fill(m.HeardFrom, -1); m.Mail = new Letter[places * HiveMind.MailEach]; for (var k = 0; k < m.Mail.Length; k++) m.Mail[k].Nest = -1;
-        m.Seat.Size(3 * places); _placeUse = new int[places]; _placeMost = new int[places];
+        m.Seat.Size(5 * places); /* v0.3.3 (contract): two more blocks, GrowClock (v033-ages) and FlightClock (v033-bomber) */ _placeUse = new int[places]; _placeMost = new int[places];
         m.Inside = Math.Clamp((int)MathF.Round(Td.Inside), 1, HiveMind.InsideMost); m.InBody = new int[HiveMind.TunnelsMost * m.Inside]; m.InDue = new int[m.InBody.Length]; m.InOut = new byte[m.InBody.Length];
         m.Route = new int[n * HiveMind.RouteMost]; m.RouteN = new int[n]; m.RouteK = new int[n]; m.RouteAt = new int[n]; m.RouteTo = new Told[n]; m.InTunnel = new int[n]; m.CameOut = new int[n]; Array.Fill(m.CameOut, -100000);
         _errand = new byte[_b.Length]; _joinWay = new int[_b.Length]; m.Held = new bool[n]; // v0.2.1 (playable bugs): a joining Psybug's way, the person's held nests
@@ -198,6 +199,7 @@ public sealed partial class BattleSim
             case ErrandIn: return IntoHole(i, ref b, k, pace);
             case ErrandJoin or ErrandRegroup: return Joins(i, ref b, k, pace); // v0.2.1: a new Psybug walking to its nest (War/BattleSim.War.BugHand.cs); v0.3.1 (v031-regroup): a weak household's bug running to the one it joined, just running
             case ErrandSalvage or ErrandSummon or ErrandDown or ErrandBelow: return OnErrandMore(i, ref b, k, pace, Errand(i)); // v0.3.2 (contract): v032-field, v032-bugs (BattleSim.V032.cs)
+            case ErrandLychGo or ErrandLychBelow or ErrandLychSpent: { var took = false; LychErrand(i, ref b, k, pace, Errand(i), ref took); return took; } // v0.3.3 (contract; v033-pit, BattleSim.V033.cs)
             default: return false;
         }
     }
@@ -226,6 +228,7 @@ public sealed partial class BattleSim
         var doing = b.Role == Role.Chrism && PatientOf(i) >= 0 ? BugTreats : e is ErrandRun or ErrandRegroup ? BugRuns : /* v0.3.1 (v031-regroup): running to the household it joined */ e == ErrandDig || b.Act == Act.Burrow ? BugBurrows : b.Act == Act.Emerge ? BugRises : fights ? BugFights : t == Duty.Build ? BugBuilds : t == Duty.Carry || b.Carries >= 0 ? BugCarries : t == Duty.Fetch ? BugWorks
             : t is Duty.Back or Duty.Leave || h is { Plan: Plan.Back } ? BugFallsBack : hit ? BugFights : t == Duty.Attack || h is { Plan: Plan.Attack } ? BugAttacks : BugRests;
         SalvageDoing(i, e, ref doing); SummonDoing(i, e, h, ref doing); // v0.3.2 (contract): v032-field, v032-bugs (BattleSim.V032.cs)
+        LychDoing(i, e, ref doing); HillDoing(i, ref doing); FlyerDoing(i, ref doing); // v0.3.3 (contract): v033-pit, v033-hill, v033-bomber (BattleSim.V033.cs)
         return new BugInfo(b.Kind, Math.Clamp(b.Hp / MathF.Max(0.01f, b.Full), 0, 1), doing);
     }
 

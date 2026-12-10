@@ -148,7 +148,7 @@ public sealed partial class BattleSim
         {
             var side = w.Nests == 1 ? 0 : w.Wide * ((n + 0.5f) / w.Nests - 0.5f); var at = st.Mid + st.Ahead * w.Out + st.Across * side; at = Vector2.Clamp(at, new Vector2(-edge), new Vector2(edge));
             var fire = fires > 0 && n % every == every / 2; if (fire) fires--;
-            var k = RaiseHouse(w.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, fire); if (k < 0) return; // the war is full of bugs: the rest of the wave stays away
+            var k = RaiseHouse(w.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, fire ? NestFire : NestMixed); /* v0.3.3 (contract): a nest kind */ if (k < 0) return; // the war is full of bugs: the rest of the wave stays away
             var to = st.Mid + st.Across * Math.Clamp(side, -st.Long / 2, st.Long / 2); GiveHouse(_houses[k], new Told(OrderKind.Attack, 0, to.X, to.Y));
             for (var o = 0; o < st.Nests; o++) if (st.Nest[o] == k) st.Nest[o] = -1; // its house was a nest of an earlier wave, now dead
             if (st.Nests < st.Nest.Length) { st.Nest[st.Nests] = k; st.Aim[st.Nests] = 0; st.Ref[st.Nests] = -1; st.Nests++; } // v0.1.6 (item 10a): pressed on from here (Press)

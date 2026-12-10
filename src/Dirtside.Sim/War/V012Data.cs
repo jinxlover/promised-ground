@@ -133,7 +133,8 @@ public sealed partial class BattleData
     /// Mark: what the move leaves on him for the picture (resin, paste, char).</summary>
     public sealed record KillMove(string Name, string Bug = "", string Victim = "stand", float Weight = 1, float Busy = 1.2f, float Length = 1.2f, float SaveWindow = 0.6f, string Needs = "",
         bool Lifts = false, string Tear = "", float TearAt = 0, string Tear2 = "", float Tear2At = 0, float ThrowAt = 0, float ThrowSpeed = 0, float ThrowUp = 0, float ThrowWay = 0,
-        float Ahead = 1, float Aside = 0, float Lift = 0, int Sweep = 0, string Mark = "", /* v0.3.1 (contract) */ KillBite[]? Bites = null, float LetGo = 0, float PartnerAhead = 0, float PartnerAside = 0, float Partner2Ahead = 0, float Partner2Aside = 0);
+        float Ahead = 1, float Aside = 0, float Lift = 0, int Sweep = 0, string Mark = "", /* v0.3.1 (contract) */ KillBite[]? Bites = null, float LetGo = 0, float PartnerAhead = 0, float PartnerAside = 0, float Partner2Ahead = 0, float Partner2Aside = 0,
+        /* v0.3.3 (contract; v033-pit): Bake: tools/killbake may bake the man's clip (false: his clip is Mixamo, never baked over); Takes: dead at the end, he is pulled under (TakenUnder) */ bool Bake = true, bool Takes = false);
     /// <summary>kills W3: Lie: seconds a knocked man lies; By: by bug kind, the chance a blow that doesn't kill knocks a man down, and how fast and steeply he flies.</summary>
     public sealed record KnockData(float Lie = 1.6f, KnockBy[]? By = null, float GetUp = 4.5f); // v0.1.2 (humans W5): GetUp, seconds he takes to stand after lying (the get-up clips are cut to it)
     public sealed record KnockBy(string Name, float Share = 0.5f, float Speed = 5, float Up = 30);

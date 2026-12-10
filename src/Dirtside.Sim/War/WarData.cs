@@ -33,7 +33,7 @@ public sealed partial class BattleData
     /// <param name="Needs">Research that must be known before it can be ordered: all of them (Build 4: a list, for the research tree's several prerequisites).</param>
     /// <param name="Icon">The research tree's picture for its card ("": none yet; the research track draws them).</param>
     /// <param name="Raises">Research only: the number it raises ("supply.truckCarries", "mines.rate"), by the share By (0.5: half as much again).</param>
-    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string[]? Needs = null, string? Raises = null, float By = 0, string? Icon = null, int Steel = 0, int Pop = 0, string[]? Makeup = null) { public Cost Cost => new(Iron, Copper, Coal, Food, Steel: Steel); } // v0.1.2 (C0; economy W1): Pop: population it takes; Makeup: a squad made from a list in data, one man each ("role" or "role:kit", economy W1: the Clearing squad)
+    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string[]? Needs = null, string? Raises = null, float By = 0, string? Icon = null, int Steel = 0, int Pop = 0, string[]? Makeup = null, /* v0.3.3 (contract; v033-ages): the age a research belongs to (0 none); an age step's section (a war.json building name) */ int Age = 0, string? Wing = null) { public Cost Cost => new(Iron, Copper, Coal, Food, Steel: Steel); } // v0.1.2 (C0; economy W1): Pop: population it takes; Makeup: a squad made from a list in data, one man each ("role" or "role:kit", economy W1: the Clearing squad)
 
     /// <param name="Fetch">How far a squad's runner goes for a crate.</param>
     /// <param name="CutFor">Seconds a walk is drawn red after a man carrying on it was lost (v0.1.2, economy W1: trucks carry no goods; labourers carry on foot, war.json carry).</param>
@@ -92,7 +92,7 @@ public sealed partial class BattleData
     /// <summary>Kits one squad may carry.</summary>
     public sealed record KitSlots(int Slots = 2);
     /// <summary>Veterancy, earned only in battle and kept by each man. Contact: a second in contact; Kill: his kill (KillShield, KillBier for those); Wound: a wound he lives through; Mate: each squad mate for a kill.</summary>
-    public sealed record VeterancyData(float Contact = 0.5f, float Kill = 3, float KillShield = 6, float KillBier = 15, float Wound = 2, float Mate = 0.5f, LevelData[]? Levels = null);
+    public sealed record VeterancyData(float Contact = 0.5f, float Kill = 3, float KillShield = 6, float KillBier = 15, float Wound = 2, float Mate = 0.5f, LevelData[]? Levels = null, /* v0.3.3 (contract; v033-hill) */ float KillVerger = 45);
     /// <summary>One level: from Xp on. Nerve: added; Reload, Walk: times; Armour: added front and side.</summary>
     public sealed record LevelData(string Name, string Shown, float Xp, float Nerve, float Reload, float Armour, float Walk);
     /// <summary>Drawing lines (banks, trenches). Snap: an end snaps onto another line's end this near (m), or SnapPixels on screen if more; MiddleSnap: onto a line's middle; AngleStep: degrees of a straight line with Shift.</summary>
@@ -152,10 +152,12 @@ public sealed partial class BattleData
         float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f, float Guess = 2500,
         float Delay = 2.5f, int Orders = 22, int OrdersPer = 5, float Eyes = 350, float SoakShare = 0.4f, float BreachAt = 60, float SoakSpent = 0.35f, float MainWait = 120, float FireNests = 0.3f, LessonData[]? Lessons = null, CarryData? Carry = null, TunnelData? Tunnel = null, ProbeData? Probe = null,
         OpeningData? Opening = null, ColoniesData? Colonies = null, MasonsData? Masons = null, ListenData? Listen = null, HoleData? Hole = null, BurrowHeapData? BurrowHeap = null, DigCutData? DigCut = null,
-        MessengerData? Messenger = null, int Places = 128, /* v0.3.1 (contract) */ RegroupData? Regroup = null, /* v0.3.2 (contract; v032-bugs, V032Data.cs) */ SummonData? Summon = null, PatrolData? Patrol = null); // v0.1.1 (V011Data.cs); DigCut: track bugrules. v0.1.2 (C0; bugs W1): Messenger (Psybug runners), Places: the most places the Hive keeps in mind
+        MessengerData? Messenger = null, int Places = 128, /* v0.3.1 (contract) */ RegroupData? Regroup = null, /* v0.3.2 (contract; v032-bugs, V032Data.cs) */ SummonData? Summon = null, PatrolData? Patrol = null, /* v0.3.3 (contract, V033Data.cs): v033-pit hive.lych, v033-hill hive.verger */ LychData? Lych = null, HillData? Verger = null); // v0.1.1 (V011Data.cs); DigCut: track bugrules. v0.1.2 (C0; bugs W1): Messenger (Psybug runners), Places: the most places the Hive keeps in mind
 
     /// <summary>One thing the Hive can learn (<see cref="Lesson"/>), once After is known and MeleeLost, Bill (its melee dead for each of ours) or HumansHome are reached; Settle: seconds until it uses it.</summary>
-    public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0, int BreachLost = 0, int Points = 0);
+    /// <remarks>v0.3.3 (contract): TrenchLost: its bugs killed by men firing from a trench (v033-hill); FarLost: by bursts fired from far off (v033-bomber); Growth: the Hive's growth it needs
+    /// first (v033-ages; 0 and 1: from the start).</remarks>
+    public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0, int BreachLost = 0, int Points = 0, int TrenchLost = 0, int FarLost = 0, int Growth = 0);
     /// <summary>Bugs mark bodies in a fight and carry them off after. MarkReach: how near a bug marks one; QuietReach: no fight this near; Calm: for so many seconds.</summary>
     public sealed record CarryData(float MarkReach = 30, float QuietReach = 120, float Calm = 20);
 }

@@ -26,8 +26,8 @@ public sealed partial class BattleSim
     /// <summary>Whether a lesson's need is met now: its melee part (MeleeLost and the bill, where given) or its part of our men carried home. One with no need is always met.</summary>
     private bool Met(BattleData.LessonData d)
     {
-        var m = _hive; bool melee = d.MeleeLost > 0 || d.Bill > 0, home = d.HumansHome > 0, breach = d.BreachLost > 0; if (!melee && !home && !breach) return true;
-        return melee && m.MeleeLost >= d.MeleeLost && Bill() >= d.Bill || home && m.HumansHome >= d.HumansHome || breach && m.BreachLost >= d.BreachLost;
+        var m = _hive; bool melee = d.MeleeLost > 0 || d.Bill > 0, home = d.HumansHome > 0, breach = d.BreachLost > 0, trench = d.TrenchLost > 0, far = d.FarLost > 0; /* v0.3.3 (contract): v033-hill, v033-bomber */ if (!melee && !home && !breach && !trench && !far) return true;
+        return melee && m.MeleeLost >= d.MeleeLost && Bill() >= d.Bill || home && m.HumansHome >= d.HumansHome || breach && m.BreachLost >= d.BreachLost || trench && m.TrenchLost >= d.TrenchLost || far && m.FarLost >= d.FarLost;
     }
 
     /// <summary>Every five seconds: what it has learnt from its losses. A need met starts the clock; it is learnt settle seconds later if it still holds.</summary>
@@ -39,6 +39,7 @@ public sealed partial class BattleSim
         {
             var l = of[k]; if (l < 0 || l >= m.LearnAt.Length || (m.Known & 1UL << l) != 0) continue; var d = all[k];
             if (d.After is { Length: > 0 } after && (Enum.TryParse<Lesson>(after, true, out var a) ? !Knows(a) : true)) continue;
+            if (d.Growth > GrowthNow) { m.LearnAt[l] = -1; continue; } // v0.3.3 (contract; v033-ages): the Hive has not grown enough for it yet (growth 0 and 1: from the start)
             if (!Met(d)) { m.LearnAt[l] = -1; continue; }
             if (m.LearnAt[l] < 0) { m.LearnAt[l] = _tick; Think($"Learning {d.Shown.ToLowerInvariant()}: {m.MeleeLost} of its melee dead, {m.MeleeWon} of ours bitten down (bill {Bill():F0}), {m.HumansHome} of ours carried home. It knows in {d.Settle:F0} s", _w!.Hive.X, _w.Hive.Z); }
             if ((_tick - m.LearnAt[l]) * Dt < d.Settle) continue;
@@ -74,10 +75,11 @@ public sealed partial class BattleSim
 
     // ---- Fire nests (Flame bugs): once flame is known, a new nest is a fire nest with chance hive.fireNests; it holds tactics.json "fireHousehold".
 
-    /// <summary>A new nest of the Hive, a fire nest or not (asked: the person's choice; null: by chance once flame is known). Its number, or -1: no room.</summary>
-    private int RaiseNest(int size, int seam, float x, float z, int burrow, bool? asked = null)
+    /// <summary>A new nest of the Hive, a fire nest or not (asked: the person's choice; null: by chance once flame is known). Its number, or -1: no room.
+    /// v0.3.3 (contract): asked is a nest kind (<see cref="NestMixed"/> .. <see cref="NestFlight"/>).</summary>
+    private int RaiseNest(int size, int seam, float x, float z, int burrow, byte? asked = null)
     {
-        var fire = asked ?? (Knows(Lesson.Flame) && _d.Hive.FireNests > 0 && _dice.Chance(_d.Hive.FireNests)); /* v0.2.1: the person asks for a fire nest or not */ var at = RaiseHouse(size, seam, x, z, burrow, fire); if (at < 0 || !fire) return at;
+        var kind = asked ?? (Knows(Lesson.Flame) && _d.Hive.FireNests > 0 && _dice.Chance(_d.Hive.FireNests) ? NestFire : NestMixed); /* v0.2.1: the person asks for a fire nest or not */ var fire = kind == NestFire; var at = RaiseHouse(size, seam, x, z, burrow, kind); if (at < 0 || !fire) return at;
         Think($"A fire nest: {Count(_houses[at], Role.Taper)} Flame bugs among {_houses[at].Used}", x, z); return at;
     }
 

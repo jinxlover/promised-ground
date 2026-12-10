@@ -36,7 +36,7 @@ public sealed partial class BattleSim
     /// <summary>The deed of a rocket leaving the tube. One thread (Carry).</summary>
     private void FireRocket(in Fx f)
     {
-        ref var b = ref _b[f.A]; if (!b.Alive || b.Gone) return; var dir = new Vector3(f.DX, f.DY, f.DZ); var ground = _g.Walk(f.X, f.Z);
+        ref var b = ref _b[f.A]; if (!b.Alive || b.Gone) return; var dir = new Vector3(f.DX, f.DY, f.DZ); var ground = _g.Walk(f.X, f.Z); Fired(f.A, Rocket); // v0.3.3 (contract; v033-bomber)
         // The Shot as every gun sends it (sound, flash, and the picture's missile: W = 2, its path is RocketPath from here along From). Y as for every Shot: above the drawn ground.
         _h.Add(new Happening(HappeningKind.Shot, f.At, b.Id, f.B < 0 ? -1 : _b[f.B].Id, 2, f.X, f.Z, f.Y - ground + (b.InTrench ? _field.TrenchDepth : 0), dir, f.P)); Tally.Shots++; Fought(f.X, f.Z);
         if (f.V < MostEyes) { _firedNow |= UInt128.One << f.V; _fired[f.V] = _tick; } // the flame behind him shows everybody: bugs see the gun that fired (critic 2.3: no seenFor of its own)

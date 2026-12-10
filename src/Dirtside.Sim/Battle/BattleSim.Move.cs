@@ -18,7 +18,7 @@ public sealed partial class BattleSim
         if (!over) for (var cz = z0; cz <= z1; cz++)
         {
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to);
-            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I != i && n.R <= 2 && !n.OnBack /* v0.3.1 (v031-medbug): a Medbug on a back pushes nobody and is pushed by nobody */ && !(_w is not null && IsVehicle(n.I))) Beside(ref b, k, n.X, n.Z, n.VX, n.VZ, n.R, n.Mass, n.Down, n.InTrench, i < n.I, ux, uz, want, ref px, ref pz, ref side, ref slow); } }
+            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I != i && n.R <= 2 && !n.OnBack /* v0.3.1 (v031-medbug): a Medbug on a back pushes nobody and is pushed by nobody */ && !n.Up /* v0.3.3 (contract; v033-bomber): nor a flyer */ && !(_w is not null && IsVehicle(n.I))) Beside(ref b, k, n.X, n.Z, n.VX, n.VZ, n.R, n.Mass, n.Down, n.InTrench, i < n.I, ux, uz, want, ref px, ref pz, ref side, ref slow); } }
         }
         if (!over && _w is not null) for (var m = 0; m < _vliveN; m++) { var j = _vlive[m]; if (j != i && MathF.Abs(_vbox[j - FirstTruck].X - b.X) < reach + 5 && MathF.Abs(_vbox[j - FirstTruck].Z - b.Z) < reach + 5) BoxBeside(ref b, k, j, ref px, ref pz); } // v0.1.2 (drive W3): vehicles are boxes
         if (!over) for (var m = 0; m < _bigN; m++) { var j = _big[m]; if (j == i || _w is not null && IsVehicle(j)) continue; ref var s = ref _s[j]; var big = _d.Kinds[s.Kind]; if (MathF.Abs(s.X - b.X) < reach + big.Radius && MathF.Abs(s.Z - b.Z) < reach + big.Radius) Beside(ref b, k, s.X, s.Z, s.VX, s.VZ, big.Radius, big.Mass, false, false, i < j, ux, uz, want, ref px, ref pz, ref side, ref slow); }
@@ -335,7 +335,7 @@ public sealed partial class BattleSim
         for (var cz = z0; cz <= z1; cz++) for (var cx = x0; cx <= x1;)
         {
             var from = Along(cz, ref cx, x1, out var to);
-            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I == i || n.OnBack) continue; /* v0.3.1: a Medbug on a back fills no lane */ float dx = n.X - b.X, dz = n.Z - b.Z; if (dx * dx + dz * dz > r * r || dx * ux + dz * uz < -0.5f) continue; var across = -dx * uz + dz * ux; if (across > 0.1f) plus += 1 + n.R; else if (across < -0.1f) minus += 1 + n.R; }
+            for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.I == i || n.OnBack || n.Up) continue; /* v0.3.1: a Medbug on a back fills no lane; v0.3.3 (contract; v033-bomber): nor a flyer */ float dx = n.X - b.X, dz = n.Z - b.Z; if (dx * dx + dz * dz > r * r || dx * ux + dz * uz < -0.5f) continue; var across = -dx * uz + dz * ux; if (across > 0.1f) plus += 1 + n.R; else if (across < -0.1f) minus += 1 + n.R; }
         }
         float c = MathF.Cos(a), s = MathF.Sin(a);
         if (_g.Stuck(b.X + (ux * c - uz * s) * 1.8f, b.Z + (ux * s + uz * c) * 1.8f)) plus += 50; if (_g.Stuck(b.X + (ux * c + uz * s) * 1.8f, b.Z + (-ux * s + uz * c) * 1.8f)) minus += 50;

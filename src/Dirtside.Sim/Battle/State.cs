@@ -39,7 +39,11 @@ internal enum Role : byte { Rifleman, Leader, Medic, Gunner, Assistant, Launcher
     /// <summary>v0.1.2 (defences W3, B10 6, q34): the Biter, the wire-cutter: it bites through barbed wire (its Work act plays the 'cut' clip).</summary>
     Biter,
     /// <summary>v0.3.1 (contract; v031-medbug fills it): the Medbug (the bugs' Chrism, kind bug_chrism): rides a hurt bug of its household and spits salve. Never fights.</summary>
-    Chrism }
+    Chrism,
+    /// <summary>v0.3.3 (contract, E:/Dirtside-data/v033-prep/contract.md; each filled by the track named): v033-pit the Lych (our men's Pit bug, kind bug_lych): lies under worn ground
+    /// and takes one man or a vehicle's tracks; v033-hill the Verger (our men's Hill bug, kind bug_verger): fills our trench lines; v033-bomber the Mourner (our men's Bomber bug,
+    /// kind bug_mourner): flies, drops a stone, carries the dead home in pairs. None of them fights as a fighter of its household.</summary>
+    Lych, Verger, Mourner }
 internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave, Build }
 
 /// <summary>What the group asks of one member. Written only by the group, read by the body.</summary>
@@ -111,8 +115,9 @@ internal struct Snap { public float X, Z, VX, VZ, Yaw, Foot, Head, Hp; public in
     public byte Move, Phase; public bool Aloft; }
 
 /// <summary>A body in the table of neighbours. v0.3.1 (contract; v031-medbug, plan 06 A.10): OnBack: a Medbug clinging to a back: no pushing either way, not counted at a man,
-/// not a wall climber, not crushed by vehicles, not in the lane count.</summary>
-internal struct Near { public float X, Z, VX, VZ, R, Mass; public int I; public Side Side; public bool InTrench, Down, Inside, OnBack; }
+/// not a wall climber, not crushed by vehicles, not in the lane count.
+/// v0.3.3 (contract; v033-bomber): Up: a Mourner in the air (<see cref="BattleSim.Flies(int)"/>): no pushing either way, not counted at a man, no bayonet threat, never crushed, no lane.</summary>
+internal struct Near { public float X, Z, VX, VZ, R, Mass; public int I; public Side Side; public bool InTrench, Down, Inside, OnBack, Up; }
 
 internal enum FxKind : byte { Shot, Round, Strike, Throw, Burst, Spray, Pick, Put, Heal, Bank, Decide, Home, Box, Deal, Die, Sound,
     /// <summary>A building is hurt: P = its place in the list, Q = damage before armour, Y = what goes through armour.</summary>
@@ -137,7 +142,11 @@ internal enum FxKind : byte { Shot, Round, Strike, Throw, Burst, Spray, Pick, Pu
     Ram,
     // ---- v0.3.2 (contract). Appended; the track named sends and carries out each. Until then never sent.
     /// <summary>v032-field (G16): man A fires a flare towards X, Z (At: when). The deed pass launches it (BattleSim.V032.cs FlareDeed).</summary>
-    Flare }
+    Flare,
+    // ---- v0.3.3 (contract). Appended; the track named sends and carries out it. Until then never sent.
+    /// <summary>v033-bomber (H08): Mourner A lets its stone go: X, Z where it will land, P the fall's seconds, Y its height above the ground, DX, DZ its velocity
+    /// (BattleSim.V033.cs DropDeed).</summary>
+    Drop }
 internal struct Fx { public FxKind Kind; public int A, B; public float X, Y, Z, DX, DY, DZ, P, Q, At; public ushort W, V; }
 
 /// <summary>What one piece of work wants done once everybody has moved. Carried out in order, so threads make no difference.</summary>

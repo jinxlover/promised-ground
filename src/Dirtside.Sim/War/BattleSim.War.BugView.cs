@@ -38,8 +38,9 @@ public sealed partial class BattleSim
             foreach (var s in w.Buildings) if (s.Side == Side.Bugs && s.Stands && KindOf(s).Does == Purpose.Tower) towers++;
             var all = _d.Hive.Lessons ?? []; var k = m.Learning; var part = (uint)k < (uint)all.Length ? LessonPart(k) : 0; var ship = false; ShipSeenByBugs(ref ship);
             var g0 = Infantry + _batteries.Length; // v0.3.1 (contract; v031-regroup): the last regroup, as group numbers
-            return new BugNow(nests, bugs, psy, coming, cut, wild, bare, places, towers, m.Points, (uint)k < (uint)all.Length ? k : -1, part, ship, w.Hive.Known,
-                m.Regroups, m.RegroupFrom >= 0 ? g0 + m.RegroupFrom : -1, m.RegroupTo1 >= 0 ? g0 + m.RegroupTo1 : -1, m.RegroupX, m.RegroupZ);
+            var v = new BugNow(nests, bugs, psy, coming, cut, wild, bare, places, towers, m.Points, (uint)k < (uint)all.Length ? k : -1, part, ship, w.Hive.Known,
+                m.Regroups, m.RegroupFrom >= 0 ? g0 + m.RegroupFrom : -1, m.RegroupTo1 >= 0 ? g0 + m.RegroupTo1 : -1, m.RegroupX, m.RegroupZ, Grown: m.WorksGrown, DeadHome: m.BodiesHome, Growing: m.Growing);
+            GrowthSummary(ref v); return v; // v0.3.3 (contract; v033-ages): GrowNext, DeadNeed, GrowPart
         }
     }
 
@@ -51,8 +52,9 @@ public sealed partial class BattleSim
             if (n == into.Length) break; if (!HiveNest(h)) continue; var i = h.I; var k = m.PlaceOf[i]; var place = k == 0 ? w.Hive.Number : (uint)k < (uint)m.Places.Count && m.Places[k].Den is { } den ? den.Number : -1;
             var tunnel = 0; for (var b = h.First; b < h.First + h.Used; b++) { ref readonly var x = ref _b[b]; if (x.Role == Role.Bier && x.Able && !x.Riding && Errand(b) == ErrandNone && !BierBusy(b)) tunnel++; }
             int joining = 0, chrisms = 0, chrismsComing = 0; JoiningCount(h, ref joining); ChrismCount(h, ref chrisms, ref chrismsComing); // v0.3.1 (contract): v031-regroup, v031-medbug
+            int lychs = 0, below = 0; LychCount(h, ref lychs, ref below); // v0.3.3 (contract; v033-pit)
             into[n++] = new NestNow(first + i, h.X, h.Z, h.Able, PsybugsWith(h), ComingTo(h, Role.Beadle), InNestRange(h.X, h.Z), m.Cut[i] >= 0 && !m.Wild[i], m.Wild[i], HeldByPlayer(i), place, m.Doing[i], tunnel, h.Seam,
-                joining, chrisms, chrismsComing);
+                joining, chrisms, chrismsComing, lychs, below);
         }
         return n;
     }
@@ -83,7 +85,7 @@ public sealed partial class BattleSim
     /// <summary>How far the picked lesson is, 0..1.</summary>
     private float LessonPart(int k)
     {
-        var all = _d.Hive.Lessons ?? []; var of = LessonOf(); if ((uint)k >= (uint)all.Length || of[k] < 0) return 0; var at = _hive.LearnAt[of[k]]; if (at < 0) return 0;
+        var all = _d.Hive.Lessons ?? []; var of = LessonOf(); if ((uint)k >= (uint)all.Length || (uint)of[k] >= (uint)_hive.LearnAt.Length) return 0; var at = _hive.LearnAt[of[k]]; if (at < 0) return 0;
         return all[k].Settle <= 0 ? 1 : Math.Clamp((_tick - at) * Dt / all[k].Settle, 0, 1);
     }
 
@@ -103,8 +105,12 @@ public sealed partial class BattleSim
     /// <summary>CopyQueue for the Hive or a colony's burrow: the nests waiting there, the head's part the nest's seconds since the place last raised one.</summary>
     private int CopyNestQueue(Structure s, Span<QueueNow> into)
     {
-        var k = PlaceOfNests(s); if (k < 0) return 0; var p = _hive.Places[k]; var nest = NestMake(); var make = nest is null ? -1 : Array.IndexOf(_d.Makes, nest); var n = 0;
-        for (var j = 0; j < p.QueueN && n < into.Length; j++) into[n++] = new QueueNow(make, j == 0 && nest is not null ? Math.Clamp((_tick - p.LastRaise) * Dt / MathF.Max(0.1f, nest.Seconds), 0, 1) : 0, false, "");
+        var k = PlaceOfNests(s); if (k < 0) return 0; var p = _hive.Places[k]; var n = 0;
+        for (var j = 0; j < p.QueueN && n < into.Length; j++)
+        {
+            var kind = (byte)Math.Clamp(p.Queue[j] / 1000, NestMixed, NestFlight); var nest = NestMakeOf(kind) ?? NestMake(); var make = nest is null ? -1 : Array.IndexOf(_d.Makes, nest); // v0.3.3 (contract): each entry its own make and kind
+            into[n++] = new QueueNow(make, j == 0 && nest is not null ? Math.Clamp((_tick - p.LastRaise) * Dt / MathF.Max(0.1f, nest.Seconds), 0, 1) : 0, false, "", Nest: kind);
+        }
         return n;
     }
 }

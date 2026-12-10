@@ -17,8 +17,9 @@ public sealed partial class BattleSim : ICheatable
         ("Biters", "bug_biter", Side.Bugs), // v0.1.2 (defences W3, B10 6): the wire-cutters
         ("Flamers", "soldier_flame", Side.Humans), ("Marksmen", "soldier_marksman", Side.Humans), ("Short guns", "soldier_shortgun", Side.Humans), // v0.1.5 (fp): the kit soldiers, so each can be put and looked at; none stand at the start of a war
         ("Medbugs", "bug_chrism", Side.Bugs), // v0.3.1 (v031-medbug): the bugs' Chrism
+        ("Pit bugs", "bug_lych", Side.Bugs), ("Hill bugs", "bug_verger", Side.Bugs), ("Bomber bugs", "bug_mourner", Side.Bugs), // v0.3.3 (contract): v033-pit, v033-hill, v033-bomber
     ];
-    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter, Role.Flamer, Role.Marksman, Role.Shortgun, Role.Chrism]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
+    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter, Role.Flamer, Role.Marksman, Role.Shortgun, Role.Chrism, Role.Lych, Role.Verger, Role.Mourner]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
 
     /// <summary>Asked before anything from outside is let in.</summary>
     public IDoor? Door { get => _door; set => _door = _stage is { } st ? Behind(st, value) : value; }
@@ -46,6 +47,7 @@ public sealed partial class BattleSim : ICheatable
             case CheatKind.Bring: return BringTo(c.What, c.X, c.Z);
             case CheatKind.ClearDead: { var n = 0; foreach (ref var b in _b.AsSpan()) { if (b.Gone || b.Act != Act.Dead) continue; if (b.Carrier >= 0) { _b[b.Carrier].Carries = -1; _b[b.Carrier].Load = 0; b.Carrier = -1; } b.Gone = true; n++; } return $"{n} dead taken away"; }
             case CheatKind.Teach: return Teach(c.What);
+            case CheatKind.AgeUp or CheatKind.HiveGrows: { var said = ""; AgesCheat(c.Kind, ref said); return said.Length > 0 ? said : "Not built yet"; } // v0.3.3 (contract; v033-ages, BattleSim.V033.cs)
             case CheatKind.Win: _called = BattleEnd.SaidWon; return "Won"; case CheatKind.Lose: _called = BattleEnd.SaidLost; return "Lost"; // v0.1.2 (app): a cheat end has its own value, never the real war-won one
         }
         return "Nothing like that";

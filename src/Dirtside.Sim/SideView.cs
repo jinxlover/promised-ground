@@ -22,16 +22,20 @@ public interface ISideWar
 /// colonies; Towers: standing psy towers; Points: lesson points; Learning: the lesson being learnt (its place in hive.json "lessons"), -1 none; Part: how far, 0..1;
 /// ShipKnown: the bugs have seen the ship; HiveFound: the humans have seen the Hive.
 /// v0.3.1 (contract; v031-regroup, plan 02 2.7): Regroups counts the regroups so far (it rises only when bugs really moved; at most one a second); the last one went from nest group
-/// RegroupFrom to RegroupTo (group numbers, as GroupInfo.Number), its bugs running towards RegroupX, RegroupZ. The window says the line when Regroups rises and hands the selection over.</summary>
+/// RegroupFrom to RegroupTo (group numbers, as GroupInfo.Number), its bugs running towards RegroupX, RegroupZ. The window says the line when Regroups rises and hands the selection over.
+/// v0.3.3 (contract; v033-ages): Grown: the Hive's works that have stood (its growth is 1 + Grown); GrowNext: the next work's building kind (-1: none left); DeadHome: bodies carried home this
+/// war (both sides), DeadNeed: what the next work needs; Growing: the outline growing now (its building Number, -1 none), GrowPart: how far it stands (0..1).</summary>
 public readonly record struct BugNow(int Nests, int Bugs, int Psybugs, int Coming, int Cut, int Wild, int Bare, int Places, int Towers, int Points, int Learning, float Part, bool ShipKnown, bool HiveFound,
-    int Regroups = 0, int RegroupFrom = -1, int RegroupTo = -1, float RegroupX = 0, float RegroupZ = 0);
+    int Regroups = 0, int RegroupFrom = -1, int RegroupTo = -1, float RegroupX = 0, float RegroupZ = 0,
+    int Grown = 0, int GrowNext = -1, int DeadHome = 0, int DeadNeed = 0, int Growing = -1, float GrowPart = 0);
 
 /// <summary>One nest of the Hive. Group: its group number (as GroupInfo.Number). Psybugs: with it; Coming: walking to it. InRange: its middle is inside a circle. Cut: wavering. Wild.
 /// Held: the player's last order stands (the swarm's own reflexes leave it be). Place: the building number of its place (the Hive, or a colony's burrow), -1 none. Doing: what it does for the
 /// Hive (0 home, 1 attacking, 2 defending, 3 founding, 4 scouting, 5 watching, 6 looking; v0.3.1: 7 regrouping; v0.3.2 (contract; v032-bugs): 8 patrolling, 9 answering a summons). TunnelBugs: its free Tunnel bugs. Shell: its shell (a ShellPick.Number).
-/// v0.3.1 (contract): Joining: bugs of a weak nest walking in to join it (v031-regroup); Chrisms: Medbugs with it; ChrismsComing: Medbugs walking to it (v031-medbug).</summary>
+/// v0.3.1 (contract): Joining: bugs of a weak nest walking in to join it (v031-regroup); Chrisms: Medbugs with it; ChrismsComing: Medbugs walking to it (v031-medbug).
+/// v0.3.3 (contract; v033-pit): Lychs: its Lychs (at home, out, or under ground); LychsBelow: of them, under ground now.</summary>
 public readonly record struct NestNow(int Group, float X, float Z, int Able, int Psybugs, int Coming, bool InRange, bool Cut, bool Wild, bool Held, int Place, byte Doing, int TunnelBugs, int Shell,
-    int Joining = 0, int Chrisms = 0, int ChrismsComing = 0);
+    int Joining = 0, int Chrisms = 0, int ChrismsComing = 0, int Lychs = 0, int LychsBelow = 0);
 
 /// <summary>A place of the Hive. Building: the Hive's number, or the colony's burrow (-1 while its party walks there). State: 0 going, 1 standing, 2 lost. Bugs, Room, Nests.
 /// Field: the ore field it digs (PatchNow.Number), -1 none. Pit, Tower, Garden, Garden2, Warren: its buildings' numbers, -1 none. Queued: nests waiting to be raised. Awake.</summary>
@@ -39,7 +43,7 @@ public readonly record struct PlaceNow(int Building, float X, float Z, byte Stat
 
 /// <summary>One lesson (hive.json "lessons"; Index: its place there). Name: as in the data (the window words it: bug_names.json "lesson.Name", else Shown). Points: its price.
 /// After: the lesson it needs first (-1 none). Known. Learning now, Part 0..1. Why: 0 it may be picked now, 1 known, 2 being learnt, 3 its After is not known yet,
-/// 4 not enough points (Short: how many more), 5 another lesson is being learnt.</summary>
+/// 4 not enough points (Short: how many more), 5 another lesson is being learnt; v0.3.3 (contract; v033-ages): 6 the Hive has not grown enough for it (Short: the growth it needs, 2..4).</summary>
 public readonly record struct LessonNow(int Index, string Name, string Shown, int Points, int After, bool Known, bool Learning, float Part, byte Why, int Short);
 
 /// <summary>A shell a new nest may be raised in. Number: its place in bodies.json "shells" (what a raise order's X - 1 names). Name: as in the data (the window words it:
@@ -63,4 +67,6 @@ public interface IBugWar
     Cost PsybugCost => default;
     /// <summary>v0.3.1 (contract; v031-medbug): what one Medbug costs (hive.json bugPlayer.chrism).</summary>
     Cost ChrismCost => default;
+    /// <summary>v0.3.3 (contract; v033-pit): what one Lych costs (hive.json bugPlayer.lych).</summary>
+    Cost LychCost => default;
 }

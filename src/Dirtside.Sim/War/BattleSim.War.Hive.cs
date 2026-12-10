@@ -18,7 +18,7 @@ public sealed partial class BattleSim
         if (_tick - h.StungAt > 30 * ISimView.TicksPerSecond) BugsLost(); // v0.2.1: in a war played as the bugs, fast time stops when a nest is stung (once in half a minute)
         if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } h.StungAt = _tick; if (h.I < m.Deep.Length) m.Deep[h.I] = false; if ((k > 0 || PersonBugs && k == 0) && (uint)k < (uint)m.Places.Count) WakePlace(k, h.X, h.Z); else Turn(1, h.X, h.Z); if ((uint)by >= (uint)_b.Length || m.PlaceOf.Length == 0) return;
         // Where that came from: one who hurt it from within hive.hear is found there; from further off it knows only the way it came (a mark hive.hear metres along it), as a player sees an alert.
-        ref var o = ref _b[by]; var hear = _d.Hive.Hear; float dx = o.X - h.X, dz = o.Z - h.Z, d = MathF.Sqrt(dx * dx + dz * dz); var near = d < hear; float ax = o.X, az = o.Z; if (!near && d > 0) { ax = h.X + dx / d * hear; az = h.Z + dz / d * hear; }
+        ref var o = ref _b[by]; var hear = _d.Hive.Hear; float dx = o.X - h.X, dz = o.Z - h.Z, d = MathF.Sqrt(dx * dx + dz * dz); var near = d < hear; float ax = o.X, az = o.Z; if (!near && d > 0) { ax = h.X + dx / d * hear; az = h.Z + dz / d * hear; FarStung(h, ax, az, MathF.Atan2(dx, dz)); /* v0.3.3 (contract; v033-bomber): the mark and the way the shot came (never where the gun is) */ }
         var p = HomePlace(h); if (p is not null && (ax - p.X) * (ax - p.X) + (az - p.Z) * (az - p.Z) < _d.Hive.Guard * _d.Hive.Guard) { p.ThreatAt = _tick; p.ThreatX = ax; p.ThreatZ = az; } Spotted(ax, az, 1, false, StampOf(h)); if (o.Role != Role.Crew) RecordReach(ax, az, d); // how far our firing line reaches from there (Build 4: where its tunnels come up). Not the guns' crews: shells from kilometres back would leave no ground "outside our reach"
         if (near && _hive.Doing[h.I] is HiveMind.Home or HiveMind.Scouting or HiveMind.Patrolling or HiveMind.Answering /* v0.3.2 (v032-bugs): a patrol or an answer shot at from near turns on who shot it */ && h.Plan != Plan.Attack && !_hive.Wild[h.I] && !SwarmLeaves(h)) DecideHere(h, new Told(OrderKind.Attack, 0, o.X, o.Z)); // its answer waits hive.delay (v0.1.2: its own, no messenger)
     }
@@ -31,7 +31,8 @@ public sealed partial class BattleSim
         var w = _w!; if (_hive.PlaceOf.Length == 0) BeginHive();
         var second = _tick % 20;
         if (second == 3) { CountHive(); LinkHive(); }
-        else if (second == 9) GrowHive();
+        else if (second == 9) { GrowHive(); StepGrowths(); } // v0.3.3 (contract; v033-ages): the Hive's works (BattleSim.V033.cs)
+        else if (second == 14) FlightHive(); // v0.3.3 (contract; v033-bomber): raising flights, raids, the trade (BattleSim.V033.cs)
         else if (second == 15) { WorkHive(); MasonsHive(); } // v0.1.1: builders (BattleSim.War.HiveOpen.cs)
         else if (second == 1) Opening(); // v0.1.1: how the war opens (BattleSim.War.HiveOpen.cs)
         else if (second == 17) WildHive();
@@ -40,7 +41,7 @@ public sealed partial class BattleSim
         else if (second == 19) StepRegroup(); // v0.3.1 (contract; v031-regroup): weak households regroup (BattleSim.War.Regroup.cs)
         else if (second == 7) { StepMessengers(); StepJoins(); StepSummons(); } // v0.1.2 (bugs W1): Psybugs carry news and orders (BattleSim.War.HiveMail.cs); v0.2.1: new Psybugs walk to their nests (BattleSim.War.BugHand.cs)
         if (_tick % 40 == 13) { NestSpread(); HiveEyes(); HiveFinds(); }
-        FlushHand(); StepPairs(); StepAnswers(); /* v0.3.2 (v032-bugs, G05): a summons' answer going under and coming up (BattleSim.War.Summon.cs) */ Listen(); // v0.1.1: the Listening Posts' red dots (BattleSim.War.Listen.cs)
+        FlushHand(); StepPairs(); StepAnswers(); /* v0.3.2 (v032-bugs, G05): a summons' answer going under and coming up (BattleSim.War.Summon.cs) */ StepLychs(); /* v0.3.3 (contract; v033-pit): the Lychs (BattleSim.V033.cs) */ Listen(); // v0.1.1: the Listening Posts' red dots (BattleSim.War.Listen.cs)
         if (w.WokenAt >= 0 && !PersonBugs && _hive.AwakeAll < 0 && (_tick - w.WokenAt) * Dt >= _d.Hive.Wake) /* v0.2.1: never in a war played as the bugs: each nest sleeps at home until it is used */ { _hive.AwakeAll = _tick; Think("All of it is awake now, for good", w.Hive.X, w.Hive.Z); }
         if (_hive.AwakeAll >= 0 && second == 3) foreach (var h in _houses) if (h.Used > 0 && h.Able > 0) h.Awake = true; // and nests born later are awake too
         if (w.WokenAt >= 0 && !HiveMinded && _tick >= _hive.ThinkAt) { _hive.ThinkAt = _tick + (int)(MathF.Max(1, _d.Hive.Think) * ISimView.TicksPerSecond); MakeWar(); }
@@ -55,7 +56,8 @@ public sealed partial class BattleSim
         var w = _w!; if (w.Hive.Ruin) return false; float dx = h.X - w.Hive.X, dz = h.Z - w.Hive.Z, l = _d.Hive.Link; if (dx * dx + dz * dz < l * l) return true;
         for (var k = 0; k < _towerN; k++) { dx = h.X - _towerX[k]; dz = h.Z - _towerZ[k]; if (dx * dx + dz * dz < _towerR[k] * _towerR[k]) return true; }
         if (HomeBeadles(h) > 0 && _d.Hive.LinkPsybug > 0) return true; // its Psybugs walk with it and carry the link (v0.1.2: not those out running)
-        return hop && RegroupOf(h.I) is var t and >= 0 && t < _houses.Length && Linked(_houses[t], false); // v0.3.1 (v031-regroup): those of a weak household still to follow are linked while the one they join is (one hop)
+        var linked = hop && RegroupOf(h.I) is var t and >= 0 && t < _houses.Length && Linked(_houses[t], false); // v0.3.1 (v031-regroup): those of a weak household still to follow are linked while the one they join is (one hop)
+        if (!linked) { HillLinked(h, ref linked); if (!linked) FlightLinked(h, ref linked); } return linked; // v0.3.3 (contract): a Verger's own circle (v033-hill); a flight on its errand (v033-bomber)
     }
 
     private void Towers() { _towerN = 0; foreach (var s in _w!.Buildings) if (s.Side == Side.Bugs && s.Stands && KindOf(s).Does == Purpose.Tower && _towerN < _towerX.Length) { _towerX[_towerN] = s.X; _towerZ[_towerN] = s.Z; _towerR[_towerN++] = KindOf(s).Reach; } }
