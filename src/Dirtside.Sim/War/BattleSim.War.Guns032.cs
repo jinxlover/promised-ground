@@ -396,7 +396,7 @@ public sealed partial class BattleSim
     partial void PierceLands(in Flying f, float at, ref bool took)
     {
         if (f.What != OxPierce) return; took = true; var p = _d.OxShells.Pierce ?? OxPierce0; var by = (uint)f.By < (uint)_b.Length ? f.By : -1; var hit = f.Struck1 - 1;
-        var flat = new Vector2(f.X - f.FromX, f.Z - f.FromZ); var len = flat.Length(); var dir = len > 0.1f ? Vector3.Normalize(new Vector3(flat.X, (_g.Walk(f.X, f.Z) + 1 - f.FromY) * 0.2f, flat.Y)) : new Vector3(0, 0, 1);
+        var flat = new Vector2(f.X - f.FromX, f.Z - f.FromZ); var len = flat.Length(); var dir = len > 0.1f ? new Vector3(flat.X / len, 0, flat.Y / len) : new Vector3(0, 0, 1); // flat: a fast slug's line, at the struck body's middle height
         if (by < 0 || (uint)hit >= (uint)_b.Length || !_b[hit].Alive || _b[hit].Gone || (_b[hit].X - f.X) * (_b[hit].X - f.X) + (_b[hit].Z - f.Z) * (_b[hit].Z - f.Z) > 9 + _d.Kinds[_b[hit].Kind].Radius * _d.Kinds[_b[hit].Kind].Radius)
         { Blast(f.X, f.Z, 0.1f, Howitzer, f.By, -1, at, MathF.Max(0.01f, p.Kg)); return; }
         float damage = p.Damage, pen = p.Pen; var through = Math.Max(0, p.Through);

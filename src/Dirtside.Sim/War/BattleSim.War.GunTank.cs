@@ -61,9 +61,8 @@ public sealed partial class BattleSim
             if (sx * sx + sz * sz <= by * by) { r.Shells += TakeShells(store, g.Shells - r.Shells); r.CrateAt = _tick; RefillSmoke(t); /* v0.1.2 (armour W4) */ }
             else if (!going && !r.Mission && (!r.Holding || r.Shells == 0)) { _task[truck] = new Task { Duty = Duty.Go, X = store.X, Z = store.Z, Node = -1, Other = -1, Way = sx * sx + sz * sz < 60 * 60 ? 0 : 1 + w.Ways.Ask(store.X, store.Z, _tick, b.X, b.Z) }; return; }
         }
-        if (going && q.Order == Order.Counter && !r.Mission && !q.HoldFire && r.Shells > 0 && _tick % 20 == 3) Chooses(truck, ref r); // v0.1.2 (armour W4, B13 gap 5): attacking, it stops to fire on the way
-        if (going) r.Holding = false; // v0.3.2 (v032-guns): moving lifts a Hold line
-        if (!going || r.Mission) { Stand(truck, ref b); if (!going && r.Holding) GunTankHolds(t, ref r); /* v0.3.2 (v032-guns, G04): laid on a Hold line (BattleSim.War.Guns032.cs) */ else if (!going && !r.Mission && !q.HoldFire && r.Shells > 0 && _tick % 20 == 3) Chooses(truck, ref r); return; } // a fire order stops it where it is
+        if (going && q.Order == Order.Counter && !r.Mission && !r.Holding && !q.HoldFire && r.Shells > 0 && _tick % 20 == 3) Chooses(truck, ref r); // v0.1.2 (armour W4, B13 gap 5): attacking, it stops to fire on the way
+        if (!going || r.Mission || r.Holding) { Stand(truck, ref b); if (r.Holding) GunTankHolds(t, ref r); /* v0.3.2: a Hold stops it where it is, as a fire order does; a move order ends the Hold (GunTankOrder) */ /* v0.3.2 (v032-guns, G04): laid on a Hold line (BattleSim.War.Guns032.cs) */ else if (!going && !r.Mission && !q.HoldFire && r.Shells > 0 && _tick % 20 == 3) Chooses(truck, ref r); return; } // a fire order stops it where it is
         _task[truck] = new Task { Duty = Duty.Go, X = q.GoX, Z = q.GoZ, Node = -1, Other = -1, Way = left < 60 ? 0 : 1 + w.Ways.Ask(q.GoX, q.GoZ, _tick, b.X, b.Z) };
     }
 

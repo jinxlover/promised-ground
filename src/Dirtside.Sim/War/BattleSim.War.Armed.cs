@@ -89,8 +89,8 @@ public sealed partial class BattleSim
         if (Steered(truck)) { r.Shells = 0; return; } // the hands drive it (BattleSim.Steer.cs)
         var going = q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz);
         if (going && left < 8) { q.Order = Order.Hold; q.Since = _tick; going = false; }
-        if (going && q.Order == Order.Counter && !r.Mission && !q.HoldFire && r.RocketsLeft > 0 && ArmourGun(truck - FirstTruck) && (_tick / 10 + t) % 4 == 0) SowerChooses(truck, ref r); // v0.1.2 (armour W4, B13 gap 5): attacking, it stops to fire on the way
-        if (going && !(q.Order == Order.Counter && r.Mission)) { r.Mission = r.Rippling = r.Holding = false; r.Shells = 0; Drive(t, ref r, ref b, q.GoX, q.GoZ); return; } // told to move: it goes, whatever it was doing
+        if (going && q.Order == Order.Counter && !r.Mission && !r.Holding && !q.HoldFire && r.RocketsLeft > 0 && ArmourGun(truck - FirstTruck) && (_tick / 10 + t) % 4 == 0) SowerChooses(truck, ref r); // v0.1.2 (armour W4, B13 gap 5): attacking, it stops to fire on the way
+        if (going && !r.Holding && !(q.Order == Order.Counter && r.Mission)) { r.Mission = r.Rippling = false; r.Shells = 0; Drive(t, ref r, ref b, q.GoX, q.GoZ); return; } // told to move: it goes, whatever it was doing (v0.3.2: a Hold given on the way stops it; a move order ends the Hold, SowerOrder)
         if (r.Holding && !r.Mission) { SowerHolds(t, truck, ref r, ref b); return; } // v0.3.2 (v032-guns, G04): laid on a Hold line, it waits for a bug to cross (BattleSim.War.Guns032.cs)
         if (r.Mission)
         {

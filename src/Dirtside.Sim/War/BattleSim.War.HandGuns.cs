@@ -198,7 +198,7 @@ public sealed partial class BattleSim
     private SteerNow NestNow()
     {
         ref var b = ref _b[_steerI]; var w = WeaponOf(b); float ex, ey, ez; string word;
-        if (_steerPort >= 0 && NestPort(out var p)) { var o = p.Out - p.Face; var l = o.Length(); o = l > 0.01f ? o / l : new Vector2(MathF.Sin(p.Yaw), MathF.Cos(p.Yaw)); ex = p.Face.X - o.X * 0.15f; ez = p.Face.Y - o.Y * 0.15f; ey = _g.Walk(p.Out.X, p.Out.Y) + 1.4f; word = NestSlit; }
+        if (_steerPort >= 0 && NestPort(out var p)) { var o = p.Out - p.Face; var l = o.Length(); o = l > 0.01f ? o / l : new Vector2(MathF.Sin(p.Yaw), MathF.Cos(p.Yaw)); var e = p.In + o * (PortBack - 0.3f); ex = e.X; ez = e.Y; ey = _g.Walk(p.Out.X, p.Out.Y) + 1.35f; word = NestSlit; } // in the slit's reveal, just inside the wall (bunker.place: the slit is 1.15 to 1.5 m up, revealed through the wall)
         else { ex = b.X; ez = b.Z; ey = _g.Walk(b.X, b.Z) + (b.InTrench ? TrenchEye : _d.Steer.Eye) + MathF.Max(0, NestNumbers.LipUp); word = NestLip; }
         if (b.Reload > 0) word = NestReloading; else if ((b.PartsLost & 1) != 0) word = SteerNoWeapon;
         return new SteerNow(b.Id, true, "", b.Rounds, b.Mags, b.Reload > 0 ? Math.Clamp(1 - b.Reload / MathF.Max(0.01f, _steerReloadOf), 0, 1) : 0, NestSpread(_steerI, w), b.Yaw, NestYaw(_steer.Yaw), b.AimPitch, Word: word,
