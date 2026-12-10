@@ -72,7 +72,11 @@ A ban stops casual nuisances only. A player can become someone new by deleting o
 
 1. On **dash.cloudflare.com**, go to **Workers & Pages** and open the **promised-ground-online** Worker. Its usage is shown there.
 2. On the Free plan, once a day's 100,000 requests are used up, online stops until midnight UTC (Error 1027).
-3. On the Paid plan, no spending cap was found. If Cloudflare offers a usage alert, set one up (this was not checked).
+   A war uses most of them: every 20 messages the two games send count as one request, and a busy war sends dozens a second.
+   Expect roughly 5 to 15 hours of war a day in all, shared by everyone.
+3. The Free plan also gives each day 13,000 GB-s of object time. A war's relay stays awake the whole war (about 29 hours of war
+   a day in all). Whichever runs out first stops online until midnight UTC. Paid ($5 a month) lifts both.
+4. On the Paid plan, no spending cap was found. If Cloudflare offers a usage alert, set one up (this was not checked).
 
 ---
 
@@ -94,3 +98,7 @@ A ban stops casual nuisances only. A player can become someone new by deleting o
 - Lobby records of wars (players, planet, size) are kept for Resume and Again: forgotten when an ended war's match is forgotten,
   or after 30 days.
 - Server-only numbers are in `src/common.ts` (most sockets 1,000, the 5 s frame-rate window, the 30 s matched grace, 30 days, and so on).
+- `/count` shares the `CONNECTS` binding under the key `count:<address>`. A spread-out flood from many addresses can still use up
+  the Free plan's requests; nothing on the Free plan stops that.
+- Free plan figures (checked against Cloudflare's Durable Objects pricing page, December 2026): 100,000 requests a day (incoming
+  WebSocket messages billed 20 to 1; outgoing free) and 13,000 GB-s a day (an awake object is billed at 128 MB).
