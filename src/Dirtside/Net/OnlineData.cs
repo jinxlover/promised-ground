@@ -43,7 +43,11 @@ public sealed class OnlineData
         public float[] ReconnectSeconds { get; init; } = [1, 2, 3, 5, 10]; public float KeepAliveSeconds { get; init; } = 15; public float KeepAliveTimeoutSeconds { get; init; } = 20;
     }
     public sealed class PauseData { public int PerPlayer { get; init; } = 3; public float Seconds { get; init; } = 60; }
-    public sealed class WarData { public float StartLineSeconds { get; init; } = 8; public float LeaveLineSeconds { get; init; } = 6; public float SaveSeconds { get; init; } = 120; }
+    public sealed class WarData
+    {
+        public float StartLineSeconds { get; init; } = 8; public float LeaveLineSeconds { get; init; } = 6; public float SaveSeconds { get; init; } = 120;
+        public float AwayMs { get; init; } = 150; public int CatchUpTicks { get; init; } = 40; public float BehindSeconds { get; init; } = 2; // mp-warwin: the online war's own clock (PlayApp.Online.cs)
+    }
 
     /// <summary>The one copy, read at first use.</summary>
     public static OnlineData Now => Loaded.Value;

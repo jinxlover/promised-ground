@@ -31,6 +31,9 @@ public sealed class KeyMap
         ("idle.building", "Next idle building", "Apostrophe", "KpDecimal"),
         // v0.1.2 (rtsui, B13 gap 17): the last order waiting in the queue of each group in hand is struck out.
         ("waypoint.drop", "Drop last waypoint", "Enter", "Enter"),
+        // v0.3 (online war): the chat box opens on its own key. Every letter is taken in W A S D, and Enter drops a waypoint, so F2: in an online war the balance panel's F2
+        // (hold to compare) is off, and this key acts only there (OnlineWarPart).
+        ("chat", "Chat (online war)", "F2", "F2"),
     ];
     /// <summary>v0.1.2 (C0; rts-ui W4 reads them, PlayCamera): the camera's own deeds, moved out of hard-coding. They act only on the view, so camera.right may share E with entrench
     /// (<see cref="SharedByDesign"/>: E entrenches with a squad selected and turns the view with nothing selected); no other two share a key, and none takes a key of <see cref="All"/> but that.</summary>

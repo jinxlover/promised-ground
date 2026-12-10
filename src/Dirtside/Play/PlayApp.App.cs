@@ -65,7 +65,7 @@ public sealed partial class PlayApp
     /// <summary>After the frame's ticks: the first war tick (the player's graphics back), the real speed, the log's minute line.</summary>
     private void Ticked(PlayContext c)
     {
-        if (!_warTicked && _sim is { AtWar: true } && _told >= 1) GoodStart();
+        if (!_warTicked && _sim is IWar { AtWar: true } && _told >= 1) GoodStart();
         var now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency; if (_realTick < 0 || _told < _realTick) { _realTick = _told; _realAt = now; }
         else if (now - _realAt >= 0.5) { RealSpeed = (float)((_told - _realTick) / (now - _realAt) / ISimView.TicksPerSecond); _realTick = _told; _realAt = now; }
         if (c.War is { } war && _told / WarRecords.Minute != _minuteLogged) { _minuteLogged = _told / WarRecords.Minute; if (_told >= WarRecords.Minute) SupplyLine(war); }
@@ -111,7 +111,7 @@ public sealed partial class PlayApp
     private bool _numbersOpen; private string _endTitle = "", _endLine = ""; private (string Name, string Value)[] _numbers = [];
     private void Ending(Ui ui)
     {
-        var end = _sim!.End; if (end == BattleEnd.None || _endSeen && end == _endWas) return;
+        if (Real is not { } s) return; var end = s.End; if (end == BattleEnd.None || _endSeen && end == _endWas) return;
         if (end != _endWas) { GameLog.Say(Area.Rules, $"The battle has ended: {end}"); _endSeen = false; _endWas = end; _numbersOpen = false; Ended(end); }
         const float wide = 460;
         if (ui.Panel("end", "", new Vector2((ui.Size.X - wide) / 2, ui.Size.Y * 0.16f), new Vector2(wide, 0), movable: false))
@@ -119,7 +119,7 @@ public sealed partial class PlayApp
             ui.Text(_endTitle, null, 24); ui.Text(_endLine);
             if (_numbersOpen) { ui.Space(); foreach (var (name, value) in _numbers) ui.Pair(name, value, 260); }
             ui.Space(); if (ui.Button("Keep watching", 136)) _endSeen = true; ui.SameLine();
-            if (_sim.AtWar) { if (ui.Button(_numbersOpen ? "Numbers  (open)" : "Numbers", 136)) _numbersOpen = !_numbersOpen; } else if (ui.Button("Again", 136)) Begin(Setup);
+            if (s.AtWar) { if (ui.Button(_numbersOpen ? "Numbers  (open)" : "Numbers", 136)) _numbersOpen = !_numbersOpen; } else if (ui.Button("Again", 136)) Begin(Setup);
             ui.SameLine(); if (ui.Button("New Game", 136)) { _endSeen = true; _menu.Show(PlayMenu.Page.NewWar); }
         }
         ui.EndPanel();
@@ -128,7 +128,7 @@ public sealed partial class PlayApp
     /// <summary>The end's words and numbers, made once when it ends.</summary>
     private void Ended(BattleEnd end)
     {
-        var s = _sim!; var t = s.Tally; _endTitle = EndWords(end, s.PlayerSide);
+        var s = Real!; var t = s.Tally; _endTitle = EndWords(end, s.PlayerSide);
         if (s.AtWar) { _endLine = string.Create(CultureInfo.InvariantCulture, $"War time {Saves.Hours(s.Tick / (double)ISimView.TicksPerSecond)}. {t.MenLost:N0} people and {t.BugsLost:N0} bugs died."); _numbers = Numbers(s); return; }
         _endLine = $"{(end == BattleEnd.NoPeople ? "Nobody is left who can fight. " : end == BattleEnd.BugsGoHome ? "Every nest has given up. " : "")}{(int)_time / 60} min {(int)_time % 60} s. {t.MenLost} people and {t.BugsLost} bugs died."; _numbers = [];
     }
