@@ -46,6 +46,10 @@ public sealed record PlaySettings(string Quality = "normal", float RenderScale =
     /// <summary>The small map's size choice as a share of interface.json smallMap.size.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public float SmallMapShare => SmallMap switch { "small" => 0.75f, "large" => 1.35f, _ => 1 };
 
+    /// <summary>v0.3 (mp-lobby): the name this PC's player goes online with ("" until first given; Net.Wire.CleanName's rules), and the names of the players they hid in the lobby
+    /// (their chat and challenges don't show; at most online.json chat.hiddenMost). Kept only here, never sent. The private id is not here: Net.OnlineId keeps it in %APPDATA%.</summary>
+    public string OnlineName { get; init; } = ""; public string[]? Hidden { get; init; }
+
     /// <summary>Nothing was remembered: this is the first start on this PC, and the graphics are chosen by the card (<see cref="Fit"/>).</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool First { get; init; }
 
@@ -62,7 +66,8 @@ public sealed record PlaySettings(string Quality = "normal", float RenderScale =
             return s with { Window = window, FullKind = s.FullKind is "borderless" or "full" ? s.FullKind : "full", Quality = s.Quality is "low" or "normal" or "high" ? s.Quality : "normal", RenderScale = float.IsFinite(s.RenderScale) ? Math.Clamp(s.RenderScale, 0.5f, 1) : 1, Volume = float.IsFinite(s.Volume) ? Math.Clamp(s.Volume, 0, 1) : 0.5f, Bugs = Math.Clamp(s.Bugs, 500, 10000), Men = Math.Clamp(s.Men, 100, 600), Autosave = float.IsFinite(s.Autosave) ? Math.Clamp(s.Autosave, 0, 60) : 5, Keys = Dropped(s.Keys), Planet = s.Planet ?? "1", Gore = Math.Clamp(s.Gore, 0, 2), MusicVolume = float.IsFinite(s.MusicVolume) ? Math.Clamp(s.MusicVolume, 0, 1) : 0.6f, PanSpeed = float.IsFinite(s.PanSpeed) ? Math.Clamp(s.PanSpeed, PanLeast, PanMost) : PanStart,
                 UiSize = Fin(s.UiSize, 1, UiLeast, UiMost), Brightness = Fin(s.Brightness, 1, BrightLeast, BrightMost), FrameLimit = Array.IndexOf(Limits, s.FrameLimit) >= 0 ? s.FrameLimit : 0, MasterVolume = Fin(s.MasterVolume, 1, 0, 1), InterfaceVolume = Fin(s.InterfaceVolume, 1, 0, 1),
                 AmbienceVolume = Fin(s.AmbienceVolume, 1, 0, 1), Colours = s.Colours is "usual" or "redGreen" ? s.Colours : "usual", Earlier = s.Earlier is { Quality: "low" or "normal" or "high" } e ? e with { Scale = Fin(e.Scale, 1, 0.5f, 1) } : null, CardFails = Math.Clamp(s.CardFails, 0, 9),
-                LookSpeed = Fin(s.LookSpeed, 100, LookLeast, LookMost), ZoomSpeed = Fin(s.ZoomSpeed, 100, ZoomLeast, ZoomMost), SmallMap = s.SmallMap is "small" or "usual" or "large" ? s.SmallMap : "usual", MapLayers = s.MapLayers & MapLayer.All }; // v0.1.2 (app); v0.1.2 (rtsui)
+                LookSpeed = Fin(s.LookSpeed, 100, LookLeast, LookMost), ZoomSpeed = Fin(s.ZoomSpeed, 100, ZoomLeast, ZoomMost), SmallMap = s.SmallMap is "small" or "usual" or "large" ? s.SmallMap : "usual", MapLayers = s.MapLayers & MapLayer.All,
+                OnlineName = Net.Wire.CleanName(s.OnlineName, 1, 64) ?? "", Hidden = s.Hidden is { } h ? [.. h.Where(n => n is { Length: > 0 and <= 64 }).Distinct().Take(Net.OnlineData.Now.Chat.HiddenMost)] : null }; // v0.1.2 (app); v0.1.2 (rtsui); v0.3 (mp-lobby)
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new() { First = true }; }
     }
