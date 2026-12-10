@@ -90,11 +90,34 @@ public sealed partial class BattleSim
     /// not Engineers at work, nobody on a truck, in a bunker or asleep. A band looks only when every member is idle (<see cref="BandIdleCover"/>).</summary>
     private bool IdleNow(Squad q)
     {
-        if (SergeantRuns(q)) return false; // v0.1.2 (sergeant W5): his squads settle into cover where they were sent (War/BattleSim.War.Sergeant.cs)
+        // v0.3.1 (plan 01 section 3): the sergeant's squads look too, as a whole squad, inside the area they were sent to (IdleCover); then he settles each man a short way.
         if (q.Order != Order.Hold || q.Holds || q.Aide != 0 || q.Enter >= 0 || q.SeenN > 0 || q.Near + q.Inside > 0 || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Spare && q.Used == 0) return false;
         if (Site(q) is not null || q.Site >= RepairBase || HasFox(q.I) || (q.Trade == Trade.Engineers ? q.Hand == 2 : q.Trade != Trade.Soldiers)) return false; // at work on a site: Engineers, or a squad's own engineer helping dig field works near it (Squadwork)
         for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Alive && (b.Riding || b.Within >= 0 || b.Asleep)) return false; }
+        // v0.3.1 (plan 01 3.1 review): squads that must not wander: kit waiting or being fitted at a hall, lifting a crate, a man on an ammo run, taking from our dead, on a computer
+        // player's errand, or a medic carrying someone.
+        if (q.Fetcher >= 0 || LiftOfSquad(q.I) >= 0 || OnErrand(q.I) || KitsWaiting(q.I) != 0) return false;
+        for (var i = q.First; i < q.First + q.Count; i++) { if (_b[i].Alive && _b[i].Carries >= 0 || (uint)i < (uint)_kgStage.Length && _kgStage[i] != 0) return false; }
         return true;
+    }
+
+    /// <summary>v0.3.1 (plan 01 3.1): the sergeant's area of a squad (where it was sent) and its radius; NaN: none (a squad he doesn't run, or sent nowhere): no limit.</summary>
+    private Vector2 IdleArea(Squad q, out float r)
+    {
+        r = MathF.Max(5, Sg.Area); if ((uint)q.I >= (uint)_sgAreaX.Length || !SergeantRuns(q) || float.IsNaN(_sgAreaX[q.I])) return new Vector2(float.NaN); return new Vector2(_sgAreaX[q.I], _sgAreaZ[q.I]);
+    }
+    private static bool InArea(Vector2 area, float r, Vector2 p) => float.IsNaN(area.X) || Vector2.DistanceSquared(area, p) <= r * r;
+    /// <summary>By squad: the tick it last looked again because cover was made or lost (plan 01 3.1 review: at most once every commands.idleWait seconds).</summary>
+    [Save.Made("v0.3.1: a load looks again at once, harmless")] private int[] _idleLookAt = [];
+
+    /// <summary>v0.3.1 (plan 01 3.1 review): whether an idle squad looks now: on its idle timer (commands.idleLook), or because cover was made or lost, at most once every commands.idleWait
+    /// seconds and only while its men stand below commands.highCover on average.</summary>
+    private bool IdleLookNow(Squad q, int since, int wait, Vector2 face)
+    {
+        var c = _d.Commands; var w = _w!; var tps = ISimView.TicksPerSecond; var look = Math.Max(tps, (int)(c.IdleLook * tps)); if ((since - wait) % look < tps) { q.CoverSeen = w.CoverVersion; return true; }
+        if (q.CoverSeen == w.CoverVersion) return false; if (_idleLookAt.Length != Infantry) { _idleLookAt = new int[Infantry]; Array.Fill(_idleLookAt, -100000); }
+        if (_tick - _idleLookAt[q.I] < wait) return false; var cover = 0f; var n = 0; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) { cover += Math.Clamp(Score(q.PostX[i], q.PostZ[i], face) / 1.1f, 0, 1); n++; }
+        q.CoverSeen = w.CoverVersion; if (n == 0 || cover / n >= c.HighCover) return false; _idleLookAt[q.I] = (int)_tick; return true;
     }
 
     /// <summary>An idle squad looks for better cover within commands.idleCoverReach, after commands.idleWait seconds of quiet, whenever cover was made or lost (<see cref="WarState.CoverVersion"/>)
@@ -103,14 +126,13 @@ public sealed partial class BattleSim
     private void IdleCover(Squad q)
     {
         var c = _d.Commands; var w = _w!; if (c.IdleCoverReach <= 0) return; if (!IdleNow(q)) { q.IdleSince = _tick; return; }
-        var tps = ISimView.TicksPerSecond; var since = _tick - q.IdleSince; var wait = (int)(c.IdleWait * tps); if (since < wait || _tick - q.Quiet < wait) return;
-        var look = Math.Max(tps, (int)(c.IdleLook * tps)); if (q.CoverSeen == w.CoverVersion && (since - wait) % look >= tps) return; q.CoverSeen = w.CoverVersion;
-        var face = IdleFace(q); var here = new Vector2(q.X, q.Z); var reach = c.IdleCoverReach;
+        var tps = ISimView.TicksPerSecond; var since = (int)(_tick - q.IdleSince); var wait = (int)(c.IdleWait * tps); if (since < wait || _tick - q.Quiet < wait) return;
+        var face = IdleFace(q); if (!IdleLookNow(q, since, wait, face)) return; var here = new Vector2(q.X, q.Z); var reach = c.IdleCoverReach; var area = IdleArea(q, out var ar); // v0.3.1 (plan 01 3.1): never out of the area it was sent to
 
         // 1. A bunker of ours with room: in, by the very order a player gives (BattleSim.War.Garrison.cs decides whether it can).
         foreach (var s in w.Buildings)
         {
-            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does != Purpose.Bunker || Vector2.Distance(new(s.X, s.Z), here) > reach || InGas(s.X, s.Z) || !CanEnter(q.I, s.X, s.Z).Can) continue;
+            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does != Purpose.Bunker || Vector2.Distance(new(s.X, s.Z), here) > reach || !InArea(area, ar, new(s.X, s.Z)) || InGas(s.X, s.Z) || !CanEnter(q.I, s.X, s.Z).Can) continue; // the owner (01 Q2): into a bunker with room, inside its area only
             if (Enter(q, new Told(OrderKind.Move, q.I, s.X, s.Z, What: 2))) return;
         }
 
@@ -128,7 +150,7 @@ public sealed partial class BattleSim
                     if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
                 }
                 else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building
-                var off = Vector2.Distance(p, here); if (off > reach || off < 3 || InGas(p.X, p.Y)) continue;
+                var off = Vector2.Distance(p, here); if (off > reach || off < 3 || InGas(p.X, p.Y) || !InArea(area, ar, p)) continue;
                 _faceAs = face; PostsFor(q, Order.Reinforce, p.X, p.Y, default); _faceAs = default;
                 var then = 0f; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) then += Score(q.PostX[i], q.PostZ[i], face); then /= able; PutBack(q, 0, 0);
                 if (then - now > bestGain) { bestGain = then - now; to = p; found = true; }
@@ -147,9 +169,8 @@ public sealed partial class BattleSim
         var c = _d.Commands; var w = _w!; if (c.IdleCoverReach <= 0) return; var quiet = int.MinValue; float mx = 0, mz = 0; int squads = 0, size = 0; var idle = true;
         for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I) continue; size += m.Count; if (Standing(m) == 0) continue; if (!IdleNow(m)) idle = false; quiet = Math.Max(quiet, m.Quiet); mx += m.X; mz += m.Z; squads++; }
         if (!idle || squads == 0) { head.IdleSince = _tick; return; }
-        var tps = ISimView.TicksPerSecond; var since = _tick - head.IdleSince; var wait = (int)(c.IdleWait * tps); if (since < wait || _tick - quiet < wait) return;
-        var look = Math.Max(tps, (int)(c.IdleLook * tps)); if (head.CoverSeen == w.CoverVersion && (since - wait) % look >= tps) return; head.CoverSeen = w.CoverVersion;
-        var face = IdleFace(head); var here = new Vector2(mx / squads, mz / squads); var reach = c.IdleCoverReach;
+        var tps = ISimView.TicksPerSecond; var since = (int)(_tick - head.IdleSince); var wait = (int)(c.IdleWait * tps); if (since < wait || _tick - quiet < wait) return;
+        var face = IdleFace(head); if (!IdleLookNow(head, since, wait, face)) return; var here = new Vector2(mx / squads, mz / squads); var reach = c.IdleCoverReach; var area = IdleArea(head, out var ar); // v0.3.1 (plan 01 3.1 review): kept to the head's area
         var now = 0f; var able = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I) continue; for (var i = 0; i < m.Count; i++) { if (!_b[m.First + i].Able) continue; now += Score(m.PostX[i], m.PostZ[i], face); able++; } }
         if (able == 0) return; now /= able; var bestGain = c.IdleGain; var to = Vector2.Zero; var found = false;
         Keeping(size); KeepBand(head, true);
@@ -164,7 +185,7 @@ public sealed partial class BattleSim
                     if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
                 }
                 else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building
-                var off = Vector2.Distance(p, here); if (off > reach || off < 3 || InGas(p.X, p.Y)) continue;
+                var off = Vector2.Distance(p, here); if (off > reach || off < 3 || InGas(p.X, p.Y) || !InArea(area, ar, p)) continue;
                 var then = ShiftBand(head, p - here, face) / able; KeepBand(head, false);
                 if (then - now > bestGain) { bestGain = then - now; to = p - here; found = true; }
             }
@@ -215,7 +236,15 @@ public sealed partial class BattleSim
     {
         if (q.SeenN > 0) return new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)); var away = new Vector2(q.X - q.FleeX, q.Z - q.FleeZ);
         if ((q.FleeX != 0 || q.FleeZ != 0) && away.LengthSquared() > 1) return Vector2.Normalize(away);
+        if (KnownBugWorkNear(q.X, q.Z, out var at) && Vector2.DistanceSquared(at, new(q.X, q.Z)) > 1) return Vector2.Normalize(at - new Vector2(q.X, q.Z)); // v0.3.1 (plan 01 3.3): the nearest bug building or nest our side knows of
         return float.IsNaN(q.Face) ? new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)) : new Vector2(MathF.Sin(q.Face), MathF.Cos(q.Face));
+    }
+
+    /// <summary>v0.3.1 (plan 01 3.3): the bug building our side knows of nearest x, z (where we last saw it), else the orbit guess round the Hive. Reads only what the ship's side knows.</summary>
+    private bool KnownBugWorkNear(float x, float z, out Vector2 at)
+    {
+        at = default; var bd = float.MaxValue; var p = new Vector2(x, z); foreach (var s in _w!.Buildings) { if (!KnownBugWork(s)) continue; var d = Vector2.DistanceSquared(p, new(s.SeenX, s.SeenZ)); if (d < bd) { bd = d; at = new(s.SeenX, s.SeenZ); } }
+        if (bd < float.MaxValue) return true; var (gx, gz, gr) = HiveGuess(); if (gr <= 0) return false; at = new(gx, gz); return true;
     }
 
     /// <summary>Inside a cloud of gas now.</summary>

@@ -30,6 +30,11 @@ public sealed partial class BattleSim
 {
     private float[] _sgAreaX = [], _sgAreaZ = [], _sgSettleYaw = [], _sgSuppX = [], _sgSuppZ = [], _sgSuppVX = [], _sgSuppVZ = [], _sgSelf = [];
     private ulong[] _sgSettled = [];
+    /// <summary>v0.3.1 (plan 01 G, 05 M-k): by squad, the men whose post was a dug, dry place at the last look; the men to settle again once (their post stopped being cover, or the
+    /// bugs keep hitting it); the men already settled again for a shelled post. Made again by the looks after a load.</summary>
+    [Save.Made("v0.3.1: made again by the sergeant's looks")] private ulong[] _sgDug = [], _sgRedo = [], _sgShellDone = [];
+    /// <summary>v0.3.1 (plan 01 3.4): by squad, its men were under fire at the last look.</summary>
+    [Save.Made("v0.3.1: made again by the sergeant's looks")] private bool[] _sgPressed = [];
     private int[] _sgEngage = [], _sgEngageId = [], _sgNext = [], _sgSuppAt = [], _sgLeadGone = [], _sgSmokeAt = [], _sgSmokeBy = [], _sgShareAt = [], _sgQuietAt = [], _sgHurtFor = [], _sgEngageAt = [];
 
     private BattleData.SergeantData Sg => _d.Sergeant;
@@ -43,13 +48,15 @@ public sealed partial class BattleSim
             _sgEngage = new int[n]; Array.Fill(_sgEngage, -1); _sgEngageId = new int[n]; _sgNext = new int[n]; _sgSettled = new ulong[n]; _sgSuppAt = new int[n]; Array.Fill(_sgSuppAt, -100000); _sgLeadGone = new int[n]; Array.Fill(_sgLeadGone, -1);
             _sgSmokeAt = new int[n]; Array.Fill(_sgSmokeAt, -100000); _sgSmokeBy = new int[n]; Array.Fill(_sgSmokeBy, -1); _sgShareAt = new int[n]; _sgQuietAt = new int[n]; _sgEngageAt = new int[n];
         }
+        if (_sgDug.Length != n) { _sgDug = new ulong[n]; _sgRedo = new ulong[n]; _sgShellDone = new ulong[n]; _sgPressed = new bool[n]; }
         var m = FirstBug; if (_sgHurtFor.Length != m) { _sgHurtFor = new int[m]; Array.Fill(_sgHurtFor, int.MinValue); _sgSelf = new float[m]; }
     }
 
-    /// <summary>Whether the sergeant runs this squad now (see the file's head). Any thread.</summary>
+    /// <summary>Whether the sergeant runs this squad now (see the file's head). v0.3.1 (plan 05 H5, the owner: "all infantry act the same"): every squad on foot, whoever commands it
+    /// (the player, the AI commander, the computer player, the far player): only where it goes is theirs. Any thread.</summary>
     private bool SergeantRuns(Squad q)
     {
-        if (_w is null || (uint)q.I >= (uint)_sgNext.Length || !q.Player || q.Aide != 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Able == 0 || q.Enter >= 0 || q.Truck >= 0) return false;
+        if (_w is null || (uint)q.I >= (uint)_sgNext.Length || q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Able == 0 || q.Enter >= 0 || q.Truck >= 0) return false;
         if (q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack) return false; if (q.Spare && q.Used == 0) return false;
         if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return false;
         return true;
@@ -95,6 +102,12 @@ public sealed partial class BattleSim
     private void SergeantTick()
     {
         if (_w is null) return; SergeantSize(); InvTick();
+        // v0.3.1 (plan 01 2B point 2): the squads that want to settle do it here, on the one thread, spread over the second, so two squads sent together never take one place.
+        for (var k = (int)(_tick % ISimView.TicksPerSecond); k < Infantry; k += ISimView.TicksPerSecond)
+        {
+            var q = _squads[k]; if (!q.WantsSettle) continue; q.WantsSettle = false;
+            if (SergeantRuns(q) && There(q) && !q.Holds && q.QueueN == 0 && !HasFox(q.I) && q.Site < 0) Settle(q);
+        }
         if (_tick % ISimView.TicksPerSecond != 13) return;
         for (var k = 0; k < Infantry; k++)
         {
@@ -145,7 +158,7 @@ public sealed partial class BattleSim
     {
         var k = q.I; var s = Sg; var fight = q.SeenN > 0 || q.Heard > 0 || q.Near + q.Inside > 0; if (q.Near + q.Inside > 0 || q.SeenN > 0 && q.SeenAt[0] < s.Quiet) _sgQuietAt[k] = (int)_tick;
         Faces(q, fight); Targets(q); Suppress(q);
-        if (led && There(q) && !q.Holds && q.QueueN == 0 && !HasFox(q.I) && q.Site < 0) Settle(q);
+        if (led && There(q) && !q.Holds && q.QueueN == 0 && !HasFox(q.I) && q.Site < 0) { Restless(q); q.WantsSettle = true; } // v0.3.1 (plan 01 2B): settled on the one thread (SergeantTick)
         if (There(q) && !q.Holds) Hurt(q);
         Smoke(q);
         if (led && There(q) && !fight && _tick - _sgQuietAt[k] >= s.QuietFor * ISimView.TicksPerSecond) { Loot(q); if (_tick - _sgShareAt[k] >= s.ShareEvery * ISimView.TicksPerSecond) { _sgShareAt[k] = (int)_tick; Even(q); } }
@@ -237,38 +250,74 @@ public sealed partial class BattleSim
 
     // ---- settling into cover
 
-    /// <summary>Once they are there: each man's place moved to the best cover within sergeant.settle of it, facing the danger, inside the area, no two men in one place (a dug trench
-    /// counts most). sergeant.settleEach men a second, front rank first. Again when the danger swings more than sergeant.reSettle degrees.</summary>
+    /// <summary>Once they are there: each man's place moved to the best cover within sergeant.settle of it (v0.3.1, plan 05 H5: sergeant.settleAide for a squad the AI commander or the
+    /// computer player placed, so it stays on their line), facing the danger, inside the area, no two men of any squad in one place (plan 01: the post grid; a dug trench counts most,
+    /// snapped to its even places). sergeant.settleEach men a second, front rank first. Again when the danger swings more than sergeant.reSettle degrees, when bugs are first seen or
+    /// the men come under fire in poor cover (<see cref="Restless"/>); a man whose post stopped being cover, or is where the bugs keep hitting, again at once. One thread (SergeantTick).</summary>
     private void Settle(Squad q)
     {
-        var k = q.I; var s = Sg; var face = q.Arc;
-        if (q.PlanSettled) { if (MathF.Abs(Angle(_sgSettleYaw[k], face)) * 180 / MathF.PI > s.ReSettle) { q.PlanSettled = false; _sgSettled[k] = 0; } else return; }
-        if (_sgSettled[k] == 0) _sgSettleYaw[k] = face; var ax = float.IsNaN(_sgAreaX[k]) ? q.X : _sgAreaX[k]; var az = float.IsNaN(_sgAreaZ[k]) ? q.Z : _sgAreaZ[k]; var area = MathF.Max(5, s.Area);
+        var k = q.I; var s = Sg; var face = q.Arc; var ax = float.IsNaN(_sgAreaX[k]) ? q.X : _sgAreaX[k]; var az = float.IsNaN(_sgAreaZ[k]) ? q.Z : _sgAreaZ[k]; var area = MathF.Max(5, s.Area);
+        if (q.PlanSettled)
+        {
+            if (MathF.Abs(Angle(_sgSettleYaw[k], face)) * 180 / MathF.PI > s.ReSettle) { q.PlanSettled = false; _sgSettled[k] = 0; }
+            else
+            {
+                // v0.3.1 (plan 01 G, 05 M-k): only the men whose place went bad.
+                var redo = (uint)k < (uint)_sgRedo.Length ? _sgRedo[k] : 0; if (redo == 0) return; _sgRedo[k] = 0;
+                for (var m = 0; m < Math.Min(q.Count, 64); m++) if ((redo >> m & 1) != 0 && _b[q.First + m].Able && !_b[q.First + m].Broken && !IsAlone(q.First + m)) SettleMan(q, m, face, ax, az, area, true);
+                return;
+            }
+        }
+        if (_sgSettled[k] == 0) _sgSettleYaw[k] = face; if ((uint)k < (uint)_sgRedo.Length) _sgRedo[k] = 0;
         var dir = new Vector2(MathF.Sin(face), MathF.Cos(face)); var left = Math.Max(1, s.SettleEach);
         // Front rank first: the next men by how far forward their places stand.
         while (left > 0)
         {
             var best = -1; var bf = float.MinValue; for (var m = 0; m < Math.Min(q.Count, 64); m++) { var i = q.First + m; if ((_sgSettled[k] >> m & 1) != 0 || !_b[i].Able || _b[i].Broken || IsAlone(i)) continue; var f = Vector2.Dot(new Vector2(q.PostX[m] - ax, q.PostZ[m] - az), dir); if (f > bf) { bf = f; best = m; } }
             if (best < 0) { q.PlanSettled = true; _sgSettleYaw[k] = face; _sgSettled[k] = 0; return; }
-            SettleMan(q, best, face, ax, az, area); _sgSettled[k] |= 1UL << best; left--;
+            SettleMan(q, best, face, ax, az, area, false); _sgSettled[k] |= 1UL << best; left--;
         }
     }
-    private void SettleMan(Squad q, int m, float face, float ax, float az, float area)
+    /// <summary>One man's place into the best cover near it. A man who already has a dry trench place keeps it (unless again is set: it went bad); a dug spot is snapped to its line's
+    /// even places, and kept only if that place is free (plan 01 2C); a spot where the bugs keep hitting scores less (05 M-k).</summary>
+    private void SettleMan(Squad q, int m, float face, float ax, float az, float area, bool again)
     {
-        var i = q.First + m; var post = new Vector2(q.PostX[m], q.PostZ[m]); var dir = new Vector2(MathF.Sin(face), MathF.Cos(face)); var here = Score(post.X, post.Y, dir); var best = post; var bs = here + 0.3f; var edge = _g.Half - 5; var far = MathF.Max(1, Sg.Settle);
+        var i = q.First + m; var post = new Vector2(q.PostX[m], q.PostZ[m]); if (!float.IsFinite(post.X) || !float.IsFinite(post.Y)) return;
+        var postDug = IsDug(post.X, post.Y) && !IsFlooded(post.X, post.Y); if (postDug && !again) return; // v0.3.1 (plan 01 3.2): his trench place stays his; nobody walks along the trench
+        var dir = new Vector2(MathF.Sin(face), MathF.Cos(face)); var here = Score(post.X, post.Y, dir) - (ShelledSpot(q, post) ? 1 : 0); if (again && postDug) here = float.MinValue / 2; var best = post; var bs = here + 0.3f; var edge = _g.Half - 5;
+        var far = MathF.Max(1, q.Aide != 0 ? MathF.Min(Sg.Settle, MathF.Max(0, Sg.SettleAide)) : Sg.Settle); if (q.Aide != 0 && Sg.SettleAide <= 0) return; // the commander's men: no further than settleAide from where he put them
         for (var ring = 1; ring <= 5; ring++)
         {
             var r = far * ring / 5; var many = Math.Clamp((int)(r * 1.4f), 6, 20);
             for (var n = 0; n < many; n++)
             {
                 var a = n * MathF.Tau / many + ring * 0.41f; var p = post + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(p.X) > edge || MathF.Abs(p.Y) > edge || (p.X - ax) * (p.X - ax) + (p.Y - az) * (p.Y - az) > area * area) continue;
-                if (_g.Stuck(p.X, p.Y) || _g.Lip(p.X, p.Y) || IsDug(p.X, p.Y) && IsFlooded(p.X, p.Y) || InDanger(p.X, p.Y) || Taken(q, i, p)) continue;
-                var score = Score(p.X, p.Y, dir) - 0.05f * r; if (score > bs) { bs = score; best = p; }
+                if (_g.Stuck(p.X, p.Y) || _g.Lip(p.X, p.Y) || IsDug(p.X, p.Y) && IsFlooded(p.X, p.Y) || InDanger(p.X, p.Y) || InGas(p.X, p.Y) || Taken(q, i, p)) continue;
+                var score = Score(p.X, p.Y, dir) - 0.05f * r - (ShelledSpot(q, p) ? 1 : 0); if (score > bs) { bs = score; best = p; }
             }
         }
-        if (best == post) return; q.PostX[m] = best.X; q.PostZ[m] = best.Y; var node = _g.NodeOn(best.X, best.Y); q.PostNode[m] = node == Footing.Nowhere ? -1 : node; q.PostYaw[m] = float.NaN;
+        if (best == post) return;
+        if (IsDug(best.X, best.Y)) { if (!TrenchSnap(best, -1, i, out var at, out _, out _)) return; best = at; } // plan 01 2C: the even place of that line, free in the grid; else he keeps his old post
+        q.PostX[m] = best.X; q.PostZ[m] = best.Y; var node = _g.NodeOn(best.X, best.Y); q.PostNode[m] = node == Footing.Nowhere ? -1 : node; q.PostYaw[m] = float.NaN; PostsFresh(q);
         if ((uint)i < (uint)_careKind.Length) _careKind[i] = CareNone; // his own cover spot was for the old place
         if (_task[i].Duty == Duty.Hold) { _task[i].X = best.X; _task[i].Z = best.Y; _task[i].Node = q.PostNode[m]; }
+    }
+
+    /// <summary>v0.3.1 (plan 01 G and 3.4, 05 M-k), the sergeant's look (his own squad only): men whose post was a dry trench place that is now filled in or flooded, or whose post is where
+    /// the bugs keep hitting, are settled again once; the whole squad settles again when it first sees bugs, or its men first come under fire while its cover is poor.</summary>
+    private void Restless(Squad q)
+    {
+        var k = q.I; if ((uint)k >= (uint)_sgDug.Length) return; var dug = 0UL; var redo = 0UL; var shell = _sgShellDone[k]; var pressed = false; float cover = 0; var men = 0; var dir = new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc));
+        for (var m = 0; m < Math.Min(q.Count, 64); m++)
+        {
+            ref var b = ref _b[q.First + m]; if (!b.Able || b.Broken) continue; var x = q.PostX[m]; var z = q.PostZ[m]; if (!float.IsFinite(x) || !float.IsFinite(z)) continue; var bit = 1UL << m;
+            if (IsDug(x, z) && !IsFlooded(x, z)) dug |= bit; else if ((_sgDug[k] & bit) != 0) redo |= bit; // G: it was a dry trench place, now it isn't
+            if (ShelledSpot(q, new Vector2(x, z))) { if ((shell & bit) == 0) { redo |= bit; shell |= bit; } } else shell &= ~bit; // M-k: once
+            if (b.Press > (_d.SelfCare?.Crouch ?? 0.2f)) pressed = true; cover += Math.Clamp(Score(x, z, dir) / 1.1f, 0, 1); men++;
+        }
+        _sgDug[k] = dug; _sgShellDone[k] = shell; _sgRedo[k] |= redo; var seen = q.SeenN > 0; var poor = men > 0 && cover / men < _d.Commands.LowCover;
+        if (q.PlanSettled && (seen && !q.HadSeen || pressed && !_sgPressed[k] && poor)) { q.PlanSettled = false; _sgSettled[k] = 0; } // 3.4: one look now, then the usual timers
+        q.HadSeen = seen; _sgPressed[k] = pressed;
     }
 
     // ---- the hurt to the rear rank

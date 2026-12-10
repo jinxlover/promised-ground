@@ -162,10 +162,13 @@ public sealed partial class BattleSim
             {
                 var a = n * MathF.Tau / many + ring * 0.37f; var p = post + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(p.X) > edge || MathF.Abs(p.Y) > edge || _g.Stuck(p.X, p.Y) || _g.Lip(p.X, p.Y)) continue; // v0.1.1 item 18: never on a trench's lip
                 var dug = _w is not null && IsDug(p.X, p.Y); if (trenchOnly && !dug) continue; if (_w is not null && dug && IsFlooded(p.X, p.Y)) continue; if (InDanger(p.X, p.Y) || Taken(q, i, p)) continue;
-                var score = Score(p.X, p.Y, face) - 0.06f * r; if (score > bs) { bs = score; best = p; found = true; }
+                var score = Score(p.X, p.Y, face) - 0.06f * r - (_w is not null && ShelledSpot(q, p) ? 1 : 0); /* v0.3.1 (plan 05 M-k): not where the bugs keep hitting */ if (score > bs) { bs = score; best = p; found = true; }
             }
         }
-        return found ? best : null;
+        if (!found) return null;
+        // v0.3.1 (plan 01 2B, 2C): a dug spot is the even place of its line, taken by compare-and-swap so two men thinking at once never take one place; none free: no move.
+        if (_w is not null && IsDug(best.X, best.Y)) { if (!TrenchSnap(best, -1, i, out var at, out var line, out var place) || !ClaimPlace(line, place, i)) return null; best = at; }
+        return best;
     }
 
     /// <summary>A mate of his has his post or care spot near p, or (v0.3.1, plan 01 2B) a man of any other squad stands or goes there (the post grid). Near: the gap of the place
