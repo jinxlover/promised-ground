@@ -178,6 +178,9 @@ public sealed class WarBar : IPlayPart
         if (k.Locked != "") { Say("Needs Research"); return; } _takeUp = false; c.Planning = k.Number; EndLine(); EndAim(); c.Deeds.Did("pick " + k.Name);
     }
     private void Drop(PlayContext c) { c.Planning = -1; EndLine(); EndAim(); Places.GhostHand.Clear(); _over = -1; }
+    /// <summary>v0.3.3 (v033-panel, review 1): the tool put back by hand (right click or Esc). A rifle squad's list goes with it, so the squad takes orders again at once (its list
+    /// holds G, H, M, F, Z, X, C, V and eats the next right click while open); an engineer's list stays open for the next pick, as before.</summary>
+    private void PutBack(PlayContext c) { Drop(c); if (_for == "squad") _open = false; }
     private void EndAim() { _leftAt = null; _aimAt = null; _aiming = false; }
     private void EndLine() { _from = null; _before = null; _fromJoint = false; _endSnap = SnapTo.None; _pieces = 0; }
     /// <summary>v0.1.2 (entrench W2, the Engineers bug): pieces of the line being drawn already given; the next ones wait their turn after them (Order.Then).</summary>
@@ -188,8 +191,8 @@ public sealed class WarBar : IPlayPart
     {
         if (Planned(c) is not { } k) { Drop(c); return; }
         var line = k.Does.IsLine();
-        if (input.Take("Escape")) { EndAim(); if (line && _from is not null) EndLine(); else Drop(c); return; }
-        if (input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (line && _from is not null) EndLine(); else Drop(c); return; } // a line: first the chain ends, then the tool goes; a building: put back
+        if (input.Take("Escape")) { EndAim(); if (line && _from is not null) EndLine(); else PutBack(c); return; }
+        if (input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (line && _from is not null) EndLine(); else PutBack(c); return; } // a line: first the chain ends, then the tool goes; a building: put back
         if (input.RightReleased) input.RightReleased = false; if (input.RightDown) input.RightDown = false;
         if (!input.Ctrl && input.Take("R")) { var way = input.Shift ? -1 : 1; _yaw += way * TurnStep; } // Build 5: R a quarter on, Shift+R a quarter back
         _at = input.OverPanel ? null : c.Ground(input.Mouse); _straight = line && input.Shift; if (line) Aim(c, k, input); else if (_at is { } free) { _at = LineDraw.OnGrid(free, Drawing(c).Grid); if (_aimAt is null) Over(c, k); } // Build 5: free buildings on the world grid; v0.1.2: over the kind it improves, on it

@@ -23,6 +23,9 @@ public sealed partial class WarPanels
     private const float BarDoubleClick = 0.35f; // as the commands' double click
 
     /// <summary>The Make bar, drawn each frame in a human war (WarPanels.Draw, the humans' branch, while the research tree and Records are shut).</summary>
+    /// <summary>v0.3.3 (v033-panel, review 3): the bottom edge of the Make bar as last drawn (0: never drawn), in points: where the F1 counts panel first opens, so the two never overlap.</summary>
+    internal static float MakeBarBottom;
+
     private void MakeBar(PlayContext c, IUi ui, IWar w)
     {
         if (ui is not Ui u) return; // the tests' paper: the ship's panel has the same tiles
@@ -40,6 +43,7 @@ public sealed partial class WarPanels
             _barAt[k] = new Vector2(x, y); x += tile; wide = MathF.Max(wide, x);
         }
         var tall = y + tile; var at = new Vector2(MathF.Max(0, look.Left), UiStyle.TopBar + MathF.Max(0, look.Top));
+        MakeBarBottom = at.Y + tall + 2 * UiStyle.Pad; // the F1 counts panel opens below it (SettingsPart.Tell)
         if (ui.Panel("make bar", "", at, new Vector2(wide + 2 * UiStyle.Pad, tall + 2 * UiStyle.Pad), false))
         {
             var o = u.Reserve(wide, tall).At; if (!ReferenceEquals(_barNamesOf, _makes)) { _barNamesOf = _makes; _barNames = new string[_makes.Count]; } // the tiles' names, made once a list

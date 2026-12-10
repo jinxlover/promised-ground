@@ -8,7 +8,7 @@ namespace Dirtside.Play;
 // Shift keeps it in hand; right click or Esc puts it away. One thing in hand at a time: picking a call puts the guns' aim away, and G puts a call away (its own hand replaces this one).
 // v0.3.3 (v033-panel, P2): the calls key lights the bar for ONE pick. Before, nothing but the calls key put it out, so after the first Y it stayed lit for the rest of the war and the number
 // keys 1 to 4 were calls, never groups (the lead's run: the second Y put it out, and the 1 that followed went to the group key). Now it goes out when a call is picked (a number or a tile),
-// the calls key again, Esc (taken), any mouse press off the tiles (not taken: the click does its own job too), G, or interface.json calls.litSeconds with no pick (0: never by time; the
+// the calls key again, Esc (taken), any mouse press (not taken: the click does its own job too; a tile click also picks its call), G, or interface.json calls.litSeconds with no pick (0: never by time; the
 // clock is CallMarks'). While lit, 1 to N pick (N the calls shown, at most 9); the other numbers stay group keys. Caps Lock (W A S D) goes the same way (GLFW names it "CapsLock").
 public sealed partial class Commands
 {
@@ -39,12 +39,13 @@ public sealed partial class Commands
     }
 
     /// <summary>v0.3.3 (v033-panel, P2): in Press, right after the taps and before G and Esc: while the bar is lit, Esc puts it out (and is taken: it opens no menu and lets nothing go),
-    /// any mouse press that is not on a tile puts it out (CallMarks, before the hands, has eaten the tile clicks; the press still does its own job), and G puts it out (the guns' aim opens).</summary>
+    /// any mouse press puts it out (input.Clicked: seen even when the build tool, a panel or the small map took the click first; a click on a call tile picks that call as well,
+    /// CallKeys after this), and G puts it out (the guns' aim opens).</summary>
     private void CallBarOut(PlayContext c, PlayInput input)
     {
         var aim = CallAim.Of(c); if (!aim.Bar) return;
         if (input.Take("Escape")) { aim.Bar = false; aim.LitFor = 0; return; }
-        if (input.LeftPressed || input.RightPressed || !input.Ctrl && !input.Alt && !c.BarOpen && input.Pressed.Contains(c.Map["artillery"])) { aim.Bar = false; aim.LitFor = 0; }
+        if (input.Clicked || !input.Ctrl && !input.Alt && !c.BarOpen && input.Pressed.Contains(c.Map["artillery"])) { aim.Bar = false; aim.LitFor = 0; }
     }
 
     partial void CallHand(PlayContext c, PlayInput input)

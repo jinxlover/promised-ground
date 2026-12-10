@@ -121,7 +121,7 @@ public sealed class SettingsPart : IPlayPart
 
     private void Tell(PlayContext c, IUi ui)
     {
-        if (ui.Panel("settings counts", "This battle so far", new Vector2(8, 52), new Vector2(330, 0)))
+        if (ui.Panel("settings counts", "This battle so far", new Vector2(8, MathF.Max(52, WarPanels.MakeBarBottom + 8)), new Vector2(330, 0)))
         {
             var k = Counts; ui.Text(FormattableString.Invariant($"{c.Time / 60:0.0} minutes")); ui.Text($"Shells used: {k.Shells} howitzer, {k.Bombs} mortar"); ui.Space(6); ui.Text("Bugs killed by", Dim, 14); for (var i = 0; i < k.Bugs.Length; i++) if (k.Bugs[i] > 0) ui.Text($"{SettingsCounts.Names[i]}: {k.Bugs[i]}", null, 14);
             ui.Space(6); ui.Text("People killed by", Dim, 14); for (var i = 0; i < k.Men.Length; i++) if (k.Men[i] > 0) ui.Text($"{(i < (int)SettingsCounts.Cause.Bursting ? "Own " + SettingsCounts.Names[i].ToLowerInvariant() : SettingsCounts.Names[i])}: {k.Men[i]}", null, 14);

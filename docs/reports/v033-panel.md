@@ -38,5 +38,12 @@ No `View.cs`, `WarView.cs` or `SideView.cs` change. Nothing new on the wire, no 
 - The lit bar also goes out whenever it can't be seen (big map, research tree, first person).
 - A call's whole cell (tile, name, price) takes the click, not only the tile.
 
+## Review fixes (all three findings confirmed and fixed)
+1. A squad's list stayed open after its trench tool was put back, holding G H M F Z X C V and eating the next right click. Now right click or Esc that puts the tool back
+   also closes a squad's list (`WarBar.PutBack`); engineers' lists stay open as before (plan choice 6).
+2. A click that the build tool (or a panel, or the small map) took first never reached `CallBarOut`, so the lit bar stayed lit. New `PlayInput.Clicked` (set by `Hands`,
+   never cleared by users; `Bare` blanks it) is what `CallBarOut` reads now. CONTROLS 1i.2 line reworded to match.
+3. The F1 "This battle so far" panel first opens below the Make bar (`WarPanels.MakeBarBottom`), not under it.
+
 ## Commits
 `053b6006` code; the docs commit after it (see git log).

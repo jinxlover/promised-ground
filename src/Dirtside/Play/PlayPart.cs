@@ -166,6 +166,9 @@ public sealed class PlayInput
     public readonly List<string> Pressed = []; public readonly HashSet<string> Held = [];
     /// <summary>The mouse is over a panel: nothing on the ground should answer.</summary>
     public bool OverPanel;
+    /// <summary>v0.3.3 (v033-panel, review 2): a mouse button went down this frame. Set by the hands and never cleared by whoever uses the click, so a part that only needs to know
+    /// a click happened (the lit call bar going out) still sees one an earlier part has taken.</summary>
+    public bool Clicked;
     public bool Take(string key) => Pressed.Remove(key);
 }
 
