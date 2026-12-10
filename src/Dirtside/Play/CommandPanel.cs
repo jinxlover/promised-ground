@@ -388,10 +388,18 @@ public sealed partial class Commands
     private Vector2 _cardPress; private int _cardPressId = -1; private float _cardPressAt = -9;
     private bool Cards(PlayContext c, PlayInput input)
     {
-        _cardOver = -1; if (!_panelShown || _cardN == 0 || input.OverPanel) return false; if (TotalsClick(c, input)) return true; var m = input.Mouse;
+        _cardOver = -1; if (!_panelShown || _cardN == 0 || input.OverPanel) return false; var m = input.Mouse;
+        // v0.3.2 (playtest, item 8; review): the second click of a double click, tested first by the man and the spot of the first: the strip holds only him since then and has moved
+        // and shrunk, so the spot may lie on no card (or outside the strip). He is followed whatever is under the mouse now.
+        if (input.LeftPressed && !input.Shift && !input.Ctrl && _cardPressId >= 0 && _now - _cardPressAt < DoubleClick && Vector2.Distance(_cardPress, m) < ClickPixels)
+        {
+            var id = _cardPressId; _cardPressId = -1; if (c.Battle.CopyMan(id, out _)) { ClearAll(); AddMan(id, c.Battle.GroupOf(id)); _clickedMan = id; FollowBody(c, id); c.Deeds.Did("select card"); }
+            _at = null; Take(input); return true;
+        }
+        if (TotalsClick(c, input)) return true;
         if (m.X < _cardAt.X || m.Y < _cardAt.Y || m.X > _cardAt.X + PanelWide || m.Y > _cardAt.Y + (_cardN + _cardPer) / _cardPer * (_cardSize.Y + Look.Profile.Gap) + 4) return false;
         for (var k = 0; k < _cardN; k++) { var p = CardAt(k); if (m.X >= p.X && m.Y >= p.Y && m.X < p.X + _cardSize.X && m.Y < p.Y + _cardSize.Y) { _cardOver = k; break; } }
-        if (input.LeftPressed && _cardOver >= 0 && input.Ctrl) { Narrow(c, _cardIds[_cardOver], input.Shift); _cardPressId = -1; } /* v0.1.2 (rtsui, gap 29): Ctrl keeps his job, Ctrl+Shift drops it */ else if (input.LeftPressed && _cardOver >= 0 && !input.Shift && _cardPressId >= 0 && _now - _cardPressAt < DoubleClick && Vector2.Distance(_cardPress, m) < ClickPixels) { var id = _cardPressId; ClearAll(); AddMan(id, c.Battle.GroupOf(id)); _clickedMan = id; FollowBody(c, id); _cardPressId = -1; c.Deeds.Did("select card"); } /* v0.3.2 (playtest, item 8): the second click of a double click: the card list holds only him now, so the man of the first click is followed, whatever card is under the mouse */
+        if (input.LeftPressed && _cardOver >= 0 && input.Ctrl) { Narrow(c, _cardIds[_cardOver], input.Shift); _cardPressId = -1; } /* v0.1.2 (rtsui, gap 29): Ctrl keeps his job, Ctrl+Shift drops it */
         else if (input.LeftPressed && _cardOver >= 0) { var id = _cardIds[_cardOver]; var g = c.Battle.GroupOf(id); _cardPressId = input.Shift ? -1 : id; _cardPress = m; _cardPressAt = _now; if (input.Shift) { ToMen(c); if (ManAt(id) is >= 0 and var at) RemoveManAt(at); } else { ClearAll(); AddMan(id, g); _clickedMan = id; KitPanel.Opened = true; /* v0.1.2 (sergeant W5): his kit, bottom right (KitPanel.cs) */ } c.Deeds.Did("select card"); }
         _at = null; Take(input); return true;
     }

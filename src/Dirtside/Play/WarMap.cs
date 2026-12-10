@@ -113,7 +113,7 @@ public sealed partial class WarMap : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         if (c.Direct != DirectView.None) { c.MapOpen = false; return; } // Build 5 (owner): first person hides the commander's map and panels; T back brings them
-        c.MapOpen = _open; _window = ui.Size; if (c.Sight is not { } s || c.War is not { } war || c.ResearchOpen && !_open) return; _me = BugUi.Me(c); if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } dd }) _psy = dd.Hive.LinkPsybug; if (war.Tick - _asked >= 20) { Ask(war); Worked(s); } Lay(s);
+        c.MapOpen = _open; _window = ui.Size; if (c.Sight is not { } s || c.War is not { } war || c.ResearchOpen && !_open) return; _me = BugUi.Me(c); if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } dd }) _psy = dd.Hive.LinkPsybug; if (war.Tick - _asked >= 20) { Ask(war); Worked(s); Living(c); } Lay(s);
         if (_open) ui.Box(Vector2.Zero, ui.Size, new Vector4(0.002f, 0.002f, 0.0025f, 0.75f)); ui.Box(_at - new Vector2(3, 3), _size + new Vector2(6, 6), Frame, UiStyle.Round); Edges(ui, _at - new Vector2(3, 3), _size + new Vector2(6, 6)); var half = (float)s.Half; var a = OnMap(_at); var b = OnMap(_at + _size); ui.Land(_at, _size, new Vector4(a.X / half + 1, a.Y / half + 1, b.X / half + 1, b.Y / half + 1) / 2, 1);
         c.Labels.Keep(_at, _size); ui.Call("map.small", _at, _size); Things(c, ui, war, s, _open);
         if (_open) { if (Bugs) BugLegend(ui, war, s); else Legend(c, ui, war, s); LayerButtons(ui); } else { Compass(c, ui); var hint = _at + new Vector2(Little - 40, Little + 6); ui.TextAt(hint, "L: map", Bone with { W = 0.6f }, 12); c.Labels.Keep(hint, new Vector2(40, 16)); } // v0.1.3 (playtest #26, #40): the hint under the frame, where no mark on the map can sit on it // v0.1.2 (rtsui): the compass, the layers
@@ -134,6 +134,14 @@ public sealed partial class WarMap : IPlayPart
             for (var i = 0; i < _patchesN && i < _worked.Length; i++) { ref readonly var p = ref _patches[i]; if (p.Found && (b.X - p.X) * (b.X - p.X) + (b.Z - p.Z) * (b.Z - p.Z) <= p.Radius * p.Radius) _worked[i] = true; }
         }
     }
+    /// <summary>v0.3.2 (playtest, item 3; review): which of our groups still have a living man (wounded and asleep count), every second with the rest, so a squad lying down
+    /// keeps its mark where its last able man stood; a fixed array, no garbage. Numbers past its end are drawn as before (by able men).</summary>
+    private readonly bool[] _living = new bool[2048];
+    private void Living(PlayContext c)
+    {
+        Array.Clear(_living); foreach (ref readonly var b in c.Battle.Bodies) if (b.Side == _me && b.Act is not Act.Dead && c.Battle.GroupOf(b.Id) is >= 0 and var g && g < _living.Length) _living[g] = true;
+    }
+    private bool Lives(in GroupInfo g) => g.Able > 0 || g.Number >= 0 && g.Number < _living.Length && _living[g.Number];
     /// <summary>v0.3.2 (playtest, item 3): our people on the map: squads a bright blue, guns steel grey (bone is the selected), vehicles larger.</summary>
     private static readonly Vector4 SquadInk = new(0.40f, 0.70f, 1.0f, 1), GunInk = new(0.62f, 0.66f, 0.70f, 1);
 
@@ -179,7 +187,7 @@ public sealed partial class WarMap : IPlayPart
         FireLines(c, ui, war, k); CallRings(c, ui, war, k); // v0.3.2 (contract; WarMapV032.cs): v032-guns' fire marks, v032-orbit's calls on their way
         foreach (ref readonly var g in s.Groups)
         {
-            if (g.Side != _me || g.Able == 0 || !Shows(MapLayer.Ours)) continue; var q = OnWindow(new(g.X, g.Z)); if (!Inside(q, 4)) continue; var mine = chosen.Contains(g.Number); if (mine && Vector2.Distance(new(g.X, g.Z), new(g.ToX, g.ToZ)) > 20) Stroke(ui, q, OnWindow(new(g.ToX, g.ToZ)), Bone with { W = 0.7f }, 1.2f); var machine = g.Kind is GroupKind.Vehicle or GroupKind.Plough; var r = (machine ? Look.Vehicle : Look.Unit) * k; ui.Box(q - new Vector2(r + 1.4f), new Vector2(2 * r + 2.8f), new Vector4(0, 0, 0, 0.9f), 0); ui.Box(q - new Vector2(r), new Vector2(2 * r), mine ? Bone : g.Kind == GroupKind.Engineers ? Amber : g.Kind is GroupKind.Howitzers or GroupKind.Mortars ? GunInk : SquadInk, 0); /* v0.3.2 (playtest, item 3): larger, brighter, every group of ours always */
+            if (g.Side != _me || !Lives(g) || !Shows(MapLayer.Ours)) continue; var q = OnWindow(new(g.X, g.Z)); if (!Inside(q, 4)) continue; var mine = chosen.Contains(g.Number); if (mine && Vector2.Distance(new(g.X, g.Z), new(g.ToX, g.ToZ)) > 20) Stroke(ui, q, OnWindow(new(g.ToX, g.ToZ)), Bone with { W = 0.7f }, 1.2f); var machine = g.Kind is GroupKind.Vehicle or GroupKind.Plough; var r = (machine ? Look.Vehicle : Look.Unit) * k; ui.Box(q - new Vector2(r + 1.4f), new Vector2(2 * r + 2.8f), new Vector4(0, 0, 0, 0.9f), 0); ui.Box(q - new Vector2(r), new Vector2(2 * r), mine ? Bone : g.Kind == GroupKind.Engineers ? Amber : g.Kind is GroupKind.Howitzers or GroupKind.Mortars ? GunInk : SquadInk, 0); /* v0.3.2 (playtest, item 3): larger, brighter, every group of ours always */
         }
         foreach (ref readonly var f in s.Fights) { if (f.Heat < 8) continue; var q = OnWindow(new(f.X, f.Z)); if (!Inside(q, 8)) continue; var r = (5 + 2 * MathF.Sin(_now * 6)) * k; for (var i = 0; i < 4; i++) { var t = i * MathF.PI / 4; var d = new Vector2(MathF.Cos(t), MathF.Sin(t)) * r; ui.Line2(q - d, q + d, Amber, 1.6f); } }
         if (_now - _sentAt < 1) { var q = OnWindow(_sent); Circle(ui, q, (3 + 10 * (_now - _sentAt)) * k, Bone with { W = 1 - (_now - _sentAt) }, 2); }

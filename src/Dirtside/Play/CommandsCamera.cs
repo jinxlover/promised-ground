@@ -87,11 +87,19 @@ public sealed partial class Commands
         var twice = _number == k && _now - _lastNumber < DoubleClick; _number = k; _lastNumber = _now;
         if (_saved[k] is { Length: > 0 } kept && AnyAlive(kept)) { ClearAll(); c.ChosenBuildings.Clear(); foreach (var s in kept) if (Find(s) is >= 0 and var i && _g[i].Able > 0) _chosen.Add(s); _seek = true; c.Deeds.Did("group pick"); if (twice) GoSee(c); return; }
         if (HousesAlive(c, k) > 0) { ClearAll(); c.ChosenBuildings.Clear(); foreach (var h in _houses[k]) if (c.War!.Building(h, out var b) && !b.Ruin) { if (c.ChosenBuildings.Count == 0) c.ChosenBuilding = h; c.ChosenBuildings.Add(h); } if (c.ChosenBuildings.Count == 1) c.ChosenBuildings.Clear(); if (twice) LookAtHand(c); c.Deeds.Did("group pick"); return; }
-        // v0.3.2 (playtest, item 4): the rule: an empty key keeps the hand. Nothing in hand, no building, nor the camera is touched; a key whose groups or buildings are all gone is emptied.
-        if (_saved[k] is { Length: > 0 }) _saved[k] = []; if (_houses[k] is { Length: > 0 }) _houses[k] = [];
-        Say($"Nothing on {k}. Ctrl+{k} sets it");
+        // v0.3.2 (playtest, item 4): the rule: an empty key keeps the hand. Nothing in hand, no building, nor the camera is touched. A key is emptied only when every group on it is
+        // gone (no living man left) and every building on it is a ruin; a squad lying wounded keeps its number and says so (review: Able 0 is not dead).
+        var waiting = _saved[k] is { Length: > 0 } held && AnyLiving(c, held);
+        if (!waiting && _saved[k] is { Length: > 0 }) _saved[k] = []; if (_houses[k] is { Length: > 0 }) _houses[k] = [];
+        Say(waiting ? $"None able on {k}" : $"Nothing on {k}. Ctrl+{k} sets it");
     }
     private bool AnyAlive(int[] kept) { foreach (var s in kept) if (Find(s) is >= 0 and var i && _g[i].Able > 0) return true; return false; }
+    /// <summary>v0.3.2 (playtest, review): any group of these still listed with a living man in it (down, asleep or able): once a key press, over the bodies, no garbage.</summary>
+    private bool AnyLiving(PlayContext c, int[] kept)
+    {
+        foreach (ref readonly var b in c.Battle.Bodies) if (b.Act is not Act.Dead && c.Battle.GroupOf(b.Id) is >= 0 and var g && Array.IndexOf(kept, g) >= 0 && Find(g) >= 0) return true;
+        return false;
+    }
     private int HousesAlive(PlayContext c, int k) { if (c.War is not { } w) return 0; var n = 0; foreach (var h in _houses[k]) if (w.Building(h, out var b) && !b.Ruin) n++; return n; }
 
     /// <summary>Gap 27: Alt+number keeps what is in hand on that number and takes it off every other number.</summary>
