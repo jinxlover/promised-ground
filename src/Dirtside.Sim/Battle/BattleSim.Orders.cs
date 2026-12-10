@@ -143,7 +143,7 @@ public sealed partial class BattleSim
             if (guns == 0 && _w is not null) continue; x /= guns; z /= guns; var most = guns * (y.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds);
             into[n++] = new GroupInfo(Infantry + k, Side.Humans, y.Mortar ? GroupKind.Mortars : GroupKind.Howitzers, x, z, y.Firing ? y.Plan.Mid.X : x, y.Firing ? y.Plan.Mid.Y : z, men, full, Math.Clamp(rounds / (float)Math.Max(1, most), 0, 1), men == 0 ? 0 : Math.Clamp(nerve / men / _d.People.Nerve, 0, 1), y.Player, Doing(y, men, rounds)) { Packed = _w is null ? 0 : PackedOf(y) }; // v0.1.2 (artillery W2)
         }
-        var told = _online is null ? HivePlayed : BugEyes; /* v0.3: online, the nests' goals only to the bugs' own eyes */ foreach (var h in _houses) { if (n == into.Length) break; if (h.Spare && h.Used == 0) continue; into[n++] = new GroupInfo(Infantry + _batteries.Length + h.I, Side.Bugs, GroupKind.Household, h.X, h.Z, told ? h.GoX : h.X, told ? h.GoZ : h.Z, h.Able, h.Spare ? h.Used : h.Count, 1, 1, h.Player, told ? Doing(h) : "?"); }
+        var told = _online is null ? HivePlayed : BugEyes; /* v0.3: online, the nests' goals only to the bugs' own eyes */ foreach (var h in _houses) { if (n == into.Length) break; if (h.Spare && h.Used == 0) continue; into[n++] = new GroupInfo(Infantry + _batteries.Length + h.I, Side.Bugs, GroupKind.Household, h.X, h.Z, told ? h.GoX : h.X, told ? h.GoZ : h.Z, h.Able, h.Spare ? h.Used : h.Count, 1, 1, h.Player, told ? Doing(h) : "?", Flight: FlightHouse(h)); /* v0.3.3 (contract; v033-bomber) */ }
         return FarAsking ? OwnGroupsOnly(into, n) : n; // v0.3: the far side's panel lists hold only its own groups
     }
 

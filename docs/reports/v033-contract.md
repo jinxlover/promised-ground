@@ -17,6 +17,7 @@ ignored, every new data block unread). The three new bug kinds are in `bodies.js
 - `src/Dirtside.Sim/SideView.cs`: `BugNow` + Grown, GrowNext, DeadHome, DeadNeed, Growing, GrowPart; `NestNow` + Lychs, LychsBelow; `IBugWar.LychCost`; `LessonNow.Why` 6 (doc).
 - `src/Dirtside.Sim/Orders.cs`: `OrderKind` + Lych, Pit, Grow; `GroupInfo.Flight`.
 
-**Commits:** `fc0bba0b` (rules), `ebe52142` (window and online), `37274763` (data, PROTOCOL 4), `76db0574` (KeptOut), and the docs commit after it.
+**Commits:** `fc0bba0b` (rules), `ebe52142` (window and online), `37274763` (data, PROTOCOL 4), `76db0574` (KeptOut), `a15893c3` (docs), and this report's commit
+(GroupInfo.Flight set in CopyGroups). **Every track branches from this report's commit, the tip of `main-dirtside` after the contract.**
 
 **For the joiner:** join order playtest, panel, ages, pit, hill, bomber, perf. Append-only enums and lists keep both sides. The contract file wins over a plan on any name or number.
