@@ -123,8 +123,10 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     private readonly List<KindDraw?> _twoOf = [], _twoRuinOf = [];
     private KindDraw? Pick(KindDraw? k, int kind, int id) => (id & 1) == 1 && kind < _twoOf.Count && _twoOf[kind] is { Model: not null } two ? two : k;
 
+    private int _span = 1; private float _busyEase = 0.12f, _fullEase = 0.4f;
     public void OnTick(LiveContext c)
     {
+        _span = Math.Clamp(c.Span, 1, 64); _busyEase = 1f - MathF.Pow(1f - 0.12f, _span); _fullEase = 1f - MathF.Pow(1f - 0.4f, _span); // v0.3.3 (v033-perf 4a): a tick's easing, over the ticks this picture tick covers
         var places = c.Sim.Places;
         if (places.Length == 0 && (_test is not null || _count == 0 && c.Sim is StandIn)) { _test ??= TestBastion.Build(); places = _test.Value.Places; }
         else if (_test is not null) { _test = null; _ofSim.Clear(); _sizes.Clear(); _ruinOf.Clear(); _roofOf.Clear(); _filledOf.Clear(); _twoOf.Clear(); _twoRuinOf.Clear(); _count = 0; _cutStale = true; }
@@ -155,7 +157,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
             var age = (int)(v.RuinAge * 64); // Build 5 (buildings-wire W4): a ruin sinks and crumbles in steps of a 64th of ruins.fade
             if (h.New || h.Version != v.Version || h.Age != age) { h.Version = v.Version; h.Age = age; h.New = false; k.StillChanged = true; _extrasChanged = true; h.Y = c.Sim.Ground(v.X, v.Z); if (_ruinOf[v.Kind] is { } r) r.StillChanged = true; if (_roofOf[v.Kind] is { } f) f.StillChanged = true; if (_twoRuinOf[v.Kind] is { } r2) r2.StillChanged = true; }
             if (k.Model is { Grown: true } && GrownLook.Step(ref h.Grow, v.Built)) k.StillChanged = true; // v0.1.1 (bugwire W1): a grown work's growth, eased between the twentieths
-            h.OldBusy = h.Busy; h.OldFull = h.Full; h.OldPhase = h.Phase; h.Busy += (v.Busy - h.Busy) * 0.12f; h.Full += (v.Full - h.Full) * 0.4f; h.Phase += v.Built >= 1 && v.Health > 0.3f ? MathF.Max(h.Busy, k.Idle) / ISimView.TicksPerSecond : 0;
+            h.OldBusy = h.Busy; h.OldFull = h.Full; h.OldPhase = h.Phase; h.Busy += (v.Busy - h.Busy) * _busyEase; h.Full += (v.Full - h.Full) * _fullEase; h.Phase += v.Built >= 1 && v.Health > 0.3f ? MathF.Max(h.Busy, k.Idle) * _span / ISimView.TicksPerSecond : 0; // v0.3.3 (v033-perf 4a): over a 2x/4x batch's ticks
         }
         CrateFills(c); // v0.1.2 (crates W2): each crate's bays (Crowd/CrateDraw.cs)
         CutTick(c); // v0.1.2 (cutaway W3): the enterable buildings, our men's floors in them, flags and eggs (PlacesPart.Cut.cs)

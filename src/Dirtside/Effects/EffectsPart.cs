@@ -87,7 +87,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
 
     public void OnTick(LiveContext c)
     {
-        Follow(c); _mapped = false; _volumes.Now = c.TickTime; var all = c.Sim.Happenings; var bodies = c.Sim.Bodies; var hitsLeft = 120; var war = c.Sim as IWar;
+        Follow(c); _mapped = false; _volumes.Now = c.TickTime; var all = c.Sim.Happenings; var bodies = c.Sim.Bodies; var hitsLeft = 120 * Math.Clamp(c.Span, 1, 64); /* v0.3.3 (v033-perf 4a): a tick's worth each tick of a 2x/4x batch */ var war = c.Sim as IWar;
         for (var n = 0; n < all.Length; n++)
         {
             ref readonly var h = ref all[n]; if (war is not null && war.Hides(h)) continue; /* Build 5 (item 14): nothing of a bug nobody of ours watches */ var at = c.TickTime + h.At / ISimView.TicksPerSecond;
