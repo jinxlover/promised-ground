@@ -18,6 +18,8 @@ public sealed partial class BattleSim
     [Save.Made("made again every tick")] private int _pgGen;
     /// <summary>By squad: the tick its posts were last written (orders, settling). Fresh squads are read live, not from the grid. Any thread writes only its own squad's.</summary>
     [Save.Made("made again every tick")] private int[] _pgFresh = [];
+    /// <summary>How many squads are fresh this tick (0: the live scan is skipped).</summary>
+    [Save.Made("made again every tick")] private int _pgFreshN;
     /// <summary>Trench places claimed since the grid was made: key (generation, line number x 4096 + place), and who.</summary>
     [Save.Made("made again every tick")] private readonly long[] _pcKey = new long[4096]; [Save.Made("made again every tick")] private readonly int[] _pcBy = new int[4096];
     /// <summary>FillTrench is laying its set now: Held skips the set's own old places.</summary>
@@ -34,6 +36,7 @@ public sealed partial class BattleSim
     {
         if (_w is null) return; var n = Infantry; if (_pgFresh.Length != _squads.Length) _pgFresh = new int[_squads.Length];
         if (_shAt.Length != n * ShellRing) { _shX = new float[n * ShellRing]; _shZ = new float[n * ShellRing]; _shAt = new int[n * ShellRing]; Array.Fill(_shAt, -100000); }
+        _pgFreshN = 0; for (var k = 0; k < _pgFresh.Length; k++) if (_pgFresh[k] == (int)_tick) _pgFreshN++;
         _pgGen++; if (_pgGen == int.MaxValue) { _pgGen = 1; Array.Clear(_pgStamp); Array.Clear(_pcKey); }
         for (var k = 0; k < n; k++)
         {
@@ -54,7 +57,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The squad's posts were written now: read live until the grid is made again. Any thread (its own squad only).</summary>
-    private void PostsFresh(Squad q) { if ((uint)q.I < (uint)_pgFresh.Length) _pgFresh[q.I] = (int)_tick; }
+    private void PostsFresh(Squad q) { if ((uint)q.I < (uint)_pgFresh.Length && _pgFresh[q.I] != (int)_tick) { _pgFresh[q.I] = (int)_tick; Interlocked.Increment(ref _pgFreshN); } }
     private bool IsFresh(int k) => (uint)k < (uint)_pgFresh.Length && _pgFresh[k] == (int)_tick;
 
     /// <summary>Anyone of ours, of any squad but exceptSq (and, while FillTrench lays, its set), stands or goes within gap of p, other than man exceptBody. Any thread, reads only.</summary>
@@ -71,7 +74,7 @@ public sealed partial class BattleSim
             }
         }
         // Squads laid or settled this tick: their posts as they are now.
-        for (var k = 0; k < Infantry; k++)
+        if (Volatile.Read(ref _pgFreshN) > 0) for (var k = 0; k < Infantry; k++)
         {
             if (k == exceptSq || !IsFresh(k) || _filling && InFill(k)) continue; var q = _squads[k]; if (q.Able == 0 || (q.X - p.X) * (q.X - p.X) + (q.Z - p.Y) * (q.Z - p.Y) > 150 * 150) continue;
             for (var m = 0; m < q.Count; m++)
