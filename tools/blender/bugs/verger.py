@@ -150,8 +150,8 @@ def work(an):
     drop = lambda u, p: (lambda x: np.exp(-5 * x) * np.sin(min(x * 2.2, 1) * np.pi))(((u + p) % .5) / .5)
     def f(t, u):
         P = Pose(an); w = lambda k, p=0.: np.sin(2 * np.pi * (k * u + p)); gait(an, P, u, speed, T, duty, ph, lift * S); d = drop(u, .02) - .15
-        P.pos = P.pos + A(.008 * w(2, .1), -.02 * w(1, .05), -c["bob"] * 2.4 * d - .05) * S; P.rot = A(-.03 * w(1, .05), .06 + .025 * d, .05 * w(1, .3))
-        P.add("neck", (0, .10, .22 * w(1))); P.add("head", (.06 * w(1), .12, .30 * w(1, .05)))           # boards low; the head swings one way and back each cycle
+        P.pos = P.pos + A(.008 * w(2, .1), -.02 * w(1, .05), -c["bob"] * 2.4 * d - .05) * S; P.rot = A(-.03 * w(1, .05), .012 + .02 * d, .05 * w(1, .3))
+        P.add("neck", (0, .03, .22 * w(1))); P.add("head", (.06 * w(1), .02, .30 * w(1, .05)))           # the share skimming the ground; the head swings one way and back each cycle
         P.add("abd_a", (0, -.04 * (drop(u, -.06) - .15), -.05 * w(1, -.04))); P.add("abd_b", (0, -.07 * (drop(u, -.12) - .15), -.07 * w(1, -.12))); plates(P, lambda i: .5 + 2.4 * drop(u, -.03 - .04 * i), .05)
         jaws(P, .1 + .06 * w(4)); mouth(P, t, T); feelers(P, t, T, .4)
         for sd, q in (("l", 0.), ("r", .5)):
