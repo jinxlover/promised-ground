@@ -426,6 +426,25 @@ With a call in hand the ground shows where it lands, the man who will point it o
 **Our side:** no new keys or clicks. A patrol's Beadle that sees us rears up, comb fanned, feelers raised and shaking: hover it for "Summoning". Right-click it (Attack this), take a man with T and shoot it, or shell it. Too late and the ground heaves near it: shell the hole or get out. Hovering a patrol's bug says "Patrolling".
 **The bug player (household panel):** **Patrol** (P, then a click; Shift+clicks add points, up to six) and **Summon** (a panel button, no key): see the household table above.
 
+## 1i. v0.3.3
+**Keys settled by the v0.3.3 contract:** no new key and no new deed. The calls key (**Y** in Classic, **Caps Lock** in W A S D) lights the call bar for one pick; while it is lit
+**1 to 9** pick a call (v033-panel). With only guns in hand and nothing aimed, **C** opens their aim as a Walk and **V** as a Hold line (v033-panel; they stay formations with any squad or
+Engineers in hand). The new bug player's buttons (Grow a Lych, Lie in wait, the Verger and Mourners tiles, the Flight panel, Grow) are panel buttons and clicks only.
+
+Each track writes its own part below, under its own heading, and nothing else in this section.
+
+### 1i.1 v033-playtest: the New Game page, the landing's keys, the small map, a full store
+
+### 1i.2 v033-panel: the command panels, the Make bar, the call bar
+
+### 1i.3 v033-ages: ages and the Hive's growth
+
+### 1i.4 v033-pit: the Pit bug
+
+### 1i.5 v033-hill: the Hill bug
+
+### 1i.6 v033-bomber: the Bomber bug
+
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.
 

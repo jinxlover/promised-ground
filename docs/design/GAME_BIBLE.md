@@ -1097,6 +1097,21 @@ Shown, not said: our side marks ground to be destroyed before anything is on it,
 | "Hand to hand" on a squad a bug struck in the last two seconds | Its card's state, in red | Men fought and died in the dark and nothing on the card said so; no alarm (the owner banned them) | One more word on the card |
 | Fast time says why it slowed ("Slowed: fighting") | A dim amber line under the chosen speed and two words under the buttons | The speed fell to 1x by itself and nothing said so | None |
 
+### 8.39 v0.3.3 (playtest): the New Game page, the landing's keys, the close small map, a full store, written before anything is modelled (10 December 2026)
+*Numbered by the v0.3.3 contract (`E:/Dirtside-data/v033-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+### 8.40 v0.3.3 (ages): the colony's ages and the Hive's growth, written before anything is modelled (10 December 2026)
+*Numbered by the v0.3.3 contract (`E:/Dirtside-data/v033-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+### 8.41 v0.3.3 (pit): the Pit bug, written before anything is modelled (10 December 2026)
+*Numbered by the v0.3.3 contract (`E:/Dirtside-data/v033-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+### 8.42 v0.3.3 (hill): the Hill bug, written before anything is modelled (10 December 2026)
+*Numbered by the v0.3.3 contract (`E:/Dirtside-data/v033-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+### 8.43 v0.3.3 (bomber): the Bomber bug, written before anything is modelled (10 December 2026)
+*Numbered by the v0.3.3 contract (`E:/Dirtside-data/v033-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 
