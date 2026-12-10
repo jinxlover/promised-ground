@@ -75,7 +75,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>An attack order, decided again only when the aim has moved. It lands after hive.delay (<see cref="Decide"/>).</summary>
-    private void Send(Household h, float x, float z, bool here = false) { if (h.Plan == Plan.Attack && (h.GoX - x) * (h.GoX - x) + (h.GoZ - z) * (h.GoZ - z) < 40 * 40) return; DecideAs(h, new Told(OrderKind.Attack, 0, x, z), here); }
+    private void Send(Household h, float x, float z, bool here = false) { if (h.Leg != 0 && h.Plan == Plan.Attack) return; /* v0.3.1 (03 B.4): falling back to gather inside its attack: alive and away, not sent again until it comes round */ if (h.Plan == Plan.Attack && (h.GoX - x) * (h.GoX - x) + (h.GoZ - z) * (h.GoZ - z) < 40 * 40) return; DecideAs(h, new Told(OrderKind.Attack, 0, x, z), here); }
 
     // ---- Attacks.
 
@@ -115,7 +115,7 @@ public sealed partial class BattleSim
         void Weigh(float x, float z, float worth, int target, string what)
         {
             if (worth <= 0) return; foreach (var p in m.Places) if (p.State == HivePlace.Standing && (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z) < hd.Guard * hd.Guard) return; /* beside a place of its own: that is defence */
-            var need = Believed(x, z, out var men, out var guns, out var sector); var sure = Confidence(sector); var want = need * Margin(sure);
+            var need = Believed(x, z, out var men, out var guns, out var sector) * PastNeed(x, z); /* v0.3.1 (03 2.C): each attack there it called back lately makes it want more */ var sure = Confidence(sector); var want = need * Margin(sure);
             if (want > strength) { if (need <= strength && worth > dworth) { dworth = worth; dx = x; dz = z; dneed = need; dwant = want; dsure = sure; dwhat = what; } return; } // strong enough only if it were sure: it probes first
             var slow = SlowThere(sector); var nd = float.MaxValue; foreach (var h in _houses) if (Free(h)) nd = MathF.Min(nd, (h.X - x) * (h.X - x) + (h.Z - z) * (h.Z - z));
             var score = worth * 100 / need / (1 + MathF.Sqrt(nd) / MathF.Max(1, hd.Far)) / (1 + hd.Unknown * guns) * (slow ? 1 + Pd.SlowReact : 1);
@@ -134,11 +134,12 @@ public sealed partial class BattleSim
         }
         if (sum < bwant) { if (_tick % (600 * ISimView.TicksPerSecond) < hd.Think * ISimView.TicksPerSecond) Think($"Wants the {bwhat} here, but can't spare enough ({sum} of the {bwant:F0} it wants): waiting and growing", bx, bz); return; }
         // Where they gather: out of sight of what it knows, on the side they come from; by two ways when there are two or more nests.
-        cx /= sum; cz /= sum; var back = MathF.Atan2(cx - bx, cz - bz); var two = a.Nests.Count >= 2; (a.GX, a.GZ) = Gather(bx, bz, back + (two ? 0.45f : 0)); (a.GX2, a.GZ2) = two ? Gather(bx, bz, back - 0.45f) : (a.GX, a.GZ);
+        cx /= sum; cz /= sum; var from = MathF.Atan2(cx - bx, cz - bz); var back = GatherBearing(bx, bz, from, _d.Hive.Gather, out var cost, out var turned); a.Bearing = back; /* v0.3.1 (03 2.C): the bearing it gathers on, by where it bled before */ var two = a.Nests.Count >= 2; (a.GX, a.GZ) = Gather(bx, bz, back + (two ? 0.45f : 0)); (a.GX2, a.GZ2) = two ? Gather(bx, bz, back - 0.45f) : (a.GX, a.GZ);
         var dug = TunnelRaid(a) ? 1 : 0; // v0.1.2 (bugs W1): a Tunnel bug digs from where they gather towards the aim; the strike goes through its pair once it stands (BattleSim.War.HiveDig.cs)
         for (var n = 0; n < a.Nests.Count; n++) { var h = _houses[a.Nests[n]]; SetDoing(h.I, HiveMind.Attacking); Decide(h, n % 2 == 0 ? new Told(OrderKind.Move, 0, a.GX, a.GZ) : new Told(OrderKind.Move, 0, a.GX2, a.GZ2)); }
         a.Most = sum; m.Now = a; m.Attacks++;
         Think($"Attack {m.Attacks}: it believes the {bwhat} needs {bneed:F0}; it has {strength} and is sure enough ({bsure * 100:F0}%, so it wants {bwant:F0}){(bslow ? ", and they answered slowly there" : "")}: attacking", bx, bz);
+        if (turned) Think($"Attack {m.Attacks} comes from the {Compass(back)}: the {Compass(from)} ground cost {cost:F0} last time", bx, bz);
         Think($"Attack {m.Attacks}: {sum} bugs in {a.Nests.Count} nests gather {_d.Hive.Gather:F0} m from the {bwhat}{(two ? ", to come by two ways" : "")}{(dug > 0 ? "; a Tunnel bug digs ahead of them" : "")}. It pays: {(bmen == 0 ? "nobody seen there" : $"{bmen} of theirs seen there")}, {GunsNear(bx, bz, Pd.GunsWithin)} guns", bx, bz);
     }
 
@@ -163,10 +164,15 @@ public sealed partial class BattleSim
         if (a.Phase == HiveAttack.Gathering)
         {
             var there = 0; for (var n = 0; n < a.Nests.Count; n++) { var h = _houses[a.Nests[n]]; float gx = n % 2 == 0 ? a.GX : a.GX2, gz = n % 2 == 0 ? a.GZ : a.GZ2; if ((h.X - gx) * (h.X - gx) + (h.Z - gz) * (h.Z - gz) < 220 * 220) there += h.Fighters; }
-            if (there < left * 0.65f && (_tick - a.Began) * Dt < 1200) return; a.Phase = HiveAttack.Striking; a.StruckAt = _tick; a.Start = left; var soak = SplitSoak(a, left); foreach (var i in a.Nests) if (!soak || a.Soak.Contains(i)) Send(_houses[i], a.X, a.Z, true);
-            if (Knows(Lesson.Flame)) { var flame = 0; foreach (var i in a.Nests) flame += Count(_houses[i], Role.Taper); if (flame > 0) Used(Lesson.Flame, "Flame bugs come with the bugs' attack", a.X, a.Z); }
-            Think(soak ? $"Attack {_hive.Attacks} strikes the {a.What}: {a.SoakStart} bugs of {a.Soak.Count} nests go first to soak up the fire; the main body of {a.MainStart} waits" : $"Attack {_hive.Attacks} strikes the {a.What}: {left} bugs", a.X, a.Z); return;
+            if (there < left * 0.65f && (_tick - a.Began) * Dt < 1200) return; if (a.Nests.Count >= 2) { Close(a); return; } /* v0.3.1 (03 B.5): two or more close from several sides first */ Strike(a, left); return;
         }
+        if (a.Phase == HiveAttack.Closing)
+        {
+            // v0.3.1 (03 B.5): all go in at once when every nest stands at its own hold point, or after flank.wait seconds.
+            var ready = true; for (var n = 0; n < a.Nests.Count && n < a.HoldX.Length; n++) { var h = _houses[a.Nests[n]]; if (h.Able == 0) continue; if ((h.X - a.HoldX[n]) * (h.X - a.HoldX[n]) + (h.Z - a.HoldZ[n]) * (h.Z - a.HoldZ[n]) > 60 * 60) { ready = false; break; } }
+            if (!ready && (_tick - a.ClosedAt) * Dt < _d.Flank.Wait) return; Strike(a, left); return;
+        }
+        HomeLosers(a); // v0.3.1 (03 B.4): a nest whose will has gone goes home; the rest go on
         // With a soak wave only the main body's losses count: spending the first wave is what it is for.
         var lost = a.Wave > 0 ? 1 - MainLeft(a) / (float)Math.Max(1, a.MainStart) : 1 - left / (float)Math.Max(1, a.Start); if (lost > hd.GiveUp * (0.6f + 0.8f * hd.Boldness)) { _hive.CalledBack++; EndAttack(a, true, $"lost {lost * 100:F0}%, it costs too much", true); return; }
         if ((_tick - a.StruckAt) * Dt > hd.Long) { _hive.CalledBack++; EndAttack(a, true, $"{hd.Long / 60:F0} minutes and the {a.What} still holds", true); return; }
@@ -179,6 +185,74 @@ public sealed partial class BattleSim
         var next = _hive.Mind.Buildings[best]; Worth(next, 0, out var what); if (a.Wave > 0) a.Wave = 3; a.X = next.X; a.Z = next.Z; a.Target = next.Number; a.What = what; foreach (var i in a.Nests) Send(_houses[i], a.X, a.Z, true); Think($"Attack {_hive.Attacks}: on to the {what}", a.X, a.Z);
     }
 
+    /// <summary>The strike: every nest (or the soak wave first) goes for the aim; after a Closing, each from its own side, to its own point beside the aim on its own bearing.</summary>
+    private void Strike(HiveAttack a, int left)
+    {
+        a.Phase = HiveAttack.Striking; a.StruckAt = _tick; a.Start = left; var soak = SplitSoak(a, left);
+        for (var n = 0; n < a.Nests.Count; n++) { var i = a.Nests[n]; if (soak && !a.Soak.Contains(i)) continue; var (x, z) = AimOf(a, n); Send(_houses[i], x, z, true); }
+        if (Knows(Lesson.Flame)) { var flame = 0; foreach (var i in a.Nests) flame += Count(_houses[i], Role.Taper); if (flame > 0) Used(Lesson.Flame, "Flame bugs come with the bugs' attack", a.X, a.Z); }
+        Think(soak ? $"Attack {_hive.Attacks} strikes the {a.What}: {a.SoakStart} bugs of {a.Soak.Count} nests go first to soak up the fire; the main body of {a.MainStart} waits" : $"Attack {_hive.Attacks} strikes the {a.What}: {left} bugs{(a.ClosedAt >= 0 ? $", from {a.Nests.Count} sides at once" : "")}", a.X, a.Z);
+    }
+
+    /// <summary>v0.3.1 (03 B.5): where nest n of the attack goes at the strike: after a Closing, a point 6 m from the aim on its own side (its hold point's bearing); else the aim.</summary>
+    private (float, float) AimOf(HiveAttack a, int n)
+    {
+        if (a.ClosedAt < 0 || n >= a.HoldX.Length) return (a.X, a.Z); float dx = a.HoldX[n] - a.X, dz = a.HoldZ[n] - a.Z, l = MathF.Sqrt(dx * dx + dz * dz); return l < 1 ? (a.X, a.Z) : (a.X + dx / l * 6, a.Z + dz / l * 6);
+    }
+
+    /// <summary>v0.3.1 (03 B.5): the Closing phase. Of hive flank.bearings bearings round the aim, the one where the Hive remembers least death on the way in (its far map along the
+    /// approach, flank.hold metres out), nearest the nests and turned from those it failed by lately; the nests spread over flank.spread degrees round it, each to its own hold point
+    /// flank.hold metres out (the least dangerous spot within 40 m). The party's own Psybugs decide it.</summary>
+    private void Close(HiveAttack a)
+    {
+        var f = _d.Flank; var m = Math.Min(a.Nests.Count, a.HoldX.Length); float cx = 0, cz = 0; var w = 0; for (var n = 0; n < m; n++) { var h = _houses[a.Nests[n]]; if (h.Able == 0) continue; cx += h.X; cz += h.Z; w++; } if (w == 0) { Strike(a, FightersOf(a)); return; } cx /= w; cz /= w;
+        var from = MathF.Atan2(cx - a.X, cz - a.Z); var best = GatherBearing(a.X, a.Z, from, f.Hold, out var cost, out var turned); var spread = Math.Clamp(f.Spread, 0, 360) * (MathF.PI / 180);
+        Span<float> rel = stackalloc float[24]; Span<int> order = stackalloc int[24]; for (var n = 0; n < m; n++) { var h = _houses[a.Nests[n]]; rel[n] = Angle(best, MathF.Atan2(h.X - a.X, h.Z - a.Z)); order[n] = n; } rel[..m].Sort(order[..m]);
+        var edge = _g.Half - 60;
+        for (var j = 0; j < m; j++)
+        {
+            var n = order[j]; var h = _houses[a.Nests[n]]; var bearing = best + (m == 1 ? 0 : spread * (j / (float)(m - 1) - 0.5f)); float hx = Math.Clamp(a.X + MathF.Sin(bearing) * f.Hold, -edge, edge), hz = Math.Clamp(a.Z + MathF.Cos(bearing) * f.Hold, -edge, edge);
+            float bx = hx, bz = hz, bd = float.MaxValue; for (var k = 0; k < 5; k++) { float px = k == 0 ? hx : hx + MathF.Sin(k * MathF.PI / 2) * 40, pz = k == 0 ? hz : hz + MathF.Cos(k * MathF.PI / 2) * 40; if (_g.Stuck(px, pz) || MathF.Abs(px) > edge || MathF.Abs(pz) > edge) continue; var dd = FarDanger(px, pz) + NearDanger(px, pz) + k * 0.01f; if (dd < bd) { bd = dd; bx = px; bz = pz; } }
+            a.HoldX[n] = bx; a.HoldZ[n] = bz; if (h.Able > 0) DecideAs(h, new Told(OrderKind.Move, 0, bx, bz), true);
+        }
+        a.Phase = HiveAttack.Closing; a.ClosedAt = _tick; a.Bearing = best;
+        Think($"Attack {_hive.Attacks} closes on the {a.What} from {m} sides round the {Compass(best)}{(turned ? $": the {Compass(from)} ground cost {cost:F0} last time" : "")}; they go in together", a.X, a.Z);
+    }
+
+    /// <summary>v0.3.1 (03 2.C, B.5): the best of flank.bearings bearings round an aim to come in by, r metres out: the far danger map summed along the way in, how far round from where the
+    /// nests are (from), and never within memory.turn degrees of a bearing an attack on this place was called back by within memory.window seconds. Turned: it chose against the near way
+    /// because of what it remembers; cost: what the near way cost.</summary>
+    private float GatherBearing(float x, float z, float from, float r, out float cost, out bool turned)
+    {
+        var n = Math.Clamp(_d.Flank.Bearings, 1, 32); var best = from; var bs = float.MaxValue; cost = Approach(x, z, from, r); var fromFailed = Failed(x, z, from);
+        for (var j = 0; j < n; j++) { var a = from + j * MathF.Tau / n; var c = Approach(x, z, a, r) + MathF.Abs(Angle(from, a)) * 2 + (Failed(x, z, a) ? 1000 : 0); if (c < bs) { bs = c; best = a; } }
+        turned = MathF.Abs(Angle(from, best)) > 0.1f && (cost > 0.5f || fromFailed); return best;
+    }
+    /// <summary>The far danger along the way in from r metres out on bearing a.</summary>
+    private float Approach(float x, float z, float a, float r) { var c = 0f; for (var k = 1; k <= 6; k++) c += FarDanger(x + MathF.Sin(a) * r * k / 6, z + MathF.Cos(a) * r * k / 6); return c; }
+    /// <summary>v0.3.1 (03 2.C): an attack on this place (within 300 m) was called back lately by a bearing within memory.turn degrees of a.</summary>
+    private bool Failed(float x, float z, float a)
+    {
+        var mm = _d.Memory; foreach (var p in _hive.Past) if (p.Called && (_tick - p.Began) * Dt < mm.Window && (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z) < 300 * 300 && MathF.Abs(Angle(p.Bearing, a)) < mm.Turn * (MathF.PI / 180)) return true; return false;
+    }
+    /// <summary>v0.3.1 (03 2.C): memory.needUp for each attack on this place (within 300 m) called back within memory.window seconds.</summary>
+    private float PastNeed(float x, float z)
+    {
+        var mm = _d.Memory; var f = 1f; foreach (var p in _hive.Past) if (p.Called && (_tick - p.Began) * Dt < mm.Window && (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z) < 300 * 300) f *= MathF.Max(1, mm.NeedUp); return f;
+    }
+    /// <summary>A bearing in a word, for its thoughts.</summary>
+    private static string Compass(float a) { var k = (int)MathF.Round(a / (MathF.PI / 4)); k = ((k % 8) + 8) % 8; return k switch { 0 => "north", 1 => "north-east", 2 => "east", 3 => "south-east", 4 => "south", 5 => "south-west", 6 => "west", _ => "north-west" }; }
+
+    /// <summary>v0.3.1 (03 B.4): nests of the attack whose will band is Go home: the Hive takes them out of it and sends them home (called back, as EndAttack does). The rest go on.</summary>
+    private void HomeLosers(HiveAttack a)
+    {
+        for (var n = a.Nests.Count - 1; n >= 0; n--)
+        {
+            var i = a.Nests[n]; var h = _houses[i]; if (h.Able == 0 || h.Band != (byte)WillBand.GoHome || _hive.Wild[i]) continue; DecideAs(h, new Told(OrderKind.Back, 0, h.X, h.Z), true); SetDoing(i, HiveMind.Home); LeaveAttack(i); a.Soak.Remove(i);
+            Think($"Attack {_hive.Attacks}: a nest has bled too much to go on, fell back twice, and goes home with what it can carry", h.X, h.Z);
+        }
+    }
+
     /// <summary>Whether a building of ours still stands as far as the Hive and the party know (the party sees it fall).</summary>
     private bool Standing(int number) { foreach (var k in _hive.Saw.Buildings) if (k.Number == number && k.By == HiveMind.Party) return !k.Gone; foreach (var k in _hive.Mind.Buildings) if (k.Number == number) return !k.Gone; return false; }
 
@@ -188,12 +262,24 @@ public sealed partial class BattleSim
         var m = _hive; foreach (var i in a.Nests) { var h = _houses[i]; if (h.Able == 0 || m.Wild[i] || m.Doing[i] != HiveMind.Attacking) continue; if (called) { DecideAs(h, new Told(OrderKind.Back, 0, h.X, h.Z), here); SetDoing(i, HiveMind.Home); } else GoHome(h, here); }
         // v0.1.2 (bugs W1): what the party saw and nobody carried home yet stays with the first of its nests still alive.
         var keeper = -1; foreach (var i in a.Nests) if (_houses[i].Able > 0) { keeper = i; break; } if (keeper >= 0) { Restamp(HiveMind.Party, Carried(keeper)); if ((uint)keeper < (uint)m.Holding.Length) { m.Holding[keeper] = true; m.NestNews[keeper] += m.PartyNews; } } m.PartyNews = 0; m.PartySent = -1;
-        a.Phase = HiveAttack.Ended; m.Now = null; m.Past.Add(a); if (m.Past.Count > 60) m.Past.RemoveAt(0); var rest = _d.Hive.Between * (1.5f - _d.Hive.Boldness) * (called ? 1.3f : 1); m.RestUntil = _tick + (int)(rest * ISimView.TicksPerSecond);
+        a.Called = called; Bled(a); a.Phase = HiveAttack.Ended; m.Now = null; m.Past.Add(a); if (m.Past.Count > 60) m.Past.RemoveAt(0); var rest = _d.Hive.Between * (1.5f - _d.Hive.Boldness) * (called ? 1.3f : 1); m.RestUntil = _tick + (int)(rest * ISimView.TicksPerSecond);
         Think($"Attack {m.Attacks} {(called ? "called back" : "over")}: {why}. Resting {rest / 60:F0} minutes", a.X, a.Z);
     }
 
-    /// <summary>A nest that goes wild or dies leaves the attack it was in.</summary>
-    private void LeaveAttack(int i) { if (_hive.Now is { } a) a.Nests.Remove(i); }
+    /// <summary>A nest that goes wild or dies leaves the attack it was in. v0.3.1: its hold point goes with it (the others keep theirs).</summary>
+    private void LeaveAttack(int i)
+    {
+        if (_hive.Now is not { } a) return; var n = a.Nests.IndexOf(i); if (n < 0) return; a.Nests.RemoveAt(n); for (var k = n; k + 1 < a.HoldX.Length; k++) { a.HoldX[k] = a.HoldX[k + 1]; a.HoldZ[k] = a.HoldZ[k + 1]; }
+    }
+
+    /// <summary>v0.3.1 (03 2.C): an attack's losses reach what the Hive believes of the place, as a probe's do: its bugs lost for each of ours it knows there, against what it expected.</summary>
+    private void Bled(HiveAttack a)
+    {
+        var start = a.Start > 0 ? a.Start : a.Most; var lost = Math.Max(0, start - FightersOf(a)); if (lost == 0 || a.Phase != HiveAttack.Striking) return; Believed(a.X, a.Z, out var men, out _, out var sector);
+        if ((uint)sector >= SectorBook.Slots || !_hive.Sectors.Sectors[sector].Used) return; var pd = Pd; ref var s = ref _hive.Sectors.Sectors[sector]; s.Lost += lost;
+        var measured = Math.Clamp(lost / (float)Math.Max(1, men) / MathF.Max(0.01f, pd.ExpectLoss), pd.ScaleLeast, MathF.Max(pd.ScaleLeast, pd.ScaleMost)); s.ManScale = s.ManScale > 0 ? (s.ManScale + measured) / 2 : measured;
+        Think($"Attack {_hive.Attacks} lost {lost} of {start} against the {a.What}: it now thinks each of theirs there worth {s.ManScale:F1} of what it thought", a.X, a.Z);
+    }
 
     // ---- Scouts: when it knows of nothing worth attacking, a nest goes to look beyond the last place it saw us, or out from home.
 

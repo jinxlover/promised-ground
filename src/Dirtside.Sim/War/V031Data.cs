@@ -41,22 +41,24 @@ public sealed partial class BattleData
     /// <summary>bugs.stride (plan 03 A.3-A.4). Beat: [least, most] seconds; Stops: the stop share table; Reach: [least, most] metres of a dash end pick; BreakAngles: degrees.</summary>
     public sealed record StrideData(float[]? Beat = null, float[]? Stops = null, float Dash = 1.3f, float Alternate = 0.7f, float Calm = 0.25f, float Hard = 0.9f, float DangerFull = 1.5f, float[]? BreakAngles = null,
         float RushSwerve = 0.4f, float LaneEvery = 20, int Picks = 4, float[]? Reach = null, float Pace = 1, float DashMost = 1.45f, float Lunge = 6, float Steepest = 0.5f, float Narrow = 6, float Yield = 0.35f,
-        float Brake = 0.1f);
-    /// <summary>bugs.front (plan 03 A.5): metres of front per bug, and the last metres over which it closes in.</summary>
-    public sealed record FrontData(float Wide = 0.6f, float Close = 25);
+        float Brake = 0.1f, float OddReach = 0.8f, float OffWay = 0.25f, float BreakHurt = 0.6f);
+    /// <summary>bugs.front (plan 03 A.5, B.5): metres of front per bug, and the last metres over which it closes in; a lone household's horns over the last HornStretch m, each bug spread
+    /// across its horn by HornSpread of its front place.</summary>
+    public sealed record FrontData(float Wide = 0.6f, float Close = 25, float HornStretch = 120, float HornSpread = 0.25f);
     /// <summary>bugs.march (plan 03 A.1): kinds slower than this (m/s) don't set the household's march.</summary>
     public sealed record MarchLeastData(float Least = 3.5f);
     /// <summary>bugs.crowd (plan 03 A.6): a bug with no room at a man takes cover within Cover m, still within Back m of him.</summary>
     public sealed record CrowdCoverData(float Cover = 10, float Back = 14);
-    /// <summary>bugs.hurt (plan 03 A.6): below this share of health a bug pulls back.</summary>
-    public sealed record HurtBackData(float Back = 0.33f);
-    /// <summary>bugs.cover (plan 03 B.3): how much cover weighs against danger in a dash end pick.</summary>
-    public sealed record CoverWeightData(float Weight = 0.8f);
+    /// <summary>bugs.hurt (plan 03 A.6): below this share of health a bug pulls back: to a free Medbug within Medbug m, else Rear m behind its household, into cover within Cover m of
+    /// that spot (and no further than Within m from it), holding Hold s.</summary>
+    public sealed record HurtBackData(float Back = 0.33f, float Medbug = 120, float Rear = 30, float Cover = 15, float Within = 16, float Hold = 30);
+    /// <summary>bugs.cover (plan 03 B.3): how much cover weighs against danger in a dash end pick; what a crater (a dip deeper than Dip m), a trench lip and a wreck or big carcass give.</summary>
+    public sealed record CoverWeightData(float Weight = 0.8f, float Crater = 0.6f, float Lip = 0.5f, float Wreck = 0.7f, float Dip = 0.35f);
     /// <summary>bugs.pick (plan 03 B.5): a man the others depend on weighs this many times a plain rifleman.</summary>
     public sealed record PickData(float Depend = 2);
     /// <summary>bugs.will (plan 03 B.4). Bands: [press above, hold above, fall back above], else home.</summary>
     public sealed record WillData(float PerLoss = 2, float Danger = 0.1f, float Back = 0.05f, float Psybug = 0.15f, float Prize = 0.2f, float HoldMost = 25, float RallyBack = 150, float Rally = 30,
-        float Turn = 40, float[]? Bands = null, int Tries = 2);
+        float Turn = 40, float[]? Bands = null, int Tries = 2, float RallyNear = 30, float RallyWait = 40, float RoundLeast = 60, float RoundMost = 220, float ViaNear = 40, float ViaWait = 60);
 
     // ---- hive.json.
     /// <summary>hive.json hive.regroup (v031-regroup, plan 02): at this share of Start left, within Reach m; busy ones follow for Wait s.</summary>

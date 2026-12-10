@@ -103,4 +103,19 @@ public sealed partial class BattleSim
     private Vector3 Facing(Household h) { if (WatchFacing(h, out var at)) return at; /* v0.1.1: a watcher looks at us */ var p = HomePlace(h); var w = _w!; float x = p?.X ?? w.Hive.X, z = p?.Z ?? w.Hive.Z, dx = h.X - x, dz = h.Z - z; if (dx * dx + dz * dz < 1) dx = 1; return new(h.X + dx * 4, 0, h.Z + dz * 4); }
     /// <summary>Where a household goes that is called back: home, to its own spot at its own place.</summary>
     private void RetreatWar(Household h) { var (x, z) = HomeSpot(h); h.GoX = x; h.GoZ = z; NewGoal(h, _g.CellAt(h.GoX, h.GoZ)); }
+
+    /// <summary>v0.3.1 (v031-bugmove, 03 B.4): where a household that falls back inside its attack gathers: about tactics bugs.will.rallyBack metres back from its middle, away from the aim,
+    /// scored as the battle's Retreat scores its squares (distance, seen by guns it knows of, where its own died), reading the Hive's danger maps for its heat. Any thread: reads only.</summary>
+    private (float, float) RallySpot(Household h)
+    {
+        var back = MathF.Max(20, (_d.Bugs.Will ?? NoWill).RallyBack); float ax = h.X - h.GoX, az = h.Z - h.GoZ, al = MathF.Max(1, MathF.Sqrt(ax * ax + az * az)); ax /= al; az /= al; var edge = _g.Half - 30;
+        float bx = Math.Clamp(h.X + ax * back, -edge, edge), bz = Math.Clamp(h.Z + az * back, -edge, edge), bs = float.MaxValue;
+        for (var j = 0; j < 12; j++)
+        {
+            var off = (j - 5.5f) / 5.5f; var r = back * (j % 2 == 0 ? 1 : 0.75f); float ux = ax, uz = az; Rot(ref ux, ref uz, off); float x = Math.Clamp(h.X + ux * r, -edge, edge), z = Math.Clamp(h.Z + uz * r, -edge, edge);
+            if (_g.Stuck(x, z) || _g.Water(x, z) > 0.6f) continue; var score = MathF.Abs(off) * 20 + MathF.Abs(r - back) * 0.1f + Exposed(h, _g.Seen(x, z)) * 30 + DangerAt(h, x, z) * 40;
+            if (score < bs) { bs = score; bx = x; bz = z; }
+        }
+        return (bx, bz);
+    }
 }

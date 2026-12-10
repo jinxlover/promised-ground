@@ -36,7 +36,7 @@ public sealed partial class BattleSim
         if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Stuck(nx, nz) && !_g.Stuck(b.X, b.Z)) { if (!_g.Stuck(nx, b.Z)) nz = b.Z; else if (!_g.Stuck(b.X, nz)) nx = b.X; else { nx = b.X; nz = b.Z; } }
         b.X = Math.Clamp(nx, -edge, edge); b.Z = Math.Clamp(nz, -edge, edge); if (face && b.VX * b.VX + b.VZ * b.VZ > 0.09f) { b.Yaw = Turn(b.Yaw, MathF.Atan2(b.VX, b.VZ), k.Turn * Dt); if (b.Side == Side.Bugs) b.AimYaw = b.Yaw; }
         // Nobody stays stuck: too little way for a while, and he goes round on the freer side (v0.1.2, squads W4: no longer a coin; walkers to a place are watched by GoTo, the rest here).
-        if (want > 0.6f) { b.SinceMoved += Dt; b.Held += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; } else if (b.SinceMoved > _d.Squads.StallAfter) { b.SinceMoved = 0.6f; if (!Watched(i) && !Steered(i)) HeldUp(i, ref b, ux, uz); /* review: never the man the player drives */ } } else { b.SinceMoved = b.Held = 0; b.LastX = b.X; b.LastZ = b.Z; }
+        if (want > 0.6f) { b.SinceMoved += Dt; b.Held += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; } else if (b.SinceMoved > _d.Squads.StallAfter) { b.SinceMoved = 0.6f; if (!Watched(i) && !Steered(i)) HeldUp(i, ref b, ux, uz); /* review: never the man the player drives */ } } else if (!_strideStop) { b.SinceMoved = b.Held = 0; b.LastX = b.X; b.LastZ = b.Z; } /* v0.3.1 (03 risks): a bug's stride stop freezes the stall count, so one dashing into a wall still goes round */
     }
 
     /// <summary>

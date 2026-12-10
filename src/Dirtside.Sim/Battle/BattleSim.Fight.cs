@@ -26,7 +26,7 @@ public sealed partial class BattleSim
                 case FxKind.Put: Put(f.A); break;
                 case FxKind.Heal: { ref var v = ref _b[f.B]; if (v.Down && !v.Stable && v.Killer == 0) { v.Stable = true; v.Work = 0; v.Hp = 30; Tally.Bandaged++; Fear(v.Group, v.X, v.Z, -5); } break; }
                 case FxKind.Bank: GroundMound(f.X, f.Z, f.P, f.Q, _b[f.A].Side); _h.Add(new Happening(HappeningKind.Ground, 0.5f, _b[f.A].Id, -1, (ushort)GroundShape.Mound, f.X, f.Z, f.Q, default, f.P)); break;
-                case FxKind.Home: { ref var b = ref _b[f.A]; if (b.Carries >= 0) { if (_b[b.Carries].Side == Side.Humans) Tally.PeopleCarried++; if (_w is not null) BroughtHome(f.A, b.Carries); _b[b.Carries].Gone = true; _b[b.Carries].Carrier = -1; b.Carries = -1; b.Load = 0; Tally.CarriedHome++; } if (f.W == 1) { b.Gone = true; b.Under = (int)f.P; b.VX = b.VZ = 0; } break; }
+                case FxKind.Home: { ref var b = ref _b[f.A]; if (b.Carries >= 0) { if (_b[b.Carries].Side == Side.Humans) Tally.PeopleCarried++; if (_w is not null) { BroughtHome(f.A, b.Carries); CarriedDanger(b.Carries); /* v0.3.1 (v031-bugmove, 03 B.1): the carried dead teach the living */ } _b[b.Carries].Gone = true; _b[b.Carries].Carrier = -1; b.Carries = -1; b.Load = 0; Tally.CarriedHome++; } if (f.W == 1) { b.Gone = true; b.Under = (int)f.P; b.VX = b.VZ = 0; } break; }
                 case FxKind.Box: if (_w is not null) { TakeBox(f.A); break; } if (_dump > 0 && _b[f.A].Load == 0) { _dump--; _b[f.A].Load = 1; _places[_tubes.Length].Full = _dump / (float)_d.Squads.DumpLoads; _places[_tubes.Length].Holds = new Cargo(1, (ushort)_dump); } break;
                 case FxKind.Deal: { if (_w is not null) { DealOut(f.A); break; } if (_b[f.A].Load != 1) break; _b[f.A].Load = 0; var q = _squads[_b[f.A].Group]; for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (!m.Able) continue; m.Mags += m.Role == Role.Gunner ? 2 : _d.Squads.BoxRounds; m.Grenades = Math.Min(m.Grenades + 1, _d.Grenade.Each); } break; }
                 case FxKind.Goods: if (_w is not null) Handled(f); break;
@@ -78,6 +78,7 @@ public sealed partial class BattleSim
         if (b.Chip > 40 + b.Full * 0.16f && (b.PartsLost & 1 << part) == 0 && part != 11) { b.Chip = 0; Off(ref b, part, dir * 5, f.At); }
         else if (damage > 0 && (b.PartsLost & 1 << part) == 0 && b.Dice.Chance(damage / b.Full * 0.75f) && (part != 11 || b.Hp <= damage)) Off(ref b, part, dir * 5, f.At);
         Spilled(b, damage); b.Hp -= Mighty(damage, b.Hp); if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByRounds++; if (_w is not null && credit) { _squads[_b[f.A].Group].Kills++; Earned(f.A, b.Kind); } Kill(f.B, dir * (4 + f.Q * 0.08f), b.Dice.Chance(0.12f) ? 0.35f : 0.05f, f.At, cause); }
+        if (b.Hp > 0) HitDanger(b); // v0.3.1 (v031-bugmove, 03 B.1): a bug hit and living marks the near danger map
         if (what == 13 && (f.V & 0xFF) == 0) Knocked(f.B, dir); // v0.1.2 (rooms W4): the short gun's first strike knocks a small bug back (weapons.json shortgun.knock)
         return true;
     }
@@ -235,7 +236,7 @@ public sealed partial class BattleSim
         var sh = _d.Shells[b.Shell]; var face = MathF.Min(k.Top, k.BySide) * sh.Armour; blast *= Math.Clamp(1.15f - 0.09f * face, 0.35f, 1); splinters *= Math.Clamp(0.5f + (u.Pen * (1 - 0.5f * d / u.Far) - face) * 0.5f, 0, 1); var all = blast + splinters; if (all < 1) return; var share = all / b.Full; var angle = Angle(b.Yaw, MathF.Atan2(-dx, -dz));
         var part = PartHit(ref b, angle, false, ref b.Dice); _h.Add(new Happening(HappeningKind.Hit, u.At, b.Id, -1, (ushort)part, b.X, b.Z, k.Height * 0.5f, dir * (3 + 3 * u.Root), MathF.Min(1, share)));
         var parts = Math.Min(5, (int)(share * 3.2f + b.Dice.Unit())); for (var p = 0; p < parts; p++) { var q = p == 0 ? part : b.Dice.Below(11); if ((b.PartsLost & 1 << q) == 0 && (q != 11 || b.Hp <= all)) Off(ref b, q, dir * (4 + 4 * u.Root), u.At); }
-        Spilled(b, all); b.Hp -= Mighty(all, b.Hp); if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByBlast++; Earned(u.By, b.Kind); Kill(i, dir * (4 + 4 * u.Root), Math.Clamp(blast / b.Full * 0.6f, 0.1f, 1), u.At); }
+        Spilled(b, all); b.Hp -= Mighty(all, b.Hp); if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByBlast++; Earned(u.By, b.Kind); Kill(i, dir * (4 + 4 * u.Root), Math.Clamp(blast / b.Full * 0.6f, 0.1f, 1), u.At); } else HitDanger(b); // v0.3.1 (v031-bugmove, 03 B.1)
     }
 
     /// <summary>A burst: torn close by, splinters further out, both stopped by earth. Digs a hole if it is big enough.</summary>

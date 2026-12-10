@@ -33,7 +33,7 @@ public sealed partial class BattleSim
                 _h.Add(new Happening(HappeningKind.Hit, f.At, b.Id, a.Id, 255, b.X, b.Z, 0.5f, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); b.Hp -= Mighty(dmg, b.Hp);
                 if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByRounds++; FireKill(true); /* v0.1.2 (app): records */ if (_w is not null) { _squads[a.Group].Kills++; Earned(f.A, b.Kind); } Kill(i, new Vector3(0, 1, 0), 0.3f, f.At); Ash(i); }
             } }
-        FlameWorks(f.X, f.Z, r, w.Damage * MathF.Max(0, w.VsBuildings), f.A, f.At); // v0.1.1: the bug works it lands on burn (BattleSim.War.BugRules.cs)
+        FlameWorks(f.X, f.Z, r, w.Damage * MathF.Max(0, w.VsBuildings), f.A, f.At); if (_w is not null) BurnDanger(f.X, f.Z, r); // v0.3.1 (03 B.1): where our flamer burns, the Hive remembers // v0.1.1: the bug works it lands on burn (BattleSim.War.BugRules.cs)
     }
 
     /// <summary>A bug burnt to death: nothing is left to carry home, and whoever carried it lets go.</summary>

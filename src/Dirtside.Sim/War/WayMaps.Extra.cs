@@ -9,4 +9,8 @@ internal sealed partial class WayMaps
 
     /// <summary>The extra cost of the cell whose middle is x, z (0: none).</summary>
     private byte ExtraCost(float x, float z) => Wire?.WireCost(x, z) ?? 0;
+
+    /// <summary>v0.3.1 (v031-bugmove, 03 B.2): what a bug map adds to crossing 64 m square c (the Hive's far danger map), and that map's print (bug maps are made again on the next look after it changed).</summary>
+    private int DangerStep(int c) => Wire?.FarDangerStep(c) ?? 0;
+    private ulong DangerPrint => Wire?.FarDangerPrint ?? 0;
 }
