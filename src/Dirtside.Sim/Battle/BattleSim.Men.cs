@@ -27,6 +27,7 @@ public sealed partial class BattleSim
             b.Up = false; b.Reload = MathF.Max(b.Reload, 0); if (b.Threat >= 0 && Distance(ref b, b.Threat) < 2.2f) { Close(i, ref b, fx); return; }
             var back = RearOf(q); if (!GoTo(i, ref b, back.X + b.Slot % 4 * 2, back.Y + b.Slot * 1.5f, -1, _d.Kinds[b.Kind].Run * b.Pace, 4)) Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); else Do(ref b, Act.TakeCover); return;
         }
+        if (_w is not null && Base(i, ref b, q, ref t, think, fx)) return; // v0.3.1 (plan 05 2.1): out of the blast, down under fire, fighting back: every man on foot, before his job (BattleSim.FootBase.cs)
         if (b.Role is Role.Hand or Role.Driver) { Hand(i, ref b, q, fx); return; } // not ">= Hand": kit roles come after Driver
         if (_w is not null && Carrier(i, ref b, fx)) return; // v0.1.2 (crates W2): one of a team carrying an ammo crate (War/BattleSim.War.Crates.cs)
         var forced = q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; // a double right-click: nothing stops them until they arrive (Build 5; broken men still run, above)

@@ -20,9 +20,16 @@ namespace Dirtside.Sim.Battle;
 // The dangers and lanes are made once a quarter second on one thread (Queues) into fixed arrays; men read them while they think. Nothing is allocated in the step.
 public sealed partial class BattleSim
 {
-    private const byte DangerBlast = 0, DangerFire = 1, DangerGas = 2, DangerBack = 3, CareNone = 0, CareDanger = 1, CareLane = 2, CareCover = 3, CareDry = 4;
+    private const byte DangerBlast = 0, DangerFire = 1, DangerGas = 2, DangerBack = 3, /* v0.3.1 (plan 05 M-l): one of our own fire missions */ DangerMark = 4, CareNone = 0, CareDanger = 1, CareLane = 2, CareCover = 3, CareDry = 4;
     [Save.Made("made again every quarter second from what flies, burns and drifts")] private readonly float[] _dangerX = new float[256], _dangerZ = new float[256], _dangerR = new float[256], _dangerDue = new float[256], _dangerUntil = new float[256];
     [Save.Made("made again every quarter second")] private readonly byte[] _dangerKind = new byte[256]; [Save.Made("made again every quarter second")] private int _dangerN;
+    /// <summary>v0.3.1 (plan 05 H2): by danger, the ring inside which a man runs (selfCare.clear is added); between it and _dangerR he drops. Fire, gas, back-blast, marks: the whole circle.</summary>
+    [Save.Made("made again every quarter second")] private readonly float[] _dangerNear = new float[256];
+    // v0.3.1 (plan 05 cost): the dangers bucketed into 16 m cells once a quarter second, so each man reads one cell, not the whole list. A crowded cell reads the whole list.
+    private const float DzCell = 16; private const int DzBuckets = 1024, DzCap = 12;
+    [Save.Made("made again every quarter second")] private readonly short[] _dzList = new short[DzBuckets * DzCap]; [Save.Made("made again every quarter second")] private readonly int[] _dzN = new int[DzBuckets], _dzStamp = new int[DzBuckets];
+    [Save.Made("made again every quarter second")] private int _dzGen;
+    private static int DzHash(int cx, int cz) => (int)((uint)(cx * 73856093 ^ cz * 19349663) & (DzBuckets - 1));
     [Save.Made("made again every half second from who shoots at what")] private readonly float[] _laneAX = new float[64], _laneAZ = new float[64], _laneBX = new float[64], _laneBZ = new float[64];
     [Save.Made("made again every half second")] private readonly int[] _laneBy = new int[64]; [Save.Made("made again every half second")] private int _laneN;
     /// <summary>By body (ours, below FirstBug): his care spot, what made it (Care*), the squad order (Squad.Since) it belongs to, until when it holds (seconds; escapes), and when he last moved for himself (tick).</summary>
@@ -40,42 +47,85 @@ public sealed partial class BattleSim
     private void SelfCareTick()
     {
         var n = FirstBug; if (_careX.Length != n) { _careX = new float[n]; _careZ = new float[n]; _careUntil = new float[n]; _duckUntil = new float[n]; _careKind = new byte[n]; _careFor = new int[n]; _careAt = new int[n]; Array.Fill(_careAt, -100000); }
+        BaseSize(); // v0.3.1 (plan 05 2.1): the base layer's room (BattleSim.FootBase.cs)
         if (_fellAt.Length != Infantry) { _fellAt = new int[Infantry]; Array.Fill(_fellAt, -100000); } if (_fellBack.Length != Infantry) _fellBack = new bool[Infantry];
         if (_tick % 5 == 0) Dangers(); if (_tick % 10 == 3) Lanes(); if (_tick % ISimView.TicksPerSecond == 11) for (var k = 0; k < Infantry; k++) Hopeless(_squads[k]); if (_tick % ISimView.TicksPerSecond == 13) DefendTick(); // v0.1.3 (orders, #9): squads go for bugs in the base (War/BattleSim.War.Defend.cs)
         SergeantTick(); // v0.1.2 (sergeant W5): kit, Give orders, squads told onto a bug (War/BattleSim.War.Sergeant.cs)
     }
 
-    /// <summary>Danger circles: shells and grenades in the air (where and when they land, their torn ground and a bit), fires, gas, and the back-blast behind a Sower that ripples.</summary>
+    /// <summary>Danger circles: shells and grenades in the air (where and when they land: v0.3.1, plan 05 H2, two rings from weapons.json burst, the run ring and the splinters), fires,
+    /// gas (in flight: the cloud it makes), the back-blast behind a Sower that ripples, and (05 M-l) each of our own fire missions as one circle: its mark's edge plus the weapon's own danger.</summary>
     private void Dangers()
     {
-        _dangerN = 0; var now = _tick * Dt; var most = Math.Clamp(_d.SelfCare?.Dangers ?? 128, 1, _dangerX.Length);
+        _dangerN = 0; var now = _tick * Dt; var most = Math.Clamp(_d.SelfCare?.Dangers ?? 128, 1, _dangerX.Length); var bu = _d.Burst;
         for (var k = 0; k < _flyN && _dangerN < most; k++)
         {
             ref var f = ref _fly[k]; if (f.What is SmokeShell or BugSmoke or Resin) continue; var gas = f.What == BugGas; var kg = f.What switch { Howitzer => f.At > 0 ? f.At : _d.Howitzer.Kg, Mortar => _d.Mortar.Kg, Grenade => _d.Grenade.Kg, Rocket => _d.Launcher.Kg, _ => MathF.Max(0.2f, f.At) };
-            Danger(f.X, f.Z, gas ? 6 : 3.2f * MathF.Cbrt(kg), f.Due, f.Due + (gas ? 4 : 0.4f), gas ? DangerGas : DangerBlast);
+            var root = MathF.Cbrt(kg); if (gas) { var r = MathF.Max(1, _d.Spray.GasWide * 0.5f); Danger(f.X, f.Z, r, r, f.Due, f.Due + 4, DangerGas); } else { Danger(f.X, f.Z, bu.Far * root, bu.Near * root, f.Due, f.Due + 0.4f, DangerBlast); if (_w is not null && f.Due - now < 1) NoteBlast(f.X, f.Z); } // 05 M-k: the squads near it remember it
         }
-        for (var k = 0; k < _fireN && _dangerN < most; k++) if (_fires[k].Until > now) Danger(_fires[k].X, _fires[k].Z, _fires[k].R, now, _fires[k].Until, DangerFire);
-        for (var k = 0; k < _cloudN && _dangerN < most; k++) if (_clouds[k].Kind == 1 && _clouds[k].Until > now) Danger(_clouds[k].X, _clouds[k].Z, _clouds[k].R, now, _clouds[k].Until, DangerGas);
-        if (_w is not null && _d.Salvo?.Rocket is { } r) for (var k = 0; k < _w.Rides.Length && _dangerN < most; k++)
+        for (var k = 0; k < _fireN && _dangerN < most; k++) if (_fires[k].Until > now) Danger(_fires[k].X, _fires[k].Z, _fires[k].R, _fires[k].R, now, _fires[k].Until, DangerFire);
+        for (var k = 0; k < _cloudN && _dangerN < most; k++) if (_clouds[k].Kind == 1 && _clouds[k].Until > now) Danger(_clouds[k].X, _clouds[k].Z, _clouds[k].R, _clouds[k].R, now, _clouds[k].Until, DangerGas);
+        if (_w is not null && _d.Salvo?.Rocket is { } r0) for (var k = 0; k < _w.Rides.Length && _dangerN < most; k++)
         {
-            if (!_w.Rides[k].Rippling) continue; var t = FirstTruck + k; if ((uint)t >= (uint)_b.Length || !_b[t].Alive) continue; ref var v = ref _b[t]; var back = r.BackHurt * 0.55f;
-            Danger(v.X - MathF.Sin(v.Yaw) * back, v.Z - MathF.Cos(v.Yaw) * back, back + 1, now, now + 1, DangerBack); // behind the rack: the Sower fires over the cab (the owner's answer)
+            if (!_w.Rides[k].Rippling) continue; var t = FirstTruck + k; if ((uint)t >= (uint)_b.Length || !_b[t].Alive) continue; ref var v = ref _b[t]; var back = r0.BackHurt * 0.55f;
+            Danger(v.X - MathF.Sin(v.Yaw) * back, v.Z - MathF.Cos(v.Yaw) * back, back + 1, back + 1, now, now + 1, DangerBack); // behind the rack: the Sower fires over the cab (the owner's answer)
         }
-    }
-    private void Danger(float x, float z, float r, float due, float until, byte kind) { var n = _dangerN++; _dangerX[n] = x; _dangerZ[n] = z; _dangerR[n] = r; _dangerDue[n] = due; _dangerUntil[n] = until; _dangerKind[n] = kind; }
-
-    /// <summary>The danger X, Z lies in now (a blast counts selfCare.lead seconds before it lands), or -1. In a trench only gas and fire count; a blast makes him duck (duck).</summary>
-    private int DangerAt(float x, float z, bool trench, out bool duck)
-    {
-        duck = false; var now = _tick * Dt; var lead = _d.SelfCare?.Lead ?? 2;
+        if (_w is not null) FireMarks(now, most);
+        // Bucketed for the men's reads.
+        _dzGen++; if (_dzGen == int.MaxValue) { _dzGen = 1; Array.Clear(_dzStamp); }
         for (var k = 0; k < _dangerN; k++)
         {
-            float dx = x - _dangerX[k], dz = z - _dangerZ[k], r = _dangerR[k]; if (dx * dx + dz * dz > r * r || _dangerUntil[k] < now) continue;
-            if (_dangerKind[k] == DangerBlast && _dangerDue[k] - now > lead) continue; if (trench && _dangerKind[k] is DangerBlast or DangerBack) { duck = true; continue; } return k;
+            var r = _dangerR[k] + (_d.SelfCare?.Clear ?? 3); int x0 = (int)MathF.Floor((_dangerX[k] - r) / DzCell), x1 = (int)MathF.Floor((_dangerX[k] + r) / DzCell), z0 = (int)MathF.Floor((_dangerZ[k] - r) / DzCell), z1 = (int)MathF.Floor((_dangerZ[k] + r) / DzCell);
+            for (var cz = z0; cz <= z1; cz++) for (var cx = x0; cx <= x1; cx++)
+            {
+                var h = DzHash(cx, cz); if (_dzStamp[h] != _dzGen) { _dzStamp[h] = _dzGen; _dzN[h] = 0; } var n = _dzN[h]; if (n > DzCap) continue; if (n == DzCap) { _dzN[h] = DzCap + 1; continue; } // full: read the whole list there
+                var seen = false; for (var j = 0; j < n && !seen; j++) seen = _dzList[h * DzCap + j] == k; if (seen) continue; _dzList[h * DzCap + n] = (short)k; _dzN[h] = n + 1;
+            }
+        }
+    }
+    private void Danger(float x, float z, float r, float near, float due, float until, byte kind) { var n = _dangerN++; _dangerX[n] = x; _dangerZ[n] = z; _dangerR[n] = r; _dangerNear[n] = MathF.Min(r, near); _dangerDue[n] = due; _dangerUntil[n] = until; _dangerKind[n] = kind; }
+
+    /// <summary>v0.3.1 (plan 05 M-l): each fire mission of ours as one danger circle, due at its first landing: the player's drawn fire (each firing battery block), the howitzer
+    /// tanks', the Sowers' and the Ox's missions. One thread.</summary>
+    private void FireMarks(float now, int most)
+    {
+        var bu = _d.Burst;
+        foreach (var y in _batteries)
+        {
+            if (!y.Player || !y.Firing || y.Smoke || y.Plan.Guns == 0 || _dangerN >= most) continue; var d = y.Mortar ? _d.Mortar : _d.Howitzer; var p = y.Plan;
+            var r = MathF.Max(p.Wide, p.Deep) * 0.5f + MathF.Max(d.Danger, bu.Far * MathF.Cbrt(d.Kg)); Danger(p.Mid.X, p.Mid.Y, r, r, MathF.Min(y.Land, now), now + 0.6f, DangerMark);
+        }
+        var w = _w!; for (var k = 0; k < w.Rides.Length && _dangerN < most; k++)
+        {
+            ref readonly var rd = ref w.Rides[k]; if (rd.Lift == Lift.None || !rd.Mission || !(rd.GunTank || rd.Armed || rd.BattleTank) || !float.IsFinite(rd.AimX + rd.AimZ)) continue; var t = FirstTruck + k; if ((uint)t >= (uint)_b.Length || !_b[t].Alive) continue;
+            var kg = rd.GunTank ? _d.Howitzer.Kg : rd.Armed ? _d.Salvo?.Kg ?? 3 : _d.Launcher.Kg; var far = MathF.Sqrt((rd.AimX - _b[t].X) * (rd.AimX - _b[t].X) + (rd.AimZ - _b[t].Z) * (rd.AimZ - _b[t].Z));
+            var spread = rd.Armed ? 15 : MathF.Max(2, far * 0.01f); var r = spread + bu.Far * MathF.Cbrt(kg); Danger(rd.AimX, rd.AimZ, r, r, now, now + 0.6f, DangerMark);
+        }
+    }
+
+    /// <summary>The danger X, Z lies in now, or -1. A blast counts selfCare.lead seconds before it lands (our own fire marks from the order on); inside its near ring plus selfCare.clear he runs,
+    /// between that and its splinters' reach he drops (duck). In a trench a blast makes him duck, unless it lands in the trench within selfCare.trenchClear of him (along: he goes along it,
+    /// plan 05 M-d); gas and fire count there as in the open.</summary>
+    private int DangerAt(float x, float z, bool trench, out bool duck) => DangerAt(x, z, trench, out duck, out _);
+    private int DangerAt(float x, float z, bool trench, out bool duck, out bool along)
+    {
+        duck = false; along = false; if (_dangerN == 0) return -1; var now = _tick * Dt; var sc = _d.SelfCare; var lead = sc?.Lead ?? 2; var clear = sc?.Clear ?? 3; var tclear = sc?.TrenchClear ?? 5;
+        var h = DzHash((int)MathF.Floor(x / DzCell), (int)MathF.Floor(z / DzCell)); if (_dzStamp[h] != _dzGen) return -1; var n = _dzN[h]; var all = n > DzCap; var count = all ? _dangerN : n;
+        for (var j = 0; j < count; j++)
+        {
+            var k = all ? j : _dzList[h * DzCap + j]; float dx = x - _dangerX[k], dz = z - _dangerZ[k], r = _dangerR[k]; var d2 = dx * dx + dz * dz; if (d2 > r * r || _dangerUntil[k] < now) continue; var kind = _dangerKind[k];
+            if (kind == DangerBlast && _dangerDue[k] - now > lead) continue;
+            if (trench && kind is DangerBlast or DangerBack or DangerMark)
+            {
+                if (kind == DangerBlast && _w is not null && IsDug(_dangerX[k], _dangerZ[k]) && d2 < MathF.Max(tclear, _dangerNear[k]) * MathF.Max(tclear, _dangerNear[k])) { along = true; return k; } // into the trench itself: out along it
+                duck = true; continue;
+            }
+            if (kind == DangerBlast) { var run = _dangerNear[k] + clear; if (d2 > run * run) { duck = true; continue; } } // H2: the splinters' ring: down flat
+            return k;
         }
         return -1;
     }
-    /// <summary>Inside any danger now or soon (for rescues, cover and escapes).</summary>
+    /// <summary>Inside any danger's run ring now or soon (for rescues, cover and escapes).</summary>
     private bool InDanger(float x, float z) => DangerAt(x, z, false, out _) >= 0;
 
     /// <summary>Lanes of our own fire: each machine gunner, flamer and marksman of ours with a target, and the gun on each gun truck that has one (up to 64).</summary>
@@ -120,9 +170,8 @@ public sealed partial class BattleSim
         if (think)
         {
             var trench = b.InTrench; var every = _tick - _careAt[i] >= sc.Every * ISimView.TicksPerSecond;
-            var k = DangerAt(b.X, b.Z, trench, out var down); if (down) _duckUntil[i] = now + 0.6f;
-            if (k >= 0 && _careKind[i] != CareDanger) Escape(i, ref b, q, k, sc); // escapes don't wait for selfCare.every
-            else if (_careKind[i] != CareDanger && every)
+            // v0.3.1 (plan 05 H1): getting out of a blast, gas or fire is the base layer's, for every man on foot (BattleSim.Base.cs); here only lanes, wet feet and cover.
+            if (_careKind[i] != CareDanger && every)
             {
                 var lane = trench ? Vector2.Zero : InLane(i, b.X, b.Z);
                 if (lane != Vector2.Zero) { var to = new Vector2(b.X, b.Z) + lane * (sc.Lane * 2 + 0.5f); if (!_g.Stuck(to.X, to.Y) && !InDanger(to.X, to.Y)) Care(i, q, to, CareLane, now + 2); }
@@ -138,15 +187,20 @@ public sealed partial class BattleSim
 
     private void Care(int i, Squad q, Vector2 to, byte kind, float until) { var e = _g.Half - 5; _careX[i] = Math.Clamp(to.X, -e, e); _careZ[i] = Math.Clamp(to.Y, -e, e); _careKind[i] = kind; _careFor[i] = q.Since; _careUntil[i] = until; _careAt[i] = _tick; }
 
-    /// <summary>Out of danger k: straight away from its middle to selfCare.clear beyond its edge; if that is in another danger or blocked, turned a little either way.</summary>
-    private void Escape(int i, ref Body b, Squad q, int k, BattleData.SelfCareData sc)
+    /// <summary>Out of danger k: away from its middle to selfCare.clear beyond its run ring; of the ways turned a little either way that are clear and out of every danger, for gas the
+    /// one most to the rear of the squad (plan 05 M-r), for a blast one that is dug first (M-r step 4), else the straightest. False: nowhere.</summary>
+    private bool EscapeTo(int k, ref Body b, Squad q, out Vector2 to)
     {
-        var mid = new Vector2(_dangerX[k], _dangerZ[k]); var away = new Vector2(b.X, b.Z) - mid; var l = away.Length(); away = l < 0.1f ? new Vector2(MathF.Sin(b.Yaw + MathF.PI), MathF.Cos(b.Yaw + MathF.PI)) : away / l; var far = _dangerR[k] + sc.Clear;
+        var sc = _d.SelfCare!; var mid = new Vector2(_dangerX[k], _dangerZ[k]); var away = new Vector2(b.X, b.Z) - mid; var l = away.Length(); away = l < 0.1f ? new Vector2(MathF.Sin(b.Yaw + MathF.PI), MathF.Cos(b.Yaw + MathF.PI)) : away / l; var far = _dangerNear[k] + sc.Clear + 0.5f;
+        var back = -new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)); var gas = _dangerKind[k] == DangerGas; to = default; var best = float.MinValue;
         for (var turn = 0; turn < 7; turn++)
         {
-            var a = (turn + 1) / 2 * 0.6f * (turn % 2 == 0 ? 1 : -1); float c = MathF.Cos(a), s = MathF.Sin(a); var d = new Vector2(away.X * c - away.Y * s, away.X * s + away.Y * c); var to = mid + d * far;
-            if (_g.Stuck(to.X, to.Y) || InDanger(to.X, to.Y)) continue; Care(i, q, to, CareDanger, MathF.Max(_dangerUntil[k], _tick * Dt + 0.5f)); return;
+            var a = (turn + 1) / 2 * 0.6f * (turn % 2 == 0 ? 1 : -1); float c = MathF.Cos(a), s = MathF.Sin(a); var d = new Vector2(away.X * c - away.Y * s, away.X * s + away.Y * c); var at = mid + d * far;
+            if (_g.Stuck(at.X, at.Y) || InDanger(at.X, at.Y)) continue; var score = -turn * 0.01f;
+            if (gas) score += Vector2.Dot(d, back); else if (_w is not null && IsDug(at.X, at.Y) && !IsFlooded(at.X, at.Y)) score += 1;
+            if (score > best) { best = score; to = at; }
         }
+        return best > float.MinValue;
     }
 
     /// <summary>The best cover near his post: rings out to selfCare.reach (a dug trench out to selfCare.squadReach), facing the bugs, clear of his mates' places, never flooded or in danger.

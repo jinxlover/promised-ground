@@ -628,7 +628,7 @@ public sealed partial class BattleSim
     {
         var p = PlanOf(rn); if (p is null || (uint)room >= (uint)p.N) return; var mid = World(s, p.Mid[room].X, p.Mid[room].Y); var g = _d.Grenade; var root = MathF.Cbrt(g.Kg);
         _h.Add(new Happening(HappeningKind.Blast, at, (uint)by < (uint)_b.Length ? _b[by].Id : -1, -1, (ushort)what, mid.X, mid.Y, rn.Foot + p.FloorY[room] + 0.3f, Vector3.UnitY, g.Kg)); Tally.Blasts++; Fought(mid.X, mid.Y);
-        var u = new BurstAt(mid.X, mid.Y, rn.Foot + p.FloorY[room] + 0.5f, 2.3f * root * 1.6f, 7.2f * root, g.Damage, g.Pen, root, at, -1, Math.Max(0, by), what, -1, false); _blasting = true;
+        var u = new BurstAt(mid.X, mid.Y, rn.Foot + p.FloorY[room] + 0.5f, _d.Burst.Near * root * 1.6f, _d.Burst.Far * root, /* v0.3.1 (v031-infantry, plan 05 H2): weapons.json burst */ g.Damage, g.Pen, root, at, -1, Math.Max(0, by), what, -1, false); _blasting = true;
         for (var j = 0; j < rn.InN; j++)
         {
             var i = rn.In[j]; ref readonly var b = ref _b[i]; if (!b.Alive || b.Gone || b.Where != WhereIs.Room) continue; var r = b.Room - 1; if ((uint)r >= (uint)p.N) continue;
