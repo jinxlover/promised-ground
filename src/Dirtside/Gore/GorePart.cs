@@ -155,6 +155,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
                 var i = Index(h.Body); if (i < 0) break; var info = _c.Sim.Kinds[bodies[i].Kind]; var human = info.Side == Side.Humans; if (info.IsPlace || human && info.Radius >= 1) break; // a thrown wreck doesn't bleed
                 Landing(h.Body, new Vector3(x, _ground.At(x, z), z), h.From, h.Size, human ? 0.8f : info.Height / 1.3f, human, Worth(x, z)); break;
             }
+            case HappeningKind.Salve: Salve(h); break; // v0.3.1 (v031-medbug): a Medbug's gob of salve
             case HappeningKind.Ground:
                 _ground.Changed(x, z, h.Size * 2.2f); _pieces.Stir(new Vector3(x, _ground.At(x, z), z), h.Size * 1.3f, 0.5f); if ((GroundShape)h.What is GroundShape.Crater or GroundShape.Trench or GroundShape.Fill) _stains.Dig(x, z, h.Size * 0.95f);
                 break;
@@ -375,6 +376,30 @@ public sealed class GorePart : ILivePart, IOpaquePass
     }
 
     // ------------------------------------------------------------------ fluid
+
+    /// <summary>v0.3.1 (v031-medbug, plan 06 A.4): a Medbug's gob (HappeningKind.Salve): a short arc of drops of salve (liquid 2: Drop.Human 2) from its spout (the "mouth" socket as the
+    /// crowd drew it) onto its patient's back (To + Lift), gone into the coat as they land there (crowd.frag paints it); a few miss and rest on the ground as beads whose light goes out
+    /// over look.salveFade. A wild Medbug (Other -1) spills its whole sac on the ground. No pools, no stains.</summary>
+    private void Salve(in Happening h)
+    {
+        float x = (float)h.X, z = (float)h.Z; var to = new Vector3(x, _ground.At(x, z) + h.Lift, z); var worth = Worth(x, z); var time = _now + h.At * Tick; var fade = MathF.Max(0.5f, Sim.Battle.BattleData.GameLook.SalveFade);
+        var o = new Vector3((float)_c.OriginX, 0, (float)_c.OriginZ); var way = h.From.LengthSquared() > 1e-4f ? Vector3.Normalize(new Vector3(h.From.X, 0, h.From.Z)) : Vector3.UnitX;
+        Vector3 from; if (Crowd.CrowdPart.Current is { } crowd && crowd.TrySocket(h.Body, "mouth", out var mouth, out _)) from = mouth + o; else from = h.Other < 0 ? to + way * 0.15f : to + way * 0.35f + Vector3.UnitY * 0.12f;
+        if (h.Other < 0) { for (var n = (int)(26 * worth) + 4; n > 0; n--) SalveDrop(from, way * _roll.Range(0.3f, 1.4f) + _roll.Ball() * 0.8f + Vector3.UnitY * _roll.Range(-0.5f, 0.8f), _roll.Range(0.006f, 0.018f), time + _roll.Unit() * 0.4f, -1, fade); return; }
+        const float T = 0.22f; const float Drag = 0.3f; var d = to - from; var aim = new Vector3(d.X / T, d.Y / T + 0.5f * GoreFluid.Gravity * T, d.Z / T); var many = (int)(9 * worth) + 3;
+        for (var n = 0; n < many; n++)
+        {
+            var miss = n < 2 && _roll.Chance(0.5f); var speed = aim * _roll.Range(0.92f, 1.08f) + _roll.Ball() * (miss ? 1.1f : 0.25f);
+            SalveDrop(from, speed, _roll.Range(0.005f, 0.014f) * (n == 0 ? 1.4f : 1), time + n * 0.012f, miss ? -1 : T * _roll.Range(0.9f, 1.05f), fade, Drag);
+        }
+    }
+
+    /// <summary>One drop of salve. life below 0: it flies until it meets the ground, then rests there for fade seconds.</summary>
+    private void SalveDrop(Vector3 from, Vector3 speed, float r, float start, float life, float fade, float drag = 0.3f)
+    {
+        if (life < 0) life = GoreFluid.Landing(_ground, from, speed, drag) + fade;
+        _fluid.Drops.Add(new Drop { From = from, Birth = start, Speed = speed, Life = life, Radius = r, Drag = drag, Chance = _roll.Unit(), Human = 2 }, start + life);
+    }
 
     private void Spray(Vector3 at, Vector3 dir, float spread, int count, float slow, float fast, float small, float big, float time, bool human)
     {
