@@ -102,4 +102,52 @@ public sealed partial class BattleSim
         }
         return false;
     }
+
+    // ---- v0.3.1 (plan 05 H8 steps 6, 7; M-h; M-q step 3): small per-man helpers of the base layer
+
+    /// <summary>By man: a Go man's cover to shoot from (H8 step 6) and a pinned man's cover to crawl to (step 7): where, and when it was chosen (tick). NaN: none near.</summary>
+    [Save.Made("v0.3.1: chosen again after a load")] private float[] _stopX = [], _stopZ = [], _crawlX = [], _crawlZ = []; [Save.Made("v0.3.1: chosen again after a load")] private int[] _stopAt = [], _crawlAt = [];
+    /// <summary>By man: his leader is near or a mate close by fires: pinning fades faster (M-h step 4). Made by his own Feel.</summary>
+    [Save.Made("v0.3.1: made again by Feel")] private byte[] _fadeFast = [];
+    /// <summary>By bug (its place less FirstBug): the tick it was last seen within escort.hull of one of our vehicles (M-q step 3). A stamp, nothing cleared.</summary>
+    [Save.Made("v0.3.1: marked again a quarter second after a load")] private int[] _hullAt = [];
+
+    private void FootSize()
+    {
+        var n = FirstBug; if (_stopAt.Length != n) { _stopX = new float[n]; _stopZ = new float[n]; _crawlX = new float[n]; _crawlZ = new float[n]; _stopAt = new int[n]; _crawlAt = new int[n]; Array.Fill(_stopAt, -100000); Array.Fill(_crawlAt, -100000); _fadeFast = new byte[n]; }
+        var m = Math.Max(0, _b.Length - FirstBug); if (_hullAt.Length != m) { _hullAt = new int[m]; Array.Fill(_hullAt, -100000); }
+    }
+
+    /// <summary>H8 step 6: a man walking forward who stops to shoot first takes the best cover within squads.boundCover (chosen on his think, kept 3 s). False: none; he shoots where he is.</summary>
+    private bool GoCover(int i, ref Body b, Squad q, in Task t, bool think, out float x, out float z)
+    {
+        x = b.X; z = b.Z; if ((uint)i >= (uint)_stopAt.Length) return false; var reach = _d.Squads.BoundCover;
+        if (think && (_tick - _stopAt[i] > 3 * ISimView.TicksPerSecond || float.IsFinite(_stopX[i]) && (_stopX[i] - b.X) * (_stopX[i] - b.X) + (_stopZ[i] - b.Z) * (_stopZ[i] - b.Z) > (reach + 3) * (reach + 3)))
+        {
+            _stopAt[i] = (int)_tick; var c = NearCover(q, i, new Vector2(b.X, b.Z), reach, new Vector2(t.X, t.Z)); _stopX[i] = c?.X ?? float.NaN; _stopZ[i] = c?.Y ?? float.NaN;
+        }
+        if (!float.IsFinite(_stopX[i])) return false; x = _stopX[i]; z = _stopZ[i]; return true;
+    }
+
+    /// <summary>H8 step 7: pinned in the open, he crawls to the best cover within selfCare.pinnedCrawl (chosen on his think, every 2 s). False: none, or he is there: he goes to ground.</summary>
+    private bool Crawls(int i, ref Body b, Squad q, in Task t, bool think)
+    {
+        if ((uint)i >= (uint)_crawlAt.Length) return false; var reach = _d.SelfCare?.PinnedCrawl ?? 0; if (reach <= 0) return false;
+        if (think && _tick - _crawlAt[i] > 2 * ISimView.TicksPerSecond) { _crawlAt[i] = (int)_tick; var c = NearCover(q, i, new Vector2(b.X, b.Z), reach, new Vector2(t.X, t.Z)); _crawlX[i] = c?.X ?? float.NaN; _crawlZ[i] = c?.Y ?? float.NaN; }
+        if (!float.IsFinite(_crawlX[i])) return false; float dx = _crawlX[i] - b.X, dz = _crawlZ[i] - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 0.5f) { _crawlX[i] = float.NaN; return false; }
+        b.Up = false; b.Burst = 0; Move(i, ref b, dx / d * 0.35f, dz / d * 0.35f, true); b.Yaw = Turn(b.Yaw, MathF.Atan2(dx, dz), 4 * Dt); Do(ref b, Act.Crawl); return true;
+    }
+
+    /// <summary>M-q step 3, a quarter second, one thread: every bug our side sees within escort.hull of one of our vehicles is stamped, so a man reads one stamp per bug in Look.</summary>
+    private void HullMarks()
+    {
+        if (_w is null || _hullAt.Length == 0) return; var hull = _d.Escort.Hull; if (hull <= 0) return; var eyes = Eyes(); var half = _g.Half; var first = FirstBug;
+        for (var k = 0; k < _w.Rides.Length; k++)
+        {
+            var v = FirstTruck + k; if ((uint)v >= (uint)_b.Length || !_b[v].Alive || _b[v].Gone || _b[v].Side != Side.Humans || _w.Rides[k].Lift == Lift.None) continue; ref var c = ref _b[v]; var r = hull + _d.Kinds[c.Kind].Radius;
+            int x0 = HashAxis(c.X - r, half), x1 = HashAxis(c.X + r, half);
+            for (var cz = HashAxis(c.Z - r, half); cz <= HashAxis(c.Z + r, half); cz++)
+                for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.Side != Side.Bugs || n.Down || (uint)(n.I - first) >= (uint)_hullAt.Length) continue; float dx = n.X - c.X, dz = n.Z - c.Z; if (dx * dx + dz * dz > r * r || (_g.Seen(n.X, n.Z) & eyes) == 0) continue; _hullAt[n.I - first] = (int)_tick; } }
+        }
+    }
 }
