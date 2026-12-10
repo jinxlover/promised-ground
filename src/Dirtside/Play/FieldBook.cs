@@ -70,10 +70,13 @@ public sealed class FieldBook
 
     /// <summary>Has our side seen this card's bug in the war now? (Units and buildings: always.)</summary>
     public static bool Seen(Entry e, BattleSim? war) => e.Kind < 0 || war is { AtWar: true } && war.KindSeen(e.Kind);
+    /// <summary>v0.3: the same for an online guest's war (the host tells it what its side's records have seen).</summary>
+    public static bool Seen(Entry e, Net.RemoteWar? war) => e.Kind < 0 || war is { AtWar: true } && war.KindSeen(e.Kind);
+    private static bool Seen(Entry e, object? war) => war is Net.RemoteWar online ? Seen(e, online) : Seen(e, war as BattleSim);
 
     public void Draw(Ui ui, Vector2 at, PlayApp app)
     {
-        var wide = MathF.Min(720, ui.Size.X - at.X - 16); var war = app.Context?.Live?.Sim as BattleSim;
+        var wide = MathF.Min(720, ui.Size.X - at.X - 16); var war = app.Context?.Live?.Sim; // v0.3: a BattleSim, or an online guest's RemoteWar
         if (ui.Panel("page book", "", at, new Vector2(wide, ui.Size.Y - at.Y - 16), false))
         {
             var bugs = BugUi.Playing(war); if (bugs != _bugs) { _bugs = bugs; _shelf = 0; _chosen = -1; } // v0.2.1 (v021-bugui): a war played as the bugs has the Hive's own book
