@@ -187,3 +187,118 @@ public static class FrameWriter
 
     private static string Cut(string? s, int most) => s is null ? "" : s.Length <= most ? s : s[..most];
 }
+
+// ---- The Frame body (docs/ONLINE.md 7.1): sections, panel lists and the body fields, shared by NetHost (writes) and RemoteWar (reads).
+
+/// <summary>A Frame body's sections: each a u8 id and a u32 byte length.</summary>
+public static class Sec
+{
+    public const byte Bodies = 1, Places = 2, Happenings = 3, Rounds = 4, Fog = 5, Panels = 6, Steer = 7, Ground = 8, Check = 9;
+}
+
+/// <summary>The panel lists inside the Panels section: each a u8 id, a u32 length, and its payload. Sent only when its bytes changed (every one in a full frame).</summary>
+public enum Panel : byte
+{
+    Head = 1, Names, BuildingKinds, Recipes, Makes, Buildings, Stores, Stocks, Lines, Roads, Links, Patches, KnownBugs, AideLines, Kits, Tremors, Research, Heaves, Wrecks, Influence,
+    Doomed, Lifts, Lights, Pieces, GroundItems, Vehicles, Heard, Groups, GroupMore, Nests, BugPlaces, Lessons, NestShells,
+}
+
+/// <summary>The war at a glance through the guest's eyes (Panel.Head): what IWar, IBugWar and BattleSim answer without a list. End: the rules' BattleEnd as a byte.
+/// KindsSeen: bit k: the humans' records have seen body kind k (0 when the guest plays the bugs). HumansPerson, BugsPerson: PlayedByPerson of each side.</summary>
+public readonly record struct HeadNow(bool AtWar, WarNow War, int WorkersGroup, BugNow Bug, Cost PsybugCost, bool Quiet, string QuietWhy, byte End, float PostHears, int InfluenceVersion,
+    ulong KindsSeen, int FirstHousehold, bool HumansPerson, bool BugsPerson);
+
+/// <summary>A building's goods and queue (Panel.Stores), for the guest's own buildings that have any.</summary>
+public readonly record struct StoreHead(int Building, int Stores, int Queue);
+
+/// <summary>One body field group in a Bodies record's change mask (docs/ONLINE.md 7.1).</summary>
+[Flags]
+public enum BodyBits : uint
+{
+    None = 0, Ident = 1, Act = 1 << 1, Place = 1 << 2, Lift = 1 << 3, Yaw = 1 << 4, Velocity = 1 << 5, ActTime = 1 << 6, Health = 1 << 7, Parts = 1 << 8, Load = 1 << 9, Carrier = 1 << 10,
+    Where = 1 << 11, Flags = 1 << 12, AimPitch = 1 << 13, Rack = 1 << 14, Job = 1 << 15, Move = 1 << 16, Wheel = 1 << 17, Charge = 1 << 18, Group = 1 << 19, All = (1 << 20) - 1,
+}
+
+/// <summary>Body fields on the wire: a place in millimetres (i32), the rest as BodyBits says. <see cref="Write"/> and <see cref="Read"/> mirror each other exactly.</summary>
+public static class BodyWire
+{
+    public static int Mm(double v) => (int)Math.Clamp(Math.Round(v * 1000), int.MinValue + 1, int.MaxValue - 1);
+    public static float Q16(float v) => (float)(Half)v;
+    /// <summary>The bits on which <paramref name="now"/> differs from what the guest holds (<paramref name="was"/>), the act's time aside.</summary>
+    public static BodyBits Differ(in BodyView now, int groupNow, in BodyView was, int groupWas)
+    {
+        var m = BodyBits.None;
+        if (now.Kind != was.Kind || now.Side != was.Side || now.Look != was.Look || now.Level != was.Level || now.Slot != was.Slot || now.Role != was.Role || now.Officer != was.Officer) m |= BodyBits.Ident;
+        if (now.Act != was.Act) m |= BodyBits.Act;
+        if (Mm(now.X) != Mm(was.X) || Mm(now.Z) != Mm(was.Z)) m |= BodyBits.Place;
+        if (!Same(now.Lift, was.Lift)) m |= BodyBits.Lift;
+        if (!Same(now.Yaw, was.Yaw) || !Same(now.AimYaw, was.AimYaw)) m |= BodyBits.Yaw;
+        if (!Same(Q16(now.Velocity.X), was.Velocity.X) || !Same(Q16(now.Velocity.Y), was.Velocity.Y)) m |= BodyBits.Velocity;
+        if (!Same(Q16(now.Health), was.Health)) m |= BodyBits.Health;
+        if (now.PartsLost != was.PartsLost) m |= BodyBits.Parts;
+        if (now.Load != was.Load) m |= BodyBits.Load;
+        if (now.Carrier != was.Carrier || now.Within != was.Within) m |= BodyBits.Carrier;
+        if (now.Where != was.Where || now.By != was.By) m |= BodyBits.Where;
+        if (now.Asleep != was.Asleep || now.Broken != was.Broken || now.Pose != was.Pose) m |= BodyBits.Flags;
+        if (!Same(now.AimPitch, was.AimPitch)) m |= BodyBits.AimPitch;
+        if (now.Rockets != was.Rockets || now.Legs != was.Legs) m |= BodyBits.Rack;
+        if (now.Job != was.Job || now.JobOf != was.JobOf) m |= BodyBits.Job;
+        if (now.Move != was.Move || now.Killer != was.Killer) m |= BodyBits.Move;
+        if (!Same(Q16(now.Steer), was.Steer) || !Same(Q16(now.Slip), was.Slip)) m |= BodyBits.Wheel;
+        if (now.Charge != was.Charge) m |= BodyBits.Charge;
+        if (groupNow != groupWas) m |= BodyBits.Group;
+        return m;
+    }
+    private static bool Same(float a, float b) => BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
+
+    /// <summary>Writes the fields of <paramref name="m"/>.</summary>
+    public static void Write(PackW w, BodyBits m, in BodyView b, int group)
+    {
+        if ((m & BodyBits.Ident) != 0) { w.U16(b.Kind); w.U8((byte)b.Side); w.U8(b.Look); w.U8(b.Level); w.U8(b.Slot); w.U8(b.Role); w.Bool(b.Officer); }
+        if ((m & BodyBits.Act) != 0) w.U8((byte)b.Act);
+        if ((m & BodyBits.Place) != 0) { w.I32(Mm(b.X)); w.I32(Mm(b.Z)); }
+        if ((m & BodyBits.Lift) != 0) w.F32(b.Lift);
+        if ((m & BodyBits.Yaw) != 0) { w.F32(b.Yaw); w.F32(b.AimYaw); }
+        if ((m & BodyBits.Velocity) != 0) { w.F16(b.Velocity.X); w.F16(b.Velocity.Y); }
+        if ((m & BodyBits.ActTime) != 0) w.F32(b.ActTime);
+        if ((m & BodyBits.Health) != 0) w.F16(b.Health);
+        if ((m & BodyBits.Parts) != 0) w.U16(b.PartsLost);
+        if ((m & BodyBits.Load) != 0) { w.U16(b.Load.Item); w.U16(b.Load.Amount); }
+        if ((m & BodyBits.Carrier) != 0) { w.I32(b.Carrier); w.I32(b.Within); }
+        if ((m & BodyBits.Where) != 0) { w.U8(b.Where); w.I32(b.By); }
+        if ((m & BodyBits.Flags) != 0) { w.U8((byte)((b.Asleep ? 1 : 0) | (b.Broken ? 2 : 0))); w.U8((byte)b.Pose); }
+        if ((m & BodyBits.AimPitch) != 0) w.F32(b.AimPitch);
+        if ((m & BodyBits.Rack) != 0) { w.U8(b.Rockets); w.U8(b.Legs); }
+        if ((m & BodyBits.Job) != 0) { w.U8(b.Job); w.U16(b.JobOf); }
+        if ((m & BodyBits.Move) != 0) { w.U8(b.Move); w.I32(b.Killer); }
+        if ((m & BodyBits.Wheel) != 0) { w.F16(b.Steer); w.F16(b.Slip); }
+        if ((m & BodyBits.Charge) != 0) w.U8(b.Charge);
+        if ((m & BodyBits.Group) != 0) w.I32(group);
+    }
+
+    /// <summary>What the guest holds after taking <paramref name="m"/> of <paramref name="now"/> onto <paramref name="held"/> (the host keeps this mirror; the guest does the same in Read).</summary>
+    public static void Take(ref BodyView held, ref int heldGroup, BodyBits m, in BodyView now, int group)
+    {
+        if ((m & BodyBits.Ident) != 0) { held.Kind = now.Kind; held.Side = now.Side; held.Look = now.Look; held.Level = now.Level; held.Slot = now.Slot; held.Role = now.Role; held.Officer = now.Officer; }
+        if ((m & BodyBits.Act) != 0) held.Act = now.Act;
+        if ((m & BodyBits.Place) != 0) { held.X = Mm(now.X) / 1000.0; held.Z = Mm(now.Z) / 1000.0; }
+        if ((m & BodyBits.Lift) != 0) held.Lift = now.Lift;
+        if ((m & BodyBits.Yaw) != 0) { held.Yaw = now.Yaw; held.AimYaw = now.AimYaw; }
+        if ((m & BodyBits.Velocity) != 0) held.Velocity = new System.Numerics.Vector2(Q16(now.Velocity.X), Q16(now.Velocity.Y));
+        if ((m & BodyBits.ActTime) != 0) held.ActTime = now.ActTime;
+        if ((m & BodyBits.Health) != 0) held.Health = Q16(now.Health);
+        if ((m & BodyBits.Parts) != 0) held.PartsLost = now.PartsLost;
+        if ((m & BodyBits.Load) != 0) held.Load = now.Load;
+        if ((m & BodyBits.Carrier) != 0) { held.Carrier = now.Carrier; held.Within = now.Within; }
+        if ((m & BodyBits.Where) != 0) { held.Where = now.Where; held.By = now.By; }
+        if ((m & BodyBits.Flags) != 0) { held.Asleep = now.Asleep; held.Broken = now.Broken; held.Pose = now.Pose; }
+        if ((m & BodyBits.AimPitch) != 0) held.AimPitch = now.AimPitch;
+        if ((m & BodyBits.Rack) != 0) { held.Rockets = now.Rockets; held.Legs = now.Legs; }
+        if ((m & BodyBits.Job) != 0) { held.Job = now.Job; held.JobOf = now.JobOf; }
+        if ((m & BodyBits.Move) != 0) { held.Move = now.Move; held.Killer = now.Killer; }
+        if ((m & BodyBits.Wheel) != 0) { held.Steer = Q16(now.Steer); held.Slip = Q16(now.Slip); }
+        if ((m & BodyBits.Charge) != 0) held.Charge = now.Charge;
+        if ((m & BodyBits.Group) != 0) heldGroup = group;
+        held.Id = now.Id;
+    }
+}
