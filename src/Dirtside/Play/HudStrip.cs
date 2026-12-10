@@ -42,7 +42,8 @@ public sealed class HudStrip
 
     /// <summary>The bar, every frame. Chosen: the speed asked for (an index into speeds) when the answer is <see cref="Ask.Speed"/>.</summary>
     /// <param name="fps">Frames a second, shown only while the developer panel is open; below 0: not shown.</param>
-    public Ask Draw(IUi ui, IWar? war, double time, float speed, ReadOnlySpan<float> speeds, ReadOnlySpan<Count> counts, float fps, out int chosen)
+    /// <param name="pauseOff">v0.3 (online war): why Pause can't be pressed now ("No pauses left"), or null. An online war passes no speeds: 1x only.</param>
+    public Ask Draw(IUi ui, IWar? war, double time, float speed, ReadOnlySpan<float> speeds, ReadOnlySpan<Count> counts, float fps, out int chosen, string? pauseOff = null)
     {
         chosen = -1; var ask = Ask.None; if (war is { AtWar: true }) Refresh(war); else _cellsN = 0;
         var size = ui.Size; float bar = UiStyle.TopBar, pad = UiStyle.Pad, small = UiStyle.TextSmall, strip = UiStyle.TextStrip;
@@ -102,7 +103,7 @@ public sealed class HudStrip
         if (left > 0) ui.EndPanel();
         if (ui.Panel("top time", "", new Vector2(left, 0), new Vector2(right, bar), movable: false))
         {
-            if (ui.Button(speed > 0 ? "Pause" : "Go on", PauseWide)) ask = Ask.Pause;
+            if (ui.Button(speed > 0 ? "Pause" : "Go on", PauseWide, speed > 0 ? pauseOff : null)) ask = Ask.Pause;
             for (var i = 0; i < speeds.Length; i++) { ui.SameLine(); var name = SpeedName(speeds, i); ui.Call("time." + name); if (ui.Button(name, SpeedWide)) { ask = Ask.Speed; chosen = i; }
                 if (speed == speeds[i]) { var row = MathF.Min(UiStyle.StripRow, bar); var x = left + pad + PauseWide + Gap + i * (SpeedWide + Gap); ui.Box(new Vector2(x, (bar - row) / 2 + row - UiStyle.Underline), new Vector2(SpeedWide, UiStyle.Underline), Ui.Orange); } } // the lit one, underlined
             ui.SameLine(); if (ui.Button("Menu", MenuWide)) ask = Ask.Menu;

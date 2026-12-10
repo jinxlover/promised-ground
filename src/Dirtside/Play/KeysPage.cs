@@ -37,7 +37,7 @@ public static class KeysPage
     /// first of all the keys, so a letter there would be eaten from the build bar and the orders.</summary>
     public static string? Refused(string deed, string key, bool wasd)
     {
-        foreach (var r in KeyMap.Reserved(wasd)) if (r == key) return $"{KeyMap.Shown(key)} is the game's own key.";
+        foreach (var r in KeyMap.Reserved(wasd)) if (r == key && !KeyMap.MayTakeOwn(deed, key)) return $"{KeyMap.Shown(key)} is the game's own key.";
         if (deed == "hide" && Array.IndexOf(Functions, key) < 0) return "Function keys only: F3 to F8, F10.";
         return null;
     }

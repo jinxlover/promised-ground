@@ -31,6 +31,9 @@ public sealed class KeyMap
         ("idle.building", "Next idle building", "Apostrophe", "KpDecimal"),
         // v0.1.2 (rtsui, B13 gap 17): the last order waiting in the queue of each group in hand is struck out.
         ("waypoint.drop", "Drop last waypoint", "Enter", "Enter"),
+        // v0.3 (online war): the chat box opens on its own key. Every letter is taken in W A S D, and Enter drops a waypoint, so F2: in an online war the balance panel's F2
+        // (hold to compare) is off, and this key acts only there (OnlineWarPart). F2 is one of the game's own keys, so only this deed may take it (MayTakeOwn), and back again.
+        ("chat", "Chat (online war)", "F2", "F2"),
     ];
     /// <summary>v0.1.2 (C0; rts-ui W4 reads them, PlayCamera): the camera's own deeds, moved out of hard-coding. They act only on the view, so camera.right may share E with entrench
     /// (<see cref="SharedByDesign"/>: E entrenches with a squad selected and turns the view with nothing selected); no other two share a key, and none takes a key of <see cref="All"/> but that.</summary>
@@ -41,6 +44,9 @@ public sealed class KeyMap
     ];
     /// <summary>v0.1.2 (C0): pairs of deeds that share a key on purpose because they never act at the same moment.</summary>
     public static readonly (string A, string B)[] SharedByDesign = [("entrench", "camera.right")];
+    /// <summary>v0.3 (review 4): a key of <see cref="Reserved"/> that one deed may still take, because the two never act at the same moment: chat acts only in an online war, where
+    /// F2's balance compare is off.</summary>
+    public static bool MayTakeOwn(string deed, string key) => deed == "chat" && key == "F2";
     /// <summary>v0.1.1 (item 10, C0): direct control's own keys (<see cref="DirectPart.Own"/>), each a deed the player may change, with the same keys as before in both layouts. They act
     /// only while driving, so they may share a key with a deed of <see cref="All"/>; no two of them share one. Esc always leaves and is no deed; 1-9 no longer switch men. The keys track
     /// puts them on the Keys page, the direct track reads them (c.Map["direct.forward"]).</summary>
