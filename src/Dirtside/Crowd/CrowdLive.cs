@@ -160,7 +160,7 @@ public sealed partial class CrowdPart
         var kind = _kinds[s.Kind]; if (s.Clip >= kind.Source.Clips.Length || _liveStart is null || _livePrev is null) return false; var clip = kind.Source.Clips[s.Clip];
         var t = Math.Clamp(s.T1, 0, clip.Length); Dirtside.Anim.Pose.Sample(clip, t, _liveStart); Dirtside.Anim.Pose.Sample(clip, Math.Max(0, t - Dt), _livePrev);
         var turn = Tilt(s.Up1) * Facing(s.Yaw1); var model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation((float)s.X1, s.Y1, (float)s.Z1);
-        var push = new Vector3(s.Vel.X, s.Rise, s.Vel.Y); if (!float.IsFinite(push.X + push.Y + push.Z)) push = Vector3.Zero;
+        var push = new Vector3(s.Vel.X, Math.Clamp(s.Rise, -15, 15), s.Vel.Y); if (!float.IsFinite(push.X + push.Y + push.Z)) push = Vector3.Zero; if (push.Length() > 20) push *= 20 / push.Length(); // the rules' throw, never past the fastest they make
         live.Start(r, _liveStart, _livePrev, Dt, model, push, s.Act == Act.Dead);
         if (_goreLevel > 0) for (var p = 1; p <= 6; p++) if ((s.Lost >> p & 1) != 0) live.Tear(r, p); // what he has already lost
         _liveOf[r] = i; s.Live = (short)(r + 1); s.Out = 0; s.LiveFrame = r * 3 + _parity; return true;
