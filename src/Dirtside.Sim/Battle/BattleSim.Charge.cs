@@ -132,6 +132,9 @@ public sealed partial class BattleSim
     /// <summary>The charge is over: the cooldown starts, back to plain fighting and its duty.</summary>
     private static void EndCharge(ref Body b, ref KillState c, float cool) { c.Phase = (byte)ChargePhase.None; c.PhaseTime = 0; c.Cool = MathF.Max(c.Cool, cool); c.Target = -1; c.Speed = 0; b.Cool = MathF.Max(b.Cool, 0.5f); b.Over = 0; Do(ref b, Act.Idle); }
 
+    /// <summary>v0.3.1 (join review): a bug that goes on an errand (into a tunnel, to dig) in the middle of a charge ends it there, cooldown and all. Its own tick only.</summary>
+    private void ChargeOff(int i, ref Body b) { if ((uint)i < (uint)_killState.Length && _killState[i].Phase != (byte)ChargePhase.None && ChargeOf(b.Kind) is { } ck) EndCharge(ref b, ref _killState[i], ck.Cooldown); }
+
     /// <summary>Its front ran into a building: half a ram blow to it, the way buildings take blows (FxKind.Wall).</summary>
     private void RamWall(int i, in Body b, BattleData.KindData k, BattleData.ChargeKind ck, float x, float z, FxList fx)
     {
