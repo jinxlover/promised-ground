@@ -11,6 +11,7 @@
   "kind.biter": "Biter",
   "kind.taper": "Taper",
   "kind.guard": "Guard",
+  "kind.chrism": "Chrism",
 
   "place.nest": "Household",
   "place.hive": "Great Comb",
@@ -57,6 +58,8 @@
 
   "count.nests": "Households",
   "count.bugs": "Bugs",
+  "count.chrisms": "Chrisms",
+  "count.joining": "Joining",
   "count.beadles": "Beadles",
   "count.points": "Points",
   "count.men": "Men",
@@ -129,5 +132,9 @@
   "hint.none": "Nobody selected",
   "hint.found": "Click a found field",
   "hint.dig1": "Click where it goes under",
-  "hint.dig2": "Click where it comes up"
+  "hint.dig2": "Click where it comes up",
+  "hint.charge": "Double right-click: they charge straight in",
+  "say.regroup": "A household joins another",
+  "why.gone": "Joined another",
+  "button.chrism": "Add a Chrism"
 }
