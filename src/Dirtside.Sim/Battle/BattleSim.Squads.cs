@@ -71,33 +71,183 @@ public sealed partial class BattleSim
         // Half the squad runs while the other half shoots; then they change over. With nobody near, all go.
         var there = 0; var going = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || IsAlone(i)) continue; going++; float dx = q.PostX[b.Slot] - b.X, dz = q.PostZ[b.Slot] - b.Z; if (dx * dx + dz * dz < 9) there++; } // v0.1.1: men told alone don't count
         if (there >= going * 0.8f) { fx.Decide(q.I, true, Choice.TakePost, Why.Reached, q.X, q.Z); HoldWhereFell(q); q.Order = Order.Hold; q.Since = _tick; q.Forced = false; return; } // arrived: a forced order is over
-        if (_tick - q.TurnAt > 64) { q.TurnAt = _tick; q.Turn ^= 1; if (q.Crowd > 0) fx.Decide(q.I, true, Choice.Bound, Why.MyTurn, q.X, q.Z, q.Turn); }
+        if (_w is null) { if (_tick - q.TurnAt > 64) { q.TurnAt = _tick; q.Turn ^= 1; if (q.Crowd > 0) fx.Decide(q.I, true, Choice.Bound, Why.MyTurn, q.X, q.Z, q.Turn); } return; } // the first battle as it was
+        // v0.3.1 (plan 05 H8 step 4): bounding teams change over when the movers reach their next cover, or after squads.boundEvery; logged only when the squad really bounds.
+        if (!Bounding(q)) return; var every = Math.Max(5, (int)(_d.Squads.BoundEvery * ISimView.TicksPerSecond));
+        if (_tick - q.TeamsAt > every || _tick - q.TeamsAt > 10 && MoversThere(q)) { q.TeamsAt = (int)_tick; q.TurnAt = _tick; q.Turn ^= 1; fx.Decide(q.I, true, Choice.Bound, Why.MyTurn, q.X, q.Z, q.Turn); }
+    }
+
+    /// <summary>v0.3.1 (plan 05 H8 steps 9, 10, the owner's Q6): the squad bounds (half covers, half rushes) only under fire and only on a move toward the enemy: an attack always; a move when
+    /// its goal lies nearer the middle of the bugs it sees than it stands now, or (none seen) ahead along its arc. Falling back, and any move away, never bounds. Decided once when the
+    /// order is given, and once more if no bugs were seen then and some are now (Squad.Toward), so it never flips mid-move. A forced order never bounds.</summary>
+    private bool Bounding(Squad q)
+    {
+        if (q.Order is not (Order.Reinforce or Order.Counter) || q.Forced || q.Crowd == 0) return false; var k = q.I; if ((uint)k >= (uint)_towardFor.Length) return false;
+        if (_towardFor[k] != q.Since || q.Toward == 0 || !_towardSeen[k] && q.SeenN > 0)
+        {
+            _towardFor[k] = q.Since; _towardSeen[k] = q.SeenN > 0; var toward = q.Order == Order.Counter;
+            if (!toward)
+            {
+                var goal = new Vector2(q.GoX, q.GoZ); var here = new Vector2(q.X, q.Z);
+                if (q.SeenN > 0) { float bx = 0, bz = 0; var n = 0; for (var m = 0; m < q.SeenN; m++) { ref var t = ref _s[q.Seen[m]]; if (!t.Alive) continue; bx += t.X; bz += t.Z; n++; } if (n > 0) { var mid = new Vector2(bx / n, bz / n); toward = Vector2.DistanceSquared(goal, mid) < Vector2.DistanceSquared(here, mid); } }
+                else toward = Vector2.Dot(goal - here, new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc))) > 0;
+            }
+            q.Toward = (byte)(toward ? 1 : 2);
+        }
+        return q.Toward == 1;
+    }
+    [Save.Made("v0.3.1: decided again after a load, harmless")] private int[] _towardFor = []; [Save.Made("v0.3.1: decided again after a load")] private bool[] _towardSeen = [];
+
+    /// <summary>v0.3.1 (plan 05 H8 step 1): the bounding team of a man: squads.teamA (the base of fire: gunner, his mate, launcher, a rifleman) or squads.teamB (the movers). Squads whose men
+    /// don't fit (Engineers, the Clearing makeup, remnants: a team with nobody able) go odd and even.</summary>
+    private int TeamOf(Squad q, int slot)
+    {
+        var s = _d.Squads; if (q.Trade == Trade.Soldiers && s.TeamA is { Length: > 0 } a && s.TeamB is { Length: > 0 } bb && TeamsFit(q, a, bb)) { if (Array.IndexOf(a, slot) >= 0) return 0; if (Array.IndexOf(bb, slot) >= 0) return 1; }
+        return slot & 1;
+    }
+    private bool TeamsFit(Squad q, int[] a, int[] b)
+    {
+        if (q.Count < 2 || _b[q.First + 1].Role != Role.Gunner) return false; var na = 0; var nb = 0;
+        for (var m = 0; m < q.Count; m++) { if (!_b[q.First + m].Able || _b[q.First + m].Broken) continue; if (Array.IndexOf(a, m) >= 0) na++; else if (Array.IndexOf(b, m) >= 0) nb++; }
+        return na > 0 && nb > 0;
+    }
+    /// <summary>The movers of this turn have reached their next cover (or their post).</summary>
+    private bool MoversThere(Squad q)
+    {
+        for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Broken || IsAlone(i) || t.Duty is not (Duty.Go or Duty.Fast)) continue; float dx = t.X - b.X, dz = t.Z - b.Z; if (dx * dx + dz * dz > 4) return false; }
+        return true;
+    }
+    /// <summary>By man: his next stop in a bound (a mover's cover ahead, the halted half's cover near), and the turn (Squad.TeamsAt) it was chosen for.</summary>
+    [Save.Made("v0.3.1: chosen again after a load")] private float[] _rushX = [], _rushZ = []; [Save.Made("v0.3.1: chosen again after a load")] private int[] _rushFor = [];
+    /// <summary>By wounded man (ours): the tick a rescuer of his went down; nobody tries him again for people.rescueRetry unless smoke is down (plan 05 M-g).</summary>
+    private int[] _rescueBan = [];
+    /// <summary>By rescuer: the order (Squad.Since) his drag spot was worked out for.</summary>
+    [Save.Made("v0.3.1: worked out again after a load")] private int[] _dragFor = [];
+
+    private void AssignSize()
+    {
+        var n = FirstBug; if (_rushFor.Length != n) { _rushX = new float[n]; _rushZ = new float[n]; _rushFor = new int[n]; Array.Fill(_rushFor, int.MinValue); _dragFor = new int[n]; Array.Fill(_dragFor, int.MinValue); }
+        if (_rescueBan.Length != n) { _rescueBan = new int[n]; Array.Fill(_rescueBan, -100000); }
+        if (_towardFor.Length != _squads.Length) { _towardFor = new int[_squads.Length]; Array.Fill(_towardFor, int.MinValue); _towardSeen = new bool[_squads.Length]; }
     }
 
     private void Assign(Squad q, FxList fx)
     {
         var moving = q.Order is Order.FallBack or Order.Counter or Order.Reinforce; var forced = moving && q.Forced; var s = _d.Squads; var helpers = 0; var most = q.Near > 6 ? 1 : Math.Max(1, q.Able / 4); var safe = _d.SelfCare?.RescueSafe ?? 10;
+        var war = _w is not null && (uint)(FirstBug - 1) < (uint)_rushFor.Length; var bound = war && moving && Bounding(q); var lead = SquadLead(q);
         for (var i = q.First; i < q.First + q.Count; i++)
         {
-            ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Broken) { t.Duty = Duty.Hold; t.Other = -1; continue; }
+            ref var b = ref _b[i]; ref var t = ref _task[i];
+            if (!b.Able || b.Broken) { if (war && t.Duty == Duty.Help && b.Down && (uint)t.Other < (uint)_rescueBan.Length) _rescueBan[t.Other] = (int)_tick; /* M-g: his rescuer went down */ t.Duty = Duty.Hold; t.Other = -1; continue; }
             if (AloneTask(i, ref b, ref t, q)) continue; // v0.1.1 (A3.1): told alone, his own order (BattleSim.Orders.cs)
-            if (t.Duty == Duty.Help && !forced) { ref var v = ref _b[t.Other]; if (v.Down && !v.Stable && v.Act != Act.Dead && (b.Carries == t.Other || CountNear(v.X, v.Z, 7, Side.Bugs) == 0) && helpers < most) { helpers++; continue; } if (b.Carries >= 0) continue; }
+            if (t.Duty == Duty.Help && !forced)
+            {
+                ref var v = ref _b[t.Other];
+                if (v.Down && !v.Stable && v.Act != Act.Dead && (b.Carries == t.Other || CountNear(v.X, v.Z, 7, Side.Bugs) == 0) && helpers < most)
+                {
+                    helpers++; if (war && _dragFor[i] != q.Since && !v.InTrench) { _dragFor[i] = q.Since; var to = DragSpot(q, t.Other); t.X = to.X; t.Z = to.Y; t.Node = -1; } // M-g: a new order: a new place to drag him to
+                    continue;
+                }
+                if (b.Carries >= 0) continue;
+            }
             t.X = q.PostX[b.Slot]; t.Z = q.PostZ[b.Slot]; t.Node = q.PostNode[b.Slot]; t.Other = -1; t.Why = Why.Ordered; t.Duty = Duty.Hold; t.Way = moving ? q.Way : 0; if (i == q.Fetcher) { t.Duty = Duty.Fetch; if (_w is not null) t.Way = RunWay(q.I, i, t.Way); /* v0.1.1 (A2): out to fill the ammo crate, down the war's maps */ continue; } if (_w is not null && Builds(i, ref b, ref t, q)) continue; if (!moving) continue;
             if (forced) { t.Duty = Duty.Fast; continue; } // forced: all run at once, nobody stops to cover the others
-            var mine = (b.Slot & 1) == q.Turn; var retreat = q.Order == Order.FallBack; float dx = t.X - b.X, dz = t.Z - b.Z; if (dx * dx + dz * dz < 4) continue;
-            if (q.Crowd == 0 || mine || q.Player && q.Quick && q.Inside == 0 && q.Fit * 3 >= q.Able * 2 || retreat && q.Near > 0 && CountNear(b.X, b.Z, 12, Side.Bugs) > 2 && CountNear(b.X, b.Z, 12, Side.Humans) < 5) t.Duty = retreat || q.Order == Order.Reinforce ? Duty.Fast : Duty.Go; else { t.Duty = Duty.Hold; t.X = b.X; t.Z = b.Z; t.Node = b.InTrench ? b.Node : -1; }
+            // v0.3.1 (plan 05 M-m, Q13): falling back by itself, its gunner and leader hold and fire selfCare.coverFor seconds, then follow.
+            if (q.Order == Order.FallBack && _tick < q.CoverUntil && (b.Role == Role.Gunner || i == lead)) { t.Duty = Duty.Hold; t.X = b.X; t.Z = b.Z; t.Node = b.InTrench ? b.Node : -1; continue; }
+            float dx = t.X - b.X, dz = t.Z - b.Z; if (dx * dx + dz * dz < 4) continue;
+            // v0.3.1 (plan 05 H8): a move away from the enemy, or a quiet one, sends every man at once; toward it under fire the squad bounds by teams (the one-click quick move as before).
+            var mine = war ? TeamOf(q, b.Slot) == q.Turn : (b.Slot & 1) == q.Turn;
+            if (!war) { var retreat = q.Order == Order.FallBack; if (q.Crowd == 0 || mine || q.Player && q.Quick && q.Inside == 0 && q.Fit * 3 >= q.Able * 2 || retreat && q.Near > 0 && CountNear(b.X, b.Z, 12, Side.Bugs) > 2 && CountNear(b.X, b.Z, 12, Side.Humans) < 5) t.Duty = retreat || q.Order == Order.Reinforce ? Duty.Fast : Duty.Go; else { t.Duty = Duty.Hold; t.X = b.X; t.Z = b.Z; t.Node = b.InTrench ? b.Node : -1; } continue; }
+            if (!bound || q.Player && q.Quick && q.Inside == 0 && q.Fit * 3 >= q.Able * 2) { t.Duty = q.Order == Order.Counter ? Duty.Go : Duty.Fast; continue; }
+            if (mine)
+            {
+                // H8 step 2: the mover's next stop, chosen before he leaves: the best cover within squads.rushMost along his way, free in the post grid, out of danger.
+                if (_rushFor[i] != q.TeamsAt) { _rushFor[i] = q.TeamsAt; var stop = RushStop(q, i, ref b, new Vector2(t.X, t.Z)); _rushX[i] = stop.X; _rushZ[i] = stop.Y; if (Vector2.DistanceSquared(stop, new Vector2(t.X, t.Z)) > 1) fx.Decide(i, false, Choice.CoverBound, Why.MyTurn, stop.X, stop.Y); }
+                t.X = _rushX[i]; t.Z = _rushZ[i]; t.Node = -1; t.Duty = q.Order == Order.Counter ? Duty.Go : Duty.Fast; continue;
+            }
+            // H8 step 3: the halted half takes the best cover within squads.boundCover, toward its post; never standing in the open.
+            if (_rushFor[i] != q.TeamsAt) { _rushFor[i] = q.TeamsAt; var at = NearCover(q, i, new Vector2(b.X, b.Z), s.BoundCover, new Vector2(t.X, t.Z)) ?? new Vector2(b.X, b.Z); _rushX[i] = at.X; _rushZ[i] = at.Y; }
+            t.Duty = Duty.Hold; t.X = _rushX[i]; t.Z = _rushZ[i]; t.Node = b.InTrench && Vector2.DistanceSquared(new Vector2(b.X, b.Z), new Vector2(t.X, t.Z)) < 1 ? b.Node : -1;
         }
         if (q.Fetcher >= 0 && (!_b[q.Fetcher].Able || _b[q.Fetcher].Broken)) q.Fetcher = -1;
         var walled = q.Enter >= 0 && _w is not null; // in a bunker (Build 4, item 13): bugs near the walls don't stop the runner, only bugs attacking the bunker itself (BattleSim.War.Garrison.cs)
-        if (q.Fetcher < 0 && !moving && (_w is null ? _dump > 0 : CanFetch(q)) && q.Ammo < s.LowAmmo && q.Able > 2 && (walled ? RunnerMayGo(q) : _w is null ? q.Inside == 0 : !InMelee(q))) { var best = -1; var rank = int.MaxValue; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role is Role.Gunner or Role.Leader || _task[i].Duty == Duty.Help || b.Carries >= 0 || IsAlone(i)) continue; if (walled) { var r = RunnerRank(q, b); if (r < rank) { rank = r; best = i; } continue; } if (best < 0 || b.Role == Role.Assistant) best = i; } if (best >= 0) { q.Fetcher = best; _task[best].Duty = Duty.Fetch; fx.Decide(best, false, Choice.FetchAmmunition, Why.LowAmmunition, _dumpX, _dumpZ); } }
+        var gunFires = false; if (q.SeenN > 0) for (var i = q.First; i < q.First + q.Count && !gunFires; i++) gunFires = _b[i].Able && !_b[i].Broken && _b[i].Role == Role.Gunner && _b[i].Rounds + _b[i].Mags > 0; // H8 step 8: then his mate stays with the gun
+        if (q.Fetcher < 0 && !moving && (_w is null ? _dump > 0 : CanFetch(q)) && q.Ammo < s.LowAmmo && q.Able > 2 && (walled ? RunnerMayGo(q) : _w is null ? q.Inside == 0 : !InMelee(q))) { var best = -1; var rank = int.MaxValue; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role is Role.Gunner or Role.Leader || _task[i].Duty == Duty.Help || b.Carries >= 0 || IsAlone(i) || gunFires && b.Role == Role.Assistant) continue; if (walled) { var r = RunnerRank(q, b); if (r < rank) { rank = r; best = i; } continue; } if (best < 0 || b.Role == Role.Assistant) best = i; } if (best >= 0) { q.Fetcher = best; _task[best].Duty = Duty.Fetch; fx.Decide(best, false, Choice.FetchAmmunition, Why.LowAmmunition, _dumpX, _dumpZ); } }
         if (moving && q.Near > 0 || forced || q.Inside > 2 || helpers >= most) return; var reach = _d.People.RescueReach;
         for (var v = 0; v < FirstBug && helpers < most; v++)
         {
             // Their own first of all, and others near by whose squad has nobody left to go.
-            ref var w = ref _b[v]; if (w.Group != q.I && (_squads[w.Group].Able > 1 || (w.X - q.X) * (w.X - q.X) + (w.Z - q.Z) * (w.Z - q.Z) > 30 * 30)) continue; if (!w.Down || w.Stable || w.Act == Act.Dead || w.Carrier >= 0) continue; if (CountNear(w.X, w.Z, safe, Side.Bugs) > 0 || InDanger(w.X, w.Z) || !w.InTrench && q.Near > q.Able) continue; /* Build 5 self-care: only when it is safe (selfCare.rescueSafe, no danger on him) */ var best = -1; var bd = reach; var taken = false;
+            ref var w = ref _b[v]; if (w.Group != q.I && (_squads[w.Group].Able > 1 || (w.X - q.X) * (w.X - q.X) + (w.Z - q.Z) * (w.Z - q.Z) > 30 * 30)) continue; if (!w.Down || w.Stable || w.Act == Act.Dead || w.Carrier >= 0) continue; if (CountNear(w.X, w.Z, safe, Side.Bugs) > 0 || InDanger(w.X, w.Z) || !w.InTrench && q.Near > q.Able) continue; /* Build 5 self-care: only when it is safe (selfCare.rescueSafe, no danger on him) */
+            if (war && (_tick - _rescueBan[v] < _d.People.RescueRetry * ISimView.TicksPerSecond && !(_cloudN > 0 && Smoked(q.X, q.Z, w.X, w.Z)) || SprayCovers(q, new Vector2((q.X + w.X) / 2, (q.Z + w.Z) / 2)))) continue; // M-g: a rescuer fell there lately (unless smoke is down); a Glue or Flame bug reaches the way
+            var best = -1; var bd = reach; var taken = false;
             for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (_task[i].Duty == Duty.Help && _task[i].Other == v) { taken = true; break; } if (!b.Able || b.Broken || b.Press > 0.5f || _task[i].Duty is Duty.Help or Duty.Fetch || IsAlone(i)) continue; float dx = b.X - w.X, dz = b.Z - w.Z, d = MathF.Sqrt(dx * dx + dz * dz) + (b.Role == Role.Medic ? -15 : b.Role is Role.Gunner or Role.Leader ? 14 : 0); if (d < bd) { bd = d; best = i; } }
-            if (taken || best < 0) continue; helpers++; ref var t = ref _task[best]; t.Duty = Duty.Help; t.Other = v; t.Why = Why.Bleeding; if (w.InTrench) { t.X = w.X; t.Z = w.Z; t.Node = w.Node; } else { var near = best - q.First; t.X = q.PostX[near]; t.Z = q.PostZ[near]; t.Node = q.PostNode[near]; } fx.Decide(best, false, Choice.Help, Why.Bleeding, w.X, w.Z, v);
+            if (taken || best < 0) continue; helpers++; ref var t = ref _task[best]; t.Duty = Duty.Help; t.Other = v; t.Why = Why.Bleeding;
+            if (w.InTrench) { t.X = w.X; t.Z = w.Z; t.Node = w.Node; } else if (war) { var to = DragSpot(q, v); t.X = to.X; t.Z = to.Y; t.Node = -1; _dragFor[best] = q.Since; } else { var near = best - q.First; t.X = q.PostX[near]; t.Z = q.PostZ[near]; t.Node = q.PostNode[near]; }
+            fx.Decide(best, false, Choice.Help, Why.Bleeding, w.X, w.Z, v);
         }
+    }
+
+    /// <summary>The man who leads the squad: the one the sergeant made lead (Squad.Lead, plan 05 M-c), else the man with the chevron; -1 none.</summary>
+    private int SquadLead(Squad q)
+    {
+        if ((uint)q.I < (uint)_sgLeadId.Length && q.Lead >= q.First && q.Lead < q.First + q.Count && _b[q.Lead].Id == _sgLeadId[q.I] && _b[q.Lead].Able && !_b[q.Lead].Broken) return q.Lead;
+        for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && !_b[i].Broken && _b[i].Role == Role.Leader) return i; return -1;
+    }
+
+    /// <summary>Plan 05 H8 step 2: a mover's next stop: the best cover (the one score, at least commands.lowCover) within squads.rushMost of him along the way to his post, free in the post grid,
+    /// out of danger; none: squads.rushMost along the way (or the post, if nearer). His own thread; reads only.</summary>
+    private Vector2 RushStop(Squad q, int i, ref Body b, Vector2 post)
+    {
+        var here = new Vector2(b.X, b.Z); var way = post - here; var len = way.Length(); var most = MathF.Max(4, _d.Squads.RushMost); if (len <= most) return post; var dir = way / len; var side = new Vector2(dir.Y, -dir.X);
+        var face = new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)); var low = _d.Commands.LowCover * 1.1f; var best = here + dir * most; var bs = float.MinValue; var edge = _g.Half - 5;
+        for (var along = 4f; along <= most + 0.01f; along += 2)
+            for (var off = -2; off <= 2; off++)
+            {
+                var p = here + dir * along + side * (off * 1.5f); if (MathF.Abs(p.X) > edge || MathF.Abs(p.Y) > edge || _g.Stuck(p.X, p.Y) || _g.Lip(p.X, p.Y) || IsFlooded(p.X, p.Y) || InDanger(p.X, p.Y) || InGas(p.X, p.Y)) continue;
+                var score = Score(p.X, p.Y, face); if (score < low) continue; score += along * 0.02f - MathF.Abs(off) * 0.05f; if (score <= bs || Taken(q, i, p)) continue; bs = score; best = p;
+            }
+        return best;
+    }
+
+    /// <summary>The best cover within reach of from, a little toward toward: the one score, a clear gain on standing at from, out of danger, free in the post grid. Null: none. Reads only.</summary>
+    private Vector2? NearCover(Squad q, int i, Vector2 from, float reach, Vector2 toward)
+    {
+        if (reach <= 0) return null; var face = new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)); var go = toward - from; var gl = go.Length(); go = gl > 0.1f ? go / gl : Vector2.Zero; var edge = _g.Half - 5;
+        var best = from; var bs = Score(from.X, from.Y, face) + 0.2f; var found = false;
+        for (var ring = 1; ring <= 4; ring++)
+        {
+            var r = reach * ring / 4; var many = Math.Clamp((int)(r * 1.6f), 6, 18);
+            for (var n = 0; n < many; n++)
+            {
+                var a = n * MathF.Tau / many + ring * 0.37f; var p = from + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(p.X) > edge || MathF.Abs(p.Y) > edge || _g.Stuck(p.X, p.Y) || _g.Lip(p.X, p.Y) || IsFlooded(p.X, p.Y) || InDanger(p.X, p.Y) || InGas(p.X, p.Y)) continue;
+                var score = Score(p.X, p.Y, face) - 0.05f * r + 0.03f * Vector2.Dot(p - from, go); if (score <= bs || Taken(q, i, p)) continue; bs = score; best = p; found = true;
+            }
+        }
+        return found ? best : null;
+    }
+
+    /// <summary>Plan 05 M-g: where a wounded man is dragged: the best cover within people.dragTo of him on the side away from the bugs (q.Arc), else toward the squad's rear.</summary>
+    private Vector2 DragSpot(Squad q, int v)
+    {
+        ref var w = ref _b[v]; var at = new Vector2(w.X, w.Z); var back = -new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)); var reach = MathF.Max(2, _d.People.DragTo); var low = _d.Commands.LowCover * 1.1f; var best = at; var bs = float.MinValue; var edge = _g.Half - 5;
+        for (var ring = 1; ring <= 4; ring++)
+        {
+            var r = reach * ring / 4; var many = Math.Clamp((int)(r * 1.2f), 6, 16);
+            for (var n = 0; n < many; n++)
+            {
+                var a = n * MathF.Tau / many + ring * 0.31f; var d = new Vector2(MathF.Cos(a), MathF.Sin(a)); if (Vector2.Dot(d, back) < 0.2f) continue; var p = at + d * r; if (MathF.Abs(p.X) > edge || MathF.Abs(p.Y) > edge || _g.Stuck(p.X, p.Y) || _g.Lip(p.X, p.Y) || InDanger(p.X, p.Y) || InGas(p.X, p.Y)) continue;
+                var score = Score(p.X, p.Y, -back); if (score < low) continue; score += Vector2.Dot(d, back) * 0.3f - r * 0.01f; if (score > bs) { bs = score; best = p; }
+            }
+        }
+        if (bs > float.MinValue) return best; var rear = RearOf(q) - at; var l = rear.Length(); return l < 0.5f ? at + back * reach : at + rear / l * MathF.Min(reach, l);
+    }
+
+    /// <summary>Plan 05 M-g step 4: a Glue or Flame bug the squad sees has its reach over p.</summary>
+    private bool SprayCovers(Squad q, Vector2 p)
+    {
+        var glue = _d.Spray.Reach; var flame = _d.Flame.Reach;
+        for (var n = 0; n < q.SeenN; n++) { ref var t = ref _s[q.Seen[n]]; if (!t.Alive || t.Kind is not (CenserKind or TaperKind)) continue; var r = t.Kind == CenserKind ? glue : flame; if ((t.X - p.X) * (t.X - p.X) + (t.Z - p.Y) * (t.Z - p.Y) < r * r) return true; }
+        return false;
     }
 
     /// <summary>v0.1.1 (A2, the owner): the squad is in melee with the enemy: a bug among them, or at arm's length of one of them. Its runner doesn't go then; otherwise he goes. Any thread; reads only.</summary>

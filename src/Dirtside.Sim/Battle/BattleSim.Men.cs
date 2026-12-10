@@ -136,7 +136,7 @@ public sealed partial class BattleSim
     {
         if ((b.PartsLost & 1) != 0 && b.Side == Side.Humans && b.Role is not Role.Driver) { Do(ref b, Act.Idle); return; } // v0.3.1 (contract; v031-melee, plan 07 B.3): a snapped weapon can't fire
         ref var s = ref _s[b.Target]; var to = MathF.Atan2(s.X - ox, s.Z - oz); b.AimYaw = b.Yaw = Turn(b.Yaw, to, 6 * Dt); if (b.Cool > 0 || MathF.Abs(Angle(b.Yaw, to)) > 0.08f) { if (b.Act != Act.Fire || b.ActTime > 0.35f) Do(ref b, Act.Aim); return; }
-        if (b.Burst <= 0) { b.Burst = w.Burst == 1 ? 1 : b.Dice.Below(w.Burst) + w.Burst / 2 + 1; b.Fire = 1; b.Act = Act.Fire; b.ActTime = 0; } else b.Fire += w.Shots * Dt;
+        if (b.Burst <= 0) { b.Burst = w.Burst == 1 ? 1 : b.Dice.Below(w.Burst) + w.Burst / 2 + 1; b.Fire = 1; b.Act = Act.Fire; b.ActTime = 0; if (b.Role == Role.Gunner && (uint)i < (uint)_gunBursts.Length) _gunBursts[i]++; /* v0.3.1 (plan 05 L4): his bursts from this post */ } else b.Fire += w.Shots * Dt;
         while (b.Fire >= 1 && b.Burst > 0 && b.Rounds > 0) { b.Fire -= 1; b.Burst--; if (!Shot(i, ref b, b.Target, w, b.Dice.Unit(), fx, ox, oz, oy)) { b.Burst = 0; b.Target = -1; b.Cool = 0.3f; return; } }
         if (b.Burst <= 0) { float dx = s.X - ox, dz = s.Z - oz; b.Cool = w.Burst == 1 ? (1 / w.Shots + w.Pause) * b.Dice.Range(0.7f, 1.5f) / b.Skill * (dx * dx + dz * dz < 900 ? 0.7f : 1.2f) : w.Pause * b.Dice.Range(0.6f, 1.6f); }
     }
