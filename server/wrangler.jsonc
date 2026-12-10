@@ -1,0 +1,35 @@
+// Promised Ground online play: the Worker, the Lobby object (one per game build) and the Match object (one per war).
+// The owner deploys it (README.md). Secrets are never written here: TOKEN_KEY and ADMIN_KEY are set with `npx wrangler secret put`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "promised-ground-online",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "LOBBY", "class_name": "Lobby" },
+      { "name": "MATCH", "class_name": "Match" }
+    ],
+    // A deploy waits up to 6 hours for a busy object (a war on) to go quiet before it takes the new code (the longest allowed is 24 hours).
+    "code_update_strategy": { "mode": "deferred", "max_delay": 21600 }
+  },
+
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Lobby", "Match"] }
+  ],
+
+  // New sockets per address: lobby.connectsPerMinute in data/online.json (10) a minute. A speed bump only.
+  "ratelimits": [
+    { "name": "CONNECTS", "namespace_id": "3001", "simple": { "limit": 10, "period": 60 } }
+  ],
+
+  "vars": {
+    // The game builds that may play online, newest first (GameVersion.Build: number + commit). Keep the previous build here for a while after a release.
+    "GAME_BUILDS": ["0.3.0+REPLACE"]
+  },
+
+  "observability": { "enabled": false }
+}
