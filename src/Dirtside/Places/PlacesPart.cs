@@ -156,7 +156,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = Pick(v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null, v.Kind, v.Id); if (k is null) continue;
             var age = (int)(v.RuinAge * 64); // Build 5 (buildings-wire W4): a ruin sinks and crumbles in steps of a 64th of ruins.fade
             if (h.New || h.Version != v.Version || h.Age != age) { h.Version = v.Version; h.Age = age; h.New = false; k.StillChanged = true; _extrasChanged = true; h.Y = c.Sim.Ground(v.X, v.Z); if (_ruinOf[v.Kind] is { } r) r.StillChanged = true; if (_roofOf[v.Kind] is { } f) f.StillChanged = true; if (_twoRuinOf[v.Kind] is { } r2) r2.StillChanged = true; }
-            if (k.Model is { Grown: true } && GrownLook.Step(ref h.Grow, v.Built)) k.StillChanged = true; // v0.1.1 (bugwire W1): a grown work's growth, eased between the twentieths
+            if (k.Model is { Grown: true } && GrownLook.Step(ref h.Grow, v.Built, _span)) k.StillChanged = true; // v0.1.1 (bugwire W1): a grown work's growth, eased between the twentieths
             h.OldBusy = h.Busy; h.OldFull = h.Full; h.OldPhase = h.Phase; h.Busy += (v.Busy - h.Busy) * _busyEase; h.Full += (v.Full - h.Full) * _fullEase; h.Phase += v.Built >= 1 && v.Health > 0.3f ? MathF.Max(h.Busy, k.Idle) * _span / ISimView.TicksPerSecond : 0; // v0.3.3 (v033-perf 4a): over a 2x/4x batch's ticks
         }
         CrateFills(c); // v0.1.2 (crates W2): each crate's bays (Crowd/CrateDraw.cs)
@@ -473,19 +473,19 @@ public static class GrownLook
     /// <summary>One work's growth as drawn. Shown never passes Seen (what the rules last said); PerTick is the pace the rules were seen to go.</summary>
     public struct Growth { public float Shown, Seen, PerTick; public int Ticks; public bool Started; }
 
-    /// <summary>Once a rules tick, with the rules' Built (in twentieths). True when the drawn growth (<see cref="Drawn"/>) changed.</summary>
-    public static bool Step(ref Growth g, float built)
+    /// <summary>Once a picture tick, with the rules' Built (in twentieths) and the rules ticks it covers (v0.3.3, v033-perf 4a: a 2x/4x batch). True when the drawn growth (<see cref="Drawn"/>) changed.</summary>
+    public static bool Step(ref Growth g, float built, int ticks = 1)
     {
         built = float.IsFinite(built) ? Math.Clamp(built, 0, 1) : 1; var was = Drawn(g);
         if (!g.Started) { g = new Growth { Shown = built, Seen = built, PerTick = 0.05f / FirstStepTicks, Started = true }; return true; } // first seen: as it is, no easing from nothing
-        g.Ticks++;
+        ticks = Math.Clamp(ticks, 1, 64); g.Ticks += ticks;
         if (built != g.Seen)
         {
             if (built > g.Seen) g.PerTick = Math.Clamp((built - g.Seen) / g.Ticks, 0.05f / 2400, 0.05f); // the pace it was seen to go, from one step to the next
             if (built < g.Seen || built - g.Shown > 0.1f) g.Shown = MathF.Max(0, built - 0.05f); // went back, or jumped (a save, a lost step): one step behind, no long chase
             g.Seen = built; g.Ticks = 0;
         }
-        g.Shown = MathF.Min(g.Seen, g.Shown + g.PerTick); // grows only while the rules say it is being built: never past them, so it stops when they stop
+        g.Shown = MathF.Min(g.Seen, g.Shown + g.PerTick * ticks); // grows only while the rules say it is being built: never past them, so it stops when they stop
         return Drawn(g) != was;
     }
 

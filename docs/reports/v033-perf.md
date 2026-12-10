@@ -17,6 +17,8 @@ Built in Release: 0 errors, the same 3 warnings as before. No tests written or r
 | C1 | Ragdoll physics on its own thread beside the card (`StepPrepare` on the picture's thread, `StepRun` on "ragdolls"; `LiveJoin` first in OnTick, LiveFrame, TornLive, Dispose) | 0a3f4e81 |
 | 2d | Far ground 2x2 shading by a rate image (`Render/GroundRate.cs`, `ground_rate.comp`) on a card with `VK_KHR_fragment_shading_rate`; land only, own scope; `--pretend norate` | 986d6e4b |
 
+| Review | Stepping down from 16x/64x to 2x/4x: the clock comes up to the fast batch shown (no half-second freeze). Small map's fight marks fade by every tick of a 2x/4x batch; a grown work's growth and a wounded body's sag likewise | see git log |
+
 Skipped as planned: 3c. 2e waits for the measuring run. Docs: `docs/PERFORMANCE_FIXES.md` section 5. `tools/release_needs.d/v033-perf.txt`: no new file by name (shaders compile with the rest).
 
 ## View-border lines

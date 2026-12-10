@@ -17,7 +17,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
 {
     private const float OneTick = 1f / ISimView.TicksPerSecond;
     /// <summary>v0.3.3 (v033-perf 4a): the time the last picture tick covered: one tick, or a 2x/4x frame's batch (LiveContext.Span), so clips, falls, wheels and springs keep pace.</summary>
-    private float Dt = OneTick, _paceEase = 0.4f, _accEase = 0.35f;
+    private float Dt = OneTick, _paceEase = 0.4f, _accEase = 0.35f, _sagEase = 0.25f;
 
     private struct Slot
     {
@@ -354,7 +354,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     public void OnTick(LiveContext c)
     {
         if (_ticks == 0) _gore = c.Renderer.Opaque.Any(p => p.GetType().Namespace == "Dirtside.Gore");
-        Dt = OneTick * Math.Clamp(c.Span, 1, 64); _paceEase = 1f - MathF.Pow(0.6f, Math.Clamp(c.Span, 1, 64)); _accEase = 1f - MathF.Pow(0.65f, Math.Clamp(c.Span, 1, 64)); // v0.3.3 (v033-perf 4a): a tick's easing over a batch
+        Dt = OneTick * Math.Clamp(c.Span, 1, 64); _paceEase = 1f - MathF.Pow(0.6f, Math.Clamp(c.Span, 1, 64)); _accEase = 1f - MathF.Pow(0.65f, Math.Clamp(c.Span, 1, 64)); _sagEase = 1f - MathF.Pow(0.75f, Math.Clamp(c.Span, 1, 64)); // v0.3.3 (v033-perf 4a): a tick's easing over a batch
         LiveJoin(); // v0.3.3 (v033-perf C1): bodies come and go below (a live slot is let go): the ragdolls' step is done first
         _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _liftedCount = 0; _shedCount = 0; _goreLevel = _gore ? Gore.GorePart.Level : 0; _heaps.Begin(c.Camera.Focus.X + c.OriginX, c.Camera.Focus.Z + c.OriginZ); _stirredCount = 0; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
         foreach (ref readonly var m in MovedNow.Of(c.Sim)) { var was = Find(m.Was); if (was >= 0 && Find(m.Now) < 0) Rekey(was, m.Now); } // v0.3.1 (v031-regroup): a body moved to another place keeps its slot
@@ -554,7 +554,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
         if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Fallen(kind, s.ThrownClip != 255 ? s.ThrownClip : kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[(int)(Hash(s.Born, 4) * ways.Length) % ways.Length].Clip : -1, s.Lost, info.Height) * s.Size; }
 
-        s.Sag0 = s.Sag1; if (!dead && s.Lost != 0 || s.Sag1 != default) s.Sag1 += ((dead ? default : Sag(kind, s.Lost) * s.Size) - s.Sag1) * 0.25f; if (s.Sag1.LengthSquared() < 1e-7f) s.Sag1 = default;
+        s.Sag0 = s.Sag1; if (!dead && s.Lost != 0 || s.Sag1 != default) s.Sag1 += ((dead ? default : Sag(kind, s.Lost) * s.Size) - s.Sag1) * _sagEase; if (s.Sag1.LengthSquared() < 1e-7f) s.Sag1 = default;
         // What it plays. Walks run on the ground covered, not the clock, so planted feet stay planted.
         var pace = gone * (dx * MathF.Sin(s.Yaw1) + dz * MathF.Cos(s.Yaw1) < -0.3f * gone ? -1 : 1) / Dt; s.Pace = fresh ? pace : s.Pace + (pace - s.Pace) * _paceEase;
         // One who stands at the parapet without a target ducks now and then, or fills his magazine: no two men do it together.

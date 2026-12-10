@@ -46,7 +46,8 @@ public sealed class WarSight : IPlayPart
     private void Fighting(PlayContext c)
     {
         var half = InterfaceData.Now.SmallMap.FightHalf; if (half != _fadeOf) { _fadeOf = half; _fade = half > 0 ? MathF.Pow(0.5f, 1f / (half * ISimView.TicksPerSecond)) : 0.992f; } // v0.3.2 (playtest, item 7e): half gone in interface.json smallMap.fightHalf seconds of war (was four), so a raid's mark is still there when someone looks
-        for (var i = 0; i < _fightsN; i++) if ((_fights[i].Heat *= _fade) < 1) _fights[i--] = _fights[--_fightsN];
+        var fade = c.Live.Span > 1 ? MathF.Pow(_fade, Math.Clamp(c.Live.Span, 1, 64)) : _fade; // v0.3.3 (v033-perf 4a): a 2x/4x batch fades by all its ticks
+        for (var i = 0; i < _fightsN; i++) if ((_fights[i].Heat *= fade) < 1) _fights[i--] = _fights[--_fightsN];
         foreach (ref readonly var h in c.Battle.Happenings)
         {
             if (_war.Hides(h)) continue; // Build 5 (item 14): no fight sign where nobody of ours watches the bugs

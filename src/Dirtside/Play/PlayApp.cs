@@ -365,7 +365,7 @@ public sealed partial class PlayApp : IKeysHost
     /// the speed gives way, not the frame rate (the top bar's real speed says so).</summary>
     private void PacedFrame(PlayContext c, double to)
     {
-        if (_fastDone > 0 && _sim!.Tick != _told) TakeBatch(c, out _);
+        if (_fastDone > 0 && _sim!.Tick != _told) { TakeBatch(c, out _); _time = Math.Max(_time, _told * Tick - 1e-5); } // a fast batch left from a step down to 2x/4x: the clock comes up to it, so the battle doesn't stand still while time catches up
         else if (_sim!.Tick != _told) ShowPaced(c);
         else if (_told < Need(to))
         {
