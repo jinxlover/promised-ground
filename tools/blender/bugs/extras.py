@@ -12,8 +12,8 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import paint
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-KINDS = ["bug_hurrier", "bug_shoveller", "bug_bier", "bug_beadle", "bug_censer", "bug_porter", "bug_biter", "bug_mason", "bug_taper", "bug_guard", "bug_chrism"]
-SIZE = {"bug_chrism": .46, "bug_hurrier": 1.0, "bug_shoveller": 2.0, "bug_bier": 4.6, "bug_beadle": 1.6, "bug_censer": 1.4, "bug_porter": 1.0, "bug_biter": 1.0, "bug_mason": 1.0, "bug_taper": 1.45, "bug_guard": 2.0}
+KINDS = ["bug_hurrier", "bug_shoveller", "bug_bier", "bug_beadle", "bug_censer", "bug_porter", "bug_biter", "bug_mason", "bug_taper", "bug_guard", "bug_chrism", "bug_lych"]
+SIZE = {"bug_chrism": .46, "bug_hurrier": 1.0, "bug_shoveller": 2.0, "bug_bier": 4.6, "bug_beadle": 1.6, "bug_censer": 1.4, "bug_porter": 1.0, "bug_biter": 1.0, "bug_mason": 1.0, "bug_taper": 1.45, "bug_guard": 2.0, "bug_lych": 1.3}
 COMP = {5120: ("b", 1), 5121: ("B", 1), 5122: ("h", 2), 5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4)}; COUNT = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
 def read(path):

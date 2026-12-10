@@ -28,7 +28,7 @@ foreach (var kind in men)
     var stand = AnimClip.Load(Path.Combine(assets, "anim", $"{kind}_idle.wlanim")); skin.Require(stand, kind + "_idle");
     foreach (var m in moves)
     {
-        if (m.Bug.Length == 0 || only.Count > 0 && !only.Contains(m.Name)) continue;
+        if (m.Bug.Length == 0 || !m.Bake /* v0.3.3 (v033-pit): the pit moves' men clips are Mixamo (tools/mixamo/clips.json): never baked over */ || only.Count > 0 && !only.Contains(m.Name)) continue;
         var bake = KillBake.Bake(assets, skin, stand, m, holds && kind == men[0]); var name = (kind == men[0] ? "" : kind + "_") + "killed_" + m.Name;
         Save(bake.Clip with { Name = name }, Path.Combine(outDir, name + ".wlanim"), skin);
         if (bake.Lower is { } lower) Save(lower with { Name = (kind == men[0] ? "" : kind + "_") + "torn_lower" }, Path.Combine(outDir, (kind == men[0] ? "" : kind + "_") + "torn_lower.wlanim"), skin);

@@ -23,12 +23,17 @@ public sealed partial class BattleData
     /// Pit: the pit's radius (m); Pullers, PullReach, PullAt, PullTime, PullAlone: who hauls a man out (how many, from how far, standing how far from him, s of two hauling, times as long
     /// alone); OutTime: s he climbs out; Spent, SpentPace: s at half pace after a strike; Defend: m at which a Lych at home fights; TrackHarm: damage to the track or wheel set over it;
     /// VehicleBlow: times its strike through the side plate; UnderShare: of a burst's harm through its lid; FireHurt: a fire on its lid a second; Crack, CrackFaint: the cracked ring's
-    /// radius (m) and strength; GrowWant: free Lychs at home the Hive keeps; Takes: the roles it opens under (Role names).</summary>
+    /// radius (m) and strength; GrowWant: free Lychs at home the Hive keeps; Takes: the roles it opens under (Role names). v033-pit: WalkMost: s it walks before it digs in where it
+    /// stands; Arrive: m from its dig-in point that counts as there; HomeAt: m from its nest that counts as home; HoleAt: m from a bug hole it goes in by; MoveOn: m at least it moves on;
+    /// FireFlush: share of its health under which a fire drives it out; MissSpeed, MissUp: the knock (m/s, up) when it cannot hold a man; BackStep: m steps walked back for the dig-in
+    /// point; WheelsWorth: times a sighting with wheels counts.</summary>
     public sealed record LychData(int Most = 12, float Every = 60, int SeenUses = 3, float SeenWithin = 1800, float Reach = 3000, float Search = 60, float Step = 2, float BareLeast = 0.25f,
         float RoadWeight = 1, float StoodWeight = 0.5f, float StoodLeast = 20, float Apart = 60, float Clear = 8, float UnderMost = 400, float Speed = 1, float BurrowTime = 3, float Settle = 60,
         float MarkLinger = 30, float Wait = 1800, float Patience = 600, float Trigger = 2, float Pit = 1.6f, int Pullers = 2, float PullReach = 25, float PullAt = 1.2f, float PullTime = 1.2f,
         float PullAlone = 2.5f, float OutTime = 1.6f, float Spent = 90, float SpentPace = 0.5f, float Defend = 15, float TrackHarm = 450, float VehicleBlow = 1, float UnderShare = 0.5f,
-        float FireHurt = 40, float Crack = 1.4f, float CrackFaint = 0.35f, int GrowWant = 6, string[]? Takes = null);
+        float FireHurt = 40, float Crack = 1.4f, float CrackFaint = 0.35f, int GrowWant = 6, string[]? Takes = null,
+        float WalkMost = 900, float Arrive = 3, float HomeAt = 8, float HoleAt = 4, float MoveOn = 10, float FireFlush = 0.85f, float MissSpeed = 3, float MissUp = 40, float BackStep = 10,
+        float WheelsWorth = 1.5f);
 
     /// <summary>tactics.json verger (v033-hill, H01): the Hill bug. Seek, Ahead: a dug stretch or gun pit this near (m) and within so many degrees of its way is taken; OrderNear: a line this
     /// near where its household was sent is its line; Step, StepAt: m walked (or s standing) between blade steps; BladeAhead, BladeHalf, BladeDeep: the blade's box (m beyond its radius, half

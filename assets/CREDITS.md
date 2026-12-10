@@ -668,3 +668,16 @@ Converted by tools/blender/mixamo_clips.py from a Mixamo motion already on this 
 | soldier_*_flare (firing a flare from a hand tube) | 0865 Pointing Onward Charge, cut to the arm swung up overhead (frames 20-59) |
 
 The land mines, the fall-back flag, the flares and the flare tube are our own models (tools/blender/war/build_defences.py, tools/blender/humans/build_held.py, tools/blender/items/build_items.py); no downloads.
+
+## v0.3.3 (pit)
+
+Converted by tools/blender/mixamo_clips.py from Mixamo motions already on this PC (E:/Mixamo/incoming, downloaded 6 Dec 2026; nothing new was downloaded). Mixamo's terms allow their use in games; the raw files are never shipped or shared, only the converted clips.
+
+| Clips (assets/anim, every soldier family and the worker) | Mixamo motion |
+|---|---|
+| killed_pit_sink (sinking into a Lych's pit, arms up at the rim, pulled under) | 0834 Hanging Idle, looped to the move's length, lowered along our own curve |
+| killed_pit_drag (falling on his face at the pit's edge, dragged in) | 0914 Slipping, held, lowered and drawn forward along our own curves |
+| pit_out (hauled out, climbing over the rim) | 0250 Braced Hang To Crouch |
+| worker_haul (a labourer hauling a mate out; soldiers play their Drag, the same move) | 0932 Pull Heavy Object |
+
+The Lych (the Pit bug) is our own model and clips (tools/blender/bugs/lych.py, heavy.py, kills.py); no downloads.

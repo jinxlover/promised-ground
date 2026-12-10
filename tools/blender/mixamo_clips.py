@@ -463,7 +463,8 @@ def finish(name, c, r, kind):
     if c.get("lift"): off = -ymin[-1]   # emerge ends standing on the ground; before that he is lower (in the trench he climbs out of)
     else: off = -float(np.percentile(ymin, 5 if ground == "body" else 10))
     root[:, 1] += off; ymin += off
-    if not c.get("lift"):   # never through the ground
+    sink = c.get("sink")   # v0.3.3 (v033-pit): a Lych's pit: he goes down into the ground on purpose (the curve below), so no lift and no under-ground check
+    if not c.get("lift") and not sink:   # never through the ground
         lift = np.maximum(0.0, -ymin); k = 3; pad = np.pad(lift, k, mode="edge"); lift = np.maximum(lift, np.convolve(pad, np.ones(2 * k + 1) / (2 * k + 1), mode="valid"))
         root[:, 1] += lift
     h = root[:, [0, 2]] - root[0, [0, 2]]
@@ -474,6 +475,15 @@ def finish(name, c, r, kind):
         if far > CAP: root[:, [0, 2]] = root[0, [0, 2]] + h * (CAP / far)
         report["travel_m"] = round(min(far, CAP), 2); report["travel_mixamo_m"] = round(far, 2)
     root[:, [0, 2]] -= root[0, [0, 2]]
+    if c.get("hold"):   # v0.3.3 (v033-pit): made as long as the rules' move (s): a looped Mixamo move ("fill": "loop") goes round again, any other holds its last frame
+        want = int(round(c["hold"] * FPS)) + 1
+        if N < want:
+            idx = [t % N for t in range(want)] if c.get("fill") == "loop" else [min(t, N - 1) for t in range(want)]
+            Rw = Rw[idx]; root = root[idx].copy(); N = want
+        elif N > want: Rw = Rw[:want]; root = root[:want].copy(); N = want
+    if sink:   # v0.3.3 (v033-pit): [seconds, metres] keys: added to his height (down into the pit); "drag": [seconds, metres] keys he is drawn forward (towards the bug he faces)
+        ts = np.arange(N) / FPS; sk = np.array(sink, dtype=float); root[:, 1] += np.interp(ts, sk[:, 0], sk[:, 1])
+        if c.get("drag"): dg = np.array(c["drag"], dtype=float); root[:, 0] += np.interp(ts, dg[:, 0], dg[:, 1])
     # local turns
     q = np.zeros((N, J, 4))
     for t in range(N):
@@ -500,9 +510,9 @@ def finish(name, c, r, kind):
     Rd, Pd = decode(root, q)
     ymin = skin_min(g, Rd, Pd, g.norifle)
     under = float(-ymin.min()); report["under_cm"] = round(under * 100, 1)
-    if under > 0.03 and not c.get("lift"): report.setdefault("fail", []).append(f"{under * 100:.1f} cm under the ground")
+    if under > 0.03 and not c.get("lift") and not sink: report.setdefault("fail", []).append(f"{under * 100:.1f} cm under the ground")
     slide = 0.0
-    if ground == "feet" and not c.get("lift"):
+    if ground == "feet" and not c.get("lift") and not sink:
         for s in ("Left", "Right"):
             f = Pd[:, IX[f"{s}Foot"]]; v = np.linalg.norm(np.gradient(f[:, [0, 2]], axis=0), axis=1) * FPS
             low = (f[:, 1] < f[:, 1].min() + 0.02) & (v < 0.15); t0 = None   # planted: low and still, as the lock sees it
@@ -518,7 +528,7 @@ def finish(name, c, r, kind):
         if m > 0.05: report.setdefault("fail", []).append(f"a hand {m * 100:.1f} cm off its grip")
     bent = backwards(Rd, Pd); report["bent_back"] = bent
     if bent: report.setdefault("fail", []).append(f"knee or elbow bent backwards in {bent} frames")
-    if r["travel"] == "keep" and np.linalg.norm(root[-1, [0, 2]]) > CAP + 1e-3: report.setdefault("fail", []).append("travels past the cap")
+    if r["travel"] == "keep" and not sink and np.linalg.norm(root[-1, [0, 2]]) > CAP + 1e-3: report.setdefault("fail", []).append("travels past the cap")
     report["speed"] = round(r["speed"], 3) if r["speed"] else 0
     return root, q, report
 
@@ -567,7 +577,8 @@ ACTS = {  # clip -> act in body.json (others are extras the picture loads by nam
     "board_climb": "Board",   # v0.1.2 (Wave 3 join): drive's climb in over the tailgate
     "stack_door": "Stack", "enter_room": "EnterRoom", "window_aim": "WindowAim", "ramp": "Ramp",   # v0.1.2 (Wave 4 join): rooms' moves
     "hand_over": "Hand", "kneel_body": "Loot",   # v0.1.2 (Wave 5 join): the sergeant's Give and taking from the dead, on the humans track's clips
-    "crew_lay": "Lay", "crew_load": "Load", "crew_ears": "Ears", "crew_pull": "Pull", "crew_swab": "Swab", "crew_spot": "Spot", "crew_idle": "AtPost"}   # v0.1.6 (crews): a gun's crew at work
+    "crew_lay": "Lay", "crew_load": "Load", "crew_ears": "Ears", "crew_pull": "Pull", "crew_swab": "Swab", "crew_spot": "Spot", "crew_idle": "AtPost",   # v0.1.6 (crews): a gun's crew at work
+    "haul": "Haul"}   # v0.3.3 (v033-pit): a man hauling a mate out of a Lych's pit (a soldier with no haul clip plays Drag: the same Mixamo move)
 
 
 def body_acts(who, kind, speeds):
@@ -582,7 +593,7 @@ def body_acts(who, kind, speeds):
     if "carry_box" in cfg: acts["Carry"] = {"clip": "carry_box", "speed": speeds["carry_box"], "others": ["carry"]}   # v0.1.2 (economy): Carry a box at the chest, Carry2 a sack on the shoulder (CrowdPart picks)
     if kind == "soldier_gunner": acts["Fire"] = {"clip": "burst"}
     if "flinch_b" in cfg: acts["Flinch2"] = {"clip": "flinch_b"}
-    order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Flare", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "CrateLift", "CrateCarry", "CrateLower", "Drag", "Board", "Stack", "EnterRoom", "WindowAim", "Ramp", "Hand", "Loot", "Lay", "Load", "Ears", "Pull", "Swab", "Spot", "AtPost", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
+    order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Flare", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "CrateLift", "CrateCarry", "CrateLower", "Drag", "Haul", "Board", "Stack", "EnterRoom", "WindowAim", "Ramp", "Hand", "Loot", "Lay", "Load", "Ears", "Pull", "Swab", "Spot", "AtPost", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
     return {k: acts[k] for k in order if k in acts}
 
 

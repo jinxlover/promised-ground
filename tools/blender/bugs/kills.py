@@ -40,6 +40,9 @@ STYLE = {
     "tunnel_maul": dict(jaw=.8, lift=1.0, shake=1.0, halves=.8, bite=.8), "tunnel_rend": dict(pin=1.0, bite=1.0, shake=.6), "shield_maul": dict(pin=.8, crush=.6, scoop=1.0, bite=.6),
     "guard_maul": dict(jaw=.6, lift=.7, bite=1.0, halves=.8, shake=.6), "blade_pack": dict(tug=1.0, halves=.8, cut=.6), "biter_pair": dict(tug=.8, halves=1.0, bite=.8),
     "guard_crush": dict(crush=1.2, wrap=.5), "guard_toss": dict(scoop=1.0, rear=1.2), "guard_jaws": dict(jaw=1.0, lift=.6, bite=.8), "guard_gore": dict(pin=.8, crush=.7),
+    # v0.3.3 (v033-pit): the Lych's pit moves: the lid hatches up at the front (its plates are hinged at their back edges), the rakes reach out and down and hook, it holds him
+    # trembling at the rim, a hard yank down at the kill beat, and the lid comes down over the hole at the end. pit_drag hauls back as it does.
+    "pit_sink": dict(pit=1.0, bite=.4), "pit_drag": dict(pit=1.0, tug=.7),
 }
 
 
@@ -82,6 +85,8 @@ def make(an, name, m, st, amp=1.0):
         pitch = -.26 * rear + .10 * grip - .10 * hold - .12 * yank - .35 * v("lift") * (hold + .6 * grip) * live - .30 * thr * back * (.5 + v("scoop")) + .18 * thr * (1 - back) * v("plough")
         roll = .03 * trem * hold + .15 * yank * (1 if side >= 0 else -1) + .12 * v("shake") * S_(t * 19) * hold
         yaw = .45 * thr * side + .25 * v("twist") * S_(t * 9) * hold + .3 * v("swat") * key(t, (0, 0), (K - .2, .6), (K + .05, -.7), (K + .4, 0)) * (1 if side >= 0 else -1)
+        pit = v("pit"); hatch = pit * key(t, (0, 0), (g * .5, .8), (g, 1), (K, 1), (K + .25, .8), (rest, .25), (L, 0)); sink = pit * key(t, (0, 0), (g, .4), (K - .05, .5), (K + .08, 1), (rest, .7), (L, .55))   # v0.3.3 (v033-pit)
+        z = z - .20 * sink - .06 * pit * yank; pitch = pitch + .16 * pit * yank - .42 * hatch       # half in its hole; down hard at the beat; the whole lid tips up at the front, hinged at its back
         x *= amp; z *= amp; P.pos = P.pos + A(x * S, .02 * trem * hold * S, z * S); P.rot = A(roll, pitch, yaw)
         P.add("abd_a", (0, -pitch * .45, -yaw * .4)); P.add("abd_b", (0, -pitch * .5 + .05 * trem * hold, -yaw * .5))
         # The head: dives for him with the jaws (a trench), bites, crushes down with its shield, spits.
@@ -92,14 +97,14 @@ def make(an, name, m, st, amp=1.0):
         P.add("neck", (0, .45 * dive + .4 * crush - pitch * .45 + .15 * spit, .2 * v("plough") * thr * side)); P.add("head", (0, .40 * dive + .35 * crush - pitch * .3 + .2 * spit, .2 * yaw))
         jaws(P, .12 + .55 * spit + .5 * dive * (1 - ss(g, g + .06, t)) - .3 * grip * (v("jaw") + v("bite")) + .6 * max(bite, 0) - .4 * max(-bite, 0))
         # The arms: up as it rears, closed on him, pulled in while he is held, snapped apart at the tear, swept with the throw.
-        up = rear * (1 + v("scoop") * .2) + .6 * v("lift") * hold - .5 * v("press") * key(t, (0, 0), (g, 1), (K, .8), (K + .4, 0)) - .4 * v("pin") * hold
+        up = rear * (1 + v("scoop") * .2) + .6 * v("lift") * hold - .5 * v("press") * key(t, (0, 0), (g, 1), (K, .8), (K + .4, 0)) - .4 * v("pin") * hold - .55 * pit * (grip + .5 * yank)   # v0.3.3: the rakes out and down
         close = grip * (1 + .3 * v("wrap")) - .6 * yank * (1 + v("halves")) - .8 * tr * v("cut")
         spread = .35 * v("halves") * (yank + tr) + .25 * v("wrap") * grip * -1
         sweep = .7 * thr * side + .9 * v("swat") * key(t, (0, 0), (K - .25, .8), (K, -1), (K + .3, -.4), (rest, 0))
         heave = -.8 * thr * back * (v("scoop") + .4)                     # over its back
         arms(P, (0, -.25 * up + .15 * heave, .12 * up + .25 * spread), (0, -.75 * up + .25 * close + .5 * heave, .2 * close + .3 * spread), (0, -.6 * close - .3 * up + .15 * v("press") * S_(t * 14) * hold, .15 * close), "l")
         arms(P, (0, -.25 * up + .15 * heave, .12 * up + .25 * spread - .5 * sweep), (0, -.75 * up + .25 * close + .5 * heave - .4 * abs(sweep), .2 * close + .3 * spread - .4 * sweep), (0, -.6 * close - .3 * up, .15 * close), "r")
-        plates(P, lambda i: .5 * rear + .8 * yank + .6 * abs(thr) + .2 * trem * hold, .12); feelers(P, t, L, .5); P.both("feel_l_a", (0, -.5 * (grip + rear), 0)); mouth(P, t, L)
+        plates(P, lambda i: .5 * rear + .8 * yank + .6 * abs(thr) + .2 * trem * hold - hatch * (1.5 - .3 * i) * (1 + .1 * trem * hold), .12); feelers(P, t, L, .5); P.both("feel_l_a", (0, -.5 * (grip + rear), 0)); mouth(P, t, L)   # v0.3.3: the front plates lift a little more than the body tips (about 35 degrees at the front edge in all)
         # The feet: the forefeet lift as it rears; a stamp lifts one high and drives it down on the beat; a pin plants one forward.
         lf = (rear * .8 + .5 * v("lift") * hold) * amp
         for nm in LEGS[:2]: P.foot[nm] = P.foot[nm] + A(.10 * lf, 0, .18 * lf) * S; P.pitch[nm] = -.5 * lf

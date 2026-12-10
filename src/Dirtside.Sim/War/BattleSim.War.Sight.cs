@@ -175,6 +175,6 @@ public sealed partial class BattleSim
             if (n == into.Length) break; if (t.State is not (TunnelDigging or TunnelWaiting)) continue;
             if (ShowAllNow || BugEyes) into[n++] = new TremorView(t.X, t.Z, 2, 1); /* v0.2.1: the bugs know their own tunnels truly */ else if (t.Felt) into[n++] = new TremorView(t.MarkX, t.MarkZ, t.MarkR, t.Post ? 1 : 0.6f);
         }
-        return n;
+        return LychTremors(into, n); // v0.3.3 (v033-pit): and the Lychs digging in and travelling under ground, felt as tunnels are (BattleSim.War.Lych.cs)
     }
 }

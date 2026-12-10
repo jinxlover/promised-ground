@@ -45,6 +45,7 @@ def relief(kind, P, at, S):
         ck = ridged(np.stack([at["fu"] * 13 / S + n * .9, at["fv"] * 4.5 / S + n2 * .25, np.zeros_like(d)], -1), 1, 21); crack = ss(.978, .998, ck) * ss(.10, .02, d + n * .05) * ss(-.1, .25, noise(q * 8, 23)); m["crack"] = crack
         mud = ss(.02, .42, fbm(q * 5.5, 4, 31) + ss(.45, .0, at["a"]) * .50 + ss(.55, 1., at["ab"]) * .38 - ss(.5, 1, at["a"]) * .22); m["mud"] = mud * (1 - edge * .6) * (1 - at["under"])
         crust = fbm(q * 48, 3, 33); m["crust"] = crust
+        if "earth" in at: m["mud"] = np.maximum(m["mud"], at["earth"] * ss(.30, .75, (1 - ribs) * .7 + crust * .5 + n * .4) * (1 - edge * .5) * (1 - at["under"]))   # v0.3.3 (v033-pit): soil caked in the grooves (the Lych's lid)
         go = ridged(np.stack([at['fu'] * 3.1 / S + n * .5, at['fv'] * 1.3 / S + n2 * .1, np.full_like(d, 4.)], -1), 1, 71); gouge = ss(.972, .998, go) * ss(.10, .30, noise(q * 3.5, 72)); m['gouge'] = gouge
         h = -.0055 * gouge + .0030 * n + .0007 * n2 + .0007 * grow + .0011 * ribs + .0030 * ss(.0, .35, edge) - .0055 * chip + .0065 * m['dent'] - .0022 * pit - .0012 * m["scr"] - .0038 * crack + m["mud"] * (.0016 + .0022 * crust)
         rough_in = at["under"] * (.0035 * ridged(flow(at, 5, 26, 5, S), 2, 41)); h = h * (1 - .5 * at["under"]) + rough_in
@@ -172,6 +173,7 @@ GLOW = {
     "bug_chrism":    dict(spacing=.040, share=.34, seed=.83, soft=.60, top=.10, parts=[("plate", 1.0), ("arm_", .60), ("head", .55), ("leg", .30), ("", .35)], band=("ring", .0)),
     "bug_taper":     dict(spacing=.048, share=.30, seed=.79, soft=.90, top=-.2, parts=[("abd", 1.0), ("plate", .50), ("head", .45), ("leg", .25), ("", .35)], band=("across", .0)),
     "bug_guard":     dict(spacing=.050, share=.22, seed=.89, soft=.30, top=-.2, parts=[("head", 1.0), ("arm_", .40), ("plate", .35), ("leg", .20), ("", .25)], band=("ring", .0)),
+    "bug_lych":      dict(spacing=.046, share=.20, seed=.97, soft=.50, top=-.6, parts=[("plate", 0.0), ("arm_", 1.0), ("head", .70), ("leg", .30), ("", .15)], band=("rim", .0)),   # v0.3.3 (v033-pit): never on its lid (the lid is the ground); its rakes and face
 }
 GLOW_SPACING_MOST = .4                       # metres the y byte stands for at 1 (crowd.frag)
 
