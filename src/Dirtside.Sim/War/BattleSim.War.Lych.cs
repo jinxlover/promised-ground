@@ -364,7 +364,7 @@ public sealed partial class BattleSim
             float x = e.State == Lych.Waiting ? e.X : e.HeadX, z = e.State == Lych.Waiting ? e.Z : e.HeadZ, dx = x - u.X, dz = z - u.Z; var k2 = _d.Kinds[b.Kind]; var d = MathF.Max(0, MathF.Sqrt(dx * dx + dz * dz) - k2.Radius * 0.7f); if (d >= u.Near * 1.2f) continue;
             var face = k2.Top * _d.Shells[b.Shell].Armour; var hit = u.Damage * (1 - 0.65f * MathF.Min(1, d / MathF.Max(0.1f, u.Near))) * share * Math.Clamp(1.15f - 0.09f * face, 0.35f, 1); if (hit < 1) continue;
             b.Hp -= Mighty(hit, b.Hp); b.Hurt = 1; if (_w is not null && OursBurst(u.What, u.By)) Stung(_houses[b.Group], u.What == MineBlast ? -1 : u.By);
-            if (b.Hp <= 0) { Tally.ByBlast++; Earned(u.By, b.Kind); DiesUnder(ref e, ref b, "A shell on its lid killed the Lych under it"); continue; }
+            if (b.Hp <= 0) { Tally.ByBlast++; Earned(u.By, b.Kind); var thrown = _blasting; _blasting = false; DiesUnder(ref e, ref b, "A shell on its lid killed the Lych under it"); _blasting = thrown; continue; } // dead under the earth: never thrown
             Spends(k, ref e, ref b, "A shell on its lid drives the Lych out");
         }
     }
