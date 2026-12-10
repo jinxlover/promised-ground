@@ -463,15 +463,17 @@ public sealed partial class CrowdKind
     /// <summary>Where a point carried wholly by one joint is at a baked frame, in the body's own frame. RT: public, so the ray meshes' skinning is checked against it (Render/Rt/RtCrowd.cs).</summary>
     public static Vector3 Posed(Vector4[] rows, int joints, int frame, int joint, Vector3 p)
     {
+        if (frame < 0) return Dirtside.Anim.LiveRows.Posed(-frame - 1, joint, p); // v0.3.1 (v031-melee): a live ragdoll's or a still's pose (frames below 0)
         var o = (frame * joints + joint) * 3; var v = new Vector4(p, 1); return new Vector3(Vector4.Dot(v, rows[o]), Vector4.Dot(v, rows[o + 1]), Vector4.Dot(v, rows[o + 2]));
     }
 
     /// <summary>Where a bind-pose point carried by a joint is at a (fractional) baked frame, in the body's own frame.</summary>
-    public Vector3 At(float frame, int joint, Vector3 p) { var f = (int)frame; var a = Posed(Rows, Joints, f, joint, p); var t = frame - f; return t <= 0 ? a : Vector3.Lerp(a, Posed(Rows, Joints, f + 1, joint, p), t); }
+    public Vector3 At(float frame, int joint, Vector3 p) { var f = (int)MathF.Floor(frame); var a = Posed(Rows, Joints, f, joint, p); var t = frame - f; return t <= 0 ? a : Vector3.Lerp(a, Posed(Rows, Joints, f + 1, joint, p), t); }
 
     /// <summary>How a joint has turned since the bind pose at a baked frame.</summary>
     public Quaternion TurnOf(float frame, int joint)
     {
+        if (frame < -0.5f) return Dirtside.Anim.LiveRows.TurnOf(Dirtside.Anim.LiveRows.Decode(frame), joint); // v0.3.1 (v031-melee): a live ragdoll's or a still's pose
         var o = ((int)frame * Joints + joint) * 3; var (a, b, c) = (Rows[o], Rows[o + 1], Rows[o + 2]); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new Matrix4x4(a.X, b.X, c.X, 0, a.Y, b.Y, c.Y, 0, a.Z, b.Z, c.Z, 0, 0, 0, 0, 1)));
     }
 }

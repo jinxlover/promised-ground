@@ -417,7 +417,7 @@ public sealed unsafe class RtCrowd : IDisposable
     private void Skin(int h)
     {
         var i = _heroBody[h]; ref readonly var body = ref _bodies![i]; var key = _bodyKeys![i]; var kind = _kinds[key / Lods]; var level = Math.Min(key % Lods, kind.Lods.Length - 1); var lod = kind.Lods[level];
-        Span<Vector4> palette = stackalloc Vector4[kind.Joints * 3]; Palette(kind.Rows, kind.Joints, new Vector3(body.Pose.X, body.Pose.Y, body.Pose.Z), level < 2, palette);
+        Span<Vector4> palette = stackalloc Vector4[kind.Joints * 3]; if (body.Pose.X < -0.5f) Dirtside.Anim.LiveRows.Copy(Dirtside.Anim.LiveRows.Decode(body.Pose.X), kind.Joints, palette); else Palette(kind.Rows, kind.Joints, new Vector3(body.Pose.X, body.Pose.Y, body.Pose.Z), level < 2, palette); // v0.3.1 (v031-melee): a live ragdoll's pose
         var place = new Vector3(body.Place.X, body.Place.Y, body.Place.Z) - _origin; var size = body.Place.W; var turn = body.Turn; Sink(body.Glow, out var sunk, out var low); var lost = body.Lost;
         var to = _heroPoints + _heroPoint[h] * 3; var from = lod.Points;
         for (var v = 0; v < from.Length; v++, to += 3)
