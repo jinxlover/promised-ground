@@ -15,7 +15,9 @@ namespace Dirtside.Crowd;
 /// </summary>
 public sealed unsafe partial class CrowdPart : ILivePart
 {
-    private const float Dt = 1f / ISimView.TicksPerSecond;
+    private const float OneTick = 1f / ISimView.TicksPerSecond;
+    /// <summary>v0.3.3 (v033-perf 4a): the time the last picture tick covered: one tick, or a 2x/4x frame's batch (LiveContext.Span), so clips, falls, wheels and springs keep pace.</summary>
+    private float Dt = OneTick;
 
     private struct Slot
     {
@@ -352,6 +354,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     public void OnTick(LiveContext c)
     {
         if (_ticks == 0) _gore = c.Renderer.Opaque.Any(p => p.GetType().Namespace == "Dirtside.Gore");
+        Dt = OneTick * Math.Clamp(c.Span, 1, 64); // v0.3.3 (v033-perf 4a)
         _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _liftedCount = 0; _shedCount = 0; _goreLevel = _gore ? Gore.GorePart.Level : 0; _heaps.Begin(c.Camera.Focus.X + c.OriginX, c.Camera.Focus.Z + c.OriginZ); _stirredCount = 0; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
         foreach (ref readonly var m in MovedNow.Of(c.Sim)) { var was = Find(m.Was); if (was >= 0 && Find(m.Now) < 0) Rekey(was, m.Now); } // v0.3.1 (v031-regroup): a body moved to another place keeps its slot
         for (var i = 0; i < _bodyCount; i++)
@@ -475,7 +478,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     }
 
     /// <summary>Degrees a second a body may wheel: the larger, the slower; when far off its heading, somewhat faster.</summary>
-    private static float Wheel(float radius, float gap) => (radius >= 3 ? 12f : radius >= 1.3f ? 45f : radius >= 0.85f ? 95f : 260f) * (1 + 0.5f * MathF.Max(0, gap - 0.8f)) * (MathF.PI / 180) * Dt;
+    private float Wheel(float radius, float gap) => (radius >= 3 ? 12f : radius >= 1.3f ? 45f : radius >= 0.85f ? 95f : 260f) * (1 + 0.5f * MathF.Max(0, gap - 0.8f)) * (MathF.PI / 180) * Dt;
 
     /// <summary>Whether part <paramref name="part"/> of this body comes off when it falls dead: nearly a third of the legs do, and the more it was torn
     /// (<paramref name="torn"/>, the Death happening's Size) the more legs and arms, up to two thirds of them. The gore throws the same ones.
@@ -607,7 +610,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             else { s.TubeUp = false; s.RocketAt = double.NegativeInfinity; s.Stowed = (ushort)(StowedFor(kind, b.Act) | (s.UpLeft > 0 && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); } // review: slung, it stays slung till his next rocket (no shoulder, back, shoulder)
         }
         ref readonly var clip = ref kind.Clips[play.Clip]; var length = Math.Max(clip.Length, 1e-3f); s.T0 = s.T1; s.Old0 = s.Old1; s.Mix0 = s.Mix1;
-        var again = !killing && !between && pose < 0 && play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * Dt;
+        var again = !killing && !between && pose < 0 && play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * OneTick;
         if (fresh || play.Clip != s.Clip || again)
         {
             var wasWalk = s.Speed > 0; var wasLength = fresh ? 1 : Math.Max(kind.Clips[s.Clip].Length, 1e-3f); s.OldClip = s.Clip; s.Old0 = s.T0; s.Mix0 = fresh ? 0 : 1;
@@ -653,7 +656,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var sim = _c.Sim; var small = info.Radius <= 1; var soft = human && !dead && b.Act is not (Act.Crawl or Act.Wounded) ? 0.12f : 0.9f; float y; var up = s.Up1; Vector2 slope;
         if (small)
         {
-            if (!fresh && !dead && ((sim.Tick + b.Id) & (s.Shown ? 1 : 3)) != 0) y = s.Ground + s.Slope.X * (float)(b.X - s.AskedX) + s.Slope.Y * (float)(b.Z - s.AskedZ);
+            if (!fresh && !dead && !_c.Due(sim.Tick + b.Id, s.Shown ? 2 : 4)) y = /* v0.3.3 (v033-perf 4a): asked again on time over a 2x/4x batch too */ s.Ground + s.Slope.X * (float)(b.X - s.AskedX) + s.Slope.Y * (float)(b.Z - s.AskedZ);
             else { const float reach = 0.5f; y = s.Ground = sim.Ground(b.X, b.Z); s.AskedX = b.X; s.AskedZ = b.Z; s.Slope = new Vector2(sim.Ground(b.X + reach, b.Z) - y, sim.Ground(b.X, b.Z + reach) - y) / reach; }
             slope = s.Slope;
         }
@@ -809,7 +812,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     public void Frame(LiveContext c)
     {
-        _blend = c.Blend; _still = c.Time == c.PreviousTime; _originStep = new Vector3((float)(_oldOriginX - c.OriginX), 0, (float)(_oldOriginZ - c.OriginZ)); _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ;
+        _blend = c.Between; /* v0.3.3 (v033-perf 4a): from the picture tick before, over a 2x/4x batch */ _still = c.Time == c.PreviousTime; _originStep = new Vector3((float)(_oldOriginX - c.OriginX), 0, (float)(_oldOriginZ - c.OriginZ)); _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ;
         if (c.Time != _lastTime || !_still || _originStep != default) _pass.ShadowVersion++; _lastTime = c.Time;
         _pass.BugGlow = BugGlow.Of(c); // v0.1.2 bugart: the bugs' night glow dots
     }

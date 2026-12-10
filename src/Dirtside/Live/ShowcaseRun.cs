@@ -185,7 +185,7 @@ public static class ShowcaseRun
         {
             var need = Need(t); Quiet();
             while (_told < need) { if (_sim.Tick == _told) _sim.Step(); _ahead = null; _told++; _c.TickTime = (_told - 1) * Tick; foreach (ref readonly var h in _sim.Happenings) if (h.Kind == HappeningKind.Blast) _blasts++; foreach (var p in _parts) p.OnTick(_c); }
-            _c.Blend = (float)Math.Clamp((t - _c.TickTime) / Tick, 0, 1);
+            _c.Blend = (float)Math.Clamp((t - _c.TickTime) / Tick, 0, 1); _c.Between = _c.Blend; /* v0.3.3 (v033-perf 4a) */
         }
 
         /// <summary>One frame of the picture, exactly as LiveRun draws it. <paramref name="before"/>: after the battle has reached this moment and before anything reads the

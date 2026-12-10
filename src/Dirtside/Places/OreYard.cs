@@ -48,7 +48,7 @@ public sealed class OreYard : ILivePart
 
     public void OnTick(LiveContext c)
     {
-        if (_pass is null || _rocks is null || _war is null || c.Sim.Tick % 40 != 1 && _ran) return; _ran = true;
+        if (_pass is null || _rocks is null || _war is null || !c.Due(c.Sim.Tick - 1, 40) && _ran) return; _ran = true;
         var n = _war.CopyPatches(_patches); foreach (var s in _sites.Values) s.Seen = false;
         for (var i = 0; i < n; i++)
         {

@@ -50,6 +50,20 @@ public sealed class LiveContext
     /// <summary>When the last finished tick began and ended: the frame lies between, 0..1 = <see cref="Blend"/>.</summary>
     public double TickTime { get; set; }
     public float Blend { get; set; }
+    /// <summary>v0.3.3 (v033-perf 4a): how many of the rules' ticks the last picture tick covered (1, or a 2x/4x frame's batch). A part whose OnTick does a fixed amount
+    /// each call (a chance, a count) does it this many times over.</summary>
+    public int Span { get; set; } = 1;
+    /// <summary>v0.3.3 (v033-perf 4a): 0..1 from the picture tick before to the last one, for what is drawn between the two (positions, poses, turns): (Span - 1 + Blend) / Span.
+    /// With Span 1 it is <see cref="Blend"/>. Blend itself stays the clock within the last tick.</summary>
+    public float Between { get; set; }
+    /// <summary>v0.3.3 (v033-perf 4a): how many of the ticks the last picture tick covered (<paramref name="tick"/> - Span + 1 .. <paramref name="tick"/>) fall on a multiple of
+    /// <paramref name="every"/>: what something done "every n ticks" owes now, so a 2x/4x batch neither skips nor doubles it.</summary>
+    public int Times(long tick, int every)
+    {
+        var span = Math.Max(1, Span); if (every <= 1) return span; var r = (int)((tick % every + every) % every); return r >= span ? 0 : 1 + (span - 1 - r) / every;
+    }
+    /// <summary>v0.3.3 (v033-perf 4a): whether one of the ticks the last picture tick covered falls on a multiple of <paramref name="every"/>.</summary>
+    public bool Due(long tick, int every) => Times(tick, every) > 0;
     public int FrameIndex { get; set; }
     public float Aspect => Width / (float)Height;
     public Vector3 Place(double x, double z, float lift = 0) => new((float)(x - OriginX), Sim.Ground(x, z) + lift, (float)(z - OriginZ));

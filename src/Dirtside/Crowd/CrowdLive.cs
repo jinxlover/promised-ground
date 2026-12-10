@@ -422,13 +422,13 @@ public sealed partial class CrowdPart
     private bool LiveStart(RagdollLive live, int r, int i, ref Slot s)
     {
         var kind = _kinds[s.Kind]; if (s.Clip >= kind.Source.Clips.Length || _liveStart is null || _livePrev is null) return false; var clip = kind.Source.Clips[s.Clip];
-        var t = Math.Clamp(s.T1, 0, clip.Length); Dirtside.Anim.Pose.Sample(clip, t, _liveStart); Dirtside.Anim.Pose.Sample(clip, Math.Max(0, t - Dt), _livePrev);
+        var t = Math.Clamp(s.T1, 0, clip.Length); Dirtside.Anim.Pose.Sample(clip, t, _liveStart); Dirtside.Anim.Pose.Sample(clip, Math.Max(0, t - OneTick), _livePrev);
         if (Again(i) is >= 0 and var lay && _liveSkin is { } laid && Dirtside.Anim.Pose.FromSkin(laid, StillFrame(lay), _liveStart)) Copy(_liveStart, _livePrev); // v0.3.2 (v032-ragdoll): thrown again from where he lay: from that pose, not his clip's
         Matrix4x4 model;
         if (s.Holder >= 0 && s.Drawn) { var (at, turn) = HeldBy(ref s, s.WasAt, s.WasTurn); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at + LastOrigin); } // v031-ragdoll: at the move's hold, where the bug was last drawn (his kill clip is measured from there)
         else { var turn = Tilt(s.Up1) * Facing(s.Yaw1); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation((float)s.X1, s.Y1, (float)s.Z1); }
         var push = new Vector3(s.Vel.X, Math.Clamp(s.Rise, -15, 15), s.Vel.Y); if (!float.IsFinite(push.X + push.Y + push.Z)) push = Vector3.Zero; if (push.Length() > 20) push *= 20 / push.Length(); // the rules' throw, never past the fastest they make
-        live.Start(r, _liveStart, _livePrev, Dt, model, push, s.Act == Act.Dead); _slotPiece[r] = -1; _liveHeld[r] = false; _livePartner[r * 2] = _livePartner[r * 2 + 1] = -1;
+        live.Start(r, _liveStart, _livePrev, OneTick, model, push, s.Act == Act.Dead); _slotPiece[r] = -1; _liveHeld[r] = false; _livePartner[r * 2] = _livePartner[r * 2 + 1] = -1;
         _liveLostBefore[r] = 0; if (_goreLevel > 0) for (var p = 1; p <= TornParts; p++) if ((s.Lost >> p & 1) != 0) { live.Drop(r, p); _liveLostBefore[r] |= (ushort)(1 << p); } // what he lost before (the gore threw it then): out of his ragdoll
         _liveOf[r] = i; s.Live = (short)(r + 1); s.Out = 0; s.LiveFrame = r * PerSlot + _parity; return true;
     }

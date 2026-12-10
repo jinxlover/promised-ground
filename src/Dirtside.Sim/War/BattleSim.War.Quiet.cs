@@ -105,6 +105,13 @@ public sealed partial class BattleSim
     {
         why = ""; if (_w is null || !Quiet(out why)) { Step(); return 1; } var n = 0; _hush = true; try { while (n < ticks) { Step(); n++; _keep = true; if (!Quiet(out why)) break; } } finally { _hush = _keep = false; } Show(); return n;
     }
+    /// <summary>v0.3.3 (v033-perf 4a): at 2x and 4x, the frame's ticks stepped in one go beside the card (IWar.Batch): every happening of them stays in the list for the picture,
+    /// as fast time keeps them, and it never stops early for a quiet war ending (only for the war's end). The same war as stepping them one by one.</summary>
+    public int Batch(int ticks)
+    {
+        if (_w is null || End != BattleEnd.None || ticks <= 1) { Step(); return 1; }
+        var n = 0; _hush = true; try { while (n < ticks) { Step(); n++; _keep = true; if (End != BattleEnd.None) break; } } finally { _hush = _keep = false; } Show(); return n;
+    }
     /// <summary>Hush: the list for the picture isn't made. Keep: what happened in the ticks before stays in the list, so that the picture misses nothing.</summary>
     private bool _hush, _keep;
 }

@@ -86,9 +86,9 @@ public sealed class GorePart : ILivePart, IOpaquePass
         foreach (ref readonly var m in Crowd.MovedNow.Of(c.Sim)) Moved(m.Was, m.Now); // v0.3.1 (v031-regroup): a body moved to another place: what bleeds, slides or lies torn follows it
         _tick = (long)Math.Round(c.TickTime * ISimView.TicksPerSecond); _now = (float)c.TickTime; var watch = System.Diagnostics.Stopwatch.GetTimestamp(); Look(c);
         var bodies = c.Sim.Bodies; Table(bodies); var t1 = System.Diagnostics.Stopwatch.GetTimestamp();
-        _fluid.Forget(_now - 0.25); Land(_tick); var t2 = System.Diagnostics.Stopwatch.GetTimestamp(); _pieces.Tick(); var t3 = System.Diagnostics.Stopwatch.GetTimestamp(); Bleed(bodies); var t4 = System.Diagnostics.Stopwatch.GetTimestamp(); Slide(bodies); var t5 = System.Diagnostics.Stopwatch.GetTimestamp(); FromCrowd(bodies); // v031-ragdoll: the live ragdolls' pieces handed back
+        _fluid.Forget(_now - 0.25); Land(_tick); var t2 = System.Diagnostics.Stopwatch.GetTimestamp(); for (var k = Math.Clamp(c.Span, 1, 64); k > 0; k--) _pieces.Tick(); /* v0.3.3 (v033-perf 4a): a 2x/4x batch's flight, a tick at a time */ var t3 = System.Diagnostics.Stopwatch.GetTimestamp(); Bleed(bodies); var t4 = System.Diagnostics.Stopwatch.GetTimestamp(); Slide(bodies); var t5 = System.Diagnostics.Stopwatch.GetTimestamp(); FromCrowd(bodies); // v031-ragdoll: the live ragdolls' pieces handed back
         var war = c.Sim as IWar; foreach (ref readonly var h in c.Sim.Happenings) { if (_demo is not null && h.Kind is not HappeningKind.Ground) continue; if (war is not null && war.Hides(h)) { if (h.Kind == HappeningKind.Death) Unseen(h); continue; } Happen(h, bodies); } // Build 5 (item 14): no blood of what nobody of ours watches
-        if (war is not null && _tick % 10 == 0) SeenNow(war);
+        if (war is not null && c.Due(_tick, 10)) SeenNow(war);
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
         if (Crowd.CrowdPart.Current is { } crowd) { foreach (var l in crowd.LiftedNow) Lift(l); foreach (var l in crowd.ShedNow) Shed(l, bodies); }
         var end = System.Diagnostics.Stopwatch.GetTimestamp(); var ms = System.Diagnostics.Stopwatch.GetElapsedTime(watch, end).TotalMilliseconds; _tickMs += ms; _ticks++; _worstTick = Math.Max(_worstTick, ms);
@@ -594,6 +594,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     private void Bleed(ReadOnlySpan<BodyView> bodies)
     {
+        var span = Math.Clamp(_c.Span, 1, 64); // v0.3.3 (v033-perf 4a): the ticks this picture tick covers
         for (var i = _bleeding - 1; i >= 0; i--)
         {
             ref var b = ref _bleed[i]; var at = Index(b.Body); if (at < 0 || b.Until < _now) { b = _bleed[--_bleeding]; continue; }
@@ -602,9 +603,9 @@ public sealed class GorePart : ILivePart, IOpaquePass
             if (b.Spurt)
             {
                 var beat = MathF.Max(0, MathF.Sin(_now * 11f + b.Body));
-                if (beat > 0.3f) Spray(p + b.Side * 0.25f, b.Side + Vector3.UnitY * 0.5f, 0.22f, (int)(1 + 3 * beat * b.Strength), 0.8f, (1.2f + 2.6f * beat) * MathF.Min(1, left), 0.006f, 0.020f * MathF.Sqrt(b.Strength), _now, b.Human);
+                if (beat > 0.3f) Spray(p + b.Side * 0.25f, b.Side + Vector3.UnitY * 0.5f, 0.22f, (int)(1 + 3 * beat * b.Strength) * span, 0.8f, (1.2f + 2.6f * beat) * MathF.Min(1, left), 0.006f, 0.020f * MathF.Sqrt(b.Strength), _now, b.Human);
             }
-            else if (!dead && _roll.Chance(0.30f * b.Strength)) Spray(p, -Vector3.UnitY + _roll.Ball() * 0.5f, 0.3f, 1, 0.1f, 0.6f, 0.007f, 0.020f, _now, b.Human);
+            else if (!dead) { var drops = 0; for (var k = 0; k < span; k++) if (_roll.Chance(0.30f * b.Strength)) drops++; if (drops > 0) Spray(p, -Vector3.UnitY + _roll.Ball() * 0.5f, 0.3f, drops, 0.1f, 0.6f, 0.007f, 0.020f, _now, b.Human); } // v0.3.3 (v033-perf 4a): a drop a tick, over a 2x/4x batch
         }
     }
 

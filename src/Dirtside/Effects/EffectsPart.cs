@@ -222,7 +222,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     /// 0.15 s, near the camera only. Where the lip is comes from the arm's own keys (CrowdPart.ArmOf), so the crumbs fall from the drawn scoop.</summary>
     private void Crumbs(LiveContext c, ReadOnlySpan<BodyView> bodies)
     {
-        if (Crowd.CrowdPart.Current is not { } crowd || c.Sim.Tick % 3 != 0) return; var kinds = c.Sim.Kinds;
+        var times = c.Times(c.Sim.Tick, 3); if (Crowd.CrowdPart.Current is not { } crowd || times == 0) return; var kinds = c.Sim.Kinds; // v0.3.3 (v033-perf 4a): every third tick, over a 2x/4x batch too
         if (_ploughKind == -2) { _ploughKind = -1; for (var k = 0; k < kinds.Count; k++) if (kinds[k].Name == "plough") _ploughKind = k; } if (_ploughKind < 0) return;
         if (crowd.ArmOf(_ploughKind) is not { } arm) return; var dust = Dust(c) * 0.6f;
         foreach (ref readonly var b in bodies)
@@ -230,7 +230,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             if (b.Kind != _ploughKind || b.Act == Act.Dead || !float.IsFinite(b.AimPitch)) continue; var (phase, reach, surface) = Crowd.CrowdPart.ArmReading(b.AimPitch); if (surface || phase < 0.45f || phase >= 0.75f) continue;
             var (tip, _) = arm.At(phase, reach, false); var lip = c.Place(b.X + MathF.Sin(b.AimYaw) * tip.X, b.Z + MathF.Cos(b.AimYaw) * tip.X, MathF.Max(0.3f, tip.Y));
             if (Vector3.DistanceSquared(lip, _c.Camera.Focus) > PloughSeen * PloughSeen) continue;
-            _particles.Small(2, lip, -Vector3.UnitY, 0.3f, 0.6f, 0, dust * _d.Range(0.8f, 1.2f), c.TickTime, ref _d);
+            for (var t = 0; t < times; t++) _particles.Small(2, lip, -Vector3.UnitY, 0.3f, 0.6f, 0, dust * _d.Range(0.8f, 1.2f), c.TickTime, ref _d);
         }
     }
 
@@ -243,13 +243,13 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     /// picture starts (a loaded war) are old: they don't smoke. Only within smokeSeen m of the camera. No allocation.</summary>
     private void VehicleSmoke(LiveContext c, ReadOnlySpan<BodyView> bodies, IWar? war)
     {
-        if (c.Sim.Tick % 10 != 0 || Crowd.CrowdPart.Current is not { } crowd || c.Sim is not IChanging { Data.VehicleLooks: { } looks }) return;
+        var times = c.Times(c.Sim.Tick, 10); if (times == 0 || Crowd.CrowdPart.Current is not { } crowd || c.Sim is not IChanging { Data.VehicleLooks: { } looks }) return; // v0.3.3 (v033-perf 4a)
         var seen = looks.SmokeSeen * looks.SmokeSeen; var focus = _c.Camera.Focus; var grey = new Vector3(0.42f, 0.41f, 0.40f);
         foreach (ref readonly var b in bodies)
         {
             if (b.Act == Act.Dead || !(b.Health < looks.DamagedBelow) || !crowd.SmokePoint(b.Kind, out var local)) continue;
             var off = Vector3.Transform(local, Crowd.CrowdPart.Turned(b.Yaw)); var place = c.Place(b.X + off.X, b.Z + off.Z, b.Lift + off.Y); if (Vector3.DistanceSquared(place, focus) > seen) continue;
-            var thick = b.Health < looks.ThickBelow; var n = thick ? 4 : 2; var tint = thick ? grey * 0.45f : grey;
+            var thick = b.Health < looks.ThickBelow; var n = (thick ? 4 : 2) * times; var tint = thick ? grey * 0.45f : grey;
             for (var i = 0; i < n; i++) _particles.Small(2, place + new Vector3(_d.Range(-0.2f, 0.2f), 0, _d.Range(-0.2f, 0.2f)), Vector3.Normalize(new Vector3(_d.Range(-0.15f, 0.15f), 1, _d.Range(-0.15f, 0.15f))),
                 (thick ? 1.6f : 0.9f) * _d.Range(0.8f, 1.2f), thick ? 4.5f : 3f, 0, tint * _d.Range(0.85f, 1.15f), c.TickTime + i * 0.12, ref _d);
         }
