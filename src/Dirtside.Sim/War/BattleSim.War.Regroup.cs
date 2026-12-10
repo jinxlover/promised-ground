@@ -81,9 +81,9 @@ public sealed partial class BattleSim
         var m = _hive; var t = Target(h, all, rg); var movers = t >= 0 ? Movers(h) : 0;
         if (t < 0 || movers == 0)
         {
-            // No single household near has room for all of them: home, once, unless the person holds it with an order (it keeps that order and keeps looking). Nobody free to move
+            // No single household near has room for all of them: home, once, unless the person holds it with an order (it keeps that order and keeps looking; SwarmLeaves). Nobody free to move
             // this second: it waits for the next.
-            if (t < 0 && m.Doing[h.I] != HiveMind.Regrouping && !HeldByPlayer(h.I) && !NearHome(h, 60))
+            if (t < 0 && m.Doing[h.I] != HiveMind.Regrouping && !SwarmLeaves(h) && !NearHome(h, 60))
             {
                 if (m.Doing[h.I] == HiveMind.Founding) CallOffFounding(h); LeftAttack(h, null, h.Fighters); m.Seat.Forget(h.I); EndRoute(h.I, false); GoHome(h, true); SetDoing(h.I, HiveMind.Regrouping);
                 Think("A weak household's Beadle finds no room near and leads it home", h.X, h.Z);
@@ -123,8 +123,8 @@ public sealed partial class BattleSim
     /// the person may still add (bugPlayer.psybugsMost), so "Add a Beadle" still has room.</summary>
     private int Room(Household t)
     {
-        var n = 0; for (var s = 0; s < t.Count; s++) { var i = t.First + s; if (s >= t.Used || _b[i].Act == Act.Dead && (_b[i].Gone || Swappable(i))) n++; }
-        if (PersonBugs) n -= Math.Max(0, Math.Max(0, Bp.PsybugsMost) - HomeBeadles(t) - ComingTo(t)); return n;
+        int open = 0, corpses = 0; for (var s = 0; s < t.Count; s++) { var i = t.First + s; if (s >= t.Used || _b[i].Act == Act.Dead && _b[i].Gone) open++; else if (Swappable(i)) corpses++; }
+        if (PersonBugs) open = Math.Max(0, open - Math.Max(0, Math.Max(0, Bp.PsybugsMost) - HomeBeadles(t) - ComingTo(t))); return open + corpses;
     }
 
     /// <summary>A corpse that may change places: lying on the ground, not carried, held, flying, in a kill move or inside a building, and not a Tunnel bug's body.</summary>
@@ -151,12 +151,15 @@ public sealed partial class BattleSim
     /// <summary>The members that may move now, into _rgMovers. How many.</summary>
     private int Movers(Household h) { var n = 0; for (var i = h.First; i < h.First + h.Used && n < _rgMovers.Length; i++) if (_b[i].Act != Act.Dead && Movable(i)) _rgMovers[n++] = i; return n; }
 
-    /// <summary>Copies the first many of _rgMovers into free places of dst: never-used and empty places first, then lying corpses (swapped). How many moved.</summary>
+    /// <summary>Copies the first many of _rgMovers into free places of dst: never-used and empty places first, then lying corpses (swapped). In a war played as the bugs the empty places
+    /// kept for the Beadles the person may still add stay empty (as Room counts them). How many moved.</summary>
     private int MoveAll(Household src, Household dst, int many)
     {
+        var opens = 0; for (var s = 0; s < dst.Count; s++) if (s >= dst.Used || _b[dst.First + s].Act == Act.Dead && _b[dst.First + s].Gone) opens++;
+        if (PersonBugs) opens -= Math.Max(0, Math.Max(0, Bp.PsybugsMost) - HomeBeadles(dst) - ComingTo(dst));
         var free = 0; for (var pass = 0; pass < 2 && free < many; pass++) for (var s = 0; s < dst.Count && free < many; s++)
         {
-            var d = dst.First + s; var open = s >= dst.Used || _b[d].Act == Act.Dead && _b[d].Gone; if (pass == 0 ? !open : open || !Swappable(d)) continue; _rgPlaces[free++] = d;
+            var d = dst.First + s; var open = s >= dst.Used || _b[d].Act == Act.Dead && _b[d].Gone; if (pass == 0 ? !open || opens <= 0 : open || !Swappable(d)) continue; if (pass == 0) opens--; _rgPlaces[free++] = d;
         }
         many = Math.Min(many, free); if (many == 0) return 0; _rgSwaps = 0; int shields = 0, biers = 0, porters = 0, fighters = 0;
         for (var i = dst.First; i < dst.First + dst.Used; i++) { ref readonly var b = ref _b[i]; if (b.Act == Act.Dead) continue; if (b.Role == Role.Shield) shields++; else if (b.Role == Role.Bier) biers++; else if (b.Role == Role.Porter) porters++; }
@@ -241,7 +244,7 @@ public sealed partial class BattleSim
     private void Follow(Household h, BattleData.RegroupData rg)
     {
         var m = _hive; var left = Members(h, out _); if (left == 0 || h.Used == 0) { m.RegroupTo[h.I] = -1; return; }
-        if ((_tick - m.RegroupAt[h.I]) * Dt > MathF.Max(0, rg.Wait)) { m.RegroupTo[h.I] = -1; if (!HeldByPlayer(h.I) && !Wild(h)) GoHome(h, true); Think("The last of a weak household are let go and go home", h.X, h.Z); return; }
+        if ((_tick - m.RegroupAt[h.I]) * Dt > MathF.Max(0, rg.Wait)) { m.RegroupTo[h.I] = -1; if (!SwarmLeaves(h) && !Wild(h)) GoHome(h, true); Think("The last of a weak household are let go and go home", h.X, h.Z); return; }
         var movers = Movers(h); if (movers == 0) return; var t = m.RegroupTo[h.I];
         if ((uint)t >= (uint)_houses.Length || !Takes(_houses[t], left))
         {
@@ -254,7 +257,7 @@ public sealed partial class BattleSim
     private bool Takes(Household t, int need) => MayRegroup(t) && OwnMembers(t) > 0 && Room(t) >= need;
 
     /// <summary>A household going home to regroup is home (within about 60 m of its spot), or the person has given it an order: it is a household at home again.</summary>
-    private void HomeYet(Household h) { if (h.Used == 0 || h.Able == 0 || HeldByPlayer(h.I) || NearHome(h, 60)) SetDoing(h.I, HiveMind.Home); }
+    private void HomeYet(Household h) { if (h.Used == 0 || h.Able == 0 || SwarmLeaves(h) || NearHome(h, 60)) SetDoing(h.I, HiveMind.Home); }
     private bool NearHome(Household h, float r) { var (x, z) = HomeSpot(h); return (h.X - x) * (h.X - x) + (h.Z - z) * (h.Z - z) < r * r; }
 
     // ---- What the window is told.

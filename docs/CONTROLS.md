@@ -324,6 +324,7 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 | I, or Lessons in the corner | The lessons page | Points from bodies carried home. Learn under each card, lit when it can be learnt; one at a time |
 | The swarm (corner) | The Hive at a glance | Households, bugs, Beadles, cut off, out of reach, places, Combs, points, stores; a click on a place looks at it |
 | The red line under the top bar | Households out of reach | A click looks at the first |
+| The line "A household joins another" (v0.3.1) | A weak household's bugs ran to join another | A click looks at where they run. The household they joined takes its place in hand and in the number groups |
 | Esc or right click | | Puts Found here or Dig away |
 
 **On the ground:** the link's circles (purple), each household's Beadle circle (amber), a dim ring over a chosen household with no Beadle, and a red cross under the mouse where an order would be out of reach.
