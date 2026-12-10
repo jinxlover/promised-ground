@@ -136,9 +136,10 @@ public sealed partial class BattleSim
     // ---- v031-melee (plan 07 B): small bugs' own weapons, torn limbs on the living, the snapped weapon, the stagger; the charge's bow wave.
 
     /// <summary>Where a small bug's blow lands: 1 arm, 2 leg, 3 the weapon, 4 the head, 0 the body (kills.json wound aim; trenchAim on a man in a trench or dug in, from above).</summary>
+    private static readonly BattleData.WoundAim AimBody = new(Body: 1);
     private static int Aim(BattleData.WoundKind wk, bool low, ref Dice d)
     {
-        var t = low && wk.TrenchAim is { } ta ? ta : wk.Aim ?? new BattleData.WoundAim(Body: 1); var sum = t.Arm + t.Leg + t.Body + t.Head + t.Rifle; if (sum <= 0) return 0; var r = d.Unit() * sum;
+        var t = low && wk.TrenchAim is { } ta ? ta : wk.Aim ?? AimBody; var sum = t.Arm + t.Leg + t.Body + t.Head + t.Rifle; if (sum <= 0) return 0; var r = d.Unit() * sum;
         if ((r -= t.Arm) < 0) return 1; if ((r -= t.Leg) < 0) return 2; if ((r -= t.Rifle) < 0) return 3; if ((r -= t.Head) < 0) return 4; return 0;
     }
 
