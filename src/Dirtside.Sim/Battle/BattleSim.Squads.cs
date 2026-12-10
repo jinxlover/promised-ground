@@ -11,7 +11,7 @@ public sealed partial class BattleSim
 
     private void ThinkSquad(Squad q, FxList fx)
     {
-        if ((_tick + q.I) % 5 != 0) return; Count(q, fx); if (q.Able == 0) return; if (q.Order == Order.Guns) { if (SeesWithSide(q)) { See(q, Eyes()); CrewRescue(q); } return; } // v0.3.1 (plan 05 H3, H4): gun crews and labour gangs see bugs with the side's eyes (War/BattleSim.War.FootCrews.cs)
+        if ((_tick + q.I) % 5 != 0) return; Count(q, fx); if (q.Able == 0) { if (_w is not null && IsTubeCrew(q) && Standing(q) > 0) See(q, Eyes()); /* v0.3.1 (plan 05 H3): a crew that ran still knows when its gun is quiet again */ return; } if (q.Order == Order.Guns) { if (SeesWithSide(q)) { See(q, Eyes()); CrewRescue(q); } return; } // v0.3.1 (plan 05 H3, H4): gun crews and labour gangs see bugs with the side's eyes (War/BattleSim.War.FootCrews.cs)
         See(q); if (_tick - q.ReportAt >= _d.Squads.ReportDelay * ISimView.TicksPerSecond) Tell(q);
         var s = _d.Squads; if (q.Near > 0 || q.Crowd >= 14 && !HoldsFire(q)) { if (_tick - q.Opened > 600) fx.Decide(q.I, true, Choice.OpenFire, q.Near > 0 ? Why.NearEnough : Why.Crowd, q.X, q.Z); q.Opened = _tick; }
         if (q.Near + q.Inside > 0) q.Quiet = _tick; Lives(q); // hands: experience (Steady.cs)
