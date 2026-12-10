@@ -56,7 +56,7 @@ public static class RagdollBake
     /// <summary>Obstacles whose frame never comes this close to the fall's start (metres) are left out.</summary>
     public const float ObstacleReach = 14f;
 
-    private const ushort StaticLayer = 0, MovingLayer = 1, ObstacleLayer = 2, PinLayer = 3; // v0.1.2: pins (a bug's sockets) touch nothing
+    internal const ushort StaticLayer = 0, MovingLayer = 1, ObstacleLayer = 2, PinLayer = 3; // v0.1.2: pins (a bug's sockets) touch nothing
 
     /// <summary>Sign of Jolt's hinge angle relative to "flexion" (the elbow/knee bending the right way).</summary>
     internal const float HingeSign = 1f;
@@ -124,6 +124,7 @@ public static class RagdollBake
         using var broadPhaseFilter = J.ObjectVsBroadPhaseLayerFilterTable.Create(broadPhaseLayers, layers, pairFilter, layers);
         using var system = J.PhysicsSystem.Create();
         system.Init(128, 0, 2048, 2048, broadPhaseLayers, broadPhaseFilter, pairFilter);
+        system.SetGravity(new JVec(0f, -Gravity, 0f)); // v0.3.1 (v031-melee, plan 07 D.2): the planet's 8.83 m/s2 (CLAUDE.md), the bakes and the live ragdolls alike
         var bodies = system.GetBodyInterface();
         var keep = new List<IDisposable>();
         var ids = new List<uint>();
@@ -205,43 +206,8 @@ public static class RagdollBake
             for (var b = 0; b < count; b++)
             {
                 var bone = bodyBone[b];
-                var origin = p0[bone];
-                var rotation = q0[bone];
-                var inverse = Quaternion.Conjugate(rotation);
-                var compound = J.StaticCompoundShapeSettings.Create();
-                keep.Add(compound);
-                foreach (var c in shapes[b])
-                {
-                    var a = Vector3.Transform(c.A - origin, inverse);
-                    var e = Vector3.Transform(c.B - origin, inverse);
-                    var length = Vector3.Distance(a, e);
-                    if (length < 1e-4f)
-                    {
-                        var sphere = J.SphereShapeSettings.Create(c.Radius);
-                        keep.Add(sphere);
-                        compound.AddShape(V((a + e) / 2f), JQuat.Identity, sphere);
-                    }
-                    else
-                    {
-                        var capsule = J.CapsuleShapeSettings.Create(length / 2f, c.Radius);
-                        keep.Add(capsule);
-                        compound.AddShape(V((a + e) / 2f), Q(FromTo(Vector3.UnitY, (e - a) / length)), capsule);
-                    }
-                }
-                using var settings = J.BodyCreationSettings.Create(compound, V(origin), Q(rotation), J.MotionType.Dynamic, MovingLayer);
-                using var group = J.CollisionGroup.Create(filter, 0, (uint)b);
-                settings.SetCollisionGroup(group);
-                settings.SetMotionQuality(J.MotionQuality.LinearCast);
-                settings.SetFriction(0.8f);
-                settings.SetRestitution(0f);
-                settings.SetLinearDamping(0.05f);
-                settings.SetAngularDamping(0.6f);
                 var velocity = (p0[bone] - pp[bone]) / dt + push * Weight(defs[b].Bone);
-                settings.SetLinearVelocity(V(velocity));
-                settings.SetAngularVelocity(V(Angular(qp[bone], q0[bone], dt)));
-                var body = bodies.CreateBody(settings);
-                if (body.IsNull())
-                    throw new InvalidOperationException("Jolt ran out of bodies while building a ragdoll.");
+                var body = BuildBody(bodies, shapes[b], p0[bone], q0[bone], filter, (uint)b, 0, velocity, Angular(qp[bone], q0[bone], dt), keep);
                 created[b] = body;
                 ids.Add(body.GetID());
                 bodies.AddBody(body.GetID(), J.Activation.Activate);
@@ -253,56 +219,7 @@ public static class RagdollBake
                 var def = defs[b];
                 if (def.Parent < 0)
                     continue;
-                var bone = bodyBone[b];
-                var pivot = V(p0[bone]);
-                var twist = Vector3.Normalize(p0[Bone(Ragdoll.Tip[def.Bone])] - p0[bone]);
-                J.TwoBodyConstraint constraint;
-                if (def.Joint == Ragdoll.JointKind.SwingTwist)
-                {
-                    var plane = Perpendicular(twist);
-                    using var s = J.SwingTwistConstraintSettings.Create();
-                    s.SetSpace(J.ConstraintSpace.WorldSpace);
-                    s.SetPosition1(pivot);
-                    s.SetPosition2(pivot);
-                    s.SetTwistAxis1(V(twist));
-                    s.SetTwistAxis2(V(twist));
-                    s.SetPlaneAxis1(V(plane));
-                    s.SetPlaneAxis2(V(plane));
-                    s.SetNormalHalfConeAngle(Rad(def.Cone));
-                    s.SetPlaneHalfConeAngle(Rad(def.Cone));
-                    s.SetTwistMinAngle(-Rad(def.Twist));
-                    s.SetTwistMaxAngle(Rad(def.Twist));
-                    s.SetMaxFrictionTorque(def.Friction);
-                    if (hold is { Effort: > 0 }) { var ms = Motor(def.Bone); keep.Add(ms); s.SetSwingMotorSettings(ms); s.SetTwistMotorSettings(ms); }
-                    constraint = s.Create(created[def.Parent], created[b]);
-                }
-                else
-                {
-                    var parentBone = bodyBone[def.Parent];
-                    var u = Vector3.Normalize(p0[bone] - p0[parentBone]);
-                    var anatomical = HingeAxis(def.Joint, parentBone, bone, restQ, restP, q0[parentBone]);
-                    var flexion = Flexion(u, twist, anatomical);
-                    var axis = flexion > Rad(15f) ? Vector3.Normalize(Vector3.Cross(u, twist)) : Vector3.Normalize(anatomical - u * Vector3.Dot(anatomical, u));
-                    var n1 = Vector3.Normalize(u - axis * Vector3.Dot(u, axis));
-                    var n2 = Vector3.Normalize(twist - axis * Vector3.Dot(twist, axis));
-                    var start0 = MathF.Atan2(Vector3.Dot(Vector3.Cross(n1, n2), axis), Vector3.Dot(n1, n2));
-                    var low = MathF.Min(-Rad(2f), start0 - 0.01f);
-                    var high = MathF.Max(Rad(140f), start0 + 0.01f);
-                    using var s = J.HingeConstraintSettings.Create();
-                    s.SetSpace(J.ConstraintSpace.WorldSpace);
-                    s.SetPoint1(pivot);
-                    s.SetPoint2(pivot);
-                    s.SetHingeAxis1(V(axis * HingeSign));
-                    s.SetHingeAxis2(V(axis * HingeSign));
-                    s.SetNormalAxis1(V(n1));
-                    s.SetNormalAxis2(V(n2));
-                    s.SetLimitsMin(low);
-                    s.SetLimitsMax(high);
-                    s.SetMaxFrictionTorque(def.Friction);
-                    if (hold is { Effort: > 0 }) { var ms = Motor(def.Bone); keep.Add(ms); s.SetMotorSettings(ms); }
-                    hingeStart[b] = start0;
-                    constraint = s.Create(created[def.Parent], created[b]);
-                }
+                var constraint = BuildJoint(def, bodyBone[def.Parent], bodyBone[b], p0, q0, restQ, restP, Bone(Ragdoll.Tip[def.Bone]), created[def.Parent], created[b], hold is { Effort: > 0 } ? Motor(def.Bone) : null, keep, out hingeStart[b]);
                 system.AddConstraint(constraint);
                 constraints.Add(constraint);
                 jointOf[b] = constraint;
@@ -366,8 +283,104 @@ public static class RagdollBake
         }
     }
 
+    /// <summary>v0.3.1: the planet's gravity (m/s2), for the bakes and the live ragdolls (Sim.Planet.Gravity).</summary>
+    public const float Gravity = 8.83f;
+
+    /// <summary>v0.3.1 (v031-melee, plan 07 D.2): one ragdoll body, the bake's and the live ragdolls' alike: its capsules (world points of the pose it is made in) as a compound in its
+    /// bone's frame, at <paramref name="origin"/> turned <paramref name="rotation"/>, in collision group <paramref name="group"/> (sub-group: its place in Ragdoll.Bodies), moving.</summary>
+    internal static J.Body BuildBody(J.BodyInterface bodies, Ragdoll.Capsule[] capsules, Vector3 origin, Quaternion rotation, J.GroupFilterTable filter, uint sub, uint group, Vector3 velocity, Vector3 spin, List<IDisposable> keep, ushort layer = MovingLayer)
+    {
+        var inverse = Quaternion.Conjugate(rotation);
+        var compound = J.StaticCompoundShapeSettings.Create();
+        keep.Add(compound);
+        foreach (var c in capsules)
+        {
+            var a = Vector3.Transform(c.A - origin, inverse);
+            var e = Vector3.Transform(c.B - origin, inverse);
+            var length = Vector3.Distance(a, e);
+            if (length < 1e-4f)
+            {
+                var sphere = J.SphereShapeSettings.Create(c.Radius);
+                keep.Add(sphere);
+                compound.AddShape(V((a + e) / 2f), JQuat.Identity, sphere);
+            }
+            else
+            {
+                var capsule = J.CapsuleShapeSettings.Create(length / 2f, c.Radius);
+                keep.Add(capsule);
+                compound.AddShape(V((a + e) / 2f), Q(FromTo(Vector3.UnitY, (e - a) / length)), capsule);
+            }
+        }
+        using var settings = J.BodyCreationSettings.Create(compound, V(origin), Q(rotation), J.MotionType.Dynamic, layer);
+        using var groupOf = J.CollisionGroup.Create(filter, group, sub);
+        settings.SetCollisionGroup(groupOf);
+        settings.SetMotionQuality(J.MotionQuality.LinearCast);
+        settings.SetFriction(0.8f);
+        settings.SetRestitution(0f);
+        settings.SetLinearDamping(0.05f);
+        settings.SetAngularDamping(0.6f);
+        settings.SetLinearVelocity(V(velocity));
+        settings.SetAngularVelocity(V(spin));
+        var body = bodies.CreateBody(settings);
+        if (body.IsNull())
+            throw new InvalidOperationException("Jolt ran out of bodies while building a ragdoll.");
+        return body;
+    }
+
+    /// <summary>v0.3.1 (v031-melee, plan 07 D.2): the joint of body <paramref name="def"/> to its parent, the bake's and the live ragdolls' alike, from the joints' world turns and places
+    /// (<paramref name="q0"/>, <paramref name="p0"/>) of the pose it is made in; the hinges' anatomical axes from the rest pose. Not yet added to the system.</summary>
+    internal static J.TwoBodyConstraint BuildJoint(Ragdoll.BodyDef def, int parentBone, int bone, Vector3[] p0, Quaternion[] q0, Quaternion[] restQ, Vector3[] restP, int tipBone, J.Body parent, J.Body child, J.MotorSettings? motor, List<IDisposable> keep, out float hingeStart)
+    {
+        hingeStart = 0;
+        var pivot = V(p0[bone]);
+        var twist = Vector3.Normalize(p0[tipBone] - p0[bone]);
+        if (motor is { } mk) keep.Add(mk);
+        if (def.Joint == Ragdoll.JointKind.SwingTwist)
+        {
+            var plane = Perpendicular(twist);
+            using var s = J.SwingTwistConstraintSettings.Create();
+            s.SetSpace(J.ConstraintSpace.WorldSpace);
+            s.SetPosition1(pivot);
+            s.SetPosition2(pivot);
+            s.SetTwistAxis1(V(twist));
+            s.SetTwistAxis2(V(twist));
+            s.SetPlaneAxis1(V(plane));
+            s.SetPlaneAxis2(V(plane));
+            s.SetNormalHalfConeAngle(Rad(def.Cone));
+            s.SetPlaneHalfConeAngle(Rad(def.Cone));
+            s.SetTwistMinAngle(-Rad(def.Twist));
+            s.SetTwistMaxAngle(Rad(def.Twist));
+            s.SetMaxFrictionTorque(def.Friction);
+            if (motor is { } ms) { s.SetSwingMotorSettings(ms); s.SetTwistMotorSettings(ms); }
+            return s.Create(parent, child);
+        }
+        var u = Vector3.Normalize(p0[bone] - p0[parentBone]);
+        var anatomical = HingeAxis(def.Joint, parentBone, bone, restQ, restP, q0[parentBone]);
+        var flexion = Flexion(u, twist, anatomical);
+        var axis = flexion > Rad(15f) ? Vector3.Normalize(Vector3.Cross(u, twist)) : Vector3.Normalize(anatomical - u * Vector3.Dot(anatomical, u));
+        var n1 = Vector3.Normalize(u - axis * Vector3.Dot(u, axis));
+        var n2 = Vector3.Normalize(twist - axis * Vector3.Dot(twist, axis));
+        var start0 = MathF.Atan2(Vector3.Dot(Vector3.Cross(n1, n2), axis), Vector3.Dot(n1, n2));
+        var low = MathF.Min(-Rad(2f), start0 - 0.01f);
+        var high = MathF.Max(Rad(140f), start0 + 0.01f);
+        using var h = J.HingeConstraintSettings.Create();
+        h.SetSpace(J.ConstraintSpace.WorldSpace);
+        h.SetPoint1(pivot);
+        h.SetPoint2(pivot);
+        h.SetHingeAxis1(V(axis * HingeSign));
+        h.SetHingeAxis2(V(axis * HingeSign));
+        h.SetNormalAxis1(V(n1));
+        h.SetNormalAxis2(V(n2));
+        h.SetLimitsMin(low);
+        h.SetLimitsMax(high);
+        h.SetMaxFrictionTorque(def.Friction);
+        if (motor is { } mh) h.SetMotorSettings(mh);
+        hingeStart = start0;
+        return h.Create(parent, child);
+    }
+
     /// <summary>v0.1.2 (kills W3): a joint motor for his last effort, stronger in the trunk and legs than the arms (N m).</summary>
-    private static J.MotorSettings Motor(string bone)
+    internal static J.MotorSettings Motor(string bone)
     {
         var ms = J.MotorSettings.Create(4f, 0.9f); var limit = bone switch { "Spine" or "Spine2" => 140f, "LeftUpLeg" or "RightUpLeg" or "LeftLeg" or "RightLeg" => 160f, "Neck" => 40f, _ => 70f };
         ms.SetTorqueLimit(limit); return ms;
