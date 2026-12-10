@@ -8,7 +8,7 @@ import json, os, struct
 from anatomy import *
 import finish
 
-EXPORT = .46                                                      # 1.2 m at the workers' scale -> 0.55 m: knee high (bodies.json bug_chrism height 0.55)
+EXPORT = .562                                                     # its top (0.98 m at the workers' scale) -> 0.55 m: knee high (bodies.json bug_chrism height 0.55, radius 0.43)
 SALVE = [.55, 1.0, .06]                                           # planet.json look.salve: the one neon thing they make
 
 def build():
@@ -42,7 +42,7 @@ def build():
     hairs(B, hd, "head", "head", [(.5 + x, v, s) for x, v, s in ((.33, .75, 1), (-.33, .75, 1), (.36, .6, .8), (-.36, .6, .9))], .06, .0030, name="hh", share=h0, lean=.35)
     finish.gore(B); B.glow = list(SALVE)                           # the salve's light shows through the soft places, most through the crop (its vertex colour, crowd.frag)
     def done(atlas, size, root_):
-        finish.write(B, atlas, size, root_, ACTS, .45, .35, {"load": "plate_3", "mouth": "head"})
+        finish.write(B, atlas, size, root_, ACTS, .55, .43, {"load": "plate_3", "mouth": "head"})
         p = os.path.join(root_, "assets", "models", B.name + ".body.json"); js = json.load(open(p)); h = B.rig.at("head"); d = (B.tip - h) * EXPORT; js["mouth"] = [round(float(d[0]), 4), round(float(d[2]), 4), round(float(-d[1]), 4)]   # the spout's lip, in the head's frame
         open(p, "w", newline="\n").write(json.dumps(js, indent=1))
     B.finish = done; return B
