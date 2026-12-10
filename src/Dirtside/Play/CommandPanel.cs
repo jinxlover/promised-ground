@@ -203,7 +203,7 @@ public sealed partial class Commands
             case "order.commander": if (Loose(c)) _aideOpen = !_aideOpen; break;
             case "order.build": if (Loose(c)) c.PanelAsks = "build"; break; case "order.trench": if (Loose(c)) c.PanelAsks = "trench"; break; case "order.deconstruct": c.PanelAsks = "deconstruct"; break;
             case "order.firemission": FireMission(c); break;
-            // v0.1.2 (C0): the contract orders; the track named makes the rules (until then they are refused silently) and may change how each button asks.
+            // v0.1.2 (C0): the contract orders; each track named made its rules (all landed; the old "refused until then" no longer holds).
             case "order.entrench": Do(c, "entrench", false); break; // v0.1.2 (entrench W2): as the key: single men a foxhole each, squads one trench
             case "order.stand": Do(c, "stance.stand", false); break; case "order.crouch": Do(c, "stance.crouch", false); break; case "order.prone": Do(c, "stance.prone", false); break;
             case "order.getcrate": Arm(c, OrderKind.Fetch, "order getcrate"); break; case "order.reverse": Arm(c, OrderKind.Reverse, "order reverse"); break;

@@ -86,7 +86,7 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
     public readonly AideState Aide = new();
     /// <summary>By side and goods: what went in (dug, made) and out (used) so far, and the same two minutes ago in steps of ten seconds.</summary>
     public readonly long[,] In = new long[3, Goods], Out = new long[3, Goods]; public readonly long[,,] InWas = new long[12, 3, Goods], OutWas = new long[12, 3, Goods]; public int Mark;
-    /// <summary>Build 5 (C0, C11; War/BattleSim.War.Wrecks.cs): wrecks of trucks, Sowers and Ploughs (and later belts and inserters) that stay until cleared. Fixed: nothing is made while the war
+    /// <summary>Build 5 (C0, C11; War/BattleSim.War.Wrecks.cs): wrecks of trucks, Sowers and Ploughs that stay until cleared. Fixed: nothing is made while the war
     /// runs. WreckCount: how many are used; NextWreck: the next number given (never twice).</summary>
     public readonly Wreck[] Wrecks = new Wreck[MostWrecks]; public int WreckCount, NextWreck = 1; public const int MostWrecks = 256;
     /// <summary>v0.1.1 (owed-rules): Engineers teams raised in this war so far; the next is "Engineer team TeamsMade + 1". Saved, so numbers go on after a load.</summary>

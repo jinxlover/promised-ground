@@ -494,7 +494,7 @@ public sealed class Ui(UiPass pass) : IUi
 
     private int Pixels(float size) => Math.Max(7, (int)MathF.Round(size * Scale * 1.04f));
     public float Measure(string text, float size) { var px = Pixels(size); var w = 0f; foreach (var c in text) w += pass.Get(c, px, Friendly).Wide; return w / Scale; }
-    /// <summary>Words from now on are in the tutorial's letters (Comic Sans), until set back. Only the tutorial sets it.</summary>
+    /// <summary>Words from now on are in the friendly letters (Comic Sans), until set back. Only the Keys page's first question sets it.</summary>
     public bool Friendly { get; set; }
     /// <summary>Letters typed since the last frame (for the keys page, which listens for one).</summary>
     public string Typed => _typed;

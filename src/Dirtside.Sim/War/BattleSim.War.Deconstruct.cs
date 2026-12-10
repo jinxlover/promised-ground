@@ -17,7 +17,7 @@ public sealed partial class BattleSim
     /// <summary>What a drag started on (decided by the rules from its first point).</summary>
     private enum From : byte { Everything, Wrecks, Building, Holes } // v0.1.1: Holes, the bugs' holes Engineers fill; v0.1.2: belts, inserters and poles gone
     private enum MarkDo : byte { Count, Mark, Unmark }
-    /// <summary>By good: the parts of a price owed back that are not yet a whole piece (a belt's 2 iron times deconstruct.share 0.25 is half an iron): paid out once whole.</summary>
+    /// <summary>By good: the parts of a price owed back that are not yet a whole piece (a wire's 2 iron times deconstruct.share 0.25 is half an iron): paid out once whole.</summary>
     [Save.Grows] private readonly float[] _owed = new float[WarState.Goods];
 
     /// <summary>A share of a price comes back as a pile where it stood (v0.1.2, B1 2.1: never into the ship); what is less than a whole piece waits in _owed for the next.</summary>

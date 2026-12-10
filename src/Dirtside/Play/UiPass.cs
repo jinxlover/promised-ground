@@ -19,7 +19,7 @@ public sealed unsafe class UiPass : IDisposable
     private const int Sheet = 2048, Most = 60000; private readonly GpuContext _gpu; private readonly DescriptorSets _sets; private readonly VkPipelineLayout _layout; private readonly VkPipeline _pipeline; private readonly VkSampler _sampler;
     private readonly LiveBuffer<UiPiece> _pieces; private readonly LiveBuffer<byte> _staging; private readonly GpuImage _sheet; private readonly byte[] _letters = new byte[Sheet * Sheet]; private readonly Dictionary<(int, int), Letter> _made = []; private int _x = 1, _y = 1, _row, _dirtyFrom = int.MaxValue, _dirtyTo; private bool _full; private int _count;
     public Font Font { get; }
-    /// <summary>The tutorial's letters: Comic Sans from Windows, or the next friendliest this PC has. Null: none, the ordinary ones are used.</summary>
+    /// <summary>The friendly letters (the Keys page's first question; the tutorial's before it was removed in v0.1.2): Comic Sans from Windows, or the next friendliest this PC has. Null: none, the ordinary ones are used.</summary>
     public Font? Friendly { get; }
     /// <summary>The land as the minimap shows it.</summary>
     public Ground.LandMapGpu Map { get; } private readonly VkSampler _smooth;

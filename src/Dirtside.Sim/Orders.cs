@@ -73,7 +73,7 @@ public enum OrderKind : byte
     Detach,
     /// <summary>Group = Engineers (or a Plough): repair the vehicle (body Id) What, or (-1) the nearest hurt one to X, Z (builders W2, place-rules W3's hammer).</summary>
     Repair,
-    /// <summary>Smart Deconstruct (place-rules W3): the box X, Z to ToX, ToZ; the rules decide from the start point what goes (empty ground: everything of ours in the box, never the ship; else that kind only, e.g. belts); Group = a building's Number marks just that one.</summary>
+    /// <summary>Smart Deconstruct (place-rules W3): the box X, Z to ToX, ToZ; the rules decide from the start point what goes (empty ground: everything of ours in the box, never the ship; else that kind only, e.g. trench lines); Group = a building's Number marks just that one.</summary>
     Deconstruct,
     /// <summary>The Sower's fire mission (sower W3): a full salvo on X, Z, or walked along the line X, Z to ToX, ToZ. What = rockets (0: all it has).</summary>
     FireMission,
@@ -155,8 +155,7 @@ public enum Formation : byte { Line, Loose, Column, Wedge, Ring }
 /// <summary>One order for one group. Orders are part of the battle: same seed and same orders at the same ticks, same battle.</summary>
 /// <param name="Shape">How they stand there, and walk there while nobody shoots.</param>
 /// <param name="Then">True: after what they have been told already (Shift). False: instead of it.</param>
-/// <param name="Dir">Build only: which way a grid thing faces, 0..3 (0 = +Z, then a quarter turn each towards +X), turned with R while its ghost is in hand. Belts are
-/// built as straight pieces from X, Z to ToX, ToZ, one order a piece; their direction is the way the piece runs.</param>
+/// <param name="Dir">Build only: which way a grid thing faces, 0..3 (0 = +Z, then a quarter turn each towards +X), turned with R while its ghost is in hand.</param>
 /// <param name="Force">Build 5 (item 29, double right-click; men W2): no seeking cover, no breaking off, no going to ground until they arrive. Broken men still run.</param>
 /// <param name="Man">v0.1.1 (A3.1, select W2): one man of the group, by body Id, takes the order alone and stays in his squad; -1: the whole group. A man alone takes Move, Attack,
 /// Patrol, Follow (he walks to them), Hold, Stop, Back, Face and HoldFire; any other kind goes to his whole group. The next order to his whole squad brings him back into it.</param>

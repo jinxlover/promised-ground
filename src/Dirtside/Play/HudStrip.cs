@@ -15,11 +15,11 @@ namespace Dirtside.Play;
 public sealed class HudStrip
 {
     /// <summary>What the player asked for with a click.</summary>
-    public enum Ask { None, Pause, Speed, Menu, Supply, Count }
+    public enum Ask { None, Pause, Speed, Menu, Supply } // v0.3.2 (playtest, G28): Count went with the idle count (it left the bar in v0.1.4)
     /// <summary>One count at the right: its word, its number, and whether it is the bugs' (orange).</summary>
     /// <summary>One count at the right. Text (v0.1.2, economy W1): drawn in place of the number ("41 / 66", the population and its cap); Icon: a picture before the word;
     /// Tip: lines shown when the mouse rests on it.</summary>
-    public readonly record struct Count(string Label, string Short, int Number, bool Glow = false, string? Text = null, string Icon = "", string Tip = "", bool Warn = false, string Call = ""); // v0.1.2 (ui-build W4): Call: the count is a button (Ask.Count, chosen its index)
+    public readonly record struct Count(string Label, string Short, int Number, bool Glow = false, string? Text = null, string Icon = "", string Tip = "", bool Warn = false);
 
     private sealed class Cell { public Good Good; public string Name = "", Amount = "", Rate = "", Tip = "", Call = "", Icon = ""; public Vector4 Square, RateInk; public float Fill; public int Ready = -1, Most = -1; public float In = float.NaN, Out = float.NaN; public bool Low; }
     private static Vector4 Green => Palette.Good; private static Vector4 Amber => Palette.Warn; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
@@ -94,7 +94,6 @@ public sealed class HudStrip
             for (var i = 0; i < countsShown; i++)
             {
                 var n = counts[i]; var word = level >= 2 ? n.Short : n.Label; var from = cx;
-                if (n.Call != "") { var room = new Vector2(CountsWide(counts.Slice(i, 1), 1, level >= 2, numberSlot), bar); ui.Call(n.Call, new Vector2(cx, 0), room); if (ui is Ui hit && hit.Area(n.Call, new Vector2(cx, 0), room).Clicked) { ask = Ask.Count; chosen = i; } } // v0.1.2 (ui-build W4): a count that is a button (idle buildings)
                 if (n.Icon != "" && ui is Ui hasIcon && hasIcon.HasIcon(n.Icon)) { var icon = MathF.Min(UiStyle.TopIcon, bar - 2) * 0.8f; ui.Icon(n.Icon, new Vector2(cx, (bar - icon) / 2), icon, new Vector4(UiStyle.TopBright, UiStyle.TopBright, UiStyle.TopBright, 1)); cx += icon + 3; } // v0.1.2: the population's picture
                 ui.TextAt(new Vector2(cx, inkSmall), word, Ui.Dim, small); cx += M(word, small) + 3; var text = n.Text ?? Num(n.Number); ui.TextAt(new Vector2(cx, ink), text, n.Warn ? Ui.Orange : n.Glow ? Ui.Glow : Ui.Bone, strip); cx += (n.Text is null ? numberSlot : MathF.Max(numberSlot, M(text, strip))) + CountGap;
                 if (n.Tip != "") ui.Hint(new Vector2(from, 0), new Vector2(cx - from, bar), n.Tip);

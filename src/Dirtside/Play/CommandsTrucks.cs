@@ -4,9 +4,9 @@ using Dirtside.Sim.Battle;
 
 namespace Dirtside.Play;
 
-// v0.1.1 (A3.3, the owner: every unit kind its own panel; owed-window track): cargo trucks can be selected. A click takes one, Shift+click adds or takes it out, Ctrl+click every
+// v0.1.1 (A3.3, the owner: every unit kind its own panel; owed-window track): cargo trucks can be selected; since v0.1.2 they are the CX-12 Troop Transport. A click takes one, Shift+click adds or takes it out, Ctrl+click every
 // cargo truck on screen, a box over trucks alone takes them; a double click follows it. They are a hand of their own, as the workers are: taking anything else lets them go.
-// Their panel: Move (M, or a right click on the ground), Stop (they park where they are), Back to work (End: the rules' hauling again). T drives the first of them.
+// Their panel: Move (M, or a right click on the ground), Stop, Unload, Reverse, Face, Tow (CommandPanel's Truck row). T drives the first of them.
 // The rules: an order with Group -1 and Man = the truck's body (War/BattleSim.War.TruckOrders.cs). Stand-in look: a white ring round each truck in hand.
 public sealed partial class Commands
 {

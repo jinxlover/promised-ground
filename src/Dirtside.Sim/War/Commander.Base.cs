@@ -136,7 +136,7 @@ internal sealed partial class Commander
     private float Cross(int a, int b, int p) => (_hx[b] - _hx[a]) * (_sz[p] - _hz[a]) - (_hz[b] - _hz[a]) * (_sx[p] - _hx[a]);
 
     /// <summary>Fields of fire: a building of ours standing in front of a side (within fieldClear) or within innerClear behind it pushes that side out past it, up to the most. One that
-    /// can't be cleared is named once in what it says. Lines, bunkers, gun pits, the fence, poles and pipes are fighting works, not base. Ruins are ignored.</summary>
+    /// can't be cleared is named once in what it says. Lines, bunkers and gun pits are fighting works, not base. Ruins are ignored.</summary>
     private void Fields(int n, Vector2 o, float most)
     {
         for (var pass = 0; pass < 3; pass++)

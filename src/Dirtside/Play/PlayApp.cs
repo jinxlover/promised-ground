@@ -522,7 +522,6 @@ public sealed partial class PlayApp : IKeysHost
             case HudStrip.Ask.Pause: Pause(c); break; case HudStrip.Ask.Menu: _menu.Show(); break;
             case HudStrip.Ask.Speed: _wanted = 0; c.Speed = speeds[chosen]; if (speeds[chosen] >= Fast) c.Deeds.Did("time fast"); break;
             case HudStrip.Ask.Supply: foreach (var p in _parts) if (p is WarPanels w) w.ShowSupply(c); break;
-            case HudStrip.Ask.Count when chosen >= 0 && _counts[chosen].Call == IdleCall: foreach (var p in _parts) if (p is WarPanels w) w.NextIdle(c); break; // v0.1.2 (ui-build W4; B13 gap 49): the idle count, clicked
         }
         var notice = UiStyle.NoticeY + 12; // under the top bar
         if (_tape?.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, notice + 48), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0 && _link is null) ui.TextAt(new Vector2(ui.Size.X / 2, notice), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true); else if (_time < _stoppedUntil && Stopped != "") ui.TextAt(new Vector2(ui.Size.X / 2, notice), Stopped, Ui.Glow, 18, middle: true);
@@ -576,7 +575,7 @@ public sealed partial class PlayApp : IKeysHost
         const float wide = 120; var r = _strip.Right; if (ui.Panel("restart", "", new Vector2(MathF.Max(0, r.Z - wide - UiStyle.Pad), r.W + 4), new Vector2(wide, 0), movable: false) && ui.Button("Restart", wide - 24)) Begin(Setup);
         ui.EndPanel();
     }
-    private const string IdleCall = "top.idle", LabTip = "Labourers free / owned"; private int _labFree = -1, _labAll = -1; private string _labText = "";
+    private const string LabTip = "Labourers free / owned"; private int _labFree = -1, _labAll = -1; private string _labText = "";
     private int _popUsed = -1, _popCap = -1, _popLab = -1, _popSol = -1; private string _popText = "", _popTip = "";
 
     private void Loading(PlayInput input, Vector2 window, string typed)

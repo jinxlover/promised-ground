@@ -3,8 +3,8 @@ namespace Dirtside.Sim.Battle;
 // Build 5 (C0, critic C6; item 19). OWNER: the place-rules track (wave 3).
 // The base's influence: a circle round each finished, standing building of ours (its war.json "influence" metres, times influence.edgeBonus for one that was finished within
 // influence.edgeBand of the edge, plus influence.perBuilding for each such building, up to influence.countMost). Building outside it is refused with the owner's sentence.
-// Trenches, banks, spoil, poles, pipes, the fence, bunkers, gun pits and foxholes may go anywhere and give none (their rows say 0). CanBuild asks in this order: the research lock
-// first, the poles, then influence, then grid and ground; lines skip it. Ghosts and half-built buildings give nothing; ruins give nothing, and a ruin fading changes nothing more.
+// Trenches, banks, spoil, bunkers, gun pits and foxholes may go anywhere and give none (their rows say 0). CanBuild asks in this order: the research lock
+// first, then influence, then grid and ground; lines skip it. Ghosts and half-built buildings give nothing; ruins give nothing, and a ruin fading changes nothing more.
 // Ghosts already ordered stay when it shrinks: only new placings are asked. The circles are formed again only when InfluenceVersion moved (a building of ours finished or fell),
 // into fixed arrays: nothing is made while the war runs. Bugs have none, and nothing of theirs reads it.
 public sealed partial class BattleSim
@@ -12,7 +12,7 @@ public sealed partial class BattleSim
     /// <summary>The owner's words when a building is refused for influence (item 19).</summary>
     internal const string OutsideWords = "This area is outside your influence, build more buildings nearby to expand influence";
 
-    /// <summary>Whether this kind of building needs influence where it stands (works go anywhere: trench, bank, spoil, pole, pipe, fence, bunker, gun pits).</summary>
+    /// <summary>Whether this kind of building needs influence where it stands (works go anywhere: trench, bank, spoil, bunker, gun pits).</summary>
     internal static bool NeedsInfluence(BattleData.BuildingData d) => d.Whose == Side.Humans && d.Does is not (Purpose.Trench or Purpose.Bank or Purpose.Bunker or Purpose.Gun or Purpose.Crate); // v0.1.1 (A2): an ammo crate may stand outside the border
 
     /// <summary>Grows whenever a building of ours that gives influence finishes or falls. Saved, so it only ever grows; the circles themselves are formed again after a load.</summary>

@@ -70,7 +70,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The player's Mend (the hammer, CommandsIntent.cs; a Plough over an outline). Engineers or a Plough: What a building's number, or (-1) the work at X, Z: a building of ours
-    /// there that wants work, else (Engineers) a ghost of a belt or inserter there (a broken one too), else the hurt building nearest. Workers: a trench or bank line still to dig
+    /// there that wants work, else the hurt building nearest. Workers: a trench or bank line still to dig
     /// there is given to them (as the build bar's "Workers dig it"). Assigned, so no reach: the team's anchor moves there (items 3, 34).</summary>
     private void MendOrder(in Told o)
     {
@@ -123,7 +123,7 @@ public sealed partial class BattleSim
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What]; var line = Lined(d);
         var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why, int by = -1) => new(false, why, -1, d.Seconds, pay, Blocker: by); // Build 5 (join W3): by = the building in the way, outlined by ghosts
         if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No(NeedsResearch);
-        if (!line && NeedsInfluence(d) && !InInfluence(o.X, o.Z)) return new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true); // Build 5 (C6): after the lock and the poles, before grid and ground; lines skip it
+        if (!line && NeedsInfluence(d) && !InInfluence(o.X, o.Z)) return new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true); // Build 5 (C6): after the lock, before grid and ground; lines skip it
         if (!Room()) return No("No more buildings fit");
         if (line)
         {
@@ -224,7 +224,7 @@ public sealed partial class BattleSim
             s.Why = gain > 0 ? "" : WhyWaits(s, any); if (gain <= 0) continue;
             s.Built = MathF.Min(1, s.Built + ISimView.TicksPerSecond * Dt * gain / MathF.Max(0.1f, Seconds(s))); if (s.Long > 0) Lay(s); if (s.Built >= 1) { s.Busy = 0; s.Teams = 0; s.GainNow = 0; Finish(s); w.CoverVersion++; /* cover: idle squads look again */ }
         }
-        Teams(); Squadwork(); HandsDig(); HandsUndo(); // Build 5 (item 11): marked belts, inserters and poles (BattleSim.War.Deconstruct.cs)
+        Teams(); Squadwork(); HandsDig(); HandsUndo(); // Build 5 (item 11): what was marked for Deconstruct (BattleSim.War.Deconstruct.cs)
     }
 
     /// <summary>Build 5 (item 35, check-AD a): a Plough's scoop on stretch k of line s, at the bite: up to <paramref name="metres"/> more of it dug, the line's share worked out again and
@@ -288,7 +288,6 @@ public sealed partial class BattleSim
             var q = _squads[k]; if (q.Trade != Trade.Engineers || q.Able == 0) continue;
             if (q.Aide > 0) { if (q.Hand == 0 && !(q.Site >= RepairBase && Righted(q.Site - RepairBase)) && ChooseTipped(q) is var ta and >= 0 && Vector2.DistanceSquared(VehicleAt(ta), new(q.X, q.Z)) < _d.Builders.Reach * _d.Builders.Reach) { if (Site(q) is { } was) _crowd[was.Slot]--; q.Site = RepairBase + ta; q.SiteAt = -1; GoWork(q, VehicleAt(ta)); continue; } /* v031-melee: a tipped vehicle near it is righted first */ if (q.Site >= RepairBase && Righted(q.Site - RepairBase)) { GoWork(q, VehicleAt(q.Site - RepairBase)); continue; } if (Site(q) is { Long: > 0, Built: < 1 } a) TeamStretch(q, a, true); continue; } // the commander's: its orders, no range; only a stretch on its line
             if (q.Hand == 2) continue; if (q.Hand == 1) { if (q.Order == Order.Hold && (_tick - q.Since) * Dt > _d.Builders.DigAfter) q.Hand = 0; else continue; }
-            if (q.Site <= -2) q.Site = -1; // v0.1.2 (C0): no belt ghosts any more
             if (q.QueueN == 0 && !(q.Site >= RepairBase && Righted(q.Site - RepairBase)) && ChooseTipped(q) is var tv and >= 0) { if (Site(q) is { } was) _crowd[was.Slot]--; q.Site = RepairBase + tv; q.SiteAt = -1; GoWork(q, VehicleAt(tv)); continue; } // v031-melee (N8): righting a tipped vehicle in reach comes before building and mending
             if (q.Site >= RepairBase) { if ((Righted(q.Site - RepairBase) || Choose(q) is null) && VehicleHurt(q.Site - RepairBase)) { GoWork(q, VehicleAt(q.Site - RepairBase)); continue; } q.Site = -1; } // repairing: until done, or a build job in reach comes first (never before a righting is done)
             var s = Site(q); if (s is not null && !Wants(s) && !HoleToFill(s)) { _crowd[s.Slot]--; s = null; } /* v0.1.1: a marked bug hole (BattleSim.War.BugRules.cs) */
@@ -435,7 +434,6 @@ public sealed partial class BattleSim
             if (s.Long > 0 && s.Fox >= 0) { var yaw = PostYawOf(i, q, b.Slot); if (float.IsNaN(yaw)) yaw = q.Arc; lx = t.X + MathF.Sin(yaw); lz = t.Z + MathF.Cos(yaw); } // dug in (v0.1.2): he digs facing his own place's way (the formation's; a ring outward; a lone man his own)
             else if (s.Long > 0) { var p = LinePoint(s, Metre(s, t.X, t.Z), 0); lx = p.X; lz = p.Y; } else { lx = s.X; lz = s.Z; } // a line: across it at his own piece (Build 5, item 6)
         }
-        else if (t.Other <= -2) return false; // v0.1.2 (C0): no belt ghosts any more
         else { if (q.Heaped >= _d.Builders.Kit) return false; lx = t.X + MathF.Sin(q.Arc); lz = t.Z + MathF.Cos(q.Arc); }
         if (!GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 1.2f)) { Do(ref b, Act.Run); return true; }
         if ((lx - b.X) * (lx - b.X) + (lz - b.Z) * (lz - b.Z) > 0.01f) b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(lx - b.X, lz - b.Z), 4 * Dt); var digs = DigsAt(t.Other) && site is not { Doomed: true } || HoleToFill(site); /* v0.1.1: a bug hole is filled with shovels */ Do(ref b, digs ? Act.Dig : Act.Work); // Build 4: lines and heaps are dug with a shovel (Act.Dig); the rest is Work
@@ -490,7 +488,6 @@ public sealed partial class BattleSim
         var w = _w!; var bd = _d.Builders;
         if (f.B >= WreckBase) { WreckLabour(f.B - WreckBase, f.P); return; } // Build 5: workers clearing a marked wreck (BattleSim.War.Jobs.cs)
         if (f.B >= RepairBase) { MendVehicle(f.B - RepairBase, f.P / 4 * Dt); return; } // Build 5: Engineers repairing a vehicle
-        if (f.B <= -2) return; // v0.1.2 (C0): no belt ghosts any more
         if (f.B < 0)
         {
             var q = _squads[_b[f.A].Group]; if (q.Heaped >= bd.Kit) return; q.HeapWork += f.P; if (q.HeapWork < bd.BankSeconds * ISimView.TicksPerSecond) return; q.HeapWork = 0; var p = HeapSpot(q, q.Heaped++);
