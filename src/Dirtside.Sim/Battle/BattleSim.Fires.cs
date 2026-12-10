@@ -229,7 +229,7 @@ public sealed partial class BattleSim
         for (var cz = HashAxis(k.Z - r, half); cz <= HashAxis(k.Z + r, half); cz++)
             for (var cx = HashAxis(k.X - r, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
             {
-                var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Bugs || !b.Alive || b.Gone || b.Riding) continue; float dx = b.X - k.X, dz = b.Z - k.Z, reach = r + _d.Kinds[b.Kind].Radius * 0.5f; if (dx * dx + dz * dz > reach * reach) continue;
+                var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Bugs || !b.Alive || b.Gone || b.Riding || b.Air > Mo.FlameReach /* v0.3.3 (v033-bomber): a fire on the ground can't reach a flyer */) continue; float dx = b.X - k.X, dz = b.Z - k.Z, reach = r + _d.Kinds[b.Kind].Radius * 0.5f; if (dx * dx + dz * dz > reach * reach) continue;
                 var hot = k.Hot * b.Dice.Range(0.7f, 1.3f); b.Hurt = 1; if (_w is not null && by >= 0) Stung(_houses[b.Group], by);
                 _h.Add(new Happening(HappeningKind.Hit, 0.5f, b.Id, by >= 0 ? _b[by].Id : -1, 255, b.X, b.Z, 0.5f, new Vector3(0, 1, 0), MathF.Min(1, hot / b.Full))); b.Hp -= Mighty(hot, b.Hp);
                 if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByBlast++; FireKill(false); /* v0.1.2 (app): records */ if (_w is not null && by >= 0) Earned(by, b.Kind); Kill(i, new Vector3(0, 1, 0), 0.3f, 0.5f); Ash(i); }

@@ -8,7 +8,7 @@ public sealed partial class BattleSim
     private KindInfo[] MakeKinds()
     {
         var shells = _d.Shells.Select(s => s.Name).ToArray();
-        var kinds = _d.Kinds.Select(k => new KindInfo(k.Name, k.Side == "bugs" ? Side.Bugs : Side.Humans, false, k.Radius, k.Height, k.Side == "bugs" ? shells : ["standard"], k.Side == "bugs" ? _d.BugParts : [])).ToList();
+        var kinds = _d.Kinds.Select(k => new KindInfo(k.Name, k.Side == "bugs" ? Side.Bugs : Side.Humans, false, k.Radius, k.Height, k.Side == "bugs" ? shells : ["standard"], k.Side == "bugs" ? k.Flies > 0 ? [.. _d.BugParts, "wing_l", "wing_r"] : _d.BugParts : [])).ToList(); // v0.3.3 (v033-bomber): a flyer's wings are its parts 12 and 13 (BattleSim.War.Mourner.cs WingL, WingR)
         kinds.Add(new KindInfo("gun_howitzer", Side.Humans, true, 2.2f, 2f, ["standard"], [])); kinds.Add(new KindInfo("gun_mortar", Side.Humans, true, 0.6f, 1.1f, ["standard"], [])); kinds.Add(new KindInfo("store_shells", Side.Humans, true, 2, 1.2f, ["standard"], []));
         foreach (var name in _field.Blocks.Select(b => b.Kind).Distinct().Where(n => n != "store_shells")) { var b = _field.Blocks.First(b => b.Kind == name); kinds.Add(new KindInfo(name, Side.Humans, true, b.HalfWide, b.Height, ["standard"], [])); }
         if (_w is not null) { foreach (var b in _d.Buildings) kinds.Add(new KindInfo(b.Name, b.Whose, true, b.HalfWide == 0 ? 6 : MathF.Max(b.HalfWide, b.HalfDeep), b.Height, ["standard"], []) { HalfWide = b.HalfWide, HalfDeep = b.HalfDeep }); return kinds.ToArray(); }

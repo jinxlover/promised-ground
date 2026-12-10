@@ -32,6 +32,24 @@ public static class BugRagdoll
         new("arm_r_b", 13, Ragdoll.JointKind.Elbow, Friction: 0.2f),
     ];
 
+    /// <summary>v0.3.3 (v033-bomber): a winged bug's (the Mourner's) four more bodies, after the sixteen: each wing's inner half at its shoulder on the thorax (swings and twists freely:
+    /// a broken wing flops) and its outer half at the wrist (a hinge that bends up and down). Only for a skeleton with every wing joint (<see cref="HasWings"/>).</summary>
+    public static readonly Ragdoll.BodyDef[] Wings =
+    [
+        new("wing_l_a", 0, Ragdoll.JointKind.SwingTwist, 70f, 30f, 0.15f),
+        new("wing_r_a", 0, Ragdoll.JointKind.SwingTwist, 70f, 30f, 0.15f),
+        new("wing_l_b", 16, Ragdoll.JointKind.Elbow, Friction: 0.15f),
+        new("wing_r_b", 17, Ragdoll.JointKind.Elbow, Friction: 0.15f),
+    ];
+    /// <summary>The bodies of a winged bug: the sixteen, then the wings.</summary>
+    public static readonly Ragdoll.BodyDef[] Winged = [.. Bodies, .. Wings];
+    /// <summary>The most bodies any bug's rig has (the live world's pool is sized by it).</summary>
+    public static int Most => Winged.Length;
+    /// <summary>Where each wing body points: the shoulder half to the wrist, the outer half to its mid joint (its point is beyond: wing_l_c rides it).</summary>
+    private static readonly Dictionary<string, string> WingTip = new() { ["wing_l_a"] = "wing_l_b", ["wing_r_a"] = "wing_r_b", ["wing_l_b"] = "wing_l_c", ["wing_r_b"] = "wing_r_c" };
+    /// <summary>A skeleton with both wings' joints (wing_l_a, _b, _c and the right's).</summary>
+    public static bool HasWings(Skeleton skeleton) { foreach (var d in Wings) if (Array.IndexOf(skeleton.Names, d.Bone) < 0) return false; foreach (var t in WingTip.Values) if (Array.IndexOf(skeleton.Names, t) < 0) return false; return true; }
+
     /// <summary>The joint each body points at (its twist axis, the far end of its shape). The thorax runs from the abdomen's joint to the neck; the abdomen's end has none (it goes on
     /// the way abd_a to abd_b points).</summary>
     private static readonly Dictionary<string, string> Tip = new()
@@ -62,18 +80,18 @@ public static class BugRagdoll
     public static RagdollRig Fit(string name, Skeleton skeleton, ReadOnlySpan<Vector3> points, ReadOnlySpan<byte> joint, IReadOnlyList<string> parts, float leastMass)
     {
         if (!Fits(skeleton)) throw new ArgumentException($"{name}: its skeleton is not a bug's", nameof(skeleton));
-        var n = skeleton.Names.Length; var bodies = Bodies.Length; int Bone(string b) => Array.IndexOf(skeleton.Names, b);
+        var defs = HasWings(skeleton) ? Winged : Bodies; /* v0.3.3 (v033-bomber): the wings, when it has them */ var n = skeleton.Names.Length; var bodies = defs.Length; int Bone(string b) => Array.IndexOf(skeleton.Names, b);
         var restQ = new Quaternion[n]; var restP = new Vector3[n]; Ragdoll.WorldJoints(skeleton, skeleton.RestPose(), restQ, restP);
-        var bodyBone = Bodies.Select(d => Bone(d.Bone)).ToArray(); var bodyOf = new int[n]; var owner = new int[n];
+        var bodyBone = defs.Select(d => Bone(d.Bone)).ToArray(); var bodyOf = new int[n]; var owner = new int[n];
         for (var j = 0; j < n; j++) { bodyOf[j] = Array.IndexOf(bodyBone, j); owner[j] = bodyOf[j] >= 0 ? bodyOf[j] : owner[skeleton.Parents[j]]; } // parents come first
         // Each body's axis: from its joint toward its tip (the thorax: abdomen joint to neck).
         var from = new Vector3[bodies]; var way = new Vector3[bodies]; var tip = new int[bodies];
         for (var b = 0; b < bodies; b++)
         {
-            var bone = Bodies[b].Bone; tip[b] = Tip.TryGetValue(bone, out var t) ? Bone(t) : -1;
+            var bone = defs[b].Bone; tip[b] = Tip.TryGetValue(bone, out var t) || WingTip.TryGetValue(bone, out t) ? Bone(t) : -1;
             if (b == 0) { from[b] = restP[Bone("abd_a")]; way[b] = restP[Bone("neck")] - from[b]; }
             else if (tip[b] >= 0) { from[b] = restP[bodyBone[b]]; way[b] = restP[tip[b]] - from[b]; }
-            else { from[b] = restP[bodyBone[b]]; way[b] = restP[bodyBone[b]] - restP[bodyBone[Bodies[b].Parent]]; } // the abdomen's end goes on as it points
+            else { from[b] = restP[bodyBone[b]]; way[b] = restP[bodyBone[b]] - restP[bodyBone[defs[b].Parent]]; } // the abdomen's end goes on as it points
             way[b] = way[b].LengthSquared() > 1e-10f ? Vector3.Normalize(way[b]) : Vector3.UnitX;
         }
         // The points of each joint.
@@ -104,13 +122,18 @@ public static class BugRagdoll
         var moment = new float[bodies]; Span<int> below = stackalloc int[bodies]; var twist = new Vector3[bodies]; var hinge = new Vector3[bodies];
         for (var b = 1; b < bodies; b++)
         {
-            var count = RagdollRig.Below(Bodies, b, below); float m = 0; var at = Vector3.Zero; for (var k = 0; k < count; k++) { m += mass[below[k]]; at += middle[below[k]] * mass[below[k]]; }
+            var count = RagdollRig.Below(defs, b, below); float m = 0; var at = Vector3.Zero; for (var k = 0; k < count; k++) { m += mass[below[k]]; at += middle[below[k]] * mass[below[k]]; }
             if (m > 0) moment[b] = m * RagdollBake.Gravity * Vector3.Distance(at / m, restP[bodyBone[b]]);
             twist[b] = way[b];
-            if (Bodies[b].Joint is Ragdoll.JointKind.Knee or Ragdoll.JointKind.Elbow)
+            if (defs[b].Joint is Ragdoll.JointKind.Knee or Ragdoll.JointKind.Elbow && defs[b].Bone.StartsWith("wing", StringComparison.Ordinal))
+            {
+                // v0.3.3 (v033-bomber): a wing's wrist is straight at rest (the spar): it bends up and down, about the level line across its span.
+                var u = restP[bodyBone[b]] - restP[bodyBone[defs[b].Parent]]; var axis = Vector3.Cross(u, Vector3.UnitY); hinge[b] = axis.LengthSquared() > 1e-8f ? Vector3.Normalize(axis) : Vector3.UnitX;
+            }
+            else if (defs[b].Joint is Ragdoll.JointKind.Knee or Ragdoll.JointKind.Elbow)
             {
                 // A bug's knee and elbow are bent at rest: the hinge turns in the plane of the two halves, the way they already bend (no man's number decides it).
-                var u = restP[bodyBone[b]] - restP[bodyBone[Bodies[b].Parent]]; u = u.LengthSquared() > 1e-10f ? Vector3.Normalize(u) : Vector3.UnitX; var axis = Vector3.Cross(u, way[b]);
+                var u = restP[bodyBone[b]] - restP[bodyBone[defs[b].Parent]]; u = u.LengthSquared() > 1e-10f ? Vector3.Normalize(u) : Vector3.UnitX; var axis = Vector3.Cross(u, way[b]);
                 if (axis.LengthSquared() < 1e-6f) axis = Vector3.Cross(u, -Vector3.UnitY); if (axis.LengthSquared() < 1e-6f) axis = Vector3.UnitZ; hinge[b] = Vector3.Normalize(axis);
             }
         }
@@ -118,14 +141,14 @@ public static class BugRagdoll
         var partBody = new int[parts.Count];
         for (var p = 0; p < parts.Count; p++)
         {
-            var part = parts[p]; var bone = part.StartsWith("leg", StringComparison.Ordinal) ? part + "_b" : part.StartsWith("arm", StringComparison.Ordinal) ? part + "_a" : part == "head" ? "neck" : "";
-            partBody[p] = bone.Length == 0 ? -1 : Array.FindIndex(Bodies, d => d.Bone == bone);
+            var part = parts[p]; var bone = part.StartsWith("leg", StringComparison.Ordinal) ? part + "_b" : part.StartsWith("arm", StringComparison.Ordinal) || part.StartsWith("wing", StringComparison.Ordinal) /* v0.3.3: a wing at its shoulder */ ? part + "_a" : part == "head" ? "neck" : "";
+            partBody[p] = bone.Length == 0 ? -1 : Array.FindIndex(defs, d => d.Bone == bone);
         }
         float reach = 0; foreach (var list in byJoint) foreach (var p in list) reach = MathF.Max(reach, new Vector2(p.X - restP[0].X, p.Z - restP[0].Z).Length());
         float foot = float.MaxValue; foreach (var list in byJoint) foreach (var p in list) foot = MathF.Min(foot, p.Y); if (!float.IsFinite(foot)) foot = 0;
         return new RagdollRig
         {
-            Name = name, Skeleton = skeleton, Defs = Bodies, BodyBone = bodyBone, BodyOf = bodyOf, Owner = owner, Twist = twist, Hinge = hinge, Shapes = shapes, RestQ = restQ, RestP = restP,
+            Name = name, Skeleton = skeleton, Defs = defs, BodyBone = bodyBone, BodyOf = bodyOf, Owner = owner, Twist = twist, Hinge = hinge, Shapes = shapes, RestQ = restQ, RestP = restP,
             Density = density, Moment = moment, PartBody = partBody, Reach = MathF.Max(0.3f, reach), RootUp = MathF.Max(0.05f, restP[0].Y - foot),
         };
     }

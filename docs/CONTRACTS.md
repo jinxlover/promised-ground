@@ -98,6 +98,7 @@ table in docs/CONTROLS.md 1i.2 is the one in force; rows below that it changed s
 | Guns | Fire (`order.fire`: draw where the shells fall), Walk, Hold line, Stop, Hold fire (the rules' Hold for guns: they start no shoot by themselves), Pack up, Set up |
 | CX-12 Troop Transport (`Truck`, v0.1.2) | *v0.3.3:* Move, (empty), Stop, Unload, Reverse, Face, Tow |
 | A household, the bug player's (`Nest`; v0.3.2 v032-bugs) | Move, Attack move, Stop, Hold, Patrol (`order.patrol`, P), Fall back, Add a Beadle, Add a Chrism, Summon (`order.summon`, no key), Found here, Dig, Back to the swarm, Grow a Lych (`order.lych`, no key; v0.3.3 v033-pit), Lie in wait (`order.pit`, no key, then a click on the ground) |
+| A flight of Mourners, the bug player's (`Flight`; v0.3.3 v033-bomber) | Move, Attack move, Stop, Patrol, Fall back (nothing else: no Beadle, Medbug, summons, founding, digging) |
 
 | Button | Name | Key (deed) |
 |---|---|---|

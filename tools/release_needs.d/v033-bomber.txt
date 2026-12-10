@@ -1,0 +1,21 @@
+# v0.3.3 (v033-bomber): every new file the game opens. Folded into tools/release_needs.txt by the lead at the end (release_needs.py reads both).
+assets/models/bug_mourner.glb
+assets/models/bug_mourner.gore.glb
+assets/models/bug_mourner.body.json
+assets/models/held_stone.glb
+assets/models/held_stone.body.json
+assets/textures/models/bug_mourner/body/Diffuse.png
+assets/textures/models/bug_mourner/body/nor_gl.png
+assets/textures/models/bug_mourner/body/arm.png
+assets/anim/bug_mourner_idle.wlanim
+assets/anim/bug_mourner_walk.wlanim
+assets/anim/bug_mourner_run.wlanim
+assets/anim/bug_mourner_fly.wlanim
+assets/anim/bug_mourner_carry.wlanim
+assets/anim/bug_mourner_land.wlanim
+assets/anim/bug_mourner_drop.wlanim
+assets/anim/bug_mourner_fall.wlanim
+assets/anim/bug_mourner_lift.wlanim
+assets/anim/bug_mourner_flinch.wlanim
+assets/anim/bug_mourner_die.wlanim
+assets/anim/bug_mourner_die_b.wlanim

@@ -180,6 +180,7 @@ GLOW = {
     "bug_biter":     dict(spacing=.040, share=.34, seed=.67, soft=.40, top=.10, parts=[("jaw", 1.0), ("head", .70), ("plate", .55), ("leg", .25), ("", .30)], band=("along", .08)),
     "bug_mason":     dict(spacing=.044, share=.32, seed=.73, soft=1.0, top=-.2, parts=[("arm_", .85), ("head", .70), ("plate", .40), ("leg", .25), ("", .45)], band=None),
     "bug_chrism":    dict(spacing=.040, share=.34, seed=.83, soft=.60, top=.10, parts=[("plate", 1.0), ("arm_", .60), ("head", .55), ("leg", .30), ("", .35)], band=("ring", .0)),
+    "bug_mourner":   dict(spacing=.060, share=.30, seed=.89, soft=.70, top=-.3, parts=[("wing", .90), ("plate", .55), ("head", .45), ("leg", .20), ("", .30)], band=("rim", .0)),   # v0.3.3 (v033-bomber): the wing rims, out to the points
     "bug_taper":     dict(spacing=.048, share=.30, seed=.79, soft=.90, top=-.2, parts=[("abd", 1.0), ("plate", .50), ("head", .45), ("leg", .25), ("", .35)], band=("across", .0)),
     "bug_verger":    dict(spacing=.070, share=.20, seed=.95, soft=.20, top=.20, parts=[("plate", .80), ("head", .55), ("leg", .25), ("", .25)], band=("along", .12)),   # v0.3.3 (v033-hill): faint dots down its spine (the mat hides most)
     "bug_guard":     dict(spacing=.050, share=.22, seed=.89, soft=.30, top=-.2, parts=[("head", 1.0), ("arm_", .40), ("plate", .35), ("leg", .20), ("", .25)], band=("ring", .0)),

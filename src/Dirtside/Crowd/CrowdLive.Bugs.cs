@@ -25,7 +25,7 @@ public sealed partial class CrowdPart
     /// <summary>Frames of live rows a bug's slot holds: this frame's and last (by parity). No hold, no pieces.</summary>
     private const int BugRows = 2;
     /// <summary>Parts a falling bug can hand to the gore (four legs, two arms, the head).</summary>
-    private const int BugParts = 7;
+    private const int BugParts = 9; // v0.3.3 (v033-bomber): legs, arms, head, and a Mourner's two wings
     /// <summary>A still kept for a body thrown again until the pass that may start its ragdoll is over.</summary>
     private const int Reserved = int.MinValue;
 

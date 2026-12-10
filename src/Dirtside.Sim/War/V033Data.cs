@@ -62,13 +62,22 @@ public sealed partial class BattleData
     /// FleeNear: men this near a whole perched Mourner and it takes off; Sight, Look, FiredWithin: m, s between looks, s since a body fired; AimSlack, DropClip, StruckNear: m, s, m;
     /// SeekMost, RaidReach, LeadAge, Raids: m searched round the order's point, m from the roost, s a far lead lasts, stones per Hive order; Reload: s perched to take a stone; OutMost: s a
     /// flight on its errand stays linked outside every circle; WingShare, Spiral, FallKills: share of hits from below on a wing, rad/s, m/s impact that kills; FlameReach, OverSmoke: m;
-    /// CarryReach, LiftTime, PairGap, PairUp, Hang: the trade (m, s, m, m, m); FlightSize, FlightsPerPlace, FlightsMost; FarFrom: m beyond which a burst's dead teach "sky"; Stone: its blast.</summary>
+    /// CarryReach, LiftTime, PairGap, PairUp, Hang: the trade (m, s, m, m, m); FlightSize, FlightsPerPlace, FlightsMost; FarFrom: m beyond which a burst's dead teach "sky"; Stone: its blast.
+    /// v0.3.3 (v033-bomber, review): RunProbe: m round it looked down for a slope to run; RunStuck, RunSlack: a run held up this many s plus this many times its own time tries another way;
+    /// LiftMost: s at a body before it gives up; HomeNear: m, a lame one is home; GlideSpeed: share of fly gliding in; TouchNear, TouchHigh: m from the spot and m high it touches down;
+    /// CircleMost: s circling when put up before it tries to land; FleeClear: fleeNear times this clear of men to land; SeekRing: m round the order's point it circles; GlideSlack: m added
+    /// to where the glide begins; FileCatch, FileSlow, FileFast, FileLead: in file, m behind for the fastest catch-up, the least and most share of its speed, m ahead of its place it aims;
+    /// GlideTurn: its turn times this gliding; SpiralDrag: share of its speed lost a second falling; AheadWeight: m a mark behind it counts further; RaidGap: s between the Hive calling raids
+    /// home; CallHome: s outside every circle before the Hive calls a raid home; LineStep, LineHeld: the trade's look from a burrow to a body for our wire or a trench we hold (m apart,
+    /// m from one of ours).</summary>
     public sealed record MournerData(float Aloft = 0.6f, float Cruise = 25, float Least = 8, float LookAhead = 40, float Climb = 2, float Sink = 3, float Fly = 6, float CarrySpeed = 4.5f, float CarryHigh = 15,
         float Turn = 0.6f, float FileGap = 9, float FileStagger = 2, float Run = 4, float RunFlat = 30, float RunSlope = 12, float SlopeLeast = 0.08f, float GlideFrom = 40, float Glide = 0.3f,
         float LandTime = 1.2f, float FleeNear = 25, float Sight = 300, float Look = 1, float FiredWithin = 20, float AimSlack = 2, float DropClip = 0.8f, float StruckNear = 0.8f, float SeekMost = 600,
         float RaidReach = 3000, float LeadAge = 600, int Raids = 3, float Reload = 20, float OutMost = 300, float WingShare = 0.5f, float Spiral = 2.5f, float FallKills = 12, float FlameReach = 3,
         float OverSmoke = 10, float CarryReach = 2500, float LiftTime = 2, float PairGap = 1.6f, float PairUp = 0.3f, float Hang = 1.2f, int FlightSize = 5, int FlightsPerPlace = 1, int FlightsMost = 6,
-        float FarFrom = 400, StoneData? Stone = null);
+        float FarFrom = 400, float RunProbe = 20, float RunStuck = 4, float RunSlack = 3, float LiftMost = 32, float HomeNear = 3, float GlideSpeed = 0.75f, float TouchNear = 3, float TouchHigh = 1.5f,
+        float CircleMost = 15, float FleeClear = 1.5f, float SeekRing = 80, float GlideSlack = 10, float FileCatch = 40, float FileSlow = 0.8f, float FileFast = 1.3f, float FileLead = 20, float GlideTurn = 1.6f,
+        float SpiralDrag = 0.3f, float AheadWeight = 60, float RaidGap = 30, float CallHome = 240, float LineStep = 4, float LineHeld = 15, StoneData? Stone = null);
     /// <summary>tactics.json mourner.stone (v033-bomber): the stone's Blast numbers (near 1.1 m, far 3.6 m at 0.12 kg).</summary>
     public sealed record StoneData(float Kg = 0.12f, float Damage = 260, float Pen = 4, float VsBuildings = 0.5f);
 

@@ -137,7 +137,7 @@ public sealed partial class BattleSim
     /// deeds (his piece of the bodies' deeds).</summary>
     private float DefenceSlow(int i)
     {
-        if (_def is not { Ready: true, N: > 0 } bk || _w is null || (uint)i >= (uint)_onWire.Length) return 1; ref var b = ref _b[i]; if (b.InTrench || b.Riding || b.Gone || b.Act == Act.Dead) return 1;
+        if (Flies(i)) return 1; /* v0.3.3 (v033-bomber): a flyer never touches wire or traps */ if (_def is not { Ready: true, N: > 0 } bk || _w is null || (uint)i >= (uint)_onWire.Length) return 1; ref var b = ref _b[i]; if (b.InTrench || b.Riding || b.Gone || b.Act == Act.Dead) return 1;
         var big = Big(b); var slow = 1f; var wire = PieceAt(bk, b.X, b.Z, DefenceBook.Wire); var trap = big ? PieceAt(bk, b.X, b.Z, DefenceBook.Trap) : -1; var fx = _bodyFx[i / Piece];
         if (wire >= 0)
         {

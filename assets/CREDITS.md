@@ -681,3 +681,8 @@ Converted by tools/blender/mixamo_clips.py from Mixamo motions already on this P
 | worker_haul (a labourer hauling a mate out; soldiers play their Drag, the same move) | 0932 Pull Heavy Object |
 
 The Lych (the Pit bug) is our own model and clips (tools/blender/bugs/lych.py, heavy.py, kills.py); no downloads.
+
+## v0.3.3 (bomber)
+
+The Mourner (Bomber bug), its gore, its twelve clips and its stone are our own work (tools/blender/bugs/mourner.py, tools/blender/bugs/stone.py), with the field book card
+rendered from that model; nothing was downloaded.

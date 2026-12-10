@@ -520,6 +520,11 @@ No new key. Playing the bugs: once **Vergers** is learnt (lesson points), the Gr
 Playing the men: nothing new to press. A Hill bug walks along a trench line and fills it: men in the trench are thrown out to both sides, and the line is an outline for Engineers to dig again. Launchers pick it out by themselves and aim behind its head; hit it from the side, from behind or from above (shells, calls from orbit, mines).
 
 ### 1i.6 v033-bomber: the Bomber bug
+No new key. Playing as the bugs, once the lesson "Mourners" is learnt, a place whose dig stands has a **Mourners** tile beside the households: it raises a flight of five Mourners
+(queued like a household; "Flight" in the queue line). A flight takes **Move** (fly there and land), **Attack** (drop a stone on whatever has been firing there, home for another,
+again, until told otherwise), **Patrol** (fly the round, drop on what is seen firing), **Stop** (land where it is) and **Back** (home to its roost); right-click on the map as for a
+household. It lands at its roost to take a stone. Idle at its roost, two of a flight bring home the dead nobody can walk to, by themselves. The swarm panel says "Mourners" and how
+many. Playing our side: nothing new to press; rifles and machine guns shoot Bomber bugs down.
 
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.

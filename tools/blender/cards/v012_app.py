@@ -11,7 +11,7 @@ import bpy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 LOOKED = {"verger"}  # v0.3.3 (v033-hill): bugs whose card takes the game's shell colour (render_cards.look_shell): the Verger's blue-black ore is not in its painted texture
-BUGS = ["hurrier", "shoveller", "bier", "beadle", "censer", "porter", "taper", "mason", "biter", "guard", "chrism", "lych", "verger"]  # v0.3.1: the Medbug (the bugs' Chrism); v0.3.3 (v033-pit): the Lych; v0.3.3 (v033-hill): the Hill bug
+BUGS = ["hurrier", "shoveller", "bier", "beadle", "censer", "porter", "taper", "mason", "biter", "guard", "chrism", "lych", "verger", "mourner"]  # v0.3.1: the Medbug (the bugs' Chrism); v0.3.3 (v033-pit): the Lych; v0.3.3 (v033-hill): the Hill bug; v0.3.3 (v033-bomber): the Bomber bug (the bugs' Mourner)
 
 
 def _normals():
