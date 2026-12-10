@@ -151,6 +151,8 @@ public sealed class Ui(UiPass pass) : IUi
     }
     /// <summary>Every panel on the window: left, top, right, bottom.</summary>
     public void Panels(List<Vector4> into) { foreach (var p in _panes.Values) if (p.Seen >= _frame - 1) into.Add(new Vector4(p.At, p.At.X + p.W, p.At.Y + p.H)); }
+    /// <summary>v0.3.3 (v033-playtest, P1): how tall a panel drew in this or the last frame (it shrinks to what it holds); 0: not on the window.</summary>
+    public float HeightOf(string id) => _panes.TryGetValue(id, out var p) && p.Seen >= _frame - 1 ? p.H : 0;
 
     // ---- Things in panels
 

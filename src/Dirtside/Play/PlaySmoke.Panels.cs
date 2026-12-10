@@ -80,8 +80,9 @@ public sealed partial class PlaySmoke
         Until(2400, () => C.Speed == 1 && _app.Stopped != "", "fast time didn't stop when the fight began"); Do(2, () => Console.WriteLine($"  fast time stopped: {_app.Stopped}")); Picture("fast_stopped.png", 5);
 
         // ---- A New Game page setting reaches the war, and a save keeps it.
-        ToMenu(); Click("New Game"); Do(30, () => { }); Mouse(() => Where("New Game") + new Vector2(100, 300)); Do(30, () => _app.Hands.Wheel(-20)); Do(10, () => { });
-        Mouse(() => Where("Hive's link (m)") + new Vector2(360, 0)); Button(0); Do(2, () => _app.Hands.Type("1500")); Press("Enter"); Picture("newwar_sides.png", 10); Click("Begin");
+        ToMenu(); Click("New Game"); Do(30, () => { }); Mouse(() => _app.Ui.Where("newwar.more", out var fold) ? fold.At + fold.Size / 2 : new Vector2(5)); Button(0); Do(10, () => Check(NewWar.MoreOpen, "More settings didn't open")); /* v0.3.3 (v033-playtest): the Both sides sliders are under the fold */
+        Mouse(() => Where("New Game") + new Vector2(100, 300)); Do(30, () => _app.Hands.Wheel(-20)); Do(10, () => { });
+        Mouse(() => Where("Reach of the Hive's call (m)") + new Vector2(360, 0)); Button(0); Do(2, () => _app.Hands.Type("1500")); Press("Enter"); Picture("newwar_sides.png", 10); Click("Begin");
         Until(3000, () => _app.Battles == 3 && _app.Context?.War is not null && !_app.Menu.Open, "the new war never began"); Do(30, () => Check(MathF.Abs(W.War.Link - 1500) < 1, $"the link is {W.War.Link} m, not 1500"));
         Do(2, () => _app.Hands.Key("Ctrl", true)); Press("S"); Do(2, () => _app.Hands.Key("Ctrl", false)); Do(240, () => { }); Press("F9");
         Until(3000, () => _app.Battles == 4 && _app.Context?.War is not null, "the save didn't load"); Do(30, () => Check(MathF.Abs(W.War.Link - 1500) < 1, $"after loading, the link is {W.War.Link} m, not 1500"));
