@@ -87,10 +87,10 @@ public static class BugRagdoll
             if (main.Count < OwnLeast) { main.Clear(); for (var j = 0; j < n; j++) if (owner[j] == b) main.AddRange(byJoint[j]); }
             var list = new List<Ragdoll.Capsule>(3); var capsule = Along(from[b], way[b], main, restP[bodyBone[b]], tip[b] >= 0 ? restP[tip[b]] : restP[bodyBone[b]] + way[b] * 0.1f); list.Add(capsule);
             // Lumps: a riding joint's own group well off the capsule (a head on a short neck, the Porter's basket), at most two a body, the largest first.
-            foreach (var j in Enumerable.Range(0, n).Where(j => owner[j] == b && j != bodyBone[b] && j != tip[b] && byJoint[j].Count >= LumpLeast).OrderByDescending(j => byJoint[j].Count).Take(2))
+            var lumps = Enumerable.Range(0, n).Where(j => owner[j] == b && j != bodyBone[b] && j != tip[b] && byJoint[j].Count >= LumpLeast)
+                .Select(j => (Points: byJoint[j], Mid: byJoint[j].Aggregate(Vector3.Zero, (a, p) => a + p) / byJoint[j].Count)).Where(l => Distance(l.Mid, capsule) > capsule.Radius * 1.25f);
+            foreach (var (pts, mid) in lumps.OrderByDescending(l => l.Points.Count).Take(2))
             {
-                var pts = byJoint[j]; var mid = Vector3.Zero; foreach (var p in pts) mid += p; mid /= pts.Count;
-                if (Distance(mid, capsule) <= capsule.Radius * 1.25f) continue;
                 var r = Percentile(pts.Select(p => Vector3.Distance(p, mid)), 0.75f); list.Add(new Ragdoll.Capsule(mid, mid, Math.Clamp(r, 0.012f, 2f)));
             }
             shapes[b] = [.. list];

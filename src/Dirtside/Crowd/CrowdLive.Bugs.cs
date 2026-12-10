@@ -169,7 +169,7 @@ public sealed partial class CrowdPart
         if (_bugCandN == 0) return; Array.Sort(_bugScore, _bugCand, 0, _bugCandN); var most = Math.Clamp(RagdollNumbers(_c).BugMost, 0, 256);
         for (var k = 0; k < _bugCandN; k++)
         {
-            if (live.BugInUse >= most) break; var i = _bugCand[k]; ref var s = ref _slots[i]; if (s.Live != 0 || s.Kind >= _bugPool.Length || _bugPool[s.Kind] < 0) continue;
+            if (live.BugInUse >= most) break; var i = _bugCand[k]; ref var s = ref _slots[i]; if (s.Live != 0 || s.Kind >= _bugPool.Length || _bugPool[s.Kind] < 0 || s.Clip >= _kinds[s.Kind].Source.Clips.Length) continue; // drawn from a clip of its own (not the bare rest pose)
             var r = TakeBug(live, _bugPool[s.Kind], s.Size); if (r < 0) continue; LiveStartBug(live, r, i, ref s);
         }
         _bugCandN = 0;
@@ -201,7 +201,7 @@ public sealed partial class CrowdPart
     /// throw it; its joints curl toward its death clip's held pose; the parts it already lost (the gore threw them then) leave its ragdoll.</summary>
     private void LiveStartBug(RagdollLive live, int r, int i, ref Slot s)
     {
-        var kind = _kinds[s.Kind]; var pool = _bugPool[s.Kind]; if (live.BugRig(r) is not { } rig || s.Clip >= kind.Source.Clips.Length) return; var start = _bugStart[pool]; var prev = _bugPrev[pool];
+        var kind = _kinds[s.Kind]; var pool = _bugPool[s.Kind]; if (live.BugRig(r) is not { } rig || s.Clip >= kind.Source.Clips.Length) { live.ReleaseBug(r); return; } var start = _bugStart[pool]; var prev = _bugPrev[pool];
         Vector3 at; Quaternion turn; var b = _blend;
         if (Again(i) is >= 0 and var lay && Dirtside.Anim.Pose.FromSkin(rig.Skeleton, StillFrame(lay), start))
         {

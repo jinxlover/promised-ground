@@ -326,7 +326,7 @@ public sealed partial class CrowdPart
             var i = _stillOf[k]; if (i == -1 || i == Reserved) continue;
             if (i <= -2) { ref readonly var q = ref _pieces[-2 - i]; if (!q.Used || q.Still != k) _stillOf[k] = -1; continue; }
             ref var s = ref _slots[i];
-            if (s.Still != k + 1 || s.Seen == 0 || s.Kind == ushort.MaxValue || s.Act != Act.Dead || s.Carrier >= 0 || s.Holder >= 0 || s.Aloft) // carried, seized by a wild bug, or thrown: the clips again
+            if (s.Still != k + 1 || s.Seen == 0 || s.Kind == ushort.MaxValue || s.Act != Act.Dead || s.Carrier >= 0 || s.Holder >= 0 || s.Aloft || HidesTorn(s.Torn, true, false, _goreLevel)) // carried, seized by a wild bug, or thrown: the clips again (v0.3.2: or hidden, torn apart at Full gore: no unseen body rests there)
             {
                 var again = s.Still == k + 1 && s.Aloft && s.Seen != 0 && s.Kind != ushort.MaxValue && s.Act == Act.Dead && s.Carrier < 0 && s.Holder < 0;
                 if (s.Still == k + 1) s.Still = 0; Unrest(k);
