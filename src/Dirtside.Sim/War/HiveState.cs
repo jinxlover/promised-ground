@@ -87,7 +87,8 @@ internal sealed class HiveMind
     public bool[] Deep = [];
     public const byte Home = 0, Attacking = 1, Defending = 2, Founding = 3, Scouting = 4, /* v0.1.1 (A6.6, opening W1): a group sent from the nearest colony to watch our base from afar */ Watching = 5,
         /* v0.1.2 (bugs W1, B3 3): a colony's scouts, walking a ring outward until they see something of ours, then home with it */ Looking = 6,
-        /* v0.3.1 (contract; v031-regroup, plan 02 2.5): a weak household going home to join the first one with room */ Regrouping = 7;
+        /* v0.3.1 (contract; v031-regroup, plan 02 2.5): a weak household going home to join the first one with room */ Regrouping = 7,
+        /* v0.3.2 (contract; v032-bugs): a colony's patrol walking its round; a household answering a summons (field reads them: no salvage from them) */ Patrolling = 8, Answering = 9;
     public int LastSpread, Raised, NextScout, RestUntil, Attacks, CalledBack, ThinkAt, AwakeAll = -1;
     /// <summary>v0.1.1 (A6, opening W1). ColoniesMade: colonies that ever stood (those of the landing and those founded later); ColoniesLost: of them, lost. The Hive turns to war when
     /// hive.json opening.colonyShare of them are lost. Watchers: watching groups raised so far (the first ones are free, those that replace the dead are paid). NextWatch: when the watchers

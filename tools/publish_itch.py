@@ -16,7 +16,7 @@ volumes/*
 CREDITS.md
 brand/README.md
 """.split()
-DATA = ["battle", "paint", "credits.txt", "bug_names.json", "online.json"]  # v0.2.1: the bugs' own words; v0.3: online play's numbers and the server address
+DATA = ["battle", "paint", "credits.txt", "bug_names.json", "online.json", "interface.json"]  # v0.2.1: the bugs' own words; v0.3: online play's numbers and the server address; v0.3.2 (contract): the interface's numbers and words (the play copy always had them: data/ whole)
 
 def run(*a): subprocess.run(a, check=True)
 def text(path, s): os.makedirs(os.path.dirname(path), exist_ok=True); open(path, "w", encoding="utf-8", newline="\r\n").write(s)

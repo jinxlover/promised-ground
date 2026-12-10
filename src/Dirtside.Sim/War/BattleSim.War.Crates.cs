@@ -81,7 +81,7 @@ public sealed partial class BattleSim
             case OrderKind.Stop when o.Man < 0 && (uint)o.Group < (uint)Infantry: { var k = LiftOfSquad(o.Group); if (k >= 0) Drop(k); return false; } // Stop: set down where it is
             case OrderKind.Detach: return false; // the carrier's place is left as nobody: the step sees him gone
         }
-        if (o.Man >= 0 && SlotOf(o.Man) is >= 0 and var i && IsCarrier(i)) Drop(_liftOf[i] - 1); // a carrier told alone lets go
+        if (o.Man >= 0 && o.Kind != OrderKind.Labour /* v0.3.2 (contract): Labour's Man is a mask of slots, not a body */ && SlotOf(o.Man) is >= 0 and var i && IsCarrier(i)) Drop(_liftOf[i] - 1); // a carrier told alone lets go
         return false;
     }
 
