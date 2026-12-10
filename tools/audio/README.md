@@ -36,3 +36,11 @@ Sources, licences and every shipped file: `assets\CREDITS.md`. Every sound numbe
   `--only` renders files and reels only (no bank, credits or audio.json).
 - `python -P tools/audio/look.py <reels folder> [group ...]`: a waveform and spectrogram picture per reel, for agents who
   can't listen.
+- **v0.3.1 (v031-audio): `python -P tools/audio/forge_v031.py [<repo>] [--only a,b]`.** The 14 new sounds of the Medbug and the
+  bug melee (chrism_spit, chrism_skitter, charge_rumble, charge_run, charge_hit, skid, maul_bite, maul_shake, blade_slash,
+  blade_rip, biter_snip, rifle_snap, vehicle_tip, vehicle_scrape), 64 takes, made with the forge from synthesis and CC0
+  recordings already on the PC. Writes only to `E:/Dirtside-data/audio/reels_v031` (takes, reels, levels.tsv, made.json).
+  Their listening board: `E:/Dirtside-data/v031-prep/soundboard` (make_board.py; the page is the artifact "New sounds for
+  v0.3.1"). The sounds wait in data/audio.json "waiting" (silent) until the owner's votes are applied with
+  `python -P tools/audio/apply_v031.py [<repo>] --votes <votes.json>` (kept takes into assets/audio, bank.json,
+  release_needs.txt and CREDITS.md; a sound with nothing kept stays waiting). No crash check for sounds.
