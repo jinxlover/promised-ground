@@ -37,10 +37,12 @@ function hintFor(request: Request): DurableObjectLocationHint | undefined {
   }
 }
 
-/** The socket routes' shared checks: the speed bump, then protocol and build. A refusal as a socket, or null and the build. */
-async function door(request: Request, env: Env): Promise<{ refused: Response } | { build: string }> {
+/** The socket routes' shared checks: the speed bump (lobby only), then protocol and build. A refusal as a socket, or the build.
+ *  Match sockets skip the speed bump: a refused socket never reconnects, so a bump on a rejoin (two players behind one address, a Cloudflare
+ *  restart cutting both links) would end a war; a match socket needs a signed token instead. */
+async function door(request: Request, env: Env, bump: boolean): Promise<{ refused: Response } | { build: string }> {
   const ip = request.headers.get("CF-Connecting-IP");
-  if (ip && env.CONNECTS) { const { success } = await env.CONNECTS.limit({ key: ip }); if (!success) return { refused: refuseSocket("fast") }; }
+  if (bump && ip && env.CONNECTS) { const { success } = await env.CONNECTS.limit({ key: ip }); if (!success) return { refused: refuseSocket("fast") }; }
   const list = builds(env), need = list.length > 0 ? shownOf(list[0]) : undefined;
   if (request.headers.get(H.proto) !== String(PROTOCOL)) return { refused: refuseSocket("proto", need) };
   const build = request.headers.get(H.build) ?? "";
@@ -49,7 +51,7 @@ async function door(request: Request, env: Env): Promise<{ refused: Response } |
 }
 
 async function lobbyRoute(request: Request, env: Env): Promise<Response> {
-  const d = await door(request, env); if ("refused" in d) return d.refused;
+  const d = await door(request, env, true); if ("refused" in d) return d.refused;
   const h = new Headers(request.headers); h.set(H.build, d.build);
   return env.LOBBY.getByName("lobby-" + d.build).fetch(new Request(request, { headers: h }));
 }
@@ -61,7 +63,7 @@ async function countRoute(request: Request, env: Env): Promise<Response> {
 }
 
 async function matchRoute(request: Request, env: Env, id: string): Promise<Response> {
-  const d = await door(request, env); if ("refused" in d) return d.refused;
+  const d = await door(request, env, false); if ("refused" in d) return d.refused;
   const token = request.headers.get(H.token) ?? "";
   const t = await readToken(env.TOKEN_KEY!, token);
   if (!t || t.m !== id || t.b !== d.build || t.e <= Date.now() / 1000) return closeSocket(CLOSE.token, "token");
