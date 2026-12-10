@@ -36,7 +36,7 @@ use the same address with `wss://`.
 | Route | What |
 |---|---|
 | `GET /lobby` (WebSocket) | The lobby of the caller's build. Headers `X-PG-Build` (the build) and `X-PG-Proto` (the protocol number). |
-| `GET /count` | `{"online":12,"humans":2,"bugs":3,"either":0,"wars":4}` for the caller's build (header `X-PG-Build`). An unknown build: all 0. |
+| `GET /count` | `{"online":12,"humans":2,"bugs":3,"either":0,"wars":4}` for the caller's build (header `X-PG-Build`). An unknown build: all 0. Asked too often from one address: 429 (the game shows no count). |
 | `GET /match/<id>` (WebSocket) | One war's relay. Headers `X-PG-Build`, `X-PG-Proto` and `X-PG-Token` (from `matched`). |
 | `POST /admin/ban` | Body `{"name":"Rook","ban":true}` or `{"id":"<private id>","ban":false}`; header `Authorization: Bearer <ADMIN_KEY>`. A name bans the private id of whoever has that name online now. Applies to every build's lobby. 200 `{"done":true,"id":"..."}`, 401 without the key, 404 no such player. |
 
@@ -44,8 +44,9 @@ use the same address with `wss://`.
   **host's** connection, with a `locationHint` from the host's `request.cf` (only the first `get()` honours it).
 - A wrong build or protocol on a socket route: the Worker accepts the socket, sends one `refused` (section 3) and closes
   (code 4006). The game shows the words; it does not reconnect.
-- New sockets per address are rate limited (`lobby.connectsPerMinute`, the Rate Limiting binding, 60 s period). Over it:
-  `refused {why:"fast"}`. IP addresses are used for this only and never stored or logged.
+- New lobby sockets per address are rate limited (`lobby.connectsPerMinute`, the Rate Limiting binding, 60 s period). Over it:
+  `refused {why:"fast"}`. `/count` has the same limit on its own count. Match sockets are not limited (a refused rejoin would end
+  a war); they need a signed token instead. IP addresses are used for this only and never stored or logged.
 - `/count` is asked by the main menu once when it opens and then every `menu.countPollSeconds`, only while the main menu shows.
 
 ## 3. Lobby messages
@@ -80,7 +81,7 @@ waiting in the queue as each. wars: wars of this build begun and not ended.
 
 | t | Fields | Notes |
 |---|---|---|
-| `welcome` | `you` (a player), `players` (all others), `counts` | After `hello`. |
+| `welcome` | `you` (a player), `players` (others), `counts` | After `hello`. When the list is too long for one message, the rest follow at once as `joined`. |
 | `counts` | `counts` | To everyone on every change. |
 | `joined` | `player` | |
 | `changed` | `player` | Side or state changed. |
@@ -90,8 +91,8 @@ waiting in the queue as each. wars: wars of this build begun and not ended.
 | `sent` | `to`, `seconds` | To the challenger: it went. |
 | `declined` | `by` | To the challenger. |
 | `cancelled` | `by` | To the challenged: the challenger took it back, joined the queue, or left. |
-| `expired` | `from`, `to` | To both. |
-| `matched` | `match`, `token`, `role`, `side`, `opponent`, `planet`, `size`, `resume`?, `seconds` | To both. `role`: `host` or `guest` (the Humans player hosts). `side`: this player's. `opponent`: a player. `seconds`: the countdown (`lobby.countdownSeconds`). Queue wars: size `standard`, planet a random number as text (up to 15 digits). |
+| `expired` | `from`, `to` | To both: the challenge ran out, or its target became busy (matched) or left. |
+| `matched` | `match`, `token`, `role`, `side`, `opponent`, `planet`, `size`, `resume`?, `seconds` | To both. A Resume's `match` is the saved war's own match id. `role`: `host` or `guest` (the Humans player hosts). `side`: this player's. `opponent`: a player. `seconds`: the countdown (`lobby.countdownSeconds`). Queue wars: size `standard`, planet a random number as text (up to 15 digits). |
 | `unmatched` | `match`, `by` | The countdown was cancelled. A player who came from the queue is put back at their old place unless they cancelled. |
 | `error` | `why` | The connection stays. |
 | `refused` | `why`, `need`? | Then the lobby closes the socket (4006). The game does not reconnect after a refusal. |
@@ -112,8 +113,12 @@ waiting in the queue as each. wars: wars of this build begun and not ended.
   `either` (the older of the two plays the Humans).
 - A challenge expires after `lobby.challengeSeconds`. Sending one, or accepting one, leaves the queue. A player at war or
   matched can't be challenged (`error {why:"busy"}`).
-- A **Resume** challenge carries `resume`. Accepting it pairs the same two players again with the same sides; the host's game
-  finds its automatic save `OnlineStart.SaveFile` and goes on from it. A host without that save answers by declining.
+- A **Resume** challenge carries `resume`. Accepting it pairs the same two players again with the same sides, under the same
+  match id; the host's game finds its automatic save `OnlineStart.SaveFile` and goes on from it. A host without that save answers
+  by declining. The new tokens are newer than the old run's: they start the match afresh, and the old run's tokens then get 4005.
+  A war's record (for Resume) goes when the war ends with a result (End why 0 to 2, or Leave); a war that ended "closed" or never
+  began keeps it if it was ever played.
+- Private ids are read in either case and kept lowercase (`hello`, and the ban route).
 
 ## 4. Why words and close words
 
@@ -141,8 +146,9 @@ protocol, ban). A WsPipe stops reconnecting on 4001, 4002, 4005 and 4006; `IPipe
 `{"m":"<match id>","r":"host"|"guest","s":"humans"|"bugs","b":"<build>","p":"<private id>","e":<expiry, Unix seconds>}`.
 Signature: HMAC-SHA256 of the payload's base64url text with the Worker secret `TOKEN_KEY`. Made by the lobby (and by the match
 for Again); checked by the Worker on `/match/<id>` before the match object is reached: the signature, `m` equal to the path's
-id, `b` equal to `X-PG-Build`, and `e` not past. A token is good for its seat of its match until `e` (`match.tokenHours`), so
-reconnects reuse it. The game treats it as an opaque string.
+id, and `b` equal to `X-PG-Build`. A token is good for its seat of its match until `e` (`match.tokenHours`), so reconnects
+reuse it; past `e` it still brings its player back to their seat of the war it was made for while that war is on (a war may
+last longer than `match.tokenHours`), and nothing else (4001). The game treats it as an opaque string.
 
 ## 6. Names and chat
 
@@ -186,7 +192,7 @@ The server passes every frame to the other seat unchanged, except as the table s
 | 17 | End | host to guest | u8 winner (side), u8 why (`EndWhy`: 0 won, 1 left, 2 not back, 3 closed), i64 tick. **The server reads it**: the war is over, it tells the lobby `ended`. |
 | 18 | Resume | host to guest | i64 tick: the war goes on from the host's save at this tick; the guest catches up as on a rejoin (Ready, Pages, a full Frame). |
 | 19 | Again | game to game | u8 wants. **The server reads it**: once both seats' last Again said 1 after End, it makes the next match (same planet and size, sides swapped, the new Humans player hosts), sends each seat a `Matched`, and closes both sockets with 4000. |
-| 20 | Matched | server to game | UTF-8 JSON: a lobby `matched` message for the next war (no countdown: `seconds` 0). |
+| 20 | Matched | server to game | UTF-8 JSON: a lobby `matched` message for the next war (no countdown: `seconds` 0; the opponent's state `war`). No next war for a player banned meanwhile. |
 
 Unknown kinds are dropped by the games and passed on by the server.
 
@@ -272,6 +278,9 @@ broken messages in a minute end the war for the receiver with "Connection broken
 
 ## 10. Lobby and match together
 
-The match object calls the lobby object of its build (Durable Object RPC, server code only): `begun(match)` when both seats have
-sent Hello the first time, `ended(match)` on End, or when both seats are gone for good. The lobby counts `wars` from them and
-puts both players' state back to `lobby` (if still connected) on `ended`.
+The match object calls the lobby object of its build (Durable Object RPC, server code only): `begun(match, stamp)` when both seats
+have sent Hello the first time, `still(match, stamp)` every minute while it is on, `ended(match, stamp)` on End or Leave, or when
+the host is gone for good, and `forget(match, whole)` when it is done (stamp: that run's token expiry, so a Resume's old run never
+ends its new one). The lobby counts `wars` from them and puts both players' state back to `lobby` (if still connected) on `ended`.
+Again is made by the lobby (`again(match)`), which keeps each war's record. Bans are kept by every accepted build's lobby and by
+one object named `bans`, which a new build's lobby copies when it first opens.
