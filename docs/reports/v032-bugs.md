@@ -17,6 +17,16 @@ No tests written or run; the game was never run.
 - **Words:** hover 11 "Summoning", 12 "Patrolling"; household card "Summoning", "Answering", "Patrolling", and "Underground" (all of it below) instead of "Lost".
 - **Docs:** CONTROLS 1h.6 and the household table; GAME_BIBLE 8.36 and the word Summons; ONLINE (heaves note); CONTRACTS household row. `tools/release_needs.d/v032-bugs.txt`.
 
+## Review fixes (after the reviewer's pass)
+- **Hole blown or filled while they come up:** the rest still underground now fall back as a tunnel's do (blown: `tunnel.crushed` die; the rest come up at their own burrow). Those already up fight on and walk home after `summon.calm`.
+- **One crater, not two:** a summons hole blown in gets its crater once, when it is blown (BlownIn); the summons no longer digs a second.
+- **Patrol rest counts from getting home** (new `patrol.homeAt`, 60 m): a patrol running home with news, or cut down, is no longer turned back onto its round on the way.
+- **"Command the bugs too" mid-summons:** a computer's summons waiting or calling is dropped (the Psybug is the person's to move); one already underground opens without the hand and its household takes the person's orders.
+- **Food:** the household's free bodies are counted before the food is paid; nobody got under in `summon.late`: the food comes back.
+- **Numbers:** the sting window is `patrol.stung` (5 s); the beneath search uses `summon.see` (no 60 m floor); hole re-tries step a hole's width (from `tunnel.hole`). Not moved: the 0.45 rad steps of the spot search (how finely it looks round for open ground, like the 11 tries; not a rule of play).
+- **Docs:** the agent-written slogan under GAME_BIBLE 8.36 is gone (slogans are the owner's). Letter's doc comment back on Letter (HiveState.cs).
+- Data: hive.json `patrol.homeAt`, `patrol.stung` with settings.json lines; V032Data.cs PatrolData two fields (this track's record only).
+
 ## Report lines (picture border)
 - View.cs, WarView.cs, SideView.cs: none by this track (the contract added Act.Summon and the Doing comments).
 

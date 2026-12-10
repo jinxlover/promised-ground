@@ -92,7 +92,7 @@ public sealed partial class BattleSim
     private (float X, float Z, bool Under) SummonSpot(float cx, float cz, float mx, float mz)
     {
         var sd = Smd; var edge = _g.Half - 30;
-        if (Knows(Lesson.Beneath) && _dice.Chance(Math.Clamp(Td.UnderChance, 0, 1)) && Footsteps(mx, mz, MathF.Max(60, sd.See), out var ux, out var uz)) return (Math.Clamp(ux, -edge, edge), Math.Clamp(uz, -edge, edge), true);
+        if (Knows(Lesson.Beneath) && _dice.Chance(Math.Clamp(Td.UnderChance, 0, 1)) && Footsteps(mx, mz, MathF.Max(1, sd.See), out var ux, out var uz)) return (Math.Clamp(ux, -edge, edge), Math.Clamp(uz, -edge, edge), true);
         float dx = cx - mx, dz = cz - mz, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 1) { dx = 1; dz = 0; d = 1; } dx /= d; dz /= d; var near = MathF.Max(5, sd.Near); var clear = MathF.Max(0, sd.Clear);
         for (var n = 0; n < 11; n++)
         {
@@ -113,11 +113,12 @@ public sealed partial class BattleSim
             switch (s.State)
             {
                 case Summon.Waiting:
-                    if (!CallerOk(s)) { s = default; continue; }
-                    if (_tick >= s.Due && (s.Player || !On(CheatKind.CommandBugs) && SeatLand())) BeginCall(ref s); continue;
+                    if (!CallerOk(s) || !s.Player && On(CheatKind.CommandBugs)) { s = default; continue; } // "Command the bugs too": the person has the bugs now, the computer's summons is dropped
+                    if (_tick >= s.Due && (s.Player || SeatLand())) BeginCall(ref s); continue;
                 case Summon.Calling:
                     if (!CallerOk(s) || Errand(s.Caller) != ErrandSummon) { Think("A Psybug was killed summoning: nothing comes", s.CallerX, s.CallerZ); EndCall(s); s = default; continue; }
-                    if (_tick < s.Due || !s.Player && (On(CheatKind.CommandBugs) || !SeatLand())) continue; // the computer's waits for its hand: the Psybug goes on summoning, still in the open
+                    if (!s.Player && On(CheatKind.CommandBugs)) { Think("The person has the bugs: the Psybug stops summoning", s.CallerX, s.CallerZ); EndCall(s); s = default; continue; } // its Psybug is the person's to move
+                    if (_tick < s.Due || !s.Player && !SeatLand()) continue; // the computer's waits for its hand: the Psybug goes on summoning, still in the open
                     Heard(ref s); continue;
                 case Summon.Going: Under(ref s); break;
                 case Summon.Heaving: HeaveUp(ref s); break;
@@ -137,27 +138,32 @@ public sealed partial class BattleSim
     {
         var m = _hive; var sd = Smd; EndCall(s);
         if (!AnswerFor(s.CallerX, s.CallerZ, s.Nest, s.Player, out var a)) { Think("A Psybug summoned, but no household at rest is near enough: nothing comes", s.CallerX, s.CallerZ); s = default; return; }
+        var h = _houses[a]; var free = 0; for (var i = h.First; i < h.First + h.Used; i++) if (FreeToAnswer(i)) free++;
+        if (free == 0) { Think("A Psybug summoned, but nobody of the household at rest is free to go: nothing comes", s.CallerX, s.CallerZ); s = default; return; } // counted before the food is paid
         var food = Math.Max(0, sd.Food); if (food > 0 && !Pay(Side.Bugs, new Cost(0, 0, 0, food))) { Think("A Psybug summoned, but there is not food enough to dig them up: nothing comes", s.CallerX, s.CallerZ); s = default; return; }
-        var h = _houses[a]; var k = m.PlaceOf[a]; var (x, z, under) = SummonSpot(s.CallerX, s.CallerZ, s.MenX, s.MenZ);
+        var k = m.PlaceOf[a]; var (x, z, under) = SummonSpot(s.CallerX, s.CallerZ, s.MenX, s.MenZ);
         s.Paid = food; s.Answer = a; s.AnswerId = _b[h.First].Id; s.Place = k; s.FromX = h.HomeX; s.FromZ = h.HomeZ; s.X = x; s.Z = z; s.Under = under; s.FirstUnder = -1; s.State = Summon.Going; s.Since = s.HeardAt = _tick; s.Ordered = false;
         var far = MathF.Sqrt((x - s.FromX) * (x - s.FromX) + (z - s.FromZ) * (z - s.FromZ)); s.Travel = (int)MathF.Round(far / MathF.Max(1, sd.Speed) * ISimView.TicksPerSecond);
         SetDoing(a, HiveMind.Answering); if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } m.Deep[a] = false; m.Seat.Forget(a); EndRoute(a, false); LeaveAttack(a); m.Places[k].AnsweredAt = _tick; m.SawAt[a] = _tick;
         if (s.Player && a < m.Held.Length) m.Held[a] = true; // the person's answer stays theirs: the swarm's reflexes leave it be
-        var n = 0; for (var i = h.First; i < h.First + h.Used; i++) { ref readonly var b = ref _b[i]; if (!b.Able || b.Riding || b.Where == WhereIs.Room || b.Act == Act.Climb || Errand(i) != ErrandNone) continue; _errand[i] = ErrandDown; n++; }
+        var n = 0; for (var i = h.First; i < h.First + h.Used; i++) { if (!FreeToAnswer(i)) continue; _errand[i] = ErrandDown; n++; }
         Think($"A Psybug's summons is heard: a household of {n} runs into its burrow, {far:F0} m from where it is wanted ({food} food)", s.FromX, s.FromZ);
     }
+
+    /// <summary>A body of the answer that may go: able, not riding, not in a room, not climbing, on no errand.</summary>
+    private bool FreeToAnswer(int i) { ref readonly var b = ref _b[i]; return b.Able && !b.Riding && b.Where != WhereIs.Room && b.Act != Act.Climb && Errand(i) == ErrandNone; }
 
     /// <summary>Going: once the first of them has travelled under the spot, the ground heaves there and the hole stands (it can be shot, shelled, blown or filled). Nobody went under in
     /// summon.late: given up.</summary>
     private void Under(ref Summon s)
     {
         var m = _hive; var sd = Smd; if (!AnswerOk(s)) { s = default; return; }
-        if (s.FirstUnder < 0) { if (_tick - s.HeardAt > SummonTicks(sd.Late)) { Late(s); Think("The answer never got into its burrow: it stays home", s.FromX, s.FromZ); SetDoing(s.Answer, HiveMind.Home); s = default; } return; }
+        if (s.FirstUnder < 0) { if (_tick - s.HeardAt > SummonTicks(sd.Late)) { Late(s); if (s.Paid > 0) PayBack(Side.Bugs, new Cost(0, 0, 0, s.Paid)); Think("The answer never got into its burrow: it stays home (its food back)", s.FromX, s.FromZ); SetDoing(s.Answer, HiveMind.Home); s = default; } return; }
         if (_tick - s.FirstUnder < s.Travel) return;
         var kind = BuildingKind("bug_hole"); Structure? hole = null; var edge = _g.Half - 30; var yaw = MathF.Atan2(s.MenX - s.X, s.MenZ - s.Z);
         for (var n = 0; n < 6 && hole is null && kind >= 0; n++)
         {
-            float x = s.X, z = s.Z; if (n > 0) { var a = n * 1.0472f; x = Math.Clamp(s.X + 8 * MathF.Sin(a), -edge, edge); z = Math.Clamp(s.Z + 8 * MathF.Cos(a), -edge, edge); if (_g.Stuck(x, z) || _g.Water(x, z) > 0.6f) continue; }
+            float x = s.X, z = s.Z; if (n > 0) { var a = n * 1.0472f; var step = 2 * MathF.Max(0.5f, Td.Hole) + 1; x = Math.Clamp(s.X + step * MathF.Sin(a), -edge, edge); z = Math.Clamp(s.Z + step * MathF.Cos(a), -edge, edge); if (_g.Stuck(x, z) || _g.Water(x, z) > 0.6f) continue; }
             hole = Place(kind, x, z, yaw, 1); if (hole is not null) { s.X = x; s.Z = z; }
         }
         if (hole is null) { TurnBack(ref s, false); Think("No room for the answer's hole: it turns back underground", s.X, s.Z); return; }
@@ -169,13 +175,19 @@ public sealed partial class BattleSim
     /// <summary>The answer's household is still the one that answered (its slot was not raised again).</summary>
     private bool AnswerOk(in Summon s) => (uint)s.Answer < (uint)_houses.Length && _houses[s.Answer] is { Used: > 0 } h && _b[h.First].Id == s.AnswerId;
 
+    /// <summary>The summons' hole is down (blown in, or filled: Shut). Its crater was dug when it was blown (Wreck, BattleSim.War.BugRules.cs BlownIn), so none is dug here.</summary>
+    private bool HoleDown(in Summon s, out bool blown)
+    {
+        var hole = HoleAt(s.HoleSlot, s.Hole); blown = hole is not { Shut: true }; return hole is null || hole.Ruin;
+    }
+
     /// <summary>The ground heaves over the answer (look only, as a tunnel's): each second a Heave happening. Then it opens, when the hand allows. The hole brought down first: they turn back.</summary>
     private void HeaveUp(ref Summon s)
     {
         if (!AnswerOk(s)) { s = default; return; }
-        if (HoleAt(s.HoleSlot, s.Hole) is not { } hole || hole.Ruin) { var blown = HoleAt(s.HoleSlot, s.Hole) is not { Shut: true }; Crater(s.X, s.Z, blown); TurnBack(ref s, blown); return; }
+        if (HoleDown(s, out var blown)) { TurnBack(ref s, blown); return; }
         var r = MathF.Max(0.5f, Td.Hole); var left = Math.Max(0, (s.Due - _tick) / ISimView.TicksPerSecond); _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, (ushort)left, s.X, s.Z, 0, default, r));
-        if (_tick < s.Due || !s.Player && (On(CheatKind.CommandBugs) || !SeatLand())) return;
+        if (_tick < s.Due || !s.Player && !On(CheatKind.CommandBugs) && !SeatLand()) return; // "Command the bugs too": already under way, it opens without the hand; the person has them once up
         // It breaks open (a crater: it obeys the ground's floor); they come up one after another from the next tick (StepAnswers).
         GroundCrater(s.X, s.Z, r, Side.Bugs); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, s.X, s.Z, 0, default, r));
         _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, 0, s.X, s.Z, 0, new System.Numerics.Vector3(0, 1, 0), r)); s.State = Summon.Pouring; s.Since = _tick; s.NextOut = _tick;
@@ -184,11 +196,11 @@ public sealed partial class BattleSim
         if (!s.Player && (uint)s.Nest < (uint)_houses.Length && _houses[s.Nest] is { Able: > 0 } patrol && !Wild(patrol) && !SwarmLeaves(patrol)) { Send(patrol, s.MenX, s.MenZ, true); if (s.Nest < _hive.PatrolDo.Length && PatrolHouse(patrol)) _hive.PatrolDo[s.Nest] = 2; } // the patrol goes in with them
     }
 
-    /// <summary>The hole was blown in (crater) or filled before it opened, or there was no room for it: blown, tunnel.crushed of those underground die there; the rest turn back and come up at
-    /// their own burrow. Those still running in stay home.</summary>
+    /// <summary>The hole was blown in (crater) or filled before it opened or while they were coming up, or there was no room for it: blown, tunnel.crushed of those underground die there; the
+    /// rest turn back and come up at their own burrow. Those still running in stay home. Those already up fight on (Answered).</summary>
     private void TurnBack(ref Summon s, bool blown)
     {
-        var m = _hive; var h = _houses[s.Answer]; var crushed = 0; var back = 0; var chance = Math.Clamp(Td.Crushed, 0, 1);
+        var m = _hive; var open = s.State == Summon.Pouring; var h = _houses[s.Answer]; var crushed = 0; var back = 0; var chance = Math.Clamp(Td.Crushed, 0, 1);
         for (var i = h.First; i < h.First + h.Used; i++)
         {
             var e = _errand[i]; if (e == ErrandDown) { _errand[i] = ErrandNone; continue; } if (e != ErrandBelow) continue; ref var b = ref _b[i];
@@ -196,7 +208,7 @@ public sealed partial class BattleSim
             _upAt[i] = _tick + s.Travel; back++;
         }
         if (crushed > 0) m.BreachLost += crushed; s.State = Summon.Returning; s.Since = _tick; s.NextOut = _tick;
-        Think(blown ? $"The answer's hole was blown in before it opened: {crushed} crushed, {back} turn back" : $"The answer's hole was closed before it opened: {back} turn back", s.X, s.Z);
+        var when = open ? "while they came up" : "before it opened"; Think(blown ? $"The answer's hole was blown in {when}: {crushed} crushed, {back} turn back" : $"The answer's hole was closed {when}: {back} turn back", s.X, s.Z);
     }
 
     // ---- Every tick (StepHive), only while a summons is under way: bodies go under at their burrow mouth and come up one after another.
@@ -208,6 +220,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < HiveMind.SummonsMost; k++)
         {
             ref var s = ref m.Summons[k]; if (s.State < Summon.Going) continue; if (!AnswerOk(s)) { s = default; continue; } var h = _houses[s.Answer]; int under = 0, running = 0;
+            if (s.State == Summon.Pouring && HoleDown(s, out var blown)) TurnBack(ref s, blown); // blown or filled while they come up: the rest fall back, as a tunnel's (FallsIn)
             for (var i = h.First; i < h.First + h.Used; i++)
             {
                 var e = _errand[i]; ref var b = ref _b[i];
@@ -237,13 +250,14 @@ public sealed partial class BattleSim
         if (pour) { var nest = b.Group; if ((uint)nest < (uint)_hive.CameOut.Length) _hive.CameOut[nest] = _tick; } // the lesson "beneath" counts those killed soon after coming up
         if (_w!.Sight.Watched(x, z)) _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, ushort.MaxValue, x, z, 0, default, MathF.Max(0.5f, Td.Hole) * 0.35f));
         if (!pour || s.Ordered) return; s.Ordered = true; var h = _houses[s.Answer]; // the first one up: the household has its word
-        if (s.Player) GiveNest(h, new Told(OrderKind.Hold, 0, s.X, s.Z)); else DecideHere(h, new Told(OrderKind.Attack, 0, s.MenX, s.MenZ));
+        if (s.Player) GiveNest(h, new Told(OrderKind.Hold, 0, s.X, s.Z)); else if (!On(CheatKind.CommandBugs)) DecideHere(h, new Told(OrderKind.Attack, 0, s.MenX, s.MenZ)); // the cheat: the person orders them
     }
 
-    /// <summary>Everyone is up (or turned back and home): the summons is over. The computer's answer fights on until it sees no men for summon.calm s (Patrols); turned back, it is home.</summary>
+    /// <summary>Everyone is up (or turned back and home): the summons is over. The computer's answer fights on until it sees no men for summon.calm s (Patrols); turned back before any came
+    /// up, it is home.</summary>
     private void Answered(ref Summon s)
     {
-        var a = s.Answer; if (s.State == Summon.Returning || s.Player) { if ((uint)a < (uint)_hive.Doing.Length && _hive.Doing[a] == HiveMind.Answering) SetDoing(a, HiveMind.Home); }
+        var a = s.Answer; if (s.State == Summon.Returning && !s.Ordered || s.Player) { if ((uint)a < (uint)_hive.Doing.Length && _hive.Doing[a] == HiveMind.Answering) SetDoing(a, HiveMind.Home); }
         else if ((uint)a < (uint)_hive.SawAt.Length) _hive.SawAt[a] = _tick;
         Think(s.State == Summon.Returning ? "The answer is back home underground" : "The answer is all up", s.X, s.Z); s = default;
     }

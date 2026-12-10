@@ -1047,8 +1047,6 @@ The humans mend their men to send them back; the bugs heal what can be healed, a
 | **The answer from below** | A bulge of earth with dust coming off it near the Psybug, a bug hole standing in it; then the hole breaks open and a household climbs out one after another | A colony's households live by their burrows and its old deep ways run under its own ground, so help comes under the guns, not through them. It comes from the colony's own stock, grown from its recycled dead, and the dig-up is paid in food | The colony is emptier while they are away. The hole can be shelled or blown while the ground heaves and crushes those inside; the rest turn back. The hole stays, and it is ours to fill |
 | **The patrol** | Sixteen bugs walking a long loop between their colony's gardens and the next colony's, lingering at each as if grazing | The hive tends its land and carries news on foot: somebody must walk the ground between homes | Small enough to be caught. What it saw is lost if it dies before it reaches a circle |
 
-The humans kill the one who calls; the bugs come anyway, for whoever is left.
-
 ### 8.37 v0.3.2 (ragdoll): dead bugs fall as bodies, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*
 

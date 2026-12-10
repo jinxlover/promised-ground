@@ -57,7 +57,7 @@ public sealed partial class BattleSim
             foreach (var h in _houses)
             {
                 if (!PatrolHouse(h) || m.PlaceOf[h.I] != k || h.Able == 0) continue;
-                if (m.Doing[h.I] == HiveMind.Home && !Wild(h) && h.Plan != Plan.Attack && _tick - m.Since[h.I] >= rest) { if (h.Able * 2 < Math.Max(1, pd.Size)) { m.PatrolN[h.I] = 0; continue; } again ??= h; } // too few left: it is a small household at home now
+                if (m.Doing[h.I] == HiveMind.Home && !Wild(h) && h.Plan != Plan.Attack && HomeSince(h) is var since and >= 0 && _tick - since >= rest) { if (h.Able * 2 < Math.Max(1, pd.Size)) { m.PatrolN[h.I] = 0; continue; } again ??= h; } // too few left: it is a small household at home now
                 out_++;
             }
             if (again is not null) { StartRound(again, k); Think("A patrol rested at home goes out on its round again", p.X, p.Z); continue; }
@@ -68,6 +68,14 @@ public sealed partial class BattleSim
             m.Seat.Forget(got); m.PlaceOf[got] = k; m.Wild[got] = false; m.Cut[got] = -1; m.Holding[got] = false; m.NestNews[got] = 0; p.Patrols++; p.PatrolAt = _tick; if (!free) m.PaidNests++;
             StartRound(_houses[got], k); Think(k == 0 ? "The Hive sends a patrol on its round" : "A colony sends a patrol on its round", p.X, p.Z);
         }
+    }
+
+    /// <summary>A patrol sent home: the tick it got there (within patrol.homeAt of its spot; kept in PatrolHere, which its round no longer needs), or -1 while it is still on the way.
+    /// Its rest counts from then, so a patrol running home with news is never turned back onto its round before it hands the news over.</summary>
+    private int HomeSince(Household h)
+    {
+        var m = _hive; var i = h.I; if (!NearHome(h, MathF.Max(1, Ptd.HomeAt))) { m.PatrolHere[i] = -1; return -1; }
+        if (m.PatrolHere[i] < m.Since[i]) m.PatrolHere[i] = _tick; return m.PatrolHere[i]; // a tick from before it was sent home is its last linger on the round
     }
 
     /// <summary>A household of place k becomes a patrol and sets out on its round.</summary>
@@ -136,7 +144,7 @@ public sealed partial class BattleSim
     {
         var m = _hive; var pd = Ptd; var i = h.I; var men = Eyes(h, h.X, h.Z, out var mx, out var mz, out var nx, out var nz, out var near);
         if (h.Start > 0 && h.Fighters < pd.Flee * h.Start) { m.PatrolDo[i] = 0; GoHome(h, true); Think(men > 0 ? "A patrol cut down: it runs home with what it saw" : "A patrol cut down: it goes home", h.X, h.Z); return; }
-        var close = men > 0 && near <= pd.Close; var stung = _tick - h.StungAt < 5 * ISimView.TicksPerSecond;
+        var close = men > 0 && near <= pd.Close; var stung = _tick - h.StungAt < SummonTicks(pd.Stung);
         switch (m.PatrolDo[i])
         {
             case 1: // summoning: it holds round its Psybug; men too close and it fights to cover it

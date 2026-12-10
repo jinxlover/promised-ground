@@ -55,8 +55,6 @@ internal struct Messenger
     public byte Kind; public int Body, Id, Nest, From, Place, Left, Way, Since; public float ToX, ToZ; public bool Falling;
 }
 
-/// <summary>v0.1.2 (bugs W1, B3 3): an order of the Hive waiting in a place's mailbox for a messenger. Nest: for which nest (-1: empty). Dig: a tunnel the Tunnel bug of that nest is to dig
-/// (-1: an order). Taken: a messenger carries it now. At: when it was written.</summary>
 /// <summary>v0.3.2 (v032-bugs, G05): a Psybug's summons and the household that answers it (BattleSim.War.Summon.cs). Caller, CallerId: the Psybug (the Id tells a body put in its place later);
 /// Nest: its household. Answer, AnswerId: the household that answers (AnswerId: its first body's Id, to tell a household raised again in that slot); Place: the answer's place. Since: when this
 /// stage began; Due: when the next stage is due. FirstUnder: when the first of the answer went under (-1 none yet); Travel: ticks underground from its burrow to the spot. Hole, HoleSlot: the
@@ -71,6 +69,8 @@ internal struct Summon
     public float X, Z, MenX, MenZ, FromX, FromZ, CallerX, CallerZ;
 }
 
+/// <summary>v0.1.2 (bugs W1, B3 3): an order of the Hive waiting in a place's mailbox for a messenger. Nest: for which nest (-1: empty). Dig: a tunnel the Tunnel bug of that nest is to dig
+/// (-1: an order). Taken: a messenger carries it now. At: when it was written.</summary>
 internal struct Letter { public int Nest, Dig, At; public bool Taken; public Dirtside.Sim.Order Order; }
 
 /// <summary>Something of ours the Hive's bodies have seen. Gone: seen fallen, or looked for and not found.</summary>
