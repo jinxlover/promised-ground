@@ -103,13 +103,31 @@ public sealed partial class BattleSim
     /// <summary>Goes with another squad: to its side, again whenever it has moved on. A sound squad of ours only.</summary>
     private void FollowOn(Squad q)
     {
-        var o = _squads[q.Follows]; if (Standing(o) == 0) { q.Follows = -1; return; } q.FollowAt = _tick; var away = new Vector2(q.X - o.X, q.Z - o.Z); var l = away.Length(); var to = l < 1 ? new Vector2(o.X + 12, o.Z) : new Vector2(o.X, o.Z) + away / l * 12;
+        var o = _squads[q.Follows]; if (Standing(o) == 0) { q.Follows = -1; return; } q.FollowAt = _tick; if (_w is not null && Escorts(q, o)) return; /* v0.3.1 (plan 05 M-q): with a vehicle: round its hull */ var away = new Vector2(q.X - o.X, q.Z - o.Z); var l = away.Length(); var to = l < 1 ? new Vector2(o.X + 12, o.Z) : new Vector2(o.X, o.Z) + away / l * 12;
         if (q.Order is Order.Reinforce && Vector2.Distance(to, new Vector2(q.GoX, q.GoZ)) < 15 || l < 20 && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) return; Send(q, Order.Reinforce, to.X, to.Y);
+    }
+
+    /// <summary>v0.3.1 (plan 05 M-q steps 1, 2): a squad told to follow one of our fighting vehicles (the Ox, a gun truck, a Sower) stands in a ring of escort.ring round it: half level
+    /// with the front of the hull, out to the sides (never ahead of it), half at its rear corners, each facing out. Sent again once the vehicle has moved escort.ring / 2. False: not a vehicle.</summary>
+    private bool Escorts(Squad q, Squad o)
+    {
+        if (o.Truck < 0 || (uint)(o.Truck - FirstTruck) >= (uint)_w!.Rides.Length) return false; ref readonly var r = ref _w.Rides[o.Truck - FirstTruck]; if (!(r.BattleTank || r.Armed || r.GunTank)) return false;
+        ref var v = ref _b[o.Truck]; if (!v.Alive) return false; var ring = MathF.Max(2, _d.Escort.Ring); var share = Math.Clamp(_d.Escort.RingShare, 0.1f, 1);
+        if (float.IsFinite(q.EscortX) && (v.X - q.EscortX) * (v.X - q.EscortX) + (v.Z - q.EscortZ) * (v.Z - q.EscortZ) < ring * ring / 4) return true;
+        q.EscortX = v.X; q.EscortZ = v.Z; var f = new Vector2(MathF.Sin(v.Yaw), MathF.Cos(v.Yaw)); var side = new Vector2(f.Y, -f.X); var hull = MathF.Max(1, _d.Kinds[v.Kind].Radius); var c = new Vector2(v.X, v.Z); var edge = _g.Half - 5; var n = 0;
+        for (var i = 0; i < q.Count; i++)
+        {
+            if (!_b[q.First + i].Able) continue; var corner = n % 4; var deep = n / 4; n++; var front = corner < 2; var s = corner % 2 == 0 ? -1 : 1; var out_ = ring * share + deep * _d.Squads.PostGap;
+            var p = c + (front ? f * hull : -f * (ring * share + deep * _d.Squads.PostGap)) + side * (s * out_); p = Vector2.Clamp(p, new Vector2(-edge), new Vector2(edge)); var look = p - c; var l = look.Length(); look = l > 0.1f ? look / l : side * s;
+            q.PendX[i] = p.X; q.PendZ[i] = p.Y; q.PendYaw[i] = MathF.Atan2(look.X, look.Y); q.PendAt[i] = (int)_tick;
+        }
+        Send(q, Order.Reinforce, v.X, v.Z); return true;
     }
 
     /// <summary>Each tick, one thread, before the commander: an order that is over gives way to the next, a patrol turns, followers go on, a suspended hold fire comes back.</summary>
     private void Queues()
     {
+        PostGrid(); // v0.3.1 (plan 01 2B): where every man of ours stands or goes, for every squad (War/BattleSim.War.PostGrid.cs)
         SelfCareTick(); // Build 5: dangers, lanes of fire and hopeless spots (BattleSim.SelfCare.cs)
         if (_tick % 20 == 0) TidyBands(); // bands: the fallen leave, a new head is found (BattleSim.Bands.cs)
         if (_w is not null) IdleCovers(); // where men stand, and idle squads look for cover (BattleSim.War.Cover.cs)
@@ -164,7 +182,7 @@ public sealed partial class BattleSim
             case Formation.Column: { var head = f.Line ? f.B : f.At; var on = f.Line ? f.Along : f.Face; SetFrame(q, Formation.Column, head, on, on, (men - 1) / 2 * c.Space, men, first); break; }
             default:
             {
-                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, _d.Squads.PostGap), /* v0.1.2 (squads W4): never closer than squads.postGap */ most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
+                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, f.Gap), /* v0.1.2 (squads W4): never closer than squads.postGap */ most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
                 var gap = row > 1 ? MathF.Min(f.Len / (row - 1), most) : 0; SetFrame(q, f.Shape, f.Mid, f.Along, f.Face, (row - 1) * gap, men, first); break; // as PlaceOf lays it
             }
         }
@@ -176,12 +194,12 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A shape for Men men: from A to B (a drawn line, or a row across the way they face), facing Face, Along it; Mid its middle, At the point they were sent to.</summary>
-    private struct Frame { public Vector2 A, B, Face, Along, Mid, At; public float Len; public bool Line; public int Men; public Formation Shape; }
+    private struct Frame { public Vector2 A, B, Face, Along, Mid, At; public float Len; public bool Line; public int Men; public Formation Shape; /* v0.3.1 (plan 05 M-k): the least gap between its men (squads.postGap, squads.spacing while shelled) */ public float Gap; }
 
     /// <summary>The shape of an order for so many men, coming from (fromX, fromZ); q only says which way they face when nothing else does.</summary>
     private Frame FrameOf(Squad q, float fromX, float fromZ, float x, float z, in Told o, int men)
     {
-        var c = _d.Commands; var st = _d.Steady; var f = new Frame { Men = Math.Max(1, men), Shape = o.Shape, Line = o.What == 1, At = new Vector2(x, z) };
+        var c = _d.Commands; var st = _d.Steady; var f = new Frame { Men = Math.Max(1, men), Shape = o.Shape, Line = o.What == 1, At = new Vector2(x, z), Gap = _w is null ? _d.Squads.PostGap : OpenGap(q) };
         if (f.Line) { f.A = new(o.X, o.Z); f.B = new(o.ToX, o.ToZ); var along = f.B - f.A; var l = along.Length(); f.Along = l < 0.01f ? new Vector2(0, 1) : along / l; f.Face = new Vector2(-f.Along.Y, f.Along.X); }
         else
         {
@@ -202,7 +220,7 @@ public sealed partial class BattleSim
             default:
             {
                 // A drag is the shape (item 29): men spread evenly over the whole dragged line, in rows only when they would stand closer than steady.tight. A click: the formation's own widths.
-                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, _d.Squads.PostGap), /* v0.1.2 (squads W4): never closer than squads.postGap */ most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
+                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, f.Gap), /* v0.1.2 (squads W4): never closer than squads.postGap */ most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
                 var rows = (men + row - 1) / row; var gap = row > 1 ? MathF.Min(f.Len / (row - 1), most) : 0; var r = k / row; var inRow = r == rows - 1 ? men - r * row : row; p = f.Mid + f.Along * ((k % row - (inRow - 1) / 2f) * gap) - f.Face * (r * MathF.Max(2.5f, gap * 0.8f)); break;
             }
         }
@@ -223,7 +241,7 @@ public sealed partial class BattleSim
             case Formation.Ring: { var r = f.Line ? RingRadius(f.Len, men) : MathF.Max(st.Ring, men * c.Space / (2 * MathF.PI)); gap = 2 * r * MathF.Sin(MathF.PI / men); break; }
             default:
             {
-                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, _d.Squads.PostGap), wide = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
+                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, f.Gap), wide = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
                 var along = row > 1 ? MathF.Min(f.Len / (row - 1), wide) : float.MaxValue; var back = row < men ? MathF.Max(2.5f, (row > 1 ? along : 0) * 0.8f) : float.MaxValue; gap = MathF.Min(along, back); if (!float.IsFinite(gap) || gap <= 0) gap = c.Space; break; // as PlaceOf: along the row, and between rows
             }
         }
@@ -264,8 +282,9 @@ public sealed partial class BattleSim
             if (k > 0 && reach <= 0.05f) break; var a = k * 0.785398f; var t = k == 0 ? p : p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (k <= 8 ? reach * 0.5f : reach); t = Vector2.Clamp(t, new Vector2(-edge), new Vector2(edge)); if (_g.Stuck(t.X, t.Y) || _g.Lip(t.X, t.Y)) continue; // v0.1.1 item 18: never on a trench's lip
             var score = Score(t.X, t.Y, face) - 0.14f * Vector2.Distance(t, p); // the one cover score (BattleSim.Score.cs), as PostsInCover
             // v0.1.2 (squads W4): a place nearer a mate's than squads.postGap is as good as taken (big squads crowded into the same holes and could never all arrive)
-            var gap = _d.Squads.PostGap * _d.Squads.PostGap; for (var o = 0; o < i; o++) if (own && !_b[q.First + o].Able) continue; else if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < gap) score -= 6;
-            for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], t) < gap) score -= 6; if (score > bs) { bs = score; best = t; }
+            var room = GapAt(t, q); var gap = room * room; for (var o = 0; o < i; o++) if (own && !_b[q.First + o].Able) continue; else if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < gap) score -= 6;
+            for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], t) < gap) score -= 6; if (PostNear(t, room, q.I, -1)) score -= 6; /* v0.3.1 (plan 01 2B): another squad's man stands or goes there */
+            if (_w is not null && (InGas(t.X, t.Y) || InDanger(t.X, t.Y))) score -= 6; /* v0.3.1 (plan 05 H1 step 5): never into gas, fire or a shell's landing */ if (score > bs) { bs = score; best = t; }
         }
         return best;
     }
@@ -283,8 +302,9 @@ public sealed partial class BattleSim
             {
                 var a = k * MathF.Tau / many + ring * 0.29f; var t = p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(t.X) > edge || MathF.Abs(t.Y) > edge || _g.Stuck(t.X, t.Y) || _g.Lip(t.X, t.Y)) continue; // v0.1.1 item 18: never on a trench's lip
                 var score = Score(t.X, t.Y, face); if (score < low || IsFlooded(t.X, t.Y)) continue; var held = false;
-                var gap = _d.Squads.PostGap * _d.Squads.PostGap; /* v0.1.2 (squads W4): squads.postGap, not 1.2 m */ for (var o = 0; o < i && !held; o++) if ((!own || _b[q.First + o].Able) && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < gap) held = true;
+                var room = GapAt(t, q); var gap = room * room; /* v0.1.2 (squads W4): squads.postGap, not 1.2 m; v0.3.1 (plan 01 2B): a trench place's own gap */ for (var o = 0; o < i && !held; o++) if ((!own || _b[q.First + o].Able) && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < gap) held = true;
                 for (var o = 0; o < _takenN && !held; o++) if (Vector2.DistanceSquared(_taken[o], t) < gap) held = true;
+                if (!held && (PostNear(t, room, q.I, -1) || _w is not null && (InGas(t.X, t.Y) || InDanger(t.X, t.Y)))) held = true; // v0.3.1 (plans 01 2B, 05 H1): other squads' places; never gas, fire or a landing shell
                 if (!held && score > bs) { bs = score; best = t; }
             }
             if (bs > float.MinValue) return best;

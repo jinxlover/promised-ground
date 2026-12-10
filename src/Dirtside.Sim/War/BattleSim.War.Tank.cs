@@ -16,7 +16,7 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     private const string OxReady = "Ready", OxLoading = "Loading", OxNoShells = "No shells", OxNoCrew = "Nobody left to fire it", OxGunOut = "Gun out",
-        OxFiring = "Firing", OxDriving = "Driving", OxAttacking = "Attacking", OxHolding = "Holding", OxFetching = "Fetching shells", OxTooNear = "Too near to hit";
+        OxFiring = "Firing", OxDriving = "Driving", OxAttacking = "Attacking", OxHolding = "Holding", OxFetching = "Fetching shells", /* v0.3.1 (plan 05 M-q) */ OxWaiting = "Waiting", OxTooNear = "Too near to hit";
     [Save.Made("words made from numbers when asked")] private string _oxWhy = ""; [Save.Made("words made from numbers when asked")] private int _oxWhyOf = -1;
 
     private int OxCount() { var n = 0; foreach (var r in _w!.Rides) if (r.BattleTank && r.Lift != Lift.None) n++; return n; }
@@ -73,6 +73,7 @@ public sealed partial class BattleSim
         r.Target = q.HoldFire || r.Shells <= 0 || r.Mission || !ArmourGun(t) ? -1 : OxTarget(truck, q);
         var busy = r.Target >= 0 || r.Mission;
         if (!going || r.Mission || q.Order == Order.Counter && busy) { Stand(truck, ref b); return; } // v0.1.2 (armour W4): a fire order on a spot stops it where it is
+        if (EscortLags(t, q, truck)) { Stand(truck, ref b); return; } // v0.3.1 (plan 05 M-q step 4): the squad sent with it fell behind: it waits for them (escort.waitMost at most)
         _task[truck] = new Task { Duty = Duty.Go, X = q.GoX, Z = q.GoZ, Node = -1, Other = -1, Way = left < 60 ? 0 : 1 + w.Ways.Ask(q.GoX, q.GoZ, _tick, b.X, b.Z) };
     }
 
@@ -87,6 +88,7 @@ public sealed partial class BattleSim
             var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < o.Least || d > reach) continue;
             if (MathF.Atan2((s.Foot + s.Head) * 0.5f - eye, MathF.Max(0.5f, d - o.MuzzleOut)) < -o.PitchDown * MathF.PI / 180) continue; // the gun can't dip onto it (in a hole below): it would be laid on for ever and never fired at
             if (t == mine && !(_cloudN > 0 && Smoked(b.X, b.Z, s.X, s.Z)) && _g.Clear(b.X, eye, b.Z, s.X, (s.Foot + s.Head) * 0.5f, s.Z)) return t; // v0.1.2 (armour W4, B13 gap 7): the bug it was told to attack, while its crew see it and the gun can dip onto it
+            if (o.FriendClear > 0 && CountNear(s.X, s.Z, o.FriendClear, Side.Humans) > 0) continue; // v0.3.1 (plan 05 H6): never onto bugs among our men
             var score = d + (s.Kind is Shoveller or BierKind ? -250 : s.Kind == BeadleKind ? -60 : 0) + (t == was ? -20 : 0);
             if (score < s1) { s3 = s2; three = two; s2 = s1; two = one; s1 = score; one = t; } else if (score < s2) { s3 = s2; three = two; s2 = score; two = t; } else if (score < s3) { s3 = score; three = t; }
         }
@@ -146,6 +148,7 @@ public sealed partial class BattleSim
         if (careful && FriendOnLine(i, mx, my, mz, dir, (hit >= 0 ? far : most) + 3)) return false; // v0.1.2 (armour W4; lasers' rule): nobody shoots through our own, the crew's gun neither
         if (careful && at + o.MuzzleOut < o.Least) return false; // something nearer than least got in the way: its burst would reach the crew on the deck, so the crew wait
         var edge = _g.Half - 2; float x = Math.Clamp(mx + dir.X * at, -edge, edge), z = Math.Clamp(mz + dir.Z * at, -edge, edge);
+        if (careful && !r.Mission && o.FriendClear > 0 && CountNear(x, z, o.FriendClear, Side.Humans) > 0) return false; // v0.3.1 (plan 05 H6): the burst would land among our men: the crew wait
         r.Shells--; r.Cool = o.Reload * ArmourReload(t); /* v0.1.2 (armour W4): no loader, a hit breech */ Tally.Shots++;
         _h.Add(new Happening(HappeningKind.Shot, _dice.Unit(), b.Id, hit >= 0 ? _b[hit].Id : -1, 3, mx, mz, o.MuzzleUp, dir, o.Calibre));
         _h.Add(new Happening(HappeningKind.Cannon, _dice.Unit(), b.Id, -1, 0, mx, mz, o.MuzzleUp, dir, o.Calibre));
@@ -167,8 +170,22 @@ public sealed partial class BattleSim
     private string OxDoing(Squad q)
     {
         if (q.Truck < 0 || _w is null) return "Lost"; ref readonly var r = ref _w.Rides[q.Truck - FirstTruck]; if (!r.BattleTank) return "Lost";
-        if (r.Target >= 0 || r.Mission || r.Cool > 0 && _tick - q.Opened < 60) return OxFiring; if (r.Shells == 0) return OxNoShells;
+        if (r.Target >= 0 || r.Mission || r.Cool > 0 && _tick - q.Opened < 60) return OxFiring; if (r.Shells == 0) return OxNoShells; if (OxWaits(q.Truck - FirstTruck)) return OxWaiting;
         return q.Order switch { Order.Reinforce or Order.FallBack => OxDriving, Order.Counter => OxAttacking, _ => _task[q.Truck].Duty == Duty.Go ? OxFetching : OxHolding };
+    }
+
+    /// <summary>v0.3.1 (plan 05 M-q step 4): by vehicle, since when the Ox has waited for its escort (-1: not waiting), and whether it waited escort.waitMost and drives on until they close up.</summary>
+    [Save.Made("v0.3.1: a load forgets the wait, harmless")] private int[] _oxWaitAt = []; [Save.Made("v0.3.1: a load forgets the wait")] private bool[] _oxWaitDone = [];
+    private bool OxWaits(int t) => (uint)t < (uint)_oxWaitAt.Length && _oxWaitAt[t] >= 0 && !_oxWaitDone[t];
+
+    /// <summary>Plan 05 M-q step 4 (from Ox, one thread): a squad following the Ox has its middle more than escort.lag behind: it halts for them, at most escort.waitMost seconds at a time, then
+    /// drives on until they have closed up. Never on a forced order (never overruled).</summary>
+    private bool EscortLags(int t, Squad q, int truck)
+    {
+        if (_oxWaitAt.Length != TruckSlots) { _oxWaitAt = new int[TruckSlots]; Array.Fill(_oxWaitAt, -1); _oxWaitDone = new bool[TruckSlots]; } var e = _d.Escort; ref var b = ref _b[truck];
+        var lag = false; var any = false; if (!q.Forced && e.Lag > 0) for (var k = 0; k < Infantry; k++) { var f = _squads[k]; if (f.Follows != q.I || f.Able == 0) continue; any = true; if ((f.X - b.X) * (f.X - b.X) + (f.Z - b.Z) * (f.Z - b.Z) > e.Lag * e.Lag) lag = true; }
+        if (!lag) { _oxWaitAt[t] = -1; _oxWaitDone[t] = false; return false; } if (!any || _oxWaitDone[t]) return false;
+        if (_oxWaitAt[t] < 0) _oxWaitAt[t] = (int)_tick; if (_tick - _oxWaitAt[t] >= e.WaitMost * ISimView.TicksPerSecond) { _oxWaitDone[t] = true; return false; } return true;
     }
 
     /// <summary>The Ox's share of shells aboard, for the strip of squads.</summary>
@@ -220,7 +237,7 @@ public sealed partial class BattleSim
         ref readonly var r = ref _w!.Rides[t]; ref var b = ref _b[FirstTruck + t]; var o = _d.BattleTank; var (x, z) = FireSpot(fire); var why = OxSpotWhy(t, x, z);
         float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var mark = OxMark(t, x, z); var can = why.Length == 0;
         var turn = MathF.Abs(Angle(b.AimYaw, MathF.Atan2(dx, dz))) / MathF.Max(0.01f, TankTraverse(r, o.Traverse, o.Crew) * MathF.Max(0.05f, ArmourTurn(t)));
-        return new FireGuess(can, can ? "" : why, MathF.Max(r.Cool, turn) + d / MathF.Max(50, o.Speed), mark.Wide * 0.5f, Math.Min(r.Shells, Salvos(fire.What)), r.Shells, Inside(mark, 0, Side.Bugs), Inside(mark, Root3(o.RoundKg) * 7.2f, Side.Humans), Watched(x, z), 0, 0, mark, Root3(o.RoundKg) * 7.2f);
+        return new FireGuess(can, can ? "" : why, MathF.Max(r.Cool, turn) + d / MathF.Max(50, o.Speed), mark.Wide * 0.5f, Math.Min(r.Shells, Salvos(fire.What)), r.Shells, Inside(mark, 0, Side.Bugs), Inside(mark, Root3(o.RoundKg) * _d.Burst.Far, Side.Humans), Watched(x, z), 0, 0, mark, Root3(o.RoundKg) * _d.Burst.Far); // v0.3.1 (plan 05 H6): ours near the mark, by the burst's own reach
     }
     private static float Root3(float kg) => MathF.Cbrt(MathF.Max(0.01f, kg));
 

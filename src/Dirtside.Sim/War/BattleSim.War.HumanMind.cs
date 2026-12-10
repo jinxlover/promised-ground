@@ -89,12 +89,7 @@ public sealed partial class BattleSim
     private bool HumansKnowBugWorks() { foreach (var s in _w!.Buildings) if (KnownBugWork(s)) return true; return false; }
 
     /// <summary>Where it attacks: the known bug building nearest the ship (where we saw it); else the orbit guess round the Hive. False: nothing known at all.</summary>
-    private bool HumanTarget(out Vector2 at)
-    {
-        var w = _w!; var ship = new Vector2(w.Ship.X, w.Ship.Z); var bd = float.MaxValue; at = default;
-        foreach (var s in w.Buildings) { if (!KnownBugWork(s)) continue; var d = Vector2.DistanceSquared(ship, new(s.SeenX, s.SeenZ)); if (d < bd) { bd = d; at = new(s.SeenX, s.SeenZ); } }
-        if (bd < float.MaxValue) return true; var (gx, gz, gr) = HiveGuess(); if (gr <= 0) return false; at = new(gx, gz); return true;
-    }
+    private bool HumanTarget(out Vector2 at) => KnownBugWorkNear(_w!.Ship.X, _w.Ship.Z, out at); // v0.3.1 (plan 01 3.3): one search, shared with the squads' facing (Cover.cs)
 
     /// <summary>The way the bugs come from, as a unit vector from the ship: the nearest nest our side knows of, else the nearest known bug building, else the orbit guess; else +X.</summary>
     private Vector2 HumanThreatDir()

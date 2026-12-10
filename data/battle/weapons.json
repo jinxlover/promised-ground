@@ -14,7 +14,7 @@
   "smoke":    { "seconds": 60, "thickens": 6, "again": 45, "seeThrough": 6 },
   "commands": { "_": "Squads under the player. trenchNear: told to go this near a trench, they get into it. space: metres between men in the open. cover: how far each looks for a hole. away: further than this from a lookout they use their own eyes. sting: how far bugs run at a squad that came to them and shot them",
                 "trenchNear": 7, "space": 2.6, "cover": 3, "away": 14, "sting": 70,
-                "trenchSpace": 1.6, "trenchShare": 0.6, "highCover": 0.68, "lowCover": 0.35, "idleWait": 6, "idleCoverReach": 25, "idleLook": 20, "idleGain": 0.5, "idleBuildingNear": 15,
+                "trenchSpace": 1.25, "trenchShare": 0.6, "highCover": 0.68, "lowCover": 0.35, "idleWait": 6, "idleCoverReach": 25, "idleLook": 20, "idleGain": 0.5, "idleBuildingNear": 15,
                 "formSnap": 10, "ringLeast": 4, "ringMost": 150, "forceWindow": 0.35, "formLeash": 0.5, "overflowReach": 60, "roofBonus": 0.3 },
   "spray":    { "_": "The Glue bug's throw (key kept): glue today, the bug grenade (smoke, gas, a blast) once the Hive learns them",
                 "reach": 46, "least": 12, "fly": 1.4, "pause": 5.0, "splash": 2.6, "damage": 24, "press": 0.9, "spread": 2.6, "closeAt": 40, "smokeWide": 14, "smokeSeconds": 40, "gasWide": 9, "gasSeconds": 30, "heKg": 0.4 },

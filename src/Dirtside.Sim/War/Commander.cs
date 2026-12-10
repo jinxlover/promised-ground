@@ -38,6 +38,9 @@ internal sealed class AideState
     public readonly float[] AX = new float[Lines], AZ = new float[Lines], BX = new float[Lines], BZ = new float[Lines]; public readonly int[] Building = Minus(Lines), PlannedAt = new int[Lines]; public readonly byte[] State = new byte[Lines];
     /// <summary>By squad (group number): its <see cref="AideRole"/>, what it was told last (a short sum of role, line and place), when.</summary>
     public readonly byte[] Role = new byte[Squads]; public readonly int[] Told = new int[Squads], ToldAt = new int[Squads];
+    /// <summary>v0.3.1 (v031-infantry, plan 05 H5 step 4): by squad, the tick until which it is not posted on a line: it fell back by itself (its sergeant judged it hopeless) and the
+    /// commander sent just it back. 0: free.</summary>
+    public readonly int[] BackUntil = new int[Squads];
     /// <summary>Its seat at the table: every order waits the Hive's delay and passes the hand limit, as the Hive's do.</summary>
     public readonly Seat Seat = new();
 
@@ -422,7 +425,7 @@ internal sealed partial class Commander
     /// <summary>A new plan for this squad, or it has stood 60 m and more from its place for 45 s.</summary>
     private bool Due(in GroupInfo g, int told, Vector2 at) => _s.Told[g.Number] != told || _tick - _s.ToldAt[g.Number] > 45 * ISimView.TicksPerSecond && Vector2.DistanceSquared(new(g.X, g.Z), at) > 60 * 60;
 
-    private void Tell(int group, AideRole role, int told, in Told o) { _s.Role[group] = (byte)role; _s.Told[group] = told; _s.ToldAt[group] = _tick; _hand(KeyMove + group, o); }
+    private void Tell(int group, AideRole role, int told, in Told o) { if ((uint)group < (uint)_s.BackUntil.Length && _tick < _s.BackUntil[group]) return; /* v0.3.1 (plan 05 H5): a squad that fell back by itself is left there a while */ _s.Role[group] = (byte)role; _s.Told[group] = told; _s.ToldAt[group] = _tick; _hand(KeyMove + group, o); }
 
     /// <summary>Engineers dig its outlines (the next line first) and nothing else; Ploughs only its rear lines. With nothing to dig they wait behind the rearmost line it holds.</summary>
     private void Workers()

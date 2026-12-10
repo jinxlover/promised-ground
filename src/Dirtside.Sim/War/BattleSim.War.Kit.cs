@@ -90,10 +90,16 @@ public sealed partial class BattleSim
             _sgSmokeBy[q.I] = -1; ref var t = ref _s[q.Seen[0]]; float ax = t.X - b.X, az = t.Z - b.Z, l = MathF.Sqrt(ax * ax + az * az); if (l < 4) return false; var far = MathF.Min(14, l * 0.5f); float x = b.X + ax / l * far, z = b.Z + az / l * far;
             UseTin(i, ref b); b.Grenade = 6; b.Up = b.InTrench; b.Act = Act.Throw; b.ActTime = 0; b.Yaw = b.AimYaw = MathF.Atan2(ax, az); ref var f = ref fx.Add(FxKind.Throw, i); f.X = x; f.Z = z; f.P = 1; f.Q = _d.Mortar.SmokeWall; f.W = SmokeShell; fx.Decide(i, false, Choice.Grenade, Why.InTheOpen, x, z); return true;
         }
+        if ((uint)q.I < (uint)_sgHoleBy.Length && _sgHoleBy[q.I] == i && b.Act != Act.Throw) // v0.3.1 (plan 05 M-n): the sergeant told him to put a grenade into a bug hole
+        {
+            _sgHoleBy[q.I] = -1; float ax = _sgHoleX[q.I] - b.X, az = _sgHoleZ[q.I] - b.Z, l = MathF.Sqrt(ax * ax + az * az); var g = _d.Grenade;
+            if (b.Grenades <= 0 || b.Grenade > 0 || l < 4 || l > g.Reach + KitReach(b) || CountNear(_sgHoleX[q.I], _sgHoleZ[q.I], _d.Squads.GrenadeSafe, Side.Humans) > 0) return false;
+            b.Grenades--; b.Grenade = b.Dice.Range(5, 10); b.Up = b.InTrench; b.Act = Act.Throw; b.ActTime = 0; b.Yaw = b.AimYaw = MathF.Atan2(ax, az); ref var f = ref fx.Add(FxKind.Throw, i); f.X = _sgHoleX[q.I]; f.Z = _sgHoleZ[q.I]; f.P = 0.5f + g.Fly * l / MathF.Max(1, g.Reach) + g.Fuse; f.W = Grenade; fx.Decide(i, false, Choice.Grenade, Why.Dangerous, f.X, f.Z); return true;
+        }
         if (!think || b.Role != Role.Engineer || b.Mounds <= 0 || b.Act == Act.Throw) return false;
         var all = _w!.Buildings; for (var k = 0; k < all.Count; k++)
         {
-            var s = all[k]; if (s.Side != Side.Bugs || s.Ruin || KindOf(s).Does != Purpose.Burrow) continue; float dx = s.X - b.X, dz = s.Z - b.Z; var r = MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + 6; if (dx * dx + dz * dz > r * r) continue;
+            var s = all[k]; if (s.Side != Side.Bugs || s.Ruin || KindOf(s).Does is not (Purpose.Burrow or Purpose.BugHole) || KindOf(s).Does == Purpose.BugHole && !(KnownBugWork(s) && IsOpenHole(s))) continue; /* v0.3.1 (plan 05 M-n): a known open bug hole too */ float dx = s.X - b.X, dz = s.Z - b.Z; var r = MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + 6; if (dx * dx + dz * dz > r * r) continue;
             b.Mounds--; b.Act = Act.Throw; b.ActTime = 0; ref var f = ref fx.Add(FxKind.Wall, i); f.P = s.Slot; f.Q = KindOf(s).Health * 3; f.Y = 99; f.X = s.X; f.Z = s.Z; f.At = 0.5f; fx.Decide(i, false, Choice.Drop, Why.Dangerous, s.X, s.Z); return true;
         }
         return false;

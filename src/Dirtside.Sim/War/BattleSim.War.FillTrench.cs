@@ -123,7 +123,7 @@ public sealed partial class BattleSim
             {
                 for (var half = 0; half < (squeeze ? 2 : 1); half++)
                 {
-                    if (j < 0 && half == 0) continue; var t = p0 + (j + half * 0.5f) * sp; if (half == 1 && (t < 0.4f || t > s.Long - 0.4f)) continue; var p = at + dir * t; if (!CoversAt(s, t) || IsFlooded(p.X, p.Y)) continue;
+                    if (j < 0 && half == 0) continue; var t = p0 + (j + half * 0.5f) * sp; if (half == 1 && (t < 0.4f || t > s.Long - 0.4f)) continue; var p = at + dir * t; if (!CoversAt(s, t) || IsFlooded(p.X, p.Y) || InGas(p.X, p.Y) || InDanger(p.X, p.Y)) continue; // v0.3.1 (plan 05 H1 step 5): never into gas, fire or a landing shell
                     var da = NetDistance(_netA, k, t); float key, sAt; Vector2 grow;
                     if (drag && kb >= 0) { var db = NetDistance(_netB, kb, t); key = MathF.Max(da, db) - span / 2; sAt = MathF.Sign(da - db) * key; grow = da >= db ? (t >= _netA.Entry[k] ? dir : -dir) : -(t >= _netB.Entry[kb] ? dir : -dir); }
                     else { key = da; sAt = _netA.Sign[k] == 0 ? t - _netA.Entry[k] : _netA.Sign[k] * da; grow = _netA.Sign[k] == 0 ? dir : _netA.Sign[k] * (t >= _netA.Entry[k] ? dir : -dir); }
@@ -136,12 +136,12 @@ public sealed partial class BattleSim
 
         // The squads' old posts are no answer now: cleared, so only other squads' men and places given before (_taken) hold a place.
         for (var j = 0; j < _fillN; j++) { var q = _squads[_fillSet[j]]; q.PostX.AsSpan(0, q.Count).Fill(float.NaN); q.PostYaw.AsSpan(0, q.Count).Fill(float.NaN); }
-        var t0 = _takenN; var sel = 0; var q0 = first;
+        var t0 = _takenN; var sel = 0; var q0 = first; _filling = true; var whole = TrenchGap; // v0.3.1 (plan 01 2B): a whole place's room is 0.75 x trenchSpace, so two places across a joint both count and a half place never
         try
         {
             for (var n = 0; n < _plN && sel < men; n++)
             {
-                var k = _plIdx[n]; var room = _plHalf[k] ? 0.75f : 1.2f; var p = _plP[k]; var held = false;
+                var k = _plIdx[n]; var room = _plHalf[k] ? 0.75f : whole; var p = _plP[k]; var held = false;
                 for (var o = 0; o < sel && !held; o++) held = Vector2.DistanceSquared(_plP[_plSel[o]], p) < room * room; // two lines meeting: never two men on one spot
                 if (held || Held(q0, p, 0, room)) continue; _plSel[sel++] = k;
             }
@@ -154,6 +154,9 @@ public sealed partial class BattleSim
             Span<float> sk = stackalloc float[_fillN]; Span<int> order = stackalloc int[_fillN];
             for (var j = 0; j < _fillN; j++) { var q = _squads[_fillSet[j]]; order[j] = _fillSet[j]; sk[j] = AlongKey(new Vector2(q.X, q.Z), sel); }
             sk.Sort(order);
+            // v0.3.1 (plan 01 D(2), the owner: "next trench within a large radius"): the men this trench can't hold go first to our other trench lines and foxholes within
+            // commands.overflowReach of its end nearest them, nearest first, then behind it as before.
+            var overN = Overflow(a, free, sel, men, order);
             var next = 0; var over = 0; var step = Math.Max(1, (int)MathF.Round(MathF.Max(c.Space, _d.Squads.PostGap) / sp)); var row = Math.Max(1, (sel + step - 1) / step);
             var widest = 1; for (var j = 0; j < _fillN; j++) widest = Math.Max(widest, _squads[_fillSet[j]].Count); Span<int> who = stackalloc int[widest]; Span<float> wk = stackalloc float[widest];
             foreach (var g in order)
@@ -166,6 +169,7 @@ public sealed partial class BattleSim
                 {
                     var i = who[m]; Vector2 p, nn;
                     if (m < inTrench) { var k = _plSel[next++]; p = _plP[k]; nn = _plFace[k]; if (midN++ == inTrench / 2) mid = nn; }
+                    else if (overN > 0) { var k = _ovSel[--overN]; p = _plP[k]; nn = _plFace[k]; } // the next trench past its end (plan 01 D(2))
                     else
                     {
                         // Full: behind it, a row behind every other place from the far end of the squads' order, each near his own spot (as a formation's men: commands.formLeash of the gap).
@@ -178,9 +182,47 @@ public sealed partial class BattleSim
                 var lx = a.X; var lz = a.Y; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) { lx = q.PostX[i]; lz = q.PostZ[i]; } else { q.PostX[i] = lx; q.PostZ[i] = lz; q.PostNode[i] = -1; q.PostYaw[i] = q.Face; } // the dead and hurt keep a place (LayRest)
             }
         }
-        finally { _takenN = t0; }
+        finally { _takenN = t0; _filling = false; }
         return true;
     }
+
+    /// <summary>v0.3.1 (plan 01 D(2)): the places for the men the joined trench can't hold. Measured from the end of the trench's places nearest the squads that are left over (the click
+    /// when no place was free), our other dug lines and foxholes within commands.overflowReach, nearest first; never one still being dug by a squad or a lone man (their places are
+    /// the diggers'). Their places go after the trench's in the scratch (_plP beyond _plN), listed in <see cref="_ovSel"/> nearest last (taken from the end). How many.</summary>
+    private int Overflow(Vector2 click, int free, int sel, int men, Span<int> order)
+    {
+        var c = _d.Commands; var reach = c.OverflowReach; var left = men - free; if (reach <= 0 || left <= 0) return 0; var all = _w!.Buildings; var sp = c.TrenchSpace;
+        // Which end: the squads past the places, in the order they take runs, their middle.
+        Vector2 mid = default; var midN = 0; var given = 0;
+        foreach (var g in order) { var q = _squads[g]; var able = 0; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) able++; if (given + able > free && able > 0) { mid += new Vector2(q.X, q.Z); midN++; } given += able; }
+        var end = click; if (free > 0 && sel > 0) { var e0 = _plP[_plSel[0]]; var e1 = _plP[_plSel[Math.Min(free, sel) - 1]]; var m = midN > 0 ? mid / midN : click; end = Vector2.DistanceSquared(e0, m) <= Vector2.DistanceSquared(e1, m) ? e0 : e1; }
+        // The lines in reach, nearest first (at most 16 looked at).
+        Span<int> line = stackalloc int[16]; Span<float> off = stackalloc float[16]; var n = 0;
+        for (var j = 0; j < _trenchAllN; j++)
+        {
+            var v = _trenchAll[j]; if (_netA.IndexOf(v) >= 0) continue; var s = all[v]; if (s.Fox >= 0 || s.FoxMan >= 0) continue; var d = LineOff(s, end, out _); if (d > reach) continue;
+            int at; if (n < line.Length) at = n++; else if (d < off[n - 1]) at = n - 1; else continue;
+            while (at > 0 && off[at - 1] > d) { off[at] = off[at - 1]; line[at] = line[at - 1]; at--; } off[at] = d; line[at] = v;
+        }
+        var got = 0; var start = _plN; if (_ovSel.Length < left) _ovSel = new int[Math.Max(left, _ovSel.Length * 2)];
+        for (var j = 0; j < n && got < left; j++)
+        {
+            var s = all[line[j]]; var a0 = LineStart(s); var dir = Along(s); var many = TrenchPlaces(s.Long, sp, out var p0); LineOff(s, end, out var entry);
+            var across = new Vector2(dir.Y, -dir.X); var face = sel > 0 && Vector2.Dot(across, _plFace[_plSel[0]]) < 0 ? -across : across; // the same side as the full trench's men
+            // Its places outwards from the metre nearest the end.
+            var j0 = Math.Clamp((int)MathF.Round((entry - p0) / sp), 0, many - 1);
+            for (var step = 0; step < 2 * many && got < left; step++)
+            {
+                var jj = j0 + (step % 2 == 0 ? step / 2 : -(step + 1) / 2); if (jj < 0 || jj >= many) continue; var t = p0 + jj * sp; var p = a0 + dir * t; if (!CoversAt(s, t) || IsFlooded(p.X, p.Y) || InGas(p.X, p.Y) || InDanger(p.X, p.Y)) continue;
+                var held = false; for (var o = start; o < _plN && !held; o++) held = Vector2.DistanceSquared(_plP[o], p) < TrenchGap * TrenchGap; if (held || Held(_squads[order[0]], p, 0, TrenchGap)) continue;
+                PlacesRoom(_plN + 1); _plP[_plN] = p; _plFace[_plN] = face; _plHalf[_plN] = false; _ovSel[got++] = _plN; _plN++;
+            }
+        }
+        // Taken from the end of the list: the nearest go to the first men over.
+        for (int x = 0, y = got - 1; x < y; x++, y--) (_ovSel[x], _ovSel[y]) = (_ovSel[y], _ovSel[x]);
+        return got;
+    }
+    [Save.Made("scratch of FillTrench")] private int[] _ovSel = new int[16];
 
     /// <summary>Where p stands along the chosen places (their S, one way along the trench to the other): the nearest place's, moved by how far p is past it along the trench.</summary>
     private float AlongKey(Vector2 p, int sel)

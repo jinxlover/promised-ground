@@ -15,6 +15,9 @@ public sealed partial class BattleSim
     [Save.Made("worked out again every second")] private readonly Vector2[] _intruders = new Vector2[MostIntruders]; [Save.Made("worked out again every second")] private int _intrudersN;
     [Save.Made("bugs that struck our people in the last seconds: a moment's alarm, lost with a load")] private readonly Vector3[] _alarms = new Vector3[MostAlarms]; // X, Z, the tick
     [Save.Made("the next place in the alarm ring")] private int _alarmAt;
+    /// <summary>v0.3.1 (plan 05 M-e): by intruder, the bugs seen there; by squad, the intruder it is sent to this second (-1 none) and the tick it last had bugs in front of it.</summary>
+    [Save.Made("worked out again every second")] private readonly int[] _intruderN = new int[MostIntruders]; [Save.Made("worked out again every second")] private int[] _defendTo = [];
+    [Save.Made("v0.3.1: a load forgets the front for a while, harmless")] private int[] _sqFrontAt = [];
 
     /// <summary>A bug struck one of our people here (Struck, one thread).</summary>
     private void Alarm(float x, float z) { if (_w is null) return; _alarms[_alarmAt] = new Vector3(x, z, _tick); _alarmAt = (_alarmAt + 1) % MostAlarms; }
@@ -30,19 +33,40 @@ public sealed partial class BattleSim
             for (var n = 0; n < q.SeenN; n++) { var t = q.Seen[n]; if ((uint)t >= (uint)_b.Length) continue; ref var b = ref _b[t]; if (!b.Able || b.Side != Side.Bugs || !InInfluence(b.X, b.Z)) continue; Intruder(b.X, b.Z); }
         }
         foreach (ref readonly var h in _w.Sight.Bugs.AsSpan()) if (h.Able > 0 && h.Now && InInfluence(h.X, h.Z)) Intruder(h.X, h.Z); // v0.1.3 (orders review): bugs any eye of ours sees now (lights, posts), as the top bar counts them
+        // v0.3.1 (plan 05 M-e): only the nearest free squads go, ceil(bugs there / selfCare.defendPer), at most selfCare.defendMost to each; never one in contact or dug in at a live front.
+        if (_defendTo.Length != Infantry) _defendTo = new int[Infantry]; if (_sqFrontAt.Length != Infantry) { _sqFrontAt = new int[Infantry]; Array.Fill(_sqFrontAt, -100000); } Array.Fill(_defendTo, -1);
+        for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Near + q.Crowd > 0) _sqFrontAt[k] = (int)_tick; }
+        for (var j = 0; j < _intrudersN; j++)
+        {
+            var need = Math.Clamp((int)MathF.Ceiling(_intruderN[j] / (float)Math.Max(1, sc.DefendPer)), 1, Math.Max(1, sc.DefendMost)); var p = _intruders[j];
+            for (var n = 0; n < need; n++)
+            {
+                var best = -1; var bd = sc.DefendReach * sc.DefendReach;
+                for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (_defendTo[k] >= 0 || !MayDefend(q) || !FreeToDefend(q, sc)) continue; var d = (q.X - p.X) * (q.X - p.X) + (q.Z - p.Y) * (q.Z - p.Y); if (d < bd) { bd = d; best = k; } }
+                if (best < 0) break; _defendTo[best] = j;
+            }
+        }
         for (var k = 0; k < Infantry; k++) Defend(_squads[k], sc);
+    }
+
+    /// <summary>Plan 05 M-e: not in contact (bugs near or in its opening range), and not dug in at a front that had bugs within selfCare.defendQuiet seconds. A squad already defending the
+    /// base stays free while it fights there, so it keeps after the intruders it was sent to (and doesn't walk home while they are still inside).</summary>
+    private bool FreeToDefend(Squad q, BattleData.SelfCareData sc)
+    {
+        if (q.Defending) return true; if (q.Near + q.Crowd > 0) return false; var dug = 0; var men = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able) continue; men++; if (b.InTrench || b.Where == 1) dug++; }
+        return !(men > 0 && dug * 2 >= men && _tick - _sqFrontAt[q.I] < sc.DefendQuiet * ISimView.TicksPerSecond);
     }
 
     /// <summary>One more intruder's place, unless one already lies within 25 m.</summary>
     private void Intruder(float x, float z)
     {
-        var p = new Vector2(x, z); for (var k = 0; k < _intrudersN; k++) if (Vector2.DistanceSquared(_intruders[k], p) < 25 * 25) return; if (_intrudersN < MostIntruders) _intruders[_intrudersN++] = p;
+        var p = new Vector2(x, z); for (var k = 0; k < _intrudersN; k++) if (Vector2.DistanceSquared(_intruders[k], p) < 25 * 25) { _intruderN[k]++; return; } if (_intrudersN < MostIntruders) { _intruderN[_intrudersN] = 1; _intruders[_intrudersN++] = p; }
     }
 
     /// <summary>Whether a squad may go to the base's defence by itself now.</summary>
     private bool MayDefend(Squad q)
     {
-        if (q.Able == 0 || !q.Player || q.Aide != 0 || q.Trade != Trade.Soldiers || q.Holds || q.Forced || HoldsFire(q) || q.Enter >= 0 || q.Truck >= 0 || q.Band >= 0 && q.Band != q.I) return false;
+        if (q.Able == 0 || q.Aide != 0 || q.Trade != Trade.Soldiers || q.Holds || q.Forced || HoldsFire(q) || q.Enter >= 0 || q.Truck >= 0 || q.Band >= 0 && q.Band != q.I) return false;
         if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return false;
         if (q.QueueN > 0 || q.Patrols || q.Follows >= 0 || LiftOfSquad(q.I) >= 0) return false; return true;
     }
@@ -50,8 +74,7 @@ public sealed partial class BattleSim
     private void Defend(Squad q, BattleData.SelfCareData sc)
     {
         if (!MayDefend(q)) { q.Defending = false; return; }
-        var idle = q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack); var at = new Vector2(q.X, q.Z); var best = -1; var bd = sc.DefendReach * sc.DefendReach;
-        for (var k = 0; k < _intrudersN; k++) { var d = Vector2.DistanceSquared(_intruders[k], at); if (d < bd) { bd = d; best = k; } }
+        var idle = q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack); var at = new Vector2(q.X, q.Z); var best = (uint)q.I < (uint)_defendTo.Length ? _defendTo[q.I] : -1; var bd = best >= 0 ? Vector2.DistanceSquared(_intruders[best], at) : 0; // M-e: the intruder it was given
         if (best < 0)
         {
             if (!q.Defending) return; if (++q.DefendQuiet < sc.DefendBack || !idle || q.Near > 0) return; // quiet long enough: back to where they stood

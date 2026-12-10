@@ -12,7 +12,7 @@ public sealed partial class BattleSim
 
     private void Man(int i, ref Body b, FxList fx)
     {
-        var p = _d.People; var q = _squads[b.Group]; ref var t = ref _task[i]; if (b.Job is BodyJob.Runner && t.Duty != Duty.Fetch || b.Job == BodyJob.PullingBack && t.Duty != Duty.Help || b.Job == BodyJob.Reloading && b.Reload <= 0) b.Job = BodyJob.None; /* v0.1.2 (sergeant W5): the hover's words follow what he does */ b.Press = MathF.Max(0, b.Press - p.PressFade * Dt); b.Hurt = MathF.Max(0, b.Hurt - Dt); b.Grenade -= Dt; b.Wait -= Dt;
+        var p = _d.People; var q = _squads[b.Group]; ref var t = ref _task[i]; if (b.Job is BodyJob.Runner && t.Duty != Duty.Fetch || b.Job == BodyJob.PullingBack && t.Duty != Duty.Help || b.Job == BodyJob.Reloading && b.Reload <= 0) b.Job = BodyJob.None; /* v0.1.2 (sergeant W5): the hover's words follow what he does */ b.Press = MathF.Max(0, b.Press - p.PressFade * Dt * ((uint)i < (uint)_fadeFast.Length && _fadeFast[i] != 0 ? 1 + MathF.Max(0, p.LedFade) : 1)); /* v0.3.1 (plan 05 M-h): his leader near, or a mate firing close by, frees the pinned sooner */ b.Hurt = MathF.Max(0, b.Hurt - Dt); b.Grenade -= Dt; b.Wait -= Dt;
         if (i == _steerI && b.Able) { if (_steerMode == SteerMode.Man && !b.Riding && b.Within < 0) { Steered(i, ref b, q, fx); return; } if (_steerMode != SteerMode.Man) { Driven(i, ref b); return; } } // driven by hand (BattleSim.Steer.cs)
         if (b.Riding) { if (b.Role == Role.Gunner && q.Trade is Trade.Armed or Trade.Tank) Mans(i, ref b, q, fx); else if (BenchShooter(i, b, q)) BenchFire(i, ref b, q, fx); else if (q.Trade == Trade.GunTank && _w is not null) GunTankCrew(ref b); /* v0.1.6 (crews) */ else RidesAlong(ref b); return; } // the Ox's gunner works its rail gun (BattleSim.War.Tank.cs); v0.1.2 (armour W4): the men by the transport's flap shoot
         if (b.Where == 4) { b.Where = 0; b.Within = -1; } /* off a truck by any way (BattleSim.War.Garrison.cs keeps Where 4 only while he rides) */
@@ -20,13 +20,14 @@ public sealed partial class BattleSim
         if (b.Down) { Wounded(i, ref b, q, fx); return; }
         b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.2f + 0.1f * b.Dice.Unit(); b.Threat = Closest(b.X, b.Z, 5, Side.Bugs, true); Feel(ref b, q, p); }
         if (b.Threat >= 0 && !_s[b.Threat].Alive) b.Threat = -1;
-        if (!b.Broken && b.Nerve < p.Broken && b.Role != Role.Crew) { b.Broken = true; b.Target = -1; var rear = RearOf(q); fx.Decide(i, false, Choice.Run, Why.Afraid, rear.X, rear.Y); }
+        if (!b.Broken && b.Nerve < p.Broken) { b.Broken = true; b.Target = -1; var rear = RallyOf(q); /* v0.3.1 (plan 05 H3): a gun crewman breaks too; M-f: they run to cover */ fx.Decide(i, false, Choice.Run, Why.Afraid, rear.X, rear.Y); }
         if (b.Broken)
         {
-            if (b.Carries >= 0) fx.Add(FxKind.Put, i); if (b.Threat < 0 && think && Closest(b.X, b.Z, 28, Side.Bugs, true) < 0) b.Nerve += 1.6f; if (b.Nerve > p.Mend) { b.Broken = false; fx.Decide(i, false, Choice.Rally, Why.Calm, b.X, b.Z); }
+            if (b.Carries >= 0) fx.Add(FxKind.Put, i); if (b.Threat < 0 && think && Closest(b.X, b.Z, 28, Side.Bugs, true) < 0) b.Nerve += 1.6f; if (b.Nerve > p.Mend && !CrewBroken(q)) { b.Broken = false; fx.Decide(i, false, Choice.Rally, Why.Calm, b.X, b.Z); } /* v0.3.1 (plan 05 H3): a crew that broke as one is steadied together, when it is quiet */
             b.Up = false; b.Reload = MathF.Max(b.Reload, 0); if (b.Threat >= 0 && Distance(ref b, b.Threat) < 2.2f) { Close(i, ref b, fx); return; }
-            var back = RearOf(q); if (!GoTo(i, ref b, back.X + b.Slot % 4 * 2, back.Y + b.Slot * 1.5f, -1, _d.Kinds[b.Kind].Run * b.Pace, 4)) Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); else Do(ref b, Act.TakeCover); return;
+            var back = RallyOf(q); if (!GoTo(i, ref b, back.X + b.Slot % 4 * 2, back.Y + b.Slot * 1.5f, -1, _d.Kinds[b.Kind].Run * b.Pace, 4)) Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); else Do(ref b, Act.TakeCover); return;
         }
+        if (_w is not null && Base(i, ref b, q, ref t, think, fx)) return; // v0.3.1 (plan 05 2.1): out of the blast, down under fire, fighting back: every man on foot, before his job (BattleSim.FootBase.cs)
         if (b.Role is Role.Hand or Role.Driver) { Hand(i, ref b, q, fx); return; } // not ">= Hand": kit roles come after Driver
         if (_w is not null && Carrier(i, ref b, fx)) return; // v0.1.2 (crates W2): one of a team carrying an ammo crate (War/BattleSim.War.Crates.cs)
         var forced = q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack; // a double right-click: nothing stops them until they arrive (Build 5; broken men still run, above)
@@ -44,7 +45,8 @@ public sealed partial class BattleSim
         var cared = CareSpot(i, ref b, q, t, think, out var tx, out var tz, out var duck); var tn = cared ? -1 : t.Node; // Build 5 self-care (BattleSim.SelfCare.cs): his own spot for now, never the squad's order
         float dx = tx - b.X, dz = tz - b.Z, away = MathF.Sqrt(dx * dx + dz * dz); // Somebody else stands on his spot: the nearest free one is as good.
         var there = !cared && (tn >= 0 ? b.InTrench : !b.InTrench && !(_w is not null && _g.DugIn(tx, tz))) && AtRoomEdge(i, in b, tx, tz) /* v0.1.7 review: the room's edge counts only on his post's own footing (a trench post on the floor, an open post in the open), never for a self-care spot */ || (tn >= 0 ? b.InTrench && (b.Node == tn || away < (b.Act is Act.Walk or Act.Run && b.Held < 1.5f ? 1.3f : 3)) : !b.InTrench && (away < 0.8f || away < 1.4f && !(_w is not null && _g.DugIn(tx, tz)))); /* cover track: a post in a war's dug trench is reached only on its floor (0.87 m wide each side), not on the lip */ var has = b.Target >= 0 && _s[b.Target].Alive && b.Rounds > 0;
-        // Going: a run in his turn doesn't stop for shooting; a walk forward does.
+        // Going: a run in his turn doesn't stop for shooting; a walk forward does. v0.3.1 (plan 05 H8 step 6): he first takes cover within squads.boundCover.
+        if (_w is not null && !forced && !cared && t.Duty == Duty.Go && has && Distance(ref b, b.Target) < 45 && GoCover(i, ref b, q, in t, think, out var gx, out var gz)) { tx = gx; tz = gz; tn = -1; dx = tx - b.X; dz = tz - b.Z; away = MathF.Sqrt(dx * dx + dz * dz); cared = away > 0.8f; }
         var hold = there || !forced && !cared && (t.Duty == Duty.Hold && away < 60 && (has || b.Reload > 0) || t.Duty == Duty.Go && has && Distance(ref b, b.Target) < 45); // forced: no stopping to shoot; out of danger first
         if (!hold)
         {
@@ -53,11 +55,11 @@ public sealed partial class BattleSim
         }
         Move(i, ref b, 0, 0, false); if (b.Climb > 0) b.Climb -= Dt;
         if (duck) { b.Up = false; b.Burst = 0; Do(ref b, Act.TakeCover); return; } // in a trench with a blast coming: heads down (self-care)
-        var open = OutOfCover(b); if (open && there && b.PoseAt != q.Since && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) PickPose(ref b, q); if (open && !forced) LowerPose(ref b); // item 2: one kept pose out of cover (BattleSim.Pose.cs)
+        var open = OutOfCover(b); if (open && there && b.PoseAt != q.Since && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) PickPose(ref b, q); else if (_w is not null && open && !forced && t.Duty == Duty.Hold && q.Order is Order.Reinforce or Order.Counter && b.PoseAt != q.TeamsAt) HaltPose(ref b, q); /* v0.3.1 (plan 05 H8 step 3): the halted half never stands */ if (open && !forced) LowerPose(ref b, q); // item 2: one kept pose out of cover (BattleSim.Pose.cs)
         if (b.Role == Role.Launcher && b.Mounds > 0 && b.Wait > _d.Launcher.Reload - RocketNumbers.ReloadShown && !(b.Act == Act.Fire && b.ActTime < 0.4f)) { b.Up = false; Do(ref b, Act.Reload); return; } // the tube's reload, shown
         if (b.Reload > 0) { b.Up = false; Do(ref b, Act.Reload); b.Job = BodyJob.Reloading; b.Reload -= Dt * (b.Press > p.Pinned ? 0.5f : 1); if (b.Reload <= 0) Loaded(ref b); return; }
         var w = WeaponOf(b); if (b.Mags > 0 && (b.Rounds == 0 || b.Rounds < w.Magazine * 0.4f && (q.Near == 0 && !has || q.Near > 0 && MyTurnToReload(i, q)))) { /* v0.1.2 (sergeant W5): with bugs near, a man low tops up only while few of his mates reload */ b.Reload = w.Reload * b.Dice.Range(0.85f, 1.25f) / b.Skill * (Step(b.Level)?.Reload ?? 1); fx.Decide(i, false, Choice.Reload, b.Rounds == 0 ? Why.Empty : Why.Quiet, b.X, b.Z); return; }
-        if (!forced && b.Press > p.Pinned * (0.8f + 0.3f * b.Skill)) { /* forced: nobody goes to ground until the squad is there */ if (b.Act != Act.TakeCover) fx.Decide(i, false, Choice.TakeCover, Why.Pinned, b.X, b.Z); b.Up = false; b.Burst = 0; Do(ref b, Act.TakeCover); return; }
+        if (!forced && b.Press > p.Pinned * (0.8f + 0.3f * b.Skill)) { /* forced: nobody goes to ground until the squad is there */ if (_w is not null && open && Crawls(i, ref b, q, in t, think)) return; /* v0.3.1 (plan 05 H8 step 7): pinned in the open, he crawls to cover near by */ if (b.Act != Act.TakeCover) fx.Decide(i, false, Choice.TakeCover, Why.Pinned, b.X, b.Z); b.Up = false; b.Burst = 0; Do(ref b, Act.TakeCover); return; }
         if (!has && _w is not null && b.Rounds > 0 && SuppressesNow(i, q) && b.Role != Role.Flamer) { SuppressFire(i, ref b, w, q, fx); return; } // v0.1.2 (sergeant W5): where the crowd went out of sight
         b.Alert = has ? b.Dice.Range(1.2f, 2.4f) : b.Alert - Dt; if (has) { if (b.InTrench && !b.Up) { b.Up = true; b.Cool = MathF.Max(b.Cool, 0.3f); } if (b.Role == Role.Flamer) Flames(i, ref b, w, fx); else Shooting(i, ref b, w, q, fx); return; } // the flamer: BattleSim.Flame.cs
         // Nothing to shoot at: one in three watches, the rest keep their heads down while there is danger.
@@ -71,6 +73,12 @@ public sealed partial class BattleSim
         const float dt = 0.25f; var full = p.Nerve + (b.Skill - 1) * 30 + (q.Ammo < 0.15f ? -15 : 0) + (Step(b.Level)?.Nerve ?? 0); /* veterans: steadier (war.json veterancy) */ var leader = q.Leader >= 0 && _s[q.Leader].Alive && !_s[q.Leader].Down && MathF.Abs(_s[q.Leader].X - b.X) + MathF.Abs(_s[q.Leader].Z - b.Z) < 22;
         if (b.Threat >= 0) b.Nerve -= p.Near * dt * (CountNear(b.X, b.Z, 5, Side.Bugs) is var n ? MathF.Min(4, 0.5f + n * 0.5f) : 1) * (2 - b.Skill) * (leader ? 0.7f : 1);
         else if (b.Nerve < full) b.Nerve += (p.NerveBack * (q.Near == 0 ? 1 : 0.4f) + (leader ? p.LeaderBack : 0)) * dt;
+        if (_w is null || b.Side != Side.Humans) return;
+        // v0.3.1 (plan 05 M-h): a big wave in range drains him too (more of them than of us, the more the worse, less with his leader); friends close by steady him; covering fire frees the pinned.
+        if (q.Crowd > q.Able && q.Able > 0) b.Nerve -= MathF.Max(0, p.CrowdFear) * MathF.Min(3, (q.Crowd - q.Able) / (float)q.Able) * dt * (leader ? 0.7f : 1);
+        var mates = 0; var firing = false; for (var o = q.First; o < q.First + q.Count; o++) { if (o == b.Slot + q.First) continue; ref var m = ref _b[o]; if (!m.Able || m.Broken) continue; var d2 = (m.X - b.X) * (m.X - b.X) + (m.Z - b.Z) * (m.Z - b.Z); if (d2 < 36) mates++; if (d2 < 225 && m.Act == Act.Fire) firing = true; }
+        if (b.Threat < 0 && b.Nerve < full) b.Nerve += MathF.Max(0, p.FriendsBack) * MathF.Min(3, mates) * dt;
+        var me = q.First + b.Slot; if ((uint)me < (uint)_fadeFast.Length) _fadeFast[me] = (byte)(leader || firing ? 1 : 0);
     }
 
     private float Distance(ref Body b, int other) { ref var s = ref _s[other]; float dx = s.X - b.X, dz = s.Z - b.Z; return MathF.Sqrt(dx * dx + dz * dz) - _d.Kinds[s.Kind].Radius; }
@@ -95,7 +103,8 @@ public sealed partial class BattleSim
         {
             var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > w.Most || d > from * (gun ? 1.35f : marks ? 2 : 1) * (open ? 1.25f : 1)) continue;
             var off = MathF.Abs(Angle(arc, MathF.Atan2(dx, dz))); var score = d + (off > _d.Squads.Arc && d > 25 ? gun ? 70 : 30 : 0) + (Dice.Mix((ulong)i * 31 + (ulong)t) & 31) * (d > 30 ? 1 : 0.2f);
-            if (s.Kind == BeadleKind) score -= marks ? 400 : 35; else if (s.Kind is PorterKind or MasonKind) score += 70; /* v0.1.2 bugart: the Builder bug kept its place in the men's choice when it got its own body */ else if (_w is null && s.Kind is Shoveller or BierKind) { var side = MathF.Abs(Angle(s.Yaw, MathF.Atan2(-dx, -dz))); score += side < 0.9f ? gun ? 15 : 45 : -10; } /* the first battle keeps its own choice; a war reckons every plate (Hurts) */
+            if (s.Kind == BeadleKind) score -= marks ? 400 : _w is null ? 35 : MathF.Max(0, Sg.PsybugRifle); /* v0.3.1 (plan 05 M-i, Q10): in a war only the marksman picks out the Psybug */ else if (s.Kind == ChrismKind) score += marks ? _d.Squads.PickChrismMarksman : _d.Squads.PickChrism; /* 06 A.10: the Medbug next */
+            else if (_w is not null && (uint)(t - FirstBug) < (uint)_hullAt.Length && _tick - _hullAt[t - FirstBug] < 10) score -= MathF.Max(0, _d.Escort.HullPull); /* 05 M-q: a bug at one of our vehicles' hull first */ else if (s.Kind is PorterKind or MasonKind) score += 70; /* v0.1.2 bugart: the Builder bug kept its place in the men's choice when it got its own body */ else if (_w is null && s.Kind is Shoveller or BierKind) { var side = MathF.Abs(Angle(s.Yaw, MathF.Atan2(-dx, -dz))); score += side < 0.9f ? gun ? 15 : 45 : -10; } /* the first battle keeps its own choice; a war reckons every plate (Hurts) */
             if (b.Role != Role.Flamer && _w is not null) { var hurt = Hurts(w, t, dx, dz, d); score += hurt <= 0.02f ? NoHurt : (1 - hurt) * 40; } /* v0.1.3 (orders, playtest #9): a bug his rounds can hurt from where he stands first; one whose plate turns them only when there is nothing else */ if (t == b.Target) score -= 14; if (t == given) score -= Given; if (gun && s.Kind == Hurrier) score -= 6;
             if (score < s1) { s3 = s2; three = two; s2 = s1; two = one; s1 = score; one = t; } else if (score < s2) { s3 = s2; three = two; s2 = score; two = t; } else if (score < s3) { s3 = score; three = t; }
         }
@@ -135,7 +144,7 @@ public sealed partial class BattleSim
     {
         if ((b.PartsLost & 1) != 0 && b.Side == Side.Humans && b.Role is not Role.Driver) { Do(ref b, Act.Idle); return; } // v0.3.1 (contract; v031-melee, plan 07 B.3): a snapped weapon can't fire
         ref var s = ref _s[b.Target]; var to = MathF.Atan2(s.X - ox, s.Z - oz); b.AimYaw = b.Yaw = Turn(b.Yaw, to, 6 * Dt); if (b.Cool > 0 || MathF.Abs(Angle(b.Yaw, to)) > 0.08f) { if (b.Act != Act.Fire || b.ActTime > 0.35f) Do(ref b, Act.Aim); return; }
-        if (b.Burst <= 0) { b.Burst = w.Burst == 1 ? 1 : b.Dice.Below(w.Burst) + w.Burst / 2 + 1; b.Fire = 1; b.Act = Act.Fire; b.ActTime = 0; } else b.Fire += w.Shots * Dt;
+        if (b.Burst <= 0) { b.Burst = w.Burst == 1 ? 1 : b.Dice.Below(w.Burst) + w.Burst / 2 + 1; b.Fire = 1; b.Act = Act.Fire; b.ActTime = 0; if (b.Role == Role.Gunner && (uint)i < (uint)_gunBursts.Length) _gunBursts[i]++; /* v0.3.1 (plan 05 L4): his bursts from this post */ } else b.Fire += w.Shots * Dt;
         while (b.Fire >= 1 && b.Burst > 0 && b.Rounds > 0) { b.Fire -= 1; b.Burst--; if (!Shot(i, ref b, b.Target, w, b.Dice.Unit(), fx, ox, oz, oy)) { b.Burst = 0; b.Target = -1; b.Cool = 0.3f; return; } }
         if (b.Burst <= 0) { float dx = s.X - ox, dz = s.Z - oz; b.Cool = w.Burst == 1 ? (1 / w.Shots + w.Pause) * b.Dice.Range(0.7f, 1.5f) / b.Skill * (dx * dx + dz * dz < 900 ? 0.7f : 1.2f) : w.Pause * b.Dice.Range(0.6f, 1.6f); }
     }

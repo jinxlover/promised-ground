@@ -10,7 +10,7 @@ public sealed partial class BattleData
     /// pulls the lanyard, a mortar's loader lets the bomb go, the rest duck), counted out of the reload. Seconds after a shot: Ears (all stay ducked), Pull (the layer's follow-through),
     /// Swab (the loader at the breech), Lift (the carrier takes a shell), Carry (he brings it over), Load (the loader rams it home), Spot (the commander points).</summary>
     public sealed record GunCrewData(float[][]? Howitzer = null, float[][]? Mortar = null, float Ready = 1.0f, float Ears = 0.6f, float Pull = 0.5f, float Swab = 3.6f, float Lift = 2.0f, float Carry = 2.4f,
-        float Load = 1.8f, float Spot = 3.0f, /* v0.3.1 (contract) */ float BreakAt = 40, float QuietBack = 20)
+        float Load = 1.8f, float Spot = 3.0f, /* v0.3.1 (contract) */ float BreakAt = 40, float QuietBack = 20, /* v0.3.1 (infantry review) */ float DragBack = 6, float RescueCalm = 2)
     {
         public const int Layer = 0, Loader = 1, Ammo = 2, Commander = 3, HandOver = 4, Jobs = 4;
         /// <summary>The posts of a gun kind; a missing or short list falls back to standing round the axle.</summary>

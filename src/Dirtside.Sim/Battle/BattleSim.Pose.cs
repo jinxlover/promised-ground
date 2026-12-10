@@ -48,10 +48,19 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Self-care's only say over the pose: lower as fire gets heavier (stand, crouch, prone), never back up. Not while a forced order runs. Writes only him.</summary>
-    private void LowerPose(ref Body b)
+    private void LowerPose(ref Body b, Squad q)
     {
         var sc = _d.SelfCare; if (sc is null) return;
         if (b.Press > sc.Prone && b.Pose != BodyPose.Prone) b.Pose = BodyPose.Prone; else if (b.Press > sc.Crouch && b.Pose == BodyPose.Stand) b.Pose = BodyPose.Crouch;
+        // v0.3.1 (plan 05 L2): a wave in range takes him at least as low as selfCare.crowdPose (never back up); the sergeant keeps his own pose.
+        if (_w is not null && q.Near + q.Crowd > 0 && b.Role != Role.Leader) { var low = string.Equals(sc.CrowdPose, "prone", StringComparison.OrdinalIgnoreCase) ? BodyPose.Prone : string.Equals(sc.CrowdPose, "crouch", StringComparison.OrdinalIgnoreCase) ? BodyPose.Crouch : BodyPose.Stand; /* no garbage each tick */ if (low == BodyPose.Prone && b.Pose != BodyPose.Prone) b.Pose = BodyPose.Prone; else if (low == BodyPose.Crouch && b.Pose == BodyPose.Stand) b.Pose = BodyPose.Crouch; }
+    }
+
+    /// <summary>v0.3.1 (plan 05 H8 step 3): the halted half of a bounding squad takes a pose from the pressed mix, never standing; once each change-over (PoseAt keeps the turn's tick).</summary>
+    private void HaltPose(ref Body b, Squad q)
+    {
+        b.PoseAt = q.TeamsAt; if (OwnPose(b) is { } own && own != BodyPose.Stand) { b.Pose = own; return; } var mix = _d.Poses?.Pressed; float c = MathF.Max(0, mix?.Crouch ?? 1), r = MathF.Max(0, mix?.Prone ?? 0);
+        b.Pose = c + r <= 0 || b.Dice.Unit() * (c + r) < c ? BodyPose.Crouch : BodyPose.Prone;
     }
 
     /// <summary>A man out of cover with nothing to shoot: his act for his kept pose. Aim while there is danger, else Idle; the picture shows either in his pose (no ducking up and down).</summary>
