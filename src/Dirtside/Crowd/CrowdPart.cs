@@ -165,7 +165,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         _c = c; _infos = [.. c.Sim.Kinds]; _kindOf = new int[_infos.Length]; var kinds = new List<CrowdKind>(); static void Say(string s) => Console.WriteLine($"crowd: {s}"); var made = new CrowdKind?[_infos.Length];
         Parallel.For(0, _infos.Length, i => { if (!_infos[i].IsPlace) made[i] = CrowdKind.Load(_infos[i], Say); });
-        for (var i = 0; i < _infos.Length; i++) { _kindOf[i] = made[i] is null ? -1 : kinds.Count; if (made[i] is { } k) kinds.Add(k); }
+        for (var i = 0; i < _infos.Length; i++) { _kindOf[i] = made[i] is null ? -1 : kinds.Count; if (made[i] is { } k) { kinds.Add(k); k.Grows = _infos[i].Side == Side.Bugs; } } // v0.3.1 (v031-medbug): bugs' parts grow back
         // Build 5 (item 20): the Sower, a truck the rules mark (BodyView.Look 1), drawn as its own kind with its rack riding it (CrowdPieces.cs), its rods and legs (SowerParts).
         _sowerOf = Array.FindIndex(_infos, k => k.Name == "truck" && !k.IsPlace); if (_sowerOf >= 0) { _sower = kinds.Count; kinds.Add(CrowdKind.Sower(_infos[_sowerOf], Say)); }
         _heap = kinds.Count; var items = c.Sim.Items.Select((name, i) => $"{i}:{name}").ToArray(); kinds.Add(CrowdKind.Bake(new KindInfo("load", Side.Nobody, false, 0.5f, 0.5f, items, []), CrowdKind.Heap() with { Looks = items.ToDictionary(s => s, ItemLook) }, Say));
@@ -379,11 +379,11 @@ public sealed unsafe partial class CrowdPart : ILivePart
             if (bodies[i].Carrier < 0) { slot.Carrier = -1; continue; }
             var on = Find(bodies[i].Carrier); if (on == _slotOfBody[i]) on = -1;
             if (on != slot.Carrier) { if (on >= 0 && slot.Carrier < 0 && bodies[i].Act == Act.Dead && _liftedCount < _lifted.Length) _lifted[_liftedCount++] = new Lifted(bodies[i].Id, slot.X1, slot.Z1); slot.Carrier = on; slot.Seat = 255; } // Build 4: the remains go with it; the gore takes up its pieces
-            if (on < 0) continue; if (bodies[i].Kind == _medbugInfo && _medbugInfo >= 0) slot.Seat = 63; // v0.3.1 (v031-medbug): a Medbug clings at the back point, and keeps the last seat so no rider sits on it
+            if (on < 0) continue; if (bodies[i].Kind == _medbugInfo && _medbugInfo >= 0) slot.Seat = (byte)(BackSeat(_slots[on].Kind) is >= 0 and var bs ? bs : 63); // v0.3.1 (v031-medbug): a Medbug clings at the back point and keeps the seat there (riders never take it or the one beside it: BackSeats)
             if (_riderCount == _riders.Length) { Array.Resize(ref _riders, _riderCount * 2); Array.Resize(ref _riderPlace, _riders.Length); } _riderPlace[_riderCount] = bodies[i].Slot; _riders[_riderCount++] = _slotOfBody[i]; _seats[on] = 0;
         }
         for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Carrier >= 0 && s.Seat < 64) _seats[s.Carrier] |= 1ul << s.Seat; }
-        for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64 || s.Carrier < 0) continue; var free = BenchSeat(s.Carrier, _riderPlace[r]) is >= 0 and var bench ? bench : BitOperations.TrailingZeroCount(~_seats[s.Carrier]); /* Build 5: his own seat on the benches */ s.Seat = (byte)Math.Min(free, 63); _seats[s.Carrier] |= 1ul << s.Seat; }
+        for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64 || s.Carrier < 0) continue; var free = BenchSeat(s.Carrier, _riderPlace[r]) is >= 0 and var bench ? bench : BitOperations.TrailingZeroCount(~(_seats[s.Carrier] | BackSeats(_slots[s.Carrier].Kind))); /* v0.3.1 (v031-medbug): the Medbug's seats on a bug's back are kept free */ /* Build 5: his own seat on the benches */ s.Seat = (byte)Math.Min(free, 63); _seats[s.Carrier] |= 1ul << s.Seat; }
     }
 
     /// <summary>Big bodies don't stand inside each other: those the rules let overlap are moved apart, in the picture only, by a share of it each tick and

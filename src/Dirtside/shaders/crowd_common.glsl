@@ -107,8 +107,9 @@ vec3 crowdGrow(CrowdBody b)
 {
     uint z = b.bits.z, part = z >> 16 & 15u;
     if (part == 0u || (z >> 8 & 255u) != 0u || inPart != part - 1u) return inPosition;
-    vec3 root = crowdRows[pc.kind.x - 16 + int(part - 1u)].xyz;
-    return root + (inPosition - root) * (0.06 + 0.94 * float(z >> 20 & 255u) / 255.0);
+    vec4 root = crowdRows[pc.kind.x - 16 + int(part - 1u)];
+    if (root.w < 0.5) return inPosition; // not a bug kind (CrowdKind.Grows): another kind's bits there (the Ox hull's belt feed) are not a growing part
+    return root.xyz + (inPosition - root.xyz) * (0.06 + 0.94 * float(z >> 20 & 255u) / 255.0);
 }
 // The one expression for where a vertex is now, shared by every pass that must agree to the bit.
 vec3 crowdWorld(CrowdBody b, mat3x4 m) { return crowdSunk(b, crowdTurn(b.turn, (vec4(crowdGrow(b), 1.0) * m) * b.place.w)) + b.place.xyz; }
