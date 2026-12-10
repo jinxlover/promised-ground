@@ -43,14 +43,14 @@ public sealed partial class BattleSim
     {
         var m = _hive; var e = m.Saw; if (e.At.Length == 0) return; var s = _w!.Squares.At(x, z); var fresh = e.At[s] == 0 || _tick - e.At[s] > Fresh || e.By[s] != by;
         if (e.At[s] != _tick || e.By[s] != by) { e.At[s] = _tick; e.Men[s] = 0; e.Wheels[s] = false; e.X[s] = x; e.Z[s] = z; e.By[s] = by; } e.Men[s] = (ushort)Math.Min(60000, e.Men[s] + men); e.Wheels[s] |= wheels;
-        if (fresh) NewsFor(by); if (by == 0) ToMind(s);
+        if (fresh) { NewsFor(by); if (s < e.Uses.Length) e.Uses[s] = (ushort)Math.Min(65535, e.Uses[s] + 1); /* v0.3.3 (v033-pit): one more separate time we were seen there (a used way, for its Lychs) */ } if (by == 0) ToMind(s);
     }
 
     /// <summary>A square of the stamped sightings goes into the Hive's own copy (if newer).</summary>
     private void ToMind(int s)
     {
         var e = _hive.Saw; var h = _hive.Mind; if (e.At[s] < h.At[s]) return; if (e.At[s] != h.At[s] && (h.At[s] == 0 || e.At[s] - h.At[s] > Fresh) && e.Men[s] > 0) _hive.News++;
-        h.At[s] = e.At[s]; h.Men[s] = e.Men[s]; h.Wheels[s] = e.Wheels[s]; h.X[s] = e.X[s]; h.Z[s] = e.Z[s];
+        h.At[s] = e.At[s]; h.Men[s] = e.Men[s]; h.Wheels[s] = e.Wheels[s]; h.X[s] = e.X[s]; h.Z[s] = e.Z[s]; if (s < e.Uses.Length && s < h.Uses.Length) h.Uses[s] = Math.Max(h.Uses[s], e.Uses[s]); // v0.3.3 (v033-pit): the separate sightings reach the Hive with the rest
     }
 
     /// <summary>A building of ours seen (standing or fallen), by one who holds it as <paramref name="by"/>.</summary>
