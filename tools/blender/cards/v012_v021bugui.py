@@ -59,7 +59,7 @@ def cards(k):
         k.load("bug_verger", (0, 0, 0), yaw=0)
         for name, at, yaw in VERGER_HOUSE:
             if os.path.exists(os.path.join(ROOT, "assets", "models", f"bug_{name}.glb")): k.load("bug_" + name, at, yaw=yaw)
-        _normals()
+        _normals(); k.look_shell("bug_verger")  # its blue-black ore, as the game colours it
 
     out = {"building." + n: place(n) for n in kinds if os.path.exists(os.path.join(PLACES, n + ".place"))}
     out["make.nest"] = make_nest

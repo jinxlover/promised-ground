@@ -20,7 +20,7 @@ VERGER = dict(ts=3.0, walk=(WALK, 3.2, .74, .075), run=(RUN, 2.3, .62, .09), bob
 
 def build():
     S = 6.0; B = Bug("bug_verger", S, ((1.85, 1.70), (1.70, 1.55), (1.65, 1.7))); g = B.rig; B.band = 1.35; B.export = EXPORT
-    B.looks = dict(LOOKS, plain=LOOKS["heavy"])                   # its shell is always plain (the rules): the plain look is its own blue-black heavy ore
+    B.looks = dict(LOOKS, plain=ORE, heavy=ORE)                  # its shell is always plain (the rules): the plain look is its own blue-black heavy ore
     line = CubicSpline([0, .20, .40, .58, .78, 1], [A(3.90, 0, 2.70), A(2.50, 0, 3.10), A(.55, 0, 3.28), A(-1.35, 0, 3.05), A(-3.55, 0, 2.42), A(-5.60, 0, 1.70)], axis=0); X = lambda s: line(np.asarray(s))
     g.add("body", None, (.20, 0, 2.55)); g.add("abd_a", "body", (-1.50, 0, 2.60)); g.add("abd_b", "abd_a", (-3.50, 0, 2.20)); g.add("neck", "body", (2.95, 0, 2.55)); g.add("head", "neck", (3.85, 0, 2.30))
     def w(P):
@@ -58,6 +58,9 @@ def build():
     collar(B)
     fl = B.by("flesh").surf; rn = np.random.default_rng(5); h0 = hairs(B, fl, "abd_b", None, [(.5 + x, v, rn.uniform(.6, 1.2)) for x in (.24, -.24, .30, -.30) for v in (.88, .92, .96)], .70, .018, name="ha", lean=.6)
     finish.gore(B); B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, ACTS, 10.0, 7.0, {"load": "plate_3", "mouth": "head"}); return B
+
+# its own heavy ore, blue-black (GAME_BIBLE 8.42), the worn edges a paler blue-grey: shell (linear), roughness, metal, wear. The shared "heavy" look is a neutral dark grey.
+ORE = ([.024, .031, .056], .32, .35, [.30, .35, .44])
 
 EYES = [(.215, .30, .085), (.250, .36, .072), (.285, .28, .062)]    # high on the back corners of the head, above the boards: none look forward
 
