@@ -145,4 +145,28 @@ public sealed partial class BattleSim
         for (var p = 0; p < 4; p++) { var i = SlotOf(ManOf(l, p)); if (i < 0) continue; ref var b = ref _b[i]; if (InDanger(b.X, b.Z) || b.Threat >= 0 && _s[b.Threat].Alive && Distance(ref b, b.Threat) < 2.4f) return true; }
         return false;
     }
+
+    /// <summary>By squad: the crate (its Number + 1, 0 none) its team set down for bugs or a shell, and when; they take it up again once it is quiet there (selfCare.handsBack).</summary>
+    private int[] _crateBack = [], _crateBackAt = [];
+    private void CrateLater(in CrateLift l)
+    {
+        if (_crateBack.Length != Infantry) { _crateBack = new int[Infantry]; _crateBackAt = new int[Infantry]; } if ((uint)l.Squad >= (uint)_crateBack.Length || l.Crate < 0) return;
+        _crateBack[l.Squad] = l.Crate + 1; _crateBackAt[l.Squad] = (int)_tick;
+    }
+
+    /// <summary>Once a second, one thread: a team that set its crate down takes it up again (the squad's own Get crate) after selfCare.handsBack seconds with no bug it sees within
+    /// selfCare.handsFlee of it and no danger on it, while the squad stands (not on a move, not forced) and carries nothing else. Gone or taken: forgotten.</summary>
+    private void CratesAgain()
+    {
+        var sc = _d.SelfCare; if (_w is null || sc is null || _crateBack.Length != Infantry) return; var reach = MathF.Max(0, sc.HandsFlee);
+        for (var k = 0; k < Infantry; k++)
+        {
+            if (_crateBack[k] == 0) continue; var q = _squads[k]; var crate = Find(_crateBack[k] - 1);
+            if (crate is null || crate.Ruin || !crate.Stands || KindOf(crate).Does != Purpose.Crate || q.Able == 0 || q.Trade != Trade.Soldiers || LiftOfSquad(k) >= 0) { _crateBack[k] = 0; continue; }
+            var near = InDanger(crate.X, crate.Z); for (var n = 0; n < q.SeenN && !near; n++) { ref var t = ref _s[q.Seen[n]]; near = t.Alive && (t.X - crate.X) * (t.X - crate.X) + (t.Z - crate.Z) * (t.Z - crate.Z) < reach * reach; }
+            if (near) { _crateBackAt[k] = (int)_tick; continue; }
+            if (_tick - _crateBackAt[k] < sc.HandsBack * ISimView.TicksPerSecond || q.Forced || q.Order is Order.Reinforce or Order.Counter or Order.FallBack || q.Band >= 0 && q.Band != q.I) continue;
+            _crateBack[k] = 0; FetchOrder(new Dirtside.Sim.Order(OrderKind.Fetch, k, crate.Takes, 0, What: crate.Number));
+        }
+    }
 }
