@@ -1012,6 +1012,49 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 
 The humans mend their men to send them back; the bugs heal what can be healed, and grow back what was lost, to keep the household whole.
 
+
+### 8.32 v0.3.2 (workers): labourers by hand, the crew number, carry here, idle labourers, the Mend box, research that keeps its progress, written before anything is modelled (10 December 2026)
+*Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.33 v0.3.2 (field): land mines, the fall-back flag, flares, the depot running short, written before anything is modelled (10 December 2026)
+*Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.34 v0.3.2 (guns): Hold line, Walk, the gun taken by hand, the gunner's sight, the Ox's three heads, written before anything is modelled (10 December 2026)
+*Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.35 v0.3.2 (orbit): calls from orbit, the shells, the craft, the marker, the drops, written before anything is modelled (10 December 2026)
+*Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.36 v0.3.2 (bugs): the summons, the answer from below, the patrol, written before anything is modelled (10 December 2026)
+*Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.37 v0.3.2 (ragdoll): dead bugs fall as bodies, written before anything is modelled (10 December 2026)
+*Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.38 v0.3.2 (playtest): rules made plain, written before anything is modelled (10 December 2026)
+*Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 

@@ -331,6 +331,23 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 
 **On the ground:** the link's circles (purple), each household's Beadle circle (amber), a dim ring over a chosen household with no Beadle, and a red cross under the mouse where an order would be out of reach.
 
+## 1h. v0.3.2
+**Keys settled by the v0.3.2 contract (each acts once its track lands):** **Y** (Classic) or **Caps Lock** (W A S D) lights the call bar for calls from orbit; while it is lit **1 to 4** pick a call (not the groups). While artillery is aimed (G), **Z** field, **C** walk, **V** hold line (they share the formation keys on purpose: the formations act only when nothing is aimed). **/** is the next idle labourer (Ctrl+/: all). The bug player's household **Patrol** stays on **P**. No other new keys: every other new thing is a click or a panel button.
+
+Each track writes its own part below, under its own heading, and nothing else in this section.
+
+### 1h.1 v032-playtest: the map, the hand, the speed
+
+### 1h.2 v032-workers: labourers by hand, idle labourers, research, the Mend box
+
+### 1h.3 v032-field: mines, the fall-back flag, flares, depots
+
+### 1h.4 v032-guns: Hold line, Walk, a gun by hand, the Ox's shells
+
+### 1h.5 v032-orbit: calls from orbit
+
+### 1h.6 v032-bugs: the bug player's Summon and Patrol
+
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.
 
@@ -346,13 +363,13 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 **Menu > Keys** (v0.1.1) shows only the keys you can change: the commander's, then "Direct control". "Camera control:" with the two key pictures, the one in use lit. Click a key, press another. If it is taken, the menu says by what and offers to swap. **Reset to default keys** at the bottom puts every key back for the layout in use. The note that named another game is gone.
 
 **Checked, one by one. Letters mean one thing at a time:**
-- **Normal.** Orders use A B F G H M O P S Z X C V; T is direct control and I the research tree. The camera uses Q and E. R and Y are free in Classic.
+- **Normal.** Orders use A B F G H M O P S Z X C V; T is direct control and I the research tree. The camera uses Q and E. R is free in Classic (v0.3.2: Y is the calls from orbit; in W A S D, Caps Lock).
 - **E (v0.1.2, the owner).** With soldiers or Engineers selected, E is **Entrench** (Shift+E: once there) and the view does not turn at all; with nothing selected E turns the view. Stances: **[** stand, **]** crouch, **\** lie down. Engineers given jobs or moves with Shift do them in order, first to last.
 - **Who wins a key** (Build 4): direct control first (its own keys, above), then hide mode, the build bar, the hands, the menu.
 - **Build bar open.** Its letters win: R T, F G H J, Z X C V N M. B or Esc closes it. The bar has a clear frame and the other order buttons go grey. **Its letters avoid W A S D, Q, E and Y, so the view and Stop always work in both layouts.** The bar closes by itself after placing a building (unless Shift is held). **Trench lines and banks:** click where it begins, then each click puts a piece down and the next starts at its end. Ends snap onto lines of the same kind (6 m); Shift: straight on or in 15 degree steps from the piece before; Ctrl: no snapping; right click or Esc ends the line, and again puts the tool away. The bar also closes when the selection changes, on a right click on the ground, and when the selected squad is attacked.
 - **Building or making.** A letter for a building only picks it up. Nothing is spent until the click. For people and guns the letter orders one, the bar stays open, and a right click on the picture takes one back.
 - **Placing a building.** The bar's letters are off. R turns it a quarter, Shift+R back; hold right and drag to aim it, Shift+click to place more (v0.1.1, no rows). Grid things (belts, inserters) turn a quarter at a time with R while their ghost is in hand. Works: drag a belt piece; R turns an inserter or machine; Deconstruct removes belts and inserters. Power: no letter; poles show their reach while a power thing is the tool or selected, and with Alt.
-- **Aiming guns.** Z X C V pick the shape (Field, Spot, Walk, Hold), B is smoke, N the next shell. O still means fall back and drops the aim.
+- **Aiming guns.** Z X C V pick the shape (Field, Spot, Walk, Hold), B is smoke, N the next shell. (v0.3.2: Z field, C walk, V hold line are built; X stays free: Spot isn't in the game.) O still means fall back and drops the aim.
 - **ARTILLERY.md must change in the same build.** Its keys 1 to 4, T for next shell, Space for again and Shift for keeping a point all clash. *Again* and *keep this point* become small buttons by the cursor.
 - **Numbers** are always groups.
 - **Shift** on a click or order means *next*, on a number *add*. It also speeds up the camera keys, which disturbs nothing.
