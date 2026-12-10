@@ -247,6 +247,8 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
             if (WarYard.DrawsBoxes(k)) { var lot = Spare(); _shaper.Shape(c.Sim, Whole(v.Id, v.Kind, v.X, v.Z, v.Yaw), k, lot, Radius(c, v.Kind)); _queued.Add((lot, v.Id, v.Built, seed, v.Waiting)); }
             if (v.Kind < _ofSim.Count && _ofSim[v.Kind] is { Model: not null }) _queuedModels.Add((v.Id, v.Kind, (float)v.X, (float)v.Z, v.Yaw, v.Built, seed, v.Waiting));
         }
+        // v0.3.3 (v033-ages): a section's landing spot, kept while its step is researched and while it falls: its ghost, amber (waiting). No ring, no ping. Our side only (the bugs see Age 0).
+        if (_war is { } aw && aw.Ages is { Stage: 1 or 2, Age: > 0 } ag && (uint)ag.Kind < (uint)_simOf.Length && _simOf[ag.Kind] >= 0) _queuedModels.Add((-1, _simOf[ag.Kind], ag.X, ag.Z, ag.Yaw, 0, 0, true));
         // Lines ordered and not finished: each stretch not yet dug or built, as its ghost (Build 5 item 6: stretches go in any order).
         if (_war is null) return; var n = _war.CopyBuildings(_all); var step = 10f; var least = 6f; var fox = 2f; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } d2 }) { step = MathF.Max(1, d2.Builders.LineStep); least = d2.Builders.StretchLeast; fox = MathF.Max(0.5f, d2.DigIn.Foxhole); }
         for (var i = 0; i < n; i++)

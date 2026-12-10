@@ -676,6 +676,8 @@ PLACE_PIECES |= {"land_mine_armed", "land_mine_found", "land_mine_hole", "fallba
 # v0.3.2 (v032-orbit, tools/blender/war/build_drops.py): the drops from orbit as they stand, and the ammunition drop's bay pieces (no ruin of their own)
 PLACE_CLASS.update({"drop_crate": "medium", "kit_crate": "medium", **{k: "medium" for k in ("drop_crate_box", "drop_crate_cartridges", "drop_crate_shells", "drop_crate_rockets")}})
 PLACE_PIECES |= {"drop_crate_box", "drop_crate_cartridges", "drop_crate_shells", "drop_crate_rockets"}
+# v0.3.3 (v033-ages): the ship's sections (tools/blender/humans/build_war.py) and the Hive's grown works (tools/blender/bugworks/build_works.py), with their ruins
+PLACE_CLASS.update({k: "large" for k in ("section_quarters", "section_foundry", "section_mast", "turning_place", "hearth", "moulting_hall")})
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 
@@ -791,7 +793,7 @@ def selftest_places():
 # v0.1.1 (track bugart, plan A1 4.2): the bug works. Grown, packed and resin-set: their own layers, their growth order in each
 # vertex's Spare byte (growth << 3 | optional group), one mark that is not wild ground, only thin tips past the height.
 BUG_KINDS = ("hive", "hive_pit", "hive_garden", "bug_burrow", "psy_tower", "bug_hole")
-BUG_MORE = ("warren_",)              # v0.1.2 (warrenart): the Warrens, their ruins, the eggs and young are bug works too (not required kinds)
+BUG_MORE = ("warren_", "turning_place", "hearth", "moulting_hall")   # v0.1.2 (warrenart): the Warrens, their ruins, the eggs and young are bug works too (not required kinds); v0.3.3 (v033-ages): the grown works
 BUG_LAYERS = {"turf", "paste", "shell", "copperrib", "resin", "sap", "blackglass"}
 SHARED_LAYERS = {"earth", "lumps"}   # dug earth and broken ore belong to both sides
 WILD_LAYERS = {"turf", "earth"}      # what reads as more land from far off

@@ -166,7 +166,7 @@ public sealed class WarBar : IPlayPart
     /// <summary>v0.1.8 (ui, lead's note 8): a line's card, before it is picked, says how it is laid (a drag does nothing); made once a kind. Once in hand, the panel's help line says it.</summary>
     private const string LineHow = "Click where it begins, then click each piece. Right click: end.";
     private readonly Dictionary<int, string> _cardMeans = [];
-    private string CardMeans(in BuildingInfo k) { if (!k.Does.IsLine()) return k.Means; if (!_cardMeans.TryGetValue(k.Number, out var s)) _cardMeans[k.Number] = s = k.Means == "" ? LineHow : k.Means + " " + LineHow; return s; }
+    private string CardMeans(in BuildingInfo k) { if (k.Does == Purpose.Growth) return GrowthMeans(k); /* v0.3.3 (v033-ages) */ if (!k.Does.IsLine()) return k.Means; if (!_cardMeans.TryGetValue(k.Number, out var s)) _cardMeans[k.Number] = s = k.Means == "" ? LineHow : k.Means + " " + LineHow; return s; }
     private void Trench(PlayContext c) { foreach (var k in _kinds) if (k.Does == Purpose.Trench && k.By("squad")) { Pick(c, k); Say("Click where the trench begins, then each piece"); return; } }
     /// <summary>v0.3.3 (v033-panel, H05): a rifle squad's Build (B, or the panel's button). Its list opens above the panel, as every builder's does, with the trench line already in hand,
     /// so B then a click still digs a trench; a click on the barbed wire tile takes the wire instead. Again (the list open, or something in hand): everything closes. Was: B and a Trench
@@ -233,7 +233,18 @@ public sealed class WarBar : IPlayPart
     private static string? Improves(in BuildingInfo k) => k.Improves is { Length: > 0 } f ? f : null;
 
     private static Vector2 Ahead(float yaw) => new(MathF.Sin(yaw), MathF.Cos(yaw));
-    private Order Plan(in BuildingInfo k, Vector2 at, Vector2 to, byte dir = 0) => new(OrderKind.Build, -1, at.X, at.Y, to.X, to.Y, k.Number, Dir: dir, Force: _over >= 0 && !k.Does.IsLine()); // Force: built over one of ours (Improve)
+    /// <summary>v0.3.3 (v033-ages): a work of the Hive on the Grow bar: the dead it needs ("Dead home 210 / 400") when it is the next; "Grown" when the Hive has grown it; else why not
+    /// (growing already, or the one before it first). Made again when they change.</summary>
+    private string GrowthMeans(in BuildingInfo k)
+    {
+        var n = _war is IBugWar bw ? bw.BugSummary : default; var key = (k.Number, n.GrowNext, n.DeadHome, n.DeadNeed, n.Growing >= 0, n.Grown); if (key == _growKey) return _growMeans; _growKey = key;
+        var grows = _war is null ? 0 : AgesWords.GrowthOf(_war, k.Number); // the growth this work brings (hive.json growths.rows order)
+        return _growMeans = grows > 0 && grows <= 1 + n.Grown ? BugUi.Why("grown") : n.Growing >= 0 ? BugUi.Why("growing") : n.GrowNext != k.Number ? BugUi.Why("growth")
+            : $"{BugUi.Word("panel.dead", "Dead home")} {n.DeadHome} / {n.DeadNeed}"; // the bugs' own words (data/bug_names.json)
+    }
+    private (int, int, int, int, bool, int) _growKey = (-1, -2, -1, -1, false, -1); private string _growMeans = "";
+
+    private Order Plan(in BuildingInfo k, Vector2 at, Vector2 to, byte dir = 0) => new(k.Does == Purpose.Growth ? OrderKind.Grow /* v0.3.3 (v033-ages): the Hive's next work */ : OrderKind.Build, -1, at.X, at.Y, to.X, to.Y, k.Number, Dir: dir, Force: _over >= 0 && !k.Does.IsLine()); // Force: built over one of ours (Improve)
 
     /// <summary>The numbers for drawing lines: as the battle goes by them now (settings), else war.json's.</summary>
     private static BattleDrawing Drawing(PlayContext c) => c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Drawing : DefaultDrawing;

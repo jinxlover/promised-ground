@@ -33,7 +33,7 @@ public sealed partial class BattleSim
     private void DeconstructOrder(in Told o)
     {
         if (_w is not { } w) return;
-        if (o.Group >= 0) { if (Find(o.Group) is { Side: Side.Humans, Ruin: false } s && s != w.Ship) { if (o.Then) Unmark(s); else Mark(s); } else if (Find(o.Group) is { } h && OpenHole(h)) { if (o.Then) Unmark(h); else MarkHole(h); } return; } // v0.1.1: a bug hole's too
+        if (o.Group >= 0) { if (Find(o.Group) is { Side: Side.Humans, Ruin: false } s && !Fixed(s) /* v0.3.3 (v033-ages): nor a section */) { if (o.Then) Unmark(s); else Mark(s); } else if (Find(o.Group) is { } h && OpenHole(h)) { if (o.Then) Unmark(h); else MarkHole(h); } return; } // v0.1.1: a bug hole's too
         Walk(o.X, o.Z, o.ToX, o.ToZ, o.Then ? MarkDo.Unmark : MarkDo.Mark, default, out _);
     }
 
@@ -58,7 +58,7 @@ public sealed partial class BattleSim
         if (from is From.Everything or From.Building)
             for (var k = 0; k < w.Buildings.Count; k++)
             {
-                var s = w.Buildings[k]; if (s.Side != Side.Humans || s.Ruin || s == w.Ship || from == From.Building && s.Kind != kind || (unmark ? !s.Doomed : s.Doomed)) continue;
+                var s = w.Buildings[k]; if (s.Side != Side.Humans || s.Ruin || Fixed(s) || from == From.Building && s.Kind != kind || (unmark ? !s.Doomed : s.Doomed)) continue;
                 if (!Inside(s, lx, hx, lz, hz) && !(from == From.Building && Over(s, x, z))) continue; Put(at, ref n, s.X, s.Z);
                 if (doing == MarkDo.Mark) Mark(s); else if (doing == MarkDo.Unmark) Unmark(s);
             }
@@ -90,8 +90,8 @@ public sealed partial class BattleSim
         kind = -1; marked = false; var w = _w!;
         var wreck = WreckNear(x, z, 4); if (wreck >= 0) { foreach (ref readonly var r in w.Wrecks.AsSpan()) if (r.Used && r.Number == wreck) marked = r.Doomed; return From.Wrecks; }
         foreach (var s in w.Buildings) if (OpenHole(s) && OnHole(s, x, z)) { marked = s.Doomed; return From.Holes; } // v0.1.1: a bug hole
-        foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && s != w.Ship && s.Long <= 0 && Over(s, x, z)) { kind = s.Kind; marked = s.Doomed; return From.Building; }
-        foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && s != w.Ship && s.Long > 0 && Over(s, x, z)) { kind = s.Kind; marked = s.Doomed; return From.Building; }
+        foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && !Fixed(s) && s.Long <= 0 && Over(s, x, z)) { kind = s.Kind; marked = s.Doomed; return From.Building; }
+        foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && !Fixed(s) && s.Long > 0 && Over(s, x, z)) { kind = s.Kind; marked = s.Doomed; return From.Building; }
         return From.Everything;
     }
 
@@ -113,7 +113,7 @@ public sealed partial class BattleSim
     /// Either way the AI commander leaves the line it was (a deconstructed work is never laid again).</summary>
     private void Mark(Structure s)
     {
-        if (s.Ruin || s.Side != Side.Humans || s == _w!.Ship) return; LeaveAideLine(s);
+        if (s.Ruin || s.Side != Side.Humans || Fixed(s) /* v0.3.3 (v033-ages) */) return; LeaveAideLine(s);
         if (s.Built < 1) { TakeDown(s, 1); return; }
         if (!s.Doomed) { s.Doomed = true; s.Undo = 0; s.Version++; }
     }

@@ -537,12 +537,14 @@ public sealed partial class PlayApp : IKeysHost
     private string? _hideNoteKey; private string _hideNote = "F10: interface back";
 
     private int _knownBugs; private WarNow _warNow; private long _countsAt = -100;
+    /// <summary>v0.3.3 (v033-ages): the colony's age (or the Hive's growth) for the top bar's last cell, asked with the rest; its words.</summary>
+    private AgeNow _agesNow; private readonly AgesWords _agesWords = new();
     /// <summary>The counts at the right of the top bar. In a war: our people as the war counts them, and only the bugs our side knows of (as many as were last seen of each nest), asked every 10 ticks.</summary>
     private int Counts(PlayContext c)
     {
         if (c.War is not { } war) { if (Real is not { } real) return 0; var t = real.Tally; var n = 0; _counts[n++] = new("People", "Ppl", t.Men); if (t.Down > 0) _counts[n++] = new("Down", "Dn", t.Down); _counts[n++] = new("Bugs", "Bugs", t.Bugs, true); return n; }
         if (c.BugsPlayed) return BugCounts(c, war); // v0.2.1: a war played as the bugs counts the Hive (below)
-        if (war.Tick - _countsAt >= 10 || war.Tick < _countsAt) { _countsAt = war.Tick; _warNow = war.War; _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) if (b.Now) _knownBugs += b.Able; } // v0.1.2 (defences W3; 3-hour run issue 3): only bugs seen now
+        if (war.Tick - _countsAt >= 10 || war.Tick < _countsAt) { _countsAt = war.Tick; _warNow = war.War; _agesNow = war.Ages; /* v0.3.3 (v033-ages) */ _knownBugs = 0; if (c.Sight is { } s) foreach (ref readonly var b in s.Bugs) if (b.Now) _knownBugs += b.Able; } // v0.1.2 (defences W3; 3-hour run issue 3): only bugs seen now
         var w = _warNow; if (w.Population != _popUsed || w.PopulationCap != _popCap || w.Labourers != _popLab || w.Soldiers * 4096 + w.Engineers != _popSol)
         {
             _popUsed = w.Population; _popCap = w.PopulationCap; _popLab = w.Labourers; _popSol = w.Soldiers * 4096 + w.Engineers; // v0.1.2 (economy W1): words made again only when a number changes
@@ -551,7 +553,8 @@ public sealed partial class PlayApp : IKeysHost
         _counts[0] = new("Population", "Pop", w.Population, Text: _popText, Icon: "population", Tip: _popTip, Warn: w.Population >= w.PopulationCap); // v0.1.2 (economy W1): used / cap, the hover says who and how much room
         if (w.LabourersIdle != _labFree || w.Labourers != _labAll) { _labFree = w.LabourersIdle; _labAll = w.Labourers; _labText = string.Create(CultureInfo.InvariantCulture, $"{Math.Max(0, w.LabourersIdle)} / {w.Labourers}"); } // v0.1.4 (note 7): free / owned, made again only when a number changes
         _counts[1] = new("Soldiers", "Sol", w.Soldiers); _counts[2] = new("Engineers", "Eng", w.Engineers); _counts[3] = new("Labourers", "Lab", w.Labourers, Text: _labText, Tip: LabTip, Warn: w.LabourersIdle <= 0); _counts[4] = new("Bugs in sight", "Bugs", _knownBugs, true); /* v0.3.2 (playtest, item 7a): it counts those seen now; Records has the war's */
-        return 5; // v0.1.4 (note 7, the owner): no idle-buildings count here; its key still shows the next idle building (WarPanels)
+        _agesWords.Age(war, _agesNow); _counts[5] = new("", "", _agesNow.Age, Text: _agesWords.AgeText, Icon: _agesWords.AgeIcon, Tip: _agesWords.AgeTip); // v0.3.3 (v033-ages): the age, its icon; the hover says the next step
+        return 6; // v0.1.4 (note 7, the owner): no idle-buildings count here; its key still shows the next idle building (WarPanels)
     }
     /// <summary>v0.2.1: the top bar in a war played as the bugs: nests, bugs, Psybugs (those still walking to their nest in the tip), lesson points, and the men the bugs see now
     /// (KnownBugs holds the squads they see then). Asked every 10 ticks; the words are the bugs' own (data/bug_names.json "count.*"); the tip made again only when its number changes.</summary>
@@ -561,7 +564,8 @@ public sealed partial class PlayApp : IKeysHost
         var n = _bugNow; if (n.Coming != _bugComing) { _bugComing = n.Coming; _bugComingTip = string.Create(CultureInfo.InvariantCulture, $"{BugNames.Shown("count.coming", "Coming")} {n.Coming}"); }
         _counts[0] = new(BugNames.Shown("count.nests", "Nests"), BugNames.Shown("count.nests.short", "Nests"), n.Nests); _counts[1] = new(BugNames.Shown("count.bugs", "Bugs"), BugNames.Shown("count.bugs.short", "Bugs"), n.Bugs);
         _counts[2] = new(BugNames.Shown("count.psybugs", "Psybugs"), BugNames.Shown("count.psybugs.short", "Psy"), n.Psybugs, Tip: _bugComingTip); _counts[3] = new(BugNames.Shown("count.points", "Points"), BugNames.Shown("count.points.short", "Pts"), n.Points);
-        _counts[4] = new(BugNames.Shown("count.men", "Men seen"), BugNames.Shown("count.men.short", "Men"), _knownBugs, true); return 5;
+        _counts[4] = new(BugNames.Shown("count.men", "Men seen"), BugNames.Shown("count.men.short", "Men"), _knownBugs, true);
+        _agesWords.Growth(war, n, true); _counts[5] = new(BugNames.Shown("count.growth", "Growth"), BugNames.Shown("count.growth.short", "Grw"), 1 + n.Grown, Text: _agesWords.GrowText, Tip: _agesWords.GrowTip); return 6; // v0.3.3 (v033-ages): the Hive's growth
     }
     private BugNow _bugNow; private int _bugComing = -1; private string _bugComingTip = "";
     /// <summary>v0.1.5: a spectate battle's counts, everybody alive on each side as the rules count them (the battle's tally, not the bodies drawn): people standing, people down, bugs.</summary>

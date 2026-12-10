@@ -86,6 +86,10 @@ public sealed partial class BattleSim
         foreach (var r in _d.Recipes) if (r.Needs == name) s += (s == "" ? "" : ", ") + r.Shown;
         foreach (var m in _d.Makes) if (m.Made != Made.Research && m.Needs is { } needs && Array.IndexOf(needs, name) >= 0) s += (s == "" ? "" : ", ") + m.Shown;
         foreach (var k in _d.Kits) if (k.Needs == name) s += (s == "" ? "" : ", ") + "kit: " + k.Shown.ToLowerInvariant();
+        // v0.3.3 (v033-ages): research behind it (an age step opens its age), calls behind it, and a step's section ("Lands: Quarters")
+        foreach (var m in _d.Makes) if (m.Made == Made.Research && m.Name != name && m.Needs is { } rn && Array.IndexOf(rn, name) >= 0) s += (s == "" ? "" : ", ") + (m.Shown.StartsWith("Research: ", StringComparison.Ordinal) ? m.Shown[10..] : m.Shown);
+        foreach (var c in _d.Calls) if (c.Needs == name) s += (s == "" ? "" : ", ") + c.Shown;
+        if (_d.Makes[make].Wing is { Length: > 0 } wing && BuildingKind(wing) is >= 0 and var wk) s += (s == "" ? "" : ", ") + "Lands: " + _d.Buildings[wk].Shown;
         return s;
     }
 }

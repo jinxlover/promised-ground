@@ -229,7 +229,7 @@ public sealed partial class WarPanels : IPlayPart
             }
         if (!b.Ruin && b.Built >= 1) { CrewRow(c, ui, b, k); FlagRow(c, ui, b, k); KitRows(c, ui, b, k); } // v0.3.2 (contract; WarPanelsV032.cs): v032-workers, v032-field, v032-orbit
         if (k.Does is not (Purpose.Headquarters or Purpose.Home)) Store(ui, b);
-        ui.Space(4); if (k.Does != Purpose.Headquarters)
+        ui.Space(4); if (k.Does != Purpose.Headquarters && !(k.Does == Purpose.Home && !k.CanBuild) /* v0.3.3 (v033-ages): a section of the ship is never taken down */)
         {
             Improve(c, ui, b, k); // v0.1.2 (ui-build W4; B13 gap 47)
             ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { var keep = b.Doomed; foreach (var n in Chosen(c)) if (_war!.Building(n, out var one)) c.Battle.Give(new Order(OrderKind.Deconstruct, n, one.X, one.Z, one.X, one.Z, Then: keep)); c.Deeds.Did(keep ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"; v0.1.2: to every one chosen

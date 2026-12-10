@@ -1,0 +1,19 @@
+# v0.3.3 (v033-ages, H02): the colony's ages and the Hive's growths. The falling sections (Effects/FxRounds.cs loads every model of its list at start), the sections and the grown works as they stand, and their ruins.
+assets/models/fall_section_quarters.glb
+assets/models/fall_section_foundry.glb
+assets/models/fall_section_mast.glb
+assets/textures/models/fall_section_quarters/body/*
+assets/textures/models/fall_section_foundry/body/*
+assets/textures/models/fall_section_mast/body/*
+assets/places/section_quarters.place
+assets/places/section_quarters_ruin.place
+assets/places/section_foundry.place
+assets/places/section_foundry_ruin.place
+assets/places/section_mast.place
+assets/places/section_mast_ruin.place
+assets/places/turning_place.place
+assets/places/turning_place_ruin.place
+assets/places/hearth.place
+assets/places/hearth_ruin.place
+assets/places/moulting_hall.place
+assets/places/moulting_hall_ruin.place

@@ -31,6 +31,8 @@ public sealed record SpectatePlan
     public string[] Switches { get; init; } = [];
     /// <summary>v0.1.7 (the owner: "Let spectate bugs start with max research"): lessons of hive.json the Hive knows from the start of this battle, by name (data/spectate.json hiveKnows).</summary>
     public string[] HiveKnows { get; init; } = [];
+    /// <summary>v0.3.3 (v033-ages): research of war.json our side knows from the start of this battle, by name (data/spectate.json humansKnow): the age steps, so the scripted economy keeps its timing. No section falls.</summary>
+    public string[] HumansKnow { get; init; } = [];
     public LookPart Look { get; init; } = new();
     /// <summary>v0.1.6 (item 10a): how the waves keep pressing the attack once they reach the line, on to the ship.</summary>
     public PressPart Press { get; init; } = new();

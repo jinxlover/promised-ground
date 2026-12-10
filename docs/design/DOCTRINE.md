@@ -166,7 +166,7 @@ A human *player* may fight more carefully than this. The computer commander lean
 | **Household** | Nest | That it is a family |
 | **Gardens** | Weeds | That somebody planted them |
 | **Nursery** | Egg hole | |
-| **Moulting hall** | Hatchery | That they were already somebody |
+| **Moulting hall** | Cocoon shed | That they were already somebody |
 | **Turning place** | Meat pile | That it is a funeral |
 | **Name wall** | Scratches | That it is names |
 | **Hearth** | Smoke hole | |

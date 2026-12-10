@@ -64,16 +64,19 @@ public sealed class LessonsPage
         if (ui is not Ui u) { ui.Tile(picture, name, tile); return; }
         u.Tile(picture, name, tile); var spot = u.LastTile;
         var mark = l.Known ? Palette.Good : l.Learning ? Ui.Orange : default; if (mark.W > 0) ui.Box(spot.At + new Vector2(0, spot.Size.Y - UiStyle.Underline), new Vector2(l.Learning ? spot.Size.X * Math.Clamp(l.Part, 0.04f, 1) : spot.Size.X, UiStyle.Underline), mark);
-        if (u.LastHover) u.Card(picture, name, l.Known ? BugUi.Word("lessonwhy.1", "Known") : PointsWords(l.Points), default, 0, null, 0, BugUi.LessonWhy(l, NameOf(l.After)) is { } why && l.Why is 3 or 4 or 5 ? why : null);
+        if (u.LastHover) u.Card(picture, name, l.Known ? BugUi.Word("lessonwhy.1", "Known") : PointsWords(l.Points), default, 0, null, 0, BugUi.LessonWhy(l, AfterOf(c, l)) is { } why && l.Why is 3 or 4 or 5 or 6 ? why : null);
     }
 
     /// <summary>The Learn button under a card: lit while it may be picked, else grey with why not.</summary>
     private void Learn(PlayContext c, IUi ui, in LessonNow l, float tile)
     {
-        var off = BugUi.LessonWhy(l, NameOf(l.After)); var words = LearnWords(l); ui.Call("learn." + l.Name);
+        var off = BugUi.LessonWhy(l, AfterOf(c, l)); var words = LearnWords(l); ui.Call("learn." + l.Name);
         var pressed = ui is Ui u ? u.IconButton("order.learn", words, tile, off, l.Learning) : ui.Button(words, tile, off);
         if (!pressed) return; c.Battle.Give(new Order(OrderKind.Learn, -1, What: l.Index)); c.Deeds.Did("learn"); BugHands.Told(c); _asked = -100;
     }
+
+    /// <summary>v0.3.3 (v033-ages): what a lesson waits for, in words: the lesson before it, or (Why 6) the Hive's work that brings the growth it needs (Short).</summary>
+    private string AfterOf(PlayContext c, in LessonNow l) => l.Why == 6 && c.War is { } w ? AgesWords.WorkWord(w, AgesWords.WorkFor(w, l.Short), true) : NameOf(l.After);
 
     private string LearnWords(in LessonNow l)
     {

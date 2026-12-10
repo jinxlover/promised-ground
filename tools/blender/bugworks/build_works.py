@@ -433,7 +433,185 @@ def hive_ruin(k):
     hive_parts(k, fallen=True)
 
 
-ORDER = ["bug_burrow", "psy_tower", "hive", "hive_garden", "hive_pit", "bug_hole"]
+# ================================================================================================ v0.3.3 (v033-ages, H02): the Hive's grown works
+# The Hive's mirror of our ages (GAME_BIBLE 8.40): it does not research, it grows three works in the open beside the Great Comb, out of its stock and its dead carried home. Our soldiers
+# call them the Meat pile, the Smoke hole and the Cocoon shed. Low, round, ribbed, sitting in the land; copper only in ribs, green only in their seams; nothing square, no orange, no glow
+# but the Hearth's dull slow breath at night (its vents). Every face carries its growth order (frame first, the life last), so the outline rises in the right order as the Masons raise it.
+
+def ellipse(rx, rz, n, y=0.0, a0=0.0, a1=2 * math.pi, wobble=0.0, seed=1):
+    return [(math.cos(a) * rx * (1 + wobble * wob(seed, a)), y, math.sin(a) * rz * (1 + wobble * wob(seed, a))) for a in [a0 + (a1 - a0) * i / n for i in range(n + 1)]]
+
+
+def wrapped(k, c, yaw, length, width, ours, g, seed, opt=0):
+    """One of the dead, laid out and wrapped: theirs a broad shape with the hint of legs folded under, wrapped in pale paste and glazed with sap; ours a narrow plain one."""
+    x, y, z = c
+    if ours: blob(k, (x, y + .2, z), width * .45, .22, length * .5, "paste", g=g, n=7, seed=seed, yaw=yaw, opt=opt); return
+    blob(k, (x, y + .28, z), width * .5, .3, length * .5, "paste", g=g, n=8, seed=seed, yaw=yaw, opt=opt)
+    if k.d == 0:
+        blob(k, (x, y + .52, z), width * .12, .07, length * .4, "resin", g=min(1, g + .04), n=6, seed=seed + 1, yaw=yaw, opt=opt)   # the resin seam it is sealed with
+        for s in (-1, 1): blob(k, (x + math.cos(yaw) * s * width * .5, y + .15, z - math.sin(yaw) * s * width * .5), .16, .12, length * .3, "paste", g=g, n=5, seed=seed + 2 + s, yaw=yaw, opt=opt)   # the folded legs
+
+
+def turning_place_parts(k, fallen=False):
+    """The Turning place (Meat pile): a low sunken oval ring of packed earth and resin, the dead laid in rows in it (a few of ours among them, plain wrapped shapes), small keeper
+    mounds on its rim, a quiet low dome at one end. No glow. Fallen: the rim broken, the dome slumped open, the rows scattered."""
+    hw, hd, h = SIZE["turning_place"]; RX, RZ = hw * .86, hd * .84
+    # the sunken floor: packed earth, a little below the land, paste paths between the rows
+    grow(k, .05); field(k, lambda x, z: -.35 + .3 * ((x / RX) ** 2 + (z / RZ) ** 2) ** 2, -RX, RX, -RZ, RZ, (1.1, 2.2, 5.0)[k.d],
+                        lambda x, z, y: None if (x / RX) ** 2 + (z / RZ) ** 2 > 1 else ("paste" if abs((z / 1.9) % 1 - .5) > .38 else "earth", .1, 0))
+    # the rim: a bank of paste set with resin, in broken lengths when fallen
+    n = det(k, 48, 14); rim = ellipse(RX + .4, RZ + .4, n, .1, wobble=.04, seed=3)
+    if fallen:
+        for s in range(4):
+            part = rim[s * n // 4 + 2: (s + 1) * n // 4 - 1]
+            if len(part) > 2: sweep(k, part, .7, .6, "paste", n=6, g0=.0, g1=.2, flat=1.5)
+    else:
+        sweep(k, rim, .8, .8, "paste", n=7, g0=.0, g1=.2, flat=1.6)
+        if k.d < 2: sweep(k, [(x, y + .55, z) for x, y, z in ellipse(RX + .4, RZ + .4, n, .1, wobble=.04, seed=3)], .2, .2, "resin", n=5, g0=.22, g1=.25)
+    # copper ribs over the rim, holding the bank, green in their seams
+    if k.d < 2:
+        for i in range(det(k, 18, 8)):
+            a = i * 2 * math.pi / det(k, 18, 8) + .1; ca, sa = math.cos(a), math.sin(a)
+            if fallen and i % 3 == 1: continue
+            sweep(k, [(ca * (RX - .6), -.2, sa * (RZ - .6)), (ca * (RX + .4), .95, sa * (RZ + .4)), (ca * (RX + 1.3), -.1, sa * (RZ + 1.1))], .14, .08, "copperrib", n=4, g0=.25, g1=.32, opt=3 if i % 2 else 0)
+    # the quiet low dome at its west end, where they are turned: shell over a paste mound, a dark low door facing the rows
+    dx = -RX * .72
+    if fallen:
+        dome(k, (dx, -.4, 0), 3.0, 3.6, 2.0, "paste", seed=21, lump=.16, n=20, rings=5, g0=.3, g1=.6, base=.3)
+        for i in range(det(k, 7, 3)): a = i * .9; plate(k, (dx + math.cos(a) * 3.4, .3, math.sin(a) * 3.9), (math.cos(a), .4, math.sin(a)), 1.6, 1.2, "shell", bow=.2, g=.5, n=2, yaw=a)
+    else:
+        dome(k, (dx, 0, 0), 3.4, 4.0, 4.6, "paste", seed=21, lump=.07, n=24, rings=7, g0=.3, g1=.62, base=.3)
+        if k.d < 2:
+            for i in range(det(k, 10, 5)):
+                a = i * 2 * math.pi / det(k, 10, 5); ca, sa = math.cos(a), math.sin(a)
+                sweep(k, [(dx + ca * 3.5, 0, sa * 4.1), (dx + ca * 2.6, 3.0, sa * 3.0), (dx + ca * .4, 4.6, sa * .5)], .16, .07, "copperrib", n=4, g0=.6, g1=.7)
+            for j in range(det(k, 8, 4)):
+                a = j * 2 * math.pi / det(k, 8, 4) + .3; plate(k, (dx + math.cos(a) * 2.6, 2.6, math.sin(a) * 3.0), (math.cos(a), .8, math.sin(a)), 1.8, 1.4, "shell", bow=.16, g=.66, n=2, yaw=a, opt=4 if j % 3 == 2 else 0)
+        tube(k, (dx + 2.4, .2, 0), (dx + 3.6, 1.0, 0), 1.0, .95, "paste", seed=25, courses=2, n=10, g0=.6, g1=.66, lip=True, inner=.6)
+        blob(k, (dx + 3.65, 1.0, 0), .12, .8, .8, "blackglass", g=.66, n=8, seed=26)
+    # keeper mounds on the rim
+    for i in range(det(k, 6, 4)):
+        a = .6 + i * 2 * math.pi / 6; x, z = math.cos(a) * (RX + .9), math.sin(a) * (RZ + .9)
+        if x < dx + 3.5: continue
+        dome(k, (x, 0, z), 1.3, 1.1, 1.4 * (.5 if fallen else 1), "turf" if i % 2 else "paste", seed=30 + i, lump=.12, n=12, rings=4, g0=.75, g1=.85, base=.2)
+    # the dead in rows, heads to the dome; a few of ours among them
+    rows = 5; per = det(k, 9, 4); r = 0
+    for row in range(rows):
+        z = -RZ * .62 + row * (RZ * 1.24) / (rows - 1)
+        for i in range(per):
+            x = dx + 4.8 + i * (RX - dx - 6.0) / max(1, per - 1); s = rnd(row * 17 + i, 3); ours = rnd(row * 5 + i, 11) < .16
+            if (x / RX) ** 2 + (z / RZ) ** 2 > .8: continue
+            yaw = math.pi / 2 + (s - .5) * .2 + ((rnd(row, i) - .5) * 1.8 if fallen else 0); y = -.3
+            if fallen and rnd(i, row + 40) < .35: continue
+            wrapped(k, (x + ((rnd(i, row) - .5) * 1.5 if fallen else 0), y, z), yaw, 2.6 if not ours else 1.9, 1.0 if not ours else .5, ours, .82 + .1 * s, 200 + r, opt=6 if s > .8 else 0); r += 1
+
+
+@build("turning_place")
+def turning_place(k):
+    turning_place_parts(k)
+
+
+@ruin("turning_place")
+def turning_place_ruin(k):
+    turning_place_parts(k, fallen=True)
+
+
+def hearth_parts(k, fallen=False):
+    """The Hearth (Smoke hole): a rib-vaulted chimney mound, the tallest of their works, a ring of squat crucible pots round its foot with moulds cut in the ground beside them;
+    a dull deep-red slow glow breathes in the pots' mouths and the chimney at night (its vents), never orange. Fallen: the chimney fallen in, the pots broken and cold."""
+    hw, hd, H = SIZE["hearth"]; R = hw * .62
+    # the mound it stands in: turf over packed paste
+    grow(k, 0)
+    dome(k, (0, 0, 0), R, R, 3.6 * (.7 if fallen else 1), "turf", seed=41, lump=.1, n=32, rings=6, g0=.0, g1=.25, base=.4)
+    polar(k, lambda r, a: .06, R * .98, hw * .95, det(k, 2, 1), det(k, 40, 12), lambda r, a, y, s: ("paste", .1, 0) if math.sin(a * 5 + r) > -.6 else None)
+    # the chimney: packed paste tapering up, ribbed in copper from its foot to near its top
+    top = H - .5 if not fallen else H * .45
+    tube(k, (0, 2.0, 0), (0, top, 0), 3.0, 1.3, "paste", seed=42, courses=10 if not fallen else 4, n=16, g0=.25, g1=.6, lip=not fallen, inner=1.6)
+    if not fallen:
+        if k.d < 2:
+            for i in range(det(k, 8, 4)):
+                a = i * 2 * math.pi / det(k, 8, 4) + .2; ca, sa = math.cos(a), math.sin(a)
+                sweep(k, [(ca * (R - 1.0), 1.6, sa * (R - 1.0)), (ca * 3.6, 4.2, sa * 3.6), (ca * 2.4, 9.0, sa * 2.4), (ca * 1.55, top - 1.4, sa * 1.55)], .3, .14, "copperrib", n=5, g0=.6, g1=.72)
+        k.smoke((0, top + .3, 0), 1.0, 1.0)   # the chimney breathes: a dark plume by day, a dull glow at night
+    else:
+        tube(k, (2.0, top * .55, -1.0), (9.0, .6, -3.5), 1.6, 1.1, "paste", seed=43, courses=4, n=12, g0=.3, g1=.45, lip=False, inner=.6)   # its upper part fallen down the mound
+    # the crucible pots round its foot, mouths dark, the moulds cut beside them
+    n = 7
+    for i in range(n):
+        a = i * 2 * math.pi / n + .35; ca, sa = math.cos(a), math.sin(a); x, z = ca * (R + 1.4), sa * (R + 1.4)
+        if fallen and i % 2:
+            for j in range(3): b = a + (j - 1) * .5; plate(k, (x + math.cos(b) * .9, .3, z + math.sin(b) * .9), (math.cos(b), .7, math.sin(b)), 1.0, .8, "shell", bow=.2, g=.55, n=2, yaw=b)
+            continue
+        tube(k, (x, -.2, z), (x, 1.9 if not fallen else 1.1, z), 1.25, .85, "paste", seed=50 + i, courses=3, n=12, g0=.5, g1=.65, lip=True, inner=.9)
+        if k.d < 2: sweep(k, [(x + math.cos(b) * 1.05, 1.35, z + math.sin(b) * 1.05) for b in [j * 2 * math.pi / 12 for j in range(13)]], .12, .12, "resin", n=4, g0=.66, g1=.68)
+        if not fallen: k.smoke((x, 2.0, z), .5, .55)   # a pot's breath: a faint red at night
+        mx, mz = ca * (R + 3.6), sa * (R + 3.6)   # its mould: an oval cut in the ground, black where it is filled
+        polar(k, lambda r_, a_: .03, 0, 1.0, 1, det(k, 12, 6), lambda r_, a_, y, s: ("blackglass", .8, 0), c=(mx, 0, mz))
+        if k.d < 2: sweep(k, [(mx + x_, .06, mz + z_) for x_, _, z_ in ellipse(1.1, 1.1, det(k, 12, 6))], .12, .12, "paste", n=4, g0=.78, g1=.8)
+
+
+@build("hearth")
+def hearth(k):
+    hearth_parts(k)
+
+
+@ruin("hearth")
+def hearth_ruin(k):
+    hearth_parts(k, fallen=True)
+
+
+COCOONS = ("lumps", "copperrib", "blackglass", "shell")   # each rank one material: iron grey, copper, coal black, pale shell
+
+
+def moulting_parts(k, fallen=False):
+    """The Moulting hall (Cocoon shed): the biggest and lowest of their works, ranks of cocoons under a long ribbed shell roof, each rank the colour of one material, some split open.
+    Fallen: the roof down in plates, the cocoons torn."""
+    hw, hd, H = SIZE["moulting_hall"]; L = hw * .9; W = hd * .78
+    grow(k, 0); field(k, lambda x, z: .02, -L - 1, L + 1, -W - 1, W + 1, (1.4, 2.8, 6.0)[k.d], lambda x, z, y: ("paste", .05, 0) if (x / (L + 1)) ** 2 + (z / (W + 1)) ** 2 <= 1 + .12 * wob(9, x * .3, z * .3) else None)   # the trodden floor, an oval
+    # the ribs: copper arches across it every few metres, set in paste feet
+    nr = det(k, 9, 4)
+    for i in range(nr):
+        x = -L + .8 + i * (2 * L - 1.6) / (nr - 1)
+        if fallen and i % 2: continue
+        pts = [(x, -.2 + (H - 1.0) * math.sin(t) ** .8, -W * math.cos(t)) for t in [j * math.pi / 10 for j in range(11)]]
+        if fallen: pts = pts[:3 + i % 3]   # snapped: a stub of each rib still stands
+        sweep(k, pts, .3, .3, "copperrib", n=5, g0=.0, g1=.2); blob(k, (x, .2, -W), .7, .5, .7, "paste", g=.05, n=8, seed=60 + i); blob(k, (x, .2, W), .7, .5, .7, "paste", g=.05, n=8, seed=70 + i)
+    # the shell roof over the ribs' tops, its eaves lifted so the ranks show beneath
+    if not fallen:
+        def P(u, v):
+            t = math.pi * (.22 + .56 * v); x = -L + 2 * L * u; return (x, (H - .8) * math.sin(t) ** .8 + .15 * math.sin(u * nr * math.pi) ** 2, -(W + .2) * math.cos(t))
+        gr.surface(k, P, det(k, 36, 10), det(k, 8, 3), "shell", g=lambda v: .42 + .1 * abs(v - .5), wrap=False, out=(0, -6, 0))
+        if k.d == 0:
+            for i in range(30): u = rnd(81, i); v = rnd(82, i); x, y, z = P(u, v); plate(k, (x, y + .1, z), (0, 1, -z * .2), 1.3, 1.0, "shell", bow=.14, g=.55, n=2, yaw=u * 9, opt=5 if i % 3 else 0)
+    else:
+        for i in range(det(k, 14, 6)):
+            x = -L + rnd(91, i) * 2 * L; z = (rnd(92, i) - .5) * 2 * W * .9; plate(k, (x, .3 + rnd(93, i) * .6, z), (rnd(94, i) - .5, 1, rnd(95, i) - .5), 2.4, 1.8, "shell", bow=.2, g=.45, n=2, yaw=rnd(96, i) * 6)
+    # the ranks of cocoons along its length, one material to a rank; some split open, wet sap inside
+    per = det(k, 13, 5); ranks = len(COCOONS)
+    for rk, layer in enumerate(COCOONS):
+        z = -W * .7 + rk * (W * 1.4) / (ranks - 1)
+        for i in range(per):
+            x = -L + 1.6 + i * (2 * L - 3.2) / (per - 1); s = rnd(rk * 31 + i, 5); split = s > (.55 if fallen else .82)
+            h_ = 1.1 + .35 * rnd(rk, i + 9)
+            if split:
+                for side in (-1, 1): blob(k, (x + side * .3, h_ * .55, z), .38, h_ * .9, .62, layer, g=.85, n=8, seed=300 + rk * 40 + i + side, yaw=side * .5)
+                if k.d < 2: blob(k, (x, .35, z), .35, .25, .45, "sap", g=.95, n=6, seed=400 + rk * 40 + i)
+            else:
+                blob(k, (x, h_, z), .62, h_, .66, layer, g=.8 + .1 * s, n=10, seed=300 + rk * 40 + i, opt=7 if s < .12 else 0)
+                if k.d == 0: sweep(k, [(x, 0, z), (x, h_ * .4, z + .5), (x + .1, h_ * 1.5, z + .2)], .07, .04, "resin", n=4, g0=.9, g1=.92)   # the thread it hangs by
+
+
+@build("moulting_hall")
+def moulting_hall(k):
+    moulting_parts(k)
+
+
+@ruin("moulting_hall")
+def moulting_hall_ruin(k):
+    moulting_parts(k, fallen=True)
+
+
+ORDER = ["bug_burrow", "psy_tower", "hive", "hive_garden", "hive_pit", "bug_hole", "turning_place", "hearth", "moulting_hall"]   # v0.3.3 (v033-ages): the grown works
 
 
 # ================================================================================================ writing and checking

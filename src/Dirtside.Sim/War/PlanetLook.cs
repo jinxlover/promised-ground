@@ -75,8 +75,11 @@ public sealed partial class BattleData
     }
 
     /// <summary>v0.3.3 (contract; v033-ages, H02): a falling section's look (planet.json look.landing). Engines: by section (its building name), its nozzles in the model's metres
-    /// (x right, y up, z forward); Flame: the back-blast's size; Light: one warm point light's strength; Smoke: the exhaust's colour (linear rgb); DustFrom: m above the ground dust is thrown.</summary>
-    public sealed record LandingLook(Dictionary<string, float[][]>? Engines = null, float Flame = 2.5f, float Light = 60, float[]? Smoke = null, float DustFrom = 40);
+    /// (x right, y up, z forward); Flame: the back-blast's size; Light: one warm point light's strength; Smoke: the exhaust's colour (linear rgb); DustFrom: m above the ground dust is thrown.
+    /// v033-ages (review): Reach: the light's reach (m); Glow: its colour (linear rgb); SmokeChance: a bell's chance of a puff of smoke a tick; Sway: radians it rocks across and along at the
+    /// top of its fall (none on the ground); Dust: m from the spot the dust is thrown, nearest and farthest, and how much farther right at the ground.</summary>
+    public sealed record LandingLook(Dictionary<string, float[][]>? Engines = null, float Flame = 2.5f, float Light = 60, float[]? Smoke = null, float DustFrom = 40, float Reach = 40,
+        float[]? Glow = null, float SmokeChance = 0.35f, float[]? Sway = null, float[]? Dust = null);
     /// <summary>v0.3.3 (contract; v033-perf, H04): Relight: smoke light grids redone a frame; RelightNew: new clouds lit at once on top; GroundCoarse: from how many metres of ground a pixel the
     /// far ground is shaded once per 2x2 pixels (planet.json look.frames).</summary>
     public sealed record FramesLook(int Relight = 4, int RelightNew = 2, float GroundCoarse = 0.2f);

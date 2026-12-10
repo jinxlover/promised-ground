@@ -20,6 +20,7 @@ public static class BugUi
     private static readonly Dictionary<string, string> Keys = new()
     {
         ["hive"] = "place.hive", ["hive_pit"] = "place.pit", ["hive_garden"] = "place.garden", ["bug_burrow"] = "place.burrow", ["psy_tower"] = "place.tower",
+        ["turning_place"] = "place.turning", ["hearth"] = "place.hearth", ["moulting_hall"] = "place.moulting", // v0.3.3 (v033-ages): the Hive's grown works
     };
     private static readonly Dictionary<(string, string), string> _said = [];
     /// <summary>A building kind in the bugs' words (bug_names.json "place.pit" for hive_pit...; others "building.name"), else its usual name.</summary>
@@ -53,7 +54,8 @@ public static class BugUi
     private static string Usual(string key) => key switch
     {
         "reach" => "Out of reach", "wild" => "Gone wild", "room" => "No room", "pay" => "Not enough", "place" => "No place to grow it", "field" => "Not a found field",
-        "far" => "Too near another place", "kind" => "Can't be grown", "flame" => "Needs flame first", "known" => "Known already", "busy" => "Busy", "full" => "Queue full", "gone" => "Joined another", _ => "Can't",
+        "far" => "Too near another place", "kind" => "Can't be grown", "flame" => "Needs flame first", "known" => "Known already", "busy" => "Busy", "full" => "Queue full", "gone" => "Joined another",
+        "growth" => "Grow the one before first", "dead" => "Not enough dead home", "growing" => "Growing already", "ring" => "Too far from the Great Comb", "grown" => "Grown", /* v0.3.3 (v033-ages) */ _ => "Can't",
     };
     /// <summary>Why a bug order was refused, in words: bug_names.json "why.key", else the contract's words.</summary>
     public static string Why(string key) { lock (_said) { if (_said.TryGetValue((key, "why"), out var s)) return s; return _said[(key, "why")] = BugNames.Shown("why." + key, Usual(key)); } }
@@ -61,7 +63,7 @@ public static class BugUi
     /// <summary>Why a lesson can't be picked now (<see cref="LessonNow.Why"/>), in words; null when it can. after: the words of the lesson it needs first.</summary>
     public static string? LessonWhy(in LessonNow l, string after) => l.Why switch
     {
-        0 => null, 1 => Word("lessonwhy.1", "Known"), 2 => Word("lessonwhy.2", "Learning"), 3 => Filled("lessonwhy.3", "Needs {x} first", after), 4 => With("lessonwhy.4", "{x} more points", l.Short), 5 => Word("lessonwhy.5", "Learning another"), _ => "",
+        0 => null, 1 => Word("lessonwhy.1", "Known"), 2 => Word("lessonwhy.2", "Learning"), 3 => Filled("lessonwhy.3", "Needs {x} first", after), 4 => With("lessonwhy.4", "{x} more points", l.Short), 5 => Word("lessonwhy.5", "Learning another"), 6 => Filled("lessonwhy.6", "Needs the {x}", after) /* v0.3.3 (v033-ages): after is the work it waits for */, _ => "",
     };
     private static string Filled(string key, string usual, string x) { lock (_said) { if (_said.TryGetValue((key, x), out var s)) return s; return _said[(key, x)] = BugNames.Shown(key, usual).Replace("{x}", x, StringComparison.Ordinal); } }
 }

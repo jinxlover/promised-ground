@@ -65,13 +65,14 @@ public sealed partial class BattleData
 
     /// <summary>war.json ages (v033-ages, H02): Fall: s a section falls; Height: m above the ground it starts; Slant: m across per metre down along overhead.skyYaw; CrushOut: m beyond its
     /// footprint the crush reaches; Scorch: burnt ground, its half-size times this; Clear: m beyond its footprint our men step out to; Search, Step: m round a spot searched for a free one, m
-    /// between tries; Spots: by step (age_2, age_3, age_4) candidate spots in the ship's own metres (x right, z forward), the first that fits wins.</summary>
-    public sealed record AgesData(float Fall = 14, float Height = 900, float Slant = 0.3f, float CrushOut = 1.5f, float Scorch = 1.8f, float Clear = 10, float Search = 60, float Step = 6, float[][][]? Spots = null);
+    /// between tries; Spots: by step (age_2, age_3, age_4) candidate spots in the ship's own metres (x right, z forward), the first that fits wins; Gap: with no spots given, m behind the ship
+    /// beyond the section's own size it lands (v033-ages, review).</summary>
+    public sealed record AgesData(float Fall = 14, float Height = 900, float Slant = 0.3f, float CrushOut = 1.5f, float Scorch = 1.8f, float Clear = 10, float Search = 60, float Step = 6, float[][][]? Spots = null, float Gap = 50);
 
     /// <summary>hive.json growths (v033-ages, H02): Again: s before the computer Hive puts a work down again after one was brought down while growing; Reserve: food it keeps back when it pays;
-    /// Rows: growth 2, 3, 4 in order.</summary>
-    public sealed record GrowthsData(float Again = 300, float Reserve = 200, GrowthRow[]? Rows = null);
+    /// Rows: growth 2, 3, 4 in order; At: m from the Great Comb a work is put (least, most) when its row gives none (v033-ages, review).</summary>
+    public sealed record GrowthsData(float Again = 300, float Reserve = 200, GrowthRow[]? Rows = null, float[]? At = null);
     /// <summary>One growth: Building: its war.json kind; Dead: bodies carried home (either side, all war) before it may be put down; Room: bugs more the Great Comb's place holds while it
     /// stands; Warrens: tall warrens put down in the Comb's ring when it first stands; At: m from the Great Comb it is put (least, most).</summary>
-    public sealed record GrowthRow(string Building = "", int Dead = 0, int Room = 1000, int Warrens = 2, float[]? At = null);
+    public sealed record GrowthRow(string Building = "", int Dead = 0, int Room = 1000, int Warrens = 2, float[]? At = null, /* v0.3.3 (v033-ages): its label, so the settings (F1) can name its numbers */ string Name = "");
 }

@@ -17,7 +17,7 @@ public sealed partial class BattleSim
     /// <summary>R over an outline: turned a quarter on (way &gt; 0) or back. Only ours, not begun (Built 0), not a drawn line, and only where it still fits.</summary>
     private void TurnOrder(Structure s, int way)
     {
-        if (s.Side != Side.Humans || s.Ruin || s.Built > 0 || s.Long > 0 || s == _w!.Ship || way == 0) return; var d = KindOf(s); if (Lined(d)) return;
+        if (s.Side != Side.Humans || s.Ruin || s.Built > 0 || s.Long > 0 || Fixed(s) /* v0.3.3 (v033-ages) */ || way == 0) return; var d = KindOf(s); if (Lined(d)) return;
         var yaw = s.Yaw + MathF.Sign(way) * MathF.PI / 2; yaw = MathF.IEEERemainder(yaw, MathF.Tau);
         if (!CanBuild(new Told(OrderKind.Build, -1, s.X, s.Z, s.X + MathF.Sin(yaw) * 10, s.Z + MathF.Cos(yaw) * 10, s.Kind), s.Number).Can) return;
         s.Yaw = yaw; s.Version++;
@@ -80,6 +80,6 @@ public sealed partial class BattleSim
     /// <summary>Finished over an old building (Improve): the old one comes down now, before the new one takes its ground (its share comes back as piles, as any taken down).</summary>
     private void Improved(Structure s)
     {
-        var number = s.Improves; s.Improves = -1; if (Find(number) is not { Ruin: false, Side: Side.Humans } old || old == _w!.Ship) return; TakeDown(old, _d.Builders.TakenDown);
+        var number = s.Improves; s.Improves = -1; if (Find(number) is not { Ruin: false, Side: Side.Humans } old || Fixed(old) /* v0.3.3 (v033-ages) */) return; TakeDown(old, _d.Builders.TakenDown);
     }
 }

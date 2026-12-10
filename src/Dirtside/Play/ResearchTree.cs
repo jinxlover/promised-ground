@@ -35,6 +35,8 @@ public sealed class ResearchTree
     private readonly Dictionary<int, string> _unlocks = []; private readonly QueueNow[] _q = new QueueNow[64]; private readonly int[] _queue = new int[64]; private int _queueN;
     /// <summary>v0.3.2 (v032-workers, G20): beside _queue, how far each queued research is (0..1): one moved behind another keeps its progress.</summary>
     private readonly float[] _queuePart = new float[64];
+    /// <summary>v0.3.3 (v033-ages): each card's age (1..4; 0 counts as 1), whether it is its age's step (the card the rest of its age needs), and each age's first column (its heading).</summary>
+    private int[] _ages = []; private bool[] _step = []; private (int Age, int Col)[] _heads = [];
     private Vector2 _pan = new(Margin, Margin); private float _zoom = 0.75f, _dragged; private int _chosen = -1, _shipNumber = -1, _hoverCard = -1; /* v0.1.8 round 2 (item 5): the card under the mouse last frame, whose links are lit */
 
     /// <summary>The war's makes, asked again now and then by the panels: the cards are laid out once, their state (known, why not) is kept fresh.</summary>
@@ -50,7 +52,17 @@ public sealed class ResearchTree
             var list = new List<int>(); foreach (var need in _techs[k].Needs) for (var j = 0; j < n; j++) if (_techs[j].Name == need) list.Add(j); _needs[k] = [.. list];
             _names[k] = Wrap(Plain(_techs[k].Shown), ResearchLayout.CardW - 12, 14, measure);
         }
-        _at = ResearchLayout.Lay(_needs);
+        // v0.3.3 (v033-ages): laid out by age first, a heading over each; a step is an age's card that needs nothing of its own age
+        _ages = new int[n]; _step = new bool[n]; for (var k = 0; k < n; k++) _ages[k] = Math.Max(1, _techs[k].Age);
+        for (var k = 0; k < n; k++) { var own = false; foreach (var p in _needs[k]) own |= _ages[p] == _ages[k]; _step[k] = _ages[k] >= 2 && !own; }
+        ResearchLayout.HeadTall = InterfaceData.Now.Ages.HeadingTall; _at = ResearchLayout.Lay(_needs, _ages); Heads();
+    }
+
+    /// <summary>v0.3.3 (v033-ages): each age's first column, for its heading.</summary>
+    private void Heads()
+    {
+        var list = new List<(int Age, int Col)>(); for (var k = 0; k < _at.Length && k < _ages.Length; k++) { var i = list.FindIndex(h => h.Age == _ages[k]); if (i < 0) list.Add((_ages[k], _at[k].Col)); else if (_at[k].Col < list[i].Col) list[i] = (_ages[k], _at[k].Col); }
+        _heads = [.. list];
     }
 
     /// <summary>"Research: deeper mines" is "Deeper mines" on its card.</summary>
@@ -130,7 +142,7 @@ public sealed class ResearchTree
         if (!ui.Panel("research tree", "Research  (I closes)", at, size, false)) { ui.EndPanel(); return; }
         ui.Space(size.Y - UiStyle.TitleBar - 2 * UiStyle.Pad + UiStyle.Gap - 1); // a point short, so it never scrolls
         var area = at + new Vector2(0, UiStyle.TitleBar + QueueTall); var areaSize = size - new Vector2(0, UiStyle.TitleBar + QueueTall); _areaSize = areaSize;
-        if (!_fitted && _at.Length > 0) { _at = ResearchLayout.LayToFit(_needs, areaSize - new Vector2(2 * Margin)); (_zoom, _pan) = Fit(_at, areaSize); _fitted = true; } // item 22: the whole tree on screen when it opens. v0.1.8 (ui, item 13): a tall column folds into several, so the cards stay big enough to read
+        if (!_fitted && _at.Length > 0) { _at = ResearchLayout.LayToFit(_needs, _ages, areaSize - new Vector2(2 * Margin)); Heads(); (_zoom, _pan) = Fit(_at, areaSize); _fitted = true; } // item 22: the whole tree on screen when it opens. v0.1.8 (ui, item 13): a tall column folds into several, so the cards stay big enough to read
         if (u is not null && u.Over("research tree") && u.Wheel != 0 && Inside(u.Mouse, area, areaSize))
         {
             var was = _zoom; _zoom = Math.Clamp(_zoom * MathF.Pow(1.15f, u.Wheel), 0.3f, 1.6f); var world = (u.Mouse - area - _pan) / was; _pan = u.Mouse - area - world * _zoom;
@@ -151,6 +163,9 @@ public sealed class ResearchTree
             var row = Corner(t).Y - gapY / 2; Vector2 c1 = new(b.X, row), d1 = new(e.X, row); ui.Line2(b, c1, ink, width); ui.Line2(c1, d1, ink, width); ui.Line2(d1, e, ink, width);
         }
         _hoverCard = -1;
+
+        // v0.3.3 (v033-ages): a heading over each age's first column
+        { var names = InterfaceData.Now.Ages.Names; foreach (var (age, col) in _heads) { var hp = origin + new Vector2(col * ResearchLayout.StepX, 0) * _zoom; if (hp.X > area.X + areaSize.X || hp.X + ResearchLayout.CardW * _zoom < area.X || hp.Y + ResearchLayout.HeadTall * _zoom < area.Y || hp.Y > area.Y + areaSize.Y) continue; ui.TextAt(hp + new Vector2(2, ResearchLayout.HeadTall * 0.5f - 9) * _zoom, (uint)(age - 1) < (uint)names.Length ? names[age - 1] : $"Age {age}", Ui.Bone, 18 * _zoom); } }
 
         var pressedOn = -1; var anyHeld = false;
         for (var t = 0; t < _techs.Length; t++)
@@ -194,9 +209,11 @@ public sealed class ResearchTree
     {
         var known = IsKnown(t); var ready = Ready(t); var frame = known ? Known : ready ? Can : Locked; var fill = known ? KnownFill : ready ? CanFill : LockedFill; var z = _zoom;
         if (t == _chosen) ui.Box(p - Vector2.One * 3 * z, new Vector2(cw, ch) + Vector2.One * 6 * z, Ui.Glow, 7 * z);
+        var step = t < _step.Length && _step[t]; if (step) { var b = InterfaceData.Now.Ages.StepBorder * 2 * z; ui.Box(p - Vector2.One * b, new Vector2(cw, ch) + Vector2.One * 2 * b, Ui.Bone, 6 * z); } // v0.3.3 (v033-ages): an age step's heavier frame
         ui.Box(p, new Vector2(cw, ch), hover ? frame with { W = 1 } : frame with { W = 0.85f }, 5 * z); ui.Box(p + Vector2.One * 3 * z, new Vector2(cw, ch) - Vector2.One * 6 * z, fill, 4 * z);
         var icon = (!known && z >= 0.7f && CostCard.RowWide(_techs[t].Cost, 13 * z, 0, 0, _measure, _has) > cw - 16 * z ? 60 : 76) * z; var ip = p + new Vector2((cw - icon) / 2, 8 * z); ui.Box(ip - Vector2.One * 2 * z, new Vector2(icon, icon) + Vector2.One * 4 * z, new Vector4(0, 0, 0, 0.35f), 4 * z);
         if (u is null || !u.Icon(ip, new Vector2(icon, icon), _techs[t].Icon, known || ready ? 0 : 0.8f, known || ready ? 1 : 0.7f)) ui.TextAt(ip + new Vector2(icon / 2, icon / 2), Initials(_techs[t].Shown), Ui.Bone, 26 * z, middle: true);
+        if (step) ui.TextAt(p + new Vector2(cw - 14 * z, 15 * z), _ages[t].ToString(), Ui.Bone, 14 * z, middle: true); // v0.3.3 (v033-ages): its age's number
         var queued = Place(t); if (queued >= 0)
         {
             ui.Box(p + new Vector2(5, 5) * z, new Vector2(22, 20) * z, Bar, 4 * z); ui.TextAt(p + new Vector2(16, 15) * z, (queued + 1).ToString(), Ui.Black with { W = 1 }, 13 * z, middle: true);
@@ -271,6 +288,30 @@ public sealed class ResearchTree
 public static class ResearchLayout
 {
     public const float CardW = 128, CardH = 140, StepX = 150, StepY = 160; // Build 5 (item 22): closer (was 152 tall on steps of 196 x 172)
+    /// <summary>v0.3.3 (v033-ages): the band above row 0 that holds the ages' headings (interface.json ages.headingTall; the tree sets it).</summary>
+    public static float HeadTall = 30;
+
+    /// <summary>v0.3.3 (v033-ages): by age first: each age's cards laid out alone (only needs of the same age set their depth, so an age's step is its first column), the ages left to
+    /// right in order, one empty column between them. ages: each card's age (1..); null or all one age: the plain layout.</summary>
+    public static (int Col, int Row)[] Lay(IReadOnlyList<int[]> needs, int[]? ages, int mostRows = int.MaxValue)
+    {
+        var n = needs.Count; if (ages is null || ages.Length != n || n == 0 || ages.Distinct().Count() < 2) return Lay(needs, mostRows); var at = new (int, int)[n]; var first = 0;
+        foreach (var g in ages.Distinct().Order())
+        {
+            var idx = Enumerable.Range(0, n).Where(i => ages[i] == g).ToArray(); var map = new Dictionary<int, int>(); for (var k = 0; k < idx.Length; k++) map[idx[k]] = k;
+            var local = idx.Select(i => needs[i].Where(map.ContainsKey).Select(p => map[p]).ToArray()).ToArray(); var la = Lay(local, mostRows); var cols = 0;
+            for (var k = 0; k < idx.Length; k++) { at[idx[k]] = (first + la[k].Col, la[k].Row); cols = Math.Max(cols, la[k].Col + 1); }
+            first += cols + 1;
+        }
+        return at;
+    }
+
+    /// <summary>v0.3.3 (v033-ages): the fitting layout, by age first.</summary>
+    public static (int Col, int Row)[] LayToFit(IReadOnlyList<int[]> needs, int[]? ages, Vector2 room)
+    {
+        var best = Lay(needs, ages); var bestZoom = Zoom(best, room); for (var most = needs.Count; most >= 1; most--) { var at = Lay(needs, ages, most); var z = Zoom(at, room); if (z > bestZoom + 0.001f) { best = at; bestZoom = z; } }
+        return best;
+    }
 
     /// <summary>v0.1.8 (ui, item 13): the layout that shows the cards biggest in an area of this size: <see cref="Lay"/> with each depth's column folded at the best number of rows.</summary>
     public static (int Col, int Row)[] LayToFit(IReadOnlyList<int[]> needs, Vector2 room)
@@ -285,7 +326,7 @@ public static class ResearchLayout
     }
 
     /// <summary>The top left corner of a card at this place, at zoom 1.</summary>
-    public static Vector2 Place((int Col, int Row) at) => new(at.Col * StepX, at.Row * StepY);
+    public static Vector2 Place((int Col, int Row) at) => new(at.Col * StepX, HeadTall + at.Row * StepY); // v0.3.3 (v033-ages): below the headings' band
 
     /// <param name="needs">For each card, the cards it needs (their indices in the same list). Loops and wrong numbers are skipped.</param>
     public static (int Col, int Row)[] Lay(IReadOnlyList<int[]> needs, int mostRows = int.MaxValue)

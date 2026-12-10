@@ -496,6 +496,14 @@ cells stand in columns down the small map's right edge. A label **"Calls (Y)"** 
 A click on a call never also puts down a building in hand under it.
 
 ### 1i.3 v033-ages: ages and the Hive's growth
+No new keys. **Our side:** the top bar's last cell shows the age (its picture and "Age 2"); hover it for the next step, its price and "At the ship". The research tree (I) is laid out by age,
+a heading over each; an age's step is the card with the heavy frame and its number in the corner (Age 2, Age 3, Age 4: research them like any card). While a step is researched its
+section's landing spot shows as an amber ghost beside the ship; nothing can be built there ("Landing here"), and our men step out of it while the section comes down. A section's
+panel has no Deconstruct. Orbital shelling waits for Age 3 ("Needs Research").
+**The bug player:** the top bar's last cell is the Growth ("2 / 4"; hover: the next work and the dead home it needs). The Grow bar lists the three works after the four kinds: pick the
+next one and click in the Great Comb's ring to put its outline down (red with why where it can't: "Not enough dead home", "Grow the one before first", "Too far from the Great Comb");
+Masons raise it. A grown work is never taken back. The Great Comb's panel and the swarm panel show the growth; a lesson that waits for a work says "Needs the" and the work.
+**F12 (developer):** "Next age now" and "The Hive grows now" under Ages.
 
 ### 1i.4 v033-pit: the Pit bug
 

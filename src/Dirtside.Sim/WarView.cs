@@ -78,7 +78,7 @@ public enum Purpose : byte
     /// <summary>v032-orbit (G01): a weapon drop from orbit: kits strapped round a post; squads beside it are fitted by the fitting hall's rules; empty, it stays as an iron frame.</summary>
     KitCrate,
     // ---- v0.3.3 (contract, E:/Dirtside-data/v033-prep/contract.md). Until the track named fills it, no building of that purpose exists.
-    /// <summary>v033-ages (H02): one of the Hive's grown works (the Turning place, the Hearth, the Moulting hall; our soldiers' Meat pile, Smoke hole, Hatchery): raised by Masons as an
+    /// <summary>v033-ages (H02): one of the Hive's grown works (the Turning place, the Hearth, the Moulting hall; our soldiers' Meat pile, Smoke hole, Cocoon shed): raised by Masons as an
     /// outline beside the Great Comb, it counts as a growth once it stands. Not a home, no rooms, never taken back.</summary>
     Growth,
 }

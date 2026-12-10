@@ -76,6 +76,7 @@ public sealed partial class BattleSim
         // v0.1.7: the Hive starts this battle knowing what spectate.json hiveKnows names (every lesson in hive.json: all it can learn), as if each were learnt now. Only here; a war learns them from its losses.
         var lessons = _d.Hive.Lessons ?? []; var of = LessonOf();
         foreach (var name in p.HiveKnows) { var k = Array.FindIndex(lessons, l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase)); if (k < 0 || of[k] < 0) throw new InvalidDataException($"spectate.json hiveKnows: \"{name}\" is not a lesson in hive.json"); Learnt((Lesson)of[k], lessons[k].Shown); }
+        foreach (var name in p.HumansKnow) { if (MakeNamed(name) < 0 || _d.Makes[MakeNamed(name)].Made != Made.Research) throw new InvalidDataException($"spectate.json humansKnow: \"{name}\" is not a research in war.json"); _w.Known.Add(name); } // v0.3.3 (v033-ages): the age steps, known from the start
         st.NextBarrage = Ticks(p.Barrage.Every); st.NextShells = Ticks(p.TankShells); st.NextPress = Ticks(p.Press.Every); st.NextReplace = Ticks(p.Economy.Replace.From);
     }
 

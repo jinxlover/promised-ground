@@ -121,6 +121,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         }
         Digging(c); Crumbs(c, bodies); Wedge(c, bodies); VehicleSmoke(c, bodies, war); _bolts.Night = war?.Night ?? 0;
         VehicleKicks.Emit(c, _particles, ref _d); // v0.1.2 (vehiclelook): dust, mud, splash, spray and exhaust from our vehicles
+        SectionFall.Emit(c, _particles, ref _d); // v0.3.3 (v033-ages): a section falling from orbit: its engines' fire and smoke, the dust it throws up, its light
     }
 
     // ---- v0.1.2 (lasers W2, plan B16 3): the bolts
@@ -463,6 +464,11 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         {
             if (!rockets.Burning(r, now, out var p)) continue; var w = 1 / MathF.Max(Vector3.DistanceSquared(p, _c.Camera.Focus), 25f);
             for (var s = 0; s < 2; s++) if (w > flareWorth[s]) { if (s == 0) { flareWorth[1] = flareWorth[0]; flare[1] = flare[0]; flareAt[1] = flareAt[0]; } (flareWorth[s], flare[s], flareAt[s]) = (w, r, p); break; }
+        }
+        if (SectionFall.LightStrength > 0) // v0.3.3 (v033-ages): one warm light under a section falling on its engines
+        {
+            var slot = (int)constants.Jitter.W; if (slot >= FrameLighting.MaxPointLights) return;
+            constants.PointLights[slot * 2] = new Vector4(SectionFall.LightAt, SectionFall.LightReach); constants.PointLights[slot * 2 + 1] = new Vector4(SectionFall.LightColour * SectionFall.LightStrength, 0); constants.Jitter.W = slot + 1; lit++;
         }
         for (var s = 0; s < 2 && flareWorth[s] > 0; s++)
         {
