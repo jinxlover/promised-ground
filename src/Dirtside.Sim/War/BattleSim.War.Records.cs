@@ -2,6 +2,9 @@ using System.Threading;
 
 namespace Dirtside.Sim.Battle;
 
+/// <summary>v0.3.2 (playtest, item 7): what took a person of ours (append only: saved as numbers). The wound that put him down is kept, so one who bleeds out is counted by it.</summary>
+public enum LossCause : byte { Other, Bites, BugFire, BugSpit, Blasts, OwnFire, CarriedOff, Vehicles, Collapse }
+
 /// <summary>
 /// v0.1.2 (app; B13 gaps 54, 57): what the war has cost so far, for the end panel's Numbers and the Records panel. Fixed counters and fixed arrays: nothing is
 /// made while the war runs (the per-body hit stamps are made once, on the first tick). Saved with the war like any field of it (docs/SAVING.md).
@@ -39,6 +42,13 @@ public sealed class WarRecords
     public int[] OwnHitAt = [];
     /// <summary>How far the happenings of this tick were read.</summary>
     public int Read;
+    /// <summary>v0.3.2 (playtest, item 7): people of ours lost by what took them (<see cref="LossCause"/>); vehicles lost (a wreck is not a person: People lost counts people only);
+    /// bugs our side has seen in this war, each once.</summary>
+    public readonly int[] LostBy = new int[Causes]; public int VehiclesLost, BugsSeen;
+    /// <summary>How many <see cref="LossCause"/> there are.</summary>
+    public const int Causes = 9;
+    /// <summary>v0.3.2 (playtest, item 7): by body slot: the last harm done to him (a <see cref="LossCause"/>), and the Id of the bug last counted as seen in that slot. Made on the first tick.</summary>
+    public byte[] HarmBy = []; public int[] SeenId = [];
 }
 
 public sealed partial class BattleSim
@@ -77,11 +87,17 @@ public sealed partial class BattleSim
     private void OwnHit(int i) { if (_w is not null && (uint)i < (uint)_rec.OwnHitAt.Length) _rec.OwnHitAt[i] = _tick; }
     /// <summary>A bug died by flame (Flame.cs) or by burning ground (Fires.cs).</summary>
     private void FireKill(bool flame) { if (_w is null) return; if (flame) _rec.FlameKills++; else _rec.BurnKills++; }
+    /// <summary>v0.3.2 (playtest, item 7): body slot i was last harmed by this (a direct kill that doesn't go through HurtPerson says it first).</summary>
+    private void HarmIs(int i, LossCause harm) { if (_w is not null && (uint)i < (uint)_rec.HarmBy.Length) _rec.HarmBy[i] = (byte)harm; }
+    /// <summary>v0.3.2 (playtest, item 7): a body of ours died: a person by what last harmed him, a vehicle as a vehicle.</summary>
+    private void PersonLost(int i, bool vehicle) { if (_w is null) return; if (vehicle) { _rec.VehiclesLost++; return; } var harm = (uint)i < (uint)_rec.HarmBy.Length ? _rec.HarmBy[i] : (byte)0; _rec.LostBy[harm < WarRecords.Causes ? harm : 0]++; }
+    /// <summary>v0.3.2 (playtest, item 7): a bug in our sight now (StepSight); counted once for each bug, however often it is seen.</summary>
+    private void BugSeen(int slot, int id) { var r = _rec; if ((uint)slot >= (uint)r.SeenId.Length || r.SeenId[slot] == id + 1) return; r.SeenId[slot] = id + 1; r.BugsSeen++; }
 
     /// <summary>The end of a tick: what happened in it is counted; once a second, which bug kinds we see; once a minute, a step of the graphs.</summary>
     private void Recorded()
     {
-        if (_w is not { } w) return; var r = _rec; if (r.OwnHitAt.Length != _b.Length) r.OwnHitAt = new int[_b.Length]; // once
+        if (_w is not { } w) return; var r = _rec; if (r.OwnHitAt.Length != _b.Length) r.OwnHitAt = new int[_b.Length]; /* once */ if (r.HarmBy.Length != _b.Length) r.HarmBy = new byte[_b.Length]; if (r.SeenId.Length != _b.Length) r.SeenId = new int[_b.Length]; // v0.3.2 (playtest): once, and for a save from before
         var from = _keep ? Math.Min(r.Read, _h.Count) : 0;
         for (var k = from; k < _h.Count; k++)
         {

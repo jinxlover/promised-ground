@@ -65,7 +65,7 @@ public sealed partial class BattleSim : ICheatable
             for (var i = 0; i < _b.Length; i++)
             {
                 ref var b = ref _b[i]; if (!b.Alive || b.Gone || !Within(b, c.X, c.Z, c.Size)) continue; var up = new Vector3(0, 3, 0); if (c.Kind == CheatKind.Kill) { Kill(i, up, 0.1f, 0.2f); continue; }
-                _h.Add(new Happening(HappeningKind.Hit, 0.2f, b.Id, -1, (ushort)(b.Side == Side.Humans ? 255 : 7), b.X, b.Z, 1, up, 0.5f)); if (b.Side == Side.Humans) { HurtPerson(i, b.Full * 0.6f, up, 0, 0.2f, 1); continue; } b.Hurt = 1; b.Hp -= b.Full * 0.5f; if (b.Hp <= 0 && !Spared(ref b)) Kill(i, up, 0, 0.2f);
+                _h.Add(new Happening(HappeningKind.Hit, 0.2f, b.Id, -1, (ushort)(b.Side == Side.Humans ? 255 : 7), b.X, b.Z, 1, up, 0.5f)); if (b.Side == Side.Humans) { HurtPerson(i, b.Full * 0.6f, up, 0, 0.2f, 1, 0, LossCause.Other); continue; } b.Hurt = 1; b.Hp -= b.Full * 0.5f; if (b.Hp <= 0 && !Spared(ref b)) Kill(i, up, 0, 0.2f);
             }
         }
         _todo.Clear();

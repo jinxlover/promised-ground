@@ -146,6 +146,7 @@ public sealed partial class PlayApp
         var r = s.Records; var t = s.Tally; var (bolt, blast, fire) = s.BugsKilledBy(); static string N(long n) => n.ToString("N0", CultureInfo.InvariantCulture);
         return [("People sent", N(r.Sent)), ("People lost", N(t.MenLost)), ("Wounded saved", N(r.Saved)), ("Killed by our own fire", N(r.OwnFire)),
             ("Bugs killed by bolt", N(bolt)), ("Bugs killed by blast", N(blast)), ("Bugs killed by fire", N(fire)),
-            ("Buildings built", N(r.Built)), ("Buildings lost", N(r.Lost)), ("Ore dug", N(s.OreDug)), ("Shells fired", N(r.ShellsFired))];
+            ("Buildings built", N(r.Built)), ("Buildings lost", N(r.Lost)), ("Ore dug", N(s.OreDug)), ("Shells fired", N(r.ShellsFired)),
+            ("People lost to", Records.LostTo(r) is { Length: > 0 } to ? to : "nothing"), ("Vehicles lost", N(r.VehiclesLost)), ("Bugs seen", N(r.BugsSeen))]; // v0.3.2 (playtest, item 7)
     }
 }

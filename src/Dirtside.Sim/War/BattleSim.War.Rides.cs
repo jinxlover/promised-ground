@@ -83,7 +83,7 @@ public sealed partial class BattleSim
             if (_w.Rides[truck - FirstTruck].BattleTank) OxBailOut(truck, q); /* the Ox: its crew get out (BattleSim.War.Tank.cs) */
             else
             {
-                for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) { Down(i, _b[truck].X, _b[truck].Z, _b[truck].Yaw); HurtPerson(i, _b[i].Full * _b[i].Dice.Range(0.1f, 1.2f), new Vector3(0, 3, 0), 0.1f, 0.5f, _d.People.DownBlast); }
+                for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) { Down(i, _b[truck].X, _b[truck].Z, _b[truck].Yaw); HurtPerson(i, _b[i].Full * _b[i].Dice.Range(0.1f, 1.2f), new Vector3(0, 3, 0), 0.1f, 0.5f, _d.People.DownBlast, 0, LossCause.Vehicles); }
                 // v0.3.1 (plan 05 M-b): a wrecked Sower's or howitzer tank's crew on foot are soldiers, a Plough's Engineers, as the Ox's are: the sergeant, falling back, cover.
                 ref readonly var rd = ref _w.Rides[truck - FirstTruck]; if (rd.Armed || rd.GunTank || rd.Plough) { q.Trade = rd.Plough ? Trade.Engineers : Trade.Soldiers; q.Order = Order.Hold; q.Since = _tick; Lost(); }
             }

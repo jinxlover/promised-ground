@@ -222,7 +222,7 @@ public sealed partial class BattleSim
         {
             var man = _seats[t * SeatsMost + (does - DoesDriver)]; var hurt = much * MathF.Max(0, d.SeatHurt);
             if (man == DriverAboard) { a.DriverHp -= hurt; if (a.DriverHp <= 0) { a.DriverHp = 0; _seats[t * SeatsMost + SeatDriver] = -1; a.MoveOver = 0; } return; } // the transport's driver
-            if (man >= 0 && _b[man].Able) { _h.Add(new Happening(HappeningKind.Hit, at, _b[man].Id, -1, 255, _b[man].X, _b[man].Z, 1.2f, dir * 3, MathF.Min(1, hurt / _b[man].Full))); HurtPerson(man, hurt, dir * 3, 0.2f, at, _d.People.Down); }
+            if (man >= 0 && _b[man].Able) { _h.Add(new Happening(HappeningKind.Hit, at, _b[man].Id, -1, 255, _b[man].X, _b[man].Z, 1.2f, dir * 3, MathF.Min(1, hurt / _b[man].Full))); HurtPerson(man, hurt, dir * 3, 0.2f, at, _d.People.Down, 0, LossCause.Vehicles); }
             return;
         }
         var was = PartState(t, l, p); ref var h = ref _parts[t * PartsMost + p]; h = MathF.Max(0, h - much); var now = PartState(t, l, p); if (now == was) return;
@@ -380,7 +380,7 @@ public sealed partial class BattleSim
     private void CookOff(int t, PartsLayout l)
     {
         var i = FirstTruck + t; ref var b = ref _b[i]; ref var a = ref _armour[t]; a.CookAt = 0; a.Burn = 0; float x = b.X, z = b.Z;
-        for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Truck != i) continue; for (var m = q.First; m < q.First + q.Count; m++) if (_b[m].Alive && _b[m].Riding && _b[m].Carrier == i) Kill(m, new Vector3(_b[m].Dice.Range(-3, 3), 6, _b[m].Dice.Range(-3, 3)), 0.6f, 0); }
+        for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Truck != i) continue; for (var m = q.First; m < q.First + q.Count; m++) if (_b[m].Alive && _b[m].Riding && _b[m].Carrier == i) HarmIs(m, LossCause.Vehicles); for (var m = q.First; m < q.First + q.Count; m++) if (_b[m].Alive && _b[m].Riding && _b[m].Carrier == i) Kill(m, new Vector3(_b[m].Dice.Range(-3, 3), 6, _b[m].Dice.Range(-3, 3)), 0.6f, 0); }
         Kill(i, Vector3.UnitY * 3, 0, 0); Launch(CrudeBurst, x, z, Dt, i, MathF.Max(1, l.RackKg));
     }
 

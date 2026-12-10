@@ -204,7 +204,7 @@ public sealed partial class BattleSim
                 for (var cx = HashAxis(k.X - r, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
                 {
                     var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Alive || b.Gone || b.Riding) continue; float dx = b.X - k.X, dz = b.Z - k.Z; if (dx * dx + dz * dz > r * r) continue;
-                    var hot = k.Hot * b.Dice.Range(0.7f, 1.3f); _h.Add(new Happening(HappeningKind.Hit, 0.5f, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, hot / b.Full))); b.Nerve -= f.Nerve * 0.5f; _burnKill = true; HurtPerson(i, hot, new Vector3(0, 1, 0), 0, 0.5f, 0.6f); _burnKill = false; /* v0.1.2 (kills W3): a death here is Burning */
+                    var hot = k.Hot * b.Dice.Range(0.7f, 1.3f); _h.Add(new Happening(HappeningKind.Hit, 0.5f, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, hot / b.Full))); b.Nerve -= f.Nerve * 0.5f; _burnKill = true; HurtPerson(i, hot, new Vector3(0, 1, 0), 0, 0.5f, 0.6f, 0, k.All ? LossCause.OwnFire : LossCause.BugFire); _burnKill = false; /* v0.3.2 (playtest): a Sower's fire is ours, the rest a Flame bug's */ /* v0.1.2 (kills W3): a death here is Burning */
                 } }
         }
     }

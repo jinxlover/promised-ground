@@ -51,6 +51,9 @@ public sealed partial class BattleSim
             var q = _squads[k]; if (q.Used == 0) continue; if (q.Trade is not (Trade.Trucks or Trade.Workers)) { if (q.Able > 0) s.Eye(q.X, q.Z, far, bugs); continue; }
             if (q.Trade == Trade.Trucks) for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Act != Act.Dead && !b.Gone) s.Eye(b.X, b.Z, far * 0.6f, bugs * 0.6f); }
         }
+        // v0.3.2 (playtest, item 7c): every one of ours out in the open sees what is at arm's length round him, day or night (war.json sight.close): labourers, the wounded, men strung
+        // out and the last of a squad too, so nothing kills a man of ours unseen. A man inside a building or riding is the building's or the vehicle's eyes.
+        var close = d.Close; if (close > 0) for (var i = 0; i < FirstBug && i < _b.Length; i++) { ref readonly var m = ref _b[i]; if (m.Side != Side.Humans || m.Act == Act.Dead || m.Gone || m.Riding || m.Within >= 0) continue; s.Eye(m.X, m.Z, close, close); }
         foreach (var b in w.Buildings) if (b.Side == Side.Humans && b.Stands) { var post = KindOf(b).Does == Purpose.Post; s.Eye(b.X, b.Z, post ? MathF.Max(d.Building, KindOf(b).Reach) : d.Building * land, post ? MathF.Max(d.Bugs, KindOf(b).Reach) : bugs); } // build: a listening post sees as far as its reach
         for (var c = 0; c < _litN; c++)
         {
@@ -67,8 +70,9 @@ public sealed partial class BattleSim
         for (var i = 0; i < _houses.Length; i++)
         {
             var h = _houses[i]; ref var kb = ref s.Bugs[i]; var seen = 0; float sx = 0, sz = 0;
-            if (h.Used > 0 && h.Able > 0) for (var j = h.First; j < h.First + h.Used; j++) { ref var b = ref _b[j]; if (!b.Able || b.Gone || !s.Watched(b.X, b.Z)) continue; seen++; sx += b.X; sz += b.Z; }
-            if (seen > 0) kb = new KnownBugs(FirstHousehold + i, seen, sx / seen, sz / seen, _tick, true); else if (kb.Able > 0) { kb = kb with { Now = false }; if (s.Watched(kb.X, kb.Z) || h.Able == 0) kb = default; } // dead or seen gone: forgotten
+            if (h.Used > 0 && h.Able > 0) for (var j = h.First; j < h.First + h.Used; j++) { ref var b = ref _b[j]; if (!b.Able || b.Gone || !s.Watched(b.X, b.Z)) continue; seen++; sx += b.X; sz += b.Z; BugSeen(j, b.Id); /* v0.3.2 (playtest, item 7a): each bug once, for Records */ }
+            // v0.3.2 (playtest, item 7b): where they were last seen stays war.json sight.forget seconds even when we look there and they are gone (our men stand on that spot); dead: forgotten
+            if (seen > 0) kb = new KnownBugs(FirstHousehold + i, seen, sx / seen, sz / seen, _tick, true); else if (kb.Able > 0) { kb = kb with { Now = false }; if (h.Able == 0 || s.Watched(kb.X, kb.Z) && _tick - kb.Tick > d.Forget * ISimView.TicksPerSecond) kb = default; }
         }
         LayTreads(s); if (BugsSeated) StepBugSight(); /* v0.3: whenever a person plays the bugs, here or on another PC */ ReleaseGround(); // v0.3: held ground changes the far side now watches (BattleSim.Ground.cs) // v0.2.1: the bugs' own eyes, only in a war played as the bugs (BattleSim.War.SideSight.cs)
     }
