@@ -121,7 +121,7 @@ public sealed class BunkerLook { public float RoofFrom { get; init; } = 90; }
 public sealed class CameraLook { public float PanWidthsPerSecond { get; init; } = 0.65f; public float PanFastWidthsPerSecond { get; init; } = 1.3f; public float PanSpeedStart { get; init; } = 60; }
 
 /// <summary>v0.1.1 (A3 note 18): least sizes (points) of marks on the small map: the ship, our buildings, found ore; the ship's rim (linear rgba).</summary>
-public sealed class SmallMapLook { public float Size { get; init; } = 264; public float Ship { get; init; } = 9; public float Building { get; init; } = 3; public float Ore { get; init; } = 3; public float[] ShipRim { get; init; } = [1, 1, 1, 0.9f];
+public sealed class SmallMapLook { public float Size { get; init; } = 264; public float Ship { get; init; } = 9; public float Building { get; init; } = 3; public float Ore { get; init; } = 3.5f; /* v0.3.2 (playtest, item 3): 3.5 (was 3) */ public float[] ShipRim { get; init; } = [1, 1, 1, 0.9f];
     /// <summary>v0.1.8 (ui, item 26): the New Game picture's dry land is turned toward the colour of the planet's ground (sRGB hex) by this share; water keeps its blue. OreRim: the light ring
     /// round each ore dot there (linear rgba), so a blue iron field shows on a river and black coal on dark ground.</summary>
     public string PreviewGround { get; init; } = "#6e5064"; public float PreviewGroundShare { get; init; } = 0.6f; public float[] OreRim { get; init; } = [0.85f, 0.83f, 0.76f, 1];

@@ -535,7 +535,7 @@ public sealed partial class BattleSim
                 {
                     if ((uint)o >= (uint)_b.Length) break; ref var m = ref _b[o]; if (m.Act == Act.Dead || m.Gone) break; var harm = k.CrushHarm * hit.Speed * m.Dice.Range(0.7f, 1.3f);
                     _h.Add(new Happening(HappeningKind.Hit, 0, m.Id, v.Id, 255, m.X, m.Z, 0.6f, dir * hit.Speed, MathF.Min(1, harm / MathF.Max(1, m.Full))));
-                    if (m.Side == Side.Humans) { m.Climb = MathF.Max(m.Climb, 1.2f); m.VX += dir.X * hit.Speed; m.VZ += dir.Z * hit.Speed; HurtPerson(o, harm, dir * (2 + hit.Speed), 0.15f, 0, _d.People.Down); }
+                    if (m.Side == Side.Humans) { m.Climb = MathF.Max(m.Climb, 1.2f); m.VX += dir.X * hit.Speed; m.VZ += dir.Z * hit.Speed; HurtPerson(o, harm, dir * (2 + hit.Speed), 0.15f, 0, _d.People.Down, 0, LossCause.Vehicles); }
                     else { Spilled(m, harm); m.Hp -= Mighty(harm, m.Hp); if (m.Hp <= 0 && !Spared(ref m)) { Tally.ByBlade++; Kill(o, dir * (2 + hit.Speed), 0.3f, 0); } }
                     d.V *= 0.92f; break;
                 }

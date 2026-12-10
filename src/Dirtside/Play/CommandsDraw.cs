@@ -282,7 +282,7 @@ public sealed partial class Commands
     private static readonly string[] GtNames = Enumerable.Range(1, 256).Select(n => $"GT{n}").ToArray(), PlNames = Enumerable.Range(1, 256).Select(n => $"CV{n}").ToArray(), Times = Enumerable.Range(0, 129).Select(n => $"x{n}").ToArray(), PloughNames = Enumerable.Range(1, 256).Select(n => $"Construction Vehicle {n}").ToArray();
     private static string Pick(string[] names, int n) => names[Math.Clamp(n, 0, names.Length - 1)];
 
-    private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Running" or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Charging" or "Laying" => White, _ => Amber };
+    private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Hand to hand" /* v0.3.2 (playtest, item 7) */ or "Running" or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Charging" or "Laying" => White, _ => Amber };
 
     /// <summary>Item 31: the line at the top while the camera follows something.</summary>
     private void DrawFollow(IUi ui) { if (!Following) return; var wide = _followWords.Length * 7.4f + 24; var at = new Vector2(_ui.X / 2 - wide / 2, 58); ui.Box(at, new Vector2(wide, 24), Dark, 4); ui.TextAt(at + new Vector2(wide / 2, 4), _followWords, White, 15, true); }

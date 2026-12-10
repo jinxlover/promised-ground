@@ -26,7 +26,7 @@ public sealed class Font
         throw new PlainTrouble("Windows has no font the game can write with. One of these is needed: Segoe UI, Tahoma, Arial, Verdana.", $"No usable font in {folder}. Tried {string.Join(", ", tried)}.");
     }
 
-    /// <summary>The tutorial's letters (docs/DEMO.md): Comic Sans, read from Windows and never shipped; else the next friendliest; else null.</summary>
+    /// <summary>The friendly letters (the Keys page's first question, KeysPage.cs): Comic Sans, read from Windows and never shipped; else the next friendliest; else null.</summary>
     public static Font? FindFriendly()
     {
         var folder = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);

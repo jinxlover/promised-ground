@@ -10,8 +10,6 @@ namespace Dirtside.Play;
 /// Words over the war's buildings (Build 3, item 5): none until the mouse rests on a building (interface.json hover), then its name and what it is doing or
 /// what is wrong; the chosen building always. Our finished buildings with a problem carry a small amber "!" with no words. Hold Alt: every label in view, as
 /// before. Resting on a field of ore we found says which ore and how much is left (not while a building is in hand: its ghost says it, A3 note 15). From far away the signs take over (WarMarks).
-/// Build 4 yards (the yards-look track, plan Q 3.8): resting on a belt says which way it runs, what rides it and whether it moves, has no power or is stuck; on an arm, what it takes from
-/// and gives to ("From a belt of iron ore to the electric furnace") and whether it carries, waits or has no power. Worked out from the yard views, as Works.Explain says it for the colony.
 /// </summary>
 public sealed class WarLabels : IPlayPart
 {

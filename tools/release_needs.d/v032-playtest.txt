@@ -1,0 +1,1 @@
+# v0.3.2 playtest: no new files the game opens (only data/interface.json, data/battle/war.json and data/bug_names.json grew, and they are listed already).

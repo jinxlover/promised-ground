@@ -26,6 +26,16 @@ public sealed class Records : IPlayPart
 
     public Records(PlayContext c) { }
 
+    /// <summary>v0.3.2 (playtest, item 7): the words for each <see cref="LossCause"/>, in its order.</summary>
+    public static readonly string[] CauseWords = ["other", "bites", "bug fire", "glue", "blasts", "our own fire", "carried off", "in vehicles", "falling walls"];
+    /// <summary>v0.3.2 (playtest, item 7): "bites 12, glue 3" (only what took somebody), or "".</summary>
+    public static string LostTo(WarRecords r)
+    {
+        var b = new System.Text.StringBuilder(); for (var k = 0; k < r.LostBy.Length && k < CauseWords.Length; k++) if (r.LostBy[k] > 0) { if (b.Length > 0) b.Append(", "); b.Append(CauseWords[k]).Append(' ').Append(r.LostBy[k].ToString("N0", CultureInfo.InvariantCulture)); }
+        return b.ToString();
+    }
+    private readonly int[] _lostBy = new int[WarRecords.Causes]; private int _vehicles = -1, _seen = -1; private string _lostWords = "", _vehicleWords = "", _seenWords = "";
+
     public void Update(PlayContext c, PlayInput input) { if (c.War is null || c.BugsPlayed) Open = false; } // v0.2.1: the records are the humans' own (goods, people, buildings)
 
     public void OnTick(PlayContext c) { if (Open && c.War is { } w && (w.Tick - _copiedAt >= ISimView.TicksPerSecond || w.Tick < _copiedAt)) Copy(c, w); }
@@ -48,6 +58,10 @@ public sealed class Records : IPlayPart
             if (_names[row] is null) _names[row] = row < WarRecords.Goods ? war.NameOf((Good)row) : row switch { WarRecords.People => "People", WarRecords.Bugs => "Bugs", WarRecords.Buildings => "Buildings", _ => "Shells" };
             if (changed) { var (x, y) = Says[row]; _words[row] = y is null ? string.Create(CultureInfo.InvariantCulture, $"{x} {sa:N0}") : string.Create(CultureInfo.InvariantCulture, $"{x} {sa:N0}, {y} {sb:N0}"); }
         }
+        // v0.3.2 (playtest, item 7): the whole war's: what took our people, vehicles lost, bugs seen (words made again only when a number changes)
+        if (!r.LostBy.AsSpan().SequenceEqual(_lostBy)) { r.LostBy.AsSpan(0, Math.Min(r.LostBy.Length, _lostBy.Length)).CopyTo(_lostBy); _lostWords = LostTo(r); }
+        if (r.VehiclesLost != _vehicles) { _vehicles = r.VehiclesLost; _vehicleWords = _vehicles.ToString("N0", CultureInfo.InvariantCulture); }
+        if (r.BugsSeen != _seen) { _seen = r.BugsSeen; _seenWords = _seen.ToString("N0", CultureInfo.InvariantCulture); }
     }
 
     public void Draw(PlayContext c, IUi face)
@@ -62,6 +76,7 @@ public sealed class Records : IPlayPart
                 if (!_show[s] || _names[s] is null) continue; ui.Pair(_names[s], _words[s] ?? "", 110);
                 if (_n >= 2 && _top[s] > 0) Graph(ui, s, new Vector2(16 + wide - graph - 18, ui.RowTop + 2), new Vector2(graph, row - 8)); // at the right of its line
             }
+            ui.Space(4); if (_lostWords != "") ui.Pair("Lost to", _lostWords, 110); if (_vehicles > 0) ui.Pair("Vehicles lost", _vehicleWords, 110); if (_seen >= 0) ui.Pair("Bugs seen", _seenWords, 110); // v0.3.2 (playtest, item 7): the whole war
             ui.Space(4); if (ui.Button("Close", 100)) Open = false;
         }
         ui.EndPanel();

@@ -380,7 +380,7 @@ public sealed partial class PlayApp : IKeysHost
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
         _effective = _link is not null ? OnlineEffective : !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); _direct?.Place(c, (float)Math.Clamp((_time - c.Live.TickTime) * ISimView.TicksPerSecond, 0, 1), _dt); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape is { From: not null, Playing: false } && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ);
         _sound!.Volume = Settings.Volume * (_menu.Open ? AudioData.Current.MenuDuck : 1); var master = Master(); _sound.Audio.Levels(master, Settings.InterfaceVolume, Settings.AmbienceVolume); _sound.Music(Fighting(), _menu.Front, Settings.MusicVolume * master); /* v0.1.2 (app): master, interface, ambience, quiet behind */ _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
-        if (_menu.Open) _menu.Draw(ui); else if (_bare.On) { c.Labels.Skip(); BareNote(ui); } else { ui.Deeds = c.Deeds; foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } c.Labels.Draw(ui, input.Mouse); _watch.Lap("Labels"); _script?.Draw(ui); TopLine(c, ui); RealSpeedLine(c, ui); if (_online is not null) OnlineEnding(ui); else if (!Setup.Spectate) Ending(ui); } _online?.Draw(ui, Now, _menu.Open || _bare.On); /* v0.3: over the menu too: the war goes on behind it; with the interface hidden only the line of where the war stands */ SaveWords(ui); ui.End(); _watch.Lap("window");
+        if (_menu.Open) _menu.Draw(ui); else if (_bare.On) { c.Labels.Skip(); BareNote(ui); } else { ui.Deeds = c.Deeds; foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } c.Labels.Draw(ui, input.Mouse); _watch.Lap("Labels"); _script?.Draw(ui); TopLine(c, ui); RealSpeedLine(c, ui); SlowedLine(c, ui); if (_online is not null) OnlineEnding(ui); else if (!Setup.Spectate) Ending(ui); } _online?.Draw(ui, Now, _menu.Open || _bare.On); /* v0.3: over the menu too: the war goes on behind it; with the interface hidden only the line of where the war stands */ SaveWords(ui); ui.End(); _watch.Lap("window");
         if (!_swapchain.TryAcquire(out var image, out var poor)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
         _watch.Lap("waiting for the screen"); if (_wantReport) { _wantReport = false; _photo = true; _swapchain.RequestCapture(); } AskShot(); var (wrote, waited) = (_gpu.RecordMs, _gpu.WaitMs); _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; } TookShot();
         _drawn = _time; _watch.Add("writing for the card", _gpu.RecordMs - wrote); _watch.Add("the card", _gpu.WaitMs - waited); _watch.Skip(); if (!_swapchain.Present(image) || poor) _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); _watch.Lap("waiting for the screen"); if (_photo) Photographed(c); Measured();
@@ -465,7 +465,15 @@ public sealed partial class PlayApp : IKeysHost
         if (batch > 0) _msPerTick = _msPerTick <= 0 ? _fastMs / batch : _msPerTick * 0.7 + _fastMs / batch * 0.3; return batch;
     }
     /// <summary>The rules stopped fast time by themselves: 1x, and the reason on the screen a while.</summary>
-    private void Stop(PlayContext c, string why) { c.Speed = 1; Stopped = why == "" ? "Fast time stopped" : "Fast time stopped: " + why; /* v0.1.2 (C0): something of ours lost says no reason (news is gone) */ _stoppedUntil = _time + 8; GameLog.Say(Area.Game, $"{Stopped} at tick {_told}"); _time = _told * Tick - 1e-5; }
+    /// <summary>v0.3.2 (playtest, item 6): the speed the player had chosen before the rules slowed it to 1x by themselves, and why in two words for the speed buttons ("Slowed: fighting").
+    /// Both go when the player picks a speed, pauses or presses + or -.</summary>
+    private float _wanted; private string _slowWhy = "";
+    private void Slowed(PlayContext c, string why)
+    {
+        if (_link is not null || why == "The war is over") { _wanted = 0; return; } if (c.Speed > 1) _wanted = c.Speed; if (_wanted <= 1) return; var bugs = BugUi.Playing(c);
+        _slowWhy = why switch { "Bugs in sight" => "Slowed: bugs in sight", "Men nearby" => BugUi.Word("slowed.near", "Slowed: men near"), "There is fighting" => bugs ? BugUi.Word("slowed.fight", "Slowed: fighting") : "Slowed: fighting", "Losses" => bugs ? BugUi.Word("slowed.loss", "Slowed: losses") : "Slowed: losses", _ => "Slowed" };
+    }
+    private void Stop(PlayContext c, string why) { Slowed(c, why); c.Speed = 1; Stopped = why == "" ? "Fast time stopped" : "Fast time stopped: " + why; /* v0.1.2 (C0): no news; v0.3.2 (playtest, item 6): a loss says "Losses" */ _stoppedUntil = _time + 8; GameLog.Say(Area.Game, $"{Stopped} at tick {_told}"); _time = _told * Tick - 1e-5; }
 
     private void Keys(PlayContext c, PlayInput input)
     {
@@ -475,8 +483,8 @@ public sealed partial class PlayApp : IKeysHost
     }
     /// <summary>v0.1.1 (A3 note 22): the tutorial asked for 1x: above 1x the speed, and the speed a pause comes back to, become 1x.</summary>
     private void SlowDown(PlayContext c) { if (!c.SlowDown) return; c.SlowDown = false; if (c.Speed > 1) c.Speed = 1; if (_was > 1) _was = 1; }
-    private void Pause(PlayContext c) { if (_link is { } l) { l.WishPause(l.PausedBy == Dirtside.Sim.Side.Nobody); return; } /* v0.3: shared and counted (IMatchLink) */ if (c.Speed > 0) { _was = c.Speed; c.Speed = 0; } else c.Speed = _was; }
-    private void Faster(PlayContext c, int by) { if (_link is not null || Speeds.Length == 0) return; /* v0.3: 1x only online */ var s = c.Speed > 0 ? c.Speed : _was; var k = 0; for (var i = 0; i < Speeds.Length; i++) if (MathF.Abs(Speeds[i] - s) < MathF.Abs(Speeds[k] - s)) k = i; c.Speed = Speeds[Math.Clamp(k + by, 0, Speeds.Length - 1)]; }
+    private void Pause(PlayContext c) { _wanted = 0; if (_link is { } l) { l.WishPause(l.PausedBy == Dirtside.Sim.Side.Nobody); return; } /* v0.3: shared and counted (IMatchLink) */ if (c.Speed > 0) { _was = c.Speed; c.Speed = 0; } else c.Speed = _was; }
+    private void Faster(PlayContext c, int by) { _wanted = 0; if (_link is not null || Speeds.Length == 0) return; /* v0.3: 1x only online */ var s = c.Speed > 0 ? c.Speed : _was; var k = 0; for (var i = 0; i < Speeds.Length; i++) if (MathF.Abs(Speeds[i] - s) < MathF.Abs(Speeds[k] - s)) k = i; c.Speed = Speeds[Math.Clamp(k + by, 0, Speeds.Length - 1)]; }
     /// <summary>The line, or where most has happened in the last seconds.</summary>
     private void GoHome()
     {
@@ -507,14 +515,13 @@ public sealed partial class PlayApp : IKeysHost
     {
         DevPart? dev = null; foreach (var p in _parts) if (p is DevPart d) dev = d; var speeds = Speeds; // fps only while the developer panel is open
         var watch = Setup.Spectate; // v0.1.5: a spectate battle's bar: the clock, ours and the bugs, the frame rate, pause, speeds and the menu; Restart under it
-        var ask = _strip.Draw(ui, watch ? null : c.War, _time, c.Speed, speeds, _counts.AsSpan(0, watch ? Watched() : Counts(c)), dev is { Open: true } || watch ? Fps : -1, out var chosen, PauseOff);
+        var ask = _strip.Draw(ui, watch ? null : c.War, _time, c.Speed, speeds, _counts.AsSpan(0, watch ? Watched() : Counts(c)), dev is { Open: true } || watch ? Fps : -1, out var chosen, PauseOff, SlowedNow(c) ? _wanted : 0);
         if (watch) Restart(ui); else DayDial.Draw(ui, c.War); // v0.1.2 (C0 hook): the sun and moon dial on the top bar (night W1)
         switch (ask)
         {
             case HudStrip.Ask.Pause: Pause(c); break; case HudStrip.Ask.Menu: _menu.Show(); break;
-            case HudStrip.Ask.Speed: c.Speed = speeds[chosen]; if (speeds[chosen] >= Fast) c.Deeds.Did("time fast"); break;
+            case HudStrip.Ask.Speed: _wanted = 0; c.Speed = speeds[chosen]; if (speeds[chosen] >= Fast) c.Deeds.Did("time fast"); break;
             case HudStrip.Ask.Supply: foreach (var p in _parts) if (p is WarPanels w) w.ShowSupply(c); break;
-            case HudStrip.Ask.Count when chosen >= 0 && _counts[chosen].Call == IdleCall: foreach (var p in _parts) if (p is WarPanels w) w.NextIdle(c); break; // v0.1.2 (ui-build W4; B13 gap 49): the idle count, clicked
         }
         var notice = UiStyle.NoticeY + 12; // under the top bar
         if (_tape?.From is { } r) ui.TextAt(new Vector2(ui.Size.X / 2, notice + 48), _tape.Playing ? string.Create(CultureInfo.InvariantCulture, $"REPLAY  {_told / 20.0:0.0} of {r.End / 20.0:0.0} s{(_tape.FirstWrong >= 0 ? "   NOT THE SAME BATTLE ANY MORE" : "")}") : $"The recording ends here{(_tape.FirstWrong < 0 ? $", exactly as it was ({_tape.Agreed} checks)" : "; it was NOT the same battle")}. From here it is yours.", Ui.Glow, 18, middle: true); if (c.Speed == 0 && _link is null) ui.TextAt(new Vector2(ui.Size.X / 2, notice), "PAUSED  (Space goes on)", Ui.Bone, 20, middle: true); else if (_time < _stoppedUntil && Stopped != "") ui.TextAt(new Vector2(ui.Size.X / 2, notice), Stopped, Ui.Glow, 18, middle: true);
@@ -543,7 +550,7 @@ public sealed partial class PlayApp : IKeysHost
         }
         _counts[0] = new("Population", "Pop", w.Population, Text: _popText, Icon: "population", Tip: _popTip, Warn: w.Population >= w.PopulationCap); // v0.1.2 (economy W1): used / cap, the hover says who and how much room
         if (w.LabourersIdle != _labFree || w.Labourers != _labAll) { _labFree = w.LabourersIdle; _labAll = w.Labourers; _labText = string.Create(CultureInfo.InvariantCulture, $"{Math.Max(0, w.LabourersIdle)} / {w.Labourers}"); } // v0.1.4 (note 7): free / owned, made again only when a number changes
-        _counts[1] = new("Soldiers", "Sol", w.Soldiers); _counts[2] = new("Engineers", "Eng", w.Engineers); _counts[3] = new("Labourers", "Lab", w.Labourers, Text: _labText, Tip: LabTip, Warn: w.LabourersIdle <= 0); _counts[4] = new("Bugs seen", "Bugs", _knownBugs, true);
+        _counts[1] = new("Soldiers", "Sol", w.Soldiers); _counts[2] = new("Engineers", "Eng", w.Engineers); _counts[3] = new("Labourers", "Lab", w.Labourers, Text: _labText, Tip: LabTip, Warn: w.LabourersIdle <= 0); _counts[4] = new("Bugs in sight", "Bugs", _knownBugs, true); /* v0.3.2 (playtest, item 7a): it counts those seen now; Records has the war's */
         return 5; // v0.1.4 (note 7, the owner): no idle-buildings count here; its key still shows the next idle building (WarPanels)
     }
     /// <summary>v0.2.1: the top bar in a war played as the bugs: nests, bugs, Psybugs (those still walking to their nest in the tip), lesson points, and the men the bugs see now
@@ -568,7 +575,7 @@ public sealed partial class PlayApp : IKeysHost
         const float wide = 120; var r = _strip.Right; if (ui.Panel("restart", "", new Vector2(MathF.Max(0, r.Z - wide - UiStyle.Pad), r.W + 4), new Vector2(wide, 0), movable: false) && ui.Button("Restart", wide - 24)) Begin(Setup);
         ui.EndPanel();
     }
-    private const string IdleCall = "top.idle", LabTip = "Labourers free / owned"; private int _labFree = -1, _labAll = -1; private string _labText = "";
+    private const string LabTip = "Labourers free / owned"; private int _labFree = -1, _labAll = -1; private string _labText = "";
     private int _popUsed = -1, _popCap = -1, _popLab = -1, _popSol = -1; private string _popText = "", _popTip = "";
 
     private void Loading(PlayInput input, Vector2 window, string typed)

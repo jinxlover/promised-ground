@@ -77,7 +77,7 @@ public sealed partial class BattleSim
                 m.X = m.LastX = v.X + n * place.X - c * place.Y; m.Z = m.LastZ = v.Z + c * place.X + n * place.Y; m.Charged = d.TipStart;
                 float ox = d.ShoveX + rx * w * seat, oz = d.ShoveZ + rz * w * seat; var speed = MathF.Max(cd?.TipThrowLeast ?? 1.5f, MathF.Sqrt(ox * ox + oz * oz)); if (speed < 1e-3f) { ox = rx; oz = rz; }
                 _h.Add(new Happening(HappeningKind.Hit, 0.3f, m.Id, v.Id, 255, m.X, m.Z, seat, new Vector3(ox, 2, oz), MathF.Min(1, (cd?.TipHurt ?? 30) / MathF.Max(1, m.Full))));
-                HurtPerson(j, (cd?.TipHurt ?? 30) * m.Dice.Range(0.6f, 1.3f), new Vector3(ox, 2, oz), 0.1f, 0.3f, _d.People.DownBlast);
+                HurtPerson(j, (cd?.TipHurt ?? 30) * m.Dice.Range(0.6f, 1.3f), new Vector3(ox, 2, oz), 0.1f, 0.3f, _d.People.DownBlast, 0, LossCause.Vehicles);
                 var up = cd?.TipThrowUp ?? 30; if (m.Act == Act.Dead) Fly(j, ox, oz, speed, up, seat); else Knock(j, by, speed, up, cd?.Lie ?? 3, ox, oz, -1, seat);
             }
         }
@@ -107,7 +107,7 @@ public sealed partial class BattleSim
                 ref var m = ref _hashAt[e]; if (m.Side != Side.Humans || m.InTrench || m.Inside || m.R >= 1 || m.I == truck) continue; ref var b = ref _b[m.I]; if (b.Riding || b.Act == Act.Dead || b.Charged >= start && start > 0) continue;
                 float dx = b.X - v.X, dz = b.Z - v.Z, across = dx * rx + dz * rz, along = dx * fx + dz * fz; if (across < p - m.R || across > p + h + m.R || MathF.Abs(along) > hl + m.R) continue;
                 b.Charged = start > 0 ? start : _tick; var push = new Vector3(rx, -1, rz); _h.Add(new Happening(HappeningKind.Hit, 0.5f, b.Id, v.Id, 255, b.X, b.Z, 0.8f, push * 4, MathF.Min(1, cd.TipCrush / MathF.Max(1, b.Full))));
-                HurtPerson(m.I, cd.TipCrush * b.Dice.Range(0.6f, 1.3f), push * 4, 0.3f, 0.5f, _d.People.DownBlast); if (b.Act != Act.Dead) Knock(m.I, v, cd.CrushKnock, cd.CrushUp, cd.Lie, rx, rz, 4);
+                HurtPerson(m.I, cd.TipCrush * b.Dice.Range(0.6f, 1.3f), push * 4, 0.3f, 0.5f, _d.People.DownBlast, 0, LossCause.Vehicles); if (b.Act != Act.Dead) Knock(m.I, v, cd.CrushKnock, cd.CrushUp, cd.Lie, rx, rz, 4);
             } }
     }
 

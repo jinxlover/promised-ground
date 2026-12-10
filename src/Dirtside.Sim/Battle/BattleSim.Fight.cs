@@ -66,7 +66,7 @@ public sealed partial class BattleSim
         {
             var hide = PoseHide(f.B); if (hide < 1 && !b.Dice.Chance(hide)) return false; // Build 5: his pose makes him harder to hit (BattleSim.Pose.cs)
             if (what >= 0) _h.Add(new Happening(HappeningKind.Bolt, f.At, b.Id, by, (ushort)((what & 0xFF) | BoltLanded), f.X, f.Z, f.Y, dir, 255)); // v0.1.2: where it struck him: the burn (picture)
-            if (credit && _b[f.A].Side == Side.Humans) Tally.FriendlyHits++; _h.Add(new Happening(HappeningKind.Hit, f.At, b.Id, by, 255, b.X, b.Z, f.Y, dir, MathF.Min(1, f.Q / b.Full))); HurtPerson(f.B, f.Q * b.Dice.Range(0.5f, 1.6f), dir, 0, f.At, _d.People.Down, cause); return true;
+            if (credit && _b[f.A].Side == Side.Humans) Tally.FriendlyHits++; _h.Add(new Happening(HappeningKind.Hit, f.At, b.Id, by, 255, b.X, b.Z, f.Y, dir, MathF.Min(1, f.Q / b.Full))); HurtPerson(f.B, f.Q * b.Dice.Range(0.5f, 1.6f), dir, 0, f.At, _d.People.Down, cause, _b[f.A].Side == Side.Humans ? LossCause.OwnFire : LossCause.Other); return true;
         }
         var from = MathF.Atan2(-dir.X, -dir.Z); var angle = Angle(b.Yaw, from); var k = _d.Kinds[b.Kind]; var part = PartHit(ref b, angle, dir.Y < -0.5f, ref b.Dice); var turned = MathF.Abs(angle);
         if (what >= 0) _h.Add(new Happening(HappeningKind.Bolt, f.At, b.Id, by, (ushort)((what & 0xFF) | BoltLanded), f.X, f.Z, f.Y, dir, part)); // v0.1.2: where it struck, and the part burnt (picture)
@@ -105,8 +105,8 @@ public sealed partial class BattleSim
             var wk = a.Side == Side.Bugs && !charge ? WoundOf(a.Kind) : null; var aim = wk is null ? -1 : Aim(wk, v.InTrench || dug, ref v.Dice); var part = aim switch { 1 => v.Dice.Chance(0.5f) ? ManArmL : ManArmR, 2 => v.Dice.Chance(0.5f) ? ManLegL : ManLegR, 4 => ManHead, _ => -1 };
             _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, part > 0 ? (ushort)part : (ushort)255, v.X, v.Z, 1, dir * 4, MathF.Min(1, f.P / v.Full)));
             if (charge) v.Charged = (uint)f.A < (uint)_killState.Length && _killState[f.A].Start > 0 ? _killState[f.A].Start : _tick; // v031-melee (plan 07 A.4): this charge has struck him
-            if (a.Side == Side.Bugs) Alarm(a.X, a.Z); /* v0.1.3 (orders, #9): squads standing idle come (War/BattleSim.War.Defend.cs) */ var was = v.Down; _grabClass = VictimClass(v); _grabBy = a.Side == Side.Bugs && !charge ? f.A : -1;
-            HurtPerson(f.B, f.P * v.Dice.Range(0.6f, 1.3f) * (dug ? _d.Builders.DugStrike : 1), dir * 4, a.Kind == BierKind ? 0.6f : 0.15f, f.At, _d.People.Down * 0.8f); _grabBy = -1;
+            if (a.Side == Side.Bugs) { Alarm(a.X, a.Z); /* v0.1.3 (orders, #9): squads standing idle come (War/BattleSim.War.Defend.cs) */ if ((uint)v.Group < (uint)_squads.Length) _squads[v.Group].StruckAt = _tick; /* v0.3.2 (playtest, item 7): "Hand to hand" on his squad's card */ } var was = v.Down; _grabClass = VictimClass(v); _grabBy = a.Side == Side.Bugs && !charge ? f.A : -1;
+            HurtPerson(f.B, f.P * v.Dice.Range(0.6f, 1.3f) * (dug ? _d.Builders.DugStrike : 1), dir * 4, a.Kind == BierKind ? 0.6f : 0.15f, f.At, _d.People.Down * 0.8f, 0, a.Side == Side.Bugs ? LossCause.Bites : LossCause.OwnFire); _grabBy = -1;
             if (a.Side == Side.Bugs && (v.Act == Act.Dead || v.Down && !was)) _hive.MeleeWon++; /* what the Hive learns from (hive.json lessons) */
             if (v.Killer != 0) return; var cd = _d.Kills.Charge;
             if (charge && cd is not null && ChargeOf(a.Kind) is { } ck) { ChargeThrows(f.B, ref v, a, cd, ck, f.W == ChargeUnder); return; } // v031-melee (plan 07 A.4): the bow wave
@@ -119,9 +119,10 @@ public sealed partial class BattleSim
         else { var part = PartHit(ref v, Angle(v.Yaw, MathF.Atan2(-dir.X, -dir.Z)), false, ref v.Dice); var dmg = f.P * Math.Clamp(1.3f - 0.25f * _d.Kinds[v.Kind].Front * _d.Shells[v.Shell].Armour, 0.1f, 1); _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, (ushort)part, v.X, v.Z, 0.8f, dir * 3, MathF.Min(1, dmg / v.Full))); Spilled(v, dmg); v.Hp -= Mighty(dmg, v.Hp); if (v.Hp <= 0 && !Spared(ref v)) { Tally.ByBlade++; Earned(f.A, v.Kind); Kill(f.B, dir * 3, 0, f.At); } }
     }
 
-    private void HurtPerson(int i, float damage, Vector3 push, float torn, float at, float downShare, ushort cause = 0)
+    /// <param name="harm">v0.3.2 (playtest, item 7): what did it, for the count of what took our people (kept for him if he goes down and bleeds out).</param>
+    private void HurtPerson(int i, float damage, Vector3 push, float torn, float at, float downShare, ushort cause = 0, LossCause harm = LossCause.Other)
     {
-        ref var b = ref _b[i]; if (_on != 0) { if (On(CheatKind.OursLive)) { b.Hurt = 1; return; } if (On(CheatKind.OneHit)) { Kill(i, push, torn, at, cause); return; } }
+        HarmIs(i, harm); ref var b = ref _b[i]; if (_on != 0) { if (On(CheatKind.OursLive)) { b.Hurt = 1; return; } if (On(CheatKind.OneHit)) { Kill(i, push, torn, at, cause); return; } }
         var fresh = b.Hurt <= 0 && _w is not null; if (b.Kit != 0 || b.Level > 0) damage /= 1 + ArmourOf(b, push); /* shell plate, the veteran's slabs, front and sides (BattleSim.War.Kit.cs) */ b.Hp -= damage; b.Hurt = 1; b.Nerve -= damage * 0.15f; Spilled(b, damage); /* Build 5: the wound spills (BattleSim.Liquid.cs) */
         if (b.Hp > 0) { if (fresh) b.Xp += _d.Veterancy.Wound; return; } /* a wound lived through (not one within a second of the last) */ if (b.Role == Role.Driver) { Kill(i, push, 1, at, cause); return; }
         if (b.Down) { Tally.DownKilled++; Kill(i, push, torn, at, cause); return; }
@@ -192,7 +193,7 @@ public sealed partial class BattleSim
         b.Act = Act.Dead; b.ActTime = 0; b.Hp = 0; b.VX = b.VZ = 0; b.Up = false; b.Down = false; b.Rushed = false; b.Broken = false; b.LastDeed = _tick; if (b.Carries >= 0) Put(i); b.Load = 0;
         KilledDanger(i, ref b); KilledChrism(i, ref b); KilledCharge(i, ref b); // v0.3.1 (contract): v031-bugmove, v031-medbug, v031-melee (BattleSim.V031.cs)
         _h.Add(new Happening(HappeningKind.Death, at, b.Id, -1, cause, b.X, b.Z, _chrismLift, push, torn)); /* v0.3.1 (v031-medbug): a Medbug killed on a back dies up there */ Fling(i, push, torn, at); /* Build 4: a blast's dead fly (BattleSim.Thrown.cs) */ if (_burnKill) Burnt(ref b); /* v0.1.2 (kills W3): killed by fire, he plays Burning */ Bled(i, torn); // Build 5: the dead pour out where they lie, thrown or carried (BattleSim.Liquid.cs)
-        if (b.Side == Side.Humans) { Tally.MenLost++; Lost(); if (b.Riding) { b.Riding = false; b.Carrier = -1; if (b.Where == 4) { b.Where = 0; b.Within = -1; } } if (b.Role == Role.Driver) Thrown(i); Fear(b.Group, b.X, b.Z, i == _squads[b.Group].Leader ? _d.People.LeaderDown : _d.People.MateDown); return; }
+        if (b.Side == Side.Humans) { var wreck = IsVehicle(i); if (!wreck) Tally.MenLost++; PersonLost(i, wreck); Lost(); /* v0.3.2 (playtest, item 7): a wreck is a vehicle lost, not a person (fast time still stops) */ if (b.Riding) { b.Riding = false; b.Carrier = -1; if (b.Where == 4) { b.Where = 0; b.Within = -1; } } if (b.Role == Role.Driver) Thrown(i); Fear(b.Group, b.X, b.Z, i == _squads[b.Group].Leader ? _d.People.LeaderDown : _d.People.MateDown); return; }
         Tally.BugsLost++; var h = _houses[b.Group]; if (_w is not null) { Fallen(i); DiedOnWire(i); /* v0.1.2 (defences W3): the dead press the wire down */ } if (_w is null) { var cell = HeatAt(b.X, b.Z); h.Heat[cell] = MathF.Min(6, h.Heat[cell] + (b.Kind == Hurrier ? 0.14f : 0.5f)); }
         if (b.Role == Role.Beadle) { h.Shock = _tick + (int)(_d.Bugs.Shock * ISimView.TicksPerSecond); h.Accord *= 0.5f; Log(h.I, true, Side.Bugs, Choice.Hesitate, Why.BeadleDead, b.X, b.Z, b.Id); }
         var shell = _d.Shells[b.Shell]; if (shell.Burst > 0) Launch(CrudeBurst, b.X, b.Z, 0.15f + b.Dice.Unit() * 0.3f, i, shell.Burst * (b.Kind == Hurrier ? 0.5f : b.Kind == BierKind ? 6 : 1.6f)); else if (shell.Fire > 0 && b.Dice.Chance(0.3f)) _h.Add(new Happening(HappeningKind.Fire, at, b.Id, -1, 0, b.X, b.Z, 0, default, shell.Fire * _d.Kinds[b.Kind].Radius));
@@ -241,7 +242,7 @@ public sealed partial class BattleSim
                 var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Alive || b.Gone || b.Riding) continue; float dx = b.X - x, dz = b.Z - z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > r) continue;
                 if (IsVehicle(i)) { ArmourFlame(i, fl.Damage * hot * (1 - 0.4f * d / r), at, by); continue; } // v0.1.2 (armour W4): scorched, and it may catch
                 var dmg = fl.Damage * hot * (DugIn(b) || b.InTrench ? fl.DugIn : 1) * (1 - 0.4f * d / r) * b.Dice.Range(0.7f, 1.3f); b.Press = MathF.Min(1.3f, b.Press + fl.Press); b.Nerve -= fl.Nerve;
-                _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); _burnKill = true; HurtPerson(i, dmg, new Vector3(0, 1, 0), 0.1f, at, 0.6f); _burnKill = false;
+                _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); _burnKill = true; HurtPerson(i, dmg, new Vector3(0, 1, 0), 0.1f, at, 0.6f, 0, _b[by].Side == Side.Bugs ? LossCause.BugFire : LossCause.OwnFire); _burnKill = false;
             } }
         if (_w is not null) { BurnInside(x, z, r, hot, at); FlameWorks(x, z, r, fl.Damage * hot * MathF.Max(0, _d.Flamer.VsBuildings), by, at); } // a port's man burns (BattleSim.War.Garrison.cs); v0.1.1: our buildings in it burn (BattleSim.War.BugRules.cs)
         Air(now); if (_fireN < _fires.Length) _fires[_fireN++] = new Blaze { X = x, Z = z, R = r, Until = now + fl.Burn, Hot = fl.Hot * hot };
@@ -257,7 +258,7 @@ public sealed partial class BattleSim
             {
                 var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Alive) continue; float dx = b.X - f.X, dz = b.Z - f.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d > r) continue;
                 if (IsVehicle(i)) { if (d < s.Splash + _d.Kinds[b.Kind].Radius) ArmourSpit(i, f.X, f.Z, s.Damage, at, f.By); continue; } // v0.1.2 (armour W4): from above, onto its top plate
-                b.Press = MathF.Min(1.3f, b.Press + s.Press * (1 - d / r)); b.Nerve -= 4 * (1 - d / r); if (d < s.Splash && (PoseHide(i) >= 1 || b.Dice.Chance(PoseHide(i)))) { _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, -1, 0), s.Damage / b.Full)); HurtPerson(i, s.Damage * b.Dice.Range(0.4f, 1.4f), new Vector3(0, -1, 0), 0, at, 0.8f); }
+                b.Press = MathF.Min(1.3f, b.Press + s.Press * (1 - d / r)); b.Nerve -= 4 * (1 - d / r); if (d < s.Splash && (PoseHide(i) >= 1 || b.Dice.Chance(PoseHide(i)))) { _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, -1, 0), s.Damage / b.Full)); HurtPerson(i, s.Damage * b.Dice.Range(0.4f, 1.4f), new Vector3(0, -1, 0), 0, at, 0.8f, 0, LossCause.BugSpit); }
             } }
         }
     }
@@ -290,7 +291,7 @@ public sealed partial class BattleSim
         if (splinters > 0) { if (!b.Dice.Chance(MathF.Min(0.95f, 1.1f * shield * (1 - d / u.Far) * (0.5f + k.Radius * 0.5f)))) splinters = 0; else splinters = MathF.Max(splinters, 30 * shield) * b.Dice.Range(0.6f, 1.6f); }
         if (b.Side == Side.Humans && splinters > 0 && PoseHide(i) < 1 && !b.Dice.Chance(PoseHide(i))) splinters = 0; // Build 5: fragments miss a man lying low more often (BattleSim.Pose.cs)
         if (b.Side == Side.Humans && IsVehicle(i)) { if (blast + splinters > 4) ArmourBlast(i, u, blast, splinters, d); return; } // v0.1.2 (armour W4): the blast and its fragments through the plate into its parts
-        if (b.Side == Side.Humans) { var hit = blast + splinters; if (hit > 4) { _h.Add(new Happening(HappeningKind.Hit, u.At, b.Id, -1, 255, b.X, b.Z, 1, dir * 4, MathF.Min(1, hit / b.Full))); if (OursBurst(u.What, u.By)) { Tally.FriendlyHits++; OwnHit(i); /* v0.1.2 (app): records; v0.3.2 (contract): a mine's burst too */ } HurtPerson(i, hit, dir * (3 + 3 * u.Root), blast > b.Full * 2 ? 1 : 0.2f, u.At, _d.People.DownBlast); } return; }
+        if (b.Side == Side.Humans) { var hit = blast + splinters; if (hit > 4) { _h.Add(new Happening(HappeningKind.Hit, u.At, b.Id, -1, 255, b.X, b.Z, 1, dir * 4, MathF.Min(1, hit / b.Full))); if (OursBurst(u.What, u.By)) { Tally.FriendlyHits++; OwnHit(i); /* v0.1.2 (app): records; v0.3.2 (contract): a mine's burst too */ } HurtPerson(i, hit, dir * (3 + 3 * u.Root), blast > b.Full * 2 ? 1 : 0.2f, u.At, _d.People.DownBlast, 0, OursBurst(u.What, u.By) ? LossCause.OwnFire : LossCause.Blasts); } return; } // v0.3.2 (playtest, item 7; contract decision 5): our mines, shells and calls are our own fire
         var sh = _d.Shells[b.Shell]; var face = MathF.Min(k.Top, k.BySide) * sh.Armour; blast *= Math.Clamp(1.15f - 0.09f * face, 0.35f, 1); splinters *= Math.Clamp(0.5f + (u.Pen * (1 - 0.5f * d / u.Far) - face) * 0.5f, 0, 1); var all = blast + splinters; if (all < 1) return; var share = all / b.Full; var angle = Angle(b.Yaw, MathF.Atan2(-dx, -dz));
         var part = PartHit(ref b, angle, false, ref b.Dice); _h.Add(new Happening(HappeningKind.Hit, u.At, b.Id, -1, (ushort)part, b.X, b.Z, k.Height * 0.5f, dir * (3 + 3 * u.Root), MathF.Min(1, share)));
         var parts = Math.Min(5, (int)(share * 3.2f + b.Dice.Unit())); for (var p = 0; p < parts; p++) { var q = p == 0 ? part : b.Dice.Below(11); if ((b.PartsLost & 1 << q) == 0 && (q != 11 || b.Hp <= all)) Off(ref b, q, dir * (4 + 4 * u.Root), u.At); }

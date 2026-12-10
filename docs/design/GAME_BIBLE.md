@@ -1054,6 +1054,11 @@ The humans mend their men to send them back; the bugs heal what can be healed, a
 
 | What | Striking shape | Why (the problem it solves) | Price |
 |---|---|---|---|
+| Close sight: every man of ours sees round him (war.json `sight.close`, 30 m, night and day) | Nothing new is drawn: the bugs he sees are drawn, with their card, sign and map dot | In the lead's playtest 16 men died at night with "Bugs seen 0": only squad middles had eyes, so a raid on labourers, the wounded or men strung out was never seen. No man of ours dies to something our side never saw | The player sees raiders the squads' own eyes missed; a small eye per man twice a second |
+| Where bugs were last seen stays (war.json `sight.forget`, 90 s) | The dim red dot with its age, as before | Our men standing on the spot wiped the mark at once, so a raid left nothing on the map | A mark can stand a while after the bugs have gone (it says how old it is) |
+| What took our people is counted (bites, bug fire, glue, blasts, our own fire, carried off, in vehicles, falling walls); a wreck is a vehicle lost, not a person | Records and the end Numbers: "Lost to", "Vehicles lost", "Bugs seen" | "People lost 16" said nothing, and counted wrecks as people. Our own shells, mines and calls count as our own fire: the side that believes it is righteous sees its own hand in the count | None in the rules: numbers only |
+| "Hand to hand" on a squad a bug struck in the last two seconds | Its card's state, in red | Men fought and died in the dark and nothing on the card said so; no alarm (the owner banned them) | One more word on the card |
+| Fast time says why it slowed ("Slowed: fighting") | A dim amber line under the chosen speed and two words under the buttons | The speed fell to 1x by itself and nothing said so | None |
 
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).

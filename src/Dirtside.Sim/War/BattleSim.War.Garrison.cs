@@ -157,7 +157,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < men.Length; k++)
         {
             var v = men[k]; men[k] = -1; if ((uint)v >= (uint)_b.Length) continue; ref var b = ref _b[v];
-            if (b.Within == s.Number && b.Alive && !b.Gone) { OutAtDoor(ref b, s, k); if (!b.Asleep && !b.Down) { b.Climb = MathF.Max(b.Climb, 1); Do(ref b, Act.Idle); HurtPerson(v, b.Full * b.Dice.Range(0.05f, 0.3f), new Vector3(0, 2, 0), 0.1f, 0, _d.People.DownBlast); } }
+            if (b.Within == s.Number && b.Alive && !b.Gone) { OutAtDoor(ref b, s, k); if (!b.Asleep && !b.Down) { b.Climb = MathF.Max(b.Climb, 1); Do(ref b, Act.Idle); HurtPerson(v, b.Full * b.Dice.Range(0.05f, 0.3f), new Vector3(0, 2, 0), 0.1f, 0, _d.People.DownBlast, 0, LossCause.Collapse); } }
             else if (b.Within < 0 && b.Port == k) b.Port = -1;
         }
         s.Held = 0; for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Enter != s.Number) continue; q.Enter = -1; Unwalk(q); OutOfWalls(q, s); }
@@ -458,7 +458,7 @@ public sealed partial class BattleSim
             {
                 var v = men[k]; if (v < 0 || _b[v].Within != s.Number || !_b[v].Alive || _b[v].Gone) continue; var p = Spot(s, d, k); if (p.Kind == 0) continue; var e = Vector2.Distance(p.Face, new Vector2(x, z)); if (e > r) continue;
                 ref var b = ref _b[v]; var dmg = fl.Damage * hot * fl.DugIn * (1 - 0.4f * e / r) * b.Dice.Range(0.7f, 1.3f); b.Press = MathF.Min(1.3f, b.Press + fl.Press); b.Nerve -= fl.Nerve;
-                _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); HurtPerson(v, dmg, new Vector3(0, 1, 0), 0.1f, at, 0.6f);
+                _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); HurtPerson(v, dmg, new Vector3(0, 1, 0), 0.1f, at, 0.6f, 0, LossCause.BugFire);
             }
         }
     }

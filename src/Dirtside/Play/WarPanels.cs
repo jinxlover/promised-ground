@@ -32,13 +32,19 @@ public sealed partial class WarPanels : IPlayPart
     /// <summary>The meeting point is being chosen: the next click on the ground sets it.</summary>
     public bool Rallying => _rally;
 
-    public WarPanels(PlayContext c) => _war = c.War;
+    public WarPanels(PlayContext c)
+    {
+        _war = c.War;
+        // v0.3.2 (playtest, item 2): the Meeting point tool takes a click on the small map too (WarMap asks c.MapPoint); made once here, no garbage a frame
+        _mapRally = at => { if (!_rally || c.ChosenBuilding < 0) return false; foreach (var n in Chosen(c)) c.Battle.Give(new Order(OrderKind.Rally, n, at.X, at.Y)); c.Deeds.Did("rally"); _rally = false; return true; };
+    }
+    private readonly Func<Vector2, bool> _mapRally;
     /// <summary>Opens the Supply panel (the resource strip's click).</summary>
     public void ShowSupply(PlayContext c) { if (_supply) return; _supply = true; c.Deeds.Did("open supply"); }
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; if (_war is null) return; _bugs = BugUi.Playing(c); if (_war.Tick - _asked >= 20 || _kinds.Count == 0) Ask();
+        _now += input.Dt; if (_war is null) return; c.MapPoint = _rally ? _mapRally : null; _bugs = BugUi.Playing(c); if (_war.Tick - _asked >= 20 || _kinds.Count == 0) Ask();
         if (_groupOf != c.ChosenBuilding) { _groupN = 0; _groupOf = -1; } // the building in hand changed: the group is let go
         if (_groupOf != c.ChosenBuilding && c.ChosenBuilding >= 0 && c.ChosenBuildings.Count > 1 && c.ChosenBuildings.Contains(c.ChosenBuilding)) { _groupN = 0; foreach (var h in c.ChosenBuildings) if (_groupN < _group.Length) _group[_groupN++] = h; _groupOf = c.ChosenBuilding; } // Wave 4 join: a group the commands chose (a building number key, rtsui) is the panel's group too
         if (input.Ctrl && !input.Alt && input.LeftPressed && !input.OverPanel && c.Planning < 0 && !c.BarOpen && c.Direct == DirectView.None && !c.MapOpen) ManyOfKind(c, input); // Ctrl+click: every one of a kind
@@ -152,6 +158,7 @@ public sealed partial class WarPanels : IPlayPart
             ui.Call("panel.research"); if (ui.Button(_lessons.Open ? lessons + "  (open)" : lessons, 124)) { _lessons.Open = !_lessons.Open; if (_lessons.Open) c.Deeds.Did("open lessons"); }
             ui.Call("panel.supply"); if (ui.Button(_supply ? swarm + "  (open)" : swarm, 124)) { _supply = !_supply; c.Deeds.Did("open supply"); }
             ui.Call("panel.records"); if (ui.Button(Records.Open ? "Records  (open)" : "Records", 124)) Records.Open = !Records.Open;
+            ResearchTip(c, ui); // v0.3.2 (playtest, item 9)
         }
         ui.EndPanel();
         if (_lessons.Open) { _lessons.Draw(c, ui, w); return; } // the page covers the rest
@@ -173,8 +180,17 @@ public sealed partial class WarPanels : IPlayPart
             ui.Call("panel.research"); if (ui.Button(_tree.Open ? "Research  (open)" : "Research", 124)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
             ui.Call("panel.supply"); if (ui.Button(_supply ? "Supply  (open)" : "Supply", 124)) { _supply = !_supply; c.Deeds.Did("open supply"); }
             ui.Call("panel.records"); if (ui.Button(Records.Open ? "Records  (open)" : "Records", 124)) Records.Open = !Records.Open; // v0.1.2 (app; B13 gap 54)
+            ResearchTip(c, ui); // v0.3.2 (playtest, item 9)
         }
         ui.EndPanel();
+    }
+
+    private string _researchKey = "", _researchTip = "";
+    /// <summary>v0.3.2 (playtest, item 9): the Research (the bugs: Lessons) button's key on hover, read from the player's keys and made again only when it changes. Supply and Records have none.</summary>
+    private void ResearchTip(PlayContext c, IUi ui)
+    {
+        var k = c.Map["research"]; if (!ReferenceEquals(k, _researchKey)) { _researchKey = k; _researchTip = "Key: " + KeyMap.Shown(k); }
+        if (ui is Ui u && u.Where("panel.research", out var p)) ui.Hint(p.At, p.Size, _researchTip);
     }
 
     // ---- The building in hand

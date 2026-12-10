@@ -60,7 +60,7 @@ public sealed partial class BattleSim
                 if (d <= backHurt)
                 {
                     var hurt = backDamage * (1 - 0.5f * d / MathF.Max(0.1f, backHurt)) * m.Dice.Range(0.7f, 1.3f); var push = new Vector3(bx, 0.5f, bz) * 3;
-                    _h.Add(new Happening(HappeningKind.Hit, at, m.Id, a.Id, 255, m.X, m.Z, 1, push, MathF.Min(1, hurt / m.Full))); Tally.FriendlyHits++; HurtPerson(n, hurt, push, 0.2f, at, _d.People.DownBlast);
+                    _h.Add(new Happening(HappeningKind.Hit, at, m.Id, a.Id, 255, m.X, m.Z, 1, push, MathF.Min(1, hurt / m.Full))); Tally.FriendlyHits++; HurtPerson(n, hurt, push, 0.2f, at, _d.People.DownBlast, 0, LossCause.OwnFire);
                 }
                 else if (d <= backFear) { m.Press = MathF.Min(1.4f, m.Press + 0.4f); m.Nerve -= 5; }
             } }

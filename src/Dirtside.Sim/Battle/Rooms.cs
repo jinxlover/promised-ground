@@ -190,7 +190,7 @@ public sealed partial class BattleSim
         {
             var i = rn.In[k]; if ((uint)i >= (uint)_b.Length) continue; ref var b = ref _b[i]; if (b.Within != s.Number || b.Where != WhereIs.Room) continue; var high = i < _rmY.Length ? _rmY[i] : 0;
             var a = k * 2.39996f; var r = (p?.Radius ?? 6) + 1.5f + k % 5 * 0.9f; OutOfRoom(i, s.X + MathF.Cos(a) * r, s.Z + MathF.Sin(a) * r); if (!b.Alive || b.Gone) continue;
-            if (b.Side == Side.Humans) { b.Climb = MathF.Max(b.Climb, 1); if (!b.Down) Do(ref b, Act.Idle); HurtPerson(i, b.Full * b.Dice.Range(0.05f, 0.3f) + (high > 1 ? St.CollapseHurt : 0), new Vector3(0, 2, 0), 0.1f, 0, _d.People.DownBlast); }
+            if (b.Side == Side.Humans) { b.Climb = MathF.Max(b.Climb, 1); if (!b.Down) Do(ref b, Act.Idle); HurtPerson(i, b.Full * b.Dice.Range(0.05f, 0.3f) + (high > 1 ? St.CollapseHurt : 0), new Vector3(0, 2, 0), 0.1f, 0, _d.People.DownBlast, 0, LossCause.Collapse); }
             else if (high > 1) { b.Hp -= St.CollapseHurt; if (b.Hp <= 0) Kill(i, new Vector3(0, 2, 0), 0.2f, 0); }
         }
         rn.InN = 0; Array.Fill(rn.Occ, -1); rn.OursIn = rn.BugsIn = 0; rn.Ours = 0; s.SecuredBy = -1;
@@ -304,7 +304,7 @@ public sealed partial class BattleSim
             for (var j = 0; j < rn.InN; j++)
             {
                 var i = rn.In[j]; ref var b = ref _b[i]; if (b.Room is < 1 or > 32 || (p.Top & 1u << (b.Room - 1)) == 0 || !b.Alive) continue;
-                if (b.Side == Side.Bugs) { Kill(i, new Vector3(0, -2, 0), 0.4f, 0); continue; } HurtPerson(i, St.CollapseHurt, new Vector3(0, -2, 0), 0.2f, 0, _d.People.DownBlast);
+                if (b.Side == Side.Bugs) { Kill(i, new Vector3(0, -2, 0), 0.4f, 0); continue; } HurtPerson(i, St.CollapseHurt, new Vector3(0, -2, 0), 0.2f, 0, _d.People.DownBlast, 0, LossCause.Collapse);
                 var to = FreeSlotBelow(p, rn, b.Room - 1); if (to < 0) { var o = ExitOut(s, p, rn, 0); OutOfRoom(i, o.X, o.Y); continue; } if ((uint)b.Port < (uint)rn.Occ.Length && rn.Occ[b.Port] == i) rn.Occ[b.Port] = -1;
                 rn.Occ[to] = i; b.Port = to; var r = p.SpotRoom[to]; b.Room = r + 1; b.FloorX = p.Spot[to].X; b.FloorZ = p.Spot[to].Y; var at = World(s, b.FloorX, b.FloorZ); b.X = b.LastX = at.X; b.Z = b.LastZ = at.Y; _rmY[i] = p.FloorY[r]; _rmWay[i] = 0;
             }
@@ -654,7 +654,7 @@ public sealed partial class BattleSim
         {
             var i = rn.In[k]; ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Alive || b.Gone || b.Where != WhereIs.Room || b.Room is < 1 or > 32 || (rooms & 1u << (b.Room - 1)) == 0) continue;
             var dmg = fl.Damage * fl.DugIn * b.Dice.Range(0.7f, 1.3f); b.Press = MathF.Min(1.3f, b.Press + fl.Press); b.Nerve -= fl.Nerve;
-            _h.Add(new Happening(HappeningKind.Hit, 0.3f, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); _burnKill = true; HurtPerson(i, dmg, new Vector3(0, 1, 0), 0.1f, 0.3f, 0.6f); _burnKill = false;
+            _h.Add(new Happening(HappeningKind.Hit, 0.3f, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); _burnKill = true; HurtPerson(i, dmg, new Vector3(0, 1, 0), 0.1f, 0.3f, 0.6f, 0, LossCause.BugFire); _burnKill = false;
         }
     }
 

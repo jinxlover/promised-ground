@@ -154,7 +154,7 @@ Plan: `E:/Dirtside-data/v012-prep/EXEC012.md`. Every member, hook and data block
 | `WarView.cs` | `Purpose` Pile, Home, Light, Wire, Traps, Warren (the powered kinds gone); `Made` Labourers, Transport, ClearingSquad; `WarNow` Labourers, LabourersIdle, Population, PopulationCap, Carrying; `BuildingNow` Takes, Pair, Beds, Enough, Flag, EggsGone; `IWar` Night, DayAt, PostHears, InspectBug, CanEntrench, CopyVehicles, CopyLights, CopyKit |
 | `Orders.cs` | `OrderKind` Entrench, Stance, Fetch, Unload, Takes, Turn, Unmark, Reverse, PackUp, SetUp, Tow, Point, Sweep, Give, Share; `GroupInfo` Carrying, Stance, HoldFire; `EnterGuess` Rooms, Windows; `ICommanded.LineUp` |
 | `KeyMap.cs` | entrench E, stances [ ] \, getcrate, unload, reverse, pipette, floorup/floordown, packup, tow, inventory, idle.labourers, idle.building, waypoint.drop; the camera deeds in their own list; `SharedByDesign` (entrench, camera.right) |
-| `CommandPanel.cs` | every kind's row (CONTROLS.md 1f); `PanelKind.Spotlight` |
+| `CommandPanel.cs` | every kind's row (CONTROLS.md 1f); `PanelKind.Spotlight` (out in v0.3.2: never shown; a spotlight's Point and Sweep are on its building panel) |
 
 **New data files:** `kills.json`, `drive.json`, `stacks.json`, `items.json`, `armour.json`. Every number in data has its `settings.json` line.
 

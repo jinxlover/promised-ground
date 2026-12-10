@@ -2,9 +2,9 @@
 
 **The user's direction (4 December 2026)** ✔: *"troops need classic orders, hotkeys from other RTS games, search up those common commands and make sure ours has the same"*. And: *"The way call to arms has you drag and each troop shows a ghost of itself taking cover or wherever they will be whne you release the click is a good way to do things ... as well as having a formations button a-la Total War Warhammer"*.
 
-**Built (loop/hands, 5 December 2026):** sections 1 to 4 and 6 for squads, Engineers and the gun truck: every key through the key map in both layouts, A and S tapped in Classic, Shift queue of 8, Stop, Hold, Hold fire with suspend, Patrol, Fall back away from the bugs, Face, Follow, formations (keys and buttons), ghosts from the rules sent as each man's place, right button on release, the one-second hold, red and yellow marks, Ctrl+A, idle keys, Tab, Shift+number, Ctrl+U, the keys page and the first question. **Not yet:** moving guns (5.7), meeting points, minimap orders, Alt for orders and health, guns' Hold fire, the build bar's own rules, aiming keys for guns. Report: `reports/loop-hands.md`.
+**Built (loop/hands, 5 December 2026):** sections 1 to 4 and 6 for squads, Engineers and the gun truck: every key through the key map in both layouts, A and S tapped in Classic, Shift queue of 8, Stop, Hold, Hold fire with suspend, Patrol, Fall back away from the bugs, Face, Follow, formations (keys and buttons), ghosts from the rules sent as each man's place, right button on release, the one-second hold, red and yellow marks, Ctrl+A, idle keys, Tab, Shift+number, Ctrl+U, the keys page and the first question. **Not yet then; all built since:** moving guns (5.7), meeting points, minimap orders, Alt for orders and health, guns' Hold fire, the build bar's own rules, aiming keys for guns. Report: `reports/loop-hands.md`.
 
-**Built (Build 4, 5 December 2026):** direct control on T (section 1b), Fall back on O, the research tree on I, the Power tab, the Works tab with the belt drag and R turning grid things, the sonic fence, the hide key rebindable (section 1c). Reports: `reports/b4-steer-look.md`, `b4-ox.md`, `b4-research.md`, `b4-power.md`, `b4-yards.md`, `b4-gaps.md`, `b4-yards-look.md`.
+**Built (Build 4, 5 December 2026):** direct control on T (section 1b), Fall back on O, the research tree on I, the Power tab, the Works tab with the belt drag and R turning grid things, the sonic fence, the hide key rebindable (section 1c). *Belts, inserters, poles, pipes, power and the sonic fence were removed in v0.1.2.* Reports: `reports/b4-steer-look.md`, `b4-ox.md`, `b4-research.md`, `b4-power.md`, `b4-yards.md`, `b4-gaps.md`, `b4-yards-look.md`.
 
 **Built (Build 5 / v0.1, 6 December 2026):** single men and Ctrl+number squads, the command panel bottom right with Build above it, double-click follow, Ctrl+click, forced double right-click, ghosts like Factorio's (R / Shift+R, drag rows, waiting ghosts), influence, Deconstruct on U for everything, the hammer and wrench cursor, the Sower and its fire mission, the Plough on T (section 1d). Reports: `reports/b5-select.md`, `b5-men.md`, `b5-place-rules.md`, `b5-ghosts.md`, `b5-sower.md`, `b5-vehicles-wire.md`.
 
@@ -135,6 +135,7 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 - The mouse is caught. Esc, the menu or Alt+Tab let it go; a click in the window catches it again (that click doesn't fire).
 
 ## 1c. Research, works and power (Build 4)
+*Gone since v0.1.2: the Works and Power tabs, belts, inserters, electric machines, poles, pipes, pumps, boilers, steam engines, the power view and the sonic fence. Only the research tree, the hide key and the menu lines below still hold.*
 - **I**, the Research button, or the ship's "Research tree" button: the research tree. Drag to move it, wheel to zoom, click a card. Green: known. Amber: can start now. Red: needs something first. The card's buttons: **Research** (adds it, and what it needs, to the queue), **Research this first**, **Take it out of the queue**. The queue runs along the top. I or Esc closes it.
 - **Build bar tabs: Buildings, Works, Power.** *(v0.1.1: the tabs are gone; one list, section 1e.)*
   - **Works:** belt, inserter, electric mine, electric furnace, hand furnace. **Belts: click and drag on the grid**; the path bends once, like an L. Dragging over a belt turns it your way. **R turns** an inserter, belt or machine a quarter while its ghost is in hand, **Shift+R** back. **Deconstruct** (U, or the button on every tab): see 1d. The hand furnace moved here from the Buildings tab.
@@ -163,12 +164,12 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 | Do | Happens |
 |---|---|
 | A building in hand | Its ghost: green where it may go, red with the reason where it can't (what is in the way is outlined), amber where it would wait for goods |
-| **R / Shift+R** | Turn it a quarter one way / back (buildings and belts) |
+| **R / Shift+R** | Turn it a quarter one way / back |
 | **Hold left and drag** | *v0.1.1: no rows; Shift+click places more, hold right and drag aims (1e).* Build 5: a row of that building |
-| Place it without the goods | It waits as an amber ghost with a flashing **!** while its goods are short; rest the mouse on it for what is short. It is paid when the builders start. Belts and inserters waiting for goods flash **!** too; once the goods are there the **!** goes and the hover says "Waiting for builders" |
-| Outside the **influence** | Refused: "This area is outside your influence, build more buildings nearby to expand influence", and the edge shows on the ground. Trenches, banks, poles, pipes, the fence, bunkers and gun pits may go anywhere |
+| Place it without the goods | It waits as an amber ghost with a flashing **!** while its goods are short; rest the mouse on it for what is short. It is paid when the builders start. Once the goods are there the **!** goes and the hover says "Waiting for builders" |
+| Outside the **influence** | Refused: "This area is outside your influence, build more buildings nearby to expand influence", and the edge shows on the ground. Trenches, banks, bunkers and gun pits may go anywhere |
 | Locked | Grey, "Needs research: ..." |
-| **U** (Deconstruct) | Drag a square. **Where the drag starts decides:** on a belt, only belts in it; on a kind of building, only that kind; on empty ground, everything of ours (never the ship). A click marks one; a click on a marked thing unmarks it. Workers take it down; part of the price comes back. Outlines and waiting ghosts are cancelled at once. Wrecks are cleared |
+| **U** (Deconstruct) | Drag a square. **Where the drag starts decides:** on a wreck, only wrecks; on a kind of building, only that kind; on empty ground, everything of ours (never the ship). A click marks one; a click on a marked thing unmarks it. Workers take it down; part of the price comes back. Outlines and waiting ghosts are cancelled at once. Wrecks are cleared |
 | Engineers selected, mouse on an outline or something hurt | **Hammer:** right-click and they build or mend it, however far. On a hurt vehicle: repair |
 
 **Vehicles**
@@ -208,7 +209,7 @@ A man alone takes Move, Attack, Patrol (back and forth), Follow (keeps within 6 
 | Battle tank (Ox) | Move, Attack move, Stop, Hold, Hold fire |
 | Howitzer tank | Move, Stop, Hold, Fire, Hold fire |
 | Guns | Fire, Stop, Hold fire |
-| Cargo truck | Move (M, or right click: it drives there and waits), Stop (S or H: it waits where it is), Back to work (End: it hauls again). Waiting trucks take no loads |
+| CX-12 Troop Transport (v0.1.2; it carries one squad and no goods) | Move (M, or right click), Stop, Unload, Reverse, Face, Tow (End, then a click on a packed gun) |
 
 **Finding things**
 - **Home: the headquarters (the ship).** The alerts box, its button and "last alarm" are gone. Backspace does nothing.
@@ -224,7 +225,7 @@ A man alone takes Move, Attack, Patrol (back and forth), Follow (keeps within 6 
 | **Hold right and drag** | Turns the building's front (door arrow) to face the drag, any angle (a quarter at a time on a yard's grid). Let go: it stays turned |
 | **Quick right click** | Puts it back |
 | **R / Shift+R** | A quarter turn one way / back |
-| Belts, poles, trench lines, banks, pipes, fences | Still drawn as lines |
+| Trench lines, banks, wire, traps | Still drawn as lines |
 | A mine off its ore | Red, "No ore here"; nothing is ordered |
 No rows of copies by dragging.
 
@@ -337,6 +338,16 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 Each track writes its own part below, under its own heading, and nothing else in this section.
 
 ### 1h.1 v032-playtest: the map, the hand, the speed
+- **The compass** sits just above the small map's top-right corner, off the map, so every spot of the map takes a click. Click it (or `): reset the view.
+- **Orders on the small map:** the attack-move key then a left click attack-moves there; G (or Fire) then a left click fires the guns there (if our own people are inside, the map says so: aim on the ground to hold the second); the Sower's fire mission then a left click. Right click with nobody selected and the ship or a troop building chosen: its meeting point (each one chosen with it too). The building panel's Meeting point button, then a left click on the map. Crates, Face, Tow and the bug player's Found and Dig still need a click on the ground.
+- **The small map shows:** every group of ours always (squads bright blue, guns grey, vehicles larger, Engineers amber, the selected bone), a ring round each found field with a mine of ours on it, their places once seen (red rim; "Hive" beside it), bugs in sight bright and where they were last seen dim, a wider view box. A fight's mark fades over about 20 seconds.
+- **An empty number key keeps what is in hand.** "Nothing on 4. Ctrl+4 sets it" and nothing else changes. A key is emptied only when its groups are all dead; a squad lying wounded keeps its number ("None able on 4").
+- **A building in hand owns the left button:** a click where the pointer finds no ground (the sky) says "Not on the ground" and keeps both the building and the selection. Seen from far off the building's picture shows at the pointer, green, amber or red.
+- **Slowed:** when the war slows fast time to 1x by itself, the speed you chose keeps a dim amber line under its button and a short word under the buttons says why: "Slowed: bugs in sight", "Slowed: fighting", "Slowed: losses". Picking a speed, pausing, + or - clears it.
+- **Double-click a man's card:** he alone is selected and the camera follows him.
+- **Key tips:** resting the mouse on a formation button, the compass, Research, Pause, a speed or Menu shows its key, nothing more.
+- **"Hand to hand":** a squad whose men a bug struck in the last two seconds says so on its card (red).
+- **The top bar's bug count is "Bugs in sight"** (seen now). **Records** add "Lost to" (bites, bug fire, glue, blasts, our own fire, carried off, in vehicles, falling walls; only those that took somebody), "Vehicles lost" and "Bugs seen" in the whole war; the end Numbers have them too. People lost counts people only.
 
 ### 1h.2 v032-workers: labourers by hand, idle labourers, research, the Mend box
 
@@ -368,7 +379,7 @@ Each track writes its own part below, under its own heading, and nothing else in
 - **Who wins a key** (Build 4): direct control first (its own keys, above), then hide mode, the build bar, the hands, the menu.
 - **Build bar open.** Its letters win: R T, F G H J, Z X C V N M. B or Esc closes it. The bar has a clear frame and the other order buttons go grey. **Its letters avoid W A S D, Q, E and Y, so the view and Stop always work in both layouts.** The bar closes by itself after placing a building (unless Shift is held). **Trench lines and banks:** click where it begins, then each click puts a piece down and the next starts at its end. Ends snap onto lines of the same kind (6 m); Shift: straight on or in 15 degree steps from the piece before; Ctrl: no snapping; right click or Esc ends the line, and again puts the tool away. The bar also closes when the selection changes, on a right click on the ground, and when the selected squad is attacked.
 - **Building or making.** A letter for a building only picks it up. Nothing is spent until the click. For people and guns the letter orders one, the bar stays open, and a right click on the picture takes one back.
-- **Placing a building.** The bar's letters are off. R turns it a quarter, Shift+R back; hold right and drag to aim it, Shift+click to place more (v0.1.1, no rows). Grid things (belts, inserters) turn a quarter at a time with R while their ghost is in hand. Works: drag a belt piece; R turns an inserter or machine; Deconstruct removes belts and inserters. Power: no letter; poles show their reach while a power thing is the tool or selected, and with Alt.
+- **Placing a building.** The bar's letters are off. R turns it a quarter, Shift+R back; hold right and drag to aim it, Shift+click to place more (v0.1.1, no rows). A left click always belongs to placing while a building is in hand (v0.3.2): it never selects or lets the selection go.
 - **Aiming guns.** Z X C V pick the shape (Field, Spot, Walk, Hold), B is smoke, N the next shell. (v0.3.2: Z field, C walk, V hold line are built; X stays free: Spot isn't in the game.) O still means fall back and drops the aim.
 - **ARTILLERY.md must change in the same build.** Its keys 1 to 4, T for next shell, Space for again and Shift for keeping a point all clash. *Again* and *keep this point* become small buttons by the cursor.
 - **Numbers** are always groups.
@@ -398,7 +409,7 @@ Each track writes its own part below, under its own heading, and nothing else in
 | Right-drag | Ground / a selected squad or gun | Ghosts, section 6 / turn on the spot |
 | Right click | While aiming or placing | Cancel |
 | Wheel / hold middle | Anywhere | Zoom out to the whole map ✔ / turn and tilt ✔ |
-| Minimap | Left / right / A then left | Look there / move there / attack-move there. Wheel: a smaller piece, larger. *(A then left: not yet)* |
+| Minimap | Left / right / attack-move key then left | Look there / move there / attack-move there (built; the key is A, or R with the W A S D camera). G (or the Fire button) then left: the guns fire there; the Sower's fire mission then left: its salvo there. Nobody selected and the ship or a troop building chosen: right click (or the Meeting point button, then left) sets its meeting point. Wheel: a smaller piece, larger |
 
 **Guns and right click.** Moving a gun means pack up, drag, set up, and no firing meanwhile. So in a **mixed selection, guns that already reach the new place stay and support.** They move only if out of range, if only guns are selected, or if you hold **Alt** while clicking. The ghosts show which guns will pack, and for how long.
 

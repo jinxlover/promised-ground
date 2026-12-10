@@ -135,7 +135,7 @@ public sealed partial class BattleSim
     private void Taken(ref Body v)
     {
         _hive.HumansHome++; if (v.Act == Act.Dead) return;
-        v.Act = Act.Dead; v.ActTime = 0; v.Hp = 0; v.Asleep = v.Down = v.Stable = false; v.Bleed = 0; v.Carrier = -1; Tally.MenLost++; Lost();
+        v.Act = Act.Dead; v.ActTime = 0; v.Hp = 0; v.Asleep = v.Down = v.Stable = false; v.Bleed = 0; v.Carrier = -1; Tally.MenLost++; _rec.LostBy[(int)LossCause.CarriedOff]++; /* v0.3.2 (playtest, item 7) */ Lost();
     }
 
     // ---- Soak waves: the nests with the fewest Flame and Glue bugs go first, about hive.soakShare of the attack; the main body waits at its gathering point.

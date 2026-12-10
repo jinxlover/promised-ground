@@ -4,7 +4,7 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 // Build 5 (item 11; place-rules W3): smart Deconstruct, as Factorio's deconstruction planner. The tool the build bar's Deconstruct button, the command panel's and U open.
-// Drag a square and let go: WHERE THE DRAG STARTS DECIDES (the owner). Started on a belt only belts go; on an inserter only inserters; on a pole only poles; on a wreck only wrecks;
+// Drag a square and let go: WHERE THE DRAG STARTS DECIDES (the owner). Started on a wreck only wrecks go;
 // on one of our buildings only that kind (on a trench, only trench lines); on empty ground everything of ours in the square, never the ship. A click marks the one thing under it.
 // Started on something already marked, the square takes the marks off. The rules answer what would go (IWar.GuessDeconstruct): the same walk the order makes, so the red square,
 // the red crosses and the words never say one thing while the rules do another. Workers then take it down. What is marked shows a red cross until it is gone, tool open or not.

@@ -76,7 +76,7 @@ public sealed partial class BattleSim
     /// <summary>v0.1.2 (defences W3): a spotlight it knows of within light.reach of a place (at night it shines).</summary>
     private bool LightKnownNear(float x, float z) { var r = MathF.Max(1, Ld.Reach); foreach (var k in _hive.Mind.Buildings) if (!k.Gone && _d.Buildings[k.Kind].Does == Purpose.Light && (k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < r * r) return true; return false; }
 
-    /// <summary>Trenches, banks and fences it has seen within so far (not pipes or power poles: they don't hold anything).</summary>
+    /// <summary>Dug lines (trenches, banks) it has seen within so far; wire and traps are counted apart.</summary>
     private int LinesNear(float x, float z, float far)
     {
         var n = 0; foreach (var k in _hive.Mind.Buildings) { if (k.Gone) continue; var d = _d.Buildings[k.Kind].Does; if (!d.IsDug()) continue; /* v0.1.2: wire and traps count apart (Believed) */ if ((k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < far * far) n++; } return n;

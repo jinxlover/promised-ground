@@ -72,6 +72,13 @@ public sealed partial class PlayApp
     }
     private long _minuteLogged = -1;
 
+    /// <summary>v0.3.2 (playtest, item 6): the rules slowed fast time to 1x by themselves and the player hasn't chosen since.</summary>
+    private bool SlowedNow(PlayContext c) => _link is null && _wanted > 1 && c.Speed == 1;
+    /// <summary>v0.3.2 (playtest, item 6): under the speed buttons while slowed, in amber: why ("Slowed: fighting"). The speed that was chosen is underlined dim (HudStrip).</summary>
+    private void SlowedLine(PlayContext c, Ui ui)
+    {
+        if (!SlowedNow(c) || _menu.Open || _slowWhy == "") return; var r = _strip.Right; ui.TextAt(new Vector2(r.X + UiStyle.Pad, r.W + 4), _slowWhy, Palette.Warn, UiStyle.TextSmall);
+    }
     /// <summary>Under the speed buttons, while fast time can't keep up: the speed it really runs at.</summary>
     private void RealSpeedLine(PlayContext c, Ui ui)
     {
@@ -139,6 +146,7 @@ public sealed partial class PlayApp
         var r = s.Records; var t = s.Tally; var (bolt, blast, fire) = s.BugsKilledBy(); static string N(long n) => n.ToString("N0", CultureInfo.InvariantCulture);
         return [("People sent", N(r.Sent)), ("People lost", N(t.MenLost)), ("Wounded saved", N(r.Saved)), ("Killed by our own fire", N(r.OwnFire)),
             ("Bugs killed by bolt", N(bolt)), ("Bugs killed by blast", N(blast)), ("Bugs killed by fire", N(fire)),
-            ("Buildings built", N(r.Built)), ("Buildings lost", N(r.Lost)), ("Ore dug", N(s.OreDug)), ("Shells fired", N(r.ShellsFired))];
+            ("Buildings built", N(r.Built)), ("Buildings lost", N(r.Lost)), ("Ore dug", N(s.OreDug)), ("Shells fired", N(r.ShellsFired)),
+            ("People lost to", Records.LostTo(r) is { Length: > 0 } to ? to : "nothing"), ("Vehicles lost", N(r.VehiclesLost)), ("Bugs seen", N(r.BugsSeen))]; // v0.3.2 (playtest, item 7)
     }
 }
