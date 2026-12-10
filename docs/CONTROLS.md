@@ -83,7 +83,7 @@ Building labels show when the mouse rests on a building; an amber ! marks ours w
 | T again | Over the shoulder | The chase camera | The chase camera |
 | T a third time | Back to commanding, the view where you left it | Same | Same |
 
-**Esc** also leaves. The Construction Vehicle (the Plough until v0.1.1) is driven from its cab, arm stowed: it works only when let go. **Can't be taken** ("It can't be driven"): workers, gun crews, the wounded and the asleep, men inside a bunker or on a truck (leave it first). Taking a man takes his squad, and his whole joined band, back from the AI commander.
+**Esc** also leaves. The Construction Vehicle (the Plough until v0.1.1) is driven from its cab, arm stowed: it works only when let go. **Can't be taken** ("It can't be driven"): workers, the wounded and the asleep, men in a room or on a truck (leave it first). v0.3.2: a gun pit's crew give the pit by hand, and men inside a bunker the machine gunner's sight (1h.4). Taking a man takes his squad, and his whole joined band, back from the AI commander.
 
 **A man (infantry)**
 | Key | Does |
@@ -343,6 +343,19 @@ Each track writes its own part below, under its own heading, and nothing else in
 ### 1h.3 v032-field: mines, the fall-back flag, flares, depots
 
 ### 1h.4 v032-guns: Hold line, Walk, a gun by hand, the Ox's shells
+**The G family (aiming the guns).** G opens the aim as before (the guns in hand, else every gun); G again: short, long, until stopped; Shift+G: smoke (a field only). While aiming:
+| Key | Shape | What you do |
+|---|---|---|
+| **Z** | Field | As before: drag (or click) where the shells fall |
+| **C** | Walk | Drag the **front**, let go, then move the mouse away from the guns and **click where the walk ends**. The steps and the time show ("9 steps, 3 min"); past the guns' reach the end turns grey and stops there. The squads you had in hand **follow** the walk, a field behind it, fighting as they go. A Walk can't be given on the small map ("Walk: on the ground") |
+| **V** | Hold line | Drag where the shells should fall. The guns lay and wait; a dashed trip line shows further out. No shell is spent until a bug one of ours sees crosses it; then three quick salvos, then one every 10 s while they keep crossing. **S** (Stop), Cease or Auto lifts it. A Field or Walk given to holding guns runs over it, then the guns go back onto the Hold |
+
+The guns' panel has **Walk** (C) and **Hold line** (V) beside **Fire**. Ours inside the mark: hold the button one second, as before; a Hold or Walk given that way fires even with ours inside, otherwise the crews wait. The Sower and the howitzer tank have **Hold line** too: press it (or **V** while their fire click is armed), then click a spot or drag a line; the Sower ripples its whole rack once when the line is crossed, the howitzer tank fires as the pits do. The Ox holds no line ("Gun pits only").
+
+**A gun by hand (T).** T on a howitzer or mortar pit (on its crew, or the mouse on the gun): the howitzer tank's aim view at that gun. The gun turns to the cursor; **left click** fires one shell when it is laid and loaded (the crew make ready first); **Q** plain or smoke shells; right-drag moves the view. T again: low behind the gun. T a third time or Esc: back to commanding; the gun goes back to its battery.
+T on a bunker of ours (on one of its men, or the mouse on it): the **machine gunner's sight** at its nest's slit. The mouse turns the gun across the slit's arc; **hold left** fires; right: the narrower sight; **R** reloads. T or Esc leaves. T on a squad's **machine gunner in a trench** sets his gun on the lip: the same sight, steadier, across 120 degrees; **W A S D** or **Space** lifts the gun off and he is ordinary first person.
+
+**The Ox's shells.** Its panel: **Piercing**, **Blast**, **Smoke**. None lit: the crew choose (piercing for Shield and Tunnel bugs, blast for the rest, never smoke). Click one: they load it from now on; click the lit one: the crew's choice again. Shift+G on an Ox now fires smoke rounds on the spot. In its gunner's sight **Q** or the wheel steps the kind; changing the round in the breech takes half a reload ("Changing shells").
 
 ### 1h.5 v032-orbit: calls from orbit
 

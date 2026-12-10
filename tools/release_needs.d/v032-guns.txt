@@ -1,0 +1,3 @@
+# v0.3.2 guns track (G04 Hold line and Walk, G06 a gun by hand, G21 the Ox's shells).
+# No new file the game opens: the five new icons are drawn into assets/ui/icons/atlas.png and atlas.json (already listed),
+# the numbers are in data/battle/weapons.json, armour.json, steer.json and war.json (already listed). No models, clips or sounds.
