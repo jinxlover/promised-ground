@@ -1,0 +1,1 @@
+# v032-ragdoll: no new files the game opens (dead bugs use their own models, clips and gore files).

@@ -24,6 +24,8 @@ namespace Dirtside.Crowd;
 ///   piece from his gore file, so it stays on the field. Never at gore Off.
 /// - A dead man come to rest is frozen into a still (ragdoll.stills) and keeps that pose until he is carried; a living man stays live until the rules stand him up, then blends into
 ///   his get-up (ragdoll.blend).
+/// - v0.3.2 (v032-ragdoll): dead bugs near the camera fall as live ragdolls too (CrowdLive.Bugs.cs); a frozen dead man's (and bug's) bodies rest in the world as still obstacles
+///   until the still is given back or the slot taken, so the dead pile up; a body thrown again from a still starts from the pose it lay in.
 /// One thread for the physics (the frame's Fill, before the bodies are placed); a man's pose rows are written by his own place job; the pieces alone are written in Fill.
 /// Everything is made when the war's picture starts; nothing is allocated per frame.
 /// </summary>
@@ -74,7 +76,8 @@ public sealed partial class CrowdPart
 
     /// <summary>A torn piece the gore takes over: the man's kind (crowd and rules), his first Id, the rules part, where that part's joint is and how it is turned (the world's: a bind-space
     /// point p of the part is at At + Turn * (p * Size)), how fast it moves.</summary>
-    public readonly record struct RestingPiece(int Kind, int SimKind, int Born, int Part, Vector3 At, Quaternion Turn, float Size, Vector3 Speed);
+    /// v0.3.2 (v032-ragdoll): and its look (a bug's shell colour comes from it).
+    public readonly record struct RestingPiece(int Kind, int SimKind, int Born, int Part, Vector3 At, Quaternion Turn, float Size, Vector3 Speed, byte Look = 0);
 
     /// <summary>Parts a man can lose as pieces (the rules' bits 1..6: two arms, two legs, the head, the halves).</summary>
     private const int TornParts = 6;
@@ -82,11 +85,12 @@ public sealed partial class CrowdPart
     /// <summary>Frames of live rows a slot holds: his this frame's and last (by parity), a hold for blending out, and his torn piece's this frame's and last (v031-ragdoll: the piece's own
     /// palette, whose seam joints follow the piece, so nothing stretches back to him).</summary>
     private const int PerSlot = 5, PieceRows = 3;
-    /// <summary>Frames of live rows a war's picture holds: <see cref="PerSlot"/> a slot, then the stills.</summary>
-    private static int LiveFrames(Sim.Battle.BattleData.RagdollData n) => Math.Clamp(n.Most, 0, 256) * PerSlot + Math.Clamp(n.Stills, 0, 8192);
+    /// <summary>Frames of live rows a war's picture holds: <see cref="PerSlot"/> a man's slot, v0.3.2 (v032-ragdoll): <see cref="BugRows"/> a bug's slot, then the men's stills, then
+    /// the bugs' (CrowdLive.Bugs.cs). Called once, as the crowd is made (the bugs' pools are planned then).</summary>
+    private int LiveFrames(Sim.Battle.BattleData.RagdollData n) => Math.Clamp(n.Most, 0, 256) * PerSlot + BugPlan(n) * BugRows + Math.Clamp(n.Stills, 0, 8192) + (_bugPlan.Length > 0 ? Math.Clamp(n.BugStills, 0, 8192) : 0);
 
     /// <summary>Live slots in use now (for the frame-time line).</summary>
-    public int LiveNow => _live?.InUse ?? 0;
+    public int LiveNow => _live is { } live ? live.InUse + live.BugInUse : 0;
 
     /// <summary>Room the pieces need among the loads each frame.</summary>
     private int PieceRoom => _pieces.Length;
@@ -97,7 +101,7 @@ public sealed partial class CrowdPart
     private void LiveMake()
     {
         if (_liveTried) return; _liveTried = true; var n = RagdollNumbers(_c);
-        if (_rifleKind < 0 || _kinds[_rifleKind].Source.Model.Skeleton is not { } skin || skin.Names.Length > LiveRows.Joints || n.Most <= 0) return;
+        if (_rifleKind < 0 || _kinds[_rifleKind].Source.Model.Skeleton is not { } skin || skin.Names.Length > LiveRows.Joints || n.Most <= 0 && _bugPlan.Length == 0) return;
         // Every obstacle size the war has: a box per vehicle kind (its hull) and per building kind of some height (its walls), a capsule per body kind (upright when it stands taller
         // than it is wide, else lying along its heading: a Tunnel bug is long and low), and a box per striking limb's size (KillPins).
         var boxSizes = new List<Vector3>(); var capSizes = new List<Vector2>(); _liveBoxOf = new int[_infos.Length]; _liveCapOf = new int[_infos.Length]; _liveCapLies = new bool[_infos.Length];
@@ -130,9 +134,10 @@ public sealed partial class CrowdPart
                 _sockJoint[k][i] = j; _sockPoint[k][i] = kind.Source.Points.TryGetValue(KillPins.Sockets[i], out var p) ? Vector3.Transform(p, kind.Bind[j]) : kind.JointAt[j];
             }
         }
-        try { _live = new RagdollLive(skin, n, [.. boxSizes], [.. capSizes]) { Ground = _c.Sim.Ground }; }
+        var bugs = BugRigs(n); // v0.3.2 (v032-ragdoll): each bug model's rig, fitted to its mesh (CrowdLive.Bugs.cs)
+        try { _live = new RagdollLive(skin, n, [.. boxSizes], [.. capSizes], bugs) { Ground = _c.Sim.Ground }; }
         catch (Exception e) when (e is RagdollUnavailableException or DllNotFoundException or InvalidOperationException or ArgumentException) { Console.WriteLine($"crowd: no live ragdolls ({e.Message}); men fall with the baked falls"); _live = null; return; }
-        _liveSkin = skin; _liveRoot = Array.IndexOf(skin.Parents, -1); _liveMost = _live.Most; _liveStills = Math.Max(0, LiveRows.Frames - _liveMost * PerSlot);
+        _liveSkin = skin; _liveRoot = Array.IndexOf(skin.Parents, -1); _liveMost = _live.Most; BugFrames(_live, n); // v0.3.2 (v032-ragdoll): where the bugs' rows and both kinds of still begin
         _liveKind = [.. _kinds.Select(k => k.Human && k.Source.Model.Skeleton is { } s && s.Names.SequenceEqual(skin.Names) && s.Parents.SequenceEqual(skin.Parents) && k.Joints <= LiveRows.Joints)];
         _goreName = [.. _kinds.Select(k => k.Human ? CrowdKind.ViewOf(Path.GetFileNameWithoutExtension(k.Source.Model.Path)) : null)];
         _liveOf = new int[_liveMost]; Array.Fill(_liveOf, -1); _liveFree = new float[_liveMost]; _livePoses = new Pose[_liveMost]; _livePalettes = new Matrix4x4[_liveMost][];
@@ -141,8 +146,9 @@ public sealed partial class CrowdPart
         _seams = [.. _kinds.Select((k, i) => _liveKind[i] ? Seams(k) : [])];
         _slotPiece = new int[_liveMost]; Array.Fill(_slotPiece, -1); _livePartner = new int[_liveMost * 2]; Array.Fill(_livePartner, -1); _liveHeld = new bool[_liveMost]; _liveLostBefore = new ushort[_liveMost];
         _noCap = new int[_liveMost * PerSlot]; _pieces = new LivePiece[Math.Clamp(n.Pieces, 0, 2048)];
-        _liveTears = new (int, int, Vector3)[_liveMost * TornParts]; _untorn = new LostLimb[_liveTears.Length * 2]; _rest = new RestingPiece[(_pieces.Length + _liveMost) * TornParts]; // every part each could ever hold
-        _stillOf = new int[_liveStills]; Array.Fill(_stillOf, -1); _stillAt = new long[_liveStills]; _liveCand = new int[_liveMost * 4]; _liveScore = new float[_liveMost * 4];
+        _liveTears = new (int, int, Vector3)[_liveMost * TornParts]; _untorn = new LostLimb[_liveTears.Length * 2]; _rest = new RestingPiece[(_pieces.Length + _liveMost) * TornParts + _bugMost * BugParts]; // every part each could ever hold (v0.3.2: and each falling bug's limbs and head)
+        _stillOf = new int[_liveStills + _bugStills]; Array.Fill(_stillOf, -1); _stillAt = new long[_stillOf.Length]; _liveCand = new int[_liveMost * 4]; _liveScore = new float[_liveMost * 4];
+        BugMake(_live, n); // v0.3.2 (v032-ragdoll): the bugs' slots, poses and resting bodies
         _liveStart = new Pose(skin.Names.Length); _livePrev = new Pose(skin.Names.Length);
     }
 
@@ -163,6 +169,14 @@ public sealed partial class CrowdPart
     /// <summary>v031-ragdoll: whether a man's part torn now (a PartOff) comes away in his live ragdoll as a piece the crowd draws, so the gore throws no rigid one. The same test the crowd
     /// makes as it takes the tear (<see cref="LiveTick"/>); a tear it then can't make is handed back (<see cref="TakeUntorn"/>).</summary>
     public bool TornLive(int body) => _live is not null && _goreLevel > 0 && Find(body) is >= 0 and var i && _slots[i].Live > 0;
+
+    /// <summary>v0.3.2 (v032-ragdoll): the same for any body and part: a man's as <see cref="TornLive(int)"/>; a falling bug's limb or head that is still in its ragdoll comes away from where
+    /// the ragdoll has it (the crowd hands it to the gore: <see cref="TakeRest"/>), so the gore throws none from where the rules have the bug.</summary>
+    public bool TornLive(int body, int part)
+    {
+        if (_live is not { } live || _goreLevel == 0 || Find(body) is not (>= 0 and var i)) return false; ref readonly var s = ref _slots[i];
+        if (s.Live > 0) return true; if (s.Live == 0) return false; var r = -s.Live - 1; return live.BugHas(r, live.BugPartBody(r, part));
+    }
 
     /// <summary>v031-ragdoll: the pieces handed to the gore since it last asked (it throws each as a rigid piece where it lies or flies).</summary>
     public int TakeRest(Span<RestingPiece> into) => Take(_rest, ref _restN, into);
@@ -200,10 +214,11 @@ public sealed partial class CrowdPart
             if (live.Tear(r, part, push)) _pieces[p].Mask |= (ushort)(PieceBits(_slots[i].Kind, part) & ~_liveLostBefore[r]); else if (!had) { _pieces[p].Used = false; _slotPiece[r] = -1; } // never a part he had lost before (its bodies are out of his ragdoll)
         }
         _liveTearN = 0;
+        BugLosses(live); // v0.3.2 (v032-ragdoll): limbs a falling bug lost since the last frame leave its ragdoll, handed to the gore from where they are
         if (_c.Sim.Tick != _liveTick) { _liveTick = _c.Sim.Tick; LiveDecide(live); }
-        if (live.InUse == 0) return;
+        if (live.InUse + live.BugInUse == 0) return;
         // Where the rules have each, whether a bug holds him (his pins on its sockets), and what stands near.
-        float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue; var b = _blend; int nb = 0, nc = 0; _noCapN = 0; var origin = LastOrigin; var moves = KillClips.Moves;
+        float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue; var b = _blend; int nb = 0, nc = 0; _noCapN = 0; var origin = LastOrigin; var moves = KillClips.Moves; CellsClear(); // v0.3.2: the cells the ragdolls are in
         for (var r = 0; r < _liveMost; r++)
         {
             var i = _liveOf[r]; if (i < 0) continue; ref var s = ref _slots[i]; float x = (float)(s.X0 + (s.X1 - s.X0) * b), z = (float)(s.Z0 + (s.Z1 - s.Z0) * b); var ground = _c.Sim.Ground(x, z);
@@ -216,19 +231,20 @@ public sealed partial class CrowdPart
             }
             _liveHeld[r] = held; live.Held(r, held);
             live.Follow(r, new Vector3(x, ground, z), MathF.Max(0, s.LiftNow), !held);
-            x0 = MathF.Min(x0, x); z0 = MathF.Min(z0, z); x1 = MathF.Max(x1, x); z1 = MathF.Max(z1, z);
+            x0 = MathF.Min(x0, x); z0 = MathF.Min(z0, z); x1 = MathF.Max(x1, x); z1 = MathF.Max(z1, z); CellAdd(x, z);
         }
+        BugFollow(live, ref x0, ref z0, ref x1, ref z1); // v0.3.2 (v032-ragdoll): the falling bugs, where the rules have them
         // Pieces alone: what stands near them counts too.
         for (var p = 0; p < _pieces.Length; p++)
         {
             ref readonly var q = ref _pieces[p]; if (!q.Used || q.Riding || q.Slot < 0) continue; float x = (float)q.X, z = (float)q.Z;
-            x0 = MathF.Min(x0, x - 4); z0 = MathF.Min(z0, z - 4); x1 = MathF.Max(x1, x + 4); z1 = MathF.Max(z1, z + 4);
+            x0 = MathF.Min(x0, x - 4); z0 = MathF.Min(z0, z - 4); x1 = MathF.Max(x1, x + 4); z1 = MathF.Max(z1, z + 4); CellAdd(x, z);
         }
         const float reach = 3f;
         for (var i = 0; i < _used; i++)
         {
-            ref readonly var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Live > 0 || (uint)s.SimKind >= (uint)_infos.Length) continue; float x = (float)s.X1, z = (float)s.Z1; var kind = _kinds[s.Kind];
-            var big = kind.IsVehicle ? 6f : _infos[s.SimKind].Radius; if (x < x0 - reach - big || x > x1 + reach + big || z < z0 - reach - big || z > z1 + reach + big) continue;
+            ref readonly var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Live != 0 || (uint)s.SimKind >= (uint)_infos.Length) continue; float x = (float)s.X1, z = (float)s.Z1; var kind = _kinds[s.Kind];
+            var big = kind.IsVehicle ? 6f : _infos[s.SimKind].Radius; if (x < x0 - reach - big || x > x1 + reach + big || z < z0 - reach - big || z > z1 + reach + big || !CellNear(x, z, reach + big + 4)) continue; // v0.3.2: and near one of them, not only inside the box round them all
             if (kind.IsVehicle && s.Act != Act.Dead && DriveOf(s.SimKind) is { } dk && _liveBoxOf[s.SimKind] >= 0 && nb < _liveBoxes.Length)
             {
                 var high = dk.OnSide > 0 ? dk.OnSide : 2.6f; var hull = Tilt(s.Up1) * Facing(s.Yaw1); var rot = hull; var centre = new Vector3(0, high * 0.5f, 0); // a hull as the picture turns it, on its side or roof too
@@ -243,7 +259,7 @@ public sealed partial class CrowdPart
         foreach (ref readonly var p in _c.Sim.Places)
         {
             if (nb >= _liveBoxes.Length) break; if (p.Built < 0.5f || p.Kind >= _liveBoxOf.Length || _liveBoxOf[p.Kind] < 0) continue; var info = _infos[p.Kind];
-            float x = (float)p.X, z = (float)p.Z, big = MathF.Max(info.Radius, MathF.Max(info.HalfWide, info.HalfDeep)); if (x < x0 - reach - big || x > x1 + reach + big || z < z0 - reach - big || z > z1 + reach + big) continue;
+            float x = (float)p.X, z = (float)p.Z, big = MathF.Max(info.Radius, MathF.Max(info.HalfWide, info.HalfDeep)); if (x < x0 - reach - big || x > x1 + reach + big || z < z0 - reach - big || z > z1 + reach + big || !CellNear(x, z, reach + big + 4)) continue;
             _liveBoxes[nb++] = (new Vector3(x, _c.Sim.Ground(x, z) + info.Height * 0.5f, z), _liveBoxOf[p.Kind], Facing(p.Yaw));
         }
         live.Obstacles(_liveBoxes.AsSpan(0, nb), _liveCaps.AsSpan(0, nc), dt); live.Step(dt);
@@ -297,29 +313,42 @@ public sealed partial class CrowdPart
             if (dead && !live.Dead(r)) live.Died(r);
             if (!dead && s.Holder < 0 && s.MoveWas < KillClips.KnockBase) { LiveStop(r, ref s, blend); continue; } // the rules stand him up (or let him go alive): into his clip
             if (!live.Settled(r)) continue;
-            if (dead) { var still = TakeStill(i); if (still >= 0) { LiveRows.CopyFrame(s.LiveFrame, _liveMost * PerSlot + still); _pass.LiveUpload(_liveMost * PerSlot + still, 1); s.Still = (short)(still + 1); } LiveStop(r, ref s, 0); }
+            if (dead) FreezeMan(r, i, ref s); // v0.3.2: frozen into a still, his bodies resting where they lie
             else if (live.Age(r) >= RagdollNumbers(_c).Longest) LiveStop(r, ref s, blend);
         }
-        // The stills: a corpse carried off, seized, thrown again, or gone gives its still back; a piece's is its own until it is taken for another.
-        for (var k = 0; k < _liveStills; k++)
+        BugStops(live); // v0.3.2 (v032-ragdoll): the falling bugs: gone, carried, or come to rest (frozen into a still)
+        // The stills: a corpse carried off, seized, thrown again, or gone gives its still back; a piece's is its own until it is taken for another. v0.3.2 (v032-ragdoll): the bugs' stills
+        // too; the bodies resting for a still given back leave the world (nothing invisible is left standing), and so do those of a corpse the rules have moved since; a corpse thrown
+        // again keeps its still's rows until this pass is over, so a ragdoll started for it starts from the pose it lay in.
+        _againN = 0;
+        for (var k = 0; k < _stillOf.Length; k++)
         {
-            var i = _stillOf[k]; if (i == -1) continue;
+            var i = _stillOf[k]; if (i == -1 || i == Reserved) continue;
             if (i <= -2) { ref readonly var q = ref _pieces[-2 - i]; if (!q.Used || q.Still != k) _stillOf[k] = -1; continue; }
             ref var s = ref _slots[i];
-            if (s.Still != k + 1 || s.Seen == 0 || s.Kind == ushort.MaxValue || s.Act != Act.Dead || s.Carrier >= 0 || s.Holder >= 0 || s.Aloft) { if (s.Still == k + 1) s.Still = 0; _stillOf[k] = -1; } // carried, seized by a wild bug, or thrown: the clips again
+            if (s.Still != k + 1 || s.Seen == 0 || s.Kind == ushort.MaxValue || s.Act != Act.Dead || s.Carrier >= 0 || s.Holder >= 0 || s.Aloft || HidesTorn(s.Torn, true, false, _goreLevel)) // carried, seized by a wild bug, or thrown: the clips again (v0.3.2: or hidden, torn apart at Full gore: no unseen body rests there)
+            {
+                var again = s.Still == k + 1 && s.Aloft && s.Seen != 0 && s.Kind != ushort.MaxValue && s.Act == Act.Dead && s.Carrier < 0 && s.Holder < 0;
+                if (s.Still == k + 1) s.Still = 0; Unrest(k);
+                if (again && _againN < _again.Length) { _again[_againN++] = (i, k); _stillOf[k] = Reserved; } else _stillOf[k] = -1;
+                continue;
+            }
+            if (_stillRest[k] >= 0 && _restFor[_stillRest[k]] == k && MathF.Abs((float)s.X1 - _restAt[_stillRest[k]].X) + MathF.Abs((float)s.Z1 - _restAt[_stillRest[k]].Y) > 0.5f) Unrest(k); // the rules moved it
+            else if (_stillRest[k] is var u && u >= _liveMost && _restFor[u] == k) BugSink(live, u - _liveMost, in s); // a frozen bug's resting bodies sink with its still
         }
         // Who starts: men near the focus going down now, and men a bug has taken (first: they are the show). Bugs in a move near are noted (a pack move's partners).
-        var n = 0; var most = _liveCand.Length; var driven = HeldView.Hands.On ? HeldView.Hands.Body : -1; _moverN = 0; var far = near + 10;
+        var n = 0; var most = _liveCand.Length; var driven = HeldView.Hands.On ? HeldView.Hands.Body : -1; _moverN = 0; var far = near + 10; _bugCandN = 0;
         for (var i = 0; i < _used; i++)
         {
             ref readonly var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue) continue;
             if (s.MoveWas >= 1 && s.MoveWas <= moves.Length && !_kinds[s.Kind].Human && _moverN < _movers.Length && MathF.Abs((float)s.X1 - _liveFocus.X) < far && MathF.Abs((float)s.Z1 - _liveFocus.Y) < far) _movers[_moverN++] = i;
+            if (s.Live == 0 && s.Still == 0 && (uint)s.Kind < (uint)_bugPool.Length && _bugPool[s.Kind] >= 0) { BugCandidate(i, in s, driven); continue; } // v0.3.2 (v032-ragdoll): a dead bug going down
             if (s.Live > 0 || (uint)s.Kind >= (uint)_liveKind.Length || !_liveKind[s.Kind]) continue;
             if (s.Carrier >= 0 || s.InRoom || s.Id == driven || s.Still > 0) continue; var dead = s.Act == Act.Dead;
             var held = s.Holder >= 0 && s.MoveWas >= 1 && s.MoveWas <= moves.Length; // v031-ragdoll: held by a bug, at any beat of the move (until he is live he plays the hold's own bake)
             var going = held || (dead ? s.DeadFor < 0.3f || s.Aloft && s.AloftFor < 0.3f /* a maul's toss, a blast */ : s.MoveWas >= KillClips.KnockBase && !KillClips.Dive(s.MoveWas - KillClips.KnockBase) /* the dives are clips (plan D.2) */ && s.MoveT < 0.4f); if (!going) continue;
             float dx = (float)s.X1 - _liveFocus.X, dz = (float)s.Z1 - _liveFocus.Y, d = dx * dx + dz * dz; if (d > near * near) continue;
-            var score = d + (s.Shown ? 0 : 1e7f) - (held ? 1e8f : 0); if (n < most) { _liveCand[n] = i; _liveScore[n++] = score; continue; }
+            if (most == 0) continue; var score = d + (s.Shown ? 0 : 1e7f) - (held ? 1e8f : 0); if (n < most) { _liveCand[n] = i; _liveScore[n++] = score; continue; }
             var worst = 0; for (var k = 1; k < n; k++) if (_liveScore[k] > _liveScore[worst]) worst = k; if (score < _liveScore[worst]) { _liveCand[worst] = i; _liveScore[worst] = score; }
         }
         Array.Sort(_liveScore, _liveCand, 0, n);
@@ -327,6 +356,8 @@ public sealed partial class CrowdPart
         {
             var r = TakeLive(live); if (r < 0) break; var i = _liveCand[k]; ref var s = ref _slots[i]; if (!LiveStart(live, r, i, ref s)) continue;
         }
+        BugStarts(live); // v0.3.2 (v032-ragdoll)
+        for (var a = 0; a < _againN; a++) if (_stillOf[_again[a].Still] == Reserved) _stillOf[_again[a].Still] = -1; _againN = 0; // the stills of the thrown are free again
         Partners();
     }
 
@@ -355,12 +386,13 @@ public sealed partial class CrowdPart
     /// -1: none (he keeps the baked falls).</summary>
     private int TakeLive(RagdollLive live)
     {
-        for (var r = 0; r < _liveMost; r++) if (_liveOf[r] < 0 && _liveFree[r] <= 0 && !live.Used(r)) return r;
+        for (var r = 0; r < _liveMost; r++) if (_liveOf[r] < 0 && _liveFree[r] <= 0 && !live.Used(r) && !live.Resting(r)) return r;
+        var rested = -1; for (var r = 0; r < _liveMost; r++) if (_liveOf[r] < 0 && _liveFree[r] <= 0 && live.Resting(r) && (rested < 0 || _restSince[r] < _restSince[rested])) rested = r; // v0.3.2: the longest at rest, whose bodies then leave
+        if (rested >= 0) { ForgetRest(rested); return rested; }
         for (var r = 0; r < _liveMost; r++)
         {
-            var i = _liveOf[r]; if (i < 0 || !live.Settled(r) || !live.Dead(r)) continue; ref var s = ref _slots[i]; var still = TakeStill(i);
-            if (still >= 0) { LiveRows.CopyFrame(s.LiveFrame, _liveMost * PerSlot + still); _pass.LiveUpload(_liveMost * PerSlot + still, 1); s.Still = (short)(still + 1); } LiveStop(r, ref s, 0); _liveFree[r] = 0;
-            if (!live.Used(r)) return r;
+            var i = _liveOf[r]; if (i < 0 || !live.Settled(r) || !live.Dead(r)) continue; ref var s = ref _slots[i]; FreezeMan(r, i, ref s); _liveFree[r] = 0;
+            if (!live.Used(r)) { ForgetRest(r); return r; }
         }
         var best = -1; var far = -1f;
         for (var r = 0; r < _liveMost; r++) { var i = _liveOf[r]; if (i < 0 || _slots[i].Shown) continue; float dx = (float)_slots[i].X1 - _liveFocus.X, dz = (float)_slots[i].Z1 - _liveFocus.Y, d = dx * dx + dz * dz; if (d > far) { far = d; best = r; } }
@@ -370,14 +402,17 @@ public sealed partial class CrowdPart
 
     /// <summary>A still for owner <paramref name="owner"/> (a corpse's crowd slot, or -2 - a piece): a free one, else the oldest whose owner is off screen (a corpse takes its baked death pose
     /// again; a piece is handed to the gore where it lies). -1: none.</summary>
-    private int TakeStill(int owner)
+    /// v0.3.2 (v032-ragdoll): <paramref name="bug"/>, from the bugs' own stills (ragdoll.bugStills), so a swarm's dead never push the men's fallen poses out. A still taken from another
+    /// lets its resting bodies go.
+    private int TakeStill(int owner, bool bug = false)
     {
-        for (var k = 0; k < _liveStills; k++) if (_stillOf[k] == -1) { _stillOf[k] = owner; _stillAt[k] = ++_stillsMade; return k; }
+        int from = bug ? _liveStills : 0, to = bug ? _liveStills + _bugStills : _liveStills;
+        for (var k = from; k < to; k++) if (_stillOf[k] == -1) { _stillOf[k] = owner; _stillAt[k] = ++_stillsMade; return k; }
         var best = -1; var oldest = long.MaxValue;
-        for (var k = 0; k < _liveStills; k++) { var o = _stillOf[k]; if (o == -1 || (o >= 0 ? _slots[o].Shown : _pieces[-2 - o].Shown) || _stillAt[k] >= oldest) continue; oldest = _stillAt[k]; best = k; }
-        if (best < 0) return -1; var was = _stillOf[best];
+        for (var k = from; k < to; k++) { var o = _stillOf[k]; if (o == -1 || o == Reserved || (o >= 0 ? _slots[o].Shown : _pieces[-2 - o].Shown) || _stillAt[k] >= oldest) continue; oldest = _stillAt[k]; best = k; }
+        if (best < 0) return -1; var was = _stillOf[best]; Unrest(best);
         if (was >= 0) { if (_slots[was].Still == best + 1) _slots[was].Still = 0; }
-        else { var p = -2 - was; if (_pieces[p].Used && _pieces[p].Still == best) { HandOver(p, _liveMost * PerSlot + best, -1); _pieces[p].Used = false; } }
+        else { var p = -2 - was; if (_pieces[p].Used && _pieces[p].Still == best) { HandOver(p, StillFrame(best), -1); _pieces[p].Used = false; } }
         _stillOf[best] = owner; _stillAt[best] = ++_stillsMade; return best;
     }
 
@@ -386,6 +421,7 @@ public sealed partial class CrowdPart
     {
         var kind = _kinds[s.Kind]; if (s.Clip >= kind.Source.Clips.Length || _liveStart is null || _livePrev is null) return false; var clip = kind.Source.Clips[s.Clip];
         var t = Math.Clamp(s.T1, 0, clip.Length); Dirtside.Anim.Pose.Sample(clip, t, _liveStart); Dirtside.Anim.Pose.Sample(clip, Math.Max(0, t - Dt), _livePrev);
+        if (Again(i) is >= 0 and var lay && _liveSkin is { } laid && Dirtside.Anim.Pose.FromSkin(laid, StillFrame(lay), _liveStart)) Copy(_liveStart, _livePrev); // v0.3.2 (v032-ragdoll): thrown again from where he lay: from that pose, not his clip's
         Matrix4x4 model;
         if (s.Holder >= 0 && s.Drawn) { var (at, turn) = HeldBy(ref s, s.WasAt, s.WasTurn); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at + LastOrigin); } // v031-ragdoll: at the move's hold, where the bug was last drawn (his kill clip is measured from there)
         else { var turn = Tilt(s.Up1) * Facing(s.Yaw1); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation((float)s.X1, s.Y1, (float)s.Z1); }
@@ -397,19 +433,19 @@ public sealed partial class CrowdPart
 
     /// <summary>The live slot's man is gone (his body left, or he goes back to his clips): his pieces fly on alone, or keep their last pose if they are at rest; <paramref name="steal"/>: the
     /// slot is wanted for another man, so his pieces go to the gore as they are.</summary>
-    private void LiveEnd(int r, bool steal)
+    private void LiveEnd(int r, bool steal, bool rest = false)
     {
         _liveOf[r] = -1; _liveHeld[r] = false; if (_live is not { } live) return; var p = _slotPiece[r];
-        if (p < 0) { live.Release(r); return; }
+        if (p < 0) { if (rest && live.Dead(r)) live.Rest(r); else live.Release(r); return; } // v0.3.2: frozen dead, his bodies rest where they lie
         var frame = PieceFrameNow(live, r, p); ref var q = ref _pieces[p]; q.Riding = false; q.Man = -1; q.Slot = r;
         if (steal) { if (frame >= 0) HandOver(p, frame, r); q.Used = false; live.Release(r); _slotPiece[r] = -1; }
         else if (live.Settled(r) || !live.Leave(r)) { PieceStill(p, frame); live.Release(r); _slotPiece[r] = -1; }
     }
 
     /// <summary>He stops being live. <paramref name="blend"/> seconds: his last pose is held while his clip comes in over it (the slot waits that long before it is used again).</summary>
-    private void LiveStop(int r, ref Slot s, float blend, bool steal = false)
+    private void LiveStop(int r, ref Slot s, float blend, bool steal = false, bool rest = false)
     {
-        LiveEnd(r, steal);
+        LiveEnd(r, steal, rest);
         if (blend > 0 && s.Live == r + 1 && s.Act != Act.Dead) { var hold = r * PerSlot + 2; LiveRows.CopyFrame(s.LiveFrame, hold); _pass.LiveUpload(hold, 1); s.OutFrame = hold; s.Out = s.OutAll = blend; _liveFree[r] = blend + 0.1f; }
         s.Live = 0;
     }
@@ -452,7 +488,7 @@ public sealed partial class CrowdPart
     {
         ref var q = ref _pieces[p]; q.Riding = false; q.Man = -1; q.Slot = -1; if (q.Mask == 0 || frame < 0) { q.Used = false; return; }
         var still = TakeStill(-2 - p); if (still < 0) { HandOver(p, frame, -1); q.Used = false; return; }
-        LiveRows.CopyFrame(frame, _liveMost * PerSlot + still); _pass.LiveUpload(_liveMost * PerSlot + still, 1); q.Still = still;
+        LiveRows.CopyFrame(frame, StillFrame(still)); _pass.LiveUpload(StillFrame(still), 1); q.Still = still;
     }
 
     /// <summary>A piece goes to the gore as the rigid piece of each part it holds (torn in two: the halves, legs and all), where live frame <paramref name="frame"/> has it, moving as live
@@ -493,7 +529,7 @@ public sealed partial class CrowdPart
                 if (!live.Alone(q.Slot)) { q.Used = false; continue; } // its slot was let go (a Jolt error)
                 var frame = PieceFrameNow(live, q.Slot, p); if (frame < 0) continue; _pass.LiveUpload(frame, 1); pose = new Vector3(LiveRows.Encode(frame), 0, 0);
             }
-            else if (q.Still >= 0) pose = new Vector3(LiveRows.Encode(_liveMost * PerSlot + q.Still), 0, 0);
+            else if (q.Still >= 0) pose = new Vector3(LiveRows.Encode(StillFrame(q.Still)), 0, 0);
             else { q.Used = false; continue; }
             var l = Interlocked.Increment(ref _loadCount) - 1; if (l >= _loads.Length) return;
             _loads[l] = new CrowdPass.Body { Place = new Vector4(at, q.Size), Turn = q.Turn, OldPlace = new Vector4(at, q.Own), OldTurn = q.Turn, Pose = new Vector4(pose, q.Mud), OldPose = new Vector4(q.WasPose, q.Hurt), Lost = q.Mask | q.Burnt | CrowdPass.PieceBit, Look = q.Look, Age = q.Age };
@@ -550,12 +586,13 @@ public sealed partial class CrowdPart
     /// blend out of his last live pose into his clip. Returns the pose to draw.</summary>
     private Vector3 LivePose(ref Slot s, Vector3 pose, Vector3 at, Quaternion turn)
     {
+        if (s.Live < 0) return BugPose(ref s, pose, at, turn); // v0.3.2 (v032-ragdoll): a falling bug (CrowdLive.Bugs.cs)
         if (s.Live > 0 && _live is { } live && _liveSkin is { } skin && s.Live - 1 < _liveMost)
         {
             var r = s.Live - 1; var frame = r * PerSlot + _parity; if (!PoseLive(live, skin, r, at, turn, s.Size, false, _livePalettes[r])) return pose; LiveRows.Write(frame, _livePalettes[r]);
             s.LiveFrame = frame; return new Vector3(LiveRows.Encode(frame), ClipFrame(pose), 0);
         }
-        if (s.Still > 0) return new Vector3(LiveRows.Encode(_liveMost * PerSlot + s.Still - 1), ClipFrame(pose), 0);
+        if (s.Still > 0) return new Vector3(LiveRows.Encode(StillFrame(s.Still - 1)), ClipFrame(pose), 0);
         if (s.Out > 0 && s.OutAll > 0) { var k = Math.Clamp(s.Out / s.OutAll, 0, 1); s.Out = MathF.Max(0, s.Out - _liveDt); k = k * k * (3 - 2 * k); return new Vector3(pose.X, LiveRows.Encode(s.OutFrame), k); } // his clip comes in over his last live pose
         return pose;
     }
@@ -567,7 +604,7 @@ public sealed partial class CrowdPart
     /// <summary>After the bodies are placed: this frame's live rows go to the card.</summary>
     private void LiveUpload()
     {
-        if (_live is null) return;
+        if (_live is null) return; BugUpload(); // v0.3.2 (v032-ragdoll)
         for (var r = 0; r < _liveMost; r++) if (_liveOf[r] >= 0) { _pass.LiveUpload(r * PerSlot + _parity, 1); if (_slotPiece[r] >= 0 && _pieces[_slotPiece[r]].Riding) _pass.LiveUpload(r * PerSlot + PieceRows + _parity, 1); } // v031-ragdoll: and the piece riding his pose
     }
 

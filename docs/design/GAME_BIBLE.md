@@ -1084,6 +1084,7 @@ Shown, not said: our side marks ground to be destroyed before anything is on it,
 
 | What | Striking shape | Why (the problem it solves) | Price |
 |---|---|---|---|
+| **Dead bugs as bodies** | A dead bug near the camera falls as a body: thrown by a shell it flies, tumbles and lands; its legs fold in under it as it falls; burnt ones curl tighter; a limb torn off in the air leaves from where it really is; they lie as they landed and pile on each other | A shell's work must be seen where it lands, and a carrier must find the body where it lies. A dead insect's legs fold in when it dies (general knowledge). Our fire curls them tighter: our hand shows on them, never said | Only near the camera and a few dozen at once (ragdoll.bugMost, bugNear); the rest fall as before, on their death clips |
 
 ### 8.38 v0.3.2 (playtest): rules made plain, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*

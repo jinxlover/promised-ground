@@ -197,7 +197,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private void PartOff(in Victim v, in Happening h)
     {
         var dir = Direction(h.From, out var strength); Place(v, h.What, out var at, out var side); var s = MathF.Sqrt(v.Size);
-        if (!(v.Human && Crowd.CrowdPart.Current?.TornLive(h.Body) == true)) Part(v, h.What, dir * MathF.Min(strength, 14f) * 0.35f + side * 2.2f + Vector3.UnitY * _roll.Range(2f, 4.5f), 1f); // v031-ragdoll: a live ragdoll's limb flies in his ragdoll, drawn by the crowd: not a second, rigid one
+        if (Crowd.CrowdPart.Current?.TornLive(h.Body, h.What) != true) Part(v, h.What, dir * MathF.Min(strength, 14f) * 0.35f + side * 2.2f + Vector3.UnitY * _roll.Range(2f, 4.5f), 1f); // v031-ragdoll: a live ragdoll's limb flies in his ragdoll, drawn by the crowd: not a second, rigid one; v0.3.2 (v032-ragdoll): a falling bug's limb is handed back from its ragdoll (FromCrowd)
         Spray(at, side + Vector3.UnitY * 0.5f + dir * 0.6f, 0.55f, (int)(20 * v.Worth) + 2, 2f, 6.5f, 0.007f * s, 0.028f * s, v.Time, v.Human);
         for (var n = (int)(4 * v.Worth) + 1; n > 0; n--)
             String(at, side + Vector3.UnitY, (side + dir * 0.5f + _roll.Ball() * 0.5f + Vector3.UnitY * 0.4f) * _roll.Range(2f, 5f), 0.017f * s, v.Time, _roll.Range(0.5f, 0.9f), v.Human);
@@ -216,9 +216,10 @@ public sealed class GorePart : ILivePart, IOpaquePass
         for (var i = 0; i < n; i++)
         {
             ref readonly var r = ref _restIn[i]; if ((uint)r.SimKind >= (uint)_c.Sim.Kinds.Count) continue; var info = _c.Sim.Kinds[r.SimKind];
-            if (_pieces.For(crowd.GoreName(r.Kind) ?? info.Name, crowd.PartsOf(r.SimKind) ?? ManParts) is not { } mine || (uint)r.Part >= (uint)mine.Parts.Length || mine.Parts[r.Part] < 0) continue;
+            var bug = info.Side != Side.Humans; // v0.3.2 (v032-ragdoll): a falling bug's limb or head, from its own gore file, in its own shell
+            if (_pieces.For(crowd.GoreName(r.Kind) ?? info.Name, crowd.PartsOf(r.SimKind) ?? (bug ? info.Parts : ManParts)) is not { } mine || (uint)r.Part >= (uint)mine.Parts.Length || mine.Parts[r.Part] < 0) continue;
             var shape = mine.Parts[r.Part]; var piece = _pieces.Shapes.All[shape]; var middle = piece.Home ?? piece.Middle; // its middle in the body's bind space
-            var shell = crowd.CoatOf(r.SimKind, r.Born) is { } coat ? Pack(coat, 0.85f) : 0u;
+            var shell = crowd.CoatOf(r.SimKind, r.Born) is { } coat ? Pack(coat, 0.85f) : bug && _shells[r.SimKind] is { Length: > 0 } shells ? shells[Math.Min(r.Look, shells.Length - 1)] : 0u;
             _pieces.Throw(shape, r.At + Vector3.Transform(middle * r.Size, r.Turn), r.Turn, r.Speed, Vector3.Zero, r.Size, shell, 0.3f, r.Speed.LengthSquared() > 0.25f ? 0.5f : 0f, true, _now);
         }
         for (var i = 0; i < u; i++)

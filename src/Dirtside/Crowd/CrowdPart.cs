@@ -50,6 +50,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// <summary>v0.3.1 (v031-melee, plan 07 D.2): his live ragdoll slot + 1 (0 none), his still + 1, the seconds left of blending out of his last live pose (Out of OutAll, the held frame
         /// OutFrame), the live frame last written; his velocity, rise (m/s) and lift as the rules give them (a start's push).</summary>
         public short Live, Still; public float Out, OutAll; public int OutFrame, LiveFrame; public Vector2 Vel; public float Rise, LiftNow;
+        /// <summary>v0.3.2 (v032-ragdoll): Live below 0 is a dead bug's live ragdoll (its bug slot + 1, negated: CrowdLive.Bugs.cs). Frozen: its DeadFor when it was frozen into a still
+        /// (a still sinks from then, not from when the rules stopped moving it).</summary>
+        public float Frozen;
         /// <summary>v0.3.1 (v031-melee, review): seconds since a dead body last left the ground (a maul's toss, a blast): a live ragdoll may start then, as at the death.</summary>
         public float AloftFor;
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
@@ -741,7 +744,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         s.Landings = (byte)Math.Min(255, s.Landings + 1);
         if (_goreLevel == 0 || h.Size < 0.25f || s.Kind >= _heap || _kinds[s.Kind].Human) return;
         var part = ThrownLimb(s.Born, s.Landings, (ushort)(s.Lost | s.Extra), _kinds[s.Kind].PartNames); if (part < 0) return;
-        s.Extra |= (ushort)(1 << part); if (_shedCount < _shed.Length) _shed[_shedCount++] = new LostLimb(s.Id, part);
+        s.Extra |= (ushort)(1 << part); if (s.Live >= 0 && _shedCount < _shed.Length) _shed[_shedCount++] = new LostLimb(s.Id, part); // v0.3.2 (v032-ragdoll): a falling bug's comes off its ragdoll, handed to the gore from there (CrowdLive.Bugs.cs BugLosses)
     }
 
     /// <summary>The leg or arm a thrown bug loses on its n-th landing, or -1 when none is left. The same body and landing always give the same limb.</summary>
@@ -898,7 +901,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             // No death clip: it rolls over and lies on its back or face.
             var t = Math.Clamp((s.DeadFor + (b - 1) * Dt) / 0.5f, 0, 1); t *= t; var over = kind.Centre.Y * s.Size; turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(kind.Joints > 1 && kind.Source.Parts.Count == 0 ? Vector3.UnitZ : Vector3.UnitX, -t * (kind.Source.Parts.Count == 0 ? MathF.PI / 2 : 2.9f))); at.Y += t * over * (kind.Source.Parts.Count == 0 ? 0.15f : 1);
         }
-        if (s.Live > 0 || s.Still > 0 || s.Out > 0) pose = LivePose(ref s, pose, at, turn); // v0.3.1 (v031-melee, plan 07 D.2): a live ragdoll, a still, or the blend out of one (CrowdLive.cs)
+        if (s.Live != 0 || s.Still > 0 || s.Out > 0) pose = LivePose(ref s, pose, at, turn); // v0.3.1 (v031-melee, plan 07 D.2): a live ragdoll, a still, or the blend out of one (CrowdLive.cs); v0.3.2: a falling bug's too
         Landed(ref s); // v0.1.6 (item 5): burns whose drawn bolt has now arrived
         if (!s.Drawn || _still) { s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; } else s.WasAt += _originStep;
         if (Quaternion.Dot(s.WasTurn, turn) < 0) s.WasTurn = -s.WasTurn;
@@ -928,8 +931,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// <summary>How far one of the dead has sunk together (each its own share, small ones most), and where the ground is above its place: crowdSunk in the shader.</summary>
     private static uint Sunk(in Slot s, CrowdKind kind)
     {
-        if (s.Act != Act.Dead || kind.Human) return 0; var t = Math.Clamp((s.DeadFor - s.Moved - 0.9f) / 5f, 0, 1); t = t * t * (3 - 2 * t); var tall = kind.Centre.Y * 2; var most = tall < 2.2f ? 0.30f + 0.38f * Hash(s.Born, 8) : tall < 4 ? 0.14f + 0.22f * Hash(s.Born, 8) : 0.12f;
-        return (uint)(t * most * 255) << 8 | (uint)Math.Clamp((s.Drop + 1.015f) * 1000, 0, 65535) << 16;
+        if (s.Act != Act.Dead || kind.Human || s.Live != 0) return 0; var t = Math.Clamp((s.DeadFor - (s.Still > 0 ? s.Frozen : s.Moved) - 0.9f) / 5f, 0, 1); t = t * t * (3 - 2 * t); var tall = kind.Centre.Y * 2; var most = tall < 2.2f ? 0.30f + 0.38f * Hash(s.Born, 8) : tall < 4 ? 0.14f + 0.22f * Hash(s.Born, 8) : 0.12f; // v0.3.2 (v032-ragdoll): a falling bug doesn't sink; a frozen one sinks from when it froze
+        return (uint)(t * most * 255) << 8 | (uint)Math.Clamp(((s.Still > 0 ? 0 : s.Drop) + 1.015f) * 1000, 0, 65535) << 16; // a still lies as physics left it, not lowered
     }
 
     private (Vector3, Quaternion) Where(ref Slot s)
@@ -939,13 +942,13 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var turn = Tilt(up) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b);
         if (_kinds[s.Kind].Human && s.Act is Act.Aim or Act.Fire or Act.Reload or Act.TakeCover) { at.Y += (Hash(s.Born, 14) - 0.65f) * 0.20f; turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Born, 15) - 0.5f) * 0.30f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, (Hash(s.Born, 16) - 0.5f) * 0.16f)); }
         // No two fall alike: each rolls a little further or less far over, and comes to rest at its own slant.
-        if (s.Act == Act.Dead && !_kinds[s.Kind].Human && _kinds[s.Kind].Acts[(int)Act.Dead].Length > 0)
+        if (s.Act == Act.Dead && !_kinds[s.Kind].Human && _kinds[s.Kind].Acts[(int)Act.Dead].Length > 0 && s.Live == 0 && s.Still == 0) // v0.3.2 (v032-ragdoll): a falling or frozen bug lies as physics left it
         {
             var t = Math.Clamp((s.DeadFor - s.Moved + (b - 1) * Dt - 0.25f) / 0.8f, 0, 1); t = t * t * (3 - 2 * t); var much = _kinds[s.Kind].Centre.Y < 1.1f ? 1f : 0.35f;
             turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Born, 9) - 0.5f) * 1.3f * t * much) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (Hash(s.Born, 10) - 0.5f) * 0.35f * t * much) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, (Hash(s.Born, 11) - 0.5f) * 1.15f * t * much));
         }
         if ((s.Spin0 != 0 || s.Spin1 != 0) && s.Live == 0 && s.Still == 0) Tumble(ref at, ref turn, _kinds[s.Kind].Centre * s.Size, s.SpinAxis, s.Spin0 + (s.Spin1 - s.Spin0) * b);
-        if (s.Sag1 == default && s.Sag0 == default) return (at, turn);
+        if (s.Sag1 == default && s.Sag0 == default || s.Live != 0 || s.Still > 0) return (at, turn); // v0.3.2 (v032-ragdoll): nor does a live ragdoll's or a still's frame sag
         var sag = Vector3.Lerp(s.Sag0, s.Sag1, b); at.Y -= sag.X; return (at, Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -sag.Y) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, sag.Z)));
     }
 
@@ -1124,7 +1127,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private void Landed(ref Slot s)
     {
         if (s.PendBurnt == 0 && !s.PendCharred || _c.Time < s.PendAt) return;
-        if (s.PendHot || s.Burnt == 0 && s.PendBurnt != 0) s.BurnWeapon = s.PendWeapon; s.Burnt |= s.PendBurnt; if (s.PendHot) s.BurnAt = s.PendAt; // the glow keeps the colour of the weapon that made it hot: a cold hit doesn't recolour it if (s.PendCharred) s.Charred = true;
+        if (s.PendHot || s.Burnt == 0 && s.PendBurnt != 0) s.BurnWeapon = s.PendWeapon; s.Burnt |= s.PendBurnt; if (s.PendHot) s.BurnAt = s.PendAt; if (s.PendCharred) s.Charred = true; // the glow keeps the colour of the weapon that made it hot: a cold hit doesn't recolour it. v0.3.2 (v032-ragdoll): the charring had fallen inside this comment in v0.1.6, so a bolt's dead never charred
         s.PendBurnt = 0; s.PendHot = s.PendCharred = false;
     }
     private int[] _burnPart = [];
