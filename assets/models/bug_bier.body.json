@@ -41,7 +41,18 @@
   },
   "Charge": {
    "clip": "charge",
-   "speed": 3.2
+   "speed": 4.5
+  },
+  "Brace": {
+   "clip": "brace",
+   "hold": true
+  },
+  "Skid": {
+   "clip": "skid"
+  },
+  "Stumble": {
+   "clip": "stumble",
+   "hold": true
   }
  },
  "parts": [

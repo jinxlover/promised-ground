@@ -36,6 +36,9 @@ STYLE = {
     "flame_embrace": dict(wrap=1.0, spit=.6), "flame_jaws": dict(jaw=1.0, lift=.5, spit=.8),
     "mason_swat": dict(swat=1.0), "mason_plaster": dict(press=1.0), "mason_scoop": dict(jaw=.4, scoop=1.0),
     "biter_snip": dict(cut=1.0, bite=.8), "biter_hock": dict(pin=.6, bite=1.0), "biter_drag": dict(jaw=1.0, tug=1.0),
+    # v0.3.1 (v031-melee, plan 07 A.7, B.4): the big bugs' mauls (grip, lift, a bite and a jerk, shakes, the killing bite, the toss) and the small bugs' packs
+    "tunnel_maul": dict(jaw=.8, lift=1.0, shake=1.0, halves=.8, bite=.8), "tunnel_rend": dict(pin=1.0, bite=1.0, shake=.6), "shield_maul": dict(pin=.8, crush=.6, scoop=1.0, bite=.6),
+    "guard_maul": dict(jaw=.6, lift=.7, bite=1.0, halves=.8, shake=.6), "blade_pack": dict(tug=1.0, halves=.8, cut=.6), "biter_pair": dict(tug=.8, halves=1.0, bite=.8),
     "guard_crush": dict(crush=1.2, wrap=.5), "guard_toss": dict(scoop=1.0, rear=1.2), "guard_jaws": dict(jaw=1.0, lift=.6, bite=.8), "guard_gore": dict(pin=.8, crush=.7),
 }
 
@@ -58,7 +61,7 @@ def make(an, name, m, st, amp=1.0):
     g = min(max(.12, K * .35), .45)                                     # the grip
     T = float(m.get("throwAt", 0)) if m.get("throwSpeed", 0) else -1   # the throw, or none
     way = float(m.get("throwWay", 0)); side = np.sin(np.radians(way)); back = -np.cos(np.radians(way))   # side + to its right; back + behind it
-    tears = [float(m[k]) for k in ("tearAt", "tear2At") if m.get(k.replace("At", ""))]
+    tears = [float(m[k]) for k in ("tearAt", "tear2At") if m.get(k.replace("At", ""))] + [float(b["at"]) for b in m.get("bites", [])]   # v0.3.1: a maul's bites jerk like tears
     end = max([K, T] + tears) + .05; rest = min(L - .02, end + max(.25, (L - end) * .6))   # by now it is back at rest
     v = lambda k: float(st.get(k, 0))
     def arms(P, a, b, c, sd=None):

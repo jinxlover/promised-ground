@@ -18,9 +18,10 @@
    "speed": 3.8
   },
   "Strike": {
-   "clip": "strike",
+   "clip": "strike_snip_leg",
    "others": [
-    "strike_b"
+    "strike_snip_arm",
+    "strike_snap"
    ]
   },
   "Flinch": {
@@ -41,6 +42,10 @@
   },
   "Climb": {
    "clip": "climb"
+  },
+  "Ready": {
+   "clip": "ready",
+   "hold": true
   }
  },
  "parts": [

@@ -5,7 +5,7 @@ clips_ = clips
 def build():
     B = start("bug_biter", fine=((1, .93), (1, 1), (1, 1)))
     sickle(B, (.36, .14, .62), (.46, .26, .56), (.62, .40, .74), [(-.045, 0, .025), (.06, .02, .05), (.18, .025, -.03), (.25, .01, -.20), (.235, -.03, -.40), (.16, -.06, -.56)], .050, .042, .034, .046, teeth=4, tooth=1.5)
-    face(B, dict(len=.20, r=.030, gap=.052)); chisels(B); B = done(B, 1.25, {"load": "head", "mouth": "head"}); B.acts = dict(ACTS, Work=dict(clip="cut")); B.acts.pop("Lift"); return B   # v0.1.2: its work in war is the wire
+    face(B, dict(len=.20, r=.030, gap=.052)); chisels(B); B = done(B, 1.25, {"load": "head", "mouth": "head"}); B.acts = dict(ACTS, Work=dict(clip="cut"), Strike=dict(clip="strike_snip_leg", others=["strike_snip_arm", "strike_snap"]), Ready=dict(clip="ready", hold=True)); B.acts.pop("Lift"); return B   # v0.3.1 (v031-melee): its chisels cocked, and its own three strikes (melee.py)   # v0.1.2: its work in war is the wire
 
 def chisels(B):
     """The tools: broad curved blades, horn at the root, bare polished edge at the end, on the jaw joints."""
@@ -23,6 +23,7 @@ def clips(an, only):
     clips_(an, (only or {"idle", "walk", "run", "strike", "strike_b", "flinch", "emerge", "die", "die_b"}) - {"cut", "work"} or {"none"})
     if not only or "cut" in only: cut(an)
     if not only or "climb" in only: import climb; climb.clip(an)   # v0.1.2 (rooms W4): up a wall to a window (climb.py)
+    import melee; melee.small(an, only)   # v0.3.1 (v031-melee): ready and its own strikes (melee.py)
     import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py)
 
 def cut(an):
