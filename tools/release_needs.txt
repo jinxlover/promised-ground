@@ -1336,7 +1336,6 @@ assets/anim/soldier_sergeant_crew_lay_seat.wlanim
 assets/anim/bug_bier_brace.wlanim
 assets/anim/bug_bier_skid.wlanim
 assets/anim/bug_bier_stumble.wlanim
-assets/anim/bug_bier_charge.wlanim
 assets/anim/bug_shoveller_brace.wlanim
 assets/anim/bug_shoveller_skid.wlanim
 assets/anim/bug_shoveller_stumble.wlanim
