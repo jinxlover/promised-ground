@@ -64,7 +64,7 @@ public sealed partial class BattleSim
         if (light)
         {
             // Far from the enemy, or rushing in: a weave, no stops, no promised ends.
-            if (fresh) b.Stride &= unchecked((byte)~(StFull | StNext | StGoCover | StNextCover | StStops)); b.Beat = (byte)n; b.Lean = side * lean;
+            b.Stride &= unchecked((byte)~(StFull | StNext | StGoCover | StNextCover | StStops)); b.Beat = (byte)n; b.Lean = side * lean;
             float hx = ux, hz = uz; Rot(ref hx, ref hz, b.Lean); var v = MathF.Min(run * MathF.Max(1, s.DashMost), run / MathF.Max(0.3f, MathF.Cos(lean))); Round2(ref b, ref hx, ref hz); Move(i, ref b, hx * v, hz * v, true); Do(ref b, Act.Run); return true;
         }
         var stop = StopShare(b, n, skit); var dashT = beat * (1 - stop);
@@ -169,11 +169,18 @@ public sealed partial class BattleSim
         return found;
     }
 
+    /// <summary>True while it runs a dash whose end it promised to the hit rule (on the full clock, before the dash's time is up): a new choice may not take it elsewhere until then.</summary>
+    private bool Dashing(in Body b)
+    {
+        if ((b.Stride & (StWas | StFull)) != (StWas | StFull)) return false; BeatOf(b, out var beat, out var n, out var into); return b.Beat == (byte)n && into < beat * (1 - StopShare(b, n, _d.Kinds[b.Kind].Skitter));
+    }
+
     /// <summary>The bug holds at a spot (State 4: it runs there and waits, TakeCover), for so many seconds, for a reason; its promised dashes are given up.</summary>
     private static void HoldAt(ref Body b, float x, float z, float seconds, byte why) { b.GoX = x; b.GoZ = z; b.State = 4; b.Wait = seconds; b.HoldWhy = why; b.Stride &= unchecked((byte)~(StFull | StNext)); }
 
-    /// <summary>Its tick began: what it did on the clock last tick is "was"; nothing is on the clock until a mover says so. First in Bug().</summary>
-    private static void StrideTick(ref Body b) => b.Stride = (byte)((b.Stride & StOn) != 0 ? (b.Stride | StWas) & ~StOn : b.Stride & ~(StWas | StOn));
+    /// <summary>Its tick began: what it did on the clock last tick is "was"; nothing is on the clock until a mover says so. A bug that was off the clock keeps no promise (an old one would
+    /// send it back to where it once meant to go). First in Bug().</summary>
+    private static void StrideTick(ref Body b) => b.Stride = (byte)((b.Stride & StOn) != 0 ? (b.Stride | StWas) & ~StOn : b.Stride & ~(StWas | StOn | StFull | StNext));
 
     /// <summary>In SnapBodies: what this bug has promised to the hit rule. On the full clock: the time left of this dash (to its end, at its pace), the stop after it, and the velocity of the
     /// next dash; on the weave: the rest of the beat and the next beat's lean. Off the clock: zeros (Meets keeps the straight-line guess). Parallel pieces: writes only s.</summary>

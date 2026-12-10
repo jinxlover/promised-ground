@@ -98,8 +98,9 @@ public sealed partial class BattleSim
         {
             int cx = HashAxis(x + dir.X * t, half), cz = HashAxis(z + dir.Z * t, half); if (cx == lastX && cz == lastZ) continue; lastX = cx; lastZ = cz;
             // v0.3.1 (03 A.4 fix 4): where a bolt arrives late a bug may have dashed into its path from further off: the band widens by how far the fastest bug dashes in the flight.
-            var wide = speed > 0 ? Math.Min(6, 1 + (int)MathF.Ceiling(Fastest * t / speed / HashCell)) : 1; int x0 = cx - wide, x1 = cx + wide;
-            for (var gz = cz - wide; gz <= cz + wide; gz++)
+            // The line's own steps cover it lengthwise, so the band widens only across it (in z for a bolt that runs mostly along x, and the other way).
+            var wide = speed > 0 ? Math.Min(6, 1 + (int)MathF.Ceiling(Fastest * t / speed / HashCell)) : 1; var acrossZ = MathF.Abs(dir.X) >= MathF.Abs(dir.Z); int wx = acrossZ ? 1 : wide, wz = acrossZ ? wide : 1, x0 = cx - wx, x1 = cx + wx;
+            for (var gz = cz - wz; gz <= cz + wz; gz++)
             {
                 for (var at0 = x0; at0 <= x1;) { var from = Along(gz, ref at0, x1, out var to); for (var e = from; e < to; e++) if (_hashAt[e].R <= 2) Test(_hashAt[e].I); }
             }
