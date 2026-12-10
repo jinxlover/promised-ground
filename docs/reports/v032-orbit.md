@@ -45,3 +45,15 @@ spot before the canister falls: called off, paid back. Both sides see the smoke 
 - war.json buildings: keep field's `land_mines` row, then `drop_crate`, `kit_crate`. The icon sheet is made, not merged: run `make_icons.py` after the join.
 - FxRounds loads its 11 models at start: the six new GLBs must be in the copy (listed in `tools/release_needs.d/v032-orbit.txt`).
 - Crash check: each call once (shelling on a crowd, a run, both drops, a squad fitted at the rack, a drop crate carried), a save and load with a call on its way, the same in Play as Bugs (the computer player's calls), and one call from an online guest.
+
+## Commits (on 5acdd415)
+- 308de44c v032-orbit: calls from orbit in the rules (signaller, marker, shelling, bombing run, drops, kit rack, ship's computer player)
+- 46d72fb2 v032-orbit: call bar, call in hand, calls on the ground and the map, weapon drop panel
+- da501941 v032-orbit: the calls' rounds and bombing craft drawn, orange marker smoke, drop dust, every crate kind drawn bay by bay
+- 5e905ccb v032-orbit: a run's craft fly out before its call ends; no ring once all has landed
+- a20c1a7f v032-orbit: the two drops' models (places, bays, ruins), their cards, the calls' icons
+- 2c5cf550 v032-orbit: the falling rounds, drops and the bombing craft (Blender, own sets), the release list
+- 92decf77 v032-orbit: the icon sheet remade with the calls and the drops' cards
+- 76aeec3b v032-orbit: docs (CONTROLS 1h.5, GAME_BIBLE 8.35, DESIGN 14, ARTILLERY), the map key line, the computer player asks only the larg
+- b06b4d29 v032-orbit: a call is weighed as the ship's side whoever views (the computer player in Play as Bugs, an online guest); a man held
+- f4232d36 v032-orbit: review fixes: no null words on an online guest's unanswered call or aim, the map's calls key in its own corner, the w
