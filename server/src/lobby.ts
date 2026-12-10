@@ -184,8 +184,8 @@ export class Lobby extends DurableObject<Env> {
     const list = builds(this.env), need = list.length > 0 ? shownOf(list[0]) : undefined;
     if (m.proto !== PROTOCOL) { this.refuseAndDrop(ws, a, "proto", need); return; }
     if (typeof m.build !== "string" || m.build !== this.meta("build")) { this.refuseAndDrop(ws, a, "update", need); return; }
-    if (!isHex(m.id, 32)) { this.refuseAndDrop(ws, a, "hello"); return; }
-    const pid = m.id;
+    const pid = typeof m.id === "string" ? m.id.toLowerCase() : "";
+    if (!isHex(pid, 32)) { this.refuseAndDrop(ws, a, "hello"); return; }
     if (this.sql.exec("SELECT id FROM bans WHERE id = ?", pid).toArray().length > 0) { this.refuseAndDrop(ws, a, "banned"); return; }
     const name = cleanName(m.name); if (!name) { this.refuseAndDrop(ws, a, "badname"); return; }
     for (const [ows, o] of [...this.socks]) if (ows !== ws && o.pid === pid && !o.closed) { this.drop(ows, o); refuse(ows, "replaced", undefined, CLOSE.replaced); }

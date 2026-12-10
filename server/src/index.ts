@@ -81,7 +81,8 @@ async function banRoute(request: Request, env: Env): Promise<Response> {
   if (typeof body !== "object" || body === null || typeof body.ban !== "boolean") return json({ done: false }, 400);
   const lobbies = builds(env).map(b => env.LOBBY.getByName("lobby-" + b));
   let id: string | null = null;
-  if (isHex(body.id, 32)) id = body.id;
+  const given = typeof body.id === "string" ? body.id.toLowerCase() : "";
+  if (isHex(given, 32)) id = given;
   else if (typeof body.name === "string") {
     const name = cleanName(body.name); if (!name) return json({ done: false }, 404);
     for (const l of lobbies) { id = await l.idOfName(name); if (id) break; }
