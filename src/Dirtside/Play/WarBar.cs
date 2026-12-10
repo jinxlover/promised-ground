@@ -195,6 +195,7 @@ public sealed class WarBar : IPlayPart
             if (input.LeftPressed && !input.OverPanel && _at is { } here) { input.LeftPressed = false; if (_from is null) { _from = here; _fromJoint = _endSnap != SnapTo.None; return; } PutLine(c, k, _from.Value, here); return; }
         }
         else if (AimBuilding(c, k, input)) return; // v0.1.2 (ui-build W4, the owner's newest aim): press, drag to turn, let go to place
+        if (input.LeftPressed && !input.OverPanel) { input.LeftPressed = false; if (_at is null) Say("Not on the ground"); } // v0.3.2 (playtest, item 5): with a building in hand the left button is the placing's, even where the pointer finds no ground (the sky, the far edge); it never falls through to selecting (which let the selection go)
         if (input.LeftReleased) input.LeftReleased = false; if (input.LeftDown) input.LeftDown = false;
     }
 
@@ -404,14 +405,23 @@ public sealed class WarBar : IPlayPart
     private void Ghost(PlayContext c, IUi ui, in BuildingInfo k)
     {
         if (_at is not { } here) return; var line = k.Does.IsLine(); var a = _from ?? here;
-        if (!line) { FreeGhost(c, ui, k, a, here); return; }
+        if (!line) { FreeGhost(c, ui, k, a, here); GhostIcon(c, ui, k, here); return; }
         var o = _from is null ? Plan(k, a, here) : LinePlan(k, a, here);
         var key = $"{o.X:0.0} {o.Z:0.0} {o.ToX:0.0} {o.ToZ:0.0} {k.Number}"; if (key != _guessKey || _war!.Tick % 10 == 0) { _guessKey = key; _guess = _war!.CanBuild(o); Words(k, a, here, line); }
         var ink = InkOf(_guess);
         Places.GhostHand.Add(k.Number, o.X, o.Z, o.ToX, o.ToZ, 0, LookOf(_guess));
         ui.Line(a, here, ink, 4); if (_from is null) ui.Ring(here, 1.5f, ink, 2); if (_endSnap != SnapTo.None) ui.Ring(here, 2.2f, Ui.Bone, 2.5f); // the snap: a ring where it joins
         if (_straight && _from is { } f && _before is { } way) for (var i = 0; i < 10; i++) ui.Line(f + way * (i * 4), f + way * (i * 4 + 2), Ui.Bone with { W = 0.5f }, 1.5f); // straight on from the piece before
-        Reach(c, ui); Blocker(ui, _guess); SayPlan(c, ui, here, MathF.Max(2, k.Height) + 1);
+        Reach(c, ui); Blocker(ui, _guess); SayPlan(c, ui, here, MathF.Max(2, k.Height) + 1); if (_from is null) GhostIcon(c, ui, k, here);
+    }
+
+    /// <summary>v0.3.2 (playtest, item 5): seen from far off (past interface.json cards.ghostIconFrom metres across) the footprint's lines are thinner than a point, so the building's own
+    /// picture stands on the spot too, tinted as the ghost is (green, amber waiting, red refused).</summary>
+    private void GhostIcon(PlayContext c, IUi ui, in BuildingInfo k, Vector2 here)
+    {
+        var look = InterfaceData.Now.Cards; if (c.Camera.ViewWidthMetres <= look.GhostIconFrom || ui is not Ui u || u.Project is not { } project || !project(here, 0, out var at)) return;
+        var size = look.GhostIcon; var ink = InkOf(_guess) with { W = 1 }; u.Box(at - new Vector2(size / 2 + 3), new Vector2(size + 6), new Vector4(0, 0, 0, 0.6f), 4); u.Box(at - new Vector2(size / 2 + 3), new Vector2(size + 6, 2), ink, 0);
+        u.Icon(CostCard.BuildingPicture(k.Name), at - new Vector2(size / 2), size, ink);
     }
 
     /// <summary>v0.1.1 (A3 note 15): the ghost's one label, in short lines (_say1, _say2, _say3): white, or red with the rules' reason; a waiting line amber.</summary>

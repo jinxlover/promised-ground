@@ -43,7 +43,8 @@ public sealed class HudStrip
     /// <summary>The bar, every frame. Chosen: the speed asked for (an index into speeds) when the answer is <see cref="Ask.Speed"/>.</summary>
     /// <param name="fps">Frames a second, shown only while the developer panel is open; below 0: not shown.</param>
     /// <param name="pauseOff">v0.3 (online war): why Pause can't be pressed now ("No pauses left"), or null. An online war passes no speeds: 1x only.</param>
-    public Ask Draw(IUi ui, IWar? war, double time, float speed, ReadOnlySpan<float> speeds, ReadOnlySpan<Count> counts, float fps, out int chosen, string? pauseOff = null)
+    /// <param name="wanted">v0.3.2 (playtest, item 6): the speed the player chose before the rules slowed it to 1x by themselves (0: not slowed); its button gets a dim amber underline.</param>
+    public Ask Draw(IUi ui, IWar? war, double time, float speed, ReadOnlySpan<float> speeds, ReadOnlySpan<Count> counts, float fps, out int chosen, string? pauseOff = null, float wanted = 0)
     {
         chosen = -1; var ask = Ask.None; if (war is { AtWar: true }) Refresh(war); else _cellsN = 0;
         var size = ui.Size; float bar = UiStyle.TopBar, pad = UiStyle.Pad, small = UiStyle.TextSmall, strip = UiStyle.TextStrip;
@@ -103,10 +104,11 @@ public sealed class HudStrip
         if (left > 0) ui.EndPanel();
         if (ui.Panel("top time", "", new Vector2(left, 0), new Vector2(right, bar), movable: false))
         {
-            if (ui.Button(speed > 0 ? "Pause" : "Go on", PauseWide, speed > 0 ? pauseOff : null)) ask = Ask.Pause;
-            for (var i = 0; i < speeds.Length; i++) { ui.SameLine(); var name = SpeedName(speeds, i); ui.Call("time." + name); if (ui.Button(name, SpeedWide)) { ask = Ask.Speed; chosen = i; }
-                if (speed == speeds[i]) { var row = MathF.Min(UiStyle.StripRow, bar); var x = left + pad + PauseWide + Gap + i * (SpeedWide + Gap); ui.Box(new Vector2(x, (bar - row) / 2 + row - UiStyle.Underline), new Vector2(SpeedWide, UiStyle.Underline), Ui.Orange); } } // the lit one, underlined
-            ui.SameLine(); if (ui.Button("Menu", MenuWide)) ask = Ask.Menu;
+            if (ui.Button(speed > 0 ? "Pause" : "Go on", PauseWide, speed > 0 ? pauseOff : null)) ask = Ask.Pause; var tipRow = new Vector2(0, bar); ui.Hint(new Vector2(left + pad, 0), tipRow with { X = PauseWide }, "Key: Space"); // v0.3.2 (playtest, item 9): the keys, nothing more
+            for (var i = 0; i < speeds.Length; i++) { ui.SameLine(); var name = SpeedName(speeds, i); ui.Call("time." + name); if (ui.Button(name, SpeedWide)) { ask = Ask.Speed; chosen = i; } ui.Hint(new Vector2(left + pad + PauseWide + Gap + i * (SpeedWide + Gap), 0), tipRow with { X = SpeedWide }, "Keys: -  +");
+                if (speed == speeds[i]) { var row = MathF.Min(UiStyle.StripRow, bar); var x = left + pad + PauseWide + Gap + i * (SpeedWide + Gap); ui.Box(new Vector2(x, (bar - row) / 2 + row - UiStyle.Underline), new Vector2(SpeedWide, UiStyle.Underline), Ui.Orange); }
+                else if (wanted > 0 && wanted == speeds[i]) { var row = MathF.Min(UiStyle.StripRow, bar); var x = left + pad + PauseWide + Gap + i * (SpeedWide + Gap); ui.Box(new Vector2(x, (bar - row) / 2 + row - UiStyle.Underline), new Vector2(SpeedWide, UiStyle.Underline), Amber with { W = 0.5f }); } } // the lit one, underlined; v0.3.2: the one chosen before the rules slowed it, dim amber
+            ui.SameLine(); if (ui.Button("Menu", MenuWide)) ask = Ask.Menu; ui.Hint(new Vector2(left + pad + PauseWide + Gap + speeds.Length * (SpeedWide + Gap), 0), tipRow with { X = MenuWide }, "Key: Esc");
         }
         ui.EndPanel(); return ask;
     }

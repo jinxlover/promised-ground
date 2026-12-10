@@ -72,6 +72,13 @@ public sealed partial class PlayApp
     }
     private long _minuteLogged = -1;
 
+    /// <summary>v0.3.2 (playtest, item 6): the rules slowed fast time to 1x by themselves and the player hasn't chosen since.</summary>
+    private bool SlowedNow(PlayContext c) => _link is null && _wanted > 1 && c.Speed == 1;
+    /// <summary>v0.3.2 (playtest, item 6): under the speed buttons while slowed, in amber: why ("Slowed: fighting"). The speed that was chosen is underlined dim (HudStrip).</summary>
+    private void SlowedLine(PlayContext c, Ui ui)
+    {
+        if (!SlowedNow(c) || _menu.Open || _slowWhy == "") return; var r = _strip.Right; ui.TextAt(new Vector2(r.X + UiStyle.Pad, r.W + 4), _slowWhy, Palette.Warn, UiStyle.TextSmall);
+    }
     /// <summary>Under the speed buttons, while fast time can't keep up: the speed it really runs at.</summary>
     private void RealSpeedLine(PlayContext c, Ui ui)
     {

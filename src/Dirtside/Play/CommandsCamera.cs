@@ -87,6 +87,8 @@ public sealed partial class Commands
         var twice = _number == k && _now - _lastNumber < DoubleClick; _number = k; _lastNumber = _now;
         if (_saved[k] is { Length: > 0 } kept && AnyAlive(kept)) { ClearAll(); c.ChosenBuildings.Clear(); foreach (var s in kept) if (Find(s) is >= 0 and var i && _g[i].Able > 0) _chosen.Add(s); _seek = true; c.Deeds.Did("group pick"); if (twice) GoSee(c); return; }
         if (HousesAlive(c, k) > 0) { ClearAll(); c.ChosenBuildings.Clear(); foreach (var h in _houses[k]) if (c.War!.Building(h, out var b) && !b.Ruin) { if (c.ChosenBuildings.Count == 0) c.ChosenBuilding = h; c.ChosenBuildings.Add(h); } if (c.ChosenBuildings.Count == 1) c.ChosenBuildings.Clear(); if (twice) LookAtHand(c); c.Deeds.Did("group pick"); return; }
+        // v0.3.2 (playtest, item 4): the rule: an empty key keeps the hand. Nothing in hand, no building, nor the camera is touched; a key whose groups or buildings are all gone is emptied.
+        if (_saved[k] is { Length: > 0 }) _saved[k] = []; if (_houses[k] is { Length: > 0 }) _houses[k] = [];
         Say($"Nothing on {k}. Ctrl+{k} sets it");
     }
     private bool AnyAlive(int[] kept) { foreach (var s in kept) if (Find(s) is >= 0 and var i && _g[i].Able > 0) return true; return false; }
