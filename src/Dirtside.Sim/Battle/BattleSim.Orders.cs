@@ -176,7 +176,7 @@ public sealed partial class BattleSim
 
     private string Doing(Battery y, int men, int rounds)
     {
-        if (men < 2) return "Lost"; if (_w is not null && GunMoveDoing(y, rounds) is { } moving) return moving; /* v0.1.2 (artillery W2): packing up, dragged, towed, setting up, short of crew (War/BattleSim.War.Tow.cs) */ if (!y.Firing) { if (y.Player) return rounds == 0 ? _w is null ? "No shells" : NoShells(_tubes[y.First].X, _tubes[y.First].Z) : "Ready"; for (var i = y.First; i < y.First + y.Count; i++) if (_tubes[i].Busy) return "Firing"; return rounds == 0 ? "No shells" : "Looking for a target"; }
+        if (men < 2) return "Lost"; if (_w is not null && GunMoveDoing(y, rounds) is { } moving) return moving; if (y.Player && HoldWords(y) is { } held) return held; /* v0.3.2 (v032-guns, G04): Holding a line, Walking fire, Ours inside (War/BattleSim.War.Guns032.cs) */ /* v0.1.2 (artillery W2): packing up, dragged, towed, setting up, short of crew (War/BattleSim.War.Tow.cs) */ if (!y.Firing) { if (y.Player) return rounds == 0 ? _w is null ? "No shells" : NoShells(_tubes[y.First].X, _tubes[y.First].Z) : "Ready"; for (var i = y.First; i < y.First + y.Count; i++) if (_tubes[i].Busy) return "Firing"; return rounds == 0 ? "No shells" : "Looking for a target"; }
         return y.Salvo == 0 && !y.Shot ? "Laying" : y.Smoke ? "Firing smoke" : y.Salvo <= 1 && y.Land - _tick * Dt > 0 && (y.Salvo == 0 || y.Down > _tick * Dt) ? "Salvo in the air" : "Firing";
     }
 

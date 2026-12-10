@@ -87,6 +87,8 @@ public sealed partial class BattleSim
             case SteerMode.Truck: return SowerNow(_steerI, _steerWord); // Build 5: every armed truck is a Sower now (BattleSim.War.Armed.cs)
             case SteerMode.GunTank: return GunTankNow(_steerI, _steerWord);
             case SteerMode.Tank: return OxNow(_steerI);
+            case SteerMode.Pit: return PitNow(); // v0.3.2 (v032-guns, G06): a gun pit by hand (War/BattleSim.War.HandGuns.cs)
+            case SteerMode.Nest: return NestNow(); // v0.3.2: a machine gun nest by hand
             default: return new SteerNow(b.Id, true, "", HullYaw: b.Yaw, TurretYaw: b.AimYaw, TurretPitch: b.AimPitch, Speed: MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ), Word: _steerWord);
         }
     }
@@ -95,13 +97,14 @@ public sealed partial class BattleSim
     private void Take(int id)
     {
         var why = CanSteer(SlotOf(id), out var mode, out var at, out var group); if (why.Length > 0) { LetGo(why); return; }
-        _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerStay = false; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; _steerReArm = 0;
+        ReleaseGun(); /* v0.3.2 (v032-guns): a gun in hand before goes back to its crew */ _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerStay = false; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; _steerReArm = 0;
         _steer = new Sim.Steer(_steerId, Vector2.Zero, _b[at].Yaw, 0, SteerKeys.None, _b[at].X, _b[at].Z, 1);
         if (mode == SteerMode.Man) { ref var b = ref _b[at]; b.Broken = false; b.Target = -1; b.Burst = 0; }
-        if (_w is not null && (uint)group < (uint)Infantry) { TakeBack(group); if (mode is SteerMode.GunTank or SteerMode.Truck && _squads[group].Truck >= 0) { ref var r = ref _w.Rides[_squads[group].Truck - FirstTruck]; if (r.Armed) { r.Mission = r.Rippling = false; r.Shells = 0; } } } // only the Sower: Shells is its own count there; a howitzer tank keeps its shells (gaps)
+        if (mode is SteerMode.Pit or SteerMode.Nest) { HoldGun(at); ref var b = ref _b[at]; b.Broken = false; b.Target = -1; b.Burst = 0; } // v0.3.2 (v032-guns, G06)
+        if (_w is not null && (uint)group < (uint)Infantry) { TakeBack(group); if (mode is SteerMode.GunTank or SteerMode.Truck && _squads[group].Truck >= 0) { ref var r = ref _w.Rides[_squads[group].Truck - FirstTruck]; if (r.Armed) { r.Mission = r.Rippling = r.Holding = false; r.Shells = 0; } } } // only the Sower: Shells is its own count there; a howitzer tank keeps its shells (gaps)
     }
 
-    private void LetGo(string why) { _steerI = _steerId = _steerGroup = -1; _steerMode = SteerMode.None; _steerWhy = why; _steerWord = ""; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; _steerReArm = 0; }
+    private void LetGo(string why) { ReleaseGun(); /* v0.3.2 (v032-guns): the gun goes back to its battery and crew */ _steerI = _steerId = _steerGroup = -1; _steerMode = SteerMode.None; _steerWhy = why; _steerWord = ""; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; _steerReArm = 0; }
 
     /// <summary>v0.1.7b (review): the room ahead turns toward the driven man's look at steer.roomTurn degrees a second (BattleSim.Move.cs RoomAt).</summary>
     private void RoomYaw()
@@ -116,9 +119,11 @@ public sealed partial class BattleSim
         mode = SteerMode.None; at = -1; group = -1; if (i < 0) return SteerNobody; ref var b = ref _b[i];
         if (b.Side != Side.Humans) return SteerBug; if (!b.Able || b.Asleep) return SteerDown;
         if (b.Role == Role.Driver) return Vehicle(i, out mode, out at, out group);
-        if (b.Role == Role.Hand) return SteerWorker; if (b.Role == Role.Crew) return SteerCrew;
+        if (b.Role == Role.Hand) return SteerWorker; if (b.Role == Role.Crew && PitFor(i, out mode, out at, out group) is { } pit) return pit; /* v0.3.2 (v032-guns, G06): a gun pit's crewman: the pit by hand */ if (b.Role == Role.Crew) return SteerCrew;
         if (b.Riding) { if (b.Carrier >= 0 && _b[b.Carrier].Role == Role.Driver && Vehicle(b.Carrier, out mode, out at, out group) is { Length: 0 } ok) return ok; mode = SteerMode.None; at = group = -1; return SteerOnTruck; }
+        if (b.Within >= 0 && NestFor(i, out mode, out at, out group) is { } nest) return nest; // v0.3.2 (v032-guns, G06): in a bunker: its machine gunner at the slit
         if (b.Within >= 0 || InBuilding(b) || b.Where == 4) return SteerInside; if (b.Group >= Infantry) return SteerCrew;
+        if (LipFor(i)) { mode = SteerMode.Nest; at = i; group = b.Group; return ""; } // v0.3.2: a machine gunner in a trench sets his gun on the lip
         mode = SteerMode.Man; at = i; group = b.Group; return "";
     }
 
@@ -151,6 +156,7 @@ public sealed partial class BattleSim
             if (b.Id != _steerId || !b.Able || b.Asleep || b.Riding || b.Within >= 0) { NextMan(); if (_steerI < 0) return; }
             ManHands(_steerI); RoomYaw(); if (_tick % 10 == 0) Follow(_steerI); if (_w is not null) SteerReArms(_steerI); // v031-melee (review): a snapped weapon is replaced at a store in first person too
         }
+        else if (_steerMode is SteerMode.Pit or SteerMode.Nest) GunHands(); // v0.3.2 (v032-guns, G06): a gun pit or a machine gun nest by hand (War/BattleSim.War.HandGuns.cs)
         else
         {
             if (b.Id != _steerId || !b.Able || _w is null || Vehicle(_steerI, out var mode, out _, out var group) is { Length: > 0 } || mode != _steerMode || group != _steerGroup) { LetGo(SteerLost); return; }
@@ -223,7 +229,7 @@ public sealed partial class BattleSim
                 if (fire && _steerWord.Length == 0) CannonAlong(i, b.AimYaw, b.AimPitch);
                 return;
             }
-            default: { _steerWord = OxWhy(i); if (fire && (pressed & SteerKeys.Fire) != 0) CannonAlong(i, b.AimYaw, b.AimPitch); return; } // the Ox: the turret and the gun follow the look at their rates (StepOxen); one round a pull
+            default: { if ((pressed & SteerKeys.NextWeapon) != 0) OxNextShell(i); /* v0.3.2 (v032-guns, G21): Q or the wheel: the next shell kind */ _steerWord = OxWhy(i); if (fire && (pressed & SteerKeys.Fire) != 0) CannonAlong(i, b.AimYaw, b.AimPitch); return; } // the Ox: the turret and the gun follow the look at their rates (StepOxen); one round a pull
         }
     }
 

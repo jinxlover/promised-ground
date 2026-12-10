@@ -86,6 +86,7 @@ public sealed partial class BattleSim
             case OrderKind.Stop: Halt(q); Log(q.I, true, Side.Humans, Choice.Hold, Why.Ordered, q.X, q.Z, -1); break;
             case OrderKind.Face: { float dx = o.X - q.X, dz = o.Z - q.Z; if (dx * dx + dz * dz < 0.25f) break; q.Face = MathF.Atan2(dx, dz); Array.Fill(q.PostYaw, q.Face); q.Arc = q.Face; q.Player = true; break; }
             case OrderKind.Patrol: q.Patrols = true; q.PatrolAX = q.X; q.PatrolAZ = q.Z; q.PatrolBX = x; q.PatrolBZ = z; Send(q, q.HoldFire ? Order.Reinforce : Order.Counter, x, z, o); Log(q.I, true, Side.Humans, Choice.Scout, Why.Ordered, x, z, -1); break;
+            case OrderKind.Follow when Walking(o.What): q.Follows = o.What; q.FollowAt = -100000; FollowOn(q); break; // v0.3.2 (v032-guns, G04): behind a walking barrage (War/BattleSim.War.Guns032.cs)
             case OrderKind.Follow: if (o.What < 0 || o.What >= Infantry || o.What == q.I || Standing(_squads[o.What]) == 0) break; q.Follows = o.What; q.FollowAt = -100000; FollowOn(q); break;
             case OrderKind.Entrench: Entrench(q); Log(q.I, true, Side.Humans, Choice.Hold, Why.Ordered, q.X, q.Z, -1); break; // v0.1.2 (entrench W2): dig in here, in this formation (BattleSim.War.DigIn.cs)
             case OrderKind.Build: TakeSite(q, o.What); break; // v0.1.2 (the Engineers bug): a job queued with Shift, its turn now (BattleSim.War.Build.cs)
@@ -103,6 +104,7 @@ public sealed partial class BattleSim
     /// <summary>Goes with another squad: to its side, again whenever it has moved on. A sound squad of ours only.</summary>
     private void FollowOn(Squad q)
     {
+        if (q.Follows >= Infantry) { FollowWalk(q); return; } // v0.3.2 (v032-guns, G04): a walking barrage, walk.follow metres behind it
         var o = _squads[q.Follows]; if (Standing(o) == 0) { q.Follows = -1; return; } q.FollowAt = _tick; if (_w is not null && Escorts(q, o)) return; /* v0.3.1 (plan 05 M-q): with a vehicle: round its hull */ var away = new Vector2(q.X - o.X, q.Z - o.Z); var l = away.Length(); var to = l < 1 ? new Vector2(o.X + 12, o.Z) : new Vector2(o.X, o.Z) + away / l * 12;
         if (q.Order is Order.Reinforce && Vector2.Distance(to, new Vector2(q.GoX, q.GoZ)) < 15 || l < 20 && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) return; Send(q, Order.Reinforce, to.X, to.Y);
     }
@@ -464,7 +466,7 @@ public sealed partial class BattleSim
     private (Order, float, float) Target(Squad q, in Told o, float x, float z) => o.Kind switch
     {
         OrderKind.Attack => (Order.Counter, x, z), OrderKind.Patrol => (q.HoldFire ? Order.Reinforce : Order.Counter, x, z), OrderKind.Hold => (Order.Hold, q.X, q.Z),
-        OrderKind.Back => Behind(q) is var b ? (Order.FallBack, b.X, b.Y) : default, OrderKind.Follow when o.What >= 0 && o.What < Infantry => (Order.Reinforce, _squads[o.What].X, _squads[o.What].Z), _ => (Order.Reinforce, x, z),
+        OrderKind.Back => Behind(q) is var b ? (Order.FallBack, b.X, b.Y) : default, OrderKind.Follow when o.What >= 0 && o.What < Infantry => (Order.Reinforce, _squads[o.What].X, _squads[o.What].Z), OrderKind.Follow when Walking(o.What) => WalkFollowAt(o.What - Infantry) is var w ? (Order.Counter, w.X, w.Y) : default, /* v0.3.2 (v032-guns) */ _ => (Order.Reinforce, x, z),
     };
 
     /// <summary>What a squad has been told to do after this, oldest first.</summary>
