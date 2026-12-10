@@ -1100,6 +1100,14 @@ Shown, not said: our side marks ground to be destroyed before anything is on it,
 ### 8.39 v0.3.3 (playtest): the New Game page, the landing's keys, the close small map, a full store, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.3 contract (`E:/Dirtside-data/v033-prep/contract.md`): the track named fills its own table and nothing else in the register.*
 
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| War shapes on the New Game page (interface.json `newGame.presets`) | Quick battle / Standard / Long war at the top; the rare settings under a "More settings" fold; Play as and Begin on a row of their own at the bottom | In the lead's playtest Begin sat under some 25 sliders, out of sight: a newcomer found no start button, and every war asked for eighteen choices | The rare values are one click further (a shut fold names what is changed under it) |
+| Difficulty opens at Normal | The Normal tab lit when the game starts; the pick kept for that run | A hard pick from an earlier sitting came back unasked | None |
+| The landing's number keys (interface.json `rts.landing*`) | The rifle squads that land on 1, the Engineers on 2; the numbers already shown on their cards and tags | Ten squads box-picked by hand at every landing; "Nothing on 1" in the playtest | None: any key can be set again |
+| The close small map (interface.json `smallMap.across`, `nearest`) | A few km round the view, its width written under it; the wheel goes closer or out to the planet; the view box drawn under the marks | At 32 km on 264 points the base was a dot hidden under the view box | The far planet is on L or the wheel |
+| "Full" on the top bar | One plain word in place of a store's rate (the bug player's "brimming"); no sound, no flash | Mines and labourers dug on for stores that took nothing, and the bar showed "+0" | None: information |
+
 ### 8.40 v0.3.3 (ages): the colony's ages and the Hive's growth, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.3 contract (`E:/Dirtside-data/v033-prep/contract.md`): the track named fills its own table and nothing else in the register.*
 

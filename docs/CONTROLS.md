@@ -434,6 +434,12 @@ Engineers in hand). The new bug player's buttons (Grow a Lych, Lie in wait, the 
 Each track writes its own part below, under its own heading, and nothing else in this section.
 
 ### 1i.1 v033-playtest: the New Game page, the landing's keys, the small map, a full store
+- **New Game page:** **Quick battle**, **Standard** and **Long war** at the top set the page's values (the matching one is underlined). Difficulty opens at Normal. The rarely used
+  settings are under **More settings** (click to open or shut; shut, a line names what is changed there). **Play as** and **Begin** are on their own row at the bottom, always in sight.
+- **Landing:** the rifle squads that land are on **1** and the Engineers on **2** (only keys still empty; Ctrl+number sets them again as usual). Not in a war played as the bugs.
+- **Small map:** opens a few km round the view (its width written under it, at the left); the **wheel** over it goes closer or wider, out to the whole planet; **L** opens the planet.
+  The view box is drawn under the ship, buildings and squads.
+- **Top bar:** a store that can take no more says **full** in its rate's place (its tip too). The bug player's word is "brimming". No sound, no flash.
 
 ### 1i.2 v033-panel: the command panels, the Make bar, the call bar
 
@@ -460,7 +466,7 @@ Each track writes its own part below, under its own heading, and nothing else in
 **Menu > Keys** (v0.1.1) shows only the keys you can change: the commander's, then "Direct control". "Camera control:" with the two key pictures, the one in use lit. Click a key, press another. If it is taken, the menu says by what and offers to swap. **Reset to default keys** at the bottom puts every key back for the layout in use. The note that named another game is gone.
 
 **Checked, one by one. Letters mean one thing at a time:**
-- **Normal.** Orders use A B F G H M O P S Z X C V; T is direct control and I the research tree. The camera uses Q and E. R is free in Classic (v0.3.2: Y is the calls from orbit; in W A S D, Caps Lock).
+- **Normal.** Orders use A B F G H M O P S Z X C V; T is direct control and I the research tree. The camera uses Q and E. R turns a building in hand, a copied layout, and an outline not yet begun under the mouse (Shift+R back) (v0.3.2: Y is the calls from orbit; in W A S D, Caps Lock).
 - **E (v0.1.2, the owner).** With soldiers or Engineers selected, E is **Entrench** (Shift+E: once there) and the view does not turn at all; with nothing selected E turns the view. Stances: **[** stand, **]** crouch, **\** lie down. Engineers given jobs or moves with Shift do them in order, first to last.
 - **Who wins a key** (Build 4): direct control first (its own keys, above), then hide mode, the build bar, the hands, the menu.
 - **Build bar open.** Its letters win: R T, F G H J, Z X C V N M. B or Esc closes it. The bar has a clear frame and the other order buttons go grey. **Its letters avoid W A S D, Q, E and Y, so the view and Stop always work in both layouts.** The bar closes by itself after placing a building (unless Shift is held). **Trench lines and banks:** click where it begins, then each click puts a piece down and the next starts at its end. Ends snap onto lines of the same kind (6 m); Shift: straight on or in 15 degree steps from the piece before; Ctrl: no snapping; right click or Esc ends the line, and again puts the tool away. The bar also closes when the selection changes, on a right click on the ground, and when the selected squad is attacked.
@@ -495,7 +501,7 @@ Each track writes its own part below, under its own heading, and nothing else in
 | Right-drag | Ground / a selected squad or gun | Ghosts, section 6 / turn on the spot |
 | Right click | While aiming or placing | Cancel |
 | Wheel / hold middle | Anywhere | Zoom out to the whole map ✔ / turn and tilt ✔ |
-| Minimap | Left / right / attack-move key then left | Look there / move there / attack-move there (built; the key is A, or R with the W A S D camera). G (or the Fire button) then left: the guns fire there; the Sower's fire mission then left: its salvo there. Nobody selected and the ship or a troop building chosen: right click (or the Meeting point button, then left) sets its meeting point. Wheel: a smaller piece, larger |
+| Minimap | Left / right / attack-move key then left | Look there / move there / attack-move there (built; the key is A, or R with the W A S D camera). G (or the Fire button) then left: the guns fire there; the Sower's fire mission then left: its salvo there. Nobody selected and the ship or a troop building chosen: right click (or the Meeting point button, then left) sets its meeting point. Wheel: closer or wider (it opens a few km round the view, written under it; wheel out to the whole planet; L: the planet) |
 
 **Guns and right click.** Moving a gun means pack up, drag, set up, and no firing meanwhile. So in a **mixed selection, guns that already reach the new place stay and support.** They move only if out of range, if only guns are selected, or if you hold **Alt** while clicking. The ghosts show which guns will pack, and for how long.
 
