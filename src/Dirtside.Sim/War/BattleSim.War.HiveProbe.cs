@@ -139,7 +139,7 @@ public sealed partial class BattleSim
         }
         if (pick < 0) return;
         // The smallest free nest goes (a probe is cheap; the offensive needs the great ones).
-        Household? nest = null; foreach (var h in _houses) { if (!Free(h) || h.Plan == Plan.Attack || Held(h.I)) continue; if (nest is null || h.Fighters < nest.Fighters) nest = h; } if (nest is null) return;
+        Household? nest = null; foreach (var h in _houses) { if (!Free(h) || h.Plan == Plan.Attack || Held(h.I) || KeptOut(h) /* v0.3.3 (contract): a flight or a Verger household is never picked for this (KeptOut) */) continue; if (nest is null || h.Fighters < nest.Fighters) nest = h; } if (nest is null) return;
         var slot = -1; for (var n = 0; n < ProbesMost; n++) if (_probes[n].State == 0) { slot = n; break; } if (slot < 0) return;
         ref var sec = ref b[pick]; var (ax, az) = SectorAim(sec); var need = Believed(ax, az, out _, out _, out _); var sure = Confidence(pick); var what = SectorWhat(sec); var start = AliveIn(nest.I);
         // v0.1.2 (bugs W1): at times a Tunnel bug digs towards it first (before "beneath" it comes up outside the reach it believes we have; after, beneath our men at times); the probe walks,

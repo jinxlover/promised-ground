@@ -75,7 +75,7 @@ public sealed partial class BattleSim
     private bool MayRegroup(Household h)
     {
         var m = _hive; var i = h.I; return h.Used > 0 && h.Able > 0 && (uint)i < (uint)m.PlaceOf.Length && m.PlaceOf[i] >= 0 && !m.Wild[i] && InTunnel(i) == 0 && ((uint)i >= (uint)m.RouteN.Length || m.RouteN[i] == 0)
-            && RegroupOf(i) < 0 && !Keeper(i);
+            && RegroupOf(i) < 0 && !Keeper(i) && !KeptOut(h) /* v0.3.3 (contract): a flight or a Verger household is never picked for this (KeptOut) */;
     }
 
     /// <summary>Its members still living (busy, burrowed and walking in included: everyone left), and its Beadles with it (as HomeBeadles: not out running, not grown and still walking).</summary>
@@ -158,7 +158,7 @@ public sealed partial class BattleSim
     /// <summary>A corpse that may change places: lying on the ground, not carried, held, flying, in a kill move or inside a building, and not a Tunnel bug's body.</summary>
     private bool Swappable(int i)
     {
-        ref readonly var b = ref _b[i]; if (b.Act != Act.Dead || b.Gone || b.Carrier >= 0 || b.Carries >= 0 || !OnTheGround(b) || b.Kind == BierKind || b.Move != 0 || b.Within >= 0 || b.Where == WhereIs.Room) return false;
+        ref readonly var b = ref _b[i]; if (b.Act != Act.Dead || b.Gone || b.Carrier >= 0 || b.Carries >= 0 || !OnTheGround(b) || b.Kind == BierKind || b.Kind == VergerKind /* v0.3.3 (contract; v033-hill): too big to carry, as the Tunnel bug */ || b.Move != 0 || b.Within >= 0 || b.Where == WhereIs.Room) return false;
         if ((uint)i < (uint)_rmAt.Length && _rmAt[i] != 0) return false; return !InKill(i);
     }
 
@@ -170,7 +170,7 @@ public sealed partial class BattleSim
     private bool Movable(int i)
     {
         ref readonly var b = ref _b[i]; if (!b.Able || b.Riding || b.Carries >= 0 || b.Carrier >= 0 || b.Climb > 0 || b.Under != 0 || b.Move != 0 || b.Act == Act.Climb || b.Where == WhereIs.Room) return false;
-        if (Errand(i) is not (ErrandNone or ErrandJoin or ErrandRegroup)) return false; if (b.Role == Role.Bier && BierBusy(i)) return false;
+        if (Errand(i) is not (ErrandNone or ErrandJoin or ErrandRegroup)) return false; if (b.Role == Role.Bier && BierBusy(i)) return false; if (b.Role is Role.Verger or Role.Mourner) return false; // v0.3.3 (contract): a Verger or a Mourner never changes household
         if ((uint)i < (uint)_rmAt.Length && _rmAt[i] != 0) return false; for (var k = 0; k < _climbingN; k++) if (_climbing[k] == i) return false;
         if ((uint)i < (uint)_killState.Length && _killState[i].Phase != (byte)ChargePhase.None) return false; if (InKill(i)) return false;
         return !(_task[i].Duty == Duty.Fetch && b.Load != 0);

@@ -104,7 +104,7 @@ public sealed partial class BattleSim
         if (!full && Starved() == Good.None) return; // not full, and nothing its nests need is lacking
         var price = PlaceCost(); if (Stored(Side.Bugs, Good.Food) < price.Food + (NestMake()?.Cost.Food ?? 0)) return;
         var field = ChooseField(out var parent); m.LastSpread = _tick; if (field < 0) { Think("Full, but no field it can reach is free", w.Hive.X, w.Hive.Z); return; }
-        Household? party = null; foreach (var h in _houses) if (h.Used > 0 && h.Able > 20 && m.PlaceOf[h.I] == parent && m.Doing[h.I] == HiveMind.Home && !m.Wild[h.I] && h.Plan != Plan.Attack) { party = h; break; } if (party is null) return;
+        Household? party = null; foreach (var h in _houses) if (h.Used > 0 && h.Able > 20 && m.PlaceOf[h.I] == parent && m.Doing[h.I] == HiveMind.Home && !m.Wild[h.I] && h.Plan != Plan.Attack && !KeptOut(h) /* v0.3.3 (contract): a flight or a Verger household is never picked for this (KeptOut) */) { party = h; break; } if (party is null) return;
         var o = w.Planet.Patches[field]; var place = new HivePlace { Field = field, X = o.X, Z = o.Z, Room = NestsFor(o.Full) * size /* v0.1.1 (A6.2): its size follows its field */, State = HivePlace.Going, Party = party.I, Founded = _tick }; m.Places.Add(place); SetDoing(party.I, HiveMind.Founding); Decide(party, new Told(OrderKind.Move, 0, o.X, o.Z));
         var from = m.Places[parent]; Think($"Full and food left: a nest walks out to raise a new place on the {NameOf(o.Good).ToLowerInvariant()} field {Vector2.Distance(new(from.X, from.Z), new(o.X, o.Z)) / 1000:F1} km away", o.X, o.Z);
     }

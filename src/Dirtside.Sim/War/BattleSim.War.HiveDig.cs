@@ -418,7 +418,7 @@ public sealed partial class BattleSim
     /// <summary>An order of the Hive lands for a nest (FlushHand, or a messenger hands it over): straight, or by a chain of pairs if that saves tunnel.saves of the walk.</summary>
     private void GiveNest(Household h, in Told o)
     {
-        var m = _hive; EndRoute(h.I, false); if (o.Kind is not (OrderKind.Move or OrderKind.Attack or OrderKind.Back) || o.Force /* v0.3.1 (v031-medbug, plan 06 Q10): a charge goes straight, over the ground */ || m.RouteN.Length <= h.I || PairsStanding() == 0) { GiveHouse(h, o); return; }
+        var m = _hive; EndRoute(h.I, false); if (o.Kind is not (OrderKind.Move or OrderKind.Attack or OrderKind.Back) || o.Force /* v0.3.1 (v031-medbug, plan 06 Q10): a charge goes straight, over the ground */ || m.RouteN.Length <= h.I || PairsStanding() == 0 || KeptOut(h) /* v0.3.3 (contract): a flight flies, a Verger household walks: never by tunnel */) { GiveHouse(h, o); return; }
         var legs = NestRoute(h, o.X, o.Z, m.Route.AsSpan(h.I * HiveMind.RouteMost, HiveMind.RouteMost)); if (legs == 0) { GiveHouse(h, o); return; }
         m.RouteN[h.I] = legs; m.RouteK[h.I] = 0; m.RouteAt[h.I] = _tick; m.RouteTo[h.I] = o; var (x, z) = HoleXZ(m.Route[h.I * HiveMind.RouteMost]);
         GiveHouse(h, new Told(o.Kind == OrderKind.Attack ? OrderKind.Attack : OrderKind.Move, 0, x, z)); Think($"A nest goes by tunnel ({legs} {(legs == 1 ? "pair" : "pairs")})", x, z);

@@ -129,7 +129,7 @@ public sealed partial class BattleSim
         var a = new HiveAttack { X = bx, Z = bz, Target = bt, Began = _tick, What = bwhat }; var sum = 0; float cx = 0, cz = 0;
         while (sum < bwant && a.Nests.Count < Math.Max(1, hd.Most1))
         {
-            Household? pick = null; var pd = float.MaxValue; foreach (var h in _houses) { if (!Free(h) || h.Plan == Plan.Attack) continue; var pl = m.PlaceOf[h.I]; if (pl >= _placeUse.Length || _placeUse[pl] >= _placeMost[pl] || a.Nests.Contains(h.I)) continue; var d = (h.X - bx) * (h.X - bx) + (h.Z - bz) * (h.Z - bz); if (d < pd) { pd = d; pick = h; } }
+            Household? pick = null; var pd = float.MaxValue; foreach (var h in _houses) { if (!Free(h) || h.Plan == Plan.Attack || KeptOut(h) /* v0.3.3 (contract): a flight or a Verger household is never picked for this (KeptOut) */) continue; var pl = m.PlaceOf[h.I]; if (pl >= _placeUse.Length || _placeUse[pl] >= _placeMost[pl] || a.Nests.Contains(h.I)) continue; var d = (h.X - bx) * (h.X - bx) + (h.Z - bz) * (h.Z - bz); if (d < pd) { pd = d; pick = h; } }
             if (pick is null) break; a.Nests.Add(pick.I); _placeUse[m.PlaceOf[pick.I]]++; sum += pick.Fighters; cx += pick.X * pick.Fighters; cz += pick.Z * pick.Fighters;
         }
         if (sum < bwant) { if (_tick % (600 * ISimView.TicksPerSecond) < hd.Think * ISimView.TicksPerSecond) Think($"Wants the {bwhat} here, but can't spare enough ({sum} of the {bwant:F0} it wants): waiting and growing", bx, bz); return; }
@@ -300,7 +300,7 @@ public sealed partial class BattleSim
         if (newest >= 0 && !(m.ScoutN % 2 == 1 && Starved() != Good.None)) { float dx = mind.X[newest] - w.Hive.X, dz = mind.Z[newest] - w.Hive.Z; var a = MathF.Atan2(dx, dz) + (m.ScoutN % 5 - 2) * 0.3f; x = w.Hive.X + far * MathF.Sin(a); z = w.Hive.Z + far * MathF.Cos(a); }
         else { var a = m.ScoutN * 2.39996f; x = w.Hive.X + far * MathF.Sin(a); z = w.Hive.Z + far * MathF.Cos(a); }
         x = Math.Clamp(x, -edge, edge); z = Math.Clamp(z, -edge, edge); Household? pick = null; var pd = float.MaxValue;
-        foreach (var h in _houses) { if (!Free(h) || h.Plan == Plan.Attack) continue; var d = (h.X - x) * (h.X - x) + (h.Z - z) * (h.Z - z) + h.Able * 4000f; if (d < pd) { pd = d; pick = h; } }
+        foreach (var h in _houses) { if (!Free(h) || h.Plan == Plan.Attack || KeptOut(h) /* v0.3.3 (contract): a flight or a Verger household is never picked for this (KeptOut) */) continue; var d = (h.X - x) * (h.X - x) + (h.Z - z) * (h.Z - z) + h.Able * 4000f; if (d < pd) { pd = d; pick = h; } }
         if (pick is null) return; m.ScoutN++; SetDoing(pick.I, HiveMind.Scouting); Decide(pick, new Told(OrderKind.Move, 0, x, z)); Think($"Knows of nothing worth attacking: a nest goes to look", x, z);
     }
 }

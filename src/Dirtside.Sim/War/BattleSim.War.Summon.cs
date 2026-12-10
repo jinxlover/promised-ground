@@ -79,7 +79,7 @@ public sealed partial class BattleSim
         foreach (var h in _houses)
         {
             var i = h.I; if (h.Used == 0 || h.Able < least || i == callerNest || (uint)i >= (uint)m.PlaceOf.Length || Wild(h)) continue; var k = m.PlaceOf[i]; if ((uint)k >= (uint)m.Places.Count) continue;
-            if (m.Doing[i] != HiveMind.Home || h.Plan is Plan.Attack or Plan.Back || RegroupOf(i) >= 0 || InTunnel(i) > 0 || i < m.RouteN.Length && m.RouteN[i] > 0 || PatrolHouse(h) || SummonOf(i) >= 0) continue;
+            if (m.Doing[i] != HiveMind.Home || h.Plan is Plan.Attack or Plan.Back || RegroupOf(i) >= 0 || InTunnel(i) > 0 || i < m.RouteN.Length && m.RouteN[i] > 0 || PatrolHouse(h) || KeptOut(h) /* v0.3.3 (contract): a flight or a Verger household is never picked for this (KeptOut) */ || SummonOf(i) >= 0) continue;
             var p = m.Places[k]; if (p.State != HivePlace.Standing || k > 0 && p.Den is not { Stands: true } || _tick - p.AnsweredAt < every) continue;
             if (player) { if (i < m.Held.Length && m.Held[i]) continue; } else if (k == 0 && _w!.WokenAt < 0 || SwarmLeaves(h)) continue;
             var d = (h.HomeX - x) * (h.HomeX - x) + (h.HomeZ - z) * (h.HomeZ - z); if (d < bd) { bd = d; nest = i; }

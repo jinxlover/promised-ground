@@ -53,6 +53,9 @@ public sealed partial class BattleSim
     internal static bool Flies(in Body b, float aloft) => b.Role == Role.Mourner && !b.Gone && b.Act != Act.Dead && b.Air > aloft;
     /// <summary>v033-bomber: a household raised as a flight (HiveMind.Flight, set by RaiseHouse; an old save lacks it: false).</summary>
     private bool FlightHouse(Household h) => (uint)h.I < (uint)_hive.Flight.Length && _hive.Flight[h.I];
+    /// <summary>A household the Hive keeps out of every other plan: a flight (v033-bomber) or a Verger household (v033-hill, <see cref="HillKept"/>). Asked at the attack, scout, probe, founding,
+    /// watcher, colony scout and summons pickers, in GiveNest (never by tunnel) and the regroup (never weighed). The defence may still use a Verger household (Free already refuses a flight).</summary>
+    private bool KeptOut(Household h) { var kept = FlightHouse(h); if (!kept) HillKept(h, ref kept); return kept; }
     /// <summary>RaiseHouse: the household in slot at is a flight or not (sized lazily to the households).</summary>
     private void MarkFlight(int at, bool flight) { if (_hive.Flight.Length < _houses.Length) { if (!flight) return; Array.Resize(ref _hive.Flight, _houses.Length); } if ((uint)at < (uint)_hive.Flight.Length) _hive.Flight[at] = flight; }
     /// <summary>v033-pit: places a war played as the bugs keeps in each nest for the person's Lychs (bugPlayer.lychsMost once hive.json gives a Lych's price; 0 until then).</summary>
@@ -113,6 +116,8 @@ public sealed partial class BattleSim
     partial void HillDone(HiveAttack a, ref bool done);
     /// <summary>Strike and RunAttack's "on to the next": keep = true for the hill household while its Verger has its line (StepVergers drives it).</summary>
     partial void HillKeeps(int nest, ref bool keep);
+    /// <summary>KeptOut: kept = true for a household with a living Verger (HillHouse).</summary>
+    partial void HillKept(Household h, ref bool kept);
     /// <summary>Linked, when nothing else links it: a household with a living Verger is linked (its circle).</summary>
     partial void HillLinked(Household h, ref bool linked);
     /// <summary>BugMake for a Verger household (the lesson "hill" is known): why = "place" away from the Great Comb, "room" at hive.verger.most.</summary>

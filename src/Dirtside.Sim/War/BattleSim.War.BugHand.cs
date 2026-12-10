@@ -91,7 +91,8 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The Psybug rule: a nest with one takes orders anywhere; one without only inside range (its middle, and the order's point when it has one).</summary>
-    private bool Reaches(Household h, float x, float z, bool point) => PsybugsWith(h) > 0 || InNestRange(h.X, h.Z) && (!point || InNestRange(x, z));
+    private bool Reaches(Household h, float x, float z, bool point) => PsybugsWith(h) > 0 || InNestRange(h.X, h.Z) && (!point || InNestRange(x, z)) || HillLinks(h); // v0.3.3 (contract; v033-hill): a Verger carries its own circle
+    private bool HillLinks(Household h) { var linked = false; HillLinked(h, ref linked); return linked; }
 
     /// <summary>The person's order lands on a nest: it wakes, its order stands, and nothing the swarm decided for it before still waits in the seat.</summary>
     private void Take(Household h)
