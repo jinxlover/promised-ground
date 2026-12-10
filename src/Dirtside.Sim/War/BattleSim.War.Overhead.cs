@@ -169,9 +169,16 @@ public sealed partial class BattleSim
 
     public string CallWhy => _callWhy;
 
+    /// <summary>Always weighed as the ship's side sees it: the order is the ship's (the person, the ship's computer player in a war played as the bugs, or an online guest playing the
+    /// ship), whoever this PC's viewer is.</summary>
     partial void CallOrder(in Told o)
     {
-        if (_w is not { } w) return; var g = GuessCall(o); if (!g.Can) { _callWhy = g.Why; return; } var r = CallRow(o.What)!; SizeCalls(); var why = CallWhyNot(o.What, out var price); if (why != "" || !Pay(Side.Humans, price)) { _callWhy = why == "" ? CallNotReady : why; return; }
+        if (_w is null) return; var was = Through(Side.Humans); try { CallGiven(o); } finally { _viewAs = was; }
+    }
+
+    private void CallGiven(in Told o)
+    {
+        var g = GuessCall(o); if (!g.Can) { _callWhy = g.Why; return; } var r = CallRow(o.What)!; SizeCalls(); var why = CallWhyNot(o.What, out var price); if (why != "" || !Pay(Side.Humans, price)) { _callWhy = why == "" ? CallNotReady : why; return; }
         var slot = -1; for (var k = 0; k < _calls.Length; k++) if (!_calls[k].On) { slot = k; break; } if (slot < 0) { PayBack(Side.Humans, price); _callWhy = CallTooMany; return; }
         var m = Signaller(o.X, o.Z, -1); if (m < 0) { PayBack(Side.Humans, price); _callWhy = CallNobody; return; }
         var (x, z, tx, tz) = Stroke(r, o); var now = _tick * Dt; _callWhy = "";
@@ -235,9 +242,14 @@ public sealed partial class BattleSim
     {
         if (c.Marker < 0 || !StillSignals(c.Marker, c.X, c.Z))
         {
-            var next = Signaller(c.X, c.Z, c.Marker); if (next < 0) { CallOff(ref c, now); return; } c.Marker = next; c.By = next; c.Mark = 0; _callSeen[k] = -1; return;
+            var next = Signaller(c.X, c.Z, c.Marker); if (next < 0) { CallOff(ref c, now); return; } c.Marker = next; c.By = next; c.Mark = 0; c.StageAt = now; _callSeen[k] = -1; return;
         }
-        if (_callSeen[k] >= _tick - 1) c.Mark += Dt; if (c.Mark < MathF.Max(0, Oh.Mark)) return;
+        if (_callSeen[k] >= _tick - 1) c.Mark += Dt;
+        else if (now - c.StageAt > 6 * MathF.Max(1, Oh.Mark)) // held down too long (fighting at close quarters, ducking): the next man who sees it takes over, or it is called off
+        {
+            var next = Signaller(c.X, c.Z, c.Marker); if (next < 0) { CallOff(ref c, now); return; } c.Marker = next; c.By = next; c.Mark = 0; c.StageAt = now; _callSeen[k] = -1; return;
+        }
+        if (c.Mark < MathF.Max(0, Oh.Mark)) return;
         // pointed out: the ship answers with the marker canister
         c.Stage = (byte)CallStage.Falling; c.StageAt = now; var fall = MathF.Max(0.1f, Oh.MarkerFall); Launch(MarkerCan, c.X, c.Z, fall, c.By, 0, SkyFrom(c.X, c.Z, now + fall, RoundKind.Marker)); c.Marker = -1;
     }
