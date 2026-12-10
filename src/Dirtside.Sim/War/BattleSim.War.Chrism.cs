@@ -32,8 +32,6 @@ public sealed partial class BattleSim
     [Save.Made("worked out from the data when first asked")] private float[]? _backAhead, _backUp;
     /// <summary>Set in Kill for the Death happening's lift: the height a Medbug died at on a back or in a leap (0 for anyone else). One thread.</summary>
     [Save.Made("set and read within one Kill")] private float _chrismLift;
-    /// <summary>Seconds of the spit clip (tools/blender/bugs/chrism.py "spit"): the Medbug spits, then clings again.</summary>
-    private const float SpitClip = 0.9f;
 
     // ---- The back point.
 
@@ -49,6 +47,8 @@ public sealed partial class BattleSim
     /// <summary>The patient's place in the list, or -1. Any thread.</summary>
     private int PatientOf(int i) => (uint)i < (uint)_tends.Length ? _tends[i] : -1;
     private void Let(int i, int p) { if ((uint)i < (uint)_tends.Length) _tends[i] = p; }
+    /// <summary>A Medbug with a patient, or on its way to fill its sac or filling it: it never coasts (BattleSim.War.Quiet.cs), as its climb, its spits and its filling time run on its own tick. Any thread.</summary>
+    private bool ChrismBusy(int i) => PatientOf(i) >= 0 || (uint)i < (uint)_fill.Length && _fill[i] != -1;
 
     /// <summary>A Medbug on a back (climbing on, riding or spitting there): what the table flags OnBack. Any thread.</summary>
     private bool OnBack(int i, in Body b) => b.Role == Role.Chrism && b.Act is Act.Board or Act.Ride or Act.Fire && b.Air <= 0 && b.VY == 0 && PatientOf(i) >= 0;
@@ -128,7 +128,7 @@ public sealed partial class BattleSim
         if (_w is null) return; // a Medbug put in a battle stands with its household
         var k = _d.Kinds[b.Kind]; b.InTrench = false;
         if (b.Air > 0 || b.VY != 0) { Falls(ref b); took = true; return; } // in a leap off a back
-        var p = PatientOf(i); var on = b.Act is Act.Board or Act.Ride or Act.Fire;
+        var p = PatientOf(i); var on = b.Act is Act.Board or Act.Ride or Act.Fire; b.Job = p >= 0 ? BodyJob.Treating : BodyJob.None; // plan 06 A.8: the job "Treating" (the hover says it through InspectBug's BugTreats)
         if (on && p < 0) { LeapOff(i, ref b, -1, false); took = true; return; } // the link was cut without a leap (02's regroup moves): it lets go where it is
         // Errands (a tunnel, a walk to join), wild, cut off: off the back first.
         var wild = Wild(h); var cut = (uint)h.I < (uint)_hive.Cut.Length && _hive.Cut[h.I] >= 0;
@@ -142,7 +142,7 @@ public sealed partial class BattleSim
         b.Climb = 0; if (b.Act == Act.Fire) Do(ref b, Act.Idle);
         // Empty: to a Basket bug of its household, or the nest's mouth, and stands there while it fills (StepChrisms pays).
         var fill = (uint)i < (uint)_fill.Length ? _fill[i] : -1; if (fill == -1) return;
-        float gx, gz; var near = k.Radius + 1.2f; if (fill >= 0 && (uint)fill < (uint)_s.Length && _s[fill].Alive) { gx = _s[fill].X; gz = _s[fill].Z; near += _d.Kinds[_s[fill].Kind].Radius; } else { gx = h.HomeX; gz = h.HomeZ; }
+        float gx, gz; var near = k.Radius + Ch.FillNear; if (fill >= 0 && (uint)fill < (uint)_s.Length && _s[fill].Alive) { gx = _s[fill].X; gz = _s[fill].Z; near += _d.Kinds[_s[fill].Kind].Radius; } else { gx = h.HomeX; gz = h.HomeZ; }
         var pace = b.Pace * (1 - 0.22f * BitOperations.PopCount((uint)(b.PartsLost & 15))); float dx = gx - b.X, dz = gz - b.Z, dist = MathF.Sqrt(dx * dx + dz * dz);
         if (dist > near) { b.Work = 0; Move(i, ref b, dx / dist * k.Run * pace, dz / dist * k.Run * pace, true); Do(ref b, Act.Run); }
         else { b.Work += Dt; Move(i, ref b, 0, 0, false); b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(dx, dz), k.Turn * Dt); Do(ref b, Act.Idle); }
@@ -170,13 +170,13 @@ public sealed partial class BattleSim
         {
             // Riding: at the back point, along the back, through anything the patient does on its feet (a big bug's charge too). Spits on its clock.
             var edge = _g.Half - 2; b.X = Math.Clamp(bx, -edge, edge); b.Z = Math.Clamp(bz, -edge, edge); b.Climb = MathF.Max(0, up); b.VX = s.VX; b.VZ = s.VZ; b.Yaw = b.AimYaw = s.Yaw; b.Node = -1;
-            if (b.Act == Act.Fire && b.ActTime >= MathF.Min(SpitClip, c.SpitEvery * 0.8f)) Do(ref b, Act.Ride);
+            if (b.Act == Act.Fire && b.ActTime >= MathF.Min(c.SpitClip, c.SpitEvery * 0.8f)) Do(ref b, Act.Ride); // the spit clip played, it clings again
             if (b.Cool <= 0 && b.Sac >= 1) { b.Cool = c.SpitEvery; Do(ref b, Act.Fire); ref var f = ref fx.Add(FxKind.Salve, i, p); f.P = MathF.Min(c.SpitHeal, b.Sac); f.At = 0.5f; }
             return;
         }
         // On the ground: to its flank and up, or a body length behind it while it runs, charges or tears.
         b.Climb = 0; var pr = _d.Kinds[s.Kind].Radius; var side = (i & 1) == 0 ? 1f : -1f; float rx = cy * side, rz = -sy * side; var wait = charge || s.Move != 0 || speed > c.ClimbCatch;
-        float gx = wait ? s.X - sy * (pr + k.Radius + 1.2f) : s.X + rx * (pr + k.Radius * 0.6f) + sy * ahead * 0.5f, gz = wait ? s.Z - cy * (pr + k.Radius + 1.2f) : s.Z + rz * (pr + k.Radius * 0.6f) + cy * ahead * 0.5f;
+        float gx = wait ? s.X - sy * (pr + k.Radius + c.Wait) : s.X + rx * (pr + k.Radius * 0.6f) + sy * ahead * 0.5f, gz = wait ? s.Z - cy * (pr + k.Radius + c.Wait) : s.Z + rz * (pr + k.Radius * 0.6f) + cy * ahead * 0.5f;
         float dx = gx - b.X, dz = gz - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var pace = b.Pace * (1 - 0.22f * BitOperations.PopCount((uint)(b.PartsLost & 15)));
         if (!wait && d < 0.6f)
         {
@@ -187,14 +187,14 @@ public sealed partial class BattleSim
         var want = MathF.Min(k.Run * pace, d * 3 + speed); Move(i, ref b, dx / d * want, dz / d * want, true); Do(ref b, want > k.Walk * 1.2f ? Act.Run : Act.Walk);
     }
 
-    /// <summary>Off a back by a leap from where it is: to a free spot beside the patient (its radius + its own + 0.3 m on its side, else the other side, else behind the tail),
+    /// <summary>Off a back by a leap from where it is: to a free spot beside the patient (its radius + its own + chrism.leapGap on its side, else the other side, else behind the tail),
     /// with the sideways speed that lands it there when it reaches the ground, plus the patient's own. keep: the link stays (it waits to climb on again). tail: behind the tail first.</summary>
     private void LeapOff(int i, ref Body b, int p, bool keep, bool tail = false)
     {
         var h0 = b.Act is Act.Board or Act.Ride or Act.Fire ? MathF.Max(0, b.Climb) : 0; b.Climb = 0; if (!keep) Let(i, -1); float vx = 0, vz = 0, lx = b.X, lz = b.Z;
         if ((uint)p < (uint)_s.Length)
         {
-            ref readonly var s = ref _s[p]; var k = _d.Kinds[b.Kind]; var r = _d.Kinds[s.Kind].Radius + k.Radius + 0.3f; float sy = MathF.Sin(s.Yaw), cy = MathF.Cos(s.Yaw); var side = (i & 1) == 0 ? 1f : -1f;
+            ref readonly var s = ref _s[p]; var k = _d.Kinds[b.Kind]; var r = _d.Kinds[s.Kind].Radius + k.Radius + Ch.LeapGap; float sy = MathF.Sin(s.Yaw), cy = MathF.Cos(s.Yaw); var side = (i & 1) == 0 ? 1f : -1f;
             Span<float> tx = stackalloc float[3], tz = stackalloc float[3]; tx[0] = s.X + cy * side * r; tz[0] = s.Z - sy * side * r; tx[1] = s.X - cy * side * r; tz[1] = s.Z + sy * side * r; tx[2] = s.X - sy * r; tz[2] = s.Z - cy * r;
             var first = tail ? 2 : 0; lx = tx[first]; lz = tz[first]; for (var n = 0; n < 3; n++) { var m = (first + n) % 3; if (Landable(tx[m], tz[m], k.Radius)) { lx = tx[m]; lz = tz[m]; break; } }
             vx = s.VX; vz = s.VZ;
@@ -243,9 +243,9 @@ public sealed partial class BattleSim
         {
             var p = PatientOf(i); var h = 0f; float vx = 0, vz = 0;
             if (b.Air > 0) h = b.Air; // in a leap
-            else if (p >= 0 && b.Act is Act.Board or Act.Ride or Act.Fire && (uint)p < (uint)_b.Length)
+            else if (p >= 0 && b.Climb > 0 && (uint)p < (uint)_b.Length && (uint)i < (uint)_s.Length && _s[i].Act is Act.Board or Act.Ride or Act.Fire) // on a back: Kill has set Act.Dead already, so the tick's snapshot says what it was doing
             {
-                h = MathF.Max(0, b.Climb); ref readonly var q = ref _b[p]; var r = _d.Kinds[q.Kind].Radius + 0.65f; var side = (i & 1) == 0 ? 1f : -1f; float lx = q.X + MathF.Cos(q.Yaw) * side * r, lz = q.Z - MathF.Sin(q.Yaw) * side * r, t = MathF.Max(0.12f, MathF.Sqrt(2 * MathF.Max(h, 0.05f) / global::Dirtside.Sim.Planet.Gravity));
+                h = MathF.Max(0, b.Climb); ref readonly var q = ref _b[p]; var r = _d.Kinds[q.Kind].Radius + Ch.FallGap; var side = (i & 1) == 0 ? 1f : -1f; float lx = q.X + MathF.Cos(q.Yaw) * side * r, lz = q.Z - MathF.Sin(q.Yaw) * side * r, t = MathF.Max(0.12f, MathF.Sqrt(2 * MathF.Max(h, 0.05f) / global::Dirtside.Sim.Planet.Gravity));
                 vx = (lx - b.X) / t + q.VX; vz = (lz - b.Z) / t + q.VZ;
             }
             Let(i, -1); b.Climb = 0; if ((uint)i < (uint)_fill.Length) _fill[i] = -1; if (h > 0.05f) { Drop(i, h, vx, vz); _chrismLift = h; } return;

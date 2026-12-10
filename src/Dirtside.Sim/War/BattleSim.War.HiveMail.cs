@@ -210,8 +210,8 @@ public sealed partial class BattleSim
     // ---- What our side may know of one bug (IWar.InspectBug; the rts-ui track draws it).
 
     /// <summary>BugInfo.Doing: 0 resting, 1 attacking, 2 falling back, 3 carrying, 4 running alone (a Psybug messenger), 5 burrowing (a Tunnel bug sent to dig), 6 building,
-    /// 7 coming up out of the ground, 8 at work (digging, fetching), 9 fighting (v0.1.3, #6: at a man, striking, burning or spitting, or hit in the last moments; never "resting" then).</summary>
-    public const byte BugRests = 0, BugAttacks = 1, BugFallsBack = 2, BugCarries = 3, BugRuns = 4, BugBurrows = 5, BugBuilds = 6, BugRises = 7, BugWorks = 8, BugFights = 9;
+    /// 7 coming up out of the ground, 8 at work (digging, fetching), 9 fighting (v0.1.3, #6: at a man, striking, burning or spitting, or hit in the last moments; never "resting" then), 10 treating (v0.3.1: a Medbug with a patient).</summary>
+    public const byte BugRests = 0, BugAttacks = 1, BugFallsBack = 2, BugCarries = 3, BugRuns = 4, BugBurrows = 5, BugBuilds = 6, BugRises = 7, BugWorks = 8, BugFights = 9, BugTreats = 10; // v0.3.1 (v031-medbug): 10 a Medbug tending its patient
 
     /// <summary>A bug (by its Id) as far as our side may know it: only while somebody of ours watches where it is (the window's "show all": always). Default: nothing to say.</summary>
     public BugInfo InspectBug(int body)
@@ -220,7 +220,7 @@ public sealed partial class BattleSim
         var t = _task[i].Duty; var h = (uint)b.Group < (uint)_houses.Length ? _houses[b.Group] : null; var e = Errand(i);
         // v0.1.3 review: at a man or striking is fighting whatever its job; only hit (no man of ours at hand), a carrier still carries and one falling back still falls back.
         var fights = b.Threat >= 0 || b.Target >= 0 || b.Act is Act.Strike or Act.Fire or Act.Throw; var hit = b.Hurt > 0;
-        var doing = e == ErrandRun ? BugRuns : e == ErrandDig || b.Act == Act.Burrow ? BugBurrows : b.Act == Act.Emerge ? BugRises : fights ? BugFights : t == Duty.Build ? BugBuilds : t == Duty.Carry || b.Carries >= 0 ? BugCarries : t == Duty.Fetch ? BugWorks
+        var doing = b.Role == Role.Chrism && PatientOf(i) >= 0 ? BugTreats : e == ErrandRun ? BugRuns : e == ErrandDig || b.Act == Act.Burrow ? BugBurrows : b.Act == Act.Emerge ? BugRises : fights ? BugFights : t == Duty.Build ? BugBuilds : t == Duty.Carry || b.Carries >= 0 ? BugCarries : t == Duty.Fetch ? BugWorks
             : t is Duty.Back or Duty.Leave || h is { Plan: Plan.Back } ? BugFallsBack : hit ? BugFights : t == Duty.Attack || h is { Plan: Plan.Attack } ? BugAttacks : BugRests;
         return new BugInfo(b.Kind, Math.Clamp(b.Hp / MathF.Max(0.01f, b.Full), 0, 1), doing);
     }

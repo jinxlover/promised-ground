@@ -26,7 +26,9 @@ public sealed partial class BattleData
     /// <summary>tactics.json chrism: the Medbug. Patients under PickBelow of their health within PickReach; climbs on below ClimbCatch m/s over ClimbTime s; spits every SpitEvery s for SpitHeal;
     /// the sac holds Sac; refills in RefillTime s for RefillSap food within RefillReach; grows back one lost part in Regrow s while tending; Worth: whom first.</summary>
     public sealed record ChrismData(float PickBelow = 0.7f, float PickReach = 60, float ClimbCatch = 2.5f, float ClimbTime = 0.8f, float SpitEvery = 1.2f, float SpitHeal = 24, float Sac = 400,
-        float RefillTime = 6, float RefillSap = 3, float RefillReach = 150, float Regrow = 20, KindWorth[]? Worth = null);
+        float RefillTime = 6, float RefillSap = 3, float RefillReach = 150, float Regrow = 20, KindWorth[]? Worth = null,
+        /* v0.3.1 (v031-medbug review): Wait m behind a patient that runs, charges or tears; FillNear m from where it fills; SpitClip s of the spit clip; LeapGap, FallGap m beside a patient it lands at */
+        float Wait = 1.2f, float FillNear = 1.2f, float SpitClip = 0.9f, float LeapGap = 0.3f, float FallGap = 0.65f);
     /// <summary>One kind's worth to a Medbug (tactics.json chrism.worth); kinds not listed count 1.</summary>
     public sealed record KindWorth(string Name, float Worth = 1);
 

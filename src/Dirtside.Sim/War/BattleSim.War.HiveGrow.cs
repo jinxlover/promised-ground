@@ -64,7 +64,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A body of a nest deep asleep that isn't at work: nothing to step, copy or meet. Any thread (reads only).</summary>
-    private bool DeepAsleep(int i, in Body b) => b.Side == Side.Bugs && (b.Where == WhereIs.Room ? Resting(i, b) : (uint)b.Group < (uint)_hive.Deep.Length && _hive.Deep[b.Group] && b.Hurt <= 0 && _task[i].Duty is not (Duty.Fetch or Duty.Carry or Duty.Build) && Errand(i) == ErrandNone);
+    private bool DeepAsleep(int i, in Body b) => b.Side == Side.Bugs && (b.Where == WhereIs.Room ? Resting(i, b) : (uint)b.Group < (uint)_hive.Deep.Length && _hive.Deep[b.Group] && b.Hurt <= 0 && _task[i].Duty is not (Duty.Fetch or Duty.Carry or Duty.Build) && Errand(i) == ErrandNone && !(b.Role == Role.Chrism && ChrismBusy(i))); // v0.3.1 (v031-medbug): a Medbug tending or filling works on in a sleeping nest
     /// <summary>v0.1.2 (rooms W4, B17 critic): a resident inside a Warren (or a Hive guard) counts as deep asleep while none of ours has stirred its building: nothing to step, copy or meet
     /// (its nest waking pours it out, on the one thread). Any thread (reads only).</summary>
     private bool Resting(int i, in Body b) { var at = i < _rmAt.Length ? _rmAt[i] - 1 : -1; return (uint)at < (uint)_rooms.Length && _rooms[at] is { Stirred: false } && b.Hurt <= 0 && b.Act != Act.Dead; }

@@ -129,7 +129,7 @@ public sealed partial class BattleSim
         for (var i = FirstBug; i < _b.Length && i < _errand.Length; i++)
         {
             if (_errand[i] != ErrandJoin) continue; ref var b = ref _b[i]; if (!b.Able || (uint)b.Group >= (uint)_houses.Length) { _errand[i] = ErrandNone; continue; }
-            var h = _houses[b.Group]; float dx = h.X - b.X, dz = h.Z - b.Z; if (dx * dx + dz * dz < reach * reach) { _errand[i] = ErrandNone; ref var t = ref _task[i]; t.Duty = Duty.Rest; t.Other = -1; Think("A Psybug has joined its nest", b.X, b.Z); continue; }
+            var h = _houses[b.Group]; float dx = h.X - b.X, dz = h.Z - b.Z; if (dx * dx + dz * dz < reach * reach) { _errand[i] = ErrandNone; ref var t = ref _task[i]; t.Duty = Duty.Rest; t.Other = -1; Think(b.Role == Role.Chrism ? "A Medbug has joined its nest" : "A Psybug has joined its nest", b.X, b.Z); /* v0.3.1 (v031-medbug): GrowOne sends Medbugs on the same walk */ continue; }
             _joinWay[i] = 1 + w.Ways.Ask(h.X, h.Z, _tick, b.X, b.Z);
         }
     }
