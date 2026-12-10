@@ -59,18 +59,14 @@ public sealed partial class BattleSim
         return near;
     }
 
-    /// <summary>A place in a trench is held: one of this squad's men before man i has it, or another squad's man stands or goes there, or it was given in this same question (<see cref="_taken"/>).</summary>
-    private bool Held(Squad q, Vector2 p, int i, float room = 1.2f)
+    /// <summary>A place in a trench is held: one of this squad's men before man i has it, or another squad's man stands or goes there (v0.3.1, plan 01 2B: the shared post grid, every
+    /// squad, its self-care spots too), or it was given in this same question (<see cref="_taken"/>). room: the gap (NaN: as the place says, <see cref="GapAt"/>).</summary>
+    private bool Held(Squad q, Vector2 p, int i, float room = float.NaN)
     {
-        var apart = room * room;
+        if (float.IsNaN(room)) room = GapAt(p, q); var apart = room * room;
         for (var o = 0; o < i; o++) if (_b[q.First + o].Able && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), p) < apart) return true;
         for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], p) < apart) return true;
-        for (var k = 0; k < Infantry; k++)
-        {
-            var r = _squads[k]; if (r == q || r.Able == 0 || (r.X - p.X) * (r.X - p.X) + (r.Z - p.Y) * (r.Z - p.Y) > 120 * 120) continue;
-            for (var m = 0; m < r.Count; m++) if (_b[r.First + m].Able && Vector2.DistanceSquared(new Vector2(r.PostX[m], r.PostZ[m]), p) < apart) return true;
-        }
-        return false;
+        return PostNear(p, room, q.I, -1);
     }
 
     /// <summary>Which way men in a trench face when nothing else says: towards the bugs they see; else away from where they would run (<see cref="Lives"/>); else the way they walked; else as they faced.</summary>

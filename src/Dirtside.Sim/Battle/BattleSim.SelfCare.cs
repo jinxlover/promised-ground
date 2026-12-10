@@ -168,15 +168,17 @@ public sealed partial class BattleSim
         return found ? best : null;
     }
 
-    /// <summary>A mate of his has his post or care spot within 1.2 m of p.</summary>
+    /// <summary>A mate of his has his post or care spot near p, or (v0.3.1, plan 01 2B) a man of any other squad stands or goes there (the post grid). Near: the gap of the place
+    /// (<see cref="GapAt"/>: 0.75 x trenchSpace in a trench, squads.postGap in the open, squads.spacing while shelled).</summary>
     private bool Taken(Squad q, int i, Vector2 p)
     {
+        var room = _w is null ? 1.2f : GapAt(p, q); var gap = room * room;
         for (var m = 0; m < q.Count; m++)
         {
             var o = q.First + m; if (o == i || !_b[o].Able) continue; var at = (uint)o < (uint)_careX.Length && _careKind[o] != CareNone ? new Vector2(_careX[o], _careZ[o]) : new Vector2(q.PostX[m], q.PostZ[m]);
-            if (Vector2.DistanceSquared(at, p) < 1.44f) return true;
+            if (Vector2.DistanceSquared(at, p) < gap) return true;
         }
-        return false;
+        return _w is not null && PostNear(p, room, q.I, i);
     }
 
     /// <summary>Once a second, one thread: a squad of the player's in a hopeless spot falls back by itself (the owner: then it holds where it fell back to). Not under Hold, not while

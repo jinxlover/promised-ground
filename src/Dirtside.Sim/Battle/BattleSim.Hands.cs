@@ -110,6 +110,7 @@ public sealed partial class BattleSim
     /// <summary>Each tick, one thread, before the commander: an order that is over gives way to the next, a patrol turns, followers go on, a suspended hold fire comes back.</summary>
     private void Queues()
     {
+        PostGrid(); // v0.3.1 (plan 01 2B): where every man of ours stands or goes, for every squad (War/BattleSim.War.PostGrid.cs)
         SelfCareTick(); // Build 5: dangers, lanes of fire and hopeless spots (BattleSim.SelfCare.cs)
         if (_tick % 20 == 0) TidyBands(); // bands: the fallen leave, a new head is found (BattleSim.Bands.cs)
         if (_w is not null) IdleCovers(); // where men stand, and idle squads look for cover (BattleSim.War.Cover.cs)
@@ -264,8 +265,9 @@ public sealed partial class BattleSim
             if (k > 0 && reach <= 0.05f) break; var a = k * 0.785398f; var t = k == 0 ? p : p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (k <= 8 ? reach * 0.5f : reach); t = Vector2.Clamp(t, new Vector2(-edge), new Vector2(edge)); if (_g.Stuck(t.X, t.Y) || _g.Lip(t.X, t.Y)) continue; // v0.1.1 item 18: never on a trench's lip
             var score = Score(t.X, t.Y, face) - 0.14f * Vector2.Distance(t, p); // the one cover score (BattleSim.Score.cs), as PostsInCover
             // v0.1.2 (squads W4): a place nearer a mate's than squads.postGap is as good as taken (big squads crowded into the same holes and could never all arrive)
-            var gap = _d.Squads.PostGap * _d.Squads.PostGap; for (var o = 0; o < i; o++) if (own && !_b[q.First + o].Able) continue; else if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < gap) score -= 6;
-            for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], t) < gap) score -= 6; if (score > bs) { bs = score; best = t; }
+            var room = GapAt(t, q); var gap = room * room; for (var o = 0; o < i; o++) if (own && !_b[q.First + o].Able) continue; else if (Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < gap) score -= 6;
+            for (var o = 0; o < _takenN; o++) if (Vector2.DistanceSquared(_taken[o], t) < gap) score -= 6; if (PostNear(t, room, q.I, -1)) score -= 6; /* v0.3.1 (plan 01 2B): another squad's man stands or goes there */
+            if (_w is not null && (InGas(t.X, t.Y) || InDanger(t.X, t.Y))) score -= 6; /* v0.3.1 (plan 05 H1 step 5): never into gas, fire or a shell's landing */ if (score > bs) { bs = score; best = t; }
         }
         return best;
     }
@@ -283,8 +285,9 @@ public sealed partial class BattleSim
             {
                 var a = k * MathF.Tau / many + ring * 0.29f; var t = p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(t.X) > edge || MathF.Abs(t.Y) > edge || _g.Stuck(t.X, t.Y) || _g.Lip(t.X, t.Y)) continue; // v0.1.1 item 18: never on a trench's lip
                 var score = Score(t.X, t.Y, face); if (score < low || IsFlooded(t.X, t.Y)) continue; var held = false;
-                var gap = _d.Squads.PostGap * _d.Squads.PostGap; /* v0.1.2 (squads W4): squads.postGap, not 1.2 m */ for (var o = 0; o < i && !held; o++) if ((!own || _b[q.First + o].Able) && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < gap) held = true;
+                var room = GapAt(t, q); var gap = room * room; /* v0.1.2 (squads W4): squads.postGap, not 1.2 m; v0.3.1 (plan 01 2B): a trench place's own gap */ for (var o = 0; o < i && !held; o++) if ((!own || _b[q.First + o].Able) && Vector2.DistanceSquared(new Vector2(q.PostX[o], q.PostZ[o]), t) < gap) held = true;
                 for (var o = 0; o < _takenN && !held; o++) if (Vector2.DistanceSquared(_taken[o], t) < gap) held = true;
+                if (!held && (PostNear(t, room, q.I, -1) || _w is not null && (InGas(t.X, t.Y) || InDanger(t.X, t.Y)))) held = true; // v0.3.1 (plans 01 2B, 05 H1): other squads' places; never gas, fire or a landing shell
                 if (!held && score > bs) { bs = score; best = t; }
             }
             if (bs > float.MinValue) return best;

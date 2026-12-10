@@ -28,7 +28,7 @@ public sealed partial class BattleSim
     /// <summary>Every able man of a squad that was told into a building is inside it.</summary>
     private bool AllIn(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Within != q.Enter) return false; return true; }
 
-    private void Give(Squad q, Order order, int node) { q.Before = q.Order; q.Order = order; q.Since = _tick; q.TurnAt = _tick; q.Turn = 0; if (node >= 0) PostsInTrench(q, node, 1); }
+    private void Give(Squad q, Order order, int node) { PostsFresh(q); /* v0.3.1 (plan 01 2B): its posts are read live until the post grid is made again */ q.Before = q.Order; q.Order = order; q.Since = _tick; q.TurnAt = _tick; q.Turn = 0; if (node >= 0) PostsInTrench(q, node, 1); }
 
     private void Count(Squad q, FxList fx)
     {
