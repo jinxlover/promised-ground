@@ -324,7 +324,7 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 | | Dig | Then a click where it goes under (on a lone bug hole: that hole) and a click where it comes up |
 | | Back to the swarm | It goes home and looks after itself again |
 | B, or Grow in the corner | The grow bar | Seam, Gardens, Burrow, Comb. Placing as for our buildings (hold and drag to turn, Shift places more) |
-| The Great Comb or a Burrow in hand | Raise a household | A tile for each shell, Mixed, and once Tapers are known the Taper household switch. Click a waiting household to take it back |
+| The Great Comb or a Burrow in hand | Raise a household | A tile for each shell, Mixed, and once Tapers are known the Taper household switch; *(v0.3.3)* once Vergers are known, the Verger tile (at the Great Comb only) and "Vergers 1 / 2" under its counts. Click a waiting household to take it back |
 | Another bug building in hand | Take back | Not grown yet: all back; grown: half back |
 | I, or Lessons in the corner | The lessons page | Points from bodies carried home. Learn under each card, lit when it can be learnt; one at a time |
 | The swarm (corner) | The Hive at a glance | Households, bugs, Beadles, cut off, out of reach, places, Combs, points, stores; a click on a place looks at it |
@@ -442,6 +442,9 @@ Each track writes its own part below, under its own heading, and nothing else in
 ### 1i.4 v033-pit: the Pit bug
 
 ### 1i.5 v033-hill: the Hill bug
+No new key. Playing the bugs: once **Vergers** is learnt (lesson points), the Great Comb's panel has a **Verger** tile (its price and time on the card); "Vergers 1 / 2" says how many live, of the most. A raised Verger household is ordered like any household (Move, Attack, Hold, Fall back, Back to the swarm). Sent within 40 m of one of the men's trench or bank lines, its Verger takes that line, walks it and fills it; on its way it takes any line it meets ahead of it. Hold stops it where it stands (its blade still works there). Its hover says "Filling in" while it fills.
+
+Playing the men: nothing new to press. A Hill bug walks along a trench line and fills it: men in the trench are thrown out to both sides, and the line is an outline for Engineers to dig again. Launchers pick it out by themselves and aim behind its head; hit it from the side, from behind or from above (shells, calls from orbit, mines).
 
 ### 1i.6 v033-bomber: the Bomber bug
 
