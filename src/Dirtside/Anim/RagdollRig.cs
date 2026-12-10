@@ -41,7 +41,7 @@ public sealed class RagdollRig
     /// <summary>The thorax joint's height over the model's feet in the rest pose (m at size 1): where a thrown bug's middle is pulled to over the rules' height.</summary>
     public required float RootUp { get; init; }
     /// <summary>The sizes its slots are built at (the drawn bugs' spread, ragdoll.bugSizeBands of them).</summary>
-    public float[] Bands { get; init; } = [1f];
+    public float[] Bands { get; set; } = [1f];
 
     /// <summary>The band nearest a drawn size.</summary>
     public int BandOf(float size)
