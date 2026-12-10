@@ -177,6 +177,12 @@ public sealed partial class Commands
     private bool SendFromMap(PlayContext c, Vector2 to, PlayInput input)
     {
         var armed = _hand == Hand.Move; if (_truckN > 0) { TrucksTo(c, to, armed && _armedKind == OrderKind.Reverse ? OrderKind.Reverse : OrderKind.Move); if (!input.Shift) _hand = Hand.Free; return true; }
+        // v0.3.2 (playtest, item 2): the guns' aim (G or the Fire button) fires where the map was clicked, as a click on the ground; the one-second hold for our own people inside can't be done on the map
+        if (_hand == Hand.Aim || armed && _armedKind == OrderKind.FireMission) if (input.RightPressed) { _hand = Hand.Free; _fires.Clear(); return false; } // a right click puts the aim away, as on the ground
+        if (_hand == Hand.Aim) { _from = null; Fire(c, to); if (_hand == Hand.Sure) { _hand = Hand.Aim; Say("Our own people are in there"); return false; } return _hand == Hand.Free; }
+        if (armed && _armedKind == OrderKind.FireMission) { SendFireMission(c, to, to); _hand = Hand.Free; return true; } // the Sower's fire mission on a spot
+        // v0.3.2 (playtest, item 2): nobody in hand and a building that sends troops chosen: a right click on the map sets its meeting point (and that of each one chosen with it)
+        if (_chosen.Count == 0 && !armed && c.ChosenBuilding >= 0 && SendsTroops(c, c.ChosenBuilding)) { foreach (var n in c.ChosenBuildings) if (n != c.ChosenBuilding && SendsTroops(c, n)) Give(c, new Order(OrderKind.Rally, n, to.X, to.Y)); Give(c, new Order(OrderKind.Rally, c.ChosenBuilding, to.X, to.Y)); c.Deeds.Did("rally"); Say("Meeting point set"); return true; }
         if (_chosen.Count == 0) { Say("Nobody selected"); return false; } if (!Loose(c)) return false; var (kind, then) = MapOrder(armed, _armedKind, input.Shift, _then);
         if (kind == OrderKind.Reverse) PointOrder(c, kind, to, then); else if (!HasWalkers()) { Say("Guns stay where they are"); return false; } else Go(c, kind, to, then: then);
         if (armed && !input.Shift) _hand = Hand.Free; c.Deeds.Did(kind == OrderKind.Attack ? "order attack" : kind == OrderKind.Patrol ? "order patrol" : "order move"); return true;

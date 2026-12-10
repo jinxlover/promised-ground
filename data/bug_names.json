@@ -114,6 +114,7 @@
   "map.beadle": "A Beadle's circle",
   "map.guess": "The ship is in here",
   "map.guessunder": "The ship is somewhere in this circle",
+  "map.ship": "Ship",
   "map.places": "Our places",
   "map.tunnel": "Our tunnel",
   "map.men": "Men in sight",

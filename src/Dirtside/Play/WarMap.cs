@@ -65,15 +65,21 @@ public sealed partial class WarMap : IPlayPart
     private static readonly Vector2 LayerSize = new(62, 24);
     private bool Shows(int bit) => (_layers & bit) != 0;
     private Vector2 LayerAt(int k) => new(_at.X + _size.X - (Layers.Length - k) * (LayerSize.X + 6) - 8, _at.Y + 10);
-    private Vector2 CompassMid => _at + new Vector2(18, 18);
+    /// <summary>v0.3.2 (playtest, item 1): above the frame's top-right corner, outside the map, so every spot of the map takes a click (12: room for the "N" over it).</summary>
+    private Vector2 CompassMid => new(_at.X + _size.X - CompassR, _at.Y - 3 - CompassR - InterfaceData.Now.Rts.CompassGap - 12);
+    private bool OnCompassNow(PlayContext c, Vector2 p) => !_open && c.Direct == DirectView.None && Vector2.Distance(p, CompassMid) <= CompassR + 3;
+    private string _resetKey = "", _resetTip = "";
+    /// <summary>v0.3.2 (playtest, item 9): the compass's tip, the key read from the player's key map, made again only when that key changes.</summary>
+    private string ResetTip(PlayContext c) { var k = c.Map["camera.reset"]; if (!ReferenceEquals(k, _resetKey)) { _resetKey = k; _resetTip = "Reset view\nKey: " + KeyMap.Shown(k); } return _resetTip; }
     private static float CompassR => MathF.Max(8, InterfaceData.Now.Rts.Compass / 2);
 
     /// <summary>The map's own buttons and an armed order's click. True when the input was used up here.</summary>
     private bool Rtsui(PlayContext c, PlayInput input)
     {
+        if (!input.OverPanel && OnCompassNow(c, input.Mouse)) { if (input.LeftPressed) { c.Hand?.ResetView(); Eat(input); return true; } input.OverPanel = true; return false; } // v0.3.2 (playtest, item 1): outside the frame now, so asked first; the ground under it takes nothing
         if (input.OverPanel || !In(input.Mouse, _at, _size)) return false;
-        if (!_open && input.LeftPressed && Vector2.Distance(input.Mouse, CompassMid) <= CompassR + 3) { c.Hand?.ResetView(); Eat(input); return true; }
         if (_open && input.LeftPressed) for (var k = 0; k < Layers.Length; k++) if (In(input.Mouse, LayerAt(k), LayerSize)) { _layers ^= Layers[k].Bit; if (c.Prefs is { } p) c.Remember?.Invoke(p with { MapLayers = _layers }); Eat(input); return true; }
+        if (input.LeftPressed && c.MapPoint is { } give && give(OnMap(input.Mouse))) { _sent = OnMap(input.Mouse); _sentAt = _now; if (_open && !input.Shift) _open = false; Eat(input); return true; } // v0.3.2 (playtest, item 2): the building panel's Meeting point tool takes a map click
         if (c.Armed && input.LeftPressed) { var to = OnMap(input.Mouse); if (c.Send is { } send && send(to, input)) { _sent = to; _sentAt = _now; } if (_open && !input.Shift) _open = false; Eat(input); return true; }
         return false;
     }
@@ -84,6 +90,7 @@ public sealed partial class WarMap : IPlayPart
         var mid = CompassMid; var r = CompassR; ui.Box(mid - new Vector2(r), new Vector2(2 * r), new Vector4(0, 0, 0, 0.6f), r); Circle(ui, mid, r, Bone with { W = 0.5f }, 1.2f);
         var b = c.Camera.Backward; var f = new Vector2(-b.X, -b.Z); if (f.LengthSquared() > 1e-6f) { f = Vector2.Normalize(f); var side = new Vector2(-f.Y, f.X); ui.Line2(mid - f * r * 0.5f, mid + f * (r - 2), Palette.Bad, 2.4f); ui.Line2(mid + f * (r - 2), mid + f * (r - 6) + side * 3.5f, Palette.Bad, 2); ui.Line2(mid + f * (r - 2), mid + f * (r - 6) - side * 3.5f, Palette.Bad, 2); }
         ui.TextAt(mid + new Vector2(0, -r - 1), "N", Bone with { W = 0.8f }, 11, true); ui.Call("map.compass", mid - new Vector2(r), new Vector2(2 * r));
+        c.Labels.Keep(mid - new Vector2(r + 2, r + 14), new Vector2(2 * r + 4, 2 * r + 16)); ui.Hint(mid - new Vector2(r), new Vector2(2 * r), ResetTip(c)); // v0.3.2 (playtest, items 1, 9): no label sits on it; its key on hover
     }
 
     private void LayerButtons(IUi ui)
@@ -106,7 +113,7 @@ public sealed partial class WarMap : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         if (c.Direct != DirectView.None) { c.MapOpen = false; return; } // Build 5 (owner): first person hides the commander's map and panels; T back brings them
-        c.MapOpen = _open; _window = ui.Size; if (c.Sight is not { } s || c.War is not { } war || c.ResearchOpen && !_open) return; _me = BugUi.Me(c); if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } dd }) _psy = dd.Hive.LinkPsybug; if (war.Tick - _asked >= 20) Ask(war); Lay(s);
+        c.MapOpen = _open; _window = ui.Size; if (c.Sight is not { } s || c.War is not { } war || c.ResearchOpen && !_open) return; _me = BugUi.Me(c); if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } dd }) _psy = dd.Hive.LinkPsybug; if (war.Tick - _asked >= 20) { Ask(war); Worked(s); } Lay(s);
         if (_open) ui.Box(Vector2.Zero, ui.Size, new Vector4(0.002f, 0.002f, 0.0025f, 0.75f)); ui.Box(_at - new Vector2(3, 3), _size + new Vector2(6, 6), Frame, UiStyle.Round); Edges(ui, _at - new Vector2(3, 3), _size + new Vector2(6, 6)); var half = (float)s.Half; var a = OnMap(_at); var b = OnMap(_at + _size); ui.Land(_at, _size, new Vector4(a.X / half + 1, a.Y / half + 1, b.X / half + 1, b.Y / half + 1) / 2, 1);
         c.Labels.Keep(_at, _size); ui.Call("map.small", _at, _size); Things(c, ui, war, s, _open);
         if (_open) { if (Bugs) BugLegend(ui, war, s); else Legend(c, ui, war, s); LayerButtons(ui); } else { Compass(c, ui); var hint = _at + new Vector2(Little - 40, Little + 6); ui.TextAt(hint, "L: map", Bone with { W = 0.6f }, 12); c.Labels.Keep(hint, new Vector2(40, 16)); } // v0.1.3 (playtest #26, #40): the hint under the frame, where no mark on the map can sit on it // v0.1.2 (rtsui): the compass, the layers
@@ -117,6 +124,19 @@ public sealed partial class WarMap : IPlayPart
         _asked = war.Tick; _tremorsN = war.CopyTremors(_tremors); _aideN = Bugs ? 0 : war.CopyAideLines(_aide); /* v0.2.1: the men's commander lines and supply lines are theirs, never on the bug player's map */ _patchesN = war.CopyPatches(_patches); _roadsN = war.CopyRoads(_roads); _linksN = war.CopyLinks(_links); _heardN = war is ISimView heard ? heard.CopyHeard(_heard) : 0; _linesN = Bugs ? 0 : war.CopyLines(_lines); _nestsN = Bugs && war is IBugWar bw ? bw.CopyNests(_nests) : 0; _ways.Clear(); for (var i = 0; i < _linesN; i++) { var n = war.CopyLineWay(_lines[i], _way); if (n < 2 && war.Building(_lines[i].From, out var f) && war.Building(_lines[i].To, out var t)) { _way[0] = new(f.X, f.Z); _way[1] = new(t.X, t.Z); n = 2; } if (n >= 2) _ways.Add((_way[..n], _lines[i])); }
     }
 
+    /// <summary>v0.3.2 (playtest, item 3): which found fields have a standing mine of ours inside their ring (the bug player: a Dig of theirs), every second with the rest; a fixed array.</summary>
+    private readonly bool[] _worked = new bool[Sim.PlanetMap.MostFields];
+    private void Worked(WarSight s)
+    {
+        Array.Clear(_worked); foreach (ref readonly var b in s.Buildings)
+        {
+            if (b.Side != _me || b.Ruin || b.Built < 1 || b.Kind >= s.Kinds.Count || s.Kinds[b.Kind].Does != Purpose.Mine) continue;
+            for (var i = 0; i < _patchesN && i < _worked.Length; i++) { ref readonly var p = ref _patches[i]; if (p.Found && (b.X - p.X) * (b.X - p.X) + (b.Z - p.Z) * (b.Z - p.Z) <= p.Radius * p.Radius) _worked[i] = true; }
+        }
+    }
+    /// <summary>v0.3.2 (playtest, item 3): our people on the map: squads a bright blue, guns steel grey (bone is the selected), vehicles larger.</summary>
+    private static readonly Vector4 SquadInk = new(0.40f, 0.70f, 1.0f, 1), GunInk = new(0.62f, 0.66f, 0.70f, 1);
+
     private static Vector4 Ink(LineState s) => s switch { LineState.Moving => Green with { X = 0.45f, Y = 0.75f }, LineState.Waiting => Amber, LineState.Cut => Red, _ => Dim };
 
     /// <summary>Everything on it, in this order: ore, lines, buildings, bugs, our people, fights, what one sees now.</summary>
@@ -125,7 +145,7 @@ public sealed partial class WarMap : IPlayPart
         var k = big ? 1.6f : 1f; var chosen = c.Chosen;
         for (var i = 0; i < _patchesN; i++)
         {
-            ref var p = ref _patches[i]; if (!p.Found || !Shows(MapLayer.Ore)) continue; var q = OnWindow(new(p.X, p.Z)); var r = MathF.Max(big ? 5 : Look.Ore, p.Radius / _scale); if (!Inside(q, r)) continue; var ink = OreInk(p.Good); ui.Box(q - new Vector2(r + 1), new Vector2(2 * r + 2), ink.X + ink.Y + ink.Z < 0.1f ? Bone with { W = 0.55f } : new Vector4(0, 0, 0, 0.8f), r + 1); /* coal is near black: a pale rim */ ui.Box(q - new Vector2(r), new Vector2(2 * r), ink, r); if (p.Left <= 0) ui.Line2(q - new Vector2(r), q + new Vector2(r), Bone, 1.2f);
+            ref var p = ref _patches[i]; if (!p.Found || !Shows(MapLayer.Ore)) continue; var q = OnWindow(new(p.X, p.Z)); var r = MathF.Max(big ? 5 : Look.Ore, p.Radius / _scale); if (!Inside(q, r)) continue; var ink = OreInk(p.Good); ui.Box(q - new Vector2(r + 1), new Vector2(2 * r + 2), ink.X + ink.Y + ink.Z < 0.1f ? Bone with { W = 0.55f } : new Vector4(0, 0, 0, 0.8f), r + 1); /* coal is near black: a pale rim */ ui.Box(q - new Vector2(r), new Vector2(2 * r), ink, r); if (p.Left <= 0) ui.Line2(q - new Vector2(r), q + new Vector2(r), Bone, 1.2f); if (i < _worked.Length && _worked[i]) Circle(ui, q, r + 2.6f * k, Bone, 1.6f * k); /* v0.3.2 (playtest, item 3): our mine on it */
             if (big && _scale < 34) ui.TextAt(q + new Vector2(r + 4, -8), $"{war.NameOf(p.Good)} {Short(p.Left)}", Bone with { W = 0.9f }, 13);
         }
         // Roads that wheels have worn, square by square, where somebody has seen them.
@@ -137,10 +157,10 @@ public sealed partial class WarMap : IPlayPart
         }
         foreach (ref readonly var b in s.Buildings)
         {
-            if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var kind = s.Kinds[b.Kind]; if (kind.Does.IsLine()) continue; var ours = b.Side == _me; if (!b.Known || ours && !Shows(MapLayer.Ours) && kind.Does != Purpose.Headquarters || !ours && !Shows(MapLayer.Bugs) && kind.Does != Purpose.Headquarters) continue; var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 4)) continue; var main = kind.Does == Purpose.Headquarters; var ship = main && ours; var r = ship ? Look.Ship * k : main ? 5 * k : (ours ? MathF.Max(2.3f, Look.Building) : 2.3f) * k; /* v0.1.1 (note 18): least sizes, interface.json smallMap */ if (big) r = MathF.Max(r, MathF.Min(40, kind.HalfWide / _scale));
+            if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var kind = s.Kinds[b.Kind]; if (kind.Does.IsLine()) continue; var ours = b.Side == _me; if (!b.Known || ours && !Shows(MapLayer.Ours) && kind.Does != Purpose.Headquarters || !ours && !Shows(MapLayer.Bugs) && kind.Does != Purpose.Headquarters) continue; var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 4)) continue; var main = kind.Does == Purpose.Headquarters; var ship = main && ours; var r = ship ? Look.Ship * k : main ? 6 * k : (ours ? MathF.Max(2.3f, Look.Building) : Look.Nest) * k; /* v0.3.2 (playtest, item 3): their known places larger, red-rimmed */ /* v0.1.1 (note 18): least sizes, interface.json smallMap */ if (big) r = MathF.Max(r, MathF.Min(40, kind.HalfWide / _scale));
             if (ship) { var rim = Look.ShipRim; var ri = rim.Length >= 4 ? new Vector4(rim[0], rim[1], rim[2], rim[3]) : Bone; ui.Box(q - new Vector2(r + 2.6f), new Vector2(2 * r + 5.2f), ri, 3); } // v0.1.1 (note 18): the ship stands out: larger, a white rim
-            ui.Box(q - new Vector2(r + 1.2f), new Vector2(2 * r + 2.4f), b.Number == c.ChosenBuilding ? Bone : new Vector4(0, 0, 0, 0.9f), 1); ui.Box(q - new Vector2(r), new Vector2(2 * r), b.Built < 1 ? Amber : ours ? main ? new Vector4(0.95f, 0.24f, 0.02f, 1) : new Vector4(0.75f, 0.55f, 0.35f, 1) : new Vector4(WarLook.Theirs, 1), main ? 2 : 0);
-            if (big && (main || _scale < 6)) ui.TextAt(q + new Vector2(r + 4, -8), Bugs && ours ? BugUi.Building(kind.Name, kind.Shown) : kind.Shown, ours ? Bone : Palette.Theirs, main ? 15 : 12); /* v0.1.1b: the ship's word is written by ShipOnTop, inside the frame */ if (main && ours is false) continue;
+            ui.Box(q - new Vector2(r + 1.2f), new Vector2(2 * r + 2.4f), b.Number == c.ChosenBuilding ? Bone : ours ? new Vector4(0, 0, 0, 0.9f) : Red, 1); ui.Box(q - new Vector2(r), new Vector2(2 * r), b.Built < 1 ? Amber : ours ? main ? new Vector4(0.95f, 0.24f, 0.02f, 1) : new Vector4(0.75f, 0.55f, 0.35f, 1) : new Vector4(WarLook.Theirs, 1), main ? 2 : 0);
+            if (big && (main || _scale < 6)) ui.TextAt(q + new Vector2(r + 4, -8), Bugs && ours ? BugUi.Building(kind.Name, kind.Shown) : kind.Shown, ours ? Bone : Palette.Theirs, main ? 15 : 12); /* v0.1.1b: the ship's word is written by ShipOnTop, inside the frame */ if (!big && main && !ours) ui.TextAt(q + new Vector2(r + 4, -7), Bugs ? BugUi.Word("map.ship", "Ship") : "Hive", Palette.Theirs, 12); /* v0.3.2 (playtest, item 3): theirs, once seen */
         }
         // Where orbit saw the Hive at the landing, until one of ours has seen it itself. The tutorial's last step points here.
         var now = war.War; if (now.GuessR > 0 && !now.HiveFound) { var q = OnWindow(new(now.GuessX, now.GuessZ)); var r = MathF.Max(6, now.GuessR / _scale); var ink = Red with { W = 0.65f + 0.3f * MathF.Sin(_now * 3) }; Circle(ui, q, r, ink, big ? 2.6f : 1.8f); ui.Call("map.hive", q - new Vector2(r), new Vector2(2 * r)); if (big) ui.TextAt(q + new Vector2(-70, -r - 22), Bugs ? BugUi.Word("map.guess", "The ship is in here") : "The Hive is in here", ink with { W = 1 }, 15); }
@@ -159,16 +179,18 @@ public sealed partial class WarMap : IPlayPart
         FireLines(c, ui, war, k); CallRings(c, ui, war, k); // v0.3.2 (contract; WarMapV032.cs): v032-guns' fire marks, v032-orbit's calls on their way
         foreach (ref readonly var g in s.Groups)
         {
-            if (g.Side != _me || g.Able == 0 || !Shows(MapLayer.Ours)) continue; var q = OnWindow(new(g.X, g.Z)); if (!Inside(q, 4)) continue; var mine = chosen.Contains(g.Number); if (mine && Vector2.Distance(new(g.X, g.Z), new(g.ToX, g.ToZ)) > 20) Stroke(ui, q, OnWindow(new(g.ToX, g.ToZ)), Bone with { W = 0.7f }, 1.2f); var r = 1.9f * k; ui.Box(q - new Vector2(r + 1), new Vector2(2 * r + 2), new Vector4(0, 0, 0, 0.85f), 0); ui.Box(q - new Vector2(r), new Vector2(2 * r), mine ? Bone : g.Kind == GroupKind.Engineers ? Amber : Blue with { X = 0.25f, Y = 0.55f, Z = 0.9f }, 0);
+            if (g.Side != _me || g.Able == 0 || !Shows(MapLayer.Ours)) continue; var q = OnWindow(new(g.X, g.Z)); if (!Inside(q, 4)) continue; var mine = chosen.Contains(g.Number); if (mine && Vector2.Distance(new(g.X, g.Z), new(g.ToX, g.ToZ)) > 20) Stroke(ui, q, OnWindow(new(g.ToX, g.ToZ)), Bone with { W = 0.7f }, 1.2f); var machine = g.Kind is GroupKind.Vehicle or GroupKind.Plough; var r = (machine ? Look.Vehicle : Look.Unit) * k; ui.Box(q - new Vector2(r + 1.4f), new Vector2(2 * r + 2.8f), new Vector4(0, 0, 0, 0.9f), 0); ui.Box(q - new Vector2(r), new Vector2(2 * r), mine ? Bone : g.Kind == GroupKind.Engineers ? Amber : g.Kind is GroupKind.Howitzers or GroupKind.Mortars ? GunInk : SquadInk, 0); /* v0.3.2 (playtest, item 3): larger, brighter, every group of ours always */
         }
         foreach (ref readonly var f in s.Fights) { if (f.Heat < 8) continue; var q = OnWindow(new(f.X, f.Z)); if (!Inside(q, 8)) continue; var r = (5 + 2 * MathF.Sin(_now * 6)) * k; for (var i = 0; i < 4; i++) { var t = i * MathF.PI / 4; var d = new Vector2(MathF.Cos(t), MathF.Sin(t)) * r; ui.Line2(q - d, q + d, Amber, 1.6f); } }
         if (_now - _sentAt < 1) { var q = OnWindow(_sent); Circle(ui, q, (3 + 10 * (_now - _sentAt)) * k, Bone with { W = 1 - (_now - _sentAt) }, 2); }
-        c.Corners(_corners, (float)s.Half * 4); { var (at, size) = (_at, _size); var h = (float)s.Half; var lo = Vector2.Max(at, OnWindow(new(-h))); var hi = Vector2.Min(at + size, OnWindow(new(h))); var ends = _ends; for (var i = 0; i < 4; i++) ends[i] = OnWindow(_corners[i]); (_at, _size) = (lo, hi - lo); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], new Vector4(0, 0, 0, 0.8f), big ? 4.2f : 3.6f); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], ViewInk, big ? 2.2f : 1.8f); (_at, _size) = (at, size); } // v0.1.1b (tutorial-run note 2): what the camera sees, bright white on a dark edge
+        c.Corners(_corners, (float)s.Half * 4); { var (at, size) = (_at, _size); var h = (float)s.Half; var lo = Vector2.Max(at, OnWindow(new(-h))); var hi = Vector2.Min(at + size, OnWindow(new(h))); var ends = _ends; for (var i = 0; i < 4; i++) ends[i] = OnWindow(_corners[i]); (_at, _size) = (lo, hi - lo); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], new Vector4(0, 0, 0, 0.8f), ViewWidth(0) + (big ? 0.6f : 0)); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], ViewInk, ViewWidth(1) + (big ? 0.6f : 0)); (_at, _size) = (at, size); } // v0.1.1b (tutorial-run note 2): what the camera sees, bright white on a dark edge
         if (c.Camera.ViewWidthMetres / _scale < 14) { var q = OnWindow(c.At); if (Inside(q, 0)) Brackets(ui, q, 8 * k); } // too small to read: four white corners round it
         ShipOnTop(c, ui, s, big, k); // v0.1.1b (note 2): the ship's mark over everything else, its word inside the frame
     }
 
     private static readonly Vector4 ViewInk = new(1, 1, 1, 0.95f);
+    /// <summary>v0.3.2 (playtest, item 3): the view box's dark edge (0) and white line (1), interface.json smallMap.view.</summary>
+    private static float ViewWidth(int k) { var v = Look.View; return v.Length > k ? v[k] : k == 0 ? 4.6f : 2.4f; }
     /// <summary>v0.1.1b (note 2): four white corners, on a dark edge, round where the camera looks when its view is too small on the map to read as a shape.</summary>
     private void Brackets(IUi ui, Vector2 q, float r)
     {
@@ -188,24 +210,26 @@ public sealed partial class WarMap : IPlayPart
             ui.Box(q - new Vector2(r + 1.2f), new Vector2(2 * r + 2.4f), b.Number == c.ChosenBuilding ? Bone : new Vector4(0, 0, 0, 0.9f), 1); ui.Box(q - new Vector2(r), new Vector2(2 * r), new Vector4(0.95f, 0.24f, 0.02f, 1), 2);
             var name = Bugs ? BugUi.Word("map.home", "Great Comb") : "Ship"; var wide = Bugs && ui is Ui mu ? mu.Measure(name, 12) : 28; // v0.2.1: the player's own headquarters
             var word = new Vector2(q.X + r + 5, q.Y - 7); if (word.X + wide + 2 > _at.X + _size.X) word.X = q.X - r - 5 - wide; if (word.Y < _at.Y + 2) word.Y = q.Y + r + 3;
-            if (OnCompass(word)) word = new Vector2(word.X < q.X ? q.X + r + 5 : word.X, word.Y); if (OnCompass(word)) word.Y = q.Y + r + 3; ui.TextAt(word, name, Bone, 12); return; // v0.1.3 (playtest #26): never on the compass either
+            ui.TextAt(word, name, Bone, 12); return; // v0.3.2 (playtest, item 1): the compass is outside the frame now, so the word can't meet it
         }
     }
-    /// <summary>v0.1.3 (playtest #26): the word "Ship" (28 by 14 from here) would sit on the compass and its N.</summary>
-    private bool OnCompass(Vector2 word) { var m = CompassMid; var r = CompassR; return word.X < m.X + r + 2 && word.X + 28 > m.X - r - 2 && word.Y < m.Y + r + 2 && word.Y + 14 > m.Y - r - 14; }
     private static SmallMapLook Look => InterfaceData.Now.SmallMap;
     private static string Short(int n) => n >= 10000 ? $"{n / 1000}k" : n >= 1000 ? $"{n / 1000f:0.0}k" : n.ToString();
 
     private void Legend(PlayContext c, IUi ui, IWar war, WarSight s)
     {
-        var at = _at + new Vector2(12, 12); ui.Box(at, new Vector2(262, 402), Frame, UiStyle.Round); Edges(ui, at, new Vector2(262, 402)); at += new Vector2(12, 8); ui.TextAt(at, "The map", Bone, 18); at.Y += 28; void Line(Vector4 ink, string words, bool line = false, float round = 0) { if (line) ui.Line2(at + new Vector2(0, 8), at + new Vector2(16, 8), ink, 3); else ui.Box(at + new Vector2(3, 3), new Vector2(10, 10), ink, round); ui.TextAt(at + new Vector2(25, 0), words, Bone, 13); at.Y += 19; }
-        foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal]) Line(OreInk(g), $"{war.NameOf(g)} in the ground", false, 5); at.Y += 4; Line(Ink(LineState.Moving), "Supply on its way", true); Line(Ink(LineState.Waiting), "Supply held up", true); Line(Ink(LineState.Cut), "Cut", true); Line(Ink(LineState.Quiet), "Nothing to bring", true); Line(Road, "Road"); Line(Link, "Hive link reach", true); Line(Red, "The Hive is in this circle", true); at.Y += 4;
-        Line(Blue with { X = 0.25f, Y = 0.55f, Z = 0.9f }, "Our squads"); Line(Amber, "Engineers and building sites"); Line(new Vector4(0.75f, 0.55f, 0.35f, 1), "Our buildings"); Line(Shake, "Bugs digging below", true); Line(Red, "Bugs in sight", false, 5); Line(new Vector4(0.60f, 0.12f, 0.10f, 0.7f), "Bugs, as last seen", false, 5); Line(Red with { W = 0.9f }, "Heard: bugs, a colony", false, 5); at.Y += 4; ui.TextAt(at, $"Dark: unexplored", Dim, 12);
+        var at = _at + new Vector2(12, 12); ui.Box(at, new Vector2(262, 470), Frame, UiStyle.Round); Edges(ui, at, new Vector2(262, 470)); at += new Vector2(12, 8); ui.TextAt(at, "The map", Bone, 18); at.Y += 28; void Line(Vector4 ink, string words, bool line = false, float round = 0, float box = 10, bool ring = false) { if (line) ui.Line2(at + new Vector2(0, 8), at + new Vector2(16, 8), ink, 3); else if (ring) Circle(ui, at + new Vector2(8, 8), 6, ink, 1.6f); else ui.Box(at + new Vector2(8 - box / 2, 8 - box / 2), new Vector2(box), ink, round); ui.TextAt(at + new Vector2(25, 0), words, Bone, 13); at.Y += 19; }
+        foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal]) Line(OreInk(g), $"{war.NameOf(g)} in the ground", false, 5); Line(Bone, "Our mine on it", ring: true); at.Y += 4; Line(Ink(LineState.Moving), "Supply on its way", true); Line(Ink(LineState.Waiting), "Supply held up", true); Line(Ink(LineState.Cut), "Cut", true); Line(Ink(LineState.Quiet), "Nothing to bring", true); Line(Road, "Road"); Line(Link, "Hive link reach", true); Line(Red, "The Hive is in this circle", true); at.Y += 4;
+        Line(SquadInk, "Our squads"); Line(SquadInk, "Our vehicles", box: 13); Line(GunInk, "Our guns"); Line(Amber, "Engineers and building sites"); Line(new Vector4(0.75f, 0.55f, 0.35f, 1), "Our buildings"); Line(Shake, "Bugs digging below", true); Line(new Vector4(WarLook.Theirs, 1), "Bug places, as last seen"); Line(Red, "Bugs in sight", false, 5); Line(new Vector4(0.60f, 0.12f, 0.10f, 0.7f), "Bugs, as last seen", false, 5); Line(Red with { W = 0.9f }, "Heard: bugs, a colony", false, 5); at.Y += 4; ui.TextAt(at, $"Dark: unexplored", Dim, 12);
         // A measure in round figures, and what lies under the cursor.
         var metres = 10000; foreach (var m0 in Measures) if (m0 / _scale > 90) { metres = m0; break; } var foot = _at + new Vector2(_size.X - metres / _scale - 24, _size.Y - 22); ui.Box(foot - new Vector2(10, 22), new Vector2(metres / _scale + 20, 36), Frame, UiStyle.Round); ui.Line2(foot, foot + new Vector2(metres / _scale, 0), Bone, 3); ui.TextAt(foot + new Vector2(0, -19), metres >= 1000 ? $"{metres / 1000} km" : $"{metres} m", Bone, 13);
-        var help = "Click: go there    Right click: send selected    Shift: queue    Wheel, drag: move    L or Esc: close"; var wide = help.Length * 6.9f + 20; var h = new Vector2(_at.X + (_size.X - wide) / 2, _at.Y + _size.Y - 32); ui.Box(h, new Vector2(wide, 24), Frame, UiStyle.Round); ui.TextAt(h + new Vector2(10, 4), help, Dim, 13);
+        var help = Help(c); var wide = help.Length * 6.9f + 20; var h = new Vector2(_at.X + (_size.X - wide) / 2, _at.Y + _size.Y - 32); ui.Box(h, new Vector2(wide, 24), Frame, UiStyle.Round); ui.TextAt(h + new Vector2(10, 4), help, Dim, 13);
         if (!In(_mouse, _at, _size)) return; var m = OnMap(_mouse); var words = Under(war, s, m); if (words == "") return; var w = words.Length * 7.1f + 18; var p = _mouse + new Vector2(16, 14); if (p.X + w > _window.X) p.X -= w + 30; ui.Box(p, new Vector2(w, 24), Frame, UiStyle.Round); Edges(ui, p, new Vector2(w, 24)); ui.TextAt(p + new Vector2(9, 3), words, Bone, 14);
     }
+
+    private string _helpKey = "", _help = "";
+    /// <summary>v0.3.2 (playtest, item 2): the open map's help line with the player's own attack-move key (R with the W A S D camera), made again only when that key changes.</summary>
+    private string Help(PlayContext c) { var k = c.Map["attack"]; if (!ReferenceEquals(k, _helpKey)) { _helpKey = k; _help = $"Click: go there    Right click: send selected    {KeyMap.Shown(k)} then click: attack-move    Shift: queue    Wheel, drag: move    L or Esc: close"; } return _help; }
 
     private static readonly Vector4 Beadle = new(0.86f, 0.70f, 0.30f, 0.8f);
     /// <summary>v0.2.1 (v021-bugui): the map's key in a war played as the bugs, in the bugs' words.</summary>
@@ -215,7 +239,7 @@ public sealed partial class WarMap : IPlayPart
         void Line(Vector4 ink, string words, bool line = false, float round = 0) { if (line) ui.Line2(at + new Vector2(0, 8), at + new Vector2(16, 8), ink, 3); else ui.Box(at + new Vector2(3, 3), new Vector2(10, 10), ink, round); ui.TextAt(at + new Vector2(25, 0), words, Bone, 13); at.Y += 19; }
         foreach (var g in (ReadOnlySpan<Good>)[Good.Iron, Good.Copper, Good.Coal]) Line(OreInk(g), BugUi.Good(war, g), false, 5); at.Y += 4;
         Line(Link, BugUi.Word("map.link", "The link"), true); Line(Beadle, BugUi.Word("map.beadle", "A Beadle's circle"), true); Line(Red, BugUi.Word("map.guess", "The ship is in here"), true); at.Y += 4;
-        Line(Blue with { X = 0.25f, Y = 0.55f, Z = 0.9f }, BugUi.Word("count.nests", "Households")); Line(new Vector4(0.75f, 0.55f, 0.35f, 1), BugUi.Word("map.places", "Our places")); Line(Shake, BugUi.Word("map.tunnel", "Our tunnel"), true);
+        Line(SquadInk, BugUi.Word("count.nests", "Households")); Line(new Vector4(0.75f, 0.55f, 0.35f, 1), BugUi.Word("map.places", "Our places")); Line(Shake, BugUi.Word("map.tunnel", "Our tunnel"), true);
         Line(Red, BugUi.Word("map.men", "Men in sight"), false, 5); Line(new Vector4(0.60f, 0.12f, 0.10f, 0.7f), BugUi.Word("map.menseen", "Men, as last seen"), false, 5); Line(new Vector4(WarLook.Theirs, 1), BugUi.Word("map.theirs", "What the men built"), false); at.Y += 4;
         ui.TextAt(at, BugUi.Word("map.dark", "Dark: unexplored"), Dim, 12);
         var help = "Click: go there    Right click: send selected    Wheel, drag: move    L or Esc: close"; var wide = help.Length * 6.9f + 20; var h = new Vector2(_at.X + (_size.X - wide) / 2, _at.Y + _size.Y - 32); ui.Box(h, new Vector2(wide, 24), Frame, UiStyle.Round); ui.TextAt(h + new Vector2(10, 4), help, Dim, 13);
