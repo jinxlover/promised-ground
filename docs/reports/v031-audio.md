@@ -1,12 +1,35 @@
 # v0.3.1 audio track (plan 04, plus the sound hooks of 06 and 07)
 
-Branch `track/v031-audio` in `E:/Dirtside-data/wt/v031-audio`, from `c13d6a56`. Status: **in progress**.
+Branch `track/v031-audio` in `E:/Dirtside-data/wt/v031-audio`, from `c13d6a56`. Status: **done**. Build: Release, 0 errors, no new warnings.
+No tests written or run, the game not run, nothing downloaded.
 
-## Plan
-- Cooldowns (plan 04): a rest per take and a rest per sound near the same place; chitter 3 a second.
-- New hooks wired from acts and happenings only (contract 5.4): Medbug spit and climb, the charge (brace rumble, run, hit, skid),
-  the maul (bite, shake), Blade bug and Biter blows, rifle snap, truck tip and scrape, `kill_tear`/`kill_crunch` wired.
-- New takes made with the forge, on a new listening board; every new sound waits ("waiting") until the owner's yes.
+## What changed
+- **Cooldowns (plan 04).** Each take now rests after it plays (`takeCooldown`), and a sound won't play again near the same place
+  until its `cooldown` has passed. When every take still rests, a `mustPlay` sound (deaths, kill crunch, the charge's warning, a
+  limb bitten off, a rifle snapped, a truck going over) plays the take that rested longest; any other plays nothing.
+  "Near the same place" is the merge reach (`voices.mergeMetres`, or `mergeShare` of the distance to the ears).
+  First numbers (data/audio.json, the owner tunes them): chitter 4 s / takes 8 s; hit_bug 0.25 / 2; bug_death 0.5 / 2;
+  kill_tear and kill_crunch 2 / 2; tunnel_burrow 3 / 2. `swarm.chitterPerSecond` 6 -> 3.
+- **The new hooks (contract 5.4)**, from acts and happenings only: Medbug spit (Salve) and climb-on (Board); a big bug's brace
+  rumble (the chitter within 20 m goes quiet while it braces), footfalls by its real pace, men struck, skid; maul bites and
+  shakes; Blade bug slash and rip; Biter snip; rifle snapped (part 0); truck tipping past its side or roof, and a scrape loop
+  while it slides. At gore Off the tearing sounds play hit_body.
+- **Wired at last:** `kill_tear` (a part a bug tears off one of ours), `kill_crunch` (a kill move's kill beat), `tunnel_burrow`
+  (the Tunnel bug going under or coming up). These already had approved takes, so they play now.
+- **14 new sounds, 64 takes**, made with the forge from synthesis and CC0 recordings already on the PC. All 14 sit in
+  data/audio.json "waiting" (silent) until the owner's votes.
 
-## Done so far
-- (filled in as work lands)
+## Files
+- `src/Dirtside/Audio/`: ShuffleBag.cs (rest test), Rests.cs (new: the per-sound cooldown ring), Mixer.cs, AudioData.cs, SoundTable.cs.
+- `src/Dirtside/Play/`: PlaySound.cs (the hooks), PlayBugSound.cs (chitter cooldown, brace hush).
+- `data/audio.json`; `tools/audio/forge_v031.py`, `tools/audio/apply_v031.py`, `tools/audio/README.md`.
+- No View.cs / SideView.cs / WarView.cs changes. Nothing allocated per tick or per sound (fixed arrays).
+
+## The listening board
+Artifact "New sounds for v0.3.1" (https://claude.ai/artifact/SYXoseMAdD4GkzsNSNB63w), made by
+`E:/Dirtside-data/v031-prep/soundboard/make_board.py`. After the vote: save it as votes.json there and run
+`python -P tools/audio/apply_v031.py . --votes E:/Dirtside-data/v031-prep/soundboard/votes.json`, then build. No crash check for sounds.
+
+## Needs the owner
+- Vote on the board. Until then the 14 new sounds are silent.
+- Plan 04's question: if a bug sound still sounds wrong (not just too often) after the cooldowns, name it and it gets new takes.
