@@ -133,7 +133,8 @@ Player words (the game's, mp-lobby): `update` "Online needs v0.x.y.", `name` "Th
 **Socket close codes** (lobby and match): 1000 normal; 4000 the war is over; 4001 bad or expired token; 4002 replaced (another
 socket took this seat); 4003 message too big; 4004 too many messages; 4005 the match is over and gone; 4006 refused (build,
 protocol, ban). A WsPipe stops reconnecting on 4001, 4002, 4005 and 4006; `IPipe.Why` is then `token`, `replaced`, `over` or
-`refused`; a lost link is `lost`.
+`refused`; a lost link is `lost`; an address or header the game can't use closes it at once as `address`. Connecting
+gives up after `menu.timeoutSeconds` (then it is a lost link).
 
 ## 5. Tokens
 
@@ -212,7 +213,7 @@ difference whose base isn't the newest frame the guest holds is dropped, and the
 | 1 | Bodies | varint gone, gone ids (each a zigzag varint from the one before, rising); varint changed, each: zigzag varint id from the one before (rising), varint mask (`BodyBits`), the mask's fields. Only bodies the guest's side sees (`FarShown`). A body neither gone nor named keeps what the guest holds, its `ActTime` run on by the frame's seconds. A new body has every bit. Bodies further than `match.farMetres` (plus half the camera's width) from the guest's camera, whose act and kind didn't change, are named only every `match.farEvery` frames. |
 | 2 | Places | varint gone and their ids (as bodies); varint changed, each: zigzag id from the one before, u8 tag: 0 = the whole `PlaceView` by the packer (its `Version` changed, or it is new; Busy and Full as halves), 1 = f16 Busy, f16 Full (only those moved). |
 | 3 | Happenings | varint n (at most `Wire.MostHappenings`), each: u8 tick within the frame (0 the first), the `Happening` by the packer. Already through the guest's fog. |
-| 4 | Rounds | a packer list of `RoundView`: the rounds in the air the guest's side sees, at the frame's tick. |
+| 4 | Rounds | a packer list of `RoundView` at the frame's tick: the guest's side's own rounds, and the other side's whose muzzle or burst it watches now (the whole arc: a watched part of it gives the muzzle anyway). |
 | 5 | Fog | u8 parts; part u8 0 (Seen): i32 version, u32 n (65,536), n bytes XOR the last Seen sent (a full frame: XOR nothing); part u8 1 (Watched): u16 side (at most 4,096), f32 square (metres), i32 version, u32 n (side x side), n bytes XOR the last sent (nothing in a full frame or when side changed). Only when the version changed. |
 | 6 | Panels | repeated: u8 list id (`Panel`), u32 length, payload. A list goes only when its bytes changed (all of them in a full frame), at most `match.panelsPerSecond` a second. |
 | 7 | Steer | `SteerNow` (the guest's driven body, `SteeringOf`) by the packer. |
@@ -228,7 +229,11 @@ each: varint building, list `StoreNow`, list `QueueNow`; the guest's own buildin
 18 Heaves; 19 Wrecks; 20 Influence (varint n, each f32 x, z, r); 21 Doomed; 22 Lifts; 23 Lights; 24 Pieces; 25 GroundItems;
 26 Vehicles; 27 Heard; 28 Groups; 29 GroupMore (u16 n, each: varint group, `FireNow`, varint n and orders as in frame 6, list
 `PostGuess` (going), varint n and zigzag ints (band); the guest's own groups that have any); 30 Nests; 31 BugPlaces; 32 Lessons;
-33 NestShells. The Hive's thoughts (`CopyThoughts`) are never sent.
+33 NestShells. The Hive's thoughts (`CopyThoughts`) are never sent. Fog, past what `ViewFrom(far)` already hides: Groups holds the
+guest's own groups, and the other side's only where it watches them now, their ToX, ToZ set to where they stand; when the guest
+plays the bugs, AideLines, Research, Doomed and Vehicles are empty, Lifts only where it watches, Lights only known ones or where
+the tower or its pool is watched, Influence only circles round a work it knows or watches. When a frame would be over
+`match.frameMostBytes`, its panel lists go only as far as half of it unpacked, the rest in the next frames.
 
 **Body fields by mask bit** (`BodyBits`, in this order): 0 Ident (u16 kind, u8 side, look, level, slot, role, u8 officer);
 1 Act (u8); 2 Place (i32 x, i32 z, millimetres); 3 Lift (f32); 4 Yaw (f32 yaw, f32 aimYaw); 5 Velocity (f16 x, f16 y); 6 ActTime
@@ -292,7 +297,9 @@ questions a second (every one is answered by one host message). It answers `InNe
 Kinds 15-23 are mp-netwar's (`AskMore`); `AskKind` names 0-14.
 
 **Orders.** The guest sends its orders first, then its steering (at most `match.steerPerSecond`, the keys held between two Steers
-kept), all inside `match.ordersPerSecond` (the host drops more). Each order is answered by an Answer frame (frame 10; `has` and
+kept), together at most `match.ordersPerSecond` on average (a bucket of a quarter second's worth). The host takes orders in turn,
+at most `match.ordersPerSecond` (a late burst waits, a flood past 256 waiting is dropped), and answers at most as many
+questions a second as the guest may ask (more are dropped; the guest asks again). Each order is answered by an Answer frame (frame 10; `has` and
 joinRefused are always 0: a join's refusal is asked first with JoinRefused). Until the answer comes, BugWhy, FetchWhy and DetachWhy
 read "" and the made and joined lists are empty; `RemoteWar.AnswerVersion` grows when it comes.
 
@@ -326,12 +333,18 @@ broken messages in a minute end the war for the receiver with "Connection broken
   and sends a difference from the newest acknowledged frame, or a full frame.
 - **Ground.** Every `match.checksumSeconds` the host sends the hashes of the pages changed lately as a Ready-shaped section of a
   Frame; the guest answers with the differing ones in its next Ready, and the host resends those pages. Heights only, never soil.
+  The host takes a Ready only when one is due: the whole ground once after each Hello (hashed at most once a
+  second), else one answer per check sent, at most `match.checkPages` pages, each once.
 - **Pause.** 1x only. Each player has `pause.perPlayer` pauses a war of at most `pause.seconds` each; either player may go on;
   when the time is up the war goes on by itself. The host keeps the count (Pause frames).
 - **Drops.** The server sends Gone. The host's war goes on: the computer looks after the guest's side at once
   (`BattleSim.PersonLeft`), and gives it back on Back (`PersonBack`). Not back within `match.rejoinSeconds` (Gone final): the host
   sends End, the guest's side lost (why 2). A host gone: the guest shows "Lost Rook's game. Waiting 4:59"; Gone final: "Rook's game
   has closed." The war stays in the host's automatic save for Resume.
+- **The host's own link drops.** Its war holds (it does not step) until the link is back, as the guest can't give orders
+  meanwhile; its screen says the link is lost. Every Hello the host sends (each time its link opens) is answered by the guest's
+  Hello, so the start never waits on a Hello sent before the host's link was up. A war that ended meanwhile sends End again
+  when the link is back, and to a guest that says Hello after the end.
 - **Rejoin.** The same token. Hello with lastTick; Ready; the host sends the pages changed so far (paced), then a full Frame. The
   guest shows "Catching up" meanwhile; the war goes on.
 - **Leave.** Leave frame; the leaver loses (End why 1 from the host; the server also counts it).

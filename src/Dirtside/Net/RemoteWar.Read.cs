@@ -126,6 +126,8 @@ public sealed partial class RemoteWar
     private void Check(in BodyView e)
     {
         if (e.Kind >= _kinds.Length || (byte)e.Side > 2 || !Enum.IsDefined(e.Act) || (byte)e.Pose > 2 || !float.IsFinite(e.Lift + e.Yaw + e.AimYaw + e.ActTime + e.Health)) throw new BrokenFrame("body");
+        // review 13: the rest of the numbers the picture uses (AimPitch may be NaN: a Plough's arm stowed; never infinite) and the veterancy it looks up (0..3)
+        if (!float.IsFinite(e.Velocity.X + e.Velocity.Y + e.Steer + e.Slip) || float.IsInfinity(e.AimPitch) || e.Level > 3) throw new BrokenFrame("body");
     }
 
     private static void CopyBodies(FrameState b, FrameState f, float dt)

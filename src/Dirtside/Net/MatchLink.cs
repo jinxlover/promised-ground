@@ -149,11 +149,12 @@ public abstract class MatchLink : IMatchLink, IDisposable
         if (_next is not null || LobbyMsg.FromJson(json) is not { } msg) return; msg.T = LobbyT.Matched; _next = OnlineStart.From(msg, Start.Me);
     }
 
-    /// <summary>A broken message: dropped and counted; the third in a minute ends the war ("Connection broken.").</summary>
+    /// <summary>A broken message: dropped and counted; LinkLimits.BrokenPerMinute in a minute end the war ("Connection broken."). The link closes once what waits has gone
+    /// (the host's End among it: review 8). On the guest that is leaving: the host's computer looks after its side, and it is scored as not back.</summary>
     protected void Broken()
     {
         var now = Clock; _broken.Enqueue(now); while (_broken.Count > 0 && now - _broken.Peek() > 60) _broken.Dequeue();
-        if (_broken.Count >= 3 && !IsOver) { EndWords = "broken"; Finish(Side.Nobody, EndWhy.Closed); Pipe.Close("broken"); }
+        if (_broken.Count >= LinkLimits.BrokenPerMinute && !IsOver) { EndWords = "broken"; Finish(Side.Nobody, EndWhy.Closed); CloseSoon("broken"); }
     }
 
     /// <summary>The war is over here (the host also tells the guest: End).</summary>
@@ -181,4 +182,28 @@ public abstract class MatchLink : IMatchLink, IDisposable
     /// <summary>The game closes the link (the window closing, or the war thrown away). Nothing is said to the other game: no End, no Leave. The server tells it this seat is
     /// gone; on the host that keeps the war for Resume (its automatic save), on the guest the host's computer looks after its side until it comes back or the time runs out.</summary>
     public virtual void Dispose() { Pipe.Close("closed"); Pipe.Dispose(); GC.SuppressFinalize(this); }
+}
+
+/// <summary>
+/// v0.3 (mp-netwar): the link's own safety limits, in one place: how much of a flood is kept, how long words lost with a dropped connection are waited for. They guard the
+/// link, not the war; every number about online play itself is in data/online.json.
+/// </summary>
+public static class LinkLimits
+{
+    /// <summary>Broken messages in a minute that end the war.</summary>
+    public const int BrokenPerMinute = 3;
+    /// <summary>Ticks the host goes on without a frame going out before it starts again with a full frame (ten seconds).</summary>
+    public const int StaleTicks = 200;
+    /// <summary>Seconds past a pause's end, or past the rejoin time, the guest waits for the host's word that was lost with a dropped link.</summary>
+    public const double PauseSlackSeconds = 5, GoneSlackSeconds = 30;
+    /// <summary>The guest's orders waiting to go; the host's orders from the guest waiting to go in (past it, a flood: dropped).</summary>
+    public const int OrdersQueued = 512, OrdersWaiting = 256;
+    /// <summary>Answers the guest keeps, and how long one unused is kept once that many are held.</summary>
+    public const int AsksKept = 2048; public const double AskUnusedSeconds = 5;
+    /// <summary>Seconds between two whole-ground Readies the host hashes (a later one waits; two Hellos crossing at the start cost at most this).</summary>
+    public const double FirstReadySeconds = 1;
+    /// <summary>Ground checks the host counts as unanswered (each lets one answering Ready in).</summary>
+    public const int ChecksOpen = 4;
+    /// <summary>Host messages a second kept free under match.framesPerSecondMost for the rest (pause, chat, end, again).</summary>
+    public const int SpareMessages = 6;
 }

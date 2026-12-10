@@ -13,7 +13,7 @@ namespace Dirtside.Net;
 /// </summary>
 public sealed class WsPipe : IPipe
 {
-    private readonly float[]? _again; private readonly TimeSpan _keepAlive, _keepAliveTimeout; private readonly int _piece, _mostIn;
+    private readonly float[]? _again; private readonly TimeSpan _keepAlive, _keepAliveTimeout, _connectWait; private readonly int _piece, _mostIn;
     private readonly ConcurrentQueue<PipeMessage> _in = new(); private readonly ConcurrentQueue<PipeMessage> _out = new(); private readonly SemaphoreSlim _wake = new(0);
     private readonly CancellationTokenSource _stop = new(); private volatile PipeState _state = PipeState.Connecting; private volatile string _why = ""; private int _opened, _waiting; private long _sent, _taken;
     private ClientWebSocket? _ws; private readonly object _gate = new();
@@ -27,7 +27,7 @@ public sealed class WsPipe : IPipe
     {
         Address = address; Headers = headers; _again = again is { Length: > 0 } ? again : null;
         _keepAlive = TimeSpan.FromSeconds(Math.Clamp(keepAliveSeconds, 1, 600)); _keepAliveTimeout = TimeSpan.FromSeconds(Math.Clamp(keepAliveTimeoutSeconds, 1, 600));
-        var o = OnlineData.Now; _piece = Math.Clamp(o.Match.PieceBytes, 4096, 1 << 22); _mostIn = Math.Clamp(Math.Max(o.Match.FrameMostBytes, o.Lobby.MessageMostBytes) * 2, 65536, Wire.MostUnpacked);
+        var o = OnlineData.Now; _connectWait = TimeSpan.FromSeconds(Math.Clamp(o.Menu.TimeoutSeconds, 1, 120)); _piece = Math.Clamp(o.Match.PieceBytes, 4096, 1 << 22); _mostIn = Math.Clamp(Math.Max(o.Match.FrameMostBytes, o.Lobby.MessageMostBytes) * 2, 65536, Wire.MostUnpacked);
         _ = Task.Run(Run);
     }
 
@@ -76,18 +76,19 @@ public sealed class WsPipe : IPipe
         while (!_stop.IsCancellationRequested && _state != PipeState.Closed)
         {
             var ws = new ClientWebSocket(); ws.Options.KeepAliveInterval = _keepAlive; ws.Options.KeepAliveTimeout = _keepAliveTimeout;
-            foreach (var (name, value) in Headers) ws.Options.SetRequestHeader(name, value);
             var lost = "lost";
             try
             {
-                using (var t = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token)) { t.CancelAfter(TimeSpan.FromSeconds(20)); await ws.ConnectAsync(Address, t.Token).ConfigureAwait(false); }
+                foreach (var (name, value) in Headers) ws.Options.SetRequestHeader(name, value); // review 10: a bad header ends the pipe as Closed, never a silent dead task
+                using (var t = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token)) { t.CancelAfter(_connectWait); await ws.ConnectAsync(Address, t.Token).ConfigureAwait(false); }
                 lock (_gate) { if (_state == PipeState.Closed) return; _ws = ws; _why = ""; Interlocked.Increment(ref _opened); _state = PipeState.Open; }
                 tries = 0; using var sendStop = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
                 var sending = Task.Run(() => SendLoop(ws, sendStop.Token)); lost = await ReadLoop(ws, _stop.Token).ConfigureAwait(false); sendStop.Cancel();
                 try { await sending.ConfigureAwait(false); } catch (Exception e) when (e is OperationCanceledException or WebSocketException or ObjectDisposedException or IOException) { }
             }
             catch (OperationCanceledException) { }
-            catch (Exception e) when (e is WebSocketException or IOException or System.Net.Http.HttpRequestException or InvalidOperationException or ObjectDisposedException or UriFormatException) { lost = "lost"; }
+            catch (Exception e) when (e is WebSocketException or IOException or System.Net.Http.HttpRequestException or InvalidOperationException or ObjectDisposedException) { lost = "lost"; }
+            catch (Exception e) when (e is ArgumentException or UriFormatException or NotSupportedException) { lost = "address"; } // the address or a header can't be used: trying again won't help (closed for good, why "address")
             finally
             {
                 lock (_gate) if (ReferenceEquals(_ws, ws)) _ws = null;

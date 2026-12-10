@@ -23,7 +23,11 @@ public sealed class AskCache
     private readonly PackW _key = new(512), _msg = new(1024); private readonly PackR _r = new();
     private readonly Dictionary<ulong, List<Entry>> _byKey = []; private readonly Dictionary<uint, Entry> _bySeq = []; private uint _seq; private int _count; private double _second; private int _sent;
 
-    public AskCache(IPipe pipe, Side side, OnlineData.MatchData m) { _pipe = pipe; _side = side; _keep = Math.Clamp(m.AskCacheMs, 20, 10000) / 1000.0; _perSecond = Math.Clamp(Math.Min(m.AsksPerSecond, m.FramesPerSecondMost - m.FramesPerSecond - m.PagesPerSecond - m.OrdersPerSecond - 6), 1, 1000); } // the host answers each: its messages stay under framesPerSecondMost
+    public AskCache(IPipe pipe, Side side, OnlineData.MatchData m) { _pipe = pipe; _side = side; _keep = Math.Clamp(m.AskCacheMs, 20, 10000) / 1000.0; _perSecond = PerSecond(m); }
+
+    /// <summary>Questions a second, both ends: the guest asks no more, the host answers no more (review 5). The host answers each, so its messages stay under
+    /// match.framesPerSecondMost: asksPerSecond, or less when frames, pages, orders' answers and LinkLimits.SpareMessages leave less.</summary>
+    public static int PerSecond(OnlineData.MatchData m) => Math.Clamp(Math.Min(m.AsksPerSecond, m.FramesPerSecondMost - m.FramesPerSecond - m.PagesPerSecond - m.OrdersPerSecond - LinkLimits.SpareMessages), 1, 1000);
 
     /// <summary>Grows each time an answer comes.</summary>
     public int Version { get; private set; }
@@ -39,7 +43,7 @@ public sealed class AskCache
         {
             var key = _key.Written; var h = Hash(key); if (!_byKey.TryGetValue(h, out var list)) _byKey[h] = list = new List<Entry>(1);
             Entry? e = null; foreach (var x in list) if (key.SequenceEqual(x.Key.AsSpan(0, x.KeyLength))) { e = x; break; }
-            if (e is null) { if (_count >= 2048) Prune(now); e = new Entry { Key = key.ToArray(), KeyLength = key.Length }; list.Add(e); _count++; }
+            if (e is null) { if (_count >= LinkLimits.AsksKept) Prune(now); e = new Entry { Key = key.ToArray(), KeyLength = key.Length }; list.Add(e); _count++; }
             e.Used = now;
             if ((!e.Has || now - e.Answered > _keep) && now - e.Asked > Math.Max(_keep, 0.1) && Budget(now) && _pipe.State == PipeState.Open)
             {
@@ -69,8 +73,8 @@ public sealed class AskCache
 
     private void Prune(double now)
     {
-        foreach (var (k, list) in _byKey.ToArray()) { list.RemoveAll(e => now - e.Used > 5); if (list.Count == 0) _byKey.Remove(k); }
-        _count = 0; foreach (var l in _byKey.Values) _count += l.Count; if (_count >= 2048) { _byKey.Clear(); _bySeq.Clear(); _count = 0; }
+        foreach (var (k, list) in _byKey.ToArray()) { list.RemoveAll(e => now - e.Used > LinkLimits.AskUnusedSeconds); if (list.Count == 0) _byKey.Remove(k); }
+        _count = 0; foreach (var l in _byKey.Values) _count += l.Count; if (_count >= LinkLimits.AsksKept) { _byKey.Clear(); _bySeq.Clear(); _count = 0; }
     }
 
     private static ulong Hash(ReadOnlySpan<byte> b) { var h = 14695981039346656037UL; foreach (var x in b) { h ^= x; h *= 1099511628211UL; } return h; }

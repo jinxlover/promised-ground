@@ -20,7 +20,7 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     public NetHost(BattleSim war, OnlineStart start) : base(start)
     {
         War = war; Far = Wire.Other(start.Side); war.Online = this; _ground = new GroundSender(war, M); _fresh = !start.Resume && war.Tick == 0; _waitSince = Clock;
-        _frameTicks = Math.Clamp(M.TicksPerFrame, 1, 20); _cap = Math.Clamp(M.SendQueueFrames, 1, 1000);
+        _frameTicks = Math.Clamp(M.TicksPerFrame, 1, 20); _cap = Math.Clamp(M.SendQueueFrames, 1, 1000); _askBudget = AskCache.PerSecond(M);
         _asks = new AskHost(war, Far) { OwnGroup = g => _own.Contains(g), SeenBody = Seen, KnownBuilding = n => _known.Contains(n) };
         var most = Math.Max(64, (war.FarShown?.Bodies.Length ?? 0) + 64); _cur = new BodyView[most]; _curKey = new int[most]; _curGroup = new int[most];
         _held = new BodyView[most]; _heldGroup = new int[most]; _next = new BodyView[most]; _nextGroup = new int[most];
@@ -31,28 +31,40 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     public Side Far { get; }
 
     private readonly GroundSender _ground; private readonly AskHost _asks; private readonly int _frameTicks, _cap; private readonly bool _fresh;
-    private Guest _guest; private bool _begun, _needFull = true, _ringOk, _leftPending, _backPending; private readonly double _waitSince; private List<(int X, int Z, ulong Hash)>? _ready;
-    private readonly List<OrderFrame> _ordersIn = new(64); private SteerFrame? _steerIn; private readonly List<byte[]> _asksIn = new(64); private double _inSecond; private int _ordersSecond, _asksSecond;
+    private Guest _guest; private bool _begun, _needFull = true, _ringOk, _leftPending, _backPending, _stepping, _wantFirst; private readonly double _waitSince; private List<(int X, int Z, ulong Hash)>? _ready;
+    private readonly List<(int X, int Z, ulong Hash)> _checkIn = new(64); private readonly HashSet<(int X, int Z)> _checkKeys = []; private int _checksOpen; private bool _checkInFrame; private double _lastFirst = -1e9;
+    private readonly Queue<OrderFrame> _ordersIn = new(64); private SteerFrame? _steerIn; private readonly Queue<byte[]> _asksIn = new(64);
+    private double _orderTokens, _orderAt, _askTokens, _askAt; private readonly int _askBudget; private long _endTick; private double _tooBigSaid = -1e9;
     private float _camX, _camZ, _camWide = 1e6f; private long _frameNo, _sentTick = -1; private int _ticks;
     private readonly HashSet<int> _own = [], _known = [];
 
-    /// <summary>Whether the war may step now: false while paused, while waiting for the guest to be ready, and once it is over. The host's clock loop asks before each step,
-    /// on the stepping thread; between steps it also does what the link must do with the war while it stands still (the start, pages, a pause).</summary>
-    public bool MayStep { get { Pump(); lock (Gate) { WarWork(); return _begun && !IsOver && Paused == Side.Nobody; } } }
+    /// <summary>The host's own link dropped after it had been open: the guest can't give orders now, so the war holds until it is back (review 4).</summary>
+    private bool LinkLost => Pipe.State is PipeState.Down or PipeState.Connecting && Pipe.Opened > 0;
 
-    /// <summary>Stepping thread, right before a step: the guest's waiting orders and steering go in (GiveAs, SteerAs), their answers are queued.</summary>
+    /// <summary>Whether the war may step now: false while paused, while waiting for the guest to be ready, while the host's own link is lost, and once it is over. The host's
+    /// clock loop asks before each step; between steps it also does what the link must do with the war while it stands still (the start, pages, a pause). Asked while a step
+    /// runs (between BeforeStep and AfterStep, from another thread), it only answers.</summary>
+    public bool MayStep { get { Pump(); lock (Gate) { if (!_stepping) WarWork(); return _begun && !IsOver && Paused == Side.Nobody && !LinkLost; } } }
+
+    /// <summary>Stepping thread, right before a step: the guest's waiting orders (at most match.ordersPerSecond, the rest wait for the next step) and steering go in
+    /// (GiveAs, SteerAs), their answers are queued.</summary>
     public void BeforeStep()
     {
         Pump();
         lock (Gate)
         {
-            WarWork(); if (IsOver) { _ordersIn.Clear(); _steerIn = null; return; }
-            foreach (var o in _ordersIn) Give(o); _ordersIn.Clear();
-            if (_steerIn is { } s)
+            WarWork();
+            if (IsOver) { _ordersIn.Clear(); _steerIn = null; }
+            else
             {
-                _steerIn = null;
-                try { War.SteerAs(Far, s.Steer); } catch (Exception e) when (e is IndexOutOfRangeException or ArgumentException or InvalidOperationException or NullReferenceException) { GameLog.Say(Area.Orders, $"Online steering refused: {e.Message}"); }
+                while (_ordersIn.Count > 0 && Spend(ref _orderTokens, ref _orderAt, M.OrdersPerSecond)) Give(_ordersIn.Dequeue());
+                if (_steerIn is { } s)
+                {
+                    _steerIn = null;
+                    try { War.SteerAs(Far, s.Steer); } catch (Exception e) when (e is IndexOutOfRangeException or ArgumentException or InvalidOperationException or NullReferenceException) { GameLog.Say(Area.Orders, $"Online steering refused: {e.Message}"); }
+                }
             }
+            _stepping = true;
         }
     }
 
@@ -61,16 +73,25 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     {
         lock (Gate)
         {
+            _stepping = false;
             if (War.FarShown is { } fs && _guest == Guest.Live) foreach (ref readonly var h in fs.HappeningsNow) { if (_hapN == _hap.Length) break; _hap[_hapN] = h; _hapTick[_hapN++] = (byte)Math.Min(_ticks, 254); }
             _ticks++; RulesEnd();
             if (_ticks >= _frameTicks)
             {
                 if (_guest == Guest.Live) { if (TrySendFrame(_needFull, pagesFollow: false)) _ground.SendPages(Pipe, Clock); }
                 else { _ticks = 0; _hapN = 0; }
-                if (_ticks > 200) { _ticks = 0; _hapN = 0; _needFull = true; } // a link that takes nothing for ten seconds: start again with a full frame
+                if (_ticks > LinkLimits.StaleTicks) { _ticks = 0; _hapN = 0; _needFull = true; } // a link that takes nothing for ten seconds: start again with a full frame
             }
             WarWork();
         }
+    }
+
+    /// <summary>A bucket of <paramref name="perSecond"/> a second holding at most a quarter second's worth: true (and one spent) when one may go now. In any five seconds (the
+    /// server's window) at most 5.25 x perSecond go, so the host's answers stay under match.framesPerSecondMost.</summary>
+    private static bool Spend(ref double tokens, ref double at, int perSecond)
+    {
+        var now = Clock; var rate = Math.Max(1, perSecond); tokens = Math.Min(Math.Max(1, rate / 4.0), tokens + Math.Max(0, now - at) * rate); at = now;
+        if (tokens < 1) return false; tokens--; return true;
     }
 
     /// <summary>Window thread, once a frame: messages from the pipe that aren't orders (hello, ready, ack, asks, pause, chat, gone, back, again), timers (pause, rejoin), lines.</summary>
@@ -101,14 +122,18 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     {
         FrameWriter.Hello(Small, new HelloFrame(Wire.Protocol, GameVersion.Build, Wire.DataHash(), SeatRole.Host, Start.Me, War.Tick)); SendSmall(Small);
         _guest = Guest.Away; _needFull = true; // after our own reconnect the guest says Hello again and catches up
+        if (IsOver) SendEnd(); // the war ended while our link was down: the guest and the server hear it now (review 2)
     }
 
     protected override void TookHello(in HelloFrame h)
     {
-        if (IsOver) return; var first = !_saidResume; _guest = Guest.Hello; _needFull = true; _ready = null; _ground.FirstReady = true;
+        if (IsOver) { SendEnd(); return; } // a guest back after the end gets the End again (review 2)
+        var first = !_saidResume; _guest = Guest.Hello; _needFull = true; _ready = null; _wantFirst = true; _checksOpen = 0; _checkIn.Clear(); _checkKeys.Clear(); _ground.FirstReady = true;
         if (!_begun && h.LastTick < 0) { _ground.Begin(); _ringOk = false; } else _ringOk = h.LastTick >= 0 && _ground.Rejoin(h.LastTick);
         if (Start.Resume && first) { _saidResume = true; FrameWriter.Resume(Small, new ResumeFrame(War.Tick)); SendSmall(Small); }
     }
+
+    private void SendEnd() { if (Pipe.State != PipeState.Open) return; FrameWriter.End(Small, new EndFrame(WinnerSide, Why, _endTick)); SendSmall(Small); }
     private bool _saidResume;
 
     protected override void TookGone(bool final)
@@ -125,19 +150,30 @@ public sealed class NetHost : MatchLink, IOnlineSeat
 
     protected override void Take(FrameKind kind, PackR r)
     {
-        var now = Clock; if (now - _inSecond >= 1) { _inSecond = now; _ordersSecond = _asksSecond = 0; }
         switch (kind)
         {
-            case FrameKind.Ready: { var list = GroundTaker.ReadReady(r); if (_ready is null) _ready = list; else if (_ready.Count < Wire.MostReadyPages) _ready.AddRange(list); break; }
+            case FrameKind.Ready:
+                {
+                    // Taken only when one is due (review 6): the whole ground once after each Hello, else one answer per check sent, only as many pages as a check names, each once.
+                    if (_wantFirst) { _ready = GroundTaker.ReadReady(r, Wire.MostReadyPages); _wantFirst = false; }
+                    else if (_checksOpen > 0)
+                    {
+                        _checksOpen--; var most = Math.Clamp(M.CheckPages, 1, 4096);
+                        foreach (var p in GroundTaker.ReadReady(r, most)) if (_checkIn.Count < 2 * most && _checkKeys.Add((p.X, p.Z))) _checkIn.Add(p);
+                    }
+                    break;
+                }
             case FrameKind.Ack:
                 {
                     var a = FrameReader.Ack(r); _camX = a.CameraX; _camZ = a.CameraZ; _camWide = a.CameraWide;
                     if (a.Tick < 0) _needFull = true; else if (_guest == Guest.Live && !_begun && !IsOver) { _begun = true; GameLog.Say(Area.Game, "Online: the guest is ready; the war begins."); }
                     break;
                 }
-            case FrameKind.Order: { var o = FrameReader.Order(r); if (_ordersSecond++ < M.OrdersPerSecond && !IsOver && _ordersIn.Count < 256) _ordersIn.Add(o); break; }
-            case FrameKind.Steer: { var s = FrameReader.Steer(r); if (_ordersSecond++ < M.OrdersPerSecond && !IsOver) _steerIn = s; break; }
-            case FrameKind.Ask: { if (_asksSecond++ < M.AsksPerSecond && _asksIn.Count < 256) _asksIn.Add(r.Bytes(r.Left).ToArray()); break; }
+            // Orders wait in turn and go in at most match.ordersPerSecond (BeforeStep), so a burst that crossed the network bunched up is late, never lost (review 11); only a
+            // flood past LinkLimits.OrdersWaiting is dropped. Steering keeps only the newest. Questions past one second's budget are dropped: the guest asks again (review 5).
+            case FrameKind.Order: { var o = FrameReader.Order(r); if (!IsOver && _ordersIn.Count < LinkLimits.OrdersWaiting) _ordersIn.Enqueue(o); break; }
+            case FrameKind.Steer: { var s = FrameReader.Steer(r); if (!IsOver) _steerIn = s; break; }
+            case FrameKind.Ask: { if (_asksIn.Count < _askBudget) _asksIn.Enqueue(r.Bytes(r.Left).ToArray()); break; }
             case FrameKind.PauseWish: Wish(Far, FrameReader.PauseWish(r).Pause); break;
             case FrameKind.Leave: if (!IsOver) Finish(Start.Side, EndWhy.Left); break;
             default: break; // kinds the host never takes are dropped
@@ -154,8 +190,8 @@ public sealed class NetHost : MatchLink, IOnlineSeat
 
     protected override void Finish(Side winner, EndWhy why)
     {
-        if (IsOver) return; base.Finish(winner, why); GameLog.Say(Area.Game, $"Online war over: {winner} won ({why}).");
-        if (Pipe.State == PipeState.Open) { FrameWriter.End(Small, new EndFrame(winner, why, War.Tick)); SendSmall(Small); }
+        if (IsOver) return; base.Finish(winner, why); _endTick = War.Tick; GameLog.Say(Area.Game, $"Online war over: {winner} won ({why}).");
+        SendEnd(); // a link that is down now hears it when it is back (Connected, TookHello)
     }
 
     private bool Wish(Side side, bool pause)
@@ -185,12 +221,18 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     {
         if (_leftPending) { _leftPending = false; try { War.PersonLeft(Far); } catch (Exception e) when (e is InvalidOperationException or ArgumentException or IndexOutOfRangeException) { GameLog.Say(Area.Game, $"Online: the computer could not take the guest's side: {e.Message}"); } }
         if (_backPending) { _backPending = false; try { War.PersonBack(Far); } catch (Exception e) when (e is InvalidOperationException or ArgumentException or IndexOutOfRangeException) { GameLog.Say(Area.Game, $"Online: the guest's side could not be given back: {e.Message}"); } }
-        if (_ready is { } ready)
+        // The whole ground's Ready hashes every page of ours: at most once every LinkLimits.FirstReadySeconds (a later one waits its turn), so Hellos can't keep the host hashing.
+        if (_ready is { } ready && Clock - _lastFirst >= LinkLimits.FirstReadySeconds)
         {
-            _ready = null; var first = _ground.FirstReady;
-            if (first && !(_fresh && !_begun) && _ringOk) _ground.FirstReady = false; // the record still holds what the guest missed: the frames mend its ground
-            else { War.ViewFrom(Far); try { _ground.Ready(ready, _fresh && !_begun, War); } finally { War.ViewFrom(Side.Nobody); } }
-            if (first && _guest == Guest.Hello) _guest = Guest.Ready;
+            _ready = null; _lastFirst = Clock;
+            if (!(_fresh && !_begun) && _ringOk) _ground.FirstReady = false; // the record still holds what the guest missed: the frames mend its ground
+            else { War.ViewFrom(Far); try { _ground.First(ready, _fresh && !_begun, War); } finally { War.ViewFrom(Side.Nobody); } }
+            if (_guest == Guest.Hello) _guest = Guest.Ready;
+        }
+        if (_checkIn.Count > 0)
+        {
+            if (!_ground.FirstReady) { War.ViewFrom(Far); try { _ground.Answered(_checkIn, War); } finally { War.ViewFrom(Side.Nobody); } }
+            _checkIn.Clear(); _checkKeys.Clear();
         }
         if (_asksIn.Count > 0) Answers();
         if (_guest == Guest.Ready && Pipe.State == PipeState.Open)
@@ -215,8 +257,14 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     private void Answers()
     {
         War.ViewFrom(Far);
-        try { foreach (var a in _asksIn) { var r = new PackR(a, 0, a.Length); try { if (_asks.Answer(r, _reply)) SendSmall(_reply); } catch (BrokenFrame) { Broken(); } } }
-        finally { War.ViewFrom(Side.Nobody); _asksIn.Clear(); }
+        try
+        {
+            while (_asksIn.Count > 0 && Spend(ref _askTokens, ref _askAt, _askBudget))
+            {
+                var a = _asksIn.Dequeue(); var r = new PackR(a, 0, a.Length); try { if (_asks.Answer(r, _reply)) SendSmall(_reply); } catch (BrokenFrame) { Broken(); }
+            }
+        }
+        finally { War.ViewFrom(Side.Nobody); }
     }
 
     private void RulesEnd()
@@ -238,7 +286,7 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     private PlaceView[] _heldP = new PlaceView[Wire.MostPlaces], _nextP = new PlaceView[Wire.MostPlaces]; private readonly PlaceView[] _curP = new PlaceView[Wire.MostPlaces]; private readonly int[] _curPKey = new int[Wire.MostPlaces]; private int _heldPN, _nextPN;
     private readonly byte[] _seenSent = new byte[IWar.SeenSide * IWar.SeenSide], _seenNext = new byte[IWar.SeenSide * IWar.SeenSide]; private int _seenVersion = int.MinValue, _seenVersionNext;
     private byte[] _watchedSent = [], _watchedNext = []; private int _watchedVersion = int.MinValue, _watchedVersionNext, _watchedSide = -1, _watchedSideNext; private bool _fogSeen, _fogWatched;
-    private readonly byte[]?[] _panelSent = new byte[64][]; private readonly int[] _panelLen = new int[64]; private readonly List<(byte Id, int At, int Length)> _panelNew = new(64); private double _lastPanels = -1e9;
+    private readonly byte[]?[] _panelSent = new byte[64][]; private readonly int[] _panelLen = new int[64]; private readonly List<(byte Id, int At, int Length)> _panelNew = new(64); private readonly List<byte> _panelLeft = new(64); private double _lastPanels = -1e9;
     private readonly RoundView[] _rounds = new RoundView[Wire.MostListItems];
 
     /// <summary>Makes and sends one frame. Full: everything, the guest starts afresh from it; pagesFollow: tells the guest pages are on their way (it shows "Catching up").
@@ -247,11 +295,21 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     {
         if (Pipe.State != PipeState.Open) { _needFull = true; return false; }
         if (!full && Pipe.Waiting >= _cap) return false;
-        EnsureRoom(); var now = Clock; var panels = full || now - _lastPanels >= 1.0 / Math.Clamp(M.PanelsPerSecond, 0.1f, 60);
-        var mark = _ground.Save(); var length = Build(full, pagesFollow, panels, now);
-        if (length > Math.Max(65536, M.FrameMostBytes - 64) && panels && !full) { _ground.Restore(mark); length = Build(full, pagesFollow, false, now); panels = false; }
+        EnsureRoom(); var now = Clock; var panels = full || now - _lastPanels >= 1.0 / Math.Clamp(M.PanelsPerSecond, 0.1f, 60); var most = Math.Max(65536, M.FrameMostBytes - 64);
+        var mark = _ground.Save(); var length = Build(full, pagesFollow, panels, int.MaxValue, now);
+        // Over the server's limit (it would close our link, and the rejoin would ask for the same frame): again with only as many panel lists, in order, as fit in half of it
+        // unpacked (the rest go in the next frames); still over: this frame isn't sent, and the next is tried (review 9).
+        if (length > most && panels) { _ground.Restore(mark); length = Build(full, pagesFollow, true, most / 2, now); }
+        if (length > most)
+        {
+            _ground.Restore(mark); _needFull |= full;
+            if (now - _tooBigSaid > 60) { _tooBigSaid = now; GameLog.Say(Area.Game, $"Online: a frame of {length} bytes is over match.frameMostBytes; it waits."); }
+            return false;
+        }
         if (!Pipe.Send(_msg.AsSpan(0, length))) { _ground.Restore(mark); _needFull = true; return false; }
-        Commit(panels, now); _sentTick = War.Tick; _frameNo++; _ticks = 0; _hapN = 0; if (full) _needFull = false; return true;
+        Commit(panels, full, now); _sentTick = War.Tick; _frameNo++; _ticks = 0; _hapN = 0; if (full) _needFull = false;
+        if (_checkInFrame) _checksOpen = Math.Min(_checksOpen + 1, LinkLimits.ChecksOpen);
+        return true;
     }
 
     /// <summary>The body buffers follow the far side's view's size (made once; grown only if a loaded war's view is larger).</summary>
@@ -262,30 +320,32 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     }
 
     /// <summary>Builds the frame into _msg; returns its length (kind, flags and the packed body).</summary>
-    private int Build(bool full, bool pagesFollow, bool panels, double now)
+    private int Build(bool full, bool pagesFollow, bool panels, int panelBytes, double now)
     {
         var w = _fw; w.Clear(); var tick = War.Tick; w.I64(tick); w.U8((byte)Math.Clamp(_ticks, 1, 255)); w.U8(full ? pagesFollow ? (byte)2 : (byte)1 : (byte)0); w.I64(full ? -1 : _sentTick);
         War.ViewFrom(Far);
         try
         {
-            Bodies(w, full, tick); Places(w, full); Happenings(w); Rounds(w); Fog(w, full); _panelNew.Clear(); if (panels) Panels(w, full);
+            Bodies(w, full, tick); Places(w, full); Happenings(w); Rounds(w); Fog(w, full); _panelNew.Clear(); _panelLeft.Clear(); if (panels) Panels(w, full, panelBytes);
             w.U8(Sec.Steer); var at = w.BeginLength(); w.One(War.SteeringOf(Far)); w.EndLength(at);
             w.U8(Sec.Ground); at = w.BeginLength(); _ground.Ops(w, tick); w.EndLength(at);
-            _ground.Check(w, Sec.Check, now, War);
+            _checkInFrame = _ground.Check(w, Sec.Check, now, War);
         }
         finally { War.ViewFrom(Side.Nobody); }
         var packed = _squeeze.Pack(w.Written); if (_msg.Length < packed.Length + 2) _msg = new byte[Math.Max(packed.Length + 2, _msg.Length * 2)];
         _msg[0] = (byte)FrameKind.Frame; _msg[1] = (byte)FrameFlags.Brotli; packed.CopyTo(_msg.AsSpan(2)); return packed.Length + 2;
     }
 
-    private void Commit(bool panels, double now)
+    /// <summary>The frame went: what it held becomes what the guest holds. Panel lists left out for size go in the next frames (after a full frame, every one left out).</summary>
+    private void Commit(bool panels, bool full, double now)
     {
         (_held, _next) = (_next, _held); (_heldGroup, _nextGroup) = (_nextGroup, _heldGroup); _heldN = _nextN;
         (_heldP, _nextP) = (_nextP, _heldP); _heldPN = _nextPN;
         if (_fogSeen) { _seenNext.CopyTo(_seenSent, 0); _seenVersion = _seenVersionNext; }
         if (_fogWatched) { if (_watchedSent.Length != _watchedNext.Length) _watchedSent = new byte[_watchedNext.Length]; _watchedNext.CopyTo(_watchedSent, 0); _watchedVersion = _watchedVersionNext; _watchedSide = _watchedSideNext; }
-        if (!panels) return; _lastPanels = now;
+        if (!panels) return; _lastPanels = _panelLeft.Count > 0 ? -1e9 : now;
         foreach (var (id, at, len) in _panelNew) { var keep = _panelSent[id]; if (keep is null || keep.Length < len) _panelSent[id] = keep = new byte[Math.Max(64, len)]; _fw.Buffer.AsSpan(at, len).CopyTo(keep); _panelLen[id] = len; }
+        if (full) foreach (var id in _panelLeft) _panelLen[id] = -1; // a full frame's lists not sent: each differs from "sent" and goes next time
         _own.Clear(); for (var i = 0; i < _groupsN; i++) if (_groups[i].Side == Far) _own.Add(_groups[i].Number);
         _known.Clear(); for (var i = 0; i < _buildingsN; i++) _known.Add(_buildings[i].Number);
     }
@@ -355,10 +415,17 @@ public sealed class NetHost : MatchLink, IOnlineSeat
         w.U8(Sec.Happenings); var at = w.BeginLength(); w.VarU((ulong)_hapN); for (var i = 0; i < _hapN; i++) { w.U8(_hapTick[i]); w.One(_hap[i]); } w.EndLength(at);
     }
 
-    /// <summary>Section Rounds: the rounds in the air the guest's side sees (a packer list of RoundView).</summary>
+    /// <summary>Section Rounds: the rounds in the air the guest's side sees (a packer list of RoundView): its own, and the other side's whose muzzle or burst it watches now
+    /// (review 1). A round's whole arc is sent, as a watched part of a known arc gives its muzzle anyway; a round whose ends are both hidden is never sent.</summary>
     private void Rounds(PackW w)
     {
-        ISimView v = War; var n = Math.Clamp(v.CopyRounds(_rounds), 0, _rounds.Length); w.U8(Sec.Rounds); var at = w.BeginLength(); w.List<RoundView>(_rounds.AsSpan(0, n)); w.EndLength(at);
+        ISimView v = War; IWar fog = War; var got = Math.Clamp(v.CopyRounds(_rounds), 0, _rounds.Length); var n = 0;
+        for (var i = 0; i < got; i++)
+        {
+            ref readonly var r = ref _rounds[i];
+            if (r.Side == Far || fog.WatchedAt((float)r.FromX, (float)r.FromZ) || fog.WatchedAt((float)r.ToX, (float)r.ToZ)) _rounds[n++] = r;
+        }
+        w.U8(Sec.Rounds); var at = w.BeginLength(); w.List<RoundView>(_rounds.AsSpan(0, n)); w.EndLength(at);
     }
 
     /// <summary>Section Fog: u8 parts; part 0 (Seen): i32 version, u32 n, n bytes XOR the last sent (a full frame: XOR nothing); part 1 (Watched): u16 side, f32 square, i32 version,
@@ -396,19 +463,30 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     private readonly HeardDot[] _heard = new HeardDot[Wire.MostListItems]; private readonly NestNow[] _nests = new NestNow[Wire.MostListItems]; private readonly PlaceNow[] _bugPlaces = new PlaceNow[Wire.MostListItems];
     private readonly LessonNow[] _lessons = new LessonNow[Wire.MostListItems]; private readonly ShellPick[] _shells = new ShellPick[256]; private readonly Order[] _queued = new Order[256]; private readonly PostGuess[] _going = new PostGuess[1024];
 
-    private void Panels(PackW w, bool full)
+    /// <summary>Section Panels: the lists that changed (all in a full frame), in order, while they fit in <paramref name="most"/> bytes (the first always goes); the rest wait.</summary>
+    private void Panels(PackW w, bool full, int most)
     {
-        w.U8(Sec.Panels); var at = w.BeginLength();
+        w.U8(Sec.Panels); var at = w.BeginLength(); var start = w.Length;
         for (var id = (byte)Panel.Head; id <= (byte)Panel.NestShells; id++)
         {
             _scratch.Clear(); Gather((Panel)id, _scratch); var bytes = _scratch.Written;
             if (!full && _panelSent[id] is { } was && _panelLen[id] == bytes.Length && bytes.SequenceEqual(was.AsSpan(0, bytes.Length))) continue;
-            w.U8(id); w.U32((uint)bytes.Length); var start = w.Length; w.Bytes(bytes); _panelNew.Add((id, start, bytes.Length));
+            if (_panelNew.Count > 0 && w.Length - start + bytes.Length > most) { _panelLeft.Add(id); continue; }
+            w.U8(id); w.U32((uint)bytes.Length); var from = w.Length; w.Bytes(bytes); _panelNew.Add((id, from, bytes.Length));
         }
         w.EndLength(at);
     }
 
     private static int Fit(int n, int most) => Math.Clamp(n, 0, Math.Min(most, Wire.MostListItems));
+
+    /// <summary>The guest knows this building (this pass's Buildings list, through its eyes).</summary>
+    private bool KnownBuilding(int number) { for (var i = 0; i < _buildingsN; i++) if (_buildings[i].Number == number) return _buildings[i].Known; return false; }
+    /// <summary>The guest knows a building of the other side standing at this point (within a metre).</summary>
+    private bool KnownTheirs(float x, float z)
+    {
+        for (var i = 0; i < _buildingsN; i++) { ref readonly var b = ref _buildings[i]; if (b.Side != Far && b.Known && MathF.Abs(b.X - x) < 1 && MathF.Abs(b.Z - z) < 1) return true; }
+        return false;
+    }
 
     private void Gather(Panel id, PackW s)
     {
@@ -446,21 +524,42 @@ public sealed class NetHost : MatchLink, IOnlineSeat
             case Panel.Links: s.List<LinkNow>(_links.AsSpan(0, Fit(w.CopyLinks(_links), _links.Length))); break;
             case Panel.Patches: s.List<PatchNow>(_patches.AsSpan(0, Fit(w.CopyPatches(_patches), _patches.Length))); break;
             case Panel.KnownBugs: s.List<KnownBugs>(_knownBugs.AsSpan(0, Fit(w.CopyKnownBugs(_knownBugs), _knownBugs.Length))); break;
-            case Panel.AideLines: s.List<AideLineNow>(_aide.AsSpan(0, Fit(w.CopyAideLines(_aide), _aide.Length))); break;
+            case Panel.AideLines: s.List<AideLineNow>(_aide.AsSpan(0, Far == Side.Humans ? Fit(w.CopyAideLines(_aide), _aide.Length) : 0)); break; // the men's commander's plans
             case Panel.Kits: s.List<KitInfo>(_kits.AsSpan(0, Fit(w.CopyKits(_kits), _kits.Length))); break;
             case Panel.Tremors: s.List<TremorView>(_tremors.AsSpan(0, Fit(w.CopyTremors(_tremors), _tremors.Length))); break;
-            case Panel.Research: { var n = Fit(w.CopyResearch(_ints), _ints.Length); s.VarU((ulong)n); for (var i = 0; i < n; i++) s.VarI32(_ints[i]); break; }
+            case Panel.Research: { var n = Far == Side.Humans ? Fit(w.CopyResearch(_ints), _ints.Length) : 0; s.VarU((ulong)n); for (var i = 0; i < n; i++) s.VarI32(_ints[i]); break; } // the ship's queue
             case Panel.Heaves: s.List<HeaveView>(_heaves.AsSpan(0, Fit(w.CopyHeaves(_heaves), _heaves.Length))); break;
             case Panel.Wrecks: s.List<WreckView>(_wrecks.AsSpan(0, Fit(w.CopyWrecks(_wrecks), _wrecks.Length))); break;
-            case Panel.Influence: { var n = Fit(w.CopyInfluence(_circles), _circles.Length); s.VarU((ulong)n); for (var i = 0; i < n; i++) { s.F32(_circles[i].X); s.F32(_circles[i].Z); s.F32(_circles[i].R); } break; }
-            case Panel.Doomed: s.List<Vector3>(_v3.AsSpan(0, Fit(w.CopyDoomed(_v3), _v3.Length))); break;
-            case Panel.Lifts: s.List<LiftNow>(_lifts.AsSpan(0, Fit(w.CopyLifts(_lifts), _lifts.Length))); break;
-            case Panel.Lights: s.List<LightView>(_lights.AsSpan(0, Fit(w.CopyLights(_lights), _lights.Length))); break;
+            case Panel.Influence:
+                {
+                    var got = Fit(w.CopyInfluence(_circles), _circles.Length); var n = 0; // the ship's circles: a bug guest has only those round works it knows or watches
+                    for (var i = 0; i < got; i++) if (Far == Side.Humans || w.WatchedAt(_circles[i].X, _circles[i].Z) || KnownTheirs(_circles[i].X, _circles[i].Z)) _circles[n++] = _circles[i];
+                    s.VarU((ulong)n); for (var i = 0; i < n; i++) { s.F32(_circles[i].X); s.F32(_circles[i].Z); s.F32(_circles[i].R); } break;
+                }
+            case Panel.Doomed: s.List<Vector3>(_v3.AsSpan(0, Far == Side.Humans ? Fit(w.CopyDoomed(_v3), _v3.Length) : 0)); break; // the men's own Deconstruct marks
+            case Panel.Lifts:
+                {
+                    var got = Fit(w.CopyLifts(_lifts), _lifts.Length); var n = 0; // crates in the men's hands: where the guest watches
+                    for (var i = 0; i < got; i++) if (Far == Side.Humans || w.WatchedAt(_lifts[i].X, _lifts[i].Z)) _lifts[n++] = _lifts[i];
+                    s.List<LiftNow>(_lifts.AsSpan(0, n)); break;
+                }
+            case Panel.Lights:
+                {
+                    var got = Fit(w.CopyLights(_lights), _lights.Length); var n = 0; // the men's spotlights: known ones, or where the tower or its pool is watched
+                    for (var i = 0; i < got; i++) { ref readonly var l = ref _lights[i]; if (Far == Side.Humans || w.WatchedAt(l.X, l.Z) || w.WatchedAt(l.PoolX, l.PoolZ) || KnownBuilding(l.Number)) _lights[n++] = l; }
+                    s.List<LightView>(_lights.AsSpan(0, n)); break;
+                }
             case Panel.Pieces: s.List<PieceView>(_pieces.AsSpan(0, Fit(w.CopyPieces(_pieces), _pieces.Length))); break;
             case Panel.GroundItems: s.List<GroundView>(_groundItems.AsSpan(0, Fit(w.CopyGround(_groundItems), _groundItems.Length))); break;
-            case Panel.Vehicles: s.List<VehicleNow>(_vehicles.AsSpan(0, Fit(w.CopyVehicles(_vehicles), _vehicles.Length))); break;
+            case Panel.Vehicles: s.List<VehicleNow>(_vehicles.AsSpan(0, Far == Side.Humans ? Fit(w.CopyVehicles(_vehicles), _vehicles.Length) : 0)); break; // the men's machine cards
             case Panel.Heard: s.List<HeardDot>(_heard.AsSpan(0, Fit(v.CopyHeard(_heard), _heard.Length))); break;
-            case Panel.Groups: _groupsN = Fit(c.CopyGroups(_groups), _groups.Length); s.List<GroupInfo>(_groups.AsSpan(0, _groupsN)); break;
+            case Panel.Groups:
+                {
+                    // The guest's own groups whole; the other side's only where it watches them now, and never where they are going or firing at (review 1).
+                    var got = Fit(c.CopyGroups(_groups), _groups.Length); _groupsN = 0;
+                    for (var i = 0; i < got; i++) { var g = _groups[i]; if (g.Side == Far) _groups[_groupsN++] = g; else if (w.WatchedAt(g.X, g.Z)) _groups[_groupsN++] = g with { ToX = g.X, ToZ = g.Z }; }
+                    s.List<GroupInfo>(_groups.AsSpan(0, _groupsN)); break;
+                }
             case Panel.GroupMore:
                 {
                     var countAt = s.Length; s.U16(0); var n = 0;

@@ -63,7 +63,7 @@ public sealed partial class RemoteWar : MatchLink, ISim, IEarthed, ISideWar, IMa
     public int AnswerVersion { get { lock (Gate) return _answerVersion; } }
 
     private readonly PlanetMap? _map; private readonly BattleData _data; private readonly BattleData.DayLook _day; private readonly AskCache _ask; private readonly double _born;
-    private float _camX, _camZ, _camWide = 1e6f; private double _lastAck; private bool _gotFirst, _catching, _wantFull, _needReady, _handshook; private long _stepped = -1;
+    private float _camX, _camZ, _camWide = 1e6f; private double _lastAck; private bool _gotFirst, _catching, _wantFull, _needReady; private long _stepped = -1;
     private readonly object _earthGate = new(); private readonly PackW _stepW = new(4096);
 
     // ---- The link
@@ -121,10 +121,11 @@ public sealed partial class RemoteWar : MatchLink, ISim, IEarthed, ISideWar, IMa
         FrameWriter.Hello(Small, new HelloFrame(Wire.Protocol, GameVersion.Build, Wire.DataHash(), SeatRole.Guest, Start.Me, last)); SendSmall(Small); _needReady = true; if (_gotFirst) _catching = true; _ask.Clear();
     }
 
+    /// <summary>The host says Hello each time its own link opens, and then waits for ours: so ours goes again every time, from where we stand, and we catch up as on a rejoin.
+    /// At the start too: our first Hello may have gone before the host's link was up, and the server keeps nothing for a seat with no link (review 3). A repeat costs the host
+    /// only a second Ready.</summary>
     protected override void TookHello(in HelloFrame h)
     {
-        if (!_handshook) { _handshook = true; return; }
-        // The host's game came back (its own link dropped): say Hello again from where we stand, and catch up as on a rejoin.
         long last; lock (_q) { last = _stepped; Forget(); }
         FrameWriter.Hello(Small, new HelloFrame(Wire.Protocol, GameVersion.Build, Wire.DataHash(), SeatRole.Guest, Start.Me, last)); SendSmall(Small); _needReady = true; if (_gotFirst) _catching = true;
     }
@@ -158,9 +159,9 @@ public sealed partial class RemoteWar : MatchLink, ISim, IEarthed, ISideWar, IMa
 
     protected override void Timers(double now)
     {
-        if (Paused != Side.Nobody && now > PauseUntil + 5) Paused = Side.Nobody; // the host's go-on was lost with a dropped link
+        if (Paused != Side.Nobody && now > PauseUntil + LinkLimits.PauseSlackSeconds) Paused = Side.Nobody; // the host's go-on was lost with a dropped link
         if (!_gotFirst && !IsOver && now - _born > Math.Max(5, M.ReadySeconds)) { EndWords = "lost"; Finish(Side.Nobody, EndWhy.Closed); }
-        if (OtherGone && !OtherClosed && now > GoneUntil + 30) OtherClosed = true; // the server's final word never came
+        if (OtherGone && !OtherClosed && now > GoneUntil + LinkLimits.GoneSlackSeconds) OtherClosed = true; // the server's final word never came
         if (Pipe.State == PipeState.Closed && !IsOver && Next is null) { EndWords = Pipe.Why == "over" ? "" : "lost"; if (OtherGone) OtherClosed = true; else Finish(Side.Nobody, EndWhy.Closed); }
     }
 

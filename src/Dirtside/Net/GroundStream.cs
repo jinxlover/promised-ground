@@ -18,12 +18,17 @@ public sealed class GroundSender
     private double _second; private int _sentThisSecond; private double _lastCheck;
     private (int X, int Z)[] _keys = new (int, int)[1024]; private int _keyCursor;
 
-    /// <summary>The host's page keys now. The window paints soil on the same ground (WarGround), which can add a page while this reads: then the read is tried next time.</summary>
+    /// <summary>The host's page keys now (0 when the read failed: it is tried next time).</summary>
     private int Keys()
     {
         try { var n = _earth.CopyPageKeys(_keys); if (n > _keys.Length) { _keys = new (int, int)[n + 1024]; n = Math.Min(_earth.CopyPageKeys(_keys), _keys.Length); } return n; }
-        catch (InvalidOperationException) { return 0; }
+        catch (Exception e) when (Raced(e)) { return 0; }
     }
+
+    /// <summary>The host's Earth is the rules' and the window's (WarGround paints soil on it in its OnTick). The window must never do that while the link reads it (the host's
+    /// MayStep, BeforeStep, AfterStep and the step itself never overlap the parts' OnTick: mp-warwin's loop keeps it). Should a read still meet a page being added, it is given up
+    /// and tried next time instead of ending the game (review 7).</summary>
+    private static bool Raced(Exception e) => e is InvalidOperationException or IndexOutOfRangeException or NullReferenceException or ArgumentException or KeyNotFoundException;
     private readonly HashSet<(int X, int Z)> _touched = []; private readonly uint[] _heights = new uint[Earth.PageCells * Earth.PageCells];
     private readonly GroundOp[] _ops = new GroundOp[Wire.MostGroundOps];
     private readonly PackW _w = new(1 << 18); private readonly Squeeze _squeeze = new();
@@ -70,29 +75,35 @@ public sealed class GroundSender
         if (now - _lastCheck < Math.Max(0.5f, _m.ChecksumSeconds) && !_missed) return false; _lastCheck = now; _missed = false;
         var all = Keys();
         var most = Math.Clamp(_m.CheckPages, 1, 4096); w.U8(section); var at = w.BeginLength(); var countAt = w.Length; w.U16(0); var n = 0;
-        foreach (var p in _touched) { if (n == most) break; if (Watched(view, p.X, p.Z) && _earth.HeightHash(p.X, p.Z) is var h and not 0) { Entry(w, p.X, p.Z, h); n++; } }
-        _touched.Clear();
-        for (var tried = 0; tried < Math.Min(all, 4 * most) && n < most; tried++)
+        try
         {
-            if (all == 0) break; _keyCursor %= all; var p = _keys[_keyCursor++]; if (Watched(view, p.X, p.Z)) { Entry(w, p.X, p.Z, _earth.HeightHash(p.X, p.Z)); n++; }
+            foreach (var p in _touched) { if (n == most) break; if (Watched(view, p.X, p.Z) && _earth.HeightHash(p.X, p.Z) is var h and not 0) { Entry(w, p.X, p.Z, h); n++; } }
+            for (var tried = 0; tried < Math.Min(all, 4 * most) && n < most; tried++)
+            {
+                if (all == 0) break; _keyCursor %= all; var p = _keys[_keyCursor++]; if (Watched(view, p.X, p.Z)) { Entry(w, p.X, p.Z, _earth.HeightHash(p.X, p.Z)); n++; }
+            }
         }
+        catch (Exception e) when (Raced(e)) { } // the entries written so far stand (each is written only after its hash was read)
+        _touched.Clear();
         System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(w.Buffer.AsSpan(countAt, 2), (ushort)n); w.EndLength(at); return true;
         static void Entry(PackW w, int x, int z, ulong h) { w.I32(x); w.I32(z); w.U64(h); }
     }
 
-    /// <summary>The guest's page hashes (a Ready): queue every page of ours whose heights differ (a page it didn't list counts as differing). <paramref name="fresh"/>: tick 0 of a
-    /// new war, every such page goes; else only pages the guest watches whole (call inside ViewFrom(far)). The first Ready after a start or rejoin is its whole ground; later ones
-    /// answer a check and name only the pages that differed.</summary>
-    public void Ready(IReadOnlyList<(int X, int Z, ulong Hash)> theirs, bool fresh, IWar view)
+    /// <summary>The guest's whole ground (its first Ready after a start or rejoin): queue every page of ours whose heights differ (a page it didn't list counts as differing).
+    /// <paramref name="fresh"/>: tick 0 of a new war, every such page goes; else only pages the guest watches whole (call inside ViewFrom(far)).</summary>
+    public void First(IReadOnlyList<(int X, int Z, ulong Hash)> theirs, bool fresh, IWar view)
     {
-        if (FirstReady)
-        {
-            var known = new Dictionary<(int, int), ulong>(theirs.Count); foreach (var t in theirs) known[(t.X, t.Z)] = t.Hash;
-            var n = Keys();
-            for (var i = 0; i < n; i++) { var p = _keys[i]; if (known.GetValueOrDefault(p) != _earth.HeightHash(p.X, p.Z) && (fresh || Watched(view, p.X, p.Z))) Queue(p); }
-        }
-        else foreach (var t in theirs) { var mine = _earth.HeightHash(t.X, t.Z); if (mine != 0 && mine != t.Hash && Watched(view, t.X, t.Z)) Queue((t.X, t.Z)); }
-        FirstReady = false;
+        FirstReady = false; var known = new Dictionary<(int, int), ulong>(theirs.Count); foreach (var t in theirs) known[(t.X, t.Z)] = t.Hash;
+        var n = Keys();
+        try { for (var i = 0; i < n; i++) { var p = _keys[i]; if ((fresh || Watched(view, p.X, p.Z)) && known.GetValueOrDefault(p) != _earth.HeightHash(p.X, p.Z)) Queue(p); } }
+        catch (Exception e) when (Raced(e)) { _missed = true; } // what wasn't compared is found by the next check
+    }
+
+    /// <summary>The guest's answer to a check: the pages that differed there, each once. Only pages it watches whole are compared (call inside ViewFrom(far)), before any hashing.</summary>
+    public void Answered(IReadOnlyList<(int X, int Z, ulong Hash)> theirs, IWar view)
+    {
+        try { foreach (var t in theirs) { if (!Watched(view, t.X, t.Z)) continue; var mine = _earth.HeightHash(t.X, t.Z); if (mine != 0 && mine != t.Hash) Queue((t.X, t.Z)); } }
+        catch (Exception e) when (Raced(e)) { _missed = true; }
     }
 
     /// <summary>True until the guest's first Ready after a start or rejoin has been taken: that one is its whole ground, later ones answer a check.</summary>
@@ -109,7 +120,7 @@ public sealed class GroundSender
             _w.Clear(); _w.U8(0); _w.U16(0); var countAt = 1; var n = 0;
             while (_send.Count > 0 && n < Math.Clamp(_m.PagesPerMessage, 1, Wire.MostPagesPerMessage))
             {
-                var p = _send.Dequeue(); _queued.Remove(p); if (!_earth.CopyHeights(p.X, p.Z, _heights)) continue;
+                var p = _send.Dequeue(); _queued.Remove(p); bool got; try { got = _earth.CopyHeights(p.X, p.Z, _heights); } catch (Exception e) when (Raced(e)) { _missed = true; got = false; } if (!got) continue;
                 _w.I32(p.X); _w.I32(p.Z); foreach (var h in _heights) _w.U32(h); n++;
             }
             if (n == 0) break; _w.Buffer[0] = _send.Count == 0 ? (byte)1 : (byte)0; System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(_w.Buffer.AsSpan(countAt, 2), (ushort)n);
@@ -150,11 +161,12 @@ public static class GroundTaker
         FrameWriter.Head(w, FrameKind.Ready); w.U64(0); var n = Math.Min(differ.Count, Wire.MostReadyPages); w.U32((uint)n); for (var i = 0; i < n; i++) { w.I32(differ[i].X); w.I32(differ[i].Z); w.U64(differ[i].Hash); }
     }
 
-    /// <summary>Reads a Ready (host side): the guest's pages (none: it had too many to list, so every page of ours is sent).</summary>
-    public static List<(int X, int Z, ulong Hash)> ReadReady(PackR r)
+    /// <summary>Reads a Ready (host side): the guest's pages (none: it had too many to list, so every page of ours is sent). Only the first <paramref name="most"/> are kept; the
+    /// count is checked against the bytes that came before anything is made.</summary>
+    public static List<(int X, int Z, ulong Hash)> ReadReady(PackR r, int most)
     {
-        r.U64(); var n = (int)Math.Min(r.U32(), (uint)Wire.MostReadyPages + 1); if (n > Wire.MostReadyPages) throw new BrokenFrame("ready");
-        var list = new List<(int, int, ulong)>(n); for (var i = 0; i < n; i++) list.Add((r.I32(), r.I32(), r.U64())); return list;
+        r.U64(); var n = (int)Math.Min(r.U32(), (uint)Wire.MostReadyPages + 1); if (n > Wire.MostReadyPages || (long)n * 16 > r.Left) throw new BrokenFrame("ready");
+        var keep = Math.Clamp(most, 0, n); var list = new List<(int, int, ulong)>(keep); for (var i = 0; i < keep; i++) list.Add((r.I32(), r.I32(), r.U64())); return list;
     }
 
     /// <summary>One ground change from a frame, checked: a kind this build knows, every number finite and the place inside the map (else dropped: false).</summary>

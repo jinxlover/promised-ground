@@ -20,7 +20,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     private GroundView[] _groundItems = []; private VehicleNow[] _vehicles = []; private HeardDot[] _heard = []; private GroupInfo[] _groups = []; private readonly Dictionary<int, GroupMore> _more = [];
     private NestNow[] _nests = []; private PlaceNow[] _bugPlaces = []; private LessonNow[] _lessons = []; private ShellPick[] _shells = [];
     private string _bugWhy = "", _fetchWhy = "", _detachWhy = ""; private int[] _made = [], _joined = []; private int _answerVersion;
-    private readonly Queue<Order> _outOrders = new(); private Steer? _steerWant; private uint _orderSeq, _steerSeq; private double _outSecond, _lastSteer; private int _outThisSecond;
+    private readonly Queue<Order> _outOrders = new(); private Steer? _steerWant; private uint _orderSeq, _steerSeq; private double _outTokens, _outAt, _lastSteer;
 
     // ---- Panels (window thread, under Gate)
 
@@ -121,18 +121,22 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     {
         lock (Gate)
         {
-            if (IsOver || _outOrders.Count >= 512) return; _outOrders.Enqueue(order); _bugWhy = _fetchWhy = _detachWhy = ""; _made = _joined = []; SendOut();
+            if (IsOver || _outOrders.Count >= LinkLimits.OrdersQueued) return; _outOrders.Enqueue(order); _bugWhy = _fetchWhy = _detachWhy = ""; _made = _joined = []; SendOut();
         }
     }
 
-    /// <summary>Orders first, then the driven body's hands (at most match.steerPerSecond, the keys held between them kept), within match.ordersPerSecond (the host drops more).</summary>
+    /// <summary>Orders first, then the driven body's hands (at most match.steerPerSecond, the keys held between them kept), together at most match.ordersPerSecond on
+    /// average (a bucket holding a quarter second's worth). An order leaves the queue only once it was handed to the link (review 11); the host takes them in turn.</summary>
     private void SendOut()
     {
-        var now = Clock; if (now - _outSecond >= 1) { _outSecond = now; _outThisSecond = 0; } var most = Math.Max(1, M.OrdersPerSecond - 2);
-        while (_outOrders.Count > 0 && _outThisSecond < most && Pipe.State == PipeState.Open) { var o = _outOrders.Dequeue(); FrameWriter.Order(Small, new OrderFrame(++_orderSeq, o)); if (!SendSmall(Small)) break; _outThisSecond++; }
-        if (_steerWant is { } s && _outThisSecond < most && now - _lastSteer >= 1.0 / Math.Clamp(M.SteerPerSecond, 1, 60) && Pipe.State == PipeState.Open)
+        var now = Clock; var rate = Math.Max(1, M.OrdersPerSecond); _outTokens = Math.Min(Math.Max(1, rate / 4.0), _outTokens + Math.Max(0, now - _outAt) * rate); _outAt = now;
+        while (_outOrders.Count > 0 && _outTokens >= 1 && Pipe.State == PipeState.Open)
         {
-            FrameWriter.Steer(Small, new SteerFrame(++_steerSeq, s)); if (SendSmall(Small)) { _steerWant = null; _lastSteer = now; _outThisSecond++; }
+            FrameWriter.Order(Small, new OrderFrame(_orderSeq + 1, _outOrders.Peek())); if (!SendSmall(Small)) break; _orderSeq++; _outOrders.Dequeue(); _outTokens--;
+        }
+        if (_steerWant is { } s && _outTokens >= 1 && now - _lastSteer >= 1.0 / Math.Clamp(M.SteerPerSecond, 1, 60) && Pipe.State == PipeState.Open)
+        {
+            FrameWriter.Steer(Small, new SteerFrame(++_steerSeq, s)); if (SendSmall(Small)) { _steerWant = null; _lastSteer = now; _outTokens--; }
         }
     }
 
