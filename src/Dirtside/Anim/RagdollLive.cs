@@ -258,6 +258,8 @@ public sealed class RagdollLive : IDisposable
 
     /// <summary>The body a rules part tears at (a part's root body), or -1.</summary>
     public static int BodyOfPart(int part) => (uint)part < (uint)PartBody.Length ? PartBody[part] : -1;
+    /// <summary>The body at the middle of the piece a rules part comes away as: the limb's or head's own, the hips for the halves (his legs and hips), or -1.</summary>
+    public static int PieceBody(int part) => part == Sim.Battle.BattleSim.ManHalves ? HipsBody : BodyOfPart(part);
     /// <summary>The body a bone of the rig is (Ragdoll.Bodies), or -1.</summary>
     public static int BodyOfBone(string bone) { for (var b = 0; b < Bodies; b++) if (Ragdoll.Bodies[b].Bone == bone) return b; return -1; }
 

@@ -439,7 +439,7 @@ public sealed partial class CrowdPart
         {
             if ((q.Mask >> part & 1) == 0 || halves && part != Sim.Battle.BattleSim.ManHalves && (_legBits[q.Kind] >> part & 1) != 0 || part >= kind.PartJoint.Length || kind.PartJoint[part] < 0 || _restN >= _rest.Length) continue; // torn in two: one piece, legs and all
             var j = kind.PartJoint[part]; var turn = Quaternion.Normalize(q.Turn * LiveRows.TurnOf(frame, j)); var origin = at + Vector3.Transform(LiveRows.Posed(frame, j, Vector3.Zero) * q.Size, q.Turn);
-            var speed = r >= 0 && _live is { } live ? live.Velocity(r, RagdollLive.BodyOfPart(part)) : Vector3.Zero;
+            var speed = r >= 0 && _live is { } live ? live.Velocity(r, RagdollLive.PieceBody(part)) : Vector3.Zero;
             if (float.IsFinite(origin.X + origin.Y + origin.Z)) _rest[_restN++] = new RestingPiece(q.Kind, q.SimKind, q.Born, part, origin, turn, q.Size, speed);
         }
     }
