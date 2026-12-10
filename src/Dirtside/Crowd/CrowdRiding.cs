@@ -91,7 +91,7 @@ public sealed partial class CrowdPart
             for (var j = 0; j < n; j++) { var p = pts[j]; g[j] = _c.Sim.Ground(s.X1 + ahead.X * p.X + right.X * p.Y, s.Z1 + ahead.Y * p.X + right.Y * p.Y); }
         var v = float.IsFinite(b.Velocity.X + b.Velocity.Y) ? b.Velocity : Vector2.Zero;
         if (start) { g.CopyTo(was); r = new RideSlot { Slot = r.Slot, Used = true, Was = v }; }
-        var raw = (v - r.Was) / Dt; if (raw.LengthSquared() > 900) raw *= 30 / raw.Length(); r.Was = v; r.Acc += (raw - r.Acc) * 0.35f;
+        var raw = (v - r.Was) / Dt; if (raw.LengthSquared() > 900) raw *= 30 / raw.Length(); r.Was = v; r.Acc += (raw - r.Acc) * _accEase;
         var steps = Math.Max(1, (int)MathF.Round(Dt / OneTick)); for (var k = 0; k < steps; k++) RideMaths.Step(ref r.Hull, kind.Springs, pts.AsSpan(0, n), g, k == 0 ? was : g, Vector2.Dot(r.Acc, ahead), Vector2.Dot(r.Acc, right), OneTick, l1); // v0.3.3 (v033-perf 4a): a 2x/4x batch's springs a tick at a time
         if (start) l1.CopyTo(l0);
         s.Ground = r.Hull.H; s.Y1 = r.Hull.H + b.Lift - 0.015f; s.Up1 = RideMaths.Up(r.Hull.Pitch, r.Hull.Roll, s.Yaw1);
