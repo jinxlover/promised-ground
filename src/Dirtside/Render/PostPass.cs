@@ -64,6 +64,13 @@ public sealed unsafe class PostPass : IDisposable
     private readonly GpuImage[] _history = new GpuImage[2];
     private readonly GpuImage _dof = null!;
     private readonly GpuImage _dofDepth = null!;
+    /// <summary>v0.3.3 (v033-perf 3b): the blur gathered at half size (dof.comp); dof_merge.comp mixes it into <see cref="_dof"/>, which stays full size
+    /// (the bolts are drawn into it, bloom and the grade read it). <see cref="_dofDepth"/> is at this size too.</summary>
+    private readonly GpuImage _dofHalf = null!;
+    private readonly DescriptorSets _mergeSets = null!;
+    private readonly VkPipelineLayout _mergeLayout;
+    private readonly VkPipeline _mergePipeline;
+    private readonly GpuImage[] _owned = [];
     private readonly GpuImage _bloom = null!;
     private readonly VkSampler _linear, _nearest;
     private readonly DescriptorSets _taaSets = null!, _dofSets = null!, _dofDepthSets = null!, _bloomSets = null!, _gradeSets = null!;
@@ -94,7 +101,9 @@ public sealed unsafe class PostPass : IDisposable
         _history[0] = new GpuImage(gpu, w, h, VkFormat.R16G16B16A16SFloat, usage);
         _history[1] = new GpuImage(gpu, w, h, VkFormat.R16G16B16A16SFloat, usage);
         _dof = new GpuImage(gpu, w, h, VkFormat.R16G16B16A16SFloat, usage);
-        _dofDepth = new GpuImage(gpu, w, h, VkFormat.R32SFloat, usage);
+        int hw = (w + 1) / 2, hh = (h + 1) / 2; // v0.3.3 (v033-perf 3b)
+        _dofHalf = new GpuImage(gpu, hw, hh, VkFormat.R16G16B16A16SFloat, usage);
+        _dofDepth = new GpuImage(gpu, hw, hh, VkFormat.R32SFloat, usage);
         int bw = Math.Max(1, w / 2), bh = Math.Max(1, h / 2);
         BloomMips = Math.Clamp((int)Math.Floor(Math.Log2(Math.Min(bw, bh))) - 2, 1, 6);
         _bloom = new GpuImage(gpu, bw, bh, VkFormat.R16G16B16A16SFloat, usage, mips: BloomMips);
@@ -119,7 +128,7 @@ public sealed unsafe class PostPass : IDisposable
             new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
             new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.CombinedImageSampler),
         ], 2);
-        // max(scene depth, volume depth) once per pixel for the depth of field (dof_depth.comp).
+        // max(scene depth, volume depth) once per half pixel for the depth of field (dof_depth.comp: the farthest of each 2x2).
         _dofDepthSets = new DescriptorSets(gpu,
         [
             new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
@@ -141,9 +150,26 @@ public sealed unsafe class PostPass : IDisposable
             _taaSets.WriteStorage(i, 7, scene.Particles.View);
             _dofSets.WriteSampled(i, 0, _history[i].View, _linear, general);
             _dofSets.WriteSampled(i, 1, _dofDepth.View, _nearest, general);
-            _dofSets.WriteStorage(i, 2, _dof.View);
+            _dofSets.WriteStorage(i, 2, _dofHalf.View);
             _dofSets.WriteSampled(i, 3, scene.Velocity[i].View, _nearest, SceneTargets.VelocityReadLayout);
         }
+
+        // v0.3.3 (v033-perf 3b): the full-size merge: set i reads history[i] (sharp), the half blur, both depths and this frame's velocity; writes dof.
+        _mergeSets = new DescriptorSets(gpu,
+        [
+            new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
+            new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.StorageImage),
+        ], 2);
+        for (var i = 0; i < 2; i++)
+        {
+            _mergeSets.WriteSampled(i, 0, _history[i].View, _nearest, general);
+            _mergeSets.WriteSampled(i, 1, _dofHalf.View, _linear, general);
+            _mergeSets.WriteSampled(i, 2, scene.DepthView, _nearest, SceneTargets.DepthReadLayout);
+            _mergeSets.WriteSampled(i, 3, scene.VolumeDepth.View, _nearest, general);
+            _mergeSets.WriteSampled(i, 4, scene.Velocity[i].View, _nearest, SceneTargets.VelocityReadLayout);
+            _mergeSets.WriteStorage(i, 5, _dof.View);
+        }
+        _owned = [_history[0], _history[1], _dof, _dofHalf, _dofDepth, _bloom];
 
         // Bloom: sets 0..2 = first downsample from history[0], history[1], dof; then one per further step.
         var bloomSetCount = 3 + (BloomMips - 1) * 2;
@@ -179,8 +205,10 @@ public sealed unsafe class PostPass : IDisposable
         _taa = Pipelines.CreateCompute(gpu, _computeLayout, "taa.comp");
         _dofLayout = device.CreatePipelineLayout([frame.Layout, _dofSets.Layout], [push1], null);
         _dofPipeline = Pipelines.CreateCompute(gpu, _dofLayout, "dof.comp");
-        _dofDepthLayout = device.CreatePipelineLayout([frame.Layout, _dofDepthSets.Layout], [], null);
+        _dofDepthLayout = device.CreatePipelineLayout([frame.Layout, _dofDepthSets.Layout], [push1], null);
         _dofDepthPipeline = Pipelines.CreateCompute(gpu, _dofDepthLayout, "dof_depth.comp");
+        _mergeLayout = device.CreatePipelineLayout([frame.Layout, _mergeSets.Layout], [push1], null);
+        _mergePipeline = Pipelines.CreateCompute(gpu, _mergeLayout, "dof_merge.comp");
         _bloomLayout = device.CreatePipelineLayout([_bloomSets.Layout], [push1], null);
         _bloomPipeline = Pipelines.CreateCompute(gpu, _bloomLayout, "bloom.comp");
         _gradeLayout = device.CreatePipelineLayout([frame.Layout, _gradeSets.Layout],
@@ -200,7 +228,7 @@ public sealed unsafe class PostPass : IDisposable
 
     private void Prepare(CommandBuffer commands)
     {
-        foreach (var image in new[] { _history[0], _history[1], _dof, _dofDepth, _bloom })
+        foreach (var image in _owned)
             if (image.Layout != VkImageLayout.General)
                 image.Transition(commands, VkImageLayout.General, VkPipelineStageFlags.TopOfPipeBit,
                     VkPipelineStageFlags.ComputeShaderBit | VkPipelineStageFlags.FragmentShaderBit,
@@ -231,14 +259,23 @@ public sealed unsafe class PostPass : IDisposable
         var source = cur; // 0, 1 = history; 2 = dof
         if (settings.DofPixels > 0f)
         {
+            // v0.3.3 (v033-perf 3b): depth and the gather at half size (blur numbers in half pixels), then the full-size merge into dof.
+            int hx = (_dofHalf.Width + 7) / 8, hy = (_dofHalf.Height + 7) / 8;
             commands.BindPipeline(VkPipelineBindPoint.Compute, _dofDepthPipeline);
             commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _dofDepthLayout, 0, [_frame.Set, _dofDepthSets[0]], []);
-            commands.Dispatch(gx, gy, 1);
+            commands.PushConstants(_dofDepthLayout, VkShaderStageFlags.ComputeBit, ByteSize.Zero, new Push1 { Params = new Vector4(_dof.Width, _dof.Height, 0f, 0f) });
+            commands.Dispatch(hx, hy, 1);
             Sync.ComputeToRead(commands);
             commands.BindPipeline(VkPipelineBindPoint.Compute, _dofPipeline);
             commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _dofLayout, 0, [_frame.Set, _dofSets[cur]], []);
             commands.PushConstants(_dofLayout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
-                new Push1 { Params = new Vector4(settings.FocusDistance, settings.DofPixels, settings.DofMaxPixels, settings.DofTaps) });
+                new Push1 { Params = new Vector4(settings.FocusDistance, settings.DofPixels * 0.5f, settings.DofMaxPixels * 0.5f, settings.DofTaps) });
+            commands.Dispatch(hx, hy, 1);
+            Sync.ComputeToRead(commands);
+            commands.BindPipeline(VkPipelineBindPoint.Compute, _mergePipeline);
+            commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _mergeLayout, 0, [_frame.Set, _mergeSets[cur]], []);
+            commands.PushConstants(_mergeLayout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
+                new Push1 { Params = new Vector4(settings.FocusDistance, settings.DofPixels, settings.DofMaxPixels, 0f) });
             commands.Dispatch(gx, gy, 1);
             Sync.ComputeToRead(commands);
             source = 2;
@@ -292,13 +329,14 @@ public sealed unsafe class PostPass : IDisposable
     {
         // Safe after a failed constructor: only what exists is destroyed.
         var device = _gpu.Device;
-        foreach (var p in new[] { _taa, _dofPipeline, _dofDepthPipeline, _bloomPipeline, _grade })
+        foreach (var p in new[] { _taa, _dofPipeline, _dofDepthPipeline, _mergePipeline, _bloomPipeline, _grade })
             if (!p.IsNull()) device.DestroyPipeline(p, null);
-        foreach (var l in new[] { _computeLayout, _dofLayout, _dofDepthLayout, _bloomLayout, _gradeLayout })
+        foreach (var l in new[] { _computeLayout, _dofLayout, _dofDepthLayout, _mergeLayout, _bloomLayout, _gradeLayout })
             if (!l.IsNull()) device.DestroyPipelineLayout(l, null);
         _taaSets?.Dispose();
         _dofSets?.Dispose();
         _dofDepthSets?.Dispose();
+        _mergeSets?.Dispose();
         _bloomSets?.Dispose();
         _gradeSets?.Dispose();
         if (!_linear.IsNull()) device.DestroySampler(_linear, null);
@@ -307,6 +345,7 @@ public sealed unsafe class PostPass : IDisposable
         _history[1]?.Dispose();
         _dof?.Dispose();
         _dofDepth?.Dispose();
+        _dofHalf?.Dispose();
         _bloom?.Dispose();
     }
 }
