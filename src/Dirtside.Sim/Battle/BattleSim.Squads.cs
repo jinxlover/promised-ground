@@ -135,6 +135,10 @@ public sealed partial class BattleSim
     {
         var moving = q.Order is Order.FallBack or Order.Counter or Order.Reinforce; var forced = moving && q.Forced; var s = _d.Squads; var helpers = 0; var most = q.Near > 6 ? 1 : Math.Max(1, q.Able / 4); var safe = _d.SelfCare?.RescueSafe ?? 10;
         var war = _w is not null && (uint)(FirstBug - 1) < (uint)_rushFor.Length; var bound = war && moving && Bounding(q); var lead = SquadLead(q);
+        // v0.3.1 (plan 05 L7): on a move (not a bound, not forced) the men keep together: each walks his place round the man in front (squads.travelGap) until he is near his post.
+        var guide = -1; if (war && moving && !forced) { guide = lead >= 0 && !IsAlone(lead) ? lead : -1; for (var i = q.First; i < q.First + q.Count && guide < 0; i++) if (_b[i].Able && !_b[i].Broken && !IsAlone(i)) guide = i; }
+        var gx = 0f; var gz = 0f; var gdir = Vector2.Zero; var far = false; var inFile = 0;
+        if (guide >= 0) { gx = _b[guide].X; gz = _b[guide].Z; var to = new Vector2(q.PostX[guide - q.First] - gx, q.PostZ[guide - q.First] - gz); var l = to.Length(); far = l > 15; gdir = l > 0.1f ? to / l : new Vector2(MathF.Sin(q.Arc), MathF.Cos(q.Arc)); }
         for (var i = q.First; i < q.First + q.Count; i++)
         {
             ref var b = ref _b[i]; ref var t = ref _task[i];
@@ -158,7 +162,12 @@ public sealed partial class BattleSim
             // v0.3.1 (plan 05 H8): a move away from the enemy, or a quiet one, sends every man at once; toward it under fire the squad bounds by teams (the one-click quick move as before).
             var mine = war ? TeamOf(q, b.Slot) == q.Turn : (b.Slot & 1) == q.Turn;
             if (!war) { var retreat = q.Order == Order.FallBack; if (q.Crowd == 0 || mine || q.Player && q.Quick && q.Inside == 0 && q.Fit * 3 >= q.Able * 2 || retreat && q.Near > 0 && CountNear(b.X, b.Z, 12, Side.Bugs) > 2 && CountNear(b.X, b.Z, 12, Side.Humans) < 5) t.Duty = retreat || q.Order == Order.Reinforce ? Duty.Fast : Duty.Go; else { t.Duty = Duty.Hold; t.X = b.X; t.Z = b.Z; t.Node = b.InTrench ? b.Node : -1; } continue; }
-            if (!bound || q.Player && q.Quick && q.Inside == 0 && q.Fit * 3 >= q.Able * 2) { t.Duty = q.Order == Order.Counter ? Duty.Go : Duty.Fast; continue; }
+            if (!bound || q.Player && q.Quick && q.Inside == 0 && q.Fit * 3 >= q.Able * 2)
+            {
+                t.Duty = q.Order == Order.Counter ? Duty.Go : Duty.Fast;
+                if (far && i != guide && dx * dx + dz * dz > 15 * 15) { var gap = MathF.Max(1, _d.Squads.TravelGap); var row = inFile / 2 + 1; var side = (inFile % 2 == 0 ? -0.5f : 0.5f) * gap; inFile++; var p = new Vector2(gx, gz) - gdir * (row * gap) + new Vector2(gdir.Y, -gdir.X) * side; t.X = p.X; t.Z = p.Y; t.Node = -1; t.Way = 0; } // L7: his place in the file
+                continue;
+            }
             if (mine)
             {
                 // H8 step 2: the mover's next stop, chosen before he leaves: the best cover within squads.rushMost along his way, free in the post grid, out of danger.

@@ -308,7 +308,7 @@ public sealed partial class BattleSim
     {
         var i = q.First + m; var post = new Vector2(q.PostX[m], q.PostZ[m]); if (!float.IsFinite(post.X) || !float.IsFinite(post.Y)) return;
         var postDug = IsDug(post.X, post.Y) && !IsFlooded(post.X, post.Y); if (postDug && !again) return; // v0.3.1 (plan 01 3.2): his trench place stays his; nobody walks along the trench
-        var dir = new Vector2(MathF.Sin(face), MathF.Cos(face)); var here = Score(post.X, post.Y, dir) - (ShelledSpot(q, post) ? 1 : 0); if (again && postDug) here = float.MinValue / 2; var best = post; var bs = here + 0.3f; var edge = _g.Half - 5;
+        var dir = new Vector2(MathF.Sin(face), MathF.Cos(face)); var sides = SidesWatched(q); var here = SidesScore(post, dir, sides) - (ShelledSpot(q, post) ? 1 : 0); /* L8: the worst of the sides his squad watches */ if (again && postDug) here = float.MinValue / 2; var best = post; var bs = here + 0.3f; var edge = _g.Half - 5;
         var far = MathF.Max(1, q.Aide != 0 ? MathF.Min(Sg.Settle, MathF.Max(0, Sg.SettleAide)) : Sg.Settle); if (q.Aide != 0 && Sg.SettleAide <= 0) return; // the commander's men: no further than settleAide from where he put them
         var gun = _b[i].Role == Role.Gunner; var slant = Sg.GunSlant * MathF.PI / 180; var shift = gun && again && (uint)q.I < (uint)_sgShift.Length && _sgShift[q.I]; if (shift) { _sgShift[q.I] = false; here = float.MinValue / 2; bs = here; } var across = new Vector2(dir.Y, -dir.X);
         if (gun && !shift && !(again && postDug)) { here = MathF.Max(here, GunScore(post, dir, slant)); bs = here + 0.3f; } // L4: the gun scores its fire across the front
@@ -320,7 +320,7 @@ public sealed partial class BattleSim
                 var a = n * MathF.Tau / many + ring * 0.41f; var p = post + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; if (MathF.Abs(p.X) > edge || MathF.Abs(p.Y) > edge || (p.X - ax) * (p.X - ax) + (p.Y - az) * (p.Y - az) > area * area) continue;
                 if (_g.Stuck(p.X, p.Y) || _g.Lip(p.X, p.Y) || IsDug(p.X, p.Y) && IsFlooded(p.X, p.Y) || InDanger(p.X, p.Y) || InGas(p.X, p.Y) || Taken(q, i, p)) continue;
                 if (shift && MathF.Abs(MathF.Abs(Vector2.Dot(p - post, across)) - MathF.Max(1, Sg.GunShift)) > 2) continue; // L4: his next post lies gunShift along the front
-                var score = (gun ? GunScore(p, dir, slant) : Score(p.X, p.Y, dir)) - 0.05f * r - (ShelledSpot(q, p) ? 1 : 0); if (score > bs) { bs = score; best = p; }
+                var score = (gun ? GunScore(p, dir, slant) : SidesScore(p, dir, sides)) - 0.05f * r - (ShelledSpot(q, p) ? 1 : 0); if (score > bs) { bs = score; best = p; }
             }
         }
         if (best == post) return;
@@ -328,6 +328,16 @@ public sealed partial class BattleSim
         q.PostX[m] = best.X; q.PostZ[m] = best.Y; var node = _g.NodeOn(best.X, best.Y); q.PostNode[m] = node == Footing.Nowhere ? -1 : node; q.PostYaw[m] = float.NaN; PostsFresh(q);
         if ((uint)i < (uint)_careKind.Length) _careKind[i] = CareNone; // his own cover spot was for the old place
         if (_task[i].Duty == Duty.Hold) { _task[i].X = best.X; _task[i].Z = best.Y; _task[i].Node = q.PostNode[m]; }
+    }
+
+    /// <summary>Plan 05 L8: the sides the sergeant has men watching (bits: 0 front, 1 left, 2 right, 3 rear); the front always.</summary>
+    private static int SidesWatched(Squad q) { var m = 1; for (var s = 0; s < q.PlanSector.Length; s++) m |= 1 << Math.Min(3, (int)q.PlanSector[s]); return m; }
+    /// <summary>Plan 05 L8: cover scored against every side watched: the least of them, so a place good only to the front loses to one good all round when bugs are on the flank.</summary>
+    private float SidesScore(Vector2 p, Vector2 front, int sides)
+    {
+        var best = Score(p.X, p.Y, front); if (sides == 1) return best;
+        if ((sides & 2) != 0) best = MathF.Min(best, Score(p.X, p.Y, new Vector2(-front.Y, front.X))); if ((sides & 4) != 0) best = MathF.Min(best, Score(p.X, p.Y, new Vector2(front.Y, -front.X))); if ((sides & 8) != 0) best = MathF.Min(best, Score(p.X, p.Y, -front));
+        return best;
     }
 
     /// <summary>Plan 05 L4: a machine gun's post scored for fire across the front: the better of the cover facing sergeant.gunSlant either side of the front.</summary>
@@ -363,7 +373,7 @@ public sealed partial class BattleSim
     /// puts one in (he throws it in his own tick, Kit.cs). Engineers set a charge on it as on a burrow.</summary>
     private void Holes(Squad q)
     {
-        var k = q.I; if ((uint)k >= (uint)_sgHoleAt.Length || _sgHoleBy[k] >= 0 || _tick - _sgHoleAt[k] < Sg.HoleEvery * ISimView.TicksPerSecond || q.Near + q.Inside > 0) return;
+        var k = q.I; if ((uint)k >= (uint)_sgHoleAt.Length || (uint)k >= (uint)_sgHoleBy.Length || _sgHoleBy[k] >= 0 || _tick - _sgHoleAt[k] < Sg.HoleEvery * ISimView.TicksPerSecond || q.Near + q.Inside > 0) return;
         var ax = float.IsNaN(_sgAreaX[k]) ? q.X : _sgAreaX[k]; var az = float.IsNaN(_sgAreaZ[k]) ? q.Z : _sgAreaZ[k]; var area = MathF.Max(5, Sg.Area); var reach = MathF.Max(0, Sg.HoleReach); if (reach <= 0) return;
         foreach (var s in _w!.Buildings)
         {

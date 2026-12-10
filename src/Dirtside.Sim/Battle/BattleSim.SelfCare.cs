@@ -41,7 +41,7 @@ public sealed partial class BattleSim
     /// <summary>A new order ends a fall back of its own (called wherever an order is carried out).</summary>
     private void NotFellBack(Squad q) { if ((uint)q.I < (uint)_fellBack.Length) _fellBack[q.I] = false; }
     /// <summary>On arrival of a fall back it made by itself: Hold, until the next order (from Bounds).</summary>
-    private void HoldWhereFell(Squad q) { if (q.Order == Order.FallBack && (uint)q.I < (uint)_fellBack.Length && _fellBack[q.I]) { _fellBack[q.I] = false; q.Holds = true; } }
+    private void HoldWhereFell(Squad q) { if (q.Order == Order.FallBack && (uint)q.I < (uint)_fellBack.Length && _fellBack[q.I]) { _fellBack[q.I] = false; q.Holds = true; WantMerge(q); /* v0.3.1 (plan 05 L6): a remnant may now join a squad near by */ } }
 
     /// <summary>Each tick, one thread (from <see cref="Queues"/>): room made once, the dangers every quarter second, the lanes every half, the hopeless look once a second.</summary>
     private void SelfCareTick()
@@ -49,7 +49,7 @@ public sealed partial class BattleSim
         var n = FirstBug; if (_careX.Length != n) { _careX = new float[n]; _careZ = new float[n]; _careUntil = new float[n]; _duckUntil = new float[n]; _careKind = new byte[n]; _careFor = new int[n]; _careAt = new int[n]; Array.Fill(_careAt, -100000); }
         BaseSize(); AssignSize(); FootSize(); // v0.3.1 (plan 05 2.1): the base layer's room (BattleSim.FootBase.cs)
         if (_fellAt.Length != Infantry) { _fellAt = new int[Infantry]; Array.Fill(_fellAt, -100000); } if (_fellBack.Length != Infantry) _fellBack = new bool[Infantry];
-        if (_tick % 5 == 0) { Dangers(); HullMarks(); /* v0.3.1 (plan 05 M-q): bugs at our vehicles' hulls */ } if (_tick % 10 == 3) Lanes(); if (_tick % ISimView.TicksPerSecond == 11) for (var k = 0; k < Infantry; k++) Hopeless(_squads[k]); if (_tick % ISimView.TicksPerSecond == 13) DefendTick(); if (_tick % ISimView.TicksPerSecond == 9) CrewTick(); if (_tick % ISimView.TicksPerSecond == 10 && _w is not null) Rallies(); /* M-f: where broken men run */ /* v0.3.1 (plan 05 H3): gun crews break and run, and come back (War/BattleSim.War.FootCrews.cs) */ // v0.1.3 (orders, #9): squads go for bugs in the base (War/BattleSim.War.Defend.cs)
+        if (_tick % 5 == 0) { Dangers(); HullMarks(); /* v0.3.1 (plan 05 M-q): bugs at our vehicles' hulls */ } if (_tick % 10 == 3) Lanes(); if (_tick % ISimView.TicksPerSecond == 11) for (var k = 0; k < Infantry; k++) Hopeless(_squads[k]); if (_tick % ISimView.TicksPerSecond == 13) DefendTick(); if (_tick % ISimView.TicksPerSecond == 9) CrewTick(); if (_tick % ISimView.TicksPerSecond == 10 && _w is not null) { Rallies(); Remnants(); } /* M-f: where broken men run */ /* v0.3.1 (plan 05 H3): gun crews break and run, and come back (War/BattleSim.War.FootCrews.cs) */ // v0.1.3 (orders, #9): squads go for bugs in the base (War/BattleSim.War.Defend.cs)
         SergeantTick(); // v0.1.2 (sergeant W5): kit, Give orders, squads told onto a bug (War/BattleSim.War.Sergeant.cs)
     }
 
@@ -165,16 +165,20 @@ public sealed partial class BattleSim
         var now = _tick * Dt; duck = _duckUntil[i] > now;
         // Who may not be moved by self-care: Hold means hold, a forced order runs until they arrive, a squad on the move goes where it is sent, and jobs of their own.
         var free = !q.Holds && !q.Forced && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack) && t.Duty == Duty.Hold && q.Enter < 0 && q.Truck < 0 && i != _steerI;
-        if (!free) { _careKind[i] = CareNone; _duckUntil[i] = 0; duck = false; return false; }
+        // v0.3.1 (plan 05 L9): the halted half of a bounding squad still steps out of our own lanes of fire (never a man on the move: a column would zigzag).
+        var halted = _w is not null && !free && !q.Holds && !q.Forced && q.Order is Order.Reinforce or Order.Counter && t.Duty == Duty.Hold && q.Enter < 0 && q.Truck < 0 && i != _steerI && !IsAlone(i);
+        if (!free && !halted) { _careKind[i] = CareNone; _duckUntil[i] = 0; duck = false; return false; }
+        if (halted && _careKind[i] is not (CareNone or CareLane)) _careKind[i] = CareNone;
         if (_careKind[i] != CareNone && (_careFor[i] != q.Since || _careKind[i] is CareDanger or CareLane && _careUntil[i] < now)) _careKind[i] = CareNone; // a new order, or the danger is over: back to his post
         if (think)
         {
             var trench = b.InTrench; var every = _tick - _careAt[i] >= sc.Every * ISimView.TicksPerSecond;
-            // v0.3.1 (plan 05 H1): getting out of a blast, gas or fire is the base layer's, for every man on foot (BattleSim.Base.cs); here only lanes, wet feet and cover.
+            // v0.3.1 (plan 05 H1): getting out of a blast, gas or fire is the base layer's, for every man on foot (BattleSim.FootBase.cs); here only lanes, wet feet and cover.
             if (_careKind[i] != CareDanger && every)
             {
                 var lane = trench ? Vector2.Zero : InLane(i, b.X, b.Z);
                 if (lane != Vector2.Zero) { var to = new Vector2(b.X, b.Z) + lane * (sc.Lane * 2 + 0.5f); if (!_g.Stuck(to.X, to.Y) && !InDanger(to.X, to.Y)) Care(i, q, to, CareLane, now + 2); }
+                else if (halted) { }
                 else if (_w is not null && Here(i, q, t) is var spot && IsFlooded(spot.X, spot.Y)) { if (Cover(i, ref b, q, spot, sc, true) is { } dry) Care(i, q, dry, CareDry, float.MaxValue); }
                 else if (_careKind[i] == CareNone && OutOfCover(b) && (b.Press > sc.Crouch || q.Crowd > 0) && Cover(i, ref b, q, new Vector2(t.X, t.Z), sc, false) is { } cover) Care(i, q, cover, CareCover, float.MaxValue);
             }
@@ -196,7 +200,7 @@ public sealed partial class BattleSim
         for (var turn = 0; turn < 7; turn++)
         {
             var a = (turn + 1) / 2 * 0.6f * (turn % 2 == 0 ? 1 : -1); float c = MathF.Cos(a), s = MathF.Sin(a); var d = new Vector2(away.X * c - away.Y * s, away.X * s + away.Y * c); var at = mid + d * far;
-            if (_g.Stuck(at.X, at.Y) || InDanger(at.X, at.Y)) continue; var score = -turn * 0.01f;
+            if (_g.Stuck(at.X, at.Y) || InDanger(at.X, at.Y)) continue; var score = -turn * 0.01f - (_w is not null && PostNear(at, OpenGap(q), -1, -1) ? 0.5f : 0); // M-k step 4: not onto another man's place
             if (gas) score += Vector2.Dot(d, back); else if (_w is not null && IsDug(at.X, at.Y) && !IsFlooded(at.X, at.Y)) score += 1;
             if (score > best) { best = score; to = at; }
         }
@@ -245,7 +249,7 @@ public sealed partial class BattleSim
     /// AI commander or the computer player runs is sent back by the commander (its seat), which keeps the rest of its line.</summary>
     private void Hopeless(Squad q)
     {
-        var sc = _d.SelfCare; if (sc is null || q.Able == 0 || q.Holds || q.Forced || q.Enter >= 0 || q.Truck >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers)) return;
+        var sc = _d.SelfCare; if (sc is null || q.Able == 0 || q.Holds || q.Forced || q.Enter >= 0 || q.Truck >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers) || _w is null && !q.Player) return; // the first battle's own commander keeps its squads
         if (q.WantsBack && q.Order != Order.FallBack && _tick - _fellAt[q.I] >= sc.Rest * ISimView.TicksPerSecond) { q.WantsBack = false; AideBack(q.I, 0); } // the commander may use it again
         if (q.Band >= 0 && q.Band != q.I || q.Order is Order.Reinforce or Order.Counter or Order.FallBack || _tick - _fellAt[q.I] < sc.Rest * ISimView.TicksPerSecond) return;
         if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return;
