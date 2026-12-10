@@ -48,12 +48,23 @@ public sealed partial class PlayApp
     /// <summary>The war has ended: an online war by its link (Over; the guest's Closed: the host's game is gone), any other by the rules.</summary>
     private bool WarOver => _link is { State: MatchState.Over or MatchState.Closed } || Real is { } r && r.End != BattleEnd.None;
 
-    /// <summary>The war's files (the host's save, both notes) stay for Resume (review 1, 2): the host's game has closed (the guest's Closed), or a resumed war ended before it began
-    /// (not ready in time: no winner, no loss). A new war that never began has nothing to go on with: its notes go.</summary>
-    private static bool KeepFiles(IMatchLink l) => l.State == MatchState.Closed || l.State == MatchState.Over && l.Winner == Dirtside.Sim.Side.Nobody && l.Start.Resume;
+    /// <summary>The war's files (the host's save, both notes) stay for Resume (review 1, 2): the host's game has closed (the guest's Closed), or a war ended with no winner after it was
+    /// played (a resumed one, or one that stepped in this run: the connection broke or was lost for good; the server keeps its record then, End "closed"). A new war that never
+    /// began has nothing to go on with: its notes go.</summary>
+    private bool KeepFiles(IMatchLink l) => l.State == MatchState.Closed || l.State == MatchState.Over && l.Winner == Dirtside.Sim.Side.Nobody && (l.Start.Resume || Began);
 
-    /// <summary>The war ended before it began (not ready in time): no winner, and it doesn't count.</summary>
-    private static bool NotBegun(IMatchLink l) => l.State == MatchState.Over && l.Winner == Dirtside.Sim.Side.Nobody;
+    /// <summary>The war ended with no winner before it stepped in this run (not ready in time, other game files): it doesn't count, and both go back to the lobby.</summary>
+    private bool NotBegun(IMatchLink l) => l.State == MatchState.Over && l.Winner == Dirtside.Sim.Side.Nobody && !Began;
+
+    /// <summary>v0.3 review: the online war stepped in this run (its tick moved on from where it was shown).</summary>
+    private bool Began => _sim is { } s && s.Tick > _onlineShownTick;
+    private long _onlineShownTick;
+
+    /// <summary>v0.3 review: why a war ended with no winner, in a player's words ("" when it simply never began): the link's EndWords (docs/ONLINE.md section 8).</summary>
+    private static string NoWinnerWords(IMatchLink l) => (l is WarLink { Inner: MatchLink m } ? m.EndWords : "") switch
+    {
+        "files" => "Your game files differ from theirs.", "broken" => "Connection broken.", "lost" => "Connection lost.", _ => "",
+    };
 
     /// <summary>The window's clock in seconds (chat lines and timers are on it).</summary>
     private double Now => _clock.Elapsed.TotalSeconds;
@@ -78,7 +89,7 @@ public sealed partial class PlayApp
         else if (start.Role == OnlineRole.Guest && _sim is RemoteWar remote) { inner = remote; frame = remote.Frame; }
         else throw new InvalidOperationException($"The online war is not what a {start.Role} makes.");
         _link = new WarLink(inner, frame); _online = new OnlineWarPart(_link, start); _online.UseKeys(c.Map);
-        _due = _time; _overSeen = _againBegun = _toLobby = false; _onlineSavedTick = _sim?.Tick ?? 0; _endState = MatchState.Waiting; _onlineEndSeen = false; c.Speed = 1;
+        _due = _time; _overSeen = _againBegun = _toLobby = false; _onlineSavedTick = _onlineShownTick = _sim?.Tick ?? 0; _endState = MatchState.Waiting; _onlineEndSeen = false; c.Speed = 1;
         GameLog.Say(Area.Game, $"Online war {start.Match}: {start.Role}, playing {start.Side} against {start.Opponent}, planet {start.Planet} ({start.Size}){(start.Resume ? ", resumed" : "")}");
         StartKeeper();
     }
@@ -87,6 +98,9 @@ public sealed partial class PlayApp
     private void StopOnline()
     {
         StopKeeper(); if (_link is null) return; var pipe = _link.Start.Pipe;
+        // v0.3 review: the game is closing (Quit after "Leaving counts as a loss", or the host's End): what waits to be sent (Leave, End) goes out first, for at most two seconds.
+        // Otherwise the process ends before the pipe's own task sends it, and the other player waits out the whole rejoin time for a war that was already decided.
+        if (_window.ShouldClose) { var until = Stopwatch.GetTimestamp() + 2 * Stopwatch.Frequency; while (pipe.Waiting > 0 && Stopwatch.GetTimestamp() < until) Thread.Sleep(20); }
         try { _host?.Dispose(); } catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { GameLog.Say(Area.Game, "WRONG: the online war's link would not close: " + e.Message); }
         try { pipe.Dispose(); } catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { GameLog.Say(Area.Game, "WRONG: the match connection would not close: " + e.Message); }
         _host = null; _link = null; _online = null;
@@ -119,7 +133,7 @@ public sealed partial class PlayApp
         {
             _overSeen = true; GameLog.Say(Area.Game, $"The online war has ended: {l.Winner} won ({l.EndWhy})"); if (!KeepFiles(l)) EndFiles();
             // not ready in time (docs/ONLINE.md 9): both games go back to the lobby by themselves, and it doesn't count
-            if (NotBegun(l) && !_toLobby) { _toLobby = true; ToLobby(); _menu.Trouble = "The war did not begin. It doesn't count."; return; }
+            if (NotBegun(l) && !_toLobby) { var why = NoWinnerWords(l); _toLobby = true; ToLobby(); _menu.Trouble = why == "Your game files differ from theirs." ? why : "The war did not begin. It doesn't count."; return; }
         }
         if (l.Next is { } next && !_againBegun) { _againBegun = true; GameLog.Say(Area.Game, "Again: the next war begins"); NoteAgain(next); BeginOnline(next); }
     }
@@ -267,7 +281,11 @@ public sealed partial class PlayApp
     {
         var them = start.Opponent is { Length: > 0 } n ? n : "Your opponent"; var time = Saves.Hours((_sim?.Tick ?? 0) / (double)ISimView.TicksPerSecond); _againWords = $"{them} wants to play again.";
         if (l.State == MatchState.Closed) { _endTitle = "The war ends here"; _endLine = $"{them}'s game has closed. War time {time}."; }
-        else if (l.Winner == Dirtside.Sim.Side.Nobody) { _endTitle = "The war ends here"; _endLine = "The war did not begin. It doesn't count."; } // only the ready timeout ends a war without a winner (docs/ONLINE.md 9), a resumed one too
+        else if (l.Winner == Dirtside.Sim.Side.Nobody) // the ready timeout or other game files before it began; a broken or lost connection after (docs/ONLINE.md 8, 9)
+        {
+            var why = NoWinnerWords(l); _endTitle = "The war ends here";
+            _endLine = Began ? $"{(why.Length > 0 ? why : "The war stopped.")} It doesn't count. Resume it later from the lobby. War time {time}." : why.Length > 0 && !why.StartsWith("Connection", StringComparison.Ordinal) ? why : "The war did not begin. It doesn't count.";
+        }
         else
         {
             var won = l.Winner == start.Side; _endTitle = won ? "You have won" : "You have lost";
