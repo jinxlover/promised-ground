@@ -14,7 +14,8 @@
       { "name": "flame", "shown": "Flame bugs",   "after": "soak",  "meleeLost": 900, "settle": 300, "points": 80 },
       { "name": "gas",   "shown": "Gas grenades", "after": "smoke", "humansHome": 8, "settle": 180, "points": 60 },
       { "name": "he",    "shown": "HE grenades",  "after": "gas",   "meleeLost": 2000, "humansHome": 25, "settle": 180, "points": 120 },
-      { "name": "beneath", "shown": "Coming up beneath", "breachLost": 300, "settle": 240, "points": 60 }
+      { "name": "beneath", "shown": "Coming up beneath", "breachLost": 300, "settle": 240, "points": 60 },
+      { "name": "sky", "shown": "Bomber bugs", "after": "smoke", "farLost": 250, "settle": 300, "points": 100, "growth": 3 }
     ],
     "carry": { "markReach": 30, "quietReach": 120, "calm": 20 },
     "tunnel": { "_": "Tunnels and bug holes (Build 4; v0.1.2 bugs W1: a Tunnel bug burrows from one hole and comes up at the other, within reach m; the two stay joined: bugs go through in through s, at most inside at once, if it saves saves of the walk; at most pairs pairs, most dug at once; digFood food each 100 m). Before any hit it keeps out of the longest small-arms reach in weapons.json (the marksman's most)", "most": 24, "speed": 1.5, "outside": 30, "underChance": 0.35, "feel": 40, "openWithin": 8, "warn": 4, "pour": 6, "crushed": 0.5, "tremor": 80, "tremorBlur": 25, "postHears": 600, "postBlur": 5, "share": 0.34, "hole": 3.5, "lasts": 180, "rise": 0.8, "heaveSize": 6, "walkOut": 3, "reach": 900, "through": 5, "inside": 120, "saves": 0.25, "pairs": 24, "digFood": 30 },
