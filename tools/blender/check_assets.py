@@ -673,6 +673,9 @@ PLACE_PIECES |= {"warren_eggs", "warren_eggs_broken", "warren_young", "warren_yo
 # v0.3.2 (v032-field): the land mine's three states, the fall-back flag and the flare rising and hanging, pieces drawn on their own (FieldDraw.cs)
 PLACE_CLASS.update({k: "small" for k in ("land_mine_armed", "land_mine_found", "land_mine_hole", "fallback_flag", "flare_rising", "flare_hanging")})
 PLACE_PIECES |= {"land_mine_armed", "land_mine_found", "land_mine_hole", "fallback_flag", "flare_rising", "flare_hanging"}
+# v0.3.2 (v032-orbit, tools/blender/war/build_drops.py): the drops from orbit as they stand, and the ammunition drop's bay pieces (no ruin of their own)
+PLACE_CLASS.update({"drop_crate": "medium", "kit_crate": "medium", **{k: "medium" for k in ("drop_crate_box", "drop_crate_cartridges", "drop_crate_shells", "drop_crate_rockets")}})
+PLACE_PIECES |= {"drop_crate_box", "drop_crate_cartridges", "drop_crate_shells", "drop_crate_rockets"}
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 

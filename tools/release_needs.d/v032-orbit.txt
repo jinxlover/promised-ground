@@ -1,0 +1,21 @@
+# v0.3.2 (v032-orbit, G01): calls from orbit. The rounds and the bombing craft (Effects/FxRounds.cs loads every model of its list at start), the two drops as they stand.
+assets/models/round_orbit_shell.glb
+assets/models/round_flight_bomb.glb
+assets/models/round_marker.glb
+assets/models/round_drop_crate.glb
+assets/models/round_kit_crate.glb
+assets/models/flight_craft.glb
+assets/textures/models/round_orbit_shell/body/*
+assets/textures/models/round_flight_bomb/body/*
+assets/textures/models/round_marker/body/*
+assets/textures/models/round_drop_crate/body/*
+assets/textures/models/round_kit_crate/body/*
+assets/textures/models/flight_craft/body/*
+assets/places/drop_crate.place
+assets/places/drop_crate_ruin.place
+assets/places/drop_crate_box.place
+assets/places/drop_crate_cartridges.place
+assets/places/drop_crate_shells.place
+assets/places/drop_crate_rockets.place
+assets/places/kit_crate.place
+assets/places/kit_crate_ruin.place

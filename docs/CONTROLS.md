@@ -406,6 +406,19 @@ T on a bunker of ours (on one of its men, or the mouse on it): the **machine gun
 **The Ox's shells.** Its panel: **Piercing**, **Blast**, **Smoke**. None lit: the crew choose (piercing for Shield and Tunnel bugs, blast for the rest, never smoke). Click one: they load it from now on; click the lit one: the crew's choice again. Shift+G on an Ox now fires smoke rounds on the spot. In its gunner's sight **Q** or the wheel steps the kind; changing the round in the breech takes half a reload ("Changing shells").
 
 ### 1h.5 v032-orbit: calls from orbit
+Four call tiles stand against the small map's right edge (only for the side playing the ship, in a war). Each shows its picture, its key number, and the time left until it is ready; grey when it can't be called (the tip says why and what it costs).
+
+| Key or click | What it does |
+|---|---|
+| **Y** (Classic) / **Caps Lock** (W A S D) | Lights the bar (again: puts it away). Puts the guns' aim away |
+| **1** to **4** while the bar is lit | Picks a call (the group keys don't see them then) |
+| Click a tile | Picks that call, lit or not |
+| Left click on the ground | Calls it there. Orbital shelling, Ammunition drop, Weapon drop: a click |
+| Press and drag | Bombing run: press where the run starts, drag the way it goes (a short drag: away from the ship) |
+| **Shift** with the click | Keeps the call in hand |
+| Right click or **Esc** | Puts the call away. **G** (artillery) also does |
+
+With a call in hand the ground shows where it lands, the man who will point it out, red rings on ours inside, and the seconds (or why not, in red). Once called, the nearest of our men who can see the spot points it out; the ship drops an orange smoke canister there, and a ring fills until it lands. Ours inside are hit too. If nobody can see the spot any more before the canister falls, it is called off and paid back. The bug player sees the smoke and the ring too.
 
 ### 1h.6 v032-bugs: the bug player's Summon and Patrol
 

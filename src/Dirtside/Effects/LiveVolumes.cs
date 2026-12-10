@@ -165,6 +165,10 @@ public sealed class LiveVolumes : VolumePass.IFeed
         Lasting(black ? _blaze : _white, at - new Vector3(0, 0.2f, 0), black ? Math.Clamp(size / 4f, 0.25f, 3f) : Math.Clamp(size / 6f, 0.4f, 2.5f), d.Range(0.85f, 1.15f), seconds, start, owner,
             black ? new Vector3(0.9f) : Vector3.One, black ? 0 : 1, black ? 0.28f : 0.22f, 0, black ? 0.17f : 0.25f, ref d, haze: haze);
 
+    /// <summary>v0.3.2 (v032-orbit): the marker's orange smoke: the white smoke tinted, standing tall and narrow, and nothing lingering after it (it means one thing: a call is coming).</summary>
+    public bool Marker(Vector3 at, float size, float seconds, Vector3 tint, double start, ref Sim.Dice d) =>
+        Lasting(_white, at - new Vector3(0, 0.2f, 0), Math.Clamp(size / 6f, 0.4f, 2.5f), d.Range(0.85f, 1.15f), seconds, start, -1, tint, 1, 0.22f, 0, 0.12f, ref d, tall: 1.8f, haze: false);
+
     /// <summary>Gas that lasts: the white smoke, pale straw, flattened and low.</summary>
     public bool Gas(Vector3 at, float size, float seconds, double start, int owner, ref Sim.Dice d) =>
         Lasting(_white, at - new Vector3(0, 0.45f, 0), Math.Clamp(size / 6f, 0.4f, 2.5f), d.Range(0.7f, 0.9f), seconds, start, owner, new Vector3(0.95f, 0.92f, 0.72f), 1, 0.22f, 0, 0.25f, ref d, tall: 0.45f);

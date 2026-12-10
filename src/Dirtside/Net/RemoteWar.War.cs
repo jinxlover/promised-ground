@@ -156,7 +156,9 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     public int GroupOf(int body) { var i = BodyAt(body); return i < 0 ? -1 : _vg[i]; }
     private int BodyAt(int id) { int lo = 0, hi = _vn - 1; while (lo <= hi) { var mid = (lo + hi) >> 1; var x = _vb[mid].Id; if (x == id) return mid; if (x < id) lo = mid + 1; else hi = mid - 1; } return -1; }
 
-    public FireGuess Guess(in Order fire) { var w = _ask.Begin(AskKind.Guess); FrameWriter.OrderBody(w, fire); return Read(_ask.Answer(Clock), static r => r.One<FireGuess>(), default); }
+    public FireGuess Guess(in Order fire) { var w = _ask.Begin(AskKind.Guess); FrameWriter.OrderBody(w, fire); return Read(_ask.Answer(Clock), static r => r.One<FireGuess>(), FireNotAnswered); }
+    /// <summary>v0.3.2 (v032-orbit review): no answer yet: can't, with no words (never null words: the aim writes Why).</summary>
+    private static readonly FireGuess FireNotAnswered = new(false, "", 0, 0, 0, 0, 0, 0, false, 0, 0);
     public int CopyStakes(in Order fire, Span<Vector2> into, out FireNow block)
     {
         var w = _ask.Begin(AskKind.Stakes); FrameWriter.OrderBody(w, fire); var r = _ask.Answer(Clock); block = default; if (r is null) return 0;
@@ -297,7 +299,9 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     public int CopyCallInfos(Span<CallInfo> into) => Copy(_callInfos, into);
     public int CopyCrateKits(int building, Span<KitLeftNow> into) => _crateKits.TryGetValue(building, out var kits) ? Copy(kits, into) : 0;
     public int CopyFlares(Span<FlareView> into) => Copy(_flares, into);
-    public CallGuess GuessCall(in Order call) { var w = _ask.Begin(AskMore.GuessCall); FrameWriter.OrderBody(w, call); return Read(_ask.Answer(Clock), static r => r.One<CallGuess>(), default); }
+    public CallGuess GuessCall(in Order call) { var w = _ask.Begin(AskMore.GuessCall); FrameWriter.OrderBody(w, call); return Read(_ask.Answer(Clock), static r => r.One<CallGuess>(), NotAnswered); }
+    /// <summary>No answer from the host yet for this stroke: can't, with no words (the hand gives the call to the host, which weighs it; the aim waits for the answer).</summary>
+    private static readonly CallGuess NotAnswered = new(false, "", -1, 0, 0, 0);
     public string CallWhy => "";
     public int CopyGround(Span<GroundView> into) => Copy(_groundItems, into);
     public int CopyKit(int body, Span<KitSlot> into) { var w = _ask.Begin(AskMore.Kit); w.I32(body); return ReadInto(_ask.Answer(Clock), into); }

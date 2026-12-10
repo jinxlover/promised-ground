@@ -111,12 +111,12 @@ public static class CostCard
         foreach (var g in Goods) { var n = cost[g]; if (n <= 0) continue; var one = OneOf(g, n); if (i++ < half) a = Plus(a, one); else b = Plus(b, one); }
         return (a, b);
     }
-    private static Cost Plus(in Cost a, in Cost b) => new(a.Iron + b.Iron, a.Copper + b.Copper, a.Coal + b.Coal, a.Food + b.Food, a.Howitzer + b.Howitzer, a.Mortar + b.Mortar, a.IronOre + b.IronOre, a.Rockets + b.Rockets, a.Steel + b.Steel);
+    private static Cost Plus(in Cost a, in Cost b) => new(a.Iron + b.Iron, a.Copper + b.Copper, a.Coal + b.Coal, a.Food + b.Food, a.Howitzer + b.Howitzer, a.Mortar + b.Mortar, a.IronOre + b.IronOre, a.Rockets + b.Rockets, a.Steel + b.Steel, a.Cartridges + b.Cartridges, a.Shells + b.Shells); // v0.3.2 (v032-orbit): ammunition in a price (a drop)
     /// <summary>One good alone as a price, to draw one item of a tile's row.</summary>
     private static Cost OneOf(Good g, int n) => g switch
     {
         Good.Iron => new(n, 0, 0, 0), Good.Copper => new(0, n, 0, 0), Good.Coal => new(0, 0, n, 0), Good.Food => new(0, 0, 0, n), Good.Howitzer => new(0, 0, 0, 0, Howitzer: n), Good.Mortar => new(0, 0, 0, 0, Mortar: n),
-        Good.IronOre => new(0, 0, 0, 0, IronOre: n), Good.Rockets => new(0, 0, 0, 0, Rockets: n), Good.Steel => new(0, 0, 0, 0, Steel: n), _ => default,
+        Good.IronOre => new(0, 0, 0, 0, IronOre: n), Good.Rockets => new(0, 0, 0, 0, Rockets: n), Good.Steel => new(0, 0, 0, 0, Steel: n), Good.Cartridges => new(0, 0, 0, 0, Cartridges: n), Good.Shells => new(0, 0, 0, 0, Shells: n), _ => default, // v0.3.2 (v032-orbit): a drop's price
     };
     /// <summary>v0.1.3 (playtest #28, #31, #38): a tile's price in as many lines as it needs (<see cref="PriceLines"/>), each line in the middle of the tile. Returns the height used.</summary>
     private static float TilePrice(IUi ui, Vector2 at, float width, in Cost cost, Func<Good, int>? have, Func<string, float, float>? measure, Func<string, bool>? has)

@@ -18,10 +18,13 @@ public sealed partial class BattleData
     /// <summary>war.json overhead (v032-orbit): at most Most calls on their way; Mark: s a man points before the canister falls; MarkerFall: s it falls; SmokeWide, SmokeAfter: the orange smoke's width (m)
     /// and how long it stands after the last landing (s). Sky*: where orbital rounds come from (the ship's bearing, degrees; across per metre down; the height they leave; their fall in s). Flight*: the bombing
     /// craft (height and speed over the line, craft in a vee, the gap between them, m before and after the line they are drawn, the dive m). Crush*: a drop crushes within CrushR m, with
-    /// that damage and penetration. Scorch: burnt ground as the crater's radius times this. BugDanger: the near danger written over a ring for the Hive's bugs. Clear: m beyond a ring our men step out to.</summary>
+    /// that damage and penetration. Scorch: burnt ground as the crater's radius times this. BugDanger: the near danger written over a ring for the Hive's bugs. Clear: m beyond a ring our men step out to.
+    /// v032-orbit review: MarkHeld: s the pointing man may be kept from it (pinned, ducking) before the next who sees it takes over; MarkMost: s a call may wait to be pointed out in all
+    /// before it is called off and paid back; OffShown: s "Called off" stands on the ground.</summary>
     public sealed record OverheadData(int Most = 4, float Mark = 3, float MarkerFall = 2.5f, float SmokeWide = 6, float SmokeAfter = 10, float SkyYaw = 250, float SkySlant = 0.3f, float SkyHeight = 900,
         float SkyFall = 3, float FlightHeight = 70, float FlightSpeed = 90, int FlightCraft = 3, float FlightGap = 10, float FlightIn = 1200, float FlightOut = 1200, float FlightDive = 400,
-        float CrushR = 1.6f, float CrushDamage = 4000, float CrushPen = 6, float Scorch = 1.5f, float BugDanger = 2, float Clear = 6);
+        float CrushR = 1.6f, float CrushDamage = 4000, float CrushPen = 6, float Scorch = 1.5f, float BugDanger = 2, float Clear = 6,
+        float MarkHeld = 18, float MarkMost = 60, float OffShown = 3);
 
     /// <summary>war.json calls (v032-orbit): one call from orbit. Kind: shelling, bombing, supply, weapons. Cooldown, Delay (s of smoke); Radius (a click's circle) or Length (a bombing run's line);
     /// Rounds of Kg over Over s, each Damage, Pen, VsBuildings, Spread (m scatter), leaving a fire (FireR m, FireSeconds, FireHot); the price Iron, Shells, Coal; a supply drop's fill

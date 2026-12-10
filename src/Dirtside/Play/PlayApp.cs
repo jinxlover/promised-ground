@@ -242,7 +242,7 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>v0.1.5: the menu's Spectate battle (data/spectate.json): nobody plays it.</summary>
     public void Spectate() { if (OnlineOn) return; Begin(new PlaySetup(0, 0, 0) { Spectate = true }); } // v0.3: never out of an online war (its menu has no Spectate; Leave the war first)
     /// <summary>v0.1.5: the parts a spectate battle has: those that only show (what is known of the land, the signs when the view is wide). None that commands, builds or cheats.</summary>
-    public static readonly Type[] Watching = [typeof(WarSight), typeof(WarMarks)];
+    public static readonly Type[] Watching = [typeof(WarSight), typeof(WarMarks), typeof(CallMarks) /* v0.3.2 (v032-orbit): calls from orbit on the ground */];
     /// <summary>v0.3: the parts an online war doesn't have: the balance panel (F1, F2) and the developer panel (F12: cheats, show all). The rules must stay the same on both PCs.
     /// Ctrl+F12, the problem report, stays (PlayApp.Keys).</summary>
     public static readonly Type[] OfflineOnly = [typeof(SettingsPart), typeof(DevPart)];

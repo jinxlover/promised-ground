@@ -562,6 +562,7 @@ def wanted(war):
         if r.get("makes", "none") == "none": want["card.recipe." + r["name"]] = f"recipe {r['name']}"
         else: want["good." + r["makes"]] = f"recipe {r['name']}"
     for k in war["kits"]: want["kit." + k["name"]] = f"kit {k['name']}"
+    for c in war.get("calls", []): want["call." + c["name"]] = f"call {c['name']}"  # v0.3.2 (v032-orbit): every call from orbit has its tile picture
     for g in goods_in_code(): want["good." + g] = f"good {g}"
     for k in MARKS: want["mark." + k] = f"mark {k}"
     for o in orders_in_use(): want[o] = f"button {o}"

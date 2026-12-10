@@ -115,6 +115,8 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                     _volumes.Gas(c.Place(h.X, h.Z, h.Lift), h.Size > 0 ? h.Size * 2 : 9, h.What > 0 ? h.What : 30, at, h.Body, ref _d); break;
                 case HappeningKind.Heave: Heave(c, h, at); break; // Build 4 (tunnels): the ground heaves over a tunnel, then breaks open
                 case HappeningKind.Plough: Plough(c, h, at); break; // Build 5 (item 35): a Plough's scoop bites or dumps
+                case HappeningKind.Marker: _volumes.Marker(c.Place(h.X, h.Z, 0.2f), h.Size > 0 ? h.Size : 6, h.What > 0 ? h.What : 30, MarkerTint(c), at, ref _d); break; // v0.3.2 (v032-orbit): a call is coming here
+                case HappeningKind.Dropped: Dropped(c, h, at); break; // v0.3.2 (v032-orbit): a drop from orbit lands
             }
         }
         Digging(c); Crumbs(c, bodies); Wedge(c, bodies); VehicleSmoke(c, bodies, war); _bolts.Night = war?.Night ?? 0;
@@ -187,6 +189,17 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     /// <summary>Build 5 (item 35, AD 6): a Plough's scoop. The bite (What 1): a burst of dust at the cut's end and three to five clods kicked up along the arm (on the surface, a
     /// building or a bank line: dust only). The dump (What 2): a column of clods and earth falling from the scoop onto the heap over 0.4 s, and dust that drifts downwind; the heap
     /// itself rises in the ground (its Ground happening). All in the ground's dust colour.</summary>
+    /// <summary>v0.3.2 (v032-orbit): the marker's orange smoke (planet.json look markerSmoke).</summary>
+    private static Vector3 MarkerTint(LiveContext c) => (c.Sim as IChanging)?.Data.Look.MarkerSmoke is { Length: 3 } m ? new Vector3(m[0], m[1], m[2]) : new Vector3(1.0f, 0.45f, 0.12f);
+
+    /// <summary>v0.3.2 (v032-orbit): a drop from orbit lands (Size: its width): a ring of earth and dust thrown out from under it, no fire, no flash.</summary>
+    private void Dropped(LiveContext c, in Happening h, double at)
+    {
+        var ground = c.Place(h.X, h.Z, 0.1f); var r = MathF.Max(0.8f, h.Size * 0.5f); var dust = Dust(c);
+        for (var i = 0; i < 12; i++) { var a = i * MathF.Tau / 12 + _d.Range(-0.2f, 0.2f); var out_ = new Vector3(MathF.Sin(a), 0, MathF.Cos(a)); _particles.Small(2, ground + out_ * r, Vector3.Normalize(out_ + new Vector3(0, 0.45f, 0)), 0.6f + 0.2f * r, 1.2f, 0, Earth * _d.Range(0.8f, 1.2f), at + i * 0.01, ref _d); }
+        var drift = Vector3.Normalize(Wind + Vector3.UnitY * 0.4f); for (var i = 0; i < 5; i++) { var a = i * MathF.Tau / 5; _particles.Small(2, ground + new Vector3(MathF.Sin(a) * r, 0.2f, MathF.Cos(a) * r), drift, 2.4f + r, 3.5f, 0, dust * _d.Range(0.9f, 1.1f), at + 0.1 + i * 0.05, ref _d); }
+    }
+
     private void Plough(LiveContext c, in Happening h, double at)
     {
         if (h.What == 0) return; var ground = c.Place(h.X, h.Z, 0.1f); if (Vector3.DistanceSquared(ground, _c.Camera.Focus) > PloughSeen * PloughSeen) return;

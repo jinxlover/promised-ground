@@ -32,6 +32,8 @@ public sealed partial class BattleSim
     [Save.Made("measuring only")] internal long _crateBytes;
 
     private int CrateKind { get { if (_crateKind1 == 0) _crateKind1 = 1 + BuildingKind("crate"); return _crateKind1 - 1; } }
+    /// <summary>v0.3.2 (v032-orbit): an ammo crate of any kind (the plain crate, an ammunition drop): lifted, switched and drawn as one.</summary>
+    private bool IsCrate(Structure s) => KindOf(s).Does == Purpose.Crate;
     private int CrateTeam => Math.Clamp(_d.Supply.CrateTeam, 1, 4);
     private float CratePace => Math.Clamp(_d.Supply.CratePace, 0.1f, 1.5f);
     private int LiftTicks => Math.Max(1, (int)MathF.Ceiling(MathF.Max(0, _d.Supply.CrateLift) * ISimView.TicksPerSecond));
@@ -61,7 +63,7 @@ public sealed partial class BattleSim
     /// <summary>A crate carried (or being lifted or lowered) now: not a store anybody draws from, fills or fetches, and not drawn where it stood. Any thread: reads only.</summary>
     private bool Lifted(Structure s)
     {
-        if (s.Kind != CrateKind) return false; foreach (ref readonly var l in _lifts.AsSpan()) if (l.Stage >= LiftLifting && l.Crate == s.Number) return true; return false;
+        if (!IsCrate(s)) return false; /* v0.3.2 (v032-orbit): a dropped crate too */ foreach (ref readonly var l in _lifts.AsSpan()) if (l.Stage >= LiftLifting && l.Crate == s.Number) return true; return false;
     }
     /// <summary>A crate on the ground some team is on its way to fetch.</summary>
     private bool Claimed(Structure s) { foreach (ref readonly var l in _lifts.AsSpan()) if (l.Stage != LiftNone && (l.Crate == s.Number || l.Stage == LiftToStore && l.Store == s.Number)) return true; return false; }
@@ -134,7 +136,7 @@ public sealed partial class BattleSim
         var mask = (byte)(o.What & 7);
         if ((uint)o.Group < (uint)Infantry && _squads[o.Group].Band == o.Group) { for (var m = 0; m < Infantry; m++) if (_squads[m].Band == o.Group && m != o.Group) TakesOrder(o with { Group = m }); } // a band: every member's crate
         if ((uint)o.Group < (uint)Infantry) { var k = LiftOfSquad(o.Group); if (k < 0) return; ref var l = ref _lifts[k]; l.Takes = mask; if (l.Crate >= 0 && Find(l.Crate) is { Ruin: false } c) { c.Takes = mask; c.Version++; } return; }
-        if (Find(o.Group) is not { Side: Side.Humans, Ruin: false } s || s.Kind != CrateKind) return; s.Takes = mask; s.Version++;
+        if (Find(o.Group) is not { Side: Side.Humans, Ruin: false } s || !IsCrate(s)) return; s.Takes = mask; s.Version++; // v0.3.2 (v032-orbit): a dropped crate's switches too
     }
 
     /// <summary>Unload: Group a squad whose team carries a crate: they set it down at X, Z (on a supply depot: it is emptied into the depot first). False: not a carrying squad.</summary>
@@ -184,7 +186,7 @@ public sealed partial class BattleSim
         var (fx, fz, rx, rz) = CrateFrame(yaw); for (var c = 0; c < 5; c++) { float a = c == 0 ? 0 : (c < 3 ? 1 : -1) * d.HalfWide, r = c == 0 ? 0 : (c % 2 == 0 ? 1 : -1) * d.HalfDeep; if (_g.Dug(x + fx * a + rx * r, z + fz * a + rz * r)) return false; }
         foreach (var s in _w!.Buildings)
         {
-            if (s.Ruin || s.Kind == kind && Lifted(s)) continue; var k = KindOf(s); if (k.Does == Purpose.Pile || k.HalfWide <= 0) continue;
+            if (s.Ruin || IsCrate(s) && Lifted(s)) continue; /* v0.3.2 (v032-orbit): any crate carried */ var k = KindOf(s); if (k.Does == Purpose.Pile || k.HalfWide <= 0) continue;
             if (Lined(k)) { var (sn, cs) = MathF.SinCos(s.Yaw); float lx = x - s.X, lz = z - s.Z; if (MathF.Abs(lx * cs - lz * sn) < MathF.Max(k.HalfWide, 1.2f) + 1 && MathF.Abs(lx * sn + lz * cs) < s.Long / 2 + 1) return false; continue; }
             var r2 = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 0.4f; if ((s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) < r2 * r2) return false;
         }
