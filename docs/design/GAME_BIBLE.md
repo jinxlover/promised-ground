@@ -1103,6 +1103,22 @@ Shown, not said: our side marks ground to be destroyed before anything is on it,
 ### 8.40 v0.3.3 (ages): the colony's ages and the Hive's growth, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.3 contract (`E:/Dirtside-data/v033-prep/contract.md`): the track named fills its own table and nothing else in the register.*
 
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Age step** (research at the ship, Age 2 to 4) | No shape: a research card with a heavier frame and its age's number | The ship carried its colony in sections; it sends each down only when the ground below can feed and guard it. Each age opens a clear set: guns (2), heavy industry and the biggest call (3), armour (4) | The research line does nothing else meanwhile; costly |
+| **Quarters** (age 2) | A long eight-sided length of the ship's hull on four bells, its cut ends lined white, small square bunk ports lit in about half, its own ramp down from a lit door with the white band over it | The crew's decks from orbit: beds and room to build without building homes | It falls on whatever stands there, ours too; a big target the bugs know |
+| **Foundry stack** (age 3) | A squat heavy deck on six bells, two tall iron stacks in a rank that never stop smoking, pipes down its side, one orange panel at a man's shoulder, narrow amber windows low down | The ship's furnace deck: the colony is a works now | Smoke seen from far; grey ground round it |
+| **Mast** (age 4) | A 40 m iron lattice mast on a plated deck, stay wires to four anchor blocks, hard floodlights on two rings, a long plain white cloth with one orange band at the top (no emblem, no lettering), a beacon at its tip | The ship's relay and lamp mast, so the whole base is seen and seen from | The tallest thing of ours: the bugs' best target |
+| **Retro bells** (every section, as it falls and where it stands) | Four to six squat engine bells under each section, sooted, their mouths burning as it comes down | A section lands upright and slow on its own engines: no airfield, no crane, no chute | Burns and crushes the ground it lands on (ours too); stays there, cold |
+| **Landing ghost** | The section's own outline, amber, where it will stand, from the moment its step is paid | Those below must know where it will land: fair warning without an alarm (the owner banned them) | Ground kept empty for minutes ("Landing here") |
+| **Section ruins** | The hull burst to its ribs, white lining showing; the stacks down across the deck; the mast folded over its own base | Knowledge can't be bombed: the age is kept, the beds and room are lost | A grey monument that never fades |
+| **Turning place** (Meat pile, growth 2) | A low sunken oval ring of packed earth and resin, the dead laid in rows in it wrapped in pale paste and sealed with a resin seam (a few of ours among them, plain and narrow), keeper mounds on the rim, a quiet low dome at one end | The Hive gives its dead back as matter and keeps what they knew: it opens gas and coming up beneath | Grows slowly in the open; needs dead carried home, so burning the dead stops it |
+| **Hearth** (Smoke hole, growth 3) | A rib-vaulted chimney mound, the tallest of their works, copper ribs up it, a ring of squat crucible pots round its foot, oval moulds cut beside them; a dull slow breath in the pots and chimney at night | Ore and coal melted for the shells of Flame bugs: it opens flame | Breathes at night and smokes by day: easy to find and shell |
+| **Moulting hall** (Hatchery, growth 4) | The biggest and lowest: ranks of cocoons under a long ribbed shell roof on copper arches, each rank one material (iron grey, copper, coal black, pale shell), some split open, wet inside | The young take their trade here, so the Hive may hold more: it opens HE grenades | The biggest work; long to raise, in the open |
+| **Tall warrens** (existing model) | As today, two put down in the Great Comb's ring with each work | More room for a grown Hive | More to clear |
+
+Working names for the ages, a line slot for the owner (the game says "Age 1".."Age 4", from data/interface.json `ages.names`): [LINE SLOT] Relief, Reclaim, Restoring, Sacred ground.
+
 ### 8.41 v0.3.3 (pit): the Pit bug, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.3 contract (`E:/Dirtside-data/v033-prep/contract.md`): the track named fills its own table and nothing else in the register.*
 
@@ -1344,6 +1360,7 @@ Words beat pictures where they differ. **Start from ART.md's anchors, not from h
 | 5 | Striking the number, in place of the shovel ritual (section 3) | Yes |
 | 6 | Dull names for the nine peoples and the new places (4.1) | Yes, as working names |
 | 7 | The headquarters as a standing ship with a wall of drawers (8.6) | Yes. It shows where people come from, and how many are left, without a word |
+| 8 | v0.3.3 (ages, 8.40): the ages' names, a [LINE SLOT] for the owner to write or clear (Relief, Reclaim, Restoring, Sacred ground are working names) | The game says "Age 1".."Age 4" until then (data/interface.json `ages.names`) |
 
 ## Where the real facts came from
 - **Pinnacles and pointed arches:** [Pinnacle](https://en.wikipedia.org/wiki/Pinnacle), [Washington National Cathedral](https://cathedral.org/discover/art-architecture/gothic-architecture-101/), [Smarthistory](https://smarthistory.org/gothic). Search summaries, not engineering papers.

@@ -11,6 +11,9 @@ namespace Dirtside.Sim.Battle;
 // The computer Hive grows by itself between its attacks, keeping growths.reserve food back; the bug player grows with OrderKind.Grow from the Grow bar. One thread. Nothing allocated per tick.
 public sealed partial class BattleSim
 {
+    /// <summary>Where a work is put when hive.json gives no "at": metres from the Great Comb, least and most.</summary>
+    private static readonly float[] GrowRing = [140f, 320f];
+
     /// <summary>A bug building kind of the Hive's grown works (Purpose.Growth).</summary>
     private bool GrowthKind(int kind) => (uint)kind < (uint)_d.Buildings.Length && _d.Buildings[kind].Whose == Side.Bugs && _d.Buildings[kind].Does == Purpose.Growth;
 
@@ -33,7 +36,7 @@ public sealed partial class BattleSim
         if (PersonBugs || On(CheatKind.CommandBugs) || w.Hive.Ruin) return;
         if (NextGrowth() is not { } row) return; var kind = BuildingKind(row.Building); if (kind < 0) return; var c = _d.Buildings[kind].Cost; var reserve = (int)MathF.Ceiling(MathF.Max(0, Gw.Reserve));
         var can = m.Growing < 0 && m.BodiesHome >= row.Dead && (_tick - m.GrowLostAt) * Dt >= Gw.Again && (m.Now is null || m.Now.Phase == HiveAttack.Ended) && CanPay(Side.Bugs, c with { Food = c.Food + reserve });
-        if (!Noticed(GrowClock, can)) return; var at = row.At is { Length: >= 2 } a ? a : [140f, 320f];
+        if (!Noticed(GrowClock, can)) return; var at = row.At is { Length: >= 2 } a ? a : GrowRing;
         var put = Raise(row.Building, w.Hive.X, w.Hive.Z, a0(at), MathF.Max(a0(at), at[1])); if (put is null) return; m.Growing = put.Number; Think($"Grows a {_d.Buildings[put.Kind].Shown.ToLowerInvariant()}", put.X, put.Z);
         static float a0(float[] at) => MathF.Max(0, at[0]);
     }
@@ -68,7 +71,7 @@ public sealed partial class BattleSim
         if (m.Growing >= 0 && Find(m.Growing) is { Ruin: false, Built: < 1 }) return "growing";
         if (NextGrowth() is not { } row || BuildingKind(row.Building) != o.What) return "growth";
         if (m.BodiesHome < row.Dead) return "dead";
-        var at = row.At is { Length: >= 2 } a ? a : [140f, 320f]; float dx = o.X - w.Hive.X, dz = o.Z - w.Hive.Z; var d2 = dx * dx + dz * dz; if (d2 < at[0] * at[0] || d2 > at[1] * at[1]) return "ring";
+        var at = row.At is { Length: >= 2 } a ? a : GrowRing; float dx = o.X - w.Hive.X, dz = o.Z - w.Hive.Z; var d2 = dx * dx + dz * dz; if (d2 < at[0] * at[0] || d2 > at[1] * at[1]) return "ring";
         if (place && !CanBuild(o, -1).Can) return "place";
         if (!CanPay(Side.Bugs, _d.Buildings[o.What].Cost)) return "pay";
         return "";
@@ -99,7 +102,7 @@ public sealed partial class BattleSim
         Structure? s = null; if (_hive.Growing >= 0 && Find(_hive.Growing) is { Ruin: false } g && g.Kind == kind) { s = g; if (s.Built < 1) { s.Busy = 0; s.Hands = 0; s.GainNow = 0; Finish(s); } }
         if (s is null)
         {
-            var at = row.At is { Length: >= 2 } a ? a : [140f, 320f]; if (!Spot(kind, w.Hive.X, w.Hive.Z, (_tick % 628) / 100f, MathF.Max(0, at[0]), MathF.Max(at[0], at[1]), out var px, out var pz)) return "No room for it";
+            var at = row.At is { Length: >= 2 } a ? a : GrowRing; if (!Spot(kind, w.Hive.X, w.Hive.Z, (_tick % 628) / 100f, MathF.Max(0, at[0]), MathF.Max(at[0], at[1]), out var px, out var pz)) return "No room for it";
             s = Place(kind, px, pz, MathF.Atan2(px - w.Hive.X, pz - w.Hive.Z), 1); if (s is null) return "No more buildings fit";
         }
         StepGrowthsSoon(); WorkStood(s); return $"The Hive has grown the {_d.Buildings[kind].Shown}";
