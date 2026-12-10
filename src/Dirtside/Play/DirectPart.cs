@@ -23,7 +23,8 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class DirectPart : IPlayPart
 {
-    private enum Ride : byte { Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed: the cab's view, the chase camera */ Plough, /* v0.1.1 (item 10): a cargo truck, the same views */ Cargo }
+    private enum Ride : byte { Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed: the cab's view, the chase camera */ Plough, /* v0.1.1 (item 10): a cargo truck, the same views */ Cargo,
+        /* v0.3.2 (v032-guns, G06): a gun pit by hand (the aim view, then low behind the gun); a machine gun nest (the gunner's sight at a bunker's slit or on a trench's lip) */ Pit, Nest }
     /// <summary>The keys that still reach the game while driving: pause, hide, full screen, the developer's and the problem report.</summary>
     public static readonly string[] Through = ["P", "Pause", "F11", "F12", "F9"]; // and the hide key, whichever the player set (Update): F10 itself passes only while it hides
     /// <summary>What each key does while driving by default (CONTROLS.md, direct control): KeyMap.Direct's keys, then Esc and P. No key does two things; T (or the player's own "direct" key)
@@ -79,6 +80,7 @@ public sealed class DirectPart : IPlayPart
         _now = c.Battle.Steering();
         if (_now.Body < 0) { Leave(c, _now.Why.Length > 0 ? _now.Why : "Left direct control"); return; }
         if (_now.Body != _body) Adopt(c, _now.Body, true);
+        if (_ride == Ride.Nest && _now.Mode != 2) { _ride = Ride.Man; _view = DirectView.First; c.Direct = _view; Roster(c); } // v0.3.2 (v032-guns): the gun lifted off the lip: he is himself again
         if (input.Take(key)) { Cycle(c); if (_view == DirectView.None) return; }
         if (input.Take("Escape")) { Leave(c, ""); return; }
         var st = Data(c); var p = input.Pressed; Keys(c.Map);
@@ -87,6 +89,7 @@ public sealed class DirectPart : IPlayPart
         {
             var per = st.Mouse * MathF.PI / 180 * _fov / MathF.Max(1, st.Fov) * (c.Prefs is { } pf ? pf.LookSpeed / 100 : 1); _yaw = Wrap(_yaw - input.MouseMoved.X * per); _pitch = Math.Clamp(_pitch - input.MouseMoved.Y * per * (c.Prefs is { InvertLook: true } ? -1 : 1), -1.3f, 1.3f); // v0.1.2 (rtsui, B13 gap 43): look speed and invert
             if (_ride == Ride.Tank) { var o = Ox(c); _pitch = Math.Clamp(_pitch, -o.PitchDown * MathF.PI / 180, o.PitchUp * MathF.PI / 180); } // the Ox's gun dips and rises only so far (the rules hold it there too)
+            if (_ride == Ride.Nest && _now.ArcHalf > 0) { _yaw = Wrap(_now.ArcMid + Math.Clamp(Wrap(_yaw - _now.ArcMid), -_now.ArcHalf, _now.ArcHalf)); var nestPitch = Math.Clamp((st.Nest ?? Nest0).Pitch, 1, 89) * MathF.PI / 180; _pitch = Math.Clamp(_pitch, -nestPitch, nestPitch); } // v0.3.2 (v032-guns): the nest turns only across its arc (the rules hold it there too)
         }
         float Axis(string a, string b) => (input.Held.Contains(a) ? 1 : 0) - (input.Held.Contains(b) ? 1 : 0);
         var move = new Vector2(Axis(_kRight, _kLeft), Axis(_kForward, _kBack));
@@ -105,6 +108,8 @@ public sealed class DirectPart : IPlayPart
             if (p.Contains(_kGrenade)) _edge |= SteerKeys.Grenade; if (p.Contains(_kVault)) _edge |= SteerKeys.Vault; if (p.Contains(_kTube) || input.Wheel != 0) _edge |= SteerKeys.NextWeapon;
             SendSquad(c, input.MiddleDown);
         }
+        if (_ride == Ride.Pit && p.Contains(_kTube) || _ride == Ride.Tank && (p.Contains(_kTube) || input.Wheel != 0)) _edge |= SteerKeys.NextWeapon; // v0.3.2 (v032-guns): the pit's plain or smoke shells; the Ox's shell kind
+        if (_ride == Ride.Nest && p.Contains(_kVault)) _edge |= SteerKeys.Vault; // v0.3.2: Space lifts the gun off the lip
         if (p.Contains(_kReload)) _edge |= SteerKeys.Reload;
         if (_ride == Ride.Truck && p.Contains(_kVault)) _edge |= SteerKeys.Legs; // Build 5: the Sower's legs up or down (sower W3) on the Vault key; held left already fires (the ripple)
         if (_view == DirectView.Aim)
@@ -159,9 +164,9 @@ public sealed class DirectPart : IPlayPart
             var speed = _now.Word == "Prone" ? _walk * st.ProneSpeed : _now.Word == "Crouching" ? _walk * st.CrouchSpeed : b.Velocity.LengthSquared() > _walk * _walk * 1.4f ? _run : _walk; var v = b.Velocity;
             if (v.LengthSquared() > 0.04f) { v = Vector2.Normalize(v) * speed; } if (_eye == default || Vector2.DistanceSquared(_eye, at) > 9) _eye = at; else { _eye += v * dt; _eye += (at - _eye) * (1 - MathF.Exp(-st.PredictEase * dt)); }
         }
-        else _eye = at;
+        else _eye = _ride == Ride.Pit && _now.Mode == 1 ? new Vector2(_now.EyeX, _now.EyeZ) : at; // v0.3.2 (v032-guns): a pit's views are the gun's, not its layer's
         var eyeY = c.Battle.Ground(_eye.X, _eye.Y) + b.Lift; /* v0.1.4 (note 8): no fire step; in a trench the eye is the man's own, standing on the drawn floor */ var scope = (_now.Body >= 0) && Scoped; var fwd = Ahead3(_yaw, _pitch);
-        if (_ride == Ride.Man)
+        if (_ride is Ride.Man or Ride.Nest)
         {
             // Build 5 (fp W1): the look as the picture shows it: the hands' aim, plus the recoil the rules put on it (eased), plus a shake on each shot that settles (picture only).
             var h = st.Held ?? Held0; var k = 1 - MathF.Exp(-dt * 30); _kick += (new Vector2(_now.KickPitch, _now.KickYaw) - _kick) * k; _shake *= MathF.Exp(-dt / MathF.Max(0.01f, h.Settle));
@@ -190,6 +195,8 @@ public sealed class DirectPart : IPlayPart
                 var right = new Vector3(-MathF.Cos(_yaw), 0, MathF.Sin(_yaw)); var want = head + right * st.ShoulderRight - fwd * st.ShoulderBack + Vector3.UnitY * st.ShoulderUp;
                 Hold(c, hand, PullIn(c, head, want), fwd, Lens.Direct(_fov, st.FarClamp)); break;
             }
+            case (Ride.Nest, _): NestView(c, hand, st, dt, fwd, scope); break; // v0.3.2 (v032-guns, G06)
+            case (Ride.Pit, DirectView.Shoulder): PitView(c, hand, st); break;
             case (_, DirectView.Aim):
                 // The howitzer tank and the Sower: the commander's own top-down picture; the marks are drawn on the ground. The Sower's launches shake it a little.
                 if (_placed && hand.Held) hand.LetGo(); _placed = false; _fov = OrbitCamera.VerticalFovDeg; Shake(hand.Camera, dt); return;
@@ -248,6 +255,8 @@ public sealed class DirectPart : IPlayPart
                 Span<float> men = stackalloc float[9]; men.Fill(float.NaN); for (var k = 0; k < _menN; k++) men[k] = _health[k];
                 _hud.Man(ui, _now, _fov, _view == DirectView.First, Scoped, _health1, men[.._menN], _lit, _hit, _kill, _eyepiece, (Data(c).Held ?? Held0).Eyepiece); break;
             case Ride.GunTank when _view == DirectView.Aim: DirectAim.Draw(ui, _now, _eye, _cursor, _mouse, _words); _hud.GunTank(ui, _now); break;
+            case Ride.Pit: if (_view == DirectView.Aim) DirectAim.Draw(ui, _now, new Vector2(_now.EyeX, _now.EyeZ), _cursor, _mouse, _words); _hud.Pit(ui, _now, _view != DirectView.Aim, _hit); break; // v0.3.2 (v032-guns, G06)
+            case Ride.Nest: _hud.Nest(ui, _now, _fov, Scoped, _health1, _hit, _kill, _slit); break;
             case Ride.Truck: // Build 5: the Sower
             {
                 var (most, hurt, cone) = c.Battle is IChanging { Data: { } d } ? (d.RocketTruck.Rockets, d.Salvo.Rocket?.BackHurt ?? 12, d.Salvo.Rocket?.BackCone ?? 50) : (16, 12f, 50f);
@@ -322,19 +331,20 @@ public sealed class DirectPart : IPlayPart
     {
         // v0.1.1 (item 10): the man (or vehicle) under the mouse; else the man in hand; else a random man of the first squad in hand (a vehicle's crew: the vehicle they ride).
         var id = -1; var picked = c.Pick(input.Mouse, 18); if (picked >= 0 && Find(c, picked, out var pb) && pb.Side == Side.Humans) id = picked;
+        if (id < 0 && !input.OverPanel && c.Ground(input.Mouse) is { } ground) id = GunOrNestAt(c, ground); // v0.3.2 (v032-guns, G06): the mouse on a gun pit or a bunker of ours: its crew or its men (the rules pick who)
         if (id < 0 && c.ChosenMan >= 0 && Find(c, c.ChosenMan, out var man) && man.Side == Side.Humans) id = c.ChosenMan; // Build 5 (gaps; item 24): loose men in hand: T takes one of them
         if (id < 0) foreach (var g in c.Chosen) { id = Member(c, g); if (id >= 0) break; }
         if (id < 0) { Say("Select a man, squad or vehicle"); return; }
         c.Battle.Steer(new Sim.Steer(id, Vector2.Zero, Find(c, id, out var b) ? b.Yaw : 0, 0, SteerKeys.None, (float)b.X, (float)b.Z, 1)); var now = c.Battle.Steering();
         if (now.Body < 0) { Say(now.Why.Length > 0 ? now.Why : "He can't be driven"); return; }
-        _now = now; Adopt(c, now.Body, false); _view = _ride is Ride.GunTank or Ride.Truck ? DirectView.Aim : DirectView.First; _tremble = 0; c.Direct = _view; c.DirectBody = _body; c.Deeds.Did("direct");
+        _now = now; Adopt(c, now.Body, false); _view = _ride is Ride.GunTank or Ride.Truck or Ride.Pit ? DirectView.Aim : DirectView.First; _tremble = 0; c.Direct = _view; c.DirectBody = _body; c.Deeds.Did("direct");
         if (_view == DirectView.Aim) { _aim = _eye + new Vector2(MathF.Sin(_yaw), MathF.Cos(_yaw)) * MathF.Max(now.Least * 1.5f, 200); c.Go(_eye, Math.Clamp(now.Reach * 2.4f, 300, 2200)); }
     }
 
     /// <summary>T again: first (or the aim view) to over the shoulder (the chase camera), then back to commanding.</summary>
     private void Cycle(PlayContext c)
     {
-        Unshake(); if (_view == DirectView.Shoulder) { Leave(c, ""); return; }
+        Unshake(); if (_view == DirectView.Shoulder || _ride == Ride.Nest && _slit) { Leave(c, ""); return; } // v0.3.2 (v032-guns): the bunker's gunner has only his slit
         _view = DirectView.Shoulder; c.Direct = _view; if (Hand is { } h) h.Camera.MarkCut();
     }
 
@@ -361,9 +371,10 @@ public sealed class DirectPart : IPlayPart
         if (movedOn && _body >= 0 && Find(c, _body, out var old)) { if (old.Killer >= 0) { _taken = _body; _takenFor = Taken; } else if (_flung > 0 || old.Lift > 0.3f) { _thrown = _body; _thrownFor = Thrown; } } _flung = 0; // v0.1.2 (kills W3): a bug took him: the view stays on him over the shoulder for the move
         _body = id; _index = -1; _eye = default; _gunner = -1; _ghostN = 0; _ordering = false; c.DirectBody = id; _kick = _shake = default; _shots = 0;
         if (!Find(c, id, out var b)) return; var name = c.Battle.Kinds[b.Kind].Name;
-        _ride = name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? b.Look == 1 ? Ride.Truck : Ride.Cargo /* the Sower is a truck with Look 1 */ : name == "plough" ? Ride.Plough : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
-        if (!movedOn || _ride != Ride.Man) { _yaw = _ride is Ride.Truck or Ride.Tank ? b.AimYaw : b.Yaw; _pitch = _ride == Ride.Tank ? b.AimPitch : 0; } // the Ox: the look starts where its gun points
-        _crouch = _prone = false; _eye = Drawn(b, 1); _group = c.Battle.GroupOf(id);
+        var was = _ride; _ride = _now.Mode == 1 ? Ride.Pit : _now.Mode == 2 ? Ride.Nest : /* v0.3.2 (v032-guns, G06): the rules say a pit or a nest first */ name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? b.Look == 1 ? Ride.Truck : Ride.Cargo /* the Sower is a truck with Look 1 */ : name == "plough" ? Ride.Plough : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
+        if (!movedOn || _ride is not (Ride.Man or Ride.Pit)) { _yaw = _ride is Ride.Truck or Ride.Tank ? b.AimYaw : _ride == Ride.Pit ? _now.TurretYaw : _ride == Ride.Nest ? _now.ArcMid : b.Yaw; _pitch = _ride == Ride.Tank ? b.AimPitch : 0; } // the Ox: the look starts where its gun points
+        _crouch = _prone = false; _eye = _ride == Ride.Pit ? new Vector2(_now.EyeX, _now.EyeZ) : Drawn(b, 1); _group = c.Battle.GroupOf(id); _slit = _ride == Ride.Nest && b.Within >= 0;
+        if (movedOn && _ride == Ride.Pit && was == Ride.Pit) Say("The next of the crew"); // v0.3.2: the layer fell: the next man takes the sight
         if (c.Battle is IChanging { Data.Kinds: { } kinds }) foreach (var k in kinds) if (k.Name == name) { _walk = MathF.Max(0.3f, k.Walk); _run = MathF.Max(_walk, k.Run); }
         if (movedOn && _ride == Ride.Man && _thrown < 0 && _taken < 0) Say("Now the next man"); Roster(c);
     }
@@ -470,4 +481,50 @@ public sealed class DirectPart : IPlayPart
     private void Ease(float want, float dt) { if (!float.IsFinite(_fov) || _fov <= 0) _fov = want; _fov += (want - _fov) * (1 - MathF.Exp(-dt * 18)); if (MathF.Abs(want - _fov) < 0.05f) _fov = want; }
 
     private void Say(string words) { _said = words; _saidFor = Said; }
+
+    // ---- v0.3.2 (v032-guns, G06): a gun pit and a machine gun nest by hand (the rules: War/BattleSim.War.HandGuns.cs)
+
+    /// <summary>The nest in hand is a bunker's slit (T leaves at once), not a trench's lip.</summary>
+    private bool _slit;
+    private static readonly BattleData.NestData Nest0 = new();
+
+    /// <summary>The gunner's sight at a nest: the eye in the slit (or over the lip) the rules give, looking along the gun; his arms and machine gun as in first person; the right button
+    /// narrows it (steer.nest.scopeFov). Over the shoulder (a lip only): behind and above his head.</summary>
+    private void NestView(PlayContext c, PlayCamera hand, BattleData.SteerData st, float dt, Vector3 fwd, bool scope)
+    {
+        var n = st.Nest ?? Nest0; var eye = new Vector3(_now.EyeX, _now.EyeY, _now.EyeZ); if (!float.IsFinite(eye.X + eye.Y + eye.Z) || eye == default) eye = new Vector3(_eye.X, c.Battle.Ground(_eye.X, _eye.Y) + st.Eye, _eye.Y);
+        if (_view == DirectView.Shoulder && !_slit)
+        {
+            Ease(scope ? n.ScopeFov : n.Fov, dt); var right = new Vector3(-MathF.Cos(_yaw), 0, MathF.Sin(_yaw)); var want = eye + right * st.ShoulderRight - fwd * st.ShoulderBack + Vector3.UnitY * st.ShoulderUp;
+            Hold(c, hand, PullIn(c, eye, want), fwd, Lens.Direct(_fov, st.FarClamp)); return;
+        }
+        Ease(scope && _now.Reload <= 0 ? n.ScopeFov : n.Fov, dt);
+        Crowd.HeldView.Hands = new Crowd.HeldHands { On = true, Body = _body, EyeX = eye.X, EyeY = eye.Y, EyeZ = eye.Z, Yaw = MathF.Atan2(fwd.X, fwd.Z), Pitch = MathF.Asin(Math.Clamp(fwd.Y, -1, 1)),
+            Ads = scope && _now.Reload <= 0, Sprint = false, Speed = 0, Slide = 0, Reload = _now.Reload, Shots = _shots, Eyepiece = false };
+        Hold(c, hand, eye, fwd, LensOf(st));
+    }
+
+    /// <summary>A gun pit's second view: low behind the gun, looking along its barrel.</summary>
+    private void PitView(PlayContext c, PlayCamera hand, BattleData.SteerData st)
+    {
+        var gun = new Vector3(_now.EyeX, _now.EyeY, _now.EyeZ); if (!float.IsFinite(gun.X + gun.Y + gun.Z)) return; var f = Ahead3(_now.TurretYaw, 0.12f); var flat = Ahead3(_now.TurretYaw, 0);
+        Hold(c, hand, PullIn(c, gun + Vector3.UnitY * 1.4f, gun - flat * 6 + Vector3.UnitY * 2.2f), f, Lens.Direct(st.Fov, st.FarClamp));
+    }
+
+    /// <summary>T with the mouse on ground: a gun pit's crewman of ours within 6 m of the point (the nearest), else one of our men inside a bunker (not a room, a hospital or any other
+    /// building) within 7 m; -1 none. The rules pick the right man (the layer, the machine gunner at the slit).</summary>
+    private static int GunOrNestAt(PlayContext c, Vector2 at)
+    {
+        int crew = -1, inside = -1; float cd = 36, id = 49;
+        foreach (ref readonly var b in c.Battle.Bodies)
+        {
+            if (b.Side != Side.Humans || b.Act is Act.Dead || b.Carrier >= 0) continue; var d = Vector2.DistanceSquared(new Vector2((float)b.X, (float)b.Z), at);
+            if (b.Role == RoleCrew && b.Within < 0 && d < cd) { cd = d; crew = b.Id; } else if (b.Within >= 0 && b.Where == 3 && d < id && Bunker(c, b.Within)) { id = d; inside = b.Id; }
+        }
+        return crew >= 0 ? crew : inside;
+    }
+    /// <summary>Battle/State.cs Role.Crew: a gun's crewman.</summary>
+    private const byte RoleCrew = 6;
+    /// <summary>Whether the building with this number is a bunker (its machine gun ports are what T takes).</summary>
+    private static bool Bunker(PlayContext c, int number) => c.War is { } w && w.Building(number, out var s) && s.Kind >= 0 && s.Kind < w.BuildingKinds.Count && w.BuildingKinds[s.Kind].Does == Purpose.Bunker;
 }

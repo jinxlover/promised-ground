@@ -28,6 +28,12 @@ public sealed partial class BattleSim
         /// <summary>Build 5 (C0). The Sower (sower W3): Legs 0 up, 1 going down, 2 down, 3 going up; RocketsLeft in the rack; Rippling: a salvo is leaving. The Plough (plough W4): its arm's aim,
         /// AimYaw and AimPitch (radians; NaN: stowed, nothing aimed yet), and ArmPhase 0..1 through a scoop.</summary>
         public byte Legs; public int RocketsLeft; public bool Rippling; [Dirtside.Sim.Save.Starts(float.NaN)] public float AimYaw = float.NaN; [Dirtside.Sim.Save.Starts(float.NaN)] public float AimPitch = float.NaN; public float ArmPhase;
+        /// <summary>v0.3.2 (v032-guns, G04): a Hold line laid by the Sower or the howitzer tank (BattleSim.War.Guns032.cs): Holding, the trip line from TripA to TripB and the band TripDepth
+        /// back from it to the spot, and when a seen bug last crossed it (s); HoldForce: given with ours inside (accepted). The spot is AimX, AimZ (a Sower's line: LastX, LastZ to AimX, AimZ).</summary>
+        public bool Holding, HoldForce; public float TripAX, TripAZ, TripBX, TripBZ, TripDepth; [Dirtside.Sim.Save.Starts(-100000f)] public float TripAt = -100000;
+        /// <summary>v0.3.2 (v032-guns, G21): the Ox's shells: ShellWant 0 the crew's choice, 1 piercing, 2 blast, 3 smoke; Loaded the kind in the breech (0 read as blast); MissionKind the kind a
+        /// fire order asked for (0 the chosen one, 3 smoke from Shift+G); Swapping: the round in the breech is being changed (the word "Changing shells").</summary>
+        public byte ShellWant, Loaded, MissionKind; public bool Swapping;
         public Ride() { }
         public static Ride[] Many(int n) { var a = new Ride[n]; Array.Fill(a, new Ride()); return a; }
     }

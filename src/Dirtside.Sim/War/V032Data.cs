@@ -50,8 +50,9 @@ public sealed partial class BattleData
     /// <summary>weapons.json hold (v032-guns, G04): the trip line lies (fastest bug's run) x (flight + Report + the crew's ready) + Margin m out; tripped: Quick salvos, then one every Every s
     /// while bugs cross; Quiet s with none and the guns wait again; Side: m the trip line runs past the block each side.</summary>
     public sealed record HoldData(float Report = 2, float Margin = 4, int Quick = 3, float Every = 10, float Quiet = 10, float Side = 6);
-    /// <summary>weapons.json walk (v032-guns, G04): a walking barrage steps Step m every Seconds s, Shells salvos a step, at most Most steps; squads following keep Follow m behind it.</summary>
-    public sealed record WalkData(float Step = 20, float Seconds = 21, int Shells = 2, int Most = 12, float Follow = 40);
+    /// <summary>weapons.json walk (v032-guns, G04): a walking barrage steps Step m every Seconds s, Shells salvos a step, at most Most steps; squads following keep Follow m behind it,
+    /// and at least Clear m past the next salvo's danger edge (v032-guns review).</summary>
+    public sealed record WalkData(float Step = 20, float Seconds = 21, int Shells = 2, int Most = 12, float Follow = 40, float Clear = 6);
 
     /// <summary>armour.json oxShells (v032-guns, G21): the Ox's three shell kinds, all from its shells aboard. Swap: share of a reload to change the round in the breech.</summary>
     public sealed record OxShellsData(float Swap = 0.5f, OxPierceData? Pierce = null, OxSmokeData? Smoke = null);
@@ -61,8 +62,8 @@ public sealed partial class BattleData
     public sealed record OxSmokeData(float Wide = 14);
 
     /// <summary>steer.json steer.nest (v032-guns, G06): a machine gun nest taken by hand: Spread (times the hand spread), Arc (degrees a trench lip turns), Fov and ScopeFov (degrees), LipUp
-    /// (m the gun sits up on the lip).</summary>
-    public sealed record NestData(float Spread = 0.5f, float Arc = 120, float Fov = 60, float ScopeFov = 30, float LipUp = 0.15f);
+    /// (m the gun sits up on the lip), Pitch (degrees the gun dips or rises); PitAim: m out at most a gun pit taken by hand first aims (v032-guns review).</summary>
+    public sealed record NestData(float Spread = 0.5f, float Arc = 120, float Fov = 60, float ScopeFov = 30, float LipUp = 0.15f, float Pitch = 20, float PitAim = 300);
 
     /// <summary>hive.json hive.summon (v032-bugs, G05): a patrol's Psybug that sees men within See m summons for Seconds s; heard, the nearest household at rest (at least Least bugs) whose burrow
     /// is within Reach m comes through its colony's ways at Speed m/s; the ground heaves Warn s Near m from the Psybug (never within Clear m of a man seen), then they pour out Pour a second.

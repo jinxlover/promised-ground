@@ -89,8 +89,9 @@ public sealed partial class BattleSim
         if (Steered(truck)) { r.Shells = 0; return; } // the hands drive it (BattleSim.Steer.cs)
         var going = q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz);
         if (going && left < 8) { q.Order = Order.Hold; q.Since = _tick; going = false; }
-        if (going && q.Order == Order.Counter && !r.Mission && !q.HoldFire && r.RocketsLeft > 0 && ArmourGun(truck - FirstTruck) && (_tick / 10 + t) % 4 == 0) SowerChooses(truck, ref r); // v0.1.2 (armour W4, B13 gap 5): attacking, it stops to fire on the way
-        if (going && !(q.Order == Order.Counter && r.Mission)) { r.Mission = r.Rippling = false; r.Shells = 0; Drive(t, ref r, ref b, q.GoX, q.GoZ); return; } // told to move: it goes, whatever it was doing
+        if (going && q.Order == Order.Counter && !r.Mission && !r.Holding && !q.HoldFire && r.RocketsLeft > 0 && ArmourGun(truck - FirstTruck) && (_tick / 10 + t) % 4 == 0) SowerChooses(truck, ref r); // v0.1.2 (armour W4, B13 gap 5): attacking, it stops to fire on the way
+        if (going && !r.Holding && !(q.Order == Order.Counter && r.Mission)) { r.Mission = r.Rippling = false; r.Shells = 0; Drive(t, ref r, ref b, q.GoX, q.GoZ); return; } // told to move: it goes, whatever it was doing (v0.3.2: a Hold given on the way stops it; a move order ends the Hold, SowerOrder)
+        if (r.Holding && !r.Mission) { SowerHolds(t, truck, ref r, ref b); return; } // v0.3.2 (v032-guns, G04): laid on a Hold line, it waits for a bug to cross (BattleSim.War.Guns032.cs)
         if (r.Mission)
         {
             var (x, z) = WalkPoint(r); var why = SowerWhy(truck, x, z);
@@ -165,14 +166,14 @@ public sealed partial class BattleSim
             var moving = b.VX * b.VX + b.VZ * b.VZ > 0.04f; if (moving) r.StillSince = _tick; r.Cool = MathF.Max(0, r.Cool - Dt);
             var since = (_tick - r.CrateAt) * Dt; if (r.Legs == 1 && since >= a.Settle) r.Legs = 2; else if (r.Legs == 3 && since >= a.Unsettle) r.Legs = 0;
             var steered = Steered(i); var trigger = steered ? (_steerHeld & SteerKeys.Fire) != 0 : r.Mission;
-            float x = float.NaN, z = float.NaN; if (steered) { x = r.AimX; z = r.AimZ; } else if (r.Mission) (x, z) = WalkPoint(r);
+            float x = float.NaN, z = float.NaN; if (steered) { x = r.AimX; z = r.AimZ; } else if (r.Mission || r.Holding) (x, z) = WalkPoint(r); // v0.3.2 (v032-guns): a Hold's rack is laid on its spot, waiting
             // The rack: toward the aim at its rates (within traverseMost of straight ahead, at least fireLeast up); with nothing to aim at and the legs up, back to rest.
             float wantYaw = 0, wantPitch = a.FireLeast; var rack = RackAt(b);
             if (float.IsFinite(x + z)) { float dx = x - rack.X, dz = z - rack.Z, d = MathF.Sqrt(dx * dx + dz * dz); wantYaw = Math.Clamp(Angle(b.Yaw, MathF.Atan2(dx, dz)), -a.TraverseMost, a.TraverseMost); wantPitch = RocketPath.Elevation(motor, d, _g.Walk(x, z) - rack.Y, a.FireLeast, 1.2f); }
             else if (r.Legs != 0) { wantYaw = r.AimYaw; wantPitch = r.AimPitch; }
             var turn = TankTraverse(r, a.Traverse, _d.Crews.Sower) * ArmourTurn(t) * Dt; /* v0.1.2 (armour W4): its rack mount and gunner */ /* v0.1.2 (B1 2.9, the owner q4: every crewed gun): the rack turns slower short of crew */ r.AimYaw += Math.Clamp(wantYaw - r.AimYaw, -turn, turn); r.AimPitch += Math.Clamp(wantPitch - r.AimPitch, -a.ElevateRate * Dt, a.ElevateRate * Dt); b.AimYaw = b.Yaw + r.AimYaw; b.AimPitch = r.AimPitch;
             // Left alone with a mission, stopped and facing it: the legs go down.
-            if (!steered && r.Mission && r.Legs == 0 && !moving && _task[i].Duty == Duty.Hold && float.IsFinite(x + z) && MathF.Abs(Angle(b.Yaw, MathF.Atan2(x - b.X, z - b.Z))) <= a.TraverseMost) { r.Legs = 1; r.CrateAt = _tick; r.TurnTo = b.Yaw; }
+            if (!steered && (r.Mission || r.Holding) && r.Legs == 0 && !moving && _task[i].Duty == Duty.Hold && float.IsFinite(x + z) && MathF.Abs(Angle(b.Yaw, MathF.Atan2(x - b.X, z - b.Z))) <= a.TraverseMost) { r.Legs = 1; r.CrateAt = _tick; r.TurnTo = b.Yaw; }
             r.Rippling = trigger && r.Legs is 1 or 2 && r.RocketsLeft > 0 && (steered || !_squads[r.Squad].HoldFire); // about to fire or firing: our men keep out from behind it (BattleSim.SelfCare.cs)
             if (trigger && float.IsFinite(x + z))
             {
@@ -271,7 +272,7 @@ public sealed partial class BattleSim
     {
         if (q.Truck < 0 || _w is null) return "Lost"; ref readonly var r = ref _w.Rides[q.Truck - FirstTruck]; if (!r.Armed) return "Lost"; var i = q.Truck;
         if (r.Mission) { var (x, z) = WalkPoint(r); var why = SowerWhy(i, x, z); return why.Length == 0 || ReferenceEquals(why, SowerLoading) ? SowerFiringWord : why; }
-        if (r.Shells == 1) return SowerScooting; if (r.Shells == 2) return SowerFetching;
+        if (r.Holding) return HoldingLine; /* v0.3.2 (v032-guns) */ if (r.Shells == 1) return SowerScooting; if (r.Shells == 2) return SowerFetching;
         if (r.RocketsLeft < _d.RocketTruck.Rockets && RocketsNear(_b[i].X, _b[i].Z, _d.RepairDepot.Reach) is not null && _b[i].VX * _b[i].VX + _b[i].VZ * _b[i].VZ <= 0.04f) return SowerReloading;
         if (r.RocketsLeft == 0) return SowerNoStore; if (q.Order is Order.Reinforce or Order.Counter or Order.FallBack) return SowerDriving; return SowerHolding;
     }
@@ -286,13 +287,14 @@ public sealed partial class BattleSim
             case OrderKind.Fire or OrderKind.FireMission:
             {
                 if (!float.IsFinite(o.X + o.Z)) return true; var line = float.IsFinite(o.ToX + o.ToZ) && (o.ToX - o.X) * (o.ToX - o.X) + (o.ToZ - o.Z) * (o.ToZ - o.Z) > 4;
-                r.Mission = true; r.LastX = o.X; r.LastZ = o.Z; r.AimX = line ? o.ToX : o.X; r.AimZ = line ? o.ToZ : o.Z; r.Ranged = 0; r.Shells = 0;
+                r.Mission = true; r.Holding = false; /* v0.3.2: a fire mission ends a Hold */ r.LastX = o.X; r.LastZ = o.Z; r.AimX = line ? o.ToX : o.X; r.AimZ = line ? o.ToZ : o.Z; r.Ranged = 0; r.Shells = 0;
                 r.Left = o.Kind == OrderKind.Fire && o.What == (int)FireSize.Short ? Math.Max(1, a.Rockets / 2) : Math.Max(1, a.Rockets);
                 Log(_b[q.Truck].Id, false, Side.Humans, Choice.FireForEffect, Why.Ordered, (o.X + r.AimX) / 2, (o.Z + r.AimZ) / 2, 1); return true;
             }
+            case OrderKind.FireHold: SowerHoldOrder(q, ref r, o); return true; // v0.3.2 (v032-guns, G04): its whole rack laid on a spot or a line, waiting (BattleSim.War.Guns032.cs)
             case OrderKind.Smoke: return true; // it carries no smoke rockets (Guess says so)
-            case OrderKind.Cease: r.Mission = r.Rippling = false; r.Left = 0; return true;
-            case OrderKind.Move or OrderKind.Attack or OrderKind.Back or OrderKind.Stop or OrderKind.Patrol or OrderKind.Follow: r.Mission = r.Rippling = false; r.Left = 0; r.Shells = 0; return false;
+            case OrderKind.Cease: r.Mission = r.Rippling = r.Holding = false; r.Left = 0; return true;
+            case OrderKind.Move or OrderKind.Attack or OrderKind.Back or OrderKind.Stop or OrderKind.Patrol or OrderKind.Follow: r.Mission = r.Rippling = r.Holding = false; r.Left = 0; r.Shells = 0; return false;
             default: return false;
         }
     }
@@ -304,6 +306,7 @@ public sealed partial class BattleSim
     private FireGuess SowerGuess(int t, in Told fire)
     {
         if (fire.Kind == OrderKind.Smoke) return new FireGuess(false, SowerNoSmoke, 0, 0, 0, 0, 0, 0, false, 0, 0);
+        if (fire.Kind == OrderKind.FireWalk) return new FireGuess(false, GunPitsOnly, 0, 0, 0, 0, 0, 0, false, 0, 0); // v0.3.2 (v032-guns): its walk is its fire mission's line
         var truck = FirstTruck + t; ref readonly var r = ref _w!.Rides[t]; ref var b = ref _b[truck]; var a = _d.RocketTruck; float x = fire.X, z = fire.Z; var why = SowerWhy(truck, x, z);
         var can = why.Length == 0 || ReferenceEquals(why, SowerTurn) || ReferenceEquals(why, SowerLaying) || ReferenceEquals(why, SowerLoading) || ReferenceEquals(why, SowerSettling) || ReferenceEquals(why, SowerMoving) || ReferenceEquals(why, SowerRaising) || ReferenceEquals(why, SowerHoldFire);
         float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var flight = SalvoMotor.TimeTo(d * 1.05f); var wait = r.Legs == 2 ? 0 : a.Settle;
@@ -314,7 +317,7 @@ public sealed partial class BattleSim
     /// <summary>What a Sower's fire mission has come to: its line (or spot), rockets still to come, the next one in.</summary>
     private FireNow SowerFiring(int t)
     {
-        ref readonly var r = ref _w!.Rides[t]; if (!r.Mission) return default; float lx = float.IsFinite(r.LastX) ? r.LastX : r.AimX, lz = float.IsFinite(r.LastZ) ? r.LastZ : r.AimZ;
+        ref readonly var r = ref _w!.Rides[t]; if (!r.Mission) return r.Holding ? SowerHoldNow(t) : default; /* v0.3.2 (v032-guns): laid on a Hold line */ float lx = float.IsFinite(r.LastX) ? r.LastX : r.AimX, lz = float.IsFinite(r.LastZ) ? r.LastZ : r.AimZ;
         return new FireNow(true, false, Watched(r.AimX, r.AimZ), lx, lz, r.AimX, r.AimZ, 0, r.Cool, MathF.Max(0.05f, _d.RocketTruck.Ripple), r.Left, SowerMark(t, lx, lz, r.AimX, r.AimZ));
     }
 

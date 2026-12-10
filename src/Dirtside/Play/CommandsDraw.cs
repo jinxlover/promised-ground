@@ -14,7 +14,7 @@ public sealed partial class Commands
         if (c.Direct != DirectView.None) return; // driving a body by hand: the commander's marks, strip and buttons are away (DirectHud.cs draws instead)
         _ui = ui.Size; var shape = _ui.X / MathF.Max(1, _ui.Y); var picture = c.Live.Aspect; _eye = c.Camera.ViewProj(picture); _share = shape > picture ? new Vector2(1, picture / shape) : new Vector2(shape / picture, 1); _n = c.Battle.CopyGroups(_g); if (c.MapOpen) { DrawStrip(c, ui); return; } Chosen_(c, ui); Fires(c, ui);
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1.5f + 5 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 1.2f - 1.4f * (_now - _sentAt) }, 4);
-        if (_hand is Hand.Aim or Hand.Draw or Hand.Sure) Aiming(c, ui); else if (_hand is Hand.Move or Hand.Armed && _armedKind == OrderKind.FireMission) MissionMarks(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : _armedKind == OrderKind.Unload && !CrateStandsAt(c, m) ? Red : White, 2); // v0.1.2 (crates W2): Unload's aim red where the crate can't stand
+        if (_hand is Hand.Aim or Hand.Draw or Hand.Sure or Hand.WalkEnd) Aiming(c, ui); else if (_hand is Hand.Move or Hand.Armed && _armedKind == OrderKind.FireMission) MissionMarks(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : _armedKind == OrderKind.Unload && !CrateStandsAt(c, m) ? Red : White, 2); // v0.1.2 (crates W2): Unload's aim red where the crate can't stand
         _wpN = 0; HealthBars(c, ui); HoveredLabel(c, ui); AltOverview(c, ui); DrawRoutes(c, ui); if (_hand == Hand.Waypoint && _at is { } wpTo && Vector2.Distance(_wpPress, _mouse) >= DragPixels) { ui.Line(_wpHeld.At, wpTo, White with { W = 0.6f }, 2); ui.Ring(wpTo, 2, White, 2.5f); } // v0.1.2 (rtsui)
         DrawOrders(c, ui); DrawManQueues(c, ui); DrawTrucks(c, ui); Badge(c, ui); GunPosts(c, ui);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
@@ -110,8 +110,12 @@ public sealed partial class Commands
     {
         for (var i = 0; i < _n; i++)
         {
-            if (!Mine(_g[i]) || !Guns(_g[i]) && !(_g[i].Kind == GroupKind.Vehicle && VehicleOf(c, _g[i].Number) is 1 or 2 or 3)) continue; var f = c.Battle.Firing(_g[i].Number); if (!f.Busy) continue; var colour = f.Smoke ? White : Orange; Mark(ui, f.Mark, colour with { W = 0.9f }, 2.5f, !f.Seen); var mid = MidOf(f); var part = Math.Clamp(1 - f.Lands / f.Of, 0, 1);
-            var r = MathF.Max(3.5f, c.Camera.ViewWidthMetres / 40); ui.Ring(mid, r, colour with { W = 0.35f }, 3); ui.Ring(mid, r, colour, 5, part); ui.Word(mid, 1, Num((int)MathF.Ceiling(f.Lands)), colour, 26);
+            if (!Mine(_g[i]) || !Guns(_g[i]) && !(_g[i].Kind == GroupKind.Vehicle && VehicleOf(c, _g[i].Number) is 1 or 2 or 3)) continue; var f = c.Battle.Firing(_g[i].Number); if (!f.Busy) continue;
+            if (HasTrip(f)) Trip(ui, f, Amber with { W = f.Laid ? 0.85f : 0.45f }, f.Laid ? 2 : 1.5f); // v0.3.2 (v032-guns, G04): a Hold's trip line (CommandsWalk.cs)
+            if (f.Laid) { Mark(ui, f.Mark, Amber with { W = 0.8f }, 2, true); ui.Word(MidOf(f), 1, f.Waiting ? OursInside : HoldWord, f.Waiting ? Red : Amber, 20); continue; } // laid and waiting: no ring, no shell is coming
+            var colour = f.Smoke ? White : Orange; Mark(ui, f.Mark, colour with { W = 0.9f }, 2.5f, !f.Seen); var mid = MidOf(f); var part = Math.Clamp(1 - f.Lands / f.Of, 0, 1);
+            if (f.Mode == 2) WalkAhead(ui, f.Mark, f.Steps - 1 - f.Step, new Vector2(f.EndX, f.EndZ), colour); // v0.3.2: a Walk's later steps
+            var r = MathF.Max(3.5f, c.Camera.ViewWidthMetres / 40); ui.Ring(mid, r, colour with { W = 0.35f }, 3); ui.Ring(mid, r, colour, 5, part); ui.Word(mid, 1, f.Waiting ? OursInside : Num((int)MathF.Ceiling(f.Lands)), f.Waiting ? Red : colour, f.Waiting ? 20 : 26);
         }
         foreach (var o in _next) { c.Battle.CopyStakes(o, _stakes, out var f); Mark(ui, f.Mark, Orange with { W = 0.6f }, 2, true); ui.Word(MidOf(f), 1, "next", Orange, 16); }
     }
@@ -152,12 +156,15 @@ public sealed partial class Commands
         foreach (var o in _fires)
         {
             var g = c.Battle.Guess(o); var n = c.Battle.CopyStakes(o, _stakes, out var f); var bad = !g.Can; var colour = bad ? Grey : _smoke ? White : Orange; Mark(ui, g.Mark, colour, 2.5f, !g.Seen); var mid = MidOf(f);
+            if (HasTrip(f)) Trip(ui, f, bad ? Grey : Amber, 2); if (o.Kind == OrderKind.FireWalk && g.Steps > 1) WalkAhead(ui, g.Mark, g.Steps - 1, new Vector2(g.EndX, g.EndZ), _walkPast ? Grey : colour); // v0.3.2 (v032-guns, G04): the trip line; the walk's steps
+            if (o.Kind == OrderKind.FireWalk && _hand == Hand.WalkEnd && !bad) ui.Word(new Vector2(g.EndX, g.EndZ), 3 * up, StepsWords(c, Math.Max(1, g.Steps)), _walkPast ? Grey : White, 16); else if (o.Kind == OrderKind.FireHold && !bad) ui.Word(mid, 9 * up, HoldShapeSaid, Amber, 16);
             for (var k = 0; k < n; k++) { ui.Line(_stakes[k] - new Vector2(0.7f, 0), _stakes[k] + new Vector2(0.7f, 0), colour, 2); ui.Line(_stakes[k] - new Vector2(0, 0.7f), _stakes[k] + new Vector2(0, 0.7f), colour, 2); } // where each gun aims; the mark says where they fall
             if (bad) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; }
             var ours = g.Ours > 0 && !_smoke; ui.Word(mid, 5 * up, AimWords(Later(c, o) ? -1 : g.Seconds, g.Seen || _smoke, ours), ours ? Red : White, 16);
             if (!ours) continue; Ours(c, ui, g);
             if (_hand == Hand.Sure) { ui.Ring(mid, 6, Red with { W = 0.25f }, 3); ui.Ring(mid, 6, Red, 4, Math.Clamp(_held / HoldSeconds, 0, 1)); }
         }
+        if (_hand is Hand.Aim or Hand.Draw or Hand.WalkEnd) ShapePictures(ui); // v0.3.2 (v032-guns): the three shapes by the cursor
     }
 
     /// <summary>A red halo at the feet of each of ours the mark (grown by the burst's reach) holds: the rules' own count, so the two never disagree.</summary>
@@ -170,8 +177,9 @@ public sealed partial class Commands
         for (var i = 0; i < _n; i++)
         {
             if (!_chosen.Contains(_g[i].Number) || _g[i].Kind != GroupKind.Vehicle) continue; var kind = VehicleOf(c, _g[i].Number); if (kind is not (1 or 2 or 3)) continue; any = true; // v0.1.2 (armour W4): the Ox
-            var o = kind is 2 or 3 ? new Order(OrderKind.Fire, _g[i].Number, from.X, from.Y, to.X, to.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, from.X, from.Y, to.X, to.Y);
+            var o = _holdArmed && kind is 1 or 2 ? new Order(OrderKind.FireHold, _g[i].Number, from.X, from.Y, to.X, to.Y) /* v0.3.2 (v032-guns): a Hold line */ : kind is 2 or 3 ? new Order(_missionSmoke && kind == 3 ? OrderKind.Smoke : OrderKind.Fire, _g[i].Number, from.X, from.Y, to.X, to.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, from.X, from.Y, to.X, to.Y);
             var g = c.Battle.Guess(o); var colour = g.Can ? Orange : Grey; Mark(ui, g.Mark, colour, 2.5f, !g.Seen); var mid = g.Mark.Wide + g.Mark.Deep + g.Mark.Grow > 0 ? g.Mark.Mid : (from + to) / 2;
+            if (o.Kind == OrderKind.FireHold) { c.Battle.CopyStakes(o, _stakes, out var hf); if (HasTrip(hf)) Trip(ui, hf, g.Can ? Amber : Grey, 2); }
             if (!g.Can) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; } ui.Word(mid, 5 * up, AimWords(g.Seconds, g.Seen, g.Ours > 0), g.Ours > 0 ? Red : White, 16); // v0.1.3 (#19): the same one line
             if (g.Ours > 0) Ours(c, ui, g);
         }
@@ -297,8 +305,9 @@ public sealed partial class Commands
         if (_hand == Hand.AideGoal) return "Click where the commander advances to.  Right click or Esc: toward the Hive";
         switch (_hand)
         {
-            case Hand.Aim: return _smoke ? "Drag a line for the smoke.  Esc or right click: cancel" : _size switch { FireSize.Short => "Drag a line where the shells fall.  Now: short (G: longer)  Esc or right click: cancel", FireSize.Full => "Drag a line where the shells fall.  Now: long (G: until stopped)  Esc or right click: cancel", _ => "Drag a line where the shells fall.  Now: until stopped (G: short)  Esc or right click: cancel" };
-            case Hand.Draw: return "Wider is thinner. Let go to fire.  Right click: cancel"; case Hand.Sure: return "Our own people are in there. Hold one second to fire anyway.  Right click: cancel"; case Hand.Move: return _armedKind switch { OrderKind.FireMission => "Click where they fire, or drag a line.  Esc: cancel", OrderKind.Attack => "Click or drag where they attack.  Esc: cancel", OrderKind.Patrol => "Click the other end of the patrol.  Esc: cancel", OrderKind.Fetch => "Click a supply depot.  Esc: cancel", OrderKind.Unload => "Click where it goes.  Esc: cancel", _ => "Click where they go, or drag a line.  Esc: cancel" }; case Hand.Box: return "Let go to select everybody inside";
+            case Hand.WalkEnd: return WalkEndHelp; // v0.3.2 (v032-guns)
+            case Hand.Aim: if (!_smoke && _aimShape != AimShape.Field) return ShapeHelp(); return _smoke ? "Drag a line for the smoke.  Esc or right click: cancel" : _size switch { FireSize.Short => "Drag a line where the shells fall.  Now: short (G: longer)  Esc or right click: cancel", FireSize.Full => "Drag a line where the shells fall.  Now: long (G: until stopped)  Esc or right click: cancel", _ => "Drag a line where the shells fall.  Now: until stopped (G: short)  Esc or right click: cancel" };
+            case Hand.Draw: return !_smoke && _aimShape == AimShape.Walk ? WalkDrawHelp : "Wider is thinner. Let go to fire.  Right click: cancel"; case Hand.Sure: return "Our own people are in there. Hold one second to fire anyway.  Right click: cancel"; case Hand.Move: return _armedKind switch { OrderKind.FireMission => _holdArmed ? "Hold line: click where they fire, or drag a line.  Esc: cancel" : "Click where they fire, or drag a line.  Esc: cancel", OrderKind.Attack => "Click or drag where they attack.  Esc: cancel", OrderKind.Patrol => "Click the other end of the patrol.  Esc: cancel", OrderKind.Fetch => "Click a supply depot.  Esc: cancel", OrderKind.Unload => "Click where it goes.  Esc: cancel", _ => "Click where they go, or drag a line.  Esc: cancel" }; case Hand.Box: return "Let go to select everybody inside";
         }
         if (_hand == Hand.Right && _rEnter) return "Let go: they go in.  Drag: the line they stand on.  Left click: cancel"; if (_hand == Hand.Right && _rWant != Want.None) return "Let go: they do it.  Left click: cancel";
         if (_hand == Hand.Right) return _faceMode ? "Drag the way they face, then let go" : "Drag: the line they stand on. Let go: they go. Left click: cancel";

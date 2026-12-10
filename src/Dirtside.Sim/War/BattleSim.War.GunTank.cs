@@ -59,10 +59,10 @@ public sealed partial class BattleSim
         {
             float sx = store.X - b.X, sz = store.Z - b.Z; var by = MathF.Max(KindOf(store).HalfWide, KindOf(store).HalfDeep) + 14;
             if (sx * sx + sz * sz <= by * by) { r.Shells += TakeShells(store, g.Shells - r.Shells); r.CrateAt = _tick; RefillSmoke(t); /* v0.1.2 (armour W4) */ }
-            else if (!going && !r.Mission) { _task[truck] = new Task { Duty = Duty.Go, X = store.X, Z = store.Z, Node = -1, Other = -1, Way = sx * sx + sz * sz < 60 * 60 ? 0 : 1 + w.Ways.Ask(store.X, store.Z, _tick, b.X, b.Z) }; return; }
+            else if (!going && !r.Mission && (!r.Holding || r.Shells == 0)) { _task[truck] = new Task { Duty = Duty.Go, X = store.X, Z = store.Z, Node = -1, Other = -1, Way = sx * sx + sz * sz < 60 * 60 ? 0 : 1 + w.Ways.Ask(store.X, store.Z, _tick, b.X, b.Z) }; return; }
         }
-        if (going && q.Order == Order.Counter && !r.Mission && !q.HoldFire && r.Shells > 0 && _tick % 20 == 3) Chooses(truck, ref r); // v0.1.2 (armour W4, B13 gap 5): attacking, it stops to fire on the way
-        if (!going || r.Mission) { Stand(truck, ref b); if (!going && !r.Mission && !q.HoldFire && r.Shells > 0 && _tick % 20 == 3) Chooses(truck, ref r); return; } // a fire order stops it where it is
+        if (going && q.Order == Order.Counter && !r.Mission && !r.Holding && !q.HoldFire && r.Shells > 0 && _tick % 20 == 3) Chooses(truck, ref r); // v0.1.2 (armour W4, B13 gap 5): attacking, it stops to fire on the way
+        if (!going || r.Mission || r.Holding) { Stand(truck, ref b); if (r.Holding) GunTankHolds(t, ref r); /* v0.3.2: a Hold stops it where it is, as a fire order does; a move order ends the Hold (GunTankOrder) */ /* v0.3.2 (v032-guns, G04): laid on a Hold line (BattleSim.War.Guns032.cs) */ else if (!going && !r.Mission && !q.HoldFire && r.Shells > 0 && _tick % 20 == 3) Chooses(truck, ref r); return; } // a fire order stops it where it is
         _task[truck] = new Task { Duty = Duty.Go, X = q.GoX, Z = q.GoZ, Node = -1, Other = -1, Way = left < 60 ? 0 : 1 + w.Ways.Ask(q.GoX, q.GoZ, _tick, b.X, b.Z) };
     }
 
@@ -89,10 +89,10 @@ public sealed partial class BattleSim
         {
             ref var r = ref w.Rides[t]; if (!r.GunTank || r.Lift == Lift.None) continue; var held = r.Hold; r.Hold = 0; /* v0.1.6 (crews): kept only while the crew go on making ready */ var i = first + t; ref var b = ref _b[i]; if (!b.Able) continue;
             if (b.VX * b.VX + b.VZ * b.VZ > 0.04f) r.StillSince = _tick; r.Cool = MathF.Max(0, r.Cool - Dt);
-            var steered = Steered(i); if (!steered && !r.Mission) continue; float ax = r.AimX, az = r.AimZ; if (!float.IsFinite(ax + az)) continue;
+            var steered = Steered(i); if (!steered && !r.Mission && !r.Holding) continue; /* v0.3.2: a Hold keeps the turret on its spot */ float ax = r.AimX, az = r.AimZ; if (!float.IsFinite(ax + az)) continue;
             float dx = ax - b.X, dz = az - b.Z; if (dx * dx + dz * dz > 1) r.TurnTo = MathF.Atan2(dx, dz); var most = TankTraverse(r, g.Traverse, g.Crew) * ArmourTurn(t) * Dt; /* v0.1.2 (B1 2.9, q4): slower short of crew; armour W4: its turret ring and gunner */ b.AimYaw += Math.Clamp(Angle(b.AimYaw, r.TurnTo), -most, most);
             b.AimPitch = Math.Clamp(LaunchPitch(b.X, b.Z, ax, az, _d.Howitzer.Arc), 0, 1.2f); // shown only: v0.1.6 (shells) the barrel laid at the angle its shell really leaves (RoundPath)
-            if (steered) continue; var why = GunTankWhy(i, ax, az);
+            if (steered || !r.Mission) continue; var why = GunTankWhy(i, ax, az);
             if (why.Length == 0) { var ready = _d.GunCrew.Ready; if (ready > 0 && (r.Hold = held + Dt) < ready) continue; r.Hold = 0; /* v0.1.6 (crews): a mission's shell: the crew make ready (the layer fires it from his seat, the rest duck), then it goes */ if (FireGunTank(i, ref r, ax, az)) { r.Cool = MathF.Max(0, r.Cool - ready); if (--r.Left <= 0) r.Mission = false; } }
             else if (ReferenceEquals(why, TankTooNear) || ReferenceEquals(why, TankTooFar) || ReferenceEquals(why, TankNoShells) || ReferenceEquals(why, TankNoCrew) || ReferenceEquals(why, TankGunOut)) r.Mission = false; // it can't: the order is over
         }
@@ -144,7 +144,7 @@ public sealed partial class BattleSim
     {
         if (q.Truck < 0 || _w is null) return "Lost"; ref readonly var r = ref _w.Rides[q.Truck - FirstTruck]; if (!r.GunTank) return "Lost"; var i = q.Truck;
         if (r.Mission) { var why = GunTankWhy(i, r.AimX, r.AimZ); return why.Length == 0 || ReferenceEquals(why, TankLoading) ? TankFiring : why; }
-        if (r.Shells == 0) return TankNoShells; if (q.Order is Order.Reinforce or Order.Counter or Order.FallBack) return TankDriving; if (_task[i].Duty == Duty.Go) return TankFetching; return TankHolding;
+        if (r.Shells == 0) return TankNoShells; if (r.Holding) return HoldingLine; /* v0.3.2 (v032-guns) */ if (q.Order is Order.Reinforce or Order.Counter or Order.FallBack) return TankDriving; if (_task[i].Duty == Duty.Go) return TankFetching; return TankHolding;
     }
 
     /// <summary>The howitzer tank's squad, its ride: Fire puts a mission on it (G, the size as the pits'), Cease ends it, Smoke it can't. Anything that moves it ends the mission and goes
@@ -154,10 +154,11 @@ public sealed partial class BattleSim
         if (_w is null || q.Truck < 0) return false; ref var r = ref _w.Rides[q.Truck - FirstTruck]; if (!r.GunTank) return false;
         switch (o.Kind)
         {
-            case OrderKind.Fire: { var (x, z) = FireSpot(o); r.Mission = true; r.AimX = x; r.AimZ = z; r.Left = Salvos(o.What); Log(_b[q.Truck].Id, false, Side.Humans, Choice.FireForEffect, Why.Ordered, x, z, 1); return true; }
+            case OrderKind.FireHold: GunTankHoldOrder(q, ref r, o); return true; // v0.3.2 (v032-guns, G04): laid on a spot, waiting (BattleSim.War.Guns032.cs)
+            case OrderKind.Fire: { var (x, z) = FireSpot(o); r.Mission = true; r.Holding = false; r.AimX = x; r.AimZ = z; r.Left = Salvos(o.What); Log(_b[q.Truck].Id, false, Side.Humans, Choice.FireForEffect, Why.Ordered, x, z, 1); return true; }
             case OrderKind.Smoke: return true; // it carries no smoke shells
-            case OrderKind.Cease: r.Mission = false; return true;
-            case OrderKind.Move or OrderKind.Attack or OrderKind.Back or OrderKind.Stop or OrderKind.Patrol or OrderKind.Follow: r.Mission = false; return false;
+            case OrderKind.Cease: r.Mission = r.Holding = false; return true;
+            case OrderKind.Move or OrderKind.Attack or OrderKind.Back or OrderKind.Stop or OrderKind.Patrol or OrderKind.Follow: r.Mission = r.Holding = false; return false;
             default: return false;
         }
     }
@@ -172,6 +173,7 @@ public sealed partial class BattleSim
     private FireGuess GunTankGuess(int t, in Told fire)
     {
         if (fire.Kind == OrderKind.Smoke) return new FireGuess(false, TankNoSmoke, 0, 0, 0, 0, 0, 0, false, 0, 0); // GunTankOrder takes smoke and does nothing: say so before it is given
+        if (fire.Kind == OrderKind.FireWalk) return new FireGuess(false, GunPitsOnly, 0, 0, 0, 0, 0, 0, false, 0, 0); // v0.3.2 (v032-guns): one gun makes no front
         var truck = FirstTruck + t; ref readonly var r = ref _w!.Rides[t]; ref var b = ref _b[truck]; var (x, z) = FireSpot(fire); var why = GunTankWhy(truck, x, z); var can = why.Length == 0 || ReferenceEquals(why, TankTurning) || ReferenceEquals(why, TankLoading) || ReferenceEquals(why, TankSettling) || ReferenceEquals(why, TankMoving);
         float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var loose = GunTankLoose(t, r, x, z, d); var wait = MathF.Max(r.Cool, MathF.Max(0, _d.GunTank.Settle - (_tick - r.StillSince) * Dt)) + MathF.Abs(Angle(b.AimYaw, MathF.Atan2(dx, dz))) / MathF.Max(0.01f, TankTraverse(r, _d.GunTank.Traverse, _d.GunTank.Crew));
         var mark = GunTankMark(t, x, z); var shells = Math.Min(r.Shells, Salvos(fire.What));
@@ -181,7 +183,8 @@ public sealed partial class BattleSim
     /// <summary>What a howitzer tank's fire order has come to (the block is its one spot).</summary>
     private FireNow GunTankFiring(int t)
     {
-        ref readonly var r = ref _w!.Rides[t]; if (!r.Mission) return default; ref var b = ref _b[FirstTruck + t]; float dx = r.AimX - b.X, dz = r.AimZ - b.Z; var flight = _d.Howitzer.Arc * MathF.Sqrt(MathF.Sqrt(dx * dx + dz * dz));
-        return new FireNow(true, false, Watched(r.AimX, r.AimZ), r.AimX, r.AimZ, r.AimX, r.AimZ, 0, r.Cool + flight, MathF.Max(0.1f, _d.GunTank.Reload + flight), r.Left == int.MaxValue ? -1 : r.Left, GunTankMark(t, r.AimX, r.AimZ));
+        ref readonly var r = ref _w!.Rides[t]; if (!r.Mission) return r.Holding ? GunTankHoldNow(t, default) : default; /* v0.3.2 (v032-guns) */ ref var b = ref _b[FirstTruck + t]; float dx = r.AimX - b.X, dz = r.AimZ - b.Z; var flight = _d.Howitzer.Arc * MathF.Sqrt(MathF.Sqrt(dx * dx + dz * dz));
+        var now = new FireNow(true, false, Watched(r.AimX, r.AimZ), r.AimX, r.AimZ, r.AimX, r.AimZ, 0, r.Cool + flight, MathF.Max(0.1f, _d.GunTank.Reload + flight), r.Left == int.MaxValue ? -1 : r.Left, GunTankMark(t, r.AimX, r.AimZ));
+        return r.Holding ? GunTankHoldNow(t, now) : now; // v0.3.2 (v032-guns): a tripped Hold still shows its trip line
     }
 }

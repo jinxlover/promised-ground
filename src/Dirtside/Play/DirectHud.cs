@@ -17,7 +17,7 @@ public sealed class DirectHud
     /// <summary>Build 5 (fp W1): kills by the driven man's rounds so far; Play/PlaySound.cs sounds the kill mark once for each new one.</summary>
     public static long Kills { get; set; }
     /// <summary>v0.1.1 (item 10): the key hints, made again only when the player's keys change (<see cref="Keys"/>).</summary>
-    private string _manHint = "", _gunTankHint = "", _oxHint = "", _tankHint = "", _sowerAimHint = "", _sowerChaseHint = "", _driveHint = "";
+    private string _manHint = "", _gunTankHint = "", _oxHint = "", _tankHint = "", _sowerAimHint = "", _sowerChaseHint = "", _driveHint = "", /* v0.3.2 (v032-guns, G06) */ _pitHint = "", _pitBackHint = "", _slitHint = "", _lipHint = "";
     private readonly string?[] _keys = new string?[KeyMap.Direct.Length + 2];
     private static readonly string[] LegWords = ["Legs up", "Legs going down", "Legs down", "Legs coming up"];
 
@@ -31,7 +31,9 @@ public sealed class DirectHud
         var move = f.Length == 1 && b.Length == 1 && l.Length == 1 && r.Length == 1 ? f + l + b + r : $"{f} {l} {b} {r}";
         _manHint = $"{move} move  {K("direct.sprint")} sprint  {K("direct.crouch")} crouch  {K("direct.prone")} prone  {K("direct.reload")} reload  {K("direct.grenade")} grenade  {legs} vault  {K("direct.tube")} launcher  {K("inventory")} kit  Middle: squad there  {t} view  Esc leave";
         _gunTankHint = $"{move} drive  left fire  {t} back to command  Esc leave";
-        _oxHint = $"{move} drive  mouse turns the turret  left fire  right scope  {t} view  Esc leave";
+        _oxHint = $"{move} drive  mouse turns the turret  left fire  right scope  {K("direct.tube")} shell kind  {t} view  Esc leave"; // v0.3.2 (v032-guns, G21): Q or the wheel
+        _pitHint = $"the gun follows the cursor  left fire  {K("direct.tube")} plain / smoke  right-drag the view  {t} gun view  Esc leave"; _pitBackHint = $"left fire  {K("direct.tube")} plain / smoke  {t} back to command  Esc leave";
+        _slitHint = $"mouse aims  hold left: fire  right: sight  {K("direct.reload")} reload  {t} back to command  Esc leave"; _lipHint = $"mouse aims  hold left: fire  right: sight  {K("direct.reload")} reload  {move} or {legs}: lift the gun  {t} view  Esc leave";
         _tankHint = $"{move} drive  the gun follows the cursor  left fire  right-drag the view  {t} chase view  Esc leave";
         _sowerAimHint = $"Hold left: ripple  {legs}: legs down / up  {move} drive with the legs up  the rack follows the cursor  right-drag the view  {t} chase view  Esc leave";
         _sowerChaseHint = $"Hold left: ripple at the crosshair  {legs}: legs  {move} drive with the legs up  mouse looks  {t} back to command  Esc leave";
@@ -95,6 +97,7 @@ public sealed class DirectHud
         var kmh = (int)MathF.Round(now.Speed * 3.6f); if (kmh != _speed) { _speed = kmh; _speedWords = string.Create(CultureInfo.InvariantCulture, $"{kmh} km/h"); }
         ui.TextAt(at + new Vector2(12, 8), _speedWords, Bone, 20); ui.TextAt(at + new Vector2(130, 12), Elevation(now.TurretPitch), Dim, 14);
         ui.TextAt(at + new Vector2(12, 40), Shells(now.Shells), now.Shells == 0 ? Red : Bone, 18); ui.TextAt(at + new Vector2(130, 40), now.Word, now.Word == "Ready" ? Bone : Red, 14);
+        if (now.Loaded is >= 1 and <= 3) { var icon = ShellIcons[now.Loaded]; var x = ui is Ui u && u.Icon(icon, at + new Vector2(12, 60), 13) ? 29 : 12; ui.TextAt(at + new Vector2(x, 60), ShellKinds[now.Loaded], Dim with { W = 0.95f }, 13); } // v0.3.2 (v032-guns, G21): the kind in the breech
         if (now.Reload > 0) { ui.Box(at + new Vector2(12, 74), new Vector2(150, 8), Dim); ui.Box(at + new Vector2(12, 74), new Vector2(150 * Math.Clamp(now.Reload, 0, 1), 8), Orange); ui.TextAt(at + new Vector2(12, 86), "Loading", Bone, 13); }
         Arrow(ui, at + new Vector2(205, 62), now.HullYaw - cameraYaw, now.TurretYaw - cameraYaw);
         Hint(ui, size, _oxHint);
@@ -103,6 +106,40 @@ public sealed class DirectHud
     private string Elevation(float pitch)
     {
         var d = (int)MathF.Round(pitch * 180 / MathF.PI); if (d != _elevation) { _elevation = d; _elevationWords = string.Create(CultureInfo.InvariantCulture, $"gun {d:+0;-0;0} deg"); } return _elevationWords;
+    }
+
+    private static readonly string[] ShellKinds = ["Crew's choice", "Piercing", "Blast", "Smoke"], ShellIcons = ["order.fire", "order.shell_pierce", "order.shell_blast", "order.shell_smoke"];
+
+    /// <summary>v0.3.2 (v032-guns, G06): a gun pit by hand: its word (Ready, Turning, Laying, Loading, No shells, Too near, Too far), shells at the gun, plain or smoke, the reload; its marks are
+    /// on the ground (<see cref="DirectAim"/>) in the aim view. <paramref name="back"/>: the view low behind the gun (a crosshair along the barrel).</summary>
+    public void Pit(IUi ui, in SteerNow now, bool back, float hit)
+    {
+        var size = ui.Size; if (back) Cross(ui, size / 2, 6, hit); var at = new Vector2(24, size.Y - 112); ui.Box(at, new Vector2(250, 92), Back, 4);
+        ui.TextAt(at + new Vector2(12, 8), now.Word.Length == 0 ? "Ready" : now.Word, DirectAim.Ready(now) ? Bone : now.Word == "Laying" ? Orange : Red, 20); ui.TextAt(at + new Vector2(12, 40), Shells(now.Shells), now.Shells == 0 ? Red : Bone, 16);
+        ui.TextAt(at + new Vector2(130, 42), now.Smoke ? "Smoke" : "Plain", now.Smoke ? Bone : Dim with { W = 0.9f }, 14);
+        if (now.Reload > 0) { ui.Box(at + new Vector2(12, 70), new Vector2(226, 7), Dim); ui.Box(at + new Vector2(12, 70), new Vector2(226 * Math.Clamp(now.Reload, 0, 1), 7), Orange); }
+        Hint(ui, size, back ? _pitBackHint : _pitHint);
+    }
+
+    /// <summary>v0.3.2 (v032-guns, G06): the machine gunner's sight at a nest: a ring whose size is the true spread and a post up to its middle (the gun rests on the slit or the lip), the hit and
+    /// kill marks; bottom left his rounds and magazines, the reload bar, the word (Through the slit, On the lip, Reloading) and his health. <paramref name="slit"/>: a bunker's.</summary>
+    public void Nest(IUi ui, in SteerNow now, float fovDeg, bool sight, float health, float hit, float kill, bool slit)
+    {
+        var size = ui.Size; var mid = size / 2; var gap = Gap(now.Spread, size.Y, fovDeg) * (sight ? 0.6f : 1); var r = MathF.Max(8, gap);
+        ScreenRing(ui, mid, r, Bone with { W = 0.85f }, 2); ui.Line2(mid + new Vector2(0, r + 26), mid + new Vector2(0, 4), Bone with { W = 0.85f }, 2.5f); ui.Line2(mid - new Vector2(r + 10, 0), mid - new Vector2(r + 2, 0), Bone with { W = 0.7f }, 2); ui.Line2(mid + new Vector2(r + 2, 0), mid + new Vector2(r + 10, 0), Bone with { W = 0.7f }, 2);
+        Marks(ui, mid, hit, kill);
+        var at = new Vector2(24, size.Y - 112); ui.Box(at, new Vector2(250, 92), Back, 4);
+        if (now.Rounds != _r || now.Magazines != _m) { (_r, _m) = (now.Rounds, now.Magazines); _rounds = string.Create(CultureInfo.InvariantCulture, $"{_r} / {_m}"); }
+        ui.TextAt(at + new Vector2(12, 8), _rounds, now.Rounds == 0 ? Red : Bone, 22); ui.TextAt(at + new Vector2(120, 12), now.Word, Bone, 15);
+        if (now.Reload > 0) { ui.Box(at + new Vector2(12, 42), new Vector2(226, 8), Dim); ui.Box(at + new Vector2(12, 42), new Vector2(226 * Math.Clamp(now.Reload, 0, 1), 8), Orange); }
+        ui.Box(at + new Vector2(12, 72), new Vector2(226, 8), Dim); ui.Box(at + new Vector2(12, 72), new Vector2(226 * Math.Clamp(health, 0, 1), 8), health < 0.35f ? Red : Bone);
+        Hint(ui, size, slit ? _slitHint : _lipHint);
+    }
+
+    /// <summary>A circle on the screen (points), in 32 strokes.</summary>
+    private static void ScreenRing(IUi ui, Vector2 mid, float r, Vector4 colour, float width)
+    {
+        for (var k = 0; k < 32; k++) { float a = k * MathF.Tau / 32, b = (k + 1) * MathF.Tau / 32; ui.Line2(mid + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r, mid + new Vector2(MathF.Cos(b), MathF.Sin(b)) * r, colour, width); }
     }
 
     /// <summary>The howitzer tank's aim view: its marks are on the ground (<see cref="DirectAim"/>); here the hint and its word at the top.</summary>

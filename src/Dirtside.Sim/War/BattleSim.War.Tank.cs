@@ -116,6 +116,7 @@ public sealed partial class BattleSim
             r.TurnTo = yaw; var most = TankTraverse(r, o.Traverse, o.Crew) * ArmourTurn(t) * Dt; /* v0.1.2 (B1 2.9, the owner q4): slower short of crew; armour W4: its turret ring and gunner */ b.AimYaw = MathF.IEEERemainder(b.AimYaw + Math.Clamp(Angle(b.AimYaw, yaw), -most, most), MathF.Tau);
             var lift = o.Elevate * Dt; b.AimPitch += Math.Clamp(Math.Clamp(pitch, down, up) - b.AimPitch, -lift, lift);
             if (r.Mission && (r.Shells <= 0 || !ArmourGun(t) && SeatTaken(t, SeatGunner))) { r.Mission = false; continue; } // nothing to fire, or the gun is broken: the order is over
+            if (!OxShellStep(t, ref r, steered)) continue; // v0.3.2 (v032-guns, G21): the round in the breech changed to the kind wanted; smoke chosen: the crew fire none at their own targets (Guns032.cs)
             if (steered || r.Target < 0 && !r.Mission || r.Cool > 0 || r.Shells <= 0 || _squads[r.Squad].HoldFire && !r.Mission || !ArmourGun(t)) continue;
             if (MathF.Abs(Angle(b.AimYaw, yaw)) > 0.02f || MathF.Abs(Math.Clamp(pitch, down, up) - b.AimPitch) > 0.02f || pitch < down - 0.02f) { if (r.Mission && pitch < down - 0.02f) r.Mission = false; continue; } // not on target yet, or it can't dip that far
             if (FireOx(i, ref r, b.AimYaw, b.AimPitch, true) && r.Mission && --r.Left <= 0) r.Mission = false;
@@ -145,14 +146,15 @@ public sealed partial class BattleSim
         float mx = b.X + dir.X * o.MuzzleOut, mz = b.Z + dir.Z * o.MuzzleOut, my = _g.Walk(b.X, b.Z) + o.MuzzleUp + dir.Y * o.MuzzleOut;
         var most = _g.Strike(mx, my, mz, dir, o.Reach); var far = most; var hit = Meets(i, mx, my, mz, dir, most, ref far, -1, 0); var at = hit >= 0 ? far : most;
         if (careful && hit >= 0 && _s[hit].Side == Side.Humans) return false; // one of ours in the way: the crew wait
-        if (careful && FriendOnLine(i, mx, my, mz, dir, (hit >= 0 ? far : most) + 3)) return false; // v0.1.2 (armour W4; lasers' rule): nobody shoots through our own, the crew's gun neither
+        var kind = OxLoadedKind(r); var pierce = _d.OxShells.Pierce ?? OxPierce0; // v0.3.2 (v032-guns, G21): the kind in the breech; the slug goes on through, so the crew look further along its line
+        if (careful && FriendOnLine(i, mx, my, mz, dir, (hit >= 0 ? far : most) + 3 + (kind == 1 ? MathF.Max(0, pierce.Reach) * Math.Max(0, pierce.Through) : 0))) return false; // v0.1.2 (armour W4; lasers' rule): nobody shoots through our own, the crew's gun neither
         if (careful && at + o.MuzzleOut < o.Least) return false; // something nearer than least got in the way: its burst would reach the crew on the deck, so the crew wait
         var edge = _g.Half - 2; float x = Math.Clamp(mx + dir.X * at, -edge, edge), z = Math.Clamp(mz + dir.Z * at, -edge, edge);
-        if (careful && !r.Mission && o.FriendClear > 0 && CountNear(x, z, o.FriendClear, Side.Humans) > 0) return false; // v0.3.1 (plan 05 H6): the burst would land among our men: the crew wait
+        if (careful && !r.Mission && kind != 3 && o.FriendClear > 0 && CountNear(x, z, o.FriendClear, Side.Humans) > 0) return false; // v0.3.1 (plan 05 H6): the burst would land among our men: the crew wait (smoke hurts nobody)
         r.Shells--; r.Cool = o.Reload * ArmourReload(t); /* v0.1.2 (armour W4): no loader, a hit breech */ Tally.Shots++;
         _h.Add(new Happening(HappeningKind.Shot, _dice.Unit(), b.Id, hit >= 0 ? _b[hit].Id : -1, 3, mx, mz, o.MuzzleUp, dir, o.Calibre));
         _h.Add(new Happening(HappeningKind.Cannon, _dice.Unit(), b.Id, -1, 0, mx, mz, o.MuzzleUp, dir, o.Calibre));
-        Launch(Howitzer, x, z, MathF.Max(Dt, at / MathF.Max(50, o.Speed)), i, o.RoundKg); // the burst: Blast (BattleSim.Fight.cs), the howitzer's kind of shell at the round's own size
+        OxRound(i, kind, x, z, MathF.Max(Dt, at / MathF.Max(50, o.Speed)), hit, mx, my, mz); // the burst: Blast (BattleSim.Fight.cs), the howitzer's kind of shell at the round's own size; v0.3.2: or smoke, or the piercing slug (Guns032.cs)
         Log(b.Id, false, Side.Humans, Choice.Fire, careful ? Why.Nearest : Why.Ordered, x, z, 1); return true;
     }
 
@@ -161,9 +163,9 @@ public sealed partial class BattleSim
     {
         ref var b = ref _b[i]; var o = _d.BattleTank; ref readonly var r = ref _w!.Rides[i - FirstTruck]; var why = OxWhy(i);
         var gunner = GunnerOf(r.Squad); var rounds = gunner >= 0 ? _b[gunner].Rounds : 0; var mags = gunner >= 0 ? _b[gunner].Mags : 0;
-        var word = why.Length > 0 ? why : b.AimPitch <= -o.PitchDown * MathF.PI / 180 + 0.01f && _steer.Pitch < b.AimPitch - 0.05f ? OxTooNear : OxReady;
+        var word = r.Swapping && r.Cool > 0 && r.Shells > 0 ? OxChanging : why.Length > 0 ? why : b.AimPitch <= -o.PitchDown * MathF.PI / 180 + 0.01f && _steer.Pitch < b.AimPitch - 0.05f ? OxTooNear : OxReady; // v0.3.2 (v032-guns): "Changing shells"
         return new SteerNow(b.Id, true, "", rounds, mags, r.Cool > 0 ? Math.Clamp(1 - r.Cool / MathF.Max(0.1f, o.Reload), 0, 1) : 0, 0.0015f, b.Yaw, b.AimYaw, b.AimPitch, MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ),
-            r.Shells, Least: o.Least, Reach: o.Reach, OnBearing: MathF.Abs(Angle(b.AimYaw, _steer.Yaw)) < 0.02f, Word: word);
+            r.Shells, Least: o.Least, Reach: o.Reach, OnBearing: MathF.Abs(Angle(b.AimYaw, _steer.Yaw)) < 0.02f, Word: word, ShellKind: r.ShellWant, Loaded: OxLoadedKind(r));
     }
 
     /// <summary>What a battle tank is doing, for the strip of squads.</summary>
@@ -206,12 +208,12 @@ public sealed partial class BattleSim
         if (_w is null || q.Truck < 0) return false; ref var r = ref _w.Rides[q.Truck - FirstTruck]; if (!r.BattleTank) return false;
         switch (o.Kind)
         {
-            case OrderKind.Fire:
+            case OrderKind.Fire or OrderKind.Smoke:
             {
                 if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return true; var (x, z) = FireSpot(o); r.Mission = true; r.AimX = x; r.AimZ = z; r.Left = Salvos(o.What); r.Chosen = -1; r.Target = -1;
-                Log(_b[q.Truck].Id, false, Side.Humans, Choice.Fire, Why.Ordered, x, z, 1); return true;
+                r.MissionKind = o.Kind == OrderKind.Smoke ? (byte)3 : (byte)0; Log(_b[q.Truck].Id, false, Side.Humans, Choice.Fire, Why.Ordered, x, z, 1); return true; // v0.3.2 (v032-guns, G21): Shift+G: smoke rounds on the spot
             }
-            case OrderKind.Smoke: return true;
+            case OrderKind.Shell: r.ShellWant = (byte)Math.Clamp(o.What, 0, 3); return true; // v0.3.2 (v032-guns, G21): the kind its crew load from now on (0: their own choice)
             case OrderKind.Cease: r.Mission = false; return true;
             case OrderKind.Attack: r.Mission = false; r.Chosen = ChosenBug(q, o.X, o.Z); return false;
             case OrderKind.Move or OrderKind.Back or OrderKind.Stop or OrderKind.Patrol or OrderKind.Follow: r.Mission = false; r.Chosen = -1; return false;
@@ -233,8 +235,9 @@ public sealed partial class BattleSim
     /// <summary>What the player would get from a fire order to an Ox: its gun's flight and spread, shells, bugs and ours near the spot.</summary>
     private FireGuess OxGuess(int t, in Told fire)
     {
-        if (fire.Kind == OrderKind.Smoke) return new FireGuess(false, TankNoSmoke, 0, 0, 0, 0, 0, 0, false, 0, 0);
+        if (fire.Kind is OrderKind.FireHold or OrderKind.FireWalk) return new FireGuess(false, GunPitsOnly, 0, 0, 0, 0, 0, 0, false, 0, 0); // v0.3.2 (v032-guns): a flat gun holds no line
         ref readonly var r = ref _w!.Rides[t]; ref var b = ref _b[FirstTruck + t]; var o = _d.BattleTank; var (x, z) = FireSpot(fire); var why = OxSpotWhy(t, x, z);
+        if (fire.Kind == OrderKind.Smoke) { var wide = MathF.Max(1, (_d.OxShells.Smoke ?? OxSmoke0).Wide); var cloud = new LandMark(new Vector2(x, z), new Vector2(0, 1), wide, 0, 0, MarkShape.Disc); float sx = x - b.X, sz = z - b.Z; return new FireGuess(why.Length == 0, why, r.Cool + MathF.Sqrt(sx * sx + sz * sz) / MathF.Max(50, o.Speed), wide * 0.5f, Math.Min(r.Shells, Salvos(fire.What)), r.Shells, 0, 0, Watched(x, z), 0, 0, cloud, 0); } // v0.3.2 (G21): its smoke round: the cloud's width
         float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var mark = OxMark(t, x, z); var can = why.Length == 0;
         var turn = MathF.Abs(Angle(b.AimYaw, MathF.Atan2(dx, dz))) / MathF.Max(0.01f, TankTraverse(r, o.Traverse, o.Crew) * MathF.Max(0.05f, ArmourTurn(t)));
         return new FireGuess(can, can ? "" : why, MathF.Max(r.Cool, turn) + d / MathF.Max(50, o.Speed), mark.Wide * 0.5f, Math.Min(r.Shells, Salvos(fire.What)), r.Shells, Inside(mark, 0, Side.Bugs), Inside(mark, Root3(o.RoundKg) * _d.Burst.Far, Side.Humans), Watched(x, z), 0, 0, mark, Root3(o.RoundKg) * _d.Burst.Far); // v0.3.1 (plan 05 H6): ours near the mark, by the burst's own reach
@@ -248,6 +251,6 @@ public sealed partial class BattleSim
     private FireNow OxFireNow(int t)
     {
         ref readonly var r = ref _w!.Rides[t]; if (!r.Mission) return default; var o = _d.BattleTank;
-        return new FireNow(true, false, Watched(r.AimX, r.AimZ), r.AimX, r.AimZ, r.AimX, r.AimZ, 0, r.Cool, MathF.Max(0.1f, o.Reload), r.Left == int.MaxValue ? -1 : r.Left, OxMark(t, r.AimX, r.AimZ));
+        return new FireNow(true, r.MissionKind == 3 /* v0.3.2 (v032-guns): smoke rounds */, Watched(r.AimX, r.AimZ), r.AimX, r.AimZ, r.AimX, r.AimZ, 0, r.Cool, MathF.Max(0.1f, o.Reload), r.Left == int.MaxValue ? -1 : r.Left, OxMark(t, r.AimX, r.AimZ));
     }
 }

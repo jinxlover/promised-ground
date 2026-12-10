@@ -407,7 +407,7 @@ public readonly record struct GroundView(float X, float Z, ushort Item, ushort C
 /// <summary>armour W4, drive W3: one vehicle of ours: its body Id, a bit for each module that works (data/battle/armour.json; a seat: someone sits in it), its crew able and full, and whether
 /// it is backing up. armour W4 added: Damaged (a bit for each part damaged but working; a seat: its man hurt), Burning (the part on fire), Layout (for <see cref="IWar.CopyModules"/>),
 /// its health and full health, Shells aboard and the most (rockets for the Sower; -1: it carries none), Smoke uses left and a load's, and Word: what holds it back ("Tracks broken",
-/// "On fire", "No driver"...; "" nothing). v0.3.2 (contract; v032-guns, G21): the Ox's shell kind wanted (0 the crew's choice, 1 piercing, 2 blast, 3 smoke) and the kind in its breech (0: blast).</summary>
+/// "On fire", "No driver"...; "" nothing). v0.3.2 (contract; v032-guns, G21): the Ox's shell kind wanted (0 the crew's choice, 1 piercing, 2 blast, 3 smoke) and the kind in its breech (1 to 3; 0 while the round in it is being changed, or not an Ox).</summary>
 public readonly record struct VehicleNow(int Body, uint Modules, int CrewAble, int CrewFull, bool Reversing, uint Damaged = 0, uint Burning = 0, int Layout = -1, float Health = 0, float Full = 0,
     int Shells = -1, int ShellsMost = 0, int Smoke = 0, int SmokeMost = 0, string Word = "", byte ShellWant = 0, byte Loaded = 0);
 /// <summary>armour W4: one part of a vehicle layout: its name ("left track") and what it is (engine, transmission, tracks, wheels, turret, breech, barrel, optics, rack, arm, driver, gunner,

@@ -31,11 +31,14 @@ public sealed partial class BattleSim
             case OrderKind.Fire or OrderKind.Smoke:
             {
                 var plan = Lay(y, o, y.Next); if (!plan.Can) return; if (!y.Player) Take(y); y.Plan = plan; y.Next.AsSpan(0, plan.Guns).CopyTo(y.Stake); y.Firing = true; y.Smoke = o.Kind == OrderKind.Smoke; y.Salvo = y.Watched = 0; y.Shot = false; y.Seen = Watched(plan.Mid.X, plan.Mid.Y);
-                y.Salvos = Salvos(o.What); y.From = _tick * Dt; y.Down = 0; y.Land = y.From + plan.Wait + plan.Flight; Array.Clear(y.Fired); Log(_b[_tubes[y.First].First].Id, false, Side.Humans, Choice.FireForEffect, Why.Ordered, plan.Mid.X, plan.Mid.Y, plan.Guns); break;
+                y.Salvos = Salvos(o.What); y.From = _tick * Dt; y.Down = 0; y.Land = y.From + plan.Wait + plan.Flight; Array.Clear(y.Fired); Log(_b[_tubes[y.First].First].Id, false, Side.Humans, Choice.FireForEffect, Why.Ordered, plan.Mid.X, plan.Mid.Y, plan.Guns);
+                y.Mode = 0; y.Accepted = o.Force; y.Waiting = false; break; // v0.3.2 (v032-guns, G04): a Field; a Hold laid before waits under it and comes back when it is over (FireEnded)
             }
-            case OrderKind.Hold when _w is not null: if (!y.Player) Take(y); break; // in a war: this shoot is finished, then they start none by themselves (CONTROLS.md)
-            case OrderKind.Cease or OrderKind.Hold or OrderKind.Stop: if (!y.Player) Take(y); y.Firing = false; break;
-            case OrderKind.Auto: y.Player = y.Firing = false; for (var i = y.First; i < y.First + y.Count; i++) { _tubes[i].Busy = false; _tubes[i].Left = 0; _tubes[i].Error = -1; } break;
+            case OrderKind.FireHold: HoldOrder(y, o); break; // v0.3.2 (v032-guns, G04): BattleSim.War.Guns032.cs
+            case OrderKind.FireWalk: WalkOrder(y, o); break;
+            case OrderKind.Hold when _w is not null: if (!y.Player) Take(y); LiftHold(y); break; // in a war: this shoot is finished, then they start none by themselves (CONTROLS.md); v0.3.2: a Hold line is lifted too
+            case OrderKind.Cease or OrderKind.Hold or OrderKind.Stop: if (!y.Player) Take(y); y.Firing = false; LiftHold(y); y.Mode = 0; break;
+            case OrderKind.Auto: y.Player = y.Firing = false; LiftHold(y); y.Mode = 0; for (var i = y.First; i < y.First + y.Count; i++) { _tubes[i].Busy = false; _tubes[i].Left = 0; _tubes[i].Error = -1; } break;
         }
     }
 
@@ -45,13 +48,13 @@ public sealed partial class BattleSim
     /// <summary>Turns a drawn line into a block these guns can fill, drawn to a seen crowd close by, with a stake for each gun.</summary>
     private FirePlan Lay(Battery y, in Told o, Span<Vector2> stakes)
     {
-        var d = KindOf(y); var f = _d.Fire; var p = new FirePlan { Why = "", Along = new Vector2(0, 1) }; var guns = new Vector2(); var loaded = false; var atOnce = On(CheatKind.ArtilleryNow); for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; if (Crewed(t, out _) < 2 || GunPacked(i)) continue; /* v0.1.2 (artillery W2): a gun packed up for the road doesn't fire */ p.Guns++; guns += new Vector2(t.X, t.Z); loaded |= t.Rounds > 0 || atOnce; p.Wait = MathF.Max(p.Wait, t.Cool); }
+        var d = KindOf(y); var f = _d.Fire; var p = new FirePlan { Why = "", Along = new Vector2(0, 1) }; var guns = new Vector2(); var loaded = false; var atOnce = On(CheatKind.ArtilleryNow); for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; if (Crewed(t, out _) < 2 || GunPacked(i) || SteeredTube(i)) continue; /* v0.1.2 (artillery W2): a gun packed up for the road doesn't fire; v0.3.2 (v032-guns, G06): nor one in the player's hands */ p.Guns++; guns += new Vector2(t.X, t.Z); loaded |= t.Rounds > 0 || atOnce; p.Wait = MathF.Max(p.Wait, t.Cool); }
         if (p.Guns == 0) { p.Why = "Nobody at the guns"; return p; } p.Guns = Math.Min(p.Guns, stakes.Length); guns /= p.Guns; p.Wait = atOnce ? 0 : MathF.Max(p.Wait, f.Lay); var smoke = o.Kind == OrderKind.Smoke;
         Vector2 a = new(o.X, o.Z), b = new(o.ToX, o.ToZ), line = b - a; var drag = line.Length(); p.Mid = (a + b) / 2; var far = p.Mid - guns; var out_ = far.Length(); var area = p.Guns * MathF.Max(1, d.FieldM2); var wall = p.Guns * MathF.Max(1, d.SmokeWall);
         if (drag < f.Click) { p.Along = out_ > 1 ? new Vector2(-far.Y, far.X) / out_ : p.Along; p.Wide = smoke ? wall : f.Shape * MathF.Sqrt(area); } else { p.Along = line / drag; p.Wide = smoke ? MathF.Min(drag, wall) : Math.Clamp(drag, MathF.Sqrt(area) / f.Shape, MathF.Max(MathF.Sqrt(area), area / MathF.Max(1, d.Thinnest))); }
-        p.Click = drag < f.Click; p.Deep = smoke ? 0 : area / p.Wide; p.Rows = smoke ? 1 : Math.Clamp((int)MathF.Round(MathF.Sqrt(p.Guns * p.Deep / p.Wide)), 1, p.Guns); if (!smoke) p.Mid = Snap(p, d, guns, GunMark(y, p, GunLoose(y, false, PatchSeen(p), 0)));
+        p.Click = drag < f.Click; p.Deep = smoke ? 0 : area / p.Wide; p.Rows = smoke ? 1 : Math.Clamp((int)MathF.Round(MathF.Sqrt(p.Guns * p.Deep / p.Wide)), 1, p.Guns); if (!smoke && o.Kind != OrderKind.FireHold) p.Mid = Snap(p, d, guns, GunMark(y, p, GunLoose(y, false, PatchSeen(p), 0))); /* v0.3.2 (v032-guns, G04): a Hold line stays where it was drawn */
         var edge = _g.Half - 2; p.Mid = Vector2.Clamp(p.Mid, new Vector2(-edge), new Vector2(edge)); out_ = Vector2.Distance(p.Mid, guns); p.Flight = atOnce ? 0.5f : d.Arc * MathF.Sqrt(out_ + p.Wide * 0.5f);
-        if (!atOnce) for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; var crew = Crewed(t, out _); if (crew < 2 || GunPacked(i)) continue; p.Wait = MathF.Max(p.Wait, MathF.Abs(Angle(t.Yaw, MathF.Atan2(p.Mid.X - t.X, p.Mid.Y - t.Z))) / MathF.Max(0.01f, GunTurn(crew, t.Count))); } // v0.1.2 (B1 2.9): the guns turn first, slower short of crew
+        if (!atOnce) for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; var crew = Crewed(t, out _); if (crew < 2 || GunPacked(i) || SteeredTube(i)) continue; p.Wait = MathF.Max(p.Wait, MathF.Abs(Angle(t.Yaw, MathF.Atan2(p.Mid.X - t.X, p.Mid.Y - t.Z))) / MathF.Max(0.01f, GunTurn(crew, t.Count))); } // v0.1.2 (B1 2.9): the guns turn first, slower short of crew
         if (out_ < d.Least && !atOnce) p.Why = "Too near the guns"; else if (_w is not null && out_ > d.Reach && !atOnce) p.Why = "Too far"; else if (!loaded) p.Why = "No shells"; Stakes(p, 0, stakes); return p;
     }
 
@@ -84,17 +87,18 @@ public sealed partial class BattleSim
         if (SowerOf(fire.Group) is >= 0 and var sower) return float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) ? SowerGuess(sower, fire) : new FireGuess(false, "Nowhere", 0, 0, 0, 0, 0, 0, false, 0, 0); // the Sower (BattleSim.War.Armed.cs)
         if (OxOf(fire.Group) is >= 0 and var ox) return float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) ? OxGuess(ox, fire) : new FireGuess(false, "Nowhere", 0, 0, 0, 0, 0, 0, false, 0, 0); // v0.1.2 (armour W4): the Ox (BattleSim.War.Tank.cs)
         if (fire.Group < Infantry || fire.Group >= Infantry + _batteries.Length) return new FireGuess(false, "Only guns can do that", 0, 0, 0, 0, 0, 0, false, 0, 0); if (!float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ)) return new FireGuess(false, "Nowhere", 0, 0, 0, 0, 0, 0, false, 0, 0);
-        var y = _batteries[fire.Group - Infantry]; var d = KindOf(y); Span<Vector2> at = stackalloc Vector2[16]; var p = Lay(y, fire, at); var left = 0; var shells = 0; var salvos = Salvos(fire.What); for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; left += t.Rounds; if (Crewed(t, out _) >= 2) shells += Math.Min(salvos, t.Rounds); }
+        if (fire.Kind == OrderKind.FireWalk) return WalkGuess(_batteries[fire.Group - Infantry], fire); // v0.3.2 (v032-guns, G04): BattleSim.War.Guns032.cs
+        var y = _batteries[fire.Group - Infantry]; var d = KindOf(y); Span<Vector2> at = stackalloc Vector2[16]; var p = Lay(y, fire, at); var left = 0; var shells = 0; var salvos = fire.Kind == OrderKind.FireHold ? Math.Max(1, _d.Hold.Quick) : Salvos(fire.What); for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; left += t.Rounds; if (Crewed(t, out _) >= 2) shells += Math.Min(salvos, t.Rounds); }
         var seen = p.Guns > 0 && PatchSeen(p); var smoke = fire.Kind == OrderKind.Smoke; var loose = GunLoose(y, smoke, seen, 0); var mark = p.Guns == 0 ? default : GunMark(y, p, loose); var spread = Drift(loose, d.PerKm, p.Guns == 0 ? 0 : FarthestGun(y, p.Mid));
         return new FireGuess(p.Can, p.Why, p.Wait + p.Flight, spread, shells, left, p.Guns == 0 || !seen ? 0 : Inside(mark, 0, Side.Bugs) /* v0.1.3 (#19): seen there only where the place is seen */, smoke || p.Guns == 0 ? 0 : Inside(mark, d.Danger, Side.Humans), seen, p.Deep, p.Wide, mark, smoke ? 0 : d.Danger);
     }
 
     public int CopyStakes(in Told fire, Span<Vector2> into, out FireNow block)
     {
-        block = default; if (SowerOf(fire.Group) is >= 0 and var sower && float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) && into.Length > 0) { into[0] = new Vector2((fire.X + fire.ToX) / 2, (fire.Z + fire.ToZ) / 2); block = new FireNow(true, false, Watched(into[0].X, into[0].Y), fire.X, fire.Z, fire.ToX, fire.ToZ, 0, 0, 1, -1, SowerMark(sower, fire.X, fire.Z, fire.ToX, fire.ToZ)); return 1; } // the Sower: its spot or the line it walks
-        if (GunTankOf(fire.Group) is >= 0 and var tank && float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) && into.Length > 0) { var (x, z) = FireSpot(fire); into[0] = new Vector2(x, z); block = new FireNow(true, false, Watched(x, z), x, z, x, z, 0, 0, 1, Salvos(fire.What) == int.MaxValue ? -1 : Salvos(fire.What), GunTankMark(tank, x, z)); return 1; }
-        if (fire.Group < Infantry || fire.Group >= Infantry + _batteries.Length || !float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ)) return 0; var y = _batteries[fire.Group - Infantry]; Span<Vector2> at = stackalloc Vector2[16]; var p = Lay(y, fire, at); if (p.Guns == 0) return 0; var n = Math.Min(p.Guns, into.Length); at[..n].CopyTo(into);
-        var smoke = fire.Kind == OrderKind.Smoke; var seen = PatchSeen(p); block = Block(p, smoke, seen, p.Wait + p.Flight, p.Wait + p.Flight, Salvos(fire.What), GunMark(y, p, GunLoose(y, smoke, seen, 0))); return n;
+        block = default; if (SowerOf(fire.Group) is >= 0 and var sower && float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) && into.Length > 0) { into[0] = new Vector2((fire.X + fire.ToX) / 2, (fire.Z + fire.ToZ) / 2); block = new FireNow(true, false, Watched(into[0].X, into[0].Y), fire.X, fire.Z, fire.ToX, fire.ToZ, 0, 0, 1, -1, SowerMark(sower, fire.X, fire.Z, fire.ToX, fire.ToZ)); if (fire.Kind == OrderKind.FireHold) block = SowerHoldBlock(sower, fire, block); return 1; } // the Sower: its spot or the line it walks; v0.3.2: a Hold's trip line
+        if (GunTankOf(fire.Group) is >= 0 and var tank && float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) && into.Length > 0) { var (x, z) = FireSpot(fire); into[0] = new Vector2(x, z); block = new FireNow(true, false, Watched(x, z), x, z, x, z, 0, 0, 1, Salvos(fire.What) == int.MaxValue ? -1 : Salvos(fire.What), GunTankMark(tank, x, z)); if (fire.Kind == OrderKind.FireHold) block = GunTankHoldBlock(tank, x, z, block); return 1; }
+        if (fire.Group < Infantry || fire.Group >= Infantry + _batteries.Length || !float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ)) return 0; var y = _batteries[fire.Group - Infantry]; if (fire.Kind == OrderKind.FireWalk) return WalkStakes(y, fire, into, out block); /* v0.3.2 (v032-guns, G04) */ Span<Vector2> at = stackalloc Vector2[16]; var p = Lay(y, fire, at); if (p.Guns == 0) return 0; var n = Math.Min(p.Guns, into.Length); at[..n].CopyTo(into);
+        var smoke = fire.Kind == OrderKind.Smoke; var seen = PatchSeen(p); block = Block(p, smoke, seen, p.Wait + p.Flight, p.Wait + p.Flight, Salvos(fire.What), GunMark(y, p, GunLoose(y, smoke, seen, 0))); if (fire.Kind == OrderKind.FireHold) block = HoldBlock(y, p, block); return n;
     }
 
     private static FireNow Block(in FirePlan p, bool smoke, bool seen, float lands, float of, int left, in LandMark mark) { var a = p.Mid - p.Along * (p.Wide / 2); var b = p.Mid + p.Along * (p.Wide / 2); return new FireNow(true, smoke, seen, a.X, a.Y, b.X, b.Y, p.Deep, MathF.Max(0, lands), MathF.Max(0.1f, of), left, mark); }
@@ -104,8 +108,8 @@ public sealed partial class BattleSim
         if (GunTankOf(group) is >= 0 and var tank) return GunTankFiring(tank);
         if (SowerOf(group) is >= 0 and var sower) return SowerFiring(sower);
         if (OxOf(group) is >= 0 and var ox) return OxFireNow(ox); // v0.1.2 (armour W4)
-        if (group < Infantry || group >= Infantry + _batteries.Length || !_batteries[group - Infantry].Firing) return default; var y = _batteries[group - Infantry]; var now = _tick * Dt; var air = y.Down > now; var (land, from) = air ? (y.Down, y.DownFrom) : (y.Land, y.From);
-        return Block(y.Plan, y.Smoke, y.Seen, land - now, land - from, y.Salvos == int.MaxValue ? -1 : y.Salvos - y.Salvo + (air ? 1 : 0), GunMark(y, y.Plan, FiringLoose(y, air)));
+        if (group < Infantry || group >= Infantry + _batteries.Length) return default; if (!_batteries[group - Infantry].Firing) return _batteries[group - Infantry].Mode == 1 ? HoldLaidNow(_batteries[group - Infantry]) : default; /* v0.3.2 (v032-guns, G04): a laid Hold line is busy: its block and trip line show */ var y = _batteries[group - Infantry]; var now = _tick * Dt; var air = y.Down > now; var (land, from) = air ? (y.Down, y.DownFrom) : (y.Land, y.From);
+        return FiringMore(y, Block(y.Plan, y.Smoke, y.Seen, land - now, land - from, y.Salvos == int.MaxValue || y.Mode == 1 ? -1 : y.Salvos - y.Salvo + (air ? 1 : 0), GunMark(y, y.Plan, FiringLoose(y, air))));
     }
 
     /// <summary>The player's guns: each fires so that its shell lands with the others. The next salvo is loaded while the last is in the air.</summary>
@@ -115,10 +119,13 @@ public sealed partial class BattleSim
         StepGunMoves(); // v0.1.2 (artillery W2): guns packed up, dragged, towed and set up (War/BattleSim.War.Tow.cs)
         var now = _tick * Dt; var f = _d.Fire; var atOnce = On(CheatKind.ArtilleryNow); var ready = atOnce ? 0 : _d.GunCrew.Ready; /* v0.1.6 (crews): the crew make ready before each shot */ foreach (var y in _batteries)
         {
-            if (!y.Player) continue; var d = KindOf(y); var done = y.Firing && y.Salvo >= y.Salvos; if (done && now >= y.Down) { y.Firing = done = false; } var waiting = false; var slot = 0; var rounds = 0;
+            if (!y.Player) continue; var d = KindOf(y);
+            if (y.Mode == 1 && !y.Firing) { HoldLaid(y, d, now, ready, atOnce); continue; } // v0.3.2 (v032-guns, G04): laid on a Hold line: no shell until a seen bug crosses the trip line (BattleSim.War.Guns032.cs)
+            if (y.Mode != 0 && GunsWait(y, d, now, ready)) continue; // v0.3.2: a tripped Hold lays again when it is quiet; a Hold or a Walk waits while ours stand in its next salvo's edge
+            var done = y.Firing && y.Salvo >= y.Salvos; if (done && now >= y.Down) { y.Firing = done = false; FireEnded(y); /* v0.3.2: a Hold laid before comes back */ } var waiting = false; var slot = 0; var rounds = 0;
             for (var n = 0; n < y.Count; n++)
             {
-                var t = _tubes[y.First + n]; ref var place = ref _places[y.First + n]; var held = t.Hold; t.Hold = 0; t.Cool = MathF.Max(0, t.Cool - Dt); if (f.Resupply > 0 && _w is null && t.Rounds < d.Rounds && (y.Supply[n] += Dt) >= f.Resupply) { y.Supply[n] = 0; t.Rounds++; place.Full = t.Rounds / (float)d.Rounds; }
+                if (SteeredTube(y.First + n)) continue; /* v0.3.2 (v032-guns, G06): a gun in the player's hands is his (BattleSim.War.HandGuns.cs) */ var t = _tubes[y.First + n]; ref var place = ref _places[y.First + n]; var held = t.Hold; t.Hold = 0; t.Cool = MathF.Max(0, t.Cool - Dt); if (f.Resupply > 0 && _w is null && t.Rounds < d.Rounds && (y.Supply[n] += Dt) >= f.Resupply) { y.Supply[n] = 0; t.Rounds++; place.Full = t.Rounds / (float)d.Rounds; }
                 var crew = Crewed(t, out var gunner); t.Busy = y.Firing && crew >= 2 && !GunPacked(y.First + n); place.Busy = t.Busy ? 1 : 0; if (!t.Busy) continue; rounds += t.Rounds; if (done) continue; var stake = y.Stake[slot++ % y.Plan.Guns]; if (y.Fired[n]) continue;
                 float dx = stake.X - t.X, dz = stake.Y - t.Z, far = MathF.Sqrt(dx * dx + dz * dz), flight = atOnce ? 0.5f : d.Arc * MathF.Sqrt(far); var bearing = MathF.Atan2(dx, dz); place.Yaw = t.Yaw = Turn(t.Yaw, bearing, GunTurn(crew, t.Count) * Dt); // v0.1.2 (B1 2.9): slower short of crew
                 if (now + flight + ready < y.Land || t.Cool > 0.1f || !atOnce && MathF.Abs(Angle(t.Yaw, bearing)) > OnBearing) { waiting = true; continue; } // v0.1.2: it fires only once it is on the bearing
@@ -132,8 +139,11 @@ public sealed partial class BattleSim
             }
             if (!y.Firing || waiting || done) continue; if (slot == 0 || rounds == 0 && (f.Resupply <= 0 || _w is not null)) { y.Salvo = y.Salvos; if (!y.Shot) y.Down = now; else { y.Down = y.Land; y.DownFrom = y.From; _airLoose[y.Mortar ? 1 : 0] = _salvoLoose[y.Mortar ? 1 : 0]; } continue; }
             // Everybody has fired. The second salvo waits for what the lookout says of the first, if there is one; the others come as fast as the guns are loaded.
-            if (!y.Shot) { y.Land = now + (atOnce ? 1 : d.Reload); Array.Clear(y.Fired); continue; } var told = y.Seen && !y.Smoke; if (told) y.Watched++; y.Salvo++; y.Down = y.Land; y.DownFrom = y.From; y.From = y.Land; _airLoose[y.Mortar ? 1 : 0] = _salvoLoose[y.Mortar ? 1 : 0]; if (y.Salvo >= y.Salvos) continue;
-            y.Land += atOnce ? 1 : y.Smoke ? MathF.Max(_d.Smoke.Again, d.Reload) : told && y.Watched == 1 ? f.Answer + y.Plan.Flight : d.Reload; y.Shot = false; Array.Clear(y.Fired); Stakes(y.Plan, y.Smoke ? 0 : y.Salvo, y.Stake);
+            if (!y.Shot) { y.Land = now + (atOnce ? 1 : d.Reload); Array.Clear(y.Fired); continue; } var told = y.Seen && !y.Smoke; if (told) y.Watched++; y.Salvo++; y.Down = y.Land; y.DownFrom = y.From; y.From = y.Land; _airLoose[y.Mortar ? 1 : 0] = _salvoLoose[y.Mortar ? 1 : 0];
+            if (y.Mode == 1 && y.Salvo >= y.Salvos) y.Salvos++; // v0.3.2 (v032-guns, G04): a tripped Hold fires on while bugs cross; GunsWait lays it again when it is quiet
+            if (y.Mode == 2 && y.Salvo < y.Salvos && y.Salvo % Math.Max(1, _d.Walk.Shells) == 0) { WalkStep(y, d, atOnce); continue; } // v0.3.2: a Walk's step is done: the line steps forward
+            if (y.Salvo >= y.Salvos) continue;
+            y.Land += atOnce ? 1 : y.Mode == 1 && y.Salvo >= Math.Max(1, _d.Hold.Quick) ? MathF.Max(d.Reload, _d.Hold.Every) : y.Smoke ? MathF.Max(_d.Smoke.Again, d.Reload) : told && y.Watched == 1 ? f.Answer + y.Plan.Flight : d.Reload; y.Shot = false; Array.Clear(y.Fired); Stakes(y.Plan, y.Smoke ? 0 : y.Salvo, y.Stake);
         }
     }
 
@@ -299,7 +309,7 @@ public sealed partial class BattleSim
     /// <summary>The farthest crewed gun of the battery from a point (m).</summary>
     private float FarthestGun(Battery y, Vector2 at)
     {
-        var far = 0f; for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; if (t.Missing || GunPacked(i) || Crewed(t, out _) < 2) continue; far = MathF.Max(far, Vector2.Distance(new Vector2(t.X, t.Z), at)); } return far;
+        var far = 0f; for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; if (t.Missing || GunPacked(i) || SteeredTube(i) || Crewed(t, out _) < 2) continue; far = MathF.Max(far, Vector2.Distance(new Vector2(t.X, t.Z), at)); } return far;
     }
     /// <summary>The mark of a battery's patch at this base loose: a click, the smallest circle round the oblong patch grown by fire.sure of the drift at the farthest gun to its farthest
     /// corner; a drawn line or smoke, the patch itself (a rounded oblong, or a rounded line) grown by the same. Every shell's own drift is no more than that, so the edge holds every shell.</summary>

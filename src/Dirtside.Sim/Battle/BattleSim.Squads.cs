@@ -313,7 +313,7 @@ public sealed partial class BattleSim
     {
         for (var k = 0; k < _tubes.Length; k++)
         {
-            var t = _tubes[k]; var held = t.Hold; t.Hold = 0; /* v0.1.6 (crews): kept only while the crew go on making ready */ if (_batteries[t.Mortar ? 1 : 0].Player || GunPacked(k)) continue; /* v0.1.2 (artillery W2): a gun packed for the road doesn't fire */ var crew = 0; var gunner = -1; for (var i = t.First; i < t.First + t.Count; i++) if (_b[i].Able && !_b[i].Broken) { crew++; if (gunner < 0) gunner = i; } /* v0.3.1 (plan 05 H3): a crewman who ran is no gunner */
+            if (SteeredTube(k)) continue; /* v0.3.2 (v032-guns, G06): a gun in the player's hands (War/BattleSim.War.HandGuns.cs) */ var t = _tubes[k]; var held = t.Hold; t.Hold = 0; /* v0.1.6 (crews): kept only while the crew go on making ready */ if (_batteries[t.Mortar ? 1 : 0].Player || GunPacked(k)) continue; /* v0.1.2 (artillery W2): a gun packed for the road doesn't fire */ var crew = 0; var gunner = -1; for (var i = t.First; i < t.First + t.Count; i++) if (_b[i].Able && !_b[i].Broken) { crew++; if (gunner < 0) gunner = i; } /* v0.3.1 (plan 05 H3): a crewman who ran is no gunner */
             // v0.1.2 (B1 2.9, the owner q4): the rules' own guns no longer snap round: laid on a target, they turn at the crew's rate and fire once on the bearing.
             if (t.Busy && crew >= 2 && t.Left > 0) { var want = MathF.Atan2(t.AimX + t.OffX - t.X, t.AimZ + t.OffZ - t.Z); t.Yaw = Turn(t.Yaw, want, GunTurn(crew, t.Count) * Dt); _places[k].Yaw = t.Yaw; }
             t.Cool -= Dt; if (t.Cool > 0 || t.Rounds <= 0) { if (t.Rounds <= 0) t.Busy = false; continue; } if (crew < 2) { t.Busy = false; continue; }

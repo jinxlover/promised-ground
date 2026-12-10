@@ -98,8 +98,8 @@ public sealed partial class Commands : IPlayPart
         var m = c.Map; _map = m; Taps(c, input); if (CameraHand is { } hand) hand.Quiet ??= QuietKey; // v0.1.2 (entrench W2): with men in hand E entrenches and never turns the view
         if (input.Pressed.Contains(m["artillery"]) && !input.Ctrl && !input.Alt && !c.BarOpen)
         {
-            input.Take(m["artillery"]); _saidUntil = 0; if (OnlySowers(c)) FireMission(c); /* Build 5: the Sower's fire mission */ else if (_hand is Hand.Aim or Hand.Draw or Hand.Sure && _smoke == input.Shift) { _size = (FireSize)(((int)_size + 1) % 3); if (_hand == Hand.Sure) _hand = Hand.Aim; }
-            else if (!AnyGuns()) Say("No guns left"); else { _smoke = input.Shift; if (_hand != Hand.Draw) { _hand = Hand.Aim; _from = null; } }
+            input.Take(m["artillery"]); _saidUntil = 0; if (OnlySowers(c)) { FireMission(c); _missionSmoke = input.Shift; } /* Build 5: the Sower's fire mission; v0.3.2 (v032-guns, G21): Shift+G: the Ox's smoke rounds */ else if (_hand is Hand.Aim or Hand.Draw or Hand.Sure && _smoke == input.Shift) { _size = (FireSize)(((int)_size + 1) % 3); if (_hand == Hand.Sure) _hand = Hand.Aim; }
+            else if (!AnyGuns()) Say("No guns left"); else { if (_hand is not (Hand.Aim or Hand.Draw or Hand.Sure or Hand.WalkEnd) || input.Shift) _aimShape = AimShape.Field; /* v0.3.2 (v032-guns): a new aim starts as a Field; smoke is a Field only */ _smoke = input.Shift; if (_hand != Hand.Draw) { _hand = Hand.Aim; _from = null; } }
         }
         if (_hand == Hand.AideGoal && input.Pressed.Contains("Escape")) { input.Take("Escape"); AideAdvance(c, null); return; } // Esc: towards the default goal
         if (_hand != Hand.Free && input.Pressed.Contains("Escape")) { input.Take("Escape"); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; return; }
@@ -337,8 +337,8 @@ public sealed partial class Commands : IPlayPart
         if (input.RightPressed) { _hand = Hand.Free; _fires.Clear(); Take(input); return; }
         switch (_hand)
         {
-            case Hand.Aim: if (input.LeftPressed && _at is { } a) { _from = a; _press = input.Mouse; _hand = Hand.Draw; Aim(c, a); if (input.LeftReleased) Fire(c, a); Take(input); } else if (_at is { } p) { _from = null; Aim(c, p); } else _fires.Clear(); break;
-            case Hand.Draw: if (_at is { } b) Aim(c, b); if (input.LeftReleased || !input.LeftDown) { Fire(c, null); Take(input); } break;
+            case Hand.Aim: if (input.LeftPressed && _at is { } a) { _from = a; _press = input.Mouse; _hand = Hand.Draw; Aim(c, a); if (input.LeftReleased) DrawnFire(c, a); Take(input); } else if (_at is { } p) { _from = null; Aim(c, p); } else _fires.Clear(); break;
+            case Hand.Draw: if (_at is { } b) Aim(c, b); if (input.LeftReleased || !input.LeftDown) { DrawnFire(c, null); Take(input); } break; // v0.3.2 (v032-guns): a Walk's front drawn: next, where it ends (CommandsWalk.cs)
             case Hand.Sure: // Our own are inside: only a hand that stays on it for a second fires.
                 if (input.LeftPressed) { _pressOnGround = _at is not null; _press = input.Mouse; _held = 0; } if (!input.LeftDown) { _held = 0; _pressOnGround = false; } else if (_pressOnGround) { _held += input.Dt; if (Vector2.Distance(_press, input.Mouse) > 25 && c.Ground(_press) is { } n) { _from = n; _hand = Hand.Draw; } else if (_held >= HoldSeconds) Shoot(c); } Take(input); break;
         }
@@ -352,10 +352,11 @@ public sealed partial class Commands : IPlayPart
     }
     /// <summary>These guns still have shells to send where they were told before: this comes after it. A new order would otherwise undo the old one, and who clicks fast would never see a shell.</summary>
     private bool Later(PlayContext c, in Order o) { if (o.Kind != OrderKind.Fire || c.Battle.Firing(o.Group) is not { Busy: true, Smoke: false, Left: >= 0 }) return false; var n = 0; foreach (var w in _next) if (w.Group == o.Group) n++; return n < 4; }
-    private Order FireOrder(int group, Vector2 a, Vector2 b) => new(_smoke ? OrderKind.Smoke : OrderKind.Fire, group, a.X, a.Y, b.X, b.Y, (int)_size);
+    private Order FireOrder(int group, Vector2 a, Vector2 b) => new(_smoke ? OrderKind.Smoke : _aimShape switch { AimShape.Walk => OrderKind.FireWalk, AimShape.Hold => OrderKind.FireHold, _ => OrderKind.Fire }, group, a.X, a.Y, b.X, b.Y, !_smoke && _aimShape == AimShape.Walk ? _walkSteps : (int)_size); // v0.3.2 (v032-guns, G04): the aim's shape (Z, C, V): a Walk's What is its steps
 
     private void Fire(PlayContext c, Vector2? to)
     {
+        if (!_smoke && _aimShape == AimShape.Walk && _hand is not (Hand.WalkEnd or Hand.Sure)) { Say(WalkOnGround); return; } // v0.3.2 (v032-guns, contract decision 3): a Walk needs a front and an end: not from the small map
         if (to is { } t) Aim(c, t); var can = false; var ours = 0; var why = "No guns"; foreach (var o in _fires) { var g = c.Battle.Guess(o); if (g.Can) { can = true; ours += g.Ours; } else why = g.Why; }
         if (!can) { Say(why); _hand = Hand.Aim; _from = null; return; } if (ours > 0 && !_smoke) { _hand = Hand.Sure; _held = 0; _pressOnGround = false; return; } Shoot(c);
     }
@@ -363,16 +364,19 @@ public sealed partial class Commands : IPlayPart
     /// <summary>Guns nobody had selected go back to the computer when they have fired what was asked, so they don't stand idle for the rest of the battle.</summary>
     private void Return(PlayContext c)
     {
-        for (var i = 0; i < _next.Count; i++) if (_next[i] is var o && !c.Battle.Firing(o.Group).Busy) { _next.RemoveAt(i); Give(c, o); return; }
+        for (var i = 0; i < _next.Count; i++) if (_next[i] is var o && c.Battle.Firing(o.Group) is var fn && (!fn.Busy || fn.Laid)) { _next.RemoveAt(i); Give(c, o); return; } // v0.3.2 (v032-guns): a Hold laid and waiting doesn't keep the next order back
         for (var i = _lent.Count - 1; i >= 0; i--) if (!c.Battle.Firing(_lent[i]).Busy) { Give(c, new Order(OrderKind.Auto, _lent[i])); _lent.RemoveAt(i); }
     }
 
     private void Shoot(PlayContext c)
     {
-        foreach (var o in _fires)
+        var sure = _hand == Hand.Sure; var walkGuns = -1; // v0.3.2 (v032-guns, G04): given from the one-second hold, a Hold or a Walk fires with ours inside (Force)
+        foreach (var f in _fires)
         {
+            var o = sure && f.Kind is OrderKind.FireHold or OrderKind.FireWalk ? f with { Force = true } : f; if (o.Kind == OrderKind.FireWalk && walkGuns < 0) walkGuns = o.Group;
             var later = Later(c, o); if (later) _next.Add(o); else { _next.RemoveAll(w => w.Group == o.Group); Give(c, o); } var mine = _chosen.Contains(o.Group) || Find(o.Group) is >= 0 and var i && _g[i].Player && !_lent.Contains(o.Group); if (!mine && !_lent.Contains(o.Group)) _lent.Add(o.Group); if (later) Say("Queued"); else if (!mine && _size != FireSize.UntilTold) Say("On its way");
         }
+        if (walkGuns >= 0) FollowWalk(c, walkGuns); else if (_fires.Count > 0 && _fires[0].Kind == OrderKind.FireHold) Say(HoldSaid); // v0.3.2 (v032-guns): the walkers in hand follow the walk (CommandsWalk.cs)
         _hand = Hand.Free; _held = 0; _from = null; _fires.Clear();
     }
 
