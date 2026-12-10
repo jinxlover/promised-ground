@@ -36,7 +36,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
         switch (id)
         {
             case Panel.Head: _head = Packer<HeadNow>.Read(r); _hasHead = true; break;
-            case Panel.Names: _kinds = Arr<KindInfo>(r); _items = r.Strs(); { var n = r.Count(256); var g = new string[n]; for (var i = 0; i < n; i++) g[i] = r.Text(); _goods = g; } break;
+            case Panel.Names: _kinds = Arr<KindInfo>(r); _items = r.Strs() ?? []; { var n = r.Count(256); var g = new string[n]; for (var i = 0; i < n; i++) g[i] = r.Text(); _goods = g; } break;
             case Panel.BuildingKinds: _buildingKinds = Arr<BuildingInfo>(r); break;
             case Panel.Recipes: _recipes = Arr<RecipeInfo>(r); break;
             case Panel.Makes: _makes = Arr<MakeInfo>(r); break;
@@ -60,7 +60,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
             case Panel.AideLines: _aide = Arr<AideLineNow>(r); break;
             case Panel.Kits: _kitKinds = Arr<KitInfo>(r); break;
             case Panel.Tremors: _tremors = Arr<TremorView>(r); break;
-            case Panel.Research: _research = r.Ints(); break;
+            case Panel.Research: _research = r.IntList(); break;
             case Panel.Heaves: _heaves = Arr<HeaveView>(r); break;
             case Panel.Wrecks: _wrecks = Arr<WreckView>(r); break;
             case Panel.Influence: { var n = r.Count(Wire.MostListItems); var a = new (float, float, float)[n]; for (var i = 0; i < n; i++) a[i] = (r.Finite(), r.Finite(), r.Finite()); _influence = a; break; }
@@ -78,7 +78,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
                     for (var i = 0; i < n; i++)
                     {
                         var g = r.VarI32(); var fire = Packer<FireNow>.Read(r); var nq = r.Count(Wire.MostListItems); var q = new Order[nq]; for (var k = 0; k < nq; k++) q[k] = FrameReader.OrderBody(r);
-                        var going = Arr<PostGuess>(r); var band = r.Ints(); _more[g] = new GroupMore(fire, q, going, band);
+                        var going = Arr<PostGuess>(r); var band = r.IntList(); _more[g] = new GroupMore(fire, q, going, band);
                     }
                     break;
                 }

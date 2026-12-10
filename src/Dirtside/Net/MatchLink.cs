@@ -178,5 +178,7 @@ public abstract class MatchLink : IMatchLink, IDisposable
 
     protected int PausesOf(Side side) => side == Side.Humans ? HumansPauses : BugsPauses;
 
-    public virtual void Dispose() { lock (Gate) { if (!IsOver) Finish(Side.Nobody, EndWhy.Closed); } Pipe.Dispose(); GC.SuppressFinalize(this); }
+    /// <summary>The game closes the link (the window closing, or the war thrown away). Nothing is said to the other game: no End, no Leave. The server tells it this seat is
+    /// gone; on the host that keeps the war for Resume (its automatic save), on the guest the host's computer looks after its side until it comes back or the time runs out.</summary>
+    public virtual void Dispose() { Pipe.Close("closed"); Pipe.Dispose(); GC.SuppressFinalize(this); }
 }

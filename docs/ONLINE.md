@@ -196,7 +196,7 @@ Unknown kinds are dropped by the games and passed on by the server.
 is written member by member in one fixed order both games of one build share: the widest public constructor's parameters (matched to
 properties by name and type), then other properties with a public setter, then public writable fields, each in declaration order.
 `int` is a zigzag varint (7-bit groups, low first), `uint` a varint, `byte`/`bool` 1 byte, `ushort`/`short` 2, `long`/`ulong` 8,
-`float` 4, `double` 8; an enum by its underlying type; a `str` as below; a string list as a varint count and strs; a nested record
+`float` 4, `double` 8; an enum by its underlying type; a `str` as below; a string or int list as a varint count + 1 (0: null) and its items; a nested record
 in place. A list of records is a varint count and its records. **A `str` is a u16 byte length and UTF-8; 0xFFFF is null.**
 Any host-to-guest small frame over 4 KB goes Brotli-packed (flag bit 0), so a reader always checks the flag.
 

@@ -45,8 +45,10 @@ public sealed class PackW
         var n = Encoding.UTF8.GetByteCount(s); var t = s; while (n > Wire.MostString && t.Length > 0) { t = t[..Math.Max(0, t.Length - Math.Max(1, (n - Wire.MostString) / 3))]; n = Encoding.UTF8.GetByteCount(t); }
         U16((ushort)n); Encoding.UTF8.GetBytes(t, Take(n));
     }
-    public void Strs(IReadOnlyList<string>? list) { if (list is null) { VarU(0); return; } var n = Math.Min(list.Count, Wire.MostListItems); VarU((ulong)n); for (var i = 0; i < n; i++) Str(list[i] ?? ""); }
-    public void Ints(IReadOnlyList<int>? list) { if (list is null) { VarU(0); return; } var n = Math.Min(list.Count, Wire.MostListItems); VarU((ulong)n); for (var i = 0; i < n; i++) VarI32(list[i]); }
+    /// <summary>A string list: varint count + 1 (0: null), then each str.</summary>
+    public void Strs(IReadOnlyList<string>? list) { if (list is null) { VarU(0); return; } var n = Math.Min(list.Count, Wire.MostListItems); VarU((ulong)n + 1); for (var i = 0; i < n; i++) Str(list[i] ?? ""); }
+    /// <summary>An int list: varint count + 1 (0: null), then each as a zigzag varint.</summary>
+    public void Ints(IReadOnlyList<int>? list) { if (list is null) { VarU(0); return; } var n = Math.Min(list.Count, Wire.MostListItems); VarU((ulong)n + 1); for (var i = 0; i < n; i++) VarI32(list[i]); }
     public void Bytes(ReadOnlySpan<byte> b) => b.CopyTo(Take(b.Length));
     /// <summary>Room for a u32 to be filled later with <see cref="EndLength"/> (a section's length).</summary>
     public int BeginLength() { var at = Length; Take(4); return at; }

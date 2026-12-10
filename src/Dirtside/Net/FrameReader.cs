@@ -54,8 +54,12 @@ public sealed class PackR
     }
     /// <summary>A string where null is not allowed (read as "").</summary>
     public string Text() => Str() ?? "";
-    public string[] Strs() { var n = Count(Wire.MostListItems); if (n == 0) return []; var a = new string[n]; for (var i = 0; i < n; i++) a[i] = Text(); return a; }
-    public int[] Ints() { var n = Count(Wire.MostListItems); if (n == 0) return []; var a = new int[n]; for (var i = 0; i < n; i++) a[i] = VarI32(); return a; }
+    /// <summary>A string list as PackW.Strs writes it (null when it was null).</summary>
+    public string[]? Strs() { var n = Count(Wire.MostListItems + 1); if (n == 0) return null; n--; if (n == 0) return []; var a = new string[n]; for (var i = 0; i < n; i++) a[i] = Text(); return a; }
+    /// <summary>An int list as PackW.Ints writes it (null when it was null).</summary>
+    public int[]? Ints() { var n = Count(Wire.MostListItems + 1); if (n == 0) return null; n--; if (n == 0) return []; var a = new int[n]; for (var i = 0; i < n; i++) a[i] = VarI32(); return a; }
+    /// <summary>A plain int list: varint count, then zigzag varints.</summary>
+    public int[] IntList() { var n = Count(Wire.MostListItems); if (n == 0) return []; var a = new int[n]; for (var i = 0; i < n; i++) a[i] = VarI32(); return a; }
     public ReadOnlySpan<byte> Bytes(int n) => Take(n);
     /// <summary>A list of records into <paramref name="into"/> (at most its length and Wire.MostListItems); returns how many.</summary>
     public int List<T>(T[] into) { var n = Count(Math.Min(into.Length, Wire.MostListItems)); for (var i = 0; i < n; i++) into[i] = Packer<T>.Read(this); return n; }
