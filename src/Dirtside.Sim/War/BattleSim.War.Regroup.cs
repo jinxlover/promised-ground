@@ -223,6 +223,7 @@ public sealed partial class BattleSim
     private void Clean(int i)
     {
         if ((uint)i < (uint)_walk.Length) _walk[i] = default; if ((uint)i < (uint)_onWire.Length) { _onWire[i] = 0; _onTrap[i] = 0; } if ((uint)i < (uint)_rush.Length) _rush[i] = 0; if ((uint)i < (uint)_tends.Length) _tends[i] = -1;
+        if ((uint)i < (uint)_fill.Length) _fill[i] = -1; // v0.3.1 (join): a Medbug's filling place is its old household's; StepChrisms finds it a new one
     }
 
     /// <summary>The place a bug left, with no corpse to take it: nobody there.</summary>
@@ -242,6 +243,7 @@ public sealed partial class BattleSim
         if ((uint)i < (uint)_joinWay.Length) _joinWay[i] = 0; if ((uint)i < (uint)_killState.Length) _killState[i] = new KillState { Target = -1 }; Clean(i);
         Seen(_deadX, _deadZ, _deadSeen, d, i); Seen(_farDeadX, _farDeadZ, _farDeadSeen, d, i);
         var dead = _hive.Dead; for (var k = 0; k < dead.Count; k++) if (dead[k] == d) dead[k] = i;
+        for (var k = 0; k < _carcass.Length; k++) if (_carcass[k] == d) _carcass[k] = i; // v0.3.1 (join): bugmove's ring of big carcasses bugs take cover by follows it
         if (_rgSwaps < _rgSwapFrom.Length) { _rgSwapFrom[_rgSwaps] = d; _rgSwapTo[_rgSwaps++] = i; }
         Shifted(was, c.Id);
         static void Seen(float[] x, float[] z, bool[] seen, int from, int to) { if ((uint)from >= (uint)seen.Length || (uint)to >= (uint)seen.Length || x.Length != seen.Length || z.Length != seen.Length) return; x[to] = x[from]; z[to] = z[from]; seen[to] = seen[from]; seen[from] = false; }
