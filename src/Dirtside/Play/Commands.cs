@@ -40,7 +40,7 @@ public sealed partial class Commands : IPlayPart
 
     public Commands(PlayContext c)
     {
-        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.ChosenMan = -1; c.Send = (to, input) => SendFromMap(c, to, input); /* v0.1.2 (rtsui, gap 16): the small map's orders go the ground's way (CommandsRts.cs) */ Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true }; c.KeyOf = KeyOf; /* v0.1.2 (rtsui, gap 32) */ c.Tagged = g => Tagged(c, g); /* v0.1.8 round 2 (item 3) */
+        _n = c.Battle.CopyGroups(_g); c.Chosen = _chosen; c.ChosenMan = -1; c.Send = (to, input) => SendFromMap(c, to, input); /* v0.1.2 (rtsui, gap 16): the small map's orders go the ground's way (CommandsRts.cs) */ Array.Fill(_rank, 1e6f); _map = c.Map; _inWar = c.Battle is IWar { AtWar: true }; c.KeyOf = KeyOf; /* v0.1.2 (rtsui, gap 32) */ c.Tagged = g => Tagged(c, g); /* v0.1.8 round 2 (item 3) */ c.TakeBuilding = n => { ClearAll(); _hand = Hand.Free; c.ChosenBuildings.Clear(); c.ChosenBuilding = n; c.Deeds.Did("make bar works"); }; /* v0.3.3 (v033-panel, H10): the Make bar's gun works tile */
         // The strip stands as the squads do when one looks at the bugs: the front from left to right, then who is out in front, then the reserve.
         for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Squad or GroupKind.Vehicle) _rank[_g[i].Number] = c.War is not null ? _g[i].Number : (_g[i].X < -25 ? 2000 : _g[i].X > 35 ? 4000 : 0) - _g[i].Z; // in a war: by number, there is no "west"
     }
@@ -95,7 +95,7 @@ public sealed partial class Commands : IPlayPart
 
     private void Press(PlayContext c, PlayInput input)
     {
-        var m = c.Map; _map = m; Taps(c, input); if (CameraHand is { } hand) hand.Quiet ??= QuietKey; // v0.1.2 (entrench W2): with men in hand E entrenches and never turns the view
+        var m = c.Map; _map = m; Taps(c, input); CallBarOut(c, input); /* v0.3.3 (v033-panel, P2): the lit call bar goes out on Esc, a click, G */ if (CameraHand is { } hand) hand.Quiet ??= QuietKey; // v0.1.2 (entrench W2): with men in hand E entrenches and never turns the view
         if (input.Pressed.Contains(m["artillery"]) && !input.Ctrl && !input.Alt && !c.BarOpen)
         {
             input.Take(m["artillery"]); _saidUntil = 0; if (OnlySowers(c)) { FireMission(c); _missionSmoke = input.Shift; } /* Build 5: the Sower's fire mission; v0.3.2 (v032-guns, G21): Shift+G: the Ox's smoke rounds */ else if (_hand is Hand.Aim or Hand.Draw or Hand.Sure && _smoke == input.Shift) { _size = (FireSize)(((int)_size + 1) % 3); if (_hand == Hand.Sure) _hand = Hand.Aim; }
@@ -105,7 +105,7 @@ public sealed partial class Commands : IPlayPart
         if (_hand != Hand.Free && input.Pressed.Contains("Escape")) { input.Take("Escape"); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; return; }
         if (Following && input.Take("Escape")) { StopFollow(); Say("Stopped following"); } // item 31: Esc ends following
         if (input.Pressed.Contains("Escape") && (_chosen.Count > 0 || _menN > 0 || _truckN > 0 || _workers || c.ChosenBuilding >= 0)) { input.Take("Escape"); ClearAll(); c.ChosenBuilding = -1; _aideOpen = false; return; } // v0.1.1b (note 20): Esc first lets go of what is in hand and closes its panel; only then the menu
-        CallKeys(c, input); // v0.3.2 (contract; v032-orbit): the call bar's key, and 1 to 4 while it is lit (before the group keys)
+        CallKeys(c, input); // v0.3.2 (contract; v032-orbit): the call bar's key, and 1 to 9 while it is lit for one pick (before the group keys; v0.3.3, v033-panel)
         for (var n = 1; n <= 10; n++) { var k = n % 10; var name = NumberNames[k]; if (!input.Pressed.Contains(name)) continue; input.Take(name); NumberKey(c, input, k); } // v0.1.2 (rtsui): 0 too; buildings on numbers, Alt steals (CommandsCamera.cs)
         CameraDeeds(c, input, m); // v0.1.2 (rtsui): Look at selected, Follow, camera spots, Headquarters (CommandsCamera.cs)
         if (input.Ctrl && input.Take("A")) { _hand = Hand.Free; ClearAll(); for (var i = 0; i < _n; i++) if (_me == Side.Bugs ? _g[i] is { Side: Side.Bugs, Kind: GroupKind.Household, Able: > 0 } /* v0.2.1: own nests */ : _g[i] is { Side: Side.Humans, Kind: GroupKind.Squad or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars, Able: > 0 }) _chosen.Add(_g[i].Number); _seek = true; c.Deeds.Did("select army"); }

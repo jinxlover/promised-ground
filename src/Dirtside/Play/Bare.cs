@@ -27,6 +27,6 @@ public sealed class Bare
         if (over && !_wasOver) { On = false; _note = 0; } _wasOver = over; // the ending is worth seeing with its panel
         if (_note > 0) _note -= input.Dt; if (!On) return input;
         var b = _blank; b.Mouse = input.Mouse; b.MouseMoved = default; b.Dt = input.Dt; b.Wheel = 0; b.Shift = b.Ctrl = b.Alt = false;
-        b.LeftDown = b.LeftPressed = b.LeftReleased = b.RightDown = b.RightPressed = b.RightReleased = b.MiddleDown = false; b.Pressed.Clear(); b.Held.Clear(); b.OverPanel = true; return b;
+        b.LeftDown = b.LeftPressed = b.LeftReleased = b.RightDown = b.RightPressed = b.RightReleased = b.MiddleDown = b.Clicked = false; b.Pressed.Clear(); b.Held.Clear(); b.OverPanel = true; return b;
     }
 }

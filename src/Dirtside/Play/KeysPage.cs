@@ -102,11 +102,58 @@ public static class KeysPage
         }
         if (_listening is not null && escape) { _listening = null; _why = null; }
         // v0.1.2 (ui-build W4, B5 item 5, board q21): headings in one style: the commander's keys, the camera's, direct control's.
-        Heading(ui, "Commander"); Group(ui, host, map, KeyMap.All); ui.Space(); Heading(ui, "Camera"); Group(ui, host, map, KeyMap.Camera); ui.Space(); Heading(ui, "Direct control"); Group(ui, host, map, KeyMap.Direct);
+        // v0.3.3 (v033-panel, H05): the commander's keys in short headed groups, as the panels group them; then a list of the keys that can't be changed.
+        Heading(ui, "Commander"); foreach (var (words, rows) in Grouped) { ui.Space(2); ui.Text(words, SubInk, 14); Group(ui, host, map, rows); }
+        ui.Space(); Heading(ui, "Camera"); Group(ui, host, map, KeyMap.Camera); ui.Space(); Heading(ui, "Direct control"); Group(ui, host, map, KeyMap.Direct);
+        ui.Space(); Heading(ui, "Fixed keys"); Fixed(ui, map);
         ui.Space(); ui.Call("keys.reset"); if (ui.Button("Reset to default keys", 220)) Reset(host, map);
     }
 
     private static void Heading(IUi ui, string words) => ui.Text(words, Ui.Bone, 16);
+    private static readonly Vector4 SubInk = new(0.60f, 0.57f, 0.50f, 1);
+
+    /// <summary>v0.3.3 (v033-panel, H05): the commander's deeds by heading, each deed of <see cref="KeyMap.All"/> in exactly one. A deed another track adds and puts in no line here falls
+    /// into "More" (so it still shows and can be changed).</summary>
+    private static readonly (string Words, string[] Deeds)[] Sections =
+    [
+        ("Orders", ["move", "attack", "stop", "hold", "holdfire", "patrol", "back", "reverse", "waypoint.drop"]),
+        ("Squads", ["entrench", "stance.stand", "stance.crouch", "stance.prone", "getcrate", "unload", "join", "part", "line", "loose", "column", "ring"]),
+        ("Guns and calls", ["artillery", "aim.field", "aim.walk", "aim.hold", "packup", "tow", "calls"]),
+        ("Building", ["build", "deconstruct", "pipette", "floorup", "floordown"]),
+        ("Finding", ["idle.squad", "idle.engineers", "idle.labourers", "idle.building", "next", "ship", "map"]),
+        ("Pages", ["research", "inventory", "direct", "hide", "chat"]),
+    ];
+    /// <summary>The sections with their rows looked up once in <see cref="KeyMap.All"/>, and "More" last when anything is left over.</summary>
+    private static readonly (string Words, (string Deed, string Says, string Classic, string Wasd)[] Rows)[] Grouped = MakeGroups();
+    private static (string, (string, string, string, string)[])[] MakeGroups()
+    {
+        var all = new List<(string, (string, string, string, string)[])>(); var used = new HashSet<string>();
+        foreach (var (words, deeds) in Sections) { var rows = new List<(string, string, string, string)>(); foreach (var d in deeds) foreach (var a in KeyMap.All) if (a.Deed == d && used.Add(d)) rows.Add(a); if (rows.Count > 0) all.Add((words, [.. rows])); }
+        var more = KeyMap.All.Where(a => !used.Contains(a.Deed)).ToArray(); if (more.Length > 0) all.Add(("More", more)); return [.. all];
+    }
+
+    /// <summary>v0.3.3 (v033-panel, H05): the keys that can't be changed, one line each, read only. Two lines are made from keys the player can change (the camera spots, Fire),
+    /// again only when those keys change.</summary>
+    private static void Fixed(IUi ui, KeyMap map)
+    {
+        string s1 = map["camera.spot1"], s2 = map["camera.spot2"], s3 = map["camera.spot3"], s4 = map["camera.spot4"], fire = map["artillery"];
+        if (!ReferenceEquals(s1, _spotsFrom[0]) || !ReferenceEquals(s2, _spotsFrom[1]) || !ReferenceEquals(s3, _spotsFrom[2]) || !ReferenceEquals(s4, _spotsFrom[3])) { _spotsFrom = [s1, s2, s3, s4]; _spots = $"Ctrl+{KeyMap.Shown(s1)}, {KeyMap.Shown(s2)}, {KeyMap.Shown(s3)}, {KeyMap.Shown(s4)}"; }
+        if (!ReferenceEquals(fire, _smokeFrom)) { _smokeFrom = fire; _smoke = "Shift+" + KeyMap.Shown(fire); }
+        foreach (var (keys, words) in FixedKeys) Line(ui, keys switch { SpotsSlot => _spots, SmokeSlot => _smoke, _ => keys }, words);
+    }
+    private static void Line(IUi ui, string keys, string words) { if (ui is Ui u) u.Pair(keys, words, 190); else ui.Text(keys + ": " + words, null, 14); }
+    private const string SpotsSlot = "#spots", SmokeSlot = "#smoke";
+    private static string[] _spotsFrom = ["", "", "", ""]; private static string _spots = "", _smokeFrom = "", _smoke = "";
+    private static readonly (string Keys, string Words)[] FixedKeys =
+    [
+        ("Space", "Pause"), ("+ and -", "Faster, slower"), ("Esc", "Back one step, then the menu"), ("Ctrl+A", "The whole army"),
+        ("1 to 0", "Pick a group. Twice: go there"), ("Ctrl+1 to 0", "Keep a group (loose men: a new squad)"), ("Shift+1 to 0", "Add to a group"), ("Alt+1 to 0", "Only on this number"),
+        ("Shift with an order", "After what they do now"), ("Shift+click", "Add or take out"), ("Ctrl+click", "Every one of its kind on screen"), ("Double click", "Select and follow"),
+        ("Right click", "Go, attack or work there"), ("Double right click", "Charge"), ("Right drag", "Line up facing the drag"), ("Hold Alt", "Orders, health and labels"),
+        ("Hold middle, wheel", "Turn, zoom"), (SpotsSlot, "Keep a camera spot"), (SmokeSlot, "Smoke"), ("R, Shift+R", "Turn the building in hand"),
+        ("Tab (build list open)", "Next page of the list"), ("Ctrl+C, Ctrl+V, Ctrl+Z", "Copy, paste, undo buildings"), ("1 to 9 (calls lit)", "Pick a call"), ("Ctrl+U", "Commander"),
+        ("Ctrl+S, F9", "Quick save, quick load"), ("F1, hold F2", "Battle numbers, compare (not online)"), ("F11", "Window or full screen"), ("F12, Ctrl+F12", "Developer panel, problem report"),
+    ];
 
     /// <summary>One list's rows: the key (click it, then press another) and the deed. Under the row that listens: "Press a key"; under the row whose key is taken from another deed:
     /// the box that names that deed and waits for its new key (v0.1.2, ui-build W4: nothing is ever left without a key). A key shared on purpose says so.</summary>

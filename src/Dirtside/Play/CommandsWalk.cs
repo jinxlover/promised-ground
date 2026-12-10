@@ -15,7 +15,7 @@ public sealed partial class Commands
     /// <summary>G21: the vehicles' fire click was armed with Shift+G: the Oxen in hand fire smoke rounds (the Sowers and howitzer tanks carry none, and fire as with G).</summary>
     private bool _missionSmoke;
     private const string WalkOnGround = "Walk: on the ground", HoldSaid = "Holding a line", WalkSaid = "Walking fire", SmokeFieldOnly = "Smoke: field only", FieldSaid = "Field", WalkShapeSaid = "Walk",
-        HoldShapeSaid = "Hold line", MissionSaid = "Fire mission", WalkEndHelp = "Click where the walk ends.  Right click: cancel", HoldWord = "Holding",
+        HoldShapeSaid = "Hold line", MissionSaid = "Fire" /* v0.3.3 (v033-panel): one word for G everywhere */, NoGunsSaid = "No guns left", WalkEndHelp = "Click where the walk ends.  Right click: cancel", HoldWord = "Holding",
         WalkDrawHelp = "Let go, then click where the walk ends.  Right click: cancel";
     private static readonly string[] ShapeIcons = ["order.fire", "order.walk", "order.holdline"];
 
@@ -29,7 +29,32 @@ public sealed partial class Commands
             if (input.Take(m["aim.field"])) SetShape(AimShape.Field); else if (input.Take(m["aim.walk"])) SetShape(AimShape.Walk); else if (input.Take(m["aim.hold"])) SetShape(AimShape.Hold);
             return;
         }
-        if (_hand is Hand.Move or Hand.Armed && _armedKind == OrderKind.FireMission && input.Take(m["aim.hold"])) { _holdArmed = !_holdArmed; Say(_holdArmed ? HoldShapeSaid : MissionSaid); }
+        if (_hand is Hand.Move or Hand.Armed && _armedKind == OrderKind.FireMission && input.Take(m["aim.hold"])) { _holdArmed = !_holdArmed; Say(_holdArmed ? HoldShapeSaid : MissionSaid); return; }
+        // v0.3.3 (v033-panel, H05): nothing aimed, and nobody in hand who takes a formation: C and V do what the corner letters on the Walk and Hold line buttons say. Guns in hand
+        // (alone, or with gun vehicles, as G picks): C opens their aim as a Walk, V as a Hold line. Only Sowers and howitzer tanks: V arms their fire click as a Hold (an Ox holds no
+        // line, so with one among them V stays Ring). Anyone who takes a formation in hand (squads, Engineers, the Construction Vehicle, loose men, labourers, transports): formations.
+        if (_hand != Hand.Free || !NoFormers()) return;
+        if (GunsChosen())
+        {
+            var walk = input.Pressed.Contains(m["aim.walk"]); var hold = !walk && input.Pressed.Contains(m["aim.hold"]); if (!walk && !hold) return; input.Take(walk ? m["aim.walk"] : m["aim.hold"]);
+            if (!AnyGuns()) { Say(NoGunsSaid); return; } OpenAim(c, walk ? AimShape.Walk : AimShape.Hold, walk ? "order walk" : "order holdline"); Say(walk ? WalkShapeSaid : HoldShapeSaid); return;
+        }
+        if (OnlyLineHolders(c) && input.Take(m["aim.hold"])) { FireMission(c); _holdArmed = true; c.Deeds.Did("order holdline"); Say(HoldShapeSaid); }
+    }
+
+    /// <summary>v0.3.3 (v033-panel): nobody in hand who takes a formation (CommandsOrders.cs Form re-forms squads and Engineers): no squad, Engineers or Construction Vehicle chosen,
+    /// no loose men, labourers or transports. Read over the groups, no garbage.</summary>
+    private bool NoFormers()
+    {
+        if (_menN > 0 || _truckN > 0 || _workers || _chosen.Count == 0) return false;
+        for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers or GroupKind.Plough) return false; return true;
+    }
+    /// <summary>v0.3.3 (v033-panel): a gun group (howitzers or mortars) is in hand.</summary>
+    private bool GunsChosen() { for (var i = 0; i < _n; i++) if (Guns(_g[i]) && _chosen.Contains(_g[i].Number)) return true; return false; }
+    /// <summary>v0.3.3 (v033-panel): every group in hand is a Sower or a howitzer tank (the vehicles with a Hold line), and there is one.</summary>
+    private bool OnlyLineHolders(PlayContext c)
+    {
+        var any = false; for (var i = 0; i < _n; i++) { if (!_chosen.Contains(_g[i].Number)) continue; if (_g[i].Kind != GroupKind.Vehicle || VehicleOf(c, _g[i].Number) is not (1 or 2)) return false; any = true; } return any;
     }
 
     /// <summary>The aim's shape changes; smoke is a Field only. A Walk's end in hand goes back to drawing its front.</summary>

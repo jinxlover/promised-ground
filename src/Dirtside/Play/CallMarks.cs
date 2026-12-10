@@ -10,8 +10,8 @@ public sealed class CallAim
     private static readonly ConditionalWeakTable<PlayContext, CallAim> Each = new();
     public static CallAim Of(PlayContext c) => Each.GetOrCreateValue(c);
 
-    /// <summary>The bar is lit (the calls key): 1 to 4 pick a call.</summary>
-    public bool Bar;
+    /// <summary>The bar is lit (the calls key): 1 to 9 pick a call. v0.3.3 (v033-panel, P2): for one pick; LitFor: seconds left before it goes out by itself (counted by CallMarks).</summary>
+    public bool Bar; public float LitFor;
     /// <summary>The call in hand (its number), -1 none; where its stroke began (a bombing run's drag), null none.</summary>
     public int InHand = -1; public Vector2? From;
     /// <summary>A tile clicked this frame: the hands pick it up (-1 none).</summary>
@@ -24,22 +24,26 @@ public sealed class CallAim
 }
 
 /// <summary>v0.3.2 (v032-orbit, G01): calls from orbit on the window. The bar of call tiles against the small map's right edge (the person playing the ship, in a war): icon, cooldown, key
-/// number, tip with price and reason. The aim of a call in hand. Each call on its way on the ground, for both sides: the mark, the man pointing it out (ours only), the ring filling while
+/// number, tip with price and reason. v0.3.3 (v033-panel, P2, P3): each call a cell (its tile, its name and its price under it), in columns down the small map's right edge; a "Calls (Y)"
+/// label over them; lit (the calls key, one pick): an orange frame on every tile, the numbers orange and larger, the label orange. The aim of a call in hand. Each call on its way on the ground, for both sides: the mark, the man pointing it out (ours only), the ring filling while
 /// the orange smoke stands and the seconds; "Called off". The bug player reads it in the bugs' words. Draws only; the hands are in CommandsCalls.cs.</summary>
 public sealed class CallMarks : IPlayPart
 {
     public string Name => "Calls from orbit";
-    /// <summary>Before the hands (Commands, 60), so a click on a tile is never a box on the ground.</summary>
-    public int Order => 58;
+    /// <summary>Before the hands (Commands, 60), so a click on a tile is never a box on the ground. v0.3.3 (v033-panel): 48, before the build bar (50) too, so a click on a tile with a
+    /// building in hand never also puts the building down under it (it reads only last frame's map frame and c.ResearchOpen, so nothing else moves).</summary>
+    public int Order => 48;
 
     private static readonly Vector4 Orange = new(1f, 0.45f, 0.12f, 0.95f), Dark = new(0.012f, 0.012f, 0.014f, 0.78f), Shade = new(0, 0, 0, 0.62f), Grey = new(0.45f, 0.45f, 0.45f, 0.75f),
         Bone = new(0.86f, 0.82f, 0.72f, 1), White = new(0.85f, 0.83f, 0.76f, 0.9f);
     private static Vector4 Red => Palette.Bad with { W = 0.95f };
     private const string CalledOff = "Called off", SkyKey = "sky.ring", SkyWords = "Fire falls here";
-    private static readonly string[] KeyNumbers = ["1", "2", "3", "4"];
+    private static readonly string[] KeyNumbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
     private readonly CallNow[] _now = new CallNow[16]; private int _nowN; private int _frame; private float _clock; private Vector2? _at; private int _over = -1;
     private readonly string[] _tips = new string[8]; private readonly int[] _tipKey = new int[8];
+    // v0.3.3 (v033-panel, P3): the names fitted to their cells, kept once made; the label "Calls (Y)" made again only when the key changes; the stores for the red price numbers.
+    private readonly string[] _names = new string[8], _namesOf = new string[8]; private readonly float[] _nameSize = new float[8]; private string _label = "", _labelKey = ""; private readonly CostCard.Stock _have = new();
 
     public CallMarks(PlayContext c) { }
     public void Dispose() { }
@@ -47,15 +51,32 @@ public sealed class CallMarks : IPlayPart
     private static bool BarShown(PlayContext c, CallAim aim) => c.War is not null && c.Me == Side.Humans && !c.MapOpen && !c.ResearchOpen && c.Direct == DirectView.None && aim.InfoN > 0 && aim.MapFrame >= 0;
     private static float TileSize => MathF.Max(24, InterfaceData.Now.Calls.Tile);
     private static float TileGap => MathF.Max(0, InterfaceData.Now.Calls.Gap);
-    private static Vector2 TileAt(CallAim aim, int k) => new(aim.MapAt.X + aim.MapSize.X + 8, aim.MapAt.Y + k * (TileSize + TileGap));
+    // v0.3.3 (v033-panel, P3): a call's cell: its column's width (the tile centred in it); its height: the tile, its name, its price, the gap.
+    private static float NameSize => MathF.Max(8, InterfaceData.Now.Calls.Name);
+    private static float PriceSize => MathF.Max(8, InterfaceData.Now.Calls.Price);
+    private static float CellWide => MathF.Max(TileSize, InterfaceData.Now.Calls.Cell);
+    private static float CellTall => TileSize + 2 + NameSize * 1.25f + PriceSize + 4 + TileGap;
+    /// <summary>The calls shown: as many as the bar has room for numbers and infos (at most 8 infos, 9 numbers).</summary>
+    private static int Shown(CallAim aim) => Math.Min(KeyNumbers.Length, Math.Min(aim.InfoN, aim.Infos.Length));
+    /// <summary>v0.3.3 (v033-panel, P3): the top left of the k-th call's cell. The cells flow in columns down the small map's right edge, as many to a column as the map is tall,
+    /// as few columns as that allows, the rows shared evenly (four calls: two by two). Used by the hit test and the drawing alike.</summary>
+    private static Vector2 CellAt(CallAim aim, int k)
+    {
+        var n = Math.Max(1, Shown(aim)); var fit = Math.Max(1, (int)((aim.MapSize.Y + TileGap) / CellTall)); var cols = (n + fit - 1) / fit; var rows = (n + cols - 1) / cols;
+        return new Vector2(aim.MapAt.X + aim.MapSize.X + 8 + k / rows * (CellWide + TileGap), aim.MapAt.Y + k % rows * CellTall);
+    }
+    /// <summary>The k-th call's tile, centred at the top of its cell.</summary>
+    private static Vector2 TileAt(CallAim aim, int k) => CellAt(aim, k) + new Vector2((CellWide - TileSize) / 2, 0);
 
     public void Update(PlayContext c, PlayInput input)
     {
         _clock += input.Dt; var aim = CallAim.Of(c); aim.InfoN = c.War is { } war && c.Me == Side.Humans ? war.CopyCallInfos(aim.Infos) : 0; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1;
-        if (!BarShown(c, aim)) return; var size = new Vector2(TileSize);
-        for (var k = 0; k < Math.Min(4, aim.InfoN); k++)
+        if (!BarShown(c, aim)) { aim.Bar = false; aim.LitFor = 0; return; } // v0.3.3 (v033-panel, P2): lit only while it can be seen
+        if (aim.Bar && InterfaceData.Now.Calls.LitSeconds > 0) { aim.LitFor -= input.Dt; if (aim.LitFor <= 0) { aim.Bar = false; aim.LitFor = 0; } } // no pick in time: it goes out by itself
+        var size = new Vector2(CellWide, CellTall - TileGap);
+        for (var k = 0; k < Shown(aim); k++)
         {
-            var at = TileAt(aim, k); if (input.Mouse.X < at.X || input.Mouse.Y < at.Y || input.Mouse.X >= at.X + size.X || input.Mouse.Y >= at.Y + size.Y) continue; _over = k; input.OverPanel = true;
+            var at = CellAt(aim, k); if (input.Mouse.X < at.X || input.Mouse.Y < at.Y || input.Mouse.X >= at.X + size.X || input.Mouse.Y >= at.Y + size.Y) continue; _over = k; input.OverPanel = true;
             if (input.LeftPressed) { aim.Want = k; input.LeftPressed = input.LeftReleased = false; } return;
         }
     }
@@ -65,7 +86,7 @@ public sealed class CallMarks : IPlayPart
         _frame++; if (c.War is not { } war) return; var aim = CallAim.Of(c); var bugs = c.Me == Side.Bugs;
         _nowN = war.CopyCalls(_now); for (var k = 0; k < _nowN; k++) OnGround(c, ui, _now[k], bugs);
         if (!bugs && aim.InHand >= 0 && c.Direct == DirectView.None) Aim(c, ui, war, aim);
-        if (BarShown(c, aim)) Bar(ui, aim);
+        if (BarShown(c, aim)) { _have.Refresh(war); Bar(c, ui, aim); }
     }
 
     // ---- On the ground
@@ -118,18 +139,38 @@ public sealed class CallMarks : IPlayPart
 
     // ---- The bar
 
-    private void Bar(IUi ui, CallAim aim)
+    private void Bar(PlayContext c, IUi ui, CallAim aim)
     {
-        var size = new Vector2(TileSize); var pad = MathF.Max(3, TileSize * 0.08f);
-        for (var k = 0; k < Math.Min(4, aim.InfoN); k++)
+        var size = new Vector2(TileSize); var pad = MathF.Max(3, TileSize * 0.08f); var lit = aim.Bar; var measure = ui is Ui u ? u.Measurer : null; var has = ui is Ui hu ? hu.Holds : null;
+        // the label over the first column: "Calls (Y)", the key as the player set it ("Calls (Caps Lock)" in W A S D)
+        var key = c.Map["calls"]; if (!ReferenceEquals(key, _labelKey)) { _labelKey = key; _label = "Calls (" + KeyMap.Shown(key) + ")"; }
+        var labelSize = MathF.Max(8, InterfaceData.Now.Calls.Label); var first = CellAt(aim, 0); ui.TextAt(new Vector2(first.X + 2, first.Y - labelSize * 1.3f - 2), _label, lit ? Orange : Bone, labelSize);
+        for (var k = 0; k < Shown(aim); k++)
         {
-            ref readonly var info = ref aim.Infos[k]; var at = TileAt(aim, k); var can = info.Why == ""; var held = aim.InHand == k;
-            ui.Box(at - new Vector2(1.5f), size + new Vector2(3), held ? Orange : aim.Bar ? Bone with { W = 0.85f } : new Vector4(0, 0, 0, 0.9f), 3); ui.Box(at, size, Dark, 3);
+            ref readonly var info = ref aim.Infos[k]; var cell = CellAt(aim, k); var at = TileAt(aim, k); var can = info.Why == ""; var held = aim.InHand == k;
+            var frame = held ? lit ? Bone : Orange : lit ? Orange : new Vector4(0, 0, 0, 0.9f); var edge = held || lit ? 2f : 1.5f;
+            ui.Box(at - new Vector2(edge), size + new Vector2(2 * edge), frame, 3); ui.Box(at, size, Dark, 3);
             ui.Icon(IconOf(k, info.Name), at + new Vector2(pad), TileSize - 2 * pad, can ? null : Grey);
             if (info.Left > 0 && info.Cooldown > 0) { var share = Math.Clamp(info.Left / info.Cooldown, 0, 1); ui.Box(at + new Vector2(0, size.Y * (1 - share)), new Vector2(size.X, size.Y * share), Shade, 0); ui.TextAt(at + new Vector2(size.X / 2, size.Y / 2 - 8), Clock(info.Left), Bone, 14, middle: true); }
-            ui.TextAt(at + new Vector2(3, 1), KeyNumbers[k], aim.Bar ? Orange : Bone with { W = 0.7f }, 12);
-            ui.Hint(at, size, Tip(k, info));
+            ui.TextAt(at + new Vector2(3, 1), KeyNumbers[k], lit ? Orange : Bone with { W = 0.8f }, lit ? 15 : 12);
+            // v0.3.3 (v033-panel, P3): its name under the tile (shrunk a little, then cut, to fit its column), then its price (red where the stores are short)
+            var name = NameOf(k, info.Shown, measure, out var nameSize); var y = at.Y + size.Y + 2;
+            var nameWide = measure?.Invoke(name, nameSize) ?? name.Length * nameSize * 0.55f; ui.TextAt(new Vector2(cell.X + (CellWide - nameWide) / 2, y), name, can ? Bone : Ui.Dim, nameSize); y += NameSize * 1.25f;
+            if (!CostCard.Free(info.Cost))
+            {
+                var price = PriceSize; var wide = CostCard.RowWide(info.Cost, price, 0, 0, measure, has); if (wide > CellWide && wide > 0) { price *= CellWide / wide; wide = CellWide; }
+                CostCard.Row(ui, new Vector2(cell.X + (CellWide - wide) / 2, y), info.Cost, price, _have.Have, 0, 0, measure, has, can ? null : Ui.Dim);
+            }
+            ui.Hint(cell, new Vector2(CellWide, CellTall - TileGap), Tip(k, info));
         }
+    }
+
+    /// <summary>v0.3.3 (v033-panel, P3): a call's name as it fits its column: shrunk to at most a fifth smaller, then cut with "…". Made again only when the name changes.</summary>
+    private string NameOf(int k, string shown, Func<string, float, float>? measure, out float size)
+    {
+        if (ReferenceEquals(_namesOf[k], shown) && _names[k] is { } had) { size = _nameSize[k]; return had; }
+        _namesOf[k] = shown; size = NameSize; var room = CellWide - 4; var full = measure?.Invoke(shown, size) ?? shown.Length * size * 0.55f;
+        if (full > room) size = MathF.Max(NameSize * 0.8f, size * room / MathF.Max(1, full)); _nameSize[k] = size; return _names[k] = measure is null ? shown : CostCard.Fit(shown, room, size, measure);
     }
 
     /// <summary>The tile's tip: its name, its price, and Ready, Ready in 3:20 or why not. Made again only when one of them changes.</summary>

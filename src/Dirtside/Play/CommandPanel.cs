@@ -4,8 +4,8 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 // Build 5, item 4 and item 24; v0.1.1 A3.3 (the owner: every unit kind its own panel, listing what it can do, as other RTS games do): the command panel at the bottom right. A grid,
-// four buttons to a row, each with its key in the corner; each kind its own buttons (RowOf, the table in docs/CONTRACTS.md). The header is only the name. No Back button: clicking off
-// the unit closes it. Rifle squads also have the formations as a slim row under the grid. With riflemen or Engineers in hand a small profile card per man
+// three buttons to a row, each with its key in the corner; each kind its own buttons (RowOf, the table in docs/CONTRACTS.md). The header is only the name. No Back button: clicking off
+// the unit closes it. v0.3.3 (v033-panel, H05): switches (stances, formations, crate kinds, the Ox's shells) are not orders: they sit on slim rows under the grid, behind a hairline. With riflemen or Engineers in hand a small profile card per man
 // stands above the grid (his job, rank, health, ammunition, kit). The Build menu (WarBar.cs) opens above the whole block, its width, growing upward, each builder its own list.
 // Stand-ins only: plain boxes, colours and letters. Numbers: data/interface.json "profile".
 public sealed partial class Commands
@@ -27,7 +27,7 @@ public sealed partial class Commands
     /// <summary>One grid button: its tutorial name, its words, the deed of its key (for the corner), or a fixed key.</summary>
     private readonly record struct Cell(string Name, string Says, string Key);
     private static readonly Cell CMove = new("order.move", "Move", "move"), CAttack = new("order.attack", "Attack move", "attack"), CStop = new("order.stop", "Stop", "stop"), CHoldIt = new("order.hold", "Hold", "hold"),
-        CBuildIt = new("order.build", "Build", "build"), CTrench = new("order.trench", "Trench", "build") /* v0.1.8 (ui, item 5): with a squad, B is the trench; the squad's Build button opens its list (trench line, barbed wire) and shows no key */, CFire = new("order.firemission", "Fire mission", "artillery"), CBack = new("order.back", "Fall back", "back"),
+        CBuildIt = new("order.build", "Build", "build") /* v0.3.3 (v033-panel, H05): one Build on B for every builder; a squad's opens its list with the trench line in hand (Trench is gone) */, CFire = new("order.firemission", "Fire", "artillery") /* v0.3.3 (v033-panel): one word, Fire, for G everywhere (the Sower's icon keeps its name) */, CBack = new("order.back", "Fall back", "back"),
         CHoldFire = new("order.holdfire", "Hold fire", "holdfire"), CPatrol = new("order.patrol", "Patrol", "patrol"), CJoin = new("order.join", "Join", "join"), CSplit = new("order.part", "Split", "part"),
         CAide = new("order.commander", "Commander", ""), CUndo = new("order.deconstruct", "Deconstruct", "deconstruct"), CShells = new("order.fire", "Fire", "artillery");
     // v0.1.2 (C0): each sends its contract order (Orders.cs); the rules refuse it silently until the track named lands. Key "-": none (a panel button only).
@@ -48,29 +48,44 @@ public sealed partial class Commands
     private static readonly Cell CSummon = new("order.summon", "Summon", "-"); // v0.3.2 (v032-bugs, G05): one of its Beadles summons a household up through the ground (the bugs' word: bug_names.json button.summon)
     // v0.3.3 (contract; v033-pit, H06): grow a Lych for the household; send one of its Lychs to lie in wait (then a click on the ground: CommandsV033.cs PitArm). Panel buttons only, no keys.
     private static readonly Cell CLych = new("order.lych", "Grow a Lych", "-"), CPit = new("order.pit", "Lie in wait", "-");
+    /// <summary>v0.3.3 (v033-panel, H05): an empty cell, so Move and Stop keep their places on a panel that has no Attack move (the Construction Vehicle, the transport).</summary>
+    private static readonly Cell CGap = new("", "", "-");
 
     /// <summary>A3.3 (the owner: every unit kind its own panel, listing what it can do): the buttons of each kind, in order, three to a row (docs/CONTRACTS.md, the command panel table).
-    /// The rifle squad also has the formation row. v0.1.2 (C0): the rows laid out once for every track (crates, entrench, drive, artillery, defences); each track wires its own.</summary>
+    /// v0.1.2 (C0): the rows laid out once for every track (crates, entrench, drive, artillery, defences); each track wires its own.
+    /// v0.3.3 (v033-panel, H05), the rules for every panel, so an order keeps its place on every panel:
+    /// 1. Row 1 is Move | Attack move | Stop; a kind without one leaves that cell empty (CGap), so Move and Stop never move.
+    /// 2. Then Hold | Hold fire | Patrol, then Fall back, in that order, for every kind that has them.
+    /// 3. Then the kind's own main deed: Build for builders, Fire for guns and gun vehicles; then the rest.
+    /// 4. Switches (stance, crate kinds, the Ox's shells, formations) are never grid buttons: they sit on the slim rows under the grid (<see cref="SwitchRowsOf"/>).
+    /// 5. One word, Fire, for G everywhere. Words stay on every button (the owner, v0.1.1).
+    /// The household's and the flight's rows are the bugs' own (v0.2.1, v0.3.3 contract) and stay as they were.</summary>
     private static Cell[] RowOf(PanelKind kind) => kind switch
     {
-        PanelKind.Squad => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CTrench, CBuildIt, CJoin, CSplit, CAide, CEntrench, CStand, CCrouch, CProne, CGetCrate, CTakeAmmo, CTakeShells, CTakeRockets, CUnload],
+        PanelKind.Squad => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CBuildIt, CEntrench, CGetCrate, CUnload, CJoin, CSplit, CAide], // v0.3.3 (v033-panel): 14, was 21; the stances and crate kinds are switch rows; row 5's right cell is free
         PanelKind.Engineers => [CMove, CAttack, CStop, CHoldIt, CBuildIt, CUndo, CEntrench, CMend], // v0.3.2 (v032-workers, G24): the Mend box
-        PanelKind.Plough => [CMove, CStop, CHoldIt, CBuildIt, CUndo, CReverse, CTow, CMend],
+        PanelKind.Plough => [CMove, CGap, CStop, CHoldIt, CBuildIt, CUndo, CReverse, CTow, CMend], // v0.3.3 (v033-panel): Stop in its row-1 place
         PanelKind.Workers => [CBuildIt, CUndo, CWork], // v0.3.2 (v032-workers, G02): a right click sends them; Back to work gives them to the automatic share again
-        PanelKind.Sower => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CFire, CHoldLine], // v0.3.2 (v032-guns): its Hold line
-        PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CTow, CShells, CShellPierce, CShellBlast, CShellSmoke], // v0.1.2 (armour W4): the Ox fires at a spot; v0.3.2: its shell kinds
-        PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CShells, CHoldLine], // v0.3.2: its Hold line
+        PanelKind.Sower => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFire, CHoldLine, CFace, CReverse], // v0.3.2 (v032-guns): its Hold line; v0.3.3 (v033-panel): Fire first of its own
+        PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CShells, CFace, CReverse, CTow], // v0.1.2 (armour W4): the Ox fires at a spot; v0.3.3 (v033-panel): its shell kinds are a switch row
+        PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CShells, CHoldLine, CFace, CReverse], // v0.3.2: its Hold line; v0.3.3 (v033-panel): Fire first of its own
         PanelKind.Guns => [CShells, CWalk, CHoldLine, CStop, CHoldFire, CPackUp, CSetUp], // v0.3.2 (v032-guns): Walk and Hold line
-        PanelKind.Truck => [CMove, CStop, CUnload, CReverse, CFace, CTow], // v0.1.2 (drive W3): Face for a stopped transport // v0.1.2 (artillery W2): Tow on the vehicles with a hitch (war.json guns.towBy)
+        PanelKind.Truck => [CMove, CGap, CStop, CUnload, CReverse, CFace, CTow], // v0.1.2 (drive W3): Face for a stopped transport // v0.1.2 (artillery W2): Tow on the vehicles with a hitch (war.json guns.towBy); v0.3.3 (v033-panel): Stop in its row-1 place
         PanelKind.Nest => [CMove, CAttack, CStop, CHoldIt, CPatrol, CBack, CPsybug, CChrism, CSummon, CFound, CDig, CSwarm, CLych, CPit], // v0.2.1 (v021-bugui); v0.3.2 (v032-bugs): Patrol, Summon; v0.3.3 (contract; v033-pit): Grow a Lych, Lie in wait
         PanelKind.Flight => [CMove, CAttack, CStop, CPatrol, CBack], // v0.3.3 (contract; v033-bomber): a flight lands where it is sent, raids, flies a round, lands where it is, goes home
         _ => [],
     };
+    // v0.3.3 (v033-panel, H05): the switch rows under the grid, made once. The formations are a row of their own (Rows, drawn wider than a cell).
+    private static readonly Cell[] StanceRow = [CStand, CCrouch, CProne], CrateRow = [CTakeAmmo, CTakeShells, CTakeRockets], ShellRow = [CShellPierce, CShellBlast, CShellSmoke];
+    /// <summary>v0.3.3 (v033-panel, H05): how many switch rows a kind's panel has under its grid: the rifle squad three (stance, formations, crate kinds), the Ox one (its shells).</summary>
+    private static int SwitchRowsOf(PanelKind kind) => kind switch { PanelKind.Squad => 3, PanelKind.Tank => 1, _ => 0 };
     private static readonly Cell[][] Rows_ = Enum.GetValues<PanelKind>().Select(RowOf).ToArray();
     /// <summary>For the tests: the buttons' names of a kind's panel, in order.</summary>
-    public static string[] ButtonsOf(PanelKind kind) => RowOf(kind).Select(c => c.Name).ToArray();
+    public static string[] ButtonsOf(PanelKind kind) => RowOf(kind).Where(c => c.Name != "").Select(c => c.Name).ToArray();
     /// <summary>For the tests (v0.1.1b, note 5): the words on a kind's buttons, in order, and the formation row's.</summary>
-    public static string[] WordsOf(PanelKind kind) => [.. RowOf(kind).Select(c => c.Says)];
+    public static string[] WordsOf(PanelKind kind) => [.. RowOf(kind).Where(c => c.Name != "").Select(c => c.Says)];
+    /// <summary>v0.3.3 (v033-panel, H05): for later checks: the names of a kind's switches under its grid, in order (the formation row's are <see cref="FormationIcons"/>).</summary>
+    public static string[] SwitchesOf(PanelKind kind) => kind switch { PanelKind.Squad => [.. StanceRow.Select(c => c.Name), .. CrateRow.Select(c => c.Name)], PanelKind.Tank => [.. ShellRow.Select(c => c.Name)], _ => [] };
     public static string[] FormationWords => [.. Rows.Select(r => r.Says)];
     /// <summary>For the tests: the room for a grid button's words, in points (its width less the icon and the margins, as Ui.IconButton lays it out).</summary>
     public static float ButtonRoom => CellWide - (MathF.Round(UiStyle.Row * 0.72f) + 7) - 3;
@@ -135,43 +150,70 @@ public sealed partial class Commands
     private void DrawPanel(PlayContext c, IUi ui)
     {
         _panelShown = false; if (c.MapOpen || c.Direct != DirectView.None || _kind == PanelKind.None) return;
-        var row = Rows_[(int)_kind]; var tall = PanelTall(row.Length, _kind is PanelKind.Squad or PanelKind.Nest); /* v0.2.1: a household's Beadle line where the squad's formations go */ var top = UiStyle.TopBar + 8; // v0.1.1b (note 10): its own height, from its rows
+        var row = Rows_[(int)_kind]; var switches = SwitchRowsOf(_kind); var tall = PanelTall(row.Length, switches, _kind == PanelKind.Nest); /* v0.2.1: a household's Beadle line under its grid */ var top = UiStyle.TopBar + 8; // v0.1.1b (note 10): its own height, from its rows
         var at = new Vector2(MathF.Max(0, ui.Size.X - CornerRight - PanelWide), MathF.Max(top, ui.Size.Y - 8 - tall)); var cards = CardsLayout(c, at.Y - 4 - top); // the men's cards get only the room above it
         var machines = MachinesLayout(c, at.Y - 4 - top - (cards.Y > 0 ? cards.Y + 4 : 0)); // v0.1.2 (rtsui, gap 34): the machine cards above the men's
         _blockAt = new Vector2(at.X, at.Y - (cards.Y > 0 ? cards.Y + 4 : 0) - (machines > 0 ? machines + 4 : 0)); _blockSize = new Vector2(PanelWide, at.Y + tall - _blockAt.Y); _panelShown = true; ui.Call("orders.block", _blockAt, _blockSize); c.Labels.Keep(_blockAt, _blockSize);
         if (machines > 0) DrawMachines(c, ui, _blockAt); if (cards.Y > 0) DrawCards(c, ui, _blockAt + new Vector2(0, machines > 0 ? machines + 4 : 0));
         if (ui.Panel("orders", "", at, new Vector2(PanelWide, MathF.Min(tall, ui.Size.Y - 8 - at.Y)), false))
         {
-            ui.Text(Header(c), Ui.Bone, 16); var holds = HoldsFireNow(); var stance = StanceNow();
-            for (var k = 0; k < row.Length; k++) Grid(c, ui, row[k], Off(c, row[k]), k % Across != 0, row[k].Name == "order.holdfire" && holds || stance >= 0 && row[k].Name == StanceCells[stance] || TakesLit(row[k].Name) || NestLit(row[k].Name) || GunsLit(c, row[k].Name)); // v0.3.2 (v032-guns): the shape in hand, the Ox's shell kind // v0.1.2: the stance set is lit; crates W2: a crate switch lit while its kind is on
+            ui.Text(Header(c), Ui.Bone, 16); var holds = HoldsFireNow();
+            for (var k = 0; k < row.Length; k++) Grid(c, ui, row[k], Off(c, row[k]), k % Across != 0, row[k].Name == "order.holdfire" && holds || NestLit(row[k].Name) || GunsLit(c, row[k].Name)); // v0.3.2 (v032-guns): the shape in hand; v0.3.3 (v033-panel): the stances, crate kinds and shells are switches now (below)
             if (_kind == PanelKind.Nest) { ui.Space(2); NestLine(c, ui); } // v0.2.1 (v021-bugui): its Beadles, and what one costs
-            if (_kind == PanelKind.Squad) // the formation row: rifle squads (A3.3); each button as wide as its word needs, the rest shared (note 5: "Column" whole)
+            if (switches > 0) // v0.3.3 (v033-panel, H05): the switch rows, behind a hairline, lighter than the orders
             {
-                ui.Space(2); var widths = FormationWidths(ui); for (var i = 0; i < Rows.Length; i++)
+                if (ui is Ui ru) ru.Rule(Look.CommandPanel.SwitchLine); else ui.Space(5);
+                if (_kind == PanelKind.Squad)
                 {
-                    if (i > 0) ui.SameLine(); ui.Call(RowNames[i]); var lit = _shape == Rows[i].Shape; if (ui is Ui fu ? fu.IconButton(Rows[i].Icon, Rows[i].Says, widths[i], null, lit) : ui.Button(lit ? Lit[i] : Rows[i].Says, widths[i])) { if (!Loose(c)) continue; if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); }
+                    var stance = StanceNow(); SwitchRow(c, ui, StanceRow, stance); // v0.1.2: the stance set is lit
+                    FormationRow(c, ui); // A3.3: the formations; each as wide as its word needs, the rest shared (note 5: "Column" whole)
+                    SwitchRow(c, ui, CrateRow, -1); // crates W2: a crate kind lit while it is on; for the next Get crate and the crate carried now
                 }
+                else if (_kind == PanelKind.Tank) SwitchRow(c, ui, ShellRow, -1); // v0.3.2 (v032-guns): the Ox's shell kind its crew load
             }
         }
-        ui.EndPanel(); if (ui is Ui u) { Corners(c, ui, u); if (_kind == PanelKind.Squad) RowTips(c, ui, u); }
+        ui.EndPanel(); if (ui is Ui u) { Corners(c, ui, u); if (_kind == PanelKind.Squad) SwitchTips(c, ui, u); }
     }
 
-    /// <summary>v0.3.2 (playtest, item 9): a formation button shows its key on hover (its key isn't drawn in its corner). Nothing else is said.</summary>
-    private void RowTips(PlayContext c, IUi ui, Ui u)
+    /// <summary>v0.3.3 (v033-panel, H05): one row of three switches, each as wide as a grid cell, the lit one underlined. A press acts as the grid's button of that name did.</summary>
+    private void SwitchRow(PlayContext c, IUi ui, Cell[] row, int stance)
     {
-        for (var i = 0; i < Rows.Length && i < _rowTips.Length; i++)
+        for (var k = 0; k < row.Length; k++)
         {
-            if (Rows[i].Deed == "") continue; var key = c.Map[Rows[i].Deed]; if (!ReferenceEquals(key, _rowKeys[i])) { _rowKeys[i] = key; _rowTips[i] = "Key: " + KeyMap.Shown(key); }
-            if (u.Where(RowNames[i], out var p)) ui.Hint(p.At, p.Size, _rowTips[i]);
+            if (k > 0) ui.SameLine(); var cell = row[k]; var off = Off(c, cell); ui.Call(cell.Name);
+            if (ui is Ui u ? u.SwitchButton(cell.Name, cell.Says, CellWide, SwitchLit(c, cell.Name, stance), off) : ui.Button(cell.Says, CellWide, off)) PressCell(c, cell.Name);
+        }
+    }
+    /// <summary>A switch lit: the stance every group in hand was set to (stance: StanceNow, -1 none), a crate kind that is on, the Ox's shell kind.</summary>
+    private bool SwitchLit(PlayContext c, string name, int stance) => stance >= 0 && name == StanceCells[stance] || TakesLit(name) || GunsLit(c, name);
+    /// <summary>The formation row: rifle squads (A3.3). The lit one again: Auto.</summary>
+    private void FormationRow(PlayContext c, IUi ui)
+    {
+        var widths = FormationWidths(ui); for (var i = 0; i < Rows.Length; i++)
+        {
+            if (i > 0) ui.SameLine(); ui.Call(RowNames[i]); var lit = _shape == Rows[i].Shape; if (ui is Ui fu ? fu.SwitchButton(Rows[i].Icon, Rows[i].Says, widths[i], lit) : ui.Button(lit ? Lit[i] : Rows[i].Says, widths[i])) { if (!Loose(c)) continue; if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); }
         }
     }
 
-    /// <summary>v0.1.1b (note 10): the panel's height from its rows: the name's line, the grid (three to a row), the formation row. A little more than it takes, never less,
-    /// so nothing hangs below the window and nothing waits a frame to find its place.</summary>
-    private static float PanelTall(int buttons, bool formations)
+    /// <summary>v0.3.2 (playtest, item 9); v0.3.3 (v033-panel, H05): a switch with a key (the stances, the formations) shows it on hover ("Key: Z"); its key is never drawn in its corner.
+    /// The crate and shell switches have no key. Nothing else is said.</summary>
+    private void SwitchTips(PlayContext c, IUi ui, Ui u)
     {
-        var rows = (buttons + Across - 1) / Across; var name = 16 * UiStyle.TextBody / 15 * 1.35f + UiStyle.Gap; var line = UiStyle.Row + UiStyle.Gap;
-        return 2 * UiStyle.Pad + name + rows * line + (formations ? 2 + line : 0) - UiStyle.Gap + 2;
+        for (var i = 0; i < KeyedSwitches.Length && i < _rowTips.Length; i++)
+        {
+            var (name, deed) = KeyedSwitches[i]; var key = c.Map[deed]; if (!ReferenceEquals(key, _rowKeys[i])) { _rowKeys[i] = key; _rowTips[i] = "Key: " + KeyMap.Shown(key); }
+            if (u.Where(name, out var p)) ui.Hint(p.At, p.Size, _rowTips[i]);
+        }
+    }
+    /// <summary>The switches that have a key: their name on the panel and their deed (KeyMap.All).</summary>
+    private static readonly (string Name, string Deed)[] KeyedSwitches = [("order.stand", "stance.stand"), ("order.crouch", "stance.crouch"), ("order.prone", "stance.prone"), ("formation.line", "line"), ("formation.loose", "loose"), ("formation.column", "column"), ("formation.ring", "ring")];
+
+    /// <summary>v0.1.1b (note 10): the panel's height from its rows: the name's line, the grid (three to a row; an empty cell counts), the hairline and the switch rows, the household's
+    /// line. A little more than it takes, never less, so nothing hangs below the window and nothing waits a frame to find its place. v0.3.3 (v033-panel): the one height function.</summary>
+    private static float PanelTall(int cells, int switchRows, bool nest)
+    {
+        var rows = (cells + Across - 1) / Across; var name = 16 * UiStyle.TextBody / 15 * 1.35f + UiStyle.Gap; var line = UiStyle.Row + UiStyle.Gap;
+        return 2 * UiStyle.Pad + name + rows * line + (switchRows > 0 ? 1 + UiStyle.Gap + switchRows * line : 0) + (nest ? 2 + line : 0) - UiStyle.Gap + 2;
     }
     private readonly float[] _formWide = new float[Rows.Length]; private bool _formMeasured;
     /// <summary>v0.1.1b (note 5): the formation buttons' widths: each its icon and its word, the room left shared out. Measured once.</summary>
@@ -191,7 +233,7 @@ public sealed partial class Commands
     /// <summary>Why a button of the panel can't be pressed now, or null.</summary>
     private string? Off(PlayContext c, in Cell cell) => cell.Name switch
     {
-        "order.trench" or "order.build" when _kind == PanelKind.Squad => _engineerIn ? null : _menN > 0 ? "Needs the squad's engineer: select the whole squad" : "Needs the squad's engineer", // v0.1.8 (ui, item 9): part of a squad in hand says how to get it
+        "order.build" when _kind == PanelKind.Squad => _engineerIn ? null : _menN > 0 ? "Needs the squad's engineer: select the whole squad" : "Needs the squad's engineer", // v0.1.8 (ui, item 9): part of a squad in hand says how to get it
         "order.build" or "order.deconstruct" or "order.mend" => c.War is null ? "Only in a war" : null,
         "order.entrench" => EntrenchWhy(c), // v0.1.2 (entrench W2): the rules say first (IWar.CanEntrench)
         "order.join" => JoinWhy(), "order.part" => PartWhy(), "order.commander" => !_atWar ? "Only in a war" : null,
@@ -200,20 +242,26 @@ public sealed partial class Commands
         _ => null,
     };
 
-    /// <summary>One square-ish grid button; its key is drawn in its corner afterwards. Four to a row.</summary>
+    /// <summary>One square-ish grid button; its key is drawn in its corner afterwards. Three to a row. v0.3.3 (v033-panel): an empty cell keeps its room and draws nothing.</summary>
     private void Grid(PlayContext c, IUi ui, in Cell cell, string? off, bool same, bool lit = false)
     {
+        if (cell.Name == "") { if (ui is Ui gu) { if (same) ui.SameLine(); gu.Reserve(CellWide, UiStyle.Row); } return; }
         if (same) ui.SameLine(); ui.Call(cell.Name); var says = _kind == PanelKind.Nest ? NestWords(cell.Name, cell.Says) : cell.Says; var pressed = ui is Ui u ? u.IconButton(cell.Name, says, CellWide, off, lit) : ui.Button(says, CellWide, off);
         if (cell.Key == "" && off is null && ui is Ui hu && hu.Where(cell.Name, out var spot)) ui.Hint(spot.At, spot.Size, AideKeyTip); // v0.1.8 (ui, item 6): Ctrl+U in the hover; written in the corner it ran into "Commander"
-        if (!pressed) return; // v0.1.1b (note 6): Hold fire lit while it is on // v0.1.1 (cards, A4.2, the owner): the icon beside the word; the word stays
-        switch (cell.Name)
+        if (pressed) PressCell(c, cell.Name); // v0.1.1b (note 6): Hold fire lit while it is on // v0.1.1 (cards, A4.2, the owner): the icon beside the word; the word stays
+    }
+
+    /// <summary>v0.3.3 (v033-panel, H05): what a grid button or a switch does when pressed, by its name (the grid and the switch rows share it).</summary>
+    private void PressCell(PlayContext c, string name)
+    {
+        switch (name)
         {
             case "order.move": Do(c, "move", false); break; case "order.attack": Do(c, "attack", false); break; case "order.stop": Do(c, "stop", false); break; case "order.hold": Do(c, "hold", false); break;
             case "order.back": Do(c, "back", false); break; case "order.holdfire": if (_kind == PanelKind.Guns) GunsHold(c); else Do(c, "holdfire", false); break; case "order.patrol": Do(c, "patrol", false); break;
             case "order.fire": if (_kind == PanelKind.Guns) OpenAim(c, AimShape.Field, "order fire"); else FireMission(c); break; /* v0.3.2 (v032-guns): a Field, never the last Walk or Hold */ // guns: draw where the shells fall (as the artillery key); the howitzer tank: a spot
             case "order.join": if (Loose(c)) JoinChosen(c); break; case "order.part": if (Loose(c)) PartChosen(c); break;
             case "order.commander": if (Loose(c)) _aideOpen = !_aideOpen; break;
-            case "order.build": if (Loose(c)) c.PanelAsks = "build"; break; case "order.trench": if (Loose(c)) c.PanelAsks = "trench"; break; case "order.deconstruct": c.PanelAsks = "deconstruct"; break;
+            case "order.build": if (Loose(c)) c.PanelAsks = "build"; break; case "order.deconstruct": c.PanelAsks = "deconstruct"; break; // v0.3.3 (v033-panel): a squad's Build opens its list with the trench line in hand (WarBar.cs)
             case "order.firemission": FireMission(c); break;
             // v0.3.2 (v032-guns, G04, G21): BattleSim.War.Guns032.cs makes the rules; CommandsWalk.cs the hands
             case "order.walk": OpenAim(c, AimShape.Walk, "order walk"); break;
@@ -276,12 +324,13 @@ public sealed partial class Commands
     private void Corners(PlayContext c, IUi ui, Ui u)
     {
         if (_now - _keysAt > 1) { _keysAt = _now; for (var k = 0; k < Cells.Length; k++) _keys[k] = Cells[k].Key is "" or "-" ? "" : KeyMap.Shown(c.Map[Cells[k].Key]); } // the keys can be changed in the menu; "-": a panel button only
-        for (var k = 0; k < Cells.Length; k++) { if (_keys[k] == "" || _kind == PanelKind.Squad && ReferenceEquals(Cells[k].Name, CBuildIt.Name) || !u.Where(Cells[k].Name, out var p)) continue; var key = _keys[k]; ui.TextAt(p.At + new Vector2(p.Size.X - key.Length * 6.2f - 3, -1), key, Ui.Dim, 11); }
+        for (var k = 0; k < Cells.Length; k++) { if (_keys[k] == "" || !u.Where(Cells[k].Name, out var p)) continue; /* v0.3.3 (v033-panel): B shows on a squad's Build too */ var key = _keys[k]; ui.TextAt(p.At + new Vector2(p.Size.X - key.Length * 6.2f - 3, -1), key, Ui.Dim, 11); }
     }
 
-    private const string AideKeyTip = "Key: Ctrl+U";
-    private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells,
-        CEntrench, CStand, CCrouch, CProne, CGetCrate, CUnload, CTakeAmmo, CTakeShells, CTakeRockets, CReverse, CFace, CPackUp, CSetUp, CTow,
+    private const string AideKeyTip = "Key: Ctrl+U", FireSaid = "Fire";
+    /// <summary>The grid's cells, for their corner keys. v0.3.3 (v033-panel): the switches are not here (their keys show on hover, <see cref="SwitchTips"/>); Trench is gone.</summary>
+    private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells,
+        CEntrench, CGetCrate, CUnload, CReverse, CFace, CPackUp, CSetUp, CTow,
         // v0.3.2 (contract): cells with a key go on their own line here, one line per track (v032-guns: CWalk, CHoldLine)
         CWalk, CHoldLine, // v032-guns
         ]; private readonly string[] _keys = new string[64]; // v0.3.2 (contract): room for the new cells
@@ -296,8 +345,8 @@ public sealed partial class Commands
     private void SendFireMission(PlayContext c, Vector2 a, Vector2 b)
     {
         if (_holdArmed) { HoldMission(c, a, b); return; } // v0.3.2 (v032-guns, G04): the Sowers and howitzer tanks lay a Hold line (CommandsWalk.cs)
-        var tanks = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Vehicle) { var gun = VehicleOf(c, _g[i].Number) is 2 or 3; tanks |= gun; /* v0.1.2 (armour W4): the Ox takes Fire too */ Give(c, gun ? new Order(_missionSmoke && VehicleOf(c, _g[i].Number) == 3 ? OrderKind.Smoke : OrderKind.Fire /* v0.3.2 (v032-guns): Shift+G, the Ox's smoke rounds */, _g[i].Number, a.X, a.Y, b.X, b.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, a.X, a.Y, b.X, b.Y)); } // the howitzer tank: shells (its rules take Fire)
-        _sent = (a + b) / 2; _sentAt = _now; _sentWar = true; Say(tanks ? "Fire" : "Fire mission");
+        for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Vehicle) { var gun = VehicleOf(c, _g[i].Number) is 2 or 3; /* v0.1.2 (armour W4): the Ox takes Fire too */ Give(c, gun ? new Order(_missionSmoke && VehicleOf(c, _g[i].Number) == 3 ? OrderKind.Smoke : OrderKind.Fire /* v0.3.2 (v032-guns): Shift+G, the Ox's smoke rounds */, _g[i].Number, a.X, a.Y, b.X, b.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, a.X, a.Y, b.X, b.Y)); } // the howitzer tank: shells (its rules take Fire)
+        _sent = (a + b) / 2; _sentAt = _now; _sentWar = true; Say(FireSaid); // v0.3.3 (v033-panel): one word, Fire, for G everywhere
     }
 
     // ---- The profile cards (item 24): one small box a man, up to profile.most, then "+n".

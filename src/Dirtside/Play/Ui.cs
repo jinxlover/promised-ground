@@ -417,6 +417,35 @@ public sealed class Ui(UiPass pass) : IUi
         Letters(at + new Vector2(left + MathF.Max(0, (w - left - 3 - Measure(words, size)) / 2), (Row - size * 1.2f) / 2), words, off is not null ? Dim : held && hover ? Black with { W = 1 } : Bone, size); return clicked;
     }
 
+    // ---- v0.3.3 (v033-panel, H05, H10): the command panel's switch rows, the hairline over them, the Make bar's squares. Add-only.
+
+    /// <summary>v0.3.3 (v033-panel, H05): a switch (a stance, a crate kind, an Ox's shell kind, a formation). As tall as a button and as easy to hit, but lighter, so it never reads as
+    /// an order: no plate at rest (a faint one under the mouse, orange while held), a smaller icon (interface.json commandPanel.switchIcon), quieter words (bone while lit or under the
+    /// mouse), the lit one underlined in orange. Off: why it can't be pressed now (grey, the reason under the mouse). True when clicked.</summary>
+    public bool SwitchButton(string icon, string text, float width, bool lit, string? off = null)
+    {
+        var id = Name(text); var w = width > 0 ? width : Measure(text, Ink) + 24 + Row; var at = Place(w, Row); var (hover, held, clicked) = Touch(id, at, new Vector2(w, Row)); if (off is not null) { held = false; clicked = false; if (hover && off != "") _tip = off; }
+        if (off is null && hover) Rect(at, new Vector2(w, Row), held ? Orange : Faint(UiStyle.HoverFrom), UiStyle.Round); if (lit) Rect(at + new Vector2(0, Row - UiStyle.Underline), new Vector2(w, UiStyle.Underline), Orange, 0);
+        var pic = MathF.Round(Row * Math.Clamp(InterfaceData.Now.CommandPanel.SwitchIcon, 0.2f, 1)); var left = 4f;
+        if (HasIcon(icon)) { Into.Add(new UiPiece { At = new Vector4(new Vector2(at.X + 4, at.Y + (Row - pic) / 2) * Scale, (at.X + 4 + pic) * Scale, (at.Y + (Row + pic) / 2) * Scale), Uv = pass.IconPlaces[icon], Colour = off is not null ? new Vector4(0.55f, 0.55f, 0.55f, 0.6f) : lit || hover ? Vector4.One : new Vector4(1, 1, 1, 0.7f), Clip = _clip, Kind = new Vector4(5, off is not null ? 1 : 0, 0, 0) }); left = pic + 7; }
+        var room = w - left - 3; var size = Ink; var full = Measure(text, Ink); if (full > room) size = MathF.Max(11, Ink * room / MathF.Max(1, full)); var words = CostCard.Fit(text, room, size, MeasureFn);
+        Letters(at + new Vector2(left + MathF.Max(0, (w - left - 3 - Measure(words, size)) / 2), (Row - size * 1.2f) / 2), words, off is not null ? Dim : held && hover ? Black with { W = 1 } : lit || hover ? Bone : Quiet, size); return clicked;
+    }
+    /// <summary>A switch's words at rest: lighter than a grey (can't-press) button's, darker than an order's.</summary>
+    private static readonly Vector4 Quiet = new(0.60f, 0.57f, 0.50f, 1);
+
+    /// <summary>v0.3.3 (v033-panel, H05): a hairline one point high across the open panel's room, at this alpha (between the command panel's grid and its switch rows).</summary>
+    public void Rule(float alpha) { var at = Place(_wide, 1); Rect(at, new Vector2(_wide, 1), Faint(Math.Clamp(alpha, 0, 1)), 0); }
+
+    /// <summary>v0.3.3 (v033-panel, H10): a square of this size at this place on the window, inside the open panel (the Make bar's tiles: the bar reserves their room and lays them out
+    /// itself): a faint plate, lighter under the mouse, orange while held. The bar draws the picture over it. Sets <see cref="LastTile"/> and <see cref="LastHover"/>, so
+    /// <see cref="RightOnLastTile"/> and <see cref="Shift"/> work as for tiles. True when clicked.</summary>
+    public bool Square(string name, Vector2 at, float size)
+    {
+        var box = new Vector2(size); var (hover, held, clicked) = Touch(Name(name), at, box); LastHover = hover; LastTile = new UiPlace(at, box);
+        Rect(at, box, held && hover ? Orange with { W = 0.6f } : Faint(hover ? UiStyle.HoverTo : UiStyle.HoverFrom), UiStyle.Round); return clicked;
+    }
+
     /// <summary>v0.1.1 (cards, A2 and A4: the depot and crate panels): a good held as [icon] 120 / 200 on a line of the open panel. No icon: the good's word stands in. Nothing new is made each frame.</summary>
     public void Holding(Good good, int has, int most, Vector4 ink, float size = 14, string? name = null)
     {

@@ -56,7 +56,7 @@ public sealed class Hands
     public PlayInput Take(float dt, float scale, out string typed)
     {
         var i = _input; i.Dt = dt; i.Mouse = _mouse / scale; i.MouseMoved = _settle > 0 ? Vector2.Zero : (_mouse - _was) / scale; if (_settle > 0) _settle--; _was = _mouse; i.Wheel = _wheel; _wheel = 0; typed = _typed; _typed = ""; i.OverPanel = false; i.Shift = _held.Contains("Shift"); i.Ctrl = _held.Contains("Ctrl"); i.Alt = _held.Contains("Alt");
-        (i.LeftDown, i.LeftPressed, i.LeftReleased) = (_down[0], _press[0], _release[0]); (i.RightDown, i.RightPressed, i.RightReleased) = (_down[1], _press[1], _release[1]); i.MiddleDown = _down[2]; Array.Clear(_press); Array.Clear(_release);
+        (i.LeftDown, i.LeftPressed, i.LeftReleased) = (_down[0], _press[0], _release[0]); (i.RightDown, i.RightPressed, i.RightReleased) = (_down[1], _press[1], _release[1]); i.MiddleDown = _down[2]; i.Clicked = _press[0] || _press[1]; Array.Clear(_press); Array.Clear(_release);
         i.Pressed.Clear(); i.Pressed.AddRange(_pressed); _pressed.Clear(); i.Held.Clear(); foreach (var k in _held) i.Held.Add(k); return i;
     }
 }
