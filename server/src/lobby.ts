@@ -5,7 +5,8 @@
 
 import { DurableObject } from "cloudflare:workers";
 import {
-  Env, N, CLOSE, MOST_SOCKETS, MOST_PLANET, MATCHED_GRACE_SECONDS, RECORD_DAYS, HUMANS, BUGS, EITHER, HOST, GUEST, SIZES, H,
+  Env, N, CLOSE, MOST_SOCKETS, MOST_PLANET, MATCHED_GRACE_SECONDS, RECORD_DAYS, WAR_STALE_SECONDS, LOBBY_RATE_SECONDS, LOBBY_RATE_STRIKES,
+  COUNTDOWN_LATE_SECONDS, DATA_HASH_LENGTH, HUMANS, BUGS, EITHER, HOST, GUEST, SIZES, H,
   SideWord, QueueSide, LobbyPlayer, LobbyCounts, WarRecord, AgainMade,
   builds, shownOf, cleanName, cleanChat, isHex, randomHex, randomPlanet, makeToken, tokenExpiry, refuse, sendJson, PROTOCOL,
 } from "./common";
@@ -42,8 +43,10 @@ export class Lobby extends DurableObject<Env> {
     this.sql = ctx.storage.sql;
     this.sql.exec("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bans (id TEXT PRIMARY KEY)");
-    this.sql.exec("CREATE TABLE IF NOT EXISTS wars (match TEXT PRIMARY KEY, at INTEGER NOT NULL)");
-    this.sql.exec("CREATE TABLE IF NOT EXISTS games (match TEXT PRIMARY KEY, planet TEXT NOT NULL, size TEXT NOT NULL, hostPid TEXT NOT NULL, hostName TEXT NOT NULL, hostHandle TEXT NOT NULL, guestPid TEXT NOT NULL, guestName TEXT NOT NULL, guestHandle TEXT NOT NULL, at INTEGER NOT NULL)");
+    // wars: wars begun and not ended (stamp: the run's token expiry, so a Resumed war's old run can't end its new one; at: last heard of).
+    this.sql.exec("CREATE TABLE IF NOT EXISTS wars (match TEXT PRIMARY KEY, stamp INTEGER NOT NULL, at INTEGER NOT NULL)");
+    // games: war records for Resume and Again (played: it began at least once, so it may be in the host's save).
+    this.sql.exec("CREATE TABLE IF NOT EXISTS games (match TEXT PRIMARY KEY, planet TEXT NOT NULL, size TEXT NOT NULL, hostPid TEXT NOT NULL, hostName TEXT NOT NULL, hostHandle TEXT NOT NULL, guestPid TEXT NOT NULL, guestName TEXT NOT NULL, guestHandle TEXT NOT NULL, played INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)");
     for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment() as Att | null; if (a && !a.closed) this.socks.set(ws, a); }
   }
 
@@ -77,8 +80,9 @@ export class Lobby extends DurableObject<Env> {
     let m: Msg | null = null;
     if (typeof message === "string") { try { const o: unknown = JSON.parse(message); if (typeof o === "object" && o !== null && !Array.isArray(o) && typeof (o as Msg).t === "string") m = o as Msg; } catch { /* not a message */ } }
     if (!a.pid) { if (!m || m.t !== "hello") { this.refuseAndDrop(ws, a, "hello"); return; } }
+    // Every message counts against the allowance, ones that aren't messages too, before any is ignored.
+    if (!this.allow(ws, a, a.rate, N.lobby.messagesPerTenSeconds, LOBBY_RATE_SECONDS, LOBBY_RATE_STRIKES)) return;
     if (!m) return;
-    if (!this.allow(ws, a, a.rate, N.lobby.messagesPerTenSeconds, 10, 2)) return;
     switch (m.t) {
       case "hello": if (!a.pid) await this.hello(ws, a, m); break;
       case "name": this.name(ws, a, m); break;
@@ -145,25 +149,36 @@ export class Lobby extends DurableObject<Env> {
   /** The whole ban list (asked of "bans" by a lobby the first time it opens). */
   async banList(): Promise<string[]> { return this.sql.exec<{ id: string }>("SELECT id FROM bans").toArray().map(r => r.id); }
 
-  /** A war of this build has begun (both games said Hello). */
-  async begun(match: string): Promise<void> {
-    this.sql.exec("INSERT OR REPLACE INTO wars (match, at) VALUES (?, ?)", match, Date.now()); this.broadcastCounts();
+  /** A war of this build has begun (both games said Hello). stamp: that run's token expiry. Its record is marked played. */
+  async begun(match: string, stamp: number): Promise<void> {
+    this.sql.exec("INSERT OR REPLACE INTO wars (match, stamp, at) VALUES (?, ?, ?)", match, stamp, Date.now());
+    this.sql.exec("UPDATE games SET played = 1 WHERE match = ?", match);
+    this.broadcastCounts();
   }
 
-  /** A war is no longer on (End, Leave, or its host gone for good). Its record stays for Resume or Again until forget. */
-  async ended(match: string): Promise<void> {
-    this.sql.exec("DELETE FROM wars WHERE match = ?", match);
-    for (const a of this.socks.values()) if (a.m?.match === match) this.restore(a, false);
+  /** A war begun is still on (its match says so every MATCH_SWEEP_SECONDS). */
+  async still(match: string, stamp: number): Promise<void> {
+    this.sql.exec("UPDATE wars SET at = ? WHERE match = ? AND stamp = ?", Date.now(), match, stamp);
+  }
+
+  /** A war's run is no longer on (End, Leave, or its host gone for good). Its record stays for Resume or Again until forget.
+   *  Only a pairing of that run or older goes back to the lobby: a Resume of the same match counting down now is newer and stays. */
+  async ended(match: string, stamp: number): Promise<void> {
+    this.sql.exec("DELETE FROM wars WHERE match = ? AND stamp <= ?", match, stamp);
+    for (const a of this.socks.values()) if (a.m?.match === match && tokenExpiry(a.m.at) <= stamp) this.restore(a, false);
     this.broadcastCounts();
     await this.schedule();
   }
 
-  /** A finished war's record is no longer needed. */
-  async forget(match: string): Promise<void> { this.sql.exec("DELETE FROM games WHERE match = ?", match); }
+  /** A war's record is no longer needed. whole: it ended with a result; else only a war never played goes (a Resume that failed to start keeps its war). */
+  async forget(match: string, whole: boolean): Promise<void> {
+    if (whole) this.sql.exec("DELETE FROM games WHERE match = ?", match); else this.sql.exec("DELETE FROM games WHERE match = ? AND played = 0", match);
+  }
 
   /** Again: the next war of the same two players, same planet and size, sides swapped (the new Humans player hosts). Null when the war isn't known. */
   async again(match: string): Promise<AgainMade | null> {
     const r = this.record(match); const key = this.env.TOKEN_KEY; if (!r || !key) return null;
+    if (this.banned(r.hostPid) || this.banned(r.guestPid)) return null; // no next war for a player banned meanwhile
     const id = this.newMatchId(), e = tokenExpiry(Date.now()), build = this.meta("build") ?? "";
     const next: WarRecord = {
       match: id, planet: r.planet, size: r.size,
@@ -186,11 +201,11 @@ export class Lobby extends DurableObject<Env> {
     if (typeof m.build !== "string" || m.build !== this.meta("build")) { this.refuseAndDrop(ws, a, "update", need); return; }
     const pid = typeof m.id === "string" ? m.id.toLowerCase() : "";
     if (!isHex(pid, 32)) { this.refuseAndDrop(ws, a, "hello"); return; }
-    if (this.sql.exec("SELECT id FROM bans WHERE id = ?", pid).toArray().length > 0) { this.refuseAndDrop(ws, a, "banned"); return; }
+    if (this.banned(pid)) { this.refuseAndDrop(ws, a, "banned"); return; }
     const name = cleanName(m.name); if (!name) { this.refuseAndDrop(ws, a, "badname"); return; }
     for (const [ows, o] of [...this.socks]) if (ows !== ws && o.pid === pid && !o.closed) { this.drop(ows, o); refuse(ows, "replaced", undefined, CLOSE.replaced); }
     if (this.nameTaken(name, ws)) { this.refuseAndDrop(ws, a, "name"); return; }
-    a.pid = pid; a.name = name; a.data = typeof m.data === "string" && m.data.length <= 64 ? m.data : ""; a.state = "lobby"; a.side = "";
+    a.pid = pid; a.name = name; a.data = typeof m.data === "string" && m.data.length <= DATA_HASH_LENGTH ? m.data : ""; a.state = "lobby"; a.side = "";
     this.put(ws, a);
     // welcome: as many players as fit in one message; the rest follow as joined (every lobby message stays under lobby.messageMostBytes).
     const counts = this.countNow(), you = this.player(a), others: LobbyPlayer[] = [], rest: LobbyPlayer[] = [];
@@ -370,7 +385,7 @@ export class Lobby extends DurableObject<Env> {
     this.broadcast({ t: "left", id: a.h });
     if (a.ch) this.takeBack(a);
     for (const c of this.socks.values()) if (c.ch && c.ch.to === a.h) this.expire(c);
-    if (a.m && Date.now() < a.m.at + (N.lobby.countdownSeconds - 1) * 1000) {
+    if (a.m && Date.now() < a.m.at + (N.lobby.countdownSeconds - COUNTDOWN_LATE_SECONDS) * 1000) {
       // closed before its countdown could have ended: the war won't happen
       const o = this.byHandle(a.m.other);
       if (o && o.m?.match === a.m.match) { const match = a.m.match; this.restore(o, true); const ows = this.socketOf(o); if (ows) sendJson(ows, { t: "unmatched", match, by: a.h }); if (!a.m.resume) this.sql.exec("DELETE FROM games WHERE match = ?", match); this.wantPair = true; }
@@ -392,6 +407,8 @@ export class Lobby extends DurableObject<Env> {
   }
 
   private error(ws: WebSocket, why: string): void { sendJson(ws, { t: "error", why }); }
+
+  private banned(pid: string): boolean { return this.sql.exec("SELECT id FROM bans WHERE id = ?", pid).toArray().length > 0; }
 
   private player(a: Att): LobbyPlayer { return { id: a.h, name: a.name, side: a.side, state: a.state || "lobby" }; }
 
@@ -439,14 +456,17 @@ export class Lobby extends DurableObject<Env> {
     return r.length > 0 ? (r[0] as unknown as WarRecord) : null;
   }
 
+  /** Keeps a war's record; a Resume's pairing updates its war's record and keeps it marked played. */
   private saveRecord(r: WarRecord): void {
-    this.sql.exec("INSERT OR REPLACE INTO games (match, planet, size, hostPid, hostName, hostHandle, guestPid, guestName, guestHandle, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    this.sql.exec("INSERT INTO games (match, planet, size, hostPid, hostName, hostHandle, guestPid, guestName, guestHandle, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+      "ON CONFLICT(match) DO UPDATE SET planet = excluded.planet, size = excluded.size, hostPid = excluded.hostPid, hostName = excluded.hostName, hostHandle = excluded.hostHandle, " +
+      "guestPid = excluded.guestPid, guestName = excluded.guestName, guestHandle = excluded.guestHandle, at = excluded.at",
       r.match, r.planet, r.size, r.hostPid, r.hostName, r.hostHandle, r.guestPid, r.guestName, r.guestHandle, Date.now());
   }
 
-  /** Wars no token can reach any more are no longer on; records older than RECORD_DAYS are forgotten. */
+  /** Wars not heard of for WAR_STALE_SECONDS are no longer on; records older than RECORD_DAYS are forgotten. */
   private prune(now: number): void {
-    this.sql.exec("DELETE FROM wars WHERE at < ?", now - N.match.tokenHours * 3600 * 1000);
+    this.sql.exec("DELETE FROM wars WHERE at < ?", now - WAR_STALE_SECONDS * 1000);
     this.sql.exec("DELETE FROM games WHERE at < ?", now - RECORD_DAYS * 86400 * 1000);
   }
 

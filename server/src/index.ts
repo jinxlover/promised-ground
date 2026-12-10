@@ -56,7 +56,10 @@ async function lobbyRoute(request: Request, env: Env): Promise<Response> {
   return env.LOBBY.getByName("lobby-" + d.build).fetch(new Request(request, { headers: h }));
 }
 
+/** GET /count: the same speed bump as new sockets, on its own key (a menu asks once a minute), so no one address can use up the day's requests. */
 async function countRoute(request: Request, env: Env): Promise<Response> {
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (ip && env.CONNECTS) { const { success } = await env.CONNECTS.limit({ key: "count:" + ip }); if (!success) return json({ online: 0, humans: 0, bugs: 0, either: 0, wars: 0 }, 429); }
   const build = request.headers.get(H.build) ?? "";
   if (!builds(env).includes(build)) return json({ online: 0, humans: 0, bugs: 0, either: 0, wars: 0 });
   return json(await env.LOBBY.getByName("lobby-" + build).counts());
@@ -66,7 +69,8 @@ async function matchRoute(request: Request, env: Env, id: string): Promise<Respo
   const d = await door(request, env, false); if ("refused" in d) return d.refused;
   const token = request.headers.get(H.token) ?? "";
   const t = await readToken(env.TOKEN_KEY!, token);
-  if (!t || t.m !== id || t.b !== d.build || t.e <= Date.now() / 1000) return closeSocket(CLOSE.token, "token");
+  // An expired token is passed on: the Match lets it back into the seat of the war it was made for (a war longer than match.tokenHours), and refuses it otherwise.
+  if (!t || t.m !== id || t.b !== d.build) return closeSocket(CLOSE.token, "token");
   const h = new Headers(request.headers);
   h.delete(H.token); h.set(H.build, d.build); h.set(H.match, id); h.set(H.seat, t.r); h.set(H.side, t.s); h.set(H.pid, t.p); h.set(H.stamp, String(t.e));
   const hint = t.r === HOST ? hintFor(request) : undefined;

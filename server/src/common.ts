@@ -46,6 +46,20 @@ export const MOST_ADMIN_BODY = 1024;
 export const READY_TIMES = 2;
 /** While a match is kept, its alarm looks at it at least this often (seats that vanished in a restart, deadlines). */
 export const MATCH_SWEEP_SECONDS = 60;
+/** A war begun that its match hasn't said is still on (every MATCH_SWEEP_SECONDS) for this long leaves the wars count. */
+export const WAR_STALE_SECONDS = 600;
+/** lobby.messagesPerTenSeconds is counted over this many seconds (the key's own name). */
+export const LOBBY_RATE_SECONDS = 10;
+/** Going over lobby.messagesPerTenSeconds this many times closes the connection (refused "fast"; the first time is an error "fast"). */
+export const LOBBY_RATE_STRIKES = 2;
+/** A lobby socket that closes later than this before its countdown's end has left for its war; earlier, the pairing is called off. */
+export const COUNTDOWN_LATE_SECONDS = 1;
+/** Wire.DataHash: SHA-256 as lowercase hex. */
+export const DATA_HASH_LENGTH = 64;
+/** The longest token text read (a real one is about 300 letters). */
+export const MOST_TOKEN = 1024;
+/** EndWhy.Closed in the End frame (u8 why at byte 3): no result; not ready, different files, or the host's game closing. */
+export const END_CLOSED = 3;
 
 // Words (Wire.cs).
 export const HUMANS = "humans", BUGS = "bugs", EITHER = "either";
@@ -141,7 +155,7 @@ export async function makeToken(secret: string, body: TokenBody): Promise<string
 
 /** The token's body when the signature holds and its fields are well formed; null otherwise. The caller checks match, build and expiry. */
 export async function readToken(secret: string, token: string): Promise<TokenBody | null> {
-  if (token.length > 1024) return null;
+  if (token.length > MOST_TOKEN) return null;
   const dot = token.indexOf("."); if (dot <= 0 || dot !== token.lastIndexOf(".")) return null;
   const payload = token.slice(0, dot), sig = unb64url(token.slice(dot + 1)), raw = unb64url(payload);
   if (!sig || !raw || sig.length !== 32) return null;

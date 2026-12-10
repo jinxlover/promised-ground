@@ -4,7 +4,7 @@
 // reconnect with their tokens. Once both have left for good it forgets everything, keeping only a marker until the tokens expire.
 
 import { DurableObject } from "cloudflare:workers";
-import { Env, N, H, CLOSE, FRAME, HOST, RATE_WINDOW_SECONDS, READY_TIMES, MATCH_SWEEP_SECONDS, isHex } from "./common";
+import { Env, N, H, CLOSE, FRAME, HOST, RATE_WINDOW_SECONDS, READY_TIMES, MATCH_SWEEP_SECONDS, END_CLOSED, isHex } from "./common";
 
 /** A seat: 0 host, 1 guest (SeatRole in Wire.cs). */
 type Seat = 0 | 1;
@@ -15,6 +15,8 @@ interface SeatRow { seat: number; pid: string; hello: number; gone: number; fina
 interface Att { seat: Seat; replaced?: boolean; }
 
 const word = (s: Seat): string => (s === 0 ? "host" : "guest");
+
+const enc = new TextEncoder();
 
 export class Match extends DurableObject<Env> {
   private sql: SqlStorage;
@@ -40,11 +42,22 @@ export class Match extends DurableObject<Env> {
     const stamp = Number(request.headers.get(H.stamp));
     if ((seatWord !== "host" && seatWord !== "guest") || !isHex(pid, 32) || !isHex(match, 16) || !Number.isFinite(stamp)) return this.closed(CLOSE.token, "token");
     const seat: Seat = seatWord === HOST ? 0 : 1, now = Date.now();
+    const tomb = this.num("tomb"), cur = this.num("stamp");
+
+    // A token past its expiry (a war longer than match.tokenHours) still brings its player back to their own seat of the war it was made for; nothing else.
+    if (stamp * 1000 <= now) {
+      const r = tomb === null && cur === stamp ? this.row(seat) : null;
+      if (!r || r.pid !== pid || r.final || r.left) return this.closed(CLOSE.token, "token");
+    }
 
     // Which war this is. A token made later than the war's own (a Resume of the same match) starts it afresh; an older one finds it over.
-    const tomb = this.num("tomb"), cur = this.num("stamp");
+    // The old war's state goes before anything waits on the lobby, so a connect from the other seat meanwhile already finds the new war.
+    let told: { match: string; stamp: number } | null = null;
     if (tomb !== null) { if (stamp <= tomb) return this.closed(CLOSE.gone, "over"); await this.wipe(); }
-    else if (cur !== null && stamp > cur) { this.retireAll(CLOSE.gone, "over"); await this.endedOnce(); await this.wipe(); }
+    else if (cur !== null && stamp > cur) {
+      if (this.num("begun") !== null && this.num("told") === null) told = { match: this.meta("match") ?? "", stamp: cur };
+      this.retireAll(CLOSE.gone, "over"); await this.wipe();
+    }
     else if (cur !== null && stamp < cur) return this.closed(CLOSE.gone, "over");
     if (this.num("stamp") === null) { this.setMeta("stamp", String(stamp)); this.setMeta("match", match); this.setMeta("build", build); this.setMeta("created", String(now)); }
 
@@ -69,6 +82,7 @@ export class Match extends DurableObject<Env> {
       else if (other.gone > 0) server.send(new Uint8Array([FRAME.gone, 0, this.other(seat), 0]));
     }
     await this.schedule();
+    if (told) await this.lobby().ended(told.match, told.stamp); // the Resumed war's old run is no longer on
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -76,11 +90,13 @@ export class Match extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const a = ws.deserializeAttachment() as Att | null; if (!a || a.replaced) return;
-    if (typeof message === "string") return; // frames are binary
-    if (message.byteLength > N.match.frameMostBytes) { this.retire(ws, CLOSE.big, "big"); await this.seatGone(a.seat, ws); return; }
+    // Every message counts against the size and rate caps, text too, before it is read or ignored.
+    const size = typeof message === "string" ? (message.length * 3 <= N.match.frameMostBytes ? message.length : enc.encode(message).length) : message.byteLength;
+    if (size > N.match.frameMostBytes) { this.retire(ws, CLOSE.big, "big"); await this.seatGone(a.seat, ws); return; }
     const now = Date.now(); let r = this.rates.get(ws); if (!r) { r = { n: 0, since: now }; this.rates.set(ws, r); }
     if (now - r.since >= RATE_WINDOW_SECONDS * 1000) { r.n = 0; r.since = now; }
     if (++r.n > N.match.framesPerSecondMost * RATE_WINDOW_SECONDS) { this.retire(ws, CLOSE.fast, "fast"); await this.seatGone(a.seat, ws); return; }
+    if (typeof message === "string") return; // frames are binary
     if (message.byteLength < 2) return;
     const b = new Uint8Array(message), kind = b[0], seat = a.seat;
     switch (kind) {
@@ -90,17 +106,17 @@ export class Match extends DurableObject<Env> {
         if (row && !row.hello) {
           this.sql.exec("UPDATE seats SET hello = 1 WHERE seat = ?", seat);
           const o = this.row(this.other(seat));
-          if (o?.hello && this.num("begun") === null) { this.setMeta("begun", "1"); await this.lobby().begun(this.meta("match") ?? ""); }
+          if (o?.hello && this.num("begun") === null) { this.setMeta("begun", "1"); await this.lobby().begun(this.meta("match") ?? "", this.num("stamp") ?? 0); }
         }
         break;
       }
       case FRAME.leave:
         this.sql.exec("UPDATE seats SET left = 1 WHERE seat = ?", seat);
-        await this.over();
+        await this.over(true);
         break;
       case FRAME.end:
         if (seat !== 0) return; // only the host ends a war
-        await this.over();
+        await this.over(!(b.length >= 4 && b[3] === END_CLOSED)); // u8 winner, u8 why: "closed" (not ready, files, the host's game closing) is no result
         break;
       case FRAME.again:
         if (this.num("over") !== null && b.length >= 3) {
@@ -166,17 +182,21 @@ export class Match extends DurableObject<Env> {
     const connected = this.ctx.getWebSockets().filter(s => s !== closing && !(s.deserializeAttachment() as Att | null)?.replaced).length;
     const rows = [this.row(0), this.row(1)], created = this.num("created") ?? now, stamp = this.num("stamp") ?? 0;
     const allGone = rows.every(r => !r || r.final), over = this.num("over") !== null;
-    if (connected === 0 && (allGone || over || now >= stamp * 1000)) { await this.done(); return; }
+    if (connected === 0 && (allGone || over)) { await this.done(); return; }
     if (this.num("begun") === null && now >= created + N.match.readySeconds * READY_TIMES * 1000) {
       this.retireAll(CLOSE.over, "over");
       await this.done(); return;
     }
     await this.schedule();
+    // A war still on tells its lobby so, so the wars count never keeps one that vanished (Lobby.prune).
+    if (this.num("begun") !== null && this.num("told") === null && !over) await this.lobby().still(this.meta("match") ?? "", stamp);
   }
 
-  /** The war is over (End from the host, or a Leave): the lobby counts it ended. Sockets stay for the end panel and Again. */
-  private async over(): Promise<void> {
+  /** The war is over (End from the host, or a Leave): the lobby counts it ended. Sockets stay for the end panel and Again.
+   *  result: it ended with a winner (won, left, not back); an End "closed" has none, and the war can still be Resumed. */
+  private async over(result: boolean): Promise<void> {
     if (this.num("over") === null) this.setMeta("over", String(Date.now()));
+    if (result) this.setMeta("result", "1");
     await this.endedOnce();
   }
 
@@ -197,18 +217,23 @@ export class Match extends DurableObject<Env> {
   private async endedOnce(): Promise<void> {
     if (this.num("begun") === null || this.num("told") !== null) return;
     this.setMeta("told", "1");
-    await this.lobby().ended(this.meta("match") ?? "");
+    await this.lobby().ended(this.meta("match") ?? "", this.num("stamp") ?? 0);
   }
 
-  /** Forgets the match. An ended war's record goes too (no Resume after an end); a war whose host closed keeps its record for Resume. A marker stays until the tokens expire. */
+  /** Forgets the match; a marker stays until the tokens expire. The match's own state goes first, before anything waits on the lobby.
+   *  The lobby's record of the war: a war with a result goes (no Resume after an end); a war that never began, or ended "closed", goes only
+   *  if it was never played (a Resume that failed to start keeps its war); a war whose host closed keeps it for Resume. */
   private async done(): Promise<void> {
-    const match = this.meta("match") ?? "", over = this.num("over") !== null, stamp = this.num("stamp") ?? 0;
-    await this.endedOnce();
-    if (over || this.num("begun") === null) await this.lobby().forget(match);
+    const match = this.meta("match") ?? "", stamp = this.num("stamp") ?? 0;
+    const begun = this.num("begun") !== null, tell = begun && this.num("told") === null, over = this.num("over") !== null, result = this.num("result") !== null;
+    const lobby = this.lobby();
     this.retireAll(CLOSE.gone, "over");
     await this.wipe();
     this.setMeta("tomb", String(stamp));
     await this.ctx.storage.setAlarm(Math.max(Date.now(), stamp * 1000));
+    if (tell) await lobby.ended(match, stamp);
+    if (result) await lobby.forget(match, true);
+    else if (over || !begun) await lobby.forget(match, false);
   }
 
   private async wipe(): Promise<void> {
