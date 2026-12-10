@@ -47,11 +47,11 @@ public sealed partial class BattleSim
     /// <summary>Metres of the line laid in the ground now.</summary>
     private float HillDugMetres(Structure s) { var n = StretchCount(s); var m = 0f; for (var k = 0; k < n && k < 64; k++) if (LaidSpan(s, k, out var lo, out var hi)) m += hi - lo; return m; }
 
-    /// <summary>Where a launcher aims at a body it chose (the window's snapshot only): a Hill bug's joint behind its head, at 0.7 of its height; anything else its middle, half up.
+    /// <summary>Where a launcher aims at a body it chose (the window's snapshot only): a Hill bug's joint behind its head, at verger.jointUp of its height; anything else its middle, half up.
     /// Any thread.</summary>
     private (float X, float Z, float Up) JointAim(in Snap v)
     {
-        if (v.Kind != VergerKind || VergerKind < 0) return (v.X, v.Z, 0.5f); var r = Vg.JointAt * _d.Kinds[v.Kind].Radius; return (v.X + MathF.Sin(v.Yaw) * r, v.Z + MathF.Cos(v.Yaw) * r, 0.7f);
+        if (v.Kind != VergerKind || VergerKind < 0) return (v.X, v.Z, 0.5f); var r = Vg.JointAt * _d.Kinds[v.Kind].Radius; return (v.X + MathF.Sin(v.Yaw) * r, v.Z + MathF.Cos(v.Yaw) * r, Vg.JointUp);
     }
 
     // ---- Its own tick (the bodies' pass, many threads: only itself and its deeds).
@@ -60,11 +60,11 @@ public sealed partial class BattleSim
     {
         if (_w is null || Errand(i) != ErrandNone) return; took = true; // a battle without a war: a plain big bug; an errand (none it is given): the errand's own code
         if (b.Air > 0 || b.VY != 0) return; // thrown: Thrown.cs carries it
-        var v = Vg; var legs = BitOperations.PopCount((uint)(b.PartsLost & 15)); var pace = MathF.Max(0.15f, b.Pace * (1 - 0.22f * legs) * (b.Hp < b.Full * 0.35f ? 0.8f : 1));
+        var v = Vg; var legs = BitOperations.PopCount((uint)(b.PartsLost & 15)); var pace = MathF.Max(0.15f, b.Pace * (1 - v.LegLoss * legs) * (b.Hp < b.Full * v.HurtAt ? v.HurtPace : 1));
         var on = (uint)i < (uint)_vGoX.Length && float.IsFinite(_vGoX[i]); var hold = (uint)i < (uint)_vHold.Length && _vHold[i];
         float gx = on ? _vGoX[i] : t.X, gz = on ? _vGoZ[i] : t.Z, dx = gx - b.X, dz = gz - b.Z, d = MathF.Sqrt(dx * dx + dz * dz);
         var resting = !on && (t.Duty is Duty.Rest or Duty.Hold || !h.Awake);
-        var fast = on ? d > 30 : t.Duty is Duty.Attack or Duty.Back or Duty.Mass or Duty.Go or Duty.Fast or Duty.Leave && d > 30; /* far from its line or its point: at its run */ var speed = (fast ? k.Run : k.Walk) * pace; var moving = false;
+        var fast = on ? d > v.RunFar : t.Duty is Duty.Attack or Duty.Back or Duty.Mass or Duty.Go or Duty.Fast or Duty.Leave && d > v.RunFar; /* far from its line or its point: at its run */ var speed = (fast ? k.Run : k.Walk) * pace; var moving = false;
         if (hold || d < (on ? 2f : resting ? 5f : 4f)) { Move(i, ref b, 0, 0, false); if (on && d > 0.3f) b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(dx, dz), k.Turn * Dt); }
         else if (b.Held > v.StuckAfter && t.Way > 0 && !on) { RunTo(i, ref b, gx, gz, t.Way, speed, fast ? Act.Run : Act.Walk); moving = true; } // stuck at a straight line: round water and cliffs by the household's way map
         else
@@ -111,7 +111,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Twice a second: the line it walks (kept while dug and its order stands), or a new one: the hill raid's, one near where its household was sent, one ahead of it on its way;
-    /// else a gun pit of ours ahead; else none (its task's point). On a line: the point 8 m on along it.</summary>
+    /// else a gun pit of ours ahead; else none (its task's point). On a line: the point verger.lineAhead m on along it.</summary>
     private void VergerLine(int i, ref Body b, Household h)
     {
         var v = Vg; var m = _hive; var t = _task[i]; var going = h.Plan is Plan.Attack or Plan.Mass or Plan.Probe && t.Duty is Duty.Attack or Duty.Mass or Duty.Go or Duty.Fast;
@@ -126,7 +126,7 @@ public sealed partial class BattleSim
         if (was != _vLine[i] || _vDir[i] == 0) { var ahead = 0f; var behind = 0f; var n = StretchCount(s); for (var k = 0; k < n && k < 64; k++) if (LaidSpan(s, k, out var lo, out var hi)) { ahead += MathF.Max(0, hi - MathF.Max(lo, at)); behind += MathF.Max(0, MathF.Min(hi, at) - lo); } _vDir[i] = ahead >= behind ? 1 : -1; }
         var reach = _d.Kinds[b.Kind].Radius + v.BladeAhead; var atB = Metre(s, b.X + MathF.Sin(b.Yaw) * reach, b.Z + MathF.Cos(b.Yaw) * reach); // where its blade is along the line
         if (!HillDugBeyond(s, atB, _vDir[i])) _vDir[i] = -_vDir[i]; // nothing dug ahead of the blade this way (what is left lies behind it): it turns round
-        var to = LinePoint(s, Math.Clamp(atB + _vDir[i] * 8, 0, s.Long), 0); _vGoX[i] = to.X; _vGoZ[i] = to.Y;
+        var to = LinePoint(s, Math.Clamp(atB + _vDir[i] * MathF.Max(1, v.LineAhead), 0, s.Long), 0); _vGoX[i] = to.X; _vGoZ[i] = to.Y;
     }
     private void VergerDrop(int i) { _vLine[i] = 0; _vDir[i] = 0; _vGoX[i] = _vGoZ[i] = float.NaN; }
     /// <summary>Anything still dug on the line from 2 m behind metre at onward, the way dir (what lies right under the blade counts as ahead).</summary>
@@ -187,11 +187,18 @@ public sealed partial class BattleSim
         }
         if (swept) _vStruckAt[i] = _tick; _vHold[i] = hold; if (hold) return;
 
-        // ---- The earth under the blade: the cut closed (a trench of ours, a foxhole), laid back as untouched ground.
-        var worked = false;
-        for (var p = -2; p <= 2; p++) { float px = mid.X + ax * half * 0.45f * p, pz = mid.Y + az * half * 0.45f * p; if (!_g.Dug(px, pz)) continue; GroundFill(mid.X, mid.Y, half, Side.Bugs, turf: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, mid.X, mid.Y, 0, new Vector3(hx, 1, hz), half)); worked = true; break; }
+        // ---- The earth under the blade: the cut closed (a trench of ours, a foxhole), laid back as untouched ground. Only the blade's own box is filled: a row of fills across it, each
+        // as deep as the box, the outer ones set in by their radius, so nothing is closed beyond where the men were thrown out (review, finding 1).
+        var worked = false; var rf = MathF.Max(1f, MathF.Min(deep, half)); var span = MathF.Max(0, half - rf); var cols = 1 + (int)MathF.Ceiling(2 * span / rf);
+        for (var col = 0; col < cols; col++)
+        {
+            var o = cols == 1 ? 0 : -span + 2 * span * col / (cols - 1); float cx = mid.X + ax * o, cz = mid.Y + az * o; var cut = false;
+            for (var p = 0; p < 9 && !cut; p++) { float pa = (p / 3 - 1) * deep * 0.7f, pc = (p % 3 - 1) * rf * 0.5f; cut = _g.Dug(cx + hx * pa + ax * pc, cz + hz * pa + az * pc); }
+            if (!cut) continue; GroundFill(cx, cz, rf, Side.Bugs, turf: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, cx, cz, 0, new Vector3(hx, 1, hz), rf)); worked = true;
+        }
 
-        // ---- Every dug stretch of our lines it meets: filled along its laid span (ground and outline agree), stretch by stretch as the blade passes.
+        // ---- Every dug stretch of our lines it meets: a bank pressed flat where it lies in the box (a trench's ground is the row above); the stretch an outline again once its middle
+        // is in the box, or once none of its trench is left in the ground (UndoStretch: the bookkeeping only, never a fill along the whole stretch).
         if (_def is { Ready: true } bk)
         {
             Span<int> found = stackalloc int[16]; Span<int> done = stackalloc int[32]; var nd = 0; var all = _w!.Buildings; var c = DefenceBook.Cell; var r = half + deep + c;
@@ -201,9 +208,15 @@ public sealed partial class BattleSim
                 for (var j = 0; j < n; j++)
                 {
                     var val = found[j]; if (done[..nd].Contains(val)) continue; if (nd < done.Length) done[nd++] = val; var place = val / 64; var st = val % 64; if ((uint)place >= (uint)all.Count) continue; var s = all[place];
-                    if (s.Ruin || s.Side != Side.Humans || s.Long <= 0 || !Dug(KindOf(s)) || !LaidSpan(s, st, out var lo, out var hi)) continue; var meets = false;
-                    for (var tm = lo; tm <= hi + 0.01f && !meets; tm += 1.5f) { var q = LinePoint(s, MathF.Min(tm, hi), 0); meets = In(q.X, q.Y, 0, 1.2f, out _); }
-                    if (!meets) continue; FillStretch(s, st, turf: true); if (_tick - s.HurtAt > 600) Lost(); s.HurtAt = _tick; Fought(s.X, s.Z); worked = true;
+                    if (s.Ruin || s.Side != Side.Humans || s.Long <= 0 || !Dug(KindOf(s)) || !LaidSpan(s, st, out var lo, out var hi)) continue; var bank = KindOf(s).Does != Purpose.Trench; var meets = false; var left = false;
+                    for (var tm = lo; tm <= hi + 0.01f; tm += 1.5f)
+                    {
+                        var q = LinePoint(s, MathF.Min(tm, hi), 0);
+                        if (In(q.X, q.Y, 0, 0, out _)) { meets = true; if (bank) { GroundFill(q.X, q.Y, rf, Side.Bugs, turf: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, q.X, q.Y, 0, new Vector3(hx, 1, hz), rf)); } }
+                        if (!bank && !left) left = _g.Dug(q.X, q.Y);
+                    }
+                    if (!meets) continue; if (_tick - s.HurtAt > 600) Lost(); s.HurtAt = _tick; Fought(s.X, s.Z); worked = true;
+                    var middle = LinePoint(s, (lo + hi) / 2, 0); if (In(middle.X, middle.Y, 0, 0.5f, out _) || !bank && !left) UndoStretch(s, st, lo, hi);
                 }
             }
             // Wire pressed flat, traps thrown aside, mines set off: what lies in the blade.
@@ -228,7 +241,7 @@ public sealed partial class BattleSim
             var s = w.Buildings[slot]; if (s.Ruin || s.Side != Side.Humans) continue; var d = KindOf(s); if (d.Does.IsLine()) continue; var big = MathF.Max(d.HalfWide, d.HalfDeep);
             if (MathF.Abs(s.X - mid.X) > half + deep + big || MathF.Abs(s.Z - mid.Y) > half + deep + big || !In(s.X, s.Z, 0, big, out _)) continue;
             HurtWall(slot, v.Blade * spent, s.X, s.Z, v.BladePen, i, 0.5f); worked = true;
-            if (s.Ruin && d.Does is Purpose.Gun or Purpose.Crate or Purpose.Pile or Purpose.Light or Purpose.Post or Purpose.KitCrate) { var rr = big + 1; GroundFill(s.X, s.Z, rr, Side.Bugs, turf: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, s.X, s.Z, 0, new Vector3(hx, 1, hz), rr)); }
+            if (s.Ruin && (d.Does is Purpose.Gun or Purpose.Crate or Purpose.Pile or Purpose.Light or Purpose.Post or Purpose.KitCrate) && !CutManNear(s.X, s.Z, big + 1.3f)) { var rr = big + 1; GroundFill(s.X, s.Z, rr, Side.Bugs, turf: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, s.X, s.Z, 0, new Vector3(hx, 1, hz), rr)); }
         }
 
         // ---- Vehicles of ours in its way: its blow, once a pause.
@@ -242,7 +255,21 @@ public sealed partial class BattleSim
     {
         if ((_tick - _vWorkAt[i]) * Dt >= v.TurfFor || v.Turf <= 0) return; float tx = _vTurfX[i], tz = _vTurfZ[i]; if (float.IsFinite(tx) && (b.X - tx) * (b.X - tx) + (b.Z - tz) * (b.Z - tz) < v.TurfEvery * v.TurfEvery) return;
         _vTurfX[i] = b.X; _vTurfZ[i] = b.Z; var k = _d.Kinds[b.Kind]; float hx = MathF.Sin(b.Yaw), hz = MathF.Cos(b.Yaw), x = b.X - hx * k.Radius * 0.8f, z = b.Z - hz * k.Radius * 0.8f; var r = MathF.Min(v.Turf, 32);
+        if (CutManNear(x, z, r + 0.3f)) return; // a man in a cut behind it (back in the trench, a foxhole beside the line): that patch is left as it is
         GroundFill(x, z, r, Side.Bugs, turf: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, x, z, 0, new Vector3(hx, 1, hz), r));
+    }
+
+    /// <summary>A man of ours in a cut (a trench, a foxhole; not in a bunker or truck, not in the air) within r of x, z: the Verger's fills never close over him. One thread.</summary>
+    private bool CutManNear(float x, float z, float r)
+    {
+        var first = FirstBug;
+        for (var j = 0; j < first; j++)
+        {
+            ref var m = ref _b[j]; if (m.Side != Side.Humans || m.Gone || m.Riding || MathF.Abs(m.X - x) > r || MathF.Abs(m.Z - z) > r || IsVehicle(j) || _d.Kinds[m.Kind].Radius >= 1) continue;
+            if (m.Where is 3 or 4 || m.Within >= 0 || InBuilding(m) || m.Where == WhereIs.Room || m.Air > 0 || m.VY != 0 || (m.X - x) * (m.X - x) + (m.Z - z) * (m.Z - z) > r * r) continue;
+            if (m.InTrench || DugIn(m) || m.Where == 1 || _g.Dug(m.X, m.Z)) return true;
+        }
+        return false;
     }
 
     // ---- The joint behind its head.
@@ -282,7 +309,7 @@ public sealed partial class BattleSim
     partial void HillKept(Household h, ref bool kept) { if (HillHouse(h)) kept = true; }
     partial void HillLinked(Household h, ref bool linked)
     {
-        var at = VergerOf(h); if (at < 0) return; float dx = h.X - _b[at].X, dz = h.Z - _b[at].Z; var r = MathF.Max(Vg.Link, _d.Kinds[_b[at].Kind].Radius + 10); if (dx * dx + dz * dz < r * r * 4) linked = true; // its household round it (its middle within twice its circle)
+        var at = VergerOf(h); if (at < 0) return; float dx = h.X - _b[at].X, dz = h.Z - _b[at].Z; var r = MathF.Max(Vg.Link, _d.Kinds[_b[at].Kind].Radius + Vg.LinkMore); if (dx * dx + dz * dz < r * r * 4) linked = true; // its household round it (its middle within twice its circle)
     }
     partial void HillDoing(int i, ref byte doing) { if (_b[i].Role == Role.Verger && (uint)i < (uint)_vWorkAt.Length && _vWorkAt[i] > 0 && (_tick - _vWorkAt[i]) * Dt < 2) doing = BugFills; }
     partial void HillMakeWhy(int place, ref string why) { if (place != 0) why = "place"; else if (VergersAlive() >= Math.Max(0, Hl.Most)) why = "room"; }
@@ -335,7 +362,7 @@ public sealed partial class BattleSim
         if (m.HillAt < 0)
         {
             var n = a.Nests.IndexOf(h.I); float gx = n % 2 == 0 ? a.GX : a.GX2, gz = n % 2 == 0 ? a.GZ : a.GZ2; // the slow one: wait until it too stands where they gather
-            if ((h.X - gx) * (h.X - gx) + (h.Z - gz) * (h.Z - gz) > 220 * 220 && (_tick - a.Began) * Dt < 1800) { wait = true; return; }
+            if ((h.X - gx) * (h.X - gx) + (h.Z - gz) * (h.Z - gz) > 220 * 220 && (_tick - a.Began) * Dt < Hl.GatherWait) { wait = true; return; }
             var p = LinePoint(s!, Metre(s!, h.X, h.Z), 0); m.HillAt = _tick; Send(h, p.X, p.Y, true); Think($"Attack {m.Attacks}: the Verger walks out alone, at the {KindOf(s!).Shown.ToLowerInvariant()}", p.X, p.Y); wait = true; return;
         }
         var b = _b[v]; var q = LinePoint(s!, Metre(s!, b.X, b.Z), 0); if ((q.X - b.X) * (q.X - b.X) + (q.Y - b.Z) * (q.Y - b.Z) <= Vg.Lead * Vg.Lead) return; // at its line: the rest go in behind it
