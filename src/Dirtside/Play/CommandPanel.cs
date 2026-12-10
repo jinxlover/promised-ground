@@ -70,7 +70,7 @@ public sealed partial class Commands
     // from its rows, not taken from the last frame, and the whole block (the men's cards above it too) is kept inside the window at every size.
     private const float PanelWide = 4 * 92 + 22, CornerRight = 164; private const int Across = 3;
     private static readonly float CellWide = MathF.Floor((PanelWide - 2 * UiStyle.Pad - (Across - 1) * 7) / Across);
-    private PanelKind _kind; private bool _engineerIn; private float _kindAt = -9; private readonly byte[] _vehicle = new byte[512]; private readonly int[] _rideGroup = new int[256], _rideBody = new int[256];
+    private PanelKind _kind; private bool _engineerIn; private float _kindAt = -9; private readonly byte[] _vehicle = new byte[512]; private readonly int[] _rideGroup = new int[256], _rideBody = new int[256]; private int _ridePairs; /* v0.3.2 (v032-guns): the pairs found, for OxWant */
 
     /// <summary>What the panel stands for now (for the tests and the build bar).</summary>
     public PanelKind Panel => _kind;
@@ -96,6 +96,7 @@ public sealed partial class Commands
             if (n == _rideGroup.Length || b.Side != Side.Humans || b.Where != 4 || b.Within < 0 || b.Act == Act.Dead || c.Battle.GroupOf(b.Id) is not (>= 0 and < 512 and var g) || Find(g) is not (>= 0 and var i) || _g[i].Kind != GroupKind.Vehicle) continue;
             _rideGroup[n] = g; _rideBody[n++] = b.Within;
         }
+        _ridePairs = n;
         if (n > 0) foreach (ref readonly var v in c.Battle.Bodies) { var k = Array.IndexOf(_rideBody, v.Id, 0, n); if (k >= 0) _vehicle[_rideGroup[k]] = c.Battle.Kinds[v.Kind].Name switch { "truck" => 1, "howitzer_tank" => 2, "battle_tank" => 3, _ => 0 }; }
         return _vehicle[group];
     }
@@ -191,7 +192,7 @@ public sealed partial class Commands
         {
             case "order.move": Do(c, "move", false); break; case "order.attack": Do(c, "attack", false); break; case "order.stop": Do(c, "stop", false); break; case "order.hold": Do(c, "hold", false); break;
             case "order.back": Do(c, "back", false); break; case "order.holdfire": if (_kind == PanelKind.Guns) GunsHold(c); else Do(c, "holdfire", false); break; case "order.patrol": Do(c, "patrol", false); break;
-            case "order.fire": if (_kind == PanelKind.Guns) { _smoke = false; _hand = Hand.Aim; _from = null; _saidUntil = 0; c.Deeds.Did("order fire"); } else FireMission(c); break; // guns: draw where the shells fall (as the artillery key); the howitzer tank: a spot
+            case "order.fire": if (_kind == PanelKind.Guns) OpenAim(c, AimShape.Field, "order fire"); else FireMission(c); break; /* v0.3.2 (v032-guns): a Field, never the last Walk or Hold */ // guns: draw where the shells fall (as the artillery key); the howitzer tank: a spot
             case "order.join": if (Loose(c)) JoinChosen(c); break; case "order.part": if (Loose(c)) PartChosen(c); break;
             case "order.commander": if (Loose(c)) _aideOpen = !_aideOpen; break;
             case "order.build": if (Loose(c)) c.PanelAsks = "build"; break; case "order.trench": if (Loose(c)) c.PanelAsks = "trench"; break; case "order.deconstruct": c.PanelAsks = "deconstruct"; break;

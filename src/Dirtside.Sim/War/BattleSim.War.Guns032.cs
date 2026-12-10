@@ -40,8 +40,8 @@ public sealed partial class BattleSim
     {
         if (o.What == -1) { LiftHold(y); if (!y.Firing) GiveGuns(y, o with { Kind = OrderKind.Auto }); return; }
         var plan = Lay(y, o, y.Next); if (!plan.Can) return; if (!y.Player) Take(y);
-        y.HoldPlan = plan; y.Next.AsSpan(0, plan.Guns).CopyTo(y.HoldStake); TripLine(y, plan, out y.TripA, out y.TripB, out y.TripDepth); y.HasHold = true; y.HoldAccepted = o.Force; y.TripAt = -100000;
-        if (y.Mode == 1 || !y.Firing) EnterHold(y); // a Field or a Walk under way goes on; the Hold waits under it
+        y.HoldPlan = plan; y.Next.AsSpan(0, plan.Guns).CopyTo(y.HoldStake); TripLine(y, plan, out y.TripA, out y.TripB, out y.TripDepth); y.HasHold = true; y.HoldAccepted = o.Force;
+        if (y.Mode == 1 || !y.Firing) { y.TripAt = -100000; EnterHold(y); } // a Field or a Walk under way goes on, its step times (TripAt) kept; the Hold waits under it
         Log(_b[_tubes[y.First].First].Id, false, Side.Humans, Choice.Hold, Why.Ordered, plan.Mid.X, plan.Mid.Y, plan.Guns);
     }
 
@@ -237,13 +237,21 @@ public sealed partial class BattleSim
         block = Block(p, false, seen, p.Wait + p.Flight, p.Wait + p.Flight, steps * Math.Max(1, _d.Walk.Shells), GunMark(y, p, GunLoose(y, false, seen, 0))) with { Mode = 2, Steps = steps, EndX = end.X, EndZ = end.Y }; return n;
     }
 
-    /// <summary>A squad following a walking battery (BattleSim.Hands.cs FollowOn): it goes walk.follow metres behind the line now falling, on its share of a line across it, fighting as
-    /// it goes; sent again only once the line has stepped on. The walk over: it stops following and holds where it is.</summary>
+    /// <summary>How far behind a walking battery's line its followers stand: walk.follow, but never nearer than walk.clear past the next salvo's danger edge (the mark's half depth and
+    /// growth plus the gun's danger), so the crews never wait on the very men who follow (GunsWait).</summary>
+    private float WalkBack(Battery y)
+    {
+        var m = GunMark(y, y.Plan, FiringLoose(y, false)); var edge = m.Shape == MarkShape.Disc ? m.Wide / 2 : m.Deep / 2;
+        return MathF.Max(MathF.Max(0, _d.Walk.Follow), edge + MathF.Max(0, m.Grow) + MathF.Max(0, KindOf(y).Danger) + MathF.Max(0, _d.Walk.Clear));
+    }
+
+    /// <summary>A squad following a walking battery (BattleSim.Hands.cs FollowOn): it goes <see cref="WalkBack"/> metres behind the line now falling, on its share of a line across it,
+    /// fighting as it goes; sent again only once the line has stepped on (or its edge has grown or shrunk). The walk over: it stops following and holds where it is.</summary>
     private void FollowWalk(Squad q)
     {
         var k = q.Follows - Infantry; var y = (uint)k < (uint)_batteries.Length ? _batteries[k] : null; if (y is null || y.Mode != 2 || !y.Firing) { q.Follows = -1; return; } q.FollowAt = _tick;
         var n = 0; var me = 0; for (var j = 0; j < Infantry; j++) { var o = _squads[j]; if (o.Follows != q.Follows || o.Able == 0) continue; if (o.I < q.I) me++; n++; } n = Math.Max(1, n);
-        var along = y.Plan.Along.LengthSquared() > 1e-6f ? Vector2.Normalize(y.Plan.Along) : new Vector2(1, 0); var mid = y.Plan.Mid - y.WalkDir * MathF.Max(0, _d.Walk.Follow); var half = MathF.Max(4, y.Plan.Wide / 2);
+        var along = y.Plan.Along.LengthSquared() > 1e-6f ? Vector2.Normalize(y.Plan.Along) : new Vector2(1, 0); var mid = y.Plan.Mid - y.WalkDir * WalkBack(y); var half = MathF.Max(4, y.Plan.Wide / 2);
         var a = mid + along * (-half + 2 * half * me / n); var b = mid + along * (-half + 2 * half * (me + 1) / n); var at = (a + b) / 2; var edge = _g.Half - 6; at = Vector2.Clamp(at, new Vector2(-edge), new Vector2(edge));
         if (q.Order is Order.Counter && Vector2.Distance(at, new Vector2(q.GoX, q.GoZ)) < 6) return; // the line hasn't stepped on yet
         Send(q, Order.Counter, at.X, at.Y, new Told(OrderKind.Attack, q.I, a.X, a.Y, b.X, b.Y, What: 1)); q.Suspended = false;
@@ -252,7 +260,7 @@ public sealed partial class BattleSim
     /// <summary>Where a squad following a walking battery would go (the ghosts).</summary>
     private Vector2 WalkFollowAt(int battery)
     {
-        var y = (uint)battery < (uint)_batteries.Length ? _batteries[battery] : null; return y is null || y.Mode != 2 ? Vector2.Zero : y.Plan.Mid - y.WalkDir * MathF.Max(0, _d.Walk.Follow);
+        var y = (uint)battery < (uint)_batteries.Length ? _batteries[battery] : null; return y is null || y.Mode != 2 ? Vector2.Zero : y.Plan.Mid - y.WalkDir * WalkBack(y);
     }
 
     /// <summary>A battery may be followed: it walks.</summary>
@@ -414,18 +422,19 @@ public sealed partial class BattleSim
     // The ship's computer player: its mortars hold a line in front of its base while it defends (war.json humanAi.holdOut, holdMortars). Howitzers stay on their own fire.
 
     private const int KeyHoldLine = 10910;
-    /// <summary>The computer player's Hold: whether its mortars hold a line, and the bearing (radians) it was laid on.</summary>
-    private bool _humanHolding; private float _humanHoldBearing;
+    /// <summary>The computer player's Hold: whether its mortars hold a line, and where it was laid.</summary>
+    private bool _humanHolding; private Vector2 _humanHoldAt;
 
     /// <summary>HumanArmy, at its think: while it defends with humanAi.holdMortars mortar pits crewed and set up, one Hold across the way the bugs come, humanAi.holdOut metres out from
-    /// our ground's edge; laid again only when that way turns by more than 20 degrees. Attacking, or short of mortars: the Hold is lifted (FireHold What -1). Nothing made.</summary>
+    /// our ground's edge; laid again only when that spot moves more than humanAi.aimMoved metres. Attacking, or short of mortars: the Hold is lifted (FireHold What -1). Nothing made.</summary>
     private void HumanHold()
     {
         if (_w is not { } w || _batteries.Length < 2) return; var m = _humans; var h = _d.HumanAi; var y = _batteries[1]; var group = Infantry + 1; var ready = 0;
         for (var i = y.First; i < y.First + y.Count; i++) { var t = _tubes[i]; if (!t.Missing && !GunPacked(i) && Crewed(t, out _) >= 2) ready++; }
         if (m.Attacking || ready < Math.Max(1, h.HoldMortars)) { if (_humanHolding) { HumanDecide(KeyHoldLine, new Told(OrderKind.FireHold, group, What: -1)); _humanHolding = false; } return; }
-        var dir = HumanThreatDir(); var bearing = MathF.Atan2(dir.X, dir.Y); if (_humanHolding && y.HasHold && MathF.Abs(Angle(_humanHoldBearing, bearing)) < 0.35f) return;
-        var edge = InfluenceEdge(bearing); if (edge <= 0) edge = 100; var at = new Vector2(w.Ship.X, w.Ship.Z) + dir * (edge + MathF.Max(0, h.HoldOut)); var o = new Told(OrderKind.FireHold, group, at.X, at.Y, at.X, at.Y);
-        if (!HumanOnMap(at, 30) || !Guess(o).Can) return; HumanDecide(KeyHoldLine, o); _humanHolding = true; _humanHoldBearing = bearing;
+        var dir = HumanThreatDir(); var bearing = MathF.Atan2(dir.X, dir.Y);
+        var edge = InfluenceEdge(bearing); if (edge <= 0) edge = 100; var at = new Vector2(w.Ship.X, w.Ship.Z) + dir * (edge + MathF.Max(0, h.HoldOut));
+        if (_humanHolding && y.HasHold && Vector2.DistanceSquared(at, _humanHoldAt) <= h.AimMoved * h.AimMoved) return; var o = new Told(OrderKind.FireHold, group, at.X, at.Y, at.X, at.Y);
+        if (!HumanOnMap(at, 30) || !Guess(o).Can) return; HumanDecide(KeyHoldLine, o); _humanHolding = true; _humanHoldAt = at;
     }
 }

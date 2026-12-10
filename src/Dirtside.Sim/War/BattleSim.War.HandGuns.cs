@@ -20,6 +20,8 @@ public sealed partial class BattleSim
     [Save.Made("the player's hands: held state")] private bool _steerSmoke, _steerLaying;
     private static readonly BattleData.NestData NestNone0 = new();
     private BattleData.NestData NestNumbers => _d.Steer.Nest ?? NestNone0;
+    /// <summary>How far a nest's gun dips or rises (radians; steer.nest.pitch).</summary>
+    private float NestPitch => Math.Clamp(NestNumbers.Pitch, 1, 89) * MathF.PI / 180;
 
     /// <summary>Gun pit k is in the player's hands: the battery and the guns' own fire leave it alone.</summary>
     private bool SteeredTube(int k) => _steerI >= 0 && _steerMode == SteerMode.Pit && _steerPit == k;
@@ -62,7 +64,7 @@ public sealed partial class BattleSim
         ref var b = ref _b[at]; _steerLaying = false;
         if (_steerMode == SteerMode.Pit)
         {
-            _steerPit = b.Group - Infantry; var t = _tubes[_steerPit]; var d = t.Mortar ? _d.Mortar : _d.Howitzer; var far = MathF.Max(d.Least * 1.5f, MathF.Min(d.Reach * 0.5f, 300));
+            _steerPit = b.Group - Infantry; var t = _tubes[_steerPit]; var d = t.Mortar ? _d.Mortar : _d.Howitzer; var far = MathF.Max(d.Least * 1.5f, MathF.Min(d.Reach * 0.5f, MathF.Max(1, NestNumbers.PitAim)));
             _steer = _steer with { AimX = t.X + MathF.Sin(t.Yaw) * far, AimZ = t.Z + MathF.Cos(t.Yaw) * far }; t.Busy = true; t.Left = 0; return;
         }
         if (b.Within >= 0 && _w is not null)
@@ -177,10 +179,10 @@ public sealed partial class BattleSim
         var port = _steerPort >= 0; PortSpot p = default;
         if (port && !NestPort(out p)) { LetGo(NestNone); return; }
         if (!port && (_steer.Move.LengthSquared() > 0.01f || (pressed & SteerKeys.Vault) != 0 || !LipFor(_steerI))) { _steerMode = SteerMode.Man; if ((pressed & SteerKeys.Vault) != 0) _steerVault = true; _steerArcHalf = 0; return; } // off the lip: he is himself again
-        var w = WeaponOf(b); var yaw = NestYaw(_steer.Yaw + _steerKickYaw); var pitch = Math.Clamp(_steer.Pitch + _steerKickPitch, -0.35f, 0.35f);
+        var w = WeaponOf(b); var yaw = NestYaw(_steer.Yaw + _steerKickYaw); var pitch = Math.Clamp(_steer.Pitch + _steerKickPitch, -NestPitch, NestPitch);
         if (b.Reload <= 0 && b.Mags > 0 && ((pressed & SteerKeys.Reload) != 0 && b.Rounds < w.Magazine || b.Rounds == 0 && (keys & SteerKeys.Fire) != 0)) { b.Reload = _steerReloadOf = w.Reload / MathF.Max(0.2f, b.Skill) * (Step(b.Level)?.Reload ?? 1); b.Burst = 0; return; }
         if ((b.PartsLost & 1) != 0 || (keys & SteerKeys.Fire) == 0 || b.Reload > 0) { b.Fire = 1; return; } if (b.Cool > 0) return;
-        b.Fire += w.Shots * Dt; while (b.Fire >= 1) { b.Fire -= 1; if (b.Rounds <= 0 || !NestShot(_steerI, ref b, w, yaw, pitch, port, p)) { b.Fire = 0; break; } Kick(ref b, 1); yaw = NestYaw(_steer.Yaw + _steerKickYaw); pitch = Math.Clamp(_steer.Pitch + _steerKickPitch, -0.35f, 0.35f); }
+        b.Fire += w.Shots * Dt; while (b.Fire >= 1) { b.Fire -= 1; if (b.Rounds <= 0 || !NestShot(_steerI, ref b, w, yaw, pitch, port, p)) { b.Fire = 0; break; } Kick(ref b, 1); yaw = NestYaw(_steer.Yaw + _steerKickYaw); pitch = Math.Clamp(_steer.Pitch + _steerKickPitch, -NestPitch, NestPitch); }
     }
 
     /// <summary>One round from the nest along yaw and pitch: out of the slit (from the port's outside, as his own fire: a port's flash at the wall) or over the lip (his muzzle on it).
@@ -210,14 +212,14 @@ public sealed partial class BattleSim
     /// <summary>Man, the gunner in hand on a trench's lip: stands up to the lip, looks along the gun, reloads; no step taken.</summary>
     private void NestSteered(int i, ref Body b)
     {
-        b.Broken = false; b.Cool -= Dt; Move(i, ref b, 0, 0, false); b.Up = b.InTrench; var yaw = NestYaw(_steer.Yaw + _steerKickYaw); b.Yaw = b.AimYaw = yaw; b.AimPitch = Math.Clamp(_steer.Pitch + _steerKickPitch, -0.35f, 0.35f);
+        b.Broken = false; b.Cool -= Dt; Move(i, ref b, 0, 0, false); b.Up = b.InTrench; var yaw = NestYaw(_steer.Yaw + _steerKickYaw); b.Yaw = b.AimYaw = yaw; b.AimPitch = Math.Clamp(_steer.Pitch + _steerKickPitch, -NestPitch, NestPitch);
         if (b.Reload > 0) { b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); Do(ref b, Act.Reload); return; } if (b.Act == Act.Fire && b.ActTime < 0.3f) return; Do(ref b, Act.Aim);
     }
 
     /// <summary>Garrisoned, the gunner in hand at his slit: at his place, looking along the gun within the port's arc, reloading; the bunker's own aiming and firing are the hands'.</summary>
     private void NestInBunker(int i, ref Body b)
     {
-        b.Broken = false; b.Cool -= Dt; b.Up = false; var yaw = NestYaw(_steer.Yaw + _steerKickYaw); b.Yaw = b.AimYaw = yaw; b.AimPitch = Math.Clamp(_steer.Pitch + _steerKickPitch, -0.35f, 0.35f); b.Target = -1;
+        b.Broken = false; b.Cool -= Dt; b.Up = false; var yaw = NestYaw(_steer.Yaw + _steerKickYaw); b.Yaw = b.AimYaw = yaw; b.AimPitch = Math.Clamp(_steer.Pitch + _steerKickPitch, -NestPitch, NestPitch); b.Target = -1;
         if (b.Reload > 0) { b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); Do(ref b, Act.Reload); return; } if (b.Act == Act.Fire && b.ActTime < 0.3f) return; Do(ref b, Act.Aim);
     }
 }

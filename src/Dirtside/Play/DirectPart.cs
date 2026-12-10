@@ -89,7 +89,7 @@ public sealed class DirectPart : IPlayPart
         {
             var per = st.Mouse * MathF.PI / 180 * _fov / MathF.Max(1, st.Fov) * (c.Prefs is { } pf ? pf.LookSpeed / 100 : 1); _yaw = Wrap(_yaw - input.MouseMoved.X * per); _pitch = Math.Clamp(_pitch - input.MouseMoved.Y * per * (c.Prefs is { InvertLook: true } ? -1 : 1), -1.3f, 1.3f); // v0.1.2 (rtsui, B13 gap 43): look speed and invert
             if (_ride == Ride.Tank) { var o = Ox(c); _pitch = Math.Clamp(_pitch, -o.PitchDown * MathF.PI / 180, o.PitchUp * MathF.PI / 180); } // the Ox's gun dips and rises only so far (the rules hold it there too)
-            if (_ride == Ride.Nest && _now.ArcHalf > 0) { _yaw = Wrap(_now.ArcMid + Math.Clamp(Wrap(_yaw - _now.ArcMid), -_now.ArcHalf, _now.ArcHalf)); _pitch = Math.Clamp(_pitch, -0.35f, 0.35f); } // v0.3.2 (v032-guns): the nest turns only across its arc (the rules hold it there too)
+            if (_ride == Ride.Nest && _now.ArcHalf > 0) { _yaw = Wrap(_now.ArcMid + Math.Clamp(Wrap(_yaw - _now.ArcMid), -_now.ArcHalf, _now.ArcHalf)); var nestPitch = Math.Clamp((st.Nest ?? Nest0).Pitch, 1, 89) * MathF.PI / 180; _pitch = Math.Clamp(_pitch, -nestPitch, nestPitch); } // v0.3.2 (v032-guns): the nest turns only across its arc (the rules hold it there too)
         }
         float Axis(string a, string b) => (input.Held.Contains(a) ? 1 : 0) - (input.Held.Contains(b) ? 1 : 0);
         var move = new Vector2(Axis(_kRight, _kLeft), Axis(_kForward, _kBack));
@@ -511,18 +511,20 @@ public sealed class DirectPart : IPlayPart
         Hold(c, hand, PullIn(c, gun + Vector3.UnitY * 1.4f, gun - flat * 6 + Vector3.UnitY * 2.2f), f, Lens.Direct(st.Fov, st.FarClamp));
     }
 
-    /// <summary>T with the mouse on ground: a gun pit's crewman of ours within 6 m of the point (the nearest), else one of our men inside a bunker within 7 m; -1 none. The rules pick the
-    /// right man (the layer, the machine gunner at the slit).</summary>
+    /// <summary>T with the mouse on ground: a gun pit's crewman of ours within 6 m of the point (the nearest), else one of our men inside a bunker (not a room, a hospital or any other
+    /// building) within 7 m; -1 none. The rules pick the right man (the layer, the machine gunner at the slit).</summary>
     private static int GunOrNestAt(PlayContext c, Vector2 at)
     {
         int crew = -1, inside = -1; float cd = 36, id = 49;
         foreach (ref readonly var b in c.Battle.Bodies)
         {
             if (b.Side != Side.Humans || b.Act is Act.Dead || b.Carrier >= 0) continue; var d = Vector2.DistanceSquared(new Vector2((float)b.X, (float)b.Z), at);
-            if (b.Role == RoleCrew && b.Within < 0 && d < cd) { cd = d; crew = b.Id; } else if (b.Within >= 0 && b.Where != 4 && d < id) { id = d; inside = b.Id; }
+            if (b.Role == RoleCrew && b.Within < 0 && d < cd) { cd = d; crew = b.Id; } else if (b.Within >= 0 && b.Where == 3 && d < id && Bunker(c, b.Within)) { id = d; inside = b.Id; }
         }
         return crew >= 0 ? crew : inside;
     }
     /// <summary>Battle/State.cs Role.Crew: a gun's crewman.</summary>
     private const byte RoleCrew = 6;
+    /// <summary>Whether the building with this number is a bunker (its machine gun ports are what T takes).</summary>
+    private static bool Bunker(PlayContext c, int number) => c.War is { } w && w.Building(number, out var s) && s.Kind >= 0 && s.Kind < w.BuildingKinds.Count && w.BuildingKinds[s.Kind].Does == Purpose.Bunker;
 }

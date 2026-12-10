@@ -471,7 +471,7 @@ public sealed partial class BattleSim
             int able = 0, full = 0; for (var s = 0; s < SeatsMost; s++) { if (l.SeatPart[s] < 0) continue; full++; if (SeatTaken(t, s)) able++; }
             int shells = -1, most = 0; if (r.Lift != Lift.None) { if (r.BattleTank) { shells = r.Shells; most = _d.BattleTank.Shells; } else if (r.GunTank) { shells = r.Shells; most = _d.GunTank.Shells; } else if (r.Armed) { shells = r.RocketsLeft; most = _d.RocketTruck.Rockets; } }
             into[n++] = new VehicleNow(b.Id, works, able, full, _drive[t].V < -0.2f, damaged, burning, a.Layout, b.Hp, b.Full, shells, most, a.Smoke, l.Smoke, ArmourSays(first + t) ?? "",
-                _w.Rides[t].BattleTank ? _w.Rides[t].ShellWant : (byte)0, _w.Rides[t].BattleTank && !_w.Rides[t].Swapping ? OxLoadedKind(_w.Rides[t]) : (byte)0); // v0.3.2 (v032-guns, G21): the Ox's shell kinds (Loaded 0 while the round is changed)
+                _w.Rides[t].BattleTank ? _w.Rides[t].ShellWant : (byte)0, _w.Rides[t].BattleTank && !(_w.Rides[t].Swapping && _w.Rides[t].Cool > 0 && _w.Rides[t].Shells > 0) ? OxLoadedKind(_w.Rides[t]) : (byte)0); // v0.3.2 (v032-guns, G21): the Ox's shell kinds (Loaded 0 while the round is changed: as the sight's word, Tank.cs)
         }
         return n;
     }

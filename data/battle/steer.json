@@ -7,5 +7,5 @@
                        "kickBack": 0.035, "kickUp": 1.2, "kickBackSights": 0.02, "settle": 0.12, "viewShake": 0.3, "kickPitch": 0.6, "kickYaw": 0.25, "recover": 6, "sprintDrop": 0.0, "sprintTilt": 25,
                        "slide": 0.8, "slideSpeed": 1.3, "hitMark": 0.15, "killMark": 0.5, "eyeForward": 0.12, "bodyDown": 1.2, "eyepiece": 0.44, "cellOut": 0.27, "cellIn": 0.645 },
              "rocketTruck": { "scopeFov": 20 },
-             "nest": { "_": "v0.3.2 (contract; v032-guns): a machine gun nest taken by hand (a bunker's slit, a gunner's gun set on a trench's lip): spread, times the hand spread; arc: degrees a trench lip turns; fov, scopeFov: degrees; lipUp: m the gun sits up on the lip", "spread": 0.5, "arc": 120, "fov": 60, "scopeFov": 30, "lipUp": 0.15 } }
+             "nest": { "_": "v0.3.2 (contract; v032-guns): a machine gun nest taken by hand (a bunker's slit, a gunner's gun set on a trench's lip): spread, times the hand spread; arc: degrees a trench lip turns; fov, scopeFov: degrees; lipUp: m the gun sits up on the lip; pitch: degrees the gun dips or rises; pitAim: m out at most a gun pit taken by hand first aims", "spread": 0.5, "arc": 120, "fov": 60, "scopeFov": 30, "lipUp": 0.15, "pitch": 20, "pitAim": 300 } }
 }

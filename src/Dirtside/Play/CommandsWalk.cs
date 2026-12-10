@@ -80,10 +80,18 @@ public sealed partial class Commands
     }
     private const string GunPitsAndRacks = "Guns, Sowers and howitzer tanks only", ShellCrew = "Crew's choice", ShellPierce = "Piercing", ShellBlast = "Blast", ShellSmoke = "Smoke", ShellChanging = "Changing shells";
 
-    /// <summary>The kind the Oxen in hand load (VehicleNow.ShellWant from the machine cards): 0 the crew's choice, 1 piercing, 2 blast, 3 smoke; -1 none in hand, or they differ.</summary>
+    /// <summary>The kind the Oxen in hand load (VehicleNow.ShellWant of the vehicle each rides, found as VehicleOf finds it; machine cards shown or not): 0 the crew's choice, 1 piercing,
+    /// 2 blast, 3 smoke; -1 none in hand, or they differ.</summary>
     private int OxWant(PlayContext c)
     {
-        var want = -1; for (var k = 0; k < _machN; k++) { if (VehicleOf(c, _machG[k]) != 3 || VehicleNowOf(_machBody[k]) is not { } v) continue; if (want < 0) want = v.ShellWant; else if (want != v.ShellWant) return -1; } return want;
+        if (_now - _vehNowAt > 0.5f && c.War is { } w) { _vehNowAt = _now; _vehNowN = w.CopyVehicles(_vehNow); }
+        VehicleOf(c, 0); var want = -1; // the pairs made fresh first (twice a second), so none change under the loop; each crewman of an Ox gives the same answer
+        for (var k = 0; k < _ridePairs; k++)
+        {
+            var g = _rideGroup[k]; if (!_chosen.Contains(g) || VehicleOf(c, g) != 3 || VehicleNowOf(_rideBody[k]) is not { } v) continue;
+            if (want < 0) want = v.ShellWant; else if (want != v.ShellWant) return -1;
+        }
+        return want;
     }
 
     /// <summary>A shell switch on the Ox's panel: that kind from now on; the lit one again: back to the crew's choice.</summary>
