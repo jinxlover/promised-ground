@@ -32,12 +32,31 @@ Branch `track/mp-netwar`, worktree `E:/Dirtside-data/wt/mp-netwar`, cut from `c0
   `Look(x, z, wide)`, `AnswerVersion`, `Run`; MatchLink `EndWords`.
 - `Dispose` says nothing to the other game (no End): a closed host keeps its war for Resume.
 
+## Review fixes (commit 5e0e409a; builds, 0 errors, no warnings in Net/)
+- **Fog (1):** Groups: the other side's only where the guest watches them, ToX/ToZ = where they stand. Rounds: the other side's only
+  when muzzle or burst is watched (whole arc sent: a seen part of an arc gives the muzzle anyway). A bug guest gets no AideLines,
+  Research, Doomed, Vehicles; Lifts only watched; Lights only known or watched; Influence only round known or watched works.
+  Rejected: KnownBugs (inside ViewFrom(bugs) it is BugSight.Bugs, the bugs' own sightings, not the humans' knowledge).
+- **End (2):** sent again on the host's reconnect and to any Hello after the end. **Hello (3):** the guest answers every host Hello.
+- **Host link lost (4):** the war holds (MayStep false) until it is back. MayStep does no war work while a step runs.
+- **Rates (5, 11):** host queues orders (ordersPerSecond, 256 waiting) and answers asks at the guest's own budget; guest sends from a
+  bucket and drops an order from its queue only once sent.
+- **Ready (6):** whole ground once per Hello (hashed at most once a second), else one answer per check sent, checkPages, no
+  duplicates, watched before hashing; the count is checked against the bytes. **Earth race (7):** reads give up and retry.
+- **Close (8):** CloseSoon. **Frame size (9):** fewer panel lists, else the frame waits. **WsPipe (10):** fixed; connect wait is
+  `menu.timeoutSeconds`. **Guest checks (13):** velocity, steer, slip, aim pitch, level.
+- **Numbers (12):** link safety limits gathered in `LinkLimits` (MatchLink.cs); not game numbers, so not in online.json.
+- No change to View.cs, WarView.cs, SideView.cs or Dirtside.Sim.
+
 ## For mp-warwin and the lead
 - Host loop: poll `host.MayStep` **on the stepping thread, between steps, also while paused or waiting** (it sends the pages and the
   first frame then); then `BeforeStep(); tape.Feed(); Step(); tape.Stepped(); AfterStep();`. `host.Frame(now)` on the window thread.
 - Guest: `RemoteWar.Make` blocks until the host's first full frame (the crash check must run the host's loop on another thread
   meanwhile). `Frame(now)` and `Look(camX, camZ, viewWidth)` once a frame; `Step()` in StepOnce; Over with no winner: `EndWords`
   says why ("files", "broken", "lost", or ""). A late order refusal: `AnswerVersion` grows (BugHands.Told could be called then).
-- **Earth**: the host now steps on its own clock. WarGround paints soil on the window thread; that must not overlap a step (the rules
-  and the ground record change the same Earth). Page reads here survive it, the rules may not.
+- **Earth**: the host now steps on its own clock. WarGround paints soil in its OnTick on the window thread; that must never overlap
+  MayStep, BeforeStep, the step or AfterStep (the rules, the ground record and the link read the same Earth). mp-warwin's loop keeps
+  this today (OnTick runs only after the step is waited for; the keeper runs only while the window is idle). Page reads here give up
+  on a race; the rules would not.
+- **Host link lost**: MayStep is false while the host's own link is down; State says LinkLost, so the host's screen holds.
 - The guest is always the Bugs (the Humans player hosts), so humans-only hands (ITruckHands, Records) aren't carried for a guest.
