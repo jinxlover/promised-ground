@@ -41,6 +41,8 @@ public sealed class OnlineData
         public float PanelsPerSecond { get; init; } = 3; public float FarMetres { get; init; } = 600; public int FarEvery { get; init; } = 5;
         public int OrdersPerSecond { get; init; } = 20; public int AsksPerSecond { get; init; } = 30; public float AskCacheMs { get; init; } = 250;
         public float[] ReconnectSeconds { get; init; } = [1, 2, 3, 5, 10]; public float KeepAliveSeconds { get; init; } = 15; public float KeepAliveTimeoutSeconds { get; init; } = 20;
+        // mp-netwar
+        public float AckSeconds { get; init; } = 0.2f; public int SteerPerSecond { get; init; } = 10; public int PagesPerMessage { get; init; } = 16; public int CheckPages { get; init; } = 512;
     }
     public sealed class PauseData { public int PerPlayer { get; init; } = 3; public float Seconds { get; init; } = 60; }
     public sealed class WarData { public float StartLineSeconds { get; init; } = 8; public float LeaveLineSeconds { get; init; } = 6; public float SaveSeconds { get; init; } = 120; }

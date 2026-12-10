@@ -62,7 +62,7 @@ public sealed class GroundSender
     {
         if (now - _lastCheck < Math.Max(0.5f, _m.ChecksumSeconds) && !_missed) return false; _lastCheck = now; _missed = false;
         var all = _earth.CopyPageKeys(_keys); if (all > _keys.Length) { _keys = new (int, int)[all + 1024]; all = _earth.CopyPageKeys(_keys); }
-        const int most = 512; w.U8(section); var at = w.BeginLength(); var countAt = w.Length; w.U16(0); var n = 0;
+        var most = Math.Clamp(_m.CheckPages, 1, 4096); w.U8(section); var at = w.BeginLength(); var countAt = w.Length; w.U16(0); var n = 0;
         foreach (var p in _touched) { if (n == most) break; if (Watched(view, p.X, p.Z) && _earth.HeightHash(p.X, p.Z) is var h and not 0) { Entry(w, p.X, p.Z, h); n++; } }
         _touched.Clear();
         for (var tried = 0; tried < Math.Min(all, 4 * most) && n < most; tried++)
@@ -91,7 +91,7 @@ public sealed class GroundSender
     /// <summary>True until the guest's first Ready after a start or rejoin has been taken: that one is its whole ground, later ones answer a check.</summary>
     public bool FirstReady { get; set; } = true;
 
-    /// <summary>Sends waiting pages, at most match.pagesPerSecond messages a second, each at most 16 pages (Pages: u8 last, u16 n, n x (i32 x, i32 z, 4096 x u32)), Brotli.
+    /// <summary>Sends waiting pages, at most match.pagesPerSecond messages a second, each at most match.pagesPerMessage pages (Pages: u8 last, u16 n, n x (i32 x, i32 z, 4096 x u32)), Brotli.
     /// Call right after a frame went (so a page holds exactly what the frames so far made of it). Returns how many messages went.</summary>
     public int SendPages(IPipe pipe, double now)
     {
@@ -100,7 +100,7 @@ public sealed class GroundSender
         while (_send.Count > 0 && _sentThisSecond < most)
         {
             _w.Clear(); _w.U8(0); _w.U16(0); var countAt = 1; var n = 0;
-            while (_send.Count > 0 && n < Math.Min(16, Wire.MostPagesPerMessage))
+            while (_send.Count > 0 && n < Math.Clamp(_m.PagesPerMessage, 1, Wire.MostPagesPerMessage))
             {
                 var p = _send.Dequeue(); _queued.Remove(p); if (!_earth.CopyHeights(p.X, p.Z, _heights)) continue;
                 _w.I32(p.X); _w.I32(p.Z); foreach (var h in _heights) _w.U32(h); n++;

@@ -74,7 +74,7 @@ public sealed partial class RemoteWar : MatchLink, ISim, IEarthed, ISideWar, IMa
         Pump();
         lock (Gate)
         {
-            SendOut(); if (Pipe.State == PipeState.Open && _gotFirst && Clock - _lastAck >= 0.2) SendAck();
+            SendOut(); if (Pipe.State == PipeState.Open && _gotFirst && Clock - _lastAck >= Math.Clamp(M.AckSeconds, 0.05f, 0.5f)) SendAck();
             if (_needReady && Pipe.State == PipeState.Open && Monitor.TryEnter(_earthGate)) { try { SendReady(); } finally { Monitor.Exit(_earthGate); } }
         }
     }

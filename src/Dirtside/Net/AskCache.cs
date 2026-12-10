@@ -23,7 +23,7 @@ public sealed class AskCache
     private readonly PackW _key = new(512), _msg = new(1024); private readonly PackR _r = new();
     private readonly Dictionary<ulong, List<Entry>> _byKey = []; private readonly Dictionary<uint, Entry> _bySeq = []; private uint _seq; private int _count; private double _second; private int _sent;
 
-    public AskCache(IPipe pipe, Side side, OnlineData.MatchData m) { _pipe = pipe; _side = side; _keep = Math.Clamp(m.AskCacheMs, 20, 10000) / 1000.0; _perSecond = Math.Clamp(m.AsksPerSecond, 1, 1000); }
+    public AskCache(IPipe pipe, Side side, OnlineData.MatchData m) { _pipe = pipe; _side = side; _keep = Math.Clamp(m.AskCacheMs, 20, 10000) / 1000.0; _perSecond = Math.Clamp(Math.Min(m.AsksPerSecond, m.FramesPerSecondMost - m.FramesPerSecond - m.PagesPerSecond - m.OrdersPerSecond - 6), 1, 1000); } // the host answers each: its messages stay under framesPerSecondMost
 
     /// <summary>Grows each time an answer comes.</summary>
     public int Version { get; private set; }

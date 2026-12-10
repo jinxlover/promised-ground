@@ -125,12 +125,12 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
         }
     }
 
-    /// <summary>Orders first, then the driven body's hands (at most ten a second, the keys held between them kept), within match.ordersPerSecond (the host drops more).</summary>
+    /// <summary>Orders first, then the driven body's hands (at most match.steerPerSecond, the keys held between them kept), within match.ordersPerSecond (the host drops more).</summary>
     private void SendOut()
     {
         var now = Clock; if (now - _outSecond >= 1) { _outSecond = now; _outThisSecond = 0; } var most = Math.Max(1, M.OrdersPerSecond - 2);
         while (_outOrders.Count > 0 && _outThisSecond < most && Pipe.State == PipeState.Open) { var o = _outOrders.Dequeue(); FrameWriter.Order(Small, new OrderFrame(++_orderSeq, o)); if (!SendSmall(Small)) break; _outThisSecond++; }
-        if (_steerWant is { } s && _outThisSecond < most && now - _lastSteer >= 0.1 && Pipe.State == PipeState.Open)
+        if (_steerWant is { } s && _outThisSecond < most && now - _lastSteer >= 1.0 / Math.Clamp(M.SteerPerSecond, 1, 60) && Pipe.State == PipeState.Open)
         {
             FrameWriter.Steer(Small, new SteerFrame(++_steerSeq, s)); if (SendSmall(Small)) { _steerWant = null; _lastSteer = now; _outThisSecond++; }
         }
