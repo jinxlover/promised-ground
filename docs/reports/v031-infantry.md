@@ -44,6 +44,17 @@ No tests written or run, the game not run (the lead's one crash check after the 
   - Gun pits, the Sower and the howitzer tank hold fire near every man of ours, the wounded too (Q16).
 - No flares (owner's Q8).
 
+## Review fixes (after the review of 250a0c82)
+- Base defence: a squad already defending stays free while in contact, so it keeps after intruders still inside the base (Defend.cs `FreeToDefend`).
+- Gun pits: a broken crewman no longer counts as crew for the player's fire missions either (`Fires.cs` `Crewed`, one line). Fewer than 2 unbroken: the tube waits.
+- Broken gun crews: "away" is worked out from the gun and the bugs they see (`ThinnestAway`, shared with `Lives`), not from a flee point crews never get. `BackTo` gains an overload taking a place and a way.
+- Rally points are kept while they still hold (out of gas and danger, way clear), so they don't move on ahead of the running men.
+- The commander's squads: the covering pair's time starts when the fall back order lands (`GiveAide` -> `CoverOnLanding`), not when it was decided.
+- Early pull-out: a neighbour on a move (plain right-click too), forced, told Hold, resting from its last fall back, or with the man you drive, never agrees and is never swept along (`FreeToLeave`).
+- Bug-hole grenades: a throw not made is forgotten after `holeEvery` or when its man can't make it, and on a new order.
+- Nits: numbers moved to data and settings (`selfCare.shelledNear, duckFor, sidestepMost, armsLength, runnerShoots, crawlSpeed, coverKeep, crawlLook`; `gunCrew.dragBack, rescueCalm`; `squads.fileAt`; `escort.ringShare`). Remnants merge only the owner's squads. An officer who merges keeps his post if the squad has none; the lookout mark is cleared. A new order gets new bound stops. `HumanTarget` now calls `KnownBugWorkNear`.
+- Rejected: none.
+
 ## Files touched outside my own (minimal hunks, per contract guest rows)
 - `Battle/BattleSim.Fight.cs` (melee's), in `Blast`/`BlastBody`:
   - burst numbers from data;
@@ -53,6 +64,8 @@ No tests written or run, the game not run (the lead's one crash check after the 
 - `War/BattleSim.War.Rides.cs`: DownBehind gaps and wreck crews in `Thrown()`.
 - `War/BattleSim.War.Build.cs`: the pressed rate in `Building()`.
 - `War/BattleSim.War.Armed.cs`, `GunTank.cs`: the friend check counts the wounded (Q16).
+- `Battle/BattleSim.Fires.cs` (bugmove's): `Crewed` skips broken men (review fix).
+- Data records (`Build5Data.cs` SelfCareData, `V016CrewData.cs`, `BattleData.cs` SquadsData, `V031Data.cs` EscortData): new numbers added at the end, with their lines in `tactics.json`, `war.json` and `settings.json` (infantry's groups only).
 - No contract file touched. View.cs, SideView.cs and WarView.cs are untouched; nothing new goes to the picture or the wire.
 
 ## For the joiner and lead

@@ -35,7 +35,7 @@ public sealed partial class BattleData
 
     /// <summary>tactics.json escort: men told to follow a vehicle stand in a Ring round it; a seen bug within Hull of a vehicle of ours weighs HullPull m nearer; the Ox waits for a squad more
     /// than Lag m behind, at most WaitMost s at a time.</summary>
-    public sealed record EscortData(float Ring = 10, float Hull = 6, float HullPull = 30, float Lag = 40, float WaitMost = 15);
+    public sealed record EscortData(float Ring = 10, float Hull = 6, float HullPull = 30, float Lag = 40, float WaitMost = 15, float RingShare = 0.7f);
 
     // ---- tactics.json bugs (BugTactics): plan 03's blocks.
     /// <summary>bugs.stride (plan 03 A.3-A.4). Beat: [least, most] seconds; Stops: the stop share table; Reach: [least, most] metres of a dash end pick; BreakAngles: degrees.</summary>

@@ -63,7 +63,8 @@ public sealed partial class BattleSim
     {
         if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || !AideMay(o)) return;
         if (o.Kind >= OrderKind.Build) { _aideGives = true; try { GiveWarBand(o); } finally { _aideGives = false; } return; } // Build 5 (builders): what it lays is not the player's own (Structure.Asked)
-        var q = _squads[o.Group]; if (q.Band >= 0) { if (o.Kind == OrderKind.Post) PostBand(q.Band, o); else GiveToBand(_squads[q.Band], o); return; } GiveSquad(q, o);
+        var q = _squads[o.Group]; if (q.Band >= 0) { if (o.Kind == OrderKind.Post) PostBand(q.Band, o); else GiveToBand(_squads[q.Band], o); } else GiveSquad(q, o);
+        if (o.Kind == OrderKind.Back) CoverOnLanding(q); // v0.3.1 (plan 05 M-m): a fall back the squad chose itself: its covering pair holds from now
     }
 
     /// <summary>The commander decides: the order waits in its seat (the Hive's delay and hand limit).</summary>

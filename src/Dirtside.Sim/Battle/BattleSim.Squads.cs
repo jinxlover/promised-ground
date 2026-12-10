@@ -28,7 +28,7 @@ public sealed partial class BattleSim
     /// <summary>Every able man of a squad that was told into a building is inside it.</summary>
     private bool AllIn(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Within != q.Enter) return false; return true; }
 
-    private void Give(Squad q, Order order, int node) { PostsFresh(q); /* v0.3.1 (plan 01 2B): its posts are read live until the post grid is made again */ q.Before = q.Order; q.Order = order; q.Since = _tick; q.TurnAt = _tick; q.Turn = 0; if (node >= 0) PostsInTrench(q, node, 1); }
+    private void Give(Squad q, Order order, int node) { PostsFresh(q); /* v0.3.1 (plan 01 2B): its posts are read live until the post grid is made again */ q.Before = q.Order; q.Order = order; q.Since = _tick; q.TurnAt = _tick; q.Turn = 0; q.TeamsAt = q.TeamsAt == (int)_tick ? (int)_tick + 1 : (int)_tick; /* v0.3.1 (plan 05 H8): a new order, new bound stops (keyed by TeamsAt, so never the key of a change-over this same tick) */ if (node >= 0) PostsInTrench(q, node, 1); }
 
     private void Count(Squad q, FxList fx)
     {
@@ -165,7 +165,7 @@ public sealed partial class BattleSim
             if (!bound || q.Player && q.Quick && q.Inside == 0 && q.Fit * 3 >= q.Able * 2)
             {
                 t.Duty = q.Order == Order.Counter ? Duty.Go : Duty.Fast;
-                if (far && i != guide && dx * dx + dz * dz > 15 * 15) { var gap = MathF.Max(1, _d.Squads.TravelGap); var row = inFile / 2 + 1; var side = (inFile % 2 == 0 ? -0.5f : 0.5f) * gap; inFile++; var p = new Vector2(gx, gz) - gdir * (row * gap) + new Vector2(gdir.Y, -gdir.X) * side; t.X = p.X; t.Z = p.Y; t.Node = -1; t.Way = 0; } // L7: his place in the file
+                if (far && i != guide && dx * dx + dz * dz > s.FileAt * s.FileAt) { var gap = MathF.Max(1, _d.Squads.TravelGap); var row = inFile / 2 + 1; var side = (inFile % 2 == 0 ? -0.5f : 0.5f) * gap; inFile++; var p = new Vector2(gx, gz) - gdir * (row * gap) + new Vector2(gdir.Y, -gdir.X) * side; t.X = p.X; t.Z = p.Y; t.Node = -1; t.Way = 0; } // L7: his place in the file
                 continue;
             }
             if (mine)

@@ -49,10 +49,11 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry; k++) Defend(_squads[k], sc);
     }
 
-    /// <summary>Plan 05 M-e: not in contact (bugs near or in its opening range), and not dug in at a front that had bugs within selfCare.defendQuiet seconds.</summary>
+    /// <summary>Plan 05 M-e: not in contact (bugs near or in its opening range), and not dug in at a front that had bugs within selfCare.defendQuiet seconds. A squad already defending the
+    /// base stays free while it fights there, so it keeps after the intruders it was sent to (and doesn't walk home while they are still inside).</summary>
     private bool FreeToDefend(Squad q, BattleData.SelfCareData sc)
     {
-        if (q.Near + q.Crowd > 0) return false; if (q.Defending) return true; var dug = 0; var men = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able) continue; men++; if (b.InTrench || b.Where == 1) dug++; }
+        if (q.Defending) return true; if (q.Near + q.Crowd > 0) return false; var dug = 0; var men = 0; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able) continue; men++; if (b.InTrench || b.Where == 1) dug++; }
         return !(men > 0 && dug * 2 >= men && _tick - _sqFrontAt[q.I] < sc.DefendQuiet * ISimView.TicksPerSecond);
     }
 

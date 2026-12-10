@@ -261,7 +261,7 @@ public sealed partial class BattleSim
         if (why is null) return;
         FallBackNow(q, why); if (!early) return;
         // Together: every neighbour that agreed goes now too, so no squad leaves another alone.
-        for (var k = 0; k < Infantry; k++) { var o = _squads[k]; if (o == q || o.Band >= 0 && (o.Band == q.Band || o.Band != o.I) || !AgreeNear(q, o) || !Judges(o, BandAble(o), out _)) continue; FallBackNow(o, "early"); }
+        for (var k = 0; k < Infantry; k++) { var o = _squads[k]; if (o == q || o.Band >= 0 && (o.Band == q.Band || o.Band != o.I) || !AgreeNear(q, o) || !FreeToLeave(o) || !Judges(o, BandAble(o), out _)) continue; FallBackNow(o, "early"); }
     }
 
     /// <summary>Sends a squad (or its band) back by itself: the player's own by its own order (it holds where it lands); the commander's through the commander's seat. The covering pair
@@ -271,9 +271,9 @@ public sealed partial class BattleSim
         var sc = _d.SelfCare!; var cover = (int)(_tick + MathF.Max(0, sc.CoverFor) * ISimView.TicksPerSecond);
         if (q.Aide != 0 && _w is not null)
         {
-            if (q.Band >= 0) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) { _fellAt[k] = _tick; _squads[k].WantsBack = true; _squads[k].CoverUntil = cover; AideBack(k, (int)(_tick + sc.Rest * ISimView.TicksPerSecond)); } }
-            else { _fellAt[q.I] = _tick; q.WantsBack = true; q.CoverUntil = cover; AideBack(q.I, (int)(_tick + sc.Rest * ISimView.TicksPerSecond)); }
-            AideDecide(Commander.KeyMove + q.I, new Dirtside.Sim.Order(OrderKind.Back, q.I)); // H5 step 4: the commander is told; it keeps the rest of its line
+            if (q.Band >= 0) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) { _fellAt[k] = _tick; _squads[k].WantsBack = true; AideBack(k, (int)(_tick + sc.Rest * ISimView.TicksPerSecond)); } }
+            else { _fellAt[q.I] = _tick; q.WantsBack = true; AideBack(q.I, (int)(_tick + sc.Rest * ISimView.TicksPerSecond)); }
+            AideDecide(Commander.KeyMove + q.I, new Dirtside.Sim.Order(OrderKind.Back, q.I)); // H5 step 4: the commander is told; it keeps the rest of its line. The covering pair holds from when the order lands (CoverOnLanding).
         }
         else
         {
@@ -283,6 +283,15 @@ public sealed partial class BattleSim
         }
         Log(q.I, true, Side.Humans, Choice.FallBack, why == "overrun" ? Why.Crowded : why == "out of ammo" ? Why.Empty : why == "shaken" ? Why.Afraid : why == "early" ? Why.OthersAgree : Why.Losses, q.X, q.Z, -1);
         if (_w is not null) Lost();
+    }
+
+    /// <summary>Plan 05 M-m review: a fall back a commander's squad chose itself lands now, after the seat's delay (War/BattleSim.War.Aide.cs GiveAide): its gunner and leader hold and fire
+    /// selfCare.coverFor seconds from here, for the squad or every squad of its band that asked to go back.</summary>
+    private void CoverOnLanding(Squad q)
+    {
+        var sc = _d.SelfCare; if (sc is null) return; var until = (int)(_tick + MathF.Max(0, sc.CoverFor) * ISimView.TicksPerSecond);
+        if (q.Band < 0) { if (q.WantsBack && q.Order == Order.FallBack) q.CoverUntil = until; return; }
+        for (var k = 0; k < Infantry; k++) { var o = _squads[k]; if (o.Band == q.Band && o.WantsBack && o.Order == Order.FallBack) o.CoverUntil = until; }
     }
 
     /// <summary>The commander keeps this squad off its lines until then (0: free again). Saved in WarState.Aide.</summary>
@@ -295,11 +304,20 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry; k++)
         {
             var o = _squads[k]; if (o == q || o.Able == 0 || q.Band >= 0 && o.Band == q.Band || !AgreeNear(q, o)) continue;
-            if (o.Holds || o.Forced && o.Order is Order.Reinforce or Order.Counter or Order.FallBack) return false; // told to stay, or forced: it never agrees, so its neighbours stay too
+            if (!FreeToLeave(o)) return false; // told to stay, forced, on the move, resting from its last fall back, or the man you drive is in it: it never agrees, so its neighbours stay too
             if (!Judges(o, BandAble(o), out var oc) || !oc) return false;
         }
         return true;
     }
+    /// <summary>A squad (judged by its band's head) that may fall back by itself now, as <see cref="Hopeless"/> asks of a squad itself: not told Hold, not forced, not on a move (the
+    /// player's plain right-click too), not within selfCare.rest of its last fall back, not the squad or band of the man you drive.</summary>
+    private bool FreeToLeave(Squad o)
+    {
+        var sc = _d.SelfCare!; var h = o.Band >= 0 ? _squads[o.Band] : o;
+        if (h.Holds || h.Forced || h.Order is Order.Reinforce or Order.Counter or Order.FallBack || _tick - _fellAt[h.I] < sc.Rest * ISimView.TicksPerSecond) return false;
+        return !(_steerI >= 0 && (h.I == _steerGroup || h.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == h.Band));
+    }
+
     /// <summary>A neighbour for the early leave: on foot, standing, within selfCare.agreeReach, seeing bugs.</summary>
     private bool AgreeNear(Squad q, Squad o) { var r = _d.SelfCare?.AgreeReach ?? 60; return o.Able > 0 && o.Trade is Trade.Soldiers or Trade.Engineers && o.Enter < 0 && o.Truck < 0 && o.SeenN > 0 && (o.X - q.X) * (o.X - q.X) + (o.Z - q.Z) * (o.Z - q.Z) < r * r; }
     /// <summary>Its seen bugs within its opening range over selfCare.outnumber to its able men, the nearest still past selfCare.leaveBy; clear: the way back passes no bug it sees (the costly look

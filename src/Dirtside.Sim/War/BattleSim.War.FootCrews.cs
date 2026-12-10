@@ -8,7 +8,7 @@ namespace Dirtside.Sim.Battle;
 //   - gun crews (the owner, Q3: "they break and run"): once a second, with more seen bugs within gunCrew.breakAt of the gun than able crewmen, the whole crew breaks: nerve to
 //     people.broken, the tube marked broken (they don't rally by nerve while it is). They run to the nearer of the nearest sound squad of ours and cover behind them, never by a way that
 //     passes seen bugs. After gunCrew.quietBack seconds with no seen bug within breakAt of the gun they are steadied and walk back to their places; the gun waits for two at it.
-//     While calm (gun not busy, no seen bug within breakAt) one crewman pulls a wounded mate out;
+//     While calm (gun not busy, no seen bug within breakAt for gunCrew.rescueCalm seconds) one crewman pulls a wounded mate gunCrew.dragBack metres behind the gun;
 //   - labourers and crate carriers: a seen bug within selfCare.handsFlee of a labourer, or a danger on him, drops his load and his job (one thread) and sends him running to a bunker,
 //     the headquarters or a home away from the bug; he takes jobs again after selfCare.handsBack seconds with neither. A crate team sets its crate down (everything kept) for a seen bug
 //     within selfCare.handsFlee of it, a danger on a carrier, or a bug at arm's length.
@@ -48,10 +48,11 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Where a broken crew runs: the nearer of the nearest sound squad of ours (able, not broken, not a gun crew) and cover behind the gun (<see cref="BackTo"/>), skipping either if its
-    /// straight way passes bugs the crew sees (selfCare.backClear).</summary>
+    /// straight way passes bugs the crew sees (selfCare.backClear). "Away" is worked out here, from the gun and the bugs the crew sees (<see cref="ThinnestAway"/>): a crew never runs
+    /// Lives, so its own flee point is never set.</summary>
     private Vector2 CrewRally(Squad q, Tube t)
     {
-        var from = new Vector2(t.X, t.Z); var cover = BackTo(q, out var clear); var best = clear ? cover : new Vector2(float.NaN); var bd = clear ? Vector2.DistanceSquared(cover, from) : float.MaxValue;
+        var from = new Vector2(t.X, t.Z); var cover = BackTo(q, from, ThinnestAway(q, from), out var clear); var best = clear ? cover : new Vector2(float.NaN); var bd = clear ? Vector2.DistanceSquared(cover, from) : float.MaxValue;
         for (var k = 0; k < Infantry; k++)
         {
             var o = _squads[k]; if (o.Able < 2 || o.Nerve < _d.People.Shaken || o.Trade is not (Trade.Soldiers or Trade.Engineers) || o.Truck >= 0 || o.Enter >= 0) continue; var at = new Vector2(o.X, o.Z); var d = Vector2.DistanceSquared(at, from);
@@ -81,12 +82,12 @@ public sealed partial class BattleSim
             if (b.Able && !b.Broken && (uint)v < (uint)_b.Length && _b[v].Down && !_b[v].Stable && _b[v].Act != Act.Dead && (b.Carries == v || _b[v].Carrier < 0)) { helpers++; continue; }
             if (b.Carries >= 0) continue; tk.Duty = Duty.Hold; tk.Other = -1; tk.X = b.X; tk.Z = b.Z; tk.Node = -1;
         }
-        var calm = !t.Busy && !t.Broken && _tick - t.BugAt > 2 * ISimView.TicksPerSecond; if (!calm || helpers > 0) return;
+        var gc = _d.GunCrew; var calm = !t.Busy && !t.Broken && _tick - t.BugAt > gc.RescueCalm * ISimView.TicksPerSecond; if (!calm || helpers > 0) return;
         for (var v = q.First; v < q.First + q.Count; v++)
         {
             ref var w = ref _b[v]; if (!w.Down || w.Stable || w.Act == Act.Dead || w.Carrier >= 0 || InDanger(w.X, w.Z)) continue; var best = -1; var bd = float.MaxValue;
             for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Carries >= 0) continue; var d = (b.X - w.X) * (b.X - w.X) + (b.Z - w.Z) * (b.Z - w.Z); if (d < bd) { bd = d; best = i; } }
-            if (best < 0) return; var back = new Vector2(t.X - MathF.Sin(t.Yaw) * 6, t.Z - MathF.Cos(t.Yaw) * 6); _task[best] = new Task { Duty = Duty.Help, Other = v, X = back.X, Z = back.Y, Node = -1, Why = Why.Bleeding }; return;
+            if (best < 0) return; var back = new Vector2(t.X - MathF.Sin(t.Yaw) * gc.DragBack, t.Z - MathF.Cos(t.Yaw) * gc.DragBack); _task[best] = new Task { Duty = Duty.Help, Other = v, X = back.X, Z = back.Y, Node = -1, Why = Why.Bleeding }; return;
         }
     }
 
@@ -142,7 +143,7 @@ public sealed partial class BattleSim
     {
         var sc = _d.SelfCare; if (sc is null || (uint)l.Squad >= (uint)_squads.Length) return false; var q = _squads[l.Squad]; var reach = MathF.Max(0, sc.HandsFlee);
         for (var m = 0; m < q.SeenN; m++) { ref var s = ref _s[q.Seen[m]]; if (s.Alive && (s.X - l.X) * (s.X - l.X) + (s.Z - l.Z) * (s.Z - l.Z) < reach * reach) return true; }
-        for (var p = 0; p < 4; p++) { var i = SlotOf(ManOf(l, p)); if (i < 0) continue; ref var b = ref _b[i]; if (InDanger(b.X, b.Z) || b.Threat >= 0 && _s[b.Threat].Alive && Distance(ref b, b.Threat) < 2.4f) return true; }
+        for (var p = 0; p < 4; p++) { var i = SlotOf(ManOf(l, p)); if (i < 0) continue; ref var b = ref _b[i]; if (InDanger(b.X, b.Z) || b.Threat >= 0 && _s[b.Threat].Alive && Distance(ref b, b.Threat) < sc.ArmsLength) return true; }
         return false;
     }
 

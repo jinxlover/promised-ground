@@ -22,7 +22,7 @@ public sealed partial class BattleSim
     }
 
     private BattleData.Tube KindOf(Battery y) => y.Mortar ? _d.Mortar : _d.Howitzer;
-    private int Crewed(Tube t, out int gunner) { var crew = 0; gunner = -1; for (var i = t.First; i < t.First + t.Count; i++) if (_b[i].Able) { crew++; if (gunner < 0) gunner = i; } return crew; }
+    private int Crewed(Tube t, out int gunner) { var crew = 0; gunner = -1; for (var i = t.First; i < t.First + t.Count; i++) if (_b[i].Able && !_b[i].Broken) { crew++; if (gunner < 0) gunner = i; } return crew; } // v0.3.1 (plan 05 H3 step 6): a crewman who broke and ran works no gun, the player's fire missions too
 
     private void GiveGuns(Battery y, in Told o)
     {

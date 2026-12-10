@@ -78,7 +78,7 @@ public sealed partial class BattleSim
     private void SergeantOrder(Squad q, float x, float z, bool engage)
     {
         if ((uint)q.I >= (uint)_sgNext.Length) return; var k = q.I; q.PlanSettled = false; Array.Clear(q.PlanSector); Array.Fill(q.PlanTarget, -1); _sgAreaX[k] = x; _sgAreaZ[k] = z; _sgSettled[k] = 0;
-        _sgSuppAt[k] = -100000; _sgSmokeBy[k] = -1; _sgNext[k] = 0; if (!engage) _sgEngage[k] = -1; KitStop(q);
+        _sgSuppAt[k] = -100000; _sgSmokeBy[k] = -1; if ((uint)k < (uint)_sgHoleBy.Length) _sgHoleBy[k] = -1; /* v0.3.1: a new order forgets a hole throw not yet made */ _sgNext[k] = 0; if (!engage) _sgEngage[k] = -1; KitStop(q);
         for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Job is BodyJob.CoveringLeft or BodyJob.CoveringRight or BodyJob.WatchingRear or BodyJob.TakingFromDead) _b[i].Job = BodyJob.None;
     }
 
@@ -373,7 +373,13 @@ public sealed partial class BattleSim
     /// puts one in (he throws it in his own tick, Kit.cs). Engineers set a charge on it as on a burrow.</summary>
     private void Holes(Squad q)
     {
-        var k = q.I; if ((uint)k >= (uint)_sgHoleAt.Length || (uint)k >= (uint)_sgHoleBy.Length || _sgHoleBy[k] >= 0 || _tick - _sgHoleAt[k] < Sg.HoleEvery * ISimView.TicksPerSecond || q.Near + q.Inside > 0) return;
+        var k = q.I; if ((uint)k >= (uint)_sgHoleAt.Length || (uint)k >= (uint)_sgHoleBy.Length) return;
+        if (_sgHoleBy[k] >= 0) // a throw chosen and not yet made: kept while its man can still make it, at most sergeant.holeEvery; else forgotten, so the squad chooses again
+        {
+            var m = _sgHoleBy[k]; var fit = m >= q.First && m < q.First + q.Count && _b[m].Able && !_b[m].Broken && _b[m].Grenades > 0;
+            if (fit && _tick - _sgHoleAt[k] < Sg.HoleEvery * ISimView.TicksPerSecond) return; _sgHoleBy[k] = -1;
+        }
+        if (_tick - _sgHoleAt[k] < Sg.HoleEvery * ISimView.TicksPerSecond || q.Near + q.Inside > 0) return;
         var ax = float.IsNaN(_sgAreaX[k]) ? q.X : _sgAreaX[k]; var az = float.IsNaN(_sgAreaZ[k]) ? q.Z : _sgAreaZ[k]; var area = MathF.Max(5, Sg.Area); var reach = MathF.Max(0, Sg.HoleReach); if (reach <= 0) return;
         foreach (var s in _w!.Buildings)
         {

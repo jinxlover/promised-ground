@@ -9,7 +9,7 @@ namespace Dirtside.Sim.Battle;
 //     the trench, plan 05 M-d; gas, M-r: selfCare.gasClear past the cloud) else ducks; a soldier at his post steps to a care spot as before (BattleSim.SelfCare.cs keeps it).
 //     Under Hold (H) he only ducks, without moving (the owner's rule, Q9). A forced order (double right-click) is never overruled.
 //   - Under fire at a job: pinned (as Men.cs) means he stops and takes cover; at work again selfCare.jobBack seconds after a danger has passed.
-//   - Self-defence at a job: a bug at arm's length is fought (Close); a runner or rescuer with rounds shoots one within 5 m.
+//   - Self-defence at a job: a bug within selfCare.armsLength is fought (Close); a runner or rescuer with rounds shoots one within selfCare.runnerShoots.
 // Many threads: each man writes only himself (and claims a trench place by compare-and-swap). Nothing allocated.
 public sealed partial class BattleSim
 {
@@ -35,14 +35,14 @@ public sealed partial class BattleSim
         {
             var k = DangerAt(b.X, b.Z, b.InTrench, out var duck, out var along);
             if (k >= 0 && q.Holds) { if (_dangerKind[k] is not (DangerGas or DangerFire)) duck = true; k = -1; } // L3: Hold means hold; he only goes low
-            if (duck) _duckUntil[i] = now + 0.6f;
+            if (duck) _duckUntil[i] = now + sc.DuckFor;
             var safe = _bsUntil[i] > now && !InDanger(_bsX[i], _bsZ[i]) || free && _careKind[i] == CareDanger && !InDanger(_careX[i], _careZ[i]);
             if (k >= 0 && !safe)
             {
                 var until = MathF.Max(_dangerUntil[k], now + 0.5f); var kind = _dangerKind[k];
                 if (b.InTrench && (along || kind == DangerGas) && TrenchWalk(i, ref b, k, out var to)) Out(i, q, free, to, until, BaseWalk); // M-d, M-r: along the trench
-                else if (b.InTrench && along) _duckUntil[i] = now + 0.6f; // nowhere free along it: heads down
-                else if (!free && !job && Sidestep(i, ref b, k, in t, out var side)) Out(i, q, false, side, MathF.Min(until, now + 3), BaseSide); // on the move: across his way, then on
+                else if (b.InTrench && along) _duckUntil[i] = now + sc.DuckFor; // nowhere free along it: heads down
+                else if (!free && !job && Sidestep(i, ref b, k, in t, out var side)) Out(i, q, false, side, MathF.Min(until, now + sc.SidestepMost), BaseSide); // on the move: across his way, then on
                 else if (EscapeTo(k, ref b, q, out var away)) Out(i, q, free, away, until, BaseRun);
             }
         }
@@ -63,7 +63,7 @@ public sealed partial class BattleSim
         // 5. Self-defence at a job.
         if (b.Threat >= 0 && _s[b.Threat].Alive)
         {
-            var d = Distance(ref b, b.Threat); if (d < 2.4f || d < 5 && b.Rounds > 0 && t.Duty is Duty.Fetch or Duty.Help) { if (b.Carries >= 0) fx.Add(FxKind.Put, i); b.Cool -= Dt; Close(i, ref b, fx); return true; }
+            var d = Distance(ref b, b.Threat); if (d < sc.ArmsLength || d < sc.RunnerShoots && b.Rounds > 0 && t.Duty is Duty.Fetch or Duty.Help) { if (b.Carries >= 0) fx.Add(FxKind.Put, i); b.Cool -= Dt; Close(i, ref b, fx); return true; }
         }
         return false;
     }
@@ -118,24 +118,24 @@ public sealed partial class BattleSim
         var m = Math.Max(0, _b.Length - FirstBug); if (_hullAt.Length != m) { _hullAt = new int[m]; Array.Fill(_hullAt, -100000); }
     }
 
-    /// <summary>H8 step 6: a man walking forward who stops to shoot first takes the best cover within squads.boundCover (chosen on his think, kept 3 s). False: none; he shoots where he is.</summary>
+    /// <summary>H8 step 6: a man walking forward who stops to shoot first takes the best cover within squads.boundCover (chosen on his think, kept selfCare.coverKeep seconds). False: none; he shoots where he is.</summary>
     private bool GoCover(int i, ref Body b, Squad q, in Task t, bool think, out float x, out float z)
     {
         x = b.X; z = b.Z; if ((uint)i >= (uint)_stopAt.Length) return false; var reach = _d.Squads.BoundCover;
-        if (think && (_tick - _stopAt[i] > 3 * ISimView.TicksPerSecond || float.IsFinite(_stopX[i]) && (_stopX[i] - b.X) * (_stopX[i] - b.X) + (_stopZ[i] - b.Z) * (_stopZ[i] - b.Z) > (reach + 3) * (reach + 3)))
+        if (think && (_tick - _stopAt[i] > (_d.SelfCare?.CoverKeep ?? 3) * ISimView.TicksPerSecond || float.IsFinite(_stopX[i]) && (_stopX[i] - b.X) * (_stopX[i] - b.X) + (_stopZ[i] - b.Z) * (_stopZ[i] - b.Z) > (reach + 3) * (reach + 3)))
         {
             _stopAt[i] = (int)_tick; var c = NearCover(q, i, new Vector2(b.X, b.Z), reach, new Vector2(t.X, t.Z)); _stopX[i] = c?.X ?? float.NaN; _stopZ[i] = c?.Y ?? float.NaN;
         }
         if (!float.IsFinite(_stopX[i])) return false; x = _stopX[i]; z = _stopZ[i]; return true;
     }
 
-    /// <summary>H8 step 7: pinned in the open, he crawls to the best cover within selfCare.pinnedCrawl (chosen on his think, every 2 s). False: none, or he is there: he goes to ground.</summary>
+    /// <summary>H8 step 7: pinned in the open, he crawls to the best cover within selfCare.pinnedCrawl (chosen on his think, every selfCare.crawlLook seconds; he crawls at selfCare.crawlSpeed). False: none, or he is there: he goes to ground.</summary>
     private bool Crawls(int i, ref Body b, Squad q, in Task t, bool think)
     {
         if ((uint)i >= (uint)_crawlAt.Length) return false; var reach = _d.SelfCare?.PinnedCrawl ?? 0; if (reach <= 0) return false;
-        if (think && _tick - _crawlAt[i] > 2 * ISimView.TicksPerSecond) { _crawlAt[i] = (int)_tick; var c = NearCover(q, i, new Vector2(b.X, b.Z), reach, new Vector2(t.X, t.Z)); _crawlX[i] = c?.X ?? float.NaN; _crawlZ[i] = c?.Y ?? float.NaN; }
+        if (think && _tick - _crawlAt[i] > (_d.SelfCare?.CrawlLook ?? 2) * ISimView.TicksPerSecond) { _crawlAt[i] = (int)_tick; var c = NearCover(q, i, new Vector2(b.X, b.Z), reach, new Vector2(t.X, t.Z)); _crawlX[i] = c?.X ?? float.NaN; _crawlZ[i] = c?.Y ?? float.NaN; }
         if (!float.IsFinite(_crawlX[i])) return false; float dx = _crawlX[i] - b.X, dz = _crawlZ[i] - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 0.5f) { _crawlX[i] = float.NaN; return false; }
-        b.Up = false; b.Burst = 0; Move(i, ref b, dx / d * 0.35f, dz / d * 0.35f, true); b.Yaw = Turn(b.Yaw, MathF.Atan2(dx, dz), 4 * Dt); Do(ref b, Act.Crawl); return true;
+        b.Up = false; b.Burst = 0; var crawl = _d.SelfCare?.CrawlSpeed ?? 0.35f; Move(i, ref b, dx / d * crawl, dz / d * crawl, true); b.Yaw = Turn(b.Yaw, MathF.Atan2(dx, dz), 4 * Dt); Do(ref b, Act.Crawl); return true;
     }
 
     /// <summary>M-q step 3, a quarter second, one thread: every bug our side sees within escort.hull of one of our vehicles is stamped, so a man reads one stamp per bug in Look.</summary>

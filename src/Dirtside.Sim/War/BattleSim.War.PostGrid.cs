@@ -125,23 +125,23 @@ public sealed partial class BattleSim
 
     // ---- 05 M-k: the blasts near a squad's posts
 
-    /// <summary>Once a quarter second, one thread (from Dangers): each blast about to land near a squad of ours goes into that squad's ring of the last 8.</summary>
+    /// <summary>Once a quarter second, one thread (from Dangers): each blast about to land near a squad of ours goes into that squad's ring of the last 8 when it lands within selfCare.shelledNear of the squad.</summary>
     private void NoteBlast(float x, float z)
     {
-        if (_shAt.Length == 0) return; var n = Math.Min(Infantry, _shAt.Length / ShellRing);
+        if (_shAt.Length == 0) return; var n = Math.Min(Infantry, _shAt.Length / ShellRing); var near = _d.SelfCare?.ShelledNear ?? 40;
         for (var k = 0; k < n; k++)
         {
-            var q = _squads[k]; if (q.Able == 0 || (q.X - x) * (q.X - x) + (q.Z - z) * (q.Z - z) > 40 * 40) continue; var at = k * ShellRing; var old = at; var same = false;
+            var q = _squads[k]; if (q.Able == 0 || (q.X - x) * (q.X - x) + (q.Z - z) * (q.Z - z) > near * near) continue; var at = k * ShellRing; var old = at; var same = false;
             for (var j = 0; j < ShellRing; j++) { var e = at + j; if ((_shX[e] - x) * (_shX[e] - x) + (_shZ[e] - z) * (_shZ[e] - z) < 1 && _tick - _shAt[e] < 2 * ISimView.TicksPerSecond) same = true; if (_shAt[e] < _shAt[old]) old = e; }
             if (same) continue; _shX[old] = x; _shZ[old] = z; _shAt[old] = (int)_tick;
         }
     }
 
-    /// <summary>05 M-k: a blast landed within 40 m of the squad less than selfCare.shelledFor seconds ago: the open gap widens to squads.spacing.</summary>
+    /// <summary>05 M-k: a blast landed within selfCare.shelledNear of the squad less than selfCare.shelledFor seconds ago: the open gap widens to squads.spacing.</summary>
     private bool Shelled(Squad q)
     {
-        if ((uint)(q.I * ShellRing + ShellRing - 1) >= (uint)_shAt.Length) return false; var for_ = (_d.SelfCare?.ShelledFor ?? 30) * ISimView.TicksPerSecond;
-        for (var j = 0; j < ShellRing; j++) { var e = q.I * ShellRing + j; if (_tick - _shAt[e] < for_ && (_shX[e] - q.X) * (_shX[e] - q.X) + (_shZ[e] - q.Z) * (_shZ[e] - q.Z) < 40 * 40) return true; }
+        if ((uint)(q.I * ShellRing + ShellRing - 1) >= (uint)_shAt.Length) return false; var for_ = (_d.SelfCare?.ShelledFor ?? 30) * ISimView.TicksPerSecond; var near = _d.SelfCare?.ShelledNear ?? 40;
+        for (var j = 0; j < ShellRing; j++) { var e = q.I * ShellRing + j; if (_tick - _shAt[e] < for_ && (_shX[e] - q.X) * (_shX[e] - q.X) + (_shZ[e] - q.Z) * (_shZ[e] - q.Z) < near * near) return true; }
         return false;
     }
 

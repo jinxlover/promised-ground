@@ -107,18 +107,18 @@ public sealed partial class BattleSim
     private void WantMerge(Squad q) { if ((uint)q.I < (uint)_mergeWant.Length) _mergeWant[q.I] = true; }
 
     /// <summary>Once a second, one thread: a player's squad of squads.mergeBelow able men or fewer that has just fallen back by itself joins the nearest squad of the same trade with room
-    /// within squads.mergeReach (not in a band, a truck or a bunker; the AI commander's never). Its men move into that squad's free places: the squad is one squad, not a band.</summary>
+    /// within squads.mergeReach (not in a band, a truck or a bunker; the owner's squads only, never the AI commander's or the computer player's). Its men move into that squad's free places: the squad is one squad, not a band.</summary>
     private void Remnants()
     {
         if (_w is null) return; if (_mergeWant.Length != Infantry) { _mergeWant = new bool[Infantry]; return; } var s = _d.Squads;
         for (var k = 0; k < Infantry; k++)
         {
             if (!_mergeWant[k]) continue; _mergeWant[k] = false; var q = _squads[k]; var able = Standing(q);
-            if (able == 0 || able > Math.Max(0, s.MergeBelow) || q.Aide != 0 || q.Band >= 0 || q.Truck >= 0 || q.Enter >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers) || _steerI >= 0 && q.I == _steerGroup) continue;
+            if (able == 0 || able > Math.Max(0, s.MergeBelow) || !q.Player || q.Aide != 0 || q.Band >= 0 || q.Truck >= 0 || q.Enter >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers) || _steerI >= 0 && q.I == _steerGroup) continue;
             Squad? into = null; var bd = s.MergeReach * s.MergeReach;
             for (var o = 0; o < Infantry; o++)
             {
-                var r = _squads[o]; if (o == k || r.Trade != q.Trade || r.Aide != 0 || r.Band >= 0 || r.Truck >= 0 || r.Enter >= 0 || Standing(r) == 0 || r.Forced || _steerI >= 0 && o == _steerGroup) continue;
+                var r = _squads[o]; if (o == k || r.Trade != q.Trade || !r.Player || r.Aide != 0 || r.Band >= 0 || r.Truck >= 0 || r.Enter >= 0 || Standing(r) == 0 || r.Forced || _steerI >= 0 && o == _steerGroup) continue;
                 var d = (r.X - q.X) * (r.X - q.X) + (r.Z - q.Z) * (r.Z - q.Z); if (d >= bd || FreePlaces(r) < able || Standing(r) + able > MostInSquad) continue; bd = d; into = r;
             }
             if (into is null) continue; var n = 0; for (var i = q.First; i < q.First + q.Count && n < _detachTake.Length; i++) if (_b[i].Able && CantDetach(i) is null) _detachTake[n++] = i;
@@ -138,7 +138,7 @@ public sealed partial class BattleSim
             ref var b = ref _b[dst]; b = _b[src]; b.Born = _b[src].Born != 0 ? _b[src].Born : was; b.Id = NewId(dst); InvMoved(src, dst); b.Group = into.I; b.Slot = j; b.Target = -1; b.GoX = b.X; b.GoZ = b.Z; _s[dst] = _s[src]; _s[dst].Group = into.I; _aside[dst] = _aside[src];
             _task[dst] = new Task { Duty = Duty.Hold, X = b.X, Z = b.Z, Node = -1, Other = -1 }; var node = b.InTrench ? _g.NodeOn(b.X, b.Z) : Footing.Nowhere;
             into.PostX[j] = b.X; into.PostZ[j] = b.Z; into.PostNode[j] = node == Footing.Nowhere ? -1 : node; into.PostYaw[j] = float.NaN; into.PlanSector[j] = 0; into.PlanTarget[j] = -1;
-            if (old.Officer == src) old.Officer = -1; if (old.Fetcher == src) old.Fetcher = -1; if (old.Anchor == src) old.Anchor = -1;
+            if (old.Officer == src) { old.Officer = -1; if (!HasOfficer(into)) { into.Officer = dst; into.OfficerId = b.Id; } } /* the officer keeps his post in the squad he joins, as in NewSquad */ if (old.Fetcher == src) old.Fetcher = -1; if (old.Lookout == src) old.Lookout = -1; if (old.Anchor == src) old.Anchor = -1;
             if ((uint)src < (uint)_medicFor.Length && (uint)dst < (uint)_medicFor.Length) { _medicFor[src] = _medicWard[src] = _medicFor[dst] = _medicWard[dst] = -1; }
             _b[src] = Nobody(was, old.I, _b[src].Slot, Side.Humans); _s[src].Alive = false; _s[src].Gone = true; _hashCell[src] = -1; _aside[src] = 0; _task[src] = new Task { Node = -1, Other = -1 };
             if (old.Leader == src || old.OldLeader == src) { var lead = old.First; for (var i = old.First; i < old.First + old.Count; i++) if (_b[i].Able) { lead = i; break; } old.Leader = old.OldLeader = lead; }
