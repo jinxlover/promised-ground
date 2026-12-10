@@ -57,18 +57,22 @@ public static class SectionFall
     public static void Emit(LiveContext c, FxParticles particles, ref Dice d)
     {
         LightStrength = 0; if (!Falling(c, out var a, out var landsAt, out var name)) return; var look = LookOf(c);
+        var span = Math.Clamp(c.Span, 1, 64); // v0.3.3 (join: v033-ages with v033-perf 4a): a 2x/4x batch's worth of ticks, so the fire, smoke and dust keep their rate
         var (at, turn, high) = Where(c, a, landsAt, c.TickTime); var flame = MathF.Max(0, look.Flame); var smoke = look.Smoke is { Length: 3 } sm ? new Vector3(sm[0], sm[1], sm[2]) : Exhaust;
         var down = Vector3.Transform(-Vector3.UnitY, turn); var engines = look.Engines is { } all && name.Length > 0 && all.TryGetValue(name, out var list) ? list : null;
         if (engines is not null && flame > 0)
             foreach (var e in engines)
             {
                 if (e is not { Length: >= 3 }) continue; var p = at + Vector3.Transform(new Vector3(e[0], e[1], e[2]), turn);
-                particles.Small(0, p, down, flame * d.Range(0.85f, 1.15f), 2.5f, 0, Vector3.One, c.TickTime + d.Range(0, 0.04f), ref d); // the back-blast's tongue and its torn smoke
-                if (d.Chance(Math.Clamp(look.SmokeChance, 0, 1))) particles.Vent(p - new Vector3(0, 1.5f, 0), 1.2f + flame * 0.4f, 6, smoke * d.Range(0.9f, 1.1f), c.TickTime, ref d);
+                for (var k = 0; k < span; k++)
+                {
+                    particles.Small(0, p, down, flame * d.Range(0.85f, 1.15f), 2.5f, 0, Vector3.One, c.TickTime + d.Range(0, 0.04f), ref d); // the back-blast's tongue and its torn smoke
+                    if (d.Chance(Math.Clamp(look.SmokeChance, 0, 1))) particles.Vent(p - new Vector3(0, 1.5f, 0), 1.2f + flame * 0.4f, 6, smoke * d.Range(0.9f, 1.1f), c.TickTime, ref d);
+                }
             }
         if (high < MathF.Max(0, look.DustFrom) && look.Dust is { Length: >= 3 } du) // the blast reaches the ground: earth and dust thrown out round the spot (look.landing.dust)
         {
-            var near = 1 - high / MathF.Max(1, look.DustFrom); var ground = c.Place(a.X, a.Z, 0.1f); var n = 1 + (int)(near * 4);
+            var near = 1 - high / MathF.Max(1, look.DustFrom); var ground = c.Place(a.X, a.Z, 0.1f); var n = (1 + (int)(near * 4)) * span;
             float least = MathF.Max(0, du[0]), most = MathF.Max(least, du[1]), more = MathF.Max(0, du[2]);
             for (var i = 0; i < n; i++)
             {
