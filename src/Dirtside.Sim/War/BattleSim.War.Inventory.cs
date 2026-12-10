@@ -387,10 +387,24 @@ namespace Dirtside.Sim.Battle
             var w = _w!; n = Math.Min(n, Math.Min(FirstBug, _b.Length));
             for (var i = 0; i < n; i++)
             {
-                ref var b = ref _b[i]; if ((b.PartsLost & 1) == 0 || !b.Able || b.Broken || b.Riding || b.Within >= 0 || b.Killer != 0 || b.KnockUntil != 0 || _kgStage[i] != 0 || b.Role is Role.Driver or Role.Hand) continue;
+                ref var b = ref _b[i]; if ((b.PartsLost & 1) == 0 || !b.Able || b.Broken || b.Riding || b.Within >= 0 || b.Killer != 0 || b.KnockUntil != 0 || _kgStage[i] != 0 || b.Role is Role.Driver or Role.Hand || Steered(i)) continue; // the driven man re-arms by hand (SteerReArms)
                 Structure? best = null; var bd = float.MaxValue; foreach (var s in w.Buildings) { if (!KitStore(s)) continue; var d = (s.X - b.X) * (s.X - b.X) + (s.Z - b.Z) * (s.Z - b.Z); if (d < bd) { bd = d; best = s; } }
                 if (best is null) continue; _kgOther[i] = KitPlace.Building(best.Number); _kgItem[i] = 0; _kgCount[i] = -1; _kgStage[i] = 1; _kgTime[i] = 0;
             }
+        }
+
+        /// <summary>v031-melee (plan 07 B.3, Q11; review): the driven man whose weapon was snapped re-arms by hand. Standing still within reach of a crate, supply depot or the ship, he
+        /// takes a new weapon after wound.reArm seconds (the hands' word says "Re-arming"); moving away starts it again. A walk to a store begun before he was taken is dropped. One thread
+        /// (StepSteer).</summary>
+        private void SteerReArms(int i)
+        {
+            ref var b = ref _b[i]; if ((uint)i < (uint)_kgStage.Length && _kgStage[i] != 0 && StoreOf(_kgOther[i]) is not null && (b.PartsLost & 1) != 0) _kgStage[i] = 0;
+            if ((b.PartsLost & 1) == 0 || !b.Able || _steer.Move.LengthSquared() > 0.01f) { _steerReArm = 0; if (b.Job == BodyJob.ReArming) b.Job = BodyJob.None; return; }
+            var near = false; var reach = MathF.Max(0.5f, _d.Items.Inventory?.Reach ?? 2) + 1.5f;
+            foreach (var s in _w!.Buildings) { if (!KitStore(s)) continue; var d = KindOf(s); var r = reach + MathF.Max(d.HalfWide, d.HalfDeep); if ((s.X - b.X) * (s.X - b.X) + (s.Z - b.Z) * (s.Z - b.Z) <= r * r) { near = true; break; } }
+            if (!near) { _steerReArm = 0; if (b.Job == BodyJob.ReArming) b.Job = BodyJob.None; return; }
+            _steerReArm += Dt; b.Job = BodyJob.ReArming;
+            if (_steerReArm >= MathF.Max(0.1f, _d.Kills.Wound?.ReArm ?? 3)) { b.PartsLost &= unchecked((ushort)~1); _steerReArm = 0; b.Job = BodyJob.None; } // a new weapon from the store
         }
 
         /// <summary>An order to this man or his squad ends what he was handing over.</summary>

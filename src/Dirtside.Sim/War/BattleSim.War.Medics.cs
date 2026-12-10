@@ -96,7 +96,9 @@ public sealed partial class BattleSim
             var v = men[k]; if (v < 0) continue; if ((uint)v >= (uint)_b.Length) { men[k] = -1; continue; } ref var b = ref _b[v];
             if (!b.Alive || b.Gone || b.Within != s.Number) { men[k] = -1; continue; } // taken out by somebody else (the bunkers' Evict), or died there
             if (!s.Stands || !b.Asleep && !b.Down) { OutAtDoor(ref b, s, k); men[k] = -1; continue; } // fallen: out still asleep or wounded; woken by other means: out awake
-            b.Work += 1; if (b.Work >= (b.Asleep ? m.Wake : (b.PartsLost & LimbBits) != 0 ? m.LimbHeal : m.Heal)) { WakeUp(v, ref b, s, k); men[k] = -1; continue; } held++; // v031-melee (plan 07 B.6): a lost limb takes medics.limbHeal
+            b.Work += 1;
+            if (b.Asleep && b.Work >= m.Wake && (b.Down || (b.PartsLost & LimbBits) != 0)) { b.Asleep = false; b.Gassed = 0; b.Down = true; b.Work = 0; held++; continue; } // v031-melee (review): a sleeper who is also wounded or torn wakes in his bed and stays to be healed
+            if (b.Work >= (b.Asleep ? m.Wake : (b.PartsLost & LimbBits) != 0 ? m.LimbHeal : m.Heal)) { WakeUp(v, ref b, s, k); men[k] = -1; continue; } held++; // v031-melee (plan 07 B.6): a lost limb takes medics.limbHeal
         }
         s.Held = held;
     }

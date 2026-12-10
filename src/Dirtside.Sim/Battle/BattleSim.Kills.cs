@@ -186,7 +186,7 @@ public sealed partial class BattleSim
             if (mv is null || v.Gone || v.Carrier >= 0 || held && v.Killer != k.Bug + 1) { EndMove(n, false); continue; }
             var broken = !a.Able || a.Gone || mv.Needs == "arms" && (a.PartsLost & 0x30) == 0x30;
             if (broken && held) { Release(n, mv); continue; } // the bug died, or lost what it grips with: he falls where he is
-            if (held && (k.Beats & 1) == 0 && mv.LetGo > 0 && a.Hp < k.HpAt - mv.LetGo * a.Full) { Release(n, mv); continue; } // v031-melee (plan 07 A.7): hurt badly in the window, it lets go
+            if (held && (k.Beats & 1) == 0 && mv.LetGo > 0 && a.Hp < k.HpAt - mv.LetGo * a.Full) { var bug = k.Bug; Release(n, mv); LetGoOf(bug); continue; } // v031-melee (plan 07 A.7): hurt badly in the window, it lets go
             if (held) { Hold(ref v, a, mv); RoomHeld(k.Man); } // v0.1.2 (rooms W4): a man held in a room stays on its floor
             if (held) { Spot(k.Partner, a, mv.PartnerAhead, mv.PartnerAside, v); Spot(k.Partner2, a, mv.Partner2Ahead, mv.Partner2Aside, v); } // v031-melee (plan 07 B.4): partners stand where the clip says
             if (mv.Bites is { } bites) for (var q = 0; q < bites.Length && q < 4; q++) { var bit = (byte)(16 << q); if ((k.Beats & bit) == 0 && t >= bites[q].At) { k.Beats |= bit; Tear(ref v, a, bites[q].Tear, bites[q].Way * 180 / MathF.PI, bites[q].Fling); } } // v031-melee (plan 07 A.7): bites, before the kill beat too
@@ -245,6 +245,14 @@ public sealed partial class BattleSim
         if (v.Act != Act.Dead) { MenSaved++; v.Down = true; v.Heavy = true; v.Stable = false; v.Bleed = _d.People.Bleed * v.Dice.Range(0.7f, 1.3f) / ((v.PartsLost & LimbBits) != 0 ? MathF.Max(1, _d.Kills.Wound?.TornBleed ?? 1) : 1); Do(ref v, Act.Wounded); } // v031-melee (plan 07 B.6): missing a limb, he bleeds tornBleed times as fast
         if (mv.Lift > 0.3f) Fly(k.Man, 0, 0, 0, 90, mv.Lift); else if (v.Act != Act.Dead) v.KnockUntil = 0;
         k.Beats |= 8; EndMove(n, true);
+    }
+
+    /// <summary>v031-melee (plan 07 A.7, review): a big bug hurt into letting go gives up its maul: its charge ends on its next tick (so it never seizes the man it dropped again at
+    /// once) and it reels for its kind's stumble seconds before it strikes again. One thread.</summary>
+    private void LetGoOf(int bug)
+    {
+        if ((uint)bug >= (uint)_b.Length || (uint)bug >= (uint)_killState.Length) return; ref var c = ref _killState[bug]; if (c.Phase == (byte)ChargePhase.Back) c.Until = _tick;
+        if (ChargeOf(_b[bug].Kind) is { } ck) _b[bug].Cool = MathF.Max(_b[bug].Cool, ck.Stumble);
     }
 
     /// <summary>The move is over: the bugs are free, the man (if still held) let go. The entry leaves the table. The dead keep their Move: the picture holds the clip's end.</summary>
