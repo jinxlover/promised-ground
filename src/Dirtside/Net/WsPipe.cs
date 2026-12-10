@@ -16,7 +16,7 @@ public sealed class WsPipe : IPipe
     private readonly float[]? _again; private readonly TimeSpan _keepAlive, _keepAliveTimeout, _connectWait; private readonly int _piece, _mostIn;
     private readonly ConcurrentQueue<PipeMessage> _in = new(); private readonly ConcurrentQueue<PipeMessage> _out = new(); private readonly SemaphoreSlim _wake = new(0);
     private readonly CancellationTokenSource _stop = new(); private volatile PipeState _state = PipeState.Connecting; private volatile string _why = ""; private int _opened, _waiting; private long _sent, _taken;
-    private ClientWebSocket? _ws; private readonly object _gate = new();
+    private ClientWebSocket? _ws; private readonly object _gate = new(); private volatile bool _flushing;
 
     /// <param name="address">wss://... (OnlineData.Socket).</param>
     /// <param name="headers">Sent with the opening request: X-PG-Build, X-PG-Proto, and X-PG-Token for a match (docs/ONLINE.md "Routes").</param>
@@ -56,8 +56,8 @@ public sealed class WsPipe : IPipe
         lock (_gate) { if (_state == PipeState.Closed) return; _state = PipeState.Closed; _why = why; ws = _ws; }
         if (ws is not null && ws.State == WebSocketState.Open)
         {
-            var words = why.Length > 120 ? why[..120] : why;
-            _ = Task.Run(async () => { try { await Shut(ws, WebSocketCloseStatus.NormalClosure, words).ConfigureAwait(false); } finally { _stop.Cancel(); } });
+            var words = why.Length > 120 ? why[..120] : why; _flushing = true; // v0.3 join: what was queued before the close (a Leave or End frame) still goes out, for at most two seconds
+            _ = Task.Run(async () => { try { for (var i = 0; i < 40 && Waiting > 0 && ws.State == WebSocketState.Open; i++) await Task.Delay(50).ConfigureAwait(false); await Shut(ws, WebSocketCloseStatus.NormalClosure, words).ConfigureAwait(false); } finally { _flushing = false; _stop.Cancel(); } });
         }
         else _stop.Cancel();
         _wake.Release();
@@ -65,7 +65,7 @@ public sealed class WsPipe : IPipe
 
     public void Dispose()
     {
-        Close(_why == "" ? "closed" : _why); Drain(); while (_in.TryDequeue(out var m)) Return(m);
+        Close(_why == "" ? "closed" : _why); if (!_flushing) Drain(); while (_in.TryDequeue(out var m)) Return(m); // a flushing close leaves the queue to the send task (the connection's task drains the rest)
     }
 
     // ---- The connection's own task: connect, read, send, and again after a drop.
@@ -142,14 +142,13 @@ public sealed class WsPipe : IPipe
             await _wake.WaitAsync(stop).ConfigureAwait(false);
             while (_out.TryDequeue(out var m))
             {
-                Interlocked.Decrement(ref _waiting);
                 try
                 {
                     var type = m.Text ? WebSocketMessageType.Text : WebSocketMessageType.Binary; var at = 0;
                     do { var len = Math.Min(_piece, m.Length - at); await ws.SendAsync(m.Bytes.AsMemory(at, len), type, at + len >= m.Length, stop).ConfigureAwait(false); at += len; } while (at < m.Length);
                     Interlocked.Add(ref _sent, m.Length);
                 }
-                finally { Return(m); }
+                finally { Interlocked.Decrement(ref _waiting); Return(m); } // counted as waiting until it has gone, so a close waits for it
             }
         }
     }
