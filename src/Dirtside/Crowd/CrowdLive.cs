@@ -37,12 +37,15 @@ public sealed partial class CrowdPart
     /// <summary>By sim kind: its box in the live world's sizes (a vehicle's hull, a building's walls; -1 none), its capsule (a body's; -1 none), whether that capsule lies along its heading.</summary>
     private int[] _liveBoxOf = [], _liveCapOf = []; private bool[] _liveCapLies = [];
     private static readonly Quaternion LaidAlong = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 2); // a capsule's up turned to its body's ahead (+X)
-    private readonly (int Id, int Part, Vector3 Push)[] _liveTears = new (int, int, Vector3)[256]; private int _liveTearN;
+    /// <summary>Tears waiting for the next frame: room for every part of every live man (ragdoll.most x 6), so none is ever turned away.</summary>
+    private (int Id, int Part, Vector3 Push)[] _liveTears = []; private int _liveTearN;
     private int[] _liveCand = []; private float[] _liveScore = []; private Pose? _liveStart, _livePrev;
 
     // ---- v031-ragdoll: holds, pieces, ground -------------------------------------------------------------------------------
     /// <summary>By live slot: whether a bug held him last frame, the pieces torn off him (-1 none), a pack move's two partners (crowd slots).</summary>
     private int[] _slotPiece = [], _livePartner = []; private bool[] _liveHeld = [];
+    /// <summary>By live slot: the parts (rules bits 1..6) he had lost before he became live, whose bodies are out of his ragdoll: a later tear's piece never shows them.</summary>
+    private ushort[] _liveLostBefore = [];
     /// <summary>By kill move: its pins (his ragdoll body, the socket: 0..2 the bug's own grip_l, grip_r, jaw; 3 the partner's grip_l, 4 the second partner's grip_r) and its striking limbs
     /// (the joint's name, the box shape in the live world's sizes); by move and crowd kind, the striking joint's place in that kind's skeleton (-2 not looked up yet).</summary>
     private (int Body, int Socket)[][] _movePins = []; private (string Joint, int Shape)[][] _moveStrikes = []; private int[][] _strikeJoint = [];
@@ -50,8 +53,8 @@ public sealed partial class CrowdPart
     private int[][] _sockJoint = []; private Vector3[][] _sockPoint = [];
     /// <summary>Bugs in a move near the focus this tick (partners are found among them), and the bodies that are no obstacle this frame (a held man's bug and its partners).</summary>
     private readonly int[] _movers = new int[128]; private int _moverN; private int[] _noCap = []; private int _noCapN;
-    /// <summary>The ground changed (a crater, a trench dug) since the last frame: where and how far.</summary>
-    private readonly (float X, float Z, float R)[] _liveDug = new (float, float, float)[128]; private int _liveDugN;
+    /// <summary>The ground changed (a crater, a trench dug) since the last frame: where and how far; more than the list holds, every ground in use is filled again.</summary>
+    private readonly (float X, float Z, float R)[] _liveDug = new (float, float, float)[128]; private int _liveDugN; private bool _liveDugAll;
 
     /// <summary>A torn limb (or head, or legs and hips) drawn as a ragdoll piece: while <see cref="Riding"/> it shares its man's live slot and frame; alone it has live slot
     /// <see cref="Slot"/> to itself; at rest it keeps still <see cref="Still"/>. Its frame (where its poses are measured from) is the man's as last drawn: X, Y, Z (the world's), Turn, Size.</summary>
@@ -63,14 +66,18 @@ public sealed partial class CrowdPart
     private LivePiece[] _pieces = []; private int[] _loadPiece = [];
     /// <summary>By live slot: its torn piece's palette (his own, but the joints outside the piece that its seam leans on follow the piece). By crowd kind and part bit: those seam joints.</summary>
     private Matrix4x4[][] _piecePalettes = []; private int[][][] _seams = [];
-    /// <summary>Pieces handed to the gore (at rest, or still flying when their slot was taken), and tears no live piece could take (the gore throws its rigid piece); GorePart takes both.</summary>
-    private readonly RestingPiece[] _rest = new RestingPiece[256]; private int _restN; private readonly LostLimb[] _untorn = new LostLimb[256]; private int _untornN;
+    /// <summary>Pieces handed to the gore (at rest, or still flying when their slot was taken), and tears no live piece could take (the gore throws its rigid piece); GorePart takes both,
+    /// as many as it has room for a frame, the rest the next. Made at war start with room for every part of every piece and of every live man's tears, so none is ever dropped.</summary>
+    private RestingPiece[] _rest = []; private int _restN; private LostLimb[] _untorn = []; private int _untornN;
     /// <summary>By crowd kind: the file its gore pieces are cut from (&lt;name&gt;.gore.glb), null for none.</summary>
     private string?[] _goreName = [];
 
     /// <summary>A torn piece the gore takes over: the man's kind (crowd and rules), his first Id, the rules part, where that part's joint is and how it is turned (the world's: a bind-space
     /// point p of the part is at At + Turn * (p * Size)), how fast it moves.</summary>
     public readonly record struct RestingPiece(int Kind, int SimKind, int Born, int Part, Vector3 At, Quaternion Turn, float Size, Vector3 Speed);
+
+    /// <summary>Parts a man can lose as pieces (the rules' bits 1..6: two arms, two legs, the head, the halves).</summary>
+    private const int TornParts = 6;
 
     /// <summary>Frames of live rows a slot holds: his this frame's and last (by parity), a hold for blending out, and his torn piece's this frame's and last (v031-ragdoll: the piece's own
     /// palette, whose seam joints follow the piece, so nothing stretches back to him).</summary>
@@ -132,8 +139,9 @@ public sealed partial class CrowdPart
         for (var r = 0; r < _liveMost; r++) { _livePoses[r] = new Pose(skin.Names.Length); _livePalettes[r] = new Matrix4x4[skin.Names.Length]; }
         _piecePalettes = new Matrix4x4[_liveMost][]; for (var r = 0; r < _liveMost; r++) _piecePalettes[r] = new Matrix4x4[skin.Names.Length];
         _seams = [.. _kinds.Select((k, i) => _liveKind[i] ? Seams(k) : [])];
-        _slotPiece = new int[_liveMost]; Array.Fill(_slotPiece, -1); _livePartner = new int[_liveMost * 2]; Array.Fill(_livePartner, -1); _liveHeld = new bool[_liveMost];
+        _slotPiece = new int[_liveMost]; Array.Fill(_slotPiece, -1); _livePartner = new int[_liveMost * 2]; Array.Fill(_livePartner, -1); _liveHeld = new bool[_liveMost]; _liveLostBefore = new ushort[_liveMost];
         _noCap = new int[_liveMost * PerSlot]; _pieces = new LivePiece[Math.Clamp(n.Pieces, 0, 2048)];
+        _liveTears = new (int, int, Vector3)[_liveMost * TornParts]; _untorn = new LostLimb[_liveTears.Length * 2]; _rest = new RestingPiece[(_pieces.Length + _liveMost) * TornParts]; // every part each could ever hold
         _stillOf = new int[_liveStills]; Array.Fill(_stillOf, -1); _stillAt = new long[_liveStills]; _liveCand = new int[_liveMost * 4]; _liveScore = new float[_liveMost * 4];
         _liveStart = new Pose(skin.Names.Length); _livePrev = new Pose(skin.Names.Length);
     }
@@ -144,7 +152,7 @@ public sealed partial class CrowdPart
         _liveFocus = new Vector2((float)(c.Camera.Focus.X + c.OriginX), (float)(c.Camera.Focus.Z + c.OriginZ)); if (_live is null) return;
         foreach (ref readonly var h in c.Sim.Happenings)
         {
-            if (h.Kind == HappeningKind.Ground) { if (_liveDugN < _liveDug.Length) _liveDug[_liveDugN++] = ((float)h.X, (float)h.Z, h.Size * 2.2f); continue; }
+            if (h.Kind == HappeningKind.Ground) { if (_liveDugN < _liveDug.Length) _liveDug[_liveDugN++] = ((float)h.X, (float)h.Z, h.Size * 2.2f); else _liveDugAll = true; continue; }
             if (h.Kind != HappeningKind.PartOff || _goreLevel == 0 || Find(h.Body) is not (>= 0 and var i) || _slots[i].Live <= 0) continue;
             if (_liveTearN >= _liveTears.Length) { Untorn(h.Body, h.What); continue; } // too many at once: the gore throws this one
             var strength = h.From.Length(); var dir = Vector3.Zero; if (strength > 1e-3f) { var d = h.From / strength; d.Y = Math.Clamp(d.Y, -0.15f, 0.8f); dir = Vector3.Normalize(d); }
@@ -157,10 +165,16 @@ public sealed partial class CrowdPart
     public bool TornLive(int body) => _live is not null && _goreLevel > 0 && Find(body) is >= 0 and var i && _slots[i].Live > 0;
 
     /// <summary>v031-ragdoll: the pieces handed to the gore since it last asked (it throws each as a rigid piece where it lies or flies).</summary>
-    public int TakeRest(Span<RestingPiece> into) { var n = Math.Min(_restN, into.Length); _rest.AsSpan(0, n).CopyTo(into); _restN = 0; return n; }
+    public int TakeRest(Span<RestingPiece> into) => Take(_rest, ref _restN, into);
 
     /// <summary>v031-ragdoll: tears a live ragdoll could not take after all (he stopped being live first, or no piece was free): the gore throws their rigid pieces.</summary>
-    public int TakeUntorn(Span<LostLimb> into) { var n = Math.Min(_untornN, into.Length); _untorn.AsSpan(0, n).CopyTo(into); _untornN = 0; return n; }
+    public int TakeUntorn(Span<LostLimb> into) => Take(_untorn, ref _untornN, into);
+
+    /// <summary>As many of a list as fit, from its front; the rest move up and wait for the next take.</summary>
+    private static int Take<T>(T[] list, ref int count, Span<T> into)
+    {
+        var n = Math.Min(count, into.Length); list.AsSpan(0, n).CopyTo(into); if (n < count) list.AsSpan(n, count - n).CopyTo(list); count -= n; return n;
+    }
 
     /// <summary>v031-ragdoll: the file a crowd kind's gore pieces are cut from, or null.</summary>
     public string? GoreName(int kind) => (uint)kind < (uint)_goreName.Length ? _goreName[kind] : null;
@@ -173,16 +187,17 @@ public sealed partial class CrowdPart
     /// <summary>Each frame, first in Fill (one thread): who starts and stops, the tears, the holds, the obstacles and the world's step.</summary>
     private void LiveFrame()
     {
-        LiveMake(); if (_live is not { } live) { _liveTearN = 0; _liveDugN = 0; return; } live.Tune(RagdollNumbers(_c)); _parity ^= 1; var now = _c.Time; var dt = double.IsNaN(_liveTime) ? 0 : (float)Math.Clamp(now - _liveTime, 0, 0.1); _liveTime = now; _liveDt = dt;
+        LiveMake(); if (_live is not { } live) { _liveTearN = 0; _liveDugN = 0; _liveDugAll = false; return; } live.Tune(RagdollNumbers(_c)); _parity ^= 1; var now = _c.Time; var dt = double.IsNaN(_liveTime) ? 0 : (float)Math.Clamp(now - _liveTime, 0, 0.1); _liveTime = now; _liveDt = dt;
         for (var r = 0; r < _liveMost; r++) if (_liveFree[r] > 0) _liveFree[r] -= dt;
-        for (var d = 0; d < _liveDugN; d++) live.Changed(_liveDug[d].X, _liveDug[d].Z, _liveDug[d].R); _liveDugN = 0;
+        for (var d = 0; d < _liveDugN; d++) live.Changed(_liveDug[d].X, _liveDug[d].Z, _liveDug[d].R); _liveDugN = 0; if (_liveDugAll) { live.ChangedAll(); _liveDugAll = false; }
+        if (_goreLevel == 0) PiecesOff(live); // gore Off: no torn piece is drawn or kept (the men are drawn whole)
         // The tears: each comes away in his ragdoll as a piece (drawn with the parts he lost), else the gore throws it.
         for (var t = 0; t < _liveTearN; t++)
         {
             var (id, part, push) = _liveTears[t]; var i = Find(id);
             if (i < 0 || _slots[i].Live <= 0 || _goreLevel == 0 || !live.Used(_slots[i].Live - 1)) { Untorn(id, part); continue; }
             var r = _slots[i].Live - 1; var had = _slotPiece[r] >= 0; var p = PieceFor(r, i); if (p < 0) { Untorn(id, part); continue; }
-            if (live.Tear(r, part, push)) _pieces[p].Mask |= PieceBits(_slots[i].Kind, part); else if (!had) { _pieces[p].Used = false; _slotPiece[r] = -1; }
+            if (live.Tear(r, part, push)) _pieces[p].Mask |= (ushort)(PieceBits(_slots[i].Kind, part) & ~_liveLostBefore[r]); else if (!had) { _pieces[p].Used = false; _slotPiece[r] = -1; } // never a part he had lost before (its bodies are out of his ragdoll)
         }
         _liveTearN = 0;
         if (_c.Sim.Tick != _liveTick) { _liveTick = _c.Sim.Tick; LiveDecide(live); }
@@ -376,7 +391,7 @@ public sealed partial class CrowdPart
         else { var turn = Tilt(s.Up1) * Facing(s.Yaw1); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation((float)s.X1, s.Y1, (float)s.Z1); }
         var push = new Vector3(s.Vel.X, Math.Clamp(s.Rise, -15, 15), s.Vel.Y); if (!float.IsFinite(push.X + push.Y + push.Z)) push = Vector3.Zero; if (push.Length() > 20) push *= 20 / push.Length(); // the rules' throw, never past the fastest they make
         live.Start(r, _liveStart, _livePrev, Dt, model, push, s.Act == Act.Dead); _slotPiece[r] = -1; _liveHeld[r] = false; _livePartner[r * 2] = _livePartner[r * 2 + 1] = -1;
-        if (_goreLevel > 0) for (var p = 1; p <= 6; p++) if ((s.Lost >> p & 1) != 0) live.Drop(r, p); // what he lost before (the gore threw it then): out of his ragdoll
+        _liveLostBefore[r] = 0; if (_goreLevel > 0) for (var p = 1; p <= TornParts; p++) if ((s.Lost >> p & 1) != 0) { live.Drop(r, p); _liveLostBefore[r] |= (ushort)(1 << p); } // what he lost before (the gore threw it then): out of his ragdoll
         _liveOf[r] = i; s.Live = (short)(r + 1); s.Out = 0; s.LiveFrame = r * PerSlot + _parity; return true;
     }
 
@@ -421,6 +436,17 @@ public sealed partial class CrowdPart
         return -1;
     }
 
+    /// <summary>Gore Off: every torn piece goes, riding, flying alone or kept as a still (the men are drawn whole at gore Off, as the gore drops its own pieces then). A riding piece's
+    /// bodies leave his ragdoll; a slot holding only pieces is freed; a still is given back (LiveDecide frees it).</summary>
+    private void PiecesOff(RagdollLive live)
+    {
+        for (var p = 0; p < _pieces.Length; p++)
+        {
+            ref var q = ref _pieces[p]; if (!q.Used) continue; q.Used = false;
+            if (q.Slot >= 0 && q.Slot < _liveMost && _slotPiece[q.Slot] == p) { live.DropPieces(q.Slot); _slotPiece[q.Slot] = -1; }
+        }
+    }
+
     /// <summary>A piece comes to rest: its pose (live frame <paramref name="frame"/>) is kept as a still of its own, else it goes to the gore where it lies.</summary>
     private void PieceStill(int p, int frame)
     {
@@ -447,7 +473,7 @@ public sealed partial class CrowdPart
     /// <summary>In PlaceOne, right after a live man: the piece torn off him, drawn from his own pose as a second body showing only the parts he lost there. Its frame is kept as his.</summary>
     private void LiveRide(in Slot s, in CrowdPass.Body on)
     {
-        if (s.Live <= 0 || s.Live - 1 >= _slotPiece.Length || _slotPiece[s.Live - 1] is not (>= 0 and var p)) return; ref var q = ref _pieces[p]; if (!q.Riding || q.Mask == 0) return;
+        if (_goreLevel == 0 || s.Live <= 0 || s.Live - 1 >= _slotPiece.Length || _slotPiece[s.Live - 1] is not (>= 0 and var p)) return; ref var q = ref _pieces[p]; if (!q.Riding || q.Mask == 0) return;
         q.X = on.Place.X + _c.OriginX; q.Y = on.Place.Y; q.Z = on.Place.Z + _c.OriginZ; q.Turn = on.Turn; q.Size = on.Place.W; q.Look = on.Look; q.Own = on.OldPlace.W; q.Mud = on.Pose.W; q.Hurt = on.OldPose.W; q.Age = on.Age;
         q.Burnt = on.Lost & 0x0FFF0000u; var r = s.Live - 1; var frame = r * PerSlot + PieceRows + _parity; if (_live is not { } live || _liveSkin is not { } skin || !WritePiece(live, skin, r, p, new Vector3(on.Place.X, on.Place.Y, on.Place.Z), on.Turn, on.Place.W, frame)) return;
         var pose = new Vector3(LiveRows.Encode(frame), 0, 0);
@@ -458,7 +484,7 @@ public sealed partial class CrowdPart
     /// <summary>In Fill, after the bodies: the pieces alone (their rows written from their slot, in their own frame) and at rest (their stills).</summary>
     private void LivePieces()
     {
-        if (_live is not { } live) return;
+        if (_live is not { } live || _goreLevel == 0) return;
         for (var p = 0; p < _pieces.Length; p++)
         {
             ref var q = ref _pieces[p]; if (!q.Used || q.Riding) continue; var at = new Vector3((float)(q.X - _c.OriginX), q.Y, (float)(q.Z - _c.OriginZ)); Vector3 pose;
