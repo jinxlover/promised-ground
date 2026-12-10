@@ -52,7 +52,7 @@ public sealed partial class BattleSim
         if (_eyeR.Length != _houses.Length) { _eyeR = new float[_houses.Length]; _eyeRanged = new bool[_houses.Length]; } var m = _hive;
         foreach (var h in _houses)
         {
-            var r = 0f; var ranged = false; if (h.Used > 0 && h.Able > 0 && !m.Wild[h.I] && m.PlaceOf[h.I] >= 0) { r = 1; for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (!b.Able || Errand(i) is ErrandRun or ErrandDig or ErrandJoin) continue; /* v0.1.2: a messenger or a Tunnel bug away is not the nest's eyes (v0.2.1: nor a Psybug walking to join it) */ ranged |= b.Role is Role.Censer or Role.Taper; var d = (b.X - h.X) * (b.X - h.X) + (b.Z - h.Z) * (b.Z - h.Z); if (d > r * r) r = MathF.Sqrt(d); } }
+            var r = 0f; var ranged = false; if (h.Used > 0 && h.Able > 0 && !m.Wild[h.I] && m.PlaceOf[h.I] >= 0) { r = 1; for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (!b.Able || Errand(i) is ErrandRun or ErrandDig or ErrandJoin or ErrandRegroup) continue; /* v0.1.2: a messenger or a Tunnel bug away is not the nest's eyes (v0.2.1: nor a Psybug walking to join it; v0.3.1: nor a bug of a weak household running in) */ ranged |= b.Role is Role.Censer or Role.Taper; var d = (b.X - h.X) * (b.X - h.X) + (b.Z - h.Z) * (b.Z - h.Z); if (d > r * r) r = MathF.Sqrt(d); } }
             _eyeR[h.I] = r; _eyeRanged[h.I] = ranged;
         }
     }

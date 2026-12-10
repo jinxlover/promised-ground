@@ -7,7 +7,8 @@ namespace Dirtside.Sim.Battle;
 // - A nest with a Psybug with it takes orders anywhere; one without refuses them out of range: its middle, or the order's point, outside every circle (InNestRange: the standing Hive's
 //   link, any standing psy tower's reach). Psybug, Learn and Auto are never refused for range. A wild nest refuses everything.
 // - Every order to a nest but Auto wakes it and holds it (HiveMind.Held: the swarm's own reflexes leave it be); Auto gives it back to the swarm and wakes nothing.
-// - Refusals are keys (BugWhy), worded by the window through data/bug_names.json: reach, wild, room, pay, place, field, far, kind, flame, known, busy, full.
+// - Refusals are keys (BugWhy), worded by the window through data/bug_names.json: reach, wild, room, pay, place, field, far, kind, flame, known, busy, full; v0.3.1 (v031-regroup): gone
+//   (an order to a household whose bugs have just joined another).
 // One thread (orders come between steps; StepJoins, RaiseQueued, OpeningPlayed run in the war's step). Joins: a body's own step, any thread, writes only itself.
 // Nothing here allocates while the war runs.
 public sealed partial class BattleSim
@@ -67,7 +68,7 @@ public sealed partial class BattleSim
     /// <summary>The nest an order is for, if it takes it: not wild, and with a Psybug or inside range (its middle, and with a point, the point). Taken: it wakes and is held. Null: refused.</summary>
     private Household? NestOrder(in Told o, bool point)
     {
-        if (NestOf(o.Group) is not { } h) { _bugWhy = "kind"; return null; } if (h.Able == 0) { _bugWhy = "busy"; return null; } /* all of it underground */ if (Wild(h)) { _bugWhy = "wild"; return null; }
+        if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); return null; } /* v0.3.1 (v031-regroup): its bugs joined another household */ if (h.Able == 0) { _bugWhy = "busy"; return null; } /* all of it underground */ if (Wild(h)) { _bugWhy = "wild"; return null; }
         if (!Reaches(h, o.X, o.Z, point)) { _bugWhy = "reach"; return null; } Take(h); if (_hive.Doing[h.I] == HiveMind.Founding) CallOffFounding(h); return h;
     }
 
@@ -116,14 +117,17 @@ public sealed partial class BattleSim
         return (bx, bz);
     }
 
-    /// <summary>Once a second: each new Psybug walks on by the way map; within bugPlayer.joinReach of its nest's middle it is with the nest.</summary>
+    /// <summary>Once a second: each new Psybug walks on by the way map; within bugPlayer.joinReach of its nest's middle it is with the nest. v0.3.1 (v031-regroup): the bugs of a weak
+    /// household running to the one they joined (ErrandRegroup) the same way; and when the household they walk to has none of its own left, the walkers are it, there and then
+    /// (they don't run on into the fight that killed it; if they are weak, they regroup again).</summary>
     private void StepJoins()
     {
         var w = _w!; if (_joinWay.Length == 0) return; var reach = MathF.Max(1, Bp.JoinReach);
         for (var i = FirstBug; i < _b.Length && i < _errand.Length; i++)
         {
-            if (_errand[i] != ErrandJoin) continue; ref var b = ref _b[i]; if (!b.Able || (uint)b.Group >= (uint)_houses.Length) { _errand[i] = ErrandNone; continue; }
-            var h = _houses[b.Group]; float dx = h.X - b.X, dz = h.Z - b.Z; if (dx * dx + dz * dz < reach * reach) { _errand[i] = ErrandNone; ref var t = ref _task[i]; t.Duty = Duty.Rest; t.Other = -1; Think("A Psybug has joined its nest", b.X, b.Z); continue; }
+            var e = _errand[i]; if (e is not (ErrandJoin or ErrandRegroup)) continue; ref var b = ref _b[i]; if (!b.Able || (uint)b.Group >= (uint)_houses.Length) { _errand[i] = ErrandNone; continue; }
+            var h = _houses[b.Group]; float dx = h.X - b.X, dz = h.Z - b.Z;
+            if (dx * dx + dz * dz < reach * reach || OwnNow(h) == 0) { _errand[i] = ErrandNone; ref var t = ref _task[i]; t.Duty = Duty.Rest; t.Other = -1; if (e == ErrandJoin) Think("A Psybug has joined its nest", b.X, b.Z); continue; }
             _joinWay[i] = 1 + w.Ways.Ask(h.X, h.Z, _tick, b.X, b.Z);
         }
     }
@@ -187,7 +191,7 @@ public sealed partial class BattleSim
     private static string WhyWords(string key) => key switch
     {
         "reach" => "Out of reach", "wild" => "Gone wild", "room" => "No room", "pay" => "Not enough", "place" => "No place to grow it", "field" => "Not a found field", "far" => "Too near another place",
-        "kind" => "Can't be grown", "flame" => "Needs flame first", "known" => "Known already", "busy" => "Busy", "full" => "Queue full", _ => "",
+        "kind" => "Can't be grown", "flame" => "Needs flame first", "known" => "Known already", "busy" => "Busy", "full" => "Queue full", "gone" => "Joined another", _ => "",
     };
 
     /// <summary>The bug player's rules for growing this kind here ("" it may be grown): inside range or near a nest carrying a Psybug, and a free slot of the nearest standing place within

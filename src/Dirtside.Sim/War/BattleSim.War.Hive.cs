@@ -50,11 +50,12 @@ public sealed partial class BattleSim
 
     private readonly float[] _towerX = new float[256], _towerZ = new float[256], _towerR = new float[256]; private int _towerN;
 
-    private bool Linked(Household h)
+    private bool Linked(Household h, bool hop = true)
     {
         var w = _w!; if (w.Hive.Ruin) return false; float dx = h.X - w.Hive.X, dz = h.Z - w.Hive.Z, l = _d.Hive.Link; if (dx * dx + dz * dz < l * l) return true;
         for (var k = 0; k < _towerN; k++) { dx = h.X - _towerX[k]; dz = h.Z - _towerZ[k]; if (dx * dx + dz * dz < _towerR[k] * _towerR[k]) return true; }
-        return HomeBeadles(h) > 0 && _d.Hive.LinkPsybug > 0; // its Psybugs walk with it and carry the link (v0.1.2: not those out running)
+        if (HomeBeadles(h) > 0 && _d.Hive.LinkPsybug > 0) return true; // its Psybugs walk with it and carry the link (v0.1.2: not those out running)
+        return hop && RegroupOf(h.I) is var t and >= 0 && t < _houses.Length && Linked(_houses[t], false); // v0.3.1 (v031-regroup): those of a weak household still to follow are linked while the one they join is (one hop)
     }
 
     private void Towers() { _towerN = 0; foreach (var s in _w!.Buildings) if (s.Side == Side.Bugs && s.Stands && KindOf(s).Does == Purpose.Tower && _towerN < _towerX.Length) { _towerX[_towerN] = s.X; _towerZ[_towerN] = s.Z; _towerR[_towerN++] = KindOf(s).Reach; } }
