@@ -25,7 +25,7 @@ public sealed class OnlinePage(PlayApp app)
     private LobbyLink? _link; private string _name = app.Settings.OnlineName, _say = "", _planet = "1"; private int _side, _chSide, _chSize = Math.Max(0, Array.FindIndex(Sizes, s => s.Name == "standard"));
     private string? _to, _trouble, _noted, _starting; private List<WarNote> _notes = []; private double _notesAt = double.NegativeInfinity;
     // Words made again only when something changes (the link's Version, a second of a clock).
-    private int _wordsOf = -1; private string _header = "", _queue = "", _players = "", _match = "", _matchSides = "", _out = "", _menuLine = ""; private readonly List<(LobbyChallenge Card, string Who, string Sides, string Where)> _cards = [];
+    private int _wordsOf = -1; private readonly List<Row> _rows = []; private string _header = "", _queue = "", _players = "", _match = "", _matchSides = "", _out = "", _menuLine = ""; private readonly List<(LobbyChallenge Card, string Who, string Sides, string Where)> _cards = [];
 
     /// <summary>Connected (or trying to be): the lobby link is there and not closed for good.</summary>
     public bool Live => _link is { Gone: false };
@@ -37,7 +37,9 @@ public sealed class OnlinePage(PlayApp app)
     {
         var n = OnlineData.Now.Names; var name = Wire.CleanName(_name, n.Least, n.Most); if (name is null) { _trouble = LobbyLink.Words(LobbyWhy.BadName, null); return; }
         _name = name; if (app.Settings.OnlineName != name) app.Remember(app.Settings with { OnlineName = name }); _link?.Dispose(); _trouble = _starting = null; _to = null; _say = "";
-        _link = LobbyLink.Open(name); _link.Hidden = IsHidden; _link.Refuse = Refused; _wordsOf = -1; _notesAt = double.NegativeInfinity;
+        try { _link = LobbyLink.Open(name); }
+        catch (Exception e) when (e is UriFormatException or ArgumentException) { _link = null; _trouble = LobbyLink.Words(null, null); GameLog.Say(Area.Game, $"WRONG: online.json's server address can't be used: {e.Message}"); return; } // review 4: a broken address says "No connection."
+        _link.Hidden = IsHidden; _link.Refuse = Refused; _wordsOf = -1; _notesAt = double.NegativeInfinity;
     }
 
     /// <summary>Leaves the lobby (the queue and any challenge go with it).</summary>
@@ -83,7 +85,7 @@ public sealed class OnlinePage(PlayApp app)
     /// <summary>The notes of wars that may be gone on with, read again at most every ten seconds.</summary>
     private void Notes(double now)
     {
-        if (now - _notesAt < 10) return; _notesAt = now; var notes = new List<WarNote>();
+        if (now - _notesAt < 10) return; _notesAt = now; _wordsOf = -1; var notes = new List<WarNote>(); // the rows are made again with the notes read
         try
         {
             if (Directory.Exists(NotesFolder)) foreach (var f in Directory.EnumerateFiles(NotesFolder, "*.json").Take(100))
@@ -98,7 +100,7 @@ public sealed class OnlinePage(PlayApp app)
     private void Hide(string name, bool hide)
     {
         var h = (app.Settings.Hidden ?? []).Where(n => n != name).ToList(); if (hide) h.Add(name); var most = Math.Max(1, OnlineData.Now.Chat.HiddenMost); if (h.Count > most) h.RemoveRange(0, h.Count - most);
-        app.Remember(app.Settings with { Hidden = [.. h] }); if (_link is { } l && hide) { foreach (var c in l.Incoming.Where(c => c.Name == name).ToList()) l.Decline(c); }
+        app.Remember(app.Settings with { Hidden = [.. h] }); _wordsOf = -1; if (_link is { } l && hide) { foreach (var c in l.Incoming.Where(c => c.Name == name).ToList()) l.Decline(c); }
     }
     /// <summary>A challenge declined unseen: from a hidden player, or a Resume this PC would host without the war's save.</summary>
     private bool Refused(LobbyChallenge c) => IsHidden(c.Name) || c.Resume is { } r && Wire.Other(Wire.SideOf(c.Side)) == Side.Humans && !File.Exists(SaveOf(r));
@@ -136,7 +138,10 @@ public sealed class OnlinePage(PlayApp app)
         if (ui.Panel("online door", "", at, new Vector2(380, 0), false))
         {
             ui.Text("Play Online", null, 22); ui.Space(); ui.Text("Name"); NameBox(ui, 220); ui.Space();
-            if (_starting is { } starting) ui.Text(starting, Ui.Glow, 14); // the war is being made; the menu closes when it is ready
+            if (_starting is { } starting) // the war is being made; the menu closes when it is ready. Back (review 1): a war that couldn't be made leaves the page usable again
+            {
+                ui.Text(starting, Ui.Glow, 14); ui.Space(4); if (ui.Button("Back", 120)) { _starting = null; app.Menu.Shown = PlayMenu.Page.None; }
+            }
             else if (_link is { Gone: false } trying)
             {
                 ui.Text(trying.Pipe.State == PipeState.Down ? "No connection. Trying again." : "Connecting.", Ui.Dim, 14); ui.Space(4);
@@ -193,16 +198,15 @@ public sealed class OnlinePage(PlayApp app)
         if (_to is { } to && link.Players.Find(p => p.Id == to) is { } target) Challenging(ui, link, target); else _to = null;
         ui.Text(_players, Ui.Glow, 14);
         ui.Cell(me.Name, 130, Ui.Dim); ui.SameLine(); ui.Cell(SideWord(me.Side), 64, Ui.Dim); ui.SameLine(); ui.Cell(StateWord(me.State), 100, Ui.Dim); ui.SameLine(); ui.Cell("you", 60, Ui.Dim);
-        foreach (var p in link.Players)
+        foreach (var (p, hidden, challengeId, hideId, resumeId, note, save) in _rows)
         {
-            var hidden = IsHidden(p.Name); ui.Cell(p.Name, 130, hidden ? Ui.Dim : Ui.Bone); ui.SameLine(); ui.Cell(SideWord(p.Side), 64, Ui.Dim); ui.SameLine(); ui.Cell(StateWord(p.State), 100, Ui.Dim); ui.SameLine();
+            ui.Cell(p.Name, 130, hidden ? Ui.Dim : Ui.Bone); ui.SameLine(); ui.Cell(SideWord(p.Side), 64, Ui.Dim); ui.SameLine(); ui.Cell(StateWord(p.State), 100, Ui.Dim); ui.SameLine();
             string? off = p.State == LobbyState.War ? "At war" : p.State == LobbyState.Matched || link.Matched is not null ? "Busy" : link.Outgoing is not null ? LobbyLink.Words(LobbyWhy.One, null) : null;
-            if (ui.IdButton("challenge " + p.Id, "Challenge", 96, off)) { _to = p.Id; _chSide = _side == 1 ? 1 : 0; _planet = app.Settings.Planet is { Length: > 0 } pl ? pl : "1"; }
-            ui.SameLine(); if (ui.IdButton("hide " + p.Id, hidden ? "Show" : "Hide", 60)) Hide(p.Name, !hidden);
-            if (_notes.Find(w => w.Opponent == p.Name) is { } note)
+            if (ui.IdButton(challengeId, "Challenge", 96, off)) { _to = p.Id; _chSide = _side == 1 ? 1 : 0; _planet = app.Settings.Planet is { Length: > 0 } pl ? pl : "1"; }
+            ui.SameLine(); if (ui.IdButton(hideId, hidden ? "Show" : "Hide", 60)) Hide(p.Name, !hidden); // the rows are made again next frame
+            if (note is not null)
             {
-                ui.SameLine(); var mine = Wire.SideOf(note.Side); var save = mine != Side.Humans || File.Exists(SaveOf(note.Match));
-                if (ui.IdButton("resume " + p.Id, "Resume", 80, off ?? (save ? null : "The war's save is gone."))) link.Challenge(p.Id, note.Side, note.Planet, note.Size, note.Match);
+                ui.SameLine(); if (ui.IdButton(resumeId, "Resume", 80, off ?? (save ? null : "The war's save is gone."))) link.Challenge(p.Id, note.Side, note.Planet, note.Size, note.Match);
             }
         }
     }
@@ -238,7 +242,17 @@ public sealed class OnlinePage(PlayApp app)
             _cards.Add((k, k.Resume is not null ? $"{k.Name} wants to go on with your war." : $"{k.Name} challenges you.", $"You: {SideName(mine)}. {k.Name}: {SideName(theirs)}.", k.Resume is not null ? $"Planet {k.Planet}" : $"Planet {k.Planet}, {SizeShown(k.Size)}"));
         }
         _menuLine = link.Incoming.Count > 0 ? _cards[^1].Who : "";
+        // The Players rows (review 7): ids, hidden and Resume made here, not each frame for each row.
+        _rows.Clear();
+        foreach (var p in link.Players)
+        {
+            var note = _notes.Find(w => w.Opponent == p.Name); var save = note is not null && (Wire.SideOf(note.Side) != Side.Humans || File.Exists(SaveOf(note.Match)));
+            _rows.Add(new Row(p, IsHidden(p.Name), "challenge " + p.Id, "hide " + p.Id, "resume " + p.Id, note, save));
+        }
     }
+
+    /// <summary>A Players row as drawn: the player, hidden by this PC, its button ids, the note of a war with them (or null) and whether that war's save is here.</summary>
+    private readonly record struct Row(LobbyPlayer P, bool Hidden, string ChallengeId, string HideId, string ResumeId, WarNote? Note, bool Save);
 
     private static string SideName(Side side) => side == Side.Bugs ? "Bugs" : "Humans";
     private static string SideWord(string side) => side switch { Wire.Humans => "Humans", Wire.Bugs => "Bugs", Wire.Either => "Either", _ => "-" };

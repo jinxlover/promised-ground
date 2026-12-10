@@ -34,6 +34,10 @@ public sealed class PlayMenu(PlayApp app)
     private bool AtOnlineWar => app.Setup.Online is { } on && !ReferenceEquals(on, _left) && !Front && app.Link?.State is not (Net.MatchState.Over or Net.MatchState.Closed);
     /// <summary>The online war this player left (it is over for them at once, whatever the link says yet).</summary>
     private Net.OnlineStart? _left;
+    /// <summary>v0.3 (review 2): no saving by hand in an online war, over or not (plan: saving rule; docs/ONLINE.md 9).</summary>
+    private bool CanSave => app.CanSave && app.Setup.Online is null;
+    /// <summary>v0.3 (review 2): the war behind the menu is the online war this player left: no Continue back into it.</summary>
+    private bool LeftWar => app.Setup.Online is { } on && ReferenceEquals(on, _left);
     /// <summary>v0.1.2 (app): the Graphics page shows what is in use again (the player's graphics were put back).</summary>
     public void Graphics() { _scale = app.Settings.RenderScale; _quality = Math.Max(0, Array.IndexOf(Qualities, app.Settings.Quality)); }
     private readonly FieldBook _book = new();
@@ -56,7 +60,7 @@ public sealed class PlayMenu(PlayApp app)
             }
             else
             {
-                if (!Front && B("Continue")) app.Continue(); if (B("New Game")) Turn(Page.NewWar); if (B("Play Online")) Turn(Page.Online); playTop = ui.RowTop; if (B("Spectate battle")) { Lobby.Leave(); app.Spectate(); } if (B("Load")) Turn(Page.Load); if (app.CanSave && B("Save")) Turn(Page.Save); ui.Space(6);
+                if (!Front && !LeftWar && B("Continue")) app.Continue(); if (B("New Game")) Turn(Page.NewWar); if (B("Play Online")) Turn(Page.Online); playTop = ui.RowTop; if (B("Spectate battle")) { Lobby.Leave(); app.Spectate(); } if (B("Load")) Turn(Page.Load); if (CanSave && B("Save")) Turn(Page.Save); ui.Space(6);
                 if (B("Graphics")) Turn(Page.Graphics); if (B("Sound")) Turn(Page.Sound); if (B("Keys")) Turn(Page.Keys); if (B(FieldBook.Title)) Turn(Page.Book); if (B("Credits")) Turn(Page.Credits); ui.Space(6); if (B("Quit")) app.Quit();
             }
         }
@@ -67,7 +71,7 @@ public sealed class PlayMenu(PlayApp app)
         if (Shown != Page.Online && Lobby.MenuLine is { } call) { if (ui.Panel("lobby call", "", new Vector2(left, below), new Vector2(236, 0), false)) { ui.Text(call, Ui.Glow, 14); if (ui.Button("See", 100)) Turn(Page.Online); } ui.EndPanel(); below += 84; } // v0.3: a challenge waits while another page shows
         if (Trouble is { } t) { if (ui.Panel("trouble", "", new Vector2(left, below), new Vector2(236, 0), false)) ui.Text(t, Ui.Glow); ui.EndPanel(); }
         if (_ask != Ask.None) { Asking(ui, new Vector2(left + 252, top)); return; }
-        if (Shown == Page.None) return; var at = new Vector2(left + 252, top); if (Shown == Page.Online) { Lobby.Draw(ui, at); return; } if (Shown == Page.NewWar) { War.Draw(ui, at); return; } if (Shown is Page.Load or Page.Save) { if (Shown == Page.Save && !app.CanSave) Shown = Page.None; else _saves.Draw(ui, at, Shown == Page.Save); return; } if (Shown == Page.Book) { _book.Draw(ui, at, app); return; } var wide = MathF.Min(Shown is Page.Keys or Page.Credits ? 720 : 520, ui.Size.X - at.X - 16);
+        if (Shown == Page.None) return; var at = new Vector2(left + 252, top); if (Shown == Page.Online) { Lobby.Draw(ui, at); return; } if (Shown == Page.NewWar) { War.Draw(ui, at); return; } if (Shown is Page.Load or Page.Save) { if (Shown == Page.Save && !CanSave) Shown = Page.None; else _saves.Draw(ui, at, Shown == Page.Save); return; } if (Shown == Page.Book) { _book.Draw(ui, at, app); return; } var wide = MathF.Min(Shown is Page.Keys or Page.Credits ? 720 : 520, ui.Size.X - at.X - 16);
         if (ui.Panel("page " + Shown, "", at, new Vector2(wide, ui.Size.Y - at.Y - 16), false))
             switch (Shown)
             {

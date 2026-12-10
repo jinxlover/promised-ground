@@ -29,7 +29,7 @@ public sealed class LobbyLink : IDisposable
     public static double Clock => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
     private readonly IPipe _pipe; private readonly string _id; private volatile string _name; private readonly ConcurrentQueue<(LobbyMsg Msg, int On)> _in = new(); private readonly CancellationTokenSource _stop = new(); private readonly Task _loop;
-    private int _helloed; private int _welcomedOn = -1; private readonly Queue<double> _sends = new(), _says = new(); private readonly OnlineData _o = OnlineData.Now;
+    private int _helloed, _dropped; private int _welcomedOn = -1; private bool _disposed; private readonly Queue<double> _sends = new(), _says = new(); private readonly OnlineData _o = OnlineData.Now;
 
     /// <param name="pipe">The connection (a WsPipe; the crash check may give a LoopPipe).</param>
     /// <param name="id">This PC's private id (<see cref="OnlineId"/>).</param>
@@ -98,11 +98,17 @@ public sealed class LobbyLink : IDisposable
     public bool Say(string text)
     {
         var t = Wire.CleanChat(text, _o.Chat.Most); if (t.Length == 0 || !Welcomed) return false;
-        var now = Clock; while (_says.Count > 0 && _says.Peek() < now - _o.Chat.PerSeconds) _says.Dequeue(); if (_says.Count >= _o.Chat.Lines) { Fast(); return false; }
+        // A margin under the lobby's own limit (review 5): it counts by arrival, in fixed windows, so a line fewer in a second longer keeps uneven delays from striking.
+        var now = Clock; while (_says.Count > 0 && _says.Peek() < now - (_o.Chat.PerSeconds + 1)) _says.Dequeue(); if (_says.Count >= Math.Max(1, _o.Chat.Lines - 1)) { Fast(); return false; }
         if (!Send(new LobbyMsg { T = LobbyT.Chat, Text = t })) return false; _says.Enqueue(now); Line(Me!.Name, t, 1); return true;
     }
     public bool Rename(string name) { var n = Wire.CleanName(name, _o.Names.Least, _o.Names.Most); if (n is null) { Fail(LobbyWhy.BadName); return false; } return Send(new LobbyMsg { T = LobbyT.Name, Name = n }); }
-    public bool Queue(string side) => side is Wire.Humans or Wire.Bugs or Wire.Either && Send(new LobbyMsg { T = LobbyT.Queue, Side = side });
+    /// <summary>Joins the queue (or changes side in it). The lobby takes back this player's open challenge and tells only the other player, so it goes here too (review 3).</summary>
+    public bool Queue(string side)
+    {
+        if (side is not (Wire.Humans or Wire.Bugs or Wire.Either) || !Send(new LobbyMsg { T = LobbyT.Queue, Side = side })) return false;
+        if (Outgoing is not null) { Outgoing = null; Version++; } return true;
+    }
     public bool Unqueue() => Send(new LobbyMsg { T = LobbyT.Unqueue });
     /// <summary>A challenge to the player with this handle. Side: the challenger's (humans or bugs). Resume: a saved war's match id (then side, planet and size are that war's).</summary>
     public bool Challenge(string to, string side, string planet, string size, string? resume = null)
@@ -142,6 +148,7 @@ public sealed class LobbyLink : IDisposable
                 while (_pipe.TryTake(out var message))
                 {
                     try { if (message.Text && message.Length <= MostMessage && LobbyMsg.FromJson(message.Span) is { T.Length: > 0 } m) _in.Enqueue((m, _pipe.Opened)); /* the connection it came on: a welcome counts for that one only */ }
+                    catch (Exception e) when (e is not OperationCanceledException) { if (_dropped++ < 3) GameLog.Say(Area.Game, $"WRONG: a lobby message couldn't be read: {e.Message}"); } // one bad message is dropped; the link goes on (review 8)
                     finally { _pipe.Return(message); }
                 }
                 if (_pipe.State == PipeState.Closed) break;
@@ -243,6 +250,11 @@ public sealed class LobbyLink : IDisposable
     }
 
     /// <summary>Leaves the lobby: closes the connection for good (the queue and any challenge go with it).</summary>
-    public void Close() { _pipe.Close("bye"); _stop.Cancel(); }
-    public void Dispose() { Close(); try { _loop.Wait(500); } catch (AggregateException) { } _pipe.Dispose(); _stop.Dispose(); }
+    public void Close() { if (_disposed) return; _pipe.Close("bye"); _stop.Cancel(); }
+    /// <summary>Closes, then lets go of the pipe once the link's task has ended, without waiting for it on the window thread (review 9).</summary>
+    public void Dispose()
+    {
+        if (_disposed) return; Close(); _disposed = true;
+        _loop.ContinueWith(_ => { _pipe.Dispose(); _stop.Dispose(); }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
 }

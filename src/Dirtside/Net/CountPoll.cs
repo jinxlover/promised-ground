@@ -11,7 +11,8 @@ namespace Dirtside.Net;
 /// </summary>
 public sealed class CountPoll : IDisposable
 {
-    private static readonly Lazy<HttpClient> Client = new(() => new HttpClient { Timeout = Timeout.InfiniteTimeSpan });
+    /// <summary>A larger answer than 4096 bytes fails before it is read whole (review 6).</summary>
+    private static readonly Lazy<HttpClient> Client = new(() => new HttpClient { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = 4096 });
     private Task? _asking; private CancellationTokenSource? _stop; private double _next = double.NegativeInfinity, _lastFrame = double.NegativeInfinity; private volatile LobbyCounts? _counts; private LobbyCounts? _wordsOf; private string _words = "";
 
     /// <summary>The newest counts (null: none yet, or the last ask failed).</summary>

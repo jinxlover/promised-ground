@@ -29,4 +29,17 @@ None.
 - WsPipe must hand lobby messages over as `Text = true` (binary ones are ignored) and should close with 1000 on `Close("bye")`/`Close("war")`.
 - The menu's in-war buttons depend on `app.Link.State` turning `Over` or `Closed` after End; after Leave the menu treats that war as over at once.
 - Back to the lobby (end panel) calls `app.Menu.OpenLobby()`: it shows the page and connects with the last name. The finished war stays behind the menu; ending it is PlayApp's (mp-warwin).
+- **SavesApp.CanSave has no online check** (not my file). The menu now hides Save for online wars, but the Settings.Autosave timer and the save on leaving a war (SavesApp.cs:37, :67) still write an online war into the player's own saves. The war track (or the joiner) should add `Setup.Online is null` there unless the host's own automatic save goes through that path.
 - Small gap: pressing New Game's Begin while in the lobby leaves the lobby only when the new war is made; a match found in those seconds would replace it.
+
+## Review fixes (all 9 findings confirmed and fixed)
+1. "Starting the war with X." now has Back, which clears it, so a war that couldn't be made doesn't leave a dead page.
+2. Online wars: no Save button or Save page, over or not; no Continue back into a war you left.
+3. Joining the queue clears your own open challenge (the lobby takes it back and only tells the other player).
+4. A broken server address in online.json says "No connection." instead of crashing (logged).
+5. Chat keeps a margin under the lobby's limit: one line fewer, in a window a second longer.
+6. The count poll refuses answers over 4096 bytes before reading them whole.
+7. Players rows (ids, hidden, Resume note, save check) are made when the lobby, notes or hidden list change, not every frame.
+8. One unreadable lobby message is dropped and logged (first 3); the link goes on.
+9. Leaving the lobby no longer waits on the window thread; the pipe is let go when the link's task ends.
+Build after fixes: 0 errors, no new warnings in my files.
