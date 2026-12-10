@@ -74,6 +74,7 @@ public sealed partial class BattleSim
     private Vector2 BackTo(Squad q, Vector2 here, Vector2 u, out bool clear)
     {
         var w = _w!; clear = false; var ship = new Vector2(w.Ship.X, w.Ship.Z);
+        if (FlagSpot(q, here, u, out var flag)) { clear = true; return flag; } // v0.3.2 (v032-field, G15): the fall-back flag first, while it is safe (BattleSim.War.FallFlag.cs)
         var glue = false; for (var n = 0; n < q.SeenN && !glue; n++) glue = _s[q.Seen[n]].Alive && _s[q.Seen[n]].Kind == CenserKind; var roof = glue ? Math.Clamp(_d.Commands.RoofBonus, 0, 0.9f) : 0; // v0.3.1 (plan 05 L8): a roof counts when Glue bugs are seen
         var again = q.Order == Order.FallBack; var goal = new Vector2(q.GoX, q.GoZ); var past = again ? Vector2.Dot(goal - here, u) + 20 : 15; var best = ship; var bd = float.MaxValue; var behind = 40f;
         foreach (var s in w.Buildings)

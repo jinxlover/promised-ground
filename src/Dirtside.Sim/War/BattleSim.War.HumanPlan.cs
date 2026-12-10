@@ -200,7 +200,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < n.Defences.Length; i++)
         {
             var k = n.Defences[i]; if (k < 0) continue; var d = _d.Buildings[k]; var have = Ours(k, out var pending); if (!Unlocked(d.Needs) || have >= n.DefencesMany[i] || pending > 0) continue;
-            var outside = !NeedsInfluence(d); var h = _d.HumanAi; if (HumanPlaceOut(KeyDefence + i, k, have, 1, outside ? Lined(d) ? h.WireOut : h.DefenceOut : -h.DefenceIn)) return; // v0.3.1 (plan 05 M-o, Q12): wire well out in front (humanAi.wireOut), out of the bugs' throw from the trench
+            var outside = !NeedsInfluence(d); var h = _d.HumanAi; if (HumanPlaceOut(KeyDefence + i, k, have, 1, outside ? Lined(d) ? d.Does == Purpose.Mines ? h.MinesOut : h.WireOut : h.DefenceOut : -h.DefenceIn) /* v0.3.2 (v032-field): mine belts in front of the wire (humanAi.minesOut) */) return; // v0.3.1 (plan 05 M-o, Q12): wire well out in front (humanAi.wireOut), out of the bugs' throw from the trench
         }
     }
 
