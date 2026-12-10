@@ -450,7 +450,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         for (var i = 0; i < MaxFlashes; i++) _flashes[i].Place += by;
     }
 
-    public void Frame(LiveContext c) { Follow(c); _volumes.Now = _particles.Now = c.Time; _bolts.Now = c.Time; _fog.Now = c.Time; _volumes.Wind = _particles.Wind = _fog.Wind = Wind; } // v0.1.7 (item 6): the wind turns
+    public void Frame(LiveContext c) { Follow(c); _volumes.Now = _particles.Now = c.Time; _bolts.Now = c.Time; _fog.Now = c.Time; _volumes.Wind = _particles.Wind = _fog.Wind = Wind; _volumes.Frames = c.Renderer.Look.Frames ?? LiveVolumes.DefaultFrames; } // v0.1.7 (item 6): the wind turns; v0.3.3 (v033-perf 3a): smoke light grids a frame
 
     /// <summary>Muzzle light for the few best-seen guns (Build 4: rockets' motors first, two at most, and the flashes of bursts and launches among the guns); explosions and
     /// fires come after and take the rest.</summary>

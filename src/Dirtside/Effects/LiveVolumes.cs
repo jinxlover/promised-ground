@@ -64,6 +64,12 @@ public sealed class LiveVolumes : VolumePass.IFeed
     public double Now { get; set; }
     /// <summary>track/render-perf: where smoke goes on once its marched cloud fades, gives up its slot, or never had one (null: it just ends).</summary>
     public FogGrid? Fog { get; set; }
+    /// <summary>v0.3.3 (v033-perf 3a): how many light grids are redone a frame (planet.json look.frames), set each frame by the effects.</summary>
+    public Sim.Battle.BattleData.FramesLook Frames { get; set; } = DefaultFrames;
+    public static readonly Sim.Battle.BattleData.FramesLook DefaultFrames = new();
+    // v0.3.3 (v033-perf 3a): this frame's clouds wanting light, made once (one slot each at most).
+    private readonly int[] _newAt = new int[FrameLighting.MaxVolumes], _dueAt = new int[FrameLighting.MaxVolumes];
+    private readonly float[] _newSize = new float[FrameLighting.MaxVolumes], _dueScore = new float[FrameLighting.MaxVolumes], _dueSize = new float[FrameLighting.MaxVolumes];
     public int Dropped { get; private set; }
     public int Most { get; private set; }
     public int Used { get; private set; }
@@ -230,7 +236,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
     public void Fill(in FrameInfo frame, VolumePass pass, Span<VolumePass.VolumeGpu> table, Span<Matrix4x4> toUnit, out uint inUse, out uint relight, ref FrameConstants constants)
     {
         _frame++; _eye = frame.CameraPosition; _pixels = frame.PixelsPerRadian;
-        inUse = relight = 0; int glares = 0, used = 0, budget = 9; float covered = 0;
+        inUse = relight = 0; int glares = 0, used = 0, fresh = 0, due = 0; float covered = 0;
         for (var i = 0; i < _slots.Length; i++)
         {
             ref var s = ref _slots[i]; if (!s.Used) continue;
@@ -272,9 +278,10 @@ public sealed class LiveVolumes : VolumePass.IFeed
                 BoundsMax = new Vector4(Vector3.Max(Vector3.Max(asset.Bounds[a].Max, asset.Bounds[b].Max), new Vector3(0.01f)), step),
             };
             toUnit[i] = world; inUse |= 1u << i;
-            // Light grids: new ones at once, young ones every frame, old ones seldom; a few a frame in all.
+            // Light grids: new ones first, young ones every frame, old ones seldom; a few a frame in all (picked after the loop).
             var every = s.Play == Play.Loop ? 5 : t < 0.5f ? 1 : t < 1.6f ? 2 : t < 4f ? 5 : 9; if (radius < 60) every *= 2; if (s.Thin < 1) every = every * 2 + 1; // dust: its own shadow hardly shows
-            if (s.Lit < 0 || _frame - s.Lit >= every && budget > 0) { relight |= 1u << i; s.Lit = _frame; budget--; }
+            if (s.Lit < 0) { _newAt[fresh] = i; _newSize[fresh++] = radius; }
+            else if (_frame - s.Lit >= every) { _dueAt[due] = i; _dueScore[due] = (_frame - s.Lit) / (float)every; _dueSize[due++] = radius; }
             if (!asset.Burns || s.Light <= 0) continue;
             var e = (asset.Emission[a] * (1 - blend) + asset.Emission[b] * blend) / asset.PeakEmission; if (e < 0.003f) continue;
             Matrix4x4.Invert(world, out var out_); var centre = Vector3.Transform(Vector3.Lerp(asset.HotCentre[a], asset.HotCentre[b], blend), out_) + new Vector3(0, 0.5f * s.Scale, 0);
@@ -283,6 +290,7 @@ public sealed class LiveVolumes : VolumePass.IFeed
             _glare[glares++] = new Glare { Power = power * reach, At = centre, Radius = (s.Play == Play.Loop ? 22f : 34f * asset.BoxMetres.X / 18f) * s.Scale, Colour = Vector3.Lerp(new Vector3(1f, 0.42f, 0.13f), new Vector3(1f, 0.72f, 0.42f), MathF.Min(e * 1.3f, 1f)) * (340f * reach * power) };
         }
         Used = used;
+        Relit(ref inUse, ref relight, fresh, due);
         // The brightest take the lights there are.
         for (var slot = (int)constants.Jitter.W; slot < FrameLighting.MaxPointLights && glares > 0; slot++)
         {
@@ -293,6 +301,38 @@ public sealed class LiveVolumes : VolumePass.IFeed
         // The march no longer switches to half resolution when smoke fills the picture (the jump showed): it always fills a quarter of the
         // pixels a frame and keeps the rest from its own history (VolumePass, volume_composite.comp). How much smoke covers the picture is kept for the log.
         Covered = covered * MathF.PI / (frame.ScreenWidth * (float)frame.ScreenHeight);
+    }
+
+    /// <summary>
+    /// v0.3.3 (v033-perf 3a): which clouds get their light grid redone this frame (each is one pass over a whole grid on the card). New clouds go first,
+    /// biggest on the screen first: the first <see cref="Sim.Battle.BattleData.FramesLook.RelightNew"/> cost nothing, the rest come out of
+    /// <see cref="Sim.Battle.BattleData.FramesLook.Relight"/>. A new cloud left without light is not drawn this frame (its grid still holds the slot's last
+    /// cloud's light); it goes first next frame. Then the clouds most overdue, while the budget lasts; those that wait keep last frame's grid.
+    /// </summary>
+    private void Relit(ref uint inUse, ref uint relight, int fresh, int due)
+    {
+        var budget = Math.Max(0, Frames.Relight); var free = Math.Max(0, Frames.RelightNew);
+        Sort(_newAt, _newSize, _newSize, fresh);
+        for (var j = 0; j < fresh; j++)
+        {
+            var i = _newAt[j];
+            if (j < free || budget-- > 0) { relight |= 1u << i; _slots[i].Lit = _frame; }
+            else inUse &= ~(1u << i);
+        }
+        if (budget <= 0) return;
+        Sort(_dueAt, _dueScore, _dueSize, due);
+        for (var j = 0; j < due && budget > 0; j++, budget--) { var i = _dueAt[j]; relight |= 1u << i; _slots[i].Lit = _frame; }
+    }
+
+    /// <summary>Highest <paramref name="key"/> first, ties bigger <paramref name="size"/> first, then lower slot first (at most 32: an insertion sort, nothing made).</summary>
+    private static void Sort(int[] at, float[] key, float[] size, int n)
+    {
+        for (var a = 1; a < n; a++)
+        {
+            var (ia, ka, sa) = (at[a], key[a], size[a]); var b = a - 1;
+            while (b >= 0 && (key[b] < ka || key[b] == ka && (size[b] < sa || size[b] == sa && at[b] > ia))) { at[b + 1] = at[b]; key[b + 1] = key[b]; size[b + 1] = size[b]; b--; }
+            at[b + 1] = ia; key[b + 1] = ka; size[b + 1] = sa;
+        }
     }
 
     /// <summary>The smoke of <paramref name="s"/> as it will hang: a puff in the fog grid where its cloud is at <paramref name="now"/> (centred a third of the
