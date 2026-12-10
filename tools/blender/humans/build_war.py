@@ -1158,6 +1158,270 @@ def advanced_furnace_ruin(k):
     heap(k, r, .4, zc, 1.2, .8, layers=("brick", "brick", "lumps")); irons(k, r, 1.6, 1.6, 4, cz=zc); scatter(k, r, hw, hd, 10, ("brick", "brick", "concrete"), .5)
 
 
+# ------------------------------------------------------------------------------------------------ v0.3.3 (v033-ages, H02): the ship's sections
+# Each age step brings one section of the ship down from orbit beside it (GAME_BIBLE 8.40): the Quarters (age 2), the Foundry stack (age 3), the Mast (age 4). Pieces of the ship
+# itself: the same black riveted plate, its eight-sided hull (HULL, hull_point), white lining at the cut, one orange panel, a white band over the door, amber light in narrow ports.
+# Each stands on the squat retro bells it landed on, sooted; the ground under it is burnt by the rules (no pad: the landing scorched it). tools/blender/war/build_sections.py builds
+# the falling models from these same functions with FALL set: the bells' mouths hot ("fire", which it paints glowing), nothing else changes, so what falls is what stands.
+# Their nozzles' mouths (data/battle/planet.json look.landing.engines) are the bell spots below (BELLS), at their mouths (y 0).
+
+FALL = False   # True while build_sections.py takes the falling model
+
+
+def bell(k, x, z, top, r=1.0):
+    """A squat retro engine bell standing on its mouth (y 0) up to top, sooted; its throat a short iron collar. Falling (FALL): the mouth's inside burns."""
+    k.soot = .9; n = near(k, 14, 9, 6)
+    k.lathe([(r, 0), (r * .93, top * .3), (r * .66, top * .72), (r * .5, top)], (x, 0, z), (0, 1, 0), "steel", n)
+    k.lathe([(r * .44, top * .97), (r * .84, top * .3), (r * .92, .02)], (x, 0, z), (0, 1, 0), "fire" if FALL else "iron", n)   # the inside, facing in
+    k.cyl((x, top - .05, z), (x, top + .25, z), r * .56, "iron", n)
+    if k.d < 2: k.cyl((x, .02, z), (x, .14, z), r * 1.04, "iron", n, caps=False)   # the mouth's lip
+    k.soot = 0
+
+
+def out_face(k, pts, layer, way, wear=0.0, split=True):
+    """A face turned to look along `way`."""
+    p = [V(q) for q in pts]; n = (p[1] - p[0]).cross(p[2] - p[0]); k.face(p if n.dot(V(way)) >= 0 else p[::-1], layer, wear, split=split)
+
+
+def octagon(hw, hd, c):
+    return [(hw - c, -hd), (hw, -hd + c), (hw, hd - c), (hw - c, hd), (-hw + c, hd), (-hw, hd - c), (-hw, -hd + c), (-hw + c, -hd)]
+
+
+def prism(k, poly, y0, y1, layer, top=None, bottom=True):
+    """Walls round a plan polygon from y0 to y1, its roof, and its belly."""
+    n = len(poly); mx = sum(x for x, _ in poly) / n; mz = sum(z for _, z in poly) / n
+    for i in range(n):
+        (ax, az), (bx, bz) = poly[i], poly[(i + 1) % n]; out_face(k, [(ax, y0, az), (bx, y0, bz), (bx, y1, bz), (ax, y1, az)], layer, ((ax + bx) / 2 - mx, 0, (az + bz) / 2 - mz))
+    if top: out_face(k, [(x, y1, z) for x, z in poly], top, (0, 1, 0), split=k.d < 2)
+    if bottom: out_face(k, [(x, y0, z) for x, z in poly], "plate", (0, -1, 0), split=False)
+
+
+def wall_frame(poly, i, y=0.0):
+    """A frame on side i of a plan polygon: x along it (its middle 0), y up, z out of it. Its half length."""
+    (ax, az), (bx, bz) = poly[i], poly[(i + 1) % len(poly)]; d = V((bx - ax, 0, bz - az)); L = d.length / 2; x = d.normalized(); z = x.cross(V((0, 1, 0)))
+    n = len(poly); mx = sum(p[0] for p in poly) / n; mz = sum(p[1] for p in poly) / n
+    if z.dot(V(((ax + bx) / 2 - mx, 0, (az + bz) / 2 - mz))) < 0: x, z = -x, -z
+    m = Matrix((x, V((0, 1, 0)), z)).transposed().to_4x4(); m.translation = V(((ax + bx) / 2, y, (az + bz) / 2)); return m, L
+
+
+def slits(k, f, L, y0, y1, gap=1.6, w=.3, lit=.5, seed=1):
+    """Narrow amber windows in a row along a wall (frame f, half length L): about `lit` of them lit, the rest dark iron."""
+    r = random.Random(seed); n = max(1, int(2 * L / gap))
+    with k.under(f):
+        for i in range(n):
+            x = -L + (i + .5) * 2 * L / n; lit_ = r.random() < lit; k.box((x, (y0 + y1) / 2, .02), (w + .12, y1 - y0 + .12, .06), "iron", .01, sides="xXyYZ")
+            k.face([(x - w / 2, y0, .06), (x + w / 2, y0, .06), (x + w / 2, y1, .06), (x - w / 2, y1, .06)], "glow" if lit_ else "plate", split=False)
+
+
+def stack(k, x, z, y0, top, r=.8):
+    """An iron stack of the ship's: riveted plate, iron bands, a sooty crown, always smoking."""
+    k.soot = .3; k.lathe([(r * 1.12, 0), (r, .6), (r, top - y0 - .7)], (x, y0, z), (0, 1, 0), "plate", near(k, 14, 9, 6))
+    k.soot = .95; k.lathe([(r, 0), (r * 1.25, .2), (r * 1.25, .55), (r * .85, .6), (r * .78, .25)], (x, top - .7, z), (0, 1, 0), "iron", near(k, 14, 9, 6))
+    if k.d < 2:
+        y = y0 + 2.0
+        while y < top - 1.4: k.cyl((x, y, z), (x, y + .16, z), r * 1.06, "iron", near(k, 14, 9, 6), caps=False); y += 2.8
+    k.soot = 0; k.smoke((x, top + .3, z), r * 1.15, 1.0)
+
+
+# the bells each section stands on (x, z, top, radius): the planet.json look.landing.engines are their mouths (x, 0, z)
+QH = 1.5   # the Quarters' belly above the ground
+BELLS = {"section_quarters": [(sx * 2.9, sz * 10.5, QH, 1.0) for sz in (-1, 1) for sx in (-1, 1)],
+         "section_foundry": [(sx * 5.4, z, 1.6, 1.15) for z in (-5.4, 0.0, 5.4) for sx in (-1, 1)],
+         "section_mast": [(sx * 2.7, sz * 2.7, 1.2, .85) for sz in (-1, 1) for sx in (-1, 1)]}
+QZ0, QZ1, QSX, QSY = -15.4, 13.2, .74, .67   # the Quarters' hull: from the back to the front, its scale across and up (of the ship's HULL)
+
+
+def qpoint(j, z, grow=1.0): return hull_point(j, z, QSX * grow, QSY * grow) + V((0, QH, 0))
+
+
+@build("section_quarters")
+def section_quarters(k):
+    """The Quarters (age 2): a long eight-sided length of the ship's hull, cut from it and landed on four bells: black riveted plate, a white lining showing at both cut
+    ends, rows of small square bunk ports up both flanks with amber light in about half, its own short ramp down from a lit door with the white band over it."""
+    zs = [QZ0, QZ1]
+    for j in range(8): k.face([qpoint(j, zs[0]), qpoint(j + 1, zs[0]), qpoint(j + 1, zs[1]), qpoint(j, zs[1])], "plate")
+    cy = QH + 7.0 * QSY
+    for z, way in ((QZ0, -1), (QZ1, 1)):   # the cut ends: the white lining round a recessed iron bulkhead
+        outer = [qpoint(j, z) for j in range(8)]; inner = [V((p.x * .86, cy + (p.y - cy) * .86, z)) for p in outer]; back = [V((p.x, p.y, z - way * .45)) for p in inner]
+        for j in range(8):
+            q = [outer[j], outer[(j + 1) % 8], inner[(j + 1) % 8], inner[j]]; out_face(k, q, "bone", (0, 0, way), .2)
+            out_face(k, [inner[j], inner[(j + 1) % 8], back[(j + 1) % 8], back[j]], "bone", (V((0, cy, z)) - (inner[j] + inner[(j + 1) % 8]) / 2) + V((0, 0, 0)), .4)
+        out_face(k, back, "plate", (0, 0, way), split=k.d < 2)
+        if k.d < 2:
+            for j in range(8): k.bar(outer[j] + V((0, 0, way * .05)), outer[(j + 1) % 8] + V((0, 0, way * .05)), .34, .16, "iron", up=(0, 0, 1))
+    if k.d < 2:   # bands round the hull every 3.6 m and the long strakes, as the ship's
+        z = QZ0 + 1.8
+        while z < QZ1 - 1:
+            for j in range(8): k.bar(qpoint(j, z, 1.004), qpoint(j + 1, z, 1.004), .3, .12, "iron", up=(0, 0, 1))
+            z += 3.6
+        for j in range(8): k.bar(qpoint(j, QZ0 + .3, 1.006), qpoint(j, QZ1 - .3, 1.006), .26, .12, "iron", up=(0, 0, 1))
+    if k.d == 0:
+        z = QZ0 + 1.8
+        while z < QZ1 - 1:
+            for j in range(8):
+                p, q = qpoint(j, z, 1.01), qpoint(j + 1, z, 1.01); n = V((p.y - q.y, q.x - p.x, 0)).normalized(); n = n if n.dot(V(((p.x + q.x) / 2, (p.y + q.y) / 2 - cy, 0))) > 0 else -n
+                k.rivets([p.lerp(q, t) + n * .07 for t in (.25, .5, .75)], n, .09)
+            z += 3.6
+    # the bunk ports up both flanks: small square shutters, about half lit
+    rnd = random.Random(12)
+    for side in (1, -1):
+        a = V((8.8 * QSX * side, 4.0 * QSY + QH, 0)); b = V((8.2 * QSX * side, 10.5 * QSY + QH, 0)); up = (b - a).normalized(); n = V((up.y * side, -up.x * side, 0)); t = up.cross(n); L = (b - a).length
+        zs_ = [z for z in [QZ0 + 1.3 + 1.15 * i for i in range(30)] if z < QZ1 - 1.2]
+        if k.d == 2:
+            for row in (.3, .7): p = a + up * L * row + n * .06; out_face(k, [p + V((0, -.3, zs_[0])), p + V((0, -.3, zs_[-1])), p + V((0, .3, zs_[-1])), p + V((0, .3, zs_[0]))], "glow" if row < .5 else "iron", n, split=False)
+            continue
+        m3 = Matrix((t, up, n)).transposed()
+        for row in (.22, .5, .78):
+            for z in zs_:
+                m = m3.to_4x4(); m.translation = a + up * L * row + V((0, 0, z)); k.box((0, 0, .035), (.62, .62, .07), "plate", .01, m, sides="xXyYZ")
+                with k.under(m): k.face([(-.2, -.2, .075), (.2, -.2, .075), (.2, .2, .075), (-.2, .2, .075)], "glow" if rnd.random() < .5 else "iron", split=False)
+    # the door: a lit pointed arch in the front bulkhead, the white band over it, a lamp each side, the ramp down to the ground
+    zf = QZ1 - .45 + .02; o = k.lancet(0, 2.6, QH, QH + 3.0, QH + 4.4, near(k, 9, 4, 2)); out_face(k, [p + V((0, 0, zf)) for p in o], "glow", (0, 0, 1), split=False)
+    if k.d < 2: k.arch_rim([p + V((0, 0, zf + .02)) for p in o], .35, .16, "iron")
+    k.box((0, QH + 4.95, zf + .05), (3.6, .45, .1), "bone", .01); k.light((0, QH + 2.0, zf + 1.6), 1.0, 8, .25)
+    for s in (-1, 1): k.lamp((s * 1.9, QH + 3.3, QZ1 + .1), .9)
+    k.box((0, 0, 0), (2.6, .18, math.hypot(16.0 - QZ1, QH) + .2), "plate", .02, at(0, QH / 2, (QZ1 + 16.0) / 2 - .1) @ rot("X", math.degrees(math.atan2(QH, 16.0 - QZ1))))
+    if k.d < 2:
+        for s in (-1, 1): k.bar((s * 1.3, QH + .05, QZ1), (s * 1.3, .1, 15.9), .1, .12, "iron")
+    # the belly: the four bells it came down on, their struts up into the hull
+    for x, z, top, r in BELLS["section_quarters"]:
+        bell(k, x, z, top, r)
+        if k.d < 2:
+            for dz in (-1.4, 1.4): k.bar((x, top - .1, z), (x * 1.18, QH + .02, z + dz), .16, .16, "iron")
+    k.box((0, QH - .12, (QZ0 + QZ1) / 2), (5 * QSX * 2 - .6, .24, QZ1 - QZ0 - 1.0), "iron", .02, sides="xXyzZ")   # the keel plate
+
+
+@ruin("section_quarters")
+def section_quarters_ruin(k):
+    """Its ruin: the hull burst down to its ribs, the white lining showing, the bulkheads standing alone at the ends, two bells knocked over, its plate in heaps."""
+    r = random.Random(33); zs = [QZ0 + (QZ1 - QZ0) * i / 14 for i in range(15)]; tops = [r.uniform(.25, .7) for _ in zs]; cy = QH + 7.0 * QSY
+    for i in range(len(zs) - 1):
+        za, zb = zs[i], zs[i + 1]
+        for j in (7, 0, 1):   # the lower hull stays, broken off at the flanks
+            out_face(k, [qpoint(j, za), qpoint(j + 1, za), qpoint(j + 1, zb), qpoint(j, zb)], "plate", (qpoint(j, za) + qpoint(j + 1, za)) / 2 - V((0, cy, za)))
+        for side, j in ((1, 2), (-1, 7)):   # the flanks broken at a ragged height, the lining showing inside
+            p0, p1 = qpoint(j if side > 0 else 7, za), qpoint(3 if side > 0 else 6, za); q0, q1 = qpoint(j if side > 0 else 7, zb), qpoint(3 if side > 0 else 6, zb)
+            ta, tb = tops[i], tops[i + 1]; pa, qa = p0.lerp(p1, ta), q0.lerp(q1, tb)
+            out_face(k, [p0, q0, qa, pa], "plate", V((side, 0, 0)))
+            if k.d < 2: out_face(k, [p0 - V((side * .2, 0, 0)), q0 - V((side * .2, 0, 0)), qa - V((side * .2, 0, 0)), pa - V((side * .2, 0, 0))], "bone", V((-side, 0, 0)))
+        if k.d < 2 and i % 2 == 0:   # the ribs, bare
+            for j in range(8):
+                if 3 <= j <= 6 and r.random() < .6: continue
+                k.bar(qpoint(j, za, .98), qpoint(j + 1, za, .98), .26, .26, "iron", up=(0, 0, 1))
+    for z, way in ((QZ0, -1), (QZ1, 1)):   # the bulkheads, standing alone, scorched
+        k.soot = .6; outer = [qpoint(j, z) for j in range(8)]; out_face(k, outer, "plate", (0, 0, way), split=k.d < 2); out_face(k, [p + V((0, 0, -way * .3)) for p in outer], "bone", (0, 0, -way), split=k.d < 2); k.soot = 0
+    for i, (x, z, top, rr) in enumerate(BELLS["section_quarters"]):
+        if i in (1, 2): k.soot = .9; k.lathe([(rr, 0), (rr * .93, top * .3), (rr * .66, top * .72), (rr * .5, top)], (x * 1.3, rr * .9, z), (math.sin(i * 2.1), .25, math.cos(i * 2.1)), "steel", near(k, 12, 8, 5)); k.soot = 0
+        else: bell(k, x, z, top, rr)
+    k.soot = .7
+    for c in (-9.0, 0.0, 8.0): heap(k, r, r.uniform(-2.0, 2.0), c, 3.0, 2.0, layers=("plate", "plate", "iron", "bone"))
+    k.soot = 0; irons(k, r, 6, 14, 8); scatter(k, r, 6.5, 15, 22, ("plate", "iron", "bone"), 1.0)
+
+
+FOUNDRY = octagon(7.8, 7.8, 2.5)
+FD0, FD1 = 1.6, 7.2   # the Foundry stack's deck: its belly and its roof
+
+
+@build("section_foundry")
+def section_foundry(k):
+    """The Foundry stack (age 3): the ship's furnace deck, squat and heavy, landed on six bells; two tall stacks in a rank that never stop smoking, pipes down its side,
+    one orange panel at shoulder height, narrow amber windows low down, an iron stair up to its door with the white band over it."""
+    prism(k, FOUNDRY, FD0, FD1, "plate", top="plate")
+    if k.d < 2:   # the bands round it and the roof's iron rim
+        for y in (FD0 + .1, FD0 + 2.9, FD1 - .1):
+            for i in range(8): (ax, az), (bx, bz) = FOUNDRY[i], FOUNDRY[(i + 1) % 8]; k.bar((ax * 1.004, y, az * 1.004), (bx * 1.004, y, bz * 1.004), .26, .12, "iron")
+        for i in range(8):
+            (ax, az) = FOUNDRY[i]; k.bar((ax * 1.004, FD0, az * 1.004), (ax * 1.004, FD1, az * 1.004), .3, .3, "iron")
+    if k.d == 0:
+        for i in range(8):
+            f, L = wall_frame(FOUNDRY, i, 0)
+            with k.under(f): k.rivets([(x, y, .08) for x in [-L + .4 + j * .8 for j in range(int(2 * L / .8))] for y in (FD0 + .35, FD1 - .35)], (0, 0, 1), .08)
+    for i in range(8):   # narrow amber windows low down on every face but the door's
+        f, L = wall_frame(FOUNDRY, i, 0)
+        if i != 3 and L > 1.2: slits(k, f, L - .5, FD0 + .9, FD0 + 2.4, 1.5 if k.d == 0 else 3.0, .32, .55, 40 + i)
+    # the door face (+Z): an iron stair up to a lit door, the white band over it, the orange valve beside it at a man's shoulder
+    f, L = wall_frame(FOUNDRY, 3, 0); door(k, f, 0, 1.8, 3.0, FD0); band(k, f, 0, FD0 + 3.55, 2.6); valve(k, f, 2.6, FD0 + .4)
+    k.light((0, FD0 + 1.6, 7.8 + 1.0), .9, 7, .25); iron_stair(k, (0, 0, 9.3), (0, FD0, 7.85), 1.2)
+    # the two stacks in a rank, and the pipes from them down its side to the ground
+    for x in (-3.0, 3.0): k.cyl((x, FD1, -2.4), (x, FD1 + .6, -2.4), 1.3, "iron", near(k, 14, 9, 6)); stack(k, x, -2.4, FD1 + .6, 24.0, .9)
+    if k.d < 2:
+        for s in (-1, 1): k.pipe([(s * 3.0, FD1 + 2.2, -1.5), (s * 3.0, FD1 + 2.2, 3.2), (s * 6.0, FD1 + 2.2, 3.2), (s * 8.25, FD1 - 1.0, 3.2), (s * 8.25, .25, 3.2)], .28, "rust", near(k, 12, 8, 6))
+    k.box((0, FD1 + .5, 3.0), (4.0, 1.0, 2.4), "plate", .02, sides="xXYzZ"); k.box((0, FD1 + 1.05, 3.0), (4.2, .1, 2.6), "iron", .01)   # the hatch house on the roof
+    for x, z, top, r in BELLS["section_foundry"]:
+        bell(k, x, z, top, r)
+
+
+@ruin("section_foundry")
+def section_foundry_ruin(k):
+    """Its ruin: the deck burst open and down at one side, both stacks fallen across it and broken, the bells under it crushed outward."""
+    r = random.Random(44); top = [FD0 + r.uniform(1.0, 3.5) for _ in range(8)]
+    for i in range(8):
+        (ax, az), (bx, bz) = FOUNDRY[i], FOUNDRY[(i + 1) % 8]; k.soot = .55
+        out_face(k, [(ax, FD0 * .5, az), (bx, FD0 * .5, bz), (bx, top[(i + 1) % 8], bz), (ax, top[i], az)], "plate", ((ax + bx) / 2, 0, (az + bz) / 2))
+        if k.d < 2: out_face(k, [(ax * .97, FD0 * .5, az * .97), (bx * .97, FD0 * .5, bz * .97), (bx * .97, top[(i + 1) % 8] - .3, bz * .97), (ax * .97, top[i] - .3, az * .97)], "bone", (-(ax + bx) / 2, 0, -(az + bz) / 2))
+    k.soot = .8; out_face(k, [(x, FD0 * .5 + .02, z) for x, z in FOUNDRY], "plate", (0, 1, 0), split=k.d < 2)
+    fallen_chimney(k, r, -6.0, -4.0, 11.0, 15, .9); fallen_chimney(k, r, -3.0, 4.5, 9.0, -20, .9); k.soot = .7
+    heap(k, r, 3.0, -2.0, 3.4, 2.4, layers=("plate", "iron", "plate", "rust")); heap(k, r, -2.0, 0.5, 2.4, 1.6, layers=("plate", "iron", "rust"))
+    for i, (x, z, t, rr) in enumerate(BELLS["section_foundry"]):
+        if i % 2: k.soot = .9; k.lathe([(rr, 0), (rr * .93, t * .3), (rr * .66, t * .72), (rr * .5, t)], (x * 1.15, rr * .9, z), (x / abs(x), .2, .3), "steel", near(k, 12, 8, 5)); k.soot = 0
+    k.soot = 0; irons(k, r, 7, 7, 8); scatter(k, r, 8, 8, 20, ("plate", "iron", "rust"), 1.0)
+
+
+MAST = octagon(4.0, 4.0, 1.3)
+MD0, MD1, MTOP = 1.2, 4.4, 40.0   # the Mast's deck (belly, roof) and the tip of its lattice
+
+
+@build("section_mast")
+def section_mast(k):
+    """The Mast (age 4): the ship's relay and lamp mast on a plated deck landed on four bells: a 40 m iron lattice, stay wires to four anchor blocks, hard bright floodlights
+    on two rings, a long plain white cloth with one orange band at the top (no emblem, no lettering), a beacon at the tip."""
+    prism(k, MAST, MD0, MD1, "plate", top="plate")
+    if k.d < 2:
+        for y in (MD0 + .1, MD1 - .1):
+            for i in range(8): (ax, az), (bx, bz) = MAST[i], MAST[(i + 1) % 8]; k.bar((ax * 1.005, y, az * 1.005), (bx * 1.005, y, bz * 1.005), .22, .12, "iron")
+    for i in range(8):
+        f, L = wall_frame(MAST, i, 0)
+        if i == 3: door(k, f, 0, 1.4, 2.4, MD0); band(k, f, 0, MD0 + 2.85, 2.0); valve(k, f, 1.25, MD0 + .3)
+        elif i % 2 == 0: slits(k, f, L - .3, MD0 + .7, MD0 + 2.2, 1.4, .28, .6, 60 + i)
+    iron_stair(k, (0, 0, 5.15), (0, MD0, 4.05), 1.0); k.lamp((1.0, MD0 + 2.4, 4.05), .8)
+    with k.under(at(0, MD1, 0)): lattice(k, 0, 0, MTOP - MD1, 2.8, .7, "iron")
+    w = lambda y: (2.8 + (.7 - 2.8) * (y - MD1) / (MTOP - MD1)) / 2   # the lattice's half width at a height
+    for y, n in ((20.0, 4), (31.0, 4)):   # the two rings of floodlights: a grate ring and hard lamps facing out
+        hw = w(y) + .6
+        if k.d < 2:
+            for i in range(4): a, b = [(-hw, -hw), (hw, -hw), (hw, hw), (-hw, hw)][i], [(-hw, -hw), (hw, -hw), (hw, hw), (-hw, hw)][(i + 1) % 4]; k.bar((a[0], y, a[1]), (b[0], y, b[1]), .08, .12, "iron")
+            deck(k, -hw, hw, -hw, hw, y, edge=False)
+        for i in range(n):
+            a = i * math.pi / 2 + math.pi / 4; x, z = math.sin(a) * (hw + .1), math.cos(a) * (hw + .1); m = at(x, y + .45, z) @ rot("Y", math.degrees(a))
+            k.box((0, 0, 0), (.7, .55, .5), "iron", .02, m); k.face([m @ V(p) for p in ((-.28, -.2, .26), (.28, -.2, .26), (.28, .2, .26), (-.28, .2, .26))], "glow", split=False)
+            k.light((x + math.sin(a) * .8, y + .4, z + math.cos(a) * .8), 2.2, 26, 1.0)
+    for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)):   # stay wires to the anchor blocks at its corners
+        ax, az = sx * 4.3, sz * 4.3; k.box((ax, .3, az), (1.0, .6, 1.0), "concrete", .04, sides="xXYzZ")
+        if k.d < 2: k.bar((ax, .6, az), (sx * w(30.0), 30.0, sz * w(30.0)), .04, .04, "iron"); k.bar((ax, .6, az), (sx * w(16.0), 16.0, sz * w(16.0)), .04, .04, "iron")
+    # the cloth: a yard near the top, a long plain white cloth hanging from it, one orange band across its top
+    yy = MTOP - 4.0; k.bar((-w(yy), yy, 0), (3.4, yy, 0), .12, .12, "iron"); cx = 2.6
+    k.box((cx, yy - .55, 0), (1.5, 1.0, .04), "orange", 0, sides="zZ"); k.box((cx, yy - 1.05 - 5.0, 0), (1.5, 10.0, .04), "bone", 0, sides="zZ")
+    if k.d < 2: k.bar((cx - .75, yy - 11.1, 0), (cx + .75, yy - 11.1, 0), .06, .06, "iron")
+    k.cyl((0, MTOP, 0), (0, MTOP + 1.2, 0), .12, "iron", 6); k.box((0, MTOP + 1.35, 0), (.35, .35, .35), "glow", .02); k.light((0, MTOP + 1.4, 0), 1.6, 18, 1.0)   # the beacon
+    for x, z, top, r in BELLS["section_mast"]:
+        bell(k, x, z, top, r)
+
+
+@ruin("section_mast")
+def section_mast_ruin(k):
+    """Its ruin: the deck torn open, the lattice folded over at its foot and lying crumpled over the deck in bent lengths, the cloth down in the ash, the wires slack."""
+    r = random.Random(55); top = [MD0 + r.uniform(.4, 2.4) for _ in range(8)]; k.soot = .55
+    for i in range(8):
+        (ax, az), (bx, bz) = MAST[i], MAST[(i + 1) % 8]; out_face(k, [(ax, .3, az), (bx, .3, bz), (bx, top[(i + 1) % 8], bz), (ax, top[i], az)], "plate", ((ax + bx) / 2, 0, (az + bz) / 2))
+    out_face(k, [(x, .35, z) for x, z in MAST], "plate", (0, 1, 0), split=k.d < 2); k.soot = 0
+    with k.under(at(0, .35, 0)): lattice(k, 0, 0, 6.0, 2.8, 2.4, "iron", 4)   # the stump
+    for i, (x0, z0, yaw, tilt, L) in enumerate(((0, 0, 30, 70, 7.0), (.8, -.6, -60, 84, 6.0), (-.8, .7, 150, 80, 5.5))):   # bent lengths lying over the deck
+        with k.under(at(x0, 2.0 + i * .9, z0) @ rot("Y", yaw) @ rot("X", tilt) @ at(0, -L / 2, 0)): lattice(k, 0, 0, L, 1.6, 1.2, "iron", 4)
+    k.box((0, 0, 0), (1.5, .05, 7.0), "bone", 0, at(2.2, .45, -.5) @ rot("Y", 20) @ rot("Z", 6)); k.box((0, 0, 0), (1.5, .06, 1.0), "orange", 0, at(.4, .46, -3.6) @ rot("Y", 20))
+    for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)): k.box((sx * 4.3, .3, sz * 4.3), (1.0, .6, 1.0), "concrete", .04, sides="xXYzZ")
+    k.soot = .7; heap(k, r, -1.5, -2.0, 1.8, 1.2, layers=("plate", "iron", "plate")); k.soot = 0; irons(k, r, 4, 4, 6); scatter(k, r, 4.5, 4.5, 12, ("plate", "iron"), .8)
+
+
 # ------------------------------------------------------------------------------------------------ writing and checking
 
 EXTRA = {"bunker_roof"}   # pieces that are not war kinds of their own
@@ -1362,6 +1626,6 @@ def main():
 
 
 ORDER = ["ammo_works", "ship", "mine", "farm", "depot", "repair_depot", "hand_furnace", "bunker", "hospital", "gun_works", "howitzer_pit", "mortar_pit", "fitting_hall",
-         "listening_post", "advanced_furnace"]   # v0.1.2 (warart): the powered kinds went with power; the advanced furnace burns coal
+         "listening_post", "advanced_furnace", "section_quarters", "section_foundry", "section_mast"]   # v0.1.2 (warart): the powered kinds went with power; the advanced furnace burns coal. v0.3.3 (v033-ages): the ship's sections
 
 if __name__ == "__main__": main()
