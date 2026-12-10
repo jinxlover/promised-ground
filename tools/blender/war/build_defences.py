@@ -14,8 +14,15 @@ build   writes into DIR (default assets/places):
           barbed_wire_picket.place                the corkscrew picket alone, for the end of a line
           tank_traps_standing.place               the existing tank_trap model on a small iron foot
           tank_traps_thrown.place                 one thrown aside: on its side out of the row, a rail bent, its foot torn
+          v0.3.2 (v032-field, GAME_BIBLE 8.33):
+          land_mine_armed.place                   a dished iron mine 0.33 m across, its cap and three prongs, an orange band, sunk in a ring of turned earth
+          land_mine_found.place                   the same mine with the earth clawed back on one side, scratch grooves, a spill of crumbs (the bugs know of it)
+          land_mine_hole.place                    the empty scrape a Biter leaves, its earth thrown out one way
+          fallback_flag.place                     our fall-back flag: a 3 m iron stake at a lean, our flag strip flying from it (it swings), a weight bar at its foot
+          flare_rising.place                      a flare going up: the iron canister, its tail a burning white star on a short streak (glows by the instance's light)
+          flare_hanging.place                     a flare hanging: the canister on four cords under a small round chute of pale cloth, the star burning under it
         The spotlight's head names its pieces and pivots ("pieces", "yokeAt", "lampAt"); the wire's and traps' pieces name their states.
-card    building.spotlight.png, building.barbed_wire.png, building.tank_traps.png into DIR (default assets/ui/cards), as build_war.py card.
+card    building.spotlight.png, building.barbed_wire.png, building.tank_traps.png, building.land_mines.png into DIR (default assets/ui/cards), as build_war.py card.
 render  shape renders on grey ground (front34, and the stages row for the spotlight), as build_war.py render.
 
 Space as every place: metres, X right, Y up, Z out of the front (+Z). Budgets: tools/blender/check_assets.py PLACE_CLASS.
@@ -26,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.jo
 import build_war as bw  # noqa: E402
 import check_assets as ca  # noqa: E402
 import kit  # noqa: E402
-from kit import Kit, V, at, rot  # noqa: E402
+from kit import Kit, V, at, rot, SWING  # noqa: E402
 from mathutils import Matrix  # noqa: E402
 
 near = bw.near
@@ -336,6 +343,100 @@ def traps_rows(k):
     with k.under(at(3.7, 0, 1.4) @ rot("Y", -30)): tank_traps_thrown(k)
 
 
+# ------------------------------------------------------------------------------------------------ v0.3.2 (v032-field): land mines, the fall-back flag, flares
+
+def mine_disc(k, lift=0.0, tilt=0.0):
+    """The mine: a dished iron disc 0.33 m across, its top 3.5 cm over the ground (sunk two thirds), a pressure cap with three short prongs, an orange arming band."""
+    n = near(k, 18, 12, 7)
+    with k.under(at(0, lift, 0) @ rot("X", tilt)):
+        k.lathe([(0, -.06), (.15, -.06), (.165, -.045), (.165, .005), (.14, .03), (.05, .027), (.045, .035)], (0, 0, 0), (0, 1, 0), "iron", n)
+        k.lathe([(.1665, -.02), (.1665, -.003)], (0, 0, 0), (0, 1, 0), "orange", n)
+        if k.d < 2:
+            k.cyl((0, .03, 0), (0, .052, 0), .038, "steel", near(k, 10, 8, 5))
+            for i in range(3):
+                a = i * 2 * math.pi / 3; k.cyl((math.cos(a) * .018, .05, math.sin(a) * .018), (math.cos(a) * .022, .08, math.sin(a) * .022), .005, "steel", 4)
+        if k.d == 0: k.rivets([V((math.cos(a) * .12, .03, math.sin(a) * .12)) for a in [i * math.pi / 3 for i in range(6)]], (0, 1, 0), .01)
+
+
+def earth_ring(k, inner=.17, arc=None):
+    """The ring of turned earth round a sunk mine (arc: only part of it, the rest clawed away)."""
+    k.lathe([(.42, 0), (.33, .02), (.24, .045), (inner, .035), (inner - .003, .005)], (0, 0, 0), (0, 1, 0), "earth", near(k, 18, 12, 7), arc=arc)
+
+
+def crumbs(k, seed, cx, cz, spread, many):
+    r = random.Random(seed)
+    for _ in range(near(k, many, many // 2, 2)):
+        x, z = cx + r.uniform(-spread, spread), cz + r.uniform(-spread * .6, spread * .6); s = r.uniform(.025, .06)
+        k.box((x, s * .4, z), (s, s * .8, s * 1.1), "earth", 0, rot("Y", r.uniform(0, 90)))
+
+
+def land_mine_armed(k):
+    earth_ring(k); mine_disc(k)
+
+
+def land_mine_found(k):
+    """Found: the earth clawed back on one side (+X), the disc lifted a little and tipped, deep scratch grooves and a spill of crumbs."""
+    earth_ring(k, arc=(math.pi * .35, math.pi * 1.65)); mine_disc(k, lift=.02, tilt=8)
+    k.soot = .85
+    for i in range(near(k, 4, 3, 1)):
+        z = -.09 + i * .06; k.box((.36, .006, z), (.34, .012, .018), "earth", 0, rot("Y", 6 - i * 4))   # the scratches, dark fresh earth
+    k.soot = 0; crumbs(k, 3, .5, 0, .14, 10)
+
+
+def land_mine_hole(k):
+    """The empty scrape: a dark dished patch where it lay, the ring broken where it came out, its earth thrown out one way (+X)."""
+    k.soot = .9; k.lathe([(.2, 0), (0, .004)], (0, .004, 0), (0, 1, 0), "earth", near(k, 14, 10, 6))   # the dark scrape, fresh earth
+    if k.d < 2:
+        for i in range(3): k.box((.3, .006, -.06 + i * .06), (.3, .012, .016), "earth", 0, rot("Y", -5 + i * 5))
+    k.soot = 0; earth_ring(k, inner=.2, arc=(math.pi * .4, math.pi * 1.6)); crumbs(k, 5, .45, .05, .18, 14)
+
+
+FLAG_TOP = (.35, 3.0, 0.0)
+
+
+def fallback_flag(k):
+    """Our fall-back flag: a 3 m iron stake driven in at a lean, our flag strip (black, a white band, an orange edge, as our_flag on the stacks) flying from its top, a small iron weight
+    bar at its foot. The strip swings about the stake."""
+    k.cyl((-.03, -.3, 0), FLAG_TOP, .035, "iron", near(k, 8, 6, 4)); k.cyl((-.04, 0, 0), (-.03, .12, 0), .06, "iron", near(k, 8, 6, 4))   # the stake and the collar it was driven by
+    k.box((.25, .04, .12), (.36, .06, .07), "iron", .01, rot("Y", 25)); k.box((.0, .02, 0), (.5, .04, .5), "earth", 0)   # the weight bar; the trodden earth
+    k.moving(SWING, FLAG_TOP, (.11, 1, 0), .55, .22)
+    n = near(k, 10, 5, 2); w = .36; L = 1.5; x0 = FLAG_TOP[0]; y0 = FLAG_TOP[1] - .04
+    for i in range(n):
+        a0, a1 = L * i / n, L * (i + 1) / n; s0, s1 = .09 * math.sin(i * 1.1) * i / n, .09 * math.sin((i + 1) * 1.1) * (i + 1) / n; d0, d1 = -.05 * a0, -.05 * a1   # it droops and ripples to its end
+        for b0, b1, lay in ((0, .05, "orange"), (.05, .15, "belt"), (.15, .21, "bone"), (.21, .31, "belt"), (.31, w, "orange")):
+            q = [V((x0 + a0, y0 - b0 + d0, s0)), V((x0 + a1, y0 - b0 + d1, s1)), V((x0 + a1, y0 - b1 + d1, s1)), V((x0 + a0, y0 - b1 + d0, s0))]
+            k.face(q, lay, 0.0, uv=[(a0, b0), (a1, b0), (a1, b1), (a0, b1)], normals=[V((0, 0, 1))] * 4)
+            k.face(q[::-1], lay, 0.0, uv=[(a0, b1), (a1, b1), (a1, b0), (a0, b0)], normals=[V((0, 0, -1))] * 4)
+    k.still()
+
+
+def flare_star(k, y, r):
+    """The burning star: a white self-lit ball (the glow layer shines by the instance's light)."""
+    k.lathe([(0, -r), (r * .7, -r * .7), (r, 0), (r * .7, r * .7), (0, r)], (0, y, 0), (0, 1, 0), "glow", near(k, 10, 8, 5))
+
+
+def flare_rising(k):
+    """A flare going up (+Y): the canister, its burning tail and a short bright streak under it."""
+    k.cyl((0, 0, 0), (0, .25, 0), .035, "iron", near(k, 10, 8, 5)); k.cyl((0, .25, 0), (0, .27, 0), .03, "steel", near(k, 8, 6, 4))
+    flare_star(k, -.05, .1); k.lathe([(0, -1.6), (.05, -.6), (.07, -.1), (0, -.02)], (0, 0, 0), (0, 1, 0), "glow", near(k, 8, 6, 4))
+
+
+def flare_hanging(k):
+    """A flare hanging: the canister on four cords under a small round chute of pale cloth (seen from below too), the star burning under it."""
+    k.cyl((0, 0, 0), (0, .25, 0), .035, "iron", near(k, 10, 8, 5)); flare_star(k, -.06, .12)
+    prof = [(.65, 1.15), (.55, 1.35), (.33, 1.5), (0, 1.55)]; nn = near(k, 14, 10, 6)
+    k.lathe(prof, (0, 0, 0), (0, 1, 0), "bone", nn); k.lathe([(r, t - .01) for r, t in prof][::-1], (0, 0, 0), (0, 1, 0), "bone", nn)   # its top, and its inside seen from the ground
+    for i in range(4):
+        a = i * math.pi / 2 + math.pi / 4; k.bar((0, .26, 0), (math.cos(a) * .62, 1.15, math.sin(a) * .62), .008, .008, "belt")
+
+
+def mines_belt(k):
+    """For the card: a short staggered double row on a strip of turned earth, one mine half dug out."""
+    k.box((0, .01, 0), (3.0, .02, 1.8), "earth", 0)   # the mines drawn larger than life (1.7x) so they read on a card
+    for x, z, found in ((-1.0, -.42, False), (.55, -.42, False), (-.25, .45, False), (1.15, .45, True)):
+        with k.under(at(x, .02, z) @ rot("Y", x * 40) @ Matrix.Scale(1.7, 4)): (land_mine_found if found else land_mine_armed)(k)
+
+
 # ------------------------------------------------------------------------------------------------ writing, cards
 
 PLACES = {"spotlight": (spotlight, {"pieces": {"yoke": "spotlight_yoke", "lamp": "spotlight_lamp", "shutters": "spotlight_shutters"}, "yokeAt": list(YOKE_AT), "lampAt": list(LAMP_AT),
@@ -343,10 +444,13 @@ PLACES = {"spotlight": (spotlight, {"pieces": {"yoke": "spotlight_yoke", "lamp":
           "spotlight_ruin": (spotlight_ruin, None), "spotlight_yoke": (spotlight_yoke, None), "spotlight_lamp": (spotlight_lamp, None), "spotlight_shutters": (spotlight_shutters, None),
           "barbed_wire_whole": (barbed_wire_whole, {"state": 0, "length": 3.0}), "barbed_wire_sagging": (barbed_wire_sagging, {"state": 1, "length": 3.0}),
           "barbed_wire_cut": (barbed_wire_cut, {"state": 2, "length": 3.0}), "barbed_wire_flat": (barbed_wire_flat, {"state": 3, "length": 3.0}), "barbed_wire_picket": (barbed_wire_picket, None),
-          "tank_traps_standing": (tank_traps_standing, {"state": 0}), "tank_traps_thrown": (tank_traps_thrown, {"state": 1})}
+          "tank_traps_standing": (tank_traps_standing, {"state": 0}), "tank_traps_thrown": (tank_traps_thrown, {"state": 1}),
+          # v0.3.2 (v032-field): the mines' three states (the rules' piece states 1-2, 8, 7), the fall-back flag, the flare rising and hanging
+          "land_mine_armed": (land_mine_armed, {"state": 1}), "land_mine_found": (land_mine_found, {"state": 8}), "land_mine_hole": (land_mine_hole, {"state": 7}),
+          "fallback_flag": (fallback_flag, None), "flare_rising": (flare_rising, None), "flare_hanging": (flare_hanging, None)}
 bw.KINDS["spotlight"] = [spotlight_whole, spotlight_ruin]
-CARDS = {"building.spotlight": "spotlight", "building.barbed_wire": "_wire_line", "building.tank_traps": "_traps_rows"}
-bw.KINDS["_wire_line"] = [wire_line, None]; bw.KINDS["_traps_rows"] = [traps_rows, None]
+CARDS = {"building.spotlight": "spotlight", "building.barbed_wire": "_wire_line", "building.tank_traps": "_traps_rows", "building.land_mines": "_mines_belt"}
+bw.KINDS["_wire_line"] = [wire_line, None]; bw.KINDS["_traps_rows"] = [traps_rows, None]; bw.KINDS["_mines_belt"] = [mines_belt, None]
 
 
 def main():
@@ -372,6 +476,13 @@ def main():
         for i, n in enumerate(("barbed_wire_whole", "barbed_wire_sagging", "barbed_wire_cut", "barbed_wire_flat", "tank_traps_standing", "tank_traps_thrown")):
             bw.to_mesh(bw.kit_of(PLACES[n][0]), n, mats, ((i % 4) * 4.0 - 6, 0, (i // 4) * -4.0))
         bw.shoot(cam, os.path.join(pics, f"lines_r{rnd}_states.png"), (0, .5, -2), 25, 35, 18, (1800, 1000))
+    elif what == "fieldrender":   # v0.3.2 (v032-field): the field pieces side by side for a look (mines close up, the flag, the flares)
+        cam = bw.stage(); mats = bw.bb.materials(); rnd = opt("--round", "1")
+        for i, n in enumerate(("land_mine_armed", "land_mine_found", "land_mine_hole")): bw.to_mesh(bw.kit_of(PLACES[n][0]), n, mats, (i * 1.0 - 1.0, 0, 0))
+        bw.shoot(cam, os.path.join(pics, f"mines_r{rnd}_states.png"), (0, .05, 0), 30, 35, 3.4, (1400, 800))
+        for o in [o for o in bpy.data.objects if o.name in ("land_mine_armed", "land_mine_found", "land_mine_hole")]: bpy.data.objects.remove(o)
+        for i, n in enumerate(("fallback_flag", "flare_rising", "flare_hanging")): bw.to_mesh(bw.kit_of(PLACES[n][0]), n, mats, (i * 2.6 - 2.6, 0, 0))
+        bw.shoot(cam, os.path.join(pics, f"flag_flares_r{rnd}.png"), (0, 1.5, 0), 30, 12, 8.5, (1400, 900))
     sys.stdout.flush(); os._exit(0)
 
 
