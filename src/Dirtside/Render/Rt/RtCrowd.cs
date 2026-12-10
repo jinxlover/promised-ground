@@ -358,6 +358,7 @@ public sealed unsafe class RtCrowd : IDisposable
         for (var i = 0; i < count; i++)
         {
             var key = keys[i]; if (key == None || _stamp[i] == _frame) continue; var k = key / Lods;
+            if ((bodies[i].Lost & Dirtside.Crowd.CrowdPass.PieceBit) != 0) continue; // v0.3.1 (v031-ragdoll): a torn piece has no posed mesh of its own (only a hero is skinned exactly, crowdLost and all)
             if (_kinds[k].Joints == 1) { if (_rigid[k] == 0 || _kinds[k].Radius * bodies[i].Place.W < SmallestRigid) continue; }
             else if (_poses[k] is null) continue;
             _list[n++] = i;
