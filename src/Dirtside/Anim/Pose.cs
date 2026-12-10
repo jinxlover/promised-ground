@@ -106,6 +106,29 @@ public sealed class Pose(int boneCount)
         }
     }
 
+    /// <summary>
+    /// v0.3.2 (v032-ragdoll): the pose a live frame's rows hold (<see cref="LiveRows"/>: skin matrices, three rows a joint), back as local turns and the root's place: joint = Bind *
+    /// skin, local = joint * inverse(parent's joint). Translations stay the rest ones (a live pose never stretches a bone). A body thrown again from where it lay starts from this, so
+    /// it never snaps back to its death clip first. False (the pose untouched) when the frame is missing or a row is not a turn.
+    /// </summary>
+    public static bool FromSkin(Skeleton skeleton, int frame, Pose into)
+    {
+        var n = skeleton.Names.Length; var data = LiveRows.Data; var o = frame * LiveRows.Stride; if (frame < 0 || n > LiveRows.Joints || into.Local.Length != n || o + n * 3 > data.Length) return false;
+        Span<Matrix4x4> joint = stackalloc Matrix4x4[n]; var inverseBind = skeleton.InverseBind;
+        for (var j = 0; j < n; j++)
+        {
+            var (a, b, c) = (data[o + j * 3], data[o + j * 3 + 1], data[o + j * 3 + 2]); var skin = new Matrix4x4(a.X, b.X, c.X, 0, a.Y, b.Y, c.Y, 0, a.Z, b.Z, c.Z, 0, a.W, b.W, c.W, 1);
+            if (!Matrix4x4.Invert(inverseBind[j], out var bind)) return false; joint[j] = bind * skin;
+        }
+        for (var j = 0; j < n; j++)
+        {
+            var p = skeleton.Parents[j]; var local = joint[j]; if (p >= 0) { if (!Matrix4x4.Invert(joint[p], out var up)) return false; local = joint[j] * up; }
+            var q = Quaternion.CreateFromRotationMatrix(local); if (!float.IsFinite(q.X + q.Y + q.Z + q.W) || q.LengthSquared() < 1e-6f) return false;
+            into.Local[j] = Quaternion.Normalize(q); if (p < 0) into.Root = local.Translation;
+        }
+        into.Translation = null; return float.IsFinite(into.Root.X + into.Root.Y + into.Root.Z);
+    }
+
     /// <summary>Skinning matrices: InverseBind * joint (v_posed = v_bind * skin, blended by the vertex weights).</summary>
     public static void SkinMatrices(Skeleton skeleton, Pose pose, Span<Matrix4x4> into)
     {

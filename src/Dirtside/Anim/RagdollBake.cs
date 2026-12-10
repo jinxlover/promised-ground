@@ -288,7 +288,8 @@ public static class RagdollBake
 
     /// <summary>v0.3.1 (v031-melee, plan 07 D.2): one ragdoll body, the bake's and the live ragdolls' alike: its capsules (world points of the pose it is made in) as a compound in its
     /// bone's frame, at <paramref name="origin"/> turned <paramref name="rotation"/>, in collision group <paramref name="group"/> (sub-group: its place in Ragdoll.Bodies), moving.</summary>
-    internal static J.Body BuildBody(J.BodyInterface bodies, Ragdoll.Capsule[] capsules, Vector3 origin, Quaternion rotation, J.GroupFilterTable filter, uint sub, uint group, Vector3 velocity, Vector3 spin, List<IDisposable> keep, ushort layer = MovingLayer)
+    /// v0.3.2 (v032-ragdoll): <paramref name="density"/> (kg/m3) of its shapes; 0 leaves Jolt's own (1000), as the men's and the bake's bodies have it.
+    internal static J.Body BuildBody(J.BodyInterface bodies, Ragdoll.Capsule[] capsules, Vector3 origin, Quaternion rotation, J.GroupFilterTable filter, uint sub, uint group, Vector3 velocity, Vector3 spin, List<IDisposable> keep, ushort layer = MovingLayer, float density = 0)
     {
         var inverse = Quaternion.Conjugate(rotation);
         var compound = J.StaticCompoundShapeSettings.Create();
@@ -301,13 +302,13 @@ public static class RagdollBake
             if (length < 1e-4f)
             {
                 var sphere = J.SphereShapeSettings.Create(c.Radius);
-                keep.Add(sphere);
+                keep.Add(sphere); if (density > 0) sphere.SetDensity(density);
                 compound.AddShape(V((a + e) / 2f), JQuat.Identity, sphere);
             }
             else
             {
                 var capsule = J.CapsuleShapeSettings.Create(length / 2f, c.Radius);
-                keep.Add(capsule);
+                keep.Add(capsule); if (density > 0) capsule.SetDensity(density);
                 compound.AddShape(V((a + e) / 2f), Q(FromTo(Vector3.UnitY, (e - a) / length)), capsule);
             }
         }
@@ -329,11 +330,13 @@ public static class RagdollBake
 
     /// <summary>v0.3.1 (v031-melee, plan 07 D.2): the joint of body <paramref name="def"/> to its parent, the bake's and the live ragdolls' alike, from the joints' world turns and places
     /// (<paramref name="q0"/>, <paramref name="p0"/>) of the pose it is made in; the hinges' anatomical axes from the rest pose. Not yet added to the system.</summary>
-    internal static J.TwoBodyConstraint BuildJoint(Ragdoll.BodyDef def, int parentBone, int bone, Vector3[] p0, Quaternion[] q0, Quaternion[] restQ, Vector3[] restP, int tipBone, J.Body parent, J.Body child, J.MotorSettings? motor, List<IDisposable> keep, out float hingeStart)
+    /// v0.3.2 (v032-ragdoll): a bug's rig gives <paramref name="twistAxis"/> where a body has no tip joint (the abdomen's end), and <paramref name="hingeAxis"/>, the way its knee or elbow
+    /// bends, so no man's number decides a bug's joint. Null for the men and the bake: as before.
+    internal static J.TwoBodyConstraint BuildJoint(Ragdoll.BodyDef def, int parentBone, int bone, Vector3[] p0, Quaternion[] q0, Quaternion[] restQ, Vector3[] restP, int tipBone, J.Body parent, J.Body child, J.MotorSettings? motor, List<IDisposable> keep, out float hingeStart, Vector3? twistAxis = null, Vector3? hingeAxis = null)
     {
         hingeStart = 0;
         var pivot = V(p0[bone]);
-        var twist = Vector3.Normalize(p0[tipBone] - p0[bone]);
+        var twist = twistAxis is { } given ? Vector3.Normalize(given) : Vector3.Normalize(p0[tipBone] - p0[bone]);
         if (motor is { } mk) keep.Add(mk);
         if (def.Joint == Ragdoll.JointKind.SwingTwist)
         {
@@ -355,7 +358,7 @@ public static class RagdollBake
             return s.Create(parent, child);
         }
         var u = Vector3.Normalize(p0[bone] - p0[parentBone]);
-        var anatomical = HingeAxis(def.Joint, parentBone, bone, restQ, restP, q0[parentBone]);
+        var anatomical = hingeAxis is { } bends ? Vector3.Normalize(bends) : HingeAxis(def.Joint, parentBone, bone, restQ, restP, q0[parentBone]);
         var flexion = Flexion(u, twist, anatomical);
         var axis = flexion > Rad(15f) ? Vector3.Normalize(Vector3.Cross(u, twist)) : Vector3.Normalize(anatomical - u * Vector3.Dot(anatomical, u));
         var n1 = Vector3.Normalize(u - axis * Vector3.Dot(u, axis));
