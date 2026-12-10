@@ -26,9 +26,20 @@ Branch `track/v031-bugmove` from `c13d6a56`, worktree `E:/Dirtside-data/wt/v031-
 - `bodies.json`: medbug appends `bug_chrism` after `bug_guard`; keep these speeds and add the comma.
 - Hole (the 22% fold dodge) is gone: every small bug's dash end is that pick now.
 - Clip rate check (section 4): fastest dash 7.4 x 1.45 = 10.7 m/s against the Blade bug's run clip (5.0 m/s, size 0.92 to 1.08): at most 2.33x, under the 2.4x cap. Others at most 1.8x. No gait change needed.
-- Fixed in code, as the plan gives them (not data): horns over the last 120 m, hold point arrive 60 m, hold point refine 40 m, memory radius 300 m, rally arrive 30 m, leg time limits 40 s / 60 s, wounded look for a Medbug within 120 m, shock cover within 12 m, hold-band cover within 40 m.
+- Fixed in code, as the plan gives them (not data): hold point arrive 60 m, hold point refine 40 m, memory radius 300 m, shock cover within 12 m, hold-band cover within 40 m. (Horns, rally and leg limits, the wounded's numbers, the pick and cover weights moved to data in the review fixes.)
 - Hive nests other than the attack's (defending, probes) hold but don't fall back (the Hive's Defend would resend them at once).
 - Crash-check parts for the lead's one check: plan 03 section 6 (danger maps, wills, NextX/NextZ/DiedAt saved; near map not).
+
+## Review fixes (after the reviewer's pass)
+- **Dead carried again, scouts keep their place.** The fall-back line had swallowed the Porters' and bearers' `Burial` call and the scouts' skip into its comment (`Houses.cs` Ask). Both are back, before the fall-back line.
+- **Falling back runs away, not at the guns.** While a fall back runs, the household's way map now leads to the rally point (leg 1) or the new side (leg 3), not to the attack aim (`War.cs` Ask).
+- **Horns open over the whole stretch.** A lone household's bug heads for a point `front.close` metres further along its own horn, near enough to walk there itself, so the aim's way map no longer pulls it to the middle (`Houses.cs` Front).
+- **Waiting beside a crowded man settles.** A bug waiting in cover keeps waiting while he is still crowded and within `crowd.back`, and keeps him in reach (`Bugs.cs` Fights, Sense).
+- **A pushed stop ends** (`stride.yield`): it goes on to its next dash.
+- **No swerve near tunnel mouths and doors:** a 4 m "narrow map" stamped once a second from open bug holes, burrow mouths and building door ports (`Danger.cs`).
+- **Prey reads no live body:** who the others lean on is marked in the snapshot (`_leanOn`, in `StrideSnap`).
+- **Numbers to data** (tactics.json `bugs`, with settings lines): `stride.oddReach, offWay, breakHurt`; `front.hornStretch, hornSpread`; `hurt.medbug, rear, cover, within, hold`; `cover.crater, lip, wreck, dip`; `will.rallyNear, rallyWait, roundLeast, roundMost, viaNear, viaWait`.
+- Still as before: a Porter whose target is far from the household's map aim follows that map (older than this track).
 
 ## Needs the owner
 - Nothing to download. On the two-PC online try, after a big attack, send the host's log line "Online: N frames sent in the last minute...".

@@ -28,6 +28,43 @@ public sealed partial class BattleSim
 
     private BattleData.DangerData Dgr => _d.Danger;
 
+    // ---- v0.3.1 (03 A.3): the narrow map: 4 m squares within stride.narrow of an open tunnel mouth (a bug hole, a burrow's mouth) or a building's door, where bugs don't swerve.
+    // Stamped again once a second on the war's thread; bodies only read it.
+    private const float NarrowCell = 4;
+    [Save.Made("v0.3.1: stamped again from the buildings within a second")] private byte[] _narrow = [];
+    [Save.Made("v0.3.1: the narrow map")] private int _narrowSide;
+    /// <summary>v0.3.1 (03 B.5): by body: a man the others lean on (a medic, an engineer, a launcher, a man carrying something), marked in SnapBodies so a bug's Prey reads no live body.</summary>
+    [Save.Made("v0.3.1: marked again in every snapshot")] private bool[] _leanOn = [];
+
+    /// <summary>Once a second, one thread: the narrow map, stamped afresh.</summary>
+    private void StampNarrow()
+    {
+        var half = _g.Half; var side = Math.Max(1, (int)MathF.Ceiling(2 * half / NarrowCell)); if (_narrowSide != side || _narrow.Length != side * side) { _narrowSide = side; _narrow = new byte[side * side]; } else Array.Clear(_narrow);
+        var r = Sd.Narrow; if (r <= 0 || _w is null) return;
+        foreach (var s in _w.Buildings)
+        {
+            if (s.Ruin || s.Built < 1) continue; var d = KindOf(s);
+            if (d.Name == "bug_hole") { Stamp(s.X, s.Z, r + MathF.Max(d.HalfWide, d.HalfDeep)); continue; }
+            if (d.Ports is null) continue; float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw);
+            foreach (var p in d.Ports) if (p.Kind == "door") Stamp(s.X + p.X * c + p.Z * n, s.Z - p.X * n + p.Z * c, r);
+        }
+        foreach (var m in _burrows) Stamp(m.MouthX, m.MouthZ, r);
+    }
+
+    private void Stamp(float x, float z, float r)
+    {
+        var half = _g.Half; var reach = r + NarrowCell * 0.71f; int x0 = Math.Max(0, (int)((x - reach + half) / NarrowCell)), x1 = Math.Min(_narrowSide - 1, (int)((x + reach + half) / NarrowCell));
+        int z0 = Math.Max(0, (int)((z - reach + half) / NarrowCell)), z1 = Math.Min(_narrowSide - 1, (int)((z + reach + half) / NarrowCell));
+        for (var cz = z0; cz <= z1; cz++) for (var cx = x0; cx <= x1; cx++) { float dx = (cx + 0.5f) * NarrowCell - half - x, dz = (cz + 0.5f) * NarrowCell - half - z; if (dx * dx + dz * dz <= reach * reach) _narrow[cz * _narrowSide + cx] = 1; }
+    }
+
+    /// <summary>Within stride.narrow of a tunnel mouth or a door (the narrow map). Any thread: reads only.</summary>
+    private bool NarrowAt(float x, float z)
+    {
+        if (_narrowSide == 0) return false; var half = _g.Half; int cx = (int)((x + half) / NarrowCell), cz = (int)((z + half) / NarrowCell);
+        return (uint)cx < (uint)_narrowSide && (uint)cz < (uint)_narrowSide && _narrow[cz * _narrowSide + cx] != 0;
+    }
+
     /// <summary>Sizes the maps for this planet when they are first wanted (a new war, or a loaded one whose save lacked them). One thread.</summary>
     private void SizeDanger()
     {
@@ -115,6 +152,7 @@ public sealed partial class BattleSim
     /// (so a save carries only what is still remembered).</summary>
     private void StepDanger()
     {
+        if (_leanOn.Length != _b.Length) _leanOn = new bool[_b.Length]; if (_tick % ISimView.TicksPerSecond == 11 || _narrowSide == 0) StampNarrow(); // v0.3.1 (03 A.3, B.5)
         if (!DangerReady) { if (_w is not null && _tick % ISimView.TicksPerSecond == 0) SizeDanger(); return; }
         if (_pageSq.Length > 0)
         {

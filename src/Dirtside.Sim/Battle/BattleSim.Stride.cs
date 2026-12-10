@@ -79,14 +79,14 @@ public sealed partial class BattleSim
         // The stop at the end of the dash: it brakes over bugs.stride.brake and stands (in cover if the dash ended there: lower in the hit rule). Pushed hard by those behind, it moves on.
         var since = into - dashT; var sp = MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ); var want = since < s.Brake && s.Brake > 0 ? sp * (1 - since / s.Brake) : 0; float wx = 0, wz = 0; if (want > 0 && sp > 0.01f) { wx = b.VX / sp * want; wz = b.VZ / sp * want; }
         float x0 = b.X, z0 = b.Z; _strideStop = true; try { Move(i, ref b, wx, wz, want > 0); } finally { _strideStop = false; }
-        var pushed = want <= 0 && (b.X - x0) * (b.X - x0) + (b.Z - z0) * (b.Z - z0) > s.Yield * Dt * s.Yield * Dt;
+        var pushed = want <= 0 && (b.X - x0) * (b.X - x0) + (b.Z - z0) * (b.Z - z0) > s.Yield * Dt * s.Yield * Dt; if (pushed) b.Stride &= unchecked((byte)~StStops); // the stop ends: on to the next dash's end from the next tick
         var stopLen = beat - dashT; Do(ref b, pushed || stopLen < 0.2f ? Act.Run : (b.Stride & StGoCover) != 0 ? Act.TakeCover : Act.Idle); return true;
     }
 
     /// <summary>A new beat on the full clock: the promised end becomes this dash's end (or a new one is picked when there is none to keep), and the dash after it is picked and promised.</summary>
     private void NewDash(int i, ref Body b, Household h, BattleData.KindData k, float run, float ux, float uz, int n, float beat, float side, float lean, float stop, float dashT, bool fire)
     {
-        var len = DashSpeed(k, run, stop, lean, dashT) * dashT; var breakAway = b.Hurt > 0.6f; var skit = k.Skitter;
+        var len = DashSpeed(k, run, stop, lean, dashT) * dashT; var breakAway = b.Hurt > Sd.BreakHurt; var skit = k.Skitter;
         var keep = (b.Stride & (StFull | StNext)) == (StFull | StNext) && (b.NextX - b.X) * (b.NextX - b.X) + (b.NextZ - b.Z) * (b.NextZ - b.Z) < (len * 1.8f + 4) * (len * 1.8f + 4);
         bool cover; float gx, gz; if (keep) { gx = b.NextX; gz = b.NextZ; cover = (b.Stride & StNextCover) != 0; } else cover = Pick(b, h, b.X, b.Z, ux, uz, side, lean, len, breakAway, out gx, out gz);
         b.GoX = gx; b.GoZ = gz; var stop1 = StopShare(b, n + 1, skit); var dashT1 = beat * (1 - stop1); var len1 = DashSpeed(k, run, stop1, lean, dashT1) * dashT1; var side1 = Flips(b, n + 1) ? -side : side;
@@ -96,7 +96,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>B.3: where a dash from fx, fz ends: stride.picks points at stride.reach metres along the way, inside the lean, each scored by the danger there less cover.weight × its cover
-    /// (with a small cost for leaving the way); points that can't be walked to are dropped. Breaking away (just hurt): away from the worst gun it knows that sees it, at one of
+    /// (less stride.offWay for each radian off the lean; every other pick stride.oddReach as far); points that can't be walked to are dropped. Breaking away (hurt past stride.breakHurt): away from the worst gun it knows that sees it, at one of
     /// stride.breakAngles to either side; with none known, square to its run. True: the end is in cover.</summary>
     private bool Pick(in Body b, Household h, float fx, float fz, float ux, float uz, float side, float lean, float len, bool breakAway, out float px, out float pz)
     {
@@ -109,8 +109,8 @@ public sealed partial class BattleSim
         var picks = Math.Clamp(s.Picks, 1, 8); var best = -1e9f; px = fx; pz = fz; var found = false; var bestCover = false; var cw = (_d.Bugs.Cover ?? NoCoverWeight).Weight;
         for (var j = 0; j < picks; j++)
         {
-            var a = side * (picks == 1 ? spread : spread * (1 - 2f * j / (picks - 1))); var dist = Math.Clamp(r * (j % 2 == 0 ? 1 : 0.8f), r0, MathF.Max(r0, r1)); float hx = bx, hz = bz; Rot(ref hx, ref hz, a);
-            float cx = fx + hx * dist, cz = fz + hz * dist; if (!Walkable(fx, fz, cx, cz, dist)) continue; var cover = CoverAt(h, cx, cz, worst); var score = -DangerAt(h, cx, cz) + cw * cover - 0.25f * MathF.Abs(a - side * spread);
+            var a = side * (picks == 1 ? spread : spread * (1 - 2f * j / (picks - 1))); var dist = Math.Clamp(r * (j % 2 == 0 ? 1 : s.OddReach), r0, MathF.Max(r0, r1)); float hx = bx, hz = bz; Rot(ref hx, ref hz, a);
+            float cx = fx + hx * dist, cz = fz + hz * dist; if (!Walkable(fx, fz, cx, cz, dist)) continue; var cover = CoverAt(h, cx, cz, worst); var score = -DangerAt(h, cx, cz) + cw * cover - s.OffWay * MathF.Abs(a - side * spread);
             if (score > best) { best = score; px = cx; pz = cz; found = true; bestCover = cover >= 0.5f; }
         }
         if (!found) { var r2 = MathF.Min(r, 4); float cx = fx + ux * r2, cz = fz + uz * r2; if (Walkable(fx, fz, cx, cz, r2)) { px = cx; pz = cz; } }
@@ -129,21 +129,22 @@ public sealed partial class BattleSim
         return _g.Walk(x, z) - _g.Walk(fx, fz) <= Sd.Steepest * MathF.Max(1, dist);
     }
 
-    /// <summary>Within stride.narrow of a ford, a wall or doorway to either side, or wire ahead (its gap): no swerve.</summary>
+    /// <summary>Within stride.narrow of a ford, a tunnel mouth or a building's door (the narrow map, BattleSim.War.Danger.cs), a wall to either side, or wire ahead (its gap): no swerve.</summary>
     private bool Narrow(float x, float z, float ux, float uz)
     {
-        if (_w is null) return false; var r = Sd.Narrow; if (r <= 0) return false; if (_g.Water(x, z) > 0.05f) return true;
+        if (_w is null) return false; var r = Sd.Narrow; if (r <= 0) return false; if (_g.Water(x, z) > 0.05f || NarrowAt(x, z)) return true;
         return _g.Stuck(x + uz * r, z - ux * r) || _g.Stuck(x - uz * r, z + ux * r) || WireCost(x + ux * r, z + uz * r) > 0;
     }
 
-    /// <summary>B.3: how much cover a place gives (no new map): out of sight of the worst known gun that sees it (the old Hole test, only when such a gun is known: 1), down in a crater (0.6),
-    /// under a trench's lip (0.5), against one of our wrecks or a dead Tunnel or Shield bug of theirs (0.7: their own wrecks are cover first; a dash that passes close hugs them).</summary>
+    /// <summary>B.3: how much cover a place gives (no new map): out of sight of the worst known gun that sees it (the old Hole test, only when such a gun is known: 1), down in a crater deeper
+    /// than cover.dip (cover.crater), under a trench's lip (cover.lip), against one of our wrecks or a dead Tunnel or Shield bug of theirs (cover.wreck: their own wrecks are cover first; a dash
+    /// that passes close hugs them).</summary>
     private float CoverAt(Household h, float x, float z, int worst)
     {
-        var c = 0f; var y = _g.Walk(x, z); if (worst >= 0) { var l = _g.Lookout[worst]; if (!_g.Clear(l.X, l.Y, l.Z, x, y + 0.55f, z, 0.5f)) c += 1; }
-        var rim = (_g.Walk(x + 2.5f, z) + _g.Walk(x - 2.5f, z) + _g.Walk(x, z + 2.5f) + _g.Walk(x, z - 2.5f)) * 0.25f; if (rim - y > 0.35f) c += 0.6f;
-        if (_w is not null && !_g.Dug(x, z) && (_g.Dug(x + 2, z) || _g.Dug(x - 2, z) || _g.Dug(x, z + 2) || _g.Dug(x, z - 2))) c += 0.5f;
-        if (Beside(x, z, 3)) c += 0.7f; return c;
+        var cv = _d.Bugs.Cover ?? NoCoverWeight; var c = 0f; var y = _g.Walk(x, z); if (worst >= 0) { var l = _g.Lookout[worst]; if (!_g.Clear(l.X, l.Y, l.Z, x, y + 0.55f, z, 0.5f)) c += 1; }
+        var rim = (_g.Walk(x + 2.5f, z) + _g.Walk(x - 2.5f, z) + _g.Walk(x, z + 2.5f) + _g.Walk(x, z - 2.5f)) * 0.25f; if (rim - y > cv.Dip) c += cv.Crater;
+        if (_w is not null && !_g.Dug(x, z) && (_g.Dug(x + 2, z) || _g.Dug(x - 2, z) || _g.Dug(x, z + 2) || _g.Dug(x, z - 2))) c += cv.Lip;
+        if (Beside(x, z, 3)) c += cv.Wreck; return c;
     }
 
     /// <summary>A wreck of ours or a dead Tunnel or Shield bug of theirs within so many metres of the place.</summary>
@@ -186,6 +187,7 @@ public sealed partial class BattleSim
     /// next dash; on the weave: the rest of the beat and the next beat's lean. Off the clock: zeros (Meets keeps the straight-line guess). Parallel pieces: writes only s.</summary>
     partial void StrideSnap(int i, ref Body b, ref Snap s)
     {
+        if ((uint)i < (uint)_leanOn.Length) _leanOn[i] = b.Side == Side.Humans && (b.Role is Role.Medic or Role.Engineer or Role.Launcher || b.Load != 0 && b.Role is not (Role.Driver or Role.Hand)); // for Prey (03 B.5): bodies read the snapshot
         s.LegLeft = s.StopLeft = s.NextVX = s.NextVZ = 0; if (b.Side != Side.Bugs || (b.Stride & StOn) == 0 || b.Act == Act.Dead || b.Gone || b.Move != 0) return;
         BeatOf(b, out var beat, out var n, out var into); var sp = MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ);
         if ((b.Stride & StFull) == 0)

@@ -65,13 +65,13 @@ public sealed partial class BattleSim
     /// <summary>Feels and looks about: who is close enough to fight, and, for some, where people are.</summary>
     private void Sense(int i, ref Body b, Household h, ref Task t)
     {
-        if (b.Role is Role.Porter or Role.Chrism || _w is not null && !h.Awake) return; /* v0.3.1 (contract): a Medbug never fights */ var forcedMove = h.Forced && t.Duty != Duty.Attack; /* v0.3.1 (06 B.2, built by v031-bugmove): a charged Move bites only what blocks it; a charged Attack fights everything at the point */ var reach = forcedMove ? 1.2f : t.Duty == Duty.Attack ? b.Rushed || b.InTrench || h.Forced ? 15 : 9 : t.Duty == Duty.Back ? 1.2f : 3.5f; if (b.Role is Role.Beadle or Role.Censer or Role.Taper) reach = 3; else if (!forcedMove && _tick - h.StungAt < 100 && t.Duty is not (Duty.Back or Duty.Leave or Duty.Carry or Duty.Scout)) reach = MathF.Max(reach, _d.Commands.Sting); b.Threat = _w is not null && !Wild(h) ? Prey(b.X, b.Z, reach) : Closest(b.X, b.Z, reach, Side.Humans, true); /* v0.3.1 (03 B.5): the man the others depend on first */ if (b.Threat >= 0 && _cloudN > 0 && Smoked(b.X, b.Z, _s[b.Threat].X, _s[b.Threat].Z)) b.Threat = -1; if (b.Threat < 0 && t.Duty == Duty.Attack && b.Slot % 4 == 0) b.Threat = Closest(b.X, b.Z, 3, Side.Humans, false); if (b.Threat < 0 && _w is not null && Wild(h)) b.Threat = Closest(b.X, b.Z, reach, Side.Bugs, true, notGroup: b.Group); // hive: a wild nest fights any bug of another nest it meets
+        if (b.Role is Role.Porter or Role.Chrism || _w is not null && !h.Awake) return; /* v0.3.1 (contract): a Medbug never fights */ var forcedMove = h.Forced && t.Duty != Duty.Attack; /* v0.3.1 (06 B.2, built by v031-bugmove): a charged Move bites only what blocks it; a charged Attack fights everything at the point */ var reach = forcedMove ? 1.2f : t.Duty == Duty.Attack ? b.Rushed || b.InTrench || h.Forced ? 15 : 9 : t.Duty == Duty.Back ? 1.2f : 3.5f; if (b.HoldWhy == HoldQueue) reach = MathF.Max(reach, (_d.Bugs.Crowd ?? NoCrowdCover).Back + 1); /* v0.3.1 (03 A.6): waiting in cover beside a crowded man, it keeps him */ if (b.Role is Role.Beadle or Role.Censer or Role.Taper) reach = 3; else if (!forcedMove && _tick - h.StungAt < 100 && t.Duty is not (Duty.Back or Duty.Leave or Duty.Carry or Duty.Scout)) reach = MathF.Max(reach, _d.Commands.Sting); b.Threat = _w is not null && !Wild(h) ? Prey(b.X, b.Z, reach) : Closest(b.X, b.Z, reach, Side.Humans, true); /* v0.3.1 (03 B.5): the man the others depend on first */ if (b.Threat >= 0 && _cloudN > 0 && Smoked(b.X, b.Z, _s[b.Threat].X, _s[b.Threat].Z)) b.Threat = -1; if (b.Threat < 0 && t.Duty == Duty.Attack && b.Slot % 4 == 0) b.Threat = Closest(b.X, b.Z, 3, Side.Humans, false); if (b.Threat < 0 && _w is not null && Wild(h)) b.Threat = Closest(b.X, b.Z, reach, Side.Bugs, true, notGroup: b.Group); // hive: a wild nest fights any bug of another nest it meets
         if (b.Slot % 6 != 0 && b.State != 1) return; var m = _g.Seen(b.X, b.Z); b.SawGun |= b.State == 1 ? m & _firedLast : 0; m &= ~b.Saw; while (m != 0) { var k = First(m); m &= m - 1; var l = _g.Lookout[k]; float dx = l.X - b.X, dz = l.Z - b.Z; if (dx * dx + dz * dz < 85 * 85 && Closest(l.X, l.Z, 8, Side.Humans, true) >= 0) b.Saw |= UInt128.One << k; } if (b.State == 0 && b.Dice.Chance(0.02f)) b.Saw = 0;
     }
 
     /// <summary>v0.3.1 (03 B.5, doctrine 3: "not the strongest man, but the one the others depend on"): the man within reach a bug goes for. A medic, an engineer, a launcher or a man
     /// carrying something (ammunition, a crate, a wounded mate) weighs bugs.pick.depend times a plain rifleman; then the nearest. A bug's own pick on a think (Closest stays as it is for
-    /// everyone else). Any thread: reads the table and the men's role and load only.</summary>
+    /// everyone else). Any thread: reads the table and the snapshot's mark of who is leaned on (_leanOn, filled in SnapBodies) only.</summary>
     private int Prey(float x, float z, float reach)
     {
         var dep = MathF.Max(1, (_d.Bugs.Pick ?? NoPick).Depend); var half = _g.Half; var best = -1; var bs = float.MaxValue; int x0 = HashAxis(x - reach - 4, half), x1 = HashAxis(x + reach + 4, half), z0 = HashAxis(z - reach - 4, half), z1 = HashAxis(z + reach + 4, half);
@@ -79,7 +79,7 @@ public sealed partial class BattleSim
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
             {
                 ref var n = ref _hashAt[e]; if (n.Side != Side.Humans || n.Down) continue; float dx = n.X - x, dz = n.Z - z, d = _w is not null && IsVehicle(n.I) && _vbox[n.I - FirstTruck].Live ? BoxGap(n.I, x, z) : MathF.Sqrt(dx * dx + dz * dz) - n.R; if (d >= reach) continue;
-                ref readonly var m = ref _b[n.I]; var w = m.Role is Role.Medic or Role.Engineer or Role.Launcher || m.Load != 0 && m.Role is not (Role.Driver or Role.Hand) ? dep : 1; var score = (MathF.Max(0, d) + 1) / w; if (score < bs) { bs = score; best = n.I; }
+                var w = (uint)n.I < (uint)_leanOn.Length && _leanOn[n.I] ? dep : 1; var score = (MathF.Max(0, d) + 1) / w; if (score < bs) { bs = score; best = n.I; }
             } }
         return best;
     }
@@ -93,7 +93,8 @@ public sealed partial class BattleSim
         // reached at its edge (its radius, a man's 0.4 m at least), as Struck and Closest measure it: a wild nest's small bugs can bite a Truck bug (4 m) too.
         ref var s = ref _s[b.Threat]; var hull = HullPoint(b.Threat, b.X, b.Z, out var hx, out var hz, out var inside); float ax = hull ? hx : s.X, az = hull ? hz : s.Z;
         float dx = ax - b.X, dz = az - b.Z, d = inside ? 0.01f : MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz)); var arm = k.Radius + (hull ? 0.4f : MathF.Max(0.4f, _d.Kinds[s.Kind].Radius)) + k.Reach; var to = MathF.Atan2(dx, dz); var level = b.InTrench == s.InTrench || d < arm * 0.9f || !s.InTrench; if (b.Climb > 0) { b.Climb -= Dt; Move(i, ref b, 0, 0, false); return true; }
-        if (!hull && d < arm + _d.Kills.RingGap + 1 && level && Crowded(i, b, b.Threat, arm)) // v0.1.2 (kills W3, board q26): no piling onto a man: another holds him, or enough are at him already
+        var waits = b.HoldWhy == HoldQueue && d < (_d.Bugs.Crowd ?? NoCrowdCover).Back; // v0.3.1 (03 A.6): waiting in cover beside him, it waits on while he is still crowded
+        if (!hull && (d < arm + _d.Kills.RingGap + 1 || waits) && level && Crowded(i, b, b.Threat, arm)) // v0.1.2 (kills W3, board q26): no piling onto a man: another holds him, or enough are at him already
         {
             var other = Closest(b.X, b.Z, 6, Side.Humans, true, not: b.Threat); if (other >= 0 && !Crowded(i, b, other, arm)) { b.Threat = other; b.HoldWhy = HoldNone; return true; }
             Queues(i, ref b, k, pace, think, dx, dz, d, arm, to); return true; // v0.3.1 (03 A.6): no standing idle in the line of fire beside him
@@ -204,14 +205,14 @@ public sealed partial class BattleSim
         Move(i, ref b, 0, 0, false); Do(ref b, Act.TakeCover); return true;
     }
 
-    /// <summary>v0.3.1 (03 A.6): a badly wounded bug breaks off: to the nearest free Medbug of its household (06: it climbs on and spits), else to the household's rear, away from the aim;
-    /// into cover there. The household keeps its wounded and doesn't spend them.</summary>
+    /// <summary>v0.3.1 (03 A.6): a badly wounded bug breaks off: to the nearest free Medbug of its household within hurt.medbug m (06: it climbs on and spits), else hurt.rear m to the
+    /// household's rear, away from the aim; into cover within hurt.cover m there, for hurt.hold s. The household keeps its wounded and doesn't spend them.</summary>
     private void Pulls(ref Body b, Household h, float ax, float az)
     {
         float sx = 0, sz = 0; var found = false; var chrism = ChrismKind;
-        if (chrism >= 0) { var bd = 120f * 120f; for (var m = h.First; m < h.First + h.Used; m++) { ref readonly var s = ref _s[m]; if (s.Kind != chrism || !s.Alive || s.Down || s.Riding || (uint)m < (uint)_tends.Length && _tends[m] >= 0) continue; var dd = (s.X - b.X) * (s.X - b.X) + (s.Z - b.Z) * (s.Z - b.Z); if (dd < bd) { bd = dd; sx = s.X; sz = s.Z; found = true; } } }
-        if (!found) { float rx = h.X - ax, rz = h.Z - az, rl = MathF.Max(1, MathF.Sqrt(rx * rx + rz * rz)); sx = h.X + rx / rl * 30; sz = h.Z + rz / rl * 30; }
-        if (!CoverNear(b, h, sx, sz, 15, sx, sz, 16, out var cx, out var cz)) { cx = sx; cz = sz; } HoldAt(ref b, cx, cz, 30, HoldHurt);
+        var hb = _d.Bugs.Hurt ?? NoHurtBack; if (chrism >= 0) { var bd = hb.Medbug * hb.Medbug; for (var m = h.First; m < h.First + h.Used; m++) { ref readonly var s = ref _s[m]; if (s.Kind != chrism || !s.Alive || s.Down || s.Riding || (uint)m < (uint)_tends.Length && _tends[m] >= 0) continue; var dd = (s.X - b.X) * (s.X - b.X) + (s.Z - b.Z) * (s.Z - b.Z); if (dd < bd) { bd = dd; sx = s.X; sz = s.Z; found = true; } } }
+        if (!found) { float rx = h.X - ax, rz = h.Z - az, rl = MathF.Max(1, MathF.Sqrt(rx * rx + rz * rz)); sx = h.X + rx / rl * hb.Rear; sz = h.Z + rz / rl * hb.Rear; }
+        if (!CoverNear(b, h, sx, sz, hb.Cover, sx, sz, hb.Within, out var cx, out var cz)) { cx = sx; cz = sz; } HoldAt(ref b, cx, cz, hb.Hold, HoldHurt);
     }
 
     /// <summary>v0.3.1 (03 B.4, Q10): its household is a soak wave drawing the fire now: it holds but doesn't spare its wounded or fall back.</summary>

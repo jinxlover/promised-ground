@@ -346,7 +346,7 @@ public sealed partial class BattleSim
     private void Ask()
     {
         var w = _w!; for (var k = _tick % 20; k < Infantry; k += 20) { var q = _squads[k]; if (q.Way > 0 && q.Able > 0) { if (q.Order is Order.Reinforce or Order.Counter or Order.FallBack) SetOut(q); else q.Way = 0; } }
-        for (var k = _tick % 20; k < _houses.Length; k += 20) { var h = _houses[k]; if (h.Able == 0) continue; float dx = h.GoX - h.X, dz = h.GoZ - h.Z; if (dx * dx + dz * dz < 50 * 50 && h.Plan != Plan.Attack) h.Way = 0; else { var home = HomeGround(h.GoX, h.GoZ); h.Way = 1 + w.Ways.Ask(home ? w.Hive.X : h.GoX, home ? w.Hive.Z : h.GoZ, _tick, h.X, h.Z, bug: !h.Forced && HearsHive(h)); } /* v0.3.1 (03 B.2): a household that hears the Hive goes round its killing grounds; a charge (06) and the cut off take the plain way */ }
+        for (var k = _tick % 20; k < _houses.Length; k += 20) { var h = _houses[k]; if (h.Able == 0) continue; float dx = h.GoX - h.X, dz = h.GoZ - h.Z; if (dx * dx + dz * dz < 50 * 50 && h.Plan != Plan.Attack) h.Way = 0; else { var legs = h.Plan == Plan.Attack && h.Leg != 0 && !h.Forced; float gx = legs ? h.Leg == 3 ? h.ViaX : h.RallyX : h.GoX, gz = legs ? h.Leg == 3 ? h.ViaZ : h.RallyZ : h.GoZ; var home = !legs && HomeGround(gx, gz); h.Way = 1 + w.Ways.Ask(home ? w.Hive.X : gx, home ? w.Hive.Z : gz, _tick, h.X, h.Z, bug: !h.Forced && HearsHive(h)); } /* v0.3.1 (03 B.2): a household that hears the Hive goes round its killing grounds; a charge (06) and the cut off take the plain way. (03 B.4) Falling back, its map leads to the leg's point (the rally, then the new side), not the aim */ }
     }
 
     private void SetOut(Squad q) => q.Way = 1 + _w!.Ways.Ask(q.GoX, q.GoZ, _tick, q.X, q.Z);

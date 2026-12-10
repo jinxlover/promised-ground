@@ -195,7 +195,8 @@ public sealed partial class BattleSim
         for (var i = h.First; i < h.First + h.Count; i++)
         {
             ref var b = ref _b[i]; if (!b.Able) continue; ref var k = ref _task[i]; if (_w is not null && Employs(h, i, ref b, ref k)) continue;
-            if (legs && b.Role is not (Role.Porter or Role.Chrism)) { k.Node = -1; k.Other = -1; k.Duty = h.Leg == 1 ? Duty.Back : Duty.Mass; k.X = legX + lx * b.Ahead - lz * b.Aside; k.Z = legZ + lz * b.Ahead + lx * b.Aside; continue; } // v0.3.1 (03 B.4): falling back to gather, and coming round from a new side if (b.Role == Role.Porter || h.Plan is Plan.Leave or Plan.Regroup && b.Role == Role.Swarm && b.Slot % (h.Plan == Plan.Leave ? 2 : 5) == 0) { Burial(h, i, ref b, ref k); continue; } if (k.Duty == Duty.Scout && (h.Plan == Plan.Scout || b.State != 0)) continue;
+            if (b.Role == Role.Porter || h.Plan is Plan.Leave or Plan.Regroup && b.Role == Role.Swarm && b.Slot % (h.Plan == Plan.Leave ? 2 : 5) == 0) { Burial(h, i, ref b, ref k); continue; } if (k.Duty == Duty.Scout && (h.Plan == Plan.Scout || b.State != 0)) continue;
+            if (legs && b.Role is not (Role.Porter or Role.Chrism)) { k.Node = -1; k.Other = -1; k.Duty = h.Leg == 1 ? Duty.Back : Duty.Mass; k.X = legX + lx * b.Ahead - lz * b.Aside; k.Z = legZ + lz * b.Ahead + lx * b.Aside; continue; } // v0.3.1 (03 B.4): falling back to gather, and coming round from a new side
             float ax = fx * b.Ahead - fz * b.Aside, az = fz * b.Ahead + fx * b.Aside; k.Node = -1; k.Other = -1;
             switch (h.Plan)
             {
@@ -216,14 +217,15 @@ public sealed partial class BattleSim
 
     /// <summary>v0.3.1 (03 A.5, B.5): where an attacker heads in the last stretch: not the one aim point but its own place on a front set across the way they came (CameBy), bugs.front.wide
     /// metres a bug by its slot, closing in to the aim over the last front.close metres. A household attacking alone (not one of several closing together, never in a charge) splits into
-    /// two horns by slot, even and odd, flank.horns metres either side of the line, over the last 120 m, and closes round the aim. One offset per slot; nothing per tick.</summary>
+    /// two horns by slot, even and odd, flank.horns metres either side of the line, over the last front.hornStretch metres, and closes round the aim. One offset per slot; nothing per tick.</summary>
     private void Front(Household h, in Body b, ref Task k, float ex, float ez, bool single)
     {
         var f = _d.Bugs.Front ?? NoFront; float ax = MathF.Sin(h.CameBy), az = MathF.Cos(h.CameBy), px = az, pz = -ax; var along = (b.X - ex) * ax + (b.Z - ez) * az;
-        var slot = ((b.Slot + 0.5f) - h.Count * 0.5f) * f.Wide; float off;
-        if (single && !h.Forced && along > f.Close && along < 120) off = ((b.Slot & 1) == 0 ? 1 : -1) * _d.Flank.Horns + slot * 0.25f;
+        var slot = ((b.Slot + 0.5f) - h.Count * 0.5f) * f.Wide; float off, ahead = 0;
+        // In the horns each bug heads for a point front.close metres further in on its own horn, not the horn's end at the aim: near enough that it walks there itself, off the way map to the aim.
+        if (single && !h.Forced && along > f.Close && along < f.HornStretch) { off = ((b.Slot & 1) == 0 ? 1 : -1) * _d.Flank.Horns + slot * f.HornSpread; ahead = along - f.Close; }
         else off = slot * Math.Clamp(along / MathF.Max(1, f.Close), 0, 1);
-        k.X = ex + px * off; k.Z = ez + pz * off;
+        k.X = ex + ax * ahead + px * off; k.Z = ez + az * ahead + pz * off;
     }
 
     /// <summary>v0.3.1 (03 B.4): once a second (on its think, any thread: writes only the household): the will. Losses each second take bugs.will.perLoss × the share lost; out of sight
@@ -253,20 +255,21 @@ public sealed partial class BattleSim
     /// <summary>v0.3.1 (03 B.4): a household newly raised (in a place another had before): a whole will, no losses, no fall back. One thread.</summary>
     private static void NewWill(Household h) { h.Will = 1; h.Band = (byte)WillBand.Press; h.Tries = 0; h.Leg = 0; h.HoldSpent = false; h.WillFor = -1; Array.Clear(h.Lost20); }
 
-    /// <summary>v0.3.1 (03 B.4): the legs of a fall back, on the household's think: to the rally point (or 40 s), gathering there will.rally s, then round to a point will.turn degrees from
-    /// the way it came (the side the Hive remembers less death on), and in again once there (or after a minute). A new order, a charge or the end of the attack ends it.</summary>
+    /// <summary>v0.3.1 (03 B.4): the legs of a fall back, on the household's think: to within will.rallyNear m of the rally point (or will.rallyWait s), gathering there will.rally s, then round to a
+    /// point will.turn degrees from the way it came (the side the Hive remembers less death on), will.roundLeast..roundMost m out from the aim, and in again once within will.viaNear m of it
+    /// (or after will.viaWait s). A new order, a charge or the end of the attack ends it.</summary>
     private void LegStep(Household h, BattleData.WillData w)
     {
         if (h.Leg == 0) return; if (h.Plan != Plan.Attack || h.Forced || Wild(h)) { h.Leg = 0; return; } var since = (_tick - h.LegAt) * Dt;
-        if (h.Leg == 1) { if ((h.X - h.RallyX) * (h.X - h.RallyX) + (h.Z - h.RallyZ) * (h.Z - h.RallyZ) < 30 * 30 || since > 40) { h.Leg = 2; h.LegAt = _tick; } return; }
+        if (h.Leg == 1) { if ((h.X - h.RallyX) * (h.X - h.RallyX) + (h.Z - h.RallyZ) * (h.Z - h.RallyZ) < w.RallyNear * w.RallyNear || since > w.RallyWait) { h.Leg = 2; h.LegAt = _tick; } return; }
         if (h.Leg == 2)
         {
-            if (since < w.Rally) return; var turn = MathF.Max(w.Turn, 1) * (MathF.PI / 180); float r = Math.Clamp(MathF.Sqrt((h.GoX - h.RallyX) * (h.GoX - h.RallyX) + (h.GoZ - h.RallyZ) * (h.GoZ - h.RallyZ)), 60, 220);
+            if (since < w.Rally) return; var turn = MathF.Max(w.Turn, 1) * (MathF.PI / 180); float r = Math.Clamp(MathF.Sqrt((h.GoX - h.RallyX) * (h.GoX - h.RallyX) + (h.GoZ - h.RallyZ) * (h.GoZ - h.RallyZ)), w.RoundLeast, MathF.Max(w.RoundLeast, w.RoundMost));
             float Cost(float a) { var c = 0f; for (var n = 1; n <= 4; n++) c += FarDanger(h.GoX + MathF.Sin(a) * r * n / 4, h.GoZ + MathF.Cos(a) * r * n / 4); return c; }
             var bearing = Cost(h.CameBy + turn) <= Cost(h.CameBy - turn) ? h.CameBy + turn : h.CameBy - turn; var edge = _g.Half - 30;
             h.ViaX = Math.Clamp(h.GoX + MathF.Sin(bearing) * r, -edge, edge); h.ViaZ = Math.Clamp(h.GoZ + MathF.Cos(bearing) * r, -edge, edge); h.CameBy = bearing; h.Leg = 3; h.LegAt = _tick; return;
         }
-        if ((h.X - h.ViaX) * (h.X - h.ViaX) + (h.Z - h.ViaZ) * (h.Z - h.ViaZ) < 40 * 40 || since > 60) h.Leg = 0;
+        if ((h.X - h.ViaX) * (h.X - h.ViaX) + (h.Z - h.ViaZ) * (h.Z - h.ViaZ) < w.ViaNear * w.ViaNear || since > w.ViaWait) h.Leg = 0;
     }
 
     /// <summary>v0.3.1 (03 B.4): what the household came for (the Hive's worth of the attack's target, as it planned it); 1 for anything else.</summary>
