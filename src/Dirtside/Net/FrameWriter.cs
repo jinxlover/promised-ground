@@ -208,13 +208,16 @@ public enum Panel : byte
     /// <summary>v0.3.2 (protocol 3; contract). Calls: IWar.CopyCalls through the guest's eyes (a packer list of CallNow). CallInfos: IWar.CopyCallInfos (the ship's guest only; empty for the
     /// bugs). CrateKits: the guest's own weapon drops: u16 n, each a varint building Number and a packer list of KitLeftNow. Flares: IWar.CopyFlares (a packer list of FlareView, no fog).</summary>
     Calls, CallInfos, CrateKits, Flares,
+    /// <summary>v0.3.3 (protocol 4; contract). Cracks: IWar.CopyCracks through the guest's eyes (a packer list of TremorView: the cracked rings over settled Lychs it sees; v033-pit).</summary>
+    Cracks,
 }
 
 /// <summary>The war at a glance through the guest's eyes (Panel.Head): what IWar, IBugWar and BattleSim answer without a list. End: the rules' BattleEnd as a byte.
 /// KindsSeen: bit k: the humans' records have seen body kind k (0 when the guest plays the bugs). HumansPerson, BugsPerson: PlayedByPerson of each side.
-/// v0.3.1 (protocol 2): ChrismCost: IBugWar.ChrismCost (one Medbug).</summary>
+/// v0.3.1 (protocol 2): ChrismCost: IBugWar.ChrismCost (one Medbug). v0.3.3 (protocol 4; contract): LychCost: IBugWar.LychCost (one Lych, v033-pit); Ages: IWar.Ages through the guest's
+/// eyes (v033-ages).</summary>
 public readonly record struct HeadNow(bool AtWar, WarNow War, int WorkersGroup, BugNow Bug, Cost PsybugCost, bool Quiet, string QuietWhy, byte End, float PostHears, int InfluenceVersion,
-    ulong KindsSeen, int FirstHousehold, bool HumansPerson, bool BugsPerson, Cost ChrismCost);
+    ulong KindsSeen, int FirstHousehold, bool HumansPerson, bool BugsPerson, Cost ChrismCost, Cost LychCost = default, AgeNow Ages = default);
 
 /// <summary>A building's goods and queue (Panel.Stores), for the guest's own buildings that have any.</summary>
 public readonly record struct StoreHead(int Building, int Stores, int Queue);

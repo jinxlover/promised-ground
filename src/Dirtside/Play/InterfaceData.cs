@@ -31,6 +31,8 @@ public sealed class InterfaceData
     public SightLook Sight { get; init; } = new(); public RtsLook Rts { get; init; } = new();
     // v0.3.2 (contract): the call bar (v032-orbit).
     public CallsLook Calls { get; init; } = new();
+    // v0.3.3 (contract): the New Game page's presets (v033-playtest), the Make bar and the command panel's switch rows (v033-panel), the ages' words (v033-ages).
+    public NewGameLook NewGame { get; init; } = new(); public MakeBarLook MakeBar { get; init; } = new(); public CommandPanelLook CommandPanel { get; init; } = new(); public AgesLook Ages { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -127,7 +129,9 @@ public sealed class SmallMapLook { public float Size { get; init; } = 264; publi
     public string PreviewGround { get; init; } = "#6e5064"; public float PreviewGroundShare { get; init; } = 0.6f; public float[] OreRim { get; init; } = [0.85f, 0.83f, 0.76f, 1];
     /// <summary>v0.3.2 (contract; v032-playtest, item 3): least half-sizes (points) of our units, our vehicles and known nests on the small map; the view box's two line widths (dark edge, white
     /// line); FightHalf: seconds of war in which a fight mark halves (item 7e).</summary>
-    public float Unit { get; init; } = 2.6f; public float Vehicle { get; init; } = 3.4f; public float Nest { get; init; } = 4; public float[] View { get; init; } = [4.6f, 2.4f]; public float FightHalf { get; init; } = 20; }
+    public float Unit { get; init; } = 2.6f; public float Vehicle { get; init; } = 3.4f; public float Nest { get; init; } = 4; public float[] View { get; init; } = [4.6f, 2.4f]; public float FightHalf { get; init; } = 20;
+    /// <summary>v0.3.3 (contract; v033-playtest, P4): metres the small map shows round the view when a war opens; the closest its wheel goes (out to the whole planet).</summary>
+    public float Across { get; init; } = 4000; public float Nearest { get; init; } = 1000; }
 
 /// <summary>v0.1.1 (owed-window): cargo trucks sent together stand Gap metres apart, side by side across the way.</summary>
 public sealed class TrucksLook { public float Gap { get; init; } = 9; }
@@ -176,7 +180,37 @@ public sealed class RtsLook
     public float CompassGap { get; init; } = 6; public float IdleEvery { get; init; } = 0.25f;
     /// <summary>v0.3.2 (v032-workers, review): metres each way round the pointer that a click of the Mend box (a square dragged smaller than that) takes.</summary>
     public float MendClick { get; init; } = 4;
+    /// <summary>v0.3.3 (contract; v033-playtest, P5): the number keys the landing's rifle squads and Engineers are put on (0: none), within so many seconds of the war's start, only on empty keys.</summary>
+    public int LandingSquads { get; init; } = 1; public int LandingEngineers { get; init; } = 2; public float LandingWithin { get; init; } = 60;
 }
 
 /// <summary>v0.3.2 (contract; v032-orbit, G01): the call bar by the small map: a tile's side and the gap between tiles (points).</summary>
-public sealed class CallsLook { public float Tile { get; init; } = 52; public float Gap { get; init; } = 6; }
+public sealed class CallsLook { public float Tile { get; init; } = 52; public float Gap { get; init; } = 6;
+    /// <summary>v0.3.3 (contract; v033-panel, P2, P3): Cell: a call's column (the tile centred in it); Name, Price: the sizes of its name and price under the tile; Label: the "Calls (Y)" label's size;
+    /// LitSeconds: seconds the lit bar waits for a pick before it goes out (0: never by time).</summary>
+    public float Cell { get; init; } = 86; public float Name { get; init; } = 11; public float Price { get; init; } = 11; public float Label { get; init; } = 12; public float LitSeconds { get; init; } = 6; }
+
+/// <summary>v0.3.3 (contract; v033-playtest, P1 + H11): the New Game page's ready-made war shapes, in order (data/interface.json newGame.presets).</summary>
+public sealed class NewGameLook { public NewGamePreset[] Presets { get; init; } = []; }
+/// <summary>One preset: its name on the button and the page's values it sets (null: the game's own value). Size: a planet.json size name; Apart: km between the ship and the Hive (0: any);
+/// Common, Rich, Pool, Stock: %; Squads, Bugs: counts; Colonies: -1 the planet's own; Bold: the Hive's boldness %; Sides: the "Both sides" values by their id (% or the number itself).</summary>
+public sealed class NewGamePreset
+{
+    public string Name { get; init; } = ""; public string Size { get; init; } = "standard"; public float Apart { get; init; }
+    public float? Common { get; init; } public float? Rich { get; init; } public float? Pool { get; init; } public float? Stock { get; init; } public float? Squads { get; init; } public float? Bugs { get; init; }
+    public float? Colonies { get; init; } public float? Bold { get; init; } public Dictionary<string, float> Sides { get; init; } = [];
+}
+
+/// <summary>v0.3.3 (contract; v033-panel, H10): the Make bar at the top left, in points: Tile, Gap between tiles, Split between the ship's tiles and the gun works', Left and Top from the
+/// window's corner (under the top bar), Count: the waiting number's size, Progress: the progress line's height, MostShare: most of the window's width before a second line.</summary>
+public sealed class MakeBarLook
+{
+    public float Tile { get; init; } = 40; public float Gap { get; init; } = 4; public float Split { get; init; } = 12; public float Left { get; init; } = 8; public float Top { get; init; } = 6;
+    public float Count { get; init; } = 12; public float Progress { get; init; } = 3; public float MostShare { get; init; } = 0.45f;
+}
+
+/// <summary>v0.3.3 (contract; v033-panel, H05): the command panel's switch rows: SwitchIcon, a switch's icon as a share of the row; SwitchLine, the hairline's alpha.</summary>
+public sealed class CommandPanelLook { public float SwitchIcon { get; init; } = 0.6f; public float SwitchLine { get; init; } = 0.15f; }
+
+/// <summary>v0.3.3 (contract; v033-ages, H02): the ages' labels (Age 1 .. Age 4; the owner may name them), the research tree's heading band (points), a step card's frame (times the border).</summary>
+public sealed class AgesLook { public string[] Names { get; init; } = ["Age 1", "Age 2", "Age 3", "Age 4"]; public float HeadingTall { get; init; } = 30; public float StepBorder { get; init; } = 2; }

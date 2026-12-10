@@ -12,7 +12,7 @@ namespace Dirtside.Play;
 /// (<see cref="IBugWar.BugSummary"/>), the stores, and every place with a button that looks at it.
 /// Everything shown is asked of <see cref="IWar"/> and <see cref="IBugWar"/>; every button gives an <see cref="Order"/>; the rules say why not (<see cref="IBugWar.BugWhy"/>, told by BugHands).
 /// </summary>
-public sealed class BugPanels
+public sealed partial class BugPanels
 {
     private const float Wide = 400;
     private readonly PlaceNow[] _places = new PlaceNow[256]; private readonly ShellPick[] _shells = new ShellPick[32]; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly LessonNow[] _lessons = new LessonNow[32];
@@ -71,7 +71,8 @@ public sealed class BugPanels
         if (b.HealthFull > 0) ui.Text(Health(b), Ui.Bone, 14);
         var place = -1; for (var i = 0; i < _placesN; i++) if (_places[i].Building == b.Number) place = i;
         if (place >= 0 && !b.Ruin && b.Built >= 1) Place(c, ui, w, b, _places[place]);
-        if (k.CanBuild && k.Does is not (Purpose.Headquarters or Purpose.BugHole)) // only what the player grows (warrens are the land's, not taken back)
+        WorkLines(c, ui, w, b, k); // v0.3.3 (contract; v033-ages): a grown work's own lines (BugPanelsV033.cs)
+        if (k.CanBuild && k.Does is not (Purpose.Headquarters or Purpose.BugHole or Purpose.Growth /* v0.3.3 (contract; v033-ages): a grown work is never taken back */)) // only what the player grows (warrens are the land's, not taken back)
         {
             ui.Space(4); ui.Call("building.remove");
             if (ui.Button(BugUi.Word("button.remove", "Take back"), 140)) { c.Battle.Give(new Order(OrderKind.Remove, b.Number)); c.Deeds.Did("remove"); BugHands.Told(c); if (b.Built < 1) c.ChosenBuilding = -1; }
@@ -91,6 +92,7 @@ public sealed class BugPanels
         var has = ""; void Add(int number, string kind) { if (number >= 0 && w.Building(number, out var one) && (uint)one.Kind < (uint)w.BuildingKinds.Count) has += (has == "" ? "" : ", ") + BugUi.Building(kind, w.BuildingKinds[one.Kind].Shown); }
         Add(p.Pit, "hive_pit"); Add(p.Tower, "psy_tower"); Add(p.Garden, "hive_garden"); Add(p.Garden2, "hive_garden"); if (has != "") ui.Text(has, Ui.Dim, 13);
         if (!p.Awake) ui.Text(Line("asleep", "Asleep"), Ui.Dim, 13);
+        PlaceLines(c, ui, w, b, p); // v0.3.3 (contract): v033-ages the Great Comb's growth; v033-hill its Vergers (BugPanelsV033.cs)
         if (NestMake(w) is not { } nest) return;
         ui.Space(4); ui.Text(Line("raise", "Raise a household"), Ui.Bone, 15);
         var room = ui is Ui u0 ? u0.Room : Wide - 20; var across = Math.Max(1, (int)((room + 7) / (UiStyle.Tile + 7))); var tile = MathF.Max(UiStyle.Tile, (room - (across - 1) * 7) / across);
@@ -103,12 +105,22 @@ public sealed class BugPanels
         }
         if (Tile(CostCard.MakePicture(nest.Name), BugUi.Word("button.mixed", "Mixed"), 0)) Raise(c, b.Number, nest, 0);
         for (var i = 0; i < _shellsN; i++) { var s = _shells[i]; if (Tile("shell." + s.Name, BugUi.Shell(s.Name, s.Shown), s.Number + 1)) Raise(c, b.Number, nest, s.Number + 1); }
+        // v0.3.3 (contract): a Verger household at the Great Comb once "hill" is known (v033-hill); a flight of Mourners at any place once "sky" is known (v033-bomber). Each its own make,
+        // its own card and price; the rules refuse with their words (BugWhy) where it can't be raised.
+        for (var kind = 2; kind <= 3; kind++)
+        {
+            if (NestKindMake(w, kind) is not { } km || !Known(kind == 2 ? "hill" : "sky") || kind == 2 && !(b.Kind >= 0 && b.Kind < w.BuildingKinds.Count && w.BuildingKinds[b.Kind].Name == "hive")) continue;
+            if (n++ % across != 0) ui.SameLine(); var label = BugUi.Word(kind == 2 ? "button.verger" : "button.flight", kind == 2 ? "Verger" : "Mourners"); var koff = km.Why != "" ? km.Why : null; ui.Call(kind == 2 ? "raise.verger" : "raise.flight");
+            var clicked = ui is Ui uk ? uk.Tile(CostCard.MakePicture(km.Name), label, tile, koff, km.Cost, _have.Have) : ui.Tile(CostCard.MakePicture(km.Name), label, tile, koff);
+            if (ui is Ui uh && uh.LastHover) uh.Card(CostCard.MakePicture(km.Name), label, km.Means, km.Cost, km.Seconds, _have.Have, 0, koff);
+            if (clicked) { c.Battle.Give(new Order(OrderKind.Make, b.Number, 0, 0, kind, 0, km.Number)); c.Deeds.Did(kind == 2 ? "make verger" : "make flight"); BugHands.Told(c); }
+        }
         if (FlameKnown()) { ui.Call("raise.fire"); ui.Toggle(BugUi.Word("button.fire", "Taper household"), ref _fire); } else _fire = false;
-        var q = w.CopyQueue(b.Number, _queue); var shown = 0; var word = BugUi.Word("place.nest", "Household");
+        var q = w.CopyQueue(b.Number, _queue); var shown = 0; var word = BugUi.Word("place.nest", "Household"); var verger = BugUi.Word("place.verger", "Verger household"); var flight = BugUi.Word("place.flight", "Flight");
         for (var i = 0; i < q; i++)
         {
-            var e = _queue[i]; ui.Call($"queue.nest.{shown++}");
-            if (ui.Button($"{word}{(e.Part > 0 ? $"  {e.Part * 100:0}%" : "")}{(e.Why != "" ? "  (" + e.Why + ")" : "")}   x", Wide - 28)) { c.Battle.Give(new Order(OrderKind.Unmake, b.Number, What: i)); c.Deeds.Did("unmake"); BugHands.Told(c); }
+            var e = _queue[i]; ui.Call($"queue.nest.{shown++}"); var said = e.Nest switch { 2 => verger, 3 => flight, _ => word }; // v0.3.3 (contract): the household asked for
+            if (ui.Button($"{said}{(e.Part > 0 ? $"  {e.Part * 100:0}%" : "")}{(e.Why != "" ? "  (" + e.Why + ")" : "")}   x", Wide - 28)) { c.Battle.Give(new Order(OrderKind.Unmake, b.Number, What: i)); c.Deeds.Did("unmake"); BugHands.Told(c); }
         }
     }
 
@@ -134,6 +146,7 @@ public sealed class BugPanels
             if (s.Learning >= 0) for (var i = 0; i < _lessonsN; i++) if (_lessons[i].Index == s.Learning) ui.Text($"{BugUi.Word("lessonwhy.2", "Learning")}: {BugUi.Lesson(_lessons[i].Name, _lessons[i].Shown)} {s.Part * 100:0}%", Ui.Bone, 14);
             if (!s.ShipKnown) ui.Text(Line("ship.unknown", "The ship has not been seen"), Ui.Dim, 13);
             if (s.HiveFound) ui.Text(Line("hive.found", "The men have found the Great Comb"), Palette.Warn, 13);
+            SwarmLines(c, ui, w, s); // v0.3.3 (contract): v033-ages the growth; v033-bomber the Mourners (BugPanelsV033.cs)
             ui.Space(4); var n = w.CopyStocks(Side.Bugs, _stock); var line = "";
             for (var i = 0; i < n; i++) { ref var g = ref _stock[i]; if (g.Has <= 0 && g.Ready <= 0) continue; line += (line == "" ? "" : "   ") + $"{BugUi.Good(w, g.Good)} {Math.Max(g.Ready, g.Has).ToString(CultureInfo.InvariantCulture)}"; }
             if (line != "") ui.Text(line, Ui.Bone, 14);

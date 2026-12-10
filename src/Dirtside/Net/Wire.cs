@@ -12,7 +12,7 @@ namespace Dirtside.Net;
 public static class Wire
 {
     /// <summary>The network protocol number. Raised whenever a message, frame or limit changes; games of another number never meet (refused "proto").</summary>
-    public const int Protocol = 3; // v0.3.2 (contract): new orders, view fields (FireNow, FireGuess, SteerNow, BuildingNow, VehicleNow, Cost), panels Calls..Flares, ask GuessCall (docs/ONLINE.md)
+    public const int Protocol = 4; // v0.3.3 (contract): new orders (Lych, Pit, Grow), view fields (GroupInfo.Flight, QueueNow.Nest, NestNow.Lychs/LychsBelow, BugNow growth, MakeInfo.Age, HeadNow.LychCost/Ages), panel Cracks, Fill's turf flag (docs/ONLINE.md). v0.3.2 was 3
 
     // ---- Routes and headers (docs/ONLINE.md "Routes")
     public const string LobbyPath = "/lobby", CountPath = "/count", MatchPath = "/match/", BanPath = "/admin/ban";

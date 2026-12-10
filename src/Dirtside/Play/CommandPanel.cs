@@ -14,7 +14,8 @@ public sealed partial class Commands
     /// <summary>v0.1.1 (A3.3): every unit kind its own panel. Tank: the battle tank (the Ox); GunTank: the howitzer tank. Truck: the transport (owed-window; v0.1.2 the CX-12 Troop Transport).</summary>
     public enum PanelKind { None, Engineers, Plough, Workers, Squad, Sower, Tank, GunTank, Guns, /* v0.1.1 (owed-window): cargo trucks; v0.1.2 the CX-12 Troop Transport */ Truck,
         /* v0.3.2 (playtest, G28): the spotlight's row is gone: a spotlight is a building, and its Point and Sweep are its building panel's (WarPanels) */
-        /* v0.2.1 (v021-bugui): a household of the Hive, in a war played as the bugs */ Nest }
+        /* v0.2.1 (v021-bugui): a household of the Hive, in a war played as the bugs */ Nest,
+        /* v0.3.3 (contract; v033-bomber): a flight of Mourners (GroupInfo.Flight), in a war played as the bugs */ Flight }
 
     private static readonly (string Deed, string Says)[] Buttons = [("move", "Move"), ("attack", "Attack"), ("stop", "Stop"), ("hold", "Hold"), ("holdfire", "Hold fire"), ("patrol", "Patrol"), ("back", "Fall back")];
     private static readonly (string Name, string Says, Formation? Shape, string Deed, string Icon)[] Rows = [("auto", "Auto", null, "", "formation.auto"), ("line", "Line", Formation.Line, "line", "formation.line"), ("loose", "Loose", Formation.Loose, "loose", "formation.loose"), ("column", "Column", Formation.Column, "column", "formation.column"), ("ring", "Ring", Formation.Ring, "ring", "formation.ring")];
@@ -45,6 +46,8 @@ public sealed partial class Commands
     private static readonly Cell CWork = new("order.work", "Back to work", "-"), CMend = new("order.mend", "Mend", "-");
     private static readonly Cell CPsybug = new("order.psybug", "Add a Beadle", "-"), CFound = new("order.found", "Found here", "-"), CDig = new("order.dig", "Dig", "-"), CSwarm = new("order.swarm", "Back to the swarm", "-"), CChrism = new("order.chrism", "Add a Medbug", "-"); // v0.3.1 (v031-medbug): the bugs' word is "Add a Chrism"
     private static readonly Cell CSummon = new("order.summon", "Summon", "-"); // v0.3.2 (v032-bugs, G05): one of its Beadles summons a household up through the ground (the bugs' word: bug_names.json button.summon)
+    // v0.3.3 (contract; v033-pit, H06): grow a Lych for the household; send one of its Lychs to lie in wait (then a click on the ground: CommandsV033.cs PitArm). Panel buttons only, no keys.
+    private static readonly Cell CLych = new("order.lych", "Grow a Lych", "-"), CPit = new("order.pit", "Lie in wait", "-");
 
     /// <summary>A3.3 (the owner: every unit kind its own panel, listing what it can do): the buttons of each kind, in order, three to a row (docs/CONTRACTS.md, the command panel table).
     /// The rifle squad also has the formation row. v0.1.2 (C0): the rows laid out once for every track (crates, entrench, drive, artillery, defences); each track wires its own.</summary>
@@ -59,7 +62,8 @@ public sealed partial class Commands
         PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CShells, CHoldLine], // v0.3.2: its Hold line
         PanelKind.Guns => [CShells, CWalk, CHoldLine, CStop, CHoldFire, CPackUp, CSetUp], // v0.3.2 (v032-guns): Walk and Hold line
         PanelKind.Truck => [CMove, CStop, CUnload, CReverse, CFace, CTow], // v0.1.2 (drive W3): Face for a stopped transport // v0.1.2 (artillery W2): Tow on the vehicles with a hitch (war.json guns.towBy)
-        PanelKind.Nest => [CMove, CAttack, CStop, CHoldIt, CPatrol, CBack, CPsybug, CChrism, CSummon, CFound, CDig, CSwarm], // v0.2.1 (v021-bugui); v0.3.2 (v032-bugs): Patrol, Summon
+        PanelKind.Nest => [CMove, CAttack, CStop, CHoldIt, CPatrol, CBack, CPsybug, CChrism, CSummon, CFound, CDig, CSwarm, CLych, CPit], // v0.2.1 (v021-bugui); v0.3.2 (v032-bugs): Patrol, Summon; v0.3.3 (contract; v033-pit): Grow a Lych, Lie in wait
+        PanelKind.Flight => [CMove, CAttack, CStop, CPatrol, CBack], // v0.3.3 (contract; v033-bomber): a flight lands where it is sent, raids, flies a round, lands where it is, goes home
         _ => [],
     };
     private static readonly Cell[][] Rows_ = Enum.GetValues<PanelKind>().Select(RowOf).ToArray();
@@ -85,7 +89,7 @@ public sealed partial class Commands
         if (_truckN > 0) return PanelKind.Truck; if (_workers) return PanelKind.Workers; if (_chosen.Count == 0) return PanelKind.None; var best = PanelKind.None;
         for (var i = 0; i < _n; i++)
         {
-            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind switch { GroupKind.Engineers => PanelKind.Engineers, GroupKind.Plough => PanelKind.Plough, GroupKind.Squad => PanelKind.Squad, GroupKind.Vehicle => VehicleOf(c, _g[i].Number) switch { 1 => PanelKind.Sower, 2 => PanelKind.GunTank, _ => PanelKind.Tank }, GroupKind.Howitzers or GroupKind.Mortars => PanelKind.Guns, GroupKind.Household when BugUi.Playing(c) => PanelKind.Nest, _ => PanelKind.None };
+            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind switch { GroupKind.Engineers => PanelKind.Engineers, GroupKind.Plough => PanelKind.Plough, GroupKind.Squad => PanelKind.Squad, GroupKind.Vehicle => VehicleOf(c, _g[i].Number) switch { 1 => PanelKind.Sower, 2 => PanelKind.GunTank, _ => PanelKind.Tank }, GroupKind.Howitzers or GroupKind.Mortars => PanelKind.Guns, GroupKind.Household when BugUi.Playing(c) => _g[i].Flight ? PanelKind.Flight : PanelKind.Nest, /* v0.3.3 (contract; v033-bomber) */ _ => PanelKind.None };
             if (k != PanelKind.None && (best == PanelKind.None || k < best)) best = k;
         }
         return best;
@@ -113,7 +117,7 @@ public sealed partial class Commands
         if (_truckN > 0) return TruckHeader(c); // v0.1.1 (owed-window)
         var key = _workers ? -7 - _handsN : _chosenWas * 31 + _menN; if (key == _headerKey) return _header; _headerKey = key;
         if (_workers) return _header = "Labourers: " + Num(_handsN); /* v0.3.2 (v032-workers): how many are in hand */ var first = -1; var many = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (first < 0) first = i; many++; }
-        if (first < 0) return _header = ""; var name = _g[first].Kind switch { GroupKind.Vehicle => VehicleName(c, _g[first]), GroupKind.Household when _kind == PanelKind.Nest => BugUi.Word("place.nest", "Household"), _ => NameOf(_g[first]) }; // v0.2.1: the bugs' own word // Engineers: "Engineer team N" (note 10)
+        if (first < 0) return _header = ""; var name = _g[first].Kind switch { GroupKind.Vehicle => VehicleName(c, _g[first]), GroupKind.Household when _kind == PanelKind.Nest => BugUi.Word("place.nest", "Household"), GroupKind.Household when _kind == PanelKind.Flight => BugUi.Word("place.flight", "Flight"), /* v0.3.3 (contract; v033-bomber) */ _ => NameOf(_g[first]) }; // v0.2.1: the bugs' own word // Engineers: "Engineer team N" (note 10)
         if (_menN > 0 && many == 1) return _header = _menN == 1 ? $"One man of {name}" : $"{_menN} men of {name}"; // v0.1.8 (ui, item 9): part of a squad in hand
         return _header = many > 1 ? $"{name} and {many - 1} more" : name;
     }
@@ -231,6 +235,7 @@ public sealed partial class Commands
             case "order.found": BugHands.ArmFound(c, _chosen); break; case "order.dig": BugHands.ArmDig(c, _chosen); break;
             case "order.swarm": GiveEachTold(c, OrderKind.Auto, 0, "order swarm"); break;
             case "order.work": BackToWork(c); break; case "order.mend": MendArm(c); break; // v0.3.2 (v032-workers, CommandsLabour.cs)
+            case "order.lych": GiveEachTold(c, OrderKind.Lych, 1, "order lych"); break; case "order.pit": PitArm(c); break; // v0.3.3 (contract; v033-pit, CommandsV033.cs)
         }
     }
     // ---- v0.2.1 (v021-bugui): the household panel's own parts.
@@ -238,10 +243,10 @@ public sealed partial class Commands
     /// <summary>A household's buttons in the bugs' words (bug_names.json "button.psybug"...); the others as they are.</summary>
     private static string NestWords(string name, string says) => name switch
     {
-        "order.psybug" => BugUi.Word("button.psybug", says), "order.chrism" => BugUi.Word("button.chrism", says), "order.summon" => BugUi.Word("button.summon", says), "order.found" => BugUi.Word("button.found", says), "order.dig" => BugUi.Word("button.dig", says), "order.swarm" => BugUi.Word("button.swarm", says), _ => says,
+        "order.psybug" => BugUi.Word("button.psybug", says), "order.chrism" => BugUi.Word("button.chrism", says), "order.summon" => BugUi.Word("button.summon", says), "order.lych" => BugUi.Word("button.lych", says), "order.pit" => BugUi.Word("button.pit", says), /* v0.3.3 (contract; v033-pit) */ "order.found" => BugUi.Word("button.found", says), "order.dig" => BugUi.Word("button.dig", says), "order.swarm" => BugUi.Word("button.swarm", says), _ => says,
     };
     /// <summary>Found and Dig lit while they wait for their click.</summary>
-    private bool NestLit(string name) => _kind == PanelKind.Nest && (name == "order.found" && BugHands.ArmedNow == BugHands.Hand.Found || name == "order.dig" && BugHands.ArmedNow is BugHands.Hand.DigFrom or BugHands.Hand.DigTo);
+    private bool NestLit(string name) { var lit = _kind == PanelKind.Nest && (name == "order.found" && BugHands.ArmedNow == BugHands.Hand.Found || name == "order.dig" && BugHands.ArmedNow is BugHands.Hand.DigFrom or BugHands.Hand.DigTo); if (_kind == PanelKind.Nest) PitLit(name, ref lit); /* v0.3.3 (contract; v033-pit): Lie in wait while it waits for its click */ return lit; }
     private readonly NestNow[] _nestNow = new NestNow[2048]; private int _nestNowN; private float _nestAt = -9; private readonly CostCard.Stock _bugStock = new();
     /// <summary>Under the household's buttons: its Beadles (and those walking to it), and what one more costs, red where the stores are short.</summary>
     private void NestLine(PlayContext c, IUi ui)
@@ -251,6 +256,7 @@ public sealed partial class Commands
         ui.Text(BugPanels.Beadles(with, coming), with > 0 ? Ui.Bone : Ui.Dim, 14); ui.SameLine(); ui.Price(b.PsybugCost, 14, _bugStock.Have);
         ui.Text(BugPanels.Chrisms(medbugs, medbugsComing), medbugs > 0 ? Ui.Bone : Ui.Dim, 14); ui.SameLine(); ui.Price(b.ChrismCost, 14, _bugStock.Have); // v0.3.1 (v031-medbug): its Medbugs and what one more costs
         var joining = 0; for (var i = 0; i < _nestNowN; i++) if (_chosen.Contains(_nestNow[i].Group)) joining += _nestNow[i].Joining; if (joining > 0) ui.Text(BugPanels.Joining(joining), Ui.Bone, 14); // v0.3.1 (v031-regroup): a weak household's bugs walking in
+        LychLine(c, ui, b, w); // v0.3.3 (contract; v033-pit): its Lychs (and those below) and what one more costs (CommandsV033.cs)
     }
 
     /// <summary>v0.1.2 (C0; crates W2): the crate kinds a squad's Get crate takes (a bit each: 1 laser cartridges, 2 shells, 4 rockets), lit on the panel.</summary>
