@@ -64,7 +64,7 @@ public sealed partial class BattleSim
         var on = (uint)i < (uint)_vGoX.Length && float.IsFinite(_vGoX[i]); var hold = (uint)i < (uint)_vHold.Length && _vHold[i];
         float gx = on ? _vGoX[i] : t.X, gz = on ? _vGoZ[i] : t.Z, dx = gx - b.X, dz = gz - b.Z, d = MathF.Sqrt(dx * dx + dz * dz);
         var resting = !on && (t.Duty is Duty.Rest or Duty.Hold || !h.Awake);
-        var fast = !on && t.Duty is Duty.Attack or Duty.Back or Duty.Mass or Duty.Go or Duty.Fast or Duty.Leave && d > 30; var speed = (fast ? k.Run : k.Walk) * pace; var moving = false;
+        var fast = on ? d > 30 : t.Duty is Duty.Attack or Duty.Back or Duty.Mass or Duty.Go or Duty.Fast or Duty.Leave && d > 30; /* far from its line or its point: at its run */ var speed = (fast ? k.Run : k.Walk) * pace; var moving = false;
         if (hold || d < (on ? 2f : resting ? 5f : 4f)) { Move(i, ref b, 0, 0, false); if (on && d > 0.3f) b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(dx, dz), k.Turn * Dt); }
         else if (b.Held > v.StuckAfter && t.Way > 0 && !on) { RunTo(i, ref b, gx, gz, t.Way, speed, fast ? Act.Run : Act.Walk); moving = true; } // stuck at a straight line: round water and cliffs by the household's way map
         else
@@ -124,12 +124,13 @@ public sealed partial class BattleSim
         if (s is null) { if (HillPitAhead(ref b, v) is { } pit) { _vLine[i] = 0; _vGoX[i] = pit.X; _vGoZ[i] = pit.Z; } else VergerDrop(i); return; }
         var was = _vLine[i]; _vLine[i] = s.Number + 1; var at = Metre(s, b.X, b.Z);
         if (was != _vLine[i] || _vDir[i] == 0) { var ahead = 0f; var behind = 0f; var n = StretchCount(s); for (var k = 0; k < n && k < 64; k++) if (LaidSpan(s, k, out var lo, out var hi)) { ahead += MathF.Max(0, hi - MathF.Max(lo, at)); behind += MathF.Max(0, MathF.Min(hi, at) - lo); } _vDir[i] = ahead >= behind ? 1 : -1; }
-        if (!HillDugBeyond(s, at, _vDir[i])) _vDir[i] = -_vDir[i]; // at the end of what is dug: it turns once
-        var to = LinePoint(s, Math.Clamp(at + _vDir[i] * 8, 0, s.Long), 0); _vGoX[i] = to.X; _vGoZ[i] = to.Y;
+        var reach = _d.Kinds[b.Kind].Radius + v.BladeAhead; var atB = Metre(s, b.X + MathF.Sin(b.Yaw) * reach, b.Z + MathF.Cos(b.Yaw) * reach); // where its blade is along the line
+        if (!HillDugBeyond(s, atB, _vDir[i])) _vDir[i] = -_vDir[i]; // nothing dug ahead of the blade this way (what is left lies behind it): it turns round
+        var to = LinePoint(s, Math.Clamp(atB + _vDir[i] * 8, 0, s.Long), 0); _vGoX[i] = to.X; _vGoZ[i] = to.Y;
     }
     private void VergerDrop(int i) { _vLine[i] = 0; _vDir[i] = 0; _vGoX[i] = _vGoZ[i] = float.NaN; }
-    /// <summary>Anything still dug on the line beyond metre at, the way dir.</summary>
-    private bool HillDugBeyond(Structure s, float at, int dir) { var n = StretchCount(s); for (var k = 0; k < n && k < 64; k++) if (LaidSpan(s, k, out var lo, out var hi) && (dir > 0 ? hi > at + 1 : lo < at - 1)) return true; return false; }
+    /// <summary>Anything still dug on the line from 2 m behind metre at onward, the way dir (what lies right under the blade counts as ahead).</summary>
+    private bool HillDugBeyond(Structure s, float at, int dir) { var n = StretchCount(s); for (var k = 0; k < n && k < 64; k++) if (LaidSpan(s, k, out var lo, out var hi) && (dir > 0 ? hi > at - 2 : lo < at + 2)) return true; return false; }
 
     /// <summary>The nearest of our dug lines with a dug stretch within reach of x, z (and within ahead degrees of yaw, seen from fromX, fromZ; 360: any way), by the stretches' index.</summary>
     private Structure? HillLineNear(float x, float z, float reach, float fromX, float fromZ, float yaw, float ahead)
