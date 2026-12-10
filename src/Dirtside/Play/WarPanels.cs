@@ -158,6 +158,7 @@ public sealed partial class WarPanels : IPlayPart
             ui.Call("panel.research"); if (ui.Button(_lessons.Open ? lessons + "  (open)" : lessons, 124)) { _lessons.Open = !_lessons.Open; if (_lessons.Open) c.Deeds.Did("open lessons"); }
             ui.Call("panel.supply"); if (ui.Button(_supply ? swarm + "  (open)" : swarm, 124)) { _supply = !_supply; c.Deeds.Did("open supply"); }
             ui.Call("panel.records"); if (ui.Button(Records.Open ? "Records  (open)" : "Records", 124)) Records.Open = !Records.Open;
+            ResearchTip(c, ui); // v0.3.2 (playtest, item 9)
         }
         ui.EndPanel();
         if (_lessons.Open) { _lessons.Draw(c, ui, w); return; } // the page covers the rest
@@ -179,8 +180,17 @@ public sealed partial class WarPanels : IPlayPart
             ui.Call("panel.research"); if (ui.Button(_tree.Open ? "Research  (open)" : "Research", 124)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); }
             ui.Call("panel.supply"); if (ui.Button(_supply ? "Supply  (open)" : "Supply", 124)) { _supply = !_supply; c.Deeds.Did("open supply"); }
             ui.Call("panel.records"); if (ui.Button(Records.Open ? "Records  (open)" : "Records", 124)) Records.Open = !Records.Open; // v0.1.2 (app; B13 gap 54)
+            ResearchTip(c, ui); // v0.3.2 (playtest, item 9)
         }
         ui.EndPanel();
+    }
+
+    private string _researchKey = "", _researchTip = "";
+    /// <summary>v0.3.2 (playtest, item 9): the Research (the bugs: Lessons) button's key on hover, read from the player's keys and made again only when it changes. Supply and Records have none.</summary>
+    private void ResearchTip(PlayContext c, IUi ui)
+    {
+        var k = c.Map["research"]; if (!ReferenceEquals(k, _researchKey)) { _researchKey = k; _researchTip = "Key: " + KeyMap.Shown(k); }
+        if (ui is Ui u && u.Where("panel.research", out var p)) ui.Hint(p.At, p.Size, _researchTip);
     }
 
     // ---- The building in hand

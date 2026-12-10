@@ -13,11 +13,13 @@ public sealed partial class Commands
     /// <summary>What the panel stands for, by what is in hand (several kinds: the first of these).</summary>
     /// <summary>v0.1.1 (A3.3): every unit kind its own panel. Tank: the battle tank (the Ox); GunTank: the howitzer tank. Truck: the transport (owed-window; v0.1.2 the CX-12 Troop Transport).</summary>
     public enum PanelKind { None, Engineers, Plough, Workers, Squad, Sower, Tank, GunTank, Guns, /* v0.1.1 (owed-window): cargo trucks; v0.1.2 the CX-12 Troop Transport */ Truck,
-        /* v0.1.2 (C0; defences W3 selects it): a spotlight */ Spotlight,
+        /* v0.3.2 (playtest, G28): the spotlight's row is gone: a spotlight is a building, and its Point and Sweep are its building panel's (WarPanels) */
         /* v0.2.1 (v021-bugui): a household of the Hive, in a war played as the bugs */ Nest }
 
     private static readonly (string Deed, string Says)[] Buttons = [("move", "Move"), ("attack", "Attack"), ("stop", "Stop"), ("hold", "Hold"), ("holdfire", "Hold fire"), ("patrol", "Patrol"), ("back", "Fall back")];
     private static readonly (string Name, string Says, Formation? Shape, string Deed, string Icon)[] Rows = [("auto", "Auto", null, "", "formation.auto"), ("line", "Line", Formation.Line, "line", "formation.line"), ("loose", "Loose", Formation.Loose, "loose", "formation.loose"), ("column", "Column", Formation.Column, "column", "formation.column"), ("ring", "Ring", Formation.Ring, "ring", "formation.ring")];
+    /// <summary>v0.3.2 (playtest, item 9): the formation buttons' names (made once), and their key tips ("Key: Z"), made again only when a key changes.</summary>
+    private static readonly string[] RowNames = [.. Rows.Select(r => "formation." + r.Name)]; private readonly string[] _rowKeys = new string[8], _rowTips = new string[8];
     /// <summary>For the tests: the formation row's icons on the sheet (v0.1.1, cards: an icon beside each word).</summary>
     public static string[] FormationIcons => Rows.Select(r => r.Icon).ToArray();
     private static readonly string[] Lit = Rows.Select(r => "[" + r.Says + "]").ToArray();
@@ -32,7 +34,7 @@ public sealed partial class Commands
         CProne = new("order.prone", "Lie down", "stance.prone"), CGetCrate = new("order.getcrate", "Get crate", "getcrate"), CUnload = new("order.unload", "Unload", "unload"),
         CTakeAmmo = new("crate.takes.ammo", "Cartridges", "-"), CTakeShells = new("crate.takes.shells", "Shells", "-"), CTakeRockets = new("crate.takes.rockets", "Rockets", "-"),
         CReverse = new("order.reverse", "Reverse", "reverse"), CFace = new("order.face", "Face", "-"), CPackUp = new("order.packup", "Pack up", "packup"), CSetUp = new("order.setup", "Set up", "-"),
-        CTow = new("order.tow", "Tow", "tow"), CPoint = new("order.point", "Point", "-"), CSweep = new("order.sweep", "Sweep", "-");
+        CTow = new("order.tow", "Tow", "tow");
     // v0.2.1 (v021-bugui): a household's own orders in a war played as the bugs (contract C): grow a Beadle for it, found a colony on a found field, dig a tunnel, back to the swarm.
     // Their words are the bugs' (bug_names.json "button.psybug"...), the words here behind them. Panel buttons only.
     private static readonly Cell CPsybug = new("order.psybug", "Add a Beadle", "-"), CFound = new("order.found", "Found here", "-"), CDig = new("order.dig", "Dig", "-"), CSwarm = new("order.swarm", "Back to the swarm", "-"), CChrism = new("order.chrism", "Add a Medbug", "-"); // v0.3.1 (v031-medbug): the bugs' word is "Add a Chrism"
@@ -50,7 +52,6 @@ public sealed partial class Commands
         PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CShells],
         PanelKind.Guns => [CShells, CStop, CHoldFire, CPackUp, CSetUp],
         PanelKind.Truck => [CMove, CStop, CUnload, CReverse, CFace, CTow], // v0.1.2 (drive W3): Face for a stopped transport // v0.1.2 (artillery W2): Tow on the vehicles with a hitch (war.json guns.towBy)
-        PanelKind.Spotlight => [CPoint, CSweep],
         PanelKind.Nest => [CMove, CAttack, CStop, CHoldIt, CBack, CPsybug, CChrism, CFound, CDig, CSwarm], // v0.2.1 (v021-bugui)
         _ => [],
     };
@@ -136,11 +137,21 @@ public sealed partial class Commands
             {
                 ui.Space(2); var widths = FormationWidths(ui); for (var i = 0; i < Rows.Length; i++)
                 {
-                    if (i > 0) ui.SameLine(); ui.Call("formation." + Rows[i].Name); var lit = _shape == Rows[i].Shape; if (ui is Ui fu ? fu.IconButton(Rows[i].Icon, Rows[i].Says, widths[i], null, lit) : ui.Button(lit ? Lit[i] : Rows[i].Says, widths[i])) { if (!Loose(c)) continue; if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); }
+                    if (i > 0) ui.SameLine(); ui.Call(RowNames[i]); var lit = _shape == Rows[i].Shape; if (ui is Ui fu ? fu.IconButton(Rows[i].Icon, Rows[i].Says, widths[i], null, lit) : ui.Button(lit ? Lit[i] : Rows[i].Says, widths[i])) { if (!Loose(c)) continue; if (Rows[i].Shape is null) { if (_shape is { } s) Form(c, s); } else Form(c, Rows[i].Shape); }
                 }
             }
         }
-        ui.EndPanel(); if (ui is Ui u) Corners(c, ui, u);
+        ui.EndPanel(); if (ui is Ui u) { Corners(c, ui, u); if (_kind == PanelKind.Squad) RowTips(c, ui, u); }
+    }
+
+    /// <summary>v0.3.2 (playtest, item 9): a formation button shows its key on hover (its key isn't drawn in its corner). Nothing else is said.</summary>
+    private void RowTips(PlayContext c, IUi ui, Ui u)
+    {
+        for (var i = 0; i < Rows.Length && i < _rowTips.Length; i++)
+        {
+            if (Rows[i].Deed == "") continue; var key = c.Map[Rows[i].Deed]; if (!ReferenceEquals(key, _rowKeys[i])) { _rowKeys[i] = key; _rowTips[i] = "Key: " + KeyMap.Shown(key); }
+            if (u.Where(RowNames[i], out var p)) ui.Hint(p.At, p.Size, _rowTips[i]);
+        }
     }
 
     /// <summary>v0.1.1b (note 10): the panel's height from its rows: the name's line, the grid (three to a row), the formation row. A little more than it takes, never less,
@@ -195,12 +206,12 @@ public sealed partial class Commands
             // v0.1.2 (C0): the contract orders; the track named makes the rules (until then they are refused silently) and may change how each button asks.
             case "order.entrench": Do(c, "entrench", false); break; // v0.1.2 (entrench W2): as the key: single men a foxhole each, squads one trench
             case "order.stand": Do(c, "stance.stand", false); break; case "order.crouch": Do(c, "stance.crouch", false); break; case "order.prone": Do(c, "stance.prone", false); break;
-            case "order.getcrate": Arm(c, OrderKind.Fetch, "order getcrate"); break; case "order.reverse": Arm(c, OrderKind.Reverse, "order reverse"); break; case "order.point": Arm(c, OrderKind.Point, "order point"); break;
+            case "order.getcrate": Arm(c, OrderKind.Fetch, "order getcrate"); break; case "order.reverse": Arm(c, OrderKind.Reverse, "order reverse"); break;
             case "order.unload": if (_kind == PanelKind.Truck) GiveChosen(c, OrderKind.Unload, 0, "order unload"); else Arm(c, OrderKind.Unload, "order unload"); break; // one deed, two meanings: everyone out of a transport; a crate set down
             case "crate.takes.ammo": TakesClick(c, 1); break; case "crate.takes.shells": TakesClick(c, 2); break; case "crate.takes.rockets": TakesClick(c, 4); break; // v0.1.2 (crates W2): for the next Get crate and the crate carried now
             case "order.face": if (_truckN > 0) TruckDeed(c, "face"); else Arm(c, OrderKind.Face, "order face"); break; // v0.1.2 (drive W3): then a click: they turn to face it (vehicles too)
             case "order.packup": PackUpChosen(c); break; case "order.setup": SetUpChosen(c); break; // v0.1.2 (artillery W2, CommandsGuns.cs)
-            case "order.tow": TowArm(c); break; case "order.sweep": GiveChosen(c, OrderKind.Sweep, 0, "order sweep"); break;
+            case "order.tow": TowArm(c); break;
             // v0.2.1 (v021-bugui): a household's own orders. The rules answer each at once or say why not (IBugWar.BugWhy, told by BugHands).
             case "order.psybug": GiveEachTold(c, OrderKind.Psybug, 1, "order psybug"); break;
             case "order.chrism": GiveEachTold(c, OrderKind.Chrism, 1, "order chrism"); break; // v0.3.1 (v031-medbug, plan 06 A.9)
@@ -251,7 +262,6 @@ public sealed partial class Commands
     private const string AideKeyTip = "Key: Ctrl+U";
     private static readonly Cell[] Cells = [CMove, CAttack, CStop, CHoldIt, CBuildIt, CTrench, CFire, CBack, CHoldFire, CPatrol, CJoin, CSplit, CAide, CUndo, CShells,
         CEntrench, CStand, CCrouch, CProne, CGetCrate, CUnload, CTakeAmmo, CTakeShells, CTakeRockets, CReverse, CFace, CPackUp, CSetUp, CTow,
-        CPoint, CSweep, // v0.3.2 (contract): v032-playtest takes this line out with the spotlight row (G28)
         // v0.3.2 (contract): cells with a key go on their own line here, one line per track (v032-guns: CWalk, CHoldLine)
         ]; private readonly string[] _keys = new string[64]; // v0.3.2 (contract): room for the new cells
 
@@ -374,12 +384,15 @@ public sealed partial class Commands
     }
 
     /// <summary>The mouse on the cards (last frame's places): a click takes only him, Shift+click takes him out. True when it was used up there.</summary>
+    /// <summary>v0.3.2 (playtest, item 8): the last plain click on a man's card: where, whom, when (a double click follows him, CONTROLS.md).</summary>
+    private Vector2 _cardPress; private int _cardPressId = -1; private float _cardPressAt = -9;
     private bool Cards(PlayContext c, PlayInput input)
     {
         _cardOver = -1; if (!_panelShown || _cardN == 0 || input.OverPanel) return false; if (TotalsClick(c, input)) return true; var m = input.Mouse;
         if (m.X < _cardAt.X || m.Y < _cardAt.Y || m.X > _cardAt.X + PanelWide || m.Y > _cardAt.Y + (_cardN + _cardPer) / _cardPer * (_cardSize.Y + Look.Profile.Gap) + 4) return false;
         for (var k = 0; k < _cardN; k++) { var p = CardAt(k); if (m.X >= p.X && m.Y >= p.Y && m.X < p.X + _cardSize.X && m.Y < p.Y + _cardSize.Y) { _cardOver = k; break; } }
-        if (input.LeftPressed && _cardOver >= 0 && input.Ctrl) { Narrow(c, _cardIds[_cardOver], input.Shift); } /* v0.1.2 (rtsui, gap 29): Ctrl keeps his job, Ctrl+Shift drops it */ else if (input.LeftPressed && _cardOver >= 0) { var id = _cardIds[_cardOver]; var g = c.Battle.GroupOf(id); if (input.Shift) { ToMen(c); if (ManAt(id) is >= 0 and var at) RemoveManAt(at); } else { ClearAll(); AddMan(id, g); _clickedMan = id; KitPanel.Opened = true; /* v0.1.2 (sergeant W5): his kit, bottom right (KitPanel.cs) */ } c.Deeds.Did("select card"); }
+        if (input.LeftPressed && _cardOver >= 0 && input.Ctrl) { Narrow(c, _cardIds[_cardOver], input.Shift); _cardPressId = -1; } /* v0.1.2 (rtsui, gap 29): Ctrl keeps his job, Ctrl+Shift drops it */ else if (input.LeftPressed && _cardOver >= 0 && !input.Shift && _cardPressId >= 0 && _now - _cardPressAt < DoubleClick && Vector2.Distance(_cardPress, m) < ClickPixels) { var id = _cardPressId; ClearAll(); AddMan(id, c.Battle.GroupOf(id)); _clickedMan = id; FollowBody(c, id); _cardPressId = -1; c.Deeds.Did("select card"); } /* v0.3.2 (playtest, item 8): the second click of a double click: the card list holds only him now, so the man of the first click is followed, whatever card is under the mouse */
+        else if (input.LeftPressed && _cardOver >= 0) { var id = _cardIds[_cardOver]; var g = c.Battle.GroupOf(id); _cardPressId = input.Shift ? -1 : id; _cardPress = m; _cardPressAt = _now; if (input.Shift) { ToMen(c); if (ManAt(id) is >= 0 and var at) RemoveManAt(at); } else { ClearAll(); AddMan(id, g); _clickedMan = id; KitPanel.Opened = true; /* v0.1.2 (sergeant W5): his kit, bottom right (KitPanel.cs) */ } c.Deeds.Did("select card"); }
         _at = null; Take(input); return true;
     }
 }
