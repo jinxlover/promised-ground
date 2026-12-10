@@ -85,7 +85,7 @@ public sealed class OnlineWarPart
             else if (k == "Escape") { Shut(); break; }
             else if (k == "Enter")
             {
-                if (_text.Trim().Length == 0) { Shut(); break; }
+                if (Wire.CleanChat(_text, most).Length == 0) { Shut(); break; } // nothing left to send once cleaned: the box just shuts (review nit)
                 if (_link.Say(_text)) { Shut(); break; }
                 _said = "Too fast. Wait a moment."; changed = true;
             }

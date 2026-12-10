@@ -29,6 +29,16 @@ public sealed partial class PlayApp
     /// The war's setup is built fresh by the start (Data null: the game's own numbers). It begins at the end of the frame, as every war does.</summary>
     public void BeginOnline(OnlineStart start) { _keepMenu = false; Begin(start.Setup()); }
 
+    /// <summary>Again (review 3): the next war skips the lobby, so its note for Resume is written here, as the lobby page writes it (match, opponent, opponentId, side, role, planet,
+    /// size). The lobby page's own note of the same match, if it writes one too, is the same file with the same words.</summary>
+    private static void NoteAgain(OnlineStart s)
+    {
+        if (s.Match.Length is 0 or > 64 || !s.Match.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) return;
+        var note = new { s.Match, s.Opponent, s.OpponentId, Side = Wire.Word(s.Side), Role = s.Role == OnlineRole.Host ? Wire.Host : Wire.Guest, s.Planet, s.Size };
+        try { Directory.CreateDirectory(Path.GetDirectoryName(s.NoteFile)!); File.WriteAllText(s.NoteFile, System.Text.Json.JsonSerializer.Serialize(note, Wire.Json)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GameLog.Say(Area.Files, $"WRONG: the online war's note could not be written: {e.Message}"); }
+    }
+
     /// <summary>v0.3: the online war's link now (NetHost on the host, RemoteWar on the guest, as the window holds it), or null outside an online war. Read on the window thread.</summary>
     public IMatchLink? Link => _link;
 
@@ -37,6 +47,13 @@ public sealed partial class PlayApp
 
     /// <summary>The war has ended: an online war by its link (Over; the guest's Closed: the host's game is gone), any other by the rules.</summary>
     private bool WarOver => _link is { State: MatchState.Over or MatchState.Closed } || Real is { } r && r.End != BattleEnd.None;
+
+    /// <summary>The war's files (the host's save, both notes) stay for Resume (review 1, 2): the host's game has closed (the guest's Closed), or a resumed war ended before it began
+    /// (not ready in time: no winner, no loss). A new war that never began has nothing to go on with: its notes go.</summary>
+    private static bool KeepFiles(IMatchLink l) => l.State == MatchState.Closed || l.State == MatchState.Over && l.Winner == Dirtside.Sim.Side.Nobody && l.Start.Resume;
+
+    /// <summary>The war ended before it began (not ready in time): no winner, and it doesn't count.</summary>
+    private static bool NotBegun(IMatchLink l) => l.State == MatchState.Over && l.Winner == Dirtside.Sim.Side.Nobody;
 
     /// <summary>The window's clock in seconds (chat lines and timers are on it).</summary>
     private double Now => _clock.Elapsed.TotalSeconds;
@@ -61,7 +78,7 @@ public sealed partial class PlayApp
         else if (start.Role == OnlineRole.Guest && _sim is RemoteWar remote) { inner = remote; frame = remote.Frame; }
         else throw new InvalidOperationException($"The online war is not what a {start.Role} makes.");
         _link = new WarLink(inner, frame); _online = new OnlineWarPart(_link, start); _online.UseKeys(c.Map);
-        _due = _time; _overSeen = _againBegun = _toLobby = false; _onlineSaveFor = 0; _endState = MatchState.Waiting; _onlineEndSeen = false; c.Speed = 1;
+        _due = _time; _overSeen = _againBegun = _toLobby = false; _onlineSavedTick = _sim?.Tick ?? 0; _endState = MatchState.Waiting; _onlineEndSeen = false; c.Speed = 1;
         GameLog.Say(Area.Game, $"Online war {start.Match}: {start.Role}, playing {start.Side} against {start.Opponent}, planet {start.Planet} ({start.Size}){(start.Resume ? ", resumed" : "")}");
         StartKeeper();
     }
@@ -97,9 +114,14 @@ public sealed partial class PlayApp
     {
         if (Interlocked.Exchange(ref _keeperFault, null) is { } fault) ExceptionDispatchInfo.Throw(fault); // what failed while the keeper stepped the war is the window's crash
         if (_link is not { } l) return; l.Frame(Now);
-        if (l.Left && !_toLobby) { _toLobby = true; EndFiles(); ToLobby(); return; }
-        if (l.State == MatchState.Over && !_overSeen) { _overSeen = true; GameLog.Say(Area.Game, $"The online war has ended: {l.Winner} won ({l.EndWhy})"); EndFiles(); }
-        if (l.Next is { } next && !_againBegun) { _againBegun = true; GameLog.Say(Area.Game, "Again: the next war begins"); BeginOnline(next); }
+        if (l.Left && !_toLobby) { _toLobby = true; if (!KeepFiles(l)) EndFiles(); ToLobby(); return; }
+        if (l.State == MatchState.Over && !_overSeen)
+        {
+            _overSeen = true; GameLog.Say(Area.Game, $"The online war has ended: {l.Winner} won ({l.EndWhy})"); if (!KeepFiles(l)) EndFiles();
+            // not ready in time (docs/ONLINE.md 9): both games go back to the lobby by themselves, and it doesn't count
+            if (NotBegun(l) && !_toLobby) { _toLobby = true; ToLobby(); _menu.Trouble = "The war did not begin. It doesn't count."; return; }
+        }
+        if (l.Next is { } next && !_againBegun) { _againBegun = true; GameLog.Say(Area.Game, "Again: the next war begins"); NoteAgain(next); BeginOnline(next); }
     }
 
     /// <summary>1x, or nothing while the shared pause holds. The menu, the tutorial and direct control change nothing here.</summary>
@@ -167,6 +189,7 @@ public sealed partial class PlayApp
                 var due = baseTick + (long)(Stopwatch.GetElapsedTime(baseAt, now).TotalSeconds * ISimView.TicksPerSecond); var most = Math.Clamp(o.CatchUpTicks, 1, 2000);
                 for (var n = 0; sim.Tick < due && n < most; n++) { var was = sim.Tick; if (!StepWar() || sim.Tick == was) break; }
                 if (due - sim.Tick > most) { baseTick = sim.Tick; baseAt = now; } // too far behind: the war slows instead of racing
+                OnlineSaveDue(); // review 5: the host's save for Resume goes on while the window draws nothing
             }
             catch (Exception e) { Volatile.Write(ref _keeperFault, e); return; }
             finally { Monitor.Exit(_warLock); }
@@ -175,22 +198,30 @@ public sealed partial class PlayApp
 
     // ---- The host's one save of the war, for Resume
 
-    private const string OnlineKind = "online"; private double _onlineSaveFor;
+    private const string OnlineKind = "online"; private long _onlineSavedTick;
 
-    /// <summary>Each frame (SaveWork): every war.saveSeconds of the war going on, the host's game writes its one save of the war to start.SaveFile (never in the Load list).</summary>
+    /// <summary>Each frame (SaveWork), and from the keeper while the window draws nothing: every war.saveSeconds of the war's own time (its ticks: a pause doesn't count), the host's
+    /// game writes its one save of the war to start.SaveFile (never in the Load list).</summary>
     private void OnlineSave()
     {
-        if (_host is not { } h || Setup.Online is not { } start || WarOver || _link is { Left: true } || h.State is MatchState.Waiting) return;
-        _onlineSaveFor += _dt; if (_onlineSaveFor < Math.Max(10, OnlineData.Now.War.SaveSeconds) || _asked is not null || _writing is not null) return;
-        _onlineSaveFor = 0; try { Directory.CreateDirectory(Path.GetDirectoryName(start.SaveFile)!); _asked = new Asked(start.SaveFile, "Online war", OnlineKind); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GameLog.Say(Area.Files, "WRONG: no folder for the online war's save: " + e.Message); }
+        if (_host is not { } h || Setup.Online is not { } start || _c is null || Real is not { } war || WarOver || _link is { Left: true } || h.State is MatchState.Waiting) return;
+        if (war.Tick - _onlineSavedTick < (long)(Math.Max(10, OnlineData.Now.War.SaveSeconds) * ISimView.TicksPerSecond) || _asked is not null || _writing is not null) return;
+        _onlineSavedTick = war.Tick; try { Directory.CreateDirectory(Path.GetDirectoryName(start.SaveFile)!); _asked = new Asked(start.SaveFile, "Online war", OnlineKind); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GameLog.Say(Area.Files, "WRONG: no folder for the online war's save: " + e.Message); }
+    }
+
+    /// <summary>The keeper's part of SaveWork (under the window's lock, while the window draws nothing): a finished write is taken in, a save that is due is made.</summary>
+    private void OnlineSaveDue()
+    {
+        if (_host is null) return; if (_writing is { IsCompleted: true }) Written(); OnlineSave();
+        if (_asked is { Kind: OnlineKind } && !_wantShot && !_shooting && _writing is null) Copy();
     }
 
     /// <summary>Leaving the war (the game closes, or another war begins): the host's war, still on, is saved for Resume and the window waits for it to be written. A war this
-    /// player left, or one that is over, is saved no more: its files go.</summary>
+    /// player left, or one that is over, is saved no more: its files go, unless they stay for Resume (KeepFiles: the host's game closed, a resumed war not ready in time).</summary>
     private void OnlineLeaving()
     {
         if (_link is not { } l || Setup.Online is not { } start) return;
-        if (l.Left || WarOver) { EndFiles(); return; }
+        if (l.Left || WarOver) { if (!KeepFiles(l)) EndFiles(); return; }
         if (_host is null || _c is null || Real is not { Tick: > 0 }) return; // a war that never began has nothing to go on with
         try { Directory.CreateDirectory(Path.GetDirectoryName(start.SaveFile)!); _asked = new Asked(start.SaveFile, "Online war", OnlineKind); Copy(); if (_writing is { } w) { try { w.Wait(); } catch (AggregateException) { } Written(); } }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GameLog.Say(Area.Files, "WRONG: the online war could not be saved for Resume: " + e.Message); }
@@ -225,7 +256,7 @@ public sealed partial class PlayApp
             if (_numbersOpen) { ui.Space(); foreach (var (name, value) in _numbers) ui.Pair(name, value, 260); }
             ui.Space(); if (ui.Button("Keep watching", 126)) _onlineEndSeen = true;
             if (_numbers.Length > 0) { ui.SameLine(); if (ui.Button(_numbersOpen ? "Numbers  (open)" : "Numbers", 126)) _numbersOpen = !_numbersOpen; }
-            ui.SameLine(); if (ui.Button("Back to the lobby", 150)) { _toLobby = true; if (state == MatchState.Over) EndFiles(); ToLobby(); } // the host's game closed: its note stays, for Resume
+            ui.SameLine(); if (ui.Button("Back to the lobby", 150)) { _toLobby = true; if (!KeepFiles(l)) EndFiles(); ToLobby(); } // the host's game closed: its note stays, for Resume
             if (state == MatchState.Over) { ui.SameLine(); if (ui.Button(l.IWantAgain ? "Again (asked)" : "Again", 120)) l.WantAgain(!l.IWantAgain); }
         }
         ui.EndPanel();
@@ -236,7 +267,7 @@ public sealed partial class PlayApp
     {
         var them = start.Opponent is { Length: > 0 } n ? n : "Your opponent"; var time = Saves.Hours((_sim?.Tick ?? 0) / (double)ISimView.TicksPerSecond); _againWords = $"{them} wants to play again.";
         if (l.State == MatchState.Closed) { _endTitle = "The war ends here"; _endLine = $"{them}'s game has closed. War time {time}."; }
-        else if (l.Winner == Dirtside.Sim.Side.Nobody) { _endTitle = "The war ends here"; _endLine = (_sim?.Tick ?? 0) == 0 ? "The war did not begin. It doesn't count." : $"Nobody won. War time {time}."; }
+        else if (l.Winner == Dirtside.Sim.Side.Nobody) { _endTitle = "The war ends here"; _endLine = "The war did not begin. It doesn't count."; } // only the ready timeout ends a war without a winner (docs/ONLINE.md 9), a resumed one too
         else
         {
             var won = l.Winner == start.Side; _endTitle = won ? "You have won" : "You have lost";

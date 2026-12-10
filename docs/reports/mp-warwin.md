@@ -22,11 +22,12 @@ Done. Builds: `dotnet build Dirtside.sln -c Release`, 0 errors, no new warnings 
   "Paused by Rook. 0:42" with pauses left, "Rook is back.", "Connected again."; chat strip (last `chat.warLines`, fading after `chat.warFadeSeconds`) and its own box.
 - **End panel (online):** who won and why (left, not back, closed, Hive/ship fell, nobody), Keep watching, Numbers (host only), Back to the lobby, Again (both press; the window
   begins `Link.Next`).
-- **Chat key:** new deed `chat`, "Chat (online war)", default **F2** in both layouts (every letter is taken in W A S D; F2's balance compare is off in an online war). On the Keys page.
+- **Chat key:** new deed `chat`, "Chat (online war)", default **F2** in both layouts (every letter is taken in W A S D; F2's balance compare is off in an online war). On the Keys page;
+  F2 is a game key, so only the chat deed may take it back (`KeyMap.MayTakeOwn`, checked in `KeysPage.Refused`).
 - **Numbers added** (`war` section of data/online.json and `OnlineData.WarData`): `awayMs` 150, `catchUpTicks` 40, `behindSeconds` 2.
 
 ## Files
-Mine: Play/PlayApp.cs, PlayApp.App.cs, SavesApp.cs, HudStrip.cs (optional `pauseOff`), KeyMap.cs (chat deed); new Play/PlayApp.Online.cs, Play/OnlineWarPart.cs;
+Mine: Play/PlayApp.cs, Play/KeysPage.cs (one line, review 4), PlayApp.App.cs, SavesApp.cs, HudStrip.cs (optional `pauseOff`), KeyMap.cs (chat deed); new Play/PlayApp.Online.cs, Play/OnlineWarPart.cs;
 data/online.json and Net/OnlineData.cs (war section only). Not touched: DevPart.cs, SettingsPart.cs, PlayPart.cs (no change needed), any Sim file, View/WarView/SideView.
 
 ## For the joiner and lead
@@ -37,6 +38,17 @@ data/online.json and Net/OnlineData.cs (war section only). Not touched: DevPart.
 - `NetHost.Frame` and `RemoteWar.Frame` are also called by the keeper thread (under the window's lock, never beside the window) while the window is minimised.
 - The ready timeout's end (no winner) shows "The war did not begin. It doesn't count."
 - lead: docs/CONTROLS.md needs the chat key (F2, online war only).
+
+## Review fixes (second pass)
+- **1 Guest's Resume note kept** when the host's game closes: files go only when the war is Over with a winner, or when the player left a war that wasn't Closed (`KeepFiles`).
+- **2 Ready timeout of a resumed war** keeps the host's save and both notes; both games go back to the lobby by themselves with "The war did not begin. It doesn't count."
+  The end words for a war without a winner always say it doesn't count. A new war that times out deletes its notes (nothing to resume).
+- **3 Again writes its note** (`NoteAgain`, same JSON as the lobby page's `WarNote`) before `BeginOnline(Link.Next)`.
+- **4 Chat key**: F2 stays the default and can now be given back to chat on the Keys page (touches `KeysPage.cs`, one line).
+- **5 Host's save counted in war ticks** (`war.saveSeconds` of ticks; pauses don't count), and the keeper also makes it while the window draws nothing (under the war lock).
+- Nits: chat lines hidden with the interface (F10; the line of where the war stands still shows) and the chat box shut then; an empty-after-cleaning line just shuts the box
+  instead of "Too fast"; `PlayApp.Begin` refuses a non-online war over an online war still on ("Leave the online war first").
+- Rejected nit: the 20 ms keeper sleep, 50 ms/10 s minimums, 0.5 s clamp and chat strip widths are guard rails and layout, not game numbers; they stay in code.
 
 ## Contract deviations
 - None to frozen files. `IUi.ChatBox` is not used: the chat box in the war is OnlineWarPart's own (it must open with a key and take focus, which IUi can't do).
