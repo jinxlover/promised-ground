@@ -78,7 +78,7 @@ public static class BugUi
 public sealed class BugHands : IPlayPart
 {
     /// <summary>What the next click does.</summary>
-    public enum Hand : byte { None, Found, DigFrom, DigTo }
+    public enum Hand : byte { None, Found, DigFrom, DigTo, /* v0.3.3 (v033-pit): Lie in wait: the next click is where a Lych lies */ Pit }
     private static readonly Vector4 Red = new(0.95f, 0.10f, 0.05f, 1), Dark = new(0.004f, 0.004f, 0.005f, 0.92f);
     private static BugHands? _now;
 
@@ -104,13 +104,15 @@ public sealed class BugHands : IPlayPart
     public static void ArmFound(PlayContext c, IEnumerable<int> nests) => _now?.Arm(c, Hand.Found, nests);
     /// <summary>The nest panel's "Dig": two clicks, where it goes under and where it comes up.</summary>
     public static void ArmDig(PlayContext c, IEnumerable<int> nests) => _now?.Arm(c, Hand.DigFrom, nests);
+    /// <summary>v0.3.3 (v033-pit): the nest panel's "Lie in wait": the next click on the ground sends the nearest free Lych of the first chosen household to lie under it.</summary>
+    public static void ArmPit(PlayContext c, IEnumerable<int> nests) => _now?.Arm(c, Hand.Pit, nests);
     /// <summary>What is armed now, for the circles (none outside a bug war).</summary>
     public static Hand ArmedNow => _now?._hand ?? Hand.None;
 
     private void Arm(PlayContext c, Hand hand, IEnumerable<int> nests)
     {
         _nests.Clear(); _nests.AddRange(nests); if (_nests.Count == 0) { Say(BugUi.Word("hint.none", "Nobody selected")); return; }
-        _hand = _hand == hand ? Hand.None : hand; c.Deeds.Did(hand == Hand.Found ? "bug arm found" : "bug arm dig");
+        _hand = _hand == hand ? Hand.None : hand; c.Deeds.Did(hand == Hand.Found ? "bug arm found" : hand == Hand.Pit ? "bug arm pit" : "bug arm dig");
     }
 
     public void Update(PlayContext c, PlayInput input)
@@ -130,6 +132,7 @@ public sealed class BugHands : IPlayPart
             case Hand.Found: Found(c, at); break;
             case Hand.DigFrom: _digFrom = at; _hand = Hand.DigTo; break;
             case Hand.DigTo: Dig(c, _digFrom, at); break;
+            case Hand.Pit: Pit(c, at); break; // v0.3.3 (v033-pit)
         }
     }
 
@@ -154,6 +157,13 @@ public sealed class BugHands : IPlayPart
             var d = Vector2.Distance(from, new Vector2(b.X, b.Z)); if (d < near) { near = d; hole = b.Number; from = new Vector2(b.X, b.Z); }
         }
         c.Battle.Give(new Order(OrderKind.Dig, group, from.X, from.Y, to.X, to.Y, hole)); c.Deeds.Did("order dig"); _hand = Hand.None; Told(c);
+    }
+
+    /// <summary>v0.3.3 (v033-pit): Lie in wait: the first chosen household with a free Lych sends it to lie under the click (the rules pick the Lych and refuse bad ground).</summary>
+    private void Pit(PlayContext c, Vector2 at)
+    {
+        var w = _war!; var group = _nests[0]; Nests(w, true); foreach (var g in _nests) for (var i = 0; i < _nestsN; i++) if (_nestsNow[i].Group == g && _nestsNow[i].Lychs - _nestsNow[i].LychsBelow > 0) { group = g; goto found; }
+        found: c.Battle.Give(new Order(OrderKind.Pit, group, at.X, at.Y)); c.Deeds.Did("order pit"); _hand = Hand.None; Told(c);
     }
 
     /// <summary>The households of the Hive, asked again at most twice a second (now: at once).</summary>
@@ -192,7 +202,7 @@ public sealed class BugHands : IPlayPart
         if (_hand == Hand.DigTo && _mouse is { } m) { ui.Line(_digFrom, m, Ui.Bone with { W = 0.8f }, 3); ui.Ring(_digFrom, 2.5f, Ui.Bone, 2.5f); }
         if (_hand != Hand.None)
         {
-            var words = _hand switch { Hand.Found => BugUi.Word("hint.found", "Click a found field"), Hand.DigFrom => BugUi.Word("hint.dig1", "Click where it goes under"), _ => BugUi.Word("hint.dig2", "Click where it comes up") };
+            var words = _hand switch { Hand.Found => BugUi.Word("hint.found", "Click a found field"), Hand.DigFrom => BugUi.Word("hint.dig1", "Click where it goes under"), Hand.Pit => BugUi.Word("hint.pit", "Click where it lies in wait"), /* v0.3.3 (v033-pit) */ _ => BugUi.Word("hint.dig2", "Click where it comes up") };
             Plate(c, ui, words, Ui.Bone, ui.Size.Y - 362);
         }
         if (_clock < _saidUntil) Plate(c, ui, _said, Red with { Y = 0.45f }, ui.Size.Y - 330);

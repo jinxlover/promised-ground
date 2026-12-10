@@ -22,6 +22,8 @@ public sealed class HoleDraw : IDisposable
     private readonly IWar _war; private readonly BoxPass _pass; private readonly int _holeKind = -1; private readonly bool _modelled; private ISimView? _sim; private readonly Func<double, double, float, BoxLot> _holeLot;
     private readonly List<BoxLot> _spare = []; private int _used; private long _drawnTick = -100; private int _drawnHash = -1;
     private readonly TremorView[] _tremors = new TremorView[64];
+    /// <summary>v0.3.3 (v033-pit): the faint rings of cracked earth over settled Lychs our side sees (<see cref="IWar.CopyCracks"/>).</summary>
+    private readonly TremorView[] _cracks = new TremorView[64];
     // Build 5 (item 36): the heaves as last told and the ones before, how fast each was seen to go, when they were told; the crack line left behind (a ring), and the pass drawn anew each frame.
     private readonly BoxPass _heavePass; private readonly List<BoxLot> _heaveSpare = []; private int _heaveUsed;
     private readonly HeaveView[] _heaves = new HeaveView[64], _was = new HeaveView[64]; private readonly Vector2[] _goes = new Vector2[64]; private int _heavesN, _wasN; private double _toldAt;
@@ -40,10 +42,12 @@ public sealed class HoleDraw : IDisposable
     {
         Heaves(c); _pass.SetOrigin(c.OriginX, c.OriginZ); var tick = c.Sim.Tick; if (tick - _drawnTick < 10 && tick >= _drawnTick) return; _drawnTick = tick;
         var n = _war.CopyTremors(_tremors); var hash = n; for (var i = 0; i < n; i++) hash = hash * 31 + (int)_tremors[i].X * 7 + (int)_tremors[i].Z;
+        var cracks = _war.CopyCracks(_cracks); hash = hash * 31 + cracks; for (var i = 0; i < cracks; i++) hash = hash * 31 + (int)(_cracks[i].X * 4) * 11 + (int)(_cracks[i].Z * 4); // v0.3.3 (v033-pit)
         if (!_modelled) foreach (ref readonly var p in c.Sim.Places) if (p.Kind == _holeKind) hash = hash * 31 + p.Id * 13 + (p.Health > 0.001f ? 1 : 0);
         if (hash == _drawnHash) return; _drawnHash = hash; _used = 0;
         if (!_modelled && _holeKind >= 0) { var r = c.Sim is IChanging { Data.Hive.Tunnel: { } td } ? MathF.Max(0.5f, td.Hole) : MathF.Max(1.5f, c.Sim.Kinds[_holeKind].Radius); _sim = c.Sim; Holes(c.Sim.Places, _holeKind, r, false, _holeLot); }
         for (var i = 0; i < n; i++) Tremor(c, _tremors[i]);
+        for (var i = 0; i < cracks; i++) Cracked(c, _cracks[i]); // v0.3.3 (v033-pit)
         _pass.Lots.Clear(); for (var i = 0; i < _used; i++) _pass.Lots.Add(_spare[i]); _pass.Changed();
     }
 
@@ -81,6 +85,20 @@ public sealed class HoleDraw : IDisposable
     {
         var y = c.Sim.Ground(t.X, t.Z); var l = Lot(t.X, t.Z, y, t.Radius + 3); var d = new Dice((ulong)(uint)((int)t.X * 73856093 ^ (int)t.Z * 19349663)); var many = t.Strength >= 1 ? 5 : 9;
         for (var i = 0; i < many; i++) { var a = d.Range(0, MathF.Tau); var r = t.Radius * MathF.Sqrt(d.Unit()); Put(l, MathF.Sin(a) * r, -0.04f, MathF.Cos(a) * r, d.Range(0.6f, 1.6f), 0.08f, 0.07f, Crack, d.Range(0, MathF.PI)); }
+    }
+
+    /// <summary>v0.3.3 (v033-pit): earth cracked over a Lych's lid: ten short cracks running out from a ring of the lid's size and three broken arcs along it, flat on the ground. Faint
+    /// (lych.crackFaint): the cracks are only a little darker than the earth, and thin; something a watchful eye finds, never a marker. No glow, no word.</summary>
+    private void Cracked(LiveContext c, in TremorView t)
+    {
+        var y = c.Sim.Ground(t.X, t.Z); var r = MathF.Max(0.3f, t.Radius); var l = Lot(t.X, t.Z, y, r + 1.5f); var d = new Dice((ulong)(uint)((int)(t.X * 8) * 73856093 ^ (int)(t.Z * 8) * 19349663));
+        var faint = Math.Clamp(t.Strength, 0, 1); var colour = Vector3.Lerp(Earth * 1.15f, Crack, faint); var wide = 0.025f + 0.03f * faint;
+        for (var i = 0; i < 10; i++) { var a = i * MathF.Tau / 10 + d.Range(-0.2f, 0.2f); var long_ = d.Range(0.18f, 0.42f) * r; var at = r * d.Range(0.9f, 1.1f) + long_ * 0.5f; float px = MathF.Sin(a) * at, pz = MathF.Cos(a) * at; Put(l, px, c.Sim.Ground(t.X + px, t.Z + pz) - y - 0.03f, pz, wide, 0.05f, long_ * 0.5f, colour, a); }
+        for (var arc = 0; arc < 3; arc++)
+        {
+            var from = arc * MathF.Tau / 3 + d.Range(0, 1.2f); var pieces = 2 + d.Below(3);
+            for (var k = 0; k < pieces; k++) { var a = from + k * 0.32f; var rr = r * d.Range(0.94f, 1.04f); var seg = r * 0.17f; float px = MathF.Sin(a) * rr, pz = MathF.Cos(a) * rr; Put(l, px, c.Sim.Ground(t.X + px, t.Z + pz) - y - 0.03f, pz, seg, 0.05f, wide, colour, a); }
+        }
     }
 
     // ---- Build 5 (item 36): the moving heave.

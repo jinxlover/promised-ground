@@ -344,7 +344,7 @@ public sealed partial class CrowdPart
             if (s.MoveWas >= 1 && s.MoveWas <= moves.Length && !_kinds[s.Kind].Human && _moverN < _movers.Length && MathF.Abs((float)s.X1 - _liveFocus.X) < far && MathF.Abs((float)s.Z1 - _liveFocus.Y) < far) _movers[_moverN++] = i;
             if (s.Live == 0 && s.Still == 0 && (uint)s.Kind < (uint)_bugPool.Length && _bugPool[s.Kind] >= 0) { BugCandidate(i, in s, driven); continue; } // v0.3.2 (v032-ragdoll): a dead bug going down
             if (s.Live > 0 || (uint)s.Kind >= (uint)_liveKind.Length || !_liveKind[s.Kind]) continue;
-            if (s.Carrier >= 0 || s.InRoom || s.Id == driven || s.Still > 0) continue; var dead = s.Act == Act.Dead;
+            if (s.Carrier >= 0 || s.InRoom || s.Id == driven || s.Still > 0 || KillClips.Pit(s.MoveWas)) continue; var dead = s.Act == Act.Dead; // v0.3.3 (v033-pit): a man in a Lych's pit plays his clip (he sinks below the ground)
             var held = s.Holder >= 0 && s.MoveWas >= 1 && s.MoveWas <= moves.Length; // v031-ragdoll: held by a bug, at any beat of the move (until he is live he plays the hold's own bake)
             var going = held || (dead ? s.DeadFor < 0.3f || s.Aloft && s.AloftFor < 0.3f /* a maul's toss, a blast */ : s.MoveWas >= KillClips.KnockBase && !KillClips.Dive(s.MoveWas - KillClips.KnockBase) /* the dives are clips (plan D.2) */ && s.MoveT < 0.4f); if (!going) continue;
             float dx = (float)s.X1 - _liveFocus.X, dz = (float)s.Z1 - _liveFocus.Y, d = dx * dx + dz * dz; if (d > near * near) continue;
