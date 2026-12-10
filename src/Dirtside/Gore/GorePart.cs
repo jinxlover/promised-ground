@@ -166,6 +166,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private void Hit(in Victim v, in Happening h)
     {
         var dir = Direction(h.From, out _); var at = v.At + new Vector3(0, h.Lift, 0); var s = MathF.Sqrt(v.Size); var much = (0.35f + h.Size) * v.Worth * (v.Human ? 0.5f : 1f);
+        if (v.Human && h.What is >= 1 and <= 5) Place(v, h.What, out at, out _); // v0.3.1 (v031-melee, plan 07 B.3): a small bug's blow lands on his arm, leg or head: the burst comes from that joint
         // Out of the far side a fan, out of the near side a small spit.
         Spray(at + dir * 0.2f * v.Size, dir, 0.35f, (int)(13 * much + 1), 3f, 8.5f, 0.006f * s, 0.020f * s, v.Time, v.Human);
         Spray(at - dir * 0.15f * v.Size, -dir + Vector3.UnitY * 0.5f, 0.5f, (int)(4 * much), 1f, 3.5f, 0.005f * s, 0.014f * s, v.Time, v.Human);

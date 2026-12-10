@@ -43,5 +43,16 @@ public readonly record struct LiquidColours(Vector4 Blood, Vector4 Juice, Vector
         lock (Gate) { if (!ReferenceEquals(k, _last)) { _cached = From(k); _last = k; } v = _cached; }
         c.LookBlood = v.Blood; c.LookJuice = v.Juice; c.LookBloodDeep = v.BloodDeep; c.LookBloodDry = v.BloodDry; c.LookBloodThrough = v.BloodThrough;
         c.LookJuiceDeep = v.JuiceDeep; c.LookJuiceDry = v.JuiceDry; c.LookJuiceThrough = v.JuiceThrough; c.LookSoakBlood = v.SoakBlood; c.LookSoakJuice = v.SoakJuice; c.LookFilm = v.Film; c.LookPoolBlood = v.PoolBlood; c.LookPoolJuice = v.PoolJuice;
+        if (Gore.GorePart.Level == 0) Plain(ref c, v); // v0.3.1 (v031-melee, plan 07 B.5, Q9): at gore Off the pools are real (they slow feet), so they still show, as dark wet ground
+    }
+
+    /// <summary>v0.3.1 (v031-melee): blood and bug juice at gore Off: dark wet earth, no red, no purple, no shimmer. Each pool keeps its depth, roughness and murk.</summary>
+    private static void Plain(ref FrameConstants c, in LiquidColours v)
+    {
+        var wet = new Vector3(0.075f, 0.063f, 0.052f); static Vector3 Grey(Vector4 a) { var m = (a.X + a.Y + a.Z) / 3; return new Vector3(m, m, m); }
+        c.LookBlood = new Vector4(wet, 0); c.LookJuice = new Vector4(wet, 0); c.LookBloodDeep = new Vector4(wet * 0.75f, v.BloodDeep.W); c.LookBloodDry = new Vector4(wet * 1.15f, v.BloodDry.W);
+        c.LookBloodThrough = new Vector4(wet, v.BloodThrough.W); c.LookJuiceDeep = new Vector4(wet * 0.75f, v.JuiceDeep.W); c.LookJuiceDry = new Vector4(wet * 1.15f, 0); c.LookJuiceThrough = new Vector4(wet, v.JuiceThrough.W);
+        c.LookSoakBlood = new Vector4(wet, v.SoakBlood.W); c.LookSoakJuice = new Vector4(wet, v.SoakJuice.W); c.LookFilm = new Vector4(0, 0, v.Film.Z, v.Film.W);
+        c.LookPoolBlood = new Vector4(Grey(v.PoolBlood), v.PoolBlood.W); c.LookPoolJuice = new Vector4(Grey(v.PoolJuice), v.PoolJuice.W);
     }
 }
