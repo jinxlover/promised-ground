@@ -1,12 +1,14 @@
-# Online play: the protocol (v0.3, v0.3.1)
+# Online play: the protocol (v0.3, v0.3.1, v0.3.2)
 
 The one description of everything that travels between a game and the server, and between the two games of a war. The game
 (`src/Dirtside/Net/Wire.cs`) and the server (`server/src`) both follow it. The design and its reasons are in
 `E:/Dirtside-data/mp-prep/00-plan.md`; who builds what is in `E:/Dirtside-data/mp-prep/contract.md`.
 
-**Protocol number: 2** (`Wire.Protocol`; the server's `PROTOCOL`). Any change to a message, frame, field, limit or word below raises it, here first.
+**Protocol number: 3** (`Wire.Protocol`; the server's `PROTOCOL`). Any change to a message, frame, field, limit or word below raises it, here first.
 
 v0.3.1 raised it from 1 to 2, once, for everything below marked v0.3.1 (the contract, `E:/Dirtside-data/v031-prep/contract.md`): v0.3.0 and v0.3.1 never meet.
+
+v0.3.2 raised it from 2 to 3, once, for everything below marked v0.3.2 (the contract, `E:/Dirtside-data/v032-prep/contract.md`): v0.3.1 and v0.3.2 never meet.
 
 Every number of online play is in `data/online.json` (also built into the program, and built into the server: `server/src` imports
 `../../data/online.json` with `resolveJsonModule`, so a deploy carries the numbers of the commit it was made from). Names below in
@@ -181,7 +183,7 @@ The server passes every frame to the other seat unchanged, except as the table s
 | 3 | Pages | host to guest | u8 last (1: the last piece of this catch-up), u16 n (at most `Wire.MostPagesPerMessage`), n x (i32 x, i32 z, 4096 x u32 heights, rows from the lowest z). Always Brotli; at most `match.pieceBytes` packed; at most `match.pagesPerSecond` a second. The guest sets them with `Earth.SetHeights`. |
 | 4 | Frame | host to guest | i64 tick (the newest tick in it), u8 ticks (`match.ticksPerFrame`), u8 full (1: a full frame), i64 base (the tick of the acknowledged frame it differs from; -1 full), then the sections in 7.1. Always Brotli. |
 | 5 | Ack | guest to host | i64 tick (the newest frame it holds), f32 cameraX, f32 cameraZ, f32 cameraWide (metres). At least twice a second. |
-| 6 | Order | guest to host | u32 seq, u8 kind, i32 group, f32 x, f32 z, f32 toX, f32 toZ, i32 what, u8 shape, u8 then, u8 dir, u8 force, i32 man (the `Order` record's fields in order). v0.3.1: kind up to `Chrism` (the bugs' "Add a Medbug", refused for the ship's side); force on a nest's Move or Attack is a charge. |
+| 6 | Order | guest to host | u32 seq, u8 kind, i32 group, f32 x, f32 z, f32 toX, f32 toZ, i32 what, u8 shape, u8 then, u8 dir, u8 force, i32 man (the `Order` record's fields in order). v0.3.1: kind up to `Chrism` (the bugs' "Add a Medbug", refused for the ship's side); force on a nest's Move or Attack is a charge. v0.3.2: kind up to `Summon`. The ship's: `Labour` (group = a block of body slots, slot >> 5, 0..2047; man = a 32-bit mask of the slots in it, not a body; dir 0 what = a building of ours or -1, dir 1 what = a wreck, dir 2 the last outline, dir 3 walk to x, z), `Crew` (group = our building, what 0..64), `FallFlag` (group = our building, what 0 or 1), `FireHold` and `FireWalk` (group = our battery or squad, what -1..64), `Shell` (group = our squad, what 0..3), `Call` (group -1, man -1, what = a call in war.json `calls`); `Mend` with dir 1 is a box (x, z to toX, toZ; what = k + 1000 x n). The bugs': `Summon` and a nest's `Patrol` (own nest, man -1). Each side's are refused for the other. |
 | 7 | Steer | guest to host | u32 seq, i32 body, f32 moveX, f32 moveY, f32 yaw, f32 pitch, u16 keys, f32 aimX, f32 aimZ, u8 view. Once a frame while driving. |
 | 8 | Ask | guest to host | u32 seq, u8 side (the asker's; the host refuses one that isn't the guest's), u8 kind (`AskKind`), args (7.2). |
 | 9 | AskReply | host to guest | u32 seq, u8 kind, answer (7.2). |
@@ -238,7 +240,13 @@ each: varint building, list `StoreNow`, list `QueueNow`; the guest's own buildin
 18 Heaves; 19 Wrecks; 20 Influence (varint n, each f32 x, z, r); 21 Doomed; 22 Lifts; 23 Lights; 24 Pieces; 25 GroundItems;
 26 Vehicles; 27 Heard; 28 Groups; 29 GroupMore (u16 n, each: varint group, `FireNow`, varint n and orders as in frame 6, list
 `PostGuess` (going), varint n and zigzag ints (band); the guest's own groups that have any); 30 Nests; 31 BugPlaces; 32 Lessons;
-33 NestShells. v0.3.1: the records grow by the packer: `BugNow` (in Head) gains Regroups, RegroupFrom, RegroupTo, RegroupX, RegroupZ; `NestNow`
+33 NestShells; v0.3.2: 34 Calls (list `CallNow` through the guest's eyes: a bug guest only from the smoke on, Marker -1); 35 CallInfos (list `CallInfo`; empty for a bug guest);
+36 CrateKits (u16 n, each: varint building, list `KitLeftNow`; the guest's own weapon drops); 37 Flares (list `FlareView`; no fog: everyone sees a flare). v0.3.2: the records grow by the packer:
+`Cost` gains Cartridges, Shells (every record holding a Cost changes); `BuildingNow` gains CrewMost, CrewHand, FallBack, Stock, Supply (our own buildings only; the far side's keep the defaults);
+`VehicleNow` gains ShellWant, Loaded; `FireNow` (in GroupMore) gains Mode, Laid, Waiting, TripX, TripZ, TripToX, TripToZ, Step, Steps, EndX, EndZ; `FireGuess` (ask 1) gains Steps, EndX, EndZ;
+`SteerNow` (frame Steer section) gains Mode, Smoke, ArcMid, ArcHalf, EyeX, EyeY, EyeZ, ShellKind, Loaded. New values ride bytes already sent: `Act` Flare, Summon; `BodyJob` Salvaging;
+`RoundKind` OrbitShell, FlightBomb, Marker, DropCrate, KitCrate; `HappeningKind` Marker, Dropped (Body and Other -1, never fogged); `Purpose` Mines (a mine belt's pieces in Pieces are left out
+for a bug guest unless found), KitCrate; `NestNow.Doing` 8 patrolling, 9 answering; `BugInfo.Doing` 11 summoning, 12 patrolling. v0.3.1: the records grow by the packer: `BugNow` (in Head) gains Regroups, RegroupFrom, RegroupTo, RegroupX, RegroupZ; `NestNow`
 gains Joining, Chrisms, ChrismsComing; `WreckView` gains Lies (0 wheels, 1 side, 2 roof; v031-melee: + 0x80 when it rolled to its left, so the guest turns it the same way). The Hive's thoughts (`CopyThoughts`) are never sent. Fog, past what `ViewFrom(far)` already hides: Groups holds the
 guest's own groups, and the other side's only where it watches them now, their ToX, ToZ set to where they stand; when the guest
 plays the bugs, AideLines, Research, Doomed and Vehicles are empty, Lifts only where it watches, Lights only known ones or where
@@ -304,8 +312,9 @@ questions a second (every one is answered by one host message). It answers `InNe
 | 21 HoldsFire | i32 body (seen) | u8 |
 | 22 LineWay | `LineNow` (both ends known buildings) | list `Vector2` |
 | 23 RoundsNear | f32 x, z, reach | zigzag varint |
+| 24 GuessCall | order as in frame 6 (kind `Call`) | `CallGuess` (v0.3.2; the ship's guest only, a bug guest gets the default) |
 
-Kinds 15-23 are mp-netwar's (`AskMore`); `AskKind` names 0-14.
+Kinds 15-24 are mp-netwar's and later (`AskMore`); `AskKind` names 0-14.
 
 **Orders.** The guest sends its orders first, then its steering (at most `match.steerPerSecond`, the keys held between two Steers
 kept), together at most `match.ordersPerSecond` on average (a bucket of a quarter second's worth). The host takes orders in turn,

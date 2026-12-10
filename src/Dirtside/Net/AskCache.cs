@@ -12,7 +12,9 @@ namespace Dirtside.Net;
 public static class AskMore
 {
     public const AskKind Unlocks = (AskKind)15, Modules = (AskKind)16, InspectBug = (AskKind)17, Kit = (AskKind)18, KitOf = (AskKind)19, Man = (AskKind)20, HoldsFire = (AskKind)21, LineWay = (AskKind)22, RoundsNear = (AskKind)23;
-    public const byte Last = 23;
+    /// <summary>v0.3.2 (protocol 3; contract; v032-orbit): GuessCall (an order) answered with a CallGuess through the guest's side (the ship's only).</summary>
+    public const AskKind GuessCall = (AskKind)24;
+    public const byte Last = 24;
 }
 
 /// <summary>The guest's answers, per question. Any thread; its own lock.</summary>
@@ -147,6 +149,7 @@ public sealed class AskHost
                         var line = r.One<LineNow>(); if (!KnownBuilding(line.From) || !KnownBuilding(line.To) || !float.IsFinite(line.X + line.Z)) return false;
                         var n = Math.Clamp(w.CopyLineWay(line, _points), 0, _points.Length); reply.List<Vector2>(_points.AsSpan(0, n)); return true;
                     }
+                case AskMore.GuessCall: { if (!TakeOrder(r, out var o)) return false; reply.One(_war.GuessCall(_far, o)); return true; } // v0.3.2 (contract; v032-orbit)
                 case AskMore.RoundsNear: { if (!Place(r, out var x, out var z)) return false; var reach = r.F32(); if (!float.IsFinite(reach) || reach < 0 || reach > _half * 2) return false; reply.VarI32(w.RoundsNear(x, z, reach)); return true; }
                 default: return false;
             }

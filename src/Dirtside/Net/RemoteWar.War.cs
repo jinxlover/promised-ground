@@ -19,6 +19,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     private (float X, float Z, float R)[] _influence = []; private Vector3[] _doomed = []; private LiftNow[] _lifts = []; private LightView[] _lights = []; private PieceView[] _pieces = [];
     private GroundView[] _groundItems = []; private VehicleNow[] _vehicles = []; private HeardDot[] _heard = []; private GroupInfo[] _groups = []; private readonly Dictionary<int, GroupMore> _more = [];
     private NestNow[] _nests = []; private PlaceNow[] _bugPlaces = []; private LessonNow[] _lessons = []; private ShellPick[] _shells = [];
+    private CallNow[] _calls = []; private CallInfo[] _callInfos = []; private readonly Dictionary<int, KitLeftNow[]> _crateKits = []; private FlareView[] _flares = []; // v0.3.2 (protocol 3; contract)
     private string _bugWhy = "", _fetchWhy = "", _detachWhy = ""; private int[] _made = [], _joined = []; private int _answerVersion;
     private readonly Queue<Order> _outOrders = new(); private Steer? _steerWant; private uint _orderSeq, _steerSeq; private double _outTokens, _outAt, _lastSteer;
 
@@ -86,6 +87,15 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
             case Panel.BugPlaces: _bugPlaces = Arr<PlaceNow>(r); break;
             case Panel.Lessons: _lessons = Arr<LessonNow>(r); break;
             case Panel.NestShells: _shells = Arr<ShellPick>(r); break;
+            case Panel.Calls: _calls = Arr<CallNow>(r); break; // v0.3.2 (protocol 3; contract)
+            case Panel.CallInfos: _callInfos = Arr<CallInfo>(r); break;
+            case Panel.CrateKits:
+                {
+                    int n = r.U16(); if (n > Wire.MostListItems) throw new BrokenFrame("crate kits"); _crateKits.Clear();
+                    for (var i = 0; i < n; i++) { var num = r.VarI32(); _crateKits[num] = Arr<KitLeftNow>(r); }
+                    break;
+                }
+            case Panel.Flares: _flares = Arr<FlareView>(r); break;
             default: break; // a panel this build doesn't know
         }
     }
@@ -282,6 +292,13 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     public string FetchWhy { get { lock (Gate) return _fetchWhy; } }
     public int CopyLights(Span<LightView> into) => Copy(_lights, into);
     public int CopyPieces(Span<PieceView> into) => Copy(_pieces, into);
+    // ---- v0.3.2 (protocol 3; contract): the calls from orbit, the weapon drops' kits, the flares (panels); GuessCall (an ask). CallWhy is "": the aim shows the reason before the click.
+    public int CopyCalls(Span<CallNow> into) => Copy(_calls, into);
+    public int CopyCallInfos(Span<CallInfo> into) => Copy(_callInfos, into);
+    public int CopyCrateKits(int building, Span<KitLeftNow> into) => _crateKits.TryGetValue(building, out var kits) ? Copy(kits, into) : 0;
+    public int CopyFlares(Span<FlareView> into) => Copy(_flares, into);
+    public CallGuess GuessCall(in Order call) { var w = _ask.Begin(AskMore.GuessCall); FrameWriter.OrderBody(w, call); return Read(_ask.Answer(Clock), static r => r.One<CallGuess>(), default); }
+    public string CallWhy => "";
     public int CopyGround(Span<GroundView> into) => Copy(_groundItems, into);
     public int CopyKit(int body, Span<KitSlot> into) { var w = _ask.Begin(AskMore.Kit); w.I32(body); return ReadInto(_ask.Answer(Clock), into); }
     public int CopyKitOf(int container, Span<KitSlot> into) { var w = _ask.Begin(AskMore.KitOf); w.I32(container); return ReadInto(_ask.Answer(Clock), into); }

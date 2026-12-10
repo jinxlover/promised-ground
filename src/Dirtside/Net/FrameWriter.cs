@@ -205,6 +205,9 @@ public enum Panel : byte
 {
     Head = 1, Names, BuildingKinds, Recipes, Makes, Buildings, Stores, Stocks, Lines, Roads, Links, Patches, KnownBugs, AideLines, Kits, Tremors, Research, Heaves, Wrecks, Influence,
     Doomed, Lifts, Lights, Pieces, GroundItems, Vehicles, Heard, Groups, GroupMore, Nests, BugPlaces, Lessons, NestShells,
+    /// <summary>v0.3.2 (protocol 3; contract). Calls: IWar.CopyCalls through the guest's eyes (a packer list of CallNow). CallInfos: IWar.CopyCallInfos (the ship's guest only; empty for the
+    /// bugs). CrateKits: the guest's own weapon drops: u16 n, each a varint building Number and a packer list of KitLeftNow. Flares: IWar.CopyFlares (a packer list of FlareView, no fog).</summary>
+    Calls, CallInfos, CrateKits, Flares,
 }
 
 /// <summary>The war at a glance through the guest's eyes (Panel.Head): what IWar, IBugWar and BattleSim answer without a list. End: the rules' BattleEnd as a byte.

@@ -477,12 +477,13 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     private readonly PieceView[] _pieces = new PieceView[Wire.MostListItems]; private readonly GroundView[] _groundItems = new GroundView[Wire.MostListItems]; private readonly VehicleNow[] _vehicles = new VehicleNow[Wire.MostListItems];
     private readonly HeardDot[] _heard = new HeardDot[Wire.MostListItems]; private readonly NestNow[] _nests = new NestNow[Wire.MostListItems]; private readonly PlaceNow[] _bugPlaces = new PlaceNow[Wire.MostListItems];
     private readonly LessonNow[] _lessons = new LessonNow[Wire.MostListItems]; private readonly ShellPick[] _shells = new ShellPick[256]; private readonly Order[] _queued = new Order[256]; private readonly PostGuess[] _going = new PostGuess[1024];
+    private readonly CallNow[] _calls = new CallNow[16]; private readonly CallInfo[] _callInfos = new CallInfo[32]; private readonly KitLeftNow[] _crateKits = new KitLeftNow[64]; private readonly FlareView[] _flares = new FlareView[64]; // v0.3.2 (contract)
 
     /// <summary>Section Panels: the lists that changed (all in a full frame), in order, while they fit in <paramref name="most"/> bytes (the first always goes); the rest wait.</summary>
     private void Panels(PackW w, bool full, int most)
     {
         w.U8(Sec.Panels); var at = w.BeginLength(); var start = w.Length;
-        for (var id = (byte)Panel.Head; id <= (byte)Panel.NestShells; id++)
+        for (var id = (byte)Panel.Head; id <= (byte)Panel.Flares /* v0.3.2: the last panel */; id++)
         {
             _scratch.Clear(); Gather((Panel)id, _scratch); var bytes = _scratch.Written;
             if (!full && _panelSent[id] is { } was && _panelLen[id] == bytes.Length && bytes.SequenceEqual(was.AsSpan(0, bytes.Length))) continue;
@@ -590,6 +591,20 @@ public sealed class NetHost : MatchLink, IOnlineSeat
             case Panel.BugPlaces: s.List<PlaceNow>(_bugPlaces.AsSpan(0, Fit(b.CopyPlaces(_bugPlaces), _bugPlaces.Length))); break;
             case Panel.Lessons: s.List<LessonNow>(_lessons.AsSpan(0, Fit(b.CopyLessons(_lessons), _lessons.Length))); break;
             case Panel.NestShells: s.List<ShellPick>(_shells.AsSpan(0, Fit(b.CopyNestShells(_shells), _shells.Length))); break;
+            // ---- v0.3.2 (protocol 3; contract): the calls from orbit (BattleSim answers through the guest's eyes), the guest's weapon drops, the flares in the sky.
+            case Panel.Calls: s.List<CallNow>(_calls.AsSpan(0, Fit(w.CopyCalls(_calls), _calls.Length))); break;
+            case Panel.CallInfos: s.List<CallInfo>(_callInfos.AsSpan(0, Far == Side.Humans ? Fit(w.CopyCallInfos(_callInfos), _callInfos.Length) : 0)); break; // the ship's call bar
+            case Panel.CrateKits:
+                {
+                    var countAt = s.Length; s.U16(0); var n = 0; var kinds = w.BuildingKinds;
+                    for (var i = 0; i < _buildingsN && n < Wire.MostListItems; i++)
+                    {
+                        ref readonly var bn = ref _buildings[i]; if (bn.Side != Far || (uint)bn.Kind >= (uint)kinds.Count || kinds[bn.Kind].Does != Purpose.KitCrate) continue;
+                        var nk = Fit(w.CopyCrateKits(bn.Number, _crateKits), _crateKits.Length); s.VarI32(bn.Number); s.List<KitLeftNow>(_crateKits.AsSpan(0, nk)); n++;
+                    }
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(s.Buffer.AsSpan(countAt, 2), (ushort)n); break;
+                }
+            case Panel.Flares: s.List<FlareView>(_flares.AsSpan(0, Fit(w.CopyFlares(_flares), _flares.Length))); break; // everyone sees a flare in the sky
         }
     }
 
