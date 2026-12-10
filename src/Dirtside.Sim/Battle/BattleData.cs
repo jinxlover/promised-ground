@@ -25,7 +25,7 @@ public sealed partial class BattleData
     /// IdleBuildingNear: men this near a building idle at it.</param>
     public sealed record CommandData(float TrenchNear, float Space, float Cover, float Away, float Sting, float TrenchSpace = 1.6f, float TrenchShare = 0.6f, float HighCover = 0.68f, float LowCover = 0.35f,
         float IdleWait = 6, float IdleCoverReach = 25, float IdleLook = 20, float IdleGain = 0.5f, float IdleBuildingNear = 15,
-        float FormSnap = 10, float RingLeast = 4, float RingMost = 150, float ForceWindow = 0.35f, float FormLeash = 0.5f); // v0.1.4 (orders, note 1): FormLeash: a man in a formation moves at most this share of the gap to the next man from his own place, for cover // Build 5 (AB 27-29; men W2): each man into cover this near his place; the ring dragged from least to most m; seconds a split is remembered for a forced order
+        float FormSnap = 10, float RingLeast = 4, float RingMost = 150, float ForceWindow = 0.35f, float FormLeash = 0.5f, /* v0.3.1 (contract) */ float OverflowReach = 60, float RoofBonus = 0.3f); // v0.1.4 (orders, note 1): FormLeash: a man in a formation moves at most this share of the gap to the next man from his own place, for cover // Build 5 (AB 27-29; men W2): each man into cover this near his place; the ring dragged from least to most m; seconds a split is remembered for a forced order
     /// <summary>The Glue bug's throw: today glue; the grenade (smoke, gas, a blast) once the bug-arms track is in. CloseAt: our melee this near the target before gas is thrown. SmokeWide, GasWide: metres; HeKg: the blast.</summary>
     public sealed record SprayData(float Reach, float Least, float Fly, float Pause, float Splash, float Damage, float Press, float Spread, float CloseAt = 40, float SmokeWide = 14, float SmokeSeconds = 40, float GasWide = 9, float GasSeconds = 30, float HeKg = 0.4f);
     /// <summary>Gas on men. Nerve: lost each second inside. DropAfter: seconds inside before he falls asleep (until a medic or the bugs carry him). Fade: gas taken in that leaves him each second outside.</summary>
@@ -34,25 +34,25 @@ public sealed partial class BattleData
     /// Burn: seconds the fire stays; Hot: damage a second to men in it.</summary>
     public sealed record FlameData(float Reach = 25, float Least = 4, float Pause = 3, float Spread = 1.5f, float Wide = 2.5f, float Damage = 45, float Press = 0.8f, float Nerve = 6, float DugIn = 1.2f, float Burn = 6, float Hot = 8);
     /// <summary>A fire nest's mix (the Hive's lesson "flame"): shares of each kind; the rest are Blade bugs.</summary>
-    public sealed record FireHouseholdData(float Tapers = 0.3f, float Censers = 0.08f, float Shovellers = 0.1f, float Beadles = 0.03f, float Porters = 0.05f, float Biers = 0);
+    public sealed record FireHouseholdData(float Tapers = 0.3f, float Censers = 0.08f, float Shovellers = 0.1f, float Beadles = 0.03f, float Porters = 0.05f, float Biers = 0, /* v0.3.1 (contract) */ float Chrisms = 0);
     public sealed record BayonetData(float Damage, float Pause, float Reach, float VsBuildings = 1);
     public sealed record KindData(string Name, string Side, float Radius, float Height, float Mass, float Health, float Front, float BySide, float Rear, float Top, float Walk, float Run, float Accel, float Turn,
-        float Strike, float Pause, float Reach, float Sight, bool Leap, int Shield, float Litres = 0, string Juice = "none")
+        float Strike, float Pause, float Reach, float Sight, bool Leap, int Shield, float Litres = 0, string Juice = "none", /* v0.3.1 (contract) */ float Skitter = 0)
     {
         /// <summary>What it bleeds as a liquid kind (Earth/Liquid.cs): 0 blood, 1 bug juice, -1 nothing (vehicles).</summary>
         public int Fluid() => Juice switch { "blood" => 0, "bug" => 1, _ => -1 };
     } // Build 5 (U 6): litres of blood or bug juice in the body, and which ("blood", "bug", "none")
     /// <param name="Flame">A Flame bug of this shell: times its reach and damage.</param>
     public sealed record Shell(string Name, float Armour, float Health, float Speed, float Signal, float Fire, float Burst, float Flame = 1);
-    public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, int Burrows, float SeamShare, string[] Seams, float Biters = 0); // v0.1.2 (defences W3): Biters, the wire-cutters (tactics.json household.biters)
+    public sealed record HouseholdData(int Size, float Shovellers, float Biers, float Beadles, float Censers, float Porters, int Scouts, int Burrows, float SeamShare, string[] Seams, float Biters = 0, /* v0.3.1 (contract) */ float Chrisms = 0); // v0.1.2 (defences W3): Biters, the wire-cutters (tactics.json household.biters)
     public sealed record BugTactics(float ScoutPatience, float ScoutNear, float ReportReach, float Signal, float AccordRise, float AccordForAttack, float AccordLost, int Partners, float MassLeast, float MassMost, float ReadyShare,
         float ReadyPatience, float ProbeShare, float ProbeFrom, float Rush, float NerveLeast, float NerveMost, float Regroup, float SecondFrom, float Spent, int ShelledMove, float ExposedCost, float HeatCost, float FlankOffset, float BreachCall,
-        float Mound, float MoundRadius, float MoundPause, int MoundsEach, float GunFade, float CostFade, float CarryQuiet, float Shock, float NoReturn);
+        float Mound, float MoundRadius, float MoundPause, int MoundsEach, float GunFade, float CostFade, float CarryQuiet, float Shock, float NoReturn, /* v0.3.1 (contract) */ StrideData? Stride = null, FrontData? Front = null, float SprayPace = 3.6f, MarchLeastData? March = null, CrowdCoverData? Crowd = null, HurtBackData? Hurt = null, CoverWeightData? Cover = null, PickData? Pick = null, WillData? Will = null);
     public sealed record SquadTactics(int Size, float FrontShare, int Outposts, float ReserveShare, int Howitzers, int Mortars, int Crew, float Spacing, float OutpostAhead, float OutpostLeave, int OutpostCrowd, float FireFrom, float HoldFire,
         float ReportDelay, float Hear, int GrenadeCrowd, float GrenadeSafe, float Arc, float LowAmmo, int BoxRounds, int DumpLoads, int Breach, float Pressed, float FallShare, float Quiet, float Retake, int Most = 60,
-        float PostGap = 1.8f, float LineGap = 6, float CloseEnough = 3, float CloseCrowd = 3, float StallAfter = 2.5f, int StallTries = 4, float StallTurn = 1, float StallRest = 12, int LookAhead = 10, int TrenchCost = 6, float StallClear = 10); // v0.1.2 (squads W4): Most: the most men in one squad (a band counts as one); the rest: BattleSim.Move.cs, BattleSim.Bands.cs
+        float PostGap = 1.8f, float LineGap = 6, float CloseEnough = 3, float CloseCrowd = 3, float StallAfter = 2.5f, int StallTries = 4, float StallTurn = 1, float StallRest = 12, int LookAhead = 10, int TrenchCost = 6, float StallClear = 10, /* v0.3.1 (contract) */ int[]? TeamA = null, int[]? TeamB = null, float RushMost = 20, float BoundCover = 6, float BoundEvery = 4, int MergeBelow = 2, float MergeReach = 40, float TravelGap = 3, float PickChrism = -20, float PickChrismMarksman = -250); // v0.1.2 (squads W4): Most: the most men in one squad (a band counts as one); the rest: BattleSim.Move.cs, BattleSim.Bands.cs
     public sealed record PeopleData(float Nerve, float Shaken, float Broken, float Mend, float NerveBack, float LeaderBack, float MateDown, float LeaderDown, float Near, float ShellNear, float PressFade, float Pinned, float Down, float DownBlast,
-        float Bleed, float Treat, float TreatMedic, float Back, float BackHealth, float Drag, float RescueReach, float Climb, float Drop, float SkillLeast, float SkillMost);
+        float Bleed, float Treat, float TreatMedic, float Back, float BackHealth, float Drag, float RescueReach, float Climb, float Drop, float SkillLeast, float SkillMost, /* v0.3.1 (contract) */ float DragTo = 15, float RescueRetry = 20, float CrowdFear = 0.4f, float FriendsBack = 0.3f, float LedFade = 0.4f);
 
     /// <summary>What was changed from the game's own to make these, if that is known. For writing it down; the rules don't read it.</summary>
     public IReadOnlyDictionary<string, float>? Changed { get; set; }
@@ -106,6 +106,9 @@ public sealed partial class BattleData
             Sergeant = Or<SergeantData>(t, "tactics.json", "sergeant"), // v0.1.2 (sergeant W5, War/BattleSim.War.Sergeant.cs)
             GunCrew = Or<GunCrewData>(r, "war.json", "gunCrew"), // v0.1.6 (crews, War/V016CrewData.cs)
             HumanAi = Or<HumanAiData>(r, "war.json", "humanAi"),
+            // ---- v0.3.1 (contract, War/V031Data.cs)
+            Burst = Or<BurstData>(w, "weapons.json", "burst"), Chrism = Or<ChrismData>(t, "tactics.json", "chrism"), Press = Or<PressData>(t, "tactics.json", "press"), Escort = Or<EscortData>(t, "tactics.json", "escort"),
+            Danger = Or<DangerData>(v, "hive.json", "danger"), Flank = Or<FlankData>(v, "hive.json", "flank"), Memory = Or<MemoryData>(v, "hive.json", "memory"), Ragdoll = Or<RagdollData>(p, "planet.json", "ragdoll"), Backs = Or<BackPoint[]>(b, "bodies.json", "backs"),
         };
     }
 }

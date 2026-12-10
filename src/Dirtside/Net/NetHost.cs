@@ -75,12 +75,13 @@ public sealed class NetHost : MatchLink, IOnlineSeat
         {
             _stepping = false;
             if (War.FarShown is { } fs && _guest == Guest.Live) foreach (ref readonly var h in fs.HappeningsNow) { if (_hapN == _hap.Length) break; _hap[_hapN] = h; _hapTick[_hapN++] = (byte)Math.Min(_ticks, 254); }
+            if (_guest == Guest.Live) _movN += ((ISimView)War).CopyMoved(_mov.AsSpan(_movN)); // v0.3.1 (protocol 2): bodies moved to another place this tick (v031-regroup)
             _ticks++; RulesEnd();
             if (_ticks >= _frameTicks)
             {
                 if (_guest == Guest.Live) { if (TrySendFrame(_needFull, pagesFollow: false)) _ground.SendPages(Pipe, Clock); }
-                else { _ticks = 0; _hapN = 0; }
-                if (_ticks > LinkLimits.StaleTicks) { _ticks = 0; _hapN = 0; _needFull = true; } // a link that takes nothing for ten seconds: start again with a full frame
+                else { _ticks = 0; _hapN = 0; _movN = 0; }
+                if (_ticks > LinkLimits.StaleTicks) { _ticks = 0; _hapN = 0; _movN = 0; _needFull = true; } // a link that takes nothing for ten seconds: start again with a full frame
             }
             WarWork();
         }
@@ -282,6 +283,8 @@ public sealed class NetHost : MatchLink, IOnlineSeat
 
     private readonly PackW _fw = new(1 << 20), _part = new(1 << 18), _part2 = new(1 << 18), _scratch = new(1 << 16), _reply = new(1 << 14); private readonly Squeeze _squeeze = new(); private byte[] _msg = new byte[1 << 16];
     private readonly Happening[] _hap = new Happening[Wire.MostHappenings]; private readonly byte[] _hapTick = new byte[Wire.MostHappenings]; private int _hapN;
+    /// <summary>v0.3.1 (protocol 2): bodies that moved to another place in the list in this frame's ticks (Sec.Moved).</summary>
+    private readonly Moved[] _mov = new Moved[Wire.MostListItems]; private int _movN;
     private BodyView[] _cur, _held, _next; private int[] _curKey, _curGroup, _heldGroup, _nextGroup; private int _heldN, _nextN;
     private PlaceView[] _heldP = new PlaceView[Wire.MostPlaces], _nextP = new PlaceView[Wire.MostPlaces]; private readonly PlaceView[] _curP = new PlaceView[Wire.MostPlaces]; private readonly int[] _curPKey = new int[Wire.MostPlaces]; private int _heldPN, _nextPN;
     private readonly byte[] _seenSent = new byte[IWar.SeenSide * IWar.SeenSide], _seenNext = new byte[IWar.SeenSide * IWar.SeenSide]; private int _seenVersion = int.MinValue, _seenVersionNext;
@@ -307,7 +310,7 @@ public sealed class NetHost : MatchLink, IOnlineSeat
             return false;
         }
         if (!Pipe.Send(_msg.AsSpan(0, length))) { _ground.Restore(mark); _needFull = true; return false; }
-        Commit(panels, full, now); _sentTick = War.Tick; _frameNo++; _ticks = 0; _hapN = 0; if (full) _needFull = false;
+        Commit(panels, full, now); _sentTick = War.Tick; _frameNo++; _ticks = 0; _hapN = 0; _movN = 0; if (full) _needFull = false;
         if (_checkInFrame) _checksOpen = Math.Min(_checksOpen + 1, LinkLimits.ChecksOpen);
         return true;
     }
@@ -326,7 +329,7 @@ public sealed class NetHost : MatchLink, IOnlineSeat
         War.ViewFrom(Far);
         try
         {
-            Bodies(w, full, tick); Places(w, full); Happenings(w); Rounds(w); Fog(w, full); _panelNew.Clear(); _panelLeft.Clear(); if (panels) Panels(w, full, panelBytes);
+            Bodies(w, full, tick); Places(w, full); Happenings(w); Rounds(w); MovedList(w); Fog(w, full); _panelNew.Clear(); _panelLeft.Clear(); if (panels) Panels(w, full, panelBytes);
             w.U8(Sec.Steer); var at = w.BeginLength(); w.One(War.SteeringOf(Far)); w.EndLength(at);
             w.U8(Sec.Ground); at = w.BeginLength(); _ground.Ops(w, tick); w.EndLength(at);
             _checkInFrame = _ground.Check(w, Sec.Check, now, War);
@@ -408,6 +411,9 @@ public sealed class NetHost : MatchLink, IOnlineSeat
         while (!full && h < _heldPN) { gone.VarI(_heldP[h].Id - lastGone); lastGone = _heldP[h].Id; goneN++; h++; }
         w.U8(Sec.Places); var at = w.BeginLength(); w.VarU((ulong)goneN); w.Bytes(gone.Written); w.VarU((ulong)changedN); w.Bytes(changed.Written); w.EndLength(at);
     }
+
+    /// <summary>v0.3.1 (protocol 2). Section Moved: a packer list of Moved (Was, Now), the bodies that moved to another place in the frame's ticks, oldest first.</summary>
+    private void MovedList(PackW w) { w.U8(Sec.Moved); var at = w.BeginLength(); w.List<Moved>(_mov.AsSpan(0, _movN)); w.EndLength(at); }
 
     /// <summary>Section Happenings: varint n, n x (u8 tick within the frame, 0 the first; the Happening by the packer).</summary>
     private void Happenings(PackW w)
@@ -496,7 +502,7 @@ public sealed class NetHost : MatchLink, IOnlineSeat
             case Panel.Head:
                 {
                     var quiet = w.Quiet(out var why); ulong seenKinds = 0; if (Far == Side.Humans) for (var k = 0; k < 64; k++) if (War.KindSeen(k)) seenKinds |= 1UL << k;
-                    s.One(new HeadNow(w.AtWar, w.War, w.WorkersGroup, b.BugSummary, b.PsybugCost, quiet, why ?? "", (byte)War.End, w.PostHears, w.InfluenceVersion, seenKinds, War.FirstHousehold, War.PlayedByPerson(Side.Humans), War.PlayedByPerson(Side.Bugs)));
+                    s.One(new HeadNow(w.AtWar, w.War, w.WorkersGroup, b.BugSummary, b.PsybugCost, quiet, why ?? "", (byte)War.End, w.PostHears, w.InfluenceVersion, seenKinds, War.FirstHousehold, War.PlayedByPerson(Side.Humans), War.PlayedByPerson(Side.Bugs), b.ChrismCost));
                     break;
                 }
             case Panel.Names:

@@ -562,7 +562,14 @@
       "speed": 4,
       "cooldown": 25,
       "knockSpeed": 9,
-      "knockUp": 40
-    }
+      "knockUp": 40, "lie": 3.0, "pressLeast": 1, "throwAside": 70, "dive": 0.5, "diveSpeed": 3.5, "diveLie": 0.8, "maulFor": 20, "ruts": 8, "bounce": 0.2, "shoveStill": 0.5, "tipHurt": 30, "tipCrush": 90, "by": [
+      {"name": "bug_bier", "least": 3, "look": 25, "length": 32, "wide": 1.2, "speed": 4.5, "windUp": 1.2, "overshoot": 6, "skid": 4, "wheelTurn": 1.6, "cooldown": 25, "knockSpeed": 9, "knockUp": 40, "under": 0.6, "underStrike": 0.5, "stumble": 2.0, "ramShare": 1.0, "maulReach": 20, "shoveMost": 120, "hitHigh": 1.8},
+      {"name": "bug_shoveller", "least": 2, "look": 14, "length": 16, "wide": 0.6, "speed": 5.5, "windUp": 0.7, "overshoot": 3, "skid": 2, "wheelTurn": 3.0, "cooldown": 15, "knockSpeed": 6, "knockUp": 30, "under": 0.3, "underStrike": 0.4, "stumble": 1.2, "ramShare": 0.6, "maulReach": 12, "shoveMost": 70, "hitHigh": 1.0},
+      {"name": "bug_guard", "least": 1, "look": 10, "length": 10, "wide": 0.5, "speed": 5.0, "windUp": 0.5, "overshoot": 2, "skid": 1.5, "wheelTurn": 3.5, "cooldown": 10, "knockSpeed": 6, "knockUp": 35, "under": 0.3, "underStrike": 0.4, "stumble": 1.0, "ramShare": 0.6, "maulReach": 10, "shoveMost": 70, "hitHigh": 1.1} ]
+    }, "wound": { "_": "v0.3.1 (plan 07 B): small bugs' own weapons. tornBleed: times faster a man missing a limb bleeds; packWeight: pack moves' weight when two or more strike one man; reArm: seconds kneeling to re-arm; by kind: the cocked strike (s), the stagger (s), the chance a blow tears the aimed limb off a man under below health, and where blows land", "tornBleed": 2.5, "packWeight": 3, "reArm": 3,
+    "by": [
+      {"name": "bug_hurrier", "cock": 0.2, "stagger": 0.35, "tear": 0.35, "below": 40, "aim": {"arm": 0.45, "leg": 0.35, "body": 0.2}, "trenchAim": {"arm": 0.5, "head": 0.2, "body": 0.3}},
+      {"name": "bug_biter", "cock": 0.3, "stagger": 0.3, "tear": 0.5, "below": 50, "aim": {"leg": 0.45, "arm": 0.3, "rifle": 0.25}, "trenchAim": {"arm": 0.6, "rifle": 0.2, "body": 0.2}},
+      {"name": "bug_beadle", "cock": 0.25, "stagger": 0.2, "tear": 0.15, "below": 40, "aim": {"arm": 0.5, "body": 0.5}} ] }
   }
 }

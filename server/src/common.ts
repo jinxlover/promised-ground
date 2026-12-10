@@ -1,5 +1,5 @@
 // What the Worker, the Lobby and the Match share: the bindings, the numbers, the words, tokens and small helpers.
-// The protocol is docs/ONLINE.md (protocol number 1). Every number of online play comes from data/online.json, built in here.
+// The protocol is docs/ONLINE.md (protocol number 2). Every number of online play comes from data/online.json, built in here.
 
 import online from "../../data/online.json";
 import type { Lobby } from "./lobby";
@@ -23,7 +23,7 @@ export interface Env {
 export const N = online;
 
 /** Wire.Protocol in the game. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 // Numbers the server alone uses, written in docs/ONLINE.md as words rather than data keys.
 /** "full": more than this many sockets in one lobby (docs/ONLINE.md section 4). */

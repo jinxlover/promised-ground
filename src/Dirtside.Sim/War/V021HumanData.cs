@@ -26,7 +26,7 @@ public sealed partial class BattleData
         float AlightWait = 60, float ScoutRing = 200, float ScoutReach = 3, int ScoutBearings = 24, float FitMost = 300, float FitWait = 20, float FitResend = 30, int MakingAtOnce = 2,
         float GunsOut = 0.45f, float DefenceOut = 20, float DefenceIn = 12, float Spacing = 45, float WireHalf = 20, float WireStep = 6, float HomeFrom = 40, float HomePer = 2.5f, float HomeStep = 6,
         HumanAiPick[]? Homes = null, HumanAiPick[]? Mines = null, HumanAiPick[]? Works = null, HumanAiPick[]? Recipes = null, HumanAiPick[]? Makes = null, HumanAiPick[]? Guns = null,
-        HumanAiPick[]? Defences = null, HumanAiPick[]? Kits = null, string[]? Research = null);
+        HumanAiPick[]? Defences = null, HumanAiPick[]? Kits = null, string[]? Research = null, /* v0.3.1 (contract) */ float WireOut = 50);
 
     /// <summary>One entry of a humanAi list: the thing's own name in war.json (a building, recipe, make or kit; for mines the ore's Good name), and how many.</summary>
     public sealed record HumanAiPick(string Name, int Many = 0);

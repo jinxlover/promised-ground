@@ -124,7 +124,7 @@ public sealed partial class BattleData
     /// blade sweeps (the struck man dies, the rest are knocked); TugReach: a second Blade bug for a tug within (m); Moves: each move (KillMove); Knock: men knocked down alive; Charge: the
     /// Tunnel bug's charge; Ring: bugs at one man at once (the rest keep RingGap m further out and wait, or take another man).</summary>
     public sealed record KillsData(int Most = 256, float Share = 1, float MostThrow = 14, int FurrowMost = 4, float TugReach = 2, KillMove[]? Moves = null, KnockData? Knock = null, ChargeData? Charge = null,
-        int Ring = 3, float RingGap = 1.2f);
+        int Ring = 3, float RingGap = 1.2f, /* v0.3.1 (contract) */ WoundData? Wound = null);
     /// <summary>One kill move. Bug: the kind that does it ("" for a death by fire, Victim "fire"). Victim: stand, trench, lying, any, fire. Busy: seconds before the bug acts again; Length: of the
     /// move (the clips are made to it). SaveWindow: the kill beat, seconds after the grab: until then he is held alive and badly wounded, and killing the bug drops him alive.
     /// Needs: "arms" (a bug with both arms gone can't), "partner" (a second free bug of its kind within TugReach). Lifts: it lifts a man out of a trench (the jaw moves). Tear, Tear2: the part
@@ -133,13 +133,13 @@ public sealed partial class BattleData
     /// Mark: what the move leaves on him for the picture (resin, paste, char).</summary>
     public sealed record KillMove(string Name, string Bug = "", string Victim = "stand", float Weight = 1, float Busy = 1.2f, float Length = 1.2f, float SaveWindow = 0.6f, string Needs = "",
         bool Lifts = false, string Tear = "", float TearAt = 0, string Tear2 = "", float Tear2At = 0, float ThrowAt = 0, float ThrowSpeed = 0, float ThrowUp = 0, float ThrowWay = 0,
-        float Ahead = 1, float Aside = 0, float Lift = 0, int Sweep = 0, string Mark = "");
+        float Ahead = 1, float Aside = 0, float Lift = 0, int Sweep = 0, string Mark = "", /* v0.3.1 (contract) */ KillBite[]? Bites = null, float LetGo = 0, float PartnerAhead = 0, float PartnerAside = 0, float Partner2Ahead = 0, float Partner2Aside = 0);
     /// <summary>kills W3: Lie: seconds a knocked man lies; By: by bug kind, the chance a blow that doesn't kill knocks a man down, and how fast and steeply he flies.</summary>
     public sealed record KnockData(float Lie = 1.6f, KnockBy[]? By = null, float GetUp = 4.5f); // v0.1.2 (humans W5): GetUp, seconds he takes to stand after lying (the get-up clips are cut to it)
     public sealed record KnockBy(string Name, float Share = 0.5f, float Speed = 5, float Up = 30);
     /// <summary>kills W3 (board q27): the Tunnel bug's charge. Least: men bunched in its path before it charges; Look: how far ahead it looks (m); Length: how far it runs (m); Wide: the path,
     /// either side of its body (m); Speed: m/s; Cooldown: seconds before the next; KnockSpeed, KnockUp: how the men it doesn't kill fly. Men in trenches are never counted or struck.</summary>
-    public sealed record ChargeData(int Least = 3, float Look = 25, float Length = 32, float Wide = 1.2f, float Speed = 4, float Cooldown = 25, float KnockSpeed = 9, float KnockUp = 40);
+    public sealed record ChargeData(int Least = 3, float Look = 25, float Length = 32, float Wide = 1.2f, float Speed = 4, float Cooldown = 25, float KnockSpeed = 9, float KnockUp = 40, /* v0.3.1 (contract) */ float Lie = 3, int PressLeast = 1, float ThrowAside = 70, float Dive = 0.5f, float DiveSpeed = 3.5f, float DiveLie = 0.8f, float MaulFor = 20, int Ruts = 8, float Bounce = 0.2f, float ShoveStill = 0.5f, float TipHurt = 30, float TipCrush = 90, ChargeKind[]? By = null);
 
     /// <summary>drive W3 (B12 2.11): one block per vehicle body kind, and Plan: how computer drivers find their way.</summary>
     public sealed record DriveData(DrivePlan? Plan = null, DriveKind? Truck = null, DriveKind? Plough = null, DriveKind? Howitzer_tank = null, DriveKind? Battle_tank = null);
@@ -162,7 +162,7 @@ public sealed partial class BattleData
         float SoftSlow = 0.8f, float Grip = 0.6f, float GripSoft = 0.35f, float CrushSpeed = 1.6f, float CrushMass = 3, float CrushHarm = 12, float RamSpeed = 3, float RamHarm = 8, float StuckAfter = 3,
         float BackUp = 6, float LookAhead = 6, float LookPerSpeed = 0.8f, float RutEvery = 2, float RutWidth = 0.35f, float RutPress = 0.25f, int WayPoints = 24, float WaitMost = 4, float Creep = 0.7f,
         int Tries = 3, float ReverseNear = 40, float FallBack = 30, float WithWalkers = 0.9f, float TrenchGap = 1.9f, float TrenchCrawl = 0.8f, float BogAt = 0.55f, float BogCrawl = 0.5f,
-        float Wheelbase = 0, float SteerMost = 0, float SteerRate = 0, float SteerBack = 0, float CraterDeep = 0, float Gauge = 0, float PivotRate = 0, float PivotSoft = 0, float TurnDrag = 0, float Churn = 0)
+        float Wheelbase = 0, float SteerMost = 0, float SteerRate = 0, float SteerBack = 0, float CraterDeep = 0, float Gauge = 0, float PivotRate = 0, float PivotSoft = 0, float TurnDrag = 0, float Churn = 0, /* v0.3.1 (contract) */ float CgHigh = 0, float Track = 0, float Gyre = 0, float OnSide = 0, float TipHarm = 0, float RockDamp = 0.5f, float SeatHigh = 0, float RightSeconds = 20, int RightTeams = 2, float RightRoll = 2)
     {
         /// <summary>It steers its front wheels (else it runs on tracks).</summary>
         public bool Wheels => Wheelbase > 0;

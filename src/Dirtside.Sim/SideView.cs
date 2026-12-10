@@ -20,13 +20,18 @@ public interface ISideWar
 /// <summary>The bug player's war at a glance (v021-bugsim answers). Nests: the Hive's living nests; Bugs: their able bugs; Psybugs: Psybugs with their nests; Coming: Psybugs walking to
 /// their nest; Cut: nests cut off from every link, wavering; Wild: nests gone wild; Bare: nests outside every circle with no Psybug (the early warning); Places: the Hive and its standing
 /// colonies; Towers: standing psy towers; Points: lesson points; Learning: the lesson being learnt (its place in hive.json "lessons"), -1 none; Part: how far, 0..1;
-/// ShipKnown: the bugs have seen the ship; HiveFound: the humans have seen the Hive.</summary>
-public readonly record struct BugNow(int Nests, int Bugs, int Psybugs, int Coming, int Cut, int Wild, int Bare, int Places, int Towers, int Points, int Learning, float Part, bool ShipKnown, bool HiveFound);
+/// ShipKnown: the bugs have seen the ship; HiveFound: the humans have seen the Hive.
+/// v0.3.1 (contract; v031-regroup, plan 02 2.7): Regroups counts the regroups so far (it rises only when bugs really moved; at most one a second); the last one went from nest group
+/// RegroupFrom to RegroupTo (group numbers, as GroupInfo.Number), its bugs running towards RegroupX, RegroupZ. The window says the line when Regroups rises and hands the selection over.</summary>
+public readonly record struct BugNow(int Nests, int Bugs, int Psybugs, int Coming, int Cut, int Wild, int Bare, int Places, int Towers, int Points, int Learning, float Part, bool ShipKnown, bool HiveFound,
+    int Regroups = 0, int RegroupFrom = -1, int RegroupTo = -1, float RegroupX = 0, float RegroupZ = 0);
 
 /// <summary>One nest of the Hive. Group: its group number (as GroupInfo.Number). Psybugs: with it; Coming: walking to it. InRange: its middle is inside a circle. Cut: wavering. Wild.
 /// Held: the player's last order stands (the swarm's own reflexes leave it be). Place: the building number of its place (the Hive, or a colony's burrow), -1 none. Doing: what it does for the
-/// Hive (0 home, 1 attacking, 2 defending, 3 founding, 4 scouting, 5 watching, 6 looking). TunnelBugs: its free Tunnel bugs. Shell: its shell (a ShellPick.Number).</summary>
-public readonly record struct NestNow(int Group, float X, float Z, int Able, int Psybugs, int Coming, bool InRange, bool Cut, bool Wild, bool Held, int Place, byte Doing, int TunnelBugs, int Shell);
+/// Hive (0 home, 1 attacking, 2 defending, 3 founding, 4 scouting, 5 watching, 6 looking; v0.3.1: 7 regrouping). TunnelBugs: its free Tunnel bugs. Shell: its shell (a ShellPick.Number).
+/// v0.3.1 (contract): Joining: bugs of a weak nest walking in to join it (v031-regroup); Chrisms: Medbugs with it; ChrismsComing: Medbugs walking to it (v031-medbug).</summary>
+public readonly record struct NestNow(int Group, float X, float Z, int Able, int Psybugs, int Coming, bool InRange, bool Cut, bool Wild, bool Held, int Place, byte Doing, int TunnelBugs, int Shell,
+    int Joining = 0, int Chrisms = 0, int ChrismsComing = 0);
 
 /// <summary>A place of the Hive. Building: the Hive's number, or the colony's burrow (-1 while its party walks there). State: 0 going, 1 standing, 2 lost. Bugs, Room, Nests.
 /// Field: the ore field it digs (PatchNow.Number), -1 none. Pit, Tower, Garden, Garden2, Warren: its buildings' numbers, -1 none. Queued: nests waiting to be raised. Awake.</summary>
@@ -56,4 +61,6 @@ public interface IBugWar
     string BugWhy => "";
     /// <summary>What one Psybug costs (hive.json bugPlayer.psybug).</summary>
     Cost PsybugCost => default;
+    /// <summary>v0.3.1 (contract; v031-medbug): what one Medbug costs (hive.json bugPlayer.chrism).</summary>
+    Cost ChrismCost => default;
 }

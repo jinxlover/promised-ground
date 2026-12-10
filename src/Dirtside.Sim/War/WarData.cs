@@ -60,7 +60,7 @@ public sealed partial class BattleData
         float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300, float DugStrike = 0.6f, float DugBlast = 0.15f,
         float TeamAdds = 0.5f, int TeamsMost = 4, float UnderFire = 0.5f, float FrontBonus = 150, float PloughPenalty = 300, float HandDig = 0.5f, int HandsPerLine = 8,
         float Reach = 180, float StretchLeast = 6, int TeamsPerStretch = 1, int HelpersMost = 2, int HandsPerGang = 4, float ManGap = 2, float DigSide = 1.6f,
-        int CopyMost = 200, int UndoMost = 20, int QueueMany = 5, float Piece = 2, int PiecesLeast = 4); // v0.1.8 (item 7): Piece: metres of trench cut into the ground at a time as it is dug; a line is cut in PiecesLeast at least (a foxhole grows as it is dug). v0.1.2 (ui-build W4): pieces in one copy, placings Ctrl+Z can take back, what Shift+click on a make tile queues
+        int CopyMost = 200, int UndoMost = 20, int QueueMany = 5, float Piece = 2, int PiecesLeast = 4, /* v0.3.1 (contract) */ float PressedRate = 0.5f); // v0.1.8 (item 7): Piece: metres of trench cut into the ground at a time as it is dug; a line is cut in PiecesLeast at least (a foxhole grows as it is dug). v0.1.2 (ui-build W4): pieces in one copy, placings Ctrl+Z can take back, what Shift+click on a make tile queues
     // Build 5 (V 6b, C7; builders W2): Reach: a team takes jobs by itself only within this of its anchor (its last Move or Hold spot); a line is cut into LineStep stretches, a leftover under
     // StretchLeast joins the one before; TeamsPerStretch teams each, HelpersMost more on the stretch with most left; workers in gangs of HandsPerGang; men ManGap apart, DigSide aside.
 
@@ -84,7 +84,7 @@ public sealed partial class BattleData
     /// <summary>Medics carry gassed sleepers to a hospital. Reach: metres they go for one; Danger: no bugs this near; Calm: for so many seconds. Carry: their speed carrying, a share. Wake: seconds a sleeper needs in the hospital.
     /// Build 5 (C2; the men track): Light: the share of men going down whose wound is light (bandaged, up in the field); the rest are heavy (carried to the hospital). Heal: seconds a heavy wound
     /// needs in the hospital. HeavyBleed: seconds a bandaged heavy wound lies before he bleeds out if nobody carries him.</summary>
-    public sealed record MedicsData(float Reach = 60, float Danger = 80, float Calm = 10, float Carry = 0.6f, float Wake = 60, float Light = 0.4f, float Heal = 120, float HeavyBleed = 600);
+    public sealed record MedicsData(float Reach = 60, float Danger = 80, float Calm = 10, float Carry = 0.6f, float Wake = 60, float Light = 0.4f, float Heal = 120, float HeavyBleed = 600, /* v0.3.1 (contract) */ float LimbHeal = 240);
     /// <summary>One kind of squad kit, fitted at a fitting hall. Needs: its research. Swap: the job (Battle/State.cs Role) that Many riflemen take; Grenades: each man then carries; Reach: added to their throw;
     /// Armour: added front and side; Walk: times their speed; Treat: medics treat this share faster; Charges: the engineer carries; Smoke: grenades that become smoke tins.</summary>
     public sealed record KitData(string Name, string Shown, string Means, string? Needs, float Seconds, int Iron, int Copper, int Coal, int Food, string? Swap = null, int Many = 0, int Grenades = 0, float Reach = 0,
@@ -152,7 +152,7 @@ public sealed partial class BattleData
         float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f, float Guess = 2500,
         float Delay = 2.5f, int Orders = 22, int OrdersPer = 5, float Eyes = 350, float SoakShare = 0.4f, float BreachAt = 60, float SoakSpent = 0.35f, float MainWait = 120, float FireNests = 0.3f, LessonData[]? Lessons = null, CarryData? Carry = null, TunnelData? Tunnel = null, ProbeData? Probe = null,
         OpeningData? Opening = null, ColoniesData? Colonies = null, MasonsData? Masons = null, ListenData? Listen = null, HoleData? Hole = null, BurrowHeapData? BurrowHeap = null, DigCutData? DigCut = null,
-        MessengerData? Messenger = null, int Places = 128); // v0.1.1 (V011Data.cs); DigCut: track bugrules. v0.1.2 (C0; bugs W1): Messenger (Psybug runners), Places: the most places the Hive keeps in mind
+        MessengerData? Messenger = null, int Places = 128, /* v0.3.1 (contract) */ RegroupData? Regroup = null); // v0.1.1 (V011Data.cs); DigCut: track bugrules. v0.1.2 (C0; bugs W1): Messenger (Psybug runners), Places: the most places the Hive keeps in mind
 
     /// <summary>One thing the Hive can learn (<see cref="Lesson"/>), once After is known and MeleeLost, Bill (its melee dead for each of ours) or HumansHome are reached; Settle: seconds until it uses it.</summary>
     public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0, int BreachLost = 0, int Points = 0);

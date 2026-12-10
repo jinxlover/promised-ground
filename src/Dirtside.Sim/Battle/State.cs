@@ -35,7 +35,9 @@ internal enum Role : byte { Rifleman, Leader, Medic, Gunner, Assistant, Launcher
     /// <summary>v0.1.1 (A6.7, opening W1): the Builder bug (code name Mason): bug works raised in the war grow only while builders work at them.</summary>
     Mason,
     /// <summary>v0.1.2 (defences W3, B10 6, q34): the Biter, the wire-cutter: it bites through barbed wire (its Work act plays the 'cut' clip).</summary>
-    Biter }
+    Biter,
+    /// <summary>v0.3.1 (contract; v031-medbug fills it): the Medbug (the bugs' Chrism, kind bug_chrism): rides a hurt bug of its household and spits salve. Never fights.</summary>
+    Chrism }
 internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave, Build }
 
 /// <summary>What the group asks of one member. Written only by the group, read by the body.</summary>
@@ -72,6 +74,21 @@ internal struct Body
     public int Room; public float FloorX, FloorZ;
     /// <summary>sergeant W5: where his kit starts in the war's kit table, + 1 (0: none given yet).</summary>
     public int InvAt;
+    // ---- v0.3.1 (contract, E:/Dirtside-data/v031-prep/contract.md). Each owned by the track named; saved; until it fills them they change nothing.
+    /// <summary>v031-regroup (plan 02 step 0): the body's first Id, kept when it moves to another place in the list (the picture hashes size, mud and dead pose by it). 0: use Id.</summary>
+    public int Born;
+    /// <summary>v031-bugmove (plan 03 A.4): the end of the dash after this one, promised to the hit rule (GoX, GoZ is this dash's end).</summary>
+    public float NextX, NextZ;
+    /// <summary>v031-bugmove (plan 03 B.1): the far danger square where it fell (-1 none), so a carried-home body doubles the memory there.</summary>
+    [Starts(-1)] public int DiedAt;
+    /// <summary>v031-melee (plan 07 A.4): the tick he was last struck by a charge (each man once per charge: struck only if Charged &lt; the charge's Start).</summary>
+    public int Charged;
+    /// <summary>v031-melee (plan 07 B.2): seconds left of a small bug's cocked strike (Act.Ready); the blow is sent when it runs out. 0: not cocked.</summary>
+    public float Cock;
+    /// <summary>v031-medbug (plan 06 A.3): a Medbug's salve left in its sac (health it can still give, 0 .. chrism.sac).</summary>
+    public float Sac;
+    /// <summary>v031-medbug (plan 06 round 2): the part a Medbug is growing back (its PartsLost bit + 1, 0 none) and how far it has grown (0 .. 1). The picture scales the part in by Grow.</summary>
+    public byte GrowPart; public float Grow;
     public readonly bool Alive => Act != Act.Dead; public readonly bool Able => Act != Act.Dead && !Down && !Gone;
 }
 
@@ -79,10 +96,17 @@ internal struct Body
 [StructLayout(LayoutKind.Sequential)]
 internal struct Snap { public float X, Z, VX, VZ, Yaw, Foot, Head, Hp; public int Group, Node; public byte Kind; public Side Side; public bool Alive, Down, InTrench, Gone, Riding; public Act Act; public byte State;
     /// <summary>Inside a bunker or a truck: not to be met in the open.</summary>
-    public bool Inside; }
+    public bool Inside;
+    /// <summary>v0.3.1 (contract). v031-bugmove (plan 03 A.4): seconds of this dash left, the stop after it, and the velocity promised for the next dash (Meets.Test places a bug by them).
+    /// 0 for bodies off the stride clock. Filled in SnapBodies through StrideSnap.</summary>
+    public float LegLeft, StopLeft, NextVX, NextVZ;
+    /// <summary>v0.3.1 (contract; plan 06 A.3 review 2): the body's kill move (Body.Move), whether it is off the ground (Air or VY), and its charge phase (<see cref="BattleSim.ChargePhase"/>),
+    /// so other bodies' ticks never read _b or _killState of another body. Filled in SnapBodies.</summary>
+    public byte Move, Phase; public bool Aloft; }
 
-/// <summary>A body in the table of neighbours.</summary>
-internal struct Near { public float X, Z, VX, VZ, R, Mass; public int I; public Side Side; public bool InTrench, Down, Inside; }
+/// <summary>A body in the table of neighbours. v0.3.1 (contract; v031-medbug, plan 06 A.10): OnBack: a Medbug clinging to a back: no pushing either way, not counted at a man,
+/// not a wall climber, not crushed by vehicles, not in the lane count.</summary>
+internal struct Near { public float X, Z, VX, VZ, R, Mass; public int I; public Side Side; public bool InTrench, Down, Inside, OnBack; }
 
 internal enum FxKind : byte { Shot, Round, Strike, Throw, Burst, Spray, Pick, Put, Heal, Bank, Decide, Home, Box, Deal, Die, Sound,
     /// <summary>A building is hurt: P = its place in the list, Q = damage before armour, Y = what goes through armour.</summary>
@@ -95,7 +119,16 @@ internal enum FxKind : byte { Shot, Round, Strike, Throw, Burst, Spray, Pick, Pu
     Rocket,
     /// <summary>v0.1.2 (lasers W2): a laser bolt leaves A's muzzle at X, Z (Y its height above the ground there) along DX, DY, DZ; B the last body it strikes; P metres to where it ends,
     /// Q metres to the ground; W the weapon (BattleSim.WeaponWhat); V its speed (m/s, 0: it lands at once). Its Round deeds follow it (BattleSim.Bolts.cs).</summary>
-    Bolt }
+    Bolt,
+    // ---- v0.3.1 (contract). Appended; the track named sends and carries out each. Until then never sent.
+    /// <summary>v031-medbug (plan 06 A.3): Medbug A spits salve on its patient B (P: the health it gives).</summary>
+    Salve,
+    /// <summary>v031-melee (plan 07 A.3): big bug A braces for a charge along its lane (X, Z: the lane's end): the deed pass throws the men who dive clear.</summary>
+    Brace,
+    /// <summary>v031-melee (plan 07 A.7): big bug A seizes the lying man B for a maul move.</summary>
+    Seize,
+    /// <summary>v031-melee (plan 07 A.8): charging big bug A meets vehicle B at closing speed P: the vehicle is shoved and maybe rolled, the ram blow lands, the bug's next phase is set.</summary>
+    Ram }
 internal struct Fx { public FxKind Kind; public int A, B; public float X, Y, Z, DX, DY, DZ, P, Q, At; public ushort W, V; }
 
 /// <summary>What one piece of work wants done once everybody has moved. Carried out in order, so threads make no difference.</summary>
@@ -153,6 +186,16 @@ internal sealed class Squad
     public byte Stance;
     /// <summary>sergeant W5: the plan is settled (posts given); by man (slot), the sector he watches (0 front, 1 left, 2 right, 3 rear) and the target he was given (body Id, -1 none). Sized once.</summary>
     public bool PlanSettled; public readonly byte[] PlanSector; public readonly int[] PlanTarget;
+    // ---- v0.3.1 (contract; all v031-infantry, plans 01 and 05). Saved unless marked Made.
+    /// <summary>05 M-c: the man who leads (his place in the list, -1: whoever is Role.Leader). 05 M-f: where broken men run (worked out once a second while any is broken); RallyClear: it passed
+    /// selfCare.backClear. 05 M-m: the tick the covering pair (gunner, leader) stop covering a fall back. 05 H8: the tick the bounding teams last changed over.</summary>
+    public int Lead = -1; public float RallyX = float.NaN, RallyZ = float.NaN; public bool RallyClear; public int CoverUntil, TeamsAt;
+    /// <summary>05 H5 step 4: Hopeless set this mark on a squad the commander runs; Commander.Decide reads it and sends just that squad a line back.</summary>
+    public bool WantsBack;
+    /// <summary>01 2B: the sergeant wants to settle on the one thread (SergeantTick); 01 3.4: it had seen bugs last look. 05 H8 step 9: the move goes toward the enemy (0 not decided, 1 toward,
+    /// 2 away). 05 M-q: the followed vehicle's place at the last send. Made again after a load (harmless).</summary>
+    [Made("v0.3.1: decided again after a load")] public bool WantsSettle, HadSeen; [Made("v0.3.1: decided again after a load")] public byte Toward;
+    [Made("v0.3.1: the escort is simply sent again after a load")] public float EscortX = float.NaN, EscortZ = float.NaN;
     public Squad(int size) { PlanSector = new byte[size]; PlanTarget = new int[size]; Array.Fill(PlanTarget, -1); PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; PostYaw = new float[size]; Array.Fill(PostYaw, float.NaN); PendX = new float[size]; PendZ = new float[size]; PendYaw = new float[size]; PendAt = new int[size]; Array.Fill(PendAt, -1); QX = new float[size * BattleSim.QueueMost]; QZ = new float[size * BattleSim.QueueMost]; QYaw = new float[size * BattleSim.QueueMost]; }
 }
 
@@ -190,6 +233,13 @@ internal sealed class Household
     public bool Awake; public int Way; /* March: far from where they go, all walk as fast as the slowest sound one, or a nest would lie strung out over miles. */ public float March = 9;
     /// <summary>For every 4 m square, the cost of the way from there to the goal by what this household knows.</summary>
     public int[] Field = [];
+    // ---- v0.3.1 (contract, E:/Dirtside-data/v031-prep/contract.md). Each owned by the track named; saved; until it fills them they change nothing.
+    /// <summary>v031-medbug (plan 06 B.2): a person's double right-click: the Move or Attack it carries out is a charge ("Charging"). Set only in GiveHouse from Order.Force; every
+    /// order the rules make for themselves clears it there; RaiseHouse and the end of the charge clear it by hand.</summary>
+    public bool Forced;
+    /// <summary>v031-bugmove (plan 03 B.4): the household's will (starts at 1; the bands press, hold, fall back, go home in tactics.json bugs.will.bands), its band now (<see cref="BattleSim.WillBand"/>),
+    /// when it began holding (tick), how often it fell back in this attack, the rally point and the bearing it came in by (radians), and its losses in each of the last 20 seconds (a ring by second).</summary>
+    public float Will = 1; public byte Band; public int HoldSince, Tries; public float RallyX, RallyZ, CameBy; public readonly int[] Lost20 = new int[20];
 }
 
 /// <summary>Something on its way: a shell, a grenade, a gob of resin.</summary>
@@ -205,6 +255,9 @@ internal sealed class Tube
     public int ShotAt = -100000;
     /// <summary>v0.1.6 (crews): seconds the crew have been making ready for the next shot (the layer's pull on the lanyard, all duck); the round leaves at gunCrew.ready. 0: not now.</summary>
     public float Hold;
+    /// <summary>v0.3.1 (contract; v031-infantry, plan 05 H3): the crew broke and ran from bugs (they don't rally by nerve until quiet); the tick a seen bug was last within gunCrew.breakAt;
+    /// where the crew run to (worked out in the crew pass while any is broken).</summary>
+    public bool Broken; public int BugAt = -100000; public float RallyX, RallyZ;
 }
 
 /// <summary>All the howitzers, or all the mortars: what the player gives fire orders to.</summary>

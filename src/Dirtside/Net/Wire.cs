@@ -12,7 +12,7 @@ namespace Dirtside.Net;
 public static class Wire
 {
     /// <summary>The network protocol number. Raised whenever a message, frame or limit changes; games of another number never meet (refused "proto").</summary>
-    public const int Protocol = 1;
+    public const int Protocol = 2;
 
     // ---- Routes and headers (docs/ONLINE.md "Routes")
     public const string LobbyPath = "/lobby", CountPath = "/count", MatchPath = "/match/", BanPath = "/admin/ban";

@@ -196,6 +196,8 @@ public static class FrameWriter
 public static class Sec
 {
     public const byte Bodies = 1, Places = 2, Happenings = 3, Rounds = 4, Fog = 5, Panels = 6, Steer = 7, Ground = 8, Check = 9;
+    /// <summary>v0.3.1 (protocol 2): the bodies that moved to another place in the list during the frame's ticks (ISimView.CopyMoved): a packer list of Moved, oldest first.</summary>
+    public const byte Moved = 10;
 }
 
 /// <summary>The panel lists inside the Panels section: each a u8 id, a u32 length, and its payload. Sent only when its bytes changed (every one in a full frame).</summary>
@@ -206,9 +208,10 @@ public enum Panel : byte
 }
 
 /// <summary>The war at a glance through the guest's eyes (Panel.Head): what IWar, IBugWar and BattleSim answer without a list. End: the rules' BattleEnd as a byte.
-/// KindsSeen: bit k: the humans' records have seen body kind k (0 when the guest plays the bugs). HumansPerson, BugsPerson: PlayedByPerson of each side.</summary>
+/// KindsSeen: bit k: the humans' records have seen body kind k (0 when the guest plays the bugs). HumansPerson, BugsPerson: PlayedByPerson of each side.
+/// v0.3.1 (protocol 2): ChrismCost: IBugWar.ChrismCost (one Medbug).</summary>
 public readonly record struct HeadNow(bool AtWar, WarNow War, int WorkersGroup, BugNow Bug, Cost PsybugCost, bool Quiet, string QuietWhy, byte End, float PostHears, int InfluenceVersion,
-    ulong KindsSeen, int FirstHousehold, bool HumansPerson, bool BugsPerson);
+    ulong KindsSeen, int FirstHousehold, bool HumansPerson, bool BugsPerson, Cost ChrismCost);
 
 /// <summary>A building's goods and queue (Panel.Stores), for the guest's own buildings that have any.</summary>
 public readonly record struct StoreHead(int Building, int Stores, int Queue);
@@ -218,7 +221,9 @@ public readonly record struct StoreHead(int Building, int Stores, int Queue);
 public enum BodyBits : uint
 {
     None = 0, Ident = 1, Act = 1 << 1, Place = 1 << 2, Lift = 1 << 3, Yaw = 1 << 4, Velocity = 1 << 5, ActTime = 1 << 6, Health = 1 << 7, Parts = 1 << 8, Load = 1 << 9, Carrier = 1 << 10,
-    Where = 1 << 11, Flags = 1 << 12, AimPitch = 1 << 13, Rack = 1 << 14, Job = 1 << 15, Move = 1 << 16, Wheel = 1 << 17, Charge = 1 << 18, Group = 1 << 19, All = (1 << 20) - 1,
+    Where = 1 << 11, Flags = 1 << 12, AimPitch = 1 << 13, Rack = 1 << 14, Job = 1 << 15, Move = 1 << 16, Wheel = 1 << 17, Charge = 1 << 18, Group = 1 << 19,
+    /// <summary>v0.3.1 (protocol 2): a vehicle's roll (BodyView.Tip, f32); a part a Medbug grows back (GrowPart, Grow: u8 u8). Born goes with Ident (i32).</summary>
+    Tip = 1 << 20, Grow = 1 << 21, All = (1 << 22) - 1,
 }
 
 /// <summary>Body fields on the wire: a place in millimetres (i32), the rest as BodyBits says. <see cref="Write"/> and <see cref="Read"/> mirror each other exactly.</summary>
@@ -230,7 +235,7 @@ public static class BodyWire
     public static BodyBits Differ(in BodyView now, int groupNow, in BodyView was, int groupWas)
     {
         var m = BodyBits.None;
-        if (now.Kind != was.Kind || now.Side != was.Side || now.Look != was.Look || now.Level != was.Level || now.Slot != was.Slot || now.Role != was.Role || now.Officer != was.Officer) m |= BodyBits.Ident;
+        if (now.Kind != was.Kind || now.Side != was.Side || now.Look != was.Look || now.Level != was.Level || now.Slot != was.Slot || now.Role != was.Role || now.Officer != was.Officer || now.Born != was.Born) m |= BodyBits.Ident;
         if (now.Act != was.Act) m |= BodyBits.Act;
         if (Mm(now.X) != Mm(was.X) || Mm(now.Z) != Mm(was.Z)) m |= BodyBits.Place;
         if (!Same(now.Lift, was.Lift)) m |= BodyBits.Lift;
@@ -249,6 +254,8 @@ public static class BodyWire
         if (!Same(Q16(now.Steer), was.Steer) || !Same(Q16(now.Slip), was.Slip)) m |= BodyBits.Wheel;
         if (now.Charge != was.Charge) m |= BodyBits.Charge;
         if (groupNow != groupWas) m |= BodyBits.Group;
+        if (!Same(now.Tip, was.Tip)) m |= BodyBits.Tip;
+        if (now.GrowPart != was.GrowPart || now.Grow != was.Grow) m |= BodyBits.Grow;
         return m;
     }
     private static bool Same(float a, float b) => BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
@@ -256,7 +263,7 @@ public static class BodyWire
     /// <summary>Writes the fields of <paramref name="m"/>.</summary>
     public static void Write(PackW w, BodyBits m, in BodyView b, int group)
     {
-        if ((m & BodyBits.Ident) != 0) { w.U16(b.Kind); w.U8((byte)b.Side); w.U8(b.Look); w.U8(b.Level); w.U8(b.Slot); w.U8(b.Role); w.Bool(b.Officer); }
+        if ((m & BodyBits.Ident) != 0) { w.U16(b.Kind); w.U8((byte)b.Side); w.U8(b.Look); w.U8(b.Level); w.U8(b.Slot); w.U8(b.Role); w.Bool(b.Officer); w.I32(b.Born); }
         if ((m & BodyBits.Act) != 0) w.U8((byte)b.Act);
         if ((m & BodyBits.Place) != 0) { w.I32(Mm(b.X)); w.I32(Mm(b.Z)); }
         if ((m & BodyBits.Lift) != 0) w.F32(b.Lift);
@@ -276,12 +283,14 @@ public static class BodyWire
         if ((m & BodyBits.Wheel) != 0) { w.F16(b.Steer); w.F16(b.Slip); }
         if ((m & BodyBits.Charge) != 0) w.U8(b.Charge);
         if ((m & BodyBits.Group) != 0) w.I32(group);
+        if ((m & BodyBits.Tip) != 0) w.F32(b.Tip);
+        if ((m & BodyBits.Grow) != 0) { w.U8(b.GrowPart); w.U8(b.Grow); }
     }
 
     /// <summary>What the guest holds after taking <paramref name="m"/> of <paramref name="now"/> onto <paramref name="held"/> (the host keeps this mirror; the guest does the same in Read).</summary>
     public static void Take(ref BodyView held, ref int heldGroup, BodyBits m, in BodyView now, int group)
     {
-        if ((m & BodyBits.Ident) != 0) { held.Kind = now.Kind; held.Side = now.Side; held.Look = now.Look; held.Level = now.Level; held.Slot = now.Slot; held.Role = now.Role; held.Officer = now.Officer; }
+        if ((m & BodyBits.Ident) != 0) { held.Kind = now.Kind; held.Side = now.Side; held.Look = now.Look; held.Level = now.Level; held.Slot = now.Slot; held.Role = now.Role; held.Officer = now.Officer; held.Born = now.Born; }
         if ((m & BodyBits.Act) != 0) held.Act = now.Act;
         if ((m & BodyBits.Place) != 0) { held.X = Mm(now.X) / 1000.0; held.Z = Mm(now.Z) / 1000.0; }
         if ((m & BodyBits.Lift) != 0) held.Lift = now.Lift;
@@ -301,6 +310,8 @@ public static class BodyWire
         if ((m & BodyBits.Wheel) != 0) { held.Steer = Q16(now.Steer); held.Slip = Q16(now.Slip); }
         if ((m & BodyBits.Charge) != 0) held.Charge = now.Charge;
         if ((m & BodyBits.Group) != 0) heldGroup = group;
+        if ((m & BodyBits.Tip) != 0) held.Tip = now.Tip;
+        if ((m & BodyBits.Grow) != 0) { held.GrowPart = now.GrowPart; held.Grow = now.Grow; }
         held.Id = now.Id;
     }
 }

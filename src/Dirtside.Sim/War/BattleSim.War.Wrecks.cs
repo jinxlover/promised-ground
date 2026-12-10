@@ -72,7 +72,7 @@ public sealed partial class BattleSim
     public int CopyWrecks(Span<WreckView> into)
     {
         if (_w is not { } w) return 0; var n = 0;
-        foreach (ref readonly var r in w.Wrecks.AsSpan()) if (r.Used && n < into.Length) into[n++] = new WreckView(r.Number, r.X, r.Z, r.Yaw, r.Kind, r.IronBack);
+        foreach (ref readonly var r in w.Wrecks.AsSpan()) if (r.Used && n < into.Length) into[n++] = new WreckView(r.Number, r.X, r.Z, r.Yaw, r.Kind, r.IronBack, r.Lies);
         return n;
     }
 }

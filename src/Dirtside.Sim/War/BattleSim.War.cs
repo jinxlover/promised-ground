@@ -89,7 +89,7 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
 }
 
 /// <summary>Build 5 (C11): one wreck that waits to be cleared. Used: the place is taken. IronBack: what clearing it gives back.</summary>
-internal struct Wreck { public bool Used; public int Number; public float X, Z, Yaw; public WreckKind Kind; public int IronBack;
+internal struct Wreck { public bool Used; public int Number; public float X, Z, Yaw; public WreckKind Kind; public int IronBack; /* v0.3.1 (contract; v031-melee): 0 on its wheels, 1 side, 2 roof */ public byte Lies;
     /// <summary>Build 5 (builders W2): Doomed: marked to be cleared (Deconstruct or the clear cursor, place-rules W3, through BattleSim.DoomWreck); workers go and clear it.
     /// Work: gang-seconds of clearing done (war.json wrecks.clearSeconds clears it).</summary>
     public bool Doomed; public float Work; }
@@ -339,7 +339,7 @@ public sealed partial class BattleSim
     /// <summary>The war's own part of a tick, one thread, always in this order. Groups have thought, nobody has moved yet.</summary>
     private void StepWar()
     {
-        StepDefences(); /* v0.1.2 (defences W3): the night, spotlights, wire and traps (BattleSim.War.Wire.cs) */ Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); StepAide(); if (!PlayedByPerson(Side.Humans)) StepHumanMind(); /* v0.3: whenever no person plays the ship (a far one who left too); v0.2.1 (humanai): the ship played by the computer in a war played as the bugs (BattleSim.War.HumanMind.cs) */ if (_tick % 20 == 7) { StepDigIn(); StepRepairDepots(); } /* Build 5 (C0): once a second */ } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) StepMedics();
+        StepDefences(); /* v0.1.2 (defences W3): the night, spotlights, wire and traps (BattleSim.War.Wire.cs) */ Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); StepAide(); if (!PlayedByPerson(Side.Humans)) StepHumanMind(); /* v0.3: whenever no person plays the ship (a far one who left too); v0.2.1 (humanai): the ship played by the computer in a war played as the bugs (BattleSim.War.HumanMind.cs) */ if (_tick % 20 == 7) { StepDigIn(); StepRepairDepots(); } /* Build 5 (C0): once a second */ } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) { StepMedics(); StepChrisms(); /* v0.3.1 (contract; v031-medbug, BattleSim.War.Chrism.cs) */ }
     }
 
     /// <summary>Once a second everybody who has far to go says where, so the maps he walks by are kept.</summary>

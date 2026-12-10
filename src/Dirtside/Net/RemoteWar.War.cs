@@ -108,6 +108,8 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
 
     public int CopyHeard(Span<HeardDot> into) => Copy(_heard, into);
     public int CopyRounds(Span<RoundView> into) { var n = Math.Min(_vrn, into.Length); _vr.AsSpan(0, n).CopyTo(into); return n; }
+    /// <summary>v0.3.1 (protocol 2): the host's moves (Sec.Moved) of the frame shown on this step.</summary>
+    public int CopyMoved(Span<Moved> into) { var n = Math.Min(_vmn, into.Length); _vm.AsSpan(0, n).CopyTo(into); return n; }
 
     // ---- IChanging: an online war goes by the game's own numbers only.
 
@@ -302,4 +304,5 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     }
     public string BugWhy { get { lock (Gate) return _bugWhy; } }
     public Cost PsybugCost => _head.PsybugCost;
+    public Cost ChrismCost => _head.ChrismCost;
 }

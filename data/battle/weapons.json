@@ -15,7 +15,7 @@
   "commands": { "_": "Squads under the player. trenchNear: told to go this near a trench, they get into it. space: metres between men in the open. cover: how far each looks for a hole. away: further than this from a lookout they use their own eyes. sting: how far bugs run at a squad that came to them and shot them",
                 "trenchNear": 7, "space": 2.6, "cover": 3, "away": 14, "sting": 70,
                 "trenchSpace": 1.6, "trenchShare": 0.6, "highCover": 0.68, "lowCover": 0.35, "idleWait": 6, "idleCoverReach": 25, "idleLook": 20, "idleGain": 0.5, "idleBuildingNear": 15,
-                "formSnap": 10, "ringLeast": 4, "ringMost": 150, "forceWindow": 0.35, "formLeash": 0.5 },
+                "formSnap": 10, "ringLeast": 4, "ringMost": 150, "forceWindow": 0.35, "formLeash": 0.5, "overflowReach": 60, "roofBonus": 0.3 },
   "spray":    { "_": "The Glue bug's throw (key kept): glue today, the bug grenade (smoke, gas, a blast) once the Hive learns them",
                 "reach": 46, "least": 12, "fly": 1.4, "pause": 5.0, "splash": 2.6, "damage": 24, "press": 0.9, "spread": 2.6, "closeAt": 40, "smokeWide": 14, "smokeSeconds": 40, "gasWide": 9, "gasSeconds": 30, "heKg": 0.4 },
   "bayonet":  { "damage": 46, "vsBuildings": 0.1, "pause": 1.1, "reach": 1.1 },
@@ -27,5 +27,5 @@
   "salvo": { "_": "The Sower's rocket (Build 5, Z5 9): explosive kg, damage, armour it goes through, the fire it leaves (m, s, heat); its motor (m/s off the rack, m before it lights, m/s top, s burning, most s aloft) and back-blast (degrees, m, damage, fear)",
       "kg": 3, "damage": 600, "pen": 4, "fireR": 3, "vsBuildings": 2, "fireSeconds": 8, "fireHot": 40,
       "rocket": { "boost": 25, "coast": 2, "sustain": 115, "burn": 1.6, "maxSeconds": 16, "backCone": 50, "backHurt": 12, "backDamage": 60, "backFear": 15 } },
-  "boltsMost": 8192, "boltPierceAt": 1.5, "boltFriendClear": 0.9
+  "boltsMost": 8192, "boltPierceAt": 1.5, "boltFriendClear": 0.9, "burst": { "_": "v0.3.1 (plan 05 H2): the danger and harm of a burst, times the cube root of its kg: near, the ring men run out of; far, where splinters still reach (Fight.cs, Rooms.cs, SelfCare.cs read these)", "near": 2.3, "far": 7.2 }
 }

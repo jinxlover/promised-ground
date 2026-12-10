@@ -117,6 +117,9 @@ public enum OrderKind : byte
     Dig,
     /// <summary>The lesson What (its place in hive.json "lessons") is picked: its points are paid now and it is learnt its settle seconds later. Group is not used (-1).</summary>
     Learn,
+    /// <summary>v0.3.1 (contract; v031-medbug): Group = a nest: grow What Medbugs (the bugs' Chrism; 1 when What is 0) for it at the nearest standing place of the Hive; each walks to the
+    /// nest and joins it there. The bugs' order only (refused for the ship's side).</summary>
+    Chrism,
 }
 
 public enum FireSize { Short, Full, UntilTold }

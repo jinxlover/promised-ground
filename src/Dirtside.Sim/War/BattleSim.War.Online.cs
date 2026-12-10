@@ -77,7 +77,7 @@ public sealed partial class BattleSim
     private bool Fits(Side side, in Told o)
     {
         var edge = (float)_g.Half + 64;
-        if ((uint)o.Kind > (uint)OrderKind.Learn || (uint)o.Shape > (uint)Formation.Ring || o.Dir > 3) return false;
+        if ((uint)o.Kind > (uint)OrderKind.Chrism || (uint)o.Shape > (uint)Formation.Ring || o.Dir > 3) return false;
         var struck = o.Kind == OrderKind.Waypoint && float.IsNaN(o.X) && float.IsNaN(o.Z); // a queued order struck out: X, Z NaN
         if (!struck && (!Near(o.X, edge) || !Near(o.Z, edge)) || !Near(o.ToX, edge) || !Near(o.ToZ, edge)) return false;
         if (o.What < -1 && o.Kind != OrderKind.Waypoint || o.What > 1 << 24) return false;
@@ -90,10 +90,11 @@ public sealed partial class BattleSim
                 case OrderKind.Build: return (uint)o.What < (uint)_d.Buildings.Length && _d.Buildings[o.What].Whose == Side.Bugs && o.Group >= -1 && o.Man == -1;
                 case OrderKind.Remove or OrderKind.Make or OrderKind.Unmake: return OwnBuilding(side, o.Group) && o.Man == -1 && (o.Kind != OrderKind.Make || (uint)o.What < (uint)_d.Makes.Length);
                 case OrderKind.Learn: return (uint)o.What < (uint)(_d.Hive.Lessons?.Length ?? 0) && o.Man == -1;
+                case OrderKind.Chrism: return OwnGroup(side, o.Group) && o.Man == -1 && o.What >= 0 && o.What <= _d.BugPlayer.ChrismsAtOnce; // v0.3.1 (contract): Add a Medbug
                 default: return false; // the ship's orders (squads, works, crates, guns, vehicles) are never the bugs'
             }
         }
-        if (o.Kind is OrderKind.Psybug or OrderKind.Found or OrderKind.Dig or OrderKind.Learn) return false; // the Hive's orders are never the ship's
+        if (o.Kind is OrderKind.Psybug or OrderKind.Found or OrderKind.Dig or OrderKind.Learn or OrderKind.Chrism) return false; // the Hive's orders are never the ship's
         if (o.Man != -1 && o.Kind is not (OrderKind.Give or OrderKind.Tow) && !OwnBody(side, o.Man)) return false; // one man of the group takes it alone; Give: Man is the other side of the hand-over (KitPlace); Tow: a transport
         switch (o.Kind)
         {

@@ -16,11 +16,15 @@ namespace Dirtside.Sim.Battle;
 // - One thread (after the bodies' deeds), fixed arrays, nothing allocated per tick. Saved with everything else.
 public sealed partial class BattleSim
 {
-    /// <summary>One kill move under way: the bug, the man, a tug's partner (-1), the move, the tick it began, the beats done (1 kill, 2 tear, 4 second tear, 8 released).</summary>
-    internal struct KillNow { public int Bug, Man, Partner, Move, Start; public byte Beats; }
+    /// <summary>One kill move under way: the bug, the man, a tug's partner (-1), the move, the tick it began, the beats done (1 kill, 2 tear, 4 second tear, 8 released).
+    /// v0.3.1 (contract; v031-melee, plan 07): Partner2: a pack move's second partner (-1 none; set wherever a KillNow is made); HpAt: the bug's health at the grab (letGo); Beats also uses
+    /// bits 16, 32, 64, 128 for bites before the kill beat.</summary>
+    internal struct KillNow { public int Bug, Man, Partner, Move, Start; public byte Beats; public int Partner2; public float HpAt; }
 
-    /// <summary>Per body: the Tunnel bug's charge (its way, metres left, seconds before the next) and the last move a bug did.</summary>
-    internal struct KillState { public float X, Z, Left, Cool; public byte Last; }
+    /// <summary>Per body: the Tunnel bug's charge (its way, metres left, seconds before the next) and the last move a bug did.
+    /// v0.3.1 (contract; v031-melee, plan 07 A.3-A.6): Phase: the charge's phase (<see cref="ChargePhase"/>, written only by the bug's own tick and Kill); PhaseTime: seconds in it;
+    /// Target: the man it goes back for (a place in the list, -1 none); Start: the tick this run began (a man is struck only if Body.Charged &lt; Start).</summary>
+    internal struct KillState { public float X, Z, Left, Cool; public byte Last; public byte Phase; public float PhaseTime; public int Target, Start; }
 
     private KillNow[] _killing = []; private int _killingN;
     private int[] _knocked = []; private int _knockedN;

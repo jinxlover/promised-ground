@@ -37,6 +37,7 @@ public sealed partial class BattleSim
         else if (second == 17) WildHive();
         else if (second == 11) { MarkBodies(); if (_tick % 100 == 11) Lessons(); } // the owner's rule on bodies, and what it learns (BattleSim.War.HiveLearn.cs)
         else if (second == 5) StepTunnels(); // its tunnels and bug holes (BattleSim.War.HiveDig.cs)
+        else if (second == 19) StepRegroup(); // v0.3.1 (contract; v031-regroup): weak households regroup (BattleSim.War.Regroup.cs)
         else if (second == 7) { StepMessengers(); StepJoins(); } // v0.1.2 (bugs W1): Psybugs carry news and orders (BattleSim.War.HiveMail.cs); v0.2.1: new Psybugs walk to their nests (BattleSim.War.BugHand.cs)
         if (_tick % 40 == 13) { NestSpread(); HiveEyes(); HiveFinds(); }
         FlushHand(); StepPairs(); Listen(); // v0.1.1: the Listening Posts' red dots (BattleSim.War.Listen.cs)

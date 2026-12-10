@@ -34,6 +34,9 @@ public enum Act : byte
     /// the muzzle); Ears: ducking from the blast; Pull: the layer's pull on the lanyard; Swab: the loader opening and swabbing the breech; Spot: the commander pointing out the target;
     /// AtPost: standing at his post, waiting.</summary>
     Lay, Load, Ears, Pull, Swab, Spot, AtPost,
+    // ---- v0.3.1 (contract; v031-melee, plan 07 D.1). Appended. Chains for kinds with no clip: Brace > Idle; Skid > Run > Idle; Stumble > Flinch > Idle; Ready > Strike > Idle.
+    /// <summary>A big bug braced for a charge (head down, feet dug in); skidding round after the run; stumbling, stopped hard; a small bug's weapon cocked before the blow.</summary>
+    Brace, Skid, Stumble, Ready,
 }
 
 /// <summary>v0.1.2 (C0): what a body is doing, for the hover's job label (rts-ui W4 draws it; data/interface.json "jobs" holds the words). Every track sets
@@ -106,8 +109,18 @@ public struct BodyView
     public byte Move; public int Killer;
     /// <summary>drive W3: a vehicle's front-wheel angle, or the difference of its tracks (radians or -1..1); and how much it slips (0..1).</summary>
     public float Steer, Slip;
-    /// <summary>humans W5: he is his squad's officer (drawn in the officer's own body); and how full his weapon's cartridge is (0..255 of its magazine; the laser's window dims with it).</summary>
+    /// <summary>humans W5: he is his squad's officer (drawn in the officer's own body); and how full his weapon's cartridge is (0..255 of its magazine; the laser's window dims with it).
+    /// v0.3.1 (v031-medbug): on a Medbug, how full its sac of salve is (0..255; its crop glows by it). <see cref="Carrier"/> may also be the bug a Medbug climbs onto or clings to.</summary>
     public bool Officer; public byte Charge;
+
+    // ---- v0.3.1 (contract). Defaults change nothing; the track named fills each.
+    /// <summary>v031-regroup (plan 02 step 0): the body's first Id, the same after it moves to another place (and so another Id). The picture hashes size, mud, torn pieces and the dead
+    /// pose by Born, never by Id, so a moved body keeps its look. Always filled (Id when it never moved).</summary>
+    public int Born;
+    /// <summary>v031-melee (plan 07 A.8): a vehicle rolled about its wheels' edge, radians (+ over to its right); a right angle lies on its side, a half turn on its roof. 0 standing.</summary>
+    public float Tip;
+    /// <summary>v031-medbug (plan 06 round 2): the part a Medbug grows back (its PartsLost bit + 1, 0 none; the bit stays set until it has grown) and how far, 0..255: the picture scales it in.</summary>
+    public byte GrowPart, Grow;
 }
 
 /// <summary>A building, chamber, belt piece, track piece, trench piece, pile: things that stand still.</summary>
@@ -179,6 +192,10 @@ public enum HappeningKind : byte
     Breach, Secured,
     /// <summary>bugs W1: the Tunnel bug went under at To (What 0) or came up there (What 1).</summary>
     Burrowed,
+    // ---- v0.3.1 (contract). Sent by the track named; until then never.
+    /// <summary>v031-medbug (plan 06 A.3): a Medbug (Body) spits salve on Other at To (Lift: the height above the ground); Size = the health given. Other -1, Size the sac: a wild Medbug
+    /// empties its sac on the ground.</summary>
+    Salve,
 }
 
 /// <summary>What happened to the ground, in <see cref="Happening.What"/>. <see cref="Earth.Apply"/> does it. A game that keeps an
@@ -233,7 +250,13 @@ public interface ISimView
     int CopyHeard(Span<HeardDot> into) => 0;
     /// <summary>v0.1.6 (shells): the artillery rounds in the air now (<see cref="RoundView"/>), oldest first; returns how many. Default: none.</summary>
     int CopyRounds(Span<RoundView> into) => 0;
+    /// <summary>v0.3.1 (contract; v031-regroup fills it): the bodies that moved to another place in the list during the last step (their Id changed from Was to Now), oldest first;
+    /// returns how many. The picture moves its per-body state (clip time, slot, gore) from Was to Now before drawing. Default: none.</summary>
+    int CopyMoved(Span<Moved> into) => 0;
 }
+
+/// <summary>v0.3.1 (contract): one body that moved to another place in the list in the last step: its old Id and its new one (<see cref="ISimView.CopyMoved"/>).</summary>
+public readonly record struct Moved(int Was, int Now);
 
 /// <summary>v0.1.6 (shells): what an artillery round in the air is, for its model: our howitzer's shell and the mortar's bomb (each also as smoke), and the Glue bug's grown pod
 /// (smoke, gas, crude for a blast, resin thrown at a spotlight). None: not a round anyone sees in flight (a hand grenade, a bug bursting, a cheat).</summary>

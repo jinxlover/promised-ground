@@ -14,5 +14,5 @@ public sealed partial class BattleData
     /// PlaceReach: m from a place within which a bug building the person grows belongs to it (v021-bugsim's own number: hive.place counts bugs, not metres).
     /// HiveMouths: m from the Hive within which its burrows' mouths are where a Psybug for a nest is grown at the Hive; FieldPick: m from a field's edge a Found order still picks it;
     /// PsybugsAtOnce: most Psybugs one order grows.</summary>
-    public sealed record BugPlayerData(int NestPsybugs, int PsybugsMost, PriceData Psybug, float JoinReach, float GrowReach, int PointsBug, int PointsHuman, int QueueMost, float PlaceReach, float HiveMouths, float FieldPick, int PsybugsAtOnce);
+    public sealed record BugPlayerData(int NestPsybugs, int PsybugsMost, PriceData Psybug, float JoinReach, float GrowReach, int PointsBug, int PointsHuman, int QueueMost, float PlaceReach, float HiveMouths, float FieldPick, int PsybugsAtOnce, /* v0.3.1 (contract) */ PriceData? Chrism = null, int ChrismsMost = 10, int ChrismsAtOnce = 5);
 }

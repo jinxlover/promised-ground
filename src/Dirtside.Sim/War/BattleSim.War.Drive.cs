@@ -38,6 +38,9 @@ public sealed partial class BattleSim
         public byte Turn; public float TurnLeft, TurnSide; public int Turns;
         /// <summary>Headway: Tries made, seconds without headway, the way point it was at and how far from it.</summary>
         public int Tries; public float NoHead, ToWay; public int WayBest;
+        /// <summary>v0.3.1 (contract; v031-melee, plan 07 A.8): a shove from a charging big bug (m/s, worn off by its grip; its own driving is cut while over charge.shoveStill); its roll about
+        /// the far wheels' edge (Tip rad, + to its right; TipRate rad/s); how it lies (0 wheels, 1 side, 2 roof: not Body.Over); team-seconds of righting done.</summary>
+        public float ShoveX, ShoveZ, Tip, TipRate; public byte Lies; public float RightWork;
         /// <summary>Men in the way: seconds waited for them, and seconds since they were last there. Cant: it gave up ("Can't get there"); CantSaid: the one-thread pass has ended its order.</summary>
         public float Waited, Clear; public bool Cant, CantSaid;
         /// <summary>Reverse told (Ordered) to RevX, RevZ; BackLeft: metres Fall back still backs. Face: a facing told (FaceYaw). Unload: everyone out once it stands.</summary>

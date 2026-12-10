@@ -50,7 +50,7 @@
       "steerMost": 0.56,
       "steerRate": 0.9,
       "steerBack": 1.5,
-      "craterDeep": 0.8
+      "craterDeep": 0.8, "cgHigh": 1.2, "track": 2.0, "gyre": 0.9, "onSide": 3.05, "tipHarm": 0.12, "rockDamp": 0.5, "seatHigh": 1.4, "rightSeconds": 20, "rightTeams": 2, "rightRoll": 2
     },
     "plough": {
       "long": 7.5,
