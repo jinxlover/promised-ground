@@ -69,6 +69,9 @@ internal sealed class HiveAttack
     /// <summary>Soak waves (Build 3, item 2): the nests sent first to soak up fire and open a breach (a part of Nests). Wave: 0 one wave, 1 the main body waits, 2 it goes for the gap, 3 it is on the aim.
     /// SoakStart, MainStart: fighters of each at the strike. Gap: where a soak bug came nearest the aim (GapD its distance, -1 none yet). Released: when the main body went.</summary>
     public readonly List<int> Soak = new(16); public byte Wave; public int SoakStart, MainStart, Released = -1; public float GapX, GapZ, GapD = -1;
+    /// <summary>v0.3.1 (contract; v031-bugmove, plan 03 B.5 and 2.C): Closing: the phase between Gathering and Striking (households at their own hold points). Called: the attack was called back;
+    /// Bearing: the bearing it came in by (radians). HoldX, HoldZ: each household's hold point, by its place in Nests (at most hive.most1).</summary>
+    public const byte Closing = 3; public bool Called; public float Bearing; public readonly float[] HoldX = new float[24], HoldZ = new float[24];
 }
 
 internal sealed class HiveMind
@@ -81,7 +84,8 @@ internal sealed class HiveMind
     /// <summary>By nest: deep asleep at home, far from us: its bodies (but its workers) are not stepped, copied or in the table of neighbours until it stirs. Worked out every second.</summary>
     public bool[] Deep = [];
     public const byte Home = 0, Attacking = 1, Defending = 2, Founding = 3, Scouting = 4, /* v0.1.1 (A6.6, opening W1): a group sent from the nearest colony to watch our base from afar */ Watching = 5,
-        /* v0.1.2 (bugs W1, B3 3): a colony's scouts, walking a ring outward until they see something of ours, then home with it */ Looking = 6;
+        /* v0.1.2 (bugs W1, B3 3): a colony's scouts, walking a ring outward until they see something of ours, then home with it */ Looking = 6,
+        /* v0.3.1 (contract; v031-regroup, plan 02 2.5): a weak household going home to join the first one with room */ Regrouping = 7;
     public int LastSpread, Raised, NextScout, RestUntil, Attacks, CalledBack, ThinkAt, AwakeAll = -1;
     /// <summary>v0.1.1 (A6, opening W1). ColoniesMade: colonies that ever stood (those of the landing and those founded later); ColoniesLost: of them, lost. The Hive turns to war when
     /// hive.json opening.colonyShare of them are lost. Watchers: watching groups raised so far (the first ones are free, those that replace the dead are paid). NextWatch: when the watchers
@@ -141,6 +145,9 @@ internal sealed class HiveMind
     /// <summary>v0.2.1 (playable bugs): by nest, the person's last order stands (the swarm's own reflexes leave it be; the link and going wild do not). Sized in SizeMind.
     /// Points: lesson points (bodies carried home). Learning: the lesson being learnt (its place in hive.json "lessons"), -1 none.</summary>
     public bool[] Held = []; public int Points, Learning = -1;
+    /// <summary>v0.3.1 (contract; v031-regroup, plan 02). By nest: the household its bugs are joining (-1 none) and the tick it began. Sized lazily at the top of StepRegroup (an old save
+    /// lacks them). Regroups: regroups so far (rises only when bugs moved); the last went from RegroupFrom to RegroupTo1 (nest numbers), its bugs running to RegroupX, RegroupZ.</summary>
+    public int[] RegroupTo = [], RegroupAt = []; public int Regroups, RegroupFrom = -1, RegroupTo1 = -1; public float RegroupX, RegroupZ;
 }
 
 /// <summary>What the Hive can learn, in order: smoke, soaking up fire, flame, gas, blasts (hive.json "lessons").</summary>
