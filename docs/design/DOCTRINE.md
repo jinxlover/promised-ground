@@ -199,6 +199,7 @@ A human *player* may fight more carefully than this. The computer commander lean
 - **The human answer explains the human look:** thick shoulders against claws from above, a coat and plates that can be dropped when acid is on them. Against gas, nothing: filters cost more than the men.
 - **The same things in human hands** would be used to burn and poison ground for good. That is the difference.
 - *Colours are ours:* acid is clear to straw-yellow and smokes; resin amber to black; gas a low pale haze. **No neon, no glowing green.**
+- *The one exception (v0.3.1, the owner):* the Chrism's salve is the one neon thing they make: green leaning yellow, shimmering, and it goes out on the wound. It heals; it never harms. Our marksmen shoot the healer first, and are sure they are right.
 - *At night (v0.1.2, the owner):* every bug gives off a faint pale yellow-green light, small dots like glow-in-the-dark ceiling stars, and the living plants on their ground glow a soft blue-lilac. It is the planet breathing in the dark, not a weapon: faint, casting no light, **still never neon.** What we kill stays dark: a dead bug's dots go out, burnt and trodden plants never glow again. Our lasers' green is ours, bright and moving.
 
 ## 4. The same moment, twice

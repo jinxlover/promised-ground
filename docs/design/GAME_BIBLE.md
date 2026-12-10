@@ -170,7 +170,7 @@ Words that never appear in public are in section 14.
 | **Lych** | Pit bug | | **Weaver** | Web bug | | **Carrier** | Body snatcher |
 | **Underminer** | Digger bug | | **Nurse** | Egg bug | | *a wild one* | A loose one |
 | **Mourner** | Bomber bug | | **Keeper** | Corpse bug | | | |
-| **Verger** | Hill bug | | | | | | |
+| **Verger** | Hill bug | | **Chrism** *(v0.3.1)* | **Medbug** ✔ | | | |
 
 | Their place | We call it | | Their place | We call it |
 |---|---|---|---|---|
@@ -1001,6 +1001,16 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Cartridge catch and selector, on the left** | A pressed button over the back of the cartridge, a round boss with a short lever over the grip | Thumb reaches: the catch drops the spent cell, the lever picks single or burst | The lever can be knocked to the wrong place in a trench |
 | **Sling loops and the fore-end's steel nose** | Two wire loops under the weapon; a steel cap on the front of the wooden fore-end | The sling carries it on the march; the cap keeps the wood from splitting where it is set down | Wire that catches on wire |
 | **Launcher's front grip** *(first-person tube)* | A wooden grip under the tube on its own steel clamp band, a hand's width ahead of the trigger grip, leaning back as that one does | The left hand needs something to close round to steady a 1.1 m tube on the shoulder; a smooth tube slips in a wet glove | One more clamp to work loose |
+
+### 8.31 v0.3.1 (medbug): the Chrism, our men's Medbug, written before anything is modelled (9 December 2026)
+*The owner (9 December 2026): "add a medic bug that is smaller than most bugs and crawls on them to heal them. it spits a healing juice on them that shimmers and is neon green." Names: "Bugs call them Chrism and humans call it medbug". Round 2: it grows lost limbs back. Real insect first: the Matabele ant treats wounded nestmates with gland secretions, phoretic mites ride beetles, the honeypot ant stores liquid in a stretched see-through crop.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Chrism** (we call it the **Medbug**) | A small flat bug, knee high, on four long legs with hooked double claws; under its rear plates, pushed apart, a stretched see-through crop of neon green salve that glows; two short working limbs ending in soft pad brushes; a short wet spout under a low wedge head; the family's dull plates, pale-rimmed, lying close | At home it tends the moulting hall: a fresh shell is soft and splits, and salve seals it while it hardens. In war the same salve seals a wound, and a fighter healed where it stands is not lost for the day. A hurt bug in a fight can't stop to be tended, so it climbs on: flat and all grip, to stay on a moving back. The brushes work the salve in, as an ant tends a nestmate. The crop is clear because stretched shell is thin, and its partners must see when it needs filling. Tended long enough, a lost leg or plate grows back | **So can we.** The glowing crop shows from far off, on top of the bug it heals. It can't fight. Each gob costs salve; an empty crop is useless until a Basket bug fills it, and each filling is sap from the Hive. A growing limb takes many gobs |
+| **The salve** | Neon green leaning yellow, shimmering, glowing; it goes out on the wound | Made from sap in the crop; it seals at once and stops the bleeding | The one neon thing they make: it shows where the healing is (DOCTRINE 3d) |
+
+The humans mend their men to send them back; the bugs heal what can be healed, and grow back what was lost, to keep the household whole.
 
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).

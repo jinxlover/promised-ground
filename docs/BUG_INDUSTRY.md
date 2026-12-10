@@ -36,6 +36,7 @@ The circle holds: nothing is made from nothing. What they mine is added once; af
 | **Weaver** (Web bug) | Weaver ant, spider | Ropes, nets, bridges, lifts | Long spinning tail, silk between the arms | Nets, trip lines |
 | **Nurse** (Egg bug) | Earwig, burying beetle | Carries eggs and pale young | Soft padded arms held as a cradle | Never fights, unless you are in the nursery |
 | **Keeper** (Corpse bug) | Burying beetle | Opens the dead, sorts what they were | Pale mantle of hair, slow | Comes out only for bodies |
+| **Chrism** (Medbug) *(v0.3.1)* | Matabele ant, phoretic mite, honeypot ant | Tends the moulting hall: seals soft new shells with salve | A small flat bug with a glowing green crop, often riding another's back | Rides the hurt, spits salve into wounds, grows lost limbs back. Its crop is filled from a Basket bug for a little sap |
 | **Beadle** (Psybug) ✔ | Mantis, whip scorpion | **The moving link:** keeps parties beyond the Combs joined to the hive | Tall comb and long copper feelers. Bugs near it move in step | The same, 80 m round it. Always at least two, kept apart. Kill one and the other carries on |
 
 **The fighters:** Hurrier (Blade bug; swarm, scythe forelimbs), Shoveller (Shield bug; moving iron shield), Censer (Glue bug; sprays resin that sets hard), Lych (Pit bug; ambusher, opens from the ground), Underminer (Digger bug; tunnels), Mourner (Bomber bug; flies, drops stones. Bodies it only ever carries home), Bier (Truck bug; carries troops on its back), Verger (Hill bug; a moving hill).
