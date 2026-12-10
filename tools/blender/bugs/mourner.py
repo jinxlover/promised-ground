@@ -28,13 +28,13 @@ def build():
          slits=[(.50, .25, .026), (.58, .25, .030), (.66, .25, .030), (.74, .25, .026)], sag=.06)
     # the family's five back plates, smooth and lying flat (nothing to catch the air)
     k = dict(thick=.018, keel_w=.14)
-    hood(B, "plate_1", "plate_1", "plate_1", X, .02, .300, [.15, .22, .25, .27], [.07, .10, .12, .13], keel=.03, flare=.02, dip=.010, chev=.040, lobe=.020, corner=.055, low=.50, phi=1.65, seed=101, ridges=.015, **k)
-    hood(B, "plate_2", "plate_2", "plate_2", X, .255, .460, [.25, .27, .27, .27], [.12, .13, .13, .13], keel=.03, flare=.02, dip=.010, chev=.040, lobe=.020, corner=.055, low=.46, phi=1.62, seed=102, ridges=.015, **k)
-    hood(B, "plate_3", "plate_3", "plate_3", X, .425, .610, [.24, .25, .25, .24], [.12, .13, .13, .12], keel=.03, flare=.02, dip=.010, chev=.040, lobe=.020, corner=.050, low=.42, phi=1.58, seed=103, ridges=.015, **k)
-    hood(B, "plate_4", "plate_4", "plate_4", X, .575, .760, [.21, .22, .21, .20], [.11, .11, .11, .10], keel=.03, flare=.02, dip=.010, chev=.040, lobe=.018, corner=.048, low=.40, phi=1.56, seed=104, ridges=.015, **k)
-    hood(B, "plate_5", "plate_5", "plate_5", X, .725, .900, [.17, .16, .14, .12], [.09, .09, .08, .07], keel=.03, flare=.02, dip=.010, chev=.040, lobe=.016, corner=.045, low=.40, phi=1.56, seed=105, ridges=.015, **k)
+    hood(B, "plate_1", "plate_1", "plate_1", X, .02, .300, [.18, .25, .28, .29], [.10, .14, .17, .18], keel=.03, flare=.02, dip=.010, chev=.040, lobe=.020, corner=.055, low=.50, phi=1.65, seed=101, ridges=.015, **k)
+    hood(B, "plate_2", "plate_2", "plate_2", X, .255, .460, [.28, .29, .29, .28], [.17, .18, .18, .18], keel=.03, flare=.02, dip=.010, chev=.040, lobe=.020, corner=.055, low=.46, phi=1.62, seed=102, ridges=.015, **k)
+    hood(B, "plate_3", "plate_3", "plate_3", X, .425, .610, [.27, .27, .26, .25], [.17, .18, .18, .17], keel=.03, flare=.02, dip=.010, chev=.040, lobe=.020, corner=.050, low=.42, phi=1.58, seed=103, ridges=.015, **k)
+    hood(B, "plate_4", "plate_4", "plate_4", X, .575, .760, [.24, .23, .22, .20], [.15, .16, .15, .14], keel=.03, flare=.02, dip=.010, chev=.040, lobe=.018, corner=.048, low=.40, phi=1.56, seed=104, ridges=.015, **k)
+    hood(B, "plate_5", "plate_5", "plate_5", X, .725, .900, [.19, .17, .15, .12], [.13, .12, .11, .09], keel=.03, flare=.02, dip=.010, chev=.040, lobe=.016, corner=.045, low=.40, phi=1.56, seed=105, ridges=.015, **k)
     hood(B, "tail_1", "abd_b", None, X, .880, .990, [.11, .11, .09], [.06, .06, .05], keel=.04, flare=.01, dip=.005, chev=.04, lobe=.010, corner=.035, low=.5, phi=1.6, seed=106, lods=[((0, .15, .35, .5, .59, .64, 1), 9), ((0, .4, .6, 1), 5), None], **k)
-    for i, (s, pa) in enumerate(((.02, "body"), (.255, "body"), (.43, "abd_a"), (.58, "abd_a"), (.73, "abd_b"))): g.add(f"plate_{i + 1}", pa, X(s) + A(0, 0, .10))
+    for i, (s, pa) in enumerate(((.02, "body"), (.255, "body"), (.43, "abd_a"), (.58, "abd_a"), (.73, "abd_b"))): g.add(f"plate_{i + 1}", pa, X(s) + A(0, 0, .14))
     # four walking legs, long and bowed: on the ground they stand it up; in the air they curl in under the belly and meet (the cradle)
     leg(B, "leg_l1", [(.22, .13, .60), (.28, .23, .58), (.40, .44, .82), (.50, .47, .24), (.57, .41, .033)], (.048, .044, .031, .019), thorns=.22, tn=(2, 3))
     leg(B, "leg_l2", [(-.22, .13, .60), (-.28, .23, .59), (-.44, .46, .84), (-.60, .47, .24), (-.68, .41, .033)], (.048, .046, .032, .019), thorns=.22, tn=(2, 3))
@@ -90,7 +90,7 @@ def wing(B):
         y = np.abs(P[:, 1]); b = ss(.80, 1.40, y); c = ss(1.75, 2.35, y); return {"wing_l_a": 1 - b, "wing_l_b": b * (1 - c), "wing_l_c": b * c}
     B.add("hide_l", Surf(hide), "horn", wt, [((0, .04, .10, .18, .26, .34, .42, .50, .58, .66, .74, .82, .90, .96, 1), 15), ((0, .12, .30, .50, .70, .88, 1), 7), ((0, .45, 1), 5)], dens=.9, **k)
     # raw flesh at the root under the hide, hidden until the wing goes
-    root(B, "wing_l_root", SHOULDER + A(-.08, -.10, -.02), SHOULDER + A(-.10, .06, .0), .085, "body", True); B.tear["wing_l"] = .07
+    root(B, "wing_l_root", SHOULDER + A(-.02, -.07, -.07), SHOULDER + A(-.02, .05, -.04), .05, "body", True); B.tear["wing_l"] = .07
 
 def wing_gore(B):
     """The wing's torn end (a ragged lump of flesh at the root, strings of it) for the gore file: the whole wing with its torn root comes off as one piece."""
