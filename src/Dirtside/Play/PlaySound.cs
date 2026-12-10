@@ -223,7 +223,7 @@ public sealed class Hearing
                     break;
                 case HappeningKind.Blast:
                 {
-                    _foughtAt = tickTime; if (Far2(h, earsX, earsZ) > farFrom2) farNow++;
+                    _foughtAt = tickTime; if (Far2(h, earsX, earsZ) > farFrom2) farNow++; if (h.What == StoneBurst) break; // v0.3.3 (v033-bomber): a Mourner's stone makes no bang (no sound of its own: the owner's rule)
                     var name = h.What < BattleSim.Munitions.Length ? BattleSim.Munitions[h.What] : "";
                     if (name == "resin") { Offer(_misc, sim, tickTime, h, _glueSplash); break; }
                     if (name == "fuel_fire") { Offer(_misc, sim, tickTime, h, _fuelBurst); break; }
@@ -619,6 +619,8 @@ public sealed class Hearing
 
     /// <summary>The Shot's What when a Sower's rocket leaves the rack, and the Blast's What when it bursts (BattleSim.Rockets.cs SalvoShot, SalvoRocket).</summary>
     public const ushort SalvoShot = 11, SalvoRocket = 10;
+    /// <summary>v0.3.3 (v033-bomber): the Blast's What of a Mourner's stone (the rules' Stone, BattleSim.V033.cs).</summary>
+    public const ushort StoneBurst = 18;
 
     /// <summary>Is a Sower this far off (metres) heard as one far take of its whole ripple, rather than each launch and its howl?</summary>
     public static bool SowerHeardFar(float metres, HookData k) => metres > k.SowerFarFrom;

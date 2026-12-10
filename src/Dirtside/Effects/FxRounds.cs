@@ -72,7 +72,7 @@ public sealed class RoundsPart : ILivePart
             var from = new Vector3((float)(k.FromX - c.OriginX), k.FromY, (float)(k.FromZ - c.OriginZ)); var to = new Vector3((float)(k.ToX - c.OriginX), k.ToY, (float)(k.ToZ - c.OriginZ));
             float flight = k.Lands - k.Left, t = (float)(now - k.Left), tb = MathF.Max(0, (float)(before - k.Left));
             var at = RoundPath.At(from, to, flight, t); var pod = k.Kind is >= RoundKind.Pod and <= RoundKind.PodResin; /* v0.3.2 (contract): only the bugs' pods; the kinds after them are orbit's */
-            if (pod && war is not null && !war.WatchedAt((float)(at.X + c.OriginX), (float)(at.Z + c.OriginZ))) continue; // nothing of the bugs' where nobody of ours watches
+            var stone = k.Kind == RoundKind.Stone; /* v0.3.3 (v033-bomber): a Mourner's stone, falling the whole way: the bugs', tumbling as their pods do, no glow, no trail */ if ((pod || stone) && war is not null && !war.WatchedAt((float)(at.X + c.OriginX), (float)(at.Z + c.OriginZ))) continue; // nothing of the bugs' where nobody of ours watches
             var spin = k.Kind switch { RoundKind.Shell or RoundKind.ShellSmoke => look.SpinShell, RoundKind.Bomb or RoundKind.BombSmoke => look.SpinBomb, RoundKind.OrbitShell => look.SpinOrbit, RoundKind.FlightBomb => look.SpinFlightBomb,
                 RoundKind.Marker => look.SpinMarker, RoundKind.DropCrate or RoundKind.KitCrate => look.SpinDrop, _ => look.SpinPod } * MathF.Tau; // v0.3.2 (v032-orbit): the calls' rounds
             // The arc is its nose's (the fuze strikes the burst's point at the burst's moment, and the round leaves the muzzle nose first): the model's middle trails the nose by its length.
@@ -81,11 +81,11 @@ public sealed class RoundsPart : ILivePart
             var was = RoundPath.At(from, to, flight, tb) - Vector3.Transform(new Vector3(0, 0, nose), turnWas); at -= Vector3.Transform(new Vector3(0, 0, nose), turn);
             var tint = pod ? new Vector4(k.Kind switch { RoundKind.PodGas => Colour(look.Gas, new Vector3(0.62f, 0.80f, 0.48f)), RoundKind.PodCrude => Colour(look.Crude, new Vector3(0.20f, 0.13f, 0.06f)),
                 RoundKind.PodResin => Colour(look.Resin, new Vector3(0.95f, 0.60f, 0.16f)), _ => Colour(look.Smoke, new Vector3(0.80f, 0.78f, 0.70f)) }, 1) : Vector4.Zero;
-            var glow = pod ? new Vector4(podLight, look.PodGlow) : k.Kind == RoundKind.FlightBomb ? Vector4.Zero : k.Kind == RoundKind.Marker ? new Vector4(marker, look.Tracer) : k.Kind is RoundKind.OrbitShell or RoundKind.DropCrate or RoundKind.KitCrate ? new Vector4(orbit, look.Tracer * 0.5f) : new Vector4(tracer, look.Tracer);
+            var glow = pod ? new Vector4(podLight, look.PodGlow) : k.Kind is RoundKind.FlightBomb or RoundKind.Stone ? Vector4.Zero : k.Kind == RoundKind.Marker ? new Vector4(marker, look.Tracer) : k.Kind is RoundKind.OrbitShell or RoundKind.DropCrate or RoundKind.KitCrate ? new Vector4(orbit, look.Tracer * 0.5f) : new Vector4(tracer, look.Tracer);
             _pass.Add(model, at, turn, was, turnWas, tint, glow);
             // The streak is the light left behind its base (the tracer's place): along the same arc, the round's length behind its nose. v0.3.2 (v032-orbit): a bomb let go from its craft has none;
             // the marker canister trails orange; shells and drops from orbit a pale streak of the air they burn through.
-            if (k.Kind == RoundKind.FlightBomb) continue; var streak = pod ? new Vector4(podLight, look.TrailBugs) : k.Kind == RoundKind.Marker ? new Vector4(marker, look.TrailOurs * 1.5f) : k.Kind is RoundKind.OrbitShell or RoundKind.DropCrate or RoundKind.KitCrate ? new Vector4(orbit, look.TrailOurs) : new Vector4(tracer, look.TrailOurs);
+            if (k.Kind is RoundKind.FlightBomb or RoundKind.Stone) continue; var streak = pod ? new Vector4(podLight, look.TrailBugs) : k.Kind == RoundKind.Marker ? new Vector4(marker, look.TrailOurs * 1.5f) : k.Kind is RoundKind.OrbitShell or RoundKind.DropCrate or RoundKind.KitCrate ? new Vector4(orbit, look.TrailOurs) : new Vector4(tracer, look.TrailOurs);
             _trails.Add(from, to, flight, t - _pass.Length(model) / MathF.Max(1, way.Length()), streak);
         }
         _keptN = keep; if (war is not null) Craft(c, war, now, before); Drawn = _pass.Count;
@@ -155,9 +155,9 @@ public sealed unsafe class FxRounds : IMovingPass, IOpaquePass, IDisposable
 {
     /// <summary>The models, by <see cref="ModelOf"/>.</summary>
     public static readonly string[] Models = ["round_shell", "round_shell_smoke", "round_bomb", "round_bomb_smoke", "round_pod",
-        "round_orbit_shell", "round_flight_bomb", "round_marker", "round_drop_crate", "round_kit_crate", "flight_craft"]; // v0.3.2 (v032-orbit): the calls' rounds and the bombing craft
+        "round_orbit_shell", "round_flight_bomb", "round_marker", "round_drop_crate", "round_kit_crate", "flight_craft", "held_stone"]; // v0.3.2 (v032-orbit): the calls' rounds and the bombing craft; v0.3.3 (v033-bomber): a Mourner's stone
     public static int ModelOf(RoundKind kind) => kind switch { RoundKind.Shell => 0, RoundKind.ShellSmoke => 1, RoundKind.Bomb => 2, RoundKind.BombSmoke => 3, RoundKind.OrbitShell => 5, RoundKind.FlightBomb => 6,
-        RoundKind.Marker => 7, RoundKind.DropCrate => 8, RoundKind.KitCrate => 9, _ => 4 };
+        RoundKind.Marker => 7, RoundKind.DropCrate => 8, RoundKind.KitCrate => 9, RoundKind.Stone => 11 /* v0.3.3 (v033-bomber) */, _ => 4 };
     /// <summary>v0.3.2 (v032-orbit): the bombing craft's model.</summary>
     public const int Craft = 10;
     /// <summary>A round whose model is smaller than this many pixels in radius is drawn at its far level.</summary>

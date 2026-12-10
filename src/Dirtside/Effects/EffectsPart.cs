@@ -347,6 +347,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     {
         _blasts++; var k = LiveVolumes.SizeOf(h.Size); var place = c.Place(h.X, h.Z, h.Lift); var way = h.From.LengthSquared() > 0.01f ? Vector3.Normalize(h.From) : Vector3.UnitY;
         if (h.What is RocketBurst or SalvoBurst) _particles.RocketBurst(h.Body, place, at); // the missile ends here
+        if (h.What == StoneBurst) { StoneStrike(place, at); return; } // v0.3.3 (v033-bomber): a Mourner's stone: earth and shards, no fire, no flash
         // Build 4 (item 5): what it struck says what it throws.
         var hit = h.Other >= 0 ? Find(h.Other, bodies) : -1; var struck = Struck.Ground;
         if (hit >= 0) { ref readonly var b = ref bodies[hit]; var info = c.Sim.Kinds[b.Kind]; struck = Judge(true, b.Side, info.Radius, b.Look < info.Looks.Count ? info.Looks[b.Look] : "", 0, h.Lift); }
@@ -356,6 +357,16 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         _particles.Blast(place, k * 1.12f, lean, earth * _d.Range(0.8f, 1.2f), at, ref _d, puffs, _ground, surface);
         Splinters(struck, place, k, at);
         AddFlash(place + new Vector3(0, 0.6f + k, 0), 2.5f + 4f * k, 0.08f, at);
+    }
+
+    /// <summary>v0.3.3 (v033-bomber): a Blast's What for a Mourner's stone (the rules' Stone, BattleSim.V033.cs).</summary>
+    private const ushort StoneBurst = 18;
+    /// <summary>v0.3.3 (v033-bomber): a stone smashes into the ground: spurts of earth and grit thrown up round it, and shards of the stone; nothing burns and nothing flashes
+    /// (it is dug spoil, not a charge). The dent is the rules' crater (a Ground happening).</summary>
+    private void StoneStrike(Vector3 place, double at)
+    {
+        for (var i = 0; i < 10; i++) { var dir = Vector3.Normalize(new Vector3(_d.Range(-.6f, .6f), 1, _d.Range(-.6f, .6f))); _particles.Small(2, place + new Vector3(_d.Range(-.5f, .5f), 0, _d.Range(-.5f, .5f)), dir, 1.5f + _d.Unit(), 1.3f, 0, Earth * _d.Range(.8f, 1.2f), at + _d.Range(0, .05f), ref _d); }
+        for (var i = 0; i < 7; i++) { var dir = Vector3.Normalize(new Vector3(_d.Range(-1, 1), _d.Range(.1f, .9f), _d.Range(-1, 1))); _particles.Small(4, place + new Vector3(0, .2f, 0), dir, 1.0f + .5f * _d.Unit(), 1.1f, 0, Grit, at + _d.Range(0, .03f), ref _d); }
     }
 
     /// <summary>Build 4 (item 5): what flies off what was struck, beside the blast's own fire and earth: shell splinters off a bug (or a bug building), sparks off iron
