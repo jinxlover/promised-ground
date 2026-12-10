@@ -236,6 +236,7 @@ public sealed partial class PlayApp
     {
         var them = start.Opponent is { Length: > 0 } n ? n : "Your opponent"; var time = Saves.Hours((_sim?.Tick ?? 0) / (double)ISimView.TicksPerSecond); _againWords = $"{them} wants to play again.";
         if (l.State == MatchState.Closed) { _endTitle = "The war ends here"; _endLine = $"{them}'s game has closed. War time {time}."; }
+        else if (l.Winner == Dirtside.Sim.Side.Nobody) { _endTitle = "The war ends here"; _endLine = (_sim?.Tick ?? 0) == 0 ? "The war did not begin. It doesn't count." : $"Nobody won. War time {time}."; }
         else
         {
             var won = l.Winner == start.Side; _endTitle = won ? "You have won" : "You have lost";
