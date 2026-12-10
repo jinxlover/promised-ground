@@ -8,4 +8,11 @@ public sealed partial class BattleSim
 
     /// <summary>A Medbug's own tick, first in Bug() after the kill-move line (plan 06 A.3). took = true: its tick is done. Writes only itself and _tends[i].</summary>
     partial void Tends(int i, ref Body b, Household h, FxList fx, ref bool took) { }
+
+    /// <summary>The deed pass: FxKind.Salve (plan 06 A.3, "Spitting").</summary>
+    partial void SalveDeed(in Fx f) { }
+    /// <summary>In Kill: free the links of a dead Medbug or a dead patient; a Medbug killed on a back falls (plan 06 A.3).</summary>
+    partial void KilledChrism(int i, ref Body b) { }
+    /// <summary>In BlastBody: a clinging Medbug the blast reaches is knocked off (plan 06 A.3).</summary>
+    partial void BlastedChrism(int i, ref Body b) { }
 }

@@ -34,6 +34,7 @@ public sealed partial class BattleSim
                 case FxKind.Toil: if (_w is not null) Toiled(f); break;
                 case FxKind.Wall: if (_w is not null) WallStruck(f); break; // v0.1.1: each weapon by its vsBuildings, a flamer burns, a hole falls only to explosives (BattleSim.War.BugRules.cs)
                 case FxKind.Die: if (_b[f.A].Act != Act.Dead && !Spared(ref _b[f.A])) { if (_b[f.A].Side == Side.Bugs) Tally.ByRounds++; else Tally.Bled++; Kill(f.A, default, 0, f.At); } break;
+                case FxKind.Salve: SalveDeed(f); break; case FxKind.Brace: BraceDeed(f); break; case FxKind.Seize: SeizeDeed(f); break; case FxKind.Ram: RamDeed(f); break; // v0.3.1 (contract): v031-medbug, v031-melee (BattleSim.V031.cs)
                 case FxKind.Rocket: FireRocket(f); break; // Build 4: a rocket leaves the tube (BattleSim.Rockets.cs)
                 case FxKind.Decide: Log(f.P > 0 ? f.A : _b[f.A].Id, f.P > 0, f.P > 0 ? f.Q > 0 ? Side.Bugs : Side.Humans : _b[f.A].Side, (Choice)f.W, (Why)f.V, f.X, f.Z, f.B); break;
             }
@@ -130,6 +131,7 @@ public sealed partial class BattleSim
         ref var b = ref _b[i]; if (b.Act == Act.Dead) return;
         if (_grabBy >= 0 && b.Side == Side.Humans) { var taken = Grab(i); _grabBy = -1; if (taken == 1) return; } // v0.1.2 (kills W3): held alive until the move's kill beat (BattleSim.Kills.cs)
         b.Act = Act.Dead; b.ActTime = 0; b.Hp = 0; b.VX = b.VZ = 0; b.Up = false; b.Down = false; b.Rushed = false; b.Broken = false; b.LastDeed = _tick; if (b.Carries >= 0) Put(i); b.Load = 0;
+        KilledDanger(i, ref b); KilledChrism(i, ref b); KilledCharge(i, ref b); // v0.3.1 (contract): v031-bugmove, v031-medbug, v031-melee (BattleSim.V031.cs)
         _h.Add(new Happening(HappeningKind.Death, at, b.Id, -1, cause, b.X, b.Z, 0, push, torn)); Fling(i, push, torn, at); /* Build 4: a blast's dead fly (BattleSim.Thrown.cs) */ if (_burnKill) Burnt(ref b); /* v0.1.2 (kills W3): killed by fire, he plays Burning */ Bled(i, torn); // Build 5: the dead pour out where they lie, thrown or carried (BattleSim.Liquid.cs)
         if (b.Side == Side.Humans) { Tally.MenLost++; Lost(); if (b.Riding) { b.Riding = false; b.Carrier = -1; if (b.Where == 4) { b.Where = 0; b.Within = -1; } } if (b.Role == Role.Driver) Thrown(i); Fear(b.Group, b.X, b.Z, i == _squads[b.Group].Leader ? _d.People.LeaderDown : _d.People.MateDown); return; }
         Tally.BugsLost++; var h = _houses[b.Group]; if (_w is not null) { Fallen(i); DiedOnWire(i); /* v0.1.2 (defences W3): the dead press the wire down */ } if (_w is null) { var cell = HeatAt(b.X, b.Z); h.Heat[cell] = MathF.Min(6, h.Heat[cell] + (b.Kind == Hurrier ? 0.14f : 0.5f)); }
@@ -221,6 +223,7 @@ public sealed partial class BattleSim
     private void BlastBody(int i, in BurstAt u, float inside = -1)
     {
         ref var b = ref _b[i]; if (!b.Alive || b.Gone) return; var k = _d.Kinds[b.Kind]; float dx = b.X - u.X, dz = b.Z - u.Z, full = MathF.Sqrt(dx * dx + dz * dz), d = MathF.Max(0, full - k.Radius * 0.7f); if (d > u.Far) return;
+        BlastedChrism(i, ref b); // v0.3.1 (contract; v031-medbug): a blast that reaches a clinging Medbug knocks it off (it lets go in its own tick)
         var dug = DugIn(b); var shield = 1f; if (inside >= 0) shield = inside; else if (dug) shield = d < 1.2f ? 0.7f : _d.Builders.DugBlast; else if (b.InTrench) shield = u.Inside && b.Node >= 0 && _g.PathLength(b.Node, u.Node) < 4 ? 1.25f : d < 1.2f ? 0.7f : 0.1f; else if (u.Inside) shield = 0.25f; else if (full > 2 && !_g.Clear(u.X, u.Eye, u.Z, b.X, _s[i].Foot + (_s[i].Head - _s[i].Foot) * 0.6f, b.Z, 0.6f)) shield = 0.12f; if (b.Down || b.Act is Act.TakeCover or Act.Crawl && !b.InTrench) shield *= 0.6f;
         var dir = new Vector3(dx, 1.2f + u.Near * 0.5f, dz) / MathF.Max(1, full); if (b.Side == Side.Humans) { b.Press = MathF.Min(1.4f, b.Press + (1 - d / u.Far) * (b.InTrench || dug ? 0.5f : 1.1f)); if (d < _d.People.ShellNear && _b[u.By].Side == Side.Humans && u.What < 2) b.Nerve -= 5; }
         else { b.Hurt = 1; var h = _houses[b.Group]; if (_w is not null && _b[u.By].Side == Side.Humans) Stung(h, u.By); if ((u.What < 2 || u.What == SalvoRocket) && h.LastBlast != Tally.Blasts) { if (_tick - h.ShelledAt > 160) h.Shelled = 0; h.ShelledAt = _tick; h.LastBlast = Tally.Blasts; h.Shelled++; } }

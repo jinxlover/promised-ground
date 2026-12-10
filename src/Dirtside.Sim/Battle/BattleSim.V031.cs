@@ -51,4 +51,22 @@ public sealed partial class BattleSim
     /// <summary>v031-bugmove: in SnapBodies, for every living body: fill <see cref="Snap.LegLeft"/>, StopLeft, NextVX, NextVZ from the stride clock (0 for bodies off it). Runs in
     /// parallel pieces: write only s (and read b).</summary>
     partial void StrideSnap(int i, ref Body b, ref Snap s);
+    /// <summary>v031-melee: in SnapBodies right after StrideSnap, for a body whose charge phase is not None: what it has promised to the hit rule (plan 07 C: the brace is the stop before the
+    /// charge, the run one straight dash to the lane's end). Parallel pieces: write only s.</summary>
+    partial void ChargeSnap(int i, ref Body b, ref Snap s);
+
+    // ---- The deed pass and Kill (BattleSim.Fight.cs; one thread). One hook per track: a partial method has one body.
+    /// <summary>v031-medbug: FxKind.Salve (A = the Medbug, B = its patient).</summary>
+    partial void SalveDeed(in Fx f);
+    /// <summary>v031-melee: FxKind.Brace (the divers are thrown), FxKind.Seize (a maul begins), FxKind.Ram (a vehicle shoved and maybe rolled).</summary>
+    partial void BraceDeed(in Fx f);
+    partial void SeizeDeed(in Fx f);
+    partial void RamDeed(in Fx f);
+    /// <summary>In Kill, right after the body is made dead: v031-bugmove writes the danger maps and Body.DiedAt; v031-medbug frees links and drops a Medbug that died on a back;
+    /// v031-melee clears the bug's charge (KillState) and anything that held the man.</summary>
+    partial void KilledDanger(int i, ref Body b);
+    partial void KilledChrism(int i, ref Body b);
+    partial void KilledCharge(int i, ref Body b);
+    /// <summary>v031-medbug: first in BlastBody for every living body a blast reaches (before its harm): a clinging Medbug that lives is knocked off.</summary>
+    partial void BlastedChrism(int i, ref Body b);
 }
