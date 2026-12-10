@@ -310,9 +310,18 @@ public sealed class NetHost : MatchLink, IOnlineSeat
             return false;
         }
         if (!Pipe.Send(_msg.AsSpan(0, length))) { _ground.Restore(mark); _needFull = true; return false; }
-        Commit(panels, full, now); _sentTick = War.Tick; _frameNo++; _ticks = 0; _hapN = 0; _movN = 0; if (full) _needFull = false;
+        Commit(panels, full, now); _sentTick = War.Tick; _frameNo++; _ticks = 0; _hapN = 0; _movN = 0; if (full) _needFull = false; Measure(length, now);
         if (_checkInFrame) _checksOpen = Math.Min(_checksOpen + 1, LinkLimits.ChecksOpen);
         return true;
+    }
+
+    // ---- v0.3.1 (v031-bugmove, plan 03 section 4): what the frames weigh. Dashing, swerving bugs send more per body; the host says once a minute how much, so the owner's two-PC
+    // try can report it after a big attack. No wire change.
+    private long _sizeSum; private int _sizeN, _sizeMost; private double _sizeSaid = -1;
+    private void Measure(int length, double now)
+    {
+        _sizeSum += length; _sizeN++; _sizeMost = Math.Max(_sizeMost, length); if (_sizeSaid < 0) { _sizeSaid = now; return; } if (now - _sizeSaid < 60) return;
+        GameLog.Say(Area.Game, $"Online: {_sizeN} frames sent in the last minute, {_sizeSum / Math.Max(1, _sizeN)} bytes each on average, the largest {_sizeMost} bytes (packed)."); _sizeSaid = now; _sizeSum = 0; _sizeN = 0; _sizeMost = 0;
     }
 
     /// <summary>The body buffers follow the far side's view's size (made once; grown only if a loaded war's view is larger).</summary>

@@ -20,7 +20,9 @@ internal sealed partial class WayMaps : ILoaded
     private sealed class Map : ILoaded
     {
         /// <summary>Goal: its 64 m square, or -1. Reach: the cost up to which the map is right; None: everywhere. Needs: the squares it was asked from.</summary>
-        public int Goal = -1, Used = -1, Reach = -1, Again, Born, MadeAt; public ulong Worn, Low; public bool Queued, Whole; public readonly List<int> Needs = new(MostNeeds), Tiles = new(256); /* there once Made */ public Costs? Cost; public Fine?[] At = []; [Made("scratch of one step")] public int[] Asked = []; void ILoaded.Loaded() => Asked = new int[At.Length];
+        public int Goal = -1, Used = -1, Reach = -1, Again, Born, MadeAt; public ulong Worn, Low; public bool Queued, Whole;
+        /// <summary>v0.3.1 (v031-bugmove, 03 B.2): a bug map: its squares cost more where the Hive remembers death (the far danger map); Danger: that map's print when it was made.</summary>
+        public bool Bug; public ulong Danger; public readonly List<int> Needs = new(MostNeeds), Tiles = new(256); /* there once Made */ public Costs? Cost; public Fine?[] At = []; [Made("scratch of one step")] public int[] Asked = []; void ILoaded.Loaded() => Asked = new int[At.Length];
         public bool Made => Reach >= 0;
     }
     private struct Job { public int Map, Tile, Born; public Fine Fine; public bool Done; }
@@ -128,10 +130,10 @@ internal sealed partial class WayMaps : ILoaded
 
     /// <summary>The number of the map to a place, for somebody at fromX, fromZ (left out: for everybody, anywhere). Ask again at least every half minute as long as it is used, or it is given up;
     /// if its place was given to another goal meanwhile, the old number is refused (Next says no) until you ask again. One thread.</summary>
-    public int Ask(float x, float z, int tick, float fromX = float.NaN, float fromZ = float.NaN)
+    public int Ask(float x, float z, int tick, float fromX = float.NaN, float fromZ = float.NaN, bool bug = false)
     {
-        var goal = Dry(x, z); var old = 0; var at = -1; for (var i = 0; i < Maps; i++) { if (_map[i].Goal == goal) { at = i; break; } if (_map[i].Used < _map[old].Used) old = i; }
-        if (at < 0) { at = old; LetGo(at); _map[at].Goal = goal; if (_map[at].At.Length == 0) { _map[at].At = new Fine?[_t * _t]; _map[at].Asked = new int[_t * _t]; } }
+        var goal = Dry(x, z); var old = 0; var at = -1; for (var i = 0; i < Maps; i++) { if (_map[i].Goal == goal && _map[i].Bug == bug) { at = i; break; } if (_map[i].Used < _map[old].Used) old = i; } // v0.3.1 (03 B.2): bugs that hear the Hive ask for their own map
+        if (at < 0) { at = old; LetGo(at); _map[at].Goal = goal; _map[at].Bug = bug; if (_map[at].At.Length == 0) { _map[at].At = new Fine?[_t * _t]; _map[at].Asked = new int[_t * _t]; } }
         var m = _map[at]; m.Used = tick; if (float.IsNaN(fromX)) { if (!m.Whole) { m.Whole = true; if (m.Reach != None) Solve(at); } return Handle(at); }
         var from = BigAt(fromX, fromZ); if (m.Made && (m.Reach == None || m.Cost!.At[from] <= m.Reach)) return Handle(at); if (m.Whole || m.Needs.Contains(from)) { if (!m.Made) Solve(at); return Handle(at); } if (m.Needs.Count == MostNeeds) m.Whole = true; else m.Needs.Add(from); Solve(at); return Handle(at);
     }
@@ -146,7 +148,7 @@ internal sealed partial class WayMaps : ILoaded
 
     private void LetGo(int map)
     {
-        var m = _map[map]; if (m.Goal < 0) return; m.Goal = -1; m.Reach = -1; m.Whole = false; m.Again = 0; m.Needs.Clear(); if (m.Cost is { } c) _spareCost.Push(c); m.Cost = null; foreach (var tile in m.Tiles) { _spareFine.Push(m.At[tile]!); m.At[tile] = null; PiecesLive--; } m.Tiles.Clear(); m.Born++; if (map == _now) { _now = -1; _spareCost.Push(_work!); _work = null; }
+        var m = _map[map]; if (m.Goal < 0) return; m.Goal = -1; m.Bug = false; m.Reach = -1; m.Whole = false; m.Again = 0; m.Needs.Clear(); if (m.Cost is { } c) _spareCost.Push(c); m.Cost = null; foreach (var tile in m.Tiles) { _spareFine.Push(m.At[tile]!); m.At[tile] = null; PiecesLive--; } m.Tiles.Clear(); m.Born++; if (map == _now) { _now = -1; _spareCost.Push(_work!); _work = null; }
     }
 
     /// <summary>Where to walk to first on the way from here. False: near enough to walk straight, or there is no map yet. Any thread. Looking: for a picture, so nothing is asked for.</summary>
@@ -223,7 +225,7 @@ internal sealed partial class WayMaps : ILoaded
         var k = tick / 20 % Maps; var old = _map[k]; if (old.Goal >= 0 && tick - old.Used > KeepMap) LetGo(k); else if (old.Goal >= 0)
         {
             for (var i = old.Tiles.Count - 1; i >= 0; i--) { var tile = old.Tiles[i]; var f = old.At[tile]!; if (tick - f.Used <= KeepPiece) continue; old.Tiles[i] = old.Tiles[^1]; old.Tiles.RemoveAt(old.Tiles.Count - 1); old.At[tile] = null; _spareFine.Push(f); PiecesLive--; }
-            if (old.Made && (old.Worn != Worn || old.Low != Low) && tick - old.MadeAt > Again2) { old.Worn = Worn; old.Low = Low; Solve(k); foreach (var tile in old.Tiles) Enqueue(k, tile); } // the roads, or the ground, have changed
+            if (old.Made && (old.Worn != Worn || old.Low != Low || old.Bug && old.Danger != DangerPrint) && tick - old.MadeAt > Again2) { old.Worn = Worn; old.Low = Low; old.Danger = DangerPrint; Solve(k); foreach (var tile in old.Tiles) Enqueue(k, tile); } // the roads, or the ground, have changed
         }
         for (var i = tick / 20 % 64; i < _soil.Length; i += 64) if (_soil[i] is { } s && tick - _soilUsed[i] > KeepPiece) { _spareSoil.Push(s); _soil[i] = null; }
     }
@@ -253,13 +255,13 @@ internal sealed partial class WayMaps : ILoaded
         {
             var e = _head[_v & (Ring - 1)]; if (e < 0) { _v++; if (_v > _stop) { _left = 0; break; } if ((_v & 255) == 0 && _stop == None && !m.Whole && m.Needs.Count > 0) { var far = 0; foreach (var q in m.Needs) far = Math.Max(far, d[q]); if (far < _v) _stop = far + far / 5 + 1200; } continue; }
             _head[_v & (Ring - 1)] = _entryNext[e]; _left--; pops++; var c = _entryCell[e]; _entryNext[e] = _free; _free = e; if (d[c] != _v) continue; int cx = c % c0, cz = c / c0;
-            for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { if ((ox | oz) == 0 || (uint)(cx + ox) >= c0 || (uint)(cz + oz) >= c0) continue; var o = c + oz * c0 + ox; var s = StepOf(o); if (s == 0) continue; var w = _v + (ox != 0 && oz != 0 ? s * 14 / 10 : s); if (w < d[o]) { d[o] = w; Put(o, w); } }
+            for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) { if ((ox | oz) == 0 || (uint)(cx + ox) >= c0 || (uint)(cz + oz) >= c0) continue; var o = c + oz * c0 + ox; var s = StepOf(o); if (s == 0) continue; if (m.Bug) s += DangerStep(o); /* v0.3.1 (03 B.2) */ var w = _v + (ox != 0 && oz != 0 ? s * 14 / 10 : s); if (w < d[o]) { d[o] = w; Put(o, w); } }
         }
     }
 
     private void Finished()
     {
-        var m = _map[_now]; var was = _now; if (m.Cost is { } c) _spareCost.Push(c); m.Cost = _work; _work = null; m.Reach = _stop == None ? None : _stop; _now = -1; MapsMade++; m.MadeAt = _tick; m.Worn = Worn; m.Low = Low; if (m.Again != 0) { m.Again = 0; Solve(was); }
+        var m = _map[_now]; var was = _now; if (m.Cost is { } c) _spareCost.Push(c); m.Cost = _work; _work = null; m.Reach = _stop == None ? None : _stop; _now = -1; MapsMade++; m.MadeAt = _tick; m.Worn = Worn; m.Low = Low; m.Danger = DangerPrint; if (m.Again != 0) { m.Again = 0; Solve(was); }
     }
 
     /// <summary>One fine piece: from its rim, where the coarse map says how far it is, inwards. Any thread, each its own.</summary>
@@ -269,6 +271,7 @@ internal sealed partial class WayMaps : ILoaded
         {
             if ((uint)qx >= _t || (uint)qz >= _t) continue; var s = SoilOf(qz * _t + qx); var r = _road[qz * _t + qx]; int bx = (qx - tx) * In + In / 2, bz = (qz - tz) * In + In / 2; for (var z = Math.Max(0, -bz); z < Math.Min(In, Wide - bz); z++) for (var x = Math.Max(0, -bx); x < Math.Min(In, Wide - bx); x++) { int v = s[z * In + x]; if (v == Deep) v = 0; else if (v == 250) v = 400; else if (r is not null) v -= v * r[z * In + x] * 3 / 2040; step[(bz + z) * Wide + bx + x] = v; }
         }
+        if (m.Bug) BugSteps(step, tx, tz); // v0.3.1 (03 B.2): the fine piece too, or the last 500 m would ignore where they died
         var heap = Heap ??= new long[Wide * Wide * 4]; var n = 0; void Push(int c, int v) { if (n == heap.Length) return; var k = (long)v << 12 | (uint)c; var i = n++; while (i > 0) { var up = (i - 1) / 2; if (heap[up] <= k) break; heap[i] = heap[up]; i = up; } heap[i] = k; }
         float x0 = tx * Tile - _half - Tile / 2, z0 = tz * Tile - _half - Tile / 2; for (var i = 0; i < Wide; i++) foreach (var c in (ReadOnlySpan<int>)[i, (Wide - 1) * Wide + i, i * Wide, i * Wide + Wide - 1])
         {
@@ -282,6 +285,19 @@ internal sealed partial class WayMaps : ILoaded
         }
     }
     [ThreadStatic, Made("scratch of one piece")] private static long[]? Heap;
+
+    /// <summary>v0.3.1 (v031-bugmove, 03 B.2): a bug map's 8 m squares of one piece cost more by the far danger of the 64 m square each lies in (an eighth of it a square, as a square is an
+    /// eighth of one); never on a square nobody gets through (0). Any thread: reads the far map, which nothing writes while pieces are made.</summary>
+    private void BugSteps(Span<int> step, int tx, int tz)
+    {
+        if (Wire is null) return; float x0 = tx * Tile - _half - Tile / 2, z0 = tz * Tile - _half - Tile / 2; int bx0 = (int)MathF.Floor((x0 + _half) / Big), bz0 = (int)MathF.Floor((z0 + _half) / Big);
+        Span<int> cost = stackalloc int[10 * 10]; for (var j = 0; j < 10; j++) for (var i = 0; i < 10; i++) { int bx = bx0 + i, bz = bz0 + j; cost[j * 10 + i] = (uint)bx < (uint)_c && (uint)bz < (uint)_c ? DangerStep(bz * _c + bx) / 8 : 0; }
+        for (var c = 0; c < step.Length; c++)
+        {
+            if (step[c] == 0) continue; int i = (int)MathF.Floor((x0 + (c % Wide + 0.5f) * Cell + _half) / Big) - bx0, j = (int)MathF.Floor((z0 + (c / Wide + 0.5f) * Cell + _half) / Big) - bz0;
+            if ((uint)i < 10 && (uint)j < 10) step[c] += cost[j * 10 + i];
+        }
+    }
 
     /// <summary>What the coarse map says of a point between its squares.</summary>
     private int Guess(Map m, float x, float z)

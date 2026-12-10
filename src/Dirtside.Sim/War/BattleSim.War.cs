@@ -346,7 +346,7 @@ public sealed partial class BattleSim
     private void Ask()
     {
         var w = _w!; for (var k = _tick % 20; k < Infantry; k += 20) { var q = _squads[k]; if (q.Way > 0 && q.Able > 0) { if (q.Order is Order.Reinforce or Order.Counter or Order.FallBack) SetOut(q); else q.Way = 0; } }
-        for (var k = _tick % 20; k < _houses.Length; k += 20) { var h = _houses[k]; if (h.Able == 0) continue; float dx = h.GoX - h.X, dz = h.GoZ - h.Z; if (dx * dx + dz * dz < 50 * 50 && h.Plan != Plan.Attack) h.Way = 0; else { var home = HomeGround(h.GoX, h.GoZ); h.Way = 1 + w.Ways.Ask(home ? w.Hive.X : h.GoX, home ? w.Hive.Z : h.GoZ, _tick, h.X, h.Z); } }
+        for (var k = _tick % 20; k < _houses.Length; k += 20) { var h = _houses[k]; if (h.Able == 0) continue; float dx = h.GoX - h.X, dz = h.GoZ - h.Z; if (dx * dx + dz * dz < 50 * 50 && h.Plan != Plan.Attack) h.Way = 0; else { var home = HomeGround(h.GoX, h.GoZ); h.Way = 1 + w.Ways.Ask(home ? w.Hive.X : h.GoX, home ? w.Hive.Z : h.GoZ, _tick, h.X, h.Z, bug: !h.Forced && HearsHive(h)); } /* v0.3.1 (03 B.2): a household that hears the Hive goes round its killing grounds; a charge (06) and the cut off take the plain way */ }
     }
 
     private void SetOut(Squad q) => q.Way = 1 + _w!.Ways.Ask(q.GoX, q.GoZ, _tick, q.X, q.Z);
@@ -382,9 +382,16 @@ public sealed partial class BattleSim
     private bool WayDown(ref Body b, Household h, float tx, float tz, float d, out float ox, out float oz)
     {
         ox = oz = 0; if (d < 60 || h.Way == 0 || HomeGround(tx, tz) && HomeGround(b.X, b.Z) || !_w!.Ways.Next(h.Way - 1, b.X, b.Z, out var nx, out var nz, smooth: true)) return false; // v0.1.2 (squads W4): smoothed, looking ahead
-        ox = nx - b.X; oz = nz - b.Z; var l = MathF.Max(0.1f, MathF.Sqrt(ox * ox + oz * oz)); var lane = (((uint)b.Id * 2654435761u >> 24) / 255f - 0.5f) * 26; float ux = ox / l, uz = oz / l; ox -= uz * lane; oz += ux * lane; if (_g.Clear(b.X, b.Z, b.X + ox, b.Z + oz)) return true;
+        ox = nx - b.X; oz = nz - b.Z; var l = MathF.Max(0.1f, MathF.Sqrt(ox * ox + oz * oz)); var lane = LaneOf(b) * 26; /* v0.3.1 (03 A.5): the lane drifts, so no bug keeps one file the whole way */ float ux = ox / l, uz = oz / l; ox -= uz * lane; oz += ux * lane; if (_g.Clear(b.X, b.Z, b.X + ox, b.Z + oz)) return true;
         // Something stands there: straight down the map, and round a corner step by step.
         if (!_g.Clear(b.X, b.Z, nx, nz) && _w.Ways.Next(h.Way - 1, b.X, b.Z, out var mx, out var mz, 2)) { nx = mx; nz = mz; } ox = nx - b.X; oz = nz - b.Z; return true;
+    }
+
+    /// <summary>v0.3.1 (v031-bugmove, 03 A.5): a bug's place across the war lane, -0.5 .. 0.5: from its Id, drifting to a new place every tactics bugs.stride.laneEvery seconds (eased, not a jump).</summary>
+    private float LaneOf(in Body b)
+    {
+        var every = MathF.Max(1, Sd.LaneEvery) * ISimView.TicksPerSecond; var t = (_tick + ((uint)b.Id * 2654435761u >> 20)) / every; var n = (uint)MathF.Floor(t); var f = t - n; f = f * f * (3 - 2 * f);
+        float a = Unit(Mix((uint)b.Id, n)), c = Unit(Mix((uint)b.Id, n + 1)); return a + (c - a) * f - 0.5f;
     }
 
     /// <summary>A bug of a sleeping nest that lies where it should needs hardly any thought; so does one of an awake nest that waits where no enemy is near (hive: crowds that wait are cheap).</summary>
