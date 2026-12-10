@@ -106,7 +106,7 @@ public sealed class BattleNumbers
     private static void Collect(string key, JsonElement e, Type type, Dictionary<string, (float, bool)> found, List<string> faults)
     {
         if (e.ValueKind == JsonValueKind.Number) { found[key] = (e.GetSingle(), type == typeof(int)); return; }
-        if (e.ValueKind == JsonValueKind.Array) { var of = type.GetElementType() ?? typeof(object); foreach (var x in e.EnumerateArray()) if (x.ValueKind == JsonValueKind.Object) Collect(key + "." + x.GetProperty("name").GetString(), x, of, found, faults); return; }
+        if (e.ValueKind == JsonValueKind.Array) { var of = type.GetElementType() ?? typeof(object); foreach (var x in e.EnumerateArray()) if (x.ValueKind == JsonValueKind.Object && x.TryGetProperty("name", out var name)) Collect(key + "." + name.GetString(), x, of, found, faults); return; } // v0.3.1: a list of nameless pieces (kills.json bites) has no keys of its own
         if (e.ValueKind != JsonValueKind.Object) return;
         foreach (var p in e.EnumerateObject())
         {
