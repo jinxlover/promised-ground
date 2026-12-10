@@ -275,3 +275,37 @@ broken messages in a minute end the war for the receiver with "Connection broken
 The match object calls the lobby object of its build (Durable Object RPC, server code only): `begun(match)` when both seats have
 sent Hello the first time, `ended(match)` on End, or when both seats are gone for good. The lobby counts `wars` from them and
 puts both players' state back to `lobby` (if still connected) on `ended`.
+
+## 11. Ground changes (mp-sim)
+
+The host's rules record every change they make to the shared ground into `BattleSim.GroundBook` (a ring of 65536 changes, read by
+number), at the rules' own callers (`Battle/BattleSim.Ground.cs`), never inside Earth. The guest replays each one on its own ground
+with `GroundOps.Replay(earth, op)` (`TryReplay` says whether it was taken). One `GroundOp`: Kind, X, Z, A..F, Flags.
+
+| Kind | 0-based | X, Z | A | B | C | D | E | F | Flags |
+|---|---|---|---|---|---|---|---|---|---|
+| Crater | 0 | middle | radius | age 0..1 | | | | | 1: its slump waited (a Settle op does it later) |
+| Trench | 1 | one end | other end X | other end Z | | | | | |
+| Scoop | 2 | one end | other end X | other end Z | share of the depth (-2..2; below 0 takes it back) | | | | |
+| Mound | 3 | middle | radius | height | | | | | |
+| Spiral | 4 | middle | yaw | radius | depth | turns | steps | under | |
+| Fill | 5 | middle | radius | | | | | | |
+| Rut | 6 | one end | other end X | other end Z | half width | | | | 1: it fades |
+| Trample | 7 | middle | radius | amount | | | | | |
+| Wear | 8 | middle | radius | amount | | | | | 1: it fades |
+| Settle | 9 | middle | reach | | | | | | |
+| Scorch | 10 | middle | radius | | | | | | |
+
+- **Heights** change with Crater, Trench, Scoop, Mound, Spiral, Fill, Rut and Settle; the liquid follows them as on the host.
+  Trample, Wear and Scorch change only the soil, which no check compares; they may be merged or dropped.
+- **Checks on the guest.** Unknown kind, a number that isn't finite, X or Z more than 64 m off the map, a radius over 64 m, a piece
+  longer than 256 m, a reach over 160 m, a depth or height over 30 m: the op is dropped.
+- **Held back.** A change made where the guest's side doesn't watch (and not by its own bodies or works) waits on the host and goes
+  out once that side watches the place, so the ground never shows what the fog hides. The guest's ground therefore differs there on
+  purpose: before sending a page whose height number differs, the host asks `GroundBook.HoldsIn(box)` and doesn't send it while a
+  held height change lies near.
+- **Page numbers.** `Earth.HeightHash(x, z)` is 0 for a page that isn't there or whose heights are all untouched (feet make pages that
+  change no height). A page the host lacks is sent as `Earth.Untouched` for every cell. `Earth.TrySetHeights` refuses a page of the
+  wrong size, off the map, or with a height that is no sane number.
+- **Ground happenings** (`HappeningKind.Ground`) in `FarShown` are for sound and effects only, and only where the guest's side watches;
+  the guest never applies them to its ground (the ops above do that).

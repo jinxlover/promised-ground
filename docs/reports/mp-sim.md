@@ -2,20 +2,45 @@
 
 The rules' side of an online war: two seats, the far side's own view, the far player's orders, the ground record.
 Worktree `E:/Dirtside-data/wt/mp-sim`, branch `track/mp-sim`, cut from `c05e4d22`. Contract: `E:/Dirtside-data/mp-prep/contract.md`.
+No tests written or run, the game never run. Build only.
 
-## Status
-- [ ] seats: PlayedByPerson, every BugWar / HivePlayed / BugEyes site, PersonLeft / PersonBack
-- [ ] ShowFor: the far side's bodies, places, dead as last seen, happenings; bug sight stepped whenever a person plays the bugs
-- [ ] GiveAs: every field checked
-- [ ] SteerAs / SteeringOf
-- [ ] side asks through the asker's eyes, fog-checked
-- [ ] ground record at the rules' callers, held back under fog; Replay; SetHeights
-- [ ] Quiet on both sides; cheats and changed numbers refused online
-- [ ] GroundOf lighter; docs/ONLINE.md section 11
-- [ ] build
+## Status: done
+- [x] Seats: `PlayedByPerson` (here, or far and not left); every "a person plays the bugs / the computer plays the ship" switch asks it
+      (Hive files, War.cs, Aide seat, HumanMind, SwarmLeaves). `PersonLeft` / `PersonBack` for the far seat, both sides.
+- [x] `ShowFor`: the far side's bodies, places, its own dead-as-last-seen memory and the happenings it may see, through its eyes; writes
+      nothing the host's own view writes. The bugs' eyes are stepped whenever a person has the bugs' seat.
+- [x] `GiveAs`: every field checked (kind, shape, dir, every number finite and on the map, groups / buildings / bodies the side's own,
+      What and lesson ranges). Bugs only get the Hive's orders, the ship only its own.
+- [x] `SteerAs` / `SteeringOf`: only the ship's bodies can be driven, so the one hand belongs to whoever plays the ship.
+- [x] Side asks: through the asker's eyes; a group, building or kind not its own gets the plain "no"; a build refused by an enemy building
+      it hasn't found reads as free. Under `ViewFrom(far)`: group list, `Building`, `CopyStore`, `CopyQueue` keep to what that side may know.
+- [x] Ground record at the rules' callers (`Battle/BattleSim.Ground.cs`): heights, liquid, waited slumps (Settle), feet, wear, scorch.
+      Held back where the far side doesn't watch, let out twice a second. `GroundOps.Replay`, `Earth.SetHeights`, height numbers.
+- [x] Quiet on both sides (each seated side's clash and losses). Cheats, "show all" and changed numbers refused while online.
+- [x] `GroundOf` on one thread. docs/ONLINE.md section 11.
+- [x] Build: `dotnet build Dirtside.sln -c Release`: 0 errors; no warning in any file I touched (23, all older).
 
-## Joint-file lines (View.cs, WarView.cs, SideView.cs)
-(none yet)
+## Joint-file lines
+- View.cs, WarView.cs, SideView.cs: unchanged.
+- Earth/Earth.cs: `Crater` gained a private overload saying how its slump goes (the public one is unchanged).
+- Battle/Footing.cs: `Settled` (told of each waited slump done), `[Save.Made]`.
 
 ## Outside my list
-(none yet)
+- docs/ONLINE.md: only the new section 11 (as the contract allows).
+
+## Contract changes (none to frozen files)
+- `GroundOps.Replay` and `Earth.SetHeights` keep their void signatures; `TryReplay` / `TrySetHeights` added (bool: taken or refused).
+- `GroundOpKind.Scorch` appended. Replay also does soil ops (Trample, Wear, Scorch); no check compares soil.
+- `GroundBook.HoldsIn(box)` and `GroundBook.SoilOnly(kind)` added; held list is a ring now (same public members).
+- `SideShown` places made with room for `MostBuildings + 128` (guns and buildings both fit).
+- `GiveAs` checks the fields for the side here too. Ground happenings in `FarShown` only where the far side watches.
+
+## For netwar and the lead
+- `FarShown` is valid right after `Step`; ground happenings in it are for sound and effects only. Heights come from `GroundBook.Copy`.
+- Before sending a page whose height number differs, ask `GroundBook.HoldsIn`; a page the host lacks goes as `Earth.Untouched` cells.
+- A host war loaded for Resume starts with an empty GroundBook: changes held before the save are lost, so the first page mending
+  may show those few places (small leak, accepted).
+- `PersonLeft(far)` when the guest is gone (the computer takes over at once), `PersonBack(far)` on rejoin. Both between steps.
+- `GroundOf` builds a whole war on one thread: call it off the window thread.
+- Wars against the computer, as humans or as bugs: every switch gives what it gave in v0.2.1 (with no far seat, `PlayedByPerson(side)`
+  is exactly `side == PlayerSide`, and the seat helpers equal v0.2.1's BugWar). Saves gain the far side's memory fields.
