@@ -10,65 +10,35 @@ Durable Object). No PC of yours stays on. It never goes into the game's zip.
 - The numbers (chat length, timers, limits) come from `../data/online.json` and are built in when you deploy.
 - The protocol is in `../docs/ONLINE.md`.
 
-Two secrets are never written in any file. You type them in once (step D5 and D6):
-- `ADMIN_KEY`: for banning.
-- `TOKEN_KEY`: signs the match passes.
+Two secrets are never written in any file of the game or this folder: `TOKEN_KEY` (signs the match passes) and `ADMIN_KEY`
+(for banning). Both are set on the server. The admin key is also kept on this PC in `%USERPROFILE%\.promised-ground\admin_key.txt`
+so the ban tool can use it. Never share that file.
 
 ---
 
-## C. Cloudflare account (once)
+## Setup: done (Claude, 9 December 2026)
 
-1. Go to **dash.cloudflare.com**. Sign in, or sign up.
-2. On the left, click **Workers & Pages**. If it asks you to pick a `workers.dev` subdomain, type a neutral name such as
-   `pg-online`, not your name or handle. It becomes part of the address every player's game connects to.
-3. Plan: stay on **Free** while testing with friends. Before a public release, go to **Workers & Pages > Plans** and pick
-   **Workers Paid ($5/month)**.
+Everything is set up. You don't need to do anything here.
+- The server runs on your Cloudflare account (free plan) at `https://promised-ground-online.promised-ground.workers.dev`.
+  The account's workers.dev name was changed to `promised-ground` (your OK) so no personal name is in the download.
+- Both secrets are set. The game's `data/online.json` carries the address.
+- Claude deploys it, adds each new build to the server's list and redeploys at every release. Old copies keep working until a
+  later deploy drops their build from the list.
 
-## D. First deploy
+The only choice left is yours: before a wide public release, think about **Workers Paid ($5/month)** on dash.cloudflare.com
+under **Workers & Pages > Plans** (see "Watching the cost"). That is a purchase, so Claude won't do it for you.
 
-Do this when Claude says the build is ready.
-
-1. In File Explorer, open `Desktop\AI STUFF\Games\Dirtside\server`. Click the address bar, type `cmd` and press Enter.
-   A black window opens in this folder.
-2. Type `npm install` and press Enter. Wait for the prompt to come back.
-3. Type `npx wrangler login` and press Enter. A browser page opens. Click **Allow**, then go back to the black window.
-4. Type `npx wrangler deploy` and press Enter. At the end it prints an address ending in `.workers.dev`. Copy that line
-   and send it to Claude. It goes into `data/online.json` before the zip is made.
-5. Type `npx wrangler secret put ADMIN_KEY` and press Enter. Paste a long random password from your password manager and
-   press Enter. Keep it. You only need it to ban someone.
-6. Type `npx wrangler secret put TOKEN_KEY` and press Enter. Paste a second, different long random password. You never
-   need this one again.
-
-Until step 6 is done, the lobby answers "The server isn't set up yet" and no game can connect.
-
-## E. Every later release
-
-A deploy can cut wars that are on. Most carry on, and a cut one reconnects by itself.
-
-1. Claude adds the new build to `GAME_BUILDS` in `wrangler.jsonc`, newest first, and keeps the previous one. Old copies
-   keep working until a later deploy drops their build from the list.
-2. Deploy when the lobby shows "0 wars on" if you can. Open the black window in this folder as in D1, then type
-   `npx wrangler deploy` and press Enter. A busy war keeps the old server code for up to 6 hours before it switches.
-3. Then the new zip goes on GitHub.
-
-## F. Banning someone
+## Banning someone
 
 A ban stops casual nuisances only. A player can become someone new by deleting one file.
 
-1. Open PowerShell: press the Windows key, type `powershell` and press Enter.
-2. Paste this line. Before pressing Enter, change the address to yours from D4, and `Rook` to the player's name as it shows
-   in the lobby right now:
+Easiest: tell Claude the name as the lobby shows it. Or do it yourself:
+1. In File Explorer, open `Desktop\AI STUFF\Games\Dirtside\server`. Click the address bar, type `powershell` and press Enter.
+2. Type `.\ban.ps1 Rook` (with the player's name instead of Rook) and press Enter. It prints an id: keep it.
+3. To lift a ban: `.\ban.ps1 -Id <the id> -Lift`.
+- "Nobody with that name is online right now" means they have to be in the lobby when you ban them.
 
-   ```
-   Invoke-RestMethod -Method Post -Uri "https://promised-ground-online.YOUR-SUBDOMAIN.workers.dev/admin/ban" -Headers @{ Authorization = "Bearer " + (Read-Host "Admin key") } -ContentType "application/json" -Body '{"name":"Rook","ban":true}'
-   ```
-
-3. When it asks for the admin key, paste the `ADMIN_KEY` from D5 and press Enter. `done : True` means it worked. The player
-   is closed out of the lobby at once.
-- To lift a ban, run the same line with `"ban":false` and the `id` it printed, like this: `-Body '{"id":"<the id>","ban":false}'`.
-- If it says `404`, nobody with that name is online right now. Ask Claude.
-
-## G. Watching the cost
+## Watching the cost
 
 1. On **dash.cloudflare.com**, go to **Workers & Pages** and open the **promised-ground-online** Worker. Its usage is shown there.
 2. On the Free plan, once a day's 100,000 requests are used up, online stops until midnight UTC (Error 1027).
@@ -82,9 +52,8 @@ A ban stops casual nuisances only. A player can become someone new by deleting o
 
 ## For Claude (technical notes)
 
-- Builds here, never runs: `npx tsc --noEmit` and `npx wrangler deploy --dry-run`. No `wrangler dev`, no deploy, no login by agents.
-- `vars.GAME_BUILDS`: a JSON array of `GameVersion.Build` strings (`0.3.0+<commit>`), newest first. `"0.3.0+REPLACE"` is a
-  placeholder the lead replaces at the join. A refusal's `need` is the newest one as a player reads it (`v0.3`).
+- Check before deploying: `npx tsc --noEmit` and `npx wrangler deploy --dry-run`. The lead deploys (`npx wrangler deploy`; wrangler is signed in on this PC) at each release, after adding the build. The owner wants Claude to do every deploy and setup step; never hand them to the owner.
+- `vars.GAME_BUILDS`: a JSON array of `GameVersion.Build` strings (`0.3.0+<commit>`), newest first. Read it from the built exe (`ProductVersion`) after the release build and before the zip goes up. A refusal's `need` is the newest one as a player reads it (`v0.3`).
 - The rate limit binding `CONNECTS` has its own number (10 a minute): keep it equal to `lobby.connectsPerMinute` in
   `data/online.json`. Cloudflare only allows periods of 10 or 60 seconds. `namespace_id` 3001 must be unique in the account.
 - `code_update_strategy`: deferred, `max_delay` 21600 seconds (6 hours; the most is 86400).

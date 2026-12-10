@@ -7,10 +7,7 @@ Nobody has played an online war yet. The code builds; your match is the first re
 - **The same v0.3 copy on both.** Copy the whole game folder across, or download the same zip on each. Two different builds never meet online.
 - **Not two copies on one PC.** Both copies would share one online id, so the second pushes the first out ("You went online from another window."). If you want a one-PC way, ask me and I'll make one.
 - **The server is already live.** It runs on your Cloudflare account (free plan) and its address is in this copy. You don't need to do anything for it.
-- **ADMIN_KEY** is only needed to ban someone, so it can wait. When you want it (server/README.md, step D5):
-  1. In File Explorer, open `Desktop\AI STUFF\Games\Dirtside\server`. Click the address bar, type `cmd` and press Enter.
-  2. Type `npx wrangler secret put ADMIN_KEY` and press Enter.
-  3. Paste a long random password from your password manager and press Enter. Keep it.
+- **Banning** is set up too. If someone is a nuisance, tell me their lobby name and I ban them.
 
 ## What to try
 1. **Main menu.** Is there a number beside Play Online, such as "0 online"? It can take a minute to change. No number at all means the game can't reach the server.
