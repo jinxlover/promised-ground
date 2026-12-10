@@ -87,7 +87,7 @@ public sealed partial class BattleSim
     {
         if ((_tick / 20) % 5 != 0 || On(CheatKind.CommandBugs)) return; foreach (var h in _houses)
         {
-            if (h.Used == 0 || h.Able == 0 || !_hive.Wild[h.I]) continue; var best = -1; var bd = _d.Hive.Eyes * _d.Hive.Eyes; for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (!b.Able) continue; var d = (b.X - h.X) * (b.X - h.X) + (b.Z - h.Z) * (b.Z - h.Z); if (d < bd) { bd = d; best = i; } }
+            if (h.Used == 0 || h.Able == 0 || !_hive.Wild[h.I] || FlightHouse(h) /* v0.3.3 (v033-bomber): a wild flight lands and stays where it is */) continue; var best = -1; var bd = _d.Hive.Eyes * _d.Hive.Eyes; for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (!b.Able) continue; var d = (b.X - h.X) * (b.X - h.X) + (b.Z - h.Z) * (b.Z - h.Z); if (d < bd) { bd = d; best = i; } }
             if (best < 0) for (var o = 0; o < _houses.Length; o++) { var e = _houses[o]; if (e == h || e.Used == 0 || e.Able == 0) continue; var d = (e.X - h.X) * (e.X - h.X) + (e.Z - h.Z) * (e.Z - h.Z); if (d < bd) { bd = d; best = e.First; for (var i = e.First; i < e.First + e.Count; i++) if (_b[i].Able) { best = i; break; } } } // no people near: the nearest other nest, wild or not
             float x, z; if (best >= 0) { x = _b[best].X; z = _b[best].Z; } else { var a = _dice.Range(0, MathF.Tau); x = h.X + 250 * MathF.Cos(a); z = h.Z + 250 * MathF.Sin(a); }
             var edge = _g.Half - 50; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead) continue; b.Load = 0; b.Many = 0; ref var t = ref _task[i]; if (t.Duty is Duty.Fetch or Duty.Carry) { t.Duty = Duty.Attack; t.Other = -1; } }

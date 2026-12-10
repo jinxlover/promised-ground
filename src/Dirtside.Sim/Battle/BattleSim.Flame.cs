@@ -28,7 +28,7 @@ public sealed partial class BattleSim
         for (var cz = HashAxis(f.Z - r, half); cz <= HashAxis(f.Z + r, half); cz++)
             for (var cx = HashAxis(f.X - r, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
             {
-                var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Bugs || !b.Alive || b.Gone) continue; float ex = b.X - f.X, ez = b.Z - f.Z, de = MathF.Sqrt(ex * ex + ez * ez); if (de > r + _d.Kinds[b.Kind].Radius) continue;
+                var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Bugs || !b.Alive || b.Gone || b.Air > Mo.FlameReach /* v0.3.3 (v033-bomber): flame stays near the ground */) continue; float ex = b.X - f.X, ez = b.Z - f.Z, de = MathF.Sqrt(ex * ex + ez * ez); if (de > r + _d.Kinds[b.Kind].Radius) continue;
                 var dmg = w.Damage * (1 - 0.4f * MathF.Min(1, de / r)) * b.Dice.Range(0.7f, 1.3f); b.Hurt = 1; if (_w is not null) Stung(_houses[b.Group], f.A);
                 _h.Add(new Happening(HappeningKind.Hit, f.At, b.Id, a.Id, 255, b.X, b.Z, 0.5f, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); b.Hp -= Mighty(dmg, b.Hp);
                 if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByRounds++; FireKill(true); /* v0.1.2 (app): records */ if (_w is not null) { _squads[a.Group].Kills++; Earned(f.A, b.Kind); } Kill(i, new Vector3(0, 1, 0), 0.3f, f.At); Ash(i); }

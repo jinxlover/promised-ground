@@ -70,10 +70,10 @@ public sealed partial class BattleSim
     /// <summary>How much a bug needs tending: hurt below chrism.pickBelow (its lost share), bleeding, or a part to grow back (legs, working limbs, plates; never the head).</summary>
     private float Need(in Body q)
     {
-        var share = q.Hp / MathF.Max(1, q.Full); if (q.Hp < q.Full * Ch.PickBelow) return 1 - share; if (q.Bleed > 0) return MathF.Max(0.05f, 1 - share); return (q.PartsLost & 0x7FF) != 0 ? 0.02f : 0;
+        var share = q.Hp / MathF.Max(1, q.Full); if (q.Hp < q.Full * Ch.PickBelow) return 1 - share; if (q.Bleed > 0) return MathF.Max(0.05f, 1 - share); return (q.PartsLost & RegrowMask(q)) != 0 ? 0.02f : 0; /* v0.3.3 (v033-bomber): a Mourner's wings too */
     }
     private float Worth(int kind) { var name = _d.Kinds[kind].Name; foreach (var w in Ch.Worth ?? []) if (w.Name == name) return w.Worth; return 1; }
-    private static bool Whole(in Body q) => q.Hp >= q.Full && q.Bleed <= 0 && (q.PartsLost & 0x7FF) == 0;
+    private static bool Whole(in Body q) => q.Hp >= q.Full && q.Bleed <= 0 && (q.PartsLost & RegrowMask(q)) == 0; // v0.3.3 (v033-bomber): RegrowMask
 
     // ---- Once a second (one thread).
 
@@ -89,7 +89,7 @@ public sealed partial class BattleSim
             // Links that no longer hold: the patient died, went, was moved or is no longer of the nest; two on one patient (the later lets go); whole again, or the sac dry.
             for (var k = 0; k < m; k++)
             {
-                var i = medics[k]; var p = _tends[i]; if (p < 0) continue; var keep = (uint)p < (uint)n && _b[p].Alive && !_b[p].Gone && _b[p].Group == h.I && _b[p].Role != Role.Chrism && !wild && !cut;
+                var i = medics[k]; var p = _tends[i]; if (p < 0) continue; var keep = (uint)p < (uint)n && _b[p].Alive && !_b[p].Gone && (_b[p].Group == h.I || WingPatient(p)) /* v0.3.3 (v033-bomber): a lame Mourner of a flight nearby */ && _b[p].Role != Role.Chrism && !wild && !cut;
                 for (var o = 0; o < t && keep; o++) if (taken[o] == p) keep = false; if (keep && (Whole(_b[p]) || _b[i].Sac < 1)) keep = false;
                 if (!keep) { if (_b[i].Act is Act.Board or Act.Ride or Act.Fire) LeapOff(i, ref _b[i], p, false); else _tends[i] = -1; continue; } if (t < taken.Length) taken[t++] = p; // off the back by a leap beside it
             }
@@ -114,6 +114,7 @@ public sealed partial class BattleSim
                     var tended = false; for (var o = 0; o < t; o++) if (taken[o] == j) { tended = true; break; } if (tended) continue;
                     var s = need * Worth(q.Kind) * (q.Bleed > 0 ? 2 : 1) / (1 + MathF.Sqrt(d) / 20); if (s > bs) { bs = s; best = j; }
                 }
+                if (best < 0) best = LamePatient(i, taken[..t]); /* v0.3.3 (v033-bomber): none of its own: a lame Mourner of a flight within its reach */
                 if (best < 0) continue; _tends[i] = best; if (t < taken.Length) taken[t++] = best;
             }
         }
@@ -153,7 +154,7 @@ public sealed partial class BattleSim
     private void Tend(int i, ref Body b, int p, BattleData.KindData k, FxList fx)
     {
         var c = Ch; if ((uint)p >= (uint)_s.Length) { Let(i, -1); return; } ref readonly var s = ref _s[p]; var on = b.Act is Act.Board or Act.Ride or Act.Fire;
-        if (!s.Alive || s.Gone || s.Inside || s.Group != b.Group || s.Act is Act.Climb or Act.Burrow or Act.Emerge || s.Aloft) { if (on) LeapOff(i, ref b, p, false); else Let(i, -1); return; } // gone where nobody follows, or thrown: let go at once
+        if (!s.Alive || s.Gone || s.Inside || s.Group != b.Group && s.Kind != MournerKind /* v0.3.3 (v033-bomber): a lame Mourner of a flight */ || s.Act is Act.Climb or Act.Burrow or Act.Emerge || s.Aloft) { if (on) LeapOff(i, ref b, p, false); else Let(i, -1); return; } // gone where nobody follows, or thrown: let go at once
         if (on && s.Move != 0) { LeapOff(i, ref b, p, true, true); return; } // it tears a man: hop off to the tail side, wait, climb on again after
         var speed = MathF.Sqrt(s.VX * s.VX + s.VZ * s.VZ); var charge = (ChargePhase)s.Phase is ChargePhase.Brace or ChargePhase.Run or ChargePhase.Wheel or ChargePhase.Back;
         float sy = MathF.Sin(s.Yaw), cy = MathF.Cos(s.Yaw), ahead = BackAhead(s.Kind), bx = s.X + s.VX * Dt + sy * ahead, bz = s.Z + s.VZ * Dt + cy * ahead;
@@ -224,10 +225,10 @@ public sealed partial class BattleSim
     {
         if ((uint)f.A >= (uint)_b.Length) return; ref var m = ref _b[f.A]; if (!m.Able || m.Role != Role.Chrism) return;
         if (f.B < 0) { if (m.Sac <= 0) return; _h.Add(new Happening(HappeningKind.Salve, f.At, m.Id, -1, 0, m.X, m.Z, 0.25f, new Vector3(MathF.Sin(m.Yaw), 0, MathF.Cos(m.Yaw)), m.Sac)); m.Sac = 0; return; } // wild: the whole sac on the ground
-        if ((uint)f.B >= (uint)_b.Length || PatientOf(f.A) != f.B || m.Act is not (Act.Ride or Act.Fire)) return; ref var q = ref _b[f.B]; if (!q.Able || q.Group != m.Group) return;
+        if ((uint)f.B >= (uint)_b.Length || PatientOf(f.A) != f.B || m.Act is not (Act.Ride or Act.Fire)) return; ref var q = ref _b[f.B]; if (!q.Able || q.Group != m.Group && !WingPatient(f.B)) return; // v0.3.3 (v033-bomber): or a lame Mourner
         var give = MathF.Min(MathF.Min(f.P, m.Sac), MathF.Max(0, q.Full - q.Hp)); q.Hp += give; q.Bleed = 0; m.Sac = MathF.Max(0, m.Sac - give); // the first gob seals the wound; shell chips stay (the salve heals flesh)
         // One lost part at a time grows back while it is tended (legs, working limbs, plates; never the head): chrism.regrow seconds of gobs.
-        var lost = q.PartsLost & 0x7FF; if (lost != 0)
+        var lost = q.PartsLost & RegrowMask(q); if (lost != 0) // v0.3.3 (v033-bomber): a Mourner's wing grows back too
         {
             if (q.GrowPart == 0 || (q.PartsLost & 1 << (q.GrowPart - 1)) == 0) { q.GrowPart = (byte)(BitOperations.TrailingZeroCount((uint)lost) + 1); q.Grow = 0; }
             q.Grow += Ch.SpitEvery / MathF.Max(1, Ch.Regrow); if (q.Grow >= 1) { q.PartsLost &= (ushort)~(1 << (q.GrowPart - 1)); q.GrowPart = 0; q.Grow = 0; }
