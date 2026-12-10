@@ -5,7 +5,7 @@ No tests written or run, the game never run.
 
 ## What it does
 - **The Lych** lies under worn ground. Once the Hive knows "pits" (after "beneath", growth 2), nests are born with a few (household.lychs 0.024) and the computer Hive grows more.
-- **Sent** (once a minute, through the Hive's seat) to a square where its own eyes saw our men or wheels 3 separate times in 30 minutes. There it reads the ground for the most worn spot: bare, pressed earth, our roads, our vehicles' usual stops. Never in or by a trench, near our buildings, in water, or near another Lych.
+- **Sent** (once a minute, through the Hive's seat) to a square where its own eyes saw our men or wheels 3 separate times (each after 30 s with nobody seen there, each within 30 minutes of the last, the last within 30 minutes). There it reads the ground for the most worn spot: bare, pressed earth, our roads, our vehicles' usual stops. Never in or by a trench, near our buildings, in water, or near another Lych.
 - **Going under:** it walks to a point out of the reach the Hive believes we have (or a lone bug hole) and digs in. It travels the rest under ground. Squads and listening posts feel it as they feel a tunnel.
 - **Waiting:** after a minute a faint ring of cracked earth shows, only where we look. It is never on the map, with no word and no sound.
 - **The strike:** it lets riflemen pass and opens under a labourer, anyone carrying, a sergeant, medic, gunner, his mate or an Engineer (anyone after 10 minutes), or under a track. A man goes into a pit move, held alive. Up to two free mates (his own squad first) run to the rim and haul him out. Killing the Lych or hurting it into letting go also saves him. If nobody saves him by the kill beat, he is pulled under and carried home through the ground. A vehicle gets its track or wheels broken plus one blow through the side.
@@ -51,3 +51,12 @@ No tests written or run, the game never run.
   - Shell a tremor mark.
   - Save and load.
 - Old v0.3.2 saves fail cleanly; every new array is read through a length check.
+
+## Review fixes (after the reviewer's pass)
+- **Vehicles' usual stops now count.** A comment had swallowed the two lines that count a stop (StoodN, StoodAt); they are back as code.
+- **The man the player steers is never picked to haul** (he never hauls, so he only blocked a rescue slot).
+- **A used way:** a sighting counts only after the square was quiet 30 s, whoever saw it (no more counts from two holders taking turns), and a gap over lych.seenWithin starts the count again. The Hive's copy takes the newer count, not the biggest ever. A square that is never quiet (a held position) counts once: that is a place, not a way.
+- **Old saves:** the Uses counts are sized on first use, so the computer Hive places Lychs on an old save too.
+- **After a load mid-pull** the haulers kept in a pull get their man again every quarter second, so the rescue goes on.
+- **GAME_BIBLE 8.41:** "lurches into the pit" was wrong; the Lych comes up beside the hull. The "where it lies" row says what the count really is.
+- **Numbers out of code** into hive.json lych (each with a settings line): walkMost 900, arrive 3, homeAt 8, holeAt 4, moveOn 10, fireFlush 0.85, missSpeed 3, missUp 40, backStep 10, wheelsWorth 1.5. Hunk in `V033Data.cs` (LychData gains them at the end, defaults as before).

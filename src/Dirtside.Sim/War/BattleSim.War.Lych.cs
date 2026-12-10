@@ -6,8 +6,8 @@ namespace Dirtside.Sim.Battle;
 // v0.3.3, v033-pit (H06; E:/Dirtside-data/v033-prep/plan-v033-pit.md, the contract's hooks in Battle/BattleSim.V033.cs): the Lych, our men's Pit bug. It lies under worn ground.
 // - Grown at the Hive once it knows "pits" (a nest is born with hive household.lychs of them; the computer Hive grows more into resting nests, paid as the bug player's). A Lych is no
 //   fighter of its nest: with no job it sits by its nest's burrow mouth and fights only men within lych.defend.
-// - Sent (PlaceLychs, once every lych.every s through the Hive's seat): to a 256 m square where its own bodies saw our men or wheels lych.seenUses separate times within lych.seenWithin s
-//   (Knowledge.Uses, counted in Spotted: what reached the Hive's copy only). There it reads the ground (PickSpot): bare and pressed earth, our roads, the stops our vehicles came back to
+// - Sent (PlaceLychs, once every lych.every s through the Hive's seat): to a 256 m square where its own bodies saw our men or wheels lych.seenUses separate times (each after 30 s unseen,
+//   each within lych.seenWithin s of the one before, the last within lych.seenWithin s; Knowledge.Uses, counted in Spotted: what reached the Hive's copy only). There it reads the ground (PickSpot): bare and pressed earth, our roads, the stops our vehicles came back to
 //   (felt in the ground, HiveMind.Stood*). Never in or by a trench, by a building of ours, in water, or near another Lych's spot. The bug player places one by a click (OrderKind.Pit).
 // - It walks (slow) to a point out of the reach the Hive believes we have (or a lone bug hole), digs in (Act.Burrow) and goes the rest under ground at lych.speed. While it digs and
 //   travels our squads and listening posts feel it as they feel a tunnel (the tremor mark, the tunnel numbers). Settled, after lych.settle s a faint ring of cracked earth shows where
@@ -42,7 +42,11 @@ public sealed partial class BattleSim
     private int LychOf(int i) => (uint)i < (uint)_lychAt.Length ? _lychAt[i] - 1 : -1;
     /// <summary>The entry's body is still the Lych it was sent with, alive.</summary>
     private bool LychLives(in Lych e) => (uint)e.Body < (uint)_b.Length && _b[e.Body].Id == e.BodyId && _b[e.Body].Act != Act.Dead && _b[e.Body].Role == Role.Lych;
-    private void SizeLychs() { if (_lychAt.Length != _b.Length) Array.Resize(ref _lychAt, _b.Length); if (_hauler.Length != _b.Length) Array.Resize(ref _hauler, _b.Length); }
+    private void SizeLychs()
+    {
+        if (_lychAt.Length != _b.Length) Array.Resize(ref _lychAt, _b.Length); if (_hauler.Length != _b.Length) Array.Resize(ref _hauler, _b.Length);
+        var saw = _hive.Saw; var mind = _hive.Mind; if (saw.Uses.Length != saw.At.Length) saw.Uses = new ushort[saw.At.Length]; if (mind.Uses.Length != mind.At.Length) mind.Uses = new ushort[mind.At.Length]; // an old save: counted from now
+    }
     private int LychsOut() { var n = 0; foreach (ref readonly var e in _hive.Lychs.AsSpan()) if (e.State != Lych.Free) n++; return n; }
     private static int LyTicks(float s) => (int)MathF.Round(MathF.Max(0, s) * ISimView.TicksPerSecond);
 
@@ -82,7 +86,7 @@ public sealed partial class BattleSim
                 case Lych.Going:
                 {
                     if (!b.Able && !b.Gone) { EndLych(k, ref e); break; }
-                    float dx = b.X - e.FromX, dz = b.Z - e.FromZ; var close = dx * dx + dz * dz < 3 * 3; var long_ = (_tick - e.Since) * Dt > 900;
+                    float dx = b.X - e.FromX, dz = b.Z - e.FromZ; var close = dx * dx + dz * dz < ly.Arrive * ly.Arrive; var long_ = (_tick - e.Since) * Dt > ly.WalkMost;
                     if (!close && !long_) { if (_tick % (5 * ISimView.TicksPerSecond) == 13 || _lychWay[k] == 0) _lychWay[k] = 1 + _w!.Ways.Ask(e.FromX, e.FromZ, _tick, b.X, b.Z); break; }
                     if (!close) { e.FromX = b.X; e.FromZ = b.Z; } // it never got there: it digs in where it stands
                     DigIn(ref e, ref b); break;
@@ -97,7 +101,7 @@ public sealed partial class BattleSim
                 {
                     if (b.Gone) break; var h = _houses[b.Group]; float dx = b.X - h.HomeX, dz = b.Z - h.HomeZ; var tired = e.Struck >= 0 && (_tick - e.Struck) * Dt < ly.Spent;
                     if (_lychWay[k] == 0 || _tick % (5 * ISimView.TicksPerSecond) == 13) _lychWay[k] = 1 + _w!.Ways.Ask(h.HomeX, h.HomeZ, _tick, b.X, b.Z);
-                    if (dx * dx + dz * dz < 8 * 8 && !tired) { _errand[i] = ErrandNone; _task[i].Duty = Duty.Rest; _lychAt[i] = 0; _lychWay[k] = 0; e = default; }
+                    if (dx * dx + dz * dz < ly.HomeAt * ly.HomeAt && !tired) { _errand[i] = ErrandNone; _task[i].Duty = Duty.Rest; _lychAt[i] = 0; _lychWay[k] = 0; e = default; }
                     break;
                 }
             }
@@ -108,7 +112,7 @@ public sealed partial class BattleSim
     private void DigIn(ref Lych e, ref Body b)
     {
         b.VX = b.VZ = 0; b.Yaw = b.AimYaw = MathF.Atan2(e.X - b.X, e.Z - b.Z); b.Climb = MathF.Max(0.2f, Ly.BurrowTime); Do(ref b, Act.Burrow); e.State = Lych.Digging; e.Since = _tick; e.FromX = b.X; e.FromZ = b.Z;
-        var hole = false; foreach (var s in _w!.Buildings) if (s.Side == Side.Bugs && s.Stands && KindOf(s).Does == Purpose.BugHole && (s.X - b.X) * (s.X - b.X) + (s.Z - b.Z) * (s.Z - b.Z) < 4 * 4) { hole = true; break; }
+        var hole = false; foreach (var s in _w!.Buildings) if (s.Side == Side.Bugs && s.Stands && KindOf(s).Does == Purpose.BugHole && (s.X - b.X) * (s.X - b.X) + (s.Z - b.Z) * (s.Z - b.Z) < Ly.HoleAt * Ly.HoleAt) { hole = true; break; }
         if (!hole) { GroundCrater(b.X, b.Z, 0.9f, Side.Bugs); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, b.X, b.Z, 0, default, 0.9f)); }
         _h.Add(new Happening(HappeningKind.Burrowed, 0, b.Id, -1, 0, b.X, b.Z, 0, default, 1.2f));
     }
@@ -138,7 +142,7 @@ public sealed partial class BattleSim
         if (LidBurns(k, ref e, ref b)) return;
         var spoilt = !GroundFree(e.X, e.Z, 0.5f);
         if (!spoilt && (_tick - e.Since) * Dt < ly.Wait) return;
-        if (PickSpot(e.X, e.Z, e.Body, out var sx, out var sz, away: 10) && (sx - e.FromX) * (sx - e.FromX) + (sz - e.FromZ) * (sz - e.FromZ) < ly.UnderMost * ly.UnderMost)
+        if (PickSpot(e.X, e.Z, e.Body, out var sx, out var sz, away: MathF.Max(0, ly.MoveOn)) && (sx - e.FromX) * (sx - e.FromX) + (sz - e.FromZ) * (sz - e.FromZ) < ly.UnderMost * ly.UnderMost)
         { e.HeadX = e.X; e.HeadZ = e.Z; e.X = sx; e.Z = sz; e.State = Lych.Under; e.Since = _tick; Think(spoilt ? "Something of theirs stands over the Lych now: it moves on under ground" : "The Lych has waited long: it moves on under ground", sx, sz); return; }
         e.HeadX = e.X; e.HeadZ = e.Z; e.Due = 1; e.State = Lych.Under; e.Since = _tick; // back the way it came, under ground, then home
     }
@@ -149,7 +153,7 @@ public sealed partial class BattleSim
         var hurt = 0f; var r = _d.Kinds[b.Kind].Radius; for (var c = 0; c < _fireN; c++) { ref readonly var f = ref _fires[c]; var ours = f.All || (uint)f.By < (uint)_b.Length && _b[f.By].Side == Side.Humans; if (!ours) continue; float dx = f.X - e.X, dz = f.Z - e.Z, reach = f.R + r * 0.6f; if (dx * dx + dz * dz < reach * reach) { hurt = Ly.FireHurt; break; } }
         if (hurt <= 0) return false; b.Hp -= hurt; b.Hurt = 1;
         if (b.Hp <= 0) { DiesUnder(ref e, ref b, "A fire on its lid burnt the Lych under it"); return true; }
-        if (b.Hp < b.Full * 0.85f) { Spends(k, ref e, ref b, "Fire on its lid drives the Lych out"); return true; }
+        if (b.Hp < b.Full * Ly.FireFlush) { Spends(k, ref e, ref b, "Fire on its lid drives the Lych out"); return true; }
         return false;
     }
 
@@ -234,7 +238,7 @@ public sealed partial class BattleSim
         var lych = e.Body; ref var b = ref _b[lych]; ref var v = ref _b[man]; float vx = v.X, vz = v.Z; OpenPit(e.X, e.Z); LidUp(ref e, ref b, vx, vz); e.State = Lych.Striking; e.Since = _tick;
         var g = _grabBy; var cls = _grabClass; _grabBy = lych; _grabClass = LychGrab; var took = Grab(man, false, true); _grabBy = g; _grabClass = cls;
         var seen = _w!.Sight.Watched(e.X, e.Z); if (seen) Used(Lesson.Pits, "", e.X, e.Z);
-        if (took == 0) { Knock(man, b, 3, 40); Spends(k, ref e, ref b, "The Lych opens under a man of theirs but cannot hold him"); return; }
+        if (took == 0) { Knock(man, b, Ly.MissSpeed, Ly.MissUp); Spends(k, ref e, ref b, "The Lych opens under a man of theirs but cannot hold him"); return; }
         Think(_b[man].Role is Role.Hand ? "The Lych opens under one of their labourers and takes him" : "The Lych opens under a man of theirs and takes him", e.X, e.Z);
     }
 
@@ -277,7 +281,7 @@ public sealed partial class BattleSim
             ref readonly var kn = ref _killing[n]; if ((uint)kn.Move >= (uint)moves.Length || moves[kn.Move].Victim != "pit" || (kn.Beats & 9) != 0) continue;
             var man = kn.Man; var p = Array.IndexOf(_pullMan, man); if (p < 0) { p = Array.IndexOf(_pullMan, -1); if (p < 0) continue; _pullMan[p] = man; _pullDone[p] = 0; for (var s = 0; s < PullBy; s++) _pullHelp[p * PullBy + s] = -1; }
             var want = Math.Clamp(ly.Pullers, 0, PullBy); ref readonly var v = ref _b[man]; var reach = MathF.Max(0, ly.PullReach);
-            for (var s = 0; s < PullBy; s++) { var j = _pullHelp[p * PullBy + s]; if (j >= 0 && (s >= want || !CanHaul(j, man, reach))) { Unhaul(j); _pullHelp[p * PullBy + s] = -1; } }
+            for (var s = 0; s < PullBy; s++) { var j = _pullHelp[p * PullBy + s]; if (j < 0) continue; if (s >= want || !CanHaul(j, man, reach)) { Unhaul(j); _pullHelp[p * PullBy + s] = -1; } else _hauler[j] = man + 1; } // kept: given again (after a load too)
             for (var s = 0; s < want; s++)
             {
                 if (_pullHelp[p * PullBy + s] >= 0) continue; var j = NearestHauler(man, v.X, v.Z, reach, true); if (j < 0) j = NearestHauler(man, v.X, v.Z, reach, false); if (j < 0) break;
@@ -288,10 +292,10 @@ public sealed partial class BattleSim
     private void EndPull(int p) { for (var s = 0; s < PullBy; s++) { var j = _pullHelp[p * PullBy + s]; if (j >= 0) Unhaul(j); _pullHelp[p * PullBy + s] = -1; } _pullMan[p] = -1; _pullDone[p] = 0; }
     private void Unhaul(int j) { if ((uint)j >= (uint)_hauler.Length) return; _hauler[j] = 0; ref var b = ref _b[j]; if (b.Job == BodyJob.Rescuing) b.Job = BodyJob.None; if (b.Act == Act.Haul) Do(ref b, Act.Idle); }
 
-    /// <summary>A man of ours free to haul this one out: able, on foot, not broken, not held or knocked, carrying nothing, not a driver or a gun's crew, within reach, not hauling another.</summary>
+    /// <summary>A man of ours free to haul this one out: not the man the player steers, able, on foot, not broken, not held or knocked, carrying nothing, not a driver or a gun's crew, within reach, not hauling another.</summary>
     private bool CanHaul(int j, int man, float reach)
     {
-        if (j == man || (uint)j >= (uint)_b.Length || IsVehicle(j)) return false; ref readonly var b = ref _b[j]; ref readonly var v = ref _b[man];
+        if (j == man || j == _steerI || (uint)j >= (uint)_b.Length || IsVehicle(j)) return false; /* the man the player steers is his own */ ref readonly var b = ref _b[j]; ref readonly var v = ref _b[man];
         if (b.Side != Side.Humans || !b.Able || b.Broken || b.Riding || b.Within >= 0 || b.Where is 3 or 4 || b.Where == WhereIs.Room || b.Move != 0 || b.KnockUntil != 0 || b.Killer != 0 || b.Carries >= 0 || b.Load != 0 || b.Air > 0) return false;
         if (b.Role is Role.Driver or Role.Crew || b.Job == BodyJob.CarryingCrate) return false; var h = (uint)j < (uint)_hauler.Length ? _hauler[j] - 1 : -1; if (h >= 0 && h != man) return false;
         float dx = b.X - v.X, dz = b.Z - v.Z; return dx * dx + dz * dz <= reach * reach;
@@ -466,14 +470,14 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Where a Lych goes under for a spot: a lone bug hole within lych.underMost of the spot that is out of the reach the Hive believes we have, else the first point out of that reach
-    /// walking back from the spot toward (fx, fz) in 10 m steps, at most lych.underMost from the spot.</summary>
+    /// walking back from the spot toward (fx, fz) in lych.backStep m steps, at most lych.underMost from the spot.</summary>
     private (float X, float Z) LychStart(float fx, float fz, float x, float z)
     {
         var most = MathF.Max(5, Ly.UnderMost); float bx = 0, bz = 0; var bd = float.MaxValue;
         foreach (var s in _w!.Buildings) { if (!LoneHole(s)) continue; var d = (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z); if (d > most * most || d >= bd || !OutOfReach(s.X, s.Z)) continue; bd = d; bx = s.X; bz = s.Z; }
         if (bd < float.MaxValue) return (bx, bz);
         float dx = fx - x, dz = fz - z, len = MathF.Sqrt(dx * dx + dz * dz); if (len < 1) return (fx, fz); dx /= len; dz /= len; var far = MathF.Min(len, most);
-        for (var s = 10f; s <= far; s += 10) { float px = x + dx * s, pz = z + dz * s; if (OutOfReach(px, pz)) return (px, pz); }
+        var back = MathF.Max(1, Ly.BackStep); for (var s = back; s <= far; s += back) { float px = x + dx * s, pz = z + dz * s; if (OutOfReach(px, pz)) return (px, pz); }
         return (x + dx * far, z + dz * far);
     }
 
@@ -494,7 +498,7 @@ public sealed partial class BattleSim
         var within = LyTicks(ly.SeenWithin); var best = -1; var bw = 0f;
         for (var s = 0; s < mind.At.Length; s++)
         {
-            if (mind.Uses[s] < Math.Max(1, ly.SeenUses) || mind.At[s] == 0 || _tick - mind.At[s] > within) continue; var worth = mind.Uses[s] * (mind.Wheels[s] ? 1.5f : 1);
+            if (mind.Uses[s] < Math.Max(1, ly.SeenUses) || mind.At[s] == 0 || _tick - mind.At[s] > within) continue; var worth = mind.Uses[s] * (mind.Wheels[s] ? ly.WheelsWorth : 1);
             var taken = false; foreach (ref readonly var o in _hive.Lychs.AsSpan()) if (o.State != Lych.Free && (o.X - mind.X[s]) * (o.X - mind.X[s]) + (o.Z - mind.Z[s]) * (o.Z - mind.Z[s]) < Squares.Size * Squares.Size * 0.25f) { taken = true; break; } if (taken) continue;
             if (worth > bw) { bw = worth; best = s; }
         }
@@ -531,7 +535,8 @@ public sealed partial class BattleSim
             var key = StoodKeyOf(v.X, v.Z); if (m.StoodCell[t] != key) { m.StoodCell[t] = key; m.StoodSince[t] = _tick; m.StoodCounted[t] = false; continue; }
             if (m.StoodCounted[t] || _tick - m.StoodSince[t] < least) continue; m.StoodCounted[t] = true;
             int at = -1, empty = -1, old = -1; for (var s = 0; s < HiveMind.StoodMost; s++) { if (m.StoodKey[s] == key) { at = s; break; } if (m.StoodKey[s] < 0) { if (empty < 0) empty = s; } else if (old < 0 || m.StoodAt[s] < m.StoodAt[old]) old = s; }
-            if (at < 0) { at = empty >= 0 ? empty : Math.Max(0, old); m.StoodKey[at] = key; m.StoodN[at] = 0; } // a new cell, or the stop felt longest ago gives way m.StoodN[at] = Math.Min(10000, m.StoodN[at] + 1); m.StoodAt[at] = _tick;
+            if (at < 0) { at = empty >= 0 ? empty : Math.Max(0, old); m.StoodKey[at] = key; m.StoodN[at] = 0; } // a new cell, or the stop felt longest ago gives way
+            m.StoodN[at] = Math.Min(10000, m.StoodN[at] + 1); m.StoodAt[at] = _tick;
         }
     }
 

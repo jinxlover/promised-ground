@@ -1116,13 +1116,13 @@ Shown, not said: our side marks ground to be destroyed before anything is on it,
 |---|---|---|---|
 | The lid | Five plates grown into one low lens, rims down near the ground, soil in the grooves, a few root threads over it; no night dots on it | Flush in the ground it is the ground | From the side and behind its plates are thin (2 to 2.5) |
 | The rakes | Short thick arms, a knuckle bar and five long curved tines with gaps between | It combs the earth out from under itself, and holds a man by the arms and belt | Nothing to cut with: it can't fight a squad |
-| Where it lies | Where the Hive's eyes saw our men or wheels pass three separate times in half an hour, on the most worn, pressed earth there, a road, or a vehicle's favourite stop; never in or by a trench, by our buildings, in water, or near another Lych | Habit is what it hunts | Vary the ways, and it waits for nothing |
+| Where it lies | Where the Hive's eyes saw our men or wheels pass three separate times (each after the ground was quiet half a minute, none more than half an hour after the last), on the most worn, pressed earth there, a road, or a vehicle's favourite stop; never in or by a trench, by our buildings, in water, or near another Lych | Habit is what it hunts | Vary the ways, and it waits for nothing |
 | Going under | It walks (slowly, plainly) to a point out of the reach the Hive believes we have, or a lone bug hole, digs in, and goes the rest under ground | A bug walking onto our path would be shot | Squads and listening posts feel it as a tunnel |
 | Settled | After a minute a faint ring of cracked earth shows over it, only where we look; never on the map, no word, no sound | Readable, no alarm (the owner bans alarms) | A watchful eye, a shell or a fire on the ring |
 | The strike | It lets riflemen pass and opens under a labourer, anyone carrying, a sergeant, a medic, a gunner or his mate, an Engineer, or a track; after ten minutes, anyone | It takes what the line lives on | One chance, then spent |
 | The rescue | Up to two free mates (his own squad first) run to the rim and haul; two take 1.2 s, one alone longer; or kill it, or hurt it into letting go | TACTICS D1, "two pull, the rest fire" | Two men busy at the rim |
 | Pulled under | Not saved by the kill beat, he goes under: gone from the field, carried home through the ground | Nothing is wasted; nobody is left lying there | |
-| A vehicle | The track or wheel set over the lid is broken, one blow goes through the side, and the vehicle lurches into the pit; crews mend it as ever | A stopped vehicle is worth more than a burnt one | |
+| A vehicle | The track or wheel set over the lid is broken, one blow goes through the side, and the Lych comes up beside the hull; crews mend it as ever | A stopped vehicle is worth more than a burnt one | |
 | Spent | Out of its pit, half pace for 90 s, walking home; used again later | One chance, nothing thrown away | Easy to kill |
 
 ### 8.42 v0.3.3 (hill): the Hill bug, written before anything is modelled (10 December 2026)

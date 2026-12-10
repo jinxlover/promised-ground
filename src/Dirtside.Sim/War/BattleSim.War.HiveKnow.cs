@@ -42,15 +42,18 @@ public sealed partial class BattleSim
     private void Spotted(float x, float z, int men, bool wheels, int by)
     {
         var m = _hive; var e = m.Saw; if (e.At.Length == 0) return; var s = _w!.Squares.At(x, z); var fresh = e.At[s] == 0 || _tick - e.At[s] > Fresh || e.By[s] != by;
+        var gap = e.At[s] == 0 ? int.MaxValue : _tick - e.At[s]; // v0.3.3 (v033-pit): how long the square went unseen, by anyone, before this sighting
         if (e.At[s] != _tick || e.By[s] != by) { e.At[s] = _tick; e.Men[s] = 0; e.Wheels[s] = false; e.X[s] = x; e.Z[s] = z; e.By[s] = by; } e.Men[s] = (ushort)Math.Min(60000, e.Men[s] + men); e.Wheels[s] |= wheels;
-        if (fresh) { NewsFor(by); if (s < e.Uses.Length) e.Uses[s] = (ushort)Math.Min(65535, e.Uses[s] + 1); /* v0.3.3 (v033-pit): one more separate time we were seen there (a used way, for its Lychs) */ } if (by == 0) ToMind(s);
+        // v0.3.3 (v033-pit): a separate time we were seen there (a used way, for its Lychs): only after Fresh unseen, whoever saw it; a gap longer than lych.seenWithin starts the count again.
+        if (gap > Fresh && s < e.Uses.Length) e.Uses[s] = gap > LyTicks(Ly.SeenWithin) ? (ushort)1 : (ushort)Math.Min(65535, e.Uses[s] + 1);
+        if (fresh) NewsFor(by); if (by == 0) ToMind(s);
     }
 
     /// <summary>A square of the stamped sightings goes into the Hive's own copy (if newer).</summary>
     private void ToMind(int s)
     {
         var e = _hive.Saw; var h = _hive.Mind; if (e.At[s] < h.At[s]) return; if (e.At[s] != h.At[s] && (h.At[s] == 0 || e.At[s] - h.At[s] > Fresh) && e.Men[s] > 0) _hive.News++;
-        h.At[s] = e.At[s]; h.Men[s] = e.Men[s]; h.Wheels[s] = e.Wheels[s]; h.X[s] = e.X[s]; h.Z[s] = e.Z[s]; if (s < e.Uses.Length && s < h.Uses.Length) h.Uses[s] = Math.Max(h.Uses[s], e.Uses[s]); // v0.3.3 (v033-pit): the separate sightings reach the Hive with the rest
+        h.At[s] = e.At[s]; h.Men[s] = e.Men[s]; h.Wheels[s] = e.Wheels[s]; h.X[s] = e.X[s]; h.Z[s] = e.Z[s]; if (s < e.Uses.Length && s < h.Uses.Length) h.Uses[s] = e.Uses[s]; // v0.3.3 (v033-pit): the separate sightings reach the Hive with the rest (newer: a count started again too)
     }
 
     /// <summary>A building of ours seen (standing or fallen), by one who holds it as <paramref name="by"/>.</summary>
