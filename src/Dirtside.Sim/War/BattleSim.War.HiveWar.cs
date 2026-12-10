@@ -264,7 +264,7 @@ public sealed partial class BattleSim
     /// <summary>Here: the party's own Psybugs decide it (it costs too much, it took too long); otherwise the Hive does, and its orders go by messenger.</summary>
     private void EndAttack(HiveAttack a, bool called, string why, bool here = false)
     {
-        var m = _hive; m.HillNest = m.HillLine = -1; // v0.3.3 (contract; v033-hill): the hill raid ends with its attack foreach (var i in a.Nests) { var h = _houses[i]; if (h.Able == 0 || m.Wild[i] || m.Doing[i] != HiveMind.Attacking) continue; if (called) { DecideAs(h, new Told(OrderKind.Back, 0, h.X, h.Z), here); SetDoing(i, HiveMind.Home); } else GoHome(h, here); }
+        var m = _hive; m.HillNest = m.HillLine = -1; /* v0.3.3 (contract; v033-hill): the hill raid ends with its attack. Join review: was a // comment that swallowed this foreach */ foreach (var i in a.Nests) { var h = _houses[i]; if (h.Able == 0 || m.Wild[i] || m.Doing[i] != HiveMind.Attacking) continue; if (called) { DecideAs(h, new Told(OrderKind.Back, 0, h.X, h.Z), here); SetDoing(i, HiveMind.Home); } else GoHome(h, here); }
         // v0.1.2 (bugs W1): what the party saw and nobody carried home yet stays with the first of its nests still alive.
         var keeper = -1; foreach (var i in a.Nests) if (_houses[i].Able > 0) { keeper = i; break; } if (keeper >= 0) { Restamp(HiveMind.Party, Carried(keeper)); if ((uint)keeper < (uint)m.Holding.Length) { m.Holding[keeper] = true; m.NestNews[keeper] += m.PartyNews; } } m.PartyNews = 0; m.PartySent = -1;
         a.Called = called; Bled(a); a.Phase = HiveAttack.Ended; m.Now = null; m.Past.Add(a); if (m.Past.Count > 60) m.Past.RemoveAt(0); var rest = _d.Hive.Between * (1.5f - _d.Hive.Boldness) * (called ? 1.3f : 1); m.RestUntil = _tick + (int)(rest * ISimView.TicksPerSecond);
@@ -274,7 +274,7 @@ public sealed partial class BattleSim
     /// <summary>A nest that goes wild or dies leaves the attack it was in. v0.3.1: its hold point goes with it (the others keep theirs).</summary>
     private void LeaveAttack(int i)
     {
-        if (_hive.Now is not { } a) return; var n = a.Nests.IndexOf(i); if (n < 0) return; if (_hive.HillNest == i) _hive.HillNest = _hive.HillLine = -1; // v0.3.3 (contract; v033-hill) a.Nests.RemoveAt(n); for (var k = n; k + 1 < a.HoldX.Length; k++) { a.HoldX[k] = a.HoldX[k + 1]; a.HoldZ[k] = a.HoldZ[k + 1]; }
+        if (_hive.Now is not { } a) return; var n = a.Nests.IndexOf(i); if (n < 0) return; if (_hive.HillNest == i) _hive.HillNest = _hive.HillLine = -1; /* v0.3.3 (contract; v033-hill). Join review: was a // comment that swallowed the removal */ a.Nests.RemoveAt(n); for (var k = n; k + 1 < a.HoldX.Length; k++) { a.HoldX[k] = a.HoldX[k + 1]; a.HoldZ[k] = a.HoldZ[k + 1]; }
     }
 
     /// <summary>v0.3.1 (03 2.C): an attack's losses reach what the Hive believes of the place, as a probe's do: its bugs lost for each of ours it knows there, against what it expected.</summary>
