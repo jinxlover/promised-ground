@@ -795,12 +795,14 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         // Loads and props share one list after the bodies: a load each, and up to eleven props a man (binoculars, three bars, a kit, the shovel's three boxes, three handles).
         LiveFrame(); // v0.3.1 (v031-melee): the live ragdolls step first (CrowdLive.cs)
-        _watch.Restart(); _loadCount = 0; _eye = frame.CameraPosition; if (_loads.Length < _used * 12 + 16 + _wreckN) { _loads = new CrowdPass.Body[_slots.Length * 12 + 16 + _wrecks.Length]; _loadKind = new int[_loads.Length]; } _pass.Room(_used + _loads.Length + 1); // and one more: the held view's body (HeldView)
+        _watch.Restart(); _loadCount = 0; _eye = frame.CameraPosition; if (_loads.Length < _used * 12 + 16 + _wreckN + PieceRoom) { _loads = new CrowdPass.Body[_slots.Length * 12 + 16 + _wrecks.Length + PieceRoom]; _loadKind = new int[_loads.Length]; } _pass.Room(_used + _loads.Length + 1); // and one more: the held view's body (HeldView); v031-ragdoll: and the torn pieces
+        if (_loadPiece.Length != _loads.Length) { _loadPiece = new int[_loads.Length]; Array.Fill(_loadPiece, -1); } // v031-ragdoll: which loads are torn pieces (CrowdLive.cs)
         Parallel.For(0, (_used + Chunk - 1) / Chunk, _place);
         for (var r = 0; r < _riderCount; r++) PlaceOne(_riders[r], true);
         PlaceWrecks(); // Build 5 (C11): the wrecks (CrowdVehicles.cs)
+        LivePieces(); // v0.3.1 (v031-ragdoll): torn pieces flying alone or at rest (CrowdLive.cs)
         LiveUpload(); // v0.3.1 (v031-melee): this frame's live rows to the card
-        _loadCount = Math.Min(_loadCount, _loads.Length); for (var l = 0; l < _loadCount; l++) _pass.Place(_used + l, _loadKind[l], in _loads[l], true);
+        _loadCount = Math.Min(_loadCount, _loads.Length); for (var l = 0; l < _loadCount; l++) { var shown = _pass.Place(_used + l, _loadKind[l], in _loads[l], true); LivePieceSeen(l, shown); }
         _fillMs += _watch.Elapsed.TotalMilliseconds; _watch.Restart(); _pass.Finish(_used + _loadCount); _listMs += _watch.Elapsed.TotalMilliseconds; _frames++;
     }
 
@@ -907,6 +909,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (kind.WheelPieces.Length > 0 && s.Act != Act.Dead) WheelsOf(in s, kind, in body); // v0.1.2 (vehiclelook): the wheels as pieces (CrowdRiding.cs)
         if ((s.Kind == _sower || s.Kind == _sowerDamaged && _sowerDamaged >= 0) && s.Act != Act.Dead) SowerParts(in s, in body); // Build 5: the Sower's rods and legs
         s.Shown = _pass.Place(i, legs && _legsOf[s.Kind] >= 0 ? _legsOf[s.Kind] : s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && !(kind.Human && CarryGood(in s, kind, in body)) && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body); // v0.1.2 (economy W1): goods by their own models
+        if (s.Live > 0) LiveRide(in s, in body); // v0.3.1 (v031-ragdoll): a limb torn off him, flying in his ragdoll (CrowdLive.cs)
         if (s.Shown && kind.Human && s.MoveWas != 0) Marks(in s, kind, in body); // v0.1.2 (kills W3): resin round his boots, paste over his chest (CrowdKills.cs)
         if (s.Shown && kind.Human && !legs) Weapon(in s, kind, in body); // v0.1.2 (humans W5): the laser in his hands, dead or alive (the held view has the driven man's)
         if (s.Shown && kind.Human && s.Act != Act.Dead)

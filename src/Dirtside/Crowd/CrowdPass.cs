@@ -30,6 +30,10 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
         public uint Lost, Look, Glow, Age;
     }
 
+    /// <summary>v0.3.1 (v031-ragdoll): a torn piece's bit in <see cref="Body.Lost"/> (bits 0-15 its parts, 16-27 the burns, so 31 is free): the body shows only the parts set in bits 0-15 and
+    /// no stump caps (crowd_common.glsl crowdLost, CrowdPart.LostPoint): a limb torn off a live ragdoll, drawn from his own pose.</summary>
+    public const uint PieceBit = 1u << 31;
+
     [StructLayout(LayoutKind.Sequential)]
     private struct Push { public Matrix4x4 ViewProj; public Vector4 Material, Tint; public int FirstRow, Joints, Between, Mask; public Vector4 Glow; }
     [StructLayout(LayoutKind.Sequential)]

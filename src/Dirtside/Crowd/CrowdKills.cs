@@ -74,7 +74,9 @@ public sealed partial class CrowdPart
 
     /// <summary>The C# twin of crowd_common.glsl crowdLost: whether a point of part <paramref name="part"/> is hidden on a body with lost bits <paramref name="lost"/>. 0..15: a part, hidden
     /// when lost; 16..31: the stump cap of part (n - 16), shown only when that part is lost; anything else (255: no part) is always shown.</summary>
-    public static bool LostPoint(uint part, uint lost) => part < 16 ? (lost >> (int)part & 1) != 0 : part < 32 && (lost >> (int)(part - 16) & 1) == 0;
+    public static bool LostPoint(uint part, uint lost) =>
+        (lost & CrowdPass.PieceBit) != 0 ? part < 16 ? (lost >> (int)part & 1) == 0 : part is < 32 or >= 48 || (lost >> (int)(part - 32) & 1) == 0 /* v0.3.1 (v031-ragdoll): a torn piece shows only its own parts and their turned caps */
+        : part < 16 ? (lost >> (int)part & 1) != 0 : part < 32 ? (lost >> (int)(part - 16) & 1) == 0 : part < 48 /* a turned cap: only on a torn piece */;
 
     /// <summary>The hold as a static sum, for checks: a bug at <paramref name="at"/> turned <paramref name="turn"/> of size <paramref name="size"/> holds him <paramref name="ahead"/> in
     /// front (its +X), <paramref name="lift"/> up and <paramref name="aside"/> to its right (its +Z), turned to face it.</summary>

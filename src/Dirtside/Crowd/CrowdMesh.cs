@@ -14,7 +14,8 @@ public struct CrowdPoint
     /// <summary>Four weights as bytes that sum to 255.</summary>
     public uint Weights;
     /// <summary>The part that takes this vertex with it when it is lost (bit of BodyView.PartsLost), 255 none. v0.1.2 (humans W5): 16 + a part's bit for a stump cap (a vertex with u below
-    /// -0.5, its part's bit in v: tools/blender/humans/build_gore.py), shown only when that part is lost (crowd_common.glsl crowdLost).</summary>
+    /// -0.5, its part's bit in v: tools/blender/humans/build_gore.py), shown only when that part is lost (crowd_common.glsl crowdLost). v0.3.1 (v031-ragdoll): 32 + a part's bit for the
+    /// same cap turned the other way (<see cref="CrowdLod.Pack"/>), shown only on a torn piece of a live ragdoll: it closes the limb's own end where it came off.</summary>
     public uint Part;
 }
 
@@ -48,7 +49,7 @@ public sealed record CrowdLod(CrowdPoint[] Points, CrowdSkin[] Skins, uint[] Ind
         var points = new List<CrowdPoint>(); var skins = new List<CrowdSkin>(); var indices = new List<uint>(); var runs = new List<CrowdRun>();
         foreach (var part in parts.OrderBy(p => model.Materials[p.Material].DoubleSided))
         {
-            var start = (uint)points.Count; runs.Add(new CrowdRun(part.Material, indices.Count, part.Indices.Length));
+            var start = (uint)points.Count; var run = runs.Count; runs.Add(new CrowdRun(part.Material, indices.Count, part.Indices.Length));
             var local = Reorder(part.Indices, part.Vertices.Length); var partOf = new uint[part.Vertices.Length];
             for (var i = 0; i < part.Vertices.Length; i++)
             {
@@ -73,7 +74,20 @@ public sealed record CrowdLod(CrowdPoint[] Points, CrowdSkin[] Skins, uint[] Ind
                     local[k] = copy;
                 }
             }
-            indices.AddRange(local.Select(i => i + start));
+            // v0.3.1 (v031-ragdoll): each stump cap again, turned the other way and facing out of the limb, part 32 + its bit: a torn piece (a live ragdoll's flying limb) shows it at
+            // its own cut (CrowdPart.WritePiece holds its corners to the piece), so the limb is closed where it came off. Nothing else ever shows it.
+            var back = new List<uint>(); var turned = new Dictionary<uint, uint>();
+            for (var t = 0; t + 2 < local.Length; t += 3)
+            {
+                uint a = Of(local[t]), b = Of(local[t + 1]), c = Of(local[t + 2]); if (a is < 16 or >= 32 || a != b || b != c) continue;
+                foreach (var k in (ReadOnlySpan<int>)[t, t + 2, t + 1])
+                {
+                    var vi = local[k]; if (!turned.TryGetValue(vi, out var copy)) { copy = (uint)(points.Count - start); turned[vi] = copy; points.Add(points[(int)(start + vi)] with { Part = a + 16 }); var sk = skins[(int)(start + vi)]; skins.Add(sk with { Normal = Flip(sk.Normal), Tangent = Flip(sk.Tangent) }); }
+                    back.Add(copy);
+                }
+            }
+            uint Of(uint vi) => points[(int)(start + vi)].Part;
+            indices.AddRange(local.Select(i => i + start)); indices.AddRange(back.Select(i => i + start)); runs[run] = runs[run] with { Count = local.Length + back.Count };
         }
         return new CrowdLod([.. points], [.. skins], [.. indices], [.. runs]);
     }
@@ -103,6 +117,12 @@ public sealed record CrowdLod(CrowdPoint[] Points, CrowdSkin[] Skins, uint[] Ind
         b.Sort((x, y) => y.W.CompareTo(x.W)); b[0].W += 255 - b[0].W - b[1].W - b[2].W - b[3].W; uint joints = 0, weights = 0;
         for (var i = 0; i < 4; i++) { joints |= (uint)b[i].J << i * 8; weights |= (uint)b[i].W << i * 8; }
         return (joints, weights);
+    }
+
+    /// <summary>A packed signed direction turned round (x, y, z; w kept).</summary>
+    private static uint Flip(uint packed)
+    {
+        var r = packed & 0xFF000000u; for (var i = 0; i < 3; i++) r |= (uint)(byte)(sbyte)Math.Clamp(-(sbyte)(byte)(packed >> i * 8), -127, 127) << i * 8; return r;
     }
 
     private static uint Signed(Vector4 v) => (uint)((byte)(sbyte)MathF.Round(Math.Clamp(v.X, -1, 1) * 127) | (byte)(sbyte)MathF.Round(Math.Clamp(v.Y, -1, 1) * 127) << 8

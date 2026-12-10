@@ -82,7 +82,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     public void OnTick(LiveContext c)
     {
-        _c = c; if (Level == 0) { SalveOnly(c); return; } _goreShown = true;
+        _c = c; if (Level == 0) { FromCrowd(c.Sim.Bodies); /* v031-ragdoll: taken, and dropped */ SalveOnly(c); return; } _goreShown = true;
         foreach (ref readonly var m in Crowd.MovedNow.Of(c.Sim)) Moved(m.Was, m.Now); // v0.3.1 (v031-regroup): a body moved to another place: what bleeds, slides or lies torn follows it
         _tick = (long)Math.Round(c.TickTime * ISimView.TicksPerSecond); _now = (float)c.TickTime; var watch = System.Diagnostics.Stopwatch.GetTimestamp(); Look(c);
         var bodies = c.Sim.Bodies; Array.Clear(_idAt);
@@ -91,7 +91,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
             var k = bodies[i].Id * 40503 & Ids - 1; var n = 0; while (_idAt[k] != 0 && n++ < 32) k = k + 1 & Ids - 1;
             if (n < 32) { _idKey[k] = bodies[i].Id; _idAt[k] = i + 1; }
         }
-        _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Bleed(bodies); Slide(bodies);
+        _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Bleed(bodies); Slide(bodies); FromCrowd(bodies); // v031-ragdoll: the live ragdolls' pieces handed back
         var war = c.Sim as IWar; foreach (ref readonly var h in c.Sim.Happenings) { if (_demo is not null && h.Kind is not HappeningKind.Ground) continue; if (war is not null && war.Hides(h)) { if (h.Kind == HappeningKind.Death) Unseen(h); continue; } Happen(h, bodies); } // Build 5 (item 14): no blood of what nobody of ours watches
         if (war is not null && _tick % 10 == 0) SeenNow(war);
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
@@ -197,11 +197,38 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private void PartOff(in Victim v, in Happening h)
     {
         var dir = Direction(h.From, out var strength); Place(v, h.What, out var at, out var side); var s = MathF.Sqrt(v.Size);
-        Part(v, h.What, dir * MathF.Min(strength, 14f) * 0.35f + side * 2.2f + Vector3.UnitY * _roll.Range(2f, 4.5f), 1f);
+        if (!(v.Human && Crowd.CrowdPart.Current?.TornLive(h.Body) == true)) Part(v, h.What, dir * MathF.Min(strength, 14f) * 0.35f + side * 2.2f + Vector3.UnitY * _roll.Range(2f, 4.5f), 1f); // v031-ragdoll: a live ragdoll's limb flies in his ragdoll, drawn by the crowd: not a second, rigid one
         Spray(at, side + Vector3.UnitY * 0.5f + dir * 0.6f, 0.55f, (int)(20 * v.Worth) + 2, 2f, 6.5f, 0.007f * s, 0.028f * s, v.Time, v.Human);
         for (var n = (int)(4 * v.Worth) + 1; n > 0; n--)
             String(at, side + Vector3.UnitY, (side + dir * 0.5f + _roll.Ball() * 0.5f + Vector3.UnitY * 0.4f) * _roll.Range(2f, 5f), 0.017f * s, v.Time, _roll.Range(0.5f, 0.9f), v.Human);
         Bleeds(v, at.Y - v.At.Y, 2.6f, 1f, true, side);
+    }
+
+    // ------------------------------------------------------------------ v031-ragdoll: what the live ragdolls hand back
+
+    private readonly Crowd.CrowdPart.RestingPiece[] _restIn = new Crowd.CrowdPart.RestingPiece[256]; private readonly Crowd.CrowdPart.LostLimb[] _untornIn = new Crowd.CrowdPart.LostLimb[256];
+
+    /// <summary>A live ragdoll's torn pieces given back by the crowd (a still taken for another, or a slot wanted while they flew): each becomes the rigid piece from the man's gore file,
+    /// placed exactly as his ragdoll last had it, moving as it moved. And tears his ragdoll could not take after all: their rigid piece flies as any torn limb's. Nothing at gore Off.</summary>
+    private void FromCrowd(ReadOnlySpan<BodyView> bodies)
+    {
+        if (Crowd.CrowdPart.Current is not { } crowd) return; var n = crowd.TakeRest(_restIn); var u = crowd.TakeUntorn(_untornIn); if (Level == 0) return;
+        for (var i = 0; i < n; i++)
+        {
+            ref readonly var r = ref _restIn[i]; if ((uint)r.SimKind >= (uint)_c.Sim.Kinds.Count) continue; var info = _c.Sim.Kinds[r.SimKind];
+            if (_pieces.For(crowd.GoreName(r.Kind) ?? info.Name, crowd.PartsOf(r.SimKind) ?? ManParts) is not { } mine || (uint)r.Part >= (uint)mine.Parts.Length || mine.Parts[r.Part] < 0) continue;
+            var shape = mine.Parts[r.Part]; var piece = _pieces.Shapes.All[shape]; var middle = piece.Home ?? piece.Middle; // its middle in the body's bind space
+            var shell = crowd.CoatOf(r.SimKind, r.Born) is { } coat ? Pack(coat, 0.85f) : 0u;
+            _pieces.Throw(shape, r.At + Vector3.Transform(middle * r.Size, r.Turn), r.Turn, r.Speed, Vector3.Zero, r.Size, shell, 0.3f, r.Speed.LengthSquared() > 0.25f ? 0.5f : 0f, true, _now);
+        }
+        for (var i = 0; i < u; i++)
+        {
+            var at = Index(_untornIn[i].Body); if (at < 0 || at >= bodies.Length) continue; ref readonly var b = ref bodies[at]; var info = _c.Sim.Kinds[b.Kind]; if (info.IsPlace) continue; float x = (float)b.X, z = (float)b.Z;
+            var v = new Victim { Kind = b.Kind, Info = info, Human = info.Side == Side.Humans, Size = info.Side == Side.Humans ? 0.8f : info.Height / 1.3f, Yaw = b.Yaw, At = new Vector3(x, _ground.At(x, z), z), Time = _now, Worth = Worth(x, z), Body = b.Id, Born = b.Born != 0 ? b.Born : b.Id, Parts = info.Parts,
+                Shell = _shells[b.Kind] is { Length: > 0 } shells ? shells[Math.Min(b.Look, shells.Length - 1)] : 0 };
+            if (v.Human) { v.Parts = crowd.PartsOf(b.Kind) ?? ManParts; if (crowd.CoatOf(b.Kind, b.Id) is { } coat) v.Shell = Pack(coat, 0.85f); }
+            Place(v, _untornIn[i].Part, out _, out var side); Part(v, _untornIn[i].Part, side * 2.2f + Vector3.UnitY * _roll.Range(2f, 4.5f), 1f);
+        }
     }
 
     private void Death(in Victim v, in Happening h)

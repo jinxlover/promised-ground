@@ -48,29 +48,10 @@ static void Save(AnimClip clip, string path, Skeleton skin)
 public static class KillBake
 {
     public const float Fps = 30f;
-    /// <summary>How each move takes hold of him: (his bone, the bug's socket) pairs while held; obstacles: the bug's joints that strike him as boxes (half size m). Unlisted: his chest
-    /// in the bug's left grip. The rules' tears name parts; here they are bones (either arm or leg: the left one; torn limbs are written held, so the side doesn't show).</summary>
-    public static readonly Dictionary<string, ((string Bone, string Socket)[] Pins, (string Joint, float Half)[] Strike)> Ways = new()
-    {
-        ["blade_shears"] = ([("RightForeArm", "grip_r"), ("Spine2", "grip_l")], []), ["blade_lip"] = ([("Spine2", "grip_l"), ("Neck", "grip_r")], [("head", 0.18f)]), ["blade_jaws"] = ([("Spine2", "jaw")], []),
-        ["blade_tug"] = ([("LeftForeArm", "grip_l"), ("RightLeg", "partner")], []), ["blade_pin"] = ([("Spine2", "grip_r"), ("LeftLeg", "grip_l")], []),
-        ["shield_throw"] = ([("Hips", "grip_l"), ("Spine2", "grip_r")], []), ["shield_rim"] = ([], [("arm_l_c", 0.35f), ("arm_r_c", 0.35f)]), ["shield_dig"] = ([("Hips", "grip_l"), ("Spine2", "grip_r")], []),
-        ["tunnel_furrow"] = ([("Spine2", "grip_r")], [("head", 0.9f)]), ["tunnel_tear"] = ([("Spine2", "grip_l"), ("Hips", "grip_r")], []), ["tunnel_stamp"] = ([], [("leg_l1_d", 0.45f)]),
-        ["tunnel_shake"] = ([("Spine2", "jaw")], []), ["psy_snatch"] = ([("Spine2", "grip_l"), ("Spine", "grip_r")], []), ["psy_spread"] = ([("LeftForeArm", "grip_l"), ("RightForeArm", "grip_r")], []),
-        ["psy_lift"] = ([("Spine2", "grip_l"), ("Neck", "jaw")], []), ["psy_hold"] = ([("Spine2", "grip_l"), ("RightForeArm", "grip_r")], []), ["glue_pull"] = ([("LeftForeArm", "jaw")], []),
-        ["glue_seal"] = ([], []), ["glue_twist"] = ([("LeftLeg", "jaw")], []), ["glue_drag"] = ([("Spine2", "jaw")], []), ["flame_embrace"] = ([("Spine2", "grip_l"), ("Spine", "grip_r")], []),
-        ["flame_jaws"] = ([("Spine2", "jaw")], []), ["mason_swat"] = ([], [("arm_r_c", 0.3f)]), ["mason_plaster"] = ([], [("arm_l_c", 0.25f), ("arm_r_c", 0.25f)]),
-        ["mason_scoop"] = ([("Hips", "grip_l"), ("Spine2", "grip_r")], []), ["biter_snip"] = ([("LeftForeArm", "jaw")], []), ["biter_hock"] = ([("LeftLeg", "jaw")], []), ["biter_drag"] = ([("Spine2", "jaw")], []),
-        ["guard_crush"] = ([("Spine2", "grip_l")], [("head", 0.45f)]), ["guard_toss"] = ([("Hips", "grip_l"), ("Spine2", "grip_r")], []), ["guard_jaws"] = ([("Spine2", "jaw")], []),
-        ["guard_gore"] = ([("Spine2", "grip_l")], [("head", 0.4f)]),
-        // v0.3.1 (v031-melee, plan 07 A.7, B.4): the big bugs' mauls (the jaws take him; a foreleg pins him for the rend) and the small bugs' packs (each partner's own grip, from its
-        // spot beside the main bug: kills.json partnerAhead/Aside, partner2Ahead/Aside, where the rules walk it).
-        ["tunnel_maul"] = ([("Spine2", "jaw"), ("Hips", "grip_l")], []), ["tunnel_rend"] = ([("Hips", "grip_l"), ("Spine2", "jaw")], [("leg_l1_d", 0.45f)]),
-        ["shield_maul"] = ([("Hips", "grip_l"), ("Spine2", "grip_r")], [("arm_r_c", 0.35f)]), ["guard_maul"] = ([("Spine2", "jaw"), ("Hips", "grip_l")], []),
-        ["blade_pack"] = ([("LeftForeArm", "grip_l"), ("RightForeArm", "partner"), ("LeftLeg", "partner2")], []), ["biter_pair"] = ([("Spine2", "jaw"), ("Hips", "partner")], []),
-    };
+    /// <summary>How each move takes hold of him: the shared pin table (src/Dirtside/Anim/KillPins.cs, v0.3.1: the live ragdolls use the same rows).</summary>
+    public static Dictionary<string, ((string Bone, string Socket)[] Pins, (string Joint, float Half)[] Strike)> Ways => KillPins.Ways;
 
-    public static string Bone(string part) => part switch { "arm" or "arm_l" => "LeftArm", "arm_r" => "RightArm", "leg" or "leg_l" => "LeftUpLeg", "leg_r" => "RightUpLeg", "head" => "Neck", "halves" => "Spine", _ => "" };
+    public static string Bone(string part) => KillPins.Bone(part);
 
     public readonly record struct Baked(AnimClip Clip, AnimClip? Lower, (float Ahead, float Lift, float Aside)? Hold);
 
@@ -86,7 +67,7 @@ public static class KillBake
             var point = root.TryGetProperty(name, out var e) ? new Vector3(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle()) : Vector3.Zero; return bp[j] + Vector3.Transform(point, bq[j]);
         }
         Matrix4x4 JointAt(string joint, float t) { Pose.Sample(clip, Math.Clamp(t, 0, clip.Length), bugPose); Ragdoll.WorldJoints(bug, bugPose, bq, bp); var j = Array.IndexOf(bug.Names, joint); var w = Matrix4x4.CreateFromQuaternion(bq[j]); w.Translation = bp[j]; return w; }
-        var grip = Math.Clamp(m.SaveWindow * 0.35f, 0.12f, 0.45f); var release = m.ThrowSpeed > 0 ? m.ThrowAt : m.Length; var way = Ways.TryGetValue(m.Name, out var w0) ? w0 : ([("Spine2", "grip_l")], []);
+        var grip = KillPins.Grip(m); var release = KillPins.Release(m); var way = KillPins.Of(m.Name);
         // His frame: at the hold, facing the bug (his +X is the bug's -X). The hold comes from the first grip at the grip beat when asked (--holds), else from kills.json.
         var stance = new Pose(man.Names.Length); var before = new Pose(man.Names.Length); const float dt = 1f / 30f; Pose.Sample(stand, 0.4f, stance); Pose.Sample(stand, 0.4f - dt, before);
         var mq = new Quaternion[man.Names.Length]; var mp = new Vector3[man.Names.Length]; Ragdoll.WorldJoints(man, stance, mq, mp);

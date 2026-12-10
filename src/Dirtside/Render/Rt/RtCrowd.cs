@@ -208,7 +208,7 @@ public sealed unsafe class RtCrowd : IDisposable
     public static uint[] SolidIndices(CrowdLod lod)
     {
         var kept = new List<uint>(lod.Indices.Length);
-        for (var t = 0; t + 2 < lod.Indices.Length; t += 3) { if (lod.Points[lod.Indices[t]].Part is >= 16 and < 32) continue; kept.Add(lod.Indices[t]); kept.Add(lod.Indices[t + 1]); kept.Add(lod.Indices[t + 2]); }
+        for (var t = 0; t + 2 < lod.Indices.Length; t += 3) { if (lod.Points[lod.Indices[t]].Part is >= 16 and < 48) continue; /* v031-ragdoll: and the turned caps (torn pieces only) */ kept.Add(lod.Indices[t]); kept.Add(lod.Indices[t + 1]); kept.Add(lod.Indices[t + 2]); }
         return [.. kept];
     }
 
@@ -358,6 +358,7 @@ public sealed unsafe class RtCrowd : IDisposable
         for (var i = 0; i < count; i++)
         {
             var key = keys[i]; if (key == None || _stamp[i] == _frame) continue; var k = key / Lods;
+            if ((bodies[i].Lost & Dirtside.Crowd.CrowdPass.PieceBit) != 0) continue; // v0.3.1 (v031-ragdoll): a torn piece has no posed mesh of its own (only a hero is skinned exactly, crowdLost and all)
             if (_kinds[k].Joints == 1) { if (_rigid[k] == 0 || _kinds[k].Radius * bodies[i].Place.W < SmallestRigid) continue; }
             else if (_poses[k] is null) continue;
             _list[n++] = i;

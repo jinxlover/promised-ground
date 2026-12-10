@@ -88,8 +88,12 @@ public sealed partial class BattleData
     public sealed record WoundAim(float Arm = 0, float Leg = 0, float Body = 0, float Head = 0, float Rifle = 0);
 
     // ---- planet.json ragdoll (plan 07 D.2): the picture only.
+    /// <summary>v031-ragdoll: Patch, PatchSpacing: the ground under each live ragdoll, a height field of so many samples a side so far apart (m), filled from the drawn ground (trenches
+    /// and craters too); Pieces: torn limbs kept as ragdoll pieces at once (flying or lying); PinClose: seconds a bug's grip takes to close on the point it holds; Thrash, ThrashEvery: how
+    /// hard (rad/s) a living man held by a bug flails his limbs, and how often he changes how.</summary>
     public sealed record RagdollData(int Most = 48, float Near = 150, float Rate = 60, int Threads = 2, float Follow = 40, float FollowDamp = 8, float Settle = 0.15f, float SettleFor = 0.6f,
-        float Longest = 8, int Stills = 2048, float Blend = 0.35f, float Effort = 0.35f, float Living = 0.2f, float GroundBox = 10, int Boxes = 32, int Others = 64);
+        float Longest = 8, int Stills = 2048, float Blend = 0.35f, float Effort = 0.35f, float Living = 0.2f, int Patch = 64, float PatchSpacing = 0.16f, int Boxes = 32, int Others = 64,
+        /* v031-ragdoll */ int Pieces = 256, float PinClose = 0.25f, float Thrash = 5, float ThrashEvery = 0.25f, int Fills = 6, float PatchRange = 16, float PatchEdge = 0.45f);
 
     /// <summary>bodies.json backs: a bug kind's back point (metres ahead of its middle, up from the ground) where a Medbug clings; rules, table and picture all use it.</summary>
     public sealed record BackPoint(string Name, float Ahead = 0, float Up = 0);
