@@ -170,13 +170,13 @@ public sealed partial class CrowdPart
 
     /// <summary>v031-ragdoll: whether a man's part torn now (a PartOff) comes away in his live ragdoll as a piece the crowd draws, so the gore throws no rigid one. The same test the crowd
     /// makes as it takes the tear (<see cref="LiveTick"/>); a tear it then can't make is handed back (<see cref="TakeUntorn"/>).</summary>
-    public bool TornLive(int body) => _live is not null && _goreLevel > 0 && Find(body) is >= 0 and var i && _slots[i].Live > 0;
+    public bool TornLive(int body) { LiveJoin(); return _live is not null && _goreLevel > 0 && Find(body) is >= 0 and var i && _slots[i].Live > 0; }
 
     /// <summary>v0.3.2 (v032-ragdoll): the same for any body and part: a man's as <see cref="TornLive(int)"/>; a falling bug's limb or head that is still in its ragdoll comes away from where
     /// the ragdoll has it (the crowd hands it to the gore: <see cref="TakeRest"/>), so the gore throws none from where the rules have the bug.</summary>
     public bool TornLive(int body, int part)
     {
-        if (_live is not { } live || _goreLevel == 0 || Find(body) is not (>= 0 and var i)) return false; ref readonly var s = ref _slots[i];
+        LiveJoin(); if (_live is not { } live || _goreLevel == 0 || Find(body) is not (>= 0 and var i)) return false; ref readonly var s = ref _slots[i];
         if (s.Live > 0) return true; if (s.Live == 0) return false; var r = -s.Live - 1; return live.BugHas(r, live.BugPartBody(r, part));
     }
 
@@ -203,7 +203,7 @@ public sealed partial class CrowdPart
     /// <summary>Each frame, first in Fill (one thread): who starts and stops, the tears, the holds, the obstacles and the world's step.</summary>
     private void LiveFrame()
     {
-        LiveMake(); if (_live is not { } live) { _liveTearN = 0; _liveDugN = 0; _liveDugAll = false; return; } live.Tune(RagdollNumbers(_c)); _parity ^= 1; var now = _c.Time; var dt = double.IsNaN(_liveTime) ? 0 : (float)Math.Clamp(now - _liveTime, 0, 0.1); _liveTime = now; _liveDt = dt;
+        LiveJoin(); LiveMake(); if (_live is not { } live) { _liveTearN = 0; _liveDugN = 0; _liveDugAll = false; return; } live.Tune(RagdollNumbers(_c)); _parity ^= 1; var now = _c.Time; var dt = double.IsNaN(_liveTime) ? 0 : (float)Math.Clamp(now - _liveTime, 0, 0.1); _liveTime = now; _liveDt = dt;
         for (var r = 0; r < _liveMost; r++) if (_liveFree[r] > 0) _liveFree[r] -= dt;
         for (var d = 0; d < _liveDugN; d++) live.Changed(_liveDug[d].X, _liveDug[d].Z, _liveDug[d].R); _liveDugN = 0; if (_liveDugAll) { live.ChangedAll(); _liveDugAll = false; }
         if (_goreLevel == 0) PiecesOff(live); // gore Off: no torn piece is drawn or kept (the men are drawn whole)
@@ -264,8 +264,50 @@ public sealed partial class CrowdPart
             float x = (float)p.X, z = (float)p.Z, big = MathF.Max(info.Radius, MathF.Max(info.HalfWide, info.HalfDeep)); if (x < x0 - reach - big || x > x1 + reach + big || z < z0 - reach - big || z > z1 + reach + big || !CellNear(x, z, reach + big + 4)) continue;
             _liveBoxes[nb++] = (new Vector3(x, _c.Sim.Ground(x, z) + info.Height * 0.5f, z), _liveBoxOf[p.Kind], Facing(p.Yaw));
         }
-        live.Obstacles(_liveBoxes.AsSpan(0, nb), _liveCaps.AsSpan(0, nc), dt); live.Step(dt);
+        live.Obstacles(_liveBoxes.AsSpan(0, nb), _liveCaps.AsSpan(0, nc), dt); _liveDue = live.StepPrepare(dt); // v0.3.3 (v033-perf C1): the world's steps run beside the card (LiveStart)
     }
+
+    // ---- v0.3.3 (v033-perf C1): the ragdolls' physics step beside the card. The frame reads every pose and uploads the rows first (Fill), then the step runs on its own thread while
+    // the card draws; the next call into the world waits for it (LiveJoin): this frame's OnTick, LiveFrame, the gore's TornLive, Dispose. Ragdolls are drawn a frame behind their physics
+    // (the picture only: the rules never read them). Any new entry into _live must call LiveJoin first.
+
+    private Thread? _liveThread; private readonly AutoResetEvent _liveGo = new(false); private readonly ManualResetEventSlim _liveDone = new(true);
+    private volatile bool _liveQuit; private bool _liveDue, _liveRunning; private Exception? _liveError; private double _liveStepMs, _liveWaitMs; private int _liveRuns;
+
+    /// <summary>After the frame has read the poses and uploaded the rows: the step prepared in LiveFrame starts on the ragdolls' thread (made once, the first time).</summary>
+    private void LiveStart()
+    {
+        if (!_liveDue || _live is null) { _liveDue = false; return; } _liveDue = false;
+        if (_liveThread is null) { _liveThread = new Thread(LiveLoop) { IsBackground = true, Name = "ragdolls" }; _liveThread.Start(); }
+        _liveDone.Reset(); _liveRunning = true; _liveGo.Set();
+    }
+
+    private void LiveLoop()
+    {
+        while (true)
+        {
+            _liveGo.WaitOne(); if (_liveQuit) return;
+            try { _live?.StepRun(); } catch (Exception e) { _liveError = e; } finally { _liveDone.Set(); }
+        }
+    }
+
+    /// <summary>Waits for the step under way, if any (on the picture's thread). A step that failed lets every ragdoll go here: the men keep their baked falls.</summary>
+    private void LiveJoin()
+    {
+        if (!_liveRunning) return; var t = System.Diagnostics.Stopwatch.GetTimestamp(); _liveDone.Wait(); _liveRunning = false;
+        _liveWaitMs += System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds; _liveRuns++; if (_live is not { } live) return; _liveStepMs += live.LastStepMs;
+        var why = _liveError is { } e ? $"live ragdolls: the step failed ({e.GetType().Name}: {e.Message}); they are let go" : live.TakeFailure(); _liveError = null;
+        if (why is not null) { Console.WriteLine($"crowd: {why}"); live.ReleaseAll(); }
+    }
+
+    /// <summary>The ragdolls' thread ends (the crowd goes): after the last step.</summary>
+    private void LiveEndThread()
+    {
+        LiveJoin(); if (_liveThread is { } t) { _liveQuit = true; _liveGo.Set(); t.Join(2000); _liveThread = null; }
+    }
+
+    /// <summary>For the frame-time line: the step's own time beside the card and how long the frame waited for it, a step on average.</summary>
+    private string LiveTimes => _liveRuns == 0 ? "" : FormattableString.Invariant($"; ragdolls: step {_liveStepMs / _liveRuns:F2} ms beside the card, waited {_liveWaitMs / _liveRuns:F2} ms");
 
     /// <summary>A man a bug holds in kill move <paramref name="m"/> (number <paramref name="mi"/>): his pins follow the bug's sockets (its partners' for a pack move) from the grip beat until
     /// the release; the bug's striking limbs are boxes; the bug and its partners are no obstacles. Returns the boxes used so far.</summary>

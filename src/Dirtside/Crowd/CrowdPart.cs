@@ -276,7 +276,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     public void Dispose()
     {
-        _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); if (_c.Renderer.Held == _heldView) _c.Renderer.Held = null; _pass.Dispose(); _live?.Dispose(); _live = null; /* v0.3.1: after the pass (the frame in flight is done) */ if (Current == this) Current = null;
+        _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); if (_c.Renderer.Held == _heldView) _c.Renderer.Held = null; _pass.Dispose(); LiveEndThread(); /* v0.3.3 (v033-perf C1) */ _live?.Dispose(); _live = null; _liveGo.Dispose(); _liveDone.Dispose(); /* v0.3.1: after the pass (the frame in flight is done) */ if (Current == this) Current = null;
     }
 
     /// <summary>
@@ -306,7 +306,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         {
             var d = _pass.Drawn; return FormattableString.Invariant($"{_used - _freeCount} bodies; tick {_tickMs / Math.Max(1, _ticks):F2} ms, frame: bodies {_fillMs / Math.Max(1, _frames):F2} ms, lists {_listMs / Math.Max(1, _frames):F2} ms; ")
                 + $"camera {d[0].Bodies} bodies {d[0].Triangles / 1000}k triangles, shadows {string.Join(" / ", d.Skip(1).Select(x => $"{x.Bodies} {x.Triangles / 1000}k"))}"
-                + (_pass.RayCrowd is { } r ? FormattableString.Invariant($"; rays: {r.LastProxies} posed, {r.LastRigid} rigid, {r.LastHeroes} exact ({r.LastHeroTriangles / 1000}k triangles), {r.LastDropped} left out, {r.LastMs:F2} ms, {r.PoseMeshes} posed meshes kept") : ""); // RT
+                + (_pass.RayCrowd is { } r ? FormattableString.Invariant($"; rays: {r.LastProxies} posed, {r.LastRigid} rigid, {r.LastHeroes} exact ({r.LastHeroTriangles / 1000}k triangles), {r.LastDropped} left out, {r.LastMs:F2} ms, {r.PoseMeshes} posed meshes kept") : "") /* RT */ + LiveTimes; // v0.3.3 (v033-perf C1)
         }
     }
 
@@ -355,6 +355,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         if (_ticks == 0) _gore = c.Renderer.Opaque.Any(p => p.GetType().Namespace == "Dirtside.Gore");
         Dt = OneTick * Math.Clamp(c.Span, 1, 64); // v0.3.3 (v033-perf 4a)
+        LiveJoin(); // v0.3.3 (v033-perf C1): bodies come and go below (a live slot is let go): the ragdolls' step is done first
         _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _liftedCount = 0; _shedCount = 0; _goreLevel = _gore ? Gore.GorePart.Level : 0; _heaps.Begin(c.Camera.Focus.X + c.OriginX, c.Camera.Focus.Z + c.OriginZ); _stirredCount = 0; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
         foreach (ref readonly var m in MovedNow.Of(c.Sim)) { var was = Find(m.Was); if (was >= 0 && Find(m.Now) < 0) Rekey(was, m.Now); } // v0.3.1 (v031-regroup): a body moved to another place keeps its slot
         for (var i = 0; i < _bodyCount; i++)
@@ -829,6 +830,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         PlaceWrecks(); // Build 5 (C11): the wrecks (CrowdVehicles.cs)
         LivePieces(); // v0.3.1 (v031-ragdoll): torn pieces flying alone or at rest (CrowdLive.cs)
         LiveUpload(); // v0.3.1 (v031-melee): this frame's live rows to the card
+        LiveStart(); // v0.3.3 (v033-perf C1): every pose is read: the ragdolls' physics steps beside the card (CrowdLive.cs)
         _loadCount = Math.Min(_loadCount, _loads.Length); for (var l = 0; l < _loadCount; l++) { var shown = _pass.Place(_used + l, _loadKind[l], in _loads[l], true); LivePieceSeen(l, shown); }
         _fillMs += _watch.Elapsed.TotalMilliseconds; _watch.Restart(); _pass.Finish(_used + _loadCount); _listMs += _watch.Elapsed.TotalMilliseconds; _frames++;
     }

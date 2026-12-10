@@ -528,8 +528,34 @@ public sealed partial class RagdollLive : IDisposable
     /// middle to the rules' place and sweeps the pins toward their sockets.</summary>
     public void Step(float seconds)
     {
-        if (_disposed || InUse + BugInUse == 0 || !(seconds > 0)) { _owed = 0; return; } var rate = Math.Clamp(_n.Rate, 15, 240); var h = 1f / rate; _owed = MathF.Min(_owed + seconds, 4 * h);
-        Grounds(seconds); var steps = (int)(_owed / h); var close = MathF.Max(1e-3f, _n.PinClose);
+        if (!StepPrepare(seconds)) return; StepRun(); if (TakeFailure() is { } why) { GameLogSay(why); ReleaseAll(); }
+    }
+
+    /// <summary>v0.3.3 (v033-perf C1): the first half of <see cref="Step"/>, on the thread that owns the picture while the rules stand still: what is owed, and the grounds (they read
+    /// the rules' ground). False: nothing to step this frame.</summary>
+    public bool StepPrepare(float seconds)
+    {
+        _runSteps = 0; if (_disposed || InUse + BugInUse == 0 || !(seconds > 0)) { _owed = 0; return false; } var rate = Math.Clamp(_n.Rate, 15, 240); var h = 1f / rate; _owed = MathF.Min(_owed + seconds, 4 * h);
+        Grounds(seconds); _runH = h; _runSeconds = seconds; _runSteps = (int)(_owed / h); return true;
+    }
+    private float _runH, _runSeconds; private int _runSteps; private string? _failure;
+    /// <summary>v0.3.3 (v033-perf C1): how long the last <see cref="StepRun"/> took (ms).</summary>
+    public double LastStepMs { get; private set; }
+    /// <summary>v0.3.3 (v033-perf C1): why the last step failed (Jolt's own word), once; the caller lets every ragdoll go on its own thread.</summary>
+    public string? TakeFailure() { var f = _failure; _failure = null; return f; }
+
+    /// <summary>
+    /// v0.3.3 (v033-perf C1): the second half of <see cref="Step"/>: the world's steps, the pulls and pins, the calm. It touches only the physics world and the slots' own numbers,
+    /// never the rules, so it may run on another thread while the card draws, as long as nothing else calls into this world until it is done (CrowdPart.LiveJoin).
+    /// </summary>
+    public void StepRun()
+    {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp(); try { StepWorld(); } finally { LastStepMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds; }
+    }
+
+    private void StepWorld()
+    {
+        if (_disposed || _runSteps <= 0 && !(_runSeconds > 0)) return; var h = _runH; var steps = _runSteps; var seconds = _runSeconds; _runSteps = 0; _runSeconds = 0; var close = MathF.Max(1e-3f, _n.PinClose);
         for (var k = 0; k < steps; k++)
         {
             _owed -= h; var along = (k + 1f) / steps;
@@ -546,7 +572,7 @@ public sealed partial class RagdollLive : IDisposable
                 var pull = (want - pos) * _n.Follow - v * (_n.FollowDamp * 0.1f); if (!aloft) pull.Y = 0; v += pull * h; if (float.IsFinite(v.X + v.Y + v.Z)) _bodies.SetLinearVelocity(id, V(v));
             }
             SpringBugs(h); // v0.3.2 (v032-ragdoll)
-            var error = _system.Update(h, 1, _temp, _jobs); if (error != default) { GameLogSay($"live ragdolls: Jolt reported {error}; they are let go"); ReleaseAll(); return; }
+            var error = _system.Update(h, 1, _temp, _jobs); if (error != default) { _failure = $"live ragdolls: Jolt reported {error}; they are let go"; return; } // v0.3.3: let go by the caller, on its own thread
         }
         foreach (var s in _slots)
         {
