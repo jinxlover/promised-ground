@@ -78,14 +78,14 @@ public sealed partial class BattleSim
         var count = spots?.Length ?? 1; float firstX = 0, firstZ = 0;
         for (var k = 0; k < count; k++)
         {
-            float lx = 0, lz = -(MathF.Max(d.HalfWide, d.HalfDeep) + 50); if (spots is not null && spots[k] is { Length: >= 2 } p) { lx = p[0]; lz = p[1]; }
+            float lx = 0, lz = -(MathF.Max(d.HalfWide, d.HalfDeep) + MathF.Max(0, ag.Gap)); if (spots is not null && spots[k] is { Length: >= 2 } p) { lx = p[0]; lz = p[1]; }
             float wx = ship.X + lx * c + lz * s, wz = ship.Z - lx * s + lz * c; if (k == 0) { firstX = wx; firstZ = wz; }
             if (SpotFree(d, wx, wz, yaw)) { x = wx; z = wz; return; }
         }
         var step = MathF.Max(1, ag.Step);
         for (var k = 0; k < count; k++)
         {
-            float lx = 0, lz = -(MathF.Max(d.HalfWide, d.HalfDeep) + 50); if (spots is not null && spots[k] is { Length: >= 2 } p) { lx = p[0]; lz = p[1]; }
+            float lx = 0, lz = -(MathF.Max(d.HalfWide, d.HalfDeep) + MathF.Max(0, ag.Gap)); if (spots is not null && spots[k] is { Length: >= 2 } p) { lx = p[0]; lz = p[1]; }
             float cx = ship.X + lx * c + lz * s, cz = ship.Z - lx * s + lz * c;
             for (var r = step; r <= ag.Search + 0.01f; r += step)
                 for (var n = 0; n < 12; n++) { var a = n * MathF.Tau / 12; float wx = cx + MathF.Sin(a) * r, wz = cz + MathF.Cos(a) * r; if (SpotFree(d, wx, wz, yaw)) { x = wx; z = wz; return; } }
@@ -93,16 +93,16 @@ public sealed partial class BattleSim
         x = firstX; z = firstZ;
     }
 
-    /// <summary>A section may land here without crushing anything the player could keep clear: on the map, on ground it fits, off the ore, and meeting no building that stands (lines, piles
-    /// and the Hive's works too).</summary>
+    /// <summary>A section may land here without crushing anything the player could keep clear: on the map, on ground it fits, off the ore, and meeting no building that stands (piles and
+    /// the Hive's works too). Trench, wire and pipe lines don't count: they may be drawn across a kept spot and are never crushed (<see cref="SectionLands"/>).</summary>
     private bool SpotFree(BattleData.BuildingData d, float x, float z, float yaw)
     {
         var r = MathF.Max(d.HalfWide, d.HalfDeep); if (MathF.Abs(x) > _g.Half - r - 10 || MathF.Abs(z) > _g.Half - r - 10) return false;
         if (!_g.Fits(Box(d, x, z, yaw), _d.Builders.Steep * 2, out _)) return false; if (FootOnOre(d, x, z, yaw)) return false;
         foreach (var s in _w!.Buildings)
         {
-            if (s.Ruin) continue; var k = KindOf(s); var reach = s.Long > 0 ? s.Long * 0.5f + MathF.Max(k.HalfWide, k.HalfDeep) : MathF.Max(k.HalfWide, k.HalfDeep);
-            if (Meets(d, x, z, yaw, s.X, s.Z, reach + 1.5f)) return false;
+            if (s.Ruin || s.Long > 0) continue; var k = KindOf(s); if (Lined(k)) continue;
+            if (Meets(d, x, z, yaw, s.X, s.Z, MathF.Max(k.HalfWide, k.HalfDeep) + 1.5f)) return false;
         }
         return true;
     }
@@ -156,9 +156,9 @@ public sealed partial class BattleSim
         var w = _w!; var kind = w.AgeKind; if ((uint)kind >= (uint)_d.Buildings.Length) { ClearAge(w); return; } var d = _d.Buildings[kind]; var ag = Ag; float x = w.AgeX, z = w.AgeZ, yaw = w.AgeYaw;
         if (!Room() && !force) return; var r = MathF.Max(d.HalfWide, d.HalfDeep);
         Crush(x, z, r + MathF.Max(0, ag.CrushOut), 0, 0.5f);
-        foreach (var s in w.Buildings) // what stands under its walls is flattened, ours too (the crush hurts only the Hive's)
+        foreach (var s in w.Buildings) // what stands under its walls is flattened, ours too (the crush hurts only the Hive's); trench, wire and pipe lines are left (they may cross a kept spot)
         {
-            if (s.Ruin || s == w.Ship || s == w.Hive) continue; var k = KindOf(s); var reach = s.Long > 0 ? s.Long * 0.5f : MathF.Max(k.HalfWide, k.HalfDeep) * 0.5f;
+            if (s.Ruin || s == w.Ship || s == w.Hive || s.Long > 0) continue; var k = KindOf(s); if (Lined(k)) continue; var reach = MathF.Max(k.HalfWide, k.HalfDeep) * 0.5f;
             if (Meets(d, x, z, yaw, s.X, s.Z, MathF.Max(0.5f, reach))) Wreck(s);
         }
         var burnt = r * MathF.Max(0, ag.Scorch);
