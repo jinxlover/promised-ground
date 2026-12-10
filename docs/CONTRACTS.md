@@ -93,7 +93,7 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | Battle tank, the Ox (`Tank`) | Move, Attack move, Stop, Hold, Hold fire |
 | Howitzer tank (`GunTank`) | Move, Stop, Hold, Fire (`order.fire`: a spot, the rules' Fire), Hold fire |
 | Guns | Fire (`order.fire`: draw where the shells fall), Stop, Hold fire (the rules' Hold for guns: they start no shoot by themselves) |
-| A household, the bug player's (`Nest`; v0.3.2 v032-bugs) | Move, Attack move, Stop, Hold, Patrol (`order.patrol`, P), Fall back, Add a Beadle, Add a Chrism, Summon (`order.summon`, no key), Found here, Dig, Back to the swarm |
+| A household, the bug player's (`Nest`; v0.3.2 v032-bugs) | Move, Attack move, Stop, Hold, Patrol (`order.patrol`, P), Fall back, Add a Beadle, Add a Chrism, Summon (`order.summon`, no key), Found here, Dig, Back to the swarm, Grow a Lych (`order.lych`, no key; v0.3.3 v033-pit), Lie in wait (`order.pit`, no key, then a click on the ground) |
 
 | Button | Name | Key (deed) |
 |---|---|---|

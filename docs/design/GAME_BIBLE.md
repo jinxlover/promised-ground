@@ -168,7 +168,7 @@ Words that never appear in public are in section 14.
 | **Shoveller** | Shield bug | | **Crucible** | Oven bug | | **Vigil** | Gas bug |
 | **Bier** | Truck bug | | **Cask** | Fuel bug | | **Engraver** | Acid bug |
 | **Censer** | Glue bug | | **Mason** | Cement bug | | **Rider** | Tick |
-| **Lych** | Pit bug | | **Weaver** | Web bug | | **Carrier** | Body snatcher |
+| **Lych** *(v0.3.3)* | **Pit bug** ✔ | | **Weaver** | Web bug | | **Carrier** | Body snatcher |
 | **Underminer** | Digger bug | | **Nurse** | Egg bug | | *a wild one* | A loose one |
 | **Mourner** | Bomber bug | | **Keeper** | Corpse bug | | | |
 | **Verger** | Hill bug | | **Chrism** *(v0.3.1)* | **Medbug** ✔ | | | |
@@ -662,7 +662,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Shoveller (Shield bug)** *(built)* | Two huge shield-hands, edge down | It moves earth, and a scoop that size is also a wall. Iron-fed, so it turns rifle fire. It walks in front because others can't | Can't see past its own hands. Open at the sides without Hurriers |
 | **Censer (Glue bug)** *(built)* | A fat gland behind the head, a ring of small nozzles round the mouth | It seals walls, stores and wounds with resin. Many small nozzles, because resin clogs them, and the rest go on | Short reach, and runs dry |
 | **Taper (Flame bug)** *(built v0.1.2, 8.17)* | A heavy belly of resin and heat, a mouth that throws a burning gout | Our line digs in, and bites do less to men in a trench. Fed coal or crude, it pours fire into trenches and leaves it burning | Soft and slow, it must close to 25 m; crude-fed ones burst when they die |
-| **Lych (Pit bug)** | A flat lid of a back, digging hands under it | It digs wells and cellars from below, and the lid holds the roof up while it works. *In war* you are standing on the lid | Slow above ground. One chance |
+| **Lych (Pit bug)** *(built v0.3.3, 8.41)* | A flat lid of a back, digging hands under it | It digs wells and cellars from below, and the lid holds the roof up while it works. *In war* you are standing on the lid | Slow above ground. One chance |
 | **Underminer (Digger bug)** | A round nose, spade hands turned outwards, no waist | As in a mole cricket: push earth sideways and pack it, and there is less to carry out. Round, because round tunnels stand | Nearly helpless in the open |
 | **Mourner (Bomber bug)** | Very long narrow wings, a cradle of legs | It brings home the dead from where nobody can walk. Long wings carry weight slowly. *In war* the cradle holds a stone | Slow, and in file. *Two problems: 8.12* |
 | **Bier (Truck bug)** *(built; v0.1.2 Tunnel bug, 8.17)* | Domed, broad as a lorry, plates that lift, short pipes on its back | It moves heavy loads between districts. Broad, so the load rides low. Plates lift to let others ride under them | The hinge, as it opens. Without Riders it burns easily. *The pipes: 8.12* |
@@ -1105,6 +1105,25 @@ Shown, not said: our side marks ground to be destroyed before anything is on it,
 
 ### 8.41 v0.3.3 (pit): the Pit bug, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.3 contract (`E:/Dirtside-data/v033-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+- **The problem:** behind our line nothing threatens us. Labourers walk the same way to the same store all war, and a tank parks where it parked yesterday. Ways that are safe once cleared stay safe, so habit costs nothing.
+- **The shape that solves it:** the Lych, a bug that lies under worn ground. Its five back plates are grown into one wide, flat lid with soil caked in the grooves. When it lies flush with the ground the lid is the ground. Under the lid's front are two short arms that end in rakes of five curved tines, and four short legs splay flat so it lies low. It digs in where the earth is worn bare and waits. It lets riflemen pass and opens under the bearer, the labourer or the track. The lid tips up like a hatch, the rakes take him, and he goes down to the chest. Two of his mates can pull him out while the others fire into the hole. If nobody does, it takes him under, and his body goes home through the ground.
+- **The price it pays:** it is slow above ground (1.2 m/s) and gets one chance. After a strike it is spent: half speed, out in the open, its flat back no use to it from the side. Its digging is felt by squads and heard by listening posts as a tunnel is. Settled, it leaves a faint ring of cracked earth that a watchful eye can see. A shell or a fire on the lid reaches it.
+- **Size:** 1.2 m high, 2.4 m across the lid, 2.6 m long; health 700; lid (top) 6, front 3, sides 2.5, rear 2.
+- **Not:** a trapdoor spider (no silk door, no spider body: the lid is its own plates), a sand worm (no worm body, no ring mouth), an invisible stalker, a scything ambusher. No glow on the lid. Rakes, never spades.
+
+| What | How it looks / works | Why (the problem) | Price |
+|---|---|---|---|
+| The lid | Five plates grown into one low lens, rims down near the ground, soil in the grooves, a few root threads over it; no night dots on it | Flush in the ground it is the ground | From the side and behind its plates are thin (2 to 2.5) |
+| The rakes | Short thick arms, a knuckle bar and five long curved tines with gaps between | It combs the earth out from under itself, and holds a man by the arms and belt | Nothing to cut with: it can't fight a squad |
+| Where it lies | Where the Hive's eyes saw our men or wheels pass three separate times in half an hour, on the most worn, pressed earth there, a road, or a vehicle's favourite stop; never in or by a trench, by our buildings, in water, or near another Lych | Habit is what it hunts | Vary the ways, and it waits for nothing |
+| Going under | It walks (slowly, plainly) to a point out of the reach the Hive believes we have, or a lone bug hole, digs in, and goes the rest under ground | A bug walking onto our path would be shot | Squads and listening posts feel it as a tunnel |
+| Settled | After a minute a faint ring of cracked earth shows over it, only where we look; never on the map, no word, no sound | Readable, no alarm (the owner bans alarms) | A watchful eye, a shell or a fire on the ring |
+| The strike | It lets riflemen pass and opens under a labourer, anyone carrying, a sergeant, a medic, a gunner or his mate, an Engineer, or a track; after ten minutes, anyone | It takes what the line lives on | One chance, then spent |
+| The rescue | Up to two free mates (his own squad first) run to the rim and haul; two take 1.2 s, one alone longer; or kill it, or hurt it into letting go | TACTICS D1, "two pull, the rest fire" | Two men busy at the rim |
+| Pulled under | Not saved by the kill beat, he goes under: gone from the field, carried home through the ground | Nothing is wasted; nobody is left lying there | |
+| A vehicle | The track or wheel set over the lid is broken, one blow goes through the side, and the vehicle lurches into the pit; crews mend it as ever | A stopped vehicle is worth more than a burnt one | |
+| Spent | Out of its pit, half pace for 90 s, walking home; used again later | One chance, nothing thrown away | Easy to kill |
 
 ### 8.42 v0.3.3 (hill): the Hill bug, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.3 contract (`E:/Dirtside-data/v033-prep/contract.md`): the track named fills its own table and nothing else in the register.*

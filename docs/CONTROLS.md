@@ -319,6 +319,8 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 | | Add a Chrism *(v0.3.1)* | One Chrism (our men call it the Medbug) is grown and walks to the household; it heals the household's hurt. Up to 10 a household; its price under the buttons |
 | | Double right-click *(v0.3.1)* | The same Move or Attack as a charge: "Charging" on the label, a solid orange line. No cover, no going round danger, no holding, no falling back, no tunnels: straight in. A Move's charge ends when they get there; an Attack's when the fight there has been quiet 10 s. One right-click: they use all their sense |
 | | Patrol *(v0.3.2)* | P, then a click: to and fro between where it is and the click, fighting what it meets. Shift+clicks add points, up to six, looping. Any other order ends it |
+| | Grow a Lych *(v0.3.3)* | One Lych (our men call it the Pit bug) is grown at the nearest place and walks to the household, once the lesson Lychs is learnt. Up to 3 a household; its price under the buttons. "Not learnt yet", "No room" |
+| | Lie in wait *(v0.3.3)* | Then a left click on the ground: the household's nearest free Lych walks to a point out of their reach, digs in and goes under to lie there. It strikes by itself. "No Lych free", "Not there" (a trench, a building of theirs, water) |
 | | Summon *(v0.3.2)* | One of its Beadles rears up and summons where it stands; after a few seconds the nearest household at rest within reach comes up through the ground beside it. Kill the Beadle first and nothing comes. "No Beadle free", "Summoned lately", "Busy" |
 | | Found here | Then a click on a field the bugs have found: the household goes there and founds a colony (its Burrow and its Comb) |
 | | Dig | Then a click where it goes under (on a lone bug hole: that hole) and a click where it comes up |
@@ -440,6 +442,11 @@ Each track writes its own part below, under its own heading, and nothing else in
 ### 1i.3 v033-ages: ages and the Hive's growth
 
 ### 1i.4 v033-pit: the Pit bug
+**Our side:** no new keys or clicks. A Pit bug lies under worn ground. Men near a man it takes pull him out by themselves (two pull, the rest fire); you can also right-click it
+(Attack this), take a man with T and shoot, or shell it. While it digs in and travels, squads and listening posts feel it as a tunnel (the tremor mark). Settled, a faint ring of
+cracked earth shows where somebody of ours looks: shell or burn the ring. Hovering one says "Pit bug" and "Digging in", "Burrowing", "Fighting", "Coming up" or "Spent".
+**The bug player (household panel):** **Grow a Lych** (a button, no key) and **Lie in wait** (a button, then a left click on the ground; right click or Esc puts it away): see the
+household table above.
 
 ### 1i.5 v033-hill: the Hill bug
 
