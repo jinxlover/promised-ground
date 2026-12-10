@@ -17,7 +17,7 @@ public sealed class Ui(UiPass pass) : IUi
     /// <summary>The panel being filled: its row height, its letter size (the code is written for 15, which is the body size), its padding above, and whether its words need a shadow (light glass).</summary>
     private float Row = UiStyle.Row, Ink = UiStyle.TextBody, _padY = UiStyle.Pad; private bool _shade; private readonly Dictionary<string, string> _titles = [];
 
-    private sealed class Pane { public Vector2 At; public float W, H, Content = -1, Scroll; public bool Folded, Solid = true, Strip; public int Z, Seen = -10; public readonly List<UiPiece> Pieces = []; }
+    private sealed class Pane { public Vector2 At; public float W, H, Content = -1, Scroll; public bool Folded, Solid = true, Strip, /* v0.3 (mp-lobby): StickToEnd */ Stick, AtEnd = true; public int Z, Seen = -10; public readonly List<UiPiece> Pieces = []; }
     private readonly Dictionary<string, Pane> _panes = []; private readonly List<Pane> _order = []; private readonly List<UiPiece> _base = new(8192), _top = []; private readonly Dictionary<string, int> _names = []; private readonly Dictionary<string, (string, float, float, string[])> _wrapped = [];
     private Pane? _p, _hot; private string _pid = ""; private string? _active, _edit, _tip, _tipWait; private string _typed = "", _text = ""; private bool _fresh, _entered, _pressed, _released, _down, _world = true; private double _tipSince, _clock; private float _wheel; private int _z, _frame; private Vector2 _mouse, _moved, _grab;
     private float _left, _wide, _y, _rowTop, _right, _next; private bool _same; private Vector4 _clip; private static readonly Vector4 NoClip = new(-1e6f, -1e6f, 1e6f, 1e6f);
@@ -44,13 +44,13 @@ public sealed class Ui(UiPass pass) : IUi
     /// <param name="typed">Letters typed since the last frame.</param>
     public void Begin(PlayInput input, Vector2 window, string typed)
     {
-        pass.Begin(); Scale = ScaleFor(window.X, window.Y); Size = window / Scale; _frame++; _clock += input.Dt; _base.Clear(); _top.Clear(); _names.Clear(); _clip = NoClip; _world = true; _tip = null; _hintWas = _hintNow; _hintNow = new(float.NaN); _typed = typed; _entered = false;
+        pass.Begin(); Scale = ScaleFor(window.X, window.Y); Size = window / Scale; _frame++; _clock += input.Dt; _base.Clear(); _top.Clear(); _names.Clear(); _clip = NoClip; _world = true; _tip = null; _hintWas = _hintNow; _hintNow = new(float.NaN); _typed = typed; _entered = _enterKey = false;
         _keysNow.Clear(); foreach (var k in input.Pressed) _keysNow.Add(k); // every key pressed this frame by name, before anything takes it: the keys page learns function keys (Build 4)
         _rightPressed = input.RightPressed; Shift = input.Shift; // v0.1.2 (ui-build W4): a right click on a tile (repeat, take one back) and Shift+click (five)
         _mouse = input.Mouse; _moved = input.MouseMoved; _pressed = input.LeftPressed; _released = input.LeftReleased; _down = input.LeftDown; _hot = null; foreach (var p in _panes.Values) if (p.Solid && p.Seen == _frame - 1 && Inside(_mouse, p.At, new Vector2(p.W, p.H)) && (_hot is null || p.Z > _hot.Z)) _hot = p;
         if (_edit is not null)
         {
-            foreach (var k in input.Pressed) { if (k == "Backspace") { if (_fresh) _text = ""; else if (_text.Length > 0) _text = _text[..^1]; _fresh = false; } else if (k == "Enter" || k == "Tab") _entered = true; else if (k == "Escape") _edit = null; }
+            foreach (var k in input.Pressed) { if (k == "Backspace") { if (_fresh) _text = ""; else if (_text.Length > 0) _text = _text[..^1]; _fresh = false; } else if (k == "Enter" || k == "Tab") { _entered = true; _enterKey |= k == "Enter"; } else if (k == "Escape") _edit = null; }
             foreach (var ch in typed) if (!char.IsControl(ch)) { if (_fresh) _text = ""; _fresh = false; _text += ch; } input.Pressed.Clear(); input.Held.Clear();
         }
         // What happens in a panel happens nowhere else.
@@ -65,7 +65,7 @@ public sealed class Ui(UiPass pass) : IUi
         if (_tip is not null && _tip == _tipWait) { if (_clock - _tipSince > 0.35) Tip(_tip); } else { _tipWait = _tip; _tipSince = _clock; }
         pass.Add(CollectionsMarshal.AsSpan(_base)); _order.Clear(); foreach (var p in _panes.Values) if (p.Seen == _frame) _order.Add(p); _order.Sort((a, b) => a.Z - b.Z); foreach (var p in _order) pass.Add(CollectionsMarshal.AsSpan(p.Pieces)); pass.Add(CollectionsMarshal.AsSpan(_top));
     }
-    private int _editSeen; private bool _leftMine, _rightMine, _middleMine, _middleWas;
+    private int _editSeen; private bool _enterKey, _leftMine, _rightMine, _middleMine, _middleWas;
 
     private static bool Inside(Vector2 m, Vector2 at, Vector2 size) => m.X >= at.X && m.Y >= at.Y && m.X < at.X + size.X && m.Y < at.Y + size.Y;
 
@@ -88,13 +88,14 @@ public sealed class Ui(UiPass pass) : IUi
             Stroke(m + q, m + tip, Orange, 2); Stroke(m + tip, m + v, Orange, 2); Letters(p.At + new Vector2(25, (bar - UiStyle.TextTitle * 1.2f) / 2), Stamped(title), Bone, UiStyle.TextTitle);
         }
         if (p.Folded && bar > 0) { EndPanel(); return false; }
-        var view = p.H - bar; var over = strip ? 0 : MathF.Max(0, p.Content + 2 * Pad - view); if (_hot == p && _wheel != 0) p.Scroll -= _wheel * 60; // v0.1.3 (playtest #4): a strip (the top bar) never scrolls
+        var view = p.H - bar; var over = strip ? 0 : MathF.Max(0, p.Content + 2 * Pad - view); if (p.Stick && p.AtEnd) p.Scroll = over; /* v0.3 (mp-lobby): at the end it stays there as lines come */ if (_hot == p && _wheel != 0) p.Scroll -= _wheel * 60; // v0.1.3 (playtest #4): a strip (the top bar) never scrolls
         if (over > 0)
         {
             var track = view - 8; var bit = MathF.Max(24, track * view / (p.Content + 2 * Pad)); var x = p.At.X + p.W - 9; var (hover, held, _) = Touch(id + "/scroll", new Vector2(x - 3, p.At.Y + bar), new Vector2(12, view)); if (held) p.Scroll = (_mouse.Y - p.At.Y - bar - 4 - bit / 2) / (track - bit) * over;
             p.Scroll = Math.Clamp(p.Scroll, 0, over); Rect(new Vector2(x, p.At.Y + bar + 4 + (track - bit) * p.Scroll / over), new Vector2(5, bit), held ? Orange : Faint(hover ? 0.5f : 0.25f), 2.5f);
         }
         else p.Scroll = 0;
+        p.AtEnd = p.Scroll >= over - 2;
         _clip = new Vector4(p.At.X, p.At.Y + bar + 1, p.At.X + p.W, p.At.Y + p.H - 1) * Scale; _left = p.At.X + Pad; _wide = p.W - 2 * Pad - (over > 0 ? 8 : 0); _y = p.At.Y + bar + _padY - p.Scroll; _next = _y; _same = false; return true;
     }
 
@@ -246,6 +247,39 @@ public sealed class Ui(UiPass pass) : IUi
     {
         id = Name(id); var w = width > 0 ? width : Rest; var at = Place(w, Row); if (!Edit(id, at, new Vector2(w, Row), text, out var now, whole: false) || now == text) return false; text = now; return true;
     }
+
+    /// <summary>v0.3 (mp-lobby; IUi): a chat box. True when Enter is pressed with words in it: <paramref name="text"/> then holds the line, the caller sends it and clears it, and the
+    /// box stays open for the next. At most <paramref name="most"/> letters, only letters chat keeps (Net.Wire.ChatChar: an emoji or a control letter never gets in).</summary>
+    public bool ChatBox(string id, ref string text, float width, int most)
+    {
+        id = Name(id); var w = width > 0 ? width : Rest; var at = Place(w, Row); var size = new Vector2(w, Row); var (hover, _, clicked) = Touch(id, at, size); var mine = _edit == id; var sent = false;
+        if (mine)
+        {
+            _editSeen = _frame; if (text != _given) _text = text; /* the caller cleared or changed it */ _text = Kept(_text, most); text = _text;
+            if (_enterKey && text.Trim().Length > 0) { sent = true; _text = ""; } /* Tab does nothing here */ if (_pressed && !hover) { _edit = null; mine = false; }
+        }
+        else if (clicked) { _edit = id; _text = Kept(text, most); _fresh = false; mine = true; _editSeen = _frame; }
+        _given = _text;
+        Rect(at, size, mine ? Faint(0.16f) : Faint(hover ? 0.12f : 0.06f), 3); var s = mine && !sent ? _text : text; var tw = Measure(s, 14);
+        var clip = _clip; _clip = new Vector4(MathF.Max(clip.X, at.X * Scale), MathF.Max(clip.Y, at.Y * Scale), MathF.Min(clip.Z, (at.X + size.X) * Scale), MathF.Min(clip.W, (at.Y + size.Y) * Scale)); var from = at.X + 7 - MathF.Max(0, tw + 14 - size.X); Letters(new Vector2(from, at.Y + (size.Y - 17) / 2), s, Bone, 14); _clip = clip;
+        if (mine && _clock % 1 < 0.6) Rect(new Vector2(from + tw + 1, at.Y + 5), new Vector2(1.5f, size.Y - 10), Orange, 0); return sent;
+        static string Kept(string t, int most) { var b = new System.Text.StringBuilder(Math.Min(t.Length, most)); foreach (var ch in t) { if (b.Length == most) break; if (Net.Wire.ChatChar(ch)) b.Append(ch); } return b.ToString(); }
+    }
+    private string _given = "";
+
+    /// <summary>v0.3 (mp-lobby; IUi): a button known by its own id, not by its words or its place among buttons of the same words, so a press held across frames stays on it when rows
+    /// reorder (the lobby's players). Off: why it can't be pressed now, as <see cref="Button(string, float, string?)"/>.</summary>
+    public bool IdButton(string id, string text, float width = 0, string? off = null)
+    {
+        var key = _pid + "/#" + id; var w = width > 0 ? width : Measure(text, Ink) + 24; var at = Place(w, Row); var (hover, held, clicked) = Touch(key, at, new Vector2(w, Row));
+        if (off is not null) { if (hover && off != "") _tip = off; Rect(at, new Vector2(w, Row), Faint(0.04f), UiStyle.Round); Letters(at + new Vector2(MathF.Max(4, (w - Measure(text, Ink)) / 2), (Row - Ink * 1.2f) / 2), Fit(text, w - 8, Ink), Dim, Ink); return false; }
+        Rect(at, new Vector2(w, Row), held && hover ? Orange : Faint(hover ? UiStyle.HoverTo : UiStyle.HoverFrom), UiStyle.Round);
+        Letters(at + new Vector2(MathF.Max(4, (w - Measure(text, Ink)) / 2), (Row - Ink * 1.2f) / 2), Fit(text, w - 8, Ink), held && hover ? Black with { W = 1 } : Bone, Ink); return clicked;
+    }
+
+    /// <summary>v0.3 (mp-lobby; IUi): the panel now open keeps its scroll at the bottom while it was there, so new lines show, and a player who scrolled up to read stays put. Call right
+    /// after Panel, every frame (it holds from the next frame on).</summary>
+    public void StickToEnd() { if (_p is not null) _p.Stick = true; }
 
     /// <summary>A box one can type in. Whole: the answer comes when done (Enter, or a click elsewhere), otherwise with every letter.</summary>
     private bool Edit(string id, Vector2 at, Vector2 size, string shown, out string now, bool whole)
