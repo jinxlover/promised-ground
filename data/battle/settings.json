@@ -2274,12 +2274,14 @@
     "weapons.*.calibre", "bodies.kinds.*.radius", "bodies.kinds.*.height", "bodies.kinds.*.mass", "bodies.kinds.*.sight",
     "bodies.kinds.soldier_*.front", "bodies.kinds.soldier_*.bySide", "bodies.kinds.soldier_*.rear", "bodies.kinds.soldier_*.top",
     "bodies.kinds.truck.*", "bodies.kinds.worker.*", "war.buildings.*.halfWide", "war.buildings.*.halfDeep", "war.buildings.*.height", "war.builders.busy",
-    "planet.planet.sizes.*.*", "planet.planet.ores.*.poolFrom", "planet.planet.ores.*.poolTo", "planet.planet.ores.*.nearFrom", "planet.planet.ores.*.nearTo", "planet.planet.fields.*", "planet.planet.fair.*", "planet.planet.land.*", "planet.look.day.keys.*.*"],
+    "planet.planet.sizes.*.*", "planet.planet.ores.*.poolFrom", "planet.planet.ores.*.poolTo", "planet.planet.ores.*.nearFrom", "planet.planet.ores.*.nearTo", "planet.planet.fields.*", "planet.planet.fair.*", "planet.planet.land.*", "planet.look.day.keys.*.*",
+    "bodies.backs.*.*"],
   "unused": [
     "tactics.bugs.probeShare", "tactics.bugs.probeFrom", "tactics.household.scouts", "tactics.bugs.scoutPatience", "tactics.bugs.scoutNear", "tactics.bugs.reportReach",
     "weapons.launcher.good", "weapons.launcher.shots", "weapons.launcher.burst", "weapons.launcher.pause", "weapons.launcher.magazine",
     "tactics.squads.frontShare", "tactics.squads.holdFire", "tactics.squads.quiet",
     "bodies.kinds.bug_porter.strike", "bodies.kinds.bug_porter.pause", "bodies.kinds.bug_porter.reach",
+    "bodies.kinds.bug_chrism.strike", "bodies.kinds.bug_chrism.pause", "bodies.kinds.bug_chrism.reach",
     "planet.planet.ores.ore_stone.*", "planet.planet.ores.ore_crude.*", "planet.planet.ores.ore_heavy.*",
     "war.buildings.*.ports.*.*"
   ]

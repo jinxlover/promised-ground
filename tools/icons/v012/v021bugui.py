@@ -1,5 +1,5 @@
 """v0.2.1 (track v021-bugui): the bug player's icons, drawn from shapes in the sheet's own style (make_icons.py): the household's orders (order.psybug, order.found,
-order.dig, order.swarm), the lessons page's Learn (order.learn), one picture for each lesson of data/battle/hive.json (lesson.<name>) and a shell plate for each shell
+order.dig, order.swarm; v0.3.1 order.chrism, Add a Chrism), the lessons page's Learn (order.learn), one picture for each lesson of data/battle/hive.json (lesson.<name>) and a shell plate for each shell
 of data/battle/bodies.json (shell.<name>) in its material's colour (docs/BUG_INDUSTRY.md 2). The bugs' own look: pale ribbed shell, dark chitin, copper green only in seams,
 amber sap; nothing square, no orange of ours."""
 import json, math, os
@@ -40,6 +40,20 @@ def icons(k):
         """Add a Beadle: a Beadle, and the badge that says one more."""
         beadle(p, 58, 52, 1.35)
         p.disc(100, 28, 16, SAP, lit=False); p.line([(91, 28), (109, 28)], k.WHITE, 5, ink=False); p.line([(100, 19), (100, 37)], k.WHITE, 5, ink=False)   # one more, in sap
+
+    def chrism(p):
+        """Add a Chrism (our men call it the Medbug): a small flat bug from above on long hooked legs, its crop a neon green drop, and the badge that says one more. v0.3.1."""
+        SALVE = (170, 255, 40); SALVE_D = (96, 168, 22); x, y = 56, 66
+        for side in (-1, 1):
+            for dy, out in ((-14, 34), (14, 36)):
+                kx, ky = x + side * 22, y + dy - 12; fx, fy = x + side * out, y + dy + (6 if dy > 0 else -2)
+                p.line([(x + side * 8, y + dy * 0.6), (kx, ky)], CHITIN, 5); p.line([(kx, ky), (fx, fy)], CHITIN, 4); p.line([(fx, fy), (fx + side * 4, fy + 5)], CHITIN_L, 3)   # long legs, knees high, hooked feet
+        p.line([(x - 6, y - 22), (x - 12, y - 34)], CHITIN_L, 4); p.line([(x + 6, y - 22), (x + 12, y - 34)], CHITIN_L, 4)                                                  # the short working limbs
+        p.disc(x - 12, y - 35, 4, SALVE_D, lit=False); p.disc(x + 12, y - 35, 4, SALVE_D, lit=False)                                                                      # their pad brushes, wet
+        p.disc(x, y - 22, 9, k.shade(CHITIN, 1.25)[:3])                                                                                                                  # the low wedge head
+        p.disc(x, y + 14, 17, SALVE_D, lit=False); p.disc(x, y + 14, 13, SALVE, lit=False); p.disc(x - 4, y + 9, 4, (236, 255, 170), lit=False)                      # the glowing crop
+        for yy, w in ((-8, 16), (2, 15), (20, 9), (30, 7)): p.poly([(x - w, y + yy), (x + w, y + yy), (x + w - 3, y + yy + 7), (x - w + 3, y + yy + 7)], SHELL)        # small pale plates, the rear ones pushed apart
+        p.disc(102, 28, 16, SAP, lit=False); p.line([(93, 28), (111, 28)], k.WHITE, 5, ink=False); p.line([(102, 19), (102, 37)], k.WHITE, 5, ink=False)              # one more, in sap
 
     def found(p):
         """Found here: a burrow mound and a young Comb rising on an ore field."""
@@ -103,7 +117,7 @@ def icons(k):
         bug(p, 64, 58, 1.5)
         for x, y in ((30, 70), (98, 66), (40, 60), (90, 54)): p.disc(x, y, 5, EARTH, lit=False)
 
-    out = {"order.psybug": psybug, "order.found": found, "order.dig": dig, "order.swarm": swarm, "order.learn": learn}
+    out = {"order.psybug": psybug, "order.chrism": chrism, "order.found": found, "order.dig": dig, "order.swarm": swarm, "order.learn": learn}
     lessons = {"smoke": lesson_smoke, "soak": lesson_soak, "flame": lesson_flame, "gas": lesson_gas, "he": lesson_he, "beneath": lesson_beneath}
     hive = json.load(open(os.path.join(ROOT, "data", "battle", "hive.json"), encoding="utf-8"))["hive"]
     for l in hive.get("lessons", []):

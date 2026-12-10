@@ -64,7 +64,9 @@ def main():
         place(Arm, np.stack([np.clip(.18 + .82 * o * (1 - .35 * np.clip(-cv, 0, 1)), 0, 1), np.clip(rough, .05, 1), np.clip(np.asarray(at.get("steel", 0)) * .85 * o, 0, 1) * np.ones_like(o)], -1), r)
     d = os.path.join(ROOT, "assets", "textures", "models", B.name, "body"); os.makedirs(d, exist_ok=True); Dif[..., :3] = srgb(Dif[..., :3])
     for n, im in (("Diffuse", Dif), ("nor_gl", Nor), ("arm", Arm)): Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8)).save(os.path.join(d, n + ".png"))
-    lods = [assemble(comps, rig, atlas, size, k) for k in range(3)]; write_glb(os.path.join(ROOT, "assets", "models", B.name + ".glb"), lods, "own.body", rig)
+    lods = [assemble(comps, rig, atlas, size, k) for k in range(3)]; E = getattr(B, "export", 1.0); out_rig = rig                  # v0.3.1: a bug built at another scale is written at its own (chrism.py)
+    if E != 1.0: out_rig = Rig(); out_rig.names, out_rig.parent, out_rig.pos = list(rig.names), list(rig.parent), [p * E for p in rig.pos]; lods = [dict(l, P=l["P"] * E) for l in lods]
+    write_glb(os.path.join(ROOT, "assets", "models", B.name + ".glb"), lods, "own.body", out_rig)
     if hasattr(B, "finish"): B.finish(atlas, size, ROOT)
     import extras; extras.run(B.name)                                         # v0.1.2 bugart: the night glow dots and the kill sockets
     print("triangles", [len(l["tri"]) for l in lods], f"size {np.ptp(lods[0]['P'], axis=0).round(2)}  {time.time() - t0:.0f} s")
