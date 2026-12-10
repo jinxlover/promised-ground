@@ -178,7 +178,7 @@ Words that never appear in public are in section 14.
 | **Household, its mound** | Nest | | **Comb** | Psy tower |
 | **Gardens** | Weeds | | **Seam** | Bug pit |
 | **Nursery** | Egg hole | | **Hearth** | Smoke hole |
-| **Moulting hall** | Hatchery | | **Cistern** | Fuel hole |
+| **Moulting hall** | Cocoon shed | | **Cistern** | Fuel hole |
 | **Turning place** | Meat pile | | **Gate** *(new)* | Nest mouth |
 | **Name wall** | Scratches | | **The road** *(new)* | Bug track |
 | **Larder** *(new)* | Syrup hole | | **Store** *(new)* | Shell heap |
@@ -688,7 +688,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Seam (Bug pit)** | A spiral of steps down into the earth | A loaded Porter can walk up a spiral, and steps let many bite at once. Used up, the steps are already terraces | Rain |
 | **Hearth (Smoke hole)** | A ring of Crucibles under one ribbed chimney mound | They share one draught and keep each other warm. Waste heat goes by duct to the nursery | One chimney gives it all away |
 | **Cistern (Fuel hole)** | Casks squatting round a pool or hanging in rows | Cool and deep, so nothing boils off. Hanging, because a full belly tears on rock | Never near the Hearth |
-| **Moulting hall (Hatchery)** | Cocoons in ranks, each rank one colour | Each rank is fed one stuff. Dark, damp and still, because a new body tears | Everyone in it is helpless for days |
+| **Moulting hall (Cocoon shed)** | Cocoons in ranks, each rank one colour | Each rank is fed one stuff. Dark, damp and still, because a new body tears | Everyone in it is helpless for days |
 | **Nursery (Egg hole)** | Small round rooms off a warm passage | Even warmth, and sickness stays in one room | Must lie near heat |
 | **Gardens (Weeds)** | Curved terraces with water running along each step | Thin soil and weak sun, so every drop and grain is used on the way down | Burns, floods, and takes years to mend |
 | **Larder (Syrup hole)** | Sealed pots in a cool wall | Sap spoils once opened, so many small pots | Deep, far from the gardens |
@@ -1114,7 +1114,7 @@ Shown, not said: our side marks ground to be destroyed before anything is on it,
 | **Section ruins** | The hull burst to its ribs, white lining showing; the stacks down across the deck; the mast folded over its own base | Knowledge can't be bombed: the age is kept, the beds and room are lost | A grey monument that never fades |
 | **Turning place** (Meat pile, growth 2) | A low sunken oval ring of packed earth and resin, the dead laid in rows in it wrapped in pale paste and sealed with a resin seam (a few of ours among them, plain and narrow), keeper mounds on the rim, a quiet low dome at one end | The Hive gives its dead back as matter and keeps what they knew: it opens gas and coming up beneath | Grows slowly in the open; needs dead carried home, so burning the dead stops it |
 | **Hearth** (Smoke hole, growth 3) | A rib-vaulted chimney mound, the tallest of their works, copper ribs up it, a ring of squat crucible pots round its foot, oval moulds cut beside them; a dull slow breath in the pots and chimney at night | Ore and coal melted for the shells of Flame bugs: it opens flame | Breathes at night and smokes by day: easy to find and shell |
-| **Moulting hall** (Hatchery, growth 4) | The biggest and lowest: ranks of cocoons under a long ribbed shell roof on copper arches, each rank one material (iron grey, copper, coal black, pale shell), some split open, wet inside | The young take their trade here, so the Hive may hold more: it opens HE grenades | The biggest work; long to raise, in the open |
+| **Moulting hall** (Cocoon shed, growth 4) | The biggest and lowest: ranks of cocoons under a long ribbed shell roof on copper arches, each rank one material (iron grey, copper, coal black, pale shell), some split open, wet inside | The young take their trade here, so the Hive may hold more: it opens HE grenades | The biggest work; long to raise, in the open |
 | **Tall warrens** (existing model) | As today, two put down in the Great Comb's ring with each work | More room for a grown Hive | More to clear |
 
 Working names for the ages, a line slot for the owner (the game says "Age 1".."Age 4", from data/interface.json `ages.names`): [LINE SLOT] Relief, Reclaim, Restoring, Sacred ground.

@@ -435,7 +435,7 @@ def hive_ruin(k):
 
 # ================================================================================================ v0.3.3 (v033-ages, H02): the Hive's grown works
 # The Hive's mirror of our ages (GAME_BIBLE 8.40): it does not research, it grows three works in the open beside the Great Comb, out of its stock and its dead carried home. Our soldiers
-# call them the Meat pile, the Smoke hole and the Hatchery. Low, round, ribbed, sitting in the land; copper only in ribs, green only in their seams; nothing square, no orange, no glow
+# call them the Meat pile, the Smoke hole and the Cocoon shed. Low, round, ribbed, sitting in the land; copper only in ribs, green only in their seams; nothing square, no orange, no glow
 # but the Hearth's dull slow breath at night (its vents). Every face carries its growth order (frame first, the life last), so the outline rises in the right order as the Masons raise it.
 
 def ellipse(rx, rz, n, y=0.0, a0=0.0, a1=2 * math.pi, wobble=0.0, seed=1):
@@ -564,7 +564,7 @@ COCOONS = ("lumps", "copperrib", "blackglass", "shell")   # each rank one materi
 
 
 def moulting_parts(k, fallen=False):
-    """The Moulting hall (Hatchery): the biggest and lowest of their works, ranks of cocoons under a long ribbed shell roof, each rank the colour of one material, some split open.
+    """The Moulting hall (Cocoon shed): the biggest and lowest of their works, ranks of cocoons under a long ribbed shell roof, each rank the colour of one material, some split open.
     Fallen: the roof down in plates, the cocoons torn."""
     hw, hd, H = SIZE["moulting_hall"]; L = hw * .9; W = hd * .78
     grow(k, 0); field(k, lambda x, z: .02, -L - 1, L + 1, -W - 1, W + 1, (1.4, 2.8, 6.0)[k.d], lambda x, z, y: ("paste", .05, 0) if (x / (L + 1)) ** 2 + (z / (W + 1)) ** 2 <= 1 + .12 * wob(9, x * .3, z * .3) else None)   # the trodden floor, an oval
