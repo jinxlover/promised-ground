@@ -22,7 +22,7 @@ public sealed partial class BattleSim
 
     /// <summary>The swarm's own reflexes (a sting answered, a watcher's run home, going home when its place is lost) leave this nest alone: in a war played as the bugs while the
     /// person's order stands, and every nest under the developer's "Command the bugs too".</summary>
-    private bool SwarmLeaves(Household h) => BugWar ? HeldByPlayer(h.I) : On(CheatKind.CommandBugs);
+    private bool SwarmLeaves(Household h) => PersonBugs ? HeldByPlayer(h.I) : On(CheatKind.CommandBugs); // v0.3: a person here or far away
     private bool HeldByPlayer(int nest) => (uint)nest < (uint)_hive.Held.Length && _hive.Held[nest];
 
     /// <summary>The Psybugs with a nest (able, not running, not still walking to join it): what links it anywhere and lets it take orders anywhere.</summary>

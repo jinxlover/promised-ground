@@ -61,17 +61,17 @@ public sealed partial class BattleSim : IWar
     private static HoleClosed HoleShut(Structure s, BattleData.BuildingData d, bool ruin) => d.Does == Purpose.BugHole && ruin ? s.Shut ? HoleClosed.Filled : HoleClosed.BlownIn : HoleClosed.Open;
     /// <summary>Every building of ours, and those of theirs our side has found (Build 5, item 14: one never seen isn't in the list at all).</summary>
     public int CopyBuildings(Span<BuildingNow> into) { if (_w is null) return 0; var n = 0; foreach (var s in _w.Buildings) { if (n == into.Length) break; if (Unfound(s) && !ShowAllNow) continue; /* v0.2.1: the other side's, never seen by the viewer's */ into[n++] = Now(s); } return n; }
-    public bool Building(int number, out BuildingNow now) { if (_w is not null && Find(number) is { } s) { now = Now(s); return true; } now = default; return false; }
+    public bool Building(int number, out BuildingNow now) { if (_w is not null && Find(number) is { } s && !(FarAsking && Unfound(s))) { now = Now(s); return true; } /* v0.3: the far side asks only of what it has found */ now = default; return false; }
 
     public int CopyStore(int building, Span<StoreNow> into)
     {
-        if (_w is null || Find(building) is not { } s) return 0; var n = 0; var net = NetStore(s); // v0.1.4 (note 9): a linked store shows the network's stock of each pooled good
+        if (_w is null || Find(building) is not { } s || FarAsking && s.Side != _viewAs) return 0; var n = 0; var net = NetStore(s); // v0.3: the far side sees inside its own stores only // v0.1.4 (note 9): a linked store shows the network's stock of each pooled good
         for (var g = 1; g < WarState.Goods && n < into.Length; g++) { var most = Maker(s) && s.Side == Side.Humans && Pooled((Good)g) ? 0 : MostOf(s, (Good)g); /* a works keeps no bulk goods: it draws from the network */ var has = net && Pooled((Good)g) ? NetStock((Good)g) : s.Has[g]; if (most > 0 || has > 0) into[n++] = new StoreNow((Good)g, has, s.Coming[g], most, net && Pooled((Good)g)); /* v0.1.8 (ui, item 23): Shared: these are every linked store's numbers, so the card can say so */ } return n;
     }
 
     public int CopyQueue(int building, Span<QueueNow> into)
     {
-        if (_w is null || Find(building) is not { } s) return 0; if (KindOf(s).Does == Purpose.Fitting) return CopyKitQueue(s, into); /* a fitting hall: Make is the kit (BattleSim.War.Kit.cs) */ if (s.Side == Side.Bugs) return CopyNestQueue(s, into); /* v0.2.1: the Hive's or a colony burrow's nests waiting (War/BattleSim.War.BugView.cs) */ var n = 0; foreach (var m in s.Queue)
+        if (_w is null || Find(building) is not { } s || FarAsking && s.Side != _viewAs) return 0; /* v0.3: its own queues only */ if (KindOf(s).Does == Purpose.Fitting) return CopyKitQueue(s, into); /* a fitting hall: Make is the kit (BattleSim.War.Kit.cs) */ if (s.Side == Side.Bugs) return CopyNestQueue(s, into); /* v0.2.1: the Hive's or a colony burrow's nests waiting (War/BattleSim.War.BugView.cs) */ var n = 0; foreach (var m in s.Queue)
         {
             // build: two lines, research and the rest; the first of each goes on.
             if (n == into.Length) break; var research = _d.Makes[m].Made == Made.Research; var head = n == Head(s, research); var paid = head && (research ? s.RPaid : s.Paid); into[n] = new QueueNow(m, head ? research ? s.RPart : s.Part : 0, paid, head && !paid ? WhyNot(m) : "", s.Repeats.Contains(m)); /* v0.1.2 (ui-build W4): the loop mark */ n++;
@@ -102,16 +102,17 @@ public sealed partial class BattleSim : IWar
     public int CopyPatches(Span<PatchNow> into) { if (_w is null) return 0; var p = _w.Planet.Patches; var n = Math.Min(p.Length, into.Length); for (var i = 0; i < n; i++) into[i] = new PatchNow(i, p[i].Good, p[i].X, p[i].Z, p[i].Radius, p[i].Left, p[i].Full, BugEyes ? p[i].FoundBugs : p[i].Found); /* v0.2.1: found by the viewer's side */ return n; }
     public PlanetMap? Map => _w?.Planet.Map;
 
-    /// <summary>The list of places for the picture: the guns that are there, and every building.</summary>
-    private void ShowWar()
+    /// <summary>The list of places for the picture, as the viewer's side sees them: the guns that are there, and every building. Into into; returns how many.
+    /// here: this PC's own list (the guns' fill is kept on _places too, as it always was); false: the far side's (v0.3, ShowFor), which writes nothing else.</summary>
+    private int ShowWar(PlaceView[] into, bool here)
     {
-        var w = _w!; var n = 0; for (var k = 0; k < _tubes.Length && k < _places.Length; k++) if (!_tubes[k].Missing && (!BugEyes || ShowAllNow || w.BugSight.Watched(_tubes[k].X, _tubes[k].Z))) { /* v0.2.1: seen by the bugs, our guns only where a bug watches */ _places[k].Full = Math.Clamp(_tubes[k].Rounds / (float)Math.Max(1, _tubes[k].Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds), 0, 1); w.Shown[n++] = _places[k]; }
+        var w = _w!; var n = 0; for (var k = 0; k < _tubes.Length && k < _places.Length && n < into.Length; k++) if (!_tubes[k].Missing && (!BugEyes || ShowAllNow || w.BugSight.Watched(_tubes[k].X, _tubes[k].Z))) { /* v0.2.1: seen by the bugs, our guns only where a bug watches */ var p = _places[k]; p.Full = Math.Clamp(_tubes[k].Rounds / (float)Math.Max(1, _tubes[k].Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds), 0, 1); if (here) _places[k].Full = p.Full; into[n++] = p; }
         foreach (var s in w.Buildings)
         {
-            if (!KnownToViewer(s) && !ShowAllNow || RuinSeen(s) && RuinGone(s) || !s.Ruin && Lifted(s)) continue; /* v0.1.2 (crates W2): a carried crate is drawn in its carriers' hands (CopyLifts) */ /* Build 5 (buildings-wire W4): a ruin that has faded is gone; theirs only once seen fallen (fog) */ var d = KindOf(s); var seen = AsSeen(s); var built = BuiltSeen(s); var health = RuinSeen(s) ? 0 : HealthSeen(s); var most = 0; var good = 0; var full = 0; if (!seen) for (var g = 1; g < WarState.Goods; g++) { full += s.Has[g]; if (s.Has[g] > most) { most = s.Has[g]; good = g; } } // Build 5 (item 14): theirs as last seen, nothing of what is inside
+            if (n == into.Length) break; if (!KnownToViewer(s) && !ShowAllNow || RuinSeen(s) && RuinGone(s) || !s.Ruin && Lifted(s)) continue; /* v0.1.2 (crates W2): a carried crate is drawn in its carriers' hands (CopyLifts) */ /* Build 5 (buildings-wire W4): a ruin that has faded is gone; theirs only once seen fallen (fog) */ var d = KindOf(s); var seen = AsSeen(s); var built = BuiltSeen(s); var health = RuinSeen(s) ? 0 : HealthSeen(s); var most = 0; var good = 0; var full = 0; if (!seen) for (var g = 1; g < WarState.Goods; g++) { full += s.Has[g]; if (s.Has[g] > most) { most = s.Has[g]; good = g; } } // Build 5 (item 14): theirs as last seen, nothing of what is inside
             var room = d.Holds; if (d.Does is Purpose.Crate or Purpose.Gun && !seen) { room = 0; foreach (var g in AmmoGoods) room += MostOf(s, g); if (d.Does == Purpose.Crate) good = 0; } // v0.1.1 (A2): an ammo crate full by what it holds (no piles beside it: it is the box); a gun's stack of shells piled by it
             // The version changes when the shape does: in twentieths, so the shadows aren't drawn again for every scratch.
-            w.Shown[n++] = new PlaceView
+            into[n++] = new PlaceView
             {
                 Id = s.Number, Kind = (ushort)(FirstBuildingKind + s.Kind), Side = s.Side, X = s.X, Z = s.Z, Yaw = s.Yaw, Built = MathF.Min(1, MathF.Floor(built * 20) / 20), Health = MathF.Ceiling(health * 20) / 20, Busy = seen ? 0 : s.Busy,
                 Full = room > 0 ? Math.Clamp(full / (float)room, 0, 1) : 0, Holds = good == 0 ? default : new Cargo((ushort)good, (ushort)Math.Min(60000, most)), Version = s.Version * 1024 + (int)(built * 20) * 32 + (int)MathF.Ceiling(health * 20), Inside = seen ? (byte)0 : (byte)Math.Clamp(s.Held, 0, 255),
@@ -120,7 +121,7 @@ public sealed partial class BattleSim : IWar
                 Closed = HoleShut(s, d, RuinSeen(s)), // owed-rules: shovelled shut or blown in, for its picture
             };
         }
-        w.ShownN = n;
+        return n;
     }
     private int FirstBuildingKind => _d.Kinds.Length + 3;
 }

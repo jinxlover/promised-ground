@@ -572,9 +572,9 @@ public sealed partial class BattleSim
                 ref var b = ref _b[first + best]; ref var d = ref _drive[best]; var k = DK(b.Kind); var (lx, lz, rx, rz) = Wheels4(b, k); var soft = SoftAt(d.Wet, b.X, b.Z);
                 if (e is not null)
                 {
-                    if (!k.Wheels && MathF.Abs(d.YawRate) > 0.25f && MathF.Abs(d.V) < 0.5f) e.Wear(b.X, b.Z, k.Long * 0.5f, k.Churn, fades: true); // a pivot churns a ring
-                    else if (soft > 0.3f) { if (!Trenched(d.RutLX, d.RutLZ, lx, lz)) e.Rut(d.RutLX, d.RutLZ, lx, lz, k.RutWidth * 0.5f, fades: true); if (!Trenched(d.RutRX, d.RutRZ, rx, rz)) e.Rut(d.RutRX, d.RutRZ, rx, rz, k.RutWidth * 0.5f, fades: true); } // never across a trench: it dips through harmlessly (board q57)
-                    else { e.Wear((d.RutLX + lx) * 0.5, (d.RutLZ + lz) * 0.5, k.RutWidth, k.RutPress, fades: true); e.Wear((d.RutRX + rx) * 0.5, (d.RutRZ + rz) * 0.5, k.RutWidth, k.RutPress, fades: true); }
+                    if (!k.Wheels && MathF.Abs(d.YawRate) > 0.25f && MathF.Abs(d.V) < 0.5f) GroundWear(e, b.X, b.Z, k.Long * 0.5f, k.Churn, true, b.Side); // a pivot churns a ring
+                    else if (soft > 0.3f) { if (!Trenched(d.RutLX, d.RutLZ, lx, lz)) GroundRut(e, d.RutLX, d.RutLZ, lx, lz, k.RutWidth * 0.5f, b.Side); if (!Trenched(d.RutRX, d.RutRZ, rx, rz)) GroundRut(e, d.RutRX, d.RutRZ, rx, rz, k.RutWidth * 0.5f, b.Side); } // never across a trench: it dips through harmlessly (board q57)
+                    else { GroundWear(e, (d.RutLX + lx) * 0.5f, (d.RutLZ + lz) * 0.5f, k.RutWidth, k.RutPress, true, b.Side); GroundWear(e, (d.RutRX + rx) * 0.5f, (d.RutRZ + rz) * 0.5f, k.RutWidth, k.RutPress, true, b.Side); }
                 }
                 if (b.VX * b.VX + b.VZ * b.VZ > 4) w.Ways.Wear(b.X, b.Z, 4); // wheels make roads (as before)
                 d.RutLX = lx; d.RutLZ = lz; d.RutRX = rx; d.RutRZ = rz;

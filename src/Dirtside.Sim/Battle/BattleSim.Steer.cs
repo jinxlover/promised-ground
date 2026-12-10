@@ -51,6 +51,13 @@ public sealed partial class BattleSim
     /// the same Body again only updates the hands. The picture may keep sending the old Id after the hand moved on to the next man: that changes nothing.</summary>
     public void Steer(in Sim.Steer steer)
     {
+        if (_online is not null && PlayerSide != Side.Humans) return; // v0.3: online, only the person who plays the ship drives (War/BattleSim.War.Online.cs SteerAs)
+        SteerHands(steer);
+    }
+
+    /// <summary>The hands themselves (Steer here, or SteerAs for the ship's far player).</summary>
+    private void SteerHands(in Sim.Steer steer)
+    {
         if (steer.Body < 0) { LetGo(""); _steerAsked = -1; return; }
         if (steer.Body != _steerAsked) { _steerAsked = steer.Body; Take(steer.Body); }
         if (_steerI < 0) return;

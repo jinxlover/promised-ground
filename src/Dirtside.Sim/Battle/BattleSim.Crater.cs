@@ -8,6 +8,6 @@ public sealed partial class BattleSim
     private void CraterAt(float x, float z, float kg, float root, bool inside, float at)
     {
         var gr = _d.Ground; if (_field.Land is { } earth) { earth.Rules = gr; _g.Settle(); }
-        if (kg >= gr.CraterFrom && !inside && (_w is null || !_g.Stuck(x, z))) { var hole = MathF.Min(gr.HoleMost, gr.HolePerRoot * root + gr.HoleAdd); _g.Crater(x, z, hole); _h.Add(new Happening(HappeningKind.Ground, at, -1, -1, (ushort)GroundShape.Crater, x, z, 0, default, hole)); }
+        if (kg >= gr.CraterFrom && !inside && (_w is null || !_g.Stuck(x, z))) { var hole = MathF.Min(gr.HoleMost, gr.HolePerRoot * root + gr.HoleAdd); GroundCrater(x, z, hole, Side.Nobody); _h.Add(new Happening(HappeningKind.Ground, at, -1, -1, (ushort)GroundShape.Crater, x, z, 0, default, hole)); }
     }
 }

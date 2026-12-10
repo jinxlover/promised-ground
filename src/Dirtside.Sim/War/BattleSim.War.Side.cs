@@ -19,9 +19,9 @@ public sealed partial class BattleSim : ISideWar, IBugWar
     /// <summary>A computer player of that side reads the view through its own side's eyes; Side.Nobody ends it. Always in try/finally, inside the step.</summary>
     internal void ViewAs(Side side) => _viewAs = side;
     /// <summary>The developer's "show all" (ShowAll), but never while a computer player reads the view: it must not see through the person's fog.</summary>
-    private bool ShowAllNow => ShowAll && _viewAs == Side.Nobody;
+    private bool ShowAllNow => ShowAll && _viewAs == Side.Nobody && _online is null; // v0.3: never in an online war
     /// <summary>Something of the Hive's was lost or stung in a war played as the bugs: fast time stops (Quiet.cs Lost() is the humans' own and does nothing in a bug war).</summary>
-    private void BugsLost() { if (BugWar && _w is { } w) w.LostAt = _tick; }
+    private void BugsLost() { if (BugsSeated && _w is { } w) w.LostAt = _tick; } // v0.3: whenever a person plays the bugs
     /// <summary>Whether the bugs have seen the ship (v021-side: Structure.BugKnown of the ship); false until filled.</summary>
     partial void ShipSeenByBugs(ref bool seen);
 }

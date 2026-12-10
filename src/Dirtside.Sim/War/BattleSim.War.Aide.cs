@@ -70,7 +70,7 @@ public sealed partial class BattleSim
     private void AideDecide(int key, in Told o) { var seat = _w!.Aide.Seat; AideSeat(seat); seat.Decide(key, o, _tick); }
 
     /// <summary>v0.2.1 (humanai): the commander's seat numbers: the Hive's (as always), but in a war played as the bugs the ship's computer player's (war.humanAi), whose side it fights for.</summary>
-    private void AideSeat(Seat seat) { if (BugWar) HumanSeatFromData(seat); else SeatFromData(seat); }
+    private void AideSeat(Seat seat) { if (!PlayedByPerson(Side.Humans)) HumanSeatFromData(seat); else SeatFromData(seat); } // v0.3: the ship's computer player's seat whenever no person plays the ship
 
     /// <summary>Every tick, one thread, after the building: its due orders land, its Engineers keep to its work, and every few seconds it thinks. With nobody left it forgets everything.</summary>
     private void StepAide()

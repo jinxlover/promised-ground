@@ -215,7 +215,7 @@ public sealed partial class BattleSim
     private void Burns(Structure s, float share)
     {
         var h = _haul; if ((uint)s.Slot >= (uint)h.Burnt.Length) return; h.Burnt[s.Slot] += share; if (h.Burnt[s.Slot] < MathF.Max(1, _d.Supply.ScorchEvery)) return; h.Burnt[s.Slot] = 0; var n = ++h.Scorched[s.Slot]; var d = KindOf(s);
-        var a = n * 2.39996f + s.Number; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 3 + n % 6 * 2.5f; float x = s.X + r * MathF.Cos(a), z = s.Z + r * MathF.Sin(a); _field.Land!.Scorch(x, z, 2.4f); _field.Land.Wear(x, z, 3.5f, 0.6f);
+        var a = n * 2.39996f + s.Number; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 3 + n % 6 * 2.5f; float x = s.X + r * MathF.Cos(a), z = s.Z + r * MathF.Sin(a); GroundScorch(_field.Land!, x, z, 2.4f, Side.Humans); GroundWear(_field.Land!, x, z, 3.5f, 0.6f, false, Side.Humans);
     }
 
     // ---- Squads

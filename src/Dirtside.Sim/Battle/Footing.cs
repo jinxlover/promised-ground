@@ -137,8 +137,11 @@ internal sealed partial class Footing : Save.ILoaded
     /// <summary>Once a tick (and before a crater): slumps that had to wait are done, and the heights round each are taken again. One thread.</summary>
     public void Settle()
     {
-        if (_f.Land is not { } e) return; e.Settle(); while (e.TakeSettled(out var x, out var z, out var reach)) { Resample(x, z, reach + 0.5f); Lowered(x, z); e.Liquid.Reground(x, z, reach + 0.5f); }
+        if (_f.Land is not { } e) return; e.Settle(); while (e.TakeSettled(out var x, out var z, out var reach)) { Resample(x, z, reach + 0.5f); Lowered(x, z); e.Liquid.Reground(x, z, reach + 0.5f); Settled?.Invoke(x, z, reach); }
     }
+
+    /// <summary>v0.3 (online): told of each slump that waited and is done now (x, z, reach), so the far player's ground does it too (BattleSim's ground record). Null: nobody listens.</summary>
+    [Save.Made("set by the battle when the war goes online")] internal Action<float, float, float>? Settled;
 
     /// <summary>Where the ground was dug or slid since the long ways last asked (<see cref="TakeLowered"/>), so they can cost lowered ground again.</summary>
     private readonly Vector2[] _lowered = new Vector2[256]; private int _loweredN;

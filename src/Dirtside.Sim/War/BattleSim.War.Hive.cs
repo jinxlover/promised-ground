@@ -16,7 +16,7 @@ public sealed partial class BattleSim
         // v0.1.1 (A6): a watcher shot at runs home and wakes nothing; a colony's nest wakes its colony only; the Hive's own (or one no place owns) turns the Hive to war.
         var m = _hive; var k = (uint)h.I < (uint)m.PlaceOf.Length ? m.PlaceOf[h.I] : -1; if (k >= 0 && m.Doing[h.I] == HiveMind.Watching && _w!.WokenAt < 0) { h.StungAt = _tick; if (!SwarmLeaves(h)) GoHome(h, true); return; }
         if (_tick - h.StungAt > 30 * ISimView.TicksPerSecond) BugsLost(); // v0.2.1: in a war played as the bugs, fast time stops when a nest is stung (once in half a minute)
-        if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } h.StungAt = _tick; if (h.I < m.Deep.Length) m.Deep[h.I] = false; if ((k > 0 || BugWar && k == 0) && (uint)k < (uint)m.Places.Count) WakePlace(k, h.X, h.Z); else Turn(1, h.X, h.Z); if ((uint)by >= (uint)_b.Length || m.PlaceOf.Length == 0) return;
+        if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } h.StungAt = _tick; if (h.I < m.Deep.Length) m.Deep[h.I] = false; if ((k > 0 || PersonBugs && k == 0) && (uint)k < (uint)m.Places.Count) WakePlace(k, h.X, h.Z); else Turn(1, h.X, h.Z); if ((uint)by >= (uint)_b.Length || m.PlaceOf.Length == 0) return;
         // Where that came from: one who hurt it from within hive.hear is found there; from further off it knows only the way it came (a mark hive.hear metres along it), as a player sees an alert.
         ref var o = ref _b[by]; var hear = _d.Hive.Hear; float dx = o.X - h.X, dz = o.Z - h.Z, d = MathF.Sqrt(dx * dx + dz * dz); var near = d < hear; float ax = o.X, az = o.Z; if (!near && d > 0) { ax = h.X + dx / d * hear; az = h.Z + dz / d * hear; }
         var p = HomePlace(h); if (p is not null && (ax - p.X) * (ax - p.X) + (az - p.Z) * (az - p.Z) < _d.Hive.Guard * _d.Hive.Guard) { p.ThreatAt = _tick; p.ThreatX = ax; p.ThreatZ = az; } Spotted(ax, az, 1, false, StampOf(h)); if (o.Role != Role.Crew) RecordReach(ax, az, d); // how far our firing line reaches from there (Build 4: where its tunnels come up). Not the guns' crews: shells from kilometres back would leave no ground "outside our reach"
@@ -40,9 +40,9 @@ public sealed partial class BattleSim
         else if (second == 7) { StepMessengers(); StepJoins(); } // v0.1.2 (bugs W1): Psybugs carry news and orders (BattleSim.War.HiveMail.cs); v0.2.1: new Psybugs walk to their nests (BattleSim.War.BugHand.cs)
         if (_tick % 40 == 13) { NestSpread(); HiveEyes(); HiveFinds(); }
         FlushHand(); StepPairs(); Listen(); // v0.1.1: the Listening Posts' red dots (BattleSim.War.Listen.cs)
-        if (w.WokenAt >= 0 && !BugWar && _hive.AwakeAll < 0 && (_tick - w.WokenAt) * Dt >= _d.Hive.Wake) /* v0.2.1: never in a war played as the bugs: each nest sleeps at home until it is used */ { _hive.AwakeAll = _tick; Think("All of it is awake now, for good", w.Hive.X, w.Hive.Z); }
+        if (w.WokenAt >= 0 && !PersonBugs && _hive.AwakeAll < 0 && (_tick - w.WokenAt) * Dt >= _d.Hive.Wake) /* v0.2.1: never in a war played as the bugs: each nest sleeps at home until it is used */ { _hive.AwakeAll = _tick; Think("All of it is awake now, for good", w.Hive.X, w.Hive.Z); }
         if (_hive.AwakeAll >= 0 && second == 3) foreach (var h in _houses) if (h.Used > 0 && h.Able > 0) h.Awake = true; // and nests born later are awake too
-        if (w.WokenAt >= 0 && !HivePlayed && _tick >= _hive.ThinkAt) { _hive.ThinkAt = _tick + (int)(MathF.Max(1, _d.Hive.Think) * ISimView.TicksPerSecond); MakeWar(); }
+        if (w.WokenAt >= 0 && !HiveMinded && _tick >= _hive.ThinkAt) { _hive.ThinkAt = _tick + (int)(MathF.Max(1, _d.Hive.Think) * ISimView.TicksPerSecond); MakeWar(); }
     }
 
     // ---- The link. Inside any circle a bug is linked to the whole hive: 2 km round the Hive, a psy tower's reach, a little round a Psybug. Outside every circle: they waver, turn back, and go wild.

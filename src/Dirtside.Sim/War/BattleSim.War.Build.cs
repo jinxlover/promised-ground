@@ -487,7 +487,7 @@ public sealed partial class BattleSim
         if (f.B < 0)
         {
             var q = _squads[_b[f.A].Group]; if (q.Heaped >= bd.Kit) return; q.HeapWork += f.P; if (q.HeapWork < bd.BankSeconds * ISimView.TicksPerSecond) return; q.HeapWork = 0; var p = HeapSpot(q, q.Heaped++);
-            _g.Mound(p.X, p.Y, bd.BankRadius, bd.BankHeight); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, p.X, p.Y, bd.BankHeight, default, bd.BankRadius)); w.CoverVersion++; return; // cover: idle squads look again
+            GroundMound(p.X, p.Y, bd.BankRadius, bd.BankHeight, Side.Humans); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, p.X, p.Y, bd.BankHeight, default, bd.BankRadius)); w.CoverVersion++; return; // cover: idle squads look again
         }
         if (f.B >= w.Buildings.Count) return; var s = w.Buildings[f.B]; if (s.Ruin) return; if (s.Doomed) { if (s.Side == Side.Bugs) FillLabour(s, f.P); else UndoLabour(s, f.P); return; } /* v0.1.1: Engineers filling a bug hole (BattleSim.War.BugRules.cs) */ // Build 5: workers taking down what is marked
         if (s.Built < 1) { s.Hands += f.P; if (s.Long > 0) { Pieces(s); s.Labour![StretchOfMetre(s, Metre(s, f.X, f.Z))] += f.P; } return; } // Build 5: a line's work counts on the stretch where it was done

@@ -34,7 +34,7 @@ public sealed partial class BattleSim
     private void Lessons()
     {
         var m = _hive; var all = _d.Hive.Lessons; if (all is null) return; var of = LessonOf();
-        if (BugWar) { LearnPicked(all, of); return; } // v0.2.1: a war played as the bugs learns only what the person picked, with points (War/BattleSim.War.BugHand.cs)
+        if (PersonBugs) { LearnPicked(all, of); return; } // v0.2.1: a war played as the bugs learns only what the person picked, with points (War/BattleSim.War.BugHand.cs)
         for (var k = 0; k < all.Length; k++)
         {
             var l = of[k]; if (l < 0 || l >= m.LearnAt.Length || (m.Known & 1UL << l) != 0) continue; var d = all[k];

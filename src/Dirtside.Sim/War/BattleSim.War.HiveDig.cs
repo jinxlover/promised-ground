@@ -101,7 +101,7 @@ public sealed partial class BattleSim
         int slotA = -1; if (from >= 0) foreach (var s in _w!.Buildings) if (s.Number == from && LoneHole(s)) { slotA = s.Slot; sx = s.X; sz = s.Z; break; }
         m.Tunnels[k] = new Tunnel { State = TunnelGoing, Bier = bier, BierId = b.Id, Nest = b.Group, HoleA = slotA >= 0 ? from : -1, SlotA = slotA, Hole = -1, SlotB = -1, Since = _tick, StartX = sx, StartZ = sz, X = sx, Z = sz, AimX = ax, AimZ = az, Under = under, Paid = food };
         // The order to dig: at once within the Hive's circle, else a Psybug carries it to the Tunnel bug's nest.
-        if (HivePlayed || CircleAt(b.X, b.Z) == 0 || !Post(h, new Told(OrderKind.Move, 0, sx, sz), k)) m.Tunnels[k].Ordered = true; // v0.2.1: the person's word needs no messenger
+        if (HiveMinded || CircleAt(b.X, b.Z) == 0 || !Post(h, new Told(OrderKind.Move, 0, sx, sz), k)) m.Tunnels[k].Ordered = true; // v0.2.1: the person's word needs no messenger
         Think($"A Tunnel bug is sent to dig {length:F0} m from here{(under ? ", to come up beneath their men" : ", to come up outside their reach")} ({food} food)", sx, sz); return true;
     }
 
@@ -186,7 +186,7 @@ public sealed partial class BattleSim
         if (t.Due == 0) { t.Due = _tick + (t.Player ? 1 : DelayTicks); return; } if (_tick < t.Due || !t.Player && !SeatLand()) return; // v0.2.1: the person's tunnel needs no seat
         if (t.Paid > 0 && !Pay(Side.Bugs, new Cost(0, 0, 0, t.Paid))) { EndTunnel(ref t, "not food enough for the tunnel"); return; }
         // It burrows: hole A at its feet (or the lone hole it came to).
-        var a = HoleAt(t.SlotA, t.HoleA); if (a is null || !IsOpenHole(a)) { var r = Td.Hole * 0.8f; _g.Crater(t.StartX, t.StartZ, r); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, t.StartX, t.StartZ, 0, default, r)); a = Place(BuildingKind("bug_hole"), t.StartX, t.StartZ, MathF.Atan2(t.AimX - t.StartX, t.AimZ - t.StartZ), 1); t.HoleA = a?.Number ?? -1; t.SlotA = a?.Slot ?? -1; }
+        var a = HoleAt(t.SlotA, t.HoleA); if (a is null || !IsOpenHole(a)) { var r = Td.Hole * 0.8f; GroundCrater(t.StartX, t.StartZ, r, Side.Bugs); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, t.StartX, t.StartZ, 0, default, r)); a = Place(BuildingKind("bug_hole"), t.StartX, t.StartZ, MathF.Atan2(t.AimX - t.StartX, t.AimZ - t.StartZ), 1); t.HoleA = a?.Number ?? -1; t.SlotA = a?.Slot ?? -1; }
         b.X = t.StartX; b.Z = t.StartZ; b.VX = b.VZ = 0; b.Yaw = b.AimYaw = MathF.Atan2(t.AimX - t.StartX, t.AimZ - t.StartZ); b.Climb = MathF.Max(0.5f, Td.Rise * 2); Do(ref b, Act.Burrow);
         _h.Add(new Happening(HappeningKind.Burrowed, 0, b.Id, -1, 0, t.StartX, t.StartZ, 0, default, Td.Hole));
     }
@@ -264,7 +264,7 @@ public sealed partial class BattleSim
     /// <summary>Hole B breaks open (a crater: it obeys the ground's floor) and the Tunnel bug climbs out: the two holes are a pair for good.</summary>
     private void OpenHole(ref Tunnel t)
     {
-        var td = Td; var r = MathF.Max(0.5f, td.Hole); _g.Crater(t.HoleX, t.HoleZ, r); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, t.HoleX, t.HoleZ, 0, default, r));
+        var td = Td; var r = MathF.Max(0.5f, td.Hole); GroundCrater(t.HoleX, t.HoleZ, r, Side.Bugs); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, t.HoleX, t.HoleZ, 0, default, r));
         _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, 0, t.HoleX, t.HoleZ, 0, new System.Numerics.Vector3(0, 1, 0), r)); // From up: it breaks open now
         ref var b = ref _b[t.Bier]; _errand[t.Bier] = ErrandNone; _task[t.Bier].Duty = Duty.Rest; ComesOutAt(ref b, t.HoleX, t.HoleZ, MathF.Atan2(t.HoleX - t.StartX, t.HoleZ - t.StartZ));
         _h.Add(new Happening(HappeningKind.Burrowed, 0, b.Id, -1, 1, t.HoleX, t.HoleZ, 0, default, r));
@@ -292,7 +292,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A hole blown in leaves a crater (one filled leaves none).</summary>
-    private void Crater(float x, float z, bool blown) { if (!blown) return; var r = MathF.Max(0.5f, Td.Hole) * 1.6f; _g.Crater(x, z, r); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, x, z, 0, default, r)); }
+    private void Crater(float x, float z, bool blown) { if (!blown) return; var r = MathF.Max(0.5f, Td.Hole) * 1.6f; GroundCrater(x, z, r, Side.Bugs); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, x, z, 0, default, r)); }
 
     /// <summary>A body that died underground is not one carriers may fetch.</summary>
     private void Undead(int body) { var dead = _hive.Dead; for (var j = dead.Count - 1; j >= 0 && j >= dead.Count - 4; j--) if (dead[j] == body) { dead.RemoveAt(j); _hive.DeadBy.RemoveAt(j); return; } }

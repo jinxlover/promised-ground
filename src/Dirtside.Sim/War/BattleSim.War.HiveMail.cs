@@ -152,9 +152,9 @@ public sealed partial class BattleSim
     /// <summary>New messengers, as many as may be out (messenger.most): orders waiting in a mailbox, news of colonies, of nests in the field and of the attack, and colonies that fall.</summary>
     private void SendMessengers()
     {
-        if (BugWar) return; /* v0.2.1: in a war played as the bugs no Psybug runs with orders or news (it would leave its group); the person sees with the bugs' own eyes */ var m = _hive; var md = Msd; var most = Math.Min(Math.Max(0, md.Most), HiveMind.MessengersMost); var w = _w!; if (MessengersOut() >= most) return; var every = (int)(MathF.Max(0, md.Every) * ISimView.TicksPerSecond);
+        if (PersonBugs) return; /* v0.2.1: in a war played as the bugs no Psybug runs with orders or news (it would leave its group); the person sees with the bugs' own eyes */ var m = _hive; var md = Msd; var most = Math.Min(Math.Max(0, md.Most), HiveMind.MessengersMost); var w = _w!; if (MessengersOut() >= most) return; var every = (int)(MathF.Max(0, md.Every) * ISimView.TicksPerSecond);
         // Orders: one messenger a place, from a nest at the Hive's own place.
-        if (!w.Hive.Ruin && !HivePlayed) for (var k = 0; k < m.Places.Count && MessengersOut() < most; k++)
+        if (!w.Hive.Ruin && !HiveMinded) for (var k = 0; k < m.Places.Count && MessengersOut() < most; k++)
         {
             if (Letters(k, false) == 0 || OrdersOut(k)) continue; var sender = -1; var nest = -1; foreach (var h in _houses) { if (m.PlaceOf.Length <= h.I || m.PlaceOf[h.I] != 0 || CircleAt(h.X, h.Z) != 0) continue; var r = Runner(h); if (r >= 0) { sender = r; nest = h.I; break; } } if (sender < 0) break;
             var at = k * HiveMind.MailEach; float tx = w.Hive.X, tz = w.Hive.Z; for (var j = at; j < at + HiveMind.MailEach; j++) if (m.Mail[j].Nest >= 0 && !m.Mail[j].Taken) { m.Mail[j].Taken = true; var h = _houses[m.Mail[j].Nest]; tx = h.X; tz = h.Z; }
