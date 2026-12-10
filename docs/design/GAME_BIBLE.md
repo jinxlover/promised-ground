@@ -130,6 +130,7 @@ What will happen and what is hidden are in BUG_WORLD.md sections 2 to 5. In shor
 | **Receiving house** | Beds for people newly sent to another town. Wakes nobody |
 | **Overhead** | All support from orbit or the air |
 | **Call** | One use of Overhead |
+| **Summons** | A Psybug calling a household of its colony up through the ground *(v0.3.2)* |
 | **Signaller** | A soldier with a wire or radio, who makes calls |
 | **Marker** | The smoke-and-light beacon a Signaller throws |
 | **Shoot** | One order to the guns |
@@ -1074,6 +1075,9 @@ Shown, not said: our side marks ground to be destroyed before anything is on it,
 
 | What | Striking shape | Why (the problem it solves) | Price |
 |---|---|---|---|
+| **The summoning pose** | The Psybug reared on its hind pair, the comb over its neck fanned out and standing tall, both feelers straight up and spread and shaking, the sickles held open, the front feet off the ground. Nothing glows | The comb carries the link: standing tall and spreading every rib reaches the colony beyond its circle. It must keep still to be heard | It stands still in the open, upright, for seconds: the easiest shot of its life. Killed, nothing comes |
+| **The answer from below** | A bulge of earth with dust coming off it near the Psybug, a bug hole standing in it; then the hole breaks open and a household climbs out one after another | A colony's households live by their burrows and its old deep ways run under its own ground, so help comes under the guns, not through them. It comes from the colony's own stock, grown from its recycled dead, and the dig-up is paid in food | The colony is emptier while they are away. The hole can be shelled or blown while the ground heaves and crushes those inside; the rest turn back. The hole stays, and it is ours to fill |
+| **The patrol** | Sixteen bugs walking a long loop between their colony's gardens and the next colony's, lingering at each as if grazing | The hive tends its land and carries news on foot: somebody must walk the ground between homes | Small enough to be caught. What it saw is lost if it dies before it reaches a circle |
 
 ### 8.37 v0.3.2 (ragdoll): dead bugs fall as bodies, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*

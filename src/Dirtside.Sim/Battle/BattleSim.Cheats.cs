@@ -213,7 +213,8 @@ public sealed partial class BattleSim : ICheatable
 
     /// <summary>A nest's label word. v0.3.1 (contract): an instance method, in this order: "Lost", then v031-regroup's "Regrouping", v031-medbug's "Charging", v031-bugmove's mood word
     /// (each hook leaves the word null when it has nothing to say), then the plan.</summary>
-    private string Doing(Household h) { if (h.Able == 0) return "Lost"; string? word = null; RegroupWord(h, ref word); if (word is null) ChargeWord(h, ref word); if (word is null) MoodWord(h, ref word); return word ?? PlanWord(h); }
+    private string Doing(Household h) { if (h.Able == 0) return _w is not null && Held(h.I) ? "Underground" : "Lost"; /* v0.3.2 (v032-bugs): all of it in a tunnel or answering a summons: away, not dead */ string? word = null; SummonWord(h, ref word); /* v0.3.2 (v032-bugs): Summoning, Answering, Patrolling (BattleSim.War.Summon.cs) */ if (word is null) RegroupWord(h, ref word); if (word is null) ChargeWord(h, ref word); if (word is null) MoodWord(h, ref word); return word ?? PlanWord(h); }
+    partial void SummonWord(Household h, ref string? word);
     partial void RegroupWord(Household h, ref string? word);
     partial void ChargeWord(Household h, ref string? word);
     partial void MoodWord(Household h, ref string? word);

@@ -76,7 +76,8 @@ public sealed partial class BattleData
         float Again = 240, float Every = 120, int Most = 4, float Calm = 60, float Heave = 7, float Pour = 6, float Late = 60);
     /// <summary>hive.json hive.patrol (v032-bugs, G08): each standing colony keeps Each patrols of Size bugs walking a round (Reach, Far, Wide, Ring m); Hive more from the Hive's own place once
     /// it has turned. First out Start s after the landing; a lost one replaced after Every s; one come home rests Home s. Linger: s at each point; Leg: s before it gives up a point. Seeing men:
-    /// it fights at Odds fighters a man or men within Close m, else runs home with the news; back to its round after Calm s with none seen; at Flee of its start it runs home.</summary>
+    /// it fights at Odds fighters a man or men within Close m, else runs home with the news; back to its round after Calm s with none seen; at Flee of its start it runs home.
+    /// HomeAt: m from its spot at which one sent home is home (its rest counts from then); Stung: s it fights on after a sting.</summary>
     public sealed record PatrolData(int Size = 16, int Each = 1, int Hive = 2, float Start = 180, float Every = 300, float Home = 60, float Reach = 6000, float Far = 2500, float Wide = 300,
-        float Ring = 1200, float Linger = 20, float Leg = 900, float Odds = 2.5f, float Close = 60, float Flee = 0.5f, float Calm = 45);
+        float Ring = 1200, float Linger = 20, float Leg = 900, float Odds = 2.5f, float Close = 60, float Flee = 0.5f, float Calm = 45, float HomeAt = 60, float Stung = 5);
 }

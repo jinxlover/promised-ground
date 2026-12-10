@@ -45,8 +45,33 @@ def build():
     hairs(B, B.by("head").surf, "head", "head", [(.5 + x, v, s) for x, v, s in ((.33, .75, 1), (-.33, .75, 1), (.36, .6, .8), (-.36, .6, .9), (.30, .9, .9), (-.30, .9, .8))], .12, .005, name="hh", share=h0, lean=.35)
     finish.gore(B); B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, ACTS, 2.6, .9, {"load": "plate_3", "mouth": "head"}); return B
 
-ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.8), "Run": dict(clip="run", speed=4.4), "Strike": dict(clip="strike", others=["strike_b"]), "Flinch": dict(clip="flinch"), "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
+ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.8), "Run": dict(clip="run", speed=4.4), "Strike": dict(clip="strike", others=["strike_b"]), "Flinch": dict(clip="flinch"), "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"]),
+        "Summon": dict(clip="summon")}   # v0.3.2 (v032-bugs, G05): summoning its colony
 HOW = dict(ts=1.12, walk=(1.8, .80, .62, .13), run=(4.4, .533, .40, .17), bob=.026, kind="claw", roll=1.30)
 def clips(an, only):
     heavy.clips(an, only, HOW)
     import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py)
+    if not only or "summon" in only: summon(an)
+
+def summon(an):
+    """v0.3.2 (v032-bugs, G05): the summons. It rears up on its hind pair and holds there in the open: the comb over its neck fans out and stands tall, both feelers go straight
+    up and spread, quivering fast, the sickles open wide and the front feet come off the ground; the abdomen pulses twice a loop. Nothing glows (ART.md): only the shape says it.
+    A loop of 2.4 s in whole beats, so it holds for as long as the summons lasts."""
+    from anim import Pose, feelers, jaws, mouth, plates, TAU, LEGS, A
+    S = an.S; n = 73; T = (n - 1) / 30; sn = np.sin
+    def arms(P, a, b, c):
+        for sd, m in (("l", 1), ("r", -1)): P.add(f"arm_{sd}_a", (a[0] * m, a[1], a[2] * m)); P.add(f"arm_{sd}_b", (b[0] * m, b[1], b[2] * m)); P.add(f"arm_{sd}_c", (c[0] * m, c[1], c[2] * m))
+    def f(t, u):
+        P = Pose(an); w = lambda k, p=0.: sn(TAU * (k * u + p)); shiver = .004 * w(24) + .003 * w(31, .4)
+        P.pos = P.pos + A(-.10 + .008 * w(1), .006 * w(1, .3), .10 + .012 * w(2) + shiver) * S; P.rot = A(.018 * w(1, .2) + shiver * 2, -.26 + .016 * w(2, .1), .010 * w(1, .7))
+        P.add("abd_a", (0, .10 + .045 * w(2), .02 * w(1))); P.add("abd_b", (0, .12 + .06 * w(2, .08), .03 * w(1, .1)))            # the abdomen down and pulsing behind the reared forebody
+        plates(P, lambda i: (.8 + .25 * w(2, .25 - .08 * i)) * (1 if i else 0), .10); P.add("plate_1", (0, .46 + .03 * w(2) + .015 * w(13), 0))   # the comb stands tall and trembles; the others lift in a slow wave
+        P.add("neck", (0, .06 + .02 * w(2, .3), .03 * w(1, .5))); P.add("head", (.02 * w(1), -.06 + .02 * w(2, .6), .04 * w(1, .2))); jaws(P, .22 + .05 * w(4)); mouth(P, t, T, .5)
+        feelers(P, t, T, .5); P.both("feel_l_a", (0, -.15, .10)); P.both("feel_l_b", (.80, -.20, 0))                                     # straight up and spread (at rest they arch out and droop)
+        for sd, m, ph in (("l", 1, 0.), ("r", -1, .37)):                                                                                   # and quivering fast, each its own way
+            P.add(f"feel_{sd}_a", (m * .05 * w(18, ph), .06 * w(15, ph), m * .05 * w(21, ph))); P.add(f"feel_{sd}_b", (0, .12 * w(22, ph + .2), m * .10 * w(19, ph)))
+        sway = .05 * w(1, .15); arms(P, (0, -.26 + sway, .42), (0, -.58 + sway, .48), (0, .40 - sway, .05))                                # the sickles held open wide
+        for k, leg in enumerate(LEGS[:2]):
+            side = 1 if "_l" in leg else -1; P.foot[leg] = P.foot[leg] + A(.08, side * .12, .24 + .015 * w(2, .3 + .5 * k)) * S; P.pitch[leg] = -.55
+        return P
+    an.clip("summon", n, f, True)

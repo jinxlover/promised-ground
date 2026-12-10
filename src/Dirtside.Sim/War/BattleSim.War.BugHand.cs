@@ -45,7 +45,7 @@ public sealed partial class BattleSim
             case OrderKind.Move or OrderKind.Attack: { if (NestOrder(o, true) is { } h) { if (o.Kind == OrderKind.Attack) SetDoing(h.I, HiveMind.Attacking); GiveNest(h, new Told(o.Kind, 0, o.X, o.Z, Force: o.Force)); } break; } // v0.3.1 (v031-medbug, plan 06 B.2): a double right-click carries its Force: a charge
             case OrderKind.Hold or OrderKind.Stop: { if (NestOrder(o, false) is { } h) GiveNest(h, new Told(OrderKind.Hold, 0, h.X, h.Z)); break; }
             case OrderKind.Back: { if (NestOrder(o, false) is { } h) { var (x, z) = HomeSpot(h); SetDoing(h.I, HiveMind.Home); GiveNest(h, new Told(OrderKind.Move, 0, x, z)); } break; }
-            case OrderKind.Auto: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (h.Able == 0) { _bugWhy = "busy"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } BackToSwarm(h); break; } // never refused for range and wakes nothing: the swarm takes it back
+            case OrderKind.Auto: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (h.Able == 0 || SummonOf(h.I) >= 0) { _bugWhy = "busy"; break; } /* v0.3.2: answering a summons */ if (Wild(h)) { _bugWhy = "wild"; break; } EndPatrol(h); BackToSwarm(h); break; } // never refused for range and wakes nothing: the swarm takes it back
             case OrderKind.Psybug: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.PsybugsAtOnce)); for (var n = 0; n < many; n++) if (!GrowOne(h, Role.Beadle, Bp.Psybug.Cost, Math.Max(0, Bp.PsybugsMost))) break; break; }
             case OrderKind.Chrism: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (ChrismKind < 0) { _bugWhy = "kind"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.ChrismsAtOnce)); for (var n = 0; n < many; n++) if (!GrowOne(h, Role.Chrism, Bp.Chrism?.Cost ?? default, Math.Max(0, Bp.ChrismsMost))) break; break; } // v0.3.1 (v031-medbug, plan 06 A.9): Add a Medbug
             case OrderKind.Found: BugFound(o); break;
@@ -55,6 +55,8 @@ public sealed partial class BattleSim
             case OrderKind.Make: BugMake(o); break;
             case OrderKind.Unmake: BugUnmake(o); break;
             case OrderKind.Learn: BugLearn(o.What); break;
+            case OrderKind.Summon: BugSummon(o); break; // v0.3.2 (v032-bugs, G05): a Psybug of the nest summons (BattleSim.War.Patrol.cs)
+            case OrderKind.Patrol: { if (NestOrder(o, true) is { } h) BugPatrol(h, o); break; } // v0.3.2 (v032-bugs, G08): to and fro, fighting what it meets
             default: break; // anything else (our squads, buildings, crates, vehicles, Fire, Steer...) is not the bugs' to give
         }
     }
@@ -70,8 +72,12 @@ public sealed partial class BattleSim
     private Household? NestOrder(in Told o, bool point)
     {
         if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); return null; } /* v0.3.1 (v031-regroup): its bugs joined another household */ if (h.Able == 0) { _bugWhy = "busy"; return null; } /* all of it underground */ if (Wild(h)) { _bugWhy = "wild"; return null; }
-        if (!Reaches(h, o.X, o.Z, point)) { _bugWhy = "reach"; return null; } Take(h); if (_hive.Doing[h.I] == HiveMind.Founding) CallOffFounding(h); return h;
+        if (!Reaches(h, o.X, o.Z, point)) { _bugWhy = "reach"; return null; } if (SummonOf(h.I) >= 0) { _bugWhy = "busy"; return null; } /* v0.3.2 (v032-bugs): still answering a summons, some of it underground */
+        Take(h); if (_hive.Doing[h.I] == HiveMind.Founding) CallOffFounding(h); if (o.Kind != OrderKind.Patrol) EndPatrol(h); if (_hive.Doing[h.I] == HiveMind.Answering) SetDoing(h.I, HiveMind.Home); return h; // v0.3.2: any other order ends its patrol round
     }
+
+    /// <summary>v0.3.2 (v032-bugs, G08): the person's nest is given another order: it is no patrol any more (its round would override the order).</summary>
+    private void EndPatrol(Household h) { var m = _hive; if ((uint)h.I < (uint)m.PatrolN.Length) m.PatrolN[h.I] = 0; if ((uint)h.I < (uint)m.Doing.Length && m.Doing[h.I] == HiveMind.Patrolling) SetDoing(h.I, HiveMind.Home); }
 
     /// <summary>A nest sent to found a colony is given another order: the colony is not founded (its place is given up, as one that could not be reached).</summary>
     private void CallOffFounding(Household h)

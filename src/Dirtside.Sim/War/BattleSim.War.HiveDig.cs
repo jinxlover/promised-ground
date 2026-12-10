@@ -131,8 +131,8 @@ public sealed partial class BattleSim
 
     // ---- Build 5 (item 36, fog W2): the ground heaving over a tunnel as it travels. Look only: it never touches the ground or the liquid.
 
-    [Save.Made("worked out again each second from the tunnels")] private readonly HeaveView[] _heaves = new HeaveView[HiveMind.TunnelsMost];
-    [Save.Made("worked out again each second from the tunnels")] private readonly bool[] _heaveWatched = new bool[HiveMind.TunnelsMost];
+    [Save.Made("worked out again each second from the tunnels")] private readonly HeaveView[] _heaves = new HeaveView[HiveMind.TunnelsMost + HiveMind.SummonsMost]; // v0.3.2 (v032-bugs): and the summons' answers
+    [Save.Made("worked out again each second from the tunnels")] private readonly bool[] _heaveWatched = new bool[HiveMind.TunnelsMost + HiveMind.SummonsMost];
     [Save.Made("worked out again each second from the tunnels")] private int _heavesN;
 
     /// <summary>Once a second: where the ground heaves over each tunnel: the Tunnel bug travelling its way, and waiting under the hole it comes up by, churning.
@@ -157,6 +157,7 @@ public sealed partial class BattleSim
             var watched = sight.Watched(x, z); _heaveWatched[_heavesN] = watched; _heaves[_heavesN++] = new HeaveView(x, z, size, way, strength);
             if (watched && t.State != TunnelWaiting) _h.Add(new Happening(HappeningKind.Heave, 0, -1, -1, 0, x, z, 0, new System.Numerics.Vector3(MathF.Sin(way), 0, MathF.Cos(way)), size)); // From level: a heave on the move (EffectsPart; heaveRumble). Waiting, the hole's own heave says it
         }
+        foreach (ref readonly var s in m.Summons.AsSpan()) if (_heavesN < _heaves.Length && SummonHeave(s, out var v)) { _heaveWatched[_heavesN] = sight.Watched(v.X, v.Z); _heaves[_heavesN++] = v; } // v0.3.2 (v032-bugs, G05): the ground heaving over a summons' answer (its hole's own heave sounds it)
     }
 
     /// <summary>The heaves our side sees now: only over ground somebody of ours watches (the window's "show all": every one). Unwatched, a tunnel is at most a tremor mark.</summary>
