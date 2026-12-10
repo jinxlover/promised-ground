@@ -55,7 +55,7 @@ public static class BugUi
     {
         "reach" => "Out of reach", "wild" => "Gone wild", "room" => "No room", "pay" => "Not enough", "place" => "No place to grow it", "field" => "Not a found field",
         "far" => "Too near another place", "kind" => "Can't be grown", "flame" => "Needs flame first", "known" => "Known already", "busy" => "Busy", "full" => "Queue full", "gone" => "Joined another",
-        "growth" => "Grow the one before first", "dead" => "Not enough dead home", "growing" => "Growing already", "ring" => "Too far from the Great Comb", /* v0.3.3 (v033-ages) */ _ => "Can't",
+        "growth" => "Grow the one before first", "dead" => "Not enough dead home", "growing" => "Growing already", "ring" => "Too far from the Great Comb", "grown" => "Grown", /* v0.3.3 (v033-ages) */ _ => "Can't",
     };
     /// <summary>Why a bug order was refused, in words: bug_names.json "why.key", else the contract's words.</summary>
     public static string Why(string key) { lock (_said) { if (_said.TryGetValue((key, "why"), out var s)) return s; return _said[(key, "why")] = BugNames.Shown("why." + key, Usual(key)); } }

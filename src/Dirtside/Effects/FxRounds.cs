@@ -167,7 +167,8 @@ public sealed unsafe class FxRounds : IMovingPass, IOpaquePass, IDisposable
         "round_orbit_shell", "round_flight_bomb", "round_marker", "round_drop_crate", "round_kit_crate", "flight_craft", // v0.3.2 (v032-orbit): the calls' rounds and the bombing craft
         "fall_section_quarters", "fall_section_foundry", "fall_section_mast"]; // v0.3.3 (v033-ages): the ship's sections falling on their engines (tools/blender/war/build_sections.py)
     /// <summary>v0.3.3 (v033-ages): the falling model of a section (its war.json building name), -1 none.</summary>
-    public static int FallOf(string building) => building switch { "section_quarters" => 11, "section_foundry" => 12, "section_mast" => 13, _ => -1 };
+    public static int FallOf(string building) => building switch { "section_quarters" => FallQuarters, "section_foundry" => FallFoundry, "section_mast" => FallMast, _ => -1 };
+    private static readonly int FallQuarters = Array.IndexOf(Models, "fall_section_quarters"), FallFoundry = Array.IndexOf(Models, "fall_section_foundry"), FallMast = Array.IndexOf(Models, "fall_section_mast"); // by name: the list may grow
     public static int ModelOf(RoundKind kind) => kind switch { RoundKind.Shell => 0, RoundKind.ShellSmoke => 1, RoundKind.Bomb => 2, RoundKind.BombSmoke => 3, RoundKind.OrbitShell => 5, RoundKind.FlightBomb => 6,
         RoundKind.Marker => 7, RoundKind.DropCrate => 8, RoundKind.KitCrate => 9, _ => 4 };
     /// <summary>v0.3.2 (v032-orbit): the bombing craft's model.</summary>

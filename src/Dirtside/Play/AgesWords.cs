@@ -47,20 +47,28 @@ public sealed class AgesWords
         else GrowTip = $"{BugUi.Word("panel.next", "Next")}: {WorkWord(war, n.GrowNext, bugs)}  {BugUi.Word("panel.dead", "Dead home")} {n.DeadHome} / {n.DeadNeed}";
     }
 
-    [ThreadStatic] private static (IWar? War, int[] Kinds) _kinds;
-    /// <summary>The Hive's grown works (Purpose.Growth), in the order they grow (war.json order).</summary>
+    [ThreadStatic] private static (IWar? War, int[] Kinds, IReadOnlyList<BuildingInfo> All) _kinds;
+    private static readonly Lazy<Sim.Battle.BattleData.GrowthRow[]> OwnRows = new(() => Sim.Battle.BattleData.Load().Growths.Rows ?? []);
+    /// <summary>The Hive's grown works (Purpose.Growth), in the order they grow: hive.json growths.rows, as the rules go by them (the war's own numbers, else the data files' for a
+    /// guest); a Growth kind the rows leave out comes after them, in war.json order. Made once a war.</summary>
     public static int[] GrowthKinds(IWar war)
     {
-        if (ReferenceEquals(_kinds.War, war) && _kinds.Kinds is not null) return _kinds.Kinds; var list = new List<int>(); var all = war.BuildingKinds;
-        for (var k = 0; k < all.Count; k++) if (all[k].Does == Purpose.Growth) list.Add(k); _kinds = (war, [.. list]); return _kinds.Kinds;
+        if (ReferenceEquals(_kinds.War, war) && _kinds.Kinds is not null) return _kinds.Kinds; var all = war.BuildingKinds; var list = new List<int>();
+        var rows = war is Sim.Battle.IChanging { Data.Growths.Rows: { } own } ? own : OwnRows.Value;
+        foreach (var r in rows) for (var k = 0; k < all.Count; k++) if (all[k].Does == Purpose.Growth && all[k].Name == r.Building && !list.Contains(k)) { list.Add(k); break; }
+        for (var k = 0; k < all.Count; k++) if (all[k].Does == Purpose.Growth && !list.Contains(k)) list.Add(k);
+        _kinds = (war, [.. list], all); return _kinds.Kinds;
     }
 
     /// <summary>The work that brings the Hive to this growth (2..4), its kind; -1 none.</summary>
     public static int WorkFor(IWar war, int growth) { var k = GrowthKinds(war); return (uint)(growth - 2) < (uint)k.Length ? k[growth - 2] : -1; }
 
+    /// <summary>The growth (2..4) a work of this kind brings, 0 none.</summary>
+    public static int GrowthOf(IWar war, int kind) { var at = Array.IndexOf(GrowthKinds(war), kind); return at < 0 ? 0 : at + 2; }
+
     /// <summary>A work's name: the bugs' word in a war played as the bugs, else our soldiers' word.</summary>
     public static string WorkWord(IWar war, int kind, bool bugs)
     {
-        var all = war.BuildingKinds; if ((uint)kind >= (uint)all.Count) return ""; var b = all[kind]; return bugs ? BugUi.Building(b.Name, b.Shown) : b.Shown;
+        GrowthKinds(war); var all = _kinds.All; if ((uint)kind >= (uint)all.Count) return ""; var b = all[kind]; return bugs ? BugUi.Building(b.Name, b.Shown) : b.Shown;
     }
 }

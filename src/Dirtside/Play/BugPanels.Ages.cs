@@ -17,8 +17,8 @@ public sealed partial class BugPanels
 
     partial void WorkLines(PlayContext c, IUi ui, IWar w, in BuildingNow b, in BuildingInfo k)
     {
-        if (k.Does != Purpose.Growth || w is not IBugWar bw) return; var s = bw.BugSummary;
-        if (!b.Ruin && b.Built >= 1) ui.Text($"{Line("growth", "Growth")} {1 + s.Grown}", Ui.Bone, 14); // it stands: the growth it brought
+        if (k.Does != Purpose.Growth || b.Ruin || b.Built < 1) return; var g = AgesWords.GrowthOf(w, k.Number);
+        if (g > 0) ui.Text($"{Line("growth", "Growth")} {g}", Ui.Bone, 14); // it stands: the growth it brought (its place in hive.json growths.rows)
     }
 
     partial void GrowthSwarm(PlayContext c, IUi ui, IWar w, in BugNow s)

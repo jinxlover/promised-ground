@@ -226,13 +226,16 @@ public sealed class WarBar : IPlayPart
     private static string? Improves(in BuildingInfo k) => k.Improves is { Length: > 0 } f ? f : null;
 
     private static Vector2 Ahead(float yaw) => new(MathF.Sin(yaw), MathF.Cos(yaw));
-    /// <summary>v0.3.3 (v033-ages): a work of the Hive on the Grow bar: the dead it needs ("Dead home 210 / 400") when it is the next, else why not. Made again when they change.</summary>
+    /// <summary>v0.3.3 (v033-ages): a work of the Hive on the Grow bar: the dead it needs ("Dead home 210 / 400") when it is the next; "Grown" when the Hive has grown it; else why not
+    /// (growing already, or the one before it first). Made again when they change.</summary>
     private string GrowthMeans(in BuildingInfo k)
     {
-        var n = _war is IBugWar bw ? bw.BugSummary : default; var key = (k.Number, n.GrowNext, n.DeadHome, n.DeadNeed, n.Growing >= 0); if (key == _growKey) return _growMeans; _growKey = key;
-        return _growMeans = n.Growing >= 0 ? BugUi.Why("growing") : n.GrowNext != k.Number ? BugUi.Why("growth") : $"{BugUi.Word("panel.dead", "Dead home")} {n.DeadHome} / {n.DeadNeed}"; // the bugs' own words (data/bug_names.json)
+        var n = _war is IBugWar bw ? bw.BugSummary : default; var key = (k.Number, n.GrowNext, n.DeadHome, n.DeadNeed, n.Growing >= 0, n.Grown); if (key == _growKey) return _growMeans; _growKey = key;
+        var grows = _war is null ? 0 : AgesWords.GrowthOf(_war, k.Number); // the growth this work brings (hive.json growths.rows order)
+        return _growMeans = grows > 0 && grows <= 1 + n.Grown ? BugUi.Why("grown") : n.Growing >= 0 ? BugUi.Why("growing") : n.GrowNext != k.Number ? BugUi.Why("growth")
+            : $"{BugUi.Word("panel.dead", "Dead home")} {n.DeadHome} / {n.DeadNeed}"; // the bugs' own words (data/bug_names.json)
     }
-    private (int, int, int, int, bool) _growKey = (-1, -2, -1, -1, false); private string _growMeans = "";
+    private (int, int, int, int, bool, int) _growKey = (-1, -2, -1, -1, false, -1); private string _growMeans = "";
 
     private Order Plan(in BuildingInfo k, Vector2 at, Vector2 to, byte dir = 0) => new(k.Does == Purpose.Growth ? OrderKind.Grow /* v0.3.3 (v033-ages): the Hive's next work */ : OrderKind.Build, -1, at.X, at.Y, to.X, to.Y, k.Number, Dir: dir, Force: _over >= 0 && !k.Does.IsLine()); // Force: built over one of ours (Improve)
 

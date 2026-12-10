@@ -186,6 +186,7 @@
   "why.dead": "Not enough dead home",
   "why.growing": "Growing already",
   "why.ring": "Too far from the Great Comb",
+  "why.grown": "Grown",
   "lessonwhy.6": "Needs the {x}",
 
   "strip.full": "brimming"

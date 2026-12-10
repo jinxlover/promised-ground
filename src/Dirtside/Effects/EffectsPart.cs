@@ -468,7 +468,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         if (SectionFall.LightStrength > 0) // v0.3.3 (v033-ages): one warm light under a section falling on its engines
         {
             var slot = (int)constants.Jitter.W; if (slot >= FrameLighting.MaxPointLights) return;
-            constants.PointLights[slot * 2] = new Vector4(SectionFall.LightAt, 40f); constants.PointLights[slot * 2 + 1] = new Vector4(new Vector3(1f, 0.78f, 0.55f) * SectionFall.LightStrength, 0); constants.Jitter.W = slot + 1; lit++;
+            constants.PointLights[slot * 2] = new Vector4(SectionFall.LightAt, SectionFall.LightReach); constants.PointLights[slot * 2 + 1] = new Vector4(SectionFall.LightColour * SectionFall.LightStrength, 0); constants.Jitter.W = slot + 1; lit++;
         }
         for (var s = 0; s < 2 && flareWorth[s] > 0; s++)
         {
