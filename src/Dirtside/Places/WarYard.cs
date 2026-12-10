@@ -75,7 +75,8 @@ public sealed class WarYard : ILivePart
     private static bool Boxed(in BuildingInfo k) => !k.Does.IsLine() && k.Does is not (Purpose.BugHole or Purpose.Wire or Purpose.Traps);
     /// <summary>v0.1.2 (warart): the piece models a line kind is drawn with instead of a model of its own (null: it has none, or is not drawn in pieces). Every state of the wire
     /// (whole, sagging, cut, pressed flat) and its end picket; a tank trap standing and thrown aside. NoStandInPlacesTests checks each loads.</summary>
-    public static string[]? PiecesOf(Purpose does) => does switch { Purpose.Wire => WirePieces, Purpose.Traps => TrapPieces, _ => null };
+    public static string[]? PiecesOf(Purpose does) => does switch { Purpose.Wire => WirePieces, Purpose.Traps => TrapPieces, Purpose.Mines => MinePieces /* v0.3.2 (v032-field) */, _ => null };
+    public static readonly string[] MinePieces = ["land_mine_armed", "land_mine_found", "land_mine_hole"];
     public static readonly string[] WirePieces = ["barbed_wire_whole", "barbed_wire_sagging", "barbed_wire_cut", "barbed_wire_flat", "barbed_wire_picket"], TrapPieces = ["tank_traps_standing", "tank_traps_thrown"];
     /// <summary>Build 5 (buildings-wire W4): the kind has its own model file (a names.json stand-in does not count). Asked once a kind; the answer is kept.</summary>
     public static bool Modelled(string kind) { lock (Own) { if (!Own.TryGetValue(kind, out var m)) Own[kind] = m = PlaceModel.Exists(kind); return m; } }

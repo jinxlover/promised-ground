@@ -658,3 +658,13 @@ allow their use in games, sold ones included; the raw files are never shipped or
 | wounded_leg | 0068 Rifle Prone Hit Reaction |
 | unarmed_idle | 0717 Idle (looking over both shoulders) |
 | unarmed_run | 0985 Standard Run |
+
+## v0.3.2 (field)
+
+Converted by tools/blender/mixamo_clips.py from a Mixamo motion already on this PC (E:/Mixamo/incoming; nothing new was downloaded). Mixamo's terms allow their use in games; the raw file is never shipped or shared, only the converted clips.
+
+| Clips (assets/anim) | Mixamo motion |
+|---|---|
+| soldier_*_flare (firing a flare from a hand tube) | 0865 Pointing Onward Charge, cut to the arm swung up overhead (frames 20-59) |
+
+The land mines, the fall-back flag, the flares and the flare tube are our own models (tools/blender/war/build_defences.py, tools/blender/humans/build_held.py, tools/blender/items/build_items.py); no downloads.

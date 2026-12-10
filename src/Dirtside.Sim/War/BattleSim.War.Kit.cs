@@ -80,6 +80,7 @@ public sealed partial class BattleSim
     /// Charges: the squad's engineer near a bug burrow sets one on it (war.json kits charges; he carries them in Mounds). True: that was his tick.</summary>
     private bool KitDeeds(int i, ref Body b, Squad q, bool think, FxList fx)
     {
+        if (FlareKit(i, ref b, q, fx)) return true; // v0.3.2 (v032-field, G16): a flare over bugs heard in the dark (BattleSim.War.Flares.cs)
         if (q.Order == Order.FallBack && _tick - q.Since < 40 && b.Grenade <= 0 && b.Slot % 3 == 0 && Tins(i, b) > 0)
         {
             float ax = q.X - q.FleeX, az = q.Z - q.FleeZ, l = MathF.Sqrt(ax * ax + az * az); if (l < 1) return false; const float far = 12; float x = b.X + ax / l * far, z = b.Z + az / l * far;
@@ -88,7 +89,7 @@ public sealed partial class BattleSim
         if ((uint)q.I < (uint)_sgSmokeBy.Length && _sgSmokeBy[q.I] == i && b.Grenade <= 0 && Tins(i, b) > 0 && b.Act != Act.Throw && q.SeenN > 0) // v0.1.2 (sergeant W5): crossing open ground under fire, between them and the bugs
         {
             _sgSmokeBy[q.I] = -1; ref var t = ref _s[q.Seen[0]]; float ax = t.X - b.X, az = t.Z - b.Z, l = MathF.Sqrt(ax * ax + az * az); if (l < 4) return false; var far = MathF.Min(14, l * 0.5f); float x = b.X + ax / l * far, z = b.Z + az / l * far;
-            UseTin(i, ref b); b.Grenade = 6; b.Up = b.InTrench; b.Act = Act.Throw; b.ActTime = 0; b.Yaw = b.AimYaw = MathF.Atan2(ax, az); ref var f = ref fx.Add(FxKind.Throw, i); f.X = x; f.Z = z; f.P = 1; f.Q = _d.Mortar.SmokeWall; f.W = SmokeShell; fx.Decide(i, false, Choice.Grenade, Why.InTheOpen, x, z); return true;
+            UseTin(i, ref b); b.Grenade = 6; b.Up = b.InTrench; b.Act = Act.Throw; b.ActTime = 0; b.Yaw = b.AimYaw = MathF.Atan2(ax, az); ref var f = ref fx.Add(FxKind.Throw, i); f.X = x; f.Z = z; f.P = 1; f.Q = _d.Mortar.SmokeWall; f.W = SmokeShell; fx.Decide(i, false, Choice.Grenade, (uint)q.I < (uint)_sgPinnedSmoke.Length && _sgPinnedSmoke[q.I] >= 0 ? Why.Pinned : Why.InTheOpen, x, z); return true; /* v0.3.2 (v032-field): pinned */
         }
         if ((uint)q.I < (uint)_sgHoleBy.Length && _sgHoleBy[q.I] == i && b.Act != Act.Throw) // v0.3.1 (plan 05 M-n): the sergeant told him to put a grenade into a bug hole
         {

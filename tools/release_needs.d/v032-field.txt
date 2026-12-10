@@ -1,0 +1,16 @@
+# v0.3.2 (v032-field): every new file the game opens. Folded into tools/release_needs.txt by the lead at the end (release_needs.py reads both).
+assets/places/land_mine_armed.place
+assets/places/land_mine_found.place
+assets/places/land_mine_hole.place
+assets/places/fallback_flag.place
+assets/places/flare_rising.place
+assets/places/flare_hanging.place
+assets/places/item_flare.place
+assets/models/held_mine.glb
+assets/models/held_mine.body.json
+assets/models/held_flare.glb
+assets/models/held_flare.body.json
+assets/anim/soldier_rifle_flare.wlanim
+assets/anim/soldier_gunner_flare.wlanim
+assets/anim/soldier_flame_flare.wlanim
+assets/anim/soldier_sergeant_flare.wlanim

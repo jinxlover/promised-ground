@@ -351,15 +351,17 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     /// look.day.lampSlots of the point lights in all (v0.1.2, night W1: the rest are the battle's). All other light is in the models.</summary>
     public void AddLights(float time, ref FrameConstants constants)
     {
-        var eye = new Vector3(constants.Camera.X, constants.Camera.Y, constants.Camera.Z); var fires = 0; var spots = 0;
-        for (var n = 0; n < _slots + _spotSlots && _lights.Count > 0; n++)
+        var eye = new Vector3(constants.Camera.X, constants.Camera.Y, constants.Camera.Z); var fires = 0; var spots = 0; var flares = 0;
+        for (var n = 0; n < _slots + _spotSlots + _flareSlots && _lights.Count > 0; n++)
         {
             var best = -1; for (var i = 0; i < _lights.Count; i++) if (_lights[i].Kind == LightSpot && spots < _spotSlots && (best < 0 || Score(_lights[i]) > Score(_lights[best]))) best = i; // v0.1.2 (defences W3): spotlights' pools first, light.slots of them
-            if (best >= 0) spots++; else if (n >= _slots + spots) return; else for (var i = 0; i < _lights.Count; i++) if (_lights[i].Kind != LightSpot && (_lights[i].Kind != LightFire || fires < 2) && (best < 0 || Score(_lights[i]) > Score(_lights[best]))) best = i;
+            if (best < 0) for (var i = 0; i < _lights.Count; i++) if (_lights[i].Kind == LightFlare && flares < _flareSlots && (best < 0 || Score(_lights[i]) > Score(_lights[best]))) best = i; // v0.3.2 (v032-field): then flares, flares.slots of them (FieldDraw.cs)
+            if (best >= 0) { if (_lights[best].Kind == LightSpot) spots++; else flares++; } else if (n >= _slots + spots + flares) return; else for (var i = 0; i < _lights.Count; i++) if (_lights[i].Kind is not (LightSpot or LightFlare) && (_lights[i].Kind != LightFire || fires < 2) && (best < 0 || Score(_lights[i]) > Score(_lights[best]))) best = i;
             if (best < 0) return; var l = _lights[best]; _lights.RemoveAt(best); var slot = (int)constants.Jitter.W; if (slot >= FrameLighting.MaxPointLights || l.Strength < 0.1f) return;
             var flicker = l.Kind == LightHead ? 1f : 0.88f + 0.12f * MathF.Sin(time * 11f + best) * MathF.Sin(time * 7.3f); if (l.Kind == LightFire) fires++;
-            var colour = l.Kind switch { LightFire => new Vector3(1f, 0.36f, 0.08f) * 26f, LightLamp => new Vector3(1f, 0.52f, 0.17f) * 14f, LightSpot => SpotColour * 40f, _ => new Vector3(1f, 0.9f, 0.74f) * 30f };
-            constants.PointLights[slot * 2] = new Vector4(l.At, l.Radius * (l.Kind == LightHead ? 1 : 2.4f)); constants.PointLights[slot * 2 + 1] = new Vector4(colour * l.Strength * flicker, l.Kind == LightSpot ? 1 - _spotInSmoke : 0); constants.Jitter.W = slot + 1; // w: the share kept off smoke (fog_inject.comp)
+            var colour = l.Kind switch { LightFire => new Vector3(1f, 0.36f, 0.08f) * 26f, LightLamp => new Vector3(1f, 0.52f, 0.17f) * 14f, LightSpot => SpotColour * 40f, LightFlare => FlareLight(LightFlare, 1) * (1 + l.Radius * l.Radius / 1.3225f) / 100f, _ => new Vector3(1f, 0.9f, 0.74f) * 30f }; // v0.3.2 (v032-field): a flare lights the edge of its circle at flares.glow / 100, more under it
+            if (l.Kind == LightFlare) flicker = 0.93f + 0.07f * MathF.Sin(time * 17f + best * 3) * MathF.Sin(time * 5.3f); // a burning star: a quick, shallow flutter
+            constants.PointLights[slot * 2] = new Vector4(l.At, l.Radius * (l.Kind is LightHead or LightFlare ? 1 : 2.4f)); constants.PointLights[slot * 2 + 1] = new Vector4(colour * l.Strength * flicker, l.Kind == LightSpot ? 1 - _spotInSmoke : 0); constants.Jitter.W = slot + 1; // w: the share kept off smoke (fog_inject.comp)
         }
         float Score((Vector3 At, float Strength, float Radius, byte Kind) l) => l.Strength / (1 + Vector3.DistanceSquared(l.At, eye));
     }

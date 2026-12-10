@@ -23,6 +23,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// place in the list (and so to a new Id: MovedNow) is drawn the same.</summary>
         public int Born;
         public int Id; public long Seen; public ushort Kind; public Act Act; public bool Fresh, Hold, Drawn, Torn, High, Shown; public byte Clip, OldClip, Look, Seat; public ushort Lost; public Cargo Load;
+        /// <summary>v0.3.2 (v032-field): the body's job (BodyView.Job): a Biter salvaging one of our mines carries it in its jaws (CrowdField.cs).</summary>
+        public byte Job;
         /// <summary>Build 4 (critic 3.5): Lost is wounds and gore (what Sag, Shreds and Fallen read); Stowed is put away (the rifle while digging or carrying a tube). The picture hides both; a stowed rifle is never a wound.</summary>
         public ushort Stowed;
         /// <summary>v0.1.2 (lasers W2, B16 3.4): the parts (0..11) laser bolts have burnt, when the last burn was made and by which weapon (FxBolts: its colour), and whether a bolt killed
@@ -198,6 +200,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         _work = WorkLooks.Load(Path.Combine(AssetFolder.Find(), "anim", "work.json"), Say); var w = _work; _tool = Held(w.ToolModel); _kit = new int[w.Kit.Length];
         var kitOf = new Dictionary<string, int>(); for (var p = 0; p < w.Kit.Length; p++) _kit[p] = kitOf.TryGetValue(w.Kit[p].Model, out var had) ? had : kitOf[w.Kit[p].Model] = Held(w.Kit[p].Model);
         _tube = Held("held_tube");
+        (_heldMine, _heldFlare) = (Held("held_mine"), Held("held_flare")); // v0.3.2 (v032-field): a mine in a Biter's jaws, the flare tube in a man's hand (CrowdField.cs)
         var lasers = new Dictionary<string, int>(); int Laser(string kind) => lasers.TryGetValue(kind, out var l) ? l : lasers[kind] = Held("held_laser_" + kind);
         Array.Fill(_laserOf, -1); foreach (var r in (ReadOnlySpan<byte>)[0, 2, 4, RoleLauncher, RoleCrew, RoleEngineer, RoleDriver]) _laserOf[r] = Laser("rifle");
         _laserOf[RoleSergeant] = Laser("pistol"); _laserOf[RoleGunner] = Laser("gun"); _laserOf[RoleShortgun] = Laser("shortgun"); _laserOf[RoleMarksman] = Laser("marksman"); _officerLaser = Laser("pistol");
@@ -251,6 +254,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         _slideClip = new int[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) _slideClip[k] = _kinds[k].Human && _kinds[k].Source.Extra.TryGetValue("slide", out var sc) ? sc : -1; // Build 5 (gaps)
         _tubeOf = new int[_kinds.Length][]; for (var k = 0; k < _kinds.Length; k++) _tubeOf[k] = TubeClips(_kinds[k]); // v0.1.6 (fp)
         (_jHead, _jArm, _jBack, _jGun) = (JointOf(_kinds, "Head"), JointOf(_kinds, "LeftArm"), JointOf(_kinds, "Spine2"), JointOf(_kinds, "Rifle"));
+        FieldJoints(); // v0.3.2 (v032-field): the right hand, a Biter's jaw (CrowdField.cs)
         for (var k = 0; k < _kinds.Length; k++) { _digClip[k] = (k < _heap || _kinds[k].Human) && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
         _fpOf = [.. fpOf, .. Enumerable.Repeat(-1, _kinds.Length - fpOf.Length)]; _legsOf = [.. legsOf, .. Enumerable.Repeat(-1, _kinds.Length - legsOf.Length)];
         _kitJoint = new int[_kinds.Length][]; _headBits = new int[_kinds.Length]; _armBits = new int[_kinds.Length];
@@ -472,7 +476,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         k = ByHealth(k, in b); // Build 5 (W 7.3): its damaged model when hurt, its wreck when dead (CrowdVehicles.cs)
         if (k == _rifleKind && k >= 0) k = b.Officer && _officerKind >= 0 ? _officerKind : b.Role < _roleKind.Length && _roleKind[b.Role] >= 0 ? _roleKind[b.Role] : k; // v0.1.2 (humans W5): his own body
         if (!s.Fresh && s.Kind != ushort.MaxValue && s.Kind != k && _kinds[s.Kind].Clips.Length != _kinds[k].Clips.Length) { s.Clip = s.OldClip = 0; s.Mix0 = s.Mix1 = 0; s.BetweenLeft = 0; s.BetweenNext = 0; s.ThrownClip = 255; s.UpLeft = 0; } // a new body: his clips start again
-        var kind = _kinds[k]; var fresh = s.Fresh; s.Fresh = false; s.Kind = (ushort)k; s.Health = b.Health; s.Look = (byte)Math.Min(b.Look, kind.Looks.Length - 1); s.Load = b.Load; s.High = Math.Abs(b.Lift) > 1; var dead = b.Act == Act.Dead; var human = info.Side == Side.Humans;
+        var kind = _kinds[k]; var fresh = s.Fresh; s.Fresh = false; s.Kind = (ushort)k; s.Health = b.Health; s.Look = (byte)Math.Min(b.Look, kind.Looks.Length - 1); s.Load = b.Load; s.Job = b.Job; /* v0.3.2 (v032-field) */ s.High = Math.Abs(b.Lift) > 1; var dead = b.Act == Act.Dead; var human = info.Side == Side.Humans;
         if (fresh)
         {
             s.Own = Hash(s.Born, 1); s.Size = human ? 0.97f + 0.06f * Hash(s.Born, 2) : 0.92f + 0.16f * Hash(s.Born, 2) * (info.Radius < 2 ? 1 : 0.5f); s.Mud = human ? 0.25f + 0.5f * Hash(s.Born, 3) : 0.35f + 0.65f * Hash(s.Born, 3); s.X1 = b.X + s.Aside.X; s.Z1 = b.Z + s.Aside.Y; s.DeadFor = 0;
@@ -908,7 +912,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (_pieceOf[s.Kind] >= 0) Pieces(ref s, ref body); // Build 4: the Ox's turret, gun and belt (CrowdPieces.cs)
         if (kind.WheelPieces.Length > 0 && s.Act != Act.Dead) WheelsOf(in s, kind, in body); // v0.1.2 (vehiclelook): the wheels as pieces (CrowdRiding.cs)
         if ((s.Kind == _sower || s.Kind == _sowerDamaged && _sowerDamaged >= 0) && s.Act != Act.Dead) SowerParts(in s, in body); // Build 5: the Sower's rods and legs
-        s.Shown = _pass.Place(i, legs && _legsOf[s.Kind] >= 0 ? _legsOf[s.Kind] : s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && !(kind.Human && CarryGood(in s, kind, in body)) && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body); // v0.1.2 (economy W1): goods by their own models
+        s.Shown = _pass.Place(i, legs && _legsOf[s.Kind] >= 0 ? _legsOf[s.Kind] : s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && !MineInJaws(in s, kind, in body) /* v0.3.2 (v032-field) */ && !(kind.Human && CarryGood(in s, kind, in body)) && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body); // v0.1.2 (economy W1): goods by their own models
         if (s.Live > 0) LiveRide(in s, in body); // v0.3.1 (v031-ragdoll): a limb torn off him, flying in his ragdoll (CrowdLive.cs)
         if (s.Shown && kind.Human && s.MoveWas != 0) Marks(in s, kind, in body); // v0.1.2 (kills W3): resin round his boots, paste over his chest (CrowdKills.cs)
         if (s.Shown && kind.Human && !legs) Weapon(in s, kind, in body); // v0.1.2 (humans W5): the laser in his hands, dead or alive (the held view has the driven man's)
@@ -1011,6 +1015,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private void Props(in Slot s, in CrowdPass.Body on, bool near, bool driven = false)
     {
         var k = s.Kind; var kind = _kinds[k];
+        if (s.Act == Act.Flare && !driven) FlareInHand(in s, kind, in on); // v0.3.2 (v032-field, G16): the flare tube in his right hand (CrowdField.cs)
         // Build 5 (item 12): the folding entrenching tool out of his pack, opened, along the Rifle joint, which the dig clip keys as the tool (its Y runs from his grip to the blade); the
         // rifle is stowed meanwhile. Everybody who digs uses it: Engineers, workers, riflemen.
         if (s.Act == Act.Dig && _jGun[k] >= 0 && _tool >= 0)

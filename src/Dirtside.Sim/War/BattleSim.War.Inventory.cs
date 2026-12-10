@@ -38,7 +38,7 @@ namespace Dirtside.Sim.Battle
         private const byte FamNone = 0, FamRifle = 1, FamGun = 2, FamMarksman = 3, FamShort = 4, FamPistol = 5, FamFlamer = 6, FamLauncher = 7;
         [Save.Made("made from the numbers")] private BattleData.ItemsData? _itemsOf;
         [Save.Made("made from the numbers")] private byte[] _itemFam = []; [Save.Made("made from the numbers")] private int[] _itemMost = []; [Save.Made("made from the numbers")] private readonly int[] _ammoItem = new int[8];
-        [Save.Made("made from the numbers")] private int _itGrenade, _itSmoke, _itCharge, _itMed, _itShovel, _itTools, _itRocket;
+        [Save.Made("made from the numbers")] private int _itGrenade, _itSmoke, _itCharge, _itMed, _itShovel, _itTools, _itRocket, _itFlare; /* v0.3.2 (v032-field): item_flare */
         /// <summary>By role: the loadout's items and counts (item numbers from 1), or null: no kit.</summary>
         [Save.Made("made from the numbers")] private (int Item, int Count)[]?[] _loadOf = [];
 
@@ -46,12 +46,12 @@ namespace Dirtside.Sim.Battle
         private void ItemTables()
         {
             var d = _d.Items; if (ReferenceEquals(d, _itemsOf)) return; var list = d.List ?? []; _itemFam = new byte[list.Length + 1]; _itemMost = new int[list.Length + 1]; Array.Clear(_ammoItem);
-            _itGrenade = _itSmoke = _itCharge = _itMed = _itShovel = _itTools = _itRocket = 0;
+            _itGrenade = _itSmoke = _itCharge = _itMed = _itShovel = _itTools = _itRocket = _itFlare = 0;
             for (var k = 0; k < list.Length; k++)
             {
                 var it = list[k]; var n = k + 1; _itemMost[n] = Math.Max(1, it.Most); var fam = it.Fits switch { "rifle" => FamRifle, "gun" => FamGun, "marksman" => FamMarksman, "shortgun" => FamShort, "pistol" => FamPistol, "flamer" => FamFlamer, "launcher" => FamLauncher, _ => FamNone };
                 _itemFam[n] = fam; if (fam == FamLauncher) _itRocket = n; else if (fam != FamNone && _ammoItem[fam] == 0) _ammoItem[fam] = n;
-                switch (it.Name) { case "item_grenade": _itGrenade = n; break; case "item_smoke_tin": _itSmoke = n; break; case "item_charge": _itCharge = n; break; case "item_med_kit": _itMed = n; break; case "item_shovel": _itShovel = n; break; case "item_tools": _itTools = n; break; }
+                switch (it.Name) { case "item_grenade": _itGrenade = n; break; case "item_smoke_tin": _itSmoke = n; break; case "item_charge": _itCharge = n; break; case "item_med_kit": _itMed = n; break; case "item_shovel": _itShovel = n; break; case "item_tools": _itTools = n; break; case "item_flare": _itFlare = n; break; }
             }
             var roles = Enum.GetValues<Role>(); _loadOf = new (int, int)[]?[(int)roles.Max() + 1];
             foreach (var r in roles)
@@ -458,7 +458,7 @@ namespace Dirtside.Sim.Battle
         {
             ref var b = ref _b[i]; var ammo = AmmoItemOf(b); var mounds = MoundItemOf(b); var x = b.X; var z = b.Z;
             if (ammo > 0) Shift(from, me, ammo, 1 << 16, x, z); if (_itGrenade > 0) Shift(from, me, _itGrenade, 1 << 16, x, z); if (_itMed > 0) Shift(from, me, _itMed, 1 << 16, x, z);
-            if (_itSmoke > 0) Shift(from, me, _itSmoke, 1 << 16, x, z); if (mounds > 0) Shift(from, me, mounds, 1 << 16, x, z); Restow(i);
+            if (_itSmoke > 0) Shift(from, me, _itSmoke, 1 << 16, x, z); if (_itFlare > 0 && b.Role == Role.Leader) Shift(from, me, _itFlare, 1 << 16, x, z); /* v0.3.2 (v032-field): the sergeant takes flares from the dead */ if (mounds > 0) Shift(from, me, mounds, 1 << 16, x, z); Restow(i);
         }
 
         /// <summary>A man moves to another place in the list (Detach.cs): his kit goes with him. One thread.</summary>

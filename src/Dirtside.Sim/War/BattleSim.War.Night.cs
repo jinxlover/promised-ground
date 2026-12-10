@@ -14,7 +14,7 @@ public sealed partial class BattleSim
     [Save.Made("worked out from the clock each tick")] private float _dark, _sightNow = 1;
 
     /// <summary>The kinds of lit place: a spotlight's pool (an eye of its own), a fire, a blast's flash.</summary>
-    private const byte LitPool = 0, LitFire = 1, LitFlash = 2;
+    private const byte LitPool = 0, LitFire = 1, LitFlash = 2, LitFlare = 3; // v0.3.2 (v032-field, G16): a flare hanging over the ground (BattleSim.War.Flares.cs)
     private const int MostLitCap = 1280;
     [Save.Made("made again twice a second from the lights, fires and flashes")] private readonly float[] _litX = new float[MostLitCap], _litZ = new float[MostLitCap], _litR = new float[MostLitCap];
     [Save.Made("made again with the circles")] private readonly byte[] _litKind = new byte[MostLitCap];
@@ -34,6 +34,7 @@ public sealed partial class BattleSim
         _poolN = _litN; if (_dark <= 0.001f) return; // by day nothing else is needed: everybody sees his whole reach
         var now = _tick * Dt; var times = MathF.Max(0, Nd.FireLights); for (var c = 0; c < _fireN && _litN < most; c++) if (_fires[c].Until > now) Lit(_fires[c].X, _fires[c].Z, _fires[c].R * times, LitFire);
         for (var f = 0; f < DefenceBook.MostFlashes && _litN < most; f++) if (bk.FlashUntil[f] > _tick) Lit(bk.FlashX[f], bk.FlashZ[f], bk.FlashR[f], LitFlash);
+        FlareLit(most); // v0.3.2 (v032-field, G16)
     }
     private void Lit(float x, float z, float r, byte kind) { if (r <= 0) return; _litX[_litN] = x; _litZ[_litN] = z; _litR[_litN] = r; _litKind[_litN++] = kind; }
 

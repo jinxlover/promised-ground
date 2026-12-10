@@ -27,7 +27,7 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | **Hold** | H | Use the cover here, never chase, never give ground by choice. Keep shooting | Finish this shoot, then start none by themselves. Label: *S stops, F holds fire* | SC2, WC3 | Change: guns stop at once today |
 | **Hold fire** | F, on or off | Shoot at nothing until they or the people beside them are attacked. Then they defend themselves | Start nothing by themselves. G still fires | AoE2 (F is "no attack") | New |
 | **Patrol** | P, then click | Back and forth, fighting what they meet. With hold fire on they only walk and look. They refill when low, then go on | Stay: *guns don't patrol* | SC2, WC3 | New |
-| **Fall back** | O | Run to the nearest trench or supply depot of ours, away from the bugs. With none, to headquarters. O again: one further | Pack up and leave. The label shows the seconds | CoH1, CoH2 (theirs goes to base) | Change: was T (Build 4), before that B |
+| **Fall back** | O | Run to the fall-back flag if one is set and it is safe (v0.3.2), else to the nearest trench or supply depot of ours, away from the bugs. With none, to headquarters. O again: one further | Pack up and leave. The label shows the seconds | CoH1, CoH2 (theirs goes to base) | Change: was T (Build 4), before that B |
 | **Direct control** | T | Take one man (or a vehicle) by hand. T: through his eyes; T again: over the shoulder; T a third time: back to commanding. Esc also leaves. Inside: W A S D, mouse, Shift sprint, C crouch (C while sprinting: slide), Z prone, R reload, G grenade, Space vault, middle click orders the squad. v0.1.1: every key but Esc can be changed on the Keys page; 1-9 no longer switch men; T takes the man or vehicle under the mouse, else the man in hand, else a random man of the squad in hand | Vehicles: the gunner's sight, then the chase camera. The howitzer tank and the Sower: their top-down aim view, then the chase camera. The Construction Vehicle: the cab, then the chase camera | Call to Arms | New (Build 4) |
 | **Research tree** | I, or its button | Opens the research tree: cards, prerequisites, a queue | | Factorio | New (Build 4) |
 | **Hide the interface** | F10 (unless changed in Menu > Keys; function keys only: F3-F8, F10) | For pictures. The same key or Esc brings it back | | | Build 3; rebindable Build 4 |
@@ -202,7 +202,7 @@ A man alone takes Move, Attack, Patrol (back and forth), Follow (keeps within 6 
 | Kind | Buttons |
 |---|---|
 | Rifle squad | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Trench, Build (trench line, earth bank, ammo crate), Join, Split, Commander; formation row Auto, Line, Loose, Column, Ring |
-| Engineers | Move, Attack move, Stop, Hold, Build, Deconstruct |
+| Engineers | Move, Attack move, Stop, Hold, Build (v0.3.2: Land mines), Deconstruct |
 | Construction Vehicle | Move, Stop, Hold, Build, Deconstruct |
 | Workers | Build, Deconstruct *(v0.3.2: and Back to work; labourers are picked one by one and sent with a right click, 1h.2)* |
 | Sower | Move, Stop, Hold, Fire, Hold fire |
@@ -379,6 +379,16 @@ Labourers sent by hand **keep that job**: the automatic share never takes them. 
 **Mend box** (Engineers or the Construction Vehicle in hand): the panel's **Mend** button, then drag a square (or click: the buildings round the pointer). Every hurt building of ours in it is mended, nearest first, one after another (shared among the teams in hand; at most 9 for a team). **Shift** at let go: after what they do now. Right click or Esc: closed. No key.
 
 ### 1h.3 v032-field: mines, the fall-back flag, flares, depots
+No new keys. Everything here is a click, a panel button, or something squads do by themselves.
+
+| Thing | How | What happens |
+|---|---|---|
+| **Land mines** | Engineers: Build, **Land mines** (needs Research: charges). Draw it like barbed wire: a click lays the smallest belt | A belt of mines in two staggered rows, hidden from the bugs. A bug treads on one: it bursts (it hurts our men near it too). The bugs then know that part of the belt. Biters find mines by smell, dig them out and carry them home as iron. Engineers mend a belt (lays mines again) like wire |
+| **Fall back here** | Panel of our finished trench line, bunker or supply depot: **Fall back here** | One flag for our side. Pressing it on another building moves it; on the flagged one takes it down. O, a squad's own fall back, broken men and gun crews go there first while it is safe. A flag shows on the building's map sign |
+| **Flares** | Nothing to press | At night a squad that hears bugs it can't see fires a flare over them. It lights the ground round it for half a minute and sinks. Never while the squad holds fire. The sergeant carries two and takes more from our dead |
+| **Running short** | Nothing to press | A supply depot's map sign has a stock bar: pale when fed, amber when running short of ammunition, red when empty. Its panel says "Running short" or "No ammunition" |
+| **The squad's drill** | Nothing to press | The squad card says what the sergeant is doing: Breaking away, Firing a flare, Throwing smoke, Covering a rescue, Clearing a bug hole, Bounding, Engaging, Suppressing, Fighting a swarm, Taking cover |
+| **Smoke when pinned** | Nothing to press | A squad pinned in the open throws smoke between it and the bugs, then breaks away (unless it was told to Hold) |
 
 ### 1h.4 v032-guns: Hold line, Walk, a gun by hand, the Ox's shells
 

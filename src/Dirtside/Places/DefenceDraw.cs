@@ -48,7 +48,7 @@ public sealed partial class PlacesPart
         {
             _piecesAt = c.Sim.Tick; _piecesN = _war.CopyPieces(_piecesNow); if (_piecesN == _piecesNow.Length && _piecesNow.Length < 1 << 15) { Array.Resize(ref _piecesNow, _piecesNow.Length * 2); _piecesN = _war.CopyPieces(_piecesNow); }
             var hash = _piecesN; for (var i = 0; i < _piecesN; i++) hash = hash * 31 + _piecesNow[i].State * 7 + (int)(_piecesNow[i].X * 4) + (int)(_piecesNow[i].Z * 4) * 3;
-            if (hash != _piecesHash) { _piecesHash = hash; Changed(_wireWhole); Changed(_wireSag); Changed(_wireCut); Changed(_wireFlat); Changed(_wirePicket); Changed(_trapUp); Changed(_trapDown); }
+            if (hash != _piecesHash) { _piecesHash = hash; Changed(_wireWhole); Changed(_wireSag); Changed(_wireCut); Changed(_wireFlat); Changed(_wirePicket); Changed(_trapUp); Changed(_trapDown); MinesChanged(); /* v0.3.2 (v032-field) */ }
         }
         for (var i = 0; i < _piecesN; i++)
         {
@@ -60,6 +60,7 @@ public sealed partial class PlacesPart
                 var last = i + 1 >= _piecesN || _piecesNow[i + 1].Building != p.Building || _piecesNow[i + 1].Kind != 1; if (last && _wirePicket is not null) { var (s, co) = MathF.SinCos(p.Yaw); var end = at + new Vector3(s, 0, co) * 1.5f; end.Y = c.Sim.Ground(end.X + c.OriginX, end.Z + c.OriginZ); Add(_wirePicket, Piece(end, yaw, seed)); }
             }
             else if (p.Kind == 2) { var k = p.State == 5 ? _trapDown : _trapUp; if (k is not null) Add(k, Piece(at, p.Yaw + seed * 0.8f - 0.4f, seed)); }
+            else if (p.Kind == 3) MinePiece(p, at, seed); // v0.3.2 (v032-field, G10): land mines (FieldDraw.cs)
         }
         // Spotlights: the head on each standing tower; a shining one's pool and beam.
         var n = _war.CopyLights(_lightsNow); var beam = light?.Beam ?? 1;
@@ -71,8 +72,11 @@ public sealed partial class PlacesPart
             if (!l.On) continue; var pool = new Vector3((float)(l.PoolX - c.OriginX), c.Sim.Ground(l.PoolX, l.PoolZ), (float)(l.PoolZ - c.OriginZ));
             _lights.Add((pool + Vector3.UnitY * MathF.Max(4, l.Radius * 0.7f), dark, l.Radius, LightSpot)); _beams?.Set(lamp, 0.7f, pool, l.Radius, SpotColour, beam, 0.35f, dark);
         }
+        FieldAfter(c, dark); // v0.3.2 (v032-field): our fall-back flag, flares and their light (FieldDraw.cs)
     }
 
+    /// <summary>v0.3.2 (v032-field): the flag and the flares, after the spotlights (FieldDraw.cs).</summary>
+    private void FieldAfter(LiveContext c, float dark) => Field(c, dark);
     private static void Changed(KindDraw? k) { if (k is not null) k.StillChanged = true; }
     private static PlaceInstance Piece(Vector3 at, float yaw, float seed) => new() { Place = new Vector4(at, yaw), State = new Vector4(1, 1, 0, 0), Move = new Vector4(0, 0, seed, 0), Tint = Vector4.Zero, Light = new Vector4(0, 0, 1, 0) };
 }

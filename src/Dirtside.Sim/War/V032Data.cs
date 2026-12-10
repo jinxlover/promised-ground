@@ -36,15 +36,16 @@ public sealed partial class BattleData
 
     /// <summary>war.json mines (v032-field, G10): a belt of pieces like wire, a mine every Every m along in Rows rows Across m apart; Half: m round a mine a foot sets it off; Sniff: m a Biter
     /// finds one; LeastMass: lighter bugs don't set one off; Kg, Damage, Pen: its burst; VsBuildings; VsBlast: share of a blast a mine takes; PieceHp; Tell: m of the same belt found when one goes
-    /// off; Dig: s a Biter works one loose; Iron: what it carries home; FetchReach: m a Biter is sent from; Calm: no man of ours this near.</summary>
+    /// off; Dig: s a Biter works one loose; Iron: what it carries home; FetchReach: m a Biter is sent from; Calm: no man of ours this near; CarryPace: its pace home with one in its jaws (share
+    /// of its walk); RunFrom: m beyond which it runs to the mine or home rather than walks.</summary>
     public sealed record MinesData(float Every = 4, int Rows = 2, float Across = 3, float Half = 0.6f, float Sniff = 2.5f, float LeastMass = 0.5f, float Kg = 2, float Damage = 450, float Pen = 4,
-        float VsBuildings = 1, float VsBlast = 1, float PieceHp = 60, float Tell = 14, float Dig = 6, int Iron = 2, float FetchReach = 90, float Calm = 40);
+        float VsBuildings = 1, float VsBlast = 1, float PieceHp = 60, float Tell = 14, float Dig = 6, int Iron = 2, float FetchReach = 90, float Calm = 40, float CarryPace = 0.85f, float RunFrom = 60);
 
     /// <summary>war.json flares (v032-field, G16): Dark: share of night before a squad fires one; Every: s between a squad's flares; Spacing: m from another burning flare; Near, Far: m out it is aimed;
     /// Ready: s to fire; Rise: s to the top; Height: m; Sink: m/s as it hangs; Burn: s alight; Fade: the last s dimming; Radius: m of ground it lights; Slots: point lights for flares and Glow:
-    /// their strength (the picture).</summary>
+    /// their strength (the picture); Hold: s he keeps the tube up after it fires; After: s past Ready before he throws or fires again.</summary>
     public sealed record FlaresData(float Dark = 0.35f, float Every = 25, float Spacing = 90, float Near = 30, float Far = 160, float Ready = 1.2f, float Rise = 3, float Height = 140, float Sink = 3.5f,
-        float Burn = 35, float Fade = 5, float Radius = 120, int Slots = 3, float Glow = 60);
+        float Burn = 35, float Fade = 5, float Radius = 120, int Slots = 3, float Glow = 60, float Hold = 0.4f, float After = 1);
 
     /// <summary>weapons.json hold (v032-guns, G04): the trip line lies (fastest bug's run) x (flight + Report + the crew's ready) + Margin m out; tripped: Quick salvos, then one every Every s
     /// while bugs cross; Quiet s with none and the guns wait again; Side: m the trip line runs past the block each side.</summary>

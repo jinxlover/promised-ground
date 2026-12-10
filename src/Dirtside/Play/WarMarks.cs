@@ -11,8 +11,8 @@ namespace Dirtside.Play;
 public sealed class WarMarks : IPlayPart, IMarks
 {
     private enum Sign : byte { Squad, Engineers, Guns, Truck, Bugs, Building, Base, Ship, Hive, Fight, Armed, Plough }
-    private struct Mark { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Chosen, Hurt, Work, Moving; public float X, Z, Share, Age; public int First, Count, Many, Building; public Vector2 At; public string Text; public Vector3 Colour; }
-    private struct Thing { public bool Aide; public Sign Sign; public bool Ours, Now, Short, Hurt, Work, Moving; public float X, Z, Share, Age; public int Group, Building, Many, Body; public string Text; public Vector3 Colour; } // Body: a transport's (v0.1.3, #3), else 0
+    private struct Mark { /* v0.3.2 (v032-field, G15, G19): a depot's ammunition stock (0..1) and state (0 fed, 1 running short, 2 empty); our fall-back flag */ public bool Depot, Flag; public float Stock; public byte Supply; public bool Aide; public Sign Sign; public bool Ours, Now, Short, Chosen, Hurt, Work, Moving; public float X, Z, Share, Age; public int First, Count, Many, Building; public Vector2 At; public string Text; public Vector3 Colour; }
+    private struct Thing { public bool Depot, Flag; public float Stock; public byte Supply; /* v0.3.2 (v032-field) */ public bool Aide; public Sign Sign; public bool Ours, Now, Short, Hurt, Work, Moving; public float X, Z, Share, Age; public int Group, Building, Many, Body; public string Text; public Vector3 Colour; } // Body: a transport's (v0.1.3, #3), else 0
 
     private static readonly Vector4 Dark = new(0.010f, 0.010f, 0.012f, 0.88f), Bone = new(0.85f, 0.83f, 0.76f, 1); private static Vector4 Red => Palette.Bad; private static Vector4 Amber => Palette.Warn; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
     private Thing[] _things = new Thing[1024]; private int _n, _marksN, _over = -1; private readonly Mark[] _marks = new Mark[512]; private int[] _groups = new int[1024], _next = new int[1024], _last = new int[512]; private float _width; /* v0.2.1: a war played as the bugs (the signs' words) */ private bool _bugsPlayed; private readonly List<int> _found = []; private Vector2 _mouse; private int _truck = -2; private Vector2 _size;
@@ -69,7 +69,7 @@ public sealed class WarMarks : IPlayPart, IMarks
         if (Show(Sign.Ship) > 0 || Show(Sign.Building) > 0) foreach (ref readonly var b in s.Buildings)
         {
             if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var k = s.Kinds[b.Kind]; if (k.Does.IsLine()) continue; var ours = b.Side == me; if (!b.Known) continue;
-            Add(new Thing { Sign = k.Does == Purpose.Headquarters ? b.Side == Side.Humans ? Sign.Ship : Sign.Hive : Sign.Building, /* v0.2.1: ours is the player's side; the ship stays the ship */ Ours = ours, Now = true, X = b.X, Z = b.Z, Group = -1, Building = b.Number, Many = 1, Share = b.HealthFull > 0 ? b.Health / b.HealthFull : 1, Work = b.Built < 1, Short = b.Why != "" && b.Built >= 1, Text = WarLook.Letter(k), Colour = WarLook.Of(k.Name, k.Does, k.Side) });
+            Add(new Thing { Sign = k.Does == Purpose.Headquarters ? b.Side == Side.Humans ? Sign.Ship : Sign.Hive : Sign.Building, /* v0.2.1: ours is the player's side; the ship stays the ship */ Ours = ours, Now = true, X = b.X, Z = b.Z, Group = -1, Building = b.Number, Many = 1, Share = b.HealthFull > 0 ? b.Health / b.HealthFull : 1, Work = b.Built < 1, Short = b.Why != "" && b.Built >= 1, Text = WarLook.Letter(k), Colour = WarLook.Of(k.Name, k.Does, k.Side), Depot = ours && b.Stock >= 0, Stock = b.Stock, Supply = b.Supply, Flag = ours && b.FallBack /* v0.3.2 (v032-field) */ });
         }
         foreach (ref readonly var f in s.Fights) if (f.Heat > 8) Add(new Thing { Sign = Sign.Fight, Now = true, X = f.X, Z = f.Z, Group = -1, Building = -1, Many = (int)f.Heat, Share = 1, Text = "" });
         Join(MathF.Pow(1.25f, MathF.Round(MathF.Log(_width) / MathF.Log(1.25f))) / MathF.Max(1, c.Live.Aspect * 900), c.Chosen, c.ChosenBuilding);
@@ -85,11 +85,11 @@ public sealed class WarMarks : IPlayPart, IMarks
             if (near > 0) for (var m = 0; m < _marksN; m++) { ref var q = ref _marks[m]; if (q.Sign != sign && !(q.Sign == Sign.Base && sign == Sign.Building) || q.Ours != t.Ours || q.Now != t.Now || q.Moving != t.Moving) continue; var d = (q.X - t.X) * (q.X - t.X) + (q.Z - t.Z) * (q.Z - t.Z); if (d < least) { least = d; best = m; } }
             if (best < 0)
             {
-                if (_marksN == _marks.Length) continue; best = _marksN++; _marks[best] = new Mark { Aide = t.Aide, Sign = sign, Ours = t.Ours, Now = t.Now, Moving = t.Moving, X = t.X, Z = t.Z, First = i, Count = 1, Many = t.Many, Share = t.Share, Age = t.Age, Building = t.Building, Text = t.Text, Colour = t.Colour, Short = t.Short, Hurt = t.Hurt, Work = t.Work }; _last[best] = i; _next[i] = -1;
+                if (_marksN == _marks.Length) continue; best = _marksN++; _marks[best] = new Mark { Depot = t.Depot, Stock = t.Stock, Supply = t.Supply, Flag = t.Flag, Aide = t.Aide, Sign = sign, Ours = t.Ours, Now = t.Now, Moving = t.Moving, X = t.X, Z = t.Z, First = i, Count = 1, Many = t.Many, Share = t.Share, Age = t.Age, Building = t.Building, Text = t.Text, Colour = t.Colour, Short = t.Short, Hurt = t.Hurt, Work = t.Work }; _last[best] = i; _next[i] = -1;
             }
             else
             {
-                ref var q = ref _marks[best]; q.X += (t.X - q.X) / (q.Count + 1); q.Z += (t.Z - q.Z) / (q.Count + 1); q.Share = (q.Share * q.Count + t.Share) / (q.Count + 1); q.Count++; q.Many += t.Many; q.Age = MathF.Min(q.Age, t.Age); q.Short |= t.Short; q.Hurt |= t.Hurt; q.Aide |= t.Aide; q.Work |= t.Work; if (q.Sign == Sign.Building) q.Sign = Sign.Base; if (t.Text != q.Text) q.Text = ""; if (q.Colour == default) q.Colour = t.Colour; _next[_last[best]] = i; _next[i] = -1; _last[best] = i;
+                ref var q = ref _marks[best]; q.X += (t.X - q.X) / (q.Count + 1); q.Z += (t.Z - q.Z) / (q.Count + 1); q.Share = (q.Share * q.Count + t.Share) / (q.Count + 1); q.Count++; q.Many += t.Many; q.Age = MathF.Min(q.Age, t.Age); q.Short |= t.Short; if (t.Depot) { if (!q.Depot || t.Stock < q.Stock) q.Stock = t.Stock; q.Depot = true; q.Supply = Math.Max(q.Supply, t.Supply); } q.Flag |= t.Flag; /* v0.3.2 (v032-field): the lowest stock, the worst state */ q.Hurt |= t.Hurt; q.Aide |= t.Aide; q.Work |= t.Work; if (q.Sign == Sign.Building) q.Sign = Sign.Base; if (t.Text != q.Text) q.Text = ""; if (q.Colour == default) q.Colour = t.Colour; _next[_last[best]] = i; _next[i] = -1; _last[best] = i;
             }
             if (t.Group >= 0 && Has(chosen, t.Group)) _marks[best].Chosen = true; if (t.Building >= 0 && t.Building == chosenBuilding) _marks[best].Chosen = true;
         }
@@ -186,6 +186,8 @@ public sealed class WarMarks : IPlayPart, IMarks
                 if (q.Count > 1) ui.TextAt(p + new Vector2(9, -1), Num(q.Count), ink, 14, true); Bar(ui, p + new Vector2(-h.X + 2, h.Y - 4), h.X * 2 - 4, q.Share, a); if (q.Hurt) ui.Box(p + new Vector2(-h.X - 3, -h.Y - 3), new Vector2(6, 6), Red with { W = a }, 3); break;
         }
         if (q.Aide && q.Ours) ui.TextAt(p + new Vector2(-h.X - 8, -h.Y - 6), "C", AideInk with { W = a }, 13, true); // the AI commander has them
+        if (q.Depot && q.Sign is Sign.Building or Sign.Base) { var at = p + new Vector2(-h.X - 1.5f, h.Y + 3); var wide = h.X * 2 + 3; ui.Box(at, new Vector2(wide, 3), new Vector4(0.02f, 0.02f, 0.02f, a)); ui.Box(at, new Vector2(wide * Math.Clamp(q.Stock, 0.04f, 1), 3), (q.Supply == 2 ? Red : q.Supply == 1 ? Amber : Bone) with { W = a }); } // v0.3.2 (v032-field, G19): ammunition stock, amber running short, red empty; steady
+        if (q.Flag) { var top = p + new Vector2(h.X + 4, -h.Y - 2); ui.Line2(top, top + new Vector2(0, 14), Bone with { W = a }, 1.6f); ui.Box(top, new Vector2(9, 6), FlagInk with { W = a }, 0); } // v0.3.2 (v032-field, G15): our fall-back flag stands here
         if (q.Share < 0.95f && q.Sign is Sign.Building or Sign.Base) Bar(ui, p + new Vector2(-h.X + 1, h.Y - 3), h.X * 2 - 2, q.Share, a); if (q.Short) { ui.Box(p + new Vector2(h.X - 3, -h.Y - 5), new Vector2(9, 12), Amber with { W = a }, 2); ui.TextAt(p + new Vector2(h.X + 1.5f, -h.Y), "!", new Vector4(0, 0, 0, a), 12, true); }
     }
     private static void Bar(IUi ui, Vector2 at, float wide, float part, float a) { ui.Box(at, new Vector2(wide, 3), new Vector4(0.02f, 0.02f, 0.02f, a)); ui.Box(at, new Vector2(wide * Math.Clamp(part, 0.04f, 1), 3), new Vector4(part > 0.6f ? new Vector3(0.22f, 0.50f, 0.12f) : part > 0.3f ? new Vector3(0.9f, 0.5f, 0.06f) : new Vector3(0.9f, 0.06f, 0.03f), a)); }
@@ -237,7 +239,7 @@ public sealed class WarMarks : IPlayPart, IMarks
 
     private string Houses(PlayContext c, in Mark q)
     {
-        var s = c.Sight!; if (q.Count == 1) { if (!c.War!.Building(q.Building, out var b)) return ""; var k = s.Kinds[b.Kind]; return b.Built < 1 ? $"{k.Shown}, being built: {WarBar.Done(b.Built)}%" : b.Why != "" ? $"{k.Shown}. {b.Why}" : k.Shown; }
+        var s = c.Sight!; if (q.Count == 1) { if (!c.War!.Building(q.Building, out var b)) return ""; var k = s.Kinds[b.Kind]; var more = (q.Depot ? $". Ammunition {Math.Clamp(q.Stock, 0, 1) * 100:0}%{(q.Supply == 2 ? ", none left" : q.Supply == 1 ? ", running short" : "")}" : "") + (q.Flag ? ". Fall back here" : ""); /* v0.3.2 (v032-field) */ return b.Built < 1 ? $"{k.Shown}, being built: {WarBar.Done(b.Built)}%" : (b.Why != "" ? $"{k.Shown}. {b.Why}" : k.Shown) + more; }
         _found.Clear(); var words = ""; for (var i = q.First; i >= 0; i = _next[i]) if (c.War!.Building(_things[i].Building, out var b)) _found.Add(b.Kind); foreach (var g in _found.GroupBy(k => k).OrderByDescending(g => g.Count()).Take(5)) words += $"{(words == "" ? "" : ", ")}{g.Count()} x {s.Kinds[g.Key].Shown}"; return words;
     }
 

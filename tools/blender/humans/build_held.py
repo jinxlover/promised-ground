@@ -16,6 +16,10 @@ CrowdPart puts on the joint (said per model below). Nothing here holds game numb
   kit_pick           the Engineers' pick: haft along +Y, the head across Z at the top; origin in the haft's middle
   kit_cutters        the wire cutters in their webbing sleeve; along +Y, origin in the middle
   kit_sandbags       a folded bundle of empty sandbags tied twice; long across Z, origin in the middle
+  held_mine          v0.3.2 (v032-field): one of our land mines as a Biter carries it home: the dished iron disc lying flat (Y up), its cap, three prongs and the orange band;
+                     origin in its middle (CrowdField.cs stands it on its rim between the jaws)
+  held_flare         v0.3.2 (v032-field): the signal flare tube in a man's hand along +Y: dark tube, white flash band and the open mouth at +Y, the striker cap with its orange band at -Y;
+                     origin at his grip
   held_laser_<kind>  the five laser small arms (tools/blender/weapons/build_lasers.py) for the crowd: the same mesh at about a fifth of the triangles, each of its own
                      texture sets painted as one library paint of that set's mean colour. Frame: the Rifle joint's (bore +Y, top +Z), exactly as the .weapon.json, so the
                      grips and muzzle stay where the moves were made for.
@@ -94,8 +98,23 @@ def sandbags(m):
     for z in (-.09, .09): m.lathe([(.064, -.012), (.064, .012)], (0, 0, z), (0, 0, 1), "rope", 10)
 
 
+def mine(m):
+    """The land mine (tools/blender/war/build_defences.py land_mine_armed, without its earth), origin in its middle."""
+    m.lathe([(0, -.04), (.15, -.04), (.165, -.025), (.165, .015), (.14, .035), (.05, .032), (0, .032)], (0, 0, 0), (0, 1, 0), "iron", 16)
+    m.lathe([(.167, -.012), (.167, .006)], (0, 0, 0), (0, 1, 0), "orange", 16); m.cyl((0, .03, 0), (0, .052, 0), .038, "steel", 10)
+    for a in (0, 2.094, 4.189): m.cyl((math.cos(a) * .018, .05, math.sin(a) * .018), (math.cos(a) * .02, .08, math.sin(a) * .02), .004, "steel", 4)
+
+
+def flare_tube(m):
+    """The signal flare tube along +Y, his grip at the origin: the mouth up (+Y), the striker cap down."""
+    m.cyl((0, -.1, 0), (0, .2, 0), .02, "tube", 12); m.lathe([(.02, 0), (.022, .025)], (0, .14, 0), (0, 1, 0), "glass", 12)
+    m.lathe([(.0215, 0), (.0215, .03)], (0, .1, 0), (0, 1, 0), "bar", 12); m.lathe([(.023, 0), (.023, .02)], (0, -.08, 0), (0, 1, 0), "orange", 12)
+    m.cyl((0, -.13, 0), (0, -.1, 0), .023, "steel", 12)
+
+
 SIMPLE = {"held_binoculars": (binoculars, .1, .1), "held_rank_bar": (rank_bar, .05, .05), "held_bottle": (bottle, .25, .1), "held_tube": (tube, .7, .1), "held_tool": (lambda m: tool(m), .7, .1),
-          "held_tool_folded": (lambda m: tool_centred(m, True), .4, .1), "kit_pick": (pick, .5, .2), "kit_cutters": (cutters, .25, .05), "kit_sandbags": (sandbags, .1, .2)}
+          "held_tool_folded": (lambda m: tool_centred(m, True), .4, .1), "kit_pick": (pick, .5, .2), "kit_cutters": (cutters, .25, .05), "kit_sandbags": (sandbags, .1, .2),
+          "held_mine": (mine, .1, .17), "held_flare": (flare_tube, .35, .03)}
 
 
 def mean_colour(png):

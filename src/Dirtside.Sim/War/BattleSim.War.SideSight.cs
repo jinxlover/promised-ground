@@ -43,7 +43,7 @@ public sealed partial class BattleSim
             if (b.Side != Side.Bugs || !b.Stands) continue; var k = KindOf(b); s.Eye(b.X, b.Z, d.Building, d.Building);
             if (b == w.Hive) s.See(b.X, b.Z, _d.Hive.Link); else if (k.Does == Purpose.Tower) s.See(b.X, b.Z, k.Reach);
         }
-        foreach (var b in w.Buildings) if (b.Side == Side.Humans && s.Watched(b.X, b.Z)) BugSaw(b);
+        foreach (var b in w.Buildings) if (b.Side == Side.Humans && s.Watched(b.X, b.Z) && KindOf(b).Does != Purpose.Mines) BugSaw(b); // v0.3.2 (v032-field, G10): a mine belt is never seen (only its found mines, CopyPieces)
         for (var k = 0; k < Infantry && k < s.Bugs.Length; k++)
         {
             var q = _squads[k]; ref var kb = ref s.Bugs[k]; var seen = 0; float sx = 0, sz = 0;

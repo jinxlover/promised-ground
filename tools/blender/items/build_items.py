@@ -14,6 +14,7 @@ GAME_BIBLE "Soldiers' kit". Space: metres, X right, Y up, Z out of the front; th
   item_med_kit              a med kit: a flat canvas pouch with a flap and a pale band (no cross: our own mark)
   item_shovel               the folding entrenching tool: blade folded against the handle, a grip at the end
   item_tools                the engineer's tools: a rolled canvas wrap, a hammer head and a wrench showing at its ends
+  item_flare                v0.3.2 (v032-field): a signal flare tube lying on its side: a dark 0.3 m tube, a striker cap with an orange band at one end, a white flash band near the other
 Nothing here holds game numbers.
 """
 import math, os, sys
@@ -104,9 +105,16 @@ def tools(k):
     k.box((-.2, .06, .01), (.06, .012, .03), "steel"); k.box((-.235, .06, .01), (.015, .02, .045), "steel")
 
 
+def flare(k):
+    """v0.3.2 (v032-field, GAME_BIBLE 8.33): the signal flare tube, lying along X."""
+    k.cyl((-.15, .021, 0), (.13, .021, 0), .02, "plate", n(k, 12)); k.cyl((.13, .021, 0), (.16, .021, 0), .023, "steel", n(k, 12))
+    k.cyl((.095, .021, 0), (.125, .021, 0), .0215, "orange", n(k, 12)); k.cyl((-.12, .021, 0), (-.09, .021, 0), .0212, "bone", n(k, 12))
+    if k.d < 2: k.cyl((.16, .021, 0), (.168, .021, 0), .009, "iron", n(k, 8))
+
+
 PLACES = {"item_cartridges_rifle": cartridge_rifle, "item_cartridges_gun": cartridge_gun, "item_cartridges_marksman": cartridge_marksman, "item_cartridges_short": cartridge_short,
           "item_cartridges_pistol": cartridge_pistol, "item_fuel_tank": fuel_tank, "item_rocket": rocket, "item_grenade": grenade, "item_smoke_tin": smoke_tin, "item_charge": charge,
-          "item_med_kit": med_kit, "item_shovel": shovel, "item_tools": tools}
+          "item_med_kit": med_kit, "item_shovel": shovel, "item_tools": tools, "item_flare": flare}
 
 
 def main():

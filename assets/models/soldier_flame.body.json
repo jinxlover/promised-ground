@@ -32,6 +32,9 @@
   "Throw": {
    "clip": "throw"
   },
+  "Flare": {
+   "clip": "flare"
+  },
   "Strike": {
    "clip": "strike"
   },
