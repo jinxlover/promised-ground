@@ -15,6 +15,8 @@ public sealed class HoverLabel : IPlayPart
     private static readonly Vector4 Bone = new(0.85f, 0.83f, 0.76f, 1), Dim = new(0.62f, 0.60f, 0.55f, 1);
     private static Vector4 Red => Palette.Bad;
     private readonly HoverRest _rest = new(InterfaceData.Now.Hover); private readonly Dictionary<int, string> _said = []; private readonly List<LabelLine> _lines = new(4);
+    /// <summary>v0.3.2 (v032-workers, G02): a carrier's words by (job, good, how many): "Hauling 10 iron". Kept, as the others are.</summary>
+    private readonly Dictionary<long, string> _carried = [];
     /// <summary>v0.1.8 (ui, item 7): the group's word while it digs; while the hole's own label shows under the mouse ("Digging in, 26%"), the man there says nothing; beside his hole he still says it.</summary>
     private const string DiggingIn = "Digging in";
     private Vector2 _mouse; private bool _over; private float _dt; private int _under = -1, _pinned = -1;
@@ -35,7 +37,10 @@ public sealed class HoverLabel : IPlayPart
     private static readonly Lazy<string[]> Words = new(() => JobWords(InterfaceData.Now));
 
     /// <summary>A job's words with what it is about filled in: {good} the good's name, {building} the building kind's name. Pure, for the checks.</summary>
-    public static string Fill(string words, string good, string building) => words.Replace("{good}", good.ToLowerInvariant(), StringComparison.Ordinal).Replace("{building}", building, StringComparison.Ordinal);
+    public static string Fill(string words, string good, string building) => Fill(words, good, building, 0);
+    /// <summary>v0.3.2 (v032-workers): and {many}, how many he carries (none known: the word and its space go).</summary>
+    public static string Fill(string words, string good, string building, int many) => words.Replace("{many} ", many > 0 ? "{many} " : "", StringComparison.Ordinal).Replace("{many}", many > 0 ? many.ToString(System.Globalization.CultureInfo.InvariantCulture) : "", StringComparison.Ordinal)
+        .Replace("{good}", good.ToLowerInvariant(), StringComparison.Ordinal).Replace("{building}", building, StringComparison.Ordinal);
 
     public void Update(PlayContext c, PlayInput input)
     {
@@ -82,7 +87,9 @@ public sealed class HoverLabel : IPlayPart
         if (c.Sight is { } st && g >= 0) foreach (ref readonly var x in st.Groups) if (x.Number == g && x.Side == Side.Humans) { doing = x.Doing; break; }
         if (job != 0 && job < words.Length && words[job] != "")
         {
-            var key = job << 16 | b.JobOf; if (!_said.TryGetValue(key, out var s)) { var good = c.War is { } w && Enum.IsDefined((Good)b.JobOf) ? w.NameOf((Good)b.JobOf) : "goods";
+            var key = job << 16 | b.JobOf; string? s;
+            if (job == (byte)BodyJob.Carrying && b.Load.Any) { var many = (long)key << 16 | b.Load.Amount; if (!_carried.TryGetValue(many, out s)) { var good = c.War is { } w && Enum.IsDefined((Good)b.JobOf) ? w.NameOf((Good)b.JobOf) : "goods"; s = _carried[many] = Fill(words[job], good, "", b.Load.Amount); } } // v0.3.2 (v032-workers): how many he carries
+            else if (!_said.TryGetValue(key, out s)) { var good = c.War is { } w && Enum.IsDefined((Good)b.JobOf) ? w.NameOf((Good)b.JobOf) : "goods";
             var building = c.Sight is { } sight && b.JobOf < sight.Kinds.Count ? sight.Kinds[b.JobOf].Shown : "a building"; s = _said[key] = Fill(words[job], good, building); }
             if (s == doing) group = g; return s; // v0.1.8 (round 2, item 3): "Digging in" as his job and as his squad's doing is said once
         }

@@ -215,7 +215,7 @@ public sealed partial class WarPanels : IPlayPart
         if (b.Ruin) ui.Text("In ruins. Engineers can mend it.", Amber, 14);
         else if (b.Built < 1) ui.Text($"Being built: {WarBar.Done(b.Built)}%{(b.Why != "" ? ". " + b.Why : "")}", Amber, 14);
         else if (b.Why != "") ui.Text(b.Why, Amber, 14);
-        if (b.HealthFull > 0 && !k.Does.IsDug()) /* v0.1.3 (#35): a dug line has no health that could drop (a shell's crater reshapes the ground itself): none shown */ ui.Text($"Health {b.Health / b.HealthFull * 100:0}%{(b.CrewFull > 0 ? $"    Labourers {b.Crew} of {b.CrewFull}" : "")}", Ui.Bone, 14);
+        if (b.HealthFull > 0 && !k.Does.IsDug()) /* v0.1.3 (#35): a dug line has no health that could drop (a shell's crater reshapes the ground itself): none shown */ ui.Text($"Health {b.Health / b.HealthFull * 100:0}%{(b.CrewFull > 0 && b.CrewMost <= 0 ? $"    Labourers {b.Crew} of {b.CrewFull}" : "")}", Ui.Bone, 14); // v0.3.2 (v032-workers): our own sites' crew has its own row with - and + (CrewRow, WarPanelsCrew.cs)
         if (!b.Ruin && b.Built >= 1)
             switch (k.Does)
             {

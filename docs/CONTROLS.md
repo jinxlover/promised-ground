@@ -204,7 +204,7 @@ A man alone takes Move, Attack, Patrol (back and forth), Follow (keeps within 6 
 | Rifle squad | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Trench, Build (trench line, earth bank, ammo crate), Join, Split, Commander; formation row Auto, Line, Loose, Column, Ring |
 | Engineers | Move, Attack move, Stop, Hold, Build, Deconstruct |
 | Construction Vehicle | Move, Stop, Hold, Build, Deconstruct |
-| Workers | Build, Deconstruct |
+| Workers | Build, Deconstruct *(v0.3.2: and Back to work; labourers are picked one by one and sent with a right click, 1h.2)* |
 | Sower | Move, Stop, Hold, Fire, Hold fire |
 | Battle tank (Ox) | Move, Attack move, Stop, Hold, Hold fire |
 | Howitzer tank | Move, Stop, Hold, Fire, Hold fire |
@@ -264,7 +264,7 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 | Pack up gun | Insert / Insert | The chosen pit's gun, or the battery's |
 | Tow | End / End | Transport, Construction Vehicle or Ox: then a click on a packed gun |
 | Kit | N / N | The kit panel of the man clicked (a squad: its sergeant). In direct control too |
-| Next idle labourers | / (slash) | |
+| Next idle labourer | / (slash); Ctrl+/: every idle labourer | v0.3.2 (1h.2): the camera goes to him |
 | Next idle building | ' / keypad point | |
 | Drop last waypoint | Enter / Enter | Strikes out the last waiting order of each group or man in hand |
 
@@ -281,9 +281,9 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 | Kind | Buttons |
 |---|---|
 | Rifle squad | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Trench, Build, Join, Split, Commander, Entrench, Stand, Crouch, Lie down, Get crate, Cartridges, Shells, Rockets, Unload; formation row |
-| Engineers | Move, Attack move, Stop, Hold, Build, Deconstruct, Entrench |
-| Construction Vehicle | Move, Stop, Hold, Build, Deconstruct, Reverse, Tow |
-| Labourers | Build, Deconstruct |
+| Engineers | Move, Attack move, Stop, Hold, Build, Deconstruct, Entrench, Mend (v0.3.2: the Mend box) |
+| Construction Vehicle | Move, Stop, Hold, Build, Deconstruct, Reverse, Tow, Mend (v0.3.2) |
+| Labourers | Build, Deconstruct, Back to work (v0.3.2) |
 | Sower | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Face, Reverse, Fire |
 | Battle tank (Ox) | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Face, Reverse, Tow, Fire |
 | Howitzer tank | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Face, Reverse, Fire |
@@ -350,6 +350,33 @@ Each track writes its own part below, under its own heading, and nothing else in
 - **The top bar's bug count is "Bugs in sight"** (seen now). **Records** add "Lost to" (bites, bug fire, glue, blasts, our own fire, carried off, in vehicles, falling walls; only those that took somebody), "Vehicles lost" and "Bugs seen" in the whole war; the end Numbers have them too. People lost counts people only.
 
 ### 1h.2 v032-workers: labourers by hand, idle labourers, research, the Mend box
+**Picking labourers** (they were taken all at once before)
+| Do | Happens |
+|---|---|
+| **Click a labourer** | Only he is in hand. **Shift+click** adds him or takes him out. **Ctrl+click**: every labourer on the screen (Shift: added). **Twice**: him, and the camera follows him |
+| **Box** | The labourers inside. A box over soldiers and labourers takes the soldiers |
+| **/** | The next idle labourer alone in hand; the camera goes to him. **Ctrl+/**: every idle labourer (the camera stays). Idle: nothing to do, or waiting where he was sent |
+| **Idle labourers button** | The third button below the small map, with the count: click the next, Ctrl+click all. Its tip says the keys. Not for the bug player |
+
+**Right click with labourers in hand** (the words by the pointer say what will happen)
+| Under the pointer | Words | What they do |
+|---|---|---|
+| Ours marked for Deconstruct | Take it down | Take it down |
+| An outline of ours | Build this (a trench or bank line: Dig this) | Build it, slower than Engineers (`builders.handBuild`); when it is done they go on to the next outline placed near them |
+| Ore mine, farm, furnace, works | Work here | Join its crew, as many as it has room for; its crew number rises to take them |
+| Supply depot, the ship, repair depot | Carry here | Carry goods to it: piles, a works' ammunition, what mines and farms dig, ammunition from other stores (a forward depot), rockets to a repair depot. Nothing to carry: they wait by it |
+| A wreck | Clear this wreck | Clear it |
+| Any other building of ours | Go here | Wait round it |
+| The ground | Go here | Walk there and wait, each at his own spot |
+
+Labourers sent by hand **keep that job**: the automatic share never takes them. They leave it when sent elsewhere, on **Back to work** (panel button), when the crew number is lowered below them, or when the job is gone. They still run from bugs, and go back after.
+
+**The panel**: "Labourers: 5", then Build, Deconstruct, **Back to work**. A card for each labourer above it: his picture, or while he carries, the good and how many. The hover over a carrier: "Hauling 10 iron".
+**Build with labourers in hand**: the build list shows what Engineers build, and the trench and bank lines. What you place is built by the labourers in hand (a line: from its first piece on).
+**Crew number** on a mine, farm, furnace or works of ours: "Labourers 3 of 5" with **-** and **+** (0 up to its kind's crew). The automatic share fills it to that number; those sent by hand count first. At 0 it says "Crew set to 0".
+**The ship's meeting point** on a site: new labourers go straight to work there; on a store they carry to it; on an outline they build it. The pointer says so ("New labourers work here").
+**Research** moved behind another keeps what it was paid and how far it got; its bar stays. Taken out of the queue, its price comes back and its progress is lost.
+**Mend box** (Engineers or the Construction Vehicle in hand): the panel's **Mend** button, then drag a square (or click: the buildings round the pointer). Every hurt building of ours in it is mended, nearest first, one after another (shared among the teams in hand; at most 9 for a team). **Shift** at let go: after what they do now. Right click or Esc: closed. No key.
 
 ### 1h.3 v032-field: mines, the fall-back flag, flares, depots
 

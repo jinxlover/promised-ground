@@ -97,23 +97,33 @@ public sealed partial class Commands
     }
 
     // ---- Gap 31: idle buttons by the small map: idle squads, idle Engineer teams, with counts. Click: the next; Ctrl+click or Ctrl+key: all of them. Grey at 0.
+    // v0.3.2 (v032-workers, G03): a third for idle labourers (not for the bug player, who has none); each tip names its keys (from the key map, made again once a second).
 
-    private static readonly Vector2 IdleSize = new(66, 30); private static readonly string[] IdleIcons = ["idle.squad", "idle.engineers"], IdleTips = ["Idle squads", "Idle Engineers"];
-    private readonly int[] _idleCount = new int[2], _idleWas = [-1, -1]; private readonly string[] _idleText = ["0", "0"]; private int _idleOver = -1;
+    private static readonly Vector2 IdleSize = new(66, 30); private static readonly string[] IdleIcons = ["idle.squad", "idle.engineers", "idle.labourers"], IdleTips = ["Idle squads", "Idle Engineers", "Idle labourers"], IdleKeys = ["idle.squad", "idle.engineers", "idle.labourers"];
+    private readonly int[] _idleCount = new int[3], _idleWas = [-1, -1, -1]; private readonly string[] _idleText = ["0", "0", "0"], _idleTip = ["", "", ""]; private int _idleOver = -1; private float _idleTipsAt = -9;
     private Vector2 IdlePlace(int k) => new(10 + k * (IdleSize.X + 6), _ui.Y - IdleSize.Y - 8);
-    /// <summary>For the checks: the idle counts shown, squads and Engineers.</summary>
-    public (int Squads, int Engineers) IdleCounts => (_idleCount[0], _idleCount[1]);
+    /// <summary>For the checks: the idle counts shown, squads, Engineers and labourers.</summary>
+    public (int Squads, int Engineers, int Labourers) IdleCounts => (_idleCount[0], _idleCount[1], _idleCount[2]);
+    /// <summary>How many idle buttons stand: the bug player has no labourers.</summary>
+    private static int IdleShown(PlayContext c) => c.BugsPlayed ? 2 : 3;
+    /// <summary>"Idle squads\nKey: ,  Ctrl+,: all": the tips with the keys as they are set now.</summary>
+    private string IdleTip(PlayContext c, int k)
+    {
+        if (_now - _idleTipsAt > 1 || _now < _idleTipsAt) { _idleTipsAt = _now; for (var j = 0; j < IdleTips.Length; j++) { var key = KeyMap.Shown(c.Map[IdleKeys[j]]); _idleTip[j] = $"{IdleTips[j]}\nKey: {key}  Ctrl+{key}: all"; } }
+        return _idleTip[k];
+    }
 
     private static bool IsIdle(in GroupInfo g, bool engineers) => g.Side == _me && g.Able > 0 && (engineers ? g.Kind == GroupKind.Engineers : g.Kind is GroupKind.Squad or GroupKind.Vehicle) && g.Doing is "Holding" or "Ready" && g.Queued == 0;
-    private void CountIdle() { _idleCount[0] = _idleCount[1] = 0; for (var i = 0; i < _n; i++) { if (IsIdle(_g[i], false)) _idleCount[0]++; else if (IsIdle(_g[i], true)) _idleCount[1]++; } }
+    private void CountIdle(PlayContext c) { _idleCount[0] = _idleCount[1] = 0; for (var i = 0; i < _n; i++) { if (IsIdle(_g[i], false)) _idleCount[0]++; else if (IsIdle(_g[i], true)) _idleCount[1]++; } _idleCount[2] = CountIdleHands(c); }
 
     private bool IdleClick(PlayContext c, PlayInput input)
     {
         _idleOver = -1; if (input.OverPanel || c.War is null || c.MapOpen) return false;
-        for (var k = 0; k < 2; k++)
+        for (var k = 0; k < IdleShown(c); k++)
         {
             if (!In(input.Mouse, IdlePlace(k), IdleSize)) continue; _idleOver = k;
-            if (input.LeftPressed) { if (_idleCount[k] == 0) Say(k == 0 ? "No idle squad" : "No idle Engineers"); else if (input.Ctrl) AllIdle(c, k == 1); else Idle(c, k == 1); }
+            if (input.LeftPressed && k == 2) IdleHands(c, input.Ctrl); // v0.3.2 (v032-workers, G03): it says so when there is none
+            else if (input.LeftPressed) { if (_idleCount[k] == 0) Say(k == 0 ? "No idle squad" : "No idle Engineers"); else if (input.Ctrl) AllIdle(c, k == 1); else Idle(c, k == 1); }
             _at = null; Take(input); return true;
         }
         return false;
@@ -128,14 +138,14 @@ public sealed partial class Commands
 
     private void DrawIdle(PlayContext c, IUi ui)
     {
-        if (c.War is null || c.MapOpen) return; CountIdle(); var real = ui as Ui;
-        for (var k = 0; k < 2; k++)
+        if (c.War is null || c.MapOpen) return; CountIdle(c); var real = ui as Ui;
+        for (var k = 0; k < IdleShown(c); k++)
         {
             var at = IdlePlace(k); var n = _idleCount[k]; if (n != _idleWas[k]) { _idleWas[k] = n; _idleText[k] = Num(n); } var a = n > 0 ? 1f : 0.45f;
             ui.Box(at, IdleSize, k == _idleOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.9f) : Dark, 4); ui.Call(IdleIcons[k], at, IdleSize); c.Labels.Keep(at, IdleSize);
-            if (real is not null && real.HasIcon(IdleIcons[k])) real.Icon(IdleIcons[k], at + new Vector2(4, 3), 24, n > 0 ? null : new Vector4(0.5f, 0.5f, 0.5f, 0.6f)); else ui.TextAt(at + new Vector2(6, 7), k == 0 ? "Z" : "E", White with { W = a }, 13);
+            if (real is not null && real.HasIcon(IdleIcons[k])) real.Icon(IdleIcons[k], at + new Vector2(4, 3), 24, n > 0 ? null : new Vector4(0.5f, 0.5f, 0.5f, 0.6f)); else ui.TextAt(at + new Vector2(6, 7), k == 0 ? "Z" : k == 1 ? "E" : "L", White with { W = a }, 13);
             ui.TextAt(at + new Vector2(IdleSize.X - 8 - (real?.Measure(_idleText[k], 15) ?? 9), 6), _idleText[k], (n > 0 ? Amber : Grey) with { W = a }, 15);
-            if (k == _idleOver) ui.Hint(at, IdleSize, IdleTips[k]);
+            if (k == _idleOver) ui.Hint(at, IdleSize, IdleTip(c, k));
         }
     }
 

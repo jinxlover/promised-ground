@@ -53,7 +53,8 @@ public enum OrderKind : byte
     Switch,
     /// <summary>Group = headquarters: who is made there goes to X, Z. What = the building's <see cref="BuildingNow.Number"/> + 1 that they go to (0: the ground at X, Z).</summary>
     Rally,
-    /// <summary>Group = Engineers: mend the building What, or (-1) whatever is nearest to X, Z.</summary>
+    /// <summary>Group = Engineers: mend the building What, or (-1) whatever is nearest to X, Z. v0.3.2 (v032-workers, G24): Dir 1, the Mend box: every hurt building of ours whose
+    /// middle lies in the box X, Z to ToX, ToZ, one after another; What = this team's place k among the n teams of the order, as k + 1000 * n.</summary>
     Mend,
 
     // ---- Bands: squads of one kind that fight as one. Given in battles and wars alike; the rules take them before the war-only orders above. Ignored for now (the bands track fills them in).

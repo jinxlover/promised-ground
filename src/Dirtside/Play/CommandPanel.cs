@@ -37,6 +37,8 @@ public sealed partial class Commands
         CTow = new("order.tow", "Tow", "tow");
     // v0.2.1 (v021-bugui): a household's own orders in a war played as the bugs (contract C): grow a Beadle for it, found a colony on a found field, dig a tunnel, back to the swarm.
     // Their words are the bugs' (bug_names.json "button.psybug"...), the words here behind them. Panel buttons only.
+    // v0.3.2 (v032-workers): labourers back to the automatic share (G02); the Mend box for Engineers and the Construction Vehicle (G24). Panel buttons only.
+    private static readonly Cell CWork = new("order.work", "Back to work", "-"), CMend = new("order.mend", "Mend", "-");
     private static readonly Cell CPsybug = new("order.psybug", "Add a Beadle", "-"), CFound = new("order.found", "Found here", "-"), CDig = new("order.dig", "Dig", "-"), CSwarm = new("order.swarm", "Back to the swarm", "-"), CChrism = new("order.chrism", "Add a Medbug", "-"); // v0.3.1 (v031-medbug): the bugs' word is "Add a Chrism"
 
     /// <summary>A3.3 (the owner: every unit kind its own panel, listing what it can do): the buttons of each kind, in order, three to a row (docs/CONTRACTS.md, the command panel table).
@@ -44,9 +46,9 @@ public sealed partial class Commands
     private static Cell[] RowOf(PanelKind kind) => kind switch
     {
         PanelKind.Squad => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CTrench, CBuildIt, CJoin, CSplit, CAide, CEntrench, CStand, CCrouch, CProne, CGetCrate, CTakeAmmo, CTakeShells, CTakeRockets, CUnload],
-        PanelKind.Engineers => [CMove, CAttack, CStop, CHoldIt, CBuildIt, CUndo, CEntrench],
-        PanelKind.Plough => [CMove, CStop, CHoldIt, CBuildIt, CUndo, CReverse, CTow],
-        PanelKind.Workers => [CBuildIt, CUndo], // workers aren't a group that walks where it is sent: they go where the work is (the table's Move and Stop corrected to what the rules take)
+        PanelKind.Engineers => [CMove, CAttack, CStop, CHoldIt, CBuildIt, CUndo, CEntrench, CMend], // v0.3.2 (v032-workers, G24): the Mend box
+        PanelKind.Plough => [CMove, CStop, CHoldIt, CBuildIt, CUndo, CReverse, CTow, CMend],
+        PanelKind.Workers => [CBuildIt, CUndo, CWork], // v0.3.2 (v032-workers, G02): a right click sends them; Back to work gives them to the automatic share again
         PanelKind.Sower => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CFire],
         PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CTow, CShells], // v0.1.2 (armour W4): the Ox fires at a spot
         PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CShells],
@@ -103,8 +105,8 @@ public sealed partial class Commands
     private string Header(PlayContext c)
     {
         if (_truckN > 0) return TruckHeader(c); // v0.1.1 (owed-window)
-        var key = _workers ? -7 : _chosenWas * 31 + _menN; if (key == _headerKey) return _header; _headerKey = key;
-        if (_workers) return _header = "Labourers"; var first = -1; var many = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (first < 0) first = i; many++; }
+        var key = _workers ? -7 - _handsN : _chosenWas * 31 + _menN; if (key == _headerKey) return _header; _headerKey = key;
+        if (_workers) return _header = "Labourers: " + Num(_handsN); /* v0.3.2 (v032-workers): how many are in hand */ var first = -1; var many = 0; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (first < 0) first = i; many++; }
         if (first < 0) return _header = ""; var name = _g[first].Kind switch { GroupKind.Vehicle => VehicleName(c, _g[first]), GroupKind.Household when _kind == PanelKind.Nest => BugUi.Word("place.nest", "Household"), _ => NameOf(_g[first]) }; // v0.2.1: the bugs' own word // Engineers: "Engineer team N" (note 10)
         if (_menN > 0 && many == 1) return _header = _menN == 1 ? $"One man of {name}" : $"{_menN} men of {name}"; // v0.1.8 (ui, item 9): part of a squad in hand
         return _header = many > 1 ? $"{name} and {many - 1} more" : name;
@@ -180,7 +182,7 @@ public sealed partial class Commands
     private string? Off(PlayContext c, in Cell cell) => cell.Name switch
     {
         "order.trench" or "order.build" when _kind == PanelKind.Squad => _engineerIn ? null : _menN > 0 ? "Needs the squad's engineer: select the whole squad" : "Needs the squad's engineer", // v0.1.8 (ui, item 9): part of a squad in hand says how to get it
-        "order.build" or "order.deconstruct" => c.War is null ? "Only in a war" : null,
+        "order.build" or "order.deconstruct" or "order.mend" => c.War is null ? "Only in a war" : null,
         "order.entrench" => EntrenchWhy(c), // v0.1.2 (entrench W2): the rules say first (IWar.CanEntrench)
         "order.join" => JoinWhy(), "order.part" => PartWhy(), "order.commander" => !_atWar ? "Only in a war" : null,
         "order.fire" when _kind == PanelKind.Guns => AnyGuns() ? null : "No guns left",
@@ -217,6 +219,7 @@ public sealed partial class Commands
             case "order.chrism": GiveEachTold(c, OrderKind.Chrism, 1, "order chrism"); break; // v0.3.1 (v031-medbug, plan 06 A.9)
             case "order.found": BugHands.ArmFound(c, _chosen); break; case "order.dig": BugHands.ArmDig(c, _chosen); break;
             case "order.swarm": GiveEachTold(c, OrderKind.Auto, 0, "order swarm"); break;
+            case "order.work": BackToWork(c); break; case "order.mend": MendArm(c); break; // v0.3.2 (v032-workers, CommandsLabour.cs)
         }
     }
     // ---- v0.2.1 (v021-bugui): the household panel's own parts.
@@ -291,6 +294,7 @@ public sealed partial class Commands
     {
         _cardN = _cardAll = 0; var look = Look.Profile; var most = Math.Clamp(look.Most, 1, _cardIds.Length);
         if (_menN > 0) { for (var k = 0; k < _menN; k++) { if (_cardN < most) _cardIds[_cardN++] = _men[k]; _cardAll++; } }
+        else if (_handsN > 0) { for (var k = 0; k < _handsN; k++) { if (_cardN < most) _cardIds[_cardN++] = _hands[k]; _cardAll++; } } // v0.3.2 (v032-workers): a card a labourer, his load on it
         if (_kind is PanelKind.Squad or PanelKind.Engineers && _chosen.Count > _partialN)
             foreach (ref readonly var b in c.Battle.Bodies)
             {
@@ -315,6 +319,7 @@ public sealed partial class Commands
             if (!c.Battle.CopyMan(_cardIds[k], out var man)) continue; var p = CardAt(k); var s = _cardSize; var job = man.Officer ? new Vector4(0.62f, 0.52f, 0.22f, 1) : InkOf(man.Role);
             if (ManAt(_cardIds[k]) >= 0 || _menN == 0) ui.Box(p - new Vector2(1, 1), s + new Vector2(2, 2), man.Broken ? Grey : White with { W = 0.6f }, 3); ui.Box(p, s, job, 3);
             // v0.1.1b (tutorial-run note 4): his job as a picture from the sheet (a rifleman, a medic's stretcher, the machine gun...), not a two-letter code; his job's name is in the tip
+            if (man.Role == RoleHand) { HandCard(c, ui, k, p, s, man); continue; } // v0.3.2 (v032-workers): a labourer: his picture, or what he carries and how many
             var pic = MathF.Min(s.X - 10, s.Y * 0.46f); var role = man.Officer ? "card.make.officer" : RolePicture(man.Role);
             if (ui is Ui ru && ru.HasIcon(role)) { ru.Icon(role, p + new Vector2((s.X - pic) / 2, 2), pic); if (!man.Officer && man.Role == RoleSergeant) Chevron(ui, p + new Vector2(s.X - 9, 4)); }
             else ui.TextAt(p + new Vector2(s.X / 2, 3), man.Officer ? "OF" : man.Role < Tags.Length ? Tags[man.Role] : "", White, 13, true); // no sheet (the tests' paper): the letters
@@ -385,7 +390,7 @@ public sealed partial class Commands
 
     /// <summary>The mouse on the cards (last frame's places): a click takes only him, Shift+click takes him out. True when it was used up there.</summary>
     /// <summary>v0.3.2 (playtest, item 8): the last plain click on a man's card: where, whom, when (a double click follows him, CONTROLS.md).</summary>
-    private Vector2 _cardPress; private int _cardPressId = -1; private float _cardPressAt = -9;
+    private Vector2 _cardPress; private int _cardPressId = -1; private float _cardPressAt = -9; private bool _cardPressHand; // join: the remembered card was a labourer's (v032-workers)
     private bool Cards(PlayContext c, PlayInput input)
     {
         _cardOver = -1; if (!_panelShown || _cardN == 0 || input.OverPanel) return false; var m = input.Mouse;
@@ -393,14 +398,20 @@ public sealed partial class Commands
         // and shrunk, so the spot may lie on no card (or outside the strip). He is followed whatever is under the mouse now.
         if (input.LeftPressed && !input.Shift && !input.Ctrl && _cardPressId >= 0 && _now - _cardPressAt < DoubleClick && Vector2.Distance(_cardPress, m) < ClickPixels)
         {
-            var id = _cardPressId; _cardPressId = -1; if (c.Battle.CopyMan(id, out _)) { ClearAll(); AddMan(id, c.Battle.GroupOf(id)); _clickedMan = id; FollowBody(c, id); c.Deeds.Did("select card"); }
+            var id = _cardPressId; _cardPressId = -1;
+            if (c.Battle.CopyMan(id, out _)) { ClearAll(); if (_cardPressHand) { AddHand(id); _followBody = id; _followGroup = -1; StartFollow(c, FollowingHand); } else { AddMan(id, c.Battle.GroupOf(id)); _clickedMan = id; FollowBody(c, id); } c.Deeds.Did("select card"); }
             _at = null; Take(input); return true;
         }
         if (TotalsClick(c, input)) return true;
         if (m.X < _cardAt.X || m.Y < _cardAt.Y || m.X > _cardAt.X + PanelWide || m.Y > _cardAt.Y + (_cardN + _cardPer) / _cardPer * (_cardSize.Y + Look.Profile.Gap) + 4) return false;
         for (var k = 0; k < _cardN; k++) { var p = CardAt(k); if (m.X >= p.X && m.Y >= p.Y && m.X < p.X + _cardSize.X && m.Y < p.Y + _cardSize.Y) { _cardOver = k; break; } }
+        if (input.LeftPressed && _cardOver >= 0 && HandAt(_cardIds[_cardOver]) is >= 0 and var hk) // v0.3.2 (v032-workers): a labourer's card: him only; Shift: out (join: a plain click is remembered for playtest's double click)
+        {
+            var id = _cardIds[_cardOver]; if (input.Shift || input.Ctrl) { RemoveHandAt(hk); _cardPressId = -1; } else { ClearAll(); AddHand(id); _cardPressId = id; _cardPressHand = true; _cardPress = m; _cardPressAt = _now; }
+            c.Deeds.Did("select card"); _at = null; Take(input); return true;
+        }
         if (input.LeftPressed && _cardOver >= 0 && input.Ctrl) { Narrow(c, _cardIds[_cardOver], input.Shift); _cardPressId = -1; } /* v0.1.2 (rtsui, gap 29): Ctrl keeps his job, Ctrl+Shift drops it */
-        else if (input.LeftPressed && _cardOver >= 0) { var id = _cardIds[_cardOver]; var g = c.Battle.GroupOf(id); _cardPressId = input.Shift ? -1 : id; _cardPress = m; _cardPressAt = _now; if (input.Shift) { ToMen(c); if (ManAt(id) is >= 0 and var at) RemoveManAt(at); } else { ClearAll(); AddMan(id, g); _clickedMan = id; KitPanel.Opened = true; /* v0.1.2 (sergeant W5): his kit, bottom right (KitPanel.cs) */ } c.Deeds.Did("select card"); }
+        else if (input.LeftPressed && _cardOver >= 0) { var id = _cardIds[_cardOver]; var g = c.Battle.GroupOf(id); _cardPressId = input.Shift ? -1 : id; _cardPressHand = false; _cardPress = m; _cardPressAt = _now; if (input.Shift) { ToMen(c); if (ManAt(id) is >= 0 and var at) RemoveManAt(at); } else { ClearAll(); AddMan(id, g); _clickedMan = id; KitPanel.Opened = true; /* v0.1.2 (sergeant W5): his kit, bottom right (KitPanel.cs) */ } c.Deeds.Did("select card"); }
         _at = null; Take(input); return true;
     }
 }

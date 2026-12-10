@@ -33,6 +33,8 @@ public sealed class ResearchTree
     private readonly CostCard.Stock _stock = new(); private Ui? _ui; private Func<string, float, float>? _measure; private Func<string, bool>? _has;
     private MakeInfo[] _techs = []; private string[][] _names = []; private int[][] _needs = []; private (int Col, int Row)[] _at = []; private readonly Dictionary<int, int> _byMake = [];
     private readonly Dictionary<int, string> _unlocks = []; private readonly QueueNow[] _q = new QueueNow[64]; private readonly int[] _queue = new int[64]; private int _queueN;
+    /// <summary>v0.3.2 (v032-workers, G20): beside _queue, how far each queued research is (0..1): one moved behind another keeps its progress.</summary>
+    private readonly float[] _queuePart = new float[64];
     private Vector2 _pan = new(Margin, Margin); private float _zoom = 0.75f, _dragged; private int _chosen = -1, _shipNumber = -1, _hoverCard = -1; /* v0.1.8 round 2 (item 5): the card under the mouse last frame, whose links are lit */
 
     /// <summary>The war's makes, asked again now and then by the panels: the cards are laid out once, their state (known, why not) is kept fresh.</summary>
@@ -114,7 +116,7 @@ public sealed class ResearchTree
         if (!Open || _techs.Length == 0) return; var u = ui as Ui; float Measure(string s, float size) => u?.Measure(s, size) ?? s.Length * size * 0.5f;
         _stock.Refresh(w); if (!ReferenceEquals(_ui, u)) { _ui = u; _measure = u is null ? null : u.Measure; _has = u is null ? null : u.HasIcon; } // made once per window, not each frame
         _shipNumber = w.War.Ours; _queueN = 0; var head = new QueueNow(-1, 0, false, ""); var qn = w.CopyQueue(_shipNumber, _q);
-        for (var i = 0; i < qn && _queueN < _queue.Length; i++) if (_byMake.ContainsKey(_q[i].Make)) { if (_queueN == 0) head = _q[i]; _queue[_queueN++] = _q[i].Make; }
+        for (var i = 0; i < qn && _queueN < _queue.Length; i++) if (_byMake.ContainsKey(_q[i].Make)) { if (_queueN == 0) head = _q[i]; _queuePart[_queueN] = _q[i].Part; _queue[_queueN++] = _q[i].Make; }
         var top = UiStyle.PanelsY; var wide = MathF.Max(400, ui.Size.X - 12 - 172); var tall = MathF.Max(300, ui.Size.Y - top - 130); var at = new Vector2(12, top);
         var treeWide = wide - Details - 8; Canvas(c, ui, u, at, new Vector2(treeWide, tall), head, Measure);
         Card(c, ui, u, at + new Vector2(treeWide + 8, 0), new Vector2(Details, tall), head);
@@ -179,7 +181,7 @@ public sealed class ResearchTree
             ui.Box(box, new Vector2(48, 48), t == _chosen ? Bar : hover ? Ui.Bone with { W = 0.5f } : Line, 4); ui.Box(box + Vector2.One * 2, new Vector2(44, 44), CanFill, 3);
             if (u is null || !u.Icon(box + Vector2.One * 4, new Vector2(40, 40), _techs[t].Icon)) ui.TextAt(box + new Vector2(24, 24), Initials(_techs[t].Shown), Ui.Bone, 14, middle: true);
             ui.TextAt(box + new Vector2(3, 1), (i + 1).ToString(), Ui.Bone, 11);
-            if (i == 0) { ui.Box(box + new Vector2(0, 51), new Vector2(48, 6), Line, 2); ui.Box(box + new Vector2(0, 51), new Vector2(48 * Math.Clamp(head.Part, 0, 1), 6), Bar, 2); }
+            if (i == 0 || _queuePart[i] > 0) { ui.Box(box + new Vector2(0, 51), new Vector2(48, 6), Line, 2); ui.Box(box + new Vector2(0, 51), new Vector2(48 * Math.Clamp(_queuePart[i], 0, 1), 6), Bar, 2); } // v0.3.2 (G20): a waiting research shows what it kept
         }
         if (head.Make >= 0 && head.Why != "") ui.TextAt(qa + new Vector2(70 + MathF.Min(_queueN, 12) * 56 + 8, 22), head.Why, Can, 13);
         ui.EndPanel();
@@ -198,7 +200,7 @@ public sealed class ResearchTree
         var queued = Place(t); if (queued >= 0)
         {
             ui.Box(p + new Vector2(5, 5) * z, new Vector2(22, 20) * z, Bar, 4 * z); ui.TextAt(p + new Vector2(16, 15) * z, (queued + 1).ToString(), Ui.Black with { W = 1 }, 13 * z, middle: true);
-            if (queued == 0) { var bar = new Vector2(icon, 6 * z); var bp = ip + new Vector2(0, icon - 6 * z); ui.Box(bp, bar, new Vector4(0, 0, 0, 0.7f), 2 * z); ui.Box(bp, bar with { X = bar.X * Math.Clamp(head.Part, 0, 1) }, Bar, 2 * z); }
+            if (queued == 0 || _queuePart[queued] > 0) { var bar = new Vector2(icon, 6 * z); var bp = ip + new Vector2(0, icon - 6 * z); ui.Box(bp, bar, new Vector4(0, 0, 0, 0.7f), 2 * z); ui.Box(bp, bar with { X = bar.X * Math.Clamp(_queuePart[queued], 0, 1) }, Bar, 2 * z); } // v0.3.2 (G20)
         }
         if (z < 0.45f) return; // small: the icon alone says it
         var names = _names[t]; var y = ip.Y + icon + 4 * z; foreach (var line in names) { ui.TextAt(new Vector2(p.X + cw / 2, y + 8 * z), line, known ? Ui.Bone : ready ? Ui.Bone : Ui.Bone with { W = 0.6f }, 13 * z, middle: true); y += 15 * z; }
@@ -235,7 +237,7 @@ public sealed class ResearchTree
             var t = _chosen; var m = _techs[t]; var top = at + new Vector2(UiStyle.Pad, UiStyle.TitleBar + UiStyle.Pad + findTall);
             ui.Box(top, new Vector2(104, 104), IsKnown(t) ? KnownFill : Ready(t) ? CanFill : LockedFill, 6); if (u is null || !u.Icon(top + Vector2.One * 4, new Vector2(96, 96), m.Icon)) ui.TextAt(top + new Vector2(52, 52), Initials(m.Shown), Ui.Bone, 30, middle: true);
             ui.Space(112); ui.Text(Plain(m.Shown), Ui.Bone, 18);
-            var queued = Place(t); var state = IsKnown(t) ? "Known" : queued == 0 ? $"Being researched: {head.Part * 100:0}%{(head.Why != "" ? ". " + head.Why : "")}" : queued > 0 ? $"In the queue, number {queued + 1}." : Ready(t) ? "Ready" : "Needs Research"; // v0.1.3 (playtest #21)
+            var queued = Place(t); var state = IsKnown(t) ? "Known" : queued == 0 ? $"Being researched: {head.Part * 100:0}%{(head.Why != "" ? ". " + head.Why : "")}" : queued > 0 ? _queuePart[queued] > 0 ? $"In the queue, number {queued + 1}, {_queuePart[queued] * 100:0}% done" : $"In the queue, number {queued + 1}." : Ready(t) ? "Ready" : "Needs Research"; // v0.1.3 (playtest #21)
             ui.Text(state, IsKnown(t) ? Known : Ready(t) || queued >= 0 ? Can : Locked, 14);
             if (m.Means != "") ui.Text(m.Means, Ui.Bone, 14); // v0.1.4 (note 6): a research whose card would only repeat its "Opens:" line says nothing more
             if (!IsKnown(t)) { if (u is not null) u.Price(m.Cost, 16, _stock.Have, m.Seconds, 0); else ui.Price(m.Cost, 16, _stock.Have); }
@@ -248,14 +250,14 @@ public sealed class ResearchTree
                 ui.Call("research.add"); if (ui.Button(queued >= 0 ? "In the queue" : Ready(t) ? "Research" : "Research (and what it needs)", 300, queued >= 0 ? "Queued" : null)) Give(c, m.Number, 0, "research " + m.Name);
                 ui.Call("research.next"); if (ui.Button("Research next", 300, queued == 0 ? "Next already" : null)) Give(c, m.Number, 1, "research next " + m.Name);
                 if (queued >= 0) { ui.Call("research.remove"); if (ui.Button("Remove from queue", 300)) Give(c, m.Number, -1, "research remove"); }
-                if (queued > 0 && head.Part > 0) ui.Text("Stops the current research; its price comes back", Ui.Dim, 12);
+                if (queued > 0 && head.Part > 0) ui.Text("The current research waits; its progress stays", Ui.Dim, 12); // v0.3.2 (v032-workers, G20)
             }
         }
         ui.Space(10); ui.Text("Queue:", Ui.Bone, 14);
         for (var i = 0; i < _queueN; i++)
         {
             if (!_byMake.TryGetValue(_queue[i], out var t)) continue; var m = _techs[t]; ui.Call($"queue.research.{i}");
-            var label = $"{i + 1}. {Plain(m.Shown)}{(i == 0 ? $"  {head.Part * 100:0}%" : "")}"; if (u is not null ? u.Button(label, 248, t == _chosen) : ui.Button(label, 248)) _chosen = t;
+            var label = $"{i + 1}. {Plain(m.Shown)}{(i == 0 || _queuePart[i] > 0 ? $"  {_queuePart[i] * 100:0}%" : "")}"; /* v0.3.2 (G20): each its own progress */ if (u is not null ? u.Button(label, 248, t == _chosen) : ui.Button(label, 248)) _chosen = t;
             ui.SameLine(); ui.Call($"queue.research.{i}.x"); if (ui.Button("x", 34)) Give(c, m.Number, -1, "research remove");
         }
         if (_queueN == 0) ui.Text("Nothing queued", Ui.Dim, 13);

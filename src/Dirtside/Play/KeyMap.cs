@@ -25,7 +25,7 @@ public sealed class KeyMap
         ("entrench", "Entrench", "E", "E"), ("stance.stand", "Stand", "LeftBracket", "LeftBracket"), ("stance.crouch", "Crouch", "RightBracket", "RightBracket"), ("stance.prone", "Lie down", "Backslash", "Backslash"),
         ("getcrate", "Get crate", "W", "Semicolon"), ("unload", "Unload", "D", "Apostrophe"), ("reverse", "Reverse", "Delete", "Delete"), ("pipette", "Same building", "Backspace", "Backspace"),
         ("floorup", "Floor up", "PageUp", "PageUp"), ("floordown", "Floor down", "PageDown", "PageDown"), ("packup", "Pack up gun", "Insert", "Insert"), ("tow", "Tow", "End", "End"),
-        ("inventory", "Kit", "N", "N"), ("idle.labourers", "Next idle labourers", "Slash", "Slash"),
+        ("inventory", "Kit", "N", "N"), ("idle.labourers", "Next idle labourer", "Slash", "Slash"),
         // v0.1.2 (ui-build W4; B13 gap 49): the next building of ours with nothing to do (its count is on the top bar). Every letter is taken in W A S D, and Enter drops a waypoint
         // there as in the classic keys (Wave 4 join), so the keypad's point there.
         ("idle.building", "Next idle building", "Apostrophe", "KpDecimal"),

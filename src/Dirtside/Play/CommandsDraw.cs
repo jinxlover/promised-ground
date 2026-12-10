@@ -54,10 +54,11 @@ public sealed partial class Commands
         _atWar = c.War is not null;
         var signs = c.Marks is not null && c.Camera.ViewWidthMetres > 480; // then the signs say who and how many
         for (var i = 0; i < _n; i++) if ((uint)_g[i].Number < (uint)_headN.Length) { var k = _g[i].Number; _headN[k] = 0; _headX[k] = 0; _headY[k] = float.MaxValue; _footN[k] = 0; _footX[k] = 0; _footY[k] = float.MinValue; } // over the groups, not the set: a SortedSet's walk makes garbage
-        if (!signs && (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0)) foreach (ref readonly var b in c.Battle.Bodies)
+        if (_hand == Hand.MendBox) _mendTool.Draw(c, ui); // v0.3.2 (v032-workers, G24): the Mend box (MendTool.cs)
+        if (!signs && (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0 || _handsN > 0)) foreach (ref readonly var b in c.Battle.Bodies)
         {
             // Item 24: a whole group's men, or only the men in hand; broken men have no circle (they can't be ordered until they steady).
-            if (b.Side != _me && !_bugs || b.Act == Act.Dead || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g) && (!Partial(g) || ManAt(b.Id) >= 0); if (!mine && g != _over && g != _stripOver) continue; var ring = Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
+            if (b.Side != _me && !_bugs || b.Act == Act.Dead || b.Broken) continue; if (_handsN > 0 && b.Role == RoleHand) { if (HandAt(b.Id) >= 0) Halo(c, ui, b, 0.55f, White, 2.2f); continue; } /* v0.3.2 (v032-workers): the labourers in hand */ var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g) && (!Partial(g) || ManAt(b.Id) >= 0); if (!mine && g != _over && g != _stripOver) continue; var ring = Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
             if (mine && (uint)g < (uint)_footN.Length && float.IsFinite(ring.Y)) { _footN[g]++; _footX[g] += ring.X; _footY[g] = MathF.Max(_footY[g], ring.Y); } // v0.1.4 (note 3): the health bar stands under the rings
             if (mine && (uint)g < (uint)_headN.Length && Head(c, b) is { } head) { _headN[g]++; _headX[g] += head.X; _headY[g] = MathF.Min(_headY[g], head.Y); } // v0.1.1b (note 37): the label stands over the heads
         }
@@ -302,7 +303,8 @@ public sealed partial class Commands
         if (_hand == Hand.Right && _rEnter) return "Let go: they go in.  Drag: the line they stand on.  Left click: cancel"; if (_hand == Hand.Right && _rWant != Want.None) return "Let go: they do it.  Left click: cancel";
         if (_hand == Hand.Right) return _faceMode ? "Drag the way they face, then let go" : "Drag: the line they stand on. Let go: they go. Left click: cancel";
         if (_hand == Hand.Armed) return "Drag a line, or let go";
-        if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_workers) return "Labourers: Build, Deconstruct";
+        if (_hand == Hand.MendBox) return "Drag over hurt buildings.  Esc: cancel"; // v0.3.2 (v032-workers, G24)
+        if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_workers) return "Labourers.  Right click: send them"; // v0.3.2 (v032-workers, G02)
         if (_chosen.Count == 0 && _menN == 0 && _truckN == 0) return ""; // v0.1.8 (ui, item 2): the hover over the man says what he is doing; the hint line no longer says it a second time
         // v0.1.1b (tutorial-run note 7, the owner: keys belong on the Keys page and the buttons, not in a hint line): only what the mouse does.
         if (_menN > 0) { if (_menHelpN != _menN) { _menHelpN = _menN; _menHelp = _menN == 1 ? "One man.  Right click: go there" : $"{_menN} men.  Right click: go there"; } return _menHelp; }

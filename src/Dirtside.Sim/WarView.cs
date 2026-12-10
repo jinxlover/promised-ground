@@ -98,8 +98,9 @@ public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int
 public readonly record struct BuildingInfo(int Number, string Name, string Shown, string Means, Side Side, Purpose Does, Cost Cost, float Seconds, int Crew, float Reach, float HalfWide, float HalfDeep, float Height, bool CanBuild, string Locked, int Room = 0, string[]? BuiltBy = null, string Improves = "") // v0.1.2 (ui-build W4): Improves, the kind this one is built over in place (war.json "improves"; "": none)
 {
     /// <summary>Build 5 (item 4, select W1): who may build it: "engineers", "plough", "workers", "squad" (a rifle squad's own engineer). war.json "builtBy"; none given: Engineers only.
-    /// v0.1.1 (A5): the Construction Vehicle ("plough") builds everything Engineers may build, as well as the lines it already digs.</summary>
-    public bool By(string builder) => builder == "plough" ? Listed("engineers") || Listed("plough") : Listed(builder);
+    /// v0.1.1 (A5): the Construction Vehicle ("plough") builds everything Engineers may build, as well as the lines it already digs.
+    /// v0.3.2 (v032-workers, G02): labourers sent by hand build everything Engineers may build, as well as the lines given to them ("workers").</summary>
+    public bool By(string builder) => builder == "plough" ? Listed("engineers") || Listed("plough") : builder == "workers" ? Listed("engineers") || Listed("workers") : Listed(builder);
     private bool Listed(string builder) => BuiltBy is null ? builder == "engineers" : Array.IndexOf(BuiltBy, builder) >= 0;
 }
 

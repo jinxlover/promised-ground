@@ -85,9 +85,9 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | Kind (`PanelKind`) | Buttons, in order |
 |---|---|
 | Rifle squad (`Squad`) | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Trench, Build (field list: trench line, earth bank, ammo crate), Join, Split, Commander; formation row Line, Loose, Column, Ring |
-| Engineers | Move, Attack move, Stop, Hold, Build, Deconstruct |
-| Construction Vehicle (`Plough`) | Move, Stop, Hold, Build, Deconstruct |
-| Workers | Build, Deconstruct (select W2: workers aren't sent anywhere, they go where the work is; the rules take no Move or Stop for them) |
+| Engineers | Move, Attack move, Stop, Hold, Build, Deconstruct, Entrench, Mend (v0.3.2: the Mend box) |
+| Construction Vehicle (`Plough`) | Move, Stop, Hold, Build, Deconstruct, Reverse, Tow, Mend (v0.3.2) |
+| Workers (labourers) | Build, Deconstruct, Back to work (v0.3.2, v032-workers: labourers are picked one by one and sent with a right click, `OrderKind.Labour`; Back to work gives them to the automatic share again) |
 | Cargo truck (`Truck`) | Move, Stop, Back to work (owed-window: selectable; Move drives it there and it waits, Stop waits where it stands, Back to work gives it back to the rules' hauling; H does as Stop; no Unload) |
 | Sower | Move, Stop, Hold, Fire (`order.firemission`), Hold fire |
 | Battle tank, the Ox (`Tank`) | Move, Attack move, Stop, Hold, Hold fire |
@@ -113,6 +113,8 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | Fire (the Sower) | `order.firemission` | `artillery` |
 | Fire (howitzer tank, guns) | `order.fire` (new) | `artillery` |
 | Line, Loose, Column, Ring | `formation.line`, `.loose`, `.column`, `.ring` | `line`, `loose`, `column`, `ring` |
+| Back to work (labourers, v0.3.2) | `order.work` | none |
+| Mend (Engineers, Construction Vehicle, v0.3.2) | `order.mend` | none |
 
 **Added by the waves (v0.1.1, from their reports).** Each was added at the end, with a default.
 | File | Member | Track |

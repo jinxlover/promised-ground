@@ -3,6 +3,7 @@ using System.Numerics;
 namespace Dirtside.Sim.Battle;
 
 /// <summary>One building, of either side. A fallen one stays as a ruin: it does nothing, stops nobody, and can be mended.</summary>
+[Save.Dropped("RPart"), Save.Dropped("RPaid")] // v0.3.2 (v032-workers, G20): the research line's progress moved to WarState, by research
 internal sealed class Structure
 {
     /// <summary>Slot: its place in <see cref="WarState.Buildings"/>. Number: what the player and the picture call it, never given twice. Kind: its place in <see cref="BattleData.Buildings"/>.</summary>
@@ -18,8 +19,8 @@ internal sealed class Structure
     /// <summary>Why it stands still, for the player. "": it doesn't.</summary>
     public string Why = "";
     // ---- build (BattleSim.War.Build.cs). Long: a bank or trench line this many metres long through X, Z along Yaw; Laid: metres of it dug so far. Hands: men's ticks of work since the last count.
-    // Mended: team-seconds of mending since iron was last paid. RPart, RPaid: the research line's Part and Paid (the other line uses Part and Paid).
-    public float Long, Laid, Hands, Mended, RPart; public bool RPaid;
+    // Mended: team-seconds of mending since iron was last paid. v0.3.2 (v032-workers, G20): the research line's progress is kept by research in WarState.ResearchPart/Paid.
+    public float Long, Laid, Hands, Mended;
     // ---- Build 3. RallyOn: the building (Number) those made here go to, or -1: the ground at RallyX, RallyZ. Held: men or sleepers inside now. Teams: Engineer teams working on it.
     // Machine: a Plough's work on it, as Hands is the men's. GainNow: how fast it grows, of its whole a second. Men: by place inside (bunkers, hospitals), the body in it or -1; made once from the kind's room when placed.
     public int RallyOn = -1, Held, Teams; public float Machine, GainNow; public int[]? Men;
@@ -333,13 +334,15 @@ public sealed partial class BattleSim
     private int SeamOf(int n) { var name = _d.Household.Seams[n % _d.Household.Seams.Length]; return Array.FindIndex(_d.Shells, s => s.Name == name); }
 
     /// <summary>One worker, or one truck with its driver. False: no room. Kind: the body kind of a truck ("truck"; a Plough is "plough").</summary>
-    private bool RaiseHand(Trade trade, float x, float z, string kind = "truck")
+    private bool RaiseHand(Trade trade, float x, float z, string kind = "truck") => RaiseHandAt(trade, x, z, kind) >= 0;
+    /// <summary>v0.3.2 (v032-workers, G02): as RaiseHand, giving the body's place (-1: no room). A labourer raised in a place starts with no job given by hand.</summary>
+    private int RaiseHandAt(Trade trade, float x, float z, string kind = "truck")
     {
         for (var g = Infantry + _tubes.Length; g < _squads.Length; g++)
         {
-            var q = _squads[g]; if (q.Trade != trade) continue; for (var m = 0; m < q.Count; m++) { var i = q.First + m; if (_b[i].Act != Act.Dead) continue; if (!_b[i].Gone) TakeOff(i); if (trade != Trade.Trucks) kind = "worker"; var k = Array.FindIndex(_d.Kinds, n => n.Name == kind); _b[i] = Person(NewId(i), g, m, trade == Trade.Trucks ? Role.Driver : Role.Hand, 1) with { Kind = (byte)k, Hp = _d.Kinds[k].Health, Full = _d.Kinds[k].Health, Rounds = 0, Mags = 0, Grenades = 0 }; q.PostX[m] = x; q.PostZ[m] = z; q.Used = Math.Max(q.Used, m + 1); Stand(ref _b[i], x, z, -1); SetPost(i); return true; }
+            var q = _squads[g]; if (q.Trade != trade) continue; for (var m = 0; m < q.Count; m++) { var i = q.First + m; if (_b[i].Act != Act.Dead) continue; if (!_b[i].Gone) TakeOff(i); if (trade != Trade.Trucks) kind = "worker"; var k = Array.FindIndex(_d.Kinds, n => n.Name == kind); _b[i] = Person(NewId(i), g, m, trade == Trade.Trucks ? Role.Driver : Role.Hand, 1) with { Kind = (byte)k, Hp = _d.Kinds[k].Health, Full = _d.Kinds[k].Health, Rounds = 0, Mags = 0, Grenades = 0 }; q.PostX[m] = x; q.PostZ[m] = z; q.Used = Math.Max(q.Used, m + 1); Stand(ref _b[i], x, z, -1); SetPost(i); if (trade == Trade.Workers) NoTie(i - FirstWorker); return i; }
         }
-        return false;
+        return -1;
     }
 
     /// <summary>The ground round everybody is worked out before the first step, not in it. Changes nothing but the time.</summary>

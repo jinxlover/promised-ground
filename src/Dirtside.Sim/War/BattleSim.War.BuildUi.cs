@@ -71,7 +71,7 @@ public sealed partial class BattleSim
     private void ImproveOrder(in Told o)
     {
         if (!CanImprove(o).Can) return; var d = _d.Buildings[o.What]; if (ImprovedAt(d, o.X, o.Z) is not { } old || !Room()) return;
-        var s = Place(o.What, old.X, old.Z, old.Yaw, 0); if (s is null) return;
+        var s = Place(o.What, old.X, old.Z, old.Yaw, 0); if (s is null) return; if (!_aideGives) _lastPlaced = s.Number; // v0.3.2 (v032-workers, review): Labour Dir 2 after an Improve
         s.Improves = old.Number; s.Waiting = !Free(d.Cost); s.Short = Good.None; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives; s.RallyX = old.RallyX; s.RallyZ = old.RallyZ; s.RallyOn = old.RallyOn;
         if (TeamOf(o.Group) is { } q) { if (q.Trade == Trade.Plough) s.Why = WaitingForPlough; if (!(o.Then && QueueSite(q, s))) { if (!o.Then) q.QueueN = 0; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); } }
         else if (s.Asked) SendFar(s);
