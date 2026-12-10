@@ -222,7 +222,7 @@ public sealed partial class CrowdPart
         if (ways.Length > 0 && ways[(int)(Hash(s.Born, 4) * ways.Length) % ways.Length].Clip is var dc && dc < kind.Source.Clips.Length)
         {
             var held = kind.Clips[dc].Length * (kind.Centre.Y < 1.1f ? 0.68f + 0.32f * Hash(s.Born, 12) : 1f); Dirtside.Anim.Pose.Sample(kind.Source.Clips[dc], held, _bugAim[pool]);
-            live.CurlBug(r, _bugAim[pool], MathF.Max(0, n.BugCurl) * (s.Charred ? Math.Clamp(n.BugCharCurl, 1, 5) : 1));
+            live.CurlBug(r, _bugAim[pool], MathF.Max(0, n.BugCurl) * (s.Charred || s.PendCharred ? Math.Clamp(n.BugCharCurl, 1, 5) : 1));
         }
         _bugLost[r] = 0; for (var p = 0; p < 16; p++) if ((_bugLimbBits[pool] >> p & 1) != 0 && (s.Lost >> p & 1) != 0) { live.DropBug(r, p); _bugLost[r] |= (ushort)(1 << p); }
         _bugOf[r] = i; _bugDrawn[r] = false; s.Live = (short)-(r + 1); s.LiveFrame = BugFrame(r, _parity);
@@ -252,6 +252,13 @@ public sealed partial class CrowdPart
         }
         else live.ReleaseBug(r);
         s.Live = 0; _bugOf[r] = -1;
+    }
+
+    /// <summary>In the stills pass, each tick: a frozen bug sinks (Sunk; crowdSunk in the shader), and the bodies resting for it sink with it, so what falls on it lands on what is drawn.</summary>
+    private void BugSink(RagdollLive live, int r, in Slot s)
+    {
+        if ((uint)s.Kind >= (uint)_kinds.Length || (uint)s.Kind < (uint)_isWreck.Length && _isWreck[s.Kind]) return; var bits = Sunk(in s, _kinds[s.Kind]);
+        live.SinkBug(r, (bits >> 8 & 255) / 255f, s.Y1 + ((bits >> 16) * 0.001f - 1f)); // the share and the height it sinks toward, decoded as the shader does (the place's height plus the ground's)
     }
 
     /// <summary>It stops falling live without a still: its bodies leave, it is drawn from its clip again.</summary>

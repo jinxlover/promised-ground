@@ -334,6 +334,7 @@ public sealed partial class CrowdPart
                 continue;
             }
             if (_stillRest[k] >= 0 && _restFor[_stillRest[k]] == k && MathF.Abs((float)s.X1 - _restAt[_stillRest[k]].X) + MathF.Abs((float)s.Z1 - _restAt[_stillRest[k]].Y) > 0.5f) Unrest(k); // the rules moved it
+            else if (_stillRest[k] is var u && u >= _liveMost && _restFor[u] == k) BugSink(live, u - _liveMost, in s); // a frozen bug's resting bodies sink with its still
         }
         // Who starts: men near the focus going down now, and men a bug has taken (first: they are the show). Bugs in a move near are noted (a pack move's partners).
         var n = 0; var most = _liveCand.Length; var driven = HeldView.Hands.On ? HeldView.Hands.Body : -1; _moverN = 0; var far = near + 10; _bugCandN = 0;

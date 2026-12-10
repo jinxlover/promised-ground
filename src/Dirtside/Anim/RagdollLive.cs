@@ -108,7 +108,7 @@ public sealed partial class RagdollLive : IDisposable
         public readonly Patch[] Ground = new Patch[Patches];
         public bool Used, Dead, Spring = true, Motors, Held, Alone; public float Age, Calm, Thrash;
         /// <summary>v0.3.2 (v032-ragdoll): frozen dead, his bodies left in the world as still obstacles (kinematic) so the next to fall lands on him, until the slot is taken again or let go.</summary>
-        public bool Resting; public uint Seed; public Vector3 Target; public float TargetLift; public readonly Quaternion[] StartLocal;
+        public bool Resting; public Vector4 RestBox; public uint Seed; public Vector3 Target; public float TargetLift; public readonly Quaternion[] StartLocal;
         /// <summary>By body: its joint was torn here (it and what hangs from it fly as a piece); it is out of the world (lost before he was live, or gone with the man).</summary>
         public readonly bool[] Cut = new bool[Bodies], Gone = new bool[Bodies];
         /// <summary>The pins: their bodies, the joint of each to each of his bodies (pin * Bodies + body), the body each holds now (-1 none), where it is going this frame and was last, the
@@ -335,12 +335,12 @@ public sealed partial class RagdollLive : IDisposable
     public void Changed(float x, float z, float radius)
     {
         var half = (_patchN - 1) * _spacing * 0.5f + MathF.Max(0, radius);
-        foreach (var s in _slots) { if (s.Resting && Near(s.Id, s.Gone, x, z, MathF.Max(0, radius) + 1f)) Unrest(s); if (!s.Used) continue; foreach (var p in s.Ground) if (p.On && MathF.Abs(p.At.X - x) < half && MathF.Abs(p.At.Y - z) < half) p.Dirty = true; } // v0.3.2: a frozen body there no longer lies on that ground: it stops being an obstacle
+        foreach (var s in _slots) { if (s.Resting && Near(s.RestBox, x, z, MathF.Max(0, radius) + 1f)) Unrest(s); if (!s.Used) continue; foreach (var p in s.Ground) if (p.On && MathF.Abs(p.At.X - x) < half && MathF.Abs(p.At.Y - z) < half) p.Dirty = true; } // v0.3.2: a frozen body there no longer lies on that ground: it stops being an obstacle
         ChangedBugs(x, z, radius); // v0.3.2 (v032-ragdoll)
     }
 
-    /// <summary>The ground changed in more places than were noted (a barrage): every patch in use is filled again, a few a frame.</summary>
-    public void ChangedAll() { foreach (var s in _slots) { if (!s.Used) continue; foreach (var p in s.Ground) if (p.On) p.Dirty = true; } ChangedAllBugs(); }
+    /// <summary>The ground changed in more places than were noted (a barrage): every patch in use is filled again, a few a frame; v0.3.2: every resting body leaves (the ground under it may be gone).</summary>
+    public void ChangedAll() { foreach (var s in _slots) { if (s.Resting) Unrest(s); if (!s.Used) continue; foreach (var p in s.Ground) if (p.On) p.Dirty = true; } ChangedAllBugs(); }
 
     /// <summary>A part he lost before he was live (the gore threw it then): its bodies stay out of the world, and are never drawn (the picture hides the part).</summary>
     public void Drop(int slot, int part)
@@ -642,8 +642,8 @@ public sealed partial class RagdollLive : IDisposable
         for (var b = 0; b < Bodies; b++) if (InPiece(s, b)) { Release(slot); return; }
         for (var p = 0; p < Pins; p++) Unpin(s, p);
         Motors(s, false); for (var b = 0; b < Bodies; b++) s.Joint[b]?.SetEnabled(false);
-        for (var b = 0; b < Bodies; b++) { if (s.Gone[b] || !_bodies.IsAdded(s.Id[b])) continue; Still(s.Id[b]); }
-        foreach (var g in s.Ground) Park(g); s.Used = false; s.Alone = false; s.Held = false; s.Resting = true; InUse--;
+        var box = NoBox; for (var b = 0; b < Bodies; b++) { if (s.Gone[b] || !_bodies.IsAdded(s.Id[b])) continue; Still(s.Id[b]); _bodies.GetPositionAndRotation(s.Id[b], out var p, out _); Grow(ref box, p.X, p.Z); }
+        s.RestBox = box; foreach (var g in s.Ground) Park(g); s.Used = false; s.Alone = false; s.Held = false; s.Resting = true; InUse--;
     }
 
     /// <summary>A body stops where it is and moves no more until it is let go (no speed: a kinematic body moves at the speed it is given).</summary>
@@ -659,12 +659,12 @@ public sealed partial class RagdollLive : IDisposable
         for (var b = 0; b < Bodies; b++) { if (!_bodies.IsAdded(s.Id[b])) { s.Gone[b] = true; continue; } _bodies.SetMotionType(s.Id[b], J.MotionType.Dynamic, J.Activation.DontActivate); _bodies.RemoveBody(s.Id[b]); s.Gone[b] = true; }
     }
 
-    /// <summary>Whether any body of a slot in the world lies within <paramref name="reach"/> m (x and z) of (x, z).</summary>
-    private bool Near(uint[] ids, bool[] gone, float x, float z, float reach)
-    {
-        for (var b = 0; b < ids.Length; b++) { if (gone[b] || !_bodies.IsAdded(ids[b])) continue; _bodies.GetPositionAndRotation(ids[b], out var p, out _); if (MathF.Abs(p.X - x) <= reach && MathF.Abs(p.Z - z) <= reach) return true; }
-        return false;
-    }
+    /// <summary>A box no place is in (min x, min z, max x, max z).</summary>
+    private static readonly Vector4 NoBox = new(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
+    private static void Grow(ref Vector4 box, float x, float z) { box.X = MathF.Min(box.X, x); box.Y = MathF.Min(box.Y, z); box.Z = MathF.Max(box.Z, x); box.W = MathF.Max(box.W, z); }
+
+    /// <summary>Whether a resting slot's box (its bodies' places when it came to rest; they don't move while it rests) comes within <paramref name="reach"/> m (x and z) of (x, z).</summary>
+    private static bool Near(Vector4 box, float x, float z, float reach) => x >= box.X - reach && x <= box.Z + reach && z >= box.Y - reach && z <= box.W + reach;
 
     /// <summary>Patches filled so far (for the frame-time line).</summary>
     public int Fills => _fills;

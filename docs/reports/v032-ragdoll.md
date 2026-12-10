@@ -17,6 +17,12 @@ Branch `track/v032-ragdoll` from `5acdd415`. No tests written or run; the game w
 - Jolt's contact room raised 8192 to 16384 (more bodies now). No behaviour change unless the old room ran out.
 - Plan's comment edit in `BattleSim.Thrown.cs` not made: a rules file, comments only, not worth a conflict.
 
+## Review fixes (all four findings were right)
+- **Burnt curl:** a bolt kill is still only pending charred when its ragdoll starts, so the curl now counts pending charring too. Found on the way: since v0.1.6 the line that turns pending charring into charring sat inside a comment (`CrowdPart.cs` `Landed`), so **no bolt's dead was ever charred**, men or bugs. Fixed (one line out of the comment). Bolt kills now look charred again, as v0.1.2 meant.
+- **Piles agree with the sinking:** a frozen bug's resting bodies now sink with its still each tick (`SinkBug`): each body comes down by the still's sink share of its top's height, so its top is where the drawn top is (the shader squashes toward the same height). Things landing on a sunk pile land on what is drawn.
+- **Barrage:** past 128 ground changes in a frame, every resting man and bug now lets its bodies go (`ChangedAll`).
+- **Cost:** each resting slot keeps the box its bodies lie in when it rests; a ground change tests the box (no body reads).
+
 ## For the joiner and lead
 - Joins last: rebase on field's `CrowdPart.cs`; my hunks are Slot (Frozen), PlaceOne line `s.Live != 0`, `Where` (slant and sag lines), `Sunk`, `Landed`.
 - Nothing in View.cs, WarView.cs, SideView.cs. No rules change, nothing online, nothing saved, no keys, no icons.

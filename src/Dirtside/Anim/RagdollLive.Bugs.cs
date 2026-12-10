@@ -27,6 +27,12 @@ public sealed partial class RagdollLive
         public readonly float[] Torque = new float[rig.Defs.Length];
         public Patch Ground = null!; public bool Used, Resting, Spring = true; public float Age, Calm, TargetLift; public Vector3 Target;
         public readonly Quaternion[] StartLocal = new Quaternion[bones], Q = new Quaternion[bones]; public readonly Vector3[] P = new Vector3[bones];
+        /// <summary>By body: its shapes in its own frame (this slot's band), to find its top as it lies.</summary>
+        public (Vector3 A, Vector3 E, float R)[][] Caps = [];
+        /// <summary>Resting: by body, where it lay and how it was turned when frozen, and the height of its top then; how far it has sunk with its still (0..1); the box its bodies'
+        /// places lie in (min x, min z, max x, max z), for the ground's changes.</summary>
+        public readonly Vector3[] RestAt = new Vector3[rig.Defs.Length]; public readonly Quaternion[] RestTurn = new Quaternion[rig.Defs.Length]; public readonly float[] RestTop = new float[rig.Defs.Length];
+        public float Sank; public Vector4 RestBox;
     }
 
     private BugSlot[] _bugSlots = []; private (int First, int Count)[] _bugPools = [];
@@ -61,15 +67,18 @@ public sealed partial class RagdollLive
             var filter = J.GroupFilterTable.Create((uint)bodies); _keep.Add(filter);
             for (var a = 0; a < bodies; a++) for (var b = a + 1; b < bodies; b++) if (defs[a].Parent == b || defs[b].Parent == a || Touching(rig.Shapes[a], rig.Shapes[b])) filter.DisableCollision((uint)a, (uint)b);
             // Each band's shapes and rest places (lengths times its size), and its ground's spacing.
-            var shapes = new Ragdoll.Capsule[bands.Length][][]; var restP = new Vector3[bands.Length][]; var spacing = new float[bands.Length];
+            var shapes = new Ragdoll.Capsule[bands.Length][][]; var restP = new Vector3[bands.Length][]; var spacing = new float[bands.Length]; var caps = new (Vector3, Vector3, float)[bands.Length][][];
             for (var k = 0; k < bands.Length; k++)
             {
                 var size = bands[k]; shapes[k] = [.. rig.Shapes.Select(list => list.Select(c => new Ragdoll.Capsule(c.A * size, c.B * size, c.Radius * size)).ToArray())]; restP[k] = [.. rig.RestP.Select(p => p * size)];
+                // Each body's shapes in its own frame, as RagdollBake.BuildBody places them (the body's place is its bone's rest place, its turn the bone's).
+                caps[k] = new (Vector3, Vector3, float)[bodies][];
+                for (var b = 0; b < bodies; b++) { var bone = rig.BodyBone[b]; var inv = Quaternion.Conjugate(rig.RestQ[bone]); caps[k][b] = [.. shapes[k][b].Select(c => (Vector3.Transform(c.A - restP[k][bone], inv), Vector3.Transform(c.B - restP[k][bone], inv), c.Radius))]; }
                 spacing[k] = Math.Clamp(MathF.Max(_spacing, Math.Clamp(_n.BugPatch, 1f, 4f) * 2 * rig.Reach * size / MathF.Max(1, _patchN - 1)), 0.05f, 1f);
             }
             for (var j = 0; j < count; j++)
             {
-                var band = j % bands.Length; var size = bands[band]; var slot = new BugSlot(rig, pool, band, size, bones); var group = (uint)(menSlots + all.Count); var weight = size * size * size * size; // a weight moment goes as the size's fourth power
+                var band = j % bands.Length; var size = bands[band]; var slot = new BugSlot(rig, pool, band, size, bones) { Caps = caps[band] }; var group = (uint)(menSlots + all.Count); var weight = size * size * size * size; // a weight moment goes as the size's fourth power
                 var created = new J.Body[bodies];
                 for (var b = 0; b < bodies; b++)
                 {
@@ -191,9 +200,27 @@ public sealed partial class RagdollLive
     public void RestBug(int r)
     {
         if ((uint)r >= (uint)_bugSlots.Length || !_bugSlots[r].Used) return; var s = _bugSlots[r];
-        Slack(s); for (var b = 0; b < s.Joint.Length; b++) s.Joint[b]?.SetEnabled(false);
-        for (var b = 0; b < s.Id.Length; b++) if (!s.Gone[b] && _bodies.IsAdded(s.Id[b])) Still(s.Id[b]);
-        Park(s.Ground); s.Used = false; s.Resting = true; BugInUse--;
+        Slack(s); for (var b = 0; b < s.Joint.Length; b++) s.Joint[b]?.SetEnabled(false); var box = NoBox;
+        for (var b = 0; b < s.Id.Length; b++)
+        {
+            if (s.Gone[b] || !_bodies.IsAdded(s.Id[b])) continue; Still(s.Id[b]); _bodies.GetPositionAndRotation(s.Id[b], out var pj, out var qj); var at = new Vector3(pj.X, pj.Y, pj.Z); var turn = new Quaternion(qj.X, qj.Y, qj.Z, qj.W);
+            var top = at.Y; foreach (var (a, e, radius) in s.Caps[b]) top = MathF.Max(top, MathF.Max(at.Y + Vector3.Transform(a, turn).Y, at.Y + Vector3.Transform(e, turn).Y) + radius);
+            s.RestAt[b] = at; s.RestTurn[b] = turn; s.RestTop[b] = top; Grow(ref box, at.X, at.Z);
+        }
+        s.RestBox = box; s.Sank = 0; Park(s.Ground); s.Used = false; s.Resting = true; BugInUse--;
+    }
+
+    /// <summary>A resting bug's still has sunk <paramref name="share"/> (0..1) toward <paramref name="low"/> (world height): crowdSunk in the shader brings every point of it above that height
+    /// down by that share of its height over it. Each resting body comes down by the share of its top's height, so its top is where the drawn still's is, and what lands on the pile lands
+    /// on what is drawn.</summary>
+    public void SinkBug(int r, float share, float low)
+    {
+        if ((uint)r >= (uint)_bugSlots.Length || !_bugSlots[r].Resting || !float.IsFinite(share + low)) return; var s = _bugSlots[r]; share = Math.Clamp(share, 0, 1); if (MathF.Abs(share - s.Sank) < 0.5f / 255) return; s.Sank = share;
+        for (var b = 0; b < s.Id.Length; b++)
+        {
+            if (s.Gone[b] || !_bodies.IsAdded(s.Id[b])) continue; var at = s.RestAt[b]; at.Y -= share * MathF.Max(0, s.RestTop[b] - low);
+            _bodies.SetPositionAndRotation(s.Id[b], V(at), Q(s.RestTurn[b]), J.Activation.DontActivate);
+        }
     }
 
     /// <summary>The slot is free again: its bodies leave the world (a resting one's too), its joints and motors are off, its ground is parked.</summary>
@@ -299,11 +326,12 @@ public sealed partial class RagdollLive
     {
         for (var r = 0; r < _bugSlots.Length; r++)
         {
-            var s = _bugSlots[r]; if (s.Resting && Near(s.Id, s.Gone, x, z, MathF.Max(0, radius) + 1f)) { ReleaseBug(r); continue; }
+            var s = _bugSlots[r]; if (s.Resting && Near(s.RestBox, x, z, MathF.Max(0, radius) + 1f)) { ReleaseBug(r); continue; }
             if (!s.Used) continue; var half = (_patchN - 1) * s.Ground.Spacing * 0.5f + MathF.Max(0, radius); var p = s.Ground;
             if (p.On && MathF.Abs(p.At.X - x) < half && MathF.Abs(p.At.Y - z) < half) p.Dirty = true;
         }
     }
 
-    private void ChangedAllBugs() { foreach (var s in _bugSlots) if (s.Used && s.Ground.On) s.Ground.Dirty = true; }
+    /// <summary>The ground changed in more places than were noted: every resting bug's bodies leave (the ground under them may be gone), every falling one's ground is filled again.</summary>
+    private void ChangedAllBugs() { for (var r = 0; r < _bugSlots.Length; r++) { var s = _bugSlots[r]; if (s.Resting) { ReleaseBug(r); continue; } if (s.Used && s.Ground.On) s.Ground.Dirty = true; } }
 }

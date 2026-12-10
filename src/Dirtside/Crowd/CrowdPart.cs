@@ -1122,7 +1122,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private void Landed(ref Slot s)
     {
         if (s.PendBurnt == 0 && !s.PendCharred || _c.Time < s.PendAt) return;
-        if (s.PendHot || s.Burnt == 0 && s.PendBurnt != 0) s.BurnWeapon = s.PendWeapon; s.Burnt |= s.PendBurnt; if (s.PendHot) s.BurnAt = s.PendAt; // the glow keeps the colour of the weapon that made it hot: a cold hit doesn't recolour it if (s.PendCharred) s.Charred = true;
+        if (s.PendHot || s.Burnt == 0 && s.PendBurnt != 0) s.BurnWeapon = s.PendWeapon; s.Burnt |= s.PendBurnt; if (s.PendHot) s.BurnAt = s.PendAt; if (s.PendCharred) s.Charred = true; // the glow keeps the colour of the weapon that made it hot: a cold hit doesn't recolour it. v0.3.2 (v032-ragdoll): the charring had fallen inside this comment in v0.1.6, so a bolt's dead never charred
         s.PendBurnt = 0; s.PendHot = s.PendCharred = false;
     }
     private int[] _burnPart = [];
