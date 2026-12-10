@@ -45,8 +45,8 @@ public sealed partial class BattleSim
             case OrderKind.Move or OrderKind.Attack: { if (NestOrder(o, true) is { } h) { if (o.Kind == OrderKind.Attack) SetDoing(h.I, HiveMind.Attacking); GiveNest(h, new Told(o.Kind, 0, o.X, o.Z)); } break; }
             case OrderKind.Hold or OrderKind.Stop: { if (NestOrder(o, false) is { } h) GiveNest(h, new Told(OrderKind.Hold, 0, h.X, h.Z)); break; }
             case OrderKind.Back: { if (NestOrder(o, false) is { } h) { var (x, z) = HomeSpot(h); SetDoing(h.I, HiveMind.Home); GiveNest(h, new Told(OrderKind.Move, 0, x, z)); } break; }
-            case OrderKind.Auto: { if (NestOf(o.Group) is not { } h) { _bugWhy = "kind"; break; } if (h.Able == 0) { _bugWhy = "busy"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } BackToSwarm(h); break; } // never refused for range and wakes nothing: the swarm takes it back
-            case OrderKind.Psybug: { if (NestOf(o.Group) is not { } h) { _bugWhy = "kind"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.PsybugsAtOnce)); for (var n = 0; n < many; n++) if (!GrowPsybug(h)) break; break; }
+            case OrderKind.Auto: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (h.Able == 0) { _bugWhy = "busy"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } BackToSwarm(h); break; } // never refused for range and wakes nothing: the swarm takes it back
+            case OrderKind.Psybug: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.PsybugsAtOnce)); for (var n = 0; n < many; n++) if (!GrowPsybug(h)) break; break; }
             case OrderKind.Found: BugFound(o); break;
             case OrderKind.Dig: BugDig(o); break;
             case OrderKind.Build: BugBuild(o); break;
@@ -143,7 +143,7 @@ public sealed partial class BattleSim
     /// <summary>A nest walks to a field the bugs have found and founds a colony there (its burrow and psy tower rise when it arrives: BattleSim.War.HiveGrow.cs Found).</summary>
     private void BugFound(in Told o)
     {
-        var w = _w!; var m = _hive; if (NestOf(o.Group) is not { } h) { _bugWhy = "kind"; return; } if (h.Able == 0) { _bugWhy = "busy"; return; } if (Wild(h)) { _bugWhy = "wild"; return; } if (!Reaches(h, o.X, o.Z, true)) { _bugWhy = "reach"; return; }
+        var w = _w!; var m = _hive; if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); return; } if (h.Able == 0) { _bugWhy = "busy"; return; } if (Wild(h)) { _bugWhy = "wild"; return; } if (!Reaches(h, o.X, o.Z, true)) { _bugWhy = "reach"; return; }
         if (m.Doing[h.I] == HiveMind.Founding) { _bugWhy = "busy"; return; }
         var f = -1; var fd = MathF.Max(0, Bp.FieldPick); var ps = w.Planet.Patches; for (var k = 0; k < ps.Length; k++) { var d = MathF.Sqrt((ps[k].X - o.X) * (ps[k].X - o.X) + (ps[k].Z - o.Z) * (ps[k].Z - o.Z)) - ps[k].Radius; if (d < fd) { fd = d; f = k; } }
         if (f < 0 || !ps[f].FoundBugs || ps[f].Left <= 0) { _bugWhy = "field"; return; } var field = ps[f];
@@ -162,7 +162,7 @@ public sealed partial class BattleSim
         int bier; Household h;
         if (o.Group >= 0)
         {
-            if (NestOf(o.Group) is not { } n) { _bugWhy = "kind"; return; } if (n.Able == 0) { _bugWhy = "busy"; return; } h = n; if (Wild(h)) { _bugWhy = "wild"; return; } if (!Reaches(h, sx, sz, true)) { _bugWhy = "reach"; return; }
+            if (NestOf(o.Group) is not { } n) { _bugWhy = GoneWhy(o.Group); return; } if (n.Able == 0) { _bugWhy = "busy"; return; } h = n; if (Wild(h)) { _bugWhy = "wild"; return; } if (!Reaches(h, sx, sz, true)) { _bugWhy = "reach"; return; }
             bier = -1; for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (b.Role == Role.Bier && b.Able && !b.Riding && Errand(i) == ErrandNone && !BierBusy(i)) { bier = i; break; } } if (bier < 0) { _bugWhy = "busy"; return; }
         }
         else

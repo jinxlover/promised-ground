@@ -59,8 +59,9 @@ public sealed partial class BattleData
         float Turn = 40, float[]? Bands = null, int Tries = 2);
 
     // ---- hive.json.
-    /// <summary>hive.json hive.regroup (v031-regroup, plan 02): at this share of Start left, within Reach m; busy ones follow for Wait s.</summary>
-    public sealed record RegroupData(float At = 0.3f, float Reach = 500, float Wait = 60);
+    /// <summary>hive.json hive.regroup (v031-regroup, plan 02): at this share of Start left, within Reach m; busy ones follow for Wait s; a household led home is home within Home m of
+    /// its spot; an order to a household that emptied this many Gone s ago is refused as "Joined another".</summary>
+    public sealed record RegroupData(float At = 0.3f, float Reach = 500, float Wait = 60, float Home = 60, float Gone = 300);
     /// <summary>hive.json danger (plan 03 B.1): half-lives (s), what each event writes, way map cost, ceilings and the near map's pages.</summary>
     public sealed record DangerData(float Near = 90, float Far = 1800, float Death = 1, float DeathRing = 0.5f, float DeathFar = 0.25f, float Hit = 0.15f, float Burn = 0.5f, float BurnFar = 0.1f,
         float Carried = 2, float GunWeight = 0.5f, float WayWeight = 60, float WayMost = 400, float Least = 0.02f, float NearMost = 6, float FarMost = 12, int Pages = 1024);

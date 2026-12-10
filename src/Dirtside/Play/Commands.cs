@@ -298,7 +298,7 @@ public sealed partial class Commands : IPlayPart
     /// <summary>Who was sent at one bug is sent on as it moves.</summary>
     private void Chase(PlayContext c)
     {
-        if (_chase.Count == 0 || _now - _chaseAt < 1) return; _chaseAt = _now; _drop.Clear(); foreach (var (k, (body, off)) in _chase)
+        if (_chase.Count == 0) return; Rechase(c); if (_now - _chaseAt < 1) return; _chaseAt = _now; _drop.Clear(); foreach (var (k, (body, off)) in _chase)
         {
             var found = false; foreach (ref readonly var b in c.Battle.Bodies)
             {
@@ -307,6 +307,13 @@ public sealed partial class Commands : IPlayPart
             if (!found) _drop.Add(k);
         }
         foreach (var k in _drop) _chase.Remove(k);
+    }
+
+    /// <summary>v0.3.1 (v031-regroup): a chased bug that moved to another place in the list (its household joined another) has a new Id; the chase follows it (Crowd.MovedNow).</summary>
+    private void Rechase(PlayContext c)
+    {
+        var moves = Crowd.MovedNow.Of(c.Live.Sim); if (moves.Length == 0) return; _drop.Clear(); foreach (var (k, (body, _)) in _chase) foreach (ref readonly var m in moves) if (m.Was == body) { _drop.Add(k); break; }
+        foreach (var k in _drop) { var (body, off) = _chase[k]; foreach (ref readonly var m in moves) if (m.Was == body) body = m.Now; /* oldest first: a chain is followed */ _chase[k] = (body, off); }
     }
 
     // ---- artillery ----

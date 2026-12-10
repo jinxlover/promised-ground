@@ -29,7 +29,7 @@ public sealed partial class RemoteWar
     private BodyView[] _vb = new BodyView[256], _vb2 = new BodyView[256]; private int[] _vg = new int[256], _vg2 = new int[256]; private int _vn;
     private PlaceView[] _vp = new PlaceView[64]; private int _vpn; private Happening[] _vh = new Happening[256]; private int _vhn;
     private RoundView[] _vr = new RoundView[16]; private int _vrn; private SteerNow _steer = SteerNow.Nobody;
-    private Moved[] _vm = new Moved[16]; private int _vmn; // v0.3.1: the moves of the frame shown on its last tick (CopyMoved), none on the ticks between
+    private Moved[] _vm = new Moved[16]; private int _vmn; // v0.3.1: the moves of the frames shown this Step (CopyMoved; cleared at Step's start), none on the ticks between
     private readonly PackR _s1 = new(), _s2 = new(); private int[] _gone = new int[256], _chId = new int[256], _chGroup = new int[256]; private BodyBits[] _chMask = new BodyBits[256]; private BodyView[] _chV = new BodyView[256];
     private readonly List<(int X, int Z, ulong Hash)> _differ = [];
     private byte[] _seen = new byte[IWar.SeenSide * IWar.SeenSide]; private int _seenVersion; private byte[] _watched = []; private int _watchedSide, _watchedVersion; private float _watchedSquare = 64;
@@ -236,12 +236,12 @@ public sealed partial class RemoteWar
     /// part way from the last shown to it.</summary>
     private void One()
     {
-        _vmn = 0; if (_frames.Count == 0 || _frames.Peek().IsPages) return; var f = _frames.Peek(); var last = _sub >= f.Ticks - 1;
+        if (_frames.Count == 0 || _frames.Peek().IsPages) return; /* v0.3.1 (v031-regroup): _vmn is cleared once per Step (as _vhn), so a catch-up Step keeps both frames' moves */ var f = _frames.Peek(); var last = _sub >= f.Ticks - 1;
         for (var k = 0; k < f.HN; k++) if (f.HTick[k] == _sub || last && f.HTick[k] > _sub) { if (_vhn == _vh.Length) System.Array.Resize(ref _vh, _vh.Length * 2); _vh[_vhn++] = f.H[k]; }
         if (last)
         {
             Grow(ref _vb, f.N); Grow(ref _vg, f.N); System.Array.Copy(f.Bodies, _vb, f.N); System.Array.Copy(f.Groups, _vg, f.N); _vn = f.N;
-            Grow(ref _vp, f.PN); System.Array.Copy(f.Places, _vp, f.PN); _vpn = f.PN; Grow(ref _vr, f.RN); System.Array.Copy(f.Rounds, _vr, f.RN); _vrn = f.RN; _steer = f.Steer; Grow(ref _vm, f.MN); System.Array.Copy(f.Moves, _vm, f.MN); _vmn = f.MN;
+            Grow(ref _vp, f.PN); System.Array.Copy(f.Places, _vp, f.PN); _vpn = f.PN; Grow(ref _vr, f.RN); System.Array.Copy(f.Rounds, _vr, f.RN); _vrn = f.RN; _steer = f.Steer; Grow(ref _vm, _vmn + f.MN); System.Array.Copy(f.Moves, 0, _vm, _vmn, f.MN); _vmn += f.MN;
             for (var i = 0; i < f.ON; i++) GroundOps.Replay(Earth, f.Ops[i]);
             if (f.CN > 0) { _differ.Clear(); for (var i = 0; i < f.CN; i++) { var (x, z, h) = f.Checks[i]; var mine = Earth.HeightHash(x, z); if (mine != h) _differ.Add((x, z, mine)); } if (_differ.Count > 0) { GroundTaker.Differ(_stepW, _differ); Pipe.Send(_stepW.Written); } }
             Tick = f.Tick; _stepped = f.Tick; _frames.Dequeue(); if (_shown is not null) Release(_shown); _shown = f; _sub = 0; // the queue's hold passes to _shown

@@ -8,10 +8,12 @@ namespace Dirtside.Sim.Battle;
 //   Everyone left goes, together and at once, to the nearest single household within hive.regroup.reach (500 m) that has room for all of them and is above the line with them (no splitting:
 //   the owner's answer to Q9). They are copied into its places straight away (its bar fills) and run there (ErrandRegroup: they don't fight on the way, Q11); within bugPlayer.joinReach
 //   of its middle they are with it. A lying corpse in the target counts as room: it is swapped into the place the bug left, where it lies, as it lies (SwapCorpse).
-// - Bugs that can't move now (carrying, carried, in a kill move or a charge, climbing, in a room, at a Tunnel bug's work, knocked down) stay in the old household, which keeps RegroupTo;
+// - Bugs that can't move now (carrying, carried, in a kill move or a charge, climbing, in a room, at a Tunnel bug's work) stay in the old household, which keeps RegroupTo; their places
+//   in the target are kept for them (Owed), so no other household takes them and the household is never split;
 //   each second those come free follow, for hive.regroup.wait seconds. Then whatever is left is let go and goes home.
 // - If no single household near can take them all, it goes home (unless the person holds it with an order: then it keeps the order) and joins the first one that can, on the way or there.
-// - At most one new regroup a second, so the window never misses one (BugNow.Regroups, RegroupFrom, RegroupTo, RegroupX, RegroupZ).
+// - At most one new regroup a second (BugNow.Regroups, RegroupFrom, RegroupTo, RegroupX, RegroupZ). This PC's window hands over every one of them, even several in one picture of
+//   fast time (RegroupPair: the last 16 by their number).
 // A body copied to another place gets a new Id; its Born goes with it, and the move is noted (NoteMoved for the far side, and TakeMoved for this PC's window), so the picture keeps
 // drawing the same body. Nothing here allocates while the war runs: plain loops over the households and fixed scratch arrays.
 public sealed partial class BattleSim
@@ -40,6 +42,16 @@ public sealed partial class BattleSim
         var n = Math.Min(_movedAllN, into.Length); _movedAll.AsSpan(0, n).CopyTo(into); if (n < _movedAllN) Array.Copy(_movedAll, n, _movedAll, 0, _movedAllN - n); _movedAllN -= n; return n;
     }
 
+    // ---- For this PC's window: the last 16 regroups by their number (BugNow.Regroups), so a picture of fast time that covers several hands every one of them over.
+    [Made("the picture's, not the war's: the last regroups by number")] private readonly (int No, int From, int To)[] _rgSaid = new (int, int, int)[16];
+
+    /// <summary>Regroup number no (1 = the first; BugNow.Regroups counts them): from which nest group to which (group numbers, as GroupInfo.Number). False: not known (too old,
+    /// or before the war was loaded). Only between steps.</summary>
+    public bool RegroupPair(int no, out int from, out int to)
+    {
+        from = to = -1; var e = _rgSaid[no & (_rgSaid.Length - 1)]; if (no <= 0 || e.No != no) return false; var g0 = Infantry + _batteries.Length; from = g0 + e.From; to = g0 + e.To; return true;
+    }
+
     // ---- Once a second.
 
     partial void StepRegroup()
@@ -66,7 +78,7 @@ public sealed partial class BattleSim
             && RegroupOf(i) < 0 && !Keeper(i);
     }
 
-    /// <summary>Its members still living (knocked down, burrowed and walking in included: everyone left), and its Beadles with it (as HomeBeadles: not out running, not grown and still walking).</summary>
+    /// <summary>Its members still living (busy, burrowed and walking in included: everyone left), and its Beadles with it (as HomeBeadles: not out running, not grown and still walking).</summary>
     private int Members(Household h, out int beadles)
     {
         var n = 0; beadles = 0; for (var i = h.First; i < h.First + h.Used; i++) { ref readonly var b = ref _b[i]; if (b.Act == Act.Dead) continue; n++; if (b.Role == Role.Beadle && b.Able && Errand(i) is not (ErrandRun or ErrandJoin)) beadles++; } return n;
@@ -83,7 +95,7 @@ public sealed partial class BattleSim
         {
             // No single household near has room for all of them: home, once, unless the person holds it with an order (it keeps that order and keeps looking; SwarmLeaves). Nobody free to move
             // this second: it waits for the next.
-            if (t < 0 && m.Doing[h.I] != HiveMind.Regrouping && !SwarmLeaves(h) && !NearHome(h, 60))
+            if (t < 0 && m.Doing[h.I] != HiveMind.Regrouping && !SwarmLeaves(h) && !NearHome(h, rg.Home))
             {
                 if (m.Doing[h.I] == HiveMind.Founding) CallOffFounding(h); LeftAttack(h, null, h.Fighters); m.Seat.Forget(h.I); EndRoute(h.I, false); GoHome(h, true); SetDoing(h.I, HiveMind.Regrouping);
                 Think("A weak household's Beadle finds no room near and leads it home", h.X, h.Z);
@@ -94,6 +106,7 @@ public sealed partial class BattleSim
         var moved = MoveAll(h, dst, movers); if (moved == 0) return false;
         m.Seat.Forget(h.I); EndRoute(h.I, false); SetDoing(h.I, HiveMind.Home);
         var left = Members(h, out _); m.RegroupTo[h.I] = left > 0 ? t : -1; m.RegroupAt[h.I] = _tick; if (left == 0) LeaveAttack(h.I);
+        var r = (m.Regroups + 1) & (_rgSaid.Length - 1); _rgSaid[r] = (m.Regroups + 1, h.I, t); // the window's list first, then the count it watches
         m.Regroups++; m.RegroupFrom = h.I; m.RegroupTo1 = t; m.RegroupX = dst.X; m.RegroupZ = dst.Z;
         Think("A weak household's Beadle leads it to the nearest household with room", dst.X, dst.Z); return true;
     }
@@ -114,17 +127,32 @@ public sealed partial class BattleSim
             if (t == h || !MayRegroup(t) || within is not null && !within.Nests.Contains(t.I)) continue; var d = (t.X - h.X) * (t.X - h.X) + (t.Z - h.Z) * (t.Z - h.Z); if (d > bd) continue;
             if (m.Doing[t.I] is HiveMind.Watching or HiveMind.Looking || OwnMembers(t) == 0) continue;
             var all = Members(t, out _); if (all + need <= at * Math.Min(t.Count, t.Start + need)) continue; // two weak ones may make a good one; a weak one never feeds another weak one
-            if (Room(t) < need) continue; bd = d; best = t.I;
+            if (Room(t) - Owed(t, h) < need) continue; bd = d; best = t.I;
         }
         return best;
     }
 
-    /// <summary>Free places of a household: never used, dead and gone, or a corpse lying where it may be swapped; less, in a war played as the bugs, the places kept for the Beadles
-    /// the person may still add (bugPlayer.psybugsMost), so "Add a Beadle" still has room.</summary>
+    /// <summary>Free places of a household: never used, dead and gone, or a corpse lying where it may be swapped; less, in a war played as the bugs, the empty places kept for the
+    /// Beadles and Medbugs the person may still add (Kept).</summary>
     private int Room(Household t)
     {
         int open = 0, corpses = 0; for (var s = 0; s < t.Count; s++) { var i = t.First + s; if (s >= t.Used || _b[i].Act == Act.Dead && _b[i].Gone) open++; else if (Swappable(i)) corpses++; }
-        if (PersonBugs) open = Math.Max(0, open - Math.Max(0, Math.Max(0, Bp.PsybugsMost) - HomeBeadles(t) - ComingTo(t))); return open + corpses;
+        return Math.Max(0, open - Kept(t)) + corpses;
+    }
+
+    /// <summary>In a war played as the bugs: the empty places of a household kept for the Beadles and the Medbugs the person may still add (bugPlayer.psybugsMost, chrismsMost, each
+    /// less those with it and those walking in; plan 06 A.9), so "Add a Beadle" and "Add a Medbug" still have room. Otherwise none.</summary>
+    private int Kept(Household t)
+    {
+        if (!PersonBugs) return 0; var beadles = 0; for (var i = t.First; i < t.First + t.Used; i++) if (_b[i].Able && _b[i].Role == Role.Beadle && Errand(i) == ErrandJoin) beadles++;
+        int chrisms = 0, chrismsComing = 0; ChrismCount(t, ref chrisms, ref chrismsComing); var bp = Bp;
+        return Math.Max(0, Math.Max(0, bp.PsybugsMost) - HomeBeadles(t) - beadles) + Math.Max(0, Math.Max(0, bp.ChrismsMost) - chrisms - chrismsComing);
+    }
+
+    /// <summary>The places of t owed to busy bugs still to follow: the living members of every other household joining t (not but).</summary>
+    private int Owed(Household t, Household but)
+    {
+        var m = _hive; var n = 0; for (var k = 0; k < m.RegroupTo.Length && k < _houses.Length; k++) if (m.RegroupTo[k] == t.I && k != but.I) n += Members(_houses[k], out _); return n;
     }
 
     /// <summary>A corpse that may change places: lying on the ground, not carried, held, flying, in a kill move or inside a building, and not a Tunnel bug's body.</summary>
@@ -137,7 +165,7 @@ public sealed partial class BattleSim
     /// <summary>In a kill move as the bug, the man, or a partner.</summary>
     private bool InKill(int i) { for (var k = 0; k < _killingN; k++) { ref readonly var q = ref _killing[k]; if (q.Bug == i || q.Man == i || q.Partner == i || q.Partner2 == i && i > 0) return true; } return false; }
 
-    /// <summary>A living member that may be copied into another household now. Not: knocked down, burrowed or coming up, riding, carrying or carried, on an errand but walking in, a Tunnel
+    /// <summary>A living member that may be copied into another household now. Not: unable, burrowed or coming up, riding, carrying or carried, on an errand but walking in, a Tunnel
     /// bug at work, climbing, in a room, in a kill move or a charge, a worker with a basket. A clinging Medbug or its patient may (the link is let go first, contract 5.1).</summary>
     private bool Movable(int i)
     {
@@ -151,12 +179,12 @@ public sealed partial class BattleSim
     /// <summary>The members that may move now, into _rgMovers. How many.</summary>
     private int Movers(Household h) { var n = 0; for (var i = h.First; i < h.First + h.Used && n < _rgMovers.Length; i++) if (_b[i].Act != Act.Dead && Movable(i)) _rgMovers[n++] = i; return n; }
 
-    /// <summary>Copies the first many of _rgMovers into free places of dst: never-used and empty places first, then lying corpses (swapped). In a war played as the bugs the empty places
-    /// kept for the Beadles the person may still add stay empty (as Room counts them). How many moved.</summary>
+    /// <summary>Copies the first many of _rgMovers into free places of dst: never-used and empty places first, then lying corpses (swapped). The empty places kept for the Beadles and
+    /// Medbugs the person may still add (Kept), and those owed to another household's busy ones (Owed), stay empty. How many moved.</summary>
     private int MoveAll(Household src, Household dst, int many)
     {
         var opens = 0; for (var s = 0; s < dst.Count; s++) if (s >= dst.Used || _b[dst.First + s].Act == Act.Dead && _b[dst.First + s].Gone) opens++;
-        if (PersonBugs) opens -= Math.Max(0, Math.Max(0, Bp.PsybugsMost) - HomeBeadles(dst) - ComingTo(dst));
+        opens -= Kept(dst) + Owed(dst, src); // the Beadle and Medbug places, and those owed to another household's busy ones
         var free = 0; for (var pass = 0; pass < 2 && free < many; pass++) for (var s = 0; s < dst.Count && free < many; s++)
         {
             var d = dst.First + s; var open = s >= dst.Used || _b[d].Act == Act.Dead && _b[d].Gone; if (pass == 0 ? !open || opens <= 0 : open || !Swappable(d)) continue; if (pass == 0) opens--; _rgPlaces[free++] = d;
@@ -246,18 +274,18 @@ public sealed partial class BattleSim
         var m = _hive; var left = Members(h, out _); if (left == 0 || h.Used == 0) { m.RegroupTo[h.I] = -1; return; }
         if ((_tick - m.RegroupAt[h.I]) * Dt > MathF.Max(0, rg.Wait)) { m.RegroupTo[h.I] = -1; if (!SwarmLeaves(h) && !Wild(h)) GoHome(h, true); Think("The last of a weak household are let go and go home", h.X, h.Z); return; }
         var movers = Movers(h); if (movers == 0) return; var t = m.RegroupTo[h.I];
-        if ((uint)t >= (uint)_houses.Length || !Takes(_houses[t], left))
+        if ((uint)t >= (uint)_houses.Length || !Takes(_houses[t], left, h))
         {
-            var next = RegroupOf(t); t = (uint)next < (uint)_houses.Length && next != h.I && Takes(_houses[next], left) ? next : Target(h, left, rg); if (t < 0) return; m.RegroupTo[h.I] = t;
+            var next = RegroupOf(t); t = (uint)next < (uint)_houses.Length && next != h.I && Takes(_houses[next], left, h) ? next : Target(h, left, rg); if (t < 0) return; m.RegroupTo[h.I] = t;
         }
         MoveAll(h, _houses[t], movers); if (Members(h, out _) == 0) { m.RegroupTo[h.I] = -1; LeaveAttack(h.I); }
     }
 
-    /// <summary>Whether a household is still one to join with so many: the Hive's, living, with its own, not regrouping, room for them.</summary>
-    private bool Takes(Household t, int need) => MayRegroup(t) && OwnMembers(t) > 0 && Room(t) >= need;
+    /// <summary>Whether a household is still one for who to join with so many: the Hive's, living, with its own, not regrouping, room for them besides the places owed to others.</summary>
+    private bool Takes(Household t, int need, Household who) => MayRegroup(t) && OwnMembers(t) > 0 && Room(t) - Owed(t, who) >= need;
 
-    /// <summary>A household going home to regroup is home (within about 60 m of its spot), or the person has given it an order: it is a household at home again.</summary>
-    private void HomeYet(Household h) { if (h.Used == 0 || h.Able == 0 || SwarmLeaves(h) || NearHome(h, 60)) SetDoing(h.I, HiveMind.Home); }
+    /// <summary>A household going home to regroup is home (within hive.regroup.home m of its spot), or the person has given it an order: it is a household at home again.</summary>
+    private void HomeYet(Household h) { if (h.Used == 0 || h.Able == 0 || SwarmLeaves(h) || NearHome(h, MathF.Max(1, Rgd.Home))) SetDoing(h.I, HiveMind.Home); }
     private bool NearHome(Household h, float r) { var (x, z) = HomeSpot(h); return (h.X - x) * (h.X - x) + (h.Z - z) * (h.Z - z) < r * r; }
 
     // ---- What the window is told.
@@ -268,11 +296,11 @@ public sealed partial class BattleSim
     /// <summary>The nest panel's "Joining N" (plan 02 2.7): bugs of a weak household walking in to join it.</summary>
     partial void JoiningCount(Household h, ref int joining) { for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Able && Errand(i) == ErrandRegroup) joining++; }
 
-    /// <summary>Why an order to a nest that isn't there was refused: "gone" if its bugs joined another household lately (bug_names.json why.gone), else "kind".</summary>
+    /// <summary>Why an order to a nest that isn't there was refused: "gone" if its bugs joined another household within hive.regroup.gone s (bug_names.json why.gone), else "kind".</summary>
     private string GoneWhy(int group)
     {
         var k = group - (Infantry + _batteries.Length); if ((uint)k >= (uint)_houses.Length || (uint)k >= (uint)_hive.RegroupAt.Length) return "kind"; var h = _houses[k];
-        return h.Able == 0 && h.Used > 0 && _hive.RegroupAt[k] > 0 && (_tick - _hive.RegroupAt[k]) * Dt < 300 ? "gone" : "kind";
+        return h.Able == 0 && h.Used > 0 && _hive.RegroupAt[k] > 0 && (_tick - _hive.RegroupAt[k]) * Dt < MathF.Max(0, Rgd.Gone) ? "gone" : "kind";
     }
 
     // ---- The walk in (StepJoins, BattleSim.War.BugHand.cs).

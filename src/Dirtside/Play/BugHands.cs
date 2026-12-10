@@ -171,8 +171,11 @@ public sealed class BugHands : IPlayPart
     /// <summary>v0.3.1 (v031-regroup): a regroup the rules made since the last look: its line, and the hand-over of the selection and the number groups. A war just loaded says nothing.</summary>
     private void Regrouped(PlayContext c)
     {
-        if (c.Battle is not IBugWar b) return; var now = b.BugSummary; if (_regroups < 0 || now.Regroups < _regroups) { _regroups = now.Regroups; return; } if (now.Regroups == _regroups) return; _regroups = now.Regroups;
-        _regroupAt = new Vector2(now.RegroupX, now.RegroupZ); _regroupUntil = _clock + 6; if (now.RegroupFrom >= 0 && now.RegroupTo >= 0) Commands.HandOver(now.RegroupFrom, now.RegroupTo);
+        if (c.Battle is not IBugWar b) return; var now = b.BugSummary; if (_regroups < 0 || now.Regroups < _regroups) { _regroups = now.Regroups; return; } if (now.Regroups == _regroups) return; var seen = _regroups; _regroups = now.Regroups;
+        _regroupAt = new Vector2(now.RegroupX, now.RegroupZ); _regroupUntil = _clock + 6;
+        // This PC's war: every regroup since the last look, oldest first (fast time may run several in one picture; a chain A into B, B into C follows through). A guest's: the frame's last.
+        if (c.Battle is Dirtside.Sim.Battle.BattleSim own) { for (var k = Math.Max(seen + 1, now.Regroups - 15); k <= now.Regroups; k++) if (own.RegroupPair(k, out var from, out var to)) Commands.HandOver(from, to); }
+        else if (now.RegroupFrom >= 0 && now.RegroupTo >= 0) Commands.HandOver(now.RegroupFrom, now.RegroupTo);
     }
 
     /// <summary>Says why the last bug order was refused, if it was.</summary>
