@@ -270,7 +270,7 @@ public sealed partial class BattleSim
 
     // ---- G24: the Mend box (Mend with Dir 1). Scratch made once.
 
-    private readonly int[] _mendAll = new int[WarState.Most], _mendMine = new int[WarState.Most];
+    [Save.Made("scratch of one order")] private readonly int[] _mendAll = new int[WarState.Most], _mendMine = new int[WarState.Most];
 
     /// <summary>A building the Mend box takes: ours, standing, not a line, not marked to go, not a squad's foxhole, hurt (under 98% of its health).</summary>
     private bool BoxMends(Structure s) { var d = KindOf(s); return s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Built >= 1 && s.Long <= 0 && s.Fox < 0 && d.Health > 0 && s.Hp < d.Health * 0.98f; }
