@@ -668,3 +668,8 @@ Converted by tools/blender/mixamo_clips.py from a Mixamo motion already on this 
 | soldier_*_flare (firing a flare from a hand tube) | 0865 Pointing Onward Charge, cut to the arm swung up overhead (frames 20-59) |
 
 The land mines, the fall-back flag, the flares and the flare tube are our own models (tools/blender/war/build_defences.py, tools/blender/humans/build_held.py, tools/blender/items/build_items.py); no downloads.
+
+## v0.3.3 (bomber)
+
+The Mourner (Bomber bug), its gore, its twelve clips and its stone are our own work (tools/blender/bugs/mourner.py, tools/blender/bugs/stone.py), with the field book card
+rendered from that model; nothing was downloaded.

@@ -1,16 +1,39 @@
 # v0.3.3 track: bomber (H08, the Bomber bug, the bugs' Mourner)
 
 Plan: `E:/Dirtside-data/v033-prep/plan-v033-bomber.md`. Contract: `E:/Dirtside-data/v033-prep/contract.md` (wins on names). Branch `track/v033-bomber` from `2afece53`.
-Testing rule: no tests written or run, the game never run; the lead runs one crash check after the join.
+Testing rule: no tests written or run, the game never run; the lead runs one crash check after the join. Release build: 0 errors, no new warnings.
 
-## State
-- [x] Worktree, report, GAME_BIBLE 8.43
-- [ ] Data rows (lesson "sky", make "flight", settings lines)
-- [ ] Rules (Mourner.cs, MournerHive.cs, damage paths)
-- [ ] Model, stone, clips, gore
-- [ ] Picture (stone in cradle, carried man, falling stone, strike, wing ragdoll)
-- [ ] Icons, card
-- [ ] Docs, release list, final build
+## What it is
+A flyer about 6 m across (one jointed spar a wing, thick dark hide to a straight back edge; legs curl into a cradle under it). It flies in file 20-30 m up, drops one stone
+(the dig's spoil) on whatever of ours fired within its sight, else on what shoots at it, else on a gun the Hive has seen; never through roofs. Between fights two carry one of the
+dead home from where no walking carrier reaches. Rifles and machine guns bring it down; shells, flame, gas, mines, wire, vehicles and bayonets don't reach it aloft. A wing shot
+off: it spirals down (dies if it falls hard) or waddles home lame for a Medbug. The Hive learns "sky" from bugs killed by guns firing from beyond 400 m and raises a flight of five
+at a place whose dig stands; the bug player gets a Mourners tile and a Flight panel (Move, Attack, Stop, Patrol, Back).
 
-## Notes for the joiner
-(filled as the work goes)
+## Files (mine)
+Rules `War/BattleSim.War.Mourner.cs` (the body's tick, every damage hook), `War/BattleSim.War.MournerHive.cs` (flights, raids, the trade, sky, link, orders, makes).
+Picture `Crowd/CrowdMourner.cs`, `Play/BugPanels.Flight.cs`. Tools `tools/blender/bugs/mourner.py`, `stone.py`, `tools/icons/v012/v033bomber.py`.
+Assets `bug_mourner` (.glb, .gore.glb, .body.json, textures, 12 clips), `held_stone`, `assets/ui/cards/bug.mourner.png`. `tools/release_needs.d/v033-bomber.txt`.
+
+## Hunks in shared files (each marked v0.3.3 (v033-bomber))
+Fight.cs Struck guard; Men.cs Look (3D distance, picks, no flamer) and Grenades; Flame.cs Torch; Fires.cs BurnBugs; Wire.cs DefenceSlow; Guns032.cs PierceLands; Listen.cs;
+Chrism.cs (regrow mask, a Medbug may tend a lame Mourner of a flight); Hive.cs WildHive. Outside the contract's list, kept minimal: **Rounds.cs** (a stone is the bugs' round:
+fogged like the pods), **BattleSim.cs ShowBodies** (a body carried by Mourners hangs at its own height, no 0.9 m seat lift: a view-producing line), **Muster.cs** (a kind with
+`flies` gets parts wing_l, wing_r as bits 12, 13), **BugHand.cs Reaches** (a flight in range may be sent within mourner.raidReach), **CrowdLive.Bugs.cs** BugParts 7 to 9 (resting
+pieces), tools `finish.py` (rule-known extra parts), `extras.py`, `paint.py` GLOW, `check_assets.py` budget, `cards/v012_app.py` BUGS. Picture: CrowdPart.cs (3 lines),
+FxRounds.cs (the stone model, no glow or trail), EffectsPart.cs (StoneStrike: earth, shards, no fire, no flash), PlaySound.cs (the stone makes no bang), BugRagdoll.cs (four wing
+bodies when the skeleton has wings), RagdollLive.cs (pool by BugRagdoll.Most). No View.cs, WarView.cs or SideView.cs change. bodies.json backs (bug_mourner's back point).
+
+## Every way a bug is hurt (risk 1, checked by grep of Hp -=, Kill(, Die)
+Bullets: hit at its height (FlyerFoot; Meets' height window), wings from below (FlyerPart). Bursts: FlyerReach (real distance). Bayonet: Struck guard; Closest skips Up. Our
+flamer, Sower fire: Air over flameReach skipped. Flame bug fire, spit, gas: men only. Mines (Air > 0.3), charges, kill moves: already skip the air. Wire and traps: DefenceSlow.
+Vehicles: Drive.cs Up skips (contract). Ox slug: PierceLands. Tunnels, rooms, summons crush: never a flyer. Bleeding, Die deed, cheats: KilledFlyer drops it from its height.
+
+## Choices (beyond the plan's C1-C16)
+- Cruise height: the kind's `flies` (bodies.json) when set, else tactics `mourner.cruise` (both lines exist; one could go).
+- The stone tumbles at `look.spinPod` (no new picture number). The stone uses library paints like the other held things (no texture set).
+- Folded wings stand up from the spars and meet over the spine like a hood (a 0.56 m root chord can't lie flat on a 1.2 m body without crossing the legs).
+- The F12 icon sheet is not remade here: make_icons stops on pit's order.lych / order.pit until pit joins. Remake it after the join.
+
+## For the joiner
+Join after hill. Run `python tools/icons/make_icons.py` once pit's icons are in. My data rows: lesson "sky" (growth 3), make "flight" at the end of makes, their settings lines.
