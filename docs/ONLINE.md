@@ -190,41 +190,111 @@ The server passes every frame to the other seat unchanged, except as the table s
 
 Unknown kinds are dropped by the games and passed on by the server.
 
-### 7.1 The Frame body (mp-netwar writes the exact layout here)
+### 7.1 The Frame body (mp-netwar)
 
-Sections, each a u8 section id and a u32 byte length, so a reader can skip one it doesn't know: bodies (only those the guest's
-side sees; ids, a changed-field mask, positions packed; still bodies cost nothing; bodies further than `match.farMetres` from the
-guest's camera only every `match.farEvery` frames), places (on `Version` change), happenings of both ticks (already filtered by
-the guest's fog), rounds in the air, fog maps (`Seen`, `Watched`, as differences), panel lists (the guest's side, at most
-`match.panelsPerSecond` a second, only lists that changed), the guest's driven body (`SteeringOf`), ground changes
-(`GroundOp`: u8 kind, f32 x, f32 z, f32 a..f, u8 flags; at most `Wire.MostGroundOps`). Every count and index is checked against
-section 8 before use.
+**How records are written ("the packer").** A record (a war view's `readonly record struct`, `PlaceView`, `Happening`, `KindInfo`...)
+is written member by member in one fixed order both games of one build share: the widest public constructor's parameters (matched to
+properties by name and type), then other properties with a public setter, then public writable fields, each in declaration order.
+`int` is a zigzag varint (7-bit groups, low first), `uint` a varint, `byte`/`bool` 1 byte, `ushort`/`short` 2, `long`/`ulong` 8,
+`float` 4, `double` 8; an enum by its underlying type; a `str` as below; a string list as a varint count and strs; a nested record
+in place. A list of records is a varint count and its records. **A `str` is a u16 byte length and UTF-8; 0xFFFF is null.**
+Any host-to-guest small frame over 4 KB goes Brotli-packed (flag bit 0), so a reader always checks the flag.
 
-### 7.2 Asks
+**Head.** i64 tick (the newest tick in it), u8 ticks (how many ticks it covers: `match.ticksPerFrame`, more when frames were skipped
+because `match.sendQueueFrames` still waited), u8 full (0 a difference, 1 full, 2 full and ground pages follow: the guest shows
+"Catching up" until a Pages with last = 1), i64 base (the frame it differs from: the last one the host sent; -1 in a full frame). A
+difference whose base isn't the newest frame the guest holds is dropped, and the guest's next Ack says tick -1: "send a full frame".
 
-Args and answers by kind, in the order of the `BattleSim` side overloads (`War/BattleSim.War.Online.cs`). An Order is written as
-in frame 6 without seq; a list is a u16 count and its items. The guest keeps an answer for `match.askCacheMs` per identical
-question. The guest answers `InNestRange`, `InInfluence` and `EdgeDepth` itself from the circles in its frames where it can.
+**Sections**, each u8 id, u32 byte length, payload; a reader skips ids it doesn't know. Ids (`Sec`):
+
+| Id | Section | Payload |
+|---|---|---|
+| 1 | Bodies | varint gone, gone ids (each a zigzag varint from the one before, rising); varint changed, each: zigzag varint id from the one before (rising), varint mask (`BodyBits`), the mask's fields. Only bodies the guest's side sees (`FarShown`). A body neither gone nor named keeps what the guest holds, its `ActTime` run on by the frame's seconds. A new body has every bit. Bodies further than `match.farMetres` (plus half the camera's width) from the guest's camera, whose act and kind didn't change, are named only every `match.farEvery` frames. |
+| 2 | Places | varint gone and their ids (as bodies); varint changed, each: zigzag id from the one before, u8 tag: 0 = the whole `PlaceView` by the packer (its `Version` changed, or it is new; Busy and Full as halves), 1 = f16 Busy, f16 Full (only those moved). |
+| 3 | Happenings | varint n (at most `Wire.MostHappenings`), each: u8 tick within the frame (0 the first), the `Happening` by the packer. Already through the guest's fog. |
+| 4 | Rounds | a packer list of `RoundView`: the rounds in the air the guest's side sees, at the frame's tick. |
+| 5 | Fog | u8 parts; part u8 0 (Seen): i32 version, u32 n (65,536), n bytes XOR the last Seen sent (a full frame: XOR nothing); part u8 1 (Watched): u16 side (at most 4,096), f32 square (metres), i32 version, u32 n (side x side), n bytes XOR the last sent (nothing in a full frame or when side changed). Only when the version changed. |
+| 6 | Panels | repeated: u8 list id (`Panel`), u32 length, payload. A list goes only when its bytes changed (all of them in a full frame), at most `match.panelsPerSecond` a second. |
+| 7 | Steer | `SteerNow` (the guest's driven body, `SteeringOf`) by the packer. |
+| 8 | Ground | varint n (at most `Wire.MostGroundOps`), each: u8 kind, f32 x, z, a, b, c, d, e, f, u8 flags (`GroundOp`, section 11). The record from where the last frame stopped, in order. |
+| 9 | Check | u16 n (at most `match.checkPages`), each: i32 x, i32 z, u64 `Earth.HeightHash(x, z)` after this frame's ground changes. Every `match.checksumSeconds`: pages the guest's side watches whole (the lately changed first, then all in turn). The guest compares after stepping this frame and answers with a Ready (whole hash 0) naming the pages that differ, with its hashes; the host resends those it still finds different and watched whole. |
+
+**Panel lists** (`Panel`; each payload as below, records by the packer, lists as packer lists; all through the guest's eyes, `ViewFrom(far)`):
+1 Head (`HeadNow`: AtWar, WarNow, WorkersGroup, BugNow, PsybugCost, Quiet and its why, End as a byte, PostHears, InfluenceVersion,
+KindsSeen bits, FirstHousehold, PlayedByPerson of humans and bugs); 2 Names (packer list of `KindInfo`, the items' strs, varint n and
+each Good's name); 3 BuildingKinds; 4 Recipes; 5 Makes; 6 Buildings (varint n, at most `IWar.MostBuildings` + 64); 7 Stores (u16 n,
+each: varint building, list `StoreNow`, list `QueueNow`; the guest's own buildings that have any); 8 Stocks (the guest's side);
+9 Lines; 10 Roads; 11 Links; 12 Patches; 13 KnownBugs; 14 AideLines; 15 Kits; 16 Tremors; 17 Research (varint n, zigzag ints);
+18 Heaves; 19 Wrecks; 20 Influence (varint n, each f32 x, z, r); 21 Doomed; 22 Lifts; 23 Lights; 24 Pieces; 25 GroundItems;
+26 Vehicles; 27 Heard; 28 Groups; 29 GroupMore (u16 n, each: varint group, `FireNow`, varint n and orders as in frame 6, list
+`PostGuess` (going), varint n and zigzag ints (band); the guest's own groups that have any); 30 Nests; 31 BugPlaces; 32 Lessons;
+33 NestShells. The Hive's thoughts (`CopyThoughts`) are never sent.
+
+**Body fields by mask bit** (`BodyBits`, in this order): 0 Ident (u16 kind, u8 side, look, level, slot, role, u8 officer);
+1 Act (u8); 2 Place (i32 x, i32 z, millimetres); 3 Lift (f32); 4 Yaw (f32 yaw, f32 aimYaw); 5 Velocity (f16 x, f16 y); 6 ActTime
+(f32; sent when it is more than 0.05 s from what the guest's own count gives); 7 Health (f16); 8 Parts (u16); 9 Load (u16 item,
+u16 amount); 10 Carrier (i32 carrier, i32 within); 11 Where (u8 where, i32 by); 12 Flags (u8: 1 asleep, 2 broken; u8 pose); 13 AimPitch
+(f32; NaN allowed); 14 Rack (u8 rockets, u8 legs); 15 Job (u8 job, u16 jobOf); 16 Move (u8 move, i32 killer); 17 Wheel (f16 steer,
+f16 slip); 18 Charge (u8); 19 Group (i32, `GroupOf`).
+
+**The guest checks** every count against section 8, every body's and place's kind against the war's kinds, side, act and pose,
+every number for being finite; a frame that fails is dropped and counted broken, and the guest asks for a full one.
+
+**Timing.** The guest steps one tick a step: the frame's earlier ticks show the bodies part way from the last frame (place and
+facing), its last tick the frame's own; happenings at their tick; ground changes and checks at the last tick. It starts stepping once
+`match.bufferMs` of ticks wait, holds the last tick when none wait, and steps two at once while more than `match.bufferMostMs` wait.
+Ground pages are put down in the order they came between frames. Acks go every `match.ackSeconds`.
+
+**Ground pages and the fog.** Pages are sent only where the guest's side watches the whole page, except at the start of a new war
+(tick 0, before it begins). A rejoin goes on from the ground record where the guest's last stepped tick left it; only when the
+record moved on too far (`GroundBook.Kept`) are pages sent instead, and the checks mend the rest as those places are watched.
+A fresh start or a Resume sends the pages before the first full frame; a rejoin in a war that goes on sends the full frame first
+(full = 2) and the pages after, each right after a frame, so a page always holds exactly what the frames so far made of it.
+
+### 7.2 Asks (mp-netwar)
+
+Ask: u32 seq, u8 side (the asker's; the host refuses another), u8 kind, args. AskReply: u32 seq, u8 kind, answer. An order inside
+an ask is written as in frame 6 without seq; records by the packer (7.1); "list" is a packer list. The host answers through the
+guest's eyes (the side overloads inside `ViewFrom(far)`), after checking every argument: numbers finite and inside the map, groups
+the guest's own (its last Groups panel), bodies it sees now (its last frame), buildings it knows; orders' kind and shape defined,
+their group the guest's own or -1, their man a body it sees or -1. A question that fails a check, or that the rules can't answer,
+gets no reply. The guest keeps the last answer per identical question and shows it while asking again once it is older than
+`match.askCacheMs`, at most `min(match.asksPerSecond, match.framesPerSecondMost - framesPerSecond - pagesPerSecond - ordersPerSecond - 6)`
+questions a second (every one is answered by one host message). It answers `InNestRange`, `InInfluence`, `EdgeDepth` and
+`InfluenceEdge` itself, from the Links and Influence panels, as the rules do.
 
 | Kind | Args | Answer |
 |---|---|---|
-| CanBuild | order | BuildGuess: u8 can, str why, i32 patch, f32 seconds, u8 canPay, i32 blocker, u8 outside |
-| Guess | order | FireGuess: every field in order (LandMark as mid x, y, along x, y, wide, deep, grow, u8 shape) |
-| Stakes | order | list of (f32 x, f32 z), then FireNow (every field in order) |
-| Posts | list of orders | list of PostGuess (i32 body, f32 x, z, yaw, cover, u8 act, u8 trench, u8 level) |
-| CanEnter | i32 group, f32 x, f32 z | EnterGuess: u8 can, i32 fit, str why, u8 truck, i32 rooms, i32 windows |
-| LineUp | list of i32 groups, order | list of orders |
-| CanEntrench | order | u8 can, str why |
-| Deconstruct | f32 x, z, toX, toZ | i32 count, str what, u8 unmark, list of (f32 x, f32 z) |
-| CrateStands | i32 squad, f32 x, f32 z | u8 |
-| DepotFor | f32 x, f32 z | i32 |
-| WhyShort | i32 group | str why, u8 cut |
-| JoinRefused | list of i32 groups | u8 has, str |
-| InNestRange, InInfluence | f32 x, f32 z | u8 |
-| EdgeDepth | f32 x, f32 z | f32 |
+| 0 CanBuild | order | `BuildGuess` |
+| 1 Guess | order | `FireGuess` |
+| 2 Stakes | order | list `Vector2`, then `FireNow` |
+| 3 Posts | varint n, n orders | list `PostGuess` |
+| 4 CanEnter | i32 group, f32 x, f32 z | `EnterGuess` |
+| 5 LineUp | varint n, n x i32 group, order | varint n, n orders |
+| 6 CanEntrench | order | u8 can, str why |
+| 7 Deconstruct | f32 x, z, toX, toZ | `DeconstructGuess`, list `Vector2` |
+| 8 CrateStands | i32 squad, f32 x, f32 z | u8 |
+| 9 DepotFor | f32 x, f32 z | zigzag varint |
+| 10 WhyShort | i32 group | str why, u8 cut |
+| 11 JoinRefused | varint n, n x i32 group | u8 has, str why |
+| 12 InNestRange, 13 InInfluence | f32 x, f32 z | u8 (the guest answers these itself) |
+| 14 EdgeDepth | f32 x, f32 z | f32 (the guest answers itself) |
+| 15 Unlocks | i32 make | str |
+| 16 Modules | i32 layout | list `ModuleInfo` |
+| 17 InspectBug | i32 body (seen) | `BugInfo` |
+| 18 Kit | i32 body (seen) | list `KitSlot` |
+| 19 KitOf | i32 container (a body seen or a building known) | list `KitSlot` |
+| 20 Man | i32 body (seen) | u8 has, then `ManInfo` if has |
+| 21 HoldsFire | i32 body (seen) | u8 |
+| 22 LineWay | `LineNow` (both ends known buildings) | list `Vector2` |
+| 23 RoundsNear | f32 x, z, reach | zigzag varint |
 
-At most `match.asksPerSecond` asks and `match.ordersPerSecond` orders (with steering) a second from the guest; more are dropped.
-Every field of an order is checked on the host before it is used (`BattleSim.GiveAs`).
+Kinds 15-23 are mp-netwar's (`AskMore`); `AskKind` names 0-14.
+
+**Orders.** The guest sends its orders first, then its steering (at most `match.steerPerSecond`, the keys held between two Steers
+kept), all inside `match.ordersPerSecond` (the host drops more). Each order is answered by an Answer frame (frame 10; `has` and
+joinRefused are always 0: a join's refusal is asked first with JoinRefused). Until the answer comes, BugWhy, FetchWhy and DetachWhy
+read "" and the made and joined lists are empty; `RemoteWar.AnswerVersion` grows when it comes.
 
 ## 8. Limits
 
