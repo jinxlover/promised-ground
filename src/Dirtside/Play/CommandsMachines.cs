@@ -46,6 +46,7 @@ public sealed partial class Commands
             ui.Box(p + new Vector2(x, 21), new Vector2(barW, 4), new Vector4(0.1f, 0.1f, 0.1f, 0.9f)); ui.Box(p + new Vector2(x, 21), new Vector2(barW * Math.Clamp(hp, 0.02f, 1), 4), Palette.Share(hp));
             ui.Box(p + new Vector2(x, 28), new Vector2(barW, 3), new Vector4(0.1f, 0.1f, 0.1f, 0.9f)); ui.Box(p + new Vector2(x, 28), new Vector2(barW * Math.Clamp(g.Ammo, 0.02f, 1), 3), g.Ammo < 0.25f ? Red : White with { W = 0.6f });
             var veh = VehicleNowOf(_machBody[k]); var (crewText, bad) = MachineWords(c, k, g, veh); ui.TextAt(p + new Vector2(x + barW + 8, 17), crewText, bad ? Red : Quiet, 12);
+            if (veh is { } ox && VehicleOf(c, g.Number) == 3) ui.TextAt(p + new Vector2(size.X - 104, 3), OxCardWord(ox), Quiet, 12); // v0.3.2 (v032-guns, G21): the kind its crew load
             if (k == _machOver) ui.Hint(p, size, crewText);
         }
         if (_machAll > _machN) { var more = _machAll - _machN; if (more != _moreWas) { _moreWas = more; _moreText = $"+{more}"; } ui.TextAt(at + new Vector2(PanelWide / 2, h - 16), _moreText, White, 13, true); } // made again only when it changes: no garbage a frame

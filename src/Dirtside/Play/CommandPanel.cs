@@ -33,6 +33,10 @@ public sealed partial class Commands
         CTakeAmmo = new("crate.takes.ammo", "Cartridges", "-"), CTakeShells = new("crate.takes.shells", "Shells", "-"), CTakeRockets = new("crate.takes.rockets", "Rockets", "-"),
         CReverse = new("order.reverse", "Reverse", "reverse"), CFace = new("order.face", "Face", "-"), CPackUp = new("order.packup", "Pack up", "packup"), CSetUp = new("order.setup", "Set up", "-"),
         CTow = new("order.tow", "Tow", "tow"), CPoint = new("order.point", "Point", "-"), CSweep = new("order.sweep", "Sweep", "-");
+    // v0.3.2 (v032-guns, G04, G21): the guns' Walk and Hold line (their keys work while aiming: Z C V), the Sower's and the howitzer tank's Hold line, the Ox's three shell kinds (switches, lit
+    // while its crew load that kind; the lit one again: back to the crew's choice). Not orders to men: the guns' and the Ox's own settings, as the crate switches are.
+    private static readonly Cell CWalk = new("order.walk", "Walk", "aim.walk"), CHoldLine = new("order.holdline", "Hold line", "aim.hold"),
+        CShellPierce = new("order.shell.pierce", "Piercing", "-"), CShellBlast = new("order.shell.blast", "Blast", "-"), CShellSmoke = new("order.shell.smoke", "Smoke", "-");
     // v0.2.1 (v021-bugui): a household's own orders in a war played as the bugs (contract C): grow a Beadle for it, found a colony on a found field, dig a tunnel, back to the swarm.
     // Their words are the bugs' (bug_names.json "button.psybug"...), the words here behind them. Panel buttons only.
     private static readonly Cell CPsybug = new("order.psybug", "Add a Beadle", "-"), CFound = new("order.found", "Found here", "-"), CDig = new("order.dig", "Dig", "-"), CSwarm = new("order.swarm", "Back to the swarm", "-"), CChrism = new("order.chrism", "Add a Medbug", "-"); // v0.3.1 (v031-medbug): the bugs' word is "Add a Chrism"
@@ -45,10 +49,10 @@ public sealed partial class Commands
         PanelKind.Engineers => [CMove, CAttack, CStop, CHoldIt, CBuildIt, CUndo, CEntrench],
         PanelKind.Plough => [CMove, CStop, CHoldIt, CBuildIt, CUndo, CReverse, CTow],
         PanelKind.Workers => [CBuildIt, CUndo], // workers aren't a group that walks where it is sent: they go where the work is (the table's Move and Stop corrected to what the rules take)
-        PanelKind.Sower => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CFire],
-        PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CTow, CShells], // v0.1.2 (armour W4): the Ox fires at a spot
-        PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CShells],
-        PanelKind.Guns => [CShells, CStop, CHoldFire, CPackUp, CSetUp],
+        PanelKind.Sower => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CFire, CHoldLine], // v0.3.2 (v032-guns): its Hold line
+        PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CTow, CShells, CShellPierce, CShellBlast, CShellSmoke], // v0.1.2 (armour W4): the Ox fires at a spot; v0.3.2: its shell kinds
+        PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFace, CReverse, CShells, CHoldLine], // v0.3.2: its Hold line
+        PanelKind.Guns => [CShells, CWalk, CHoldLine, CStop, CHoldFire, CPackUp, CSetUp], // v0.3.2 (v032-guns): Walk and Hold line
         PanelKind.Truck => [CMove, CStop, CUnload, CReverse, CFace, CTow], // v0.1.2 (drive W3): Face for a stopped transport // v0.1.2 (artillery W2): Tow on the vehicles with a hitch (war.json guns.towBy)
         PanelKind.Spotlight => [CPoint, CSweep],
         PanelKind.Nest => [CMove, CAttack, CStop, CHoldIt, CBack, CPsybug, CChrism, CFound, CDig, CSwarm], // v0.2.1 (v021-bugui)
@@ -130,7 +134,7 @@ public sealed partial class Commands
         if (ui.Panel("orders", "", at, new Vector2(PanelWide, MathF.Min(tall, ui.Size.Y - 8 - at.Y)), false))
         {
             ui.Text(Header(c), Ui.Bone, 16); var holds = HoldsFireNow(); var stance = StanceNow();
-            for (var k = 0; k < row.Length; k++) Grid(c, ui, row[k], Off(c, row[k]), k % Across != 0, row[k].Name == "order.holdfire" && holds || stance >= 0 && row[k].Name == StanceCells[stance] || TakesLit(row[k].Name) || NestLit(row[k].Name)); // v0.1.2: the stance set is lit; crates W2: a crate switch lit while its kind is on
+            for (var k = 0; k < row.Length; k++) Grid(c, ui, row[k], Off(c, row[k]), k % Across != 0, row[k].Name == "order.holdfire" && holds || stance >= 0 && row[k].Name == StanceCells[stance] || TakesLit(row[k].Name) || NestLit(row[k].Name) || GunsLit(c, row[k].Name)); // v0.3.2 (v032-guns): the shape in hand, the Ox's shell kind // v0.1.2: the stance set is lit; crates W2: a crate switch lit while its kind is on
             if (_kind == PanelKind.Nest) { ui.Space(2); NestLine(c, ui); } // v0.2.1 (v021-bugui): its Beadles, and what one costs
             if (_kind == PanelKind.Squad) // the formation row: rifle squads (A3.3); each button as wide as its word needs, the rest shared (note 5: "Column" whole)
             {
@@ -172,7 +176,7 @@ public sealed partial class Commands
         "order.build" or "order.deconstruct" => c.War is null ? "Only in a war" : null,
         "order.entrench" => EntrenchWhy(c), // v0.1.2 (entrench W2): the rules say first (IWar.CanEntrench)
         "order.join" => JoinWhy(), "order.part" => PartWhy(), "order.commander" => !_atWar ? "Only in a war" : null,
-        "order.fire" when _kind == PanelKind.Guns => AnyGuns() ? null : "No guns left",
+        "order.fire" or "order.walk" or "order.holdline" when _kind == PanelKind.Guns => AnyGuns() ? null : "No guns left", // v0.3.2 (v032-guns): Walk and Hold line too
         "order.getcrate" or "order.unload" when _kind == PanelKind.Squad => CrateOff(c, cell.Name), // v0.1.2 (crates W2, CommandsCrates.cs)
         _ => null,
     };
@@ -192,6 +196,10 @@ public sealed partial class Commands
             case "order.commander": if (Loose(c)) _aideOpen = !_aideOpen; break;
             case "order.build": if (Loose(c)) c.PanelAsks = "build"; break; case "order.trench": if (Loose(c)) c.PanelAsks = "trench"; break; case "order.deconstruct": c.PanelAsks = "deconstruct"; break;
             case "order.firemission": FireMission(c); break;
+            // v0.3.2 (v032-guns, G04, G21): BattleSim.War.Guns032.cs makes the rules; CommandsWalk.cs the hands
+            case "order.walk": OpenAim(c, AimShape.Walk, "order walk"); break;
+            case "order.holdline": if (_kind == PanelKind.Guns) OpenAim(c, AimShape.Hold, "order holdline"); else { FireMission(c); _holdArmed = true; c.Deeds.Did("order holdline"); } break; // the Sower, the howitzer tank: their fire click armed as a Hold
+            case "order.shell.pierce": ShellClick(c, 1); break; case "order.shell.blast": ShellClick(c, 2); break; case "order.shell.smoke": ShellClick(c, 3); break;
             // v0.1.2 (C0): the contract orders; the track named makes the rules (until then they are refused silently) and may change how each button asks.
             case "order.entrench": Do(c, "entrench", false); break; // v0.1.2 (entrench W2): as the key: single men a foxhole each, squads one trench
             case "order.stand": Do(c, "stance.stand", false); break; case "order.crouch": Do(c, "stance.crouch", false); break; case "order.prone": Do(c, "stance.prone", false); break;
@@ -253,17 +261,19 @@ public sealed partial class Commands
         CEntrench, CStand, CCrouch, CProne, CGetCrate, CUnload, CTakeAmmo, CTakeShells, CTakeRockets, CReverse, CFace, CPackUp, CSetUp, CTow,
         CPoint, CSweep, // v0.3.2 (contract): v032-playtest takes this line out with the spotlight row (G28)
         // v0.3.2 (contract): cells with a key go on their own line here, one line per track (v032-guns: CWalk, CHoldLine)
+        CWalk, CHoldLine, // v032-guns
         ]; private readonly string[] _keys = new string[64]; // v0.3.2 (contract): room for the new cells
 
     /// <summary>Guns told Hold fire: they finish what they were told and start no shoot by themselves (the rules' Hold for guns, BattleSim.Fires.cs).</summary>
     private void GunsHold(PlayContext c) { var n = 0; for (var i = 0; i < _n; i++) if (Guns(_g[i]) && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Hold, _g[i].Number)); n++; } if (n > 0) { Say("Hold fire"); c.Deeds.Did("order holdfire"); } } private float _keysAt = -9;
 
     /// <summary>The Sower's fire mission: the next click (or a dragged line) is where its salvo falls (sower W3 makes the rules).</summary>
-    private void FireMission(PlayContext c) { _hand = Hand.Move; _armedKind = OrderKind.FireMission; _then = false; _saidUntil = 0; c.Deeds.Did("order firemission"); }
+    private void FireMission(PlayContext c) { _hand = Hand.Move; _armedKind = OrderKind.FireMission; _then = false; _saidUntil = 0; _holdArmed = false; /* v0.3.2 (v032-guns): V or the Hold line button turns it into a Hold */ c.Deeds.Did("order firemission"); }
     private bool OnlySowers(PlayContext c) { var any = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (_g[i].Kind != GroupKind.Vehicle || VehicleOf(c, _g[i].Number) is not (1 or 2 or 3)) return false; any = true; } return any; } // v0.1.2 (armour W4): G for the howitzer tank and the Ox too
     /// <summary>The fire mission given: a spot, or a line the salvo walks along.</summary>
     private void SendFireMission(PlayContext c, Vector2 a, Vector2 b)
     {
+        if (_holdArmed) { HoldMission(c, a, b); return; } // v0.3.2 (v032-guns, G04): the Sowers and howitzer tanks lay a Hold line (CommandsWalk.cs)
         var tanks = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Vehicle) { var gun = VehicleOf(c, _g[i].Number) is 2 or 3; tanks |= gun; /* v0.1.2 (armour W4): the Ox takes Fire too */ Give(c, gun ? new Order(OrderKind.Fire, _g[i].Number, a.X, a.Y, b.X, b.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, a.X, a.Y, b.X, b.Y)); } // the howitzer tank: shells (its rules take Fire)
         _sent = (a + b) / 2; _sentAt = _now; _sentWar = true; Say(tanks ? "Fire" : "Fire mission");
     }
