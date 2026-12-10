@@ -29,6 +29,8 @@ internal sealed class HivePlace
     /// <summary>v0.2.1 (playable bugs): nests the person asked this place to raise, first first: each the shell's number + 1 (0: mixed), plus 1000 for a fire nest. At most
     /// hive.json bugPlayer.queueMost (never more than the 16 places here).</summary>
     public readonly int[] Queue = new int[16]; public int QueueN;
+    /// <summary>v0.3.2 (v032-bugs, G08, G05): patrols it has raised so far (the first patrol.each are free), when it last sent one out, and when it last answered a summons.</summary>
+    public int Patrols, PatrolAt = -100000, AnsweredAt = -100000;
 }
 
 /// <summary>v0.1.2 (bugs W1, B3 3): what bodies of the Hive have seen of us, square by square (256 m) and building by building. Two of these: what any of its bodies saw, each sighting
@@ -55,6 +57,20 @@ internal struct Messenger
 
 /// <summary>v0.1.2 (bugs W1, B3 3): an order of the Hive waiting in a place's mailbox for a messenger. Nest: for which nest (-1: empty). Dig: a tunnel the Tunnel bug of that nest is to dig
 /// (-1: an order). Taken: a messenger carries it now. At: when it was written.</summary>
+/// <summary>v0.3.2 (v032-bugs, G05): a Psybug's summons and the household that answers it (BattleSim.War.Summon.cs). Caller, CallerId: the Psybug (the Id tells a body put in its place later);
+/// Nest: its household. Answer, AnswerId: the household that answers (AnswerId: its first body's Id, to tell a household raised again in that slot); Place: the answer's place. Since: when this
+/// stage began; Due: when the next stage is due. FirstUnder: when the first of the answer went under (-1 none yet); Travel: ticks underground from its burrow to the spot. Hole, HoleSlot: the
+/// bug hole that heaves (its Number and place in the war's buildings; -1 none). Paid: food paid. NextOut: the tick the next body may come up. X, Z: where the ground opens; MenX, MenZ: the men
+/// it saw; FromX, FromZ: the answer's burrow mouth; CallerX, CallerZ: where the Psybug stood. Player: the person's (no seat). Under: it comes up beneath a man (the lesson beneath).
+/// HeardAt: when the summons was heard. Ordered: the answer has had its word (the first of it is up).</summary>
+internal struct Summon
+{
+    public const byte None = 0, Waiting = 1, Calling = 2, Going = 3, Heaving = 4, Pouring = 5, Returning = 6;
+    public byte State; public bool Player, Under, Ordered;
+    public int Caller, CallerId, Nest, Answer, AnswerId, Place, Since, Due, FirstUnder, Travel, Hole, HoleSlot, Paid, NextOut, HeardAt;
+    public float X, Z, MenX, MenZ, FromX, FromZ, CallerX, CallerZ;
+}
+
 internal struct Letter { public int Nest, Dig, At; public bool Taken; public Dirtside.Sim.Order Order; }
 
 /// <summary>Something of ours the Hive's bodies have seen. Gone: seen fallen, or looked for and not found.</summary>
@@ -108,6 +124,11 @@ internal sealed class HiveMind
     /// <summary>Psybug messengers out now (hive.json messenger.most at once, at most <see cref="MessengersMost"/>), and each place's mailbox (<see cref="MailEach"/> letters a place).</summary>
     public const int MessengersMost = 64, MailEach = 16;
     public readonly Messenger[] Messengers = new Messenger[MessengersMost]; public Letter[] Mail = []; public int Delivering;
+    /// <summary>v0.3.2 (v032-bugs, G05): summons under way (hive.json summon.most at once, at most <see cref="SummonsMost"/>).</summary>
+    public const int SummonsMost = 8; public readonly Summon[] Summons = new Summon[SummonsMost];
+    /// <summary>v0.3.2 (v032-bugs, G05): the holes summons opened (their Numbers, a ring of <see cref="SummonHolesMost"/>) and the place whose household came up there: a hole hurt wakes that
+    /// colony, as a work of its own would, rather than turning the whole Hive (WorkHurt). SummonHoleN: holes so far.</summary>
+    public const int SummonHolesMost = 32; public readonly int[] SummonHole = new int[SummonHolesMost], SummonHolePlace = new int[SummonHolesMost]; public int SummonHoleN;
     public HiveAttack? Now; public readonly List<HiveAttack> Past = new(64);
     /// <summary>The arms race: of its dead, by what killed them (0 rounds, 1 blasts, 2 anything else) and by shell; bugs raised by shell; the shell new nests lean towards (-1: none yet).</summary>
     public readonly long[,] Killed = new long[3, 16]; public readonly long[] Grown = new long[16]; public int Lean = -1, ByRounds, ByBlast, ByBlade;
@@ -151,6 +172,12 @@ internal sealed class HiveMind
     /// <summary>v0.3.1 (contract; v031-regroup, plan 02). By nest: the household its bugs are joining (-1 none) and the tick it began. Sized lazily at the top of StepRegroup (an old save
     /// lacks them). Regroups: regroups so far (rises only when bugs moved); the last went from RegroupFrom to RegroupTo1 (nest numbers), its bugs running to RegroupX, RegroupZ.</summary>
     public int[] RegroupTo = [], RegroupAt = []; public int Regroups, RegroupFrom = -1, RegroupTo1 = -1; public float RegroupX, RegroupZ;
+    /// <summary>v0.3.2 (v032-bugs, G08). By nest, sized lazily (an old save lacks them): a patrol's round of points (PatrolN: how many, 0 not a patrol; PatrolX, PatrolZ: <see cref="PatrolPoints"/>
+    /// a nest), the point it walks to (PatrolK), when it set out for it and when it got there (-1 not yet), when it last decided its walk, its first body's Id when it became a patrol
+    /// (a slot raised again is not a patrol), what it does (PatrolDo: 0 walking, 1 summoning, 2 fighting). SawAt: when its eyes last saw men (a patrol, or a household answering a summons),
+    /// SawMen and SawX, SawZ: how many and their middle. SummonedAt: when one of its Psybugs last began a summons.</summary>
+    public const int PatrolPoints = 6;
+    public int[] PatrolN = [], PatrolK = [], PatrolAt = [], PatrolHere = [], PatrolOrd = [], PatrolId = [], SawAt = [], SawMen = [], SummonedAt = []; public float[] PatrolX = [], PatrolZ = [], SawX = [], SawZ = []; public byte[] PatrolDo = [];
 }
 
 /// <summary>What the Hive can learn, in order: smoke, soaking up fire, flame, gas, blasts (hive.json "lessons").</summary>

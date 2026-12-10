@@ -125,7 +125,7 @@ public sealed partial class BattleSim
         foreach (var t in _houses)
         {
             if (t == h || !MayRegroup(t) || within is not null && !within.Nests.Contains(t.I)) continue; var d = (t.X - h.X) * (t.X - h.X) + (t.Z - h.Z) * (t.Z - h.Z); if (d > bd) continue;
-            if (m.Doing[t.I] is HiveMind.Watching or HiveMind.Looking || OwnMembers(t) == 0) continue;
+            if (m.Doing[t.I] is HiveMind.Watching or HiveMind.Looking or HiveMind.Patrolling or HiveMind.Answering /* v0.3.2 (v032-bugs) */ || OwnMembers(t) == 0) continue;
             var all = Members(t, out _); if (all + need <= at * Math.Min(t.Count, t.Start + need)) continue; // two weak ones may make a good one; a weak one never feeds another weak one
             if (Room(t) - Owed(t, h) < need) continue; bd = d; best = t.I;
         }

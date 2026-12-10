@@ -20,7 +20,7 @@ public sealed partial class BattleSim
         // Where that came from: one who hurt it from within hive.hear is found there; from further off it knows only the way it came (a mark hive.hear metres along it), as a player sees an alert.
         ref var o = ref _b[by]; var hear = _d.Hive.Hear; float dx = o.X - h.X, dz = o.Z - h.Z, d = MathF.Sqrt(dx * dx + dz * dz); var near = d < hear; float ax = o.X, az = o.Z; if (!near && d > 0) { ax = h.X + dx / d * hear; az = h.Z + dz / d * hear; }
         var p = HomePlace(h); if (p is not null && (ax - p.X) * (ax - p.X) + (az - p.Z) * (az - p.Z) < _d.Hive.Guard * _d.Hive.Guard) { p.ThreatAt = _tick; p.ThreatX = ax; p.ThreatZ = az; } Spotted(ax, az, 1, false, StampOf(h)); if (o.Role != Role.Crew) RecordReach(ax, az, d); // how far our firing line reaches from there (Build 4: where its tunnels come up). Not the guns' crews: shells from kilometres back would leave no ground "outside our reach"
-        if (near && _hive.Doing[h.I] is HiveMind.Home or HiveMind.Scouting && h.Plan != Plan.Attack && !_hive.Wild[h.I] && !SwarmLeaves(h)) DecideHere(h, new Told(OrderKind.Attack, 0, o.X, o.Z)); // its answer waits hive.delay (v0.1.2: its own, no messenger)
+        if (near && _hive.Doing[h.I] is HiveMind.Home or HiveMind.Scouting or HiveMind.Patrolling or HiveMind.Answering /* v0.3.2 (v032-bugs): a patrol or an answer shot at from near turns on who shot it */ && h.Plan != Plan.Attack && !_hive.Wild[h.I] && !SwarmLeaves(h)) DecideHere(h, new Told(OrderKind.Attack, 0, o.X, o.Z)); // its answer waits hive.delay (v0.1.2: its own, no messenger)
     }
 
     /// <summary>The Hive turns to war (v0.1.1: by the three rules of the opening, BattleSim.War.HiveOpen.cs). From here on it is war for good.</summary>
@@ -38,9 +38,9 @@ public sealed partial class BattleSim
         else if (second == 11) { MarkBodies(); if (_tick % 100 == 11) Lessons(); } // the owner's rule on bodies, and what it learns (BattleSim.War.HiveLearn.cs)
         else if (second == 5) StepTunnels(); // its tunnels and bug holes (BattleSim.War.HiveDig.cs)
         else if (second == 19) StepRegroup(); // v0.3.1 (contract; v031-regroup): weak households regroup (BattleSim.War.Regroup.cs)
-        else if (second == 7) { StepMessengers(); StepJoins(); } // v0.1.2 (bugs W1): Psybugs carry news and orders (BattleSim.War.HiveMail.cs); v0.2.1: new Psybugs walk to their nests (BattleSim.War.BugHand.cs)
+        else if (second == 7) { StepMessengers(); StepJoins(); StepSummons(); } // v0.1.2 (bugs W1): Psybugs carry news and orders (BattleSim.War.HiveMail.cs); v0.2.1: new Psybugs walk to their nests (BattleSim.War.BugHand.cs)
         if (_tick % 40 == 13) { NestSpread(); HiveEyes(); HiveFinds(); }
-        FlushHand(); StepPairs(); Listen(); // v0.1.1: the Listening Posts' red dots (BattleSim.War.Listen.cs)
+        FlushHand(); StepPairs(); StepAnswers(); /* v0.3.2 (v032-bugs, G05): a summons' answer going under and coming up (BattleSim.War.Summon.cs) */ Listen(); // v0.1.1: the Listening Posts' red dots (BattleSim.War.Listen.cs)
         if (w.WokenAt >= 0 && !PersonBugs && _hive.AwakeAll < 0 && (_tick - w.WokenAt) * Dt >= _d.Hive.Wake) /* v0.2.1: never in a war played as the bugs: each nest sleeps at home until it is used */ { _hive.AwakeAll = _tick; Think("All of it is awake now, for good", w.Hive.X, w.Hive.Z); }
         if (_hive.AwakeAll >= 0 && second == 3) foreach (var h in _houses) if (h.Used > 0 && h.Able > 0) h.Awake = true; // and nests born later are awake too
         if (w.WokenAt >= 0 && !HiveMinded && _tick >= _hive.ThinkAt) { _hive.ThinkAt = _tick + (int)(MathF.Max(1, _d.Hive.Think) * ISimView.TicksPerSecond); MakeWar(); }

@@ -23,7 +23,7 @@ public sealed partial class BattleSim
     private int NestsFor(int ore) { var c = Cd; var size = Math.Max(1, _d.Household.Size); var n = (int)MathF.Ceiling(MathF.Max(0, ore) * c.BugsPerOre / size); return Math.Clamp(n, Math.Max(0, c.NestsLeast), Math.Max(Math.Max(0, c.NestsLeast), c.NestsMost)); }
 
     /// <summary>Nest places the colonies of the landing and the watchers need on top of the Hive's own (the nest array is made once, before the landing).</summary>
-    private int OpeningSlots(Planet p) { var n = Math.Max(0, Op.Watchers) + 2; foreach (var c in p.Colonies) if ((uint)c < (uint)p.Patches.Length) n += NestsFor(p.Patches[c].Full); return n; }
+    private int OpeningSlots(Planet p) { var n = Math.Max(0, Op.Watchers) + 2; foreach (var c in p.Colonies) if ((uint)c < (uint)p.Patches.Length) n += NestsFor(p.Patches[c].Full); return n + Math.Max(0, Ptd.Each) * p.Colonies.Length + Math.Max(0, Ptd.Hive); } // v0.3.2 (v032-bugs): and the patrols
 
     /// <summary>The landing: on each colony field a burrow, a dig on the field, a psy tower and two sap gardens, whole, and its nests resting at home. Places 1..n of the Hive. One thread.</summary>
     private void SettleColonies()
@@ -146,7 +146,7 @@ public sealed partial class BattleSim
     /// us sorted into sectors (so its first probe after the turn goes where it is least sure). After the turn only the watchers come home.</summary>
     private void Opening()
     {
-        var w = _w!; var m = _hive; var op = Op; if (m.PlaceOf.Length == 0 || m.Places.Count == 0) return; if (!HiveMinded) ColonyScouts();
+        var w = _w!; var m = _hive; var op = Op; if (m.PlaceOf.Length == 0 || m.Places.Count == 0) return; if (!HiveMinded) ColonyScouts(); Patrols(); // v0.3.2 (v032-bugs, G08): all war, and the bug player's (BattleSim.War.Patrol.cs)
         if (PersonBugs) { OpeningPlayed(); return; } // v0.2.1: a war played as the bugs is on from the landing: no watchers, no turn; places only wake when our men come near (War/BattleSim.War.BugHand.cs)
         if (w.WokenAt >= 0) { foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && m.Doing[h.I] == HiveMind.Watching) GoHome(h, true); return; }
         var hive = m.Places[0];
@@ -193,6 +193,7 @@ public sealed partial class BattleSim
     private int PlaceOfWork(Structure s)
     {
         var m = _hive; for (var k = 0; k < m.Places.Count; k++) { var p = m.Places[k]; if (s == p.Den || s == p.Pit || s == p.Tower || s == p.Garden || s == p.Garden2) return k; } if (s == _w!.Hive) return 0;
+        for (var j = 0; j < Math.Min(m.SummonHoleN, HiveMind.SummonHolesMost); j++) if (m.SummonHole[j] == s.Number && (uint)m.SummonHolePlace[j] < (uint)m.Places.Count) return m.SummonHolePlace[j]; // v0.3.2 (v032-bugs): a summons' hole is its answer's colony's
         var best = -1; var bd = 400f * 400; for (var k = 0; k < m.Places.Count; k++) { var p = m.Places[k]; if (p.State == HivePlace.Lost) continue; var d = (p.X - s.X) * (p.X - s.X) + (p.Z - s.Z) * (p.Z - s.Z); if (d < bd) { bd = d; best = k; } } return best;
     }
 
@@ -218,7 +219,7 @@ public sealed partial class BattleSim
         if (out_ < op.Watchers)
         {
             // A small nest at home goes out again first (one shot at came home); else a new one is raised at the colony that sends them.
-            Household? pick = null; foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && h.Able <= op.WatchSize * 1.5f && m.PlaceOf[h.I] >= 0 && m.Doing[h.I] == HiveMind.Home && !m.Wild[h.I] && !h.Awake && h.Plan != Plan.Attack && (_tick - m.Since[h.I]) * Dt > 60) { pick = h; break; }
+            Household? pick = null; foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && h.Able <= op.WatchSize * 1.5f && m.PlaceOf[h.I] >= 0 && m.Doing[h.I] == HiveMind.Home && !m.Wild[h.I] && !PatrolHouse(h) /* v0.3.2: a patrol resting at home stays one */ && !h.Awake && h.Plan != Plan.Attack && (_tick - m.Since[h.I]) * Dt > 60) { pick = h; break; }
             if (pick is null && sender.State == HivePlace.Standing && (from == 0 || sender.Den is { Stands: true }) && NestMake() is { } nest)
             {
                 var f = op.WatchSize / (float)Math.Max(1, _d.Household.Size); var c = nest.Cost; var cost = new Cost((int)MathF.Ceiling(c.Iron * f), (int)MathF.Ceiling(c.Copper * f), (int)MathF.Ceiling(c.Coal * f), (int)MathF.Ceiling(c.Food * f)); var free = m.Watchers < op.Watchers;
@@ -283,7 +284,7 @@ public sealed partial class BattleSim
         {
             var p = m.Places[k]; if (p.State != HivePlace.Standing || p.Den is not { Stands: true } || _tick - p.ScoutAt < every || KnowsAny(k, Stale)) continue; var out_ = 0; foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && m.PlaceOf[h.I] == k && m.Doing[h.I] == HiveMind.Looking) out_++; if (out_ >= op.Scouts) continue;
             // A scout group that came home before goes out again (so a colony never piles up little nests of old scouts); else a new one is raised.
-            Household? again = null; foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && h.Used <= op.ScoutSize && m.PlaceOf[h.I] == k && m.Doing[h.I] == HiveMind.Home && !Wild(h) && h.Plan != Plan.Attack) { again = h; break; }
+            Household? again = null; foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && h.Used <= op.ScoutSize && m.PlaceOf[h.I] == k && m.Doing[h.I] == HiveMind.Home && !Wild(h) && h.Plan != Plan.Attack && !PatrolHouse(h)) { again = h; break; }
             if (again is not null) { m.Holding[again.I] = false; m.NestNews[again.I] = 0; m.Leg[again.I] = 0; SetDoing(again.I, HiveMind.Looking); p.ScoutAt = _tick; var (ax, az) = ScoutLeg(p, again.I, 0); DecideHere(again, new Told(OrderKind.Move, 0, Math.Clamp(ax, -edge, edge), Math.Clamp(az, -edge, edge))); Think("A colony knows nothing of them: its scouts go out again", p.X, p.Z); continue; }
             var free = p.Scouts < op.Scouts; var nest = NestMake(); if (nest is null) continue; var f = op.ScoutSize / (float)Math.Max(1, _d.Household.Size); var c = nest.Cost; var cost = new Cost((int)MathF.Ceiling(c.Iron * f), (int)MathF.Ceiling(c.Copper * f), (int)MathF.Ceiling(c.Coal * f), (int)MathF.Ceiling(c.Food * f));
             if (!free && !CanPay(Side.Bugs, cost)) continue; var at = FreeHouse(); if (at < 0) return; var spot = SpotFor(k, at); if (!free) Pay(Side.Bugs, cost); var got = RaiseHouse(op.ScoutSize, SeamOf(_dice.Below(64)), spot.X, spot.Y, p.Burrow); if (got < 0) { if (!free) PayBack(Side.Bugs, cost); continue; }
