@@ -27,6 +27,8 @@ public sealed partial class BattleData
         float GunsOut = 0.45f, float DefenceOut = 20, float DefenceIn = 12, float Spacing = 45, float WireHalf = 20, float WireStep = 6, float HomeFrom = 40, float HomePer = 2.5f, float HomeStep = 6,
         HumanAiPick[]? Homes = null, HumanAiPick[]? Mines = null, HumanAiPick[]? Works = null, HumanAiPick[]? Recipes = null, HumanAiPick[]? Makes = null, HumanAiPick[]? Guns = null,
         HumanAiPick[]? Defences = null, HumanAiPick[]? Kits = null, string[]? Research = null, /* v0.3.1 (contract) */ float WireOut = 50,
+        /* v032-orbit review: m behind a squad (towards the ship) it drops ammunition; m round a squad with no bug reported before it drops a weapon rack, and m beside the squad it lands */
+        float CallBehind = 10, float CallClear = 60, float CallBeside = 8,
         /* v0.3.2 (contract): v032-guns: m outside the influence edge its mortars hold a line, and the mortar pits it needs first; v032-orbit: the reported crowd it calls orbital shelling and a
            bombing run on, and m from every fitting hall beyond which a squad gets a weapon drop; v032-field: m out its mine belts lie */
         float HoldOut = 40, int HoldMortars = 2, int CallCrowd = 30, int CallBombCrowd = 12, float CallFitFar = 500, float MinesOut = 80);

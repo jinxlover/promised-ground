@@ -27,9 +27,21 @@ spot before the canister falls: called off, paid back. Both sides see the smoke 
 - Ship's computer player key `KeyCall = 10600` (+ call number), clear of the other ranges, not 10009 (another track may take the next small number).
 - Weapon drop price: iron 10 + each researched kit's price x sets. A run's call stays on its way until its craft have climbed out (so they don't vanish mid-air).
 - The map legend lives in WarMap.cs (playtest's): the "Calls from orbit" key line is drawn under it from WarMap.Calls.cs instead.
-- Soldier kinds with no Spot clip (medics, Engineers' own bodies) stand in their idle pose facing the spot (CrowdKind's fall-back); no new clip.
+- No new Spot clip: every man who may point (riflemen, gunners, flamers, sergeants, officers on the sergeant's clips, marksmen, short guns, launchers, medics and Engineers on the rifleman's files) is drawn by a kind that has its own `crew_spot` clip.
+- The aim's seconds count to the first landing, as the guns' aim and the ring on the ground do (the review asked for a shelling's `over` added; not done, it would show a number the ring then contradicts).
+
+## Review fixes (after the reviewer's pass)
+- Online guest crash: `RemoteWar.GuessCall` (and the guns' `Guess`, same cause, v0.1.2 code) give "can't, no words" before the host answers, never null words. The call hand gives the call to the host while unanswered (the host weighs it); the aim waits a frame or two.
+- The big map's "Calls from orbit" key is its own box in the map's bottom left corner, so it never sits on the key, whatever its height after the join.
+- Weapon drop: fits squads within the call's own `reach` (war.json calls; the F1 number now works); the building row's reach is 0. A drop's ring is its crush (`overhead.crushR`, or its box if wider): ring, crush and red halos agree; the drops' unused `radius` is gone.
+- The rack: `KitAll` is the sets packed (the contract's meaning), what is left is counted from `KitCount`, so a rack with one kit known lands full.
+- Weapon drop panel: each kit's picture, then "Machine gun 2".
+- Numbers to data: `overhead.markHeld` 18, `markMost` 60 (a call never pointed out in that time is called off and paid back: it no longer holds a place forever under steady fire), `offShown` 3; `humanAi.callBehind` 10, `callClear` 60, `callBeside` 8. Each has an F1 line.
+- Contract deviations: three numbers added to `OverheadData` (V032Data.cs) and three to `HumanAiData` (V021HumanData.cs, on their own new line); `RemoteWar.War.cs` two defaults. View.cs / WarView.cs / SideView.cs still not touched.
 
 ## For the joiner and the lead
+- war.json: the three new `overhead` keys are on a new line at the block's end; the three `humanAi` keys on a new line before `"research"` (clear of field's `flagEvery` line). The overhead's `_` text was left as it was to keep clear of field's lines.
+- Not this track's, seen in passing: `RemoteWar.Deconstruct` also returns `default` (null `What`) before an answer; worth the same guard if the deconstruct hand writes `What`.
 - war.json buildings: keep field's `land_mines` row, then `drop_crate`, `kit_crate`. The icon sheet is made, not merged: run `make_icons.py` after the join.
 - FxRounds loads its 11 models at start: the six new GLBs must be in the copy (listed in `tools/release_needs.d/v032-orbit.txt`).
 - Crash check: each call once (shelling on a crowd, a run, both drops, a squad fitted at the rack, a drop crate carried), a save and load with a call on its way, the same in Play as Bugs (the computer player's calls), and one call from an online guest.

@@ -44,8 +44,9 @@ public sealed partial class Commands
         {
             input.LeftReleased = false; var to = aim.Kind(_call) == CallKind.Bombing && _at is { } end ? end : from; _callFrom = null;
             var o = new Order(OrderKind.Call, -1, from.X, from.Y, to.X, to.Y, What: _call); var g = war.GuessCall(o);
-            if (!g.Can) Say(g.Why); else { c.Battle.Give(o); _sent = from; _sentAt = _now; _sentWar = true; }
-            if (g.Can && !input.Shift) _hand = Hand.Free; // refused: still in hand, for another spot
+            var unanswered = !g.Can && string.IsNullOrEmpty(g.Why); // an online guest whose host hasn't answered this stroke yet: the host weighs the call itself (CallOrder)
+            if (g.Can || unanswered) { c.Battle.Give(o); _sent = from; _sentAt = _now; _sentWar = true; } else Say(g.Why);
+            if ((g.Can || unanswered) && !input.Shift) _hand = Hand.Free; // refused: still in hand, for another spot
         }
         aim.InHand = _hand == Hand.Call ? _call : -1; aim.From = _callFrom;
     }

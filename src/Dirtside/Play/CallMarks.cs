@@ -102,7 +102,9 @@ public sealed class CallMarks : IPlayPart
     private void Aim(PlayContext c, IUi ui, IWar war, CallAim aim)
     {
         if (_at is not { } at && aim.From is null) return; var from = aim.From ?? _at!.Value; var to = aim.Kind(aim.InHand) == CallKind.Bombing && _at is { } end ? end : from;
-        var g = war.GuessCall(new Sim.Order(OrderKind.Call, -1, from.X, from.Y, to.X, to.Y, What: aim.InHand)); var colour = g.Can ? Orange : Grey; Commands.CallMark(ui, g.Mark, colour, 2.5f, false);
+        var g = war.GuessCall(new Sim.Order(OrderKind.Call, -1, from.X, from.Y, to.X, to.Y, What: aim.InHand));
+        if (!g.Can && string.IsNullOrEmpty(g.Why)) return; // an online guest: no answer from the host yet for this stroke (it comes in a frame or two)
+        var colour = g.Can ? Orange : Grey; Commands.CallMark(ui, g.Mark, colour, 2.5f, false);
         if (aim.Kind(aim.InHand) == CallKind.Bombing && g.Mark.Deep > 0) { var a = g.Mark.Mid - g.Mark.Along * (g.Mark.Deep / 2); var b = g.Mark.Mid + g.Mark.Along * (g.Mark.Deep / 2); Arrow(ui, new CallNow { X = a.X, Z = a.Y, ToX = b.X, ToZ = b.Y }, colour); }
         var up = MathF.Max(1, c.Camera.ViewWidthMetres / 75); var mid = g.Mark.Mid;
         if (!g.Can) { ui.Word(mid, 3 * up, g.Why, Red, 16); return; }

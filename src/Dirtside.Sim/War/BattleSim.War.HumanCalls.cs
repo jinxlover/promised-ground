@@ -56,30 +56,31 @@ public sealed partial class BattleSim
         return null;
     }
 
-    /// <summary>A squad of ours with no ammunition near (no crate, depot or ship within supply.fetch): a crate 10 m behind it, towards the ship.</summary>
+    /// <summary>A squad of ours with no ammunition near (no crate, depot or ship within supply.fetch): a crate humanAi.callBehind m behind it, towards the ship.</summary>
     private Told? HumanAmmoCall(int n)
     {
         var ship = _w!.Ship;
         for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; if (q.Trade != Trade.Soldiers || q.Truck >= 0 || q.Enter >= 0 || WhyShort(k, out var cut) != NoAmmoNear || !cut) continue;
-            var back = new Vector2(ship.X - q.X, ship.Z - q.Z); back = back.LengthSquared() > 1 ? Vector2.Normalize(back) : new Vector2(0, -1); var at = new Vector2(q.X, q.Z) + back * 10;
+            var back = new Vector2(ship.X - q.X, ship.Z - q.Z); back = back.LengthSquared() > 1 ? Vector2.Normalize(back) : new Vector2(0, -1); var at = new Vector2(q.X, q.Z) + back * MathF.Max(0, _d.HumanAi.CallBehind);
             var o = CallAt(n, at.X, at.Y, at.X, at.Y); if (GuessCall(o).Can) return o;
         }
         return null;
     }
 
-    /// <summary>A soldier squad with a free kit slot, far from any fitting hall of ours, no bug reported within 60 m of it, and a kit in the drop it may take: a rack 8 m beside it.</summary>
+    /// <summary>A soldier squad with a free kit slot, far from any fitting hall of ours, no bug reported within humanAi.callClear m of it, and a kit in the drop it may take: a rack humanAi.callBeside m
+    /// beside it.</summary>
     private Told? HumanKitCall(int n, BattleData.CallData r, float far)
     {
-        if (r.Kits is null) return null; var w = _w!; var slots = Math.Max(0, _d.Kit.Slots);
+        if (r.Kits is null) return null; var w = _w!; var slots = Math.Max(0, _d.Kit.Slots); var clear = MathF.Max(0, _d.HumanAi.CallClear); var beside = MathF.Max(0, _d.HumanAi.CallBeside);
         for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; if (q.Trade != Trade.Soldiers || q.Able == 0 || q.Truck >= 0 || q.Enter >= 0 || BitOperationsCount(KitsOf(q) | KitsWaiting(k)) >= slots) continue;
             var takes = false; foreach (var name in r.Kits) { var kit = KitNumber(name); if (kit >= 0 && Unlocked(_d.Kits[kit].Needs) && KitMay(q, kit)) { takes = true; break; } } if (!takes) continue;
             var hall = false; foreach (var s in w.Buildings) if (s.Side == Side.Humans && s.Stands && KindOf(s).Does == Purpose.Fitting && (s.X - q.X) * (s.X - q.X) + (s.Z - q.Z) * (s.Z - q.Z) < far * far) { hall = true; break; } if (hall) continue;
-            var near = false; for (var t = 0; t < q.ToldN && !near; t++) { var s = q.Told[t]; near = (s.X - q.X) * (s.X - q.X) + (s.Z - q.Z) * (s.Z - q.Z) < 60 * 60; } if (near) continue;
-            var side = new Vector2(MathF.Cos(q.I * 1.3f), MathF.Sin(q.I * 1.3f)) * 8; var o = CallAt(n, q.X + side.X, q.Z + side.Y, q.X + side.X, q.Z + side.Y); if (GuessCall(o).Can) return o;
+            var near = false; for (var t = 0; t < q.ToldN && !near; t++) { var s = q.Told[t]; near = (s.X - q.X) * (s.X - q.X) + (s.Z - q.Z) * (s.Z - q.Z) < clear * clear; } if (near) continue;
+            var side = new Vector2(MathF.Cos(q.I * 1.3f), MathF.Sin(q.I * 1.3f)) * beside; var o = CallAt(n, q.X + side.X, q.Z + side.Y, q.X + side.X, q.Z + side.Y); if (GuessCall(o).Can) return o;
         }
         return null;
     }

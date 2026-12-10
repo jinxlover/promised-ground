@@ -5,11 +5,11 @@ namespace Dirtside.Sim.Battle;
 
 /// <summary>v0.3.2 (v032-orbit, G01): one call from orbit on its way. On: the slot is used. Stage: <see cref="CallStage"/>. Number: its row in war.json calls; Serial: never reused in a war.
 /// Marker: the body slot of the man pointing it out (-1 none); By: the body whose name its rounds go by (the last man who pointed). X, Z, ToX, ToZ: the stroke (a run's end already at its
-/// fixed length). Mark: seconds pointed so far. StageAt: the battle second the stage began. Lands, Until: battle seconds of the first and last landing. Over: the second the lead craft is
+/// fixed length). Mark: seconds pointed so far. StageAt: the battle second the stage began. Asked: the battle second it was called (overhead.markMost counts from it). Lands, Until: battle seconds of the first and last landing. Over: the second the lead craft is
 /// over the run's start. ReadyWas: the call's cooldown before this one began (given back when it is called off). Paid*: what it cost, given back when called off.</summary>
 internal struct CallSlot
 {
-    public bool On, Ashed; public byte Stage; public int Serial, Number, Marker, By; public float X, Z, ToX, ToZ, Mark, StageAt, Lands, Until, Over, ReadyWas, Yaw;
+    public bool On, Ashed; public byte Stage; public int Serial, Number, Marker, By; public float X, Z, ToX, ToZ, Mark, StageAt, Lands, Until, Over, ReadyWas, Yaw, Asked;
     public int PaidIron, PaidCopper, PaidCoal, PaidFood, PaidSteel, PaidCartridges, PaidShells, PaidRockets;
 }
 
@@ -21,8 +21,6 @@ public sealed partial class BattleSim
 {
     private const string CallOnlyWar = "Only in a war", CallNotOurs = "Not the ship's", CallNotReady = "Not ready", CallTooMany = "Too many calls", CallNeedsResearch = "Needs Research",
         CallOffMap = "Off the map", CallNoRoom = "No room", CallNobody = "Nobody sees it", CallUnknown = "No such call";
-    /// <summary>Seconds "Called off" is shown on the ground.</summary>
-    private const float CallOffShown = 3;
 
     private CallSlot[] _calls = new CallSlot[8];
     /// <summary>Battle second each call is ready again (by its row); sized to war.json calls on first use and grown (kept) if the list grows.</summary>
@@ -87,16 +85,24 @@ public sealed partial class BattleSim
         var len = MathF.Max(10, r.Length); return (o.X, o.Z, o.X + dx / d * len, o.Z + dz / d * len);
     }
 
-    /// <summary>Where a call lands: a disc of its radius, or a run's strip (the craft's spread across, its line along).</summary>
+    /// <summary>Where a call lands: a disc of its ring (<see cref="CallRadius"/>), or a run's strip (the craft's spread across, its line along).</summary>
     private LandMark CallMark(BattleData.CallData r, float x, float z, float toX, float toZ)
     {
-        if (r.Kind != CallKind.Bombing) { var wide = 2 * MathF.Max(0.5f, r.Radius); return new LandMark(new Vector2(x, z), new Vector2(0, 1), wide, wide, 0, MarkShape.Disc); }
+        if (r.Kind != CallKind.Bombing) { var wide = 2 * CallRadius(r); return new LandMark(new Vector2(x, z), new Vector2(0, 1), wide, wide, 0, MarkShape.Disc); }
         Vector2 a = new(x, z), b = new(toX, toZ); var line = b - a; var len = MathF.Max(1, line.Length()); var craft = Math.Max(1, Oh.FlightCraft);
         return new LandMark((a + b) / 2, line / len, (craft - 1) * Oh.FlightGap + 2 * MathF.Max(0.5f, r.Spread), len, 0, MarkShape.Walk);
     }
 
     /// <summary>The reach round a call's mark our men are in danger in (m).</summary>
-    private float CallDanger(BattleData.CallData r) => r.Kind is CallKind.Shelling or CallKind.Bombing ? _d.Burst.Far * MathF.Cbrt(MathF.Max(0.2f, r.Kg)) : Oh.CrushR;
+    private float CallDanger(BattleData.CallData r) => r.Kind is CallKind.Shelling or CallKind.Bombing ? _d.Burst.Far * MathF.Cbrt(MathF.Max(0.2f, r.Kg)) : 0; // a drop: its ring is the crush
+
+    /// <summary>The ring a call lands in (m): a shelling's radius; a drop's crush, overhead.crushR or the drop's own box if wider (nothing lands outside it).</summary>
+    private float CallRadius(BattleData.CallData r)
+    {
+        if (r.Kind is not (CallKind.Supply or CallKind.Weapons)) return MathF.Max(0.5f, r.Radius);
+        var kind = r.Kind == CallKind.Supply ? DropCrateKind(r.Building) : KitCrateKind(r.Building); var d = kind >= 0 ? _d.Buildings[kind] : null;
+        return MathF.Max(0.5f, MathF.Max(Oh.CrushR, d is null ? 0 : MathF.Max(d.HalfWide, d.HalfDeep)));
+    }
 
     /// <summary>The seconds from the call to its first landing.</summary>
     private float CallSeconds(BattleData.CallData r) => Oh.Mark + Oh.MarkerFall + r.Delay;
@@ -184,7 +190,7 @@ public sealed partial class BattleSim
         var (x, z, tx, tz) = Stroke(r, o); var now = _tick * Dt; _callWhy = "";
         _calls[slot] = new CallSlot
         {
-            On = true, Stage = (byte)CallStage.Marking, Serial = ++_callSerial, Number = o.What, Marker = m, By = m, X = x, Z = z, ToX = tx, ToZ = tz, StageAt = now, ReadyWas = _callReady[o.What], Yaw = SkyYawRad,
+            On = true, Stage = (byte)CallStage.Marking, Serial = ++_callSerial, Number = o.What, Marker = m, By = m, X = x, Z = z, ToX = tx, ToZ = tz, StageAt = now, Asked = now, ReadyWas = _callReady[o.What], Yaw = SkyYawRad,
             PaidIron = price.Iron, PaidCopper = price.Copper, PaidCoal = price.Coal, PaidFood = price.Food, PaidSteel = price.Steel, PaidCartridges = price.Cartridges, PaidShells = price.Shells, PaidRockets = price.Rockets,
         };
         _callReady[o.What] = now + MathF.Max(0, r.Cooldown); _callSeen[slot] = -1; _callsMarking++;
@@ -223,7 +229,7 @@ public sealed partial class BattleSim
                     if (!c.Ashed && now >= c.Until) { if (r.Kind is CallKind.Shelling or CallKind.Bombing) AshRing(CallMark(r, c.X, c.Z, c.ToX, c.ToZ)); c.Ashed = true; }
                     if (c.Ashed && now >= CallGone(c, r)) c = default; // a run's craft are drawn from it until they have climbed out
                     break;
-                case CallStage.Off: if (now >= c.StageAt + CallOffShown) c = default; break;
+                case CallStage.Off: if (now >= c.StageAt + MathF.Max(0, Oh.OffShown)) c = default; break;
             }
         }
         _callsMarking = marking;
@@ -240,12 +246,13 @@ public sealed partial class BattleSim
     /// the price and the cooldown given back.</summary>
     private void Marking(int k, ref CallSlot c, BattleData.CallData r, float now)
     {
+        if (now - c.Asked > MathF.Max(1, Oh.MarkMost)) { CallOff(ref c, now); return; } // never pointed out in all that time (men pinned in turn): called off and paid back, its place freed
         if (c.Marker < 0 || !StillSignals(c.Marker, c.X, c.Z))
         {
             var next = Signaller(c.X, c.Z, c.Marker); if (next < 0) { CallOff(ref c, now); return; } c.Marker = next; c.By = next; c.Mark = 0; c.StageAt = now; _callSeen[k] = -1; return;
         }
         if (_callSeen[k] >= _tick - 1) c.Mark += Dt;
-        else if (now - c.StageAt > 6 * MathF.Max(1, Oh.Mark)) // held down too long (fighting at close quarters, ducking): the next man who sees it takes over, or it is called off
+        else if (now - c.StageAt > MathF.Max(1, Oh.MarkHeld)) // held down too long (fighting at close quarters, ducking): the next man who sees it takes over, or it is called off
         {
             var next = Signaller(c.X, c.Z, c.Marker); if (next < 0) { CallOff(ref c, now); return; } c.Marker = next; c.By = next; c.Mark = 0; c.StageAt = now; _callSeen[k] = -1; return;
         }
@@ -312,7 +319,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < _calls.Length && _dangerN < most; k++)
         {
             ref readonly var c = ref _calls[k]; if (!c.On || c.Stage is not ((byte)CallStage.Coming or (byte)CallStage.Landing) || CallRow(c.Number) is not { } r) continue; var until = c.Until + 0.5f; if (now > until) continue; var danger = CallDanger(r) + clear;
-            if (r.Kind != CallKind.Bombing) { var rr = MathF.Max(0.5f, r.Radius) + danger; Danger(c.X, c.Z, rr, rr, MathF.Min(c.Lands, now), until, DangerMark); continue; }
+            if (r.Kind != CallKind.Bombing) { var rr = CallRadius(r) + danger; Danger(c.X, c.Z, rr, rr, MathF.Min(c.Lands, now), until, DangerMark); continue; }
             var mark = CallMark(r, c.X, c.Z, c.ToX, c.ToZ); const int Pieces = 4; var piece = mark.Deep / Pieces; var rp = piece * 0.5f + mark.Wide * 0.5f + danger;
             for (var p = 0; p < Pieces && _dangerN < most; p++) { var at = mark.Mid + mark.Along * ((p + 0.5f) * piece - mark.Deep * 0.5f); Danger(at.X, at.Y, rp, rp, MathF.Min(c.Lands, now), until, DangerMark); }
         }
@@ -366,7 +373,7 @@ public sealed partial class BattleSim
     private void DropLands(ref CallSlot c, BattleData.CallData r)
     {
         var supply = r.Kind == CallKind.Supply; var kind = supply ? DropCrateKind(r.Building) : KitCrateKind(r.Building); var by = (uint)c.By < (uint)FirstBug ? c.By : 0; var d = kind >= 0 ? _d.Buildings[kind] : null;
-        Crush(c.X, c.Z, MathF.Max(Oh.CrushR, d is null ? 0 : MathF.Max(d.HalfWide, d.HalfDeep)), by, 0.5f);
+        Crush(c.X, c.Z, CallRadius(r), by, 0.5f);
         _h.Add(new Happening(HappeningKind.Dropped, 0.5f, -1, -1, 0, c.X, c.Z, 0, default, d is null ? 2 : 2 * MathF.Max(d.HalfWide, d.HalfDeep)));
         if (kind < 0 || Place(kind, c.X, c.Z, c.Yaw, 1) is not { } s) { DropsLost++; return; } // a war's building list full: the drop is lost (it can't happen below WarState.Most)
         s.Known = true; s.Version++;
@@ -376,7 +383,7 @@ public sealed partial class BattleSim
             s.Has[(int)Good.Rockets] += Math.Min(CrateRoom(Good.Rockets), Math.Max(0, c.PaidRockets)); return;
         }
         s.KitCount = new int[_d.Kits.Length]; s.KitAll = 0; s.FitSquad = -1; s.FitPart = 0;
-        if (r.Kits is { } kits) foreach (var name in kits) { var k = KitNumber(name); if (k < 0 || !Unlocked(_d.Kits[k].Needs)) continue; var sets = Math.Max(1, r.Sets); s.KitCount[k] += sets; s.KitAll += sets; }
+        if (r.Kits is { } kits) foreach (var name in kits) { var k = KitNumber(name); if (k < 0 || !Unlocked(_d.Kits[k].Needs)) continue; var sets = Math.Max(1, r.Sets); s.KitCount[k] += sets; s.KitAll += sets; } // KitAll: the sets packed, kept; KitCount: what is left
     }
 
     /// <summary>Drops lost because the war's building list was full (for checks).</summary>
@@ -400,8 +407,8 @@ public sealed partial class BattleSim
         if (_w is not { } w || _tick % 5 != 3) return; var step = 5 * Dt;
         foreach (var s in w.Buildings)
         {
-            if (s.Side != Side.Humans || !s.Stands || s.KitAll <= 0 || s.KitCount.Length == 0) continue; var d = KindOf(s); if (d.Does != Purpose.KitCrate) continue; var row = KitCrateRow(); var fit = row?.FitSeconds ?? 8;
-            var reach = MathF.Max(d.HalfWide, d.HalfDeep) + MathF.Max(0, d.Reach);
+            if (s.Side != Side.Humans || !s.Stands || s.KitCount.Length == 0 || KitLeft(s) <= 0) continue; var d = KindOf(s); if (d.Does != Purpose.KitCrate) continue; var row = KitCrateRow(); var fit = row?.FitSeconds ?? 8;
+            var reach = MathF.Max(d.HalfWide, d.HalfDeep) + MathF.Max(0, row?.Reach ?? 0); // the weapon drop's own reach (war.json calls), from the rack's side
             if ((uint)s.FitSquad >= (uint)Infantry || !KitSquadNear(s, _squads[s.FitSquad], reach) || FirstKitFor(s, _squads[s.FitSquad]) < 0)
             {
                 if ((uint)s.FitSquad < (uint)Infantry && !KitSquadNear(s, _squads[s.FitSquad], reach * 3) || (uint)s.FitSquad < (uint)Infantry && FirstKitFor(s, _squads[s.FitSquad]) < 0) { s.FitSquad = -1; s.FitPart = 0; } // gone far, or can't take any more: another may come
@@ -411,7 +418,7 @@ public sealed partial class BattleSim
                 if (best < 0) continue; s.FitSquad = best; s.FitPart = 0;
             }
             var sq = _squads[s.FitSquad]; s.FitPart += step / MathF.Max(0.5f, fit); if (s.FitPart < 1) continue;
-            var kit = FirstKitFor(s, sq); if (kit >= 0) { Fit(sq, kit); s.KitCount[kit]--; s.KitAll--; s.Version++; } s.FitSquad = -1; s.FitPart = 0;
+            var kit = FirstKitFor(s, sq); if (kit >= 0) { Fit(sq, kit); s.KitCount[kit]--; s.Version++; } s.FitSquad = -1; s.FitPart = 0;
         }
     }
 
@@ -429,11 +436,11 @@ public sealed partial class BattleSim
 
     partial void KitFull(Structure s, BattleData.BuildingData d, bool seen, ref int room, ref int full)
     {
-        if (d.Does != Purpose.KitCrate) return; room = Math.Max(1, KitPacked(s)); full = seen ? room : Math.Max(0, s.KitAll);
+        if (d.Does != Purpose.KitCrate) return; room = Math.Max(1, s.KitAll); full = seen ? room : Math.Min(room, KitLeft(s));
     }
 
-    /// <summary>How many sets the rack held when it landed (its row's kits known then are not kept: the sets left plus those fitted, never below what is left).</summary>
-    private int KitPacked(Structure s) { var r = KitCrateRow(); var each = Math.Max(1, r?.Sets ?? 1); var kinds = r?.Kits?.Length ?? 1; return Math.Max(s.KitAll, each * kinds); }
+    /// <summary>The sets still in the rack (KitAll is what it held when it landed: only the kits researched then).</summary>
+    private static int KitLeft(Structure s) { var n = 0; foreach (var k in s.KitCount) n += Math.Max(0, k); return n; }
 
     // ---- For the picture and the window
 
