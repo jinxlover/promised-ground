@@ -215,7 +215,7 @@ public sealed partial class BattleSim
         var was = Through(side);
         try
         {
-            var g = build.Force ? CanImprove(build) : side == Side.Bugs && GrowKind(build.What) ? CanGrow(build) : CanBuild(build, -1);
+            var g = build.Force ? CanImprove(build) : side == Side.Bugs && GrowKind(build.What) ? CanGrow(build) : side == Side.Bugs && GrowthKind(build.What) ? CanGrowWork(build) /* v0.3.3 (v033-ages) */ : CanBuild(build, -1);
             if (!g.Can && g.Blocker >= 0 && Find(g.Blocker) is { } s && s.Side != side && Unfound(s)) return g with { Can = true, Why = "", Blocker = -1 }; // its own fog: the order is checked again when given
             return g;
         }

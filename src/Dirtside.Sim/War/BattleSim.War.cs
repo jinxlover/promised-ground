@@ -220,13 +220,13 @@ public sealed partial class BattleSim
     /// <summary>The place of the ruin that goes first when the war is full: an outline given up before one that stood, the older before the newer. Never a headquarters. -1: none.</summary>
     private int OldestRuin()
     {
-        var w = _w!; var best = -1; for (var k = 0; k < w.Buildings.Count; k++) { var s = w.Buildings[k]; if (!s.Ruin || s == w.Ship || s == w.Hive) continue; if (best < 0) { best = k; continue; } var b = w.Buildings[best]; if ((s.Built < 1) != (b.Built < 1) ? s.Built < 1 : s.Number < b.Number) best = k; } return best;
+        var w = _w!; var best = -1; for (var k = 0; k < w.Buildings.Count; k++) { var s = w.Buildings[k]; if (!s.Ruin || s == w.Ship || s == w.Hive || IsSection(s) /* v0.3.3 (v033-ages): a section's ruin stays */) continue; if (best < 0) { best = k; continue; } var b = w.Buildings[best]; if ((s.Built < 1) != (b.Built < 1) ? s.Built < 1 : s.Number < b.Number) best = k; } return best;
     }
 
     /// <summary>Build 5 (buildings-wire W4): the place of a ruin that has faded away (war.json ruins.fade seconds after it fell): it is gone, its place free. Never a headquarters. -1: none.</summary>
     private int FadedRuin() { var w = _w!; for (var k = 0; k < w.Buildings.Count; k++) if (RuinGone(w.Buildings[k])) return k; return -1; }
     /// <summary>Build 5 (buildings-wire W4): how far a ruin has faded, 0 just fallen .. 1 gone; 0 for anything standing and for the headquarters, whose ruins stay (the war is over).</summary>
-    private float RuinAge(Structure s) => !s.Ruin || s.RuinAt == -1 || s == _w!.Ship || s == _w.Hive ? 0 : _d.Ruins.Fade <= 0 ? 1 : Math.Clamp((_tick - s.RuinAt) * Dt / _d.Ruins.Fade, 0, 1);
+    private float RuinAge(Structure s) => !s.Ruin || s.RuinAt == -1 || s == _w!.Ship || s == _w.Hive || IsSection(s) /* v0.3.3 (v033-ages): a fallen section never fades, a grey monument */ ? 0 : _d.Ruins.Fade <= 0 ? 1 : Math.Clamp((_tick - s.RuinAt) * Dt / _d.Ruins.Fade, 0, 1);
     /// <summary>owed-rules review: the RuinAt of a ruin that is gone at once (taken down quietly, or never finished): faded long before any tick of the war. -1 stays "not fallen".</summary>
     private const int LongFaded = int.MinValue / 2;
     private bool RuinGone(Structure s) => s.Ruin && RuinAge(s) >= 1;

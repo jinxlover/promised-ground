@@ -73,5 +73,5 @@ public sealed partial class BattleData
     public sealed record GrowthsData(float Again = 300, float Reserve = 200, GrowthRow[]? Rows = null);
     /// <summary>One growth: Building: its war.json kind; Dead: bodies carried home (either side, all war) before it may be put down; Room: bugs more the Great Comb's place holds while it
     /// stands; Warrens: tall warrens put down in the Comb's ring when it first stands; At: m from the Great Comb it is put (least, most).</summary>
-    public sealed record GrowthRow(string Building = "", int Dead = 0, int Room = 1000, int Warrens = 2, float[]? At = null);
+    public sealed record GrowthRow(string Building = "", int Dead = 0, int Room = 1000, int Warrens = 2, float[]? At = null, /* v0.3.3 (v033-ages): its label, so the settings (F1) can name its numbers */ string Name = "");
 }

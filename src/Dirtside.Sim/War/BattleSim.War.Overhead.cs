@@ -69,7 +69,7 @@ public sealed partial class BattleSim
     {
         price = default; if (_w is null) return CallOnlyWar; if (BugEyes) return CallNotOurs; if (CallRow(n) is not { } r) return CallUnknown; SizeCalls(); price = CallPrice(r);
         if (_callReady[n] > _tick * Dt) return CallNotReady; var on = 0; foreach (ref readonly var c in _calls.AsSpan()) if (c.On && c.Stage != (byte)CallStage.Off) on++; if (on >= Math.Clamp(Oh.Most, 1, _calls.Length)) return CallTooMany;
-        if (r.Kind == CallKind.Weapons && !AnyKitKnown(r)) return CallNeedsResearch;
+        if (r.Kind == CallKind.Weapons && !AnyKitKnown(r)) return CallNeedsResearch; if (!Unlocked(r.Needs)) return CallNeedsResearch; // v0.3.3 (v033-ages): a call behind its age (orbital shelling: age_3)
         for (var g = 1; g < WarState.Goods; g++) if (price[(Good)g] > 0 && Stored(Side.Humans, (Good)g) < price[(Good)g]) return NotEnough[g];
         return "";
     }
