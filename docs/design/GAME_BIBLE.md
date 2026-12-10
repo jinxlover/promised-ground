@@ -1015,9 +1015,20 @@ The humans mend their men to send them back; the bugs heal what can be healed, a
 
 ### 8.32 v0.3.2 (workers): labourers by hand, the crew number, carry here, idle labourers, the Mend box, research that keeps its progress, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+*The owner (10 December 2026): "Classic base builder RTS games like Age of Empires for the resources and builders". No new models: labourers keep their own (8 above), their clips and the goods' carried models.*
 
 | What | Striking shape | Why (the problem it solves) | Price |
 |---|---|---|---|
+| **Labourers sent by hand** (rules) | A labourer walks to the job the player points at and stays at it: a site's crew, a store's carrier, an outline's builder, a wreck's clearer, or a man waiting where he was put | A base builder's player chooses where the hands go; the automatic share alone left a stalled mine empty and a forward depot unstocked | A hand-set man is lost to the automatic share and keeps at a stalled job until told; he builds at a quarter of an Engineer |
+| **Crew number on a site** (- and +) | "Labourers 3 of 5" on the building's panel, with - and + beside it | Put the colony's hands where they matter now | Fewer hands, slower work; more hands, fewer left to carry |
+| **Carry here** (rules) | Labourers ferry loads to one chosen store, then wait beside it | Stock a forward depot before the line moves up | Carriers walk the open ground; one shot drops his load where he fell |
+| **Carriers show their load** | Each labourer's card shows the good's own picture and how many while he carries; the hover says "Hauling 10 iron" | See what is moving and where the colony's goods are | None |
+| **Idle labourers** `idle.labourers` | Two knit caps over pale smocks, a sack set down beside them, the waiting clock; a count beside it | Find hands with nothing to do at once (the "/" key had no reader) | None |
+| **Back to work** `order.work` | A knit cap over an arrow that turns back on itself | Give hand-set labourers back to the automatic share | None |
+| **Mend box** `order.mend` | A cracked wall plate with a riveted iron patch, a hammer across it | Mend a battered line of buildings in one stroke | Iron for every mend; the teams walk out of their reach to do it |
+| **Research keeps its progress** (rules) | A waiting research keeps its bar in the queue | Reordering the queue must not throw work away | Its goods stay spent while it waits |
+
+The colony spends its labourers by hand as it spends shells: a man kept at a stalled mine because he was told, a carrier sent across open ground to a depot at the front. The plates are patched again and again, grey on grey, and every patch costs iron. Nothing is said.
 
 ### 8.33 v0.3.2 (field): land mines, the fall-back flag, flares, the depot running short, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.2 contract (`E:/Dirtside-data/v032-prep/contract.md`): the track named fills its own table and nothing else in the register.*

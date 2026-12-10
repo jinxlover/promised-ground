@@ -1,0 +1,1 @@
+# v0.3.2 (v032-workers): no new file the game opens. The icon sheet (assets/ui/icons/atlas.*) and data/interface.json are already listed.
