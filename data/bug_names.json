@@ -146,5 +146,47 @@
   "map.sky": "Fire from above",
   "button.summon": "Summon",
   "why.nobeadle": "No Beadle free",
-  "why.soon": "Summoned lately"
+  "why.soon": "Summoned lately",
+
+  "kind.lych": "Lych",
+  "count.lychs": "Lychs",
+  "count.below": "below",
+  "button.lych": "Grow a Lych",
+  "button.pit": "Lie in wait",
+  "why.pits": "Not learnt yet",
+  "why.nolych": "No Lych free",
+  "why.ground": "Not there",
+  "lesson.pits": "Lychs",
+
+  "kind.verger": "Verger",
+  "lesson.hill": "Vergers",
+  "button.verger": "Verger",
+  "place.verger": "Verger household",
+  "count.vergers": "Vergers",
+  "why.hill": "Needs Vergers first",
+
+  "kind.mourner": "Mourner",
+  "count.mourners": "Mourners",
+  "button.flight": "Mourners",
+  "lesson.sky": "Mourners",
+  "place.flight": "Flight",
+  "doing.bombing": "Bombing",
+  "doing.flying": "Flying",
+  "why.sky": "Needs Mourners first",
+
+  "place.turning": "Turning place",
+  "place.hearth": "Hearth",
+  "place.moulting": "Moulting hall",
+  "count.growth": "Growth",
+  "count.growth.short": "Grw",
+  "panel.growth": "Growth",
+  "panel.dead": "Dead home",
+  "panel.next": "Next",
+  "why.growth": "Grow the one before first",
+  "why.dead": "Not enough dead home",
+  "why.growing": "Growing already",
+  "why.ring": "Too far from the Great Comb",
+  "lessonwhy.6": "Needs the {x}",
+
+  "strip.full": "brimming"
 }

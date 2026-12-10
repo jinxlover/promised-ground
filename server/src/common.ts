@@ -23,7 +23,7 @@ export interface Env {
 export const N = online;
 
 /** Wire.Protocol in the game. */
-export const PROTOCOL = 3; // v0.3.2 (contract): the game's Wire.Protocol
+export const PROTOCOL = 4; // v0.3.3 (contract): the game's Wire.Protocol (v0.3.2 was 3)
 
 // Numbers the server alone uses, written in docs/ONLINE.md as words rather than data keys.
 /** "full": more than this many sockets in one lobby (docs/ONLINE.md section 4). */
