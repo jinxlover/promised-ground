@@ -91,6 +91,9 @@ public sealed class LoopSet
 /// Over that, chitter from the nearest bugs only (a few a second, close, zoomed in), which stops for a moment when one of them dies
 /// nearby: they notice. Under bug land, the link tone at the nearest towers, the Hive and the Psybugs that carry it; when a link is lost,
 /// its tone fades away. Bug deaths are quiet, and when many die together one mass take stands for them all (PlaySound sends those).
+/// v0.3.1 (plan 04): the chitter comes at most swarm.chitterPerSecond a second, never again within its cooldown near the same place (bug_chitter
+/// "cooldown"; the mixer also rests each take, "takeCooldown"). v0.3.1 (plan 07): while a big bug braces for a charge, no chitter comes from within
+/// hooks.braceHush metres of it: the silence is the warning (a fixed list of at most 64 bracing bugs a tick).
 /// Fed one body at a time by PlaySound's single pass over the bodies; nothing is allocated per tick.
 /// </summary>
 public sealed class PlayBugSound
@@ -104,6 +107,10 @@ public sealed class PlayBugSound
     private double _cx, _cz, _cell, _now; private Listener _ears;
     private float _budget; private double _quietUntil;
     private int _seen; private double _pickX, _pickZ; private bool _picked;
+    // v0.3.1: the chitter's cooldown near the same place; bugs bracing for a charge this tick and the last (x, z), at most 64 each.
+    private readonly Rests _rests = new(32);
+    private const int BracesMost = 64;
+    private Vector2[] _braceNow = new Vector2[BracesMost], _braceWas = new Vector2[BracesMost]; private int _braceNowN, _braceWasN;
     // Link sources: the nearest few, kept sorted by distance.
     private readonly long[] _linkKey; private readonly Vector3[] _linkAt; private readonly float[] _linkD; private int _linkN;
 
@@ -128,6 +135,21 @@ public sealed class PlayBugSound
         _cell = Math.Clamp((ears.Position.Y - groundUnderEars) * 0.8, _k.SwarmCellLeast, _k.SwarmCellMost);
         Array.Clear(_count); Array.Clear(_sumX); Array.Clear(_sumZ);
         _seen = 0; _picked = false; _linkN = 0;
+        (_braceNow, _braceWas) = (_braceWas, _braceNow); _braceWasN = _braceNowN; _braceNowN = 0;
+    }
+
+    /// <summary>v0.3.1 (plan 07): a big bug braces for a charge here: the chitter near it stops (from the next tick's pick on, and this tick's chitter if it is near).</summary>
+    public void Brace(double x, double z)
+    {
+        if (_braceNowN < BracesMost) _braceNow[_braceNowN++] = new Vector2((float)x, (float)z);
+    }
+
+    /// <summary>Within hooks.braceHush metres of a bracing bug in the list <paramref name="at"/>.</summary>
+    private bool Hushed(double x, double z, Vector2[] at, int n)
+    {
+        var r2 = _k.BraceHush * _k.BraceHush;
+        for (var i = 0; i < n; i++) { var dx = (float)x - at[i].X; var dz = (float)z - at[i].Y; if (dx * dx + dz * dz <= r2) return true; }
+        return false;
     }
 
     /// <summary>One living bug (not a building).</summary>
@@ -136,7 +158,7 @@ public sealed class PlayBugSound
         var gx = (int)Math.Floor((b.X - _cx) / _cell + _g / 2.0); var gz = (int)Math.Floor((b.Z - _cz) / _cell + _g / 2.0);
         if ((uint)gx < (uint)_g && (uint)gz < (uint)_g) { var i = gz * _g + gx; _count[i]++; _sumX[i] += b.X; _sumZ[i] += b.Z; }
         var dx = b.X - _cx; var dz = b.Z - _cz;
-        if (dx * dx + dz * dz <= _s.ChitterWithin * _s.ChitterWithin && _random.Next(++_seen) == 0) { _pickX = b.X; _pickZ = b.Z; _picked = true; } // one of the near ones, each as likely
+        if (dx * dx + dz * dz <= _s.ChitterWithin * _s.ChitterWithin && !Hushed(b.X, b.Z, _braceWas, _braceWasN) && _random.Next(++_seen) == 0) { _pickX = b.X; _pickZ = b.Z; _picked = true; } // one of the near ones, each as likely (none hushed by a brace)
     }
 
     /// <summary>Something that carries the hive's link (a tower, the Hive, a Psybug). Key: different for every source.</summary>
@@ -171,10 +193,12 @@ public sealed class PlayBugSound
         _links.End(_out);
         if (_ears.Zoom > _s.ChitterMaxZoom || _now < _quietUntil) { _budget = 0; return; }
         _budget = MathF.Min(_budget + _s.ChitterPerSecond * dt, 2f);
-        if (_budget < 1f || !_picked) return;
+        if (_budget < 1f || !_picked || Hushed(_pickX, _pickZ, _braceNow, _braceNowN)) return;
+        var at = new Vector3((float)_pickX, sim.Ground(_pickX, _pickZ) + 0.4f, (float)_pickZ);
+        if (_rests.Resting(_chitter, _now, at, MathF.Max(AudioData.Current.MergeMetres, Vector3.Distance(at, _ears.Position) * AudioData.Current.MergeShare))) return; // v0.3.1 (plan 04): too soon here
         _budget -= 1f;
-        var c = _one[0]; c.Def = _chitter; c.Time = (float)_now; c.Position = new Vector3((float)_pickX, sim.Ground(_pickX, _pickZ) + 0.4f, (float)_pickZ); c.Seed = _random.Next(); c.GainDb = 0; c.Pitch = 1;
-        _out.Add(_one); Chitters++;
+        var c = _one[0]; c.Def = _chitter; c.Time = (float)_now; c.Position = at; c.Seed = _random.Next(); c.GainDb = 0; c.Pitch = 1;
+        _out.Add(_one); Chitters++; _rests.Played(_chitter, _now, at);
     }
 
     public void StopAll() { _beds.StopAll(_out); _links.StopAll(_out); }

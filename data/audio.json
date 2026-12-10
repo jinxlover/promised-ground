@@ -1,5 +1,5 @@
 {
-  "_": "Sound (Build 4, M-audio.md). Levels in dB, pitch in semitones (+-), times in seconds, distances in metres. The owner may change any of it. 'sounds' are the live game's groups: 'takes' (or 'layers', each picked on its own) name bank groups; every group now has real takes cut from CC0 recordings (tools/audio/make_takes.py, assets/CREDITS.md); a 'fallback' (and 'farFallback') group, where one is given, plays only while a group has no takes, by itself, per group. 'waiting' (Build 5) lists sounds whose new takes wait for the owner's yes on the listening board: until their groups are in the bank they play nothing; every other sound must have its takes. The owner's board picks are applied by tools/audio/apply_votes.py. 'class' 0 is never stolen ... 4 gives way first. 'scene' is the film viewer's table (the old SoundTable.cs). The game reads this file beside the assets when it is there, otherwise the copy built into the program.",
+  "_": "Sound (Build 4, M-audio.md). Levels in dB, pitch in semitones (+-), times in seconds, distances in metres. The owner may change any of it. 'sounds' are the live game's groups: 'takes' (or 'layers', each picked on its own) name bank groups; every group now has real takes cut from CC0 recordings (tools/audio/make_takes.py, assets/CREDITS.md); a 'fallback' (and 'farFallback') group, where one is given, plays only while a group has no takes, by itself, per group. 'waiting' (Build 5) lists sounds whose new takes wait for the owner's yes on the listening board: until their groups are in the bank they play nothing; every other sound must have its takes. The owner's board picks are applied by tools/audio/apply_votes.py. 'class' 0 is never stolen ... 4 gives way first. 'scene' is the film viewer's table (the old SoundTable.cs). The game reads this file beside the assets when it is there, otherwise the copy built into the program. v0.3.1 (plan 04, the owner: bug sounds too recurrent): a sound's 'cooldown' is the least seconds before it plays again near the same place (voices.mergeMetres, or voices.mergeShare of the distance to the ears); 'takeCooldown' is how long each of its takes rests after it played before it may be picked again; when every take still rests, a sound with 'mustPlay' plays the take that has rested longest, any other plays nothing. The v0.3.1 sounds of the Medbug (plan 06) and the bug melee (plan 07) wait in 'waiting' (silent) until the owner keeps takes on the v0.3.1 listening board; tools/audio/apply_v031.py then puts the kept takes in.",
   "master": 5,
   "menuDuck": 0.45,
   "speedOfSound": 343,
@@ -71,7 +71,7 @@
   },
   "swarm": {
     "grid": 3,
-    "chitterPerSecond": 6,
+    "chitterPerSecond": 3,
     "chitterWithin": 40,
     "chitterMaxZoom": 0.5,
     "deathsPerTick": 3,
@@ -121,9 +121,18 @@
     "orderEvery": 0.12,
     "swarmDbMost": 24,
     "engineIdleDb": -5,
-    "distantFade": 4
+    "distantFade": 4,
+    "_v031": "v0.3.1 (plans 04, 06, 07): braceHush: metres round a big bug bracing for a charge in which the chitter stops; chargeStride: metres between a charging big bug's footfalls (so their beat follows its real speed); shakeEvery: seconds between a mauling bug's shakes; strikeNear: metres from a man losing a part within which a striking Blade bug or Biter counts as the one that did it; a vehicle sliding sideways faster than scrapeSpeed m/s (or moving at all on its side or roof) scrapes: scrapes at once, within scrapeWithin m, full at scrapeFull m/s.",
+    "braceHush": 20,
+    "chargeStride": 2.4,
+    "shakeEvery": 0.7,
+    "strikeNear": 3.5,
+    "scrapeSpeed": 1.5,
+    "scrapes": 3,
+    "scrapeWithin": 150,
+    "scrapeFull": 6
   },
-  "waiting": [],
+  "waiting": ["chrism_spit", "chrism_skitter", "charge_rumble", "charge_run", "charge_hit", "skid", "maul_bite", "maul_shake", "blade_slash", "blade_rip", "biter_snip", "rifle_snap", "vehicle_tip", "vehicle_scrape"],
   "sounds": {
     "laser_rifle": {"takes": "laser_rifle_pick", "far": "laser_rifle_far_pick", "cat": "weapons", "db": -12, "ref": 8, "max": 6, "class": 2},
     "laser_gun": {"takes": "laser_gun_pick", "far": "laser_gun_far_pick", "cat": "weapons", "db": -11, "ref": 10, "max": 6, "class": 2},
@@ -135,14 +144,28 @@
     "bolt_hit_ground": {"takes": "bolt_hit_ground_pick", "cat": "debris", "db": -13, "ref": 5, "max": 6, "class": 4},
     "cartridge_out": {"takes": "cartridge_out_pick", "cat": "footsteps", "db": -24, "ref": 3, "max": 6, "class": 4},
     "cartridge_in": {"takes": "cartridge_in_pick", "cat": "footsteps", "db": -24, "ref": 3, "max": 6, "class": 4},
-    "kill_tear": {"takes": "kill_tear_pick", "cat": "bugs", "db": -14, "ref": 8, "max": 6, "class": 3},
-    "kill_crunch": {"takes": "kill_crunch_pick", "cat": "bugs", "db": -14, "ref": 8, "max": 6, "class": 3},
+    "kill_tear": {"takes": "kill_tear_pick", "cat": "bugs", "db": -14, "ref": 8, "max": 6, "class": 3, "cooldown": 2, "takeCooldown": 2},
+    "kill_crunch": {"takes": "kill_crunch_pick", "cat": "bugs", "db": -14, "ref": 8, "max": 6, "class": 3, "cooldown": 2, "takeCooldown": 2, "mustPlay": true},
     "vehicle_engine": {"takes": "vehicle_engine_pick", "cat": "vehicles", "db": -14, "ref": 10, "loop": true},
     "vehicle_tracks": {"takes": "vehicle_tracks_pick", "cat": "vehicles", "db": -16, "ref": 10, "loop": true},
     "vehicle_springs": {"takes": "vehicle_springs_pick", "cat": "vehicles", "db": -20, "ref": 6, "max": 6, "class": 4},
     "wire_cut": {"takes": "wire_cut_pick", "cat": "debris", "db": -18, "ref": 6, "max": 6, "class": 4},
     "spotlight_on": {"takes": "spotlight_on_pick", "cat": "debris", "db": -16, "ref": 12, "max": 6, "class": 4},
-    "tunnel_burrow": {"takes": "tunnel_burrow_pick", "cat": "bugs", "db": -12, "ref": 20, "max": 6, "class": 3},
+    "tunnel_burrow": {"takes": "tunnel_burrow_pick", "cat": "bugs", "db": -12, "ref": 20, "max": 6, "class": 3, "cooldown": 3, "takeCooldown": 2},
+    "chrism_spit": {"takes": "chrism_spit_pick", "cat": "bugs", "db": -18, "ref": 5, "max": 4, "class": 3, "cooldown": 1, "takeCooldown": 3},
+    "chrism_skitter": {"takes": "chrism_skitter_pick", "cat": "bugs", "db": -22, "ref": 4, "max": 3, "class": 3, "cooldown": 2, "takeCooldown": 2},
+    "charge_rumble": {"takes": "charge_rumble_pick", "cat": "bugs", "db": -8, "ref": 25, "max": 3, "class": 2, "cooldown": 1.5, "takeCooldown": 2, "mustPlay": true},
+    "charge_run": {"takes": "charge_run_pick", "cat": "bugs", "db": -14, "ref": 12, "max": 4, "class": 3, "cooldown": 0.3, "takeCooldown": 0.8},
+    "charge_hit": {"takes": "charge_hit_pick", "cat": "bugs", "db": -12, "ref": 10, "max": 4, "class": 2, "cooldown": 0.25, "takeCooldown": 2},
+    "skid": {"takes": "skid_pick", "cat": "bugs", "db": -16, "ref": 10, "max": 3, "class": 3, "cooldown": 1, "takeCooldown": 2},
+    "maul_bite": {"takes": "maul_bite_pick", "cat": "bugs", "db": -14, "ref": 8, "max": 4, "class": 3, "cooldown": 0.4, "takeCooldown": 2, "mustPlay": true},
+    "maul_shake": {"takes": "maul_shake_pick", "cat": "bugs", "db": -18, "ref": 8, "max": 3, "class": 3, "cooldown": 0.5, "takeCooldown": 2},
+    "blade_slash": {"takes": "blade_slash_pick", "cat": "bugs", "db": -20, "ref": 6, "max": 6, "class": 3, "cooldown": 0.25, "takeCooldown": 2},
+    "blade_rip": {"takes": "blade_rip_pick", "cat": "bugs", "db": -15, "ref": 8, "max": 4, "class": 3, "cooldown": 0.5, "takeCooldown": 2},
+    "biter_snip": {"takes": "biter_snip_pick", "cat": "bugs", "db": -21, "ref": 5, "max": 6, "class": 3, "cooldown": 0.25, "takeCooldown": 2},
+    "rifle_snap": {"takes": "rifle_snap_pick", "cat": "debris", "db": -16, "ref": 6, "max": 4, "class": 3, "cooldown": 0.5, "takeCooldown": 2, "mustPlay": true},
+    "vehicle_tip": {"takes": "vehicle_tip_pick", "cat": "vehicles", "db": -6, "ref": 15, "max": 3, "class": 1, "cooldown": 1, "takeCooldown": 2, "mustPlay": true},
+    "vehicle_scrape": {"takes": "vehicle_scrape_pick", "cat": "vehicles", "db": -12, "ref": 10, "loop": true, "fadeOut": 0.4},
     "bolt_pass": {"takes": "bolt_pass_pick", "cat": "debris", "db": -16, "ref": 4, "max": 6, "class": 4},
     "sleeve_cool": {"takes": "sleeve_cool_pick", "cat": "footsteps", "db": -26, "ref": 3, "max": 4, "class": 4},
     "rifle": {
@@ -254,7 +277,9 @@
       "pitch": 2.0,
       "vol": 3.0,
       "max": 4,
-      "class": 3
+      "class": 3,
+      "cooldown": 0.25,
+      "takeCooldown": 2
     },
     "bug_chitter": {
       "takes": "bug_chitter_pick",
@@ -264,7 +289,9 @@
       "pitch": 2.0,
       "vol": 3.0,
       "max": 6,
-      "class": 3
+      "class": 3,
+      "cooldown": 4,
+      "takeCooldown": 8
     },
     "bug_death": {
       "takes": "bug_death_pick",
@@ -274,7 +301,10 @@
       "pitch": 1.5,
       "vol": 2.5,
       "max": 4,
-      "class": 3
+      "class": 3,
+      "cooldown": 0.5,
+      "takeCooldown": 2,
+      "mustPlay": true
     },
     "bug_death_mass": {
       "takes": "bug_death_mass_pick",

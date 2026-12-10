@@ -65,6 +65,13 @@ public sealed class PlaySound : IDisposable
 /// where we watch swells wetly (bugGrow). Sounds whose new takes still wait for the owner's yes (data/audio.json "waiting") are wired but play nothing.</item>
 /// <item>Bodies, in one pass: the swarm and its chitter and links (<see cref="PlayBugSound"/>), engines of the nearest vehicles by speed,
 /// the shovels of the nearest diggers.</item>
+/// <item>v0.3.1 (v031-audio; plans 04, 06, 07; contract 5.4), from acts and happenings only: a Medbug's spit (Salve) and its claws as it climbs on (Board);
+/// a big bug's charge: the rumble as it braces (the chitter round it stops), its footfalls by its real pace, the bodies it strikes, its skid; a big bug
+/// mauling a man: each bite that tears (PartOff on a man it holds) and its shakes; the Blade bug's slash and rip, the Biter's snip, a rifle snapped;
+/// a truck going over (Tip past a right angle or a half turn) and scraping as it slides; kill_tear on a part a bug tears off, kill_crunch on a kill
+/// move's kill beat; tunnel_burrow when a Tunnel bug goes under or comes up. At gore Off the tearing sounds play hit_body. Every bug sound rests
+/// (data/audio.json "cooldown", "takeCooldown"; the mixer refuses the rest). New sounds still "waiting" for the owner's yes play nothing, or what
+/// played before them.</item>
 /// <item>Shells in flight (<see cref="BattleSim.CopyShells"/>): the incoming sound before they land. Rockets: a flight loop from ignition to end.</item>
 /// <item>The war's buildings: furnaces hum while they work.</item>
 /// <item>Far fighting: the distant battle bed. The interface: a click per press, an answer per order (read from the battle's recording).</item>
@@ -76,7 +83,9 @@ public sealed class Hearing
 {
     private const float Dt = 1f / ISimView.TicksPerSecond;
     private enum Need : byte { None, Hit, Death }
-    private sealed class Slot { public readonly Cue Cue = new(AudioData.Current.Sound("rifle"), 0, Vector3.Zero, 0, "battle"); public float Loud; public bool Used; public int Body; public Need Need; }
+    private sealed class Slot { public readonly Cue Cue = new(AudioData.Current.Sound("rifle"), 0, Vector3.Zero, 0, "battle"); public float Loud; public bool Used; public int Body; public Need Need;
+        /// <summary>v0.3.1: the happening it came from (its kind, Other and What), so the bodies decide which of the new sounds it is.</summary>
+        public HappeningKind Kind; public int Other; public ushort What; }
 
     private readonly ISoundOut _out; private readonly SoundBank _bank; private readonly HookData _k; private readonly DuckData _duck; private readonly SwarmData _swarmData;
     private readonly Slot[] _shots, _blasts, _hits, _debris, _deaths, _misc;
@@ -89,6 +98,11 @@ public sealed class Hearing
     /// out and a new one in. Their takes wait for the owner's yes on the sound board (audio.json "waiting"): until then a laser shot plays today's rifle or machine gun, the rest nothing.</summary>
     private readonly SoundDef[] _lasers; private readonly SoundDef _boltFlesh, _boltIron, _boltGround, _cartridgeOut;
     private readonly PlayBugSound _bugs;
+    /// <summary>v0.3.1 (v031-audio): the new sounds, each null while it waits for the owner's yes (data/audio.json "waiting"); kill_tear, kill_crunch and tunnel_burrow
+    /// (made in v0.1.2, never played until now) are wired too.</summary>
+    private readonly SoundDef? _chrismSpit, _chrismSkitter, _chargeRumble, _chargeRun, _chargeHit, _skid, _maulBite, _maulShake, _bladeSlash, _bladeRip, _biterSnip, _rifleSnap,
+        _vehicleTip, _vehicleScrape, _killTear, _killCrunch, _tunnelBurrow;
+    private readonly LoopSet? _scrapeLoops;
     private readonly LoopSet _engines, _machines, _fires, _far, _rocketLoops, _ploughLoops, _heaveLoops;
     private int _seed;
     /// <summary>The last time (battle seconds) a shot or a blast was heard: the soundtrack's "fighting" outside a war.</summary>
@@ -97,12 +111,25 @@ public sealed class Hearing
     public Listener Ears { get; set; }
     public PlayBugSound Bugs => _bugs;
     /// <summary>Loops kept now (checks).</summary>
-    public int Loops => _bugs.Loops + _engines.Count + _machines.Count + _fires.Count + _far.Count + _rocketLoops.Count + _ploughLoops.Count + _heaveLoops.Count;
+    public int Loops => _bugs.Loops + (_scrapeLoops?.Count ?? 0) + _engines.Count + _machines.Count + _fires.Count + _far.Count + _rocketLoops.Count + _ploughLoops.Count + _heaveLoops.Count;
 
     // Bodies whose side decides the sound (hits, torn parts, deaths): ids wanted this tick and what was found.
     private readonly int[] _wantId; private readonly Side[] _wantSide; private int _wantN;
     // Per kind of body or place, worked out when the kinds change.
     private int _kindsSeen = -1; private SoundDef?[] _kindEngine = new SoundDef?[64]; private bool[] _kindBeadle = new bool[64], _kindLink = new bool[64];
+    /// <summary>v0.3.1: per kind of body, what it is to the new sounds (<see cref="Who"/>).</summary>
+    private Who[] _kindWho = new Who[64];
+    private enum Who : byte { Other, Bug, Big, Blade, Biter, Medbug }
+    /// <summary>v0.3.1: the big bugs that charge and maul (data/battle/kills.json charge.by), and the kill moves (kills.json moves, the rules' Move - 1).</summary>
+    private static readonly string[] BigBugs = Dirtside.Sim.Battle.BattleData.Load().Kills.Charge?.By?.Select(c => c.Name).ToArray() ?? ["bug_bier", "bug_shoveller", "bug_guard"];
+    private static Dirtside.Sim.Battle.BattleData.KillMove[] Moves => Crowd.KillClips.Moves;
+    // v0.3.1: what the bodies say about the hits, torn parts and deaths of this tick (their bodies, the bugs that struck them, the bugs that hold them).
+    private readonly Act[] _wantAct; private readonly ushort[] _wantKind; private readonly byte[] _wantMove; private readonly int[] _wantKiller; private readonly bool[] _wantAlive;
+    private readonly ushort[] _strikerKind; private readonly float[] _strikerD;
+    // v0.3.1: the bugs holding a man in a maul move (this tick and the last), and the vehicles tipping (Id, last tip).
+    private int[] _maulNow = new int[32], _maulWas = new int[32]; private int _maulNowN, _maulWasN;
+    private readonly int[] _tipId = new int[32]; private readonly float[] _tipWas = new float[32]; private readonly bool[] _tipSeen = new bool[32];
+    private readonly int[] _scrIdx; private readonly float[] _scrD; private int _scrN;
     // Nearest vehicles and diggers this tick.
     private readonly int[] _engIdx, _digIdx; private readonly float[] _engD, _digD; private int _engN, _digN;
     // Fires burning: where and until when (battle seconds).
@@ -136,7 +163,9 @@ public sealed class Hearing
         var d = AudioData.Current; _out = output; _bank = bank; _k = d.Hooks; _duck = d.Duck; _swarmData = d.Swarm;
         _shots = Make(_k.Shots); _blasts = Make(_k.Blasts); _hits = Make(_k.Hits); _debris = Make(_k.Blasts); _deaths = Make(Math.Max(1, _swarmData.DeathsPerTick) * 2); _misc = Make(12);
         _send = new Cue[_shots.Length + _blasts.Length * 2 + _hits.Length + _deaths.Length + _misc.Length];
-        _wantId = new int[_hits.Length + _deaths.Length]; _wantSide = new Side[_wantId.Length];
+        _wantId = new int[(_hits.Length + _deaths.Length) * 3]; _wantSide = new Side[_wantId.Length]; // v0.3.1: room for the bugs that struck them and the bugs that hold them
+        _wantAct = new Act[_wantId.Length]; _wantKind = new ushort[_wantId.Length]; _wantMove = new byte[_wantId.Length]; _wantKiller = new int[_wantId.Length]; _wantAlive = new bool[_wantId.Length];
+        _strikerKind = new ushort[_hits.Length]; _strikerD = new float[_hits.Length];
         SoundDef S(string n) => d.Sound(n);
         (_rifle, _gun, _launcher, _rocketLaunch, _rocketFlight, _howitzer, _mortar) = (S("rifle"), S("machine_gun"), S("launcher"), S("rocket_launch"), S("rocket_flight"), S("howitzer_fire"), S("mortar_fire"));
         (_blast155, _blast81, _grenade, _hitBody, _hitBug, _debrisAfter, _shellFlight) = (S("blast_155"), S("blast_81"), S("blast_grenade"), S("hit_body"), S("hit_bug"), S("debris_after"), S("shell_flight"));
@@ -148,6 +177,13 @@ public sealed class Hearing
         (_smoke, _gas, _killMark) = (S("smoke_burst"), S("bug_gas"), S("kill_mark"));
         (_sowerRipple, _sowerHowl, _sowerFar, _ploughWork, _ploughBite, _ploughDump, _heaveRumble, _bugGrow) = (S("sowerRipple"), S("sowerHowl"), S("sowerFar"), S("ploughWork"), S("ploughBite"), S("ploughDump"), S("heaveRumble"), S("bugGrow"));
         Array.Fill(_sowerId, -1); Array.Fill(_plId, -1); Array.Fill(_sowerAt, double.NegativeInfinity);
+        SoundDef? L(string n) => d.Waiting.Contains(n) ? null : d.Sound(n); // v0.3.1: a sound still waiting for the owner's yes is null (plays nothing)
+        (_chrismSpit, _chrismSkitter, _chargeRumble, _chargeRun, _chargeHit, _skid) = (L("chrism_spit"), L("chrism_skitter"), L("charge_rumble"), L("charge_run"), L("charge_hit"), L("skid"));
+        (_maulBite, _maulShake, _bladeSlash, _bladeRip, _biterSnip, _rifleSnap) = (L("maul_bite"), L("maul_shake"), L("blade_slash"), L("blade_rip"), L("biter_snip"), L("rifle_snap"));
+        (_vehicleTip, _vehicleScrape, _killTear, _killCrunch, _tunnelBurrow) = (L("vehicle_tip"), L("vehicle_scrape"), L("kill_tear"), L("kill_crunch"), L("tunnel_burrow"));
+        Array.Fill(_tipId, -1);
+        _scrIdx = new int[Math.Max(1, _k.Scrapes)]; _scrD = new float[_scrIdx.Length];
+        if (_vehicleScrape is not null) _scrapeLoops = new LoopSet(_scrIdx.Length, _vehicleScrape);
         _bugs = new PlayBugSound(output);
         _engines = new LoopSet(Math.Max(1, _k.Engines), _truck); _machines = new LoopSet(Math.Max(1, _k.Machines), _furnace); _fires = new LoopSet(Math.Max(1, _k.Fires), _fire);
         _far = new LoopSet(1, _distant); _rocketLoops = new LoopSet(_rocketOn.Length, _rocketFlight);
@@ -229,6 +265,8 @@ public sealed class Hearing
                     else Offer(_misc, sim, tickTime, h, _heave, h.From.Y > 0 ? 4 : 0); // the head waiting under the hole, and the hole breaking open
                     break;
                 case HappeningKind.Plough: PloughDid(sim, tickTime, h); break;
+                case HappeningKind.Salve: if (_chrismSpit is not null) Offer(_misc, sim, tickTime, h, _chrismSpit); break; // v0.3.1 (plan 06 A.7): a Medbug's gob, on a patient or the ground
+                case HappeningKind.Burrowed: if (_tunnelBurrow is not null) Offer(_misc, sim, tickTime, h, _tunnelBurrow); break; // v0.3.1 (plan 04): the Tunnel bug going under or coming up
                 case HappeningKind.Horn: horn = true; break;
                 case HappeningKind.Research: research = true; break;
             }
@@ -283,16 +321,27 @@ public sealed class Hearing
 
     private static float Far2(in Happening h, float x, float z) { var dx = (float)h.X - x; var dz = (float)h.Z - z; return dx * dx + dz * dz; }
 
-    private static void Clear(Slot[] slots) { foreach (var s in slots) { s.Used = false; s.Loud = 0; s.Need = Need.None; s.Body = -1; } }
+    private static void Clear(Slot[] slots) { foreach (var s in slots) { s.Used = false; s.Loud = 0; s.Need = Need.None; s.Body = -1; s.Other = -1; } }
 
     private void Offer(Slot[] best, ISimView sim, double tickTime, in Happening h, SoundDef def, float extraDb = 0, bool ducks = false, Need need = Need.None)
     {
         var at = new Vector3((float)h.X, sim.Ground(h.X, h.Z) + MathF.Max(h.Lift, 0.5f), (float)h.Z); /* map metres: the picture's origin moves */
-        var distance = Vector3.Distance(at, Ears.Position); var loud = Spatial.Gain(def, extraDb, distance, Ears.Zoom); if (loud < 0.0008f) return;
-        var k = 0; for (var i = 1; i < best.Length; i++) if (best[i].Loud < best[k].Loud) k = i; if (best[k].Used && best[k].Loud >= loud) return;
-        var s = best[k]; s.Used = true; s.Loud = loud; s.Need = need; s.Body = h.Body; var cue = s.Cue;
-        cue.Def = def; cue.Time = (float)tickTime + h.At / ISimView.TicksPerSecond; cue.Position = at; cue.Seed = _seed++ & 0xFFFFFF; cue.Label = "battle"; cue.GainDb = extraDb; cue.Pitch = 1; cue.Ducks = ducks && distance <= _duck.Within;
+        if (OfferAt(best, at, (float)tickTime + h.At / ISimView.TicksPerSecond, h.Body, def, extraDb, ducks, need) is { } s) { s.Kind = h.Kind; s.Other = h.Other; s.What = h.What; }
     }
+
+    /// <summary>v0.3.1: a sound at a place and time (a body's act, not a happening): the slot it took, or null when it isn't among the loudest few.</summary>
+    private Slot? OfferAt(Slot[] best, Vector3 at, float time, int body, SoundDef def, float extraDb = 0, bool ducks = false, Need need = Need.None)
+    {
+        var distance = Vector3.Distance(at, Ears.Position); var loud = Spatial.Gain(def, extraDb, distance, Ears.Zoom); if (loud < 0.0008f) return null;
+        var k = 0; for (var i = 1; i < best.Length; i++) if (best[i].Loud < best[k].Loud) k = i; if (best[k].Used && best[k].Loud >= loud) return null;
+        var s = best[k]; s.Used = true; s.Loud = loud; s.Need = need; s.Body = body; s.Kind = HappeningKind.Shot; s.Other = -1; s.What = 0; var cue = s.Cue;
+        cue.Def = def; cue.Time = time; cue.Position = at; cue.Seed = _seed++ & 0xFFFFFF; cue.Label = "battle"; cue.GainDb = extraDb; cue.Pitch = 1; cue.Ducks = ducks && distance <= _duck.Within;
+        return s;
+    }
+
+    /// <summary>v0.3.1: a sound where a body stands (its act began this tick): <paramref name="lift"/> metres above the ground there.</summary>
+    private void AtBody(Slot[] best, ISimView sim, double tickTime, in BodyView b, SoundDef def, float lift = 0.5f, float extraDb = 0) =>
+        OfferAt(best, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + lift, (float)b.Z), (float)tickTime, b.Id, def, extraDb);
 
     private static Side SideOf(IWar? war, bool atWar, IReadOnlyList<KindInfo> kinds, int what)
     {
@@ -303,9 +352,20 @@ public sealed class Hearing
     /// <summary>The side of each struck or dead body decides its sound: ours plain, theirs wet and quiet. Many deaths close together within a second: one mass take.</summary>
     private void Sides(ISimView sim, double tickTime, bool anyDeath)
     {
-        foreach (var s in _hits)
-            if (s.Used && Found(s.Body) == Side.Bugs) s.Cue.Def = _hitBug;
+        for (var k = 0; k < _hits.Length; k++)
+        {
+            var s = _hits[k]; if (!s.Used) continue;
+            var w = WantOf(s.Body);
+            if ((w < 0 ? Side.Humans : _wantSide[w]) == Side.Bugs) { s.Cue.Def = _hitBug; continue; }
+            if (s.Kind == HappeningKind.Hit) { if (_chargeHit is not null && WantOf(s.Other) is var o and >= 0 && _wantSide[o] == Side.Bugs && _wantAct[o] is (Act.Charge or Act.Skid) && Is(_wantKind[o], Who.Big)) { s.Cue.Def = _chargeHit; s.Cue.GainDb = 0; } continue; } // v0.3.1: a charging big bug strikes him
+            if (s.Kind == HappeningKind.PartOff && w >= 0 && Torn(k, s, w) is { } torn) { s.Cue.Def = torn; s.Cue.GainDb = 0; }
+        }
         if (!anyDeath) return;
+        // v0.3.1 (plan 07): a kill move's kill beat (a man dies in a bug's move): the crunch, with his death.
+        if (_killCrunch is not null)
+            foreach (var s in _deaths)
+                if (s.Used && WantOf(s.Body) is var w and >= 0 && _wantSide[w] == Side.Humans && _wantMove[w] is var mv and >= 1 && mv <= Moves.Length)
+                    OfferAt(_misc, s.Cue.Position, s.Cue.Time, s.Body, Gore.GorePart.Level > 0 ? _killCrunch : _hitBody);
         Slot? loudestBug = null; var bugsSent = 0;
         foreach (var s in _deaths)
         {
@@ -327,27 +387,64 @@ public sealed class Hearing
 
     private Side Found(int body) { for (var i = 0; i < _wantN; i++) if (_wantId[i] == body) return _wantSide[i]; return Side.Humans; }
 
+    /// <summary>v0.3.1: what a part torn off one of ours sounds like (contract 5.4), or null for today's hit_body. The weapon (part 0): the rifle snapping. Torn by a bug
+    /// (the bug the happening names, the bug that holds him, or a Blade bug or Biter striking right beside him): a big bug's maul bite, a Blade bug's rip of a living man,
+    /// else the kill tear. At gore Off the tearing sounds play hit_body. A sound still waiting plays the one before it.</summary>
+    private SoundDef? Torn(int slot, Slot s, int w)
+    {
+        if (s.What == 0) return _rifleSnap;
+        var by = ushort.MaxValue; var bug = false;
+        if (WantOf(s.Other) is var o and >= 0 && _wantSide[o] == Side.Bugs) { bug = true; by = _wantKind[o]; }
+        if (!bug && _wantKiller[w] >= 0 && WantOf(_wantKiller[w]) is var h and >= 0 && _wantSide[h] == Side.Bugs) { bug = true; by = _wantKind[h]; }
+        if (!bug && _strikerKind[slot] != ushort.MaxValue) { bug = true; by = _strikerKind[slot]; }
+        if (!bug) return null;
+        if (Gore.GorePart.Level <= 0) return _hitBody;
+        var mv = _wantMove[w];
+        if (Maul(mv) && Is(by, Who.Big)) return _maulBite ?? _killTear;
+        if (mv == 0 && _wantAlive[w] && Is(by, Who.Blade)) return _bladeRip ?? _killTear;
+        return _killTear;
+    }
+
+    /// <summary>v0.3.1: the kill moves a big bug mauls with (kills.json victim "maul").</summary>
+    private static readonly bool[] MaulMoves = [.. Moves.Select(m => m.Victim == "maul")];
+    private static bool Maul(byte move) => move >= 1 && move <= MaulMoves.Length && MaulMoves[move - 1];
+    private bool Is(ushort kind, Who who) => kind < _kindsSeen && _kindWho[kind] == who;
+
+    /// <summary>v0.3.1: a body whose act and kind the sounds need this tick: its place in the list (added, as an unseen bug, when there is room), -1 for none.</summary>
+    private int Want(int id)
+    {
+        if (id < 0) return -1; var w = WantOf(id); if (w >= 0) return w; if (_wantN >= _wantId.Length) return -1;
+        w = _wantN++; _wantId[w] = id; _wantSide[w] = Side.Bugs; _wantAct[w] = Act.Idle; _wantKind[w] = ushort.MaxValue; _wantMove[w] = 0; _wantKiller[w] = -1; _wantAlive[w] = false; return w;
+    }
+
+    private int WantOf(int id) { if (id < 0) return -1; for (var i = 0; i < _wantN; i++) if (_wantId[i] == id) return i; return -1; }
+
+    private void Fill(int w, in BodyView b) { _wantSide[w] = b.Side; _wantAct[w] = b.Act; _wantKind[w] = b.Kind; _wantMove[w] = b.Move; _wantKiller[w] = b.Killer; _wantAlive[w] = b.Health > 0 && b.Act != Act.Dead; }
+
     // ---- bodies
 
     private void Kinds(IReadOnlyList<KindInfo> kinds)
     {
         if (kinds.Count == _kindsSeen) return;
         _kindsSeen = kinds.Count;
-        if (_kindEngine.Length < kinds.Count) { _kindEngine = new SoundDef?[kinds.Count * 2]; _kindBeadle = new bool[kinds.Count * 2]; _kindLink = new bool[kinds.Count * 2]; }
+        if (_kindEngine.Length < kinds.Count) { _kindEngine = new SoundDef?[kinds.Count * 2]; _kindBeadle = new bool[kinds.Count * 2]; _kindLink = new bool[kinds.Count * 2]; _kindWho = new Who[kinds.Count * 2]; }
         for (var i = 0; i < kinds.Count; i++)
         {
             var n = kinds[i].Name; var place = kinds[i].IsPlace;
             _kindEngine[i] = place ? null : n switch { "truck" or "gun_truck" => _truck, "plough" => _plough, "howitzer_tank" or "battle_tank" or "ox" or "gun_tank" => _tankEngine, _ => null };
             _kindBeadle[i] = !place && n == "bug_beadle";
             _kindLink[i] = place && n is "psy_tower" or "hive";
+            _kindWho[i] = place || kinds[i].Side != Side.Bugs ? Who.Other : n == "bug_chrism" ? Who.Medbug : Array.IndexOf(BigBugs, n) >= 0 ? Who.Big : n == "bug_hurrier" ? Who.Blade : n == "bug_biter" ? Who.Biter : Who.Bug; // v0.3.1
         }
     }
 
     /// <summary>One pass over the bodies: the sides asked for, the bugs (swarm, chitter, links), the nearest vehicles and diggers.</summary>
     private void Bodies(ISimView sim, double tickTime)
     {
-        foreach (var s in _hits) if (s.Used && s.Body >= 0 && _wantN < _wantId.Length) { _wantId[_wantN] = s.Body; _wantSide[_wantN++] = Side.Bugs; }
-        foreach (var s in _deaths) if (s.Used && s.Body >= 0 && _wantN < _wantId.Length) { _wantId[_wantN] = s.Body; _wantSide[_wantN++] = Side.Bugs; }
+        foreach (var s in _hits) if (s.Used) { Want(s.Body); Want(s.Other); } // v0.3.1: and who struck or tore (Other)
+        foreach (var s in _deaths) if (s.Used) Want(s.Body);
+        Array.Fill(_strikerKind, ushort.MaxValue); Array.Fill(_strikerD, _k.StrikeNear);
+        (_maulNow, _maulWas) = (_maulWas, _maulNow); _maulWasN = _maulNowN; _maulNowN = 0; _scrN = 0; Array.Clear(_tipSeen);
         // Bugs: a body not in the list is a bug our side doesn't see (BattleSim.OnlyKnown gives the picture only the bugs we see; ours are always there).
         var ears = Ears; _bugs.Begin(ears, sim.Ground(ears.Position.X, ears.Position.Z), tickTime);
         _engN = _digN = 0; float engMost = _k.EngineWithin, digMost = _k.DigWithin;
@@ -355,21 +452,38 @@ public sealed class Hearing
         for (var i = 0; i < bodies.Length; i++)
         {
             ref readonly var b = ref bodies[i];
-            for (var w = 0; w < _wantN; w++) if (_wantId[w] == b.Id) _wantSide[w] = b.Side;
+            for (var w = 0; w < _wantN; w++) if (_wantId[w] == b.Id) Fill(w, b);
+            if (b.Side == Side.Humans && b.Killer >= 0 && Maul(b.Move) && _maulNowN < _maulNow.Length) _maulNow[_maulNowN++] = b.Killer; // v0.3.1: a big bug mauls him (alive or dead)
             if (b.Health <= 0 || b.Act == Act.Dead || b.Kind >= _kindsSeen) continue;
             Reloads(sim, tickTime, b); // v0.1.2 (lasers W2)
             if (b.Side == Side.Bugs)
             {
                 _bugs.Bug(b);
                 if (_kindBeadle[b.Kind]) _bugs.Link(b.Id, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 1f, (float)b.Z));
+                BugActs(sim, tickTime, b); // v0.3.1
                 continue;
             }
+            if (_kindEngine[b.Kind] is not null) Vehicle(sim, tickTime, b, i, ears); // v0.3.1: tipping over, scraping
             if (_kindEngine[b.Kind] is not null && b.Within < 0) { var d = Dist(b.X, b.Z, ears); if (d <= engMost) Keep(_engIdx, _engD, ref _engN, i, d); }
             if (ReferenceEquals(_kindEngine[b.Kind], _plough)) for (var p = 0; p < _plId.Length; p++) if (_plId[p] == b.Id) { _plAt[p] = new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 2f, (float)b.Z); break; } // a working Plough's loop goes where it is
             if (b.Act == Act.Dig) { var d = Dist(b.X, b.Z, ears); if (d <= digMost) Keep(_digIdx, _digD, ref _digN, i, d); }
         }
         foreach (ref readonly var p in sim.Places)
             if (p.Kind < _kindsSeen && _kindLink[p.Kind] && p.Built >= 1 && p.Health > 0) _bugs.Link(-1L - p.Id, new Vector3((float)p.X, sim.Ground(p.X, p.Z) + 2f, (float)p.Z));
+        // v0.3.1: the bugs that hold the men torn this tick (a second look, only when there are some not seen yet).
+        var first = _wantN; for (var w = 0; w < first; w++) if (_wantKiller[w] >= 0) Want(_wantKiller[w]);
+        if (_wantN > first) for (var i = 0; i < bodies.Length; i++) for (var w = first; w < _wantN; w++) if (_wantId[w] == bodies[i].Id) Fill(w, bodies[i]);
+        for (var k = 0; k < _tipId.Length; k++) if (!_tipSeen[k]) _tipId[k] = -1; // gone, or no longer heard
+        if (_scrapeLoops is { } scrapes)
+        {
+            scrapes.Begin();
+            for (var n = 0; n < _scrN; n++)
+            {
+                ref readonly var b = ref bodies[_scrIdx[n]];
+                scrapes.Want(_out, b.Id, _vehicleScrape!, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 0.4f, (float)b.Z), MathF.Max(-18f, 20f * MathF.Log10(MathF.Min(1f, Slide(b) / _k.ScrapeFull))), 1f, seed: b.Id);
+            }
+            scrapes.End(_out);
+        }
         _bugs.End(sim, Dt);
         _engines.Begin();
         for (var n = 0; n < _engN; n++)
@@ -389,6 +503,83 @@ public sealed class Hearing
         var n = count; if (n == idx.Length && d >= dist[n - 1]) return; if (n < idx.Length) count++; else n--;
         while (n > 0 && dist[n - 1] > d) { idx[n] = idx[n - 1]; dist[n] = dist[n - 1]; n--; }
         idx[n] = i; dist[n] = d;
+    }
+
+    // ---- v0.3.1 (v031-audio; contract 5.4): the new sounds from the bodies' acts
+
+    /// <summary>The act began this tick (its time is still under one tick).</summary>
+    private static bool Began(in BodyView b) => b.ActTime < Dt * 0.999f;
+
+    /// <summary>A living bug's act: the charge's brace (a rumble; the chitter round it stops), its footfalls, its skid; a Medbug climbing on; a big bug's shakes while it mauls;
+    /// a Blade bug's slash and a Biter's snip as each blow begins. A bug striking or cocked beside a man who loses a part is the one that tore it.</summary>
+    private void BugActs(ISimView sim, double tickTime, in BodyView b)
+    {
+        var who = _kindWho[b.Kind];
+        switch (b.Act)
+        {
+            case Act.Brace:
+                _bugs.Brace(b.X, b.Z);
+                if (Began(b) && _chargeRumble is not null) AtBody(_misc, sim, tickTime, b, _chargeRumble, 0.3f);
+                break;
+            case Act.Charge:
+                if (who != Who.Big || _chargeRun is null) break;
+                var speed = b.Velocity.Length(); var stride = _k.ChargeStride;
+                if (Began(b) || MathF.Floor(b.ActTime * speed / stride) != MathF.Floor(MathF.Max(0f, b.ActTime - Dt) * speed / stride)) AtBody(_misc, sim, tickTime, b, _chargeRun, 0.2f);
+                break;
+            case Act.Skid:
+                if (Began(b) && _skid is not null) AtBody(_misc, sim, tickTime, b, _skid, 0.2f);
+                break;
+            case Act.Board:
+                if (Began(b) && who == Who.Medbug && _chrismSkitter is not null) AtBody(_misc, sim, tickTime, b, _chrismSkitter, 0.6f);
+                break;
+            case Act.Strike:
+                if (who == Who.Big && Mauls(b.Id))
+                {
+                    var every = _k.ShakeEvery;
+                    if (_maulShake is not null && (Began(b) || MathF.Floor(b.ActTime / every) != MathF.Floor((b.ActTime - Dt) / every))) AtBody(_misc, sim, tickTime, b, _maulShake, 1f);
+                }
+                else if (Began(b) && who == Who.Blade && _bladeSlash is not null) AtBody(_misc, sim, tickTime, b, _bladeSlash, 0.8f);
+                else if (Began(b) && who == Who.Biter && _biterSnip is not null) AtBody(_misc, sim, tickTime, b, _biterSnip, 0.4f);
+                Striker(b);
+                break;
+            case Act.Ready:
+                Striker(b);
+                break;
+        }
+    }
+
+    /// <summary>Whether a bug holds a man in a maul move (seen this tick, or the last while this tick's pass is under way).</summary>
+    private bool Mauls(int id) => Array.IndexOf(_maulNow, id, 0, _maulNowN) >= 0 || Array.IndexOf(_maulWas, id, 0, _maulWasN) >= 0;
+
+    /// <summary>A bug striking or cocked: the nearest such within hooks.strikeNear of a man who lost a part this tick (with no bug named) is the one that tore it.</summary>
+    private void Striker(in BodyView b)
+    {
+        for (var k = 0; k < _hits.Length; k++)
+        {
+            var s = _hits[k]; if (!s.Used || s.Kind != HappeningKind.PartOff) continue;
+            var dx = (float)b.X - s.Cue.Position.X; var dz = (float)b.Z - s.Cue.Position.Z; var d = MathF.Sqrt(dx * dx + dz * dz);
+            if (d <= _strikerD[k]) { _strikerD[k] = d; _strikerKind[k] = b.Kind; }
+        }
+    }
+
+    /// <summary>How fast a vehicle slides: across its facing (shoved sideways), or at all while it lies on its side or roof.</summary>
+    private static float Slide(in BodyView b) =>
+        MathF.Abs(b.Tip) > 1f ? b.Velocity.Length() : MathF.Abs(b.Velocity.X * MathF.Cos(b.Yaw) - b.Velocity.Y * MathF.Sin(b.Yaw));
+
+    /// <summary>A vehicle going over (its tip passing a right angle: on its side; a half turn: on its roof) and the nearest few sliding (a scrape loop each).</summary>
+    private void Vehicle(ISimView sim, double tickTime, in BodyView b, int i, in Listener ears)
+    {
+        var tip = MathF.Abs(b.Tip); var k = Array.IndexOf(_tipId, b.Id);
+        if (k < 0 && tip >= 0.05f) { k = Array.IndexOf(_tipId, -1); if (k >= 0) { _tipId[k] = b.Id; _tipWas[k] = 0; } }
+        if (k >= 0)
+        {
+            var was = _tipWas[k]; _tipWas[k] = tip; _tipSeen[k] = true;
+            const float OnSide = MathF.PI / 2, OnRoof = MathF.PI * 0.98f;
+            if (_vehicleTip is not null && (was < OnSide && tip >= OnSide || was < OnRoof && tip >= OnRoof)) AtBody(_misc, sim, tickTime, b, _vehicleTip, 1f);
+            if (tip < 0.05f) _tipId[k] = -1;
+        }
+        if (_scrapeLoops is null || Slide(b) < _k.ScrapeSpeed) return;
+        var d = Dist(b.X, b.Z, ears); if (d <= _k.ScrapeWithin) Keep(_scrIdx, _scrD, ref _scrN, i, d);
     }
 
     /// <summary>A shovel goes in once each hooks.digEvery seconds of a digger's dig (his own rhythm, from when he began).</summary>
@@ -625,5 +816,5 @@ public sealed class Hearing
     }
 
     /// <summary>Every loop fades out (a new battle).</summary>
-    public void StopAll() { _bugs.StopAll(); _engines.StopAll(_out); _machines.StopAll(_out); _fires.StopAll(_out); _far.StopAll(_out); _rocketLoops.StopAll(_out); _ploughLoops.StopAll(_out); _heaveLoops.StopAll(_out); Array.Clear(_rocketOn); Array.Clear(_fireUntil); Array.Fill(_plId, -1); Array.Clear(_hvUntil); Array.Fill(_sowerId, -1); Array.Fill(_sowerAt, double.NegativeInfinity); }
+    public void StopAll() { _scrapeLoops?.StopAll(_out); Array.Fill(_tipId, -1); _bugs.StopAll(); _engines.StopAll(_out); _machines.StopAll(_out); _fires.StopAll(_out); _far.StopAll(_out); _rocketLoops.StopAll(_out); _ploughLoops.StopAll(_out); _heaveLoops.StopAll(_out); Array.Clear(_rocketOn); Array.Clear(_fireUntil); Array.Fill(_plId, -1); Array.Clear(_hvUntil); Array.Fill(_sowerId, -1); Array.Fill(_sowerAt, double.NegativeInfinity); }
 }

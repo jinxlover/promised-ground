@@ -71,6 +71,21 @@ public sealed record HookData
     /// <summary>How far a bug building growing is heard, and the seconds between its wet swells.</summary>
     public float GrowWithin { get; init; } = 250;
     public float GrowEvery { get; init; } = 3.5f;
+    // v0.3.1 (v031-audio; plans 04, 06, 07): the charge, the maul, the small bugs' blows, trucks tipped and shoved.
+    /// <summary>Metres around a bracing big bug in which the chitter stops for the brace (the silence is the warning).</summary>
+    public float BraceHush { get; init; } = 20;
+    /// <summary>Metres a charging big bug covers between two footfalls (charge_run's beat follows its real speed).</summary>
+    public float ChargeStride { get; init; } = 2.4f;
+    /// <summary>Seconds between two shakes of a big bug mauling a man (maul_shake), from when its blow begins.</summary>
+    public float ShakeEvery { get; init; } = 0.7f;
+    /// <summary>Metres from a man losing a part within which a striking Blade bug or Biter counts as the one that did it.</summary>
+    public float StrikeNear { get; init; } = 3.5f;
+    /// <summary>A vehicle sliding sideways faster than this (m/s across its facing), or moving at all on its side or roof, scrapes (vehicle_scrape, a loop):
+    /// how many at once, how far heard, and the slide (m/s) at which it is full.</summary>
+    public float ScrapeSpeed { get; init; } = 1.5f;
+    public int Scrapes { get; init; } = 3;
+    public float ScrapeWithin { get; init; } = 150;
+    public float ScrapeFull { get; init; } = 6;
 }
 
 /// <summary>One song of the soundtrack: a name, its file under assets, and its own level trim (dB).</summary>
@@ -245,6 +260,8 @@ public sealed class AudioData
                     SowerFarFrom = H("sowerFarFrom", 300), SowerFarEvery = H("sowerFarEvery", 5, 0.1f), SowerSpeed = H("sowerSpeed", 250, 1), SowerMostSeconds = H("sowerMostSeconds", 6, 0.1f),
                     Ploughs = (int)H("ploughs", 3, 0, 16), PloughWithin = H("ploughWithin", 200), PloughHold = H("ploughHold", 4, 0.1f), PloughLift = H("ploughLift", 1.2f, 0.05f), PloughLowDb = H("ploughLowDb", -6, -60, 0),
                     Heaves = (int)H("heaves", 3, 0, 16), HeaveWithin = H("heaveWithin", 400), HeaveHold = H("heaveHold", 1.6f, 0.1f), GrowWithin = H("growWithin", 250), GrowEvery = H("growEvery", 3.5f, 0.1f),
+                    BraceHush = H("braceHush", 20), ChargeStride = H("chargeStride", 2.4f, 0.1f), ShakeEvery = H("shakeEvery", 0.7f, 0.05f), StrikeNear = H("strikeNear", 3.5f),
+                    ScrapeSpeed = H("scrapeSpeed", 1.5f, 0.05f), Scrapes = (int)H("scrapes", 3, 0, 16), ScrapeWithin = H("scrapeWithin", 150), ScrapeFull = H("scrapeFull", 6, 0.1f),
                 };
             }
             var data = new AudioData
@@ -342,6 +359,7 @@ public sealed class AudioData
             {
                 Name = name, Layers = layers, Class = (int)Number(e, "class", where, 2, 0, 4), Fallback = Maybe(e, "fallback", where), FarFallback = Maybe(e, "farFallback", where),
                 Before = Number(e, "before", where, 0, 0), After = Number(e, "after", where, 0, 0), PitchBySpeed = Number(e, "pitchBySpeed", where, 0), FadeOut = Number(e, "fadeOut", where, 0.5f, 0.01f),
+                Cooldown = Number(e, "cooldown", where, 0, 0, 600), TakeCooldown = Number(e, "takeCooldown", where, 0, 0, 600), MustPlay = Bool(e, "mustPlay", false), // v0.3.1 (plan 04)
             };
         }
     }
