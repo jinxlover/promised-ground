@@ -489,7 +489,7 @@ public sealed partial class BattleSim
             {
                 ref readonly var v = ref _b[hit]; var kept = MathF.Pow(keep, h); var pen = gun.Pen * kept; var hp = World(s, b.FloorX + way.X * far, b.FloorZ + way.Y * far);
                 ref var r = ref fx.Add(FxKind.Round, i, hit); r.X = hp.X; r.Z = hp.Y; r.Y = Math.Clamp(y + dir.Y * far - (rn.Foot + _rmY[hit]), 0.1f, 6); r.DX = dir.X; r.DY = dir.Y; r.DZ = dir.Z; r.P = pen; r.Q = gun.Damage * share * kept; r.At = at; r.W = what; r.V = (ushort)h; var ri = fx.N - 1;
-                if (h >= pierce || v.Kind is Shoveller or BierKind || pen < _d.BoltPierceAt) { fx.A[ri].V |= 0x100; break; }
+                if (h >= pierce || v.Kind is Shoveller or BierKind || v.Kind == VergerKind /* v0.3.3 (v033-hill) */ || pen < _d.BoltPierceAt) { fx.A[ri].V |= 0x100; break; }
                 var next = FirstOnLine(i, b, p, rn, way, far + 0.05f, most, out var nf); if (next < 0 || _b[next].Side == Side.Humans || nf - first > reach) { fx.A[ri].V |= 0x100; break; } hit = next; far = nf;
             }
             if (bi < fx.N && fx.A[bi].Kind == FxKind.Bolt) fx.A[bi].P = MathF.Max(0.3f, far);

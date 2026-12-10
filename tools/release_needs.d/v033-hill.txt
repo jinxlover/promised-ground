@@ -1,0 +1,17 @@
+# v0.3.3 (v033-hill, H01): every new file the game opens: the Hill bug's model, gore, body facts, its textures and every clip. Folded into tools/release_needs.txt by the lead (release_needs.py reads both).
+assets/models/bug_verger.glb
+assets/models/bug_verger.gore.glb
+assets/models/bug_verger.body.json
+assets/textures/models/bug_verger/body/Diffuse.png
+assets/textures/models/bug_verger/body/arm.png
+assets/textures/models/bug_verger/body/nor_gl.png
+assets/anim/bug_verger_die.wlanim
+assets/anim/bug_verger_die_b.wlanim
+assets/anim/bug_verger_emerge.wlanim
+assets/anim/bug_verger_flinch.wlanim
+assets/anim/bug_verger_idle.wlanim
+assets/anim/bug_verger_run.wlanim
+assets/anim/bug_verger_strike.wlanim
+assets/anim/bug_verger_strike_b.wlanim
+assets/anim/bug_verger_walk.wlanim
+assets/anim/bug_verger_work.wlanim

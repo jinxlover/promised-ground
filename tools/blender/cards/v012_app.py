@@ -10,7 +10,8 @@ import os
 import bpy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-BUGS = ["hurrier", "shoveller", "bier", "beadle", "censer", "porter", "taper", "mason", "biter", "guard", "chrism", "lych"]  # v0.3.1: the Medbug (the bugs' Chrism); v0.3.3 (v033-pit): the Lych
+LOOKED = {"verger"}  # v0.3.3 (v033-hill): bugs whose card takes the game's shell colour (render_cards.look_shell): the Verger's blue-black ore is not in its painted texture
+BUGS = ["hurrier", "shoveller", "bier", "beadle", "censer", "porter", "taper", "mason", "biter", "guard", "chrism", "lych", "verger"]  # v0.3.1: the Medbug (the bugs' Chrism); v0.3.3 (v033-pit): the Lych; v0.3.3 (v033-hill): the Hill bug
 
 
 def _normals():
@@ -29,6 +30,7 @@ def cards(k):
     def one(name):
         def picture():
             k.load("bug_" + name, yaw=-10); _normals()
+            if name in LOOKED: k.look_shell("bug_" + name)  # v0.3.3 (v033-hill): coloured as the game colours it
         picture.__doc__ = f"The {name} bug from its own model and textures, rest pose."
         return picture
     return {"bug." + n: one(n) for n in BUGS if os.path.exists(os.path.join(ROOT, "assets", "models", f"bug_{n}.glb"))}

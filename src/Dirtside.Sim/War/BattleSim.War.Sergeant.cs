@@ -219,7 +219,7 @@ public sealed partial class BattleSim
         for (var j = 0; j < n; j++)
         {
             var t = q.Seen[j]; ref var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - q.X, dz = s.Z - q.Z, d = MathF.Max(1, q.SeenAt[j]); var closing = -(s.VX * dx + s.VZ * dz) / d;
-            var score = d - closing * 4 - (s.Kind == BeadleKind ? MathF.Max(0, Sg.PsybugRifle) : s.Kind is Shoveller or BierKind ? 10 : 0) + (s.Kind == ChrismKind ? _d.Squads.PickChrism : 0) - (t == told ? 1000 : 0); /* v0.3.1 (plan 05 M-i, Q10): only the marksman picks out the Psybug; 06 A.10: the Medbug a little first */ var at = m++; while (at > 0 && danger[at - 1] > score) { danger[at] = danger[at - 1]; who[at] = who[at - 1]; at--; } danger[at] = score; who[at] = t;
+            var score = d - closing * 4 - (s.Kind == BeadleKind ? MathF.Max(0, Sg.PsybugRifle) : s.Kind is Shoveller or BierKind || s.Kind == VergerKind /* v0.3.3 (v033-hill) */ ? 10 : 0) + (s.Kind == ChrismKind ? _d.Squads.PickChrism : 0) - (t == told ? 1000 : 0); /* v0.3.1 (plan 05 M-i, Q10): only the marksman picks out the Psybug; 06 A.10: the Medbug a little first */ var at = m++; while (at > 0 && danger[at - 1] > score) { danger[at] = danger[at - 1]; who[at] = who[at - 1]; at--; } danger[at] = score; who[at] = t;
         }
         for (var i = 0; i < q.Count; i++) q.PlanTarget[i] = -1; if (m == 0) return; took[..m].Clear();
         var per = Math.Max(1, Sg.PerTarget); var men = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && !_b[i].Broken) men++;
@@ -236,7 +236,7 @@ public sealed partial class BattleSim
         for (var i = q.First; i < q.First + q.Count; i++)
         {
             ref var b = ref _b[i]; var slot = i - q.First; if (!b.Able || b.Broken || b.Role is Role.Launcher or Role.Marksman or Role.Gunner) continue;
-            var pick = -1; for (var j = 0; j < m; j++) { var cap = (who[j] == told ? Math.Max(per, men / 2) : per) * (_s[who[j]].Kind is Shoveller or BierKind ? 2 : 1); if (took[j] < cap || full) { if (pick < 0 || full && took[j] < took[pick]) pick = j; if (!full) break; } }
+            var pick = -1; for (var j = 0; j < m; j++) { var cap = (who[j] == told ? Math.Max(per, men / 2) : per) * (_s[who[j]].Kind is Shoveller or BierKind || _s[who[j]].Kind == VergerKind /* v0.3.3 (v033-hill) */ ? 2 : 1); if (took[j] < cap || full) { if (pick < 0 || full && took[j] < took[pick]) pick = j; if (!full) break; } }
             if (pick < 0) continue; q.PlanTarget[slot] = who[pick]; took[pick]++;
         }
         // v0.3.1 (plan 05 M-g step 3): while a man is pulled out, one rifleman takes the bug nearest him.

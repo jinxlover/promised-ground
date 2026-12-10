@@ -111,6 +111,53 @@ def own(model, set_name):
     nt.links.new(colour, b.inputs["Base Color"]); return m
 
 
+def look_shell(model, look="plain"):
+    """v0.3.3 (v033-hill): a bug's own.* materials coloured as crowd.frag colours its shell in the game: where the texture's alpha says shell, the body.json look's shell times
+    the texture's tone (its brightness over the shell's mean), its palest edges going to the look's wear; the rest (flesh) darkened to raw wine red. For a bug whose painted
+    texture alone would not show the game's colour (the Verger's blue-black ore)."""
+    import numpy as np
+    try: lk = json.load(open(os.path.join(MODELS, model + ".body.json"), encoding="utf-8"))["looks"][look]
+    except (OSError, KeyError, TypeError, ValueError): return
+    for m in [m for m in bpy.data.materials if m.name.startswith(f"card:{model}:") and m.use_nodes]:
+        nt = m.node_tree; base = next((n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image and os.path.basename(n.image.filepath) == "Diffuse.png"), None); b = nt.nodes["Principled BSDF"]
+        if base is None: continue
+        img = base.image; px = np.empty(len(img.pixels), np.float32); img.pixels.foreach_get(px); px = px.reshape(-1, 4); lin = np.where(px[:, :3] <= 0.04045, px[:, :3] / 12.92, ((px[:, :3] + 0.055) / 1.055) ** 2.4)
+        luma = lin @ np.array([0.2126, 0.7152, 0.0722], np.float32); shell = px[:, 3] > 0.5; k = float(luma[shell].mean()) if shell.any() else 0.2; k = max(k, 1e-3)
+        def node(kind, **kw):
+            n = nt.nodes.new(kind)
+            for a, v in kw.items(): setattr(n, a, v)
+            return n
+        def math_(op, a, b_):
+            n = node("ShaderNodeMath", operation=op)
+            for i, x in enumerate((a, b_)):
+                if isinstance(x, float): n.inputs[i].default_value = x
+                else: nt.links.new(x, n.inputs[i])
+            return n.outputs[0]
+        def vec(op, a, b_=None, scale=None):
+            n = node("ShaderNodeVectorMath", operation=op)
+            for i, x in enumerate((a, b_)):
+                if x is None: continue
+                if isinstance(x, tuple): n.inputs[i].default_value = x
+                else: nt.links.new(x, n.inputs[i])
+            if scale is not None:
+                if isinstance(scale, float): n.inputs["Scale"].default_value = scale
+                else: nt.links.new(scale, n.inputs["Scale"])
+            return n.outputs[0]
+        def mix(f, a, b_):
+            n = node("ShaderNodeMix", data_type="RGBA")
+            if isinstance(f, float): n.inputs[0].default_value = f
+            else: nt.links.new(f, n.inputs[0])
+            nt.links.new(a, n.inputs[6]); nt.links.new(b_, n.inputs[7]); return n.outputs[2]
+        sep = node("ShaderNodeSeparateColor"); nt.links.new(base.outputs[0], sep.inputs[0])
+        luma_ = math_("ADD", math_("ADD", math_("MULTIPLY", sep.outputs[0], 0.2126), math_("MULTIPLY", sep.outputs[1], 0.7152)), math_("MULTIPLY", sep.outputs[2], 0.0722)); tone = math_("DIVIDE", luma_, k)
+        sh = tuple(lk["shell"]); wr = tuple(lk["wear"])
+        plate = mix(0.3, vec("SCALE", sh, scale=tone), vec("MULTIPLY", vec("SCALE", base.outputs[0], scale=1.0 / k), sh))
+        edge = node("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP"); nt.links.new(tone, edge.inputs["Value"]); edge.inputs["From Min"].default_value = 1.5; edge.inputs["From Max"].default_value = 2.3
+        plate = mix(math_("MULTIPLY", edge.outputs[0], 0.54), plate, vec("SCALE", wr, scale=math_("MINIMUM", math_("MULTIPLY", tone, 0.38), 1.0)))
+        flesh = vec("MULTIPLY", base.outputs[0], (0.66, 0.50, 0.56))
+        out = mix(base.outputs[1], flesh, plate); nt.links.new(out, b.inputs["Base Color"])
+
+
 WORN = {"planks": (0.30, 0.20, 0.10), "burlap": (0.42, 0.34, 0.20), "metal": (0.20, 0.20, 0.21), "earth": (0.22, 0.16, 0.10), "paint": (0.30, 0.30, 0.26), "cloth": (0.30, 0.28, 0.20)}
 
 

@@ -1,0 +1,277 @@
+{
+ "height": 10.0,
+ "radius": 7.0,
+ "acts": {
+  "Idle": {
+   "clip": "idle"
+  },
+  "Walk": {
+   "clip": "walk",
+   "speed": 1.0
+  },
+  "Run": {
+   "clip": "run",
+   "speed": 1.8
+  },
+  "Strike": {
+   "clip": "strike",
+   "others": [
+    "strike_b"
+   ]
+  },
+  "Flinch": {
+   "clip": "flinch"
+  },
+  "Emerge": {
+   "clip": "emerge"
+  },
+  "Work": {
+   "clip": "work",
+   "speed": 1.0
+  },
+  "Dead": {
+   "clip": "die",
+   "hold": true,
+   "others": [
+    "die_b"
+   ]
+  }
+ },
+ "parts": [
+  {
+   "name": "leg_l1",
+   "kind": "limb",
+   "joints": [
+    "leg_l1_a",
+    "leg_l1_b",
+    "leg_l1_c",
+    "leg_l1_d"
+   ]
+  },
+  {
+   "name": "leg_r1",
+   "kind": "limb",
+   "joints": [
+    "leg_r1_a",
+    "leg_r1_b",
+    "leg_r1_c",
+    "leg_r1_d"
+   ]
+  },
+  {
+   "name": "leg_l2",
+   "kind": "limb",
+   "joints": [
+    "leg_l2_a",
+    "leg_l2_b",
+    "leg_l2_c",
+    "leg_l2_d"
+   ]
+  },
+  {
+   "name": "leg_r2",
+   "kind": "limb",
+   "joints": [
+    "leg_r2_a",
+    "leg_r2_b",
+    "leg_r2_c",
+    "leg_r2_d"
+   ]
+  },
+  {
+   "name": "arm_l",
+   "kind": "limb",
+   "joints": [
+    "arm_l_a",
+    "arm_l_b",
+    "arm_l_c"
+   ]
+  },
+  {
+   "name": "arm_r",
+   "kind": "limb",
+   "joints": [
+    "arm_r_a",
+    "arm_r_b",
+    "arm_r_c"
+   ]
+  },
+  {
+   "name": "plate_1",
+   "kind": "plate",
+   "joints": [
+    "plate_1"
+   ]
+  },
+  {
+   "name": "plate_2",
+   "kind": "plate",
+   "joints": [
+    "plate_2"
+   ]
+  },
+  {
+   "name": "plate_3",
+   "kind": "plate",
+   "joints": [
+    "plate_3"
+   ]
+  },
+  {
+   "name": "plate_4",
+   "kind": "plate",
+   "joints": [
+    "plate_4"
+   ]
+  },
+  {
+   "name": "plate_5",
+   "kind": "plate",
+   "joints": [
+    "plate_5"
+   ]
+  },
+  {
+   "name": "head",
+   "kind": "head",
+   "joints": [
+    "head",
+    "jaw_l",
+    "jaw_r",
+    "palp_l",
+    "palp_r",
+    "feel_l_a",
+    "feel_r_a",
+    "feel_l_b",
+    "feel_r_b"
+   ]
+  }
+ ],
+ "sockets": {
+  "load": "plate_3",
+  "mouth": "head",
+  "grip_l": "arm_l_c",
+  "grip_r": "arm_r_c",
+  "jaw": "head"
+ },
+ "looks": {
+  "plain": {
+   "shell": [
+    0.024,
+    0.031,
+    0.056
+   ],
+   "rough": 0.32,
+   "metal": 0.35,
+   "wear": [
+    0.3,
+    0.35,
+    0.44
+   ]
+  },
+  "iron": {
+   "shell": [
+    0.1,
+    0.052,
+    0.034
+   ],
+   "rough": 0.5,
+   "metal": 0.35,
+   "wear": [
+    0.46,
+    0.41,
+    0.35
+   ]
+  },
+  "copper": {
+   "shell": [
+    0.085,
+    0.095,
+    0.062
+   ],
+   "rough": 0.52,
+   "metal": 0.3,
+   "wear": [
+    0.55,
+    0.36,
+    0.22
+   ]
+  },
+  "coal": {
+   "shell": [
+    0.02,
+    0.019,
+    0.021
+   ],
+   "rough": 0.55,
+   "metal": 0,
+   "wear": [
+    0.12,
+    0.11,
+    0.11
+   ]
+  },
+  "stone": {
+   "shell": [
+    0.19,
+    0.185,
+    0.17
+   ],
+   "rough": 0.9,
+   "metal": 0,
+   "wear": [
+    0.42,
+    0.41,
+    0.37
+   ]
+  },
+  "crude": {
+   "shell": [
+    0.18,
+    0.09,
+    0.025
+   ],
+   "rough": 0.3,
+   "metal": 0,
+   "wear": [
+    0.5,
+    0.32,
+    0.12
+   ]
+  },
+  "heavy": {
+   "shell": [
+    0.024,
+    0.031,
+    0.056
+   ],
+   "rough": 0.32,
+   "metal": 0.35,
+   "wear": [
+    0.3,
+    0.35,
+    0.44
+   ]
+  }
+ },
+ "glow": [
+  0,
+  0,
+  0
+ ],
+ "grip_l": [
+  -0.3067,
+  2.2507,
+  0.0127
+ ],
+ "grip_r": [
+  -0.3067,
+  2.2507,
+  -0.0127
+ ],
+ "jaw": [
+  1.9438,
+  -2.4431,
+  0.0
+ ]
+}

@@ -141,15 +141,15 @@ public sealed partial class BattleSim
         var big = Big(b); var slow = 1f; var wire = PieceAt(bk, b.X, b.Z, DefenceBook.Wire); var trap = big ? PieceAt(bk, b.X, b.Z, DefenceBook.Trap) : -1; var fx = _bodyFx[i / Piece];
         if (wire >= 0)
         {
-            if (big) { if (_onWire[i] != wire + 1) { ref var f = ref fx.Add(FxKind.Wall, i); f.W = (ushort)(wire + 1); f.V = ByCrush; f.Q = Wd.Crush; f.X = b.X; f.Z = b.Z; f.At = 0.5f; } } // walks over it, flattening it
+            if (big) { if (_onWire[i] != wire + 1) { ref var f = ref fx.Add(FxKind.Wall, i); f.W = (ushort)(wire + 1); f.V = ByCrush; f.Q = Wd.Crush * (b.Role == Role.Verger ? MathF.Max(1, Vg.Crush) : 1); /* v0.3.3 (v033-hill): a Hill bug presses it flat */ f.X = b.X; f.Z = b.Z; f.At = 0.5f; } } // walks over it, flattening it
             else if (b.Side == Side.Humans) slow = Math.Clamp(Wd.MenSlow, 0, 1); // shin plates and wire cutters: slowed, unhurt
             else { slow = Math.Clamp(Wd.Slow, 0, 1); b.Hp -= MathF.Max(0, Wd.Hurt) * Dt; b.Hurt = MathF.Max(b.Hurt, 0.2f); if (b.Hp <= 0) fx.Add(FxKind.Die, i).At = 0.5f; } // caught, crawling and bleeding
         }
         if (trap >= 0)
         {
-            slow = MathF.Min(slow, Math.Clamp(Trd.Slow, 0, 1)); if (b.Kind == BierKind && _onTrap[i] != trap + 1) { ref var f = ref fx.Add(FxKind.Wall, i); f.W = (ushort)(trap + 1); f.V = ByRam; f.Q = Trd.Ram; f.X = b.X; f.Z = b.Z; f.At = 0.5f; } // the Tunnel bug rams it
+            var verger = b.Role == Role.Verger; if (!verger) slow = MathF.Min(slow, Math.Clamp(Trd.Slow, 0, 1)); /* v0.3.3 (v033-hill): a Hill bug isn't held by a trap */ if ((b.Kind == BierKind || verger) && _onTrap[i] != trap + 1) { ref var f = ref fx.Add(FxKind.Wall, i); f.W = (ushort)(trap + 1); f.V = ByRam; f.Q = Trd.Ram * (verger ? MathF.Max(1, Vg.Ram) : 1); f.X = b.X; f.Z = b.Z; f.At = 0.5f; } // the Tunnel bug rams it (and the Hill bug, harder)
         }
-        if (b.Side == Side.Bugs && (uint)i < (uint)_onMine.Length) MineUnderfoot(i, ref b, bk, fx); // v0.3.2 (v032-field, G10): a mine trodden on or sniffed out (BattleSim.War.Mines.cs)
+        if (b.Side == Side.Bugs && (uint)i < (uint)_onMine.Length) { if (b.Role == Role.Verger) VergerTreads(i, ref b, bk, fx); else MineUnderfoot(i, ref b, bk, fx); } // v0.3.2 (v032-field, G10): a mine trodden on or sniffed out (BattleSim.War.Mines.cs); v0.3.3 (v033-hill): a Hill bug's four feet (BattleSim.War.Verger.cs)
         _onWire[i] = wire + 1; _onTrap[i] = trap + 1; return slow;
     }
 
@@ -253,12 +253,20 @@ public sealed partial class BattleSim
         if (bk.FillWork[at] < MathF.Max(0.1f, Dd.Fill)) return; bk.FillPlace[at] = -1; FillStretch(s, st);
     }
 
-    /// <summary>Stretch st of a trench or bank line is filled in or flattened: the earth put back along it, its dug metres and its done bit cleared, so it is an outline to dig again.</summary>
-    private void FillStretch(Structure s, int st)
+    /// <summary>Stretch st of a trench or bank line is filled in or flattened: the earth put back along it, its dug metres and its done bit cleared, so it is an outline to dig again.
+    /// v0.3.3 (v033-hill): turf: laid back as untouched ground (a Hill bug's blade; the Shield bug's fill stays bare, pressed earth).</summary>
+    private void FillStretch(Structure s, int st, bool turf = false)
     {
         Pieces(s); if (!LaidSpan(s, st, out var lo, out var hi)) return; var trench = KindOf(s).Does == Purpose.Trench; var r = trench ? 1.8f : MathF.Max(1.5f, _d.Builders.BankRadius);
-        for (var t = lo; t <= hi + 0.01f; t += 2) { var p = LinePoint(s, MathF.Min(t, hi), 0); GroundFill(p.X, p.Y, r, s.Side); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, p.X, p.Y, 0, default, r)); }
-        s.Got![st] = 0; s.Put![st] = 0; s.Dug &= ~(1UL << st); s.FromEnd &= ~(1UL << st); var got = 0f; var n = StretchCount(s); var laid = 0f; for (var j = 0; j < n; j++) { got += s.Got[j]; laid += s.Put[j]; } s.Laid = laid;
+        for (var t = lo; t <= hi + 0.01f; t += 2) { var p = LinePoint(s, MathF.Min(t, hi), 0); GroundFill(p.X, p.Y, r, s.Side, turf); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, p.X, p.Y, 0, turf ? new Vector3(0, 1, 0) : default, r)); }
+        UndoStretch(s, st, lo, hi);
+    }
+
+    /// <summary>v0.3.3 (v033-hill): the bookkeeping half of <see cref="FillStretch"/>: stretch st (laid from lo to hi metres) is an outline again (its dug metres and done bit cleared,
+    /// the line's Laid and Built counted again, "Waiting for Engineers"), cover and the ways told. The ground is the caller's. One thread.</summary>
+    private void UndoStretch(Structure s, int st, float lo, float hi)
+    {
+        Pieces(s); s.Got![st] = 0; s.Put![st] = 0; s.Dug &= ~(1UL << st); s.FromEnd &= ~(1UL << st); var got = 0f; var n = StretchCount(s); var laid = 0f; for (var j = 0; j < n; j++) { got += s.Got[j]; laid += s.Put[j]; } s.Laid = laid;
         s.Built = s.Long <= 0 ? 0 : MathF.Min(0.9999f, got / s.Long); s.Why = "Waiting for Engineers"; s.Version++; var w = _w!; w.CoverVersion++; var mid = LinePoint(s, (lo + hi) / 2, 0); w.Ways.Changed(mid.X, mid.Y, (hi - lo) / 2 + 4);
     }
 

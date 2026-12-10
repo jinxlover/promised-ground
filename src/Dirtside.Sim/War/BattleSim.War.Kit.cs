@@ -70,7 +70,7 @@ public sealed partial class BattleSim
     /// <summary>A bug brought down by one of ours: he and his squad mates live through it. One thread (Carry).</summary>
     private void Earned(int by, int kind)
     {
-        if (_w is null || (uint)by >= (uint)_b.Length || _b[by].Side != Side.Humans) return; var v = _d.Veterancy; _b[by].Xp += kind == Shoveller ? v.KillShield : kind == BierKind ? v.KillBier : v.Kill;
+        if (_w is null || (uint)by >= (uint)_b.Length || _b[by].Side != Side.Humans) return; var v = _d.Veterancy; _b[by].Xp += kind == Shoveller ? v.KillShield : kind == BierKind ? v.KillBier : kind == VergerKind ? v.KillVerger : v.Kill; if (_b[by].InTrench || DugIn(_b[by])) _hive.TrenchLost++; /* v0.3.3 (v033-hill): a bug shot down from a trench or hole teaches "hill" */
         var q = _squads[_b[by].Group]; for (var i = q.First; i < q.First + q.Count; i++) if (i != by && _b[i].Able) _b[i].Xp += v.Mate;
     }
 

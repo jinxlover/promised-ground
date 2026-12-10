@@ -252,7 +252,7 @@ public sealed partial class BattleSim
         for (var cz = z0; cz <= z1; cz++)
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
             {
-                ref var n = ref _hashAt[e]; if (n.Side != Side.Bugs || n.Down || _s[n.I].Kind is not (Hurrier or Shoveller or BierKind)) continue; float dx = n.X - x, dz = n.Z - z; if (MathF.Sqrt(dx * dx + dz * dz) - n.R < reach) return true;
+                ref var n = ref _hashAt[e]; if (n.Side != Side.Bugs || n.Down || _s[n.I].Kind is not (Hurrier or Shoveller or BierKind) && _s[n.I].Kind != VergerKind /* v0.3.3 (v033-hill) */) continue; float dx = n.X - x, dz = n.Z - z; if (MathF.Sqrt(dx * dx + dz * dz) - n.R < reach) return true;
             } }
         return false;
     }

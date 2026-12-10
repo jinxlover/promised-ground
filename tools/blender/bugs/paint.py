@@ -87,6 +87,9 @@ def relief(kind, P, at, S):
         w = fbm(q * 12, 3, 1); ring = np.sin(at["t"] * 44 + w * 4) * .5 + .5; m["ring"] = ring; m["w"] = w; s = ridged(flow(at, 8, 70, 4, S) + w[..., None], 2, 5); m["strand"] = s
         return (.0035 * ring + .0016 * s + .002 * w) * S, m
     if kind == "eye": return np.zeros(P.shape[:2], F), m
+    if kind == "turf":                                         # v0.3.3 (v033-hill): the Hill bug's living mat (GAME_BIBLE 8.42): soft knobbly fungus, short curled fronds, caps, sods of earth
+        n = fbm(q * 6, 4, 81); n2 = fbm(q * 24, 3, 82); c1, _ = cells(q * 14, 83); tuft = ss(.35, .05, c1); m.update(n=n, n2=n2, tuft=tuft)
+        return (.016 * n + .005 * n2 + .009 * tuft * (1 - np.clip(np.asarray(at.get("cap", 0)), 0, 1))) * S, m
     raise KeyError(kind)
 
 def colour(kind, P, at, m, S, cv, ao):
@@ -151,6 +154,12 @@ def colour(kind, P, at, m, S, cv, ao):
         return c, r, mask
     if kind == "joint":
         c = lerp(DEEP * one[..., None], WINE * .55 * one[..., None], ss(.2, 1, m["ring"] * .6 + m["strand"] * .4)); c = lerp(c, PINK * .6 * one[..., None], ss(.8, 1, m["strand"]) * .25 + wear * .15); c = lerp(c, DEEP * one[..., None], np.clip(pit_ + occ * .8, 0, 1)); return c, .33 + .2 * (1 - m["ring"]), np.zeros_like(one)
+    if kind == "turf":                                         # v0.3.3 (v033-hill): planet.json look fungusMat, fungusFlesh, fungusCap (the living ground's own colours, greyed by its own soil; no green on this planet)
+        MAT, FL, CAP = C(.15, .115, .19) * .62 + C(.05, .05, .05), C(.22, .14, .13) * .8, C(.24, .20, .30) * .85; n, n2 = m["n"], m["n2"]; cap = np.clip(at.get("cap", 0) * one, 0, 1); soil = np.clip(at.get("soil", 0) * one, 0, 1)
+        flesh = np.clip(at.get("flesh", 0) * one + ss(.55, .95, n2) * .25, 0, 1); c = lerp(MAT * one[..., None], MAT * .62 * one[..., None], ss(-.3, .4, n)) * (1 + .35 * n2)[..., None]
+        c = lerp(c, FL * one[..., None], flesh); c = lerp(c, CAP * (1 + .25 * n2)[..., None], cap); dirt = lerp(EARTH * one[..., None], DUST * one[..., None], ss(-.2, .5, n2) * .6)
+        c = lerp(c, dirt, np.clip(soil * ss(-.2, .3, n + .3) + occ * .45 * (1 - cap) + ss(.25, .65, fbm(q * 9, 3, 84)) * .20 * (1 - cap), 0, 1)); c = lerp(c, DEEP * one[..., None], m["tuft"] * .22 * (1 - cap))
+        return c, .80 - .28 * cap + .08 * n2 - .1 * flesh, np.zeros_like(one)
     if kind == "eye":
         d = at.get("pole", at["t"]); c = lerp(C(.006, .004, .005) * one[..., None], C(.05, .012, .010) * one[..., None], ss(.35, .9, np.abs(noise(q * 60, 3)))); return c, .07 * one, np.zeros_like(one)
 
@@ -172,6 +181,7 @@ GLOW = {
     "bug_mason":     dict(spacing=.044, share=.32, seed=.73, soft=1.0, top=-.2, parts=[("arm_", .85), ("head", .70), ("plate", .40), ("leg", .25), ("", .45)], band=None),
     "bug_chrism":    dict(spacing=.040, share=.34, seed=.83, soft=.60, top=.10, parts=[("plate", 1.0), ("arm_", .60), ("head", .55), ("leg", .30), ("", .35)], band=("ring", .0)),
     "bug_taper":     dict(spacing=.048, share=.30, seed=.79, soft=.90, top=-.2, parts=[("abd", 1.0), ("plate", .50), ("head", .45), ("leg", .25), ("", .35)], band=("across", .0)),
+    "bug_verger":    dict(spacing=.070, share=.20, seed=.95, soft=.20, top=.20, parts=[("plate", .80), ("head", .55), ("leg", .25), ("", .25)], band=("along", .12)),   # v0.3.3 (v033-hill): faint dots down its spine (the mat hides most)
     "bug_guard":     dict(spacing=.050, share=.22, seed=.89, soft=.30, top=-.2, parts=[("head", 1.0), ("arm_", .40), ("plate", .35), ("leg", .20), ("", .25)], band=("ring", .0)),
     "bug_lych":      dict(spacing=.046, share=.20, seed=.97, soft=.50, top=-.6, parts=[("plate", 0.0), ("arm_", 1.0), ("head", .70), ("leg", .30), ("", .15)], band=("rim", .0)),   # v0.3.3 (v033-pit): never on its lid (the lid is the ground); its rakes and face
 }

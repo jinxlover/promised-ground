@@ -117,8 +117,19 @@ def icons(k):
         bug(p, 64, 58, 1.5)
         for x, y in ((30, 70), (98, 66), (40, 60), (90, 54)): p.disc(x, y, 5, EARTH, lit=False)
 
+    def lesson_hill(p):
+        """v0.3.3 (v033-hill): Hill bugs: a low hill of a bug with the living mat on its back, its V share at the ground turning a dark cut (ahead, right) back to smooth ground
+        (behind it, left, the mat's colour again)."""
+        MAT = (112, 96, 128); MAT_D = (84, 70, 98); CAP = (170, 156, 190)
+        p.poly([(4, 92), (124, 92), (124, 124), (4, 124)], EARTH); p.poly([(4, 92), (34, 92), (30, 102), (4, 102)], MAT, lit=False)         # behind it: the ground laid back
+        p.poly([(92, 92), (124, 92), (124, 104), (96, 104)], EARTH_D, lit=False)                                                          # ahead: our cut, still open
+        dome(p, 56, 94, 44, 38, CHITIN); dome(p, 54, 84, 36, 26, MAT)
+        for x, y in ((40, 70), (58, 64), (72, 74), (48, 80)): p.disc(x, y, 4, CAP, lit=False)
+        for x, y in ((30, 92), (84, 90)): p.disc(x, y, 5, MAT_D, lit=False)                                                                # sods at its flanks
+        p.poly([(92, 98), (124, 98), (98, 66), (90, 76)], SHELL); p.poly([(124, 98), (98, 66), (110, 58), (120, 70)], k.shade(SHELL, 0.75)[:3])   # the share's point at the ground, its board rising and turning out
+
     out = {"order.psybug": psybug, "order.chrism": chrism, "order.found": found, "order.dig": dig, "order.swarm": swarm, "order.learn": learn}
-    lessons = {"smoke": lesson_smoke, "soak": lesson_soak, "flame": lesson_flame, "gas": lesson_gas, "he": lesson_he, "beneath": lesson_beneath}
+    lessons = {"smoke": lesson_smoke, "soak": lesson_soak, "flame": lesson_flame, "gas": lesson_gas, "he": lesson_he, "beneath": lesson_beneath, "hill": lesson_hill}  # v0.3.3 (v033-hill): hill
     hive = json.load(open(os.path.join(ROOT, "data", "battle", "hive.json"), encoding="utf-8"))["hive"]
     for l in hive.get("lessons", []):
         if l["name"] in lessons: out["lesson." + l["name"]] = lessons[l["name"]]

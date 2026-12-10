@@ -42,15 +42,19 @@ public sealed partial class BattleData
     /// second and penetration against our buildings; Joint, JointNear, JointAt: times the damage of a hit from behind or above near the joint, within so many m, its place as a share of its
     /// radius ahead of its middle; FrontArc: degrees either side of its nose never at the joint; Link: m of its circle; Shock: s its household falters when it falls; Lead, LeadWait: the attack
     /// goes in when it is this near its line (m) or after so many s; Turf, TurfEvery, TurfFor: the smooth ground behind it (radius m, every m, while it filled within s); LauncherPull,
-    /// TankPull: m nearer it counts in a launcher's or a tank's choice; Report: bugs a report counts it as; StuckAfter: s without moving before it takes the way map.</summary>
+    /// TankPull: m nearer it counts in a launcher's or a tank's choice; Report: bugs a report counts it as; StuckAfter: s without moving before it takes the way map; LegLoss: its pace falls by
+    /// so much a leg lost; HurtAt, HurtPace: below this share of its health it walks at this share of its pace; RunFar: m from its line or point beyond which it runs; LineAhead: m on along
+    /// the line it walks to; LinkMore: m beyond its body its household is linked; JointUp: the joint's height as a share of its height, where launchers aim.</summary>
     public sealed record VergerData(float Seek = 60, float Ahead = 100, float OrderNear = 40, float Step = 1.5f, float StepAt = 1, float BladeAhead = 1, float BladeHalf = 6.5f, float BladeDeep = 3.5f,
         float Clear = 3, float ThrowSpeed = 8, float ThrowUp = 40, float ThrowLie = 2.5f, float ThrowHurt = 12, float DownSpeed = 3, float SweepSpeed = 6.5f, float SweepUp = 30, float Crush = 4,
         float Ram = 3, float Blade = 600, float BladePen = 8, float Joint = 2.5f, float JointNear = 3, float JointAt = 0.45f, float FrontArc = 60, float Link = 20, float Shock = 6, float Lead = 30,
-        float LeadWait = 240, float Turf = 5, float TurfEvery = 3, float TurfFor = 8, float LauncherPull = 120, float TankPull = 300, float Report = 30, float StuckAfter = 4);
+        float LeadWait = 240, float Turf = 5, float TurfEvery = 3, float TurfFor = 8, float LauncherPull = 120, float TankPull = 300, float Report = 30, float StuckAfter = 4,
+        float LegLoss = 0.22f, float HurtAt = 0.35f, float HurtPace = 0.8f, float RunFar = 30, float LineAhead = 8, float LinkMore = 10, float JointUp = 0.7f);
 
     /// <summary>hive.json hive.verger (v033-hill, H01): the computer Hive's Vergers. Every: s between the Vergers it grows; Most: alive at once (households waiting in a queue counted), for either
-    /// player; LineReach: m from the way to its aim within which a Verger household is sent at a trench line; Worth: a known trench or bank line's worth while a Verger household is free.</summary>
-    public sealed record HillData(float Every = 900, int Most = 2, float LineReach = 400, float Worth = 3);
+    /// player; LineReach: m from the way to its aim within which a Verger household is sent at a trench line; Worth: a known trench or bank line's worth while a Verger household is free; GatherWait: s from the attack's start it waits at most for the slow Verger household
+    /// to reach where they gather.</summary>
+    public sealed record HillData(float Every = 900, int Most = 2, float LineReach = 400, float Worth = 3, float GatherWait = 1800);
 
     /// <summary>tactics.json mourner (v033-bomber, H08): the Bomber bug. Aloft: m above which a living Mourner flies; Cruise, Least, LookAhead: cruise height over the highest ground ahead, never
     /// under, how far ahead it looks (m); Climb, Sink: m/s; Fly, CarrySpeed, CarryHigh: m/s, m/s, m carrying; Turn: rad/s; FileGap, FileStagger: m behind, m aside in file; Run, RunFlat,

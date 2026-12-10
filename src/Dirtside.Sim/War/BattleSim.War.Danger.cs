@@ -123,7 +123,7 @@ public sealed partial class BattleSim
     {
         if (b.Side != Side.Bugs || _w is null) return; if (!DangerReady) SizeDanger(); var d = Dgr; NearAdd(b.X, b.Z, d.Death, d.DeathRing); var c = FarAt(b.X, b.Z); FarAdd(c, d.DeathFar); b.DiedAt = c;
         if ((uint)b.Group < (uint)_houses.Length) { var h = _houses[b.Group]; var s = _tick / ISimView.TicksPerSecond; RollLost(h, s); h.Lost20[s % h.Lost20.Length]++; }
-        if (b.Kind is BierKind or Shoveller) { _carcass[_carcassN] = i; _carcassN = (_carcassN + 1) % _carcass.Length; }
+        if (b.Kind is BierKind or Shoveller || b.Kind == VergerKind /* v0.3.3 (v033-hill) */) { _carcass[_carcassN] = i; _carcassN = (_carcassN + 1) % _carcass.Length; }
     }
 
     /// <summary>A bug of the Hive was hit and lives (the deed pass): a little danger where it stands.</summary>

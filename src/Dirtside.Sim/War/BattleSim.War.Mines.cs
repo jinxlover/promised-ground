@@ -67,6 +67,14 @@ public sealed partial class BattleSim
         _onMine[i] = p + 1;
     }
 
+    /// <summary>v0.3.3 (v033-hill): a heavy body's one foot at x, z (a Hill bug has four, far from its middle): a mine within mines.half + reach of it is trodden off, once a tread
+    /// (the body's last mine is kept as for any bug). True: one went off under this foot. Many threads: itself and its deeds.</summary>
+    private bool MineUnderfoot(int i, ref Body b, DefenceBook bk, FxList fx, float x, float z, float reach)
+    {
+        if (_minesLive == 0 || b.Air > 0.3f || _d.Kinds[b.Kind].Mass < Mnd.LeastMass) return false; var p = MineAt(bk, x, z, MathF.Max(0.05f, Mnd.Half) + MathF.Max(0, reach), false);
+        if (p < 0 || _onMine[i] == p + 1) return false; ref var f = ref fx.Add(FxKind.Wall, i); f.W = (ushort)(p + 1); f.V = ByStep; f.X = x; f.Z = z; f.At = 0.5f; _onMine[i] = p + 1; return true;
+    }
+
     /// <summary>A deed on a live mine (PieceStruck, one thread): trodden on, sniffed out, dug loose.</summary>
     private void MineDeed(DefenceBook bk, int p, in Fx f)
     {

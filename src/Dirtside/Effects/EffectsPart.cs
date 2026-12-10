@@ -115,6 +115,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                     _volumes.Gas(c.Place(h.X, h.Z, h.Lift), h.Size > 0 ? h.Size * 2 : 9, h.What > 0 ? h.What : 30, at, h.Body, ref _d); break;
                 case HappeningKind.Heave: Heave(c, h, at); break; // Build 4 (tunnels): the ground heaves over a tunnel, then breaks open
                 case HappeningKind.Plough: Plough(c, h, at); break; // Build 5 (item 35): a Plough's scoop bites or dumps
+                case HappeningKind.Ground when h.What == (ushort)GroundShape.Fill && h.From.Y > 0: Blade(c, h, at); break; // v0.3.3 (v033-hill): a Hill bug's blade or trail lays the ground back (no sound)
                 case HappeningKind.Marker: _volumes.Marker(c.Place(h.X, h.Z, 0.2f), h.Size > 0 ? h.Size : 6, h.What > 0 ? h.What : 30, MarkerTint(c), at, ref _d); break; // v0.3.2 (v032-orbit): a call is coming here
                 case HappeningKind.Dropped: Dropped(c, h, at); break; // v0.3.2 (v032-orbit): a drop from orbit lands
             }
@@ -201,6 +202,22 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         var drift = Vector3.Normalize(Wind + Vector3.UnitY * 0.4f); for (var i = 0; i < 5; i++) { var a = i * MathF.Tau / 5; _particles.Small(2, ground + new Vector3(MathF.Sin(a) * r, 0.2f, MathF.Cos(a) * r), drift, 2.4f + r, 3.5f, 0, dust * _d.Range(0.9f, 1.1f), at + 0.1 + i * 0.05, ref _d); }
     }
 
+    /// <summary>Clods thrown up from a bite, back against the way it goes (the Plough's scoop; v0.3.3 (v033-hill): shared with the Hill bug's blade).</summary>
+    private void Clods(Vector3 ground, Vector3 way, int n, Vector3 clod, double at)
+    {
+        for (var i = 0; i < n; i++) _particles.Small(2, ground, Vector3.Normalize(new Vector3(_d.Range(-0.5f, 0.5f), 1.4f, _d.Range(-0.5f, 0.5f)) - way * 0.6f), 0.5f, 0.9f, 0, clod * _d.Range(0.8f, 1.2f), at + i * 0.04, ref _d);
+    }
+
+    /// <summary>v0.3.3 (v033-hill): a Hill bug's blade (or its trail) lays ground back (a Fill with From.Y above 0; From.X, From.Z its way): the two boards turn the earth out to both
+    /// sides in clods and a low dust; near the camera only, as the Plough's. No sound (the owner: no new sounds).</summary>
+    private void Blade(LiveContext c, in Happening h, double at)
+    {
+        var ground = c.Place(h.X, h.Z, 0.1f); if (Vector3.DistanceSquared(ground, _c.Camera.Focus) > PloughSeen * PloughSeen) return;
+        var dust = Dust(c); var clod = dust * 0.55f; var r = Math.Clamp(h.Size, 1, 12); var way = new Vector3(h.From.X, 0, h.From.Z); way = way.LengthSquared() > 0.01f ? Vector3.Normalize(way) : Vector3.UnitZ; var aside = new Vector3(way.Z, 0, -way.X);
+        for (var s = -1; s <= 1; s += 2) { var edge = ground + aside * (s * r * 0.8f); Clods(edge, -aside * s + way * 0.3f, 3 + (int)(_d.Unit() * 3), clod, at); }
+        var drift = Vector3.Normalize(Wind + Vector3.UnitY * 0.5f); for (var i = 0; i < 3; i++) _particles.Small(2, ground + aside * _d.Range(-r, r) + new Vector3(0, 0.2f, 0), drift, 1.6f + 0.3f * r, 2.6f, 0, dust * _d.Range(0.9f, 1.1f), at + 0.1 + i * 0.08, ref _d);
+    }
+
     private void Plough(LiveContext c, in Happening h, double at)
     {
         if (h.What == 0) return; var ground = c.Place(h.X, h.Z, 0.1f); if (Vector3.DistanceSquared(ground, _c.Camera.Focus) > PloughSeen * PloughSeen) return;
@@ -210,7 +227,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             var way = h.From.LengthSquared() > 0.01f ? Vector3.Normalize(h.From) : Vector3.UnitX;
             for (var i = 0; i < 4; i++) _particles.Small(2, ground + new Vector3(_d.Range(-r, r), 0, _d.Range(-r, r)) * 0.5f, Vector3.Normalize(new Vector3(_d.Range(-0.4f, 0.4f), 1, _d.Range(-0.4f, 0.4f)) - way * 0.4f),
                 1.2f + 0.5f * r, 1.6f, 0, dust * _d.Range(0.85f, 1.15f), at + i * 0.03, ref _d);
-            if (earth) { var n = 3 + (int)(_d.Unit() * 3); for (var i = 0; i < n; i++) _particles.Small(2, ground, Vector3.Normalize(new Vector3(_d.Range(-0.5f, 0.5f), 1.4f, _d.Range(-0.5f, 0.5f)) - way * 0.6f), 0.5f, 0.9f, 0, clod * _d.Range(0.8f, 1.2f), at + i * 0.04, ref _d); }
+            if (earth) Clods(ground, way, 3 + (int)(_d.Unit() * 3), clod, at);
             return;
         }
         var from = c.Place(h.X, h.Z, MathF.Max(0.5f, h.Lift));
