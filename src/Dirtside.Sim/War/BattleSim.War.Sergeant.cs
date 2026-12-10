@@ -59,6 +59,8 @@ public sealed partial class BattleSim
         if (_sgLeadId.Length != n) { _sgLeadId = new int[n]; Array.Fill(_sgLeadId, -1); _sgLeadTeam = new int[n]; Array.Fill(_sgLeadTeam, -1); }
         if (_sgHoleAt.Length != n) { _sgHoleAt = new int[n]; Array.Fill(_sgHoleAt, -100000); } if (_sgHoleBy.Length != n) { _sgHoleBy = new int[n]; Array.Fill(_sgHoleBy, -1); _sgHoleX = new float[n]; _sgHoleZ = new float[n]; }
         if (_gunBursts.Length != FirstBug) _gunBursts = new int[FirstBug];
+        if (_sgFlareBy.Length != n) { _sgFlareAt = new int[n]; Array.Fill(_sgFlareAt, -100000); _sgFlareBy = new int[n]; Array.Fill(_sgFlareBy, -1); _sgFlareX = new float[n]; _sgFlareZ = new float[n]; } // v0.3.2 (v032-field): flares
+        if (_sgPinnedSince.Length != n) { _sgPinnedSince = new int[n]; Array.Fill(_sgPinnedSince, -1); _sgPinnedSmoke = new int[n]; Array.Fill(_sgPinnedSmoke, -1); } // v0.3.2 (v032-field): smoke when pinned
         var m = FirstBug; if (_sgHurtFor.Length != m) { _sgHurtFor = new int[m]; Array.Fill(_sgHurtFor, int.MinValue); _sgSelf = new float[m]; }
     }
 
@@ -78,7 +80,7 @@ public sealed partial class BattleSim
     private void SergeantOrder(Squad q, float x, float z, bool engage)
     {
         if ((uint)q.I >= (uint)_sgNext.Length) return; var k = q.I; q.PlanSettled = false; Array.Clear(q.PlanSector); Array.Fill(q.PlanTarget, -1); _sgAreaX[k] = x; _sgAreaZ[k] = z; _sgSettled[k] = 0;
-        _sgSuppAt[k] = -100000; _sgSmokeBy[k] = -1; if ((uint)k < (uint)_sgHoleBy.Length) _sgHoleBy[k] = -1; /* v0.3.1: a new order forgets a hole throw not yet made */ _sgNext[k] = 0; if (!engage) _sgEngage[k] = -1; KitStop(q);
+        _sgSuppAt[k] = -100000; _sgSmokeBy[k] = -1; if ((uint)k < (uint)_sgFlareBy.Length) _sgFlareBy[k] = -1; /* v0.3.2 (v032-field) */ if ((uint)k < (uint)_sgHoleBy.Length) _sgHoleBy[k] = -1; /* v0.3.1: a new order forgets a hole throw not yet made */ _sgNext[k] = 0; if (!engage) _sgEngage[k] = -1; KitStop(q);
         for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Job is BodyJob.CoveringLeft or BodyJob.CoveringRight or BodyJob.WatchingRear or BodyJob.TakingFromDead) _b[i].Job = BodyJob.None;
     }
 
@@ -118,7 +120,7 @@ public sealed partial class BattleSim
             var q = _squads[k]; if (!q.WantsSettle) continue; q.WantsSettle = false;
             if (SergeantRuns(q) && There(q) && !q.Holds && q.QueueN == 0 && !HasFox(q.I) && q.Site < 0) Settle(q);
         }
-        if (_tick % ISimView.TicksPerSecond != 13) return;
+        if (_tick % ISimView.TicksPerSecond != 13) return; PinnedBreaks(); // v0.3.2 (v032-field): pinned squads that smoked break away (BattleSim.War.Drill.cs)
         for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; if (_sgEngage[k] >= 0)
@@ -174,7 +176,7 @@ public sealed partial class BattleSim
         Faces(q, fight); Targets(q); Suppress(q);
         if (led && There(q) && !q.Holds && q.QueueN == 0 && !HasFox(q.I) && q.Site < 0) { Restless(q); q.WantsSettle = true; } // v0.3.1 (plan 01 2B): settled on the one thread (SergeantTick)
         if (There(q) && !q.Holds) Hurt(q);
-        Smoke(q); if (There(q) && !q.Holds) Holes(q);
+        Smoke(q); PinnedSmoke(q); Flare(q); if (There(q) && !q.Holds) Holes(q); // v0.3.2 (v032-field): smoke when pinned, flares at night (BattleSim.War.Flares.cs, BattleSim.War.Drill.cs)
         if (led && There(q) && !fight && _tick - _sgQuietAt[k] >= s.QuietFor * ISimView.TicksPerSecond) { Loot(q); if (_tick - _sgShareAt[k] >= s.ShareEvery * ISimView.TicksPerSecond) { _sgShareAt[k] = (int)_tick; Even(q); } }
     }
 
@@ -444,7 +446,7 @@ public sealed partial class BattleSim
     {
         ref readonly var b = ref _b[i]; var ammo = AmmoItemOf(b); var mi = MoundItemOf(b);
         return ammo > 0 && Count(dead, ammo) > 0 && RoomFor(i, ammo) > 0 || _itGrenade > 0 && Count(dead, _itGrenade) > 0 && RoomFor(i, _itGrenade) > 0 || _itMed > 0 && Count(dead, _itMed) > 0 && RoomFor(i, _itMed) > 0
-            || _itSmoke > 0 && Count(dead, _itSmoke) > 0 && RoomFor(i, _itSmoke) > 0 || mi > 0 && Count(dead, mi) > 0 && RoomFor(i, mi) > 0;
+            || _itSmoke > 0 && Count(dead, _itSmoke) > 0 && RoomFor(i, _itSmoke) > 0 || _itFlare > 0 && b.Role == Role.Leader && Count(dead, _itFlare) > 0 && RoomFor(i, _itFlare) > 0 /* v0.3.2 (v032-field) */ || mi > 0 && Count(dead, mi) > 0 && RoomFor(i, mi) > 0;
     }
 
     /// <summary>A man with no cartridges left gets some from the mate of his weapon who has the most (half of the difference), in his own squad.</summary>

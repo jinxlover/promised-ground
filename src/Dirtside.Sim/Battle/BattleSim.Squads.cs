@@ -41,16 +41,17 @@ public sealed partial class BattleSim
     private void See(Squad q) => See(q, 0);
     private void See(Squad q, UInt128 eyes)
     {
-        var s = _d.Squads; var bit = eyes != 0 ? eyes : EyeBit(q); q.SeenN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; var worst = -1; var sight = _d.Kinds[Rifleman].Sight; float ax = 0, az = 0, aw = 0; var full = q.Seen.Length; var own = OwnEyes(q); var from = _w is null ? s.FireFrom : OpensFrom(q);
+        var s = _d.Squads; var bit = eyes != 0 ? eyes : EyeBit(q); q.SeenN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; var worst = -1; var sight = _d.Kinds[Rifleman].Sight; float ax = 0, az = 0, aw = 0, hx = 0, hz = 0; /* v0.3.2 (v032-field): where the heard are */ var full = q.Seen.Length; var own = OwnEyes(q); var from = _w is null ? s.FireFrom : OpensFrom(q);
         for (var n0 = 0; n0 < _houses.Length; n0++) if (!_box[n0].Far(q.X, q.Z, sight)) for (int i = _houses[n0].First, last = i + _houses[n0].Count; i < last; i++)
         {
             ref var t = ref _s[i]; if (!t.Alive || t.Riding || t.Inside && !RoomSeen(i)) continue; /* v0.1.2 (rooms W4): a bug in a room only when one of ours sees the room */ float dx = t.X - q.X, dz = t.Z - q.Z, d2 = dx * dx + dz * dz; if (d2 > sight * sight) continue; var d = MathF.Sqrt(d2); var moving = t.VX * t.VX + t.VZ * t.VZ > 0.3f;
             bool seen; if (t.InTrench) { seen = d < 20; if (d < 24) q.Inside++; } else { seen = d < 14 || (own is null ? (_g.Seen(t.X, t.Z) & bit) != 0 : own[_g.CellAt(t.X, t.Z)]) && (moving || d < 85 || t.Kind is Shoveller or BierKind) && NightSees(d, sight, t.X, t.Z); if (seen && _cloudN > 0 && Smoked(q.X, q.Z, t.X, t.Z)) seen = false; } // v0.1.2 (defences W3): at night only within the night's reach, or in light (BattleSim.War.Night.cs)
-            if (!seen) { if (d < s.Hear && moving) q.Heard++; continue; } if (d < 8 && !t.InTrench) q.Inside++; if (d < s.OutpostLeave) q.Near++; if (d < from) q.Crowd++; var wgt = 1 / (d + 5); wgt *= wgt; ax += dx * wgt; az += dz * wgt; aw += wgt;
+            if (!seen) { if (d < s.Hear && moving) { q.Heard++; hx += t.X; hz += t.Z; } continue; } if (d < 8 && !t.InTrench) q.Inside++; if (d < s.OutpostLeave) q.Near++; if (d < from) q.Crowd++; var wgt = 1 / (d + 5); wgt *= wgt; ax += dx * wgt; az += dz * wgt; aw += wgt;
             // The nearest ones are kept for the men to choose from.
             if (q.SeenN < full) { q.Seen[q.SeenN] = i; q.SeenAt[q.SeenN++] = d; worst = -1; continue; }
             if (worst < 0) { worst = 0; for (var n = 1; n < full; n++) if (q.SeenAt[n] > q.SeenAt[worst]) worst = n; } if (d >= q.SeenAt[worst]) continue; q.Seen[worst] = i; q.SeenAt[worst] = d; worst = -1;
         }
+        if (q.Heard > 0) { q.HeardX = hx / q.Heard; q.HeardZ = hz / q.Heard; } else { q.HeardX = q.X; q.HeardZ = q.Z; } // v0.3.2 (v032-field, G16): a flare goes over them
         var want = aw > 0 ? MathF.Atan2(ax, az) : _w is null ? -MathF.PI / 2 : float.IsNaN(q.Face) ? q.Arc : q.Face; q.Arc = Turn(q.Arc == 0 && _w is null ? -MathF.PI / 2 : q.Arc, want, 0.35f); // in a war: the way they were told to face, never "west"
     }
 
