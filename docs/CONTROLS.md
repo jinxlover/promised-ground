@@ -317,6 +317,8 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 | | Add a Beadle | One is grown at the nearest place and walks to the household (its price beside the buttons). With one, the household takes orders anywhere |
 | | Add a Chrism *(v0.3.1)* | One Chrism (our men call it the Medbug) is grown and walks to the household; it heals the household's hurt. Up to 10 a household; its price under the buttons |
 | | Double right-click *(v0.3.1)* | The same Move or Attack as a charge: "Charging" on the label, a solid orange line. No cover, no going round danger, no holding, no falling back, no tunnels: straight in. A Move's charge ends when they get there; an Attack's when the fight there has been quiet 10 s. One right-click: they use all their sense |
+| | Patrol *(v0.3.2)* | P, then a click: to and fro between where it is and the click, fighting what it meets. Shift+clicks add points, up to six, looping. Any other order ends it |
+| | Summon *(v0.3.2)* | One of its Beadles rears up and summons where it stands; after a few seconds the nearest household at rest within reach comes up through the ground beside it. Kill the Beadle first and nothing comes. "No Beadle free", "Summoned lately", "Busy" |
 | | Found here | Then a click on a field the bugs have found: the household goes there and founds a colony (its Burrow and its Comb) |
 | | Dig | Then a click where it goes under (on a lone bug hole: that hole) and a click where it comes up |
 | | Back to the swarm | It goes home and looks after itself again |
@@ -347,6 +349,8 @@ Each track writes its own part below, under its own heading, and nothing else in
 ### 1h.5 v032-orbit: calls from orbit
 
 ### 1h.6 v032-bugs: the bug player's Summon and Patrol
+**Our side:** no new keys or clicks. A patrol's Beadle that sees us rears up, comb fanned, feelers raised and shaking: hover it for "Summoning". Right-click it (Attack this), take a man with T and shoot it, or shell it. Too late and the ground heaves near it: shell the hole or get out. Hovering a patrol's bug says "Patrolling".
+**The bug player (household panel):** **Patrol** (P, then a click; Shift+clicks add points, up to six) and **Summon** (a panel button, no key): see the household table above.
 
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.
