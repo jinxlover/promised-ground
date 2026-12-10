@@ -42,7 +42,7 @@ public sealed partial class BattleSim
     {
         _g.Spiral(x, z, yaw, r, depth, turns, steps, under); Record(new GroundOp(GroundOpKind.Spiral, x, z, yaw, r, depth, turns, steps, under), whose);
     }
-    private void GroundFill(float x, float z, float r, Side whose) { _g.Fill(x, z, r); Record(new GroundOp(GroundOpKind.Fill, x, z, r), whose); }
+    private void GroundFill(float x, float z, float r, Side whose, bool turf = false) { _g.Fill(x, z, r, turf); Record(new GroundOp(GroundOpKind.Fill, x, z, r, Flags: turf ? (byte)1 : (byte)0), whose); } // v0.3.3 (v033-hill): Flags bit 0 turf (docs/ONLINE.md 11)
 
     // Straight on the Earth, as the rules did before (no Footing heights to take again).
     private void GroundRut(Earth e, float x0, float z0, float x1, float z1, float half, Side whose) { e.Rut(x0, z0, x1, z1, half, fades: true); Record(new GroundOp(GroundOpKind.Rut, x0, z0, x1, z1, half, Flags: 1), whose); }

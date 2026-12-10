@@ -271,7 +271,7 @@ public sealed partial class BattleSim
         // What it learns from: its melee (Blade and Shield bugs) of a nest that was attacking, killed by rounds or blasts.
         var g = _b[body].Group; if (c < 2 && _b[body].Role is Role.Swarm or Role.Shield && (uint)g < (uint)m.Doing.Length && (m.Doing[g] == HiveMind.Attacking || _houses[g].Plan == Plan.Attack)) m.MeleeLost++;
         if ((uint)g < (uint)m.CameOut.Length && (_tick - m.CameOut[g]) * Dt < Td.Lasts) m.BreachLost++; // v0.1.2: killed soon after coming out of a tunnel: what teaches it "beneath"
-        if (m.Dead.Count < 500 && m.PlaceOf.Length > 0 && _b[body].Kind != BierKind) { m.Dead.Add(body); m.DeadBy.Add(-1); }
+        if (m.Dead.Count < 500 && m.PlaceOf.Length > 0 && _b[body].Kind != BierKind && _b[body].Kind != VergerKind /* v0.3.3 (v033-hill): too big to carry home */) { m.Dead.Add(body); m.DeadBy.Add(-1); }
     }
 
     /// <summary>A bearer has come home with a body, theirs or ours: part of its price comes back. One thread.</summary>

@@ -112,7 +112,7 @@ public sealed partial class BattleSim
         }
         var before = b.Target; b.Target = -1; for (var k = 0; k < 3 && b.Target < 0; k++) { var t = k == 0 ? one : k == 1 ? two : three; if (t >= 0 && Sights(ref b, eye, t)) b.Target = t; }
         if (_w is not null && b.Target < 0) AimsAtWall(i, ref b, q, w, fx);
-        if (b.Target >= 0 && b.Target != before && _tick - b.LastDeed > 60) { b.LastDeed = _tick; ref var s = ref _s[b.Target]; fx.Decide(i, false, Choice.Fire, s.Kind == BeadleKind ? Why.Leader : s.Kind is Shoveller or BierKind ? Why.OpenSide : gun ? Why.InMyArc : Why.Nearest, s.X, s.Z, b.Target); }
+        if (b.Target >= 0 && b.Target != before && _tick - b.LastDeed > 60) { b.LastDeed = _tick; ref var s = ref _s[b.Target]; fx.Decide(i, false, Choice.Fire, s.Kind == BeadleKind ? Why.Leader : s.Kind is Shoveller or BierKind || s.Kind == VergerKind /* v0.3.3 (v033-hill) */ ? Why.OpenSide : gun ? Why.InMyArc : Why.Nearest, s.X, s.Z, b.Target); }
         if (b.Role == Role.Launcher && b.Mounds > 0 && b.Wait <= 0 && b.Press < 0.5f) Launcher(i, ref b, q, eye, fx);
         if (b.Grenades > 0 && b.Grenade <= 0 && q.Near > 0 && !HoldsFire(q) && QuietOf(i) != 1) Grenades(i, ref b, q, fx); // v0.1.2 (sergeant W5): into a crowd of sergeant.grenadeCrowd with none of ours near, never under Hold fire (was a 35% dice)
     }
@@ -227,7 +227,7 @@ public sealed partial class BattleSim
             var kept = MathF.Pow(keep, k); var pen = w.Pen * (1 - 0.3f * far / w.Most) * kept;
             ref var r = ref fx.Add(FxKind.Round, i, hit); r.X = ox + dir.X * far; r.Z = oz + dir.Z * far; r.Y = Math.Clamp(y + dir.Y * far - _s[hit].Foot, 0.1f, 6); r.DX = dir.X; r.DY = dir.Y; r.DZ = dir.Z; r.P = pen; r.Q = w.Damage * share * kept; r.At = at; r.W = what; r.V = (ushort)k;
             last = hit; end = far; var ri = fx.N - 1;
-            var stops = k >= pierce || trench || _s[hit].Kind is Shoveller or BierKind || pen < at0; // iron and the Tunnel bug stop it; so does running out of pierce or push
+            var stops = k >= pierce || trench || _s[hit].Kind is Shoveller or BierKind || _s[hit].Kind == VergerKind /* v0.3.3 (v033-hill) */ || pen < at0; // iron and the Tunnel bug stop it; so does running out of pierce or push
             if (stops) { fx.A[ri].V |= 0x100; break; }
             var nf = most; var next = Meets(i, ox, y, oz, dir, most, ref nf, hit, after: far + 0.05f, speed: speed);
             if (next < 0) { end = most; break; } // through and on to the ground (the flight drawn goes on, so nothing more if this one is gone)
@@ -242,9 +242,9 @@ public sealed partial class BattleSim
     /// the back-blast he waits launcher.rocket.aiWait, and in the open he steps aside launcher.rocket.sideStep first. Any thread: writes only himself and deeds.</summary>
     private void Launcher(int i, ref Body b, Squad q, float eye, FxList fx)
     {
-        var best = -1; var bs = 1e9f; for (var n = 0; n < q.SeenN; n++) { var t = q.Seen[n]; ref var s = ref _s[t]; if (!s.Alive || s.Kind is not (Shoveller or BierKind or CenserKind or TaperKind)) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 14 || d > _d.Launcher.Most) continue; var score = d - (s.Kind == BierKind ? 60 : 0); if (score < bs) { bs = score; best = t; } }
-        if (best < 0 || !Sights(ref b, eye, best)) return; ref var v = ref _s[best]; var w = _d.Launcher; var m = Motor; float x = v.X - b.X, z = v.Z - b.Z, dist = MathF.Sqrt(x * x + z * z); var fly = m.TimeTo(dist);
-        var yaw = MathF.Atan2(x + v.VX * fly, z + v.VZ * fly) + Bell(ref b.Dice) * w.Spread * 0.001f / b.Skill; var aim = v.Foot + (v.Head - v.Foot) * 0.5f - eye;
+        var best = -1; var bs = 1e9f; for (var n = 0; n < q.SeenN; n++) { var t = q.Seen[n]; ref var s = ref _s[t]; var hill = s.Kind == VergerKind; /* v0.3.3 (v033-hill): the Hill bug, first by verger.launcherPull */ if (!s.Alive || s.Kind is not (Shoveller or BierKind or CenserKind or TaperKind) && !hill) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 14 || d > _d.Launcher.Most) continue; var score = d - (s.Kind == BierKind ? 60 : hill ? Vg.LauncherPull : 0); if (score < bs) { bs = score; best = t; } }
+        if (best < 0 || !Sights(ref b, eye, best)) return; ref var v = ref _s[best]; var w = _d.Launcher; var m = Motor; var (jx, jz, jup) = JointAim(v); /* v0.3.3 (v033-hill): at a Hill bug's joint behind its head */ float x = jx - b.X, z = jz - b.Z, dist = MathF.Sqrt(x * x + z * z); var fly = m.TimeTo(dist);
+        var yaw = MathF.Atan2(x + v.VX * fly, z + v.VZ * fly) + Bell(ref b.Dice) * w.Spread * 0.001f / b.Skill; var aim = v.Foot + (v.Head - v.Foot) * jup - eye;
         var pitch = MathF.Atan2(aim, dist) + RocketPath.Raise(m, MathF.Sqrt(dist * dist + aim * aim)) + Bell(ref b.Dice) * w.Spread * 0.0006f;
         var dir = RocketPath.Along(yaw, pitch); var far = _g.Strike(b.X, eye, b.Z, dir, w.Most * 1.3f); var hit = Meets(i, b.X, eye, b.Z, dir, far, ref far, -1); if (hit >= 0 && _s[hit].Side == Side.Humans || far < 9) return;
         if (FriendBehind(i, b.X, b.Z, yaw))

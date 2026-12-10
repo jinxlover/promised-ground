@@ -84,7 +84,7 @@ public sealed partial class BattleSim
     {
         ref var b = ref _b[i]; if (b.Act != Act.Dead) { LandedAlive(i, ref b); return; } // v0.1.2 (kills W3): a knocked man lies, then gets up (BattleSim.Kills.cs)
         if (_w is null) return; var m = _hive;
-        if (b.Side != Side.Bugs || b.Act != Act.Dead || b.Gone || b.Carrier >= 0 || b.Kind == BierKind || m.Dead.Count >= 500 || m.PlaceOf.Length == 0 || m.Dead.Contains(i)) return;
+        if (b.Side != Side.Bugs || b.Act != Act.Dead || b.Gone || b.Carrier >= 0 || b.Kind == BierKind || b.Kind == VergerKind /* v0.3.3 (v033-hill) */ || m.Dead.Count >= 500 || m.PlaceOf.Length == 0 || m.Dead.Contains(i)) return;
         m.Dead.Add(i); m.DeadBy.Add(-1);
     }
 

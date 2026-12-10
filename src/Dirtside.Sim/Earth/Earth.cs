@@ -260,7 +260,7 @@ public sealed partial class Earth : ILoaded
         {
             case GroundShape.Crater: Crater(h.X, h.Z, h.Size); break;
             case GroundShape.Trench: Dig(h.X, h.Z, h.X + h.From.X, h.Z + h.From.Z); break;
-            case GroundShape.Fill: Fill(h.X, h.Z, h.Size); break;
+            case GroundShape.Fill: Fill(h.X, h.Z, h.Size, h.From.Y > 0); break; // v0.3.3 (v033-hill): From.Y above 0: laid back as untouched ground
             case GroundShape.Mound: Mound(h.X, h.Z, h.Size, h.From.Y > 0 ? h.From.Y : h.Size * 0.5f); break;
             case GroundShape.Scorch: Scorch(h.X, h.Z, h.Size); break;
             case GroundShape.Rut: Rut(h.X, h.Z, h.X + h.From.X, h.Z + h.From.Z, h.Size); break;
@@ -406,8 +406,9 @@ public sealed partial class Earth : ILoaded
         return heap * up * down * (1 + 0.5f * slow) + (d > TopHalf + 0.1f ? fine * 0.09f * down : 0);
     }
 
-    /// <summary>Puts the earth back: holes level out, trenches close.</summary>
-    public void Fill(double x, double z, float radius) => Each(x, z, radius + 2, radius + 2, true, true, new Filled(radius));
+    /// <summary>Puts the earth back: holes level out, trenches close. v0.3.3 (v033-hill): turf: laid back as the land itself is there (a Hill bug's blade and trail): what was done to the
+    /// soil (bare, pressed, burnt, chalk) fades out where the ground is levelled, instead of the bare, pressed earth of a filled hole.</summary>
+    public void Fill(double x, double z, float radius, bool turf = false) => Each(x, z, radius + 2, radius + 2, true, true, new Filled(radius, turf));
 
     /// <summary>A heap of dug earth.</summary>
     public void Mound(double x, double z, float radius, float height) => Each(x, z, radius * 1.5f, radius * 1.5f, false, true, new Mounded(radius, height));
@@ -498,15 +499,22 @@ public sealed partial class Earth : ILoaded
         }
     }
 
-    private readonly struct Filled(float radius) : ITouch
+    private readonly struct Filled(float radius, bool turf) : ITouch
     {
         public void At(ref uint shape, ref uint soil, float dx, float dz, int ix, int iz)
         {
             var far = MathF.Sqrt(dx * dx + dz * dz); var keep = Ramp(radius * 0.75f, radius + 1.2f, far); var old = Trench(shape); var trench = old;
             if (trench < NoTrench) trench = Math.Min(NoTrench, Math.Max(trench, radius - far + TopHalf));
             if (keep >= 1 && trench == old) return;
-            shape = PackShape(Rise(shape) * keep + (1 - keep) * (0.08f + Fine(ix, iz) * 0.07f), trench); soil = Most(soil, 1 - keep, 1 - keep, 0, 0);
+            shape = PackShape(Rise(shape) * keep + (1 - keep) * (0.08f + Fine(ix, iz) * 0.07f), trench); soil = turf ? Faded(soil, keep) : Most(soil, 1 - keep, 1 - keep, 0, 0);
         }
+    }
+
+    /// <summary>v0.3.3 (v033-hill): every soil mark times keep (0: gone, the land as it is; 1: as it was).</summary>
+    private static uint Faded(uint soil, float keep)
+    {
+        if (keep >= 1) return soil; var k = Math.Clamp(keep, 0, 1); static uint B(uint v, float f) => (uint)(v * f + 0.5f);
+        return B(soil & 255, k) | B(soil >> 8 & 255, k) << 8 | B(soil >> 16 & 255, k) << 16 | B(soil >> 24, k) << 24;
     }
 
     private readonly struct Mounded(float radius, float height) : ITouch

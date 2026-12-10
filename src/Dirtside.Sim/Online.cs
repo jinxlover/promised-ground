@@ -142,7 +142,7 @@ public static class GroundOps
             case GroundOpKind.Spiral:
                 if (!Size(op.B) || op.C < 0 || op.C > MostDepth || op.D < 0 || op.D > MostTurns || op.E < 1 || op.E > 256 || op.F < 0 || op.F > MostDepth) return false;
                 earth.Spiral(x, z, op.A, op.B, op.C, op.D, (int)op.E, op.F); earth.Liquid.Reground(x, z, op.B + 1); return true;
-            case GroundOpKind.Fill: if (!Size(op.A)) return false; earth.Fill(x, z, op.A); earth.Liquid.Reground(x, z, op.A + 2.5f); return true;
+            case GroundOpKind.Fill: if (!Size(op.A)) return false; earth.Fill(x, z, op.A, flag); earth.Liquid.Reground(x, z, op.A + 2.5f); return true; // v0.3.3 (v033-hill): flag: turf
             case GroundOpKind.Rut: if (!Piece(x, z, op.A, op.B, half) || op.C < 0 || op.C > 8) return false; earth.Rut(x, z, op.A, op.B, op.C, flag); return true;
             case GroundOpKind.Trample: if (!Size(op.A) || op.B < 0 || op.B > 4) return false; earth.Trample(x, z, op.A, op.B); return true;
             case GroundOpKind.Wear: if (!Size(op.A) || op.B < 0 || op.B > 4) return false; earth.Wear(x, z, op.A, op.B, flag); return true;

@@ -370,7 +370,7 @@ public sealed partial class BattleSim
         if (steered) return r.ShellWant is 1 or 2 or 3 ? r.ShellWant : OxLoadedKind(r);
         if (r.Mission) return r.MissionKind is 1 or 2 or 3 ? r.MissionKind : r.ShellWant is 1 or 2 or 3 ? r.ShellWant : (byte)2;
         if (r.ShellWant is 1 or 2 or 3) return r.ShellWant;
-        return r.Target >= 0 && (uint)r.Target < (uint)_b.Length && _b[r.Target].Alive && _b[r.Target].Kind is Shoveller or BierKind ? (byte)1 : (byte)2;
+        return r.Target >= 0 && (uint)r.Target < (uint)_b.Length && _b[r.Target].Alive && (_b[r.Target].Kind is Shoveller or BierKind || _b[r.Target].Kind == VergerKind /* v0.3.3 (v033-hill) */) ? (byte)1 : (byte)2;
     }
 
     /// <summary>StepOxen, every tick: the round in the breech is changed to the kind wanted (half a reload, oxShells.swap, a hit breech slower; no shell spent). False: the crew hold their fire
@@ -411,7 +411,7 @@ public sealed partial class BattleSim
         for (var k = 0; k <= through && hit >= 0; k++)
         {
             ref var s = ref _b[hit]; var mid = (_s[hit].Foot + _s[hit].Head) * 0.5f; var fx = new Fx { Kind = FxKind.Round, A = by, B = hit, X = s.X, Y = mid - _g.Walk(s.X, s.Z), Z = s.Z, DX = dir.X, DY = dir.Y, DZ = dir.Z, P = pen, Q = damage, At = at };
-            var human = s.Side == Side.Humans; Round(fx); if (human || s.Alive || s.Kind is Shoveller or BierKind || k == through) break; // it stops in what lives, in a Shield or Tunnel bug, and in a man of ours
+            var human = s.Side == Side.Humans; Round(fx); if (human || s.Alive || s.Kind is Shoveller or BierKind || s.Kind == VergerKind /* v0.3.3 (v033-hill) */ || k == through) break; // it stops in what lives, in a Shield or Tunnel bug, and in a man of ours
             damage *= Math.Clamp(p.Keep, 0, 1); pen *= Math.Clamp(p.Keep, 0, 1); var far = MathF.Max(0.5f, p.Reach); var next = -1; var passed = hit;
             for (var tries = 0; tries < 3 && next < 0; tries++) { var at2 = far; var m = Meets(by, s.X, mid, s.Z, dir, far, ref at2, passed); if (m < 0) break; if (_b[m].Alive && !_b[m].Gone) next = m; else { passed = m; } }
             if (next >= 0 && _b[next].Side == Side.Humans) break; hit = next;

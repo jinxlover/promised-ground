@@ -210,7 +210,7 @@ internal sealed partial class Footing : Save.ILoaded
     public void Spiral(float x, float z, float yaw, float r, float depth, float turns, int steps, float under) { if (_f.Land is not { } e) return; e.Spiral(x, z, yaw, r, depth, turns, steps, under); Resample(x, z, r + 1); Lowered(x, z); e.Liquid.Reground(x, z, r + 1); }
 
     /// <summary>v0.1.1 (track bugrules): earth put back (<see cref="Earth.Fill"/>): a bug hole filled by Engineers. Only in a war's Earth; elsewhere nothing.</summary>
-    public void Fill(float x, float z, float r) { if (_f.Land is not { } e) return; e.Fill(x, z, r); Resample(x, z, r + 2.5f); e.Liquid.Reground(x, z, r + 2.5f); }
+    public void Fill(float x, float z, float r, bool turf = false) { if (_f.Land is not { } e) return; e.Fill(x, z, r, turf); Resample(x, z, r + 2.5f); e.Liquid.Reground(x, z, r + 2.5f); } // v0.3.3 (v033-hill): turf, a Hill bug's ground
 
     private static float Dig(float d, float s, float r)
     {

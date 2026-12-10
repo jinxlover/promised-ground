@@ -108,7 +108,7 @@ public sealed partial class BattleSim
             _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, part > 0 ? (ushort)part : (ushort)255, v.X, v.Z, 1, dir * 4, MathF.Min(1, f.P / v.Full)));
             if (charge) v.Charged = (uint)f.A < (uint)_killState.Length && _killState[f.A].Start > 0 ? _killState[f.A].Start : _tick; // v031-melee (plan 07 A.4): this charge has struck him
             if (a.Side == Side.Bugs) { Alarm(a.X, a.Z); /* v0.1.3 (orders, #9): squads standing idle come (War/BattleSim.War.Defend.cs) */ if ((uint)v.Group < (uint)_squads.Length) _squads[v.Group].StruckAt = _tick; /* v0.3.2 (playtest, item 7): "Hand to hand" on his squad's card */ } var was = v.Down; _grabClass = VictimClass(v); _grabBy = a.Side == Side.Bugs && !charge ? f.A : -1;
-            HurtPerson(f.B, f.P * v.Dice.Range(0.6f, 1.3f) * (dug ? _d.Builders.DugStrike : 1), dir * 4, a.Kind == BierKind ? 0.6f : 0.15f, f.At, _d.People.Down * 0.8f, 0, a.Side == Side.Bugs ? LossCause.Bites : LossCause.OwnFire); _grabBy = -1;
+            HurtPerson(f.B, f.P * v.Dice.Range(0.6f, 1.3f) * (dug ? _d.Builders.DugStrike : 1), dir * 4, a.Kind == BierKind || a.Kind == VergerKind /* v0.3.3 (v033-hill) */ ? 0.6f : 0.15f, f.At, _d.People.Down * 0.8f, 0, a.Side == Side.Bugs ? LossCause.Bites : LossCause.OwnFire); _grabBy = -1;
             if (a.Side == Side.Bugs && (v.Act == Act.Dead || v.Down && !was)) _hive.MeleeWon++; /* what the Hive learns from (hive.json lessons) */
             if (v.Killer != 0) return; var cd = _d.Kills.Charge;
             if (charge && cd is not null && ChargeOf(a.Kind) is { } ck) { ChargeThrows(f.B, ref v, a, cd, ck, f.W == ChargeUnder); return; } // v031-melee (plan 07 A.4): the bow wave
@@ -116,7 +116,7 @@ public sealed partial class BattleSim
             if (v.Act == Act.Dead) return;
             if (wk is not null && aim == 3 && (v.PartsLost & 1) == 0 && v.Dice.Chance(wk.Tear)) Snapped(f.B, ref v, a, f.At); // v031-melee (plan 07 B.3, Q8): a Biter snaps his weapon
             else if (wk is not null && part is >= ManArmL and <= ManLegR && (v.Down || v.Hp < wk.Below) && (v.PartsLost & 1 << part) == 0 && v.Dice.Chance(wk.Tear)) { Tear(ref v, a, part switch { ManArmL => "arm_l", ManArmR => "arm_r", ManLegL => "leg_l", _ => "leg_r" }, v.Dice.Range(-120, 120), 3); TornDown(f.B, ref v); return; } // torn while he lives: down (B.6)
-            if (!v.Down && (wk is not null || a.Kind is Shoveller or BierKind && !dug && !On(CheatKind.NoStun))) Stagger(ref v, dir, wk?.Stagger ?? _d.Kills.Wound?.BigStagger ?? 0.8f); // v031-melee (plan 07 B.3): a stagger, not Climb (which plays the trench climb-out on a man)
+            if (!v.Down && (wk is not null || (a.Kind is Shoveller or BierKind || a.Kind == VergerKind /* v0.3.3 (v033-hill) */) && !dug && !On(CheatKind.NoStun))) Stagger(ref v, dir, wk?.Stagger ?? _d.Kills.Wound?.BigStagger ?? 0.8f); // v031-melee (plan 07 B.3): a stagger, not Climb (which plays the trench climb-out on a man)
         }
         else { var part = PartHit(ref v, Angle(v.Yaw, MathF.Atan2(-dir.X, -dir.Z)), false, ref v.Dice); var dmg = f.P * Math.Clamp(1.3f - 0.25f * _d.Kinds[v.Kind].Front * _d.Shells[v.Shell].Armour, 0.1f, 1); _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, (ushort)part, v.X, v.Z, 0.8f, dir * 3, MathF.Min(1, dmg / v.Full))); Spilled(v, dmg); v.Hp -= Mighty(dmg, v.Hp); if (v.Hp <= 0 && !Spared(ref v)) { Tally.ByBlade++; Earned(f.A, v.Kind); Kill(f.B, dir * 3, 0, f.At); } }
     }
