@@ -82,17 +82,21 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 **Data keys (first numbers; each has a `settings.json` line).** `war.json`: buildings `crate`, `advanced_furnace`; research `steelmaking`; `ploughs` needs it; make `plough` 60 s, 60 iron, 20 copper, 30 steel, 6 food; recipes `ox` +20 steel, `gun_tank` +25 steel; `supply.crateRounds` 24, `crateShells` 40, `crateRockets` 12, `crateLow` 0.5, `crateReach` 60, `runnerRounds` 1, `runnerShells` 4, `runnerRockets` 2, `handRounds` 1, `handShells` 4, `handRockets` 2, `carryPace` 0.75, `gunStack` 10, `gunStackFrom` 250; `commander.roundsGo` 6; `starterKit` (kinds; a mine as `mine:ore`; `within` 220). `works.json` `advancedFurnace` (kw 360, ore 5, coal 1, makes 1, seconds 16). `hive.json` `opening`, `colonies`, `masons`, `listen`, `hole`, `burrowHeap`. `weapons.json` `vsBuildings`. `planet.json` coal `glint`, `oreLook.ringColour`, `ringWidth`. `interface.json` `camera`, `tutorial`, `smallMap`, `cards`. Gone: `supply.lowDepot`, `supply.cratesPerMinute`, `commander.fightGo`.
 
 **The command panel, kind by kind (A3.3: every unit kind its own panel).** Button name = icon name on the sheet (`order.<name>`); Key = the deed in `KeyMap`.
+*v0.3.3 (v033-panel, H05): three to a row; row 1 Move, Attack move, Stop (an empty cell, `CGap`, where a kind has none), then Hold, Hold fire, Patrol, Fall back, then the kind's own main
+deed (Build, or Fire), then the rest. Switches sit on slim rows under the grid (`SwitchRowsOf`, drawn with `Ui.SwitchButton` behind `Ui.Rule`): never in the grid, no corner key. The
+table in docs/CONTROLS.md 1i.2 is the one in force; rows below that it changed say so.*
 | Kind (`PanelKind`) | Buttons, in order |
 |---|---|
-| Rifle squad (`Squad`) | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Trench, Build (field list: trench line, earth bank, ammo crate), Join, Split, Commander; formation row Line, Loose, Column, Ring |
+| Rifle squad (`Squad`) | *v0.3.3:* Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Build (B: its list, with the trench line in hand; trench line and barbed wire), Entrench, Get crate, Unload, Join, Split, Commander (row 5's right cell free); switch rows: Stand, Crouch, Lie down / Auto, Line, Loose, Column, Ring / Cartridges, Shells, Rockets |
 | Engineers | Move, Attack move, Stop, Hold, Build, Deconstruct, Entrench, Mend (v0.3.2: the Mend box) |
-| Construction Vehicle (`Plough`) | Move, Stop, Hold, Build, Deconstruct, Reverse, Tow, Mend (v0.3.2) |
+| Construction Vehicle (`Plough`) | *v0.3.3:* Move, (empty), Stop, Hold, Build, Deconstruct, Reverse, Tow, Mend |
 | Workers (labourers) | Build, Deconstruct, Back to work (v0.3.2, v032-workers: labourers are picked one by one and sent with a right click, `OrderKind.Labour`; Back to work gives them to the automatic share again) |
 | Cargo truck (`Truck`) | Move, Stop, Back to work (owed-window: selectable; Move drives it there and it waits, Stop waits where it stands, Back to work gives it back to the rules' hauling; H does as Stop; no Unload) |
-| Sower | Move, Stop, Hold, Fire (`order.firemission`), Hold fire |
-| Battle tank, the Ox (`Tank`) | Move, Attack move, Stop, Hold, Hold fire |
-| Howitzer tank (`GunTank`) | Move, Stop, Hold, Fire (`order.fire`: a spot, the rules' Fire), Hold fire |
-| Guns | Fire (`order.fire`: draw where the shells fall), Stop, Hold fire (the rules' Hold for guns: they start no shoot by themselves) |
+| Sower | *v0.3.3:* Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Fire (`order.firemission`), Hold line, Face, Reverse |
+| Battle tank, the Ox (`Tank`) | *v0.3.3:* Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Fire (`order.fire`), Face, Reverse, Tow; switch row: Piercing, Blast, Smoke |
+| Howitzer tank (`GunTank`) | *v0.3.3:* Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Fire (`order.fire`: a spot, the rules' Fire), Hold line, Face, Reverse |
+| Guns | Fire (`order.fire`: draw where the shells fall), Walk, Hold line, Stop, Hold fire (the rules' Hold for guns: they start no shoot by themselves), Pack up, Set up |
+| CX-12 Troop Transport (`Truck`, v0.1.2) | *v0.3.3:* Move, (empty), Stop, Unload, Reverse, Face, Tow |
 | A household, the bug player's (`Nest`; v0.3.2 v032-bugs) | Move, Attack move, Stop, Hold, Patrol (`order.patrol`, P), Fall back, Add a Beadle, Add a Chrism, Summon (`order.summon`, no key), Found here, Dig, Back to the swarm |
 
 | Button | Name | Key (deed) |
@@ -104,21 +108,25 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | Hold fire | `order.holdfire` | `holdfire` |
 | Patrol | `order.patrol` | `patrol` |
 | Fall back | `order.back` | `back` |
-| Trench | `order.trench` | `build` |
+| *(Trench: gone in v0.3.3; its icon `order.trench` stays on the sheet, unused)* | | |
 | Build | `order.build` | `build` |
 | Join | `order.join` | `join` |
 | Split | `order.part` | `part` |
 | Commander | `order.commander` | none (Ctrl+U) |
 | Deconstruct | `order.deconstruct` | `deconstruct` |
 | Unload | none (the rules have no Unload order) | none |
-| Fire (the Sower) | `order.firemission` | `artillery` |
+| Fire (the Sower; v0.3.3: the word is Fire, was "Fire mission") | `order.firemission` | `artillery` |
 | Fire (howitzer tank, guns) | `order.fire` (new) | `artillery` |
 | Line, Loose, Column, Ring | `formation.line`, `.loose`, `.column`, `.ring` | `line`, `loose`, `column`, `ring` |
 | Back to work (labourers, v0.3.2) | `order.work` | none |
 | Mend (Engineers, Construction Vehicle, v0.3.2) | `order.mend` | none |
 | Walk (guns; v0.3.2 v032-guns) | `order.walk` | `aim.walk` (while aiming) |
 | Hold line (guns, Sower, howitzer tank; v0.3.2) | `order.holdline` | `aim.hold` (while aiming, or with the fire click armed) |
-| Piercing, Blast, Smoke (the Ox's shells; v0.3.2) | `order.shell_pierce`, `order.shell_blast`, `order.shell_smoke` | none (panel switches) |
+| Piercing, Blast, Smoke (the Ox's shells; v0.3.2) | `order.shell_pierce`, `order.shell_blast`, `order.shell_smoke` | none (panel switches; v0.3.3: on a switch row) |
+| Stand, Crouch, Lie down (v0.1.2; v0.3.3: a switch row) | `order.stand`, `order.crouch`, `order.prone` | `stance.stand`, `stance.crouch`, `stance.prone` (shown on hover) |
+| Cartridges, Shells, Rockets (crate kinds, v0.1.2; v0.3.3: a switch row) | `crate.takes.ammo`, `.shells`, `.rockets` | none |
+| Make bar tiles (v0.3.3, v033-panel) | `makebar.<make name>`, `makebar.works.<n>` (never `make.`: those are the ship panel's) | none |
+| Call cells (v0.3.2; v0.3.3 names and prices) | drawn, not named | `calls` lights the bar for one pick; 1 to 9 |
 
 **Added by the waves (v0.1.1, from their reports).** Each was added at the end, with a default.
 | File | Member | Track |
@@ -128,6 +136,9 @@ Plan: `E:/Dirtside-data/v011-prep/EXEC011.md`. Every member below has a working 
 | `WarView.cs` | `MakeInfo.Crew`, `RecipeInfo.Name`, `RecipeInfo.Crew` (init members; the card shows the crew and finds a recipe's picture) | cards W3 |
 | `Orders.cs` | `Order.Man` filled: a man alone takes Move, Attack, Patrol, Follow, Hold, Stop, Fall back, Face, Hold fire; the rest go to his group. `ICommanded.ManHoldsFire(body)` (default false) | select W2 |
 | `PlayPart.cs` | `IUi.Keycaps(name, top, bottom, lit)` (word fallback: a button); `IPlayPart.Keys` removed (the reference lists are gone) | keys W1 |
+| `Ui.cs` | `SwitchButton(icon, text, width, lit, off)`, `Rule(alpha)`, `Square(name, at, size)` (v0.3.3) | v033-panel |
+| `PlayPart.cs` | `PlayContext.TakeBuilding` (`Action<int>?`: a building into the hand from outside the commands; set by Commands; v0.3.3) | v033-panel |
+| `CallMarks.cs` | `CallAim.LitFor` (seconds before the lit bar goes out by itself; v0.3.3) | v033-panel |
 | `View.cs` | `ISimView.CopyHeard` implemented in `War/BattleSim.War.Listen.cs` | opening W1 |
 | `Battle/Footing.cs` | `Footing.Lip(x, z)` (a trench's heaped edge; no man is posted there), `Spiral`, `Fill` | trenches W1, bugrules W2 |
 | `CommandsDraw.cs` | `Commands.HoldStrip` (static): the tutorial keeps the squad strip up | select W2, tutorial W3 |

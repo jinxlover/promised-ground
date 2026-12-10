@@ -22,7 +22,7 @@ public sealed partial class Commands
         var aim = CallAim.Of(c);
         if (c.War is null || c.Me != Side.Humans || c.Battle is not IWar) { if (_hand == Hand.Call) _hand = Hand.Free; aim.Bar = false; aim.LitFor = 0; aim.InHand = -1; aim.From = null; return; }
         if (aim.Want >= 0) { PickCall(aim, aim.Want); aim.Want = -1; }
-        var plain = !input.Ctrl && !input.Alt && !c.BarOpen;
+        var plain = !input.Ctrl && !input.Alt; // v0.3.3 (v033-panel, P2): an open build list no longer swallows the calls key (its letters, taken first by the bar, never include it; the numbers were always the group keys')
         if (plain && input.Take(c.Map["calls"]))
         {
             if (_hand is Hand.Aim or Hand.Draw or Hand.Sure or Hand.WalkEnd) { _hand = Hand.Free; _fires.Clear(); } // one thing in hand: the guns' aim is put away

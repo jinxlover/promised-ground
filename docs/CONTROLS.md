@@ -33,10 +33,10 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | **Hide the interface** | F10 (unless changed in Menu > Keys; function keys only: F3-F8, F10) | For pictures. The same key or Esc brings it back | | | Build 3; rebindable Build 4 |
 | **Face this way** | Right-drag that starts **on** a selected squad or gun. Also a button | Turn on the spot, all of them the same way. Nobody leaves cover | Turn in place, slowly, without packing up | GoH (has the order, on R) | New |
 | **Do this next** | Hold Shift | One order after another, up to 8 | Same: move, **then** shell | SC2, WC3, CoH, DoW, GoH, BAR | New for squads |
-| **Artillery** | G, then left-drag | Works with nobody selected | Shell along the line. G again: more shells | WC3, CoH2, DoW ("attack ground") | Exists |
+| **Fire** (v0.3.3: one word for G everywhere; was "Artillery") | G, then left-drag | Works with nobody selected | Shell along the line. G again: more shells | WC3, CoH2, DoW ("attack ground") | Exists |
 | **Smoke** | G, then B or its picture | | A wall of smoke. It never starts the war | Ours | Change: was Shift+G |
 | **Formation** | Z X C V, or buttons | Section 6 | Behind the infantry | AoE2: same four keys, partly other shapes | New ✔ |
-| **Build** | B, then the letter on the tile; or Build on the command panel (bottom right), which opens the list above it | Each builder its own list: Engineers and the Construction Vehicle everything researched, in one list (v0.1.1); workers trench line, bank and Deconstruct. Rifle squads: **Trench**, and Build for trench line, earth bank and ammo crate (their engineer builds it). Headquarters and works: what they make, on their own panels | | SC2, WC3, DoW | Build 5: per builder; v0.1.1: one list, no tabs |
+| **Build** | B, then the letter on the tile; or Build on the command panel (bottom right), which opens the list above it | Each builder its own list: Engineers and the Construction Vehicle everything researched, in one list (v0.1.1); workers trench line, bank and Deconstruct. Rifle squads (v0.3.3): **Build (B)** opens their own list with the trench line already in hand (so B then a click digs a trench); barbed wire is the other tile (their engineer builds it). Headquarters and works: what they make, on their own panels | | SC2, WC3, DoW | Build 5: per builder; v0.1.1: one list, no tabs |
 | **Meeting point** | Select a building, right click | New people go there. F works on the building too, and new people copy it | Same | SC2; AoE2 and WC3 on other keys | New |
 | **Back to the computer** | Ctrl+U, or its button | Label: *the computer commands them*. Before the war they stay inside our own ground, keep hold fire and never advance | Find their own targets. Before the war, none | Ours | Change: U today, and it may send them to the front |
 | **Hand to the commander** (Build 3, item 21) | In a war: Ctrl+U or the Commander button opens a strip: Advance or Defend. Advance then asks for one click on the ground (right click: its own goal). Ctrl+U twice repeats the last choice | Squads, Engineers and Sowers. Teal C badge on their cards; its lines and arrow on the ground and map; one status line above the squad bar | Advance: dig a line, man it, then dig the next one further on. Defend: hold and strengthen. Build 5: Defend at the base digs a base line all round it, in depth; Advance leaves a quarter at home. Never spends, never makes troops. **Any order you give a squad takes it back;** Take all back gives back every one | Ours | New ✔ |
@@ -158,7 +158,7 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 | **Double right-click** | The same order, **forced**: no stopping for cover, no breaking off, no going to ground until they arrive. Orange ghosts and line. Broken men still run |
 | **Right-drag a Ring** | The start is the middle; the drag sets the size ("Ring 24 m"). Every formation's men take the nearest cover near their place. A drag with many squads is one shape for all of them, the whole length |
 
-**The command panel** (bottom right). *v0.1.1: every kind has its own panel (1e).* Build 5: the header is the name only. A 4 x 3 grid, the key in each corner: Move, Attack move, Stop, Hold, then **Build** (Engineers, the Plough, workers) or **Trench** (rifle squads), Fall back, Hold fire, Patrol, Join, Split, Commander, Deconstruct. The formations are a slim row under it. **Build opens the menu above the panel.** No Back button: click off the unit. Cards above the grid show each picked man: job, rank, health, ammunition, kit; click one to take only him. The Plough: Move, Stop, Hold, Build. The Sower: Move, Attack move, Stop, Hold, **Fire mission**. Guns and tanks: no Build. Workers: Build and Deconstruct (they go where the work is).
+**The command panel** (bottom right). *v0.1.1: every kind has its own panel (1e).* Build 5: the header is the name only. *v0.3.3: three buttons to a row, the key in each corner, every order in the same place on every panel; switches (stances, formations, crate kinds, the Ox's shells) sit on slim rows under the grid; one Build (B) for every builder; see 1i.2.* **Build opens the menu above the panel.** No Back button: click off the unit. Cards above the grid show each picked man: job, rank, health, ammunition, kit; click one to take only him. The Plough: Move, Stop, Hold, Build. The Sower: Move, Attack move, Stop, Hold, **Fire** (v0.3.3; was "Fire mission"). Guns and tanks: no Build. Workers: Build and Deconstruct (they go where the work is).
 
 **Building**
 | Do | Happens |
@@ -175,7 +175,7 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 **Vehicles**
 | Do | Happens |
 |---|---|
-| **G** with only Sowers selected, or **Fire mission** | Click a spot, or drag a line to walk the salvo. It turns to face it, puts its legs down and ripples. Hold fire makes it wait |
+| **G** with only Sowers selected, or **Fire** (v0.3.3; was "Fire mission") | Click a spot, or drag a line to walk the salvo. It turns to face it, puts its legs down and ripples. Hold fire makes it wait |
 | A vehicle selected, mouse on our repair depot | **Wrench:** "Repair here" |
 | **T** on a Sower or a Construction Vehicle | Section 1b |
 | A truck, Sower or Construction Vehicle hurt | Thin grey smoke over it, thicker when nearly dead; a new wreck smokes black for about a minute |
@@ -201,7 +201,7 @@ A man alone takes Move, Attack, Patrol (back and forth), Follow (keeps within 6 
 **Command panels, one per kind** (each button: icon beside the word, key in the corner; full table `CONTRACTS.md`, v0.1.1)
 | Kind | Buttons |
 |---|---|
-| Rifle squad | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Trench, Build (trench line, earth bank, ammo crate), Join, Split, Commander; formation row Auto, Line, Loose, Column, Ring |
+| Rifle squad | *v0.3.3: see 1i.2.* (v0.1.1: Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Trench, Build, Join, Split, Commander; formation row Auto, Line, Loose, Column, Ring. The squad's list holds trench line and barbed wire, no ammo crate) |
 | Engineers | Move, Attack move, Stop, Hold, Build (v0.3.2: Land mines), Deconstruct |
 | Construction Vehicle | Move, Stop, Hold, Build, Deconstruct |
 | Workers | Build, Deconstruct *(v0.3.2: and Back to work; labourers are picked one by one and sent with a right click, 1h.2)* |
@@ -280,14 +280,14 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 **Command panels** (an icon beside each word, key in the corner)
 | Kind | Buttons |
 |---|---|
-| Rifle squad | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Trench, Build, Join, Split, Commander, Entrench, Stand, Crouch, Lie down, Get crate, Cartridges, Shells, Rockets, Unload; formation row |
+| Rifle squad | *v0.3.3: see 1i.2* (14 buttons and three switch rows) |
 | Engineers | Move, Attack move, Stop, Hold, Build, Deconstruct, Entrench, Mend (v0.3.2: the Mend box) |
 | Construction Vehicle | Move, Stop, Hold, Build, Deconstruct, Reverse, Tow, Mend (v0.3.2) |
 | Labourers | Build, Deconstruct, Back to work (v0.3.2) |
 | Sower | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Face, Reverse, Fire |
 | Battle tank (Ox) | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Face, Reverse, Tow, Fire |
 | Howitzer tank | Move, Attack move, Stop, Hold, Hold fire, Patrol, Fall back, Face, Reverse, Fire |
-| Guns | Fire mission, Stop, Hold fire, Pack up, Set up |
+| Guns | Fire, Walk, Hold line, Stop, Hold fire, Pack up, Set up (v0.3.2: Walk, Hold line; the word is Fire, 1i.2) |
 | CX-12 Troop Transport | Move, Stop, Unload, Reverse, Face, Tow |
 | Spotlight | Point, Sweep |
 | A works | Recipes, Stop production; a Home or Bunkhouse: Improve |
@@ -408,12 +408,12 @@ T on a bunker of ours (on one of its men, or the mouse on it): the **machine gun
 **The Ox's shells.** Its panel: **Piercing**, **Blast**, **Smoke**. None lit: the crew choose (piercing for Shield and Tunnel bugs, blast for the rest, never smoke). Click one: they load it from now on; click the lit one: the crew's choice again. Shift+G on an Ox now fires smoke rounds on the spot. In its gunner's sight **Q** or the wheel steps the kind; changing the round in the breech takes half a reload ("Changing shells").
 
 ### 1h.5 v032-orbit: calls from orbit
-Four call tiles stand against the small map's right edge (only for the side playing the ship, in a war). Each shows its picture, its key number, and the time left until it is ready; grey when it can't be called (the tip says why and what it costs).
+The call tiles stand against the small map's right edge (only for the side playing the ship, in a war). Each shows its picture, its key number, and the time left until it is ready; grey when it can't be called (the tip says why and what it costs). *v0.3.3: each tile has its name and price under it, and a "Calls (Y)" label stands over them (1i.2).*
 
 | Key or click | What it does |
 |---|---|
-| **Y** (Classic) / **Caps Lock** (W A S D) | Lights the bar (again: puts it away). Puts the guns' aim away |
-| **1** to **4** while the bar is lit | Picks a call (the group keys don't see them then) |
+| **Y** (Classic) / **Caps Lock** (W A S D) | Lights the bar for one pick (again: puts it out). Puts the guns' aim away. *v0.3.3: it goes out after a pick, on Esc, a click, G, or after 6 s* |
+| **1** to **4** while the bar is lit | Picks a call (the group keys don't see them then). *v0.3.3: 1 to 9, as many as there are calls; the other numbers stay groups* |
 | Click a tile | Picks that call, lit or not |
 | Left click on the ground | Calls it there. Orbital shelling, Ammunition drop, Weapon drop: a click |
 | Press and drag | Bombing run: press where the run starts, drag the way it goes (a short drag: away from the ship) |
@@ -436,6 +436,58 @@ Each track writes its own part below, under its own heading, and nothing else in
 ### 1i.1 v033-playtest: the New Game page, the landing's keys, the small map, a full store
 
 ### 1i.2 v033-panel: the command panels, the Make bar, the call bar
+**The command panels.** Three buttons to a row, the key in each corner, words on every button. Every order keeps its place on every panel: row 1 is always **Move, Attack move, Stop**
+(an empty cell where a kind has no Attack move), then **Hold, Hold fire, Patrol**, then **Fall back**, then the kind's own main deed (**Build** for builders, **Fire** for guns and gun
+vehicles), then the rest. **Switches** (stances, formations, crate kinds, the Ox's shells) are not orders: they sit on slim rows under the grid, behind a hairline, lighter (no plate until
+the mouse is on one), the lit one underlined. A switch with a key shows it when the mouse rests on it. **G is "Fire" everywhere** (button, what it says, Keys page).
+
+| Kind | Grid (three to a row) | Switch rows under it |
+|---|---|---|
+| Rifle squad | Move, Attack move, Stop / Hold, Hold fire, Patrol / Fall back, **Build (B)**, Entrench / Get crate, Unload, Join / Split, Commander | Stand, Crouch, Lie down / Auto, Line, Loose, Column, Ring / Cartridges, Shells, Rockets |
+| Engineers | Move, Attack move, Stop / Hold, Build, Deconstruct / Entrench, Mend | none |
+| Construction Vehicle | Move, (empty), Stop / Hold, Build, Deconstruct / Reverse, Tow, Mend | none |
+| Labourers | Build, Deconstruct, Back to work | none |
+| Sower | Move, Attack move, Stop / Hold, Hold fire, Patrol / Fall back, **Fire**, Hold line / Face, Reverse | none |
+| Ox | Move, Attack move, Stop / Hold, Hold fire, Patrol / Fall back, **Fire**, Face / Reverse, Tow | Piercing, Blast, Smoke |
+| Howitzer tank | Move, Attack move, Stop / Hold, Hold fire, Patrol / Fall back, **Fire**, Hold line / Face, Reverse | none |
+| Guns | Fire, Walk, Hold line / Stop, Hold fire, Pack up / Set up | none |
+| Transport | Move, (empty), Stop / Unload, Reverse, Face / Tow | none |
+| Bug household, Flight | as before | its Beadle lines |
+
+**Build (B) for a rifle squad** (was: B and a Trench button took the trench; a second Build button opened a list that never showed and held the order keys while "open"). B, or the Build
+button, opens the squad's own list above the panel ("Build: rifle squad") **with the trench line already in hand**: B then a click still digs a trench. A click on the barbed wire tile takes
+the wire instead. B again (or the button) closes everything; Esc and right click work as for any builder. The list's letters act only with nothing in hand, so B then R turns the trench.
+Grey "Needs the squad's engineer" when the engineer isn't in hand.
+
+**C and V with only guns.** With nothing aimed and only guns in hand (alone or with gun vehicles), **C** opens their aim as a Walk and **V** as a Hold line. With only Sowers and howitzer
+tanks, **V** arms their Hold line (an Ox among them: V is Ring). With any squad, Engineers, the Construction Vehicle, loose men, labourers or a transport in hand they stay formations.
+
+**The Make bar** (top left, under the top bar; humans only, never for the bug player or in Spectate). One small tile per thing the ship can make now (nothing locked by research), a gap,
+then one tile per gun works of ours. No key and no words: rest the mouse on a tile for its card.
+
+| Click | On a ship tile | On a gun works tile |
+|---|---|---|
+| Left click | Make one | Its panel opens (it is the building in hand; the camera stays) |
+| **Shift**+click | Make five (war.json builders.queueMany) | |
+| Double click | | The camera goes there too |
+| Right click | Take the last one back; none waiting: keep making it; repeating: stop repeating | |
+
+A ship tile shows how many wait, the loop mark when it repeats, an orange line under the one being made (the ship's panel now underlines it too), and is grey when it can't be made now.
+A gun works tile shows what it makes and how far along; dim while nothing is chosen or it stood down. The bar hides with the research tree, Records, the big map, first person and F10.
+
+**The call bar.** Each call is a cell: its tile (picture, key number, the cooldown's shade and clock), its **name** under it, then its **price** (red where the stores are short). The
+cells stand in columns down the small map's right edge. A label **"Calls (Y)"** stands over them ("Calls (Caps Lock)" in W A S D).
+
+| Key or click | What it does |
+|---|---|
+| **Y** / **Caps Lock** | Lights the bar **for one pick**: orange frames, larger orange numbers, an orange label. Again: out. It works with a build list open too |
+| **1** to **9** while lit | Picks that call (only as many numbers as there are calls; the other numbers stay groups). The bar goes out |
+| A click on a call | Picks it, lit or not. The bar goes out |
+| **Esc** while lit | Puts the bar out (nothing else happens) |
+| Any click off the calls, or **G** | Puts the bar out; the click or G still does its own job |
+| 6 seconds with no pick | It goes out by itself (interface.json calls.litSeconds; 0: never by time) |
+
+A click on a call never also puts down a building in hand under it.
 
 ### 1i.3 v033-ages: ages and the Hive's growth
 
@@ -457,16 +509,16 @@ Each track writes its own part below, under its own heading, and nothing else in
 
 **For WASD habits in Classic:** A and S count when **tapped.** Held longer than 0.3 s they do nothing. While A is armed, a left click on our own squad or building selects it and drops the aim.
 
-**Menu > Keys** (v0.1.1) shows only the keys you can change: the commander's, then "Direct control". "Camera control:" with the two key pictures, the one in use lit. Click a key, press another. If it is taken, the menu says by what and offers to swap. **Reset to default keys** at the bottom puts every key back for the layout in use. The note that named another game is gone.
+**Menu > Keys** (v0.1.1) shows only the keys you can change: the commander's, then "Direct control". *v0.3.3: the commander's are in short headed groups (Orders, Squads, Guns and calls, Building, Finding, Pages), and a read-only "Fixed keys" list follows at the bottom (Space, + and -, Esc, Ctrl+A, the numbers, Shift, the mouse, Ctrl+C/V/Z, Ctrl+S, F9 and the rest).* "Camera control:" with the two key pictures, the one in use lit. Click a key, press another. If it is taken, the menu says by what and offers to swap. **Reset to default keys** at the bottom puts every key back for the layout in use. The note that named another game is gone.
 
 **Checked, one by one. Letters mean one thing at a time:**
-- **Normal.** Orders use A B F G H M O P S Z X C V; T is direct control and I the research tree. The camera uses Q and E. R is free in Classic (v0.3.2: Y is the calls from orbit; in W A S D, Caps Lock).
+- **Normal.** Orders use A B F G H M O P S Z X C V; T is direct control and I the research tree. The camera uses Q and E. R turns an outline under the mouse when nothing is in hand (and in the copy tool), in Classic too (v0.3.2: Y is the calls from orbit; in W A S D, Caps Lock).
 - **E (v0.1.2, the owner).** With soldiers or Engineers selected, E is **Entrench** (Shift+E: once there) and the view does not turn at all; with nothing selected E turns the view. Stances: **[** stand, **]** crouch, **\** lie down. Engineers given jobs or moves with Shift do them in order, first to last.
 - **Who wins a key** (Build 4): direct control first (its own keys, above), then hide mode, the build bar, the hands, the menu.
 - **Build bar open.** Its letters win: R T, F G H J, Z X C V N M. B or Esc closes it. The bar has a clear frame and the other order buttons go grey. **Its letters avoid W A S D, Q, E and Y, so the view and Stop always work in both layouts.** The bar closes by itself after placing a building (unless Shift is held). **Trench lines and banks:** click where it begins, then each click puts a piece down and the next starts at its end. Ends snap onto lines of the same kind (6 m); Shift: straight on or in 15 degree steps from the piece before; Ctrl: no snapping; right click or Esc ends the line, and again puts the tool away. The bar also closes when the selection changes, on a right click on the ground, and when the selected squad is attacked.
 - **Building or making.** A letter for a building only picks it up. Nothing is spent until the click. For people and guns the letter orders one, the bar stays open, and a right click on the picture takes one back.
 - **Placing a building.** The bar's letters are off. R turns it a quarter, Shift+R back; hold right and drag to aim it, Shift+click to place more (v0.1.1, no rows). A left click always belongs to placing while a building is in hand (v0.3.2): it never selects or lets the selection go.
-- **Aiming guns.** Z X C V pick the shape (Field, Spot, Walk, Hold), B is smoke, N the next shell. (v0.3.2: Z field, C walk, V hold line are built; X stays free: Spot isn't in the game.) O still means fall back and drops the aim.
+- **Aiming guns.** Z field, C walk, V hold line pick the shape while aiming (v0.3.2); Shift+G is smoke. O still means fall back and drops the aim. *v0.3.3:* with only guns in hand and nothing aimed, **C** opens their aim as a Walk and **V** as a Hold line (as G then C or V); with only Sowers and howitzer tanks, **V** arms their Hold line. With any squad, Engineers, the Construction Vehicle, loose men, labourers or a transport in hand, C and V stay formations.
 - **ARTILLERY.md must change in the same build.** Its keys 1 to 4, T for next shell, Space for again and Shift for keeping a point all clash. *Again* and *keep this point* become small buttons by the cursor.
 - **Numbers** are always groups.
 - **Shift** on a click or order means *next*, on a number *add*. It also speeds up the camera keys, which disturbs nothing.
