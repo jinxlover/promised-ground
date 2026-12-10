@@ -10,7 +10,7 @@ import os
 import bpy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-BUGS = ["hurrier", "shoveller", "bier", "beadle", "censer", "porter", "taper", "mason", "biter", "guard", "chrism"]  # v0.3.1: the Medbug (the bugs' Chrism)
+BUGS = ["hurrier", "shoveller", "bier", "beadle", "censer", "porter", "taper", "mason", "biter", "guard", "chrism", "verger"]  # v0.3.1: the Medbug (the bugs' Chrism); v0.3.3 (v033-hill): the Hill bug
 
 
 def _normals():

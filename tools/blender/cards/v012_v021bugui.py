@@ -54,6 +54,18 @@ def cards(k):
             if os.path.exists(os.path.join(ROOT, "assets", "models", f"bug_{name}.glb")): k.load("bug_" + name, at, yaw=yaw)
         _normals()
 
+    def make_verger():
+        """v0.3.3 (v033-hill): a Verger household: the Hill bug in front, a few of its household in rows in its lee."""
+        k.load("bug_verger", (0, 0, 0), yaw=0)
+        for name, at, yaw in VERGER_HOUSE:
+            if os.path.exists(os.path.join(ROOT, "assets", "models", f"bug_{name}.glb")): k.load("bug_" + name, at, yaw=yaw)
+        _normals()
+
     out = {"building." + n: place(n) for n in kinds if os.path.exists(os.path.join(PLACES, n + ".place"))}
     out["make.nest"] = make_nest
+    if os.path.exists(os.path.join(ROOT, "assets", "models", "bug_verger.glb")): out["make.verger"] = make_verger
     return out
+
+
+# v0.3.3 (v033-hill): the household close behind the Hill bug's right flank (game metres: x front, z right), where the card's three-quarter view sees them
+VERGER_HOUSE = [("shoveller", (-5.0, 0, 9.8), 5), ("hurrier", (-2.5, 0, 11.2), -8), ("hurrier", (-7.8, 0, 12.0), 10), ("hurrier", (-9.5, 0, 9.4), 0), ("beadle", (-12.0, 0, 11.0), 0)]
