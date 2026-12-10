@@ -20,6 +20,17 @@ public sealed class BugPanels
     private readonly CostCard.Stock _have = new();
     private static readonly Dictionary<(int, int), string> _beadles = []; private readonly Dictionary<string, string> _lines = [];
 
+    private static readonly Dictionary<(int, int), string> _chrisms = [];
+    /// <summary>v0.3.1 (v031-medbug): "Chrisms 5, 2 coming" (the bugs' words; "Medbugs" behind them), made once for each pair.</summary>
+    public static string Chrisms(int with, int coming)
+    {
+        lock (_chrisms)
+        {
+            if (_chrisms.TryGetValue((with, coming), out var s)) return s; var word = BugUi.Word("count.chrisms", "Medbugs");
+            return _chrisms[(with, coming)] = coming > 0 ? $"{word} {with}, {coming} {BugUi.Word("count.coming", "Coming").ToLowerInvariant()}" : $"{word} {with}";
+        }
+    }
+
     /// <summary>"Beadles 2, 1 coming" (the bugs' words), made once for each pair.</summary>
     public static string Beadles(int with, int coming)
     {

@@ -64,7 +64,7 @@ public sealed partial class Commands
         for (var i = 0; i < _n; i++)
         {
             ref var g = ref _g[i]; if (!_chosen.Contains(g.Number) || Partial(g.Number)) continue; Vector2 at = new(g.X, g.Z), to = new(g.ToX, g.ToZ); var guns = Guns(g);
-            if (!guns && Vector2.Distance(at, to) > 5) { var forced = g.Doing == Forced; var war = forced || g.Doing.StartsWith("Attack", StringComparison.Ordinal); Lead(c, ui, at, to, (war ? Orange : White) with { W = forced ? 0.95f : 0.7f }, forced ? 3 : 2); ui.Ring(to, MathF.Max(1.6f, c.Camera.ViewWidthMetres / 250), war ? Orange : White, 2.5f); } // forced (Build 5): a solid orange line to where they go
+            if (!guns && Vector2.Distance(at, to) > 5) { var forced = g.Doing is Forced or "Charging"; /* v0.3.1: a nest's charge (plan 06 B.3) */ var war = forced || g.Doing.StartsWith("Attack", StringComparison.Ordinal); Lead(c, ui, at, to, (war ? Orange : White) with { W = forced ? 0.95f : 0.7f }, forced ? 3 : 2); ui.Ring(to, MathF.Max(1.6f, c.Camera.ViewWidthMetres / 250), war ? Orange : White, 2.5f); } // forced (Build 5): a solid orange line to where they go
             if (signs) continue; var words = Keyed(g, _chosen.Count <= 2 ? Label(i) : Short(i)); // v0.1.2 (rtsui, gap 32): its number key first
             if (ui is Ui && (uint)g.Number < (uint)_headN.Length && _headN[g.Number] > 0) c.Labels.Say(Labels.Group(g.Number), new Vector2(_headX[g.Number] / _headN[g.Number], _headY[g.Number] - 12) /* v0.1.2 (rtsui): over the heads (v0.1.4: the health bar is under the rings) */, Labels.Chosen, [new LabelLine(words, White, 15)]);
             else c.Labels.Say(ui, Labels.Group(g.Number), at, guns ? 4 : 3, Labels.Chosen, words, White, 15);
@@ -282,7 +282,7 @@ public sealed partial class Commands
     private static readonly string[] GtNames = Enumerable.Range(1, 256).Select(n => $"GT{n}").ToArray(), PlNames = Enumerable.Range(1, 256).Select(n => $"CV{n}").ToArray(), Times = Enumerable.Range(0, 129).Select(n => $"x{n}").ToArray(), PloughNames = Enumerable.Range(1, 256).Select(n => $"Construction Vehicle {n}").ToArray();
     private static string Pick(string[] names, int n) => names[Math.Clamp(n, 0, names.Length - 1)];
 
-    private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Running" or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Laying" => White, _ => Amber };
+    private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Running" or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Charging" or "Laying" => White, _ => Amber };
 
     /// <summary>Item 31: the line at the top while the camera follows something.</summary>
     private void DrawFollow(IUi ui) { if (!Following) return; var wide = _followWords.Length * 7.4f + 24; var at = new Vector2(_ui.X / 2 - wide / 2, 58); ui.Box(at, new Vector2(wide, 24), Dark, 4); ui.TextAt(at + new Vector2(wide / 2, 4), _followWords, White, 15, true); }

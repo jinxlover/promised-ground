@@ -213,6 +213,8 @@ public sealed partial class Commands
     private float _rightAt = -9; private bool _force, _forceSaid; private int _ringMen; private int _ringWas = -1; private string _ringWords = "";
     /// <summary>What a forced squad's card says (the rules' Doing).</summary>
     private const string Forced = "Running (forced)";
+    /// <summary>v0.3.1 (v031-medbug, plan 06 B.3): what a double right-click does: for men they go whatever the danger; for bugs (a war played as the bugs, data/bug_names.json hint.charge) they charge.</summary>
+    private static string ForceHint => _me == Side.Bugs ? BugUi.Word("hint.charge", "Double right-click: they charge straight in") : "Double right-click: they go whatever the danger";
 
     /// <summary>Item 28: a Ring dragged from its middle: the radius the rules will lay (commands.ringLeast, at least 1.2 m a man round it, to commands.ringMost), its outline and "Ring 24 m".</summary>
     private void RingDrag(PlayContext c, IUi ui, Vector2 mid, Vector2 edge)
@@ -231,9 +233,9 @@ public sealed partial class Commands
         for (var i = 0; i < _n; i++)
         {
             if (!_chosen.Contains(_g[i].Number) || Guns(_g[i])) continue; var k = _g[i].Number; var squad = _g[i].Kind is GroupKind.Squad or GroupKind.Engineers && _g[i].Side == Side.Humans;
-            if (squad) _chase.Remove(k); else _chase[k] = (_rBug, Vector2.Zero); Give(c, new Order(OrderKind.Attack, k, at.X, at.Y, What: squad ? -10 - _rBug : 0, Then: _then, Force: _force));
+            if (squad) _chase.Remove(k); else _chase[k] = (_rBug, Vector2.Zero, _force); Give(c, new Order(OrderKind.Attack, k, at.X, at.Y, What: squad ? -10 - _rBug : 0, Then: _then, Force: _force));
         }
-        c.Deeds.Did("order engage"); _sent = at; _sentAt = _now; _sentWar = true;
+        c.Deeds.Did("order engage"); _sent = at; _sentAt = _now; _sentWar = true; if (_force && !_forceSaid) { _forceSaid = true; Say(ForceHint); } // v0.3.1 (plan 06 B.3): the hint on a double right-click on a man too, once
     }
 
     /// <summary>A line drawn with the button: the ghosts of every selected squad on it, side by side in the order they stand. With one squad a short drag only points the way they look.</summary>
@@ -278,9 +280,9 @@ public sealed partial class Commands
             var o = _plan[p]; var men = 0; while (at < _ghostN && !Partial(o.Group) && c.Battle.GroupOf(_ghosts[at].Body) == o.Group) { var g = _ghosts[at++]; Give(c, new Order(OrderKind.Post, o.Group, g.X, g.Z, g.X + MathF.Sin(g.Yaw) * 10, g.Z + MathF.Cos(g.Yaw) * 10, What: men++, Then: o.Then)); }
             Give(c, o); if (_points) Give(c, new Order(OrderKind.Face, o.Group, o.X + MathF.Sin(_pointYaw) * 30, o.Z + MathF.Cos(_pointYaw) * 30, Then: true));
         }
-        var said = false; if (_planN > 0 && _plan[0].Force && !_forceSaid) { _forceSaid = true; Say("Double right-click: they go whatever the danger"); said = true; } // the first forced order: once
+        var said = false; if (_planN > 0 && _plan[0].Force && !_forceSaid) { _forceSaid = true; Say(ForceHint); said = true; } // the first forced order: once
         if (_planN > 0 && !quiet) { var k = _plan[0].Kind; c.Deeds.Did(k == OrderKind.Attack ? "order attack" : k == OrderKind.Patrol ? "order patrol" : "order move"); if (_plan[0].Then) c.Deeds.Did("order queued"); /* v011b note 32: the tutorial's own step */ if (_plan[0].Then && !said) Say("Queued"); } // v0.1.1: a forced order is still the player's order (the deed), only its words are the hint's
-        if (_planN > 0) { var mid = _plan[0].What == 1 ? new Vector2(_plan[0].X + _plan[0].ToX, _plan[0].Z + _plan[0].ToZ) / 2 : new Vector2(_plan[0].X, _plan[0].Z); _sent = mid; _sentAt = _now; _sentWar = _plan[0].Kind == OrderKind.Attack; }
+        if (_planN > 0) { var mid = _plan[0].What == 1 ? new Vector2(_plan[0].X + _plan[0].ToX, _plan[0].Z + _plan[0].ToZ) / 2 : new Vector2(_plan[0].X, _plan[0].Z); _sent = mid; _sentAt = _now; _sentWar = _plan[0].Kind == OrderKind.Attack || _plan[0].Force; }
         _planN = _ghostN = 0; _points = false;
     }
 

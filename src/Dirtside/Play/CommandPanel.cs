@@ -35,7 +35,7 @@ public sealed partial class Commands
         CTow = new("order.tow", "Tow", "tow"), CPoint = new("order.point", "Point", "-"), CSweep = new("order.sweep", "Sweep", "-");
     // v0.2.1 (v021-bugui): a household's own orders in a war played as the bugs (contract C): grow a Beadle for it, found a colony on a found field, dig a tunnel, back to the swarm.
     // Their words are the bugs' (bug_names.json "button.psybug"...), the words here behind them. Panel buttons only.
-    private static readonly Cell CPsybug = new("order.psybug", "Add a Beadle", "-"), CFound = new("order.found", "Found here", "-"), CDig = new("order.dig", "Dig", "-"), CSwarm = new("order.swarm", "Back to the swarm", "-");
+    private static readonly Cell CPsybug = new("order.psybug", "Add a Beadle", "-"), CFound = new("order.found", "Found here", "-"), CDig = new("order.dig", "Dig", "-"), CSwarm = new("order.swarm", "Back to the swarm", "-"), CChrism = new("order.chrism", "Add a Medbug", "-"); // v0.3.1 (v031-medbug): the bugs' word is "Add a Chrism"
 
     /// <summary>A3.3 (the owner: every unit kind its own panel, listing what it can do): the buttons of each kind, in order, three to a row (docs/CONTRACTS.md, the command panel table).
     /// The rifle squad also has the formation row. v0.1.2 (C0): the rows laid out once for every track (crates, entrench, drive, artillery, defences); each track wires its own.</summary>
@@ -51,7 +51,7 @@ public sealed partial class Commands
         PanelKind.Guns => [CShells, CStop, CHoldFire, CPackUp, CSetUp],
         PanelKind.Truck => [CMove, CStop, CUnload, CReverse, CFace, CTow], // v0.1.2 (drive W3): Face for a stopped transport // v0.1.2 (artillery W2): Tow on the vehicles with a hitch (war.json guns.towBy)
         PanelKind.Spotlight => [CPoint, CSweep],
-        PanelKind.Nest => [CMove, CAttack, CStop, CHoldIt, CBack, CPsybug, CFound, CDig, CSwarm], // v0.2.1 (v021-bugui)
+        PanelKind.Nest => [CMove, CAttack, CStop, CHoldIt, CBack, CPsybug, CChrism, CFound, CDig, CSwarm], // v0.2.1 (v021-bugui)
         _ => [],
     };
     private static readonly Cell[][] Rows_ = Enum.GetValues<PanelKind>().Select(RowOf).ToArray();
@@ -203,6 +203,7 @@ public sealed partial class Commands
             case "order.tow": TowArm(c); break; case "order.sweep": GiveChosen(c, OrderKind.Sweep, 0, "order sweep"); break;
             // v0.2.1 (v021-bugui): a household's own orders. The rules answer each at once or say why not (IBugWar.BugWhy, told by BugHands).
             case "order.psybug": GiveEachTold(c, OrderKind.Psybug, 1, "order psybug"); break;
+            case "order.chrism": GiveEachTold(c, OrderKind.Chrism, 1, "order chrism"); break; // v0.3.1 (v031-medbug, plan 06 A.9)
             case "order.found": BugHands.ArmFound(c, _chosen); break; case "order.dig": BugHands.ArmDig(c, _chosen); break;
             case "order.swarm": GiveEachTold(c, OrderKind.Auto, 0, "order swarm"); break;
         }
@@ -212,7 +213,7 @@ public sealed partial class Commands
     /// <summary>A household's buttons in the bugs' words (bug_names.json "button.psybug"...); the others as they are.</summary>
     private static string NestWords(string name, string says) => name switch
     {
-        "order.psybug" => BugUi.Word("button.psybug", says), "order.found" => BugUi.Word("button.found", says), "order.dig" => BugUi.Word("button.dig", says), "order.swarm" => BugUi.Word("button.swarm", says), _ => says,
+        "order.psybug" => BugUi.Word("button.psybug", says), "order.chrism" => BugUi.Word("button.chrism", says), "order.found" => BugUi.Word("button.found", says), "order.dig" => BugUi.Word("button.dig", says), "order.swarm" => BugUi.Word("button.swarm", says), _ => says,
     };
     /// <summary>Found and Dig lit while they wait for their click.</summary>
     private bool NestLit(string name) => _kind == PanelKind.Nest && (name == "order.found" && BugHands.ArmedNow == BugHands.Hand.Found || name == "order.dig" && BugHands.ArmedNow is BugHands.Hand.DigFrom or BugHands.Hand.DigTo);
@@ -221,8 +222,9 @@ public sealed partial class Commands
     private void NestLine(PlayContext c, IUi ui)
     {
         if (c.War is not { } w || c.Battle is not IBugWar b) return; if (_now - _nestAt > 0.5f || _now < _nestAt) { _nestAt = _now; _nestNowN = b.CopyNests(_nestNow); } _bugStock.Refresh(w, Side.Bugs);
-        int with = 0, coming = 0; for (var i = 0; i < _nestNowN; i++) if (_chosen.Contains(_nestNow[i].Group)) { with += _nestNow[i].Psybugs; coming += _nestNow[i].Coming; }
+        int with = 0, coming = 0, medbugs = 0, medbugsComing = 0; for (var i = 0; i < _nestNowN; i++) if (_chosen.Contains(_nestNow[i].Group)) { with += _nestNow[i].Psybugs; coming += _nestNow[i].Coming; medbugs += _nestNow[i].Chrisms; medbugsComing += _nestNow[i].ChrismsComing; }
         ui.Text(BugPanels.Beadles(with, coming), with > 0 ? Ui.Bone : Ui.Dim, 14); ui.SameLine(); ui.Price(b.PsybugCost, 14, _bugStock.Have);
+        ui.Text(BugPanels.Chrisms(medbugs, medbugsComing), medbugs > 0 ? Ui.Bone : Ui.Dim, 14); ui.SameLine(); ui.Price(b.ChrismCost, 14, _bugStock.Have); // v0.3.1 (v031-medbug): its Medbugs and what one more costs
     }
 
     /// <summary>v0.1.2 (C0; crates W2): the crate kinds a squad's Get crate takes (a bit each: 1 laser cartridges, 2 shells, 4 rockets), lit on the panel.</summary>
