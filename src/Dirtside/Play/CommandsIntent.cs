@@ -12,7 +12,11 @@ namespace Dirtside.Play;
 // Every number from data/interface.json (InterfaceData). Nothing here makes garbage in a frame: buffers are made once, the selection is read over the groups, not through the SortedSet.
 public sealed partial class Commands
 {
-    private enum Want : byte { None, Attack, Enter, Face, Follow, Rally, Mend, Move, Shells, Repair, Wrench, Clear }
+    private enum Want : byte { None, Attack, Enter, Face, Follow, Rally, Mend, Move, Shells, Repair, Wrench, Clear,
+        /// <summary>v0.3.2 (v032-workers, G02): labourers in hand are sent (a Labour order: _wantDir, _wantWhat).</summary>
+        Labour }
+    /// <summary>v0.3.2 (v032-workers): the Labour order a right click gives now and when the button went down (Dir, What), and whether the badge shows the hammer (build, dig, take down, clear).</summary>
+    private byte _wantDir, _rDir; private int _wantWhat, _rWhat; private bool _wantHammer;
     /// <summary>Build 5 (C5): the vehicle a hammer repairs (its body), where a hammer, wrench or clear points, and the words under the badge.</summary>
     private int _wantBody = -1, _rBody = -1; private Vector2 _wantAt, _rWantAt; private Want _rWant; private string _wantWords = ""; private readonly WreckView[] _wrecks = new WreckView[256];
     private Want _want; private int _wantBug = -1, _wantUnder = -1, _wantHouse = -1, _rMend = -1, _able, _hoverSel = int.MinValue; private bool _rEnter;
@@ -24,7 +28,7 @@ public sealed partial class Commands
     /// repair depot; Enter: get in; Attack: a bug; Clear: a wreck or a ruin. Every tool asks CursorNow; until place-rules fills it in it follows today's badge.</summary>
     public enum IntentCursor : byte { None, Hammer, Wrench, Enter, Attack, Clear }
     /// <summary>The one cursor for the current answer: the hammer builds or mends (or repairs a vehicle), the wrench sends vehicles to be mended, clear marks a wreck.</summary>
-    public IntentCursor CursorNow => _want switch { Want.Attack => IntentCursor.Attack, Want.Enter => IntentCursor.Enter, Want.Mend or Want.Repair => IntentCursor.Hammer, Want.Wrench => IntentCursor.Wrench, Want.Clear => IntentCursor.Clear, _ => IntentCursor.None };
+    public IntentCursor CursorNow => _want switch { Want.Attack => IntentCursor.Attack, Want.Enter => IntentCursor.Enter, Want.Mend or Want.Repair => IntentCursor.Hammer, Want.Wrench => IntentCursor.Wrench, Want.Clear => IntentCursor.Clear, Want.Labour => _wantHammer ? IntentCursor.Hammer : IntentCursor.None, _ => IntentCursor.None };
     /// <summary>For tests: the words under the badge now ("Build this", "Mend this", "Repair this", "Repair here", "Clear this wreck", "Dig this").</summary>
     public string IntentWords => _wantWords;
 
@@ -74,7 +78,7 @@ public sealed partial class Commands
     {
         _want = Want.None; _wantBug = _wantHouse = _wantBody = -1; _wantUnder = Under(c, mouse, out _); var at = c.Ground(mouse);
         if (_workers) { if (at is { } h) HandsWant(c, h); return; } // Build 5: workers in hand: dig a line, clear a wreck
-        if (_chosen.Count == 0) { if (at is { } r && c.ChosenBuilding >= 0 && SendsTroops(c, c.ChosenBuilding)) { _want = Want.Rally; _wantHouse = House(c, r); } return; }
+        if (_chosen.Count == 0) { if (at is { } r && c.ChosenBuilding >= 0 && SendsTroops(c, c.ChosenBuilding)) { _want = Want.Rally; _wantHouse = House(c, r); _wantWords = RallyWords(c); } return; }
         var bug = BugAt(c, mouse); if (bug >= 0) { _want = Want.Attack; _wantBug = bug; return; }
         if (InHand(GroupKind.Engineers) && HurtVehicle(c, mouse) is >= 0 and var v) { _want = Want.Repair; _wantBody = v; _wantWords = "Repair this"; if (at is { } va) _wantAt = va; return; } // Build 5 (C5): Engineers on a hurt vehicle
         var walkers = Walkers(_hoverPlan.Length); if (walkers == 0) { _door = default; _hoverSel = int.MinValue; } else if (at is { } p) Ask(c, p, force);
@@ -102,11 +106,37 @@ public sealed partial class Commands
         return false;
     }
 
-    /// <summary>Workers in hand: a trench or bank line of ours still to dig (Dig this), or a wreck to clear (Clear this wreck).</summary>
+    /// <summary>v0.3.2 (v032-workers, G02): labourers in hand: what a right click here sends them to, in this order: ours marked to go (Take it down), an outline (Build this; a trench
+    /// or bank line Dig this), a mine, farm, furnace or works (Work here), a store or repair depot (Carry here), a wreck within 4 m (Clear this wreck), any other building of ours
+    /// (Go here), the ground (Go here).</summary>
     private void HandsWant(PlayContext c, Vector2 q)
     {
-        if (Job(c, q, true) is { Built: < 1 } b) { _want = Want.Mend; _wantHouse = b.Number; _wantAt = q; _wantWords = "Dig this"; return; }
-        if (c.War is not { } w) return; var n = w.CopyWrecks(_wrecks); var best = 16f; for (var k = 0; k < n; k++) { var d = Vector2.DistanceSquared(new(_wrecks[k].X, _wrecks[k].Z), q); if (d < best) { best = d; _wantAt = new(_wrecks[k].X, _wrecks[k].Z); _want = Want.Clear; _wantWords = "Clear this wreck"; } }
+        _want = Want.Labour; _wantAt = q; _wantHammer = false; _wantDir = 3; _wantWhat = -1; _wantWords = GoHere;
+        if (c.War is not { } w || c.Sight is not { } s) return; var b = HandHouse(c, q);
+        if (b is { } x && x.Kind < s.Kinds.Count)
+        {
+            var k = s.Kinds[x.Kind]; _wantHouse = x.Number; _wantDir = 0; _wantWhat = x.Number;
+            if (x.Doomed) { _wantHammer = true; _wantWords = "Take it down"; return; }
+            if (x.Built < 1) { _wantHammer = true; _wantWords = k.Does.IsDug() ? "Dig this" : "Build this"; return; }
+            if (k.Does is Purpose.Mine or Purpose.Farm or Purpose.HandFurnace or Purpose.AdvancedFurnace or Purpose.Works) { _wantWords = "Work here"; return; }
+            if (k.Does is Purpose.Headquarters or Purpose.Depot or Purpose.RepairDepot) { _wantWords = "Carry here"; return; }
+        }
+        var n = w.CopyWrecks(_wrecks); var best = 16f; for (var j = 0; j < n; j++) { var d = Vector2.DistanceSquared(new(_wrecks[j].X, _wrecks[j].Z), q); if (d < best) { best = d; _wantAt = new(_wrecks[j].X, _wrecks[j].Z); _wantDir = 1; _wantWhat = _wrecks[j].Number; _wantHammer = true; _wantWords = "Clear this wreck"; } }
+        if (_wantDir == 1) return; if (b is { } o) { _wantDir = 0; _wantWhat = o.Number; } else { _wantDir = 3; _wantWhat = -1; } _wantWords = GoHere;
+    }
+    private const string GoHere = "Go here";
+
+    /// <summary>v0.3.2 (v032-workers): our building under this ground point, marked to go or not (a building before a line through it), or null. Ruins, piles and the far side's: none.</summary>
+    private static BuildingNow? HandHouse(PlayContext c, Vector2 at)
+    {
+        if (c.Sight is not { } s) return null; BuildingNow? line = null;
+        foreach (ref readonly var b in s.Buildings)
+        {
+            if (b.Side != _me || b.Ruin || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (k.Does == Purpose.Pile) continue; float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw);
+            if (b.Long > 0) { var along = dx * sin + dz * cos; var across = MathF.Abs(dx * cos - dz * sin); if (line is null && MathF.Abs(along) <= b.Long / 2 + 1 && across <= MathF.Max(1.5f, k.HalfWide) + 0.5f) line = b; continue; }
+            if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b;
+        }
+        return line;
     }
 
     /// <summary>Our building (not a ruin, not marked to go) under this ground point: a building before a line through it. Dug: only trench and bank lines.</summary>
@@ -152,6 +182,15 @@ public sealed partial class Commands
 
     private bool Ploughs() { for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Plough && _chosen.Contains(_g[i].Number)) return true; return false; }
 
+    /// <summary>v0.3.2 (v032-workers, G02): the ship's meeting point over a site of ours: new labourers go straight to work there (BattleSim.War.Build.cs Made.Labourers).</summary>
+    private string RallyWords(PlayContext c)
+    {
+        if (_wantHouse < 0 || c.War is not { } w || !w.Building(c.ChosenBuilding, out var from) || from.Kind >= w.BuildingKinds.Count || w.BuildingKinds[from.Kind].Does != Purpose.Headquarters) return "";
+        if (!w.Building(_wantHouse, out var on) || on.Kind >= w.BuildingKinds.Count) return ""; var does = w.BuildingKinds[on.Kind].Does;
+        return on.Built < 1 ? NewBuild : does is Purpose.Mine or Purpose.Farm or Purpose.HandFurnace or Purpose.AdvancedFurnace or Purpose.Works ? NewWork : does is Purpose.Headquarters or Purpose.Depot or Purpose.RepairDepot && on.Number != from.Number ? NewCarry : "";
+    }
+    private const string NewWork = "New labourers work here", NewCarry = "New labourers carry here", NewBuild = "New labourers build it";
+
     /// <summary>The ship and the gun works send out who they make: they have a meeting point.</summary>
     public static bool SendsTroops(PlayContext c, int building)
     {
@@ -187,9 +226,10 @@ public sealed partial class Commands
                 if (c.War is not { } w || !w.Building(_rMend, out var dep)) break; var k = 0;
                 for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Vehicle or GroupKind.Plough && _chosen.Contains(_g[i].Number)) { var a = k++ * 1.3f; Give(c, new Order(OrderKind.Move, _g[i].Number, dep.X + 14 * MathF.Cos(a), dep.Z + 14 * MathF.Sin(a), Force: _force)); n++; } break;
             case Want.Clear: Give(c, new Order(OrderKind.Deconstruct, -1, p.X, p.Y, p.X, p.Y)); n++; break;
+            case Want.Labour: n += GiveLabour(c, _hands.AsSpan(0, _handsN), _rDir, _rWhat, p.X, p.Y); LastOrder = new Order(OrderKind.Labour, -1, p.X, p.Y, What: _rWhat, Dir: _rDir); break; // v0.3.2 (v032-workers, G02)
         }
-        if (n == 0) return; c.Deeds.Did(_rWant switch { Want.Repair => "order repair", Want.Wrench => "order repair depot", Want.Clear => "order clear", _ => "order mend" }); _sent = p; _sentAt = _now; _sentWar = false;
-        Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "Off to the repair depot", Want.Clear => "Labourers clear the wreck", _ when _workers => "Labourers dig it", _ => "They build it" });
+        if (n == 0) return; c.Deeds.Did(_rWant switch { Want.Repair => "order repair", Want.Wrench => "order repair depot", Want.Clear => "order clear", Want.Labour => "order labour", _ => "order mend" }); _sent = p; _sentAt = _now; _sentWar = false;
+        Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "Off to the repair depot", Want.Clear => "Labourers clear the wreck", Want.Labour => "Labourers sent", _ when _workers => "Labourers dig it", _ => "They build it" });
     }
 
     // ---- J and K: bands (item 6). Any number of squads of one kind; the rules keep the band (BattleSim.Bands.cs).
@@ -247,10 +287,11 @@ public sealed partial class Commands
         switch (_want)
         {
             case Want.Enter: Door(ui, at, s, true); if (_door.Fit < _able) { if (_fitN != _door.Fit) { _fitN = _door.Fit; _fitText = $"{_door.Fit} go in"; } Under_(ui, at, s, _fitText, BoneInk); } return;
-            case Want.Rally: ui.Box(at - new Vector2(3, 3) * s, new Vector2(16, 22) * s, Backing, 3); ui.Line2(at + new Vector2(2, 0) * s, at + new Vector2(2, 16) * s, BoneInk with { W = 0.9f }, 1.6f * s); ui.Box(at + new Vector2(3, 0) * s, new Vector2(9, 6) * s, Orange, 1); return;
+            case Want.Rally: ui.Box(at - new Vector2(3, 3) * s, new Vector2(16, 22) * s, Backing, 3); ui.Line2(at + new Vector2(2, 0) * s, at + new Vector2(2, 16) * s, BoneInk with { W = 0.9f }, 1.6f * s); ui.Box(at + new Vector2(3, 0) * s, new Vector2(9, 6) * s, Orange, 1); if (_wantWords != "") Under_(ui, at, s, _wantWords, BoneInk); return; // v0.3.2 (v032-workers): over a site, what new labourers do there
             case Want.Mend or Want.Repair: Hammer(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;
             case Want.Wrench: Wrench(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;
             case Want.Clear: ClearMark(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;
+            case Want.Labour: if (_wantHammer) Hammer(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return; // v0.3.2 (v032-workers): the hammer for work on a building, else the words alone
             case Want.Move:
                 if (!_door.Can && _door.Why is { Length: > 0 } why) { Door(ui, at, s, false); Under_(ui, at, s, why, Red); return; }
                 Shield(ui, at, s, b); return;

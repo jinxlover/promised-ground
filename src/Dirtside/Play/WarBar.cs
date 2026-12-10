@@ -274,6 +274,7 @@ public sealed class WarBar : IPlayPart
         var line = k.Does.IsLine(); var g = _war!.CanBuild(o); _guess = g; if (!g.Can) { /* v0.1.8 (ui, item 14): the reason shows once, on the ghost at the cursor (_guess is this click's answer), not again at the bottom */ if (g.Outside) _edge.Flash(InterfaceData.Now.Influence.Flash); if (!line) _from = null; return false; }
         // Build 5 (the owner): no refusal for want of goods: it is ordered and waits for them, like Factorio's blueprints.
         c.Battle.Give(o with { Group = Diggers(c, k), Then = line ? _pieces++ > 0 : more }); /* v0.1.2: Shift+click (and a line's next pieces) go after what the team does, first to last */ c.Deeds.Did("place " + k.Name);
+        if (_for == "workers" && c.HandsN > 0 && (!line || _pieces == 1)) Commands.GiveLabour(c, c.Hands.AsSpan(0, c.HandsN), 2, 0); // v0.3.2 (v032-workers, G02): the labourers in hand build it (a line: from its first piece on)
         _one[0] = new UndoRing.Spot(k.Number, o.Force ? Centre(o).X : (o.X + (line ? o.ToX : o.X)) / 2, o.Force ? Centre(o).Y : (o.Z + (line ? o.ToZ : o.Z)) / 2, line); _undo.Placed(_one); /* v0.1.2 (ui-build W4): one step for Ctrl+Z */ if (!g.CanPay) Say(WaitingFor(k.Cost)); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
     }
 

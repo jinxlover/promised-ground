@@ -24,7 +24,7 @@ public sealed partial class Commands
     }
     private bool IsCargo(PlayContext c, int body) { foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return Cargo(c, b); return false; }
     private int TruckAt(int id) => Array.IndexOf(_trucks, id, 0, _truckN);
-    private void AddTruck(int id) { if (TruckAt(id) >= 0 || _truckN == _trucks.Length) return; if (_truckN == 0) { _chosen.Clear(); _menN = _partialN = 0; _workers = false; } _trucks[_truckN++] = id; }
+    private void AddTruck(int id) { if (TruckAt(id) >= 0 || _truckN == _trucks.Length) return; if (_truckN == 0) { _chosen.Clear(); _menN = _partialN = 0; _handsN = 0; } _trucks[_truckN++] = id; }
     private void RemoveTruckAt(int k) { Array.Copy(_trucks, k + 1, _trucks, k, _truckN - k - 1); _truckN--; }
 
     /// <summary>A click on a cargo truck: it alone; Shift adds or takes it out; Ctrl every cargo truck on screen; twice: it, and the camera follows it.</summary>
