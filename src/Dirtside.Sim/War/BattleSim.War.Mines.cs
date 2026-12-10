@@ -26,6 +26,8 @@ public sealed partial class BattleSim
     [Save.Made("made again once a second from the book")] private readonly int[] _foundMines = new int[512]; [Save.Made("made again with the list")] private int _foundN;
     /// <summary>While a mine's own burst is under way (HurtPiece leaves the belt's other mines alone).</summary>
     [Save.Made("only within one burst")] private bool _mineBurst;
+    /// <summary>Live mines in the book at the last count (once a second; a belt laid since is felt within the second). None: bodies skip the look.</summary>
+    [Save.Made("counted again once a second")] private int _minesLive = 1;
 
     /// <summary>Once a tick before the hash (StepDefences): the mine arrays (an older save lacks them), the reach a mine is hashed by, the arrays by body. One thread.</summary>
     private void MinesStep(DefenceBook bk)
@@ -53,7 +55,7 @@ public sealed partial class BattleSim
     /// <summary>A bug's step among the mines (DefenceSlow, many threads: itself and its deeds). A Biter sniffs out a hidden one; any other bug of weight treads one off, once a tread.</summary>
     private void MineUnderfoot(int i, ref Body b, DefenceBook bk, FxList fx)
     {
-        if (b.Air > 0.3f) { _onMine[i] = 0; return; } // in the air (a leap, thrown): nothing trodden
+        if (_minesLive == 0 || b.Air > 0.3f) { _onMine[i] = 0; return; } // none laid; in the air (a leap, thrown): nothing trodden
         if (b.Role == Role.Biter)
         {
             _onMine[i] = 0; if (Mnd.Sniff <= 0) return; var s = MineAt(bk, b.X, b.Z, Mnd.Sniff, true); if (s < 0) return;
@@ -104,7 +106,7 @@ public sealed partial class BattleSim
     private void MineErrands(DefenceBook bk)
     {
         if (_errand.Length != _b.Length || _salvage.Length != _b.Length) return; var calm = MathF.Max(0, Mnd.Calm);
-        _foundN = 0; for (var p = 0; p < bk.N && _foundN < _foundMines.Length; p++) if (bk.Found[p] && LiveMine(bk, p) && !_w!.Buildings[bk.Line[p]].Ruin) _foundMines[_foundN++] = p;
+        _foundN = 0; var live = 0; for (var p = 0; p < bk.N; p++) { if (!LiveMine(bk, p)) continue; live++; if (bk.Found[p] && _foundN < _foundMines.Length && !_w!.Buildings[bk.Line[p]].Ruin) _foundMines[_foundN++] = p; } _minesLive = live;
         for (var i = FirstBug; i < _b.Length; i++)
         {
             if (_errand[i] != ErrandSalvage) continue; ref var b = ref _b[i]; if (!b.Able || b.Gone) { EndSalvage(i, bk); continue; } if (b.Load != 0) continue; // carrying it home: Salvage and Toiled see it there
