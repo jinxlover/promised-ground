@@ -65,7 +65,7 @@ OWN_VRAM_LIMIT = 0.8 * 1024 ** 3   # bytes, all model sets together (RGBA8 with 
 
 # Bodies that move in numbers (docs/BODIES.md): triangles of LOD0, LOD1, LOD2. <kind>.gore.glb: 8,000 a piece.
 _SMALL, _BUS, _GIANT = (6000, 1500, 250), (12000, 3000, 400), (40000, 8000, 1000)
-BODY_BUDGET = {"bug_hurrier": _SMALL, "bug_porter": _SMALL, "bug_biter": _SMALL, "bug_shoveller": _BUS, "bug_beadle": _BUS, "bug_censer": _BUS, "bug_bier": _GIANT,
+BODY_BUDGET = {"bug_hurrier": _SMALL, "bug_porter": _SMALL, "bug_biter": _SMALL, "bug_shoveller": _BUS, "bug_beadle": _BUS, "bug_censer": _BUS, "bug_bier": _GIANT, "bug_verger": _GIANT,
                "bug_mason": _SMALL, "bug_taper": _BUS, "bug_guard": _BUS, "bug_chrism": _SMALL}  # v0.1.2 bugart: the Builder bug, the Flame bug, the Hive guard; v0.3.1: the Medbug
 BODY_LODS = ("LOD0", "LOD1", "LOD2")
 CROWD_MEN = {"soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer", "worker"}  # v0.1.2 humans: drawn by the crowd, three levels

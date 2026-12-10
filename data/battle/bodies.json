@@ -45,6 +45,7 @@
     {"name": "bug_taper", "ahead": -0.04, "up": 1.758},
     {"name": "bug_mason", "ahead": 0.019, "up": 1.056},
     {"name": "bug_biter", "ahead": 0.019, "up": 1.195},
-    {"name": "bug_guard", "ahead": -0.059, "up": 2.431}
+    {"name": "bug_guard", "ahead": -0.059, "up": 2.431},
+    {"name": "bug_verger", "ahead": 0.876, "up": 8.045}
   ]
 }
