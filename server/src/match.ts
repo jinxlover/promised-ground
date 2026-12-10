@@ -160,6 +160,8 @@ export class Match extends DurableObject<Env> {
   /** A seat's socket closed: the other is told (Gone, final 0), and the rejoin time runs; a seat that left is gone for good at once. */
   private async seatGone(seat: Seat, closing?: WebSocket): Promise<void> {
     const row = this.row(seat); if (!row || row.final) return;
+    // A player who wanted Again and then went (Back to the lobby, closed the game) no longer does: the other is told (Again 0), so a later Again never starts a war with nobody.
+    if (row.again) { this.sql.exec("UPDATE seats SET again = 0 WHERE seat = ?", seat); this.toOther(seat, new Uint8Array([FRAME.again, 0, 0]), closing); }
     if (row.left) { this.sql.exec("UPDATE seats SET final = 1 WHERE seat = ?", seat); this.toOther(seat, new Uint8Array([FRAME.gone, 0, seat, 1]), closing); }
     else if (row.gone === 0) { this.sql.exec("UPDATE seats SET gone = ? WHERE seat = ?", Date.now() + N.match.rejoinSeconds * 1000, seat); this.toOther(seat, new Uint8Array([FRAME.gone, 0, seat, 0]), closing); }
     await this.sweep(closing);
@@ -204,6 +206,7 @@ export class Match extends DurableObject<Env> {
   private async maybeAgain(): Promise<void> {
     const h = this.row(0), g = this.row(1);
     if (!h?.again || !g?.again || this.num("againDone") !== null) return;
+    if (this.socketsOf(0).length === 0 || this.socketsOf(1).length === 0) return; // both games must be here to begin the next war at once
     this.setMeta("againDone", "1");
     const made = await this.lobby().again(this.meta("match") ?? "");
     if (!made) { this.sql.exec("DELETE FROM meta WHERE k = 'againDone'"); return; }

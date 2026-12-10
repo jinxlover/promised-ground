@@ -192,7 +192,7 @@ The server passes every frame to the other seat unchanged, except as the table s
 | 16 | Back | server to game | u8 seat. **Made by the server** when a gone seat reconnects. |
 | 17 | End | host to guest | u8 winner (side), u8 why (`EndWhy`: 0 won, 1 left, 2 not back, 3 closed), i64 tick. **The server reads it**: the war is over, it tells the lobby `ended`. |
 | 18 | Resume | host to guest | i64 tick: the war goes on from the host's save at this tick; the guest catches up as on a rejoin (Ready, Pages, a full Frame). |
-| 19 | Again | game to game | u8 wants. **The server reads it**: once both seats' last Again said 1 after End, it makes the next match (same planet and size, sides swapped, the new Humans player hosts), sends each seat a `Matched`, and closes both sockets with 4000. |
+| 19 | Again | game to game | u8 wants. **The server reads it**: once both seats' last Again said 1 after End, it makes the next match (same planet and size, sides swapped, the new Humans player hosts), sends each seat a `Matched`, and closes both sockets with 4000. Only while both seats are connected; a seat whose socket closes after it said 1 is set back to 0 and the server sends the other seat an Again 0. |
 | 20 | Matched | server to game | UTF-8 JSON: a lobby `matched` message for the next war (no countdown: `seconds` 0; the opponent's state `war`). No next war for a player banned meanwhile. |
 
 Unknown kinds are dropped by the games and passed on by the server.
