@@ -155,9 +155,11 @@ public sealed class GorePart : ILivePart, IOpaquePass
                 // A demo death has no body: its kind is -1 - Body and its heading comes with it.
                 var i = Index(h.Body); var kind = h.Body < 0 ? -1 - h.Body : i >= 0 ? bodies[i].Kind : 0; var info = _c.Sim.Kinds[kind]; if (info.IsPlace || info.Side == Side.Humans && info.Radius >= 1) return; // Build 4: trucks, ploughs and tanks don't bleed
                 var look = i >= 0 ? bodies[i].Look : 0; var shells = _shells[kind]; var human = info.Side == Side.Humans;
+                // v0.3.3 (v033-bomber, review): a death comes at its own height (a Mourner killed aloft, a Medbug on a back: the rules' Lift); a flyer hit or torn in the air bleeds up there.
+                var up = h.Kind == HappeningKind.Death ? MathF.Max(0, h.Lift) : i >= 0 && Flyer(info) ? MathF.Max(0, bodies[i].Lift) : 0;
                 var v = new Victim
                 {
-                    Kind = kind, Info = info, Human = human, Size = human ? 0.8f : info.Height / 1.3f, Yaw = i >= 0 ? bodies[i].Yaw : h.Other * 0.01f, At = new Vector3(x, _ground.At(x, z), z), Time = _now + h.At * Tick,
+                    Kind = kind, Info = info, Human = human, Size = human ? 0.8f : info.Height / 1.3f, Yaw = i >= 0 ? bodies[i].Yaw : h.Other * 0.01f, At = new Vector3(x, _ground.At(x, z) + up, z), Time = _now + h.At * Tick,
                     Worth = Worth(x, z), Body = h.Body, Born = i >= 0 && bodies[i].Born != 0 ? bodies[i].Born : h.Body, Shell = shells.Length == 0 ? 0 : shells[Math.Min(look, shells.Length - 1)], Parts = info.Parts,
                 };
                 if (human) { v.Parts = Crowd.CrowdPart.Current?.PartsOf(kind) ?? ManParts; if (Crowd.CrowdPart.Current?.CoatOf(kind, h.Body) is { } coat) v.Shell = Pack(coat, 0.85f); }
@@ -231,6 +233,9 @@ public sealed class GorePart : ILivePart, IOpaquePass
             Place(v, _untornIn[i].Part, out _, out var side); Part(v, _untornIn[i].Part, side * 2.2f + Vector3.UnitY * _roll.Range(2f, 4.5f), 1f);
         }
     }
+
+    /// <summary>v0.3.3 (v033-bomber): a kind that flies (its wings are parts 12 and 13, BattleSim.Muster.cs).</summary>
+    private static bool Flyer(KindInfo info) => info.Parts.Count > 13 && info.Parts[12] == "wing_l";
 
     private void Death(in Victim v, in Happening h)
     {

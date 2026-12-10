@@ -33,5 +33,7 @@ public sealed partial class CrowdPart
     }
 
     /// <summary>A dead body carried by a Mourner (the slot of its carrier): it hangs where the rules put it, not on a seat.</summary>
+    /// <summary>A body's Seat while two Mourners carry it (it has no carrier slot then): its lying pieces were handed to the gore once (Seat, CrowdPart.cs).</summary>
+    private const byte FlownSeat = 254;
     private bool FlyerCarried(in BodyView b, int carrier) => _flyer >= 0 && b.Act == Act.Dead && (uint)carrier < (uint)_slots.Length && _slots[carrier].Kind == _flyer;
 }

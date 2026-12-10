@@ -6,7 +6,7 @@ namespace Dirtside.Sim.Battle;
 // the Hive raising flights and sending raids (FlightHive, once a second; the computer only), two of a flight carrying one of the dead home between fights (both players' flights),
 // what teaches "sky", the far lead, the link on an errand, and the bug player's orders and makes. One thread throughout.
 // - A flight is a household raised as one (HiveMind.Flight, RaiseHouse NestFlight): mourner.flightSize Mourners and nothing else. Its roost is its own spot at its place (HomeSpot),
-//   where it lands to take stones while the place's dig stands (the Hive's own place while the Hive stands).
+//   where it lands to take stones while the place's dig stands (the Hive's own place while the Hive stands). The roost follows its place: a lost place's flight roosts at the next.
 // - Its order, read from the household (GiveHouse: Plan and GoX, GoZ, a new Since each order): Attack is a raid on the point (drop on whatever fires there, home for another stone,
 //   again, until told otherwise; the Hive ends its own raids after mourner.raids stones each, or when a trip found nothing); Move flies there and lands; Hold or Stop lands where it
 //   is; Back (or a Move to its roost) is home. The household's other plans (the swarm's will and gathering) leave the flight's order as it was.
@@ -28,7 +28,12 @@ public sealed partial class BattleSim
             if (h.Used == 0 || !FlightHouse(h)) continue; ref var f = ref _flights[h.I]; var id = _b[h.First].Id;
             if (f.Id != id) { var (rx, rz) = HomeSpot(h); f = new FlightState { Id = id, Since = int.MinValue, OutAt = -1, EndAt = -100000, Began = _tick, RoostX = rx, RoostZ = rz, Ord = FlightState.Roost }; f.Stones = StonesAt(h); }
             if (h.Since != f.Since) { f.Since = h.Since; NewOrder(h, ref f); }
-            if ((_tick + h.I) % ISimView.TicksPerSecond == 0) { f.Stones = StonesAt(h); f.Person = PersonBugs || SwarmLeaves(h); }
+            if ((_tick + h.I) % ISimView.TicksPerSecond == 0)
+            {
+                f.Stones = StonesAt(h); f.Person = PersonBugs || SwarmLeaves(h);
+                var (hx, hz) = HomeSpot(h); if (Dist(hx, hz, f.RoostX, f.RoostZ) > Mo.GlideFrom * 3) { f.RoostX = hx; f.RoostZ = hz; } // its place was lost (or its spot moved off from ours): the roost goes with it
+                var inside = InNestRange(h.X, h.Z); if (!inside) HillLinked(h, ref inside); if (inside) f.OutAt = -1; // inside a circle: the errand's clock starts again when it leaves
+            }
             var home = false;
             for (var i = h.First; i < h.First + h.Used; i++)
             {
@@ -38,7 +43,7 @@ public sealed partial class BattleSim
                 // A pair broken: the first fell, lost its wing, or its second is gone: the body is let go where it hangs (it falls and lies there, still the Hive's to fetch).
                 if (b.Carries >= 0 && w.Leads)
                 {
-                    var m = w.Mate; var broken = !b.Able || w.Phase is WingState.Falling or WingState.Grounded || (uint)m >= (uint)_b.Length || !_b[m].Able || _b[m].Gone || (uint)m < (uint)_wing.Length && _wing[m].Mate != i;
+                    var m = w.Mate; var broken = Wild(h) /* gone wild: it lets the body go where it is (never paid for it anywhere but home) */ || !b.Able || w.Phase is WingState.Falling or WingState.Grounded || (uint)m >= (uint)_b.Length || !_b[m].Able || _b[m].Gone || (uint)m < (uint)_wing.Length && _wing[m].Mate != i;
                     if (broken) { LetGo(i, ref b); w.Mate = -1; w.Corpse = -1; if ((uint)m < (uint)_wing.Length && _wing[m].Mate == i) { _wing[m].Mate = -1; _wing[m].Corpse = -1; } }
                 }
             }
@@ -59,16 +64,25 @@ public sealed partial class BattleSim
         switch (h.Plan)
         {
             case Plan.Attack:
-                f.Ord = FlightState.Raid; f.X = h.GoX; f.Z = h.GoZ; f.Dropped = f.Empty = 0; f.Began = _tick; f.OutAt = -1;
+                f.Ord = FlightState.Raid; f.X = h.GoX; f.Z = h.GoZ; f.Dropped = f.Empty = 0; f.Began = _tick; FreshWord(h, ref f);
                 for (var i = h.First; i < h.First + h.Used; i++) if ((uint)i < (uint)_wing.Length) { _wing[i].Sorties = 0; _wing[i].Seek = 0; } break;
             case Plan.Mass:
-                if (Dist(h.GoX, h.GoZ, h.X, h.Z) < 3) { f.Ord = FlightState.Hold; f.X = h.X; f.Z = h.Z; }
-                else if (Dist(h.GoX, h.GoZ, f.RoostX, f.RoostZ) < Mo.GlideFrom * 3) f.Ord = FlightState.Roost;
+            {
+                // Home first (its own spot at its place, or the roost it has): told home where it stands is still home, not a halt.
+                var (hx, hz) = HomeSpot(h); var near = Mo.GlideFrom * 3;
+                if (Dist(h.GoX, h.GoZ, hx, hz) < near) { f.Ord = FlightState.Roost; f.RoostX = hx; f.RoostZ = hz; }
+                else if (Dist(h.GoX, h.GoZ, f.RoostX, f.RoostZ) < near) f.Ord = FlightState.Roost;
+                else if (Dist(h.GoX, h.GoZ, h.X, h.Z) < 3) { f.Ord = FlightState.Hold; f.X = h.X; f.Z = h.Z; }
                 else { f.Ord = FlightState.Move; f.X = h.GoX; f.Z = h.GoZ; }
-                f.OutAt = -1; break;
-            case Plan.Back: f.Ord = FlightState.Roost; break;
+                FreshWord(h, ref f); break;
+            }
+            case Plan.Back: { var (hx, hz) = HomeSpot(h); f.Ord = FlightState.Roost; f.RoostX = hx; f.RoostZ = hz; FreshWord(h, ref f); break; }
         }
     }
+
+    /// <summary>A new word from the Hive (or the person) reaches a flight still linked: its errand's clock starts again. The cut-off's own word (LinkHive's turn back) does not: then
+    /// the usual waver and wild.</summary>
+    private void FreshWord(Household h, ref FlightState f) { if ((uint)h.I >= (uint)_hive.Cut.Length || _hive.Cut[h.I] < 0) f.OutAt = -1; }
 
     /// <summary>Stones for a flight: its place's dig stands (the Hive's own place: the Hive stands).</summary>
     private bool StonesAt(Household h)
@@ -130,7 +144,8 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>The nearest of the dead no walking carrier can reach (further than hive.fetch from every standing burrow and the Hive), within mourner.carryReach of the roost,
+    /// <summary>The nearest of the dead no walking carrier can reach (further than hive.fetch from every standing burrow and the Hive, or behind our wire or a trench we hold from each
+    /// that is nearer: Barred), within mourner.carryReach of the roost,
     /// quiet, that carriers may take now (MayCarry: ours only once marked), nobody fetching it: ours first. Its index in the Hive's list of the dead, or -1.</summary>
     private int FarDead(float rx, float rz)
     {
@@ -139,11 +154,23 @@ public sealed partial class BattleSim
         {
             if (m.DeadBy[k] >= 0) continue; var c = m.Dead[k]; if ((uint)c >= (uint)_b.Length) continue; ref readonly var v = ref _b[c]; if (v.Carrier >= 0 || !Fetchable(v)) continue;
             float dx = v.X - rx, dz = v.Z - rz, d2 = dx * dx + dz * dz; if (d2 > reach) continue; var score = d2 + (v.Side == Side.Humans ? 0 : reach); if (score >= bs) continue;
-            if (!w.Hive.Ruin && (w.Hive.X - v.X) * (w.Hive.X - v.X) + (w.Hive.Z - v.Z) * (w.Hive.Z - v.Z) < fetch) continue; var walkable = false;
-            for (var p = 1; p < m.Places.Count && !walkable; p++) { var q = m.Places[p]; if (q.State != HivePlace.Standing) continue; float px = q.Den?.X ?? q.X, pz = q.Den?.Z ?? q.Z; if ((px - v.X) * (px - v.X) + (pz - v.Z) * (pz - v.Z) < fetch) walkable = true; }
+            var walkable = !w.Hive.Ruin && (w.Hive.X - v.X) * (w.Hive.X - v.X) + (w.Hive.Z - v.Z) * (w.Hive.Z - v.Z) < fetch && !Barred(w.Hive.X, w.Hive.Z, v.X, v.Z);
+            for (var p = 1; p < m.Places.Count && !walkable; p++) { var q = m.Places[p]; if (q.State != HivePlace.Standing) continue; float px = q.Den?.X ?? q.X, pz = q.Den?.Z ?? q.Z; if ((px - v.X) * (px - v.X) + (pz - v.Z) * (pz - v.Z) < fetch && !Barred(px, pz, v.X, v.Z)) walkable = true; }
             if (walkable || !QuietAt(v.X, v.Z) || !MayCarry(c)) continue; bs = score; best = k;
         }
         return best;
+    }
+
+    /// <summary>Our wire, or a trench with one of ours within mourner.lineHeld, on the straight way from a burrow to a body (a look every mourner.lineStep m): walking carriers are kept off it.</summary>
+    private bool Barred(float ax, float az, float bx, float bz)
+    {
+        var mo = Mo; float dx = bx - ax, dz = bz - az, d = MathF.Sqrt(dx * dx + dz * dz); var step = MathF.Max(1, mo.LineStep); var n = Math.Min(1000, (int)(d / step));
+        for (var k = 1; k <= n; k++)
+        {
+            float t = k * step / MathF.Max(1, d), x = ax + dx * t, z = az + dz * t;
+            if (WireCost(x, z) > 0 || _g.Dug(x, z) && Closest(x, z, MathF.Max(0.5f, mo.LineHeld), Side.Humans, false) >= 0) return true;
+        }
+        return false;
     }
 
     // ---- The computer Hive: raising flights.
@@ -152,7 +179,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; var m = _hive; if (w.Hive.Ruin || NestMakeOf(NestFlight) is not { } make) return; var mo = Mo; var size = Math.Max(1, mo.FlightSize); var hd = _d.Hive;
         var flights = 0; var total = 0; foreach (var p in m.Places) if (p.State == HivePlace.Standing) total += p.Bugs;
-        Span<int> at = stackalloc int[Math.Min(m.Places.Count, 256)]; foreach (var h in _houses) { if (h.Used == 0 || h.Able == 0 || !FlightHouse(h) || (uint)h.I >= (uint)m.PlaceOf.Length) continue; flights++; var k = m.PlaceOf[h.I]; if ((uint)k < (uint)at.Length) at[k]++; }
+        Span<int> at = stackalloc int[Math.Min(m.Places.Count, 256)]; foreach (var h in _houses) { if (h.Used == 0 || h.Able == 0 || !FlightHouse(h) || Wild(h) /* gone wild: no longer the Hive's */ || (uint)h.I >= (uint)m.PlaceOf.Length) continue; flights++; var k = m.PlaceOf[h.I]; if ((uint)k < (uint)at.Length) at[k]++; }
         var n = Math.Min(Math.Min(m.Places.Count, at.Length), PlacesMost); if (n == 0) return; var from = (int)(_tick / 20 % n);
         for (var j = 0; j < n; j++)
         {
@@ -179,10 +206,12 @@ public sealed partial class BattleSim
             if (f.Ord == FlightState.Raid)
             {
                 var able = 0; var spent = 0; for (var i = h.First; i < h.First + h.Used; i++) { if (!_b[i].Able || _b[i].Role != Role.Mourner) continue; able++; if ((uint)i < (uint)_wing.Length && _wing[i].Sorties >= Math.Max(1, mo.Raids)) spent++; }
-                var over = able == 0 || spent >= able || f.Empty >= Math.Max(1, able) || (_tick - f.Began) * Dt > mo.OutMost + mo.RaidReach / MathF.Max(1, mo.Fly) * 2;
-                if (over && (_tick - f.EndAt) * Dt > 30) { f.EndAt = _tick; GoHome(h, true); Think(f.Dropped > 0 ? $"The Mourners come home: {f.Dropped} stones dropped" : "The Mourners come home: nothing to stone there", h.X, h.Z); }
+                var over = able == 0 || spent >= able || f.Empty >= Math.Max(1, able) || (_tick - f.Began) * Dt > mo.OutMost + mo.RaidReach / MathF.Max(1, mo.Fly) * 2 || f.OutAt >= 0 && (_tick - f.OutAt) * Dt > mo.CallHome;
+                if (over && (_tick - f.EndAt) * Dt > mo.RaidGap) { f.EndAt = _tick; GoHome(h, true); Think(f.Dropped > 0 ? $"The Mourners come home: {f.Dropped} stones dropped" : "The Mourners come home: nothing to stone there", h.X, h.Z); }
                 continue;
             }
+            // Landed somewhere on a move (sent back towards a circle when cut off, or to a new place's spot): once linked again, home to its roost.
+            if (f.Ord is FlightState.Move or FlightState.Hold) { if ((uint)h.I < (uint)m.Cut.Length && m.Cut[h.I] < 0 && InNestRange(f.RoostX, f.RoostZ) && (_tick - f.EndAt) * Dt > mo.RaidGap) { f.EndAt = _tick; GoHome(h, true); } continue; } // a roost outside every circle: it waits linked where it is
             if (f.Ord != FlightState.Roost || m.Doing[h.I] != HiveMind.Home || !f.Stones) continue;
             var armed = 0; var able2 = 0; var pair = false; for (var i = h.First; i < h.First + h.Used; i++) { ref readonly var b = ref _b[i]; if (!b.Able || b.Role != Role.Mourner) continue; able2++; if (b.Load != 0) armed++; if ((uint)i < (uint)_wing.Length && _wing[i].Corpse >= 0) pair = true; }
             if (pair || able2 == 0 || armed * 2 < able2) continue; // a pair is out with the dead, or too few stones yet
@@ -221,12 +250,15 @@ public sealed partial class BattleSim
         m.SkyLeadX[slot] = ax; m.SkyLeadZ[slot] = az; m.SkyLeadYaw[slot] = way; m.SkyLeadAt[slot] = Math.Max(1, _tick);
     }
 
-    /// <summary>The link: a flight on its raid, its move or a carry stays linked for mourner.outMost s after it left every circle (it flies on the word it left with).</summary>
+    /// <summary>The link: a flight away from its roost (on its raid, its move, a halt out there, on the way home) or on a carry stays linked for mourner.outMost s after it left every
+    /// circle (it flies on the word it left with). At its roost with no order it is linked as any nest.</summary>
     partial void FlightLinked(Household h, ref bool linked)
     {
         if (linked || !FlightHouse(h) || (uint)h.I >= (uint)_flights.Length) return; ref var f = ref _flights[h.I]; if (f.Id == 0 || f.Id != _b[h.First].Id) return;
-        var errand = f.Ord is FlightState.Raid or FlightState.Move; if (!errand) for (var i = h.First; i < h.First + h.Used && !errand; i++) errand = (uint)i < (uint)_wing.Length && _wing[i].Corpse >= 0;
-        if (!errand) return; if (f.OutAt < 0) f.OutAt = _tick; linked = (_tick - f.OutAt) * Dt < Mo.OutMost;
+        var errand = f.Ord != FlightState.Roost || Dist(h.X, h.Z, f.RoostX, f.RoostZ) > Mo.GlideFrom * 3; if (!errand) for (var i = h.First; i < h.First + h.Used && !errand; i++) errand = (uint)i < (uint)_wing.Length && _wing[i].Corpse >= 0;
+        if (!errand) return;
+        if (f.OutAt < 0) { if ((uint)h.I < (uint)_hive.Cut.Length && _hive.Cut[h.I] >= 0) return; f.OutAt = _tick; } // cut off already (its roost outside every circle): no new errand starts
+        linked = (_tick - f.OutAt) * Dt < Mo.OutMost;
     }
 
     /// <summary>BugHand's Reaches: a flight inside the bugs' circles may be sent to a point within mourner.raidReach of it (it flies on the word it left with).</summary>
@@ -244,7 +276,7 @@ public sealed partial class BattleSim
     partial void FlightMakeWhy(int place, ref string why)
     {
         var m = _hive; if ((uint)place >= (uint)m.Places.Count) { why = "place"; return; } if (place > 0 && m.Places[place].Pit is not { Stands: true }) { why = "place"; return; }
-        var n = 0; foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && FlightHouse(h)) n++; foreach (var p in m.Places) for (var j = 0; j < p.QueueN; j++) if (p.Queue[j] / 1000 == NestFlight) n++;
+        var n = 0; foreach (var h in _houses) if (h.Used > 0 && h.Able > 0 && FlightHouse(h) && !Wild(h)) n++; foreach (var p in m.Places) for (var j = 0; j < p.QueueN; j++) if (p.Queue[j] / 1000 == NestFlight) n++;
         if (n >= Math.Max(0, Mo.FlightsMost)) why = "room";
     }
 

@@ -89,11 +89,11 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>The take-off run begins: down the steepest slope within 20 m (mourner.runSlope m), on the flat towards where it goes (mourner.runFlat m).</summary>
+    /// <summary>The take-off run begins: down the steepest slope within mourner.runProbe m (mourner.runSlope m), on the flat towards where it goes (mourner.runFlat m).</summary>
     private void StartRun(int i, ref Body b, ref WingState w, byte after, float gx, float gz)
     {
-        var mo = Mo; float here = _g.Walk(b.X, b.Z), best = 0, yaw = MathF.Atan2(gx - b.X, gz - b.Z);
-        for (var n = 0; n < 8; n++) { var a = n * MathF.Tau / 8; var drop = (here - _g.Walk(b.X + 20 * MathF.Sin(a), b.Z + 20 * MathF.Cos(a))) / 20; if (drop > best) { best = drop; yaw = a; } }
+        var mo = Mo; float here = _g.Walk(b.X, b.Z), best = 0, yaw = MathF.Atan2(gx - b.X, gz - b.Z); var probe = MathF.Max(1, mo.RunProbe);
+        for (var n = 0; n < 8; n++) { var a = n * MathF.Tau / 8; var drop = (here - _g.Walk(b.X + probe * MathF.Sin(a), b.Z + probe * MathF.Cos(a))) / probe; if (drop > best) { best = drop; yaw = a; } } // the eight ways round it
         w.RunYaw = yaw; w.RunLeft = best >= mo.SlopeLeast ? mo.RunSlope : mo.RunFlat; w.After = after; w.HeadX = gx; w.HeadZ = gz; Phase(ref w, WingState.TakeOff);
     }
 
@@ -103,7 +103,7 @@ public sealed partial class BattleSim
         var mo = Mo; b.Air = 0; b.VY = 0; var legs = BitOperations.PopCount((uint)(b.PartsLost & 15)); var v = MathF.Max(0.5f, mo.Run * (1 - 0.2f * legs)); float x0 = b.X, z0 = b.Z;
         Move(i, ref b, MathF.Sin(w.RunYaw) * v, MathF.Cos(w.RunYaw) * v, true); Do(ref b, Act.Run); if (b.Carries >= 0) CarryDeed(i, fx);
         w.RunLeft -= MathF.Sqrt((b.X - x0) * (b.X - x0) + (b.Z - z0) * (b.Z - z0));
-        if (Since(w) > 4 + 3 * MathF.Max(mo.RunFlat, mo.RunSlope) / v) { w.RunYaw += MathF.PI * 0.5f; w.PhaseAt = _tick; } // held up: another way
+        if (Since(w) > mo.RunStuck + mo.RunSlack * MathF.Max(mo.RunFlat, mo.RunSlope) / v) { w.RunYaw += MathF.PI * 0.5f; w.PhaseAt = _tick; } // held up: another way
         if (w.RunLeft > 0) return; b.Air = 0.05f; b.VX = MathF.Sin(b.Yaw) * v; b.VZ = MathF.Cos(b.Yaw) * v; Phase(ref w, w.After); Do(ref b, b.Carries >= 0 ? Act.Carry : Act.Fly);
     }
 
@@ -112,7 +112,7 @@ public sealed partial class BattleSim
     {
         b.Air = 0; b.VY = 0; Move(i, ref b, 0, 0, false); Do(ref b, Act.Land); if (b.Carries >= 0) CarryDeed(i, fx); if (Since(w) < Mo.LandTime) return;
         if (w.After == WingState.Lift) { Phase(ref w, WingState.Lift); Do(ref b, Act.Lift); return; }
-        if (b.Carries >= 0) { ref var d = ref fx.Add(FxKind.Home, i); d.W = 0; d.At = 0.5f; } // the body is home: the deed pass hands it to the Hive (BroughtHome); the pair stays up top
+        if (b.Carries >= 0 && Dist(b.X, b.Z, w.HomeX, w.HomeZ) < Mo.GlideFrom) { ref var d = ref fx.Add(FxKind.Home, i); d.W = 0; d.At = 0.5f; } // the body is home: the deed pass hands it to the Hive (BroughtHome); the pair stays up top. Down anywhere else (gone wild): StepFlights lets it go there
         Phase(ref w, WingState.Perched); Do(ref b, Act.Idle);
     }
 
@@ -124,7 +124,7 @@ public sealed partial class BattleSim
         if (b.Carries == c) { var (rx, rz) = (w.HomeX, w.HomeZ); StartRun(i, ref b, ref w, WingState.Carry, rx, rz); w.HeadX = rx; w.HeadZ = rz; return; } // lifted: home
         var m = w.Mate; var ready = (uint)m < (uint)_s.Length && _s[m].Alive && !_s[m].Aloft && _s[m].Act == Act.Lift && Dist(_s[m].X, _s[m].Z, b.X, b.Z) < Mo.PairGap + 4;
         if (ready && b.ActTime >= Mo.LiftTime && (_tick + i) % 4 == 0) fx.Add(FxKind.Pick, i, c); // the deed pass takes it if it still lies there (Fight.cs Pick)
-        if (Since(w) > Mo.LiftTime * 6 + 20) { w.Corpse = -1; w.Mate = -1; Phase(ref w, WingState.Perched); } // nothing came of it: FlightHive frees the second and the body
+        if (Since(w) > Mo.LiftMost) { w.Corpse = -1; w.Mate = -1; Phase(ref w, WingState.Perched); } // nothing came of it: FlightHive frees the second and the body
     }
 
     /// <summary>The second of a carrying pair: once the first has the body, it keeps station pairGap behind and pairUp above (the man hangs between them); on the ground it lifts
@@ -154,7 +154,7 @@ public sealed partial class BattleSim
         b.Air = 0; b.VY = 0; if (w.Phase != WingState.Grounded) { Phase(ref w, WingState.Grounded); DropPair(ref w); b.Load = 0; b.Many = 0; }
         if (Wild(h) || f.Id == 0) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; }
         var (rx, rz) = SpotRound(f.RoostX, f.RoostZ, SlotIn(i, h), Ring(k)); float dx = rx - b.X, dz = rz - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var v = k.Walk * b.Pace;
-        if (d < 3) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } // home: it waits there for a Medbug (one climbs on it walking too: it is slow)
+        if (d < Mo.HomeNear) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return; } // home: it waits there for a Medbug (one climbs on it walking too: it is slow)
         Move(i, ref b, dx / d * v, dz / d * v, true); Do(ref b, Act.Walk);
     }
 
@@ -162,7 +162,7 @@ public sealed partial class BattleSim
     private void Spiral(int i, ref Body b, ref WingState w, FxList fx)
     {
         var mo = Mo; var g = global::Dirtside.Sim.Planet.Gravity; var edge = _g.Half - 2; var side = (b.PartsLost & 1 << WingL) != 0 ? 1f : -1f;
-        b.Yaw = b.AimYaw = b.Yaw + side * mo.Spiral * Dt; var flat = MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ); b.VX = MathF.Sin(b.Yaw) * flat * (1 - 0.3f * Dt); b.VZ = MathF.Cos(b.Yaw) * flat * (1 - 0.3f * Dt);
+        b.Yaw = b.AimYaw = b.Yaw + side * mo.Spiral * Dt; var flat = MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ); var drag = Math.Clamp(1 - mo.SpiralDrag * Dt, 0, 1); b.VX = MathF.Sin(b.Yaw) * flat * drag; b.VZ = MathF.Cos(b.Yaw) * flat * drag;
         var y = _g.Walk(b.X, b.Z) + b.Air; float nx = Math.Clamp(b.X + b.VX * Dt, -edge, edge), nz = Math.Clamp(b.Z + b.VZ * Dt, -edge, edge); if (_g.Top(nx, nz) > y) { nx = b.X; nz = b.Z; b.VX = b.VZ = 0; }
         b.VY -= g * Dt; y += b.VY * Dt; b.X = nx; b.Z = nz; var floor = _g.Walk(nx, nz); Do(ref b, Act.Fall); b.Load = 0; b.Many = 0;
         if (y > floor) { b.Air = y - floor; return; }
@@ -207,8 +207,8 @@ public sealed partial class BattleSim
             }
             case WingState.Glide:
             {
-                gx = w.HeadX; gz = w.HeadZ; speed = mo.Fly * 0.75f; act = b.Carries >= 0 ? Act.Carry : Act.Fly; if (b.Carries >= 0) CarryDeed(i, fx);
-                var d = Dist(b.X, b.Z, gx, gz); if (d < 3 && b.Air < 1.5f || b.Air < 0.15f && d < GlideStart(0) * 0.5f) { b.Air = 0; b.VX *= 0.3f; b.VZ *= 0.3f; Phase(ref w, WingState.Landing); Do(ref b, Act.Land); return; }
+                gx = w.HeadX; gz = w.HeadZ; speed = mo.Fly * mo.GlideSpeed; act = b.Carries >= 0 ? Act.Carry : Act.Fly; if (b.Carries >= 0) CarryDeed(i, fx);
+                var d = Dist(b.X, b.Z, gx, gz); if (d < mo.TouchNear && b.Air < mo.TouchHigh || b.Air < 0.15f && d < GlideStart(0) * 0.5f) { b.Air = 0; b.VX *= 0.3f; b.VZ *= 0.3f; Phase(ref w, WingState.Landing); Do(ref b, Act.Land); return; }
                 Fly(i, ref b, gx, gz, speed, MathF.Max(0, d - 1) * mo.Glide, true, act); return;
             }
             case WingState.Circle:
@@ -216,7 +216,7 @@ public sealed partial class BattleSim
                 // Put up by men near its perch: round the spot until none are near, then in again (or off on the flight's order).
                 var a = (_tick + i * 37) * Dt * mo.Fly / MathF.Max(10, mo.GlideFrom); gx = w.CircleX + MathF.Sin(a) * mo.GlideFrom; gz = w.CircleZ + MathF.Cos(a) * mo.GlideFrom;
                 if (f.Id != 0 && f.Ord != FlightState.Roost && !(f.Ord == FlightState.Raid && b.Load == 0)) { Phase(ref w, WingState.Cruise); break; }
-                if (Since(w) > 15 && (i + _tick) % ISimView.TicksPerSecond == 0 && Closest(w.CircleX, w.CircleZ, mo.FleeNear * 1.5f, Side.Humans, false) < 0) { w.After = WingState.Perched; w.HeadX = w.CircleX; w.HeadZ = w.CircleZ; Phase(ref w, WingState.Glide); }
+                if (Since(w) > mo.CircleMost && (i + _tick) % ISimView.TicksPerSecond == 0 && Closest(w.CircleX, w.CircleZ, mo.FleeNear * mo.FleeClear, Side.Humans, false) < 0) { w.After = WingState.Perched; w.HeadX = w.CircleX; w.HeadZ = w.CircleZ; Phase(ref w, WingState.Glide); }
                 break;
             }
             default: // Cruise: the flight's order, in file
@@ -237,8 +237,8 @@ public sealed partial class BattleSim
                 }
                 // A raid: without a stone, home for one; with one, to the point, looking for whatever of ours has been firing.
                 if (b.Load == 0) { Phase(ref w, WingState.Home); gx = rx; gz = rz; break; }
-                b.Job = BodyJob.Bombing; gx = f.X; gz = f.Z; var near = Dist(b.X, b.Z, f.X, f.Z) < mo.GlideFrom * 2;
-                if (near) { var a = (_tick + i * 53) * Dt * mo.Fly / MathF.Max(20, mo.GlideFrom * 2); gx = f.X + MathF.Sin(a) * mo.GlideFrom * 2; gz = f.Z + MathF.Cos(a) * mo.GlideFrom * 2; w.Seek += Dt; } else File(i, h, ref gx, ref gz, ref speed);
+                b.Job = BodyJob.Bombing; gx = f.X; gz = f.Z; var ring = MathF.Max(10, mo.SeekRing); var near = Dist(b.X, b.Z, f.X, f.Z) < ring;
+                if (near) { var a = (_tick + i * 53) * Dt * mo.Fly / ring; gx = f.X + MathF.Sin(a) * ring; gz = f.Z + MathF.Cos(a) * ring; w.Seek += Dt; } else File(i, h, ref gx, ref gz, ref speed);
                 if (_tick >= w.LookAt) { w.LookAt = _tick + Math.Max(1, (int)(mo.Look * ISimView.TicksPerSecond)); if (Look(i, ref b, ref w, in f, near)) { Phase(ref w, WingState.Run); break; } }
                 if (near && !f.Person && w.Seek > mo.SeekMost / MathF.Max(1, mo.Fly)) { w.Empty = true; w.Seek = 0; Phase(ref w, WingState.Home); } // nothing to stone there: the Hive's raid brings the stone home
                 break;
@@ -247,8 +247,8 @@ public sealed partial class BattleSim
         Fly(i, ref b, gx, gz, speed, high, false, act);
     }
 
-    /// <summary>How far out the glide in begins from this height (never nearer than mourner.glideFrom).</summary>
-    private float GlideStart(float air) => MathF.Max(Mo.GlideFrom, air / MathF.Max(0.05f, Mo.Glide) + 10);
+    /// <summary>How far out the glide in begins from this height (never nearer than mourner.glideFrom; mourner.glideSlack m to spare).</summary>
+    private float GlideStart(float air) => MathF.Max(Mo.GlideFrom, air / MathF.Max(0.05f, Mo.Glide) + Mo.GlideSlack);
 
     /// <summary>In file: the nearest of its flight ahead of it in slot order that is flying is followed fileGap behind and a little aside; nobody ahead, it goes where it was going.
     /// Read from the snapshot only.</summary>
@@ -258,14 +258,14 @@ public sealed partial class BattleSim
         if (ahead < 0) return; ref readonly var t = ref _s[ahead]; ref readonly var me = ref _b[i]; if (Dist(t.X, t.Z, gx, gz) > Dist(me.X, me.Z, gx, gz) + mo.FileGap) return; // it isn't going our way
         if (Dist(me.X, me.Z, gx, gz) < mo.GlideFrom * 3) return; // nearly there: each to its own spot
         float sy = MathF.Sin(t.Yaw), cy = MathF.Cos(t.Yaw), side = (i - h.First) % 2 == 0 ? 1 : -1; var px = t.X - sy * mo.FileGap + cy * mo.FileStagger * side; var pz = t.Z - cy * mo.FileGap - sy * mo.FileStagger * side;
-        var d = Dist(me.X, me.Z, px, pz); var behind = (px - me.X) * MathF.Sin(me.Yaw) + (pz - me.Z) * MathF.Cos(me.Yaw); speed *= Math.Clamp(1 + behind / 40, 0.8f, 1.3f); if (d > 2) { gx = px + sy * 20; gz = pz + cy * 20; }
+        var d = Dist(me.X, me.Z, px, pz); var behind = (px - me.X) * MathF.Sin(me.Yaw) + (pz - me.Z) * MathF.Cos(me.Yaw); speed *= Math.Clamp(1 + behind / MathF.Max(1, mo.FileCatch), mo.FileSlow, MathF.Max(mo.FileSlow, mo.FileFast)); if (d > 2) { gx = px + sy * mo.FileLead; gz = pz + cy * mo.FileLead; }
     }
 
     /// <summary>One tick of flight towards (gx, gz): it turns at most mourner.turn rad/s, holds its speed, and keeps <paramref name="high"/> m over the highest ground within lookAhead
     /// (glide: over the ground at the spot), climbing at most climb m/s and sinking at most sink (a glide sinks along its slope). It never goes through the ground.</summary>
     private void Fly(int i, ref Body b, float gx, float gz, float speed, float high, bool glide, Act act)
     {
-        var mo = Mo; var edge = _g.Half - 2; var want = MathF.Atan2(gx - b.X, gz - b.Z); var turn = Angle(b.Yaw, want); var most = mo.Turn * Dt * (glide ? 1.6f : 1);
+        var mo = Mo; var edge = _g.Half - 2; var want = MathF.Atan2(gx - b.X, gz - b.Z); var turn = Angle(b.Yaw, want); var most = mo.Turn * Dt * (glide ? mo.GlideTurn : 1);
         b.Yaw = b.Yaw + Math.Clamp(turn, -most, most); b.AimYaw = b.Yaw; float fx = MathF.Sin(b.Yaw), fz = MathF.Cos(b.Yaw);
         var y = _g.Walk(b.X, b.Z) + b.Air; b.VX = fx * speed; b.VZ = fz * speed; float nx = Math.Clamp(b.X + b.VX * Dt, -edge, edge), nz = Math.Clamp(b.Z + b.VZ * Dt, -edge, edge);
         var floor = _g.Walk(nx, nz); float target;
@@ -299,7 +299,7 @@ public sealed partial class BattleSim
         if (shot.Length >= n) for (var j = 0; j < n; j++)
         {
             if (shot[j] < since) continue; ref readonly var s = ref _s[j]; if (!s.Alive || s.Gone || s.Inside || s.Side != Side.Humans) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d2 = dx * dx + dz * dz; if (d2 > sight2) continue;
-            var d = MathF.Sqrt(d2); var score = d + (1 - (dx * fwx + dz * fwz) / MathF.Max(1, d)) * 60; if (score < bs) { bs = score; best = j; }
+            var d = MathF.Sqrt(d2); var score = d + (1 - (dx * fwx + dz * fwz) / MathF.Max(1, d)) * mo.AheadWeight; if (score < bs) { bs = score; best = j; }
         }
         if (best >= 0 && Markable(best, b.X, b.Z, eye, sight2)) { w.Target = best; return true; }
         // A bunker firing from its ports: the stone falls on its roof.
@@ -382,8 +382,8 @@ public sealed partial class BattleSim
         Blast(f.X, f.Z, 0.05f, Stone, by, struck, at, Ms.Kg);
     }
 
-    /// <summary>The table: a Mourner's feet at its height in the air, every tick (bullets aim at it and meet it there).</summary>
-    partial void FlyerFoot(int i, in Body b, ref Snap s) { if (b.Air > 0) s.Foot = _g.Walk(b.X, b.Z) + b.Air; }
+    /// <summary>The table: a Mourner's feet at its height in the air, every tick, standing still or not (bullets aim at it and meet it there; landed, on the ground again).</summary>
+    partial void FlyerFoot(int i, in Body b, ref Snap s) => s.Foot = _g.Walk(b.X, b.Z) + MathF.Max(0, b.Air);
 
     /// <summary>A round from below (it climbs to it) finds a wing mourner.wingShare of the time: the wing on the side it came from.</summary>
     partial void FlyerPart(ref Body b, Vector3 dir, ref int part)

@@ -37,3 +37,20 @@ Vehicles: Drive.cs Up skips (contract). Ox slug: PierceLands. Tunnels, rooms, su
 
 ## For the joiner
 Join after hill. Run `python tools/icons/make_icons.py` once pit's icons are in. My data rows: lesson "sky" (growth 3), make "flight" at the end of makes, their settings lines.
+
+## Review fixes (after the reviewer's nine findings)
+- **1 Link (fixed).** A flight away from its roost (raid, move, halt out there, on the way home) or carrying counts as on its errand; its clock starts when it leaves every circle and
+  starts again inside one (`InNestRange`, a Verger's circle too) or on a new word given while linked. LinkHive's own turn-back word does not restart it, and a flight already cut off
+  starts no new errand: after `outMost` the usual waver and wild. The Hive calls its raid home after `mourner.callHome` s out of every circle (before the link runs out). A Hive
+  flight left on a Move or halt (sent back to a circle) goes home once linked, if its roost is inside a circle. Wild flights no longer count toward `flightsPerPlace`/`flightsMost`.
+- **2 Gore height (fixed, GorePart.cs).** A death comes at the rules' Lift (a Mourner killed aloft; also a Medbug killed on a back, which the v0.3.1 line meant); a flyer (wings at
+  parts 12, 13) hit or torn aloft bleeds and drops its wing from its height.
+- **3 Roost (fixed).** Once a second the roost follows `HomeSpot` (a lost place's flight roosts at the next); Back and a Move home set it. Told home where it stands is home, not a halt.
+- **4 Wild carry (fixed).** Gone wild, the pair lets the body go where it is (StepFlights); the Home deed is paid only within `glideFrom` of the pair's home.
+- **5 Carry (half wrong, half fixed).** Wrong: the bugs' own dead are on `_hive.Dead` (`Fallen`, HiveGrow.cs; `Landed`, Thrown.cs) and FarDead already scores ours first, then
+  theirs. Fixed: a body behind our wire or a trench we hold (one of ours within `lineHeld`) on the straight way from each nearer burrow is now the flight's to carry (`Barred`).
+- **6 Foot (fixed).** `FlyerFoot` writes the Mourner's foot every tick, landed or not.
+- **7 Numbers (fixed).** 23 new `tactics.mourner` numbers (runProbe ... lineHeld) with settings lines (9 shown, 14 inner); the hard-coded ones listed are gone.
+- **8 Text (fixed).** The flight make reads "Flies and drops stones." (no count).
+- **9 Pieces (fixed, CrowdPart.cs).** A body two Mourners lift hands its lying pieces to the gore once (`FlownSeat` marks it).
+Shared files touched by these fixes: V033Data.cs (MournerData's new numbers), GorePart.cs, CrowdPart.cs (one line each, marked). No View/WarView/SideView change.
