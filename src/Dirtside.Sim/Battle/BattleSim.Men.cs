@@ -20,12 +20,12 @@ public sealed partial class BattleSim
         if (b.Down) { Wounded(i, ref b, q, fx); return; }
         b.Think -= Dt; var think = b.Think <= 0; if (think) { b.Think = 0.2f + 0.1f * b.Dice.Unit(); b.Threat = Closest(b.X, b.Z, 5, Side.Bugs, true); Feel(ref b, q, p); }
         if (b.Threat >= 0 && !_s[b.Threat].Alive) b.Threat = -1;
-        if (!b.Broken && b.Nerve < p.Broken && b.Role != Role.Crew) { b.Broken = true; b.Target = -1; var rear = RearOf(q); fx.Decide(i, false, Choice.Run, Why.Afraid, rear.X, rear.Y); }
+        if (!b.Broken && b.Nerve < p.Broken) { b.Broken = true; b.Target = -1; var rear = RallyOf(q); /* v0.3.1 (plan 05 H3): a gun crewman breaks too; M-f: they run to cover */ fx.Decide(i, false, Choice.Run, Why.Afraid, rear.X, rear.Y); }
         if (b.Broken)
         {
-            if (b.Carries >= 0) fx.Add(FxKind.Put, i); if (b.Threat < 0 && think && Closest(b.X, b.Z, 28, Side.Bugs, true) < 0) b.Nerve += 1.6f; if (b.Nerve > p.Mend) { b.Broken = false; fx.Decide(i, false, Choice.Rally, Why.Calm, b.X, b.Z); }
+            if (b.Carries >= 0) fx.Add(FxKind.Put, i); if (b.Threat < 0 && think && Closest(b.X, b.Z, 28, Side.Bugs, true) < 0) b.Nerve += 1.6f; if (b.Nerve > p.Mend && !CrewBroken(q)) { b.Broken = false; fx.Decide(i, false, Choice.Rally, Why.Calm, b.X, b.Z); } /* v0.3.1 (plan 05 H3): a crew that broke as one is steadied together, when it is quiet */
             b.Up = false; b.Reload = MathF.Max(b.Reload, 0); if (b.Threat >= 0 && Distance(ref b, b.Threat) < 2.2f) { Close(i, ref b, fx); return; }
-            var back = RearOf(q); if (!GoTo(i, ref b, back.X + b.Slot % 4 * 2, back.Y + b.Slot * 1.5f, -1, _d.Kinds[b.Kind].Run * b.Pace, 4)) Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); else Do(ref b, Act.TakeCover); return;
+            var back = RallyOf(q); if (!GoTo(i, ref b, back.X + b.Slot % 4 * 2, back.Y + b.Slot * 1.5f, -1, _d.Kinds[b.Kind].Run * b.Pace, 4)) Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); else Do(ref b, Act.TakeCover); return;
         }
         if (_w is not null && Base(i, ref b, q, ref t, think, fx)) return; // v0.3.1 (plan 05 2.1): out of the blast, down under fire, fighting back: every man on foot, before his job (BattleSim.FootBase.cs)
         if (b.Role is Role.Hand or Role.Driver) { Hand(i, ref b, q, fx); return; } // not ">= Hand": kit roles come after Driver

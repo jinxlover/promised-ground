@@ -100,6 +100,7 @@ public sealed partial class BattleSim
     private void Hand(int i, ref Body b, Squad q, FxList fx)
     {
         if (b.Role == Role.Driver && Drives(i, ref b)) return; ref var t = ref _task[i];
+        if (b.Role == Role.Hand && _w is not null && HandFlees(i, ref b)) return; // v0.3.1 (plan 05 H4): bugs near: he runs (War/BattleSim.War.FootCrews.cs)
         if (b.Role == Role.Driver) // a vehicle nobody rides: where the player sent it (BattleSim.War.TruckOrders.cs), else parked
         {
             if (t.Duty == Duty.Go) { if (GoTo(i, ref b, t.X, t.Z, -1, Wheels(b), 3)) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); } else Do(ref b, Act.Run); b.Job = BodyJob.Driving; return; }
@@ -135,6 +136,7 @@ public sealed partial class BattleSim
 
     private void Workers()
     {
+        HandsFlee(); // v0.3.1 (plan 05 H4): labourers with bugs near drop what they do and run
         var w = _w!; var h = _haul; var n = w.Buildings.Count; Array.Clear(h.Crew, 0, n); for (var k = 0; k < n; k++) { var s = w.Buildings[k]; if (s.Side == Side.Humans && Crewed(KindOf(s).Does)) s.Crew = 0; }
         IdleWait(); var free = FreeAfter;
         for (var u = 0; u < h.WorksAt.Length; u++)
@@ -161,7 +163,7 @@ public sealed partial class BattleSim
         var h = _haul; var best = -1; var bd = float.MaxValue; var carrier = true;
         for (var u = 0; u < WorkerSlots && u < h.WorksAt.Length; u++)
         {
-            if (h.WorksAt[u] >= 0 || _handDigs[u] != -1) continue; ref var b = ref _b[FirstWorker + u]; if (!b.Able || b.Broken || b.Role != Role.Hand) continue; var carries = HandCarries(u);
+            if (h.WorksAt[u] >= 0 || _handDigs[u] != -1 || HandFleeing(u)) continue; ref var b = ref _b[FirstWorker + u]; if (!b.Able || b.Broken || b.Role != Role.Hand) continue; var carries = HandCarries(u);
             float dx = b.X - x, dz = b.Z - z, d = dx * dx + dz * dz; if (carries && !carrier) continue; if (!carries && carrier) { carrier = false; bd = d; best = u; continue; } if (d < bd) { bd = d; best = u; }
         }
         return best;
@@ -175,7 +177,7 @@ public sealed partial class BattleSim
         var h = _haul; if (h.Idle.Length != h.WorksAt.Length || h.WaitAt.Length != h.WorksAt.Length) return; var wait = MathF.Max(0, _d.Works.IdleLeave);
         for (var u = 0; u < h.WorksAt.Length; u++)
         {
-            var i = FirstWorker + u; ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Role != Role.Hand || h.WorksAt[u] >= 0 || HandCarries(u) || _handDigs[u] != -1) { h.Idle[u] = 0; h.WaitAt[u] = -1; h.WaitTry[u] = 0; continue; }
+            var i = FirstWorker + u; ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Role != Role.Hand || h.WorksAt[u] >= 0 || HandCarries(u) || _handDigs[u] != -1 || HandFleeing(u)) { h.Idle[u] = 0; h.WaitAt[u] = -1; h.WaitTry[u] = 0; continue; }
             if (t.Duty == Duty.Leave)
             {
                 float lx = t.X - b.X, lz = t.Z - b.Z; if (lx * lx + lz * lz < 16) { h.Idle[u] = 0; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; continue; } // there: he waits

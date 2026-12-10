@@ -30,18 +30,34 @@ public sealed partial class BattleSim
     private float Aims(Squad q) => 1 - Math.Clamp(_d.Steady.Aim, 0, 0.95f) * q.Sure;
     /// <summary>Where this squad's broken men run to. Any thread, reads only. In a war: away from the bugs it knows of (<see cref="Lives"/>), never home to the ship far away.</summary>
     private Vector2 RearOf(Squad q) => _w is null || q.FleeX == 0 && q.FleeZ == 0 ? new(q.RearX, q.RearZ) : new(q.FleeX, q.FleeZ);
+    /// <summary>v0.3.1 (plan 05 M-f): where its broken men run: its rally point (cover, worked out once a second while any of them runs), else away (<see cref="RearOf"/>). Any thread.</summary>
+    private Vector2 RallyOf(Squad q) => _w is not null && float.IsFinite(q.RallyX) && float.IsFinite(q.RallyZ) ? new(q.RallyX, q.RallyZ) : RearOf(q);
+
+    /// <summary>v0.3.1 (plan 05 M-f): once a second, one thread: each squad on foot with a man running gets a rally point: <see cref="BackTo"/> (cover away from the bugs, its way clear).</summary>
+    private void Rallies()
+    {
+        for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; if (q.Able + Standing(q) == 0) continue; var running = false; for (var i = q.First; i < q.First + q.Count && !running; i++) running = _b[i].Alive && !_b[i].Down && _b[i].Broken;
+            if (!running) { q.RallyX = q.RallyZ = float.NaN; q.RallyClear = false; continue; } var to = BackTo(q, out var clear); q.RallyX = to.X; q.RallyZ = to.Y; q.RallyClear = clear;
+        }
+    }
 
     /// <summary>Where a squad falls back to in a war (O): the nearest depot, bank, trench or bunker of ours that lies away from the bugs it knows of, a little behind it (a bunker with room: into it); with none, the ship.
     /// Told again while falling back: one further. "Away" is worked out in <see cref="Lives"/>, never a fixed direction.</summary>
-    private Vector2 BackTo(Squad q)
+    private Vector2 BackTo(Squad q) => BackTo(q, out _);
+    /// <summary>As above; v0.3.1 (plan 05 H7): never a place in gas or a danger, nor one with bugs the squad sees within selfCare.backClear of the straight way there. clear: the place passed
+    /// that test (false: nothing did, and it is the ship).</summary>
+    private Vector2 BackTo(Squad q, out bool clear)
     {
-        var w = _w!; var here = new Vector2(q.X, q.Z); var flee = new Vector2(q.FleeX - q.X, q.FleeZ - q.Z); var ship = new Vector2(w.Ship.X, w.Ship.Z); var u = flee.LengthSquared() > 1 ? Vector2.Normalize(flee) : Vector2.Distance(ship, here) > 1 ? Vector2.Normalize(ship - here) : Vector2.UnitX;
+        var w = _w!; var here = new Vector2(q.X, q.Z); clear = false; var flee = new Vector2(q.FleeX - q.X, q.FleeZ - q.Z); var ship = new Vector2(w.Ship.X, w.Ship.Z); var u = flee.LengthSquared() > 1 ? Vector2.Normalize(flee) : Vector2.Distance(ship, here) > 1 ? Vector2.Normalize(ship - here) : Vector2.UnitX;
         var again = q.Order == Order.FallBack; var goal = new Vector2(q.GoX, q.GoZ); var past = again ? Vector2.Dot(goal - here, u) + 20 : 15; var best = ship; var bd = float.MaxValue; var behind = 40f;
         foreach (var s in w.Buildings)
         {
             if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Bank or Purpose.Headquarters or Purpose.Trench or Purpose.Bunker)) continue; var at = new Vector2(s.X, s.Z); var ahead = Vector2.Dot(at - here, u); if (ahead < past) continue;
             var bunker = KindOf(s).Does == Purpose.Bunker; if (bunker && PortsGassed(s)) continue; // never back into gas
-            var d = Vector2.Distance(at, here); if (d < bd) { bd = d; best = at; behind = KindOf(s).Does switch { Purpose.Trench => 0, Purpose.Bunker => RoomFor(q, s) ? 0 : KindOf(s).HalfDeep + 2, _ => MathF.Max(KindOf(s).HalfDeep, 4) + 6 }; } // trench lines: in them (PostsFor finds the dug part); a bunker with room: into it (its very middle: BattleSim.War.Garrison.cs FallIn takes them in), a full one: close behind its wall
+            var d = Vector2.Distance(at, here); if (d >= bd) continue; if (InGas(at.X, at.Y) || InDanger(at.X, at.Y) || !WayClear(q, here, at)) continue; // v0.3.1 (H7): nor through the bugs, into gas or a shell
+            clear = true; { bd = d; best = at; behind = KindOf(s).Does switch { Purpose.Trench => 0, Purpose.Bunker => RoomFor(q, s) ? 0 : KindOf(s).HalfDeep + 2, _ => MathF.Max(KindOf(s).HalfDeep, 4) + 6 }; } // trench lines: in them (PostsFor finds the dug part); a bunker with room: into it (its very middle: BattleSim.War.Garrison.cs FallIn takes them in), a full one: close behind its wall
         }
         return best + u * behind;
     }
@@ -60,10 +76,17 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry && !led; k++) { var o = _squads[k]; if (o == q || !HasOfficer(o)) continue; ref var s = ref _s[o.Officer]; if ((s.X - q.X) * (s.X - q.X) + (s.Z - q.Z) * (s.Z - q.Z) < reach) led = true; }
         q.Led = led; q.Sure = led ? lived + (1 - lived) * Math.Clamp(st.Officer, 0, 1) : lived;
         // Where to run: kept while anybody runs there, so it doesn't run away ahead of them, unless it lies no further from the bugs than they stand.
-        float bx = 0, bz = 0; var n = 0; for (var m = 0; m < q.SeenN; m++) { ref var s = ref _s[q.Seen[m]]; if (!s.Alive) continue; bx += s.X; bz += s.Z; n++; }
+        float bx = 0, bz = 0; var n = 0; Span<float> bins = stackalloc float[8]; for (var m = 0; m < q.SeenN; m++) { ref var s = ref _s[q.Seen[m]]; if (!s.Alive) continue; bx += s.X; bz += s.Z; n++; var a = MathF.Atan2(s.X - q.X, s.Z - q.Z); bins[((int)MathF.Floor(a / (MathF.PI / 4) + 0.5f) % 8 + 8) % 8] += 1 / (q.SeenAt[m] + 5); }
         var running = false; for (var i = q.First; i < q.First + q.Count && !running; i++) running = _b[i].Able && _b[i].Broken;
         if (running && (q.FleeX != 0 || q.FleeZ != 0) && (n == 0 || Vector2.DistanceSquared(new(q.FleeX, q.FleeZ), new(bx / n, bz / n)) > Vector2.DistanceSquared(new(q.X, q.Z), new(bx / n, bz / n)) + 400)) return;
-        var away = n > 0 ? new Vector2(q.X - bx / n, q.Z - bz / n) : new Vector2(_w.Ship.X - q.X, _w.Ship.Z - q.Z);
+        // v0.3.1 (plan 05 H7): bugs on two sides don't cancel out: away is the thinnest of 8 bearings (the bugs weighted 1 / (d + 5)), nearest the ship's bearing on a tie.
+        var away = new Vector2(_w.Ship.X - q.X, _w.Ship.Z - q.Z);
+        if (n > 0)
+        {
+            var home = MathF.Atan2(away.X, away.Y); var best = 0; var bw = float.MaxValue; var bt = float.MaxValue;
+            for (var j = 0; j < 8; j++) { var turn = MathF.Abs(Angle(home, j * MathF.PI / 4)); if (bins[j] < bw - 1e-5f || MathF.Abs(bins[j] - bw) <= 1e-5f && turn < bt) { bw = bins[j]; bt = turn; best = j; } }
+            away = new Vector2(MathF.Sin(best * MathF.PI / 4), MathF.Cos(best * MathF.PI / 4)) * 10;
+        }
         if (away.Length() < 0.5f) away = new Vector2(_w.Ship.X - q.X, _w.Ship.Z - q.Z); var len = away.Length(); if (len < 0.5f) { q.FleeX = q.X; q.FleeZ = q.Z; return; }
         var far = n > 0 ? st.Flee : MathF.Min(st.Flee, len); var edge = _g.Half - 8; q.FleeX = Math.Clamp(q.X + away.X / len * far, -edge, edge); q.FleeZ = Math.Clamp(q.Z + away.Y / len * far, -edge, edge);
     }

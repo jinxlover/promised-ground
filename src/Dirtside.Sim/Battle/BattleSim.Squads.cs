@@ -11,7 +11,7 @@ public sealed partial class BattleSim
 
     private void ThinkSquad(Squad q, FxList fx)
     {
-        if ((_tick + q.I) % 5 != 0) return; Count(q, fx); if (q.Able == 0) return; if (q.Order == Order.Guns) return;
+        if ((_tick + q.I) % 5 != 0) return; Count(q, fx); if (q.Able == 0) return; if (q.Order == Order.Guns) { if (SeesWithSide(q)) { See(q, Eyes()); CrewRescue(q); } return; } // v0.3.1 (plan 05 H3, H4): gun crews and labour gangs see bugs with the side's eyes (War/BattleSim.War.FootCrews.cs)
         See(q); if (_tick - q.ReportAt >= _d.Squads.ReportDelay * ISimView.TicksPerSecond) Tell(q);
         var s = _d.Squads; if (q.Near > 0 || q.Crowd >= 14 && !HoldsFire(q)) { if (_tick - q.Opened > 600) fx.Decide(q.I, true, Choice.OpenFire, q.Near > 0 ? Why.NearEnough : Why.Crowd, q.X, q.Z); q.Opened = _tick; }
         if (q.Near + q.Inside > 0) q.Quiet = _tick; Lives(q); // hands: experience (Steady.cs)
@@ -38,9 +38,10 @@ public sealed partial class BattleSim
         var best = 1e9f; for (var k = 0; k < _g.Lookout.Length; k++) { float dx = _g.Lookout[k].X - q.X, dz = _g.Lookout[k].Z - q.Z, d = dx * dx + dz * dz; if (d < best) { best = d; q.Lookout = k; } } q.Away = q.Player && best > _d.Commands.Away * _d.Commands.Away;
     }
 
-    private void See(Squad q)
+    private void See(Squad q) => See(q, 0);
+    private void See(Squad q, UInt128 eyes)
     {
-        var s = _d.Squads; var bit = EyeBit(q); q.SeenN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; var worst = -1; var sight = _d.Kinds[Rifleman].Sight; float ax = 0, az = 0, aw = 0; var full = q.Seen.Length; var own = OwnEyes(q); var from = _w is null ? s.FireFrom : OpensFrom(q);
+        var s = _d.Squads; var bit = eyes != 0 ? eyes : EyeBit(q); q.SeenN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; var worst = -1; var sight = _d.Kinds[Rifleman].Sight; float ax = 0, az = 0, aw = 0; var full = q.Seen.Length; var own = OwnEyes(q); var from = _w is null ? s.FireFrom : OpensFrom(q);
         for (var n0 = 0; n0 < _houses.Length; n0++) if (!_box[n0].Far(q.X, q.Z, sight)) for (int i = _houses[n0].First, last = i + _houses[n0].Count; i < last; i++)
         {
             ref var t = ref _s[i]; if (!t.Alive || t.Riding || t.Inside && !RoomSeen(i)) continue; /* v0.1.2 (rooms W4): a bug in a room only when one of ours sees the room */ float dx = t.X - q.X, dz = t.Z - q.Z, d2 = dx * dx + dz * dz; if (d2 > sight * sight) continue; var d = MathF.Sqrt(d2); var moving = t.VX * t.VX + t.VZ * t.VZ > 0.3f;
@@ -152,7 +153,7 @@ public sealed partial class BattleSim
     {
         for (var k = 0; k < _tubes.Length; k++)
         {
-            var t = _tubes[k]; var held = t.Hold; t.Hold = 0; /* v0.1.6 (crews): kept only while the crew go on making ready */ if (_batteries[t.Mortar ? 1 : 0].Player || GunPacked(k)) continue; /* v0.1.2 (artillery W2): a gun packed for the road doesn't fire */ var crew = 0; var gunner = -1; for (var i = t.First; i < t.First + t.Count; i++) if (_b[i].Able) { crew++; if (gunner < 0) gunner = i; }
+            var t = _tubes[k]; var held = t.Hold; t.Hold = 0; /* v0.1.6 (crews): kept only while the crew go on making ready */ if (_batteries[t.Mortar ? 1 : 0].Player || GunPacked(k)) continue; /* v0.1.2 (artillery W2): a gun packed for the road doesn't fire */ var crew = 0; var gunner = -1; for (var i = t.First; i < t.First + t.Count; i++) if (_b[i].Able && !_b[i].Broken) { crew++; if (gunner < 0) gunner = i; } /* v0.3.1 (plan 05 H3): a crewman who ran is no gunner */
             // v0.1.2 (B1 2.9, the owner q4): the rules' own guns no longer snap round: laid on a target, they turn at the crew's rate and fire once on the bearing.
             if (t.Busy && crew >= 2 && t.Left > 0) { var want = MathF.Atan2(t.AimX + t.OffX - t.X, t.AimZ + t.OffZ - t.Z); t.Yaw = Turn(t.Yaw, want, GunTurn(crew, t.Count) * Dt); _places[k].Yaw = t.Yaw; }
             t.Cool -= Dt; if (t.Cool > 0 || t.Rounds <= 0) { if (t.Rounds <= 0) t.Busy = false; continue; } if (crew < 2) { t.Busy = false; continue; }

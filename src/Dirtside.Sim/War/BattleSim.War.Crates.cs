@@ -248,6 +248,7 @@ public sealed partial class BattleSim
         var crate = CrateOf(l);
         if (l.Stage >= LiftLifting && (crate is null || crate.Ruin)) { Release(k); return; } // destroyed while carried: lost, with what was in it
         if (fell || team == 0) { if (l.Stage == LiftToStore) Cancel(k); else Settle(k, l.X, l.Z, false); return; } // a carrier fell: set down here, everything kept
+        if (l.Stage >= LiftLifting && l.Stage != LiftLowering && CrateInDanger(l)) { Settle(k, l.X, l.Z, false); Log(l.Squad, true, Side.Humans, Choice.Drop, Why.Crowded, l.X, l.Z, -1); return; } // v0.3.1 (plan 05 H4): bugs or a shell coming: set down here, everything kept
         if (q.Fetcher >= 0 && IsCarrier(q.Fetcher)) q.Fetcher = -1;
         if (l.Stage == LiftToStore)
         {
