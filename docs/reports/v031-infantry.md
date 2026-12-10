@@ -1,20 +1,68 @@
 # v0.3.1 track: infantry (plans 01 and 05)
 
-Branch `track/v031-infantry` from `c13d6a56`. Worktree `E:/Dirtside-data/wt/v031-infantry`.
+Branch `track/v031-infantry` from `c13d6a56`. Worktree `E:/Dirtside-data/wt/v031-infantry`. Builds in Release, 0 errors, no new warnings.
+No tests written or run, the game not run (the lead's one crash check after the join). Nothing downloaded.
 
-## Status
-Plan 01 built. Plan 05 in progress (base layer next).
+## Plan 01 (smaller squads, trench room, idle cover)
+- Squads of 9 (`tactics.json squads.size`), the squad make pop 9 / food 18 (`war.json`), trench places 1.25 m (`weapons.json commands.trenchSpace`). `docs/CONTROLS.md`: 11 -> 9.
+- New `War/BattleSim.War.PostGrid.cs`: one grid of every man's post and self-care spot, all squads, made each tick at the start of Queues. Squads laid or settled this tick are read live. Trench places a man takes for himself are claimed by compare-and-swap. Taken, Held, Snap and Best ask it.
+- FillTrench: places 0.75 x trenchSpace apart (joints keep both places). Men a full trench can't hold go to our other trench lines and foxholes within 60 m of its end (`overflowReach`), nearest first, then behind it. Never into gas or a landing shell.
+- The sergeant settles on the one thread (`SergeantTick`). He snaps trench spots to even places, leaves a man in his trench place, and settles again when bugs are first seen, when men come under fire in poor cover, or when a trench post is filled in or flooded.
+- Idle cover is back for the sergeant's squads, inside the area they were sent to, bunkers too (owner's Q2). Engineer teams too (Q5). It never moves squads at a fitting hall, lifting a crate, on an ammo run, looting, on a computer errand, or carrying a man. Bands stay in the head's area. Cover changes trigger a look at most once every `idleWait` seconds. Squads that know nothing else face the nearest known bug building.
 
-## Done
-- Squads of 9 (tactics.json), squad make pop 9 / food 18 (war.json), trench places 1.25 m (weapons.json). CONTROLS.md line 154: 11 -> 9.
-- New `War/BattleSim.War.PostGrid.cs`: one shared grid of every man's post and self-care spot, all squads, made each tick at the start of Queues. Trench places claimed by compare-and-swap. Taken, Held, Snap, Best ask it.
-- FillTrench: whole places 0.75 x trenchSpace apart; men a full trench can't hold go to our other trench lines within 60 m of its end, nearest first, then behind it.
-- Sergeant: settling now runs on the one thread (SergeantTick), spread over the second; trench spots snap to the line's even places; men keep a trench place; settle again when bugs are first seen or men come under fire in poor cover; a man whose trench post was filled in or flooded settles again at once.
-- Idle cover is back for the sergeant's squads, inside the area they were sent to (bunkers too), with the plan's exclusions; bands kept to the head's area; cover-change looks limited. Idle squads face the nearest known bug building when they know nothing else.
-- The sergeant runs every squad on foot (plan 05 H5): the AI commander's and computer player's squads too (settle at most 4 m).
+## Plan 05 (one base of soldier behaviour)
+- New `Battle/BattleSim.FootBase.cs`, the base layer for every man on foot, before his job:
+  - Two blast rings from `weapons.json burst`, the same numbers Fight.cs and Rooms.cs now use.
+  - Men sidestep on the move, walk along the trench (M-d, M-r) or duck. Under Hold (H) they only duck.
+  - Our own fire missions count as dangers (M-l).
+  - A pinned man stops work. Men at a job defend themselves.
+  - Men go back to work `jobBack` seconds after a danger passes.
+- New `War/BattleSim.War.FootCrews.cs`:
+  - Gun crews see bugs with the side's eyes. They break and run (`breakAt` 40) to a sound squad or cover, and come back after `quietBack` 20. While calm they pull out their wounded. A tube with no unbroken gunner stops.
+  - Labourers drop their load and job and run from seen bugs or danger (`handsFlee`, `handsBack`).
+  - Crate teams set their crate down for bugs or a shell, and take it up again when it is quiet.
+- The sergeant runs every squad on foot (H5). The commander's squads settle at most 4 m. A hopeless commander squad is sent back through the commander's seat, which keeps it off its lines for `selfCare.rest` (new `AideState.BackUntil`).
+- Hopeless counts only seen bugs. Early pull-out (6 to 1, nearest past 30 m, clear way back) happens only when every neighbour within 60 m that sees bugs agrees. They all go together. The gunner and leader cover for 3 s.
+- Bounding uses teams by role (`teamA`/`teamB`), and only on a move toward the enemy under fire (decided once per order). Movers rush to cover within `rushMost`. The halted half takes cover within `boundCover`, never standing, and covers the rush. A move away sends everyone at once.
+- Squads keep together on a move (`travelGap`). A man who stops to shoot first takes cover. Pinned men crawl to cover (`pinnedCrawl`).
+- Fall back by the thinnest of 8 bearings. BackTo avoids gas, shells and ways past seen bugs, and prefers bunkers when Glue bugs are seen (`roofBonus`). Broken men run to a rally point in cover.
+- Other items:
+  - Engineers get a leader (M-c); leader hand-over is 8 s green to 2 s veteran.
+  - Wrecked Sower, howitzer tank and Plough crews fight on foot.
+  - Men off a truck take an ordinary hold, spread `postGap`.
+  - Base defence sends only the nearest free squads.
+  - Rescues drag to cover away from the bugs, with a rifleman covering. They don't repeat a failed try, and stay out of Glue or Flame reach.
+  - Fear: big waves drain nerve, mates steady it, and covering fire frees the pinned. A bug's burst shakes men as ours does.
+  - Only marksmen pick out Psybugs. Medbug weights `pickChrism` -20 / -250. Bugs at our hulls come first.
+  - Fire into smoke at heard bugs. Shelled spots are avoided and open gaps widen to `squads.spacing`.
+  - Bug holes: a grenade from the sergeant, and Engineers' charges.
+  - Computer wire goes out at 50 m.
+  - The Ox never fires among our men and waits up to 15 s for its escort ("Waiting" in the strip). Escorts ring its hull.
+  - Builders under fire work slower. Squads crouch when a wave is in range.
+  - The machine gun is scored across the front and shifts post after 6 bursts under fire.
+  - Remnants of 1-2 join the nearest squad after their own fall back. Cover is scored on every side watched. The halted half keeps out of lanes.
+  - Gun pits, the Sower and the howitzer tank hold fire near every man of ours, the wounded too (Q16).
+- No flares (owner's Q8).
 
-## Not done yet
-Plan 05: base layer, crews, labourers, bounding, falling back, Ox, rescues, fear, the rest.
+## Files touched outside my own (minimal hunks, per contract guest rows)
+- `Battle/BattleSim.Fight.cs` (melee's), in `Blast`/`BlastBody`:
+  - burst numbers from data;
+  - the duck shield also applies in a trench (M-d, L3);
+  - one condition so a bug's burst costs nerve like ours (M-h step 2, beside the listed hunk).
+- `Battle/Rooms.cs`: burst numbers.
+- `War/BattleSim.War.Rides.cs`: DownBehind gaps and wreck crews in `Thrown()`.
+- `War/BattleSim.War.Build.cs`: the pressed rate in `Building()`.
+- `War/BattleSim.War.Armed.cs`, `GunTank.cs`: the friend check counts the wounded (Q16).
+- No contract file touched. View.cs, SideView.cs and WarView.cs are untouched; nothing new goes to the picture or the wire.
 
 ## For the joiner and lead
-- No contract file touched so far. View.cs, SideView.cs, WarView.cs untouched.
+- `MergeInto` (remnants, Detach.cs) moves men between squads: it sets `Body.Born` and calls `NoteMoved(oldId, newId)`, so regroup's window re-key covers it.
+- New saved arrays are guarded by length checks (`_sgLeadId`, `_sgLeadTeam`, `_sgHoleAt`, `_rescueBan`, `_crateBack`, `AideState.BackUntil`). Everything else new is `[Save.Made]`.
+- Patch-note lines:
+  - A squad holding fire never leaves early; it hides and waits.
+  - Hold (H) still means hold in gas; men only duck.
+  - Short guns plus another swap kit no longer fit a squad of 9.
+- The crash check should cover plan 01's and plan 05's lists (section 4 of each).
+
+## Needs the owner
+Nothing.
