@@ -191,6 +191,8 @@
   "thrown_spin",
   "thrown_skid",
   "up_from_back",
-  "up_from_stomach"
+  "up_from_stomach",
+  "wounded_arm",
+  "wounded_leg"
  ]
 }

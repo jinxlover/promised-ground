@@ -82,6 +82,16 @@ def mirrored(ix, Rr, tr, Ra, ta):
     return {swap[n]: k for n, k in ix.items()}, Rr, tr, Ra, ta
 
 
+def turned(ix, Ra, ta, degrees, ramp):
+    """v0.3.1 (v031-melee, plan 07 D.3): the move turned about the upright through his hips' first place, by `degrees` (+ to his left: about +Y, +X forward, +Z his right),
+    reached over the first `ramp` frames, so he turns as he goes and the clip starts as he stands."""
+    p0 = ta[0, ix["Hips"]] * np.array([1.0, 0.0, 1.0]); Ra, ta = Ra.copy(), ta.copy()
+    for f in range(len(Ra)):
+        a = math.radians(degrees) * min(1.0, f / max(1, ramp)); c, s = math.cos(a), math.sin(a); Ry = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+        Ra[f] = np.einsum("ab,...bc->...ac", Ry, Ra[f]); ta[f] = p0 + np.einsum("ab,...b->...a", Ry, ta[f] - p0)
+    return Ra, ta
+
+
 def slerp_m(A, B, t):
     if t <= 0: return A
     if t >= 1: return B
@@ -180,6 +190,7 @@ def retarget(name, c, who):
     grip = json.load(open(GRIP)); G = {k: np.array(v) for k, v in grip.items() if k != "_"}
     ix, Rr, tr, Ra, ta, src = load_mix(c["seq"])
     if c.get("mirror"): ix, Rr, tr, Ra, ta = mirrored(ix, Rr, tr, Ra, ta)   # v0.1.2 (Wave 3 join): one Mixamo file for both sides
+    if c.get("turn"): Ra, ta = turned(ix, Ra, ta, *c["turn"])   # v0.3.1 (v031-melee): a forward move turned to his side over its first frames (a dive clear of a charge)
     a, b = c.get("frames", [0, len(Ra) - 1]); Ra, ta = Ra[a:b + 1], ta[a:b + 1]; N = len(Ra)
     mode, loops, travel = c["mode"], c["loop"], c.get("travel", "none" if c["loop"] else "keep")
     # 1. rest alignment

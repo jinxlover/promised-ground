@@ -269,7 +269,11 @@
   "up_from_stomach",
   "kneel_body",
   "hand_over",
-  "crew_lay_seat"
+  "crew_lay_seat",
+  "wounded_arm",
+  "wounded_leg",
+  "unarmed_idle",
+  "unarmed_run"
  ],
  "_": "soldier_flame's arms and what he holds as the eye sees them, cut by tools/blender/humans/build_fp.py from soldier_flame. It plays soldier_flame's clips and wears its textures (CrowdKind.ViewOf); keep it the same as soldier_flame.body.json."
 }

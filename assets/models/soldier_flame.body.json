@@ -269,6 +269,10 @@
   "up_from_stomach",
   "kneel_body",
   "hand_over",
-  "crew_lay_seat"
+  "crew_lay_seat",
+  "wounded_arm",
+  "wounded_leg",
+  "unarmed_idle",
+  "unarmed_run"
  ]
 }
