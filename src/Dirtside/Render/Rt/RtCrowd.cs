@@ -208,7 +208,7 @@ public sealed unsafe class RtCrowd : IDisposable
     public static uint[] SolidIndices(CrowdLod lod)
     {
         var kept = new List<uint>(lod.Indices.Length);
-        for (var t = 0; t + 2 < lod.Indices.Length; t += 3) { if (lod.Points[lod.Indices[t]].Part is >= 16 and < 32) continue; kept.Add(lod.Indices[t]); kept.Add(lod.Indices[t + 1]); kept.Add(lod.Indices[t + 2]); }
+        for (var t = 0; t + 2 < lod.Indices.Length; t += 3) { if (lod.Points[lod.Indices[t]].Part is >= 16 and < 48) continue; /* v031-ragdoll: and the turned caps (torn pieces only) */ kept.Add(lod.Indices[t]); kept.Add(lod.Indices[t + 1]); kept.Add(lod.Indices[t + 2]); }
         return [.. kept];
     }
 

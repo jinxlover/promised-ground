@@ -372,7 +372,7 @@ public sealed partial class CrowdPart
         var kind = _kinds[s.Kind]; if (s.Clip >= kind.Source.Clips.Length || _liveStart is null || _livePrev is null) return false; var clip = kind.Source.Clips[s.Clip];
         var t = Math.Clamp(s.T1, 0, clip.Length); Dirtside.Anim.Pose.Sample(clip, t, _liveStart); Dirtside.Anim.Pose.Sample(clip, Math.Max(0, t - Dt), _livePrev);
         Matrix4x4 model;
-        if (s.Holder >= 0 && s.Drawn) model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(s.WasTurn) * Matrix4x4.CreateTranslation(s.WasAt + LastOrigin); // v031-ragdoll: where the bug holds him, as last drawn
+        if (s.Holder >= 0 && s.Drawn) { var (at, turn) = HeldBy(ref s, s.WasAt, s.WasTurn); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at + LastOrigin); } // v031-ragdoll: at the move's hold, where the bug was last drawn (his kill clip is measured from there)
         else { var turn = Tilt(s.Up1) * Facing(s.Yaw1); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation((float)s.X1, s.Y1, (float)s.Z1); }
         var push = new Vector3(s.Vel.X, Math.Clamp(s.Rise, -15, 15), s.Vel.Y); if (!float.IsFinite(push.X + push.Y + push.Z)) push = Vector3.Zero; if (push.Length() > 20) push *= 20 / push.Length(); // the rules' throw, never past the fastest they make
         live.Start(r, _liveStart, _livePrev, Dt, model, push, s.Act == Act.Dead); _slotPiece[r] = -1; _liveHeld[r] = false; _livePartner[r * 2] = _livePartner[r * 2 + 1] = -1;
@@ -514,8 +514,8 @@ public sealed partial class CrowdPart
         var sets = Enumerable.Range(0, 16).Select(_ => new HashSet<int>()).ToArray();
         foreach (var lod in kind.Lods) foreach (ref readonly var pt in lod.Points.AsSpan())
         {
-            if (pt.Part >= 16) continue;
-            for (var i = 0; i < 4; i++) { if ((pt.Weights >> i * 8 & 255) == 0) break; var j = (int)(pt.Joints >> i * 8 & 255); if (j < partOf.Length && partOf[j] != pt.Part) sets[pt.Part].Add(j | partOf[j] << 8); }
+            var part = pt.Part < 16 ? (int)pt.Part : pt.Part is >= 32 and < 48 ? (int)pt.Part - 32 : -1; if (part < 0) continue; // a part's own points, and its turned cap (held to the piece too)
+            for (var i = 0; i < 4; i++) { if ((pt.Weights >> i * 8 & 255) == 0) break; var j = (int)(pt.Joints >> i * 8 & 255); if (j < partOf.Length && partOf[j] != part) sets[part].Add(j | partOf[j] << 8); }
         }
         return [.. sets.Select(x => x.ToArray())];
     }
