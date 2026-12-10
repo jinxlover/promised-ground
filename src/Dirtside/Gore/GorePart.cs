@@ -85,19 +85,56 @@ public sealed class GorePart : ILivePart, IOpaquePass
         _c = c; if (Level == 0) { FromCrowd(c.Sim.Bodies); /* v031-ragdoll: taken, and dropped */ SalveOnly(c); return; } _goreShown = true;
         foreach (ref readonly var m in Crowd.MovedNow.Of(c.Sim)) Moved(m.Was, m.Now); // v0.3.1 (v031-regroup): a body moved to another place: what bleeds, slides or lies torn follows it
         _tick = (long)Math.Round(c.TickTime * ISimView.TicksPerSecond); _now = (float)c.TickTime; var watch = System.Diagnostics.Stopwatch.GetTimestamp(); Look(c);
-        var bodies = c.Sim.Bodies; Array.Clear(_idAt);
-        for (var i = 0; i < bodies.Length; i++)
-        {
-            var k = bodies[i].Id * 40503 & Ids - 1; var n = 0; while (_idAt[k] != 0 && n++ < 32) k = k + 1 & Ids - 1;
-            if (n < 32) { _idKey[k] = bodies[i].Id; _idAt[k] = i + 1; }
-        }
-        _fluid.Forget(_now - 0.25); Land(_tick); _pieces.Tick(); Bleed(bodies); Slide(bodies); FromCrowd(bodies); // v031-ragdoll: the live ragdolls' pieces handed back
+        var bodies = c.Sim.Bodies; Table(bodies); var t1 = System.Diagnostics.Stopwatch.GetTimestamp();
+        _fluid.Forget(_now - 0.25); Land(_tick); var t2 = System.Diagnostics.Stopwatch.GetTimestamp(); _pieces.Tick(); var t3 = System.Diagnostics.Stopwatch.GetTimestamp(); Bleed(bodies); var t4 = System.Diagnostics.Stopwatch.GetTimestamp(); Slide(bodies); var t5 = System.Diagnostics.Stopwatch.GetTimestamp(); FromCrowd(bodies); // v031-ragdoll: the live ragdolls' pieces handed back
         var war = c.Sim as IWar; foreach (ref readonly var h in c.Sim.Happenings) { if (_demo is not null && h.Kind is not HappeningKind.Ground) continue; if (war is not null && war.Hides(h)) { if (h.Kind == HappeningKind.Death) Unseen(h); continue; } Happen(h, bodies); } // Build 5 (item 14): no blood of what nobody of ours watches
         if (war is not null && _tick % 10 == 0) SeenNow(war);
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
         if (Crowd.CrowdPart.Current is { } crowd) { foreach (var l in crowd.LiftedNow) Lift(l); foreach (var l in crowd.ShedNow) Shed(l, bodies); }
-        var ms = System.Diagnostics.Stopwatch.GetElapsedTime(watch).TotalMilliseconds; _tickMs += ms; _ticks++; _worstTick = Math.Max(_worstTick, ms);
+        var end = System.Diagnostics.Stopwatch.GetTimestamp(); var ms = System.Diagnostics.Stopwatch.GetElapsedTime(watch, end).TotalMilliseconds; _tickMs += ms; _ticks++; _worstTick = Math.Max(_worstTick, ms);
+        // v0.3.3 (v033-perf 4b): where the tick goes, for the owner's measuring run (measuring only)
+        _splitMs[0] += Ms(watch, t1); _splitMs[1] += Ms(t1, t2); _splitMs[2] += Ms(t2, t3); _splitMs[3] += Ms(t3, t4); _splitMs[4] += Ms(t4, t5); _splitMs[5] += Ms(t5, end);
     }
+
+    private static double Ms(long from, long to) => System.Diagnostics.Stopwatch.GetElapsedTime(from, to).TotalMilliseconds;
+    /// <summary>v0.3.3 (v033-perf 4b): summed ms of the tick's parts: the body table, the late stains, the pieces, bleeding, sliding, the happenings and the rest.</summary>
+    private readonly double[] _splitMs = new double[6];
+
+    /// <summary>
+    /// v0.3.3 (v033-perf 4b): the body table (Id to place in the list) kept from tick to tick instead of cleared (65,536 entries) and filled again each tick. A body still where it
+    /// was costs one look. Otherwise its chain is walked (at most 32 steps, as before): an entry with its Id is pointed at its new place; else it takes the first stale entry on the
+    /// way (one whose place no longer holds its Id: a body gone or moved), else the first empty one. Ids are never used twice in one war, and <see cref="Index"/> checks every answer
+    /// against the list, so a stale entry is never taken for a live body. When half the table has ever been taken, it is cleared and filled again once (rare).
+    /// </summary>
+    private void Table(ReadOnlySpan<BodyView> bodies)
+    {
+        if (_hashOf.Length < bodies.Length) Array.Resize(ref _hashOf, Math.Max(bodies.Length, _hashOf.Length * 2));
+        if (_filled > Ids / 2)
+        {
+            Array.Clear(_idAt); Array.Clear(_hashOf); _filled = 0;
+            for (var i = 0; i < bodies.Length; i++)
+            {
+                var k = bodies[i].Id * 40503 & Ids - 1; var n = 0; while (_idAt[k] != 0 && n++ < 32) k = k + 1 & Ids - 1;
+                if (n < 32) { _idKey[k] = bodies[i].Id; _idAt[k] = i + 1; _hashOf[i] = k + 1; _filled++; }
+            }
+            return;
+        }
+        for (var i = 0; i < bodies.Length; i++)
+        {
+            var id = bodies[i].Id; var was = _hashOf[i] - 1; if (was >= 0 && _idAt[was] == i + 1 && _idKey[was] == id) continue;
+            var k = id * 40503 & Ids - 1; var stale = -1; var found = -1; var n = 0;
+            for (; n < 32 && _idAt[k] != 0; n++, k = k + 1 & Ids - 1)
+            {
+                if (_idKey[k] == id) { found = k; break; }
+                if (stale < 0) { var at = _idAt[k] - 1; if ((uint)at >= (uint)bodies.Length || bodies[at].Id != _idKey[k]) stale = k; }
+            }
+            if (found < 0) { if (stale >= 0) found = stale; else if (n < 32 && _idAt[k] == 0) { found = k; _filled++; } }
+            if (found < 0) { _hashOf[i] = 0; continue; } // a chain this long: not kept, as before
+            _idKey[found] = id; _idAt[found] = i + 1; _hashOf[i] = found + 1;
+        }
+    }
+    /// <summary>v0.3.3 (v033-perf 4b): by body: 1 + the table entry it sat in last tick (0: none); and how many entries have ever been taken since the table was last cleared.</summary>
+    private int[] _hashOf = []; private int _filled;
 
     /// <summary>v0.3.1 (v031-medbug): with the gore level at none, the Medbug's salve is still shown (it heals; it is not gore): only its drops fly, and no blood is left over
     /// from before the level was set (the fluid is cleared once). Ground changes are still noted, so the drops land on the ground as it is.</summary>
@@ -121,7 +158,8 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private int Index(int id)
     {
         if (id < 0) return -1;
-        var k = id * 40503 & Ids - 1; for (var n = 0; n < 33 && _idAt[k] != 0; n++, k = k + 1 & Ids - 1) if (_idKey[k] == id) return _idAt[k] - 1;
+        var bodies = _c.Sim.Bodies; // v0.3.3 (v033-perf 4b): the table is kept between ticks, so each answer is checked against the list (a body gone since gives -1, as before)
+        var k = id * 40503 & Ids - 1; for (var n = 0; n < 33 && _idAt[k] != 0; n++, k = k + 1 & Ids - 1) if (_idKey[k] == id) { var i = _idAt[k] - 1; return (uint)i < (uint)bodies.Length && bodies[i].Id == id ? i : -1; }
         return -1;
     }
 
@@ -532,11 +570,18 @@ public sealed class GorePart : ILivePart, IOpaquePass
         var n = _free; _free = _later[n].Next; var b = (int)(tick % Buckets); _later[n] = new Later { Stamp = s, Keep = keep, Next = _bucket[b] }; _bucket[b] = n;
     }
 
+    /// <summary>The stains due at this tick are laid. v0.3.3 (v033-perf 4b): and those of every tick since the last call (ticks shown to the picture two or more at a time, in
+    /// fast time and at 2x and 4x, left a skipped tick's stains waiting a whole turn of the buckets, 12.8 s).</summary>
     private void Land(long tick)
     {
-        var b = (int)(tick % Buckets); var n = _bucket[b]; _bucket[b] = -1;
-        while (n >= 0) { ref var l = ref _later[n]; _stains.Add(l.Stamp, l.Keep); var next = l.Next; l.Next = _free; _free = n; n = next; }
+        var from = _landed < 0 || tick <= _landed ? tick : Math.Max(_landed + 1, tick - Buckets + 1); _landed = tick;
+        for (var t = from; t <= tick; t++)
+        {
+            var b = (int)(((t % Buckets) + Buckets) % Buckets); var n = _bucket[b]; _bucket[b] = -1;
+            while (n >= 0) { ref var l = ref _later[n]; _stains.Add(l.Stamp, l.Keep); var next = l.Next; l.Next = _free; _free = n; n = next; }
+        }
     }
+    private long _landed = -1;
 
     // ------------------------------------------------------------------ wounds that go on
 
@@ -591,7 +636,8 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     /// <summary>RT: the pieces' ray meshes and last frame's counts (for the showcase's numbers).</summary>
     public Dirtside.Render.Rt.RtGore? Rays => _pieces.Rays;
-    public string? Summary => FormattableString.Invariant($"{_deaths} deaths, {_tickMs / Math.Max(1, _ticks):F2} ms a tick (worst {_worstTick:F2}), {_stains.Kept} stains remembered, {_pieces.Lying} pieces lying, {_pieces.Aloft} in the air, {_fluid.Drops.Live} drops, {_fluid.Strings.Live} strings, {_fluid.Sheets.Live} sheets, {_pieces.LastTriangles} piece triangles in the last frame{(_pieces.Shapes.Real ? "" : "; pieces are stand-ins")}");
+    public string? Summary => FormattableString.Invariant($"{_deaths} deaths, {_tickMs / Math.Max(1, _ticks):F2} ms a tick (worst {_worstTick:F2}), {_stains.Kept} stains remembered, {_pieces.Lying} pieces lying, {_pieces.Aloft} in the air, {_fluid.Drops.Live} drops, {_fluid.Strings.Live} strings, {_fluid.Sheets.Live} sheets, {_pieces.LastTriangles} piece triangles in the last frame{(_pieces.Shapes.Real ? "" : "; pieces are stand-ins")}")
+        + FormattableString.Invariant($"; a tick: table {_splitMs[0] / Math.Max(1, _ticks):F2}, land {_splitMs[1] / Math.Max(1, _ticks):F2}, pieces {_splitMs[2] / Math.Max(1, _ticks):F2}, bleed {_splitMs[3] / Math.Max(1, _ticks):F2}, slide {_splitMs[4] / Math.Max(1, _ticks):F2}, happenings {_splitMs[5] / Math.Max(1, _ticks):F2} ms"); // v0.3.3 (v033-perf 4b)
 
     public void Dispose()
     {
