@@ -17,6 +17,13 @@ public sealed class GroundSender
     private readonly Queue<(int X, int Z)> _send = new(); private readonly HashSet<(int X, int Z)> _queued = [];
     private double _second; private int _sentThisSecond; private double _lastCheck;
     private (int X, int Z)[] _keys = new (int, int)[1024]; private int _keyCursor;
+
+    /// <summary>The host's page keys now. The window paints soil on the same ground (WarGround), which can add a page while this reads: then the read is tried next time.</summary>
+    private int Keys()
+    {
+        try { var n = _earth.CopyPageKeys(_keys); if (n > _keys.Length) { _keys = new (int, int)[n + 1024]; n = Math.Min(_earth.CopyPageKeys(_keys), _keys.Length); } return n; }
+        catch (InvalidOperationException) { return 0; }
+    }
     private readonly HashSet<(int X, int Z)> _touched = []; private readonly uint[] _heights = new uint[Earth.PageCells * Earth.PageCells];
     private readonly GroundOp[] _ops = new GroundOp[Wire.MostGroundOps];
     private readonly PackW _w = new(1 << 18); private readonly Squeeze _squeeze = new();
@@ -61,7 +68,7 @@ public sealed class GroundSender
     public bool Check(PackW w, byte section, double now, IWar view)
     {
         if (now - _lastCheck < Math.Max(0.5f, _m.ChecksumSeconds) && !_missed) return false; _lastCheck = now; _missed = false;
-        var all = _earth.CopyPageKeys(_keys); if (all > _keys.Length) { _keys = new (int, int)[all + 1024]; all = _earth.CopyPageKeys(_keys); }
+        var all = Keys();
         var most = Math.Clamp(_m.CheckPages, 1, 4096); w.U8(section); var at = w.BeginLength(); var countAt = w.Length; w.U16(0); var n = 0;
         foreach (var p in _touched) { if (n == most) break; if (Watched(view, p.X, p.Z) && _earth.HeightHash(p.X, p.Z) is var h and not 0) { Entry(w, p.X, p.Z, h); n++; } }
         _touched.Clear();
@@ -81,7 +88,7 @@ public sealed class GroundSender
         if (FirstReady)
         {
             var known = new Dictionary<(int, int), ulong>(theirs.Count); foreach (var t in theirs) known[(t.X, t.Z)] = t.Hash;
-            var n = _earth.CopyPageKeys(_keys); if (n > _keys.Length) { _keys = new (int, int)[n + 1024]; n = _earth.CopyPageKeys(_keys); }
+            var n = Keys();
             for (var i = 0; i < n; i++) { var p = _keys[i]; if (known.GetValueOrDefault(p) != _earth.HeightHash(p.X, p.Z) && (fresh || Watched(view, p.X, p.Z))) Queue(p); }
         }
         else foreach (var t in theirs) { var mine = _earth.HeightHash(t.X, t.Z); if (mine != 0 && mine != t.Hash && Watched(view, t.X, t.Z)) Queue((t.X, t.Z)); }
