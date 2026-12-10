@@ -48,7 +48,7 @@ public readonly record struct TrenchPiece(double X0, double Z0, double X1, doubl
 /// A cell holds how much the ground rose or sank, its distance to the nearest trench line (so trench edges stay ruler sharp
 /// at any angle), and what was done to the soil. The cost of a change depends only on its size, never on how many there were.
 /// </summary>
-public sealed class Earth : ILoaded
+public sealed partial class Earth : ILoaded
 {
     public const float Cell = 0.25f;
     public const int PageCells = 64, Levels = 12;

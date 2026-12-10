@@ -13,6 +13,8 @@ public interface ISideWar
     bool HivePlayed => false;
     /// <summary>The side whose eyes IWar's fog, known buildings and WarNow's Ours and Theirs are told from. Between steps (the window) it is always PlayerSide.</summary>
     Side Viewer => Side.Humans;
+    /// <summary>v0.3 (online): a person plays this side (here, or on another PC and still connected); false: the computer does. On each PC PlayerSide is that PC's own side.</summary>
+    bool PlayedByPerson(Side side) => side == PlayerSide;
 }
 
 /// <summary>The bug player's war at a glance (v021-bugsim answers). Nests: the Hive's living nests; Bugs: their able bugs; Psybugs: Psybugs with their nests; Coming: Psybugs walking to

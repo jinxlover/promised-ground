@@ -34,6 +34,8 @@
   <ItemGroup>
     <!-- The sound numbers travel inside the program (Audio/AudioData.cs); data/audio.json beside the assets, when there, wins. -->
     <EmbeddedResource Include="..\..\data\audio.json" LogicalName="audio.json" />
+    <!-- v0.3: the online numbers and the server's address, the same way (Net/OnlineData.cs). -->
+    <EmbeddedResource Include="..\..\data\online.json" LogicalName="online.json" />
   </ItemGroup>
 
   <!-- Shaders deleted from the source tree must not linger in bin either. -->

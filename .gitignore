@@ -4,3 +4,6 @@ obj/
 .superpowers/
 *.wlvol
 __pycache__/
+# v0.3 (online play): the server's packages and Wrangler's own files (server/ is never in the release zip)
+server/node_modules/
+server/.wrangler/

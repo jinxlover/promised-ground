@@ -143,6 +143,9 @@ public sealed record PlaySetup(ulong Seed = 7, int Bugs = 3000, int Men = 300, s
     public string? Save { get; init; }
     /// <summary>v0.1.5: the menu's Spectate battle (data/spectate.json) instead: nobody plays it; Seed, Bugs, Men and Data above don't count.</summary>
     public bool Spectate { get; init; }
+    /// <summary>v0.3: an online war (Net/OnlineWar.cs): this PC's role and side, the opponent and the match connection. Made only by <see cref="Net.OnlineStart.Setup"/>, with Data
+    /// null and the agreed war. A kind of war, as Spectate is: the window turns off what an online war doesn't have (plan 2.5).</summary>
+    public Net.OnlineStart? Online { get; init; }
 }
 
 /// <summary>This frame's hands. Whoever uses something clears it, so the next part doesn't use it too. Keys by name: "G", "Space", "F1", "1".</summary>

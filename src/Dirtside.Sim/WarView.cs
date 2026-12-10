@@ -387,6 +387,11 @@ public sealed record WarSetup(float Half = 1200, float Apart = 1600, int Squads 
     public int Colonies { get; init; } = -1;
     /// <summary>v0.2.1: the side the person plays; the other side is played by the computer. Saved with the war; never part of the planet (the seed only makes the map).</summary>
     public Side Player { get; init; } = Side.Humans;
+    /// <summary>v0.3 (online): the side a person on another PC plays; Side.Nobody (every war but an online one): the side that isn't <see cref="Player"/>'s is the computer's.
+    /// On the host Player is the host's own side and Far the guest's. Saved with the war.</summary>
+    public Side Far { get; init; } = Side.Nobody;
+    /// <summary>v0.3: who plays a side by this setup (a person who left an online war is still Far here; the rules know they left).</summary>
+    public PlayedBy Seat(Side side) => side == Player ? PlayedBy.Here : side != Side.Nobody && side == Far ? PlayedBy.Far : PlayedBy.Computer;
     /// <summary>The ordinary war: a planet of 32 km, the headquarters 15 to 22 km apart, the ship with its people, its crates and the starter kit (v0.1.1, item 14).</summary>
     public static WarSetup Standard => new(16000, 0);
 }

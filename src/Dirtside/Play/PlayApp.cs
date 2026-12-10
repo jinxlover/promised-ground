@@ -240,6 +240,9 @@ public sealed partial class PlayApp : IKeysHost
     private static readonly Vector2 Line = new(-28, 0); private const float LineWidth = 115;
     /// <summary>v0.1.5: the menu's Spectate battle (data/spectate.json): nobody plays it.</summary>
     public void Spectate() => Begin(new PlaySetup(0, 0, 0) { Spectate = true });
+    /// <summary>v0.3: an online war from the lobby (plan 2.7): the host makes the agreed war and runs it with a NetHost, the guest makes a RemoteWar. Wave 0 contract stub: it does
+    /// nothing yet (mp-warwin fills it: Make chooses host or guest by start.Role).</summary>
+    public void BeginOnline(Net.OnlineStart start) { }
     /// <summary>v0.1.5: the parts a spectate battle has: those that only show (what is known of the land, the signs when the view is wide). None that commands, builds or cheats.</summary>
     public static readonly Type[] Watching = [typeof(WarSight), typeof(WarMarks)];
     /// <summary>The parts a battle of this setup is made with, by type: all there are, or in a spectate battle only <see cref="Watching"/>.</summary>

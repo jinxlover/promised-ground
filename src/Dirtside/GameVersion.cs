@@ -11,6 +11,10 @@ public static class GameVersion
 {
     private static readonly string Informational = typeof(GameVersion).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
 
+    /// <summary>v0.3 (online): "0.3.0+commit": the number and the commit, the same on every PC that unpacked the same zip (no local date, unlike <see cref="Full"/>).
+    /// Online, only games of exactly this build meet (docs/ONLINE.md "Builds").</summary>
+    public static string Build => Informational;
+
     /// <summary>The number alone: "0.1.0".</summary>
     public static string Number { get; } = Informational.Split('+')[0];
 
