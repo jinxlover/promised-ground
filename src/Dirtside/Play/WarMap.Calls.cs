@@ -15,7 +15,7 @@ public sealed partial class WarMap
         if (k <= 1) { var aim = CallAim.Of(c); aim.MapAt = _at; aim.MapSize = _size; aim.MapFrame = (int)(_now * 60); }
         var n = war.CopyCalls(_callsOnMap); for (var i = 0; i < n; i++)
         {
-            ref readonly var call = ref _callsOnMap[i]; if (call.Stage == CallStage.Off) continue; var ink = CallInk with { W = call.Stage == CallStage.Marking ? 0.5f : 0.7f + 0.3f * MathF.Sin(_now * 5) };
+            ref readonly var call = ref _callsOnMap[i]; if (call.Stage == CallStage.Off || call.Stage == CallStage.Landing && call.Until <= 0) continue; var ink = CallInk with { W = call.Stage == CallStage.Marking ? 0.5f : 0.7f + 0.3f * MathF.Sin(_now * 5) };
             if (call.Kind == CallKind.Bombing)
             {
                 var a = OnWindow(new(call.X, call.Z)); var b = OnWindow(new(call.ToX, call.ToZ)); if (!Inside(a, 2) && !Inside(b, 2)) continue; Stroke(ui, a, b, ink, 2.4f * k);

@@ -9,7 +9,7 @@ namespace Dirtside.Sim.Battle;
 /// over the run's start. ReadyWas: the call's cooldown before this one began (given back when it is called off). Paid*: what it cost, given back when called off.</summary>
 internal struct CallSlot
 {
-    public bool On; public byte Stage; public int Serial, Number, Marker, By; public float X, Z, ToX, ToZ, Mark, StageAt, Lands, Until, Over, ReadyWas, Yaw;
+    public bool On, Ashed; public byte Stage; public int Serial, Number, Marker, By; public float X, Z, ToX, ToZ, Mark, StageAt, Lands, Until, Over, ReadyWas, Yaw;
     public int PaidIron, PaidCopper, PaidCoal, PaidFood, PaidSteel, PaidCartridges, PaidShells, PaidRockets;
 }
 
@@ -212,11 +212,21 @@ public sealed partial class BattleSim
                     if ((_tick + k) % ISimView.TicksPerSecond == 0) BugsBeware(c, r);
                     if (now >= c.Lands) { c.Stage = (byte)CallStage.Landing; c.StageAt = now; if (r.Kind is CallKind.Supply or CallKind.Weapons) DropLands(ref c, r); }
                     break;
-                case CallStage.Landing: if (now >= c.Until) { if (r.Kind is CallKind.Shelling or CallKind.Bombing) AshRing(CallMark(r, c.X, c.Z, c.ToX, c.ToZ)); c = default; } break;
+                case CallStage.Landing:
+                    if (!c.Ashed && now >= c.Until) { if (r.Kind is CallKind.Shelling or CallKind.Bombing) AshRing(CallMark(r, c.X, c.Z, c.ToX, c.ToZ)); c.Ashed = true; }
+                    if (c.Ashed && now >= CallGone(c, r)) c = default; // a run's craft are drawn from it until they have climbed out
+                    break;
                 case CallStage.Off: if (now >= c.StageAt + CallOffShown) c = default; break;
             }
         }
         _callsMarking = marking;
+    }
+
+    /// <summary>The battle second a call is over: its last landing, or for a bombing run when its craft have climbed out past flightOut.</summary>
+    private float CallGone(in CallSlot c, BattleData.CallData r)
+    {
+        if (r.Kind != CallKind.Bombing) return c.Until; var len = MathF.Sqrt((c.ToX - c.X) * (c.ToX - c.X) + (c.ToZ - c.Z) * (c.ToZ - c.Z)); var o = Oh;
+        return MathF.Max(c.Until, c.Over + (len + MathF.Max(0, o.FlightOut) + o.FlightGap * o.FlightCraft) / MathF.Max(10, o.FlightSpeed) + 1);
     }
 
     /// <summary>The man points; the seconds count only while he really does. He is lost, or his squad stops seeing the spot: the next nearest who sees it starts again; nobody: called off,
@@ -289,7 +299,7 @@ public sealed partial class BattleSim
         var clear = MathF.Max(0, Oh.Clear);
         for (var k = 0; k < _calls.Length && _dangerN < most; k++)
         {
-            ref readonly var c = ref _calls[k]; if (!c.On || c.Stage is not ((byte)CallStage.Coming or (byte)CallStage.Landing) || CallRow(c.Number) is not { } r) continue; var until = c.Until + 0.5f; var danger = CallDanger(r) + clear;
+            ref readonly var c = ref _calls[k]; if (!c.On || c.Stage is not ((byte)CallStage.Coming or (byte)CallStage.Landing) || CallRow(c.Number) is not { } r) continue; var until = c.Until + 0.5f; if (now > until) continue; var danger = CallDanger(r) + clear;
             if (r.Kind != CallKind.Bombing) { var rr = MathF.Max(0.5f, r.Radius) + danger; Danger(c.X, c.Z, rr, rr, MathF.Min(c.Lands, now), until, DangerMark); continue; }
             var mark = CallMark(r, c.X, c.Z, c.ToX, c.ToZ); const int Pieces = 4; var piece = mark.Deep / Pieces; var rp = piece * 0.5f + mark.Wide * 0.5f + danger;
             for (var p = 0; p < Pieces && _dangerN < most; p++) { var at = mark.Mid + mark.Along * ((p + 0.5f) * piece - mark.Deep * 0.5f); Danger(at.X, at.Y, rp, rp, MathF.Min(c.Lands, now), until, DangerMark); }

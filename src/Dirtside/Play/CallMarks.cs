@@ -83,6 +83,7 @@ public sealed class CallMarks : IPlayPart
                 if (n.Kind == CallKind.Bombing) Arrow(ui, n, Orange with { W = 0.5f }); return;
             }
         }
+        if (n.Stage == CallStage.Landing && n.Until <= 0) return; // all landed (a run's craft still climbing out)
         Commands.CallMark(ui, n.Mark, Orange, 2.5f, false); if (n.Kind == CallKind.Bombing) Arrow(ui, n, Orange);
         var part = n.Stage == CallStage.Falling ? 0 : Math.Clamp(1 - n.Lands / MathF.Max(0.1f, n.Of), 0, 1); ui.Ring(mid, r, Orange with { W = 0.35f }, 3); ui.Ring(mid, r, Orange, 5, part);
         if (n.Stage != CallStage.Landing) ui.Word(mid, 1, Commands.AimWords(MathF.Ceiling(n.Lands), true, false), Orange, 22);
