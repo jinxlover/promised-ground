@@ -28,7 +28,7 @@ public readonly record struct BugNow(int Nests, int Bugs, int Psybugs, int Comin
 
 /// <summary>One nest of the Hive. Group: its group number (as GroupInfo.Number). Psybugs: with it; Coming: walking to it. InRange: its middle is inside a circle. Cut: wavering. Wild.
 /// Held: the player's last order stands (the swarm's own reflexes leave it be). Place: the building number of its place (the Hive, or a colony's burrow), -1 none. Doing: what it does for the
-/// Hive (0 home, 1 attacking, 2 defending, 3 founding, 4 scouting, 5 watching, 6 looking; v0.3.1: 7 regrouping). TunnelBugs: its free Tunnel bugs. Shell: its shell (a ShellPick.Number).
+/// Hive (0 home, 1 attacking, 2 defending, 3 founding, 4 scouting, 5 watching, 6 looking; v0.3.1: 7 regrouping; v0.3.2 (contract; v032-bugs): 8 patrolling, 9 answering a summons). TunnelBugs: its free Tunnel bugs. Shell: its shell (a ShellPick.Number).
 /// v0.3.1 (contract): Joining: bugs of a weak nest walking in to join it (v031-regroup); Chrisms: Medbugs with it; ChrismsComing: Medbugs walking to it (v031-medbug).</summary>
 public readonly record struct NestNow(int Group, float X, float Z, int Able, int Psybugs, int Coming, bool InRange, bool Cut, bool Wild, bool Held, int Place, byte Doing, int TunnelBugs, int Shell,
     int Joining = 0, int Chrisms = 0, int ChrismsComing = 0);

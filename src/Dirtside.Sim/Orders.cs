@@ -120,6 +120,31 @@ public enum OrderKind : byte
     /// <summary>v0.3.1 (contract; v031-medbug): Group = a nest: grow What Medbugs (the bugs' Chrism; 1 when What is 0) for it at the nearest standing place of the Hive; each walks to the
     /// nest and joins it there. The bugs' order only (refused for the ship's side).</summary>
     Chrism,
+
+    // ---- v0.3.2 (contract, E:/Dirtside-data/v032-prep/contract.md). Appended in this order; until the track named fills each, the rules ignore it (nothing happens).
+    /// <summary>v032-workers (G02): labourers sent by hand. Group = a block of body slots (slot &gt;&gt; 5, 0..2047); Man = a 32-bit mask of the slots in that block (bit = slot &amp; 31;
+    /// -1 all 32). The window finds a body's slot as Id &amp; 0xFFFF (the war's NewId convention). Dir 0: What = a building's Number to work at, carry to, build or take down
+    /// (-1: back to the automatic share); Dir 1: What = a wreck's Number to clear; Dir 2: the outline this side placed last; Dir 3: walk to X, Z and wait there.
+    /// A mask because the guest may send only 20 orders a second: one right click is at most 8 orders.</summary>
+    Labour,
+    /// <summary>v032-workers (G02): Group = a mine, farm, furnace or works of ours (its Number); What = the labourers wanted there (0 up to its kind's crew).</summary>
+    Crew,
+    /// <summary>v032-field (G15): Group = our finished trench line, bunker or supply depot (its Number); What = 1 sets our side's one fall-back flag on it, 0 takes it down.</summary>
+    FallFlag,
+    /// <summary>v032-guns (G04): Group = a battery, a Sower's squad or a howitzer tank's squad. X, Z, ToX, ToZ = where the shells fall (as Fire). The guns lay onto it and wait; they fire
+    /// only when a bug one of ours sees crosses the trip line. What = -1 lifts the battery's Hold (the human computer player's way to end it). Force = given with ours inside (accepted).</summary>
+    FireHold,
+    /// <summary>v032-guns (G04): Group = a battery. X, Z, ToX, ToZ = the front of a walking barrage; What = its steps (1 .. weapons.json walk.most); it always walks away from the guns.
+    /// Force = given with ours inside (accepted).</summary>
+    FireWalk,
+    /// <summary>v032-guns (G21): Group = an Ox's squad; What = the shell kind it loads: 0 the crew's choice, 1 piercing, 2 blast, 3 smoke.</summary>
+    Shell,
+    /// <summary>v032-orbit (G01): a call from orbit. Group -1, Man -1; What = the call (its place in war.json "calls"); X, Z = where the stroke began, ToX, ToZ = where it ended
+    /// (the same point for a click). The ship's order only.</summary>
+    Call,
+    /// <summary>v032-bugs (G05): Group = a nest: one of its Psybugs summons where it stands; the nearest household at rest within reach comes up through the ground beside it.
+    /// The bugs' order only (refused for the ship's side).</summary>
+    Summon,
 }
 
 public enum FireSize { Short, Full, UntilTold }
@@ -168,12 +193,17 @@ public readonly record struct PostGuess(int Body, float X, float Z, float Yaw, f
 public readonly record struct EnterGuess(bool Can, int Fit, string Why, bool Truck = false, int Rooms = 0, int Windows = 0);
 
 /// <summary>What the player would get from a fire order given now. Seconds until the first salvo lands, how loose it will be, how many of ours are inside.
-/// v0.1.2 (C0; artillery W2, B8 critic 4): Mark: the patch every shell lands in (<see cref="LandMark"/>); Danger: the reach (m) round it in which our men are in danger (the halo).</summary>
-public readonly record struct FireGuess(bool Can, string Why, float Seconds, float Spread, int Shells, int Left, int Enemies, int Ours, bool Seen, float Deep, float Wide, LandMark Mark = default, float Danger = 0);
+/// v0.1.2 (C0; artillery W2, B8 critic 4): Mark: the patch every shell lands in (<see cref="LandMark"/>); Danger: the reach (m) round it in which our men are in danger (the halo).
+/// v0.3.2 (contract; v032-guns, G04): Steps: the steps a Walk could really make (capped by reach and walk.most); EndX, EndZ: where its last step lands. 0 for any other order.</summary>
+public readonly record struct FireGuess(bool Can, string Why, float Seconds, float Spread, int Shells, int Left, int Enemies, int Ours, bool Seen, float Deep, float Wide, LandMark Mark = default, float Danger = 0,
+    int Steps = 0, float EndX = 0, float EndZ = 0);
 
 /// <summary>What a battery is doing with its order. Lands: seconds until the next salvo bursts, out of Of. Left: salvos still to come (-1: until told). Seen: somebody watches the place.
-/// v0.1.2 (C0; artillery W2): Mark: the patch of the salvo now in the air.</summary>
-public readonly record struct FireNow(bool Busy, bool Smoke, bool Seen, float X, float Z, float ToX, float ToZ, float Deep, float Lands, float Of, int Left, LandMark Mark = default);
+/// v0.1.2 (C0; artillery W2): Mark: the patch of the salvo now in the air.
+/// v0.3.2 (contract; v032-guns, G04), each 0 for a plain Field: Mode 0 Field, 1 Hold, 2 Walk; Laid: a Hold laid and waiting (no shell spent); Waiting: held back because ours stand inside;
+/// TripX, TripZ to TripToX, TripToZ: a Hold's trip line; Step of Steps: a Walk's step now; EndX, EndZ: where its last step lands.</summary>
+public readonly record struct FireNow(bool Busy, bool Smoke, bool Seen, float X, float Z, float ToX, float ToZ, float Deep, float Lands, float Of, int Left, LandMark Mark = default,
+    byte Mode = 0, bool Laid = false, bool Waiting = false, float TripX = 0, float TripZ = 0, float TripToX = 0, float TripToZ = 0, int Step = 0, int Steps = 0, float EndX = 0, float EndZ = 0);
 
 /// <summary>v0.1.2 (C0; artillery W2, B8 1): the shape of a landing patch. Disc: a circle Wide across; Block: a rectangle Wide across and Deep along; Oval: an ellipse Wide across and Deep along;
 /// Walk: a salvo walked along a line, Deep long and Wide across (a rounded strip).</summary>
@@ -228,11 +258,15 @@ public enum SteerKeys : ushort { None = 0, Fire = 1, Scope = 2, Sprint = 4, Crou
 /// the landing ellipse's half-axes (m) along and across the flight; Rippling: a salvo is leaving now. Its word ("Settling", "Ready", "Turning", "Loading") is <paramref name="Word"/>.</param>
 /// <param name="KickPitch">Build 5 (fp W1): the recoil on the driven man's aim now (radians up; KickYaw to his left): the rules fire along the hands' aim plus this, and it comes back.
 /// Slide: the share of a slide still to go (0 none). Tube (v0.1.8 ui, item 18): the driven launcher has his tube up; Rounds is then his rockets and Word stays his stance.</param>
+/// <param name="Mode">v0.3.2 (contract; v032-guns, G06): 0 as before, 1 a gun pit taken by hand (the howitzer tank's aim view), 2 a machine gun nest (a bunker's slit, or a gunner's
+/// gun set on a trench's lip). Smoke: the pit's next shell is smoke. ArcMid, ArcHalf: the nest's arc (radians, as Yaw). EyeX, EyeY, EyeZ: the slit or the lip (Y above sea level, as the
+/// ground). ShellKind, Loaded (G21, the Ox): the kind wanted (0 the crew's choice, 1 piercing, 2 blast, 3 smoke) and the kind in the breech.</param>
 public readonly record struct SteerNow(int Body = -1, bool Able = false, string Why = "", int Rounds = 0, int Magazines = 0, float Reload = 0, float Spread = 0,
     float HullYaw = 0, float TurretYaw = 0, float TurretPitch = 0, float Speed = 0, int Shells = 0, bool Settled = false,
     float Least = 0, float Reach = 0, float LandX = 0, float LandZ = 0, float Flight = 0, bool OnBearing = false, string Word = "",
     int Rockets = 0, byte Legs = 0, float RackPitch = 0, float SpreadLong = 0, float SpreadWide = 0, bool Rippling = false,
-    float KickPitch = 0, float KickYaw = 0, float Slide = 0, bool Tube = false)
+    float KickPitch = 0, float KickYaw = 0, float Slide = 0, bool Tube = false,
+    byte Mode = 0, bool Smoke = false, float ArcMid = 0, float ArcHalf = 0, float EyeX = 0, float EyeY = 0, float EyeZ = 0, byte ShellKind = 0, byte Loaded = 0)
 {
     public static SteerNow Nobody => new(-1);
 }

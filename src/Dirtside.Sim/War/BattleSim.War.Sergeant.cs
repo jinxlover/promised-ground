@@ -13,7 +13,7 @@ public sealed partial class BattleData
     /// opening range at which a squad told onto a bug takes its places; ShareEvery: seconds between evening out cartridges; Hurt: share of health below which a man goes to the rear rank.</summary>
     public sealed record SergeantData(float Area = 35, float ReSettle = 60, float Settle = 12, int SettleEach = 12, int RearWatch = 1, int PerTarget = 3, int SuppressMen = 2, float SuppressFor = 6,
         float ReloadShare = 0.34f, int GrenadeCrowd = 4, float Leaderless = 3, float HandOver = 20, float Officer = 0.5f, float Quiet = 40, float QuietFor = 10, float Scavenge = 25,
-        float SmokeEvery = 20, float EngageAt = 0.8f, float ShareEvery = 10, float Hurt = 0.6f, /* v0.3.1 (contract) */ float SettleAide = 4, float PsybugRifle = 0, float SuppressHeard = 30, float HoleEvery = 20, float HoleReach = 30, float GunSlant = 30, float GunShift = 6, int GunBursts = 6, float HandOverGreen = 8, float HandOverVeteran = 2);
+        float SmokeEvery = 20, float EngageAt = 0.8f, float ShareEvery = 10, float Hurt = 0.6f, /* v0.3.1 (contract) */ float SettleAide = 4, float PsybugRifle = 0, float SuppressHeard = 30, float HoleEvery = 20, float HoleReach = 30, float GunSlant = 30, float GunShift = 6, int GunBursts = 6, float HandOverGreen = 8, float HandOverVeteran = 2, /* v0.3.2 (contract; v032-field): "Fighting a swarm" at SwarmAt bugs a man; a pinned squad smokes after PinnedFor s and breaks away PinnedBack s after */ float SwarmAt = 3, float PinnedFor = 6, float PinnedBack = 2.5f);
     public SergeantData Sergeant = new();
 }
 

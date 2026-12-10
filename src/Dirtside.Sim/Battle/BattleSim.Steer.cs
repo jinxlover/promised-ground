@@ -18,7 +18,7 @@ namespace Dirtside.Sim.Battle;
 // fallen man; then the driven body moves in its own Man() on the body threads (Steered, Driven); StepGunTanks turns a howitzer tank's turret and loads it (BattleSim.War.GunTank.cs).
 public sealed partial class BattleSim
 {
-    private enum SteerMode : byte { None, Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed */ Plough, /* v0.1.1 (item 10): a cargo truck */ Cargo }
+    private enum SteerMode : byte { None, Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed */ Plough, /* v0.1.1 (item 10): a cargo truck */ Cargo, /* v0.3.2 (contract; v032-guns, G06): a gun pit taken by hand, a machine gun nest (a bunker's slit or a trench's lip); nothing sets them until v032-guns */ Pit, Nest }
 
     private const string SteerNobody = "Nobody there", SteerBug = "Only our own can be driven", SteerDown = "He is down", SteerInside = "Inside: leave it first", SteerOnTruck = "Aboard: get off first",
         SteerPlough = "Construction Vehicles build by themselves", SteerPloughDriven = "Scoop stowed", SteerCargo = "It can't be driven", SteerWorker = "Labourers work by themselves", SteerCrew = "Gun crews serve their gun",

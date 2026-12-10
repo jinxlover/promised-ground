@@ -77,7 +77,7 @@ public sealed partial class BattleSim
     private bool Fits(Side side, in Told o)
     {
         var edge = (float)_g.Half + 64;
-        if ((uint)o.Kind > (uint)OrderKind.Chrism || (uint)o.Shape > (uint)Formation.Ring || o.Dir > 3) return false;
+        if ((uint)o.Kind > (uint)OrderKind.Summon /* v0.3.2 (contract): the last kind */ || (uint)o.Shape > (uint)Formation.Ring || o.Dir > 3) return false;
         var struck = o.Kind == OrderKind.Waypoint && float.IsNaN(o.X) && float.IsNaN(o.Z); // a queued order struck out: X, Z NaN
         if (!struck && (!Near(o.X, edge) || !Near(o.Z, edge)) || !Near(o.ToX, edge) || !Near(o.ToZ, edge)) return false;
         if (o.What < -1 && o.Kind != OrderKind.Waypoint || o.What > 1 << 24) return false;
@@ -91,11 +91,12 @@ public sealed partial class BattleSim
                 case OrderKind.Remove or OrderKind.Make or OrderKind.Unmake: return OwnBuilding(side, o.Group) && o.Man == -1 && (o.Kind != OrderKind.Make || (uint)o.What < (uint)_d.Makes.Length);
                 case OrderKind.Learn: return (uint)o.What < (uint)(_d.Hive.Lessons?.Length ?? 0) && o.Man == -1;
                 case OrderKind.Chrism: return OwnGroup(side, o.Group) && o.Man == -1 && o.What >= 0 && o.What <= _d.BugPlayer.ChrismsAtOnce; // v0.3.1 (contract): Add a Medbug
+                case OrderKind.Patrol or OrderKind.Summon: return OwnGroup(side, o.Group) && o.Man == -1; // v0.3.2 (contract; v032-bugs): a nest's patrol round, a Psybug's summons
                 default: return false; // the ship's orders (squads, works, crates, guns, vehicles) are never the bugs'
             }
         }
-        if (o.Kind is OrderKind.Psybug or OrderKind.Found or OrderKind.Dig or OrderKind.Learn or OrderKind.Chrism) return false; // the Hive's orders are never the ship's
-        if (o.Man != -1 && o.Kind is not (OrderKind.Give or OrderKind.Tow) && !OwnBody(side, o.Man)) return false; // one man of the group takes it alone; Give: Man is the other side of the hand-over (KitPlace); Tow: a transport
+        if (o.Kind is OrderKind.Psybug or OrderKind.Found or OrderKind.Dig or OrderKind.Learn or OrderKind.Chrism or OrderKind.Summon) return false; // the Hive's orders are never the ship's (v0.3.2: Summon)
+        if (o.Man != -1 && o.Kind is not (OrderKind.Give or OrderKind.Tow or OrderKind.Labour) && !OwnBody(side, o.Man)) return false; /* v0.3.2 (contract): Labour's Man is a mask of body slots */ // one man of the group takes it alone; Give: Man is the other side of the hand-over (KitPlace); Tow: a transport
         switch (o.Kind)
         {
             case OrderKind.Build: return (uint)o.What < (uint)_d.Buildings.Length && _d.Buildings[o.What].Whose == Side.Humans && (o.Group == -1 || OwnGroup(side, o.Group));
@@ -112,6 +113,13 @@ public sealed partial class BattleSim
             case OrderKind.Follow: return OwnGroup(side, o.Group) && (o.What == -1 || OwnGroup(side, o.What));
             case OrderKind.Join: return OwnGroup(side, o.Group) && OwnGroup(side, o.What);
             case OrderKind.Post: return OwnGroup(side, o.Group) && o.What >= 0 && o.What < 1024;
+            // ---- v0.3.2 (contract, contract.md section 6)
+            case OrderKind.Labour: return o.Group >= 0 && o.Group < 2048 && o.Dir <= 3 && (o.Dir != 0 || o.What == -1 || OwnBuilding(side, o.What)); // v032-workers: a block of slots and its mask
+            case OrderKind.Crew: return OwnBuilding(side, o.Group) && o.What >= 0 && o.What <= 64; // v032-workers
+            case OrderKind.FallFlag: return OwnBuilding(side, o.Group) && o.What is 0 or 1; // v032-field
+            case OrderKind.FireHold or OrderKind.FireWalk: return OwnGroup(side, o.Group) && o.What >= -1 && o.What <= 64; // v032-guns: a battery, a Sower's or a howitzer tank's squad
+            case OrderKind.Shell: return OwnGroup(side, o.Group) && o.What is >= 0 and <= 3; // v032-guns: an Ox's shell kind
+            case OrderKind.Call: return o.Group == -1 && o.Man == -1 && (uint)o.What < (uint)_d.Calls.Length; // v032-orbit: a call from orbit
             case OrderKind.Move or OrderKind.Stop or OrderKind.Hold or OrderKind.Reverse or OrderKind.Face or OrderKind.Unload when o.Group == -1 && o.Man != -1: return true; // one vehicle by its body (TruckOrder, VehicleOrder): Man was checked above
             default: return OwnGroup(side, o.Group); // every squad, battery and vehicle order: Group is one of the side's groups
         }

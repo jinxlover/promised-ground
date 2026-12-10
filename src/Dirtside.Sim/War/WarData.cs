@@ -41,7 +41,7 @@ public sealed partial class BattleData
     /// <param name="ScorchEvery">Seconds of work after which a mine or works burns a little more of its ground.</param>
     public sealed record SupplyData(float Fetch, int BombsPerShell, int RocketsPerCrate, int RoundsPerCrate, float CutFor, float DigRich, float DigMost, float ScorchEvery,
         int CrateCartridges = 240, int CrateShells = 400, int CrateRockets = 120, float CrateLow = 0.5f, float CrateReach = 60, int RunnerRounds = 1, int RunnerShells = 4, int RunnerRockets = 2,
-        float CarryPace = 0.75f, int GunStack = 10, float GunStackFrom = 250, int CrateTeam = 4, float CratePace = 0.55f, float CrateLift = 1.6f, float[]? CrateCorners = null, float CrateSetFrom = 8, float CrateStuck = 10, float CrateHigh = 0.35f); // v0.1.1 (A2, supply W1); v0.1.2 (C0; crates W2): a crate holds 10x inside, the same outside; a team of CrateTeam carries it at CratePace of a walk, lifting in CrateLift s, hands at CrateCorners [along, across] m from its middle; it is set down within CrateSetFrom m, or where a team stood CrateStuck s; carried, its floor is CrateHigh m off the ground (crates W2): ammo crates, runners, hands, gun stacks
+        float CarryPace = 0.75f, int GunStack = 10, float GunStackFrom = 250, int CrateTeam = 4, float CratePace = 0.55f, float CrateLift = 1.6f, float[]? CrateCorners = null, float CrateSetFrom = 8, float CrateStuck = 10, float CrateHigh = 0.35f, /* v0.3.2 (contract; v032-field, G19): a depot is running short under ShortShare of its ammunition room with none brought in ShortAfter s */ float ShortShare = 0.25f, float ShortAfter = 45); // v0.1.1 (A2, supply W1); v0.1.2 (C0; crates W2): a crate holds 10x inside, the same outside; a team of CrateTeam carries it at CratePace of a walk, lifting in CrateLift s, hands at CrateCorners [along, across] m from its middle; it is set down within CrateSetFrom m, or where a team stood CrateStuck s; carried, its floor is CrateHigh m off the ground (crates W2): ammo crates, runners, hands, gun stacks
 
     /// <param name="Near">Metres from the wall at which Engineers work.</param>
     /// <param name="Mend">Health a second that one team mends, for MendIron iron every 10 seconds.</param>
@@ -60,7 +60,7 @@ public sealed partial class BattleData
         float SmallArms = 0.25f, int Kit = 8, float SquadEngineer = 0.5f, float LineStep = 10, float Longest = 300, float DugStrike = 0.6f, float DugBlast = 0.15f,
         float TeamAdds = 0.5f, int TeamsMost = 4, float UnderFire = 0.5f, float FrontBonus = 150, float PloughPenalty = 300, float HandDig = 0.5f, int HandsPerLine = 8,
         float Reach = 180, float StretchLeast = 6, int TeamsPerStretch = 1, int HelpersMost = 2, int HandsPerGang = 4, float ManGap = 2, float DigSide = 1.6f,
-        int CopyMost = 200, int UndoMost = 20, int QueueMany = 5, float Piece = 2, int PiecesLeast = 4, /* v0.3.1 (contract) */ float PressedRate = 0.5f); // v0.1.8 (item 7): Piece: metres of trench cut into the ground at a time as it is dug; a line is cut in PiecesLeast at least (a foxhole grows as it is dug). v0.1.2 (ui-build W4): pieces in one copy, placings Ctrl+Z can take back, what Shift+click on a make tile queues
+        int CopyMost = 200, int UndoMost = 20, int QueueMany = 5, float Piece = 2, int PiecesLeast = 4, /* v0.3.1 (contract) */ float PressedRate = 0.5f, /* v0.3.2 (contract; v032-workers): a labourer's share of an Engineer on an outline sent to by hand; metres within which he goes on to the next */ float HandBuild = 0.25f, float HandNext = 30); // v0.1.8 (item 7): Piece: metres of trench cut into the ground at a time as it is dug; a line is cut in PiecesLeast at least (a foxhole grows as it is dug). v0.1.2 (ui-build W4): pieces in one copy, placings Ctrl+Z can take back, what Shift+click on a make tile queues
     // Build 5 (V 6b, C7; builders W2): Reach: a team takes jobs by itself only within this of its anchor (its last Move or Hold spot); a line is cut into LineStep stretches, a leftover under
     // StretchLeast joins the one before; TeamsPerStretch teams each, HelpersMost more on the stretch with most left; workers in gangs of HandsPerGang; men ManGap apart, DigSide aside.
 
@@ -120,7 +120,7 @@ public sealed partial class BattleData
     public sealed record SteadyData(float Far, float Near, float Aim, float Officer, float OfficerReach, int Landed = 2, float Flee = 150, float Loose = 7, float Tight = 1.5f, float Wide = 8, float Ring = 4, float Eye = 2.6f);
 
     /// <summary>Metres. Far, Building: how far people and buildings see the land. Bugs: how far both see bugs. Landed: what is known round the ship at the start.</summary>
-    public sealed record SightData(float Far, float Building, float Bugs, float Landed);
+    public sealed record SightData(float Far, float Building, float Bugs, float Landed, /* v0.3.2 (contract; v032-playtest): every man's own sight round him (m), and seconds a bug stays on the map after it is seen */ float Close = 30, float Forget = 90);
 
     /// <param name="RideFrom">Squads told to move at least this far are fetched by a truck.</param>
     /// <param name="RideReach">If an empty one is this near.</param>
@@ -152,7 +152,7 @@ public sealed partial class BattleData
         float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f, float Guess = 2500,
         float Delay = 2.5f, int Orders = 22, int OrdersPer = 5, float Eyes = 350, float SoakShare = 0.4f, float BreachAt = 60, float SoakSpent = 0.35f, float MainWait = 120, float FireNests = 0.3f, LessonData[]? Lessons = null, CarryData? Carry = null, TunnelData? Tunnel = null, ProbeData? Probe = null,
         OpeningData? Opening = null, ColoniesData? Colonies = null, MasonsData? Masons = null, ListenData? Listen = null, HoleData? Hole = null, BurrowHeapData? BurrowHeap = null, DigCutData? DigCut = null,
-        MessengerData? Messenger = null, int Places = 128, /* v0.3.1 (contract) */ RegroupData? Regroup = null); // v0.1.1 (V011Data.cs); DigCut: track bugrules. v0.1.2 (C0; bugs W1): Messenger (Psybug runners), Places: the most places the Hive keeps in mind
+        MessengerData? Messenger = null, int Places = 128, /* v0.3.1 (contract) */ RegroupData? Regroup = null, /* v0.3.2 (contract; v032-bugs, V032Data.cs) */ SummonData? Summon = null, PatrolData? Patrol = null); // v0.1.1 (V011Data.cs); DigCut: track bugrules. v0.1.2 (C0; bugs W1): Messenger (Psybug runners), Places: the most places the Hive keeps in mind
 
     /// <summary>One thing the Hive can learn (<see cref="Lesson"/>), once After is known and MeleeLost, Bill (its melee dead for each of ours) or HumansHome are reached; Settle: seconds until it uses it.</summary>
     public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0, int BreachLost = 0, int Points = 0);

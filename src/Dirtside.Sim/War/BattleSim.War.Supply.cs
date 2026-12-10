@@ -115,7 +115,7 @@ public sealed partial class BattleSim
     [Save.Made("measuring only")] internal long _economyBytes; [Save.Made("measuring only")] private bool _measuring;
     private void Supplies()
     {
-        var w = _w!; FormNet(); StepCarries(); if (_tick % 20 == 7) { Workers(); PlanCarries(); } if (_tick % 20 != 0) return; var su = _d.Supply; var h = _haul; Held(); var cap = PopCap(); var lit = cap > 0 ? Math.Clamp(PopUsed() / (float)cap, 0, 1) : 0; foreach (var s in w.Buildings)
+        var w = _w!; FormNet(); StepCarries(); if (_tick % 20 == 7) { StepTies(); Workers(); PlanCarries(); StepShort(); /* v0.3.2 (contract): v032-workers' hand-set labourers, v032-field's running-short depots (BattleSim.V032.cs) */ } if (_tick % 20 != 0) return; var su = _d.Supply; var h = _haul; Held(); var cap = PopCap(); var lit = cap > 0 ? Math.Clamp(PopUsed() / (float)cap, 0, 1) : 0; foreach (var s in w.Buildings)
         {
             if (!s.Stands) continue; var d = KindOf(s); if (s.Side == Side.Bugs || !Crewed(d.Does)) s.Crew = d.Crew; var share = d.Crew > 0 && s.Side == Side.Humans ? s.Crew / (float)d.Crew : 1; var ours = s.Side == Side.Humans && Crewed(d.Does);
             if (ours && (uint)s.Slot < (uint)h.StallNow.Length) h.StallNow[s.Slot] = false; switch (d.Does)

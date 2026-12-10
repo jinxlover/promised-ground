@@ -37,6 +37,11 @@ public enum Act : byte
     // ---- v0.3.1 (contract; v031-melee, plan 07 D.1). Appended. Chains for kinds with no clip: Brace > Idle; Skid > Run > Idle; Stumble > Flinch > Idle; Ready > Strike > Idle.
     /// <summary>A big bug braced for a charge (head down, feet dug in); skidding round after the run; stumbling, stopped hard; a small bug's weapon cocked before the blow.</summary>
     Brace, Skid, Stumble, Ready,
+    // ---- v0.3.2 (contract, E:/Dirtside-data/v032-prep/contract.md). Appended; the rules never set them until the track named fills its part. Chains for kinds with no clip:
+    // Flare > Throw > Idle; Summon > Idle.
+    /// <summary>v032-field (G16): a man raising a signal tube and firing a flare up over the bugs. v032-bugs (G05): a Psybug summoning its colony: reared up, comb fanned,
+    /// feelers raised and quivering.</summary>
+    Flare, Summon,
 }
 
 /// <summary>v0.1.2 (C0): what a body is doing, for the hover's job label (rts-ui W4 draws it; data/interface.json "jobs" holds the words). Every track sets
@@ -47,6 +52,8 @@ public enum BodyJob : byte
     Towing, Dragging, Clearing, HoldingWindow, CoveringLeft, CoveringRight, WatchingRear, Reloading, PullingBack, FellBack, TakingFromDead, GoingHome, Waiting, Stuck,
     // ---- v0.3.1, v031-melee (plan 07 B.3), appended: walking to a crate, depot or the ship for a new weapon after a Biter snapped his.
     ReArming,
+    // ---- v0.3.2 (contract), appended. v032-field (G10): a Biter digging out one of our land mines and carrying it home in its jaws (data/interface.json jobs "salvaging").
+    Salvaging,
 }
 
 /// <summary>Build 5 (item 2): the pose a man keeps out of cover until his next order. In cover the cover decides. Poses change how well he aims and how hard he is to hit (men track).</summary>
@@ -198,6 +205,11 @@ public enum HappeningKind : byte
     /// <summary>v031-medbug (plan 06 A.3): a Medbug (Body) spits salve on Other at To (Lift: the height above the ground); Size = the health given. Other -1, Size the sac: a wild Medbug
     /// empties its sac on the ground.</summary>
     Salve,
+    // ---- v0.3.2 (contract). Sent by the track named; until then never.
+    /// <summary>v032-orbit (G01): orange marker smoke stands at To for What seconds, Size metres across: a call from orbit is coming there. Body and Other -1 (never hidden by fog).</summary>
+    Marker,
+    /// <summary>v032-orbit (G01): a dropped crate lands at To (Size: its width): a dust ring, no flash. Body and Other -1.</summary>
+    Dropped,
 }
 
 /// <summary>What happened to the ground, in <see cref="Happening.What"/>. <see cref="Earth.Apply"/> does it. A game that keeps an
@@ -261,8 +273,10 @@ public interface ISimView
 public readonly record struct Moved(int Was, int Now);
 
 /// <summary>v0.1.6 (shells): what an artillery round in the air is, for its model: our howitzer's shell and the mortar's bomb (each also as smoke), and the Glue bug's grown pod
-/// (smoke, gas, crude for a blast, resin thrown at a spotlight). None: not a round anyone sees in flight (a hand grenade, a bug bursting, a cheat).</summary>
-public enum RoundKind : byte { None, Shell, ShellSmoke, Bomb, BombSmoke, Pod, PodGas, PodCrude, PodResin }
+/// (smoke, gas, crude for a blast, resin thrown at a spotlight). None: not a round anyone sees in flight (a hand grenade, a bug bursting, a cheat).
+/// v0.3.2 (contract; v032-orbit, G01), appended after the bugs' pods (Pod..PodResin are the bugs' and only those): OrbitShell, the ship's shell from orbit; FlightBomb, a bombing craft's
+/// bomb; Marker, the orange marker canister; DropCrate and KitCrate, an ammunition drop and a weapon drop falling.</summary>
+public enum RoundKind : byte { None, Shell, ShellSmoke, Bomb, BombSmoke, Pod, PodGas, PodCrude, PodResin, OrbitShell, FlightBomb, Marker, DropCrate, KitCrate }
 
 /// <summary>v0.1.6 (shells): one artillery round in the air (<see cref="ISimView.CopyRounds"/>). It left the muzzle at From (Y: metres above sea level, as the ground) at Left
 /// (seconds of battle: a happening's moment, tick - 1 plus its At, over 20) and bursts at To at Lands, the moment and place of its Blast, puff or splash. Between, it flies

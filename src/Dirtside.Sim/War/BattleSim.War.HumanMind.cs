@@ -41,7 +41,7 @@ public sealed partial class BattleSim
     /// <summary>One thought: what each errand needs now, the army, then the economy, each need at most one new decision.</summary>
     private void HumanThink()
     {
-        var n = HumanNames(); HumanArmy(n); HumanPlan(n);
+        var n = HumanNames(); HumanArmy(n); HumanPlan(n); HumanCalls(); HumanFlag(); // v0.3.2 (contract): v032-orbit's calls, v032-field's fall-back flag (BattleSim.V032.cs)
     }
 
     // ---- Its hand
@@ -73,6 +73,10 @@ public sealed partial class BattleSim
             case OrderKind.Switch: return Find(o.Group) is { Side: Side.Humans, Ruin: false } s2 && KindOf(s2).Does == Purpose.Works;
             case OrderKind.Takes: return Find(o.Group) is { Side: Side.Humans } c && c.Kind == CrateKind;
             case OrderKind.Research: return o.Group == -1;
+            // ---- v0.3.2 (contract): its new tools (the tracks named use them through HumanDecide).
+            case OrderKind.Call: return o.Group == -1 && o.Man == -1; // v032-orbit: a call from orbit
+            case OrderKind.FallFlag: return Find(o.Group) is { Side: Side.Humans, Ruin: false }; // v032-field: the fall-back flag on one of ours
+            case OrderKind.FireHold: return o.Group >= Infantry && o.Group < Infantry + _batteries.Length; // v032-guns: its mortars hold a line (What -1 lifts it)
             default: return false;
         }
     }

@@ -71,21 +71,27 @@ public enum Purpose : byte
     Wire, Traps,
     /// <summary>rooms W4: the bugs' storeyed Warren (living and ruin kinds are rows of it).</summary>
     Warren,
+
+    // ---- v0.3.2 (contract). Until the track named fills it, no building of that purpose exists.
+    /// <summary>v032-field (G10): a belt of land mines along a drawn line (a line of pieces, as wire). Hidden from the bugs' eyes.</summary>
+    Mines,
+    /// <summary>v032-orbit (G01): a weapon drop from orbit: kits strapped round a post; squads beside it are fitted by the fitting hall's rules; empty, it stays as an iron frame.</summary>
+    KitCrate,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
 public static class Purposes
 {
     /// <summary>Drawn along a line with the line tool: banks and trenches; v0.1.2 (defences W3): barbed wire and tank traps.</summary>
-    public static bool IsLine(this Purpose p) => p is Purpose.Bank or Purpose.Trench or Purpose.Wire or Purpose.Traps;
+    public static bool IsLine(this Purpose p) => p is Purpose.Bank or Purpose.Trench or Purpose.Wire or Purpose.Traps or Purpose.Mines; // v0.3.2 (contract; v032-field): land mines
     /// <summary>Dug into the ground (cover, labour only): banks and trenches.</summary>
     public static bool IsDug(this Purpose p) => p is Purpose.Bank or Purpose.Trench;
 }
 
-/// <summary>What something costs. Only what is above 0 counts.</summary>
-public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int Howitzer = 0, int Mortar = 0, int IronOre = 0, int Rockets = 0, int Steel = 0)
+/// <summary>What something costs. Only what is above 0 counts. v0.3.2 (contract; v032-orbit, G01): Cartridges and Shells, for the calls from orbit (paid from the colony's stock).</summary>
+public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int Howitzer = 0, int Mortar = 0, int IronOre = 0, int Rockets = 0, int Steel = 0, int Cartridges = 0, int Shells = 0)
 {
-    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Coal => Coal, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, Good.IronOre => IronOre, Good.Rockets => Rockets, Good.Steel => Steel, _ => 0 };
+    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Coal => Coal, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, Good.IronOre => IronOre, Good.Rockets => Rockets, Good.Steel => Steel, Good.Cartridges => Cartridges, Good.Shells => Shells, _ => 0 };
 }
 
 /// <summary>One kind of building, for the build bar. Number: what an order calls it. Locked: "" or what must be researched first. The size is in <see cref="KindInfo"/>. Room: men it takes inside (bunkers, hospitals), 0 none.</summary>
@@ -136,10 +142,14 @@ public readonly record struct MakeInfo(int Number, string Name, string Shown, st
 /// ghost not yet paid, waiting for goods (ghosts W3). Doomed: marked for Deconstruct, workers will take it down (place-rules W3).
 /// v0.1.2 (C0), each filled by the track named: Takes: the kinds of ammo a crate takes in, a bit each (crates W2). Pair: a bug hole's other end, by Number, -1 none (bugs W1). Beds: what a home
 /// adds to the population cap (economy W1). Enough: a works stood down, holding enough (economy W1). Secured: the squad that secured it, -1 none; RoomsCleared, RoomsAll, Floors: a Warren's or
-/// building's rooms cleared, its rooms and floors; EggsGone: a bit for each egg chamber destroyed; Flag: a flag hangs from it (rooms W4). Cut: drawn cut away now (cutaway W3).</summary>
+/// building's rooms cleared, its rooms and floors; EggsGone: a bit for each egg chamber destroyed; Flag: a flag hangs from it (rooms W4). Cut: drawn cut away now (cutaway W3).
+/// v0.3.2 (contract), each filled by the track named for our own buildings only (the far side's keep the defaults): CrewMost, CrewHand: a crewed site's kind's crew (the + limit) and the
+/// labourers there by hand (v032-workers; CrewFull is then the number the player set). FallBack: our side's fall-back flag stands on it (v032-field, G15). Stock: a supply depot's
+/// ammunition, 0..1 of its room (-1: not a depot); Supply: 0 fed, 1 running short, 2 none (v032-field, G19).</summary>
 public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true, float Long = 0,
     int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0, bool Flooded = false, bool LastSeen = false, ulong Dug = 0, bool Waiting = false, bool Doomed = false, Good Short = Good.None, HoleClosed Closed = HoleClosed.Open,
-    byte Takes = 7, int Pair = -1, int Beds = 0, bool Enough = false, int Secured = -1, int RoomsCleared = 0, int RoomsAll = 0, int Floors = 0, bool Cut = false, uint EggsGone = 0, bool Flag = false); /* v0.1.2 (C0): see BuildingNow's summary */ // Build 5 (gaps): Short: what a Waiting ghost is short of now (None: the goods are there; it waits for builders). Closed (owed-rules review): how a bug hole closed, as PlaceView.Closed
+    byte Takes = 7, int Pair = -1, int Beds = 0, bool Enough = false, int Secured = -1, int RoomsCleared = 0, int RoomsAll = 0, int Floors = 0, bool Cut = false, uint EggsGone = 0, bool Flag = false,
+    int CrewMost = 0, int CrewHand = 0, bool FallBack = false, float Stock = -1, byte Supply = 0); /* v0.1.2 (C0): see BuildingNow's summary */ // Build 5 (gaps): Short: what a Waiting ghost is short of now (None: the goods are there; it waits for builders). Closed (owed-rules review): how a bug hole closed, as PlaceView.Closed
 
 /// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.
 /// Shared (v0.1.8 ui, item 23): Has and Most are every linked store's together (the ship and linked depots pool goods), not this building's own.</summary>
@@ -339,7 +349,43 @@ public interface IWar : ICommanded
     BugInfo InspectBug(int body) => default;
     /// <summary>bugs W1: how far each of our finished Listening Posts hears now (m; listen.hear times the number of finished posts; 0 with none), for the post's label.</summary>
     float PostHears => 0;
+
+    // ---- v0.3.2 (contract, E:/Dirtside-data/v032-prep/contract.md). Defaults change nothing; the track named answers each (report lines in docs/reports/v032-contract.md).
+    /// <summary>v032-orbit (G01): the calls from orbit (war.json "calls"), each with its price, cooldown and why it can't be called now. Empty through the bugs' eyes.</summary>
+    int CopyCallInfos(Span<CallInfo> into) => 0;
+    /// <summary>v032-orbit: the calls on their way. Through the bugs' eyes only those whose smoke stands (Coming or later), Marker -1.</summary>
+    int CopyCalls(Span<CallNow> into) => 0;
+    /// <summary>v032-orbit: what a Call order would do if given now (the aim's guess). Asking changes nothing.</summary>
+    CallGuess GuessCall(in Order call) => default;
+    /// <summary>v032-orbit: why the last Call was refused, in a few words ("": it wasn't).</summary>
+    string CallWhy => "";
+    /// <summary>v032-orbit: the kits left in a weapon drop of ours (its Number), for its panel.</summary>
+    int CopyCrateKits(int building, Span<KitLeftNow> into) => 0;
+    /// <summary>v032-field (G16): the flares in the sky now (everyone sees a flare: no fog).</summary>
+    int CopyFlares(Span<FlareView> into) => 0;
 }
+
+// ---- v0.3.2 views (contract). Each is answered by the track named; until then the Copy calls return nothing.
+
+/// <summary>v032-orbit (G01): what a call from orbit is: heavy shells on a circle, a bombing run along a line, an ammunition crate, a weapon drop.</summary>
+public enum CallKind : byte { Shelling, Bombing, Supply, Weapons }
+/// <summary>v032-orbit: where a call is in its life: a man points it out (Marking), the marker canister falls (Falling), the smoke stands (Coming), it lands (Landing); Off: called off
+/// (the man who pointed was lost and nobody else sees the spot), shown "Called off" a short while.</summary>
+public enum CallStage : byte { Marking, Falling, Coming, Landing, Off }
+/// <summary>v032-orbit: one call from orbit as the ship's player sees it: its number (OrderKind.Call's What), war.json name, the shown name and its words, kind, price, cooldown (s), seconds
+/// until it is ready again (0: ready), why it can't be called now ("": it can), and the seconds of smoke before it lands.</summary>
+public readonly record struct CallInfo(int Number, string Name, string Shown, string Means, CallKind Kind, Cost Cost, float Cooldown, float Left, string Why, float Delay);
+/// <summary>v032-orbit: one call on its way. Serial: never reused in one war. X, Z to ToX, ToZ: its stroke. Lands: seconds to the first landing, out of Of (the smoke's delay); Until: seconds
+/// to the last. Marker: the body Id of the man who points it out, or -1. Over: the battle second the lead craft is over the run's start (bombing); Speed, Height: the craft's (m/s, m).
+/// Mark: where it lands.</summary>
+public readonly record struct CallNow(int Serial, int Number, CallKind Kind, CallStage Stage, float X, float Z, float ToX, float ToZ, float Lands, float Of, float Until, int Marker, double Over, float Speed, float Height, LandMark Mark);
+/// <summary>v032-orbit: what a Call would do if given now: whether it can, why not, the man who would point it out (body Id, -1 none), the seconds until it lands, bugs seen and ours inside,
+/// where it lands and the danger reach round it (m).</summary>
+public readonly record struct CallGuess(bool Can, string Why, int Marker, float Seconds, int Enemies, int Ours, LandMark Mark = default, float Danger = 0);
+/// <summary>v032-orbit: one kind of kit left in a weapon drop: the kit's number (<see cref="KitInfo.Number"/>) and how many sets.</summary>
+public readonly record struct KitLeftNow(int Kit, int Left);
+/// <summary>v032-field (G16): one flare in the sky: where (Y metres above the ground), the share of its burning left (1 new .. 0 out), and whether it is still rising.</summary>
+public readonly record struct FlareView(float X, float Z, float Y, float Burn, bool Rising);
 
 // ---- v0.1.2 views (C0). Each is answered by the track that owns it; until then the Copy calls return nothing.
 
@@ -360,13 +406,14 @@ public readonly record struct GroundView(float X, float Z, ushort Item, ushort C
 /// <summary>armour W4, drive W3: one vehicle of ours: its body Id, a bit for each module that works (data/battle/armour.json; a seat: someone sits in it), its crew able and full, and whether
 /// it is backing up. armour W4 added: Damaged (a bit for each part damaged but working; a seat: its man hurt), Burning (the part on fire), Layout (for <see cref="IWar.CopyModules"/>),
 /// its health and full health, Shells aboard and the most (rockets for the Sower; -1: it carries none), Smoke uses left and a load's, and Word: what holds it back ("Tracks broken",
-/// "On fire", "No driver"...; "" nothing).</summary>
+/// "On fire", "No driver"...; "" nothing). v0.3.2 (contract; v032-guns, G21): the Ox's shell kind wanted (0 the crew's choice, 1 piercing, 2 blast, 3 smoke) and the kind in its breech (0: blast).</summary>
 public readonly record struct VehicleNow(int Body, uint Modules, int CrewAble, int CrewFull, bool Reversing, uint Damaged = 0, uint Burning = 0, int Layout = -1, float Health = 0, float Full = 0,
-    int Shells = -1, int ShellsMost = 0, int Smoke = 0, int SmokeMost = 0, string Word = "");
+    int Shells = -1, int ShellsMost = 0, int Smoke = 0, int SmokeMost = 0, string Word = "", byte ShellWant = 0, byte Loaded = 0);
 /// <summary>armour W4: one part of a vehicle layout: its name ("left track") and what it is (engine, transmission, tracks, wheels, turret, breech, barrel, optics, rack, arm, driver, gunner,
 /// loader, commander).</summary>
 public readonly record struct ModuleInfo(string Name, string Does);
-/// <summary>bugs W1: what our side may know of one bug: its body kind, its health share (0..1), and what it is doing (a code the hover turns into words).</summary>
+/// <summary>bugs W1: what our side may know of one bug: its body kind, its health share (0..1), and what it is doing (a code the hover turns into words).
+/// v0.3.2 (contract): Doing 11 summoning, 12 patrolling (v032-bugs); a Biter taking a mine reads 8 at work, then 3 carrying (v032-field).</summary>
 public readonly record struct BugInfo(int Kind, float Health, byte Doing);
 
 /// <summary>Build 5 (item 11): what a Deconstruct drag would do. Count: how many things; What: what they are, as a player reads it ("belts", "things", a building's name);

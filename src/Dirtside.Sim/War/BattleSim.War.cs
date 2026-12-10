@@ -58,6 +58,11 @@ internal sealed class Structure
     public readonly List<int> Repeats = new(8);
     /// <summary>ui-build W4 (B13 gap 47): an outline built over one of ours in place (Improve): that building's Number, taken down when this one is finished; -1 none.</summary>
     [Save.Starts(-1)] public int Improves = -1;
+    // ---- v0.3.2 (contract). Each owned by the track named; until it fills them they stay as set here and change nothing. Saved with the war.
+    /// <summary>v032-workers (G02): how many fewer labourers than its kind's crew the player wants here (0: the whole crew).</summary>
+    public int CrewOff;
+    /// <summary>v032-orbit (G01): a weapon drop's kits: sets left by kit number (made once, when it lands), the sets packed, the squad being fitted now (-1 none) and how far (0..1).</summary>
+    public int[] KitCount = []; public int KitAll; [Save.Starts(-1)] public int FitSquad = -1; public float FitPart;
     /// <summary>v0.2.1 (track v021-side): the bugs' memory of a building of ours, the mirror of Known and Seen...: BugKnown once a bug has seen it; when (tick; -1 never), how far built,
     /// its health and whether it was a ruin, as the bugs last saw it. Read only in a war played as the bugs (BattleSim.War.SideSight.cs).</summary>
     public bool BugKnown; [Save.Starts(-1)] public int BugSeenAt = -1; public float BugSeenBuilt, BugSeenHp; public bool BugSeenRuin;
@@ -86,6 +91,12 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
     public readonly Wreck[] Wrecks = new Wreck[MostWrecks]; public int WreckCount, NextWreck = 1; public const int MostWrecks = 256;
     /// <summary>v0.1.1 (owed-rules): Engineers teams raised in this war so far; the next is "Engineer team TeamsMade + 1". Saved, so numbers go on after a load.</summary>
     public int TeamsMade;
+    // ---- v0.3.2 (contract). Each owned by the track named. Saved.
+    /// <summary>v032-workers (G20): each research's progress (0..1) and whether its price was paid, by make number, kept when it is moved behind another. Sized to the makes on first use
+    /// (an old save: empty until then).</summary>
+    public float[] ResearchPart = []; public bool[] ResearchPaid = [];
+    /// <summary>v032-field (G15): the building (Number) our side's one fall-back flag stands on, or -1.</summary>
+    [Save.Starts(-1)] public int FallFlag = -1;
 }
 
 /// <summary>Build 5 (C11): one wreck that waits to be cleared. Used: the place is taken. IronBack: what clearing it gives back.</summary>
@@ -339,7 +350,7 @@ public sealed partial class BattleSim
     /// <summary>The war's own part of a tick, one thread, always in this order. Groups have thought, nobody has moved yet.</summary>
     private void StepWar()
     {
-        StepDefences(); /* v0.1.2 (defences W3): the night, spotlights, wire and traps (BattleSim.War.Wire.cs) */ Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); StepAide(); if (!PlayedByPerson(Side.Humans)) StepHumanMind(); /* v0.3: whenever no person plays the ship (a far one who left too); v0.2.1 (humanai): the ship played by the computer in a war played as the bugs (BattleSim.War.HumanMind.cs) */ if (_tick % 20 == 7) { StepDigIn(); StepRepairDepots(); } /* Build 5 (C0): once a second */ } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) { StepMedics(); StepChrisms(); /* v0.3.1 (contract; v031-medbug, BattleSim.War.Chrism.cs) */ } StepDanger(); /* v0.3.1 (v031-bugmove): the danger maps fade and are swept (BattleSim.War.Danger.cs) */
+        StepDefences(); /* v0.1.2 (defences W3): the night, spotlights, wire and traps (BattleSim.War.Wire.cs) */ Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); StepCalls(); StepKitCrates(); /* v0.3.2 (contract; v032-orbit, BattleSim.V032.cs) */ StepAide(); if (!PlayedByPerson(Side.Humans)) StepHumanMind(); /* v0.3: whenever no person plays the ship (a far one who left too); v0.2.1 (humanai): the ship played by the computer in a war played as the bugs (BattleSim.War.HumanMind.cs) */ if (_tick % 20 == 7) { StepDigIn(); StepRepairDepots(); } /* Build 5 (C0): once a second */ } if (!Frozen(Side.Bugs)) StepHive(); FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) { StepMedics(); StepChrisms(); /* v0.3.1 (contract; v031-medbug, BattleSim.War.Chrism.cs) */ } StepDanger(); /* v0.3.1 (v031-bugmove): the danger maps fade and are swept (BattleSim.War.Danger.cs) */
     }
 
     /// <summary>Once a second everybody who has far to go says where, so the maps he walks by are kept.</summary>

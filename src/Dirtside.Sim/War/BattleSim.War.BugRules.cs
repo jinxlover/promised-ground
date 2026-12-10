@@ -38,7 +38,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>How much harder than at a body what burst hits buildings (weapons.json vsBuildings): shells, mortar bombs, grenades, rockets, the Sower's rockets. The bugs' own: 1.</summary>
-    private float BlastVs(int what) => MathF.Max(0, what switch { Howitzer => _d.Howitzer.VsBuildings, Mortar => _d.Mortar.VsBuildings, Grenade => _d.Grenade.VsBuildings, Rocket => _d.Launcher.VsBuildings, SalvoRocket => _d.Salvo?.VsBuildings ?? 1, _ => 1 });
+    private float BlastVs(int what) => MathF.Max(0, what switch { Howitzer => _d.Howitzer.VsBuildings, Mortar => _d.Mortar.VsBuildings, Grenade => _d.Grenade.VsBuildings, Rocket => _d.Launcher.VsBuildings, SalvoRocket => _d.Salvo?.VsBuildings ?? 1, _ => MoreVs(what) }); // v0.3.2 (contract): mines, orbit (BattleSim.V032.cs)
 
     /// <summary>A flamer attacking a wall: the gout leaves his pipe (a Shot) and burns there (a Fire), and the building takes a gout of flame.</summary>
     private void FlameWall(int by, Structure s, float x, float z, float at)

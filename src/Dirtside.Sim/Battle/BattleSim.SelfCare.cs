@@ -60,7 +60,7 @@ public sealed partial class BattleSim
         _dangerN = 0; var now = _tick * Dt; var most = Math.Clamp(_d.SelfCare?.Dangers ?? 128, 1, _dangerX.Length); var bu = _d.Burst;
         for (var k = 0; k < _flyN && _dangerN < most; k++)
         {
-            ref var f = ref _fly[k]; if (f.What is SmokeShell or BugSmoke or Resin) continue; var gas = f.What == BugGas; var kg = f.What switch { Howitzer => f.At > 0 ? f.At : _d.Howitzer.Kg, Mortar => _d.Mortar.Kg, Grenade => _d.Grenade.Kg, Rocket => _d.Launcher.Kg, _ => MathF.Max(0.2f, f.At) };
+            ref var f = ref _fly[k]; if (f.What is SmokeShell or BugSmoke or Resin or MarkerCan or DropCase) continue; /* v0.3.2 (contract; v032-orbit): the marker canister and a drop make no blast (CallDangers rings a call) */ var gas = f.What == BugGas; var kg = f.What switch { Howitzer => f.At > 0 ? f.At : _d.Howitzer.Kg, Mortar => _d.Mortar.Kg, Grenade => _d.Grenade.Kg, Rocket => _d.Launcher.Kg, _ => MathF.Max(0.2f, f.At) };
             var root = MathF.Cbrt(kg); if (gas) { var r = MathF.Max(1, _d.Spray.GasWide * 0.5f); Danger(f.X, f.Z, r, r, f.Due, f.Due + 4, DangerGas); } else { Danger(f.X, f.Z, bu.Far * root, bu.Near * root, f.Due, f.Due + 0.4f, DangerBlast); if (_w is not null && f.Due - now < 1) NoteBlast(f.X, f.Z); } // 05 M-k: the squads near it remember it
         }
         for (var k = 0; k < _fireN && _dangerN < most; k++) if (_fires[k].Until > now) Danger(_fires[k].X, _fires[k].Z, _fires[k].R, _fires[k].R, now, _fires[k].Until, DangerFire);
@@ -70,7 +70,7 @@ public sealed partial class BattleSim
             if (!_w.Rides[k].Rippling) continue; var t = FirstTruck + k; if ((uint)t >= (uint)_b.Length || !_b[t].Alive) continue; ref var v = ref _b[t]; var back = r0.BackHurt * 0.55f;
             Danger(v.X - MathF.Sin(v.Yaw) * back, v.Z - MathF.Cos(v.Yaw) * back, back + 1, back + 1, now, now + 1, DangerBack); // behind the rack: the Sower fires over the cab (the owner's answer)
         }
-        if (_w is not null) FireMarks(now, most);
+        if (_w is not null) { FireMarks(now, most); CallDangers(now, most); /* v0.3.2 (contract; v032-orbit): a call's ring from its smoke to its last burst */ }
         // Bucketed for the men's reads.
         _dzGen++; if (_dzGen == int.MaxValue) { _dzGen = 1; Array.Clear(_dzStamp); }
         for (var k = 0; k < _dangerN; k++)
@@ -281,7 +281,7 @@ public sealed partial class BattleSim
             if (q.Band >= 0) { GiveToBand(q, o); for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) { _fellAt[k] = _tick; _fellBack[k] = _squads[k].Order == Order.FallBack; _squads[k].CoverUntil = cover; } }
             else { GiveSquad(q, o); _fellBack[q.I] = q.Order == Order.FallBack; q.CoverUntil = cover; } // after the order (Obey clears the mark): on arrival they hold there
         }
-        Log(q.I, true, Side.Humans, Choice.FallBack, why == "overrun" ? Why.Crowded : why == "out of ammo" ? Why.Empty : why == "shaken" ? Why.Afraid : why == "early" ? Why.OthersAgree : Why.Losses, q.X, q.Z, -1);
+        Log(q.I, true, Side.Humans, Choice.FallBack, why == "overrun" ? Why.Crowded : why == "out of ammo" ? Why.Empty : why == "shaken" ? Why.Afraid : why == "early" ? Why.OthersAgree : why == "pinned" ? Why.Pinned /* v0.3.2 (contract; v032-field) */ : Why.Losses, q.X, q.Z, -1);
         if (_w is not null) Lost();
     }
 

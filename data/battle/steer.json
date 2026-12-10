@@ -6,5 +6,6 @@
              "held": { "viewFov": 55, "near": 0.02, "worldNear": 0.08, "hip": [0.115, -0.155, 0.36], "tubeHip": [0.25, -0.21, 0.25], "hipTurn": [-3, 1, -7], "sprintTurn": [-35, -20, 0], "eyeRelief": 0.15, "sights": [0, -0.093, 0.25], "adsTime": 0.18, "bobHeight": 0.012, "bobSide": 0.008, "breath": 0.003, "lag": 0.06,
                        "kickBack": 0.035, "kickUp": 1.2, "kickBackSights": 0.02, "settle": 0.12, "viewShake": 0.3, "kickPitch": 0.6, "kickYaw": 0.25, "recover": 6, "sprintDrop": 0.0, "sprintTilt": 25,
                        "slide": 0.8, "slideSpeed": 1.3, "hitMark": 0.15, "killMark": 0.5, "eyeForward": 0.12, "bodyDown": 1.2, "eyepiece": 0.44, "cellOut": 0.27, "cellIn": 0.645 },
-             "rocketTruck": { "scopeFov": 20 } }
+             "rocketTruck": { "scopeFov": 20 },
+             "nest": { "_": "v0.3.2 (contract; v032-guns): a machine gun nest taken by hand (a bunker's slit, a gunner's gun set on a trench's lip): spread, times the hand spread; arc: degrees a trench lip turns; fov, scopeFov: degrees; lipUp: m the gun sits up on the lip", "spread": 0.5, "arc": 120, "fov": 60, "scopeFov": 30, "lipUp": 0.15 } }
 }

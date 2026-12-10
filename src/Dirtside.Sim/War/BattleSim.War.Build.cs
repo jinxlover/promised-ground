@@ -60,6 +60,12 @@ public sealed partial class BattleSim
             case OrderKind.Turn: if (ours is not null) TurnOrder(ours, o.What); break; // v0.1.2 (ui-build W4): R over an outline not yet begun (BattleSim.War.BuildUi.cs)
             case OrderKind.Unmark: UnmarkOrder(o); break; // v0.1.2 (ui-build W4): Ctrl+Z takes back Deconstruct marks in a box (BattleSim.War.BuildUi.cs)
             case OrderKind.Mend: MendOrder(o); break; // Build 5: assigned (the hammer, CommandsIntent.cs): the anchor moves there (place-rules' MendOrder covers the sower branch's inline Mend)
+            // ---- v0.3.2 (contract; BattleSim.V032.cs hooks): each track fills its own.
+            case OrderKind.Labour: LabourOrder(o); break; // v032-workers (G02)
+            case OrderKind.Crew: CrewOrder(o); break; // v032-workers (G02)
+            case OrderKind.FallFlag: if (ours is not null) FallFlagOrder(ours, o); break; // v032-field (G15)
+            case OrderKind.FireHold or OrderKind.FireWalk or OrderKind.Shell: GunsOrder(o); break; // v032-guns (G04, G21)
+            case OrderKind.Call: CallOrder(o); break; // v032-orbit (G01)
         }
     }
 

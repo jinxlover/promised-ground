@@ -10,5 +10,7 @@ public sealed partial class BattleData
     /// the pods' contents as their skins show them (smoke, gas, crude for a blast, resin).</summary>
     public sealed record RoundsLook(int Most = 1024, float TrailSeconds = 1.2f, float TrailWidth = 0.12f, float TrailPixels = 1.5f, float TrailOurs = 2.5f, float TrailBugs = 1.2f,
         float Tracer = 14, float PodGlow = 2.5f, float SpinShell = 4, float SpinBomb = 1.5f, float SpinPod = 0.6f, float[]? TracerColour = null, float[]? PodColour = null,
-        float[]? Smoke = null, float[]? Gas = null, float[]? Crude = null, float[]? Resin = null);
+        float[]? Smoke = null, float[]? Gas = null, float[]? Crude = null, float[]? Resin = null,
+        /* v0.3.2 (contract; v032-orbit): turns a second of the shell from orbit, the flight bomb, the marker canister and a falling drop; the marker's and the orbital rounds' streaks (linear rgb) */
+        float SpinOrbit = 0.2f, float SpinFlightBomb = 0, float SpinMarker = 0.5f, float SpinDrop = 0, float[]? MarkerTrail = null, float[]? OrbitTrail = null);
 }

@@ -58,7 +58,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < _flyN && n < into.Length; i++)
         {
             ref readonly var f = ref _fly[i]; if (f.Round == RoundKind.None) continue;
-            into[n++] = new RoundView(f.Serial, f.Round, f.Round >= RoundKind.Pod ? Side.Bugs : Side.Humans, f.FromX, f.FromY, f.FromZ, f.X, f.ToY, f.Z, f.Left, f.Due);
+            into[n++] = new RoundView(f.Serial, f.Round, f.Round is >= RoundKind.Pod and <= RoundKind.PodResin ? Side.Bugs : Side.Humans /* v0.3.2 (contract): the kinds after the pods are the ship's (orbit) */, f.FromX, f.FromY, f.FromZ, f.X, f.ToY, f.Z, f.Left, f.Due);
         }
         return n;
     }

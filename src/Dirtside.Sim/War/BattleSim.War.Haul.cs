@@ -32,6 +32,9 @@ internal sealed class Haulage : ILoaded
     /// <summary>v0.1.4 (note 4): walks given up lately (a fixed ring).</summary>
     public readonly Shun[] Shuns = new Shun[MostShuns];
     public int[] WorksAt = [], WorksSlot = [];
+    /// <summary>v0.3.2 (contract; v032-workers, G02), by labourer: the job the player gave him by hand. Tie: a building's Number, a wreck's code (-2 - its Number), or -1 (none: the automatic
+    /// share). TieHow: 0 none, 1 work (crew), 2 carry to a store, 3 labour (build, dig, take down, clear), 4 stand (walk to TieX, TieZ and wait). Sized with WorksAt (an old save: on load).</summary>
+    public int[] Tie = []; public byte[] TieHow = []; public float[] TieX = [], TieZ = [];
     /// <summary>By labourer: seconds he has stood with nothing to do; after works.idleLeave he walks to wait by the nearest home or supply depot (v0.1.2: never into the ship).</summary>
     public float[] Idle = [];
     /// <summary>v0.1.8 (item 28), by labourer: the home or depot he waits by (its number, -1: none), kept while it stands so he settles there; and how many of his spots round it
@@ -61,6 +64,7 @@ internal sealed class Haulage : ILoaded
         if (Hands.Length != WorksAt.Length) Hands = new Carry[WorksAt.Length]; FreeHands = new int[WorksAt.Length]; EnoughSaid = new int[WarState.Most]; Array.Fill(EnoughSaid, -1);
         if (Best.Length != WorksAt.Length) { Best = new float[WorksAt.Length]; Array.Fill(Best, float.MaxValue); } if (BestAt.Length != WorksAt.Length) BestAt = new int[WorksAt.Length];
         if (WaitAt.Length != WorksAt.Length) { WaitAt = new int[WorksAt.Length]; Array.Fill(WaitAt, -1); } if (WaitTry.Length != WorksAt.Length) WaitTry = new int[WorksAt.Length];
+        if (Tie.Length != WorksAt.Length) { Tie = new int[WorksAt.Length]; Array.Fill(Tie, -1); TieHow = new byte[WorksAt.Length]; TieX = new float[WorksAt.Length]; TieZ = new float[WorksAt.Length]; } // v0.3.2 (contract)
     }
 }
 
@@ -523,7 +527,7 @@ public sealed partial class BattleSim
     /// <summary>The load is down: into the store at last; he (and his team) are free. One thread.</summary>
     private void Deliver(int u, Structure to)
     {
-        ref var c = ref _haul.Hands[u]; var g = (int)c.Good; to.Has[g] += c.Many; to.Coming[g] = Math.Max(0, to.Coming[g] - c.Many); to.Version++; ref var b = ref _b[FirstWorker + u]; b.Load = 0; b.Many = 0;
+        ref var c = ref _haul.Hands[u]; var g = (int)c.Good; to.Has[g] += c.Many; to.Coming[g] = Math.Max(0, to.Coming[g] - c.Many); to.Version++; Delivered(to, (Good)g, c.Many); /* v0.3.2 (contract; v032-field, G19) */ ref var b = ref _b[FirstWorker + u]; b.Load = 0; b.Many = 0;
         var key = c.Team > 1 ? u + 1 : -1; c = default; Rest(u); if (key > 0) for (var m = 0; m < _haul.Hands.Length; m++) if (_haul.Hands[m].Stage != 0 && _haul.Hands[m].Lead == key) { _haul.Hands[m] = default; _b[FirstWorker + m].Load = 0; Rest(m); }
     }
 

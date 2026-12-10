@@ -16,7 +16,7 @@ public sealed partial class BattleData
     public sealed record Weapon(float Calibre, float Damage, float Pen, float Good, float Most, float Spread, float Shots, int Burst, float Pause, int Magazine, int Magazines, float Reload, float Kg, RocketData? Rocket = null, float VsBuildings = 1, BoltData? Bolt = null, float AimIn = 0, int Fan = 0, float FanDeg = 0, float Knock = 0); // v0.1.2 (C0): Bolt (lasers W2), AimIn (rooms W4: seconds to bring the weapon up), Fan, FanDeg, Knock (the short gun, rooms W4). v0.1.1 (A1.5): VsBuildings: times its damage against buildings
     public sealed record GrenadeData(float Calibre, float Kg, float Reach, float Fly, float Fuse, int Each, float Pen, float Damage, float VsBuildings = 1);
     public sealed record Tube(float Calibre, float Kg, float Fly, float Reload, int Rounds, float Error, float Settled, float Pen, float Damage, float Least, float Clear,
-        float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger, float Reach, float VsBuildings = 1, float PerKm = 0); // v0.1.2 (C0; artillery W2): PerKm: drift (m) for each km of range
+        float Arc, float First, float Blind, float FieldM2, float Thinnest, float SmokeWall, int SnapCrowd, float Danger, float Reach, float VsBuildings = 1, float PerKm = 0, /* v0.3.2 (contract; v032-guns, G04): a walking barrage's front per gun and its depth (m) */ float WalkFront = 10, float WalkDeep = 12); // v0.1.2 (C0; artillery W2): PerKm: drift (m) for each km of range
     public sealed record FireData(float Lay, float Answer, int Short, int Full, float Within, float Shape, float Click, float SnapFull, float SnapNone, float Resupply, float Sure = 2.5f, float ShareNear = 35, float ShareWeight = 1); // v0.1.2 (C0; artillery W2): Sure: the mark's edge at so many sigma of drift holds every shell. v0.1.6 (item 4): ShareNear, ShareWeight: guns choosing their own targets share them out
     public sealed record SmokeData(float Seconds, float Thickens, float Again, float SeeThrough);
     /// <param name="TrenchSpace">Metres between men along a trench. TrenchShare: share of a squad that must fit in a trench before they take it.</param>
@@ -109,6 +109,9 @@ public sealed partial class BattleData
             // ---- v0.3.1 (contract, War/V031Data.cs)
             Burst = Or<BurstData>(w, "weapons.json", "burst"), Chrism = Or<ChrismData>(t, "tactics.json", "chrism"), Press = Or<PressData>(t, "tactics.json", "press"), Escort = Or<EscortData>(t, "tactics.json", "escort"),
             Danger = Or<DangerData>(v, "hive.json", "danger"), Flank = Or<FlankData>(v, "hive.json", "flank"), Memory = Or<MemoryData>(v, "hive.json", "memory"), Ragdoll = Or<RagdollData>(p, "planet.json", "ragdoll"), Backs = Or<BackPoint[]>(b, "bodies.json", "backs"),
+            // ---- v0.3.2 (contract, War/V032Data.cs)
+            Overhead = Or<OverheadData>(r, "war.json", "overhead"), Calls = Or<CallData[]>(r, "war.json", "calls"), Mines = Or<MinesData>(r, "war.json", "mines"), Flares = Or<FlaresData>(r, "war.json", "flares"),
+            Hold = Or<HoldData>(w, "weapons.json", "hold"), Walk = Or<WalkData>(w, "weapons.json", "walk"), OxShells = Or<OxShellsData>(read("armour.json"), "armour.json", "oxShells"),
         };
     }
 }

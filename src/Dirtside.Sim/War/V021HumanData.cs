@@ -26,7 +26,10 @@ public sealed partial class BattleData
         float AlightWait = 60, float ScoutRing = 200, float ScoutReach = 3, int ScoutBearings = 24, float FitMost = 300, float FitWait = 20, float FitResend = 30, int MakingAtOnce = 2,
         float GunsOut = 0.45f, float DefenceOut = 20, float DefenceIn = 12, float Spacing = 45, float WireHalf = 20, float WireStep = 6, float HomeFrom = 40, float HomePer = 2.5f, float HomeStep = 6,
         HumanAiPick[]? Homes = null, HumanAiPick[]? Mines = null, HumanAiPick[]? Works = null, HumanAiPick[]? Recipes = null, HumanAiPick[]? Makes = null, HumanAiPick[]? Guns = null,
-        HumanAiPick[]? Defences = null, HumanAiPick[]? Kits = null, string[]? Research = null, /* v0.3.1 (contract) */ float WireOut = 50);
+        HumanAiPick[]? Defences = null, HumanAiPick[]? Kits = null, string[]? Research = null, /* v0.3.1 (contract) */ float WireOut = 50,
+        /* v0.3.2 (contract): v032-guns: m outside the influence edge its mortars hold a line, and the mortar pits it needs first; v032-orbit: the reported crowd it calls orbital shelling and a
+           bombing run on, and m from every fitting hall beyond which a squad gets a weapon drop; v032-field: m out its mine belts lie */
+        float HoldOut = 40, int HoldMortars = 2, int CallCrowd = 30, int CallBombCrowd = 12, float CallFitFar = 500, float MinesOut = 80);
 
     /// <summary>One entry of a humanAi list: the thing's own name in war.json (a building, recipe, make or kit; for mines the ore's Good name), and how many.</summary>
     public sealed record HumanAiPick(string Name, int Many = 0);

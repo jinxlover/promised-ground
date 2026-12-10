@@ -93,7 +93,9 @@ public sealed partial class BattleData
     /// hard (rad/s) a living man held by a bug flails his limbs, and how often he changes how.</summary>
     public sealed record RagdollData(int Most = 48, float Near = 150, float Rate = 60, int Threads = 2, float Follow = 40, float FollowDamp = 8, float Settle = 0.15f, float SettleFor = 0.6f,
         float Longest = 8, int Stills = 2048, float Blend = 0.35f, float Effort = 0.35f, float Living = 0.2f, int Patch = 64, float PatchSpacing = 0.16f, int Boxes = 32, int Others = 64,
-        /* v031-ragdoll */ int Pieces = 256, float PinClose = 0.25f, float Thrash = 5, float ThrashEvery = 0.25f, int Fills = 6, float PatchRange = 16, float PatchEdge = 0.45f);
+        /* v031-ragdoll */ int Pieces = 256, float PinClose = 0.25f, float Thrash = 5, float ThrashEvery = 0.25f, int Fills = 6, float PatchRange = 16, float PatchEdge = 0.45f,
+        /* v0.3.2 (contract; v032-ragdoll, G17): dead bugs near the camera as live ragdolls */ int BugMost = 32, float BugNear = 120, int BugSlots = 16, int BugSlotsBig = 4, int BugSizeBands = 4, float BugCurl = 1.5f, float BugCurlHz = 3,
+        float BugCharCurl = 1.6f, float BugLeastMass = 0.06f, float BugPatch = 1.4f, int BugStills = 2048);
 
     /// <summary>bodies.json backs: a bug kind's back point (metres ahead of its middle, up from the ground) where a Medbug clings; rules, table and picture all use it.</summary>
     public sealed record BackPoint(string Name, float Ahead = 0, float Up = 0);

@@ -17,7 +17,8 @@ public sealed partial class BattleSim
 
     /// <summary>What a body of the Hive is doing on its own, away from its nest's thinking: 0 nothing, 1 a running messenger, 2 a Tunnel bug sent to dig, 3 out of a tunnel and waiting
     /// for the rest of its nest, 4 inside a tunnel, 5 walking into the hole of its nest's way through, 6 (v0.2.1) a new Psybug walking from where it was grown to join its nest,
-    /// 7 (v0.3.1, v031-regroup) a bug of a weak household running to the household it has joined (BattleSim.War.Regroup.cs).
+    /// 7 (v0.3.1, v031-regroup) a bug of a weak household running to the household it has joined (BattleSim.War.Regroup.cs); v0.3.2 (contract, BattleSim.V032.cs): 8 a Biter fetching one of
+    /// our mines (v032-field), 9 a Psybug summoning, 10 a body of the answer running into its burrow, 11 one underground on its way (v032-bugs).
     /// By body. Written in the war's one-thread step only; read by the body's own step.</summary>
     private byte[] _errand = [];
     private const byte ErrandNone = 0, ErrandRun = 1, ErrandDig = 2, ErrandWait = 3, ErrandInside = 4, ErrandIn = 5, ErrandJoin = 6, ErrandRegroup = 7;
@@ -196,6 +197,7 @@ public sealed partial class BattleSim
             case ErrandWait: { if (b.Climb > 0) return false; Move(i, ref b, 0, 0, false); if (b.Act != Act.Idle) Do(ref b, Act.Idle); return true; }
             case ErrandIn: return IntoHole(i, ref b, k, pace);
             case ErrandJoin or ErrandRegroup: return Joins(i, ref b, k, pace); // v0.2.1: a new Psybug walking to its nest (War/BattleSim.War.BugHand.cs); v0.3.1 (v031-regroup): a weak household's bug running to the one it joined, just running
+            case ErrandSalvage or ErrandSummon or ErrandDown or ErrandBelow: return OnErrandMore(i, ref b, k, pace, Errand(i)); // v0.3.2 (contract): v032-field, v032-bugs (BattleSim.V032.cs)
             default: return false;
         }
     }
@@ -223,6 +225,7 @@ public sealed partial class BattleSim
         var fights = b.Threat >= 0 || b.Target >= 0 || b.Act is Act.Strike or Act.Fire or Act.Throw; var hit = b.Hurt > 0;
         var doing = b.Role == Role.Chrism && PatientOf(i) >= 0 ? BugTreats : e is ErrandRun or ErrandRegroup ? BugRuns : /* v0.3.1 (v031-regroup): running to the household it joined */ e == ErrandDig || b.Act == Act.Burrow ? BugBurrows : b.Act == Act.Emerge ? BugRises : fights ? BugFights : t == Duty.Build ? BugBuilds : t == Duty.Carry || b.Carries >= 0 ? BugCarries : t == Duty.Fetch ? BugWorks
             : t is Duty.Back or Duty.Leave || h is { Plan: Plan.Back } ? BugFallsBack : hit ? BugFights : t == Duty.Attack || h is { Plan: Plan.Attack } ? BugAttacks : BugRests;
+        SalvageDoing(i, e, ref doing); SummonDoing(i, e, h, ref doing); // v0.3.2 (contract): v032-field, v032-bugs (BattleSim.V032.cs)
         return new BugInfo(b.Kind, Math.Clamp(b.Hp / MathF.Max(0.01f, b.Full), 0, 1), doing);
     }
 

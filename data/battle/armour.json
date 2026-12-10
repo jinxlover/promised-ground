@@ -108,5 +108,7 @@
         { "name": "loader",       "does": "loader",       "at": [0.2, -0.7, 2.0], "size": [0.6, 0.5, 0.9] },
         { "name": "commander",    "does": "commander",    "at": [-0.4, 0.6, 2.45], "size": [0.6, 0.5, 0.8] } ] }
     ]
-  }
+  },
+  "oxShells": { "_": "v0.3.2 (contract; v032-guns): the Ox's three shell kinds, all from its shells aboard. swap: share of a reload to change the round in the breech. pierce: damage and penetration of the slug, how many more bodies it goes through after a kill (through), what it keeps each time (keep), how far behind one it still finds the next (reach, m), its small burst on the ground (kg). smoke: the cloud's width (m)",
+    "swap": 0.5, "pierce": { "damage": 1400, "pen": 12, "through": 2, "keep": 0.6, "reach": 8, "kg": 0.3 }, "smoke": { "wide": 14 } }
 }

@@ -21,7 +21,7 @@ public sealed partial class BattleData
     public sealed record SteerData(float CrouchSpeed = 0.6f, float ProneSpeed = 0.35f, float Eye = 1.65f, float CrouchEye = 1.1f, float ProneEye = 0.5f, float Fov = 70, float AdsFov = 40, float ScopeFov = 15,
         float Mouse = 0.12f, float FollowFrom = 15, float AdsSpread = 0.6f, float HipSpread = 1.3f, float PredictEase = 10, float ShoulderRight = 0.6f, float ShoulderBack = 2.2f, float ShoulderUp = 0.4f,
         float FarClamp = 1200, SteerTruckData? Truck = null, float MoveSpread = 1.6f, float SquadFollow = 15, float ChaseBack = 9, float ChaseUp = 4.5f, HeldData? Held = null, SteerRocketData? RocketTruck = null, float Room = 1.6f, float RoomAhead = 3.2f, float RoomCone = 55, float RoomTurn = 120,
-        float SquadBack = 5, float Lane = 40, float LaneWide = 1.5f, float LanePush = 4, float LanePass = 50, float LaneAlong = 1, float LaneSlack = 0.5f);
+        float SquadBack = 5, float Lane = 40, float LaneWide = 1.5f, float LanePush = 4, float LanePass = 50, float LaneAlong = 1, float LaneSlack = 0.5f, /* v0.3.2 (contract; v032-guns, G06; V032Data.cs) */ NestData? Nest = null);
     /// <summary>Build 5 (V 5c and the owner's AAA feel; fp W1): the first-person arms, legs and rifle. ViewFov and Near: the held view's own lens (degrees, m); WorldNear: the world's near plane
     /// while driven (m, moved out of code); Hip and Sights: where the rifle sits (m: right, up, forward; arrays); AdsTime: seconds to the sights; bob, breath and lag of the arms; kick of the
     /// picture (KickBack m, KickUp degrees, KickBackSights m, Settle s, ViewShake degrees); recoil that moves the real aim (KickPitch, KickYaw degrees a shot; Recover degrees a second back);

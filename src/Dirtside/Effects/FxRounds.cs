@@ -70,7 +70,7 @@ public sealed class RoundsPart : ILivePart
             var k = _kept[i]; if (now > k.Lands) continue; _kept[keep++] = k; if (now < k.Left) continue; // burst already (it is gone), or not fired yet in the frame drawn
             var from = new Vector3((float)(k.FromX - c.OriginX), k.FromY, (float)(k.FromZ - c.OriginZ)); var to = new Vector3((float)(k.ToX - c.OriginX), k.ToY, (float)(k.ToZ - c.OriginZ));
             float flight = k.Lands - k.Left, t = (float)(now - k.Left), tb = MathF.Max(0, (float)(before - k.Left));
-            var at = RoundPath.At(from, to, flight, t); var pod = k.Kind >= RoundKind.Pod;
+            var at = RoundPath.At(from, to, flight, t); var pod = k.Kind is >= RoundKind.Pod and <= RoundKind.PodResin; /* v0.3.2 (contract): only the bugs' pods; the kinds after them are orbit's */
             if (pod && war is not null && !war.WatchedAt((float)(at.X + c.OriginX), (float)(at.Z + c.OriginZ))) continue; // nothing of the bugs' where nobody of ours watches
             var spin = (k.Kind is RoundKind.Shell or RoundKind.ShellSmoke ? look.SpinShell : k.Kind is RoundKind.Bomb or RoundKind.BombSmoke ? look.SpinBomb : look.SpinPod) * MathF.Tau;
             // The arc is its nose's (the fuze strikes the burst's point at the burst's moment, and the round leaves the muzzle nose first): the model's middle trails the nose by its length.

@@ -10,6 +10,8 @@ public enum Choice : ushort
     Nothing, Fire, Reload, TakeCover, GetUp, Grenade, Rocket, Bayonet, Run, Rally, Help, Drag, Treat, FetchAmmunition, HandOut, TakeLead, Hold, FallBack, Bound, CoverBound, Reinforce, CounterAttack, TakePost, OpenFire,
     Reserve, Withdraw, Range, FireForEffect, Shift, CheckFire, Scout, Observe, Report, Propose, Agree, Mass, MoveMass, Probe, Attack, Flank, Exploit, PullBack, Regroup, Leave, RaiseBank, GoBehind, Drop, Rush, DropIn, ClimbOut,
     OpenDoors, SprayAt, Hesitate, CarryDead, BringHome,
+    /// <summary>v0.3.2 (contract): a flare fired over bugs heard in the dark (v032-field, G16); a Biter took one of our mines home (v032-field, G10).</summary>
+    Flare, Salvage,
 }
 
 /// <summary>Why they chose it.</summary>
@@ -132,7 +134,10 @@ internal enum FxKind : byte { Shot, Round, Strike, Throw, Burst, Spray, Pick, Pu
     /// <summary>v031-melee (plan 07 A.7): big bug A seizes the lying man B for a maul move.</summary>
     Seize,
     /// <summary>v031-melee (plan 07 A.8): charging big bug A meets vehicle B at closing speed P: the vehicle is shoved and maybe rolled, the ram blow lands, the bug's next phase is set.</summary>
-    Ram }
+    Ram,
+    // ---- v0.3.2 (contract). Appended; the track named sends and carries out each. Until then never sent.
+    /// <summary>v032-field (G16): man A fires a flare towards X, Z (At: when). The deed pass launches it (BattleSim.V032.cs FlareDeed).</summary>
+    Flare }
 internal struct Fx { public FxKind Kind; public int A, B; public float X, Y, Z, DX, DY, DZ, P, Q, At; public ushort W, V; }
 
 /// <summary>What one piece of work wants done once everybody has moved. Carried out in order, so threads make no difference.</summary>
@@ -200,6 +205,11 @@ internal sealed class Squad
     /// 2 away). 05 M-q: the followed vehicle's place at the last send. Made again after a load (harmless).</summary>
     [Made("v0.3.1: decided again after a load")] public bool WantsSettle, HadSeen; [Made("v0.3.1: decided again after a load")] public byte Toward;
     [Made("v0.3.1: the escort is simply sent again after a load")] public float EscortX = float.NaN, EscortZ = float.NaN;
+    // ---- v0.3.2 (contract). Each owned by the track named.
+    /// <summary>v032-playtest (item 7): the tick a man of this squad was last struck by a bug ("Hand to hand" for two seconds). Saved.</summary>
+    public int StruckAt = -100000;
+    /// <summary>v032-field (G16): the middle of the bugs the squad heard at its last look (where a flare goes). Worked out at each look.</summary>
+    [Made("v0.3.2: worked out at each look")] public float HeardX, HeardZ;
     public Squad(int size) { PlanSector = new byte[size]; PlanTarget = new int[size]; Array.Fill(PlanTarget, -1); PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; PostYaw = new float[size]; Array.Fill(PostYaw, float.NaN); PendX = new float[size]; PendZ = new float[size]; PendYaw = new float[size]; PendAt = new int[size]; Array.Fill(PendAt, -1); QX = new float[size * BattleSim.QueueMost]; QZ = new float[size * BattleSim.QueueMost]; QYaw = new float[size * BattleSim.QueueMost]; }
 }
 
@@ -253,7 +263,9 @@ internal sealed class Household
 /// <summary>Something on its way: a shell, a grenade, a gob of resin.</summary>
 /// <summary>Something thrown or fired that bursts at X, Z at Due. v0.1.6 (shells): an artillery round also keeps its muzzle (FromX, FromY above sea level, FromZ), the moment it
 /// left (Left), the height it bursts at (ToY), what it looks like (Round; None: not drawn in flight) and its Serial; it flies RoundPath between them (BattleSim.Rounds.cs).</summary>
-internal struct Flying { public float Due, X, Z; public byte What; public int By; public float At; public RoundKind Round; public int Serial; public float FromX, FromY, FromZ, Left, ToY; }
+internal struct Flying { public float Due, X, Z; public byte What; public int By; public float At; public RoundKind Round; public int Serial; public float FromX, FromY, FromZ, Left, ToY;
+    /// <summary>v0.3.2 (contract; v032-guns, G21): the Ox's piercing slug: the body it struck, its place in the list + 1 (0: none). Check it is still alive there before use.</summary>
+    public int Struck1; }
 
 /// <summary>A gun or mortar with its crew.</summary>
 internal sealed class Tube
@@ -266,6 +278,8 @@ internal sealed class Tube
     /// <summary>v0.3.1 (contract; v031-infantry, plan 05 H3): the crew broke and ran from bugs (they don't rally by nerve until quiet); the tick a seen bug was last within gunCrew.breakAt;
     /// where the crew run to (worked out in the crew pass while any is broken).</summary>
     public bool Broken; public int BugAt = -100000; public float RallyX, RallyZ;
+    /// <summary>v0.3.2 (contract; v032-guns, G06): a gun taken by hand: where its shells last fell, and how many shells it has ranged on that spot (as the howitzer tank's Ranged).</summary>
+    public float HandX, HandZ; public int HandRanged;
 }
 
 /// <summary>All the howitzers, or all the mortars: what the player gives fire orders to.</summary>
@@ -273,6 +287,12 @@ internal sealed class Battery
 {
     public bool Mortar, Player, Firing, Smoke, Seen, Shot; public int First, Count, Salvo, Salvos, Watched; public float Land, From, Down, DownFrom; public FirePlan Plan; public readonly Vector2[] Stake = new Vector2[16], Next = new Vector2[16];
     public readonly bool[] Fired = new bool[16]; public readonly float[] Supply = new float[16];
+    // ---- v0.3.2 (contract; v032-guns, G04). Defaults are a plain Field, so a battery nobody gives Hold or Walk fires exactly as before. Saved.
+    /// <summary>Mode: 0 Field, 1 Hold, 2 Walk. Accepted: the order now running was given with ours inside. HasHold: a Hold is laid, even while a Field or Walk runs; HoldPlan, HoldStake: its block
+    /// and stakes (put back when the other fire ends). TripA, TripB: the trip line; TripDepth: the band from it back to the block. HoldAccepted: the Hold was given with ours inside. TripAt: when a
+    /// seen bug last crossed. Quick: quick salvos left. WalkDir: the way a Walk steps (unit, away from the guns); Step of Steps. Waiting: held back by ours inside.</summary>
+    public byte Mode; public bool Accepted, HasHold, HoldAccepted, Waiting; public FirePlan HoldPlan; public readonly Vector2[] HoldStake = new Vector2[16]; public Vector2 TripA, TripB, WalkDir;
+    public float TripDepth, TripAt; public int Quick, Step, Steps;
 }
 
 /// <summary>A block of shells on the ground: the middle, its width along Along and its depth across it, and how many guns share it.</summary>
