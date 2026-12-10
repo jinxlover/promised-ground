@@ -126,6 +126,14 @@
    "mode": "L",
    "loop": false
   },
+  "flare": {
+   "seq": 865,
+   "name": "Pointing Onward Charge, cut to the arm swung up overhead (v0.3.2 field: firing a flare from a hand tube; the rifle in the left hand)",
+   "mode": "L",
+   "loop": false,
+   "frames": [20, 59],
+   "travel": "none"
+  },
   "emerge": {
    "seq": 739,
    "name": "Climbing (scrambling up out of a trench)",
