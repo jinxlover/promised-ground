@@ -209,7 +209,7 @@ public sealed partial class BattleSim
     /// the share (they need a team). Nothing to carry: he waits by the store.</summary>
     private void PlanTiedCarries()
     {
-        var h = _haul; if (_w is null || h.TieHow.Length < WorkerSlots || h.Hands.Length < WorkerSlots) return;
+        var h = _haul; if (_w is null || h.TieHow.Length < WorkerSlots || h.Hands.Length < WorkerSlots) return; _carryListed = false;
         for (var u = 0; u < WorkerSlots; u++)
         {
             if (h.TieHow[u] != TieCarry) continue; var i = FirstWorker + u; ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role != Role.Hand || HandCarries(u) || HandFleeing(u)) continue;
@@ -223,27 +223,27 @@ public sealed partial class BattleSim
     /// <summary>One load for labourer u to store "to", from the first kind of source that has one, the nearest to it. False: nothing to carry now.</summary>
     private bool TiedCarry(int u, Structure to)
     {
-        var w = _w!; var does = KindOf(to).Does; Structure? from = null; var good = Good.None; var bd = float.MaxValue;
+        var does = KindOf(to).Does; Structure? from = null; var good = Good.None; var bd = float.MaxValue; CarryLists();
         // 1. piles on the ground with a good it takes
-        foreach (var p in w.Buildings)
+        for (var q = 0; q < _carryPilesN; q++)
         {
-            if (!IsPile(p) || !p.Stands || Shunned(p.Number, to.Number)) continue; var d = Apart(p, to); if (d >= bd) continue;
+            var p = _carryPiles[q]; if (!IsPile(p) || !p.Stands || Shunned(p.Number, to.Number)) continue; var d = Apart(p, to); if (d >= bd) continue;
             for (var g = 1; g < WarState.Goods; g++) if (TeamOf((Good)g) == 1 && Spare(p, (Good)g) > 0 && RoomFor(to, (Good)g) > 0) { bd = d; from = p; good = (Good)g; break; }
         }
         // 2. ammunition a works made, for a supply depot
         if (from is null && does == Purpose.Depot)
-            foreach (var s in w.Buildings)
+            for (var q = 0; q < _carryMakersN; q++)
             {
-                if (s.Side != Side.Humans || !s.Stands || !Maker(s) || Shunned(s.Number, to.Number)) continue; var g = MadeBy(s); if (!Ammo(g) || Spare(s, g) < 1 || RoomFor(to, g) <= 0) continue;
+                var s = _carryMakers[q]; if (s.Side != Side.Humans || !s.Stands || !Maker(s) || Shunned(s.Number, to.Number)) continue; var g = MadeBy(s); if (!Ammo(g) || Spare(s, g) < 1 || RoomFor(to, g) <= 0) continue;
                 var d = Apart(s, to); if (d < bd) { bd = d; from = s; good = g; }
             }
         // 3. what a mine or farm dug: from inside the network only to a linked store; from outside also a depot's own room (HomeFor's rule, to this store)
         if (from is null)
         {
             var linked = NetOn(to);
-            foreach (var s in w.Buildings)
+            for (var q = 0; q < _carryDugN; q++)
             {
-                var k = KindOf(s); if (s.Side != Side.Humans || !s.Stands || k.Does is not (Purpose.Mine or Purpose.Farm) || Shunned(s.Number, to.Number)) continue; var g = k.Does == Purpose.Farm || s.Patch < 0 ? Good.Food : DugAt(s);
+                var s = _carryDug[q]; var k = KindOf(s); if (s.Side != Side.Humans || !s.Stands || k.Does is not (Purpose.Mine or Purpose.Farm) || Shunned(s.Number, to.Number)) continue; var g = k.Does == Purpose.Farm || s.Patch < 0 ? Good.Food : DugAt(s);
                 if (s.Has[(int)g] - s.Going[(int)g] <= 0 || NetOn(s) && !linked || RoomFor(to, g) <= 0) continue; var d = Apart(s, to); if (d < bd) { bd = d; from = s; good = g; }
             }
         }
@@ -252,14 +252,43 @@ public sealed partial class BattleSim
             foreach (var g in AmmoGoods)
             {
                 if (RoomFor(to, g) <= 0) continue;
-                foreach (var s in w.Buildings) { if (s == to || s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters) || Spare(s, g) <= 0 || Shunned(s.Number, to.Number)) continue; var d = Apart(s, to); if (d < bd) { bd = d; from = s; good = g; } }
+                for (var q = 0; q < _carryStoresN; q++) { var s = _carryStores[q]; if (s == to || s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters) || Spare(s, g) <= 0 || Shunned(s.Number, to.Number)) continue; var d = Apart(s, to); if (d < bd) { bd = d; from = s; good = g; } }
             }
         // 5. a repair depot: rockets from the nearest supply depot or the ship
         if (from is null && does == Purpose.RepairDepot && RoomFor(to, Good.Rockets) > 0)
-            foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters) || Spare(s, Good.Rockets) <= 0 || Shunned(s.Number, to.Number)) continue; var d = Apart(s, to); if (d < bd) { bd = d; from = s; good = Good.Rockets; } }
+            for (var q = 0; q < _carryStoresN; q++) { var s = _carryStores[q]; if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters) || Spare(s, Good.Rockets) <= 0 || Shunned(s.Number, to.Number)) continue; var d = Apart(s, to); if (d < bd) { bd = d; from = s; good = Good.Rockets; } }
         if (from is null) return false; var many = Math.Min(Math.Min(Spare(from, good), LoadOf(good)), Math.Max(1, RoomFor(to, good))); if (many <= 0) return false;
         GiveCarry(u, from, to, good, many); return true;
     }
+
+    /// <summary>
+    /// v0.3.3 (v033-perf C3): the buildings TiedCarry can take from, listed once per PlanTiedCarries (on its first carry), in building order: piles with a spare good of one
+    /// man's carrying, works with spare ammunition they made, mines and farms with stock not yet going, and our standing stores. TiedCarry keeps every test of its own and reads
+    /// only these. A carry given in the same pass only lowers what is spare (GiveCarry raises Going), so no building outside a list can become a source before the next pass:
+    /// the same choices, in the same order, as walking every building up to six times for each labourer.
+    /// </summary>
+    private void CarryLists()
+    {
+        if (_carryListed) return; _carryListed = true; var all = _w!.Buildings; var n = all.Count;
+        if (_carryPiles.Length < n) { var room = Math.Max(n, WarState.Most); _carryPiles = new Structure[room]; _carryMakers = new Structure[room]; _carryDug = new Structure[room]; _carryStores = new Structure[room]; }
+        _carryPilesN = _carryMakersN = _carryDugN = _carryStoresN = 0;
+        foreach (var s in all)
+        {
+            if (!s.Stands) continue; var does = KindOf(s).Does;
+            if (does == Purpose.Pile) { for (var g = 1; g < WarState.Goods; g++) if (TeamOf((Good)g) == 1 && Spare(s, (Good)g) > 0) { _carryPiles[_carryPilesN++] = s; break; } continue; }
+            if (s.Side != Side.Humans) continue;
+            if (Maker(s) && Ammo(MadeBy(s)) && Spare(s, MadeBy(s)) >= 1) _carryMakers[_carryMakersN++] = s;
+            if (does is Purpose.Mine or Purpose.Farm) { var g = does == Purpose.Farm || s.Patch < 0 ? Good.Food : DugAt(s); if (s.Has[(int)g] - s.Going[(int)g] > 0) _carryDug[_carryDugN++] = s; }
+            if (!s.Doomed && does is Purpose.Depot or Purpose.Headquarters) _carryStores[_carryStoresN++] = s;
+        }
+        for (var q = _carryPilesN; q < _carryPiles.Length && _carryPiles[q] is not null; q++) _carryPiles[q] = null!; // let go of buildings gone since an older, longer list
+        for (var q = _carryMakersN; q < _carryMakers.Length && _carryMakers[q] is not null; q++) _carryMakers[q] = null!;
+        for (var q = _carryDugN; q < _carryDug.Length && _carryDug[q] is not null; q++) _carryDug[q] = null!;
+        for (var q = _carryStoresN; q < _carryStores.Length && _carryStores[q] is not null; q++) _carryStores[q] = null!;
+    }
+    [Save.Made("scratch of one PlanTiedCarries")] private Structure[] _carryPiles = [], _carryMakers = [], _carryDug = [], _carryStores = [];
+    [Save.Made("scratch of one PlanTiedCarries")] private int _carryPilesN, _carryMakersN, _carryDugN, _carryStoresN;
+    [Save.Made("scratch of one PlanTiedCarries")] private bool _carryListed;
 
     // ---- The view
 
