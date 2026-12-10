@@ -37,7 +37,8 @@ public sealed partial class CrowdPart
 
     /// <summary>One vehicle's kick this tick: where its back is (world), which way it faces, its ground height, how fast it goes along its nose (m/s), how much it slips, how hard
     /// it pulls (0..1), its hull's up, its crowd kind, and whether it was drawn.</summary>
-    public readonly record struct VehicleKick(double X, double Z, float Yaw, float Y, float Speed, float Slip, float Load, Vector3 Up, int Kind, bool Shown);
+    /// v0.3.1 (v031-melee): Across: its speed across its nose (a charge's shove slides it); Landed: it came down on its side or roof this tick (its roll passed a right angle or a half turn).
+    public readonly record struct VehicleKick(double X, double Z, float Yaw, float Y, float Speed, float Slip, float Load, Vector3 Up, int Kind, bool Shown, float Across = 0, float Tip = 0, bool Landed = false);
     private VehicleKick[] _kicks = new VehicleKick[64]; private int _kickCount;
     /// <summary>The vehicles' kicks of this tick (read by the effects, which come after the crowd).</summary>
     public ReadOnlySpan<VehicleKick> Kicks => _kicks.AsSpan(0, _kickCount);
@@ -113,7 +114,9 @@ public sealed partial class CrowdPart
         {
             ref readonly var r = ref _rides[i]; if (!r.Used || (uint)r.Slot >= (uint)_used) continue; ref readonly var s = ref _slots[r.Slot];
             if (s.Ride != i + 1 || s.Kind == ushort.MaxValue || s.Act == Act.Dead || _kickCount >= _kicks.Length) continue;
-            _kicks[_kickCount++] = new VehicleKick(s.X1, s.Z1, s.Yaw1, r.Hull.H, r.Speed, r.Slip, r.Load, s.Up1, s.Kind, s.Shown);
+            var (sn, cs) = MathF.SinCos(s.Yaw1); var across = (float)((s.X1 - s.X0) * -cs + (s.Z1 - s.Z0) * sn) / Dt; if (!float.IsFinite(across)) across = 0;
+            float t0 = MathF.Abs(s.Tip0), t1 = MathF.Abs(s.Tip1); var landed = t0 < MathF.PI / 2 - 1e-3f && t1 >= MathF.PI / 2 - 1e-3f || t0 < MathF.PI - 1e-3f && t1 >= MathF.PI - 1e-3f;
+            _kicks[_kickCount++] = new VehicleKick(s.X1, s.Z1, s.Yaw1, r.Hull.H, r.Speed, r.Slip, r.Load, s.Up1, s.Kind, s.Shown, across, s.Tip1, landed);
         }
     }
 

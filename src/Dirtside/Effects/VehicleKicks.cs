@@ -21,11 +21,23 @@ public static class VehicleKicks
     /// <summary>Once a tick, after the crowd's tick. Returns how many puffs it started.</summary>
     public static int Emit(LiveContext c, FxParticles particles, ref Dice d)
     {
-        if (CrowdPart.Current is not { } crowd) return 0; var kicks = crowd.Kicks; if (kicks.Length == 0) return 0;
+        if (CrowdPart.Current is not { } crowd) return 0; var kicks = crowd.Kicks; var charges = crowd.ChargeKicks; if (kicks.Length == 0 && charges.Length == 0) return 0;
         var look = BattleData.GameLook.Kicks ?? Plain; var budget = Math.Max(0, look.Most); if (budget == 0) return 0;
         var earth = c.Renderer.Ground?.Earth; var gore = Gore.GorePart.Level; var near = MathF.Max(0, look.Near); double fx = c.Camera.Focus.X + c.OriginX, fz = c.Camera.Focus.Z + c.OriginZ;
         var dust = FxParticles.LookDust(); var mud = dust * 0.45f; var blood = Colour(BattleData.GameLook.Blood, new Vector3(0.25f, 0.02f, 0.02f)); var juice = Colour(BattleData.GameLook.Juice, new Vector3(0.2f, 0.05f, 0.25f));
         var started = 0;
+        // v0.3.1 (v031-melee, plan 07 D.4): a big bug digs in for a charge (a puff at its feet), skids round (dirt off its slewing feet), stumbles into something (a burst).
+        foreach (ref readonly var g in charges)
+        {
+            if (budget <= 0) break; double dx = g.X - fx, dz = g.Z - fz; if (dx * dx + dz * dz > near * near || !float.IsFinite(g.Yaw)) continue; var (sn, cs) = MathF.SinCos(g.Yaw);
+            var n = Count(g.What == 1 ? look.Mud * (0.3f + g.Speed * 0.25f) : 10 + g.Radius * 3, ref d, budget); budget -= n; started += n;
+            for (var i = 0; i < n; i++)
+            {
+                var a = d.Range(0, MathF.Tau); var r = g.Radius * d.Range(0.4f, 0.95f); double x = g.X + MathF.Sin(a) * r, z = g.Z + MathF.Cos(a) * r;
+                var up = g.What == 1 ? new Vector3(-sn * 0.6f + MathF.Sin(a) * 0.5f, 0.9f, -cs * 0.6f + MathF.Cos(a) * 0.5f) : new Vector3(MathF.Sin(a) * 0.7f, 0.5f, MathF.Cos(a) * 0.7f);
+                particles.Small(2, c.Place(x, z, 0.1f), Vector3.Normalize(up), (g.What == 1 ? 0.45f : 1.0f + g.Radius * 0.15f) * d.Range(0.8f, 1.2f), g.What == 1 ? 0.9f : look.Life, 0, (g.What == 1 ? mud : dust * 1.1f) * d.Range(0.85f, 1.15f), c.TickTime + d.Range(0, 0.05f), ref d);
+            }
+        }
         foreach (ref readonly var k in kicks)
         {
             if (budget <= 0) break; double dx = k.X - fx, dz = k.Z - fz; if (dx * dx + dz * dz > near * near || !float.IsFinite(k.Speed + k.Y)) continue;
@@ -51,6 +63,25 @@ public static class VehicleKicks
                         particles.Small(2, place + new Vector3(d.Range(-0.3f, 0.3f), d.Range(0, 0.2f), d.Range(-0.3f, 0.3f)), Vector3.Normalize(dir with { Y = rise } + new Vector3(d.Range(-0.4f, 0.4f), d.Range(-0.2f, 0.3f), d.Range(-0.4f, 0.4f))),
                             size * d.Range(0.8f, 1.2f), life, 0, tint * d.Range(0.85f, 1.15f), c.TickTime + d.Range(0, 0.05f), ref d);
                 }
+            // v0.3.1 (v031-melee, plan 07 A.8 picture): shoved sideways by a charge, its low side ploughs earth up ahead of the slide; coming down on its side or roof, a dust burst along it.
+            if (MathF.Abs(k.Across) > 0.4f && budget > 0)
+            {
+                var sideOf = MathF.Sign(k.Across); var n = Count(look.Mud * MathF.Abs(k.Across) * 0.6f, ref d, budget); budget -= n; started += n;
+                for (var i = 0; i < n; i++)
+                {
+                    var along = d.Range(-0.45f, 0.45f) * MathF.Max(2, kind.HalfTrack * 4); double x = k.X + ahead.X * along + right.X * sideOf * kind.HalfTrack * 1.1f, z = k.Z + ahead.Y * along + right.Y * sideOf * kind.HalfTrack * 1.1f;
+                    particles.Small(2, c.Place(x, z, 0.1f), Vector3.Normalize(new Vector3(right.X * sideOf, 1.1f, right.Y * sideOf) + new Vector3(d.Range(-0.3f, 0.3f), 0, d.Range(-0.3f, 0.3f))), 0.5f * d.Range(0.8f, 1.2f), 0.9f, 0, mud * d.Range(0.85f, 1.15f), c.TickTime + d.Range(0, 0.05f), ref d);
+                }
+            }
+            if (k.Landed && budget > 0)
+            {
+                var sideOf = MathF.Sign(k.Tip == 0 ? 1 : k.Tip); var n = Math.Min(budget, 24); budget -= n; started += n;
+                for (var i = 0; i < n; i++)
+                {
+                    var along = d.Range(-0.5f, 0.5f) * MathF.Max(3, kind.HalfTrack * 5); var outward = d.Range(0.5f, 3.2f); double x = k.X + ahead.X * along + right.X * sideOf * outward, z = k.Z + ahead.Y * along + right.Y * sideOf * outward;
+                    particles.Small(2, c.Place(x, z, 0.15f), Vector3.Normalize(new Vector3(d.Range(-0.6f, 0.6f), 0.7f, d.Range(-0.6f, 0.6f))), 1.4f * d.Range(0.8f, 1.3f), look.Life * 1.3f, 0, dust * 1.1f * d.Range(0.85f, 1.15f), c.TickTime + d.Range(0, 0.1f), ref d);
+                }
+            }
             if (kind.Exhausts.Length == 0 || look.Exhaust <= 0 || budget <= 0) continue;
             var turn = CrowdPart.HullTurn(k.Up, k.Yaw); var hull = new Vector3((float)(k.X - c.OriginX), k.Y, (float)(k.Z - c.OriginZ)); var out_ = Vector3.Transform(kind.ExhaustDir, turn);
             foreach (var pipe in kind.Exhausts)

@@ -40,6 +40,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// <summary>v0.1.2 (vehiclelook, CrowdRiding.cs): a vehicle's ride on its springs, its place in the pool + 1 (0 none); the turn its turret was last laid from (riders in an
         /// open turret sit by it).</summary>
         public int Ride; public Quaternion SteadyWas;
+        /// <summary>v0.3.1 (v031-melee, plan 07 A.8): a vehicle's roll about its far edge (BodyView.Tip, + to its right) at the tick's two ends, and its kind's drive numbers' index.</summary>
+        public float Tip0, Tip1; public int SimKind;
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
         /// <summary>Seconds into the clip and into the one being left, and how much is left of that one, at the tick's two ends.</summary>
         public float T0, T1, Old0, Old1, Mix0, Mix1;
@@ -79,6 +81,11 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private readonly DigStroke[] _strokes = new DigStroke[512]; private int _strokeCount;
     /// <summary>The strokes of this tick (read by the effects, which come after the crowd).</summary>
     public ReadOnlySpan<DigStroke> Strokes => _strokes.AsSpan(0, Math.Min(_strokeCount, _strokes.Length));
+    /// <summary>v0.3.1 (v031-melee, plan 07 D.4): a big bug this tick bracing for a charge (its feet dig in: a dust puff), skidding round (dirt thrown off its slewing feet) or stumbling
+    /// into something. X, Z: where it stands; Yaw: its heading; Radius: its size; What: 0 the brace began, 1 skidding, 2 the stumble began.</summary>
+    public readonly record struct ChargeKick(double X, double Z, float Yaw, float Radius, byte What, float Speed);
+    private readonly ChargeKick[] _chargeKicks = new ChargeKick[64]; private int _chargeKickCount;
+    public ReadOnlySpan<ChargeKick> ChargeKicks => _chargeKicks.AsSpan(0, Math.Min(_chargeKickCount, _chargeKicks.Length));
     /// <summary>Digging as the picture shows it (assets/anim/work.json).</summary>
     public WorkLooks Work => _work;
 
@@ -329,7 +336,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         Seat(bodies);
         Crush(bodies);
         Leads(bodies, c);
-        _strokeCount = 0; fixed (BodyView* p = bodies) { _bodies = p; Parallel.For(0, (_bodyCount + Chunk - 1) / Chunk, _update); _bodies = null; }
+        _strokeCount = 0; _chargeKickCount = 0; fixed (BodyView* p = bodies) { _bodies = p; Parallel.For(0, (_bodyCount + Chunk - 1) / Chunk, _update); _bodies = null; }
         KicksNow(); // v0.1.2 (vehiclelook): what the vehicles throw up, for the effects
         _tickMs += _watch.Elapsed.TotalMilliseconds; _ticks++;
     }
@@ -475,6 +482,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var want = human && b.Act is Act.Aim or Act.Fire or Act.Reload ? b.AimYaw : b.Yaw; if (human || fresh || s.Carrier >= 0) s.Yaw1 = want + (human ? s.Drift : 0); else if (!dead) { var gap = MathF.IEEERemainder(want - s.Yaw1, MathF.Tau); var most = Wheel(info.Radius, MathF.Abs(gap)); s.Yaw1 += Math.Clamp(gap * 0.35f, -most, most); }
         if (_pieceOf[k] >= 0) Aim(ref s, in b, fresh); // Build 4: the Ox's turret and gun (CrowdPieces.cs)
         float dx = (float)(s.X1 - s.X0), dz = (float)(s.Z1 - s.Z0), gone = MathF.Sqrt(dx * dx + dz * dz); if (gone > Math.Max(3, b.Velocity.Length() * Dt * 4)) { s.X0 = s.X1; s.Z0 = s.Z1; gone = 0; fresh = true; s.Drawn = false; } // put somewhere else, not walked there
+        if (!human && !dead && s.Shown && (b.Act == Act.Brace && s.Act != Act.Brace || b.Act == Act.Skid || b.Act == Act.Stumble && s.Act != Act.Stumble)) { var n = Interlocked.Increment(ref _chargeKickCount) - 1; if (n < _chargeKicks.Length) _chargeKicks[n] = new ChargeKick(b.X, b.Z, b.Yaw, info.Radius, (byte)(b.Act == Act.Brace ? 0 : b.Act == Act.Skid ? 1 : 2), b.Velocity.Length()); } // v0.3.1 (v031-melee): the charge's dust
+        s.SimKind = b.Kind; s.Tip0 = fresh ? b.Tip : s.Tip1; s.Tip1 = float.IsFinite(b.Tip) ? b.Tip : 0; // v0.3.1 (v031-melee): rolled by a charge
         if (!dead && s.Ride > 0 && kind.RidePoints.Length > 0) Ride(ref s, in b, kind, fresh); // v0.1.2 (vehiclelook): on its springs (CrowdRiding.cs)
         else if (!dead || gone > 0.001f || fresh || s.DeadFor < 0.2f || b.Lift != s.LastLift || Stirred(b.X, b.Z, info.Radius)) Stand(ref s, b, info, dead, human, fresh);
         if (fresh) { s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; }
@@ -482,7 +491,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (dead) s.DeadFor += Dt;
         if (dead) Flies(ref s, in b, info, human, k); else { s.Aloft = s.Thrown = false; s.Spin0 = s.Spin1 = s.Moved = 0; s.ThrownClip = 255; s.Extra = 0; s.Landings = 0; s.TornBy = 0; }
         s.LastLift = b.Lift; s.InRoom = b.Where == 6 && b.Within >= 0; s.RoomOf = b.Within; s.RoomLift = b.Lift; // v0.1.2 (cutaway W3)
-        s.Lost = (ushort)((dead && _goreLevel == 0 ? 0 : b.PartsLost) | (dead && !human ? Broken(_goreLevel, s.Torn, Shreds(b.Id, kind.PartNames.Length), Shed(b.Id, info, s.TornBy), s.Extra, _plates[k]) : 0)); // the men's torn pieces are the gore part's
+        s.Lost = (ushort)((_goreLevel == 0 ? human ? b.PartsLost & 1 : dead ? 0 : b.PartsLost : b.PartsLost) /* v0.3.1 (v031-melee, plan 07 B.5): at gore Off a man's limbs and halves are drawn on, living or dead; his snapped weapon (bit 0) stays gone, it isn't gore */ | (dead && !human ? Broken(_goreLevel, s.Torn, Shreds(b.Id, kind.PartNames.Length), Shed(b.Id, info, s.TornBy), s.Extra, _plates[k]) : 0)); // the men's torn pieces are the gore part's
         if (human) s.Lost = Halves(k, s.Lost); // v0.1.2 (kills W3): torn in two, his legs go with the lower half (CrowdKills.cs)
         s.Stowed = StowedFor(kind, b.Act);
         var crewing = human && !dead && s.Carrier >= 0 && Inside(s.Carrier); if (crewing && kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit); // v0.1.6 (crews): the Ox's gunner works its rail gun, his rifle slung
@@ -517,6 +526,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
             if (pose < 0 && act == Act.CrateCarry && !fresh && MathF.Abs(s.Pace) < 0.05f && kind.CrateCarryIdle is { } holdingCrate) play = holdingCrate; // v0.1.2 (Wave 2 join): a crate team stopped stands holding it
             if (b.Carrier >= 0 && act is Act.Aim or Act.Fire && (act == Act.Aim ? kind.RideAim : kind.RideFire) is { } seated) { play = seated; pose = -1; } // v0.1.2 (Wave 4 join): aiming and firing from a transport's bench (armour)
             if (b.Carrier >= 0 && act is Act.Lay or Act.Pull && kind.SeatLay is { } laying) { play = laying; pose = -1; } // v0.1.6 (crews): the howitzer tank's layer lays and fires it from his seat at the sight
+            if (act == Act.Wounded && (b.PartsLost & 0x1E) != 0 && ((b.PartsLost & 0x6) != 0 ? kind.WoundedArm : kind.WoundedLeg) is { } torn) { play = torn; pose = -1; } // v0.3.1 (v031-melee, plan 07 D.3): lying with a limb torn off, he clutches the stump
+            if ((b.PartsLost & 1) != 0 && b.Role != RoleHand && act is Act.Idle or Act.Aim or Act.TakeCover && kind.UnarmedIdle is { } bare) { play = bare; pose = -1; s.Glasses = false; } // his weapon snapped: empty hands
+            else if ((b.PartsLost & 1) != 0 && b.Role != RoleHand && act is Act.Walk or Act.Run && kind.UnarmedRun is { } running) { play = running; pose = -1; }
             if (act == Act.Idle && b.Job == (byte)BodyJob.Boarding && b.Pose == BodyPose.Stand && kind.BoardWait is { } waiting) { play = waiting; pose = -1; s.Glasses = false; } // v0.1.2 (Wave 3 join): waiting his turn at the tailgate
             if (kept && act is Act.Fire or Act.Reload && b.Pose is BodyPose.Crouch or BodyPose.Prone && (b.Pose == BodyPose.Crouch ? act == Act.Fire ? kind.KneelFire : kind.KneelReload : act == Act.Fire ? kind.ProneFire : kind.ProneReload) is { } low) { play = low; pose = -1; }
             if (kept && !fresh && b.Pose != (BodyPose)s.PoseWas && IdleTable.Between((BodyPose)s.PoseWas, b.Pose) is var way and >= 0 && kind.Between[way] >= 0)
@@ -537,7 +549,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         s.PoseWas = (byte)b.Pose;
         // v0.1.2 (humans W5): a man a heavy blow knocked down gets up when the rules stand him up (Mixamo's get-ups, the rifle slung meanwhile; the rules hold him knock.getUp s,
         // the clips' length), instead of popping up. Not a man left lying wounded.
-        if (human && !dead && b.Move == 0 && b.Act == Act.Idle && s.MoveWas >= KillClips.KnockBase && kind.Source.Extra.TryGetValue(s.MoveWas - KillClips.KnockBase == 1 ? "up_from_stomach" : "up_from_back", out var up)) { s.UpClip = (byte)up; s.UpLeft = kind.Clips[up].Length; }
+        if (human && !dead && b.Move == 0 && b.Act == Act.Idle && s.MoveWas >= KillClips.KnockBase && kind.Source.Extra.TryGetValue(KillClips.OnFace(s.MoveWas - KillClips.KnockBase) ? "up_from_stomach" : "up_from_back", out var up)) { s.UpClip = (byte)up; s.UpLeft = kind.Clips[up].Length; }
         if (s.UpLeft > 0 && human && !dead && b.Move == 0 && s.UpClip < kind.Clips.Length) { play = new CrowdKind.Play(s.UpClip, 0, true); pose = -1; between = true; s.UpLeft -= Dt; if (kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit); } else s.UpLeft = 0;
         var killing = KillPlay(ref s, in b, k, dead, ref play); if (killing) { pose = -1; between = false; } // v0.1.2 (kills W3): a kill move's or a knock's clip (CrowdKills.cs)
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
@@ -845,6 +857,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
         if (s.Holder >= 0) (at, turn) = HeldBy(ref s, at, turn); // v0.1.2 (kills W3, CrowdKills.cs)
+        if ((s.Tip0 != 0 || s.Tip1 != 0) && s.Act != Act.Dead && DriveOf(s.SimKind) is { } dk) { var (off, roll) = TipPose(s.Tip0 + (s.Tip1 - s.Tip0) * b, dk); at += Vector3.Transform(off * s.Size, turn); turn = Quaternion.Normalize(turn * roll); } // v0.3.1 (v031-melee, plan 07 A.8): rolled over its far wheels, onto its side or roof
         if (legs && s.Carrier < 0) (at, turn) = Legs(ref s, kind, pose, at);
         if (s.Act == Act.Dead && kind.Acts[(int)Act.Dead].Length == 0 && !((uint)s.Kind < (uint)_isWreck.Length && _isWreck[s.Kind])) // Build 5: a wreck stays upright
         {
