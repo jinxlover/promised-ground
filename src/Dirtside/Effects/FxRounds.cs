@@ -65,6 +65,7 @@ public sealed class RoundsPart : ILivePart
     {
         var look = Look(c); var now = c.Time; var before = Math.Min(c.PreviousTime, now); var war = c.Sim as IWar; var keep = 0; _pass.Begin(); _trails.Begin(look);
         var tracer = Colour(look.TracerColour, new Vector3(1.0f, 0.42f, 0.12f)); var podLight = Colour(look.PodColour, new Vector3(1.0f, 0.72f, 0.30f));
+        var marker = Colour(look.MarkerTrail, new Vector3(1.0f, 0.45f, 0.12f)); var orbit = Colour(look.OrbitTrail, new Vector3(0.95f, 0.90f, 0.80f)); // v0.3.2 (v032-orbit)
         for (var i = 0; i < _keptN; i++)
         {
             var k = _kept[i]; if (now > k.Lands) continue; _kept[keep++] = k; if (now < k.Left) continue; // burst already (it is gone), or not fired yet in the frame drawn
@@ -72,19 +73,55 @@ public sealed class RoundsPart : ILivePart
             float flight = k.Lands - k.Left, t = (float)(now - k.Left), tb = MathF.Max(0, (float)(before - k.Left));
             var at = RoundPath.At(from, to, flight, t); var pod = k.Kind is >= RoundKind.Pod and <= RoundKind.PodResin; /* v0.3.2 (contract): only the bugs' pods; the kinds after them are orbit's */
             if (pod && war is not null && !war.WatchedAt((float)(at.X + c.OriginX), (float)(at.Z + c.OriginZ))) continue; // nothing of the bugs' where nobody of ours watches
-            var spin = (k.Kind is RoundKind.Shell or RoundKind.ShellSmoke ? look.SpinShell : k.Kind is RoundKind.Bomb or RoundKind.BombSmoke ? look.SpinBomb : look.SpinPod) * MathF.Tau;
+            var spin = k.Kind switch { RoundKind.Shell or RoundKind.ShellSmoke => look.SpinShell, RoundKind.Bomb or RoundKind.BombSmoke => look.SpinBomb, RoundKind.OrbitShell => look.SpinOrbit, RoundKind.FlightBomb => look.SpinFlightBomb,
+                RoundKind.Marker => look.SpinMarker, RoundKind.DropCrate or RoundKind.KitCrate => look.SpinDrop, _ => look.SpinPod } * MathF.Tau; // v0.3.2 (v032-orbit): the calls' rounds
             // The arc is its nose's (the fuze strikes the burst's point at the burst's moment, and the round leaves the muzzle nose first): the model's middle trails the nose by its length.
             var model = FxRounds.ModelOf(k.Kind); var nose = _pass.Nose(model); var way = RoundPath.Way(from, to, flight, t); var wayWas = RoundPath.Way(from, to, flight, tb);
             var turn = Turn(way, k.Seed + spin * t); var turnWas = Turn(wayWas, k.Seed + spin * tb);
             var was = RoundPath.At(from, to, flight, tb) - Vector3.Transform(new Vector3(0, 0, nose), turnWas); at -= Vector3.Transform(new Vector3(0, 0, nose), turn);
             var tint = pod ? new Vector4(k.Kind switch { RoundKind.PodGas => Colour(look.Gas, new Vector3(0.62f, 0.80f, 0.48f)), RoundKind.PodCrude => Colour(look.Crude, new Vector3(0.20f, 0.13f, 0.06f)),
                 RoundKind.PodResin => Colour(look.Resin, new Vector3(0.95f, 0.60f, 0.16f)), _ => Colour(look.Smoke, new Vector3(0.80f, 0.78f, 0.70f)) }, 1) : Vector4.Zero;
-            var glow = pod ? new Vector4(podLight, look.PodGlow) : new Vector4(tracer, look.Tracer);
+            var glow = pod ? new Vector4(podLight, look.PodGlow) : k.Kind == RoundKind.FlightBomb ? Vector4.Zero : k.Kind == RoundKind.Marker ? new Vector4(marker, look.Tracer) : k.Kind is RoundKind.OrbitShell or RoundKind.DropCrate or RoundKind.KitCrate ? new Vector4(orbit, look.Tracer * 0.5f) : new Vector4(tracer, look.Tracer);
             _pass.Add(model, at, turn, was, turnWas, tint, glow);
-            // The streak is the light left behind its base (the tracer's place): along the same arc, the round's length behind its nose.
-            _trails.Add(from, to, flight, t - _pass.Length(model) / MathF.Max(1, way.Length()), pod ? new Vector4(podLight, look.TrailBugs) : new Vector4(tracer, look.TrailOurs));
+            // The streak is the light left behind its base (the tracer's place): along the same arc, the round's length behind its nose. v0.3.2 (v032-orbit): a bomb let go from its craft has none;
+            // the marker canister trails orange; shells and drops from orbit a pale streak of the air they burn through.
+            if (k.Kind == RoundKind.FlightBomb) continue; var streak = pod ? new Vector4(podLight, look.TrailBugs) : k.Kind == RoundKind.Marker ? new Vector4(marker, look.TrailOurs * 1.5f) : k.Kind is RoundKind.OrbitShell or RoundKind.DropCrate or RoundKind.KitCrate ? new Vector4(orbit, look.TrailOurs) : new Vector4(tracer, look.TrailOurs);
+            _trails.Add(from, to, flight, t - _pass.Length(model) / MathF.Max(1, way.Length()), streak);
         }
-        _keptN = keep; Drawn = _pass.Count;
+        _keptN = keep; if (war is not null) Craft(c, war, now, before); Drawn = _pass.Count;
+    }
+
+    // ---- v0.3.2 (v032-orbit, G01): the bombing craft of each bombing run on its way, drawn from the call alone (CallNow: the run's line, the second the lead craft is over its start,
+    // its speed and height; the rest from war.json overhead). They come down from orbit along the line from flightIn before its start, level off at flightHeight before the first bomb
+    // leaves, fly the line, and climb out to flightOut after its end. The rules never move them (nothing ticks for them); the bombs leave from where the craft are (BattleSim.War.Overhead.cs).
+    private readonly CallNow[] _calls = new CallNow[16];
+
+    private void Craft(LiveContext c, IWar war, double now, double before)
+    {
+        var n = war.CopyCalls(_calls); if (n == 0) return; var o = (c.Sim as IChanging)?.Data.Overhead ?? new BattleData.OverheadData(); var model = FxRounds.Craft;
+        for (var i = 0; i < n; i++)
+        {
+            ref readonly var call = ref _calls[i]; if (call.Kind != CallKind.Bombing || call.Stage is not (CallStage.Coming or CallStage.Landing) || call.Over <= 0) continue;
+            float dx = call.ToX - call.X, dz = call.ToZ - call.Z, len = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); var along = new Vector2(dx / len, dz / len); var across = new Vector2(along.Y, -along.X);
+            var craft = Math.Max(1, o.FlightCraft); var speed = MathF.Max(10, call.Speed); var high = MathF.Max(5, call.Height); var fall = MathF.Sqrt(2 * high / global::Dirtside.Sim.Planet.Gravity);
+            for (var k = 0; k < craft; k++)
+            {
+                var m = k - (craft - 1) * 0.5f; var side = m * o.FlightGap; var behind = MathF.Abs(m) * o.FlightGap * 0.8f;
+                var s = (float)(now - call.Over) * speed - behind; var sWas = (float)(before - call.Over) * speed - behind; if (s < -o.FlightIn || s > len + o.FlightOut) continue;
+                var at = CraftAt(c, call, along, across, side, s, len, high, fall * speed, o); var was = CraftAt(c, call, along, across, side, sWas, len, high, fall * speed, o);
+                var ahead = CraftAt(c, call, along, across, side, s + 2, len, high, fall * speed, o) - at; var turn = Turn(ahead, 0); var turnWas = turn;
+                _pass.Add(model, at, turn, was, turnWas, Vector4.Zero, Vector4.Zero);
+            }
+        }
+    }
+
+    /// <summary>Where a craft is s metres along its run (negative: before the start), side metres across: coming down to its height before the first bomb leaves, climbing out after the end.</summary>
+    private static Vector3 CraftAt(LiveContext c, in CallNow call, Vector2 along, Vector2 across, float side, float s, float len, float high, float lead, BattleData.OverheadData o)
+    {
+        var p = new Vector2(call.X, call.Z) + along * s + across * side; var level = -lead - 40; var dive = MathF.Max(0, o.FlightDive);
+        var up = s < level ? dive * Math.Clamp((level - s) / MathF.Max(1, o.FlightIn + level), 0, 1) : s > len + 40 ? dive * Math.Clamp((s - len - 40) / MathF.Max(1, o.FlightOut - 40), 0, 1) : 0;
+        var half = c.Sim.HalfSize; var ground = c.Sim.Ground(Math.Clamp(p.X, -half, half), Math.Clamp(p.Y, -half, half));
+        return new Vector3((float)(p.X - c.OriginX), MathF.Max(ground + 20, c.Sim.Ground(call.X, call.Z) + high) + up, (float)(p.Y - c.OriginZ));
     }
 
     /// <summary>The turn that points the model's nose (+Z) along <paramref name="way"/>, its top kept up, then spun <paramref name="roll"/> radians about its own axis.</summary>
@@ -117,8 +154,12 @@ public struct RoundPush { public Matrix4x4 ViewProj; public Vector4 Material, Ti
 public sealed unsafe class FxRounds : IMovingPass, IOpaquePass, IDisposable
 {
     /// <summary>The models, by <see cref="ModelOf"/>.</summary>
-    public static readonly string[] Models = ["round_shell", "round_shell_smoke", "round_bomb", "round_bomb_smoke", "round_pod"];
-    public static int ModelOf(RoundKind kind) => kind switch { RoundKind.Shell => 0, RoundKind.ShellSmoke => 1, RoundKind.Bomb => 2, RoundKind.BombSmoke => 3, _ => 4 };
+    public static readonly string[] Models = ["round_shell", "round_shell_smoke", "round_bomb", "round_bomb_smoke", "round_pod",
+        "round_orbit_shell", "round_flight_bomb", "round_marker", "round_drop_crate", "round_kit_crate", "flight_craft"]; // v0.3.2 (v032-orbit): the calls' rounds and the bombing craft
+    public static int ModelOf(RoundKind kind) => kind switch { RoundKind.Shell => 0, RoundKind.ShellSmoke => 1, RoundKind.Bomb => 2, RoundKind.BombSmoke => 3, RoundKind.OrbitShell => 5, RoundKind.FlightBomb => 6,
+        RoundKind.Marker => 7, RoundKind.DropCrate => 8, RoundKind.KitCrate => 9, _ => 4 };
+    /// <summary>v0.3.2 (v032-orbit): the bombing craft's model.</summary>
+    public const int Craft = 10;
     /// <summary>A round whose model is smaller than this many pixels in radius is drawn at its far level.</summary>
     public const float NearPixels = 7f;
 
