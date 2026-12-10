@@ -99,7 +99,7 @@ public sealed partial class BattleSim
         if (!think || b.Role != Role.Engineer || b.Mounds <= 0 || b.Act == Act.Throw) return false;
         var all = _w!.Buildings; for (var k = 0; k < all.Count; k++)
         {
-            var s = all[k]; if (s.Side != Side.Bugs || s.Ruin || KindOf(s).Does is not (Purpose.Burrow or Purpose.BugHole) || KindOf(s).Does == Purpose.BugHole && !(KnownBugWork(s) && IsOpenHole(s))) continue; // v0.3.1 (plan 05 M-n): a known open bug hole too float dx = s.X - b.X, dz = s.Z - b.Z; var r = MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + 6; if (dx * dx + dz * dz > r * r) continue;
+            var s = all[k]; if (s.Side != Side.Bugs || s.Ruin || KindOf(s).Does is not (Purpose.Burrow or Purpose.BugHole) || KindOf(s).Does == Purpose.BugHole && !(KnownBugWork(s) && IsOpenHole(s))) continue; /* v0.3.1 (plan 05 M-n): a known open bug hole too */ float dx = s.X - b.X, dz = s.Z - b.Z; var r = MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + 6; if (dx * dx + dz * dz > r * r) continue;
             b.Mounds--; b.Act = Act.Throw; b.ActTime = 0; ref var f = ref fx.Add(FxKind.Wall, i); f.P = s.Slot; f.Q = KindOf(s).Health * 3; f.Y = 99; f.X = s.X; f.Z = s.Z; f.At = 0.5f; fx.Decide(i, false, Choice.Drop, Why.Dangerous, s.X, s.Z); return true;
         }
         return false;

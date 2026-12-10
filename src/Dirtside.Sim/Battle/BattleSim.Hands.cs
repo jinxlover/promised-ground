@@ -103,8 +103,25 @@ public sealed partial class BattleSim
     /// <summary>Goes with another squad: to its side, again whenever it has moved on. A sound squad of ours only.</summary>
     private void FollowOn(Squad q)
     {
-        var o = _squads[q.Follows]; if (Standing(o) == 0) { q.Follows = -1; return; } q.FollowAt = _tick; var away = new Vector2(q.X - o.X, q.Z - o.Z); var l = away.Length(); var to = l < 1 ? new Vector2(o.X + 12, o.Z) : new Vector2(o.X, o.Z) + away / l * 12;
+        var o = _squads[q.Follows]; if (Standing(o) == 0) { q.Follows = -1; return; } q.FollowAt = _tick; if (_w is not null && Escorts(q, o)) return; /* v0.3.1 (plan 05 M-q): with a vehicle: round its hull */ var away = new Vector2(q.X - o.X, q.Z - o.Z); var l = away.Length(); var to = l < 1 ? new Vector2(o.X + 12, o.Z) : new Vector2(o.X, o.Z) + away / l * 12;
         if (q.Order is Order.Reinforce && Vector2.Distance(to, new Vector2(q.GoX, q.GoZ)) < 15 || l < 20 && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) return; Send(q, Order.Reinforce, to.X, to.Y);
+    }
+
+    /// <summary>v0.3.1 (plan 05 M-q steps 1, 2): a squad told to follow one of our fighting vehicles (the Ox, a gun truck, a Sower) stands in a ring of escort.ring round it: half level
+    /// with the front of the hull, out to the sides (never ahead of it), half at its rear corners, each facing out. Sent again once the vehicle has moved escort.ring / 2. False: not a vehicle.</summary>
+    private bool Escorts(Squad q, Squad o)
+    {
+        if (o.Truck < 0 || (uint)(o.Truck - FirstTruck) >= (uint)_w!.Rides.Length) return false; ref readonly var r = ref _w.Rides[o.Truck - FirstTruck]; if (!(r.BattleTank || r.Armed || r.GunTank)) return false;
+        ref var v = ref _b[o.Truck]; if (!v.Alive) return false; var ring = MathF.Max(2, _d.Escort.Ring);
+        if (float.IsFinite(q.EscortX) && (v.X - q.EscortX) * (v.X - q.EscortX) + (v.Z - q.EscortZ) * (v.Z - q.EscortZ) < ring * ring / 4) return true;
+        q.EscortX = v.X; q.EscortZ = v.Z; var f = new Vector2(MathF.Sin(v.Yaw), MathF.Cos(v.Yaw)); var side = new Vector2(f.Y, -f.X); var hull = MathF.Max(1, _d.Kinds[v.Kind].Radius); var c = new Vector2(v.X, v.Z); var edge = _g.Half - 5; var n = 0;
+        for (var i = 0; i < q.Count; i++)
+        {
+            if (!_b[q.First + i].Able) continue; var corner = n % 4; var deep = n / 4; n++; var front = corner < 2; var s = corner % 2 == 0 ? -1 : 1; var out_ = ring * 0.7f + deep * _d.Squads.PostGap;
+            var p = c + (front ? f * hull : -f * (ring * 0.7f + deep * _d.Squads.PostGap)) + side * (s * out_); p = Vector2.Clamp(p, new Vector2(-edge), new Vector2(edge)); var look = p - c; var l = look.Length(); look = l > 0.1f ? look / l : side * s;
+            q.PendX[i] = p.X; q.PendZ[i] = p.Y; q.PendYaw[i] = MathF.Atan2(look.X, look.Y); q.PendAt[i] = (int)_tick;
+        }
+        Send(q, Order.Reinforce, v.X, v.Z); return true;
     }
 
     /// <summary>Each tick, one thread, before the commander: an order that is over gives way to the next, a patrol turns, followers go on, a suspended hold fire comes back.</summary>
