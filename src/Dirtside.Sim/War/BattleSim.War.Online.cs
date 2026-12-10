@@ -30,7 +30,7 @@ public sealed partial class BattleSim
     public bool PlayedByPerson(Side side) => side != Side.Nobody && side == PlayerSide && (side != Side.Bugs || _w is not null);
 
     /// <summary>An order from the person who plays this side (the far player's, from NetHost). Every field is checked first (kind in range, every index in range and that side's own,
-    /// every number finite and inside the map, What and the lesson index in range) and orders come at most online.json match.ordersPerSecond; a failed check drops it.
+    /// every number finite and inside the map, What and the lesson index in range); a failed check drops it. How often orders may come is NetHost's to limit.
     /// Returns whether it passed. The answers (BugWhy, FetchWhy, DetachWhy, CopyMade, CopyJoined) are read right after, before any other order.
     /// Wave 0: only the person here's side, through Give.</summary>
     public bool GiveAs(Side side, in Told order) { if (side != PlayerSide) return false; Give(order); return true; }
