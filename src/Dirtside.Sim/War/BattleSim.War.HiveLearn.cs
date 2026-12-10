@@ -149,7 +149,7 @@ public sealed partial class BattleSim
         var want = left * Math.Clamp(_d.Hive.SoakShare, 0, 1); var got = 0;
         while (got < want && a.Soak.Count < a.Nests.Count - 1)
         {
-            var pick = -1; var least = float.MaxValue; foreach (var i in a.Nests) { if (a.Soak.Contains(i)) continue; var h = _houses[i]; if (h.Able == 0) continue; var share = (Count(h, Role.Taper) + Count(h, Role.Censer)) / (float)Math.Max(1, h.Able); if (share < least) { least = share; pick = i; } }
+            var pick = -1; var least = float.MaxValue; foreach (var i in a.Nests) { if (a.Soak.Contains(i)) continue; var h = _houses[i]; if (h.Able == 0) continue; var kept = false; HillKeeps(i, ref kept); if (kept) continue; /* v0.3.3 (v033-hill): the Verger keeps its line */ var share = (Count(h, Role.Taper) + Count(h, Role.Censer)) / (float)Math.Max(1, h.Able); if (share < least) { least = share; pick = i; } }
             if (pick < 0) break; a.Soak.Add(pick); got += _houses[pick].Fighters;
         }
         if (a.Soak.Count == 0) return false; a.SoakStart = got; a.MainStart = Math.Max(1, left - got); a.Wave = 1; return true;
@@ -175,14 +175,14 @@ public sealed partial class BattleSim
         {
             FindGap(a); var spent = 1 - SoakLeft(a) / (float)Math.Max(1, a.SoakStart); var waited = (_tick - a.StruckAt) * Dt;
             if (!(a.GapD >= 0 && a.GapD < hd.BreachAt || spent >= hd.SoakSpent || waited >= hd.MainWait)) return true;
-            a.Wave = 2; a.Released = _tick; var gap = a.GapD >= 0; foreach (var i in a.Nests) if (!a.Soak.Contains(i)) Send(_houses[i], gap ? a.GapX : a.X, gap ? a.GapZ : a.Z);
+            a.Wave = 2; a.Released = _tick; var gap = a.GapD >= 0; foreach (var i in a.Nests) { var kept = false; HillKeeps(i, ref kept); /* v0.3.3 (v033-hill) */ if (!a.Soak.Contains(i) && !kept) Send(_houses[i], gap ? a.GapX : a.X, gap ? a.GapZ : a.Z); }
             if (!gap) a.Wave = 3; Used(Lesson.Soak, "The bugs held back their second wave", a.X, a.Z);
             Think($"Attack {_hive.Attacks}: the main body goes {(gap ? $"for the gap {a.GapD:F0} m from the {a.What}" : "straight in")} ({(a.GapD >= 0 && a.GapD < hd.BreachAt ? "a breach" : spent >= hd.SoakSpent ? $"the first wave lost {spent * 100:F0}%" : "waited long enough")})", gap ? a.GapX : a.X, gap ? a.GapZ : a.Z);
             return false;
         }
         // Through the gap, then on to the aim: each nest once it is near the gap, all of them a minute after.
         var late = (_tick - a.Released) * Dt > 60; var all = true;
-        foreach (var i in a.Nests) { if (a.Soak.Contains(i)) continue; var h = _houses[i]; if (h.Able == 0) continue; if (late || (h.X - a.GapX) * (h.X - a.GapX) + (h.Z - a.GapZ) * (h.Z - a.GapZ) < 80 * 80) Send(h, a.X, a.Z); else all = false; }
+        foreach (var i in a.Nests) { if (a.Soak.Contains(i)) continue; var h = _houses[i]; if (h.Able == 0) continue; var kept = false; HillKeeps(i, ref kept); if (kept) continue; /* v0.3.3 (v033-hill) */ if (late || (h.X - a.GapX) * (h.X - a.GapX) + (h.Z - a.GapZ) * (h.Z - a.GapZ) < 80 * 80) Send(h, a.X, a.Z); else all = false; }
         if (all) a.Wave = 3; return false;
     }
 }

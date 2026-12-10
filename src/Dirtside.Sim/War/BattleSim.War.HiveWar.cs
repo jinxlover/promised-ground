@@ -170,7 +170,7 @@ public sealed partial class BattleSim
         if (a.Phase == HiveAttack.Closing)
         {
             // v0.3.1 (03 B.5): all go in at once when every nest stands at its own hold point, or after flank.wait seconds.
-            var ready = true; for (var n = 0; n < a.Nests.Count && n < a.HoldX.Length; n++) { var h = _houses[a.Nests[n]]; if (h.Able == 0) continue; if ((h.X - a.HoldX[n]) * (h.X - a.HoldX[n]) + (h.Z - a.HoldZ[n]) * (h.Z - a.HoldZ[n]) > 60 * 60) { ready = false; break; } }
+            var ready = true; for (var n = 0; n < a.Nests.Count && n < a.HoldX.Length; n++) { var h = _houses[a.Nests[n]]; if (h.Able == 0) continue; var kept = false; HillKeeps(a.Nests[n], ref kept); if (kept) continue; /* v0.3.3 (v033-hill): the Verger keeps its line */ if ((h.X - a.HoldX[n]) * (h.X - a.HoldX[n]) + (h.Z - a.HoldZ[n]) * (h.Z - a.HoldZ[n]) > 60 * 60) { ready = false; break; } }
             if (!ready && (_tick - a.ClosedAt) * Dt < _d.Flank.Wait) return; Strike(a, left); return;
         }
         HomeLosers(a); // v0.3.1 (03 B.4): a nest whose will has gone goes home; the rest go on
@@ -206,19 +206,23 @@ public sealed partial class BattleSim
     /// flank.hold metres out (the least dangerous spot within 40 m). The party's own Psybugs decide it.</summary>
     private void Close(HiveAttack a)
     {
-        var f = _d.Flank; var m = Math.Min(a.Nests.Count, a.HoldX.Length); float cx = 0, cz = 0; var w = 0; for (var n = 0; n < m; n++) { var h = _houses[a.Nests[n]]; if (h.Able == 0) continue; cx += h.X; cz += h.Z; w++; } if (w == 0) { Strike(a, FightersOf(a)); return; } cx /= w; cz /= w;
+        var f = _d.Flank; var m = Math.Min(a.Nests.Count, a.HoldX.Length); float cx = 0, cz = 0; var w = 0; for (var n = 0; n < m; n++) { var h = _houses[a.Nests[n]]; if (h.Able == 0 || HillKeptAt(a, n)) continue; cx += h.X; cz += h.Z; w++; } if (w == 0) { Strike(a, FightersOf(a)); return; } cx /= w; cz /= w;
         var from = MathF.Atan2(cx - a.X, cz - a.Z); var best = GatherBearing(a.X, a.Z, from, f.Hold, out var cost, out var turned); var spread = Math.Clamp(f.Spread, 0, 360) * (MathF.PI / 180);
-        Span<float> rel = stackalloc float[24]; Span<int> order = stackalloc int[24]; for (var n = 0; n < m; n++) { var h = _houses[a.Nests[n]]; rel[n] = Angle(best, MathF.Atan2(h.X - a.X, h.Z - a.Z)); order[n] = n; } rel[..m].Sort(order[..m]);
+        Span<float> rel = stackalloc float[24]; Span<int> order = stackalloc int[24]; var sides = 0; // v0.3.3 (v033-hill): the Verger's household keeps its line and takes no side
+        for (var n = 0; n < m; n++) { var h = _houses[a.Nests[n]]; if (HillKeptAt(a, n)) { a.HoldX[n] = h.X; a.HoldZ[n] = h.Z; continue; } rel[sides] = Angle(best, MathF.Atan2(h.X - a.X, h.Z - a.Z)); order[sides++] = n; } rel[..sides].Sort(order[..sides]);
         var edge = _g.Half - 60;
-        for (var j = 0; j < m; j++)
+        for (var j = 0; j < sides; j++)
         {
-            var n = order[j]; var h = _houses[a.Nests[n]]; var bearing = best + (m == 1 ? 0 : spread * (j / (float)(m - 1) - 0.5f)); float hx = Math.Clamp(a.X + MathF.Sin(bearing) * f.Hold, -edge, edge), hz = Math.Clamp(a.Z + MathF.Cos(bearing) * f.Hold, -edge, edge);
+            var n = order[j]; var h = _houses[a.Nests[n]]; var bearing = best + (sides == 1 ? 0 : spread * (j / (float)(sides - 1) - 0.5f)); float hx = Math.Clamp(a.X + MathF.Sin(bearing) * f.Hold, -edge, edge), hz = Math.Clamp(a.Z + MathF.Cos(bearing) * f.Hold, -edge, edge);
             float bx = hx, bz = hz, bd = float.MaxValue; for (var k = 0; k < 5; k++) { float px = k == 0 ? hx : hx + MathF.Sin(k * MathF.PI / 2) * 40, pz = k == 0 ? hz : hz + MathF.Cos(k * MathF.PI / 2) * 40; if (_g.Stuck(px, pz) || MathF.Abs(px) > edge || MathF.Abs(pz) > edge) continue; var dd = FarDanger(px, pz) + NearDanger(px, pz) + k * 0.01f; if (dd < bd) { bd = dd; bx = px; bz = pz; } }
             a.HoldX[n] = bx; a.HoldZ[n] = bz; if (h.Able > 0) DecideAs(h, new Told(OrderKind.Move, 0, bx, bz), true);
         }
         a.Phase = HiveAttack.Closing; a.ClosedAt = _tick; a.Bearing = best;
-        Think($"Attack {_hive.Attacks} closes on the {a.What} from {m} sides round the {Compass(best)}{(turned ? $": the {Compass(from)} ground cost {cost:F0} last time" : "")}; they go in together", a.X, a.Z);
+        Think($"Attack {_hive.Attacks} closes on the {a.What} from {sides} sides round the {Compass(best)}{(turned ? $": the {Compass(from)} ground cost {cost:F0} last time" : "")}; they go in together", a.X, a.Z);
     }
+
+    /// <summary>v0.3.3 (v033-hill): nest n of the attack is the Verger's household on its line (HillKeeps): no hold point, no side, no order but its own.</summary>
+    private bool HillKeptAt(HiveAttack a, int n) { var keep = false; if ((uint)n < (uint)a.Nests.Count) HillKeeps(a.Nests[n], ref keep); return keep; }
 
     /// <summary>v0.3.1 (03 2.C, B.5): the best of flank.bearings bearings round an aim to come in by, r metres out: the far danger map summed along the way in, how far round from where the
     /// nests are (from), and never within memory.turn degrees of a bearing an attack on this place was called back by within memory.window seconds. Turned: it chose against the near way
