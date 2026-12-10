@@ -176,7 +176,7 @@ public sealed partial class Commands
         for (var i = 0; i < _n; i++)
         {
             if (!_chosen.Contains(_g[i].Number) || _g[i].Kind != GroupKind.Vehicle) continue; var kind = VehicleOf(c, _g[i].Number); if (kind is not (1 or 2 or 3)) continue; any = true; // v0.1.2 (armour W4): the Ox
-            var o = _holdArmed && kind is 1 or 2 ? new Order(OrderKind.FireHold, _g[i].Number, from.X, from.Y, to.X, to.Y) /* v0.3.2 (v032-guns): a Hold line */ : kind is 2 or 3 ? new Order(OrderKind.Fire, _g[i].Number, from.X, from.Y, to.X, to.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, from.X, from.Y, to.X, to.Y);
+            var o = _holdArmed && kind is 1 or 2 ? new Order(OrderKind.FireHold, _g[i].Number, from.X, from.Y, to.X, to.Y) /* v0.3.2 (v032-guns): a Hold line */ : kind is 2 or 3 ? new Order(_missionSmoke && kind == 3 ? OrderKind.Smoke : OrderKind.Fire, _g[i].Number, from.X, from.Y, to.X, to.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, from.X, from.Y, to.X, to.Y);
             var g = c.Battle.Guess(o); var colour = g.Can ? Orange : Grey; Mark(ui, g.Mark, colour, 2.5f, !g.Seen); var mid = g.Mark.Wide + g.Mark.Deep + g.Mark.Grow > 0 ? g.Mark.Mid : (from + to) / 2;
             if (o.Kind == OrderKind.FireHold) { c.Battle.CopyStakes(o, _stakes, out var hf); if (HasTrip(hf)) Trip(ui, hf, g.Can ? Amber : Grey, 2); }
             if (!g.Can) { ui.Word(mid, 3 * up, g.Why, Red, 16); continue; } ui.Word(mid, 5 * up, AimWords(g.Seconds, g.Seen, g.Ours > 0), g.Ours > 0 ? Red : White, 16); // v0.1.3 (#19): the same one line

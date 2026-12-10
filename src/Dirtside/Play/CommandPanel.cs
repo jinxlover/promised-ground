@@ -268,13 +268,13 @@ public sealed partial class Commands
     private void GunsHold(PlayContext c) { var n = 0; for (var i = 0; i < _n; i++) if (Guns(_g[i]) && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Hold, _g[i].Number)); n++; } if (n > 0) { Say("Hold fire"); c.Deeds.Did("order holdfire"); } } private float _keysAt = -9;
 
     /// <summary>The Sower's fire mission: the next click (or a dragged line) is where its salvo falls (sower W3 makes the rules).</summary>
-    private void FireMission(PlayContext c) { _hand = Hand.Move; _armedKind = OrderKind.FireMission; _then = false; _saidUntil = 0; _holdArmed = false; /* v0.3.2 (v032-guns): V or the Hold line button turns it into a Hold */ c.Deeds.Did("order firemission"); }
+    private void FireMission(PlayContext c) { _hand = Hand.Move; _armedKind = OrderKind.FireMission; _then = false; _saidUntil = 0; _holdArmed = _missionSmoke = false; /* v0.3.2 (v032-guns): V or the Hold line button turns it into a Hold */ c.Deeds.Did("order firemission"); }
     private bool OnlySowers(PlayContext c) { var any = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number)) { if (_g[i].Kind != GroupKind.Vehicle || VehicleOf(c, _g[i].Number) is not (1 or 2 or 3)) return false; any = true; } return any; } // v0.1.2 (armour W4): G for the howitzer tank and the Ox too
     /// <summary>The fire mission given: a spot, or a line the salvo walks along.</summary>
     private void SendFireMission(PlayContext c, Vector2 a, Vector2 b)
     {
         if (_holdArmed) { HoldMission(c, a, b); return; } // v0.3.2 (v032-guns, G04): the Sowers and howitzer tanks lay a Hold line (CommandsWalk.cs)
-        var tanks = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Vehicle) { var gun = VehicleOf(c, _g[i].Number) is 2 or 3; tanks |= gun; /* v0.1.2 (armour W4): the Ox takes Fire too */ Give(c, gun ? new Order(OrderKind.Fire, _g[i].Number, a.X, a.Y, b.X, b.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, a.X, a.Y, b.X, b.Y)); } // the howitzer tank: shells (its rules take Fire)
+        var tanks = false; for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Vehicle) { var gun = VehicleOf(c, _g[i].Number) is 2 or 3; tanks |= gun; /* v0.1.2 (armour W4): the Ox takes Fire too */ Give(c, gun ? new Order(_missionSmoke && VehicleOf(c, _g[i].Number) == 3 ? OrderKind.Smoke : OrderKind.Fire /* v0.3.2 (v032-guns): Shift+G, the Ox's smoke rounds */, _g[i].Number, a.X, a.Y, b.X, b.Y, (int)FireSize.Full) : new Order(OrderKind.FireMission, _g[i].Number, a.X, a.Y, b.X, b.Y)); } // the howitzer tank: shells (its rules take Fire)
         _sent = (a + b) / 2; _sentAt = _now; _sentWar = true; Say(tanks ? "Fire" : "Fire mission");
     }
 

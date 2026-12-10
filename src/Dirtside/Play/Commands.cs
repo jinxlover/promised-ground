@@ -98,7 +98,7 @@ public sealed partial class Commands : IPlayPart
         var m = c.Map; _map = m; Taps(c, input); if (CameraHand is { } hand) hand.Quiet ??= QuietKey; // v0.1.2 (entrench W2): with men in hand E entrenches and never turns the view
         if (input.Pressed.Contains(m["artillery"]) && !input.Ctrl && !input.Alt && !c.BarOpen)
         {
-            input.Take(m["artillery"]); _saidUntil = 0; if (OnlySowers(c)) FireMission(c); /* Build 5: the Sower's fire mission */ else if (_hand is Hand.Aim or Hand.Draw or Hand.Sure && _smoke == input.Shift) { _size = (FireSize)(((int)_size + 1) % 3); if (_hand == Hand.Sure) _hand = Hand.Aim; }
+            input.Take(m["artillery"]); _saidUntil = 0; if (OnlySowers(c)) { FireMission(c); _missionSmoke = input.Shift; } /* Build 5: the Sower's fire mission; v0.3.2 (v032-guns, G21): Shift+G: the Ox's smoke rounds */ else if (_hand is Hand.Aim or Hand.Draw or Hand.Sure && _smoke == input.Shift) { _size = (FireSize)(((int)_size + 1) % 3); if (_hand == Hand.Sure) _hand = Hand.Aim; }
             else if (!AnyGuns()) Say("No guns left"); else { if (_hand is not (Hand.Aim or Hand.Draw or Hand.Sure or Hand.WalkEnd) || input.Shift) _aimShape = AimShape.Field; /* v0.3.2 (v032-guns): a new aim starts as a Field; smoke is a Field only */ _smoke = input.Shift; if (_hand != Hand.Draw) { _hand = Hand.Aim; _from = null; } }
         }
         if (_hand == Hand.AideGoal && input.Pressed.Contains("Escape")) { input.Take("Escape"); AideAdvance(c, null); return; } // Esc: towards the default goal

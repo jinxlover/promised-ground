@@ -12,6 +12,8 @@ public sealed partial class Commands
     private enum AimShape : byte { Field, Walk, Hold }
     /// <summary>The shape of the aim in hand; a Walk's steps as the second click sets them; the Sowers' / howitzer tanks' fire click armed as a Hold.</summary>
     private AimShape _aimShape; private int _walkSteps = 1; private bool _holdArmed, _walkPast;
+    /// <summary>G21: the vehicles' fire click was armed with Shift+G: the Oxen in hand fire smoke rounds (the Sowers and howitzer tanks carry none, and fire as with G).</summary>
+    private bool _missionSmoke;
     private const string WalkOnGround = "Walk: on the ground", HoldSaid = "Holding a line", WalkSaid = "Walking fire", SmokeFieldOnly = "Smoke: field only", FieldSaid = "Field", WalkShapeSaid = "Walk",
         HoldShapeSaid = "Hold line", MissionSaid = "Fire mission", WalkEndHelp = "Click where the walk ends.  Right click: cancel", HoldWord = "Holding",
         WalkDrawHelp = "Let go, then click where the walk ends.  Right click: cancel";
