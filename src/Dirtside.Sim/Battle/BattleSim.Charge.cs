@@ -177,9 +177,9 @@ public sealed partial class BattleSim
         return true;
     }
 
-    private static bool Stumbles(int i, ref Body b, BattleData.ChargeKind ck, ref KillState c)
+    private bool Stumbles(int i, ref Body b, BattleData.ChargeKind ck, ref KillState c)
     {
-        c.PhaseTime += Dt; b.VX = b.VZ = 0; Do(ref b, Act.Stumble); if (c.PhaseTime < ck.Stumble) return true;
+        c.PhaseTime += Dt; Move(i, ref b, 0, 0, false); Do(ref b, Act.Stumble); if (c.PhaseTime < ck.Stumble) return true;
         if (c.Struck) { c.Phase = (byte)ChargePhase.Wheel; c.PhaseTime = 0; c.Speed = 0; c.Target = -1; Do(ref b, Act.Skid); } else EndCharge(ref b, ref c, ck.Cooldown);
         return true;
     }

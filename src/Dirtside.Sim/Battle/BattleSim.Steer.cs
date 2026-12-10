@@ -37,6 +37,8 @@ public sealed partial class BattleSim
     /// doesn't throw the mates beside him at once. NaN: not yet set (the room is round until it is).</summary>
     [Save.Made("the player's hands: held state")] private float _steerRoomYaw = float.NaN;
     [Save.Made("the player's hands: held state")] private string _steerWhy = "", _steerWord = "";
+    /// <summary>v031-melee: what the first-person view says while his weapon is snapped.</summary>
+    private const string SteerNoWeapon = "No weapon: re-arm at a crate, depot or the ship";
     [Save.Made("filled and emptied within one step")] private readonly FxList _steerFx = new();
     /// <summary>Build 5 (fp W1, the AAA feel): recoil moves the aim the rules fire along (radians up and to his left), and comes back to where the hands aim at held.recover a second.</summary>
     [Save.Made("the player's hands: held state")] private float _steerKickPitch, _steerKickYaw;
@@ -76,7 +78,7 @@ public sealed partial class BattleSim
         {
             case SteerMode.Man:
             {
-                var tube = Tube(b); var w = WeaponOf(b); var word = _steerSlide > 0 ? StanceSliding : b.InTrench ? StanceTrench : (_steerHeld & SteerKeys.Prone) != 0 ? StanceProne : (_steerHeld & SteerKeys.Crouch) != 0 ? StanceCrouching : (_steerHeld & SteerKeys.Sprint) != 0 && b.Act == Act.Run ? StanceSprinting : StanceStanding;
+                var tube = Tube(b); var w = WeaponOf(b); var word = (b.PartsLost & 1) != 0 ? SteerNoWeapon : _steerSlide > 0 ? StanceSliding : b.InTrench ? StanceTrench : (_steerHeld & SteerKeys.Prone) != 0 ? StanceProne : (_steerHeld & SteerKeys.Crouch) != 0 ? StanceCrouching : (_steerHeld & SteerKeys.Sprint) != 0 && b.Act == Act.Run ? StanceSprinting : StanceStanding;
                 return new SteerNow(b.Id, true, "", tube ? b.Mounds : b.Rounds, tube ? 0 : b.Mags, (tube ? b.Wait : b.Reload) is var left && left > 0 ? Math.Clamp(1 - left / MathF.Max(0.01f, _steerReloadOf), 0, 1) : 0, HandSpread(_steerI, w), Word: word,
                     KickPitch: _steerKickPitch, KickYaw: _steerKickYaw, Slide: SteerKick.Slide, Tube: tube);
             }
@@ -190,6 +192,7 @@ public sealed partial class BattleSim
         if (!tube && b.Reload <= 0 && b.Mags > 0 && ((pressed & SteerKeys.Reload) != 0 && b.Rounds < w.Magazine || b.Rounds == 0 && (keys & SteerKeys.Fire) != 0))
         { b.Reload = _steerReloadOf = w.Reload / MathF.Max(0.2f, b.Skill) * (Step(b.Level)?.Reload ?? 1); b.Burst = 0; return; }
         if ((pressed & SteerKeys.Grenade) != 0 && b.Reload <= 0) GrenadeAlong(i, aimYaw, aimPitch);
+        if ((b.PartsLost & 1) != 0) { b.Fire = 1; return; } // v031-melee (plan 07 B.3, Q11): a Biter snapped his weapon: he can't fire until he re-arms at a crate, depot or the ship
         if ((keys & SteerKeys.Fire) == 0 || b.Reload > 0) { b.Fire = 1; return; }
         if (b.Cool > 0) return;
         if (tube || b.Role == Role.Flamer || w.Burst <= 1)

@@ -82,10 +82,16 @@ public sealed partial class BattleSim
             var other = Closest(b.X, b.Z, 6, Side.Humans, true, not: b.Threat); if (other >= 0 && !Crowded(i, b, other, arm)) { b.Threat = other; return true; }
             if (d < arm + _d.Kills.RingGap) { Move(i, ref b, -dx / d * 0.6f, -dz / d * 0.6f, false); b.Yaw = b.AimYaw = Turn(b.Yaw, to, k.Turn * Dt); } else Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return true;
         }
-        if (d < arm && level)
+        if (b.Cock > 0 || d < arm && level) // v031-melee (plan 07 B.2): a small bug cocks its weapon (Act.Ready, kills.json wound cock) and the blow goes when the cock ends; out of reach by then, it misses
         {
-            Move(i, ref b, 0, 0, false); b.Yaw = b.AimYaw = Turn(b.Yaw, to, k.Turn * 1.4f * Dt); if (b.Cool > 0 || MathF.Abs(Angle(b.Yaw, to)) > 0.6f) { if (b.Act != Act.Strike || b.ActTime > 0.8f) Do(ref b, Act.Idle); return true; }
-            b.Cool = k.Pause * b.Dice.Range(0.8f, 1.3f); b.Act = Act.Strike; b.ActTime = 0; var arms = BitOperations.PopCount((uint)(b.PartsLost & 0x30)); ref var f = ref fx.Add(FxKind.Strike, i, b.Threat); f.P = k.Strike * (1 - arms * 0.38f); f.Q = k.Reach; f.At = 0.4f; if (k.Leap && !b.InTrench && s.InTrench && b.Dice.Chance(0.5f)) DropIn(i, ref b, fx); return true;
+            Move(i, ref b, 0, 0, false); b.Yaw = b.AimYaw = Turn(b.Yaw, to, k.Turn * 1.4f * Dt);
+            if (b.Cock > 0) { b.Cock -= Dt; if (b.Cock > 0) { Do(ref b, Act.Ready); return true; } b.Cock = 0; if (!(d < arm + 0.3f && level)) { Do(ref b, Act.Idle); return true; } }
+            else
+            {
+                if (b.Cool > 0 || MathF.Abs(Angle(b.Yaw, to)) > 0.6f) { if (b.Act is not (Act.Strike or Act.Ready) || b.ActTime > 0.8f) Do(ref b, Act.Idle); return true; }
+                b.Cool = k.Pause * b.Dice.Range(0.8f, 1.3f); if (WoundOf(b.Kind) is { Cock: > 0 } wk) { b.Cock = wk.Cock; b.Act = Act.Ready; b.ActTime = 0; return true; }
+            }
+            b.Act = Act.Strike; b.ActTime = 0; var arms = BitOperations.PopCount((uint)(b.PartsLost & 0x30)); ref var f = ref fx.Add(FxKind.Strike, i, b.Threat); f.P = k.Strike * (1 - arms * 0.38f); f.Q = k.Reach; f.At = 0.4f; if (k.Leap && !b.InTrench && s.InTrench && b.Dice.Chance(0.5f)) DropIn(i, ref b, fx); return true;
         }
         var run = k.Run * pace; float tx = ax, tz = az;
         if (b.InTrench)

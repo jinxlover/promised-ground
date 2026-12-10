@@ -198,6 +198,7 @@ public sealed partial class BattleSim
             if (t >= MathF.Max(mv.Busy, mv.Length)) { EndMove(n, true); continue; }
             n++;
         }
+        if (_tick % 10 == 5) ChargeRuts(); // v031-melee (plan 07 A.4): the charges' trampled strip (BattleSim.Charge.cs)
         for (var n = 0; n < _knockedN;)
         {
             ref var b = ref _b[_knocked[n]];
