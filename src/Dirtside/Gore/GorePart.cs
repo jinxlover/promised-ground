@@ -22,7 +22,8 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private const float Tick = 1f / ISimView.TicksPerSecond;
     private struct Later { public Stamp Stamp; public int Next; public bool Keep; }
     private struct Bleeder { public int Body; public float Until, Strength, Lift; public bool Spurt, Human; public Vector3 Side; }
-    private struct Victim { public int Kind, Body; public KindInfo Info; public bool Human; public float Size, Yaw, Time, Worth; public Vector3 At; public uint Shell; public IReadOnlyList<string> Parts; }
+    /// <summary>Born (v0.3.1, v031-regroup): the body's first Id; the pieces it sheds are picked by it, as the crowd picks them (CrowdPart.Sheds, Shreds).</summary>
+    private struct Victim { public int Kind, Body, Born; public KindInfo Info; public bool Human; public float Size, Yaw, Time, Worth; public Vector3 At; public uint Shell; public IReadOnlyList<string> Parts; }
     /// <summary>A man's breakable parts when his files can't be asked (the rules' bits: rifle 0, arm_l 1, arm_r 2, leg_l 3, leg_r 4, head 5; soldier_*.body.json).</summary>
     public static readonly string[] ManParts = ["rifle", "arm_l", "arm_r", "leg_l", "leg_r", "head", "halves"];
     /// <summary>Build 4 (item 6) STAND-IN look numbers: how far round a lifted corpse its lying pieces are taken up with it (m); a drag smear is laid every
@@ -82,6 +83,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     public void OnTick(LiveContext c)
     {
         _c = c; if (Level == 0) return;
+        foreach (ref readonly var m in Crowd.MovedNow.Of(c.Sim)) Moved(m.Was, m.Now); // v0.3.1 (v031-regroup): a body moved to another place: what bleeds, slides or lies torn follows it
         _tick = (long)Math.Round(c.TickTime * ISimView.TicksPerSecond); _now = (float)c.TickTime; var watch = System.Diagnostics.Stopwatch.GetTimestamp(); Look(c);
         var bodies = c.Sim.Bodies; Array.Clear(_idAt);
         for (var i = 0; i < bodies.Length; i++)
@@ -142,7 +144,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
                 var v = new Victim
                 {
                     Kind = kind, Info = info, Human = human, Size = human ? 0.8f : info.Height / 1.3f, Yaw = i >= 0 ? bodies[i].Yaw : h.Other * 0.01f, At = new Vector3(x, _ground.At(x, z), z), Time = _now + h.At * Tick,
-                    Worth = Worth(x, z), Body = h.Body, Shell = shells.Length == 0 ? 0 : shells[Math.Min(look, shells.Length - 1)], Parts = info.Parts,
+                    Worth = Worth(x, z), Body = h.Body, Born = i >= 0 && bodies[i].Born != 0 ? bodies[i].Born : h.Body, Shell = shells.Length == 0 ? 0 : shells[Math.Min(look, shells.Length - 1)], Parts = info.Parts,
                 };
                 if (human) { v.Parts = Crowd.CrowdPart.Current?.PartsOf(kind) ?? ManParts; if (Crowd.CrowdPart.Current?.CoatOf(kind, h.Body) is { } coat) v.Shell = Pack(coat, 0.85f); }
                 if (h.Kind == HappeningKind.Hit) Hit(v, h); else if (h.Kind == HappeningKind.PartOff) PartOff(v, h); else Death(v, h);
@@ -205,7 +207,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         if (torn < 0.35f)
         {
             // A leg or two goes with the fall (the crowd leaves the same ones out).
-            if (v.Body >= 0) for (var k = 0; k < v.Info.Parts.Count; k++) if (Crowd.CrowdPart.Sheds(v.Body, k, v.Info, torn) && Index(v.Body) is var who and >= 0 && (_c.Sim.Bodies[who].PartsLost >> k & 1) == 0) { Place(v, k, out _, out var out_); Part(v, k, dir * 2.2f + out_ * _roll.Range(0.8f, 2.2f) + Vector3.UnitY * _roll.Range(1f, 2.8f), 0.8f); }
+            if (v.Body >= 0) for (var k = 0; k < v.Info.Parts.Count; k++) if (Crowd.CrowdPart.Sheds(v.Born, k, v.Info, torn) && Index(v.Body) is var who and >= 0 && (_c.Sim.Bodies[who].PartsLost >> k & 1) == 0) { Place(v, k, out _, out var out_); Part(v, k, dir * 2.2f + out_ * _roll.Range(0.8f, 2.2f) + Vector3.UnitY * _roll.Range(1f, 2.8f), 0.8f); }
             // Fell whole: the shot goes through it, it drops and empties slowly under itself.
             Spray(middle + dir * 0.3f * s, dir + Vector3.UnitY * 0.15f, 0.30f, (int)(26 * v.Worth) + 3, 3f, 8f, 0.007f * r, 0.030f * r, v.Time, false);
             for (var n = (int)(5 * v.Worth) + 1; n > 0; n--)
@@ -233,10 +235,10 @@ public sealed class GorePart : ILivePart, IOpaquePass
         var gone = torn > 0.8f; var parts = v.Info.Parts.Count; var lost = Index(v.Body) is var bi and >= 0 ? _c.Sim.Bodies[bi].PartsLost : (ushort)0;
         if (!gone || Level < 2)
         {
-            var off = v.Body < 0 ? 0 : gone ? Crowd.CrowdPart.Shreds(v.Body, parts) : 0;
+            var off = v.Body < 0 ? 0 : gone ? Crowd.CrowdPart.Shreds(v.Born, parts) : 0;
             for (var k = 0; k < parts; k++) // every part the crowd leaves off flies, near the camera or not, so none just vanishes
             {
-                if ((lost >> k & 1) != 0 || (gone ? (off >> k & 1) == 0 || v.Info.Parts[k].StartsWith("plate", StringComparison.Ordinal) : !Crowd.CrowdPart.Sheds(v.Body, k, v.Info, torn))) continue;
+                if ((lost >> k & 1) != 0 || (gone ? (off >> k & 1) == 0 || v.Info.Parts[k].StartsWith("plate", StringComparison.Ordinal) : !Crowd.CrowdPart.Sheds(v.Born, k, v.Info, torn))) continue;
                 Place(v, k, out var at, out var side); Part(v, k, Out(at, middle, side, power) + push, 0.9f);
             }
         }
@@ -357,6 +359,14 @@ public sealed class GorePart : ILivePart, IOpaquePass
         }
     }
 
+    /// <summary>v0.3.1 (v031-regroup): a body moved to another place in the list (a new Id): the bleeders, sliders and torn carcasses kept by its old Id are its again.</summary>
+    private void Moved(int was, int now)
+    {
+        for (var i = 0; i < _bleeding; i++) if (_bleed[i].Body == was) _bleed[i].Body = now;
+        for (var i = 0; i < _sliding; i++) if (_sliders[i].Body == was) _sliders[i].Body = now;
+        for (var i = 0; i < _carcassBody.Length; i++) if (_carcassBody[i] == was && _carcassSerial[i] != 0) _carcassBody[i] = now;
+    }
+
     /// <summary>A carrier lifted one of the dead: its torn carcass and the pieces lying round it go with it (the crowd draws the remains on the carrier).</summary>
     private void Lift(in Crowd.CrowdPart.Lifted l)
     {
@@ -368,7 +378,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private void Shed(in Crowd.CrowdPart.LostLimb l, ReadOnlySpan<BodyView> bodies)
     {
         var i = Index(l.Body); if (i < 0) return; ref readonly var b = ref bodies[i]; var info = _c.Sim.Kinds[b.Kind]; if (info.IsPlace) return; float x = (float)b.X, z = (float)b.Z;
-        var v = new Victim { Kind = b.Kind, Info = info, Human = info.Side == Side.Humans, Size = info.Height / 1.3f, Yaw = b.Yaw, At = new Vector3(x, _ground.At(x, z), z), Time = _now, Worth = Worth(x, z), Body = b.Id, Parts = info.Parts,
+        var v = new Victim { Kind = b.Kind, Info = info, Human = info.Side == Side.Humans, Size = info.Height / 1.3f, Yaw = b.Yaw, At = new Vector3(x, _ground.At(x, z), z), Time = _now, Worth = Worth(x, z), Body = b.Id, Born = b.Born != 0 ? b.Born : b.Id, Parts = info.Parts,
             Shell = _shells[b.Kind] is { Length: > 0 } shells ? shells[Math.Min(b.Look, shells.Length - 1)] : 0 };
         Place(v, l.Part, out var at, out var side);
         Part(v, l.Part, side * _roll.Range(1.5f, 3.5f) + Vector3.UnitY * _roll.Range(1.5f, 3f), 0.9f); Spray(at, side + Vector3.UnitY * 0.4f, 0.5f, (int)(10 * v.Worth) + 1, 1.5f, 4.5f, 0.006f, 0.022f, _now, false);

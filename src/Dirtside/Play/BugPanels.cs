@@ -30,6 +30,13 @@ public sealed class BugPanels
         }
     }
 
+    private static readonly Dictionary<int, string> _joining = [];
+    /// <summary>v0.3.1 (v031-regroup): "Joining 23" (the bugs' words): a weak household's bugs walking in to the one in hand, made once for each number.</summary>
+    public static string Joining(int n)
+    {
+        lock (_joining) { if (_joining.TryGetValue(n, out var s)) return s; return _joining[n] = $"{BugUi.Word("count.joining", "Joining")} {n.ToString(CultureInfo.InvariantCulture)}"; }
+    }
+
     private void Ask(IWar w)
     {
         if (w.Tick - _asked < 10 && w.Tick >= _asked) return; _asked = w.Tick; _have.Refresh(w, Side.Bugs);

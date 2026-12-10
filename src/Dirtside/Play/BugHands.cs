@@ -53,7 +53,7 @@ public static class BugUi
     private static string Usual(string key) => key switch
     {
         "reach" => "Out of reach", "wild" => "Gone wild", "room" => "No room", "pay" => "Not enough", "place" => "No place to grow it", "field" => "Not a found field",
-        "far" => "Too near another place", "kind" => "Can't be grown", "flame" => "Needs flame first", "known" => "Known already", "busy" => "Busy", "full" => "Queue full", _ => "Can't",
+        "far" => "Too near another place", "kind" => "Can't be grown", "flame" => "Needs flame first", "known" => "Known already", "busy" => "Busy", "full" => "Queue full", "gone" => "Joined another", _ => "Can't",
     };
     /// <summary>Why a bug order was refused, in words: bug_names.json "why.key", else the contract's words.</summary>
     public static string Why(string key) { lock (_said) { if (_said.TryGetValue((key, "why"), out var s)) return s; return _said[(key, "why")] = BugNames.Shown("why." + key, Usual(key)); } }
@@ -72,6 +72,8 @@ public static class BugUi
 /// a click where it comes up (on one of our lone bug holes, that hole is the way down). A right click or Esc puts it away. Unarmed it takes nothing.
 /// It also tells why the last bug order was refused (<see cref="IBugWar.BugWhy"/>, worded through bug_names.json), and shows the early warning: households out of every circle with no
 /// Beadle, or cut off from the link; a click on it looks at the first of them.
+/// v0.3.1 (v031-regroup, plan 02 2.7): when a weak household's bugs join another (BugNow.Regroups rises), one short line, "A household joins another"; a click on it looks at where they run.
+/// The household they joined takes the weak one's place in hand and in the number groups (<see cref="Commands.HandOver"/>).
 /// </summary>
 public sealed class BugHands : IPlayPart
 {
@@ -85,6 +87,8 @@ public sealed class BugHands : IPlayPart
     private readonly BuildingNow[] _all = new BuildingNow[IWar.MostBuildings + 64];
     private bool _eatRelease; private float _clock, _saidUntil; private string _said = ""; private string _deedWas = ""; private int _deedTimes;
     private Vector2 _warnAt, _warnSize; private bool _warnShown;
+    /// <summary>v0.3.1 (v031-regroup): regroups seen so far (-1: none asked yet), where the last one's bugs run, how long its line stays, and where the line is drawn.</summary>
+    private int _regroups = -1; private Vector2 _regroupAt, _lineAt, _lineSize; private float _regroupUntil; private bool _lineShown;
 
     public string Name => "Bug hands";
     /// <summary>Before the commands (60): while armed the click is ours.</summary>
@@ -114,6 +118,7 @@ public sealed class BugHands : IPlayPart
         _clock += input.Dt; _mouseWin = input.Mouse; if (_war is null || !BugUi.Playing(c)) { _hand = Hand.None; return; }
         _mouse = input.OverPanel ? null : c.Ground(input.Mouse);
         if (_warnShown && input.LeftPressed && !input.OverPanel && Inside(input.Mouse, _warnAt, _warnSize)) { input.LeftPressed = false; _eatRelease = true; LookAtBare(c); return; }
+        Regrouped(c); if (_lineShown && input.LeftPressed && !input.OverPanel && Inside(input.Mouse, _lineAt, _lineSize)) { input.LeftPressed = false; _eatRelease = true; c.Jump(_regroupAt, 0); c.Deeds.Did("bug regroup"); return; }
         if (_eatRelease) { if (input.LeftReleased || !input.LeftDown) { input.LeftReleased = false; _eatRelease = false; } input.LeftDown = false; }
         if (_hand == Hand.None) return;
         if (c.MapOpen || c.Direct != DirectView.None) { _hand = Hand.None; return; }
@@ -163,6 +168,13 @@ public sealed class BugHands : IPlayPart
         var n = Nests(_war!, true); for (var i = 0; i < n; i++) { ref var h = ref _nestsNow[i]; if (h.Wild || !(h.Cut || !h.InRange && h.Psybugs == 0)) continue; c.Jump(new Vector2(h.X, h.Z), 0); c.Deeds.Did("bug warning"); return; }
     }
 
+    /// <summary>v0.3.1 (v031-regroup): a regroup the rules made since the last look: its line, and the hand-over of the selection and the number groups. A war just loaded says nothing.</summary>
+    private void Regrouped(PlayContext c)
+    {
+        if (c.Battle is not IBugWar b) return; var now = b.BugSummary; if (_regroups < 0 || now.Regroups < _regroups) { _regroups = now.Regroups; return; } if (now.Regroups == _regroups) return; _regroups = now.Regroups;
+        _regroupAt = new Vector2(now.RegroupX, now.RegroupZ); _regroupUntil = _clock + 6; if (now.RegroupFrom >= 0 && now.RegroupTo >= 0) Commands.HandOver(now.RegroupFrom, now.RegroupTo);
+    }
+
     /// <summary>Says why the last bug order was refused, if it was.</summary>
     public static void Told(PlayContext c) { if (_now is { } me && c.Battle is IBugWar b && b.BugWhy is { Length: > 0 } key) me.Say(BugUi.Why(key)); }
     /// <summary>A refusal key told for several households at once: "Not enough (2)" when more than one was refused.</summary>
@@ -173,7 +185,7 @@ public sealed class BugHands : IPlayPart
     {
         _warnShown = false; if (_war is null || !BugUi.Playing(c)) return;
         Watch(c); if (c.MapOpen || c.Direct != DirectView.None) return;
-        Warning(c, ui);
+        Warning(c, ui); Regroup(c, ui);
         if (_hand == Hand.DigTo && _mouse is { } m) { ui.Line(_digFrom, m, Ui.Bone with { W = 0.8f }, 3); ui.Ring(_digFrom, 2.5f, Ui.Bone, 2.5f); }
         if (_hand != Hand.None)
         {
@@ -198,6 +210,14 @@ public sealed class BugHands : IPlayPart
         _warnAt = new Vector2(ui.Size.X / 2 - wide / 2, UiStyle.TopBar + 6); _warnSize = new Vector2(wide, 26); _warnShown = true;
         var beat = 0.6f + 0.4f * MathF.Cos(_clock * 3); ui.Box(_warnAt, _warnSize, Dark, 4); ui.Box(_warnAt, new Vector2(4, 26), Red with { W = beat }, 2); c.Labels.Keep(_warnAt, _warnSize);
         ui.TextAt(_warnAt + new Vector2(wide / 2, 13), words, Red with { Y = 0.35f }, 15, true); ui.Call("bug.warning", _warnAt, _warnSize);
+    }
+
+    /// <summary>v0.3.1 (v031-regroup): the regroup's line, under the warning, for a few seconds: a click looks at where its bugs run.</summary>
+    private void Regroup(PlayContext c, IUi ui)
+    {
+        _lineShown = false; if (_clock >= _regroupUntil) return; var words = BugUi.Word("say.regroup", "A household joins another"); var wide = (ui is Ui u ? u.Measure(words, 15) : words.Length * 7.6f) + 28;
+        _lineAt = new Vector2(ui.Size.X / 2 - wide / 2, UiStyle.TopBar + 6 + (_warnShown ? 32 : 0)); _lineSize = new Vector2(wide, 26); _lineShown = true;
+        ui.Box(_lineAt, _lineSize, Dark, 4); ui.Box(_lineAt, new Vector2(4, 26), Ui.Glow, 2); c.Labels.Keep(_lineAt, _lineSize); ui.TextAt(_lineAt + new Vector2(wide / 2, 13), words, Ui.Bone, 15, true); ui.Call("bug.regroup", _lineAt, _lineSize);
     }
 
     private void Plate(PlayContext c, IUi ui, string words, Vector4 ink, float y)
