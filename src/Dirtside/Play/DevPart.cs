@@ -98,6 +98,7 @@ public sealed partial class DevPart : IPlayPart
         else if (_tool is Tool.Kill or Tool.Hurt or Tool.Heal) ui.Slider("tool radius", "Circle, metres", ref _radius, 1, 100, "0");
         ui.Space(); ui.Text("Time", Bone, 15); if (ui.Button("One tick")) { c.Speed = 0; c.Watch.Steps++; } foreach (var (name, v) in Speeds) { ui.SameLine(); if (Lit(ui, name, MathF.Abs(c.Speed - v) < 0.001f)) c.Speed = v; }
         if (c.War is not null && s.Teachable.Count > 0) { ui.Space(); ui.Text("Teach the hive (what it would learn from its losses)", Bone, 15); for (var i = 0; i < s.Teachable.Count; i++) { if (i % 4 != 0) ui.SameLine(); if (ui.Button("Teach the hive: " + s.Teachable[i])) Do(c, new Cheat(CheatKind.Teach, i)); } }
+        if (c.War is not null) { ui.Space(); ui.Text("Ages", Bone, 15); if (ui.Button("Next age now")) Do(c, new Cheat(CheatKind.AgeUp)); ui.SameLine(); if (ui.Button("The Hive grows now")) Do(c, new Cheat(CheatKind.HiveGrows)); } // v0.3.3 (v033-ages)
         ui.Space(); ui.Text("The battle", Bone, 15); if (ui.Button("End it: won")) Do(c, new Cheat(CheatKind.Win)); ui.SameLine(); if (ui.Button("End it: lost")) Do(c, new Cheat(CheatKind.Lose)); ui.SameLine(); if (ui.Button($"Start again (number {c.Setup.Seed})")) c.Begin(c.Setup);
     }
 

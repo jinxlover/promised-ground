@@ -88,7 +88,7 @@ public sealed class RoundsPart : ILivePart
             if (k.Kind == RoundKind.FlightBomb) continue; var streak = pod ? new Vector4(podLight, look.TrailBugs) : k.Kind == RoundKind.Marker ? new Vector4(marker, look.TrailOurs * 1.5f) : k.Kind is RoundKind.OrbitShell or RoundKind.DropCrate or RoundKind.KitCrate ? new Vector4(orbit, look.TrailOurs) : new Vector4(tracer, look.TrailOurs);
             _trails.Add(from, to, flight, t - _pass.Length(model) / MathF.Max(1, way.Length()), streak);
         }
-        _keptN = keep; if (war is not null) Craft(c, war, now, before); Drawn = _pass.Count;
+        _keptN = keep; if (war is not null) { Craft(c, war, now, before); Sections(c, now, before); /* v0.3.3 (v033-ages) */ } Drawn = _pass.Count;
     }
 
     // ---- v0.3.2 (v032-orbit, G01): the bombing craft of each bombing run on its way, drawn from the call alone (CallNow: the run's line, the second the lead craft is over its start,
@@ -113,6 +113,15 @@ public sealed class RoundsPart : ILivePart
                 _pass.Add(model, at, turn, was, turnWas, Vector4.Zero, Vector4.Zero);
             }
         }
+    }
+
+    // ---- v0.3.3 (v033-ages, H02): a section of the ship falling from orbit on its engines, drawn from the war's AgeNow alone (SectionFall: where, its turn, the light and fire).
+    // Upright, turned to its yaw, braking all the way; its engine bells glow hot (the model's Diffuse alpha) in the orbit colour. No trail.
+    private void Sections(LiveContext c, double now, double before)
+    {
+        if (!SectionFall.Falling(c, out var a, out var landsAt, out var name) || name.Length == 0) return; var model = FxRounds.FallOf(name); if (model < 0) return; var look = Look(c);
+        var (at, turn, _) = SectionFall.Where(c, a, landsAt, now); var (was, turnWas, _) = SectionFall.Where(c, a, landsAt, before);
+        _pass.Add(model, at, turn, was, turnWas, Vector4.Zero, new Vector4(Colour(look.OrbitTrail, new Vector3(0.95f, 0.90f, 0.80f)), MathF.Max(1, look.Tracer)));
     }
 
     /// <summary>Where a craft is s metres along its run (negative: before the start), side metres across: coming down to its height before the first bomb leaves, climbing out after the end.</summary>
@@ -155,7 +164,10 @@ public sealed unsafe class FxRounds : IMovingPass, IOpaquePass, IDisposable
 {
     /// <summary>The models, by <see cref="ModelOf"/>.</summary>
     public static readonly string[] Models = ["round_shell", "round_shell_smoke", "round_bomb", "round_bomb_smoke", "round_pod",
-        "round_orbit_shell", "round_flight_bomb", "round_marker", "round_drop_crate", "round_kit_crate", "flight_craft"]; // v0.3.2 (v032-orbit): the calls' rounds and the bombing craft
+        "round_orbit_shell", "round_flight_bomb", "round_marker", "round_drop_crate", "round_kit_crate", "flight_craft", // v0.3.2 (v032-orbit): the calls' rounds and the bombing craft
+        "fall_section_quarters", "fall_section_foundry", "fall_section_mast"]; // v0.3.3 (v033-ages): the ship's sections falling on their engines (tools/blender/war/build_sections.py)
+    /// <summary>v0.3.3 (v033-ages): the falling model of a section (its war.json building name), -1 none.</summary>
+    public static int FallOf(string building) => building switch { "section_quarters" => 11, "section_foundry" => 12, "section_mast" => 13, _ => -1 };
     public static int ModelOf(RoundKind kind) => kind switch { RoundKind.Shell => 0, RoundKind.ShellSmoke => 1, RoundKind.Bomb => 2, RoundKind.BombSmoke => 3, RoundKind.OrbitShell => 5, RoundKind.FlightBomb => 6,
         RoundKind.Marker => 7, RoundKind.DropCrate => 8, RoundKind.KitCrate => 9, _ => 4 };
     /// <summary>v0.3.2 (v032-orbit): the bombing craft's model.</summary>
