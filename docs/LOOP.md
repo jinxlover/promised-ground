@@ -2,11 +2,13 @@
 
 **What the user asked for** ✔: *"get a demo of the real game loop in to my hands next"* · *"the next demo needs to feature the full map and map generation, resources and resource generation on top of the other requirements pre established"* · *"2 hours would be considered short, think about how long it takes to beat vanilla factorio"*. This page says how it plays. ✔ is the user's; everything else is a first choice, and every number is on F1. Where longer designs say otherwise, this page wins for this demo.
 
+**v0.1.2 and later (to v0.3.2): wins over everything below.** Labourers carry every good on foot; trucks carry no goods (the CX-12 Troop Transport carries one squad); belts, inserters, poles and power are gone. Tanks, playing the bugs and online wars exist.
+
 **v0.1.1 (6 December 2026): what changed in the loop. Wins over the lines below.**
 - **Landing:** a starter kit stands near the ship (farm, coal mine, iron mine, hand furnace, supply depot, ammunition works), crewed.
 - **The opening:** the bugs defend and watch. Colonies sit on rich ore fields, sized by the field; each wakes alone when attacked and fights alone. Three watcher groups look at the base from about 320 m. Clearing a colony frees its field and weakens the Hive. **The Hive turns to war** when you go for it, when half its colonies are lost, or after two hours. A Listening Post shows bugs and colonies as red dots on the small map.
-- **Supply:** trucks carry no ammunition. Belts or workers bring it from the works to the supply depot; runners carry it to ammo crates near the line; gun crews stack 10 shells by each gun. No "minutes of fighting" number.
-- **Late game:** steel from the advanced furnace (on power, after the research Steel) pays for the Construction Vehicle, the Ox and the howitzer tank.
+- **Supply:** trucks carry no ammunition. Labourers carry it from the works to the supply depot; runners carry it to ammo crates near the line; gun crews stack 10 shells by each gun. No "minutes of fighting" number.
+- **Late game:** steel from the advanced furnace (after the research Steel) pays for the Construction Vehicle, the Ox and the howitzer tank.
 - Bug buildings grow only while Builder bugs work at them; bug holes stay open until blown in or filled by Engineers.
 
 ## The loop
@@ -14,7 +16,7 @@
 
 | | What you do | What pulls you on |
 |---|---|---|
-| **First hour** | You land with ten squads, two teams of Engineers, three trucks, four mortars and crates. Mines on the iron and nitre beside the ship, an ammunition works, a farm, a depot, a trench line where the bugs walk past. Order people. Send squads to look round; the map is dark until somebody has been there | Iron trickles in and everything costs iron. Copper, for artillery, lies a walk away |
+| **First hour** | You land with your squads, two teams of Engineers, one CX-12 Troop Transport and crates, and a starter kit already built by the ship: a farm, coal, iron and copper mines, a hand furnace, an ammunition works, two depots and homes, worked by its labourers. Order people. Send squads to look round; the map is dark until somebody has been there | Iron trickles in and everything costs iron. Copper, for artillery, lies a walk away |
 | **First evening** (about 4 hours) | Research artillery, gun works, howitzers; then bigger trucks or officers. A second camp on a field 3 to 6 km out, a depot on the way, a road that the trucks wear by themselves. Somebody of yours shoots at a line of bugs walking past ✔, and the Hive wakes for good | Fields near home let only a few mines stand on them. Far ones are larger, richer and dig faster. The Hive is taking them |
 | **Tenth hour** | Three to six camps, a front of some kilometres held by trenches and bunkers, listening posts, guns carried forward pit by pit. Bugs have a dozen nests over the planet, each with tower, diggers and fighters. You cut one out of the link, take its field, hold it | Each nest you leave alone feeds the attack you get later. Each one you take shortens the way to the Hive |
 | **The end** (20 hours and more) | A chain of depots to within 2 km of the Hive, thousands of shells saved up, the largest battle of the war | 400,000 health and armour: rifles hardly scratch it |
@@ -36,7 +38,7 @@ Made from a name or number: 32 km as standard, headquarters 15 to 22 km apart �
 - **Shells first.** A depot keeps ammunition first; ore lies in it only in the room left over, so ore never pushes shells out. When it happens anyway, the depot's sentence says so.
 - **Roads** are what wheels have worn. On them trucks are up to 80% faster. The shortest way over a ford becomes the road, and the place to guard.
 - **Trucks are real:** kill one, and its load and driver are gone, and the line shows red where it happened. No trucks go into a cut line for two minutes, then they try again. A squad beside the road keeps it open.
-- **Squads ride** in an empty truck when told to move far. Squads and guns draw from a depot within 250 m by themselves. Whoever is short has one sign and one plain sentence why.
+- **Squads ride** in the CX-12 transport (one squad at a time) when told to move far. Squads and guns draw from a depot within 250 m by themselves. Whoever is short has one sign and one plain sentence why.
 - *(Gone in v0.1.1: the "minutes of fighting" number.)* The Supply panel shows what is running low and which routes are held up or cut.
 
 ## Building, people, research
@@ -66,4 +68,4 @@ After the tracks are joined, before the breaking test: **one scripted war on the
 The planet, ways over it, saving at any moment, the window from a soldier to the whole planet, what our side knows: `reports/loop.md`. 10,000 bugs and 600 soldiers fight anywhere on it while two other fights go on: 4.4 ms a tick of the 50 there are.
 
 ## Not in this demo
-Belts, power, long recipes, tanks (a question to the owner), trains, a full arms race, playing the bugs, other players, new models, effects and sounds, balance rounds.
+Long recipes, trains, a full arms race, balance rounds. (Belts and power came and went again in v0.1.2; tanks, playing the bugs and other players are in.)

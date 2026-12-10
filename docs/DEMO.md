@@ -64,6 +64,7 @@ Each one is in the user's hands before the next begins, and what they say change
 - A dark plate behind the words. Nothing is written under panels or the bottom strip, and the line that names the cheats gets a plate too.
 - **F12 opens quiet:** nothing written on units until a box is ticked. The *why* line shows only for what is chosen or under the cursor. Zoomed out: numbers only.
 - Check it in a crowd: 10,000 bugs and 50 squads, everything ticked, looked at close and from far.
+**Removed in v0.1.2. A new tutorial comes later (the owner, 6 December 2026).** The text below is kept as history.
 **The tutorial** ✔ (4 December 2026): *"Demo should be heavily and tutorialized for a new player, requiring them to click teh appropriate things and assuming they are new to RTS games. It should only run so far as to teach them how to build things, train new units, and then tell them their goal, colle3ct resources build new things, and defeat their enemy, also cover unique mechanics to our game like the ammo and how troops think/behave, what your orders do. Write it all in comic sans for the tutorial text. seperate from the other UI text."*
 - **It assumes somebody who has never played an RTS** ✔: what the mouse buttons do, how to look around, how to select, how to give an order.
 - **One thing at a time, and it waits until they have done it** ✔. The right button, unit or spot is lit up and pointed at, and the rest is dimmed. A wrong click does no harm: the same step says again, in other words, what to click.
