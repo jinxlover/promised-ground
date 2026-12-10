@@ -644,3 +644,17 @@ Made by `tools/audio/forge_v014_lasers.py` (and put in by `tools/audio/apply_v01
 | bolt_hit_ground_pick__3.wav | bolt hitting the ground | synthesis (a falling struck-wire chirp) and processing by tools/audio/forge_v014_lasers.py; layered with 271130; 707535; 707536 |
 | bolt_hit_ground_pick__4.wav | bolt hitting the ground | synthesis (a falling struck-wire chirp) and processing by tools/audio/forge_v014_lasers.py; layered with 271130; 707535; 707536 |
 | bolt_hit_ground_pick__5.wav | bolt hitting the ground | synthesis (a falling struck-wire chirp) and processing by tools/audio/forge_v014_lasers.py; layered with 271130; 707535; 707536 |
+
+## v0.3.1 melee (track v031-melee): the men's new moves
+
+Converted by tools/blender/mixamo_clips.py from Mixamo motions already on this PC (E:/Mixamo/incoming, downloaded 6 Dec 2026; nothing new was downloaded). Mixamo's terms
+allow their use in games, sold ones included; the raw files are never shipped or shared, only these converted clips.
+
+| Clips (assets/anim, every soldier family and the worker) | Mixamo motion |
+|---|---|
+| knocked_under | 0913 Knocked Down |
+| dive_left, dive_right | 0478 Run To Dive, turned to his side |
+| wounded_arm | 0363 Dying (laying on the ground) |
+| wounded_leg | 0068 Rifle Prone Hit Reaction |
+| unarmed_idle | 0717 Idle (looking over both shoulders) |
+| unarmed_run | 0985 Standard Run |
