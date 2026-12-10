@@ -7,7 +7,7 @@ namespace Dirtside.Play;
 /// the trench fight behind the menu is a picture only (nobody plays it). v0.1.5: Spectate battle, under New Game.</summary>
 public sealed class PlayMenu(PlayApp app)
 {
-    public enum Page { None, NewWar, Load, Save, Graphics, Sound, Keys, Credits, Book }
+    public enum Page { None, NewWar, Load, Save, Graphics, Sound, Keys, Credits, Book, /* v0.3: the lobby (Play/OnlinePage.cs, mp-lobby) */ Online }
     private static readonly string[] Qualities = ["low", "normal", "high"];
     /// <summary>v0.2.1 (window): the Window tabs, in order, as PlaySettings.Window says them.</summary>
     private static readonly string[] Windows = ["windowed", "borderless", "full"];
@@ -28,6 +28,8 @@ public sealed class PlayMenu(PlayApp app)
     public void Graphics() { _scale = app.Settings.RenderScale; _quality = Math.Max(0, Array.IndexOf(Qualities, app.Settings.Quality)); }
     private readonly FieldBook _book = new();
     public void Show(Page page = Page.None) { Open = true; Shown = page; }
+    /// <summary>v0.3: the lobby page, connecting if it isn't (the end panel's Back to the lobby; after leaving an online war). Wave 0 contract stub: nothing yet (mp-lobby fills it).</summary>
+    public void OpenLobby() { }
 
     public void Draw(Ui ui)
     {

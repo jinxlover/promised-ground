@@ -188,6 +188,15 @@ public interface IUi
     }
     bool Tabs(string id, ref int chosen, params ReadOnlySpan<string> names);
     bool TextBox(string id, ref string text, float width = 0);
+    /// <summary>v0.3 (online; mp-lobby answers it in Ui): a chat box. True when Enter is pressed with text in it: the caller sends the text and clears it, and the box stays open.
+    /// At most <paramref name="most"/> letters, and only letters chat keeps (Net.Wire.ChatChar). Default: an ordinary text box that never sends.</summary>
+    bool ChatBox(string id, ref string text, float width, int most) { TextBox(id, ref text, width); return false; }
+    /// <summary>v0.3 (mp-lobby answers it in Ui): a button known by its own id, not its words, so a press held across frames stays on it when rows reorder (the lobby's players).
+    /// Off as <see cref="Button(string, float, string?)"/>. Default: the ordinary button.</summary>
+    bool IdButton(string id, string text, float width = 0, string? off = null) => Button(text, width, off);
+    /// <summary>v0.3 (mp-lobby answers it in Ui): the panel now open keeps its scroll at the bottom while it was there, so new lines show and a player who scrolled up to read
+    /// stays put. Call right after Panel. Default: nothing.</summary>
+    void StickToEnd() { }
     void SameLine(); void Space(float points = 8);
     // Anywhere on the window, not in a panel.
     void TextAt(Vector2 at, string text, Vector4 colour, float size = 15, bool middle = false);

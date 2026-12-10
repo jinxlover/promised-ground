@@ -23,6 +23,18 @@ public sealed record OnlineStart(OnlineRole Role, Side Side, string Opponent, IP
     public bool Resume { get; init; }
     /// <summary>The opponent's lobby handle, for Again and the Resume list ("" unknown).</summary>
     public string OpponentId { get; init; } = "";
+    /// <summary>This PC's player's name (for Hello and chat).</summary>
+    public string Me { get; init; } = "";
+
+    /// <summary>The start a <c>matched</c> message (the lobby's, or the match server's Matched after Again) describes, with a new WsPipe to its match opened at once (headers
+    /// X-PG-Build, X-PG-Proto, X-PG-Token; match.reconnectSeconds; keep-alive as online.json). Null when the message is not a whole matched (it is then ignored).</summary>
+    public static OnlineStart? From(LobbyMsg m, string me)
+    {
+        if (m.T != LobbyT.Matched || m.Match is not { Length: > 0 } match || m.Token is not { Length: > 0 } token || Wire.SideOf(m.Side) is var side && side == Side.Nobody || m.Role is not (Wire.Host or Wire.Guest)) return null;
+        var o = OnlineData.Now; var pipe = new WsPipe(o.Socket(Wire.MatchPath + Uri.EscapeDataString(match)), [(Wire.BuildHeader, GameVersion.Build), (Wire.ProtoHeader, Wire.Protocol.ToString(System.Globalization.CultureInfo.InvariantCulture)), (Wire.TokenHeader, token)],
+            o.Match.ReconnectSeconds, o.Match.KeepAliveSeconds, o.Match.KeepAliveTimeoutSeconds);
+        return new OnlineStart(m.Role == Wire.Host ? OnlineRole.Host : OnlineRole.Guest, side, m.Opponent?.Name ?? "", pipe) { Match = match, Planet = m.Planet ?? "", Size = m.Size ?? "standard", Resume = m.Resume is { Length: > 0 }, OpponentId = m.Opponent?.Id ?? "", Me = me };
+    }
 
     /// <summary>The planet's number: the same on both PCs.</summary>
     public ulong Seed => NewWar.NumberOf(Planet);
@@ -40,6 +52,9 @@ public sealed record OnlineStart(OnlineRole Role, Side Side, string Opponent, IP
 
     /// <summary>Where the host keeps its one automatic save of this war, for Resume (never in the Load list).</summary>
     public string SaveFile => Path.Combine(SettingsState.Usual, "online", (Match.Length > 0 ? Match : "war") + ".war");
+    /// <summary>The note both PCs keep of a war that may be resumed (JSON: match, opponent, opponentId, side, role, planet, size): written by the lobby page when the war begins,
+    /// deleted with SaveFile by the war's window when it ends (End). The lobby page lists the notes for Resume challenges.</summary>
+    public string NoteFile => Path.Combine(SettingsState.Usual, "online", (Match.Length > 0 ? Match : "war") + ".json");
 }
 
 /// <summary>Where an online war stands, for the window's lines. Waiting: for the other game to be ready (start, rejoin). CatchingUp: the guest takes in ground and its first
