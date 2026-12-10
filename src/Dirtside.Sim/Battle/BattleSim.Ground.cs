@@ -11,7 +11,7 @@ public sealed partial class BattleSim
     private void Record(in GroundOp op, Side whose)
     {
         if (_groundBook is not { } book || _online is not { } seat) return;
-        if (whose == seat.Far || FarWatches(op.X, op.Z)) book.Add(op); else book.Hold(op);
+        if ((whose == seat.Far || FarWatches(op.X, op.Z)) && !(op.Kind == GroundOpKind.Settle && book.Held > 0 && book.WaitsForCrater(op))) book.Add(op); else book.Hold(op); // a slump waits for its held crater
     }
 
     /// <summary>The far side watches x, z now (its own eyes: ours, or the bugs').</summary>

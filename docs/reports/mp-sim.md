@@ -20,6 +20,15 @@ No tests written or run, the game never run. Build only.
 - [x] `GroundOf` on one thread. docs/ONLINE.md section 11.
 - [x] Build: `dotnet build Dirtside.sln -c Release`: 0 errors; no warning in any file I touched (23, all older).
 
+## Review fixes (second pass)
+- Blocker fixed: `Battle/BattleSim.Change.cs`: my v0.3 note had commented out the rest of the line (size check, recording door,
+  `_d = to`). Now a `/* */` note; changed numbers work again in every war that isn't online, exactly as in v0.2.1.
+- Resume fixed: setting `Online` on a war saved while the guest was away gives their side back (`PersonBack(far)`), so the guest isn't
+  locked out. If the guest then doesn't come, NetHost calls `PersonLeft(far)` as for any drop.
+- `GiveAs`: one vehicle told by its body (Group -1, Man its own body: Move, Stop, Hold, Reverse, Face, Unload) now passes the checks.
+- Ground: a waited slump (Settle) stays held while its held crater (Flags 1) lies near, so the guest never slumps before the crater.
+  Held changes are still looked at twice a second, right after the eyes, which is the only time "watched" changes; ONLINE.md 11 says so.
+
 ## Joint-file lines
 - View.cs, WarView.cs, SideView.cs: unchanged.
 - Earth/Earth.cs: `Crater` gained a private overload saying how its slump goes (the public one is unchanged).
@@ -41,6 +50,7 @@ No tests written or run, the game never run. Build only.
 - A host war loaded for Resume starts with an empty GroundBook: changes held before the save are lost, so the first page mending
   may show those few places (small leak, accepted).
 - `PersonLeft(far)` when the guest is gone (the computer takes over at once), `PersonBack(far)` on rejoin. Both between steps.
+  On Resume, setting `Online` already hands the side back; call `PersonLeft(far)` if the guest isn't there yet.
 - `GroundOf` builds a whole war on one thread: call it off the window thread.
 - Wars against the computer, as humans or as bugs: every switch gives what it gave in v0.2.1 (with no far seat, `PlayedByPerson(side)`
   is exactly `side == PlayerSide`, and the seat helpers equal v0.2.1's BugWar). Saves gain the far side's memory fields.

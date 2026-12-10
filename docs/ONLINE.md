@@ -303,7 +303,9 @@ with `GroundOps.Replay(earth, op)` (`TryReplay` says whether it was taken). One 
 - **Held back.** A change made where the guest's side doesn't watch (and not by its own bodies or works) waits on the host and goes
   out once that side watches the place, so the ground never shows what the fog hides. The guest's ground therefore differs there on
   purpose: before sending a page whose height number differs, the host asks `GroundBook.HoldsIn(box)` and doesn't send it while a
-  held height change lies near.
+  held height change lies near. Held changes are looked at twice a second, right after the eyes (the only time what is watched
+  changes), and go out in the order they were made; a slump that waited (Settle) stays held while the crater whose slump it is
+  (a Crater with Flags 1) is still held nearby.
 - **Page numbers.** `Earth.HeightHash(x, z)` is 0 for a page that isn't there or whose heights are all untouched (feet make pages that
   change no height). A page the host lacks is sent as `Earth.Untouched` for every cell. `Earth.TrySetHeights` refuses a page of the
   wrong size, off the map, or with a height that is no sane number.

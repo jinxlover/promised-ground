@@ -34,7 +34,7 @@ public sealed partial class BattleSim
         set
         {
             _online = value; _farShown = value is null ? null : new SideShown(_b.Length, IWar.MostBuildings + 128); _groundBook = value is null ? null : new GroundBook(); ListenToGround(value is not null);
-            if (value is not null) { _on = 0; LetGoUnless(Side.Humans); }
+            if (value is not null) { _on = 0; LetGoUnless(Side.Humans); if (_farGone) PersonBack(value.Far); } // a war saved while the far person was away (a Resume): they are back, the side is theirs again
         }
     }
 
@@ -111,6 +111,7 @@ public sealed partial class BattleSim
             case OrderKind.Follow: return OwnGroup(side, o.Group) && (o.What == -1 || OwnGroup(side, o.What));
             case OrderKind.Join: return OwnGroup(side, o.Group) && OwnGroup(side, o.What);
             case OrderKind.Post: return OwnGroup(side, o.Group) && o.What >= 0 && o.What < 1024;
+            case OrderKind.Move or OrderKind.Stop or OrderKind.Hold or OrderKind.Reverse or OrderKind.Face or OrderKind.Unload when o.Group == -1 && o.Man != -1: return true; // one vehicle by its body (TruckOrder, VehicleOrder): Man was checked above
             default: return OwnGroup(side, o.Group); // every squad, battery and vehicle order: Group is one of the side's groups
         }
     }

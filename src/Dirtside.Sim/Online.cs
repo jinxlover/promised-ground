@@ -83,7 +83,20 @@ public sealed class GroundBook
     /// <summary>Lets out every held change the test says is watched now, in the order they were made (the rules only, once a tick at most).</summary>
     internal void Release(Func<float, float, bool> watched)
     {
-        var k = 0; for (var i = 0; i < _heldN; i++) { var op = _held[(_heldAt + i) & (MostHeld - 1)]; if (watched(op.X, op.Z)) Add(op); else _held[(_heldAt + k++) & (MostHeld - 1)] = op; } _heldN = k;
+        var k = 0; for (var i = 0; i < _heldN; i++) { var op = _held[(_heldAt + i) & (MostHeld - 1)]; if (watched(op.X, op.Z) && !(op.Kind == GroundOpKind.Settle && WaitsOn(op, k))) Add(op); else _held[(_heldAt + k++) & (MostHeld - 1)] = op; } _heldN = k;
+    }
+    /// <summary>v0.3 (mp-sim): a slump that waited (Settle) must go out after the crater whose slump it is (a Crater with Flags 1): while such a crater is held within reach, so is the
+    /// slump, or the guest would slump first and the crater after it would slump nothing.</summary>
+    internal bool WaitsForCrater(in GroundOp settle) => WaitsOn(settle, _heldN);
+    /// <summary>Whether one of the first n held changes is a crater whose slump waited, within reach of this Settle.</summary>
+    private bool WaitsOn(in GroundOp settle, int n)
+    {
+        for (var i = 0; i < n; i++)
+        {
+            ref readonly var c = ref _held[(_heldAt + i) & (MostHeld - 1)]; if (c.Kind != GroundOpKind.Crater || (c.Flags & 1) == 0) continue;
+            float dx = c.X - settle.X, dz = c.Z - settle.Z, r = c.A + settle.A + 1; if (dx * dx + dz * dz < r * r) return true;
+        }
+        return false;
     }
     /// <summary>v0.3 (mp-sim): whether a held change of the heights lies within reach of this box (metres): the far side's ground there differs from the host's on purpose until it is let
     /// out, so a page whose height number differs there must not be sent (it would show what the fog hides). Reach: how far one change can reach from its X, Z.</summary>
