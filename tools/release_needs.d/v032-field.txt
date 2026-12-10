@@ -14,4 +14,3 @@ assets/anim/soldier_rifle_flare.wlanim
 assets/anim/soldier_gunner_flare.wlanim
 assets/anim/soldier_flame_flare.wlanim
 assets/anim/soldier_sergeant_flare.wlanim
-assets/ui/cards/building.land_mines.png
