@@ -18,7 +18,7 @@
   "match": {
     "readySeconds": 120, "rejoinSeconds": 300, "tokenHours": 12,
     "framesPerSecond": 10, "ticksPerFrame": 2, "bufferMs": 125, "bufferMostMs": 400, "sendQueueFrames": 20,
-    "pieceBytes": 262144, "frameMostBytes": 1048576, "framesPerSecondMost": 60, "pagesPerSecond": 8, "checksumSeconds": 5,
+    "pieceBytes": 262144, "frameMostBytes": 1048576, "framesPerSecondMost": 240, "pagesPerSecond": 8, "checksumSeconds": 5,
     "panelsPerSecond": 3, "farMetres": 600, "farEvery": 5,
     "ordersPerSecond": 20, "asksPerSecond": 30, "askCacheMs": 250,
     "reconnectSeconds": [1, 2, 3, 5, 10], "keepAliveSeconds": 15, "keepAliveTimeoutSeconds": 20,
