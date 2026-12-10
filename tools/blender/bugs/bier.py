@@ -102,11 +102,12 @@ def guard(cd, ax, nn, r, hw, phi, thick):
     return Surf(f, False)
 
 ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.4), "Run": dict(clip="run", speed=2.8), "Strike": dict(clip="strike", others=["strike_b"]), "Flinch": dict(clip="flinch"), "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"]),
-        "Burrow": dict(clip="burrow", hold=True), "Charge": dict(clip="charge", speed=3.2)}
+        "Burrow": dict(clip="burrow", hold=True), "Charge": dict(clip="charge", speed=4.5), "Brace": dict(clip="brace", hold=True), "Skid": dict(clip="skid"), "Stumble": dict(clip="stumble", hold=True)}   # v0.3.1 (v031-melee): the charge at kills.json speed, the brace, skid and stumble (melee.py)
 def clips(an, only):
     heavy.clips(an, (only or {"idle", "walk", "run", "strike", "strike_b", "flinch", "emerge", "work", "die", "die_b"}) - {"burrow", "charge"} or {"none"}, heavy.BIER)
     if not only or "burrow" in only: burrow(an)
     if not only or "charge" in only: charge(an)
+    import melee; melee.big(an, only, heavy.BIER, run_charge=False)   # v0.3.1 (v031-melee): brace, skid, stumble (melee.py)
     import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py)
 
 def burrow(an):
@@ -131,7 +132,8 @@ def charge(an):
     """v0.1.2: head down, the wedge forward, at a heavy run: it ploughs through what is in front of it. Long strides, the body low at the front.
     v0.1.6: the shield's lip skims the ground (it went a metre into it)."""
     from anim import Pose, feelers, jaws, mouth, plates, gait, check_planted, A
-    S = an.S; c = heavy.BIER; speed = 3.2; T = 1.40; duty = .55; lift = .11; n = round(T * 30) + 1; T = (n - 1) / 30; ph = dict(leg_l1=.0, leg_r2=.10, leg_r1=.5, leg_l2=.60)
+    S = an.S; c = heavy.BIER; speed = 4.5; T = 1.0; duty = .50;   # v0.3.1 (v031-melee): made again for kills.json charge speed 4.5
+    lift = .11; n = round(T * 30) + 1; T = (n - 1) / 30; ph = dict(leg_l1=.0, leg_r2=.10, leg_r1=.5, leg_l2=.60)
     drop = lambda u, p: (lambda x: np.exp(-5 * x) * np.sin(min(x * 2.2, 1) * np.pi))(((u + p) % .5) / .5)
     def f(t, u):
         P = Pose(an); w = lambda k, p=0.: np.sin(2 * np.pi * (k * u + p)); gait(an, P, u, speed, T, duty, ph, lift * S); d = drop(u, .02) - .15

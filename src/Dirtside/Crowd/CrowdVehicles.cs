@@ -110,6 +110,7 @@ public sealed partial class CrowdPart
             ref readonly var w = ref _wrecks[i]; var kind = (uint)w.Kind < (uint)_wreckKind.Length ? _wreckKind[(int)w.Kind] : -1; if (kind < 0) continue;
             var l = Interlocked.Increment(ref _loadCount) - 1; if (l >= _loads.Length) return;
             var at = new Vector3((float)(w.X - _c.OriginX), _wreckY[i], (float)(w.Z - _c.OriginZ)); var turn = Quaternion.Normalize(Tilt(_wreckUp[i]) * Facing(w.Yaw)); var own = Hash(w.Number, 1);
+            if ((w.Lies & 3) != 0 && WreckDrive(w.Kind) is { } dk) { var (off, roll) = TipPose(((w.Lies & 3) == 2 ? MathF.PI : MathF.PI / 2) * ((w.Lies & 0x80) != 0 ? -1 : 1), dk); at += Vector3.Transform(off, turn); turn = Quaternion.Normalize(turn * roll); } // v0.3.1 (v031-melee): it lies as it was rolled, on its side or roof
             _loads[l] = new CrowdPass.Body { Place = new Vector4(at, 1), Turn = turn, OldPlace = new Vector4(at, own), OldTurn = turn, Pose = new Vector4(0, 0, 0, 0.8f), OldPose = new Vector4(0, 0, 0, 1), Look = (uint)_kinds[kind].FirstLook };
             _loadKind[l] = kind;
         }

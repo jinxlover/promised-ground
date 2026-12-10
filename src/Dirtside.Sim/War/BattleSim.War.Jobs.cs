@@ -65,12 +65,13 @@ public sealed partial class BattleSim
     // ---- Vehicles: repaired by Engineers when no build or mend job waits in reach
 
     /// <summary>The truck place t holds a vehicle that is there and hurt.</summary>
-    private bool VehicleHurt(int t) { if ((uint)t >= TruckSlots) return false; ref var b = ref _b[FirstTruck + t]; return b.Act != Act.Dead && !b.Gone && b.Full > 0 && b.Hp < b.Full * 0.98f; }
+    private bool VehicleHurt(int t) { if ((uint)t >= TruckSlots) return false; ref var b = ref _b[FirstTruck + t]; return b.Act != Act.Dead && !b.Gone && b.Full > 0 && (b.Hp < b.Full * 0.98f || Righted(t)); } // v031-melee (plan 07 A.8): or lying on its side, to be righted
     private Vector2 VehicleAt(int t) { ref var b = ref _b[FirstTruck + t]; return new(b.X, b.Z); }
 
     /// <summary>The nearest hurt vehicle within team q's reach that no other team repairs. -1: none.</summary>
     private int ChooseVehicle(Squad q)
     {
+        var tipped = ChooseTipped(q); if (tipped >= 0) return tipped; // v031-melee: righting comes first among vehicle work (BattleSim.War.Tip.cs)
         var best = -1; var bd = float.MaxValue; var here = new Vector2(q.X, q.Z);
         for (var t = 0; t < TruckSlots; t++)
         {
@@ -100,7 +101,7 @@ public sealed partial class BattleSim
     /// <summary>A vehicle is mended by so many team-seconds; every 10 team-seconds cost builders.mendIron, as a building's do. One thread.</summary>
     private void MendVehicle(int t, float team)
     {
-        if (!VehicleHurt(t)) return; var bd = _d.Builders; ref var b = ref _b[FirstTruck + t];
+        if (!VehicleHurt(t)) return; if (Righted(t)) { RightBy(t, team); return; } /* v031-melee: righting first, then repairs */ var bd = _d.Builders; ref var b = ref _b[FirstTruck + t];
         if (_vehicleMended[t] <= 0) { if (bd.MendIron > 0 && !Pay(Side.Humans, new Cost(bd.MendIron, 0, 0, 0))) return; _vehicleMended[t] = 10; }
         _vehicleMended[t] -= team; b.Hp = MathF.Min(b.Full, b.Hp + bd.Mend * team);
     }

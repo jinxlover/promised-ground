@@ -42,7 +42,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     /// <summary>v0.2: views listed this frame: all of them when the cascades are drawn, the camera's alone with rays (FrameInfo.Cascaded).</summary>
     private int _views = Views;
     private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly MeshPass _materials; private readonly CrowdKind[] _kinds; private readonly Level[][] _levels;
-    private readonly GpuBuffer? _points, _skins, _indices, _rows, _looks, _paint; private readonly PaintMasks? _masks; private readonly int[] _maskOf; private readonly int[] _trackRow; private readonly UploadBuffer _bodies, _visible, _uniform; /* v0.2 (frames): written here, copied to the card at the submit */ private readonly DescriptorSets? _set;
+    private readonly GpuBuffer? _points, _skins, _indices, _rows, _looks, _paint; private readonly PaintMasks? _masks; private readonly int[] _maskOf; private readonly int[] _trackRow; private readonly UploadBuffer _bodies, _visible, _uniform; /* v0.2 (frames): written here, copied to the card at the submit */ private readonly UploadBuffer? _liveRows; /* v0.3.1 (v031-melee): the live ragdolls' and stills' poses (Anim/RagdollLive.cs LiveRows) */ private readonly DescriptorSets? _set;
     private readonly VkPipelineLayout _colourLayout, _depthLayout; private readonly VkPipeline _colour, _colourTwoSided, _shadow, _velocity, _velocityTwoSided;
 
     // This frame. _seen[i * Views + v] = key of body i in view v (kind * 3 + level), 0xFFFF unseen.
@@ -62,6 +62,14 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     /// <summary>RT: this frame's bodies into the scene, after <see cref="Finish"/> (FrameRenderer asks every caster).</summary>
     public void AddRays(Dirtside.Render.Rt.RayScene scene, in FrameInfo frame) { if (_rt is not null && Rays is not null) _rt.Emit(scene, _rayBody, _rayKey, Math.Min(_count, _rayKey.Length)); }
 
+    /// <summary>v0.3.1 (v031-melee, plan 07 D.2): live frames <paramref name="first"/> .. + <paramref name="count"/> of LiveRows go to the card at this frame's submit.</summary>
+    public void LiveUpload(int first, int count)
+    {
+        if (_liveRows is null || count <= 0 || first < 0) return; var stride = Dirtside.Anim.LiveRows.Stride; var data = Dirtside.Anim.LiveRows.Data; long from = (long)first * stride * 16, bytes = (long)count * stride * 16;
+        if (from + bytes > _liveRows.Capacity || ((long)first + count) * stride > data.Length) return;
+        fixed (Vector4* src = &data[first * stride]) Buffer.MemoryCopy(src, _liveRows.Data + from, _liveRows.Capacity - from, bytes); _liveRows.Flush(from, bytes);
+    }
+
     public long ShadowVersion { get; set; }
     /// <summary>v0.1.2 bugart: the bugs' night glow dots this frame (crowd.frag): rgb the glow (planet.json look bugGlow x day.bugGlow x the night), w the seconds a dead
     /// bug's dots take to fade (day.bugFade). Zero: no dots. Set each frame by the crowd (Crowd/BugGlow.cs).</summary>
@@ -74,7 +82,8 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     /// <summary>Last frame, per view (0 camera, 1.. cascades): bodies and triangles.</summary>
     public readonly (int Bodies, long Triangles)[] Drawn = new (int, long)[Views];
 
-    public CrowdPass(GpuContext gpu, FrameLighting frame, MeshPass materials, CrowdKind[] kinds, Quality quality, Action<string> say)
+    /// <param name="liveFrames">v0.3.1 (v031-melee, plan 07 D.2): frames of live ragdoll and still poses the card holds (LiveRows.Frames), binding 7.</param>
+    public CrowdPass(GpuContext gpu, FrameLighting frame, MeshPass materials, CrowdKind[] kinds, Quality quality, Action<string> say, int liveFrames = 1)
     {
         _gpu = gpu; _frame = frame; _materials = materials; _kinds = kinds; Detail = quality.Name switch { "high" => 0.7f, "low" => 0.22f, _ => 0.30f };
         _bodies = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit); _visible = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit); _uniform = new UploadBuffer(gpu, VkBufferUsageFlags.UniformBufferBit);
@@ -123,10 +132,12 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
             _masks = new PaintMasks(gpu, [.. painted.Select(p => p.Masks)]); _paint = GpuBuffer.CreateStatic<Vector4>(gpu, table, VkBufferUsageFlags.StorageBufferBit);
 
             const VkShaderStageFlags both = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
-            _set = new DescriptorSets(gpu, [new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.UniformBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.CombinedImageSampler, 1, both)]);
+            _set = new DescriptorSets(gpu, [new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.UniformBuffer, 1, both), new(VkDescriptorType.StorageBuffer, 1, both), new(VkDescriptorType.CombinedImageSampler, 1, both), new(VkDescriptorType.StorageBuffer, 1, both)]); // v0.3.1 (v031-melee): 7, the live rows
             _set.WriteBuffer(0, 5, VkDescriptorType.StorageBuffer, _paint.Buffer, new ByteSize64((ulong)(table.Length * 16L))); _set.WriteSampled(0, 6, _masks.View, _masks.Sampler, Texture.Layout);
             _set.WriteBuffer(0, 2, VkDescriptorType.StorageBuffer, _rows.Buffer, new ByteSize64((ulong)(rows.Count * 16L))); _set.WriteBuffer(0, 3, VkDescriptorType.StorageBuffer, _looks.Buffer, new ByteSize64((ulong)(looks.Count * 16L)));
             _uniform.Ensure(sizeof(FrameData)); _set.WriteUniform(0, 4, _uniform.Buffer, new ByteSize64((ulong)sizeof(FrameData))); Room(4096);
+            var liveBytes = (long)Math.Max(1, liveFrames) * Dirtside.Anim.LiveRows.Stride * 16; _liveRows = new UploadBuffer(gpu, liveBytes, VkBufferUsageFlags.StorageBufferBit); new Span<byte>(_liveRows.Data, (int)liveBytes).Clear(); _liveRows.Flush(liveBytes);
+            _set.WriteBuffer(0, 7, VkDescriptorType.StorageBuffer, _liveRows.Buffer, new ByteSize64((ulong)liveBytes)); // v0.3.1 (v031-melee): live ragdolls (crowd_common.glsl binding 7)
             var push = new VkPushConstantRange { StageFlags = both, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() }; var device = gpu.Device;
             _colourLayout = device.CreatePipelineLayout([frame.Layout, materials.MaterialSets.Layout, _set.Layout], [push], null); _depthLayout = device.CreatePipelineLayout([_set.Layout], [push], null);
             VkPipeline Colour(VkCullModeFlags cull) => Pipelines.CreateGraphics(gpu, _colourLayout, "crowd.vert", "crowd.frag", Input(false), SceneTargets.ColorFormat, SceneTargets.DepthFormat, cull, GraphicsOptions.TestOnly);
@@ -352,6 +363,6 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
         foreach (var p in new[] { _shadow, _velocityTwoSided, _velocity, _colourTwoSided, _colour }) if (!p.IsNull()) _gpu.Device.DestroyPipeline(p, null);
         if (!_depthLayout.IsNull()) _gpu.Device.DestroyPipelineLayout(_depthLayout, null);
         if (!_colourLayout.IsNull()) _gpu.Device.DestroyPipelineLayout(_colourLayout, null);
-        _rt?.Dispose(); /* RT */ _set?.Dispose(); _bodies.Dispose(); _visible.Dispose(); _uniform.Dispose(); foreach (var b in new[] { _points, _skins, _indices, _rows, _looks, _paint }) b?.Dispose(); _masks?.Dispose();
+        _rt?.Dispose(); /* RT */ _set?.Dispose(); _liveRows?.Dispose(); _bodies.Dispose(); _visible.Dispose(); _uniform.Dispose(); foreach (var b in new[] { _points, _skins, _indices, _rows, _looks, _paint }) b?.Dispose(); _masks?.Dispose();
     }
 }

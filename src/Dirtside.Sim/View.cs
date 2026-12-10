@@ -45,6 +45,8 @@ public enum BodyJob : byte
 {
     None, Idle, Walking, Running, Fighting, Crew, Carrying, Digging, Building, Mending, FetchingCrate, CarryingCrate, Runner, Rescuing, Treating, Entrenching, Boarding, Riding, Driving,
     Towing, Dragging, Clearing, HoldingWindow, CoveringLeft, CoveringRight, WatchingRear, Reloading, PullingBack, FellBack, TakingFromDead, GoingHome, Waiting, Stuck,
+    // ---- v0.3.1, v031-melee (plan 07 B.3), appended: walking to a crate, depot or the ship for a new weapon after a Biter snapped his.
+    ReArming,
 }
 
 /// <summary>Build 5 (item 2): the pose a man keeps out of cover until his next order. In cover the cover decides. Poses change how well he aims and how hard he is to hit (men track).</summary>

@@ -82,8 +82,10 @@ public sealed partial class BattleSim
     private void Armed(int t, Squad q)
     {
         var w = _w!; var a = _d.RocketTruck; ref var r = ref w.Rides[t]; var truck = FirstTruck + t; ref var b = ref _b[truck];
-        for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (!m.Able || m.Broken || m.Riding) continue; float mx = m.X - b.X, mz = m.Z - b.Z; if (mx * mx + mz * mz > 15 * 15) continue; m.Riding = true; m.Carrier = truck; Do(ref m, Act.Ride); }
+        var tipped = Tipped(truck); // v031-melee (plan 07 A.8): rolled over: its crew wait off it, and it neither drives nor fires until it is righted
+        for (var i = q.First; i < q.First + q.Count && !tipped; i++) { ref var m = ref _b[i]; if (!m.Able || m.Broken || m.Riding || m.Killer != 0 || m.KnockUntil != 0 || m.Air > 0 || m.VY != 0) continue; float mx = m.X - b.X, mz = m.Z - b.Z; if (mx * mx + mz * mz > 15 * 15) continue; m.Riding = true; m.Carrier = truck; Do(ref m, Act.Ride); }
         if (q.Able == 0) { Out(t); Kill(truck, Vector3.Zero, 0, 0); return; } // v0.1.1 (item 3): nobody left to man it: a wreck, as the howitzer tank
+        if (tipped) { r.Mission = r.Rippling = false; Stand(truck, ref b); return; }
         if (Steered(truck)) { r.Shells = 0; return; } // the hands drive it (BattleSim.Steer.cs)
         var going = q.Order is Order.Reinforce or Order.Counter or Order.FallBack; float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz);
         if (going && left < 8) { q.Order = Order.Hold; q.Since = _tick; going = false; }
@@ -157,7 +159,7 @@ public sealed partial class BattleSim
         var w = _w!; var first = FirstTruck; var a = _d.RocketTruck; var motor = SalvoMotor;
         for (var t = 0; t < TruckSlots; t++)
         {
-            ref var r = ref w.Rides[t]; if (!r.Armed || r.Lift == Lift.None) continue; var i = first + t; ref var b = ref _b[i]; if (!b.Able) continue;
+            ref var r = ref w.Rides[t]; if (!r.Armed || r.Lift == Lift.None) continue; var i = first + t; ref var b = ref _b[i]; if (!b.Able) continue; if (Tipped(i)) { r.Rippling = false; continue; } // v031-melee: on its side, its rack waits
             if (!float.IsFinite(r.AimYaw)) r.AimYaw = 0; if (!float.IsFinite(r.AimPitch)) r.AimPitch = a.FireLeast;
             if (r.Legs != 0 && float.IsFinite(r.TurnTo)) { b.Yaw = r.TurnTo; b.VX = b.VZ = 0; } // its legs are on the ground: nothing shoves or turns it
             var moving = b.VX * b.VX + b.VZ * b.VZ > 0.04f; if (moving) r.StillSince = _tick; r.Cool = MathF.Max(0, r.Cool - Dt);

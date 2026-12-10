@@ -34,7 +34,7 @@ public sealed partial class BattleSim
 
     private int FirstTruck => _squads[Infantry + _tubes.Length].First;
     /// <summary>A truck that may be taken for a squad: there, whole and empty. (Whoever gives trucks work may be stricter.)</summary>
-    private bool CanLift(int truck) => _b[truck].Able && _b[truck].Role == Role.Driver && _b[truck].Load == 0 && _w!.Rides[truck - FirstTruck].Lift == Lift.None;
+    private bool CanLift(int truck) => _b[truck].Able && _b[truck].Role == Role.Driver && _b[truck].Load == 0 && _w!.Rides[truck - FirstTruck].Lift == Lift.None && !Tipped(truck); // v031-melee: never one on its side
     private Lift LiftOf(Squad q) => q.Truck < 0 || _w is null ? Lift.None : _w.Rides[q.Truck - FirstTruck].Lift;
     private float Wheels(in Body b) => _d.Kinds[b.Kind].Run * (1 + _d.March.RoadFaster * _w!.Ways.Road(b.X, b.Z));
 

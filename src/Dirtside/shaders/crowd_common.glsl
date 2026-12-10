@@ -20,6 +20,10 @@ layout(std430, set = CROWD_SET, binding = 1) readonly buffer CrowdVisible { uint
 // Three rows per joint per baked frame: dot(row, vec4(p, 1)) is a coordinate of the posed point.
 layout(std430, set = CROWD_SET, binding = 2) readonly buffer CrowdRows { vec4 crowdRows[]; };
 layout(std430, set = CROWD_SET, binding = 3) readonly buffer CrowdLooks { vec4 crowdLooks[]; }; // shell + roughness, wear + metal
+// v0.3.1 (v031-melee, plan 07 D.2): the live ragdolls' poses and the stills of the dead (Anim/RagdollLive.cs LiveRows), in the men's own frame like the clip rows. A body whose frame is
+// below 0 reads live frame (-frame - 1) here, CROWD_LIVE_STRIDE rows apart (64 joints of three rows).
+layout(std430, set = CROWD_SET, binding = 7) readonly buffer CrowdLive { vec4 crowdLive[]; };
+#define CROWD_LIVE_STRIDE 192
 layout(std140, set = CROWD_SET, binding = 4) uniform CrowdFrame
 {
     mat4 viewProjNoJitter;
@@ -51,6 +55,21 @@ layout(location = 3) in uint inPart;
 
 void crowdAdd(inout mat3x4 m, int frame, float w)
 {
+    if (frame < 0)
+    {
+        int live = (-frame - 1) * CROWD_LIVE_STRIDE;
+        for (int i = 0; i < 4; i++)
+        {
+            float k = inWeights[i] * w;
+            if (k <= 0.0)
+                break;
+            int o = live + int(inJoints[i]) * 3;
+            m[0] += crowdLive[o] * k;
+            m[1] += crowdLive[o + 1] * k;
+            m[2] += crowdLive[o + 2] * k;
+        }
+        return;
+    }
     int base = pc.kind.x + frame * pc.kind.y * 3;
     for (int i = 0; i < 4; i++)
     {
@@ -70,16 +89,16 @@ mat3x4 crowdPose(vec3 pose)
     mat3x4 m = mat3x4(0.0);
     if (pc.kind.z == 0)
     {
-        crowdAdd(m, int((pose.z > 0.5 ? pose.y : pose.x) + 0.5), 1.0);
+        crowdAdd(m, int(floor((pose.z > 0.5 ? pose.y : pose.x) + 0.5)), 1.0); // floor: a live frame is below 0
         return m;
     }
-    int f = int(pose.x);
+    int f = int(floor(pose.x));
     float t = pose.x - float(f), now = 1.0 - pose.z;
     crowdAdd(m, f, (1.0 - t) * now);
     if (t > 0.0)
         crowdAdd(m, f + 1, t * now);
     if (pose.z > 0.0)
-        crowdAdd(m, int(pose.y + 0.5), pose.z);
+        crowdAdd(m, int(floor(pose.y + 0.5)), pose.z);
     return m;
 }
 

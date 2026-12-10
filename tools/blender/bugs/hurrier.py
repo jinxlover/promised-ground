@@ -31,8 +31,8 @@ def build():
     finish.gore(B); B.finish = lambda atlas, size, root_: finish.write(B, atlas, size, root_, ACTS, 1.35, .6, {"load": "plate_3", "mouth": "head"}); return B
 
 # ---------------------------------------------------------------- movement
-ACTS = {"Climb": dict(clip="climb"), "Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.6), "Run": dict(clip="run", speed=5.0), "Strike": dict(clip="strike", others=["strike_b"]), "Flinch": dict(clip="flinch"),
-        "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
+ACTS = {"Climb": dict(clip="climb"), "Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.6), "Run": dict(clip="run", speed=5.0), "Strike": dict(clip="strike_hook", others=["strike_chop", "strike_stab"]), "Flinch": dict(clip="flinch"),
+        "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"]), "Ready": dict(clip="ready", hold=True)}   # v0.3.1 (v031-melee): the cocked scythes and three strikes of their own (melee.py)
 def clips(an, only, run=5.0, low=1.0):
     from anim import Pose, feelers, jaws, mouth, plates, gait, check_planted, key, swing, TAU, LEGS, A, ss
     do = lambda n: not only or n in only; S = np.sin; z3 = np.zeros(3)
@@ -115,6 +115,7 @@ def clips(an, only, run=5.0, low=1.0):
             return P
         an.clip("die_b", 58, f, False, ground=(.40, .60))
     if do("climb"): import climb; climb.clip(an)   # v0.1.2 (rooms W4): up a wall to a window (climb.py)
+    if an.B.name == "bug_hurrier": import melee; melee.small(an, only)   # v0.3.1 (v031-melee): ready and its own strikes (melee.py)
     if an.B.name == "bug_hurrier": import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py); the small workers have their own
 def rvm(v):
     from anim import rv

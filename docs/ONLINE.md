@@ -239,7 +239,7 @@ each: varint building, list `StoreNow`, list `QueueNow`; the guest's own buildin
 26 Vehicles; 27 Heard; 28 Groups; 29 GroupMore (u16 n, each: varint group, `FireNow`, varint n and orders as in frame 6, list
 `PostGuess` (going), varint n and zigzag ints (band); the guest's own groups that have any); 30 Nests; 31 BugPlaces; 32 Lessons;
 33 NestShells. v0.3.1: the records grow by the packer: `BugNow` (in Head) gains Regroups, RegroupFrom, RegroupTo, RegroupX, RegroupZ; `NestNow`
-gains Joining, Chrisms, ChrismsComing; `WreckView` gains Lies (0 wheels, 1 side, 2 roof). The Hive's thoughts (`CopyThoughts`) are never sent. Fog, past what `ViewFrom(far)` already hides: Groups holds the
+gains Joining, Chrisms, ChrismsComing; `WreckView` gains Lies (0 wheels, 1 side, 2 roof; v031-melee: + 0x80 when it rolled to its left, so the guest turns it the same way). The Hive's thoughts (`CopyThoughts`) are never sent. Fog, past what `ViewFrom(far)` already hides: Groups holds the
 guest's own groups, and the other side's only where it watches them now, their ToX, ToZ set to where they stand; when the guest
 plays the bugs, AideLines, Research, Doomed and Vehicles are empty, Lifts only where it watches, Lights only known ones or where
 the tower or its pool is watched, Influence only circles round a work it knows or watches. When a frame would be over
@@ -249,7 +249,7 @@ the tower or its pool is watched, Influence only circles round a work it knows o
 1 Act (u8); 2 Place (i32 x, i32 z, millimetres); 3 Lift (f32); 4 Yaw (f32 yaw, f32 aimYaw); 5 Velocity (f16 x, f16 y); 6 ActTime
 (f32; sent when it is more than 0.05 s from what the guest's own count gives); 7 Health (f16); 8 Parts (u16); 9 Load (u16 item,
 u16 amount); 10 Carrier (i32 carrier, i32 within); 11 Where (u8 where, i32 by); 12 Flags (u8: 1 asleep, 2 broken; u8 pose); 13 AimPitch
-(f32; NaN allowed); 14 Rack (u8 rockets, u8 legs); 15 Job (u8 job, u16 jobOf); 16 Move (u8 move, i32 killer); 17 Wheel (f16 steer,
+(f32; NaN allowed); 14 Rack (u8 rockets, u8 legs); 15 Job (u8 job, u16 jobOf; v0.3.1 v031-melee: job up to ReArming); 16 Move (u8 move, i32 killer); 17 Wheel (f16 steer,
 f16 slip); 18 Charge (u8; v0.3.1: also a Medbug's sac); 19 Group (i32, `GroupOf`); v0.3.1: 20 Tip (f32, a vehicle's roll, radians); 21 Grow (u8 part + 1, u8
 0..255: a lost part a Medbug grows back). v0.3.1: Ident also carries i32 born (`BodyView.Born`, the body's first id; the picture hashes its look by it).
 

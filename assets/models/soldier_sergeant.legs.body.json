@@ -265,11 +265,24 @@
   "thrown_right",
   "thrown_spin",
   "thrown_skid",
+  "thrown_charge_left",
+  "thrown_charge_right",
+  "thrown_charge_left_hard",
+  "thrown_charge_right_hard",
+  "thrown_under",
+  "thrown_tip_forward",
+  "thrown_tip_back",
+  "thrown_tip_forward_hard",
+  "thrown_tip_back_hard",
   "up_from_back",
   "up_from_stomach",
   "kneel_body",
   "hand_over",
-  "crew_lay_seat"
+  "crew_lay_seat",
+  "wounded_arm",
+  "wounded_leg",
+  "unarmed_idle",
+  "unarmed_run"
  ],
  "_": "Build 5 (fp W1): soldier_sergeant's body below the eye, without its head, cut by tools/blender/humans/build_fp.py. It plays soldier_sergeant's clips and wears soldier_sergeant's textures (CrowdKind.ViewOf); keep it the same as soldier_sergeant.body.json."
 }

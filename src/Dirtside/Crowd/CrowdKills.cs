@@ -41,7 +41,7 @@ public sealed partial class CrowdPart
         {
             var human = _kinds[k].Human; var extra = k < _heap || human ? _kinds[k].Source.Extra : null; // v0.1.5: the kinds of soldier loaded after the heap play their kill clips too
             _killClip[k] = [.. moves.Select(m => extra is not null && extra.TryGetValue((human ? "killed_" : "kill_") + m.Name, out var c) ? c : -1)];
-            _knockClip[k] = [.. KillClips.Knocked.Select((n, w) => extra is not null && human && extra.TryGetValue(n, out var c) ? c : human && w < _thrownClip[k].Length ? _thrownClip[k][w] : -1)]; // until the humans track's knocked clips: the baked thrown fall the same way
+            _knockClip[k] = [.. KillClips.Knocked.Select((n, w) => extra is not null && human && extra.TryGetValue(n, out var c) ? c : human && w < 4 && w < _thrownClip[k].Length ? _thrownClip[k][w] : human && w >= 4 && extra is not null && extra.TryGetValue(KillClips.Knocked[w is 4 ? 1 : w is 5 ? 2 : 3], out var near) ? near : -1)]; // v0.3.1: an under or a dive with no clip of its own plays the nearest knock // until the humans track's knocked clips: the baked thrown fall the same way
             var names = _kinds[k].PartNames; for (var p = 0; p < Math.Min(16, names.Length); p++) if (names[p] is "leg_l" or "leg_r") _legBits[k] |= 1 << p;
         }
     }
@@ -61,7 +61,7 @@ public sealed partial class CrowdPart
             if (dead && b.Killer < 0 && s.ThrownClip != 255) return false; // let go and flying: the thrown fall
             clip = _killClip[k][mv - 1];
         }
-        else if (mv - KillClips.KnockBase is var way and >= 0 && way < 4 && !dead) clip = _knockClip[k][way];
+        else if (mv - KillClips.KnockBase is var way and >= 0 && way < _knockClip[k].Length && !dead) clip = _knockClip[k][way]; // v0.3.1: ways 4-6 too (under, dives)
         if (clip < 0) return false; play = new CrowdKind.Play((byte)clip, 0, true); return true;
     }
 

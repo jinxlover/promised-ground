@@ -34,6 +34,21 @@
    "others": [
     "die_b"
    ]
+  },
+  "Charge": {
+   "clip": "charge",
+   "speed": 5.0
+  },
+  "Brace": {
+   "clip": "brace",
+   "hold": true
+  },
+  "Skid": {
+   "clip": "skid"
+  },
+  "Stumble": {
+   "clip": "stumble",
+   "hold": true
   }
  },
  "parts": [

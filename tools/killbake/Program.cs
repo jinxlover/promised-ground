@@ -63,6 +63,11 @@ public static class KillBake
         ["mason_scoop"] = ([("Hips", "grip_l"), ("Spine2", "grip_r")], []), ["biter_snip"] = ([("LeftForeArm", "jaw")], []), ["biter_hock"] = ([("LeftLeg", "jaw")], []), ["biter_drag"] = ([("Spine2", "jaw")], []),
         ["guard_crush"] = ([("Spine2", "grip_l")], [("head", 0.45f)]), ["guard_toss"] = ([("Hips", "grip_l"), ("Spine2", "grip_r")], []), ["guard_jaws"] = ([("Spine2", "jaw")], []),
         ["guard_gore"] = ([("Spine2", "grip_l")], [("head", 0.4f)]),
+        // v0.3.1 (v031-melee, plan 07 A.7, B.4): the big bugs' mauls (the jaws take him; a foreleg pins him for the rend) and the small bugs' packs (each partner's own grip, from its
+        // spot beside the main bug: kills.json partnerAhead/Aside, partner2Ahead/Aside, where the rules walk it).
+        ["tunnel_maul"] = ([("Spine2", "jaw"), ("Hips", "grip_l")], []), ["tunnel_rend"] = ([("Hips", "grip_l"), ("Spine2", "jaw")], [("leg_l1_d", 0.45f)]),
+        ["shield_maul"] = ([("Hips", "grip_l"), ("Spine2", "grip_r")], [("arm_r_c", 0.35f)]), ["guard_maul"] = ([("Spine2", "jaw"), ("Hips", "grip_l")], []),
+        ["blade_pack"] = ([("LeftForeArm", "grip_l"), ("RightForeArm", "partner"), ("LeftLeg", "partner2")], []), ["biter_pair"] = ([("Spine2", "jaw"), ("Hips", "partner")], []),
     };
 
     public static string Bone(string part) => part switch { "arm" or "arm_l" => "LeftArm", "arm_r" => "RightArm", "leg" or "leg_l" => "LeftUpLeg", "leg_r" => "RightUpLeg", "head" => "Neck", "halves" => "Spine", _ => "" };
@@ -95,7 +100,15 @@ public static class KillBake
         var pins = new List<RagdollPin>();
         foreach (var (bone, socket) in way.Pins)
         {
-            if (socket == "partner") { pins.Add(new RagdollPin(bone, t => { var g = Mine(Socket("grip_l", t)); return new Vector3(-g.X * 1.2f, g.Y, -g.Z * 1.2f) + new Vector3(-0.6f * Math.Clamp((t - grip) / MathF.Max(0.1f, m.SaveWindow - grip), 0, 1), 0, 0); }, grip, release)); continue; } // the second Blade bug backs off the other way
+            if (socket is "partner" or "partner2")
+            {
+                // v0.3.1 (v031-melee, plan 07 B.4): a partner stands at its spot beside the main bug (kills.json, where the rules walk it), facing him, and plays the same clip: its own grip
+                // (the main's socket path turned to its place) holds him. A move with no spot keeps the old way: the second Blade bug backs off opposite the first.
+                var spot = socket == "partner" ? new Vector3(m.PartnerAhead, 0, m.PartnerAside) : new Vector3(m.Partner2Ahead, 0, m.Partner2Aside); var own = socket == "partner" ? "grip_l" : "grip_r";
+                if (spot.LengthSquared() < 1e-4f) { pins.Add(new RagdollPin(bone, t => { var g = Mine(Socket("grip_l", t)); return new Vector3(-g.X * 1.2f, g.Y, -g.Z * 1.2f) + new Vector3(-0.6f * Math.Clamp((t - grip) / MathF.Max(0.1f, m.SaveWindow - grip), 0, 1), 0, 0); }, grip, release)); continue; }
+                var face = MathF.Atan2(-(H.Z - spot.Z), H.X - spot.X); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, face); // its +X toward him
+                pins.Add(new RagdollPin(bone, t => Mine(spot + Vector3.Transform(Socket(own, t), turn)), grip, release)); continue;
+            }
             pins.Add(new RagdollPin(bone, t => Mine(Socket(socket, t)), grip, release));
         }
         var strikes = new List<RagdollObstacle>();
@@ -103,11 +116,12 @@ public static class KillBake
             strikes.Add(new RagdollObstacle(joint, [new ObstacleBox(Vector3.Zero, new Vector3(half), Quaternion.Identity)], t => { var j = JointAt(joint, t); var a = Mine(j.Translation); var r = Matrix4x4.CreateFromQuaternion(Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI) * Quaternion.CreateFromRotationMatrix(j)); r.Translation = a; return r; }, false, m.Length));
         var tears = new List<RagdollTear>();
         foreach (var (part, at) in (ReadOnlySpan<(string, float)>)[(m.Tear, m.TearAt), (m.Tear2, m.Tear2At)]) if (Bone(part) is { Length: > 0 } b) tears.Add(new RagdollTear(b, at, part != "halves"));
+        foreach (var bite in m.Bites ?? []) if (Bone(bite.Tear) is { Length: > 0 } b && !tears.Exists(x => x.Bone == b)) tears.Add(new RagdollTear(b, bite.At, bite.Tear != "halves")); // v0.3.1: a maul's bites, before the kill beat too
         // He stands on the ground under the bug (H.Y below his frame's origin); a man in a trench stands on its step, 1.2 m lower, in a trench 1.2 m wide across the bug's way.
         var feet = float.MaxValue; foreach (var v in mp) feet = MathF.Min(feet, v.Y); var trench = m.Victim == "trench" ? 1.2f : 0f; var down = new Vector3(0, -H.Y - trench - feet + 0.04f, 0);
         stance.Root += down; before.Root += down; var top = -H.Y; float Ground(float x, float z) => trench > 0 && MathF.Abs(x) < 0.6f ? top - trench - 0.04f : top - 0.04f + 0 * z;
         var fall = RagdollBake.Run(man, stance, before, dt, Vector3.Zero, Ground, m.Name.GetHashCode(StringComparison.Ordinal) & 0xFFFF, strikes, null, new RagdollHold(pins, tears, MathF.Min(m.SaveWindow, 0.5f), m.Length));
-        var frames = Math.Max(2, (int)MathF.Round(m.Length * Fps) + 1); var n = man.Names.Length; var pose = new Pose(n); var halves = m.Tear == "halves" || m.Tear2 == "halves";
+        var frames = Math.Max(2, (int)MathF.Round(m.Length * Fps) + 1); var n = man.Names.Length; var pose = new Pose(n); var halves = m.Tear == "halves" || m.Tear2 == "halves" || (m.Bites ?? []).Any(b => b.Tear == "halves"); var cut = MathF.Max(m.Tear == "halves" || m.Tear2 == "halves" ? MathF.Max(m.TearAt, m.Tear2At) : 0, (m.Bites ?? []).Where(b => b.Tear == "halves").Select(b => b.At).DefaultIfEmpty(0).Max());
         var spine = Array.IndexOf(man.Names, "Spine"); var spineBody = Array.FindIndex(Ragdoll.Bodies, d => d.Bone == "Spine"); var rest = man.RestLocalTranslation;
         AnimClip Clip(bool lower)
         {
@@ -116,7 +130,7 @@ public static class KillBake
             {
                 var t = f / Fps; fall.Sample(t, pose); var r = pose.Root;
                 // In two: the upper half's clip follows its own spine (its hips are drawn gone); the lower half's keeps the hips.
-                if (halves && !lower && spine > 0 && spineBody >= 0 && t >= MathF.Max(m.TearAt, m.Tear2At) - 1e-3f) r = fall.BodyPosition(Math.Min(fall.FrameCount - 1, (int)MathF.Round(t * fall.Rate)), spineBody) - Vector3.Transform(rest[spine], pose.Local[0]);
+                if (halves && !lower && spine > 0 && spineBody >= 0 && t >= cut - 1e-3f) r = fall.BodyPosition(Math.Min(fall.FrameCount - 1, (int)MathF.Round(t * fall.Rate)), spineBody) - Vector3.Transform(rest[spine], pose.Local[0]);
                 rootAt[f] = r; for (var k = 0; k < n; k++) local[f * n + k] = Quaternion.Normalize(pose.Local[k]);
             }
             return new AnimClip(lower ? "torn_lower" : "killed_" + m.Name, Fps, false, frames, (string[])man.Names.Clone(), rootAt, local) { Parents = (int[])man.Parents.Clone() };

@@ -49,8 +49,9 @@ def plug(B):
 
 DARK = {kk: ([v * .45 for v in a], b + .05, c, [v * .55 for v in d]) for kk, (a, b, c, d) in finish.LOOKS.items()}        # darker than any other bug, in every feed
 ACTS = {"Idle": dict(clip="idle"), "Walk": dict(clip="walk", speed=1.8), "Run": dict(clip="run", speed=4.2), "Strike": dict(clip="strike", others=["strike_b"]), "Flinch": dict(clip="flinch"),
-        "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"])}
+        "Emerge": dict(clip="emerge"), "Work": dict(clip="work"), "Dead": dict(clip="die", hold=True, others=["die_b"]), "Charge": dict(clip="charge", speed=5.0), "Brace": dict(clip="brace", hold=True), "Skid": dict(clip="skid"), "Stumble": dict(clip="stumble", hold=True)}   # v0.3.1 (v031-melee): charge, brace, skid, stumble (melee.py)
 HOW = dict(ts=1.2, walk=(1.8, .80, .62, .11), run=(4.2, .50, .42, .14), bob=.028, kind="claw", roll=1.1)
 def clips(an, only):
     heavy.clips(an, only, HOW)
+    import melee; melee.big(an, only, HOW)   # v0.3.1 (v031-melee): charge, brace, skid, stumble (melee.py)
     import kills; kills.clips(an, only)   # v0.1.2 (kills W3): its kill moves (kills.py)

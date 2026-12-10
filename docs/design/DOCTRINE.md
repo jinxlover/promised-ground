@@ -121,7 +121,7 @@ A human *player* may fight more carefully than this. The computer commander lean
 | **Porter, Nurse** | Drops its load and bolts, or stands over it and bites anyone |
 | **Censer, Crucible, Cask** | Empties itself at once, wherever it faces |
 | **Underminer** | Digs till it dies. Holes open anywhere |
-| **All** | Eat the dead where they lie. Carry nothing home. Ruin gardens, trails and each other |
+| **All** | Tear the dead apart where they lie. Carry nothing home. Ruin gardens, trails and each other |
 
 3. **Coming back:** when a link reaches them they calm in a few seconds, and go to help what they hurt. What they destroyed stays destroyed.
 

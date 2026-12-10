@@ -67,6 +67,8 @@ public sealed partial class CrowdKind
     /// <summary>v0.1.2 (B11): a soldier's crouched walk (Walk while his pose is Crouch; Walk itself is the upright walk), the fire and reload
     /// of each low stance (kneeling, prone), and the moves between stances (index: <see cref="IdleTable.Between"/>). Null when he has none.</summary>
     public Play? CrouchWalk { get; init; }
+    /// <summary>v0.3.1 (v031-melee, plan 07 D.3): lying with a torn arm or leg (clutching the shoulder, the thigh); standing and running with his weapon snapped (empty hands).</summary>
+    public Play? WoundedArm { get; init; } public Play? WoundedLeg { get; init; } public Play? UnarmedIdle { get; init; } public Play? UnarmedRun { get; init; }
     public Play? KneelFire { get; init; }
     public Play? KneelReload { get; init; }
     public Play? ProneFire { get; init; }
@@ -416,7 +418,7 @@ public sealed partial class CrowdKind
             {
                 Act.Run => [Act.Run, Act.Walk, Act.Idle], Act.Walk => [Act.Walk, Act.Run, Act.Idle], Act.Crawl or Act.Carry => [act, Act.Walk, Act.Run, Act.Idle], Act.Fire or Act.Reload or Act.TakeCover => [act, Act.Aim, Act.Idle],
                 Act.Fly => [act, Act.Run, Act.Idle], Act.Dead => [act], Act.Work => [act, Act.Strike, Act.Idle], Act.Dig => [act, Act.Work, Act.Strike, Act.Idle],
-                Act.Lift or Act.SetDown or Act.Feed => [act, Act.Lift, Act.Work, Act.Idle], Act.TeamCarry => [act, Act.Carry, Act.Walk, Act.Run, Act.Idle], Act.CrateLift => [act, Act.Lift, Act.Work, Act.Idle], Act.CrateLower => [act, Act.SetDown, Act.Lift, Act.Work, Act.Idle], Act.CrateCarry => [act, Act.TeamCarry, Act.Carry, Act.Walk, Act.Idle], /* v0.1.2 (crates W2): a crate team's lift, carry and lower until their own clips come (humans W5) */ Act.Drag => [act, Act.Walk, Act.Idle], /* v0.1.2 (artillery W2): a gun crew dragging its gun, until the humans track's "drag" clip comes */ Act.Stack => [act, Act.Aim, Act.Idle], Act.EnterRoom => [act, Act.Run, Act.Walk, Act.Idle], Act.WindowAim => [act, Act.TakeCover, Act.Aim, Act.Idle], Act.Ramp => [act, Act.Walk, Act.Run, Act.Idle], Act.Hand => [act, Act.Lift, Act.Work, Act.Idle], Act.Loot => [act, Act.Work, Act.Idle], /* v0.1.2 (Wave 5 join): the sergeant's hand over and kneel at a body, on hand_over and kneel_body */ Act.Climb => [act, Act.Run, Act.Walk, Act.Idle], Act.Lay or Act.Swab => [act, Act.Work, Act.Idle], Act.Load or Act.Pull => [act, Act.Lift, Act.Work, Act.Idle], Act.Ears => [act, Act.TakeCover, Act.Idle], /* v0.1.6 (crews): a gun's crew at work, on the crew_ clips */ /* v0.1.2 (rooms W4): stacked at a door, going in, under a window's sill, on a ramp, climbing a wall, until their own clips come (humans W5: stack_door, enter_room, window_aim, ramp; bugs: climb) */ _ => [act, Act.Idle], // v0.1.2 (economy W1): a labourer's lift, set-down, feed and team carry until their own clips come (humans W5)
+                Act.Lift or Act.SetDown or Act.Feed => [act, Act.Lift, Act.Work, Act.Idle], Act.TeamCarry => [act, Act.Carry, Act.Walk, Act.Run, Act.Idle], Act.CrateLift => [act, Act.Lift, Act.Work, Act.Idle], Act.CrateLower => [act, Act.SetDown, Act.Lift, Act.Work, Act.Idle], Act.CrateCarry => [act, Act.TeamCarry, Act.Carry, Act.Walk, Act.Idle], /* v0.1.2 (crates W2): a crate team's lift, carry and lower until their own clips come (humans W5) */ Act.Drag => [act, Act.Walk, Act.Idle], /* v0.1.2 (artillery W2): a gun crew dragging its gun, until the humans track's "drag" clip comes */ Act.Stack => [act, Act.Aim, Act.Idle], Act.EnterRoom => [act, Act.Run, Act.Walk, Act.Idle], Act.WindowAim => [act, Act.TakeCover, Act.Aim, Act.Idle], Act.Ramp => [act, Act.Walk, Act.Run, Act.Idle], Act.Hand => [act, Act.Lift, Act.Work, Act.Idle], Act.Loot => [act, Act.Work, Act.Idle], /* v0.1.2 (Wave 5 join): the sergeant's hand over and kneel at a body, on hand_over and kneel_body */ Act.Climb => [act, Act.Run, Act.Walk, Act.Idle], Act.Lay or Act.Swab => [act, Act.Work, Act.Idle], Act.Load or Act.Pull => [act, Act.Lift, Act.Work, Act.Idle], Act.Ears => [act, Act.TakeCover, Act.Idle], /* v0.1.6 (crews): a gun's crew at work, on the crew_ clips */ Act.Brace => [act, Act.Idle], Act.Skid => [act, Act.Run, Act.Idle], Act.Stumble => [act, Act.Flinch, Act.Idle], Act.Ready => [act, Act.Strike, Act.Idle], /* v0.3.1 (v031-melee, plan 07 D.1): a big bug's charge cue, skid and stumble; a small bug's cocked weapon */ /* v0.1.2 (rooms W4): stacked at a door, going in, under a window's sill, on a ramp, climbing a wall, until their own clips come (humans W5: stack_door, enter_room, window_aim, ramp; bugs: climb) */ _ => [act, Act.Idle], // v0.1.2 (economy W1): a labourer's lift, set-down, feed and team carry until their own clips come (humans W5)
             };
             acts[(int)act] = chain.Select(Own).FirstOrDefault(p => p.Length > 0) ?? (act == Act.Dead ? [] : [new Play((byte)(clips.Length - 1), 0, true)]);
         }
@@ -452,7 +454,7 @@ public sealed partial class CrowdKind
         {
             looks[i] = i < info.Looks.Count && source.Looks.TryGetValue(info.Looks[i], out var look) ? look : usual; if (source.Looks.Count > 0 && i < info.Looks.Count && !source.Looks.ContainsKey(info.Looks[i])) say($"{info.Name}: no look '{info.Looks[i]}' in its files, drawn plain");
         }
-        var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Poses = poses, CrouchWalk = Own_("crouch_walk", true), KneelFire = Own_("kneel_fire"), KneelReload = Own_("kneel_reload"), ProneFire = Own_("prone_fire"), ProneReload = Own_("prone_reload"), CarryIdle = Own_("carry_idle"), CarryIdleSack = Own_("carry_idle_sack"), CrateCarryIdle = Own_("crate_carry_idle"), BoardWait = Own_("board_wait"), RideAim = Own_("ride_aim"), RideFire = Own_("ride_fire"), SeatLay = Own_("crew_lay_seat"), Between = between, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
+        var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Poses = poses, CrouchWalk = Own_("crouch_walk", true), KneelFire = Own_("kneel_fire"), KneelReload = Own_("kneel_reload"), ProneFire = Own_("prone_fire"), ProneReload = Own_("prone_reload"), CarryIdle = Own_("carry_idle"), CarryIdleSack = Own_("carry_idle_sack"), CrateCarryIdle = Own_("crate_carry_idle"), BoardWait = Own_("board_wait"), RideAim = Own_("ride_aim"), RideFire = Own_("ride_fire"), SeatLay = Own_("crew_lay_seat"), WoundedArm = Own_("wounded_arm"), WoundedLeg = Own_("wounded_leg"), UnarmedIdle = Own_("unarmed_idle"), UnarmedRun = Own_("unarmed_run", true), Between = between, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
         kind.Bind = [.. bones.InverseBind.Select(m => Matrix4x4.Invert(m, out var b) ? b : Matrix4x4.Identity)]; kind.JointAt = [.. kind.Bind.Select(b => b.Translation)]; kind.PartNames = partNames; kind.PartJoint = partJoint;
         kind.RifleBit = Array.IndexOf(partNames, "rifle"); foreach (var p in source.Stowed) if (Array.IndexOf(partNames, p) is var b and >= 0 and < 16) kind.StowedAlways |= (ushort)(1 << b);
         if (source.Sockets.TryGetValue("load", out var socket)) kind.LoadJoint = Joint(socket);
@@ -463,15 +465,17 @@ public sealed partial class CrowdKind
     /// <summary>Where a point carried wholly by one joint is at a baked frame, in the body's own frame. RT: public, so the ray meshes' skinning is checked against it (Render/Rt/RtCrowd.cs).</summary>
     public static Vector3 Posed(Vector4[] rows, int joints, int frame, int joint, Vector3 p)
     {
+        if (frame < 0) return Dirtside.Anim.LiveRows.Posed(-frame - 1, joint, p); // v0.3.1 (v031-melee): a live ragdoll's or a still's pose (frames below 0)
         var o = (frame * joints + joint) * 3; var v = new Vector4(p, 1); return new Vector3(Vector4.Dot(v, rows[o]), Vector4.Dot(v, rows[o + 1]), Vector4.Dot(v, rows[o + 2]));
     }
 
     /// <summary>Where a bind-pose point carried by a joint is at a (fractional) baked frame, in the body's own frame.</summary>
-    public Vector3 At(float frame, int joint, Vector3 p) { var f = (int)frame; var a = Posed(Rows, Joints, f, joint, p); var t = frame - f; return t <= 0 ? a : Vector3.Lerp(a, Posed(Rows, Joints, f + 1, joint, p), t); }
+    public Vector3 At(float frame, int joint, Vector3 p) { var f = (int)MathF.Floor(frame); var a = Posed(Rows, Joints, f, joint, p); var t = frame - f; return t <= 0 ? a : Vector3.Lerp(a, Posed(Rows, Joints, f + 1, joint, p), t); }
 
     /// <summary>How a joint has turned since the bind pose at a baked frame.</summary>
     public Quaternion TurnOf(float frame, int joint)
     {
+        if (frame < -0.5f) return Dirtside.Anim.LiveRows.TurnOf(Dirtside.Anim.LiveRows.Decode(frame), joint); // v0.3.1 (v031-melee): a live ragdoll's or a still's pose
         var o = ((int)frame * Joints + joint) * 3; var (a, b, c) = (Rows[o], Rows[o + 1], Rows[o + 2]); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new Matrix4x4(a.X, b.X, c.X, 0, a.Y, b.Y, c.Y, 0, a.Z, b.Z, c.Z, 0, 0, 0, 0, 1)));
     }
 }
@@ -730,8 +734,12 @@ public static class KillClips
 {
     /// <summary>The moves in kills.json order (the rules' Move - 1).</summary>
     public static readonly Dirtside.Sim.Battle.BattleData.KillMove[] Moves = Dirtside.Sim.Battle.BattleData.Load().Kills.Moves ?? [];
-    /// <summary>The ways a knocked man flies, as the rules number them (Move - KnockBase): back, forward, left, right.</summary>
-    public static readonly string[] Knocked = ["knocked_back", "knocked_forward", "knocked_left", "knocked_right"];
+    /// <summary>The ways a knocked man flies, as the rules number them (Move - KnockBase): back, forward, left, right, under, dive left, dive right.</summary>
+    public static readonly string[] Knocked = ["knocked_back", "knocked_forward", "knocked_left", "knocked_right", /* v0.3.1 (v031-melee, plan 07 A.3-A.4): under a charge's feet; diving clear to his left, to his right */ "knocked_under", "dive_left", "dive_right"];
+    /// <summary>v0.3.1 (v031-melee): the knock ways that leave him on his face (he gets up from his stomach): forward, under, both dives.</summary>
+    public static bool OnFace(int way) => way is 1 or 4 or 5 or 6;
+    /// <summary>v0.3.1 (v031-melee): a dive clear of a charge (the dive clips play; never a live ragdoll).</summary>
+    public static bool Dive(int way) => way is 5 or 6;
     /// <summary>Every man's clip by name: one for each move, the four knocks, and the lower half.</summary>
     public static readonly string[] Men = [.. Moves.Select(m => "killed_" + m.Name), .. Knocked, "torn_lower"];
     /// <summary>A bug kind's own kill clips ("kill_&lt;move&gt;"), in kills.json order.</summary>

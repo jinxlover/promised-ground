@@ -179,7 +179,7 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 | **T** on a Sower or a Construction Vehicle | Section 1b |
 | A truck, Sower or Construction Vehicle hurt | Thin grey smoke over it, thicker when nearly dead; a new wreck smokes black for about a minute |
 
-**First person:** the commander's side panels, build bar and map hide; **T** back to commanding brings them back. **C while sprinting** slides. (Not in yet: the launcher's tube in your hands, and first-person arms for anyone but the rifleman: the others use their own body's arms.)
+**First person:** the commander's side panels, build bar and map hide; **T** back to commanding brings them back. **C while sprinting** slides. v0.3.1: if a Biter snaps your weapon, the screen says "No weapon": walk to an ammo crate, supply depot or the ship and stand still there; it says "Re-arming", and after a few seconds you hold a new one. (Not in yet: the launcher's tube in your hands, and first-person arms for anyone but the rifleman: the others use their own body's arms.)
 
 ## 1e. v0.1.1
 **The owner's rule (6 December 2026):** *"A click on the squad icon selects the entire squad a click on a single man selects the single man. If you order a single man the single man takes the order if you click the squad icon and try to order it the whole squad takes the order, its simple really."*

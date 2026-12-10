@@ -13,7 +13,9 @@ namespace Dirtside.Sim.Battle;
 //   Landing sends HappeningKind.Thrown (To: where it landed; From: its way and speed then; Size: how hard, 0..1).
 // - ThrowNear (the Blast hook): corpses already lying near a burst are thrown again with thrown.again of the push, weaker further out; inside thrown.tearNear of the near reach
 //   of a burst of thrown.tearKg or more, a lying corpse loses limbs (PartOff). Lying corpses are found in a small table made only on ticks with a burst.
-// Baked falls only: no live ragdolls, and no switch for any of it (the owner's rule).
+// v0.3.1 (v031-melee, plan 07 D.2): the rules decide every flight and landing; near the camera the picture animates thrown, knocked and torn men as live Jolt ragdolls
+// (src/Dirtside/Anim/RagdollLive.cs), pulled to where the rules put them. Past the ragdoll budget (planet.json ragdoll.most, a number, never a switch) and far away, the baked
+// falls of before are the fallback.
 public sealed partial class BattleSim
 {
     /// <summary>True while a burst (or a back-blast) is being carried out: only then does a death throw the body. One thread.</summary>
@@ -80,7 +82,7 @@ public sealed partial class BattleSim
     /// (Fetchable waits for landing) and FindDead looks only for ours, so without this a thrown bug would never be carried home. One thread.</summary>
     private void Landed(int i)
     {
-        ref var b = ref _b[i]; if (b.Act != Act.Dead) { LandedAlive(ref b); return; } // v0.1.2 (kills W3): a knocked man lies, then gets up (BattleSim.Kills.cs)
+        ref var b = ref _b[i]; if (b.Act != Act.Dead) { LandedAlive(i, ref b); return; } // v0.1.2 (kills W3): a knocked man lies, then gets up (BattleSim.Kills.cs)
         if (_w is null) return; var m = _hive;
         if (b.Side != Side.Bugs || b.Act != Act.Dead || b.Gone || b.Carrier >= 0 || b.Kind == BierKind || m.Dead.Count >= 500 || m.PlaceOf.Length == 0 || m.Dead.Contains(i)) return;
         m.Dead.Add(i); m.DeadBy.Add(-1);

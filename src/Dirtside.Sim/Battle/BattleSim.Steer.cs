@@ -37,6 +37,10 @@ public sealed partial class BattleSim
     /// doesn't throw the mates beside him at once. NaN: not yet set (the room is round until it is).</summary>
     [Save.Made("the player's hands: held state")] private float _steerRoomYaw = float.NaN;
     [Save.Made("the player's hands: held state")] private string _steerWhy = "", _steerWord = "";
+    /// <summary>v031-melee: what the first-person view says while his weapon is snapped, and while he takes a new one at a store (plan 07 B.3, Q11).</summary>
+    private const string SteerNoWeapon = "No weapon", SteerReArming = "Re-arming";
+    /// <summary>v031-melee (review): seconds the driven man has stood at a store with his weapon snapped (wound.reArm takes him a new one); 0: not re-arming.</summary>
+    [Save.Made("the player's hands: held state")] private float _steerReArm;
     [Save.Made("filled and emptied within one step")] private readonly FxList _steerFx = new();
     /// <summary>Build 5 (fp W1, the AAA feel): recoil moves the aim the rules fire along (radians up and to his left), and comes back to where the hands aim at held.recover a second.</summary>
     [Save.Made("the player's hands: held state")] private float _steerKickPitch, _steerKickYaw;
@@ -76,7 +80,7 @@ public sealed partial class BattleSim
         {
             case SteerMode.Man:
             {
-                var tube = Tube(b); var w = WeaponOf(b); var word = _steerSlide > 0 ? StanceSliding : b.InTrench ? StanceTrench : (_steerHeld & SteerKeys.Prone) != 0 ? StanceProne : (_steerHeld & SteerKeys.Crouch) != 0 ? StanceCrouching : (_steerHeld & SteerKeys.Sprint) != 0 && b.Act == Act.Run ? StanceSprinting : StanceStanding;
+                var tube = Tube(b); var w = WeaponOf(b); var word = (b.PartsLost & 1) != 0 ? _steerReArm > 0 ? SteerReArming : SteerNoWeapon : _steerSlide > 0 ? StanceSliding : b.InTrench ? StanceTrench : (_steerHeld & SteerKeys.Prone) != 0 ? StanceProne : (_steerHeld & SteerKeys.Crouch) != 0 ? StanceCrouching : (_steerHeld & SteerKeys.Sprint) != 0 && b.Act == Act.Run ? StanceSprinting : StanceStanding;
                 return new SteerNow(b.Id, true, "", tube ? b.Mounds : b.Rounds, tube ? 0 : b.Mags, (tube ? b.Wait : b.Reload) is var left && left > 0 ? Math.Clamp(1 - left / MathF.Max(0.01f, _steerReloadOf), 0, 1) : 0, HandSpread(_steerI, w), Word: word,
                     KickPitch: _steerKickPitch, KickYaw: _steerKickYaw, Slide: SteerKick.Slide, Tube: tube);
             }
@@ -91,13 +95,13 @@ public sealed partial class BattleSim
     private void Take(int id)
     {
         var why = CanSteer(SlotOf(id), out var mode, out var at, out var group); if (why.Length > 0) { LetGo(why); return; }
-        _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerStay = false; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN;
+        _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerStay = false; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; _steerReArm = 0;
         _steer = new Sim.Steer(_steerId, Vector2.Zero, _b[at].Yaw, 0, SteerKeys.None, _b[at].X, _b[at].Z, 1);
         if (mode == SteerMode.Man) { ref var b = ref _b[at]; b.Broken = false; b.Target = -1; b.Burst = 0; }
         if (_w is not null && (uint)group < (uint)Infantry) { TakeBack(group); if (mode is SteerMode.GunTank or SteerMode.Truck && _squads[group].Truck >= 0) { ref var r = ref _w.Rides[_squads[group].Truck - FirstTruck]; if (r.Armed) { r.Mission = r.Rippling = false; r.Shells = 0; } } } // only the Sower: Shells is its own count there; a howitzer tank keeps its shells (gaps)
     }
 
-    private void LetGo(string why) { _steerI = _steerId = _steerGroup = -1; _steerMode = SteerMode.None; _steerWhy = why; _steerWord = ""; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; }
+    private void LetGo(string why) { _steerI = _steerId = _steerGroup = -1; _steerMode = SteerMode.None; _steerWhy = why; _steerWord = ""; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; _steerReArm = 0; }
 
     /// <summary>v0.1.7b (review): the room ahead turns toward the driven man's look at steer.roomTurn degrees a second (BattleSim.Move.cs RoomAt).</summary>
     private void RoomYaw()
@@ -145,7 +149,7 @@ public sealed partial class BattleSim
         if (_steerMode == SteerMode.Man)
         {
             if (b.Id != _steerId || !b.Able || b.Asleep || b.Riding || b.Within >= 0) { NextMan(); if (_steerI < 0) return; }
-            ManHands(_steerI); RoomYaw(); if (_tick % 10 == 0) Follow(_steerI);
+            ManHands(_steerI); RoomYaw(); if (_tick % 10 == 0) Follow(_steerI); if (_w is not null) SteerReArms(_steerI); // v031-melee (review): a snapped weapon is replaced at a store in first person too
         }
         else
         {
@@ -160,7 +164,7 @@ public sealed partial class BattleSim
     {
         var q = _squads[_steerGroup]; var next = NextAble(q); if (next < 0 && q.Band >= 0) for (var k = 0; k < Infantry && next < 0; k++) if (k != q.I && _squads[k].Band == q.Band) next = NextAble(_squads[k]);
         if (next < 0) { LetGo(SteerNoneLeft); return; }
-        _steerI = next; _steerId = _b[next].Id; _steerGroup = _b[next].Group; _steerWhy = ""; _steerTube = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; ref var b = ref _b[next]; b.Broken = false; b.Target = -1; b.Burst = 0;
+        _steerI = next; _steerId = _b[next].Id; _steerGroup = _b[next].Group; _steerWhy = ""; _steerTube = false; _steerReArm = 0; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; ref var b = ref _b[next]; b.Broken = false; b.Target = -1; b.Burst = 0;
         if (_w is not null) TakeBack(_steerGroup); // Build 5 (item 30): the hand passed to another squad of the band: that squad is the player's too, never the commander's while driven
     }
     private int NextAble(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) { ref var m = ref _b[i]; if (m.Able && !m.Asleep && !m.Riding && m.Within < 0 && m.Role is not (Role.Crew or Role.Hand or Role.Driver)) return i; } return -1; }
@@ -190,6 +194,7 @@ public sealed partial class BattleSim
         if (!tube && b.Reload <= 0 && b.Mags > 0 && ((pressed & SteerKeys.Reload) != 0 && b.Rounds < w.Magazine || b.Rounds == 0 && (keys & SteerKeys.Fire) != 0))
         { b.Reload = _steerReloadOf = w.Reload / MathF.Max(0.2f, b.Skill) * (Step(b.Level)?.Reload ?? 1); b.Burst = 0; return; }
         if ((pressed & SteerKeys.Grenade) != 0 && b.Reload <= 0) GrenadeAlong(i, aimYaw, aimPitch);
+        if ((b.PartsLost & 1) != 0) { b.Fire = 1; return; } // v031-melee (plan 07 B.3, Q11): a Biter snapped his weapon: he can't fire until he re-arms at a crate, depot or the ship (SteerReArms)
         if ((keys & SteerKeys.Fire) == 0 || b.Reload > 0) { b.Fire = 1; return; }
         if (b.Cool > 0) return;
         if (tube || b.Role == Role.Flamer || w.Burst <= 1)
@@ -263,6 +268,7 @@ public sealed partial class BattleSim
         if (b.Reload > 0) { b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); }
         var moving = move.LengthSquared() > 0.01f;
         if (b.Act == Act.Throw && b.ActTime < 0.8f || b.Act == Act.Fire && b.ActTime < 0.3f) return;
+        if (_steerReArm > 0 && !moving) { Do(ref b, Act.Hand); return; } // v031-melee (review): taking a new weapon at a store
         Do(ref b, b.Reload > 0 && !moving ? Act.Reload : moving ? prone ? Act.Crawl : sprint ? Act.Run : Act.Walk : prone || crouch && !b.InTrench ? Act.TakeCover : Act.Aim);
     }
 

@@ -93,20 +93,27 @@ public sealed partial class BattleSim
 
     private void Struck(in Fx f)
     {
-        ref var a = ref _b[f.A]; ref var v = ref _b[f.B]; if (!a.Able || v.Act == Act.Dead || v.Gone) return; float dx = v.X - a.X, dz = v.Z - a.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (IsVehicle(f.B) && _vbox[f.B - FirstTruck].Live ? BoxGap(f.B, a.X, a.Z) > _d.Kinds[a.Kind].Radius + 0.4f + f.Q + 0.5f : d > _d.Kinds[a.Kind].Radius + _d.Kinds[v.Kind].Radius + f.Q + 0.5f) return; /* v0.1.7: a blow on a vehicle reaches its hull box, not its middle */ var dir = new Vector3(dx, 0.3f, dz) / MathF.Max(0.1f, d);
+        ref var a = ref _b[f.A]; ref var v = ref _b[f.B]; if (!a.Able || v.Act == Act.Dead || v.Gone) return; if (a.Side == Side.Humans && (a.PartsLost & 1) != 0 && !IsVehicle(f.A)) return; /* v031-melee (plan 07 B.3): a snapped weapon: no bayonet either */ float dx = v.X - a.X, dz = v.Z - a.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (IsVehicle(f.B) && _vbox[f.B - FirstTruck].Live ? BoxGap(f.B, a.X, a.Z) > _d.Kinds[a.Kind].Radius + 0.4f + f.Q + 0.5f : d > _d.Kinds[a.Kind].Radius + _d.Kinds[v.Kind].Radius + f.Q + 0.5f) return; /* v0.1.7: a blow on a vehicle reaches its hull box, not its middle */ var dir = new Vector3(dx, 0.3f, dz) / MathF.Max(0.1f, d);
         if (v.Side == Side.Humans && IsVehicle(f.B)) { ArmourBlow(f.A, f.B, f.P, f.At); return; } // v0.1.2 (armour W4): a blow on a vehicle meets the plate on that side and goes on into its parts
         if (v.Side == Side.Humans)
         {
             // v0.1.2 (kills W3, B7): a bug's blow that kills may start a kill move (BattleSim.Kills.cs Grab, from Kill); one that doesn't may knock him off his feet (heavy bugs), else the old stun.
             // The charge's blows (W ChargeBlow) never start a move: the dead are flung aside, the living knocked.
-            if (v.Killer != 0 || v.KnockUntil != 0 && v.Air > 0) return; var dug = DugIn(v); var charge = f.W == ChargeBlow; _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, 255, v.X, v.Z, 1, dir * 4, MathF.Min(1, f.P / v.Full)));
+            if (v.Killer != 0 || v.KnockUntil != 0 && v.Air > 0) return; var dug = DugIn(v); var charge = f.W is ChargeBlow or ChargeUnder; KillTables();
+            // v031-melee (plan 07 B.3): a small bug's own weapon picks where it lands (kills.json wound): an arm, a leg, the body, the head, the rifle. The Hit says his part (1..5) for the picture.
+            var wk = a.Side == Side.Bugs && !charge ? WoundOf(a.Kind) : null; var aim = wk is null ? -1 : Aim(wk, v.InTrench || dug, ref v.Dice); var part = aim switch { 1 => v.Dice.Chance(0.5f) ? ManArmL : ManArmR, 2 => v.Dice.Chance(0.5f) ? ManLegL : ManLegR, 4 => ManHead, _ => -1 };
+            _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, part > 0 ? (ushort)part : (ushort)255, v.X, v.Z, 1, dir * 4, MathF.Min(1, f.P / v.Full)));
+            if (charge) v.Charged = (uint)f.A < (uint)_killState.Length && _killState[f.A].Start > 0 ? _killState[f.A].Start : _tick; // v031-melee (plan 07 A.4): this charge has struck him
             if (a.Side == Side.Bugs) Alarm(a.X, a.Z); /* v0.1.3 (orders, #9): squads standing idle come (War/BattleSim.War.Defend.cs) */ var was = v.Down; _grabClass = VictimClass(v); _grabBy = a.Side == Side.Bugs && !charge ? f.A : -1;
             HurtPerson(f.B, f.P * v.Dice.Range(0.6f, 1.3f) * (dug ? _d.Builders.DugStrike : 1), dir * 4, a.Kind == BierKind ? 0.6f : 0.15f, f.At, _d.People.Down * 0.8f); _grabBy = -1;
             if (a.Side == Side.Bugs && (v.Act == Act.Dead || v.Down && !was)) _hive.MeleeWon++; /* what the Hive learns from (hive.json lessons) */
-            if (v.Killer != 0) return; KillTables(); var cd = _d.Kills.Charge;
-            if (charge && cd is not null) { if (v.Act == Act.Dead) { if (Fly(f.B, dir.X, dir.Z, cd.KnockSpeed, cd.KnockUp, 0.1f)) { } } else Knock(f.B, a, cd.KnockSpeed, cd.KnockUp); return; }
+            if (v.Killer != 0) return; var cd = _d.Kills.Charge;
+            if (charge && cd is not null && ChargeOf(a.Kind) is { } ck) { ChargeThrows(f.B, ref v, a, cd, ck, f.W == ChargeUnder); return; } // v031-melee (plan 07 A.4): the bow wave
             if (v.Act != Act.Dead && (uint)a.Kind < (uint)_knockShare.Length && _knockShare[a.Kind] > 0 && v.Dice.Chance(_knockShare[a.Kind]) && Knock(f.B, a, _knockSpeed[a.Kind], _knockUp[a.Kind])) return;
-            if (v.Act != Act.Dead && a.Kind is Shoveller or BierKind && !dug && !On(CheatKind.NoStun)) v.Climb = MathF.Max(v.Climb, 0.8f);
+            if (v.Act == Act.Dead) return;
+            if (wk is not null && aim == 3 && (v.PartsLost & 1) == 0 && v.Dice.Chance(wk.Tear)) Snapped(f.B, ref v, a, f.At); // v031-melee (plan 07 B.3, Q8): a Biter snaps his weapon
+            else if (wk is not null && part is >= ManArmL and <= ManLegR && (v.Down || v.Hp < wk.Below) && (v.PartsLost & 1 << part) == 0 && v.Dice.Chance(wk.Tear)) { Tear(ref v, a, part switch { ManArmL => "arm_l", ManArmR => "arm_r", ManLegL => "leg_l", _ => "leg_r" }, v.Dice.Range(-120, 120), 3); TornDown(f.B, ref v); return; } // torn while he lives: down (B.6)
+            if (!v.Down && (wk is not null || a.Kind is Shoveller or BierKind && !dug && !On(CheatKind.NoStun))) Stagger(ref v, dir, wk?.Stagger ?? _d.Kills.Wound?.BigStagger ?? 0.8f); // v031-melee (plan 07 B.3): a stagger, not Climb (which plays the trench climb-out on a man)
         }
         else { var part = PartHit(ref v, Angle(v.Yaw, MathF.Atan2(-dir.X, -dir.Z)), false, ref v.Dice); var dmg = f.P * Math.Clamp(1.3f - 0.25f * _d.Kinds[v.Kind].Front * _d.Shells[v.Shell].Armour, 0.1f, 1); _h.Add(new Happening(HappeningKind.Hit, f.At, v.Id, a.Id, (ushort)part, v.X, v.Z, 0.8f, dir * 3, MathF.Min(1, dmg / v.Full))); Spilled(v, dmg); v.Hp -= Mighty(dmg, v.Hp); if (v.Hp <= 0 && !Spared(ref v)) { Tally.ByBlade++; Earned(f.A, v.Kind); Kill(f.B, dir * 3, 0, f.At); } }
     }
@@ -118,7 +125,57 @@ public sealed partial class BattleSim
         if (b.Hp > 0) { if (fresh) b.Xp += _d.Veterancy.Wound; return; } /* a wound lived through (not one within a second of the last) */ if (b.Role == Role.Driver) { Kill(i, push, 1, at, cause); return; }
         if (b.Down) { Tally.DownKilled++; Kill(i, push, torn, at, cause); return; }
         if (b.Downs >= 2 || !b.Dice.Chance(downShare) || damage > b.Full * 2.2f) { Kill(i, push, torn, at, cause); return; }
-        if (fresh) b.Xp += _d.Veterancy.Wound; b.Down = true; b.Heavy = !b.Dice.Chance(_d.Medics.Light); /* Build 5 (C0, C2): the wound roll, light or heavy; the men track builds what follows */ b.Downs++; Tally.WentDown++; b.Stable = false; b.Hp = 50; b.Bleed = _d.People.Bleed * b.Dice.Range(0.7f, 1.3f); b.Up = false; b.Work = 0; Do(ref b, Act.Wounded); b.VX = b.VZ = 0; if (b.Carries >= 0) Put(i); b.Load = 0; Fear(b.Group, b.X, b.Z, b.Role == Role.Leader ? _d.People.LeaderDown * 0.7f : _d.People.MateDown * 0.8f);
+        if (fresh) b.Xp += _d.Veterancy.Wound; b.Heavy = !b.Dice.Chance(_d.Medics.Light); /* Build 5 (C0, C2): the wound roll, light or heavy; the men track builds what follows */ b.Hp = 50; b.Bleed = _d.People.Bleed * b.Dice.Range(0.7f, 1.3f); GoesDown(i, ref b);
+    }
+
+    /// <summary>A man goes down (from HurtPerson, and v031-melee: a limb torn off): down, counted, his squad afraid, what he carried put down. No die-instead roll here.</summary>
+    private void GoesDown(int i, ref Body b)
+    {
+        b.Down = true; b.Downs++; Tally.WentDown++; b.Stable = false; b.Up = false; b.Work = 0; Do(ref b, Act.Wounded); b.VX = b.VZ = 0; if (b.Carries >= 0) Put(i); b.Load = 0; Fear(b.Group, b.X, b.Z, b.Role == Role.Leader ? _d.People.LeaderDown * 0.7f : _d.People.MateDown * 0.8f);
+    }
+
+    // ---- v031-melee (plan 07 B): small bugs' own weapons, torn limbs on the living, the snapped weapon, the stagger; the charge's bow wave.
+
+    /// <summary>Where a small bug's blow lands: 1 arm, 2 leg, 3 the weapon, 4 the head, 0 the body (kills.json wound aim; trenchAim on a man in a trench or dug in, from above).</summary>
+    private static readonly BattleData.WoundAim AimBody = new(Body: 1);
+    private static int Aim(BattleData.WoundKind wk, bool low, ref Dice d)
+    {
+        var t = low && wk.TrenchAim is { } ta ? ta : wk.Aim ?? AimBody; var sum = t.Arm + t.Leg + t.Body + t.Head + t.Rifle; if (sum <= 0) return 0; var r = d.Unit() * sum;
+        if ((r -= t.Arm) < 0) return 1; if ((r -= t.Leg) < 0) return 2; if ((r -= t.Rifle) < 0) return 3; if ((r -= t.Head) < 0) return 4; return 0;
+    }
+
+    /// <summary>A blow that doesn't drop him staggers him: a short push, and he does nothing for <paramref name="seconds"/> (Act.Flinch; MoveAt holds the tick it ends, Move being 0). One thread.</summary>
+    private void Stagger(ref Body v, Vector3 dir, float seconds)
+    {
+        if (seconds <= 0 || v.Move != 0 || v.Killer != 0 || v.KnockUntil != 0 || v.Riding || v.Within >= 0) return; var flat = MathF.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
+        if (flat > 1e-3f && !v.InTrench) { var push = _d.Kills.Wound?.StaggerPush ?? 0.3f; float nx = v.X + dir.X / flat * push, nz = v.Z + dir.Z / flat * push; if (!_g.Stuck(nx, nz) && MathF.Abs(nx) < _g.Half - 2 && MathF.Abs(nz) < _g.Half - 2) { v.X = v.LastX = nx; v.Z = v.LastZ = nz; } }
+        v.MoveAt = _tick + Math.Max(1, (int)(seconds * ISimView.TicksPerSecond)); v.Cool = MathF.Max(v.Cool, seconds); v.VX = v.VZ = 0; v.Act = Act.Flinch; v.ActTime = 0;
+    }
+
+    /// <summary>A limb torn off a living man who isn't held (B.6): he goes down if he wasn't, the wound is heavy (a medic must carry him in; he never stands at the front), and he bleeds
+    /// wound.tornBleed times as fast. Already down: heavy too, and the faster bleed. One thread.</summary>
+    private void TornDown(int i, ref Body v)
+    {
+        if (v.Act == Act.Dead) return; var torn = MathF.Max(1, _d.Kills.Wound?.TornBleed ?? 1);
+        if (!v.Down) { v.Hp = MathF.Max(1, MathF.Min(v.Hp, 50)); v.Bleed = _d.People.Bleed * v.Dice.Range(0.7f, 1.3f) / torn; GoesDown(i, ref v); }
+        else { v.Bleed = v.Bleed > 0 ? v.Bleed / torn : _d.People.Bleed * v.Dice.Range(0.7f, 1.3f) / torn; v.Stable = false; }
+        v.Heavy = true;
+    }
+
+    /// <summary>A Biter snaps his weapon in two (PartsLost bit 0): he can't fire or use the bayonet, breaks and runs to his squad, and re-arms at a crate, depot or the ship (Inventory.cs).</summary>
+    private void Snapped(int i, ref Body v, in Body a, float at)
+    {
+        v.PartsLost |= 1; Tally.PartsOff++; var w = Way(a, v.Dice.Range(-60, 60)); _h.Add(new Happening(HappeningKind.PartOff, at, v.Id, a.Id, 0, v.X, v.Z, 1.1f, new Vector3(w.X * 2, 1.5f, w.Z * 2), 1));
+        if (v.Role != Role.Crew) { v.Broken = true; v.Target = -1; } v.Burst = 0; v.Reload = 0;
+    }
+
+    /// <summary>The charge's bow wave (A.4): each man flies to the side he stood on, throwAside degrees from the bug's heading (keeping some of its forward speed); right under it he is
+    /// knocked flat where he stands (Move KnockBase + 4). Dead or alive; the living lie charge.lie seconds.</summary>
+    private void ChargeThrows(int i, ref Body v, in Body a, BattleData.ChargeData cd, BattleData.ChargeKind ck, bool under)
+    {
+        float lx = MathF.Sin(a.Yaw), lz = MathF.Cos(a.Yaw); var aside = (v.X - a.X) * lz - (v.Z - a.Z) * lx; var side = aside >= 0 ? 1 : -1; var w = Way(a, side * cd.ThrowAside);
+        if (v.Act == Act.Dead) { Fly(i, w.X, w.Z, under ? 0.5f : ck.KnockSpeed, under ? 5 : ck.KnockUp, 0.1f); return; }
+        Knock(i, a, under ? 0.5f : ck.KnockSpeed, under ? 5 : ck.KnockUp, cd.Lie, w.X, w.Z, under ? 4 : -1);
     }
 
     private void Fear(int squad, float x, float z, float much)

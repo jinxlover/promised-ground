@@ -723,6 +723,65 @@
    "only": [
     "soldier_rifle"
    ]
+  },
+  "knocked_under": {
+   "seq": 913,
+   "name": "Knocked Down (to his stomach: a charging bug's feet go over him; v0.3.1 melee)",
+   "mode": "chest",
+   "loop": false,
+   "travel": "none",
+   "ground": "body"
+  },
+  "dive_left": {
+   "seq": 478,
+   "name": "Run To Dive, turned to his left (he sees a charge coming and dives clear of its lane; v0.3.1 melee)",
+   "mode": "R",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "turn": [
+    90,
+    10
+   ]
+  },
+  "dive_right": {
+   "seq": 478,
+   "name": "Run To Dive, turned to his right (dives clear of a charge's lane; v0.3.1 melee)",
+   "mode": "R",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "turn": [
+    -90,
+    10
+   ]
+  },
+  "wounded_arm": {
+   "seq": 363,
+   "name": "Laying On The Ground Dying (lying with an arm torn off, clutching the shoulder; v0.3.1 melee)",
+   "mode": "stowed",
+   "loop": true,
+   "ground": "body"
+  },
+  "wounded_leg": {
+   "seq": 68,
+   "name": "Rifle Prone Hit Reaction (face down, a leg torn off, writhing; v0.3.1 melee)",
+   "mode": "stowed",
+   "loop": true,
+   "ground": "body"
+  },
+  "unarmed_idle": {
+   "seq": 717,
+   "name": "Idle Looking Over Both Shoulders (his weapon snapped, empty hands; v0.3.1 melee)",
+   "mode": "stowed",
+   "loop": true
+  },
+  "unarmed_run": {
+   "seq": 985,
+   "name": "Standard Run (his weapon snapped, empty hands, running to re-arm; v0.3.1 melee)",
+   "mode": "stowed",
+   "loop": true,
+   "travel": "walk"
   }
  },
  "worker": {
@@ -948,6 +1007,52 @@
     44,
     179
    ]
+  },
+  "knocked_under": {
+   "seq": 913,
+   "name": "Knocked Down (to his stomach: a charging bug's feet go over him; v0.3.1 melee)",
+   "mode": "free",
+   "loop": false,
+   "travel": "none",
+   "ground": "body"
+  },
+  "dive_left": {
+   "seq": 478,
+   "name": "Run To Dive, turned to his left (he sees a charge coming and dives clear of its lane; v0.3.1 melee)",
+   "mode": "free",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "turn": [
+    90,
+    10
+   ]
+  },
+  "dive_right": {
+   "seq": 478,
+   "name": "Run To Dive, turned to his right (dives clear of a charge's lane; v0.3.1 melee)",
+   "mode": "free",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "turn": [
+    -90,
+    10
+   ]
+  },
+  "wounded_arm": {
+   "seq": 363,
+   "name": "Laying On The Ground Dying (lying with an arm torn off, clutching the shoulder; v0.3.1 melee)",
+   "mode": "free",
+   "loop": true,
+   "ground": "body"
+  },
+  "wounded_leg": {
+   "seq": 68,
+   "name": "Rifle Prone Hit Reaction (face down, a leg torn off, writhing; v0.3.1 melee)",
+   "mode": "free",
+   "loop": true,
+   "ground": "body"
   }
  }
 }

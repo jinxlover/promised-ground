@@ -16,7 +16,27 @@ public sealed partial class BattleSim
     [Save.Made("words made from numbers when asked")] private string _ploughWhy = ""; [Save.Made("words made from numbers when asked")] private int _ploughWhyOf = -1; // both, or a loaded key with no words lets a 5th Plough through
     /// <summary>"Digging line, n%" for each n, made when first asked (the strip asks every frame).</summary>
     [Save.Made("words made from numbers when asked")] private string?[]? _digging;
-    private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", BugsHeld = "Bugs near: holding";
+    private const string BackingOff = "Bugs near: backing off", NoWork = "Nothing to build", Raising = "Building", Mending = "Mending", OnTheWay = "Driving", BugsHeld = "Bugs near: holding", Righting = "Righting a vehicle";
+
+    /// <summary>v031-melee (plan 07 A.8, N1): the Construction Vehicle rights a vehicle lying on its side or roof within its reach (Ride.Target, a truck place; borrowed: a Plough has no gun):
+    /// it drives within plough.workReach and stands facing it; its scoops push it back over (StepPloughs, x buildTeams). False: nothing to right.</summary>
+    private bool PloughRights(Squad q, int truck, ref Ride r, ref Body b)
+    {
+        var tv = r.Target >= 0 && Righted(r.Target) ? r.Target : ChooseTipped(q); r.Target = tv; if (tv < 0) return false; var p = _d.Plough;
+        var at = RightPoint(tv, b.X, b.Z); float hx = at.X - b.X, hz = at.Y - b.Z; var far = hx * hx + hz * hz;
+        if (far > p.WorkReach * p.WorkReach) { _task[truck] = new Task { Duty = Duty.Go, X = at.X, Z = at.Y, Node = -1, Other = -1, Way = far < 60 * 60 ? 0 : 1 + _w!.Ways.Ask(at.X, at.Y, _tick, b.X, b.Z) }; return true; }
+        Stand(truck, ref b); FaceTo(truck, at.X, at.Y, 0.8f); return true;
+    }
+
+    /// <summary>The nearest point of a tipped vehicle's lying box to x, z (where the Construction Vehicle's arm pushes).</summary>
+    private Vector2 RightPoint(int t, float x, float z) => HullPoint(FirstTruck + t, x, z, out var px, out var pz, out _) ? new Vector2(px, pz) : VehicleAt(t);
+
+    /// <summary>The arm's aim at a vehicle being righted: AimX the bearing to it, AimZ a little aside (no spoil), TurnTo the reach, on the surface. False: out of reach.</summary>
+    private bool PloughRightAims(int i, ref Ride r)
+    {
+        ref var b = ref _b[i]; var p = _d.Plough; var at = RightPoint(r.Target, b.X, b.Z); var d = Vector2.Distance(at, new(b.X, b.Z)); if (d > p.WorkReach + 1) return false;
+        r.AimX = MathF.Atan2(at.X - b.X, at.Y - b.Z); r.AimZ = r.AimX + 0.6f; r.TurnTo = MathF.Min(MathF.Max(ArmLeast, d), MathF.Max(ArmLeast + 1, p.ReachMost)); r.Ranged = 1; return true;
+    }
 
     private int PloughCount() { var n = 0; foreach (var r in _w!.Rides) if (r.Plough && r.Lift != Lift.None) n++; return n; }
     private bool PloughsLeft() { foreach (var r in _w!.Rides) if (r.Plough && r.Lift != Lift.None) return true; return false; }
@@ -76,6 +96,7 @@ public sealed partial class BattleSim
         }
 
         if (_tick < r.CrateAt) { Stand(truck, ref b); return; } // CrateAt: for a Plough, the tick until which it waits for quiet before taking work (a hand order is obeyed at once)
+        if (q.Hand == 0 && PloughRights(q, truck, ref r, ref b)) return; // v031-melee (plan 07 A.8, N1): a vehicle on its side in reach is righted first (BattleSim.War.Tip.cs)
 
         var s = Site(q); if (s is not null && (!Wants(s) || BugsWithin(DigHead(s, b.X, b.Z), p.KeepAway))) { s = null; q.Site = -1; }
         if (s is null && q.Hand == 0 && q.Aide == 0 && _tick / 10 % 2 == 0) { s = PloughWork(q, b.X, b.Z); if (s is not null) { q.Site = s.Number; q.SiteAt = s.Slot; } }
@@ -144,6 +165,7 @@ public sealed partial class BattleSim
     private string Ploughing(Squad q)
     {
         if (q.Truck < 0 || _w is null) return "Lost"; var r = _w.Rides[q.Truck - FirstTruck]; if (!r.Plough) return "Lost"; if (_tick < r.CrateAt && !(q.Hand != 0 && q.Order is Order.Reinforce or Order.Counter or Order.FallBack)) return q.Hand == 2 && q.Aide == 0 ? BugsHeld : BackingOff;
+        if (r.Target >= 0 && Righted(r.Target)) return Righting;
         if (Site(q) is not { } s) return q.Order is Order.Reinforce or Order.Counter or Order.FallBack ? OnTheWay : NoWork;
         if (s.Built >= 1) return Mending; if (s.Long <= 0) return Raising;
         var n = Math.Clamp((int)(s.Built * 100), 0, 100); _digging ??= new string?[101]; return _digging[n] ??= $"Digging line, {n}%";
@@ -175,7 +197,7 @@ public sealed partial class BattleSim
             ref var r = ref w.Rides[t]; if (!r.Plough || r.Lift == Lift.None) continue; var i = first + t; ref var b = ref _b[i]; if (!b.Able) continue; var q = _squads[r.Squad];
             if (!float.IsFinite(r.AimYaw)) r.AimYaw = b.Yaw; if (!float.IsFinite(r.ArmPhase)) r.ArmPhase = 0;
             var stopped = i == _steerI || _tick < r.CrateAt || _task[i].Duty != Duty.Hold || b.VX * b.VX + b.VZ * b.VZ > 0.25f; // interrupted: driven by hand, bugs near (or waiting for quiet), on the move
-            var site = q.Able == 0 ? null : Site(q); var s = stopped ? null : site; var work = s is not null && Wants(s) && ArmourGun(t) && PloughAims(q, s, i, ref r); /* v0.1.2 (armour W4): its arm and operator */
+            var site = q.Able == 0 ? null : Site(q); var s = stopped ? null : site; var righting = !stopped && q.Able > 0 && r.Target >= 0 && Righted(r.Target) && ArmourGun(t) && PloughRightAims(i, ref r); if (righting) s = null; /* v031-melee: righting a tipped vehicle (BattleSim.War.Tip.cs) */ var work = righting || s is not null && Wants(s) && ArmourGun(t) && PloughAims(q, s, i, ref r); /* v0.1.2 (armour W4): its arm and operator */
             if (!float.IsFinite(r.AimPitch))
             {
                 var want = work ? r.AimX : site is null || i == _steerI ? b.Yaw : r.AimYaw; // stowed: forward to drive, or kept where it is while it moves on along its work
@@ -186,13 +208,13 @@ public sealed partial class BattleSim
             {
                 if (stopped) r.Shells = 0; // the bucket is emptied where it is: no heap
                 var was = r.ArmPhase; var now = was + Dt / scoop;
-                if (work && was < PloughBiteAt && now >= PloughBiteAt) PloughBite(q, s!, i, ref r, scoop);
+                if (work && was < PloughBiteAt && now >= PloughBiteAt) { if (righting) { RightBy(r.Target, scoop * p.BuildTeams); r.Shells = 0; var at = RightPoint(r.Target, b.X, b.Z); _h.Add(new Happening(HappeningKind.Plough, 0, b.Id, 1, 1, at.X, at.Y, 0, new Vector3(MathF.Sin(r.AimX), 0, MathF.Cos(r.AimX)), 1.2f)); } else PloughBite(q, s!, i, ref r, scoop); }
                 if (was < PloughDumpAt && now >= PloughDumpAt) PloughDump(i, ref r, scoop);
                 if (now >= 1) { if (work) { now -= 1; r.Shells = 0; _h.Add(new Happening(HappeningKind.Plough, 0, b.Id, -1, 0, b.X, b.Z, 0, default, 0)); } else { now = 0; r.AimPitch = float.NaN; } }
                 r.ArmPhase = now; if (float.IsFinite(r.AimPitch)) { r.AimPitch = PloughArm(now, r.TurnTo, r.Ranged != 0); r.AimYaw = PloughSlew(now, r.AimX, r.AimZ); }
                 r.AimYaw = MathF.IEEERemainder(r.AimYaw, MathF.Tau);
             }
-            if (work && s!.Long > 0) b.Yaw = MathF.IEEERemainder(b.Yaw + Math.Clamp(Angle(b.Yaw, r.AimX + MathF.PI), -_d.Kinds[b.Kind].Turn * Dt, _d.Kinds[b.Kind].Turn * Dt), MathF.Tau); // at a line the hull turns to face on along it, away from the cut; the deck looks back over it
+            if (work && s is { Long: > 0 }) b.Yaw = MathF.IEEERemainder(b.Yaw + Math.Clamp(Angle(b.Yaw, r.AimX + MathF.PI), -_d.Kinds[b.Kind].Turn * Dt, _d.Kinds[b.Kind].Turn * Dt), MathF.Tau); // at a line the hull turns to face on along it, away from the cut; the deck looks back over it
             b.AimYaw = r.AimYaw; b.AimPitch = r.AimPitch; // the picture: the deck's bearing; the arm (NaN stowed)
         }
     }

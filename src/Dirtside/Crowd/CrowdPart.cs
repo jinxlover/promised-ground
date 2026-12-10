@@ -43,6 +43,13 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// <summary>v0.1.2 (vehiclelook, CrowdRiding.cs): a vehicle's ride on its springs, its place in the pool + 1 (0 none); the turn its turret was last laid from (riders in an
         /// open turret sit by it).</summary>
         public int Ride; public Quaternion SteadyWas;
+        /// <summary>v0.3.1 (v031-melee, plan 07 A.8): a vehicle's roll about its far edge (BodyView.Tip, + to its right) at the tick's two ends, and its kind's drive numbers' index.</summary>
+        public float Tip0, Tip1; public int SimKind;
+        /// <summary>v0.3.1 (v031-melee, plan 07 D.2): his live ragdoll slot + 1 (0 none), his still + 1, the seconds left of blending out of his last live pose (Out of OutAll, the held frame
+        /// OutFrame), the live frame last written; his velocity, rise (m/s) and lift as the rules give them (a start's push).</summary>
+        public short Live, Still; public float Out, OutAll; public int OutFrame, LiveFrame; public Vector2 Vel; public float Rise, LiftNow;
+        /// <summary>v0.3.1 (v031-melee, review): seconds since a dead body last left the ground (a maul's toss, a blast): a live ragdoll may start then, as at the death.</summary>
+        public float AloftFor;
         public double X0, Z0, X1, Z1; public float Y0, Y1, Yaw0, Yaw1; public Vector3 Up0, Up1;
         /// <summary>Seconds into the clip and into the one being left, and how much is left of that one, at the tick's two ends.</summary>
         public float T0, T1, Old0, Old1, Mix0, Mix1;
@@ -85,6 +92,11 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private readonly DigStroke[] _strokes = new DigStroke[512]; private int _strokeCount;
     /// <summary>The strokes of this tick (read by the effects, which come after the crowd).</summary>
     public ReadOnlySpan<DigStroke> Strokes => _strokes.AsSpan(0, Math.Min(_strokeCount, _strokes.Length));
+    /// <summary>v0.3.1 (v031-melee, plan 07 D.4): a big bug this tick bracing for a charge (its feet dig in: a dust puff), skidding round (dirt thrown off its slewing feet) or stumbling
+    /// into something. X, Z: where it stands; Yaw: its heading; Radius: its size; What: 0 the brace began, 1 skidding, 2 the stumble began.</summary>
+    public readonly record struct ChargeKick(double X, double Z, float Yaw, float Radius, byte What, float Speed);
+    private readonly ChargeKick[] _chargeKicks = new ChargeKick[64]; private int _chargeKickCount;
+    public ReadOnlySpan<ChargeKick> ChargeKicks => _chargeKicks.AsSpan(0, Math.Min(_chargeKickCount, _chargeKicks.Length));
     /// <summary>Digging as the picture shows it (assets/anim/work.json).</summary>
     public WorkLooks Work => _work;
 
@@ -247,14 +259,14 @@ public sealed unsafe partial class CrowdPart : ILivePart
             var names = _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _kitJoint[k] = [.. w.Kit.Select(p => Array.IndexOf(names, p.Joint))];
             var head = Array.IndexOf(_kinds[k].PartNames, "head"); _headBits[k] = head is >= 0 and < 16 ? 1 << head : 0; _armBits[k] = CrowdPass.HeldParts(_kinds[k]);
         }
-        _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) if (k < _heap || _kinds[k].IsVehicle) SeatAt(k, 0, out _); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say) { Fill = Fill, Rays = c.Renderer.Rays /* RT */ }; _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
+        _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) if (k < _heap || _kinds[k].IsVehicle) SeatAt(k, 0, out _); LiveRows.Size(LiveFrames(RagdollNumbers(c))); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say, LiveRows.Frames) { Fill = Fill, Rays = c.Renderer.Rays /* RT */ }; /* v0.3.1 (v031-melee): the live ragdolls' rows (CrowdLive.cs) */ _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
         _heldView = new HeldView(_pass, _kinds, _fpOf, Driven, () => c.Sim is Dirtside.Sim.Battle.IChanging { Data.Steer.Held: { } h } ? h : HeldNone);
         c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); c.Renderer.Held = _heldView; Current = this;
     }
 
     public void Dispose()
     {
-        _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); if (_c.Renderer.Held == _heldView) _c.Renderer.Held = null; _pass.Dispose(); if (Current == this) Current = null;
+        _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); if (_c.Renderer.Held == _heldView) _c.Renderer.Held = null; _pass.Dispose(); _live?.Dispose(); _live = null; /* v0.3.1: after the pass (the frame in flight is done) */ if (Current == this) Current = null;
     }
 
     /// <summary>Bodies the camera saw in the last frame.</summary>
@@ -342,8 +354,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
         Seat(bodies);
         Crush(bodies);
         Leads(bodies, c);
-        _strokeCount = 0; fixed (BodyView* p = bodies) { _bodies = p; Parallel.For(0, (_bodyCount + Chunk - 1) / Chunk, _update); _bodies = null; }
+        _strokeCount = 0; _chargeKickCount = 0; fixed (BodyView* p = bodies) { _bodies = p; Parallel.For(0, (_bodyCount + Chunk - 1) / Chunk, _update); _bodies = null; }
         KicksNow(); // v0.1.2 (vehiclelook): what the vehicles throw up, for the effects
+        LiveTick(c); // v0.3.1 (v031-melee): the focus, and torn parts of live ragdolls (CrowdLive.cs)
         _tickMs += _watch.Elapsed.TotalMilliseconds; _ticks++;
     }
 
@@ -488,14 +501,17 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var want = human && b.Act is Act.Aim or Act.Fire or Act.Reload ? b.AimYaw : b.Yaw; if (human || fresh || s.Carrier >= 0) s.Yaw1 = want + (human ? s.Drift : 0); else if (!dead) { var gap = MathF.IEEERemainder(want - s.Yaw1, MathF.Tau); var most = Wheel(info.Radius, MathF.Abs(gap)); s.Yaw1 += Math.Clamp(gap * 0.35f, -most, most); }
         if (_pieceOf[k] >= 0) Aim(ref s, in b, fresh); // Build 4: the Ox's turret and gun (CrowdPieces.cs)
         float dx = (float)(s.X1 - s.X0), dz = (float)(s.Z1 - s.Z0), gone = MathF.Sqrt(dx * dx + dz * dz); if (gone > Math.Max(3, b.Velocity.Length() * Dt * 4)) { s.X0 = s.X1; s.Z0 = s.Z1; gone = 0; fresh = true; s.Drawn = false; } // put somewhere else, not walked there
+        if (!human && !dead && s.Shown && (b.Act == Act.Brace && s.Act != Act.Brace || b.Act == Act.Skid || b.Act == Act.Stumble && s.Act != Act.Stumble)) { var n = Interlocked.Increment(ref _chargeKickCount) - 1; if (n < _chargeKicks.Length) _chargeKicks[n] = new ChargeKick(b.X, b.Z, b.Yaw, info.Radius, (byte)(b.Act == Act.Brace ? 0 : b.Act == Act.Skid ? 1 : 2), b.Velocity.Length()); } // v0.3.1 (v031-melee): the charge's dust
+        s.SimKind = b.Kind; s.Tip0 = fresh ? b.Tip : s.Tip1; s.Tip1 = float.IsFinite(b.Tip) ? b.Tip : 0; // v0.3.1 (v031-melee): rolled by a charge
         if (!dead && s.Ride > 0 && kind.RidePoints.Length > 0) Ride(ref s, in b, kind, fresh); // v0.1.2 (vehiclelook): on its springs (CrowdRiding.cs)
         else if (!dead || gone > 0.001f || fresh || s.DeadFor < 0.2f || b.Lift != s.LastLift || Stirred(b.X, b.Z, info.Radius)) Stand(ref s, b, info, dead, human, fresh);
         if (fresh) { s.Y0 = s.Y1; s.Yaw0 = s.Yaw1; s.Up0 = s.Up1; }
         var turned = MathF.IEEERemainder(s.Yaw1 - s.Yaw0, MathF.Tau); s.Yaw0 = s.Yaw1 - turned; dx = (float)(s.X1 - s.X0); dz = (float)(s.Z1 - s.Z0);
         if (dead) s.DeadFor += Dt;
         if (dead) Flies(ref s, in b, info, human, k); else { s.Aloft = s.Thrown = false; s.Spin0 = s.Spin1 = s.Moved = 0; s.ThrownClip = 255; s.Extra = 0; s.Landings = 0; s.TornBy = 0; }
+        s.Vel = b.Velocity; s.Rise = (b.Lift - s.LastLift) / Dt; s.LiftNow = b.Lift; // v0.3.1 (v031-melee): a live ragdoll's start
         s.LastLift = b.Lift; s.InRoom = b.Where == 6 && b.Within >= 0; s.RoomOf = b.Within; s.RoomLift = b.Lift; // v0.1.2 (cutaway W3)
-        s.Lost = (ushort)((dead && _goreLevel == 0 ? 0 : b.PartsLost) | (dead && !human ? Broken(_goreLevel, s.Torn, Shreds(s.Born, kind.PartNames.Length), Shed(s.Born, info, s.TornBy), s.Extra, _plates[k]) : 0)); // the men's torn pieces are the gore part's
+        s.Lost = (ushort)((_goreLevel == 0 ? human ? b.PartsLost & 1 : dead ? 0 : b.PartsLost : b.PartsLost) /* v0.3.1 (v031-melee, plan 07 B.5): at gore Off a man's limbs and halves are drawn on, living or dead; his snapped weapon (bit 0) stays gone, it isn't gore */ | (dead && !human ? Broken(_goreLevel, s.Torn, Shreds(s.Born, kind.PartNames.Length), Shed(s.Born, info, s.TornBy), s.Extra, _plates[k]) : 0)); // the men's torn pieces are the gore part's
         if (human) s.Lost = Halves(k, s.Lost); // v0.1.2 (kills W3): torn in two, his legs go with the lower half (CrowdKills.cs)
         var grown = b.Grow / 255f; var growing = dead ? (byte)0 : b.GrowPart; s.Grown = fresh || growing != s.GrowPart || growing == 0 ? grown : s.Grown + (grown - s.Grown) * 0.06f; s.GrowPart = growing; // v0.3.1 (v031-medbug): a part growing back, eased between the gobs that grow it
         if (s.GrowPart is > 0 and <= 16) s.Lost &= (ushort)~(1 << (s.GrowPart - 1)); // drawn while it grows, scaled in from its root (crowd_common.glsl crowdGrow), never popped on
@@ -532,6 +548,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
             if (pose < 0 && act == Act.CrateCarry && !fresh && MathF.Abs(s.Pace) < 0.05f && kind.CrateCarryIdle is { } holdingCrate) play = holdingCrate; // v0.1.2 (Wave 2 join): a crate team stopped stands holding it
             if (b.Carrier >= 0 && act is Act.Aim or Act.Fire && (act == Act.Aim ? kind.RideAim : kind.RideFire) is { } seated) { play = seated; pose = -1; } // v0.1.2 (Wave 4 join): aiming and firing from a transport's bench (armour)
             if (b.Carrier >= 0 && act is Act.Lay or Act.Pull && kind.SeatLay is { } laying) { play = laying; pose = -1; } // v0.1.6 (crews): the howitzer tank's layer lays and fires it from his seat at the sight
+            if (act == Act.Wounded && (b.PartsLost & 0x1E) != 0 && ((b.PartsLost & 0x6) != 0 ? kind.WoundedArm : kind.WoundedLeg) is { } torn) { play = torn; pose = -1; } // v0.3.1 (v031-melee, plan 07 D.3): lying with a limb torn off, he clutches the stump
+            if ((b.PartsLost & 1) != 0 && b.Role != RoleHand && act is Act.Idle or Act.Aim or Act.TakeCover && kind.UnarmedIdle is { } bare) { play = bare; pose = -1; s.Glasses = false; } // his weapon snapped: empty hands
+            else if ((b.PartsLost & 1) != 0 && b.Role != RoleHand && act is Act.Walk or Act.Run && kind.UnarmedRun is { } running) { play = running; pose = -1; }
             if (act == Act.Idle && b.Job == (byte)BodyJob.Boarding && b.Pose == BodyPose.Stand && kind.BoardWait is { } waiting) { play = waiting; pose = -1; s.Glasses = false; } // v0.1.2 (Wave 3 join): waiting his turn at the tailgate
             if (kept && act is Act.Fire or Act.Reload && b.Pose is BodyPose.Crouch or BodyPose.Prone && (b.Pose == BodyPose.Crouch ? act == Act.Fire ? kind.KneelFire : kind.KneelReload : act == Act.Fire ? kind.ProneFire : kind.ProneReload) is { } low) { play = low; pose = -1; }
             if (kept && !fresh && b.Pose != (BodyPose)s.PoseWas && IdleTable.Between((BodyPose)s.PoseWas, b.Pose) is var way and >= 0 && kind.Between[way] >= 0)
@@ -552,7 +571,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         s.PoseWas = (byte)b.Pose;
         // v0.1.2 (humans W5): a man a heavy blow knocked down gets up when the rules stand him up (Mixamo's get-ups, the rifle slung meanwhile; the rules hold him knock.getUp s,
         // the clips' length), instead of popping up. Not a man left lying wounded.
-        if (human && !dead && b.Move == 0 && b.Act == Act.Idle && s.MoveWas >= KillClips.KnockBase && kind.Source.Extra.TryGetValue(s.MoveWas - KillClips.KnockBase == 1 ? "up_from_stomach" : "up_from_back", out var up)) { s.UpClip = (byte)up; s.UpLeft = kind.Clips[up].Length; }
+        if (human && !dead && b.Move == 0 && b.Act == Act.Idle && s.MoveWas >= KillClips.KnockBase && kind.Source.Extra.TryGetValue(KillClips.OnFace(s.MoveWas - KillClips.KnockBase) ? "up_from_stomach" : "up_from_back", out var up)) { s.UpClip = (byte)up; s.UpLeft = kind.Clips[up].Length; }
         if (s.UpLeft > 0 && human && !dead && b.Move == 0 && s.UpClip < kind.Clips.Length) { play = new CrowdKind.Play(s.UpClip, 0, true); pose = -1; between = true; s.UpLeft -= Dt; if (kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit); } else s.UpLeft = 0;
         var killing = KillPlay(ref s, in b, k, dead, ref play); if (killing) { pose = -1; between = false; } // v0.1.2 (kills W3): a kill move's or a knock's clip (CrowdKills.cs)
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
@@ -687,8 +706,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
                 var axis = Vector3.Cross(Vector3.UnitY, way); if (Hash(s.Born, 30 + s.Landings) < 0.3f) axis = -axis; s.SpinAxis = Vector3.Normalize(axis + way * (Hash(s.Born, 31) - 0.5f) * 0.6f);
                 var r = Hash(s.Born, 32 + s.Landings); var hard = Math.Clamp(speed / 6f, 0.35f, 1f);
                 s.SpinRate = hard * (human && info.Radius < 1 ? SpinManLeast + (SpinManMost - SpinManLeast) * r : Math.Clamp((SpinBugLeast + (SpinBugMost - SpinBugLeast) * r) * MathF.Sqrt(0.5f / MathF.Max(0.15f, info.Radius)), SpinBugLeast, SpinBugMost));
-                if (!s.Thrown && s.DeadFor < 0.5f) { s.Thrown = true; var clip = ThrownWay(_thrownClip[k], h, b.Yaw, speed, Hash(s.Born, 33)); if (clip >= 0) s.ThrownClip = (byte)clip; }
+                if (!s.Thrown && s.DeadFor < 0.5f) { s.Thrown = true; var clip = ThrownWay(_thrownClip[k], h, b.Yaw, speed, Hash(s.Born, 33), b.Lift); if (clip >= 0) s.ThrownClip = (byte)clip; }
+                s.AloftFor = 0;
             }
+            else s.AloftFor += Dt;
             s.Aloft = true; s.Moved += Dt; s.Spin1 += s.SpinRate * Dt; if (s.Spin1 > MathF.Tau) { s.Spin0 -= MathF.Tau; s.Spin1 -= MathF.Tau; }
             return;
         }
@@ -700,11 +721,13 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>Which baked thrown fall a man plays (a clip of <paramref name="clips"/>, -1 none): slow, he skids; fast, now and then the spin; else back, forward,
     /// left or right by the way he flies (<paramref name="way"/>, flat, unit) against the way he faced (<paramref name="yaw"/>).</summary>
-    public static int ThrownWay(int[] clips, Vector2 way, float yaw, float speed, float roll)
+    /// v0.3.1 (v031-melee): <paramref name="lift"/>, how high he started: off a truck's bed (over a metre) he plays a fall off a truck going over; a charge's under-the-feet throw (0.5 m/s,
+    /// the rules' own number) is stamped flat; a sideways throw of a charge's speed is flung aside.
+    public static int ThrownWay(int[] clips, Vector2 way, float yaw, float speed, float roll, float lift = 0)
     {
         if (clips.Length < ThrownClips.Ways.Length) return -1;
         float ahead = way.X * MathF.Sin(yaw) + way.Y * MathF.Cos(yaw), right = -way.X * MathF.Cos(yaw) + way.Y * MathF.Sin(yaw);
-        var pick = speed < SkidBelow ? 5 : speed > 7f && roll < 0.4f ? 4 : MathF.Abs(ahead) >= MathF.Abs(right) ? ahead < 0 ? 0 : 1 : right < 0 ? 2 : 3;
+        var pick = lift > 1.0f ? (ahead >= 0 ? speed > 4 ? 13 : 11 : speed > 4 ? 14 : 12) : speed is >= 0.45f and < 0.6f ? 10 : speed < SkidBelow ? 5 : MathF.Abs(right) > MathF.Abs(ahead) * 1.5f && speed is >= 5 and < 11 ? (speed > 8 ? right < 0 ? 8 : 9 : right < 0 ? 6 : 7) : speed > 7f && roll < 0.4f ? 4 : MathF.Abs(ahead) >= MathF.Abs(right) ? ahead < 0 ? 0 : 1 : right < 0 ? 2 : 3;
         if (clips[pick] >= 0) return clips[pick]; foreach (var c in clips) if (c >= 0) return c; return -1;
     }
 
@@ -771,10 +794,12 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private void Fill(FrameInfo frame)
     {
         // Loads and props share one list after the bodies: a load each, and up to eleven props a man (binoculars, three bars, a kit, the shovel's three boxes, three handles).
+        LiveFrame(); // v0.3.1 (v031-melee): the live ragdolls step first (CrowdLive.cs)
         _watch.Restart(); _loadCount = 0; _eye = frame.CameraPosition; if (_loads.Length < _used * 12 + 16 + _wreckN) { _loads = new CrowdPass.Body[_slots.Length * 12 + 16 + _wrecks.Length]; _loadKind = new int[_loads.Length]; } _pass.Room(_used + _loads.Length + 1); // and one more: the held view's body (HeldView)
         Parallel.For(0, (_used + Chunk - 1) / Chunk, _place);
         for (var r = 0; r < _riderCount; r++) PlaceOne(_riders[r], true);
         PlaceWrecks(); // Build 5 (C11): the wrecks (CrowdVehicles.cs)
+        LiveUpload(); // v0.3.1 (v031-melee): this frame's live rows to the card
         _loadCount = Math.Min(_loadCount, _loads.Length); for (var l = 0; l < _loadCount; l++) _pass.Place(_used + l, _loadKind[l], in _loads[l], true);
         _fillMs += _watch.Elapsed.TotalMilliseconds; _watch.Restart(); _pass.Finish(_used + _loadCount); _listMs += _watch.Elapsed.TotalMilliseconds; _frames++;
     }
@@ -860,12 +885,14 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
         if (s.Holder >= 0) (at, turn) = HeldBy(ref s, at, turn); // v0.1.2 (kills W3, CrowdKills.cs)
+        if ((s.Tip0 != 0 || s.Tip1 != 0) && s.Act != Act.Dead && DriveOf(s.SimKind) is { } dk) { var (off, roll) = TipPose(s.Tip0 + (s.Tip1 - s.Tip0) * b, dk); at += Vector3.Transform(off * s.Size, turn); turn = Quaternion.Normalize(turn * roll); } // v0.3.1 (v031-melee, plan 07 A.8): rolled over its far wheels, onto its side or roof
         if (legs && s.Carrier < 0) (at, turn) = Legs(ref s, kind, pose, at);
         if (s.Act == Act.Dead && kind.Acts[(int)Act.Dead].Length == 0 && !((uint)s.Kind < (uint)_isWreck.Length && _isWreck[s.Kind])) // Build 5: a wreck stays upright
         {
             // No death clip: it rolls over and lies on its back or face.
             var t = Math.Clamp((s.DeadFor + (b - 1) * Dt) / 0.5f, 0, 1); t *= t; var over = kind.Centre.Y * s.Size; turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(kind.Joints > 1 && kind.Source.Parts.Count == 0 ? Vector3.UnitZ : Vector3.UnitX, -t * (kind.Source.Parts.Count == 0 ? MathF.PI / 2 : 2.9f))); at.Y += t * over * (kind.Source.Parts.Count == 0 ? 0.15f : 1);
         }
+        if (s.Live > 0 || s.Still > 0 || s.Out > 0) pose = LivePose(ref s, pose, at, turn); // v0.3.1 (v031-melee, plan 07 D.2): a live ragdoll, a still, or the blend out of one (CrowdLive.cs)
         Landed(ref s); // v0.1.6 (item 5): burns whose drawn bolt has now arrived
         if (!s.Drawn || _still) { s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; } else s.WasAt += _originStep;
         if (Quaternion.Dot(s.WasTurn, turn) < 0) s.WasTurn = -s.WasTurn;
@@ -901,7 +928,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private (Vector3, Quaternion) Where(ref Slot s)
     {
         var b = _blend; var at = new Vector3((float)(s.X0 + (s.X1 - s.X0) * b - _c.OriginX), s.Y0 + (s.Y1 - s.Y0) * b, (float)(s.Z0 + (s.Z1 - s.Z0) * b - _c.OriginZ)); var up = Vector3.Normalize(Vector3.Lerp(s.Up0, s.Up1, b));
-        if (s.Drop != 0) { var t = Math.Clamp((s.DeadFor - s.Moved + (b - 1) * Dt) / 0.7f, 0, 1); at.Y -= s.Drop * t * t; }
+        if (s.Drop != 0 && s.Live == 0 && s.Still == 0) { var t = Math.Clamp((s.DeadFor - s.Moved + (b - 1) * Dt) / 0.7f, 0, 1); at.Y -= s.Drop * t * t; } // v0.3.1: a live ragdoll or a still lies as physics left it
         var turn = Tilt(up) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b);
         if (_kinds[s.Kind].Human && s.Act is Act.Aim or Act.Fire or Act.Reload or Act.TakeCover) { at.Y += (Hash(s.Born, 14) - 0.65f) * 0.20f; turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Born, 15) - 0.5f) * 0.30f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, (Hash(s.Born, 16) - 0.5f) * 0.16f)); }
         // No two fall alike: each rolls a little further or less far over, and comes to rest at its own slant.
@@ -910,7 +937,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             var t = Math.Clamp((s.DeadFor - s.Moved + (b - 1) * Dt - 0.25f) / 0.8f, 0, 1); t = t * t * (3 - 2 * t); var much = _kinds[s.Kind].Centre.Y < 1.1f ? 1f : 0.35f;
             turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Born, 9) - 0.5f) * 1.3f * t * much) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (Hash(s.Born, 10) - 0.5f) * 0.35f * t * much) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, (Hash(s.Born, 11) - 0.5f) * 1.15f * t * much));
         }
-        if (s.Spin0 != 0 || s.Spin1 != 0) Tumble(ref at, ref turn, _kinds[s.Kind].Centre * s.Size, s.SpinAxis, s.Spin0 + (s.Spin1 - s.Spin0) * b);
+        if ((s.Spin0 != 0 || s.Spin1 != 0) && s.Live == 0 && s.Still == 0) Tumble(ref at, ref turn, _kinds[s.Kind].Centre * s.Size, s.SpinAxis, s.Spin0 + (s.Spin1 - s.Spin0) * b);
         if (s.Sag1 == default && s.Sag0 == default) return (at, turn);
         var sag = Vector3.Lerp(s.Sag0, s.Sag1, b); at.Y -= sag.X; return (at, Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -sag.Y) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, sag.Z)));
     }
