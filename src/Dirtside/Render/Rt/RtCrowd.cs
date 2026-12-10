@@ -283,6 +283,14 @@ public sealed unsafe class RtCrowd : IDisposable
         BuildDue();
     }
 
+    /// <summary>v0.3.3 (v033-perf 4c): makes the posed meshes of these kinds now, while the battle loads, so the first body of a kind seen mid-battle
+    /// does not stall a frame (5-12 ms each) and make lists then. Kinds out of range, rigid or already made are passed over.</summary>
+    public void BuildAll(ReadOnlySpan<int> kinds)
+    {
+        foreach (var k in kinds) if ((uint)k < (uint)_kinds.Length && _kinds[k].Joints != 1 && _poses[k] is null && !_never[k] && !_queued[k]) { _queued[k] = true; _due.Add(k); }
+        BuildDue();
+    }
+
     private void BuildDue()
     {
         if (_due.Count == 0) return;

@@ -267,6 +267,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             var head = Array.IndexOf(_kinds[k].PartNames, "head"); _headBits[k] = head is >= 0 and < 16 ? 1 << head : 0; _armBits[k] = CrowdPass.HeldParts(_kinds[k]);
         }
         _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) if (k < _heap || _kinds[k].IsVehicle) SeatAt(k, 0, out _); LiveRows.Size(LiveFrames(RagdollNumbers(c))); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say, LiveRows.Frames) { Fill = Fill, Rays = c.Renderer.Rays /* RT */ }; /* v0.3.1 (v031-melee): the live ragdolls' rows (CrowdLive.cs) */ _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
+        RaysAtLoad(); // v0.3.3 (v033-perf 4c)
         _heldView = new HeldView(_pass, _kinds, _fpOf, Driven, () => c.Sim is Dirtside.Sim.Battle.IChanging { Data.Steer.Held: { } h } ? h : HeldNone);
         c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); c.Renderer.Held = _heldView; Current = this;
     }
@@ -274,6 +275,22 @@ public sealed unsafe partial class CrowdPart : ILivePart
     public void Dispose()
     {
         _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); if (_c.Renderer.Held == _heldView) _c.Renderer.Held = null; _pass.Dispose(); _live?.Dispose(); _live = null; /* v0.3.1: after the pass (the frame in flight is done) */ if (Current == this) Current = null;
+    }
+
+    /// <summary>
+    /// v0.3.3 (v033-perf 4c): the ray meshes of every kind a body can be drawn as (the war's own kinds, each role's and the officer's body), made while
+    /// the battle loads instead of mid-battle when the first of a kind comes near. Not the first-person views (only the held view draws them). If the
+    /// card refuses now, the kinds are simply asked again when first seen, as before.
+    /// </summary>
+    private void RaysAtLoad()
+    {
+        if (_pass.RayCrowd is not { } rays) return;
+        var kinds = new List<int>(_kindOf.Length + _roleKind.Length + 1);
+        foreach (var k in _kindOf) if (k >= 0 && !kinds.Contains(k)) kinds.Add(k);
+        foreach (var k in _roleKind) if (k >= 0 && !kinds.Contains(k)) kinds.Add(k);
+        if (_officerKind >= 0 && !kinds.Contains(_officerKind)) kinds.Add(_officerKind);
+        try { rays.BuildAll(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(kinds)); }
+        catch (Exception e) { Console.WriteLine($"crowd: rays: the posed meshes could not be made at load; each kind is made when first seen ({e.Message})"); }
     }
 
     /// <summary>Bodies the camera saw in the last frame.</summary>

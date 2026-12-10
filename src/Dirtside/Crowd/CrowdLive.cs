@@ -95,7 +95,9 @@ public sealed partial class CrowdPart
     /// <summary>Room the pieces need among the loads each frame.</summary>
     private int PieceRoom => _pieces.Length;
 
-    private static Sim.Battle.BattleData.RagdollData RagdollNumbers(LiveContext c) => c.Sim is Sim.Battle.IChanging { Data: { } d } ? d.Ragdoll : new Sim.Battle.BattleData.RagdollData();
+    private static Sim.Battle.BattleData.RagdollData RagdollNumbers(LiveContext c) => c.Sim is Sim.Battle.IChanging { Data: { } d } ? d.Ragdoll : NoRagdolls;
+    /// <summary>v0.3.3 (v033-perf C6): the numbers of a war that has none of its own, made once (they were made new on every call, each frame).</summary>
+    private static readonly Sim.Battle.BattleData.RagdollData NoRagdolls = new();
 
     /// <summary>Made once, on the first frame after load (Jolt is loaded then). With no Jolt every man keeps the baked falls, said once in the log.</summary>
     private void LiveMake()
