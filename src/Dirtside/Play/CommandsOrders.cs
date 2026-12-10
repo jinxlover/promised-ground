@@ -124,7 +124,7 @@ public sealed partial class Commands
     {
         if (!Loose(c)) return; _shape = shape == _shape ? null : shape; c.Deeds.Did("formation " + (_shape is { } f ? f.ToString().ToLowerInvariant() : "auto")); Say(_shape is { } s ? $"Formation: {s.ToString().ToLowerInvariant()}" : "Formation: Auto");
         if (_hand is Hand.Right or Hand.Armed) return; _planN = 0;
-        foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers && _g[i].Doing is "Holding" or "Firing" or "Digging in" && _planN < _plan.Length) _plan[_planN++] = new Order(OrderKind.Move, k, _g[i].X, _g[i].Z, Shape: ShapeNow);
+        foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers && (_g[i].Doing is "Holding" or "Firing" or "Digging in" || FightsInPlace(_g[i].Doing)) && _planN < _plan.Length) _plan[_planN++] = new Order(OrderKind.Move, k, _g[i].X, _g[i].Z, Shape: ShapeNow); // v0.3.2 (join review): the sergeant's drill words for a squad fighting where it stands stand in for "Firing"
         if (_planN > 0) { Ghosts(c); SendPlan(c, quiet: true); }
     }
 
@@ -333,7 +333,9 @@ public sealed partial class Commands
 
     private readonly bool[] _opened = new bool[512];
     /// <summary>v0.1.3 (#43): the rules say this group is shooting now ("Firing", "Attacking, firing", "On watch, firing").</summary>
-    public static bool Fires(string doing) => doing.Contains("firing", StringComparison.OrdinalIgnoreCase);
+    public static bool Fires(string doing) => doing.Contains("firing", StringComparison.OrdinalIgnoreCase) || doing is "Engaging" or "Suppressing" or "Fighting a swarm" or "Hand to hand"; // v0.3.2 (join review): the drill words and "Hand to hand" that replace "Firing" (War/BattleSim.War.Drill.cs, BattleSim.Orders.cs)
+    /// <summary>v0.3.2 (join review): the sergeant's drill words for a squad fighting where it stands (War/BattleSim.War.Drill.cs DrillWord, after There), which replace "Firing" and "Holding".</summary>
+    private static bool FightsInPlace(string doing) => doing is "Engaging" or "Suppressing" or "Fighting a swarm" or "Taking cover";
     private string _warnWords = "", _warnKey = "";
     private string WarnWords(PlayContext c) { var k = c.Map["holdfire"]; if (k != _warnKey) { _warnKey = k; _warnWords = $"About to open fire. {KeyMap.Shown(k)} holds them"; } return _warnWords; }
 
