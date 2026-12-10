@@ -3,6 +3,9 @@
 // Depth of field (gather): circle of confusion from distance to the focus plane; each pixel averages a golden-angle
 // disc as wide as its own blur, taking a sample only where that sample's own blur reaches this pixel, and taking
 // samples behind an in-focus pixel only as far as this pixel's blur (so sharp ground does not take on halos).
+// v0.3.3 (v033-perf 3b): run at half the output's size (a quarter of the pixels), its blur numbers halved by the caller; the
+// linear read of the full-size picture at a half pixel's centre is the average of its 2x2 block. dof_merge.comp then writes
+// the full-size picture: the sharp pixel where its own blur is under half a pixel, this blur mixed in where it is wider.
 #include "lighting.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -11,7 +14,7 @@ layout(set = 1, binding = 0) uniform sampler2D colourIn;
 // max(scene depth, explosion volume depth) per pixel (dof_depth.comp), so smoke is focused like a surface.
 layout(set = 1, binding = 1) uniform sampler2D sceneDepth;
 layout(set = 1, binding = 2, rgba16f) uniform writeonly image2D colourOut;
-// This frame's velocity target (x = 30000 where nothing moving covers the pixel), at the render's size (this pass runs at the output's).
+// This frame's velocity target (x = 30000 where nothing moving covers the pixel), at the render's size (this pass runs at half the output's).
 layout(set = 1, binding = 3) uniform sampler2D velocityNow;
 
 layout(push_constant) uniform Push

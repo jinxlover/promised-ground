@@ -213,10 +213,10 @@ public sealed partial class CrowdPart
         {
             // From its clip as drawn (PoseOf's time: small dead stop in the last third of it).
             var clip = kind.Source.Clips[s.Clip]; var t = s.T0 + (s.T1 - s.T0) * b; if (s.Hold && kind.Centre.Y < 1.1f) t = MathF.Min(t, kind.Clips[s.Clip].Length * (0.68f + 0.32f * Hash(s.Born, 12)));
-            t = Math.Clamp(t, 0, clip.Length); Dirtside.Anim.Pose.Sample(clip, t, start); Dirtside.Anim.Pose.Sample(clip, MathF.Max(0, t - Dt), prev); (at, turn) = Where(ref s);
+            t = Math.Clamp(t, 0, clip.Length); Dirtside.Anim.Pose.Sample(clip, t, start); Dirtside.Anim.Pose.Sample(clip, MathF.Max(0, t - OneTick), prev); (at, turn) = Where(ref s);
         }
         var push = new Vector3(s.Vel.X, Math.Clamp(s.Rise, -15, 15), s.Vel.Y); if (!float.IsFinite(push.X + push.Y + push.Z)) push = Vector3.Zero; if (push.Length() > 20) push *= 20 / push.Length();
-        live.StartBug(r, start, prev, Dt, at + new Vector3((float)_c.OriginX, 0, (float)_c.OriginZ), turn, push);
+        live.StartBug(r, start, prev, OneTick, at + new Vector3((float)_c.OriginX, 0, (float)_c.OriginZ), turn, push);
         // The curl: toward the pose its death clip holds, where PoseOf holds it.
         var n = RagdollNumbers(_c); var ways = kind.Acts[(int)Act.Dead];
         if (ways.Length > 0 && ways[(int)(Hash(s.Born, 4) * ways.Length) % ways.Length].Clip is var dc && dc < kind.Source.Clips.Length)

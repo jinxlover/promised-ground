@@ -112,7 +112,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             VkPipeline Colour(string v, string f, VertexInput? input, VkCullModeFlags cull) => Keep(Pipelines.CreateGraphics(gpu, _layout, v, f, input, SceneTargets.ColorFormat, SceneTargets.DepthFormat, cull, GraphicsOptions.TestOnly));
             VkPipeline Pre(string v, string f, VertexInput? input, VkCullModeFlags cull) => Keep(Pipelines.CreateGraphics(gpu, _layout, v, f, input, VkFormat.Undefined, SceneTargets.DepthFormat, cull));
             VkPipeline Cast(string v, string f, VertexInput? input) => Keep(Pipelines.CreateGraphics(gpu, _layout, v, f, input, VkFormat.Undefined, VkFormat.D32SFloat, VkCullModeFlags.None, ShadowPass.CasterOptions));
-            _colour = Colour("ground.vert", "ground.frag", null, VkCullModeFlags.BackBit); _prepass = Pre("ground.vert", "ground_depth.frag", null, VkCullModeFlags.BackBit); _prepassCut = Pre("ground.vert", "ground_depth_cut.frag", null, VkCullModeFlags.BackBit);
+            _colour = Colour("ground.vert", "ground.frag", null, VkCullModeFlags.BackBit); if (gpu.RateTexel > 0) _colourRate = Keep(Pipelines.CreateGraphics(gpu, _layout, "ground.vert", "ground.frag", null, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.BackBit, GraphicsOptions.TestOnly with { RateImage = true })); /* v0.3.3 (v033-perf 2d) */ _prepass = Pre("ground.vert", "ground_depth.frag", null, VkCullModeFlags.BackBit); _prepassCut = Pre("ground.vert", "ground_depth_cut.frag", null, VkCullModeFlags.BackBit);
             _shadow = Cast("ground.vert", "ground_depth.frag", null); _shadowCut = Cast("ground.vert", "ground_depth_cut.frag", null); _sky = Colour("ground_sky.vert", "ground_sky.frag", null, VkCullModeFlags.None);
             _grass = Colour("ground_grass.vert", "ground_grass.frag", null, VkCullModeFlags.None); _grassPrepass = Pre("ground_grass.vert", "ground_depth.frag", null, VkCullModeFlags.None);
             _stones = Colour("ground_stones.vert", "ground_stones.frag", null, VkCullModeFlags.None); _stonesPrepass = Pre("ground_stones.vert", "ground_depth.frag", null, VkCullModeFlags.None); _stonesShadow = Cast("ground_stones.vert", "ground_depth.frag", null);
@@ -269,14 +269,29 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         else if (texel < 0.06f) Things(commands, _stonesShadow, _stoneIndex, 0, _stoneBatches, push);
     }
 
-    public void Draw(CommandBuffer commands, Matrix4x4 viewProj)
+    public void Draw(CommandBuffer commands, Matrix4x4 viewProj) { DrawLand(commands, viewProj, false); DrawRest(commands); }
+
+    /// <summary>v0.3.3 (v033-perf 2d): whether the land can be shaded by a rate image (the card can: <see cref="GpuContext.RateTexel"/>).</summary>
+    public bool Rated => !_colourRate.IsNull();
+
+    /// <summary>v0.3.3 (v033-perf 2d): the land alone, first in the shading scope. <paramref name="rated"/>: in the scope with the rate image (SceneTargets.Begin with
+    /// one), with the pipeline that reads it. Then <see cref="DrawRest"/> (the bindings carry over; with a rate image after SceneTargets.Again).</summary>
+    public void DrawLand(CommandBuffer commands, Matrix4x4 viewProj, bool rated)
     {
-        Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(viewProj, planes); Bind(commands, viewProj, 0, out var push);
-        Land(commands, planes, _colour, _colour, 0); Trenches.Draw(commands, planes, _trench);
+        Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(viewProj, planes); Bind(commands, viewProj, 0, out _lastPush); _planes0 = planes[0]; _planes1 = planes[1]; _planes2 = planes[2]; _planes3 = planes[3]; _planes4 = planes[4]; _planes5 = planes[5];
+        var land = rated && Rated ? _colourRate : _colour; Land(commands, planes, land, land, 0);
+    }
+
+    /// <summary>v0.3.3 (v033-perf 2d): everything of the ground but the land: trenches, stones, grass, plants, the sky; then the patches go to the card.</summary>
+    public void DrawRest(CommandBuffer commands)
+    {
+        ReadOnlySpan<Vector4> planes = [_planes0, _planes1, _planes2, _planes3, _planes4, _planes5]; var push = _lastPush;
+        Trenches.Draw(commands, planes, _trench);
         Things(commands, _stones, _stoneIndex, 0, _stoneBatches, push); Things(commands, _grass, _grassIndex, GrassVertices / 5 * 9, _grassBatches, push); Plants(commands, _plants, push);
         commands.BindPipeline(VkPipelineBindPoint.Graphics, _sky); commands.Draw(3, 1, 0, 0);
         _patches.Flush((long)_cursor * sizeof(GroundPatch));
     }
+    private VkPipeline _colourRate; private Vector4 _planes0, _planes1, _planes2, _planes3, _planes4, _planes5; private Push _lastPush;
 
     /// <summary>Draws the squares this matrix sees. In a shadow map whose texels are coarser than the grid, with fewer triangles.</summary>
     private void Land(CommandBuffer commands, ReadOnlySpan<Vector4> planes, VkPipeline plain, VkPipeline cut, float texel)

@@ -34,7 +34,7 @@ public sealed class WarYard : ILivePart
 
     public void OnTick(LiveContext c)
     {
-        if (_pass is null || c.Sim.Tick % 4 != 1 && _round > 0) return; _round++; var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom;
+        if (_pass is null || !c.Due(c.Sim.Tick - 1, 4) && _round > 0) return; _round++; var eye = c.Camera.Position(c.Aspect); var roofFrom = InterfaceData.Now.Bunker.RoofFrom;
         foreach (ref readonly var p in c.Sim.Places)
         {
             if (p.Kind >= _info.Length || _info[p.Kind] is not { } k || !Boxed(k)) continue; /* bug holes: HoleDraw */ if (Modelled(k.Name) && (p.Health <= 0.001f && p.Built >= 1 || p.Built <= 0)) continue; /* Build 5: a modelled kind's ruin and ghost are PlacesPart's */

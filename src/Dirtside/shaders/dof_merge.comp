@@ -1,0 +1,64 @@
+#version 450
+
+// v0.3.3 (v033-perf 3b): the depth of field's full-size picture. The blur itself is gathered at half size (dof.comp); here
+// each output pixel works out its own blur exactly as the full-size gather did (the same circle of confusion from the
+// same depths, the same smallest-of-3x3 next to something moving). Under half a pixel of blur: the sharp pixel, as before.
+// Wider: the half-size blur (read linearly) mixed in, fully from two pixels of blur. Bolts, bloom and the grade read this.
+#include "lighting.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 1, binding = 0) uniform sampler2D colourIn;     // the TAA history: the sharp picture, at the output's size
+layout(set = 1, binding = 1) uniform sampler2D blurred;      // dof.comp's half-size blur (linear)
+layout(set = 1, binding = 2) uniform sampler2D sceneDepth;   // at the render's size
+layout(set = 1, binding = 3) uniform sampler2D volumeDepth;  // at the render's size
+layout(set = 1, binding = 4) uniform sampler2D velocityNow;  // at the render's size (x = 30000 where nothing moving covers the pixel)
+layout(set = 1, binding = 5, rgba16f) uniform writeonly image2D colourOut;
+
+layout(push_constant) uniform Push
+{
+    vec4 params; // x focus distance (m, along the view axis), y blur in px per unit of relative depth, z max blur px (output pixels)
+} pc;
+
+float viewDepth(float d) { return frame.skyColour.w / max(d, 1e-7); }
+
+float blurAt(float d)
+{
+    float z = viewDepth(d);
+    return min(pc.params.y * abs(z - pc.params.x) / z, pc.params.z);
+}
+
+// max(scene depth, volume depth) where output pixel q lies on the render's screen (as dof_depth.comp made it before v0.3.3).
+float depthAt(ivec2 q, ivec2 size, ivec2 renderMax)
+{
+    ivec2 at = min(ivec2((vec2(q) + 0.5) / vec2(size) * frame.screen.xy), renderMax);
+    return max(texelFetch(sceneDepth, at, 0).r, texelFetch(volumeDepth, at, 0).r);
+}
+
+void main()
+{
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(colourOut);
+    if (any(greaterThanEqual(px, size)))
+        return;
+    vec2 uv = (vec2(px) + 0.5) / vec2(size);
+    ivec2 renderMax = ivec2(frame.screen.xy) - 1;
+    ivec2 renderPx = min(ivec2(uv * frame.screen.xy), renderMax);
+    vec3 sharp = texelFetch(colourIn, px, 0).rgb;
+    float coc = blurAt(depthAt(px, size, renderMax));
+    bool nearMoving = false;
+    for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++)
+        nearMoving = nearMoving || texelFetch(velocityNow, clamp(renderPx + ivec2(x, y), ivec2(0), renderMax), 0).x < 30000.0;
+    if (nearMoving)
+        for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++)
+            coc = min(coc, blurAt(depthAt(clamp(px + ivec2(x, y), ivec2(0), size - 1), size, renderMax)));
+    if (coc < 0.5)
+    {
+        imageStore(colourOut, px, vec4(sharp, 1.0));
+        return;
+    }
+    vec3 soft = textureLod(blurred, uv, 0.0).rgb;
+    imageStore(colourOut, px, vec4(mix(sharp, soft, smoothstep(0.5, 2.0, coc)), 1.0));
+}

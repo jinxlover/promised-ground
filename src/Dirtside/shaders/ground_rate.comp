@@ -1,0 +1,70 @@
+#version 450
+
+// v0.3.3 (v033-perf 2d): the rate image for the far ground (Render/GroundRate.cs). One invocation per texel of the rate image (a block of
+// texel x texel pixels, push y). Five depth samples in the block (its middle and four inset corners): for each, how many metres of ground one
+// pixel spans across, as ground.frag's own footprint measures it (the larger of the two directions); the smaller of two ways is taken, so an edge
+// or a hillside never makes it coarse: the next pixel's own depth, and the next pixel's ray met with a level plane at this height. Every sample
+// at least push x metres a pixel (or only sky): the land there is shaded once per 2x2 pixels (rate 5); else every pixel (rate 0). Only the land's
+// pipeline reads it (Ground/GroundPass.cs DrawLand); everything else shades every pixel.
+#include "lighting.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 1, binding = 0) uniform sampler2D sceneDepth;
+layout(set = 1, binding = 1, r8ui) uniform writeonly uimage2D rate;
+
+layout(push_constant) uniform Push
+{
+    vec4 params; // x metres of ground a pixel from which it is shaded coarser, y pixels a side of one texel
+} pc;
+
+vec3 unproject(vec2 px, float d)
+{
+    vec2 uv = (px + 0.5) * frame.screen.zw;
+    vec4 w = frame.invViewProj * vec4(uv * 2.0 - 1.0, d, 1.0);
+    return w.xyz / w.w;
+}
+
+float depthAt(ivec2 px) { return texelFetch(sceneDepth, clamp(px, ivec2(0), ivec2(frame.screen.xy) - 1), 0).r; }
+
+// Metres of ground from pixel p to pixel p + step: the smaller of the next pixel's own point and the next pixel's ray met with the level of p.
+float across(ivec2 p, vec3 at, ivec2 step)
+{
+    ivec2 q = p + step;
+    float dq = depthAt(q);
+    float own = dq > 0.0 ? length(unproject(vec2(q), max(dq, 1e-7)).xz - at.xz) : 1e9;
+    vec3 eye = frame.camera.xyz;
+    vec3 far = unproject(vec2(q), 1e-4);
+    vec3 dir = far - eye;
+    float level = 1e9;
+    if (abs(dir.y) > 1e-6)
+    {
+        float t = (at.y - eye.y) / dir.y;
+        if (t > 0.0) level = length((eye + dir * t).xz - at.xz);
+    }
+    return min(own, level);
+}
+
+void main()
+{
+    ivec2 t = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(rate);
+    if (any(greaterThanEqual(t, size)))
+        return;
+    int texel = int(pc.params.y);
+    ivec2 base = t * texel;
+    ivec2 screenMax = ivec2(frame.screen.xy) - 2;
+    ivec2 samples[5] = ivec2[5](base + ivec2(texel / 2), base + ivec2(1, 1), base + ivec2(texel - 2, 1), base + ivec2(1, texel - 2), base + ivec2(texel - 2, texel - 2));
+    bool coarse = true;
+    for (int i = 0; i < 5 && coarse; i++)
+    {
+        ivec2 p = clamp(samples[i], ivec2(0), max(screenMax, ivec2(0)));
+        float d = depthAt(p);
+        if (d <= 0.0)
+            continue; // sky
+        vec3 at = unproject(vec2(p), d);
+        float footprint = max(across(p, at, ivec2(1, 0)), across(p, at, ivec2(0, 1)));
+        coarse = footprint >= pc.params.x;
+    }
+    imageStore(rate, t, uvec4(coarse ? 5u : 0u)); // 5: 2x2 ((log2 w) << 2 | log2 h); 0: 1x1
+}

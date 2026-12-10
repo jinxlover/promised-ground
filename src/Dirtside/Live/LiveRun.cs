@@ -107,7 +107,7 @@ public static class LiveRun
                 if (c.Sim.Tick == told) Step(); ahead = null; told++; foreach (ref readonly var h in c.Sim.Happenings) if (h.Kind == HappeningKind.Death) _deaths++; if (c.Sim is not IEarthed) { watch.Restart(); Dig(c.Sim, earth); digMs.Add(watch.Elapsed.TotalMilliseconds); } c.TickTime = (told - 1) * tick;
                 foreach (var p in parts) { watch.Restart(); p.OnTick(c); tickMs[p.Name] += watch.Elapsed.TotalMilliseconds; } ticks++;
             }
-            c.Blend = (float)Math.Clamp((t - c.TickTime) / tick, 0, 1);
+            c.Blend = (float)Math.Clamp((t - c.TickTime) / tick, 0, 1); c.Between = c.Blend; /* v0.3.3 (v033-perf 4a): one tick a picture tick here */
         }
         void Move(float s)
         {

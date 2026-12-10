@@ -2,8 +2,10 @@
 
 // Depth for the depth of field: the nearer (larger, reversed Z) of the scene depth and the explosion volumes' depth,
 // stored once per pixel so dof.comp reads one 4-byte value per tap instead of the scene depth plus the 16-byte volume
-// depth texel. The result is exactly max(scene, volume) at every texel, so the blur is unchanged. It is made at the output's size (the
-// depth of field runs after TAA, which may upscale); the render-size depths are read at the same place on the screen.
+// depth texel. v0.3.3 (v033-perf 3b): made at half the output's size, as the blur's gather now is (dof.comp): each half
+// pixel keeps the farthest (smallest, reversed Z) of the four output pixels it covers, each read where it lies on the
+// render's screen as before, so no sharp rim of background is left round something in focus. The full-size step after
+// it (dof_merge.comp) works out each output pixel's own blur from the depths themselves.
 #include "lighting.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -12,12 +14,26 @@ layout(set = 1, binding = 0) uniform sampler2D sceneDepth;
 layout(set = 1, binding = 1) uniform sampler2D volumeDepth;
 layout(set = 1, binding = 2, r32f) uniform writeonly image2D dofDepth;
 
+layout(push_constant) uniform Push
+{
+    vec4 params; // xy the output's size (pixels)
+} pc;
+
 void main()
 {
     ivec2 px = ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = imageSize(dofDepth);
     if (any(greaterThanEqual(px, size)))
         return;
-    ivec2 at = min(ivec2((vec2(px) + 0.5) / vec2(size) * frame.screen.xy), ivec2(frame.screen.xy) - 1);
-    imageStore(dofDepth, px, vec4(max(texelFetch(sceneDepth, at, 0).r, texelFetch(volumeDepth, at, 0).r)));
+    ivec2 full = max(ivec2(pc.params.xy), ivec2(1));
+    ivec2 renderMax = ivec2(frame.screen.xy) - 1;
+    float far = 1e30;
+    for (int y = 0; y < 2; y++)
+    for (int x = 0; x < 2; x++)
+    {
+        ivec2 q = min(px * 2 + ivec2(x, y), full - 1);
+        ivec2 at = min(ivec2((vec2(q) + 0.5) / vec2(full) * frame.screen.xy), renderMax);
+        far = min(far, max(texelFetch(sceneDepth, at, 0).r, texelFetch(volumeDepth, at, 0).r));
+    }
+    imageStore(dofDepth, px, vec4(far));
 }

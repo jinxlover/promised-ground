@@ -15,7 +15,9 @@ namespace Dirtside.Crowd;
 /// </summary>
 public sealed unsafe partial class CrowdPart : ILivePart
 {
-    private const float Dt = 1f / ISimView.TicksPerSecond;
+    private const float OneTick = 1f / ISimView.TicksPerSecond;
+    /// <summary>v0.3.3 (v033-perf 4a): the time the last picture tick covered: one tick, or a 2x/4x frame's batch (LiveContext.Span), so clips, falls, wheels and springs keep pace.</summary>
+    private float Dt = OneTick, _paceEase = 0.4f, _accEase = 0.35f, _sagEase = 0.25f;
 
     private struct Slot
     {
@@ -269,13 +271,30 @@ public sealed unsafe partial class CrowdPart : ILivePart
             var head = Array.IndexOf(_kinds[k].PartNames, "head"); _headBits[k] = head is >= 0 and < 16 ? 1 << head : 0; _armBits[k] = CrowdPass.HeldParts(_kinds[k]);
         }
         _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) if (k < _heap || _kinds[k].IsVehicle) SeatAt(k, 0, out _); LiveRows.Size(LiveFrames(RagdollNumbers(c))); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say, LiveRows.Frames) { Fill = Fill, Rays = c.Renderer.Rays /* RT */ }; /* v0.3.1 (v031-melee): the live ragdolls' rows (CrowdLive.cs) */ _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
+        RaysAtLoad(); // v0.3.3 (v033-perf 4c)
         _heldView = new HeldView(_pass, _kinds, _fpOf, Driven, () => c.Sim is Dirtside.Sim.Battle.IChanging { Data.Steer.Held: { } h } ? h : HeldNone);
         c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); c.Renderer.Held = _heldView; Current = this;
     }
 
     public void Dispose()
     {
-        _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); if (_c.Renderer.Held == _heldView) _c.Renderer.Held = null; _pass.Dispose(); _live?.Dispose(); _live = null; /* v0.3.1: after the pass (the frame in flight is done) */ if (Current == this) Current = null;
+        _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); if (_c.Renderer.Held == _heldView) _c.Renderer.Held = null; _pass.Dispose(); LiveEndThread(); /* v0.3.3 (v033-perf C1) */ _live?.Dispose(); _live = null; _liveGo.Dispose(); _liveDone.Dispose(); /* v0.3.1: after the pass (the frame in flight is done) */ if (Current == this) Current = null;
+    }
+
+    /// <summary>
+    /// v0.3.3 (v033-perf 4c): the ray meshes of every kind a body can be drawn as (the war's own kinds, each role's and the officer's body), made while
+    /// the battle loads instead of mid-battle when the first of a kind comes near. Not the first-person views (only the held view draws them). If the
+    /// card refuses now, the kinds are simply asked again when first seen, as before.
+    /// </summary>
+    private void RaysAtLoad()
+    {
+        if (_pass.RayCrowd is not { } rays) return;
+        var kinds = new List<int>(_kindOf.Length + _roleKind.Length + 1);
+        foreach (var k in _kindOf) if (k >= 0 && !kinds.Contains(k)) kinds.Add(k);
+        foreach (var k in _roleKind) if (k >= 0 && !kinds.Contains(k)) kinds.Add(k);
+        if (_officerKind >= 0 && !kinds.Contains(_officerKind)) kinds.Add(_officerKind);
+        try { rays.BuildAll(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(kinds)); }
+        catch (Exception e) { Console.WriteLine($"crowd: rays: the posed meshes could not be made at load; each kind is made when first seen ({e.Message})"); }
     }
 
     /// <summary>Bodies the camera saw in the last frame.</summary>
@@ -289,7 +308,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         {
             var d = _pass.Drawn; return FormattableString.Invariant($"{_used - _freeCount} bodies; tick {_tickMs / Math.Max(1, _ticks):F2} ms, frame: bodies {_fillMs / Math.Max(1, _frames):F2} ms, lists {_listMs / Math.Max(1, _frames):F2} ms; ")
                 + $"camera {d[0].Bodies} bodies {d[0].Triangles / 1000}k triangles, shadows {string.Join(" / ", d.Skip(1).Select(x => $"{x.Bodies} {x.Triangles / 1000}k"))}"
-                + (_pass.RayCrowd is { } r ? FormattableString.Invariant($"; rays: {r.LastProxies} posed, {r.LastRigid} rigid, {r.LastHeroes} exact ({r.LastHeroTriangles / 1000}k triangles), {r.LastDropped} left out, {r.LastMs:F2} ms, {r.PoseMeshes} posed meshes kept") : ""); // RT
+                + (_pass.RayCrowd is { } r ? FormattableString.Invariant($"; rays: {r.LastProxies} posed, {r.LastRigid} rigid, {r.LastHeroes} exact ({r.LastHeroTriangles / 1000}k triangles), {r.LastDropped} left out, {r.LastMs:F2} ms, {r.PoseMeshes} posed meshes kept") : "") /* RT */ + LiveTimes; // v0.3.3 (v033-perf C1)
         }
     }
 
@@ -337,6 +356,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     public void OnTick(LiveContext c)
     {
         if (_ticks == 0) _gore = c.Renderer.Opaque.Any(p => p.GetType().Namespace == "Dirtside.Gore");
+        Dt = OneTick * Math.Clamp(c.Span, 1, 64); _paceEase = 1f - MathF.Pow(0.6f, Math.Clamp(c.Span, 1, 64)); _accEase = 1f - MathF.Pow(0.65f, Math.Clamp(c.Span, 1, 64)); _sagEase = 1f - MathF.Pow(0.75f, Math.Clamp(c.Span, 1, 64)); // v0.3.3 (v033-perf 4a): a tick's easing over a batch
+        LiveJoin(); // v0.3.3 (v033-perf C1): bodies come and go below (a live slot is let go): the ragdolls' step is done first
         _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _liftedCount = 0; _shedCount = 0; _goreLevel = _gore ? Gore.GorePart.Level : 0; _heaps.Begin(c.Camera.Focus.X + c.OriginX, c.Camera.Focus.Z + c.OriginZ); _stirredCount = 0; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
         foreach (ref readonly var m in MovedNow.Of(c.Sim)) { var was = Find(m.Was); if (was >= 0 && Find(m.Now) < 0) Rekey(was, m.Now); } // v0.3.1 (v031-regroup): a body moved to another place keeps its slot
         for (var i = 0; i < _bodyCount; i++)
@@ -460,7 +481,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     }
 
     /// <summary>Degrees a second a body may wheel: the larger, the slower; when far off its heading, somewhat faster.</summary>
-    private static float Wheel(float radius, float gap) => (radius >= 3 ? 12f : radius >= 1.3f ? 45f : radius >= 0.85f ? 95f : 260f) * (1 + 0.5f * MathF.Max(0, gap - 0.8f)) * (MathF.PI / 180) * Dt;
+    private float Wheel(float radius, float gap) => (radius >= 3 ? 12f : radius >= 1.3f ? 45f : radius >= 0.85f ? 95f : 260f) * (1 + 0.5f * MathF.Max(0, gap - 0.8f)) * (MathF.PI / 180) * Dt;
 
     /// <summary>Whether part <paramref name="part"/> of this body comes off when it falls dead: nearly a third of the legs do, and the more it was torn
     /// (<paramref name="torn"/>, the Death happening's Size) the more legs and arms, up to two thirds of them. The gore throws the same ones.
@@ -535,9 +556,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
         if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Fallen(kind, s.ThrownClip != 255 ? s.ThrownClip : kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[(int)(Hash(s.Born, 4) * ways.Length) % ways.Length].Clip : -1, s.Lost, info.Height) * s.Size; }
 
-        s.Sag0 = s.Sag1; if (!dead && s.Lost != 0 || s.Sag1 != default) s.Sag1 += ((dead ? default : Sag(kind, s.Lost) * s.Size) - s.Sag1) * 0.25f; if (s.Sag1.LengthSquared() < 1e-7f) s.Sag1 = default;
+        s.Sag0 = s.Sag1; if (!dead && s.Lost != 0 || s.Sag1 != default) s.Sag1 += ((dead ? default : Sag(kind, s.Lost) * s.Size) - s.Sag1) * _sagEase; if (s.Sag1.LengthSquared() < 1e-7f) s.Sag1 = default;
         // What it plays. Walks run on the ground covered, not the clock, so planted feet stay planted.
-        var pace = gone * (dx * MathF.Sin(s.Yaw1) + dz * MathF.Cos(s.Yaw1) < -0.3f * gone ? -1 : 1) / Dt; s.Pace = fresh ? pace : s.Pace + (pace - s.Pace) * 0.4f;
+        var pace = gone * (dx * MathF.Sin(s.Yaw1) + dz * MathF.Cos(s.Yaw1) < -0.3f * gone ? -1 : 1) / Dt; s.Pace = fresh ? pace : s.Pace + (pace - s.Pace) * _paceEase;
         // One who stands at the parapet without a target ducks now and then, or fills his magazine: no two men do it together.
         var act = b.Act; // v0.1.6 (fp): fired from the shoulder he plays his tube's fire (the clip's jolt), then holds the aim
         if (crewing) act = Act.AtPost; // v0.1.6 (crews): at the Ox's rail gun; what he plays there is chosen below (kneeling at its grips), never the rifleman's random duck
@@ -592,7 +613,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             else { s.TubeUp = false; s.RocketAt = double.NegativeInfinity; s.Stowed = (ushort)(StowedFor(kind, b.Act) | (s.UpLeft > 0 && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); } // review: slung, it stays slung till his next rocket (no shoulder, back, shoulder)
         }
         ref readonly var clip = ref kind.Clips[play.Clip]; var length = Math.Max(clip.Length, 1e-3f); s.T0 = s.T1; s.Old0 = s.Old1; s.Mix0 = s.Mix1;
-        var again = !killing && !between && pose < 0 && play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * Dt;
+        var again = !killing && !between && pose < 0 && play.Speed <= 0 && !clip.Loops && b.Act == s.Act && b.ActTime < s.ActTime - 0.5f * OneTick;
         if (fresh || play.Clip != s.Clip || again)
         {
             var wasWalk = s.Speed > 0; var wasLength = fresh ? 1 : Math.Max(kind.Clips[s.Clip].Length, 1e-3f); s.OldClip = s.Clip; s.Old0 = s.T0; s.Mix0 = fresh ? 0 : 1;
@@ -638,7 +659,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var sim = _c.Sim; var small = info.Radius <= 1; var soft = human && !dead && b.Act is not (Act.Crawl or Act.Wounded) ? 0.12f : 0.9f; float y; var up = s.Up1; Vector2 slope;
         if (small)
         {
-            if (!fresh && !dead && ((sim.Tick + b.Id) & (s.Shown ? 1 : 3)) != 0) y = s.Ground + s.Slope.X * (float)(b.X - s.AskedX) + s.Slope.Y * (float)(b.Z - s.AskedZ);
+            if (!fresh && !dead && !_c.Due(sim.Tick + b.Id, s.Shown ? 2 : 4)) y = /* v0.3.3 (v033-perf 4a): asked again on time over a 2x/4x batch too */ s.Ground + s.Slope.X * (float)(b.X - s.AskedX) + s.Slope.Y * (float)(b.Z - s.AskedZ);
             else { const float reach = 0.5f; y = s.Ground = sim.Ground(b.X, b.Z); s.AskedX = b.X; s.AskedZ = b.Z; s.Slope = new Vector2(sim.Ground(b.X + reach, b.Z) - y, sim.Ground(b.X, b.Z + reach) - y) / reach; }
             slope = s.Slope;
         }
@@ -794,7 +815,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     public void Frame(LiveContext c)
     {
-        _blend = c.Blend; _still = c.Time == c.PreviousTime; _originStep = new Vector3((float)(_oldOriginX - c.OriginX), 0, (float)(_oldOriginZ - c.OriginZ)); _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ;
+        _blend = c.Between; /* v0.3.3 (v033-perf 4a): from the picture tick before, over a 2x/4x batch */ _still = c.Time == c.PreviousTime; _originStep = new Vector3((float)(_oldOriginX - c.OriginX), 0, (float)(_oldOriginZ - c.OriginZ)); _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ;
         if (c.Time != _lastTime || !_still || _originStep != default) _pass.ShadowVersion++; _lastTime = c.Time;
         _pass.BugGlow = BugGlow.Of(c); // v0.1.2 bugart: the bugs' night glow dots
     }
@@ -811,6 +832,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         PlaceWrecks(); // Build 5 (C11): the wrecks (CrowdVehicles.cs)
         LivePieces(); // v0.3.1 (v031-ragdoll): torn pieces flying alone or at rest (CrowdLive.cs)
         LiveUpload(); // v0.3.1 (v031-melee): this frame's live rows to the card
+        LiveStart(); // v0.3.3 (v033-perf C1): every pose is read: the ragdolls' physics steps beside the card (CrowdLive.cs)
         _loadCount = Math.Min(_loadCount, _loads.Length); for (var l = 0; l < _loadCount; l++) { var shown = _pass.Place(_used + l, _loadKind[l], in _loads[l], true); LivePieceSeen(l, shown); }
         _fillMs += _watch.Elapsed.TotalMilliseconds; _watch.Restart(); _pass.Finish(_used + _loadCount); _listMs += _watch.Elapsed.TotalMilliseconds; _frames++;
     }

@@ -93,7 +93,8 @@ public sealed unsafe class GpuContext : IDisposable
     /// <summary>Creates a context that can also present to <paramref name="window"/> (GLFW must be initialised).</summary>
     public static GpuContext CreateForWindow(GlfwWindow window) => new(window);
 
-    /// <summary>For tests of what the player is told: "novulkan", "old", "feature"; "noray": a card that cannot trace rays, lit plainly (Play/PlaySmoke.cs, --pretend).</summary>
+    /// <summary>For tests of what the player is told: "novulkan", "old", "feature"; "noray": a card that cannot trace rays, lit plainly (Play/PlaySmoke.cs, --pretend).
+    /// v0.3.3 (v033-perf 2d): "norate": a card that cannot shade by a rate image (every pixel of the ground shaded, as before).</summary>
     public static string Pretend { get; set; } = "";
     /// <summary>The card shares the PC's memory (a processor's own graphics).</summary>
     public bool Shared { get; }
@@ -236,6 +237,12 @@ public sealed unsafe class GpuContext : IDisposable
             ScratchAlignment = Math.Max(1u, (ulong)accelProperties.MinAccelerationStructureScratchOffsetAlignment);
         }
 
+        // v0.3.3 (v033-perf 2d): a card that can shade by a rate image (VK_KHR_fragment_shading_rate, its attachment rate, an R8_UINT image it can write from a compute
+        // shader and read as the rate) shades the far ground once per 2x2 pixels (Ground/GroundRate.cs). Chosen by the card, never by the player; "norate" pretends it can't.
+        var (rateTexel, rateExtended) = RateSupport(PhysicalDevice); RateTexel = rateTexel;
+        if (RateTexel > 0) deviceExtensions.Add(RateExtension);
+        var rateFeatures = new VkPhysicalDeviceFragmentShadingRateFeaturesKHR { AttachmentFragmentShadingRate = true };
+
         var priority = 1.0f;
         // RT: structs made with `new T { }` so BRUTAL sets sType. 13 -> 12 (buffer addresses) -> acceleration structures -> ray queries.
         // Terminate and demote are what `discard` becomes at SPIR-V 1.6 (Gfx/ShaderLoader.cs).
@@ -247,7 +254,8 @@ public sealed unsafe class GpuContext : IDisposable
             : new VkPhysicalDeviceVulkan13Features { DynamicRendering = true };
         // Anisotropic filtering keeps ground textures sharp at the camera's grazing angles.
         // Fragment stores: the particles write what TAA should know about each pixel (SceneTargets.Particles).
-        var features = new VkPhysicalDeviceFeatures { SamplerAnisotropy = true, FragmentStoresAndAtomics = true };
+        var features = new VkPhysicalDeviceFeatures { SamplerAnisotropy = true, FragmentStoresAndAtomics = true, ShaderStorageImageExtendedFormats = RateTexel > 0 && rateExtended };
+        if (RateTexel > 0) rateFeatures.Next = &features13; // v0.3.3 (v033-perf 2d)
         Device = PhysicalDevice.CreateDevice(
             new DeviceEx.CreateInfo
             {
@@ -262,10 +270,11 @@ public sealed unsafe class GpuContext : IDisposable
                         QueuePriorities = &priority,
                     },
                 ],
-                Next = &features13,
+                Next = RateTexel > 0 ? &rateFeatures : &features13,
             }
         );
         Queue = Device.GetQueue(QueueFamily, 0);
+        if (RateTexel > 0) Console.WriteLine($"Card: the far ground is shaded by a rate image ({RateTexel}x{RateTexel} pixels a texel)");
 
         Allocator = Device.CreateVmaAllocator(
             new VmaAllocatorCreateInfo
@@ -508,6 +517,27 @@ public sealed unsafe class GpuContext : IDisposable
 
     /// <summary>What the log says about one card: whether it traces rays or is lit plainly. Public for the checks.</summary>
     public static string Verdict(bool acted, IReadOnlyList<string> missing, bool rays) => acted ? "not a real card" : missing.Count == 0 ? rays ? "good, ray queries" : "good, no ray queries (plain lighting)" : "lacks " + string.Join(", ", missing);
+
+    /// <summary>v0.3.3 (v033-perf 2d): the device extension for shading at a rate.</summary>
+    public const string RateExtension = "VK_KHR_fragment_shading_rate";
+    /// <summary>v0.3.3 (v033-perf 2d): pixels a side one texel of a shading-rate image covers (16 where the card allows it), or 0: the card shades every pixel (Ground/GroundRate.cs).</summary>
+    public int RateTexel { get; }
+
+    /// <summary>v0.3.3 (v033-perf 2d): whether the card can shade by a rate image: the extension, its attachment rate, 2x2 among its sizes, an R8_UINT image it can write from
+    /// a compute shader (with the extended storage formats) and read as the rate. The answer: the texel size (16 clamped into the card's range, a power of two) or 0.</summary>
+    private static (int Texel, bool Extended) RateSupport(PhysicalDevice card)
+    {
+        if (Pretend == "norate" || !card.SupportsExtension(RateExtension)) return (0, false);
+        var rate = new VkPhysicalDeviceFragmentShadingRateFeaturesKHR(); var query = new VkPhysicalDeviceFeatures2 { Next = &rate }; card.GetFeatures2(ref query);
+        if (!rate.AttachmentFragmentShadingRate || !query.Features.ShaderStorageImageExtendedFormats) return (0, false);
+        var wanted = VkFormatFeatureFlags.StorageImageBit | VkFormatFeatureFlags.FragmentShadingRateAttachmentBitKHR;
+        if ((card.GetFormatProperties(VkFormat.R8UInt).OptimalTilingFeatures & wanted) != wanted) return (0, false);
+        var props = new VkPhysicalDeviceFragmentShadingRatePropertiesKHR(); var properties2 = new VkPhysicalDeviceProperties2 { Next = &props }; card.GetProperties2(ref properties2);
+        int low = (int)Math.Max(props.MinFragmentShadingRateAttachmentTexelSize.Width, props.MinFragmentShadingRateAttachmentTexelSize.Height), high = (int)Math.Min(props.MaxFragmentShadingRateAttachmentTexelSize.Width, props.MaxFragmentShadingRateAttachmentTexelSize.Height);
+        if (low <= 0 || high < low || props.MaxFragmentSize.Width < 2 || props.MaxFragmentSize.Height < 2) return (0, false);
+        var texel = 16; while (texel < low) texel *= 2; while (texel > high && texel > 1) texel /= 2; if (texel < low || texel > high) return (0, false);
+        return (texel, true);
+    }
 
     /// <summary>To trace rays a card needs the three extensions and the three features; <see cref="Pretend"/> "noray" says it has none. Public for the checks.</summary>
     public static bool LacksRays(bool extensions, bool features) => !extensions || !features || Pretend == "noray";

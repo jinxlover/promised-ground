@@ -53,7 +53,15 @@ public sealed partial class BattleSim
         }
         // v0.3.2 (playtest, item 7c): every one of ours out in the open sees what is at arm's length round him, day or night (war.json sight.close): labourers, the wounded, men strung
         // out and the last of a squad too, so nothing kills a man of ours unseen. A man inside a building or riding is the building's or the vehicle's eyes.
-        var close = d.Close; if (close > 0) for (var i = 0; i < FirstBug && i < _b.Length; i++) { ref readonly var m = ref _b[i]; if (m.Side != Side.Humans || m.Act == Act.Dead || m.Gone || m.Riding || m.Within >= 0) continue; s.Eye(m.X, m.Z, close, close); }
+        // v0.3.3 (v033-perf C4): a man whose whole circle lies inside his own squad's eye (stamped just above, with this look's day or night reach) is passed over: a stamp only
+        // raises a square and its value falls with distance, so a circle inside a larger one adds nothing. Labourers, the wounded and stragglers outside it still stamp.
+        var close = d.Close; var inner = MathF.Min(far, bugs) - close - 1f; if (close > 0) for (var i = 0; i < FirstBug && i < _b.Length; i++)
+        {
+            ref readonly var m = ref _b[i]; if (m.Side != Side.Humans || m.Act == Act.Dead || m.Gone || m.Riding || m.Within >= 0) continue;
+            if (inner > 0 && (uint)m.Group < (uint)_squads.Length && _squads[m.Group] is { Used: > 0, Able: > 0 } q && q.Trade is not (Trade.Trucks or Trade.Workers) && i >= q.First && i < q.First + q.Count
+                && (m.X - q.X) * (m.X - q.X) + (m.Z - q.Z) * (m.Z - q.Z) <= inner * inner) continue;
+            s.Eye(m.X, m.Z, close, close);
+        }
         foreach (var b in w.Buildings) if (b.Side == Side.Humans && b.Stands) { var post = KindOf(b).Does == Purpose.Post; s.Eye(b.X, b.Z, post ? MathF.Max(d.Building, KindOf(b).Reach) : d.Building * land, post ? MathF.Max(d.Bugs, KindOf(b).Reach) : bugs); } // build: a listening post sees as far as its reach
         for (var c = 0; c < _litN; c++)
         {

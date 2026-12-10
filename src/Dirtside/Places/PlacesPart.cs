@@ -123,8 +123,10 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     private readonly List<KindDraw?> _twoOf = [], _twoRuinOf = [];
     private KindDraw? Pick(KindDraw? k, int kind, int id) => (id & 1) == 1 && kind < _twoOf.Count && _twoOf[kind] is { Model: not null } two ? two : k;
 
+    private int _span = 1; private float _busyEase = 0.12f, _fullEase = 0.4f;
     public void OnTick(LiveContext c)
     {
+        _span = Math.Clamp(c.Span, 1, 64); _busyEase = 1f - MathF.Pow(1f - 0.12f, _span); _fullEase = 1f - MathF.Pow(1f - 0.4f, _span); // v0.3.3 (v033-perf 4a): a tick's easing, over the ticks this picture tick covers
         var places = c.Sim.Places;
         if (places.Length == 0 && (_test is not null || _count == 0 && c.Sim is StandIn)) { _test ??= TestBastion.Build(); places = _test.Value.Places; }
         else if (_test is not null) { _test = null; _ofSim.Clear(); _sizes.Clear(); _ruinOf.Clear(); _roofOf.Clear(); _filledOf.Clear(); _twoOf.Clear(); _twoRuinOf.Clear(); _count = 0; _cutStale = true; }
@@ -154,8 +156,8 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = Pick(v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null, v.Kind, v.Id); if (k is null) continue;
             var age = (int)(v.RuinAge * 64); // Build 5 (buildings-wire W4): a ruin sinks and crumbles in steps of a 64th of ruins.fade
             if (h.New || h.Version != v.Version || h.Age != age) { h.Version = v.Version; h.Age = age; h.New = false; k.StillChanged = true; _extrasChanged = true; h.Y = c.Sim.Ground(v.X, v.Z); if (_ruinOf[v.Kind] is { } r) r.StillChanged = true; if (_roofOf[v.Kind] is { } f) f.StillChanged = true; if (_twoRuinOf[v.Kind] is { } r2) r2.StillChanged = true; }
-            if (k.Model is { Grown: true } && GrownLook.Step(ref h.Grow, v.Built)) k.StillChanged = true; // v0.1.1 (bugwire W1): a grown work's growth, eased between the twentieths
-            h.OldBusy = h.Busy; h.OldFull = h.Full; h.OldPhase = h.Phase; h.Busy += (v.Busy - h.Busy) * 0.12f; h.Full += (v.Full - h.Full) * 0.4f; h.Phase += v.Built >= 1 && v.Health > 0.3f ? MathF.Max(h.Busy, k.Idle) / ISimView.TicksPerSecond : 0;
+            if (k.Model is { Grown: true } && GrownLook.Step(ref h.Grow, v.Built, _span)) k.StillChanged = true; // v0.1.1 (bugwire W1): a grown work's growth, eased between the twentieths
+            h.OldBusy = h.Busy; h.OldFull = h.Full; h.OldPhase = h.Phase; h.Busy += (v.Busy - h.Busy) * _busyEase; h.Full += (v.Full - h.Full) * _fullEase; h.Phase += v.Built >= 1 && v.Health > 0.3f ? MathF.Max(h.Busy, k.Idle) * _span / ISimView.TicksPerSecond : 0; // v0.3.3 (v033-perf 4a): over a 2x/4x batch's ticks
         }
         CrateFills(c); // v0.1.2 (crates W2): each crate's bays (Crowd/CrateDraw.cs)
         CutTick(c); // v0.1.2 (cutaway W3): the enterable buildings, our men's floors in them, flags and eggs (PlacesPart.Cut.cs)
@@ -182,9 +184,9 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
             var cut = CutOf(v.Id, out var cutAt); if (cutAt >= 0) _cut.Items[cutAt].Foot = h.Y; // v0.1.2 (cutaway W3): cut away when close, in sight, with our men inside or picked
             if (m.Grown) { GrownWork(c, k, m, ref h, v, eye, night, look, cut); RoomPiecesDraw(cutAt, v, new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ)), h.Seed, ref piecesHash); continue; }
             if (StandingCrate(c, ref h, v)) continue; // v0.1.2 (crates W2): an ammo crate, bay by bay (Crowd/CrateDraw.cs) // v0.1.1 (bugwire W1, W4): a bug work grows, mists and glows; no scaffold, rubble, lamps or smoke
-            var busy = float.Lerp(h.OldBusy, h.Busy, c.Blend); var phase = float.Lerp(h.OldPhase, h.Phase, c.Blend); var works = v.Built >= 1 && v.Health > 0.25f ? 1f : 0f; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
+            var busy = float.Lerp(h.OldBusy, h.Busy, c.Between); var phase = float.Lerp(h.OldPhase, h.Phase, c.Between); var works = v.Built >= 1 && v.Health > 0.25f ? 1f : 0f; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
             if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
-            _kindItem = new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Blend)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0), Cut = cut with { W = v.Side == Side.Humans ? 0 : 1 } }; Add(k, _kindItem); /* v0.1.3 (look, #8/#32): Cut.W 1, theirs: no night light for our side (place.frag) */ RoomPiecesDraw(cutAt, v, at, h.Seed, ref piecesHash); GoodsBeside(c, v, at, float.Lerp(h.OldFull, h.Full, c.Blend), h.Seed, items);
+            _kindItem = new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(v.Built, v.Health, MathF.Max(busy, k.Idle), float.Lerp(h.OldFull, h.Full, c.Between)), Move = new Vector4(phase, h.DrawnPhase, h.Seed, 0), Tint = new Vector4(LookOf(v.Holds, items), 0), Light = new Vector4((0.5f + 0.5f * busy) * works, busy * works, size, 0), Cut = cut with { W = v.Side == Side.Humans ? 0 : 1 } }; Add(k, _kindItem); /* v0.1.3 (look, #8/#32): Cut.W 1, theirs: no night light for our side (place.frag) */ RoomPiecesDraw(cutAt, v, at, h.Seed, ref piecesHash); GoodsBeside(c, v, at, float.Lerp(h.OldFull, h.Full, c.Between), h.Seed, items);
             h.DrawnPhase = phase; var (s, co) = MathF.SinCos(v.Yaw); Vector3 World(Vector3 p) { p *= size; return at + new Vector3(p.X * co + p.Z * s, p.Y, -p.X * s + p.Z * co); }
             if (works > 0) for (var j = 0; j < m.Smokes.Count; j++) { var q = m.Smokes[j]; if (busy > 0.02f) Ask(World(q.At), q.Radius, q.Strength * busy, h.Seed + j * 0.31f, 0.9f, v.Id); }
             if (v.Built >= 1 && v.Health is > 0.02f and < 0.5f && m.Max.Y > 3 && v.Side != Side.Bugs) Ask(World((m.Min + m.Max) * 0.5f + Vector3.UnitY * m.Max.Y * 0.05f), 0.9f, 0.9f - v.Health, h.Seed + 0.77f, 1f, v.Id);
@@ -310,7 +312,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     {
         var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
         // review: its parts move at its idle rate, as ours do (the phase the tick keeps; it was left at 0, so a grown work's moving parts stood still)
-        var phase = float.Lerp(h.OldPhase, h.Phase, c.Blend); if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
+        var phase = float.Lerp(h.OldPhase, h.Phase, c.Between); if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
         var item = GrownLook.Standing(at, v.Yaw, GrownLook.Drawn(h.Grow), v.Health, h.Seed, size, k.Idle, phase, h.DrawnPhase); item.Cut = cut; Add(k, item); h.DrawnPhase = phase;
         if (v.Built < 1 || v.Health <= 0.02f || cut.Z > 0.5f) return; /* v0.1.2 (cutaway W3): cut away, its crown and vents are gone */ var from = _asks.Count; GrownLook.Vents(m, at, v.Yaw, size, k.Idle, eye, night, look, h.Seed, v.Id, _asks, _glowItems);
         for (var i = from; i < _asks.Count; i++) _smoke.Add(_asks[i].At, _asks[i].Radius, _asks[i].Strength, h.Seed + (i - from) * 0.31f, _asks[i].Soot);
@@ -473,19 +475,19 @@ public static class GrownLook
     /// <summary>One work's growth as drawn. Shown never passes Seen (what the rules last said); PerTick is the pace the rules were seen to go.</summary>
     public struct Growth { public float Shown, Seen, PerTick; public int Ticks; public bool Started; }
 
-    /// <summary>Once a rules tick, with the rules' Built (in twentieths). True when the drawn growth (<see cref="Drawn"/>) changed.</summary>
-    public static bool Step(ref Growth g, float built)
+    /// <summary>Once a picture tick, with the rules' Built (in twentieths) and the rules ticks it covers (v0.3.3, v033-perf 4a: a 2x/4x batch). True when the drawn growth (<see cref="Drawn"/>) changed.</summary>
+    public static bool Step(ref Growth g, float built, int ticks = 1)
     {
         built = float.IsFinite(built) ? Math.Clamp(built, 0, 1) : 1; var was = Drawn(g);
         if (!g.Started) { g = new Growth { Shown = built, Seen = built, PerTick = 0.05f / FirstStepTicks, Started = true }; return true; } // first seen: as it is, no easing from nothing
-        g.Ticks++;
+        ticks = Math.Clamp(ticks, 1, 64); g.Ticks += ticks;
         if (built != g.Seen)
         {
             if (built > g.Seen) g.PerTick = Math.Clamp((built - g.Seen) / g.Ticks, 0.05f / 2400, 0.05f); // the pace it was seen to go, from one step to the next
             if (built < g.Seen || built - g.Shown > 0.1f) g.Shown = MathF.Max(0, built - 0.05f); // went back, or jumped (a save, a lost step): one step behind, no long chase
             g.Seen = built; g.Ticks = 0;
         }
-        g.Shown = MathF.Min(g.Seen, g.Shown + g.PerTick); // grows only while the rules say it is being built: never past them, so it stops when they stop
+        g.Shown = MathF.Min(g.Seen, g.Shown + g.PerTick * ticks); // grows only while the rules say it is being built: never past them, so it stops when they stop
         return Drawn(g) != was;
     }
 

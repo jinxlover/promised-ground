@@ -22,7 +22,7 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed partial class PlayApp : IKeysHost
 {
-    public const string Usage = "usage: Dirtside --play [--war [--half METRES] [--apart METRES]] [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash|lost|start|low|panels: that part; --script FILE: what the file says, see PlaySmoke.Script.cs; --pretend novulkan|old|feature|noray|full|small: as on a PC like that)";
+    public const string Usage = "usage: Dirtside --play [--war [--half METRES] [--apart METRES]] [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash|lost|start|low|panels: that part; --script FILE: what the file says, see PlaySmoke.Script.cs; --pretend novulkan|old|feature|noray|norate|full|small: as on a PC like that)";
     private const double Tick = 1.0 / ISimView.TicksPerSecond; private static readonly float[] BattleSpeeds = [0.25f, 0.5f, 1, 2, 4], WarSpeeds = [0.25f, 0.5f, 1, 2, 4, 16, 64];
     /// <summary>A war has fast time too: 16x and 64x, which run through IWar.Run and stop by themselves when something happens.</summary>
     private float[] Speeds => _link is not null ? [] : _sim is IWar { AtWar: true } && Real is not { Spectated: true } ? WarSpeeds : BattleSpeeds; // v0.1.5: a spectate battle is a war, watched at the battle's speeds; v0.3: an online war has 1x only (no speed buttons)
@@ -173,7 +173,7 @@ public sealed partial class PlayApp : IKeysHost
 
     private PlayApp(PlaySettings settings, string file, PlaySetup setup, PlaySmoke? script, string? note)
     {
-        Settings = settings; Gore.GorePart.Level = settings.Gore; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; _step = StepOnce; _fastStep = FastAhead; _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
+        Settings = settings; Gore.GorePart.Level = settings.Gore; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; _step = StepOnce; _fastStep = FastAhead; _pacedStep = PacedAhead; /* v0.3.3 (v033-perf 4a) */ _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API); Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE); Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE); Glfw.WindowHint(GlfwWindowHint.Focused, shown); Glfw.WindowHint(GlfwWindowHint.FocusOnShow, shown);
         _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = Homes.Name, Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); Fitted(script is not null); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); Apply(Settings, first: true); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _strip = new HudStrip(_ui.Measure); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close(); _menu.Trouble = note;
         Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); GoWindow(Settings.Window); _window.Visible = true;
@@ -345,7 +345,33 @@ public sealed partial class PlayApp : IKeysHost
     {
         _mainMs = Stopwatch.GetElapsedTime(_workAt).TotalMilliseconds; if (_ahead is not null || _effective <= 0 || _sim!.Tick != _told) return; var need = (_link is not null ? Need(_due + _realDt) : Need(_time + _dt * _effective)) - _told; if (need <= 0 || _host is { MayStep: false }) return; // v0.3: an online war follows its own clock (_due); the host's war only while it may step
         if (_effective >= Fast && _sim is IWar { AtWar: true } && _tape?.From is null) { _fastAsk = FastPiece((int)Math.Min(need, 400), AheadMs); _ahead = Task.Run(_fastStep); return; }
+        if (Paced) { _pacedAsk = FastPiece((int)Math.Min(need, 64), AheadMs); _ahead = Task.Run(_pacedStep); return; } // v0.3.3 (v033-perf 4a): 2x and 4x, the next frame's ticks in one go
         _ahead = Task.Run(_step);
+    }
+
+    /// <summary>v0.3.3 (v033-perf 4a): 2x and 4x in a war (played, watched or played as the bugs; not a replayed report, not online): the frame's ticks are stepped in one go beside
+    /// the card, as fast time does, and the picture, the sound and the parts see them once. Below 2x one tick at a time, as before.</summary>
+    private bool Paced => _effective >= 2 && _effective < Fast && _sim is IWar { AtWar: true } && _tape?.From is null && _link is null;
+    private int _pacedAsk, _pacedDone; private readonly Action _pacedStep;
+    /// <summary>v0.3.3 (v033-perf 4a): the 2x/4x batch stepped beside the card (IWar.Batch keeps every happening of it for the picture).</summary>
+    private void PacedAhead()
+    {
+        var t = Stopwatch.GetTimestamp(); _tape?.Feed(); var n = ((IWar)_sim!).Batch(_pacedAsk); _tape?.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds;
+        _stepMs += ms; RulesMs += ms; RulesTicks += n; _pacedDone = n; _fastMs = ms;
+    }
+
+    /// <summary>v0.3.3 (v033-perf 4a): a 2x/4x frame. What was stepped beside the card is shown once (a fast batch left from a speed change as fast time shows it; the paced batch
+    /// with its tick count as the picture tick's span); with nothing stepped ahead (the first frame at this speed) one tick here. Then the frame draws: if the batch fell short,
+    /// the speed gives way, not the frame rate (the top bar's real speed says so).</summary>
+    private void PacedFrame(PlayContext c, double to)
+    {
+        if (_fastDone > 0 && _sim!.Tick != _told) { TakeBatch(c, out _); _time = Math.Max(_time, _told * Tick - 1e-5); } // a fast batch left from a step down to 2x/4x: the clock comes up to it, so the battle doesn't stand still while time catches up
+        else if (_sim!.Tick != _told) ShowPaced(c);
+        else if (_told < Need(to))
+        {
+            StepOnce(); if (_sim.Tick != _told) { _told = _sim.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; c.Live.Span = 1; _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); } }
+        }
+        _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5)); Ticked(c);
     }
     /// <summary>v0.1.3 (perf, playtest 10): the fast-time batch stepped beside the card: asked, done, why it stopped, and how long it took.</summary>
     private void FastAhead()
@@ -415,17 +441,27 @@ public sealed partial class PlayApp : IKeysHost
 
     private void Over(Brutal.VulkanApi.CommandBuffer commands, VkImageView view) => _pass.Record(commands, view, _swapchain.Width, _swapchain.Height);
 
+    /// <summary>v0.3.3 (v033-perf 4a): the ticks stepped ahead shown to the picture, the sound and the parts once, the picture tick spanning all of them.</summary>
+    private void ShowPaced(PlayContext c)
+    {
+        var span = (int)Math.Max(1, _sim!.Tick - _told); var batch = _pacedDone; _pacedDone = 0; _told = _sim.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; c.Live.Span = span;
+        _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
+        if (batch > 0) _msPerTick = _msPerTick <= 0 ? _fastMs / batch : _msPerTick * 0.7 + _fastMs / batch * 0.3;
+    }
+
     /// <summary>On by this frame's time at the chosen speed. If the rules take too long for that, less: the battle slows down, it never jumps.</summary>
     private void Advance(PlayContext c)
     {
         if (_link is not null) { AdvanceOnline(c); return; } // v0.3: an online war has its own clock (PlayApp.Online.cs)
         var to = _time + _dt * _effective; if (_effective == 0 && _watch.Steps > 0 && !_menu.Open) { _watch.Steps--; to = (_told + 1) * Tick - 1e-5; } var began = Stopwatch.GetTimestamp(); var stepped = false;
         if (_effective >= Fast && _sim is IWar { AtWar: true } war && _tape?.From is null) { Run(c, war, to); return; }
-        if (_fastDone > 0 && _sim!.Tick != _told) { TakeBatch(c, out _); _time = Math.Max(_time, _told * Tick - 1e-5); to = Math.Max(to, _time); } // a fast batch, and then a slower speed or a pause: shown now, not replayed tick by tick; the clock comes up to it, so the battle doesn't stand still while time catches up
+        if (Paced) { PacedFrame(c, to); return; } // v0.3.3 (v033-perf 4a)
+        if (_fastDone > 0 && _sim!.Tick != _told) { TakeBatch(c, out _); _time = Math.Max(_time, _told * Tick - 1e-5); to = Math.Max(to, _time); }
+        else if (_pacedDone > 0 && _sim!.Tick != _told) { ShowPaced(c); _time = Math.Max(_time, _told * Tick - 1e-5); to = Math.Max(to, _time); } // v0.3.3 (v033-perf 4a): a 2x/4x batch, then a slower speed or a pause: shown once, not replayed tick by tick // a fast batch, and then a slower speed or a pause: shown now, not replayed tick by tick; the clock comes up to it, so the battle doesn't stand still while time catches up
         while (_told < Need(to))
         {
             if (_sim!.Tick == _told) { if (stepped && Stopwatch.GetElapsedTime(began).TotalMilliseconds > Budget) break; StepOnce(); stepped = true; } // v0.1.2 (app): the frame's budget (data/interface.json app.frameBudgetMs)
-            _told++; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); _watch.Lap("sound");
+            _told++; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; c.Live.Span = 1; _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); _watch.Lap("sound");
             foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
         }
         _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5)); Ticked(c);
@@ -447,7 +483,7 @@ public sealed partial class PlayApp : IKeysHost
         var began = Stopwatch.GetTimestamp(); var done = 0; var why = ""; var stopped = false; var budget = AheadMs; var piece = FastPiece(want, budget); // v0.1.3: the first frame of fast time keeps the same share
         while (done < want)
         {
-            var ask = Math.Min(piece, want - done); var t = Stopwatch.GetTimestamp(); _tape?.Feed(); var n = war.Run(ask, out why); _tape?.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _stepMs += ms; done += n; _told = _sim.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick;
+            var ask = Math.Min(piece, want - done); var t = Stopwatch.GetTimestamp(); _tape?.Feed(); var n = war.Run(ask, out why); _tape?.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _stepMs += ms; done += n; _told = _sim.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; c.Live.Span = 1;
             _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
             if (n > 0) _msPerTick = _msPerTick <= 0 ? ms / n : _msPerTick * 0.7 + ms / n * 0.3; if (n < ask || why != "") { stopped = true; break; }
             var left = budget - Stopwatch.GetElapsedTime(began).TotalMilliseconds; if (left <= 0) break; piece = FastPiece(want - done, left);
@@ -460,7 +496,7 @@ public sealed partial class PlayApp : IKeysHost
     /// happening of the batch for it). The answer: how many came as fast time's batch (0: one ordinary tick ahead), and why the rules stopped it.</summary>
     private int TakeBatch(PlayContext c, out string why)
     {
-        var batch = _fastDone; why = _fastWhy; _fastDone = 0; _fastWhy = ""; _told = _sim!.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick;
+        var batch = _fastDone; why = _fastWhy; _fastDone = 0; _fastWhy = ""; _pacedDone = 0; _told = _sim!.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; c.Live.Span = 1; /* fast time keeps its picture (v0.3.3) */
         _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
         if (batch > 0) _msPerTick = _msPerTick <= 0 ? _fastMs / batch : _msPerTick * 0.7 + _fastMs / batch * 0.3; return batch;
     }

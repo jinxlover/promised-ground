@@ -1,0 +1,2 @@
+# v0.3.3 (v033-perf): no new file the game opens by name. Its three new shaders (shaders/dof_merge.comp, shaders/ground_rate.comp; dof.comp and dof_depth.comp changed)
+# are compiled with the rest (shaders/compiled/*.spv in release_needs.txt). The frame-rate numbers are planet.json look.frames (already shipped).

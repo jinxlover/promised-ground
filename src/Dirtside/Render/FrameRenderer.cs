@@ -162,6 +162,8 @@ public sealed class FrameRenderer : IDisposable
     /// <summary>v0.1.5: the lighting this renderer was made with.</summary>
     public LightingPlan Plan { get; }
     private readonly PostPass _post;
+    /// <summary>v0.3.3 (v033-perf 2d): the far ground's rate image, on a card that can (null: every pixel shaded, as before).</summary>
+    private readonly GroundRate? _groundRate;
     private readonly GpuTimer _timer;
     private Matrix4x4? _previousViewProj;
     private int _cut; private OrbitCamera? _cutCamera;
@@ -260,6 +262,7 @@ public sealed class FrameRenderer : IDisposable
             else
                 Terrain = new TerrainPass(gpu, _frame, terrain!);
             _post = new PostPass(gpu, _frame, Scene);
+            if (Ground is { Rated: true }) _groundRate = new GroundRate(gpu, _frame, Scene); // v0.3.3 (v033-perf 2d): the card can shade the far ground coarser
             _timer = new GpuTimer(gpu);
             Casters.Add(Ground is not null ? Ground : Terrain);
         }
@@ -454,9 +457,21 @@ public sealed class FrameRenderer : IDisposable
             if (BeforeGround.Count > 0)
                 _timer.Mark(commands, "before the ground");
 
-            Scene.Begin(commands, new float4(Sun.SkyColour.X, Sun.SkyColour.Y, Sun.SkyColour.Z, 1f));
-            Terrain?.Draw(commands, jittered);
-            Ground?.Draw(commands, jittered);
+            if (_groundRate is not null && Ground is not null)
+            {
+                // v0.3.3 (v033-perf 2d): the land first, in its own scope with the rate image (planet.json look.frames.groundCoarse); then the rest without it.
+                _groundRate.Record(commands, _frame, (Look.Frames ?? Effects.LiveVolumes.DefaultFrames).GroundCoarse);
+                Scene.Begin(commands, new float4(Sun.SkyColour.X, Sun.SkyColour.Y, Sun.SkyColour.Z, 1f), _groundRate.View, _groundRate.Texel);
+                Ground.DrawLand(commands, jittered, true);
+                Scene.Again(commands);
+                Ground.DrawRest(commands);
+            }
+            else
+            {
+                Scene.Begin(commands, new float4(Sun.SkyColour.X, Sun.SkyColour.Y, Sun.SkyColour.Z, 1f));
+                Terrain?.Draw(commands, jittered);
+                Ground?.Draw(commands, jittered);
+            }
             _timer.Mark(commands, "terrain");
             foreach (var pass in Opaque)
                 pass.Draw(commands, info);
@@ -533,6 +548,7 @@ public sealed class FrameRenderer : IDisposable
         _gpu?.Settle(); // v0.2 (frames): nothing a frame still uses goes while the card draws it
         _timer?.Dispose();
         _post?.Dispose();
+        _groundRate?.Dispose(); // v0.3.3 (v033-perf 2d)
         Ground?.Dispose();
         Terrain?.Dispose();
         _ambient?.Dispose();
