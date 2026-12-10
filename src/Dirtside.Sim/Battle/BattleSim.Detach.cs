@@ -33,6 +33,7 @@ public sealed partial class BattleSim
     {
         ref var b = ref _b[i]; if (b.Side != Side.Humans || b.Group >= Infantry || _squads[b.Group].Trade is not (Trade.Soldiers or Trade.Engineers)) return "Only riflemen and Engineers can be split off";
         if (!b.Able || b.Asleep || b.Carrier >= 0) return "The fallen stay where they are";
+        if (b.Killer != 0 || b.Move != 0 || b.KnockUntil > _tick || b.Air > 0 || b.VY != 0) return "The fallen stay where they are"; // v0.3.1 (join review): held by a bug, knocked flat or thrown: the kill moves and the thrown list know him by his place
         if (b.Broken) return "He is running";
         if (b.Within >= 0 || b.Riding || InBuilding(b) || b.Where == 4 || _squads[b.Group].Truck >= 0) return "Get them out first"; // a bunker, a truck, a hospital ward or bed
         if (b.Carries >= 0) return "He is carrying a man";
@@ -143,7 +144,7 @@ public sealed partial class BattleSim
             if ((uint)src < (uint)_medicFor.Length && (uint)dst < (uint)_medicFor.Length) { _medicFor[src] = _medicWard[src] = _medicFor[dst] = _medicWard[dst] = -1; }
             _b[src] = Nobody(was, old.I, _b[src].Slot, Side.Humans); _s[src].Alive = false; _s[src].Gone = true; _hashCell[src] = -1; _aside[src] = 0; _task[src] = new Task { Node = -1, Other = -1 };
             if (old.Leader == src || old.OldLeader == src) { var lead = old.First; for (var i = old.First; i < old.First + old.Count; i++) if (_b[i].Able) { lead = i; break; } old.Leader = old.OldLeader = lead; }
-            if (into.Spare) into.Used = Math.Max(into.Used, j + 1); NoteMoved(was, b.Id); j++;
+            if (into.Spare) into.Used = Math.Max(into.Used, j + 1); Shifted(was, b.Id); /* v0.3.1 (join review): Shifted, not NoteMoved alone, so this PC's own picture (TakeMoved) keeps him too */ j++;
         }
         into.PlanSettled = false; PostsFresh(into); // the sergeant settles the newcomers into the squad's ground
     }
