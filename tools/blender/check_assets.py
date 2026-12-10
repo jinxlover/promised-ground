@@ -670,6 +670,9 @@ PLACE_CLASS.update({**{f"warren_{s}{v}": "large" for s in ("low", "mid", "tall")
                     **{k: "small" for k in ("warren_eggs", "warren_eggs_broken", "warren_young", "warren_young_broken", "our_flag")},
                     **{k: "medium" for k in ("hive_heart", "hive_heart_hurt", "hive_heart_torn", "hive_heart_dead")}})
 PLACE_PIECES |= {"warren_eggs", "warren_eggs_broken", "warren_young", "warren_young_broken", "our_flag", "hive_heart", "hive_heart_hurt", "hive_heart_torn", "hive_heart_dead"}
+# v0.3.2 (v032-orbit, tools/blender/war/build_drops.py): the drops from orbit as they stand, and the ammunition drop's bay pieces (no ruin of their own)
+PLACE_CLASS.update({"drop_crate": "medium", "kit_crate": "medium", **{k: "medium" for k in ("drop_crate_box", "drop_crate_cartridges", "drop_crate_shells", "drop_crate_rockets")}})
+PLACE_PIECES |= {"drop_crate_box", "drop_crate_cartridges", "drop_crate_shells", "drop_crate_rockets"}
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 
