@@ -43,6 +43,9 @@
    "clip": "team_carry",
    "speed": 0.839
   },
+  "Haul": {
+   "clip": "haul"
+  },
   "Feed": {
    "clip": "feed"
   },

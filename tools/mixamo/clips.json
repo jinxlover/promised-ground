@@ -1,5 +1,5 @@
 {
- "_": "B11 step 2: every human clip the game plays, from which Mixamo file (E:/Mixamo/incoming/NNNN__Name.fbx, number = seq in E:/Mixamo/log_partial.json) and how it is fitted. Read by tools/blender/mixamo_clips.py. mode: R = the rifle turns with Mixamo's right hand (its grip calibrated once), L = with the left (throws), stowed = rifle put away (hidden by the picture), free = the worker's empty hands, hips / chest = the rifle held still against that joint (ride, slide). travel: walk = in-place loop, forward speed put back from the planted foot; keep = the clip's own travel, capped at 1 m; none = no net travel (the sway stays); still = drawn on the spot. frames: Mixamo frames used [first, last]; cut: a loop of that many frames is searched for inside them. lift: the clip ends standing on the ground (emerge climbs up out of a trench). Kept = not Mixamo, why given. mirror: the move is mirrored left for right before fitting (one Mixamo file serves both sides). T (v0.1.6 fp) = the launcher's tube on his right shoulder (mixamo_clips.tube_place): tube aim = along Mixamo's rifle line, carry = along his chest's forward raised by pitch degrees; reload: the right hand to the tube's back and the tube dipping by dip degrees; only: the kinds it is written for.",
+ "_": "B11 step 2: every human clip the game plays, from which Mixamo file (E:/Mixamo/incoming/NNNN__Name.fbx, number = seq in E:/Mixamo/log_partial.json) and how it is fitted. Read by tools/blender/mixamo_clips.py. mode: R = the rifle turns with Mixamo's right hand (its grip calibrated once), L = with the left (throws), stowed = rifle put away (hidden by the picture), free = the worker's empty hands, hips / chest = the rifle held still against that joint (ride, slide). travel: walk = in-place loop, forward speed put back from the planted foot; keep = the clip's own travel, capped at 1 m; none = no net travel (the sway stays); still = drawn on the spot. frames: Mixamo frames used [first, last]; cut: a loop of that many frames is searched for inside them. lift: the clip ends standing on the ground (emerge climbs up out of a trench). Kept = not Mixamo, why given. mirror: the move is mirrored left for right before fitting (one Mixamo file serves both sides). T (v0.1.6 fp) = the launcher's tube on his right shoulder (mixamo_clips.tube_place): tube aim = along Mixamo's rifle line, carry = along his chest's forward raised by pitch degrees; reload: the right hand to the tube's back and the tube dipping by dip degrees; only: the kinds it is written for. v0.3.3 (v033-pit): sink: [seconds, metres] keys added to his height, down into a Lych's pit (no lift, no under-ground or slide check); drag: [seconds, metres] keys drawn forward toward the bug he faces; hold: the clip made that many seconds long (fill loop: a looped move goes round again, else its last frame holds).",
  "soldier": {
   "idle": {
    "seq": 12,
@@ -131,7 +131,10 @@
    "name": "Pointing Onward Charge, cut to the arm swung up overhead (v0.3.2 field: firing a flare from a hand tube; the rifle in the left hand)",
    "mode": "L",
    "loop": false,
-   "frames": [20, 59],
+   "frames": [
+    20,
+    59
+   ],
    "travel": "none"
   },
   "emerge": {
@@ -790,6 +793,99 @@
    "mode": "stowed",
    "loop": true,
    "travel": "walk"
+  },
+  "killed_pit_sink": {
+   "seq": 834,
+   "name": "Hanging Idle (v0.3.3 pit: a Lych's pit opens under him; he sinks to the chest, arms up clawing at the rim, and after the kill beat is pulled under)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "still",
+   "ground": "body",
+   "hold": 5.0,
+   "fill": "loop",
+   "sink": [
+    [
+     0,
+     0
+    ],
+    [
+     0.6,
+     -1.0
+    ],
+    [
+     3.5,
+     -1.0
+    ],
+    [
+     4.0,
+     -1.25
+    ],
+    [
+     4.7,
+     -2.7
+    ],
+    [
+     5.0,
+     -2.7
+    ]
+   ]
+  },
+  "killed_pit_drag": {
+   "seq": 914,
+   "name": "Slipping (v0.3.3 pit: his feet go, he falls on his face at the pit's edge and is dragged in, sinking, and after the kill beat pulled under)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "still",
+   "ground": "body",
+   "hold": 4.4,
+   "sink": [
+    [
+     0,
+     0
+    ],
+    [
+     1.4,
+     0
+    ],
+    [
+     3.0,
+     -0.2
+    ],
+    [
+     3.4,
+     -0.6
+    ],
+    [
+     4.1,
+     -1.9
+    ],
+    [
+     4.4,
+     -2.0
+    ]
+   ],
+   "drag": [
+    [
+     1.0,
+     0
+    ],
+    [
+     3.0,
+     0.4
+    ],
+    [
+     4.1,
+     0.9
+    ]
+   ]
+  },
+  "pit_out": {
+   "seq": 250,
+   "name": "Braced Hang To Crouch (v0.3.3 pit: hauled out by his mates, he climbs out of the Lych's pit; knock way 7)",
+   "mode": "stowed",
+   "loop": false,
+   "lift": true,
+   "travel": "none"
   }
  },
  "worker": {
@@ -1061,6 +1157,106 @@
    "mode": "free",
    "loop": true,
    "ground": "body"
+  },
+  "killed_pit_sink": {
+   "seq": 834,
+   "name": "Hanging Idle (v0.3.3 pit: a Lych's pit opens under him; he sinks to the chest, arms up clawing at the rim, and after the kill beat is pulled under)",
+   "mode": "free",
+   "loop": false,
+   "travel": "still",
+   "ground": "body",
+   "hold": 5.0,
+   "fill": "loop",
+   "sink": [
+    [
+     0,
+     0
+    ],
+    [
+     0.6,
+     -1.0
+    ],
+    [
+     3.5,
+     -1.0
+    ],
+    [
+     4.0,
+     -1.25
+    ],
+    [
+     4.7,
+     -2.7
+    ],
+    [
+     5.0,
+     -2.7
+    ]
+   ]
+  },
+  "killed_pit_drag": {
+   "seq": 914,
+   "name": "Slipping (v0.3.3 pit: his feet go, he falls on his face at the pit's edge and is dragged in, sinking, and after the kill beat pulled under)",
+   "mode": "free",
+   "loop": false,
+   "travel": "still",
+   "ground": "body",
+   "hold": 4.4,
+   "sink": [
+    [
+     0,
+     0
+    ],
+    [
+     1.4,
+     0
+    ],
+    [
+     3.0,
+     -0.2
+    ],
+    [
+     3.4,
+     -0.6
+    ],
+    [
+     4.1,
+     -1.9
+    ],
+    [
+     4.4,
+     -2.0
+    ]
+   ],
+   "drag": [
+    [
+     1.0,
+     0
+    ],
+    [
+     3.0,
+     0.4
+    ],
+    [
+     4.1,
+     0.9
+    ]
+   ]
+  },
+  "pit_out": {
+   "seq": 250,
+   "name": "Braced Hang To Crouch (v0.3.3 pit: hauled out by his mates, he climbs out of the Lych's pit; knock way 7)",
+   "mode": "free",
+   "loop": false,
+   "lift": true,
+   "travel": "none"
+  },
+  "haul": {
+   "seq": 932,
+   "name": "Pull Heavy Object (v0.3.3 pit: a labourer hauling a mate out of a Lych's pit, leaning back, on the spot)",
+   "mode": "free",
+   "loop": true,
+   "travel": "none"
   }
  }
 }
