@@ -223,6 +223,7 @@ public sealed partial class Commands
         if (c.War is not { } w || c.Battle is not IBugWar b) return; if (_now - _nestAt > 0.5f || _now < _nestAt) { _nestAt = _now; _nestNowN = b.CopyNests(_nestNow); } _bugStock.Refresh(w, Side.Bugs);
         int with = 0, coming = 0; for (var i = 0; i < _nestNowN; i++) if (_chosen.Contains(_nestNow[i].Group)) { with += _nestNow[i].Psybugs; coming += _nestNow[i].Coming; }
         ui.Text(BugPanels.Beadles(with, coming), with > 0 ? Ui.Bone : Ui.Dim, 14); ui.SameLine(); ui.Price(b.PsybugCost, 14, _bugStock.Have);
+        var joining = 0; for (var i = 0; i < _nestNowN; i++) if (_chosen.Contains(_nestNow[i].Group)) joining += _nestNow[i].Joining; if (joining > 0) ui.Text(BugPanels.Joining(joining), Ui.Bone, 14); // v0.3.1 (v031-regroup): a weak household's bugs walking in
     }
 
     /// <summary>v0.1.2 (C0; crates W2): the crate kinds a squad's Get crate takes (a bit each: 1 laser cartridges, 2 shells, 4 rockets), lit on the panel.</summary>

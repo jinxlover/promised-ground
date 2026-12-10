@@ -16,10 +16,11 @@ public sealed partial class BattleSim
     private BattleData.MessengerData Msd => _d.Hive.Messenger ?? NoMessenger;
 
     /// <summary>What a body of the Hive is doing on its own, away from its nest's thinking: 0 nothing, 1 a running messenger, 2 a Tunnel bug sent to dig, 3 out of a tunnel and waiting
-    /// for the rest of its nest, 4 inside a tunnel, 5 walking into the hole of its nest's way through, 6 (v0.2.1) a new Psybug walking from where it was grown to join its nest.
+    /// for the rest of its nest, 4 inside a tunnel, 5 walking into the hole of its nest's way through, 6 (v0.2.1) a new Psybug walking from where it was grown to join its nest,
+    /// 7 (v0.3.1, v031-regroup) a bug of a weak household running to the household it has joined (BattleSim.War.Regroup.cs).
     /// By body. Written in the war's one-thread step only; read by the body's own step.</summary>
     private byte[] _errand = [];
-    private const byte ErrandNone = 0, ErrandRun = 1, ErrandDig = 2, ErrandWait = 3, ErrandInside = 4, ErrandIn = 5, ErrandJoin = 6;
+    private const byte ErrandNone = 0, ErrandRun = 1, ErrandDig = 2, ErrandWait = 3, ErrandInside = 4, ErrandIn = 5, ErrandJoin = 6, ErrandRegroup = 7;
     private byte Errand(int i) => (uint)i < (uint)_errand.Length ? _errand[i] : ErrandNone;
 
     /// <summary>The most places the Hive keeps in mind (hive.json places; B9 critic 4: its caps, clocks and mailboxes follow it).</summary>
@@ -194,7 +195,7 @@ public sealed partial class BattleSim
             case ErrandDig: return Digger(i, ref b, k, pace);
             case ErrandWait: { if (b.Climb > 0) return false; Move(i, ref b, 0, 0, false); if (b.Act != Act.Idle) Do(ref b, Act.Idle); return true; }
             case ErrandIn: return IntoHole(i, ref b, k, pace);
-            case ErrandJoin: return Joins(i, ref b, k, pace); // v0.2.1: a new Psybug walking to its nest (War/BattleSim.War.BugHand.cs)
+            case ErrandJoin or ErrandRegroup: return Joins(i, ref b, k, pace); // v0.2.1: a new Psybug walking to its nest (War/BattleSim.War.BugHand.cs); v0.3.1 (v031-regroup): a weak household's bug running to the one it joined, just running
             default: return false;
         }
     }
@@ -220,7 +221,7 @@ public sealed partial class BattleSim
         var t = _task[i].Duty; var h = (uint)b.Group < (uint)_houses.Length ? _houses[b.Group] : null; var e = Errand(i);
         // v0.1.3 review: at a man or striking is fighting whatever its job; only hit (no man of ours at hand), a carrier still carries and one falling back still falls back.
         var fights = b.Threat >= 0 || b.Target >= 0 || b.Act is Act.Strike or Act.Fire or Act.Throw; var hit = b.Hurt > 0;
-        var doing = e == ErrandRun ? BugRuns : e == ErrandDig || b.Act == Act.Burrow ? BugBurrows : b.Act == Act.Emerge ? BugRises : fights ? BugFights : t == Duty.Build ? BugBuilds : t == Duty.Carry || b.Carries >= 0 ? BugCarries : t == Duty.Fetch ? BugWorks
+        var doing = e is ErrandRun or ErrandRegroup ? BugRuns : /* v0.3.1 (v031-regroup): running to the household it joined */ e == ErrandDig || b.Act == Act.Burrow ? BugBurrows : b.Act == Act.Emerge ? BugRises : fights ? BugFights : t == Duty.Build ? BugBuilds : t == Duty.Carry || b.Carries >= 0 ? BugCarries : t == Duty.Fetch ? BugWorks
             : t is Duty.Back or Duty.Leave || h is { Plan: Plan.Back } ? BugFallsBack : hit ? BugFights : t == Duty.Attack || h is { Plan: Plan.Attack } ? BugAttacks : BugRests;
         return new BugInfo(b.Kind, Math.Clamp(b.Hp / MathF.Max(0.01f, b.Full), 0, 1), doing);
     }

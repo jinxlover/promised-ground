@@ -44,7 +44,7 @@ public sealed partial class BattleSim
         foreach (var h in _houses)
         {
             var i = h.I; m.Deep[i] = false; if (h.Able == 0 && h.Used > 0 && Held(i)) { if (m.PlaceOf[i] >= 0) { var hp = m.Places[m.PlaceOf[i]]; hp.Bugs += BelowIn(i); hp.Nests++; } continue; } // Build 4: underground in a tunnel, away, not dead
-            if (h.Used == 0 || h.Able == 0) { if (m.PlaceOf[i] >= 0 && h.Used == 0 || h.Able == 0 && Empty(h.First, h.Count)) { LeaveAttack(i); m.PlaceOf[i] = -1; m.Doing[i] = HiveMind.Home; m.Wild[i] = false; m.Cut[i] = -1; if (i < m.Held.Length) m.Held[i] = false; } continue; }
+            if (h.Used == 0 || h.Able == 0) { if (m.PlaceOf[i] >= 0 && h.Used == 0 || h.Able == 0 && Empty(h.First, h.Count)) { LeaveAttack(i); m.PlaceOf[i] = -1; m.Doing[i] = HiveMind.Home; m.Wild[i] = false; m.Cut[i] = -1; if (i < m.Held.Length) m.Held[i] = false; if (i < m.RegroupTo.Length) m.RegroupTo[i] = -1; /* v0.3.1 (v031-regroup) */ } continue; }
             // A nest without a place was put down by a cheat: it isn't the Hive's to command. One whose place was lost goes to the nearest other.
             if (m.PlaceOf[i] >= 0 && m.Places[m.PlaceOf[i]].State == HivePlace.Lost) { m.PlaceOf[i] = NearestPlace(h.X, h.Z); if (m.Doing[i] == HiveMind.Home && m.PlaceOf[i] >= 0 && !SwarmLeaves(h)) GoHome(h, true); }
             if (m.PlaceOf[i] >= 0) { var p = m.Places[m.PlaceOf[i]]; p.Bugs += h.Able; if (m.Doing[i] != HiveMind.Watching) p.Nests++; } // v0.1.1: its watchers out on the hills don't hold a place
@@ -216,7 +216,7 @@ public sealed partial class BattleSim
         var w = _w!; var m = _hive; if (w.Hive.Ruin) return; if ((_tick / 20) % 5 == 0) FindDead(); Prune();
         foreach (var h in _houses)
         {
-            if (h.Used == 0 || h.Able == 0 || m.Wild[h.I] || m.PlaceOf[h.I] < 0) continue; var p = m.Places[m.PlaceOf[h.I]]; if (p.State != HivePlace.Standing) continue; var home = m.Doing[h.I] == HiveMind.Home && h.Plan != Plan.Attack; var who = m.PlaceOf[h.I] == 0 ? TheHive : m.PlaceOf[h.I];
+            if (h.Used == 0 || h.Able == 0 || m.Wild[h.I] || m.PlaceOf[h.I] < 0 || RegroupOf(h.I) >= 0) continue; /* v0.3.1 (v031-regroup): no new work while its bugs are joining another */ var p = m.Places[m.PlaceOf[h.I]]; if (p.State != HivePlace.Standing) continue; var home = m.Doing[h.I] == HiveMind.Home && h.Plan != Plan.Attack; var who = m.PlaceOf[h.I] == 0 ? TheHive : m.PlaceOf[h.I];
             for (var i = h.First; i < h.First + h.Used; i++)
             {
                 ref var b = ref _b[i]; if (!b.Able || b.Riding || !Worker(b) || b.Role != Role.Porter && !home) continue; ref var t = ref _task[i];

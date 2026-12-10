@@ -183,7 +183,7 @@ public sealed partial class RemoteWar : MatchLink, ISim, IEarthed, ISideWar, IMa
     {
         lock (_q)
         {
-            _vhn = 0; lock (_earthGate) LeadingPages();
+            _vhn = 0; _vmn = 0; lock (_earthGate) LeadingPages(); // v0.3.1 (v031-regroup): moves cleared once per Step; One() appends each frame's
             var buffered = Buffered(); var tickMs = 1000.0 / ISimView.TicksPerSecond;
             if (_frames.Count == 0) { _priming = true; return; } // dry: time stands still until the buffer is filled again
             if (_priming) { if (buffered * tickMs < M.BufferMs) return; _priming = false; }

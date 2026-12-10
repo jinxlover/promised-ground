@@ -462,7 +462,7 @@ public sealed class Hearing
             if (b.Side == Side.Bugs)
             {
                 _bugs.Bug(b);
-                if (_kindBeadle[b.Kind]) _bugs.Link(b.Id, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 1f, (float)b.Z));
+                if (_kindBeadle[b.Kind]) _bugs.Link(b.Born != 0 ? b.Born : b.Id, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 1f, (float)b.Z)); // v0.3.1 (v031-regroup): keyed by Born, so a Psybug that joins another household keeps its link loop
                 BugActs(sim, tickTime, b); // v0.3.1
                 continue;
             }

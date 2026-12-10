@@ -320,7 +320,7 @@ public sealed partial class PlayApp : IKeysHost
         };
         view.Set(_ui.Size, _picture.Aspect, hand.OriginX, hand.OriginZ); _ui.Project = view.Project; _sound ??= new PlaySound(_bank, camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
         foreach (var t in PartsFor(Setup)) _parts.Add((IPlayPart)t.GetConstructor([typeof(PlayContext)])!.Invoke([c]));
-        _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++; Arrived(c, from); foreach (var p in _parts) if (p is DirectPart d) { _direct = d; d.Hand = hand; } else if (p is Commands k) k.CameraHand = hand; c.Hand = hand; /* v0.1.2 (rtsui) */ // Build 5 (item 31): a double click follows
+        _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++; Arrived(c, from); foreach (var p in _parts) if (p is DirectPart d) { _direct = d; d.Hand = hand; } else if (p is Commands k) { k.CameraHand = hand; Commands.Live = k; /* v0.3.1 (v031-regroup): a regroup hands the selection over (CommandsRegroup.cs) */ } c.Hand = hand; /* v0.1.2 (rtsui) */ // Build 5 (item 31): a double click follows
         ShowOnline(c); // v0.3: an online war's lines, chat and keeper (PlayApp.Online.cs); nothing outside one
         GC.Collect(2, GCCollectionMode.Aggressive, true, true); // what was read to make the picture, gigabytes of it, goes back to Windows now, not in the middle of the battle
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; // v0.1.3 (perf, playtest 11): from here on, no full blocking tidy-up while the battle runs

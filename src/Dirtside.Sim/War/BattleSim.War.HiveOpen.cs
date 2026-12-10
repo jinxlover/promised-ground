@@ -334,7 +334,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A nest whose builders the Hive may send: its own, not wild, not attacking or falling back.</summary>
-    private bool Employable(Household h) => (uint)h.I < (uint)_hive.PlaceOf.Length && _hive.PlaceOf[h.I] >= 0 && !_hive.Wild[h.I] && h.Plan is not (Plan.Attack or Plan.Back) && _hive.Doing[h.I] is HiveMind.Home or HiveMind.Founding or HiveMind.Defending;
+    private bool Employable(Household h) => (uint)h.I < (uint)_hive.PlaceOf.Length && _hive.PlaceOf[h.I] >= 0 && !_hive.Wild[h.I] && h.Plan is not (Plan.Attack or Plan.Back) && _hive.Doing[h.I] is HiveMind.Home or HiveMind.Founding or HiveMind.Defending && RegroupOf(h.I) < 0; // v0.3.1 (v031-regroup): no new work for a household whose bugs are joining another
 
     /// <summary>Every tick: bug works grow by their builders at work (masons.build of the work's own pace each, at most masons.most). Replaces "grow by themselves".</summary>
     private void GrowBugWorks()

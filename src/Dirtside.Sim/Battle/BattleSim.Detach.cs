@@ -89,6 +89,7 @@ public sealed partial class BattleSim
         {
             var src = men[j]; var dst = q.First + j; var old = _squads[_b[src].Group]; ref var b = ref _b[dst];
             b = _b[src]; b.Id = NewId(dst); InvMoved(src, dst); /* v0.1.2 (sergeant W5): his kit goes with him */ b.Group = q.I; b.Slot = j; b.Target = -1; b.GoX = b.X; b.GoZ = b.Z; _s[dst] = _s[src]; _s[dst].Group = q.I; _aside[dst] = _aside[src];
+            if (b.Born == 0) b.Born = _b[src].Id; Shifted(_b[src].Id, b.Id); // v0.3.1 (v031-regroup): he keeps his first number for the picture, which follows him to his new place
             _task[dst] = new Task { Duty = Duty.Hold, X = b.X, Z = b.Z, Node = -1, Other = -1 }; var node = b.InTrench ? _g.NodeOn(b.X, b.Z) : Footing.Nowhere;
             q.PostX[j] = b.X; q.PostZ[j] = b.Z; q.PostNode[j] = node == Footing.Nowhere ? -1 : node; q.PostYaw[j] = b.Yaw; x += b.X; z += b.Z;
             if (old.Officer == src) { q.Officer = dst; q.OfficerId = b.Id; old.Officer = -1; } // the officer goes with his men
