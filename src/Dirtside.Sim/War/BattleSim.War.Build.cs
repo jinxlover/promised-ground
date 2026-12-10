@@ -21,7 +21,7 @@ public sealed partial class BattleSim
                 if (o.Force) { ImproveOrder(o); break; } // v0.1.2 (ui-build W4; B13 gap 47): Improve, the better kind built over one of ours in place (BattleSim.War.BuildUi.cs)
                 var g = CanBuild(o); if (!g.Can || _d.Buildings[o.What].Whose != Side.Humans) return; /* Build 5 (item 9): placed before it can be paid; it waits for goods (PayWaiting) */ var d = _d.Buildings[o.What];
                 var line = Lined(d); var len = line ? LineLength(o) : 0; var price = line ? LineCost(d, len) : d.Cost;
-                if (!Room()) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) return;
+                if (!Room()) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) return; _lastPlaced = s.Number; // v0.3.2 (v032-workers, G02): Labour Dir 2 sends the labourers in hand to it
                 if (d.Does == Purpose.Works && s.Recipe >= 0 && (_d.Recipes[s.Recipe].Raises is not null || _d.Recipes[s.Recipe].Makes is Good.Howitzer or Good.Mortar)) s.Recipe = -1; // v0.1.2 (3-hour run issue 6): a new gun works starts on "Nothing to make"
                 s.Waiting = !Free(price); s.Short = Good.None; // Build 5 (item 9): nothing is paid yet; the price is taken when builders start, in the order placed (PayWaiting)
                 s.Long = len; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives; if (line) Pieces(s); // Build 5: the player's own (a far one is still built), and its stretches
@@ -47,7 +47,8 @@ public sealed partial class BattleSim
             {
                 if (ours is not null && KindOf(ours).Does == Purpose.Fitting) { UnorderKit(ours, o.What); return; }
                 if (ours is null || (uint)o.What >= (uint)ours.Queue.Count) return; var research = _d.Makes[ours.Queue[o.What]].Made == Made.Research;
-                if (o.What == Head(ours, research)) { ref var paid = ref research ? ref ours.RPaid : ref ours.Paid; if (paid) PayBack(Side.Humans, _d.Makes[ours.Queue[o.What]].Cost); /* v0.1.2: into the supply depots (the ship only gives) */ paid = false; if (research) ours.RPart = 0; else ours.Part = 0; }
+                if (research) ForgetResearch(ours.Queue[o.What]); // v0.3.2 (v032-workers, G20): a research taken out, wherever it waits, gives back what was paid and loses its progress (Research.cs)
+                else if (o.What == Head(ours, false)) { if (ours.Paid) PayBack(Side.Humans, _d.Makes[ours.Queue[o.What]].Cost); /* v0.1.2: into the supply depots (the ship only gives) */ ours.Paid = false; ours.Part = 0; }
                 var gone = ours.Queue[o.What]; ours.Queue.RemoveAt(o.What); if (o.What < ours.For.Count) ours.For.RemoveAt(o.What); if (!ours.Queue.Contains(gone)) ours.Repeats.Remove(gone); /* ui-build W4: the last one taken back ends its repeat */ break;
             }
             case OrderKind.Switch: { if (ours is null || o.What >= _d.Recipes.Length || o.What >= 0 && (_d.Recipes[o.What].At != KindOf(ours).Name || !Unlocked(_d.Recipes[o.What].Needs))) return; ours.Recipe = Math.Max(-1, o.What); ours.Work = 0; break; }
@@ -74,6 +75,7 @@ public sealed partial class BattleSim
     /// there is given to them (as the build bar's "Workers dig it"). Assigned, so no reach: the team's anchor moves there (items 3, 34).</summary>
     private void MendOrder(in Told o)
     {
+        if (o.Dir == 1) { MendBox(o); return; } // v0.3.2 (v032-workers, G24): the Mend box: every hurt building of ours in it (BattleSim.War.HandJobs.cs)
         if (IsHands(o.Group)) { var l = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z); if (l is { Ruin: false, Side: Side.Humans, Doomed: false, Built: < 1, Long: > 0 } && Dug(KindOf(l)) && !_handLines.Contains(l.Number) && _handLines.Count < WarState.Most) { _handLines.Add(l.Number); l.Why = WaitingDiggers; } return; }
         if (TeamOf(o.Group) is not { } q) return; var s = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z);
         if (s is null && o.What < 0) s = NearestHurt(o.X, o.Z); if (s is null || !Wants(s)) return; if (o.Then && QueueSite(q, s)) return; /* v0.1.2: Shift: after what they do */ if (!o.Then) q.QueueN = 0; /* a plain order replaces what waited (review) */ q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z);
@@ -443,7 +445,7 @@ public sealed partial class BattleSim
         {
             // Engineers 1 a man (4 a team); a squad's engineer builders.squadEngineer of a team; a rifleman beside him works.mateShare of that, only while his engineer digs near; a worker builders.handDig of an Engineer.
             var rate = t.Other >= WreckBase || site is { Doomed: true } ? 1 : t.Other >= RepairBase ? (q.Trade == Trade.Engineers ? 1 : 0) : site is { Fox: >= 0 } ? FoxRate(site) // Build 5: clearing, taking down, repairing, digging in
-                : q.Trade switch { Trade.Engineers => 1, Trade.Workers => _d.Builders.HandDig, _ => b.Role == Role.Engineer ? _d.Builders.SquadEngineer * 4 : MateNear(i, q) ? _d.Builders.SquadEngineer * 4 * _d.Works.MateShare : 0 };
+                : q.Trade switch { Trade.Engineers => 1, Trade.Workers => site is { } st && !Dug(KindOf(st)) && !SquadBuilds(KindOf(st)) ? _d.Builders.HandBuild /* v0.3.2 (v032-workers, G02): an outline labourers were sent to by hand */ : _d.Builders.HandDig, _ => b.Role == Role.Engineer ? _d.Builders.SquadEngineer * 4 : MateNear(i, q) ? _d.Builders.SquadEngineer * 4 * _d.Works.MateShare : 0 };
             if (rate > 0) { ref var f = ref fx.Add(FxKind.Labour, i, t.Other); f.P = ISimView.TicksPerSecond * rate; if (q.Near > 0 && q.Trade == Trade.Engineers) f.P *= _d.Builders.UnderFire * 2; if (b.Press > (_d.SelfCare?.Crouch ?? 0.2f)) f.P *= Math.Clamp(_d.Builders.PressedRate, 0, 1); /* v0.3.1 (v031-infantry, plan 05 L1): pressed, he works slower (pinned, the base layer stops him) */ f.X = t.X; f.Z = t.Z; } // under fire: half of them work, at builders.underFire of the whole team's pace
         }
         return true;
@@ -575,7 +577,8 @@ public sealed partial class BattleSim
 
     private void StepLine(Structure s, bool research)
     {
-        var at = Head(s, research); if (at < 0) return; var make = s.Queue[at]; var m = _d.Makes[make]; ref var paid = ref research ? ref s.RPaid : ref s.Paid; ref var part = ref research ? ref s.RPart : ref s.Part;
+        var at = Head(s, research); if (at < 0) return; var make = s.Queue[at]; var m = _d.Makes[make]; if (research) ResearchSized(); var w = _w!; // v0.3.2 (v032-workers, G20): each research keeps its own progress (Research.cs)
+        ref var paid = ref research ? ref w.ResearchPaid[make] : ref s.Paid; ref var part = ref research ? ref w.ResearchPart[make] : ref s.Part;
         if (!paid) { if (_tick % 10 != 0 || WhyNot(make) != "" || !Pay(s.Side, m.Cost)) return; paid = true; part = 0; } // v0.1.2: its population room is held from now (PopReserved)
         part += Dt / MathF.Max(0.1f, m.Seconds); if (part < 1) return; s.Queue.RemoveAt(at); if (at < s.For.Count) s.For.RemoveAt(at); paid = false; part = 0; float x = s.X - 30, z = s.Z;
         if (!research && s.Repeats.Contains(make) && s.Queue.Count < MostQueued) { s.Queue.Add(make); s.For.Add(-1); } // v0.1.2 (ui-build W4; B13 gap 45): it goes round again, and waits at the head while goods are short
@@ -587,7 +590,9 @@ public sealed partial class BattleSim
                 if (k >= 0) { var q = _squads[k]; if (m.Makeup is { Length: > 0 }) MadeUp(q, m.Makeup); q.Site = -1; q.JoinWay = 0; q.Heaped = 0; q.Hand = m.Made == Made.Engineers ? 1 : 0; Muster(q, s); }
                 break;
             }
-            case Made.Labourers: for (var n = 0; n < Math.Max(1, _d.Population.LabourersPerMake); n++) RaiseHand(Trade.Workers, x + n % 4, z - 8 - n / 4 * 1.5f); break;
+            case Made.Labourers: // v0.3.2 (v032-workers, G02): the ship's meeting point on a site, a store or an outline: new labourers go straight to that work (BattleSim.War.HandJobs.cs)
+                for (var n = 0; n < Math.Max(1, _d.Population.LabourersPerMake); n++) { var raised = RaiseHandAt(Trade.Workers, x + n % 4, z - 8 - n / 4 * 1.5f); if (raised >= 0 && s.RallyOn >= 0 && Find(s.RallyOn) is { } on) TieTo(raised - FirstWorker, on, true); }
+                break;
             case Made.Officer: Commission(x, z); break;
             case Made.Transport: RaiseHand(Trade.Trucks, x, z + 10); break;
             case Made.Research: _w!.Known.Add(m.Name); break;

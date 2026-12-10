@@ -115,8 +115,8 @@ public sealed partial class BattleSim
         var u = i - FirstWorker; var crew = (uint)u < (uint)_haul.WorksAt.Length && _haul.WorksAt[u] >= 0;
         if (b.Role == Role.Hand && t.Duty == Duty.Go)
         {
-            if (GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 1.2f)) Do(ref b, crew ? Act.Work : Act.Idle); else Do(ref b, Act.Run);
-            b.Job = crew ? BodyJob.Crew : BodyJob.Running; b.JobOf = crew && (uint)_haul.WorksSlot[u] < (uint)_w!.Buildings.Count ? (ushort)_w.Buildings[_haul.WorksSlot[u]].Kind : (ushort)0; return;
+            var there = GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 1.2f); if (there) Do(ref b, crew ? Act.Work : Act.Idle); else Do(ref b, Act.Run);
+            b.Job = crew ? BodyJob.Crew : there && (uint)u < (uint)_haul.TieHow.Length && _haul.TieHow[u] == TieStand ? BodyJob.Waiting /* v0.3.2 (v032-workers, G02): sent by hand, he waits where he was sent */ : BodyJob.Running; b.JobOf = crew && (uint)_haul.WorksSlot[u] < (uint)_w!.Buildings.Count ? (ushort)_w.Buildings[_haul.WorksSlot[u]].Kind : (ushort)0; return;
         }
         if (b.Role == Role.Hand && t.Duty == Duty.Leave) { if (GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Walk * b.Pace, 3)) Do(ref b, Act.Idle); else Do(ref b, Act.Walk); b.Job = BodyJob.Waiting; b.JobOf = 0; return; } // to wait by a home or supply depot
         Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); b.Job = BodyJob.Idle; b.JobOf = 0;
@@ -142,18 +142,18 @@ public sealed partial class BattleSim
     {
         HandsFlee(); // v0.3.1 (plan 05 H4): labourers with bugs near drop what they do and run
         var w = _w!; var h = _haul; var n = w.Buildings.Count; Array.Clear(h.Crew, 0, n); for (var k = 0; k < n; k++) { var s = w.Buildings[k]; if (s.Side == Side.Humans && Crewed(KindOf(s).Does)) s.Crew = 0; }
-        IdleWait(); var free = FreeAfter;
+        IdleWait(); var free = FreeAfter; TiedCrews(); // v0.3.2 (v032-workers, G02): labourers set to a site by hand first, never freed for a stall (BattleSim.War.HandJobs.cs)
         for (var u = 0; u < h.WorksAt.Length; u++)
         {
-            if (h.WorksAt[u] < 0) continue; var i = FirstWorker + u; var s = Store(h.WorksAt[u], h.WorksSlot[u]); if (!_b[i].Able || s is null || h.Crew[s.Slot] >= KindOf(s).Crew || h.Stalled[s.Slot] >= free) { Unwork(u); continue; } // stalled: freed (issue 1)
+            if (h.WorksAt[u] < 0 || h.TieHow[u] == TieWork) continue; var i = FirstWorker + u; var s = Store(h.WorksAt[u], h.WorksSlot[u]); if (!_b[i].Able || s is null || h.Crew[s.Slot] >= Want(s) /* v0.3.2: the crew the player set */ || h.Stalled[s.Slot] >= free) { Unwork(u); continue; } // stalled: freed (issue 1)
             h.WorksSlot[u] = s.Slot; h.Crew[s.Slot]++; ref var b = ref _b[i]; ref var t = ref _task[i]; float dx = t.X - b.X, dz = t.Z - b.Z; if (dx * dx + dz * dz < 4 * 4) s.Crew++; else if ((_tick / 20 + u) % 5 == 0) Toward(i, t.X, t.Z); // the way, asked again every 5 s
         }
-        var m = 0; for (var k = 0; k < n; k++) { var s = w.Buildings[k]; var d = KindOf(s); if (s.Side == Side.Humans && s.Stands && Crewed(d.Does) && h.Stalled[k] < free && h.Crew[k] < d.Crew && m < h.Order.Length) h.Order[m++] = k; }
+        var m = 0; for (var k = 0; k < n; k++) { var s = w.Buildings[k]; var d = KindOf(s); if (s.Side == Side.Humans && s.Stands && Crewed(d.Does) && h.Stalled[k] < free && h.Crew[k] < Want(s) && m < h.Order.Length) h.Order[m++] = k; }
         for (var a = 1; a < m; a++) { var v = h.Order[a]; var s = w.Buildings[v]; var r = CrewRank(s); var j = a - 1; while (j >= 0 && (CrewRank(w.Buildings[h.Order[j]]) > r || CrewRank(w.Buildings[h.Order[j]]) == r && w.Buildings[h.Order[j]].Number > s.Number)) { h.Order[j + 1] = h.Order[j]; j--; } h.Order[j + 1] = v; }
         for (var o = 0; o < m; o++)
         {
-            var k = h.Order[o]; var s = w.Buildings[k]; var d = KindOf(s);
-            while (h.Crew[k] < d.Crew)
+            var k = h.Order[o]; var s = w.Buildings[k]; var d = KindOf(s); var want = Want(s);
+            while (h.Crew[k] < want)
             {
                 var best = CrewHand(s.X, s.Z); if (best < 0) return; if (HandCarries(best)) DropCarry(best); // B1 2.3: crews before carrying; his load lies where he stood
                 var at = h.Crew[k]++; h.WorksAt[best] = s.Number; h.WorksSlot[best] = k; var a = at * MathF.Tau / MathF.Max(1, d.Crew) + s.Yaw; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 2.5f; Toward(FirstWorker + best, s.X + r * MathF.Sin(a), s.Z + r * MathF.Cos(a));
@@ -167,7 +167,7 @@ public sealed partial class BattleSim
         var h = _haul; var best = -1; var bd = float.MaxValue; var carrier = true;
         for (var u = 0; u < WorkerSlots && u < h.WorksAt.Length; u++)
         {
-            if (h.WorksAt[u] >= 0 || _handDigs[u] != -1 || HandFleeing(u)) continue; ref var b = ref _b[FirstWorker + u]; if (!b.Able || b.Broken || b.Role != Role.Hand) continue; var carries = HandCarries(u);
+            if (h.WorksAt[u] >= 0 || _handDigs[u] != -1 || HandFleeing(u) || Tied(u)) continue; ref var b = ref _b[FirstWorker + u]; /* v0.3.2: never one set to a job by hand */ if (!b.Able || b.Broken || b.Role != Role.Hand) continue; var carries = HandCarries(u);
             float dx = b.X - x, dz = b.Z - z, d = dx * dx + dz * dz; if (carries && !carrier) continue; if (!carries && carrier) { carrier = false; bd = d; best = u; continue; } if (d < bd) { bd = d; best = u; }
         }
         return best;
@@ -181,7 +181,7 @@ public sealed partial class BattleSim
         var h = _haul; if (h.Idle.Length != h.WorksAt.Length || h.WaitAt.Length != h.WorksAt.Length) return; var wait = MathF.Max(0, _d.Works.IdleLeave);
         for (var u = 0; u < h.WorksAt.Length; u++)
         {
-            var i = FirstWorker + u; ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Role != Role.Hand || h.WorksAt[u] >= 0 || HandCarries(u) || _handDigs[u] != -1 || HandFleeing(u)) { h.Idle[u] = 0; h.WaitAt[u] = -1; h.WaitTry[u] = 0; continue; }
+            var i = FirstWorker + u; ref var b = ref _b[i]; ref var t = ref _task[i]; if (!b.Able || b.Role != Role.Hand || h.WorksAt[u] >= 0 || HandCarries(u) || _handDigs[u] != -1 || HandFleeing(u) || Tied(u) /* v0.3.2: sent by hand, he stays */) { h.Idle[u] = 0; h.WaitAt[u] = -1; h.WaitTry[u] = 0; continue; }
             if (t.Duty == Duty.Leave)
             {
                 float lx = t.X - b.X, lz = t.Z - b.Z; if (lx * lx + lz * lz < 16) { h.Idle[u] = 0; t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 }; continue; } // there: he waits
@@ -360,6 +360,7 @@ public sealed partial class BattleSim
     private void PlanCarries()
     {
         var w = _w!; var h = _haul; var n = w.Buildings.Count; h.Waits = false; h.LinesN = 0; if (h.Hands.Length < WorkerSlots) return; FreeHandsNow(); Array.Clear(h.Planned, 0, Math.Min(h.Planned.Length, n * WarState.Goods));
+        PlanTiedCarries(); // v0.3.2 (v032-workers, G02): labourers sent by hand to carry to one store (BattleSim.War.HandJobs.cs)
         // 1. (v0.1.4, note 9: works' inputs are no longer carried; they come straight from the network.) 2. Piles on the ground, to the nearest store that takes the good.
         for (var k = 0; k < n; k++)
         {

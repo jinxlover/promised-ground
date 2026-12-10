@@ -118,14 +118,14 @@ public sealed partial class BattleSim
     /// <summary>A labourer place u is free for work: alive, no works of his own, no line or job, carrying nothing, resting, holding or on his way to wait by a home or depot.</summary>
     private bool FreeHand(int u)
     {
-        var i = FirstWorker + u; ref var b = ref _b[i]; return _haul.WorksAt[u] < 0 && _handDigs[u] == -1 && !HandCarries(u) && b.Able && b.Role == Role.Hand && b.Load == 0 && _task[i].Duty is Duty.Rest or Duty.Hold or Duty.Leave; // v0.1.1 (A2): never a man carrying ammunition
+        var i = FirstWorker + u; ref var b = ref _b[i]; return _haul.WorksAt[u] < 0 && _handDigs[u] == -1 && !HandCarries(u) && !Tied(u) /* v0.3.2 (v032-workers): never one sent by hand */ && b.Able && b.Role == Role.Hand && b.Load == 0 && _task[i].Duty is Duty.Rest or Duty.Hold or Duty.Leave; // v0.1.1 (A2): never a man carrying ammunition
     }
 
     /// <summary>The free labourer nearest p; with none free, the nearest carrier (v0.1.2, B1 2.3: lines, Deconstruct and wrecks come before carrying; his load is set down as a pile). -1: none.</summary>
     private int NearestHand(Vector2 p)
     {
         var best = -1; var bd = float.MaxValue; for (var u = 0; u < WorkerSlots; u++) { if (!FreeHand(u)) continue; ref var b = ref _b[FirstWorker + u]; var d = Vector2.DistanceSquared(new(b.X, b.Z), p); if (d < bd) { bd = d; best = u; } } if (best >= 0) return best;
-        for (var u = 0; u < WorkerSlots; u++) { if (!HandCarries(u) || _haul.WorksAt[u] >= 0 || _handDigs[u] != -1) continue; ref var b = ref _b[FirstWorker + u]; if (!b.Able || b.Broken) continue; var d = Vector2.DistanceSquared(new(b.X, b.Z), p); if (d < bd) { bd = d; best = u; } }
+        for (var u = 0; u < WorkerSlots; u++) { if (!HandCarries(u) || _haul.WorksAt[u] >= 0 || _handDigs[u] != -1 || Tied(u)) continue; ref var b = ref _b[FirstWorker + u]; if (!b.Able || b.Broken) continue; var d = Vector2.DistanceSquared(new(b.X, b.Z), p); if (d < bd) { bd = d; best = u; } }
         if (best >= 0) DropCarry(best); return best;
     }
 
@@ -147,10 +147,15 @@ public sealed partial class BattleSim
         var h = _haul; if (h.WorksAt.Length < WorkerSlots) return; var gang = Math.Max(1, _d.Builders.HandsPerGang); var w = _w!;
         for (var u = 0; u < WorkerSlots; u++)
         {
-            var job = _handDigs[u]; if (job == -1) continue; var i = FirstWorker + u; var mine = _task[i].Duty is Duty.Build or Duty.Go; var keep = mine && _b[i].Able && h.WorksAt[u] < 0;
-            if (keep && job >= 0) { var s = Find(job); keep = s is { Ruin: false, Side: Side.Humans } && (s.Doomed || s.Built < 1 && s.Long > 0 && _handStretch[u] >= 0 && !StretchDone(s, _handStretch[u]) || s.Built < 1 && s.Long <= 0 && _handLines.Contains(s.Number)); } // v0.1.1 (A2): an ammo crate given to workers
+            TieDig(u); // v0.3.2 (v032-workers, G02): a labourer sent by hand to build, take down or clear: his job is the one he was given (BattleSim.War.HandJobs.cs)
+            var job = _handDigs[u]; if (job == -1) continue; var i = FirstWorker + u; var tied = TiedTo(u, job); var mine = _task[i].Duty is Duty.Build or Duty.Go || tied; var keep = mine && _b[i].Able && h.WorksAt[u] < 0;
+            if (keep && job >= 0)
+            {
+                var s = Find(job); keep = s is { Ruin: false, Side: Side.Humans } && (s.Doomed || s.Built < 1 && s.Long > 0 && (tied || _handStretch[u] >= 0 && !StretchDone(s, _handStretch[u])) || s.Built < 1 && s.Long <= 0 && (tied || _handLines.Contains(s.Number))); // v0.1.1 (A2): an ammo crate given to workers
+                if (keep && tied && s!.Long > 0 && _handStretch[u] >= 0 && StretchDone(s, _handStretch[u])) _handStretch[u] = -1; // his stretch is dug: the next one (below)
+            }
             else if (keep) keep = WreckPlace(-2 - job) >= 0;
-            if (!keep) LetGo(u);
+            if (!keep) { if (tied) TieDone(u, job); else LetGo(u); }
         }
 
         var most = Math.Max(1, _d.Builders.HandsPerLine);
@@ -163,6 +168,7 @@ public sealed partial class BattleSim
                 var m = 0; for (var u = 0; u < WorkerSlots; u++) if (_handDigs[u] == s.Number) HandTo(u, Spot(s, m++ + u, null), s.Slot); continue;
             }
             Pieces(s);
+            for (var u = 0; u < WorkerSlots; u++) if (_handDigs[u] == s.Number && _handStretch[u] < 0 && TiedTo(u, s.Number)) _handStretch[u] = TiedStretch(s, u, gang); // v0.3.2 (G02): those sent here by hand first
             var on = HandsOn(s.Number);
             while (on < most)
             {
@@ -179,6 +185,7 @@ public sealed partial class BattleSim
             }
         }
 
+        TiedOutlines(); // v0.3.2 (v032-workers, G02): labourers sent by hand to a building's outline, round it (BattleSim.War.HandJobs.cs)
         // Deconstruct (marked by the player, place-rules W3): a gang to each, round it; then marked wrecks.
         foreach (var s in w.Buildings)
         {

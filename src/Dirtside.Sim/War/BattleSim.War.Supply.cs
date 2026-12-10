@@ -125,8 +125,8 @@ public sealed partial class BattleSim
                     var patch = s.Patch >= 0 ? w.Planet.Patches[s.Patch] : null; if (d.Does == Purpose.Mine && patch is not { Left: > 0 }) { s.Busy = 0; s.Why = "The ore is gone"; Stall(s); break; } var g = (int)(patch is null ? Good.Food : DugAt(s)); /* Build 4: our mines on iron dig iron ore */
                     if (s.Side == Side.Bugs) { if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = "Waiting for carriers"; break; } s.Busy = 1; s.Why = ""; s.Work += d.Rate / 60; var b = Math.Min((int)s.Work, d.Holds - s.Has[g]); s.Work -= (int)s.Work; if (b <= 0) break; if (patch is not null) { b = Math.Min(b, patch.Left); patch.Left -= b; } s.Has[g] += b; w.In[(int)s.Side, g] += b; break; } // the Hive's: into its own store, and its carriers take it home (hive)
                     if (Enough(s, (Good)g)) break; // v0.1.2 (issue 6): it stands down while we hold enough
-                    if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = FullWhy(s, (Good)g); Stall(s); break; } if (share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); break; }
-                    var rich = patch is null ? 1 : Math.Clamp(patch.Left / MathF.Max(1, su.DigRich), 0.25f, MathF.Max(0.25f, su.DigMost)); s.Busy = share; s.Why = share < 1 ? NoCrew(s.Crew, d.Crew) : ""; s.Work += d.Rate / 60 * share * rich * (d.Does == Purpose.Mine ? Raised("mines.rate") : 1); /* build: research "deeper mines" */ var n = Math.Min((int)s.Work, d.Holds - s.Has[g]); if (n <= 0) break; s.Work -= n;
+                    if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = FullWhy(s, (Good)g); Stall(s); break; } if (share <= 0) { s.Busy = 0; s.Why = CrewWhy(s); break; }
+                    var rich = patch is null ? 1 : Math.Clamp(patch.Left / MathF.Max(1, su.DigRich), 0.25f, MathF.Max(0.25f, su.DigMost)); s.Busy = share; s.Why = share < 1 ? CrewWhy(s) : ""; s.Work += d.Rate / 60 * share * rich * (d.Does == Purpose.Mine ? Raised("mines.rate") : 1); /* build: research "deeper mines" */ var n = Math.Min((int)s.Work, d.Holds - s.Has[g]); if (n <= 0) break; s.Work -= n;
                     if (patch is not null) { n = Math.Min(n, patch.Left); patch.Left -= n; } s.Has[g] += n; w.In[1, g] += n; if (d.Does == Purpose.Mine) Burns(s, share); break;
                 }
                 case Purpose.Works:
@@ -140,11 +140,11 @@ public sealed partial class BattleSim
                     {
                         if (s.Side == Side.Humans && !NetOn(s)) { s.Busy = 0; s.Why = NotConnected; Stall(s); break; } // v0.1.4 (note 9): outside the network it can't draw or give
                         if (!raises && !MakerRoom(s, r.Makes, r.Many)) { s.Busy = 0; s.Why = MakerFull(s, r.Makes); Stall(s); break; } var short_ = 0; for (var g = 1; g < WarState.Goods; g++) if (r.Cost[(Good)g] > MakerHas(s, (Good)g)) short_ |= 1 << g;
-                        if (short_ != 0) { s.Busy = 0; s.Why = WaitingWords(short_); Stall(s); break; } if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); break; } // v0.1.4: inputs come straight from the network; the crew on site is the price
+                        if (short_ != 0) { s.Busy = 0; s.Why = WaitingWords(short_); Stall(s); break; } if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = CrewWhy(s); break; } // v0.1.4: inputs come straight from the network; the crew on site is the price
                         for (var g = 1; g < WarState.Goods; g++) { if (r.Cost[(Good)g] <= 0) continue; MakerUses(s, (Good)g, r.Cost[(Good)g]); w.Out[(int)s.Side, g] += r.Cost[(Good)g]; } s.Work = 0.001f;
                     }
-                    if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); break; }
-                    s.Busy = share; s.Why = share < 1 ? NoCrew(s.Crew, d.Crew) : ""; s.Work += share / MathF.Max(0.1f, r.Seconds); Burns(s, share); if (s.Work < 1) break; s.Work = 0; if (raises) { RaiseVehicle(s); break; } MakerMade(s, r.Makes, r.Many); w.In[(int)s.Side, (int)r.Makes] += r.Many; break;
+                    if (s.Side == Side.Humans && share <= 0) { s.Busy = 0; s.Why = CrewWhy(s); break; }
+                    s.Busy = share; s.Why = share < 1 ? CrewWhy(s) : ""; s.Work += share / MathF.Max(0.1f, r.Seconds); Burns(s, share); if (s.Work < 1) break; s.Work = 0; if (raises) { RaiseVehicle(s); break; } MakerMade(s, r.Makes, r.Many); w.In[(int)s.Side, (int)r.Makes] += r.Many; break;
                 }
                 case Purpose.HandFurnace: Smelt(s, d, share, _d.Works.HandFurnace, Good.IronOre, Good.Coal, Good.Iron); break;
                 case Purpose.AdvancedFurnace: if (_d.Works.AdvancedFurnace is { } af) Smelt(s, d, share, af, Good.Iron, Good.Coal, Good.Steel); else { s.Busy = 0; s.Why = ""; } break; // v0.1.2 (C0): coal-fired, crewed by labourers
@@ -204,11 +204,11 @@ public sealed partial class BattleSim
             if (Enough(s, output)) return; if (s.Side == Side.Humans && !NetOn(s)) { s.Busy = 0; s.Why = NotConnected; Stall(s); return; } // v0.1.4 (note 9)
             if (!MakerRoom(s, output, makes)) { s.Busy = 0; s.Why = MakerFull(s, output); Stall(s); return; }
             { var lack = (MakerHas(s, input) < ore ? 1 << i : 0) | (coal > 0 && MakerHas(s, fuel) < coal ? 1 << c : 0); if (lack != 0) { s.Busy = 0; s.Why = WaitingWords(lack); Stall(s); return; } }
-            if (share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); return; }
+            if (share <= 0) { s.Busy = 0; s.Why = CrewWhy(s); return; }
             MakerUses(s, input, ore); w.Out[1, i] += ore; if (coal > 0) { MakerUses(s, fuel, coal); w.Out[1, c] += coal; } s.Work = 0.001f;
         }
-        s.Enough = false; if (share <= 0) { s.Busy = 0; s.Why = NoCrew(s.Crew, d.Crew); return; }
-        s.Busy = share; s.Why = share < 1 ? NoCrew(s.Crew, d.Crew) : ""; s.Work += share / MathF.Max(0.1f, f.Seconds); Burns(s, share); if (s.Work < 1) return; s.Work = 0; MakerMade(s, output, makes); w.In[1, o] += makes;
+        s.Enough = false; if (share <= 0) { s.Busy = 0; s.Why = CrewWhy(s); return; }
+        s.Busy = share; s.Why = share < 1 ? CrewWhy(s) : ""; s.Work += share / MathF.Max(0.1f, f.Seconds); Burns(s, share); if (s.Work < 1) return; s.Work = 0; MakerMade(s, output, makes); w.In[1, o] += makes;
     }
 
     /// <summary>Humans burn: every so many seconds of work a mine or works scorches and wears another patch of its yard, and that stays.</summary>
