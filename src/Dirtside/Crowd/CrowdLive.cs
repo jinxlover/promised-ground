@@ -24,6 +24,8 @@ namespace Dirtside.Crowd;
 ///   piece from his gore file, so it stays on the field. Never at gore Off.
 /// - A dead man come to rest is frozen into a still (ragdoll.stills) and keeps that pose until he is carried; a living man stays live until the rules stand him up, then blends into
 ///   his get-up (ragdoll.blend).
+/// - v0.3.2 (v032-ragdoll): dead bugs near the camera fall as live ragdolls too (CrowdLive.Bugs.cs); a frozen dead man's (and bug's) bodies rest in the world as still obstacles
+///   until the still is given back or the slot taken, so the dead pile up; a body thrown again from a still starts from the pose it lay in.
 /// One thread for the physics (the frame's Fill, before the bodies are placed); a man's pose rows are written by his own place job; the pieces alone are written in Fill.
 /// Everything is made when the war's picture starts; nothing is allocated per frame.
 /// </summary>

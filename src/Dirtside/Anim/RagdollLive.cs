@@ -8,7 +8,8 @@ namespace Dirtside.Anim;
 /// <summary>
 /// v0.3.1, v031-melee (E:/Dirtside-data/v031-prep/07-bug-melee.md D.2): the live ragdolls' pose rows, read by the crowd's shaders (crowd_common.glsl binding 7, a frame below 0), its props
 /// (CrowdKind.Posed, TurnOf) and the ray tracer (RtCrowd): <see cref="Joints"/> joints of three rows a frame, as the clip rows are. Frames 0 .. 2 x most - 1 are the live slots (two a slot:
-/// this frame's and the last, for the motion vectors); the rest are the stills, the frozen poses of the dead. Picture only. Made once when a war's picture starts.
+/// this frame's and the last, for the motion vectors); the rest are the stills, the frozen poses of the dead. Picture only. Made once when a war's picture starts. v0.3.2 (v032-ragdoll):
+/// the men's slots, then the dead bugs' slots (two frames each), then the men's stills, then the bugs' (Crowd/CrowdLive.Bugs.cs); every bug skeleton fits (40 or 41 joints).
 /// </summary>
 public static class LiveRows
 {
@@ -83,6 +84,8 @@ public static class LiveRows
 /// - A tear (v031-ragdoll) turns its joint off (never at gore Off): the limb, the head or the legs and hips go on as their own small ragdoll, drawn from the same poses (the crowd's piece).
 ///   When the man stops being live (stands up, is carried, is frozen dead) his pieces stay in the world on their own until they come to rest (<see cref="Leave"/>).
 /// - The rifle is a body of its own only for the dead (it falls away); a living man's rides his hand.
+/// - v0.3.2 (v032-ragdoll): dead bugs have slots of their own in the same world (RagdollLive.Bugs.cs), so men, bugs, vehicles and buildings all meet. A dead man frozen into a still
+///   leaves his bodies in the world as still obstacles (<see cref="Rest"/>) until his slot is taken again, so the dead pile up instead of falling through each other.
 /// One thread at a time (the crowd's frame); <see cref="Dispose"/> only once the frame in flight is done with it.
 /// </summary>
 public sealed partial class RagdollLive : IDisposable
