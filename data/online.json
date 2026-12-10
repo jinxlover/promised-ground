@@ -1,6 +1,6 @@
 {
   "_": "v0.3 online play (docs/ONLINE.md). Every number of online play. The game reads it beside the assets, else the copy built into the program; the server (server/) builds it in. Only the owner changes the address: it is the Cloudflare Worker's workers.dev address, never a secret.",
-  "server": "https://promised-ground-online.REPLACE.workers.dev",
+  "server": "https://promised-ground-online.promised-ground.workers.dev",
 
   "_menu": "countPollSeconds: the main menu asks how many are online when it opens, then this often, only while it shows. timeoutSeconds: a count or a connection that takes longer has failed.",
   "menu": { "countPollSeconds": 60, "timeoutSeconds": 8 },

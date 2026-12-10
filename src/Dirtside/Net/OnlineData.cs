@@ -11,7 +11,7 @@ namespace Dirtside.Net;
 public sealed class OnlineData
 {
     /// <summary>The Worker's address (https://...workers.dev). The game makes wss:// of it for its connections.</summary>
-    public string Server { get; init; } = "https://promised-ground-online.REPLACE.workers.dev";
+    public string Server { get; init; } = "https://promised-ground-online.promised-ground.workers.dev";
     public MenuData Menu { get; init; } = new();
     public NamesData Names { get; init; } = new();
     public ChatData Chat { get; init; } = new();
