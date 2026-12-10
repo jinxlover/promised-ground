@@ -149,7 +149,7 @@ public sealed partial class BattleSim
     /// <summary>A wreck of ours or a dead Tunnel or Shield bug of theirs within so many metres of the place.</summary>
     private bool Beside(float x, float z, float within)
     {
-        if (_w is { } w) for (var k = 0; k < w.Wrecks.Length; k++) { ref readonly var r = ref w.Wrecks[k]; if (!r.Used) continue; float dx = r.X - x, dz = r.Z - z; if (dx * dx + dz * dz < (within + 2.5f) * (within + 2.5f)) return true; }
+        if (_w is { WreckCount: > 0 } w) for (var k = 0; k < w.Wrecks.Length; k++) { ref readonly var r = ref w.Wrecks[k]; if (!r.Used) continue; float dx = r.X - x, dz = r.Z - z; if (dx * dx + dz * dz < (within + 2.5f) * (within + 2.5f)) return true; }
         for (var k = 0; k < _carcass.Length; k++)
         {
             var c = _carcass[k]; if ((uint)c >= (uint)_s.Length || c == 0 && _s[0].Side != Side.Bugs) continue; ref readonly var s = ref _s[c]; if (s.Gone || s.Alive || s.Side != Side.Bugs) continue; var r = _d.Kinds[s.Kind].Radius + within; float dx = s.X - x, dz = s.Z - z; if (dx * dx + dz * dz < r * r) return true;

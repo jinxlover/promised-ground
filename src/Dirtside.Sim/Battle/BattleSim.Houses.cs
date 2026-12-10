@@ -250,6 +250,9 @@ public sealed partial class BattleSim
         h.Band = (byte)band;
     }
 
+    /// <summary>v0.3.1 (03 B.4): a household newly raised (in a place another had before): a whole will, no losses, no fall back. One thread.</summary>
+    private static void NewWill(Household h) { h.Will = 1; h.Band = (byte)WillBand.Press; h.Tries = 0; h.Leg = 0; h.HoldSpent = false; h.WillFor = -1; Array.Clear(h.Lost20); }
+
     /// <summary>v0.3.1 (03 B.4): the legs of a fall back, on the household's think: to the rally point (or 40 s), gathering there will.rally s, then round to a point will.turn degrees from
     /// the way it came (the side the Hive remembers less death on), and in again once there (or after a minute). A new order, a charge or the end of the attack ends it.</summary>
     private void LegStep(Household h, BattleData.WillData w)

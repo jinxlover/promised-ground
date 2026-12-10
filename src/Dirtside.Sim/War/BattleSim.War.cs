@@ -165,7 +165,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A new household waits where it is for the Hive's word.</summary>
-    private void Settled(Household h, float x, float z) { h.Player = true; h.Awake = !PersonBugs && _w!.WokenAt >= 0 && (_tick - _w.WokenAt) * Dt > _d.Hive.Wake; /* v0.2.1: in a war played as the bugs a new nest sleeps until it is used */ /* v0.1.1: at a woken colony, GrowHive wakes it once its place is known */ h.X = h.GoX = h.MassX = x; h.Z = h.GoZ = h.MassZ = z; h.Goal = _g.CellAt(x, z); h.Way = 0; h.Since = _tick; h.Plan = Plan.Mass; Publish(h); }
+    private void Settled(Household h, float x, float z) { NewWill(h); /* v0.3.1 (v031-bugmove): a nest raised in a used place starts with a whole will */ h.Player = true; h.Awake = !PersonBugs && _w!.WokenAt >= 0 && (_tick - _w.WokenAt) * Dt > _d.Hive.Wake; /* v0.2.1: in a war played as the bugs a new nest sleeps until it is used */ /* v0.1.1: at a woken colony, GrowHive wakes it once its place is known */ h.X = h.GoX = h.MassX = x; h.Z = h.GoZ = h.MassZ = z; h.Goal = _g.CellAt(x, z); h.Way = 0; h.Since = _tick; h.Plan = Plan.Mass; Publish(h); }
 
     /// <summary>The Hive digs a burrow at one of its new places: nests raised with it (<see cref="RaiseHouse"/>) come up there and go home there. Its number, or -1: no room for the building. One thread.
     /// The building starts at built 0 and rises over its own time like every bug building (Build 3, item 4: no ready-made burrows).</summary>

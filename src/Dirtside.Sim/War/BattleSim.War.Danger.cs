@@ -129,7 +129,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Whether this household hears the Hive (03 B.1): its link holds (a Psybug with it, or a circle round it) and it isn't wild. Outside the war: always.</summary>
-    private bool HearsHive(Household h) => _w is null || (uint)h.I >= (uint)_hive.Cut.Length || _hive.Cut[h.I] < 0 && !_hive.Wild[h.I];
+    private bool HearsHive(Household h) => _w is null || !Wild(h) && ((uint)h.I >= (uint)_hive.Cut.Length || _hive.Cut[h.I] < 0);
 
     /// <summary>Danger at a place as this household knows it (03 B.1): a linked one reads the Hive's maps and its own known guns; one out of link only its own guns; a wild one nothing.
     /// Any thread: reads only.</summary>
