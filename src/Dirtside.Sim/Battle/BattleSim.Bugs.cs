@@ -192,7 +192,7 @@ public sealed partial class BattleSim
         if (b.State != 4 && think && !h.Forced && _w is not null && b.Role is not (Role.Beadle or Role.Chrism or Role.Porter) && b.Move == 0 && !Dashing(b)) // a new choice waits for the end of the dash it promised (03 A.4 fix 2)
         {
             if (_tick < h.Shock) { if (!CoverNear(b, h, b.X, b.Z, 12, b.X, b.Z, 12, out var cx, out var cz)) { cx = b.X; cz = b.Z; } HoldAt(ref b, cx, cz, (h.Shock - _tick) * Dt, HoldShock); }
-            else if (h.Band == (byte)WillBand.Hold && !h.HoldSpent) { var w = _d.Bugs.Will ?? NoWill; var left = w.HoldMost - (_tick - h.HoldSince) * Dt; if (left > 0.5f) { if (!CoverNear(b, h, b.X, b.Z, 40, b.X, b.Z, 40, out var cx, out var cz)) { cx = b.X; cz = b.Z; } HoldAt(ref b, cx, cz, left, HoldBand); } }
+            else if (h.Band == (byte)WillBand.Hold && !h.HoldSpent && !b.Rushed) { /* those already rushing in ignore it (03 risks: never too clever to attack) */ var w = _d.Bugs.Will ?? NoWill; var left = w.HoldMost - (_tick - h.HoldSince) * Dt; if (left > 0.5f) { if (!CoverNear(b, h, b.X, b.Z, 40, b.X, b.Z, 40, out var cx, out var cz)) { cx = b.X; cz = b.Z; } HoldAt(ref b, cx, cz, left, HoldBand); } }
             else if (!b.Rushed && b.Role != Role.Bier && b.Hp < b.Full * (_d.Bugs.Hurt ?? NoHurtBack).Back && !Soaking(h)) Pulls(ref b, h, t.X, t.Z);
         }
         if (b.State != 4) return false;
