@@ -405,9 +405,23 @@ public sealed class Hearing
 
     // ---- shells, rockets, fires, machines, far fighting
 
+    /// <summary>v0.3: the same incoming sound in an online guest's war, from the rounds in the air its side sees (shells and mortar bombs; the seconds until each lands).</summary>
+    private void OnlineShells(Net.RemoteWar sim, double tickTime)
+    {
+        var n = sim.CopyRounds(_roundsNow); var before = _shellFlight.Before; var now = sim.Tick / (float)ISimView.TicksPerSecond;
+        for (var i = 0; i < n; i++)
+        {
+            ref readonly var r = ref _roundsNow[i]; var mortar = r.Kind is RoundKind.Bomb or RoundKind.BombSmoke; if (!mortar && r.Kind is not (RoundKind.Shell or RoundKind.ShellSmoke)) continue;
+            var seconds = r.Lands - now; if (seconds > before || seconds <= before - Dt) continue;
+            Offer(_misc, sim, tickTime, new Happening(HappeningKind.Shot, 0, -1, -1, 0, r.ToX, r.ToZ, 6f, default, 0), _shellFlight, mortar ? -4 : 0);
+        }
+    }
+    private readonly RoundView[] _roundsNow = new RoundView[512];
+
     /// <summary>The incoming sound of shells and mortar bombs, starting shell_flight.before seconds before each lands, where it lands.</summary>
     private void Shells(ISimView sim, double tickTime)
     {
+        if (sim is Net.RemoteWar online) { OnlineShells(online, tickTime); return; } // v0.3: the online guest hears the rounds its side sees
         if (sim is not BattleSim bs) return;
         var n = bs.CopyShells(_shellsNow); var before = _shellFlight.Before;
         for (var i = 0; i < n; i++)

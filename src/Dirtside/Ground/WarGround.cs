@@ -38,7 +38,7 @@ public sealed class WarGround : ILivePart
 
     public WarGround(LiveContext c)
     {
-        _c = c; _d = new Dice(c.Sim.Seed ^ 0x6A0D); _earth = (c.Sim as IEarthed)?.Earth; if (_earth is null || c.Sim is not Sim.Battle.BattleSim) { _earth = null; return; }
+        _c = c; _d = new Dice(c.Sim.Seed ^ 0x6A0D); _earth = (c.Sim as IEarthed)?.Earth; if (_earth is null || c.Sim is not (Sim.Battle.BattleSim or Net.RemoteWar)) { _earth = null; return; } // v0.3: the online guest paints its own soil from its own happenings
         var folder = System.IO.Path.Combine(AssetFolder.Find(), "models"); var spires = GroundDressing.TreeNames(folder) == GroundDressing.Spires; /* Build 5 (item 32): broken spire stumps for the dead trees once the spires are there */
         _models = [.. Names.Select((n, i) => GlbLoader.Load(System.IO.Path.Combine(folder, (spires && i <= Stump ? "spire_stump" : n) + ".glb")))]; _at = [.. Names.Select(_ => new List<Matrix4x4>())];
         _emptyModel = GlbLoader.Load(System.IO.Path.Combine(folder, "spent_cartridge.glb")); _empties = new Empty[Math.Clamp(Sim.Battle.BattleData.GameLook.Bolts?.Empties ?? 512, 0, 8192)]; // v0.1.2 (lasers W2) if (c.Sim is IWar { AtWar: true }) return; Old(); Strew(); // in a war nobody was here before

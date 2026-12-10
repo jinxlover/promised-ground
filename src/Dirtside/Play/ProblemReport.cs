@@ -93,6 +93,17 @@ public sealed class ProblemReport
         using var r = new StreamReader(t.Open()); return BattleTape.Read(r.ReadToEnd(), folder, save);
     }
 
+    /// <summary>v0.3: how the battle stands, for whichever war the window shows (a BattleSim, or an online guest's RemoteWar).</summary>
+    public static string State(ISim s, PlayContext c) => s switch { Sim.Battle.BattleSim b => State(b, c), Net.RemoteWar r => State(r, c), _ => FormattableString.Invariant($"Tick {s.Tick}.\r\n") };
+
+    /// <summary>v0.3: an online guest's war: what it holds of the host's war and how its link stands (it knows nothing its side doesn't see).</summary>
+    public static string State(Net.RemoteWar s, PlayContext c)
+    {
+        var b = new StringBuilder(); var i = CultureInfo.InvariantCulture; var (up, down) = s.Rate; b.Append(i, $"Online guest. Tick {s.Tick} ({s.Tick / 20.0:0.0} s). Link {s.State}, pipe {s.Start.Pipe.State} {s.Start.Pipe.Why}, {up / 1024:0.0} KB/s up, {down / 1024:0.0} KB/s down. {s.Bodies.Length} bodies and {s.Places.Length} places seen.\r\n");
+        b.Append(i, $"Looking at {c.Camera.Focus.X + c.Live.OriginX:0.0}, {c.Camera.Focus.Z + c.Live.OriginZ:0.0}, {c.Camera.ViewWidthMetres:0} m wide, turned {c.Camera.YawDeg:0}. In hand: {string.Join(", ", c.Chosen)}\r\n\r\n"); var g = new GroupInfo[1024]; var n = s.CopyGroups(g);
+        for (var k = 0; k < n; k++) { var v = g[k]; b.Append(i, $"{v.Number,4} {v.Kind,-10} {v.Able,4} of {v.Full,-4} at {v.X,7:0.0} {v.Z,7:0.0}  {v.Doing}\r\n"); } return b.ToString();
+    }
+
     /// <summary>How the battle stands, for a reader.</summary>
     public static string State(Sim.Battle.BattleSim s, PlayContext c)
     {
