@@ -676,6 +676,38 @@
         "lift": 0,
         "partnerAhead": 2.6,
         "partnerAside": 0
+      },
+      {
+        "_": "v0.3.3 (v033-pit): the Lych opens under a man (victim pit: only a Lych's strike takes these, and they fit no other). He sinks to the chest at the rim, its rakes on him; two mates may haul him out, or kill or hurt it, until the kill beat. takes: dead at the end, he is pulled under and his body goes home through the ground. bake false: the man's clip is Mixamo (tools/mixamo/clips.json), never baked over.",
+        "name": "pit_sink",
+        "bug": "bug_lych",
+        "victim": "pit",
+        "weight": 1,
+        "busy": 5.0,
+        "length": 5.0,
+        "saveWindow": 3.5,
+        "letGo": 0.15,
+        "ahead": 0.9,
+        "aside": 0,
+        "lift": 0,
+        "bake": false,
+        "takes": true
+      },
+      {
+        "_": "v0.3.3 (v033-pit): the Lych opens under a man and drags him in feet first, face down.",
+        "name": "pit_drag",
+        "bug": "bug_lych",
+        "victim": "pit",
+        "weight": 1,
+        "busy": 4.4,
+        "length": 4.4,
+        "saveWindow": 3.0,
+        "letGo": 0.15,
+        "ahead": 1.1,
+        "aside": 0.3,
+        "lift": 0,
+        "bake": false,
+        "takes": true
       }
     ],
     "knock": {
