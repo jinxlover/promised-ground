@@ -20,11 +20,15 @@ public sealed class PackR
     public PackR(byte[] bytes, int start, int end) => Reset(bytes, start, end);
     public void Reset(byte[] bytes, int start, int end) { _b = bytes; _at = start; _end = end; }
     public int Left => _end - _at;
+    /// <summary>The message's bytes (for a second reader over a part of it).</summary>
+    public byte[] Buffer => _b;
     public int At => _at;
     public bool More => _at < _end;
 
     private ReadOnlySpan<byte> Take(int n) { if (n < 0 || _at + n > _end) throw new BrokenFrame("short"); var s = _b.AsSpan(_at, n); _at += n; return s; }
     public void Skip(int n) => Take(n);
+    /// <summary>The next <paramref name="length"/> bytes as a reader of their own (a section); this reader moves past them.</summary>
+    public void Section(PackR into, int length) { if (length < 0 || _at + length > _end) throw new BrokenFrame("section"); into.Reset(_b, _at, _at + length); _at += length; }
     public byte U8() => Take(1)[0];
     public bool Bool() => U8() != 0;
     public ushort U16() => BinaryPrimitives.ReadUInt16LittleEndian(Take(2));
