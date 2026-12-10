@@ -1,0 +1,12 @@
+{
+ "_": "Written by tools/blender/bugs/stone.py (v0.3.3, v033-bomber). The Mourner's stone: in its cradle (CrowdMourner.cs) and falling (FxRounds.cs RoundKind.Stone). Origin at its middle.",
+ "height": 0.26,
+ "radius": 0.16,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ]
+}
