@@ -23,7 +23,7 @@ public sealed class OnlinePage(PlayApp app)
     private static readonly Vector4 Others = new(0.62f, 0.59f, 0.52f, 1);
 
     private LobbyLink? _link; private string _name = app.Settings.OnlineName, _say = "", _planet = "1"; private int _side, _chSide, _chSize = Math.Max(0, Array.FindIndex(Sizes, s => s.Name == "standard"));
-    private string? _to, _trouble, _noted; private List<WarNote> _notes = []; private double _notesAt = double.NegativeInfinity;
+    private string? _to, _trouble, _noted, _starting; private List<WarNote> _notes = []; private double _notesAt = double.NegativeInfinity;
     // Words made again only when something changes (the link's Version, a second of a clock).
     private int _wordsOf = -1; private string _header = "", _queue = "", _players = "", _match = "", _matchSides = "", _out = "", _menuLine = ""; private readonly List<(LobbyChallenge Card, string Who, string Sides, string Where)> _cards = [];
 
@@ -36,7 +36,7 @@ public sealed class OnlinePage(PlayApp app)
     public void Connect()
     {
         var n = OnlineData.Now.Names; var name = Wire.CleanName(_name, n.Least, n.Most); if (name is null) { _trouble = LobbyLink.Words(LobbyWhy.BadName, null); return; }
-        _name = name; if (app.Settings.OnlineName != name) app.Remember(app.Settings with { OnlineName = name }); _link?.Dispose(); _trouble = null; _to = null; _say = "";
+        _name = name; if (app.Settings.OnlineName != name) app.Remember(app.Settings with { OnlineName = name }); _link?.Dispose(); _trouble = _starting = null; _to = null; _say = "";
         _link = LobbyLink.Open(name); _link.Hidden = IsHidden; _link.Refuse = Refused; _wordsOf = -1; _notesAt = double.NegativeInfinity;
     }
 
@@ -46,7 +46,7 @@ public sealed class OnlinePage(PlayApp app)
     /// <summary>The menu closed (a war begins, or Continue): the lobby is left; an online war that has just begun gets its note (Again and Resume wars too).</summary>
     public void Closed()
     {
-        Leave(); if (app.Setup.Online is { } s && s.Match != _noted && app.Link?.State is not (MatchState.Over or MatchState.Closed)) Note(s);
+        Leave(); _starting = null; if (app.Setup.Online is { } s && s.Match != _noted && app.Link?.State is not (MatchState.Over or MatchState.Closed)) Note(s);
     }
 
     /// <summary>Once a frame while the menu shows, whatever page: takes in the lobby's messages; a match found shows this page; the countdown's end begins the war.</summary>
@@ -64,7 +64,7 @@ public sealed class OnlinePage(PlayApp app)
     {
         var me = _link?.Me?.Name ?? _name; var start = OnlineStart.From(m, me); Leave(); // the lobby closes at the countdown's end (docs/ONLINE.md 3, "The countdown and the start")
         if (start is null) { _trouble = LobbyLink.Words(null, null); return; }
-        Note(start); app.BeginOnline(start);
+        Note(start); _starting = $"Starting the war with {start.Opponent}."; app.BeginOnline(start);
     }
 
     /// <summary>Writes the war's note (OnlineStart.NoteFile) for Resume, once per match.</summary>
@@ -136,7 +136,8 @@ public sealed class OnlinePage(PlayApp app)
         if (ui.Panel("online door", "", at, new Vector2(380, 0), false))
         {
             ui.Text("Play Online", null, 22); ui.Space(); ui.Text("Name"); NameBox(ui, 220); ui.Space();
-            if (_link is { Gone: false } trying)
+            if (_starting is { } starting) ui.Text(starting, Ui.Glow, 14); // the war is being made; the menu closes when it is ready
+            else if (_link is { Gone: false } trying)
             {
                 ui.Text(trying.Pipe.State == PipeState.Down ? "No connection. Trying again." : "Connecting.", Ui.Dim, 14); ui.Space(4);
                 if (ui.Button("Back", 120)) { Leave(); app.Menu.Shown = PlayMenu.Page.None; }
