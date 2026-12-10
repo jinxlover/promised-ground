@@ -96,7 +96,7 @@ public sealed partial class BattleSim
             var v = men[k]; if (v < 0) continue; if ((uint)v >= (uint)_b.Length) { men[k] = -1; continue; } ref var b = ref _b[v];
             if (!b.Alive || b.Gone || b.Within != s.Number) { men[k] = -1; continue; } // taken out by somebody else (the bunkers' Evict), or died there
             if (!s.Stands || !b.Asleep && !b.Down) { OutAtDoor(ref b, s, k); men[k] = -1; continue; } // fallen: out still asleep or wounded; woken by other means: out awake
-            b.Work += 1; if (b.Work >= (b.Asleep ? m.Wake : m.Heal)) { WakeUp(v, ref b, s, k); men[k] = -1; continue; } held++;
+            b.Work += 1; if (b.Work >= (b.Asleep ? m.Wake : (b.PartsLost & LimbBits) != 0 ? m.LimbHeal : m.Heal)) { WakeUp(v, ref b, s, k); men[k] = -1; continue; } held++; // v031-melee (plan 07 B.6): a lost limb takes medics.limbHeal
         }
         s.Held = held;
     }
@@ -113,7 +113,7 @@ public sealed partial class BattleSim
     private void WakeUp(int v, ref Body b, Structure s, int bed)
     {
         var cured = !b.Asleep; if (cured) SavedOne(); /* v0.1.2 (app): records */ OutAtDoor(ref b, s, bed); b.Asleep = false; b.Down = false; b.Stable = false; b.Heavy = false; b.Gassed = 0; b.Bleed = 0; b.Work = 0; b.Nerve = MathF.Max(b.Nerve, 55); b.Broken = false; Do(ref b, Act.Idle);
-        if (cured) { b.Hp = b.Full; b.Downs = 0; } else b.Hp = MathF.Max(b.Hp, b.Full * _d.People.BackHealth);
+        if (cured) { b.Hp = b.Full; b.Downs = 0; b.PartsLost &= unchecked((ushort)~0x1F); } else b.Hp = MathF.Max(b.Hp, b.Full * _d.People.BackHealth); // v031-melee (plan 07 B.6): he comes out whole and armed (his weapon and four limbs)
         if ((uint)b.Group >= (uint)Infantry) return; var q = _squads[b.Group];
         if (Gone(q, v)) { if ((uint)v < (uint)_toWorker.Length) _toWorker[v] = true; if (ToWorker(v)) return; } // nobody of his squad left: a worker (or he waits for a place, at the meeting point)
         if (Standing(q) > 1 || _w!.Ship is not { } ship) return; var edge = _g.Half - 6; float x = Math.Clamp(ship.RallyX, -edge, edge), z = Math.Clamp(ship.RallyZ, -edge, edge);

@@ -9,12 +9,13 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     /// <summary>A wreck from now on at x, z, facing yaw, giving ironBack iron when cleared. Its number (never given twice), or -1 when every place is taken (then the oldest goes first).</summary>
-    internal int AddWreck(float x, float z, float yaw, WreckKind kind, int ironBack)
+    /// <param name="lies">v031-melee (plan 07 A.8): how it lies (0 on its wheels, 1 side, 2 roof), with 0x80 set when it rolled to its left (Wreck.Lies, WreckView.Lies).</param>
+    internal int AddWreck(float x, float z, float yaw, WreckKind kind, int ironBack, byte lies = 0)
     {
         if (_w is not { } w || !float.IsFinite(x + z + yaw)) return -1; var list = w.Wrecks; var at = -1;
         for (var i = 0; i < list.Length && at < 0; i++) if (!list[i].Used) at = i;
         if (at < 0) { var oldest = int.MaxValue; for (var i = 0; i < list.Length; i++) if (list[i].Number < oldest) { oldest = list[i].Number; at = i; } w.WreckCount--; } // full: the oldest gives its place
-        list[at] = new Wreck { Used = true, Number = w.NextWreck++, X = x, Z = z, Yaw = yaw, Kind = kind, IronBack = Math.Max(0, ironBack) }; w.WreckCount++; return list[at].Number;
+        list[at] = new Wreck { Used = true, Number = w.NextWreck++, X = x, Z = z, Yaw = yaw, Kind = kind, IronBack = Math.Max(0, ironBack), Lies = lies }; w.WreckCount++; return list[at].Number;
     }
 
     /// <summary>The wreck of this number is cleared: its iron lies there as a pile for labourers to carry. The iron given back, or -1 when there is no such wreck.</summary>
@@ -59,7 +60,8 @@ public sealed partial class BattleSim
     private void Wrecked(int truck)
     {
         ref var b = ref _b[truck]; if (b.Act != Act.Dead || b.Gone || _w is null) return; var kind = WreckOf(b); if (kind < 0) return;
-        AddWreck(b.X, b.Z, b.Yaw, (WreckKind)kind, IronBackOf((WreckKind)kind)); b.Shell = 0; TakeOff(truck);
+        byte lies = 0; if (IsVehicle(truck) && _drive[truck - FirstTruck].Id == b.Id && _drive[truck - FirstTruck].Lies != 0) { ref readonly var d = ref _drive[truck - FirstTruck]; lies = (byte)(d.Lies | (d.Tip < 0 ? 0x80 : 0)); } // v031-melee: a wreck keeps the way it lay
+        AddWreck(b.X, b.Z, b.Yaw, (WreckKind)kind, IronBackOf((WreckKind)kind), lies); b.Shell = 0; TakeOff(truck);
     }
 
     /// <summary>Build 5 (war.json vehicleLooks.wreckAt): a truck, Sower or Plough whose health falls to this share of its full is destroyed (0: when it dies). Twice a second, one thread.</summary>

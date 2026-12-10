@@ -280,10 +280,11 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; if (q.Trade != Trade.Engineers || q.Able == 0) continue;
-            if (q.Aide > 0) { if (Site(q) is { Long: > 0, Built: < 1 } a) TeamStretch(q, a, true); continue; } // the commander's: its orders, no range; only a stretch on its line
+            if (q.Aide > 0) { if (q.Hand == 0 && !(q.Site >= RepairBase && Righted(q.Site - RepairBase)) && ChooseTipped(q) is var ta and >= 0 && Vector2.DistanceSquared(VehicleAt(ta), new(q.X, q.Z)) < _d.Builders.Reach * _d.Builders.Reach) { if (Site(q) is { } was) _crowd[was.Slot]--; q.Site = RepairBase + ta; q.SiteAt = -1; GoWork(q, VehicleAt(ta)); continue; } /* v031-melee: a tipped vehicle near it is righted first */ if (q.Site >= RepairBase && Righted(q.Site - RepairBase)) { GoWork(q, VehicleAt(q.Site - RepairBase)); continue; } if (Site(q) is { Long: > 0, Built: < 1 } a) TeamStretch(q, a, true); continue; } // the commander's: its orders, no range; only a stretch on its line
             if (q.Hand == 2) continue; if (q.Hand == 1) { if (q.Order == Order.Hold && (_tick - q.Since) * Dt > _d.Builders.DigAfter) q.Hand = 0; else continue; }
             if (q.Site <= -2) q.Site = -1; // v0.1.2 (C0): no belt ghosts any more
-            if (q.Site >= RepairBase) { if (Choose(q) is null && VehicleHurt(q.Site - RepairBase)) { GoWork(q, VehicleAt(q.Site - RepairBase)); continue; } q.Site = -1; } // repairing: until done, or a build job in reach comes first
+            if (q.QueueN == 0 && !(q.Site >= RepairBase && Righted(q.Site - RepairBase)) && ChooseTipped(q) is var tv and >= 0) { if (Site(q) is { } was) _crowd[was.Slot]--; q.Site = RepairBase + tv; q.SiteAt = -1; GoWork(q, VehicleAt(tv)); continue; } // v031-melee (N8): righting a tipped vehicle in reach comes before building and mending
+            if (q.Site >= RepairBase) { if ((Righted(q.Site - RepairBase) || Choose(q) is null) && VehicleHurt(q.Site - RepairBase)) { GoWork(q, VehicleAt(q.Site - RepairBase)); continue; } q.Site = -1; } // repairing: until done, or a build job in reach comes first (never before a righting is done)
             var s = Site(q); if (s is not null && !Wants(s) && !HoleToFill(s)) { _crowd[s.Slot]--; s = null; } /* v0.1.1: a marked bug hole (BattleSim.War.BugRules.cs) */
             if (s is { Long: > 0, Built: < 1 }) { if (TeamStretch(q, s, false) < 0) { _crowd[s.Slot]--; s = null; } } // its stretch, or help; a full line: other work
             else if (s is not null && _near![s.Slot] > most && AtWork(q, s) && q.Since == _newest![s.Slot]) { _crowd[s.Slot]--; _near[s.Slot]--; _newest[s.Slot] = int.MaxValue; s = null; } // item 12: the last to come is let go

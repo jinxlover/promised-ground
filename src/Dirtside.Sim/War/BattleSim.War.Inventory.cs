@@ -178,6 +178,7 @@ namespace Dirtside.Sim.Battle
             for (var i = _tick % 20; i < n; i += 20) Look(i);
             for (var i = 0; i < n; i++) if (_kgStage[i] == 3) KitDone(i);
             if (_tick % ISimView.TicksPerSecond == 7) FallenStashes();
+            if (_tick % ISimView.TicksPerSecond == 11) ReArms(n); // v031-melee (plan 07 B.3): men whose weapon a Biter snapped go to re-arm
 
             void Look(int i)
             {
@@ -378,6 +379,20 @@ namespace Dirtside.Sim.Battle
             for (var i = q.First; i < q.First + q.Count; i++) if (Takes(i)) Restow(i);
         }
 
+        /// <summary>v031-melee (plan 07 B.3, Q8): once a second, every man of ours on his feet whose weapon was snapped and who isn't already walking somewhere for his kit goes to the
+        /// nearest ammo crate, supply depot or the ship (a Give with nothing to take but a weapon: KitWalk, KitDone) and kneels there wound.reArm seconds. With none standing he stays
+        /// by his squad, unarmed. Weapons are not items (the owner, v0.1.2): the store gives him one. One thread.</summary>
+        private void ReArms(int n)
+        {
+            var w = _w!; n = Math.Min(n, Math.Min(FirstBug, _b.Length));
+            for (var i = 0; i < n; i++)
+            {
+                ref var b = ref _b[i]; if ((b.PartsLost & 1) == 0 || !b.Able || b.Broken || b.Riding || b.Within >= 0 || b.Killer != 0 || b.KnockUntil != 0 || _kgStage[i] != 0 || b.Role is Role.Driver or Role.Hand) continue;
+                Structure? best = null; var bd = float.MaxValue; foreach (var s in w.Buildings) { if (!KitStore(s)) continue; var d = (s.X - b.X) * (s.X - b.X) + (s.Z - b.Z) * (s.Z - b.Z); if (d < bd) { bd = d; best = s; } }
+                if (best is null) continue; _kgOther[i] = KitPlace.Building(best.Number); _kgItem[i] = 0; _kgCount[i] = -1; _kgStage[i] = 1; _kgTime[i] = 0;
+            }
+        }
+
         /// <summary>An order to this man or his squad ends what he was handing over.</summary>
         private void KitStop(int i) { if ((uint)i < (uint)_kgStage.Length) _kgStage[i] = 0; }
         private void KitStop(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) KitStop(i); }
@@ -400,7 +415,7 @@ namespace Dirtside.Sim.Battle
             if ((uint)i >= (uint)_kgStage.Length || _kgStage[i] == 0) return false;
             if (!KitSpot(_kgOther[i], out var x, out var z, out var reach, out var low)) { _kgStage[i] = 0; if (b.Job == BodyJob.TakingFromDead) b.Job = BodyJob.None; return false; }
             var drop = _kgOther[i] == KitPlace.Drop; if (drop) { x = b.X; z = b.Z; }
-            var takes = _kgCount[i] < 0 && (low || _kgItem[i] == 0); if (takes) b.Job = BodyJob.TakingFromDead;
+            var takes = _kgCount[i] < 0 && (low || _kgItem[i] == 0); if ((b.PartsLost & 1) != 0 && StoreOf(_kgOther[i]) is not null) b.Job = BodyJob.ReArming; else if (takes) b.Job = BodyJob.TakingFromDead; // v031-melee: re-arming at a store
             if (_kgStage[i] == 1)
             {
                 float dx = x - b.X, dz = z - b.Z; if (dx * dx + dz * dz > reach * reach) { var run = _d.Kinds[b.Kind].Run * b.Pace; if (!GoTo(i, ref b, x, z, -1, run, reach * 0.8f)) { Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return true; } }
@@ -408,7 +423,7 @@ namespace Dirtside.Sim.Battle
             }
             Move(i, ref b, 0, 0, false); b.Up = false; if (!drop) { float dx = x - b.X, dz = z - b.Z; if (dx * dx + dz * dz > 0.01f) b.Yaw = Turn(b.Yaw, MathF.Atan2(dx, dz), 6 * Dt); }
             Do(ref b, low || drop ? Act.Loot : Act.Hand);
-            if (_kgStage[i] == 2) { _kgTime[i] += Dt; if (_kgTime[i] >= MathF.Max(0.1f, _d.Items.Inventory?.HandSeconds ?? 1.5f)) _kgStage[i] = 3; }
+            if (_kgStage[i] == 2) { _kgTime[i] += Dt; if (_kgTime[i] >= MathF.Max(0.1f, (b.PartsLost & 1) != 0 && StoreOf(_kgOther[i]) is not null ? _d.Kills.Wound?.ReArm ?? 3 : _d.Items.Inventory?.HandSeconds ?? 1.5f)) _kgStage[i] = 3; } // v031-melee: re-arming, he kneels wound.reArm seconds
             return true;
         }
 
@@ -416,7 +431,9 @@ namespace Dirtside.Sim.Battle
         /// his weapon, grenades, smoke tins, med kits, and the rockets or charges his job uses; never a weapon: none lie about). One thread.</summary>
         private void KitDone(int i)
         {
-            _kgStage[i] = 0; ref var b = ref _b[i]; if (b.Job == BodyJob.TakingFromDead) b.Job = BodyJob.None; if (!Kitted(i) || !b.Able) return; var other = _kgOther[i];
+            _kgStage[i] = 0; ref var b = ref _b[i]; if (b.Job == BodyJob.TakingFromDead) b.Job = BodyJob.None;
+            if ((b.PartsLost & 1) != 0 && b.Able && StoreOf(_kgOther[i]) is { } store && KitSpot(_kgOther[i], out var sx, out var sz, out var sr, out _) && (sx - b.X) * (sx - b.X) + (sz - b.Z) * (sz - b.Z) <= (sr + 1.5f) * (sr + 1.5f)) { b.PartsLost &= unchecked((ushort)~1); b.Broken = false; } // v031-melee (plan 07 B.3): a new weapon from the store
+            if (!Kitted(i) || !b.Able) return; var other = _kgOther[i];
             if (!KitSpot(other, out var x, out var z, out var reach, out _)) return; if (other != KitPlace.Drop && (x - b.X) * (x - b.X) + (z - b.Z) * (z - b.Z) > (reach + 1.5f) * (reach + 1.5f)) return;
             var me = KitPlace.Body(b.Id); var item = _kgItem[i]; var n = _kgCount[i];
             if (n < 0 && item > 0 && item < _itemFam.Length && _itemFam[item] is not (FamNone or FamLauncher) && StoreOf(other) is not null && AmmoItemOf(b) > 0) item = AmmoItemOf(b); // a store keeps rounds: he takes the cartridges of his own weapon

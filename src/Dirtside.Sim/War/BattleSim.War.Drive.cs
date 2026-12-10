@@ -41,6 +41,9 @@ public sealed partial class BattleSim
         /// <summary>v0.3.1 (contract; v031-melee, plan 07 A.8): a shove from a charging big bug (m/s, worn off by its grip; its own driving is cut while over charge.shoveStill); its roll about
         /// the far wheels' edge (Tip rad, + to its right; TipRate rad/s); how it lies (0 wheels, 1 side, 2 roof: not Body.Over); team-seconds of righting done.</summary>
         public float ShoveX, ShoveZ, Tip, TipRate; public byte Lies; public float RightWork;
+        /// <summary>v031-melee (plan 07 A.8): the bug that rolled it (its place + 1, 0 none) and that charge's Start (riders thrown and men under it are marked struck by it); TipOver: it
+        /// has passed its balance (riders thrown); Righting: its last rightRoll seconds back onto its wheels.</summary>
+        public int TipBy, TipStart; public bool TipOver, Righting;
         /// <summary>Men in the way: seconds waited for them, and seconds since they were last there. Cant: it gave up ("Can't get there"); CantSaid: the one-thread pass has ended its order.</summary>
         public float Waited, Clear; public bool Cant, CantSaid;
         /// <summary>Reverse told (Ordered) to RevX, RevZ; BackLeft: metres Fall back still backs. Face: a facing told (FaceYaw). Unload: everyone out once it stands.</summary>
@@ -139,6 +142,7 @@ public sealed partial class BattleSim
     private void DriveStep(int i, ref Body b, BattleData.DriveKind k, float want, float steer, bool byHand)
     {
         var t = i - FirstTruck; ref var d = ref _drive[t]; var dt = Dt; var wheels = k.Wheels; d.Hand = byHand;
+        if (d.Lies != 0 || d.Tip != 0 || d.TipRate != 0) { d.V = 0; d.Steer = 0; d.YawRate = 0; d.Left = d.Right = 0; b.VX = b.VZ = 0; Shoved(ref b, k, ref d, dt); b.Held = 0; return; } // v031-melee (plan 07 A.8): rolling or on its side: it can't drive or turn
         float hx = MathF.Sin(b.Yaw), hz = MathF.Cos(b.Yaw), rx = -hz, rz = hx, hl = k.Long * 0.5f, hw = k.Wide * 0.5f;
         // The ground: the slope along and across, how rough, how soft.
         float fF = _g.Walk(b.X + hx * hl * 0.8f, b.Z + hz * hl * 0.8f), fB = _g.Walk(b.X - hx * hl * 0.8f, b.Z - hz * hl * 0.8f), fR = _g.Walk(b.X + rx * hw, b.Z + rz * hw), fL = _g.Walk(b.X - rx * hw, b.Z - rz * hw), fC = _g.Walk(b.X, b.Z);
@@ -153,6 +157,7 @@ public sealed partial class BattleSim
         if (d.Bog > 0) top = MathF.Max(MathF.Min(top, k.BogCrawl), top * (1 - d.Bog)); // mud only slows: never below a crawl (board q54)
         if (_w.Rides[t].Lift == Lift.Boarding && !byHand) top = 0;
         want = Math.Clamp(want, -MathF.Min(k.ReverseMost, MathF.Max(k.BogCrawl, top)), MathF.Max(0, top));
+        if (d.ShoveX * d.ShoveX + d.ShoveZ * d.ShoveZ > MathF.Pow(_d.Kills.Charge?.ShoveStill ?? 0.5f, 2)) want = 0; // v031-melee (plan 07 A.8): shoved hard, its own driving is cut
         if (parts <= 0) { want = 0; steer = 0; } // it can't move, nor turn on its tracks
         // Uphill steeper than it climbs: refused (it stops and holds).
         var going = MathF.Abs(d.V) > 0.05f ? MathF.Sign(d.V) : MathF.Sign(want); var up = grade * going; if (up > k.ClimbMost && want * going > 0) want = 0;
@@ -188,7 +193,7 @@ public sealed partial class BattleSim
             d.V = 0; if (!DriveBlocked(i, ref b, k, ref d, b.X, b.Z, yaw, out _, out _)) b.Yaw = yaw; // it may still turn where it stands (tracks)
         }
         else { b.X = nx; b.Z = nz; b.Yaw = yaw; }
-        b.VX = MathF.Sin(b.Yaw) * d.V; b.VZ = MathF.Cos(b.Yaw) * d.V;
+        b.VX = MathF.Sin(b.Yaw) * d.V; b.VZ = MathF.Cos(b.Yaw) * d.V; Shoved(ref b, k, ref d, dt); // v031-melee: a charge's shove slides it on, worn off by its grip
         if (MathF.Abs(d.V) > k.CrushSpeed) RunDown(i, ref b, k, ref d, byHand);
         // Held: seconds it wants to go and doesn't (as Move keeps it for men).
         if (MathF.Abs(want) > 0.5f && MathF.Abs(d.V) < 0.3f) b.Held += dt; else b.Held = 0;
@@ -506,6 +511,7 @@ public sealed partial class BattleSim
             if (d.Unload && MathF.Abs(d.V) < 0.25f) { d.Unload = false; UnloadNow(t); }
         }
         if (_tick % 10 == 3) Ruts();
+        StepTips(); // v031-melee (plan 07 A.8): vehicles rolling, landing, and being put back on their wheels (BattleSim.War.Tip.cs)
     }
 
     /// <summary>Gave up: the order of whoever it carries or is ends, and it waits where it stands.</summary>
@@ -605,6 +611,7 @@ public sealed partial class BattleSim
         {
             ref var b = ref _b[first + t]; ref var v = ref _vbox[t]; v.Live = b.Act != Act.Dead && !b.Gone && b.Role == Role.Driver; if (!v.Live) continue; var k = DK(b.Kind); _vlive[_vliveN++] = first + t;
             v.X = b.X; v.Z = b.Z; v.S = MathF.Sin(b.Yaw); v.C = MathF.Cos(b.Yaw); v.HL = k.Long * 0.5f; v.HW = k.Wide * 0.5f; v.VX = b.VX; v.VZ = b.VZ; v.Mass = _d.Kinds[b.Kind].Mass;
+            ref readonly var d = ref _drive[t]; if (d.Id == b.Id && d.Lies != 0) { var (off, hw) = LyingBox(k, d.Lies, MathF.Sign(d.Tip)); v.X += -v.C * off; v.Z += v.S * off; v.HW = hw; } // v031-melee (plan 07 A.8): on its side or roof, where the rolled hull lies
         }
     }
 
@@ -649,7 +656,7 @@ public sealed partial class BattleSim
     /// (tracks); and how much faster the wheels or tracks run than the ground (spinning in mud).</summary>
     private void DriveView(int i, ref BodyView v)
     {
-        if (!IsVehicle(i)) return; ref readonly var d = ref _drive[i - FirstTruck]; if (d.Id != _b[i].Id) return; var k = DK(_b[i].Kind); v.Steer = k.Wheels ? d.Steer : d.Right - d.Left; v.Slip = d.Slip;
+        if (!IsVehicle(i)) return; ref readonly var d = ref _drive[i - FirstTruck]; if (d.Id != _b[i].Id) return; var k = DK(_b[i].Kind); v.Steer = k.Wheels ? d.Steer : d.Right - d.Left; v.Slip = d.Slip; v.Tip = d.Tip; // v031-melee: its roll (BodyView.Tip)
     }
 
     /// <summary>What a vehicle's label adds now: "Reversing", "Waiting", "Can't get there", "Turning", "Bogged down"; null for nothing.</summary>
