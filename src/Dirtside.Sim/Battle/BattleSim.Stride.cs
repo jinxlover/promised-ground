@@ -19,7 +19,7 @@ public sealed partial class BattleSim
     private enum Gait : byte { Walk, Rush, Scout }
 
     /// <summary>Set while Move runs for a stride stop: the stall timers hold instead of resetting, so a bug dashing into a wall still finds another way (plan 03 risks).</summary>
-    [ThreadStatic] private static bool _strideStop;
+    [ThreadStatic, Save.Made("true only inside one Move call on this thread, never between steps")] private static bool _strideStop;
 
     private static readonly BattleData.StrideData NoStride = new(); private static readonly BattleData.CrowdCoverData NoCrowdCover = new(); private static readonly BattleData.HurtBackData NoHurtBack = new();
     private static readonly BattleData.CoverWeightData NoCoverWeight = new(); private static readonly BattleData.WillData NoWill = new(); private static readonly BattleData.FrontData NoFront = new();
