@@ -272,7 +272,7 @@ public sealed partial class BattleSim
         for (var cz = z0; cz <= z1; cz++)
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
             {
-                ref var n = ref _hashAt[e]; if (n.I == i || n.Side != Side.Bugs || n.Down || n.R > 1.5f) continue; float dx = v.X - n.X, dz = v.Z - n.Z, d2 = dx * dx + dz * dz; var near = n.R + 1.2f;
+                ref var n = ref _hashAt[e]; if (n.I == i || n.Side != Side.Bugs || n.Down || n.OnBack /* v0.3.1 (v031-medbug): a Medbug on a back is not one more at him */ || n.R > 1.5f) continue; float dx = v.X - n.X, dz = v.Z - n.Z, d2 = dx * dx + dz * dz; var near = n.R + 1.2f;
                 if (d2 < near * near && d2 < mine) at++;
             } }
         return at >= most;

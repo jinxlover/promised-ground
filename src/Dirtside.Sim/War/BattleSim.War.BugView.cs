@@ -31,7 +31,7 @@ public sealed partial class BattleSim
             if (_w is not { } w || _hive.PlaceOf.Length == 0) return default; var m = _hive; int nests = 0, bugs = 0, psy = 0, coming = 0, cut = 0, wild = 0, bare = 0, places = 0, towers = 0;
             foreach (var h in _houses)
             {
-                if (!HiveNest(h)) continue; nests++; bugs += h.Able; var with = PsybugsWith(h); psy += with; coming += ComingTo(h); var i = h.I;
+                if (!HiveNest(h)) continue; nests++; bugs += h.Able; var with = PsybugsWith(h); psy += with; coming += ComingTo(h, Role.Beadle); var i = h.I;
                 if (m.Wild[i]) wild++; else if (m.Cut[i] >= 0) cut++; if (!m.Wild[i] && with == 0 && !InNestRange(h.X, h.Z)) bare++;
             }
             foreach (var p in m.Places) if (p.State == HivePlace.Standing) places++;
@@ -51,7 +51,7 @@ public sealed partial class BattleSim
             if (n == into.Length) break; if (!HiveNest(h)) continue; var i = h.I; var k = m.PlaceOf[i]; var place = k == 0 ? w.Hive.Number : (uint)k < (uint)m.Places.Count && m.Places[k].Den is { } den ? den.Number : -1;
             var tunnel = 0; for (var b = h.First; b < h.First + h.Used; b++) { ref readonly var x = ref _b[b]; if (x.Role == Role.Bier && x.Able && !x.Riding && Errand(b) == ErrandNone && !BierBusy(b)) tunnel++; }
             int joining = 0, chrisms = 0, chrismsComing = 0; JoiningCount(h, ref joining); ChrismCount(h, ref chrisms, ref chrismsComing); // v0.3.1 (contract): v031-regroup, v031-medbug
-            into[n++] = new NestNow(first + i, h.X, h.Z, h.Able, PsybugsWith(h), ComingTo(h), InNestRange(h.X, h.Z), m.Cut[i] >= 0 && !m.Wild[i], m.Wild[i], HeldByPlayer(i), place, m.Doing[i], tunnel, h.Seam,
+            into[n++] = new NestNow(first + i, h.X, h.Z, h.Able, PsybugsWith(h), ComingTo(h, Role.Beadle), InNestRange(h.X, h.Z), m.Cut[i] >= 0 && !m.Wild[i], m.Wild[i], HeldByPlayer(i), place, m.Doing[i], tunnel, h.Seam,
                 joining, chrisms, chrismsComing);
         }
         return n;

@@ -568,7 +568,7 @@ public sealed partial class BattleSim
                     var from = Along(cz, ref cx, x1, out var to);
                     for (var e = from; e < to && on < st.ClimbMost; e++)
                     {
-                        ref var o = ref _hashAt[e]; if (o.Side != Side.Bugs || o.Down || o.Inside) continue; var i = o.I; ref var b = ref _b[i]; if (!b.Able || b.Act == Act.Climb || b.Role == Role.Beadle || _d.Kinds[b.Kind].Radius > st.ClimbRadius || (uint)b.Group >= (uint)_houses.Length || !_houses[b.Group].Awake || Keeper(b.Group)) continue;
+                        ref var o = ref _hashAt[e]; if (o.Side != Side.Bugs || o.Down || o.Inside) continue; var i = o.I; ref var b = ref _b[i]; if (!b.Able || b.Act == Act.Climb || b.Role is Role.Beadle or Role.Chrism /* v0.3.1 (v031-medbug): Medbugs never climb walls */ || _d.Kinds[b.Kind].Radius > st.ClimbRadius || (uint)b.Group >= (uint)_houses.Length || !_houses[b.Group].Awake || Keeper(b.Group)) continue;
                         if (_climbingN >= _climbing.Length) return; if ((b.X - s.X) * (b.X - s.X) + (b.Z - s.Z) * (b.Z - s.Z) > r * r) continue; StartClimb(i, s, p); on++;
                     }
                 }

@@ -16,8 +16,9 @@ public sealed partial class BattleSim : ICheatable
         ("Flame bugs, crude-fed", "bug_taper", Side.Bugs), // the hotter fire (shell "crude"), so the owner can compare the two from F12
         ("Biters", "bug_biter", Side.Bugs), // v0.1.2 (defences W3, B10 6): the wire-cutters
         ("Flamers", "soldier_flame", Side.Humans), ("Marksmen", "soldier_marksman", Side.Humans), ("Short guns", "soldier_shortgun", Side.Humans), // v0.1.5 (fp): the kit soldiers, so each can be put and looked at; none stand at the start of a war
+        ("Medbugs", "bug_chrism", Side.Bugs), // v0.3.1 (v031-medbug): the bugs' Chrism
     ];
-    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter, Role.Flamer, Role.Marksman, Role.Shortgun]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
+    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter, Role.Flamer, Role.Marksman, Role.Shortgun, Role.Chrism]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
 
     /// <summary>Asked before anything from outside is let in.</summary>
     public IDoor? Door { get => _door; set => _door = _stage is { } st ? Behind(st, value) : value; }
@@ -199,12 +200,12 @@ public sealed partial class BattleSim : ICheatable
 
     private void GiveHouse(Household h, in Told o)
     {
-        Muster(h); if (h.Able == 0) return; var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (h.Target < 0 && _w is null) h.Target = NearLookout(h.X, h.Z, 0); if (o.Kind is OrderKind.Hold or OrderKind.Stop) { x = h.X; z = h.Z; } /* v0.2.1: Stop is Hold for bugs */
+        Charged(h, o); /* v0.3.1 (v031-medbug, plan 06 B.2): a double right-click on a Move or Attack is a charge; every other order ends it (War/BattleSim.War.Chrism.cs) */ Muster(h); if (h.Able == 0) return; var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (h.Target < 0 && _w is null) h.Target = NearLookout(h.X, h.Z, 0); if (o.Kind is OrderKind.Hold or OrderKind.Stop) { x = h.X; z = h.Z; } /* v0.2.1: Stop is Hold for bugs */
         switch (o.Kind)
         {
             case OrderKind.Move or OrderKind.Hold or OrderKind.Stop: h.Player = true; h.GoX = h.MassX = x; h.GoZ = h.MassZ = z; NewGoal(h, _g.CellAt(x, z)); Set(h, Plan.Mass, null, 0, 0); Log(h.I, true, Side.Bugs, Choice.Mass, Why.Ordered, x, z, -1); break;
             case OrderKind.Attack:
-                h.Player = h.Awake = true; h.GoX = x; h.GoZ = z; h.AbleThen = h.Fighters; NewGoal(h, _g.CellAt(x, z)); for (var i = h.First; i < h.First + h.Count; i++) _b[i].Rushed = false; Set(h, Plan.Attack, null, 0, 0); Log(h.I, true, Side.Bugs, Choice.Attack, Why.Ordered, x, z, -1); break;
+                h.Player = h.Awake = true; h.GoX = x; h.GoZ = z; h.AbleThen = h.Fighters; NewGoal(h, _g.CellAt(x, z)); for (var i = h.First; i < h.First + h.Count; i++) _b[i].Rushed = h.Forced; /* v0.3.1 (plan 06 B.2): a charge is rushing from the first step */ Set(h, Plan.Attack, null, 0, 0); Log(h.I, true, Side.Bugs, Choice.Attack, Why.Ordered, x, z, -1); break;
             case OrderKind.Back: h.Player = true; Retreat(h, 0); h.MassX = h.GoX; h.MassZ = h.GoZ; Set(h, Plan.Back, null, 0, 0); Log(h.I, true, Side.Bugs, Choice.PullBack, Why.Ordered, h.GoX, h.GoZ, -1); break;
             case OrderKind.Auto: if (_w is not null) { BackToSwarm(h); break; } /* v0.2.1: a nest of a war is the swarm's again: home, answering stings by itself (War/BattleSim.War.BugHand.cs); never the battle's Agree */ if (h.Player) { h.Player = false; h.Since = _tick; h.Plan = Plan.Agree; } break;
         }
