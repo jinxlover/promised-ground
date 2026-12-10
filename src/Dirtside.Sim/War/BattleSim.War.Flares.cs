@@ -51,10 +51,10 @@ public sealed partial class BattleSim
     /// <summary>KitDeeds (his own tick, many threads): the man told to fire raises the tube, faces the spot and fires (one flare from his kit). He stands while he does. True: that was his tick.</summary>
     private bool FlareKit(int i, ref Body b, Squad q, FxList fx)
     {
-        if (b.Act == Act.Flare && b.ActTime < Fld.Ready + 0.4f) { Move(i, ref b, 0, 0, false); return true; } // the tube up until it has gone
+        if (b.Act == Act.Flare && b.ActTime < Fld.Ready + MathF.Max(0, Fld.Hold)) { Move(i, ref b, 0, 0, false); return true; } // the tube up until it has gone
         if ((uint)q.I >= (uint)_sgFlareBy.Length || _sgFlareBy[q.I] != i || b.Act == Act.Throw || b.Grenade > 0 || _itFlare <= 0 || Count(i, _itFlare) <= 0) return false;
         _sgFlareBy[q.I] = -1; float x = _sgFlareX[q.I], z = _sgFlareZ[q.I]; TakeFrom(i, _itFlare, 1); Restow(i);
-        Move(i, ref b, 0, 0, false); b.Up = b.InTrench; b.Act = Act.Flare; b.ActTime = 0; b.Grenade = Fld.Ready + 1; b.Yaw = b.AimYaw = MathF.Atan2(x - b.X, z - b.Z);
+        Move(i, ref b, 0, 0, false); b.Up = b.InTrench; b.Act = Act.Flare; b.ActTime = 0; b.Grenade = Fld.Ready + MathF.Max(0, Fld.After); b.Yaw = b.AimYaw = MathF.Atan2(x - b.X, z - b.Z);
         ref var f = ref fx.Add(FxKind.Flare, i); f.X = x; f.Z = z; f.At = 0.5f; fx.Decide(i, false, Choice.Flare, q.Heard > 0 ? Why.HeardThem : Why.Unseen, x, z); return true;
     }
 

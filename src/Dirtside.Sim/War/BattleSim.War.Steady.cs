@@ -62,19 +62,20 @@ public sealed partial class BattleSim
 
     /// <summary>Where a squad falls back to in a war (O): the nearest depot, bank, trench or bunker of ours that lies away from the bugs it knows of, a little behind it (a bunker with room: into it); with none, the ship.
     /// Told again while falling back: one further. "Away" is worked out in <see cref="Lives"/>, never a fixed direction.</summary>
-    private Vector2 BackTo(Squad q) => BackTo(q, out _);
+    private Vector2 BackTo(Squad q) => BackTo(q, out _, told: true); // v0.3.2 (v032-field review): an order (O, its own fall back): told again at the flag, one further
     /// <summary>As above; v0.3.1 (plan 05 H7): never a place in gas or a danger, nor one with bugs the squad sees within selfCare.backClear of the straight way there. clear: the place passed
     /// that test (false: nothing did, and it is the ship).</summary>
-    private Vector2 BackTo(Squad q, out bool clear)
+    private Vector2 BackTo(Squad q, out bool clear, bool told = false)
     {
         var w = _w!; var here = new Vector2(q.X, q.Z); var flee = new Vector2(q.FleeX - q.X, q.FleeZ - q.Z); var ship = new Vector2(w.Ship.X, w.Ship.Z); var u = flee.LengthSquared() > 1 ? Vector2.Normalize(flee) : Vector2.Distance(ship, here) > 1 ? Vector2.Normalize(ship - here) : Vector2.UnitX;
-        return BackTo(q, here, u, out clear);
+        return BackTo(q, here, u, out clear, told);
     }
-    /// <summary>As above, from a place of its own (here) and a way of its own (u, a unit vector away from the bugs): a gun crew's rally from its gun (FootCrews.cs CrewRally).</summary>
-    private Vector2 BackTo(Squad q, Vector2 here, Vector2 u, out bool clear)
+    /// <summary>As above, from a place of its own (here) and a way of its own (u, a unit vector away from the bugs): a gun crew's rally from its gun (FootCrews.cs CrewRally). told: an order
+    /// to fall back (not a rally): only then does a squad already falling back to the flag go one further.</summary>
+    private Vector2 BackTo(Squad q, Vector2 here, Vector2 u, out bool clear, bool told = false)
     {
         var w = _w!; clear = false; var ship = new Vector2(w.Ship.X, w.Ship.Z);
-        if (FlagSpot(q, here, u, out var flag)) { clear = true; return flag; } // v0.3.2 (v032-field, G15): the fall-back flag first, while it is safe (BattleSim.War.FallFlag.cs)
+        if (FlagSpot(q, here, u, told, out var flag)) { clear = true; return flag; } // v0.3.2 (v032-field, G15): the fall-back flag first, while it is safe (BattleSim.War.FallFlag.cs)
         var glue = false; for (var n = 0; n < q.SeenN && !glue; n++) glue = _s[q.Seen[n]].Alive && _s[q.Seen[n]].Kind == CenserKind; var roof = glue ? Math.Clamp(_d.Commands.RoofBonus, 0, 0.9f) : 0; // v0.3.1 (plan 05 L8): a roof counts when Glue bugs are seen
         var again = q.Order == Order.FallBack; var goal = new Vector2(q.GoX, q.GoZ); var past = again ? Vector2.Dot(goal - here, u) + 20 : 15; var best = ship; var bd = float.MaxValue; var behind = 40f;
         foreach (var s in w.Buildings)

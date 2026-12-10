@@ -109,7 +109,7 @@ public sealed partial class BattleSim
         _foundN = 0; var live = 0; for (var p = 0; p < bk.N; p++) { if (!LiveMine(bk, p)) continue; live++; if (bk.Found[p] && _foundN < _foundMines.Length && !_w!.Buildings[bk.Line[p]].Ruin) _foundMines[_foundN++] = p; } _minesLive = live;
         for (var i = FirstBug; i < _b.Length; i++)
         {
-            if (_errand[i] != ErrandSalvage) continue; ref var b = ref _b[i]; if (!b.Able || b.Gone) { EndSalvage(i, bk); continue; } if (b.Load != 0) continue; // carrying it home: Salvage and Toiled see it there
+            if (_errand[i] != ErrandSalvage) continue; ref var b = ref _b[i]; if (!b.Able || b.Gone || InRoom(b)) { EndSalvage(i, bk); continue; } if (b.Load != 0) continue; // carrying it home: Salvage and Toiled see it there
             var p = _salvage[i] - 1; if (!LiveMine(bk, p) || bk.Claim[p] != b.Id + 1) { p = -1; for (var j = 0; j < _foundN; j++) if (bk.Claim[_foundMines[j]] == b.Id + 1) { p = _foundMines[j]; break; } } // the book was packed tighter: find its mine again
             if (p < 0 || calm > 0 && CountNear(MineSpot(bk, p).X, MineSpot(bk, p).Y, calm, Side.Humans) > 0 || (uint)b.Group < (uint)_houses.Length && SalvageBarred(_houses[b.Group])) { EndSalvage(i, bk); continue; }
             _salvage[i] = p + 1;
@@ -128,7 +128,7 @@ public sealed partial class BattleSim
                 var h = _houses[n]; if (h.Used == 0 || h.Able == 0 || (uint)n < (uint)_box.Length && _box[n].Far(spot.X, spot.Y, reach) || SalvageBarred(h)) continue;
                 for (var i = h.First; i < h.First + h.Used; i++)
                 {
-                    ref readonly var b = ref _b[i]; if (b.Role != Role.Biter || !b.Able || b.Gone || b.Riding || b.Load != 0 || b.Carries >= 0 || b.Threat >= 0 || b.Target >= 0 || Errand(i) != ErrandNone) continue;
+                    ref readonly var b = ref _b[i]; if (b.Role != Role.Biter || !b.Able || b.Gone || b.Riding || InRoom(b) || b.Load != 0 || b.Carries >= 0 || b.Threat >= 0 || b.Target >= 0 || Errand(i) != ErrandNone) continue;
                     var d = (b.X - spot.X) * (b.X - spot.X) + (b.Z - spot.Y) * (b.Z - spot.Y); if (d < bd) { bd = d; best = i; }
                 }
             }
@@ -140,9 +140,12 @@ public sealed partial class BattleSim
     /// <summary>A household whose Biters are not sent for mines: wild, striking or on the attack, walking a patrol or answering a summons (HiveMind 8, 9: they keep their round).</summary>
     private bool SalvageBarred(Household h)
     {
-        var m = _hive; if ((uint)h.I < (uint)m.Wild.Length && m.Wild[h.I] || Striking(h) || h.Plan == Plan.Attack) return true;
+        var m = _hive; if ((uint)h.I < (uint)m.Wild.Length && m.Wild[h.I] || Striking(h) || h.Plan == Plan.Attack || h.Forced) return true; // v0.3.2 (review): nor mid-charge at the bug player's word
         return (uint)h.I < (uint)m.Doing.Length && m.Doing[h.I] is HiveMind.Patrolling or HiveMind.Answering;
     }
+
+    /// <summary>A Biter inside a building's rooms or climbing its wall: RoomBug steps it and never OnErrand (a sleeping room doesn't step it at all), so it is never sent and an errand ends.</summary>
+    private static bool InRoom(in Body b) => b.Within >= 0 || b.Where == WhereIs.Room || b.Act == Act.Climb;
 
     /// <summary>A Biter's salvage errand ends (its claim let go): it stands and goes back to its household's orders. One thread.</summary>
     private void EndSalvage(int i, DefenceBook bk)
@@ -159,7 +162,7 @@ public sealed partial class BattleSim
         if (b.Load != 0)
         {
             var h = _houses[b.Group]; var a = i * 2.39996f; float tx = h.HomeX + 2.5f * MathF.Sin(a), tz = h.HomeZ + 2.5f * MathF.Cos(a);
-            if (!WalkTo(i, ref b, tx, tz, 2, k.Walk * pace * 0.85f, Act.Carry)) return;
+            if (!WalkTo(i, ref b, tx, tz, 2, k.Walk * pace * MathF.Max(0.1f, Mnd.CarryPace), Act.Carry)) return;
             if (b.Wait <= 0) { fx.Add(FxKind.Toil, i, -1); b.Wait = 1; } if (b.Act != Act.Idle) Do(ref b, Act.Idle); return;
         }
         var p = _salvage[i] - 1; if (!LiveMine(bk, p) || bk.Claim[p] != b.Id + 1) { Move(i, ref b, 0, 0, false); if (b.Act != Act.Idle) Do(ref b, Act.Idle); return; } // MineErrands finds it again or ends it
@@ -169,11 +172,11 @@ public sealed partial class BattleSim
         b.Work = 0; if (b.Wait > 0) return; ref var f = ref fx.Add(FxKind.Wall, i); f.W = (ushort)(p + 1); f.V = ByLift; f.X = spot.X; f.Z = spot.Y; f.At = 0.5f; b.Wait = 1;
     }
 
-    /// <summary>A body on its own walks straight towards x, z (round what stands in the way); true once within stop m (it stands).</summary>
+    /// <summary>A body on its own walks straight towards x, z (round what stands in the way), running from beyond mines.runFrom m; true once within stop m (it stands).</summary>
     private bool WalkTo(int i, ref Body b, float x, float z, float stop, float speed, Act act)
     {
         float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d <= stop) { Move(i, ref b, 0, 0, false); return true; }
-        if (d > 60) { RunTo(i, ref b, x, z, 0, speed, act); return false; }
+        if (d > MathF.Max(0, Mnd.RunFrom)) { RunTo(i, ref b, x, z, 0, speed, act); return false; }
         float ux = dx / d, uz = dz / d; if (b.Held > 1 && b.Over <= 0) b.Over = 3; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * speed, uz * speed, true); Do(ref b, act); return false;
     }
 

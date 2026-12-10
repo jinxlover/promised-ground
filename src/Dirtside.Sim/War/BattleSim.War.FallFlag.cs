@@ -31,23 +31,24 @@ public sealed partial class BattleSim
         var w = _w!; if (w.FallFlag < 0) return null; var s = Find(w.FallFlag); if (s is { Side: Side.Humans } && s.Stands && Flaggable(KindOf(s))) return s; w.FallFlag = -1; return null;
     }
 
-    /// <summary>The top of BackTo: the flag, when it is safe for this squad (see the file's head), and where at it they go. False: the old rule.</summary>
-    private bool FlagSpot(Squad q, Vector2 here, Vector2 u, out Vector2 at)
+    /// <summary>The top of BackTo: the flag, when it is safe for this squad (see the file's head), and where at it they go. told: an order to fall back (O, its own), not broken men's or a
+    /// gun crew's rally: only an order given again while already falling back to the flag goes one further. False: the old rule.</summary>
+    private bool FlagSpot(Squad q, Vector2 here, Vector2 u, bool told, out Vector2 at)
     {
         at = default; var w = _w!; if (w.FallFlag < 0) return false; var s = Find(w.FallFlag); if (s is null || s.Side != Side.Humans || !s.Stands) return false; var d = KindOf(s); if (!Flaggable(d)) return false;
         var c = _d.SelfCare; var spot = new Vector2(s.X, s.Z); var far = Vector2.Distance(spot, here); if (far > MathF.Max(0, c.FlagReach) || far <= MathF.Max(0, c.FlagThere)) return false;
-        if (q.Order == Order.FallBack && Vector2.Distance(new Vector2(q.GoX, q.GoZ), spot) < MathF.Max(c.FlagThere, MathF.Max(d.HalfWide, d.HalfDeep) + 12)) return false; // told again: one further
+        if (told && q.Order == Order.FallBack && Vector2.Distance(new Vector2(q.GoX, q.GoZ), spot) < MathF.Max(c.FlagThere, MathF.Max(d.HalfWide, d.HalfDeep) + 12)) return false; // told again: one further
         var bunker = d.Does == Purpose.Bunker; if (bunker && PortsGassed(s) || InGas(spot.X, spot.Y) || InDanger(spot.X, spot.Y) || !WayClear(q, here, spot)) return false;
         var safe = MathF.Max(0, c.FlagSafe) * MathF.Max(0, c.FlagSafe); for (var n = 0; n < q.SeenN; n++) { ref var b = ref _s[q.Seen[n]]; if (b.Alive && (b.X - spot.X) * (b.X - spot.X) + (b.Z - spot.Y) * (b.Z - spot.Y) < safe) return false; }
         var behind = d.Does switch { Purpose.Trench => 0, Purpose.Bunker => RoomFor(q, s) ? 0 : d.HalfDeep + 2, _ => MathF.Max(d.HalfDeep, 4) + 6 }; // as BackTo: into the line, into a bunker with room, close behind a wall
         at = spot + u * behind; return true;
     }
 
-    /// <summary>The ship's computer player (in a bug war), every 30 s at its think: its flag on the standing bunker of ours nearest the middle of its rifle squads that lies on the ship's side of
+    /// <summary>The ship's computer player (in a bug war), every humanAi.flagEvery s at its think: its flag on the standing bunker of ours nearest the middle of its rifle squads that lies on the ship's side of
     /// them; with none, no flag.</summary>
     partial void HumanFlag()
     {
-        if (_tick - _humanFlagAt < 30 * ISimView.TicksPerSecond) return; _humanFlagAt = (int)_tick; var w = _w!; float mx = 0, mz = 0; var n = 0;
+        if (_tick - _humanFlagAt < MathF.Max(1, _d.HumanAi.FlagEvery) * ISimView.TicksPerSecond) return; _humanFlagAt = (int)_tick; var w = _w!; float mx = 0, mz = 0; var n = 0;
         for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Used == 0 || q.Able == 0 || q.Trade != Trade.Soldiers) continue; mx += q.X; mz += q.Z; n++; }
         if (n == 0) return; var mid = new Vector2(mx / n, mz / n); var home = new Vector2(w.Ship.X, w.Ship.Z) - mid; Structure? best = null; var bd = float.MaxValue;
         foreach (var s in w.Buildings)
