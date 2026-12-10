@@ -16,6 +16,7 @@ def st(P, x, y, z, s): return np.stack([P[..., 0] * x, P[..., 1] * y, P[..., 2] 
 def flow(at, along, round_, seed, s): return np.stack([at["fv"] * along / s, at["fu"] * round_ / s, np.full_like(at["fv"], seed * 7.7)], -1).astype(F)
 
 PASTE, SACK = C(.30, .29, .27), C(.22, .185, .14)
+SALVE = C(.33, .70, .03)                                       # v0.3.1: the Medbug's salve under clear skin (planet.json look.salve is its light)
 EMBER, EMBER2 = C(.21, .070, .028), C(.12, .032, .014)              # v0.1.2 bugart: the Flame bug's resin belly                 # v0.1.2 bugart: the Builder bug's paste, dried grey, and its throat's fill
 def paste(m, q, at, n):
     """Crusts of dried paste (attribute "paste": how much), thickest towards the far end and on the face it works with. Adds m["paste"], returns height."""
@@ -142,6 +143,9 @@ def colour(kind, P, at, m, S, cv, ao):
             c = lerp(c, hot, k * .75); r = mix(r, .22, k)
         if "sac" in m:                                         # the Builder's throat: a thin wet skin, and the grey-brown paste inside showing through it
             k = m["sac"]; inside = lerp(SACK * one[..., None], PASTE * .55 * one[..., None], ss(-.3, .5, fbm(q * 7, 3, 93))) * (1 + .25 * fbm(q * 24, 3, 94))[..., None]
+            if "salve" in at:                                  # v0.3.1: the Medbug's crop, spout lip and pads: neon green leaning yellow through clear skin, darker where it is deep
+                sv = np.broadcast_to(np.asarray(at["salve"], F), one.shape); deep = ss(-.4, .6, fbm(q * 6, 3, 98)); salve = lerp(SALVE * .45 * one[..., None], SALVE * one[..., None], deep) * (1 + .18 * fbm(q * 20, 3, 99))[..., None]
+                inside = lerp(inside, salve, sv)
             veins = ss(.93, .99, ridged(q * 9, 2, 95)); inside = lerp(inside, VIOLET * .8 * one[..., None], veins * .6); c = lerp(c, inside, k * .9); r = mix(r, .16, k); mask = mix(mask, .35, k)
         return c, r, mask
     if kind == "joint":
@@ -165,6 +169,7 @@ GLOW = {
     "bug_porter":    dict(spacing=.042, share=.30, seed=.61, soft=.40, top=-.2, parts=[("basket", 1.0), ("plate", .45), ("head", .40), ("leg", .25), ("", .30)], band=None),
     "bug_biter":     dict(spacing=.040, share=.34, seed=.67, soft=.40, top=.10, parts=[("jaw", 1.0), ("head", .70), ("plate", .55), ("leg", .25), ("", .30)], band=("along", .08)),
     "bug_mason":     dict(spacing=.044, share=.32, seed=.73, soft=1.0, top=-.2, parts=[("arm_", .85), ("head", .70), ("plate", .40), ("leg", .25), ("", .45)], band=None),
+    "bug_chrism":    dict(spacing=.040, share=.34, seed=.83, soft=.60, top=.10, parts=[("plate", 1.0), ("arm_", .60), ("head", .55), ("leg", .30), ("", .35)], band=("ring", .0)),
     "bug_taper":     dict(spacing=.048, share=.30, seed=.79, soft=.90, top=-.2, parts=[("abd", 1.0), ("plate", .50), ("head", .45), ("leg", .25), ("", .35)], band=("across", .0)),
     "bug_guard":     dict(spacing=.050, share=.22, seed=.89, soft=.30, top=-.2, parts=[("head", 1.0), ("arm_", .40), ("plate", .35), ("leg", .20), ("", .25)], band=("ring", .0)),
 }

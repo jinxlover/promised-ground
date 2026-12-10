@@ -82,7 +82,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     public void OnTick(LiveContext c)
     {
-        _c = c; if (Level == 0) return;
+        _c = c; if (Level == 0) { SalveOnly(c); return; } _goreShown = true;
         foreach (ref readonly var m in Crowd.MovedNow.Of(c.Sim)) Moved(m.Was, m.Now); // v0.3.1 (v031-regroup): a body moved to another place: what bleeds, slides or lies torn follows it
         _tick = (long)Math.Round(c.TickTime * ISimView.TicksPerSecond); _now = (float)c.TickTime; var watch = System.Diagnostics.Stopwatch.GetTimestamp(); Look(c);
         var bodies = c.Sim.Bodies; Array.Clear(_idAt);
@@ -97,6 +97,20 @@ public sealed class GorePart : ILivePart, IOpaquePass
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
         if (Crowd.CrowdPart.Current is { } crowd) { foreach (var l in crowd.LiftedNow) Lift(l); foreach (var l in crowd.ShedNow) Shed(l, bodies); }
         var ms = System.Diagnostics.Stopwatch.GetElapsedTime(watch).TotalMilliseconds; _tickMs += ms; _ticks++; _worstTick = Math.Max(_worstTick, ms);
+    }
+
+    /// <summary>v0.3.1 (v031-medbug): with the gore level at none, the Medbug's salve is still shown (it heals; it is not gore): only its drops fly, and no blood is left over
+    /// from before the level was set (the fluid is cleared once). Ground changes are still noted, so the drops land on the ground as it is.</summary>
+    private bool _goreShown = true;
+    private void SalveOnly(LiveContext c)
+    {
+        if (_goreShown) { _fluid.Clear(); _goreShown = false; }
+        _tick = (long)Math.Round(c.TickTime * ISimView.TicksPerSecond); _now = (float)c.TickTime; Look(c); _fluid.Forget(_now - 0.25); var war = c.Sim as IWar;
+        foreach (ref readonly var h in c.Sim.Happenings)
+        {
+            if (h.Kind == HappeningKind.Ground) _ground.Changed((float)h.X, (float)h.Z, h.Size * 2.2f);
+            else if (h.Kind == HappeningKind.Salve && _demo is null && !(war is not null && war.Hides(h))) Salve(h);
+        }
     }
 
     private void Look(LiveContext c)
@@ -157,6 +171,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
                 var i = Index(h.Body); if (i < 0) break; var info = _c.Sim.Kinds[bodies[i].Kind]; var human = info.Side == Side.Humans; if (info.IsPlace || human && info.Radius >= 1) break; // a thrown wreck doesn't bleed
                 Landing(h.Body, new Vector3(x, _ground.At(x, z), z), h.From, h.Size, human ? 0.8f : info.Height / 1.3f, human, Worth(x, z)); break;
             }
+            case HappeningKind.Salve: Salve(h); break; // v0.3.1 (v031-medbug): a Medbug's gob of salve
             case HappeningKind.Ground:
                 _ground.Changed(x, z, h.Size * 2.2f); _pieces.Stir(new Vector3(x, _ground.At(x, z), z), h.Size * 1.3f, 0.5f); if ((GroundShape)h.What is GroundShape.Crater or GroundShape.Trench or GroundShape.Fill) _stains.Dig(x, z, h.Size * 0.95f);
                 break;
@@ -386,6 +401,30 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     // ------------------------------------------------------------------ fluid
 
+    /// <summary>v0.3.1 (v031-medbug, plan 06 A.4): a Medbug's gob (HappeningKind.Salve): a short arc of drops of salve (liquid 2: Drop.Human 2) from its spout (the "mouth" socket as the
+    /// crowd drew it) onto its patient's back (To + Lift), gone into the coat as they land there (crowd.frag paints it); a few miss and rest on the ground as beads whose light goes out
+    /// over look.salveFade. A wild Medbug (Other -1) spills its whole sac on the ground. No pools, no stains.</summary>
+    private void Salve(in Happening h)
+    {
+        float x = (float)h.X, z = (float)h.Z; var to = new Vector3(x, _ground.At(x, z) + h.Lift, z); var worth = Worth(x, z); var time = _now + h.At * Tick; var fade = MathF.Max(0.5f, Sim.Battle.BattleData.GameLook.SalveFade);
+        var o = new Vector3((float)_c.OriginX, 0, (float)_c.OriginZ); var way = h.From.LengthSquared() > 1e-4f ? Vector3.Normalize(new Vector3(h.From.X, 0, h.From.Z)) : Vector3.UnitX;
+        Vector3 from; if (Crowd.CrowdPart.Current is { } crowd && crowd.TrySocket(h.Body, "mouth", out var mouth, out _)) from = mouth + o; else from = h.Other < 0 ? to + way * 0.15f : to + way * 0.35f + Vector3.UnitY * 0.12f;
+        if (h.Other < 0) { for (var n = (int)(26 * worth) + 4; n > 0; n--) SalveDrop(from, way * _roll.Range(0.3f, 1.4f) + _roll.Ball() * 0.8f + Vector3.UnitY * _roll.Range(-0.5f, 0.8f), _roll.Range(0.006f, 0.018f), time + _roll.Unit() * 0.4f, -1, fade); return; }
+        const float T = 0.22f; const float Drag = 0.3f; var d = to - from; var aim = new Vector3(d.X / T, d.Y / T + 0.5f * GoreFluid.Gravity * T, d.Z / T); var many = (int)(9 * worth) + 3;
+        for (var n = 0; n < many; n++)
+        {
+            var miss = n < 2 && _roll.Chance(0.5f); var speed = aim * _roll.Range(0.92f, 1.08f) + _roll.Ball() * (miss ? 1.1f : 0.25f);
+            SalveDrop(from, speed, _roll.Range(0.005f, 0.014f) * (n == 0 ? 1.4f : 1), time + n * 0.012f, miss ? -1 : T * _roll.Range(0.9f, 1.05f), fade, Drag);
+        }
+    }
+
+    /// <summary>One drop of salve. life below 0: it flies until it meets the ground, then rests there for fade seconds.</summary>
+    private void SalveDrop(Vector3 from, Vector3 speed, float r, float start, float life, float fade, float drag = 0.3f)
+    {
+        if (life < 0) life = GoreFluid.Landing(_ground, from, speed, drag) + fade;
+        _fluid.Drops.Add(new Drop { From = from, Birth = start, Speed = speed, Life = life, Radius = r, Drag = drag, Chance = _roll.Unit(), Human = 2 }, start + life);
+    }
+
     private void Spray(Vector3 at, Vector3 dir, float spread, int count, float slow, float fast, float small, float big, float time, bool human)
     {
         var axis = Vector3.Normalize(dir + new Vector3(0, 1e-4f, 0));
@@ -502,7 +541,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         _c = c; Look(c); var first = !_drawn; _drawn = true;
         // Stains and mist lie over every solid thing, so this pass comes last whoever was made after it.
         if (c.Renderer.Opaque[^1] != this) { c.Renderer.Opaque.Remove(this); c.Renderer.Opaque.Add(this); }
-        if (Level == 0) return;
+        if (Level == 0 && _fluid.Drops.Live == 0) { _fluid.Frame(c.Renderer.Sun.Direction); return; } // v0.3.1 (v031-medbug): at none, only while salve flies (SalveOnly); the shadows still learn it is gone
         if (first) { _tickMs = _worstTick = 0; _ticks = 0; } // time what is watched, not the run-up
         _ground.Fill(first ? 4000 : 0.15); _stains.Centre(_focus.X, _focus.Y);
         _g.Params.Span[0] = new GoreParams
@@ -510,14 +549,14 @@ public sealed class GorePart : ILivePart, IOpaquePass
             Origin = new Vector4((float)c.OriginX, (float)c.OriginZ, (float)c.Time, (float)c.PreviousTime), Layer0 = _stains.Window(0), Layer1 = _stains.Window(1), Layer2 = _stains.Window(2), Heights = _ground.Window,
             View = new Vector4(c.Height * 0.5f / MathF.Tan(c.Camera.FovDeg * MathF.PI / 360f), 0, 0, 0),
         }; _g.Params.Flush();
-        _pieces.Frame(c.Time, c.PreviousTime, c.TickTime, c.Blend, new Vector2((float)c.OriginX, (float)c.OriginZ)); _fluid.Frame(c.Renderer.Sun.Direction);
+        if (Level > 0) _pieces.Frame(c.Time, c.PreviousTime, c.TickTime, c.Blend, new Vector2((float)c.OriginX, (float)c.OriginZ)); _fluid.Frame(c.Renderer.Sun.Direction);
     }
 
     public void Prepare(in FrameInfo frame) { _pieces.Prepare(frame); _fluid.Prepare(frame); }
 
     public void Draw(CommandBuffer commands, in FrameInfo frame)
     {
-        if (Level == 0) return;
+        if (Level == 0) { if (_fluid.Drops.Live > 0) _fluid.Draw(commands, frame); return; } // v0.3.1 (v031-medbug): at none, the salve's drops only (SalveOnly)
         _pieces.Draw(commands, frame); _stains.Draw(commands, frame); _fluid.Draw(commands, frame); _fluid.DrawMist(commands, frame);
     }
 

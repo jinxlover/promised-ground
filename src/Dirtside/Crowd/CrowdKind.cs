@@ -106,6 +106,8 @@ public sealed partial class CrowdKind
     public int[] PartJoint { get; private set; } = [];
     /// <summary>Where this kind's rows begin in the shared buffer (in frames' rows), set by the pass.</summary>
     public int FirstRow { get; set; }
+    /// <summary>v0.3.1 (v031-medbug): a bug kind, whose lost parts a Medbug grows back: only its part roots go to crowd_common.glsl crowdGrow (CrowdPass), so no other kind's glow bits are read as a growing part.</summary>
+    public bool Grows { get; set; }
     public int FirstLook { get; set; }
 
     /// <summary>Build 4 (the Ox): pieces drawn riding this kind, each turned by the body's turret (<see cref="BodyView.AimYaw"/>); the second also pitched by <see cref="BodyView.AimPitch"/>.

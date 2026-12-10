@@ -54,7 +54,7 @@ void main()
     mood = vec4(b.oldPlace.w, b.pose.w, b.oldPose.w, float(b.bits.z & 255u) / 255.0);
     lookAge = uvec2(b.bits.y & 0xffffu, b.bits.w & 255u);
     burnt = inPart < 12u && (b.bits.x >> (16u + inPart) & 1u) != 0u ? 1.0 : 0.0;
-    burnLook = b.bits.w >> 8 & 1023u; // bits 18-31 are the tracks' run (above)
+    burnLook = b.bits.w >> 8; // bits 18-31 are the tracks' run (above) on a kind with tracks; on a bug bits 18-25 are the salve on it (v0.3.1, crowd.frag); crowd.frag masks what it reads
     scheme = int(b.bits.y >> 16);
     shift = vec3(37.0, 11.0, 53.0) * b.oldPlace.w;
     glowDots = inGlow;

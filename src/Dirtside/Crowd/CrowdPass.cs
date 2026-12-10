@@ -85,7 +85,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
             var points = new List<CrowdPoint>(); var skins = new List<CrowdSkin>(); var indices = new List<uint>(); var rows = new List<Vector4>(); var looks = new List<Vector4>();
             for (var k = 0; k < kinds.Length; k++)
             {
-                var kind = kinds[k]; kind.FirstRow = rows.Count; rows.AddRange(kind.Rows); kind.FirstLook = looks.Count / 2; foreach (var l in kind.Looks) { looks.Add(new Vector4(l.Shell, l.Rough)); looks.Add(new Vector4(l.Wear, l.Metal)); }
+                var kind = kinds[k]; for (var pb = 0; pb < 16; pb++) rows.Add(kind.Grows && pb < kind.PartJoint.Length && (uint)kind.PartJoint[pb] < (uint)kind.JointAt.Length ? new Vector4(kind.JointAt[kind.PartJoint[pb]], 1) : Vector4.Zero); /* v0.3.1 (v031-medbug): each part's root at rest, just before the kind's rows, for a part that grows back (crowd_common.glsl crowdGrow); w 1 only on a bug kind (CrowdKind.Grows) */ kind.FirstRow = rows.Count; rows.AddRange(kind.Rows); kind.FirstLook = looks.Count / 2; foreach (var l in kind.Looks) { looks.Add(new Vector4(l.Shell, l.Rough)); looks.Add(new Vector4(l.Wear, l.Metal)); }
                 _levels[k] = new Level[kind.Lods.Length];
                 for (var d = 0; d < kind.Lods.Length; d++)
                 {

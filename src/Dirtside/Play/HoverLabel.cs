@@ -66,7 +66,7 @@ public sealed class HoverLabel : IPlayPart
     }
 
     /// <summary>What a bug does, as the rules' code says it (BattleSim.InspectBug): plain words.</summary>
-    public static string Doing(byte code) => code switch { 1 => "Attacking", 2 => "Falling back", 3 => "Carrying", 4 => "Carries orders", 5 => "Burrowing", 6 => "Building", 7 => "Coming up", 8 => "At work", 9 => "Fighting", _ => "Resting" };
+    public static string Doing(byte code) => code switch { 1 => "Attacking", 2 => "Falling back", 3 => "Carrying", 4 => "Carries orders", 5 => "Burrowing", 6 => "Building", 7 => "Coming up", 8 => "At work", 9 => "Fighting", 10 => "Treating", _ => "Resting" }; // v0.3.1 (v031-medbug): 10 a Medbug at its patient
 
     private string BugName(PlayContext c, int kind)
     {

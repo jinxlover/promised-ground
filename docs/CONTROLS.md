@@ -315,6 +315,8 @@ Esc always leaves; P pauses. They may share a key with a commander key (they act
 |---|---|---|
 | A household in hand | Move, Attack, Stop, Hold, Fall back | As for a squad. With no Beadle it takes orders only inside the circles; outside it says "Out of reach: no Beadle" |
 | | Add a Beadle | One is grown at the nearest place and walks to the household (its price beside the buttons). With one, the household takes orders anywhere |
+| | Add a Chrism *(v0.3.1)* | One Chrism (our men call it the Medbug) is grown and walks to the household; it heals the household's hurt. Up to 10 a household; its price under the buttons |
+| | Double right-click *(v0.3.1)* | The same Move or Attack as a charge: "Charging" on the label, a solid orange line. No cover, no going round danger, no holding, no falling back, no tunnels: straight in. A Move's charge ends when they get there; an Attack's when the fight there has been quiet 10 s. One right-click: they use all their sense |
 | | Found here | Then a click on a field the bugs have found: the household goes there and founds a colony (its Burrow and its Comb) |
 | | Dig | Then a click where it goes under (on a lone bug hole: that hole) and a click where it comes up |
 | | Back to the swarm | It goes home and looks after itself again |

@@ -50,7 +50,8 @@ public sealed partial class BattleSim
         var weight = MathF.Pow(MathF.Max(0.2f, k.Radius) / 0.4f, 0.75f); var speed = MathF.Min(strength * th.PerStrength / weight, b.Side == Side.Humans ? th.MostMan : th.MostBug); if (speed < 0.5f) return;
         float flat = MathF.Sqrt(push.X * push.X + push.Z * push.Z), hx, hz; if (flat > 1e-3f) { hx = push.X / flat; hz = push.Z / flat; } else { var a = b.Dice.Unit() * MathF.Tau; hx = MathF.Sin(a); hz = MathF.Cos(a); }
         var least = th.ElevationLeast * MathF.PI / 180; var most = MathF.Max(least, th.ElevationMost * MathF.PI / 180); var up = Math.Clamp(MathF.Atan2(push.Y, flat), least, most);
-        b.VX = hx * MathF.Cos(up) * speed; b.VZ = hz * MathF.Cos(up) * speed; b.VY = MathF.Sin(up) * speed; b.Air = 0.02f; b.InTrench = false;
+        b.VX = hx * MathF.Cos(up) * speed; b.VZ = hz * MathF.Cos(up) * speed; b.VY = MathF.Sin(up) * speed; b.InTrench = false;
+        if (b.Air > 0.02f) { for (var k2 = 0; k2 < _aloftN; k2++) if (_aloft[k2] == i) return; } else b.Air = 0.02f; // v0.3.1 (v031-medbug): a Medbug that died on a back is already falling from there (BattleSim.War.Chrism.cs Drop): it keeps its height
         _aloft[_aloftN++] = i;
     }
 

@@ -28,8 +28,8 @@ public sealed partial class BattleSim
 
     /// <summary>The Psybugs with a nest (able, not running, not still walking to join it): what links it anywhere and lets it take orders anywhere.</summary>
     private int PsybugsWith(Household h) => HomeBeadles(h);
-    /// <summary>Its new Psybugs still walking to join it.</summary>
-    private int ComingTo(Household h) { var n = 0; for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Able && Errand(i) == ErrandJoin) n++; return n; }
+    /// <summary>Its new Psybugs (role Beadle) or Medbugs (role Chrism) still walking to join it. v0.3.1 (v031-medbug, plan 06 A.9): by role, so Medbugs walking in never block "Add a Beadle".</summary>
+    private int ComingTo(Household h, Role role) { var n = 0; for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Able && _b[i].Role == role && Errand(i) == ErrandJoin) n++; return n; }
 
     // ---- The door.
 
@@ -42,11 +42,12 @@ public sealed partial class BattleSim
         if (_hive.PlaceOf.Length == 0) return;
         switch (o.Kind)
         {
-            case OrderKind.Move or OrderKind.Attack: { if (NestOrder(o, true) is { } h) { if (o.Kind == OrderKind.Attack) SetDoing(h.I, HiveMind.Attacking); GiveNest(h, new Told(o.Kind, 0, o.X, o.Z)); } break; }
+            case OrderKind.Move or OrderKind.Attack: { if (NestOrder(o, true) is { } h) { if (o.Kind == OrderKind.Attack) SetDoing(h.I, HiveMind.Attacking); GiveNest(h, new Told(o.Kind, 0, o.X, o.Z, Force: o.Force)); } break; } // v0.3.1 (v031-medbug, plan 06 B.2): a double right-click carries its Force: a charge
             case OrderKind.Hold or OrderKind.Stop: { if (NestOrder(o, false) is { } h) GiveNest(h, new Told(OrderKind.Hold, 0, h.X, h.Z)); break; }
             case OrderKind.Back: { if (NestOrder(o, false) is { } h) { var (x, z) = HomeSpot(h); SetDoing(h.I, HiveMind.Home); GiveNest(h, new Told(OrderKind.Move, 0, x, z)); } break; }
             case OrderKind.Auto: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (h.Able == 0) { _bugWhy = "busy"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } BackToSwarm(h); break; } // never refused for range and wakes nothing: the swarm takes it back
-            case OrderKind.Psybug: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.PsybugsAtOnce)); for (var n = 0; n < many; n++) if (!GrowPsybug(h)) break; break; }
+            case OrderKind.Psybug: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.PsybugsAtOnce)); for (var n = 0; n < many; n++) if (!GrowOne(h, Role.Beadle, Bp.Psybug.Cost, Math.Max(0, Bp.PsybugsMost))) break; break; }
+            case OrderKind.Chrism: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (ChrismKind < 0) { _bugWhy = "kind"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.ChrismsAtOnce)); for (var n = 0; n < many; n++) if (!GrowOne(h, Role.Chrism, Bp.Chrism?.Cost ?? default, Math.Max(0, Bp.ChrismsMost))) break; break; } // v0.3.1 (v031-medbug, plan 06 A.9): Add a Medbug
             case OrderKind.Found: BugFound(o); break;
             case OrderKind.Dig: BugDig(o); break;
             case OrderKind.Build: BugBuild(o); break;
@@ -95,18 +96,23 @@ public sealed partial class BattleSim
         EndRoute(h.I, false); GiveHouse(h, new Told(OrderKind.Move, 0, x, z));
     }
 
-    // ---- Psybugs: grown at the nearest place and walking to their nest.
+    // ---- Psybugs and Medbugs: grown at the nearest place and walking to their nest.
 
-    /// <summary>One new Psybug for this nest: paid, put at the nearest standing place of the Hive, and on its way. False (BugWhy says why): room, pay, place.</summary>
-    private bool GrowPsybug(Household h)
+    /// <summary>Places of a nest nobody holds: never used, or dead and gone.</summary>
+    private int FreePlaces(Household h) { var n = h.Count - h.Used; for (var s = 0; s < h.Used; s++) { ref readonly var d = ref _b[h.First + s]; if (d.Act == Act.Dead && d.Gone) n++; } return n; }
+
+    /// <summary>One new Psybug (role Beadle) or Medbug (role Chrism) for this nest: paid, put at the nearest standing place of the Hive, and on its way. False (BugWhy says why): room, pay,
+    /// place. v0.3.1 (v031-medbug, plan 06 A.9): each role's room is counted against its own most, and the places the other role may still fill are kept for it.</summary>
+    private bool GrowOne(Household h, Role role, Cost cost, int most)
     {
-        var bp = Bp; var w = _w!; var most = Math.Max(0, bp.PsybugsMost); if (PsybugsWith(h) + ComingTo(h) >= most) { _bugWhy = "room"; return false; }
+        var w = _w!; var medbug = role == Role.Chrism; var with = medbug ? ChrismsWith(h) : PsybugsWith(h); if (with + ComingTo(h, role) >= most) { _bugWhy = "room"; return false; }
+        var other = medbug ? Math.Max(0, Bp.PsybugsMost - PsybugsWith(h) - ComingTo(h, Role.Beadle)) : ChrismKind < 0 ? 0 : Math.Max(0, Bp.ChrismsMost - ChrismsWith(h) - ComingTo(h, Role.Chrism)); if (FreePlaces(h) - other <= 0) { _bugWhy = "room"; return false; }
         var slot = h.Used < h.Count ? h.Used : -1; if (slot < 0) for (var s = 0; s < h.Used; s++) { ref readonly var d = ref _b[h.First + s]; if (d.Act == Act.Dead && d.Gone) { slot = s; break; } } if (slot < 0) { _bugWhy = "room"; return false; }
-        var k = NearestPlace(h.X, h.Z); if (k < 0 || k == 0 && w.Hive.Ruin) { _bugWhy = "place"; return false; } var cost = bp.Psybug.Cost; if (!CanPay(Side.Bugs, cost)) { _bugWhy = "pay"; return false; }
+        var k = NearestPlace(h.X, h.Z); if (k < 0 || k == 0 && w.Hive.Ruin) { _bugWhy = "place"; return false; } if (!CanPay(Side.Bugs, cost)) { _bugWhy = "pay"; return false; }
         var (px, pz) = PsybugBirth(k, h.X, h.Z); Pay(Side.Bugs, cost); var i = h.First + slot; if (slot >= h.Used) h.Used = slot + 1; h.Start++;
-        _b[i] = Insect(NewId(i), h, slot, Role.Beadle, 2, 0, 0); (px, pz) = FreeSpot(px, pz); Stand(ref _b[i], px, pz, -1); _task[i] = new Task { Duty = Duty.Rest, X = px, Z = pz, Node = -1, Other = -1 };
-        h.Able++; h.Fighters++; if ((uint)i < (uint)_errand.Length) _errand[i] = ErrandJoin; if ((uint)i < (uint)_joinWay.Length) _joinWay[i] = 1 + w.Ways.Ask(h.X, h.Z, _tick, px, pz); _hive.Grown[2]++;
-        Think("A Psybug is grown and walks to its nest", px, pz); return true;
+        _b[i] = Insect(NewId(i), h, slot, role, medbug ? 0 : 2, 0, 0); (px, pz) = FreeSpot(px, pz); Stand(ref _b[i], px, pz, -1); _task[i] = new Task { Duty = Duty.Rest, X = px, Z = pz, Node = -1, Other = -1 }; if ((uint)i < (uint)_tends.Length) _tends[i] = -1; if ((uint)i < (uint)_fill.Length) _fill[i] = -1;
+        h.Able++; if (!medbug) { h.Fighters++; _hive.Grown[2]++; } if ((uint)i < (uint)_errand.Length) _errand[i] = ErrandJoin; if ((uint)i < (uint)_joinWay.Length) _joinWay[i] = 1 + w.Ways.Ask(h.X, h.Z, _tick, px, pz); // Medbugs aren't fighters (plan 06 A.2)
+        Think(medbug ? "A Medbug is grown and walks to its nest" : "A Psybug is grown and walks to its nest", px, pz); return true;
     }
 
     /// <summary>Where a new Psybug stands at first: at a colony, its burrow's mouth; at the Hive, the mouth of the Hive's burrow nearest the nest.</summary>
@@ -127,7 +133,7 @@ public sealed partial class BattleSim
         {
             var e = _errand[i]; if (e is not (ErrandJoin or ErrandRegroup)) continue; ref var b = ref _b[i]; if (!b.Able || (uint)b.Group >= (uint)_houses.Length) { _errand[i] = ErrandNone; continue; }
             var h = _houses[b.Group]; float dx = h.X - b.X, dz = h.Z - b.Z;
-            if (dx * dx + dz * dz < reach * reach || OwnNow(h) == 0) { _errand[i] = ErrandNone; ref var t = ref _task[i]; t.Duty = Duty.Rest; t.Other = -1; if (e == ErrandJoin) Think("A Psybug has joined its nest", b.X, b.Z); continue; }
+            if (dx * dx + dz * dz < reach * reach || OwnNow(h) == 0) { _errand[i] = ErrandNone; ref var t = ref _task[i]; t.Duty = Duty.Rest; t.Other = -1; if (e == ErrandJoin) Think(b.Role == Role.Chrism ? "A Medbug has joined its nest" : "A Psybug has joined its nest", b.X, b.Z); /* v0.3.1 (v031-medbug): GrowOne sends Medbugs on the same walk */ continue; }
             _joinWay[i] = 1 + w.Ways.Ask(h.X, h.Z, _tick, b.X, b.Z);
         }
     }

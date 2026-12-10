@@ -101,10 +101,10 @@ public sealed partial class BattleSim
 
     private Body Insect(int id, Household h, int slot, Role role, int shell, float ahead, float aside)
     {
-        var kind = role switch { Role.Bier => BierKind, Role.Shield => Shoveller, Role.Beadle => BeadleKind, Role.Censer => CenserKind, Role.Porter => PorterKind, Role.Mason => MasonKind, /* v0.1.2 bugart, bugs B3 1: the Builder bug's own body (bodies.json bug_mason) */ Role.Taper => TaperKind, Role.Biter => BiterKind, /* v0.1.2 (defences W3): the Biter */ _ => Hurrier }; var k = _d.Kinds[kind]; var sh = _d.Shells[shell];
+        var kind = role switch { Role.Bier => BierKind, Role.Shield => Shoveller, Role.Beadle => BeadleKind, Role.Censer => CenserKind, Role.Porter => PorterKind, Role.Mason => MasonKind, /* v0.1.2 bugart, bugs B3 1: the Builder bug's own body (bodies.json bug_mason) */ Role.Taper => TaperKind, Role.Biter => BiterKind, /* v0.1.2 (defences W3): the Biter */ Role.Chrism when ChrismKind >= 0 => ChrismKind, /* v0.3.1 (v031-medbug): the Medbug, found by name (bodies.json bug_chrism) */ _ => Hurrier }; var k = _d.Kinds[kind]; var sh = _d.Shells[shell];
         var b = new Body { Ahead = ahead, Aside = aside, Id = id, Group = h.I, Slot = slot, Kind = (byte)kind, Shell = (byte)shell, Role = role, Side = Side.Bugs, Act = Act.Idle, Full = k.Health * sh.Health, Pace = sh.Speed * _dice.Range(0.9f, 1.1f), Skill = 1, Target = -1, Threat = -1, Carrier = -1, Carries = -1, Node = -1, Within = -1, Port = -1, By = -1,
             X = h.HomeX + ahead, Z = h.HomeZ + aside, Yaw = MathF.PI / 2 + _dice.Range(-0.8f, 0.8f), Dice = new Dice(Dice.Mix(Seed ^ 0xB06UL ^ (ulong)(id + 1) * 104729)), ActTime = _dice.Range(0, 3), Think = _dice.Range(0, 0.3f) };
-        b.Hp = b.Full; b.AimYaw = b.Yaw; return b;
+        b.Hp = b.Full; b.AimYaw = b.Yaw; if (role == Role.Chrism) b.Sac = _d.Chrism.Sac; /* v0.3.1: born with a full sac */ return b;
     }
 
     private void PostsInTrench(Squad s, int anchor, int every)
@@ -162,7 +162,7 @@ public sealed partial class BattleSim
         float Row(int k, int wide, float gap) => (k % wide - (wide - 1) / 2f) * gap; var j = _dice.Range(-0.3f, 0.3f); switch (role)
         {
             case Role.Shield: { var wide = Math.Max(1, Math.Min(shields, 10)); return (6.5f - n / wide * 4.2f, Row(n, wide, 4.4f) + j); }
-            case Role.Bier: return (-11, Row(n, Math.Max(1, biers), 24)); case Role.Beadle: return (-4.5f - n % 2 * 4, Row(n, 4, 10)); case Role.Censer: return (-5.5f, Row(n, 6, 6) + 2); case Role.Porter: return (-12.5f - n / 8 * 2, Row(n, 8, 2.6f)); default: return (2.5f - n / 24 * 1.7f + j, Row(n, 24, 1.75f) + j);
+            case Role.Bier: return (-11, Row(n, Math.Max(1, biers), 24)); case Role.Beadle: return (-4.5f - n % 2 * 4, Row(n, 4, 10)); case Role.Censer: return (-5.5f, Row(n, 6, 6) + 2); case Role.Porter: return (-12.5f - n / 8 * 2, Row(n, 8, 2.6f)); case Role.Chrism: return (-6.5f - n % 2 * 3.5f + j, Row(n, 6, 5.5f) - 2); /* v0.3.1 (plan 06 A.2): Medbugs beside the Psybugs, 6 to 10 m behind the swarm, where the hurt come back to */ default: return (2.5f - n / 24 * 1.7f + j, Row(n, 24, 1.75f) + j);
         }
     }
 

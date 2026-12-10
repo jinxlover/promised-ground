@@ -12,7 +12,7 @@ public sealed partial class BattleSim
     private void ThinkHouse(Household h, FxList fx, int worker)
     {
         if ((_tick + h.I) % Every != 0 || _w is not null && Dozes(h)) return; var t = _d.Bugs; Muster(h); CountDead(h); if (h.Able == 0) { h.Plan = Plan.Leave; h.Ready = false; return; }
-        Learn(h); if (_w is not null) { WillStep(h); Ask(h, default); return; } /* v0.3.1 (03 B.4): the household's will */ if (h.Player) { if (h.Goal >= 0 && (h.FieldGoal != h.Goal || _tick - h.FieldAt > 160)) FindWays(h, _finders[worker]); Ask(h, _g.Lookout[0]); return; } var since = (_tick - h.Since) * Dt; var enemy = h.Target >= 0 ? _g.Lookout[h.Target] : _g.Lookout[0];
+        Learn(h); if (h.Forced) ChargeEnds(h); /* v0.3.1 (v031-medbug, plan 06 B.4): a person's charge ends at its point (War/BattleSim.War.Chrism.cs) */ if (_w is not null) { WillStep(h); Ask(h, default); return; } /* v0.3.1 (03 B.4): the household's will */ if (h.Player) { if (h.Goal >= 0 && (h.FieldGoal != h.Goal || _tick - h.FieldAt > 160)) FindWays(h, _finders[worker]); Ask(h, _g.Lookout[0]); return; } var since = (_tick - h.Since) * Dt; var enemy = h.Target >= 0 ? _g.Lookout[h.Target] : _g.Lookout[0];
         // Too few to go on: home. But not while they hold part of the line and it costs them little.
         if (h.Plan is not (Plan.Leave or Plan.Rest) && h.Fighters < h.Start * t.Spent && (h.Plan != Plan.Attack || h.Reached == 0 || _tick - h.Reached > 200 || h.Fighters < h.Start * t.Spent * 0.4f)) { Set(h, Plan.Leave, fx, Choice.Leave, Why.CostTooMuch); h.GoX = h.HomeX; h.GoZ = h.HomeZ; NewGoal(h, _g.CellAt(h.HomeX, h.HomeZ)); }
         switch (h.Plan)

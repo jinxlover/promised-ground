@@ -41,6 +41,8 @@ public sealed unsafe class Ring<T>(GoreGpu g, int binding, int size) : IDisposab
         var i = (int)(_next % size); _b.Data[i] = item; _b.Flush(i, 1); _end[i] = end; _next++; return true;
     }
     public void Forget(double time) { while (_first < _next && _end[_first % size] < time) _first++; }
+    /// <summary>v0.3.1 (v031-medbug): everything gone at once (the gore level set to none).</summary>
+    public void Clear() => _first = _next;
     public void Draw(CommandBuffer c, int vertices)
     {
         if (Live == 0) return;
@@ -100,7 +102,7 @@ public sealed unsafe class GoreFluid : IMovingPass, IOpaquePass, IDisposable
 
     /// <summary>0 room for everything .. 1 full: new events then give less.</summary>
     public float Crowded => MathF.Max(Drops.Live / (float)MaxDrops, MathF.Max(Strings.Live / (float)MaxStrings, Sheets.Live / (float)MaxSheets));
-    public bool HasContent => GorePart.Level > 0 && Drops.Live + Strings.Live + Sheets.Live > 0;
+    public bool HasContent => Drops.Live + Strings.Live + Sheets.Live > 0; // v0.3.1 (v031-medbug): at gore level none only the Medbug's salve is made (GorePart.SalveOnly), so whatever is here is drawn
     public long ShadowVersion => _version;
 
     public void Frame(Vector3 sun)
@@ -111,6 +113,8 @@ public sealed unsafe class GoreFluid : IMovingPass, IOpaquePass, IDisposable
 
     /// <summary>Frees what was over before this moment (frames are drawn up to a tick behind).</summary>
     public void Forget(double time) { Drops.Forget(time); Strings.Forget(time); Sheets.Forget(time); Puffs.Forget(time); }
+    /// <summary>v0.3.1 (v031-medbug): all the fluid gone (the gore level set to none: the salve alone is made after).</summary>
+    public void Clear() { Drops.Clear(); Strings.Clear(); Sheets.Clear(); Puffs.Clear(); }
 
     public void Prepare(in FrameInfo frame) { }
 

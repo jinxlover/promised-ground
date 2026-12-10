@@ -20,7 +20,7 @@ public sealed partial class Commands : IPlayPart
         Waypoint }
     private const float ClickPixels = 7, DoubleClick = 0.35f, HoldSeconds = 1;
 
-    private readonly GroupInfo[] _g = new GroupInfo[512]; private int _n; private readonly SortedSet<int> _chosen = []; [Kept] private readonly int[][] _saved = new int[10][]; private readonly Dictionary<int, (int Body, Vector2 At)> _chase = []; private readonly List<int> _drop = [], _walkers = [];
+    private readonly GroupInfo[] _g = new GroupInfo[512]; private int _n; private readonly SortedSet<int> _chosen = []; [Kept] private readonly int[][] _saved = new int[10][]; private readonly Dictionary<int, (int Body, Vector2 At, bool Force)> _chase = []; /* v0.3.1 (v031-medbug, plan 06 B.5): Force: sent with a double right-click, so every re-send keeps the charge */ private readonly List<int> _drop = [], _walkers = [];
     private Hand _hand; private Vector2 _press, _mouse; private Vector2? _from, _at; private FireSize _size; private bool _smoke, _shift, _pressOnGround; private float _held, _now, _lastClick = -9, _lastNumber = -9, _saidUntil, _chaseAt; private int _clicked = -1, _number = -1, _over = -1; private string _said = "";
     private readonly List<Order> _fires = []; private readonly List<int> _lent = []; private readonly List<Order> _next = []; private readonly float[] _rank = new float[512];
 
@@ -238,8 +238,8 @@ public sealed partial class Commands : IPlayPart
     {
         if (Walkers(int.MaxValue) == 0) return; if (kind == OrderKind.Move && _g[_walkers[0]].Side == Side.Bugs && _me != Side.Bugs) kind = OrderKind.Attack; // bugs in hand (a cheat): a nest only knows attacking; v0.2.1: the bug player's nests take Move
         if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d }) { _spaceM = d.Commands.Space; _looseM = d.Steady.Loose; _ringM = d.Steady.Ring; }
-        _planN = Spread(_plan, kind, to, then); for (var p = 0; p < _planN; p++) { var k = _plan[p].Group; _chase.Remove(k); if (bug >= 0) _chase[k] = (bug, new Vector2(_plan[p].X, _plan[p].Z) - to); }
-        if (!send) return; Ghosts(c); SendPlan(c); _sent = to; _sentAt = _now; _sentWar = kind == OrderKind.Attack;
+        _planN = Spread(_plan, kind, to, then); for (var p = 0; p < _planN; p++) { var k = _plan[p].Group; _chase.Remove(k); if (bug >= 0) _chase[k] = (bug, new Vector2(_plan[p].X, _plan[p].Z) - to, _force); }
+        if (!send) return; Ghosts(c); SendPlan(c); _sent = to; _sentAt = _now; _sentWar = kind == OrderKind.Attack || _force; // v0.3.1: a forced Move's ring is orange too
     }
 
     /// <summary>The groups in hand that walk, at most so many, into <see cref="_walkers"/> (places in <see cref="_g"/>). Read over the groups: no garbage.</summary>
@@ -298,11 +298,11 @@ public sealed partial class Commands : IPlayPart
     /// <summary>Who was sent at one bug is sent on as it moves.</summary>
     private void Chase(PlayContext c)
     {
-        if (_chase.Count == 0) return; Rechase(c); if (_now - _chaseAt < 1) return; _chaseAt = _now; _drop.Clear(); foreach (var (k, (body, off)) in _chase)
+        if (_chase.Count == 0) return; Rechase(c); if (_now - _chaseAt < 1) return; _chaseAt = _now; _drop.Clear(); foreach (var (k, (body, off, force)) in _chase)
         {
             var found = false; foreach (ref readonly var b in c.Battle.Bodies)
             {
-                if (b.Id != body) continue; found = b.Act != Act.Dead; var p = new Vector2((float)b.X, (float)b.Z) + off; if (found && Find(k) is >= 0 and var i && Vector2.Distance(p, new(_g[i].ToX, _g[i].ToZ)) > 12 && Vector2.Distance(p, new(_g[i].X, _g[i].Z)) > 35) Give(c, new Order(OrderKind.Attack, k, p.X, p.Y)); break;
+                if (b.Id != body) continue; found = b.Act != Act.Dead; var p = new Vector2((float)b.X, (float)b.Z) + off; if (found && Find(k) is >= 0 and var i && Vector2.Distance(p, new(_g[i].ToX, _g[i].ToZ)) > 12 && Vector2.Distance(p, new(_g[i].X, _g[i].Z)) > 35) Give(c, new Order(OrderKind.Attack, k, p.X, p.Y, Force: force)); break;
             }
             if (!found) _drop.Add(k);
         }
@@ -312,8 +312,8 @@ public sealed partial class Commands : IPlayPart
     /// <summary>v0.3.1 (v031-regroup): a chased bug that moved to another place in the list (its household joined another) has a new Id; the chase follows it (Crowd.MovedNow).</summary>
     private void Rechase(PlayContext c)
     {
-        var moves = Crowd.MovedNow.Of(c.Live.Sim); if (moves.Length == 0) return; _drop.Clear(); foreach (var (k, (body, _)) in _chase) foreach (ref readonly var m in moves) if (m.Was == body) { _drop.Add(k); break; }
-        foreach (var k in _drop) { var (body, off) = _chase[k]; foreach (ref readonly var m in moves) if (m.Was == body) body = m.Now; /* oldest first: a chain is followed */ _chase[k] = (body, off); }
+        var moves = Crowd.MovedNow.Of(c.Live.Sim); if (moves.Length == 0) return; _drop.Clear(); foreach (var (k, (body, _, _)) in _chase) foreach (ref readonly var m in moves) if (m.Was == body) { _drop.Add(k); break; }
+        foreach (var k in _drop) { var (body, off, force) = _chase[k]; foreach (ref readonly var m in moves) if (m.Was == body) body = m.Now; /* oldest first: a chain is followed */ _chase[k] = (body, off, force); }
     }
 
     // ---- artillery ----

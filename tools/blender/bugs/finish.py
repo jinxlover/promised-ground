@@ -42,7 +42,7 @@ def gore(B):
 def write(B, atlas, size, root_, acts, height, radius, sockets):
     names = [p for p in PARTS] + list(getattr(B, "extra", [])); g = B.rig; lods = []; nodes = []
     for p in names + B.chunks:
-        o = A(0, 0, 0) if p.startswith("chunk") else g.at(p if p in g.names else p + "_a"); m = assemble(B.c, g, atlas, size, 0, lambda c, p=p: c.part == p and (c.gore or c.body), o); lods.append(m); nodes.append(p)
+        o = A(0, 0, 0) if p.startswith("chunk") else g.at(p if p in g.names else p + "_a"); m = assemble(B.c, g, atlas, size, 0, lambda c, p=p: c.part == p and (c.gore or c.body), o); m["P"] = m["P"] * getattr(B, "export", 1.0); lods.append(m); nodes.append(p)   # v0.3.1: at the scale the model is written at
     write_glb(os.path.join(root_, "assets", "models", B.name + ".gore.glb"), lods, "own.body", None, nodes); kids = lambda p: [n for n in g.names if n == p or n.startswith(p + "_") or (p == "head" and n.startswith(("jaw_", "palp_", "feel_")))]
     for c in B.c:                                                # the promise the picture relies on: a part is whole joints
         if c.part in names and c.body: J, W = weights(c, grid_mesh(c, 0)["P"], g) if grid_mesh(c, 0) is not None else (None, None); assert J is None or {g.names[j] for j in np.unique(J[W > 0])} <= set(kids(c.part)), c.name

@@ -28,7 +28,7 @@ public sealed partial class BattleSim
         {
             if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; ref var s = ref _s[i]; if (_w is not null && !b.Gone && DeepAsleep(i, b)) { _hashCell[i] = -1; continue; } /* hive: nests deep asleep far from us */ var same = _w is not null && s.Alive && s.X == b.X && s.Z == b.Z && s.InTrench == b.InTrench && s.Riding == b.Riding && (b.InTrench ? s.Act == b.Act : true); s.X = b.X; s.Z = b.Z; s.VX = b.VX; s.VZ = b.VZ; s.Yaw = b.Yaw; s.Hp = b.Hp; s.Group = b.Group; s.Node = b.Node; s.Kind = b.Kind; s.Side = b.Side; s.Alive = b.Act != Act.Dead && !b.Gone; s.Down = b.Down;
             s.InTrench = b.InTrench; s.Gone = b.Gone; s.Riding = b.Riding; s.Act = b.Act; s.State = b.State; s.Move = b.Move; s.Aloft = b.Air > 0 || b.VY != 0; s.Phase = (uint)i < (uint)_killState.Length ? _killState[i].Phase : (byte)0; StrideSnap(i, ref b, ref s); if (s.Phase != 0) ChargeSnap(i, ref b, ref s); /* v0.3.1 (contract): plans 06, 03 and 07 */ s.Inside = b.Within >= 0 && (InBuilding(b) || b.Where == 4 && b.Riding); _hashCell[i] = -1; if (!s.Alive) continue;
-            if (!same || b.InTrench) s.Foot = _g.Walk(b.X, b.Z) - (b.InTrench ? _field.TrenchDepth : 0); /* v0.1.4 (note 8): in a trench his feet are on its floor, up to fire or not; standing (Up) his head is over the lip, crouched below it */ s.Head = s.Foot + Tall(b); if (b.Riding || s.Inside) continue; /* inside a bunker, a hospital or a truck: not met in the open (blasts find them by their building: BattleSim.War.Garrison.cs) */ // one who hasn't moved stands on the same ground (hive: thousands wait)
+            if (!same || b.InTrench) s.Foot = _g.Walk(b.X, b.Z) - (b.InTrench ? _field.TrenchDepth : 0); /* v0.1.4 (note 8): in a trench his feet are on its floor, up to fire or not; standing (Up) his head is over the lip, crouched below it */ if (b.Role == Role.Chrism && ChrismFoot(i, b, out var lift)) s.Foot = _g.Walk(b.X, b.Z) + lift; /* v0.3.1 (v031-medbug, plan 06 A.10): a Medbug on a back (at its back point) or in a leap off one */ s.Head = s.Foot + Tall(b); if (b.Riding || s.Inside) continue; /* inside a bunker, a hospital or a truck: not met in the open (blasts find them by their building: BattleSim.War.Garrison.cs) */ // one who hasn't moved stands on the same ground (hive: thousands wait)
             _hashCell[i] = (HashAxis(b.Z, half) & m) * HashRow + (HashAxis(b.X, half) & m);
         }
     }
@@ -45,7 +45,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < _b.Length; i++)
         {
             var c = _hashCell[i]; if (c < 0) continue; ref var b = ref _b[i]; var k = _d.Kinds[b.Kind]; ref var e = ref _hashAt[_hashStart[c + 1]++];
-            e.X = b.X; e.Z = b.Z; e.VX = b.VX; e.VZ = b.VZ; e.R = k.Radius; e.Mass = k.Mass; e.I = i; e.Side = b.Side; e.InTrench = b.InTrench; e.Down = b.Down; e.Inside = _s[i].Inside;
+            e.X = b.X; e.Z = b.Z; e.VX = b.VX; e.VZ = b.VZ; e.R = k.Radius; e.Mass = k.Mass; e.I = i; e.Side = b.Side; e.InTrench = b.InTrench; e.Down = b.Down; e.Inside = _s[i].Inside; e.OnBack = b.Role == Role.Chrism && OnBack(i, b); /* v0.3.1 (v031-medbug): above the ground on a back */
         }
         VehicleBoxes(); // v0.1.2 (drive W3): each vehicle's box (War/BattleSim.War.Drive.cs)
         for (var h = 0; h < _houses.Length; h++)

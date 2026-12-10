@@ -74,6 +74,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// <summary>Build 5 (the Sower): rockets in its rack, and how far its legs are down (0..1) at the tick's two ends.</summary>
         public byte Rods; public float Legs0, Legs1;
         public bool Aloft, Thrown; public float TornBy; public float Spin0, Spin1, SpinRate, Moved, LastLift; public Vector3 SpinAxis; public byte ThrownClip, Landings; public ushort Extra;
+        /// <summary>v0.3.1 (v031-medbug): when a Medbug last spat salve on it (crowd.frag's coat), the part it is growing back (its bit + 1, 0 none) and how far, eased between gobs;
+        /// a Medbug climbing on: where it started, in its patient's frame (so a patient that moves doesn't drag it through the air), and whether that is worked out yet.</summary>
+        public double SalveAt; public byte GrowPart; public float Grown; public Vector3 MountFrom; public bool Mounted;
     }
 
     /// <summary>Build 4 (item 12): a stroke of a shovel this tick, for the dirt puffs (EffectsPart): where the blade is (world metres, height over the ground), which way the earth flies,
@@ -122,6 +125,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// <summary>v0.1.2 (humans W5, B16 4.2): by role (Battle/State.cs), the crowd's laser he holds on the Rifle joint (held_laser_*.glb), -1 none (the flamer's flamer is on his body, a
     /// worker has none); the officer's. And the kind each kind of soldier is drawn in, by role, when the rules give him the rifleman's body (-1: the rifleman's), and the officer's.</summary>
     private readonly int[] _laserOf = new int[32], _roleKind = new int[32]; private readonly int _officerLaser = -1, _officerKind = -1, _rifleKind = -1, _flameKind = -1;
+    /// <summary>v0.3.1 (v031-medbug): the Medbug's crowd kind and its place in the rules' kinds (-1 none), and each rules kind's back point (bodies.json "backs": ahead, up, 0 in its body frame)
+    /// where a Medbug clings, the same point the rules keep it at.</summary>
+    private readonly int _medbug = -1, _medbugInfo = -1; private readonly Vector3[] _backAt = [];
     /// <summary>The kinds of soldier drawn as their own kind (the officer, the sergeant, the flamer; the marksman, short gun and launcher wear the rifleman's body with their own first person).</summary>
     private static readonly (byte Role, string Kind)[] RoleKinds = [(RoleSergeant, "soldier_sergeant"), (RoleFlamer, "soldier_flame"), (RoleMarksman, "soldier_marksman"), (RoleShortgun, "soldier_shortgun"), (RoleLauncher, "soldier_launcher")];
     /// <summary>Build 5 (item 12): the folding entrenching tool's haft and blade (in the hands of everybody who digs), and the Engineers' kit, a prop kind for each piece (work.json "kit").
@@ -162,7 +168,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         _c = c; _infos = [.. c.Sim.Kinds]; _kindOf = new int[_infos.Length]; var kinds = new List<CrowdKind>(); static void Say(string s) => Console.WriteLine($"crowd: {s}"); var made = new CrowdKind?[_infos.Length];
         Parallel.For(0, _infos.Length, i => { if (!_infos[i].IsPlace) made[i] = CrowdKind.Load(_infos[i], Say); });
-        for (var i = 0; i < _infos.Length; i++) { _kindOf[i] = made[i] is null ? -1 : kinds.Count; if (made[i] is { } k) kinds.Add(k); }
+        for (var i = 0; i < _infos.Length; i++) { _kindOf[i] = made[i] is null ? -1 : kinds.Count; if (made[i] is { } k) { kinds.Add(k); k.Grows = _infos[i].Side == Side.Bugs; } } // v0.3.1 (v031-medbug): bugs' parts grow back
         // Build 5 (item 20): the Sower, a truck the rules mark (BodyView.Look 1), drawn as its own kind with its rack riding it (CrowdPieces.cs), its rods and legs (SowerParts).
         _sowerOf = Array.FindIndex(_infos, k => k.Name == "truck" && !k.IsPlace); if (_sowerOf >= 0) { _sower = kinds.Count; kinds.Add(CrowdKind.Sower(_infos[_sowerOf], Say)); }
         _heap = kinds.Count; var items = c.Sim.Items.Select((name, i) => $"{i}:{name}").ToArray(); kinds.Add(CrowdKind.Bake(new KindInfo("load", Side.Nobody, false, 0.5f, 0.5f, items, []), CrowdKind.Heap() with { Looks = items.ToDictionary(s => s, ItemLook) }, Say));
@@ -184,6 +190,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         Array.Fill(_laserOf, -1); foreach (var r in (ReadOnlySpan<byte>)[0, 2, 4, RoleLauncher, RoleCrew, RoleEngineer, RoleDriver]) _laserOf[r] = Laser("rifle");
         _laserOf[RoleSergeant] = Laser("pistol"); _laserOf[RoleGunner] = Laser("gun"); _laserOf[RoleShortgun] = Laser("shortgun"); _laserOf[RoleMarksman] = Laser("marksman"); _officerLaser = Laser("pistol");
         // v0.1.2 (humans W5): each kind of soldier in his own body (the rules make them all riflemen): loaded as kinds of their own, with their own first person.
+        _medbugInfo = Array.FindIndex(_infos, k => k.Name == "bug_chrism"); _medbug = _medbugInfo >= 0 ? _kindOf[_medbugInfo] : -1; _backAt = new Vector3[_infos.Length]; // v0.3.1 (v031-medbug)
+        if (_medbug >= 0) { var backs = Sim.Battle.BattleData.Load().Backs; for (var i = 0; i < _infos.Length; i++) { _backAt[i] = new Vector3(0, -1, 0); foreach (var p in backs) if (p.Name == _infos[i].Name) _backAt[i] = new Vector3(p.Ahead, p.Up, 0); } }
         Array.Fill(_roleKind, -1); _rifleKind = Array.FindIndex(_infos, k => k.Name == "soldier_rifle" && !k.IsPlace) is var ri and >= 0 ? _kindOf[ri] : -1; var extraMen = new List<(int Kind, string Name)>();
         int Man(string name)
         {
@@ -325,6 +333,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             if (h.Kind == HappeningKind.Shot && h.What == 2) { if (Find(h.Body) is >= 0 and var r) _slots[r].RocketAt = c.TickTime; continue; } // Build 4: a rocket left his tube
             if (h.Kind == HappeningKind.Death && Find(h.Body) is >= 0 and var d) { _slots[d].TornBy = h.Size; if (h.What == Sim.Battle.BattleSim.ByBolt) Pend(ref _slots[d], c.TickTime + h.At / ISimView.TicksPerSecond).PendCharred = true; } // v0.1.6: charred when the bolt is seen to land // Build 4: how torn, so how many limbs a dead bug sheds; v0.1.2: a bolt's dead are charred
             if (h.Kind == HappeningKind.Bolt && (h.What & Sim.Battle.BattleSim.BoltLanded) != 0 && Find(h.Body) is >= 0 and var bt) Burn(ref _slots[bt], h, c.TickTime + h.At / ISimView.TicksPerSecond); // v0.1.2 (lasers W2): a burn where it struck; v0.1.6 (item 5): at the moment the drawn bolt gets there
+            if (h.Kind == HappeningKind.Salve && h.Other >= 0 && Find(h.Other) is >= 0 and var sv) _slots[sv].SalveAt = c.TickTime + h.At / ISimView.TicksPerSecond; // v0.3.1 (v031-medbug): salve on its wounds (crowd.frag)
             if (h.Kind == HappeningKind.Ground) { if (_stirredCount < _stirred.Length) _stirred[_stirredCount++] = (h.X, h.Z, h.Size * 2 + 1); }
             else if (h.Kind == HappeningKind.Death && h.Size > 0.8f && Find(h.Body) is >= 0 and var s && Bug(s)) _slots[s].Torn = true; // a man torn by a blast loses limbs (the rules' PartsLost), he is never taken away
             else if (h.Kind == HappeningKind.Thrown && Find(h.Body) is >= 0 and var t) Landed(ref _slots[t], h);
@@ -374,11 +383,11 @@ public sealed unsafe partial class CrowdPart : ILivePart
             if (bodies[i].Carrier < 0) { slot.Carrier = -1; continue; }
             var on = Find(bodies[i].Carrier); if (on == _slotOfBody[i]) on = -1;
             if (on != slot.Carrier) { if (on >= 0 && slot.Carrier < 0 && bodies[i].Act == Act.Dead && _liftedCount < _lifted.Length) _lifted[_liftedCount++] = new Lifted(bodies[i].Id, slot.X1, slot.Z1); slot.Carrier = on; slot.Seat = 255; } // Build 4: the remains go with it; the gore takes up its pieces
-            if (on < 0) continue;
+            if (on < 0) continue; if (bodies[i].Kind == _medbugInfo && _medbugInfo >= 0) slot.Seat = (byte)(BackSeat(_slots[on].Kind) is >= 0 and var bs ? bs : 63); // v0.3.1 (v031-medbug): a Medbug clings at the back point and keeps the seat there (riders never take it or the one beside it: BackSeats)
             if (_riderCount == _riders.Length) { Array.Resize(ref _riders, _riderCount * 2); Array.Resize(ref _riderPlace, _riders.Length); } _riderPlace[_riderCount] = bodies[i].Slot; _riders[_riderCount++] = _slotOfBody[i]; _seats[on] = 0;
         }
         for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Carrier >= 0 && s.Seat < 64) _seats[s.Carrier] |= 1ul << s.Seat; }
-        for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64 || s.Carrier < 0) continue; var free = BenchSeat(s.Carrier, _riderPlace[r]) is >= 0 and var bench ? bench : BitOperations.TrailingZeroCount(~_seats[s.Carrier]); /* Build 5: his own seat on the benches */ s.Seat = (byte)Math.Min(free, 63); _seats[s.Carrier] |= 1ul << s.Seat; }
+        for (var r = 0; r < _riderCount; r++) { ref var s = ref _slots[_riders[r]]; if (s.Seat < 64 || s.Carrier < 0) continue; var free = BenchSeat(s.Carrier, _riderPlace[r]) is >= 0 and var bench ? bench : BitOperations.TrailingZeroCount(~(_seats[s.Carrier] | BackSeats(_slots[s.Carrier].Kind))); /* v0.3.1 (v031-medbug): the Medbug's seats on a bug's back are kept free */ /* Build 5: his own seat on the benches */ s.Seat = (byte)Math.Min(free, 63); _seats[s.Carrier] |= 1ul << s.Seat; }
     }
 
     /// <summary>Big bodies don't stand inside each other: those the rules let overlap are moved apart, in the picture only, by a share of it each tick and
@@ -488,6 +497,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         s.LastLift = b.Lift; s.InRoom = b.Where == 6 && b.Within >= 0; s.RoomOf = b.Within; s.RoomLift = b.Lift; // v0.1.2 (cutaway W3)
         s.Lost = (ushort)((dead && _goreLevel == 0 ? 0 : b.PartsLost) | (dead && !human ? Broken(_goreLevel, s.Torn, Shreds(s.Born, kind.PartNames.Length), Shed(s.Born, info, s.TornBy), s.Extra, _plates[k]) : 0)); // the men's torn pieces are the gore part's
         if (human) s.Lost = Halves(k, s.Lost); // v0.1.2 (kills W3): torn in two, his legs go with the lower half (CrowdKills.cs)
+        var grown = b.Grow / 255f; var growing = dead ? (byte)0 : b.GrowPart; s.Grown = fresh || growing != s.GrowPart || growing == 0 ? grown : s.Grown + (grown - s.Grown) * 0.06f; s.GrowPart = growing; // v0.3.1 (v031-medbug): a part growing back, eased between the gobs that grow it
+        if (s.GrowPart is > 0 and <= 16) s.Lost &= (ushort)~(1 << (s.GrowPart - 1)); // drawn while it grows, scaled in from its root (crowd_common.glsl crowdGrow), never popped on
         s.Stowed = StowedFor(kind, b.Act);
         var crewing = human && !dead && s.Carrier >= 0 && Inside(s.Carrier); if (crewing && kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit); // v0.1.6 (crews): the Ox's gunner works its rail gun, his rifle slung
         // Build 4 (item 5): a launcher who just fired (or whom the player drives with the tube raised) holds the tube on his shoulder and his rifle is stowed; else it is slung.
@@ -858,11 +869,11 @@ public sealed unsafe partial class CrowdPart : ILivePart
         Landed(ref s); // v0.1.6 (item 5): burns whose drawn bolt has now arrived
         if (!s.Drawn || _still) { s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; } else s.WasAt += _originStep;
         if (Quaternion.Dot(s.WasTurn, turn) < 0) s.WasTurn = -s.WasTurn;
-        var hurt = kind.Source.Parts.Count > 0 && !kind.Human ? 1 - s.Health : (1 - s.Health) * 0.45f; var work = s.Act is Act.Work or Act.Strike or Act.Fire ? 1f : s.Act == Act.Dead ? Math.Max(0, 0.5f - s.DeadFor * 0.1f) : 0.4f;
+        var hurt = kind.Source.Parts.Count > 0 && !kind.Human ? 1 - s.Health : (1 - s.Health) * 0.45f; var work = s.Act is Act.Work or Act.Strike or Act.Fire ? 1f : s.Act == Act.Dead ? Math.Max(0, 0.5f - s.DeadFor * 0.1f) : s.Kind == _medbug && _medbug >= 0 ? 0.15f + 0.85f * s.Charge / 255f : 0.4f; // v0.3.1 (v031-medbug): a Medbug's crop glows with its sac (BodyView.Charge), bright as it spits
         var body = new CrowdPass.Body
         {
-            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = (uint)(s.Lost | s.Stowed) | (legs ? (uint)(_headBits[s.Kind] | (_heldView.HeldKind(s.Kind, out _) >= 0 ? _armBits[s.Kind] : 0)) : 0), Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Born) << 16), Glow = (uint)(work * 255) | ((uint)s.Kind < (uint)_isWreck.Length && _isWreck[s.Kind] ? 0 : Sunk(in s, kind)), // v0.1.2: a wreck stays where it stands
-            Age = (uint)Math.Min(255, s.DeadFor * 8) | BurnLook(in s) | TrackBits(in s, kind), // v0.1.2 (lasers W2): the burns' weapon, how cooled, charred; (vehiclelook) the tracks' run (crowd.vert)
+            Place = new Vector4(at, s.Size), Turn = turn, OldPlace = new Vector4(s.WasAt, s.Own), OldTurn = s.WasTurn, Pose = new Vector4(pose, s.Mud), OldPose = new Vector4(s.WasPose, Math.Clamp(hurt, 0, 1)), Lost = (uint)(s.Lost | s.Stowed) | (legs ? (uint)(_headBits[s.Kind] | (_heldView.HeldKind(s.Kind, out _) >= 0 ? _armBits[s.Kind] : 0)) : 0), Look = (uint)(kind.FirstLook + s.Look) | (kind.Source.Coat is null ? 0 : (uint)PaintSchemes.Of(s.Born) << 16), Glow = (uint)(work * 255) | ((uint)s.Kind < (uint)_isWreck.Length && _isWreck[s.Kind] ? 0 : Sunk(in s, kind)) | GrowBits(in s), // v0.1.2: a wreck stays where it stands; v0.3.1: a part growing back
+            Age = (uint)Math.Min(255, s.DeadFor * 8) | BurnLook(in s) | TrackBits(in s, kind) | SalveBits(in s), // v0.1.2 (lasers W2): the burns' weapon, how cooled, charred; (vehiclelook) the tracks' run (crowd.vert)
         };
         if (s.Burnt != 0) body.Lost |= (uint)(s.Burnt & 0xFFF) << 16; // v0.1.2: the burnt parts, beside the lost ones
         if (_pieceOf[s.Kind] >= 0) Pieces(ref s, ref body); // Build 4: the Ox's turret, gun and belt (CrowdPieces.cs)
@@ -928,7 +939,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private (Vector3, Quaternion) Riding(ref Slot s, Quaternion own)
     {
         ref var on = ref _slots[s.Carrier]; if (on.Kind == ushort.MaxValue || on.Seen == 0) return Where(ref s);
-        var kind = _kinds[on.Kind]; if (OnBench(ref s, ref on, kind, out var benchAt, out var benchTurn)) return (benchAt, benchTurn); // Build 5: on the truck's benches (CrowdVehicles.cs)
+        var kind = _kinds[on.Kind]; if (s.Kind == _medbug && _medbug >= 0) return Clinging(ref s, ref on, kind, own); // v0.3.1 (v031-medbug): a Medbug on a back
+        if (OnBench(ref s, ref on, kind, out var benchAt, out var benchTurn)) return (benchAt, benchTurn); // Build 5: on the truck's benches (CrowdVehicles.cs)
         if (kind.CrewInside && kind.HasGunner) return (on.WasAt + Vector3.Transform(kind.GunnerAt * on.Size, on.WasTurn), Quaternion.Normalize(on.WasTurn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, kind.GunnerTurn))); // v0.1.6 (crews): the Ox's gunner behind his gun (the rest are not drawn)
         var place = SeatAt(on.Kind, s.Seat, out var joint); var at = on.WasAt + Vector3.Transform(kind.At(on.WasPose.X, joint, place) * on.Size, on.WasTurn);
         return (at, Quaternion.Normalize(on.WasTurn * kind.TurnOf(on.WasPose.X, joint) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Born, 6) - 0.5f) * 0.9f)));
@@ -1108,7 +1120,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
                 Array.Resize(ref _slots, _slots.Length * 2); Array.Resize(ref _free, _slots.Length); _table = new int[_slots.Length * 4]; _tableMask = _table.Length - 1; Array.Fill(_table, -1); for (var i = 0; i < s; i++) if (_slots[i].Seen != 0) Enter(i);
             }
         }
-        _slots[s] = new Slot { Id = id, Fresh = true, Carrier = -1, Seat = 255, Up1 = Vector3.UnitY, RocketAt = double.NegativeInfinity, ThrownClip = 255, BurnAt = double.NegativeInfinity, HeatAt = double.NegativeInfinity }; Enter(s); return s;
+        _slots[s] = new Slot { Id = id, Fresh = true, Carrier = -1, Seat = 255, Up1 = Vector3.UnitY, RocketAt = double.NegativeInfinity, ThrownClip = 255, BurnAt = double.NegativeInfinity, HeatAt = double.NegativeInfinity, SalveAt = double.NegativeInfinity }; Enter(s); return s;
     }
 
     private void Remove(int slot) { Unlist(slot); GiveRide(ref _slots[slot]); _slots[slot].Seen = 0; _free[_freeCount++] = slot; }

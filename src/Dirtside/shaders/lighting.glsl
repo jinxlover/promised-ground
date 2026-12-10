@@ -146,6 +146,7 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 wind;                // v0.1.7 (item 6; Render/WindNow.cs): xy the way the wind blows (unit, x and z), zw how far a 1 m/s wind has carried the air (m)
     vec4 lookPoolBlood;       // v0.1.7 (item 4): a pool of blood: rgb what a metre of it swallows of each colour, w metres of it whose cloud hides the floor
     vec4 lookPoolJuice;       // the same for bug juice
+    vec4 lookSalve;           // v0.3.1 (v031-medbug): the Medbug's salve: rgb its colour and light (look.salve), w seconds it glows on a wound (look.salveFade)
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;

@@ -152,6 +152,8 @@ public struct FrameConstants
     public Vector4 Wind;
     /// <summary>v0.1.7 (item 4): a pool of blood, then of bug juice: rgb how much of each colour a metre of it swallows (look.liquid bloodAbsorb, juiceAbsorb), w metres of it whose cloud hides the floor (bloodMurk, juiceMurk).</summary>
     public Vector4 LookPoolBlood, LookPoolJuice;
+    /// <summary>v0.3.1 (v031-medbug): the Medbug's salve: rgb its colour and light (planet.json look.salve), w seconds it glows on a wound (look.salveFade). Liquid/LiquidColours.cs fills it.</summary>
+    public Vector4 LookSalve;
 }
 
 /// <summary>

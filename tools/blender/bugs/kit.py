@@ -305,12 +305,12 @@ def weights(c, P, rig):
     J[:, :o.shape[1]] = np.where(w > 0, ids[o], 0); Wt[:, :o.shape[1]] = w; return J, Wt
 
 def assemble(comps, rig, atlas, size, lod, pick=lambda c: c.body, origin=None):
-    out = dict(P=[], N=[], T=[], uv=[], J=[], W=[], tri=[]); at = 0
+    out = dict(P=[], N=[], T=[], uv=[], J=[], W=[], tri=[], G=[]); at = 0
     for c in comps:
         if not pick(c): continue
         m = grid_mesh(c, lod)
         if m is None: continue
-        J, W = weights(c, m["P"], rig); out["P"].append(m["P"] - (0 if origin is None else origin)); out["N"].append(m["N"])
+        J, W = weights(c, m["P"], rig); out["P"].append(m["P"] - (0 if origin is None else origin)); out["N"].append(m["N"]); out["G"].append(np.full(len(m["P"]), float(c.attr.get("salveglow", 0)), F))   # v0.3.1: the Medbug's crop glows (vertex colour r, crowd.frag)
         rect = atlas[c.share or c.name]; T = m["T"].copy()
         if rect[4]:                                                      # rotated island: the image's x direction is +v
             B = np.cross(m["N"], T[:, :3]) * T[:, 3:]; T[:, :3] = -B; T[:, 3] *= -1
@@ -333,6 +333,7 @@ def write_glb(path, lods, material, rig=None, names=None):
         accs.append(d); return len(accs) - 1
     for k, m in enumerate(lods):
         col = np.tile(np.array([0, 0, 1, 1], F), (len(m["P"]), 1))
+        if "G" in m and len(m["G"]) == len(col): col[:, 0] = m["G"]                     # v0.3.1: where a body's own light shines through most (the Medbug's crop); 0 for every other kind
         at = dict(POSITION=acc(yup(m["P"]).astype(F), "VEC3", 5126, 34962, True), NORMAL=acc(yup(m["N"]).astype(F), "VEC3", 5126, 34962),
                   TANGENT=acc(np.c_[yup(m["T"][:, :3]), m["T"][:, 3]].astype(F), "VEC4", 5126, 34962), TEXCOORD_0=acc(m["uv"].astype(F), "VEC2", 5126, 34962), COLOR_0=acc(col, "VEC4", 5126, 34962))
         if rig: at["JOINTS_0"] = acc(m["J"].astype(np.uint16), "VEC4", 5123, 34962); at["WEIGHTS_0"] = acc(m["W"].astype(F), "VEC4", 5126, 34962)
