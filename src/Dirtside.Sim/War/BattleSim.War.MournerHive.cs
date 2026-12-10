@@ -152,7 +152,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; var m = _hive; if (w.Hive.Ruin || NestMakeOf(NestFlight) is not { } make) return; var mo = Mo; var size = Math.Max(1, mo.FlightSize); var hd = _d.Hive;
         var flights = 0; var total = 0; foreach (var p in m.Places) if (p.State == HivePlace.Standing) total += p.Bugs;
-        Span<int> at = stackalloc int[Math.Min(m.Places.Count, 256)]; foreach (var h in _houses) { if (h.Used == 0 || h.Able == 0 || !FlightHouse(h)) continue; flights++; var k = m.PlaceOf[h.I]; if ((uint)k < (uint)at.Length) at[k]++; }
+        Span<int> at = stackalloc int[Math.Min(m.Places.Count, 256)]; foreach (var h in _houses) { if (h.Used == 0 || h.Able == 0 || !FlightHouse(h) || (uint)h.I >= (uint)m.PlaceOf.Length) continue; flights++; var k = m.PlaceOf[h.I]; if ((uint)k < (uint)at.Length) at[k]++; }
         var n = Math.Min(Math.Min(m.Places.Count, at.Length), PlacesMost); if (n == 0) return; var from = (int)(_tick / 20 % n);
         for (var j = 0; j < n; j++)
         {
