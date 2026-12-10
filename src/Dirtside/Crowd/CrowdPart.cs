@@ -684,7 +684,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
                 var axis = Vector3.Cross(Vector3.UnitY, way); if (Hash(b.Id, 30 + s.Landings) < 0.3f) axis = -axis; s.SpinAxis = Vector3.Normalize(axis + way * (Hash(b.Id, 31) - 0.5f) * 0.6f);
                 var r = Hash(b.Id, 32 + s.Landings); var hard = Math.Clamp(speed / 6f, 0.35f, 1f);
                 s.SpinRate = hard * (human && info.Radius < 1 ? SpinManLeast + (SpinManMost - SpinManLeast) * r : Math.Clamp((SpinBugLeast + (SpinBugMost - SpinBugLeast) * r) * MathF.Sqrt(0.5f / MathF.Max(0.15f, info.Radius)), SpinBugLeast, SpinBugMost));
-                if (!s.Thrown && s.DeadFor < 0.5f) { s.Thrown = true; var clip = ThrownWay(_thrownClip[k], h, b.Yaw, speed, Hash(b.Id, 33)); if (clip >= 0) s.ThrownClip = (byte)clip; }
+                if (!s.Thrown && s.DeadFor < 0.5f) { s.Thrown = true; var clip = ThrownWay(_thrownClip[k], h, b.Yaw, speed, Hash(b.Id, 33), b.Lift); if (clip >= 0) s.ThrownClip = (byte)clip; }
             }
             s.Aloft = true; s.Moved += Dt; s.Spin1 += s.SpinRate * Dt; if (s.Spin1 > MathF.Tau) { s.Spin0 -= MathF.Tau; s.Spin1 -= MathF.Tau; }
             return;
@@ -697,11 +697,13 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>Which baked thrown fall a man plays (a clip of <paramref name="clips"/>, -1 none): slow, he skids; fast, now and then the spin; else back, forward,
     /// left or right by the way he flies (<paramref name="way"/>, flat, unit) against the way he faced (<paramref name="yaw"/>).</summary>
-    public static int ThrownWay(int[] clips, Vector2 way, float yaw, float speed, float roll)
+    /// v0.3.1 (v031-melee): <paramref name="lift"/>, how high he started: off a truck's bed (over a metre) he plays a fall off a truck going over; a charge's under-the-feet throw (0.5 m/s,
+    /// the rules' own number) is stamped flat; a sideways throw of a charge's speed is flung aside.
+    public static int ThrownWay(int[] clips, Vector2 way, float yaw, float speed, float roll, float lift = 0)
     {
         if (clips.Length < ThrownClips.Ways.Length) return -1;
         float ahead = way.X * MathF.Sin(yaw) + way.Y * MathF.Cos(yaw), right = -way.X * MathF.Cos(yaw) + way.Y * MathF.Sin(yaw);
-        var pick = speed < SkidBelow ? 5 : speed > 7f && roll < 0.4f ? 4 : MathF.Abs(ahead) >= MathF.Abs(right) ? ahead < 0 ? 0 : 1 : right < 0 ? 2 : 3;
+        var pick = lift > 1.0f ? (ahead >= 0 ? speed > 4 ? 13 : 11 : speed > 4 ? 14 : 12) : speed is >= 0.45f and < 0.6f ? 10 : speed < SkidBelow ? 5 : MathF.Abs(right) > MathF.Abs(ahead) * 1.5f && speed is >= 5 and < 11 ? (speed > 8 ? right < 0 ? 8 : 9 : right < 0 ? 6 : 7) : speed > 7f && roll < 0.4f ? 4 : MathF.Abs(ahead) >= MathF.Abs(right) ? ahead < 0 ? 0 : 1 : right < 0 ? 2 : 3;
         if (clips[pick] >= 0) return clips[pick]; foreach (var c in clips) if (c >= 0) return c; return -1;
     }
 

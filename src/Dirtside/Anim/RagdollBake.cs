@@ -626,6 +626,10 @@ public static class ThrownClips
     [
         ("thrown_back", new(-5.5f, 1.6f, 0.4f)), ("thrown_forward", new(5.5f, 1.4f, -0.4f)), ("thrown_left", new(0.4f, 1.6f, -5.5f)),
         ("thrown_right", new(-0.4f, 1.6f, 5.5f)), ("thrown_spin", new(-3.5f, 3.8f, 3.5f)), ("thrown_skid", new(-6.5f, 0.3f, 0.8f)),
+        // v0.3.1 (v031-melee, plan 07 D.3): a big bug's charge flings him aside (two speeds, rising 30-40 degrees), a man under its feet is stamped flat, a man thrown off a truck going
+        // over comes off sideways and down (forward or back as he sat, two speeds). The fallback past the live ragdolls' budget.
+        ("thrown_charge_left", new(1.2f, 3.6f, -5.0f)), ("thrown_charge_right", new(1.2f, 3.6f, 5.0f)), ("thrown_charge_left_hard", new(1.6f, 5.2f, -7.0f)), ("thrown_charge_right_hard", new(1.6f, 5.2f, 7.0f)),
+        ("thrown_under", new(0.8f, -2.5f, 0.3f)), ("thrown_tip_forward", new(2.6f, -0.6f, 0.4f)), ("thrown_tip_back", new(-2.6f, -0.6f, -0.4f)), ("thrown_tip_forward_hard", new(4.8f, -0.4f, 0.6f)), ("thrown_tip_back_hard", new(-4.8f, -0.4f, -0.6f)),
     ];
 
     /// <summary>The clip names, in <see cref="Ways"/> order.</summary>

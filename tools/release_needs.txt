@@ -1397,3 +1397,12 @@ assets/anim/worker_dive_right.wlanim
 assets/anim/worker_knocked_under.wlanim
 assets/anim/worker_wounded_arm.wlanim
 assets/anim/worker_wounded_leg.wlanim
+assets/anim/thrown_charge_left.wlanim
+assets/anim/thrown_charge_left_hard.wlanim
+assets/anim/thrown_charge_right.wlanim
+assets/anim/thrown_charge_right_hard.wlanim
+assets/anim/thrown_tip_back.wlanim
+assets/anim/thrown_tip_back_hard.wlanim
+assets/anim/thrown_tip_forward.wlanim
+assets/anim/thrown_tip_forward_hard.wlanim
+assets/anim/thrown_under.wlanim
