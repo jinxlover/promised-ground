@@ -84,7 +84,7 @@ public sealed class WarBar : IPlayPart
     /// <summary>The menu opens: what is available is asked again at once (a kind researched a moment ago is there).</summary>
     private void OpenMenu(PlayContext c) { _open = true; Look(); Shown(); c.Deeds.Did("open build"); }
     /// <summary>Build 5 (item 4): whose menu it is, from the command panel (PlayContext.Builder): "engineers" (also with nothing in hand), "plough" (the Construction Vehicle: the same list),
-    /// "workers" or "squad" (a rifle squad: no menu, its Trench button takes the trench line). Each list is the kinds whose war.json "builtBy" names that builder.</summary>
+    /// "workers" or "squad" (a rifle squad: v0.3.3, its own list, opened with the trench line in hand). Each list is the kinds whose war.json "builtBy" names that builder.</summary>
     private string _for = "engineers"; private float _barH;
     /// <summary>v0.2.1 (v021-bugui): the side the person plays. In a war played as the bugs the bar holds the bugs' own buildings (war.json builtBy empty: the "engineers" list), each
     /// grown where the rules allow (<see cref="IWar.CanBuild"/> answers for the Hive), with no Deconstruct, copy or undo (a bug building is taken back from its own panel).</summary>
@@ -104,9 +104,9 @@ public sealed class WarBar : IPlayPart
         // The bar closes by itself when the selection changes.
         var count = c.Chosen.Count; if (_open && c.Planning < 0 && (c.ChosenBuilding != _chosenWas || count != _countWas) && (count > 0 || c.ChosenBuilding >= 0)) _open = false; _chosenWas = c.ChosenBuilding; _countWas = count;
         var builder = !Bugs && c.Builder is "plough" or "workers" or "squad" ? c.Builder : "engineers"; if (builder != _for) { _for = builder; _barH = 0; if (c.Planning < 0) _open = false; Shown(); }
-        var asks = c.PanelAsks; c.PanelAsks = ""; // the command panel's Build, Trench and Deconstruct buttons (CommandPanel.cs)
-        if (asks == "trench") Trench(c); else if (asks == "build") /* v0.1.8 (ui, item 5): a squad's Build opens its own list (trench line, barbed wire); its Trench button and B are the trench */ { if (c.Planning >= 0) Drop(c); if (_open) _open = false; else OpenMenu(c); } else if (asks == "deconstruct") Deconstruct(c);
-        if (!input.Ctrl && input.Take(bar)) { if (c.Planning >= 0) Drop(c); else if (_for == "squad") Trench(c); else if (_open) _open = false; else OpenMenu(c); } // v0.1.1 (A3 note 12): B with nothing in hand opens the menu; the Build button is the panel's own
+        var asks = c.PanelAsks; c.PanelAsks = ""; // the command panel's Build and Deconstruct buttons (CommandPanel.cs)
+        if (asks == "build") { if (_for == "squad") SquadBuild(c); else { if (c.Planning >= 0) Drop(c); if (_open) _open = false; else OpenMenu(c); } } else if (asks == "deconstruct") Deconstruct(c);
+        if (!input.Ctrl && input.Take(bar)) { if (_for == "squad") SquadBuild(c); else if (c.Planning >= 0) Drop(c); else if (_open) _open = false; else OpenMenu(c); } // v0.1.1 (A3 note 12): B with nothing in hand opens the menu; the Build button is the panel's own
         if (!Bugs && !input.Ctrl && c.Planning < 0 && c.Direct == DirectView.None && !(_open && Letters.Contains(c.Map["deconstruct"])) && input.Take(c.Map["deconstruct"])) // Build 5: the take-up tool's key opens Deconstruct (the place-rules track makes it smart)
             Deconstruct(c);
         if (c.Planning < 0 && !_takeUp && c.Direct == DirectView.None && input.Pressed.Contains(c.Map["pipette"])) Pipette(c, input); // v0.1.2 (ui-build W4): Same building
@@ -168,6 +168,10 @@ public sealed class WarBar : IPlayPart
     private readonly Dictionary<int, string> _cardMeans = [];
     private string CardMeans(in BuildingInfo k) { if (!k.Does.IsLine()) return k.Means; if (!_cardMeans.TryGetValue(k.Number, out var s)) _cardMeans[k.Number] = s = k.Means == "" ? LineHow : k.Means + " " + LineHow; return s; }
     private void Trench(PlayContext c) { foreach (var k in _kinds) if (k.Does == Purpose.Trench && k.By("squad")) { Pick(c, k); Say("Click where the trench begins, then each piece"); return; } }
+    /// <summary>v0.3.3 (v033-panel, H05): a rifle squad's Build (B, or the panel's button). Its list opens above the panel, as every builder's does, with the trench line already in hand,
+    /// so B then a click still digs a trench; a click on the barbed wire tile takes the wire instead. Again (the list open, or something in hand): everything closes. Was: B and a Trench
+    /// button took the trench, and a second Build button opened a list that was never drawn yet held the order keys (WarBar.Bar returned before drawing it for a squad).</summary>
+    private void SquadBuild(PlayContext c) { if (_open || c.Planning >= 0) { if (c.Planning >= 0) Drop(c); _open = false; return; } OpenMenu(c); Trench(c); }
 
     private void Pick(PlayContext c, in BuildingInfo k)
     {
@@ -327,10 +331,10 @@ public sealed class WarBar : IPlayPart
     /// <summary>The menu sits ABOVE the command panel (the owner), its width, growing upward; with nothing in hand, above the same corner. It scrolls when the window is short.</summary>
     private void Bar(PlayContext c, IUi ui)
     {
-        if (_for == "squad") return; var wide = 4 * 92f + 22; var bottom = new Vector2(ui.Size.X - 164 - wide, ui.Size.Y - 8);
+        var wide = 4 * 92f + 22; /* v0.3.3 (v033-panel, H05): a squad's list is drawn too (it was hidden, and held the order keys while "open") */ var bottom = new Vector2(ui.Size.X - 164 - wide, ui.Size.Y - 8);
         if (ui is Ui u) { if (u.Where("orders.block", out var block)) { wide = block.Size.X; bottom = block.At - new Vector2(0, 6); } if (_barH <= 0 && u.Where("panel build", out var was)) _barH = was.Size.Y; }
         var room = MathF.Max(160, bottom.Y - 60); var tall = _barH > 0 ? MathF.Min(_barH, room) : 380; var at = new Vector2(bottom.X, bottom.Y - tall);
-        if (ui.Panel("build", Bugs ? BugUi.Word("bar.title", "Grow") : _for switch { "plough" => "Build: Construction Vehicle", "workers" => "Build: labourers", _ => "Build" }, at, new Vector2(wide, _barH > room ? room : 0), false))
+        if (ui.Panel("build", Bugs ? BugUi.Word("bar.title", "Grow") : _for switch { "plough" => "Build: Construction Vehicle", "workers" => "Build: labourers", "squad" => "Build: rifle squad", _ => "Build" }, at, new Vector2(wide, _barH > room ? room : 0), false))
         {
             // v0.1.1 (item 19, A3 note 13, the owner): one list, no tabs, nothing locked shown, no Make list (units are made at the ship, recipes at each works).
             if (!Bugs && _for is "engineers" or "plough" or "workers") { ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 176)) Deconstruct(c); } // Build 5 (item 11, the owner): one Deconstruct for everything

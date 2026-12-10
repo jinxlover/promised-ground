@@ -11,7 +11,7 @@ public sealed class KeyMap
     [
         // v0.1.1 (item 8): plain names. Deed ids unchanged; Home is the Headquarters (A3.2), Backspace is free.
         ("move", "Move", "M", "M"), ("attack", "Attack-move", "A", "R"), ("stop", "Stop", "S", "Y"), ("hold", "Hold", "H", "H"), ("holdfire", "Hold fire", "F", "F"), ("patrol", "Patrol", "P", "P"), ("back", "Fall back", "O", "O"),
-        ("artillery", "Artillery", "G", "G"), ("build", "Build (a squad: trench)", "B", "B") /* v0.1.8 (ui, item 5): the Keys page says what B does with a squad */, ("line", "Formation: line", "Z", "Z"), ("loose", "Formation: loose", "X", "X"), ("column", "Formation: column", "C", "C"), ("ring", "Formation: ring", "V", "V"),
+        ("artillery", "Fire", "G", "G"), ("build", "Build", "B", "B") /* v0.3.3 (v033-panel, H05): one word, Fire, for G everywhere; B is Build for every builder (a squad's list opens with the trench in hand). Deed ids unchanged, so kept keys still work */, ("line", "Formation: line", "Z", "Z"), ("loose", "Formation: loose", "X", "X"), ("column", "Formation: column", "C", "C"), ("ring", "Formation: ring", "V", "V"),
         ("idle.engineers", "Next idle Engineers", "Period", "Period"), ("idle.squad", "Next idle squad", "Comma", "Comma"), ("next", "Next in selection", "Tab", "Tab"), ("map", "Map", "L", "L"), ("ship", "Headquarters", "Home", "Home"),
         ("join", "Merge squads", "J", "J"), ("part", "Split squad", "K", "K"),
         // Build 4 (the owner, 5 December 2026): T cycles direct control (first person, over the shoulder, back to commanding); I opens the research tree; F10 hides the interface.
@@ -37,7 +37,7 @@ public sealed class KeyMap
         // v0.3.2 (contract, E:/Dirtside-data/v032-prep/contract.md section 7). Calls from orbit (v032-orbit): Y is the one free letter in Classic; every letter is taken in W A S D, so Caps Lock.
         // The aim's shape while artillery is aimed (v032-guns): Z field, C walk, V hold line; they share the formation keys on purpose (SharedByDesign): they act only while aiming.
         // Until the track named lands, each key does nothing.
-        ("calls", "Calls from orbit", "Y", "CapsLock"), ("aim.field", "Aim: field", "Z", "Z"), ("aim.walk", "Aim: walk", "C", "C"), ("aim.hold", "Aim: hold line", "V", "V"),
+        ("calls", "Calls from orbit", "Y", "CapsLock"), ("aim.field", "Fire: field", "Z", "Z"), ("aim.walk", "Fire: walk", "C", "C"), ("aim.hold", "Fire: hold line", "V", "V"), // v0.3.3 (v033-panel): "Fire" as G is called; C and V also open the guns' Walk and Hold line with only guns in hand (CommandsWalk.cs)
     ];
     /// <summary>v0.1.2 (C0; rts-ui W4 reads them, PlayCamera): the camera's own deeds, moved out of hard-coding. They act only on the view, so camera.right may share E with entrench
     /// (<see cref="SharedByDesign"/>: E entrenches with a squad selected and turns the view with nothing selected); no other two share a key, and none takes a key of <see cref="All"/> but that.</summary>

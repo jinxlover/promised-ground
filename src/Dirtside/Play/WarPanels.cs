@@ -141,6 +141,7 @@ public sealed partial class WarPanels : IPlayPart
         if (_bugs) { Bugs(c, ui, w, at); return; } // v0.2.1 (v021-bugui): the bug player's own panels
         if (_supply) Flow(ui); // v0.1.2 (ui-build W4; B13 gap 53): where goods go, on the ground
         Corner(c, ui);
+        if (!_tree.Open && !Records.Open) MakeBar(c, ui, w); // v0.3.3 (v033-panel, H10): the Make bar, top left (WarPanels.MakeBar.cs)
         if (_tree.Open) { if (_treeAsked != _asked) { _treeAsked = _asked; _tree.Set(_makes, (s, size) => ui is Ui u ? u.Measure(s, size) : s.Length * size * 0.5f); } _tree.Draw(c, ui, w); return; } // the tree covers the rest
         if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && b.Side == Side.Humans && KindOf(b) is { } k) { Building(c, ui, at, b, k); at.X -= Wide + 8; }
         else if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var wb) && wb.Side != Side.Humans && KindOf(wb) is { } wk) { Warren(ui, at, wb, wk); at.X -= Wide + 8; } // v0.1.3 (look, #7)
@@ -315,20 +316,13 @@ public sealed partial class WarPanels : IPlayPart
     {
         var w = _war!.War; ui.Text($"Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Bone, 14); ui.Text($"Its bunks add {b.Beds} to the limit; homes add the rest", Ui.Dim, 13); // v0.1.8 (ui, lead's note 2): the bunks are part of the limit, not a second count
         ui.Space(4); ui.Text("Make", Ui.Bone, 15); var queued = _war.CopyQueue(b.Number, _queue);
+        var making = -1; for (var i = 0; i < queued; i++) if ((uint)_queue[i].Make < (uint)_makes.Count && _makes[_queue[i].Make].Made != Made.Research) { making = _queue[i].Make; break; } // v0.3.3 (v033-panel): the one being made now is underlined, as at the works
         var n = 0; var tiles = Tiles(ui); foreach (var m in _makes)
         {
             if (m.Side != Side.Humans || m.Made == Made.Research) continue; ui.Call("make." + m.Name); var waits = 0; var last = -1; var loop = false; for (var i = 0; i < queued; i++) if (_queue[i].Make == m.Number) { waits++; last = i; loop |= _queue[i].Repeat; }
-            if (Tile(ui, n++, tiles, CostCard.MakePicture(m.Name), waits > 0 ? Waiting(m.Shown, waits) : m.Shown, m.Why != "" ? m.Why : null, m.Cost, m.Seconds, m.Means, m.Crew))
-            {
-                var times = ui is Ui { Shift: true } ? Math.Max(1, c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Builders.QueueMany : 5) : 1; // v0.1.2 (ui-build W4; B13 gap 46): Shift+click queues five
-                for (var t = 0; t < times; t++) c.Battle.Give(new Order(OrderKind.Make, b.Number, What: m.Number)); c.Deeds.Did("make " + m.Name);
-            }
-            if (ui is not Ui u) continue; var spot = u.LastTile; if (loop) Loop(u, spot);
-            if (u.RightOnLastTile) // v0.1.2 (ui-build W4; B13 gaps 45, 46): repeating: stop repeating; some wait: the last taken back; none: keep making it
-            {
-                if (loop || waits == 0) { c.Battle.Give(new Order(OrderKind.Make, b.Number, What: m.Number, Force: true)); c.Deeds.Did((loop ? "repeat off " : "repeat ") + m.Name); }
-                else { c.Battle.Give(new Order(OrderKind.Unmake, b.Number, What: last)); c.Deeds.Did("unmake"); }
-            }
+            var clicked = Tile(ui, n++, tiles, CostCard.MakePicture(m.Name), waits > 0 ? Waiting(m.Shown, waits) : m.Shown, m.Why != "" ? m.Why : null, m.Cost, m.Seconds, m.Means, m.Crew, m.Number == making);
+            var u = ui as Ui; if (u is not null && loop) Loop(u, u.LastTile);
+            MakeClicks(c, b.Number, m, waits, last, loop, clicked, u is { Shift: true }, u?.RightOnLastTile == true); // v0.3.3 (v033-panel, H10): the clicks shared with the Make bar (WarPanels.MakeBar.cs)
         }
         Queue(c, ui, b, false); /* v0.1.1b (tutorial-run note 17): the waiting ones only, as buttons with their x; no heading, no "Nothing queued" */ ui.Space(4); ui.Text("Research", Ui.Bone, 15); Queue(c, ui, b, true); ui.Call("ship.research"); if (ui.Button(_tree.Open ? "Research tree (open)" : "Research tree  (I)", 180)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); } /* the tree itself is in the research tree, so this one stays short */
         ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground" : "Meeting point", 180)) _rally = !_rally; // v0.1.1b (note 17): the button alone
@@ -336,9 +330,11 @@ public sealed partial class WarPanels : IPlayPart
 
 
     /// <summary>The loop mark in a make tile's corner: it is made again and again (its icon; a small word on a window without the sheet).</summary>
-    private static void Loop(Ui u, UiPlace spot)
+    private static void Loop(Ui u, UiPlace spot) => Loop(u, spot, MathF.Max(14, UiStyle.Tile * 0.3f));
+    /// <summary>v0.3.3 (v033-panel): the same at a given size (the Make bar's smaller tiles).</summary>
+    private static void Loop(Ui u, UiPlace spot, float size)
     {
-        var size = MathF.Max(14, UiStyle.Tile * 0.3f); var at = spot.At + new Vector2(spot.Size.X - size - 3, 3);
+        var at = spot.At + new Vector2(spot.Size.X - size - 3, 3);
         if (!u.Icon("order.repeat", at, size)) { u.Box(at, new Vector2(size), Ui.Orange, 3); u.TextAt(at + new Vector2(size / 2, size / 2 - 7), "R", Ui.Bone, 11, true); }
     }
 
