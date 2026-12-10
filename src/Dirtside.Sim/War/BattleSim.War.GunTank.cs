@@ -76,7 +76,7 @@ public sealed partial class BattleSim
             {
                 var s = q.Told[n]; if (s.Bodies <= best || s.Bodies < h.SnapCrowd) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < g.Least || d > g.Reach) continue;
                 var worth = Shared(s.Bodies, s.X, s.Z, null, null, self); if (worth <= best) continue; // v0.1.6 (item 4): shared out with our other guns
-                if (CountNear(s.X, s.Z, h.Danger + ShellSure * GunTankLoose(self, r, s.X, s.Z, d), Side.Humans) > 0) continue; /* v0.1.2 (B8): none of ours within the mark's edge and the burst's reach */ best = worth; bx = s.X; bz = s.Z;
+                if (PeopleNear(s.X, s.Z, h.Danger + ShellSure * GunTankLoose(self, r, s.X, s.Z, d)) > 0) continue; /* v0.3.1 (v031-infantry, plan 05 Q16): our wounded too */ /* v0.1.2 (B8): none of ours within the mark's edge and the burst's reach */ best = worth; bx = s.X; bz = s.Z;
             }
         }
         if (best <= 0) return; r.Mission = true; r.AimX = bx; r.AimZ = bz; r.Left = 1;

@@ -66,8 +66,8 @@ public sealed partial class BattleSim
     /// <summary>v0.1.2 (drive W3): off over the tailgate: behind the truck, four abreast, by his seat.</summary>
     private void DownBehind(int i, in Body truck)
     {
-        ref var m = ref _b[i]; var door = Tailgate(truck); float hx = MathF.Sin(truck.Yaw), hz = MathF.Cos(truck.Yaw); var col = m.Slot % 4 - 1.5f; var row = m.Slot / 4;
-        float x = door.X - hx * (1.2f + row * 1.2f) - hz * col * 1.1f, z = door.Y - hz * (1.2f + row * 1.2f) + hx * col * 1.1f;
+        ref var m = ref _b[i]; var door = Tailgate(truck); float hx = MathF.Sin(truck.Yaw), hz = MathF.Cos(truck.Yaw); var col = m.Slot % 4 - 1.5f; var row = m.Slot / 4; var gap = MathF.Max(1.1f, _d.Squads.PostGap); // v0.3.1 (plan 05 M-a): squads.postGap apart, not a tight block
+        float x = door.X - hx * (1.2f + row * gap) - hz * col * gap, z = door.Y - hz * (1.2f + row * gap) + hx * col * gap;
         if (_g.Stuck(x, z)) { Down(i, truck.X, truck.Z, truck.Yaw); return; } m.Riding = false; m.Carrier = -1; if (m.Where == 4) { m.Where = 0; m.Within = -1; } m.VX = m.VZ = 0; m.X = m.LastX = x; m.Z = m.LastZ = z; m.Yaw = m.AimYaw = truck.Yaw + MathF.PI; m.SinceMoved = m.Held = 0; Do(ref m, Act.Idle);
     }
     private void Down(int i, float x, float z, float yaw) { ref var m = ref _b[i]; m.Riding = false; m.Carrier = -1; if (m.Where == 4) { m.Where = 0; m.Within = -1; } m.VX = m.VZ = 0; for (var n = 0; n < 8; n++) { var a = yaw + 0.6f + m.Slot * 0.571f + n * 0.785f; float px = x + 3.1f * MathF.Sin(a), pz = z + 3.1f * MathF.Cos(a); if (_g.Stuck(px, pz)) continue; m.X = px; m.Z = pz; break; } m.LastX = m.X; m.LastZ = m.Z; m.SinceMoved = m.Held = 0; Do(ref m, Act.Idle); }
@@ -81,7 +81,12 @@ public sealed partial class BattleSim
         {
             var q = _squads[_w.Rides[truck - FirstTruck].Squad];
             if (_w.Rides[truck - FirstTruck].BattleTank) OxBailOut(truck, q); /* the Ox: its crew get out (BattleSim.War.Tank.cs) */
-            else for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) { Down(i, _b[truck].X, _b[truck].Z, _b[truck].Yaw); HurtPerson(i, _b[i].Full * _b[i].Dice.Range(0.1f, 1.2f), new Vector3(0, 3, 0), 0.1f, 0.5f, _d.People.DownBlast); }
+            else
+            {
+                for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) { Down(i, _b[truck].X, _b[truck].Z, _b[truck].Yaw); HurtPerson(i, _b[i].Full * _b[i].Dice.Range(0.1f, 1.2f), new Vector3(0, 3, 0), 0.1f, 0.5f, _d.People.DownBlast); }
+                // v0.3.1 (plan 05 M-b): a wrecked Sower's or howitzer tank's crew on foot are soldiers, a Plough's Engineers, as the Ox's are: the sergeant, falling back, cover.
+                ref readonly var rd = ref _w.Rides[truck - FirstTruck]; if (rd.Armed || rd.GunTank || rd.Plough) { q.Trade = rd.Plough ? Trade.Engineers : Trade.Soldiers; q.Order = Order.Hold; q.Since = _tick; Lost(); }
+            }
             Out(truck - FirstTruck);
         }
         Wrecked(truck);

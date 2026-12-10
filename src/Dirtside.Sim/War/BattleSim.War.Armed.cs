@@ -131,7 +131,7 @@ public sealed partial class BattleSim
                 var s = q.Told[n]; if (s.Bodies <= best || s.Bodies < a.AiCrowd) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < a.Least || d > a.Reach) continue;
                 if (held && MathF.Abs(Angle(b.Yaw, MathF.Atan2(dx, dz))) > a.TraverseMost) continue;
                 var worth = Shared(s.Bodies, s.X, s.Z, null, null, self); if (worth <= best) continue; // v0.1.6 (item 4): shared out with our other guns
-                if (CountNear(s.X, s.Z, a.DangerClose + a.SpreadLong * d, Side.Humans) > 0) continue; best = worth; crowd = s.Bodies; bx = s.X; bz = s.Z;
+                if (PeopleNear(s.X, s.Z, a.DangerClose + a.SpreadLong * d) > 0) continue; /* v0.3.1 (v031-infantry, plan 05 Q16): our wounded too */ best = worth; crowd = s.Bodies; bx = s.X; bz = s.Z;
             }
         }
         if (best <= 0) return; r.Mission = true; r.AimX = r.LastX = bx; r.AimZ = r.LastZ = bz; r.Left = Math.Max(1, a.Rockets); r.Ranged = 0; r.Shells = 0;

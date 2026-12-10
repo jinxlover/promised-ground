@@ -437,7 +437,7 @@ public sealed partial class BattleSim
             // Engineers 1 a man (4 a team); a squad's engineer builders.squadEngineer of a team; a rifleman beside him works.mateShare of that, only while his engineer digs near; a worker builders.handDig of an Engineer.
             var rate = t.Other >= WreckBase || site is { Doomed: true } ? 1 : t.Other >= RepairBase ? (q.Trade == Trade.Engineers ? 1 : 0) : site is { Fox: >= 0 } ? FoxRate(site) // Build 5: clearing, taking down, repairing, digging in
                 : q.Trade switch { Trade.Engineers => 1, Trade.Workers => _d.Builders.HandDig, _ => b.Role == Role.Engineer ? _d.Builders.SquadEngineer * 4 : MateNear(i, q) ? _d.Builders.SquadEngineer * 4 * _d.Works.MateShare : 0 };
-            if (rate > 0) { ref var f = ref fx.Add(FxKind.Labour, i, t.Other); f.P = ISimView.TicksPerSecond * rate; if (q.Near > 0 && q.Trade == Trade.Engineers) f.P *= _d.Builders.UnderFire * 2; f.X = t.X; f.Z = t.Z; } // under fire: half of them work, at builders.underFire of the whole team's pace
+            if (rate > 0) { ref var f = ref fx.Add(FxKind.Labour, i, t.Other); f.P = ISimView.TicksPerSecond * rate; if (q.Near > 0 && q.Trade == Trade.Engineers) f.P *= _d.Builders.UnderFire * 2; if (b.Press > (_d.SelfCare?.Crouch ?? 0.2f)) f.P *= Math.Clamp(_d.Builders.PressedRate, 0, 1); /* v0.3.1 (v031-infantry, plan 05 L1): pressed, he works slower (pinned, the base layer stops him) */ f.X = t.X; f.Z = t.Z; } // under fire: half of them work, at builders.underFire of the whole team's pace
         }
         return true;
     }

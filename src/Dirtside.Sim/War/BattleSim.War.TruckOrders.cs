@@ -110,7 +110,7 @@ public sealed partial class BattleSim : ITruckHands
     {
         var truck = FirstTruck + t; ref readonly var r = ref _w!.Rides[t]; if (r.Lift == Lift.None || r.Armed || r.Plough || r.GunTank || r.BattleTank) return;
         Span<int> off = stackalloc int[16]; var n = 0; for (var k = 0; k < Infantry && n < off.Length; k++) if (_squads[k].Truck == truck) off[n++] = k;
-        Out(t, tailgate: true); for (var k = 0; k < n; k++) { var q = _squads[off[k]]; if (Standing(q) > 0) GiveSquad(q, new Told(OrderKind.Hold, q.I)); }
+        Out(t, tailgate: true); for (var k = 0; k < n; k++) { var q = _squads[off[k]]; if (Standing(q) == 0) continue; Halt(q); q.Holds = false; SergeantOrder(q, q.X, q.Z, false); } // v0.3.1 (plan 05 M-a, Q5): an ordinary hold where they got down, as on arrival: they spread and take cover (Hold, H, stays the player's)
     }
 
     /// <summary>Told into a transport with more men than its seats (a band; the owner: "a squad too big for a vehicle splits off a separate full squad that fits"): the squad of the

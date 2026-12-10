@@ -324,7 +324,18 @@ public sealed partial class BattleSim
     /// <summary>A squad's bit in what every square says of who sees it; none for one without a lookout (-1), as a shift past 127 would wrap round onto another squad's.</summary>
     private static UInt128 EyeBit(Squad q) => (uint)q.Lookout < MostEyes ? UInt128.One << q.Lookout : 0;
     private UInt128 Eyes() { UInt128 m = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Able > 0 && !_squads[k].Away) m |= EyeBit(_squads[k]); return m; }
-    private bool Safe(float x, float z, float clear) { for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z; if (dx * dx + dz * dz < clear * clear) return false; } return true; }
+    private bool Safe(float x, float z, float clear)
+    {
+        if (_w is not null) return PeopleNear(x, z, clear) == 0; // v0.3.1 (plan 05 L10, Q16): every man of ours, the end man of a spread squad and our wounded lying there too
+        for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q.Able == 0) continue; float dx = q.X - x, dz = q.Z - z; if (dx * dx + dz * dz < clear * clear) return false; } return true;
+    }
+    /// <summary>v0.3.1 (plan 05 Q16, the owner: "guns hold fire near our own wounded"): our people within reach, standing or lying wounded. Any thread, reads only.</summary>
+    private int PeopleNear(float x, float z, float reach)
+    {
+        var half = _g.Half; var count = 0; int x0 = HashAxis(x - reach, half), x1 = HashAxis(x + reach, half), z0 = HashAxis(z - reach, half), z1 = HashAxis(z + reach, half);
+        for (var cz = z0; cz <= z1; cz++) for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++) { ref var n = ref _hashAt[e]; if (n.Side != Side.Humans) continue; float dx = n.X - x, dz = n.Z - z; if (dx * dx + dz * dz < reach * reach) count++; } }
+        return count;
+    }
 
     private bool Aim(Tube t, BattleData.Tube d, int gunner)
     {
@@ -332,8 +343,8 @@ public sealed partial class BattleSim
         {
             var q = _squads[k]; for (var n = 0; n < q.ToldN; n++)
             {
-                var r = q.Told[n]; if (r.Count < (t.Mortar ? 5 : 8)) continue; float dx = r.X - t.X, dz = r.Z - t.Z; if (dx * dx + dz * dz < d.Least * d.Least || _w is not null && dx * dx + dz * dz > d.Reach * d.Reach) continue; var score = (float)r.Count; var (ax, az) = Ahead(r, d); if (!Safe(ax, az, d.Clear)) continue;
-                var shift = MathF.Sqrt((ax - t.SpotX) * (ax - t.SpotX) + (az - t.SpotZ) * (az - t.SpotZ)); score *= t.Error >= 0 && shift < 45 ? 1.3f : 1; score = Shared(score, ax, az, t, null, -1); /* v0.1.6 (item 4): shared out with our other guns */ if (score > best) { best = score; spot = r; }
+                var r = q.Told[n]; if (r.Count < (t.Mortar ? 5 : 8)) continue; float dx = r.X - t.X, dz = r.Z - t.Z; if (dx * dx + dz * dz < d.Least * d.Least || _w is not null && dx * dx + dz * dz > d.Reach * d.Reach) continue; var score = (float)r.Count; var (ax, az) = Ahead(r, d);
+                var shift = MathF.Sqrt((ax - t.SpotX) * (ax - t.SpotX) + (az - t.SpotZ) * (az - t.SpotZ)); score *= t.Error >= 0 && shift < 45 ? 1.3f : 1; score = Shared(score, ax, az, t, null, -1); /* v0.1.6 (item 4): shared out with our other guns */ if (score > best && Safe(ax, az, d.Clear)) { best = score; spot = r; } /* v0.3.1 (L10 review): the friend check only for a report that would win */
             }
         }
         if (best <= 0) return false; var (x, z) = Ahead(spot, d); var from = MathF.Sqrt((x - t.SpotX) * (x - t.SpotX) + (z - t.SpotZ) * (z - t.SpotZ)); var known = t.Error >= 0 && from < 70; var error = known ? d.Settled * 0.6f + from * 0.14f : Drift(d.Error, d.PerKm, MathF.Sqrt((x - t.X) * (x - t.X) + (z - t.Z) * (z - t.Z))); /* v0.1.2 (B8, q29): the computer's guns drift with range too */ t.AimX = x; t.AimZ = z; t.OffX = Bell(ref _dice) * error; t.OffZ = Bell(ref _dice) * error; t.Ranged = known ? 2 : 0; t.Left = t.Mortar ? 6 : 4; t.Busy = true;

@@ -182,7 +182,7 @@ public sealed partial class BattleSim
             case Formation.Column: { var head = f.Line ? f.B : f.At; var on = f.Line ? f.Along : f.Face; SetFrame(q, Formation.Column, head, on, on, (men - 1) / 2 * c.Space, men, first); break; }
             default:
             {
-                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, _d.Squads.PostGap), /* v0.1.2 (squads W4): never closer than squads.postGap */ most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
+                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, f.Gap), /* v0.1.2 (squads W4): never closer than squads.postGap */ most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
                 var gap = row > 1 ? MathF.Min(f.Len / (row - 1), most) : 0; SetFrame(q, f.Shape, f.Mid, f.Along, f.Face, (row - 1) * gap, men, first); break; // as PlaceOf lays it
             }
         }
@@ -194,12 +194,12 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A shape for Men men: from A to B (a drawn line, or a row across the way they face), facing Face, Along it; Mid its middle, At the point they were sent to.</summary>
-    private struct Frame { public Vector2 A, B, Face, Along, Mid, At; public float Len; public bool Line; public int Men; public Formation Shape; }
+    private struct Frame { public Vector2 A, B, Face, Along, Mid, At; public float Len; public bool Line; public int Men; public Formation Shape; /* v0.3.1 (plan 05 M-k): the least gap between its men (squads.postGap, squads.spacing while shelled) */ public float Gap; }
 
     /// <summary>The shape of an order for so many men, coming from (fromX, fromZ); q only says which way they face when nothing else does.</summary>
     private Frame FrameOf(Squad q, float fromX, float fromZ, float x, float z, in Told o, int men)
     {
-        var c = _d.Commands; var st = _d.Steady; var f = new Frame { Men = Math.Max(1, men), Shape = o.Shape, Line = o.What == 1, At = new Vector2(x, z) };
+        var c = _d.Commands; var st = _d.Steady; var f = new Frame { Men = Math.Max(1, men), Shape = o.Shape, Line = o.What == 1, At = new Vector2(x, z), Gap = _w is null ? _d.Squads.PostGap : OpenGap(q) };
         if (f.Line) { f.A = new(o.X, o.Z); f.B = new(o.ToX, o.ToZ); var along = f.B - f.A; var l = along.Length(); f.Along = l < 0.01f ? new Vector2(0, 1) : along / l; f.Face = new Vector2(-f.Along.Y, f.Along.X); }
         else
         {
@@ -220,7 +220,7 @@ public sealed partial class BattleSim
             default:
             {
                 // A drag is the shape (item 29): men spread evenly over the whole dragged line, in rows only when they would stand closer than steady.tight. A click: the formation's own widths.
-                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, _d.Squads.PostGap), /* v0.1.2 (squads W4): never closer than squads.postGap */ most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
+                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, f.Gap), /* v0.1.2 (squads W4): never closer than squads.postGap */ most = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (men > 1 && f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
                 var rows = (men + row - 1) / row; var gap = row > 1 ? MathF.Min(f.Len / (row - 1), most) : 0; var r = k / row; var inRow = r == rows - 1 ? men - r * row : row; p = f.Mid + f.Along * ((k % row - (inRow - 1) / 2f) * gap) - f.Face * (r * MathF.Max(2.5f, gap * 0.8f)); break;
             }
         }
@@ -241,7 +241,7 @@ public sealed partial class BattleSim
             case Formation.Ring: { var r = f.Line ? RingRadius(f.Len, men) : MathF.Max(st.Ring, men * c.Space / (2 * MathF.PI)); gap = 2 * r * MathF.Sin(MathF.PI / men); break; }
             default:
             {
-                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, _d.Squads.PostGap), wide = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
+                float least = MathF.Max(f.Line ? st.Tight : f.Shape == Formation.Loose ? st.Loose : st.Tight, f.Gap), wide = f.Line ? float.MaxValue : MathF.Max(st.Wide, least); var row = men; if (f.Len / (men - 1) < least) row = Math.Max(1, (int)(f.Len / least) + 1);
                 var along = row > 1 ? MathF.Min(f.Len / (row - 1), wide) : float.MaxValue; var back = row < men ? MathF.Max(2.5f, (row > 1 ? along : 0) * 0.8f) : float.MaxValue; gap = MathF.Min(along, back); if (!float.IsFinite(gap) || gap <= 0) gap = c.Space; break; // as PlaceOf: along the row, and between rows
             }
         }
