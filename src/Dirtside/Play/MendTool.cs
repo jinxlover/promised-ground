@@ -4,7 +4,7 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 // v0.3.2 (v032-workers, G24): the Mend box, on Deconstruct's pattern (DeconstructTool.cs). With Engineers or a Construction Vehicle in hand the panel's Mend button opens it: drag a
-// square on the ground and let go, and every hurt building of ours whose middle is in it is mended by the teams in hand, nearest first, one after another (Shift held at let go: after
+// square on the ground and let go (a click: the square round the pointer, rts.mendClick), and every hurt building of ours whose middle is in it is mended by the teams in hand, nearest first, one after another (Shift held at let go: after
 // what they do). Right click or Esc closes it. While open, an amber hammer on each building it would take and "Mend 5" (or "Nothing to mend") by the pointer. The guess is the
 // client's own, from the buildings our side sees (the same test the rules make in MendBox), so nothing is asked of the host. Nothing here makes garbage in a frame.
 public sealed class MendTool
@@ -31,28 +31,38 @@ public sealed class MendTool
         if (_here is { } h) Guess(c, _from ?? h, h);
         if (_from is { } f && (input.LeftReleased || !input.LeftDown))
         {
-            input.LeftReleased = false; from = f; to = _here ?? f; then = input.Shift; _from = null; if (input.LeftDown) input.LeftDown = false; return Step.Given;
+            input.LeftReleased = false; (from, to) = Square(f, _here ?? f); then = input.Shift; _from = null; if (input.LeftDown) input.LeftDown = false; return Step.Given;
         }
         if (input.LeftDown) input.LeftDown = false; return Step.Open;
     }
 
-    /// <summary>The buildings the square takes: ours, standing, not a line, not marked to go, hurt under 98%, the middle inside.</summary>
+    /// <summary>The square given from a press at a to the pointer at b: as dragged, or, dragged smaller than a click's square both ways, the click's square round a (rts.mendClick each way).</summary>
+    private static (Vector2 Lo, Vector2 Hi) Square(Vector2 a, Vector2 b)
+    {
+        Vector2 lo = Vector2.Min(a, b), hi = Vector2.Max(a, b); var r = MathF.Max(0.5f, InterfaceData.Now.Rts.MendClick); var d = hi - lo;
+        return d.X < 2 * r && d.Y < 2 * r ? (a - new Vector2(r, r), a + new Vector2(r, r)) : (lo, hi);
+    }
+
+    /// <summary>The rules' builders.hurt (a building under that share of its health is hurt), from the war's data; 0.98 when the data can't be read.</summary>
+    private static float Hurt(PlayContext c) => c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Builders.Hurt : 0.98f;
+
+    /// <summary>The buildings the square takes (Square): ours, standing, not a line, not marked to go, hurt (builders.hurt), the middle inside, the same test the rules make.</summary>
     private void Guess(PlayContext c, Vector2 a, Vector2 b)
     {
-        _n = 0; if (c.Sight is not { } s) return; Vector2 lo = Vector2.Min(a, b), hi = Vector2.Max(a, b); var square = _from is not null;
+        _n = 0; if (c.Sight is not { } s) return; var (lo, hi) = Square(a, b); var square = _from is not null; var hurt = Hurt(c);
         foreach (ref readonly var x in s.Buildings)
         {
-            if (_n == Most) break; if (x.Side != c.Me || x.Ruin || x.Doomed || x.Built < 1 || x.Long > 0 || x.HealthFull <= 0 || x.Health >= x.HealthFull * 0.98f || x.Kind >= s.Kinds.Count) continue;
-            if (square ? x.X < lo.X || x.X > hi.X || x.Z < lo.Y || x.Z > hi.Y : Vector2.DistanceSquared(new(x.X, x.Z), a) > 4 * 4) continue; var k = s.Kinds[x.Kind]; _at[_n] = new(x.X, x.Z); _size[_n++] = MathF.Max(1.5f, MathF.Min(MathF.Max(k.HalfWide, k.HalfDeep), 8));
+            if (_n == Most) break; if (x.Side != c.Me || x.Ruin || x.Doomed || x.Built < 1 || x.Long > 0 || x.HealthFull <= 0 || x.Health >= x.HealthFull * hurt || x.Kind >= s.Kinds.Count) continue;
+            if (x.X < lo.X || x.X > hi.X || x.Z < lo.Y || x.Z > hi.Y) continue; var k = s.Kinds[x.Kind]; _at[_n] = new(x.X, x.Z); _size[_n++] = MathF.Max(1.5f, MathF.Min(MathF.Max(k.HalfWide, k.HalfDeep), 8));
         }
-        if (_said == _n) return; _said = _n; _words = !square ? Hint : _n == 0 ? Nothing : "Mend " + _n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var key = _n * 2 + (square ? 1 : 0); if (_said == key) return; _said = key; _words = _n > 0 ? "Mend " + _n.ToString(System.Globalization.CultureInfo.InvariantCulture) : square ? Nothing : Hint;
     }
 
     /// <summary>The square, an amber hammer on each building it takes, and the words.</summary>
     public void Draw(PlayContext c, IUi ui)
     {
         if (_here is not { } here) return; var a = _from ?? here;
-        if (_from is not null) { Vector2 lo = Vector2.Min(a, here), hi = Vector2.Max(a, here); ui.Line(lo, new(hi.X, lo.Y), Ink, 2.5f); ui.Line(new(hi.X, lo.Y), hi, Ink, 2.5f); ui.Line(hi, new(lo.X, hi.Y), Ink, 2.5f); ui.Line(new(lo.X, hi.Y), lo, Ink, 2.5f); }
+        if (_from is not null) { var (lo, hi) = Square(a, here); ui.Line(lo, new(hi.X, lo.Y), Ink, 2.5f); ui.Line(new(hi.X, lo.Y), hi, Ink, 2.5f); ui.Line(hi, new(lo.X, hi.Y), Ink, 2.5f); ui.Line(new(lo.X, hi.Y), lo, Ink, 2.5f); }
         for (var i = 0; i < _n; i++) Hammer(ui, _at[i], _size[i]);
         c.Labels.Say(ui, "plan", here, 1.5f, Labels.Chosen, _words, Ink, 15);
     }

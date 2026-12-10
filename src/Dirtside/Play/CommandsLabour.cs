@@ -76,7 +76,8 @@ public sealed partial class Commands
     {
         Span<int> blocks = stackalloc int[16]; Span<int> masks = stackalloc int[16]; var n = 0;
         foreach (var id in ids) { var slot = id & 0xFFFF; var block = slot >> 5; var at = blocks[..n].IndexOf(block); if (at < 0) { if (n == blocks.Length) continue; at = n++; blocks[at] = block; masks[at] = 0; } masks[at] |= 1 << (slot & 31); }
-        for (var k = 0; k < n; k++) c.Battle.Give(new Order(OrderKind.Labour, blocks[k], x, z, What: what, Dir: dir, Man: masks[k])); return n;
+        var before = 0; // Dir 3: What is how many of those sent came before the block, so each man takes his own spot round the point
+        for (var k = 0; k < n; k++) { c.Battle.Give(new Order(OrderKind.Labour, blocks[k], x, z, What: dir == 3 ? before : what, Dir: dir, Man: masks[k])); before += System.Numerics.BitOperations.PopCount((uint)masks[k]); } return n;
     }
     /// <summary>The labourers in hand are sent: Dir 0 a building (What -1: back to the automatic share), 1 a wreck, 2 the outline placed last, 3 the ground at x, z.</summary>
     private void GiveHands(PlayContext c, byte dir, int what, float x = 0, float z = 0) { if (_handsN == 0) return; GiveLabour(c, _hands.AsSpan(0, _handsN), dir, what, x, z); LastOrder = new Order(OrderKind.Labour, -1, x, z, What: what, Dir: dir); }

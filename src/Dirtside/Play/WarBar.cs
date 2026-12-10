@@ -356,7 +356,7 @@ public sealed class WarBar : IPlayPart
     }
 
     /// <summary>The menu's help line, short (A3 added point 12, note 29): what the mouse does with what is in hand.</summary>
-    private string Help(PlayContext c) => _copy.Holding ? "Click: place. R: turn. Right click: cancel" : Planned(c) is not { } k ? _for == "workers" ? "Pick a line" : "Pick a building"
+    private string Help(PlayContext c) => _copy.Holding ? "Click: place. R: turn. Right click: cancel" : Planned(c) is not { } k ? "Pick a building"
         : k.Does.IsLine() ? "Click where it begins, then each piece. Shift: straight. Ctrl: no snap. Right click: end"
         : "Hold and drag: turn. Shift: place more. Right click: cancel"; // v0.1.2 (ui-build W4): the left button aims. v0.1.8 (ui, item 29): "cancel", as everywhere else
 

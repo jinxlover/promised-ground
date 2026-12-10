@@ -18,10 +18,11 @@ public sealed partial class BattleSim
         {
             case OrderKind.Build:
             {
+                if (!_aideGives) _lastPlaced = -1; // v0.3.2 (v032-workers, review): a refused placing sends nobody to the one before
                 if (o.Force) { ImproveOrder(o); break; } // v0.1.2 (ui-build W4; B13 gap 47): Improve, the better kind built over one of ours in place (BattleSim.War.BuildUi.cs)
                 var g = CanBuild(o); if (!g.Can || _d.Buildings[o.What].Whose != Side.Humans) return; /* Build 5 (item 9): placed before it can be paid; it waits for goods (PayWaiting) */ var d = _d.Buildings[o.What];
                 var line = Lined(d); var len = line ? LineLength(o) : 0; var price = line ? LineCost(d, len) : d.Cost;
-                if (!Room()) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) return; _lastPlaced = s.Number; // v0.3.2 (v032-workers, G02): Labour Dir 2 sends the labourers in hand to it
+                if (!Room()) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) return; if (!_aideGives) _lastPlaced = s.Number; // v0.3.2 (v032-workers, G02): Labour Dir 2 sends the labourers in hand to it
                 if (d.Does == Purpose.Works && s.Recipe >= 0 && (_d.Recipes[s.Recipe].Raises is not null || _d.Recipes[s.Recipe].Makes is Good.Howitzer or Good.Mortar)) s.Recipe = -1; // v0.1.2 (3-hour run issue 6): a new gun works starts on "Nothing to make"
                 s.Waiting = !Free(price); s.Short = Good.None; // Build 5 (item 9): nothing is paid yet; the price is taken when builders start, in the order placed (PayWaiting)
                 s.Long = len; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives; if (line) Pieces(s); // Build 5: the player's own (a far one is still built), and its stretches
@@ -259,7 +260,7 @@ public sealed partial class BattleSim
     private float Seconds(Structure s) => KindOf(s).Seconds * (s.Long > 0 ? s.Long : 1);
     private bool EngineersLeft() { for (var k = 0; k < Infantry; k++) if (_squads[k] is { Trade: Trade.Engineers, Able: > 0 }) return true; return false; }
     /// <summary>Ours, still to be built, or hurt enough to mend.</summary>
-    private bool Wants(Structure s) => s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Fox < 0 && (s.Built < 1 || s.Hp < KindOf(s).Health * 0.98f || LightWantsWiping(s)); // v0.1.2 (defences W3): a blinded spotlight wants wiping // Build 5: never what is marked for Deconstruct, never a squad's own foxhole
+    private bool Wants(Structure s) => s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Fox < 0 && (s.Built < 1 || s.Hp < KindOf(s).Health * _d.Builders.Hurt || LightWantsWiping(s)); // v0.1.2 (defences W3): a blinded spotlight wants wiping // Build 5: never what is marked for Deconstruct, never a squad's own foxhole
     private Structure? NearestHurt(float x, float z) { Structure? best = null; var bd = float.MaxValue; foreach (var s in _w!.Buildings) { if (!Wants(s) || s.Built < 1) continue; var d = (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z); if (d < bd) { bd = d; best = s; } } return best; }
     private static Vector2 Along(Structure s) => new(MathF.Sin(s.Yaw), MathF.Cos(s.Yaw));
     private static Vector2 LineStart(Structure s) => new Vector2(s.X, s.Z) - Along(s) * (s.Long / 2);

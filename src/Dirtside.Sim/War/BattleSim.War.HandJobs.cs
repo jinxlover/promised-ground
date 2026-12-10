@@ -39,7 +39,7 @@ public sealed partial class BattleSim
     /// <summary>OrderKind.Labour: each labourer of ours in the block's mask is given the job (Dir 0 a building, -1 back to the share; 1 a wreck; 2 the last outline placed; 3 the ground).</summary>
     partial void LabourOrder(in Told o)
     {
-        if (_w is null || o.Group < 0 || o.Group >= 2048) return; var first = o.Group << 5;
+        if (_w is null || o.Group < 0 || o.Group >= 2048) return; var first = o.Group << 5; var sent = 0;
         for (var bit = 0; bit < 32; bit++)
         {
             if ((o.Man >> bit & 1) == 0) continue; var i = first + bit; var u = i - FirstWorker; if ((uint)u >= WorkerSlots || (uint)i >= (uint)_b.Length) continue;
@@ -48,8 +48,8 @@ public sealed partial class BattleSim
             {
                 case 0: if (o.What < 0) Untie(u); else TieTo(u, Find(o.What), false); break;
                 case 1: TieWreck(u, o.What); break;
-                case 2: TieTo(u, _lastPlaced >= 0 ? Find(_lastPlaced) : null, false); break;
-                case 3: TieStandAt(u, o.X, o.Z); break;
+                case 2: TieTo(u, _lastPlaced >= 0 && Find(_lastPlaced) is { Built: < 1 } placed ? placed : null, false); break; // only while it is still an outline
+                case 3: TieStandAt(u, o.X, o.Z, Math.Clamp(o.What, 0, WorkerSlots) + sent++); break; // What: how many of those sent came before this block
             }
         }
     }
@@ -96,11 +96,12 @@ public sealed partial class BattleSim
         FreeFor(u, -1); h.Tie[u] = code; h.TieHow[u] = TieLabour; _handDigs[u] = code; _handStretch[u] = -1;
     }
 
-    /// <summary>Labour Dir 3: he walks to his own spot round x, z and waits there (each man at his own angle, the golden angle apart, works.idleGap between rings).</summary>
-    private void TieStandAt(int u, float x, float z)
+    /// <summary>Labour Dir 3: the k-th man of those sent walks to the k-th spot of a sunflower round x, z and waits there: each the golden angle on from the one before, and the
+    /// rings spaced so each man has a disc works.idleGap across (the first stands about half a gap from the point).</summary>
+    private void TieStandAt(int u, float x, float z, int k)
     {
-        var h = _haul; if ((uint)u >= (uint)Math.Min(WorkerSlots, h.Tie.Length) || !float.IsFinite(x + z)) return; var k = u % 24; var r = MathF.Max(1, _d.Works.IdleGap) * MathF.Sqrt(k + 0.5f) * 0.8f;
-        var a = k * 2.3999632f + u / 24 * 0.7f; var half = _g.Half - 2; x = Math.Clamp(x + r * MathF.Sin(a), -half, half); z = Math.Clamp(z + r * MathF.Cos(a), -half, half);
+        var h = _haul; if ((uint)u >= (uint)Math.Min(WorkerSlots, h.Tie.Length) || !float.IsFinite(x + z)) return; var r = MathF.Max(1, _d.Works.IdleGap) * MathF.Sqrt((k + 0.5f) / MathF.PI);
+        var a = k * 2.3999632f /* the golden angle */; var half = _g.Half - 2; x = Math.Clamp(x + r * MathF.Sin(a), -half, half); z = Math.Clamp(z + r * MathF.Cos(a), -half, half);
         FreeFor(u, -1); h.Tie[u] = -1; h.TieHow[u] = TieStand; h.TieX[u] = x; h.TieZ[u] = z; Toward(FirstWorker + u, x, z);
     }
 
@@ -272,8 +273,8 @@ public sealed partial class BattleSim
 
     [Save.Made("scratch of one order")] private readonly int[] _mendAll = new int[WarState.Most], _mendMine = new int[WarState.Most];
 
-    /// <summary>A building the Mend box takes: ours, standing, not a line, not marked to go, not a squad's foxhole, hurt (under 98% of its health).</summary>
-    private bool BoxMends(Structure s) { var d = KindOf(s); return s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Built >= 1 && s.Long <= 0 && s.Fox < 0 && d.Health > 0 && s.Hp < d.Health * 0.98f; }
+    /// <summary>A building the Mend box takes: ours, standing, not a line, not marked to go, not a squad's foxhole, hurt (under builders.hurt of its health, as Engineers mend).</summary>
+    private bool BoxMends(Structure s) { var d = KindOf(s); return s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Built >= 1 && s.Long <= 0 && s.Fox < 0 && d.Health > 0 && s.Hp < d.Health * _d.Builders.Hurt; }
 
     /// <summary>Mend Dir 1: every hurt building of ours whose middle lies in the box X, Z to ToX, ToZ, shared among the teams of the order (What = this team's place k among n as
     /// k + 1000 * n): one order nearest-next from where the box began, item j to the team with j % n == k; each team's share nearest-next from where it stands. The first is its job now

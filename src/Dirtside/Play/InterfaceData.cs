@@ -174,6 +174,8 @@ public sealed class RtsLook
     /// <summary>v0.3.2 (contract): CompassGap: points between the small map's frame and the compass above it (v032-playtest, item 1); IdleEvery: seconds between the idle counts and the
     /// labourers' loads (v032-workers, G03).</summary>
     public float CompassGap { get; init; } = 6; public float IdleEvery { get; init; } = 0.25f;
+    /// <summary>v0.3.2 (v032-workers, review): metres each way round the pointer that a click of the Mend box (a square dragged smaller than that) takes.</summary>
+    public float MendClick { get; init; } = 4;
 }
 
 /// <summary>v0.3.2 (contract; v032-orbit, G01): the call bar by the small map: a tile's side and the gap between tiles (points).</summary>

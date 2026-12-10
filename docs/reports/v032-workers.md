@@ -46,3 +46,15 @@ CommandsRts, HoverLabel, KeyMap words, ResearchTree, WarBar, WarPanels (Health l
 - Hand-set crewmen count first; lowering the crew frees the later ones (labourer order).
 - The Mend box closes after one square (Deconstruct's stays open): one stroke, one job.
 - The human computer player keeps the automatic share (plan section 8).
+
+## Review fixes (all four findings taken)
+1. Improve now sets `_lastPlaced` (`BuildUi.cs` ImproveOrder); any Build order clears it first, so a refused placing sends nobody;
+   the commander's own placings never set it; Labour Dir 2 acts only while that building is still an outline (`Built < 1`).
+2. Build bar help: "Pick a building" for labourers too.
+3. "Go here" on the ground: the k-th man sent takes the k-th sunflower spot (golden angle, a disc `works.idleGap` across each, no
+   numbers in code). The window puts, in Labour Dir 3's What, how many of those sent came before the block (`docs/ONLINE.md` row 6 says so).
+4. New `war.builders.hurt` (0.98, settings.json line): the Engineers' own mending (`Wants`), the Mend box (`BoxMends`) and the window's
+   guess (`MendTool`, from the war's data) all use it. A click of the Mend box (a square dragged smaller than `rts.mendClick`, 4 m each
+   way) takes the square round the pointer, which is what the hammers before the press show; words "Mend 3" there too.
+Contract deviations: Labour Dir 3 now uses What (was unused); `BuildersData.Hurt` and `RtsLook.MendClick` added (one field each).
+Build after: 0 errors, 22 warnings (all old).

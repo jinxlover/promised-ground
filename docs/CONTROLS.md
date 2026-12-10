@@ -365,7 +365,7 @@ Labourers sent by hand **keep that job**: the automatic share never takes them. 
 **Crew number** on a mine, farm, furnace or works of ours: "Labourers 3 of 5" with **-** and **+** (0 up to its kind's crew). The automatic share fills it to that number; those sent by hand count first. At 0 it says "Crew set to 0".
 **The ship's meeting point** on a site: new labourers go straight to work there; on a store they carry to it; on an outline they build it. The pointer says so ("New labourers work here").
 **Research** moved behind another keeps what it was paid and how far it got; its bar stays. Taken out of the queue, its price comes back and its progress is lost.
-**Mend box** (Engineers or the Construction Vehicle in hand): the panel's **Mend** button, then drag a square. Every hurt building of ours in it is mended, nearest first, one after another (shared among the teams in hand; at most 9 for a team). **Shift** at let go: after what they do now. Right click or Esc: closed. No key.
+**Mend box** (Engineers or the Construction Vehicle in hand): the panel's **Mend** button, then drag a square (or click: the buildings round the pointer). Every hurt building of ours in it is mended, nearest first, one after another (shared among the teams in hand; at most 9 for a team). **Shift** at let go: after what they do now. Right click or Esc: closed. No key.
 
 ### 1h.3 v032-field: mines, the fall-back flag, flares, depots
 
