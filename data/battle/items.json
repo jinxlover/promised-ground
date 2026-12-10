@@ -86,6 +86,12 @@
         "shown": "Engineer's tools",
         "kind": "tool",
         "most": 1
+      },
+      {
+        "name": "item_flare",
+        "shown": "Flare",
+        "kind": "throw",
+        "most": 4
       }
     ],
     "inventory": {
@@ -128,7 +134,8 @@
           "item_cartridges_rifle:4",
           "item_grenade:2",
           "item_med_kit:1",
-          "item_smoke_tin:1"
+          "item_smoke_tin:1",
+          "item_flare:2"
         ]
       },
       {

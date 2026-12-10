@@ -128,7 +128,7 @@ public sealed partial class BattleSim
         if (line)
         {
             var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var len = Vector2.Distance(a, b); if (len > _d.Builders.Longest) return No($"Too long: at most {_d.Builders.Longest:0} m");
-            if (d.Does is Purpose.Wire or Purpose.Traps && PieceCount(d.Does, LineLength(o)) > PiecesFree()) return No(d.Does == Purpose.Wire ? "Too much wire" : "Too many tank traps"); /* v0.1.2 (defences W3, B10 R5) */ var yaw = LineYaw(o); var n = Math.Max(1, (int)MathF.Ceiling(len / 8));
+            if (d.Does is Purpose.Wire or Purpose.Traps or Purpose.Mines && PieceCount(d.Does, LineLength(o)) > PiecesFree()) return No(d.Does == Purpose.Wire ? "Too much wire" : d.Does == Purpose.Mines ? "Too many mines" : "Too many tank traps"); /* v0.3.2 (v032-field): mines */ /* v0.1.2 (defences W3, B10 R5) */ var yaw = LineYaw(o); var n = Math.Max(1, (int)MathF.Ceiling(len / 8));
             for (var k = 0; k < n; k++) { var p = Vector2.Lerp(a, b, (k + 0.5f) / n); if (!_g.Fits(new Block(d.Name, p.X, p.Y, yaw, 1.2f, MathF.Min(4, len / n / 2 + 0.5f), 1), _d.Builders.Steep * 2, out var why)) return No(why); }
             return new BuildGuess(true, "", -1, d.Seconds * LineLength(o), pay);
         }

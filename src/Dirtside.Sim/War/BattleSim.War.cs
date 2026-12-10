@@ -194,7 +194,7 @@ public sealed partial class BattleSim
     private BattleData.BuildingData KindOf(Structure s) => _d.Buildings[s.Kind];
     private int BuildingKind(string name) => Array.FindIndex(_d.Buildings, b => b.Name == name);
     private static Block Box(BattleData.BuildingData d, float x, float z, float yaw) => new(d.Name, x, z, yaw, d.HalfWide, d.HalfDeep, d.Height);
-    private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun or Purpose.Trench or Purpose.Pile or Purpose.Wire or Purpose.Traps); /* v0.1.2 (defences W3): wire and traps are lines of pieces, never one block */ // Build 4: men step over pipes and past the fence's posts; v0.1.2 (economy W1): and over piles
+    private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun or Purpose.Trench or Purpose.Pile or Purpose.Wire or Purpose.Traps or Purpose.Mines); /* v0.3.2 (v032-field): mines too */ /* v0.1.2 (defences W3): wire and traps are lines of pieces, never one block */ // Build 4: men step over pipes and past the fence's posts; v0.1.2 (economy W1): and over piles
     private Structure? Find(int number) { foreach (var s in _w!.Buildings) if (s.Number == number) return s; return null; }
 
     /// <summary>A building is there from now on: an outline at built = 0, finished at 1. Null: no room (see <see cref="Room"/>), or the kind doesn't exist.
@@ -227,7 +227,7 @@ public sealed partial class BattleSim
     /// <summary>The last stone is laid: it stands in the way, works, and can be hurt.</summary>
     private void Finish(Structure s)
     {
-        if (s.Improves >= 0) Improved(s); /* v0.1.2 (ui-build W4): built over an old one (Improve): it comes down first (BattleSim.War.BuildUi.cs) */ DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Side != Side.Bugs) GroundWear(_field.Land!, s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, true, s.Side); /* v0.1.1 (A1 W6): no grey wear round bug works */ if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
+        if (s.Improves >= 0) Improved(s); /* v0.1.2 (ui-build W4): built over an old one (Improve): it comes down first (BattleSim.War.BuildUi.cs) */ DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Side != Side.Bugs && d.Does != Purpose.Mines /* v0.3.2 (v032-field): a belt leaves no worn patch to give it away */) GroundWear(_field.Land!, s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, true, s.Side); /* v0.1.1 (A1 W6): no grey wear round bug works */ if (d.Does == Purpose.Gun) SetGun(s); _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
     }
 
     /// <summary>It falls: the ground is open again, what was in it is lost, a ruin stays.</summary>

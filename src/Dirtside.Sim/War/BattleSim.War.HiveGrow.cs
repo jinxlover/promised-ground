@@ -320,5 +320,6 @@ public sealed partial class BattleSim
             s.Has[g] -= n; b.Load = (byte)g; b.Many = (ushort)n; b.Wait = 0; Do(ref b, Act.Carry); return;
         }
         if (b.Load == 0) return; if (!w.Hive.Ruin) { w.Hive.Has[b.Load] += b.Many; _hive.Delivered += b.Many; } b.Load = 0; b.Many = 0; b.Wait = 0; Do(ref b, Act.Walk);
+        SalvageDelivered(f.A); // v0.3.2 (v032-field, G10): one of our mines, carried home, is iron in the Hive now (BattleSim.War.Mines.cs)
     }
 }

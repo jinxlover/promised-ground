@@ -223,7 +223,7 @@ public sealed partial class BattleSim
     private void Clean(int i)
     {
         if ((uint)i < (uint)_walk.Length) _walk[i] = default; if ((uint)i < (uint)_onWire.Length) { _onWire[i] = 0; _onTrap[i] = 0; } if ((uint)i < (uint)_rush.Length) _rush[i] = 0; if ((uint)i < (uint)_tends.Length) _tends[i] = -1;
-        if ((uint)i < (uint)_fill.Length) _fill[i] = -1; // v0.3.1 (join): a Medbug's filling place is its old household's; StepChrisms finds it a new one
+        if ((uint)i < (uint)_fill.Length) _fill[i] = -1; if ((uint)i < (uint)_salvage.Length) _salvage[i] = 0; if ((uint)i < (uint)_onMine.Length) _onMine[i] = 0; /* v0.3.2 (v032-field): a mine fetched is let go (MineErrands frees its claim) */ // v0.3.1 (join): a Medbug's filling place is its old household's; StepChrisms finds it a new one
     }
 
     /// <summary>The place a bug left, with no corpse to take it: nobody there.</summary>

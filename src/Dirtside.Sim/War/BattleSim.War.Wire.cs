@@ -19,6 +19,8 @@ public sealed partial class BattleSim
 {
     /// <summary>The deeds on a piece (Fx.V): a bite, a lever, a big body's crossing, a ram, a dead body pressing, and (W at <see cref="FillDeed"/> and above) a Shield bug filling a stretch.</summary>
     private const ushort ByBite = 1, ByLever = 2, ByCrush = 3, ByRam = 4, ByPress = 5, ByBlast = 6, FillDeed = 0x8000;
+    /// <summary>v0.3.2 (v032-field, G10): a bug of weight treads on a mine; a Biter sniffs one out; a Biter has dug one loose (BattleSim.War.Mines.cs).</summary>
+    private const ushort ByStep = 7, ByFind = 8, ByLift = 9;
     /// <summary>The Psybug's choice at the wire, by nest: Round, Cut, Through.</summary>
     private const byte WireRound = 0, WireCut = 1, WireThrough = 2;
 
@@ -33,10 +35,11 @@ public sealed partial class BattleSim
     /// the Psybugs' choices, spotlight rushers and leftover carriers. One thread.</summary>
     private void StepDefences()
     {
-        if (_w is null) return; var bk = Book!; _w.Ways.Wire ??= this; NightNow(); Sized(); bk.PieceHash(_g.Half);
+        if (_w is null) return; var bk = Book!; _w.Ways.Wire ??= this; NightNow(); Sized(); MinesStep(bk); bk.PieceHash(_g.Half); // v0.3.2 (v032-field): the mines' reach and arrays (BattleSim.War.Mines.cs)
         if (_tick % 10 == 4) { FormPieces(bk); bk.PieceHash(_g.Half); WayChanges(bk); WireChoices(bk); }
         if (_tick % 40 == 14) Stretches(bk);
         if (_tick % ISimView.TicksPerSecond == 9) { Rushers(bk); LeftoverCarriers(); }
+        if (_tick % ISimView.TicksPerSecond == 16) MineErrands(bk); // v0.3.2 (v032-field, G10): Biters sent for found mines
         StepLights();
     }
 
@@ -47,17 +50,19 @@ public sealed partial class BattleSim
         if (_wireChoice.Length != _houses.Length) { _wireChoice = new byte[_houses.Length]; _wireFrom = new int[_houses.Length]; _wireMet = new int[_houses.Length]; _wireAble = new int[_houses.Length]; }
     }
 
-    private static bool Lined(Purpose p) => p is Purpose.Wire or Purpose.Traps;
+    private static bool Lined(Purpose p) => p is Purpose.Wire or Purpose.Traps or Purpose.Mines; // v0.3.2 (v032-field, G10): land mines are pieces too
     private bool Standing(DefenceBook bk, int p) => bk.State[p] is DefenceBook.Whole or DefenceBook.Hurt && bk.Line[p] >= 0;
-    private float PieceHpOf(byte kind) => MathF.Max(1, kind == DefenceBook.Wire ? Wd.PieceHp : Trd.PieceHp);
+    private float PieceHpOf(byte kind) => MathF.Max(1, kind == DefenceBook.Wire ? Wd.PieceHp : kind == DefenceBook.Mine ? Mnd.PieceHp : Trd.PieceHp);
+    /// <summary>The piece kind a line of that purpose is made of.</summary>
+    private static byte PieceKind(Purpose does) => does == Purpose.Wire ? DefenceBook.Wire : does == Purpose.Mines ? DefenceBook.Mine : DefenceBook.Trap;
 
     // ---- The book
 
     /// <summary>How many pieces a wire or trap line of that length has.</summary>
     private int PieceCount(Purpose does, float length)
     {
-        if (does == Purpose.Wire) return Math.Max(1, (int)MathF.Ceiling(length / MathF.Max(0.5f, Wd.Every) - 0.01f));
-        var n = Math.Max(1, (int)MathF.Ceiling(length / MathF.Max(0.5f, Trd.Every) - 0.01f)); var rows = Math.Clamp(Trd.Rows, 1, 6); var c = 0; for (var r = 0; r < rows; r++) c += r % 2 == 1 && n > 1 ? n - 1 : n; return c;
+        if (does == Purpose.Wire) return Math.Max(1, (int)MathF.Ceiling(length / MathF.Max(0.5f, Wd.Every) - 0.01f)); var mines = does == Purpose.Mines; // v0.3.2 (v032-field): mines in staggered rows as traps
+        var n = Math.Max(1, (int)MathF.Ceiling(length / MathF.Max(0.5f, mines ? Mnd.Every : Trd.Every) - 0.01f)); var rows = Math.Clamp(mines ? Mnd.Rows : Trd.Rows, 1, 6); var c = 0; for (var r = 0; r < rows; r++) c += r % 2 == 1 && n > 1 ? n - 1 : n; return c;
     }
 
     /// <summary>Pieces the book still has room for (counting the gaps a compaction would close). For the build bar's "Too much wire".</summary>
@@ -75,8 +80,8 @@ public sealed partial class BattleSim
         {
             var s = all[k]; var d = KindOf(s); if (!Lined(d.Does) || s.Long <= 0 || s.Side != Side.Humans) continue;
             if (bk.Owner[k] != s.Number) { if (s.Ruin || !MakePieces(bk, s, d.Does)) continue; }
-            if (s.Ruin) continue; var hp = PieceHpOf(d.Does == Purpose.Wire ? DefenceBook.Wire : DefenceBook.Trap);
-            for (var p = bk.First[k]; p < bk.First[k] + bk.Count[k]; p++) if (bk.State[p] == DefenceBook.Unlaid && (s.Built >= 1 || LaidAt(s, bk.At[p]))) { bk.State[p] = DefenceBook.Whole; bk.Hp[p] = hp; if (bk.Kind[p] == DefenceBook.Wire) WayChanged(bk, bk.X[p], bk.Z[p]); }
+            if (s.Ruin) continue; var hp = PieceHpOf(PieceKind(d.Does));
+            for (var p = bk.First[k]; p < bk.First[k] + bk.Count[k]; p++) if (bk.State[p] == DefenceBook.Unlaid && (s.Built >= 1 || LaidAt(s, bk.At[p]))) { bk.State[p] = DefenceBook.Whole; bk.Hp[p] = hp; bk.Found[p] = false; bk.Claim[p] = 0; if (bk.Kind[p] == DefenceBook.Wire) WayChanged(bk, bk.X[p], bk.Z[p]); }
         }
     }
 
@@ -84,14 +89,14 @@ public sealed partial class BattleSim
     private bool MakePieces(DefenceBook bk, Structure s, Purpose does)
     {
         var many = PieceCount(does, s.Long); if (!bk.Room(many, l => l < _w!.Buildings.Count && _w.Buildings[l].Number == bk.Owner[l] && !RuinGone(_w.Buildings[l]))) return false;
-        var k = s.Slot; var dir = Along(s); var right = new Vector2(dir.Y, -dir.X); var first = bk.N; var kind = does == Purpose.Wire ? DefenceBook.Wire : DefenceBook.Trap;
-        var every = MathF.Max(0.5f, does == Purpose.Wire ? Wd.Every : Trd.Every); var n = Math.Max(1, (int)MathF.Ceiling(s.Long / every - 0.01f)); var step = s.Long / n; var rows = does == Purpose.Wire ? 1 : Math.Clamp(Trd.Rows, 1, 6);
-        var gap = rows > 1 ? MathF.Max(0.5f, Trd.Half) * 1.2f / (rows - 1) : 0;
+        var k = s.Slot; var dir = Along(s); var right = new Vector2(dir.Y, -dir.X); var first = bk.N; var kind = PieceKind(does); var mines = does == Purpose.Mines; // v0.3.2 (v032-field): mines.every along, mines.rows rows mines.across apart
+        var every = MathF.Max(0.5f, does == Purpose.Wire ? Wd.Every : mines ? Mnd.Every : Trd.Every); var n = Math.Max(1, (int)MathF.Ceiling(s.Long / every - 0.01f)); var step = s.Long / n; var rows = does == Purpose.Wire ? 1 : Math.Clamp(mines ? Mnd.Rows : Trd.Rows, 1, 6);
+        var gap = rows > 1 ? mines ? MathF.Max(0.3f, Mnd.Across) : MathF.Max(0.5f, Trd.Half) * 1.2f / (rows - 1) : 0;
         for (var r = 0; r < rows; r++)
             for (var i = 0; i < n; i++)
             {
                 var odd = r % 2 == 1; if (odd && n > 1 && i == n - 1) continue; var t = (i + 0.5f + (odd && n > 1 ? 0.5f : 0)) * step; var p = bk.N++; var mid = LinePoint(s, t, 0); var off = right * ((r - (rows - 1) / 2f) * gap);
-                bk.Line[p] = k; bk.Kind[p] = kind; bk.State[p] = DefenceBook.Unlaid; bk.Row[p] = (byte)r; bk.X[p] = mid.X; bk.Z[p] = mid.Y; bk.DX[p] = dir.X; bk.DZ[p] = dir.Y; bk.Len[p] = step; bk.At[p] = t; bk.OffX[p] = off.X; bk.OffZ[p] = off.Y; bk.Hp[p] = 0;
+                bk.Line[p] = k; bk.Kind[p] = kind; bk.State[p] = DefenceBook.Unlaid; bk.Row[p] = (byte)r; bk.X[p] = mid.X; bk.Z[p] = mid.Y; bk.DX[p] = dir.X; bk.DZ[p] = dir.Y; bk.Len[p] = step; bk.At[p] = t; bk.OffX[p] = off.X; bk.OffZ[p] = off.Y; bk.Hp[p] = 0; bk.Found[p] = false; bk.Claim[p] = 0;
             }
         bk.First[k] = first; bk.Count[k] = bk.N - first; bk.Owner[k] = s.Number; bk.Version++; return true;
     }
@@ -144,6 +149,7 @@ public sealed partial class BattleSim
         {
             slow = MathF.Min(slow, Math.Clamp(Trd.Slow, 0, 1)); if (b.Kind == BierKind && _onTrap[i] != trap + 1) { ref var f = ref fx.Add(FxKind.Wall, i); f.W = (ushort)(trap + 1); f.V = ByRam; f.Q = Trd.Ram; f.X = b.X; f.Z = b.Z; f.At = 0.5f; } // the Tunnel bug rams it
         }
+        if (b.Side == Side.Bugs && (uint)i < (uint)_onMine.Length) MineUnderfoot(i, ref b, bk, fx); // v0.3.2 (v032-field, G10): a mine trodden on or sniffed out (BattleSim.War.Mines.cs)
         _onWire[i] = wire + 1; _onTrap[i] = trap + 1; return slow;
     }
 
@@ -153,7 +159,9 @@ public sealed partial class BattleSim
     private void PieceStruck(in Fx f)
     {
         if (_def is not { } bk) return; if (f.W >= FillDeed) { FillWork((int)f.P, f.W - FillDeed, f.Q, f.A); return; }
-        var p = f.W - 1; if ((uint)p >= (uint)bk.N || !Standing(bk, p)) return; if (f.V == ByBite || f.V == ByLever) { var armour = KindOf(_w!.Buildings[bk.Line[p]]).Armour; HurtPiece(bk, p, f.Q * Math.Clamp(0.55f + (f.Y - armour) * 0.25f, 0.02f, 1), f.V, f.A); return; } // teeth against its armour
+        var p = f.W - 1; if ((uint)p >= (uint)bk.N || !Standing(bk, p)) return;
+        if (f.V is ByStep or ByFind or ByLift) { MineDeed(bk, p, f); return; } // v0.3.2 (v032-field, G10): BattleSim.War.Mines.cs
+        if (f.V == ByBite || f.V == ByLever) { var armour = KindOf(_w!.Buildings[bk.Line[p]]).Armour; HurtPiece(bk, p, f.Q * Math.Clamp(0.55f + (f.Y - armour) * 0.25f, 0.02f, 1), f.V, f.A); return; } // teeth against its armour
         HurtPiece(bk, p, f.Q, f.V, f.A);
     }
 
@@ -161,9 +169,10 @@ public sealed partial class BattleSim
     /// and a trap thrown aside; the line's health follows its pieces, and a line with no piece left standing is a ruin. One thread.</summary>
     private void HurtPiece(DefenceBook bk, int p, float damage, ushort by, int from)
     {
-        if (!Standing(bk, p) || damage <= 0) return; var wire = bk.Kind[p] == DefenceBook.Wire; var times = by switch { ByBite => wire ? Wd.Bite : 1, ByLever => wire ? 1 : Trd.Lever, ByBlast => wire ? Wd.VsBlast : Trd.VsBlast, _ => 1 };
+        if (!Standing(bk, p) || damage <= 0) return; var wire = bk.Kind[p] == DefenceBook.Wire; var mine = bk.Kind[p] == DefenceBook.Mine; if (mine && _mineBurst) return; // v0.3.2 (v032-field): a mine's own burst never sets off or breaks the next (the belt is staggered for it)
+        var times = by switch { ByBite => wire ? Wd.Bite : 1, ByLever => wire ? 1 : Trd.Lever, ByBlast => wire ? Wd.VsBlast : mine ? Mnd.VsBlast : Trd.VsBlast, _ => 1 };
         bk.Hp[p] -= damage * MathF.Max(0, times); var full = PieceHpOf(bk.Kind[p]); var s = _w!.Buildings[bk.Line[p]];
-        if (bk.Hp[p] <= 0) { bk.Hp[p] = 0; bk.State[p] = wire ? by is ByCrush or ByPress ? DefenceBook.Flat : DefenceBook.Cut : DefenceBook.Thrown; if (wire) WayChanged(bk, bk.X[p], bk.Z[p]); }
+        if (bk.Hp[p] <= 0) { bk.Hp[p] = 0; bk.State[p] = mine ? DefenceBook.Blown : wire ? by is ByCrush or ByPress ? DefenceBook.Flat : DefenceBook.Cut : DefenceBook.Thrown; if (mine) { bk.Found[p] = false; bk.Claim[p] = 0; } if (wire) WayChanged(bk, bk.X[p], bk.Z[p]); } // a shelled mine breaks quietly: no blast inside a blast
         else if (bk.Hp[p] < full * 0.5f) bk.State[p] = DefenceBook.Hurt;
         if ((uint)from < (uint)_b.Length && _b[from].Side == Side.Bugs) { if (_tick - s.HurtAt > 600) Lost(); s.HurtAt = _tick; Fought(bk.X[p], bk.Z[p]); }
         LineHealth(bk, s);
@@ -186,7 +195,7 @@ public sealed partial class BattleSim
             for (var p = bk.First[k]; p < bk.First[k] + bk.Count[k] && give > 0; p++)
             {
                 if (bk.State[p] == DefenceBook.Unlaid || bk.Hp[p] >= full || pass == 0 && Standing(bk, p)) continue; var add = MathF.Min(give, full - bk.Hp[p]); bk.Hp[p] += add; give -= add;
-                if (!Standing(bk, p) && bk.Hp[p] >= full * 0.5f) { bk.State[p] = DefenceBook.Whole; if (bk.Kind[p] == DefenceBook.Wire) WayChanged(bk, bk.X[p], bk.Z[p]); } else if (Standing(bk, p)) bk.State[p] = bk.Hp[p] < full * 0.5f ? DefenceBook.Hurt : DefenceBook.Whole;
+                if (!Standing(bk, p) && bk.Hp[p] >= full * 0.5f) { bk.State[p] = DefenceBook.Whole; bk.Found[p] = false; bk.Claim[p] = 0; /* v0.3.2 (v032-field): a mine laid again is hidden again */ if (bk.Kind[p] == DefenceBook.Wire) WayChanged(bk, bk.X[p], bk.Z[p]); } else if (Standing(bk, p)) bk.State[p] = bk.Hp[p] < full * 0.5f ? DefenceBook.Hurt : DefenceBook.Whole;
             }
         LineHealth(bk, s); return true;
     }
@@ -412,8 +421,15 @@ public sealed partial class BattleSim
         if (_w is null || _def is not { } bk) return 0; var n = 0; var all = _w.Buildings;
         for (var p = 0; p < bk.N && n < into.Length; p++)
         {
-            var k = bk.Line[p]; if (k < 0 || bk.State[p] == DefenceBook.Unlaid || (uint)k >= (uint)all.Count || all[k].Number != bk.Owner[k]) continue; var s = all[k]; if (!KnownToViewer(s) && !ShowAllNow) continue; /* v0.2.1: what the viewer's side has seen */
-            into[n++] = new PieceView(s.Number, bk.Kind[p], bk.X[p] + bk.OffX[p], bk.Z[p] + bk.OffZ[p], MathF.Atan2(bk.DX[p], bk.DZ[p]), s.Ruin && Standing(bk, p) ? DefenceBook.Cut : bk.State[p]);
+            var k = bk.Line[p]; if (k < 0 || bk.State[p] == DefenceBook.Unlaid || (uint)k >= (uint)all.Count || all[k].Number != bk.Owner[k]) continue; var s = all[k];
+            var state = s.Ruin && Standing(bk, p) ? bk.Kind[p] == DefenceBook.Mine ? DefenceBook.Blown : DefenceBook.Cut : bk.State[p];
+            if (bk.Kind[p] == DefenceBook.Mine) // v0.3.2 (v032-field, G10): the bugs' eyes see only the mines they found (live); ours see every one and its state
+            {
+                var found = Standing(bk, p) && !s.Ruin && bk.Found[p]; if (found) state = DefenceBook.FoundView;
+                if (Viewer != s.Side && !ShowAllNow) { if (!found) continue; }
+            }
+            else if (!KnownToViewer(s) && !ShowAllNow) continue; /* v0.2.1: what the viewer's side has seen */
+            into[n++] = new PieceView(s.Number, bk.Kind[p], bk.X[p] + bk.OffX[p], bk.Z[p] + bk.OffZ[p], MathF.Atan2(bk.DX[p], bk.DZ[p]), state);
         }
         return n;
     }

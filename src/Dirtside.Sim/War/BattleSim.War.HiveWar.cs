@@ -23,7 +23,7 @@ public sealed partial class BattleSim
             var c = CircleAt(x, z); if (c < 0 || e.Men[s] == 0 && (c != 0 || m.Mind.Men[s] == 0)) continue; e.Men[s] = 0; e.At[s] = _tick; e.By[s] = c; if (c == 0) ToMind(s);
         }
         for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone || !q.BugsNear(q.At(b.X, b.Z))) continue; var seer = SeerOf(b.X, b.Z); if (seer < 0) continue; Spotted(b.X, b.Z, 1, b.Role == Role.Driver, StampOf(_houses[seer])); }
-        foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !q.BugsNear(q.At(s.X, s.Z))) continue; var seer = SeerOf(s.X, s.Z, MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep)); if (seer >= 0) Know(s, StampOf(_houses[seer])); }
+        foreach (var s in w.Buildings) { if (s.Side != Side.Humans || KindOf(s).Does == Purpose.Mines /* v0.3.2 (v032-field, G10): the Hive never knows a belt */ || !q.BugsNear(q.At(s.X, s.Z))) continue; var seer = SeerOf(s.X, s.Z, MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep)); if (seer >= 0) Know(s, StampOf(_houses[seer])); }
         // A building of theirs hurt: the threat is marked on its place (where the nearest of ours is, within hive.hear), as a sting is. What its bugs then see, they learn.
         foreach (var s in w.Buildings)
         {

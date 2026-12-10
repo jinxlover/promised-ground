@@ -11,10 +11,13 @@ internal sealed class DefenceBook
 {
     public const int MostPieces = 16384, Places = WarState.Most;
     /// <summary>Piece kinds.</summary>
-    public const byte Wire = 1, Trap = 2;
+    public const byte Wire = 1, Trap = 2, Mine = 3; // v0.3.2 (v032-field, G10): a land mine
     /// <summary>Piece states. Laid 0: not built yet. Whole and Hurt stand (they slow and hurt). Cut (wire cut by teeth or blown), Flat (wire pressed down by weight or bodies) and
     /// Thrown (a trap levered or rammed aside) are gaps. 255: the line is gone.</summary>
     public const byte Unlaid = 0, Whole = 1, Hurt = 2, Cut = 3, Flat = 4, Thrown = 5;
+    /// <summary>v0.3.2 (v032-field, G10): a mine gone off or broken by a blast (Blown), or dug out by a Biter and carried off (Lifted): an empty hole until Engineers mend the belt.
+    /// Found (the view's state 8) is not a state: it is <see cref="Found"/> on a Whole or Hurt mine.</summary>
+    public const byte Blown = 6, Lifted = 7, FoundView = 8;
 
     // ---- Pieces
     /// <summary>The building's place in WarState.Buildings each piece belongs to (-1: free).</summary>
@@ -24,6 +27,13 @@ internal sealed class DefenceBook
     /// and where it is drawn (a trap's row stands off the axis by OffX, OffZ).</summary>
     public readonly float[] X = new float[MostPieces], Z = new float[MostPieces], DX = new float[MostPieces], DZ = new float[MostPieces], Len = new float[MostPieces], At = new float[MostPieces],
         OffX = new float[MostPieces], OffZ = new float[MostPieces], Hp = new float[MostPieces];
+    /// <summary>v0.3.2 (v032-field, G10), mines only: Found, the bugs know where it lies (a Biter sniffed it, or one of its belt went off near it); Claim, the Biter sent to dig it out
+    /// (its body Id + 1; 0 none). Arrays may be missing in an older save: <see cref="MinesReady"/>.</summary>
+    public bool[] Found = new bool[MostPieces]; public int[] Claim = new int[MostPieces];
+    /// <summary>v0.3.2 (v032-field): a mine is hashed this far round (a Biter sniffs it from there; mines.sniff), set by the war before hashing.</summary>
+    [Save.Made("set from the numbers each step")] public float MineReach = 2.5f;
+    /// <summary>The mine arrays are there (an older save made without them gets them now). One thread.</summary>
+    public void MinesReady() { if (Found is null || Found.Length != MostPieces) Found = new bool[MostPieces]; if (Claim is null || Claim.Length != MostPieces) Claim = new int[MostPieces]; }
     /// <summary>The pieces in use run from 0 to N (gaps where a line was taken away); Version changes when lines come or go (the hash is made again).</summary>
     public int N, Version;
 
@@ -68,7 +78,7 @@ internal sealed class DefenceBook
         if (_hashFor == Version && _keys is not null && _half == half) return; _half = half; _side = (int)MathF.Ceiling(2 * half / Cell); _keys ??= new int[HashSize]; _vals ??= new short[HashSize]; Array.Fill(_keys, -1); _hashFor = Version;
         var used = 0; for (var p = 0; p < N; p++)
         {
-            if (Line[p] < 0) continue; var reach = Kind[p] == Trap ? 3.5f : 2f; float hx = MathF.Abs(DX[p]) * Len[p] * 0.5f + reach + MathF.Abs(OffX[p]), hz = MathF.Abs(DZ[p]) * Len[p] * 0.5f + reach + MathF.Abs(OffZ[p]);
+            if (Line[p] < 0) continue; var reach = Kind[p] == Trap ? 3.5f : Kind[p] == Mine ? MathF.Max(1, MineReach) : 2f; /* v0.3.2 (v032-field): a mine as far as a Biter sniffs */ float hx = MathF.Abs(DX[p]) * Len[p] * 0.5f + reach + MathF.Abs(OffX[p]), hz = MathF.Abs(DZ[p]) * Len[p] * 0.5f + reach + MathF.Abs(OffZ[p]);
             int i0 = (int)MathF.Floor((X[p] - hx + half) / Cell), i1 = (int)MathF.Floor((X[p] + hx + half) / Cell), j0 = (int)MathF.Floor((Z[p] - hz + half) / Cell), j1 = (int)MathF.Floor((Z[p] + hz + half) / Cell);
             for (var j = Math.Max(0, j0); j <= Math.Min(_side - 1, j1); j++) for (var i = Math.Max(0, i0); i <= Math.Min(_side - 1, i1); i++)
             {
@@ -98,7 +108,7 @@ internal sealed class DefenceBook
         var to = 0; for (var p = 0; p < N; p++)
         {
             var l = Line[p]; if (l < 0 || !standing(l)) { continue; }
-            if (to != p) { Line[to] = l; Kind[to] = Kind[p]; State[to] = State[p]; Row[to] = Row[p]; X[to] = X[p]; Z[to] = Z[p]; DX[to] = DX[p]; DZ[to] = DZ[p]; Len[to] = Len[p]; At[to] = At[p]; OffX[to] = OffX[p]; OffZ[to] = OffZ[p]; Hp[to] = Hp[p]; }
+            if (to != p) { Line[to] = l; Kind[to] = Kind[p]; State[to] = State[p]; Row[to] = Row[p]; X[to] = X[p]; Z[to] = Z[p]; DX[to] = DX[p]; DZ[to] = DZ[p]; Len[to] = Len[p]; At[to] = At[p]; OffX[to] = OffX[p]; OffZ[to] = OffZ[p]; Hp[to] = Hp[p]; Found[to] = Found[p]; Claim[to] = Claim[p]; }
             if (p == First[l]) First[l] = to; to++;
         }
         for (var p = to; p < N; p++) Line[p] = -1; for (var l = 0; l < Places; l++) if (Owner[l] != 0 && !standing(l)) { Owner[l] = 0; Count[l] = 0; } N = to; Version++;
@@ -122,5 +132,5 @@ internal sealed class DefenceBook
     }
 
     /// <summary>A line's pieces are let go (the line is gone or its place is someone else's now). One thread.</summary>
-    public void Free(int place) { if (Owner[place] == 0) return; for (var p = First[place]; p < First[place] + Count[place] && p < N; p++) Line[p] = -1; Owner[place] = 0; Count[place] = 0; Version++; }
+    public void Free(int place) { if (Owner[place] == 0) return; for (var p = First[place]; p < First[place] + Count[place] && p < N; p++) { Line[p] = -1; Found[p] = false; Claim[p] = 0; } Owner[place] = 0; Count[place] = 0; Version++; }
 }
