@@ -178,3 +178,17 @@ You run these; agents don't run the game. Each one is a single run under 15 minu
 7. **After each step in section 3**, rerun run 1 and compare the card and processor lines. It confirms each estimate before the next step.
 
 Clean-up for whoever finishes the measuring: the probe worktree `E:/Dirtside-data/wt/perf-probe` holds a 1.6 GB copy of `assets/volumes`. Remove the worktree when the measuring is done (command in `PLAN.md`). Keep branch `perf/probe` if its timers go into the fixes build.
+
+## 5. Done in v0.3.3 (track v033-perf)
+
+Built, not measured (agents may not run the game for v0.3.3). The owner's one measuring run is in `docs/reports/v033-perf.md`.
+
+- **3a, smoke light.** At most `planet.json look.frames.relight` (4) light grids redone a frame; new clouds first, biggest first, `relightNew` (2) of them on top. A new cloud left without light waits a frame unseen.
+- **3b, depth blur.** Gathered at half size (depth: the farthest of each 2x2); a full-size step keeps every in-focus pixel exactly as before and mixes the blur in where it is wider.
+- **2d, far ground.** On a card with `VK_KHR_fragment_shading_rate`, the land is shaded once per 2x2 pixels where a pixel covers at least `look.frames.groundCoarse` (0.2) m of ground. Only the land; the card decides, not the player. `--pretend norate` takes the old way.
+- **4a, 2x and 4x.** The frame's ticks are stepped together beside the card and shown to the picture, sound and parts once (as fast time). Each picture tick knows how many ticks it covers, so clips, falls, blood, dust and wheel springs keep pace.
+- **4b, gore.** The body table is kept between ticks instead of cleared each tick; stains of ticks shown together are laid on time; the gore's tick is split into parts on its line.
+- **4c, ray meshes.** Every kind a body is drawn as gets its ray meshes while the battle loads, not mid-battle.
+- **The ragdolls' physics** (found in v0.3.3 research) runs on its own thread beside the card; the crowd's line says how long it took and how long the frame waited.
+- **Rules scans** (found in v0.3.3 research): Biters sent for found mines, labourers sent to carry, and close-sight stamps now look at far less, with the same answers.
+- **Not done:** 3c (it changes how "high" looks), 2e (waits for the measuring run).
