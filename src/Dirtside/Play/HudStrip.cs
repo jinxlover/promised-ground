@@ -21,7 +21,7 @@ public sealed class HudStrip
     /// Tip: lines shown when the mouse rests on it.</summary>
     public readonly record struct Count(string Label, string Short, int Number, bool Glow = false, string? Text = null, string Icon = "", string Tip = "", bool Warn = false);
 
-    private sealed class Cell { public Good Good; public string Name = "", Amount = "", Rate = "", Tip = "", Call = "", Icon = ""; public Vector4 Square, RateInk; public float Fill; public int Ready = -1, Most = -1; public float In = float.NaN, Out = float.NaN; public bool Low; }
+    private sealed class Cell { public Good Good; public string Name = "", Amount = "", Rate = "", Tip = "", Call = "", Icon = ""; public Vector4 Square, RateInk; public float Fill; public int Ready = -1, Most = -1; public float In = float.NaN, Out = float.NaN; public bool Low, Full; }
     private static Vector4 Green => Palette.Good; private static Vector4 Amber => Palette.Warn; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
     private const float Gap = 7, CountGap = 12, PauseWide = 52, SpeedWide = 34, MenuWide = 48; // Gap: what the interface leaves between things on one line
     private readonly Cell[] _cells = new Cell[10]; private int _cellsN; private readonly StockNow[] _stock = new StockNow[16]; private long _asked = -1000;
@@ -55,6 +55,7 @@ public sealed class HudStrip
         var sec = (int)Math.Max(0, time); if (sec != _clockAt) { _clockAt = sec; _clock = string.Create(CultureInfo.InvariantCulture, $"{sec / 60:00}:{sec % 60:00}"); }
         var showFps = fps >= 0; if (showFps && (int)fps != _fpsAt) { _fpsAt = (int)fps; _fps = Num(Math.Max(0, _fpsAt)) + " fps"; }
         var roomSlot = M("/9.9k", small); var rateSlot = M("+99.9", small); var numberSlot = M("9999", strip);
+        if (_fullFor != _fullWord) { _fullFor = _fullWord; var w = M(_fullWord, small); _fullSize = w > rateSlot ? small * rateSlot / w : small; } // v0.3.3 (v033-playtest): a longer word is drawn smaller to keep to the rate's slot
         // v0.1.2 (night W1, board q18: the dial ON the top bar): a war leaves room for the sun and moon dial just before the clock (DayDial draws it there).
         DayDial.Slot = default; var dialW = war is { AtWar: true } ? MathF.Max(8, bar - 2) + CountGap * 0.5f : 0;
         var clockW = M("00:00", strip) + CountGap + dialW; var fpsW = showFps ? M("999 fps", small) + CountGap : 0; var level = 0; float cellW = 0, countsW = 0; var cellsShown = _cellsN; var countsShown = counts.Length;
@@ -84,7 +85,8 @@ public sealed class HudStrip
                 else { ui.Box(new Vector2(x - 1, (bar - icon) / 2 - 1), new Vector2(icon + 2), Ui.Bone with { W = UiStyle.TopPlate }, 3); ui.Icon(c.Icon, new Vector2(x, (bar - icon) / 2), icon, new Vector4(UiStyle.TopBright, UiStyle.TopBright, UiStyle.TopBright, 1)); } // v0.1.1b (note 28): brighter, on a faint light plate
                 x += icon + 4;
                 ui.TextAt(new Vector2(x + UiStyle.AmountSlot - M(c.Amount, strip), ink), c.Amount, Ui.Bone, strip); x += UiStyle.AmountSlot + 2; // right-aligned in its slot, so it doesn't jiggle
-                if (level < 1 && c.Rate != "") ui.TextAt(new Vector2(x, inkSmall), c.Rate, c.RateInk, small);
+                if (level < 1 && c.Full) ui.TextAt(new Vector2(x, inkSmall), _fullWord, Ui.Bone, _fullSize); // v0.3.3 (v033-playtest, P8): a store at its most says so in the rate's place, plainly (no pulse, no sound)
+                else if (level < 1 && c.Rate != "") ui.TextAt(new Vector2(x, inkSmall), c.Rate, c.RateInk, small);
                 if (c.Fill > 0) ui.Box(new Vector2(at.X, bar - UiStyle.Edge - UiStyle.FillLine), new Vector2(cellW * MathF.Min(1, c.Fill), UiStyle.FillLine), c.Fill >= UiStyle.FullAt ? Ui.Orange : Ui.Bone with { W = UiStyle.FillAlpha });
                 if (c.Low) { var beat = MathF.Max(0.2f, InterfaceData.Now.LowStock.Pulse); var glow = 0.5f + 0.5f * MathF.Cos((float)(time % beat) / beat * MathF.Tau); ui.Box(new Vector2(at.X, 1), new Vector2(cellW, bar - 2), Amber with { W = 0.12f + 0.28f * glow }, 3); } // v0.1.2 (ui-build W4; B13 gap 52): falling, under five minutes left: it pulses (no sound)
             }
@@ -127,7 +129,7 @@ public sealed class HudStrip
     private void Refresh(IWar war)
     {
         if (war.Tick - _asked < 10 && war.Tick >= _asked) return; _asked = war.Tick;
-        var side = BugUi.Playing(war) ? Side.Bugs : Side.Humans; if (side != _side) { _side = side; foreach (var c in _cells) c.Name = ""; } // v0.2.1 (v021-bugui): the side the person plays; its words anew
+        var side = BugUi.Playing(war) ? Side.Bugs : Side.Humans; if (side != _side) { _side = side; foreach (var c in _cells) { c.Name = ""; c.Most = -1; } _fullWord = side == Side.Bugs ? BugUi.Word("strip.full", "full") : "full"; } // v0.2.1 (v021-bugui): the side the person plays; its words anew
         var n = war.CopyStocks(side, _stock); _cellsN = 0;
         if (side == Side.Bugs) { foreach (var g in BugGoods) Put(war, Find(n, g)); return; } // the Hive's stores: iron, copper, coal and sap
         foreach (var g in UiStyle.Goods) Put(war, Find(n, g));
@@ -137,17 +139,19 @@ public sealed class HudStrip
     }
     /// <summary>v0.2.1 (v021-bugui): what the Hive keeps, in a war played as the bugs.</summary>
     private static readonly Good[] BugGoods = [Good.Iron, Good.Copper, Good.Coal, Good.Food]; private Side _side = Side.Humans;
+    /// <summary>v0.3.3 (v033-playtest, P8): the word for a full store ("full"; the bug player's from bug_names.json strip.full), and the size it is drawn at.</summary>
+    private string _fullWord = "full"; private string? _fullFor; private float _fullSize = UiStyle.TextSmall;
     private StockNow Find(int n, Good g) { for (var i = 0; i < n; i++) if (_stock[i].Good == g) return _stock[i]; return new StockNow(g, 0, 0, 0); }
 
     private void Put(IWar war, in StockNow s)
     {
         if (_cellsN == _cells.Length) return; var c = _cells[_cellsN++]; var ready = Math.Max(0, s.Ready); if (c.Good == s.Good && c.Ready == ready && c.Most == s.Most && c.In == s.In && c.Out == s.Out && c.Name != "") return;
         if (c.Good != s.Good || c.Name == "") { c.Good = s.Good; c.Name = _side == Side.Bugs ? BugUi.Good(war, s.Good) : war.NameOf(s.Good); var look = WarLook.Of(s.Good); c.Square = new Vector4(look, 1); c.Call = "strip." + c.Name.ToLowerInvariant(); c.Icon = CostCard.SmallIconOf(s.Good); }
-        c.Ready = ready; c.Most = s.Most; c.In = s.In; c.Out = s.Out; c.Amount = Num(ready); c.Fill = s.Most > 0 ? ready / (float)s.Most : 0;
+        c.Ready = ready; c.Most = s.Most; c.In = s.In; c.Out = s.Out; c.Amount = Num(ready); c.Fill = s.Most > 0 ? ready / (float)s.Most : 0; c.Full = s.Most > 0 && ready >= s.Most;
         var net = s.In - s.Out; c.Rate = s.In == 0 && s.Out == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{(net >= 0 ? "+" : "")}{net:0.#}");
         c.Low = net < 0 && ready < -net * MathF.Max(0, InterfaceData.Now.LowStock.Minutes); c.RateInk = net >= 0 ? Green : c.Low ? Amber : Ui.Dim; // amber: it falls, and less than five minutes are left (interface.json lowStock.minutes)
         var other = Math.Max(0, s.Has - ready);
-        c.Tip = string.Create(CultureInfo.InvariantCulture, $"{c.Name}\n{ready:N0} / {s.Most:N0}{(other > 0 ? $", {other:N0} more at mines, farms and works" : "")}\n{s.In:0.#} in, {s.Out:0.#} out a minute"); // v0.1.1b (note 28): the name alone on its first line
+        c.Tip = string.Create(CultureInfo.InvariantCulture, $"{c.Name}\n{ready:N0} / {s.Most:N0}{(c.Full ? ", " + _fullWord : "")}{(other > 0 ? $", {other:N0} more at mines, farms and works" : "")}\n{s.In:0.#} in, {s.Out:0.#} out a minute"); // v0.1.1b (note 28): the name alone on its first line
     }
 
 }

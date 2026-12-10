@@ -130,8 +130,9 @@ public sealed class SmallMapLook { public float Size { get; init; } = 264; publi
     /// <summary>v0.3.2 (contract; v032-playtest, item 3): least half-sizes (points) of our units, our vehicles and known nests on the small map; the view box's two line widths (dark edge, white
     /// line); FightHalf: seconds of war in which a fight mark halves (item 7e).</summary>
     public float Unit { get; init; } = 2.6f; public float Vehicle { get; init; } = 3.4f; public float Nest { get; init; } = 4; public float[] View { get; init; } = [4.6f, 2.4f]; public float FightHalf { get; init; } = 20;
-    /// <summary>v0.3.3 (contract; v033-playtest, P4): metres the small map shows round the view when a war opens; the closest its wheel goes (out to the whole planet).</summary>
-    public float Across { get; init; } = 4000; public float Nearest { get; init; } = 1000; }
+    /// <summary>v0.3.3 (contract; v033-playtest, P4): metres the small map shows round the view when a war opens; the closest its wheel goes (out to the whole planet);
+    /// ViewShare (review): it never shows less than the camera's view width times this.</summary>
+    public float Across { get; init; } = 4000; public float Nearest { get; init; } = 1000; public float ViewShare { get; init; } = 2; }
 
 /// <summary>v0.1.1 (owed-window): cargo trucks sent together stand Gap metres apart, side by side across the way.</summary>
 public sealed class TrucksLook { public float Gap { get; init; } = 9; }

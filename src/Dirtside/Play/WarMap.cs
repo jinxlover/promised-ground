@@ -23,7 +23,7 @@ public sealed partial class WarMap : IPlayPart
     /// <summary>The frame and plates: the panels' glass (interface.json style), a little more solid so the map's words read.</summary>
     private static readonly Vector4 Frame = UiStyle.Glass with { W = MathF.Max(UiStyle.Glass.W, UiStyle.Tip) }, Hairline = Bone with { W = UiStyle.EdgeAlpha };
     private static readonly int[] Measures = [100, 200, 500, 1000, 2000, 5000, 10000]; private readonly Vector2[] _ends = new Vector2[4];
-    private int _times = 1; private Vector2 _look; private bool _open, _looking, _pan; private float _now, _metres = 60; private Vector2 _mid, _mouse, _pressed; private Vector2 _at, _size; private float _scale; private Vector2 _window = new(1700, 950);
+    private float _viewWide; /* v0.3.3 (v033-playtest, review): the camera's view width, so the small map never shows less than the view */ private float _across = -1; /* v0.3.3 (v033-playtest, P4): metres the small map shows across, round the view (interface.json smallMap.across when the war opens; the wheel halves or doubles it) */ private Vector2 _look; private bool _open, _looking, _pan; private float _now, _metres = 60; private Vector2 _mid, _mouse, _pressed; private Vector2 _at, _size; private float _scale; private Vector2 _window = new(1700, 950);
 
     public string Name => "Map";
     public int Order => 20;
@@ -44,7 +44,7 @@ public sealed partial class WarMap : IPlayPart
     {
         if (c.Sight is not { } s) return; Little = MathF.Max(120, Look.Size * (c.Prefs?.SmallMapShare ?? 1)); _layers = c.Prefs?.MapLayers ?? MapLayer.All; _now += input.Dt; _mouse = input.Mouse; if (!input.Ctrl && !input.Alt && !c.BarOpen && input.Take(c.Map["map"])) Open(c, s, !_open); if (_open && input.Pressed.Contains("Escape")) { input.Take("Escape"); _open = false; }
         if (c.ResearchOpen && !_open) return; // v0.1.8 (ui, item 13): the small map is hidden under the open research tree
-        _look = c.At; Lay(s); if (Rtsui(c, input)) return; if (!input.LeftDown) _looking = false; if (!input.MiddleDown) _pan = false; var over = !input.OverPanel && In(input.Mouse, _at, _size); if (input.LeftReleased && _open && over && _pressed.X > 0 && Vector2.Distance(_pressed, input.Mouse) < 7) { c.Go(OnMap(input.Mouse), MathF.Min(c.Camera.ViewWidthMetres, 900)); _open = false; _pressed = default; input.LeftReleased = false; input.LeftDown = false; input.OverPanel = true; return; }
+        _look = c.At; _viewWide = c.Camera.ViewWidthMetres; Lay(s); if (Rtsui(c, input)) return; if (!input.LeftDown) _looking = false; if (!input.MiddleDown) _pan = false; var over = !input.OverPanel && In(input.Mouse, _at, _size); if (input.LeftReleased && _open && over && _pressed.X > 0 && Vector2.Distance(_pressed, input.Mouse) < 7) { c.Go(OnMap(input.Mouse), MathF.Min(c.Camera.ViewWidthMetres, 900)); _open = false; _pressed = default; input.LeftReleased = false; input.LeftDown = false; input.OverPanel = true; return; }
         if (!over && !_looking && !_pan && !(_open && !input.OverPanel)) return;
         if (_open)
         {
@@ -53,7 +53,7 @@ public sealed partial class WarMap : IPlayPart
             if (input.LeftPressed && over) _pressed = input.Mouse; if (input.LeftDown && _pressed.X > 0 && input.MouseMoved != default && (_pan || Vector2.Distance(_pressed, input.Mouse) >= 7)) { _mid -= input.MouseMoved * _scale; _pan = true; } if (!input.LeftDown) _pressed = default;
             var room = Math.Max(0, (float)s.Half - _size.Y * _scale / 2); var wide = Math.Max(0, (float)s.Half - _size.X * _scale / 2); _mid = new Vector2(Math.Clamp(_mid.X, -wide, wide), Math.Clamp(_mid.Y, -room, room));
         }
-        else { if (input.Wheel != 0 && over) _times = Math.Clamp(input.Wheel > 0 ? _times * 2 : _times / 2, 1, 16); if (input.LeftPressed) _looking = true; if (_looking) { var to = OnMap(input.Mouse); var h = (float)s.Half; to = Vector2.Clamp(to, new(-h), new(h)); c.Jump(to, 0); } } // v0.1.1 (note 17): at once, ending a glide or following
+        else { if (input.Wheel != 0 && over) _across = Span(input.Wheel > 0 ? _across / 2 : Shown(s) * 2, s); /* v0.3.3 (v033-playtest, P4): wheel up closer (to smallMap.nearest), down wider (to the whole planet) */ if (input.LeftPressed) _looking = true; if (_looking) { var to = OnMap(input.Mouse); var h = (float)s.Half; to = Vector2.Clamp(to, new(-h), new(h)); c.Jump(to, 0); } } // v0.1.1 (note 17): at once, ending a glide or following
         if (input.RightPressed && over) { var to = OnMap(input.Mouse); if (c.Send is { } send && send(to, input)) { _sent = to; _sentAt = _now; } }
         // Nothing here is meant for the ground behind it.
         input.LeftPressed = input.RightPressed = false; input.LeftReleased = input.RightReleased = false; input.Wheel = 0; input.OverPanel = true; input.LeftDown = false;
@@ -106,17 +106,25 @@ public sealed partial class WarMap : IPlayPart
 
     private void Lay(WarSight s)
     {
-        if (!_open) { _at = LittleAt; _size = new Vector2(Little); _scale = (float)(2 * s.Half) / Little / _times; var room = (float)s.Half * (1 - 1f / _times); _mid = _times == 1 ? default : Vector2.Clamp(_looking ? _mid : _look, new(-room), new(room)); return; }
+        if (!_open) { _at = LittleAt; _size = new Vector2(Little); if (_across < 0) _across = Look.Across; var span = Shown(s); _scale = span / Little; var room = (float)s.Half - span / 2; _mid = room <= 0 ? default : Vector2.Clamp(_looking ? _mid : _look, new(-room), new(room)); return; } // v0.3.3 (v033-playtest, P4): a few km round the view, not the whole planet (the base was a dot under the view box)
         _at = new Vector2(20, 44); _size = _window - new Vector2(40, 142); _metres = MathF.Min(_metres, (float)s.Half * 2 / _size.Y); _scale = _metres;
     }
+
+    /// <summary>v0.3.3 (v033-playtest, P4): the small map's span kept between smallMap.nearest and the whole planet.</summary>
+    private static float Span(float across, WarSight s) { var all = 2 * (float)s.Half; return MathF.Min(MathF.Max(across, MathF.Min(Look.Nearest, all)), all); }
+    /// <summary>v0.3.3 (v033-playtest, review): what the small map shows: its wheel's span, but never less than the camera's view width times smallMap.viewShare, so the view box stays in it when zoomed far out.</summary>
+    private float Shown(WarSight s) => Span(MathF.Max(_across, _viewWide * Look.ViewShare), s);
+    private float _spanFor = -1; private string _spanWords = "";
+    /// <summary>v0.3.3 (v033-playtest, P4): how much the small map shows, under its frame at the left ("4 km", "500 m"); made only when it changes.</summary>
+    private string SpanWords(WarSight s) { var span = Shown(s); if (span != _spanFor) { _spanFor = span; _spanWords = span >= 1000 ? FormattableString.Invariant($"{span / 1000:0.#} km") : FormattableString.Invariant($"{span:0} m"); } return _spanWords; }
 
     public void Draw(PlayContext c, IUi ui)
     {
         if (c.Direct != DirectView.None) { c.MapOpen = false; return; } // Build 5 (owner): first person hides the commander's map and panels; T back brings them
-        c.MapOpen = _open; _window = ui.Size; if (c.Sight is not { } s || c.War is not { } war || c.ResearchOpen && !_open) return; _me = BugUi.Me(c); if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } dd }) _psy = dd.Hive.LinkPsybug; if (war.Tick - _asked >= 20) { Ask(war); Worked(s); Living(c); } Lay(s);
+        c.MapOpen = _open; _window = ui.Size; if (c.Sight is not { } s || c.War is not { } war || c.ResearchOpen && !_open) return; _me = BugUi.Me(c); _viewWide = c.Camera.ViewWidthMetres; if (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } dd }) _psy = dd.Hive.LinkPsybug; if (war.Tick - _asked >= 20) { Ask(war); Worked(s); Living(c); } Lay(s);
         if (_open) ui.Box(Vector2.Zero, ui.Size, new Vector4(0.002f, 0.002f, 0.0025f, 0.75f)); ui.Box(_at - new Vector2(3, 3), _size + new Vector2(6, 6), Frame, UiStyle.Round); Edges(ui, _at - new Vector2(3, 3), _size + new Vector2(6, 6)); var half = (float)s.Half; var a = OnMap(_at); var b = OnMap(_at + _size); ui.Land(_at, _size, new Vector4(a.X / half + 1, a.Y / half + 1, b.X / half + 1, b.Y / half + 1) / 2, 1);
         c.Labels.Keep(_at, _size); ui.Call("map.small", _at, _size); Things(c, ui, war, s, _open);
-        if (_open) { if (Bugs) BugLegend(ui, war, s); else Legend(c, ui, war, s); LayerButtons(ui); } else { Compass(c, ui); var hint = _at + new Vector2(Little - 40, Little + 6); ui.TextAt(hint, "L: map", Bone with { W = 0.6f }, 12); c.Labels.Keep(hint, new Vector2(40, 16)); } // v0.1.3 (playtest #26, #40): the hint under the frame, where no mark on the map can sit on it // v0.1.2 (rtsui): the compass, the layers
+        if (_open) { if (Bugs) BugLegend(ui, war, s); else Legend(c, ui, war, s); LayerButtons(ui); } else { Compass(c, ui); var hint = _at + new Vector2(Little - 40, Little + 6); ui.TextAt(hint, "L: map", Bone with { W = 0.6f }, 12); c.Labels.Keep(hint, new Vector2(40, 16)); var spanAt = _at + new Vector2(0, Little + 6); ui.TextAt(spanAt, SpanWords(s), Bone with { W = 0.6f }, 12); c.Labels.Keep(spanAt, new Vector2(56, 16)); /* v0.3.3 (v033-playtest, P4): how much it shows */ } // v0.1.3 (playtest #26, #40): the hint under the frame, where no mark on the map can sit on it // v0.1.2 (rtsui): the compass, the layers
     }
 
     private void Ask(IWar war)
@@ -147,7 +155,7 @@ public sealed partial class WarMap : IPlayPart
 
     private static Vector4 Ink(LineState s) => s switch { LineState.Moving => Green with { X = 0.45f, Y = 0.75f }, LineState.Waiting => Amber, LineState.Cut => Red, _ => Dim };
 
-    /// <summary>Everything on it, in this order: ore, lines, buildings, bugs, our people, fights, what one sees now.</summary>
+    /// <summary>Everything on it, in this order: ore, lines, what one sees now (v0.3.3: under the marks), buildings, bugs, our people, fights, the ship.</summary>
     private void Things(PlayContext c, IUi ui, IWar war, WarSight s, bool big)
     {
         var k = big ? 1.6f : 1f; var chosen = c.Chosen;
@@ -163,6 +171,9 @@ public sealed partial class WarMap : IPlayPart
             var ink = Ink(line.State); for (var i = 1; i < way.Length; i++) Stroke(ui, OnWindow(way[i - 1]), OnWindow(way[i]), ink with { W = line.State == LineState.Quiet ? 0.6f : 0.95f }, big ? 2.4f : 1.5f);
             if (line.State == LineState.Cut) { var q = OnWindow(new(line.X, line.Z)); if (Inside(q, 6)) { ui.Line2(q - new Vector2(5 * k), q + new Vector2(5 * k), Red, 3); ui.Line2(q + new Vector2(-5 * k, 5 * k), q + new Vector2(5 * k, -5 * k), Red, 3); } }
         }
+        // v0.3.3 (v033-playtest, P4): what the camera sees is drawn under the marks, so the view box never hides the base under it.
+        c.Corners(_corners, (float)s.Half * 4); { var (at, size) = (_at, _size); var h = (float)s.Half; var lo = Vector2.Max(at, OnWindow(new(-h))); var hi = Vector2.Min(at + size, OnWindow(new(h))); var ends = _ends; for (var i = 0; i < 4; i++) ends[i] = OnWindow(_corners[i]); (_at, _size) = (lo, hi - lo); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], new Vector4(0, 0, 0, 0.8f), ViewWidth(0) + (big ? 0.6f : 0)); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], ViewInk, ViewWidth(1) + (big ? 0.6f : 0)); (_at, _size) = (at, size); } // v0.1.1b (tutorial-run note 2): what the camera sees, bright white on a dark edge
+        if (c.Camera.ViewWidthMetres / _scale < 14) { var q = OnWindow(c.At); if (Inside(q, 0)) Brackets(ui, q, 8 * k); } // too small to read: four white corners round it
         foreach (ref readonly var b in s.Buildings)
         {
             if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var kind = s.Kinds[b.Kind]; if (kind.Does.IsLine()) continue; var ours = b.Side == _me; if (!b.Known || ours && !Shows(MapLayer.Ours) && kind.Does != Purpose.Headquarters || !ours && !Shows(MapLayer.Bugs) && kind.Does != Purpose.Headquarters) continue; var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 4)) continue; var main = kind.Does == Purpose.Headquarters; var ship = main && ours; var r = ship ? Look.Ship * k : main ? 6 * k : (ours ? MathF.Max(2.3f, Look.Building) : Look.Nest) * k; /* v0.3.2 (playtest, item 3): their known places larger, red-rimmed */ /* v0.1.1 (note 18): least sizes, interface.json smallMap */ if (big) r = MathF.Max(r, MathF.Min(40, kind.HalfWide / _scale));
@@ -191,8 +202,6 @@ public sealed partial class WarMap : IPlayPart
         }
         foreach (ref readonly var f in s.Fights) { if (f.Heat < 8) continue; var q = OnWindow(new(f.X, f.Z)); if (!Inside(q, 8)) continue; var r = (5 + 2 * MathF.Sin(_now * 6)) * k; for (var i = 0; i < 4; i++) { var t = i * MathF.PI / 4; var d = new Vector2(MathF.Cos(t), MathF.Sin(t)) * r; ui.Line2(q - d, q + d, Amber, 1.6f); } }
         if (_now - _sentAt < 1) { var q = OnWindow(_sent); Circle(ui, q, (3 + 10 * (_now - _sentAt)) * k, Bone with { W = 1 - (_now - _sentAt) }, 2); }
-        c.Corners(_corners, (float)s.Half * 4); { var (at, size) = (_at, _size); var h = (float)s.Half; var lo = Vector2.Max(at, OnWindow(new(-h))); var hi = Vector2.Min(at + size, OnWindow(new(h))); var ends = _ends; for (var i = 0; i < 4; i++) ends[i] = OnWindow(_corners[i]); (_at, _size) = (lo, hi - lo); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], new Vector4(0, 0, 0, 0.8f), ViewWidth(0) + (big ? 0.6f : 0)); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], ViewInk, ViewWidth(1) + (big ? 0.6f : 0)); (_at, _size) = (at, size); } // v0.1.1b (tutorial-run note 2): what the camera sees, bright white on a dark edge
-        if (c.Camera.ViewWidthMetres / _scale < 14) { var q = OnWindow(c.At); if (Inside(q, 0)) Brackets(ui, q, 8 * k); } // too small to read: four white corners round it
         ShipOnTop(c, ui, s, big, k); // v0.1.1b (note 2): the ship's mark over everything else, its word inside the frame
     }
 
