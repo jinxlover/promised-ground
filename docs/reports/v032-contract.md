@@ -21,6 +21,11 @@ The game plays exactly as v0.3.1 until a track fills its part. Full contract: `E
 - View.cs: 2 acts, 1 job, 5 round kinds, 2 happenings. SideView.cs: NestNow Doing 8, 9 (comment). WarView.cs: 2 purposes, IsLine takes Mines, Cost +2, BuildingNow +5, VehicleNow +2,
   BugInfo Doing 11, 12 (comment), 7 new records and enums, 6 IWar defaults.
 
+## Commits
+b2c46fbe (rules), 579c8d02 (window), 6cd15a87 (online), 72bc7a81 (docs), 5e4731e2 (Labour mask guard, HiveMind 8/9, interface.json in public releases), and this report's commit.
+**Every track branches from this report's commit.** Also: the Labour order's mask is never read as a carrier's Id (Crates.cs); tools/publish_itch.py now packs data/interface.json
+(the public release lacked it; the play copy always had it).
+
 ## Build
 `dotnet build Dirtside.sln -c Release`: succeeded, 0 errors, no new warnings. `npx tsc --noEmit` in server: clean. No tests written or run, the game not run.
 
