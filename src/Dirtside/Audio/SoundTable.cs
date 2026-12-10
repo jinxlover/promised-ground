@@ -34,6 +34,13 @@ public sealed record SoundDef(string Near, string? Far, SoundCategory Category, 
     public float PitchBySpeed { get; init; }
     /// <summary>Loops: seconds to fade away when stopped.</summary>
     public float FadeOut { get; init; } = 0.5f;
+    /// <summary>v0.3.1 (plan 04, the owner: bug sounds too recurrent): the least seconds before this sound plays again near the same place (the merge reach,
+    /// <see cref="AudioData.MergeMetres"/> or its share of the distance to the ears). 0: it never waits.</summary>
+    public float Cooldown { get; init; }
+    /// <summary>v0.3.1 (plan 04): seconds a take rests after it played before its group may pick it again. 0: only the shuffle bag's no-repeat.</summary>
+    public float TakeCooldown { get; init; }
+    /// <summary>v0.3.1 (plan 04): when every take still rests, play the one that has rested longest (true: deaths, the charge's warning) or nothing (false: chitter, hits).</summary>
+    public bool MustPlay { get; init; }
 }
 
 /// <summary>A weapon's report: one round's sound (single shots or the short-tailed automatic version) and, for the M1

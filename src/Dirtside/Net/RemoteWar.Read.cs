@@ -232,6 +232,10 @@ public sealed partial class RemoteWar
         }
     }
 
+    /// <summary>v0.3.1 (sounds): the seconds of the host's war the bodies just shown are fresh for: a frame's length on its last tick (an act begun in that time began now), 0 on the
+    /// ticks part way (their acts are carried from the last frame shown, and nothing begins).</summary>
+    public float FreshSeconds { get; private set; }
+
     /// <summary>One tick of the frame at the head: its happenings of that tick; on its last tick its bodies, places, rounds, steering, ground changes and checks, else the bodies
     /// part way from the last shown to it.</summary>
     private void One()
@@ -244,11 +248,11 @@ public sealed partial class RemoteWar
             Grow(ref _vp, f.PN); System.Array.Copy(f.Places, _vp, f.PN); _vpn = f.PN; Grow(ref _vr, f.RN); System.Array.Copy(f.Rounds, _vr, f.RN); _vrn = f.RN; _steer = f.Steer; Grow(ref _vm, f.MN); System.Array.Copy(f.Moves, _vm, f.MN); _vmn = f.MN;
             for (var i = 0; i < f.ON; i++) GroundOps.Replay(Earth, f.Ops[i]);
             if (f.CN > 0) { _differ.Clear(); for (var i = 0; i < f.CN; i++) { var (x, z, h) = f.Checks[i]; var mine = Earth.HeightHash(x, z); if (mine != h) _differ.Add((x, z, mine)); } if (_differ.Count > 0) { GroundTaker.Differ(_stepW, _differ); Pipe.Send(_stepW.Written); } }
-            Tick = f.Tick; _stepped = f.Tick; _frames.Dequeue(); if (_shown is not null) Release(_shown); _shown = f; _sub = 0; // the queue's hold passes to _shown
+            FreshSeconds = (float)f.Ticks / ISimView.TicksPerSecond; Tick = f.Tick; _stepped = f.Tick; _frames.Dequeue(); if (_shown is not null) Release(_shown); _shown = f; _sub = 0; // the queue's hold passes to _shown
         }
         else
         {
-            var t = (_sub + 1f) / f.Ticks; Grow(ref _vb2, f.N); Grow(ref _vg2, f.N); var j = 0;
+            FreshSeconds = 0; var t = (_sub + 1f) / f.Ticks; Grow(ref _vb2, f.N); Grow(ref _vg2, f.N); var j = 0;
             for (var i = 0; i < f.N; i++)
             {
                 var e = f.Bodies[i]; while (j < _vn && _vb[j].Id < e.Id) j++;

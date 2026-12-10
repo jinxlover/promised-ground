@@ -8,6 +8,8 @@ public sealed class MixStats
     public int Started, Dropped, Stolen, PeakVoices, Seeks, Ducks;
     /// <summary>v0.1.3 (perf, playtests 36, 46): sounds that joined the same sound playing in the same spot (louder) instead of taking a voice.</summary>
     public int Merged;
+    /// <summary>v0.3.1 (plan 04): sounds not played because they rest: the same sound too soon near the same place, or every take of a group still resting.</summary>
+    public int Rested;
 }
 
 /// <summary>A live loop (an engine, a fire, a swarm) the game started, moves and stops (<see cref="Mixer.StartLoop"/>).
@@ -99,6 +101,9 @@ public sealed class Mixer
     private float _outGain;
     private readonly Random _random;
     private readonly Dictionary<string, ShuffleBag> _bags = [];
+    // v0.3.1 (plan 04): each sound's cooldown near the same place, and where the ears were at the last block (the merge reach grows with distance).
+    private readonly Rests _rests = new();
+    private Vector3 _ears;
     // v0.1.3 (perf, playtests 36, 46): each group's number, and how many of each play now (counted afresh at each choice; nothing allocated).
     private readonly Dictionary<string, int> _groupIds = []; private int[] _copies = new int[64];
     // Ducking: one envelope (dB) per target, and one for the music.
@@ -175,7 +180,7 @@ public sealed class Mixer
     private void Choose(int index)
     {
         var c = _cues[index];
-        _variant[index] = Pick(c.Def.Group);
+        _variant[index] = Pick(c.Def.Group, c.Time, c.Def.TakeCooldown, c.Def.MustPlay || c.Def.Loop || index < _scripted); // v0.3.1 (plan 04): -1 when every take rests
         _pitchOf[index] = Semitones(c.Def.PitchSemis * Signed());
         _jitterOf[index] = c.Def.GainJitterDb * Signed();
     }
@@ -183,15 +188,16 @@ public sealed class Mixer
     private float Signed() => (float)(_random.NextDouble() * 2 - 1);
     private static float Semitones(float s) => MathF.Pow(2f, s / 12f);
 
-    /// <summary>The next take of a group from its shuffle bag.</summary>
-    private int Pick(string group)
+    /// <summary>The next take of a group from its shuffle bag. v0.3.1 (plan 04): a take picked less than <paramref name="rest"/> seconds before
+    /// <paramref name="now"/> rests; when all rest, the longest rested (<paramref name="mustPlay"/>) or -1 (the sound is not played).</summary>
+    private int Pick(string group, double now = 0, float rest = 0, bool mustPlay = true)
     {
         var n = _bank.Variants(group);
-        if (n <= 1)
+        if (n <= 1 && rest <= 0)
             return 0;
         if (!_bags.TryGetValue(group, out var bag))
             _bags[group] = bag = new ShuffleBag();
-        return bag.Next(n, _data.NoRepeat, _random);
+        return bag.Next(n, _data.NoRepeat, _random, now, rest, mustPlay);
     }
 
     /// <summary>A place for a live cue: a copy of <paramref name="c"/> in one of the mixer's own pooled cues.</summary>
@@ -216,9 +222,26 @@ public sealed class Mixer
     {
         if (c.Def.Loop || _pending.Count >= 400 || !_bank.Has(c.Def.Group))
             return false;
-        _pending.Add(Take(c));
+        // v0.3.1 (plan 04): the same sound too soon near the same place (its cooldown, within the merge reach) is not played.
+        if (c.Def.Cooldown > 0 && _rests.Resting(c.Def, c.Time, c.Position, RestReach(c.Position)))
+        {
+            Stats.Rested++;
+            return false;
+        }
+        var i = Take(c);
+        if (_variant[i] < 0) // every take of its group still rests, and it need not play
+        {
+            Release(i);
+            Stats.Rested++;
+            return false;
+        }
+        _pending.Add(i);
+        _rests.Played(c.Def, c.Time, c.Position);
         return true;
     }
+
+    /// <summary>v0.3.1 (plan 04): how near counts as "the same place" for a cooldown: voices.mergeMetres, or voices.mergeShare of the distance to the ears.</summary>
+    private float RestReach(Vector3 at) => MathF.Max(_data.MergeMetres, Vector3.Distance(at, _ears) * _data.MergeShare);
 
     /// <summary>Starts a live loop (an engine, a fire, a swarm bed) now; move it with <see cref="MoveLoop"/>, end it with
     /// <see cref="StopLoop"/>. <see cref="LoopHandle.None"/> when the cue is not a loop or its group has no sound.</summary>
@@ -360,6 +383,7 @@ public sealed class Mixer
         if (stereo.Length < Block * 2)
             throw new ArgumentException($"a block is {Block} stereo frames", nameof(stereo));
         var t0 = SceneTime;
+        _ears = l.Position;
         var rate = MathF.Max(sceneRate, 0f);
         var t1 = t0 + Block / (float)Rate * rate;
         Array.Clear(_mix);
@@ -476,6 +500,11 @@ public sealed class Mixer
             return;
         }
         var (variant, pitch, jitterDb) = VariationOf(index);
+        if (variant < 0) // v0.3.1: a take that rests (never reached here by Add; a safety for anything else)
+        {
+            Release(index);
+            return;
+        }
         var position = PositionOf(c, MathF.Max(now, c.Time));
         var loudness = Spatial.Gain(c.Def, c.GainDb + jitterDb, Vector3.Distance(position, l.Position), l.Zoom, c.Positional)
             * (c.Control is { } ctl ? ctl(MathF.Max(now, c.Time)).Gain : 1f);
