@@ -122,7 +122,7 @@
     "swarmDbMost": 24,
     "engineIdleDb": -5,
     "distantFade": 4,
-    "_v031": "v0.3.1 (plans 04, 06, 07): braceHush: metres round a big bug bracing for a charge in which the chitter stops; chargeStride: metres between a charging big bug's footfalls (so their beat follows its real speed); shakeEvery: seconds between a mauling bug's shakes; strikeNear: metres from a man losing a part within which a striking Blade bug or Biter counts as the one that did it; a vehicle sliding sideways faster than scrapeSpeed m/s (or moving at all on its side or roof) scrapes: scrapes at once, within scrapeWithin m, full at scrapeFull m/s.",
+    "_v031": "v0.3.1 (plans 04, 06, 07): braceHush: metres round a big bug bracing for a charge in which the chitter stops; chargeStride: metres between a charging big bug's footfalls (so their beat follows its real speed); shakeEvery: seconds between a mauling bug's shakes; strikeNear: metres from a man losing a part within which a striking Blade bug or Biter counts as the one that did it; a vehicle sliding sideways faster than scrapeSpeed m/s (or moving at all on its side or roof) scrapes: scrapes at once, within scrapeWithin m, full at scrapeFull m/s, never under scrapeLeastDb dB; a vehicle tipped past tipFrom radians is watched for going over (on its side at a right angle, on its roof past tipRoof radians).",
     "braceHush": 20,
     "chargeStride": 2.4,
     "shakeEvery": 0.7,
@@ -130,7 +130,10 @@
     "scrapeSpeed": 1.5,
     "scrapes": 3,
     "scrapeWithin": 150,
-    "scrapeFull": 6
+    "scrapeFull": 6,
+    "scrapeLeastDb": -18,
+    "tipFrom": 0.05,
+    "tipRoof": 3.08
   },
   "waiting": ["chrism_spit", "chrism_skitter", "charge_rumble", "charge_run", "charge_hit", "skid", "maul_bite", "maul_shake", "blade_slash", "blade_rip", "biter_snip", "rifle_snap", "vehicle_tip", "vehicle_scrape"],
   "sounds": {

@@ -212,7 +212,7 @@ public sealed class Hearing
     public void Tick(ISimView sim, double tickTime)
     {
         if (tickTime < _lastTick - 1) StopAll(); // a new battle: the old one's loops fade
-        _tick++; _lastTick = tickTime;
+        _tick++; _lastTick = tickTime; _beganWithin = sim is Net.RemoteWar guest ? guest.FreshSeconds : Dt; // v0.3.1: a guest's acts begin a frame at a time
         Clear(_shots); Clear(_blasts); Clear(_hits); Clear(_deaths); Clear(_misc); _wantN = 0;
         var war = sim as IWar; var atWar = war is { AtWar: true }; var kinds = sim.Kinds; Kinds(kinds);
         bool horn = false, research = false; var farNow = 0; var anyDeath = false;
@@ -364,7 +364,7 @@ public sealed class Hearing
         // v0.3.1 (plan 07): a kill move's kill beat (a man dies in a bug's move): the crunch, with his death.
         if (_killCrunch is not null)
             foreach (var s in _deaths)
-                if (s.Used && WantOf(s.Body) is var w and >= 0 && _wantSide[w] == Side.Humans && _wantMove[w] is var mv and >= 1 && mv <= Moves.Length)
+                if (s.Used && WantOf(s.Body) is var w and >= 0 && _wantSide[w] == Side.Humans && BugMove(_wantMove[w]))
                     OfferAt(_misc, s.Cue.Position, s.Cue.Time, s.Body, Gore.GorePart.Level > 0 ? _killCrunch : _hitBody);
         Slot? loudestBug = null; var bugsSent = 0;
         foreach (var s in _deaths)
@@ -408,6 +408,9 @@ public sealed class Hearing
     /// <summary>v0.3.1: the kill moves a big bug mauls with (kills.json victim "maul").</summary>
     private static readonly bool[] MaulMoves = [.. Moves.Select(m => m.Victim == "maul")];
     private static bool Maul(byte move) => move >= 1 && move <= MaulMoves.Length && MaulMoves[move - 1];
+    /// <summary>v0.3.1: the kill moves a bug makes (a bug named; not the solo Burning move, kills.json victim "fire", which a man dying by fire is given).</summary>
+    private static readonly bool[] BugMoves = [.. Moves.Select(m => m.Bug != "" && m.Victim != "fire")];
+    private static bool BugMove(byte move) => move >= 1 && move <= BugMoves.Length && BugMoves[move - 1];
     private bool Is(ushort kind, Who who) => kind < _kindsSeen && _kindWho[kind] == who;
 
     /// <summary>v0.3.1: a body whose act and kind the sounds need this tick: its place in the list (added, as an unseen bug, when there is room), -1 for none.</summary>
@@ -480,7 +483,7 @@ public sealed class Hearing
             for (var n = 0; n < _scrN; n++)
             {
                 ref readonly var b = ref bodies[_scrIdx[n]];
-                scrapes.Want(_out, b.Id, _vehicleScrape!, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 0.4f, (float)b.Z), MathF.Max(-18f, 20f * MathF.Log10(MathF.Min(1f, Slide(b) / _k.ScrapeFull))), 1f, seed: b.Id);
+                scrapes.Want(_out, b.Id, _vehicleScrape!, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 0.4f, (float)b.Z), MathF.Max(_k.ScrapeLeastDb, 20f * MathF.Log10(MathF.Min(1f, Slide(b) / _k.ScrapeFull))), 1f, seed: b.Id);
             }
             scrapes.End(_out);
         }
@@ -507,8 +510,10 @@ public sealed class Hearing
 
     // ---- v0.3.1 (v031-audio; contract 5.4): the new sounds from the bodies' acts
 
-    /// <summary>The act began this tick (its time is still under one tick).</summary>
-    private static bool Began(in BodyView b) => b.ActTime < Dt * 0.999f;
+    /// <summary>The act began this tick (its time is still under one tick). An online guest's bodies come a frame of ticks at a time: there an act began in the frame just shown
+    /// (its time under the frame's length, heard once, on the frame's last tick), and on the ticks part way nothing begins.</summary>
+    private bool Began(in BodyView b) => b.ActTime < _beganWithin - Dt * 0.001f;
+    private float _beganWithin = Dt;
 
     /// <summary>A living bug's act: the charge's brace (a rumble; the chitter round it stops), its footfalls, its skid; a Medbug climbing on; a big bug's shakes while it mauls;
     /// a Blade bug's slash and a Biter's snip as each blow begins. A bug striking or cocked beside a man who loses a part is the one that tore it.</summary>
@@ -570,13 +575,13 @@ public sealed class Hearing
     private void Vehicle(ISimView sim, double tickTime, in BodyView b, int i, in Listener ears)
     {
         var tip = MathF.Abs(b.Tip); var k = Array.IndexOf(_tipId, b.Id);
-        if (k < 0 && tip >= 0.05f) { k = Array.IndexOf(_tipId, -1); if (k >= 0) { _tipId[k] = b.Id; _tipWas[k] = 0; } }
+        if (k < 0 && tip >= _k.TipFrom) { k = Array.IndexOf(_tipId, -1); if (k >= 0) { _tipId[k] = b.Id; _tipWas[k] = 0; } }
         if (k >= 0)
         {
             var was = _tipWas[k]; _tipWas[k] = tip; _tipSeen[k] = true;
-            const float OnSide = MathF.PI / 2, OnRoof = MathF.PI * 0.98f;
-            if (_vehicleTip is not null && (was < OnSide && tip >= OnSide || was < OnRoof && tip >= OnRoof)) AtBody(_misc, sim, tickTime, b, _vehicleTip, 1f);
-            if (tip < 0.05f) _tipId[k] = -1;
+            const float OnSide = MathF.PI / 2; var onRoof = _k.TipRoof;
+            if (_vehicleTip is not null && (was < OnSide && tip >= OnSide || was < onRoof && tip >= onRoof)) AtBody(_misc, sim, tickTime, b, _vehicleTip, 1f);
+            if (tip < _k.TipFrom) _tipId[k] = -1;
         }
         if (_scrapeLoops is null || Slide(b) < _k.ScrapeSpeed) return;
         var d = Dist(b.X, b.Z, ears); if (d <= _k.ScrapeWithin) Keep(_scrIdx, _scrD, ref _scrN, i, d);

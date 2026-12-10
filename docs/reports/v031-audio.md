@@ -19,9 +19,22 @@ No tests written or run, the game not run, nothing downloaded.
 - **14 new sounds, 64 takes**, made with the forge from synthesis and CC0 recordings already on the PC. All 14 sit in
   data/audio.json "waiting" (silent) until the owner's votes.
 
+## Review fixes
+- **kill_crunch no longer plays for men who burn to death.** A man killed by fire is given the solo Burning move, which counted as a
+  bug's kill move. Now only moves a bug makes count.
+- **Online guests hear sounds that start when an act begins** (charge rumble, skid, Medbug climb, slash, snip, first footfall and
+  shake). The guest gets bodies two ticks at a time; it now hears an act begun anywhere in the frame once, on the frame's tick.
+  **Online file touched:** `src/Dirtside/Net/RemoteWar.Read.cs` gains `FreshSeconds` (read only by the sounds; nothing sent changes).
+- Three numbers moved from code to data/audio.json hooks: `scrapeLeastDb` -18, `tipFrom` 0.05, `tipRoof` 3.08.
+- The board's scratch folder removed; make_board.py now clears it after itself.
+- **For the owner when tuning:** a take's rest counts across the whole battle. bug_chitter (6 takes, 8 s rest) can play at most
+  0.75 a second anywhere, so `chitterPerSecond` 3 does not bite; hit_bug (6 takes, 2 s) at most 3 a second. Shorten
+  `takeCooldown` if they come too seldom. Left as plan 04 set them.
+
 ## Files
 - `src/Dirtside/Audio/`: ShuffleBag.cs (rest test), Rests.cs (new: the per-sound cooldown ring), Mixer.cs, AudioData.cs, SoundTable.cs.
 - `src/Dirtside/Play/`: PlaySound.cs (the hooks), PlayBugSound.cs (chitter cooldown, brace hush).
+- `src/Dirtside/Net/RemoteWar.Read.cs`: `FreshSeconds` (review fix).
 - `data/audio.json`; `tools/audio/forge_v031.py`, `tools/audio/apply_v031.py`, `tools/audio/README.md`.
 - No View.cs / SideView.cs / WarView.cs changes. Nothing allocated per tick or per sound (fixed arrays).
 

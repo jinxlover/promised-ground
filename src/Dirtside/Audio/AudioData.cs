@@ -86,6 +86,11 @@ public sealed record HookData
     public int Scrapes { get; init; } = 3;
     public float ScrapeWithin { get; init; } = 150;
     public float ScrapeFull { get; init; } = 6;
+    /// <summary>The quietest a scrape plays (dB), however slow the slide.</summary>
+    public float ScrapeLeastDb { get; init; } = -18;
+    /// <summary>A vehicle tipped past this (radians) is watched for going over; back under it, no longer. Past tipRoof (radians) it lies on its roof.</summary>
+    public float TipFrom { get; init; } = 0.05f;
+    public float TipRoof { get; init; } = 3.08f;
 }
 
 /// <summary>One song of the soundtrack: a name, its file under assets, and its own level trim (dB).</summary>
@@ -262,6 +267,7 @@ public sealed class AudioData
                     Heaves = (int)H("heaves", 3, 0, 16), HeaveWithin = H("heaveWithin", 400), HeaveHold = H("heaveHold", 1.6f, 0.1f), GrowWithin = H("growWithin", 250), GrowEvery = H("growEvery", 3.5f, 0.1f),
                     BraceHush = H("braceHush", 20), ChargeStride = H("chargeStride", 2.4f, 0.1f), ShakeEvery = H("shakeEvery", 0.7f, 0.05f), StrikeNear = H("strikeNear", 3.5f),
                     ScrapeSpeed = H("scrapeSpeed", 1.5f, 0.05f), Scrapes = (int)H("scrapes", 3, 0, 16), ScrapeWithin = H("scrapeWithin", 150), ScrapeFull = H("scrapeFull", 6, 0.1f),
+                    ScrapeLeastDb = H("scrapeLeastDb", -18, -60, 0), TipFrom = H("tipFrom", 0.05f, 0.001f, 1.5f), TipRoof = H("tipRoof", 3.08f, 1.58f, 3.1416f),
                 };
             }
             var data = new AudioData
