@@ -75,7 +75,7 @@
     { "name": "ox", "shown": "Battle tank (Ox)", "at": "gun_works", "makes": "none", "many": 1, "seconds": 150, "iron": 120, "copper": 40, "coal": 20, "raises": "ox", "needs": "tanks", "steel": 20, "pop": 4 }
   ],
   "makes": [
-    { "name": "squad",     "shown": "Rifle squad",    "at": "ship", "made": "squad",     "means": "One is an engineer.", "seconds": 40, "iron": 0, "copper": 0, "coal": 0, "food": 22, "pop": 11 },
+    { "name": "squad",     "shown": "Rifle squad",    "at": "ship", "made": "squad",     "means": "One is an engineer.", "seconds": 40, "iron": 0, "copper": 0, "coal": 0, "food": 18, "pop": 9 },
     { "name": "engineers", "shown": "Engineers",      "at": "ship", "made": "engineers", "means": "Build and mend everything.", "seconds": 30, "iron": 4, "copper": 0, "coal": 0, "food": 12, "pop": 4 },
     { "name": "labourers", "shown": "Labourers",      "at": "ship", "made": "labourers", "means": "Work mines, farms and works.", "seconds": 12, "iron": 0, "copper": 0, "coal": 0, "food": 8, "pop": 4 },
     { "name": "transport", "shown": "CX-12 Troop Transport", "at": "ship", "made": "transport", "means": "Carries one squad.", "seconds": 30, "iron": 10, "copper": 0, "coal": 0, "food": 2, "pop": 1 },

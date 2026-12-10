@@ -151,7 +151,7 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 |---|---|
 | **Click or box** riflemen or Engineers | Only those men. Shift adds or takes out. A squad's card or map icon takes the whole squad. Broken (running) men have no white circle and can't be picked |
 | **Any order to loose men** | *v0.1.1: no longer; the man ordered stays in his squad (1e).* Build 5: they split off first as a new squad ("3 men split off as Squad 14"); their old squad keeps its orders. Men in a bunker, truck or hospital: "Get them out first" |
-| **Ctrl+number** on loose men | A new squad on that number. Over 11 men: several squads joined as one band. Riflemen and Engineers together: two squads on the same number. On whole squads it still saves a group |
+| **Ctrl+number** on loose men | A new squad on that number. Over 9 men: several squads joined as one band. Riflemen and Engineers together: two squads on the same number. On whole squads it still saves a group |
 | **Ctrl+click** a man | Every man of that job on screen (riflemen, gunners, Engineers ...). **Shift+Ctrl+click** adds them. On a gun, truck or Construction Vehicle: every one of that kind on screen |
 | **Double left-click** a man, card or map sign | Selects it and the camera **follows**. Moving the camera, a jump (map, Home, a number twice) or Esc stops it |
 | **Double right-click** | The same order, **forced**: no stopping for cover, no breaking off, no going to ground until they arrive. Orange ghosts and line. Broken men still run |

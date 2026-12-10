@@ -23,7 +23,7 @@ public sealed partial class BattleData
     /// <param name="HighCover">Cover from which a place counts as high cover; LowCover: as low cover (<see cref="CoverLevel"/>).</param>
     /// <param name="IdleWait">Seconds a squad stands idle before it looks for cover. IdleCoverReach: how far it goes for it. IdleLook: seconds between looks. IdleGain: cover it must gain to move.
     /// IdleBuildingNear: men this near a building idle at it.</param>
-    public sealed record CommandData(float TrenchNear, float Space, float Cover, float Away, float Sting, float TrenchSpace = 1.6f, float TrenchShare = 0.6f, float HighCover = 0.68f, float LowCover = 0.35f,
+    public sealed record CommandData(float TrenchNear, float Space, float Cover, float Away, float Sting, float TrenchSpace = 1.25f, float TrenchShare = 0.6f, float HighCover = 0.68f, float LowCover = 0.35f,
         float IdleWait = 6, float IdleCoverReach = 25, float IdleLook = 20, float IdleGain = 0.5f, float IdleBuildingNear = 15,
         float FormSnap = 10, float RingLeast = 4, float RingMost = 150, float ForceWindow = 0.35f, float FormLeash = 0.5f, /* v0.3.1 (contract) */ float OverflowReach = 60, float RoofBonus = 0.3f); // v0.1.4 (orders, note 1): FormLeash: a man in a formation moves at most this share of the gap to the next man from his own place, for cover // Build 5 (AB 27-29; men W2): each man into cover this near his place; the ring dragged from least to most m; seconds a split is remembered for a forced order
     /// <summary>The Glue bug's throw: today glue; the grenade (smoke, gas, a blast) once the bug-arms track is in. CloseAt: our melee this near the target before gas is thrown. SmokeWide, GasWide: metres; HeKg: the blast.</summary>
