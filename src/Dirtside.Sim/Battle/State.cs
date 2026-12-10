@@ -246,8 +246,8 @@ internal sealed class Household
     public float Will = 1; public byte Band; public int HoldSince, Tries; public float RallyX, RallyZ, CameBy; public readonly int[] Lost20 = new int[20];
     // ---- v031-bugmove (plan 03 B.4, appended by the track). Saved.
     /// <summary>v031-bugmove: the order (its Since) the will counts for; the second Lost20 was last rolled to and the last second the will was stepped; the leg of a fall back
-    /// (0 none, 1 going back to the rally point, 2 gathering there, 3 coming round to ViaX, ViaZ); the hold has run out (it doesn't hold again until it presses).</summary>
-    public int WillFor = -1, LostSec, WillSec; public byte Leg; public float ViaX, ViaZ; public bool HoldSpent;
+    /// (0 none, 1 going back to the rally point, 2 gathering there, 3 coming round to ViaX, ViaZ) and the tick that leg began; the hold has run out (it doesn't hold again until it presses).</summary>
+    public int WillFor = -1, LostSec, WillSec, LegAt; public byte Leg; public float ViaX, ViaZ; public bool HoldSpent;
 }
 
 /// <summary>Something on its way: a shell, a grenade, a gob of resin.</summary>

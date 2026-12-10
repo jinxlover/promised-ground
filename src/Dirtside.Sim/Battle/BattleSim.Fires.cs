@@ -157,6 +157,7 @@ public sealed partial class BattleSim
     {
         if (_tick % ISimView.TicksPerSecond != 0) return; var now = _tick * Dt; Air(now); var gas = false; for (var c = 0; c < _cloudN; c++) gas |= _clouds[c].Kind == 1;
         if (gas || _gassedAny) Gassing(); if (_fireN > 0) Burning();
+        if (_w is not null) for (var c = 0; c < _fireN; c++) if (_fires[c].Until > now && (_fires[c].All || (uint)_fires[c].By < (uint)_b.Length && _b[_fires[c].By].Side == Side.Humans)) BurnDanger(_fires[c].X, _fires[c].Z, _fires[c].R); // v0.3.1 (03 B.1): our fire on the ground is danger to them; their own Flame bugs' isn't
     }
     private bool _gassedAny;
 
