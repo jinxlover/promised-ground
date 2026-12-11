@@ -9,9 +9,9 @@ An early test copy of a real-time strategy game: a human colony at war with a pl
 | ![A shell bursts in the swarm as night falls](screenshots/shot1.jpg) | ![Infantry hold the trench as the bugs arrive](screenshots/shot3.jpg) |
 | ![Mortar rounds land among the bugs at dusk](screenshots/shot4.jpg) | ![The colony by day, ringed by trenches](screenshots/shot5.jpg) |
 
-**A night battle** (34 seconds, no sound). Click the picture to watch.
+**A night battle.** Ten seconds play here. Click it for the whole clip (34 seconds, 13 MB, no sound).
 
-[![A night battle: rockets, fire and smoke over the swarm](screenshots/night-battle.jpg)](screenshots/night-battle.mp4)
+[![A night battle: rockets, fire and smoke over the swarm](screenshots/night-battle.webp)](screenshots/night-battle.mp4)
 
 *Pictures and video from v0.3.7. The look is still changing.*
 
