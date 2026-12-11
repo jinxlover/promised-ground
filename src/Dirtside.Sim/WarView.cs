@@ -103,8 +103,6 @@ public enum Purpose : byte
     Cistern,
     /// <summary>v0.3.5 (contract; v035-raid, C17): a young of the Hive taken alive, in a cradle our men carry (as a crate, never a store of goods). Never built: made by the take.</summary>
     Cradle,
-    /// <summary>v0.3.6 (contract; v036-bore, D09): the Bore rig, which sinks a charge under a spot far away (data word "bore"). One per side.</summary>
-    Bore,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
@@ -420,28 +418,7 @@ public interface IWar : ICommanded
     /// <summary>v033-perf (H04, 4a): steps this many ticks; every happening of them stays in the list for the picture (as <see cref="Run"/> keeps them), and it never stops early.
     /// Returns how many. Same war as single steps.</summary>
     int Batch(int ticks) => Run(1, out _);
-
-    // ---- v0.3.6 (contract, E:/Dirtside-data/v036-prep/contract.md). Each answered by the track named, as a public member on BattleSim; until then the default.
-    /// <summary>v036-bore (D11): the Deep Bores running or just ended (at most 2: one a side). No fog: the same for both sides and for Spectate (everyone sees it coming).</summary>
-    int CopyBores(Span<BoreNow> into) => 0;
-    /// <summary>v0.3.6 (contract, from war.json bore): what the panels and aims need without battle data (the online guest has none). Default: nothing.</summary>
-    BoreInfo BoreInfo => default;
-    /// <summary>v036-legs (D20, D22): the legs of the meeting points of the viewer's own side's buildings, in order (the final point is the building's meeting point as before).</summary>
-    int CopyLegs(Span<LegNow> into) => 0;
 }
-
-// ---- v0.3.6 views (contract). Each is answered by the track named.
-
-/// <summary>v036-bore (D11): one Deep Bore as everyone sees it. Serial: never reused in one war (the picture's key). Stage: 0 none, 1 boring, 2 cut (shown bore.shown s), 3 landed (shown
-/// bore.shown s), 4 waiting (Left: s until it may bore again). From: the rig or the mouth; Head: where the charge is under the ground now; To: the target. Left, Of: seconds left and in all
-/// (boring). Radius: the ring it takes (m). Building: the rig's or the Deep mouth's Number (-1 none). Holding: s a threatened headquarters can't fall yet (0 none); Holds: whose.</summary>
-public readonly record struct BoreNow(int Serial, Side Side, byte Stage, float FromX, float FromZ, float HeadX, float HeadZ, float ToX, float ToZ, float Left, float Of, float Radius, int Building,
-    float Holding, Side Holds);
-/// <summary>v0.3.6 (contract): war.json bore as the panels need it: farthest target (m), the ring (m), s before landing light comes up, s before landing our people leave, drilling time (s),
-/// and the price of a bore for us and for the Hive.</summary>
-public readonly record struct BoreInfo(float Reach, float Radius, float Glow, float Clear, float Seconds, Cost Ours, Cost Theirs);
-/// <summary>v036-legs (D20, D22): one leg of a building's meeting point: the building's Number, the leg's place in its list (0 first), and where.</summary>
-public readonly record struct LegNow(int Building, byte Leg, float X, float Z);
 
 // ---- v0.3.3 views (contract). Each is answered by the track named.
 

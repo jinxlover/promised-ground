@@ -202,7 +202,6 @@ public sealed partial class WarMap : IPlayPart
         for (var i = 0; i < (Shows(MapLayer.Bugs) ? _tremorsN : 0); i++) { ref readonly var t = ref _tremors[i]; var q = OnWindow(new(t.X, t.Z)); if (!Inside(q, 6)) continue; var r = MathF.Max(big ? 6 : 4, t.Radius / _scale); Tremble(ui, q, r, Shake with { W = 0.55f + 0.4f * t.Strength }, big ? 2.2f : 1.5f); }
         AideLines(ui, k); // the AI commander's lines, under our people
         FireLines(c, ui, war, k); CallRings(c, ui, war, k); // v0.3.2 (contract; WarMapV032.cs): v032-guns' fire marks, v032-orbit's calls on their way
-        BoreLines(c, ui, war, k); LegLines(c, ui, war, k); // v0.3.6 (contract; WarMap.V036.cs): v036-borelook's bores, v036-legs' legs
         foreach (ref readonly var g in s.Groups)
         {
             if (g.Side != _me || !Lives(g) || !Shows(MapLayer.Ours)) continue; var q = OnWindow(new(g.X, g.Z)); if (!Inside(q, 4)) continue; var mine = chosen.Contains(g.Number); if (mine && Vector2.Distance(new(g.X, g.Z), new(g.ToX, g.ToZ)) > 20) Stroke(ui, q, OnWindow(new(g.ToX, g.ToZ)), Bone with { W = 0.7f }, 1.2f); var machine = g.Kind is GroupKind.Vehicle or GroupKind.Plough; var r = (machine ? Look.Vehicle : Look.Unit) * k; ui.Box(q - new Vector2(r + 1.4f), new Vector2(2 * r + 2.8f), new Vector4(0, 0, 0, 0.9f), 0); ui.Box(q - new Vector2(r), new Vector2(2 * r), mine ? Bone : g.Kind == GroupKind.Engineers ? Amber : g.Kind is GroupKind.Howitzers or GroupKind.Mortars ? GunInk : SquadInk, 0); /* v0.3.2 (playtest, item 3): larger, brighter, every group of ours always */

@@ -50,7 +50,7 @@ Numbers are DESIGN.md sections. "B" means GAME_BIBLE.md. Checked on 2 December 2
 | Gunship, troop helicopter with ropes, aimed bomber that can be shot down | Billhook, Dray, Thresher | 18, 14.3 |
 | Attack and scout drones, nets, diving away | Wren, Midge | 18 |
 | Mortars, towed guns, rocket racks: quick to order, huge and lasting | Pestle, Drum, Sower and Stamp, drawn on the ground with one drag. The bugs' own batteries close, fill and quieten a place | 18, ARTILLERY.md |
-| Late-game nuke with a three-minute counter | The Deep Bore: same role, a different weapon and look | 19 |
+| Late-game nuke with a three-minute counter | The Deep Bore: same role, a different weapon and look. **Cut by the owner, 11 December 2026** (no game enders) | 19 |
 | Room-by-room destruction, rubble, wrecks, falling trees, bridges, drowning, lasting scars | Same | 15 |
 | Skirmish with tickets and a clock | Skirmish | 20.2 |
 | Frontlines / Squads / Search and Destroy / Defend | The Line / Patrol / Disputed Plot / Dig In | 20.3 to 20.6 |
@@ -151,7 +151,7 @@ Same purpose, different expression, so it is ours.
 | Space station | Earthworks | Fits digging, and leaves a lasting map |
 | Six ship departments | Eight rooms with new crew | More about people |
 | Premium currency | None | No cash shop proposed |
-| Nuclear missile | The Deep Bore | Fits the ground, and is easier to see coming |
+| Nuclear missile | The Deep Bore. **Cut by the owner, 11 December 2026** | Fits the ground, and is easier to see coming |
 | Defilade's screen layout | Front ribbon, order wheel, drafting sheet | Screen layouts are expression too |
 
 ## 4. Left out on purpose

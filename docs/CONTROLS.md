@@ -652,27 +652,16 @@ pale rim, so coal shows. On the map, grey stone gets the pale rim coal has, and 
 Needs Research (still dark, no picture, name or letter; its letter does nothing).
 
 ## 1l. v0.3.6
-**Keys settled by the v0.3.6 contract:** no new key in KeyMap, and nothing takes a key of KeyMap.Reserved. Two mouse orders and two existing keys taking a bug player's job:
-- **Shift+right-click** with a building that makes people in hand (ours, or the bugs' Great Comb or a Burrow): adds a **leg** to its meeting point (v036-legs). A plain right-click
-  sets one point as before and clears the legs. Shift is a held modifier, the right button a mouse button; it is the same in Classic and W A S D.
-- **Ctrl+double-click** on a building: takes every one of its kind across the map, both sides (v036-bughand). Ctrl+click and a plain double-click still take those on screen.
-- **Bug player, the idle squad key** (Comma, both layouts): the next idle household; Ctrl: all of them (v036-bughand). The bug player has one idle button, "Idle households".
+**Fixes only** (the owner, 11 December 2026): no new key in KeyMap, and nothing takes a key of KeyMap.Reserved. Two existing keys now work for the bug player too:
+- **Bug player, the idle squad key** (Comma, both layouts): the next idle household; Ctrl: all of them (v036-bughand). The bug player's idle button counts households.
 - **Bug player, the idle building key** (Apostrophe in Classic, Keypad . in W A S D: the same deed, `idle.building`): the next Great Comb or Burrow raising nothing (v036-bughand).
-- **Bore** is a panel button on our Bore rig (then a click on the target), and a cell on a nest's command card (then where it goes under, then the target): no key (v036-borelook).
-- The build list has a fourth page, **Great works** (Tab cycles four pages once the Bore rig can be built).
 
 Each track writes its own part below, under its own heading, and nothing else in this section.
 
 ### 1l.1 v036-minds: the ship's computer builds what it decides
 No new keys or clicks. One change for every player: Engineers no longer stand at an outline that has no beds for its crew (it says "Needs homes"); they go to other work and come back once a home is built.
 
-### 1l.2 v036-bore: the Deep Bore's rules
-
-### 1l.3 v036-borelook: the Bore button, the map, the fourth page
-
-### 1l.4 v036-legs: meeting points with legs, households take Shift-queued orders
-
-### 1l.5 v036-bughand: the bug player's idle buttons, Records, repeat, the Make bar, Ctrl+double-click
+### 1l.5 v036-bughand: the bug player's idle buttons and Records
 
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.

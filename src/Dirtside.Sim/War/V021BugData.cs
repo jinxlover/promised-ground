@@ -16,6 +16,5 @@ public sealed partial class BattleData
     /// PsybugsAtOnce: most Psybugs one order grows.</summary>
     public sealed record BugPlayerData(int NestPsybugs, int PsybugsMost, PriceData Psybug, float JoinReach, float GrowReach, int PointsBug, int PointsHuman, int QueueMost, float PlaceReach, float HiveMouths, float FieldPick, int PsybugsAtOnce, /* v0.3.1 (contract) */ PriceData? Chrism = null, int ChrismsMost = 10, int ChrismsAtOnce = 5,
         /* v0.3.3 (contract; v033-pit): a Lych's price (null: no Lychs for the person, and no places kept for them), the most a nest may have, how many one click grows */ PriceData? Lych = null, int LychsMost = 3, int LychsAtOnce = 1,
-        /* v0.3.4 (contract; v034-hive, B22): the share of a grown work's price Take back gives; the gardens one place may hold */ float TakeBack = 0.75f, int GardensMost = 4,
-        /* v0.3.6 (contract; v036-legs, D21): Shift-queued orders a household keeps in line (QueueMost is a place's raise queue) */ int HouseOrders = 8);
+        /* v0.3.4 (contract; v034-hive, B22): the share of a grown work's price Take back gives; the gardens one place may hold */ float TakeBack = 0.75f, int GardensMost = 4);
 }

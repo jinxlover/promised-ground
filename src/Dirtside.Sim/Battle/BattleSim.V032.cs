@@ -24,11 +24,11 @@ public sealed partial class BattleSim
     /// <summary>Blast's numbers for a munition the older switch doesn't name: kg, damage and penetration. Before v0.3.2 (and while no hook answers): (size, 150 x sqrt(size), 2.5).</summary>
     private (float Kg, float Damage, float Pen) MoreBlast(int what, float size)
     {
-        var r = (Kg: size, Damage: 150 * MathF.Sqrt(size), Pen: 2.5f); CallBlast(what, size, ref r); MineBlastOf(what, ref r); StoneBlast(what, size, ref r); /* v0.3.3 (contract; v033-bomber) */ SkyBlastOf(what, ref r); MagazineBlastOf(what, ref r); /* v0.3.4 (contract; v034-sky, v034-stores) */ BoreBlastOf(what, ref r); /* v0.3.6 (contract; v036-bore): BoreBlast (BattleSim.V036.cs) */ return r;
+        var r = (Kg: size, Damage: 150 * MathF.Sqrt(size), Pen: 2.5f); CallBlast(what, size, ref r); MineBlastOf(what, ref r); StoneBlast(what, size, ref r); /* v0.3.3 (contract; v033-bomber) */ SkyBlastOf(what, ref r); MagazineBlastOf(what, ref r); /* v0.3.4 (contract; v034-sky, v034-stores) */ return r;
     }
 
     /// <summary>BlastVs for a munition the older switch doesn't name: 1 until a hook answers.</summary>
-    private float MoreVs(int what) { var vs = 1f; CallVs(what, ref vs); MineVs(what, ref vs); StoneVs(what, ref vs); /* v0.3.3 (contract; v033-bomber) */ SkyVs(what, ref vs); MagazineVs(what, ref vs); /* v0.3.4 (contract) */ BoreVs(what, ref vs); /* v0.3.6 (contract) */ return vs; }
+    private float MoreVs(int what) { var vs = 1f; CallVs(what, ref vs); MineVs(what, ref vs); StoneVs(what, ref vs); /* v0.3.3 (contract; v033-bomber) */ SkyVs(what, ref vs); MagazineVs(what, ref vs); /* v0.3.4 (contract) */ return vs; }
 
     /// <summary>In Land, before the plain Blast: a round that lands its own way. True: taken (no Blast).</summary>
     private bool LandsMore(in Flying f, float at) { var took = false; CallLands(f, at, ref took); if (!took) PierceLands(f, at, ref took); if (!took) StoneLands(f, at, ref took); /* v0.3.3 (contract; v033-bomber) */ if (!took) SkyLands(f, at, ref took); /* v0.3.4 (contract; v034-sky): a sky round bursts in the air */ return took; }

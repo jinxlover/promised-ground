@@ -11,7 +11,6 @@ public sealed partial class BattleSim
     partial void BugRally(in Told o)
     {
         if (_w is null || Find(o.Group) is not { } s || s.Side != Side.Bugs || s.Ruin || PlaceOfNests(s) < 0) { _bugWhy = "place"; return; }
-        var legged = false; RallyLeg(s, o, ref legged); if (legged) return; // v0.3.6 (contract; v036-legs, D22): Shift adds a leg (BattleSim.V036.cs)
         s.RallyOn = -1; s.RallyX = o.X; s.RallyZ = o.Z;
     }
 

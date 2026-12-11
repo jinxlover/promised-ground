@@ -80,7 +80,6 @@ public sealed partial class BattleSim
             case OrderKind.Deconstruct: return o.Group == -1 && !o.Then; // v0.3.4 (v034-hive, B15): its labourers clear our ruins (HumanRuins: a click on the ruin)
             // ---- v0.3.6 (contract; BattleSim.V036.cs hooks): false until the track fills its own
             case OrderKind.Mend: { var may = false; HumanMayMend(o, ref may); return may; } // v036-minds (D03): its Engineers to its own outline
-            case OrderKind.Bore: { var may = false; HumanMayBore(o, ref may); return may; } // v036-bore (D15): its own standing rig
             default: return false;
         }
     }

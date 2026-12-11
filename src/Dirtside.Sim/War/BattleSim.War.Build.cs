@@ -40,7 +40,6 @@ public sealed partial class BattleSim
             case OrderKind.Make:
             {
                 if (ours is not null && KindOf(ours).Does == Purpose.Fitting) { OrderKit(ours, o); return; } // kit for a squad (BattleSim.War.Kit.cs)
-                if ((uint)o.What < (uint)_d.Makes.Length && !_d.Makes[o.What].CanMake) return; // v0.3.6 (contract): a row not offered yet (canMake false) is refused
                 if (o.Force) { RepeatOrder(ours, o.What); break; } // v0.1.2 (ui-build W4; B13 gap 45): keep making it, or stop repeating (BattleSim.War.BuildUi.cs)
                 if (ours is null || !HasLine(KindOf(ours)) || (uint)o.What >= (uint)_d.Makes.Length || !MakesAt(_d.Makes[o.What], KindOf(ours)) || _d.Makes[o.What].Made == Made.Research && KindOf(ours).Does != Purpose.Headquarters || ours.Queue.Count >= MostQueued || !Unlocked(_d.Makes[o.What].Needs)) return; // v0.3.4 (contract; v034-garrison): a line building makes what names it; research only at a headquarters
                 if (_d.Makes[o.What].Made == Made.Research && (w.Known.Contains(_d.Makes[o.What].Name) || ours.Queue.Contains(o.What))) return; ours.Queue.Add(o.What); ours.For.Add(-1); break;
@@ -73,8 +72,6 @@ public sealed partial class BattleSim
             // ---- v0.3.5 (contract; BattleSim.V035.cs hooks): each track fills its own.
             case OrderKind.Recrew: RecrewOrder(o); break; // v035-orders (C11): Crew it again
             case OrderKind.TakeAlive: TakeAliveOrder(o); break; // v035-raid (C17): Take alive (a squad's war order, as the Sower's FireMission)
-            // ---- v0.3.6 (contract; BattleSim.V036.cs hooks)
-            case OrderKind.Bore: BoreOrder(o); break; // v036-bore (D09): our Bore rig bores
         }
     }
 
@@ -199,7 +196,6 @@ public sealed partial class BattleSim
     /// <summary>Where those made at s go from now on. A building of ours (not s, not a ruin) is kept by its Number; its middle is kept too, as the ground point if it is lost.</summary>
     private void Rally(Structure s, in Told o)
     {
-        var legged = false; RallyLeg(s, o, ref legged); if (legged) return; // v0.3.6 (contract; v036-legs, D20): Shift adds a leg; a plain point clears them (BattleSim.V036.cs)
         s.RallyOn = -1; s.RallyX = o.X; s.RallyZ = o.Z;
         if (o.What > 0 && Find(o.What - 1) is { Side: Side.Humans, Ruin: false } on && on != s) { s.RallyOn = on.Number; s.RallyX = on.X; s.RallyZ = on.Z; }
     }
@@ -213,7 +209,6 @@ public sealed partial class BattleSim
     {
         var on = from.RallyOn >= 0 ? Find(from.RallyOn) : null;
         if (from.RallyOn >= 0 && (on is null || on.Ruin || on.Side != Side.Humans)) { Lost(); from.RallyOn = -1; on = null; }
-        var legged = false; MusterLegs(from, q, ref legged); if (legged) return; // v0.3.6 (contract; v036-legs, D20): new people walk the meeting point's legs (BattleSim.V036.cs)
         if (on is null) { Send(q, Order.Reinforce, from.RallyX, from.RallyZ); return; }
         var d = KindOf(on);
         if (on.Stands && d.Does == Purpose.Bunker && q.Trade == Trade.Soldiers) { GiveSquad(q, new Told(OrderKind.Move, q.I, on.X, on.Z, What: 2)); return; }
@@ -641,7 +636,7 @@ public sealed partial class BattleSim
     /// <summary>A building loses health. Pen against its armour decides how much of the damage counts. From: the body that did it, or -1. One thread.</summary>
     private void HurtWall(int slot, float damage, float x, float z, float pen, int from, float at)
     {
-        var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var d = KindOf(s); var mine = from >= 0 ? _b[from].Side : Side.Nobody; if (mine == s.Side && d.Does != Purpose.Cradle /* v0.3.5 (v035-raid): our own shells kill the young too */) return; if (WallPieceHurt(s, damage, x, z, pen, from)) return; /* v0.3.4 (v034-walls): a wall's crib or a Ridge's piece takes it (BattleSim.War.Walls.cs) */ damage *= GateBite(s, from); /* Biters at a gate: gate.bite */ if (damage >= _d.Stacks.BreachHit) Breached(s, damage, x, z, at); /* v0.1.2 (rooms W4): explosives open a wall */ var hurt = damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1); BoreClamp(s, ref hurt); /* v0.3.6 (contract; v036-bore, D14): a landing bore never takes a headquarters below its least (BattleSim.V036.cs) */ s.Hp -= hurt; Caught(s, _flaming); /* v0.3.5 (contract; v035-siege, C13): a hit may leave it alight (BattleSim.V035.cs) */
+        var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var d = KindOf(s); var mine = from >= 0 ? _b[from].Side : Side.Nobody; if (mine == s.Side && d.Does != Purpose.Cradle /* v0.3.5 (v035-raid): our own shells kill the young too */) return; if (WallPieceHurt(s, damage, x, z, pen, from)) return; /* v0.3.4 (v034-walls): a wall's crib or a Ridge's piece takes it (BattleSim.War.Walls.cs) */ damage *= GateBite(s, from); /* Biters at a gate: gate.bite */ if (damage >= _d.Stacks.BreachHit) Breached(s, damage, x, z, at); /* v0.1.2 (rooms W4): explosives open a wall */ var hurt = damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1); s.Hp -= hurt; Caught(s, _flaming); /* v0.3.5 (contract; v035-siege, C13): a hit may leave it alight (BattleSim.V035.cs) */
         if (_tick - s.HurtAt > 600 && s.Side == Side.Humans) Lost(); if (_tick - s.HurtAt > 600 && s.Side == Side.Bugs) BugsLost(); /* v0.2.1 */ s.HurtAt = _tick; Fought(x, z); _w!.Squares.Heat(x, z, _tick + 200); if (s.Side == Side.Bugs && mine == Side.Humans) WorkHurt(s); /* v0.1.1: its place wakes (BattleSim.War.HiveOpen.cs) */ if (s.Hp <= 0) Wreck(s);
     }
 

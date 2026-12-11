@@ -57,7 +57,7 @@ public sealed class WarBar : IPlayPart
     // A rifle squad's short list stays packed (one page, no gaps). A kind with no square, or a clash, takes the first free square after the fixed ones (and a log line).
     private const int MostPages = 6; private readonly BuildingInfo?[] _lay = new BuildingInfo?[MostPages * 12]; private readonly bool[] _dark = new bool[MostPages * 12];
     private readonly int[] _pageOf = new int[MostPages]; private int _pagesN = 1; private readonly List<BuildingInfo> _late = []; private readonly HashSet<int> _logged = [];
-    private static readonly string[] OurPages = ["Work", "Army", "Defences", "Great works"]; // war.json buildPages; the online guest has no battle data. v0.3.6 (contract): page 4, the Bore rig (v036-bore)
+    private static readonly string[] OurPages = ["Work", "Army", "Defences"]; // war.json buildPages; the online guest has no battle data
     private static readonly Vector4 DarkSquare = new(0.025f, 0.025f, 0.028f, 0.80f);
     // v0.3.4 (v034-hand, B21): a line laid by a drag (the left press's spot and point on the window, whether it snapped, whether the drag began); a gate or tower on a wall (its facing);
     // B29: a free building lined up with one of ours (its facing). Yaw is the facing the ghost and the order use.
