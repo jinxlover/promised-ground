@@ -668,7 +668,7 @@ public sealed partial class BattleSim
     private bool Gnaws(int i, ref Body b, Household h, ref Task t, BattleData.KindData k, FxList fx)
     {
         if (GnawsLine(i, ref b, h, ref t, k, fx)) return true; // v0.1.2 (defences W3): spotlights, wire, traps, our trenches and banks (BattleSim.War.Wire.cs)
-        if (!h.Awake || t.Duty != Duty.Attack) return false; float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw), r = k.Radius + k.Reach + 0.7f; var o = _g.OwnerAt(b.X + s * r, b.Z + c * r); if (o == 0 || _w!.Buildings[o - 1].Side == Side.Bugs) return false;
+        if (!h.Awake || t.Duty != Duty.Attack) return false; float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw), r = k.Radius + k.Reach + 0.7f; var o = _g.OwnerAt(b.X + s * r, b.Z + c * r); if (o == 0 || _w!.Buildings[o - 1].Side == Side.Bugs || KindOf(_w.Buildings[o - 1]).Does == Purpose.Cradle /* v0.3.5 (v035-raid): never at their own young */) return false;
         Move(i, ref b, 0, 0, false); if (b.Cool > 0) { if (b.Act != Act.Strike || b.ActTime > 0.8f) Do(ref b, Act.Idle); return true; }
         b.Cool = k.Pause * b.Dice.Range(0.8f, 1.3f); b.Act = Act.Strike; b.ActTime = 0; ref var f = ref fx.Add(FxKind.Wall, i); f.P = o - 1; f.Q = k.Strike; f.Y = k.Front + 4; f.X = b.X + s * r; f.Z = b.Z + c * r; f.At = 0.4f; return true;
     }

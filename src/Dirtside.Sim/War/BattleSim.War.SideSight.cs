@@ -13,7 +13,7 @@ public sealed partial class BattleSim
     /// <summary>The viewer's own eyes: the bugs' in a war seen by the bugs, else ours.</summary>
     private Sight ViewSight => BugEyes ? _w!.BugSight : _w!.Sight;
     /// <summary>The viewer's side has found this building: its own always, the other side's once seen.</summary>
-    private bool KnownToViewer(Structure s) => BugEyes ? s.Side == Side.Bugs || s.BugKnown : s.Known;
+    private bool KnownToViewer(Structure s) => BugEyes ? s.Side == Side.Bugs || s.BugKnown || KindOf(s).Does == Purpose.Cradle /* v0.3.5 (v035-raid, C17): the bugs always see their young */ : s.Known;
     /// <summary>The other side's building, which the viewer's side has never seen (left out of the list of buildings).</summary>
     private bool Unfound(Structure s) => BugEyes ? s.Side == Side.Humans && !s.BugKnown : s.Side == Side.Bugs && !s.Known;
 

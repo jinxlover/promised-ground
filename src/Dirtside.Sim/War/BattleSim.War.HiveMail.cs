@@ -200,6 +200,7 @@ public sealed partial class BattleSim
             case ErrandJoin or ErrandRegroup: return Joins(i, ref b, k, pace); // v0.2.1: a new Psybug walking to its nest (War/BattleSim.War.BugHand.cs); v0.3.1 (v031-regroup): a weak household's bug running to the one it joined, just running
             case ErrandSalvage or ErrandSummon or ErrandDown or ErrandBelow or ErrandStrip: return OnErrandMore(i, ref b, k, pace, Errand(i)); // v0.3.2 (contract): v032-field, v032-bugs (BattleSim.V032.cs); v0.3.4 (v034-hive): a Biter stripping our iron
             case ErrandLychGo or ErrandLychBelow or ErrandLychSpent: { var took = false; LychErrand(i, ref b, k, pace, Errand(i), ref took); return took; } // v0.3.3 (contract; v033-pit, BattleSim.V033.cs)
+            case ErrandCradle: return CradleErrand(i, ref b, k, pace); // v0.3.5 (v035-raid, C17): a Basket bug or Biter fetching a young home (BattleSim.War.Raid.cs)
             default: return false;
         }
     }

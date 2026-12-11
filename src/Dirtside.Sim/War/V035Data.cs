@@ -37,7 +37,9 @@ public sealed partial class BattleData
 
     /// <summary>v035-raid (C17). Most: young out of their nursery at once; CallEvery: s between the young's calls; CallReach: m within which Psybugs answer; Guard: bugs take it back with none
     /// of ours within this many m; StudySeconds: s it is studied at the ship; StudyShare: share of the head research the study gives; Pace: carried at this share of a walk; AiEvery: minutes
-    /// between the computer player's raids; AiReach: m past its edge it raids within; AiFrom: minutes of war before its first raid.</summary>
+    /// between the computer player's raids; AiReach: m past its edge it raids within; AiFrom: minutes of war before its first raid.
+    /// v035-raid's own (appended): Again: m within which its squad, out of any building, takes a fallen cradle up again; FetchReach: m within which a Basket bug or Biter is sent for an
+    /// unguarded cradle; AiMost: minutes before the computer player gives a raid up.</summary>
     public sealed record RaidData(int Most = 1, float CallEvery = 20, float CallReach = 400, float Guard = 12, float StudySeconds = 180, float StudyShare = 0.5f, float Pace = 0.5f,
-        float AiEvery = 20, float AiReach = 600, float AiFrom = 30);
+        float AiEvery = 20, float AiReach = 600, float AiFrom = 30, float Again = 30, float FetchReach = 300, float AiMost = 8);
 }

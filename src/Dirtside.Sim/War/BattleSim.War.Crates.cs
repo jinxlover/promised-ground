@@ -13,6 +13,8 @@ internal struct CrateLift
 {
     public byte Stage, Takes; public bool Unload; public int Squad, Man0, Man1, Man2, Man3, Store, StoreSlot, Crate, CrateSlot, Want0, Want1, Want2, Into, Way, AskedAt, Until;
     public float X, Z, Yaw, Up, ToX, ToZ, Still, StillX;
+    /// <summary>v0.3.5 (v035-raid, C17): the team carries a cradle with a young in it, not an ammo crate (raid.pace; never set down for danger; Into: the ship, for the study).</summary>
+    public bool Young;
 }
 
 // v0.1.2 (crates W2; B2 with the owner's decisions of 6 December). Ammo crates are fetched, never built. Get crate, then a click on one of our supply depots (crates come from supply depots
@@ -34,6 +36,8 @@ public sealed partial class BattleSim
     private int CrateKind { get { if (_crateKind1 == 0) _crateKind1 = 1 + BuildingKind("crate"); return _crateKind1 - 1; } }
     /// <summary>v0.3.2 (v032-orbit): an ammo crate of any kind (the plain crate, an ammunition drop): lifted, switched and drawn as one.</summary>
     private bool IsCrate(Structure s) => KindOf(s).Does == Purpose.Crate;
+    /// <summary>v0.3.5 (v035-raid, C17): a thing a team lifts and carries: an ammo crate of any kind, or a cradle (a young taken alive). The ammunition paths keep to IsCrate.</summary>
+    private bool Liftable(Structure s) => KindOf(s).Does is Purpose.Crate or Purpose.Cradle;
     private int CrateTeam => Math.Clamp(_d.Supply.CrateTeam, 1, 4);
     private float CratePace => Math.Clamp(_d.Supply.CratePace, 0.1f, 1.5f);
     private int LiftTicks => Math.Max(1, (int)MathF.Ceiling(MathF.Max(0, _d.Supply.CrateLift) * ISimView.TicksPerSecond));
@@ -63,7 +67,7 @@ public sealed partial class BattleSim
     /// <summary>A crate carried (or being lifted or lowered) now: not a store anybody draws from, fills or fetches, and not drawn where it stood. Any thread: reads only.</summary>
     private bool Lifted(Structure s)
     {
-        if (!IsCrate(s)) return false; /* v0.3.2 (v032-orbit): a dropped crate too */ foreach (ref readonly var l in _lifts.AsSpan()) if (l.Stage >= LiftLifting && l.Crate == s.Number) return true; return false;
+        if (!Liftable(s)) return false; /* v0.3.2 (v032-orbit): a dropped crate too; v0.3.5 (v035-raid): a cradle too */ foreach (ref readonly var l in _lifts.AsSpan()) if (l.Stage >= LiftLifting && l.Crate == s.Number) return true; return BugHolds(s); // v0.3.5 (v035-raid): a cradle a bug carries home (BattleSim.War.Raid.cs)
     }
     /// <summary>A crate on the ground some team is on its way to fetch.</summary>
     private bool Claimed(Structure s) { foreach (ref readonly var l in _lifts.AsSpan()) if (l.Stage != LiftNone && (l.Crate == s.Number || l.Stage == LiftToStore && l.Store == s.Number)) return true; return false; }
@@ -80,7 +84,7 @@ public sealed partial class BattleSim
             case OrderKind.Fetch: FetchOrder(o); return true;
             case OrderKind.Takes: TakesOrder(o); return true;
             case OrderKind.Unload: return UnloadOrder(o); // not a carrying squad: the transport's Unload (drive W3) goes on
-            case OrderKind.Stop when o.Man < 0 && (uint)o.Group < (uint)Infantry: { var k = LiftOfSquad(o.Group); if (k >= 0) Drop(k); return false; } // Stop: set down where it is
+            case OrderKind.Stop when o.Man < 0 && (uint)o.Group < (uint)Infantry: { var k = LiftOfSquad(o.Group); if (k >= 0) { var young = _lifts[k].Young ? _lifts[k].Crate : -1; Drop(k); if (young >= 0) CradleLetGo(young); } return false; } // Stop: set down where it is (v0.3.5, v035-raid: a cradle set down on purpose is not taken up again by itself)
             case OrderKind.Detach: return false; // the carrier's place is left as nobody: the step sees him gone
         }
         if (o.Man >= 0 && o.Kind != OrderKind.Labour /* v0.3.2 (contract): Labour's Man is a mask of slots, not a body */ && SlotOf(o.Man) is >= 0 and var i && IsCarrier(i)) Drop(_liftOf[i] - 1); // a carrier told alone lets go
@@ -96,14 +100,14 @@ public sealed partial class BattleSim
     {
         _fetchWhy = "Can't fetch"; if (_w is null || (uint)o.Group >= (uint)Infantry || CrateKind < 0) return; var q = _squads[o.Group]; if (q.Trade != Trade.Soldiers) return; if (q.Band >= 0 && q.Band != q.I || LiftOfSquad(q.I) >= 0) { _fetchWhy = "Already carrying"; return; }
         _fetchWhy = "Click a supply depot"; if (Find(o.What) is not { } s || s.Side != Side.Humans || !s.Stands || s.Doomed) return; var p = KindOf(s).Does; var takes = (byte)((int)o.X & 7);
-        if (p == Purpose.Crate) { if (Lifted(s) || Claimed(s)) { _fetchWhy = "Already taken"; return; } } // two squads sent for one crate: one gets it
+        if (p is Purpose.Crate or Purpose.Cradle) { if (Lifted(s) || Claimed(s)) { _fetchWhy = "Already taken"; return; } } // two squads sent for one crate: one gets it (v0.3.5, v035-raid: a cradle on the ground is got as a crate)
         else if (p != Purpose.Depot) return; // B2 board q8 (the owner): supply depots only
         else if (!AmmoThere(s, takes)) { _fetchWhy = AmmoThere(s, 7) ? "None of those there" : "Depot empty"; return; }
         _fetchWhy = "Too many crates on the move"; var slot = -1; for (var k = 0; k < _lifts.Length; k++) if (_lifts[k].Stage == LiftNone) { slot = k; break; } if (slot < 0) return; _fetchWhy = "Too few men";
         ref var l = ref _lifts[slot]; l = new CrateLift { Squad = q.I, Man0 = -1, Man1 = -1, Man2 = -1, Man3 = -1, Crate = -1, CrateSlot = -1, Into = -1, Takes = takes };
         var team = CrateTeam; for (var p2 = 0; p2 < team; p2++) { var m = PickCarrier(q, l); if (m < 0) { l = default; return; } SetMan(ref l, p2, _b[m].Id); } // too few men: refused
         l.Store = s.Number; l.StoreSlot = s.Slot; l.Stage = LiftToStore; l.AskedAt = _tick - 1000;
-        if (p == Purpose.Crate) { l.Crate = s.Number; l.CrateSlot = s.Slot; l.X = s.X; l.Z = s.Z; l.Yaw = s.Yaw; l.Takes = s.Takes; }
+        if (p is Purpose.Crate or Purpose.Cradle) { l.Crate = s.Number; l.CrateSlot = s.Slot; l.X = s.X; l.Z = s.Z; l.Yaw = s.Yaw; l.Takes = s.Takes; l.Young = p == Purpose.Cradle; }
         else
         {
             // a new crate stands up beside the depot on the squad's side, its long side towards them; what it will hold is promised now
@@ -149,13 +153,13 @@ public sealed partial class BattleSim
     {
         if ((uint)o.Group >= (uint)Infantry || _squads[o.Group].Trade != Trade.Soldiers) return false; var k = LiftOfSquad(o.Group); if (k < 0 || !float.IsFinite(o.X + o.Z)) return true; // refused: not carrying
         ref var l = ref _lifts[k]; if (l.Stage == LiftToStore || l.Stage == LiftLowering) return true; var edge = _g.Half - 8; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); l.Into = -1;
-        if (DepotUnder(x, z) is { } s)
+        if (!l.Young && DepotUnder(x, z) is { } s) // v0.3.5 (v035-raid): a cradle never goes into a supply depot
         {
             // on a supply depot of ours: into it, the rest set down beside it (B2 2.1, so a crate can be taken back)
             var d = KindOf(s); l.Into = s.Number; float ax = l.X - s.X, az = l.Z - s.Z, al = MathF.Max(0.1f, MathF.Sqrt(ax * ax + az * az)); var off = MathF.Max(d.HalfWide, d.HalfDeep) + 2.6f; x = s.X + ax / al * off; z = s.Z + az / al * off;
         }
         else ShipUnder(k, ref x, ref z); // v0.3.5 (contract; v035-raid, C17): a cradle set down on the ship (BattleSim.V035.cs)
-        l.ToX = x; l.ToZ = z; if (SpotFor(x, z, l.Yaw, out var sx, out var sz, k)) { l.ToX = sx; l.ToZ = sz; } l.Unload = true; if (l.Stage == LiftCarrying) l.Stage = LiftToSpot; l.Still = 0; l.AskedAt = _tick - 1000; return true;
+        l.ToX = x; l.ToZ = z; if (SpotFor(x, z, l.Yaw, out var sx, out var sz, k, LiftKind(l))) { l.ToX = sx; l.ToZ = sz; } l.Unload = true; if (l.Stage == LiftCarrying) l.Stage = LiftToSpot; l.Still = 0; l.AskedAt = _tick - 1000; return true;
     }
 
     /// <summary>A standing supply depot of ours whose ground (and 1.5 m round it) holds x, z, or null. Any thread: reads only.</summary>
@@ -175,19 +179,22 @@ public sealed partial class BattleSim
     {
         if (_w is null || (uint)squad >= (uint)Infantry || CrateKind < 0 || !float.IsFinite(x + z)) return true; var k = LiftOfSquad(squad);
         if (k < 0 && _squads[squad].Band == squad) for (var m = 0; m < Infantry && k < 0; m++) if (_squads[m].Band == squad) k = LiftOfSquad(m);
-        if (k < 0) return true; return DepotUnder(x, z) is not null || CrateFits(x, z, _lifts[k].Yaw);
+        if (k < 0) return true; ref readonly var l = ref _lifts[k]; return l.Young ? ShipNear(x, z) || CrateFits(x, z, l.Yaw, LiftKind(l)) : DepotUnder(x, z) is not null || CrateFits(x, z, l.Yaw); // v0.3.5 (v035-raid): a cradle goes to the ship, never into a depot
     }
+
+    /// <summary>v0.3.5 (v035-raid): the kind of building a lift carries (the crate or cradle it holds; the plain crate before it exists).</summary>
+    private int LiftKind(in CrateLift l) => CrateOf(l) is { } c ? c.Kind : CrateKind;
 
     // ---- Where a crate may stand: on open ground its box fits (Footing.Fits: not in water, not too steep, nothing standing there, not off the map), not in a trench or foxhole, not on
     // another building's ground. Else the nearest such spot within supply.crateSetFrom; none: what it holds goes into piles (nothing is lost by a set-down).
 
-    private bool CrateFits(float x, float z, float yaw)
+    private bool CrateFits(float x, float z, float yaw, int kind = -1)
     {
-        var kind = CrateKind; if (kind < 0) return false; var d = _d.Buildings[kind]; if (!_g.Fits(Box(d, x, z, yaw), MathF.Max(0.2f, _d.Builders.Steep), out _)) return false;
+        if (kind < 0) kind = CrateKind; if ((uint)kind >= (uint)_d.Buildings.Length) return false; var d = _d.Buildings[kind]; // v0.3.5 (v035-raid): a cradle's own box if (!_g.Fits(Box(d, x, z, yaw), MathF.Max(0.2f, _d.Builders.Steep), out _)) return false;
         var (fx, fz, rx, rz) = CrateFrame(yaw); for (var c = 0; c < 5; c++) { float a = c == 0 ? 0 : (c < 3 ? 1 : -1) * d.HalfWide, r = c == 0 ? 0 : (c % 2 == 0 ? 1 : -1) * d.HalfDeep; if (_g.Dug(x + fx * a + rx * r, z + fz * a + rz * r)) return false; }
         foreach (var s in _w!.Buildings)
         {
-            if (s.Ruin || IsCrate(s) && Lifted(s)) continue; /* v0.3.2 (v032-orbit): any crate carried */ var k = KindOf(s); if (k.Does == Purpose.Pile || k.HalfWide <= 0) continue;
+            if (s.Ruin || Liftable(s) && Lifted(s)) continue; /* v0.3.2 (v032-orbit): any crate carried; v0.3.5 (v035-raid): a cradle carried */ var k = KindOf(s); if (k.Does == Purpose.Pile || k.HalfWide <= 0) continue;
             if (Lined(k)) { var (sn, cs) = MathF.SinCos(s.Yaw); float lx = x - s.X, lz = z - s.Z; if (MathF.Abs(lx * cs - lz * sn) < MathF.Max(k.HalfWide, 1.2f) + 1 && MathF.Abs(lx * sn + lz * cs) < s.Long / 2 + 1) return false; continue; }
             var r2 = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 0.4f; if ((s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) < r2 * r2) return false;
         }
@@ -195,12 +202,12 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The nearest spot to x, z where a crate may stand, within supply.crateSetFrom. False: none.</summary>
-    private bool SpotFor(float x, float z, float yaw, out float sx, out float sz, int self = -1)
+    private bool SpotFor(float x, float z, float yaw, out float sx, out float sz, int self = -1, int kind = -1)
     {
-        sx = x; sz = z; if (_w is null) return false; if (CrateFits(x, z, yaw) && !NearLift(x, z, self)) return true; var most = MathF.Max(0, _d.Supply.CrateSetFrom);
+        sx = x; sz = z; if (_w is null) return false; if (CrateFits(x, z, yaw, kind) && !NearLift(x, z, self)) return true; var most = MathF.Max(0, _d.Supply.CrateSetFrom);
         for (var r = 1f; r <= most + 0.01f; r += 1)
         {
-            var n = Math.Max(8, (int)(r * 6)); for (var k = 0; k < n; k++) { var a = k * MathF.Tau / n + r * 0.7f; float px = x + MathF.Sin(a) * r, pz = z + MathF.Cos(a) * r; if (CrateFits(px, pz, yaw) && !NearLift(px, pz, self)) { sx = px; sz = pz; return true; } }
+            var n = Math.Max(8, (int)(r * 6)); for (var k = 0; k < n; k++) { var a = k * MathF.Tau / n + r * 0.7f; float px = x + MathF.Sin(a) * r, pz = z + MathF.Cos(a) * r; if (CrateFits(px, pz, yaw, kind) && !NearLift(px, pz, self)) { sx = px; sz = pz; return true; } }
         }
         return false;
     }
@@ -251,7 +258,7 @@ public sealed partial class BattleSim
         var crate = CrateOf(l);
         if (l.Stage >= LiftLifting && (crate is null || crate.Ruin)) { Release(k); return; } // destroyed while carried: lost, with what was in it
         if (fell || team == 0) { if (l.Stage == LiftToStore) Cancel(k); else Settle(k, l.X, l.Z, false); return; } // a carrier fell: set down here, everything kept
-        if (l.Stage >= LiftLifting && l.Stage != LiftLowering && CrateInDanger(l)) { CrateLater(l); Settle(k, l.X, l.Z, false); Log(l.Squad, true, Side.Humans, Choice.Drop, Why.Crowded, l.X, l.Z, -1); return; } // v0.3.1 (plan 05 H4): bugs or a shell coming: set down here, everything kept
+        if (l.Stage >= LiftLifting && l.Stage != LiftLowering && !l.Young /* v0.3.5 (v035-raid): a cradle is never put down for danger: the bugs come for it all the way */ && CrateInDanger(l)) { CrateLater(l); Settle(k, l.X, l.Z, false); Log(l.Squad, true, Side.Humans, Choice.Drop, Why.Crowded, l.X, l.Z, -1); return; } // v0.3.1 (plan 05 H4): bugs or a shell coming: set down here, everything kept
         if (q.Fetcher >= 0 && IsCarrier(q.Fetcher)) q.Fetcher = -1;
         if (l.Stage == LiftToStore)
         {
@@ -360,6 +367,7 @@ public sealed partial class BattleSim
     private void Settle(int k, float x, float z, bool lowered)
     {
         ref var l = ref _lifts[k]; var crate = CrateOf(l); if (crate is null || crate.Ruin) { Release(k); return; }
+        if (l.Young) { CradleDown(k, crate, x, z, lowered); Release(k); return; } // v0.3.5 (v035-raid): a cradle stands where it is set down; on the ship, its study begins (BattleSim.War.Raid.cs)
         if (lowered && l.Into >= 0 && Find(l.Into) is { } depot && depot.Stands && KindOf(depot).Does == Purpose.Depot)
             foreach (var g in AmmoGoods) { var n = Math.Min(crate.Has[(int)g], RoomFor(depot, g)); if (n <= 0) continue; crate.Has[(int)g] -= n; depot.Has[(int)g] += n; depot.Version++; }
         var empty = true; foreach (var g in AmmoGoods) if (crate.Has[(int)g] > 0) empty = false;
@@ -400,13 +408,13 @@ public sealed partial class BattleSim
         {
             case LiftToStore:
             {
-                b.Job = BodyJob.FetchingCrate; var (cx, cz) = Corner(l.X, l.Z, l.Yaw, place);
+                b.Job = BodyJob.FetchingCrate; b.JobOf = l.Young ? (ushort)Math.Max(0, CradleKind) : (ushort)0; var (cx, cz) = Corner(l.X, l.Z, l.Yaw, place);
                 if (GoTo(i, ref b, cx, cz, -1, run, 0.5f)) { Move(i, ref b, 0, 0, false); b.Yaw = face; Do(ref b, Act.Idle); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return true;
             }
-            case LiftLifting or LiftLowering: b.Job = BodyJob.CarryingCrate; Move(i, ref b, 0, 0, false); b.Yaw = face; Do(ref b, l.Stage == LiftLifting ? Act.CrateLift : Act.CrateLower); return true;
+            case LiftLifting or LiftLowering: b.Job = BodyJob.CarryingCrate; b.JobOf = l.Young ? (ushort)Math.Max(0, CradleKind) : (ushort)0; Move(i, ref b, 0, 0, false); b.Yaw = face; Do(ref b, l.Stage == LiftLifting ? Act.CrateLift : Act.CrateLower); return true;
             default:
             {
-                b.Job = BodyJob.CarryingCrate; var pace = walk * CratePace;
+                b.Job = BodyJob.CarryingCrate; b.JobOf = l.Young ? (ushort)Math.Max(0, CradleKind) : (ushort)0; var pace = walk * (l.Young ? RaidPace : CratePace); // v0.3.5 (v035-raid): a cradle at raid.pace; the hover names it
                 if (place == 0) { var (gx, gz, go) = LeadGoal(l); if (!go || GoTo(i, ref b, gx, gz, -1, pace, 0.4f)) { Move(i, ref b, 0, 0, false); b.Yaw = face; } }
                 else { var (cx, cz) = Corner(l.X, l.Z, l.Yaw, place); float dx = cx - b.X, dz = cz - b.Z; var behind = MathF.Sqrt(dx * dx + dz * dz); if (GoTo(i, ref b, cx, cz, -1, MathF.Min(run, pace * (1.2f + behind)), 0.25f)) { Move(i, ref b, 0, 0, false); b.Yaw = face; } }
                 Do(ref b, Act.CrateCarry); return true;
@@ -423,8 +431,10 @@ public sealed partial class BattleSim
         foreach (ref readonly var l in _lifts.AsSpan())
         {
             if (n == into.Length) break; if (l.Stage < LiftLifting || CrateOf(l) is not { Ruin: false } c) continue; var y = _g.Walk(l.X, l.Z) + l.Up * high;
-            into[n++] = new LiftNow(l.X, y, l.Z, l.Yaw, l.Up, l.Man0, l.Man1, l.Man2, l.Man3) { Crate = c.Number, Cartridges = Share(c, Good.Cartridges), Shells = Share(c, Good.Shells), Rockets = Share(c, Good.Rockets) };
+            into[n++] = l.Young ? new LiftNow(l.X, y, l.Z, l.Yaw, l.Up, l.Man0, l.Man1, l.Man2, l.Man3) { Crate = c.Number, Cartridges = CradleMark, Shells = CradleMark, Rockets = CradleMark } // v0.3.5 (v035-raid): a cradle has no bays (the picture draws it as one)
+                : new LiftNow(l.X, y, l.Z, l.Yaw, l.Up, l.Man0, l.Man1, l.Man2, l.Man3) { Crate = c.Number, Cartridges = Share(c, Good.Cartridges), Shells = Share(c, Good.Shells), Rockets = Share(c, Good.Rockets) };
         }
+        n = CopyCradlesHeld(into, n); // v0.3.5 (v035-raid): cradles the bugs carry home, on their backs (BattleSim.War.Raid.cs)
         return n;
     }
     /// <summary>How full a crate's bay of one kind is, 0..1, of what the crate holds of it at most (switched on or not).</summary>
